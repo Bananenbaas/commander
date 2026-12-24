@@ -898,7 +898,9 @@
       c.type = "button";
       var barNode = el("span", "ltile-bar");
       cardBars.push(barNode);
-      add(c, el("span", "ltile-name", b[1]), barNode);
+      var name = el("span", "ltile-name", b[1]);
+      name.title = b[1];
+      add(c, name, barNode);
       c.addEventListener("click", function () {
         if (!simple() || simple().base === b[0]) {
           return;

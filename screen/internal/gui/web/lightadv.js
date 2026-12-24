@@ -643,7 +643,9 @@
         var b = el("button", "ltile");
         b.type = "button";
         var bar = el("span", "ltile-bar");
-        add(b, el("span", "ltile-name", effectName(str(spec.name))), bar);
+        var name = el("span", "ltile-name", effectName(str(spec.name)));
+        name.title = name.textContent;
+        add(b, name, bar);
         b.addEventListener("click", function () {
           if (isAdding()) {
             addLayer(spec);

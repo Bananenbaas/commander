@@ -98,7 +98,9 @@
       b.disabled = t.off;
       var bar = el("span", "ltile-bar");
       bar.style.background = look(t.effect, t.color);
-      b.appendChild(el("span", "ltile-name", t.name));
+      var name = el("span", "ltile-name", t.name);
+      name.title = t.name;
+      b.appendChild(name);
       b.appendChild(bar);
       b.addEventListener("click", t.onPick);
       return b;

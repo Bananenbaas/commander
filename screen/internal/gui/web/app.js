@@ -2603,14 +2603,21 @@
     return inPanel[0] || shown[0] || null;
   }
 
-  // showErrorLine scrolls the first error line of the page that did not save
+  function shownNotice(within) {
+    return within && within.querySelectorAll ? Array.prototype.filter.call(within.querySelectorAll(".mpproblem, .banner"), function (n) {
+      return n.getClientRects().length > 0;
+    })[0] || null : null;
+  }
+
+  // showErrorLine scrolls the first error line of the page that did not save,
+  // or without one the notice that says why it can't be used now,
   // into view, clear of the save bar: the line keeps a margin below it as high
   // as the part of the window the bar and the band of the page's color around
   // it cover, measured now, as the bar's height follows its text and the
   // theme's font. It holds for every page with a save bar, as they all save
   // through it.
   function showErrorLine(within) {
-    var line = firstShownError(within);
+    var line = firstShownError(within) || shownNotice(within);
     if (!line || !line.scrollIntoView) {
       return;
     }

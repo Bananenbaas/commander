@@ -49,7 +49,7 @@
     var el = api.el;
     var names = api.names;
     var kit = window.CommanderLightParts.create(el);
-    var pg = { zone: "", drafts: {}, saving: null, heldBy: null, note: "", error: "", dirty: false, drawn: "" };
+    var pg = { zone: "", drafts: {}, saving: null, heldBy: null, note: "", waits: false, connected: false, error: "", dirty: false, drawn: "" };
 
     var node = el("div", "dpage");
     var status = el("p", "note");
@@ -308,12 +308,24 @@
       status.classList.toggle("error", !!pg.error);
       status.hidden = !line;
       var again = key ? node.querySelector('[data-key="' + key + '"]') : null;
+      if (again && again.disabled) {
+        again = node.querySelector('[data-key="' + DEVICE + ":zone:" + selected().id + '"]');
+      }
       if (again) {
         again.focus({ preventScroll: true });
       }
     }
 
+    function dropOldNote() {
+      var connected = !!board().connected;
+      if (held() || (pg.waits && connected && !pg.connected)) {
+        pg.note = "";
+      }
+      pg.connected = connected;
+    }
+
     function draw() {
+      dropOldNote();
       var now = JSON.stringify([
         zones(), pg.zone, held(), locked(), !!board().connected, str(board().loadError), board().adjusts,
         names.bare(DEVICE), names.inSentence(DEVICE), pg.note, pg.error
@@ -339,6 +351,7 @@
       if (res.held || res.refused === "held") {
         pg.heldBy = state().motherboard;
       } else if (ok) {
+        pg.waits = !res.sent;
         pg.note = res.sent ? "Saved to " + names.inSentence(DEVICE) + "." : api.savedLater(DEVICE);
       } else {
         pg.error = api.plainError("Could not save", str(res.error) || "Commander did not say why");

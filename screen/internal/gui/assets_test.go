@@ -1848,7 +1848,8 @@ func TestSaveErrorClearOfTheSaveBar(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
 		"      render();\n      if (failed) {\n        showErrorLine(failed.panel || failed.ed.node || main);\n      }",
-		`var line = firstShownError(within);`,
+		`var line = firstShownError(within) || shownNotice(within);`,
+		`within.querySelectorAll(".mpproblem, .banner")`,
 		`within.querySelectorAll(".note.error:not([hidden])")`,
 		`return n.getClientRects().length > 0;`,
 		`return inPanel[0] || shown[0] || null;`,
@@ -1874,6 +1875,34 @@ func TestSaveErrorClearOfTheSaveBar(t *testing.T) {
 	}
 	if strings.Contains(light, "list of key states") {
 		t.Error("lighting.js still calls status lights key states")
+	}
+	if !strings.Contains(css, ".mpproblem,\n.banner { scroll-margin-top: var(--s4); }") {
+		t.Error("app.css lacks the room above a notice that is scrolled to")
+	}
+}
+
+func TestTileNamesStayInside(t *testing.T) {
+	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	if !strings.Contains(css, ".ltile-name {\n  overflow: hidden;\n  text-overflow: ellipsis;\n}") {
+		t.Error("app.css: the name of a tile can run out of it")
+	}
+	for _, name := range []string{"lightparts.js", "lighting.js", "lightadv.js"} {
+		if js := page(t, name); strings.Count(js, `"ltile-name"`) != 1 || !strings.Contains(js, "name.title = ") {
+			t.Errorf("%s: a tile's name is not in its title", name)
+		}
+	}
+}
+
+func TestMotherboardPageAfterAChangeOfState(t *testing.T) {
+	js := strings.ReplaceAll(page(t, "motherboard.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"if (held() || (pg.waits && connected && !pg.connected)) {\n        pg.note = \"\";",
+		"function draw() {\n      dropOldNote();",
+		"if (again && again.disabled) {\n        again = node.querySelector('[data-key=\"' + DEVICE + \":zone:\" + selected().id + '\"]');",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("motherboard.js lacks %s", want)
+		}
 	}
 }
 

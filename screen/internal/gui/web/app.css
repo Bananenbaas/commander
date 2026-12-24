@@ -610,6 +610,9 @@ h1 {
 
 /* Banner */
 
+.mpproblem,
+.banner { scroll-margin-top: var(--s4); }
+
 .banner {
   max-width: var(--measure);
   margin-top: var(--s4);
@@ -2606,6 +2609,11 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .ltile.on {
   --ink-rest: var(--link-on-glow);
   --ink-hover: var(--link-on-glow);
+}
+
+.ltile-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ltile-bar {
