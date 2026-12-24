@@ -272,6 +272,7 @@ func (o *Owner) fusion() (held, hidden bool, unseen, err error) {
 func (o *Owner) look() (held, known bool) {
 	held, hidden, unseen, err := o.fusion()
 	if err != nil {
+		o.clearAt = time.Time{}
 		o.logOnce(&o.programs, fmt.Sprintf("motherboard: checking the running programs: %v", err))
 		return false, false
 	}
