@@ -158,7 +158,7 @@ func TestSignalsFollowThePlugin(t *testing.T) {
 	dir2 := fakeDir(t, "normal", true)
 	m2, lg2 := start(t, dir2, Options{})
 	waitFor(t, "the signal", lg2, func() bool { return m2.Signals()["fake.shields_low"] })
-	if err := m2.SetOn("fake", false, false); err != nil {
+	if err := setOn(m2, false, false); err != nil {
 		t.Fatal(err)
 	}
 	if got := m2.Signals(); len(got) != 0 {
@@ -179,7 +179,7 @@ func TestSwitchingOffStopsIt(t *testing.T) {
 	m, lg := start(t, dir, Options{Grace: 300 * time.Millisecond})
 	waitFor(t, "the start", lg, func() bool { return len(info(m, "fake").Values) == 2 })
 	began := time.Now()
-	if err := m.SetOn("fake", false, false); err != nil {
+	if err := setOn(m, false, false); err != nil {
 		t.Fatal(err)
 	}
 	if took := time.Since(began); took > 5*time.Second {
@@ -218,10 +218,10 @@ func TestRestartRule(t *testing.T) {
 		t.Errorf("status %q", in.Status)
 	}
 	// Switching it off and on starts it again.
-	if err := m2.SetOn("fake", false, false); err != nil {
+	if err := setOn(m2, false, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := m2.SetOn("fake", true, false); err != nil {
+	if err := setOn(m2, true, false); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "a new start", lg2, func() bool { return lg2.count("plugin fake: started") == 5 })
@@ -380,20 +380,20 @@ func TestQuestionAskedOnce(t *testing.T) {
 	if in := info(m, "fake"); in.On || in.Asked || in.Status != StatusOff {
 		t.Fatalf("info %+v", in)
 	}
-	if err := m.SetOn("fake", true, false); !errors.Is(err, ErrNotAsked) {
+	if err := setOn(m, true, false); !errors.Is(err, errAsked) {
 		t.Fatalf("without the answer: %v", err)
 	}
-	if err := m.SetOn("fake", true, true); err != nil {
+	if err := setOn(m, true, true); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the start", lg, func() bool { return info(m, "fake").Status == StatusRunning })
-	if err := m.SetOn("fake", false, false); err != nil {
+	if err := setOn(m, false, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.SetOn("fake", true, false); err != nil {
+	if err := setOn(m, true, false); err != nil {
 		t.Fatalf("asked again: %v", err)
 	}
-	m.SetOn("fake", false, false)
+	setOn(m, false, false)
 	e, err := LoadSettings(dir)
 	if err != nil || e["fake"] != (Entry{On: false}) {
 		t.Fatalf("settings %+v, %v", e, err)
@@ -405,7 +405,7 @@ func TestQuestionAskedOnce(t *testing.T) {
 	if in := info(m2, "fake"); !in.Asked || in.On {
 		t.Errorf("after a restart %+v", in)
 	}
-	if err := m2.SetOn("fake", true, false); err != nil {
+	if err := setOn(m2, true, false); err != nil {
 		t.Errorf("asked again after a restart: %v", err)
 	}
 }

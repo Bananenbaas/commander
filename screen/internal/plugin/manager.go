@@ -87,9 +87,8 @@ const (
 
 // Errors of SetOn and Action.
 var (
-	ErrUnknown  = errors.New("there is no such plugin")
-	ErrNotAsked = errors.New("the plugin is switched on only after the question was answered")
-	ErrNotOn    = errors.New("the plugin is not running")
+	ErrUnknown = errors.New("there is no such plugin")
+	ErrNotOn   = errors.New("the plugin is not running")
 	// errNoConsent: the Manager has no ConsentStore, so it cannot keep a yes.
 	errNoConsent = errors.New("there is no place to keep the consent")
 )
@@ -498,18 +497,13 @@ func (m *Manager) allowedLocked(id string) bool { return m.allowed[id] != "" }
 // held.
 func (m *Manager) onLocked(id string) bool { return m.entries[id].On && m.allowedLocked(id) }
 
-// allow records that the user allowed plugin id, in folder dir, to run with
-// the files it has now. undo puts back what was allowed before, for a
-// switch-on that fails after it; it is nil after an error.
-func (m *Manager) allow(id, dir string) (undo func(), err error) {
+// allow records that the user allowed plugin id to run with the files of
+// fingerprint fp. undo puts back what was allowed before, for a switch-on
+// that fails after it; it is nil after an error.
+func (m *Manager) allow(id, fp string) (undo func(), err error) {
 	if m.o.Consent == nil {
 		m.logf("plugin %s: not switched on: %v", id, errNoConsent)
 		return nil, errNoConsent
-	}
-	fp, err := Fingerprint(dir)
-	if err != nil {
-		m.logf("plugin %s: not switched on, as its files cannot be fingerprinted: %v", id, err)
-		return nil, fmt.Errorf("fingerprinting plugin %s: %w", id, err)
 	}
 	m.mu.Lock()
 	prev := m.allowed[id]
@@ -539,38 +533,58 @@ func (m *Manager) allow(id, dir string) (undo func(), err error) {
 	return undo, nil
 }
 
-// SetOn switches plugin id on or off and saves that. Switching on needs
-// the question answered: answered says the user answered it now, which is
-// kept in the ConsentStore with the fingerprint of the plugin's files. A
-// plugin that is on and stopped is started again.
-func (m *Manager) SetOn(id string, on, answered bool) error {
+type Question struct {
+	Files   string `json:"files"`
+	Changed bool   `json:"changed"`
+}
+
+// SetOn switches plugin id on or off and saves that. Switching on needs a
+// yes for the files the plugin has now. Without one nothing is saved or
+// started, and SetOn returns the Question to ask: Files is the fingerprint
+// of the files it is about, Changed says the user allowed other files
+// before. yes is the Files of the question the user answered, "" without an
+// answer; a yes for files that were replaced since brings a new Question. A
+// yes is kept in the ConsentStore. A plugin that is on and stopped is
+// started again.
+func (m *Manager) SetOn(id string, on bool, yes string) (*Question, error) {
 	m.mu.Lock()
 	p := m.plugins[id]
 	if p == nil || m.closed {
 		m.mu.Unlock()
-		return ErrUnknown
+		return nil, ErrUnknown
 	}
-	allowed, dir := m.allowedLocked(id), p.man.Dir
+	allowed, dir := m.allowed[id], p.man.Dir
+	changed := allowed != "" || p.status == StatusChanged
 	m.mu.Unlock()
-	if on && !allowed && !answered {
-		return ErrNotAsked
-	}
 	// undo takes back a consent saved below when the switch-on fails after
 	// it, so a failed switch-on leaves no consent.
 	undo := func() {}
-	if on && answered {
+	if on {
 		// Hashed without the lock: a large plugin takes a moment.
-		u, err := m.allow(id, dir)
-		if err != nil {
-			return err
+		fp, err := Fingerprint(dir)
+		switch {
+		case err != nil && (allowed == "" || yes != ""):
+			m.logf("plugin %s: not switched on, as its files cannot be fingerprinted: %v", id, err)
+			return nil, fmt.Errorf("fingerprinting plugin %s: %w", id, err)
+		case err != nil || fp == allowed:
+		case fp == yes:
+			u, err := m.allow(id, fp)
+			if err != nil {
+				return nil, err
+			}
+			undo = u
+		default:
+			if yes != "" {
+				m.logf("plugin %s: not switched on, as its files changed after the question was asked; it is asked again", id)
+			}
+			return &Question{Files: fp, Changed: changed}, nil
 		}
-		undo = u
 	}
 	m.mu.Lock()
 	if m.plugins[id] != p || m.closed {
 		m.mu.Unlock()
 		undo()
-		return ErrUnknown
+		return nil, ErrUnknown
 	}
 	e := m.entries[id]
 	next := map[string]Entry{}
@@ -584,7 +598,7 @@ func (m *Manager) SetOn(id string, on, answered bool) error {
 	if err := SaveSettings(m.o.Dir, next); err != nil {
 		m.mu.Unlock()
 		undo()
-		return fmt.Errorf("saving %s/%s: %w", Folder, SettingsFile, err)
+		return nil, fmt.Errorf("saving %s/%s: %w", Folder, SettingsFile, err)
 	}
 	m.entries = next
 	var wait *runner
@@ -614,7 +628,7 @@ func (m *Manager) SetOn(id string, on, answered bool) error {
 		m.mu.Unlock()
 	}
 	m.changed()
-	return nil
+	return nil, nil
 }
 
 // startLocked starts the goroutine that runs p; m.mu is held.

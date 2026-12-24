@@ -6,6 +6,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- Settings, Plugins: when you switch a plugin on after its files were
+  replaced, Commander asks right away whether to switch it on, and says that
+  the files changed. Before, it asked only when you switched the plugin on a
+  second time.
+
 ## [0.3.0-beta.2] - 2026-12-24
 
 ### Highlights

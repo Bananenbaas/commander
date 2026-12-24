@@ -18,6 +18,7 @@ var pluginTexts = map[string][]string{
 		"On", "Off",
 		`Switch on the plugin "`,
 		`"?`,
+		"The plugin's files changed since you switched it on.",
 		`It is a program that runs on this PC with your rights, started by Commander. Only switch on plugins you trust.`,
 		"Switch on", "Cancel",
 	},
@@ -84,10 +85,8 @@ func TestPluginTileSaysTheStatus(t *testing.T) {
 	if n := strings.Count(app, "p.status"); n != 1 {
 		t.Errorf("app.js reads p.status %d times, want once: as it is, in the note", n)
 	}
-	for _, s := range []string{plugin.StatusChanged, "files changed since you switched it on"} {
-		if strings.Contains(app, s) {
-			t.Errorf("app.js holds its own copy of %q", s)
-		}
+	if strings.Contains(app, plugin.StatusChanged) {
+		t.Errorf("app.js holds its own copy of %q", plugin.StatusChanged)
 	}
 	if plugin.StatusChanged != "Off. The plugin's files changed since you switched it on. Switch it on again if you trust the new files." {
 		t.Errorf("the tile of a plugin whose files changed says %q", plugin.StatusChanged)
@@ -97,17 +96,17 @@ func TestPluginTileSaysTheStatus(t *testing.T) {
 // TestPluginsReachTheEditors: the KB7's and the DisplayPad's button editor
 // and the lighting get the plugins of the state, only the DisplayPad's
 // editor offers "Shows" (the KB7 shows no plugin values, decided on
-// 2026-12-02) while both offer the Plugin action step, and the
-// question is asked before switching a plugin on the first time only.
+// 2026-12-02) while both offer the Plugin action step, and Commander says
+// whether the question is asked before a plugin is switched on.
 func TestPluginsReachTheEditors(t *testing.T) {
 	for file, wants := range map[string][]string{
 		"app.js": {
 			"atRest: atRest, targets: buttonTargets, plugins: plugins",
 			"atRest: atRest, plugins: plugins, names: NAMES",
 			"plugins: plugins, names: NAMES\n",
-			"if (!p.on && !p.asked) {",
-			"askPlugin(p, name, sw);",
-			"setPlugin(p, true, true);",
+			`setPlugin(p, name, !p.on, "");`,
+			"if (res && res.question) {\n        askPlugin(p, name, res.question);\n      }",
+			"setPlugin(p, name, true, str(question.files));",
 			`call("plugins")`,
 		},
 		"displaypad.js": {"plugins: api.plugins,", "pluginValues: true,"},
@@ -135,15 +134,15 @@ func TestPluginsReachTheEditors(t *testing.T) {
 // TestPluginQuestionDialog: the question before a plugin is switched on is
 // the ask dialog over the window (the work dialog's look), not a block in
 // the plugin's tile: its first sentence is the title, the two after it the
-// body that describes the dialog. The switch stays off until Switch on, and
+// body that describes the dialog, after a sentence that says the files
+// changed when they did. The switch stays off until Switch on, and
 // the focus goes back to the switch when the dialog closes.
 func TestPluginQuestionDialog(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
 		"return \"Switch on the plugin \\\"\" + name + \"\\\"?\";",
 		"pluginAskDlg = window.CommanderGames.askDialog(el);",
-		"pluginAskDlg.open(pluginQuestion(name), \"Switch on\", back, function () {\n      setPlugin(p, true, true);\n    }, PLUGIN_QUESTION_MORE);",
-		"askPlugin(p, name, sw);\n          return;",
+		"pluginAskDlg.open(pluginQuestion(name), \"Switch on\", back, function () {\n      setPlugin(p, name, true, str(question.files));\n    }, [question.changed === true ? PLUGIN_CHANGED : \"\", PLUGIN_QUESTION_MORE]);",
 		`sw.setAttribute("aria-checked", p.on ? "true" : "false");`,
 	} {
 		if !strings.Contains(app, want) {

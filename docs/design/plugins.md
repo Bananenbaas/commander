@@ -108,6 +108,7 @@ its status and its last log line.
 | Status | Running, Stopped, Off, Could not start. The reason is in the log. |
 | Status of a plugin whose files changed | Off. The plugin's files changed since you switched it on. Switch it on again if you trust the new files. |
 | Question when switching on | Switch on the plugin "<name>"? It is a program that runs on this PC with your rights, started by Commander. Only switch on plugins you trust. |
+| Before the second sentence of that question, when the user allowed other files of the plugin before | The plugin's files changed since you switched it on. |
 | Question buttons | Switch on, Cancel |
 | Editor choice | Shows: Title / Plugin value |
 | Editor fields | Plugin, Value, Text |

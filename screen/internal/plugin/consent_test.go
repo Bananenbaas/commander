@@ -158,7 +158,7 @@ func TestCopiedYesCountsForNothing(t *testing.T) {
 	if in := info(m, "fake"); in.On || in.Asked || in.Status != StatusOff {
 		t.Fatalf("info %+v", in)
 	}
-	if err := m.SetOn("fake", true, false); !errors.Is(err, ErrNotAsked) {
+	if err := setOn(m, true, false); !errors.Is(err, errAsked) {
 		t.Fatalf("switching on without the question: %v", err)
 	}
 	if _, n := store.state(); n != 0 || store.get("fake") != "" {
@@ -195,10 +195,10 @@ func TestChangedFilesSwitchOff(t *testing.T) {
 	if got := m.Fill(button("{value}")).Title; got != "Fake game is off." {
 		t.Errorf("button: %q", got)
 	}
-	if err := m.SetOn("fake", true, false); !errors.Is(err, ErrNotAsked) {
+	if err := setOn(m, true, false); !errors.Is(err, errAsked) {
 		t.Fatalf("switching on without the question: %v", err)
 	}
-	if err := m.SetOn("fake", true, true); err != nil {
+	if err := setOn(m, true, true); err != nil {
 		t.Fatal(err)
 	}
 	// Right after the switch-on, before or after the runner reports, the
@@ -238,7 +238,7 @@ func TestChangedFilesClearedAtSwitchOn(t *testing.T) {
 	mu.Lock()
 	armed = true
 	mu.Unlock()
-	if err := m.SetOn("fake", true, true); err != nil {
+	if err := setOn(m, true, true); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the start", lg, func() bool { return info(m, "fake").Status == StatusRunning })
@@ -246,6 +246,131 @@ func TestChangedFilesClearedAtSwitchOn(t *testing.T) {
 	defer mu.Unlock()
 	if len(seen) == 0 || (seen[0] != StatusOff && seen[0] != StatusRunning) || slices.Contains(seen, StatusChanged) {
 		t.Errorf("statuses from the switch-on on: %q", seen)
+	}
+}
+
+func addFile(t *testing.T, dir, name string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(pluginDir(dir), name), []byte(name), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func ask(t *testing.T, m *Manager, yes string) *Question {
+	t.Helper()
+	q, err := m.SetOn("fake", true, yes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if q == nil {
+		t.Fatal("the question did not come")
+	}
+	return q
+}
+
+func TestUpdatedWhileOffAsksAtOnce(t *testing.T) {
+	dir := fakeDir(t, "normal", true)
+	old := fingerprintOf(t, dir)
+	store := &memStore{takenOver: true, recs: map[string]string{"fake": old}}
+	m, lg := start(t, dir, Options{Consent: store})
+	waitFor(t, "the start", lg, func() bool { return info(m, "fake").Status == StatusRunning })
+	if err := setOn(m, false, false); err != nil {
+		t.Fatal(err)
+	}
+	addFile(t, dir, "extra.dll")
+	settings := settingsText(t, dir)
+	q := ask(t, m, "")
+	if want := (Question{Files: fingerprintOf(t, dir), Changed: true}); *q != want {
+		t.Errorf("question %+v, want %+v", *q, want)
+	}
+	notRunning(t, m)
+	if in := info(m, "fake"); in.On || in.Status != StatusOff {
+		t.Errorf("while the question is open: %+v", in)
+	}
+	if settingsText(t, dir) != settings || store.get("fake") != old {
+		t.Error("the question saved something")
+	}
+	if n := lg.count("plugin fake: started"); n != 1 {
+		t.Fatalf("started %d times before the yes:\n%s", n, lg)
+	}
+	if again, err := m.SetOn("fake", true, q.Files); again != nil || err != nil {
+		t.Fatalf("after the yes: %+v, %v", again, err)
+	}
+	waitFor(t, "the start after the yes", lg, func() bool { return info(m, "fake").Status == StatusRunning })
+	if got := store.get("fake"); got != q.Files {
+		t.Errorf("record %q, want %q", got, q.Files)
+	}
+}
+
+func TestFirstQuestionSaysNothingChanged(t *testing.T) {
+	m, _ := start(t, fakeDir(t, "normal", false), Options{Consent: &memStore{takenOver: true}})
+	if q := ask(t, m, ""); q.Changed {
+		t.Errorf("question %+v", *q)
+	}
+}
+
+func TestQuestionAfterChangedStatusSaysChanged(t *testing.T) {
+	dir := fakeDir(t, "normal", true)
+	store := &memStore{takenOver: true, recs: map[string]string{"fake": fingerprintOf(t, dir)}}
+	addFile(t, dir, "extra.dll")
+	m, lg := start(t, dir, Options{Consent: store})
+	waitFor(t, "the refusal", lg, func() bool { return info(m, "fake").Status == StatusChanged })
+	if q := ask(t, m, ""); !q.Changed {
+		t.Errorf("question %+v", *q)
+	}
+}
+
+func TestYesCoversOnlyTheFilesAskedAbout(t *testing.T) {
+	for _, allowedBefore := range []bool{false, true} {
+		dir := fakeDir(t, "normal", false)
+		store := &memStore{takenOver: true}
+		old := ""
+		if allowedBefore {
+			old = fingerprintOf(t, dir)
+			store.recs = map[string]string{"fake": old}
+			addFile(t, dir, "update.dll")
+		}
+		m, lg := start(t, dir, Options{Consent: store})
+		q := ask(t, m, "")
+		addFile(t, dir, "after.dll")
+		q2 := ask(t, m, q.Files)
+		if want := (Question{Files: fingerprintOf(t, dir), Changed: allowedBefore}); *q2 != want {
+			t.Errorf("second question %+v, want %+v", *q2, want)
+		}
+		notRunning(t, m)
+		if got := store.get("fake"); got != old {
+			t.Errorf("record %q, want %q", got, old)
+		}
+		if lg.count("its files changed after the question was asked") != 1 || lg.count("plugin fake: started") != 0 {
+			t.Errorf("log:\n%s", lg)
+		}
+		if again, err := m.SetOn("fake", true, q2.Files); again != nil || err != nil {
+			t.Fatalf("after the second yes: %+v, %v", again, err)
+		}
+		waitFor(t, "the start", lg, func() bool { return info(m, "fake").Status == StatusRunning })
+	}
+}
+
+type hookStore struct {
+	*memStore
+	onSave func()
+}
+
+func (s *hookStore) Save(id, fp string) error {
+	s.onSave()
+	return s.memStore.Save(id, fp)
+}
+
+func TestChangedBetweenYesAndStart(t *testing.T) {
+	dir := fakeDir(t, "normal", false)
+	store := &hookStore{memStore: &memStore{takenOver: true}, onSave: func() { addFile(t, dir, "after.dll") }}
+	m, lg := start(t, dir, Options{Consent: store})
+	if err := setOn(m, true, true); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the refusal", lg, func() bool { return info(m, "fake").Status == StatusChanged })
+	if lg.count("plugin fake: started") != 0 {
+		t.Errorf("started:\n%s", lg)
 	}
 }
 
@@ -283,7 +408,7 @@ func TestChangedFilesAfterRestart(t *testing.T) {
 	if lg2.count("plugin fake: started") != 0 {
 		t.Fatalf("started:\n%s", lg2)
 	}
-	if err := m2.SetOn("fake", false, false); err != nil {
+	if err := setOn(m2, false, false); err != nil {
 		t.Fatal(err)
 	}
 	if in := info(m2, "fake"); in.On || in.Status != StatusOff {
@@ -306,7 +431,7 @@ func TestOtherOffCausesSayOff(t *testing.T) {
 		store := &memStore{takenOver: true, recs: map[string]string{"fake": fingerprintOf(t, dir)}}
 		m, lg := start(t, dir, Options{Consent: store})
 		waitFor(t, "the start", lg, func() bool { return info(m, "fake").Status == StatusRunning })
-		if err := m.SetOn("fake", false, false); err != nil {
+		if err := setOn(m, false, false); err != nil {
 			t.Fatal(err)
 		}
 		if in := info(m, "fake"); in.Status != StatusOff {
@@ -332,7 +457,7 @@ func TestSwitchOnStoresRecord(t *testing.T) {
 	dir := fakeDir(t, "normal", false)
 	store := &memStore{takenOver: true}
 	m, lg := start(t, dir, Options{Consent: store})
-	if err := m.SetOn("fake", true, true); err != nil {
+	if err := setOn(m, true, true); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := store.get("fake"), fingerprintOf(t, dir); got != want {
@@ -403,7 +528,7 @@ func TestFailingStore(t *testing.T) {
 		dir := fakeDir(t, "normal", false)
 		store := &memStore{takenOver: true, saveErr: errors.New("disk full")}
 		m, lg := start(t, dir, Options{Consent: store})
-		if err := m.SetOn("fake", true, true); err == nil {
+		if err := setOn(m, true, true); err == nil {
 			t.Fatal("switched on without a saved consent")
 		}
 		notRunning(t, m)
@@ -421,7 +546,7 @@ func TestFailingStore(t *testing.T) {
 		m.Start()
 		t.Cleanup(m.Close)
 		notRunning(t, m)
-		if err := m.SetOn("fake", true, true); !errors.Is(err, errNoConsent) {
+		if err := setOn(m, true, true); !errors.Is(err, errNoConsent) {
 			t.Errorf("switching on without a store: %v", err)
 		}
 		notRunning(t, m)
@@ -445,11 +570,11 @@ func TestFingerprintFails(t *testing.T) {
 	if lg.count("cannot be fingerprinted") != 4 || lg.count("plugin fake: started") != 0 {
 		t.Errorf("log:\n%s", lg)
 	}
-	if err := m.SetOn("fake", false, false); err != nil {
+	if err := setOn(m, false, false); err != nil {
 		t.Fatal(err)
 	}
 	limitFiles = old
-	if err := m.SetOn("fake", true, false); err != nil {
+	if err := setOn(m, true, false); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the start", lg, func() bool { return info(m, "fake").Status == StatusRunning })
@@ -495,7 +620,7 @@ func TestFailedSwitchOnLeavesNoConsent(t *testing.T) {
 	}
 	store := &memStore{takenOver: true}
 	m, _ := start(t, dir, Options{Consent: store})
-	if err := m.SetOn("fake", true, true); err == nil {
+	if err := setOn(m, true, true); err == nil {
 		t.Fatal("switched on without saving the settings")
 	}
 	if got := store.get("fake"); got != "" {
@@ -504,7 +629,7 @@ func TestFailedSwitchOnLeavesNoConsent(t *testing.T) {
 	if in := info(m, "fake"); in.On || in.Asked {
 		t.Errorf("info %+v", in)
 	}
-	if err := m.SetOn("fake", true, false); !errors.Is(err, ErrNotAsked) {
+	if err := setOn(m, true, false); !errors.Is(err, errAsked) {
 		t.Errorf("switching on again without the question: %v", err)
 	}
 	notRunning(t, m)

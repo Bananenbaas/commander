@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -40,21 +41,21 @@ func (f *fakePlugins) Refresh() {
 	f.mu.Unlock()
 }
 
-func (f *fakePlugins) SetOn(id string, on, answered bool) error {
+func (f *fakePlugins) SetOn(id string, on bool, yes string) (*plugin.Question, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if id != "sc" {
-		return plugin.ErrUnknown
+		return nil, plugin.ErrUnknown
 	}
-	if on && !f.info.Asked && !answered {
-		return plugin.ErrNotAsked
+	if on && !f.info.Asked && yes != "v2" {
+		return &plugin.Question{Files: "v2", Changed: true}, nil
 	}
-	f.info.On, f.info.Asked = on, f.info.Asked || answered
+	f.info.On, f.info.Asked = on, f.info.Asked || yes == "v2"
 	f.info.Status = plugin.StatusOff
 	if on {
 		f.info.Status = plugin.StatusRunning
 	}
-	return nil
+	return nil, nil
 }
 
 func (f *fakePlugins) Fill(b layout.Button) layout.Button {
@@ -84,13 +85,18 @@ func TestPluginCalls(t *testing.T) {
 	if p.refreshes != 1 {
 		t.Errorf("%d refreshes", p.refreshes)
 	}
-	_, err := s.Handle(context.Background(), "setPlugin", json.RawMessage(`{"id":"sc","on":true}`))
-	if !errors.Is(err, plugin.ErrNotAsked) {
-		t.Fatalf("without the answer: %v", err)
+	for _, args := range []string{`{"id":"sc","on":true}`, `{"id":"sc","on":true,"files":"v1"}`} {
+		m = call(t, s, "setPlugin", args)
+		if want := map[string]any{"files": "v2", "changed": true}; !reflect.DeepEqual(m["question"], want) {
+			t.Fatalf("%s: question %v, want %v", args, m["question"], want)
+		}
+		if got := m["plugins"].([]any)[0].(map[string]any); got["on"] != false {
+			t.Fatalf("%s: switched on without the answer", args)
+		}
 	}
-	m = call(t, s, "setPlugin", `{"id":"sc","on":true,"answered":true}`)
-	if got := m["plugins"].([]any)[0].(map[string]any); got["on"] != true || got["asked"] != true || got["status"] != "Running" {
-		t.Errorf("after switching on %v", got)
+	m = call(t, s, "setPlugin", `{"id":"sc","on":true,"files":"v2"}`)
+	if got := m["plugins"].([]any)[0].(map[string]any); m["question"] != nil || got["on"] != true || got["asked"] != true || got["status"] != "Running" {
+		t.Errorf("after switching on %v", m)
 	}
 	if _, err := s.Handle(context.Background(), "setPlugin", json.RawMessage(`{"id":"nope","on":false}`)); !errors.Is(err, plugin.ErrUnknown) {
 		t.Errorf("unknown: %v", err)
@@ -100,7 +106,7 @@ func TestPluginCalls(t *testing.T) {
 	if m := call(t, bare, "plugins", ""); len(m["plugins"].([]any)) != 0 {
 		t.Errorf("without plugins %v", m)
 	}
-	if _, err := bare.Handle(context.Background(), "setPlugin", json.RawMessage(`{"id":"sc","on":true,"answered":true}`)); err == nil {
+	if _, err := bare.Handle(context.Background(), "setPlugin", json.RawMessage(`{"id":"sc","on":true}`)); err == nil {
 		t.Error("setPlugin without plugins")
 	}
 }
@@ -127,7 +133,7 @@ func TestPluginsInTheState(t *testing.T) {
 		t.Fatalf("an event for nothing: %s", ev.Data)
 	case <-time.After(100 * time.Millisecond):
 	}
-	p.SetOn("sc", true, true)
+	p.SetOn("sc", true, "v2")
 	s.PluginsChanged()
 	waitState(t, s, `"status":"Running"`)
 }
