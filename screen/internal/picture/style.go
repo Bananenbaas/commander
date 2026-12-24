@@ -19,59 +19,43 @@ import (
 //go:embed fonts/OFL.txt
 var fontLicense string
 
-// FontLicense is the license text that travels with the default font. The
-// other built-in fonts have theirs next to it in fonts/.
 func FontLicense() string { return fontLicense }
 
-// ErrTitleTooLong is returned when a title does not fit at the smallest size.
 var ErrTitleTooLong = errors.New("picture: title does not fit on the button")
 
-// Style describes a built-in button picture.
 type Style struct {
-	Color  color.NRGBA // frame, accents and symbol color
-	Symbol image.Image // optional, white on transparent; tinted with Color
-	Title  string
-	// TitleAt is where the title's center is; unset, the title is in the
-	// band at the bottom.
-	TitleAt Place
-	// TitleSize is SizeSmall, SizeMedium or SizeLarge; "" is SizeMedium.
+	Color     color.NRGBA
+	Symbol    image.Image
+	Title     string
+	TitleAt   Place
 	TitleSize string
-	// Font is a built-in font's name (see Fonts), the absolute path of a
-	// font file, or "" for DefaultFont.
-	Font string
+	Font      string
 }
 
-// Place is a point of the picture as fractions of its width and height,
-// 0 to 1. The zero Place is unset.
 type Place struct {
 	X, Y float64
 	Set  bool
 }
 
-// The title sizes.
 const (
 	SizeSmall  = "small"
 	SizeMedium = "medium"
 	SizeLarge  = "large"
 )
 
-// titleSizes are the largest and smallest pixel sizes of each title size:
-// a title is drawn at the largest that fits titleMaxW. Medium is the size
-// every title had before the size could be chosen.
 var titleSizes = map[string][2]int{
 	SizeSmall:  {17, 13},
 	SizeMedium: {maxTitle, minTitle},
 	SizeLarge:  {30, minTitle},
 }
 
-// ValidSize reports whether s is a title size; "" counts as medium.
 func ValidSize(s string) bool {
 	_, ok := titleSizes[s]
 	return ok || s == ""
 }
 
 const (
-	ss        = 4 // supersampling factor
+	ss        = 4
 	maxTitle  = 23
 	minTitle  = 17
 	titleMaxW = 136
@@ -90,13 +74,11 @@ func newFace(f *opentype.Font, px int) (font.Face, error) {
 	})
 }
 
-// Render draws the built-in button style at 4x and box-filters it down.
 func Render(s Style) (*image.NRGBA, error) {
 	big := image.NewRGBA(image.Rect(0, 0, W*ss, H*ss))
 	const k = 130 + 111 - 20
 	inset := 4 * math.Sqrt2
 
-	// Shapes are tested at the center of each supersampled pixel.
 	inFrame := func(x, y float64) bool {
 		return x >= 12 && x <= 130 && y >= 3 && y <= 111 && x+y <= k
 	}
@@ -153,9 +135,6 @@ func premul(c color.NRGBA) color.RGBA {
 	return color.RGBA{uint8(r >> 8), uint8(g >> 8), uint8(b >> 8), uint8(a >> 8)}
 }
 
-// TitleFits reports whether s.Title fits on the button at its title size,
-// as Render draws it; an empty title fits. It fails only for a size or a
-// font Render would refuse too.
 func TitleFits(s Style) (bool, error) {
 	if s.Title == "" {
 		return true, nil
@@ -214,10 +193,8 @@ func drawTitle(dst *image.RGBA, s Style) error {
 	w := font.MeasureString(face, title)
 	capH := face.Metrics().CapHeight
 	if capH <= 0 {
-		// A font without a cap height: about that of most fonts.
 		capH = face.Metrics().Ascent * 7 / 10
 	}
-	// Unset, the title is centered in the band at the bottom.
 	centerY := fixed.I((bandTop + bandBot) * ss / 2)
 	x := (fixed.I(W*ss) - w) / 2
 	if s.TitleAt.Set {
@@ -225,9 +202,6 @@ func drawTitle(dst *image.RGBA, s Style) error {
 		centerY = fixed.Int26_6(math.Round(clamp01(s.TitleAt.Y) * H * ss * 64))
 	}
 	y := centerY + capH/2
-	// The default title, as drawn before it could be moved, sized or set in
-	// another font, keeps its exact place; every other one is kept inside
-	// the picture, outline included.
 	if s.TitleAt.Set || (s.TitleSize != "" && s.TitleSize != SizeMedium) || (s.Font != "" && s.Font != DefaultFont) {
 		ink, _ := font.BoundString(face, title)
 		x = keepInside(x, ink.Min.X, ink.Max.X, fixed.I(W*ss))
@@ -238,7 +212,6 @@ func drawTitle(dst *image.RGBA, s Style) error {
 	d := &font.Drawer{Dst: mask, Src: image.Opaque, Face: face, Dot: fixed.Point26_6{X: x, Y: y}}
 	d.DrawString(title)
 
-	// Outline: dilate the mask by a disc of radius 2 px at 4x.
 	r := outlineR * ss
 	var offs []image.Point
 	for dy := -r; dy <= r; dy++ {
@@ -267,16 +240,12 @@ func drawTitle(dst *image.RGBA, s Style) error {
 			}
 		}
 	}
-	// 90% black through the dilated mask, then the white text through its own.
 	draw.DrawMask(dst, dst.Bounds(), image.NewUniform(color.RGBA{0, 0, 0, 255}), image.Point{},
 		scaleAlpha(out, 0.9), image.Point{}, draw.Over)
 	draw.DrawMask(dst, dst.Bounds(), image.White, image.Point{}, mask, image.Point{}, draw.Over)
 	return nil
 }
 
-// keepInside moves pos so that the ink from pos+lo to pos+hi, with the
-// outline around it, lies within 0 and limit; ink wider than that is
-// centered.
 func keepInside(pos, lo, hi, limit fixed.Int26_6) fixed.Int26_6 {
 	pad := fixed.I(outlineR * ss)
 	if hi-lo+2*pad >= limit {
@@ -309,7 +278,6 @@ func scaleAlpha(a *image.Alpha, f float64) *image.Alpha {
 	return r
 }
 
-// downsample box-filters a 4x premultiplied image to 1x straight alpha.
 func downsample(big *image.RGBA) *image.NRGBA {
 	out := image.NewNRGBA(image.Rect(0, 0, W, H))
 	const n = ss * ss

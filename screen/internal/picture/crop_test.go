@@ -17,9 +17,6 @@ var (
 	qWhite = color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}
 )
 
-// quadrants is a w x h picture of four colors: red at the top left,
-// green at the top right, blue at the bottom left and white at the bottom
-// right.
 func quadrants(w, h int) *image.NRGBA {
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	for y := 0; y < h; y++ {
@@ -66,8 +63,6 @@ func TestFillAndMaxZoom(t *testing.T) {
 	}
 }
 
-// TestCropAtFitIsFitInto: without a crop, and at a zoom of 1 wherever the
-// center is asked for, a picture is drawn exactly as FitInto draws it.
 func TestCropAtFitIsFitInto(t *testing.T) {
 	for _, src := range []image.Image{quadrants(200, 100), quadrants(37, 91), quadrants(142, 148)} {
 		want := FitInto(src, W, H)
@@ -79,9 +74,6 @@ func TestCropAtFitIsFitInto(t *testing.T) {
 	}
 }
 
-// TestCropFill: at Fill the space is covered, the picture's middle shows,
-// and the point asked for moves the part that shows until an edge of the
-// picture reaches the space's.
 func TestCropFill(t *testing.T) {
 	src := quadrants(200, 100)
 	img := CropInto(src, 100, 100, Crop{Zoom: 2})
@@ -94,7 +86,6 @@ func TestCropFill(t *testing.T) {
 			t.Errorf("corner %v has alpha %d: the space is not covered", p, a)
 		}
 	}
-	// The left edge: as far left as the picture goes, and no further.
 	for _, x := range []float64{0, 0.25} {
 		img = CropInto(src, 100, 100, Crop{Zoom: 2, At: Place{X: x, Y: 0.5, Set: true}})
 		at(t, img, 1, 25, qRed)
@@ -106,8 +97,6 @@ func TestCropFill(t *testing.T) {
 	at(t, img, 98, 75, qWhite)
 }
 
-// TestCropZoomIn: zoomed in four times on the middle of the top left
-// quadrant, only red shows.
 func TestCropZoomIn(t *testing.T) {
 	img := CropInto(quadrants(200, 100), 100, 100, Crop{Zoom: 4, At: Place{X: 0.25, Y: 0.25, Set: true}})
 	for _, p := range [][2]int{{2, 2}, {50, 50}, {97, 97}, {97, 2}, {2, 97}} {
@@ -115,11 +104,8 @@ func TestCropZoomIn(t *testing.T) {
 	}
 }
 
-// TestCropBetweenFitAndFill: the side that is still smaller than the space
-// is centered with empty bands, as Fit leaves them; the other is covered.
 func TestCropBetweenFitAndFill(t *testing.T) {
 	img := CropInto(quadrants(200, 100), 100, 100, Crop{Zoom: 1.5, At: Place{X: 0.5, Y: 0, Set: true}})
-	// 150 x 75: 12.5 pixels empty above and below.
 	if a := img.NRGBAAt(50, 5).A; a != 0 {
 		t.Errorf("above the picture alpha %d, want 0", a)
 	}
@@ -133,8 +119,6 @@ func TestCropBetweenFitAndFill(t *testing.T) {
 	}
 }
 
-// TestCropZoomIsCapped: past PastFill times Fill the picture is drawn as
-// at that zoom.
 func TestCropZoomIsCapped(t *testing.T) {
 	src := quadrants(100, 100)
 	place := Place{X: 0.3, Y: 0.6, Set: true}
@@ -144,8 +128,6 @@ func TestCropZoomIsCapped(t *testing.T) {
 	}
 }
 
-// TestCropLargePicture: a large picture zoomed in is drawn from the part
-// that shows, in the right place.
 func TestCropLargePicture(t *testing.T) {
 	src := quadrants(4000, 3000)
 	img := CropInto(src, 800, 240, Crop{Zoom: 8, At: Place{X: 0.75, Y: 0.75, Set: true}})

@@ -14,8 +14,6 @@ import (
 	"testing"
 )
 
-// hugePNG is a PNG signature, an IHDR chunk that claims w x h pixels and an
-// IEND chunk: a few dozen bytes that would make a decoder allocate w*h*4.
 func hugePNG(w, h int) []byte {
 	var b bytes.Buffer
 	b.Write([]byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'})
@@ -48,7 +46,7 @@ func TestLoadPNGLimits(t *testing.T) {
 	cases := []struct {
 		name string
 		data []byte
-		want error // nil: loads; errAny: some decode error
+		want error
 	}{
 		{"normal", valid, nil},
 		{"width over", hugePNG(MaxSide+1, 10), ErrTooLarge},
@@ -105,8 +103,6 @@ func TestLoadImageRefusesHuge(t *testing.T) {
 	}
 }
 
-// The size check must stop a picture before the decoder is reached. The
-// decoder here is a spy: it fails the test when it is called.
 func TestTooLargeNeverReachesTheDecoder(t *testing.T) {
 	spy := func(io.Reader) (image.Image, error) {
 		t.Error("the decoder was called for a picture over the limit")
@@ -123,5 +119,29 @@ func TestTooLargeNeverReachesTheDecoder(t *testing.T) {
 	}
 	if _, err := DecodePNG(make([]byte, MaxFileSize+1)); !errors.Is(err, ErrFileTooLarge) {
 		t.Errorf("err = %v", err)
+	}
+}
+
+func TestTheCheckedBytesAreTheOnesDecoded(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "p.png")
+	if err := os.WriteFile(path, normalPNG(t, 2, 2), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	checkThenRewrite := func(r io.Reader) (image.Config, error) {
+		c, err := png.DecodeConfig(r)
+		if werr := os.WriteFile(path, hugePNG(60000, 60000), 0o644); werr != nil {
+			t.Fatal(werr)
+		}
+		return c, err
+	}
+	decoded := func(r io.Reader) (image.Image, error) {
+		c, err := png.DecodeConfig(r)
+		if err != nil || c.Width != 2 || c.Height != 2 {
+			t.Errorf("the decoder got a picture of %d x %d, %v", c.Width, c.Height, err)
+		}
+		return nil, nil
+	}
+	if _, err := load(path, checkThenRewrite, decoded); err != nil {
+		t.Fatal(err)
 	}
 }

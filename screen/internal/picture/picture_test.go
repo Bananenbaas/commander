@@ -110,7 +110,6 @@ func TestRender(t *testing.T) {
 	if a := img.NRGBAAt(2, 2).A; a != 0 {
 		t.Errorf("outside alpha %d", a)
 	}
-	// The lower-right corner of the box is cut away.
 	if a := img.NRGBAAt(129, 110).A; a != 0 {
 		t.Errorf("cut corner alpha %d", a)
 	}
@@ -160,7 +159,6 @@ func TestRenderShrinksLongTitle(t *testing.T) {
 		defer fc.Close()
 		return font.MeasureString(fc, s).Ceil() / ss
 	}
-	// Too wide at 23 px, fits at 17 px.
 	title := ""
 	for _, w := range strings.Fields("Mute microphone and speakers right now please thanks") {
 		title += w + " "

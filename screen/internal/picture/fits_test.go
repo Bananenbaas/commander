@@ -8,7 +8,6 @@ import (
 	"testing"
 )
 
-// TestTitleFitsAsRenderDraws: TitleFits says what Render does.
 func TestTitleFitsAsRenderDraws(t *testing.T) {
 	for _, s := range []Style{
 		{Title: ""},

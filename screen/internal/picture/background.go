@@ -10,14 +10,8 @@ import (
 	xdraw "golang.org/x/image/draw"
 )
 
-// BW and BH are the screen background size in pixels (portrait).
 const BW, BH = 480, 800
 
-// Background turns src into the keyboard's background bytes and the
-// thumbnail its background picker shows. src is scaled to cover the whole
-// 480 x 800 screen, keeping its proportions, and cropped in the middle; it is
-// drawn over black, so transparency shows as black. The thumbnail is the
-// whole background squashed to 142 x 148, as Swarm II sends it.
 func Background(src image.Image) (full, thumb []byte, err error) {
 	if src == nil {
 		return nil, nil, errors.New("picture: nil background")
@@ -50,11 +44,9 @@ func Background(src image.Image) (full, thumb []byte, err error) {
 	return full, thumb, nil
 }
 
-// coverRect is where an sw x sh image goes, scaled uniformly, so that it
-// covers a w x h area centered on it; the parts outside the area are cut off.
 func coverRect(sw, sh, w, h int) image.Rectangle {
 	nw, nh := w, h
-	if sw*h > sh*w { // wider than the area: height limits, sides are cut
+	if sw*h > sh*w {
 		nw = (sw*h + sh/2) / sh
 	} else {
 		nh = (sh*w + sw/2) / sw

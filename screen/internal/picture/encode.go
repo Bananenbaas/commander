@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Package picture turns a button into the bytes the keyboard stores for a
-// picture: 142 x 148 pixels as RGB565 little-endian followed by one straight
-// alpha byte per pixel.
 package picture
 
 import (
@@ -13,15 +10,10 @@ import (
 	"image"
 )
 
-// W and H are the picture size in pixels.
 const W, H = 142, 148
 
-// Size is the length of an encoded picture.
 const Size = W * H * 3
 
-// Encode returns the keyboard's picture bytes for img, which must be exactly
-// W x H with its bounds starting at (0, 0). Alpha is straight, not
-// premultiplied.
 func Encode(img *image.NRGBA) ([]byte, error) {
 	if img == nil {
 		return nil, errors.New("picture: nil image")
@@ -46,7 +38,6 @@ func Encode(img *image.NRGBA) ([]byte, error) {
 	return out, nil
 }
 
-// Hash returns the SHA-256 of data as lowercase hex.
 func Hash(data []byte) string {
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])

@@ -8,21 +8,14 @@ import (
 	"golang.org/x/image/draw"
 )
 
-// Fit scales src uniformly to fit inside W x H, centers it and pads with
-// transparent pixels.
 func Fit(src image.Image) *image.NRGBA {
 	return fitInto(src, W, H)
 }
 
-// FitInto returns a w x h image holding src scaled uniformly to fit and
-// centered, with transparent padding: Fit for another size, such as a key
-// of the DisplayPad.
 func FitInto(src image.Image, w, h int) *image.NRGBA {
 	return fitInto(src, w, h)
 }
 
-// fitInto returns a w x h image holding src scaled uniformly to fit and
-// centered, with transparent padding.
 func fitInto(src image.Image, w, h int) *image.NRGBA {
 	dst := image.NewNRGBA(image.Rect(0, 0, w, h))
 	if src == nil {
@@ -34,7 +27,7 @@ func fitInto(src image.Image, w, h int) *image.NRGBA {
 		return dst
 	}
 	nw, nh := w, h
-	if sw*h > sh*w { // wider than the target: width limits
+	if sw*h > sh*w {
 		nh = (sh*w + sw/2) / sw
 	} else {
 		nw = (sw*h + sh/2) / sh
