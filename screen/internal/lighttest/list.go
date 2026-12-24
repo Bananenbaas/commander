@@ -69,6 +69,10 @@ func jobsFrom(devs []Device, cs []device.HIDCollection, personal []string) []*jo
 				continue
 			}
 			plain.name = d.Name
+			if !d.named(group) {
+				plain.why = d.OtherName
+				continue
+			}
 			for _, c := range group {
 				if !d.takes(c) {
 					continue
@@ -130,6 +134,9 @@ func find(j *job, all []*job, cs []device.HIDCollection) (device.HIDCollection, 
 		if o != j && o.color {
 			taken[o.path] = true
 		}
+	}
+	if !j.dev.named(cs) {
+		return device.HIDCollection{}, false
 	}
 	var free []device.HIDCollection
 	for _, c := range cs {

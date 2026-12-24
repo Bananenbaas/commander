@@ -11,6 +11,7 @@ type Program struct {
 	Name     string
 	Exact    []string
 	Prefixes []string
+	Hint     string
 }
 
 var generalPrograms = []Program{

@@ -130,7 +130,7 @@ func open(c device.HIDCollection, use lighttest.Use) (lighttest.Handle, error) {
 		}
 	}
 	if use.Output {
-		if h.reports, err = device.OpenInOut(c.Path, c.InputLen, c.OutputLen); err != nil {
+		if h.reports, err = device.OpenInOut(c.Path, max(c.InputLen, 1), c.OutputLen); err != nil {
 			h.Close()
 			return nil, err
 		}

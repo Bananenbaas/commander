@@ -118,7 +118,12 @@ const (
 	textMouseSays    = "The mouse says: %s"
 	textMouseVersion = "Version %d.%d"
 
-	textNZXTColors    ="NZXT RGB Controller"
+	textUNIFAN     = "Lian Li UNI FAN SL controller"
+	textLianLiBack = "Your lights stay as they are now. The test never sent a command that saves colors.\nTo get your old lighting back, start L-Connect."
+	textLConnect   = "L-Connect also has a service. Shut that down in L-Connect first, and then quit L-Connect."
+	textOtherHub   = "the test only knows version 1.8 of this controller"
+
+	textNZXTColors    = "NZXT RGB Controller"
 	textNZXTFans      = "NZXT RGB & Fan Controller"
 	textNZXTBack      = "Your lights stay as they are now. The test never sent a command that saves colors.\nNZXT CAM sets your old lighting again when it starts."
 	textConnected     = "what is connected"

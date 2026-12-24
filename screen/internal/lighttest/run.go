@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -293,7 +294,13 @@ func (r *runner) pauseText(j *job, err error) string {
 	case errors.As(err, &blocked) && blocked.Err != nil:
 		return textUnchecked
 	case errors.As(err, &blocked):
-		return fmt.Sprintf(textRunning, strings.Join(blocked.Programs, ", "))
+		text := fmt.Sprintf(textRunning, strings.Join(blocked.Programs, ", "))
+		for _, p := range j.dev.Programs {
+			if p.Hint != "" && slices.Contains(blocked.Programs, p.Name) {
+				text += "\n" + p.Hint
+			}
+		}
+		return text
 	case errors.Is(err, errGone):
 		return fmt.Sprintf(textGone, j.name)
 	case errors.As(err, &open):

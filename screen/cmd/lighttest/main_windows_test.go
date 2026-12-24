@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -87,6 +88,13 @@ func TestRunningPrograms(t *testing.T) {
 	names, err := runningPrograms()
 	if err != nil || len(names) == 0 {
 		t.Errorf("%d programs, %v", len(names), err)
+	}
+}
+
+func TestADeviceWithoutAnswersCanBeOpened(t *testing.T) {
+	_, err := open(device.HIDCollection{Path: `\\?\nothing`, OutputLen: 353}, lighttest.Use{Output: true})
+	if err == nil || strings.Contains(err.Error(), "0 byte input") {
+		t.Errorf("%v", err)
 	}
 }
 

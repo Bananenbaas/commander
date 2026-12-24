@@ -79,6 +79,8 @@ type Device struct {
 	Name            string
 	Vendor, Product uint16
 	Match           func(device.HIDCollection) bool
+	Named           func(name string) bool
+	OtherName       string
 	Programs        []Program
 	Background      []Program
 	Reads           []Read
@@ -109,6 +111,10 @@ func (d Device) is(c device.HIDCollection) bool {
 
 func (d Device) takes(c device.HIDCollection) bool {
 	return d.is(c) && (d.Match == nil || d.Match(c))
+}
+
+func (d Device) named(cs []device.HIDCollection) bool {
+	return d.Named == nil || slices.ContainsFunc(cs, func(c device.HIDCollection) bool { return d.is(c) && d.Named(c.Name) })
 }
 
 func (d Device) steps() int {
