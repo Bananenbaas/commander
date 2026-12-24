@@ -15,6 +15,10 @@
 "no defaults": {"mouse": {"defaults": {"exists": false, "taken": ""}}, "defaults": {"exists": false, "taken": "", "kind": ""}},
 "services off": {"service": {"state": "off"}},
 "files changed": {"setPlugin": {"question": {"changed": true}}},
+"two plugins to ask about": {"state": {"plugins": [
+  {"id": "clock", "name": "Clock", "on": false, "asked": false, "status": "Off", "log": "", "values": [], "actions": [], "signals": []},
+  {"id": "weather", "name": "Weather", "on": false, "asked": false, "status": "Off", "log": "", "values": [], "actions": [], "signals": []}
+]}},
 "no plugins": {"state": {"plugins": []}},
 "nothing kept": {"keptGameProfiles": {"profiles": []}}
 }
