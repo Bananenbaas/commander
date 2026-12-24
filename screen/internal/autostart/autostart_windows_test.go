@@ -13,8 +13,6 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-// useTestKey points the package at a scratch key under HKCU instead of the
-// real Run key, and removes it afterward.
 func useTestKey(t *testing.T) {
 	t.Helper()
 	path := fmt.Sprintf(`Software\Commander-autostart-test-%d-%d`, os.Getpid(), time.Now().UnixNano())
@@ -45,8 +43,6 @@ func splitByWindows(t *testing.T, cmd string) []string {
 	return args
 }
 
-// The folder must reach the started program unchanged: Windows splits the
-// command line with CommandLineToArgvW.
 func TestCommandMatchesWindowsSplitting(t *testing.T) {
 	for _, dir := range []string{`D:\My Config`, `D:\`, `D:\x\\`, `D:\a "quoted" name`, `D:\back\\"slash`} {
 		args := splitByWindows(t, Command(`C:\Program Files\c.exe`, dir))

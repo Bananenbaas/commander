@@ -11,11 +11,8 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-// keyPath is the key the value lives under; tests point it elsewhere.
 var keyPath = runKey
 
-// Enabled reports whether Windows starts exe: the value exists and names
-// this program (compared without regard to case).
 func Enabled(exe string) (bool, error) {
 	k, err := registry.OpenKey(registry.CURRENT_USER, keyPath, registry.QUERY_VALUE)
 	if errors.Is(err, registry.ErrNotExist) {
@@ -36,7 +33,6 @@ func Enabled(exe string) (bool, error) {
 	return ok && strings.EqualFold(filepath.Clean(got), filepath.Clean(exe)), nil
 }
 
-// Enable makes Windows start exe with the configuration folder dir at log on.
 func Enable(exe, dir string) error {
 	k, _, err := registry.CreateKey(registry.CURRENT_USER, keyPath, registry.SET_VALUE)
 	if err != nil {
@@ -49,8 +45,6 @@ func Enable(exe, dir string) error {
 	return nil
 }
 
-// Disable removes the value, so Windows no longer starts Commander. A value
-// that is not there is not an error.
 func Disable() error {
 	k, err := registry.OpenKey(registry.CURRENT_USER, keyPath, registry.SET_VALUE)
 	if errors.Is(err, registry.ErrNotExist) {
