@@ -4,12 +4,18 @@ package store
 
 import (
 	"errors"
+	"io/fs"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
+
+type DamagedError struct{ err error }
+
+func (e *DamagedError) Error() string { return e.err.Error() }
+func (e *DamagedError) Unwrap() error { return e.err }
 
 func MotherboardSettings(dir string) (*layout.MotherboardFile, error) {
 	return layout.LoadMotherboard(dir, nil)
@@ -28,7 +34,11 @@ func SaveMotherboard(dir, board string, zones []layout.BoardZone) (Result, error
 	}
 	f, err := MotherboardSettings(abs)
 	if err != nil {
-		return Result{}, otherFile(err)
+		var unread *fs.PathError
+		if errors.As(err, &unread) {
+			return Result{}, err
+		}
+		return Result{}, &DamagedError{otherFile(err)}
 	}
 	i := slices.IndexFunc(f.Boards, func(b layout.BoardSettings) bool { return strings.TrimSpace(b.Name) == board })
 	if i < 0 {

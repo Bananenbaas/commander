@@ -78,7 +78,8 @@ func TestSaveMotherboardLeavesADamagedFile(t *testing.T) {
 	const hand = "[[board]]\nname = \"X570 AORUS MASTER\"\nbrightness = 3\n"
 	dir := folder(t, map[string]string{boardRel: hand})
 	_, err := SaveMotherboard(dir, boardName, []layout.BoardZone{boardZone("pcie", "#FF0000")})
-	if err == nil || !strings.HasPrefix(err.Error(), boardRel+" has an error, fix it first: ") {
+	var damaged *DamagedError
+	if !errors.As(err, &damaged) || !strings.HasPrefix(err.Error(), boardRel+" has an error, fix it first: ") {
 		t.Errorf("error %v", err)
 	}
 	if got := snapshot(t, dir); len(got) != 1 || got[boardRel] != hand {

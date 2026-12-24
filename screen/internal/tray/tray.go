@@ -108,7 +108,7 @@ const (
 func deviceChanged(wParam uintptr) bool { return wParam == dbtDevNodesChanged }
 
 const (
-	wmPowerBroadcast       = 0x0218
+	wmPowerBroadcast      = 0x0218
 	pbtAPMResumeAutomatic = 0x0012
 )
 

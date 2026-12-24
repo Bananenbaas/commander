@@ -1,0 +1,171 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package control
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"slices"
+	"strings"
+
+	"github.com/Bananenbaas/commander/screen/internal/folder"
+	"github.com/Bananenbaas/commander/screen/internal/gigabyte"
+	"github.com/Bananenbaas/commander/screen/internal/layout"
+	"github.com/Bananenbaas/commander/screen/internal/store"
+)
+
+const deviceBoard = "motherboard"
+
+const unsetColor = "#FFFFFF"
+
+type boardInfo struct {
+	Connected bool                 `json:"connected"`
+	Held      bool                 `json:"held"`
+	LoadError string               `json:"loadError"`
+	Zones     []boardZoneInfo      `json:"zones"`
+	Adjusts   map[string]adjustOut `json:"adjusts"`
+}
+
+type boardZoneInfo struct {
+	ID         string `json:"id"`
+	Label      string `json:"label"`
+	Effect     string `json:"effect"`
+	Color      string `json:"color"`
+	Brightness int    `json:"brightness"`
+	Speed      int    `json:"speed"`
+}
+
+type adjustOut struct {
+	Brightness bool `json:"brightness"`
+	Speed      bool `json:"speed"`
+}
+
+var saveMotherboard = store.SaveMotherboard
+
+func (s *Service) boardOwner() (*gigabyte.Owner, gigabyte.Model, bool) {
+	b, ok := s.d.Modules.Instance(deviceBoard).(interface {
+		Lighting() (*gigabyte.Owner, gigabyte.Model)
+	})
+	if !ok {
+		return nil, gigabyte.Model{}, false
+	}
+	o, m := b.Lighting()
+	return o, m, true
+}
+
+func (s *Service) SetBoard(st gigabyte.Status) {
+	s.mu.Lock()
+	s.board = st
+	if st.Present {
+		s.boardSeen = true
+	}
+	s.mu.Unlock()
+	s.queueState()
+}
+
+func (s *Service) boardEntry(m gigabyte.Model) deviceInfo {
+	known := s.boardSeen
+	if !known {
+		fi, err := os.Stat(folder.Path(s.d.Dir, folder.Motherboard.Dir()))
+		known = err == nil && fi.IsDir()
+	}
+	n := s.deviceNaming(deviceBoard, m.Product)
+	e := deviceInfo{ID: deviceBoard, Name: n.Name, Renamed: n.Given, Known: known, Connected: s.board.Connected,
+		Status: "not connected", Tone: "warm", Held: s.board.Held}
+	if e.Connected {
+		e.Status, e.Tone = "connected", "ok"
+	}
+	return e
+}
+
+func boardState(dir string, st gigabyte.Status, m gigabyte.Model) boardInfo {
+	out := boardInfo{Connected: st.Connected, Held: st.Held, Zones: []boardZoneInfo{}, Adjusts: map[string]adjustOut{}}
+	for _, e := range gigabyte.Effects() {
+		out.Adjusts[string(e)] = adjustOut(gigabyte.Adjusts(e))
+	}
+	saved := map[string]layout.BoardZone{}
+	f, err := store.MotherboardSettings(dir)
+	if err != nil {
+		out.LoadError = err.Error()
+	} else {
+		for _, z := range f.Zones(m.Product) {
+			saved[z.ID] = z
+		}
+	}
+	for _, zone := range m.Zones {
+		info := boardZoneInfo{ID: zone.ID, Label: zone.Label, Color: unsetColor, Brightness: gigabyte.DefaultBrightness, Speed: gigabyte.DefaultSpeed}
+		if z, ok := saved[zone.ID]; ok {
+			info.Effect, info.Color, info.Brightness, info.Speed = z.Effect, strings.ToUpper(z.Color), z.Brightness, z.Speed
+		}
+		out.Zones = append(out.Zones, info)
+	}
+	return out
+}
+
+func (s *Service) saveMotherboard(ctx context.Context, args json.RawMessage) (any, error) {
+	owner, m, ok := s.boardOwner()
+	if !ok {
+		return nil, fmt.Errorf("saveMotherboard: %s is not available", s.deviceNaming(deviceBoard, "motherboard").InSentence())
+	}
+	zones, err := boardZones(args, m)
+	if err != nil {
+		return nil, fmt.Errorf("saveMotherboard: %w", err)
+	}
+	if err := owner.Free(); errors.Is(err, gigabyte.ErrHeld) {
+		s.logf("saveMotherboard refused: RGB Fusion is running")
+		return map[string]any{"ok": false, "refused": "held"}, nil
+	} else if err != nil {
+		s.logf("control: saveMotherboard: %v", err)
+		return map[string]any{"ok": false, "error": reasonInLogText}, nil
+	}
+	if _, err := saveMotherboard(s.d.Dir, m.Product, zones); err != nil {
+		s.logf("control: saveMotherboard: %v", err)
+		text := reasonInLogText
+		var damaged *store.DamagedError
+		if errors.As(err, &damaged) {
+			text = damaged.Error()
+		}
+		return map[string]any{"ok": false, "error": text}, nil
+	}
+	out, err := owner.Send(ctx)
+	if err != nil {
+		s.logf("control: saveMotherboard: saved, not sent yet: %v", err)
+		s.mu.Lock()
+		out = gigabyte.Outcome{Status: s.board}
+		s.mu.Unlock()
+	}
+	s.queueState()
+	return map[string]any{"ok": true, "sent": out.Sent, "connected": out.Status.Connected, "held": out.Status.Held}, nil
+}
+
+func boardZones(args json.RawMessage, m gigabyte.Model) ([]layout.BoardZone, error) {
+	var a struct {
+		Zones []boardZoneInfo `json:"zones"`
+	}
+	if err := json.Unmarshal(args, &a); err != nil {
+		return nil, fmt.Errorf("bad arguments: %w", err)
+	}
+	if len(a.Zones) == 0 {
+		return nil, errors.New("bad arguments: at least one zone is needed")
+	}
+	zones := make([]layout.BoardZone, 0, len(a.Zones))
+	seen := map[string]bool{}
+	for _, in := range a.Zones {
+		z := layout.BoardZone{ID: in.ID, Effect: in.Effect, Color: strings.ToUpper(in.Color), Brightness: in.Brightness, Speed: in.Speed}
+		if !slices.ContainsFunc(m.Zones, func(have gigabyte.Zone) bool { return have.ID == z.ID }) {
+			return nil, fmt.Errorf("bad arguments: %s has no zone %q", m.Product, z.ID)
+		}
+		if seen[z.ID] {
+			return nil, fmt.Errorf("bad arguments: zone %q is there twice", z.ID)
+		}
+		seen[z.ID] = true
+		if err := z.Check(); err != nil {
+			return nil, fmt.Errorf("bad arguments: %w", err)
+		}
+		zones = append(zones, z)
+	}
+	return zones, nil
+}

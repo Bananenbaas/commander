@@ -22,6 +22,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
+	"github.com/Bananenbaas/commander/screen/internal/gigabyte"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/mouse"
@@ -252,6 +253,9 @@ type Service struct {
 	// connected in this process; also guarded by mu.
 	pad     displaypad.Status
 	padSeen bool
+
+	board     gigabyte.Status
+	boardSeen bool
 
 	// kb7Seen: Commander reached the KB7 in this process (see kb7Known);
 	// also guarded by mu.
@@ -818,7 +822,8 @@ type stateInfo struct {
 	Desktop   desktopInfo   `json:"desktop"`
 	KB7       kb7Info       `json:"kb7"`
 	// DisplayPad is there when Commander has a DisplayPad loop.
-	DisplayPad *padInfo `json:"displaypad,omitempty"`
+	DisplayPad  *padInfo   `json:"displaypad,omitempty"`
+	Motherboard *boardInfo `json:"motherboard,omitempty"`
 	// Modules are the device modules built in, switched on or off; left
 	// out without Deps.Modules.
 	Modules []moduleInfo `json:"modules,omitempty"`
@@ -928,6 +933,14 @@ func (s *Service) state(st supervisor.State) stateInfo {
 		pi := padState(s.d.Dir, ps)
 		out.DisplayPad = &pi
 		pad = ps
+	}
+	if _, m, ok := s.boardOwner(); ok {
+		s.mu.Lock()
+		entry, st := s.boardEntry(m), s.board
+		s.mu.Unlock()
+		out.Devices = append(out.Devices, entry)
+		bi := boardState(s.d.Dir, st, m)
+		out.Motherboard = &bi
 	}
 	out.ActiveGame = activeGame(out.Keyboard, kb7, pad, padOn)
 	out.Modules = s.modules()
@@ -1329,6 +1342,8 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		return s.saveDeviceProfile(args)
 	case "saveDisplayPad":
 		return s.padCall(call, args, s.saveDisplayPad)
+	case "saveMotherboard":
+		return s.saveMotherboard(ctx, args)
 	case "renderLockPicture":
 		return s.renderLockPicture(args)
 	case "placeButton":

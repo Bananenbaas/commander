@@ -10,6 +10,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
+	"github.com/Bananenbaas/commander/screen/internal/gigabyte"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/mouse"
 )
@@ -271,9 +272,17 @@ func (s *Service) queueState() {
 }
 
 // SetModuleState takes what a device module reports for the window: the
-// DisplayPad's displaypad.Status. Anything else is ignored.
+// DisplayPad's displaypad.Status and the motherboard's gigabyte.Status.
+// Anything else is ignored.
 func (s *Service) SetModuleState(id module.ID, state any) {
-	if st, ok := state.(displaypad.Status); ok && id == devicePad {
-		s.SetPad(st)
+	switch st := state.(type) {
+	case displaypad.Status:
+		if id == devicePad {
+			s.SetPad(st)
+		}
+	case gigabyte.Status:
+		if id == deviceBoard {
+			s.SetBoard(st)
+		}
 	}
 }

@@ -38,8 +38,9 @@ func kb7Naming(reg *module.Registry) func() module.DeviceName {
 func kb7ProductName() module.DeviceName { return module.DeviceName{Name: kb7.Name} }
 
 // newRegistry is the registry of the modules built in that pc can have, with
-// the switches and names of settings.toml; when those cannot be read, every module is
-// on and named by its product, and what is switched later is saved anew.
+// the switches and names of settings.toml; when those cannot be read, every
+// module is on and named by its product, and what is switched later is saved
+// anew.
 func newRegistry(pc module.PC, logf func(string, ...any)) (*module.Registry, error) {
 	off, names, err := appdata.LoadDevices()
 	if err != nil {
