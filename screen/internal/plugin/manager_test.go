@@ -573,11 +573,20 @@ func TestDocumentedValuesAndLogLines(t *testing.T) {
 		{`{"value":{"id":"v"}}`, "a74b"},
 		{`{"value":{"id":"v","color":"#ff0000"}}`, "a74b"},
 		{`{"value":{"id":"v","text":""}}`, "ab"},
+		{`{"value":{"id":"v","text":"75"}}`, "a75b"},
+		{`{"value":{"id":"v","text":"76","picture":""}}`, "a75b"},
 	} {
 		m.handle(p, []byte(step.line))
 		if got := m.Fill(b).Title; got != step.want {
 			t.Errorf("after %q the button says %q, want %q", step.line, got, step.want)
 		}
+	}
+	if n := lg.count(`value "v": picture refused: no path given`); n != 1 {
+		t.Errorf("%d lines about an empty picture:\n%s", n, lg)
+	}
+	m.clear(p)
+	if got := m.Fill(b).Title; got != "a-b" {
+		t.Errorf("after the plugin stopped the button says %q", got)
 	}
 	if n := lg.count(`value "v" has neither text nor picture; ignored`); n != 1 {
 		t.Errorf("%d lines about a value without text or picture:\n%s", n, lg)

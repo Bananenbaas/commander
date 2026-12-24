@@ -163,13 +163,17 @@ values and signals it no longer offers are forgotten.
 - `text` is drawn in place of `{value}` in the button's text; it is cut at
   64 characters, control characters are left out. `"text": ""` makes the
   value empty: nothing is drawn in place of `{value}`. The `-` shows only
-  until the first value came, and again after the plugin was started anew.
+  until the first value came, and again once the plugin stops, until it
+  sends the value again.
 - `picture` is a PNG, relative to the plugin's folder (or absolute), and
   must lie inside that folder, also after following links; a picture
   outside it is refused with a line in the log and the value stays as it
   was. A picture takes the place of the whole drawn button.
 - `color` is optional, `#rrggbb`; without it the button keeps its own
   color. Another form is ignored with a line in the log.
+- Send `text` or `picture`, never both, and leave the other key out. With
+  both, only `picture` counts, and `"picture": ""` is refused like a
+  picture outside the folder, so the `text` beside it is lost.
 - A value with neither `text` nor `picture` is ignored with a line in the
   log, and the old value stays.
 - A value whose id is not in the hello is ignored.
