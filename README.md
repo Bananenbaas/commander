@@ -30,9 +30,10 @@ builds for Linux, but has not been run on a keyboard there.
 
 ## What it does
 
-- **Game profiles.** Each game gets a profile: when it starts, every device
-  switches to what you set for it, and back when it ends. A game profile
-  without buttons of its own on the DisplayPad shows the default
+- **Game profiles.** Each game gets a profile: when it starts, the KB7
+  and the DisplayPad switch to what you set for it, and back to the default
+  profile when it ends. You choose which profile is the default. A game
+  profile without buttons of its own on the DisplayPad shows the default
   profile's.
 - **Buttons with pictures.** On the KB7's screen and the DisplayPad's keys:
   a title you can place and size, your own fonts, colors, symbols or your
@@ -217,7 +218,8 @@ than a public issue. Participation is covered by the
   they are used. The makers' programs, firmware and assets are not
   analyzed, decompiled or included.
 - Before Commander first changes a device that stores settings, it saves
-  what the device held, so you can restore it.
+  those settings, so you can restore them. The pictures and backgrounds on a
+  KB7 can't be read, so they aren't saved.
 - Nothing is written to a device while its maker's software runs.
 
 Using this software is at your own risk. It may void your warranty.
