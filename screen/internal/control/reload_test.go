@@ -9,12 +9,8 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
-// reloading is the state while the keyboard is away because of a reload:
-// the loop looks for it again.
 var reloading = supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: "keyboard"}, Reloading: true}
 
-// While the keyboard is away because of a reload, the status says that
-// Commander works on it, not that it is not connected.
 func TestStatusTextWhileReloading(t *testing.T) {
 	if got, want := StatusText(reloading), "Working on the KB7"; got != want {
 		t.Errorf("StatusText while reloading = %q, want %q", got, want)
@@ -40,15 +36,12 @@ func TestStateSaysTheKB7IsReloading(t *testing.T) {
 	if _, ok := m["progress"]; ok {
 		t.Errorf("state while reloading has a progress: %v", m["progress"])
 	}
-	// Left out otherwise, so every other state is as it was.
 	s.SetState(running)
 	if m := call(t, s, "state", ""); m["reloading"] != nil {
 		t.Errorf("state without a reload: reloading %v, want it left out", m["reloading"])
 	}
 }
 
-// Nothing of a reload shows while the KB7 is not listed, and only while
-// the loop runs.
 func TestStateReloadingOnlyWhereItBelongs(t *testing.T) {
 	s := newService(t, (&fake{}).deps(t.TempDir()))
 	if got := s.state(reloading); got.Reloading {

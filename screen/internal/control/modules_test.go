@@ -18,8 +18,6 @@ import (
 	padmodule "github.com/Bananenbaas/commander/screen/internal/modules/displaypad"
 )
 
-// moduleService is a Service with a DisplayPad loop whose module is on or
-// off in its registry; the registry is never started, so nothing opens.
 func moduleService(t *testing.T, dir string, off bool) (*Service, *module.Registry, *atomic.Int32) {
 	t.Helper()
 	set := module.Settings{}
@@ -37,8 +35,6 @@ func moduleService(t *testing.T, dir string, off bool) (*Service, *module.Regist
 	return newService(t, d), reg, &reloads
 }
 
-// TestPadEntryLine: the DisplayPad's entry carries its line and color,
-// the sidebar's words for a device module.
 func TestPadEntryLine(t *testing.T) {
 	s, _, _ := moduleService(t, writeFolder(t), false)
 	e := padEntryOf(call(t, s, "state", ""))
@@ -50,7 +46,6 @@ func TestPadEntryLine(t *testing.T) {
 	if e["status"] != "connected" || e["tone"] != "ok" || e["connected"] != true {
 		t.Fatalf("connected: %v", e)
 	}
-	// Only the DisplayPad's status is taken, and only from its module.
 	s.SetModuleState("g703", displaypad.Status{})
 	s.SetModuleState("displaypad", "connected")
 	if e = padEntryOf(call(t, s, "state", "")); e["connected"] != true {
@@ -58,8 +53,6 @@ func TestPadEntryLine(t *testing.T) {
 	}
 }
 
-// TestStateListsTheModules: every module built in, on or off, with the
-// name of its device, its product and its lead line.
 func TestStateListsTheModules(t *testing.T) {
 	s, reg, _ := moduleService(t, writeFolder(t), true)
 	if err := reg.Rename("displaypad", "Stream pad"); err != nil {
@@ -78,7 +71,6 @@ func TestStateListsTheModules(t *testing.T) {
 	}
 }
 
-// TestRenamedPadInTheSidebar: the name given shows in the sidebar's entry.
 func TestRenamedPadInTheSidebar(t *testing.T) {
 	s, reg, _ := moduleService(t, writeFolder(t), false)
 	if err := reg.Rename("displaypad", "Stream pad"); err != nil {
@@ -89,10 +81,6 @@ func TestRenamedPadInTheSidebar(t *testing.T) {
 	}
 }
 
-// TestPadModuleOffIsNoDisplayPad: with its module off, the window gets
-// what it gets from a Commander without a DisplayPad, apart from the list
-// of modules: no entry, no state, no game profile row, no target, and its
-// calls are refused.
 func TestPadModuleOffIsNoDisplayPad(t *testing.T) {
 	steps := func(s *Service, dir string) []goldenStep {
 		g := &goldenRun{t: t, s: s, dir: dir}
@@ -117,16 +105,12 @@ func TestPadModuleOffIsNoDisplayPad(t *testing.T) {
 		t.Fatalf("%d reloads of a DisplayPad whose module is off", reloads.Load())
 	}
 
-	// Switched on, the same calls reach it.
 	on, _, _ := moduleService(t, dir, false)
 	if steps(on, dir)[1].Error != "" {
 		t.Fatal("deviceProfile refused with the module on")
 	}
 }
 
-// The approved texts of a switch that could not be saved, per cause: the
-// settings file could not be saved, could not be read, and a cause
-// Commander cannot name, which keeps the text it always had.
 func TestSwitchFailedTexts(t *testing.T) {
 	notSaved := &appdata.SettingsError{Err: os.ErrPermission}
 	notRead := &appdata.SettingsError{Read: true, Err: errors.New("reading settings.toml: bad")}
@@ -148,7 +132,6 @@ func TestSwitchFailedTexts(t *testing.T) {
 		{false, board, notSaved, "Could not switch off My board. Commander can't save its settings."},
 		{true, board, notRead, "Could not switch on My board. Commander can't read its settings."},
 		{true, board, other, "Could not switch on My board. The reason is in the log."},
-		// Wrapped on its way up, the cause is still found.
 		{false, board, fmt.Errorf("saving: %w", notRead), "Could not switch off My board. Commander can't read its settings."},
 	} {
 		if got := switchFailedText(c.on, c.n, c.err); got != c.want {
@@ -217,7 +200,6 @@ func TestRenameDevice(t *testing.T) {
 	if e := padEntryOf(call(t, s, "state", "")); e["name"] != "Stream pad" {
 		t.Fatalf("entry %v", e)
 	}
-	// Use the product name.
 	if m = call(t, s, "renameDevice", `{"id":"displaypad","name":""}`); m["ok"] != true || reg.Renamed("displaypad") {
 		t.Fatalf("back to the product name: %v", m)
 	}
@@ -230,9 +212,6 @@ func TestRenameDevice(t *testing.T) {
 		t.Fatal("a refused name was taken")
 	}
 
-	// A name that cannot be saved: the raw error stays in the log, and the
-	// answer names the cause where Commander knows it. The window puts
-	// "Could not save." in front.
 	for _, c := range []struct {
 		err  error
 		want string
@@ -254,8 +233,6 @@ func TestRenameDevice(t *testing.T) {
 	}
 }
 
-// TestGameSaveKeepsThePadFiles: a game profile saved while the
-// DisplayPad's module is off leaves devices/displaypad/ as it is.
 func TestGameSaveKeepsThePadFiles(t *testing.T) {
 	dir := writeFolder(t)
 	padDir := filepath.Join(dir, "devices", "displaypad", "profiles")

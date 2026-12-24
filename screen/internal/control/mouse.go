@@ -22,47 +22,33 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
-// mouseRefusals are the texts of a refusal of the mouse calls, by code,
-// with the mouse named as n. The window words what it shows from the code;
-// these say the same for anyone reading the answer.
 func mouseRefusals(n module.DeviceName) map[string]string {
 	return map[string]string{
-		"notFound":   n.Bare() + " not connected. Switch it on, or plug in its receiver.",
-		"ghub":       "G HUB is running and controls " + n.InSentence() + ". Close G HUB to use " + n.InSentence() + " here.",
-		"changed":    n.AtStart() + " was changed outside Commander since you opened it. Its current settings are shown.",
-		"unreadable": "Could not read the profile in " + n.InSentence() + ". Restore the default settings to use it here.",
-		"fixed":      "Could not save. Left click and Right click can't be changed.",
-		"value":      "Could not save. " + n.AtStart() + " can't store this setting.",
-		"readBack":   "Could not save. " + n.AtStart() + " did not accept the changes. Nothing has been changed.",
-		"noDefaults": "Commander saves the default settings the first time it saves to " + n.InSentence() + ".",
-		// The files of the default settings could not be written, so the
-		// first save wrote nothing to the mouse.
+		"notFound":         n.Bare() + " not connected. Switch it on, or plug in its receiver.",
+		"ghub":             "G HUB is running and controls " + n.InSentence() + ". Close G HUB to use " + n.InSentence() + " here.",
+		"changed":          n.AtStart() + " was changed outside Commander since you opened it. Its current settings are shown.",
+		"unreadable":       "Could not read the profile in " + n.InSentence() + ". Restore the default settings to use it here.",
+		"fixed":            "Could not save. Left click and Right click can't be changed.",
+		"value":            "Could not save. " + n.AtStart() + " can't store this setting.",
+		"readBack":         "Could not save. " + n.AtStart() + " did not accept the changes. Nothing has been changed.",
+		"noDefaults":       "Commander saves the default settings the first time it saves to " + n.InSentence() + ".",
 		"defaultsNotSaved": "Could not save. Commander can't store " + n.Possessive() + " default settings. Nothing has been changed.",
-		// The save reached the mouse, so this has no "Could not save." in
-		// front.
-		"notLoaded": "The changes are saved on " + n.InSentence() + ", but " + n.InSentence() + " isn't using them.",
-		"firmware":  "Could not save. " + module.RefusalReason(n, device.Refusal{Kind: device.Firmware}),
-		"failed":    "Could not save. The reason is in the log.",
+		"notLoaded":        "The changes are saved on " + n.InSentence() + ", but " + n.InSentence() + " isn't using them.",
+		"firmware":         "Could not save. " + module.RefusalReason(n, device.Refusal{Kind: device.Firmware}),
+		"failed":           "Could not save. The reason is in the log.",
 	}
 }
 
-// restoreRefusals replace the texts of mouseRefusals that speak of a save,
-// for a restore, and add the restore's own.
 func restoreRefusals(n module.DeviceName) map[string]string {
 	return map[string]string{
 		"readBack":           "Could not restore the default settings. " + n.AtStart() + " did not accept the changes.",
 		"defaultsUnreadable": "Could not restore the default settings. Commander can't read " + n.Possessive() + " saved default settings.",
-		// The restore reached the mouse, so this has no "Could not restore
-		// the default settings." in front.
-		"notLoaded": "The default settings are saved on " + n.InSentence() + ", but " + n.InSentence() + " isn't using them.",
-		"firmware":  "Could not restore the default settings. " + module.RefusalReason(n, device.Refusal{Kind: device.Firmware}),
-		"failed":    "Could not restore the default settings. The reason is in the log.",
+		"notLoaded":          "The default settings are saved on " + n.InSentence() + ", but " + n.InSentence() + " isn't using them.",
+		"firmware":           "Could not restore the default settings. " + module.RefusalReason(n, device.Refusal{Kind: device.Firmware}),
+		"failed":             "Could not restore the default settings. The reason is in the log.",
 	}
 }
 
-// refusalCode is the code of a refusal of the mouse for err. ErrNotLoaded
-// comes first: the mouse holds what was written even when it went away at
-// the select.
 func refusalCode(err error) string {
 	switch {
 	case errors.Is(err, mouse.ErrNotLoaded):
@@ -91,10 +77,6 @@ func refusalCode(err error) string {
 	return "failed"
 }
 
-// saveRefusalCode is refusalCode for a save: there an error report of the
-// mouse that no other code covers came before anything was written (every
-// write that fails is ErrReadBack, a select that fails ErrNotLoaded), so the
-// mouse did not accept the changes and nothing has been changed.
 func saveRefusalCode(err error) string {
 	code := refusalCode(err)
 	var he *hidpp.Error
@@ -104,12 +86,8 @@ func saveRefusalCode(err error) string {
 	return code
 }
 
-// errValue is a profile from the window with a value the mouse cannot
-// hold: a key, a name or a number. Its text is for the log.
 var errValue = errors.New("a value the mouse cannot hold")
 
-// mouseDevice checks the device argument of a mouse call: none, or the
-// G703. A call without arguments is allowed.
 func mouseDevice(call string, args json.RawMessage) error {
 	if noArgs(args) {
 		return nil
@@ -126,7 +104,6 @@ func mouseDevice(call string, args json.RawMessage) error {
 	return nil
 }
 
-// The names of the mouse buttons and the DPI functions in the calls.
 var (
 	mouseButtonNames = map[uint16]string{
 		g703.MouseLeft:    "left",
@@ -142,41 +119,35 @@ var (
 	}
 )
 
-// mouseOut is the answer of the mouse call.
 type mouseOut struct {
 	Device   string      `json:"device"`
 	Found    bool        `json:"found"`
 	Name     string      `json:"name"`
-	InCharge string      `json:"inCharge"` // "mouse", "ghub", "" when not found
+	InCharge string      `json:"inCharge"`
 	Readable bool        `json:"readable"`
-	Profile  *profileOut `json:"profile"` // nil: not found, or not readable
+	Profile  *profileOut `json:"profile"`
 	Defaults struct {
 		Exists bool   `json:"exists"`
-		Taken  string `json:"taken"` // the local date, "" without defaults
+		Taken  string `json:"taken"`
 	} `json:"defaults"`
-	Battery    *int           `json:"battery"`    // percent; nil: not known
-	DPIChoices map[string]any `json:"dpiChoices"` // nil: not known
-	Rates      []int          `json:"rates"`      // Hz, fastest first; nil: not known
-	// BatteryText is the level in words for the line under the page's
-	// heading (battery.LevelText): "95%", or "95%, charging" while the
-	// reader knows it charges; "" when not known.
-	BatteryText string `json:"batteryText"`
+	Battery     *int           `json:"battery"`
+	DPIChoices  map[string]any `json:"dpiChoices"`
+	Rates       []int          `json:"rates"`
+	BatteryText string         `json:"batteryText"`
 }
 
-// profileOut is a profile sector as the window sees it.
 type profileOut struct {
 	Sector      int              `json:"sector"`
-	Base        string           `json:"base"`       // the 255 bytes read, hex
-	ReportRate  int              `json:"reportRate"` // Hz
-	DPI         []int            `json:"dpi"`        // the steps in use
+	Base        string           `json:"base"`
+	ReportRate  int              `json:"reportRate"`
+	DPI         []int            `json:"dpi"`
 	DefaultStep int              `json:"defaultStep"`
 	Buttons     []map[string]any `json:"buttons"`
-	Lighting    []zoneOut        `json:"lighting"` // the logo, the scroll wheel
-	Still       *stillOut        `json:"still"`    // the lighting while the mouse lies still
-	Idle        *idleTimes       `json:"idle"`     // the two idle times, in seconds
+	Lighting    []zoneOut        `json:"lighting"`
+	Still       *stillOut        `json:"still"`
+	Idle        *idleTimes       `json:"idle"`
 }
 
-// bindingOut is a binding as the window sees it.
 func bindingOut(i int, b g703.Binding) map[string]any {
 	out := map[string]any{"kind": "other"}
 	switch b.Kind {
@@ -201,7 +172,6 @@ func bindingOut(i int, b g703.Binding) map[string]any {
 	return out
 }
 
-// hertz is the report rate for an interval in ms; 0 for none.
 func hertz(ms byte) int {
 	if ms == 0 {
 		return 0
@@ -209,8 +179,6 @@ func hertz(ms byte) int {
 	return 1000 / int(ms)
 }
 
-// millis is the interval in ms for a report rate in Hz; ok is false when
-// no whole interval of at most 255 ms gives that rate.
 func millis(hz int) (byte, bool) {
 	if hz <= 0 || hz > 1000 {
 		return 0, false
@@ -267,7 +235,6 @@ func mouseInfo(r mouse.Reading) mouseOut {
 		DPI:         []int{},
 		DefaultStep: p.DefaultStep(),
 	}
-	// The steps up to the first empty one: the mouse has no gaps.
 	for _, v := range p.DPI() {
 		if v == 0 {
 			break
@@ -284,7 +251,6 @@ func mouseInfo(r mouse.Reading) mouseOut {
 	return out
 }
 
-// buttonIn is a binding from the window.
 type buttonIn struct {
 	Kind   string `json:"kind"`
 	Button string `json:"button"`
@@ -296,7 +262,6 @@ type buttonIn struct {
 	DPI    string `json:"dpi"`
 }
 
-// profileIn is the profile the window hands back with its changes.
 type profileIn struct {
 	Sector      int        `json:"sector"`
 	Base        string     `json:"base"`
@@ -304,12 +269,11 @@ type profileIn struct {
 	DPI         []int      `json:"dpi"`
 	DefaultStep int        `json:"defaultStep"`
 	Buttons     []buttonIn `json:"buttons"`
-	Lighting    []zoneIn   `json:"lighting"` // none keeps the lighting as read
-	Still       *stillIn   `json:"still"`    // none keeps the setting as read
-	Idle        *idleTimes `json:"idle"`     // none keeps the idle times as read
+	Lighting    []zoneIn   `json:"lighting"`
+	Still       *stillIn   `json:"still"`
+	Idle        *idleTimes `json:"idle"`
 }
 
-// nameOf finds the key of names whose value is name.
 func nameOf[K comparable](names map[K]string, name string) (K, bool) {
 	for k, v := range names {
 		if v == name {
@@ -320,9 +284,6 @@ func nameOf[K comparable](names map[K]string, name string) (K, bool) {
 	return zero, false
 }
 
-// binding turns a binding from the window into the mouse's. other is the
-// binding the button holds in base: kind "other" keeps it, and only when
-// it is one the window cannot show.
 func (b buttonIn) binding(other g703.Binding) (g703.Binding, error) {
 	switch b.Kind {
 	case "mouse":
@@ -331,7 +292,6 @@ func (b buttonIn) binding(other g703.Binding) (g703.Binding, error) {
 		}
 	case "key":
 		k, err := action.ParseKey(b.Key)
-		// One key of the keyboard page, not a modifier on its own.
 		if err != nil || k == 0 || k >= 0x100 || (k >= action.LCtrl && k <= action.RWin) {
 			return g703.Binding{}, fmt.Errorf("%w: a key the mouse cannot store", errValue)
 		}
@@ -360,8 +320,6 @@ func (b buttonIn) binding(other g703.Binding) (g703.Binding, error) {
 	return g703.Binding{}, fmt.Errorf("%w: a binding of kind %q", errValue, b.Kind)
 }
 
-// edit turns the profile from the window into an edit of the mouse. A
-// value the mouse cannot hold is errValue.
 func (p profileIn) edit(base []byte) (mouse.Edit, error) {
 	e := mouse.Edit{Base: base, DefaultStep: p.DefaultStep}
 	if p.Sector <= 0 || p.Sector > 0xffff {
@@ -385,8 +343,6 @@ func (p profileIn) edit(base []byte) (mouse.Edit, error) {
 	if len(p.Buttons) != g703.Buttons {
 		return e, fmt.Errorf("%w: %d buttons", errValue, len(p.Buttons))
 	}
-	// What the buttons hold in base, for those the window leaves as they
-	// are. A base that cannot be read is refused by the mouse.
 	var held [g703.Buttons]g703.Binding
 	prof, err := g703.Parse(base)
 	if err == nil {
@@ -419,8 +375,6 @@ func (p profileIn) edit(base []byte) (mouse.Edit, error) {
 	return e, nil
 }
 
-// noteMouse takes what a mouse call found: whether the mouse answered.
-// A change of the sidebar entry queues a state event.
 func (s *Service) noteMouse(found bool) {
 	refusal, undecided := device.Refusal{}, false
 	if mo := s.mouseOwner(); mo != nil {
@@ -449,7 +403,6 @@ func (s *Service) noteMouse(found bool) {
 	}
 }
 
-// mouseEntry is the G703's entry of the devices. The caller holds s.mu.
 func (s *Service) mouseEntry() deviceInfo {
 	known := s.mouseConnected || s.mouseSeen
 	if !known {
@@ -460,7 +413,6 @@ func (s *Service) mouseEntry() deviceInfo {
 	n := s.deviceNaming(mouse.ID, mouseProduct)
 	e := deviceInfo{ID: mouse.ID, Name: n.Name, Renamed: n.Given, Known: known, Connected: s.mouseConnected}
 	if s.d.Modules != nil && s.d.Modules.Known(mouse.ID) {
-		// A device module's entry carries its line and color.
 		e.Status, e.Tone = "not connected", "warm"
 		if e.Connected {
 			e.Status, e.Tone = "connected", "ok"
@@ -470,9 +422,6 @@ func (s *Service) mouseEntry() deviceInfo {
 	return e
 }
 
-// checkMouse checks the mouse on a goroutine of its own, unless a check
-// runs already. The state call, a changed verdict on the mouse and, while
-// it is refused, a device change start it; state events never do.
 func (s *Service) checkMouse() {
 	mo := s.mouseOwner()
 	if mo == nil {
@@ -495,8 +444,6 @@ func (s *Service) checkMouse() {
 	}()
 }
 
-// mouseInfo is mouseInfo for r, with the level the batteries' reader knows
-// while the mouse charges: a read of the mouse gives no level then.
 func (s *Service) mouseInfo(r mouse.Reading) mouseOut {
 	out := mouseInfo(r)
 	if !out.Found || out.Battery != nil || s.d.BatteryLevel == nil {
@@ -508,8 +455,6 @@ func (s *Service) mouseInfo(r mouse.Reading) mouseOut {
 	return out
 }
 
-// readMouse reads the mouse for an answer: the reading, or nil when it
-// could not be read.
 func (s *Service) readMouse(mo *mouse.Owner) *mouseOut {
 	r, err := mo.Read()
 	if err != nil {
@@ -521,8 +466,6 @@ func (s *Service) readMouse(mo *mouse.Owner) *mouseOut {
 	return &out
 }
 
-// after is the mouse for the answer of a call that worked on it: r when
-// it was read, else a new reading.
 func (s *Service) after(mo *mouse.Owner, r mouse.Reading) *mouseOut {
 	if !r.Found {
 		return s.readMouse(mo)
@@ -532,7 +475,6 @@ func (s *Service) after(mo *mouse.Owner, r mouse.Reading) *mouseOut {
 	return &out
 }
 
-// mouseCall answers the mouse call.
 func (s *Service) mouseCall(args json.RawMessage) (any, error) {
 	if err := mouseDevice("mouse", args); err != nil {
 		return nil, err
@@ -549,14 +491,10 @@ func (s *Service) mouseCall(args json.RawMessage) (any, error) {
 	return s.mouseInfo(r), nil
 }
 
-// refusal is the answer of a mouse call that did not go through. texts,
-// when not nil, replaces some of mouseRefusals for the call. The mouse is
-// named as it is named now.
 func (s *Service) refusal(call string, err error, texts func(module.DeviceName) map[string]string, m *mouseOut) map[string]any {
 	return s.refusalOf(call, refusalCode(err), texts, m)
 }
 
-// refusalOf is refusal for the code of a refusal.
 func (s *Service) refusalOf(call, code string, texts func(module.DeviceName) map[string]string, m *mouseOut) map[string]any {
 	n := s.deviceNaming(mouse.ID, mouseProduct)
 	text := mouseRefusals(n)[code]
@@ -569,7 +507,6 @@ func (s *Service) refusalOf(call, code string, texts func(module.DeviceName) map
 	return map[string]any{"ok": false, "refused": code, "error": text, "mouse": m}
 }
 
-// saveMouse answers the saveMouse call.
 func (s *Service) saveMouse(args json.RawMessage) (any, error) {
 	if err := mouseDevice("saveMouse", args); err != nil {
 		return nil, err
@@ -603,7 +540,6 @@ func (s *Service) saveMouse(args json.RawMessage) (any, error) {
 	return map[string]any{"ok": true, "written": out.Written, "defaultsSaved": out.DefaultsSaved, "mouse": s.after(mo, out.Reading)}, nil
 }
 
-// restoreMouseDefaults answers the restoreMouseDefaults call.
 func (s *Service) restoreMouseDefaults(args json.RawMessage) (any, error) {
 	if err := mouseDevice("restoreMouseDefaults", args); err != nil {
 		return nil, err

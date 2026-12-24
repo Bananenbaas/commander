@@ -73,12 +73,8 @@ func writeFolder(t *testing.T) string {
 	return dir
 }
 
-// deskRel is the KB7 file of Desktop once the folder of writeFolder is
-// rewritten into settings per game profile.
 const deskRel = "devices/kb7/profiles/desktop.toml"
 
-// rewrite makes the rewrite that the first save from the window makes: the
-// buttons of profile 0 saved as they are.
 func rewrite(t *testing.T, dir string) {
 	t.Helper()
 	_, data, err := store.LayoutFile(dir, 0)
@@ -104,15 +100,12 @@ type fake struct {
 	checkErr           error
 	installErr         error
 
-	// What DefaultsInfo answers, and how often each request for the
-	// defaults was handed over.
 	info    defaults.Info
 	infoOK  bool
 	infoErr error
 	asked   requests
 }
 
-// requests counts the requests for the defaults handed to Commander.
 type requests struct{ restoreDefaults, putProfilesBack, keepAsIs, saveAgain, factoryReset int }
 
 func (f *fake) deps(dir string) Deps {
@@ -197,7 +190,6 @@ func TestStateCall(t *testing.T) {
 		t.Fatalf("profiles: %v", ps)
 	}
 	p := ps[0].(map[string]any)
-	// Named after its game profile, Desktop.
 	if p["number"] != float64(0) || p["buttons"] != float64(2) || p["lit"] != true || p["file"] == "" || p["name"] != "Desktop" {
 		t.Errorf("profile: %v", p)
 	}
@@ -219,7 +211,6 @@ func TestStateCall(t *testing.T) {
 	}
 }
 
-// mouseEntry is the G703's entry of the devices in state m, or nil.
 func mouseEntry(t *testing.T, m map[string]any) map[string]any {
 	t.Helper()
 	for _, d := range m["devices"].([]any) {
@@ -312,7 +303,6 @@ func TestStateNotConnectedWhileWaiting(t *testing.T) {
 }
 
 func TestStateWithLoadError(t *testing.T) {
-	// A folder with a KB7 layout: the KB7 is known, so its error shows.
 	d := (&fake{}).deps(writeFolder(t))
 	d.Load = func(string) (*layout.Config, error) { return nil, os.ErrNotExist }
 	s := newService(t, d)
@@ -358,7 +348,6 @@ func newService(t *testing.T, d Deps) *Service {
 	return s
 }
 
-// waitState reads events until a state event whose data contains want arrives.
 func waitState(t *testing.T, s *Service, want string) bridge.Message {
 	t.Helper()
 	timeout := time.After(5 * time.Second)
@@ -389,8 +378,6 @@ func TestSetStateNeverBlocks(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("blocked")
 	}
-	// Nobody read: the queue holds at most its capacity, and the newest
-	// state still arrives.
 	if n := len(s.Events()); n > eventBuffer {
 		t.Errorf("%d queued", n)
 	}
@@ -402,7 +389,7 @@ func TestLatestStateKept(t *testing.T) {
 	for i := 0; i < 50; i++ {
 		s.SetState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1, Name: "n" + string(rune('A'+i%26))}})
 	}
-	waitState(t, s, `"name":"nX"`) // i = 49 -> 'A'+23
+	waitState(t, s, `"name":"nX"`)
 }
 
 func TestSetStateReturnsWhileLoadBlocks(t *testing.T) {
@@ -425,7 +412,6 @@ func TestSetStateReturnsWhileLoadBlocks(t *testing.T) {
 	if m.Event != "state" {
 		t.Fatal("not a state event")
 	}
-	// No older state arrives after the latest one.
 	time.Sleep(50 * time.Millisecond)
 	for len(s.Events()) > 0 {
 		if m := <-s.Events(); m.Event == "state" && !strings.Contains(string(m.Data), `"name":"s4"`) {
@@ -437,7 +423,7 @@ func TestSetStateReturnsWhileLoadBlocks(t *testing.T) {
 func TestCloseStopsWorker(t *testing.T) {
 	s := New((&fake{}).deps(writeFolder(t)))
 	s.Close()
-	s.Close() // idempotent
+	s.Close()
 	select {
 	case <-s.stopped:
 	case <-time.After(5 * time.Second):
@@ -470,7 +456,6 @@ func TestSaveSettingsAppliesOnlyGivenFields(t *testing.T) {
 	}
 }
 
-// A portable Commander says so in its settings, for the line in Settings.
 func TestSettingsSayPortable(t *testing.T) {
 	f := &fake{theme: "light"}
 	d := f.deps(writeFolder(t))
@@ -505,9 +490,6 @@ func TestSaveSettingsRefusesBadTheme(t *testing.T) {
 	}
 }
 
-// TestFollowSettingRoundTrip: "Follow the profile of" is None without the
-// call to read it, goes to Commander as chosen and comes back, and an
-// unknown device is refused before anything is saved.
 func TestFollowSettingRoundTrip(t *testing.T) {
 	f := &fake{theme: "light"}
 	s := newService(t, f.deps(writeFolder(t)))
@@ -545,7 +527,6 @@ func TestFollowSettingRoundTrip(t *testing.T) {
 	if follow != "none" || m["follow"] != "none" {
 		t.Fatalf("back to None: %q, %v", follow, m["follow"])
 	}
-	// A value Commander does not know reads as None.
 	follow = "g703"
 	if m := call(t, s, "settings", ""); m["follow"] != "none" {
 		t.Fatalf("an unknown value: %v", m["follow"])
@@ -609,9 +590,6 @@ func TestOpenCalls(t *testing.T) {
 	}
 }
 
-// TestOpenHelp keeps the window's Help row: the openHelp call opens
-// HelpURL through Deps.Open, as openFolder and openLog open theirs, and an
-// address in the arguments changes nothing.
 func TestOpenHelp(t *testing.T) {
 	if HelpURL != "https://github.com/Bananenbaas/commander/issues/new/choose" {
 		t.Fatalf("HelpURL is %q", HelpURL)
@@ -629,9 +607,6 @@ func TestOpenHelp(t *testing.T) {
 	}
 }
 
-// TestOpenProject keeps the GitHub mark in the foot of the window's
-// sidebar: the openProject call opens ProjectURL through Deps.Open, and an
-// address in the arguments changes nothing.
 func TestOpenProject(t *testing.T) {
 	if ProjectURL != "https://github.com/Bananenbaas/commander" {
 		t.Fatalf("ProjectURL is %q", ProjectURL)
@@ -649,8 +624,6 @@ func TestOpenProject(t *testing.T) {
 	}
 }
 
-// TestHelpURLOnce keeps the address of Help in one place in Go: HelpURL,
-// which the window's row and the tray's item both open.
 func TestHelpURLOnce(t *testing.T) {
 	n := 0
 	err := filepath.WalkDir(filepath.Join("..", ".."), func(p string, d fs.DirEntry, err error) error {
@@ -693,8 +666,6 @@ func TestShowEvent(t *testing.T) {
 	}
 }
 
-// TestUpdateFoundEvent checks that an update found in the background
-// reaches the window as an "update" event with what the update call answers.
 func TestUpdateFoundEvent(t *testing.T) {
 	f := &fake{tag: "v2.0.0", url: "https://example.invalid/r"}
 	s := newService(t, f.deps(writeFolder(t)))
@@ -716,8 +687,6 @@ func TestUpdateFoundEvent(t *testing.T) {
 	}
 }
 
-// TestDropEventsEmptiesTheQueue checks that events built while no window was
-// connected (a stale "show" among them) never reach the next window.
 func TestDropEventsEmptiesTheQueue(t *testing.T) {
 	s := newService(t, (&fake{}).deps(writeFolder(t)))
 	for i := 0; i < eventBuffer+4; i++ {
@@ -748,7 +717,6 @@ func TestDropEventsEmptiesTheQueue(t *testing.T) {
 
 func TestStateListsProfilesBySlot(t *testing.T) {
 	dir := writeFolder(t)
-	// File names in another order than the slots.
 	for name, body := range map[string]string{"a.toml": "profile = 3\n", "z.toml": "profile = 1\n"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
 			t.Fatal(err)
@@ -772,13 +740,11 @@ func TestSaveBatchActsOnce(t *testing.T) {
 	d.Apply = func() { apply++ }
 	s := newService(t, d)
 
-	// Outside a batch every change acts at once.
 	s.changed(store.Reload)
 	if reload != 1 || apply != 0 {
 		t.Fatalf("reload %d, apply %d", reload, apply)
 	}
 
-	// In a batch the strongest change acts once, at the end.
 	call(t, s, "saveBegin", "")
 	s.changed(store.Reload)
 	s.changed(store.Apply)
@@ -791,7 +757,6 @@ func TestSaveBatchActsOnce(t *testing.T) {
 		t.Fatalf("after the batch: reload %d, apply %d", reload, apply)
 	}
 
-	// A batch without a change does nothing, and a second end neither.
 	call(t, s, "saveBegin", "")
 	call(t, s, "saveEnd", "")
 	call(t, s, "saveEnd", "")
@@ -799,7 +764,6 @@ func TestSaveBatchActsOnce(t *testing.T) {
 		t.Fatalf("empty batch acted: reload %d, apply %d", reload, apply)
 	}
 
-	// A new batch ends one left open.
 	call(t, s, "saveBegin", "")
 	s.changed(store.Reload)
 	call(t, s, "saveBegin", "")
@@ -817,15 +781,12 @@ func TestFolderChangeQueuesAState(t *testing.T) {
 	s := newService(t, (&fake{}).deps(dir))
 	s.SetState(running)
 	waitState(t, s, `"profiles"`)
-	// A layout added by hand shows up without anyone asking.
 	if err := os.WriteFile(filepath.Join(dir, "byhand.toml"), []byte("profile = 4\nname = \"ByHand\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	waitState(t, s, "ByHand")
 }
 
-// The watcher has taken its first look at the folder when New returns, so a
-// file added right after is a change, however late the watcher gets to run.
 func TestFolderChangeRightAfterStart(t *testing.T) {
 	old := watchEvery
 	watchEvery = 20 * time.Millisecond
@@ -838,8 +799,6 @@ func TestFolderChangeRightAfterStart(t *testing.T) {
 	waitState(t, s, "ByHand")
 }
 
-// The state carries the saved screen timeout and what the loop knows of the
-// KB7's, the latter only while the KB7 is connected.
 func TestStateCarriesTheScreenTimeout(t *testing.T) {
 	dir := writeFolder(t)
 	s := newService(t, (&fake{}).deps(dir))
@@ -869,7 +828,6 @@ func TestStateCarriesTheScreenTimeout(t *testing.T) {
 	}
 }
 
-// A hand edit of devices/kb7/settings.toml is seen too.
 func TestFolderChangeInKB7(t *testing.T) {
 	old := watchEvery
 	watchEvery = 20 * time.Millisecond
@@ -923,8 +881,6 @@ func TestStateCarriesRestAndChanged(t *testing.T) {
 	}
 }
 
-// The state says whose error it carries: that of work for the defaults, or
-// of anything else.
 func TestStateSaysWhereItsErrorIsFrom(t *testing.T) {
 	s := newService(t, (&fake{}).deps(writeFolder(t)))
 	none := run.Status{Profile: -1}
@@ -936,7 +892,6 @@ func TestStateSaysWhereItsErrorIsFrom(t *testing.T) {
 		{supervisor.State{Phase: supervisor.Running, Run: none, Err: "Could not save to the KB7: x"}, ""},
 		{supervisor.State{Phase: supervisor.Running, Run: none, Err: "Could not restore the default settings: x", Defaults: true}, "defaults"},
 		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Err: "Could not save the default settings: x", Defaults: true}, "defaults"},
-		// Work for the defaults that went well carries no error to place.
 		{supervisor.State{Phase: supervisor.Resting, Run: none, Rest: true, Note: "The KB7 has been restored to its default settings.", Defaults: true}, ""},
 		{supervisor.State{Phase: supervisor.Applying, Run: none, Defaults: true}, ""},
 	} {
@@ -952,12 +907,10 @@ func TestStatusTextAtRest(t *testing.T) {
 	if got, want := StatusText(st), "KB7 on default settings"; got != want {
 		t.Errorf("StatusText = %q, want %q", got, want)
 	}
-	// The text is that of the phase, also with an error or a note beside it.
 	st.Err, st.Note = "Commander is still not using the KB7: x", supervisor.RestNote
 	if got, want := StatusText(st), "KB7 on default settings"; got != want {
 		t.Errorf("StatusText with an error = %q, want %q", got, want)
 	}
-	// A keyboard that was kept as it is is not on its defaults.
 	st = supervisor.State{Phase: supervisor.Resting, Run: run.Status{Profile: -1}, Rest: true, RestKind: defaults.RestFactory}
 	if got, want := StatusText(st), "KB7 on factory settings"; got != want {
 		t.Errorf("StatusText after a factory reset = %q, want %q", got, want)
@@ -966,18 +919,12 @@ func TestStatusTextAtRest(t *testing.T) {
 	if got, want := StatusText(st), "KB7 not in use by Commander"; got != want {
 		t.Errorf("StatusText = %q, want %q", got, want)
 	}
-	// A rest whose beginning is not known reads as one on the defaults, as
-	// every rest was before the kind was recorded.
 	st.RestKind = ""
 	if got, want := StatusText(st), "KB7 on default settings"; got != want {
 		t.Errorf("StatusText without a kind = %q, want %q", got, want)
 	}
 }
 
-// TestStatusTextNotResponding keeps the status while the KB7 does not
-// respond, which the title bar and the tray tooltip show, and the fields the
-// window's sidebar decides its mark from: a triangle for the waiting
-// "replug" while running, not for a status text.
 func TestStatusTextNotResponding(t *testing.T) {
 	st := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: -1, Waiting: run.WaitReplug}}
 	if got, want := StatusText(st), "KB7 not responding"; got != want {
@@ -992,8 +939,6 @@ func TestStatusTextNotResponding(t *testing.T) {
 	}
 }
 
-// Work for the defaults puts nothing on the keyboard: the status, which the
-// sidebar, the title bar and the tray show, says so.
 func TestStatusTextWhileWorking(t *testing.T) {
 	st := supervisor.State{Phase: supervisor.Applying, Run: run.Status{Profile: -1}}
 	if got := StatusText(st); !strings.HasPrefix(got, "Saving to the KB7") {
@@ -1018,9 +963,6 @@ func TestStateStatusFollowsTheKindOfRest(t *testing.T) {
 	}
 }
 
-// The one state that marks an error as the defaults' can be overtaken by
-// the loop's next status report, which carries the same error without the
-// mark. The error stays the defaults' for as long as its text stays.
 func TestErrorFromSticksWhileTheErrorStays(t *testing.T) {
 	s := newService(t, (&fake{}).deps(writeFolder(t)))
 	none := run.Status{Profile: -1}
@@ -1028,20 +970,16 @@ func TestErrorFromSticksWhileTheErrorStays(t *testing.T) {
 	from := func() any { return call(t, s, "state", "")["errorFrom"] }
 
 	s.SetState(supervisor.State{Phase: supervisor.Running, Run: none, Err: failure, Defaults: true})
-	// The loop reports its status: the same error, no mark.
 	s.SetState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}, Err: failure})
 	if got := from(); got != "defaults" {
 		t.Errorf("after the loop's status: errorFrom %v, want it kept as the defaults'", got)
 	}
-	// The event the window gets says so too, whichever states it missed.
 	waitState(t, s, `"errorFrom":"defaults"`)
 	s.SetState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 2}, Err: failure})
 	if got := from(); got != "defaults" {
 		t.Errorf("after a second status: errorFrom %v, want it kept", got)
 	}
 
-	// Another error is not the defaults', and the first one coming back
-	// without the mark is not either.
 	s.SetState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 2}, Err: "Could not reload the configuration. The previous one stays: x"})
 	if got := from(); got != "" {
 		t.Errorf("after another error: errorFrom %v, want none", got)
@@ -1051,7 +989,6 @@ func TestErrorFromSticksWhileTheErrorStays(t *testing.T) {
 		t.Errorf("the same text again without the mark: errorFrom %v, want none", got)
 	}
 
-	// An error that goes ends it as well.
 	s.SetState(supervisor.State{Phase: supervisor.Running, Run: none, Err: failure, Defaults: true})
 	s.SetState(supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1}})
 	if got := from(); got != "" {
@@ -1063,9 +1000,6 @@ func TestErrorFromSticksWhileTheErrorStays(t *testing.T) {
 	}
 }
 
-// TestUpdatedText: the sentence is the one the tray's balloon has always said,
-// and the update call carries it only for a Commander that started after an
-// update.
 func TestUpdatedText(t *testing.T) {
 	if got, want := UpdatedText("v0.3.0"), "Commander updated to v0.3.0"; got != want {
 		t.Errorf("UpdatedText = %q, want %q", got, want)
@@ -1083,9 +1017,6 @@ func TestUpdatedText(t *testing.T) {
 	}
 }
 
-// TestLogFailedText: the sentence is the one the tray's balloon has always
-// said, reason included, and the settings call carries it only for a Commander
-// whose log could not be opened.
 func TestLogFailedText(t *testing.T) {
 	err := errors.New(`open C:\Users\x\AppData\Roaming\Commander\commander.log: Access is denied.`)
 	if got, want := LogFailedText(err), `The log can't be written: open C:\Users\x\AppData\Roaming\Commander\commander.log: Access is denied.`; got != want {

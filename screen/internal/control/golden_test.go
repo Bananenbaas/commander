@@ -19,25 +19,12 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
-// updateGolden writes testdata/golden.json anew from what the calls answer
-// now: go test ./internal/control -run TestGolden -update-golden.
 var updateGolden = flag.Bool("update-golden", false, "write testdata/golden.json anew")
 
-// goldenFile pins what the window gets today for a configuration with the
-// KB7, the G703 and the DisplayPad: the state and the answers of the device
-// calls. The moves of docs/design/device-modules.md must keep it, except for
-// the fields that design adds (goldenAdded).
 const goldenFile = "testdata/golden.json"
 
-// goldenAdded are the fields the moves add: per device of the sidebar its
-// status and tone, the list of modules, in the settings the devices that
-// "Follow the profile of" offers, and the active game profile with the
-// device that reports it. They are left out of the comparison; tests of
-// their own pin them.
 var goldenAdded = map[string]bool{"status": true, "tone": true, "modules": true, "followDevices": true, "activeGame": true}
 
-// goldenStep is one entry of the golden file: a call and its answer, or its
-// error.
 type goldenStep struct {
 	Name   string `json:"name"`
 	Args   string `json:"args,omitempty"`
@@ -52,7 +39,6 @@ type goldenRun struct {
 	steps []goldenStep
 }
 
-// call records the answer of one call.
 func (g *goldenRun) call(name, args string) {
 	g.t.Helper()
 	var raw json.RawMessage
@@ -69,14 +55,10 @@ func (g *goldenRun) call(name, args string) {
 	g.steps = append(g.steps, step)
 }
 
-// state records the state the window gets for st. It is made directly and
-// not by the state call, whose check of the mouse runs on its own.
 func (g *goldenRun) state(name string, st supervisor.State) {
 	g.steps = append(g.steps, goldenStep{Name: name, Answer: g.value(g.s.state(st))})
 }
 
-// value is v as plain JSON values, with the folder written as $DIR, each
-// PNG as its SHA-256 and the added fields left out.
 func (g *goldenRun) value(v any) any {
 	g.t.Helper()
 	b, err := json.Marshal(v)
@@ -114,8 +96,6 @@ func (g *goldenRun) walk(v any) any {
 	return v
 }
 
-// clean writes the test's folder as $DIR, in either kind of slash, and a
-// path in it with forward slashes, so the file is the same on every system.
 func (g *goldenRun) clean(s string) string {
 	s = strings.ReplaceAll(s, g.dir, "$DIR")
 	s = strings.ReplaceAll(s, filepath.ToSlash(g.dir), "$DIR")
@@ -125,15 +105,10 @@ func (g *goldenRun) clean(s string) string {
 	return s
 }
 
-// TestGolden: the state and the answers of the device calls for the KB7,
-// the G703 and the DisplayPad, and for a Commander without a DisplayPad,
-// are those of testdata/golden.json.
 func TestGolden(t *testing.T) {
 	checkGolden(t, goldenSteps(t, false))
 }
 
-// TestGoldenWithModules: with the G703 and the DisplayPad as device
-// modules, both switched on, the window gets the same.
 func TestGoldenWithModules(t *testing.T) {
 	if *updateGolden {
 		t.Skip("the file is written by TestGolden")
@@ -141,9 +116,6 @@ func TestGoldenWithModules(t *testing.T) {
 	checkGolden(t, goldenSteps(t, true))
 }
 
-// goldenSteps makes the calls of the golden file. With modules, the G703
-// and the DisplayPad are device modules in a registry that runs; without,
-// Commander has them built in, as before the moves.
 func goldenSteps(t *testing.T, modules bool) []goldenStep {
 	fm := mousetest.Measured(t, mouseTestdata)
 	d := (&fake{}).deps(writeFolder(t))
@@ -186,7 +158,6 @@ func goldenSteps(t *testing.T, modules bool) []goldenStep {
 	g.s.SetPad(displaypad.Status{BaseCamp: true})
 	g.state("state after the saves, Base Camp running", running)
 
-	// The same folder without a DisplayPad loop.
 	d.PadReload = nil
 	g.s = newService(t, d)
 	g.state("state without a DisplayPad", running)
@@ -198,8 +169,6 @@ func goldenSteps(t *testing.T, modules bool) []goldenStep {
 	return g.steps
 }
 
-// checkGolden compares steps with the golden file, or writes the file anew
-// with -update-golden.
 func checkGolden(t *testing.T, steps []goldenStep) {
 	t.Helper()
 	got, err := json.MarshalIndent(steps, "", "  ")

@@ -17,9 +17,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/mouse"
 )
 
-// TestMouseRefusalReasons: what a save or a restore of the G703 that
-// failed says, per cause, with the product's name and with a name the user
-// gave. A cause Commander cannot name keeps the text it always had.
 func TestMouseRefusalReasons(t *testing.T) {
 	report := &hidpp.Error{Feature: 15, Function: 5, Code: 5}
 	pulled := fmt.Errorf("mouse: the default settings could not be saved, nothing was written: %w",
@@ -82,8 +79,6 @@ func TestMouseRefusalReasons(t *testing.T) {
 			}
 		})
 	}
-	// A given name in lower case stays as typed, also where the sentence
-	// starts with it.
 	s, reg := mouseModuleService(t, writeFolder(t), false)
 	if err := reg.Rename("g703", "keys"); err != nil {
 		t.Fatal(err)
@@ -96,8 +91,6 @@ func TestMouseRefusalReasons(t *testing.T) {
 	}
 }
 
-// failMouseFrom makes the fake mouse fm of o answer every request from the first
-// one when says yes on, that one included, with a HID++ 2.0 error.
 func failMouseFrom(o *mouse.Owner, fm *hidpp.FakeMouse, when func(req []byte) bool) {
 	failing := false
 	o.Open = func() (*hidpp.Device, error) {
@@ -116,15 +109,11 @@ func failMouseFrom(o *mouse.Owner, fm *hidpp.FakeMouse, when func(req []byte) bo
 	}
 }
 
-// onboardRequest reports whether req asks function fn of the onboard
-// profiles of fm, for sector when it is not -1.
 func onboardRequest(fm *hidpp.FakeMouse, req []byte, fn byte, sector int) bool {
 	index := byte(slices.Index(fm.Features, hidpp.FeatureOnboardProfiles) + 1)
 	return req[2] == index && req[3]>>4 == fn && (sector < 0 || int(req[4])<<8|int(req[5]) == sector)
 }
 
-// TestMouseCallsSayWhy: the saveMouse and restoreMouseDefaults calls answer
-// the reasons of TestMouseRefusalReasons for a mouse that fails that way.
 func TestMouseCallsSayWhy(t *testing.T) {
 	const (
 		fnSelect = 3

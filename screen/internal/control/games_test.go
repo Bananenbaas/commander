@@ -17,7 +17,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/store"
 )
 
-// filesFolder writes files (relative path to content) into a new folder.
 func filesFolder(t *testing.T, files map[string]string) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -33,8 +32,6 @@ func filesFolder(t *testing.T, files map[string]string) string {
 	return dir
 }
 
-// gamesFolder has two layouts and Star Citizen on profile 1; Desktop has no
-// file of its own.
 func gamesFolder(t *testing.T) string {
 	return filesFolder(t, map[string]string{
 		"kb7-1.toml":       "profile = 0\nname = \"Desk\"\n",
@@ -70,14 +67,11 @@ func argsOf(t *testing.T, v any) string {
 	return string(b)
 }
 
-// The KB7 profiles go by the names of their game profiles.
 var wantProfiles = []any{
 	map[string]any{"number": float64(0), "name": "Desktop"},
 	map[string]any{"number": float64(1), "name": "Star Citizen"},
 }
 
-// wantPlaces is the KB7's entry of a gameProfile answer: five places, with
-// the other game profiles on taken.
 func wantPlaces(taken ...float64) []any {
 	list := []any{}
 	for _, n := range taken {
@@ -86,9 +80,6 @@ func wantPlaces(taken ...float64) []any {
 	return []any{map[string]any{"id": "kb7", "name": "KB7", "max": float64(5), "taken": list}}
 }
 
-// Before the first save the window shows the folder as that save will
-// write it: Desktop with a file of its own, whose short name keeps the name
-// the KB7 showed.
 func TestGameProfileDesktopWithoutFile(t *testing.T) {
 	dir := gamesFolder(t)
 	s, _ := countingDeps(t, dir)
@@ -141,8 +132,6 @@ func TestGameProfileFromLayout(t *testing.T) {
 		"kb7-1.toml": "profile = 0\n",
 		"kb7-2.toml": "profile = 1\nswitch_when_running = \"Elite.exe\"\n",
 	})
-	// With the KB7 in the window the game shows as its first save writes
-	// it: migrated into a file of its own.
 	s, _ := countingDeps(t, dir)
 	st := call(t, s, "state", "")
 	g := st["games"].([]any)[0].(map[string]any)
@@ -159,7 +148,6 @@ func TestGameProfileFromLayout(t *testing.T) {
 		t.Errorf("save: %v", saved)
 	}
 
-	// Without the KB7 it is still built from its layout.
 	off, _, _ := kb7Service(t, filesFolder(t, map[string]string{
 		"kb7-1.toml": "profile = 0\n",
 		"kb7-2.toml": "profile = 1\nswitch_when_running = \"Elite.exe\"\n",
@@ -232,7 +220,6 @@ func TestSaveGameProfileDontSwitch(t *testing.T) {
 		"id": "profiles/sc.toml", "version": versionOf(t, dir, "profiles/sc.toml"),
 		"name": "Star Citizen", "program": "StarCitizen.exe", "kb7": nil,
 	}))
-	// Its KB7 profile is no longer in use: an Apply.
 	if m["ok"] != true || m["id"] != "profiles/sc.toml" || c.apply != 1 {
 		t.Fatalf("answer: %v apply %d", m, c.apply)
 	}
@@ -274,8 +261,6 @@ func TestSaveGameProfileRenamesDesktop(t *testing.T) {
 	if st := call(t, s, "state", ""); st["desktop"].(map[string]any)["name"] != "Desktop" {
 		t.Fatalf("state desktop before: %v", st["desktop"])
 	}
-	// Desktop has the short name Desk: the keyboard keeps showing it, so
-	// the rename only reloads.
 	m := call(t, s, "saveGameProfile", argsOf(t, map[string]any{"id": "desktop", "version": versionOf(t, dir, "profiles/desktop.toml"), "name": "Home", "shortName": "Desk", "program": "", "kb7": 0}))
 	if m["ok"] != true || m["id"] != "profiles/desktop.toml" || m["change"] != "reload" || c.reload != 1 {
 		t.Fatalf("answer: %v reload %d", m, c.reload)
@@ -288,12 +273,10 @@ func TestSaveGameProfileRenamesDesktop(t *testing.T) {
 	if d := st["desktop"].(map[string]any); d["name"] != "Home" || d["kb7"] != float64(0) {
 		t.Errorf("state desktop: %v", d)
 	}
-	// The profile it uses names it by its new name.
 	if info := call(t, s, "profileInfo", `{"profile":0}`); !reflect.DeepEqual(info["usedBy"], []any{"Home"}) {
 		t.Errorf("usedBy %v", info["usedBy"])
 	}
 
-	// Refusals are said at the name, as for every game profile.
 	v := versionOf(t, dir, "profiles/desktop.toml")
 	for _, c := range []struct{ args, want string }{
 		{argsOf(t, map[string]any{"id": "desktop", "version": v, "name": " ", "program": "", "kb7": 0}), "Give the game profile a name."},
@@ -324,7 +307,6 @@ func TestDeleteGameProfile(t *testing.T) {
 		t.Errorf("stale: %v reload %d", m, c.reload)
 	}
 	m = call(t, s, "deleteGameProfile", argsOf(t, map[string]any{"id": "profiles/sc.toml", "version": versionOf(t, dir, "profiles/sc.toml")}))
-	// Its KB7 profile goes with it: an Apply.
 	if m["ok"] != true || m["change"] != "apply" || c.reload != 0 || c.apply != 1 {
 		t.Fatalf("delete: %v reload %d apply %d", m, c.reload, c.apply)
 	}
@@ -333,9 +315,6 @@ func TestDeleteGameProfile(t *testing.T) {
 	}
 }
 
-// TestKeptGameProfiles: a delete without "files" keeps the game profile for
-// New, keptGameProfiles lists it, and loadGameProfile puts it back with the
-// id of its page; a delete with "files" keeps nothing.
 func TestKeptGameProfiles(t *testing.T) {
 	dir := gamesFolder(t)
 	rewrite(t, dir)
@@ -358,7 +337,6 @@ func TestKeptGameProfiles(t *testing.T) {
 	if m := call(t, s, "keptGameProfiles", ""); !reflect.DeepEqual(m, map[string]any{"profiles": []any{}}) {
 		t.Errorf("kept after the load: %v", m)
 	}
-	// A kept game profile that is not there is no save.
 	if m := call(t, s, "loadGameProfile", `{"id":"sc"}`); m["ok"] != false || c.apply != 2 {
 		t.Errorf("load again: %v", m)
 	}
@@ -372,8 +350,6 @@ func TestKeptGameProfiles(t *testing.T) {
 	}
 }
 
-// TestLoadGameProfileRefused: a name that another game profile has now is
-// refused with the sentence a save gives.
 func TestLoadGameProfileRefused(t *testing.T) {
 	dir := gamesFolder(t)
 	rewrite(t, dir)
@@ -492,7 +468,6 @@ func TestMixerLogsAFailureOnce(t *testing.T) {
 	if len(lines) != 2 {
 		t.Fatalf("a success, then the failure again: %q", lines)
 	}
-	// ok=false also forgets the failure.
 	err, ok = nil, false
 	call(t, s, "mixer", "")
 	err, ok = errors.New("no output device"), true

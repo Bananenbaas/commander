@@ -16,12 +16,8 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
-// defaultsCalls are the six calls for the defaults; the last five hand a
-// request to Commander.
 var defaultsCalls = []string{"defaults", "restoreDefaults", "putProfilesBack", "keepAsIs", "saveDefaultsAgain", "factoryReset"}
 
-// defaultsService is a Service whose fake has factory defaults saved on
-// 29 November 2026, and counts the reloads and applies it is asked for.
 func defaultsService(t *testing.T) (*Service, *fake, *counts) {
 	t.Helper()
 	f := &fake{
@@ -151,8 +147,6 @@ func TestDefaultsCallsRefuseAnotherDevice(t *testing.T) {
 	}
 }
 
-// withConfirmed is args with "confirmed": true for the factory reset, which
-// the window's question sets; the other calls get args as they are.
 func withConfirmed(name, args string) string {
 	if name != "factoryReset" {
 		return args
@@ -169,8 +163,6 @@ func withConfirmed(name, args string) string {
 	return string(b)
 }
 
-// The factory reset is asked only from the window's question: a call
-// without confirmed, or with it false, is refused and asks nothing.
 func TestFactoryResetNeedsTheQuestion(t *testing.T) {
 	for _, args := range []string{"", `{}`, `null`, `{"device":"kb7"}`, `{"device":"kb7","confirmed":false}`, `{"confirmed":"yes"}`} {
 		s, f, _ := defaultsService(t)

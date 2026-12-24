@@ -14,7 +14,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
-// shortWork makes the "work" events come every few ms for one test.
 func shortWork(t *testing.T) {
 	t.Helper()
 	was := workEvery
@@ -22,8 +21,6 @@ func shortWork(t *testing.T) {
 	t.Cleanup(func() { workEvery = was })
 }
 
-// nextWork reads events until a "work" event arrives, or fails after a
-// second.
 func nextWork(t *testing.T, s *Service) WorkEvent {
 	t.Helper()
 	timeout := time.After(time.Second)
@@ -47,7 +44,6 @@ func nextWork(t *testing.T, s *Service) WorkEvent {
 	}
 }
 
-// noWork fails when a "work" event arrives within ten ticks.
 func noWork(t *testing.T, s *Service) {
 	t.Helper()
 	timeout := time.After(10 * workEvery)
@@ -63,8 +59,6 @@ func noWork(t *testing.T, s *Service) {
 	}
 }
 
-// blockingCheck is a service whose checkUpdate call runs until release is
-// closed.
 func blockingCheck(t *testing.T) (*Service, chan struct{}) {
 	t.Helper()
 	release := make(chan struct{})
@@ -79,9 +73,6 @@ func blockingCheck(t *testing.T) (*Service, chan struct{}) {
 	return newService(t, d), release
 }
 
-// TestWorkEventsWhileACallRuns: while a call runs, every tick sends a "work"
-// event with the call, its device and how long it runs; when it ends one
-// event with no work goes out, and then none.
 func TestWorkEventsWhileACallRuns(t *testing.T) {
 	shortWork(t)
 	s, release := blockingCheck(t)
@@ -109,8 +100,6 @@ func TestWorkEventsWhileACallRuns(t *testing.T) {
 	noWork(t, s)
 }
 
-// TestNoWorkEventsWhenIdle: no work, no events; a call that ends before the
-// first tick sends none either, not even the end.
 func TestNoWorkEventsWhenIdle(t *testing.T) {
 	shortWork(t)
 	s := newService(t, (&fake{}).deps(writeFolder(t)))
@@ -121,7 +110,6 @@ func TestNoWorkEventsWhenIdle(t *testing.T) {
 	noWork(t, s)
 }
 
-// TestAliveReadsNothing: the window's check answers at once with nothing.
 func TestAliveReadsNothing(t *testing.T) {
 	s := newService(t, (&fake{}).deps(writeFolder(t)))
 	out, err := s.Handle(context.Background(), "alive", nil)
@@ -130,9 +118,6 @@ func TestAliveReadsNothing(t *testing.T) {
 	}
 }
 
-// TestWorkEventsForTheKB7: the KB7's loop is running work while it applies
-// and while the KB7 is away after a reload, as one piece that keeps its
-// start; it ends with the state that says neither.
 func TestWorkEventsForTheKB7(t *testing.T) {
 	shortWork(t)
 	s := newService(t, (&fake{}).deps(writeFolder(t)))
@@ -163,8 +148,6 @@ func TestWorkEventsForTheKB7(t *testing.T) {
 	noWork(t, s)
 }
 
-// TestWorkEventListsTheOldestFirst: two pieces, in the order they began;
-// the event at the end comes only with the last.
 func TestWorkEventListsTheOldestFirst(t *testing.T) {
 	shortWork(t)
 	s := newService(t, (&fake{}).deps(writeFolder(t)))
@@ -175,7 +158,7 @@ func TestWorkEventListsTheOldestFirst(t *testing.T) {
 		t.Fatalf("%+v, want the DisplayPad's piece, then the one without a device", w.Work)
 	}
 	endA()
-	endA() // a second end changes nothing
+	endA()
 	for {
 		w = nextWork(t, s)
 		if len(w.Work) == 1 {
@@ -195,8 +178,6 @@ func TestWorkEventListsTheOldestFirst(t *testing.T) {
 	noWork(t, s)
 }
 
-// TestWorkDeviceIsShort: a device argument that is not an id of Commander's
-// is left out of the event.
 func TestWorkDeviceIsShort(t *testing.T) {
 	for args, want := range map[string]string{
 		`{"device":"g703"}`: "g703",
@@ -215,9 +196,6 @@ func TestWorkDeviceIsShort(t *testing.T) {
 	}
 }
 
-// TestWorkStopsAtClose: Close stops the ticker and waits for it, also while a
-// call still runs; nothing is sent after, not when that call ends, and work
-// that begins after Close starts nothing.
 func TestWorkStopsAtClose(t *testing.T) {
 	shortWork(t)
 	s, release := blockingCheck(t)
@@ -239,7 +217,6 @@ func TestWorkStopsAtClose(t *testing.T) {
 	close(release)
 	<-done
 	end()
-	// What the ticker queued before Close may still be there; nothing after.
 	s.DropEvents()
 	noWork(t, s)
 	s.work.mu.Lock()
@@ -247,5 +224,17 @@ func TestWorkStopsAtClose(t *testing.T) {
 	s.work.mu.Unlock()
 	if stop != nil {
 		t.Error("a ticker runs after Close")
+	}
+}
+
+func TestNoWorkBeginsAfterClose(t *testing.T) {
+	s := newService(t, (&fake{}).deps(writeFolder(t)))
+	s.Close()
+	defer s.work.begin("kb7", "saveScreen")()
+	s.work.setKB7(kb7WorkApply)
+	s.work.mu.Lock()
+	defer s.work.mu.Unlock()
+	if len(s.work.pieces) != 0 || s.work.stop != nil {
+		t.Errorf("work after Close: %v", s.work.pieces)
 	}
 }

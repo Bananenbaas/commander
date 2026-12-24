@@ -17,7 +17,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/store"
 )
 
-// lightSimple fits the simple view: a wave and a key state.
 const lightSimple = `
 profile = 0
 
@@ -42,8 +41,6 @@ title = "Caps"
 state = "caps"
 `
 
-// lightAdvanced does not: the wave's length is changed, an integer, and a
-// layer covers a group of LEDs.
 const lightAdvanced = `
 profile = 0
 
@@ -210,7 +207,6 @@ func TestDeviceLightAdvanced(t *testing.T) {
 		t.Errorf("wrist leds %v", leds)
 	}
 
-	// No [light]: light null, an empty simple view.
 	s, _, _ = lightDeps(t, "profile = 0\n")
 	m = lightCall(t, s)
 	if m["light"] != nil || m["simple"].(map[string]any)["base"] != "" || !reflect.DeepEqual(m["states"], []any{}) {
@@ -236,7 +232,6 @@ func TestSaveDeviceLightSimple(t *testing.T) {
 	if out["ok"] != true || out["change"] != "apply" || c.apply != 1 || c.reload != 0 {
 		t.Fatalf("answer %v %+v", out, *c)
 	}
-	// The file is Commander's own since the rewrite: no backup.
 	if bs, _ := out["backups"].([]any); len(bs) != 0 {
 		t.Errorf("backups %v", out["backups"])
 	}
@@ -287,7 +282,6 @@ func TestSaveDeviceLightPickedKeys(t *testing.T) {
 	off["settings"].(map[string]any)["length"] = 30
 	args := map[string]any{"device": "kb7", "profile": 0, "version": m["version"], "light": m["light"], "stored": m["stored"]}
 	out := call(t, s, "saveDeviceLight", jsonOf(t, args))
-	// The profile has a stored color: a change to [light] is a reload.
 	if out["ok"] != true || out["change"] != "reload" || c.reload != 1 || c.apply != 0 {
 		t.Fatalf("answer %v %+v", out, *c)
 	}
@@ -302,7 +296,6 @@ func TestSaveDeviceLightPickedKeys(t *testing.T) {
 		t.Errorf("length %#v", v)
 	}
 
-	// An LED that does not exist is an error at its layer.
 	m = lightCall(t, s)
 	m["light"].(map[string]any)["layers"].([]any)[1].(map[string]any)["leds"] = []int{54}
 	args = map[string]any{"device": "kb7", "profile": 0, "version": m["version"], "light": m["light"]}
@@ -332,7 +325,6 @@ func TestSaveDeviceLightErrors(t *testing.T) {
 	m := lightCall(t, s)
 	v := m["version"]
 
-	// A wave of one color: the error names the layer and the setting.
 	simple := map[string]any{"base": "wave", "colors": []string{"#FF0000"}}
 	out := call(t, s, "saveDeviceLight", jsonOf(t, map[string]any{"device": "kb7", "profile": 0, "version": v, "simple": simple}))
 	errs, _ := out["errors"].([]any)
@@ -343,14 +335,12 @@ func TestSaveDeviceLightErrors(t *testing.T) {
 		t.Errorf("error %v", e)
 	}
 
-	// Removing the state a button uses is a sentence.
 	simple = map[string]any{"base": "static", "colors": []string{"#FF0000"}}
 	out = call(t, s, "saveDeviceLight", jsonOf(t, map[string]any{"device": "kb7", "profile": 0, "version": v, "simple": simple}))
 	if out["ok"] != false || !strings.Contains(out["error"].(string), "caps") {
 		t.Errorf("state in use: %v", out)
 	}
 
-	// A stale version.
 	out = call(t, s, "saveDeviceLight", jsonOf(t, map[string]any{"device": "kb7", "profile": 0, "version": "0000000000000000", "simple": m["simple"]}))
 	if out["ok"] != false || out["changed"] != true || out["error"] != "This profile's lighting was changed outside Commander since you opened it." {
 		t.Errorf("stale: %v", out)
@@ -359,7 +349,6 @@ func TestSaveDeviceLightErrors(t *testing.T) {
 		t.Errorf("refusals reloaded or applied: %+v", *c)
 	}
 
-	// Neither or both of simple and light is a bad call.
 	for _, args := range []string{
 		`{"device":"kb7","profile":0,"version":"x"}`,
 		`{"device":"kb7","profile":0,"version":"x","simple":{},"light":null}`,
@@ -422,26 +411,23 @@ func TestLightFrames(t *testing.T) {
 	if b[0] != 0xFF || b[1] != 0 || b[2] != 0 {
 		t.Errorf("first LED % X", b[:3])
 	}
-	if b[54*3] != 0 { // slot 54 has no LED
+	if b[54*3] != 0 {
 		t.Errorf("unmapped LED % X", b[54*3:54*3+3])
 	}
 	if simple, ok := m["simple"].(map[string]any); !ok || simple["base"] != "static" {
 		t.Errorf("simple %v", m["simple"])
 	}
 
-	// A draft that does not fit the simple view still draws.
 	m = call(t, s, "lightFrames", `{"light":{"fps":20,"layers":[{"effect":"static","settings":{"color":"#FF0000"}}]}}`)
 	if m["simple"] != nil || len(m["frames"].([]any)) != 80 {
 		t.Errorf("advanced draft: simple %v, %d frames", m["simple"], len(m["frames"].([]any)))
 	}
 
-	// From the simple view.
 	m = call(t, s, "lightFrames", `{"simple":{"base":"static","colors":["#00FF00"]}}`)
 	b, _ = base64.StdEncoding.DecodeString(m["frames"].([]any)[0].(string))
 	if len(b) != 336 || b[0] != 0 || b[1] != 0xFF || b[2] != 0 {
 		t.Errorf("simple green: % X", b[:3])
 	}
-	// The stack Commander writes for a simple draft, as deviceLight gives it.
 	m = call(t, s, "lightFrames", `{"simple":{"base":"breathing","colors":["#00FF00"],"period":1.2345,"highlight":{"keys":["W"],"color":"#FFFFFF"}}}`)
 	lj, _ := m["light"].(map[string]any)
 	layers, _ := lj["layers"].([]any)
@@ -455,7 +441,6 @@ func TestLightFrames(t *testing.T) {
 		t.Errorf("highlight layer %v", hl)
 	}
 
-	// A broken draft is an answer with errors.
 	m = call(t, s, "lightFrames", `{"light":{"layers":[{"effect":"static","settings":{"color":"#FF0000"}},{"effect":"wave","settings":{"colors":["#FF0000"]}}]}}`)
 	errs, _ := m["errors"].([]any)
 	if len(errs) != 1 || m["frames"] != nil {
@@ -471,9 +456,6 @@ func TestLightFrames(t *testing.T) {
 	}
 }
 
-// lightHandSimple fits the simple view but is written by hand: a whole
-// speed and a setting given at its default, which the simple view's own
-// [light] would not write that way.
 const lightHandSimple = `
 profile = 0
 
@@ -508,7 +490,6 @@ func TestSaveDeviceLightStoredOnly(t *testing.T) {
 	}
 	stored := map[string]any{"mode": "color", "color": "#123456", "brightness": 40}
 	out := call(t, s, "saveDeviceLight", jsonOf(t, map[string]any{"device": "kb7", "profile": 0, "version": m["version"], "stored": stored}))
-	// A changed [stored_light] is an apply.
 	if out["ok"] != true || out["change"] != "apply" || c.apply != 1 || c.reload != 0 {
 		t.Fatalf("answer %v %+v", out, *c)
 	}
@@ -526,7 +507,6 @@ func TestSaveDeviceLightStoredOnly(t *testing.T) {
 		t.Errorf("version %v, answered %v", again["version"], out["version"])
 	}
 
-	// Neither the lighting nor the stored lighting is still an error.
 	if _, err := s.Handle(context.Background(), "saveDeviceLight", json.RawMessage(jsonOf(t, map[string]any{"device": "kb7", "profile": 0, "version": out["version"]}))); err == nil {
 		t.Error("a save of nothing went through")
 	}

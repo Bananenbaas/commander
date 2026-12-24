@@ -16,7 +16,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/store"
 )
 
-// The approved texts of docs/design/move-and-copy-buttons.md.
 func TestMoveAndCopyTexts(t *testing.T) {
 	if copyFullText != "Could not copy the button. All places of that game profile are taken." {
 		t.Errorf("copy: %q", copyFullText)
@@ -26,8 +25,6 @@ func TestMoveAndCopyTexts(t *testing.T) {
 	}
 }
 
-// twoProfiles is a Service over writeFolder with a second KB7 profile (2,
-// empty) and a DisplayPad loop.
 func twoProfiles(t *testing.T) (*Service, *counts, *int) {
 	t.Helper()
 	dir := writeFolder(t)
@@ -43,7 +40,6 @@ func twoProfiles(t *testing.T) (*Service, *counts, *int) {
 	return newService(t, d), c, &pads
 }
 
-// js is v as JSON for the arguments of a call.
 func js(t *testing.T, v any) string {
 	t.Helper()
 	b, err := json.Marshal(v)
@@ -73,7 +69,6 @@ func TestMoveBetweenGameProfiles(t *testing.T) {
 	if m["ok"] != true || m["version"] != to["version"] || m["labelDropped"] != false {
 		t.Fatalf("placeButton: %v", m)
 	}
-	// Where it went, for the page to go there and select it.
 	if m["page"] != float64(1) || m["position"] != float64(0) {
 		t.Errorf("placed at page %v position %v, want 1 and 0", m["page"], m["position"])
 	}
@@ -142,7 +137,6 @@ func TestCopyToTheDisplayPadDropsTheLabel(t *testing.T) {
 		t.Fatalf("the DisplayPad's file: %+v, %v", pad, err)
 	}
 
-	// From the DisplayPad to the KB7 nothing is lost.
 	padNow := call(t, s, "deviceProfile", `{"device":"displaypad","profile":"desktop"}`)
 	back := padNow["buttons"].([]any)
 	back[0].(map[string]any)["label"] = "PAD"
@@ -189,7 +183,6 @@ func TestPlaceOnAFullGameProfile(t *testing.T) {
 	if len(kb7Places()) != 35 || len(padPlaces()) != 12 {
 		t.Errorf("places: KB7 %d, DisplayPad %d", len(kb7Places()), len(padPlaces()))
 	}
-	// One place left: page 3 position 10 on the KB7.
 	m := call(t, s, "placeButton", js(t, map[string]any{
 		"mode": "copy", "device": "kb7", "profile": 0, "page": 1, "position": 1,
 		"source": from["buttons"], "to": map[string]any{"device": "kb7", "profile": 2},
@@ -203,8 +196,6 @@ func TestPlaceOnAFullGameProfile(t *testing.T) {
 	}
 }
 
-// TestPlaceKeepsOnlyStatesTheTargetHas: a lighting state goes along to a KB7
-// profile that has it, and is left out elsewhere.
 func TestPlaceKeepsOnlyStatesTheTargetHas(t *testing.T) {
 	source := []buttonJSON{{Page: 1, Position: 0, Title: "Gear", State: "gear", Steps: []stepJSON{}}}
 	for _, c := range []struct {
@@ -221,8 +212,6 @@ func TestPlaceKeepsOnlyStatesTheTargetHas(t *testing.T) {
 			t.Errorf("to %s with %v: %+v, %v", c.to, c.states, got.target, err)
 		}
 	}
-	// A plugin value goes along to the DisplayPad and is left out on the
-	// KB7, which shows none; a Plugin action step goes along to both.
 	act := "gear"
 	valued := []buttonJSON{{Page: 1, Position: 0, Plugin: "sc", PluginValue: "shields", PluginText: "{value}",
 		Steps: []stepJSON{{Plugin: &act, Action: "gear"}}}}
@@ -236,7 +225,6 @@ func TestPlaceKeepsOnlyStatesTheTargetHas(t *testing.T) {
 			t.Errorf("to %s: plugin %q %q %q", to, b.Plugin, b.PluginValue, b.PluginText)
 		}
 	}
-	// A copy within its own game profile goes to the first free place of it.
 	got, err := place("copy", "kb7", 1, 0, source, "kb7", nil, []string{"gear"}, true)
 	if err != nil || len(got.target) != 2 || got.target[1].Position != 1 || !reflect.DeepEqual(got.source, got.target) {
 		t.Errorf("a copy within the profile: %+v, %v", got, err)
@@ -247,7 +235,6 @@ func TestSaveDeviceProfilesErrors(t *testing.T) {
 	s, c, pads := twoProfiles(t)
 	from := profileCall(t, s)
 	to := call(t, s, "deviceProfile", `{"device":"kb7","profile":2}`)
-	// A wrong button on the second side names that side.
 	bad := []any{map[string]any{"page": 1, "position": 0, "color": "red", "steps": []any{map[string]any{"keys": []any{"A"}}}}}
 	res := call(t, s, "saveDeviceProfiles", js(t, map[string]any{"sides": []any{
 		map[string]any{"device": "kb7", "profile": 0, "version": from["version"], "buttons": from["buttons"]},
@@ -256,14 +243,12 @@ func TestSaveDeviceProfilesErrors(t *testing.T) {
 	if errs, _ := res["errors"].([]any); res["ok"] != false || res["side"] != float64(1) || len(errs) != 1 || errs[0].(map[string]any)["field"] != "color" {
 		t.Fatalf("a wrong color: %v", res)
 	}
-	// A side changed on disk.
 	res = call(t, s, "saveDeviceProfiles", js(t, map[string]any{"sides": []any{
 		map[string]any{"device": "kb7", "profile": 2, "version": "0000000000000000", "buttons": []any{}},
 	}}))
 	if res["ok"] != false || res["changed"] != true {
 		t.Fatalf("a stale version: %v", res)
 	}
-	// A save that failed and put everything back has Commander do nothing.
 	orig := saveSides
 	t.Cleanup(func() { saveSides = orig })
 	saveSides = func(string, []store.Side) (store.SidesResult, error) {
@@ -276,7 +261,6 @@ func TestSaveDeviceProfilesErrors(t *testing.T) {
 	if res["ok"] != false || !strings.Contains(res["error"].(string), "disk full") || c.apply+c.reload+*pads != 0 {
 		t.Fatalf("a failed save: %v, %+v, %d", res, *c, *pads)
 	}
-	// One that could not put everything back has Commander read the folder.
 	saveSides = func(string, []store.Side) (store.SidesResult, error) {
 		return store.SidesResult{Result: store.Result{Written: true}, Pad: true}, errors.New("disk full")
 	}
@@ -289,7 +273,6 @@ func TestSaveDeviceProfilesErrors(t *testing.T) {
 	}
 }
 
-// snapshotDir returns every file below dir with its bytes.
 func snapshotDir(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	m := map[string]string{}

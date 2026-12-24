@@ -10,19 +10,12 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
-// deviceKB7 is the only device the calls for the defaults know. The argument
-// is there so that other devices can use the same calls later.
 const deviceKB7 = "kb7"
 
-// notAvailableText answers a call for the defaults that Commander gave no
-// function for.
 const notAvailableText = "Not available."
 
-// takenLayout is how the date of the defaults is given to the window.
 const takenLayout = "2006-01-02"
 
-// defaultsDevice checks the argument of a call for the defaults: none, or a
-// device that is the KB7.
 func defaultsDevice(call string, args json.RawMessage) error {
 	if noArgs(args) {
 		return nil
@@ -39,9 +32,6 @@ func defaultsDevice(call string, args json.RawMessage) error {
 	return nil
 }
 
-// confirmedReset refuses a factoryReset call that does not carry confirmed:
-// the window sets it only from the button of its question, so the reset is
-// never sent without the user's yes to it.
 func confirmedReset(args json.RawMessage) error {
 	var a struct {
 		Confirmed bool `json:"confirmed"`
@@ -57,36 +47,21 @@ func confirmedReset(args json.RawMessage) error {
 	return nil
 }
 
-// notAvailable is the answer of a call for the defaults without its function.
 func notAvailable() map[string]any {
 	return map[string]any{"ok": false, "error": notAvailableText}
 }
 
 type defaultsInfoOut struct {
-	Device string `json:"device"`
-	// Exists is false while Commander has no defaults for the keyboard: it
-	// saves them before its first write.
-	Exists bool `json:"exists"`
-	// Taken is the local date the defaults were saved, "" without defaults
-	// and for the builtin ones, which were never read from the keyboard.
-	Taken string `json:"taken"`
-	// Kind is defaults.KindFactory, KindFound or KindBuiltin, "" without
-	// defaults.
-	Kind string `json:"kind"`
-	Rest bool   `json:"rest"`
-	// RestKind is defaults.RestDefaults, defaults.RestAsIs or
-	// defaults.RestFactory while Rest is set, "" otherwise and when the
-	// marker could not be read.
+	Device   string `json:"device"`
+	Exists   bool   `json:"exists"`
+	Taken    string `json:"taken"`
+	Kind     string `json:"kind"`
+	Rest     bool   `json:"rest"`
 	RestKind string `json:"restKind"`
 	Changed  bool   `json:"changed"`
-	// Busy is set while Commander works on the keyboard: an apply, or the
-	// defaults being written back or read.
-	Busy bool `json:"busy"`
+	Busy     bool   `json:"busy"`
 }
 
-// defaultsInfo answers the "defaults" call: what the defaults of the keyboard
-// are, and whether Commander leaves the keyboard alone (rest), found it
-// changed or is busy with it. It reads the folder and never the keyboard.
 func (s *Service) defaultsInfo(args json.RawMessage) (any, error) {
 	if err := defaultsDevice("defaults", args); err != nil {
 		return nil, err
@@ -117,10 +92,6 @@ func (s *Service) defaultsInfo(args json.RawMessage) (any, error) {
 	return out, nil
 }
 
-// defaultsRequest answers one of the calls that hand a request for the
-// defaults to Commander: ask is nil when Commander gave no function for it.
-// The answer only says that the request was handed over; how it ended comes
-// with the state.
 func (s *Service) defaultsRequest(call string, args json.RawMessage, ask func()) (any, error) {
 	if err := defaultsDevice(call, args); err != nil {
 		return nil, err

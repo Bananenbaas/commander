@@ -14,8 +14,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
-// TestTitleFieldsThroughTheWindow: the title's place, size and font go to
-// the window and back unchanged; a button without them has null and "".
 func TestTitleFieldsThroughTheWindow(t *testing.T) {
 	x, y := 0.25, 0.75
 	fb := layout.FileButton{Page: 1, Position: 0, Title: "T", TitleX: &x, TitleY: &y, TitleSize: "small", Font: "media/fonts/a.ttf", Action: []string{"A"}}
@@ -40,8 +38,6 @@ func TestTitleFieldsThroughTheWindow(t *testing.T) {
 	}
 }
 
-// TestSaveTitlePlaceApplies: moving the title on the KB7 is a change of the
-// picture, so the save is an apply; the fields are in the file.
 func TestSaveTitlePlaceApplies(t *testing.T) {
 	s, dir, c := buttonDeps(t)
 	p := profileCall(t, s)
@@ -61,7 +57,6 @@ func TestSaveTitlePlaceApplies(t *testing.T) {
 			t.Errorf("file lacks %q:\n%s", want, data)
 		}
 	}
-	// Out of the picture: the save is refused on the button's title.
 	p = profileCall(t, s)
 	m = call(t, s, "saveDeviceProfile", saveArgs(t, p, p["version"].(string), func(b []any) {
 		b[0].(map[string]any)["titleX"] = 1.5
@@ -72,8 +67,6 @@ func TestSaveTitlePlaceApplies(t *testing.T) {
 	}
 }
 
-// TestImportFontCall copies a font into media/fonts/; a file that is not a font
-// is answered with the approved text.
 func TestImportFontCall(t *testing.T) {
 	s, dir, _ := buttonDeps(t)
 	font, err := os.ReadFile(filepath.Join("..", "picture", "fonts", "Rajdhani-SemiBold.ttf"))
@@ -102,8 +95,6 @@ func TestImportFontCall(t *testing.T) {
 	}
 }
 
-// TestRenderButtonWithABadFont: a font file that cannot be drawn with is
-// answered with the approved text, for the KB7 and the DisplayPad.
 func TestRenderButtonWithABadFont(t *testing.T) {
 	s, dir, _ := buttonDeps(t)
 	if err := os.MkdirAll(filepath.Join(dir, "media", "fonts"), 0o755); err != nil {

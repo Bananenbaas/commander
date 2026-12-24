@@ -9,9 +9,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
-// TestUnplugTextFor: the advice to unplug the KB7 names it by the rule of
-// module.DeviceName, byte for byte the tray's notification title before it
-// came from here.
 func TestUnplugTextFor(t *testing.T) {
 	if got := UnplugTextFor(kb7ProductName); got != "Unplug the KB7 and plug it back in." {
 		t.Errorf("KB7: %q", got)
@@ -21,10 +18,6 @@ func TestUnplugTextFor(t *testing.T) {
 	}
 }
 
-// TestUnplugAdviceInTheState: while the KB7's error is one that unplugging it
-// solves, the window's state carries the advice, with the KB7 named as it is
-// named now, until the KB7 is in use again; a state without that error ends
-// it, so the next such error is advised again. Any other error has none.
 func TestUnplugAdviceInTheState(t *testing.T) {
 	s, reg, _ := kb7Service(t, writeFolder(t))
 	upload := "Could not save to the KB7. Apply: keyboard: the picture upload was interrupted."
@@ -65,7 +58,6 @@ func TestUnplugAdviceInTheState(t *testing.T) {
 	if got := advice(away); got != "Unplug My board and plug it back in." {
 		t.Errorf("renamed: %q", got)
 	}
-	// In the state call's JSON, and left out without the advice.
 	kb := call(t, s, "state", "")["keyboard"].(map[string]any)
 	if kb["unplug"] != "Unplug My board and plug it back in." {
 		t.Errorf("state call: keyboard %v", kb)
@@ -76,9 +68,6 @@ func TestUnplugAdviceInTheState(t *testing.T) {
 	}
 }
 
-// TestSavedTexts: the tray's title after a save that worked and the window's
-// line for it name the KB7 by the rule of module.DeviceName; the line is the
-// title and the note as sentences, and the title alone without a note.
 func TestSavedTexts(t *testing.T) {
 	cases := []struct{ got, want string }{
 		{SavedTitleFor(kb7ProductName), "Saved to the KB7"},
@@ -96,11 +85,6 @@ func TestSavedTexts(t *testing.T) {
 	}
 }
 
-// TestSavedLineInTheState: the note of a save to the KB7 that worked stays in
-// the window's state after the one state that carried it, until new work on
-// the KB7 starts; each such save counts. The notes of work for the defaults,
-// of a save asked at rest and of a save with an error are not a save that
-// worked, as in the tray.
 func TestSavedLineInTheState(t *testing.T) {
 	s, reg, _ := kb7Service(t, writeFolder(t))
 	note := "3 pictures sent, 9 unchanged."

@@ -12,20 +12,11 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/store"
 )
 
-// Moving and copying a button to another game profile or device, as
-// docs/design/move-and-copy-buttons.md has it. placeButton works on the
-// window's drafts and writes nothing; saveDeviceProfiles saves the sides it
-// changed with one Save.
-
-// The texts of a move or a copy to a game profile without a free place, as
-// approved in docs/design/move-and-copy-buttons.md.
 const (
 	copyFullText = "Could not copy the button. All places of that game profile are taken."
 	moveFullText = "Could not move the button. All places of that game profile are taken."
 )
 
-// kb7Places are the places of a KB7 profile in the order a button sent there
-// takes the first free one: page 1, then 2, then 3, which has no position 11.
 func kb7Places() [][2]int {
 	var out [][2]int
 	for page := 1; page <= 3; page++ {
@@ -39,7 +30,6 @@ func kb7Places() [][2]int {
 	return out
 }
 
-// padPlaces are the DisplayPad's twelve keys, on its one page.
 func padPlaces() [][2]int {
 	out := make([][2]int, 0, layout.PadKeys)
 	for p := 0; p < layout.PadKeys; p++ {
@@ -48,7 +38,6 @@ func padPlaces() [][2]int {
 	return out
 }
 
-// errNoPlace is a target without a free place; its text is the mode's.
 type errNoPlace struct{ mode string }
 
 func (e errNoPlace) Error() string {
@@ -58,25 +47,12 @@ func (e errNoPlace) Error() string {
 	return moveFullText
 }
 
-// placed is what place made of the two sides.
 type placed struct {
 	source, target []buttonJSON
-	// labelDropped: the button went from the KB7 to the DisplayPad with a
-	// label, which the DisplayPad does not show and was left out.
-	labelDropped bool
-	// page and position: where the button went in the target.
+	labelDropped   bool
 	page, position int
 }
 
-// place moves (mode "move") or copies (mode "copy") the button at page and
-// position of source, a draft of device from, to the first free place of
-// target, the buttons of a game profile of device to. states are the
-// lighting states of the target: a state the target does not have is left
-// out, as is every state on the DisplayPad, the KB7's label on the way to
-// the DisplayPad, and a plugin value on the way to the KB7. With same,
-// target is the source itself (a copy within one game profile) and the
-// result's target is the whole draft. Nothing is changed when the target is
-// full: the error is an errNoPlace.
 func place(mode, from string, page, position int, source []buttonJSON, to string, target []buttonJSON, states []string, same bool) (placed, error) {
 	if mode != "move" && mode != "copy" {
 		return placed{}, fmt.Errorf("unknown mode %q", mode)
@@ -127,7 +103,6 @@ func place(mode, from string, page, position int, source []buttonJSON, to string
 		b.State = ""
 	}
 	if to != devicePad {
-		// The KB7 shows no plugin values: the button shows its title.
 		b.Plugin, b.PluginValue, b.PluginText = "", "", ""
 	}
 	out.target = append(append([]buttonJSON{}, target...), b)
@@ -142,20 +117,17 @@ func place(mode, from string, page, position int, source []buttonJSON, to string
 	return out, nil
 }
 
-// placeArgs are the arguments of placeButton.
 type placeArgs struct {
-	Mode     string          `json:"mode"`    // "move" or "copy"
-	Device   string          `json:"device"`  // the device of the button
-	Profile  json.RawMessage `json:"profile"` // the game profile it is in
+	Mode     string          `json:"mode"`
+	Device   string          `json:"device"`
+	Profile  json.RawMessage `json:"profile"`
 	Page     int             `json:"page"`
 	Position int             `json:"position"`
-	Source   []buttonJSON    `json:"source"` // the draft the button is in
+	Source   []buttonJSON    `json:"source"`
 	To       struct {
 		Device  string          `json:"device"`
 		Profile json.RawMessage `json:"profile"`
 	} `json:"to"`
-	// Target is the target's buttons as the window has them, with its
-	// version and lighting states; null: as they are saved.
 	Target *struct {
 		Version string       `json:"version"`
 		Buttons []buttonJSON `json:"buttons"`
@@ -163,9 +135,6 @@ type placeArgs struct {
 	} `json:"target"`
 }
 
-// placeButton moves or copies a button of the window's draft to the first
-// free place of a game profile of a device, and answers both sides as they
-// are then, for the window to show as unsaved changes. It writes nothing.
 func (s *Service) placeButton(args json.RawMessage) (any, error) {
 	var a placeArgs
 	if err := json.Unmarshal(args, &a); err != nil {
@@ -189,7 +158,6 @@ func (s *Service) placeButton(args json.RawMessage) (any, error) {
 			states = a.Target.States
 		}
 	case same:
-		// The draft itself is the target: nothing to read.
 	case a.To.Device == devicePad:
 		out, err := s.padCall("placeButton", profileArgs(devicePad, a.To.Profile), s.padProfile)
 		if err != nil {
@@ -223,26 +191,18 @@ func (s *Service) placeButton(args json.RawMessage) (any, error) {
 	}, nil
 }
 
-// profileArgs are the arguments of deviceProfile for a game profile of a
-// device.
 func profileArgs(device string, profile json.RawMessage) json.RawMessage {
 	out, _ := json.Marshal(map[string]any{"device": device, "profile": profile})
 	return out
 }
 
-// sideArgs is one side of saveDeviceProfiles: the buttons of one game
-// profile of one device, as saveDeviceProfile takes them.
 type sideArgs struct {
 	Device  string          `json:"device"`
-	Profile json.RawMessage `json:"profile"` // a KB7 profile's number, or the DisplayPad's game profile id
+	Profile json.RawMessage `json:"profile"`
 	Version string          `json:"version"`
 	Buttons []buttonJSON    `json:"buttons"`
 }
 
-// saveDeviceProfiles saves the buttons of several game profiles, of the KB7,
-// the DisplayPad or both, as one save: the sides a move or a copy changed.
-// Commander reloads or applies once, after every file is written; a file
-// that cannot be written leaves none of them changed.
 func (s *Service) saveDeviceProfiles(args json.RawMessage) (any, error) {
 	var a struct {
 		Sides []sideArgs `json:"sides"`
@@ -338,7 +298,6 @@ func (s *Service) saveDeviceProfiles(args json.RawMessage) (any, error) {
 		}
 		s.logf("control: saveDeviceProfiles: %v", err)
 		if res.Written {
-			// Some files changed and could not be put back: what runs is stale.
 			if kb7 {
 				s.changed(store.Reload)
 			}
@@ -367,5 +326,4 @@ func (s *Service) saveDeviceProfiles(args json.RawMessage) (any, error) {
 	}, nil
 }
 
-// saveSides is store.SaveSides; tests replace it.
 var saveSides = store.SaveSides

@@ -8,10 +8,6 @@ import (
 	"testing"
 )
 
-// TestSetDefaultProfile: setDefaultProfile makes a game profile the default profile.
-// The window then finds it under "desktop" and by its file, the state names
-// it as Desktop was named, and Desktop is an ordinary game profile that can
-// be deleted. The default profile cannot.
 func TestSetDefaultProfile(t *testing.T) {
 	dir := gamesFolder(t)
 	rewrite(t, dir)
@@ -61,9 +57,6 @@ func TestSetDefaultProfile(t *testing.T) {
 	}
 }
 
-// TestDisplayPadShowsTheDefaultProfile: the DisplayPad's buttons under
-// "desktop" are the default profile's, and a game profile without buttons of
-// its own shows the default profile's, not Desktop's.
 func TestDisplayPadShowsTheDefaultProfile(t *testing.T) {
 	s, _ := padService(t)
 	dir := s.d.Dir
@@ -87,8 +80,6 @@ func TestDisplayPadShowsTheDefaultProfile(t *testing.T) {
 	if m := call(t, s, "deviceProfile", `{"device":"displaypad","profile":"profiles/desktop.toml"}`); m["file"] != "devices/displaypad/profiles/desktop.toml" || len(m["buttons"].([]any)) != 1 {
 		t.Fatalf("Desktop's buttons: %v", m)
 	}
-	// Desktop has buttons of its own; the default profile and a new game
-	// profile have none.
 	if g := call(t, s, "gameProfile", `{"id":"profiles/desktop.toml"}`); g["displaypad"] != "own" {
 		t.Errorf("Desktop: %v", g["displaypad"])
 	}

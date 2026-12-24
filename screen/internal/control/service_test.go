@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -15,17 +17,14 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/winsvc"
 )
 
-// The service of the G703 in the table.
 const lampService = "logi_lamparray_service"
 
-// fakeServices stands in for Windows and for the elevated run: no test
-// touches a real service.
 type fakeServices struct {
 	state    winsvc.State
 	stateErr error
-	fail     error    // what a switch returns
-	reads    []string // the names read
-	switches []string // "off name" or "on name"
+	fail     error
+	reads    []string
+	switches []string
 }
 
 func (f *fakeServices) read(name string) (winsvc.State, error) {
@@ -50,8 +49,6 @@ func (f *fakeServices) change(name string, on bool) error {
 	return nil
 }
 
-// serviceService is a Service with the measured fake mouse, reading as it
-// did while the Logitech LampArray Service ran, and the fake services.
 func serviceService(t *testing.T, f *fakeServices) (*Service, *hidpp.FakeMouse) {
 	t.Helper()
 	s, fm, _ := mouseService(t)
@@ -63,13 +60,11 @@ func serviceService(t *testing.T, f *fakeServices) (*Service, *hidpp.FakeMouse) 
 	return s, fm
 }
 
-// advance moves the clock of the settle guard on by d.
 func advance(s *Service, d time.Duration) {
 	at := s.now().Add(d)
 	s.now = func() time.Time { return at }
 }
 
-// lampSets counts the sets of functions 5 and 8 the mouse got.
 func lampSets(fm *hidpp.FakeMouse) int {
 	n := 0
 	for _, r := range fm.Requests() {
@@ -80,10 +75,6 @@ func lampSets(fm *hidpp.FakeMouse) int {
 	return n
 }
 
-// TestServiceFailureKinds keeps the three kinds of a switch that failed,
-// which the window words: the prompt refused, the service not responding
-// (a control it cannot accept, a start that timed out in Windows, a wait
-// that ran out), and anything else.
 func TestServiceFailureKinds(t *testing.T) {
 	for _, c := range []struct {
 		err  error
@@ -102,8 +93,6 @@ func TestServiceFailureKinds(t *testing.T) {
 		f := &fakeServices{state: winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}, fail: c.err}
 		s, _ := serviceService(t, f)
 		got := call(t, s, "switchService", `{"device":"displaypad","on":false}`)
-		// What holds the service after a failure is for
-		// TestServiceSettlesAfterAFailure.
 		delete(got, "busy")
 		delete(got, "busyMs")
 		want := map[string]any{"ok": false, "failure": c.want, "state": "running"}
@@ -113,12 +102,6 @@ func TestServiceFailureKinds(t *testing.T) {
 	}
 }
 
-// TestServiceSettles keeps the guard of the backend: after a switch that
-// worked, a second switch of the same service within serviceSettle does
-// not reach the run with administrator rights, whatever the window asks;
-// the service call says busy meanwhile, with the time left, so a window
-// opened then blocks its button too; after the time it is switched again.
-// A switch that failed starts no settle time.
 func TestServiceSettles(t *testing.T) {
 	if serviceSettle != 10*time.Second {
 		t.Fatalf("serviceSettle is %v", serviceSettle)
@@ -141,7 +124,6 @@ func TestServiceSettles(t *testing.T) {
 	if want := []string{"on " + baseCampService}; !reflect.DeepEqual(f.switches, want) {
 		t.Fatalf("switched %v, want %v", f.switches, want)
 	}
-	// The G703's service is another: it is not held by the DisplayPad's.
 	f.state = winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}
 	if got := call(t, s, "switchService", `{"device":"g703","on":false}`); got["ok"] != true {
 		t.Fatalf("the G703's service was held: %v", got)
@@ -159,7 +141,6 @@ func TestServiceSettles(t *testing.T) {
 		t.Fatalf("switched %v, want %v", f.switches, want)
 	}
 
-	// A refused switch: the next one may follow at once.
 	f2 := &fakeServices{state: winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}, fail: winsvc.ErrRefused}
 	s2, _ := serviceService(t, f2)
 	call(t, s2, "switchService", `{"device":"displaypad","on":false}`)
@@ -172,12 +153,6 @@ func TestServiceSettles(t *testing.T) {
 	}
 }
 
-// TestServiceSettlesAfterAFailure: a switch that failed after it may have
-// sent the service a control holds the service as one that worked does,
-// and a run Commander stopped waiting for holds it until that run must have
-// ended and the service settled. A switch known to have sent nothing (the
-// prompt refused, the service starting or stopping, not opened or read)
-// lets the next one follow at once.
 func TestServiceSettlesAfterAFailure(t *testing.T) {
 	if serviceHoldUnended != winsvc.LongestSwitch+serviceSettle || winsvc.LongestSwitch < 60*time.Second {
 		t.Fatalf("serviceHoldUnended is %v, LongestSwitch %v", serviceHoldUnended, winsvc.LongestSwitch)
@@ -188,18 +163,13 @@ func TestServiceSettlesAfterAFailure(t *testing.T) {
 		fail error
 		hold time.Duration
 	}{
-		// The stop worked, the start type could not be set.
 		{"off, set start", false, &winsvc.SwitchError{Step: winsvc.StepSetStart, Errno: 5}, serviceSettle},
-		// The service was still starting when the wait was over.
 		{"on, wait for start", true, &winsvc.SwitchError{Step: winsvc.StepStartWait, Timeout: true}, serviceSettle},
 		{"off, stop refused by the service", false, &winsvc.SwitchError{Step: winsvc.StepStop, Errno: 1061}, serviceSettle},
 		{"on, start", true, &winsvc.SwitchError{Step: winsvc.StepStart, Errno: 1053}, serviceSettle},
-		// The run ended with a code that says nothing.
 		{"off, code 1", false, errors.New("the run with administrator rights ended with code 1, without saying why"), serviceSettle},
-		// Commander stopped waiting for the run.
 		{"off, run not ended", false, fmt.Errorf("%w: waited 1m0s", winsvc.ErrRunNotEnded), serviceHoldUnended},
 		{"on, run not ended", true, fmt.Errorf("%w: waited 1m0s", winsvc.ErrRunNotEnded), serviceHoldUnended},
-		// Nothing was sent.
 		{"off, refused", false, winsvc.ErrRefused, 0},
 		{"on, refused", true, winsvc.ErrRefused, 0},
 		{"off, pending", false, &winsvc.SwitchError{Step: winsvc.StepStatus, Pending: true}, 0},
@@ -238,8 +208,6 @@ func TestServiceSettlesAfterAFailure(t *testing.T) {
 	}
 }
 
-// TestServiceNotSwitchedWhilePending: a service that is starting or
-// stopping is not switched, and the service call says busy.
 func TestServiceNotSwitchedWhilePending(t *testing.T) {
 	for _, st := range []winsvc.State{
 		{Installed: true, Running: true, Pending: true, Start: winsvc.StartAuto},
@@ -263,10 +231,6 @@ func TestServiceNotSwitchedWhilePending(t *testing.T) {
 	}
 }
 
-// TestServiceBusyWhileASwitchRuns: while a switch of a service runs, the
-// service call says busy (a window opened meanwhile blocks its button),
-// and a second switch of it does not reach the run with administrator
-// rights.
 func TestServiceBusyWhileASwitchRuns(t *testing.T) {
 	f := &fakeServices{state: winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}}
 	s, _ := serviceService(t, f)
@@ -305,8 +269,6 @@ func TestServiceBusyWhileASwitchRuns(t *testing.T) {
 	}
 }
 
-// TestServiceStates keeps what the window is told: running whatever the
-// start, off only when not running and started on demand, nothing else.
 func TestServiceStates(t *testing.T) {
 	for _, c := range []struct {
 		st   winsvc.State
@@ -331,16 +293,12 @@ func TestServiceStates(t *testing.T) {
 		if !reflect.DeepEqual(f.reads, []string{lampService}) {
 			t.Errorf("read %v", f.reads)
 		}
-		// Reading the state switches nothing and sends the mouse nothing.
 		if len(f.switches) != 0 || len(fm.Requests()) != 0 {
 			t.Errorf("the service call switched %v and sent the mouse %d requests", f.switches, len(fm.Requests()))
 		}
 	}
 }
 
-// TestServiceCallsKnowOnlyTheTable keeps the calls on the table: the
-// window names a device, never a service, and a device without a service
-// is refused before anything is read or switched.
 func TestServiceCallsKnowOnlyTheTable(t *testing.T) {
 	f := &fakeServices{state: winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}}
 	s, _ := serviceService(t, f)
@@ -365,7 +323,6 @@ func TestServiceCallsKnowOnlyTheTable(t *testing.T) {
 			}
 		}
 	}
-	// A service name in the arguments changes nothing: the table decides.
 	call(t, s, "switchService", `{"device":"g703","name":"Spooler","service":"Spooler","on":false}`)
 	if !reflect.DeepEqual(f.switches, []string{"off " + lampService}) {
 		t.Errorf("switched %v", f.switches)
@@ -375,7 +332,6 @@ func TestServiceCallsKnowOnlyTheTable(t *testing.T) {
 			t.Errorf("read %q", r)
 		}
 	}
-	// Without on or off nothing is switched.
 	before := len(f.switches)
 	if _, err := s.Handle(context.Background(), "switchService", json.RawMessage(`{"device":"g703"}`)); err == nil {
 		t.Error("switchService without on was answered")
@@ -385,9 +341,6 @@ func TestServiceCallsKnowOnlyTheTable(t *testing.T) {
 	}
 }
 
-// Switching off: the elevated run is asked once, then the mouse is put in
-// control of its lamps and they are switched on, and the answer carries the
-// state read anew.
 func TestSwitchServiceOff(t *testing.T) {
 	f := &fakeServices{state: winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}}
 	s, fm := serviceService(t, f)
@@ -407,8 +360,6 @@ func TestSwitchServiceOff(t *testing.T) {
 	}
 }
 
-// A prompt that was refused: its kind, the state as it is, and nothing
-// sent to the mouse.
 func TestSwitchServiceOffFailed(t *testing.T) {
 	f := &fakeServices{
 		state: winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto},
@@ -425,7 +376,6 @@ func TestSwitchServiceOffFailed(t *testing.T) {
 	}
 }
 
-// Switching back on sends the mouse nothing.
 func TestSwitchServiceOn(t *testing.T) {
 	f := &fakeServices{state: winsvc.State{Installed: true, Start: winsvc.StartManual}}
 	s, fm := serviceService(t, f)
@@ -451,9 +401,6 @@ func TestSwitchServiceOn(t *testing.T) {
 	}
 }
 
-// After a switch off the lamps are left alone while the mouse is not in
-// onboard mode, while G HUB runs and when its values are right already;
-// the switch itself still succeeded.
 func TestSwitchServiceOffLeavesTheLampsWhenItMust(t *testing.T) {
 	off := `{"device":"g703","on":false}`
 	want := map[string]any{"ok": true, "on": false, "state": "off", "busy": true, "busyMs": 10000.0}
@@ -506,8 +453,6 @@ func TestSwitchServiceOffLeavesTheLampsWhenItMust(t *testing.T) {
 	})
 }
 
-// Without the two functions the calls answer that they are not available,
-// and nothing is switched.
 func TestServiceCallsNotAvailable(t *testing.T) {
 	s, _, _ := mouseService(t)
 	for _, device := range []string{"g703", "displaypad"} {
@@ -523,12 +468,8 @@ func TestServiceCallsNotAvailable(t *testing.T) {
 	}
 }
 
-// The service of the DisplayPad in the table.
 const baseCampService = "BaseCampService"
 
-// TestPadServiceStates: the DisplayPad's service is read through the same
-// call and told to the window in the same three states; the window names
-// the device, the table gives the service.
 func TestPadServiceStates(t *testing.T) {
 	for _, c := range []struct {
 		st   winsvc.State
@@ -559,11 +500,6 @@ func TestPadServiceStates(t *testing.T) {
 	}
 }
 
-// TestSwitchPadService: the DisplayPad's service is switched off and back
-// on through the same elevated run, with the answers of the G703's, and a
-// switch of it sends the mouse nothing, also while the mouse reads as it
-// did under its own service. A service name in the arguments changes
-// nothing.
 func TestSwitchPadService(t *testing.T) {
 	f := &fakeServices{state: winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}}
 	s, fm := serviceService(t, f)
@@ -588,7 +524,6 @@ func TestSwitchPadService(t *testing.T) {
 		t.Errorf("the mouse got %d requests after a switch of the DisplayPad's service", n)
 	}
 
-	// Failed or refused: the kind and the state as it is.
 	advance(s, serviceSettle)
 	f.fail = winsvc.ErrRefused
 	f.state = winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}
@@ -607,7 +542,6 @@ func TestSwitchPadService(t *testing.T) {
 	}
 }
 
-// Nothing but the switchService call switches the DisplayPad's service.
 func TestNothingElseSwitchesThePadService(t *testing.T) {
 	f := &fakeServices{state: winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}}
 	s, _ := serviceService(t, f)
@@ -619,8 +553,6 @@ func TestNothingElseSwitchesThePadService(t *testing.T) {
 	}
 }
 
-// Nothing but the switchService call switches a service: every other call
-// the mouse page makes leaves it alone.
 func TestNothingElseSwitchesAService(t *testing.T) {
 	f := &fakeServices{state: winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}}
 	s, _ := serviceService(t, f)
@@ -633,11 +565,6 @@ func TestNothingElseSwitchesAService(t *testing.T) {
 	}
 }
 
-// TestServiceHelp keeps the "?" button's call: it opens, through the one
-// Deps.Open of openFolder and openLog, the address the table gives for the
-// device's service, and nothing else. The window names the device only;
-// an address or a service in the arguments changes nothing, and a call
-// without a device of the table opens nothing.
 func TestServiceHelp(t *testing.T) {
 	f := &fakeServices{state: winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}}
 	s, fm := serviceService(t, f)
@@ -672,13 +599,36 @@ func TestServiceHelp(t *testing.T) {
 	if len(opened) != 0 {
 		t.Errorf("opened %v for calls that were refused", opened)
 	}
-	// The help reads no service, switches none and sends no device anything.
 	if len(f.reads) != 0 || len(f.switches) != 0 || len(fm.Requests()) != 0 {
 		t.Errorf("read %v, switched %v, sent the mouse %d requests", f.reads, f.switches, len(fm.Requests()))
 	}
-	// A failure to open is the call's error.
 	s.d.Open = func(string) error { return errors.New("no browser") }
 	if _, err := s.Handle(context.Background(), "serviceHelp", json.RawMessage(`{"device":"g703"}`)); err == nil {
 		t.Error("serviceHelp answered without an error when nothing opened")
+	}
+}
+
+func TestTwoServicesAreSwitchedOneAfterTheOther(t *testing.T) {
+	s, _ := serviceService(t, &fakeServices{})
+	s.d.ServiceState = func(string) (winsvc.State, error) {
+		return winsvc.State{Installed: true, Start: winsvc.StartManual}, nil
+	}
+	var running, most, switched atomic.Int32
+	s.d.SwitchService = func(string, bool) error {
+		most.Store(max(most.Load(), running.Add(1)))
+		time.Sleep(50 * time.Millisecond)
+		running.Add(-1)
+		switched.Add(1)
+		return nil
+	}
+	var both sync.WaitGroup
+	for _, device := range []string{"displaypad", "g703"} {
+		both.Go(func() {
+			s.Handle(context.Background(), "switchService", json.RawMessage(`{"device":"`+device+`","on":true}`))
+		})
+	}
+	both.Wait()
+	if switched.Load() != 2 || most.Load() != 1 {
+		t.Errorf("%d switches, %d at once, want 2 and 1", switched.Load(), most.Load())
 	}
 }

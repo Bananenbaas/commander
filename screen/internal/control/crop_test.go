@@ -15,7 +15,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
-// cropPicture writes a 200 x 100 picture to rel in dir.
 func cropPicture(t *testing.T, dir, rel string) {
 	t.Helper()
 	p := filepath.Join(dir, filepath.FromSlash(rel))
@@ -32,8 +31,6 @@ func cropPicture(t *testing.T, dir, rel string) {
 	}
 }
 
-// TestCropFieldsThroughTheWindow: the part of a picture that shows goes to
-// the window and back unchanged; a button without it has null.
 func TestCropFieldsThroughTheWindow(t *testing.T) {
 	z, x, y := 2.5, 0.25, 0.75
 	fb := layout.FileButton{Page: 1, Position: 0, Picture: "media/pictures/p.png", PictureZoom: &z, PictureX: &x, PictureY: &y, Action: []string{"A"}}
@@ -56,9 +53,6 @@ func TestCropFieldsThroughTheWindow(t *testing.T) {
 	}
 }
 
-// TestRenderButtonGivesThePictureFrame: with an own picture the answer
-// says its size, its space and its zooms, on the KB7 and the DisplayPad;
-// a crop the layout refuses is refused on the picture.
 func TestRenderButtonGivesThePictureFrame(t *testing.T) {
 	s, _ := padService(t)
 	cropPicture(t, s.d.Dir, "media/pictures/p.png")
@@ -92,9 +86,6 @@ func TestRenderButtonGivesThePictureFrame(t *testing.T) {
 	}
 }
 
-// TestRenderLockPicture draws the lock picture with its crop for the
-// Screen tab, refuses a crop the settings file would refuse, and a picture
-// outside the folder.
 func TestRenderLockPicture(t *testing.T) {
 	s, _ := padService(t)
 	cropPicture(t, s.d.Dir, "media/pictures/lock.png")
@@ -131,9 +122,6 @@ func TestRenderLockPictureOfTheOldForm(t *testing.T) {
 	}
 }
 
-// TestSaveDisplayPadLockCrop: the Screen tab's save keeps the crop in
-// devices/displaypad/settings.toml and the state gives it back; a crop the
-// file would refuse is not saved.
 func TestSaveDisplayPadLockCrop(t *testing.T) {
 	s, _ := padService(t)
 	cropPicture(t, s.d.Dir, "media/pictures/lock.png")
@@ -158,7 +146,6 @@ func TestSaveDisplayPadLockCrop(t *testing.T) {
 	if res["ok"] != false || !strings.Contains(res["error"].(string), "lock_picture_zoom must be 1 to 64") {
 		t.Errorf("zoom 0.5: %v", res)
 	}
-	// Without the crop: Fit again, and the state says null.
 	call(t, s, "saveDisplayPad", `{"brightness":35,"lockPicture":"media/pictures/lock.png"}`)
 	p = call(t, s, "state", "")["displaypad"].(map[string]any)
 	if p["lockZoom"] != nil || p["lockX"] != nil || p["lockY"] != nil {
