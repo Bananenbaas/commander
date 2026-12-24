@@ -8,9 +8,6 @@ import (
 	"testing"
 )
 
-// The text of an error counts the profile from 0, as kb7screen does;
-// ForUser counts it from 1, as the window and the tray do, also when the
-// error is wrapped or joined, and keeps the rest of the text.
 func TestForUserCountsProfilesFromOne(t *testing.T) {
 	base := errors.New("x")
 	for _, c := range []struct {
@@ -38,8 +35,6 @@ func TestForUserCountsProfilesFromOne(t *testing.T) {
 	}
 }
 
-// A failed switch names the profile: from 0 in the error, from 1 for the
-// user.
 func TestSwitchErrorNamesTheProfile(t *testing.T) {
 	f := newFake(t)
 	if err := f.EnableNotifications(); err != nil {

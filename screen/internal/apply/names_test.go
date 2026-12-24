@@ -15,8 +15,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
 
-// stored16 is the 0x16 table the fake holds before anything is applied: the
-// five names of a fresh keyboard, slot 3 with bytes after its NUL.
 func stored16(t *testing.T) *proto.Table16 {
 	t.Helper()
 	b := make([]byte, proto.Len16)
@@ -41,7 +39,6 @@ func (f *fakeKB) ReadNamesTable() (*proto.Table16, error) {
 	return proto.ParseTable16(f.b16.Bytes())
 }
 
-// WriteNamesTable is refused directly after a keyboard event; see fakeKB.
 func (f *fakeKB) WriteNamesTable(t *proto.Table16) error {
 	f.record("write16")
 	if err := f.refuse("names table"); err != nil {
@@ -72,7 +69,7 @@ func TestApplyRenamesProfiles(t *testing.T) {
 	f := newFake(t)
 	before := stored16(t).Bytes()
 	p1 := prof(1, "sc.toml", "", btn(3, "One"))
-	p1.Name = "SC" // already the name
+	p1.Name = "SC"
 	p2 := prof(2, "two.toml", "", btn(4, "Two"))
 	p2.Name = "TEST"
 	p4 := prof(4, "four.toml", "")
@@ -100,7 +97,6 @@ func TestApplyRenamesProfiles(t *testing.T) {
 		t.Error("slot 3 not written as read")
 	}
 
-	// A second apply finds the names as asked and writes nothing.
 	n := len(f.calls)
 	rep = mustApply(t, f, cfgOf(p1, p2, p4, prof(0, "d.toml", "", btn(5, "D"))), &ledger.Ledger{}, false)
 	if len(rep.Renamed) != 0 {
@@ -135,10 +131,6 @@ func namedProf(p byte, name string, bs ...layout.Button) layout.Profile {
 	return pr
 }
 
-// TestApplyFreedProfileGetsFactoryName: a game profile taken off the KB7
-// (its profile no longer in the configuration) gets its factory name back in
-// the one names write of the next apply, its buttons get their originals
-// back, and the apply after that writes no name.
 func TestApplyFreedProfileGetsFactoryName(t *testing.T) {
 	f := newFake(t)
 	i29, err := proto.Entry29Index(1, 4)
@@ -175,7 +167,6 @@ func TestApplyFreedProfileGetsFactoryName(t *testing.T) {
 	if got := fmt.Sprint(l.Named()); got != "[0 1]" {
 		t.Errorf("named = %s after the factory name was written", got)
 	}
-	// The buttons of the freed profile: the ledger gives them back.
 	if len(rep.Restored) != 1 || rep.Restored[0] != (ledger.Owner{Profile: 2, Page: 1, Position: 4}) {
 		t.Errorf("Restored = %v", rep.Restored)
 	}
@@ -193,8 +184,6 @@ func TestApplyFreedProfileGetsFactoryName(t *testing.T) {
 	}
 }
 
-// TestApplyKeepsNamesItNeverManaged: a profile no layout ever named keeps
-// the name the keyboard has, also with other names to write.
 func TestApplyKeepsNamesItNeverManaged(t *testing.T) {
 	f := newFake(t)
 	f.b16 = stored16(t)
@@ -208,8 +197,6 @@ func TestApplyKeepsNamesItNeverManaged(t *testing.T) {
 	}
 }
 
-// TestApplyFreedWithoutNamedLayout: with no layout that has a name, a freed
-// profile still has the names table read and written.
 func TestApplyFreedWithoutNamedLayout(t *testing.T) {
 	f := newFake(t)
 	f.b16 = stored16(t)
@@ -227,9 +214,6 @@ func TestApplyFreedWithoutNamedLayout(t *testing.T) {
 	}
 }
 
-// TestApplyFreedProfileUsedAgain: a freed profile given to another game
-// profile before the apply gets that one's name, and one that a game profile
-// is on without a KB7 file keeps its name.
 func TestApplyFreedProfileUsedAgain(t *testing.T) {
 	f := newFake(t)
 	f.b16 = stored16(t)
@@ -253,8 +237,6 @@ func TestApplyFreedProfileUsedAgain(t *testing.T) {
 	}
 }
 
-// TestApplyFreedNameWriteFails: a names write that fails keeps the record,
-// so the next apply tries again.
 func TestApplyFreedNameWriteFails(t *testing.T) {
 	f := newFake(t)
 	f.b16 = stored16(t)

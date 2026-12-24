@@ -14,9 +14,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/store"
 )
 
-// TestFreedPlacesInAFolder: in a configuration folder, a game profile taken
-// off the KB7 and one deleted from Commander each leave their place with the
-// factory name after the next apply, as the store saves them.
 func TestFreedPlacesInAFolder(t *testing.T) {
 	dir := t.TempDir()
 	button := "[[button]]\npage = 1\nposition = 3\ntitle = \"Mail\"\naction = [\"M\"]\n"

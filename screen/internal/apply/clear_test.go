@@ -13,9 +13,6 @@ import (
 
 func TestClearLaunchers(t *testing.T) {
 	f := newFake(t)
-	// Profile 2 as Swarm II left it in 40-swarm-slots-pages-1: applications
-	// on page 1, a website on page 2, a third-party application on page 3,
-	// and a modifier button (type 05/01) that must stay.
 	set := func(i int, e proto.Entry29, te proto.TypeEntry) {
 		if err := f.b29[2].SetEntry(i, e); err != nil {
 			t.Fatal(err)
@@ -44,17 +41,16 @@ func TestClearLaunchers(t *testing.T) {
 	}
 	checkType(t, f, 2, 2, proto.TypeEntry{Type: 0x05, Value: 0x01})
 	checkEntry(t, f, 2, 1, keyEntry(1))
-	checkType(t, f, 2, 12, keyType(12)) // page 2's marker untouched
+	checkType(t, f, 2, 12, keyType(12))
 }
 
 func TestClearLaunchersSkipsManagedPositions(t *testing.T) {
-	f, l, _ := restoreSetup(t, "Home") // profile 1 positions 3 and 4 are managed
+	f, l, _ := restoreSetup(t, "Home")
 	foreign(t, f, 1, 5, 12)
-	foreign(t, f, 1, 15, 13) // page 2 position 3: not managed
+	foreign(t, f, 1, 15, 13)
 	if err := f.b25[1].SetType(5, proto.AppType); err != nil {
 		t.Fatal(err)
 	}
-	// Page 2 position 6 (0x29 entry 18, 0x25 entry 19) is managed.
 	managed := ledger.Owner{Profile: 1, Page: 2, Position: 6}
 	slot, _, err := l.Assign(managed, "page2")
 	if err != nil {
@@ -91,7 +87,6 @@ func TestClearLaunchersSkipsManagedPositions(t *testing.T) {
 }
 
 func TestClearLaunchersLastTypeEntry(t *testing.T) {
-	// Page 3 position 11 has a 0x25 entry (37) but no 0x29 entry.
 	f := newFake(t)
 	if err := f.b25[2].SetType(37, proto.TypeEntry{Type: 0x42}); err != nil {
 		t.Fatal(err)
@@ -124,7 +119,6 @@ func TestClearLaunchersNothingToDo(t *testing.T) {
 	}
 }
 
-// typeAt is the 0x25 entry of 0x29 entry i.
 func typeAt(t *testing.T, i int) int {
 	t.Helper()
 	ti, err := proto.TypeIndex(i/12+1, i%12)

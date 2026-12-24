@@ -17,9 +17,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
 
-// FactoryReset is the keyboard's own reset: the fake then holds the factory
-// tables, as the keyboard was read after it. Like an event of the keyboard,
-// it must not be followed by a table write with no table read between them.
 func (f *fakeKB) FactoryReset() error {
 	f.record("factoryreset")
 	if f.resetErr != nil {
@@ -30,12 +27,8 @@ func (f *fakeKB) FactoryReset() error {
 	return nil
 }
 
-// waits is the wait of a factory reset for tests: it records the wait among
-// the keyboard calls and does not sleep.
 func (f *fakeKB) waits(d time.Duration) { f.record("wait %v", d) }
 
-// deafAfter is a keyboard that stops answering the names read after its
-// first n answers.
 type deafAfter struct {
 	*fakeKB
 	n int
@@ -66,7 +59,6 @@ func TestFactoryResetOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A read before the command, the command, the wait, a read after it.
 	checkAllCalls(t, f, n, resetCalls)
 	if !rep.Began || rep.On != NoProfile {
 		t.Errorf("Began = %v, On = %d, want the reset sent and no profile known", rep.Began, rep.On)
@@ -76,8 +68,6 @@ func TestFactoryResetOrder(t *testing.T) {
 	}
 	fakeHolds(t, f, defaults.Factory())
 
-	// The ledger is emptied whole: no position, no original, no picture
-	// known. An apply afterward sends every picture again.
 	if !l.Untouched() {
 		t.Error("the ledger still records something after the reset")
 	}
@@ -87,8 +77,6 @@ func TestFactoryResetOrder(t *testing.T) {
 	sameOwners(t, "Skipped", again.Skipped, nil)
 }
 
-// The reset is one command: no table is written, no profile switched to and
-// no picture sent.
 func TestFactoryResetWritesNoTable(t *testing.T) {
 	f := newFake(t)
 	if _, err := factoryReset(context.Background(), f, seeded(t), f.save, f.waits); err != nil {
@@ -109,9 +97,6 @@ func TestFactoryResetWritesNoTable(t *testing.T) {
 	}
 }
 
-// The same through the keyboard package, down to the reports: exactly one
-// feature report starts with a5, it is a5 f2 00 00, and every other report
-// set is the selector of a table read. Nothing goes to the stream.
 func TestFactoryResetSendsOneResetReportAndNoTable(t *testing.T) {
 	d := &device.Fake{}
 	names := defaults.Factory().Names.Bytes()
@@ -146,7 +131,6 @@ func TestFactoryResetSendsOneResetReportAndNoTable(t *testing.T) {
 	}
 }
 
-// Restoring the defaults never sends the reset: it writes its tables.
 func TestWriteDefaultsNeverSendsTheFactoryReset(t *testing.T) {
 	f := newFake(t)
 	if _, err := WriteDefaults(context.Background(), f, defaults.Factory(), seeded(t), f.save, NoProfile); err != nil {
@@ -174,7 +158,6 @@ func TestFactoryResetStopsBeforeTheKeyboard(t *testing.T) {
 	}
 }
 
-// A keyboard that does not answer the read before the command gets no reset.
 func TestFactoryResetNeedsAnAnswerFirst(t *testing.T) {
 	f := newFake(t)
 	l := seeded(t)
@@ -188,8 +171,6 @@ func TestFactoryResetNeedsAnAnswerFirst(t *testing.T) {
 	}
 }
 
-// A reset whose write failed may have reached the keyboard all the same: it
-// counts as begun, nothing follows it, and the ledger is left as it was.
 func TestFactoryResetWriteFailure(t *testing.T) {
 	f := newFake(t)
 	f.resetErr = errors.New("no answer")
@@ -204,8 +185,6 @@ func TestFactoryResetWriteFailure(t *testing.T) {
 	}
 }
 
-// A keyboard that does not answer after the reset is an error that says so.
-// The ledger is left as it was: what the keyboard holds is not known.
 func TestFactoryResetNeedsAnAnswerAfterwards(t *testing.T) {
 	f := newFake(t)
 	l := seeded(t)
@@ -234,16 +213,12 @@ func TestFactoryResetSaveFailure(t *testing.T) {
 	}
 }
 
-// The exported function waits 3 s with the real clock; only that is pinned
-// here, without sleeping.
 func TestFactoryResetWait(t *testing.T) {
 	if resetWait != 3*time.Second {
 		t.Errorf("the wait after the reset is %v, want 3 s", resetWait)
 	}
 }
 
-// The fake refuses a table written right after the reset, as after an event
-// of the keyboard; a table read between them is enough.
 func TestNoTableRightAfterAFactoryReset(t *testing.T) {
 	s := defaults.Factory()
 	f := newFake(t)

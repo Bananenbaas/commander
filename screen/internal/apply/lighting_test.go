@@ -18,9 +18,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
 
-// stored11 is the 0x11 table the fake holds before anything is applied:
-// every LED red, brightness 99, the unknown header bytes as Swarm II writes
-// them.
 func stored11(t *testing.T, p byte) *proto.Table11 {
 	t.Helper()
 	b := make([]byte, proto.Len11)
@@ -35,10 +32,6 @@ func stored11(t *testing.T, p byte) *proto.Table11 {
 	return t11
 }
 
-// ReadLightsTable gives a copy of the profile's 0x11 table; a table is read
-// for any profile without switching to it, unless activeOnly is set: then
-// the active profile's table comes back and the profile check of the real
-// keyboard refuses it.
 func (f *fakeKB) ReadLightsTable(p byte) (*proto.Table11, error) {
 	f.record("read11 %d", p)
 	f.event = false
@@ -51,9 +44,6 @@ func (f *fakeKB) ReadLightsTable(p byte) (*proto.Table11, error) {
 	return proto.ParseTable11(f.b11[p].Bytes())
 }
 
-// WriteLightsTable stores the table for the profile it names, which must be
-// active, and answers with lightStatus, as the keyboard's status register.
-// It is refused directly after a keyboard event; see fakeKB.
 func (f *fakeKB) WriteLightsTable(t *proto.Table11) error {
 	f.record("write11 %d", t.Profile())
 	if err := f.refuse("lighting table"); err != nil {
@@ -73,8 +63,6 @@ func (f *fakeKB) WriteLightsTable(t *proto.Table11) error {
 	return nil
 }
 
-// greenStack is black with N green while its state "gear" is on, which it
-// starts as, and a ripple that must not show in the still picture.
 func greenStack(t *testing.T) *light.Stack {
 	t.Helper()
 	s, err := light.Build(light.Config{Layers: []light.LayerConfig{
@@ -90,8 +78,6 @@ func greenStack(t *testing.T) *light.Stack {
 
 var white = color.NRGBA{R: 255, G: 255, B: 255, A: 255}
 
-// lightingCfg has profile 1 with [light] and a button, profile 0 with only
-// [stored_light] and profile 2 with a button and neither.
 func lightingCfg(t *testing.T) *layout.Config {
 	p1 := prof(1, "sc.toml", "", btn(3, "One"))
 	p1.Light = greenStack(t)
@@ -133,7 +119,6 @@ func TestApplyWritesStoredLighting(t *testing.T) {
 		}
 	}
 
-	// Profile 1: the still picture of its layers, its brightness kept.
 	t1 := f.b11[1]
 	if *t1.Colors() != *light.Still(cfg.Profiles[0].Light) {
 		t.Error("profile 1 does not hold the still picture of its layers")
@@ -146,7 +131,6 @@ func TestApplyWritesStoredLighting(t *testing.T) {
 		t.Errorf("header % x, want % x", after1[:10], before1[:10])
 	}
 
-	// Profile 0: every LED white, brightness 80.
 	t0 := f.b11[0]
 	var want proto.LightPayload
 	for led := range 112 {
@@ -209,8 +193,6 @@ func TestApplyLightingStatusError(t *testing.T) {
 	}
 }
 
-// When the keyboard gives a table only for the active profile, Apply
-// switches to the profile and reads it again.
 func TestApplyReadsStoredLightingAfterSwitch(t *testing.T) {
 	f := newFake(t)
 	f.activeOnly = true
@@ -224,11 +206,8 @@ func TestApplyReadsStoredLightingAfterSwitch(t *testing.T) {
 	}
 }
 
-// A failed switch for the stored lighting names the profile and the step.
 func TestApplyStoredLightingSwitchError(t *testing.T) {
 	f := newFake(t)
-	// Nothing but the stored lighting switches to profile 0: its buttons are
-	// read without a switch and it has none to write.
 	f.switchErr = func(p byte) error {
 		if p != 0 {
 			return nil
