@@ -404,7 +404,7 @@ func TestLockAndUnlock(t *testing.T) {
 	h.until("twelve pictures", func() bool { return picturesComplete(h.pad.writes()) })
 	before := len(h.pad.writes())
 	h.locks <- true
-	h.until("the lock picture", func() bool { return len(commands(h.pad.writes()[before:])) == 3 })
+	h.until("the lock picture", func() bool { return len(h.pad.writes()[before:]) >= 3+2*panelLen/DataLen })
 	time.Sleep(50 * time.Millisecond)
 	locked := h.pad.writes()[before:]
 	if got, want := commands(locked), [][]byte{startCommand(), panelCommand(), panelCommand()}; !reflect.DeepEqual(got, want) {

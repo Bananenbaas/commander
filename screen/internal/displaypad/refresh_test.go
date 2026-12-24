@@ -1,0 +1,489 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package displaypad
+
+import (
+	"errors"
+	"fmt"
+	"image"
+	"image/color"
+	"image/png"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/action"
+	"github.com/Bananenbaas/commander/screen/internal/layout"
+)
+
+func onDraw(t *testing.T, fn func(n int)) *int {
+	t.Helper()
+	n := new(int)
+	t.Cleanup(func() { keyPicture = KeyPicture })
+	keyPicture = func(b *layout.Button) (*image.NRGBA, error) {
+		*n++
+		if fn != nil {
+			fn(*n)
+		}
+		return KeyPicture(b)
+	}
+	return n
+}
+
+type shownPad struct {
+	*loop
+	pad    *fakePad
+	runner *fakeRunner
+	log    *logBook
+}
+
+func showKeys(t *testing.T, look func(layout.Button) layout.Button, buttons ...layout.Button) *shownPad {
+	t.Helper()
+	p := &shownPad{pad: newFakePad(), runner: &fakeRunner{}, log: &logBook{}}
+	tr, err := p.pad.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.loop = &loop{
+		d:    Deps{Steps: p.runner, Look: look, Answer: time.Second, Retry: time.Second},
+		logf: p.log.logf, held: map[int]action.Chord{}, t: tr, ready: true,
+		setup: setupWith(map[string][]layout.Button{"desktop.toml": buttons}),
+	}
+	p.sendKeys("desktop.toml", true)
+	if p.shown != "desktop.toml" {
+		t.Fatal("the keys were not sent")
+	}
+	return p
+}
+
+func settleAtOnce(t *testing.T) {
+	t.Helper()
+	was := settledAfter
+	t.Cleanup(func() { settledAfter = was })
+	settledAfter = 0
+}
+
+func (p *shownPad) gapOver() { p.sentAt = [Keys]time.Time{} }
+
+func (p *shownPad) refreshed() [][]byte {
+	before := len(p.pad.writes())
+	p.refresh()
+	return commands(p.pad.writes()[before:])
+}
+
+func twelve(at func(k int) layout.Button) []layout.Button {
+	out := make([]layout.Button, Keys)
+	for k := range out {
+		out[k] = at(k)
+	}
+	return out
+}
+
+func titled(titles *[Keys]string) func(layout.Button) layout.Button {
+	return func(b layout.Button) layout.Button {
+		if b.Shows != nil {
+			b.Title = titles[b.Position]
+		}
+		return b
+	}
+}
+
+func solidPNG(t *testing.T, path string, c color.NRGBA, mod time.Time) {
+	t.Helper()
+	img := image.NewNRGBA(image.Rect(0, 0, 8, 8))
+	for i := 0; i < len(img.Pix); i += 4 {
+		img.Pix[i], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3] = c.R, c.G, c.B, c.A
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join((&png.Encoder{CompressionLevel: png.NoCompression}).Encode(f, img), f.Close(), os.Chtimes(path, mod, mod)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestOneChangedValueDrawsOneKey(t *testing.T) {
+	var titles [Keys]string
+	drawn := onDraw(t, nil)
+	p := showKeys(t, titled(&titles), twelve(pluginButton)...)
+	p.gapOver()
+	*drawn = 0
+	if got := p.refreshed(); *drawn != 0 || len(got) != 0 {
+		t.Errorf("no value changed: %d keys drawn, % x sent", *drawn, got)
+	}
+	titles[4] = "50"
+	*drawn = 0
+	if got := p.refreshed(); *drawn != 1 || !reflect.DeepEqual(got, [][]byte{keyCommand(4)}) {
+		t.Errorf("one value changed: %d keys drawn, want 1; % x sent", *drawn, got)
+	}
+}
+
+func TestValueHeldByKeyGapIsSentAfterIt(t *testing.T) {
+	var titles [Keys]string
+	p := showKeys(t, titled(&titles), pluginButton(4))
+	titles[4] = "50"
+	if got := p.refreshed(); len(got) != 0 || p.redrawAt != p.sentAt[4].Add(KeyGap) {
+		t.Fatalf("within the gap: % x sent, due %v", got, p.redrawAt)
+	}
+	p.gapOver()
+	if got := p.refreshed(); !reflect.DeepEqual(got, [][]byte{keyCommand(4)}) || !p.redrawAt.IsZero() {
+		t.Fatalf("after the gap: % x sent, due %v", got, p.redrawAt)
+	}
+	titles[4] = "60"
+	p.refresh()
+	titles[4] = "50"
+	if got := p.refreshed(); len(got) != 0 || !p.redrawAt.IsZero() {
+		t.Fatalf("back to what the key shows: % x sent, due %v", got, p.redrawAt)
+	}
+}
+
+func TestChangedFileIsShownAtTheNextSignal(t *testing.T) {
+	settleAtOnce(t)
+	blue := color.NRGBA{B: 0xff, A: 0xff}
+	old := time.Now().Add(-time.Hour)
+	for name, button := range map[string]func(path string) layout.Button{
+		"picture": func(path string) layout.Button { return layout.Button{Position: 2, Picture: path} },
+		"symbol":  func(path string) layout.Button { return layout.Button{Position: 2, Color: red, Symbol: path} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "p.png")
+			solidPNG(t, path, red, old)
+			p := showKeys(t, nil, button(path))
+			next := func(what string, want int) {
+				t.Helper()
+				p.gapOver()
+				if got := p.refreshed(); len(got) != want {
+					t.Errorf("%s: %d keys sent, want %d", what, len(got), want)
+				}
+			}
+			next("nothing changed", 0)
+			solidPNG(t, path, color.NRGBA{G: 0xff, A: 0x80}, old.Add(time.Second))
+			next("another file", 1)
+			next("the same file", 0)
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+			next("no file", 1)
+			next("still no file", 0)
+			solidPNG(t, path, blue, old.Add(time.Second))
+			next("the file is back", 1)
+			if n := strings.Count(strings.Join(p.log.all(), "\n"), "cannot be drawn"); n != 1 {
+				t.Errorf("%d lines about the missing file, want 1", n)
+			}
+		})
+	}
+}
+
+func TestChangedFontFileIsShownAtTheNextSignal(t *testing.T) {
+	settleAtOnce(t)
+	path := filepath.Join(t.TempDir(), "f.ttf")
+	font := func(name string) {
+		t.Helper()
+		data, err := os.ReadFile(filepath.Join("..", "picture", "fonts", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		old := time.Now().Add(-time.Hour)
+		if err := errors.Join(os.WriteFile(path, data, 0o644), os.Chtimes(path, old, old)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	font("Rajdhani-SemiBold.ttf")
+	p := showKeys(t, nil, layout.Button{Position: 2, Color: red, Title: "Jump", Font: path})
+	p.gapOver()
+	if got := p.refreshed(); len(got) != 0 {
+		t.Errorf("nothing changed: %d keys sent", len(got))
+	}
+	font("ShareTechMono-Regular.ttf")
+	if got := p.refreshed(); len(got) != 1 {
+		t.Errorf("another font file: %d keys sent, want 1", len(got))
+	}
+}
+
+func TestFileWrittenTwiceAtOnceIsShown(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "p.png")
+	now := time.Now()
+	solidPNG(t, path, red, now)
+	size := fileSize(t, path)
+	p := showKeys(t, nil, layout.Button{Position: 2, Picture: path})
+	solidPNG(t, path, color.NRGBA{G: 0xff, A: 0xff}, now)
+	if fileSize(t, path) != size {
+		t.Fatal("the two files differ in size")
+	}
+	p.gapOver()
+	if got := p.refreshed(); len(got) != 1 {
+		t.Errorf("%d keys sent, want 1", len(got))
+	}
+}
+
+func fileSize(t *testing.T, path string) int64 {
+	t.Helper()
+	fi, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fi.Size()
+}
+
+func TestReloadReadsEveryPictureAgain(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "p.png")
+	old := time.Now().Add(-time.Hour)
+	solidPNG(t, path, red, old)
+	p := showKeys(t, nil, layout.Button{Position: 2, Picture: path})
+	p.d.Load = func() (*Setup, error) { return p.setup, nil }
+	p.bright = p.setup.Pad.Brightness
+	solidPNG(t, path, color.NRGBA{G: 0xff, A: 0xff}, old)
+	drawn := onDraw(t, nil)
+	before := len(p.pad.writes())
+	p.reloaded()
+	if got := commands(p.pad.writes()[before:]); *drawn != Keys || !reflect.DeepEqual(got, [][]byte{keyCommand(2)}) {
+		t.Errorf("%d keys drawn, % x sent", *drawn, got)
+	}
+}
+
+func TestPictureThatFailedIsTriedAtEverySignal(t *testing.T) {
+	settleAtOnce(t)
+	path := filepath.Join(t.TempDir(), "p.png")
+	old := time.Now().Add(-time.Hour)
+	if err := errors.Join(os.WriteFile(path, []byte("no picture"), 0o644), os.Chtimes(path, old, old)); err != nil {
+		t.Fatal(err)
+	}
+	drawn := onDraw(t, nil)
+	p := showKeys(t, nil, layout.Button{Position: 2, Picture: path})
+	*drawn = 0
+	for i := 0; i < 3; i++ {
+		if got := p.refreshed(); len(got) != 0 {
+			t.Errorf("% x sent for a key that is black already", got)
+		}
+	}
+	if *drawn < 3 {
+		t.Errorf("tried %d times at 3 signals", *drawn)
+	}
+	if n := len(p.log.all()); n != 1 {
+		t.Errorf("%d lines, want 1: %q", n, p.log.all())
+	}
+}
+
+func TestPressIsTakenBetweenTwoKeys(t *testing.T) {
+	var titles [Keys]string
+	p := showKeys(t, titled(&titles), twelve(func(k int) layout.Button {
+		b := pluginButton(k)
+		b.Action = tapButton(k, "a.exe").Action
+		return b
+	})...)
+	for k := range titles {
+		titles[k] = fmt.Sprint(k)
+	}
+	at := 0
+	onDraw(t, func(n int) {
+		if n == 1 {
+			p.pad.press(7)
+		}
+		if at == 0 && len(p.runner.list()) > 0 {
+			at = n
+		}
+	})
+	if got := p.refreshed(); len(got) != 0 {
+		t.Fatalf("% x sent within the gap", got)
+	}
+	if at != 2 {
+		t.Errorf("the press during the first of twelve keys was acted on before drawing key number %d, want 2", at)
+	}
+}
+
+func TestConfirmIsKeptWhileKeysAreDrawn(t *testing.T) {
+	var titles [Keys]string
+	p := showKeys(t, titled(&titles), twelve(func(k int) layout.Button {
+		b := pluginButton(k)
+		b.Action, b.Confirm = tapButton(k, "a.exe").Action, 30*time.Millisecond
+		return b
+	})...)
+	for k := range titles {
+		titles[k] = fmt.Sprint(k)
+	}
+	onDraw(t, func(n int) {
+		switch n {
+		case 1:
+			p.pad.press(7)
+		case 3:
+			time.Sleep(60 * time.Millisecond)
+			p.pad.press()
+		}
+	})
+	p.refresh()
+	if got := p.runner.list(); len(got) != 1 {
+		t.Errorf("steps %q after a press held longer than its Confirm", got)
+	}
+}
+
+func TestReadFailsBetweenTwoKeys(t *testing.T) {
+	var titles [Keys]string
+	p := showKeys(t, titled(&titles), twelve(pluginButton)...)
+	for k := range titles {
+		titles[k] = fmt.Sprint(k)
+	}
+	p.gapOver()
+	onDraw(t, func(n int) {
+		if n == 1 {
+			p.pad.set(func(f *fakePad) { f.readErr = errFakeClosed })
+		}
+	})
+	p.refresh()
+	if p.t != nil || p.ready || p.pad.isOpen() {
+		t.Error("the DisplayPad is still in use after a read failed")
+	}
+	if n := len(p.log.all()); n != 1 {
+		t.Errorf("%d lines, want 1: %q", n, p.log.all())
+	}
+}
+
+func TestValueNotTakenStartsAgainWithAllTwelve(t *testing.T) {
+	var mu sync.Mutex
+	value := "74"
+	h := start(t, setupWith(map[string][]layout.Button{"desktop.toml": {pluginButton(4)}}), func(h *harness) {
+		h.values = make(chan struct{}, 1)
+		h.look = func(b layout.Button) layout.Button {
+			mu.Lock()
+			defer mu.Unlock()
+			b.Title = value
+			return b
+		}
+	})
+	h.until("twelve pictures", func() bool { return picturesComplete(h.pad.writes()) })
+	h.until("the status", func() bool { return h.status().Connected })
+	h.pad.set(func(f *fakePad) { f.noTake = true })
+	mu.Lock()
+	value = "50"
+	mu.Unlock()
+	h.values <- struct{}{}
+	h.until("the failure", func() bool { return h.status().PicturesFailed })
+	h.pad.set(func(f *fakePad) { f.noTake = false })
+	h.until("the pictures", func() bool { s := h.status(); return s.Connected && !s.PicturesFailed })
+	h.stop()
+	cs := commands(h.pad.writes())
+	want := [][]byte{startCommand(), brightnessCommand(40)}
+	for k := 0; k < Keys; k++ {
+		want = append(want, keyCommand(k))
+	}
+	if got := cs[len(cs)-len(want):]; !reflect.DeepEqual(got, want) {
+		t.Errorf("after the failure % x", got)
+	}
+}
+
+func TestPressIsTakenWhileValuesKeepComing(t *testing.T) {
+	for _, at := range []int{0, 5, Keys - 1} {
+		t.Run(fmt.Sprint("position ", at), func(t *testing.T) {
+			b := pluginButton(at)
+			b.Action = tapButton(at, "a.exe").Action
+			var h *harness
+			looks, pressed, acted := 0, 0, 0
+			onDraw(t, func(n int) {
+				if n == Keys+3 {
+					pressed = n
+					h.pad.press(at)
+				}
+				if pressed > 0 && acted == 0 && len(h.runner.list()) > 0 {
+					acted = n
+				}
+			})
+			h = start(t, setupWith(map[string][]layout.Button{"desktop.toml": {b}}), func(s *harness) {
+				h = s
+				s.values = make(chan struct{}, 1)
+				s.look = func(b layout.Button) layout.Button {
+					looks++
+					b.Title = fmt.Sprint(looks)
+					select {
+					case s.values <- struct{}{}:
+					default:
+					}
+					return b
+				}
+			})
+			h.until("the step", func() bool { return len(h.runner.list()) == 1 })
+			time.Sleep(50 * time.Millisecond)
+			h.stop()
+			if acted == 0 || acted > pressed+2 {
+				t.Errorf("pressed at picture %d, acted on before picture %d", pressed, acted)
+			}
+		})
+	}
+}
+
+func TestPollGoesOnWhileValuesKeepComing(t *testing.T) {
+	looks := 0
+	h := start(t, setupWith(map[string][]layout.Button{"desktop.toml": {pluginButton(Keys - 1)}}), func(h *harness) {
+		h.values = make(chan struct{}, 1)
+		h.look = func(b layout.Button) layout.Button {
+			looks++
+			b.Title = fmt.Sprint(looks)
+			select {
+			case h.values <- struct{}{}:
+			default:
+			}
+			return b
+		}
+	})
+	h.until("twelve pictures", func() bool { return picturesComplete(h.pad.writes()) })
+	h.setRunning("Base Camp.exe", true)
+	h.until("Base Camp", func() bool { return h.status().BaseCamp })
+}
+
+func TestOtherFileWithTheSameSizeAndTimeIsShown(t *testing.T) {
+	settleAtOnce(t)
+	green := color.NRGBA{G: 0xff, A: 0xff}
+	old := time.Now().Add(-time.Hour)
+	for name, replace := range map[string]func(t *testing.T, path string){
+		"written over": func(t *testing.T, path string) { solidPNG(t, path, green, old) },
+		"renamed over": func(t *testing.T, path string) {
+			solidPNG(t, path+".new", green, old)
+			if err := os.Rename(path+".new", path); err != nil {
+				t.Fatal(err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "p.png")
+			solidPNG(t, path, red, old)
+			p := showKeys(t, nil, layout.Button{Position: 2, Picture: path})
+			p.gapOver()
+			drawn := onDraw(t, nil)
+			if got := p.refreshed(); *drawn != 0 || len(got) != 0 {
+				t.Errorf("the same file: %d keys drawn, %d sent", *drawn, len(got))
+			}
+			replace(t, path)
+			if got := p.refreshed(); len(got) != 1 {
+				t.Errorf("%d keys sent, want 1", len(got))
+			}
+		})
+	}
+}
+
+func TestPressAfterTheLockNoticeRunsNothing(t *testing.T) {
+	var titles [Keys]string
+	p := showKeys(t, titled(&titles), twelve(func(k int) layout.Button {
+		b := pluginButton(k)
+		b.Action = tapButton(k, "a.exe").Action
+		return b
+	})...)
+	locks := make(chan bool, 16)
+	p.d.Locks = locks
+	for k := range titles {
+		titles[k] = fmt.Sprint(k)
+	}
+	onDraw(t, func(n int) {
+		if n == 1 {
+			locks <- true
+			p.pad.press(7)
+		}
+	})
+	p.refresh()
+	p.events()
+	if got := p.runner.list(); len(got) != 0 || !p.locked {
+		t.Errorf("locked %v, steps %q after the lock notice", p.locked, got)
+	}
+}

@@ -7,7 +7,9 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
+	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/picture"
@@ -42,6 +44,58 @@ func KeyPicture(b *layout.Button) (*image.NRGBA, error) {
 		return nil, err
 	}
 	return onBlack(inset(img), Side, Side), nil
+}
+
+type fileStamp struct {
+	size, modified int64
+	changed        int64
+	id             uint64
+}
+
+var settledAfter = 2 * time.Second
+
+func stampOf(path string) (stamp fileStamp, settled bool) {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return fileStamp{}, false
+	}
+	changed, id, err := changeOf(path)
+	if err != nil || changed.IsZero() {
+		return fileStamp{}, false
+	}
+	stamp = fileStamp{fi.Size(), fi.ModTime().UnixNano(), changed.UnixNano(), id}
+	return stamp, time.Since(changed) >= settledAfter
+}
+
+type keyLook struct {
+	button      bool
+	picture     string
+	crop        picture.Crop
+	pictureFile fileStamp
+	symbol      string
+	symbolFile  fileStamp
+	style       picture.Style
+	fontFile    fileStamp
+}
+
+func lookOf(b *layout.Button) (look keyLook, settled bool) {
+	if b == nil {
+		return keyLook{}, true
+	}
+	if b.Picture != "" {
+		look = keyLook{button: true, picture: b.Picture, crop: b.Crop}
+		look.pictureFile, settled = stampOf(b.Picture)
+		return look, settled
+	}
+	look, settled = keyLook{button: true, symbol: b.Symbol, style: b.Style(nil)}, true
+	if b.Symbol != "" {
+		look.symbolFile, settled = stampOf(b.Symbol)
+	}
+	if b.Font != "" && !picture.IsBuiltinFont(b.Font) {
+		stamp, ok := stampOf(b.Font)
+		look.fontFile, settled = stamp, settled && ok
+	}
+	return look, settled
 }
 
 // Margin is how far a button's picture stays from each edge of its key. The

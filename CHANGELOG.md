@@ -20,6 +20,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Changing the configuration folder: a folder with only the settings of a
   device, such as the brightness of the DisplayPad, now counts as a folder
   with Commander settings, so you can go back to it.
+- DisplayPad: the buttons no longer react late while a plugin often changes
+  the values they show.
 
 ## [0.3.0-beta.2] - 2026-12-24
 
