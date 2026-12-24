@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Package bridge is the line protocol between Commander and its window: one
-// JSON object per line over any byte stream (a named pipe in practice). The
-// window sends calls and Commander answers them; Commander also pushes events.
 package bridge
 
 import (
@@ -19,30 +16,24 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
-// Message is one line on the wire: a call, its answer, or an event.
 type Message struct {
-	ID     int64           `json:"id,omitempty"`   // calls and answers
-	Call   string          `json:"call,omitempty"` // a call
+	ID     int64           `json:"id,omitempty"`
+	Call   string          `json:"call,omitempty"`
 	Args   json.RawMessage `json:"args,omitempty"`
-	Result json.RawMessage `json:"result,omitempty"` // an answer
-	Error  string          `json:"error,omitempty"`  // an answer that failed
-	Event  string          `json:"event,omitempty"`  // an event (no ID)
+	Result json.RawMessage `json:"result,omitempty"`
+	Error  string          `json:"error,omitempty"`
+	Event  string          `json:"event,omitempty"`
 	Data   json.RawMessage `json:"data,omitempty"`
 }
 
-// MaxLine is the most bytes one line may hold, newline excluded.
 const MaxLine = 1 << 20
 
-// ErrLineTooLong ends a connection whose peer sent a line over MaxLine.
 var ErrLineTooLong = errors.New("bridge: line longer than MaxLine")
 
-// ErrClosed is returned by calls on a connection that has ended.
 var ErrClosed = errors.New("bridge: connection closed")
 
-// Handler answers one call. A returned error becomes the answer's Error text.
 type Handler func(ctx context.Context, call string, args json.RawMessage) (any, error)
 
-// writer serializes writes of whole lines to a connection.
 type writer struct {
 	mu sync.Mutex
 	w  io.Writer
@@ -60,8 +51,6 @@ func (w *writer) send(m Message) error {
 	return err
 }
 
-// readLine returns the next line without its newline. A line over MaxLine
-// yields ErrLineTooLong.
 func readLine(r *bufio.Reader) ([]byte, error) {
 	var line []byte
 	for {
@@ -81,22 +70,10 @@ func readLine(r *bufio.Reader) ([]byte, error) {
 	}
 }
 
-// MaxCalls is the most calls Serve runs at once; a call beyond that is
-// answered at once with the error "busy".
 const MaxCalls = 16
 
-// Serve answers the calls arriving on conn with h (each call on its own
-// goroutine, at most MaxCalls at once, answers written one at a time) and
-// writes every event sent on events, until conn fails or ctx ends; it then
-// closes conn. A panic in h is answered with an "internal error" answer.
-//
-// Serve blocks, so run it on its own goroutine. It returns only after the
-// running handlers have returned, so handlers should honour their ctx, which
-// ends when Serve ends.
 func Serve(ctx context.Context, conn io.ReadWriteCloser, h Handler, events <-chan Message) error {
 	ctx, cancel := context.WithCancel(ctx)
-	// Closing conn when ctx ends also releases a write that is blocked on a
-	// peer that does not read.
 	stop := context.AfterFunc(ctx, func() { defer panics.Log(); conn.Close() })
 	out := &writer{w: conn}
 	var wg sync.WaitGroup
@@ -146,8 +123,6 @@ func Serve(ctx context.Context, conn io.ReadWriteCloser, h Handler, events <-cha
 				defer panics.Log()
 				defer wg.Done()
 				ans := answer(ctx, h, m)
-				// Free the slot before the answer goes out, so a caller
-				// that has its answer can always make the next call.
 				<-slots
 				_ = out.send(ans)
 			}()
@@ -179,13 +154,11 @@ loop:
 	cancel()
 	stop()
 	conn.Close()
-	// The reader is the only caller of wg.Add; let it finish first.
 	<-readDone
 	wg.Wait()
 	return result
 }
 
-// answer runs the handler for one call and builds the answer.
 func answer(ctx context.Context, h Handler, m Message) (ans Message) {
 	ans.ID = m.ID
 	defer func() {
@@ -208,7 +181,6 @@ func answer(ctx context.Context, h Handler, m Message) (ans Message) {
 	return ans
 }
 
-// Client is the calling side of the protocol.
 type Client struct {
 	conn    io.ReadWriteCloser
 	out     *writer
@@ -220,7 +192,6 @@ type Client struct {
 	once    sync.Once
 }
 
-// NewClient starts reading from conn and returns the client.
 func NewClient(conn io.ReadWriteCloser) *Client {
 	c := &Client{
 		conn:    conn,
@@ -246,8 +217,6 @@ func (c *Client) read() {
 		}
 		switch {
 		case m.Event != "":
-			// Never block the reader: when the queue is full, drop the
-			// oldest event to make room (the reader is the only sender).
 			for sent := false; !sent; {
 				select {
 				case c.events <- m:
@@ -274,8 +243,6 @@ func (c *Client) read() {
 	close(c.events)
 }
 
-// Call sends a call and waits for its answer; an answer with Error returns
-// an error with that text.
 func (c *Client) Call(ctx context.Context, call string, args any) (json.RawMessage, error) {
 	select {
 	case <-c.done:
@@ -318,14 +285,10 @@ func (c *Client) Call(ctx context.Context, call string, args any) (json.RawMessa
 	}
 }
 
-// Events delivers events; it is closed when the connection ends. Up to 64
-// are queued; when the consumer falls behind, the oldest are dropped.
 func (c *Client) Events() <-chan Message { return c.events }
 
-// Done is closed when the connection has ended.
 func (c *Client) Done() <-chan struct{} { return c.done }
 
-// Close ends the connection and waits for the reader to stop.
 func (c *Client) Close() error {
 	err := c.conn.Close()
 	<-c.done

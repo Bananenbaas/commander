@@ -42,36 +42,22 @@ func (c *commanderRun) followLead() {
 }
 
 func (c *commanderRun) makeService() {
-	// The window: a listener on the user's pipe, served one window at a
-	// time. Without the listener the tray works as before.
-	// The device modules that are on start now; the DisplayPad has a loop
-	// of its own, apart from the KB7's, and the G703 none: its module
-	// makes the one owner that the window's calls and the reads of its
-	// battery share, so they never overlap. They end with Commander.
 	deps := controlDeps(c.updCtx, c.exe, c.dir, c.upd, c.sup, c.served, c.reg, c.plugins, c.sw, c.bat, c.logf)
 	deps.Updated = c.parsed.updatedFrom != ""
 	deps.LogErr = c.logErr
 	c.svc = control.New(deps)
-	// An update found by any check, the automatic ones included, reaches
-	// the window as the "update" event.
 	c.upd.setOnOffer(c.svc.UpdateFound)
 }
 
 func (c *commanderRun) startModules() {
-	// The KB7's module only passes its switch on to the supervisor, which
-	// was made on or off above as that switch says.
 	c.reg.Start(context.Background(), hostFor(c.dir, c.plugins, c.sw, c.logf, c.svc.SetModuleState, c.sup))
 	c.bat.setState(c.kb7Shown())
-	// The batteries read are those of the modules that are on; a switch in
-	// Settings brings the list up to date.
 	c.reader = &battery.Reader{Devices: c.reg.Batteries(), OnChange: c.bat.setLevels, Logf: c.logf}
 	c.bat.setLevels(c.reader.States())
 	c.reg.OnSwitch(func() { c.reader.SetDevices(c.reg.Batteries()) })
-	// A rename shows in the tooltips at once, not with the next state.
 	c.reg.OnRename(c.bat.renamed)
 }
 
-// kb7Shown: the tray shows the KB7 for the state the supervisor is in.
 func (c *commanderRun) kb7Shown() (supervisor.State, bool) {
 	st := c.sup.State()
 	return st, c.svc.KB7Listed(st)

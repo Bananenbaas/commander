@@ -9,39 +9,7 @@ import (
 	"testing"
 )
 
-// TASKDIALOGCONFIG in commctrl.h, inside #include <pshpack1.h> (1-byte
-// packing, so no padding: each field starts where the previous one ends).
-// On 64-bit Windows UINT, int, LONG and the flag types are 4 bytes; HWND,
-// HINSTANCE, HICON, PCWSTR, pointers, the callback and LONG_PTR are 8:
-//
-//	UINT cbSize                       0 + 4
-//	HWND hwndParent                   4 + 8
-//	HINSTANCE hInstance              12 + 8
-//	TASKDIALOG_FLAGS dwFlags         20 + 4
-//	TASKDIALOG_COMMON_BUTTON_FLAGS   24 + 4
-//	PCWSTR pszWindowTitle            28 + 8
-//	union hMainIcon / pszMainIcon    36 + 8
-//	PCWSTR pszMainInstruction        44 + 8
-//	PCWSTR pszContent                52 + 8
-//	UINT cButtons                    60 + 4
-//	const TASKDIALOG_BUTTON *pButtons 64 + 8
-//	int nDefaultButton               72 + 4
-//	UINT cRadioButtons               76 + 4
-//	const TASKDIALOG_BUTTON *pRadio  80 + 8
-//	int nDefaultRadioButton          88 + 4
-//	PCWSTR pszVerificationText       92 + 8
-//	PCWSTR pszExpandedInformation   100 + 8
-//	PCWSTR pszExpandedControlText   108 + 8
-//	PCWSTR pszCollapsedControlText  116 + 8
-//	union hFooterIcon / pszFooterIcon 124 + 8
-//	PCWSTR pszFooter                132 + 8
-//	PFTASKDIALOGCALLBACK pfCallback 140 + 8
-//	LONG_PTR lpCallbackData         148 + 8
-//	UINT cxWidth                    156 + 4  = 160 bytes in all
-//
-// TASKDIALOG_BUTTON, packed the same way: int nButtonID at 0, PCWSTR
-// pszButtonText at 4, 12 bytes in all. With natural alignment these would be
-// 8 and 16, and Windows would read every field after cbSize at the wrong place.
+// Source: TASKDIALOGCONFIG and TASKDIALOG_BUTTON in commctrl.h, Windows SDK
 var wantConfigOffsets = []struct {
 	name   string
 	offset int

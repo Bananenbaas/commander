@@ -12,9 +12,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/module"
 )
 
-// TestEveryModuleIsListed: each folder under internal/modules/ is a module
-// of the list, and the list holds nothing else, so a module is put in or
-// taken out in one place.
 func TestEveryModuleIsListed(t *testing.T) {
 	entries, err := os.ReadDir("../../internal/modules")
 	if err != nil {
@@ -38,8 +35,6 @@ func TestEveryModuleIsListed(t *testing.T) {
 	}
 }
 
-// TestRegistryKeepsTheSettings: the switches and names of settings.toml
-// reach the registry, and what is switched is saved there.
 func TestRegistryKeepsTheSettings(t *testing.T) {
 	t.Setenv("APPDATA", t.TempDir())
 	t.Setenv("LOCALAPPDATA", t.TempDir())

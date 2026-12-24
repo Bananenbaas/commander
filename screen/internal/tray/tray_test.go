@@ -31,14 +31,11 @@ func TestCutTipAt127Units(t *testing.T) {
 }
 
 func TestCutTipKeepsSurrogatePairWhole(t *testing.T) {
-	// 126 units, then a character that needs two UTF-16 units: it does not
-	// fit and must not be split.
 	s := strings.Repeat("a", 126) + "\U0001F680" + "b"
 	got := cutTip(s)
 	if got != strings.Repeat("a", 126) {
 		t.Fatalf("cutTip = %q (%d units), want the 126 a's", got, units(got))
 	}
-	// 125 units: the pair fits exactly.
 	s = strings.Repeat("a", 125) + "\U0001F680" + "b"
 	if got := cutTip(s); got != strings.Repeat("a", 125)+"\U0001F680" {
 		t.Fatalf("cutTip = %q, want the pair kept", got)
@@ -46,7 +43,6 @@ func TestCutTipKeepsSurrogatePairWhole(t *testing.T) {
 }
 
 func TestCutTipMultiByteSingleUnit(t *testing.T) {
-	// 'é' is two bytes in UTF-8 but one UTF-16 unit: it fits at unit 127.
 	s := strings.Repeat("a", 126) + "éé"
 	if got := cutTip(s); got != strings.Repeat("a", 126)+"é" {
 		t.Fatalf("cutTip = %q, want 126 a's and one é", got)
@@ -101,7 +97,6 @@ func TestQueueBalloonKeepsActions(t *testing.T) {
 			b.action()
 		}
 	}
-	// c..g are left; c, e and g have actions.
 	if got := strings.Join(ran, ""); got != "ceg" {
 		t.Fatalf("actions of the queued balloons ran %q, want %q", got, "ceg")
 	}
@@ -129,21 +124,18 @@ func TestBalloonClicks(t *testing.T) {
 		t.Fatal("a second click ran the action again")
 	}
 
-	// Timeout or hide forgets the action.
 	c.shown(func() { n++ })
 	c.forget()
 	if c.click() != nil {
 		t.Fatal("click after the balloon went away returned an action")
 	}
 
-	// Only the balloon shown last counts: one without action replaces it.
 	c.shown(func() { n++ })
 	c.shown(nil)
 	if c.click() != nil {
 		t.Fatal("click on a balloon without action ran the earlier one's action")
 	}
 
-	// A later balloon with an action replaces an earlier one's.
 	first, second := 0, 0
 	c.shown(func() { first++ })
 	c.shown(func() { second++ })
@@ -192,12 +184,10 @@ func TestMenuEntries(t *testing.T) {
 		t.Fatalf("item shown: got %+v, want %+v", got, want)
 	}
 
-	// LabelFunc is asked each time the menu opens.
 	label = "Update to v1.3.0"
 	if got := menuEntries(items)[2].Label; got != label {
 		t.Fatalf("label %q, want %q", got, label)
 	}
-	// Every id leads back to its own item, whatever is hidden.
 	show = false
 	for _, e := range menuEntries(items) {
 		if e.Separator {
@@ -273,9 +263,9 @@ func TestPickICORejectsBadData(t *testing.T) {
 	bad := [][]byte{
 		nil,
 		{0, 0, 1, 0},
-		{0, 0, 2, 0, 1, 0}, // a cursor file, not an icon
-		{0, 0, 1, 0, 0, 0}, // no entries
-		good[:6+16],        // entry points past the end
+		{0, 0, 2, 0, 1, 0},
+		{0, 0, 1, 0, 0, 0},
+		good[:6+16],
 	}
 	for i, b := range bad {
 		if _, _, err := pickICO(b, 16); err == nil {
@@ -324,9 +314,6 @@ func TestClickAction(t *testing.T) {
 	}
 }
 
-// The second icon is added when it is wanted and not there, changed only
-// when its picture or tooltip changed, and removed when it is no longer
-// wanted. After Explorer restarts it is not there, so it is added again.
 func TestSecondStep(t *testing.T) {
 	cases := []struct {
 		want, added, changed bool
@@ -348,8 +335,6 @@ func TestSecondStep(t *testing.T) {
 	}
 }
 
-// The second icon has an id of its own, and its events are told apart from
-// the first's in both versions of the notification protocol.
 func TestEventIcon(t *testing.T) {
 	if mainIconID == secondIconID {
 		t.Fatal("the two icons share an id")
@@ -395,9 +380,6 @@ func TestResumed(t *testing.T) {
 	}
 }
 
-// While the alert is on the alert icon and the other one take turns; the
-// error icon is the other one when there is an error. Without an alert icon,
-// or with the alert off, nothing blinks.
 func TestShownIcon(t *testing.T) {
 	cases := []struct {
 		failed, alert, hasAlert, lit bool
@@ -419,8 +401,6 @@ func TestShownIcon(t *testing.T) {
 	}
 }
 
-// The picture of SetMain stands in for the normal icon only: an error or
-// an alert shows on the helmet.
 func TestUseMain(t *testing.T) {
 	for _, c := range []struct{ has, failed, alert, want bool }{
 		{false, false, false, false},

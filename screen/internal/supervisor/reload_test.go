@@ -13,14 +13,11 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/run"
 )
 
-// handLoop is a Loop whose status reports the test makes by hand. Like the
-// real loop, every loop started first reports that it looks for the
-// keyboard.
 type handLoop struct {
 	mu     sync.Mutex
 	status func(run.Status)
 	starts int
-	endErr chan error // a loop ends with what arrives here
+	endErr chan error
 }
 
 func newHandLoop() *handLoop { return &handLoop{endErr: make(chan error, 1)} }
@@ -39,7 +36,6 @@ func (h *handLoop) loop(ctx context.Context, _ *layout.Config, _ *run.Resume, st
 	}
 }
 
-// report has the loop that runs report rs.
 func (h *handLoop) report(rs run.Status) {
 	h.mu.Lock()
 	status := h.status
@@ -55,8 +51,6 @@ func (h *handLoop) nStarts() int {
 
 var inUse = run.Status{Profile: 0, Name: "Desktop"}
 
-// startInUse serves a supervisor with a hand loop and waits until the
-// keyboard is in use on profile 0.
 func startInUse(t *testing.T, f *fake, h *handLoop, prepare func(*Supervisor)) *Supervisor {
 	t.Helper()
 	o := f.options()
@@ -75,8 +69,6 @@ func startInUse(t *testing.T, f *fake, h *handLoop, prepare func(*Supervisor)) *
 	return s
 }
 
-// reloadAndWait asks for a reload and waits until the new loop has said
-// that it looks for the keyboard.
 func reloadAndWait(t *testing.T, s *Supervisor, f *fake, h *handLoop, starts int) {
 	t.Helper()
 	s.Reload()
@@ -85,7 +77,6 @@ func reloadAndWait(t *testing.T, s *Supervisor, f *fake, h *handLoop, starts int
 	})
 }
 
-// statesSince returns the states reported from the n-th on.
 func (f *fake) statesSince(n int) []State {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -117,8 +108,6 @@ func TestReloadOfAKeyboardInUseSaysSoUntilItIsBack(t *testing.T) {
 	}
 }
 
-// The reload is reported as one state: a second one only for Reloading
-// would bring the tray's "Configuration reloaded" twice.
 func TestReloadIsOneState(t *testing.T) {
 	f := newFake()
 	h := newHandLoop()
@@ -252,8 +241,6 @@ func TestReloadEndsWhenServeStops(t *testing.T) {
 	}
 }
 
-// After an Apply the keyboard is away while the new loop opens it, as after
-// a reload: the state says so until the loop reports it back.
 func TestApplyOfAKeyboardInUseSaysItIsAwayUntilItIsBack(t *testing.T) {
 	f := newFake()
 	h := newHandLoop()

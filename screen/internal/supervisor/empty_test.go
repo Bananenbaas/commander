@@ -4,13 +4,10 @@ package supervisor
 
 import "testing"
 
-// A new, empty configuration folder starts with nothing set up: layout.Load
-// gives a configuration without profiles and the loop runs with it, without
-// an error and without the red dot of Failed.
 func TestEmptyFolderStartsWithNothingSetUp(t *testing.T) {
 	f := newFake()
 	opts := f.options()
-	opts.Load = nil // layout.Load, on the real, empty folder
+	opts.Load = nil
 	s, err := New(t.TempDir(), opts)
 	if err != nil {
 		t.Fatal(err)

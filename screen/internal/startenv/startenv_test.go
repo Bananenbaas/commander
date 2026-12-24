@@ -9,11 +9,11 @@ import (
 
 func TestChangesPutsBackWhatWasThere(t *testing.T) {
 	before := map[string]Value{
-		"A": {},                        // unset at start
-		"B": {Set: true},               // set to "" at start
-		"C": {Text: "keep", Set: true}, // set at start, changed since
-		"D": {Text: "same", Set: true}, // unchanged
-		"E": {},                        // unset at start and now
+		"A": {},
+		"B": {Set: true},
+		"C": {Text: "keep", Set: true},
+		"D": {Text: "same", Set: true},
+		"E": {},
 	}
 	now := map[string]Value{
 		"A": {Text: "", Set: true},

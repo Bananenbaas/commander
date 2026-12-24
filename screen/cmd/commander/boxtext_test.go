@@ -13,7 +13,6 @@ import (
 	"testing"
 )
 
-// withBoxLog sets whether the log is open for the boxes of this test.
 func withBoxLog(t *testing.T, ok bool) {
 	t.Helper()
 	was := boxLogOK.Load()
@@ -49,12 +48,10 @@ func TestErrorBoxTextNamesThePath(t *testing.T) {
 	}
 }
 
-// The shell reports "file not found" also for a file that exists whose type
-// has no program: the box says missing only for a path that is not there.
 func TestOpenFailureTextSaysMissingOnlyWhenItIs(t *testing.T) {
 	withBoxLog(t, true)
 	dir := t.TempDir()
-	shellErr := syscall.Errno(2) // ERROR_FILE_NOT_FOUND
+	shellErr := syscall.Errno(2)
 	gone := filepath.Join(dir, "gone.log")
 	if got, want := openFailureText(gone, shellErr), "Can't open "+gone+". "+gone+" is missing."; got != want {
 		t.Errorf("missing path: %q, want %q", got, want)
@@ -99,7 +96,6 @@ func TestErrorBoxTextOtherCauseIsInTheLog(t *testing.T) {
 		"Start with Windows was not changed. The reason is in the log."; got != want {
 		t.Errorf("other cause: %q, want %q", got, want)
 	}
-	// A path error of another kind is no plain reason either.
 	odd := &fs.PathError{Op: "read", Path: `C:\cfg\x`, Err: errors.New("bad header")}
 	if got, want := errorBoxText("Commander can't start.", odd),
 		"Commander can't start. The reason is in the log."; got != want {
@@ -107,7 +103,6 @@ func TestErrorBoxTextOtherCauseIsInTheLog(t *testing.T) {
 	}
 }
 
-// Without a log the raw error is written nowhere else, so the box keeps it.
 func TestErrorBoxTextWithoutALogKeepsTheError(t *testing.T) {
 	withBoxLog(t, false)
 	err := errors.New("registry: the key is gone")

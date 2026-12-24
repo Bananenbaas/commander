@@ -42,10 +42,8 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
-// acceptRetry is the wait after a failed Accept before the next one.
 const acceptRetry = time.Second
 
-// asfwAny lets any process take the foreground (ASFW_ANY).
 const asfwAny = 0xFFFFFFFF
 
 var (
@@ -53,10 +51,6 @@ var (
 	procAllowSetForegroundWindow = user32.NewProc("AllowSetForegroundWindow")
 )
 
-// allowForeground lets the window process pid bring its window to the
-// front. Windows refuses SetForegroundWindow to a background process unless
-// the process the user is working with (Commander, after a click on its
-// icon or menu) allows it first. pid 0 (unknown) allows any process.
 func allowForeground(pid uint32, logf func(string, ...any)) {
 	if pid == 0 {
 		pid = asfwAny
@@ -66,8 +60,6 @@ func allowForeground(pid uint32, logf func(string, ...any)) {
 	}
 }
 
-// clientPID is the process ID at the other end of the pipe connection c, 0
-// when it cannot be read.
 func clientPID(c io.ReadWriteCloser) uint32 {
 	sc, ok := c.(syscall.Conn)
 	if !ok {
@@ -88,14 +80,8 @@ func clientPID(c io.ReadWriteCloser) uint32 {
 	return pid
 }
 
-// windowPipeEnv is the environment variable in which Commander hands the
-// name of its pipe to the window process it starts. Only that child gets
-// it: Commander's own environment does not hold it.
 const windowPipeEnv = "COMMANDER_WINDOW_PIPE"
 
-// startWindow starts commander.exe --window in the program's folder, with
-// the pipe name in its environment, lists it in kids and lets it come to
-// the front.
 func startWindow(exe, pipeName string, kids *windowKids, logf func(string, ...any)) error {
 	cmd := exec.Command(exe, "--window")
 	cmd.Dir = filepath.Dir(exe)
@@ -103,7 +89,6 @@ func startWindow(exe, pipeName string, kids *windowKids, logf func(string, ...an
 	return kids.start(cmd, logf)
 }
 
-// withoutEnv is env without the variable name.
 func withoutEnv(env []string, name string) []string {
 	out := make([]string, 0, len(env))
 	for _, kv := range env {
@@ -114,12 +99,6 @@ func withoutEnv(env []string, name string) []string {
 	return out
 }
 
-// windowPipeName is the pipe the window process dials: the one the
-// Commander that started it handed over, else the user's fixed name, on
-// which a Commander older than this one listens. That happens during an
-// update, when the old Commander, still running, starts the new program as
-// its window. The variable is taken out of the environment, so the
-// processes the window starts do not get it.
 func windowPipeName(logf func(string, ...any)) (string, error) {
 	v, ok := os.LookupEnv(windowPipeEnv)
 	os.Unsetenv(windowPipeEnv)
@@ -132,17 +111,11 @@ func windowPipeName(logf func(string, ...any)) (string, error) {
 	return pipe.Name()
 }
 
-// windowKids are the window processes this Commander started that still
-// run. Only they are served on the pipe. Each keeps an open handle while it
-// is listed, so Windows cannot give its process ID to another process.
 type windowKids struct {
 	mu sync.Mutex
-	m  map[uint32]windows.Handle // 0 when the handle could not be opened
+	m  map[uint32]windows.Handle
 }
 
-// start starts cmd and lists it until it ends. The lock is held across the
-// start, so a connection from the new process waits in has until it is
-// listed.
 func (k *windowKids) start(cmd *exec.Cmd, logf func(string, ...any)) error {
 	k.mu.Lock()
 	if err := cmd.Start(); err != nil {
@@ -152,7 +125,6 @@ func (k *windowKids) start(cmd *exec.Cmd, logf func(string, ...any)) error {
 	pid := uint32(cmd.Process.Pid)
 	h, err := windows.OpenProcess(windows.SYNCHRONIZE, false, pid)
 	if err != nil {
-		// cmd still holds a handle of its own until Wait returns.
 		logf("cannot hold the window process %d: %v", pid, err)
 		h = 0
 	}
@@ -180,8 +152,6 @@ func (k *windowKids) start(cmd *exec.Cmd, logf func(string, ...any)) error {
 	return nil
 }
 
-// has reports whether pid is a window process this Commander started and
-// that still runs.
 func (k *windowKids) has(pid uint32) bool {
 	if pid == 0 {
 		return false
@@ -192,8 +162,6 @@ func (k *windowKids) has(pid uint32) bool {
 	return ok
 }
 
-// imageName is the file name of the program that runs as process pid,
-// without its folder (which holds the user's name), or "an unknown program".
 func imageName(pid uint32) string {
 	const unknown = "an unknown program"
 	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
@@ -209,15 +177,10 @@ func imageName(pid uint32) string {
 	return filepath.Base(windows.UTF16ToString(buf[:n]))
 }
 
-// webviewRuntime is the version of the installed WebView2 runtime; "" or an
-// error means there is none. It never ends the process.
 func webviewRuntime() (string, error) {
 	return webviewloader.GetAvailableCoreWebView2BrowserVersionString("")
 }
 
-// windowMain is commander.exe --window: it shows the window, connected to the
-// Commander already running, until the window is closed or Commander ends,
-// and returns the exit code. It takes no lock and never opens the keyboard.
 func windowMain() int {
 	logw, logErr := appdata.OpenWindowLog()
 	out := io.Discard
@@ -246,8 +209,6 @@ func windowMain() int {
 		logf("cannot draw the icon: %v", err)
 		ico = nil
 	}
-	// The sidebar's width is read here, before the page loads, so its first
-	// paint has it; the settings call brings the same value later.
 	side, err := appdata.LoadSideWidth()
 	if err != nil {
 		logf("the sidebar's width cannot be read, the default is used: %v", err)
@@ -265,7 +226,6 @@ func windowMain() int {
 		logf("window closed")
 		return 0
 	case errors.Is(err, windows.ERROR_FILE_NOT_FOUND):
-		// pipe.Dial fails at once when no Commander listens.
 		logf("Commander is not running: %v", err)
 		messageBox(notRunningText, windows.MB_ICONINFORMATION)
 	default:
@@ -275,33 +235,22 @@ func windowMain() int {
 	return 1
 }
 
-// windowServer is the tray process's side of the window: the pipe it
-// listens on, the connection it serves and the control service behind it.
 type windowServer struct {
-	svc  *control.Service
-	conn windowConn
-	ctl  *windowCtl
-	logf func(string, ...any)
-	// kids are the window processes started, the only clients served.
-	kids windowKids
-	// refused keeps the lines about refused clients to one a minute.
+	svc     *control.Service
+	conn    windowConn
+	ctl     *windowCtl
+	logf    func(string, ...any)
+	kids    windowKids
 	refused refusalLog
-	// newName makes the name of a new pipe: pipe.NewName, set only by
-	// newWindowServer. Tests set their own; nothing in a setting, the
-	// environment or a file reaches it.
 	newName func() (string, error)
 
 	mu      sync.Mutex
-	ln      *pipe.Listener // nil until listening works
-	name    string         // the pipe ln listens on
-	stopped bool           // stop was called: no new listener
-	loops   sync.WaitGroup // the running accept loop
+	ln      *pipe.Listener
+	name    string
+	stopped bool
+	loops   sync.WaitGroup
 }
 
-// newWindowServer listens on a pipe of the user's whose name is new for
-// this start. A failure is logged and the tray goes on; Open Commander
-// tries to listen again, on another new name, before it says why there is
-// no window.
 func newWindowServer(svc *control.Service, exe string, logf func(string, ...any)) *windowServer {
 	ws := &windowServer{svc: svc, logf: logf, newName: pipe.NewName}
 	ws.ctl = &windowCtl{
@@ -326,15 +275,12 @@ func newWindowServer(svc *control.Service, exe string, logf func(string, ...any)
 			messageBox(text, windows.MB_ICONINFORMATION|windows.MB_SETFOREGROUND|windows.MB_TOPMOST)
 		},
 	}
-	// The accept loop uses ws.ctl, so it starts only now.
 	if err := ws.listen(); err != nil {
 		logf("the window cannot be offered yet: %v", err)
 	}
 	return ws
 }
 
-// listen makes sure the pipe is listened on and its accept loop runs; it
-// does nothing when that is already so.
 func (ws *windowServer) listen() error {
 	ws.mu.Lock()
 	defer ws.mu.Unlock()
@@ -344,8 +290,6 @@ func (ws *windowServer) listen() error {
 	if ws.stopped {
 		return errors.New("Commander is stopping")
 	}
-	// A name that is taken after all (it cannot be foreseen, so only by
-	// chance) is given up for another new one.
 	var err error
 	for range listenTries {
 		var name string
@@ -364,26 +308,20 @@ func (ws *windowServer) listen() error {
 	return err
 }
 
-// listenTries is how many new names listen tries.
 const listenTries = 2
 
-// pipeName is the name of the pipe listened on, "" before listening works.
 func (ws *windowServer) pipeName() string {
 	ws.mu.Lock()
 	defer ws.mu.Unlock()
 	return ws.name
 }
 
-// serve accepts window connections on ln until it is closed, serving one at
-// a time; a second one while a window is connected is closed at once.
 func (ws *windowServer) serve(ln *pipe.Listener) {
 	defer ws.loops.Done()
 	for ws.acceptOne(ln) {
 	}
 }
 
-// acceptOne accepts and starts serving one connection; false means ln is
-// closed. A panic is logged and the loop goes on accepting.
 func (ws *windowServer) acceptOne(ln *pipe.Listener) (more bool) {
 	defer func() {
 		if v := recover(); v != nil {
@@ -401,9 +339,6 @@ func (ws *windowServer) acceptOne(ln *pipe.Listener) (more bool) {
 		return true
 	}
 	pid := clientPID(c)
-	// Only a window this Commander started is served; any other client,
-	// even one of the same user, is cut off before it can call anything or
-	// hold the one connection.
 	if !ws.kids.has(pid) {
 		c.Close()
 		ws.refused.note(time.Now(), imageName(pid), pid, ws.logf)
@@ -415,7 +350,6 @@ func (ws *windowServer) acceptOne(ln *pipe.Listener) (more bool) {
 		c.Close()
 		return true
 	}
-	// Events queued while no window was connected are stale.
 	ws.svc.DropEvents()
 	ws.ctl.attached()
 	ws.logf("window connected (process %d)", sc.pid)
@@ -423,9 +357,6 @@ func (ws *windowServer) acceptOne(ln *pipe.Listener) (more bool) {
 	return true
 }
 
-// serveConn serves one window until its connection ends. bridge.Serve
-// guards the handlers it runs on its own goroutines; this guards Serve
-// itself, so a panic there closes the connection instead of Commander.
 func (ws *windowServer) serveConn(sc *servedConn) {
 	defer sc.Close()
 	defer func() {
@@ -440,9 +371,6 @@ func (ws *windowServer) serveConn(sc *servedConn) {
 	ws.logf("window disconnected")
 }
 
-// stop closes the listener and the live connection, so the window process
-// sees its connection end and closes, and stops the control service. It does
-// not wait for calls still running (a question box may be open).
 func (ws *windowServer) stop() {
 	ws.mu.Lock()
 	ws.stopped = true
@@ -458,11 +386,6 @@ func (ws *windowServer) stop() {
 	ws.svc.Close()
 }
 
-// controlDeps is what the window's calls use; the settings stay in step with
-// the tray menu, which reads them anew every time it opens. served is closed
-// when the supervisor's Serve has returned. sw is the game profile switched
-// to by hand. reg holds the device modules, the G703's among them; bat shows
-// the battery icon.
 func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervisor.Supervisor, served <-chan struct{}, reg *module.Registry, plugins *plugin.Manager, sw *gameswitch.Switch, bat *batteryTray, logf func(string, ...any)) control.Deps {
 	d := control.Deps{
 		Version: version,
@@ -477,7 +400,6 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 		SetAutostart: func(on bool) error { return setAutostart(exe, dir, on, logf) },
 		CheckUpdates: appdata.LoadCheckUpdates,
 		SetCheckUpdates: func(on bool) error {
-			// The check runs on its own: the call answers at once.
 			return setCheckUpdates(on, func() { go func() { defer panics.Log(); u.check(ctx, false) }() }, logf)
 		},
 		Theme:    appdata.LoadTheme,
@@ -491,10 +413,8 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 			logf("Follow the profile of: %s", device)
 			return nil
 		},
-		// The sidebar's width, as the user dragged it.
-		SideWidth:    appdata.LoadSideWidth,
-		SetSideWidth: appdata.SaveSideWidth,
-		// The status words after the devices' names in the sidebar.
+		SideWidth:         appdata.LoadSideWidth,
+		SetSideWidth:      appdata.SaveSideWidth,
 		SideStatusText:    appdata.LoadSideStatusText,
 		SetSideStatusText: appdata.SaveSideStatusText,
 		CheckNow: func(context.Context) error {
@@ -509,9 +429,7 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 			logf("Update chosen in the window")
 			return u.installOffer(ctx)
 		},
-		Open: shellOpen,
-		// A save the KB7 takes can change the game profiles, which the
-		// DisplayPad follows too.
+		Open:     shellOpen,
 		Reload:   func() { sup.Reload(); reg.ReloadAll() },
 		Apply:    func() { sup.Apply(); reg.ReloadAll() },
 		Mixer:    mixerOf(sup.Audio, served),
@@ -526,13 +444,8 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 		PutProfilesBack:   sup.PutProfilesBack,
 		KeepAsIs:          sup.KeepAsIs,
 		SaveDefaultsAgain: sup.SaveDefaultsAgain,
-		// Try again after a save that did not reach the KB7: the request of
-		// the tray's Save to the KB7.
-		SaveToKB7: sup.Apply,
+		SaveToKB7:         sup.Apply,
 
-		// The state is read without administrator rights. A switch starts
-		// this program once more with them, for that one change, and only
-		// the window's two buttons ask for it.
 		ServiceState: winsvc.Control{}.State,
 		SwitchService: func(name string, on bool) error {
 			return switchService(exe, name, on)

@@ -8,8 +8,6 @@ import (
 	"time"
 )
 
-// TestWatchPassesTheNotices posts the two notices Windows sends to the
-// watcher's window itself and looks that they arrive, then ends it.
 func TestWatchPassesTheNotices(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -26,7 +24,7 @@ func TestWatchPassesTheNotices(t *testing.T) {
 		t.Fatal("no window")
 	}
 	procPostMessage.Call(hwnd, wmWTSSessionChange, wtsSessionLock, 0)
-	procPostMessage.Call(hwnd, wmWTSSessionChange, 0x5, 0) // a log on: not a lock
+	procPostMessage.Call(hwnd, wmWTSSessionChange, 0x5, 0)
 	procPostMessage.Call(hwnd, wmWTSSessionChange, wtsSessionUnlock, 0)
 	for _, want := range []bool{true, false} {
 		select {

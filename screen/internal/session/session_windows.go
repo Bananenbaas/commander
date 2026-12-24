@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Package session tells when Windows locks and unlocks the user's session,
-// for the DisplayPad's lock picture.
 package session
 
 import (
@@ -70,17 +68,12 @@ type winMsg struct {
 }
 
 var (
-	watchers sync.Map // hwnd -> func(bool)
+	watchers sync.Map
 	procOnce sync.Once
 	wndProc  uintptr
 	classSeq atomic.Int64
 )
 
-// Watch calls on with true when Windows locks the session and with false
-// when it unlocks it, from a thread of its own, until ctx ends. It returns
-// once it listens, or with the error that kept it from listening. It sends
-// nothing anywhere: it only asks Windows for the session's notices
-// (WTSRegisterSessionNotification) on a hidden window of its own.
 func Watch(ctx context.Context, on func(locked bool)) error {
 	for _, p := range []*windows.LazyProc{procWTSRegister, procWTSUnreg} {
 		if err := p.Find(); err != nil {

@@ -16,7 +16,6 @@ const (
 	resetNoAnswer   = "The factory reset was sent, but the KB7 isn't responding."
 )
 
-// restKind reads the rest marker of dir.
 func restKind(t *testing.T, dir string) string {
 	t.Helper()
 	kind, err := defaults.RestKind(dir)
@@ -26,9 +25,6 @@ func restKind(t *testing.T, dir string) string {
 	return kind
 }
 
-// A factory reset stops the loop, is carried out as work for the defaults
-// and ends in a rest of its own kind: Commander leaves the keyboard alone
-// until the Commander profiles are put back.
 func TestFactoryResetRests(t *testing.T) {
 	f := newFake()
 	f.status = &run.Status{Profile: 4}
@@ -77,9 +73,6 @@ func TestFactoryResetRests(t *testing.T) {
 	if n := f.nApplies(); n != 0 {
 		t.Fatalf("the Apply hook was called %d times", n)
 	}
-	// Putting the Commander profiles back ends this rest as any other, and
-	// no profile is kept for the loop: where the keyboard is after a reset
-	// is not known.
 	s.PutProfilesBack()
 	eventually(t, "a second start", func() bool { return f.nStarts() == 2 })
 	eventually(t, "Running", func() bool { return f.last().Phase == Running })
@@ -92,8 +85,6 @@ func TestFactoryResetRests(t *testing.T) {
 	wantResume(t, f, 1, nil)
 }
 
-// A factory reset that worked ends the notice of a changed keyboard: the
-// keyboard is as the user asked for it.
 func TestFactoryResetEndsTheNotice(t *testing.T) {
 	f := newFake()
 	s, dir := newSupervisor(t, f)
@@ -109,15 +100,11 @@ func TestFactoryResetEndsTheNotice(t *testing.T) {
 	if got := changedMarker(t, dir); got != "" {
 		t.Fatalf("changed marker %q, want none", got)
 	}
-	// The record of the picture slots is not what a reset doubts: it empties
-	// the ledger itself.
 	if _, doubts, _ := f.asked(); len(doubts) != 1 || doubts[0] {
 		t.Fatalf("doubts %v, want none", doubts)
 	}
 }
 
-// At rest already, on the defaults or with the keyboard kept as it is, a
-// factory reset makes the rest one on factory settings.
 func TestFactoryResetAtRest(t *testing.T) {
 	f := newFake()
 	s, dir := restingSupervisor(t, f)
@@ -136,8 +123,6 @@ func TestFactoryResetAtRest(t *testing.T) {
 	}
 }
 
-// A factory reset that failed before the reset was sent changed nothing: the
-// failure is reported and things go on as they were.
 func TestFactoryResetThatDidNotStart(t *testing.T) {
 	t.Run("running", func(t *testing.T) {
 		f := newFake()
@@ -191,9 +176,6 @@ func TestFactoryResetThatDidNotStart(t *testing.T) {
 	})
 }
 
-// A factory reset that failed after the reset was sent leaves a keyboard
-// nobody knows the contents of: the notice is raised as unfinished, and the
-// error says that the reset was sent.
 func TestFactoryResetWithoutAnAnswerAfterwards(t *testing.T) {
 	t.Run("running", func(t *testing.T) {
 		f := newFake()
@@ -215,8 +197,6 @@ func TestFactoryResetWithoutAnAnswerAfterwards(t *testing.T) {
 		if atRest(t, dir) {
 			t.Fatal("at rest after a factory reset that failed")
 		}
-		// The profile is chosen again by the loop: the keyboard is not known
-		// to be on the one it was on.
 		if r := f.resume(1); r != nil && r.Active {
 			t.Fatalf("resume %+v, want the profile not taken to be active", r)
 		}

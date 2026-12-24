@@ -11,6 +11,7 @@ import (
 	"net"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -36,7 +37,6 @@ func echoHandler(ctx context.Context, call string, args json.RawMessage) (any, e
 	return nil, fmt.Errorf("unknown call %q", call)
 }
 
-// start serves one end of a pipe and returns a client on the other end.
 func start(t *testing.T, events <-chan Message) (*Client, <-chan error, net.Conn) {
 	return startWith(t, echoHandler, events)
 }
@@ -176,7 +176,6 @@ func TestLongLineEndsTheConnection(t *testing.T) {
 		_, err := c.Call(context.Background(), "block", nil)
 		pending <- err
 	}()
-	// The call is inside the handler, so it is truly pending.
 	select {
 	case <-entered:
 	case <-time.After(5 * time.Second):
@@ -248,8 +247,6 @@ func TestCtxEndStopsServe(t *testing.T) {
 	}
 }
 
-// startRaw serves one end of a pipe and returns the bare other end, with no
-// client reading from it.
 func startRaw(t *testing.T) net.Conn {
 	t.Helper()
 	a, b := net.Pipe()
@@ -281,7 +278,7 @@ func TestUndrainedEventsDoNotStallCalls(t *testing.T) {
 			t.Fatalf("event %d not taken: reader stalled", i)
 		}
 	}
-	time.Sleep(100 * time.Millisecond) // let the last event cross the pipe
+	time.Sleep(100 * time.Millisecond)
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	got, err := c.Call(ctx, "double", map[string]int{"n": 1})
@@ -307,7 +304,7 @@ func TestUndrainedEventsDoNotStallCalls(t *testing.T) {
 }
 
 func TestCtxEndStopsServeWithBlockedWrite(t *testing.T) {
-	a, b := net.Pipe() // nobody reads b
+	a, b := net.Pipe()
 	defer b.Close()
 	ctx, cancel := context.WithCancel(context.Background())
 	ev := make(chan Message)
@@ -363,4 +360,62 @@ func TestCallsAreCapped(t *testing.T) {
 	if _, err := c.Call(context.Background(), "hold", nil); err != nil {
 		t.Fatalf("after release: %v", err)
 	}
+}
+
+func TestServeWaitsForItsHandlers(t *testing.T) {
+	a, b := net.Pipe()
+	defer b.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	entered := make(chan struct{})
+	var returned atomic.Bool
+	h := func(ctx context.Context, call string, args json.RawMessage) (any, error) {
+		close(entered)
+		<-ctx.Done()
+		time.Sleep(50 * time.Millisecond)
+		returned.Store(true)
+		return nil, nil
+	}
+	errc := make(chan error, 1)
+	go func() { errc <- Serve(ctx, a, h, nil) }()
+	go b.Write([]byte(`{"id":1,"call":"hold"}` + "\n"))
+	<-entered
+	cancel()
+	<-errc
+	if !returned.Load() {
+		t.Fatal("Serve returned while its handler was running")
+	}
+}
+
+func TestACallMayComeWhileAnAnswerIsStillBeingWritten(t *testing.T) {
+	a, b := net.Pipe()
+	ctx, cancel := context.WithCancel(context.Background())
+	entered := make(chan struct{}, MaxCalls+1)
+	release := make(chan struct{})
+	h := func(ctx context.Context, call string, args json.RawMessage) (any, error) {
+		entered <- struct{}{}
+		<-release
+		return nil, nil
+	}
+	go Serve(ctx, a, h, nil)
+	t.Cleanup(func() { cancel(); b.Close(); close(release) })
+	call := func(id int) { fmt.Fprintf(b, "{\"id\":%d,\"call\":\"hold\"}\n", id) }
+	wait := func(what string) {
+		t.Helper()
+		select {
+		case <-entered:
+		case <-time.After(5 * time.Second):
+			t.Fatal(what)
+		}
+	}
+	for i := range MaxCalls {
+		call(i + 1)
+		wait("a call did not reach the handler")
+	}
+	release <- struct{}{}
+	if _, err := b.Read(make([]byte, 1)); err != nil {
+		t.Fatal(err)
+	}
+	call(MaxCalls + 1)
+	wait("the call after an answer found no free place")
 }

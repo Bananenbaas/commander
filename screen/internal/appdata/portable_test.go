@@ -10,7 +10,6 @@ import (
 	"testing"
 )
 
-// setPortable makes the package portable in a new folder for one test.
 func setPortable(t *testing.T) string {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "config", "commander")
@@ -19,8 +18,6 @@ func setPortable(t *testing.T) string {
 	return dir
 }
 
-// A portable Commander keeps its settings, both logs and WebView2's data in
-// its own folder and writes nothing to %APPDATA% or %LOCALAPPDATA%.
 func TestPortablePaths(t *testing.T) {
 	roaming, local := setDirs(t)
 	dir := setPortable(t)
@@ -68,7 +65,6 @@ func TestPortablePaths(t *testing.T) {
 	}
 }
 
-// A portable Commander never remembers a folder.
 func TestPortableSaveFolderRefused(t *testing.T) {
 	setDirs(t)
 	dir := setPortable(t)
@@ -83,7 +79,6 @@ func TestPortableSaveFolderRefused(t *testing.T) {
 	}
 }
 
-// SetPortable("") goes back to the user's folders.
 func TestNotPortable(t *testing.T) {
 	_, local := setDirs(t)
 	SetPortable(filepath.Join(t.TempDir(), "x"))
@@ -96,8 +91,6 @@ func TestNotPortable(t *testing.T) {
 	}
 }
 
-// Settings saved without a folder have no folder key, and those with one
-// keep it as the installer reads it.
 func TestFolderKeyOnlyWhenSet(t *testing.T) {
 	roaming, _ := setDirs(t)
 	if err := SaveTheme("light"); err != nil {

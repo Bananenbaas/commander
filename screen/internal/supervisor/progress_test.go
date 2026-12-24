@@ -12,8 +12,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
-// progressOutside returns the states that carry progress while they are not
-// Applying.
 func (f *fake) progressOutside() []State {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -101,7 +99,6 @@ func TestProgressShowsWhileTheDefaultsAreRestored(t *testing.T) {
 	}
 }
 
-// The Stopped state of a Serve that ends during an Apply carries no progress.
 func TestProgressIsClearedWhenServeStopsAfterAnApply(t *testing.T) {
 	f := newFake()
 	o := f.options()
@@ -127,8 +124,6 @@ func TestProgressIsClearedWhenServeStopsAfterAnApply(t *testing.T) {
 	}
 }
 
-// At most about ten states a second come from progress, but a change of
-// stage always gets through.
 func TestProgressIsThrottled(t *testing.T) {
 	f := newFake()
 	s, _ := newSupervisor(t, f)
@@ -151,7 +146,6 @@ func TestProgressIsThrottled(t *testing.T) {
 		return len(f.states)
 	}
 
-	// Outside Applying a report changes nothing.
 	s.progress(apply.Progress{Stage: apply.StagePictures, Total: 100})
 	if n := count(); n != 0 {
 		t.Fatalf("%d states from a report outside Applying", n)
@@ -178,19 +172,16 @@ func TestProgressIsThrottled(t *testing.T) {
 	if st := f.last(); count()-base != 2 || st.Progress.Done != 51 {
 		t.Fatalf("after the gap: %d states, last %+v, want the report", count()-base, st)
 	}
-	// Another stage at the same moment is reported, and so is the next one.
 	s.progress(apply.Progress{Stage: apply.StageButtons, Done: 0, Total: 2})
 	s.progress(apply.Progress{Stage: apply.StageFinishing})
 	if st := f.last(); count()-base != 4 || st.Progress.Stage != apply.StageFinishing {
 		t.Fatalf("after two changes of stage: %d states, last %+v", count()-base, st)
 	}
-	// The same report again is no change.
 	pass(time.Second)
 	s.progress(apply.Progress{Stage: apply.StageFinishing})
 	if n := count() - base; n != 4 {
 		t.Fatalf("a repeated report made a state: %d", n)
 	}
-	// Over a second of steady reports, about ten get through.
 	s.set(State{Phase: Applying, Run: noStatus})
 	base = count()
 	for i := range 1000 {

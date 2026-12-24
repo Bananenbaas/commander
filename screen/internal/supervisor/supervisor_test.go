@@ -28,8 +28,6 @@ import (
 
 const testPoll = 50 * time.Millisecond
 
-// userLock stands in for the per-user lock, so the tests neither depend on
-// nor disturb a loop that runs on this machine.
 var userLock struct {
 	mu   sync.Mutex
 	held bool
@@ -62,41 +60,40 @@ func userHeld() bool {
 	return userLock.held
 }
 
-// fake is a Load, Loop and Apply that record what they are asked.
 type fake struct {
 	mu       sync.Mutex
 	loadErr  error
 	loaded   []*layout.Config
 	starts   []*layout.Config
 	ctxs     []context.Context
-	loopErr  error         // returned at once by the next loop started
-	status   *run.Status   // reported by every loop started
-	reports  []run.Status  // reported after status by every loop started
-	endErr   error         // returned by the next loop started once it has reported
-	onStop   func()        // called by a loop that was stopped, before it returns
-	resumes  []*run.Resume // the resume of every loop started
-	onApply  func()        // called by apply, on the Apply's goroutine
-	applyErr error         // returned by Apply
-	applyFor time.Duration // how long Apply takes
+	loopErr  error
+	status   *run.Status
+	reports  []run.Status
+	endErr   error
+	onStop   func()
+	resumes  []*run.Resume
+	onApply  func()
+	applyErr error
+	applyFor time.Duration
 	applies  int
-	fulls    []bool        // the full of every Apply
-	applied  chan struct{} // closed when Apply has started
-	finished time.Time     // when Apply returned
-	loadedAt []time.Time   // when each configuration was loaded
+	fulls    []bool
+	applied  chan struct{}
+	finished time.Time
+	loadedAt []time.Time
 
-	defaultsErr     error         // returned by Defaults
-	noWrite         bool          // Defaults says that no table write began
-	defaultsFor     time.Duration // how long Defaults takes
-	summaryOf       string        // returned by Defaults instead of its usual summary
-	jobs            []DefaultsJob // the job of every Defaults
-	doubts          []bool        // the doubt of every Defaults
-	defaultsStarted chan struct{} // closed when Defaults has started
-	defaultsEnd     time.Time     // when Defaults returned
+	defaultsErr     error
+	noWrite         bool
+	defaultsFor     time.Duration
+	summaryOf       string
+	jobs            []DefaultsJob
+	doubts          []bool
+	defaultsStarted chan struct{}
+	defaultsEnd     time.Time
 
-	positions    int   // what the ledger of the folder holds, for Positions
-	positionsErr error // returned by Positions
+	positions    int
+	positionsErr error
 
-	logs []string // every line logged
+	logs []string
 
 	states   []State
 	inState  atomic.Int32
@@ -104,12 +101,9 @@ type fake struct {
 }
 
 func newFake() *fake {
-	// A ledger with positions: Commander wrote to the keyboard before, as in
-	// a folder that is in use.
 	return &fake{applied: make(chan struct{}), defaultsStarted: make(chan struct{}), positions: 1}
 }
 
-// positionsOf is the fake Positions.
 func (f *fake) positionsOf(string) (int, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -159,14 +153,12 @@ func (f *fake) loop(ctx context.Context, cfg *layout.Config, resume *run.Resume,
 	return nil
 }
 
-// logf is the fake Options.Logf: it keeps every line.
 func (f *fake) logf(format string, args ...any) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.logs = append(f.logs, fmt.Sprintf(format, args...))
 }
 
-// logged reports how many lines logged so far hold part.
 func (f *fake) logged(part string) int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -179,7 +171,6 @@ func (f *fake) logged(part string) int {
 	return n
 }
 
-// resume returns the resume of the i-th loop started.
 func (f *fake) resume(i int) *run.Resume {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -205,8 +196,6 @@ func (f *fake) apply(ctx context.Context, cfg *layout.Config, full bool) (string
 	return "2 pictures sent, 3 unchanged.", err
 }
 
-// defaults is the fake Options.Defaults. Like the real one it gives no
-// summary with an error.
 func (f *fake) defaults(ctx context.Context, job DefaultsJob, doubt bool) (string, bool, error) {
 	f.mu.Lock()
 	f.jobs = append(f.jobs, job)
@@ -215,8 +204,6 @@ func (f *fake) defaults(ctx context.Context, job DefaultsJob, doubt bool) (strin
 		close(f.defaultsStarted)
 	}
 	d, err, sum := f.defaultsFor, f.defaultsErr, f.summaryOf
-	// Only restoring the defaults writes tables; a factory reset sends the
-	// reset.
 	began := (job == WriteBack || job == Reset) && !f.noWrite
 	f.mu.Unlock()
 	time.Sleep(d)
@@ -232,14 +219,12 @@ func (f *fake) defaults(ctx context.Context, job DefaultsJob, doubt bool) (strin
 	return sum, began, nil
 }
 
-// asked returns the jobs, the doubts and the fulls asked so far.
 func (f *fake) asked() (jobs []DefaultsJob, doubts, fulls []bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]DefaultsJob(nil), f.jobs...), append([]bool(nil), f.doubts...), append([]bool(nil), f.fulls...)
 }
 
-// sawApplying reports whether an Applying state was reported.
 func (f *fake) sawApplying() bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -290,20 +275,17 @@ func (f *fake) last() State {
 
 func (f *fake) options() Options {
 	return Options{
-		Logf:     f.logf,
-		OnState:  f.onState,
-		Load:     f.load,
-		Loop:     f.loop,
-		Apply:    f.apply,
-		Defaults: f.defaults,
-		// Never the real ledger: a new folder has none, which reads as a
-		// keyboard never written to.
+		Logf:      f.logf,
+		OnState:   f.onState,
+		Load:      f.load,
+		Loop:      f.loop,
+		Apply:     f.apply,
+		Defaults:  f.defaults,
 		Positions: f.positionsOf,
 		Poll:      testPoll,
 	}
 }
 
-// eventually waits up to 2 s for cond.
 func eventually(t *testing.T, what string, cond func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)
@@ -315,7 +297,6 @@ func eventually(t *testing.T, what string, cond func() bool) {
 	}
 }
 
-// serve starts Serve on its own goroutine and returns its result channel.
 func serve(t *testing.T, s *Supervisor) <-chan error {
 	t.Helper()
 	done := make(chan error, 1)
@@ -735,7 +716,6 @@ func TestSummary(t *testing.T) {
 	}
 }
 
-// wantResume checks the resume of the i-th loop started.
 func wantResume(t *testing.T, f *fake, i int, want *run.Resume) {
 	t.Helper()
 	got := f.resume(i)
@@ -756,7 +736,6 @@ func TestReloadResumesTheActiveProfile(t *testing.T) {
 	wantResume(t, f, 1, &run.Resume{Profile: 4, Active: true})
 }
 
-// A loop that lost the keyboard tells nothing about the profile.
 func TestReloadAfterADisconnectDoesNotResume(t *testing.T) {
 	for _, waiting := range []string{"keyboard", "Swarm II", run.WaitReplug} {
 		t.Run(waiting, func(t *testing.T) {
@@ -783,8 +762,6 @@ func TestReloadBeforeAnyStatusDoesNotResume(t *testing.T) {
 	wantResume(t, f, 1, nil)
 }
 
-// Apply switches profiles: the profile is kept, but no longer known to be
-// active.
 func TestApplyResumesWithoutKnowingTheActiveProfile(t *testing.T) {
 	f := newFake()
 	f.status = &run.Status{Profile: 4}
@@ -796,7 +773,6 @@ func TestApplyResumesWithoutKnowingTheActiveProfile(t *testing.T) {
 	wantResume(t, f, 1, &run.Resume{Profile: 4})
 }
 
-// The resume is that of the loop just stopped, not of an older one.
 func TestResumeFollowsTheLastLoop(t *testing.T) {
 	f := newFake()
 	f.status = &run.Status{Profile: 4}
@@ -811,7 +787,6 @@ func TestResumeFollowsTheLastLoop(t *testing.T) {
 	wantResume(t, f, 2, nil)
 }
 
-// A loop that ended by itself leaves nothing to resume.
 func TestNoResumeAfterTheLoopFailed(t *testing.T) {
 	f := newFake()
 	f.status = &run.Status{Profile: 4}
@@ -824,7 +799,6 @@ func TestNoResumeAfterTheLoopFailed(t *testing.T) {
 	wantResume(t, f, 1, nil)
 }
 
-// A profile the keyboard did not confirm is chosen again, but not assumed.
 func TestReloadAfterAnUnconfirmedSwitch(t *testing.T) {
 	f := newFake()
 	f.status = &run.Status{Profile: 4, Unconfirmed: true}
@@ -836,7 +810,6 @@ func TestReloadAfterAnUnconfirmedSwitch(t *testing.T) {
 	wantResume(t, f, 1, &run.Resume{Profile: 4})
 }
 
-// fakeAudio is a run.Audio that counts its Close.
 type fakeAudio struct {
 	run.Audio
 	closed atomic.Int32
@@ -844,8 +817,6 @@ type fakeAudio struct {
 
 func (a *fakeAudio) Close() error { a.closed.Add(1); return nil }
 
-// realLoopSupervisor makes a supervisor with the real loop (nil Loop), which
-// is where the audio source is made; it skips when no injector can be made.
 func realLoopSupervisor(t *testing.T, logf func(string, ...any)) *Supervisor {
 	t.Helper()
 	s, err := New(t.TempDir(), Options{Logf: logf, Poll: testPoll})
@@ -904,7 +875,6 @@ func TestAudioFailureLogsOnceAndLeavesNoMixer(t *testing.T) {
 	}
 }
 
-// Off Windows the mixer is simply not there: nothing is logged.
 func TestAudioUnsupportedIsNotLogged(t *testing.T) {
 	old := openAudio
 	openAudio = func(func(string, ...any)) (run.Audio, io.Closer, error) {
@@ -950,8 +920,6 @@ func TestAudioAccessor(t *testing.T) {
 	}
 }
 
-// The Apply is told the profile the keyboard was on, and the loop that
-// follows is told where the Apply left it.
 func TestApplyPassesTheProfileOn(t *testing.T) {
 	f := newFake()
 	f.status = &run.Status{Profile: 4}
@@ -971,7 +939,6 @@ func TestApplyPassesTheProfileOn(t *testing.T) {
 	wantResume(t, f, 1, &run.Resume{Profile: 4, Known: true, On: 2})
 }
 
-// restingSupervisor makes a supervisor for a folder that is at rest.
 func restingSupervisor(t *testing.T, f *fake) (*Supervisor, string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -997,7 +964,6 @@ func (f *fake) nApplies() int {
 	return f.applies
 }
 
-// resting reports whether the last state is Resting with Rest set.
 func (f *fake) resting() bool {
 	st := f.last()
 	return st.Phase == Resting && st.Rest
@@ -1085,7 +1051,6 @@ func TestApplyAtRestTouchesNothing(t *testing.T) {
 	}
 }
 
-// A configuration that does not load is said so, also at rest.
 func TestApplyAtRestWithABrokenConfiguration(t *testing.T) {
 	f := newFake()
 	s, _ := restingSupervisor(t, f)
@@ -1195,7 +1160,6 @@ func TestPhaseStrings(t *testing.T) {
 	}
 }
 
-// atRest reports whether dir is at rest.
 func atRest(t *testing.T, dir string) bool {
 	t.Helper()
 	rest, err := defaults.AtRest(dir)
@@ -1235,8 +1199,6 @@ func TestRestoreDefaultsRests(t *testing.T) {
 	if n := f.nApplies(); n != 0 {
 		t.Fatalf("the Apply hook was called %d times", n)
 	}
-	// The rest is kept by a reload, and no profile is kept for a later loop:
-	// the defaults were written through every profile.
 	s.Reload()
 	time.Sleep(2 * testPoll)
 	if n := f.nStarts(); n != 1 || !f.resting() {
@@ -1283,7 +1245,6 @@ func TestRestoreDefaultsAtRestRunsAgain(t *testing.T) {
 	if !f.resting() || !atRest(t, dir) || f.nStarts() != 0 {
 		t.Fatalf("state %+v with %d starts, want Resting without a loop", f.last(), f.nStarts())
 	}
-	// A failure at rest leaves the rest as it was.
 	f.set(func() { f.defaultsErr = errors.New("profile 2: no redraw") })
 	s.RestoreDefaults()
 	eventually(t, "the failure", func() bool { return f.last().Err != "" })
@@ -1361,8 +1322,6 @@ func TestPutProfilesBackWithABrokenConfigurationStaysAtRest(t *testing.T) {
 	}
 }
 
-// PutProfilesBack while Commander is on answers the notice of a changed keyboard.
-// Without that notice there is nothing to put back: it does nothing.
 func TestPutProfilesBackWhileRunningWithoutTheNoticeDoesNothing(t *testing.T) {
 	f := newFake()
 	s, dir := newSupervisor(t, f)
@@ -1411,8 +1370,6 @@ func TestPutProfilesBackWhileRunningWithTheNoticeIsAFullApply(t *testing.T) {
 	}
 }
 
-// Asked twice for one notice, the layout is put back once: the second
-// request finds the notice gone.
 func TestPutProfilesBackAskedTwiceAppliesOnce(t *testing.T) {
 	f := newFake()
 	f.applyFor = 100 * time.Millisecond
@@ -1429,8 +1386,6 @@ func TestPutProfilesBackAskedTwiceAppliesOnce(t *testing.T) {
 	}
 }
 
-// At rest PutProfilesBack is always carried out, also asked twice: the second finds
-// Commander on without a notice and is dropped.
 func TestPutProfilesBackAskedTwiceAtRest(t *testing.T) {
 	f := newFake()
 	s, _ := restingSupervisor(t, f)
@@ -1456,8 +1411,6 @@ func TestApplyIsNotFullByDefault(t *testing.T) {
 	if _, _, fulls := f.asked(); len(fulls) != 1 || fulls[0] {
 		t.Fatalf("fulls %v, want one apply that is not full", fulls)
 	}
-	// A plain apply that fails raises no notice: the keyboard was not found
-	// changed.
 	eventually(t, "Running", func() bool { return f.last().Phase == Running })
 	if st := f.last(); st.Changed || st.Err == "" {
 		t.Fatalf("last state %+v, want the failure without Changed", st)
@@ -1504,7 +1457,6 @@ func TestKeepAsIsFailureChangesNothing(t *testing.T) {
 	s.KeepAsIs()
 	eventually(t, "a second start", func() bool { return f.nStarts() == 2 })
 	eventually(t, "Running", func() bool { return f.last().Phase == Running })
-	// The notice stays as it was: the user has not got what was chosen.
 	if st := f.last(); st.Rest || !st.Changed || st.ChangedBy != defaults.ChangedFound || !strings.Contains(st.Err, "lighting table: no answer") {
 		t.Fatalf("last state %+v, want Running with the failure and the notice", st)
 	}
@@ -1543,7 +1495,6 @@ func TestSaveAgainKeepsThePhase(t *testing.T) {
 		if !noted {
 			t.Fatalf("no Running state with the summary in %+v", f.states)
 		}
-		// Reading switches nothing: the keyboard is still on its profile.
 		if r := f.resumes[1]; r == nil || *r != (run.Resume{Profile: 4, Active: true}) {
 			t.Fatalf("the second loop resumed %+v, want profile 4, active", r)
 		}
@@ -1592,8 +1543,6 @@ func TestRequestsWaitForTheDefaults(t *testing.T) {
 	}
 }
 
-// A stop asked while the defaults are written waits for it, and the rest it
-// ends in is recorded all the same: the keyboard holds the defaults by then.
 func TestStopDuringTheDefaults(t *testing.T) {
 	f := newFake()
 	f.defaultsFor = 200 * time.Millisecond
@@ -1615,7 +1564,6 @@ func TestStopDuringTheDefaults(t *testing.T) {
 	}
 }
 
-// Without a loop to go back to, a failure leaves the supervisor as it was.
 func TestRestoreDefaultsFailureWithoutALoop(t *testing.T) {
 	f := newFake()
 	f.loadErr = errors.New("a.toml: profile is required")
@@ -1643,8 +1591,6 @@ func TestDefaultsSummary(t *testing.T) {
 		{apply.Report{Written: []byte{0, 1, 2, 3, 4}, Restored: []ledger.Owner{o, o}}, "The KB7 has been restored to its default settings."},
 		{apply.Report{Written: []byte{0, 1, 2, 3, 4}, Notes: []string{"a"}}, "The KB7 has been restored to its default settings. 1 note is in the log."},
 		{apply.Report{Written: []byte{0, 1, 2, 3, 4}, Notes: []string{"a", "b"}}, "The KB7 has been restored to its default settings. 2 notes are in the log."},
-		// A keyboard that held its defaults already was not written to, and
-		// is not one Commander never changed.
 		{apply.Report{Kept: []byte{0, 1, 2, 3, 4}}, "The KB7 has been restored to its default settings."},
 		{apply.Report{Kept: []byte{0, 1, 2, 4}, Written: []byte{3}}, "The KB7 has been restored to its default settings."},
 		{apply.Report{Notes: []string{"a"}}, "Commander never changed the KB7, so its current settings are saved as its default settings."},
@@ -1670,7 +1616,6 @@ func TestChangedSticksUntilChosen(t *testing.T) {
 	if st := f.last(); st.Phase != Running || !st.Changed {
 		t.Fatalf("last state %+v, want Running with Changed", st)
 	}
-	// Seen again, it is not reported again.
 	n := f.nStates()
 	s.checked(true)
 	if got := f.nStates(); got != n {
@@ -1682,7 +1627,6 @@ func TestChangedSticksUntilChosen(t *testing.T) {
 	if st := f.last(); !st.Changed {
 		t.Fatalf("state %+v after a reload, want Changed kept", st)
 	}
-	// A later comparison that finds nothing does not end the notice either.
 	s.checked(false)
 	if st := s.State(); !st.Changed {
 		t.Fatalf("state %+v, want Changed kept until the user chooses", st)
@@ -1753,7 +1697,6 @@ func TestApplyWhileChangedIsFull(t *testing.T) {
 	if st := f.last(); st.Changed || st.Err != "" {
 		t.Fatalf("state %+v after the apply, want Changed ended", st)
 	}
-	// With the notice gone an apply trusts the ledger again.
 	s.Apply()
 	eventually(t, "a fourth start", func() bool { return f.nStarts() == 4 })
 	if _, _, fulls := f.asked(); len(fulls) != 3 || fulls[2] {
@@ -1804,14 +1747,11 @@ func TestNoCheckForAKeyboardNeverWrittenTo(t *testing.T) {
 	f.positions = 0
 	s, _ := newSupervisor(t, f)
 	defer s.Close()
-	// Every loop asks anew: a reload, or the loop after the first apply.
 	for i := 0; i < 3; i++ {
 		if s.takeCheck() {
 			t.Fatalf("loop %d: takeCheck is true although the ledger holds no position", i)
 		}
 	}
-	// The first apply has given the ledger its positions: from then on the
-	// keyboard holds a layout of Commander's that can be lost.
 	f.set(func() { f.positions = 12 })
 	if !s.takeCheck() || !s.takeCheck() {
 		t.Fatal("takeCheck is false although the ledger holds positions now")
@@ -1833,8 +1773,6 @@ func TestCheckWhenTheLedgerHoldsPositions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// A ledger that cannot be loaded says nothing about the keyboard: it is
-	// compared, as a keyboard Commander wrote to.
 	g := newFake()
 	g.positions, g.positionsErr = 0, errors.New("the ledger is damaged")
 	s2, _ := newSupervisor(t, g)
@@ -1845,16 +1783,12 @@ func TestCheckWhenTheLedgerHoldsPositions(t *testing.T) {
 }
 
 func TestPositionsOfTheRealLedger(t *testing.T) {
-	// A folder without a ledger is one Commander never applied anything from.
 	n, err := ledgerPositions(t.TempDir())
 	if err != nil || n != 0 {
 		t.Fatalf("ledgerPositions = %d, %v, want 0 and no error", n, err)
 	}
 }
 
-// TestDefaultsMarksItsStates: the Applying state of work for the defaults
-// and the state with its outcome say that they are the defaults', and no
-// state of an Apply or of the loop does.
 func TestDefaultsMarksItsStates(t *testing.T) {
 	f := newFake()
 	f.status = &run.Status{Profile: 4}
@@ -1895,8 +1829,6 @@ func TestDefaultsMarksItsStates(t *testing.T) {
 	}
 }
 
-// TestDefaultsMarksItsOutcomeAtRest: the outcome of restoring the defaults is
-// the defaults', a save at rest afterward is not.
 func TestDefaultsMarksItsOutcomeAtRest(t *testing.T) {
 	f := newFake()
 	s, _ := newSupervisor(t, f)
@@ -1917,8 +1849,6 @@ func TestDefaultsMarksItsOutcomeAtRest(t *testing.T) {
 	}
 }
 
-// TestDefaultsMarksAFailure: a failure of work for the defaults are its
-// outcome too.
 func TestDefaultsMarksAFailure(t *testing.T) {
 	f := newFake()
 	f.defaultsErr = errors.New("profile 2: no redraw")
@@ -1932,9 +1862,6 @@ func TestDefaultsMarksAFailure(t *testing.T) {
 	}
 }
 
-// Keeping the keyboard as it is answers the notice. Without the notice, or
-// at rest, the request is dropped: it would empty the ledger of a keyboard
-// that holds Commander's layout.
 func TestKeepAsIsWithoutTheNoticeDoesNothing(t *testing.T) {
 	t.Run("running", func(t *testing.T) {
 		f := newFake()
@@ -1972,7 +1899,6 @@ func TestKeepAsIsWithoutTheNoticeDoesNothing(t *testing.T) {
 	})
 }
 
-// Asked twice for one notice, the keyboard is kept as it is once.
 func TestKeepAsIsAskedTwiceRestsOnce(t *testing.T) {
 	f := newFake()
 	f.defaultsFor = 100 * time.Millisecond
@@ -1993,8 +1919,6 @@ func TestKeepAsIsAskedTwiceRestsOnce(t *testing.T) {
 	}
 }
 
-// A comparison that the loop reports while it is being stopped for an Apply
-// counts for that Apply: every picture is sent again.
 func TestApplySeesAComparisonReportedDuringTheStop(t *testing.T) {
 	f := newFake()
 	s, _ := newSupervisor(t, f)
@@ -2008,7 +1932,6 @@ func TestApplySeesAComparisonReportedDuringTheStop(t *testing.T) {
 	}
 }
 
-// The same for restoring the defaults: the picture slots are in doubt.
 func TestRestoreDefaultsSeesAComparisonReportedDuringTheStop(t *testing.T) {
 	f := newFake()
 	s, _ := newSupervisor(t, f)
@@ -2022,7 +1945,6 @@ func TestRestoreDefaultsSeesAComparisonReportedDuringTheStop(t *testing.T) {
 	}
 }
 
-// changedMarker returns the reason in the changed marker of dir.
 func changedMarker(t *testing.T, dir string) string {
 	t.Helper()
 	reason, err := defaults.Changed(dir)
@@ -2032,7 +1954,6 @@ func changedMarker(t *testing.T, dir string) string {
 	return reason
 }
 
-// Every change of Changed is written to the folder, with its reason.
 func TestChangedIsWrittenToTheFolder(t *testing.T) {
 	t.Run("found, then put back", func(t *testing.T) {
 		f := newFake()
@@ -2073,7 +1994,6 @@ func TestChangedIsWrittenToTheFolder(t *testing.T) {
 		if got := changedMarker(t, dir); got != defaults.ChangedUnfinished {
 			t.Fatalf("changed marker %q, want unfinished", got)
 		}
-		// Done again, it works: the rest begins and the notice ends.
 		f.set(func() { f.defaultsErr = nil })
 		s.RestoreDefaults()
 		eventually(t, "Resting", f.resting)
@@ -2092,8 +2012,6 @@ func TestChangedIsWrittenToTheFolder(t *testing.T) {
 		eventually(t, "Resting", f.resting)
 		s.PutProfilesBack()
 		eventually(t, "Running", func() bool { return f.last().Phase == Running })
-		// The rest is ended before the apply; the failure is kept in the
-		// folder instead.
 		if st := f.last(); st.Rest || st.RestKind != "" || !st.Changed || st.ChangedBy != defaults.ChangedUnfinished {
 			t.Fatalf("state %+v, want Commander on with Changed by unfinished", st)
 		}
@@ -2118,8 +2036,6 @@ func TestChangedIsWrittenToTheFolder(t *testing.T) {
 	})
 }
 
-// The notice is up again after a restart, without a new comparison and also
-// when the ledger holds no position.
 func TestChangedSurvivesARestart(t *testing.T) {
 	for _, reason := range []string{defaults.ChangedFound, defaults.ChangedUnfinished} {
 		t.Run(reason, func(t *testing.T) {
@@ -2151,7 +2067,6 @@ func TestChangedSurvivesARestart(t *testing.T) {
 	t.Run("a marker that cannot be read", func(t *testing.T) {
 		f := newFake()
 		dir := t.TempDir()
-		// A folder where the file belongs cannot be read as one.
 		if err := os.MkdirAll(filepath.Join(defaults.Dir(dir), "changed"), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -2170,7 +2085,6 @@ func TestChangedSurvivesARestart(t *testing.T) {
 	})
 }
 
-// The state says how the rest began, and follows a rest that begins anew.
 func TestRestKindIsReported(t *testing.T) {
 	f := newFake()
 	dir := t.TempDir()
@@ -2201,12 +2115,9 @@ func TestRestKindIsReported(t *testing.T) {
 	}
 }
 
-// A rest marker that is there and cannot be read counts as a rest: nothing
-// may be written to a keyboard the user may have asked to leave alone.
 func TestARestMarkerThatCannotBeReadCountsAsRest(t *testing.T) {
 	f := newFake()
 	dir := t.TempDir()
-	// A folder where the file belongs cannot be read as one.
 	if err := os.MkdirAll(filepath.Join(defaults.Dir(dir), "rest"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -2238,8 +2149,6 @@ func TestARestMarkerThatCannotBeReadCountsAsRest(t *testing.T) {
 	}
 }
 
-// Restoring the defaults that failed before any table was sent left the keyboard
-// as it was: the failure is reported, and no notice is raised.
 func TestRestoreDefaultsFailureBeforeAnyWriteRaisesNoNotice(t *testing.T) {
 	t.Run("running", func(t *testing.T) {
 		f := newFake()
@@ -2262,7 +2171,6 @@ func TestRestoreDefaultsFailureBeforeAnyWriteRaisesNoNotice(t *testing.T) {
 			t.Fatal("at rest after restoring the defaults failed")
 		}
 	})
-	// A notice that was up stays as it was.
 	t.Run("with the notice up", func(t *testing.T) {
 		f := newFake()
 		f.defaultsErr = errors.New("SwarmII.exe is running; close it first")

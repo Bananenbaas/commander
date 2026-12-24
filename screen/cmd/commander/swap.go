@@ -12,10 +12,6 @@ import (
 	"time"
 )
 
-// swapIn puts exe+".new" in the place of exe and keeps the old file as
-// exe+".old". Windows lets a running executable be renamed, so plain renames
-// do. If the second rename fails, the first is undone. undo reverses both
-// renames, for when the new file cannot be started.
 func swapIn(exe string) (undo func() error, err error) {
 	if err := os.Rename(exe, exe+".old"); err != nil {
 		return nil, fmt.Errorf("move the running program aside: %w", err)
@@ -38,8 +34,6 @@ func swapIn(exe string) (undo func() error, err error) {
 	return undo, nil
 }
 
-// cleanLeftovers removes exe+".old" and exe+".new" left by an update; with
-// keepOld only the .new one. Files that are not there are not errors.
 func cleanLeftovers(exe string, keepOld bool) []error {
 	var errs []error
 	names := []string{exe + ".new"}
@@ -54,8 +48,6 @@ func cleanLeftovers(exe string, keepOld bool) []error {
 	return errs
 }
 
-// removeOld removes path, trying every half second for about 5 s while the
-// old Commander is still ending. If it stays, it is left for the next start.
 func removeOld(ctx context.Context, path string, logf func(string, ...any)) {
 	var err error
 	for i := 0; i < 10; i++ {
@@ -71,9 +63,6 @@ func removeOld(ctx context.Context, path string, logf func(string, ...any)) {
 	logf("the old program is left for the next start: %v", err)
 }
 
-// checkWritable creates and removes a temporary file in dir. The error wraps
-// the cause: an update cannot be installed next to a program in a folder the
-// user cannot write to.
 func checkWritable(dir string) error {
 	f, err := os.CreateTemp(dir, ".commander-write-test-*")
 	if err != nil {

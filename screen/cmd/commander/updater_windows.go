@@ -19,8 +19,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/update"
 )
 
-// newUpdater returns the updater that talks to GitHub and shows its
-// questions and balloons; notify must not be called before the tray exists.
 func newUpdater(exe, dir string, notify func(title, text string, onClick func()), stop func(), logf func(string, ...any)) *updater {
 	client := &update.Client{HTTP: &http.Client{}, UserAgent: "Commander/" + version, Logf: logf}
 	return &updater{
@@ -44,8 +42,6 @@ func newUpdater(exe, dir string, notify func(title, text string, onClick func())
 	}
 }
 
-// startProgram starts exe with args and lets it run on its own. Commander is
-// a program without a console, so no console window appears.
 func startProgram(exe string, args []string) error {
 	cmd := exec.Command(exe, args...)
 	if err := cmd.Start(); err != nil {
@@ -54,7 +50,6 @@ func startProgram(exe string, args []string) error {
 	return cmd.Process.Release()
 }
 
-// autoCheck checks for an update when the settings allow it.
 func autoCheck(ctx context.Context, u *updater, logf func(string, ...any)) {
 	on, err := appdata.LoadCheckUpdates()
 	if err != nil {
@@ -66,8 +61,6 @@ func autoCheck(ctx context.Context, u *updater, logf func(string, ...any)) {
 	}
 }
 
-// scheduleChecks runs autoCheck firstCheck after it is called and then every
-// checkEvery, until ctx ends.
 func scheduleChecks(ctx context.Context, u *updater, logf func(string, ...any)) {
 	first := time.NewTimer(firstCheck)
 	defer first.Stop()
@@ -89,7 +82,6 @@ func scheduleChecks(ctx context.Context, u *updater, logf func(string, ...any)) 
 	}
 }
 
-// updateItems are the tray menu items for updates.
 func updateItems(ctx context.Context, u *updater, logf func(string, ...any)) []tray.Item {
 	return []tray.Item{
 		{
@@ -124,8 +116,6 @@ func updateItems(ctx context.Context, u *updater, logf func(string, ...any)) []t
 	}
 }
 
-// toggleCheckUpdates switches automatic checks on or off; switching them on
-// checks at once.
 func toggleCheckUpdates(ctx context.Context, u *updater, logf func(string, ...any)) {
 	on, err := appdata.LoadCheckUpdates()
 	if err != nil {
@@ -138,9 +128,6 @@ func toggleCheckUpdates(ctx context.Context, u *updater, logf func(string, ...an
 	}
 }
 
-// setCheckUpdates switches automatic checks on or off; switching them on
-// from off runs checkNow. The menu and the window both use it; the menu's
-// tick reads the settings each time.
 func setCheckUpdates(on bool, checkNow func(), logf func(string, ...any)) error {
 	was, err := appdata.LoadCheckUpdates()
 	if err == nil {

@@ -9,9 +9,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
 )
 
-// TestLogSettings: a Commander at Normal writes no line about the level at
-// its start; the choice in the window is saved, in use at once and logged
-// at both levels; the limit and "No limit" are saved and logged.
 func TestLogSettings(t *testing.T) {
 	t.Setenv("APPDATA", t.TempDir())
 	t.Setenv("LOCALAPPDATA", t.TempDir())
@@ -34,7 +31,7 @@ func TestLogSettings(t *testing.T) {
 		t.Fatalf("after Detailed: %v %q", appdata.Detailed(), lines)
 	}
 	lines = nil
-	startLogSettings(logf) // as Commander starts again
+	startLogSettings(logf)
 	if len(lines) != 1 || lines[0] != "log detail: detailed" {
 		t.Fatalf("a start at Detailed: %q", lines)
 	}

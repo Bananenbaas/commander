@@ -9,32 +9,17 @@ import (
 	"unicode/utf8"
 )
 
-// Logs are pasted into public bug reports, and the default folders lie under
-// the user's profile folder, whose name is often a real name. So every line
-// that goes to a log file passes redactor first: the profile folder is
-// replaced by homeToken (and the rest of the path stays). The one place is
-// logFile.Write, which every log of Commander (commander.log, the detailed
-// lines that go there, and window.log) is written through.
-
-// userHome is where the profile folder comes from; tests replace it.
 var userHome = os.UserHomeDir
 
-// homeRedactor replaces one profile folder in lines of text.
 type homeRedactor struct {
-	pat    []rune // the folder; sepMark stands for a separator
-	lo, up byte   // the first byte of the folder, in both cases
+	pat    []rune
+	lo, up byte
 }
 
-// sepMark stands for a path separator in homeRedactor.pat (Windows only).
 const sepMark rune = -1
 
-// redactor is the redactor of this process, made from the profile folder
-// at the first line; nil until then, and a redactor with no pattern when
-// there is nothing to replace.
 var redactor atomic.Pointer[homeRedactor]
 
-// redact returns line with the profile folder replaced. A line with no
-// match comes back as it is, without a copy.
 func redact(line []byte) []byte {
 	r := redactor.Load()
 	if r == nil {
@@ -47,8 +32,6 @@ func redact(line []byte) []byte {
 	return r.apply(line)
 }
 
-// newHomeRedactor makes the redactor of the folder home. An empty home, one
-// shorter than 4 characters and a bare root (C:\ or /) replace nothing.
 func newHomeRedactor(home string) *homeRedactor {
 	home = trimSeps(home)
 	if len(home) < 4 {
@@ -90,8 +73,6 @@ func trimSeps(s string) string {
 	return s
 }
 
-// sameRune reports whether a and b are the same character, ignoring case
-// where the system's paths do.
 func sameRune(a, b rune) bool {
 	if a == b {
 		return true
@@ -103,10 +84,6 @@ func isAlnum(b byte) bool {
 	return b >= '0' && b <= '9' || b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z'
 }
 
-// endsFolder reports whether the folder may end before s[j]: a separator,
-// a quote, white space or punctuation that closes a path in a sentence. A
-// dot counts only when no letter or digit follows it (name.old is another
-// name).
 func endsFolder(s []byte, j int) bool {
 	b := s[j]
 	switch b {
@@ -118,14 +95,6 @@ func endsFolder(s []byte, j int) bool {
 	return isSep(rune(b))
 }
 
-// startsFolder reports whether a folder may start at s[i]. On Windows it
-// always may: the folder starts with a drive letter and a colon, which is
-// never the continuation of a longer path, so it is replaced whatever
-// stands before it. Elsewhere it starts with "/", which can continue a
-// longer path: a match right after a letter, a digit, ".", "_" or "-" is
-// refused (so /var/root is not taken for the home /root, which would
-// corrupt it). That leaves -I/home/ann unreplaced there; this is accepted,
-// because the other choice damages longer paths.
 func startsFolder(s []byte, i int) bool {
 	if homeFoldsCase || i == 0 {
 		return true
@@ -134,7 +103,6 @@ func startsFolder(s []byte, i int) bool {
 	return !(isAlnum(b) || b == '.' || b == '_' || b == '-')
 }
 
-// match returns where the folder ends in s when it starts at i, or -1.
 func (r *homeRedactor) match(s []byte, i int) int {
 	j := i
 	for _, h := range r.pat {
@@ -147,7 +115,7 @@ func (r *homeRedactor) match(s []byte, i int) int {
 				j++
 			case '\\':
 				j++
-				if j < len(s) && s[j] == '\\' { // as inside %q text
+				if j < len(s) && s[j] == '\\' {
 					j++
 				}
 			default:
@@ -167,13 +135,12 @@ func (r *homeRedactor) match(s []byte, i int) int {
 	return j
 }
 
-// apply is redact for this folder.
 func (r *homeRedactor) apply(line []byte) []byte {
 	if len(r.pat) == 0 {
 		return line
 	}
 	var out []byte
-	done := 0 // line[:done] is copied to out
+	done := 0
 	for i := 0; i < len(line); i++ {
 		if b := line[i]; b != r.lo && b != r.up {
 			continue

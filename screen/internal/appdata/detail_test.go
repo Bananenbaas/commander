@@ -10,8 +10,6 @@ import (
 	"testing"
 )
 
-// TestLogDetailRoundTrip: "Log detail" is Normal until it is saved, comes
-// back as saved, keeps the other settings and refuses an unknown level.
 func TestLogDetailRoundTrip(t *testing.T) {
 	roaming, _ := setDirs(t)
 	if got, err := LoadLogDetail(); err != nil || got != LogNormal {
@@ -44,7 +42,6 @@ func TestLogDetailRoundTrip(t *testing.T) {
 	if f, _ := LoadFollow(); f != "kb7" {
 		t.Errorf("follow = %q, want it kept", f)
 	}
-	// Another setting saved later keeps the level.
 	if err := SaveCheckUpdates(true); err != nil {
 		t.Fatal(err)
 	}
@@ -60,8 +57,6 @@ func TestLogDetailRoundTrip(t *testing.T) {
 	_ = roaming
 }
 
-// TestLogDetailOldSettings: a settings file written before the setting
-// existed, or with a value Commander does not know, loads as Normal.
 func TestLogDetailOldSettings(t *testing.T) {
 	roaming, _ := setDirs(t)
 	writeSettings(t, roaming, "folder = 'C:\\cfg'\ncheck_updates = true\ntheme = \"dark\"\n")
@@ -74,8 +69,6 @@ func TestLogDetailOldSettings(t *testing.T) {
 	}
 }
 
-// TestDetailf: detailed lines are written only while the level is Detailed
-// and there is a writer; at Normal nothing is formatted.
 func TestDetailf(t *testing.T) {
 	var got []string
 	SetDetailLog(func(format string, args ...any) { got = append(got, fmt.Sprintf(format, args...)) })
@@ -92,7 +85,7 @@ func TestDetailf(t *testing.T) {
 	if !Detailed() || len(got) != 1 || got[0] != "one 1" {
 		t.Fatalf("at Detailed: %v %q", Detailed(), got)
 	}
-	SetLogDetail("verbose") // unknown: Normal
+	SetLogDetail("verbose")
 	Detailf("two")
 	if Detailed() || len(got) != 1 {
 		t.Fatalf("an unknown level writes: %q", got)
@@ -105,8 +98,6 @@ func TestDetailf(t *testing.T) {
 	}
 }
 
-// TestDetailfConcurrent: the level can change while other goroutines write
-// (run with -race where cgo is there).
 func TestDetailfConcurrent(t *testing.T) {
 	var mu sync.Mutex
 	n := 0

@@ -15,11 +15,11 @@ func TestCommandQuotesBothPaths(t *testing.T) {
 func TestCommandParseRoundTrip(t *testing.T) {
 	cases := []struct{ exe, dir string }{
 		{`C:\Program Files\Commander\commander.exe`, `D:\My Config`},
-		{`C:\c.exe`, `D:\`},                 // trailing backslash before the closing quote
-		{`C:\c.exe`, `D:\a "quoted" name`},  // quotes in the path
-		{`C:\c.exe`, `D:\back\\"slash`},     // backslashes before a quote
-		{`C:\with space\c.exe`, `D:\x\\`},   // two trailing backslashes
-		{`C:\c.exe`, `D:\tab	and  spaces `}, // tab and runs of spaces
+		{`C:\c.exe`, `D:\`},
+		{`C:\c.exe`, `D:\a "quoted" name`},
+		{`C:\c.exe`, `D:\back\\"slash`},
+		{`C:\with space\c.exe`, `D:\x\\`},
+		{`C:\c.exe`, `D:\tab	and  spaces `},
 		{`C:\c.exe`, ``},
 	}
 	for _, c := range cases {
@@ -50,12 +50,12 @@ func TestParseGarbage(t *testing.T) {
 	for _, s := range []string{
 		"",
 		"   ",
-		`"C:\c.exe`,           // unterminated quote
-		`"C:\c.exe" "D:\cfg`,  // unterminated quote
-		`a b c`,               // too many arguments
-		`"C:\c.exe" "D:\x" y`, // too many arguments
-		`""`,                  // empty program
-		"\"C:\\c.exe\"x\x00",  // NUL
+		`"C:\c.exe`,
+		`"C:\c.exe" "D:\cfg`,
+		`a b c`,
+		`"C:\c.exe" "D:\x" y`,
+		`""`,
+		"\"C:\\c.exe\"x\x00",
 	} {
 		if exe, dir, ok := Parse(s); ok {
 			t.Errorf("Parse(%q) = %q, %q, true; want ok false", s, exe, dir)

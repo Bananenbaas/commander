@@ -19,13 +19,11 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/update"
 )
 
-// note is one balloon the updater asked for.
 type note struct {
 	title, text string
 	action      bool
 }
 
-// fakeUI records what the updater shows and answers its questions.
 type fakeUI struct {
 	mu       sync.Mutex
 	notes    []note
@@ -65,8 +63,6 @@ func beta1() update.Release {
 	return r
 }
 
-// newTestUpdater returns an updater for current whose release list is rels
-// (or relErr) and whose download writes "new" to the destination.
 func newTestUpdater(t *testing.T, current string, rels []update.Release, relErr error) (*updater, *fakeUI) {
 	t.Helper()
 	f := &fakeUI{answer: true}
@@ -128,9 +124,6 @@ func TestManualCheckDev(t *testing.T) {
 	}
 }
 
-// TestOnOffer checks that every check that finds an update tells the
-// window's hook, the automatic one and a second find of the same version
-// included, and that a check finding none does not.
 func TestOnOffer(t *testing.T) {
 	u, _ := newTestUpdater(t, "v0.1.0-beta.1", []update.Release{beta2()}, nil)
 	n := 0
@@ -153,9 +146,6 @@ func TestOnOffer(t *testing.T) {
 	none.check(context.Background(), false)
 }
 
-// TestOnOfferCleared checks that a good install, which clears the offer,
-// tells the window's hook too, after the clear, and that a declined install,
-// which keeps the offer, does not.
 func TestOnOfferCleared(t *testing.T) {
 	u, f := newTestUpdater(t, "v0.1.0-beta.1", []update.Release{beta2()}, nil)
 	u.check(context.Background(), false)
@@ -270,7 +260,6 @@ func TestBusy(t *testing.T) {
 	}
 	close(unblock)
 	<-done
-	// Free again: a manual check answers normally.
 	u.releases = func(context.Context) ([]update.Release, error) { return []update.Release{beta1()}, nil }
 	u.check(context.Background(), true)
 	if n := f.notified(); !strings.Contains(n[len(n)-1].text, "up to date") {
@@ -305,8 +294,6 @@ func TestInstallDeclined(t *testing.T) {
 	}
 }
 
-// TestSplitQuestion checks that the question and the explanation the update
-// dialog shows apart are together confirmText, without the blank line.
 func TestSplitQuestion(t *testing.T) {
 	for _, tc := range []struct{ current, tag string }{
 		{"v0.1.0-beta.1", "v0.1.0-beta.2"},
@@ -363,7 +350,6 @@ func TestInstallNotWritable(t *testing.T) {
 func TestInstallDownloadFails(t *testing.T) {
 	u, f := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
 	u.download = func(_ context.Context, _ update.Release, dst string) error {
-		// As update.Client.Download does: dst is removed on failure.
 		os.WriteFile(dst, []byte("half"), 0o644)
 		os.Remove(dst)
 		return errors.New("checksum of commander-windows-amd64.exe does not match")
@@ -386,8 +372,6 @@ func TestInstallDownloadFails(t *testing.T) {
 	}
 }
 
-// A refused download link reaches the notification as the error's text, with
-// nothing before or after it.
 func TestInstallRefusedAddressNotifiesItsText(t *testing.T) {
 	u, f := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
 	u.download = func(context.Context, update.Release, string) error { return update.ErrAssetAddress }
@@ -400,8 +384,6 @@ func TestInstallRefusedAddressNotifiesItsText(t *testing.T) {
 	}
 }
 
-// The error of a failed install reads as the notification's body, which is
-// what the window shows, and still has its cause.
 func TestInstallErrorIsTheNotificationText(t *testing.T) {
 	cause := errors.New("checksum of commander-windows-amd64.exe does not match SHA256SUMS")
 	for name, setup := range map[string]func(u *updater){
@@ -425,7 +407,7 @@ func TestInstallCanceledAfterDownload(t *testing.T) {
 	u, _ := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	u.download = func(_ context.Context, _ update.Release, dst string) error {
-		cancel() // Quit chosen just as the download finishes
+		cancel()
 		return os.WriteFile(dst, []byte("new"), 0o644)
 	}
 	restart, err := u.install(ctx, beta2())
@@ -466,7 +448,6 @@ func TestInstallSwaps(t *testing.T) {
 	if _, ok := u.offered(); ok {
 		t.Error("an installed update is still offered")
 	}
-	// The updater stays busy: Commander is about to end.
 	u.check(context.Background(), true)
 	if n := f.notified(); len(n) < 1 || !strings.Contains(n[len(n)-1].text, "already running") {
 		t.Errorf("check after a finished install notified %v", n)
@@ -515,8 +496,6 @@ func TestRestartStartsNew(t *testing.T) {
 	}
 }
 
-// An installed Commander's entry in the apps list gets the new version once
-// the new program has started, and only then; a failure there is logged.
 func TestRestartWritesTheAppsList(t *testing.T) {
 	u, f := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
 	var tags []string
@@ -558,8 +537,6 @@ func TestRestartWritesTheAppsList(t *testing.T) {
 	}
 }
 
-// A portable Commander restarts on its folder config, by which the new one
-// knows it is portable; the asset is the same as for any other.
 func TestPortableRestartsOnItsFolder(t *testing.T) {
 	u, _ := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
 	config := filepath.Join(filepath.Dir(u.exe), "config")
@@ -600,10 +577,7 @@ func TestInstallOffer(t *testing.T) {
 	}
 }
 
-// installOffer hands the window what install returned: the failure, in the
-// words of its notification, and nil for a declined or a good install.
 func TestInstallOfferReturnsTheFailure(t *testing.T) {
-	// A failing download.
 	u, f := newTestUpdater(t, "v0.1.0-beta.1", []update.Release{beta2()}, nil)
 	u.stop = func() {}
 	u.download = func(context.Context, update.Release, string) error { return update.ErrAssetAddress }
@@ -618,7 +592,6 @@ func TestInstallOfferReturnsTheFailure(t *testing.T) {
 		t.Errorf("failed install: %v lost its cause", err)
 	}
 
-	// A declined confirmation.
 	u, f = newTestUpdater(t, "v0.1.0-beta.1", []update.Release{beta2()}, nil)
 	u.stop = func() {}
 	u.check(context.Background(), false)
@@ -627,7 +600,6 @@ func TestInstallOfferReturnsTheFailure(t *testing.T) {
 		t.Errorf("declined install returned %v", err)
 	}
 
-	// A good install.
 	u, _ = newTestUpdater(t, "v0.1.0-beta.1", []update.Release{beta2()}, nil)
 	u.stop = func() {}
 	u.check(context.Background(), false)
@@ -642,7 +614,6 @@ func TestUpdatedFromRetry(t *testing.T) {
 	other := errors.New("not a folder")
 	sup := new(supervisor.Supervisor)
 
-	// fails returns a newSup that fails with errs in turn, then succeeds.
 	fails := func(calls *int, errs ...error) func() (*supervisor.Supervisor, error) {
 		return func() (*supervisor.Supervisor, error) {
 			*calls++
@@ -685,9 +656,6 @@ func TestUpdatedFromRetry(t *testing.T) {
 	}
 }
 
-// TestWindowCheckAnswersInTheWindow checks that a check asked in the window
-// reports what happened to the window and shows no balloon, whatever the
-// outcome: the window says it under its own button.
 func TestWindowCheckAnswersInTheWindow(t *testing.T) {
 	older := beta1()
 	older.Tag = "v0.0.9"
@@ -709,12 +677,9 @@ func TestWindowCheckAnswersInTheWindow(t *testing.T) {
 	if n := f.notified(); len(n) != 0 {
 		t.Errorf("update found notified %v, want nothing", n)
 	}
-	// The window shows the offer, which is there for it and for the menu.
 	if rel, ok := u.offered(); !ok || rel.Tag != "v0.1.0-beta.2" {
 		t.Errorf("offered() = %v, %v, want v0.1.0-beta.2", rel.Tag, ok)
 	}
-	// The user has seen this version: an automatic check does not bring
-	// it up again, a check from the tray menu still answers.
 	u.check(context.Background(), false)
 	if n := f.notified(); len(n) != 0 {
 		t.Errorf("automatic check after the window's notified %v, want nothing", n)
@@ -756,8 +721,6 @@ func TestWindowCheckAnswersInTheWindow(t *testing.T) {
 	u.end()
 }
 
-// TestTrayCheckStillAnswersInABalloon keeps the check asked from the tray
-// menu as it was: every outcome in a balloon.
 func TestTrayCheckStillAnswersInABalloon(t *testing.T) {
 	older := beta1()
 	older.Tag = "v0.0.9"
@@ -775,5 +738,26 @@ func TestTrayCheckStillAnswersInABalloon(t *testing.T) {
 	u.check(context.Background(), true)
 	if n := f.notified(); len(n) != 1 || n[0].title != checkFailTitle || !strings.Contains(n[0].text, "403") {
 		t.Errorf("failed check notified %v", n)
+	}
+}
+
+func TestWaitSwapWaitsForASwapInProgress(t *testing.T) {
+	u := &updater{}
+	u.swapMu.Lock()
+	over := make(chan struct{})
+	go func() {
+		u.waitSwap()
+		close(over)
+	}()
+	select {
+	case <-over:
+		t.Fatal("waitSwap returned during a swap")
+	case <-time.After(50 * time.Millisecond):
+	}
+	u.swapMu.Unlock()
+	select {
+	case <-over:
+	case <-time.After(5 * time.Second):
+		t.Fatal("waitSwap did not return after the swap")
 	}
 }

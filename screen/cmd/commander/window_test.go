@@ -15,7 +15,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/run"
 )
 
-// fakeWindow records what windowCtl does.
 type fakeWindow struct {
 	mu        sync.Mutex
 	connected bool
@@ -57,7 +56,7 @@ func TestWindowOpen(t *testing.T) {
 		starting  bool
 		shows     int
 		starts    int
-		tellStart string // the start of the one message box, "" for none
+		tellStart string
 	}{
 		{name: "connected shows only", fake: &fakeWindow{connected: true, runtime: "120.0"}, shows: 1},
 		{name: "connected while a start is under way shows", fake: &fakeWindow{connected: true, runtime: "120.0"}, starting: true, shows: 1},
@@ -105,12 +104,12 @@ func TestWindowOpenStartsOnce(t *testing.T) {
 	w := f.ctl()
 	w.open()
 	f.advance(startWait - time.Second)
-	w.open() // within 15 s and not connected: still starting
+	w.open()
 	if f.starts != 1 {
 		t.Fatalf("starts = %d after two opens within %v, want 1", f.starts, startWait)
 	}
 	f.advance(2 * time.Second)
-	w.open() // the start never connected: try again
+	w.open()
 	if f.starts != 2 {
 		t.Fatalf("starts = %d once %v passed, want 2", f.starts, startWait)
 	}
@@ -120,7 +119,6 @@ func TestWindowOpenAfterConnectAndClose(t *testing.T) {
 	f := fakeWindow{runtime: "120.0", now: time.Unix(1000, 0)}
 	w := f.ctl()
 	w.open()
-	// The window connects and is closed again within the 15 s.
 	w.attached()
 	f.advance(time.Second)
 	w.open()
@@ -152,7 +150,7 @@ func TestWindowOpenTellsOnce(t *testing.T) {
 	done := make(chan struct{})
 	go func() { w.open(); close(done) }()
 	<-told
-	w.open() // the first message box is still open: nothing more
+	w.open()
 	close(release)
 	<-done
 	if n := len(told); n != 0 {
@@ -177,7 +175,7 @@ func TestWindowConnOneAtATime(t *testing.T) {
 	if wc.take(&servedConn{ReadWriteCloser: &fakeConn{}, wc: &wc}) {
 		t.Fatal("a second connection was taken while one is live")
 	}
-	a.Close() // the window went away
+	a.Close()
 	if wc.connected() {
 		t.Fatal("still connected after the live connection was closed")
 	}
@@ -185,7 +183,7 @@ func TestWindowConnOneAtATime(t *testing.T) {
 	if !wc.take(b) {
 		t.Fatal("a new connection was not taken after the first one ended")
 	}
-	a.Close() // a late second close of the old one changes nothing
+	a.Close()
 	if !wc.connected() {
 		t.Fatal("closing the old connection again dropped the new one")
 	}
@@ -241,7 +239,6 @@ func TestOpenFailedText(t *testing.T) {
 	}
 }
 
-// fakeAudio is a run.Audio that counts its Sessions calls.
 type fakeAudio struct {
 	run.Audio
 	reads int
@@ -265,7 +262,6 @@ func TestMixerOf(t *testing.T) {
 		t.Errorf("running: %v %v %v %v reads %d", sys, progs, ok, err, a.reads)
 	}
 
-	// Once Serve has returned the audio is closed: it is not read again.
 	close(served)
 	if _, _, ok, err := m(); ok || err != nil || a.reads != 1 {
 		t.Errorf("after Serve: ok %v err %v reads %d", ok, err, a.reads)
@@ -292,8 +288,6 @@ func TestRefusalLogKeepsToOneLineAMinute(t *testing.T) {
 	}
 }
 
-// TestWindowSaysTheFailedAdvice: the KB7's page in the window gives the
-// advice of the balloon for a failed KB7 in the same words.
 func TestWindowSaysTheFailedAdvice(t *testing.T) {
 	status, _, body := gui.Resource(gui.AppOrigin + "/app.js")
 	if status != 200 || !strings.Contains(string(body), `"`+failedAdvice+`"`) {

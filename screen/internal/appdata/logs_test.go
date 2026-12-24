@@ -11,8 +11,6 @@ import (
 	"testing"
 )
 
-// smallMB makes one MB of the logs n bytes for the test, and forgets a
-// limit pushed by an earlier test.
 func smallMB(t *testing.T, n int64) {
 	t.Helper()
 	old := mib
@@ -26,16 +24,11 @@ func smallMB(t *testing.T, n int64) {
 	})
 }
 
-// line is a log line of exactly 64 bytes with its stamp and newline.
 func line(i int) string {
 	s := fmt.Sprintf("line %06d ", i)
 	return s + strings.Repeat("x", 64-len(stampLayout)-1-len(s)-1) + "\n"
 }
 
-// TestLogLimitDefaultAndOldSettings: without settings, and in a settings
-// file written before the setting existed, the limit is 4 MB and "No
-// limit" is off; a value written by hand outside the range is taken as the
-// nearest end; a save outside the range is refused.
 func TestLogLimitDefaultAndOldSettings(t *testing.T) {
 	roaming, _ := setDirs(t)
 	if mb, none, err := LoadLogLimit(); err != nil || mb != 4 || none {
@@ -78,8 +71,6 @@ func TestLogLimitDefaultAndOldSettings(t *testing.T) {
 	}
 }
 
-// TestLogParts: the parts are those of today at the default limit, and
-// the shares add up to the limit at every limit the setting takes.
 func TestLogParts(t *testing.T) {
 	m := int64(1 << 20)
 	if p := mainPart(4 * m); p != m {
@@ -99,11 +90,9 @@ func TestLogParts(t *testing.T) {
 	}
 }
 
-// TestLogsStayUnderTheLimit: many lines from both logs never take the
-// logs together past the limit, and the newest lines are all kept.
 func TestLogsStayUnderTheLimit(t *testing.T) {
 	setDirs(t)
-	smallMB(t, 1024) // the limit of 2 MB is 2 KiB: parts of 512 bytes
+	smallMB(t, 1024)
 	SetLogLimit(2, false)
 	main, err := OpenLog()
 	if err != nil {
@@ -124,7 +113,6 @@ func TestLogsStayUnderTheLimit(t *testing.T) {
 			t.Fatalf("after line %d the logs take %d bytes, over the limit of 2048", i, size)
 		}
 	}
-	// The newest lines are all there, in order, across the parts.
 	var all []string
 	ps := parts(LogPath())
 	for i := len(ps) - 1; i >= 0; i-- {
@@ -144,8 +132,6 @@ func TestLogsStayUnderTheLimit(t *testing.T) {
 	}
 }
 
-// TestLogRotationKeepsEveryLine: with "No limit" nothing is deleted, and
-// every line written is in one of the parts.
 func TestLogRotationKeepsEveryLine(t *testing.T) {
 	setDirs(t)
 	smallMB(t, 1024)
@@ -174,18 +160,15 @@ func TestLogRotationKeepsEveryLine(t *testing.T) {
 	}
 }
 
-// TestLowerLimitCleansUpOldestFirst: lowering the limit deletes the oldest
-// parts at once, of both logs, and never the window's current file.
 func TestLowerLimitCleansUpOldestFirst(t *testing.T) {
 	setDirs(t)
 	smallMB(t, 1024)
-	SetLogLimit(16, false) // 16 KiB: commander.log in parts of 7 KiB
+	SetLogLimit(16, false)
 	w, err := OpenLog()
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer w.Close()
-	// 112 lines fill a part; the 3 after them start the next.
 	for i := 0; i < 115; i++ {
 		fmt.Fprint(w, line(i))
 	}
@@ -199,8 +182,6 @@ func TestLowerLimitCleansUpOldestFirst(t *testing.T) {
 	if len(before) == 0 {
 		t.Fatal("no older part to clean up")
 	}
-	// 8 KiB: commander.log in parts of 3 KiB with one older part, which
-	// the full part of 7 KiB no longer fits; window.log keeps one part.
 	SetLogLimit(8, false)
 	if size := LogsSize(); size > 8*1024 {
 		t.Fatalf("after lowering the logs take %d bytes", size)
@@ -216,7 +197,6 @@ func TestLowerLimitCleansUpOldestFirst(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "window.log.2")); !os.IsNotExist(err) {
 		t.Errorf("the oldest window part stayed: %v", err)
 	}
-	// What is left of commander.log is its newest lines.
 	all := readLines(t, LogPath())
 	for _, p := range parts(LogPath()) {
 		all = append(readLines(t, partPath(LogPath(), p.n)), all...)
@@ -224,7 +204,6 @@ func TestLowerLimitCleansUpOldestFirst(t *testing.T) {
 	if len(all) != 3 || !strings.HasPrefix(all[2][20:], "line 000114") {
 		t.Fatalf("the newest lines were not kept: %q", all)
 	}
-	// The next line goes on in the right order.
 	fmt.Fprint(w, line(115))
 	cur := readLines(t, LogPath())
 	if !strings.HasPrefix(cur[len(cur)-1][20:], "line 000115") {
@@ -232,8 +211,6 @@ func TestLowerLimitCleansUpOldestFirst(t *testing.T) {
 	}
 }
 
-// TestNoLimitDeletesNothing: switching "No limit" on deletes nothing, also
-// at a limit far below what is on disk.
 func TestNoLimitDeletesNothing(t *testing.T) {
 	setDirs(t)
 	smallMB(t, 1024)
@@ -251,15 +228,12 @@ func TestNoLimitDeletesNothing(t *testing.T) {
 	if LogsSize() != size {
 		t.Fatalf("No limit deleted: %d bytes before, %d after", size, LogsSize())
 	}
-	// Clearing the box applies the limit again.
 	SetLogLimit(2, false)
 	if LogsSize() > 2*1024 {
 		t.Fatalf("after clearing No limit the logs take %d bytes", LogsSize())
 	}
 }
 
-// TestLogsSizeCountsTheLogsOnly: the counter adds commander.log, window.log
-// and their older parts, and nothing else of the folder.
 func TestLogsSizeCountsTheLogsOnly(t *testing.T) {
 	setDirs(t)
 	dir := filepath.Dir(LogPath())
@@ -282,8 +256,6 @@ func TestLogsSizeCountsTheLogsOnly(t *testing.T) {
 	}
 }
 
-// TestRoundMB: under 1 MB is 0 (the window says "Less than 1 MB"), else
-// the nearest whole MB.
 func TestRoundMB(t *testing.T) {
 	m := int64(1 << 20)
 	for _, c := range []struct {
@@ -297,3 +269,40 @@ func TestRoundMB(t *testing.T) {
 }
 
 var _ io.Writer = (*logFile)(nil)
+
+func TestARotationKeepsTheLinesItJustMoved(t *testing.T) {
+	setDirs(t)
+	smallMB(t, 1024)
+	SetLogLimit(2, false)
+	w, err := OpenLog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	fmt.Fprint(w, strings.Repeat("x", 4096)+"\n")
+	fmt.Fprint(w, line(1))
+	if got := readLines(t, LogPath()+".1"); len(got) != 1 || !strings.HasSuffix(got[0], "xxx") {
+		t.Fatalf("the part just moved aside = %d lines, want the one long line", len(got))
+	}
+}
+
+func TestALowerLimitDoesNotSplitALine(t *testing.T) {
+	setDirs(t)
+	smallMB(t, 1024)
+	SetLogLimit(16, false)
+	w, err := OpenLog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	fmt.Fprint(w, strings.Repeat("a", 4096))
+	SetLogLimit(2, false)
+	fmt.Fprint(w, " and its end\n")
+	if got := readLines(t, LogPath()); len(got) != 1 || !strings.HasSuffix(got[0], "aaa and its end") {
+		t.Fatalf("the current log holds %d lines, want the one line whole", len(got))
+	}
+	fmt.Fprint(w, line(1))
+	if got := readLines(t, LogPath()+".1"); len(got) != 1 {
+		t.Fatalf("the rotation at the next line moved %d lines aside, want 1", len(got))
+	}
+}

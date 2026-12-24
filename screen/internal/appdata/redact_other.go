@@ -4,7 +4,6 @@
 
 package appdata
 
-// Elsewhere a path is matched exactly, with / as its only separator.
 const (
 	homeToken     = "~"
 	homeFoldsCase = false

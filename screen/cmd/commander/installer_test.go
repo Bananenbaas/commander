@@ -9,7 +9,6 @@ import (
 	"testing"
 )
 
-// installerFile reads a file of installer/ at the top of the repository.
 func installerFile(t *testing.T, name string) string {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join("..", "..", "..", "installer", name))
@@ -19,18 +18,14 @@ func installerFile(t *testing.T, name string) string {
 	return strings.ReplaceAll(string(b), "\r\n", "\n")
 }
 
-// oneLine joins the lines of s with single spaces.
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 
-// privacyStatement is the statement of docs/design/installer-portable.md.
 const privacyStatement = "Commander contacts one service by itself: GitHub, to check for a newer version. " +
 	"The installer has the box \"Check for updates automatically\", ticked. You can switch it off in Settings at any time. " +
 	"A Commander not installed by the Setup (the portable zip or the bare program) has the check off until you switch it on in Settings or the system tray menu. " +
 	"The request carries only the name and version of Commander. Commander sends no usage data and no crash reports. " +
 	"Every download of this release is built by GitHub Actions from the public source code."
 
-// The installer runs the setup switch with the arguments parseStart takes,
-// keeps the settings that must never change and shows the approved texts.
 func TestInstallerScript(t *testing.T) {
 	iss := installerFile(t, "commander.iss")
 	for _, want := range []string{
@@ -44,13 +39,11 @@ func TestInstallerScript(t *testing.T) {
 		"AppPublisher=Bananenbaas\n",
 		`DestName: "commander.exe"`,
 		`Name: "{autoprograms}\Commander"`,
-		// The setup switch, as setup.go reads it.
 		"Params := '--setup ' + QuoteArg(",
 		"' --start-with-windows ' + OnOff(AutostartBox.Checked)",
 		"' --check-updates ' + OnOff(UpdatesBox.Checked)",
 		"Result := 'on'",
 		"Result := 'off'",
-		// The approved texts.
 		"SetupWindowTitle=Install %1\n",
 		"WizardInfoBefore=Before you install\n",
 		"InfoBeforeLabel=What Commander does with your data.\n",
@@ -84,7 +77,6 @@ func TestInstallerScript(t *testing.T) {
 			t.Errorf("commander.iss lacks %s", want)
 		}
 	}
-	// What the installer passes is what the setup switch takes.
 	sa, err := parseSetup([]string{"--setup", `D:\My config`, "--start-with-windows", "on", "--check-updates", "off"})
 	if err != nil || sa.dir != `D:\My config` || sa.autostart == nil || !*sa.autostart || sa.checkUpdates == nil || *sa.checkUpdates {
 		t.Errorf("parseSetup of the installer's arguments = %+v, %v", sa, err)
