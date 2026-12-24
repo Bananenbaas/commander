@@ -374,7 +374,7 @@ func (r *runner) pauseText(j *job, err error) string {
 		others := slices.Clone(blocked.Programs)
 		var texts []string
 		for _, p := range j.dev.Programs {
-			if i := slices.Index(others, p.Name); i >= 0 && p.Hint != "" {
+			if i := slices.Index(others, p.Name); i >= 0 && p.Hint != "" && slices.ContainsFunc(blocked.Files, p.is) {
 				others = slices.Delete(others, i, i+1)
 				texts = append(texts, p.Hint)
 			}

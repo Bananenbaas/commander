@@ -56,6 +56,7 @@ func (p Program) is(file string) bool {
 
 type BlockedError struct {
 	Programs []string
+	Files    []string
 	Windows  bool
 	Unset    bool
 	Err      error
@@ -89,7 +90,7 @@ func watchGuardFor(running func() ([]string, error), makers []Program) func() er
 			return fmt.Errorf("%w, because the running programs couldn't be listed: %w", errNoReading, err)
 		}
 		if len(programsIn(names, makers)) > 0 {
-			return &BlockedError{Programs: programsIn(names, makers, generalPrograms)}
+			return &BlockedError{Programs: programsIn(names, makers, generalPrograms), Files: names}
 		}
 		return nil
 	}
@@ -102,7 +103,7 @@ func guardFor(running func() ([]string, error), makers []Program) func() error {
 			return &BlockedError{Err: err}
 		}
 		if found := programsIn(names, makers, generalPrograms); len(found) > 0 {
-			return &BlockedError{Programs: found}
+			return &BlockedError{Programs: found, Files: names}
 		}
 		return nil
 	}

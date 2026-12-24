@@ -412,3 +412,29 @@ func TestTheX570WaitsForCommanderAndRGBFusion(t *testing.T) {
 	b.run()
 	wants(t, "screen", b.out.String(), "Running now: RGB Fusion. Close it, also in the system tray, and press Enter.\nTo skip ")
 }
+
+func TestTheX570NamesTaskManagerOnlyForRGBFusionItself(t *testing.T) {
+	general := "Running now: RGB Fusion. Close it, also in the system tray, and press Enter."
+	for _, c := range []struct {
+		running []string
+		want    string
+	}{
+		{[]string{"RGBFusion.exe"}, textFusion},
+		{[]string{"rgbfusion.EXE"}, textFusion},
+		{[]string{"SelLed.exe", "RGBFusion.exe"}, textFusion},
+		{[]string{"SelLed.exe"}, general},
+		{[]string{"SelLedV2.exe"}, general},
+		{[]string{"SelLEDControl.exe"}, general},
+		{[]string{"RgbFusion2.exe"}, general},
+		{[]string{"SelLed.exe", "commander.exe"}, "Running now: RGB Fusion, Commander. Close them, also in the system tray, and press Enter."},
+	} {
+		b := gigabyteBench(t, 0x8297)
+		b.running = c.running
+		b.press("1", "", "stop", "n", "")
+		b.run()
+		wants(t, strings.Join(c.running, " and "), b.out.String(), "\n"+c.want+"\nTo skip ")
+		if n := len(b.sent()); n != 0 {
+			t.Errorf("%q: %d packets sent", c.running, n)
+		}
+	}
+}

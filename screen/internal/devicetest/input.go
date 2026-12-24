@@ -8,6 +8,8 @@ import (
 	"errors"
 	"io"
 	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 const lineMax = 1 << 20
@@ -33,6 +35,7 @@ type lines struct {
 func NewInput(ctx context.Context, in io.Reader, now func() time.Time) Input {
 	c := make(chan Line, 256)
 	go func() {
+		defer panics.Log()
 		defer close(c)
 		sc := bufio.NewScanner(in)
 		sc.Buffer(nil, lineMax)
