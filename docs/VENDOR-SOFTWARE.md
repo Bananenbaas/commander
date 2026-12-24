@@ -8,8 +8,8 @@ it, for instance for a firmware update.
 
 This page lists, per maker, what to close and how to keep it from starting
 by itself. A device added to Commander gets its section here. The Windows
-services that Commander shows on a device's page are explained in
-[`vendor-services.md`](vendor-services.md).
+services that Commander shows on a device's page, and RGB Fusion, are explained
+in [`vendor-services.md`](vendor-services.md).
 
 ## Turtle Beach Swarm II (KB7)
 
@@ -45,3 +45,6 @@ go of the DisplayPad as long as any part of it runs.
   without an icon in the system tray. You don't have to end it: Commander only
   leaves the lighting alone while the window is open, and for the moment RGB
   Fusion sets its own lighting after you sign in to Windows.
+- To stop it anyway, and keep it from starting with Windows, use the power
+  button on the motherboard's page in Commander. Opening RGB Fusion again
+  undoes that.

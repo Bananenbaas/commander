@@ -105,7 +105,9 @@ one line; the effect of the chosen zone (One color, Color cycle, Breathing,
 Off); and that effect's own settings (color, speed, brightness). A zone that
 was never set says "Not set by Commander". Save and Discard as on the other
 pages. There is no Advanced tab: the controller can't be read, so there are no
-default settings to save or restore.
+default settings to save or restore, and the notice about RGB Fusion stands on
+the Lighting tab. Once the page has more tabs, the card of that notice goes on an
+Advanced tab as well, as on the other devices.
 
 ## Storage
 
@@ -178,6 +180,44 @@ anything is written; the sidebar shows the warning as for the other devices.
 RGB Fusion counts as closed after two clear checks in a row, as its programs
 don't end at the same moment. A save doesn't wait for the second check.
 
+## Switching RGB Fusion off
+
+Approved on 2026-12-24. RGB Fusion keeps running after its window is closed, and
+nothing in Windows offers to stop it. So the page shows the notice of the vendor
+services while RGB Fusion runs without a window, with a power button that
+switches it off. There is no button to switch it back on: opening RGB Fusion does
+that. The two sentences while its window is open have no power button.
+
+It goes the way of the services: Commander starts itself once with administrator
+rights, as `commander.exe --service off RGBFusion.exe`. The name is fixed, `on`
+is refused, and no path, process number or registry name comes from outside. The
+result is in the exit code. That run does this and nothing else:
+
+1. It finds `RGBFusion.exe` in the user's own session, opens it and checks,
+   through that same handle, that it is the `RGBFusion.exe` of
+   `GIGABYTE\RGBFusion` in the folder for 32-bit programs, as Windows gives it.
+2. If it has a visible window by now, nothing is changed.
+3. It removes one registry value, `SelLed` under
+   `HKLM\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\RunOnce`, and only
+   if it starts `RunLed.exe` from that folder. A missing value counts as done;
+   with anything else in it, nothing is changed.
+4. It ends `RGBFusion.exe` and waits up to 10 s.
+5. It reads the value once more and removes it if it came back.
+
+`SelLed.exe`, `SelLedV2.exe`, `GvLedServices.exe`, the driver and the files are
+never touched. When a step fails the run stops there. A value it removed before
+that stays removed; RGB Fusion is then still running, the page says so, and the
+button can be used again.
+
+Commander then checks, without those rights, that the program and the value are
+both gone; only then does the switch count as done. Once the program is gone, the
+saved lighting is sent once more, if there is any. A value that is still there
+while the program is gone only goes to the log: the page has nothing to show then.
+
+Unlike a service, RGB Fusion needs no time to settle after a switch, so the button
+can be used again at once. Only after a run with administrator rights that didn't
+end in time does Commander wait, as for a service.
+
 ## Approaches
 
 | Approach | For | Against |
@@ -206,6 +246,7 @@ already.
 | After a save | Saved to the X570 AORUS MASTER. |
 | RGB Fusion running | RGB Fusion is running and controls the X570 AORUS MASTER. |
 | | Close RGB Fusion to use the X570 AORUS MASTER here. |
+| RGB Fusion running without a window | the texts in `docs/UI-TEXT.md`, "A device page" |
 
 ## Testing
 
@@ -269,8 +310,14 @@ already.
 - `internal/control/motherboard.go`: `motherboard` in the state, and the call
   `saveMotherboard`. Its answer is `refused: "held"` while RGB Fusion is in use;
   once the settings are written it is `ok` with `sent`, `connected` and `held`.
-- `internal/winsvc` has no entry for it: RGB Fusion has no Windows service on
-  our computer.
+- `internal/winsvc`: RGB Fusion is the one entry of the table that is a program
+  (`Program`) and not a service. `program.go` has the five steps of the switch
+  behind two small interfaces, so the tests run them with fakes; `program_windows.go`
+  has the calls to Windows. One test ends a program it started itself, with a
+  registry key of its own under HKCU.
+- `web/service.js`: the words that differ are fields of the motherboard's entry
+  (`running`, `switchOff`, `about`, `refusedOff`). The page reads the state when it
+  is opened and when RGB Fusion's window has closed.
 - `web/motherboard.js`: the page. It holds no board: the product's line, the
   zones and what can be adjusted come with the state. An effect without a
   setting has no card of its own, and the Effect card takes its place; today

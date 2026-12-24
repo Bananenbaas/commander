@@ -2,7 +2,8 @@
 "use strict";
 
 // The notice about a device's Windows service: the one notice every device
-// page shows for the background service of its vendor while it runs, and the
+// page shows for the background service of its vendor, or for the program
+// that takes its place on a motherboard, while it runs, and the
 // card on the page's Advanced tab that shows it running and switched off,
 // the same in form and wording on every device. One card, one line of text,
 // then the "?" and the switch. Its texts come from DEVICES, one entry per device; a
@@ -34,14 +35,17 @@
   var OTHER_ON = "{phrase} wasn't switched on and is still off.";
 
   // DEVICES, by the device's id in the calls:
-  //   product   the device's name in the texts; the name the user gave the
-  //             device takes its place
+  //   product   the device's name in the texts, or none; the name the user
+  //             gave the device takes its place
   //   phrase    how the texts name the service
   //   taken     the second sentence while the service has taken the
   //             device, only for a device where Commander measures that
   //             its vendor's software has it (the page's taken())
   //   help      what the "?" says on hover, per case
   //   stuck     the line when the service does not respond, or none
+  //   running, switchOff, about, refusedOff
+  //             in place of the shared text, where that says "service" and
+  //             the device's vendor has a program instead
   var DEVICES = {
     displaypad: {
       product: "DisplayPad",
@@ -63,6 +67,19 @@
         off: "You only need this service to control Logitech devices from Windows Dynamic Lighting. Switching it back on makes it start with Windows again. Windows asks for permission. Select the ? to read more."
       },
       stuck: ""
+    },
+    motherboard: {
+      product: "",
+      phrase: "Gigabyte's RGB Fusion",
+      taken: "",
+      running: "{phrase} ({service}) is running in the background.",
+      switchOff: "Switch RGB Fusion off",
+      about: "About RGB Fusion",
+      refusedOff: "You didn't allow the change at the Windows prompt, so RGB Fusion is still running.",
+      help: {
+        running: "RGB Fusion only controls lighting and keeps running after you close it. Switching it off stops it and keeps it from starting with Windows. Opening it again undoes that. Windows asks for permission. You only need it for lighting Commander doesn't control, such as memory. Select the ? to read more."
+      },
+      stuck: "Gigabyte's RGB Fusion isn't responding. Restart the PC to stop it."
     }
   };
 
@@ -137,7 +154,7 @@
     // name, the name the user gave it without "the" ("My board's").
     function named(text) {
       var names = api.names;
-      if (!names) {
+      if (!names || !dev.product) {
         return text;
       }
       var p = dev.product.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -160,10 +177,14 @@
       return sv.name ? text.split("{service}").join(sv.name) : text.split(" ({service})").join("");
     }
 
+    function own(c, name, shared) {
+      return !c.on && dev[name] || shared;
+    }
+
     // failedLine is the line of a switch that failed, by its kind.
     function failedLine(f) {
       if (f.kind === "refused") {
-        return f.on ? REFUSED_ON : REFUSED_OFF;
+        return own(f, "refusedOff", f.on ? REFUSED_ON : REFUSED_OFF);
       }
       if (f.kind === "notResponding" && dev.stuck) {
         return named(dev.stuck);
@@ -181,7 +202,7 @@
       if (sv.state === "running") {
         return dev.taken && typeof opts.taken === "function" && opts.taken() ? "taken" : "running";
       }
-      return sv.state === "off" ? "off" : "";
+      return sv.state === "off" && dev.help.off ? "off" : "";
     }
 
     // helpButton is the small square "?" after the text and before the
@@ -193,7 +214,7 @@
       b.type = "button";
       b.setAttribute("data-key", device + ":service:help");
       b.title = note;
-      b.setAttribute("aria-label", ABOUT);
+      b.setAttribute("aria-label", dev.about || ABOUT);
       b.addEventListener("click", function () {
         api.call("serviceHelp", { device: device }).then(null, function () {});
       });
@@ -237,8 +258,8 @@
         b.classList.add("lit");
       }
       b.type = "button";
-      b.title = c.button;
-      b.setAttribute("aria-label", c.button);
+      b.title = own(c, "switchOff", c.button);
+      b.setAttribute("aria-label", b.title);
       b.appendChild(powerIcon());
       b.setAttribute("data-key", device + ":service:" + c.key);
       b.addEventListener("click", function () {
@@ -282,7 +303,7 @@
       var failed = sv.failed && sv.failed.on === c.on ? failedLine(sv.failed) : "";
       var box = el("div", c.cls);
       var line = el("p", failed ? "pline error" : "pline");
-      sentences(el, line, failed || named(phrased(c.line)), "");
+      sentences(el, line, failed || named(phrased(own(c, "running", c.line))), "");
       if (!failed && c.taken) {
         sentences(el, line, named(dev.taken), "mpservicemore");
       }

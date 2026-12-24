@@ -13,7 +13,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// System is Windows' service control manager.
+// System is Windows' service control manager, and Windows itself for a
+// program.
 func System() Backend { return scm{} }
 
 type scm struct{}
@@ -91,6 +92,13 @@ func (s handle) start() error {
 }
 
 func (scm) State(name string) (State, error) {
+	if s, _ := Lookup(name); s.Program {
+		a, err := rgbFusion()
+		if err != nil {
+			return State{}, err
+		}
+		return a.state()
+	}
 	h, done, found, err := open(name, windows.SERVICE_QUERY_STATUS|windows.SERVICE_QUERY_CONFIG)
 	if err != nil || !found {
 		return State{}, err
@@ -134,8 +142,15 @@ func openForSwitch(name string) (handle, func(), error) {
 	return handle{h}, done, nil
 }
 
-// Off: see switchOff.
+// Off: see switchOff, and endProgram for a program.
 func (scm) Off(name string) error {
+	if s, _ := Lookup(name); s.Program {
+		a, err := rgbFusion()
+		if err != nil {
+			return failed(StepFind, err)
+		}
+		return endProgram(a, realClock)
+	}
 	h, done, err := openForSwitch(name)
 	if err != nil {
 		return err

@@ -15,6 +15,11 @@ Windows has asked you for permission. If you refuse, nothing is changed.
 The "?" button next to the service opens the section about that service on
 this page.
 
+[Gigabyte RGB Fusion](#gigabyte-rgb-fusion) is on this page too, although it
+isn't a Windows service. It is a program that keeps running after you close its
+window. Commander can switch it off, but not back on: you do that by opening RGB
+Fusion.
+
 ## Logitech LampArray Service
 
 ### What it is
@@ -107,3 +112,57 @@ Leave the service switched off. When you need Base Camp, start the service
 by hand in `services.msc` (open **BaseCampService** and choose Start), then
 start Base Camp. Stop the service again when you are done. Started this way
 it does not start with Windows.
+
+## Gigabyte RGB Fusion
+
+### What it is
+
+RGB Fusion is Gigabyte's program for the lighting of a motherboard and of other
+parts, such as memory. It isn't a Windows service, so you won't find it in
+`services.msc`. When you close its window, it keeps running in the background,
+without an icon in the system tray. It also makes an entry that starts a part of
+it the next time you sign in to Windows.
+
+### Why Commander mentions it
+
+You don't need RGB Fusion for the lighting that Commander controls. While its
+window is closed, it can keep running without getting in Commander's way, so you
+can also leave it as it is. You only need it for lighting Commander doesn't
+control, such as memory.
+
+### The button
+
+- **Switch RGB Fusion off** stops RGB Fusion and removes its entry for the next
+  start of Windows. Commander then sends the motherboard the lighting you saved
+  once more.
+
+Windows asks you for permission first. If you refuse, nothing is changed.
+Commander removes nothing else: RGB Fusion stays installed. While its window is
+open, the button isn't there. Close the window first.
+
+There is no button to switch RGB Fusion back on. Open RGB Fusion: it then runs
+again, and starts with Windows again.
+
+### By hand
+
+1. Close the window of RGB Fusion.
+2. Open Task Manager, go to **Details**, select **RGBFusion.exe** and choose
+   **End task**.
+3. Open the Registry Editor (`regedit`) and go to
+   `HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\RunOnce`.
+4. Delete the value **SelLed**, if it is there. Leave the other values alone.
+
+### Questions
+
+**Commander says that RGB Fusion wasn't switched off.**
+Commander only stops the RGB Fusion that is installed in the folder
+`GIGABYTE\RGBFusion` of `Program Files (x86)`, and only removes an entry that
+starts RGB Fusion from that folder. When something else is there, it changes
+nothing. The reason is in Commander's log.
+
+**Commander says that RGB Fusion isn't responding.**
+RGB Fusion didn't stop within 10 seconds. Restart the PC to stop it.
+
+**RGB Fusion is back.**
+It runs again, and starts with Windows again, once you have opened it. Switch it
+off again when you are done with it.

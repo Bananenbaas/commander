@@ -348,6 +348,7 @@ func TestServiceCallsKnowOnlyTheTable(t *testing.T) {
 		``, `{}`, `{"device":"kb7"}`, `{"device":"DisplayPad"}`, `{"device":""}`,
 		`{"name":"Spooler"}`, `{"device":"Spooler"}`, `{"device":"logi_lamparray_service"}`,
 		`{"device":"BaseCampService"}`, `{"name":"BaseCampService"}`,
+		`{"device":"RGBFusion.exe"}`, `{"device":"RGB Fusion"}`,
 		`{"device":"g703 "}`, `{"device":"displaypad "}`, `{bad`,
 	} {
 		for _, name := range []string{"service", "switchService"} {
@@ -646,6 +647,7 @@ func TestServiceHelp(t *testing.T) {
 	for _, c := range []struct{ args, want string }{
 		{`{"device":"g703"}`, page + "#logitech-lamparray-service"},
 		{`{"device":"displaypad"}`, page + "#base-camp-service"},
+		{`{"device":"motherboard"}`, page + "#gigabyte-rgb-fusion"},
 		{`{"device":"displaypad","url":"https://example.com","service":"Spooler","help":"x"}`, page + "#base-camp-service"},
 	} {
 		opened = nil
