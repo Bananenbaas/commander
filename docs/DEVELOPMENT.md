@@ -155,7 +155,10 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   read `20 03`, lighting or screen writes, or a feature report to one, and
   no device path goes into the report. A change to `razer_products.go` comes from OpenRazer's
   source, never from a guess; update the commit named at its top.
-  The steps of the device test (`screen/internal/devicetest`) write only
+  The steps of the device test (`screen/internal/devicetest`) are the one
+  place that sends commands from a named public source to a device they were
+  not checked on: the owner of the device checks them, and the test, the
+  README and the site say so. They write only
   through its gate: every report it may send is worked out from the device's file before
   anything opens, filled with zeros to the length Windows lists, and compared
   byte for byte before it is sent. Nothing is sent to a device whose report

@@ -33,6 +33,9 @@ program is `screen/cmd/devicetest`, the test itself
   Fusion or Commander: after its power was off, that board shows its own
   orange and has forgotten the colors (seen on 2026-12-24). For `048d:5711`
   the advice to switch off the power supply stays, not tested yet.
+- **Not tried by us.** Only the steps of the X570 AORUS MASTER were seen
+  working by us. The start of the test, the README and the site say that the
+  other commands come from public source and weren't tried on those devices.
 - **Names.** Windows calls every receiver of Logitech "USB Receiver". The
   list says "Logitech receiver", because nothing is sent before the tester
   chose. Once the reads gave the name of the one device behind it, the rest

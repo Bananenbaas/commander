@@ -7,6 +7,7 @@ const (
 
 	textTitle = "Commander device test"
 	textIntro = "This test reads what your devices say about themselves. Then it changes their colors, one part at a time, and asks what you see.\n" +
+		"Most of these color commands come from the open-source projects OpenRGB and OpenRazer. We haven't tried them on a real device ourselves yet.\n" +
 		"It never sends a command that saves colors on a device, or one that changes a fan or a pump.\n" +
 		"Nothing is sent until you choose a device.\n" +
 		"To stop at any time, type stop and press Enter. You still get a report."

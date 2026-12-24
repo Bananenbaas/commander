@@ -12,7 +12,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   lighting controllers of Gigabyte and ASRock motherboards, NZXT and Lian Li
   controllers, the Razer Basilisk V3 and the Razer BlackWidow V4. It never
   sends a command that saves colors on a device, or one that changes a fan or
-  a pump.
+  a pump. Most of the color commands come from OpenRGB and OpenRazer, and we
+  haven't tried them on a real device ourselves yet.
 - Device test: a wireless Logitech mouse is shown by its own name once the
   test has read it. Before, it was called "USB Receiver".
 

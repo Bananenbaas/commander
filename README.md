@@ -129,7 +129,9 @@ First it reads what each device says about itself:
   [Linux nzxt-kraken3 driver](https://docs.kernel.org/hwmon/nzxt-kraken3.html)
   and [liquidctl](https://github.com/liquidctl/liquidctl)'s protocol notes
   describe them.
-- Any other device gets nothing sent; the report holds what Windows already
+- The Gigabyte, ASRock and NZXT lighting controllers listed below get a few
+  reads of their own, such as the version or the connected lights.
+- Any other device gets no reads; the report holds what Windows already
   knows about it, which is the first step for a new device.
 
 Then it changes the colors of the devices it has steps for, one part at a
@@ -149,6 +151,12 @@ shows the logo again.
 - **It never sends a command that saves colors on a device, or one that
   changes a fan or a pump.** After each device it tells you how to get your
   own lighting back.
+- **We haven't tried most of these commands on a real device ourselves.** We
+  did on the X570 AORUS MASTER. The commands for the other devices come from
+  [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) and
+  [OpenRazer](https://github.com/openrazer/openrazer), and those for the
+  Stream Deck XL from Elgato's own documentation. Your report shows whether
+  they work.
 - The maker's software must be closed while the colors change. The test tells
   you which program to close.
 - Type `stop` at any time to end the test. You still get a report.
@@ -210,7 +218,9 @@ than a public issue. Participation is covered by the
 
 - A device only gets commands that were measured on that device or taken
   from a named open-source project and checked on the device. No guessing and
-  no fuzzing of write commands.
+  no fuzzing of write commands. The one exception is
+  [the device test](#the-device-test): it tries commands from a named public
+  source on devices we don't have, so the people who own them can check them.
 - Firmware update and bootloader commands are never implemented. A factory
   reset is sent only when you ask for it and confirm it.
 - Protocols come from observing USB traffic of hardware we own (EU Directive
