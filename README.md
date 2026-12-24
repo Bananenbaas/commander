@@ -24,6 +24,7 @@ on hardware we own or with the help of people who own it.
 | **Turtle Beach Command Series KB7** (keyboard with a touchscreen) | Your own buttons, pictures and actions on all three screen pages; layered RGB lighting that reacts to keys; the volume mixer page; profile names; the screen timeout; default settings and a factory reset | Swarm II |
 | **Logitech G703 LIGHTSPEED** (mouse, on its receiver or its cable) | What each button does (a mouse button, a key with modifiers, a DPI function), DPI levels, report rate, battery; stored in the mouse itself, so it works without Commander | G HUB |
 | **Mountain DisplayPad** (twelve keys, each with a screen) | Twelve buttons per game profile with pictures and actions, brightness, a picture while the PC is locked | Base Camp |
+| **Gigabyte X570 AORUS MASTER** (motherboard) | The lighting of the I/O cover, the PCIe slots, and the fans and strips on its headers: one color, color cycle, breathing or off | RGB Fusion |
 
 Windows only for the devices above. The command-line tool `kb7screen` also
 builds for Linux, but has not been run on a keyboard there.
@@ -164,8 +165,9 @@ where you attach that file.
 
 - More devices, through the device test and people who own them: Razer
   keyboards and mice first, then devices with screens and lighting.
-- Lighting of the G703 and of motherboards (a first look at the Gigabyte
-  RGB Fusion 2 controller is in [`docs/RGBFUSION.md`](docs/RGBFUSION.md)).
+- Lighting of the G703 and of more motherboards (what is known about the
+  Gigabyte RGB Fusion 2 controller is in
+  [`docs/RGBFUSION.md`](docs/RGBFUSION.md)).
 - A Star Citizen plugin with live values on the DisplayPad.
 - Buttons that change by themselves: the time, CPU, GPU and RAM use.
 - An installer and a portable version.

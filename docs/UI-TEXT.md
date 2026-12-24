@@ -167,6 +167,10 @@ typed error or a sentinel, and the layer above words it (`errors.Is` and
     them." (no lead, as above)
 - The DisplayPad: "Could not send the pictures to the DisplayPad. The
   DisplayPad isn't responding." ("... to My pad. My pad isn't responding.")
+- The motherboard, when its settings file has an error: "Could not save.
+  devices/motherboard/settings.toml has an error, fix it first: ...". The
+  same sentence stands at the top of its page under "Could not read the
+  configuration folder".
 - A plugin, in Settings, after "Could not start.":
   - "The plugin's program file is missing."
   - "Commander can't read the plugin's plugin.toml file."
@@ -476,6 +480,31 @@ device's name in them:
 | ... followed, only when there are notes, by "1 note is in the log." or "2 notes are in the log." |
 | Commander never changed the KB7, so its current settings are saved as its default settings. |
 | Factory reset the KB7 (only where the device has a factory reset) |
+
+A device whose changes stay in Commander while it isn't connected says so
+after a save, in one sentence for every device (`savedLater` in
+`web/app.js`): "Saved. It goes to the DisplayPad when it is connected."
+
+While the maker's program has the device, its page says so in two sentences,
+the same for every device, and the sidebar's popover has the same two: "Base
+Camp is running and controls the DisplayPad. Close Base Camp to use the
+DisplayPad here.", "RGB Fusion is running and controls the X570 AORUS MASTER.
+Close RGB Fusion to use the X570 AORUS MASTER here."
+
+The motherboard's page has one tab, Lighting (approved 2026-12-24):
+
+| Text |
+|---|
+| Gigabyte X570 AORUS MASTER · motherboard (the line under the heading) |
+| Fans and strips (D_LED1, D_LED2) |
+| I/O cover |
+| PCIe slots |
+| Fans and strips (LED_C1, LED_C2) |
+| Not set by Commander (a part that was never set) |
+| Saved to the X570 AORUS MASTER. |
+
+The names of the parts come from the table of motherboards
+(`internal/gigabyte/models.go`), never from the window.
 
 A device with a battery has its level in the line under the page's
 heading, in the words of the tooltips: "Logitech G703 LIGHTSPEED ·

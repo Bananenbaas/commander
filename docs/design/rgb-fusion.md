@@ -1,9 +1,9 @@
 # Motherboard lighting (Gigabyte RGB Fusion 2) in Commander
 
 Status: approach approved on 2026-12-02; zones, effects and power off measured
-on 2026-12-24, and the page and its texts approved that day. The core is built
-(see "As built"), the page is not yet. The sections up to "What is known" are
-the design of 2026-12-02; where they differ, "Decisions (2026-12-24)" and what
+on 2026-12-24, and the page and its texts approved that day. The core and the
+page are built (see "As built"). The sections up to "What is known" are the
+design of 2026-12-02; where they differ, "Decisions (2026-12-24)" and what
 follows it count. Protocol notes: `docs/RGBFUSION.md`.
 
 ## Intent
@@ -244,3 +244,8 @@ already.
   the settings are written it is `ok` with `sent`, `connected` and `held`.
 - `internal/winsvc` has no entry for it: RGB Fusion has no Windows service on
   our computer.
+- `web/motherboard.js`: the page. It holds no board: the product's line, the
+  zones and what can be adjusted come with the state. An effect without a
+  setting has no card of its own, and the Effect card takes its place; today
+  that is Color cycle, next to Off and a zone that was never set. A save sends
+  the zones that were changed; the others stay as the file has them.

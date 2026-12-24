@@ -35,3 +35,8 @@ services that Commander shows on a device's page are explained in
 
 To use Base Camp again, start the service and then Base Camp; Commander lets
 go of the DisplayPad as long as any part of it runs.
+
+## Gigabyte RGB Fusion (X570 AORUS MASTER)
+
+- Close RGB Fusion to set the motherboard's lighting in Commander.
+- When RGB Fusion closes, Commander sends the lighting you saved again.
