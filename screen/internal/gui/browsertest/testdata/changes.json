@@ -1,0 +1,20 @@
+{
+"portable": {"settings": {"portable": true}},
+"log not written": {"settings": {"logError": "The log can't be written: access is denied"}},
+"no log limit": {"settings": {"logNoLimit": true, "logUsedMB": 0}},
+"status words": {"settings": {"sideStatusText": true}},
+"battery off": {"settings": {"batteryTray": ""}},
+"own battery icon": {"settings": {"batteryOwnIcon": true}},
+"nothing to choose": {"settings": {"followDevices": [], "batteryDevices": [], "batteryTray": "", "follow": "none"}},
+"updated": {"update": {"available": "", "url": "", "updated": "Commander updated to v0.9.0"}},
+"development": {"update": {"current": "dev", "available": "", "url": ""}},
+"up to date": {"update": {"available": "", "url": ""}},
+"G HUB": {"mouse": {"inCharge": "ghub"}},
+"mouse away": {"mouse": {"found": false, "name": "", "inCharge": "", "readable": false, "profile": null, "battery": null, "dpiChoices": null, "rates": null, "batteryText": ""}},
+"mouse not readable": {"mouse": {"readable": false, "profile": null}},
+"no defaults": {"mouse": {"defaults": {"exists": false, "taken": ""}}, "defaults": {"exists": false, "taken": "", "kind": ""}},
+"services off": {"service": {"state": "off"}},
+"files changed": {"setPlugin": {"question": {"changed": true}}},
+"no plugins": {"state": {"plugins": []}},
+"nothing kept": {"keptGameProfiles": {"profiles": []}}
+}

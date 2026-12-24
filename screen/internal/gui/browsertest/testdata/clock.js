@@ -93,5 +93,10 @@
     return now - start;
   };
 
-  window.testClock = { forward: forward };
+  function sleep(ms) {
+    now += ms;
+    return forward(0);
+  }
+
+  window.testClock = { forward: forward, sleep: sleep };
 }());

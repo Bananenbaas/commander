@@ -22,6 +22,9 @@ type screen struct {
 	width, height int
 	theme         string
 	setup         object
+	state         string
+	named         bool
+	plans         map[string]object
 }
 
 type page struct {
@@ -29,13 +32,18 @@ type page struct {
 	pipe    *pipe
 	session string
 	loaded  chan struct{}
+	from    int
 
 	mu     sync.Mutex
 	errors []string
 }
 
+var pagesAtOnce = make(chan struct{}, 4)
+
 func openPage(t testing.TB, s screen) *page {
 	t.Helper()
+	pagesAtOnce <- struct{}{}
+	t.Cleanup(func() { <-pagesAtOnce })
 	b := theBrowser(t)
 	p := &page{t: t, pipe: b.pipe, loaded: make(chan struct{}, 1)}
 	var made struct {
@@ -69,6 +77,7 @@ func openPage(t testing.TB, s screen) *page {
 	p.do("Emulation.setFocusEmulationEnabled", object{"enabled": true})
 	p.do("Emulation.setTimezoneOverride", object{"timezoneId": "UTC"})
 	p.do("Emulation.setLocaleOverride", object{"locale": "en-US"})
+	p.do("Emulation.setEmulatedMedia", object{"features": []object{{"name": "prefers-reduced-motion", "value": "reduce"}}})
 	p.do("Page.addScriptToEvaluateOnNewDocument", object{"source": standIn(t, s)})
 	p.do("Page.navigate", object{"url": gui.AppOrigin + "/"})
 	select {
@@ -99,12 +108,42 @@ func standIn(t testing.TB, s screen) string {
 	if s.theme != "" {
 		setup["settings"] = with(setup["settings"], "theme", s.theme)
 	}
+	plans := map[string][]object{}
+	for call, plan := range s.plans {
+		plans[call] = []object{plan}
+	}
+	state := s.state
+	if state == "" {
+		state = calm
+	}
 	return strings.Join([]string{
 		"window.testAnswers = " + text(t, answers) + ";",
 		"window.testSetup = " + text(t, setup) + ";",
+		"window.testStates = " + text(t, states(t, s.named)) + ";",
+		"window.testPlans = " + text(t, plans) + ";",
+		"window.testState = " + text(t, state) + ";",
 		read(t, filepath.Join("testdata", "clock.js")),
 		read(t, filepath.Join("testdata", "standin.js")),
+		read(t, filepath.Join("testdata", "seen.js")),
+		read(t, filepath.Join("testdata", "layout.js")),
 	}, "\n")
+}
+
+const calm = "running"
+
+func states(t testing.TB, named bool) map[string]json.RawMessage {
+	t.Helper()
+	var all map[string]struct{ Product, Named json.RawMessage }
+	if err := json.Unmarshal([]byte(read(t, filepath.Join("testdata", "states.json"))), &all); err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]json.RawMessage{}
+	for name, s := range all {
+		if out[name] = s.Product; named {
+			out[name] = s.Named
+		}
+	}
+	return out
 }
 
 func with(change any, key string, value any) object {

@@ -6,9 +6,13 @@
   var EVENT_MS = 50;
   var files = window.testAnswers;
   var setup = window.testSetup;
+  var states = window.testStates;
+  var now = {};
+  var LISTED = ["devices", "modules"];
+  var NEEDS_FOLDER = ["deviceLight", "deviceProfile", "gameProfile", "profileInfo"];
   var listeners = [];
   var calls = [];
-  var plans = {};
+  var plans = window.testPlans;
   var held = [];
   var drafts = {};
   var services = {};
@@ -40,7 +44,14 @@
   function merge(into, change) {
     Object.keys(change).forEach(function (key) {
       var v = change[key];
-      if (v && typeof v === "object" && !Array.isArray(v) && into[key] && typeof into[key] === "object") {
+      if (LISTED.indexOf(key) >= 0) {
+        v.forEach(function (part) {
+          var entry = find(into[key], "id", part.id);
+          if (entry) {
+            merge(entry, part);
+          }
+        });
+      } else if (v && typeof v === "object" && !Array.isArray(v) && into[key] && typeof into[key] === "object") {
         merge(into[key], v);
       } else {
         into[key] = copy(v);
@@ -55,6 +66,8 @@
   });
 
   var state = file("state");
+  merge(state, situation("running"));
+  now = situation(window.testState);
   var settings = file("settings");
   var mouse = file("mouse");
   var kept = file("keptGameProfiles").profiles.map(function (k) {
@@ -77,10 +90,31 @@
     send({ event: event, data: data });
   }
 
+  function stateNow() {
+    var out = copy(state);
+    merge(out, now);
+    out.devices = out.devices.filter(function (d) {
+      return find(out.modules, "id", d.id).on;
+    });
+    return out;
+  }
+
   function changedState() {
     setTimeout(function () {
-      emit("state", state);
+      emit("state", stateNow());
     }, EVENT_MS);
+  }
+
+  function situation(name) {
+    if (!Object.prototype.hasOwnProperty.call(states, name)) {
+      throw new Error("the stand-in knows no state " + name);
+    }
+    return states[name];
+  }
+
+  function become(name) {
+    now = situation(name);
+    emit("state", stateNow());
   }
 
   function saved(name, more) {
@@ -277,6 +311,9 @@
 
   function setModule(id, changes) {
     Object.assign(find(state.modules, "id", id), changes);
+    if (id === "kb7" && typeof changes.on === "boolean") {
+      now = situation(changes.on ? "running" : "without KB7");
+    }
     state.devices = allDevices.filter(function (d) {
       return find(state.modules, "id", d.id).on;
     });
@@ -417,7 +454,7 @@
     setDevice: function (a) { return setModule(a.id, { on: a.on }); },
     setPlugin: setPlugin,
     settings: function () { return settings; },
-    state: function () { return state; },
+    state: stateNow,
     switchService: function (a) {
       services[a.device] = a.on ? "running" : "off";
       return filled("switchService", { on: a.on, state: services[a.device] });
@@ -440,6 +477,10 @@
     try {
       if (!Object.prototype.hasOwnProperty.call(ANSWERS, m.call)) {
         throw new Error("the stand-in does not know the call " + m.call);
+      }
+      if (NEEDS_FOLDER.indexOf(m.call) >= 0 && stateNow().loadError) {
+        send({ id: m.id, error: m.call + ": " + stateNow().loadError });
+        return;
       }
       result = plan.file ? file(plan.file) : ANSWERS[m.call](m.args);
       if (plan.change) {
@@ -486,7 +527,7 @@
 
   window.standIn = {
     calls: calls,
-    state: state,
+    become: become,
     next: function (call, plan) {
       (plans[call] = plans[call] || []).push(plan);
     },

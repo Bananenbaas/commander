@@ -158,6 +158,10 @@ func TestMain(m *testing.M) {
 				fmt.Println("FAIL:", err)
 				return max(code, 1)
 			}
+			for _, line := range repaired() {
+				fmt.Println("FAIL:", line)
+				code = max(code, 1)
+			}
 		}
 		return code
 	}())
