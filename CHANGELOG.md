@@ -650,6 +650,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The place of Commander's icon is called the system tray everywhere: in
   the window, where the card in Settings is now "System tray", in the
   Setup and in the documentation.
+- Buttons no longer stick out of a step, and a name that doesn't fit its list
+  is cut with "…" and shown in full on hover.
+- KB7, Lighting: the picture of the keyboard gets lower when a card under it
+  needs the height, so the settings of Wave are no longer cut off.
 
 ### Security
 - Updates: Commander downloads an update only from the project's own

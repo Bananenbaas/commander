@@ -1569,6 +1569,41 @@
       return true;
     }
 
+    function cutOff() {
+      return Array.prototype.reduce.call(dock.querySelectorAll(".lsec"), function (most, box) {
+        var scrolls = window.getComputedStyle(box).overflowY === "auto";
+        return scrolls ? Math.max(most, box.scrollHeight - box.clientHeight) : most;
+      }, 0);
+    }
+
+    function fitStage() {
+      if (!info || !canvas.isConnected) {
+        return;
+      }
+      canvas.style.width = "";
+      var width = canvas.clientWidth;
+      var full = boardGeometry(ledList(), width, 10);
+      if (!full) {
+        return;
+      }
+      canvas.style.height = full.height + "px";
+      var need = cutOff();
+      if (need > 0) {
+        var page = node.closest(".main");
+        need += page ? page.scrollHeight - page.clientHeight : 0;
+        var least = Math.min(width, parseFloat(window.getComputedStyle(canvas).getPropertyValue("--lcanvas-min")) || width);
+        var room = full.height - boardGeometry(ledList(), least, 10).height;
+        if (room > 0) {
+          width = Math.max(least, width - Math.ceil((need + 1) * (width - least) / room));
+          canvas.style.width = width + "px";
+          canvas.style.height = boardGeometry(ledList(), width, 10).height + "px";
+        }
+      }
+      if (width !== drawnWidth) {
+        paint();
+      }
+    }
+
     function paint() {
       var ctx = canvas.getContext ? canvas.getContext("2d") : null;
       if (!ctx || !info || !fitCanvas()) {
@@ -2029,6 +2064,7 @@
           api.onDirtyChange(dirty);
         }
       }
+      fitStage();
     }
 
     // edit changes the draft: fn gets it and changes it in place. control
@@ -2409,8 +2445,12 @@
 
     window.addEventListener("resize", function () {
       geom = null;
+      fitStage();
       paint();
     });
+    if (typeof window.ResizeObserver === "function") {
+      new window.ResizeObserver(fitStage).observe(dock);
+    }
 
     // A theme change redraws the picture in the new theme's colors.
     if (typeof window.MutationObserver === "function" && document.documentElement) {

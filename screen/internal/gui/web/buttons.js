@@ -2326,8 +2326,8 @@
       var row = { node: li, kind: kind, first: null, inputs: {}, browse: [] };
       // withBrowse keeps field n together with its small Browse buttons, each
       // a [text, call] pair, which put the path chosen in a dialog in the
-      // step's field. The buttons stand beside the field, or together under
-      // it when the step is too narrow.
+      // step's field. The two stand under the step's name: the buttons beside
+      // the field, or under it when the step is too narrow.
       function withBrowse(n, field, pairs) {
         var group = el("span", "bstep-path");
         var btns = el("span", "bstep-browse");
