@@ -209,7 +209,7 @@ var kb7Layout = [numRoles]collection{
 }
 
 // roleOf returns the role of a KB7 collection that matches kb7Layout
-// exactly, or roleNone for the collections this package leaves alone
+// exactly, the stream's feature report of release 0141 aside, or roleNone for the collections this package leaves alone
 // (interface 0 on 0xff90, keyboard, consumer and system control) and for
 // any collection laid out differently from what was measured.
 func roleOf(c collection) role {

@@ -9,9 +9,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ### Fixed
 - Buttons: the name of a selected step no longer runs under its Up button. It
   continues on a second line where there is no room for it.
-- KB7: Commander finds a KB7 with firmware release 0141 too. It kept waiting for
-  the keyboard, because that release describes one of its connections
-  differently.
+- KB7: Commander finds a KB7 with newer firmware (release 0141) too. It kept
+  waiting for the keyboard, because the newer firmware describes the keyboard
+  to Windows slightly differently.
 
 ## [0.3.0-beta.1] - 2026-12-24
 
