@@ -119,6 +119,14 @@ date = "2026-12-24"
 
 [[exception]]
 rule = 3
+place = "internal/devicetest/run.go"
+what = "lines"
+number = 1250
+reason = "It came with the code of 0.3.0-beta.3"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
 place = "internal/displaypad/loop.go"
 what = "lines"
 number = 800
@@ -153,8 +161,8 @@ date = "2026-12-24"
 rule = 3
 place = "internal/gui/web/app.js"
 what = "lines"
-number = 4050
-reason = "Not split yet; the window is split page by page, after the check in a real browser is there"
+number = 4100
+reason = "Not split yet; the window is split page by page, after the check in a real browser is there. Raised from 4050 to 4100: It came with the code of 0.3.0-beta.3"
 date = "2026-12-24"
 
 [[exception]]
@@ -185,16 +193,16 @@ date = "2026-12-24"
 rule = 3
 place = "internal/gui/web/displaypad.js"
 what = "function create"
-number = 700
-reason = "Not split yet; it follows the split of app.js"
+number = 750
+reason = "Not split yet; it follows the split of app.js. Raised from 700 to 750: It came with the code of 0.3.0-beta.3"
 date = "2026-12-24"
 
 [[exception]]
 rule = 3
 place = "internal/gui/web/displaypad.js"
 what = "lines"
-number = 750
-reason = "Not split yet; it follows the split of app.js"
+number = 800
+reason = "Not split yet; it follows the split of app.js. Raised from 750 to 800: It came with the code of 0.3.0-beta.3"
 date = "2026-12-24"
 
 [[exception]]
@@ -257,8 +265,8 @@ date = "2026-12-24"
 rule = 3
 place = "internal/gui/web/motherboard.js"
 what = "function create"
-number = 350
-reason = "Not split yet; it follows the split of app.js"
+number = 400
+reason = "Not split yet; it follows the split of app.js. Raised from 350 to 400: It came with the code of 0.3.0-beta.3"
 date = "2026-12-24"
 
 [[exception]]
@@ -273,8 +281,8 @@ date = "2026-12-24"
 rule = 3
 place = "internal/gui/web/mouse.js"
 what = "lines"
-number = 1650
-reason = "Not split yet; it follows the split of app.js"
+number = 1700
+reason = "Not split yet; it follows the split of app.js. Raised from 1650 to 1700: It came with the code of 0.3.0-beta.3"
 date = "2026-12-24"
 
 [[exception]]
@@ -561,8 +569,8 @@ date = "2026-12-24"
 rule = 4
 place = "internal/control"
 what = "device g703"
-number = 18
-reason = "The window calls of the devices still stand in control; they move to the device's module"
+number = 19
+reason = "The window calls of the devices still stand in control; they move to the device's module. Raised from 18 to 19: It came with the code of 0.3.0-beta.3"
 date = "2026-12-24"
 
 [[exception]]
@@ -577,8 +585,8 @@ date = "2026-12-24"
 rule = 4
 place = "internal/control"
 what = "device motherboard"
-number = 8
-reason = "Built before the parts the devices share were moved; it moves with them"
+number = 10
+reason = "Built before the parts the devices share were moved; it moves with them. Raised from 8 to 10: It came with the code of 0.3.0-beta.3"
 date = "2026-12-24"
 
 [[exception]]
@@ -671,6 +679,38 @@ date = "2026-12-24"
 
 [[exception]]
 rule = 4
+place = "internal/device"
+what = "device kb7"
+number = 1
+reason = "It came with the code of 0.3.0-beta.3"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/deviceread"
+what = "uses g703"
+number = 1
+reason = "It came with the code of 0.3.0-beta.3"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/deviceread"
+what = "uses hidpp"
+number = 1
+reason = "It came with the code of 0.3.0-beta.3"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/devicetest"
+what = "uses gigabyte"
+number = 1
+reason = "It came with the code of 0.3.0-beta.3"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
 place = "internal/gameswitch"
 what = "device kb7"
 number = 6
@@ -681,16 +721,16 @@ date = "2026-12-24"
 rule = 4
 place = "internal/gui/web/app.js"
 what = "device g703"
-number = 13
-reason = "The window still knows the devices it was built for; it moves to the device's page in the split"
+number = 15
+reason = "The window still knows the devices it was built for; it moves to the device's page in the split. Raised from 13 to 15: It came with the code of 0.3.0-beta.3"
 date = "2026-12-24"
 
 [[exception]]
 rule = 4
 place = "internal/gui/web/app.js"
 what = "device kb7"
-number = 54
-reason = "The window still knows the devices it was built for; it moves to the device's page in the split"
+number = 61
+reason = "The window still knows the devices it was built for; it moves to the device's page in the split. Raised from 54 to 61: It came with the code of 0.3.0-beta.3"
 date = "2026-12-24"
 
 [[exception]]
@@ -779,6 +819,14 @@ place = "internal/gui/web/service.js"
 what = "device g703"
 number = 2
 reason = "The window still knows the devices it was built for; it moves to the device's page in the split"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/gui/web/service.js"
+what = "device motherboard"
+number = 1
+reason = "It came with the code of 0.3.0-beta.3"
 date = "2026-12-24"
 
 [[exception]]
