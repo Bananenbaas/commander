@@ -75,11 +75,7 @@ downloads and links to their VirusTotal scans, folded away under its notes.
 
 You don't need any drivers, and you don't need administrator rights to install
 or run Commander. Commander only asks for administrator rights when you use it
-to switch a device maker's background software off or back on. It can do both
-for Logitech's LampArray service, which comes with Logitech G HUB, and for
-Mountain's Base Camp service, which comes with the Base Camp program.
-Commander can switch Gigabyte's RGB Fusion off, but not back on. To use RGB
-Fusion again, just open it.
+to switch a device maker's background software off or back on.
 
 The programs are not code-signed yet, so Windows SmartScreen may warn before
 the first start. How to set Commander up is in
@@ -169,8 +165,8 @@ At the end, the Stream Deck shows the Elgato logo.
   get your old lighting back.
 - **The X570 AORUS MASTER is the only device we've tried these commands on
   ourselves.** The commands for the Stream Deck XL come from Elgato's own
-  documentation. The commands for all the other devices come from two open-source
-  projects, [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) and
+  documentation. The commands for the others come from open-source projects, mostly
+  [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) and
   [OpenRazer](https://github.com/openrazer/openrazer). Your report shows whether
   they work.
 - Stop the maker's software before the colors change. Closing its window isn't
@@ -182,7 +178,7 @@ At the end, the Stream Deck shows the Elgato logo.
 
 The report is saved next to the program and has no serial numbers in it. At the
 end, the test asks if you want to open a page on GitHub where you can send us the
-report. You add the report to that page yourself. The test itself never sends
+report. You attach the report there yourself. The test itself never sends
 it.
 
 Want to see the steps first? Open Command Prompt or PowerShell in the folder with
@@ -253,9 +249,10 @@ than a public issue. Participation is covered by the
 - Before Commander first changes a device that stores settings, it saves
   those settings, so you can restore them. The pictures and backgrounds on a
   KB7 can't be read, so they aren't saved.
-- Nothing is written to a device while its maker's software runs. The
-  motherboard is an exception: Commander can set its lighting while Gigabyte's
-  RGB Fusion runs in the background, as long as RGB Fusion's window is closed.
+- Commander doesn't change anything on a device while its maker's software
+  runs. The motherboard is an exception: Commander can set its lighting while
+  Gigabyte's RGB Fusion runs in the background, as long as RGB Fusion's window
+  is closed.
 
 Using this software is at your own risk. It may void your warranty.
 

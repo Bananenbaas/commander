@@ -49,7 +49,6 @@ go of the DisplayPad as long as any part of it runs.
 - If you'd rather stop RGB Fusion, close its window first. Then go to the
   motherboard's page in Commander and select **Switch RGB Fusion off**, the
   button with the power symbol. After that, RGB Fusion doesn't start with Windows
-  anymore. If you open RGB Fusion later, it starts with Windows again from then
-  on.
+  anymore. If you open RGB Fusion later, it starts with Windows again.
 - If the page tells you that RGB Fusion still starts with Windows, select
   **Switch RGB Fusion off** again.

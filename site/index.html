@@ -188,7 +188,7 @@
       <li>Firmware update and bootloader commands are never implemented. A factory reset is sent only when you ask for it and confirm it.</li>
       <li>Protocols come from watching the USB traffic of hardware we own and from open-source projects, named where they are used. The makers' programs, firmware and assets are not analyzed, decompiled or included.</li>
       <li>Before Commander first changes a device that stores settings, it saves those settings, so you can restore them. The pictures and backgrounds on a KB7 can't be read, so they aren't saved.</li>
-      <li>Nothing is written to a device while its maker's software runs. The motherboard is an exception: Commander can set its lighting while Gigabyte's RGB Fusion runs in the background, as long as RGB Fusion's window is closed.</li>
+      <li>Commander doesn't change anything on a device while its maker's software runs. The motherboard is an exception: Commander can set its lighting while Gigabyte's RGB Fusion runs in the background, as long as RGB Fusion's window is closed.</li>
     </ul>
     <p>
       The <a href="https://github.com/Bananenbaas/commander/tree/main/docs" rel="noopener noreferrer">protocol notes</a>
@@ -216,7 +216,7 @@
     </div>
     <div>
       <dt>Gigabyte X570 AORUS MASTER</dt>
-      <dd>Commander sets the lighting for the I/O cover (the cover over the ports at the back) and for the PCIe slots. Lights in fans and light strips work too, if they're plugged into the motherboard's RGB headers. For each part, choose one color, a color cycle, breathing, or off. You can also change the brightness and the speed of the effects. The motherboard forgets its colors when it loses power. Each time Commander starts, it sets them again. You can't change the motherboard's lighting in Commander while Gigabyte's RGB Fusion window is open. Commander doesn't support other motherboards yet.</dd>
+      <dd>Commander sets the lighting for the I/O cover (the cover over the ports at the back) and for the PCIe slots. It also sets the lights in fans and light strips that are plugged into the motherboard's RGB headers. For each part, choose one color, a color cycle, breathing, or off. You can also change the brightness and the speed of the effects. The motherboard forgets its colors when it loses power. Commander sets your colors again each time it starts. You can't change the motherboard's lighting in Commander while Gigabyte's RGB Fusion window is open. Commander doesn't support other motherboards yet.</dd>
     </div>
     <div>
       <dt>A profile per game</dt>
@@ -343,10 +343,7 @@ color = "#FFFFFF"</code></pre>
     You don't need any drivers, and you don't need administrator rights to
     install or run Commander. Commander only asks for administrator rights
     when you use it to switch a device maker's background software off or
-    back on. It can do both for Logitech's LampArray service, which comes
-    with Logitech G HUB, and for Mountain's Base Camp service, which comes
-    with the Base Camp program. Commander can switch Gigabyte's RGB Fusion
-    off, but not back on. To use RGB Fusion again, just open it.
+    back on.
   </p>
   <p class="actions">
     <a class="btn primary" data-asset="setup" href="https://github.com/Bananenbaas/commander/releases" rel="noopener noreferrer">Download the Setup</a>
