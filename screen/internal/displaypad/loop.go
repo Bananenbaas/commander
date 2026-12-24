@@ -14,6 +14,7 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
+	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
@@ -31,7 +32,8 @@ type Status struct {
 	// Game is the name of the game profile that is active while Connected:
 	// the one switched to by hand while that holds, else the game started
 	// last; "" for Desktop, and while the DisplayPad is not in use.
-	Game string
+	Game    string
+	Refusal device.Refusal
 }
 
 // Runner runs the steps of buttons: run.Steps, the KB7's runner.
@@ -96,6 +98,7 @@ type Deps struct {
 	// Switch is the game profile switched to by hand, which the KB7's loop
 	// shares; nil: only games switch it.
 	Switch *gameswitch.Switch
+	Judge  *device.Judge
 }
 
 // KeyGap is the least time between two pictures of one key sent because a
@@ -160,6 +163,8 @@ type loop struct {
 	picMsg   [Keys]string // why key k's picture could not be drawn, as last logged
 
 	drawn [Keys]drawing
+
+	refusal device.Refusal
 }
 
 // pending is the press of a button with Confirm, until it is released.
@@ -214,6 +219,9 @@ func Run(ctx context.Context, d Deps) error {
 	if l.running == nil {
 		l.running = procs.Running
 	}
+	if l.d.Judge == nil {
+		l.d.Judge = &device.Judge{Logf: l.logf}
+	}
 	if l.d.Poll <= 0 {
 		l.d.Poll = defaultPoll
 	}
@@ -262,7 +270,7 @@ func Run(ctx context.Context, d Deps) error {
 }
 
 func (l *loop) report() {
-	s := Status{Connected: l.ready, BaseCamp: l.paused, PicturesFailed: l.failed}
+	s := Status{Connected: l.ready, BaseCamp: l.paused, PicturesFailed: l.failed, Refusal: l.refusal}
 	if l.ready {
 		if g := l.game(); g != nil {
 			s.Game = g.Name
@@ -429,6 +437,7 @@ func (l *loop) poll() {
 	if baseCamp {
 		if !l.paused {
 			l.paused = true
+			l.refusal = l.d.Judge.See(nil)
 			l.logf("Base Camp is running; leaving the DisplayPad to it until it closes")
 			l.drop()
 		}
@@ -469,6 +478,7 @@ func (l *loop) follow() {
 
 func (l *loop) connect() {
 	t, err := l.d.Open()
+	l.refusal = l.d.Judge.See(err)
 	if err != nil {
 		if !errors.Is(err, ErrNotFound) {
 			l.logOnce(&l.openMsg, fmt.Sprintf("opening the DisplayPad: %v", err))
