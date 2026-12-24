@@ -6,6 +6,20 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- Device test: after reading your devices, it can now change the colors of
+  some of them, one part at a time, and ask what you see. It does this for
+  lighting controllers of Gigabyte and ASRock motherboards, NZXT and Lian Li
+  controllers, the Razer Basilisk V3 and the Razer BlackWidow V4. It never
+  sends a command that saves colors on a device, or one that changes a fan or
+  a pump.
+- Device test: a wireless Logitech mouse is shown by its own name once the
+  test has read it. Before, it was called "USB Receiver".
+
+### Removed
+- The write test, `commander-writetest.exe`. Its steps for the Elgato Stream
+  Deck XL are now part of the device test, `commander-devicetest.exe`.
+
 ## [0.3.0-beta.2] - 2026-12-24
 
 ### Highlights
