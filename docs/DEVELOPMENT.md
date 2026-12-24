@@ -32,13 +32,11 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 | `screen/internal/gameswitch/` | The game profile switched to by hand, by the device the user follows (Settings, "Follow the profile of") or by a button's "Switch game profile" step (`game <name>`), which the KB7's loop and the DisplayPad's loop share for the life of Commander: it holds until a loop sees a game start or end, or another switch is made. Design in `docs/design/switching-game-profiles.md` |
 | `screen/internal/session/` | Windows' notices that the session is locked or unlocked, on a hidden window of its own (`WTSRegisterSessionNotification`); nothing on other systems |
 | `screen/cmd/g703/` | A console tool for the G703, not released: `measure` (prints the raw answers of a fixed list of reads) and `import-defaults` (makes a sector file kept from before a write the G703's default settings; only reads the mouse) |
-| `screen/cmd/devicetest/` | The device test, `commander-devicetest.exe` (Windows; on other systems it only says so): only its start, the rest is in `internal/devicetest` |
-| `screen/internal/devicetest/` | The device test itself. `Run` is its window and report, `Requests` the reads of one device, which other test programs use too, and `Access` what opens the devices. It lists the connected HID devices (`device.ListHID`, from what Windows keeps), reads the ones picked into one report next to the program and offers the new-issue page and the folder with the report. A Logitech device gets only the HID++ reads of `allow.go`, refused before sending when outside it; a Razer keyboard or mouse that OpenRazer lists gets only the reads of `razer.go` and its row of `razer_products.go` (written by hand from OpenRazer, GPL-2.0-or-later, at the commit named there; Razer publishes no USB protocol), the 90-byte feature report on the interface OpenRazer names; an Elgato Stream Deck XL gets only the five get feature reports of `streamdeck.go` (as Elgato's HID documentation describes them), each only when Windows lists its report id; an NZXT Kraken with a screen gets only the three requests of `kraken.go` (as the Linux nzxt-kraken3 driver, GPL-2.0-or-later, and liquidctl's protocol notes, GPL-3.0-or-later, describe them; of liquidctl the facts only, none of its code), and its answers are shown with every byte the summary does not use masked; any other device, an unlisted Razer product included, gets nothing sent. Design in `docs/design/device-test.md` |
-| `screen/cmd/writetest/` | The guided write test, `commander-writetest.exe` (Windows; on other systems it only says so), for an Elgato Stream Deck XL (`0fd9:006c`) only: the reads of the device test, then six steps that each wait for Enter (a key press it only listens for, the brightness at 30 and at 100, a picture on the top-left key and one on the bottom-right key, the logo), a question after each, and one report next to the program with what was sent and the answers, then the new-issue page and the folder as in the device test. `deck.go` has the list of every report it may write, byte for byte; the commands and the two pictures are in `internal/streamdeck`. It sends nothing while the Stream Deck software runs (`procs.StreamDeck`). Design in `docs/design/write-test.md` |
-| `screen/internal/streamdeck/` | What the test programs share about a Stream Deck XL: the get feature reports, the layout of their answers, the collection they go to, the commands of the write test (as Elgato's HID documentation describes them), the key press report and the two pictures (`picture.go`). Each program keeps its own list of what it may send and its own check |
-| `screen/cmd/lighttest/` | The lighting test (Windows; not released yet, and its name may change): opens the devices, reads the running programs and saves the report for `internal/lighttest`. `-dry` shows every step and packet without opening a device, on every system |
-| `screen/internal/lighttest/` | The lighting test itself. `device.go` is what the file of a device states: its reads with the bytes to hide, its parts with the packets per color (or, in a `Guide`, a step with its own questions), the packets that are never sent, the maker's programs and the way back to the old lighting. `gate.go` is the only way to write. `run.go` has the steps, the questions and the pauses and knows no device, `report.go` saves the report line by line, `text.go` holds every text, `devices.go` lists the devices, `windowslighting.go` pauses a device while Windows' own Dynamic Lighting controls it, `watch.go` looks after a cooler while its maker's program is closed, `fake.go` is the device of the tests and the dry run. `gigabyte.go` is the lighting controller of Gigabyte motherboards: `048d:8297` with the packets seen working on an X570 AORUS MASTER, on that board only, and `048d:5711` as OpenRGB's GigabyteRGBFusion2USBController (GPL-2.0-or-later) describes it. The others come from public source and were not seen working by us: `nzxt.go` (`1e71:2012` and `1e71:201f`, OpenRGB's NZXTHue2Controller, GPL-2.0-or-later; facts from liquidctl), `kraken.go` (the pump read, Linux' nzxt-kraken3 driver, GPL-2.0-or-later), `razer.go` (`1532:0099` and `1532:0287`, OpenRGB's RazerController and OpenRazer, both GPL-2.0-or-later), `lianli.go` (`0cf2:a100` version 1.8, facts only: OpenRGB's file is GPL-2.0-only) and `asrock.go` (`26ce:01a2`, OpenRGB's ASRockPolychromeUSBController, GPL-2.0-or-later). `streamdeck.go` has the six steps of the write test for a Stream Deck XL. A device without a test of its own is listed as Windows describes it and gets the reads of `internal/devicetest`, if that knows it (`readonly.go`) |
-| `screen/internal/testtool/` | What the two test programs share around their report: the new-issue page, keeping device paths out of a report, and on Windows opening the browser and Explorer with the report selected |
+| `screen/cmd/devicetest/` | The device test, `commander-devicetest.exe` (Windows; on other systems it only does the dry run): opens the devices, reads the running programs and saves the report for `internal/devicetest`. `-dry` shows every step and packet without opening a device, on every system |
+| `screen/internal/deviceread/` | The reads of the device test. `Requests` does the reads of one device, `Access` is what opens the devices, and `Group` names the devices (`known.go` has the names for those Windows calls only "HID Device"). A receiver of Logitech, which Windows calls "USB Receiver", is a "Logitech receiver" until the one mouse or keyboard behind it gave its name (`Result.Name`). A Logitech device gets only the HID++ reads of `allow.go`, refused before sending when outside it; a Razer keyboard or mouse that OpenRazer lists gets only the reads of `razer.go` and its row of `razer_products.go` (written by hand from OpenRazer, GPL-2.0-or-later, at the commit named there; Razer publishes no USB protocol), the 90-byte feature report on the interface OpenRazer names; an Elgato Stream Deck XL gets only the five get feature reports of `streamdeck.go` (as Elgato's HID documentation describes them), each only when Windows lists its report id; an NZXT Kraken with a screen gets only the three requests of `kraken.go` (as the Linux nzxt-kraken3 driver, GPL-2.0-or-later, and liquidctl's protocol notes, GPL-3.0-or-later, describe them; of liquidctl the facts only, none of its code), and its answers are shown with every byte the summary does not use masked; any other device, an unlisted Razer product included, gets nothing sent. Design in `docs/design/device-test.md` |
+| `screen/internal/streamdeck/` | What the device test knows about a Stream Deck XL: the get feature reports, the layout of their answers, the collection they go to, the commands of its six steps (as Elgato's HID documentation describes them), the key press report and the two pictures (`picture.go`). The reads (`internal/deviceread`) and the steps (`internal/devicetest`) each keep their own list of what they may send and their own check |
+| `screen/internal/devicetest/` | The device test itself: the list of the connected HID devices, the reads of the chosen ones, then the steps that change colors, one report next to the program, and the new-issue page with the folder of the report. `device.go` is what the file of a device states: its reads with the bytes to hide, its parts with the packets per color (or, in a `Guide`, a step with its own questions), the packets that are never sent, the maker's programs and the way back to the old lighting. `gate.go` is the only way to write. `run.go` has the steps, the questions and the pauses and knows no device, `report.go` saves the report line by line, `text.go` holds every text, `devices.go` lists the devices, `windowslighting.go` pauses a device while Windows' own Dynamic Lighting controls it, `watch.go` looks after a cooler while its maker's program is closed, `fake.go` is the device of the tests and the dry run. `gigabyte.go` is the lighting controller of Gigabyte motherboards: `048d:8297` with the packets seen working on an X570 AORUS MASTER, on that board only (after its power was off, that board shows its own orange and has forgotten the colors, seen on 2026-12-24, so its way back names RGB Fusion and Commander only), and `048d:5711` as OpenRGB's GigabyteRGBFusion2USBController (GPL-2.0-or-later) describes it. The others come from public source and were not seen working by us: `nzxt.go` (`1e71:2012` and `1e71:201f`, OpenRGB's NZXTHue2Controller, GPL-2.0-or-later; facts from liquidctl), `kraken.go` (the pump read, Linux' nzxt-kraken3 driver, GPL-2.0-or-later), `razer.go` (`1532:0099` and `1532:0287`, OpenRGB's RazerController and OpenRazer, both GPL-2.0-or-later), `lianli.go` (`0cf2:a100` version 1.8, facts only: OpenRGB's file is GPL-2.0-only) and `asrock.go` (`26ce:01a2`, OpenRGB's ASRockPolychromeUSBController, GPL-2.0-or-later). `streamdeck.go` has the six steps for a Stream Deck XL. A device without steps of its own is listed as Windows describes it and gets the reads of `internal/deviceread`, if that knows it (`readonly.go`). Design in `docs/design/device-test.md` |
+| `screen/internal/testtool/` | What the device test needs around its report: the new-issue page, keeping device paths out of a report, and on Windows opening the browser and Explorer with the report selected |
 | `screen/internal/audio/` | The computer's sound for the volume mixer: the system volume and the programs with sound sessions on every active output device (and which of them play), and a signal when they change (Windows audio session API through direct COM calls; other systems report an error); `run` shows it on the keyboard's mixer page |
 | `screen/internal/light/` | Lighting: the LED table (names, groups, positions), the effects (`fx_*.go`, each declaring its settings, listed by `light.Specs()`), the layer stack and the engine that `run` streams from |
 | `screen/internal/lightedit/` | The simple view's rules for the Lighting tab: which lighting fits it (the reason when not), and turning it to and from a `[light]` table |
@@ -63,7 +61,7 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 | `screen/internal/store/` | The only code that writes the configuration folder: building files, `devices/kb7/settings.toml`, the files of `devices/displaypad/`, the `switch_when_running` migration, picture, symbol and font import (to the folders of `media/`; a font is refused with "Could not use this font file." unless `picture.ParseFont` takes them), backups and atomic writes. A save is validated with `layout.LoadWith` plus `apply.CheckPictures` before anything is written. `SaveSides` saves the buttons of several game profiles of the KB7 and the DisplayPad as one: when a file cannot be written, the ones written before it get their old bytes back. A game profile saved with `GameEdit.KB7` nil is off the KB7 and keeps its KB7 file; put on again without one it gets a copy of the default profile's. `GameEdit.NoLayout` saves a game profile without making a KB7 file for the place it names, for a Commander whose KB7 is off or was never seen, and `GameEdit.NoPad` leaves the DisplayPad's files alone. `kept.go` keeps a deleted game profile's files in `backup/deleted/<name>/` (`DeleteOpts`; `Files` sends them to `backup/changed/` instead), lists them (`ListKept`) and puts one back (`LoadKept`). `view.go` is the folder as a save sees it: the older migration and the Desktop pin first, then the rewrite of a folder with layouts in its root into `devices/kb7/profiles/` (staged in `devices/kb7/.rewrite/`, finished by the next save when it stopped half way); `store.Load` gives that view without writing, for the window. `convert.go` converts a folder of an earlier version (see "Conversion" below); `IsOldFolder` says whether a folder is one, `WasConverted` whether it holds the copy a conversion makes |
 | `screen/internal/gui/` | The window: `commander.exe --window` shows the embedded page (`web/`) in a WebView2 control and relays its calls to Commander over the pipe; nothing outside the embedded files is loaded, new windows, dropped files and permission requests are refused, only messages from the embedded page are relayed, DevTools only in `dev` builds. The page has no top bar: the sidebar (`.side` in `web/index.html`) carries the helmet and the name at its top, the pages in the middle (`#nav`, the part that scrolls) and at its foot the status (`#dot`, `#status`) and under it `#foot`: GitHub's mark, which makes the `openProject` call (Commander opens `control.ProjectURL`), and Commander's version, with "update available" beside it while an update is on offer. `web/app.css` starts with the scale every rule takes its sizes from: `--t-title`, `--t-head`, `--t-name`, `--t-body` and `--t-note` for type, `--s1` to `--s5` for spacing, `--card-pad`, `--card-gap`, `--page`, `--r-card`, `--r-tile`, `--r-ctl`, and `--measure`, the widest a card of fields gets. A `.section` is the card, with its heading inside. The Settings page has tabs (General, Devices, Game profiles, Plugins, Logging and files) made with `tabBar`, the row the device pages use, and remembers the open one in `app.settingsTab`, in the page only; a tab without a card is left out. The open tab's panel puts its cards in rows (`.sgrid`, up to 1100 px wide): two cards with the class `half` that follow each other stand side by side (`.spair`), every other card takes the full width. Buttons have two ranks: `.btn`, the cut-corner button, for an action that commits, and `.bsmall` for one that helps; `.bsmall.danger` is the red text of an action that destroys. The KB7's Lighting tab (`web/lighting.js`) is built as stage and dock: the tools (`.ltools`: the situation, the view), the stage (`.lstage`: the picture and the strip with the brightness) and the dock (`.ldock`) of cards (`.lsec`), in both views: the advanced view (`web/lightadv.js`) puts its three cards (`.llist`, `.leffect`, `.ldetail`) in the places of the simple view's. Which situation, part, status light and layer the tab shows, and whether a layer is being added, is kept in the page only and is never sent to Commander. From a window of 1100 by 950 px the tab takes the rest of the page's height and the dock fills it; below that the page scrolls as a whole. The Buttons tab of the KB7 and the DisplayPad (`web/buttons.js`) is built the same way: the tools (`.btools`: the hint about moving, the device's line, the fold of the button settings), the stage (`.bstage`: the page choice, the grid, the selected button's preview and its actions) and the dock (`.bdock`) of cards (`.bcard`: `.bselcard`, `.bstepcard`, `.boptcard`, or `.bnone` with nothing selected). The KB7's stage stands beside its dock (`.bdev-tall`), the DisplayPad's above it (`.bdev-wide`). Which step is selected is kept in the page only. The G703's Buttons and Lighting tabs (`web/mouse.js`) are built the same way around a picture of the mouse from `web/mousepic.js`, which `index.html` loads before `mouse.js`: a line drawing in SVG (`.mpic`) on the stage (`.mpstage`), a summary per button or lamp beside it with a line to it, the cards in `.mpdock`. `mousepic.js` holds the drawing and, in `MODELS`, a table per model of where its buttons and lamps are; to add a mouse, add its key (the page's device id) to `MODELS` with its `buttons` and `lamps` in the order of the page's `BUTTON_NAMES` and `ZONE_NAMES` (`area` for a main button, `wheel`, `top`, `side` for a button on the left edge, `dot` for a lamp, `on` for a lamp that lights a button), each with the side its summary stands on. The table holds no names: every text stays in `mouse.js`. Which zone, button and situation is selected is kept in the page only. While the work dialog is up, any message of Commander's (an event, the answer to a call) restarts a wait of 20 s (`WORK_SILENT_MS`); when it ends the page makes the `alive` call, and when that is not answered within 5 s (`WORK_ALIVE_MS`) the dialog lets go of the window, and the line at the top of every page and the sidebar's status say that Commander isn't responding, naming the device of the work from the last `work` event. Both waits go by the clock, not by the timer, so a window that was hidden or throttled asks again rather than decides from a late timer. See `docs/design/window-redesign.md` |
 | `screen/internal/startenv/` | Records the five `WEBVIEW2_*` environment variables before the WebView2 binding's package init sets them, so the tray can put them back and the programs it starts from a KB7 button do not inherit them |
-| `screen/internal/icon/` | The helmet icon: the generator (`gen/`, `-version <tag>` in the release build), the ICO and the Windows resources: the DPI manifest and the version information (`version.go`) of `commander.exe`, `commander-devicetest.exe`, `commander-writetest.exe` and `kb7screen`. The committed `.syso` files carry the version `dev` (0.0.0.0); a test checks them. `helmet-256.png` is the reference render. `DrawBattery` draws the battery icon, pixel by pixel, at 16 to 32 px |
+| `screen/internal/icon/` | The helmet icon: the generator (`gen/`, `-version <tag>` in the release build), the ICO and the Windows resources: the DPI manifest and the version information (`version.go`) of `commander.exe`, `commander-devicetest.exe` and `kb7screen`. The committed `.syso` files carry the version `dev` (0.0.0.0); a test checks them. `helmet-256.png` is the reference render. `DrawBattery` draws the battery icon, pixel by pixel, at 16 to 32 px |
 | `screen/cmd/commander/` | Commander, the windowless tray program; design in `docs/design/commander-tray.md`. `portable.go` finds `config\` next to the exe; `setup.go` is the switch `--setup` the installer runs; `installed_windows.go` writes the new version to the apps list after an installed Commander updated itself; `service.go` is the run with administrator rights that switches one Windows service (`--service off\|on <name>`), and `service_windows.go` starts it |
 | `installer/` | The installer: `commander.iss` (Inno Setup 6, compiled by the release workflow), `before-install.txt` (its first page) and `portable-README.txt` (the `README.txt` of the portable zip). `screen/cmd/commander/installer_test.go` keeps their texts and the arguments of `--setup`; design in `docs/design/installer-portable.md` |
 | `docs/PROTOCOL.md` | Protocol knowledge base, with status tags |
@@ -141,10 +139,10 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   `01 00 06` and `01 01`, right after the user switched the Logitech
   LampArray Service off, and only while the mouse is in onboard mode and
   G HUB does not run; they give the lamps back to the mouse and write
-  nothing to its memory. The device test sends any
-  Logitech device only the reads of its own list (`screen/internal/devicetest/allow.go`,
+  nothing to its memory. The reads of the device test send any
+  Logitech device only the reads of their own list (`screen/internal/deviceread/allow.go`,
   the table of `docs/design/device-test.md`), a Razer keyboard or mouse
-  only the reads of `razerAllowlist` (`screen/internal/devicetest/razer.go`)
+  only the reads of `razerAllowlist` (`screen/internal/deviceread/razer.go`)
   that its row of `razer_products.go` lists, with OpenRazer's interface,
   transaction id and wait, a Stream Deck XL only the get feature reports
   of `streamDeckAllowlist` (`streamdeck.go`) that Windows lists for it, a
@@ -155,22 +153,10 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   clear, never Stream Deck report `03` or a set feature report to one,
   never the Kraken's start messages (`70`), duty writes (`72`), lighting
   read `20 03`, lighting or screen writes, or a feature report to one, and
-  no device path goes into its report. A change to `razer_products.go` comes from OpenRazer's
+  no device path goes into the report. A change to `razer_products.go` comes from OpenRazer's
   source, never from a guess; update the commit named at its top.
-  The write test (`screen/cmd/writetest`) writes only to a Stream Deck XL: the get feature reports of the
-  device test, the set feature reports `03 08 1e` (brightness 30),
-  `03 08 64` (brightness 100) and `03 02` (show logo), and output report
-  `02 07` with the two pictures it draws itself, to key 0 and key 31. The
-  list holds those reports byte for byte (`newAllowed` in `deck.go`), the
-  session checks every write against it before it is sent, and a test
-  fails on anything else: never the serial number (`06`), the sleep
-  duration (`03 0d`), a fill (`03 05`, `03 06`), a full-screen picture
-  (`02 08`), a background (`02 0d`, `03 13`), another key or another
-  picture. Nothing is sent while Elgato's Stream Deck software runs, and
-  every step waits for the tester's Enter. A command is added only from a
-  named public source, and only when the device does not keep its effect.
-  The lighting test (`screen/internal/lighttest`) writes only through its
-  gate: every report it may send is worked out from the device's file before
+  The steps of the device test (`screen/internal/devicetest`) write only
+  through its gate: every report it may send is worked out from the device's file before
   anything opens, filled with zeros to the length Windows lists, and compared
   byte for byte before it is sent. Nothing is sent to a device whose report
   ids Windows does not list or lists shorter (a device whose file says its
@@ -193,17 +179,24 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   BlackWidow V4, because OpenRazer says that keyboard doesn't like it. The old setting of a part of an ASRock board
   is sent back field by field, from the first answer the board gave before
   any color was sent; the gate takes that one packet and no other.
-  The Stream Deck XL gets the reads and the writes of the
-  write test and no others: each step waits for Enter, and a test that ends
+  The Stream Deck XL gets its five get feature reports, the set feature
+  reports `03 08 1e` (brightness 30), `03 08 64` (brightness 100) and `03 02`
+  (show logo), and output report `02 07` with the two pictures the test draws
+  itself, to key 0 and key 31, and nothing else: never the serial number
+  (`06`), the sleep duration (`03 0d`), a fill (`03 05`, `03 06`), a
+  full-screen picture (`02 08`), a background (`02 0d`, `03 13`), another key
+  or another picture. Each step waits for Enter, and a test that ends
   before the logo is back puts the brightness at 100 when it was left at 30
   and then shows the logo. The report has only the header of a picture's
-  reports. A command it doesn't take does not end the test, as it does in the
-  write test: the rule for every device holds, so it gets one more try, then
-  the next step, and after two steps in a row the logo.
+  reports. A command it doesn't take does not end the test: the rule for
+  every device holds, so it gets one more try, then the next step, and after
+  two steps in a row the logo. A command for the Stream Deck is added only
+  from a named public source, and only when the device does not keep its
+  effect.
   All reads come before the first color, for every chosen device, so a test
-  that stops halfway still has them in its report (`readFirst`). A device the
-  device test knows gets that test's reads, through its own lists and checks
-  (`devicetest.Requests`), so its rules above hold here as well. These reads
+  that stops halfway still has them in its report (`readFirst`). A device that
+  `internal/deviceread` knows gets those reads, through its own lists and
+  checks (`deviceread.Requests`), so the rules above hold. These reads
   don't wait for the maker's program to be closed, also not for a device with
   a color test, and none starts once the report can't be saved. Another
   device with a color test gets the reads of its own file then, through the
@@ -214,7 +207,7 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   the pump of a Kraken (`1e71:300c`, `1e71:3012`) on the same computer. From
   the moment CAM is closed until the tester is asked to start it again, that
   Kraken gets the pump read `74 01` every 5 seconds and nothing else. A
-  Kraken the tester chose gets the reads of the device test before that, so
+  Kraken the tester chose gets the reads of `internal/deviceread` before that, so
   none follows an alarm. The devices with the fewest steps go first, and
   those that share a maker's program to look after stay together. Only CAM
   itself pauses that read: next to a general lighting program no color is
@@ -470,7 +463,7 @@ CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build ./cmd/kb7screen # Windows build
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags=-H=windowsgui ./cmd/commander # Commander, no console
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build ./cmd/g703              # the G703 tool (not released)
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o commander-devicetest.exe ./cmd/devicetest # the device test
-CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o commander-writetest.exe ./cmd/writetest # the write test
+go run ./cmd/devicetest -dry                # every step and packet of the device test, opens no device
 go run internal/icon/gen/main.go            # regenerate the icon and the resources: commander.ico and the rsrc_windows_amd64.syso files
 go run internal/icon/gen/main.go -version v0.2.0  # the same with a version, as the release build does (do not commit)
 ```
@@ -494,7 +487,7 @@ signing can slot in between them later:
 
 1. **build** (Ubuntu): tests, writes the tag into the version information,
    builds the executables with the version stamped in
-   (`-X main.version=<tag>`), the device test and the write test included.
+   (`-X main.version=<tag>`), the device test included.
 2. **package** (Windows): installs Inno Setup 6.7.4 from a pinned URL,
    checked against the SHA-256 in the workflow (never the runner image's
    copy), compiles `Commander-Setup-<version>.exe` and builds
@@ -507,10 +500,10 @@ signing can slot in between them later:
    when the repository secret `VIRUSTOTAL` (a VirusTotal API key) is set,
    writes the notes and publishes the GitHub release.
 
-A release has exactly eight files: `Commander-Setup-<version>.exe`,
+A release has exactly seven files: `Commander-Setup-<version>.exe`,
 `Commander-Portable-<version>.zip`, `commander-windows-amd64.exe`,
-`commander-devicetest.exe`, `commander-writetest.exe`, `kb7screen-cli.zip`,
-`LICENSES.zip` and `SHA256SUMS.txt`. `SHA256SUMS.txt` lists the first six.
+`commander-devicetest.exe`, `kb7screen-cli.zip`, `LICENSES.zip` and
+`SHA256SUMS.txt`. `SHA256SUMS.txt` lists the first five.
 The Setup and the portable zip carry the license texts themselves, loose,
 next to the program.
 

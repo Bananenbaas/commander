@@ -63,8 +63,6 @@ downloads and links to their VirusTotal scans, folded away under its notes.
   `config` folder next to it.
 - `commander-devicetest.exe`: the device test, to help add a device (see
   [The device test](#the-device-test)).
-- `commander-writetest.exe`: the guided write test, for an Elgato Stream
-  Deck XL (see [The write test](#the-write-test)).
 - `commander-windows-amd64.exe`: Commander as a bare exe, as before. Already
   running Commander: it updates itself.
 - `kb7screen-cli.zip`: the command line for the KB7, for Windows
@@ -112,9 +110,10 @@ keyboard, and that is still being tested during play.
 ## The device test
 
 Commander supports what could be measured. To help add your device, run
-`commander-devicetest.exe`: it lists the connected devices, you pick one, and
-it reads what the device says about itself. **It only reads; nothing is
-written to any device.**
+`commander-devicetest.exe`. It lists the connected devices, and you choose
+which ones to test.
+
+First it reads what each device says about itself:
 
 - A Logitech mouse gets a fixed list of HID++ reads (name, features, DPI,
   report rate, battery, onboard memory, lighting).
@@ -133,32 +132,33 @@ written to any device.**
 - Any other device gets nothing sent; the report holds what Windows already
   knows about it, which is the first step for a new device.
 
-No serial numbers go into the report. It is shown and saved next to the
-program; at the end the test offers to open a new GitHub issue where you
-attach it. Nothing is sent anywhere by the program itself.
+Then it changes the colors of the devices it has steps for, one part at a
+time, and asks what you see:
 
-## The write test
+- the lighting controller of a Gigabyte X570 AORUS MASTER, and of newer
+  Gigabyte motherboards
+- the lighting controller of ASRock motherboards
+- the NZXT RGB Controller and the NZXT RGB & Fan Controller
+- the Lian Li UNI FAN SL controller
+- the Razer Basilisk V3 and the Razer BlackWidow V4
 
-The device test shows that a device responds; it does not show that
-Commander can change anything on it. `commander-writetest.exe` is the next
-step for a device that is not ours, today only the Elgato Stream Deck XL:
-six steps, each after your Enter, and after each a question about what you
-see.
+On an Elgato Stream Deck XL it tries six small steps instead: it waits for a
+key press, changes the brightness, puts a picture on two of the keys and
+shows the logo again.
 
-- It listens for one key press, sets the brightness to 30 % and to 100 %,
-  puts one picture on the top-left key and one on the bottom-right key, and
-  shows the logo again. Type `stop` at any step and it shows the logo and
-  ends.
-- It sends only these commands, a fixed list from
-  [Elgato's HID documentation](https://docs.elgato.com/streamdeck/hid/general),
-  and nothing that the Stream Deck keeps: when the Stream Deck software
-  starts again, everything is as before.
-- The Stream Deck software must be closed; the test does not go on while
-  it runs.
+- **It never sends a command that saves colors on a device, or one that
+  changes a fan or a pump.** After each device it tells you how to get your
+  own lighting back.
+- The maker's software must be closed while the colors change. The test tells
+  you which program to close.
+- Type `stop` at any time to end the test. You still get a report.
 
-It reads no serial number. The steps, what was sent and your answers are
-saved next to the program, and the test offers to open a new GitHub issue
-where you attach that file.
+The report is saved next to the program, without serial numbers. At the end
+the test offers to open a new GitHub issue where you attach it. The program
+itself sends nothing anywhere.
+
+To see every step and every packet without touching a device, run
+`commander-devicetest.exe -dry` in a terminal.
 
 ## Where it is going
 
