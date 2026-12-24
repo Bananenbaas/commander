@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Command kb7screen puts your own buttons on the touchscreen of the Turtle
-// Beach Command Series KB7 and carries out their actions on this computer.
 package main
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	_ "image/jpeg" // background images
+	_ "image/jpeg"
 	_ "image/png"
 	"io"
 	"os"
@@ -34,15 +32,12 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
-// version is set at release builds with -ldflags "-X main.version=...".
 var version = "dev"
 
 func main() {
 	os.Exit(realMain(os.Args[1:], os.Stdout, os.Stderr))
 }
 
-// realMain runs the command line and returns the exit code: 0 on success, 1
-// on an error.
 func realMain(args []string, stdout, stderr io.Writer) int {
 	c, err := parseArgs(args)
 	if errors.Is(err, errHelp) {
@@ -187,11 +182,8 @@ func doPreview(c command, stdout io.Writer) error {
 	return writePreviews(cfg, out, stdout)
 }
 
-// errRunHoldsKeyboard is reported by apply and restore while run is active.
 var errRunHoldsKeyboard = errors.New("Commander or kb7screen run is running; stop it first (its lighting stream and the picture uploads share the KB7's interface 1)")
 
-// refuseWhileRun returns an error when a run loop of this user, or run for
-// dir, holds the keyboard.
 func refuseWhileRun(dir string) error {
 	held, err := runlock.UserHeld()
 	if err != nil {
@@ -210,19 +202,12 @@ func refuseWhileRun(dir string) error {
 	return nil
 }
 
-// The errors reported by a plain apply while the folder is at rest: with the
-// defaults restored, with the keyboard kept as it is, and after a factory
-// reset.
 var (
 	errAtRest        = errors.New("the KB7 is on its default settings and Commander is not using it; kb7screen apply <config> --full restores your Commander settings")
 	errAtRestAsIs    = errors.New("Commander is not using the KB7; kb7screen apply <config> --full restores your Commander settings")
 	errAtRestFactory = errors.New("the KB7 is on factory settings and Commander is not using it; kb7screen apply <config> --full restores your Commander settings")
 )
 
-// refuseAtRest refuses a plain apply while the folder is at rest, and
-// reports whether it is. A rest marker that cannot be read refuses every
-// apply: the folder may be at rest, and --full would end a rest it cannot
-// see.
 func refuseAtRest(dir string, full bool) (rest bool, err error) {
 	kind, err := defaults.RestKind(dir)
 	if err != nil {
@@ -240,12 +225,6 @@ func refuseAtRest(dir string, full bool) (rest bool, err error) {
 	return rest, errAtRest
 }
 
-// applied closes an apply of dir whose outcome is err; rest says that the
-// folder was at rest when it began, which only apply --full gets past. The
-// rest ends only now that the apply worked, and it is said so: an apply that
-// failed leaves the folder at rest, and its error says that too. An apply
-// that worked put the layout on the keyboard, which also ends the notice of
-// a changed keyboard.
 func applied(stdout io.Writer, dir string, rest bool, err error) error {
 	if err != nil {
 		if rest {
@@ -271,7 +250,6 @@ func doApply(c command, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	// At rest only apply --full writes: the rest never ends by accident.
 	rest, err := refuseAtRest(cfg.Dir, c.full)
 	if err != nil {
 		return err
@@ -285,9 +263,6 @@ func doApply(c command, stdout io.Writer) error {
 	return applied(stdout, cfg.Dir, rest, applyLayouts(c, cfg, stdout))
 }
 
-// applyLayouts is the work of apply once nothing refuses it: it saves the
-// defaults of a keyboard never written to, applies every layout of cfg and
-// saves the ledger.
 func applyLayouts(c command, cfg *layout.Config, stdout io.Writer) error {
 	l, save, err := access.LoadLedger(cfg.Dir)
 	if err != nil {
@@ -301,8 +276,6 @@ func applyLayouts(c command, cfg *layout.Config, stdout io.Writer) error {
 	}
 	defer kb.Close()
 
-	// The defaults are saved before the first write to a keyboard this folder
-	// never wrote to; when that fails, nothing is written.
 	saved, err := access.SaveDefaults(kb, l, cfg.Dir, version)
 	if err != nil {
 		return err
@@ -314,10 +287,6 @@ func applyLayouts(c command, cfg *layout.Config, stdout io.Writer) error {
 	return finish(stdout, rep, err, save, errApplyStopped)
 }
 
-// withProgressLines returns a context whose progress reports are printed to
-// w as they come, each on a line of its own: the lines Commander's window
-// shows (control.ProgressText). A report that says what the line before it
-// said prints nothing.
 func withProgressLines(ctx context.Context, w io.Writer) context.Context {
 	last := ""
 	return apply.WithProgress(ctx, func(p apply.Progress) {
@@ -328,8 +297,6 @@ func withProgressLines(ctx context.Context, w io.Writer) context.Context {
 	})
 }
 
-// doBackground uploads an image as the screen background. c.config holds
-// the image's path.
 func doBackground(c command, stdout io.Writer) error {
 	if err := access.RefuseWhileSwarm("background"); err != nil {
 		return err
@@ -360,17 +327,11 @@ func doBackground(c command, stdout io.Writer) error {
 	return uploadBackground(ctx, stdout, func() error { return kb.UploadBackground(full, thumb) })
 }
 
-// The errors reported when background was stopped.
 var (
 	errBackgroundNotStarted = errors.New("stopped before the background upload started; nothing was sent")
 	errBackgroundStopped    = errors.New("stopped once the background upload was done; the new background is on the KB7")
 )
 
-// uploadBackground runs upload, which must never be cut short: an upload
-// left open stops the keyboard working as a keyboard until it is replugged.
-// ctx is canceled by Ctrl+C or a terminate request, which stopOnSignal keeps
-// from ending the program. A stop asked before the upload sends nothing; a
-// stop asked during it is reported once the upload is done.
 func uploadBackground(ctx context.Context, stdout io.Writer, upload func() error) error {
 	if ctx.Err() != nil {
 		return errBackgroundNotStarted
@@ -386,7 +347,6 @@ func uploadBackground(ctx context.Context, stdout io.Writer, upload func() error
 	return nil
 }
 
-// doClearLaunchers empties the launcher buttons Swarm II left on a profile.
 func doClearLaunchers(c command, stdout io.Writer) error {
 	if err := access.RefuseWhileSwarm("clear-launchers"); err != nil {
 		return err
@@ -456,9 +416,6 @@ func doRestore(c command, stdout io.Writer) error {
 	return finish(stdout, rep, err, save, errRestoreStopped)
 }
 
-// doDefaults restores the defaults of the folder on the keyboard and puts
-// the folder to rest. It does not need the layouts to load: the defaults
-// are the keyboard's, not the layout's.
 func doDefaults(c command, stdout io.Writer) error {
 	dir, err := filepath.Abs(c.config)
 	if err != nil {
@@ -490,12 +447,6 @@ func doDefaults(c command, stdout io.Writer) error {
 	return defaultsEnded(stdout, dir, rep, finish(stdout, rep, err, save, errDefaultsStopped))
 }
 
-// defaultsEnded closes restoring the defaults of dir, whose outcome is err.
-// When it worked the folder goes to rest on the defaults, the notice of a
-// changed keyboard ends and it is said so. When it failed or was stopped
-// after the first table was sent, the keyboard may hold part of the defaults
-// and kb7screen has no rest to fall back on: the changed marker is set to
-// unfinished, so that Commander asks the user what to do with it.
 func defaultsEnded(stdout io.Writer, dir string, rep apply.Report, err error) error {
 	if err != nil {
 		if rep.Began {
@@ -515,8 +466,6 @@ func defaultsEnded(stdout io.Writer, dir string, rep apply.Report, err error) er
 	return nil
 }
 
-// defaultsDone says that the keyboard is on its defaults, with the kind of
-// the defaults in dir when that can be read, and how the rest ends.
 func defaultsDone(stdout io.Writer, dir string) {
 	kind := ""
 	if info, err := defaults.ReadInfo(dir); err == nil {
@@ -531,17 +480,10 @@ func defaultsDone(stdout io.Writer, dir string) {
 	fmt.Fprintln(stdout, leftAlone)
 }
 
-// leftAlone says how the rest that kb7screen defaults and kb7screen
-// factory-reset begin is ended.
 const leftAlone = "Commander and kb7screen run do not use the KB7 until kb7screen apply <config> --full."
 
-// errResetNeedsYes refuses a factory reset that was not confirmed.
 var errResetNeedsYes = errors.New("this erases everything stored on the KB7 and cannot be undone; add --yes to do it")
 
-// doFactoryReset sends the keyboard's own factory reset and puts the folder
-// to rest. It is the one command that erases what kb7screen did not write,
-// so it does nothing without --yes: it then says what it would do. It does
-// not need the layouts to load.
 func doFactoryReset(c command, stdout io.Writer) error {
 	dir, err := filepath.Abs(c.config)
 	if err != nil {
@@ -579,12 +521,6 @@ func doFactoryReset(c command, stdout io.Writer) error {
 	return factoryResetEnded(stdout, dir, rep, finish(stdout, rep, err, save, errRestoreStopped))
 }
 
-// factoryResetEnded closes a factory reset for dir, whose outcome is err.
-// When it worked the folder goes to rest on factory settings, the notice of
-// a changed keyboard ends and it is said so. When it failed after the reset
-// was sent, what the keyboard holds is not known: the changed marker is set
-// to unfinished, so that Commander asks the user what to do with it. When
-// it failed before that, nothing was sent and nothing changes.
 func factoryResetEnded(stdout io.Writer, dir string, rep apply.Report, err error) error {
 	if err != nil {
 		if rep.Began {
@@ -605,26 +541,16 @@ func factoryResetEnded(stdout io.Writer, dir string, rep apply.Report, err error
 	return nil
 }
 
-// The errors reported when apply, restore or defaults was stopped and the
-// ledger was saved.
 var (
 	errApplyStopped    = access.ErrApplyStopped
 	errRestoreStopped  = errors.New("stopped before anything was changed; the ledger is saved")
 	errDefaultsStopped = errors.New("stopped between two profiles; run kb7screen defaults again to finish")
 )
 
-// stopOnSignal returns a context that Ctrl+C or a request to terminate
-// cancels; on Windows, closing the console window is such a request. Until
-// stop is called these signals no longer end the program, so apply, restore,
-// defaults, factory-reset and background can stop where nothing is left half
-// done.
 func stopOnSignal() (context.Context, context.CancelFunc) {
 	return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 }
 
-// finish saves the ledger once more, whether or not the work failed, prints
-// the report and returns the error to report: the work's, the save's, or both.
-// Work stopped by a signal is reported as stopped once the ledger is saved.
 func finish(stdout io.Writer, rep apply.Report, workErr error, save func() error, stopped error) error {
 	err := access.SaveAfter(workErr, save, stopped)
 	printReport(stdout, rep)
@@ -664,9 +590,6 @@ func printReport(w io.Writer, rep apply.Report) {
 	}
 }
 
-// doRun runs the loop for the config folder until Ctrl+C or a stop request.
-// A configuration that cannot be loaded, or a loop that ends with an error,
-// ends it with that error.
 func doRun(c command, stderr io.Writer) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -676,8 +599,6 @@ func doRun(c command, stderr io.Writer) error {
 	var mu sync.Mutex
 	var failed string
 	s, err := supervisor.New(c.config, supervisor.Options{
-		// An empty folder fails here as in apply; only Commander starts
-		// without layout files.
 		Load: layout.LoadLayouts,
 		Logf: func(format string, args ...any) {
 			fmt.Fprintf(stderr, "%s %s\n", time.Now().Format("15:04:05"), fmt.Sprintf(format, args...))
@@ -710,7 +631,6 @@ func doRun(c command, stderr io.Writer) error {
 	return nil
 }
 
-// doRequest asks the loop running for the config folder to stop or reload.
 func doRequest(c command, stdout io.Writer) error {
 	dir, err := filepath.Abs(c.config)
 	if err != nil {
@@ -735,8 +655,6 @@ func doRequest(c command, stdout io.Writer) error {
 	return nil
 }
 
-// doKeytest prints the keys pressed on the KB7 for the given time. Nothing is
-// saved.
 func doKeytest(c command, stdout io.Writer) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

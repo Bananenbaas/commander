@@ -22,7 +22,6 @@ import (
 
 var takenAt = time.Date(2026, 11, 29, 18, 30, 0, 0, time.UTC)
 
-// allReads is every call of one read of the defaults, in order.
 const allReads = "read16, " +
 	"read29 0, read25 0, read11 0, " +
 	"read29 1, read25 1, read11 1, " +
@@ -30,7 +29,6 @@ const allReads = "read16, " +
 	"read29 3, read25 3, read11 3, " +
 	"read29 4, read25 4, read11 4"
 
-// holds makes the fake hold the tables of s.
 func holds(f *fakeKB, s *defaults.Snapshot) {
 	f.b16 = s.Names
 	for p := range defaults.Profiles {
@@ -38,8 +36,6 @@ func holds(f *fakeKB, s *defaults.Snapshot) {
 	}
 }
 
-// held is what the fake holds, read without a recorded call. Tables the fake
-// makes on their first read are made here.
 func held(t *testing.T, f *fakeKB) *defaults.Snapshot {
 	t.Helper()
 	if f.b16 == nil {
@@ -55,7 +51,6 @@ func held(t *testing.T, f *fakeKB) *defaults.Snapshot {
 	return s
 }
 
-// sameTables compares two snapshots table by table, by their bytes.
 func sameTables(t *testing.T, what string, got, want *defaults.Snapshot) {
 	t.Helper()
 	if got == nil || want == nil {
@@ -83,7 +78,6 @@ func TestReadDefaultsReadsEverythingOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// No notification, no switch and no write: only the sixteen reads.
 	checkAllCalls(t, f, 0, allReads)
 	if err := s.Check(); err != nil {
 		t.Error(err)
@@ -119,7 +113,6 @@ func TestEnsureDefaultsTakesOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	sameTables(t, "the saved snapshot", s, held(t, f))
-	// The fake's tables are not the factory ones.
 	if got.Kind != defaults.KindFound || got.Version != "1.2.3" || !got.Taken.Equal(takenAt) {
 		t.Errorf("info = %+v", got)
 	}
@@ -165,9 +158,6 @@ func TestEnsureDefaultsLeavesAManagedKeyboardAlone(t *testing.T) {
 	}
 }
 
-// written returns ledgers without a position that still record something
-// kb7screen wrote: a picture in a free slot, and an original of a position
-// that was given back.
 func written(t *testing.T) map[string]*ledger.Ledger {
 	t.Helper()
 	picture := &ledger.Ledger{}
@@ -185,9 +175,6 @@ func written(t *testing.T) map[string]*ledger.Ledger {
 	return map[string]*ledger.Ledger{"a known picture": picture, "an original": original}
 }
 
-// No position is not enough: after a restore of every profile, or once every
-// button was removed, the names and the stored lighting on the keyboard are
-// still kb7screen's, and must not become the defaults.
 func TestEnsureDefaultsNeedsAnUntouchedLedger(t *testing.T) {
 	for name, l := range written(t) {
 		t.Run(name, func(t *testing.T) {
@@ -205,8 +192,6 @@ func TestEnsureDefaultsNeedsAnUntouchedLedger(t *testing.T) {
 	}
 }
 
-// Such a folder goes back to the builtin factory defaults: nothing is taken
-// from the keyboard.
 func TestRestoreDefaultsWithoutPositionsButWrittenTo(t *testing.T) {
 	for name, l := range written(t) {
 		t.Run(name, func(t *testing.T) {
@@ -244,14 +229,6 @@ func TestEnsureDefaultsIsAllOrNothing(t *testing.T) {
 	}
 }
 
-// defaultsWrites is every call of a whole WriteDefaults with a save function
-// on a keyboard whose button and type tables are not those of the defaults:
-// the button and type tables of every profile, then the stored lighting of
-// every profile, then the names, each table read before it is written and
-// every switch followed by a read. first is the switch to profile 0, or
-// empty when the keyboard is known to be on it. With same, the keyboard
-// already holds the lighting tables and the names of the defaults: they are
-// read and not written.
 func defaultsWrites(first string, same bool) string {
 	calls := []string{"notify"}
 	for p := range defaults.Profiles {
@@ -278,20 +255,14 @@ func defaultsWrites(first string, same bool) string {
 	return strings.Join(append(calls, "switch 0", "read29 0"), ", ")
 }
 
-// defaultsReads is every call of a WriteDefaults that finds the keyboard
-// holding the defaults already: reads, and nothing else after the
-// notifications.
 const defaultsReads = "notify, " +
 	"read29 0, read25 0, read29 1, read25 1, read29 2, read25 2, read29 3, read25 3, read29 4, read25 4, " +
 	"read11 0, read11 1, read11 2, read11 3, read11 4, read16"
 
-// noButtons is a keyboard that takes no button table.
 type noButtons struct{ *fakeKB }
 
 func (noButtons) WriteButtons(*proto.Table29) error { return errors.New("no answer") }
 
-// fakeHolds checks that the fake holds the tables of s. The fake takes only
-// the types of a 0x25 table over, so that table is compared by its types.
 func fakeHolds(t *testing.T, f *fakeKB, s *defaults.Snapshot) {
 	t.Helper()
 	if f.b16 == nil || !bytes.Equal(f.b16.Bytes(), s.Names.Bytes()) {
@@ -312,8 +283,6 @@ func fakeHolds(t *testing.T, f *fakeKB, s *defaults.Snapshot) {
 	}
 }
 
-// seeded is a ledger with a position on profile 0 and one on profile 2, each
-// with a picture in its slot.
 func seeded(t *testing.T) *ledger.Ledger {
 	t.Helper()
 	l := &ledger.Ledger{}
@@ -326,8 +295,6 @@ func seeded(t *testing.T) *ledger.Ledger {
 	return l
 }
 
-// threeButtons is a configuration with a button on profile 0 and two on
-// profile 2.
 func threeButtons() (*layout.Config, []ledger.Owner) {
 	cfg := cfgOf(
 		prof(0, "desktop.toml", "", btn(3, "Zero")),
@@ -357,13 +324,9 @@ func TestWriteDefaultsOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The names are the defaults' now: no profile's name is kb7screen's.
 	if len(l.Named()) != 0 {
 		t.Errorf("named = %v after the defaults were written", l.Named())
 	}
-	// The tables of every profile first, then the stored lighting in a pass
-	// of its own, and the names last. Each table is read before it is
-	// written, and a read follows every switch.
 	checkAllCalls(t, f, 0, "notify, "+
 		"read29 0, read25 0, fresh 0, read29 0, write29 0, write25 0, redraw 0, save, "+
 		"read29 1, read25 1, switch 1, read29 1, write29 1, write25 1, redraw 1, save, "+
@@ -376,7 +339,6 @@ func TestWriteDefaultsOrder(t *testing.T) {
 		"read11 3, switch 3, read29 3, write11 3, "+
 		"read11 4, switch 4, read29 4, write11 4, "+
 		"read16, write16, switch 0, read29 0")
-	// The other tests take this order from defaultsWrites.
 	checkAllCalls(t, f, 0, defaultsWrites("fresh 0", false))
 	fakeHolds(t, f, s)
 	if fmt.Sprint(rep.Written) != "[0 1 2 3 4]" || len(rep.Kept) != 0 || !rep.Began {
@@ -386,7 +348,6 @@ func TestWriteDefaultsOrder(t *testing.T) {
 		t.Errorf("On = %d, active = %d, want both 0", rep.On, f.active)
 	}
 	sameOwners(t, "Restored", rep.Restored, []ledger.Owner{own(0, 3), own(2, 4)})
-	// No report but the tables, the switches and the notifications.
 	for _, c := range f.calls {
 		if strings.HasPrefix(c, "upload") || strings.HasPrefix(c, "type ") {
 			t.Errorf("unexpected call %q", c)
@@ -394,9 +355,6 @@ func TestWriteDefaultsOrder(t *testing.T) {
 	}
 }
 
-// A keyboard that holds the defaults already gets no write and no switch:
-// every table is read, and that is all. Its profiles are still no longer
-// kb7screen's.
 func TestWriteDefaultsLeavesMatchingProfilesAlone(t *testing.T) {
 	t.Run("every table matches", func(t *testing.T) {
 		f := newFake(t)
@@ -430,7 +388,6 @@ func TestWriteDefaultsLeavesMatchingProfilesAlone(t *testing.T) {
 		if n := strings.Count(f.since(0), "save"); n != defaults.Profiles {
 			t.Errorf("%d saves, want %d: %s", n, defaults.Profiles, f.since(0))
 		}
-		// The keyboard stays on the profile it was on.
 		if f.switches(0) != 0 || rep.On != 3 {
 			t.Errorf("%d switches, On = %d, want none and 3", f.switches(0), rep.On)
 		}
@@ -460,8 +417,6 @@ func TestWriteDefaultsLeavesMatchingProfilesAlone(t *testing.T) {
 	})
 }
 
-// tailNames is the names table of s with a byte changed after the NUL of the
-// first name: other bytes, the same five names.
 func tailNames(t *testing.T, s *defaults.Snapshot) *proto.Table16 {
 	t.Helper()
 	b := append([]byte(nil), s.Names.Bytes()...)
@@ -489,7 +444,6 @@ func TestWriteDefaultsSkipsLightingAndNamesThatAlreadyMatch(t *testing.T) {
 		for p := range defaults.Profiles {
 			f.b11[byte(p)] = s.Lights[p]
 		}
-		// The names count, not the bytes after them.
 		f.b16 = tailNames(t, s)
 		rep, err := WriteDefaults(context.Background(), f, s, seeded(t), f.save, NoProfile)
 		if err != nil {
@@ -538,10 +492,6 @@ func TestWriteDefaultsSkipsLightingAndNamesThatAlreadyMatch(t *testing.T) {
 	})
 }
 
-// The keyboard was seen going deaf for 5 s after the first table it takes
-// directly after one of its own events: the redraw request that follows 0x0e
-// or a type table, or the confirmation of a switch. The fake refuses such a
-// write; a table read between them is what a whole WriteDefaults always has.
 func TestWriteDefaultsNeverWritesATableRightAfterAKeyboardEvent(t *testing.T) {
 	isEvent := func(c string) bool {
 		return c == "notify" || strings.HasPrefix(c, "redraw") || strings.HasPrefix(c, "switch") || strings.HasPrefix(c, "fresh")
@@ -571,13 +521,11 @@ func TestWriteDefaultsNeverWritesATableRightAfterAKeyboardEvent(t *testing.T) {
 			t.Errorf("%d table writes, want %d", writes, 3*defaults.Profiles+1)
 		}
 	})
-	// Every event before every table, driven on the fake itself: profile 1
-	// is active, and the event leaves it so.
 	s := defaults.Factory()
 	events := map[string]func(f *fakeKB) error{
 		"the notifications": func(f *fakeKB) error { return f.EnableNotifications() },
 		"a redraw request": func(f *fakeKB) error {
-			f.WaitRedraw(redrawTimeout) // no type table waits: the wait itself is the event
+			f.WaitRedraw(redrawTimeout)
 			return nil
 		},
 		"a switch":                   func(f *fakeKB) error { f.active = 0; return f.SwitchProfile(1) },
@@ -600,7 +548,6 @@ func TestWriteDefaultsNeverWritesATableRightAfterAKeyboardEvent(t *testing.T) {
 				if err := write(f); err == nil || !strings.Contains(err.Error(), "directly after a keyboard event") {
 					t.Fatalf("err = %v, want the fake to refuse the write", err)
 				}
-				// A table read between them is enough.
 				if _, err := f.ReadButtons(1); err != nil {
 					t.Fatal(err)
 				}
@@ -612,8 +559,6 @@ func TestWriteDefaultsNeverWritesATableRightAfterAKeyboardEvent(t *testing.T) {
 	}
 }
 
-// A failure in the second pass names the stored lighting. The first pass is
-// done by then: every profile is written and released.
 func TestWriteDefaultsLightingFailureKeepsTheFirstPass(t *testing.T) {
 	f := newFake(t)
 	l := seeded(t)
@@ -646,7 +591,6 @@ func TestWriteDefaultsFromAKnownProfile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The first profile gets no switch at all in the first pass.
 	checkAllCalls(t, f, 0, defaultsWrites("", false))
 	if rep.On != 0 || f.active != 0 {
 		t.Errorf("On = %d, active = %d, want both 0", rep.On, f.active)
@@ -665,8 +609,6 @@ func TestWriteDefaultsLedger(t *testing.T) {
 	sameOwners(t, "Restored", rep.Restored, owners)
 	noOriginals(t, l, owners)
 
-	// The pictures are still in their slots: the next apply sends none, and
-	// writes the tables again.
 	n := len(f.calls)
 	rep = mustApply(t, f, cfg, l, false)
 	sameOwners(t, "Skipped", rep.Skipped, owners)
@@ -681,8 +623,6 @@ func TestWriteDefaultsLedger(t *testing.T) {
 	shows(t, f, 2, 5, "Three")
 }
 
-// stoppedAtProfile2 runs WriteDefaults on a keyboard that does not redraw
-// after the type table of profile 2.
 func stoppedAtProfile2(t *testing.T) (*fakeKB, *ledger.Ledger, Report, error) {
 	t.Helper()
 	f := newFake(t)
@@ -701,9 +641,6 @@ func TestWriteDefaultsStopsWithItsProfile(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "profile 2") {
 		t.Fatalf("err = %v, want one naming profile 2", err)
 	}
-	// Nothing follows the redraw that did not come: no lighting table, no
-	// names and, above all, no switch, which could move the type table
-	// elsewhere.
 	if last := f.calls[len(f.calls)-1]; last != "redraw 2" {
 		t.Errorf("last call %q, want redraw 2; calls: %s", last, f.since(0))
 	}
@@ -735,7 +672,6 @@ func TestWriteDefaultsCanBeRunAgain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// It is written whole again, from profile 0.
 	checkAllCalls(t, f, n, defaultsWrites("fresh 0", false))
 	fakeHolds(t, f, s)
 	if fmt.Sprint(rep.Written) != "[0 1 2 3 4]" || l.Positions() != 0 {
@@ -749,7 +685,6 @@ func TestWriteDefaultsStopsBetweenProfiles(t *testing.T) {
 	ctx := cancelAt(f, "write29 1")
 	rep, err := WriteDefaults(ctx, f, defaults.Factory(), l, f.save, NoProfile)
 	wantStopped(t, err)
-	// Profile 1 is still written whole; no profile is left half written.
 	checkAllCalls(t, f, 0, "notify, "+
 		"read29 0, read25 0, fresh 0, read29 0, write29 0, write25 0, redraw 0, save, "+
 		"read29 1, read25 1, switch 1, read29 1, write29 1, write25 1, redraw 1, save")
@@ -759,8 +694,6 @@ func TestWriteDefaultsStopsBetweenProfiles(t *testing.T) {
 	sameOwners(t, "Owners(2)", l.Owners(2), []ledger.Owner{own(2, 4)})
 }
 
-// The second pass and the names stop the same way: between two profiles, and
-// before the names, never between a switch and its table.
 func TestWriteDefaultsStopsInTheSecondPass(t *testing.T) {
 	firstPass := strings.TrimSuffix(defaultsWrites("fresh 0", true), "read11 0, read11 1, read11 2, read11 3, read11 4, read16, switch 0, read29 0")
 	for _, tc := range []struct{ at, rest string }{
@@ -804,8 +737,6 @@ func TestWriteDefaultsRefusesADamagedSnapshot(t *testing.T) {
 	}
 }
 
-// Began tells a caller whether the keyboard may hold part of the defaults:
-// it is set from the first table sent, also when that write failed.
 func TestWriteDefaultsSaysWhetherItBegan(t *testing.T) {
 	t.Run("the first write fails", func(t *testing.T) {
 		f := newFake(t)
@@ -861,8 +792,6 @@ func TestWriteDefaultsNamesFailure(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "profile names") {
 		t.Errorf("err = %v, want one naming the profile names", err)
 	}
-	// The names come last: everything before them is done, and nothing
-	// follows, not the switch to profile 0 either.
 	checkAllCalls(t, f, 0, strings.TrimSuffix(defaultsWrites("fresh 0", false), ", switch 0, read29 0"))
 	if fmt.Sprint(rep.Written) != "[0 1 2 3 4]" || l.Positions() != 0 || rep.On != 4 {
 		t.Errorf("Written = %v, %d positions left, On = %d, want every profile, none and 4", rep.Written, l.Positions(), rep.On)
@@ -905,9 +834,6 @@ func TestRestoreDefaultsBuiltin(t *testing.T) {
 		t.Errorf("%d positions left", l.Positions())
 	}
 
-	// A second time the defaults come from disk, still as builtin ones. The
-	// keyboard holds their stored lighting and names by now, so those are
-	// read and not written again.
 	n := len(f.calls)
 	rep, err = RestoreDefaults(context.Background(), f, l, f.save, dir, defaults.Info{Taken: takenAt.Add(time.Hour), Version: "2"}, false, rep.On)
 	if err != nil {
@@ -964,7 +890,6 @@ func TestRestoreDefaultsOnAnUntouchedKeyboard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The sixteen reads of the snapshot and nothing else: no write.
 	checkAllCalls(t, f, 0, allReads)
 	s, info, err := defaults.Load(dir)
 	if err != nil {
@@ -997,7 +922,6 @@ func TestRestoreDefaultsRefusesADamagedSnapshot(t *testing.T) {
 		t.Errorf("err = %v, want one naming p1-lights.bin", err)
 	}
 	checkAllCalls(t, f, 0, "")
-	// The slots are not forgotten for a write that did not happen.
 	if _, up, err := l.Assign(own(0, 3), "h0"); err != nil || up {
 		t.Errorf("Assign: upload %v, %v; the ledger was changed", up, err)
 	}
@@ -1005,7 +929,6 @@ func TestRestoreDefaultsRefusesADamagedSnapshot(t *testing.T) {
 
 func TestKeepAsIs(t *testing.T) {
 	info := defaults.Info{Taken: takenAt, Version: "1.2.3"}
-	// applied is a keyboard with the three buttons applied to it.
 	applied := func(t *testing.T) (*fakeKB, *ledger.Ledger, *layout.Config, []ledger.Owner) {
 		f := newFake(t)
 		l := &ledger.Ledger{}
@@ -1013,7 +936,6 @@ func TestKeepAsIs(t *testing.T) {
 		mustApply(t, f, cfg, l, false)
 		return f, l, cfg, owners
 	}
-	// rests checks the ledger of a keyboard that is kept as it is.
 	rests := func(t *testing.T, f *fakeKB, l *ledger.Ledger, cfg *layout.Config, owners []ledger.Owner) {
 		t.Helper()
 		noOriginals(t, l, owners)
@@ -1081,8 +1003,6 @@ func TestKeepAsIs(t *testing.T) {
 		if _, err := defaults.ReadInfo(dir); !errors.Is(err, defaults.ErrNone) {
 			t.Errorf("ReadInfo: err = %v, want ErrNone", err)
 		}
-		// The ledger is as it was: the positions are held and the pictures
-		// known.
 		if l.Positions() != len(owners) {
 			t.Errorf("%d positions, want %d", l.Positions(), len(owners))
 		}

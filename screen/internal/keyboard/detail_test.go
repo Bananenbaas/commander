@@ -13,7 +13,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
 
-// detailLines collects the detailed lines while the test runs, at level.
 func detailLines(t *testing.T, level string) *[]string {
 	t.Helper()
 	var lines []string
@@ -23,12 +22,8 @@ func detailLines(t *testing.T, level string) *[]string {
 	return &lines
 }
 
-// rawBytes matches two hex bytes in a row, as a raw report would show.
 var rawBytes = regexp.MustCompile(`\b[0-9a-f]{2} [0-9a-f]{2}\b`)
 
-// TestDetailedWrites: at Detailed each write says what it was, how long it
-// took and whether it was acknowledged, the retry of a fresh switch says
-// its step, and no line holds the bytes of a report. At Normal nothing.
 func TestDetailedWrites(t *testing.T) {
 	for _, level := range []string{appdata.LogNormal, appdata.LogDetailed} {
 		lines := detailLines(t, level)
@@ -66,7 +61,7 @@ func TestDetailedWrites(t *testing.T) {
 			"KB7: wrote the stored lighting of profile 3 in 150ms, acknowledged",
 			"KB7: wrote the button table of profile 2 in 0ms (the KB7 does not acknowledge it)",
 			"KB7: wrote a picture to picture slot 3 in 0ms, acknowledged",
-			"KB7: wrote the switch to profile 2; not acknowledged within 0ms", // the fake clock stands still while reading
+			"KB7: wrote the switch to profile 2; not acknowledged within 0ms",
 			"KB7: the switch to profile 2, the step before the switch to profile 1, was not confirmed in time; the KB7 was most likely on it already, so the switch to profile 1 is sent",
 			"KB7: wrote the switch to profile 1 in 0ms, acknowledged",
 		}

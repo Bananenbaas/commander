@@ -10,22 +10,18 @@ import (
 	"time"
 )
 
-// Frame rate bounds; 0 in the configuration means DefaultFPS.
 const (
 	DefaultFPS = 30
 	MinFPS     = 10
 	MaxFPS     = 30
 )
 
-// LayerConfig is one layer as the configuration gives it. Settings holds the
-// raw values as the TOML decoder produces them: string, int64, float64, []any.
 type LayerConfig struct {
 	Effect   string
-	Keys     []string // where the layer shows; empty means everywhere
+	Keys     []string
 	Settings map[string]any
 }
 
-// Config is a profile's lighting: layers bottom first.
 type Config struct {
 	FPS    int
 	Layers []LayerConfig
@@ -33,18 +29,15 @@ type Config struct {
 
 type stackLayer struct {
 	effect Effect
-	mask   *[NumLEDs]bool // nil means every LED
+	mask   *[NumLEDs]bool
 }
 
-// Stack is a built lighting configuration, ready to render.
 type Stack struct {
 	fps    int
 	layers []stackLayer
 	states []StateDef
 }
 
-// Build checks a configuration and makes its effects. Errors name the layer
-// (counted from 1), the effect and the setting.
 func Build(c Config) (*Stack, error) {
 	s := &Stack{fps: c.FPS}
 	if s.fps == 0 {
@@ -77,19 +70,15 @@ func Build(c Config) (*Stack, error) {
 	return s, nil
 }
 
-// LayerError is a Build error tied to one layer (1-based, bottom first)
-// and, when it concerns one, a setting. Error is the text Build has always
-// returned, such as "layer 2: wave: colors: needs at least two colors".
 type LayerError struct {
 	Layer   int
-	Setting string // "" when the error is not about one setting ("effect" and "keys" count as settings here)
+	Setting string
 	Err     error
 }
 
 func (e *LayerError) Error() string { return fmt.Sprintf("layer %d: %v", e.Layer, e.Err) }
 func (e *LayerError) Unwrap() error { return e.Err }
 
-// settingError marks an error from buildLayer as concerning one setting.
 type settingError struct {
 	setting string
 	err     error
@@ -111,8 +100,6 @@ func newLayerError(n int, err error) *LayerError {
 	return le
 }
 
-// newSetting finds the setting a New error is about: the error's text reads
-// "[effect: ]setting: ..." when it is about one.
 func newSetting(spec Spec, err error) string {
 	text := strings.TrimPrefix(err.Error(), spec.Name+": ")
 	first, _, ok := strings.Cut(text, ": ")
@@ -159,17 +146,12 @@ func buildLayer(lc LayerConfig) (stackLayer, error) {
 	return sl, nil
 }
 
-// FPS is the frame rate to render at.
 func (s *Stack) FPS() int { return s.fps }
 
-// States returns the states the layers declare, in layer order.
 func (s *Stack) States() []StateDef {
 	return append([]StateDef(nil), s.states...)
 }
 
-// Render composes the layers bottom to top over black at time t: each layer
-// goes over what is below with straight alpha, and a layer's keys limit where
-// it shows. The result is opaque.
 func (s *Stack) Render(t time.Duration, in *Input) [NumLEDs]color.NRGBA {
 	var out [NumLEDs]color.NRGBA
 	for i := range out {
@@ -191,7 +173,6 @@ func (s *Stack) Render(t time.Duration, in *Input) [NumLEDs]color.NRGBA {
 	return out
 }
 
-// over mixes top over below with alpha a, rounded to the nearest value.
 func over(top, below, a uint8) uint8 {
 	x := int(top)*int(a) + int(below)*(255-int(a))
 	return uint8((x + 127) / 255)

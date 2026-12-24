@@ -122,7 +122,7 @@ func TestParseBackgroundAndClearLaunchers(t *testing.T) {
 	}
 	bad := []struct {
 		args []string
-		want string // part of the error
+		want string
 	}{
 		{[]string{"background"}, "needs an image file"},
 		{[]string{"background", "a.png", "b.png"}, "takes one image file"},
@@ -190,7 +190,6 @@ func TestFinishReportsAStop(t *testing.T) {
 	if err := finish(&out, apply.Report{}, stoppedErr, saved, errRestoreStopped); err != errRestoreStopped {
 		t.Fatalf("restore stopped and saved: %v, want %v", err, errRestoreStopped)
 	}
-	// Without a saved ledger the stop is not reported as a clean one.
 	err := finish(&out, apply.Report{}, stoppedErr, full, errApplyStopped)
 	if !errors.Is(err, apply.ErrStopped) || !errors.Is(err, disk) || strings.Contains(err.Error(), "the ledger is saved") {
 		t.Fatalf("stopped, save failed: %v", err)
@@ -231,7 +230,6 @@ func TestBackgroundUploadRunsToTheEnd(t *testing.T) {
 		t.Errorf("output %q", out.String())
 	}
 
-	// A stop asked during the upload lets it finish, then says so.
 	ctx, cancel := context.WithCancel(context.Background())
 	out.Reset()
 	finished := false
@@ -243,14 +241,12 @@ func TestBackgroundUploadRunsToTheEnd(t *testing.T) {
 		t.Errorf("a stopped upload printed Done: %q", out.String())
 	}
 
-	// A stop asked before the upload sends nothing.
 	ran = false
 	err = uploadBackground(ctx, &out, func() error { ran = true; return nil })
 	if ran || err != errBackgroundNotStarted {
 		t.Fatalf("stopped before the upload: ran %v, %v", ran, err)
 	}
 
-	// An upload error is returned as it is, even after a stop.
 	ctx, cancel = context.WithCancel(context.Background())
 	gone := errors.New("keyboard gone")
 	if err := uploadBackground(ctx, &out, func() error { cancel(); return gone }); err != gone {
@@ -315,7 +311,6 @@ func TestPreview(t *testing.T) {
 	if b := img.Bounds(); b.Dx() != 142 || b.Dy() != 148 {
 		t.Fatalf("button picture is %v", b)
 	}
-	// The picture keeps its transparency: the corner outside the frame is clear.
 	if _, _, _, a := img.At(0, 0).RGBA(); a != 0 {
 		t.Fatalf("corner alpha %d, want 0", a)
 	}
@@ -336,11 +331,9 @@ func TestPreview(t *testing.T) {
 		r, g, b, a := panel.At(x, y).RGBA()
 		return r>>8 == 10 && g>>8 == 10 && b>>8 == 14 && a>>8 == 255
 	}
-	// Position 1 is empty: the middle of its cell stays dark; the gap too.
 	if !dark(9+142+9+70, 9+74) || !dark(2, 2) {
 		t.Fatal("empty position or gap is not the dark background")
 	}
-	// Position 4 (second row, middle column) is drawn: its frame is not dark.
 	x0, y0 := 9+142+9, 9+148+9
 	found := false
 	for y := y0; y < y0+148 && !found; y++ {
@@ -356,8 +349,6 @@ func TestPreview(t *testing.T) {
 	}
 }
 
-// TestPreviewPages writes panel-<profile>.png for page 1 and
-// panel-<profile>-<page>.png for every other page with buttons.
 func TestPreviewPages(t *testing.T) {
 	for _, c := range []struct{ extra, want string }{
 		{"[[button]]\npage = 3\nposition = 2\naction = [\"A\"]\n",
@@ -407,7 +398,6 @@ func TestPreviewOutFolderAndErrors(t *testing.T) {
 	}
 }
 
-// A button that cannot be rendered stops preview before any file is written.
 func TestPreviewRendersBeforeWriting(t *testing.T) {
 	dir := testConfig(t)
 	bad := "profile = 2\n\n[[button]]\npage = 1\nposition = 1\ntitle = \"A title far too long to fit on one button at any size\"\naction = [\"F6\"]\n"
@@ -427,8 +417,6 @@ func TestPreviewRendersBeforeWriting(t *testing.T) {
 	}
 }
 
-// lightPreviewLayout holds the example light block of the lighting design
-// verbatim.
 const lightPreviewLayout = `profile = 1
 
 [light]
@@ -473,7 +461,6 @@ position = 1
 state = "gear"
 `
 
-// A state without a toggle is flipped by the preview itself.
 const lightFlipLayout = `profile = 1
 
 [light]
@@ -530,7 +517,6 @@ func TestLightPreview(t *testing.T) {
 	if len(g.Delay) > 0 && g.Delay[0] != 5 {
 		t.Errorf("delay %d, want 5", g.Delay[0])
 	}
-	// The fixed layer makes W white from the start; the effects move on.
 	cv := newLightCanvas()
 	led, _ := light.LEDOfKey(action.W)
 	pt, _ := light.Pos(led)
@@ -628,8 +614,6 @@ func TestLightPreviewWithoutLight(t *testing.T) {
 	}
 }
 
-// TestReadmeListsEveryEffect checks that the README has a subsection for each
-// registered effect, headed by its name, which names every one of its settings.
 func TestReadmeListsEveryEffect(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("..", "..", "README.md"))
 	if err != nil {
@@ -689,7 +673,6 @@ func TestStopWithNothingRunning(t *testing.T) {
 	}
 }
 
-// The audio command is for developers: it works but is not in the usage text.
 func TestAudioHidden(t *testing.T) {
 	if strings.Contains(usageText, "audio") {
 		t.Error("the usage text names the audio command")
@@ -738,18 +721,14 @@ func TestRefuseAtRest(t *testing.T) {
 		if rest, err := refuseAtRest(dir, true); err != nil || !rest {
 			t.Errorf("at rest (%s) with --full: %v, %v, want the rest reported and no refusal", kind, rest, err)
 		}
-		// Asking does not end the rest.
 		if got, err := defaults.RestKind(dir); err != nil || got != kind {
 			t.Errorf("rest afterward: %q, %v, want %q", got, err, kind)
 		}
 	}
 }
 
-// A rest marker that cannot be read refuses every apply, also one with
-// --full: the folder may be at rest.
 func TestRefuseWhenTheRestMarkerCannotBeRead(t *testing.T) {
 	dir := t.TempDir()
-	// A folder where the file belongs cannot be read as one.
 	if err := os.MkdirAll(filepath.Join(defaults.Dir(dir), "rest"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -760,7 +739,6 @@ func TestRefuseWhenTheRestMarkerCannotBeRead(t *testing.T) {
 	}
 }
 
-// A plain apply of a keyboard that was kept as it is says so.
 func TestApplyAtRestLeftAsItIsIsRefused(t *testing.T) {
 	dir := testConfig(t)
 	if err := defaults.SetRest(dir, defaults.RestAsIs); err != nil {
@@ -778,8 +756,6 @@ func TestApplyAtRestLeftAsItIsIsRefused(t *testing.T) {
 	}
 }
 
-// A plain apply at rest is refused before anything looks for Swarm II or
-// the keyboard, and the rest stays.
 func TestApplyAtRestIsRefused(t *testing.T) {
 	dir := testConfig(t)
 	if err := defaults.SetRest(dir, defaults.RestDefaults); err != nil {
@@ -841,7 +817,6 @@ func TestDefaultsDoneLines(t *testing.T) {
 	}
 }
 
-// markers reports the rest and the changed marker of dir.
 func markers(t *testing.T, dir string) (rest, changed string) {
 	t.Helper()
 	rest, err := defaults.RestKind(dir)
@@ -855,8 +830,6 @@ func markers(t *testing.T, dir string) (rest, changed string) {
 	return rest, changed
 }
 
-// The rest ends only after the apply worked, and an apply that worked ends
-// the notice of a changed keyboard.
 func TestApplied(t *testing.T) {
 	failed := errors.New("picture 3: no answer")
 	t.Run("not at rest, worked", func(t *testing.T) {
@@ -923,9 +896,6 @@ func TestApplied(t *testing.T) {
 	})
 }
 
-// kb7screen defaults has no rest to fall back on: when it stops after the
-// first table was sent, the folder says that the keyboard was left
-// unfinished.
 func TestDefaultsEnded(t *testing.T) {
 	failed := errors.New("profile 2: no redraw")
 	t.Run("failed after the first write", func(t *testing.T) {

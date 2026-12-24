@@ -12,37 +12,12 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/ledger"
 )
 
-// resetWait is how long the keyboard is left alone after the factory reset.
-// In the captures of it the keyboard took the next command normally 2.7 s
-// after the reset; nothing sooner was measured.
 const resetWait = 3 * time.Second
 
-// FactoryReset sends the keyboard's own reset, which puts the whole keyboard
-// back as it left the factory, and empties the ledger. It is carried out
-// only on the user's explicit request, never as a step of other work:
-// WriteDefaults is the way back that erases nothing but what Commander
-// wrote. What the reset erases beyond the names and the tables read
-// afterward is not known, and it cannot be undone.
-//
-// The steps: the names table is read, which shows that the keyboard answers
-// and puts a read before the command; the reset is sent; the keyboard is
-// left alone for 3 s; the names table is read again. The names it holds then
-// go into a note of the report. Then every position is released and every
-// slot's content forgotten, as no picture is on the keyboard any more, and
-// the ledger is saved with save, which may be nil.
-//
-// Began is set once the reset is on its way, also when that write failed:
-// from then on the keyboard may have been reset. When the keyboard does not
-// answer the read that follows, the error says so and the ledger is left as
-// it was: what the keyboard holds is then not known. Nothing is retried. A
-// canceled ctx stops it only before the first read; it then returns
-// ErrStopped.
 func FactoryReset(ctx context.Context, kb Keyboard, l *ledger.Ledger, save func() error) (Report, error) {
 	return factoryReset(ctx, kb, l, save, time.Sleep)
 }
 
-// factoryReset is FactoryReset with the wait after the reset given, so that
-// tests need not sleep.
 func factoryReset(ctx context.Context, kb Keyboard, l *ledger.Ledger, save func() error, wait func(time.Duration)) (Report, error) {
 	rep := Report{On: NoProfile}
 	if err := stopped(ctx); err != nil {

@@ -20,9 +20,6 @@ func TestIsSignal(t *testing.T) {
 	}
 }
 
-// TestEngineSignals: a state named after a plugin signal is lit while the
-// signal is on, whatever its start value and its toggle, and off without
-// one; other states keep their own value.
 func TestEngineSignals(t *testing.T) {
 	st := build(t, Config{Layers: []LayerConfig{
 		staticLayer("#000000"),
@@ -41,7 +38,7 @@ func TestEngineSignals(t *testing.T) {
 	if !lit(t, e, action.N, at(time.Second)) {
 		t.Error("the signal is on and the state is not lit")
 	}
-	e.Key(action.M, true, at(2*time.Second)) // its toggle does not override the plugin
+	e.Key(action.M, true, at(2*time.Second))
 	if !lit(t, e, action.N, at(2*time.Second)) {
 		t.Error("the toggle switched off a signal that is on")
 	}

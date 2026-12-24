@@ -25,51 +25,34 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
 
-// fakeKB models the keyboard: a 0x29 and a 0x25 table per profile, the
-// picture slots, the active profile and the input waiting to be read. Every
-// call but NextEvent is recorded.
-//
-// A 0x29 table goes to the profile it names, which must be active. Type
-// writes are queued, as the keyboard queues them: each changes the profile
-// that is active when the fake gets to it, which is at the next switch (after
-// the switch has taken effect), table read or redraw wait. A redraw wait
-// succeeds once a queued type table was taken over since the last one.
-//
-// A table write (0x29, 0x25, 0x11, 0x16) is refused when it directly follows
-// an event of the keyboard, with no table read between them: the keyboard
-// was seen going deaf for 5 s after the first write it takes then. The calls
-// that end on an event are EnableNotifications and WaitRedraw (the redraw
-// request) and the two switches (the profile confirmation). The factory
-// reset counts as one too: no table follows it without a read.
 type fakeKB struct {
-	event     bool // an event of the keyboard was waited for and no table was read since
+	event     bool
 	t         *testing.T
 	b29       map[byte]*proto.Table29
 	b25       map[byte]*proto.Table25
 	slots     map[byte][]byte
-	active    int // -1 until the first switch
-	seen      int // the profile of the last profile notification, -1: none
+	active    int
+	seen      int
 	notified  bool
 	calls     []string
-	events    []any                 // input waiting to be read
-	eventErr  error                 // returned once by NextEvent, before the events
-	hook      func(call string)     // called with every recorded call
-	uploadErr func(slot byte) error // after the upload is recorded
+	events    []any
+	eventErr  error
+	hook      func(call string)
+	uploadErr func(slot byte) error
 	switchErr func(p byte) error
-	redrawErr error // returned by WaitRedraw instead of the redraw
+	redrawErr error
 
-	b11         map[byte]*proto.Table11 // 0x11 tables, made on the first read
-	lightStatus []byte                  // status after a 0x11 write; nil means 05 01 00 00
-	activeOnly  bool                    // a 0x11 read gives the active profile's table
-	b16         *proto.Table16          // the 0x16 table, made on the first read
-	namesErr    error                   // returned by WriteNamesTable
-	resetErr    error                   // returned by FactoryReset, which then changes nothing
+	b11         map[byte]*proto.Table11
+	lightStatus []byte
+	activeOnly  bool
+	b16         *proto.Table16
+	namesErr    error
+	resetErr    error
 
-	queue  []func(p byte) error // type writes not yet taken over
-	redraw bool                 // a type table was taken over since the last redraw wait
+	queue  []func(p byte) error
+	redraw bool
 }
 
-// process takes the queued type writes over into the active profile.
 func (f *fakeKB) process() {
 	for _, w := range f.queue {
 		if f.active < 0 {
@@ -95,7 +78,6 @@ func seal(b []byte) []byte {
 	return b
 }
 
-// keyEntry and keyType are what the fake holds before anything is applied.
 func keyEntry(pos int) proto.Entry29 {
 	return proto.Entry29{Key: byte(0x04 + pos), Kind: 0x01, Label: fmt.Sprintf("k%d", pos)}
 }
@@ -140,7 +122,6 @@ func (f *fakeKB) record(format string, args ...any) {
 	}
 }
 
-// switches counts the profile switches recorded from call n on.
 func (f *fakeKB) switches(n int) int {
 	count := 0
 	for _, c := range f.calls[n:] {
@@ -151,17 +132,13 @@ func (f *fakeKB) switches(n int) int {
 	return count
 }
 
-// userSwitch changes the profile on the keyboard itself, which reports it.
 func (f *fakeKB) userSwitch(p byte) {
 	f.active = int(p)
 	f.events = append(f.events, proto.ProfileChanged{Profile: p})
 }
 
-// SeenProfile is the last profile notification read, as the keyboard package
-// keeps it: also one that was dropped unread by a switch or a redraw wait.
 func (f *fakeKB) SeenProfile() (byte, bool) { return byte(max(f.seen, 0)), f.seen >= 0 }
 
-// drop empties the waiting input, remembering its profile notifications.
 func (f *fakeKB) drop() {
 	for _, ev := range f.events {
 		if c, ok := ev.(proto.ProfileChanged); ok {
@@ -173,7 +150,6 @@ func (f *fakeKB) drop() {
 
 func (f *fakeKB) since(n int) string { return strings.Join(f.calls[n:], ", ") }
 
-// save records the caller's ledger save among the keyboard calls.
 func (f *fakeKB) save() error {
 	f.record("save")
 	return nil
@@ -186,8 +162,6 @@ func (f *fakeKB) EnableNotifications() error {
 	return nil
 }
 
-// refuse is the error for a table written directly after an event of the
-// keyboard, or nil when a table was read since.
 func (f *fakeKB) refuse(what string) error {
 	if f.event {
 		return fmt.Errorf("fake: %s written directly after a keyboard event, with no table read between them", what)
@@ -195,15 +169,11 @@ func (f *fakeKB) refuse(what string) error {
 	return nil
 }
 
-// SwitchProfile drops the waiting input first, as the keyboard package does.
-// A switch to the active profile is not confirmed, as on the keyboard.
 func (f *fakeKB) SwitchProfile(p byte) error {
 	f.record("switch %d", p)
 	return f.doSwitch(p, false)
 }
 
-// SwitchProfileFresh goes through another profile, so it is confirmed even
-// when p is already active.
 func (f *fakeKB) SwitchProfileFresh(p byte) error {
 	f.record("fresh %d", p)
 	return f.doSwitch(p, true)
@@ -303,16 +273,12 @@ func (f *fakeKB) WriteButtons(t *proto.Table29) error {
 	return nil
 }
 
-// WriteType is the per-position type report (0x35), which apply no longer
-// sends; the fake keeps it to show why. It names no profile and is queued.
 func (f *fakeKB) WriteType(pos byte, te proto.TypeEntry) error {
 	f.record("type %d", pos)
 	f.queue = append(f.queue, func(p byte) error { return f.b25[p].SetType(int(pos), te) })
 	return nil
 }
 
-// WriteTypes queues a whole type table; the types it holds go to the profile
-// active when the fake takes it over.
 func (f *fakeKB) WriteTypes(t *proto.Table25) error {
 	f.record("write25 %d", t.Profile())
 	if err := f.refuse("type table"); err != nil {
@@ -344,8 +310,6 @@ func prof(n byte, file, program string, bs ...layout.Button) layout.Profile {
 	return layout.Profile{Number: n, File: filepath.Join("cfg", file), SwitchWhenRunning: program, Buttons: bs}
 }
 
-// cfgOf builds a config the way Load would: a layout program becomes a game
-// that switches to the layout's profile, in order of profile number.
 func cfgOf(ps ...layout.Profile) *layout.Config {
 	cfg := &layout.Config{Dir: "cfg", Profiles: ps}
 	sorted := append([]layout.Profile(nil), ps...)
@@ -392,10 +356,6 @@ func sameOwners(t *testing.T, what string, got, want []ledger.Owner) {
 	}
 }
 
-// checkCalls compares the calls from call n on with want, leaving out the
-// reads of the 0x29 tables that Apply only scans for launchers it does not
-// manage: a 0x29 read not followed by the profile's 0x25 read.
-// checkAllCalls keeps them.
 func checkCalls(t *testing.T, f *fakeKB, from int, want string) {
 	t.Helper()
 	var kept []string
@@ -432,8 +392,6 @@ func checkType(t *testing.T, f *fakeKB, p byte, pos int, want proto.TypeEntry) {
 	}
 }
 
-// shows checks that a position is an application button whose slot holds the
-// rendered picture with the given title, and returns the slot.
 func shows(t *testing.T, f *fakeKB, p byte, pos int, title string) byte {
 	t.Helper()
 	e := f.b29[p].Entry(pos)
@@ -487,8 +445,6 @@ func TestSavePoints(t *testing.T) {
 	if _, err := Apply(context.Background(), f, cfg, l, false, nothingRuns, f.save); err != nil {
 		t.Fatal(err)
 	}
-	// The originals are saved before anything is overwritten, and the
-	// slots after every profile.
 	checkCalls(t, f, 0, "notify, "+
 		"read29 0, read25 0, read29 1, read25 1, save, "+
 		"fresh 0, upload 1, write29 0, write25 0, redraw 0, save, "+
@@ -568,7 +524,6 @@ func TestFullUploadsEverything(t *testing.T) {
 	rep := mustApply(t, f, cfg, l, true)
 	checkCalls(t, f, n, "notify, read29 1, read25 1, fresh 1, upload 1, upload 2, write25 1, redraw 1")
 	sameOwners(t, "Uploaded", rep.Uploaded, []ledger.Owner{own(1, 3), own(1, 4)})
-	// The ledger knows the pictures again afterward.
 	n = len(f.calls)
 	mustApply(t, f, cfg, l, false)
 	if got := f.since(n); strings.Contains(got, "upload") {
@@ -598,13 +553,10 @@ func TestSlotSharedAcrossProfilesIsRedrawn(t *testing.T) {
 	checkEntry(t, f, 1, 3, proto.AppEntry(1, ""))
 	n := len(f.calls)
 	mustApply(t, f, cfg, l, true)
-	// Slot 1 is sent once, in profile 0; profile 1 shows it too and is
-	// redrawn.
 	checkCalls(t, f, n, "notify, read29 0, read25 0, read29 1, read25 1, "+
 		"fresh 0, upload 1, write25 0, redraw 0, switch 1, write25 1, redraw 1, switch 0")
 }
 
-// swarmEntry is what Swarm II leaves at a position it does not know.
 var swarmEntry = proto.Entry29{Key: 0x01, Kind: 0x0b, Slot: 0x00}
 
 func TestPositionChangedBySwarm(t *testing.T) {
@@ -636,8 +588,6 @@ func TestPositionChangedBySwarmSharedSlot(t *testing.T) {
 	}
 	n := len(f.calls)
 	mustApply(t, f, cfg, l, false)
-	// The slot may have been reused, so it is sent again once, and both
-	// positions that show it are redrawn.
 	checkCalls(t, f, n, "notify, read29 1, read25 1, fresh 1, upload 1, write29 1, write25 1, redraw 1")
 	checkEntry(t, f, 1, 5, proto.AppEntry(1, ""))
 }
@@ -654,8 +604,6 @@ func TestSharedSlotIsNotTakenFromAnotherProfile(t *testing.T) {
 	if x, y := shows(t, f, 0, 0, "X"), shows(t, f, 1, 3, "Y"); x == y {
 		t.Fatalf("both positions show slot %d", x)
 	}
-	// Profile 0 keeps slot 1 and, as its content is no longer trusted, sends
-	// it again; profile 1's new picture gets a slot of its own.
 	checkCalls(t, f, n, "notify, read29 0, read25 0, read29 1, read25 1, "+
 		"fresh 0, upload 1, write25 0, redraw 0, switch 1, upload 2, write29 1, write25 1, redraw 1, switch 0")
 }
@@ -669,7 +617,6 @@ func TestFirstTakeoverRecordsOriginal(t *testing.T) {
 	if got, ok := l.Original(own(1, 3)); !ok || got != want {
 		t.Fatalf("Original = %+v, %v; want %+v", got, ok, want)
 	}
-	// A later apply over a changed position keeps the first original.
 	if err := f.b29[1].SetEntry(3, swarmEntry); err != nil {
 		t.Fatal(err)
 	}
@@ -697,9 +644,6 @@ func TestRemovedButtonGetsOriginalBack(t *testing.T) {
 	if _, ok := l.Original(own(1, 4)); ok {
 		t.Fatal("restored position still has a recorded original")
 	}
-	// The position is changed elsewhere and taken over again: the new
-	// takeover records what it holds now. The freed slot still holds "Two",
-	// so the new picture goes to a slot of unknown content.
 	changed := proto.Entry29{Key: 0x30, Kind: 0x01, Label: "new"}
 	if err := f.b29[1].SetEntry(4, changed); err != nil {
 		t.Fatal(err)
@@ -727,7 +671,6 @@ func TestMovedButtonsAreNotUploaded(t *testing.T) {
 	shows(t, f, 1, 9, "Two")
 	checkEntry(t, f, 1, 3, keyEntry(3))
 
-	// --full still sends every picture.
 	n = len(f.calls)
 	rep = mustApply(t, f, moved, l, true)
 	if got := strings.Count(f.since(n), "upload"); got != 3 {
@@ -735,7 +678,6 @@ func TestMovedButtonsAreNotUploaded(t *testing.T) {
 	}
 }
 
-// buttons returns buttons at positions from..to-1 titled with prefix.
 func buttons(prefix string, from, to int) []layout.Button {
 	var bs []layout.Button
 	for i := from; i < to; i++ {
@@ -747,11 +689,8 @@ func buttons(prefix string, from, to int) []layout.Button {
 func TestRemovalAndAdditionInOneProfile(t *testing.T) {
 	f := newFake(t)
 	l := &ledger.Ledger{}
-	// Every slot is taken: 11 pictures on profile 1, the rest on profile 2.
 	p2 := buttons("C", 0, ledger.MaxSlot-11)
 	mustApply(t, f, cfgOf(prof(1, "sc.toml", "", buttons("B", 0, 11)...), prof(2, "two.toml", "", p2...)), l, false)
-	// Profile 1 drops position 10 and gains position 11: the removed
-	// button's slot must be free before the new one is assigned.
 	next := append(buttons("B", 0, 10), btn(11, "New"))
 	rep := mustApply(t, f, cfgOf(prof(1, "sc.toml", "", next...), prof(2, "two.toml", "", p2...)), l, false)
 	sameOwners(t, "Restored", rep.Restored, []ledger.Owner{own(1, 10)})
@@ -762,13 +701,9 @@ func TestRemovalAndAdditionInOneProfile(t *testing.T) {
 func TestRemovalInHigherProfileFreesSlot(t *testing.T) {
 	f := newFake(t)
 	l := &ledger.Ledger{}
-	// One slot free: profile 1 holds one picture, profiles 2 and 3 the rest
-	// but one.
 	p2 := buttons("B", 0, 12)
 	p3 := buttons("D", 0, ledger.MaxSlot-1-1-12)
 	mustApply(t, f, cfgOf(prof(1, "a.toml", "", btn(0, "A")), prof(2, "b.toml", "", p2...), prof(3, "c.toml", "", p3...)), l, false)
-	// Profile 1 gains two pictures and profile 2 drops one: all of profile
-	// 2's removals happen before profile 1 needs the second slot.
 	cfg := cfgOf(prof(1, "a.toml", "", btn(0, "A"), btn(1, "C"), btn(2, "E")), prof(2, "b.toml", "", p2[:len(p2)-1]...), prof(3, "c.toml", "", p3...))
 	rep := mustApply(t, f, cfg, l, false)
 	sameOwners(t, "Restored", rep.Restored, []ledger.Owner{own(2, len(p2)-1)})
@@ -1044,12 +979,10 @@ func TestUploadLeftOpenStops(t *testing.T) {
 	if !errors.Is(err, keyboard.ErrUploadLeftOpen) {
 		t.Fatalf("err = %v, want ErrUploadLeftOpen", err)
 	}
-	// The advice to unplug is not in the error: the layers above give it once.
 	if !strings.Contains(err.Error(), "left in upload mode") || !strings.Contains(err.Error(), "position 4") {
 		t.Errorf("error %q lost what happened or the position", err)
 	}
 	checkCalls(t, f, 0, "notify, read29 1, read25 1, fresh 1, upload 1, upload 2")
-	// The position stays managed, and its slot is not trusted.
 	if s, ok := l.SlotOf(own(1, 4)); !ok || s != 2 {
 		t.Errorf("SlotOf(position 4) = %d, %v; want 2, true", s, ok)
 	}
@@ -1061,7 +994,6 @@ func TestUploadLeftOpenStops(t *testing.T) {
 	}
 	sameOwners(t, "Uploaded", rep.Uploaded, []ledger.Owner{own(1, 3)})
 
-	// The next apply sends the picture of the failed upload.
 	f.uploadErr = nil
 	n := len(f.calls)
 	mustApply(t, f, cfg, l, false)
@@ -1082,8 +1014,6 @@ func TestFailedUploadKeepsPositionManaged(t *testing.T) {
 	if !errors.Is(err, keyboard.ErrOpenerRefused) {
 		t.Fatalf("err = %v, want ErrOpenerRefused", err)
 	}
-	// The keyboard still shows slot 1 at position 3; once the button is
-	// removed, the position gets its original back.
 	f.uploadErr = nil
 	rep := mustApply(t, f, cfgOf(prof(1, "sc.toml", "", btn(4, "Two"))), l, false)
 	sameOwners(t, "Restored", rep.Restored, []ledger.Owner{own(1, 3)})
@@ -1091,8 +1021,6 @@ func TestFailedUploadKeepsPositionManaged(t *testing.T) {
 	checkType(t, f, 1, 3, keyType(3))
 }
 
-// A picture uploaded before a later upload fails was not written to its
-// position; the next apply sends it again and redraws it.
 func TestErrorAfterAnUploadDistrustsUploadedSlots(t *testing.T) {
 	f := newFake(t)
 	l := &ledger.Ledger{}
@@ -1127,7 +1055,6 @@ func TestFailedUploadIntoSharedSlotIsNotTrusted(t *testing.T) {
 	if _, err := Apply(context.Background(), f, cfg, l, true, nothingRuns, nil); !errors.Is(err, keyboard.ErrOpenerRefused) {
 		t.Fatalf("err = %v, want ErrOpenerRefused", err)
 	}
-	// Slot 1's content is unknown now: the next apply sends it again.
 	f.uploadErr = nil
 	n := len(f.calls)
 	mustApply(t, f, cfg, l, false)
@@ -1143,7 +1070,6 @@ func TestSwitchFailureBeforeUploadIsNotTrusted(t *testing.T) {
 	mustApply(t, f, cfg, l, false)
 	timeout := errors.New("no profile change")
 	switches := 0
-	// The switch to the profile, which comes before its first picture, fails.
 	f.switchErr = func(byte) error {
 		if switches++; switches == 1 {
 			return timeout
@@ -1155,8 +1081,6 @@ func TestSwitchFailureBeforeUploadIsNotTrusted(t *testing.T) {
 		t.Fatalf("err = %v, want the switch error", err)
 	}
 	checkCalls(t, f, n, "notify, read29 1, read25 1, fresh 1")
-	// Slot 1 was to be sent again but was not, while position 3 shows it:
-	// the next apply sends it.
 	f.switchErr, f.hook = nil, nil
 	n = len(f.calls)
 	mustApply(t, f, cfg, l, false)
@@ -1230,9 +1154,6 @@ func TestPictureAndSymbolFiles(t *testing.T) {
 	}
 }
 
-// The per-position type report names no profile and is queued: a switch
-// sent right after it moves the change to the other profile. This is what
-// the keyboard did with apply's earlier sequence.
 func TestQueuedTypeWriteFollowsTheSwitch(t *testing.T) {
 	f := newFake(t)
 	f.notified = true
@@ -1249,14 +1170,10 @@ func TestQueuedTypeWriteFollowsTheSwitch(t *testing.T) {
 	checkType(t, f, 1, 3, keyType(3))
 }
 
-// Apply writes each profile's type table and waits for the redraw before
-// anything else is sent, so every change stays on its own profile.
 func TestTypeTableIsTakenOverBeforeTheNextSwitch(t *testing.T) {
 	f := newFake(t)
 	l := &ledger.Ledger{}
 	mustApply(t, f, cfgOf(prof(0, "desktop.toml", "", btn(0, "Zero")), prof(2, "sc.toml", "", btn(3, "One"), btn(4, "Two"))), l, false)
-	// Profile 2 loses a button and profile 1 gains one: a restore in the
-	// first pass and two type tables in the second.
 	cfg := cfgOf(prof(0, "desktop.toml", "", btn(0, "Zero")), prof(1, "a.toml", "", btn(5, "Five")), prof(2, "sc.toml", "", btn(3, "One")))
 	n := len(f.calls)
 	mustApply(t, f, cfg, l, false)
@@ -1295,7 +1212,6 @@ func TestRedrawTimeoutStopsBeforeTheNextSwitch(t *testing.T) {
 	}
 	checkCalls(t, f, 0, "notify, read29 0, read25 0, read29 1, read25 1, "+
 		"fresh 0, upload 1, write29 0, write25 0, redraw 0")
-	// The next apply writes the tables again.
 	f.redrawErr = nil
 	f.process()
 	n := len(f.calls)
@@ -1307,8 +1223,6 @@ func TestRedrawTimeoutStopsBeforeTheNextSwitch(t *testing.T) {
 	shows(t, f, 1, 3, "One")
 }
 
-// The first switch goes through another profile, so it is confirmed when the
-// keyboard is already on the profile.
 func TestFirstSwitchToTheActiveProfile(t *testing.T) {
 	f := newFake(t)
 	f.active = 1
@@ -1332,8 +1246,6 @@ func TestRestoreRedrawTimeoutKeepsPositionsManaged(t *testing.T) {
 func TestKeyboardErrorStops(t *testing.T) {
 	f := newFake(t)
 	l := &ledger.Ledger{}
-	// Without notifications the fake refuses the switch, as the keyboard
-	// would not report it.
 	k := &noNotify{f}
 	_, err := Apply(context.Background(), k, cfgOf(prof(1, "sc.toml", "", btn(3, "One"))), l, false, nothingRuns, nil)
 	if err == nil || !strings.Contains(err.Error(), "profile 1") {
@@ -1342,13 +1254,10 @@ func TestKeyboardErrorStops(t *testing.T) {
 	checkCalls(t, f, 0, "read29 1, read25 1, fresh 1")
 }
 
-// noNotify drops EnableNotifications, so the following switch fails.
 type noNotify struct{ *fakeKB }
 
 func (noNotify) EnableNotifications() error { return nil }
 
-// restoreSetup gives profile 1 two managed positions as an apply would leave
-// them (3 with an original, 4 without) and profile 2 one.
 func restoreSetup(t *testing.T, label string) (*fakeKB, *ledger.Ledger, ledger.Original) {
 	f := newFake(t)
 	l := &ledger.Ledger{}
@@ -1468,9 +1377,6 @@ func TestRestoreRefusesForeignPosition(t *testing.T) {
 	}
 }
 
-// TestPagesTwoAndThree: a button on page 2 position 4 is 0x29 entry 16 and
-// 0x25 entry 17, next to page 1 position 3 at entries 3 and 3; restore puts
-// them back.
 func TestPagesTwoAndThree(t *testing.T) {
 	f := newFake(t)
 	l := &ledger.Ledger{}
@@ -1508,8 +1414,6 @@ func TestPagesTwoAndThree(t *testing.T) {
 	}
 }
 
-// cancelAt returns a context that the fake cancels as soon as it records
-// the given call.
 func cancelAt(f *fakeKB, call string) context.Context {
 	ctx, cancel := context.WithCancel(context.Background())
 	f.t.Cleanup(cancel)
@@ -1534,8 +1438,6 @@ func TestStopAfterTheFirstPicture(t *testing.T) {
 	cfg := cfgOf(prof(1, "sc.toml", "", btn(3, "One"), btn(4, "Two"), btn(5, "Three")))
 	rep, err := Apply(cancelAt(f, "upload 1"), f, cfg, l, false, nothingRuns, f.save)
 	wantStopped(t, err)
-	// The picture being sent is finished, no other is started, and the
-	// position that shows it is written.
 	checkCalls(t, f, 0, "notify, read29 1, read25 1, save, fresh 1, upload 1, write29 1, write25 1, redraw 1")
 	shows(t, f, 1, 3, "One")
 	for _, pos := range []int{4, 5} {
@@ -1547,8 +1449,6 @@ func TestStopAfterTheFirstPicture(t *testing.T) {
 	}
 	sameOwners(t, "Uploaded", rep.Uploaded, []ledger.Owner{own(1, 3)})
 
-	// The ledger knows what is on the keyboard: the next apply sends only
-	// the pictures that were not sent.
 	f.hook = nil
 	n := len(f.calls)
 	rep = mustApply(t, f, cfg, l, false)
@@ -1563,13 +1463,11 @@ func TestStopBetweenProfiles(t *testing.T) {
 	cfg := cfgOf(prof(0, "desktop.toml", "", btn(0, "Zero")), prof(1, "sc.toml", "", btn(3, "One")))
 	cases := []struct {
 		name, at, want string
-		active         int // the active profile after the apply that follows
+		active         int
 	}{
 		{"first pass", "read25 0", "notify, read29 0, read25 0", 0},
 		{"second pass", "redraw 0", "notify, read29 0, read25 0, read29 1, read25 1, " +
 			"fresh 0, upload 1, write29 0, write25 0, redraw 0", 0},
-		// Everything was written, so the apply that follows has no reason to
-		// switch and leaves the keyboard on the profile written last.
 		{"before the final switch", "redraw 1", "notify, read29 0, read25 0, read29 1, read25 1, " +
 			"fresh 0, upload 1, write29 0, write25 0, redraw 0, switch 1, upload 2, write29 1, write25 1, redraw 1", 1},
 	}
@@ -1580,7 +1478,6 @@ func TestStopBetweenProfiles(t *testing.T) {
 			_, err := Apply(cancelAt(f, c.at), f, cfg, l, false, nothingRuns, nil)
 			wantStopped(t, err)
 			checkCalls(t, f, 0, c.want)
-			// The next apply finishes the work.
 			f.hook = nil
 			mustApply(t, f, cfg, l, false)
 			shows(t, f, 0, 0, "Zero")
@@ -1605,7 +1502,6 @@ func TestStopBeforeTheKeyboard(t *testing.T) {
 	if got := f.since(n); got != "" {
 		t.Fatalf("calls after the stop: %s", got)
 	}
-	// A stopped --full apply has not made the ledger forget the pictures.
 	n = len(f.calls)
 	mustApply(t, f, cfg, l, false)
 	if got := f.since(n); strings.Contains(got, "upload") {
@@ -1613,8 +1509,6 @@ func TestStopBeforeTheKeyboard(t *testing.T) {
 	}
 }
 
-// A slot sent before the stop that a position not yet written shows is sent
-// again by the next apply, which redraws every position that shows it.
 func TestStopDistrustsSlotsOfPendingPositions(t *testing.T) {
 	cases := []struct {
 		name string
@@ -1655,8 +1549,6 @@ func TestRestoreStopsBeforeTheKeyboard(t *testing.T) {
 	sameOwners(t, "Owners(1)", l.Owners(1), []ledger.Owner{own(1, 3), own(1, 4)})
 }
 
-// foreign puts an application button kb7screen does not manage on entry i of
-// profile p, showing slot n.
 func foreign(t *testing.T, f *fakeKB, p byte, i int, n byte) {
 	t.Helper()
 	if err := f.b29[p].SetEntry(i, proto.AppEntry(n, "app")); err != nil {
@@ -1667,9 +1559,9 @@ func foreign(t *testing.T, f *fakeKB, p byte, i int, n byte) {
 func TestSlotsOfForeignLaunchersAreLeftAlone(t *testing.T) {
 	f := newFake(t)
 	l := &ledger.Ledger{}
-	foreign(t, f, 3, 2, 1)  // another profile, page 1
-	foreign(t, f, 1, 16, 2) // the applied profile, page 2 position 4
-	foreign(t, f, 1, 7, 0)  // slot 0 is the firmware's own icon
+	foreign(t, f, 3, 2, 1)
+	foreign(t, f, 1, 16, 2)
+	foreign(t, f, 1, 7, 0)
 	rep := mustApply(t, f, cfgOf(prof(1, "sc.toml", "", btn(3, "One"))), l, false)
 	checkAllCalls(t, f, 0, "notify, read29 1, read25 1, read29 0, read29 2, read29 3, read29 4, "+
 		"fresh 1, read29 1, upload 3, write29 1, write25 1, redraw 1")
@@ -1688,7 +1580,7 @@ func TestOwnSlotMovesAwayFromAForeignLauncher(t *testing.T) {
 	l := &ledger.Ledger{}
 	cfg := cfgOf(prof(1, "sc.toml", "", btn(3, "One")))
 	mustApply(t, f, cfg, l, false)
-	foreign(t, f, 2, 0, 1) // Swarm II put a launcher on our slot
+	foreign(t, f, 2, 0, 1)
 	n := len(f.calls)
 	mustApply(t, f, cfg, l, false)
 	if got := f.since(n); !strings.Contains(got, "upload 2") || strings.Contains(got, "upload 1") {
@@ -1720,8 +1612,6 @@ func TestTooFewSlotsBesideForeignLaunchers(t *testing.T) {
 	}
 }
 
-// Told the profile the keyboard is on, Apply writes to it without a switch
-// and leaves the keyboard there.
 func TestApplyOnTheActiveProfileDoesNotSwitch(t *testing.T) {
 	f := newFake(t)
 	f.active = 1
@@ -1737,8 +1627,6 @@ func TestApplyOnTheActiveProfileDoesNotSwitch(t *testing.T) {
 	}
 }
 
-// Writing to another profile than the one the keyboard is on takes one switch
-// there, without a detour.
 func TestApplyOnAnotherProfileSwitchesPlainly(t *testing.T) {
 	f := newFake(t)
 	f.active = 0
@@ -1753,13 +1641,11 @@ func TestApplyOnAnotherProfileSwitchesPlainly(t *testing.T) {
 	}
 }
 
-// A profile changed on the keyboard after the caller looked is noticed, also
-// when its notification was dropped by a wait: Apply switches back first.
 func TestApplyOnNoticesAProfileChange(t *testing.T) {
 	cfg := cfgOf(prof(1, "sc.toml", "", btn(3, "One")))
 	cases := []struct {
 		name string
-		at   string // the call during which the profile is changed
+		at   string
 		want string
 	}{
 		{"while the tables are read", "read25 1",
@@ -1789,12 +1675,10 @@ func TestApplyOnNoticesAProfileChange(t *testing.T) {
 	}
 }
 
-// The notification of a change can be read and dropped while Apply waits for
-// something else; the keyboard package remembers it and Apply asks.
 func TestApplyOnAsksForADroppedNotification(t *testing.T) {
 	f := newFake(t)
 	f.active = 3
-	f.seen = 3 // changed to 3 and dropped unread, as by the wait for notifications
+	f.seen = 3
 	cfg := cfgOf(prof(1, "sc.toml", "", btn(3, "One")))
 	if _, err := ApplyOn(context.Background(), f, cfg, &ledger.Ledger{}, false, nothingRuns, nil, 1); err != nil {
 		t.Fatal(err)
@@ -1803,8 +1687,6 @@ func TestApplyOnAsksForADroppedNotification(t *testing.T) {
 	shows(t, f, 1, 3, "One")
 }
 
-// An Apply with nothing to write says where the keyboard is: the profile it
-// was told, or the one the keyboard reported since.
 func TestApplyOnReportsTheProfile(t *testing.T) {
 	cfg := cfgOf(prof(1, "sc.toml", "", btn(3, "One")))
 	f := newFake(t)
@@ -1825,10 +1707,6 @@ func TestApplyOnReportsTheProfile(t *testing.T) {
 	}
 }
 
-// The redraw request after the positions restored in the first pass is an
-// event of the keyboard. When all five profiles are managed, no other table
-// is read before the second pass, and the last profile is still active: its
-// tables must not be written directly after that event.
 func TestApplyReadsBetweenARestoreAndTheTablesOfTheSameProfile(t *testing.T) {
 	f := newFake(t)
 	l := &ledger.Ledger{}
@@ -1843,7 +1721,6 @@ func TestApplyReadsBetweenARestoreAndTheTablesOfTheSameProfile(t *testing.T) {
 	}
 	mustApply(t, f, all(btn(3, "Four")), l, false)
 	n := len(f.calls)
-	// Position 3 of profile 4 goes back, position 5 is taken over.
 	rep := mustApply(t, f, all(btn(5, "Five")), l, false)
 	sameOwners(t, "Restored", rep.Restored, []ledger.Owner{own(4, 3)})
 	sameOwners(t, "Uploaded", rep.Uploaded, []ledger.Owner{own(4, 5)})

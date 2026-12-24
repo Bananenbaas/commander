@@ -1,16 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Package apply puts the configured layouts on the keyboard and gives the
-// positions kb7screen has taken over back their original contents.
-//
-// Nothing is retried: the first keyboard error stops the work and is returned
-// with its context. The ledger is changed in memory; it is stored through the
-// caller's save function at fixed points, and the caller saves it once more
-// when Apply or Restore returns.
-//
-// Canceling the context stops Apply and Restore only where nothing is left
-// half done: never during a picture upload, and never between a profile's
-// table writes. They then return ErrStopped.
 package apply
 
 import (
@@ -31,8 +20,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
 
-// Keyboard holds the keyboard operations apply and restore use. The
-// keyboard package's *KB provides them.
 type Keyboard interface {
 	EnableNotifications() error
 	SwitchProfile(p byte) error
@@ -52,11 +39,8 @@ type Keyboard interface {
 	FactoryReset() error
 }
 
-// ErrStopped is returned, wrapping the context's error, when Apply or Restore
-// stopped because its context was canceled.
 var ErrStopped = errors.New("apply: stopped")
 
-// stopped returns ErrStopped once ctx is canceled, and nil before.
 func stopped(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return fmt.Errorf("%w (%w)", ErrStopped, err)
@@ -64,63 +48,39 @@ func stopped(ctx context.Context) error {
 	return nil
 }
 
-// Rename is one profile given a new name.
 type Rename struct {
 	Profile byte
 	Name    string
 }
 
-// Report says what Apply or Restore did.
 type Report struct {
-	Uploaded, Skipped []ledger.Owner // buttons whose picture was sent, or was already in its slot
-	Restored          []ledger.Owner // positions given back their original contents
-	Lighting          []byte         // profiles whose stored lighting was written
-	Renamed           []Rename       // profiles given a new name
-	Written           []byte         // profiles whose defaults were written
-	Kept              []byte         // profiles that already held their defaults: read, not written
-	Notes             []string       // things the user should know about
-	// Began is set once WriteDefaults has sent its first table to the
-	// keyboard, also when that write failed: from then on the keyboard may
-	// hold part of the defaults. FactoryReset sets it once the reset is on
-	// its way: from then on the keyboard may have been reset.
-	Began bool
-	// On is the profile Apply left the keyboard on, or NoProfile when that
-	// is not known: no profile was given to start from and none was switched
-	// to, or a switch failed.
-	On int
+	Uploaded, Skipped []ledger.Owner
+	Restored          []ledger.Owner
+	Lighting          []byte
+	Renamed           []Rename
+	Written           []byte
+	Kept              []byte
+	Notes             []string
+	Began             bool
+	On                int
 }
 
-// NoProfile says the active profile is not known.
 const NoProfile = noProfile
 
 const (
 	maxProfile = 4
 
-	noProfile = -1               // the active profile is not known
-	eventWait = time.Millisecond // longest wait for one report of waiting input
-	maxEvents = 64               // most waiting reports read before a switch is left out
+	noProfile = -1
+	eventWait = time.Millisecond
+	maxEvents = 64
 
-	redrawTimeout = 5 * time.Second // wait for the redraw that follows a type table
+	redrawTimeout = 5 * time.Second
 )
 
-// session is the keyboard during one Apply or Restore. It remembers the
-// profile the keyboard last confirmed, so that a switch to the profile that
-// is already active is not sent: the keyboard does not confirm such a switch.
-// While the active profile is not known, as at the first switch of a session
-// that was given none, the switch goes through another profile first
-// (SwitchProfileFresh).
-//
-// A session can start from a profile its caller saw the keyboard on. The
-// keyboard cannot be asked which profile is active; it only reports changes.
-// So before a switch is left out, the session reads the input that waits and
-// asks for the last profile notification read (SeenProfile), which also
-// covers the reports dropped while something else was waited for. What stays
-// unseen is a change made on the keyboard between the caller's last look and
-// the opening of the keyboard here.
 type session struct {
 	kb       Keyboard
-	active   int  // the profile the keyboard is on as far as known, or noProfile
-	switched bool // a switch was sent, so the keyboard may have left its profile
+	active   int
+	switched bool
 }
 
 func newSession(kb Keyboard, active int) *session {
@@ -130,12 +90,6 @@ func newSession(kb Keyboard, active int) *session {
 	return &session{kb: kb, active: active}
 }
 
-// switchTo makes p the active profile. The switch is left out when the
-// keyboard last confirmed p and the input that waits reports no change since.
-// A failed switch leaves the active profile unknown. After a switch that was
-// sent, the button table of p is read, so that a table written next does not
-// follow the keyboard's confirmation directly; see readAfterEvent. The error
-// names p.
 func (s *session) switchTo(p byte) error {
 	if err := s.switchBare(p); err != nil {
 		return profileErr(p, err)
@@ -143,7 +97,6 @@ func (s *session) switchTo(p byte) error {
 	return nil
 }
 
-// switchBare is switchTo with the keyboard's error as it is.
 func (s *session) switchBare(p byte) error {
 	if s.active == int(p) {
 		s.follow()
@@ -167,31 +120,15 @@ func (s *session) switchBare(p byte) error {
 	return readAfterEvent(s.kb, p)
 }
 
-// readAfterEvent reads the button table of p and drops it. No table (0x29,
-// 0x25, 0x11, 0x16) is written directly after an event of the keyboard, which
-// is the confirmation of a profile switch or a redraw request: a table read
-// comes between them. Measured on 2026-11-29: the first table the keyboard
-// took right after such an event (0x29 1 ms after a confirmation, 0x29, 0x16
-// and 0x11 each 1 ms after a redraw request) left it deaf for about 5 s to
-// what came next, and every write that went well had a read before it, whose
-// status the keyboard held back for about 105 ms. Why is not known. Waiting
-// for the redraw request that follows a switch does not help: that is an
-// event too.
 func readAfterEvent(kb Keyboard, p byte) error {
 	_, err := kb.ReadButtons(p)
 	return err
 }
 
-// follow reads the input that waits, which the next switch would drop
-// unread, and takes the active profile from its profile notifications: the
-// profile may have been changed on the keyboard itself. Input that cannot be
-// read, or more than maxEvents reports of it, leaves the profile unknown.
 func (s *session) follow() {
 	for range maxEvents {
 		ev, err := s.kb.NextEvent(eventWait)
 		if errors.Is(err, device.ErrTimeout) {
-			// Nothing waits any more. A notification read and dropped
-			// earlier, while something else was waited for, still counts.
 			if p, ok := s.kb.SeenProfile(); ok {
 				s.active = int(p)
 			}
@@ -208,7 +145,6 @@ func (s *session) follow() {
 	s.active = noProfile
 }
 
-// job is one configured button with its rendered picture.
 type job struct {
 	o    ledger.Owner
 	b    layout.Button
@@ -216,9 +152,6 @@ type job struct {
 	hash string
 }
 
-// tables are a profile's tables as read in the first pass, with the
-// restored positions already written into them. The second pass writes the
-// whole type table back, so the restored positions keep their originals.
 type tables struct {
 	t29 *proto.Table29
 	t25 *proto.Table25
@@ -228,68 +161,10 @@ func where(o ledger.Owner) string {
 	return fmt.Sprintf("profile %d page %d position %d", o.Profile, o.Page, o.Position)
 }
 
-// Apply puts every layout of cfg on the keyboard.
-//
-// Every picture is rendered before the keyboard is touched, so a bad file or
-// a title that does not fit stops Apply before anything is sent. Then Apply
-// works in two passes over the profiles of cfg and those the ledger still
-// holds positions in, in ascending order. The first pass reads each profile's
-// tables, gives positions that are no longer in the layout their originals
-// back, records the originals of positions taken over for the first time and
-// stops trusting the slot of a position that no longer shows it; it ends by
-// reading the 0x29 tables of the other profiles and keeping the slots of
-// launchers kb7screen does not manage out of use (see avoidForeign). The second
-// pass assigns slots, sends the pictures and writes the tables, profile by
-// profile: the 0x29 table if an entry changed, then the whole 0x25 table,
-// after which Apply waits for the keyboard's redraw before it switches to
-// another profile. Removed positions have freed their slots before any is
-// assigned, and a slot shared with a lower profile is never given to another
-// picture while that profile still shows it. With full, every picture is sent
-// again.
-//
-// Last, Apply sets the stored lighting (report 0x11) of every profile whose
-// layout has [light] or [stored_light], in ascending order, where the
-// keyboard holds other colors or another brightness than the layout asks
-// for; see storeLighting. Other profiles' stored lighting is neither read
-// nor written.
-//
-// Then it renames the profiles whose layout has a name that differs from the
-// keyboard's, and gives a profile that a game profile no longer uses its
-// factory name back when the ledger says apply named it, in one write of
-// report 0x16; see rename.
-//
-// Apply switches to a profile only to write to it. When it switched and
-// succeeds, it ends on the profile the run command would choose: the first
-// one whose program is running, otherwise the desktop profile; when it had
-// nothing to write, the keyboard stays on the profile it is on. running may
-// be nil when no program is checked.
-//
-// Once ctx is canceled, Apply stops before the next profile of either pass,
-// or before the next picture. A profile whose pictures it stops between
-// still gets its tables written for the pictures already sent, and a slot
-// sent in this Apply that a position not yet written shows is no longer
-// trusted, so the next Apply sends it again and redraws every position that
-// shows it. Apply then returns ErrStopped.
-//
-// save, which may be nil, is called after the first pass, so the originals
-// are stored before anything is overwritten, and after each profile of the
-// second pass; an error from it stops Apply. The caller must also save after
-// Apply returns, whether or not it failed.
-//
-// A reporter in ctx (WithProgress) is told how far the second pass is:
-// StagePictures before each upload, StageButtons before the tables of each
-// profile that is written, StageStored once before the stored lighting and
-// the names when a layout has either, and StageFinishing before the last
-// switch. The first pass is not reported. Reporting sends nothing to the
-// keyboard and changes no call or its order.
 func Apply(ctx context.Context, kb Keyboard, cfg *layout.Config, l *ledger.Ledger, full bool, running func(name string) bool, save func() error) (Report, error) {
 	return ApplyOn(ctx, kb, cfg, l, full, running, save, NoProfile)
 }
 
-// ApplyOn is Apply for a caller that saw the keyboard on profile active just
-// before (NoProfile: not known). Apply then needs no detour through another
-// profile to be sure of the active one, and sends no switch at all when it
-// only writes to that profile. See session for what this relies on.
 func ApplyOn(ctx context.Context, kb Keyboard, cfg *layout.Config, l *ledger.Ledger, full bool, running func(name string) bool, save func() error, active int) (rep Report, err error) {
 	rep.On = NoProfile
 	jobs, err := renderAll(cfg)
@@ -336,9 +211,6 @@ func ApplyOn(ctx context.Context, kb Keyboard, cfg *layout.Config, l *ledger.Led
 		}
 		done, err := send(ctx, s, l, p, jobs[p], read[p], uploaded, &rep, count)
 		if err != nil {
-			// A stop leaves the jobs not taken unwritten; any other error
-			// may have come before the tables of this profile were
-			// written, so all of its jobs count as pending.
 			first := 0
 			if errors.Is(err, ErrStopped) {
 				first = done
@@ -380,8 +252,6 @@ func ApplyOn(ctx context.Context, kb Keyboard, cfg *layout.Config, l *ledger.Led
 	}
 	ReportProgress(ctx, Progress{Stage: StageFinishing})
 	if !s.switched {
-		// Nothing made Apply leave the profile the keyboard is on. One last
-		// look, so that On says where the keyboard is now.
 		if s.active != noProfile {
 			s.follow()
 		}
@@ -390,9 +260,6 @@ func ApplyOn(ctx context.Context, kb Keyboard, cfg *layout.Config, l *ledger.Led
 	return rep, s.switchTo(finalProfile(cfg, running))
 }
 
-// hasNames reports whether rename has the names table to read: a layout of
-// cfg names its profile, or a profile whose name the ledger says apply
-// manages is no longer used (freed).
 func hasNames(cfg *layout.Config, l *ledger.Ledger) bool {
 	for _, p := range cfg.Profiles {
 		if p.Name != "" {
@@ -402,12 +269,8 @@ func hasNames(cfg *layout.Config, l *ledger.Ledger) bool {
 	return len(freed(cfg, l)) > 0
 }
 
-// FactoryName is the name a factory-fresh keyboard gives profile p:
-// "DEFAULT 01" to "DEFAULT 05".
 func FactoryName(p byte) string { return fmt.Sprintf("DEFAULT %02d", int(p)+1) }
 
-// used returns the profiles cfg uses: those with a layout, and those a game
-// profile is on, also one without a KB7 file.
 func used(cfg *layout.Config) map[byte]bool {
 	out := map[byte]bool{}
 	for _, p := range cfg.Profiles {
@@ -424,9 +287,6 @@ func used(cfg *layout.Config) map[byte]bool {
 	return out
 }
 
-// freed returns, in ascending order, the profiles whose name the ledger says
-// apply manages and that cfg no longer uses: a game profile that was on it
-// was taken off the KB7, moved to another profile or deleted.
 func freed(cfg *layout.Config, l *ledger.Ledger) []byte {
 	in := used(cfg)
 	var out []byte
@@ -438,18 +298,6 @@ func freed(cfg *layout.Config, l *ledger.Ledger) []byte {
 	return out
 }
 
-// rename gives every profile whose layout has a name that differs from the
-// keyboard's that name, in one write of report 0x16 (the keyboard holds all
-// five names in it, and the write needs no profile switch). A profile that is
-// freed (see freed) gets its factory name back in the same write, so the
-// keyboard no longer shows the name of a game profile that left it. A profile
-// no game profile ever used keeps the name it has. Nothing is read when no
-// layout has a name and no profile is freed, and nothing written when every
-// name already matches.
-//
-// The ledger records every profile a layout names (Name), and forgets a freed
-// profile once its factory name is on the keyboard, and a profile in use
-// whose layout has no name: that name is the keyboard's own.
 func rename(kb Keyboard, cfg *layout.Config, l *ledger.Ledger, rep *Report) error {
 	type want struct {
 		p    byte
@@ -502,8 +350,6 @@ func rename(kb Keyboard, cfg *layout.Config, l *ledger.Ledger, rep *Report) erro
 	return nil
 }
 
-// lit returns the profiles of cfg with [light] or [stored_light], in
-// ascending order.
 func lit(cfg *layout.Config) []layout.Profile {
 	var out []layout.Profile
 	for _, p := range cfg.Profiles {
@@ -515,10 +361,6 @@ func lit(cfg *layout.Config) []layout.Profile {
 	return out
 }
 
-// readStored reads the stored lighting (report 0x11) of profile p. When the
-// table cannot be read while another profile is active (reading the table
-// of an inactive profile is not measured), it switches to p and reads it
-// again.
 func readStored(s *session, p byte) (*proto.Table11, error) {
 	t, err := s.kb.ReadLightsTable(p)
 	if err != nil {
@@ -532,8 +374,6 @@ func readStored(s *session, p byte) (*proto.Table11, error) {
 	return t, nil
 }
 
-// writeStored switches to the profile t names and writes t as its stored
-// lighting.
 func writeStored(s *session, t *proto.Table11) error {
 	p := t.Profile()
 	if err := s.switchBare(p); err != nil {
@@ -545,14 +385,6 @@ func writeStored(s *session, t *proto.Table11) error {
 	return nil
 }
 
-// storeLighting reads the stored lighting of p (readStored) and writes it
-// back when it differs from what the layout asks for, switching to p first
-// (writeStored). The colors
-// asked for are the [stored_light] color on every LED when it gives one,
-// else the still picture of the [light] layers (light.Still), else the ones
-// the keyboard holds; the brightness is the [stored_light] one when given,
-// else the keyboard's. Every byte the table does not interpret is written
-// back as read. It reports whether it wrote.
 func storeLighting(s *session, p layout.Profile) (bool, error) {
 	t, err := readStored(s, p.Number)
 	if err != nil {
@@ -586,14 +418,6 @@ func storeLighting(s *session, p layout.Profile) (bool, error) {
 	return true, nil
 }
 
-// avoidForeign ends the first pass. It reads the 0x29 table of every profile
-// not read yet; a table is read for any profile without switching to it.
-// Every slot shown by an application button that the ledger does not own
-// and that the layouts do not take over belongs to a launcher kb7screen does
-// not manage, on any page: the ledger is told to leave such a slot alone, with
-// a note. When the layouts' pictures do not fit in the slots that are left,
-// avoidForeign refuses, naming the launchers, before any picture is uploaded
-// (the first pass may already have restored removed positions).
 func avoidForeign(kb Keyboard, l *ledger.Ledger, jobs map[byte][]job, read map[byte]tables, rep *Report) error {
 	taken := map[ledger.Owner]bool{}
 	hashes := map[string]bool{}
@@ -644,10 +468,6 @@ func avoidForeign(kb Keyboard, l *ledger.Ledger, jobs map[byte][]job, read map[b
 	return nil
 }
 
-// distrust forgets the content of every slot sent in this Apply that one of
-// the pending jobs, whose positions may not have been written, still uses: those
-// positions were not redrawn, and the next Apply must send the slot again to
-// redraw them.
 func distrust(l *ledger.Ledger, uploaded map[byte]bool, pending []job) {
 	for _, j := range pending {
 		if n, ok := l.SlotOf(j.o); ok && uploaded[n] {
@@ -666,8 +486,6 @@ func saveLedger(save func() error) error {
 	return nil
 }
 
-// renderAll renders every button, sorted per profile by page and position,
-// and refuses layouts that need more pictures than there are slots.
 func renderAll(cfg *layout.Config) (map[byte][]job, error) {
 	jobs, n, err := renderJobs(cfg)
 	if err != nil {
@@ -679,15 +497,11 @@ func renderAll(cfg *layout.Config) (map[byte][]job, error) {
 	return jobs, nil
 }
 
-// CheckPictures renders every button of cfg and returns the number of
-// different pictures, or an error naming the button that does not render.
 func CheckPictures(cfg *layout.Config) (int, error) {
 	_, n, err := renderJobs(cfg)
 	return n, err
 }
 
-// renderJobs renders every button, sorted per profile by page and position,
-// and counts the different pictures.
 func renderJobs(cfg *layout.Config) (map[byte][]job, int, error) {
 	jobs := map[byte][]job{}
 	hashes := map[string]bool{}
@@ -695,8 +509,6 @@ func renderJobs(cfg *layout.Config) (map[byte][]job, int, error) {
 		for _, b := range p.Buttons {
 			data, err := render(b)
 			if err != nil {
-				// The file as the folder names it: a layout in its root, or
-				// a KB7 file such as devices/kb7/profiles/x.toml.
 				name := filepath.Base(p.File)
 				if rel, rerr := filepath.Rel(cfg.Dir, p.File); rerr == nil && !strings.HasPrefix(rel, "..") {
 					name = filepath.ToSlash(rel)
@@ -719,7 +531,6 @@ func renderJobs(cfg *layout.Config) (map[byte][]job, int, error) {
 	return jobs, len(hashes), nil
 }
 
-// render returns the encoded picture of a button.
 func render(b layout.Button) ([]byte, error) {
 	img, err := RenderButton(b)
 	if err != nil {
@@ -728,9 +539,6 @@ func render(b layout.Button) ([]byte, error) {
 	return picture.Encode(img)
 }
 
-// RenderButton draws a button's picture: the part of its own picture its
-// crop chooses (all of it, fitted, without a crop), or the built-in style
-// with its symbol and title. Apply sends exactly this image.
 func RenderButton(b layout.Button) (*image.NRGBA, error) {
 	if b.Picture != "" {
 		src, err := loadPNG(b.Picture)
@@ -761,9 +569,6 @@ func loadPNG(path string) (image.Image, error) {
 	return img, nil
 }
 
-// managed returns, in ascending order, the profiles of cfg and those the
-// ledger still holds positions in. It refuses a ledger that lists a position
-// kb7screen does not manage, before anything is sent.
 func managed(cfg *layout.Config, l *ledger.Ledger) ([]byte, error) {
 	set := map[byte]bool{}
 	for _, p := range cfg.Profiles {
@@ -795,7 +600,6 @@ func checkOwners(owners []ledger.Owner) error {
 	return nil
 }
 
-// indexes returns the 0x29 and 0x25 entries of a position.
 func indexes(o ledger.Owner) (i29, i25 int, err error) {
 	if i29, err = proto.Entry29Index(o.Page, o.Position); err != nil {
 		return 0, 0, err
@@ -806,8 +610,6 @@ func indexes(o ledger.Owner) (i29, i25 int, err error) {
 	return i29, i25, nil
 }
 
-// places lists every position of a profile that has a 0x29 entry, page by
-// page.
 func places(profile int) []ledger.Owner {
 	var out []ledger.Owner
 	for pg := 1; pg <= proto.Pages; pg++ {
@@ -820,18 +622,11 @@ func places(profile int) []ledger.Owner {
 	return out
 }
 
-// showsSlot reports whether e is an application button showing slot n.
 func showsSlot(e proto.Entry29, n byte) bool {
 	want := proto.AppEntry(n, "")
 	return e.Mod == want.Mod && e.Key == want.Key && e.Kind == want.Kind && e.Slot == want.Slot
 }
 
-// prepare is the first pass over one profile: it reads the tables, restores
-// and releases the positions no longer in the layout, records originals and
-// stops trusting slots that a position no longer shows. Nothing else is
-// written. The tables are read without switching to the profile (both read
-// the same while another profile is active); it switches only when there are
-// positions to restore.
 func prepare(s *session, l *ledger.Ledger, p byte, jobs []job, rep *Report) (tables, error) {
 	t29, err := s.kb.ReadButtons(p)
 	if err != nil {
@@ -861,16 +656,11 @@ func prepare(s *session, l *ledger.Ledger, p byte, jobs []job, rep *Report) (tab
 		return tables{}, profileErr(p, err)
 	}
 	if len(gone) > 0 {
-		// The restore ended on a redraw request, and the second pass may
-		// write to this profile with no switch and no other read before it.
 		if err := readAfterEvent(s.kb, p); err != nil {
 			return tables{}, profileErr(p, err)
 		}
 	}
 
-	// A position that does not show the slot the ledger gives it was changed
-	// by someone else, who may have reused the slot as well, or an earlier
-	// apply stopped before writing it: the slot's picture is not trusted.
 	for _, j := range jobs {
 		i29, i25, err := indexes(j.o)
 		if err != nil {
@@ -886,16 +676,6 @@ func prepare(s *session, l *ledger.Ledger, p byte, jobs []job, rep *Report) (tab
 	return tables{t29, t25}, nil
 }
 
-// send is the second pass over one profile: it assigns the slots, sends the
-// pictures that are not in them, writes the 0x29 table once if an entry
-// changed and the whole 0x25 table when a position is to be redrawn. It
-// switches to the profile only when there is something to send. uploaded
-// collects the slots
-// sent during this Apply, so every position showing one is redrawn.
-//
-// Once ctx is canceled, send takes no further job, writes the tables for
-// the jobs it has taken and returns ErrStopped. It returns the number of jobs
-// taken; the positions of the others are left as they are.
 func send(ctx context.Context, s *session, l *ledger.Ledger, p byte, jobs []job, t tables, uploaded map[byte]bool, rep *Report, count *tally) (int, error) {
 	var stop error
 	slots := make([]byte, 0, len(jobs))
@@ -916,9 +696,6 @@ func send(ctx context.Context, s *session, l *ledger.Ledger, p byte, jobs []job,
 				}
 			}
 			if err != nil {
-				// The slot does not hold the picture, or not all of it. The
-				// position stays managed, as the keyboard may still show the
-				// slot there, and the next apply sends the picture again.
 				l.ForgetSlot(slot)
 				return len(slots), err
 			}
@@ -937,17 +714,6 @@ func send(ctx context.Context, s *session, l *ledger.Ledger, p byte, jobs []job,
 	return done, stop
 }
 
-// write is the end of send: it writes the 0x29 table once if the entry of a
-// job changed, and then the whole 0x25 table, with every job's position an
-// application button and every other position as read, if a position is to
-// be redrawn: its entry or type changed, or the slot it shows was sent in
-// this Apply. The keyboard redraws once it has taken the 0x25 table over;
-// write waits for that, so that no later switch moves a queued change to
-// another profile. Nothing stops it half way but a keyboard error.
-//
-// The per-position type report (0x35) is not used: it names no profile and
-// the keyboard queues it, so a switch sent after it can change the wrong
-// profile.
 func write(s *session, p byte, jobs []job, slots []byte, t tables, uploaded map[byte]bool, count *tally) error {
 	changed := false
 	redraw := false
@@ -993,10 +759,6 @@ func write(s *session, p byte, jobs []job, slots []byte, t tables, uploaded map[
 	return nil
 }
 
-// writeTypes writes a whole type table and waits for the keyboard to redraw,
-// which says it has taken the table over. Until then a profile switch could
-// move the change to another profile, so an error leaves the caller to stop
-// without switching.
 func writeTypes(kb Keyboard, t25 *proto.Table25) error {
 	if err := kb.WriteTypes(t25); err != nil {
 		return err
@@ -1007,10 +769,6 @@ func writeTypes(kb Keyboard, t25 *proto.Table25) error {
 	return nil
 }
 
-// finalProfile is the profile the run command would choose: the one of the
-// game started last, or the desktop profile when no game with a profile runs.
-// Apply cannot know the start order, so games running now count as started
-// together and the first game in the order of cfg.Games wins.
 func finalProfile(cfg *layout.Config, running func(string) bool) byte {
 	if running == nil {
 		return cfg.DesktopProfile()
@@ -1025,18 +783,6 @@ func finalProfile(cfg *layout.Config, running func(string) bool) byte {
 	return p
 }
 
-// Restore gives the positions the ledger lists for profile their recorded
-// original contents, releases them and drops their originals. Positions
-// without a recorded original are emptied. It switches to profile to do so
-// and does not switch back.
-//
-// Restore works on one profile, whose tables are written together, so a
-// canceled ctx stops it only before it touches the keyboard; it then returns
-// ErrStopped and nothing was changed.
-//
-// save, which may be nil, is called once the positions are restored; an error
-// from it is returned. The caller must also save after Restore returns,
-// whether or not it failed.
 func Restore(ctx context.Context, kb Keyboard, l *ledger.Ledger, profile byte, save func() error) (Report, error) {
 	var rep Report
 	if profile > maxProfile {
@@ -1076,12 +822,6 @@ func Restore(ctx context.Context, kb Keyboard, l *ledger.Ledger, profile byte, s
 	return rep, nil
 }
 
-// restore writes the originals of owners, checked by checkOwners, into the
-// profile's 0x29 and then its whole 0x25, and waits for the keyboard's
-// redraw. Once the keyboard has redrawn, it releases
-// the positions and drops their originals, so a later takeover records what
-// they hold then. An original label the table cannot hold is left empty,
-// with a note.
 func restore(kb Keyboard, l *ledger.Ledger, t29 *proto.Table29, t25 *proto.Table25, owners []ledger.Owner, rep *Report) error {
 	if len(owners) == 0 {
 		return nil
@@ -1091,7 +831,7 @@ func restore(kb Keyboard, l *ledger.Ledger, t29 *proto.Table29, t25 *proto.Table
 		if err != nil {
 			return fmt.Errorf("%s: %w", where(o), err)
 		}
-		orig, _ := l.Original(o) // without one: an all-zero entry and type 00/00
+		orig, _ := l.Original(o)
 		e := orig.Entry
 		if err := t29.SetEntry(i29, e); err != nil {
 			e.Label = ""

@@ -91,9 +91,6 @@ func TestUploadFramesErrors(t *testing.T) {
 	}
 }
 
-// The frame count of a background upload is pinned by the capture
-// 06-screen-background-quadrants-1: 14,006 frames for background and
-// thumbnail together.
 func TestBackgroundFrames(t *testing.T) {
 	full := make([]byte, BackgroundSize)
 	thumb := make([]byte, PictureSize)

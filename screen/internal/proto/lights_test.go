@@ -65,7 +65,7 @@ func TestLights11(t *testing.T) {
 	var want LightPayload
 	SetLED(&want, 0, 0x10, 0x40, 0xc0)
 	SetLED(&want, 17, 1, 2, 3)
-	SetLED(&want, 111, 0xff, 0xfe, 0xfd) // the last LED, in the last block
+	SetLED(&want, 111, 0xff, 0xfe, 0xfd)
 	b := make([]byte, Len11)
 	copy(b, []byte{0x11, 0x5c, 0x01, 0x00, 0x01, 0x06, 0x63, 0x0b, 0x01, 0x00})
 	copy(b[10:346], want[:336])
@@ -97,8 +97,6 @@ func TestLights11(t *testing.T) {
 	}
 }
 
-// blueBlock is a 0x11 block like the ones in 46-light-save-static-blue-1:
-// profile 3, brightness 99, every LED 28, 54, 255.
 func blueBlock() []byte {
 	b := make([]byte, Len11)
 	copy(b, []byte{0x11, 0x5c, 0x01, 0x03, 0x01, 0x06, 0x63, 0x0b, 0x01, 0x00})
@@ -111,7 +109,6 @@ func blueBlock() []byte {
 	return b
 }
 
-// differing lists the offsets where a and b differ.
 func differing(a, b []byte) []int {
 	var out []int
 	for i := range a {
@@ -186,7 +183,6 @@ func TestTable11RoundTrip(t *testing.T) {
 	if _, err := ParseTable11(after); err != nil {
 		t.Errorf("sum after SetColors: %v", err)
 	}
-	// The table keeps its own copy.
 	after[7] = 0x99
 	if tb.Bytes()[7] != 0x0b {
 		t.Error("Bytes shares memory with the table")

@@ -40,7 +40,6 @@ func TestParseFactoryReset(t *testing.T) {
 		{"factory-reset", "a", "b", "--yes"},
 		{"factory-reset", "cfg", "--full"},
 		{"factory-reset", "cfg", "--profile", "1"},
-		// No other command takes --yes.
 		{"defaults", "cfg", "--yes"},
 		{"apply", "cfg", "--yes"},
 		{"restore", "cfg", "--profile", "1", "--yes"},
@@ -73,9 +72,6 @@ func TestUsageListsFactoryReset(t *testing.T) {
 	}
 }
 
-// Without --yes nothing is done: the command says what it would do and that
-// --yes is needed, before anything looks for Swarm II, the run lock or the
-// keyboard.
 func TestFactoryResetNeedsYes(t *testing.T) {
 	dir := t.TempDir()
 	var out, errOut bytes.Buffer
@@ -111,9 +107,6 @@ func TestFactoryResetNeedsAFolder(t *testing.T) {
 	}
 }
 
-// The end of a factory reset: a rest of the kind factory when it worked, the
-// notice as unfinished when the reset was sent and the keyboard did not
-// answer, and nothing when it never started.
 func TestFactoryResetEnded(t *testing.T) {
 	failed := errors.New("reading the names after the reset: timeout")
 	t.Run("worked", func(t *testing.T) {
@@ -173,8 +166,6 @@ func TestFactoryResetEnded(t *testing.T) {
 	})
 }
 
-// A plain apply after a factory reset is refused with what is on the
-// keyboard, and apply --full gets past it as past any rest.
 func TestApplyAfterAFactoryResetIsRefused(t *testing.T) {
 	dir := testConfig(t)
 	if err := defaults.SetRest(dir, defaults.RestFactory); err != nil {
@@ -194,7 +185,6 @@ func TestApplyAfterAFactoryResetIsRefused(t *testing.T) {
 	if rest, _ := markers(t, dir); rest != defaults.RestFactory {
 		t.Errorf("rest %q afterward, want it kept", rest)
 	}
-	// The rest ends once apply --full worked, as any other.
 	if err := applied(&out, dir, true, nil); err != nil {
 		t.Fatal(err)
 	}

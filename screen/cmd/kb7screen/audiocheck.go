@@ -10,14 +10,8 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/audio"
 )
 
-// audioSeconds is how long the audio command follows the changes.
 const audioSeconds = 20
 
-// doAudio is a developer check of the volume mixer's audio side: it prints
-// the system volume, the number of output devices followed and the programs
-// with sound sessions on any of them, then again after every change Windows
-// reports, for audioSeconds. It does not touch the keyboard and changes no
-// volume.
 func doAudio(stdout, stderr io.Writer) error {
 	a, err := audio.New(func(format string, args ...any) {
 		fmt.Fprintf(stderr, format+"\n", args...)

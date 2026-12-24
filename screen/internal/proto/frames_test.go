@@ -8,7 +8,6 @@ import (
 	"testing"
 )
 
-// eq compares got against a space-separated lowercase hex string.
 func eq(t *testing.T, got []byte, want string) {
 	t.Helper()
 	parts := make([]string, len(got))
@@ -31,8 +30,6 @@ func TestFrames(t *testing.T) {
 	eq(t, WidgetType(2, 0x39, 0x00), "35 0c 01 02 01 00 39 00 00 00 7e 00")
 }
 
-// The factory reset is the four bytes Swarm II was seen writing for its
-// "reset to default", and nothing else.
 func TestFactoryReset(t *testing.T) {
 	eq(t, FactoryReset(), "a5 f2 00 00")
 }

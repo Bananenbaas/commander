@@ -67,25 +67,20 @@ Flags:
   --version    print the version
 `
 
-// command is a parsed command line.
 type command struct {
 	name    string
-	config  string // config folder (image file for background), empty for check and read
-	profile int    // read and restore
-	full    bool   // apply
-	yes     bool   // factory-reset
-	out     string // preview
-	seconds int    // keytest
+	config  string
+	profile int
+	full    bool
+	yes     bool
+	out     string
+	seconds int
 }
 
-// errHelp is returned by parseArgs when the usage text was asked for.
 var errHelp = errors.New("help requested")
 
-// errVersion is returned by parseArgs when the version was asked for.
 var errVersion = errors.New("version requested")
 
-// parseArgs parses the command line without the program name. Flags and the
-// config folder may come in any order.
 func parseArgs(args []string) (command, error) {
 	var c command
 	if len(args) == 0 {
@@ -100,7 +95,7 @@ func parseArgs(args []string) (command, error) {
 	c.name = args[0]
 	needsConfig, needsProfile := false, false
 	switch c.name {
-	case "check", "keytest", "audio": // audio: a developer check, not in the usage text
+	case "check", "keytest", "audio":
 	case "read":
 		needsProfile = true
 	case "preview", "apply", "defaults", "factory-reset", "run", "stop", "reload", "background":

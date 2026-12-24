@@ -12,12 +12,10 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/procs"
 )
 
-// A profile chosen on the keyboard by hand, which the keyboard is known to
-// be on, is kept without any switch, and the next polls leave it alone.
 func TestResumeKeepsTheActiveProfileWithoutSwitching(t *testing.T) {
 	test(t, func(h *harness) {
 		h.resume = &Resume{Profile: 4, Active: true}
-		h.scripts = [][]item{tap(3)} // profile 4 has no buttons: nothing happens
+		h.scripts = [][]item{tap(3)}
 		h.onPoll[3] = h.cancel
 		got := statusRun(h)
 		h.want("poll", "open", "notify", "poll", "poll", "poll", "close")
@@ -29,7 +27,6 @@ func TestResumeKeepsTheActiveProfileWithoutSwitching(t *testing.T) {
 	})
 }
 
-// Program starts and stops after a resumed connect switch as always.
 func TestResumeThenProgramsSwitchAsBefore(t *testing.T) {
 	test(t, func(h *harness) {
 		h.resume = &Resume{Profile: 4, Active: true}
@@ -44,8 +41,6 @@ func TestResumeThenProgramsSwitchAsBefore(t *testing.T) {
 	})
 }
 
-// A running program whose profile differs from the resumed one wins; the
-// active profile is known, so a plain switch is enough.
 func TestResumeLosesToARunningProgram(t *testing.T) {
 	test(t, func(h *harness) {
 		h.resume = &Resume{Profile: 4, Active: true}
@@ -66,7 +61,6 @@ func TestResumeOnTheRunningProgramsProfile(t *testing.T) {
 	})
 }
 
-// The desktop profile, resumed while active, needs no switch either.
 func TestResumeOnTheExpectedProfile(t *testing.T) {
 	test(t, func(h *harness) {
 		h.resume = &Resume{Profile: 0, Active: true}
@@ -76,9 +70,6 @@ func TestResumeOnTheExpectedProfile(t *testing.T) {
 	})
 }
 
-// When the keyboard may have changed profile since (an Apply switched
-// profiles), the resumed profile is still chosen, through another profile
-// first.
 func TestResumeNotKnownActive(t *testing.T) {
 	test(t, func(h *harness) {
 		h.resume = &Resume{Profile: 4}
@@ -88,8 +79,6 @@ func TestResumeNotKnownActive(t *testing.T) {
 	})
 }
 
-// Only the first connect of Run resumes; after an unplug Run connects as
-// always.
 func TestResumeOnlyAtTheFirstConnect(t *testing.T) {
 	test(t, func(h *harness) {
 		h.resume = &Resume{Profile: 4, Active: true}
@@ -103,8 +92,6 @@ func TestResumeOnlyAtTheFirstConnect(t *testing.T) {
 	})
 }
 
-// A keyboard that is gone may come back on any profile: the resume is
-// dropped.
 func TestResumeDroppedWhenTheKeyboardIsGone(t *testing.T) {
 	test(t, func(h *harness) {
 		h.resume = &Resume{Profile: 4, Active: true}
@@ -120,8 +107,6 @@ func TestResumeDroppedWhenTheKeyboardIsGone(t *testing.T) {
 	})
 }
 
-// A connect that fails before it switches leaves the profile alone: the
-// resume is kept for the next one.
 func TestResumeKeptAcrossAFailureBeforeTheSwitch(t *testing.T) {
 	t.Run("open", func(t *testing.T) {
 		test(t, func(h *harness) {
@@ -153,7 +138,6 @@ func TestResumeKeptAcrossAFailureBeforeTheSwitch(t *testing.T) {
 	})
 }
 
-// Swarm II may change the profile: once it ran, the resume is dropped.
 func TestResumeDroppedBySwarm(t *testing.T) {
 	test(t, func(h *harness) {
 		h.resume = &Resume{Profile: 4, Active: true}
@@ -165,8 +149,6 @@ func TestResumeDroppedBySwarm(t *testing.T) {
 	})
 }
 
-// After an Apply the keyboard is on the profile the Apply left it on: no
-// switch when that is the resumed profile, one plain switch when it is not.
 func TestResumeKnownProfile(t *testing.T) {
 	test(t, func(h *harness) {
 		h.resume = &Resume{Profile: 4, Known: true, On: 4}

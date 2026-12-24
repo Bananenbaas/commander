@@ -14,7 +14,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/ledger"
 )
 
-// reports collects the progress reports of one run, each as "stage done/total".
 type reports []string
 
 func (r *reports) ctx() context.Context {
@@ -30,7 +29,6 @@ func (r reports) check(t *testing.T, want ...string) {
 	}
 }
 
-// named gives profile p a name, so that the apply has names to write.
 func named(p layout.Profile, name string) layout.Profile {
 	p.Name = name
 	return p
@@ -47,15 +45,12 @@ func TestApplyReportsProgress(t *testing.T) {
 	if _, err := ApplyOn(r.ctx(), f, cfg, l, false, nothingRuns, nil, NoProfile); err != nil {
 		t.Fatal(err)
 	}
-	// A report comes before each upload and before the tables of each
-	// profile, in the order the keyboard is written to.
 	r.check(t,
 		"pictures 0/3", "buttons 0/2",
 		"pictures 1/3", "pictures 2/3", "buttons 1/2",
 		"stored 0/0", "finishing 0/0")
 }
 
-// The reports sit between the keyboard calls and change none of them.
 func TestApplyReportsBetweenTheKeyboardCalls(t *testing.T) {
 	plain := newFake(t)
 	cfg := cfgOf(
@@ -87,9 +82,6 @@ func TestApplyReportsBetweenTheKeyboardCalls(t *testing.T) {
 	}
 }
 
-// Pictures that are in their slots already are not counted: the total is the
-// number of uploads this run makes, and a profile nothing changes in is no
-// profile to write.
 func TestApplyProgressLeavesOutWhatIsSkipped(t *testing.T) {
 	f := newFake(t)
 	l := &ledger.Ledger{}
@@ -113,7 +105,6 @@ func TestApplyProgressLeavesOutWhatIsSkipped(t *testing.T) {
 	}
 	r.check(t, "pictures 0/2", "pictures 1/2", "buttons 0/1", "finishing 0/0")
 
-	// Nothing to send at all: only the end is reported.
 	r = nil
 	if _, err := ApplyOn(r.ctx(), f, cfg, l, false, nothingRuns, nil, NoProfile); err != nil {
 		t.Fatal(err)
@@ -121,7 +112,6 @@ func TestApplyProgressLeavesOutWhatIsSkipped(t *testing.T) {
 	r.check(t, "finishing 0/0")
 }
 
-// Counting the uploads beforehand leaves the ledger as it would be without.
 func TestApplyProgressDoesNotChangeTheSlots(t *testing.T) {
 	cfg := cfgOf(
 		prof(0, "desktop.toml", "", btn(0, "Zero"), btn(1, "Same"), btn(2, "Same")),
@@ -159,8 +149,6 @@ func TestWriteDefaultsReportsProgress(t *testing.T) {
 	r.check(t, want...)
 	checkAllCalls(t, f, 0, defaultsWrites("fresh 0", false))
 
-	// Profiles that hold their defaults are left alone and still counted, so
-	// the bar moves evenly.
 	f = newFake(t)
 	s := defaults.Factory()
 	holds(f, s)
@@ -185,8 +173,6 @@ func TestFactoryResetReportsNoProgress(t *testing.T) {
 	r.check(t)
 }
 
-// A report without a reporter does nothing, a nil reporter counts as none,
-// and a reporter that panics does not take the work down with it.
 func TestProgressWithoutAReporter(t *testing.T) {
 	ReportProgress(WithProgress(context.Background(), func(Progress) { panic("reporter") }), Progress{Stage: StageStored})
 	ReportProgress(context.Background(), Progress{Stage: StagePictures, Done: 1, Total: 2})

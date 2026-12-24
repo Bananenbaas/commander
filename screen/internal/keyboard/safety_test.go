@@ -12,8 +12,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
 
-// tickSpy advances the clock by step on every read and answers each with the
-// given report or a junk frame, so that nothing ever completes.
 type tickSpy struct {
 	*device.Fake
 	c              *clock
@@ -33,7 +31,7 @@ func (s *tickSpy) ReadInput(d time.Duration) ([]byte, error) {
 func (s *tickSpy) ReadStream(d time.Duration) ([64]byte, error) {
 	s.streamReads++
 	if s.streamReads == 1 {
-		return s.Fake.ReadStream(d) // the drain: quiet
+		return s.Fake.ReadStream(d)
 	}
 	s.streamTimeouts = append(s.streamTimeouts, d)
 	s.c.t = s.c.t.Add(s.step)
@@ -99,7 +97,7 @@ func TestUploadOpenerWriteTimeoutIsLeftOpen(t *testing.T) {
 			reads++
 		}
 	}
-	if reads != 1 { // only the drain
+	if reads != 1 {
 		t.Fatalf("%d stream reads, want only the drain", reads)
 	}
 }
@@ -116,7 +114,6 @@ func TestUploadOpenerWriteDisconnectedIsPlain(t *testing.T) {
 
 func TestUploadComparesFullFrame(t *testing.T) {
 	frames, _ := proto.UploadFrames(1, picture())
-	// Opener echo differing only in byte 63.
 	bad := frames[0].Ack
 	bad[63] ^= 1
 	s := &spy{Fake: &device.Fake{Echo: true}, junk: bad, junkAt: 2}
@@ -124,7 +121,6 @@ func TestUploadComparesFullFrame(t *testing.T) {
 	if err := kb.Upload(1, picture()); !errors.Is(err, ErrOpenerRefused) {
 		t.Fatalf("opener: got %v", err)
 	}
-	// Block-open echo differing only in byte 63.
 	bad = frames[1].Ack
 	bad[63] ^= 1
 	f := &device.Fake{Echo: true}
@@ -200,7 +196,7 @@ func TestSettleBeforeOtherReports(t *testing.T) {
 	kb, c := newTest(f)
 	tb, _ := proto.ParseTable29(blank29(0))
 	_ = kb.WriteButtons(tb)
-	_ = kb.SwitchProfile(1) // times out; only the pause matters here
+	_ = kb.SwitchProfile(1)
 	if len(c.sleeps) == 0 || c.sleeps[0] != 200*time.Millisecond {
 		t.Fatalf("sleeps %v", c.sleeps)
 	}
@@ -210,5 +206,30 @@ func TestSettleBeforeOtherReports(t *testing.T) {
 	_, _ = kb.ReadButtons(0)
 	if len(c.sleeps) < 1 || c.sleeps[0] != 200*time.Millisecond {
 		t.Fatalf("read did not wait: %v", c.sleeps)
+	}
+}
+
+type lateSpy struct{ *device.Fake }
+
+func (s lateSpy) WriteStream(fr [64]byte) error {
+	err := s.Fake.WriteStream(fr)
+	var late [64]byte
+	late[0], late[1] = 0x32, 0xff
+	s.QueueStream(late)
+	return err
+}
+
+func TestStreamLightsTakesALateAnswerOnlyAfterAMissedOne(t *testing.T) {
+	f := &device.Fake{}
+	kb, _ := newTest(lateSpy{f})
+	err := kb.StreamLights(new(proto.LightPayload))
+	if !errors.Is(err, device.ErrTimeout) || !strings.Contains(err.Error(), "bank 1 ") {
+		t.Errorf("err = %v, want bank 1 as the first one not acknowledged", err)
+	}
+	if errors.Is(err, ErrStreamSilent) {
+		t.Errorf("err = %v, but banks 2 to 6 were answered late", err)
+	}
+	if n := len(f.Frames()); n != 6 {
+		t.Errorf("%d frames written, want all 6", n)
 	}
 }

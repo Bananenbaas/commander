@@ -13,8 +13,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
 
-// screen15 is report 0x0d as capture 59-swarm-screen-timeout-1 read it: 15
-// minutes.
 func screen15(t *testing.T) *proto.Table0d {
 	t.Helper()
 	s, err := proto.ParseTable0d([]byte{0x0d, 0x14, 0x0f, 0x08, 0x00, 0x0f, 0x64, 0x00, 0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})
@@ -48,13 +46,11 @@ func TestSaveThenLoadTheScreen(t *testing.T) {
 	if loaded.Screen == nil || !bytes.Equal(loaded.Screen.Bytes(), s.Screen.Bytes()) {
 		t.Errorf("loaded screen %v", loaded.Screen)
 	}
-	// The screen settings do not count for the kind.
 	if Kind(loaded) != KindFactory {
 		t.Errorf("Kind = %s, want factory", Kind(loaded))
 	}
 }
 
-// A snapshot taken before Commander read the screen settings has none.
 func TestLoadWithoutTheScreen(t *testing.T) {
 	dir := t.TempDir()
 	if err := Save(dir, Factory(), Info{Taken: t0, Version: "1", Kind: KindFactory}); err != nil {
@@ -84,8 +80,6 @@ func TestLoadRefusesADamagedScreen(t *testing.T) {
 	}
 }
 
-// Replace keeps the old screen.bin with the old snapshot, and a new snapshot
-// without one does not take the old one over.
 func TestReplaceKeepsTheOldScreen(t *testing.T) {
 	dir := t.TempDir()
 	s := Factory()
@@ -106,8 +100,6 @@ func TestReplaceKeepsTheOldScreen(t *testing.T) {
 	}
 }
 
-// A screen.bin left behind without defaults.toml is not taken over by a
-// snapshot without the screen settings.
 func TestSaveRemovesALeftoverScreen(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.MkdirAll(Dir(dir), 0o755); err != nil {

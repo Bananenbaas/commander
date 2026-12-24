@@ -30,9 +30,6 @@ func cropPNG(t *testing.T, img image.Image) string {
 	return p
 }
 
-// TestUncroppedButtonPicturesUnchanged pins KB7 buttons with an own
-// picture and no crop to the hashes of the drawing before a part of a
-// picture could be chosen, so that nothing is sent to the KB7 again for it.
 func TestUncroppedButtonPicturesUnchanged(t *testing.T) {
 	for _, c := range []struct {
 		w, h  int
@@ -63,8 +60,6 @@ func TestUncroppedButtonPicturesUnchanged(t *testing.T) {
 	}
 }
 
-// TestButtonPictureCrop: the KB7 draws the part of its own picture that
-// the crop chooses, over the whole 142 x 148.
 func TestButtonPictureCrop(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 200, 100))
 	for y := 0; y < 100; y++ {

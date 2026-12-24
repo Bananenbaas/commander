@@ -14,7 +14,6 @@ var engineStart = time.Unix(1_000_000, 0)
 
 func at(d time.Duration) time.Time { return engineStart.Add(d) }
 
-// rgbOf reads LED led out of a payload: block led/16, offsets +0, +16, +32.
 func rgbOf(p *proto.LightPayload, led int) [3]byte {
 	base := led/16*48 + led%16
 	return [3]byte{p[base], p[base+16], p[base+32]}
@@ -41,7 +40,6 @@ func staticLayer(col string) LayerConfig {
 	return LayerConfig{Effect: "static", Settings: map[string]any{"color": col}}
 }
 
-// gearStack is black with a state "gear" (toggle N) that lights N green.
 func gearStack(t *testing.T, start string) *Stack {
 	return build(t, Config{Layers: []LayerConfig{
 		staticLayer("#000000"),
@@ -49,7 +47,6 @@ func gearStack(t *testing.T, start string) *Stack {
 	}})
 }
 
-// lit reports whether key k shows green in the payload.
 func lit(t *testing.T, e *Engine, k action.Key, when time.Time) bool {
 	t.Helper()
 	p := e.Payload(when)
@@ -171,7 +168,7 @@ func TestEngineFlipAndStart(t *testing.T) {
 	if !lit(t, e, action.N, at(0)) {
 		t.Error("Start did not restore start = on")
 	}
-	e.Start(7) // unlit: no-op, no panic
+	e.Start(7)
 }
 
 func TestEngineBrightness(t *testing.T) {
@@ -225,7 +222,7 @@ func TestEngineUnlit(t *testing.T) {
 	if e.FPS() != 30 {
 		t.Errorf("FPS unlit = %d, want 30", e.FPS())
 	}
-	e.Key(action.N, true, at(time.Second)) // no active stack: no panic
+	e.Key(action.N, true, at(time.Second))
 }
 
 func TestEngineFPS(t *testing.T) {
@@ -287,7 +284,6 @@ func TestEnginePrunesPresses(t *testing.T) {
 	if e.presses[0].N != 8 || e.presses[31].N != 39 {
 		t.Errorf("kept presses %d to %d, want 8 to 39", e.presses[0].N, e.presses[31].N)
 	}
-	// Presses 30 to 39 are at most 5 s old and stay, plus the new one.
 	e.Key(action.B, true, at(5*time.Second+30*time.Millisecond))
 	if len(e.presses) != 11 || e.presses[0].N != 30 {
 		t.Errorf("after 5 s: %d presses from N %d, want 11 from 30", len(e.presses), e.presses[0].N)
@@ -300,7 +296,7 @@ func TestEnginePrunesPresses(t *testing.T) {
 
 func TestEngineKeyWithoutLED(t *testing.T) {
 	e := twoProfiles(t)
-	var k action.Key = 0x00 // no key
+	var k action.Key = 0x00
 	if _, ok := LEDOfKey(k); ok {
 		t.Skip("key 0 has an LED")
 	}
@@ -311,7 +307,6 @@ func TestEngineKeyWithoutLED(t *testing.T) {
 }
 
 func TestEngineDownAfterLongGapIsNewPress(t *testing.T) {
-	// A lost key-up leaves N marked down; the next real press must count.
 	e := twoProfiles(t)
 	e.Key(action.N, true, at(time.Second))
 	e.Key(action.N, true, at(3*time.Second))
@@ -336,7 +331,6 @@ func TestEngineHeldKeyRepeatsAreOnePress(t *testing.T) {
 	}
 }
 
-// holdStack has a state "quantum" (toggle B, hold 400ms) that lights B green.
 func holdStack(t *testing.T) *Engine {
 	t.Helper()
 	l := stateLayer("quantum", "B", "off", "B", "#00FF00")
@@ -365,7 +359,7 @@ func TestEngineHoldLongPressFlipsOnce(t *testing.T) {
 	e := holdStack(t)
 	e.Key(action.B, true, at(time.Second))
 	for d := 30 * time.Millisecond; d < 500*time.Millisecond; d += 30 * time.Millisecond {
-		e.Key(action.B, true, at(time.Second+d)) // auto-repeat
+		e.Key(action.B, true, at(time.Second+d))
 	}
 	if lit(t, e, action.B, at(2*time.Second)) {
 		t.Error("flipped before key-up")
@@ -382,7 +376,7 @@ func TestEngineHoldLongPressFlipsOnce(t *testing.T) {
 
 func TestEngineHoldLostKeyUpDoesNotFlip(t *testing.T) {
 	e := holdStack(t)
-	e.Key(action.B, true, at(time.Second)) // key-up lost
+	e.Key(action.B, true, at(time.Second))
 	e.Key(action.B, true, at(10*time.Second))
 	e.Key(action.B, false, at(10*time.Second+100*time.Millisecond))
 	if lit(t, e, action.B, at(11*time.Second)) {
@@ -456,9 +450,9 @@ func TestEngineHoldDroppedOnProfileSwitch(t *testing.T) {
 
 func TestEngineHoldLostKeyUpThenModifiedPress(t *testing.T) {
 	e := holdStack(t)
-	e.Key(action.B, true, at(time.Second)) // key-up lost
+	e.Key(action.B, true, at(time.Second))
 	e.Key(action.LAlt, true, at(5*time.Second))
-	e.Key(action.B, true, at(5*time.Second)) // LAlt+B matches no toggle
+	e.Key(action.B, true, at(5*time.Second))
 	e.Key(action.B, false, at(6*time.Second))
 	if lit(t, e, action.B, at(7*time.Second)) {
 		t.Error("a stale press flipped on the release of LAlt+B")

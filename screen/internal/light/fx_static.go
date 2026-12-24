@@ -27,7 +27,6 @@ func init() {
 	}
 }
 
-// fillEffect paints every mapped LED in one color.
 type fillEffect struct{ c color.NRGBA }
 
 func (s fillEffect) Render(l *Layer, _ time.Duration, _ *Input) {

@@ -21,9 +21,6 @@ import (
 
 var _ screenKeyboard = (*keyboard.KB)(nil)
 
-// screenFake is a fake keyboard with screen settings: it records "read0d"
-// and "write0d". A write directly after a keyboard event is refused, as for
-// the tables.
 type screenFake struct {
 	*fakeKB
 	screen   *proto.Table0d
@@ -69,7 +66,6 @@ func newScreenFake(t *testing.T, minutes byte) *screenFake {
 	return &screenFake{fakeKB: newFake(t), screen: screenOf(t, minutes)}
 }
 
-// The defaults take the screen settings as read, right after the names.
 func TestReadDefaultsReadsTheScreen(t *testing.T) {
 	f := newScreenFake(t, 15)
 	s, err := ReadDefaults(f)
@@ -93,7 +89,6 @@ func TestReadDefaultsStopsAtAFailedScreenRead(t *testing.T) {
 	checkAllCalls(t, f.fakeKB, 0, "read16, read0d")
 }
 
-// EnsureDefaults saves screen.bin with the rest.
 func TestEnsureDefaultsSavesTheScreen(t *testing.T) {
 	f := newScreenFake(t, 15)
 	dir := t.TempDir()
@@ -106,8 +101,6 @@ func TestEnsureDefaultsSavesTheScreen(t *testing.T) {
 	}
 }
 
-// Restoring writes the snapshot's screen settings right after reading them,
-// last, and only when they differ.
 func TestWriteDefaultsWritesTheScreen(t *testing.T) {
 	f := newScreenFake(t, 30)
 	s := defaults.Factory()
@@ -122,7 +115,6 @@ func TestWriteDefaultsWritesTheScreen(t *testing.T) {
 		t.Errorf("screen %d minutes, Began %v, want 5 and begun", f.screen.Minutes(), rep.Began)
 	}
 
-	// Again: the keyboard holds them now and nothing is written.
 	n := len(f.calls)
 	rep, err = WriteDefaults(context.Background(), f, s, &ledger.Ledger{}, nil, NoProfile)
 	if err != nil {
@@ -134,7 +126,6 @@ func TestWriteDefaultsWritesTheScreen(t *testing.T) {
 	}
 }
 
-// A snapshot without the screen settings leaves the screen as it is.
 func TestWriteDefaultsWithoutTheScreen(t *testing.T) {
 	f := newScreenFake(t, 30)
 	s := defaults.Factory()
@@ -148,8 +139,6 @@ func TestWriteDefaultsWithoutTheScreen(t *testing.T) {
 	}
 }
 
-// After a whole restore, with writes and switches before it, the screen
-// settings are still written after a read only.
 func TestWriteDefaultsScreenAfterTheRest(t *testing.T) {
 	f := newScreenFake(t, 30)
 	s := defaults.Factory()

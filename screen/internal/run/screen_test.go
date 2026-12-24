@@ -17,7 +17,6 @@ import (
 
 var _ screenKeyboard = (*keyboard.KB)(nil)
 
-// screenKB is a fake keyboard with a screen timeout.
 type screenKB struct{ *fakeKB }
 
 func (k screenKB) screenFails(call string) error {
@@ -35,7 +34,6 @@ func (k screenKB) screenFails(call string) error {
 	return nil
 }
 
-// ReadScreen records "screen read" and returns a report with h.screen.
 func (k screenKB) ReadScreen() (*proto.Table0d, error) {
 	k.enter("ReadScreen")
 	defer k.leave()
@@ -48,8 +46,6 @@ func (k screenKB) ReadScreen() (*proto.Table0d, error) {
 	return proto.ParseTable0d(b)
 }
 
-// WriteScreen records "screen write 30" and keeps the minutes. Every byte
-// but the minutes must be as read.
 func (k screenKB) WriteScreen(t *proto.Table0d) error {
 	k.enter("WriteScreen")
 	defer k.leave()
@@ -75,7 +71,6 @@ func has(h *harness, minutes int) {
 	h.screen = &minutes
 }
 
-// lastStatus is the last status Run reported.
 func lastStatus(h *harness) Status {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -85,7 +80,6 @@ func lastStatus(h *harness) Status {
 	return h.statuses[len(h.statuses)-1]
 }
 
-// statusWith reports whether a status with the screen fields was reported.
 func statusWith(h *harness, minutes int, failed string) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -97,7 +91,6 @@ func statusWith(h *harness, minutes int, failed string) bool {
 	return false
 }
 
-// Without a value in the configuration the timeout is read once and left.
 func TestScreenReadOnceAndLeft(t *testing.T) {
 	test(t, func(h *harness) {
 		has(h, 15)
@@ -111,7 +104,6 @@ func TestScreenReadOnceAndLeft(t *testing.T) {
 	})
 }
 
-// The same value is not written again.
 func TestScreenSameValueIsNotWritten(t *testing.T) {
 	test(t, func(h *harness) {
 		has(h, 30)
@@ -122,7 +114,6 @@ func TestScreenSameValueIsNotWritten(t *testing.T) {
 	})
 }
 
-// Another value is written right after the read, and the status follows.
 func TestScreenWrittenRightAfterTheRead(t *testing.T) {
 	test(t, func(h *harness) {
 		has(h, 15)
@@ -136,7 +127,6 @@ func TestScreenWrittenRightAfterTheRead(t *testing.T) {
 	})
 }
 
-// A keyboard without the screen calls is left alone.
 func TestScreenWithoutTheCalls(t *testing.T) {
 	test(t, func(h *harness) {
 		h.onPoll[2] = h.cancel
@@ -145,8 +135,6 @@ func TestScreenWithoutTheCalls(t *testing.T) {
 	})
 }
 
-// A read that is not answered is logged once and tried again only at the
-// next connect; nothing is written.
 func TestScreenReadTimeout(t *testing.T) {
 	test(t, func(h *harness) {
 		has(h, 15)
@@ -173,7 +161,6 @@ func TestScreenReadTimeout(t *testing.T) {
 	})
 }
 
-// A write that is not answered is logged once and the status says so.
 func TestScreenWriteTimeout(t *testing.T) {
 	test(t, func(h *harness) {
 		has(h, 15)
@@ -193,7 +180,6 @@ func TestScreenWriteTimeout(t *testing.T) {
 	})
 }
 
-// A keyboard that is gone is opened again, and read again then.
 func TestScreenReadOfAKeyboardThatIsGone(t *testing.T) {
 	test(t, func(h *harness) {
 		has(h, 15)
@@ -219,8 +205,6 @@ func TestScreenReadOfAKeyboardThatIsGone(t *testing.T) {
 	})
 }
 
-// While a lock key is held, and for a quarter of a second after, the report
-// is not read; it is once the key is released.
 func TestScreenWaitsForAHeldLockKey(t *testing.T) {
 	test(t, func(h *harness) {
 		has(h, 15)
@@ -234,8 +218,6 @@ func TestScreenWaitsForAHeldLockKey(t *testing.T) {
 	})
 }
 
-// Swarm II taking the keyboard closes it; when it has closed, the next
-// connect reads the report again.
 func TestScreenReadAgainAfterSwarm(t *testing.T) {
 	test(t, func(h *harness) {
 		has(h, 15)

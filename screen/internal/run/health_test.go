@@ -18,12 +18,8 @@ const (
 	againMsg   = "the keyboard answers commands again"
 )
 
-// clockAt is the time of day d after the start of the test, as the log
-// writes it.
 func (h *harness) clockAt(d time.Duration) string { return h.start.Add(d).Format("15:04:05") }
 
-// wantReads checks when the button table was read, each time at most slack
-// later than wanted.
 func (h *harness) wantReads(slack time.Duration, want ...time.Duration) {
 	h.t.Helper()
 	ok := len(h.readAt) == len(want)
@@ -35,7 +31,6 @@ func (h *harness) wantReads(slack time.Duration, want ...time.Duration) {
 	}
 }
 
-// wantNoReplug checks that the status never asked for a replug.
 func (h *harness) wantNoReplug() {
 	h.t.Helper()
 	h.mu.Lock()
@@ -48,8 +43,6 @@ func (h *harness) wantNoReplug() {
 	}
 }
 
-// timeoutBetween makes the button table reads from from up to, not including,
-// to time out.
 func timeoutBetween(from, to time.Duration) func(time.Duration) error {
 	return func(at time.Duration) error {
 		if at >= from && at < to {
@@ -59,9 +52,6 @@ func timeoutBetween(from, to time.Duration) func(time.Duration) error {
 	}
 }
 
-// The active profile's button table is read once a minute, the first time a
-// minute after notifications were enabled, and a read that answers is not
-// logged.
 func TestHealthReadsOnceAMinute(t *testing.T) {
 	t.Run("an unlit profile", func(t *testing.T) {
 		test(t, func(h *harness) {
@@ -105,8 +95,6 @@ func TestHealthReadsOnceAMinute(t *testing.T) {
 	})
 }
 
-// One read that times out is tried again 10 s later; when that one answers,
-// nothing is logged or reported and the next read comes a minute after it.
 func TestHealthOneTimeoutIsNotReported(t *testing.T) {
 	test(t, func(h *harness) {
 		h.poll = 10 * time.Second
@@ -120,10 +108,6 @@ func TestHealthOneTimeoutIsNotReported(t *testing.T) {
 	})
 }
 
-// Two reads in a row that time out are logged once, with the trace, and the
-// status asks for a replug; the keyboard stays open. The reads go on once a
-// minute without a word, touches do not end the status, and a read that
-// answers does.
 func TestHealthTwoTimeoutsAskForAReplug(t *testing.T) {
 	test(t, func(h *harness) {
 		h.poll = 10 * time.Second
@@ -157,8 +141,6 @@ func TestHealthTwoTimeoutsAskForAReplug(t *testing.T) {
 	})
 }
 
-// A keyboard that stops answering a second time since it was opened is
-// logged again.
 func TestHealthReportsEveryTimeTheKeyboardStops(t *testing.T) {
 	test(t, func(h *harness) {
 		h.poll = 10 * time.Second
@@ -173,8 +155,6 @@ func TestHealthReportsEveryTimeTheKeyboardStops(t *testing.T) {
 	})
 }
 
-// While a lock key is held, and for a quarter of a second after, the table is
-// not read; it is once the key is released.
 func TestHealthWaitsForAHeldLockKey(t *testing.T) {
 	test(t, func(h *harness) {
 		h.poll = 10 * time.Second
@@ -189,7 +169,6 @@ func TestHealthWaitsForAHeldLockKey(t *testing.T) {
 	})
 }
 
-// The second read waits for a held lock key too.
 func TestHealthRetryWaitsForAHeldLockKey(t *testing.T) {
 	test(t, func(h *harness) {
 		h.poll = 10 * time.Second
@@ -205,8 +184,6 @@ func TestHealthRetryWaitsForAHeldLockKey(t *testing.T) {
 	})
 }
 
-// A read that fails because the keyboard is gone closes the keyboard, as any
-// such error does; the next poll opens it again and the minute starts anew.
 func TestHealthReadOfAKeyboardThatIsGone(t *testing.T) {
 	test(t, func(h *harness) {
 		h.poll = 10 * time.Second
@@ -229,8 +206,6 @@ func TestHealthReadOfAKeyboardThatIsGone(t *testing.T) {
 	})
 }
 
-// An answer that is not the table is neither a timeout nor a keyboard that is
-// gone: it is logged once and the next read comes a minute later.
 func TestHealthOtherReadErrors(t *testing.T) {
 	test(t, func(h *harness) {
 		h.poll = 10 * time.Second

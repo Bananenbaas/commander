@@ -19,8 +19,6 @@ import (
 
 var _ mixerKeyboard = (*keyboard.KB)(nil)
 
-// WriteMixerList records the list's names in the log: "list
-// SystemVolume|Steam". Every row must carry the full-scale value 100.
 func (k *fakeKB) WriteMixerList(b []byte) error {
 	k.enter("WriteMixerList")
 	defer k.leave()
@@ -43,8 +41,6 @@ func (k *fakeKB) WriteMixerList(b []byte) error {
 	return nil
 }
 
-// SendFrame records the level frame in the log: "system 50", "system 50
-// muted", "programs 1-2: 42 100", "programs 3-4: 0 0".
 func (k *fakeKB) SendFrame(f [64]byte) error {
 	k.enter("SendFrame")
 	defer k.leave()
@@ -81,8 +77,6 @@ func (k *fakeKB) mixFails() error {
 	return nil
 }
 
-// fakeAudio is the audio of the tests. Its setters record in the harness's
-// log: "set system 95", "set b 30".
 type fakeAudio struct {
 	h  *harness
 	ch chan struct{}
@@ -124,7 +118,6 @@ func (a *fakeAudio) SetProgramLevel(id string, v int) error {
 
 func (a *fakeAudio) Changes() <-chan struct{} { return a.ch }
 
-// change changes the sessions and signals it.
 func (a *fakeAudio) change(f func(a *fakeAudio)) {
 	a.mu.Lock()
 	f(a)
@@ -135,8 +128,6 @@ func (a *fakeAudio) change(f func(a *fakeAudio)) {
 	}
 }
 
-// startLog is the log up to the second poll, which comes before the mixer
-// starts 2.5 s after notifications were enabled.
 var startLog = []string{"poll", "open", "notify", "fresh 0", "poll"}
 
 func logOf(parts ...[]string) []string { return slices.Concat(parts...) }
@@ -156,8 +147,6 @@ func TestMixerSendsListAndLevels(t *testing.T) {
 	})
 }
 
-// The level frames wait 600 ms after a list, as Swarm II's do: the keyboard
-// ignores those sent right after it.
 func TestMixerLevelsWaitAfterList(t *testing.T) {
 	test(t, func(h *harness) {
 		a := newAudio(h, 50, prog("a", "Steam", 42))
@@ -187,7 +176,6 @@ func TestMixerLevelsWaitAfterList(t *testing.T) {
 	})
 }
 
-// A level that changes without a new list is sent at once.
 func TestMixerLevelChangeSentAtOnce(t *testing.T) {
 	test(t, func(h *harness) {
 		a := newAudio(h, 50, prog("a", "Steam", 42))
@@ -210,7 +198,7 @@ func TestMixerSendsOnlyChangedLevels(t *testing.T) {
 		a := newAudio(h, 50, prog("a", "Steam", 42), prog("b", "Opera", 100))
 		h.onPoll[2] = func() { a.change(func(a *fakeAudio) { a.progs[0].Level = 60 }) }
 		h.onPoll[3] = func() { a.change(func(a *fakeAudio) { a.sys.Level, a.sys.Muted = 70, true }) }
-		h.onPoll[4] = func() { a.change(func(*fakeAudio) {}) } // nothing changed
+		h.onPoll[4] = func() { a.change(func(*fakeAudio) {}) }
 		h.onPoll[5] = h.cancel
 		h.run(testConfig())
 		h.want(logOf(startLog, []string{
@@ -241,9 +229,7 @@ func TestMixerNewProgramSendsNewList(t *testing.T) {
 func TestMixerShowsFourPrograms(t *testing.T) {
 	test(t, func(h *harness) {
 		a := newAudio(h, 50, prog("e", "E", 5), prog("d", "D", 4), prog("c", "C", 3), prog("b", "B", 2), prog("a", "A", 1))
-		// A program seen later does not push one out, however its ID sorts.
 		h.onPoll[2] = func() { a.change(func(a *fakeAudio) { a.progs = append(a.progs, prog("0", "Zero", 9)) }) }
-		// When a shown program stops, the next one in order moves up.
 		h.onPoll[3] = func() { a.change(func(a *fakeAudio) { a.progs = slices.Delete(a.progs, 4, 5) }) }
 		h.onPoll[4] = h.cancel
 		h.run(testConfig())
@@ -260,8 +246,6 @@ func playing(id, name string, level int) Session {
 	return Session{ID: id, Name: name, Level: level, Active: true}
 }
 
-// Idle sessions do not keep a player started later off the page: it takes
-// the row of an idle program.
 func TestMixerActiveNewcomerReplacesIdle(t *testing.T) {
 	test(t, func(h *harness) {
 		a := newAudio(h, 50, prog("a", "A", 1), prog("b", "B", 2), prog("c", "C", 3), prog("d", "D", 4))
@@ -276,8 +260,6 @@ func TestMixerActiveNewcomerReplacesIdle(t *testing.T) {
 	})
 }
 
-// Four playing programs keep their rows when a fifth starts to play; one
-// that goes idle may then make room for it.
 func TestMixerPlayingProgramsStay(t *testing.T) {
 	test(t, func(h *harness) {
 		a := newAudio(h, 50, playing("a", "A", 1), playing("b", "B", 2), playing("c", "C", 3), playing("d", "D", 4))
@@ -300,12 +282,10 @@ func TestMixerSlides(t *testing.T) {
 		h.scripts = [][]item{{
 			idleFor(3500 * time.Millisecond),
 			event(proto.ProgramSlide{Row: 2, Level: 30}),
-			event(proto.ProgramSlide{Row: 3, Level: 10}), // no program on row 3
+			event(proto.ProgramSlide{Row: 3, Level: 10}),
 			event(proto.ProgramSlide{Row: 0, Level: 10}),
 			event(proto.SystemSlide{Level: 95}),
 		}}
-		// The audio reports the slides: both levels are on the keyboard
-		// already, so nothing is echoed back mid-drag.
 		h.onPoll[2] = func() {
 			a.change(func(a *fakeAudio) { a.progs[1].Level, a.sys.Level = 30, 95 })
 		}
@@ -342,8 +322,6 @@ func TestMixerAudioErrorLoggedOnce(t *testing.T) {
 	})
 }
 
-// A refused write waits 5 s, whatever changes meanwhile, and is then tried
-// again without a new change.
 func TestMixerWriteErrorBacksOff(t *testing.T) {
 	test(t, func(h *harness) {
 		a := newAudio(h, 50, prog("a", "Steam", 42))
@@ -358,10 +336,10 @@ func TestMixerWriteErrorBacksOff(t *testing.T) {
 		h.onPoll[5] = h.cancel
 		h.run(testConfig())
 		h.want(logOf(startLog, []string{
-			"mixer failed", // 2.5 s
-			"poll", "poll", // 4 s and 6 s: no write before 7.5 s
+			"mixer failed",
+			"poll", "poll",
 			"list SystemVolume|Steam",
-			"poll", // 8 s; the frames follow at 8.1 s
+			"poll",
 			"programs 1-2: 42 0", "programs 3-4: 0 0", "system 50",
 			"poll", "close",
 		})...)
@@ -369,8 +347,6 @@ func TestMixerWriteErrorBacksOff(t *testing.T) {
 	})
 }
 
-// A stalled level frame closes the keyboard, as a stalled lighting frame
-// does; the page is sent again once it is open.
 func TestMixerStalledFrameDropsKeyboard(t *testing.T) {
 	test(t, func(h *harness) {
 		newAudio(h, 50, prog("a", "Steam", 42))
@@ -434,7 +410,6 @@ func TestNoMixerWithoutAudio(t *testing.T) {
 	})
 }
 
-// The slides are not touches: nothing on page 1 acts on them.
 func TestSlidesAreNotTouches(t *testing.T) {
 	test(t, func(h *harness) {
 		cfg := testConfig()
@@ -443,5 +418,24 @@ func TestSlidesAreNotTouches(t *testing.T) {
 		h.onPoll[1] = h.cancel
 		h.run(cfg)
 		h.want("poll", "open", "notify", "fresh 0", "poll", "close")
+	})
+}
+
+func TestMixerWaitsForAHeldLockKey(t *testing.T) {
+	test(t, func(h *harness) {
+		newAudio(h, 50, prog("a", "Steam", 42))
+		const released = 3500 * time.Millisecond
+		h.lockHeld = func() bool {
+			at := time.Since(h.start)
+			return at >= 2*time.Second && at < released
+		}
+		h.onPoll[3] = h.cancel
+		h.run(testConfig())
+		if len(h.mixAt) != 4 {
+			t.Fatalf("%d mixer writes, want the list and three level frames", len(h.mixAt))
+		}
+		if h.mixAt[0] < released {
+			t.Errorf("the list was written at %v, while a lock key was held until %v", h.mixAt[0], released)
+		}
 	})
 }

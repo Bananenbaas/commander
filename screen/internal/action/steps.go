@@ -9,28 +9,21 @@ import (
 	"time"
 )
 
-// Step is one element of a button's action: Chord, Wait, Run, Open, Plugin
-// or SwitchGame.
 type Step interface{}
 
-// Chord presses all keys together and releases them again.
 type Chord struct{ Keys []Key }
 
-// Wait pauses between steps.
 type Wait struct{ D time.Duration }
 
-// Run starts a program.
 type Run struct {
 	Program string
 	Args    []string
 }
 
-// Open opens a URL, file or folder with its default handler.
 type Open struct{ Target string }
 
 const maxWait = 60000
 
-// ParseStep parses one action step string.
 func ParseStep(s string) (Step, error) {
 	s = strings.TrimSpace(s)
 	if s == "" {
@@ -85,7 +78,6 @@ func parseRun(arg string) (Step, error) {
 	return r, nil
 }
 
-// splitArgs splits on spaces; double quotes group words and are removed.
 func splitArgs(s string) ([]string, error) {
 	var out []string
 	var cur strings.Builder
@@ -148,7 +140,6 @@ func parseChord(s string) (Step, error) {
 	return Chord{Keys: keys}, nil
 }
 
-// FormatStep returns the text that ParseStep reads back to an equal step.
 func FormatStep(s Step) (string, error) {
 	switch v := s.(type) {
 	case Chord:

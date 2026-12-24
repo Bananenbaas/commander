@@ -3,6 +3,7 @@
 package run
 
 import (
+	"errors"
 	"path/filepath"
 	"testing"
 
@@ -12,10 +13,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
 
-// switchConfig is testConfig with "Switch game profile" buttons: on the
-// desktop's profile 0 to game.exe (position 9), to Desktop (10) and to a
-// game profile that does not exist (11); on game.exe's profile 2 to
-// Desktop, named in other letters (9).
 func switchConfig() *layout.Config {
 	cfg := testConfig()
 	for i := range cfg.Profiles {
@@ -33,7 +30,6 @@ func switchConfig() *layout.Config {
 	return cfg
 }
 
-// shown is the last status with the keyboard in use.
 func (h *harness) shown() Status {
 	h.t.Helper()
 	h.mu.Lock()
@@ -55,10 +51,6 @@ func (h *harness) wantPick(want gameswitch.Pick, ok bool) {
 	}
 }
 
-// TestKB7LeadsTheGameProfile: with "Follow the profile of: KB7", a profile
-// chosen on the keyboard switches to the game profile that uses it, which
-// the DisplayPad's loop reads from the same Switch. The KB7 is sent no
-// switch for it, now or at the next polls.
 func TestKB7LeadsTheGameProfile(t *testing.T) {
 	test(t, func(h *harness) {
 		h.sw = gameswitch.New(gameswitch.LeadKB7)
@@ -74,8 +66,6 @@ func TestKB7LeadsTheGameProfile(t *testing.T) {
 	})
 }
 
-// TestKB7LeadsToDesktop: the desktop's profile is Desktop's, listed first in
-// the sidebar.
 func TestKB7LeadsToDesktop(t *testing.T) {
 	test(t, func(h *harness) {
 		h.sw = gameswitch.New(gameswitch.LeadKB7)
@@ -91,8 +81,6 @@ func TestKB7LeadsToDesktop(t *testing.T) {
 	})
 }
 
-// TestKB7ProfileNoGameUsesChangesNothing: a profile no game profile uses
-// leaves the game profile as it is, and the keyboard on that profile.
 func TestKB7ProfileNoGameUsesChangesNothing(t *testing.T) {
 	test(t, func(h *harness) {
 		h.sw = gameswitch.New(gameswitch.LeadKB7)
@@ -109,8 +97,6 @@ func TestKB7ProfileNoGameUsesChangesNothing(t *testing.T) {
 	})
 }
 
-// TestFollowNoneDoesNothing: without a device to follow, a profile chosen
-// on the keyboard changes only the keyboard's profile, as before.
 func TestFollowNoneDoesNothing(t *testing.T) {
 	test(t, func(h *harness) {
 		h.sw = gameswitch.New(gameswitch.LeadNone)
@@ -126,9 +112,6 @@ func TestFollowNoneDoesNothing(t *testing.T) {
 	})
 }
 
-// TestLateConfirmationDoesNotLead: a notification of the profile the
-// keyboard is on already is the late answer to a switch of Commander's,
-// not a choice of the user.
 func TestLateConfirmationDoesNotLead(t *testing.T) {
 	test(t, func(h *harness) {
 		h.sw = gameswitch.New(gameswitch.LeadKB7)
@@ -141,8 +124,6 @@ func TestLateConfirmationDoesNotLead(t *testing.T) {
 	})
 }
 
-// TestGameStartAfterTheKB7LedWins: a game that starts after a profile was
-// chosen on the keyboard switches as always, and the switch by hand ends.
 func TestGameStartAfterTheKB7LedWins(t *testing.T) {
 	test(t, func(h *harness) {
 		h.sw = gameswitch.New(gameswitch.LeadKB7)
@@ -158,9 +139,6 @@ func TestGameStartAfterTheKB7LedWins(t *testing.T) {
 	})
 }
 
-// TestSwitchGameStepSwitchesTheKB7: a KB7 button's "Switch game profile"
-// step switches the KB7 to the profile of that game profile, whatever the
-// device followed; it holds until a game starts.
 func TestSwitchGameStepSwitchesTheKB7(t *testing.T) {
 	test(t, func(h *harness) {
 		h.sw = gameswitch.New(gameswitch.LeadNone)
@@ -174,8 +152,6 @@ func TestSwitchGameStepSwitchesTheKB7(t *testing.T) {
 	})
 }
 
-// TestSwitchGameStepToDesktop: Desktop by its name, in any letters; a step
-// to the game profile the KB7 is on already sends the KB7 nothing.
 func TestSwitchGameStepToDesktop(t *testing.T) {
 	test(t, func(h *harness) {
 		h.sw = gameswitch.New(gameswitch.LeadKB7)
@@ -192,8 +168,6 @@ func TestSwitchGameStepToDesktop(t *testing.T) {
 	})
 }
 
-// TestSwitchGameStepToUnknownChangesNothing: a game profile renamed or
-// deleted since the button was made is logged once, and nothing switches.
 func TestSwitchGameStepToUnknownChangesNothing(t *testing.T) {
 	test(t, func(h *harness) {
 		h.sw = gameswitch.New(gameswitch.LeadNone)
@@ -208,13 +182,6 @@ func TestSwitchGameStepToUnknownChangesNothing(t *testing.T) {
 	})
 }
 
-// TestRenamedGameProfileStaysActive: a game profile chosen on the keyboard
-// stays the active one when it is renamed and the configuration is read
-// again, as after "Star Citizens" became "Star Citizen" with short name SC:
-// the switch names the game profile's file. Before, the loop looked for the
-// old name, logged `no game profile is called "Star Citizens"; the game
-// profile stays`, and the status, the sidebar and the other devices fell
-// back to Desktop while the KB7 stayed on the game profile's place.
 func TestRenamedGameProfileStaysActive(t *testing.T) {
 	test(t, func(h *harness) {
 		file := filepath.Join("cfg", "profiles", "starcitizens.toml")
@@ -243,9 +210,6 @@ func TestRenamedGameProfileStaysActive(t *testing.T) {
 	})
 }
 
-// TestSwitchGameStepFollowsARename: a button's step names the game profile
-// by name; once found, the switch is pinned to the game profile's file, so a
-// rename after it keeps the game profile active.
 func TestSwitchGameStepFollowsARename(t *testing.T) {
 	test(t, func(h *harness) {
 		file := filepath.Join("cfg", "profiles", "game.toml")
@@ -276,8 +240,6 @@ func mustPick(t *testing.T, sw *gameswitch.Switch) gameswitch.Pick {
 	return p
 }
 
-// TestSwitchGameStepWithoutSwitch: without a Switch the step fails, as a
-// step that cannot be carried out does, and nothing switches.
 func TestSwitchGameStepWithoutSwitch(t *testing.T) {
 	test(t, func(h *harness) {
 		h.scripts = [][]item{tap(9)}
@@ -285,5 +247,34 @@ func TestSwitchGameStepWithoutSwitch(t *testing.T) {
 		h.run(switchConfig())
 		h.want("poll", "open", "notify", "fresh 0", "poll", "close")
 		h.wantLogged(1, "switching game profiles is not available here")
+	})
+}
+
+type hookedAudio struct {
+	*fakeAudio
+	hook func()
+}
+
+func (a hookedAudio) Sessions() (Session, []Session, error) {
+	a.hook()
+	return Session{}, nil, errors.New("no sound")
+}
+
+func TestASwitchEndedByAnotherLoopGoesStraightToTheNewGame(t *testing.T) {
+	test(t, func(h *harness) {
+		h.sw = gameswitch.New(gameswitch.LeadNone)
+		h.sw.Set(gameswitch.Pick{Name: game, By: gameswitch.ByButton})
+		h.audio = hookedAudio{newAudio(h, 50), func() {
+			if h.running[other] {
+				return
+			}
+			h.running[other] = true
+			if !h.sw.Seen([]string{game, other}, h.running) {
+				t.Error("the other loop did not end the switch")
+			}
+		}}
+		h.onPoll[3] = h.cancel
+		h.run(testConfig())
+		h.want("poll", "open", "notify", "fresh 2", "poll", "poll", "switch 3", "poll", "close")
 	})
 }

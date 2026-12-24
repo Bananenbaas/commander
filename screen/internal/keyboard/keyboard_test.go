@@ -13,7 +13,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
 
-// clock is a fake clock: sleep advances it and is recorded.
 type clock struct {
 	t      time.Time
 	sleeps []time.Duration
@@ -25,9 +24,6 @@ func (c *clock) sleep(d time.Duration) {
 	c.t = c.t.Add(d)
 }
 
-// spy wraps a Fake and records the timeouts asked for. It can also queue
-// input once SetFeature has been called, and return one junk stream frame as
-// the junkAt-th ReadStream result.
 type spy struct {
 	*device.Fake
 	inputTimeouts, streamTimeouts []time.Duration
@@ -159,7 +155,6 @@ func TestUploadOpenerRefused(t *testing.T) {
 	f := &device.Fake{}
 	var wrong [64]byte
 	wrong[0], wrong[1] = 0xa5, 0x42
-	// ReadStream 1 is the drain, 2 the opener's acknowledgement.
 	s := &spy{Fake: f, junk: wrong, junkAt: 2}
 	kb, _ := newTest(s)
 	err := kb.Upload(1, picture())
@@ -186,9 +181,6 @@ func TestUploadOpenerNotEchoed(t *testing.T) {
 	}
 }
 
-// TestUploadLeftOpenText: the error says what happened and no more; the
-// advice to unplug the keyboard is given once, by the layer that names it
-// (control.UnplugTextFor).
 func TestUploadLeftOpenText(t *testing.T) {
 	if got, want := ErrUploadLeftOpen.Error(), "keyboard: the picture upload was interrupted and the keyboard may be left in upload mode"; got != want {
 		t.Errorf("ErrUploadLeftOpen = %q, want %q", got, want)
@@ -197,14 +189,12 @@ func TestUploadLeftOpenText(t *testing.T) {
 
 func TestUploadAckMissingAfterOpener(t *testing.T) {
 	f := &device.Fake{Echo: true}
-	// Reads: 1 drain, 2 opener ack, 3 block-open ack, 4 first data ack.
 	f.FailAt(device.OpReadStream, 4, device.ErrTimeout)
 	kb, _ := newTest(f)
 	err := kb.Upload(1, picture())
 	if !errors.Is(err, ErrUploadLeftOpen) {
 		t.Fatalf("got %v", err)
 	}
-	// The advice to unplug is given by the layers above, once.
 	if strings.Contains(err.Error(), "unplug") {
 		t.Fatalf("message tells to unplug itself: %v", err)
 	}
@@ -218,9 +208,8 @@ func TestUploadAckMissingAfterOpener(t *testing.T) {
 
 func TestUploadMismatchedAck(t *testing.T) {
 	f := &device.Fake{Echo: true}
-	var bad [64]byte // an a5 frame that is not the ack of the block-open frame
+	var bad [64]byte
 	bad[0], bad[1] = 0xa5, 0x01
-	// ReadStream 1 drain, 2 opener ack, 3 block-open ack (replaced).
 	s := &spy{Fake: f, junk: bad, junkAt: 3}
 	kb, _ := newTest(s)
 	err := kb.Upload(1, picture())
@@ -235,8 +224,7 @@ func TestUploadMismatchedAck(t *testing.T) {
 func TestUploadSkipsUnexpectedFrame(t *testing.T) {
 	f := &device.Fake{Echo: true}
 	var junk [64]byte
-	junk[0] = 0x12 // neither a5 nor all ff
-	// ReadStream 1 drain, 2 junk, then the real opener ack follows.
+	junk[0] = 0x12
 	s := &spy{Fake: f, junk: junk, junkAt: 2}
 	kb, _ := newTest(s)
 	if err := kb.Upload(2, picture()); err != nil {
@@ -301,9 +289,9 @@ func TestClose(t *testing.T) {
 
 func TestSwitchProfile(t *testing.T) {
 	f := &device.Fake{}
-	f.QueueInput([]byte{0x03, 0x00, 0x01, 0x01}) // stale, drained before sending
+	f.QueueInput([]byte{0x03, 0x00, 0x01, 0x01})
 	s := &spy{Fake: f, afterSet: [][]byte{
-		{0x33, 0, 1, 0, 0, 0, 0, 1}, // a touch: discarded
+		{0x33, 0, 1, 0, 0, 0, 0, 1},
 		{0x03, 0x00, 0x01, 0x01},
 	}}
 	kb, _ := newTest(s)
@@ -313,7 +301,6 @@ func TestSwitchProfile(t *testing.T) {
 	if got := f.Features(); len(got) != 1 || !bytes.Equal(got[0], proto.SwitchProfile(1)) {
 		t.Fatalf("%x", got)
 	}
-	// The stale report must have been read before the frame was sent.
 	staleBefore, sawSet := false, false
 	for _, c := range f.Calls() {
 		if c.Op == device.OpSetFeature {
@@ -388,7 +375,6 @@ func TestWriteTypesWaitsRemainder(t *testing.T) {
 	if len(c.sleeps) != 1 || c.sleeps[0] != 150*time.Millisecond {
 		t.Fatalf("sleeps %v", c.sleeps)
 	}
-	// 200 ms have now passed: no more waiting.
 	if err := kb.WriteTypes(t25); err != nil {
 		t.Fatal(err)
 	}
@@ -490,8 +476,6 @@ func TestReadTypesWrongProfile(t *testing.T) {
 	}
 }
 
-// names16 is a 0x16 report with the names Alpha, Beta, twenty c, D and none,
-// and an x after the NUL of the fourth.
 func names16() []byte {
 	r := make([]byte, 104)
 	r[0], r[1] = 0x16, 0x68
@@ -499,7 +483,7 @@ func names16() []byte {
 	copy(r[22:], "Beta")
 	copy(r[42:], strings.Repeat("c", 20))
 	r[62] = 'D'
-	r[64] = 'x' // after the NUL: ignored
+	r[64] = 'x'
 	return seal(r)
 }
 
@@ -551,8 +535,6 @@ func TestReadNamesTableBadChecksum(t *testing.T) {
 	}
 }
 
-// screen0d is the 0x0d report of capture 59-swarm-screen-timeout-1, 15
-// minutes.
 func screen0d() []byte {
 	return []byte{0x0d, 0x14, 0x0f, 0x08, 0x00, 0x0f, 0x64, 0x00, 0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
 }
@@ -665,8 +647,6 @@ func TestReadDisconnected(t *testing.T) {
 	}
 }
 
-// switcher answers profile switches as the keyboard does: a switch to
-// another profile is confirmed, a switch to the active one is not.
 type switcher struct {
 	*device.Fake
 	active byte
@@ -719,8 +699,6 @@ func TestSwitchProfileFresh(t *testing.T) {
 }
 
 func TestSwitchProfileFreshCarriesOnWhenTheFirstSwitchIsNotConfirmed(t *testing.T) {
-	// The keyboard is already on the intermediate profile 2, so the first
-	// switch is not confirmed; the switch to 1 is.
 	s := &switcher{Fake: &device.Fake{}, active: 2}
 	kb, _ := newTest(s)
 	if err := kb.SwitchProfileFresh(1); err != nil {
@@ -772,7 +750,7 @@ func TestSwitchProfileFreshRefusesUnknownProfile(t *testing.T) {
 func TestWaitRedraw(t *testing.T) {
 	f := &device.Fake{}
 	f.QueueInput(
-		[]byte{0x03, 0x00, 0x31, 0x01, 0x03}, // one position: not the answer
+		[]byte{0x03, 0x00, 0x31, 0x01, 0x03},
 		[]byte{0x03, 0x00, 0x31, 0x20},
 	)
 	s := &spy{Fake: f}
@@ -796,7 +774,7 @@ func TestWaitRedrawTimeout(t *testing.T) {
 
 func TestWriteTypesDropsOldInput(t *testing.T) {
 	f := &device.Fake{}
-	f.QueueInput([]byte{0x03, 0x00, 0x31, 0x20}) // an older redraw request
+	f.QueueInput([]byte{0x03, 0x00, 0x31, 0x20})
 	kb, _ := newTest(f)
 	t25, _ := proto.ParseTable25(blank25(1))
 	if err := kb.WriteTypes(t25); err != nil {
@@ -876,7 +854,7 @@ func TestStreamLightsFinishesTheSetOnMissingAck(t *testing.T) {
 
 func TestStreamLightsIgnoresAStaleAckAfterAMissedOne(t *testing.T) {
 	f := &device.Fake{}
-	f.QueueStream(lightAck(1), lightAck(3)) // bank 2 is missing; 3 is stale
+	f.QueueStream(lightAck(1), lightAck(3))
 	k, _ := newTest(f)
 	var p proto.LightPayload
 	if err := k.StreamLights(&p); !errors.Is(err, device.ErrTimeout) {
@@ -948,7 +926,6 @@ func TestReadLightsRefusesABrightnessOver100(t *testing.T) {
 	}
 }
 
-// table11 is a sealed 0x11 report of profile p with brightness level.
 func table11(p, level byte) []byte {
 	r := make([]byte, proto.Len11)
 	copy(r, []byte{0x11, 0x5c, 1, p, 1, 6, level, 0x0b, 1, 0})
@@ -1053,7 +1030,6 @@ func TestWriteMixerList(t *testing.T) {
 	if err := k.WriteMixerList(list); err != nil {
 		t.Fatal(err)
 	}
-	// A table is read first: the names selector, then the list.
 	sf := f.Features()
 	if len(sf) != 2 || !bytes.Equal(sf[0], proto.Select(0, proto.SelNames)) || !bytes.Equal(sf[1], list) {
 		t.Fatalf("features %x, want the names selector and then the list", sf)
@@ -1073,7 +1049,6 @@ func TestWriteMixerList(t *testing.T) {
 		t.Errorf("bad status: %v", err)
 	}
 
-	// A read that fails: nothing is written.
 	for name, prepare := range map[string]func(f *device.Fake){
 		"selector not taken": func(f *device.Fake) { f.FailAt(device.OpSetFeature, 1, device.ErrTimeout) },
 		"not ready":          func(f *device.Fake) { f.QueueFeature([]byte{0x05, 0x00, 0, 0}) },
@@ -1135,8 +1110,6 @@ func TestSendFrame(t *testing.T) {
 	}
 }
 
-// The last profile notification is remembered, also when it is dropped as
-// old input or read while something else is waited for.
 func TestSeenProfile(t *testing.T) {
 	f := &device.Fake{}
 	kb, _ := newTest(&spy{Fake: f})
@@ -1150,7 +1123,6 @@ func TestSeenProfile(t *testing.T) {
 	if p, ok := kb.SeenProfile(); !ok || p != 3 {
 		t.Fatalf("after dropping old input: %d %v, want 3", p, ok)
 	}
-	// Read while waiting for a redraw that does not come.
 	f.QueueInput([]byte{0x03, 0x00, 0x01, 0x02})
 	if err := kb.WaitRedraw(10 * time.Millisecond); !errors.Is(err, device.ErrTimeout) {
 		t.Fatalf("err = %v, want a timeout", err)
@@ -1160,7 +1132,6 @@ func TestSeenProfile(t *testing.T) {
 	}
 }
 
-// A set of which no frame was answered says so; one answered in part does not.
 func TestStreamLightsTellsASilentSet(t *testing.T) {
 	var p proto.LightPayload
 	silent := &device.Fake{}

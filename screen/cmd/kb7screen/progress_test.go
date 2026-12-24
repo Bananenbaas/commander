@@ -10,18 +10,16 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/apply"
 )
 
-// apply and defaults print a line for every report that changes what is
-// said, each on a line of its own.
 func TestProgressLines(t *testing.T) {
 	var out bytes.Buffer
 	ctx := withProgressLines(context.Background(), &out)
 	for _, p := range []apply.Progress{
 		{Stage: apply.StagePictures, Done: 0, Total: 2},
-		{Stage: apply.StagePictures, Done: 0, Total: 2}, // said already
+		{Stage: apply.StagePictures, Done: 0, Total: 2},
 		{Stage: apply.StageButtons, Done: 0, Total: 2},
 		{Stage: apply.StagePictures, Done: 1, Total: 2},
 		{Stage: apply.StageButtons, Done: 1, Total: 2},
-		{Stage: "something new"}, // no line for it
+		{Stage: "something new"},
 		{Stage: apply.StageStored},
 		{Stage: apply.StageDefaults, Done: 4, Total: 5},
 		{Stage: apply.StageFinishing},

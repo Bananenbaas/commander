@@ -15,8 +15,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
 
-// hugePNG is a PNG signature, an IHDR chunk that claims w x h pixels and an
-// IEND chunk: a few dozen bytes that would make a decoder allocate w*h*4.
 func hugePNG(w, h int) []byte {
 	var b bytes.Buffer
 	b.Write([]byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'})
@@ -36,8 +34,6 @@ func hugePNG(w, h int) []byte {
 	return b.Bytes()
 }
 
-// A picture that is too large gives the error of a picture that cannot be
-// decoded: RenderButton fails and the file's name leads the text.
 func TestRenderButtonRefusesTooLargePicture(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "huge.png")
 	if err := os.WriteFile(path, hugePNG(60000, 60000), 0o644); err != nil {

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Package action defines key names and the steps a button can carry out.
 package action
 
 import (
@@ -8,14 +7,10 @@ import (
 	"strings"
 )
 
-// Key identifies a key: the USB HID keyboard-page usage for keyboard keys, or
-// MediaBase OR'd with the Consumer-page usage for media keys.
 type Key uint16
 
-// MediaBase marks a media key; the low bits hold the Consumer usage.
 const MediaBase Key = 0x0C00
 
-// Letters.
 const (
 	A Key = 0x04 + iota
 	B
@@ -45,7 +40,6 @@ const (
 	Z
 )
 
-// Digits on the main block.
 const (
 	D1 Key = 0x1e + iota
 	D2
@@ -59,7 +53,6 @@ const (
 	D0
 )
 
-// Editing and punctuation keys.
 const (
 	Enter        Key = 0x28
 	Escape       Key = 0x29
@@ -80,7 +73,6 @@ const (
 	CapsLock     Key = 0x39
 )
 
-// Function keys F1 to F12.
 const (
 	F1 Key = 0x3a + iota
 	F2
@@ -96,7 +88,6 @@ const (
 	F12
 )
 
-// Navigation keys.
 const (
 	PrintScreen Key = 0x46
 	ScrollLock  Key = 0x47
@@ -113,7 +104,6 @@ const (
 	Up          Key = 0x52
 )
 
-// Numeric keypad.
 const (
 	NumLock     Key = 0x53
 	NumDivide   Key = 0x54
@@ -136,7 +126,6 @@ const (
 	NonUSBackslash Key = 0x64
 )
 
-// Function keys F13 to F24.
 const (
 	F13 Key = 0x68 + iota
 	F14
@@ -152,7 +141,6 @@ const (
 	F24
 )
 
-// Modifiers.
 const (
 	LCtrl  Key = 0xe0
 	LShift Key = 0xe1
@@ -164,7 +152,6 @@ const (
 	RWin   Key = 0xe7
 )
 
-// Media keys.
 const (
 	VolumeUp   = MediaBase | 0xE9
 	VolumeDown = MediaBase | 0xEA
@@ -177,7 +164,6 @@ const (
 
 var keyNames = map[string]Key{}
 
-// keyNameOf holds the first name registered for each key, as written.
 var keyNameOf = map[Key]string{}
 
 func init() {
@@ -226,8 +212,6 @@ func init() {
 	}
 }
 
-// ParseKey returns the key with the given name, matched case-insensitively.
-// AltGr is not a key; it is expanded by ParseStep.
 func ParseKey(name string) (Key, error) {
 	k, ok := keyNames[strings.ToLower(strings.TrimSpace(name))]
 	if !ok {
@@ -236,5 +220,4 @@ func ParseKey(name string) (Key, error) {
 	return k, nil
 }
 
-// KeyName returns the name ParseKey accepts for k, or "" for an unknown key.
 func KeyName(k Key) string { return keyNameOf[k] }

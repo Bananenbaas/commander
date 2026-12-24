@@ -14,8 +14,6 @@ func TestKeyTableHasNoDuplicateKeys(t *testing.T) {
 	}
 }
 
-// Independent reference values: name -> Windows set-1 scan code (0xE000 bit =
-// extended) and Linux keycode.
 var wantCodes = map[string][2]uint16{
 	"A": {0x1E, 30}, "B": {0x30, 48}, "C": {0x2E, 46}, "D": {0x20, 32},
 	"E": {0x12, 18}, "F": {0x21, 33}, "G": {0x22, 34}, "H": {0x23, 35},

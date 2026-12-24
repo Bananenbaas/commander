@@ -15,7 +15,7 @@ const (
 	keyeventfExtended   = 0x0001
 	keyeventfKeyUp      = 0x0002
 	keyeventfScanCode   = 0x0008
-	inputStructPadBytes = 8 // the union is sized by MOUSEINPUT, the largest member
+	inputStructPadBytes = 8
 )
 
 type keybdInput struct {
@@ -26,16 +26,12 @@ type keybdInput struct {
 	extraInfo uintptr
 }
 
-// winInput mirrors INPUT; the nested struct gives the union its alignment on
-// both 32-bit and 64-bit Windows.
 type winInput struct {
 	typ uint32
 	ki  keybdInput
 	_   [inputStructPadBytes]byte
 }
 
-// Compile-time check that winInput has the size of INPUT (40 bytes on 64-bit,
-// 28 on 32-bit Windows).
 const winInputSize = 28 + 12*(unsafe.Sizeof(uintptr(0))/8)
 
 var (
@@ -47,7 +43,6 @@ var procSendInput = windows.NewLazySystemDLL("user32.dll").NewProc("SendInput")
 
 type winInjector struct{}
 
-// NewInjector returns an injector that sends scan-code events with SendInput.
 func NewInjector() (Injector, error) { return winInjector{}, nil }
 
 func (winInjector) Down(k Key) error { return send(k, 0) }

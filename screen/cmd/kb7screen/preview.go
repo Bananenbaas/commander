@@ -25,18 +25,11 @@ const (
 
 var panelBackground = color.NRGBA{R: 10, G: 10, B: 14, A: 0xFF}
 
-// preview is one PNG file to write.
 type preview struct {
 	name string
 	img  image.Image
 }
 
-// writePreviews renders every button exactly as apply would and writes one
-// PNG per button, <profile>-<page>-<position>.png, and one panel per page
-// into out: panel-<profile>.png for page 1, always, and
-// panel-<profile>-<page>.png for page 2 or 3 when it has buttons. Everything
-// is rendered before anything is written, so a button that cannot be rendered
-// leaves out as it was. It touches nothing else.
 func writePreviews(cfg *layout.Config, out string, stdout io.Writer) error {
 	var files []preview
 	for _, p := range cfg.Profiles {
@@ -80,8 +73,6 @@ func newPanel() *image.NRGBA {
 	return img
 }
 
-// placeOnPanel draws the picture of a position, row by row from the top left,
-// over the dark background.
 func placeOnPanel(panel *image.NRGBA, position int, img *image.NRGBA) {
 	col, row := position%panelCols, position/panelCols
 	x := panelGap + col*(picture.W+panelGap)

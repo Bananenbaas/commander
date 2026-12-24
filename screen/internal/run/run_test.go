@@ -24,12 +24,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
 
-// The tests run inside a synctest bubble: time is virtual, so polls two
-// seconds apart and the executor's 40 ms key presses take no real time, and
-// virtual time only moves on once every goroutine (the run loop and the
-// action worker) is waiting. That makes the order of keyboard calls and
-// keystrokes in the shared log deterministic.
-
 var (
 	_ Keyboard = (*keyboard.KB)(nil)
 	_ Keyboard = (*fakeKB)(nil)
@@ -52,9 +46,6 @@ func holdButton(pos int, label string, c action.Chord) layout.Button {
 	return layout.Button{Page: 1, Position: pos, Label: label, Mode: layout.Hold, Action: []action.Step{c}}
 }
 
-// testConfig manages profile 0 (the desktop), profile 2 (while game.exe
-// runs) and profile 3 (while other.exe runs); profiles 1 and 4 are not
-// managed. The profiles are deliberately not in ascending order.
 func testConfig() *layout.Config {
 	return withGames(&layout.Config{Profiles: []layout.Profile{
 		{Number: 3, SwitchWhenRunning: other, Buttons: []layout.Button{tapButton(3, chord(action.C))}},
@@ -68,8 +59,6 @@ func testConfig() *layout.Config {
 	}})
 }
 
-// withGames fills cfg.Games from the profiles' SwitchWhenRunning, by profile
-// number, as layout.Load does without a games folder, and returns cfg.
 func withGames(cfg *layout.Config) *layout.Config {
 	profiles := slices.Clone(cfg.Profiles)
 	slices.SortStableFunc(profiles, func(a, b layout.Profile) int { return int(a.Number) - int(b.Number) })
@@ -82,39 +71,30 @@ func withGames(cfg *layout.Config) *layout.Config {
 	return cfg
 }
 
-// kb7 is a KB7 profile number for a game.
 func kb7(n byte) *byte { return &n }
 
-// item is what one NextEvent call of a fake keyboard returns, or, with boom
-// set, the value it panics with.
 type item struct {
 	ev   any
 	err  error
 	boom any
-	idle time.Duration // no input for this long, in waits of at most the timeout
+	idle time.Duration
 }
 
 func event(ev any) item      { return item{ev: ev} }
 func failure(err error) item { return item{err: err} }
 
-// idleFor is a stretch without any input.
 func idleFor(d time.Duration) item { return item{idle: d} }
 
-// touch is the touch report of an application button.
 func touch(pos byte, down bool) item { return widgetTouch(pos, proto.TypeApp, down) }
 
-// widgetTouch is the touch report of a widget of the given type: 0x03 for a
-// key, 0x48 for the speaker, proto.TypeApp for an application button.
 func widgetTouch(pos, kind byte, down bool) item {
 	return event(proto.Touch{Page: 1, Position: pos, Kind: kind, Down: down})
 }
 
-// pageTouch is the touch report of an application button on a given page.
 func pageTouch(page, pos byte, down bool) item {
 	return event(proto.Touch{Page: page, Position: pos, Kind: proto.TypeApp, Down: down})
 }
 
-// tap is a touch and its release.
 func tap(pos byte) []item { return []item{touch(pos, true), touch(pos, false)} }
 
 func script(parts ...any) []item {
@@ -132,8 +112,6 @@ func script(parts ...any) []item {
 	return out
 }
 
-// harness provides fakes for everything Run uses and records, in one log,
-// the keyboard calls, the polls and the keys pressed and released.
 type harness struct {
 	t      *testing.T
 	ctx    context.Context
@@ -144,15 +122,13 @@ type harness struct {
 	mu   sync.Mutex
 	log  []string
 	msgs []string
-	down map[action.Key]bool // keys pressed and not yet released
-	busy bool                // a keyboard call is running
+	down map[action.Key]bool
+	busy bool
 
-	downAt []time.Duration // when each key was pressed
+	downAt []time.Duration
 
-	// Set before Run starts; read by the action worker.
 	launchErr error
 
-	// Used only by the goroutine that runs Run.
 	running   map[string]bool
 	runErr    error
 	onPoll    map[int]func()
@@ -161,7 +137,7 @@ type harness struct {
 	names     []string
 	opens     int
 	openErr   func(n int) error
-	scripts   [][]item // input of the first, second, ... keyboard opened
+	scripts   [][]item
 	opened    int
 	kb        *fakeKB
 	tables    map[byte]*proto.Table29
@@ -170,60 +146,45 @@ type harness struct {
 	switches  int
 	switchErr func(n int) error
 	maxWait   time.Duration
-	readAt    []time.Duration              // every ReadButtons call, failed or not
-	readErr   func(at time.Duration) error // fails the ReadButtons calls it returns an error for
+	readAt    []time.Duration
+	readErr   func(at time.Duration) error
 
-	// Lighting, set up by lit before Run starts; nil without it.
 	engine *light.Engine
 	keys   chan keys.Event
 
-	// Lighting calls, used only by the goroutine that runs Run.
 	frames      []frame
 	streams     int
-	streamAt    []time.Duration // every StreamLights call, failed or not
+	streamAt    []time.Duration
 	streamErr   func(n int) error
 	lockHeld    func() bool
 	brightReads int
 	bright      int
 	brightErr   error
-	stored      map[byte]proto.LightPayload // the 0x11 table of each profile
+	stored      map[byte]proto.LightPayload
 	notifyAt    []time.Duration
 
-	// Profile names the keyboard tells; without them the fake has no
-	// ProfileNames method.
 	profileNames *[5]string
 	namesErr     error
 	statuses     []Status
 
-	// The profile Run is to resume, set before Run starts; nil: none.
 	resume *Resume
 
-	// check has the first connect compare the keyboard with the layout; set
-	// before Run starts. checked holds what Run reported of its comparisons.
 	check   bool
 	checked []bool
 
-	// The audio of the mixer page, set before Run starts; nil: none.
 	audio  Audio
-	mixErr func(n int) error // fails the nth mixer write of the fake keyboard
+	mixErr func(n int) error
 	mixes  int
-	mixAt  []time.Duration // when each list and level frame was recorded
+	mixAt  []time.Duration
 
-	// The screen timeout the keyboard has, in minutes, set before Run
-	// starts; nil: the fake has no ReadScreen and WriteScreen methods.
-	// screenErr fails the screen calls it returns an error for ("read" or
-	// "write", counted from 0 per kind).
 	screen    *int
 	screenErr func(call string, n int) error
 	screenN   map[string]int
-	screenAt  []time.Duration // when each screen read began
+	screenAt  []time.Duration
 
-	// The game profile switched to by hand, set before Run starts; nil:
-	// none, and a "Switch game profile" step fails.
 	sw *gameswitch.Switch
 }
 
-// namedKB is a fake keyboard that can tell its profile names.
 type namedKB struct{ *fakeKB }
 
 func (k namedKB) ProfileNames() ([5]string, error) {
@@ -235,13 +196,11 @@ func (k namedKB) ProfileNames() ([5]string, error) {
 	return *k.h.profileNames, nil
 }
 
-// frame is one set of lighting frames the fake keyboard was sent.
 type frame struct {
 	at time.Duration
 	p  proto.LightPayload
 }
 
-// test runs f inside a synctest bubble with a fresh harness.
 func test(t *testing.T, f func(h *harness)) {
 	t.Helper()
 	synctest.Test(t, func(t *testing.T) {
@@ -302,7 +261,6 @@ func (h *harness) logf(format string, args ...any) {
 	h.msgs = append(h.msgs, fmt.Sprintf(format, args...))
 }
 
-// want checks the log.
 func (h *harness) want(want ...string) {
 	h.t.Helper()
 	h.mu.Lock()
@@ -313,7 +271,6 @@ func (h *harness) want(want ...string) {
 	}
 }
 
-// logged returns the messages that contain every one of parts.
 func (h *harness) logged(parts ...string) []string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -380,7 +337,6 @@ func (h *harness) open() (Keyboard, error) {
 	return k, nil
 }
 
-// push adds input to the open keyboard.
 func (h *harness) push(items ...item) {
 	if h.kb == nil {
 		h.t.Error("push without an open keyboard")
@@ -412,7 +368,6 @@ func (h *harness) runningNow(names []string) (map[string]bool, error) {
 	return out, nil
 }
 
-// noneHeld reports a keyboard call made while keys are still pressed.
 func (h *harness) noneHeld(call string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -421,8 +376,6 @@ func (h *harness) noneHeld(call string) {
 	}
 }
 
-// fakeKB is one opened keyboard. NextEvent returns its script, then waits
-// out the timeout and returns device.ErrTimeout.
 type fakeKB struct {
 	h      *harness
 	script []item
@@ -528,9 +481,6 @@ func (k *fakeKB) ReadButtons(p byte) (*proto.Table29, error) {
 	return t, nil
 }
 
-// StreamLights records the frame set in the log: "frame" while LED N shows
-// the gear state, "frame (gear off)" otherwise. With the stacks of these
-// tests, that second kind is what a rest frame looks like.
 func (k *fakeKB) StreamLights(p *proto.LightPayload) error {
 	k.enter("StreamLights")
 	defer k.leave()
@@ -552,8 +502,6 @@ func (k *fakeKB) StreamLights(p *proto.LightPayload) error {
 	return nil
 }
 
-// ReadLights returns the stored table of p in h.stored (all off when there is
-// none) and h.bright.
 func (k *fakeKB) ReadLights(p byte) (*proto.LightPayload, int, error) {
 	k.enter("ReadLights")
 	defer k.leave()
@@ -576,7 +524,6 @@ func (k *fakeKB) Close() error {
 	return nil
 }
 
-// injector is the executor's Injector and Launcher.
 type injector struct{ h *harness }
 
 func keyName(k action.Key) string {
@@ -613,7 +560,6 @@ func (i injector) Open(target string) error {
 	return nil
 }
 
-// newTable returns an empty 0x29 table of profile p.
 func newTable(t *testing.T, p byte) *proto.Table29 {
 	t.Helper()
 	b := make([]byte, 584)
@@ -634,8 +580,6 @@ func setEntry(t *testing.T, tb *proto.Table29, pos int, e proto.Entry29) {
 	}
 }
 
-// matchingTables returns, for every profile, a 0x29 table that shows each
-// configured button of cfg as apply would leave it.
 func matchingTables(t *testing.T, cfg *layout.Config) map[byte]*proto.Table29 {
 	t.Helper()
 	out := map[byte]*proto.Table29{}
@@ -652,8 +596,6 @@ func matchingTables(t *testing.T, cfg *layout.Config) map[byte]*proto.Table29 {
 	return out
 }
 
-// holdConfig has one hold button with the given steps, which layout.Load
-// would refuse unless they are a single chord.
 func holdConfig(steps ...action.Step) *layout.Config {
 	b := layout.Button{Page: 1, Position: 5, Mode: layout.Hold, Action: steps}
 	return &layout.Config{Profiles: []layout.Profile{{Number: 0, Buttons: []layout.Button{b}}}}
@@ -701,7 +643,7 @@ func TestStartUpChoosesTheProfile(t *testing.T) {
 		{nil, "fresh 0"},
 		{[]string{game}, "fresh 2"},
 		{[]string{other}, "fresh 3"},
-		{[]string{other, game}, "fresh 2"}, // both at the first poll: games order, here profile order
+		{[]string{other, game}, "fresh 2"},
 	} {
 		t.Run(strings.Join(c.running, "+"), func(t *testing.T) {
 			test(t, func(h *harness) {
@@ -728,8 +670,6 @@ func TestDesktopIsTheFallback(t *testing.T) {
 	})
 }
 
-// With only a game's layout, the desktop is the lowest profile without a
-// layout, and the keyboard goes back there when the game ends.
 func TestGameOnlyFolderSwitchesBack(t *testing.T) {
 	test(t, func(h *harness) {
 		cfg := withGames(&layout.Config{Profiles: []layout.Profile{
@@ -755,8 +695,6 @@ func TestTapRunsTheAction(t *testing.T) {
 	})
 }
 
-// TestTouchOnPageTwo: a touch of page 2 position 4 acts for the button
-// there, not for page 1 position 4, and the other way round.
 func TestTouchOnPageTwo(t *testing.T) {
 	test(t, func(h *harness) {
 		p2 := tapButton(4, chord(action.B))
@@ -774,13 +712,13 @@ func TestTouchOnPageTwo(t *testing.T) {
 func TestIgnoredInput(t *testing.T) {
 	test(t, func(h *harness) {
 		h.scripts = [][]item{script(
-			event(proto.AppTap{ID: 0x125f, Down: true}), // comes with every tap; only the touch counts
+			event(proto.AppTap{ID: 0x125f, Down: true}),
 			event(proto.AppTap{ID: 0x125f, Down: false}),
 			event(proto.Redraw{View: 0x01, Position: 3}),
-			tap(9),          // no button there
-			touch(3, false), // the release of a tap button
-			touch(5, false), // a hold release without its touch
-			tap(3),          // control: this one runs
+			tap(9),
+			touch(3, false),
+			touch(5, false),
+			tap(3),
 		)}
 		h.onPoll[1] = h.cancel
 		h.run(testConfig())
@@ -791,9 +729,9 @@ func TestIgnoredInput(t *testing.T) {
 func TestFollowsTheActiveProfile(t *testing.T) {
 	test(t, func(h *harness) {
 		h.scripts = [][]item{script(
-			event(proto.ProfileChanged{Profile: 4}), tap(3), // not managed: nothing
-			event(proto.ProfileChanged{Profile: 2}), tap(3), // the game's B
-			event(proto.ProfileChanged{Profile: 0}), tap(3), // the desktop's A
+			event(proto.ProfileChanged{Profile: 4}), tap(3),
+			event(proto.ProfileChanged{Profile: 2}), tap(3),
+			event(proto.ProfileChanged{Profile: 0}), tap(3),
 		)}
 		h.onPoll[1] = h.cancel
 		h.run(testConfig())
@@ -803,7 +741,7 @@ func TestFollowsTheActiveProfile(t *testing.T) {
 
 func TestHoldLastsUntilRelease(t *testing.T) {
 	test(t, func(h *harness) {
-		h.scripts = [][]item{{touch(5, true), touch(5, true)}} // a second touch does not press again
+		h.scripts = [][]item{{touch(5, true), touch(5, true)}}
 		h.onPoll[1] = func() { h.push(touch(5, false)) }
 		h.onPoll[2] = h.cancel
 		h.run(testConfig())
@@ -814,15 +752,13 @@ func TestHoldLastsUntilRelease(t *testing.T) {
 
 func TestOnlyApplicationButtonTouchesAct(t *testing.T) {
 	test(t, func(h *harness) {
-		// A managed position that is a key (0x03) or the speaker (0x48) on
-		// the keyboard sends its own key; acting as well would fire twice.
 		var in []item
 		for _, kind := range []byte{0x03, 0x48} {
-			for _, pos := range []byte{3, 5} { // a tap and a hold button
+			for _, pos := range []byte{3, 5} {
 				in = append(in, widgetTouch(pos, kind, true), widgetTouch(pos, kind, false))
 			}
 		}
-		h.scripts = [][]item{script(in, tap(3))} // control: an application button
+		h.scripts = [][]item{script(in, tap(3))}
 		h.onPoll[1] = h.cancel
 		h.run(testConfig())
 		h.want("poll", "open", "notify", "fresh 0", "down A", "up A", "poll", "close")
@@ -840,8 +776,6 @@ func TestHoldIsReleasedWhateverTheReleaseKind(t *testing.T) {
 
 func TestHoldCanBePressedAgainAfterARelease(t *testing.T) {
 	test(t, func(h *harness) {
-		// The profile change releases the held chord without a touch
-		// release; the next touch must press it again.
 		h.scripts = [][]item{{touch(5, true), event(proto.ProfileChanged{Profile: 0}), touch(5, true)}}
 		h.onPoll[1] = h.cancel
 		h.run(testConfig())
@@ -852,7 +786,6 @@ func TestHoldCanBePressedAgainAfterARelease(t *testing.T) {
 
 func TestProfileChangeReleasesHeldKeys(t *testing.T) {
 	test(t, func(h *harness) {
-		// The release arrives on profile 1, where position 5 is not managed.
 		h.scripts = [][]item{{touch(5, true), event(proto.ProfileChanged{Profile: 1}), touch(5, false)}}
 		h.onPoll[1] = h.cancel
 		h.run(testConfig())
@@ -877,8 +810,6 @@ func TestGameStartAndStopSwitchProfiles(t *testing.T) {
 	})
 }
 
-// The keyboard does not confirm a switch to the active profile: when the
-// game's profile was chosen on the keyboard already, nothing is sent.
 func TestGameStartOnTheActiveProfileDoesNotSwitch(t *testing.T) {
 	test(t, func(h *harness) {
 		h.scripts = [][]item{{event(proto.ProfileChanged{Profile: 2})}}
@@ -894,8 +825,6 @@ func TestGameStartOnTheActiveProfileDoesNotSwitch(t *testing.T) {
 	})
 }
 
-// The game started last decides the profile, whatever its profile number;
-// when it ends, the one still running takes over.
 func TestNewestGameWins(t *testing.T) {
 	test(t, func(h *harness) {
 		h.running[game] = true
@@ -910,8 +839,6 @@ func TestNewestGameWins(t *testing.T) {
 	})
 }
 
-// A game profile that is not on the KB7 has the desktop's profile there:
-// with no other game running the keyboard stays on it.
 func TestDontSwitchGame(t *testing.T) {
 	test(t, func(h *harness) {
 		cfg := &layout.Config{
@@ -926,22 +853,19 @@ func TestDontSwitchGame(t *testing.T) {
 		h.onPoll[2] = h.cancel
 		h.run(cfg)
 		h.want("poll", "open", "notify", "fresh 1", "poll", "poll", "close")
-		// Control: the game was polled, so being on 1 is the rule at work.
 		if want := append(slices.Clone(procs.Swarm), game); !slices.Equal(h.names, want) {
 			h.t.Errorf("Running(%q), want Running(%q)", h.names, want)
 		}
 	})
 }
 
-// A game may switch to a profile without a layout: the keyboard goes there,
-// and the buttons of the other profiles do not act on it.
 func TestGameWithoutLayoutSwitches(t *testing.T) {
 	test(t, func(h *harness) {
 		cfg := &layout.Config{
 			Profiles: []layout.Profile{{Number: 0, Buttons: []layout.Button{tapButton(3, chord(action.A))}}},
 			Games:    []layout.Game{{Name: "Game", Program: game, KB7: kb7(4)}},
 		}
-		h.scripts = [][]item{tap(3)} // control: on profile 0 the tap acts
+		h.scripts = [][]item{tap(3)}
 		h.onPoll[1] = func() { h.running[game] = true }
 		h.onPoll[2] = func() { h.push(tap(3)...) }
 		h.onPoll[3] = h.cancel
@@ -956,7 +880,6 @@ func TestGameWithoutLayoutSwitches(t *testing.T) {
 	})
 }
 
-// The Desktop game names the profile shown while no game decides.
 func TestGamesDesktop(t *testing.T) {
 	test(t, func(h *harness) {
 		cfg := &layout.Config{
@@ -989,8 +912,6 @@ func TestSwarmAppearing(t *testing.T) {
 		h.onPoll[1] = func() { h.running[procs.Swarm[0]] = true }
 		h.onPoll[3] = h.cancel
 		h.run(testConfig())
-		// Released and closed within the poll that saw Swarm II; after that
-		// the keyboard is not opened or read (the fakes report that).
 		h.want("poll", "open", "notify", "fresh 0", "down LCtrl", "down A",
 			"poll", "up A", "up LCtrl", "close", "poll", "poll")
 		if h.opens != 1 {
@@ -1017,15 +938,13 @@ func TestSwarmAtStartUp(t *testing.T) {
 
 func TestResumeWarnsAboutChangedButtons(t *testing.T) {
 	test(t, func(h *harness) {
-		setEntry(t, h.tables[0], 3, proto.Entry29{Key: 0x07, Kind: 0x01, Label: "k3"}) // a key again
-		setEntry(t, h.tables[0], 5, proto.AppEntry(2, ""))                             // label lost
-		setEntry(t, h.tables[2], 3, proto.AppEntry(0, "Go"))                           // no picture
+		setEntry(t, h.tables[0], 3, proto.Entry29{Key: 0x07, Kind: 0x01, Label: "k3"})
+		setEntry(t, h.tables[0], 5, proto.AppEntry(2, ""))
+		setEntry(t, h.tables[2], 3, proto.AppEntry(0, "Go"))
 		h.onPoll[1] = func() { h.running[procs.Swarm[0]] = true }
 		h.onPoll[2] = func() { h.running[procs.Swarm[0]] = false }
 		h.onPoll[3] = h.cancel
 		h.run(testConfig())
-		// Only the reopening after Swarm II reads the tables, and nothing is
-		// written: Keyboard has no write call.
 		h.want("poll", "open", "notify", "fresh 0",
 			"poll", "close",
 			"poll", "open", "notify", "fresh 0", "read 0", "read 2", "read 3",
@@ -1048,15 +967,15 @@ func TestStale(t *testing.T) {
 	setEntry(t, tb, 18, proto.AppEntry(5, ""))
 	setEntry(t, tb, 34, proto.AppEntry(0, ""))
 	buttons := []layout.Button{
-		{Page: 3, Position: 10},             // page 3 position 10 is entry 34: no picture
-		{Page: 2, Position: 4},              // entry 16: a key
-		{Page: 2, Position: 6},              // entry 18: as applied
-		{Page: 1, Position: 10},             // label set on the keyboard, not in the layout
-		{Page: 1, Position: 1},              // as applied
-		{Page: 1, Position: 2, Label: "Go"}, // as applied
-		{Page: 1, Position: 4},              // a key, not an application button
-		{Page: 1, Position: 6},              // no picture
-		{Page: 1, Position: 9, Label: "Go"}, // another label
+		{Page: 3, Position: 10},
+		{Page: 2, Position: 4},
+		{Page: 2, Position: 6},
+		{Page: 1, Position: 10},
+		{Page: 1, Position: 1},
+		{Page: 1, Position: 2, Label: "Go"},
+		{Page: 1, Position: 4},
+		{Page: 1, Position: 6},
+		{Page: 1, Position: 9, Label: "Go"},
 	}
 	want := []place{{1, 4}, {1, 6}, {1, 9}, {1, 10}, {2, 4}, {3, 10}}
 	if got := stale(tb, buttons); !slices.Equal(got, want) {
@@ -1168,8 +1087,6 @@ func TestGameSwitchFailureReconnects(t *testing.T) {
 	})
 }
 
-// unconfirmed is what keyboard.KB.SwitchProfile returns when the keyboard
-// does not report the switch in time.
 var unconfirmed = fmt.Errorf("keyboard: waiting for the profile change: %w", device.ErrTimeout)
 
 func TestUnconfirmedSwitchIsAssumed(t *testing.T) {
@@ -1192,7 +1109,7 @@ func TestUnconfirmedSwitchIsAssumed(t *testing.T) {
 				return nil
 			}
 			h.onPoll[1] = func() { h.running[game] = true }
-			h.onPoll[2] = func() { h.push(tap(3)...) } // on the game's profile
+			h.onPoll[2] = func() { h.push(tap(3)...) }
 			h.onPoll[3] = h.cancel
 			h.run(testConfig())
 			h.want("poll", "open", "notify", "fresh 0",
@@ -1228,7 +1145,6 @@ func TestProcessCheckFailure(t *testing.T) {
 		h.onPoll[2] = func() { h.runErr = nil }
 		h.onPoll[3] = h.cancel
 		h.run(testConfig())
-		// Without knowing whether Swarm II runs, the keyboard is not opened.
 		h.want("poll", "poll", "poll", "open", "notify", "fresh 0", "poll", "close")
 		h.wantLogged(1, "process list unavailable")
 	})
@@ -1255,8 +1171,6 @@ func TestCancelWithoutKeyboard(t *testing.T) {
 
 func TestCancelDropsWaitingActions(t *testing.T) {
 	test(t, func(h *harness) {
-		// Position 8 presses A, waits 3 s and presses B. The tap on position
-		// 3 waits behind it and is dropped when Run is stopped at 2 s.
 		h.scripts = [][]item{{touch(8, true), touch(3, true)}}
 		h.onPoll[1] = h.cancel
 		h.run(testConfig())
@@ -1278,7 +1192,6 @@ func TestCancelDoesNotWaitForever(t *testing.T) {
 		}
 		h.want("poll", "open", "notify", "fresh 0", "down A", "up A", "poll", "close")
 		h.wantLogged(1, "still running")
-		// The worker finishes the tap on its own and then ends.
 		time.Sleep(time.Minute)
 		h.want("poll", "open", "notify", "fresh 0", "down A", "up A", "poll", "close", "down B", "up B")
 	})
@@ -1315,10 +1228,6 @@ func TestPollTiming(t *testing.T) {
 	}
 }
 
-// Lighting.
-
-// litStack is red (200, 0, 0) at 20 frames per second, with a state "gear"
-// (toggle N) that lights N green; gear starts as given ("on" or "off").
 func litStack(t *testing.T, start string) *light.Stack {
 	t.Helper()
 	s, err := light.Build(light.Config{FPS: 20, Layers: []light.LayerConfig{
@@ -1333,13 +1242,10 @@ func litStack(t *testing.T, start string) *light.Stack {
 }
 
 const (
-	frameGap = 50 * time.Millisecond   // between two frames at 20 frames per second
-	quietGap = 2500 * time.Millisecond // no frame this long after notifications are enabled
+	frameGap = 50 * time.Millisecond
+	quietGap = 2500 * time.Millisecond
 )
 
-// litConfig is testConfig with lighting on profile 0, where gear starts on,
-// and four more buttons on profile 0 that name gear: a hold of N (6), one
-// without an action (9), a tap of N (10) and a tap of A (11).
 func litConfig(t *testing.T) *layout.Config {
 	t.Helper()
 	cfg := testConfig()
@@ -1360,8 +1266,6 @@ func litConfig(t *testing.T) *layout.Config {
 	return cfg
 }
 
-// lit gives Run a lighting engine for the lit profiles of cfg and a key
-// channel.
 func (h *harness) lit(cfg *layout.Config) {
 	stacks := map[byte]*light.Stack{}
 	for _, p := range cfg.Profiles {
@@ -1382,22 +1286,17 @@ func ledOf(k action.Key) int {
 	return i
 }
 
-// rgb reads an LED out of a payload: block led/16, offsets +0, +16, +32.
 func rgb(p *proto.LightPayload, led int) [3]byte {
 	base := led/16*48 + led%16
 	return [3]byte{p[base], p[base+16], p[base+32]}
 }
 
-// gearShown reports whether N shows green, as it does while gear is on.
 func gearShown(p *proto.LightPayload) bool { return rgb(p, ledOf(action.N))[1] > 0 }
 
-// restOf is the rest frame of s at full brightness.
 func restOf(s *light.Stack) proto.LightPayload {
 	return *light.NewEngine(map[byte]*light.Stack{0: s}, time.Time{}).Rest(0)
 }
 
-// storedBlue is a stored 0x11 table unlike any frame of litStack: every LED
-// blue 200, and LED 17 (10, 20, 30). The fake records it as "frame (gear off)".
 func storedBlue() proto.LightPayload {
 	var p proto.LightPayload
 	for i := range 112 {
@@ -1407,7 +1306,6 @@ func storedBlue() proto.LightPayload {
 	return p
 }
 
-// scaledBy returns p with every color at pct percent, rounding down.
 func scaledBy(p proto.LightPayload, pct int) proto.LightPayload {
 	for i := range p {
 		p[i] = byte(int(p[i]) * pct / 100)
@@ -1415,7 +1313,6 @@ func scaledBy(p proto.LightPayload, pct int) proto.LightPayload {
 	return p
 }
 
-// compact returns the log with every run of "frame" entries as one "frames".
 func compact(log []string) []string {
 	var out []string
 	for _, s := range log {
@@ -1430,7 +1327,6 @@ func compact(log []string) []string {
 	return out
 }
 
-// wantCompact checks the log with the runs of frames squeezed.
 func (h *harness) wantCompact(want ...string) {
 	h.t.Helper()
 	h.mu.Lock()
@@ -1441,7 +1337,6 @@ func (h *harness) wantCompact(want ...string) {
 	}
 }
 
-// frameAt returns the last frame sent at or before d.
 func (h *harness) frameAt(d time.Duration) *proto.LightPayload {
 	h.t.Helper()
 	var last *proto.LightPayload
@@ -1461,7 +1356,6 @@ func (h *harness) gearAt(d time.Duration) bool {
 	return gearShown(h.frameAt(d))
 }
 
-// framesBetween counts the frames sent from from up to, not including, to.
 func (h *harness) framesBetween(from, to time.Duration) int {
 	n := 0
 	for _, f := range h.frames {
@@ -1472,7 +1366,6 @@ func (h *harness) framesBetween(from, to time.Duration) int {
 	return n
 }
 
-// notified returns when notifications were enabled the i-th time, from 0.
 func (h *harness) notified(i int) time.Duration {
 	h.t.Helper()
 	if i >= len(h.notifyAt) {
@@ -1481,14 +1374,12 @@ func (h *harness) notified(i int) time.Duration {
 	return h.notifyAt[i]
 }
 
-// pressN sends a press and release of N on the key channel.
 func (h *harness) pressN() {
 	now := time.Now()
 	h.keys <- keys.Event{Key: action.N, Down: true, At: now}
 	h.keys <- keys.Event{Key: action.N, Down: false, At: now}
 }
 
-// Review Focus 1: without [light], run behaves as before.
 func TestWithoutLightNothingIsStreamed(t *testing.T) {
 	for _, c := range []struct {
 		name  string
@@ -1567,7 +1458,6 @@ func TestFramesFollowTheFrameRate(t *testing.T) {
 	})
 }
 
-// Review Focus 3: the keyboard unplugged mid-stream.
 func TestStreamErrors(t *testing.T) {
 	t.Run("disconnect", func(t *testing.T) {
 		test(t, func(h *harness) {
@@ -1581,7 +1471,6 @@ func TestStreamErrors(t *testing.T) {
 			}
 			h.onPoll[4] = h.cancel
 			h.run(cfg)
-			// No rest frame for a keyboard that failed.
 			h.wantCompact("poll", "open", "notify", "fresh 0", "lights 0",
 				"poll", "frames", "stream failed", "close",
 				"poll", "open", "notify", "fresh 0", "lights 0",
@@ -1612,7 +1501,6 @@ func TestStreamErrors(t *testing.T) {
 			}
 			h.onPoll[3] = h.cancel
 			h.run(cfg)
-			// The next set follows in time, as Swarm II was seen doing.
 			if len(h.streamAt) < 10 {
 				h.t.Fatalf("%d sets", len(h.streamAt))
 			}
@@ -1637,16 +1525,13 @@ func TestStreamErrors(t *testing.T) {
 			h.onPoll[2] = func() { h.push(tap(3)...) }
 			h.onPoll[5] = h.cancel
 			h.run(cfg)
-			// After a set of which nothing was answered the next frame waits
-			// as long as after enabling notifications; touches are read
-			// meanwhile.
 			h.wantCompact("poll", "open", "notify", "fresh 0", "lights 0",
 				"poll", "frames", "stream failed",
 				"poll", "down A", "up A", "stream failed",
 				"poll", "stream failed",
 				"poll",
 				"poll", "stream failed", "close")
-			for i := 4; i < len(h.streamAt)-1; i++ { // the last one is the rest frame
+			for i := 4; i < len(h.streamAt)-1; i++ {
 				if gap := h.streamAt[i] - h.streamAt[i-1]; gap < quietGap {
 					h.t.Errorf("frame %d tried %v after the one before, want at least %v", i, gap, quietGap)
 				}
@@ -1659,7 +1544,6 @@ func TestStreamErrors(t *testing.T) {
 				h.t.Errorf("polls at %v, want %v", h.pollTimes, want)
 			}
 			h.wantLogged(1, "bank 1 acknowledgement")
-			// The second set in a row without an answer is said at once, once.
 			h.wantLogged(1, "the keyboard stopped answering: 2 sets in a row got no answer")
 		})
 	})
@@ -1669,15 +1553,13 @@ func TestStreamErrors(t *testing.T) {
 			h.lit(cfg)
 			h.streamErr = func(n int) error {
 				if n == 0 {
-					time.Sleep(5 * time.Second) // how long a write the keyboard does not take lasts
+					time.Sleep(5 * time.Second)
 					return fmt.Errorf("keyboard: lighting bank 1: %w", keyboard.ErrStreamStalled)
 				}
 				return nil
 			}
 			h.onPoll[5] = h.cancel
 			h.run(cfg)
-			// The keyboard is closed, not tried again every tick; it is opened
-			// again at the next poll and the polls go on two seconds apart.
 			h.wantCompact("poll", "open", "notify", "fresh 0", "lights 0",
 				"poll", "stream failed", "close",
 				"poll", "open", "notify", "fresh 0", "lights 0",
@@ -1694,9 +1576,6 @@ func TestStreamErrors(t *testing.T) {
 	})
 }
 
-// Review Focus 4: a switch to a profile without [light]. The one frame sent
-// after the switch is that profile's stored table at the brightness read with
-// it.
 func TestStoredFrameOnUnlitProfile(t *testing.T) {
 	t.Run("on the keyboard", func(t *testing.T) {
 		test(t, func(h *harness) {
@@ -1760,8 +1639,6 @@ func TestStopShowsTheStoredTable(t *testing.T) {
 	})
 }
 
-// When the stored table cannot be read, the rest frame of the profile last
-// streamed is sent instead, and the failure is logged once.
 func TestRestFallsBackWhenTheReadFails(t *testing.T) {
 	t.Run("on a switch", func(t *testing.T) {
 		test(t, func(h *harness) {
@@ -1843,7 +1720,6 @@ func TestRestFallsBackWhenTheReadFails(t *testing.T) {
 			h.brightErr = errors.New("no answer")
 			h.onPoll[2] = h.cancel
 			h.run(cfg)
-			// Not read on the switch, so read again before the last frame.
 			h.wantCompact("poll", "open", "notify", "fresh 0", "lights 0",
 				"poll", "frames",
 				"poll", "lights 0", "frame (gear off)", "close")
@@ -1893,7 +1769,6 @@ func TestRestFallsBackWhenTheReadFails(t *testing.T) {
 	})
 }
 
-// Review Focus 5: Swarm II starting while streaming.
 func TestSwarmWhileStreaming(t *testing.T) {
 	test(t, func(h *harness) {
 		cfg := litConfig(t)
@@ -1925,7 +1800,7 @@ func TestKeyEventsReachTheEngineBeforeTheNextFrame(t *testing.T) {
 		cfg := litConfig(t)
 		h.lit(cfg)
 		h.onPoll[2] = h.pressN
-		h.onPoll[3] = func() { close(h.keys) } // the listener ended; Run goes on without it
+		h.onPoll[3] = func() { close(h.keys) }
 		h.onPoll[4] = h.cancel
 		h.run(cfg)
 		if !h.gearAt(4*time.Second - time.Nanosecond) {
@@ -1955,10 +1830,10 @@ func TestStateButtons(t *testing.T) {
 	test(t, func(h *harness) {
 		cfg := litConfig(t)
 		h.lit(cfg)
-		h.onPoll[2] = func() { h.push(tap(9)...) }      // no action: flips gear, sends nothing
-		h.onPoll[3] = func() { h.push(tap(10)...) }     // sends N, the toggle: flips once
-		h.onPoll[4] = func() { h.push(tap(11)...) }     // sends A and flips
-		h.onPoll[5] = func() { h.push(touch(6, true)) } // holds N, the toggle: flips once
+		h.onPoll[2] = func() { h.push(tap(9)...) }
+		h.onPoll[3] = func() { h.push(tap(10)...) }
+		h.onPoll[4] = func() { h.push(tap(11)...) }
+		h.onPoll[5] = func() { h.push(touch(6, true)) }
 		h.onPoll[6] = h.cancel
 		h.run(cfg)
 		for i, want := range []bool{true, false, true, false, true} {
@@ -2003,8 +1878,6 @@ func TestBrightness(t *testing.T) {
 			if got := rgb(h.frameAt(5900*time.Millisecond), ledOf(action.N)); got != [3]byte{0, 127, 0} {
 				h.t.Errorf("N %v at 50%%, want green 127", got)
 			}
-			// One per switch, and one more on stopping, as the stored table
-			// was never read.
 			if h.brightReads != 3 {
 				h.t.Errorf("%d reads of 0x11, want 3", h.brightReads)
 			}
@@ -2052,8 +1925,6 @@ func TestBrightness(t *testing.T) {
 	})
 }
 
-// gameLit is testConfig with lighting on the game's profile 2, where gear
-// starts on.
 func gameLit(t *testing.T) *layout.Config {
 	t.Helper()
 	cfg := testConfig()
@@ -2071,11 +1942,11 @@ func TestProgramStartResetsStates(t *testing.T) {
 			cfg := gameLit(t)
 			h.lit(cfg)
 			h.running[game] = true
-			h.onPoll[1] = h.pressN                           // gear off
-			h.onPoll[2] = func() { h.running[game] = false } // to the desktop
-			h.onPoll[3] = func() { h.running[game] = true }  // started again: gear on
-			h.onPoll[4] = h.pressN                           // gear off
-			h.onPoll[5] = func() {                           // switched on the keyboard: no start
+			h.onPoll[1] = h.pressN
+			h.onPoll[2] = func() { h.running[game] = false }
+			h.onPoll[3] = func() { h.running[game] = true }
+			h.onPoll[4] = h.pressN
+			h.onPoll[5] = func() {
 				h.push(event(proto.ProfileChanged{Profile: 0}), event(proto.ProfileChanged{Profile: 2}))
 			}
 			h.onPoll[6] = h.cancel
@@ -2100,7 +1971,7 @@ func TestProgramStartResetsStates(t *testing.T) {
 			cfg := gameLit(t)
 			h.lit(cfg)
 			h.engine.SetActive(2)
-			h.engine.Flip(2, "gear") // off before Run starts
+			h.engine.Flip(2, "gear")
 			h.running[game] = true
 			h.onPoll[2] = h.cancel
 			h.run(cfg)
@@ -2136,7 +2007,6 @@ func TestPanicInTheRestFrameStillCloses(t *testing.T) {
 	})
 }
 
-// statusRun runs testConfig with a Status callback and returns the reports.
 func statusRun(h *harness) *[]Status {
 	var got []Status
 	d := h.deps()
@@ -2188,7 +2058,7 @@ func TestStatusNilIsFine(t *testing.T) {
 	test(t, func(h *harness) {
 		h.running[procs.Swarm[0]] = true
 		h.onPoll[2] = h.cancel
-		h.run(testConfig()) // h.deps() has no Status
+		h.run(testConfig())
 	})
 }
 
@@ -2232,8 +2102,6 @@ func TestProfileNames(t *testing.T) {
 	})
 }
 
-// A game that leaves the keyboard alone is still the active game profile:
-// the status names it while it runs, and Desktop ("") again when it ends.
 func TestStatusNamesAGameThatDoesNotSwitch(t *testing.T) {
 	test(t, func(h *harness) {
 		cfg := &layout.Config{
@@ -2259,9 +2127,6 @@ func TestStatusNamesAGameThatDoesNotSwitch(t *testing.T) {
 	})
 }
 
-// TestNoLightingWhileALockKeyIsHeld: while a lock key is held, and until a
-// quarter of a second after it was last seen held (it is looked at once a
-// frame), no lighting set is sent; it is logged once.
 func TestNoLightingWhileALockKeyIsHeld(t *testing.T) {
 	test(t, func(h *harness) {
 		cfg := litConfig(t)
@@ -2289,8 +2154,6 @@ func TestNoLightingWhileALockKeyIsHeld(t *testing.T) {
 	})
 }
 
-// The time the effects run on stands still while lighting is paused and goes
-// on from there afterward.
 func TestLightTimeSkipsPauses(t *testing.T) {
 	t0 := time.Unix(1000, 0)
 	l := &loop{}
@@ -2301,14 +2164,12 @@ func TestLightTimeSkipsPauses(t *testing.T) {
 	if got := l.lightTime(t0.Add(5 * time.Second)); !got.Equal(t0.Add(2 * time.Second)) {
 		t.Errorf("during a pause: %v, want the moment it began", got)
 	}
-	l.pausedAt, l.lag = time.Time{}, 4*time.Second // the pause lasted 4 s
+	l.pausedAt, l.lag = time.Time{}, 4*time.Second
 	if got := l.lightTime(t0.Add(7 * time.Second)); !got.Equal(t0.Add(3 * time.Second)) {
 		t.Errorf("after a pause: %v, want one second on from where it stood", got)
 	}
 }
 
-// A switch for a game waits while a lock key is held and is made at the first
-// poll after.
 func TestGameStartWaitsForAHeldLockKey(t *testing.T) {
 	test(t, func(h *harness) {
 		h.lockHeld = func() bool {
@@ -2327,7 +2188,6 @@ func TestGameStartWaitsForAHeldLockKey(t *testing.T) {
 	})
 }
 
-// wantChecked checks what Run reported of its comparisons.
 func (h *harness) wantChecked(want ...bool) {
 	h.t.Helper()
 	if !slices.Equal(h.checked, want) {
@@ -2335,7 +2195,6 @@ func (h *harness) wantChecked(want ...bool) {
 	}
 }
 
-// named returns testConfig with a name for profile number.
 func named(number byte, name string) *layout.Config {
 	cfg := testConfig()
 	for i := range cfg.Profiles {
@@ -2357,12 +2216,10 @@ func TestCheckAtTheFirstConnect(t *testing.T) {
 	})
 }
 
-// A difference is reported and logged, and nothing is written: Keyboard has
-// no write call. The run goes on with the positions that still match.
 func TestCheckFindsChangedButtons(t *testing.T) {
 	test(t, func(h *harness) {
 		h.check = true
-		setEntry(t, h.tables[0], 3, proto.Entry29{Key: 0x07, Kind: 0x01, Label: "k3"}) // a key again
+		setEntry(t, h.tables[0], 3, proto.Entry29{Key: 0x07, Kind: 0x01, Label: "k3"})
 		h.scripts = [][]item{script(tap(7))}
 		h.onPoll[1] = h.cancel
 		h.run(testConfig())
@@ -2498,12 +2355,10 @@ func TestCheckWaitsForAConnectThatWorks(t *testing.T) {
 	})
 }
 
-// The comparison after Swarm II has closed is reported as well, also when the
-// first connect was not asked to compare.
 func TestCheckAfterSwarmReportsToo(t *testing.T) {
 	t.Run("changed", func(t *testing.T) {
 		test(t, func(h *harness) {
-			setEntry(t, h.tables[2], 3, proto.AppEntry(0, "Go")) // no picture
+			setEntry(t, h.tables[2], 3, proto.AppEntry(0, "Go"))
 			h.onPoll[1] = func() { h.running[procs.Swarm[0]] = true }
 			h.onPoll[2] = func() { h.running[procs.Swarm[0]] = false }
 			h.onPoll[3] = h.cancel
@@ -2539,9 +2394,6 @@ func TestCheckAfterSwarmReportsToo(t *testing.T) {
 	})
 }
 
-// A table that could not be read says nothing about a change: only a
-// difference that was seen is reported then. Without one the comparison is
-// still owed, and the next connect makes it again.
 func TestCheckWithAnUnreadableTable(t *testing.T) {
 	t.Run("no difference elsewhere", func(t *testing.T) {
 		test(t, func(h *harness) {
@@ -2564,7 +2416,6 @@ func TestCheckWithAnUnreadableTable(t *testing.T) {
 			h.wantChecked(true)
 		})
 	})
-	// The next connect compares again, and reports once every table reads.
 	t.Run("again at the next connect", func(t *testing.T) {
 		test(t, func(h *harness) {
 			h.check = true
@@ -2580,8 +2431,6 @@ func TestCheckWithAnUnreadableTable(t *testing.T) {
 			h.wantChecked(false)
 		})
 	})
-	// While the table stays unreadable, every connect compares and none
-	// reports.
 	t.Run("still unreadable at the next connect", func(t *testing.T) {
 		test(t, func(h *harness) {
 			h.check = true
@@ -2595,7 +2444,6 @@ func TestCheckWithAnUnreadableTable(t *testing.T) {
 			h.wantChecked()
 		})
 	})
-	// A difference that was seen is the answer: it is not compared again.
 	t.Run("a difference is not compared again", func(t *testing.T) {
 		test(t, func(h *harness) {
 			h.check = true

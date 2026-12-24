@@ -7,13 +7,11 @@ import (
 	"time"
 )
 
-// Injector presses and releases single keys on the PC.
 type Injector interface {
 	Down(k Key) error
 	Up(k Key) error
 }
 
-// Launcher starts programs and opens URLs, files and folders.
 type Launcher interface {
 	Run(program string, args []string) error
 	Open(target string) error
@@ -24,20 +22,12 @@ const (
 	stepSpacing = 20 * time.Millisecond
 )
 
-// Executor carries out action steps. It is safe for concurrent use: a single
-// mutex serializes everything, and Tap holds it for its whole duration
-// (including waits), so other calls block until the tap has finished.
 type Executor struct {
-	In    Injector
-	L     Launcher
-	Sleep func(time.Duration) // time.Sleep when nil
-	// Plugin hands a Plugin step to the plugin; nil: such a step fails. It
-	// must not wait for the plugin to act.
+	In     Injector
+	L      Launcher
+	Sleep  func(time.Duration)
 	Plugin func(plugin, action string) error
-	// Game switches the game profile to the one called name for a
-	// SwitchGame step; nil: such a step fails. It must not wait for the
-	// devices to follow.
-	Game func(name string) error
+	Game   func(name string) error
 
 	mu   sync.Mutex
 	held []Key
@@ -51,10 +41,6 @@ func (e *Executor) sleep(d time.Duration) {
 	time.Sleep(d)
 }
 
-// Tap runs the steps in order. A chord presses its keys in order, holds them
-// for 40 ms and releases them in reverse; consecutive steps are 20 ms apart.
-// If the injector fails, the keys of the current chord that were pressed are
-// still released and the error is returned.
 func (e *Executor) Tap(steps []Step) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -103,7 +89,6 @@ func (e *Executor) tapChord(c Chord) error {
 	return err
 }
 
-// press presses keys in order and returns those that went down.
 func (e *Executor) press(keys []Key) ([]Key, error) {
 	var pressed []Key
 	for _, k := range keys {
@@ -115,8 +100,6 @@ func (e *Executor) press(keys []Key) ([]Key, error) {
 	return pressed, nil
 }
 
-// release releases keys in reverse order, continuing past errors and
-// returning the first one.
 func (e *Executor) release(keys []Key) error {
 	var first error
 	for i := len(keys) - 1; i >= 0; i-- {
@@ -127,7 +110,6 @@ func (e *Executor) release(keys []Key) error {
 	return first
 }
 
-// HoldDown presses the chord's keys in order and remembers them.
 func (e *Executor) HoldDown(c Chord) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -136,7 +118,6 @@ func (e *Executor) HoldDown(c Chord) error {
 	return err
 }
 
-// HoldUp releases the chord's keys in reverse order and forgets them.
 func (e *Executor) HoldUp(c Chord) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -146,7 +127,7 @@ func (e *Executor) HoldUp(c Chord) error {
 			if first == nil {
 				first = err
 			}
-			continue // stays held so ReleaseAll can retry
+			continue
 		}
 		e.forget(c.Keys[i])
 	}
@@ -162,7 +143,6 @@ func (e *Executor) forget(k Key) {
 	}
 }
 
-// ReleaseAll releases every key still held, in reverse press order.
 func (e *Executor) ReleaseAll() error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
