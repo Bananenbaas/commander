@@ -2,7 +2,6 @@
 
 package appdata
 
-// On Windows a path is matched ignoring case, with \ and / as separators.
 const (
 	homeToken     = "%USERPROFILE%"
 	homeFoldsCase = true

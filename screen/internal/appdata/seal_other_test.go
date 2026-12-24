@@ -9,7 +9,6 @@ import (
 	"testing"
 )
 
-// The seal of other systems round-trips. It binds nothing to a user.
 func TestPlainSeal(t *testing.T) {
 	plain := consentText("weather", "sha256-v1:aa")
 	sealed, err := plainSealer{}.seal(plain)

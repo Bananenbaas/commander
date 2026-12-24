@@ -19,9 +19,6 @@ func TestDevicesWithoutSettings(t *testing.T) {
 	}
 }
 
-// TestDevicesRoundTrip: the modules switched off and the names given are
-// kept with the other settings, unknown ids included, and saving none
-// takes the table out.
 func TestDevicesRoundTrip(t *testing.T) {
 	roaming, _ := setDirs(t)
 	if err := SaveTheme("dark"); err != nil {
@@ -38,7 +35,6 @@ func TestDevicesRoundTrip(t *testing.T) {
 	if theme, err := LoadTheme(); err != nil || theme != "dark" {
 		t.Fatalf("the theme after saving the devices: %q, %v", theme, err)
 	}
-	// Another setting saved keeps the devices.
 	if err := SaveTheme("light"); err != nil {
 		t.Fatal(err)
 	}
@@ -91,9 +87,6 @@ func TestSaveDevicesBadFile(t *testing.T) {
 	}
 }
 
-// TestSettingsErrorSaysWhichFailed: a settings file that cannot be read and
-// one that cannot be saved each give a *SettingsError that says which, and
-// that wraps the error of the file with its text unchanged.
 func TestSettingsErrorSaysWhichFailed(t *testing.T) {
 	roaming, _ := setDirs(t)
 	path := filepath.Join(roaming, appName, "settings.toml")
@@ -122,8 +115,6 @@ func TestSettingsErrorSaysWhichFailed(t *testing.T) {
 	}
 }
 
-// TestDevicesPortable: a portable Commander keeps the [devices] table in
-// its own settings file and writes nothing to %APPDATA%.
 func TestDevicesPortable(t *testing.T) {
 	roaming, _ := setDirs(t)
 	dir := setPortable(t)

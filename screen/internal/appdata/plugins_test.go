@@ -18,8 +18,6 @@ import (
 	"github.com/BurntSushi/toml"
 )
 
-// fakeSealer seals by putting "mine:" in front; a seal without it is one
-// "another user" made, which it refuses to open.
 type fakeSealer struct{}
 
 func (fakeSealer) seal(plain []byte) ([]byte, error) {
@@ -34,10 +32,6 @@ func (fakeSealer) open(sealed []byte) ([]byte, error) {
 	return rest, nil
 }
 
-// consentSettings puts the settings of one test in a new temporary folder
-// (setDirs points %APPDATA% and %LOCALAPPDATA% there) and seals with
-// fakeSealer. It returns the settings file's path, and fails the test
-// before anything is written if the path is not in that folder.
 func consentSettings(t *testing.T) string {
 	t.Helper()
 	roaming, _ := setDirs(t)
@@ -51,8 +45,6 @@ func consentSettings(t *testing.T) string {
 	return path
 }
 
-// fakeSeal is the text of a record's seal as fakeSealer makes it, or with
-// another prefix as "another user" would.
 func fakeSeal(prefix, id, fingerprint string) string {
 	return base64.StdEncoding.EncodeToString(append([]byte(prefix), consentText(id, fingerprint)...))
 }
@@ -83,8 +75,6 @@ func TestPluginConsentsWithoutSettings(t *testing.T) {
 	}
 }
 
-// Saved consents load back; a save replaces the record of its id, "" takes
-// it out, and taking out an id that is not there is no error.
 func TestPluginConsentRoundTrip(t *testing.T) {
 	path := consentSettings(t)
 	for id, fp := range map[string]string{"weather": "sha256-v1:aa", "clock": "sha256-v1:bb"} {
@@ -121,8 +111,6 @@ func TestPluginConsentRoundTrip(t *testing.T) {
 	}
 }
 
-// An empty id and a newline in the id or the fingerprint are refused, and
-// nothing is written.
 func TestPluginConsentRefused(t *testing.T) {
 	path := consentSettings(t)
 	for _, c := range [][2]string{{"", "fp"}, {"", ""}, {"a\nb", "fp"}, {"a", "f\np"}} {
@@ -135,8 +123,6 @@ func TestPluginConsentRefused(t *testing.T) {
 	}
 }
 
-// Ids with every kind of character a plugin id may hold (action.ValidID),
-// and some it may not, are written as keys that read back the same.
 func TestPluginConsentAwkwardIDs(t *testing.T) {
 	consentSettings(t)
 	want := map[string]string{}
@@ -155,8 +141,6 @@ func TestPluginConsentAwkwardIDs(t *testing.T) {
 	}
 }
 
-// Records whose seal does not open, or opens to another record's text, are
-// left out and counted; valid records beside them still load.
 func TestPluginConsentIgnored(t *testing.T) {
 	path := consentSettings(t)
 	if err := SavePluginConsent("edited", "fp-old"); err != nil {
@@ -173,7 +157,6 @@ func TestPluginConsentIgnored(t *testing.T) {
 		{"damaged", "fp", "!!not base64"},
 		{"empty-seal", "fp", ""},
 		{"empty-fingerprint", "", fakeSeal("mine:", "empty-fingerprint", "")},
-		// Sealed over their own text: only the newline check stops them.
 		{"new\nline", "fp", fakeSeal("mine:", "new\nline", "fp")},
 		{"fp-newline", "f\np", fakeSeal("mine:", "fp-newline", "f\np")},
 	} {
@@ -188,8 +171,6 @@ func TestPluginConsentIgnored(t *testing.T) {
 	}
 }
 
-// A record typed by hand with a newline in its id is ignored, and
-// SavePluginConsent with "" takes it out and keeps the other settings.
 func TestPluginConsentRemoveHandTyped(t *testing.T) {
 	path := consentSettings(t)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -217,8 +198,6 @@ func TestPluginConsentRemoveHandTyped(t *testing.T) {
 	}
 }
 
-// A consent save keeps every other setting, and a save of another setting
-// keeps the consents.
 func TestPluginConsentKeepsOtherSettings(t *testing.T) {
 	consentSettings(t)
 	for _, err := range []error{
@@ -272,8 +251,6 @@ func TestPluginConsentKeepsOtherSettings(t *testing.T) {
 	}
 }
 
-// A portable Commander keeps the consents in its own settings file and
-// writes nothing to %APPDATA%.
 func TestPluginConsentPortable(t *testing.T) {
 	path := consentSettings(t)
 	dir := setPortable(t)
@@ -292,8 +269,6 @@ func TestPluginConsentPortable(t *testing.T) {
 	}
 }
 
-// writeOldSettings writes a settings file as an older Commander leaves it:
-// without the take-over mark.
 func writeOldSettings(t *testing.T, path string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -304,9 +279,6 @@ func writeOldSettings(t *testing.T, path string) {
 	}
 }
 
-// The take-over of settings an older Commander wrote records its consents
-// and the mark in one save, once: a second take-over records nothing and
-// keeps the first one's records.
 func TestTakeOverOnce(t *testing.T) {
 	path := consentSettings(t)
 	writeOldSettings(t, path)
@@ -330,8 +302,6 @@ func TestTakeOverOnce(t *testing.T) {
 	}
 }
 
-// Without a settings file (a new installation, or the file was deleted)
-// nothing is taken over and only the mark is saved, each time.
 func TestTakeOverWithoutSettings(t *testing.T) {
 	path := consentSettings(t)
 	for round := range 2 {
@@ -348,8 +318,6 @@ func TestTakeOverWithoutSettings(t *testing.T) {
 	}
 }
 
-// Any settings file this version makes carries the mark, so a later
-// take-over records nothing.
 func TestNewSettingsAreMarked(t *testing.T) {
 	consentSettings(t)
 	if err := SaveTheme("dark"); err != nil {
@@ -366,7 +334,6 @@ func TestNewSettingsAreMarked(t *testing.T) {
 	}
 }
 
-// The ids of the records left out come with Load, sorted.
 func TestIgnoredIDs(t *testing.T) {
 	path := consentSettings(t)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -382,13 +349,10 @@ func TestIgnoredIDs(t *testing.T) {
 	}
 }
 
-// failSealer cannot seal.
 type failSealer struct{ fakeSealer }
 
 func (failSealer) seal([]byte) ([]byte, error) { return nil, errors.New("no key") }
 
-// A take-over whose consent cannot be sealed saves nothing, so it is tried
-// again; a settings file that cannot be read is an error and stays as it is.
 func TestTakeOverFails(t *testing.T) {
 	path := consentSettings(t)
 	writeOldSettings(t, path)
@@ -414,8 +378,6 @@ func TestTakeOverFails(t *testing.T) {
 	}
 }
 
-// oldSettings is the settings struct of a Commander from before the
-// consent table.
 type oldSettings struct {
 	Folder         string        `toml:"folder,omitempty"`
 	CheckUpdates   bool          `toml:"check_updates"`
@@ -429,9 +391,6 @@ type oldSettings struct {
 	Devices        *devicesTable `toml:"devices,omitempty"`
 }
 
-// An older Commander reads a file with the consent table without an error
-// and keeps its own values; its save drops the table, so every plugin asks
-// again after going back to this version.
 func TestPluginConsentOldShape(t *testing.T) {
 	path := consentSettings(t)
 	if err := SaveTheme("dark"); err != nil {
@@ -473,8 +432,6 @@ func TestPluginConsentOldShape(t *testing.T) {
 	}
 }
 
-// Saves of different settings and consents at the same time, with reads
-// between them, lose nothing.
 func TestConcurrentSaves(t *testing.T) {
 	const rounds, consents = 5, 40
 	for round := range rounds {

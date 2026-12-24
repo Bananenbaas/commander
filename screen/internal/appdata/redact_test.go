@@ -9,7 +9,6 @@ import (
 	"testing"
 )
 
-// setHome makes home the profile folder of the redaction for the test.
 func setHome(t *testing.T, home string) {
 	t.Helper()
 	old := userHome
@@ -21,8 +20,6 @@ func setHome(t *testing.T, home string) {
 	})
 }
 
-// writeThrough writes text through a real log file in a temp folder and
-// returns what is in the file without its stamp.
 func writeThrough(t *testing.T, text string) string {
 	t.Helper()
 	l, err := openLogAt(t.TempDir()+string(os.PathSeparator)+"x.log", false)
@@ -40,7 +37,6 @@ func writeThrough(t *testing.T, text string) string {
 	return unstamp(string(b))
 }
 
-// unstamp removes the date and time in front of every line.
 func unstamp(s string) string {
 	lines := strings.SplitAfter(s, "\n")
 	for i, ln := range lines {
@@ -51,8 +47,6 @@ func unstamp(s string) string {
 	return strings.Join(lines, "")
 }
 
-// testHome is a profile folder of the system the test runs on, with its
-// separator and the way a folder reads in a file: URL.
 func testHome() (home, sep string) {
 	if homeFoldsCase {
 		return "C:\\Users\\ann", "\\"
@@ -100,8 +94,6 @@ func TestRedactSeveralAndBoundary(t *testing.T) {
 	}
 }
 
-// Punctuation that closes a path in a sentence ends the folder; a dot only
-// when no letter or digit follows it.
 func TestRedactRightBoundary(t *testing.T) {
 	home, _ := testHome()
 	setHome(t, home)
@@ -119,8 +111,6 @@ func TestRedactRightBoundary(t *testing.T) {
 	}
 }
 
-// A folder counts only at the start of a line or after a byte that cannot
-// end a longer name; a quote, "=", "(", a separator or white space can.
 func TestRedactLeftBoundary(t *testing.T) {
 	home, sep := testHome()
 	setHome(t, home)
@@ -135,8 +125,6 @@ func TestRedactLeftBoundary(t *testing.T) {
 		{"(" + home + ")\n", "(" + homeToken + ")\n"},
 		{"file://" + pre + fwd + "/x\n", "file://" + pre + homeToken + "/x\n"},
 	}
-	// What stands before the folder decides only outside Windows (see
-	// startsFolder).
 	for _, pre := range []string{"a", "7", ".", "_", "-", "x-", "opt."} {
 		in := pre + home + sep + "x\n"
 		want := in
@@ -173,7 +161,6 @@ func TestRedactRestOfPathStays(t *testing.T) {
 		if got, want := writeThrough(t, "/home/name/.config/Commander\n"), "~/.config/Commander\n"; got != want {
 			t.Errorf("got %q, want %q", got, want)
 		}
-		// Case matters outside Windows.
 		if got := writeThrough(t, "/HOME/NAME/x\n"); got != "/HOME/NAME/x\n" {
 			t.Errorf("a different case matched: %q", got)
 		}
@@ -209,8 +196,6 @@ func TestRedactBoundaryAnn(t *testing.T) {
 	}
 }
 
-// writePieces writes the pieces to one log file, one Write each, and
-// returns the file without its stamps.
 func writePieces(t *testing.T, pieces ...string) string {
 	t.Helper()
 	l, err := openLogAt(t.TempDir()+string(os.PathSeparator)+"x.log", false)
@@ -227,8 +212,6 @@ func writePieces(t *testing.T, pieces ...string) string {
 	return unstamp(string(b))
 }
 
-// One line in several Write calls, the folder inside one piece: the stamp
-// stands in front of the line once and the folder is replaced.
 func TestRedactLineInPieces(t *testing.T) {
 	home, sep := testHome()
 	setHome(t, home)
@@ -246,8 +229,6 @@ func TestRedactLineInPieces(t *testing.T) {
 	}
 }
 
-// A folder split over two Write calls stays as it is. This cannot happen
-// with the loggers in use: log.Logger gives the file one Write per line.
 func TestRedactFolderSplitStaysUnreplaced(t *testing.T) {
 	home, _ := testHome()
 	setHome(t, home)

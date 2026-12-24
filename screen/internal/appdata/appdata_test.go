@@ -276,9 +276,7 @@ func TestLogRotates(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer w.Close()
-	stamp := len(stampLayout) + 1 // timestamp and a space
-	// Lines of exactly 1 KiB including stamp and newline: 1024 of them fill
-	// the file to exactly 1 MiB, which is still allowed.
+	stamp := len(stampLayout) + 1
 	body := strings.Repeat("x", 1024-stamp-1) + "\n"
 	for i := 0; i < 1024; i++ {
 		if _, err := fmt.Fprint(w, body); err != nil {
@@ -292,7 +290,6 @@ func TestLogRotates(t *testing.T) {
 	if _, err := os.Stat(path + ".1"); !os.IsNotExist(err) {
 		t.Fatalf("rotated before passing 1 MiB: %v", err)
 	}
-	// The next line would pass 1 MiB: rotate first.
 	fmt.Fprint(w, "after first rotation\n")
 	old := readLines(t, path+".1")
 	if len(old) != 1024 {
@@ -305,8 +302,6 @@ func TestLogRotates(t *testing.T) {
 	}
 	checkStamped(t, cur)
 
-	// Fill again: with the short line already there, the 1024th full line no
-	// longer fits, so the second rotation happens before it and replaces .1.
 	for i := 0; i < 1024; i++ {
 		fmt.Fprint(w, body)
 	}
@@ -320,7 +315,6 @@ func TestLogRotates(t *testing.T) {
 	}
 }
 
-// fillLog writes full 1 KiB lines until the log is exactly 1 MiB.
 func fillLog(t *testing.T, w io.Writer) {
 	t.Helper()
 	body := strings.Repeat("x", 1024-len(stampLayout)-2) + "\n"
@@ -346,7 +340,6 @@ func TestLogRotationRenameFails(t *testing.T) {
 	t.Cleanup(func() { now = old })
 
 	path := LogPath()
-	// A non-empty folder named commander.log.1 cannot be replaced by a rename.
 	block := filepath.Join(filepath.Dir(path), "commander.log.1")
 	if err := os.MkdirAll(block, 0o755); err != nil {
 		t.Fatal(err)
@@ -397,7 +390,6 @@ func TestLogReopensAfterFailedOpen(t *testing.T) {
 	}
 	defer w.Close()
 	l := w.(*logFile)
-	// As after a rename whose reopen failed: no file open.
 	l.mu.Lock()
 	l.f.Close()
 	l.f = nil
@@ -439,9 +431,6 @@ func TestLogConcurrent(t *testing.T) {
 	checkStamped(t, lines)
 }
 
-// TestSideWidth checks the sidebar's width: the default without settings or
-// with a missing or bad value, a saved width kept, and a width outside the
-// limits held to them, on load and on save, with the other settings kept.
 func TestSideWidth(t *testing.T) {
 	setDirs(t)
 	if got, err := LoadSideWidth(); err != nil || got != DefaultSideWidth {
@@ -484,8 +473,6 @@ func TestSideWidth(t *testing.T) {
 	}
 }
 
-// The status words in the sidebar are off until switched on, are kept with
-// the other settings, and leave those as they are.
 func TestSideStatusText(t *testing.T) {
 	roaming, _ := setDirs(t)
 	if on, err := LoadSideStatusText(); err != nil || on {
@@ -558,8 +545,6 @@ func TestThemeDefaultAndSave(t *testing.T) {
 	}
 }
 
-// The battery icon is off without settings, keeps the other settings when
-// it is saved, and leaves no key in the file while it is off.
 func TestBatteryTrayRoundTrip(t *testing.T) {
 	setDirs(t)
 	if got, err := LoadBatteryTray(); err != nil || got != "" {
@@ -604,9 +589,6 @@ func TestBatteryTrayRoundTrip(t *testing.T) {
 	}
 }
 
-// TestFollowRoundTrip: "Follow the profile of" is None until it is saved,
-// comes back as saved, keeps the other settings and refuses an unknown
-// device.
 func TestFollowRoundTrip(t *testing.T) {
 	setDirs(t)
 	if got, err := LoadFollow(); err != nil || got != "none" {
@@ -639,7 +621,6 @@ func TestFollowRoundTrip(t *testing.T) {
 	if raw, _ := os.ReadFile(path); !strings.Contains(string(raw), `follow = "kb7"`) {
 		t.Errorf("settings file lacks follow = \"kb7\":\n%s", raw)
 	}
-	// The battery icon and the device followed share the file.
 	if err := SaveBatteryTray("g703"); err != nil {
 		t.Fatal(err)
 	}
@@ -661,7 +642,6 @@ func TestFollowRoundTrip(t *testing.T) {
 	if got, _ := LoadFollow(); got != "kb7" {
 		t.Errorf("LoadFollow = %q after a refused save, want kb7", got)
 	}
-	// A value written by hand that Commander does not know is None.
 	if err := os.WriteFile(path, []byte("follow = \"g703\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -681,8 +661,6 @@ func TestThemeRefusesUnknown(t *testing.T) {
 	}
 }
 
-// The battery shows in Commander's icon until an icon of its own is saved;
-// that keeps the other settings and leaves no key in the file while off.
 func TestBatteryOwnIconRoundTrip(t *testing.T) {
 	setDirs(t)
 	if own, err := LoadBatteryOwnIcon(); err != nil || own {
