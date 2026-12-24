@@ -40,6 +40,8 @@ type Read struct {
 	Example []byte
 }
 
+type Answers map[string][]byte
+
 type Show struct {
 	Color   string
 	Packets []Packet
@@ -48,7 +50,15 @@ type Show struct {
 type Zone struct {
 	Name       string
 	Shows      []Show
+	Second     []Show
 	NoQuestion bool
+	Fit        func(shows []Show, a Answers) Fitted
+}
+
+type Fitted struct {
+	Shows []Show
+	Skip  string
+	Note  string
 }
 
 type Forbidden struct {
@@ -109,7 +119,7 @@ func (d Device) packets() []Packet {
 	}
 	out = append(out, d.Start...)
 	for _, z := range d.Zones {
-		for _, s := range z.Shows {
+		for _, s := range slices.Concat(z.Shows, z.Second) {
 			out = append(out, s.Packets...)
 		}
 	}
@@ -134,7 +144,7 @@ func (d Device) check() error {
 		if z.Name == "" || len(z.Shows) == 0 {
 			return errors.New("lighttest: a zone without a name or colors")
 		}
-		for _, s := range z.Shows {
+		for _, s := range slices.Concat(z.Shows, z.Second) {
 			if len(s.Packets) == 0 {
 				return fmt.Errorf("lighttest: %s has nothing to send for %s", z.Name, s.Color)
 			}

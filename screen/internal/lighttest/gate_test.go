@@ -166,7 +166,9 @@ func TestTheFakeRefusesAnyOtherLength(t *testing.T) {
 				t.Errorf("%d bytes passed where %d is listed", n, length)
 			}
 		}
-		if send(make([]byte, length)) == nil {
+		unlisted := make([]byte, length)
+		unlisted[0] = 0xee
+		if send(unlisted) == nil {
 			t.Error("a report id that isn't listed passed")
 		}
 		if len(f.Sent) != 0 {

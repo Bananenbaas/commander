@@ -429,6 +429,7 @@ func (r *runner) reads(j *job) error {
 				continue
 			}
 		}
+		j.answers[rd.Name] = answer
 		if rd.Facts != nil {
 			for _, f := range rd.Facts(answer) {
 				r.note("%s", f)
@@ -454,6 +455,35 @@ func (r *runner) present(j *job) bool {
 
 func (r *runner) zone(j *job) error {
 	z := j.dev.Zones[j.next]
+	if z.Fit != nil {
+		f := z.Fit(z.Shows, j.answers)
+		if f.Note != "" {
+			r.note("%s: %s", z.Name, f.Note)
+		}
+		if f.Skip != "" {
+			r.both(fmt.Sprintf(textLeftOut, z.Name, f.Skip))
+			j.results[j.next] = f.Skip
+			return nil
+		}
+		z.Shows = f.Shows
+	}
+	if err := r.showZone(j, z); err != nil {
+		return err
+	}
+	first := j.results[j.next]
+	if len(z.Second) > 0 && (r.sys.Dry || !j.second && strings.HasPrefix(first, textAnswerNone)) {
+		r.note("The same colors again, with the second form of the last packet.")
+		z.Name, z.Shows = fmt.Sprintf(textSecondTry, z.Name), z.Second
+		if err := r.showZone(j, z); err != nil {
+			return err
+		}
+		j.results[j.next] = fmt.Sprintf(textBothForms, first, j.results[j.next])
+	}
+	j.second = true
+	return nil
+}
+
+func (r *runner) showZone(j *job, z Zone) error {
 	for {
 		again, err := r.shows(j, z)
 		if err != nil || !again {

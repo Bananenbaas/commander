@@ -27,6 +27,8 @@ type job struct {
 	changed bool
 	back    bool
 	looked  bool
+	second  bool
+	answers Answers
 	results []string
 }
 
@@ -76,7 +78,7 @@ func jobsFrom(devs []Device, cs []device.HIDCollection, personal []string) []*jo
 					continue
 				}
 				found = true
-				j := &job{dev: d, color: true, name: d.Name, ids: ids, group: group, path: c.Path, results: make([]string, len(d.Zones))}
+				j := &job{dev: d, color: true, name: d.Name, ids: ids, group: group, path: c.Path, answers: Answers{}, results: make([]string, len(d.Zones))}
 				for i := range j.results {
 					j.results[i] = textNotTested
 				}

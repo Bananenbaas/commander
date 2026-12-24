@@ -92,6 +92,22 @@ const (
 	textNotSet          = "not set"
 	textLooked          = "The tester was asked to look in Windows Settings and went on."
 
+	textLeftOut      = "%s is left out: %s."
+	textSecondTry    = "%s, second try"
+	textBothForms    = "%s; second form: %s"
+	textChannel      = "channel %d"
+	textNothingThere = "nothing is connected to it"
+
+	textNZXTColors    = "NZXT RGB Controller"
+	textNZXTFans      = "NZXT RGB & Fan Controller"
+	textNZXTBack      = "Your lights stay as they are now. The test never sent a command that saves colors.\nNZXT CAM sets your old lighting again when it starts."
+	textConnected     = "what is connected"
+	textConnectedTo   = "Connected: %s"
+	textConnectedPart = "channel %d: %s"
+	textNoAccessory   = "nothing"
+	textFirmware      = "firmware version"
+	textVersion       = "Version %d.%d.%d"
+
 	textX570         = "Gigabyte X570 lighting controller"
 	textGigabyte     = "Gigabyte lighting controller"
 	textEveryZone    = "every zone"

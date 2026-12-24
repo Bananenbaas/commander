@@ -2,10 +2,14 @@
 
 package lighttest
 
-import "github.com/Bananenbaas/commander/screen/internal/gigabyte"
+import (
+	"slices"
+
+	"github.com/Bananenbaas/commander/screen/internal/gigabyte"
+)
 
 func Devices(board string) []Device {
-	return gigabyteDevices(board)
+	return slices.Concat(gigabyteDevices(board), nzxtDevices())
 }
 
 func AllDevices() []Device {
