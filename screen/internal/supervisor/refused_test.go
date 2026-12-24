@@ -41,8 +41,8 @@ func TestSaveToARefusedKB7(t *testing.T) {
 			}
 			failSave(t, s, f, h, tt.save)
 			st := f.last()
-			if st.SaveErr != tt.why || st.Err != tt.err {
-				t.Errorf("SaveErr %q, Err %q; want %q, %q", st.SaveErr, st.Err, tt.why, tt.err)
+			if st.SaveErr != tt.why || st.Err != tt.err || st.Unsupported != (name == "told") {
+				t.Errorf("SaveErr %q, Err %q, Unsupported %v; want %q, %q", st.SaveErr, st.Err, st.Unsupported, tt.why, tt.err)
 			}
 			if !st.Owed || st.NoAnswer || !st.NotConnected {
 				t.Errorf("state %+v, want the save owed without the advice for no answer", st)

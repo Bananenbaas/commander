@@ -209,11 +209,13 @@ type State struct {
 	// a lead (in plain words for the device's errors, deviceReason), and
 	// NoAnswer that it failed because the keyboard did not answer: it timed
 	// out or was disconnected. NotConnected says that it failed because no
-	// KB7 was connected, or more than one. All are set with Owed and cleared
-	// with it.
+	// KB7 was connected, or more than one, and Unsupported that Commander
+	// doesn't support its firmware. All are set with Owed and cleared with
+	// it.
 	SaveErr      string
 	NoAnswer     bool
 	NotConnected bool
+	Unsupported  bool
 	// SaveFails counts the saves to the KB7 asked for in this process that
 	// failed, the automatic ones left out: the window shows each new one in
 	// its work dialog.
@@ -983,7 +985,7 @@ func (s *Supervisor) set(st State) {
 	s.update(func(p *State) bool {
 		st.Rest, st.RestKind = p.Rest, p.RestKind
 		st.Changed, st.ChangedBy = p.Changed, p.ChangedBy
-		st.Owed, st.SaveErr, st.NoAnswer, st.NotConnected, st.SaveFails = p.Owed, p.SaveErr, p.NoAnswer, p.NotConnected, p.SaveFails
+		st.Owed, st.SaveErr, st.NoAnswer, st.NotConnected, st.Unsupported, st.SaveFails = p.Owed, p.SaveErr, p.NoAnswer, p.NotConnected, p.Unsupported, p.SaveFails
 		*p = st
 		return true
 	})
@@ -1017,7 +1019,7 @@ func (s *Supervisor) markOwed(st *State, owed bool, why string) {
 	if owed {
 		s.logf("the KB7 does not have the last save yet: Commander writes it once the KB7 answers")
 	} else {
-		st.SaveErr, st.NoAnswer, st.NotConnected = "", false, false
+		st.SaveErr, st.NoAnswer, st.NotConnected, st.Unsupported = "", false, false, false
 		s.logf("the KB7 no longer waits for a save: %s", why)
 	}
 	if err := defaults.SetOwed(s.dir, owed); err != nil {
@@ -1820,7 +1822,7 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 			s.resumeName = n.Name // the name read before the Apply is gone
 		}
 	}
-	errMsg, unplug, why := "", false, ""
+	errMsg, unplug, unsupported, why := "", false, false, ""
 	if r.summary != "" {
 		s.logf("apply: %s", r.summary)
 	}
@@ -1828,7 +1830,7 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 		n := s.name()
 		why = s.reasonFor(n, r.err)
 		lead := "Could not save to " + n.InSentence()
-		if s.judge.Of(r.err).Kind == device.Firmware {
+		if unsupported = s.judge.Of(r.err).Kind == device.Firmware; unsupported {
 			lead = "Could not save"
 		}
 		errMsg, unplug = asSentences(lead, why), leftOpen(r.err)
@@ -1850,7 +1852,7 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 			// A save that did not reach the keyboard: what is saved in the
 			// folder is written again once the keyboard answers.
 			s.markOwed(st, true, "")
-			st.SaveErr, st.NoAnswer, st.NotConnected = why, noAnswer(r.err), notConnected(r.err)
+			st.SaveErr, st.NoAnswer, st.NotConnected, st.Unsupported = why, noAnswer(r.err), notConnected(r.err), unsupported
 			if r.op == opApply {
 				st.SaveFails++
 			}

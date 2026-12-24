@@ -692,14 +692,16 @@ type keyboardInfo struct {
 	ChangedBy string `json:"changedBy"`
 	// Owed: a save did not reach the KB7, and Commander writes it once the
 	// KB7 answers (supervisor.State.Owed); never at rest. Left out while
-	// false, as are the four after it while empty.
+	// false, as are the five after it while empty.
 	Owed bool `json:"owed,omitempty"`
 	// SaveError is why the last save to the KB7 failed, as one line without
-	// a lead, NoAnswer that it failed because the KB7 did not answer, and
-	// NotConnected that no KB7 was connected, or more than one.
+	// a lead, NoAnswer that it failed because the KB7 did not answer,
+	// NotConnected that no KB7 was connected, or more than one, and
+	// Unsupported that Commander doesn't support its firmware.
 	SaveError    string `json:"saveError,omitempty"`
 	NoAnswer     bool   `json:"noAnswer,omitempty"`
 	NotConnected bool   `json:"notConnected,omitempty"`
+	Unsupported  bool   `json:"unsupported,omitempty"`
 	// SaveFails counts the saves asked for that failed since Commander
 	// started: the window's work dialog shows each new one.
 	SaveFails int `json:"saveFails,omitempty"`
@@ -921,7 +923,7 @@ func (s *Service) state(st supervisor.State) stateInfo {
 		out.Keyboard.Saved, out.Keyboard.SavedCount = s.savedLine(name)
 		if !st.Rest {
 			// At rest nothing goes to the keyboard, and nothing is owed.
-			out.Keyboard.Owed, out.Keyboard.SaveError, out.Keyboard.NoAnswer, out.Keyboard.NotConnected = st.Owed, st.SaveErr, st.NoAnswer, st.NotConnected
+			out.Keyboard.Owed, out.Keyboard.SaveError, out.Keyboard.NoAnswer, out.Keyboard.NotConnected, out.Keyboard.Unsupported = st.Owed, st.SaveErr, st.NoAnswer, st.NotConnected, st.Unsupported
 		}
 		out.ErrorFrom = s.errorFrom(st)
 		if out.Keyboard.Connected {
