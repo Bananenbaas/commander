@@ -22,9 +22,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/battery"
 	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
-	"github.com/Bananenbaas/commander/screen/internal/icon"
 	"github.com/Bananenbaas/commander/screen/internal/module"
-	"github.com/Bananenbaas/commander/screen/internal/modules/kb7"
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/startenv"
@@ -161,26 +159,7 @@ func commander(args []string) int {
 	c.makePlugins()
 	c.recordStart()
 
-	drawIcons := func() (code int, ended bool) {
-		var err error
-		// The tray has its own drawing of the helmet, without the tile; the
-		// window and the program file keep the tile.
-		c.normal, err = icon.TrayICO(icon.Sizes, icon.MarkNone)
-		if err == nil {
-			c.failed, err = icon.TrayICO(icon.Sizes, icon.MarkFailed)
-		}
-		if err == nil {
-			c.lamp, err = icon.TrayICO(icon.Sizes, icon.MarkLamp)
-		}
-		if err != nil {
-			c.sup.Close()
-			c.logf("cannot draw the icon: %v", err)
-			messageBox(errorBoxText("Commander can't draw its icon.", err), windows.MB_ICONWARNING)
-			return 1, true
-		}
-		return 0, false
-	}
-	if code, ended := drawIcons(); ended {
+	if code, ended := c.drawIcons(); ended {
 		return code
 	}
 
@@ -203,37 +182,7 @@ func commander(args []string) int {
 	c.win = newWindowServer(c.svc, c.exe, c.logf)
 	isOpen := c.win.conn.connected
 	c.windowOpen.Store(&isOpen)
-	showTray := func() (code int, ended bool) {
-		var err error
-		c.tr, err = tray.Run(c.ctx, tray.Options{
-			Icon:       c.normal,
-			FailedIcon: c.failed,
-			AlertIcon:  c.lamp,
-			Tip:        tipShown(c.prev, kb7Naming(c.reg)(), c.svc.KB7Listed(c.prev), ""),
-			Items:      menu(c.sup, func() (save, restore bool) { return kb7Items(c.kb7Shown()) }, func() module.DeviceName { return c.reg.DeviceName(kb7.ID) }, c.reg.ReloadAll, c.dir, c.exe, c.logf, c.win.ctl.open, updateItems(c.updCtx, c.upd, c.logf)),
-			OnClick:    c.win.ctl.open,
-			// A device that came may be one with a battery: read it.
-			OnDeviceChange: func() {
-				c.reader.Changed()
-				c.reg.DevicesChanged()
-				c.svc.DevicesChanged()
-			},
-			OnResume:     c.reg.Resumed,
-			OnEndSession: c.endSession,
-		})
-		if err != nil {
-			c.win.stop()
-			// The supervisor never served: closed first, so that the KB7's
-			// module does not wait for an answer to its switch.
-			c.sup.Close()
-			c.reg.Stop(module.StopWait)
-			c.logf("cannot show the tray icon: %v", err)
-			messageBox(errorBoxText("Commander can't show its icon in the system tray.", err), windows.MB_ICONWARNING)
-			return 1, true
-		}
-		return 0, false
-	}
-	if code, ended := showTray(); ended {
+	if code, ended := c.showTray(); ended {
 		return code
 	}
 	close(c.trayUp)
