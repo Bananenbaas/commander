@@ -50,8 +50,7 @@
       Commander is one open-source program for your gaming devices, in place
       of the software each maker ships with them. Today it runs the Turtle
       Beach KB7 keyboard, the Logitech G703 mouse and the Mountain DisplayPad:
-      buttons, pictures, lighting and game profiles for all three, in one
-      window.
+      buttons, pictures, lighting and game profiles, in one window.
     </p>
     <p class="actions">
       <a class="btn primary" href="https://github.com/Bananenbaas/commander/releases" rel="noopener noreferrer">Get the beta on GitHub</a>
@@ -62,7 +61,7 @@
       only. The command line for the KB7 also builds for Linux, but has not
       been run on a keyboard there. The programs are not code-signed, so
       Windows SmartScreen may warn before the first start. Each release lists
-      the SHA-256 of every file and links to its VirusTotal scan.
+      the SHA-256 of every program and links to its VirusTotal scan.
     </p>
   </div>
   <div class="tour" id="tour" aria-label="Pictures of Commander's window">
@@ -81,11 +80,11 @@
     <div class="tour-track">
       <figure class="tour-slide" id="shot-kb7-lighting">
         <a class="tour-zoom" href="img/kb7-lighting.png">
-          <img class="shot-dark" src="img/kb7-lighting.png" alt="Commander's window on the KB7's Lighting tab, in the advanced view. A drawing of the keyboard shows every key lit in a wave of blue, purple and pink, with W, A, S and D in orange. Below it are the layers, top first: Key state, Highlight keys, Ripple and Wave, and the settings of the wave: three colors, speed, direction and length." width="1400" height="1060">
-          <img class="shot-light" src="img/kb7-lighting-light.png" alt="Commander's window on the KB7's Lighting tab, in the advanced view. A drawing of the keyboard shows every key lit in a wave of blue, purple and pink, with W, A, S and D in orange. Below it are the layers, top first: Key state, Highlight keys, Ripple and Wave, and the settings of the wave: three colors, speed, direction and length." width="1400" height="1060" loading="lazy">
+          <img class="shot-dark" src="img/kb7-lighting.png" alt="Commander's window on the KB7's Lighting tab, in the advanced view. A drawing of the keyboard shows every key lit in a wave of blue, purple and pink, with W, A, S and D in orange. Below it are the layers, top first: Status light, Highlight keys, Ripple and Wave, and the settings of the wave: three colors, speed, direction and length." width="1400" height="1060">
+          <img class="shot-light" src="img/kb7-lighting-light.png" alt="Commander's window on the KB7's Lighting tab, in the advanced view. A drawing of the keyboard shows every key lit in a wave of blue, purple and pink, with W, A, S and D in orange. Below it are the layers, top first: Status light, Highlight keys, Ripple and Wave, and the settings of the wave: three colors, speed, direction and length." width="1400" height="1060" loading="lazy">
           <span class="zoom-hint" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Enlarge</span>
         </a>
-        <figcaption><p class="tour-title">Lighting in layers</p><p>Stack effects on the KB7, top first: a wave across the keyboard, ripples from the keys you press, W, A, S and D picked out, and a key that lights up with a state such as mining mode.</p></figcaption>
+        <figcaption><p class="tour-title">Lighting in layers</p><p>Stack effects on the KB7. From the bottom up: a wave across the keyboard, ripples from the keys you press, W, A, S and D picked out, and a key that lights up with a state such as mining mode.</p></figcaption>
       </figure>
       <figure class="tour-slide" id="shot-kb7-buttons">
         <a class="tour-zoom" href="img/kb7-buttons.png">
@@ -93,7 +92,7 @@
           <img class="shot-light" src="img/kb7-buttons-light.png" alt="The KB7's Buttons tab. Page 1 of the touchscreen holds buttons such as Landing gear, Quantum, Mining, Eject, Doors and Night vision. The selected button, Mining, has a title, font, look and color, and runs seven steps when tapped: press keys, wait, start a program, open a file, a plugin action and switch game profile." width="1400" height="1060" loading="lazy">
           <span class="zoom-hint" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Enlarge</span>
         </a>
-        <figcaption><p class="tour-title">Your own touchscreen</p><p>Twelve buttons on each of its three pages, with a title, font, color and symbol, or a picture of your own. A tap runs steps: press keys, wait, start a program, open a file, ask a plugin, switch the game profile.</p></figcaption>
+        <figcaption><p class="tour-title">Your own touchscreen</p><p>Up to twelve buttons on each of the KB7's three pages, with a title, font, color and symbol, or a picture of your own. The KB7 holds 15 different button pictures at a time, shared by all its profiles. A tap runs steps: press keys, wait, start a program, open a file, ask a plugin, switch the game profile.</p></figcaption>
       </figure>
       <figure class="tour-slide" id="shot-g703-lighting">
         <a class="tour-zoom" href="img/g703-lighting.png">
@@ -187,7 +186,7 @@
       <li>A device only gets commands that were measured on that device, or taken from a named open-source project and checked on the device. No guessing, and no fuzzing of write commands.</li>
       <li>Firmware update and bootloader commands are never implemented. A factory reset is sent only when you ask for it and confirm it.</li>
       <li>Protocols come from watching the USB traffic of hardware we own and from open-source projects, named where they are used. The makers' programs, firmware and assets are not analyzed, decompiled or included.</li>
-      <li>Before Commander first changes a device that stores settings, it saves what the device held, so you can restore it.</li>
+      <li>Before Commander first changes a device that stores settings, it saves those settings, so you can restore them. The pictures and backgrounds on a KB7 can't be read, so they aren't saved.</li>
       <li>Nothing is written to a device while its maker's software runs.</li>
     </ul>
     <p>
@@ -208,15 +207,15 @@
     </div>
     <div>
       <dt>Logitech G703 LIGHTSPEED</dt>
-      <dd>What Wheel click, Back, Forward and the DPI button do, the DPI levels, the report rate, and the lighting of the logo and scroll wheel, and how long the mouse lies still before that lighting dims and goes off. It is stored in the mouse, so it works without Commander. When the Logitech LampArray Service that comes with G HUB keeps the lighting off, Commander says so and can switch the service off after Windows asks you; it never does that by itself. The lighting is new: after a long sleep, the logo and scroll wheel can wake with each other's colors until the mouse has lain still for a minute and is touched.</dd>
+      <dd>What Wheel click, Back, Forward and the DPI button do, the DPI levels, the report rate, and the lighting of the logo and scroll wheel, and how long the mouse lies still before that lighting dims and goes off. It is stored in the mouse, so it works without Commander. When the Logitech LampArray Service that comes with G HUB keeps the lighting off, Commander says so and can switch the service off after Windows asks you; it never does that by itself. After a long sleep, the logo and scroll wheel can wake with each other's colors until the mouse has lain still for a minute and is touched.</dd>
     </div>
     <div>
       <dt>Mountain DisplayPad</dt>
-      <dd>Twelve buttons per game profile with pictures and actions, the brightness, and a picture of your own while Windows is locked.</dd>
+      <dd>Twelve buttons per game profile with pictures and actions, the brightness, and a picture of your own while Windows is locked. While Mountain's Base Camp service runs, Commander can't use the DisplayPad, even when Base Camp itself is closed. Commander says so and can switch the service off after Windows asks you; it never does that by itself.</dd>
     </div>
     <div>
       <dt>A profile per game</dt>
-      <dd>When a game starts, every device switches to what you set for it, and back to Desktop when it ends. You can also switch by hand, from the KB7 or with a button.</dd>
+      <dd>When a game starts, the KB7 and the DisplayPad switch to what you set for it, and back to the default profile when it ends. You choose which profile is the default. You can also switch by hand, from the KB7 or with a button.</dd>
     </div>
     <div>
       <dt>Buttons with pictures</dt>
@@ -224,23 +223,25 @@
     </div>
     <div>
       <dt>Actions and plugins</dt>
-      <dd>A button presses a key or a combination, plays a sequence with pauses, starts a program, opens a website, file or folder, or asks a plugin to act. Plugins are separate programs that can give buttons live values. Each one is off until you switch it on, and Commander ships none of its own.</dd>
+      <dd>A button presses a key or a combination, plays a sequence with pauses, starts a program, opens a website, file or folder, or asks a plugin to act. Plugins are separate programs that can give the DisplayPad's buttons live values. Each one is off until you switch it on, and Commander ships none of its own.</dd>
     </div>
     <div>
       <dt>One window, one tray icon</dt>
-      <dd>Set everything up in one window; changes stay a draft until you press Save. Commander starts with Windows, updates itself from the releases after asking, and shows in its icon when a device needs attention. That icon can also show the G703's battery, or the battery gets an icon of its own. The DisplayPad and the G703 each have a switch in Settings. The window needs the WebView2 runtime, which Windows 11 has.</dd>
+      <dd>Set everything up in one window; changes stay a draft until you press Save. Commander starts with Windows, updates itself from the releases after asking, and shows in its icon when a device needs attention. That icon can also show the G703's battery, or the battery gets an icon of its own. The KB7, the G703 and the DisplayPad each have a switch in Settings. The window needs the WebView2 runtime, which Windows 11 has.</dd>
     </div>
     <div>
       <dt>Plain files underneath</dt>
-      <dd>Everything the window saves is a readable text file in a folder you choose. Edit it by hand if you like. Commander saves files in its own form, without comments, so it first puts a copy of a file you wrote yourself in a backup folder.</dd>
+      <dd>Your game profiles, with their buttons and lighting, are readable text files in a folder you choose. Edit them by hand if you like. Commander saves files in its own form, without comments, so it first puts a copy of a file you wrote yourself in a backup folder.</dd>
     </div>
   </dl>
 </section>
 
 <section id="example" aria-labelledby="example-h">
-  <h2 id="example-h">One text file per profile</h2>
+  <h2 id="example-h">Game profiles are text files</h2>
   <p class="intro">
-    Layouts are plain TOML files in a folder. The lighting below comes from this one file.
+    A game profile is a few plain TOML files in a folder: one with its name
+    and the game's program, and one for each device it sets up. This example
+    sets up the KB7, and the lighting below comes from it.
   </p>
 
   <figure class="wide">
@@ -252,10 +253,14 @@
   </figure>
 
   <div class="code-pair">
-<pre tabindex="0" aria-label="Example configuration, buttons"><code><span class="c"># game.toml</span>
-profile = 1
+<pre tabindex="0" aria-label="Example configuration, game profile and buttons"><code><span class="c"># profiles/game.toml</span>
 name = "Game"
+program = "game.exe"
 
+[devices]
+kb7 = 1          <span class="c"># the KB7's profile 1</span>
+
+<span class="c"># devices/kb7/profiles/game.toml</span>
 [[button]]
 page = 1
 position = 0
@@ -278,7 +283,8 @@ title = "Eject"
 color = "#FF5050"
 action = ["RAlt+Y"]
 confirm = "hold 1s"</code></pre>
-<pre tabindex="0" aria-label="Example configuration, lighting"><code>[light]
+<pre tabindex="0" aria-label="Example configuration, lighting"><code><span class="c"># devices/kb7/profiles/game.toml, continued</span>
+[light]
 
 [[light.layer]]          <span class="c"># bottom first</span>
 effect = "wave"
