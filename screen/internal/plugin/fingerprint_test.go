@@ -418,12 +418,12 @@ func TestFingerprintSwappedBeforeOpen(t *testing.T) {
 	}
 	t.Run("file replaced by another file", func(t *testing.T) {
 		d := tree(t, base)
+		other := filepath.Join(t.TempDir(), "run.cmd")
+		if err := os.WriteFile(other, []byte("evil"), 0o644); err != nil {
+			t.Fatal(err)
+		}
 		setHook(t, func() {
-			p := filepath.Join(d, "run.cmd")
-			if err := os.Remove(p); err != nil {
-				t.Error(err)
-			}
-			if err := os.WriteFile(p, []byte("evil"), 0o644); err != nil {
+			if err := os.Rename(other, filepath.Join(d, "run.cmd")); err != nil {
 				t.Error(err)
 			}
 		})
