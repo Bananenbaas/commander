@@ -7,7 +7,7 @@ const (
 
 	textTitle = "Commander lighting test"
 	textIntro = "This test changes the colors of your devices, one part at a time, and asks what you see.\n" +
-		"It never sends a command that saves colors on a device, or one for a fan or a pump.\n" +
+		"It never sends a command that saves colors on a device, or one that changes a fan or a pump.\n" +
 		"Nothing is sent until you choose a device. To stop, type stop and press Enter, at any time. You still get a report."
 	textDry = "Dry run: nothing is opened and nothing is sent. These are all the steps, and every packet they send."
 
@@ -93,7 +93,7 @@ const (
 	textLooked          = "The tester was asked to look in Windows Settings and went on."
 
 	textLeftOut      = "%s is left out: %s."
-	textSecondTry    = "%s, second try"
+	textSecondTry    = "%s (second try)"
 	textBothForms    = "%s; second form: %s"
 	textChannel      = "channel %d"
 	textNothingThere = "nothing is connected to it"
@@ -133,12 +133,12 @@ const (
 	textPartIs       = "Mode %02x, color bytes %02x %02x %02x, speed %02x"
 	textNoPart       = "the motherboard doesn't have it"
 	textOrderUnknown = "its color order is unknown, so green goes first, then red"
-	textRGBHeader    = "RGB LED %d header"
-	textARGBHeader   = "addressable header %d"
-	textChipset      = "chipset"
-	textIOCover      = "I/O cover"
-	textPCB          = "PCB"
-	textAudio        = "addressable header 3 or audio"
+	textRGBHeader    = "the RGB LED %d header"
+	textARGBHeader   = "the addressable header %d"
+	textChipset      = "the chipset"
+	textIOCover      = "the I/O cover"
+	textPCB          = "the PCB"
+	textAudio        = "the audio part or addressable header 3"
 
 	textUNIFAN     = "Lian Li UNI FAN SL controller"
 	textLianLiBack = "Your lights stay as they are now. The test never sent a command that saves colors.\nTo get your old lighting back, start L-Connect."
@@ -147,7 +147,15 @@ const (
 
 	textNZXTColors    = "NZXT RGB Controller"
 	textNZXTFans      = "NZXT RGB & Fan Controller"
-	textNZXTBack      = "Your lights stay as they are now. The test never sent a command that saves colors.\nNZXT CAM sets your old lighting again when it starts."
+	textNZXTBack      = "Your lights stay as they are now. The test never sent a command that saves colors.\nNZXT CAM should bring your old lighting back. The test tells you when to start it."
+	textKrakenElite   = "NZXT Kraken Elite"
+	textKrakenEliteV2 = "NZXT Kraken Elite V2"
+	textPump          = "pump and liquid"
+	textPumpIs        = "Pump at %d rpm (%d percent), liquid at %.1f degrees Celsius"
+	textKrakenSilent  = "The test can't read the pump of your NZXT Kraken, and NZXT CAM is closed. To be safe, it stops with the NZXT devices."
+	textKrakenAlarm   = "The pump of your NZXT Kraken stopped, or its liquid is getting too warm. The test stops with the NZXT devices."
+	textKrakenAgain   = "Start NZXT CAM again now, so it can look after your cooling."
+	textDeviceLeftOut = "The %s is left out."
 	textConnected     = "what is connected"
 	textConnectedTo   = "Connected: %s"
 	textConnectedPart = "channel %d: %s"

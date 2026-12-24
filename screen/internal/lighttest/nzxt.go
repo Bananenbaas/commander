@@ -47,6 +47,7 @@ func nzxtDevice(name string, product uint16, channels int, second nzxtForm) Devi
 		Programs: nzxtPrograms,
 		Reads:    []Read{nzxtFirmware(), nzxtConnected(channels)},
 		WayBack:  textNZXTBack,
+		Watch:    krakenWatch,
 		Never:    nzxtNever(),
 		Example:  nzxtExample(product, []byte{0x10, 0x20, 0x22}, []byte{0x11, 0x21}),
 	}

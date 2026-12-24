@@ -67,10 +67,14 @@ type runner struct {
 	jobs  []*job
 	total int
 	ended bool
+
+	watching *watching
+	owed     *Watch
+	lost     map[*Watch]bool
 }
 
 func Run(ctx context.Context, sys System) int {
-	r := &runner{ctx: ctx, sys: sys, rep: &report{}}
+	r := &runner{ctx: ctx, sys: sys, rep: &report{}, lost: map[*Watch]bool{}}
 	r.say(textTitle)
 	if sys.Dry {
 		r.say(textDry)
@@ -112,18 +116,23 @@ func (r *runner) steps() (err error) {
 		return err
 	}
 	var later []*job
-	begun := false
-	for _, j := range r.jobs {
+	asked := true
+	for i, j := range r.jobs {
 		if !j.color {
 			r.readOnly(j)
 			continue
 		}
-		if begun {
+		if !asked {
 			if err := r.wait(textNextDevice); err != nil {
 				return err
 			}
 		}
-		begun = true
+		if out, err := r.leftOut(j); err != nil {
+			return err
+		} else if out {
+			continue
+		}
+		r.watch(j.dev.Watch)
 		r.begin(j)
 		aside, err := r.one(j, false)
 		if err != nil {
@@ -132,18 +141,60 @@ func (r *runner) steps() (err error) {
 		if aside {
 			later = append(later, j)
 		}
+		if asked, err = r.leave(j, r.jobs[i+1:]); err != nil {
+			return err
+		}
 	}
-	for _, j := range later {
+	for i, j := range later {
+		if out, err := r.leftOut(j); err != nil {
+			return err
+		} else if out {
+			continue
+		}
 		r.both("")
 		r.both(fmt.Sprintf(textAside, j.name))
 		if err := r.wait(textNext); err != nil {
 			return err
 		}
+		if out, err := r.leftOut(j); err != nil {
+			return err
+		} else if out {
+			continue
+		}
+		r.watch(j.dev.Watch)
 		if _, err := r.one(j, true); err != nil {
+			return err
+		}
+		if _, err := r.leave(j, later[i+1:]); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func (r *runner) leftOut(j *job) (out bool, err error) {
+	w := j.dev.Watch
+	if !r.lost[w] {
+		return false, nil
+	}
+	if r.owed == w {
+		err = r.startAgain(w, true)
+	}
+	r.both(fmt.Sprintf(textDeviceLeftOut, j.name))
+	return true, err
+}
+
+func (r *runner) leave(j *job, rest []*job) (asked bool, err error) {
+	w := j.dev.Watch
+	switch {
+	case w == nil:
+		return false, nil
+	case r.owed != w:
+		return true, nil
+	case !r.lost[w] && len(rest) > 0 && rest[0].dev.Watch == w:
+		return false, nil
+	}
+	return true, r.startAgain(w, true)
 }
 
 func (r *runner) choose() error {
@@ -242,6 +293,10 @@ func (r *runner) one(j *job, final bool) (aside bool, err error) {
 			return true, nil
 		}
 		r.note("Left out.")
+	case errors.Is(err, errTrouble):
+		if err := r.startAgain(j.dev.Watch, true); err != nil {
+			return false, err
+		}
 	case errors.Is(err, errGivenUp):
 		r.both(fmt.Sprintf(textGivenUp, j.name))
 	case errors.Is(err, errUnknown):
@@ -334,6 +389,9 @@ func (r *runner) pause(j *job, text string, final bool) (again bool, err error) 
 }
 
 func (r *runner) pass(j *job) error {
+	if err := r.checkWatched(); err != nil {
+		return err
+	}
 	if err := r.connect(j); err != nil {
 		return err
 	}
@@ -567,6 +625,11 @@ func (r *runner) dark(j *job, z Zone) error {
 }
 
 func (r *runner) show(j *job, s Show) error {
+	if w := r.watching; w != nil && (!w.looked || r.sys.Now().Sub(w.last) >= watchEvery) {
+		if err := r.checkWatched(); err != nil {
+			return err
+		}
+	}
 	if !j.started {
 		if err := r.send(j, j.dev.Start); err != nil {
 			return err
@@ -761,6 +824,9 @@ func (r *runner) finish(err error) int {
 		r.wayBack(j)
 		changed = changed || j.changed
 	}
+	if r.owed != nil {
+		r.startAgain(r.owed, false)
+	}
 	if !changed {
 		r.both(textNothingShown)
 	}
@@ -884,6 +950,9 @@ func (r *runner) wait(text string) error {
 	shown := r.sys.Now()
 	r.say(text)
 	_, err := r.line(shown, "")
+	if errors.Is(err, errTrouble) {
+		return nil
+	}
 	return err
 }
 
@@ -899,10 +968,9 @@ func (r *runner) line(after time.Time, dry string) (string, error) {
 
 func (r *runner) prompt(after time.Time) (string, error) {
 	for {
-		l, err := r.sys.In.Next(r.ctx)
+		l, err := r.key()
 		if err != nil {
-			r.ended = true
-			return "", errStopped
+			return "", err
 		}
 		text := strings.TrimSpace(l.Text)
 		if strings.EqualFold(text, "stop") {
@@ -914,14 +982,30 @@ func (r *runner) prompt(after time.Time) (string, error) {
 	}
 }
 
+func (r *runner) key() (Line, error) {
+	for {
+		l, err := r.sys.In.Next(r.ctx, r.watchWait())
+		if err == nil {
+			return l, nil
+		}
+		if !errors.Is(err, errQuiet) {
+			r.ended = true
+			return Line{}, errStopped
+		}
+		var blocked *BlockedError
+		if err := r.checkWatched(); err != nil && !errors.As(err, &blocked) {
+			return Line{}, err
+		}
+	}
+}
+
 func (r *runner) next() (Line, error) {
 	if r.rep.err != nil {
 		return Line{}, r.rep.err
 	}
-	l, err := r.sys.In.Next(r.ctx)
+	l, err := r.key()
 	if err != nil {
-		r.ended = true
-		return Line{}, errStopped
+		return Line{}, err
 	}
 	if l.Text = strings.TrimSpace(l.Text); strings.EqualFold(l.Text, "stop") {
 		return Line{}, errStopped

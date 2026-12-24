@@ -1,0 +1,345 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package lighttest
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/device"
+)
+
+const (
+	pumpNormal  = "01 18 03 69 03 14 14 01 02"
+	pumpWarmer  = "01 1d 02 69 03 14 14 01 02"
+	pumpWarm    = "01 1d 03 69 03 14 14 01 02"
+	pumpHot     = "01 3b 00 69 03 64"
+	pumpStopped = "01 18 03 00 00 14"
+	pumpNothing = "01 ff ff cc 0a 64 64"
+)
+
+type cooled struct {
+	*bench
+	answer string
+	silent int
+	order  []string
+}
+
+func pumpBench(t *testing.T, kraken uint16, length int, devs ...Device) *cooled {
+	c := &cooled{answer: pumpNormal}
+	c.bench = newBench(t, devs...)
+	if length > 0 {
+		k := nzxtCollection(kraken, length, []byte{0x10, 0x20, 0x22, 0x70, 0x72, 0x74}, []byte{0x11, 0x21, 0x75})
+		k.Path, k.Name = "the cooler", "NZXT Kraken Elite"
+		c.cs = append(c.cs, k)
+	}
+	c.setup = func(f *Fake) {
+		what := fmt.Sprintf("%04x", f.c.Product)
+		cooler := f.c.Product == kraken
+		f.OnSend = func(r []byte) error {
+			c.order = append(c.order, what)
+			if !cooler {
+				return nil
+			}
+			f.reads[0].Example = nil
+			if c.silent > 0 {
+				c.silent--
+				return nil
+			}
+			f.reads[0].Example = filled(t, length, "75 01 "+chipNumber+c.answer)
+			return nil
+		}
+	}
+	return c
+}
+
+func (c *cooled) cooler() []*Fake {
+	var out []*Fake
+	for _, f := range c.fakes {
+		if f.c.Path == "the cooler" {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+func (c *cooled) coolerReads(t *testing.T) int {
+	t.Helper()
+	n := 0
+	for _, f := range c.cooler() {
+		for _, s := range f.Sent {
+			if !slices.Equal(s, filled(t, f.c.OutputLen, "74 01")) {
+				t.Errorf("the cooler got % x", s)
+			}
+			n++
+		}
+	}
+	return n
+}
+
+func (c *cooled) opens(product uint16) int {
+	n := 0
+	for _, f := range c.fakes {
+		if f.c.Product == product {
+			n++
+		}
+	}
+	return n
+}
+
+func bothNZXT(t *testing.T) []Device {
+	return []Device{deviceOf(t, 0x1e71, 0x2012), deviceOf(t, 0x1e71, 0x201f)}
+}
+
+func TestThePumpIsReadWhileCAMIsClosed(t *testing.T) {
+	for kraken, length := range map[uint16]int{0x300c: 64, 0x3012: 512} {
+		c := pumpBench(t, kraken, length, bothNZXT(t)...)
+		c.running = []string{"NZXT CAM.exe"}
+		c.press("1 2", "", "").then(key2{after: 12 * time.Second, do: func() { c.running = nil }})
+		for range 6 {
+			c.press(zoneKeys...)
+		}
+		c.press("")
+		c.then(key2{after: 21 * time.Second}).press("", "", "", "1")
+		c.press(zoneKeys...).press(zoneKeys...)
+		c.then(key2{after: 3 * time.Second, do: func() { c.running = []string{"NZXT CAM.exe"} }}).press("n", "")
+		if code := c.run(); code != 0 {
+			t.Fatalf("code %d\n%s", code, c.out.String())
+		}
+		if c.order[0] != fmt.Sprintf("%04x", kraken) {
+			t.Errorf("%s was first", c.order[0])
+		}
+		if n := c.coolerReads(t); n < 20 || n > 60 {
+			t.Errorf("%d pump reads", n)
+		}
+		if len(c.cooler()) != 1 {
+			t.Errorf("the cooler was opened %d times", len(c.cooler()))
+		}
+		wants(t, "screen", c.out.String(), textKrakenAgain, "Running now: NZXT CAM.")
+		if n := strings.Count(c.out.String(), textKrakenAgain); n != 1 {
+			t.Errorf("asked %d times to start CAM", n)
+		}
+		wants(t, "report", c.report.String(),
+			"read input report 75 01 xx xx xx xx xx xx xx xx xx xx xx xx 01 18 03 69 03 14 14 01 02",
+			"Pump at 873 rpm (20 percent), liquid at 24.3 degrees Celsius\n",
+			"  channel 6: The right colors", "  channel 3: The right colors")
+		if n := strings.Count(c.report.String(), "sent output report 74 01"); n != 1 {
+			t.Errorf("%d pump reads written out", n)
+		}
+	}
+}
+
+func TestThePumpIsReadWhileTheTesterLooks(t *testing.T) {
+	c := pumpBench(t, 0x300c, 64, bothNZXT(t)[0])
+	c.press("1", "").then(key2{after: 62 * time.Second}).press("stop", "n", "")
+	c.run()
+	if n := c.coolerReads(t); n < 12 || n > 16 {
+		t.Errorf("%d pump reads in 65 seconds", n)
+	}
+}
+
+func TestATroubledPumpEndsTheNZXTPart(t *testing.T) {
+	for name, tt := range map[string]struct {
+		answer, cause string
+	}{
+		"warm":       {pumpWarm, "29.3"},
+		"hot":        {pumpHot, "59.0"},
+		"stopped":    {pumpStopped, "0 rpm"},
+		"no reading": {pumpNothing, "no reading"},
+	} {
+		c := pumpBench(t, 0x300c, 64, append(bothNZXT(t), deviceOf(t, 0x1532, 0x0099))...)
+		c.press("1 2 3", "", "").then(key2{after: 3 * time.Second, do: func() { c.answer = tt.answer }})
+		c.then(key2{after: time.Hour, do: func() { c.answer = pumpNormal }}).press("n", "n", "n", "n", "")
+		if code := c.run(); code != 0 {
+			t.Fatalf("%s: code %d\n%s", name, code, c.out.String())
+		}
+		if c.opens(0x201f) != 1 || c.opens(0x2012) != 0 || c.opens(0x0099) != 1 {
+			t.Errorf("%s: opened %d, %d and %d times", name, c.opens(0x201f), c.opens(0x2012), c.opens(0x0099))
+		}
+		text := textKrakenAlarm
+		if name == "no reading" {
+			text = textKrakenSilent
+		}
+		out := c.out.String()
+		wants(t, name, out, text, "The NZXT RGB Controller is left out.")
+		if !strings.Contains(out, text+"\n\n"+textKrakenAgain+"\n") {
+			t.Errorf("%s: CAM isn't asked for right after", name)
+		}
+		if n := strings.Count(out, textKrakenAgain); n != 1 {
+			t.Errorf("%s: asked %d times to start CAM", name, n)
+		}
+		wants(t, name, c.report.String(), tt.cause, "  channel 1: not tested", "  the logo: "+textNoneTyped)
+	}
+}
+
+func TestTroubleBetweenTwoDevicesAndAtTheEnd(t *testing.T) {
+	c := pumpBench(t, 0x300c, 64, bothNZXT(t)...)
+	c.press("1 2", "").press("n", "n", "n", "n", "n", "n")
+	c.then(key2{text: "n", after: 3 * time.Second, do: func() { c.answer = pumpStopped }})
+	c.then(key2{after: time.Hour}).press("n", "")
+	if code := c.run(); code != 0 {
+		t.Errorf("code %d\n%s", code, c.out.String())
+	}
+	if c.opens(0x2012) != 0 {
+		t.Error("the second device was opened")
+	}
+	wants(t, "screen", c.out.String(), textKrakenAlarm+"\n\n"+textKrakenAgain+"\n"+textNext+"\nThe NZXT RGB Controller is left out.\n")
+
+	c = pumpBench(t, 0x300c, 64, bothNZXT(t)[0])
+	c.press("1", "").press("n", "n", "n")
+	c.then(key2{text: "n", after: 3 * time.Second, do: func() { c.answer = pumpStopped }})
+	c.then(key2{after: time.Hour}).press("n", "")
+	if code := c.run(); code != 0 {
+		t.Errorf("code %d\n%s", code, c.out.String())
+	}
+	if n := strings.Count(c.out.String(), textKrakenAgain); n != 2 {
+		t.Errorf("asked %d times to start CAM, want again after the alarm", n)
+	}
+}
+
+func TestASmallRiseIsFine(t *testing.T) {
+	c := pumpBench(t, 0x300c, 64, bothNZXT(t)[0])
+	c.press("1", "", "").then(key2{after: 3 * time.Second, do: func() { c.answer = pumpWarmer }})
+	c.then(key2{after: time.Minute}).press("", "1").press(zoneKeys...).press(zoneKeys...).press("", "n", "")
+	if code := c.run(); code != 0 {
+		t.Errorf("code %d", code)
+	}
+	wants(t, "report", c.report.String(), "liquid at 29.2 degrees Celsius", "  channel 3: The right colors")
+}
+
+func TestWithoutAPumpReadingNoNZXTDeviceIsOpened(t *testing.T) {
+	unlisted := func(c *cooled) { c.cs[len(c.cs)-1].Caps = c.cs[len(c.cs)-1].Caps[:3] }
+	for name, change := range map[string]func(*cooled){
+		"ff ff":          func(c *cooled) { c.answer = pumpNothing },
+		"silent":         func(c *cooled) { c.silent = 1 << 20 },
+		"not listed":     unlisted,
+		"already hot":    func(c *cooled) { c.answer = pumpHot },
+		"standing still": func(c *cooled) { c.answer = pumpStopped },
+		"not opened": func(c *cooled) {
+			open := c.sys.Open
+			c.sys.Open = func(col device.HIDCollection, u Use) (Handle, error) {
+				if col.Path == "the cooler" {
+					return nil, errors.New("access denied")
+				}
+				return open(col, u)
+			}
+		},
+	} {
+		c := pumpBench(t, 0x3012, 512, bothNZXT(t)...)
+		change(c)
+		c.press("1 2", "", "", "n", "")
+		if code := c.run(); code != 0 {
+			t.Errorf("%s: code %d", name, code)
+		}
+		if c.opens(0x2012)+c.opens(0x201f) != 0 {
+			t.Errorf("%s: an NZXT device was opened", name)
+		}
+		c.coolerReads(t)
+		wants(t, name, c.out.String(), "The NZXT RGB Controller is left out.", textKrakenAgain, textNothingShown)
+	}
+}
+
+func TestOneMissedAnswerIsAskedForAgain(t *testing.T) {
+	c := pumpBench(t, 0x300c, 64, bothNZXT(t)[0])
+	c.silent = 1
+	c.press("1", "").press(zoneKeys...).press(zoneKeys...).press(zoneKeys...).press("", "n", "")
+	if code := c.run(); code != 0 {
+		t.Errorf("code %d", code)
+	}
+	wants(t, "report", c.report.String(), "  channel 3: The right colors")
+}
+
+func TestWithoutAKrakenOnlyCAMIsAskedFor(t *testing.T) {
+	c := pumpBench(t, 0x3012, 0, bothNZXT(t)...)
+	c.press("1 2", "").press("n", "n", "n", "n", "n", "n", "n", "")
+	c.press("n", "n", "n", "n", "", "n", "")
+	if code := c.run(); code != 0 {
+		t.Errorf("code %d\n%s", code, c.out.String())
+	}
+	if n := strings.Count(c.out.String(), textKrakenAgain); n != 1 || len(c.fakes) != 2 {
+		t.Errorf("asked %d times, opened %d times", n, len(c.fakes))
+	}
+}
+
+func TestCAMThatStartsTakesThePumpBack(t *testing.T) {
+	c := pumpBench(t, 0x300c, 64, bothNZXT(t)[0])
+	reads := 0
+	c.press("1", "", "").then(key2{after: 3 * time.Second, do: func() { c.running = []string{"NZXT CAM.exe"} }})
+	c.then(key2{after: time.Second, do: func() { reads = c.coolerReads(t) }})
+	c.then(key2{after: time.Minute, do: func() {
+		if n := c.coolerReads(t); n != reads {
+			t.Errorf("%d pump reads while CAM ran", n-reads)
+		}
+		c.running = nil
+	}})
+	c.press(zoneKeys...).press("n", "n", "", "n", "")
+	if code := c.run(); code != 0 {
+		t.Errorf("code %d\n%s", code, c.out.String())
+	}
+	if len(c.cooler()) != 2 {
+		t.Errorf("the cooler was opened %d times", len(c.cooler()))
+	}
+	wants(t, "report", c.report.String(), "  channel 1: The right colors")
+
+	c = pumpBench(t, 0x300c, 64, bothNZXT(t)[0])
+	c.running = []string{"NZXT CAM.exe"}
+	c.press("1", "", "s", "", "s", "n", "")
+	c.run()
+	if strings.Contains(c.out.String(), textKrakenAgain) || len(c.fakes) != 0 {
+		t.Error("asks to start CAM while it runs")
+	}
+}
+
+func TestStoppingStillAsksForCAM(t *testing.T) {
+	c := pumpBench(t, 0x300c, 64, bothNZXT(t)[0])
+	c.press("1", "", "stop", "n", "")
+	if code := c.run(); code != 1 {
+		t.Errorf("code %d", code)
+	}
+	wants(t, "screen", c.out.String(), textStopped, textKrakenAgain)
+}
+
+func TestTheCoolerTakesOnlyThePumpRead(t *testing.T) {
+	for _, d := range watched(AllDevices()) {
+		if len(d.packets()) != 1 {
+			t.Errorf("%s has %d packets", d.Name, len(d.packets()))
+		}
+		for _, c := range []device.HIDCollection{d.Example, nzxtCollection(d.Product, 512, []byte{0x74}, []byte{0x75})} {
+			g, err := newGate(d, c)
+			if err != nil {
+				t.Fatal(err)
+			}
+			g.h = NewFake(d, c)
+			g.hooks = hooks{guard: func() error { return nil }, note: func(exchange) {}, sleep: func(time.Duration) {}, now: time.Now}
+			for id := range 0x100 {
+				for second := range 0x100 {
+					err := g.send(outputPacket(byte(id), byte(second)))
+					if want := id == 0x74 && second == 1; (err == nil) != want {
+						t.Errorf("%02x %02x: %v", id, second, err)
+					}
+				}
+			}
+		}
+		for _, id := range []byte{0x70, 0x72, 0x22, 0x26, 0x28, 0x2a, 0x30, 0x32, 0x36, 0x38} {
+			if !slices.ContainsFunc(d.Never, func(f Forbidden) bool { return slices.Equal(f.Prefix, []byte{id}) }) {
+				t.Errorf("%s doesn't name %02x as never sent", d.Name, id)
+			}
+		}
+	}
+	if n := len(watched(AllDevices())); n != 2 {
+		t.Errorf("%d coolers", n)
+	}
+}
+
+func TestTheDryRunReadsThePump(t *testing.T) {
+	var out strings.Builder
+	devs := bothNZXT(t)
+	if code := Run(t.Context(), DrySystem(devs, &out)); code != 0 {
+		t.Errorf("code %d", code)
+	}
+	wants(t, "dry run", out.String(), "packet: output report, 64 bytes: 74 01 + 62 x 00", "NZXT Kraken Elite V2 (1e71:3012): read only", textKrakenAgain, "second try")
+}

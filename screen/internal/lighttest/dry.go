@@ -6,14 +6,16 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/device"
 )
 
 func DrySystem(devs []Device, out io.Writer) System {
+	all := slices.Concat(devs, watched(devs))
 	var cs []device.HIDCollection
-	for i, d := range devs {
+	for i, d := range all {
 		c := d.Example
 		c.Path = fmt.Sprintf("example %d", i+1)
 		cs = append(cs, c)
@@ -28,7 +30,7 @@ func DrySystem(devs []Device, out io.Writer) System {
 			return WindowsLighting{}, nil
 		},
 		Open: func(c device.HIDCollection, _ Use) (Handle, error) {
-			for _, d := range devs {
+			for _, d := range all {
 				if d.takes(c) {
 					return NewFake(d, c), nil
 				}

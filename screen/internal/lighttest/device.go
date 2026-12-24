@@ -90,6 +90,7 @@ type Device struct {
 	Zones           []Zone
 	Restore         []Packet
 	WayBack         string
+	Watch           *Watch
 	Never           []Forbidden
 	Example         device.HIDCollection
 }

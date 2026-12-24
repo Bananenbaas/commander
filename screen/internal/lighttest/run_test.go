@@ -63,7 +63,7 @@ func newBench(t *testing.T, devs ...Device) *bench {
 		},
 		Open: func(c device.HIDCollection, _ Use) (Handle, error) {
 			b.opened++
-			for _, d := range devs {
+			for _, d := range slices.Concat(devs, watched(devs)) {
 				if d.takes(c) {
 					f := NewFake(d, c)
 					if b.setup != nil {
@@ -85,11 +85,16 @@ func newBench(t *testing.T, devs ...Device) *bench {
 	return b
 }
 
-func (b *bench) Next(ctx context.Context) (Line, error) {
+func (b *bench) Next(ctx context.Context, wait time.Duration) (Line, error) {
 	if len(b.keys) == 0 || ctx.Err() != nil {
 		return Line{}, errStopped
 	}
 	k := b.keys[0]
+	if wait > 0 && k.after > wait {
+		b.now = b.now.Add(wait)
+		b.keys[0].after -= wait
+		return Line{}, errQuiet
+	}
 	b.keys = b.keys[1:]
 	b.now = b.now.Add(k.after)
 	if k.do != nil {
@@ -250,7 +255,7 @@ type early struct {
 	*bench
 }
 
-func (e *early) Next(ctx context.Context) (Line, error) {
+func (e *early) Next(ctx context.Context, wait time.Duration) (Line, error) {
 	if strings.Contains(e.out.String(), "What did you see on") {
 		if len(e.urls) > 0 {
 			return Line{}, errStopped
@@ -258,7 +263,7 @@ func (e *early) Next(ctx context.Context) (Line, error) {
 		e.urls = append(e.urls, "once")
 		return Line{Text: "1", At: e.now.Add(-time.Millisecond)}, nil
 	}
-	return e.bench.Next(ctx)
+	return e.bench.Next(ctx, wait)
 }
 
 func TestAZoneCanBeRepeated(t *testing.T) {
@@ -660,26 +665,33 @@ func TestInputKeepsTheTimeOfEachLine(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	in := NewInput(ctx, strings.NewReader("one\ntwo\n"), time.Now)
 	for _, want := range []string{"one", "two"} {
-		l, err := in.Next(ctx)
+		l, err := in.Next(ctx, 0)
 		if err != nil || l.Text != want || l.At.IsZero() {
 			t.Errorf("%+v, %v", l, err)
 		}
 	}
-	if _, err := in.Next(ctx); !errors.Is(err, errStopped) {
+	if _, err := in.Next(ctx, 0); !errors.Is(err, errStopped) {
 		t.Errorf("at the end: %v", err)
 	}
 	long := strings.Repeat("x", 70_000)
 	in = NewInput(ctx, strings.NewReader(long+"\nnext\n"), time.Now)
 	for _, want := range []string{long, "next"} {
-		if l, err := in.Next(ctx); err != nil || l.Text != want {
+		if l, err := in.Next(ctx, 0); err != nil || l.Text != want {
 			t.Errorf("%d characters, %v, want %d", len(l.Text), err, len(want))
 		}
 	}
 	r, w := io.Pipe()
 	defer w.Close()
 	in = NewInput(ctx, r, time.Now)
+	if _, err := in.Next(ctx, time.Millisecond); !errors.Is(err, errQuiet) {
+		t.Errorf("nothing typed: %v", err)
+	}
+	go io.WriteString(w, "late\n")
+	if l, err := in.Next(ctx, time.Minute); err != nil || l.Text != "late" {
+		t.Errorf("%+v, %v", l, err)
+	}
 	cancel()
-	if _, err := in.Next(ctx); !errors.Is(err, errStopped) {
+	if _, err := in.Next(ctx, 0); !errors.Is(err, errStopped) {
 		t.Errorf("after stopping: %v", err)
 	}
 }

@@ -12,7 +12,10 @@ import (
 
 const lineMax = 1 << 20
 
-var errStopped = errors.New("lighttest: stopped")
+var (
+	errStopped = errors.New("lighttest: stopped")
+	errQuiet   = errors.New("lighttest: nothing typed yet")
+)
 
 type Line struct {
 	Text string
@@ -20,7 +23,7 @@ type Line struct {
 }
 
 type Input interface {
-	Next(ctx context.Context) (Line, error)
+	Next(ctx context.Context, wait time.Duration) (Line, error)
 }
 
 type lines struct {
@@ -44,11 +47,19 @@ func NewInput(ctx context.Context, in io.Reader, now func() time.Time) Input {
 	return &lines{c: c}
 }
 
-func (l *lines) Next(ctx context.Context) (Line, error) {
+func (l *lines) Next(ctx context.Context, wait time.Duration) (Line, error) {
 	if ctx.Err() != nil {
 		return Line{}, errStopped
 	}
+	var quiet <-chan time.Time
+	if wait > 0 {
+		t := time.NewTimer(wait)
+		defer t.Stop()
+		quiet = t.C
+	}
 	select {
+	case <-quiet:
+		return Line{}, errQuiet
 	case <-ctx.Done():
 		return Line{}, errStopped
 	case v, ok := <-l.c:

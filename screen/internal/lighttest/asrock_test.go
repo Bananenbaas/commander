@@ -89,8 +89,8 @@ func TestTheASRockBoard(t *testing.T) {
 		"LEDs per part: 1, 30, 50, 30, 8, 12, 5, 30\n",
 		"Parts the board has: 1, 3, 5, 6\n",
 		"read input report 00 10 00 00 aa + 60 x 00\n",
-		" Step 1 of 32: RGB LED 1 header goes red.\n", " Step 9 of 32: addressable header 1 goes red.\n", " Step 21 of 32: I/O cover goes red.\n",
-		"  RGB LED 2 header: "+textNoPart+"\n", "  PCB: "+textNoPart+"\n", "  chipset: The right colors", "Old lighting back", textASRockBack)
+		" Step 1 of 32: the RGB LED 1 header goes red.\n", " Step 9 of 32: the addressable header 1 goes red.\n", " Step 21 of 32: the I/O cover goes red.\n",
+		"  the RGB LED 2 header: "+textNoPart+"\n", "  the PCB: "+textNoPart+"\n", "  the chipset: The right colors", "Old lighting back", textASRockBack)
 	if strings.Contains(b.report.String(), textBackNotSent) {
 		t.Error("the way back failed")
 	}
@@ -109,7 +109,7 @@ func TestASRockPartsThatCannotBePutBack(t *testing.T) {
 		b.press("1", "").press(zoneKeys...).press("", "stop", "n", "")
 		b.run()
 		wantSent(t, b.fakes[0].Sent, 65, slices.Concat(asrockReads(), asrockColors(0, false), asrockColors(1, false)[:2], []string{"00 10 00 01 01 0a 0b 0c 00 ff"})...)
-		wants(t, name, b.report.String(), fmt.Sprintf(textNotPutBack, "RGB LED 1 header"))
+		wants(t, name, b.report.String(), fmt.Sprintf(textNotPutBack, "the RGB LED 1 header"))
 	}
 }
 
@@ -128,7 +128,7 @@ func TestASRockWithoutTheBoardsLists(t *testing.T) {
 		want = append(want, fmt.Sprintf("00 10 00 %02x 01 0a 0b 0c 00 ff", z))
 	}
 	wantSent(t, b.fakes[0].Sent, 65, want...)
-	wants(t, "report", b.report.String(), "RGB LED 1 header: "+textOrderUnknown+"\n")
+	wants(t, "report", b.report.String(), "the RGB LED 1 header: "+textOrderUnknown+"\n")
 }
 
 func TestTheOldLightingIsTheFirstAnswer(t *testing.T) {
@@ -150,7 +150,7 @@ func TestTheOldLightingIsTheFirstAnswer(t *testing.T) {
 	}
 	got := b.fakes[1].Sent
 	wantSent(t, got[len(got)-1:], 65, "00 10 00 00 02 11 22 33 e0 ff")
-	wants(t, "report", b.report.String(), fmt.Sprintf(textNotPutBack, "RGB LED 2 header"))
+	wants(t, "report", b.report.String(), fmt.Sprintf(textNotPutBack, "the RGB LED 2 header"))
 }
 
 func TestTheOldLightingComesBackAfterAPause(t *testing.T) {
