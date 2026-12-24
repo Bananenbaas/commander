@@ -33,6 +33,7 @@ type page struct {
 	session string
 	loaded  chan struct{}
 	from    int
+	dragged chan json.RawMessage
 
 	mu     sync.Mutex
 	errors []string
@@ -45,7 +46,7 @@ func openPage(t testing.TB, s screen) *page {
 	pagesAtOnce <- struct{}{}
 	t.Cleanup(func() { <-pagesAtOnce })
 	b := theBrowser(t)
-	p := &page{t: t, pipe: b.pipe, loaded: make(chan struct{}, 1)}
+	p := &page{t: t, pipe: b.pipe, loaded: make(chan struct{}, 1), dragged: make(chan json.RawMessage, 1)}
 	var made struct {
 		Context string `json:"browserContextId"`
 		Target  string `json:"targetId"`
@@ -199,7 +200,8 @@ func (p *page) heard(m message) {
 			Text  string `json:"text"`
 			URL   string `json:"url"`
 		} `json:"entry"`
-		Message string `json:"message"`
+		Message string          `json:"message"`
+		Data    json.RawMessage `json:"data"`
 	}
 	if err := json.Unmarshal(m.Params, &e); err != nil {
 		p.note("reading %s: %v", m.Method, err)
@@ -208,6 +210,8 @@ func (p *page) heard(m message) {
 	switch m.Method {
 	case "Fetch.requestPaused":
 		go p.serve(e.RequestID, e.Request.URL)
+	case "Input.dragIntercepted":
+		p.dragged <- e.Data
 	case "Page.loadEventFired":
 		select {
 		case p.loaded <- struct{}{}:
