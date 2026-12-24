@@ -6,6 +6,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0-beta.2] - 2026-12-24
+
+### Highlights
+- Commander now finds a KB7 with newer firmware. Before, it kept waiting for the keyboard.
+- On the Buttons tab, the name of a step no longer runs under its Up button.
+
 ### Fixed
 - Buttons: the name of a selected step no longer runs under its Up button. It
   continues on a second line where there is no room for it.
