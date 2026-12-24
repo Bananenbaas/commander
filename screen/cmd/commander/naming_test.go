@@ -130,7 +130,7 @@ func (stubModule) Start(context.Context, module.Host) (module.Instance, error) {
 // TestRenameShowsInTheNextText: the texts take the name from the registry
 // each time they are made, so a rename shows in the next balloon, menu label
 // and tooltip without a restart. The tooltips are made again by the rename
-// itself, through the registry's hook as main_windows.go sets it, not by the
+// itself, through the registry's hook as devices_windows.go sets it, not by the
 // next state. The registry is in memory.
 func TestRenameShowsInTheNextText(t *testing.T) {
 	reg, err := module.NewRegistry([]module.Module{
@@ -145,7 +145,7 @@ func TestRenameShowsInTheNextText(t *testing.T) {
 	title := func() string { return balloonsFor(reg.DeviceName("kb7"), running, waiting)[0].title }
 	saveItem := func() string { return saveLabel(reg.DeviceName("kb7")) }
 
-	// The battery tray, with the name and the hook as main_windows.go gives
+	// The battery tray, with the name and the hook as the start gives
 	// them.
 	b, f := newTestBatteryTray("g703")
 	b.name = func(id string) module.DeviceName { return reg.DeviceName(module.ID(id)) }
@@ -344,7 +344,7 @@ func TestTrayTipNamesTheKB7(t *testing.T) {
 
 // TestRenameChangesTheTrayStatus: renaming the KB7 alone makes the
 // tooltip's status name it anew, through the registry's hook as
-// main_windows.go sets it; no new state is needed. The status is still cut
+// devices_windows.go sets it; no new state is needed. The status is still cut
 // to leave the batteries' part whole within 127 units.
 func TestRenameChangesTheTrayStatus(t *testing.T) {
 	reg, err := module.NewRegistry([]module.Module{
