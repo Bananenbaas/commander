@@ -13,6 +13,10 @@ The language is free: anything that can read lines from standard input
 and write lines to standard output will do. The design behind this is
 [`design/plugins.md`](design/plugins.md).
 
+Writing your plugin in Go? The
+[Commander plugins](https://github.com/Bananenbaas/commander-plugins) page has a package
+for this protocol.
+
 ## On disk
 
 A plugin is a folder in `plugins/` of the configuration folder:

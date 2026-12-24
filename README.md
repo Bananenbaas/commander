@@ -101,7 +101,9 @@ draws, lights and sends everything itself.
 A plugin is a folder in `plugins\` of the configuration folder with a
 `plugin.toml` that names its program. Commander starts it without a window
 and talks to it over its standard input and output, one JSON object per
-line. The protocol is in [`docs/PLUGINS.md`](docs/PLUGINS.md).
+line. The protocol is in [`docs/PLUGINS.md`](docs/PLUGINS.md). Find plugins and
+how to install them on the
+[Commander plugins](https://github.com/Bananenbaas/commander-plugins) page.
 
 Every plugin is off until you switch it on yourself in Settings; it is a
 program that runs on your PC with your rights, so only switch on plugins you
