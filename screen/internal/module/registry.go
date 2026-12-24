@@ -18,35 +18,25 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/battery"
 )
 
-// MaxName is the longest name, in characters, a user may give a device.
 const MaxName = 32
 
-// Settings are what this PC keeps of the modules: which are off and the
-// names given to devices, by module id. Ids of modules not built in are
-// kept as they are, so a module taken out and put back is as it was.
 type Settings struct {
 	Off   []string
 	Names map[string]string
 }
 
-// ErrUnknown is a module id that is not built in.
 var ErrUnknown = errors.New("no such device module")
 
-// ErrName is a name Rename does not take.
 var ErrName = errors.New("not a name for a device")
 
-// Registry holds the modules built in, in their Order, which of them are on
-// and the instances of those that run.
 type Registry struct {
 	mods []Module
 	info []Info
 	save func(Settings) error
 
-	// smu serializes switching and stopping, so one module never runs
-	// twice: the old instance has stopped before a new one starts.
 	smu sync.Mutex
 
-	mu      sync.Mutex // guards the fields below; never held across Start or Stop
+	mu      sync.Mutex
 	set     Settings
 	running map[ID]Instance
 	ctx     context.Context
@@ -54,13 +44,10 @@ type Registry struct {
 	started bool
 	stopped bool
 	paused  bool
-	watch   func() // called after a switch; nil: nothing
-	renamed func() // called after a name changed; nil: nothing
+	watch   func()
+	renamed func()
 }
 
-// NewRegistry checks that the modules have an id and a name, each id once,
-// and sorts them by Order (by id on a tie). set is what the settings hold;
-// save writes it back (nil: nothing is written).
 func NewRegistry(mods []Module, set Settings, save func(Settings) error) (*Registry, error) {
 	r := &Registry{save: save, running: map[ID]Instance{}}
 	seen := map[ID]bool{}
@@ -94,7 +81,6 @@ func NewRegistry(mods []Module, set Settings, save func(Settings) error) (*Regis
 	return r, nil
 }
 
-// Modules are the modules built in, in their Order.
 func (r *Registry) Modules() []Info {
 	if r == nil {
 		return nil
@@ -102,7 +88,6 @@ func (r *Registry) Modules() []Info {
 	return slices.Clone(r.info)
 }
 
-// Known reports whether id is a module built in.
 func (r *Registry) Known(id ID) bool {
 	_, ok := r.module(id)
 	return ok
@@ -120,7 +105,6 @@ func (r *Registry) module(id ID) (Module, bool) {
 	return nil, false
 }
 
-// On reports whether module id is built in and switched on.
 func (r *Registry) On(id ID) bool {
 	if !r.Known(id) {
 		return false
@@ -130,8 +114,6 @@ func (r *Registry) On(id ID) bool {
 	return !slices.Contains(r.set.Off, string(id))
 }
 
-// Name is the name of module id's device: the one the user gave it, else
-// the product's; "" for a module not built in.
 func (r *Registry) Name(id ID) string {
 	m, ok := r.module(id)
 	if !ok {
@@ -145,7 +127,6 @@ func (r *Registry) Name(id ID) string {
 	return m.Info().Name
 }
 
-// Renamed reports whether the user gave module id's device a name.
 func (r *Registry) Renamed(id ID) bool {
 	if !r.Known(id) {
 		return false
@@ -155,9 +136,6 @@ func (r *Registry) Renamed(id ID) bool {
 	return r.set.Names[string(id)] != ""
 }
 
-// Start starts every module that is on, each with the Host that host makes
-// for it. A module that does not start is logged and counts as on. ctx
-// is the life of every instance, also of those switched on later.
 func (r *Registry) Start(ctx context.Context, host func(Info) Host) {
 	r.smu.Lock()
 	defer r.smu.Unlock()
@@ -175,7 +153,6 @@ func (r *Registry) Start(ctx context.Context, host func(Info) Host) {
 	}
 }
 
-// start starts m; the caller holds smu.
 func (r *Registry) start(m Module) {
 	in := m.Info()
 	r.mu.Lock()
@@ -194,9 +171,6 @@ func (r *Registry) start(m Module) {
 	r.mu.Unlock()
 }
 
-// SetOn switches module id on or off. The setting is saved first: when that
-// fails nothing has changed. Off stops the instance as quitting does; on
-// starts it, once Start was called and until Stop.
 func (r *Registry) SetOn(id ID, on bool, wait time.Duration) error {
 	m, ok := r.module(id)
 	if !ok {
@@ -233,25 +207,18 @@ func (r *Registry) SetOn(id ID, on bool, wait time.Duration) error {
 	return nil
 }
 
-// OnSwitch has fn called after every switch of a module, once the module
-// has stopped or started. fn must not switch a module itself.
 func (r *Registry) OnSwitch(fn func()) {
 	r.mu.Lock()
 	r.watch = fn
 	r.mu.Unlock()
 }
 
-// OnRename has fn called after the name of a device changed, with no lock
-// of the registry held, so fn may ask for names. fn must not rename a
-// device itself.
 func (r *Registry) OnRename(fn func()) {
 	r.mu.Lock()
 	r.renamed = fn
 	r.mu.Unlock()
 }
 
-// Instance is module id as it runs now; nil while it is off, not started
-// or not built in.
 func (r *Registry) Instance(id ID) Instance {
 	if r == nil {
 		return nil
@@ -261,8 +228,6 @@ func (r *Registry) Instance(id ID) Instance {
 	return r.running[id]
 }
 
-// Batteries are the devices with a battery of the modules that run now, in
-// their Order.
 func (r *Registry) Batteries() []battery.Device {
 	var out []battery.Device
 	for _, inst := range r.instances() {
@@ -273,10 +238,6 @@ func (r *Registry) Batteries() []battery.Device {
 	return out
 }
 
-// Rename gives module id's device a name; "" or the product's name goes
-// back to the product's name. Spaces around it are dropped. A name longer
-// than MaxName or with a control character is refused, and so is a name
-// that cannot be saved: then nothing has changed.
 func (r *Registry) Rename(id ID, name string) error {
 	m, ok := r.module(id)
 	if !ok {
@@ -305,7 +266,6 @@ func (r *Registry) Rename(id ID, name string) error {
 	return nil
 }
 
-// rename saves the name and says whether the device's name changed by it.
 func (r *Registry) rename(id ID, name string) (bool, error) {
 	r.smu.Lock()
 	defer r.smu.Unlock()
@@ -324,7 +284,6 @@ func (r *Registry) rename(id ID, name string) (bool, error) {
 	return was != name, nil
 }
 
-// write saves set and makes it the registry's; the caller holds smu.
 func (r *Registry) write(set Settings) error {
 	if r.save != nil {
 		if err := r.save(set); err != nil {
@@ -337,7 +296,6 @@ func (r *Registry) write(set Settings) error {
 	return nil
 }
 
-// instances are the instances that run now.
 func (r *Registry) instances() []Instance {
 	if r == nil {
 		return nil
@@ -353,7 +311,6 @@ func (r *Registry) instances() []Instance {
 	return out
 }
 
-// Reload has module id read the configuration again, when it runs.
 func (r *Registry) Reload(id ID) {
 	if r == nil {
 		return
@@ -366,15 +323,12 @@ func (r *Registry) Reload(id ID) {
 	}
 }
 
-// ReloadAll has every module that runs read the configuration again.
 func (r *Registry) ReloadAll() {
 	for _, inst := range r.instances() {
 		inst.Reload()
 	}
 }
 
-// Values has every module that runs and draws plugin values draw the
-// changed ones again.
 func (r *Registry) Values() {
 	for _, inst := range r.instances() {
 		if v, ok := inst.(Values); ok {
@@ -383,8 +337,6 @@ func (r *Registry) Values() {
 	}
 }
 
-// Stop stops every module that runs, in their Order, as Commander quits;
-// none starts after it. It says whether all ended within wait each.
 func (r *Registry) Stop(wait time.Duration) bool {
 	if r == nil {
 		return true
