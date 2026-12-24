@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package lighttest
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/device"
+)
+
+type Fake struct {
+	Sent   [][]byte
+	Reads  int
+	Closed bool
+	Queue  [][]byte
+	OnSend func(report []byte) error
+	OnGet  func(report []byte) error
+
+	c      device.HIDCollection
+	reads  []Read
+	answer []byte
+}
+
+func NewFake(d Device, c device.HIDCollection) *Fake {
+	return &Fake{c: c, reads: d.Reads}
+}
+
+func (f *Fake) takes(kind device.ReportKind, length int, report []byte) error {
+	if f.Closed {
+		return errors.New("fake: closed")
+	}
+	if len(report) != length {
+		return fmt.Errorf("fake: %s report of %d bytes, want %d", kind, len(report), length)
+	}
+	if !slices.Contains(f.c.ReportIDs(kind), report[0]) {
+		return fmt.Errorf("fake: %s report %02x isn't listed", kind, report[0])
+	}
+	return nil
+}
+
+func (f *Fake) send(kind device.ReportKind, length int, report []byte) error {
+	if err := f.takes(kind, length, report); err != nil {
+		return err
+	}
+	if f.OnSend != nil {
+		if err := f.OnSend(report); err != nil {
+			return err
+		}
+	}
+	f.Sent = append(f.Sent, bytes.Clone(report))
+	for _, r := range f.reads {
+		n := len(r.Ask.Bytes)
+		if n == 0 || r.Ask.Kind != kind || !bytes.HasPrefix(report, r.Ask.Bytes) || !zero(report[n:]) || r.Example == nil {
+			continue
+		}
+		if r.Answer.Kind == device.FeatureReport {
+			f.answer = r.Example
+		} else {
+			f.Queue = append(f.Queue, r.Example)
+		}
+	}
+	return nil
+}
+
+func (f *Fake) SetFeature(report []byte) error {
+	return f.send(device.FeatureReport, f.c.FeatureLen, report)
+}
+
+func (f *Fake) Write(report []byte) error {
+	return f.send(device.OutputReport, f.c.OutputLen, report)
+}
+
+func (f *Fake) GetFeature(report []byte) error {
+	if err := f.takes(device.FeatureReport, f.c.FeatureLen, report); err != nil {
+		return err
+	}
+	f.Reads++
+	if f.OnGet != nil {
+		if err := f.OnGet(report); err != nil {
+			return err
+		}
+	}
+	answer := f.answer
+	for _, r := range f.reads {
+		if len(r.Ask.Bytes) == 0 && r.Answer.Kind == device.FeatureReport && r.Answer.Bytes[0] == report[0] {
+			answer = r.Example
+		}
+	}
+	clear(report)
+	copy(report, answer)
+	return nil
+}
+
+func (f *Fake) Read(time.Duration) ([]byte, error) {
+	if f.Closed {
+		return nil, errors.New("fake: closed")
+	}
+	if len(f.Queue) == 0 {
+		return nil, device.ErrTimeout
+	}
+	b := make([]byte, f.c.InputLen)
+	copy(b, f.Queue[0])
+	f.Queue = f.Queue[1:]
+	f.Reads++
+	return b, nil
+}
+
+func (f *Fake) Flush() error {
+	return nil
+}
+
+func (f *Fake) Close() error {
+	f.Closed = true
+	return nil
+}
+
+func zero(b []byte) bool {
+	for _, v := range b {
+		if v != 0 {
+			return false
+		}
+	}
+	return true
+}

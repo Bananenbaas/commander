@@ -1,0 +1,154 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package lighttest
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/device"
+)
+
+const (
+	Red   = "red"
+	Green = "green"
+	Blue  = "blue"
+	Off   = "off"
+)
+
+type Packet struct {
+	Kind  device.ReportKind
+	Bytes []byte
+	Wait  time.Duration
+}
+
+type Span struct {
+	From, To int
+}
+
+type Read struct {
+	Name    string
+	Ask     Packet
+	Answer  Packet
+	Timeout time.Duration
+	Mask    []Span
+	Needed  bool
+	Check   func(answer []byte) error
+	Facts   func(answer []byte) []string
+	Example []byte
+}
+
+type Show struct {
+	Color   string
+	Packets []Packet
+}
+
+type Zone struct {
+	Name       string
+	Shows      []Show
+	NoQuestion bool
+}
+
+type Forbidden struct {
+	Kind   device.ReportKind
+	Prefix []byte
+	Why    string
+}
+
+type Device struct {
+	Name            string
+	Vendor, Product uint16
+	Match           func(device.HIDCollection) bool
+	Programs        []Program
+	Reads           []Read
+	Start           []Packet
+	Zones           []Zone
+	Restore         []Packet
+	WayBack         string
+	Never           []Forbidden
+	Example         device.HIDCollection
+}
+
+type Use struct {
+	Feature, Output bool
+}
+
+type Handle interface {
+	SetFeature(report []byte) error
+	GetFeature(report []byte) error
+	Write(report []byte) error
+	Read(timeout time.Duration) ([]byte, error)
+	Flush() error
+	Close() error
+}
+
+func (d Device) is(c device.HIDCollection) bool {
+	return c.Vendor == d.Vendor && c.Product == d.Product
+}
+
+func (d Device) takes(c device.HIDCollection) bool {
+	return d.is(c) && (d.Match == nil || d.Match(c))
+}
+
+func (d Device) steps() int {
+	n := 0
+	for _, z := range d.Zones {
+		n += len(z.Shows)
+	}
+	return n
+}
+
+func (d Device) packets() []Packet {
+	var out []Packet
+	for _, r := range d.Reads {
+		if len(r.Ask.Bytes) > 0 {
+			out = append(out, r.Ask)
+		}
+	}
+	out = append(out, d.Start...)
+	for _, z := range d.Zones {
+		for _, s := range z.Shows {
+			out = append(out, s.Packets...)
+		}
+	}
+	return append(out, d.Restore...)
+}
+
+func (d Device) check() error {
+	if d.Name == "" || d.WayBack == "" {
+		return errors.New("lighttest: a device without a name or a way back")
+	}
+	for _, r := range d.Reads {
+		if len(r.Answer.Bytes) == 0 || r.Answer.Kind == device.OutputReport {
+			return fmt.Errorf("lighttest: read %q has no answer to look for", r.Name)
+		}
+		for _, m := range r.Mask {
+			if m.From < 0 || m.To <= m.From {
+				return fmt.Errorf("lighttest: read %q hides bytes %d to %d", r.Name, m.From, m.To)
+			}
+		}
+	}
+	for _, z := range d.Zones {
+		if z.Name == "" || len(z.Shows) == 0 {
+			return errors.New("lighttest: a zone without a name or colors")
+		}
+		for _, s := range z.Shows {
+			if len(s.Packets) == 0 {
+				return fmt.Errorf("lighttest: %s has nothing to send for %s", z.Name, s.Color)
+			}
+		}
+	}
+	for _, p := range d.packets() {
+		if len(p.Bytes) == 0 || p.Kind == device.InputReport {
+			return errors.New("lighttest: a packet that can't be sent")
+		}
+		for _, f := range d.Never {
+			if f.Kind == p.Kind && len(p.Bytes) >= len(f.Prefix) && slices.Equal(p.Bytes[:len(f.Prefix)], f.Prefix) {
+				return fmt.Errorf("lighttest: % x is on the list, but it's never sent: %s", p.Bytes, f.Why)
+			}
+		}
+	}
+	return nil
+}
