@@ -19,6 +19,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ### Fixed
 - Buttons: the name of a selected step no longer runs under its Up button. It
   continues on a second line where there is no room for it.
+- Changing the configuration folder: a folder with only the settings of a
+  device, such as the brightness of the DisplayPad, now counts as a folder
+  with Commander settings, so you can go back to it.
 
 ## [0.3.0-beta.1] - 2026-12-24
 

@@ -27,14 +27,24 @@ import (
 
 var mainSettingsFile = filepath.FromSlash(folder.DesktopFile)
 
+var fixedSettingsFiles = []string{
+	mainSettingsFile,
+	filepath.FromSlash(layout.KB7SettingsFile),
+	filepath.FromSlash(layout.PadSettingsFile),
+	filepath.FromSlash(layout.MotherboardSettingsFile),
+}
+
 func hasSettings(dir string) (bool, error) { return ownSettings(dir, fileSet{}) }
 
 func ownSettings(dir string, old fileSet) (bool, error) {
 	if _, err := os.Stat(dir); err != nil {
 		return false, err
 	}
-	if !old.has(mainSettingsFile) {
-		fi, err := os.Lstat(filepath.Join(dir, mainSettingsFile))
+	for _, rel := range fixedSettingsFiles {
+		if old.has(rel) {
+			continue
+		}
+		fi, err := os.Lstat(filepath.Join(dir, rel))
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return false, err
 		}
@@ -320,7 +330,9 @@ func (c *folderCopy) moveAside(items []folderItem) error {
 	for _, it := range items {
 		add(it.rel)
 	}
-	add(mainSettingsFile)
+	for _, rel := range fixedSettingsFiles {
+		add(rel)
+	}
 	add(folder.SettingsFile)
 	for _, rel := range slices.Sorted(maps.Values(c.old)) {
 		if folder.IsOldPath(rel) {

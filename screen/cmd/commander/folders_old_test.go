@@ -100,6 +100,11 @@ func TestHasSettings(t *testing.T) {
 		"a file named backup":         {map[string]string{"backup": "x"}, false},
 		"other backups":               {map[string]string{"backup/changed/games-sc-20261122-221530.toml": scGame}, false},
 		"a file named as the copy":    {map[string]string{"backup/changed/before-conversion": "x"}, false},
+		"only the KB7's settings":     {map[string]string{"devices/kb7/settings.toml": "x"}, true},
+		"only DisplayPad settings":    {map[string]string{"devices/displaypad/settings.toml": "x"}, true},
+		"only motherboard settings":   {map[string]string{"devices/motherboard/settings.toml": "x"}, true},
+		"a folder in their place":     {map[string]string{"devices/motherboard/settings.toml/x": "x"}, false},
+		"other files of a device":     {map[string]string{"devices/motherboard/notes.txt": "x"}, false},
 	} {
 		dir := t.TempDir()
 		writeTree(t, dir, tc.files)
@@ -278,6 +283,45 @@ func TestAConvertedFolderKeepsCountingAsSettings(t *testing.T) {
 		if got := readTree(t, to); !reflect.DeepEqual(got, converted) {
 			t.Errorf("%s: the folder holds %v, want %v", name, got, converted)
 		}
+	}
+}
+
+func TestAFolderWithOnlyADevicesSettingsAndBack(t *testing.T) {
+	for _, rel := range []string{"devices/kb7/settings.toml", "devices/displaypad/settings.toml", "devices/motherboard/settings.toml"} {
+		a, b := t.TempDir(), t.TempDir()
+		writeTree(t, a, map[string]string{rel: "a = 1\n"})
+		f := &changeFake{}
+		if _, err := f.change(a, false).prepare(b); err != nil {
+			t.Fatalf("%s: %v", rel, err)
+		}
+		writeTree(t, b, map[string]string{rel: "a = 2\n"})
+		if has, err := targetHasSettings(b, f.leftovers())(a); err != nil || !has {
+			t.Errorf("%s: targetHasSettings = %v, %v", rel, has, err)
+		}
+		if _, err := f.change(b, false).prepare(a); err != nil {
+			t.Errorf("%s: back to the first folder: %v", rel, err)
+		}
+		if got := readTree(t, a)[rel]; got != "a = 1\n" {
+			t.Errorf("%s: the first folder holds %q", rel, got)
+		}
+	}
+}
+
+func TestADevicesSettingsLeftByAnEarlierChange(t *testing.T) {
+	const rel = "devices/motherboard/settings.toml"
+	cur, to := t.TempDir(), t.TempDir()
+	writeTree(t, cur, currentForm)
+	f := &changeFake{}
+	leaveBehind(t, f, to, map[string]string{rel: "a = 1\n"})
+	if has, err := targetHasSettings(cur, f.leftovers())(to); err != nil || has {
+		t.Errorf("a leftover counts as settings: %v, %v", has, err)
+	}
+	if _, err := f.change(cur, false).prepare(to); err != nil {
+		t.Fatal(err)
+	}
+	got := readTree(t, to)
+	if _, still := got[rel]; still || got["leftovers-1/"+rel] != "a = 1\n" || got["profiles/elite.toml"] != eliteGame {
+		t.Errorf("the folder holds %v", got)
 	}
 }
 
