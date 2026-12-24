@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -59,6 +60,22 @@ func TestGHubNames(t *testing.T) {
 	got = match([]string{"lghub_updater.exe"}, GHub)
 	if got["lghub.exe"] || got["lghub_agent.exe"] {
 		t.Fatalf("G HUB closed: %v", got)
+	}
+}
+
+func TestRGBFusionNames(t *testing.T) {
+	if want := []string{"RGBFusion.exe", "SelLed.exe", "SelLedV2.exe"}; !slices.Equal(RGBFusion, want) {
+		t.Fatalf("RGBFusion = %q, want %q", RGBFusion, want)
+	}
+	for _, name := range RGBFusion {
+		if !match([]string{strings.ToLower(name)}, RGBFusion)[name] {
+			t.Errorf("%s runs and isn't seen", name)
+		}
+	}
+	for name, on := range match([]string{"RunLed.exe", "GvLedServices.exe"}, RGBFusion) {
+		if on {
+			t.Errorf("%s counts as running", name)
+		}
 	}
 }
 
