@@ -1,0 +1,75 @@
+name: Assign issues
+
+# Assigns the repository owner to new issues, so that people can see their
+# report has been picked up. It waits a few hours and runs during the day in
+# the Netherlands. The text of an issue is only compared, never executed: no
+# checkout, no actions from others, and issue numbers are all that leaves
+# the filter.
+#
+# Skipped: pull requests, issues by the owner or a bot, issues that somebody
+# was assigned to before, and device or write tests without a report file.
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only show which issues would be assigned
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: assign-issues
+  cancel-in-progress: false
+
+jobs:
+  assign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Assign the owner
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+          OPENED_SINCE: "2026-12-24T00:00:00Z"
+          MIN_AGE: "3 hours"
+        run: |
+          # GitHub's schedule is in UTC; this follows summer time too.
+          hour=$(TZ=Europe/Amsterdam date +%H)
+          if (( 10#$hour < 9 || 10#$hour >= 21 )); then
+            echo "Outside 09:00-21:00 in the Netherlands, nothing to do."
+            exit 0
+          fi
+
+          OPENED_BEFORE=$(date -u -d "-${MIN_AGE}" +%Y-%m-%dT%H:%M:%SZ)
+          export OPENED_BEFORE
+          numbers=$(gh api --paginate "repos/${REPO}/issues?state=open&assignee=none&per_page=100" --jq '
+            .[]
+            | select(.pull_request == null)
+            | select(.user.type == "User" and .user.login != env.OWNER)
+            | select(.created_at >= env.OPENED_SINCE and .created_at <= env.OPENED_BEFORE)
+            | select((.title | test("^(Device|Write) test:") | not)
+                or ((.body // "") | contains("https://github.com/user-attachments/files/")))
+            | .number')
+
+          for number in $numbers; do
+            earlier=$(gh api --paginate "repos/${REPO}/issues/${number}/events?per_page=100" \
+              --jq '.[] | select(.event == "assigned" or .event == "unassigned") | .event')
+            if [[ -n "$earlier" ]]; then
+              echo "#${number}: assigned before, skipped."
+            elif [[ "$DRY_RUN" == "true" ]]; then
+              echo "#${number}: would be assigned."
+            else
+              gh api --method POST "repos/${REPO}/issues/${number}/assignees" \
+                -f "assignees[]=${OWNER}" --silent
+              echo "#${number}: assigned."
+            fi
+          done
