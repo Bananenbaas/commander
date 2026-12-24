@@ -146,96 +146,122 @@ func commander(args []string) int {
 	}
 
 	c := &commanderRun{args: args, exe: exe, exeErr: exeErr, parsed: parsed, parseErr: parseErr, logErr: logErr, logf: logf}
-	if !c.parsed.restarted && c.switching() {
-		c.logf("not started: %v", errSwitching)
-		return 0
-	}
+	mayStart := func() (code int, ended bool) {
+		if !c.parsed.restarted && c.switching() {
+			c.logf("not started: %v", errSwitching)
+			return 0, true
+		}
 
-	err := c.parseErr
-	c.dir = c.parsed.dir
-	if errors.Is(err, errBadArgs) {
-		c.logf("unusable arguments: %q", c.args)
-		messageBox(tooManyArgsText, windows.MB_ICONINFORMATION)
-		return 1
+		err := c.parseErr
+		c.dir = c.parsed.dir
+		if errors.Is(err, errBadArgs) {
+			c.logf("unusable arguments: %q", c.args)
+			messageBox(tooManyArgsText, windows.MB_ICONINFORMATION)
+			return 1, true
+		}
+		if errors.Is(err, errNoFolder) {
+			c.logf("no usable configuration folder in the arguments %q or the settings", c.args)
+			messageBox(usageText, windows.MB_ICONINFORMATION)
+			return 1, true
+		}
+		if err != nil {
+			c.logf("cannot read the settings: %v", err)
+			messageBox(errorBoxText("Commander can't read its settings.", err), windows.MB_ICONWARNING)
+			return 1, true
+		}
+		return 0, false
 	}
-	if errors.Is(err, errNoFolder) {
-		c.logf("no usable configuration folder in the arguments %q or the settings", c.args)
-		messageBox(usageText, windows.MB_ICONINFORMATION)
-		return 1
-	}
-	if err != nil {
-		c.logf("cannot read the settings: %v", err)
-		messageBox(errorBoxText("Commander can't read its settings.", err), windows.MB_ICONWARNING)
-		return 1
+	if code, ended := mayStart(); ended {
+		return code
 	}
 	startLogSettings(c.logf)
 
 	c.prev = supervisor.State{Phase: supervisor.Starting, Run: run.Status{Profile: -1}}
-	board, err := pcinfo.Board()
-	if err != nil {
-		c.logf("motherboard: not offered: %v", err)
+	makeRegistry := func() (code int, ended bool) {
+		board, err := pcinfo.Board()
+		if err != nil {
+			c.logf("motherboard: not offered: %v", err)
+		}
+		c.reg, err = newRegistry(module.PC{Board: board}, c.logf)
+		if err != nil {
+			c.logf("not started: %v", err)
+			messageBox(errorBoxText("Commander can't start.", err), windows.MB_ICONWARNING)
+			return 1, true
+		}
+		return 0, false
 	}
-	c.reg, err = newRegistry(module.PC{Board: board}, c.logf)
-	if err != nil {
-		c.logf("not started: %v", err)
-		messageBox(errorBoxText("Commander can't start.", err), windows.MB_ICONWARNING)
-		return 1
+	if code, ended := makeRegistry(); ended {
+		return code
 	}
 	c.followLead()
-	opts := supervisor.Options{
-		Logf:    c.logf,
-		Version: version,
-		Plugin:  func(p, a string) error { return c.plugins.Action(p, a) },
-		Signals: func() map[string]bool { return c.plugins.Signals() },
-		Switch:  c.sw,
-		// With the KB7 switched off in Settings nothing is loaded for it
-		// and nothing opens it, from the start.
-		Off:    !kb7On(c.reg),
-		Naming: kb7Naming(c.reg),
-		// A reload Commander makes by itself, once a folder that could not
-		// be loaded loads again, has the other devices read it too, as
-		// Reload configuration in the tray does.
-		Reloaded: c.reg.ReloadAll,
-		OnState:  c.onState,
-	}
-	// After an update the old Commander may still be giving back the locks.
-	c.sup, err = startUnlessSwitching(c.parsed.restarted, c.switching, func() (*supervisor.Supervisor, error) {
-		return newWithRetry(context.Background(), func() (*supervisor.Supervisor, error) {
-			return supervisor.New(c.dir, opts)
-		}, lockWait, c.parsed.updatedFrom != "" || c.parsed.restarted)
-	})
-	if errors.Is(err, errSwitching) {
-		c.logf("not started: %v", err)
-		return 0
-	}
-	if err != nil {
-		c.logf("not started: %v", err)
-		if msg, ok := heldMessage(err); ok {
-			messageBox(msg, windows.MB_ICONINFORMATION)
-		} else {
-			messageBox(errorBoxText("Commander can't start.", err), windows.MB_ICONWARNING)
+	startSupervisor := func() (code int, ended bool) {
+		var err error
+		opts := supervisor.Options{
+			Logf:    c.logf,
+			Version: version,
+			Plugin:  func(p, a string) error { return c.plugins.Action(p, a) },
+			Signals: func() map[string]bool { return c.plugins.Signals() },
+			Switch:  c.sw,
+			// With the KB7 switched off in Settings nothing is loaded for it
+			// and nothing opens it, from the start.
+			Off:    !kb7On(c.reg),
+			Naming: kb7Naming(c.reg),
+			// A reload Commander makes by itself, once a folder that could not
+			// be loaded loads again, has the other devices read it too, as
+			// Reload configuration in the tray does.
+			Reloaded: c.reg.ReloadAll,
+			OnState:  c.onState,
 		}
-		return 1
+		// After an update the old Commander may still be giving back the locks.
+		c.sup, err = startUnlessSwitching(c.parsed.restarted, c.switching, func() (*supervisor.Supervisor, error) {
+			return newWithRetry(context.Background(), func() (*supervisor.Supervisor, error) {
+				return supervisor.New(c.dir, opts)
+			}, lockWait, c.parsed.updatedFrom != "" || c.parsed.restarted)
+		})
+		if errors.Is(err, errSwitching) {
+			c.logf("not started: %v", err)
+			return 0, true
+		}
+		if err != nil {
+			c.logf("not started: %v", err)
+			if msg, ok := heldMessage(err); ok {
+				messageBox(msg, windows.MB_ICONINFORMATION)
+			} else {
+				messageBox(errorBoxText("Commander can't start.", err), windows.MB_ICONWARNING)
+			}
+			return 1, true
+		}
+		c.dir = c.sup.Dir()
+		c.logf("configuration folder: %s", c.dir)
+		return 0, false
 	}
-	c.dir = c.sup.Dir()
-	c.logf("configuration folder: %s", c.dir)
+	if code, ended := startSupervisor(); ended {
+		return code
+	}
 	c.makePlugins()
 	c.recordStart()
 
-	// The tray has its own drawing of the helmet, without the tile; the
-	// window and the program file keep the tile.
-	c.normal, err = icon.TrayICO(icon.Sizes, icon.MarkNone)
-	if err == nil {
-		c.failed, err = icon.TrayICO(icon.Sizes, icon.MarkFailed)
+	drawIcons := func() (code int, ended bool) {
+		var err error
+		// The tray has its own drawing of the helmet, without the tile; the
+		// window and the program file keep the tile.
+		c.normal, err = icon.TrayICO(icon.Sizes, icon.MarkNone)
+		if err == nil {
+			c.failed, err = icon.TrayICO(icon.Sizes, icon.MarkFailed)
+		}
+		if err == nil {
+			c.lamp, err = icon.TrayICO(icon.Sizes, icon.MarkLamp)
+		}
+		if err != nil {
+			c.sup.Close()
+			c.logf("cannot draw the icon: %v", err)
+			messageBox(errorBoxText("Commander can't draw its icon.", err), windows.MB_ICONWARNING)
+			return 1, true
+		}
+		return 0, false
 	}
-	if err == nil {
-		c.lamp, err = icon.TrayICO(icon.Sizes, icon.MarkLamp)
-	}
-	if err != nil {
-		c.sup.Close()
-		c.logf("cannot draw the icon: %v", err)
-		messageBox(errorBoxText("Commander can't draw its icon.", err), windows.MB_ICONWARNING)
-		return 1
+	if code, ended := drawIcons(); ended {
+		return code
 	}
 
 	c.served = make(chan struct{})
@@ -257,31 +283,38 @@ func commander(args []string) int {
 	c.win = newWindowServer(c.svc, c.exe, c.logf)
 	isOpen := c.win.conn.connected
 	c.windowOpen.Store(&isOpen)
-	c.tr, err = tray.Run(c.ctx, tray.Options{
-		Icon:       c.normal,
-		FailedIcon: c.failed,
-		AlertIcon:  c.lamp,
-		Tip:        tipShown(c.prev, kb7Naming(c.reg)(), c.svc.KB7Listed(c.prev), ""),
-		Items:      menu(c.sup, func() (save, restore bool) { return kb7Items(c.kb7Shown()) }, func() module.DeviceName { return c.reg.DeviceName(kb7.ID) }, c.reg.ReloadAll, c.dir, c.exe, c.logf, c.win.ctl.open, updateItems(c.updCtx, c.upd, c.logf)),
-		OnClick:    c.win.ctl.open,
-		// A device that came may be one with a battery: read it.
-		OnDeviceChange: func() {
-			c.reader.Changed()
-			c.reg.DevicesChanged()
-			c.svc.DevicesChanged()
-		},
-		OnResume:     c.reg.Resumed,
-		OnEndSession: c.endSession,
-	})
-	if err != nil {
-		c.win.stop()
-		// The supervisor never served: closed first, so that the KB7's
-		// module does not wait for an answer to its switch.
-		c.sup.Close()
-		c.reg.Stop(module.StopWait)
-		c.logf("cannot show the tray icon: %v", err)
-		messageBox(errorBoxText("Commander can't show its icon in the system tray.", err), windows.MB_ICONWARNING)
-		return 1
+	showTray := func() (code int, ended bool) {
+		var err error
+		c.tr, err = tray.Run(c.ctx, tray.Options{
+			Icon:       c.normal,
+			FailedIcon: c.failed,
+			AlertIcon:  c.lamp,
+			Tip:        tipShown(c.prev, kb7Naming(c.reg)(), c.svc.KB7Listed(c.prev), ""),
+			Items:      menu(c.sup, func() (save, restore bool) { return kb7Items(c.kb7Shown()) }, func() module.DeviceName { return c.reg.DeviceName(kb7.ID) }, c.reg.ReloadAll, c.dir, c.exe, c.logf, c.win.ctl.open, updateItems(c.updCtx, c.upd, c.logf)),
+			OnClick:    c.win.ctl.open,
+			// A device that came may be one with a battery: read it.
+			OnDeviceChange: func() {
+				c.reader.Changed()
+				c.reg.DevicesChanged()
+				c.svc.DevicesChanged()
+			},
+			OnResume:     c.reg.Resumed,
+			OnEndSession: c.endSession,
+		})
+		if err != nil {
+			c.win.stop()
+			// The supervisor never served: closed first, so that the KB7's
+			// module does not wait for an answer to its switch.
+			c.sup.Close()
+			c.reg.Stop(module.StopWait)
+			c.logf("cannot show the tray icon: %v", err)
+			messageBox(errorBoxText("Commander can't show its icon in the system tray.", err), windows.MB_ICONWARNING)
+			return 1, true
+		}
+		return 0, false
+	}
+	if code, ended := showTray(); ended {
+		return code
 	}
 	close(c.trayUp)
 	c.trayIsUp()
