@@ -35,6 +35,7 @@ func gigabyteDevices(board string) []Device {
 
 func x570() Device {
 	d := gigabyteDevice(textX570, gigabyteX570)
+	d.WayBack = textX570Back
 	info := gigabyteInfo()
 	info.Needed, info.Check = true, gigabyte.CheckInfo
 	info.Facts = func(a []byte) []string { return gigabyteFacts(a, 2) }

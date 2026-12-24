@@ -145,7 +145,16 @@ func TestTheX570DoesWhatTheBoardTestDid(t *testing.T) {
 		" Step 9 of 16: PCI-E Accent goes red.\n",
 		" Step 13 of 16: LED_C1/LED_C2 goes red.\n",
 		" Step 16 of 16: LED_C1/LED_C2 goes off.\n",
-		"never sent the command that saves", "RGB Fusion", "power supply")
+		textX570Back)
+	if strings.Contains(b.report.String()+b.out.String(), "power supply") {
+		t.Error("tells to switch off the power supply, which makes this board forget its colors")
+	}
+}
+
+func TestThe5711StillNamesThePowerSupply(t *testing.T) {
+	if d := theDevice(t, 0x5711); d.WayBack != textGigabyteBack || !strings.Contains(d.WayBack, "switch off the power supply") {
+		t.Errorf("%q", d.WayBack)
+	}
 }
 
 func TestTheX570StopsAtAnotherAnswer(t *testing.T) {

@@ -218,6 +218,8 @@ const (
 	textGigabyteBack = "Your lights stay as they are now. The test never sent the command that saves colors on the motherboard.\n" +
 		"To get your old lighting back, open RGB Fusion and set it again. On newer motherboards, RGB Fusion is part of Gigabyte Control Center.\n" +
 		"If you don't have RGB Fusion, wait until the test is done. Then shut down the computer, switch off the power supply at the back for 10 seconds, and start the computer again. This may bring your old lighting back, but it isn't tested yet."
+	textX570Back = "The test never sent the command that saves colors on the motherboard.\n" +
+		"Your lights stay on the last test color, or stay off, until RGB Fusion or Commander sets them."
 	textInformation  = "information about the controller"
 	textMoreOrders   = "color order of strip connectors 3 to 6"
 	textController   = "Controller %s, version %s"
