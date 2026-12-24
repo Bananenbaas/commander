@@ -21,10 +21,10 @@ const (
 	gigabyteStart        = 50 * time.Millisecond
 )
 
-var gigabytePrograms = []Program{
-	{Name: "RGB Fusion", Prefixes: []string{"rgbfusion", "selled"}},
-	{Name: "Gigabyte Control Center", Exact: []string{"gcc", "gigabytecontrolcenter"}},
-}
+var (
+	gigabyteFusion = Program{Name: "RGB Fusion", Prefixes: []string{"rgbfusion", "selled"}}
+	gigabyteCenter = Program{Name: "Gigabyte Control Center", Exact: []string{"gcc", "gigabytecontrolcenter"}}
+)
 
 func gigabyteDevices(board string) []Device {
 	devs := []Device{it5711()}
@@ -37,6 +37,9 @@ func gigabyteDevices(board string) []Device {
 func x570() Device {
 	d := gigabyteDevice(textX570, gigabyteX570)
 	d.WayBack = textX570Back
+	fusion := gigabyteFusion
+	fusion.Hint = textFusion
+	d.Programs = []Program{fusion, gigabyteCenter, {Name: "Commander", Exact: []string{"commander"}, Prefixes: []string{"commander-windows"}}}
 	info := gigabyteInfo()
 	info.Needed, info.Check = true, gigabyte.CheckInfo
 	info.Facts = func(a []byte) []string { return gigabyteFacts(a, 2) }
@@ -94,7 +97,7 @@ func gigabyteDevice(name string, product uint16) Device {
 		Match: func(c device.HIDCollection) bool {
 			return c.UsagePage == gigabyte.UsagePage && c.Usage == gigabyte.Usage
 		},
-		Programs: gigabytePrograms,
+		Programs: []Program{gigabyteFusion, gigabyteCenter},
 		Start:    []Packet{{Kind: device.FeatureReport, Bytes: []byte{gigabyte.ReportID, 0x32}, Wait: gigabyteStart}},
 		WayBack:  textGigabyteBack,
 		Never:    gigabyteNever(),

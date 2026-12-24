@@ -375,3 +375,40 @@ func TestGigabyteProgramsBlock(t *testing.T) {
 		}
 	}
 }
+
+func TestCommanderBlocksOnlyTheX570(t *testing.T) {
+	for file, want := range map[string]string{
+		"commander.exe": "Commander", "Commander.exe": "Commander", "commander-windows-amd64.exe": "Commander", "commander-windows-amd64 (1).exe": "Commander",
+		"commander-devicetest.exe": "", "commander-Setup-0.3.0.exe": "", "kb7screen.exe": "",
+	} {
+		if got := strings.Join(programsIn([]string{file}, theDevice(t, 0x8297).Programs, generalPrograms), ","); got != want {
+			t.Errorf("X570, %s: %q, want %q", file, got, want)
+		}
+		if got := programsIn([]string{file}, theDevice(t, 0x5711).Programs, generalPrograms); len(got) > 0 {
+			t.Errorf("5711, %s: %q", file, got)
+		}
+	}
+}
+
+func TestTheX570WaitsForCommanderAndRGBFusion(t *testing.T) {
+	b := gigabyteBench(t, 0x8297)
+	b.running = []string{"commander.exe"}
+	b.press("1", "", "stop", "n", "")
+	b.run()
+	wants(t, "screen", b.out.String(), "Running now: Commander. Close it, also in the system tray, and press Enter.\nTo skip ")
+	if n := len(b.sent()); n != 0 {
+		t.Errorf("%d packets sent next to Commander", n)
+	}
+
+	b = gigabyteBench(t, 0x8297)
+	b.running = []string{"RGBFusion.exe", "commander.exe"}
+	b.press("1", "", "stop", "n", "")
+	b.run()
+	wants(t, "screen", b.out.String(), "Running now: Commander. Close it, also in the system tray, and press Enter.\n"+textFusion+"\nTo skip ")
+
+	b = gigabyteBench(t, 0x5711)
+	b.running = []string{"RGBFusion.exe"}
+	b.press("1", "", "stop", "n", "")
+	b.run()
+	wants(t, "screen", b.out.String(), "Running now: RGB Fusion. Close it, also in the system tray, and press Enter.\nTo skip ")
+}
