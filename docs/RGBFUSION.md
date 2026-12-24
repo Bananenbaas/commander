@@ -97,8 +97,9 @@ chosen. Percent goes to the byte in a straight line, rounded: 100 is `5a`, 1 is
 | Breathing | sent with `2d` (50 percent) on 2026-12-24. It didn't look the same as a color half as bright with byte 12 at `5a`, so Commander uses the byte for every effect, and none is dimmed by a darker color |
 | One color | not seen yet with any other value than `5a`. It uses the same byte; to be looked at in a test build |
 
-Not seen either: different effects on different zones under one `CC 28`. That
-was sent once, too short to judge. The speeds and the brightness on the I/O
+Different effects on different zones under one `CC 28` work: One color on the
+digital headers, Breathing on the I/O cover and Color cycle on the PCIe slots,
+seen on 2026-12-24. The speeds and the brightness on the I/O
 cover, the PCIe slots and the headers LED_C1 and LED_C2 weren't looked at.
 
 ## What we saw

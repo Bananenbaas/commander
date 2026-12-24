@@ -70,14 +70,14 @@ DisplayPad, and close Fusion for good.
 |---|---|
 | USB `048d:8297`, answers `IT8297BX-GBX` to `CC 60` (GET, from byte 12) | measured, captures 64 and 65 |
 | Feature report `CC`, 64 bytes, vendor collection | measured |
-| `CC 20`..`CC 27`: one zone each; byte 2 zone bit, byte 11 effect (`01` static), byte 12 brightness (`5a` seen), bytes 14..16 blue, green, red | measured for static; layout as OpenRGB's `PktEffect` |
+| `CC 20`..`CC 27`: one zone each; byte 2 zone bit, byte 11 effect (`01` static), byte 12 brightness, bytes 14..16 blue, green, red | measured, see `docs/RGBFUSION.md`; layout as OpenRGB's `PktEffect` |
 | Fusion clears `CC 20`..`CC 27` to zero, then writes, then `CC 28 ff` | observed |
 | `CC 28 ff` applies | measured; OpenRGB: fast apply |
 | Static colors stay after Fusion closes; Fusion sends nothing on close | seen (65) |
 | `CC 32 nn` built-in effect of a digital header on or off | observed; meaning from OpenRGB |
 | `CC 34` LEDs per digital header | observed at Fusion's start; meaning from OpenRGB |
 | `CC 58`, `CC 59` per-LED colors, 19 LEDs a report; about 7700 during a rainbow | observed; meaning from OpenRGB |
-| Effect ids other than `01`, their speed and timing fields | OpenRGB only (GPL-2.0-or-later controller source); to be copied into `docs/RGBFUSION.md` as "taken from OpenRGB" before use |
+| Effect ids `02` (Breathing) and `04` (Color cycle), five timings each | measured on 2026-12-24, see `docs/RGBFUSION.md`; the other ids OpenRGB only |
 | `CC 5E` save to flash | OpenRGB only, not seen |
 
 Measured since, on 2026-12-24: which register is which zone, Off as static
