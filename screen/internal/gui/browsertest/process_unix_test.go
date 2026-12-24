@@ -55,6 +55,9 @@ func (p *process) members() ([]int, error) {
 	}
 	return out, nil
 }
+
+func (p *process) sockets() ([]socket, error) { return nil, nil }
+
 func statOf(pid int) []string {
 	data, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "stat"))
 	if err != nil {

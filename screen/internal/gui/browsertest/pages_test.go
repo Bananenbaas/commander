@@ -5,7 +5,6 @@ package browsertest
 import (
 	"fmt"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 )
@@ -56,6 +55,26 @@ func TestEveryPageAndTab(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestPageWithOnlyItsTitleShowsNothing(t *testing.T) {
+	p := openPage(t, screen{width: 1440, height: 900, theme: "dark"})
+	for _, at := range window {
+		p.run(at.page, func(t *testing.T) {
+			p.click(`#nav [data-key="nav:` + at.page + `"]`)
+			p.forward(time.Second)
+			if p.shown().Text == "" {
+				t.Fatal("nothing shows below the title")
+			}
+			p.js(`Array.from(document.getElementById("main").children).forEach(function (n) {
+				if (!n.matches("h1, .phead")) { n.style.display = "none"; }
+			})`, nil)
+			if got := p.shown().Text; got != "" {
+				t.Errorf("with only its title the page counts as showing %q", got)
+			}
+			p.js(`Array.from(document.getElementById("main").children).forEach(function (n) { n.style.display = ""; })`, nil)
+		})
 	}
 }
 
@@ -113,8 +132,8 @@ type shown struct {
 
 func (s shown) check(t *testing.T) {
 	t.Helper()
-	if strings.TrimSpace(s.Text) == "" {
-		t.Error("nothing shows")
+	if s.Text == "" {
+		t.Error("nothing shows below the title")
 	}
 	if len(s.Errors) > 0 {
 		t.Errorf("errors show while nothing is wrong: %q", s.Errors)
@@ -135,13 +154,14 @@ func (p *page) shown() shown {
 		var current = document.querySelector('#nav [aria-current="page"]');
 		var open = document.querySelector("dialog[open]");
 		var panel = main.querySelector('[role="tabpanel"]');
+		var content = panel ? [panel] : tabs.length ? [] : Array.from(main.children).filter(function (n) { return !n.matches("h1, .phead, .savebar"); });
 		return {
 			theme: document.documentElement.dataset.theme,
 			width: window.innerWidth,
 			page: current ? current.dataset.key : "",
 			tabs: tabs.map(name),
 			tab: tabs.filter(function (n) { return n.getAttribute("aria-selected") === "true"; }).map(name).join(" "),
-			text: (panel || main).innerText,
+			text: content.filter(seen).map(function (n) { return n.innerText; }).join("\n").trim(),
 			errors: Array.from(main.querySelectorAll(".error")).filter(seen).map(function (n) { return n.innerText; }).filter(Boolean),
 			dialog: open ? open.innerText : ""
 		};

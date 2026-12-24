@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"unsafe"
 
@@ -27,9 +28,10 @@ func browserPath() (string, error) {
 }
 
 type process struct {
-	cmd  *exec.Cmd
-	job  windows.Handle
-	list jobList
+	cmd     *exec.Cmd
+	job     windows.Handle
+	listing sync.Mutex
+	list    jobList
 }
 
 type jobList struct {
@@ -120,6 +122,8 @@ func (p *process) stop() {
 }
 
 func (p *process) members() ([]int, error) {
+	p.listing.Lock()
+	defer p.listing.Unlock()
 	if err := windows.QueryInformationJobObject(p.job, windows.JobObjectBasicProcessIdList, uintptr(unsafe.Pointer(&p.list)), uint32(unsafe.Sizeof(p.list)), nil); err != nil {
 		return nil, fmt.Errorf("listing the browser's processes: %w", err)
 	}
@@ -129,6 +133,7 @@ func (p *process) members() ([]int, error) {
 	}
 	return out, nil
 }
+
 func alive(pid int) bool {
 	h, err := windows.OpenProcess(windows.SYNCHRONIZE, false, uint32(pid))
 	if err != nil {

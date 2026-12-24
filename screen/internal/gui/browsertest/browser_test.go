@@ -23,6 +23,7 @@ var browserFlags = []string{
 	"--disable-component-update",
 	"--disable-default-apps",
 	"--disable-extensions",
+	"--disable-features=MediaRouter",
 	"--disable-sync",
 	"--disable-breakpad",
 	"--disable-background-timer-throttling",
@@ -37,6 +38,8 @@ var browserFlags = []string{
 type browser struct {
 	*pipe
 	process *process
+	network *watch
+	strayed error
 	folder  string
 	ends    []*os.File
 	once    sync.Once
@@ -78,6 +81,7 @@ func (b *browser) start(exe string) error {
 	if b.process, err = startProcess(exe, args, theirIn, theirOut, log); err != nil {
 		return err
 	}
+	b.network = watchNetwork(b.process)
 	theirIn.Close()
 	theirOut.Close()
 	b.pipe = newPipe(ourOut, ourIn)
@@ -96,6 +100,9 @@ func (b *browser) said() string {
 
 func (b *browser) stop() {
 	b.once.Do(func() {
+		if b.network != nil {
+			b.strayed = b.network.end()
+		}
 		if b.process != nil {
 			b.process.stop()
 		}
@@ -144,6 +151,14 @@ func TestMain(m *testing.M) {
 				shared.browser.stop()
 			}
 		}()
-		return m.Run()
+		code := m.Run()
+		if shared.browser != nil {
+			shared.browser.stop()
+			if err := shared.browser.strayed; err != nil {
+				fmt.Println("FAIL:", err)
+				return max(code, 1)
+			}
+		}
+		return code
 	}())
 }
