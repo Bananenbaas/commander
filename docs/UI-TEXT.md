@@ -133,6 +133,10 @@ after the lead is one of these, with the device's name (2026-12-13):
   board isn't responding."
 - more than one connected: "More than one KB7 is connected. Unplug all but
   one." ("KB7" is the kind of device here, also when it was renamed.)
+- firmware Commander doesn't support, once the notice about it shows (2026-12-24):
+  "Could not save. Commander doesn't support the KB7's firmware yet." The
+  G703's page shows only the notice then, as it shows only "not connected" for
+  a G703 that isn't there.
 
 The raw error goes to the log. Under a failed save, the advice "Close the
 menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it
@@ -302,6 +306,9 @@ muted, from this fixed list and no other, for every device:
   on factory settings, or not in use by Commander), **starting**,
   **stopped**.
 
+**Not in use** also stands beside a triangle, for a device whose firmware
+Commander doesn't support (2026-12-24).
+
 A green dot has no word. The word is picked with the mark from the same
 fields, never from the popover's words; the popover stays as it is. The
 name keeps its room: the word takes what the name leaves and is cut with
@@ -423,6 +430,27 @@ small square icon buttons to the right of the text, or one sentence: "The KB7 no
 Other software changed it, or it was reset." with "Restore Commander
 settings" and "Keep it as it is".
 
+A device whose firmware Commander doesn't support (2026-12-24) has these
+sentences on its page, in the sidebar's popover and, for the KB7, in the one
+notification per start of Commander, from `module.RefusalLines`:
+
+- "The KB7 is connected, but Commander doesn't support its firmware (version
+  1.42) yet.", or without a version, for every device whose version was never
+  measured: "The DisplayPad is connected, but Commander doesn't support its
+  firmware yet."
+- "Check for a Commander update."
+- "If there's no update, select Help to report the problem."
+
+The status is "KB7 not in use by Commander", the first line of the popover for
+every device ("DisplayPad not in use by Commander"). The page's notice takes
+the place of "not connected". What would go to the device once it is connected
+or responds again doesn't go there, so that sentence is left out: after a save
+"Saved." alone, and on the KB7's page "Not sent to the KB7 yet." alone.
+
+When a part is missing of a KB7 with firmware that is known to work, the
+firmware is not blamed: "KB7 not responding", "The KB7 isn't responding." and
+"Unplug the KB7 and plug it back in."
+
 ### Explaining things (2026-12-08)
 
 Three forms, each with one job. A thing gets one of them, never two.
@@ -486,7 +514,8 @@ device's name in them:
 
 A device whose changes stay in Commander while it isn't connected says so
 after a save, in one sentence for every device (`savedLater` in
-`web/app.js`): "Saved. It goes to the DisplayPad when it is connected."
+`web/app.js`): "Saved. It goes to the DisplayPad when it is connected." While the device is
+connected but Commander can't use it, "Saved." stands alone.
 
 While the maker's program has the device, its page says so in two sentences,
 the same for every device, and the sidebar's popover has the same two: "Base

@@ -73,40 +73,21 @@ type hidpCaps struct {
 // Open finds the KB7 and opens its stream, feature, notification and touch
 // collections.
 func Open() (Device, error) {
-	// A missing function would make LazyProc.Call panic.
-	for _, p := range []*windows.LazyProc{
-		procHidDGetHidGuid, procHidDGetAttributes, procHidDGetPreparsedData, procHidDFreePreparsedData,
-		procHidPGetCaps, procHidDSetFeature, procHidDGetFeature,
-		procSetupDiGetClassDevsW, procSetupDiEnumDeviceInterfaces, procSetupDiGetDeviceInterfaceDetailW, procSetupDiDestroyDeviceInfoList,
-	} {
-		if err := p.Find(); err != nil {
-			return nil, fmt.Errorf("device: %w", err)
-		}
+	if err := find(procHidDSetFeature, procHidDGetFeature); err != nil {
+		return nil, err
 	}
-	paths, err := hidPaths()
-	if err != nil {
-		return nil, fmt.Errorf("device: list HID devices: %w", err)
-	}
-	var found []string
-	var cs []collection
-	for _, p := range paths {
-		if c, ok := describe(p); ok {
-			found = append(found, p)
-			cs = append(cs, c)
-		}
-	}
-	idx, err := pickCollections(cs)
+	cs, idx, err := kb7Layout.look()
 	if err != nil {
 		return nil, err
 	}
 	var hs [numRoles]windows.Handle
 	for r, i := range idx {
-		h, err := openRW(found[i])
+		h, err := openRW(cs[i].Path)
 		if err != nil {
 			for _, o := range hs[:r] {
 				windows.CloseHandle(o)
 			}
-			return nil, fmt.Errorf("device: open %s collection: %w", roleNames[r], err)
+			return nil, fmt.Errorf("device: open %s collection: %w", kb7Layout.Parts[r].Name, err)
 		}
 		hs[r] = h
 	}
@@ -154,52 +135,6 @@ func hidPaths() ([]string, error) {
 		}
 		paths = append(paths, windows.UTF16PtrToString((*uint16)(unsafe.Pointer(&buf[1]))))
 	}
-}
-
-// describe reports whether path is a collection of a KB7, and how it is
-// laid out.
-func describe(path string) (collection, bool) {
-	return describeID(path, VendorID, ProductID)
-}
-
-// describeID is describe for any vendor and product. It opens the path
-// without read or write access, which is enough for HidD_GetAttributes and
-// HidP_GetCaps and leaves every collection unread, the keyboard ones
-// included.
-func describeID(path string, vendor, product uint16) (collection, bool) {
-	p, err := windows.UTF16PtrFromString(path)
-	if err != nil {
-		return collection{}, false
-	}
-	h, err := windows.CreateFile(p, 0, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE, nil, windows.OPEN_EXISTING, windows.FILE_FLAG_OVERLAPPED, 0)
-	if err != nil {
-		return collection{}, false
-	}
-	defer windows.CloseHandle(h)
-
-	attrs := hiddAttributes{size: uint32(unsafe.Sizeof(hiddAttributes{}))}
-	r, _, _ := procHidDGetAttributes.Call(uintptr(h), uintptr(unsafe.Pointer(&attrs)))
-	if byte(r) == 0 || attrs.vendorID != vendor || attrs.productID != product {
-		return collection{}, false
-	}
-	var pp uintptr
-	r, _, _ = procHidDGetPreparsedData.Call(uintptr(h), uintptr(unsafe.Pointer(&pp)))
-	if byte(r) == 0 {
-		return collection{}, false
-	}
-	defer procHidDFreePreparsedData.Call(pp)
-	var caps hidpCaps
-	r, _, _ = procHidPGetCaps.Call(pp, uintptr(unsafe.Pointer(&caps)))
-	if uint32(r) != hidpStatusSuccess {
-		return collection{}, false
-	}
-	return collection{
-		UsagePage:  caps.usagePage,
-		Usage:      caps.usage,
-		InputLen:   int(caps.inputLen),
-		OutputLen:  int(caps.outputLen),
-		FeatureLen: int(caps.featureLen),
-	}, true
 }
 
 // openRW opens a collection for reading and writing with overlapped I/O.

@@ -34,44 +34,20 @@ type Reports struct {
 	wg      sync.WaitGroup // readers
 }
 
-// OpenReports finds the device with these ids and opens its HID++ long and
-// (when it has one) short collection. ErrNoReports when it is not there.
-func OpenReports(vendor, product uint16) (*Reports, error) {
-	// A missing function would make LazyProc.Call panic.
-	for _, p := range []*windows.LazyProc{
-		procHidDGetHidGuid, procHidDGetAttributes, procHidDGetPreparsedData, procHidDFreePreparsedData, procHidPGetCaps,
-		procSetupDiGetClassDevsW, procSetupDiEnumDeviceInterfaces, procSetupDiGetDeviceInterfaceDetailW, procSetupDiDestroyDeviceInfoList,
-	} {
-		if err := p.Find(); err != nil {
-			return nil, fmt.Errorf("device: %w", err)
-		}
-	}
-	paths, err := hidPaths()
-	if err != nil {
-		return nil, fmt.Errorf("device: list HID devices: %w", err)
-	}
-	var found []string
-	var cs []collection
-	for _, p := range paths {
-		if !matchesID(p, vendor, product) {
-			continue
-		}
-		if c, ok := describeID(p, vendor, product); ok {
-			found = append(found, p)
-			cs = append(cs, c)
-		}
-	}
-	li, si, err := pickReports(cs)
+// OpenReports finds the device of l, made by HIDPP, and opens its HID++ long
+// and (when it has one) short collection. ErrNoReports when it is not there.
+func OpenReports(l *Layout) (*Reports, error) {
+	cs, idx, err := l.look()
 	if err != nil {
 		return nil, err
 	}
-	long, err := openRW(found[li])
+	long, err := openRW(cs[idx[0]].Path)
 	if err != nil {
 		return nil, fmt.Errorf("device: open HID++ long collection: %w", err)
 	}
 	short := windows.InvalidHandle
-	if si >= 0 {
-		if short, err = openRW(found[si]); err != nil {
+	if si := idx[1]; si >= 0 {
+		if short, err = openRW(cs[si].Path); err != nil {
 			windows.CloseHandle(long)
 			return nil, fmt.Errorf("device: open HID++ short collection: %w", err)
 		}

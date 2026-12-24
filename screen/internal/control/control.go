@@ -20,6 +20,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/battery"
 	"github.com/Bananenbaas/commander/screen/internal/bridge"
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
+	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/gigabyte"
@@ -40,6 +41,10 @@ import (
 // KB7 named as n: "KB7 not responding", "My board not responding".
 func replugText(n module.DeviceName) string {
 	return n.Bare() + " not responding"
+}
+
+func notInUseText(n module.DeviceName) string {
+	return n.Bare() + " not in use by Commander"
 }
 
 // eventBuffer is the number of events that wait for the window.
@@ -237,6 +242,8 @@ type Service struct {
 	mouseConnected bool
 	mouseSeen      bool
 	mouseChecking  bool
+	mouseRefusal   device.Refusal
+	mouseAgain     *time.Timer
 
 	// serviceMu lets one service switch run at a time.
 	serviceMu sync.Mutex
@@ -363,6 +370,9 @@ func (s *Service) Close() {
 	s.mu.Lock()
 	if !s.closed {
 		s.closed = true
+		if s.mouseAgain != nil {
+			s.mouseAgain.Stop()
+		}
 		close(s.done)
 	}
 	s.mu.Unlock()
@@ -443,7 +453,7 @@ func (s *Service) SetState(st supervisor.State) {
 		return
 	}
 	s.st = st
-	if kb7Reached(st) {
+	if kb7Reached(st) || kb7Refused(st) {
 		s.kb7Seen = true
 	}
 	switch {
@@ -620,8 +630,10 @@ func StatusTextFor(st supervisor.State, n module.DeviceName) string {
 			return n.Bare() + " not connected"
 		case st.Run.Waiting == "Swarm II":
 			return "Waiting for Swarm II to close"
-		case st.Run.Waiting == run.WaitReplug:
+		case st.Run.Waiting == run.WaitReplug, st.Run.Waiting == run.WaitIncomplete:
 			return replugText(n)
+		case st.Run.Waiting == run.WaitFirmware:
+			return notInUseText(n)
 		case st.Run.Waiting != "":
 			return "Waiting for " + st.Run.Waiting
 		case st.Run.Name != "":
@@ -650,7 +662,7 @@ func StatusTextFor(st supervisor.State, n module.DeviceName) string {
 		// it, or what a factory reset left.
 		switch st.RestKind {
 		case defaults.RestAsIs:
-			return n.Bare() + " not in use by Commander"
+			return notInUseText(n)
 		case defaults.RestFactory:
 			return n.Bare() + " on factory settings"
 		}
@@ -680,14 +692,16 @@ type keyboardInfo struct {
 	ChangedBy string `json:"changedBy"`
 	// Owed: a save did not reach the KB7, and Commander writes it once the
 	// KB7 answers (supervisor.State.Owed); never at rest. Left out while
-	// false, as are the four after it while empty.
+	// false, as are the five after it while empty.
 	Owed bool `json:"owed,omitempty"`
 	// SaveError is why the last save to the KB7 failed, as one line without
-	// a lead, NoAnswer that it failed because the KB7 did not answer, and
-	// NotConnected that no KB7 was connected, or more than one.
+	// a lead, NoAnswer that it failed because the KB7 did not answer,
+	// NotConnected that no KB7 was connected, or more than one, and
+	// Unsupported that Commander doesn't support its firmware.
 	SaveError    string `json:"saveError,omitempty"`
 	NoAnswer     bool   `json:"noAnswer,omitempty"`
 	NotConnected bool   `json:"notConnected,omitempty"`
+	Unsupported  bool   `json:"unsupported,omitempty"`
 	// SaveFails counts the saves asked for that failed since Commander
 	// started: the window's work dialog shows each new one.
 	SaveFails int `json:"saveFails,omitempty"`
@@ -772,7 +786,9 @@ type deviceInfo struct {
 	// Held: another program has the device and Commander cannot use it
 	// (Base Camp, for the DisplayPad). The window marks its row with the
 	// warning triangle and the words its page gives for it.
-	Held bool `json:"held,omitempty"`
+	Held       bool     `json:"held,omitempty"`
+	Refused    []string `json:"refused,omitempty"`
+	Unanswered bool     `json:"unanswered,omitempty"`
 }
 
 // moduleInfo is a device module built in, for Settings and the device's
@@ -907,13 +923,17 @@ func (s *Service) state(st supervisor.State) stateInfo {
 		out.Keyboard.Saved, out.Keyboard.SavedCount = s.savedLine(name)
 		if !st.Rest {
 			// At rest nothing goes to the keyboard, and nothing is owed.
-			out.Keyboard.Owed, out.Keyboard.SaveError, out.Keyboard.NoAnswer, out.Keyboard.NotConnected = st.Owed, st.SaveErr, st.NoAnswer, st.NotConnected
+			out.Keyboard.Owed, out.Keyboard.SaveError, out.Keyboard.NoAnswer, out.Keyboard.NotConnected, out.Keyboard.Unsupported = st.Owed, st.SaveErr, st.NoAnswer, st.NotConnected, st.Unsupported
 		}
 		out.ErrorFrom = s.errorFrom(st)
 		if out.Keyboard.Connected {
 			out.Keyboard.ScreenOff, out.Keyboard.ScreenFailed = st.Run.ScreenOff, st.Run.ScreenFailed
 		}
-		out.Devices = append(out.Devices, deviceInfo{ID: deviceKB7, Name: name.Name, Renamed: name.Given, Known: true, Connected: out.Keyboard.Connected})
+		entry := deviceInfo{ID: deviceKB7, Name: name.Name, Renamed: name.Given, Known: true, Connected: out.Keyboard.Connected}
+		if kb7Refused(st) {
+			entry.refuse(name, st.Run.Refusal)
+		}
+		out.Devices = append(out.Devices, entry)
 		if text := ProgressTextFor(st.Progress, name); text != "" && st.Phase == supervisor.Applying {
 			out.Progress = &progressInfo{Stage: st.Progress.Stage, Done: st.Progress.Done, Total: st.Progress.Total, Text: text}
 		}
@@ -1199,7 +1219,7 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		st := s.st
 		s.mu.Unlock()
 		// The window asks for the state when it opens: the sidebar learns
-		// from one ping whether the mouse is there.
+		// from a check whether the mouse is there.
 		s.checkMouse()
 		if s.d.Plugins != nil {
 			s.d.Plugins.Refresh() // a plugin folder added since

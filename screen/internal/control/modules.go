@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
+	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/gigabyte"
@@ -209,7 +210,7 @@ func (s *Service) setDevice(args json.RawMessage) (any, error) {
 			// Switched on again, the G703 is not connected until a check
 			// finds it.
 			s.mu.Lock()
-			s.mouseConnected = false
+			s.mouseConnected, s.mouseRefusal = false, device.Refusal{}
 			s.mu.Unlock()
 		}
 	}
@@ -272,8 +273,8 @@ func (s *Service) queueState() {
 }
 
 // SetModuleState takes what a device module reports for the window: the
-// DisplayPad's displaypad.Status and the motherboard's gigabyte.Status.
-// Anything else is ignored.
+// DisplayPad's displaypad.Status, the motherboard's gigabyte.Status and the
+// G703's mouse.Verdict. Anything else is ignored.
 func (s *Service) SetModuleState(id module.ID, state any) {
 	switch st := state.(type) {
 	case displaypad.Status:
@@ -283,6 +284,10 @@ func (s *Service) SetModuleState(id module.ID, state any) {
 	case gigabyte.Status:
 		if id == deviceBoard {
 			s.SetBoard(st)
+		}
+	case mouse.Verdict:
+		if id == mouse.ID {
+			s.checkMouseAgain()
 		}
 	}
 }

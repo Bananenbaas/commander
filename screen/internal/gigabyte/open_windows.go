@@ -8,10 +8,10 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/device"
 )
 
-func Present() (bool, error) { return present(device.ListHID) }
+func Present() (bool, error) { return present(Layout.List) }
 
 func Open() (Device, error) {
-	cs, err := device.ListHID()
+	cs, err := Layout.List()
 	if err != nil {
 		return nil, fmt.Errorf("gigabyte: %w", err)
 	}

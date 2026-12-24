@@ -10,27 +10,14 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/device"
 )
 
-// The DisplayPad's collections (docs/DISPLAYPAD.md, "Interfaces"):
-// commands and key reports on interface 3, image data on interface 1.
-var (
-	commandUsage = device.Usage{Page: 0xff00, ID: 1}
-	dataUsage    = device.Usage{Page: 0xff01, ID: 2}
-)
-
 // Open opens the DisplayPad's command and data collections with overlapped
 // I/O, so a write never waits for the read kept outstanding. It sends
-// nothing. ErrNotFound when no DisplayPad is connected.
+// nothing. ErrNotFound when no DisplayPad is connected, or when one lists
+// other collections (a device.LayoutError).
 func Open() (Transport, error) {
-	p, err := device.OpenPair(Vendor, Product, commandUsage, dataUsage)
-	if errors.Is(err, device.ErrNoReports) {
-		return nil, ErrNotFound
-	}
+	p, err := device.OpenPair(padLayout)
 	if err != nil {
 		return nil, fmt.Errorf("displaypad: %w", err)
-	}
-	if p.CommandLen() != CommandLen+1 || p.DataLen() != DataLen+1 || p.InputLen() != CommandLen+1 {
-		p.Close()
-		return nil, fmt.Errorf("displaypad: reports of %d, %d and %d bytes, not as measured", p.InputLen(), p.CommandLen(), p.DataLen())
 	}
 	return pair{p}, nil
 }

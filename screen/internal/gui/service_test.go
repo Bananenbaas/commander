@@ -271,7 +271,7 @@ func TestServiceNoticeForm(t *testing.T) {
 	}
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
 	for _, want := range []string{
-		".mpwork > .mpservice,\n.dpage > .tabpanel > .mpservice,\n.section > .mpservice,\n.main > .mpproblem {\n  display: flex;\n  flex-wrap: nowrap;\n  align-items: flex-start;",
+		".mpwork > .mpservice,\n.dpage > .tabpanel > .mpservice,\n.section > .mpservice,\n.mpproblem {\n  display: flex;\n  flex-wrap: nowrap;\n  align-items: flex-start;",
 		".mpservice > .pline { flex: 1 1 0; min-width: 0; margin: 0; padding-top: calc((30px - 1lh) / 2); }",
 		".mpservicesent { display: inline-block; width: max-content; max-width: 100%; }",
 		".mpservice > .row { flex: 0 0 auto; margin: 0; flex-wrap: nowrap; }",

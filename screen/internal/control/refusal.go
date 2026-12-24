@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package control
+
+import (
+	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/device"
+	"github.com/Bananenbaas/commander/screen/internal/module"
+	"github.com/Bananenbaas/commander/screen/internal/mouse"
+	"github.com/Bananenbaas/commander/screen/internal/panics"
+	"github.com/Bananenbaas/commander/screen/internal/supervisor"
+)
+
+func kb7Refused(st supervisor.State) bool {
+	return st.Phase == supervisor.Running && st.Run.Refusal.Kind != device.NotRefused
+}
+
+func (e *deviceInfo) refuse(n module.DeviceName, r device.Refusal) {
+	if r.Kind == device.NotRefused {
+		return
+	}
+	e.Known, e.Refused, e.Unanswered = true, module.RefusalLines(n, r), r.Kind == device.Incomplete
+	if e.Status != "" {
+		e.Status = "not in use"
+		if e.Unanswered {
+			e.Status = "not responding"
+		}
+	}
+}
+
+func refusedCode(mo *mouse.Owner, code string) string {
+	if code == "notFound" && mo.Refusal().Kind == device.Firmware {
+		return "firmware"
+	}
+	return code
+}
+
+var mouseAgainEvery = 2 * time.Second
+
+func (s *Service) checkMouseAgain() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || s.mouseAgain != nil {
+		return
+	}
+	s.mouseAgain = time.AfterFunc(mouseAgainEvery, func() {
+		defer panics.Log()
+		s.mu.Lock()
+		s.mouseAgain = nil
+		s.mu.Unlock()
+		s.checkMouse()
+	})
+}
+
+func (s *Service) DevicesChanged() {
+	s.mu.Lock()
+	refused := s.mouseRefusal.Kind != device.NotRefused
+	s.mu.Unlock()
+	if refused {
+		s.checkMouse()
+		s.checkMouseAgain()
+	}
+}

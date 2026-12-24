@@ -59,7 +59,7 @@ func newBench(t *testing.T, looks ...ZoneLook) *bench {
 			b.devices = append(b.devices, f)
 			return f, nil
 		},
-		Present: func() (bool, error) { b.lists++; return !b.absent, b.listErr },
+		Present: func() (bool, error) { b.lists++; return !b.absent && b.listErr == nil, b.listErr },
 		Load:    func() ([]ZoneLook, error) { return b.looks, b.loadErr },
 		Running: func(names []string) (map[string]bool, error) {
 			b.lookCount++

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/gigabyte"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
@@ -59,7 +60,7 @@ func (s *Service) boardOwner() (*gigabyte.Owner, gigabyte.Model, bool) {
 func (s *Service) SetBoard(st gigabyte.Status) {
 	s.mu.Lock()
 	s.board = st
-	if st.Present {
+	if st.Present || st.Refusal.Kind != device.NotRefused {
 		s.boardSeen = true
 	}
 	s.mu.Unlock()
@@ -78,6 +79,7 @@ func (s *Service) boardEntry(m gigabyte.Model) deviceInfo {
 	if e.Connected {
 		e.Status, e.Tone = "connected", "ok"
 	}
+	e.refuse(n, s.board.Refusal)
 	return e
 }
 

@@ -35,10 +35,6 @@
     return "Saved. It goes to " + the() + " when you unplug " + the() + " and plug it back in.";
   }
 
-  function notConnected() {
-    return "Saved. It goes to " + the() + " when it is connected.";
-  }
-
   function hintText() {
     return names.atStart("kb7") + " turns its screen off when it has not been touched for this long. This applies to all profiles.";
   }
@@ -179,7 +175,7 @@
         ed.goneSince = now;
       }
       if (now - ed.goneSince >= GONE_MS) {
-        return { text: notConnected(), error: false };
+        return { text: api.savedLater("kb7"), error: false };
       }
       if (ed.timer === null) {
         ed.timer = setTimeout(function () {

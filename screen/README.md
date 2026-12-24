@@ -428,7 +428,8 @@ wrote to.
 mouse, on Windows only, through its receiver or on its USB cable. It shows
 in the sidebar once Commander has reached it, or when the configuration
 folder holds `devices/g703/`; its mark in the sidebar is a green dot while it is
-connected and a ring while it is not. The line
+connected, a ring while it is not, and a warning triangle while Commander
+doesn't support its firmware. The line
 under the heading shows the battery ("battery 100%"), except while it
 charges. What the page sets is stored in the mouse itself, in the profile
 it uses, so it works without Commander, on any PC; nothing
@@ -1107,6 +1108,11 @@ doesn't help, unplug the KB7 and plug it back in.", and the window's
 sidebar shows a warning triangle before the KB7 with the same advice behind
 it. `run` keeps trying meanwhile; the message ends as soon as the keyboard
 responds again.
+
+When the keyboard describes itself to Windows in another way than Commander
+knows, for 10 seconds without a change, the sidebar, the KB7's page and one
+balloon say that Commander doesn't support its firmware yet. Nothing is
+written to the keyboard then.
 
 `run` reads the configuration folder once, when it starts. After changing the
 folder, run `kb7screen reload <config>` (or choose Reload configuration in

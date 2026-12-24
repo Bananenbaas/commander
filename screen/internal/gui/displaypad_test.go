@@ -64,6 +64,8 @@ func TestPadServiceNotice(t *testing.T) {
 		`var panel = el("div", "tabpanel");`,
 		`var box = notice && pg.tab !== advanced.id ? notice.node() : null;`,
 		`panel.appendChild(box);`,
+		`var refusal = api.refusedNotice(DEVICE);`,
+		`panel.appendChild(refusal);`,
 		`if (pg.tab === advanced.id) {`,
 		`panel.appendChild(advanced.node());`,
 		`} else if (pg.tab === "screen") {`,
@@ -73,7 +75,7 @@ func TestPadServiceNotice(t *testing.T) {
 	})
 	// The banner's other uses stay.
 	inOrder(t, "bannerLine", fnBody(t, js, "displaypad.js", "bannerLine", ""), []string{
-		`if (p.baseCamp) {`, `return baseCampLines(names).join(" ");`, `if (p.picturesFailed) {`, `return picturesFailed();`, `return p.connected ? "" : api.notConnected(DEVICE);`,
+		`if (p.baseCamp) {`, `return baseCampLines(names).join(" ");`, `if (api.refusedNotice(DEVICE)) {`, `if (p.picturesFailed) {`, `return picturesFailed();`, `return p.connected ? "" : api.notConnected(DEVICE);`,
 	})
 	// The service is read when the page is made and refreshed.
 	if !strings.Contains(js, "    draw();\n    if (notice) {\n      notice.load();\n    }\n") {

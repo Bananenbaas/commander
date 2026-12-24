@@ -528,7 +528,8 @@ Added texts, approved:
   `Leader` and `Tray` come with the moves that use them. `Host` has the
   fields of the design plus `Switch` (the game profile switched to by
   hand, built since) and `Report`, which hands the core the module's state
-  (the DisplayPad's `displaypad.Status`) in place of `Changed`. `Host` has
+  (the DisplayPad's `displaypad.Status`, the G703's `mouse.Verdict`) in place
+  of `Changed`. `Host` has
   no `Notify` or `ReloadAll` yet. `module.StopWait` (5 s) is the wait per
   part on a stop, as before.
 - **The registry** (`module.NewRegistry`) checks ids and names, sorts by

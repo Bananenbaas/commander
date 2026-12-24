@@ -135,3 +135,21 @@ func TestOffNeverOpens(t *testing.T) {
 		t.Fatal("Stop")
 	}
 }
+
+func TestTheVerdictIsReported(t *testing.T) {
+	fm := mousetest.Measured(t, "../../g703/testdata")
+	fm.Description[1] = 5
+	h := testHost(t)(module.Info{})
+	var got []any
+	h.Report = func(v any) { got = append(got, v) }
+	i, err := Module{Open: func() (*hidpp.Device, error) { return fm.Device(), nil }}.Start(context.Background(), h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := i.(module.Battery).BatteryDevice().Read(); !errors.Is(err, battery.ErrNotConnected) {
+		t.Errorf("battery read: %v", err)
+	}
+	if len(got) != 1 || got[0] != (mouse.Verdict{Undecided: true}) {
+		t.Errorf("reported %+v", got)
+	}
+}

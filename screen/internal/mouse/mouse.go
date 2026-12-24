@@ -61,9 +61,16 @@ type Owner struct {
 	// the window gave one, so the battery in the notification area knows
 	// it too. It runs while the mouse is held and must not use the owner.
 	OnBattery func(Battery)
+	OnVerdict func(Verdict)
 
 	mu          sync.Mutex // one piece of work at a time
 	otherLogged bool       // another device was logged
+	judge       device.Judge
+}
+
+type Verdict struct {
+	Refusal   device.Refusal
+	Undecided bool
 }
 
 // Reading is the mouse as read.
@@ -169,24 +176,57 @@ type conn struct {
 	protocol string
 }
 
+const measuredName = "G703 LIGHTSPEED Wireless Gaming Mouse w/ HERO"
+
 // supported reports whether the description is the one of the measured
 // G703.
 func supported(name string, desc hidpp.Description) bool {
-	return strings.HasPrefix(name, "G703") &&
-		desc.MemoryModel == 1 && desc.ProfileFormat == 4 && desc.MacroFormat == 1 &&
+	return strings.HasPrefix(name, "G703") && asMeasured(desc)
+}
+
+func asMeasured(desc hidpp.Description) bool {
+	return desc.MemoryModel == 1 && desc.ProfileFormat == 4 && desc.MacroFormat == 1 &&
 		desc.Buttons == g703.Buttons && desc.SectorSize == g703.SectorSize
 }
 
-// open opens the mouse and makes sure it is the supported one: one ping,
-// its name and the onboard description. ErrNotFound (wrapped) when it is
-// not there or is another device; the connection is closed then.
 func (o *Owner) open() (*conn, error) {
+	c, err := o.connect()
+	var refused *device.LayoutError
+	if errors.As(err, &refused) && o.ghubRunning() {
+		err = fmt.Errorf("%w: %v", ErrGHub, err)
+	}
+	o.see(err)
+	return c, err
+}
+
+func (o *Owner) see(err error) {
+	if o.judge.Now == nil {
+		o.judge.Now, o.judge.Logf = o.now, o.logf
+	}
+	was := o.verdict()
+	o.judge.See(err)
+	if v := o.verdict(); v != was && o.OnVerdict != nil {
+		o.OnVerdict(v)
+	}
+}
+
+func (o *Owner) verdict() Verdict { return Verdict{o.Refusal(), o.Undecided()} }
+
+func (o *Owner) Refusal() device.Refusal { return o.judge.Refusal() }
+
+func (o *Owner) Undecided() bool { return o.judge.Undecided() }
+
+// connect opens the mouse and makes sure it is the supported one: one ping,
+// its name and the onboard description. ErrNotFound (wrapped) when it is
+// not there, is another device or has other firmware than Commander knows
+// (a device.LayoutError); the connection is closed then.
+func (o *Owner) connect() (*conn, error) {
 	if o.Open == nil {
 		return nil, ErrNotFound
 	}
 	d, err := o.Open()
 	if errors.Is(err, hidpp.ErrNotFound) || errors.Is(err, hidpp.ErrUnsupported) {
-		return nil, fmt.Errorf("%w: %v", ErrNotFound, err)
+		return nil, fmt.Errorf("%w: %w", ErrNotFound, err)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("mouse: %w", err)
@@ -210,6 +250,14 @@ func (o *Owner) open() (*conn, error) {
 		if err != nil && !errors.Is(err, hidpp.ErrNoFeature) {
 			return fail(notFound(err))
 		}
+	}
+	if name == measuredName && (err != nil || !asMeasured(desc)) {
+		problem := "no onboard profiles"
+		if err == nil {
+			problem = fmt.Sprintf("an onboard memory of model %d, profile format %d, macro format %d, %d buttons and sectors of %d bytes",
+				desc.MemoryModel, desc.ProfileFormat, desc.MacroFormat, desc.Buttons, desc.SectorSize)
+		}
+		return fail(fmt.Errorf("%w: %w", ErrNotFound, hidpp.WiredLayout.Refuse(problem, nil)))
 	}
 	if err != nil || !supported(name, desc) {
 		if !o.otherLogged {
@@ -375,20 +423,16 @@ func (o *Owner) fresh(c *conn, ghub bool) Reading {
 	return r
 }
 
-// Check reports whether the mouse answers: one ping.
+// Check reports whether Read finds the mouse, by the same test.
 func (o *Owner) Check() bool {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if o.Open == nil {
-		return false
-	}
-	d, err := o.Open()
+	c, err := o.open()
 	if err != nil {
-		return false
+		return errors.Is(err, ErrGHub)
 	}
-	defer d.Close()
-	_, _, err = d.Ping()
-	return err == nil
+	c.d.Close()
+	return true
 }
 
 // Read reads the mouse into one value. A mouse that is not there is a
@@ -400,6 +444,11 @@ func (o *Owner) Read() (Reading, error) {
 	c, err := o.open()
 	if errors.Is(err, ErrNotFound) {
 		return o.absent(), nil
+	}
+	if errors.Is(err, ErrGHub) {
+		r := o.absent()
+		r.Found, r.GHub = true, true
+		return r, nil
 	}
 	if err != nil {
 		return Reading{}, err

@@ -272,7 +272,8 @@
 
     function parts() {
       var kids = [];
-      if (!board().connected && !held()) {
+      var refusal = held() ? null : api.refusedNotice(DEVICE);
+      if (!board().connected && !held() && !refusal) {
         var banner = el("div", "banner");
         banner.appendChild(el("span", "", api.notConnected(DEVICE)));
         kids.push(banner);
@@ -288,6 +289,9 @@
       if (held()) {
         panel.appendChild(api.problemNotice(DEVICE, fusionLines(names)));
       }
+      if (refusal) {
+        panel.appendChild(refusal);
+      }
       var zone = selected();
       if (zone) {
         panel.appendChild(dock(zone));
@@ -295,6 +299,11 @@
       panel.appendChild(status);
       kids.push(panel);
       return kids;
+    }
+
+    function refusalText() {
+      var refusal = api.refusedNotice(DEVICE);
+      return refusal ? refusal.textContent : "";
     }
 
     function redraw() {
@@ -316,19 +325,21 @@
       }
     }
 
-    function dropOldNote() {
+    function renewNote() {
       var connected = !!board().connected;
       if (held() || (pg.waits && connected && !pg.connected)) {
         pg.note = "";
+      } else if (pg.waits && pg.note) {
+        pg.note = api.savedLater(DEVICE);
       }
       pg.connected = connected;
     }
 
     function draw() {
-      dropOldNote();
+      renewNote();
       var now = JSON.stringify([
         zones(), pg.zone, held(), locked(), !!board().connected, str(board().loadError), board().adjusts,
-        names.bare(DEVICE), names.inSentence(DEVICE), pg.note, pg.error
+        names.bare(DEVICE), names.inSentence(DEVICE), pg.note, pg.error, refusalText()
       ]);
       if (now !== pg.drawn) {
         pg.drawn = now;

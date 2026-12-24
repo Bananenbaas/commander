@@ -37,49 +37,26 @@ type Pair struct {
 	wg              sync.WaitGroup // the reader
 }
 
-// OpenPair finds the device with these ids and opens its command
-// collection (usage cmd) and its data collection (usage data). It sends
-// nothing. ErrNoReports when the device is not connected or lacks one of
-// them.
-func OpenPair(vendor, product uint16, cmd, data Usage) (*Pair, error) {
-	// A missing function would make LazyProc.Call panic.
-	for _, p := range []*windows.LazyProc{
-		procHidDGetHidGuid, procHidDGetAttributes, procHidDGetPreparsedData, procHidDFreePreparsedData, procHidPGetCaps,
-		procSetupDiGetClassDevsW, procSetupDiEnumDeviceInterfaces, procSetupDiGetDeviceInterfaceDetailW, procSetupDiDestroyDeviceInfoList,
-	} {
-		if err := p.Find(); err != nil {
-			return nil, fmt.Errorf("device: %w", err)
-		}
-	}
-	paths, err := hidPaths()
-	if err != nil {
-		return nil, fmt.Errorf("device: list HID devices: %w", err)
-	}
-	var found []string
-	var cs []collection
-	for _, p := range paths {
-		if !matchesID(p, vendor, product) {
-			continue
-		}
-		if c, ok := describeID(p, vendor, product); ok {
-			found = append(found, p)
-			cs = append(cs, c)
-		}
-	}
-	ci, di, err := pickPair(cs, cmd, data)
+// OpenPair finds the device of l and opens its command collection, the first
+// of l.Parts, and its data collection, the second. It sends nothing. A
+// device that is not there, or that lists other collections than l, is not
+// opened (Layout.Find).
+func OpenPair(l *Layout) (*Pair, error) {
+	cs, idx, err := l.look()
 	if err != nil {
 		return nil, err
 	}
-	hc, err := openRW(found[ci])
+	cmd, data := cs[idx[0]], cs[idx[1]]
+	hc, err := openRW(cmd.Path)
 	if err != nil {
-		return nil, fmt.Errorf("device: open the %v collection: %w", cmd, err)
+		return nil, fmt.Errorf("device: open the %s collection: %w", l.Parts[0].Name, err)
 	}
-	hd, err := openRW(found[di])
+	hd, err := openRW(data.Path)
 	if err != nil {
 		windows.CloseHandle(hc)
-		return nil, fmt.Errorf("device: open the %v collection: %w", data, err)
+		return nil, fmt.Errorf("device: open the %s collection: %w", l.Parts[1].Name, err)
 	}
-	return newPair(hc, hd, cs[ci].InputLen, cs[ci].OutputLen, cs[di].OutputLen)
+	return newPair(hc, hd, cmd.InputLen, cmd.OutputLen, data.OutputLen)
 }
 
 // newPair takes over the open collections and starts the reader of the

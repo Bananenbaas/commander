@@ -14,7 +14,8 @@ func present(list func() ([]device.HIDCollection, error)) (bool, error) {
 		return false, err
 	}
 	_, err = Find(cs)
-	if errors.Is(err, ErrNotFound) {
+	var refused *device.LayoutError
+	if errors.Is(err, ErrNotFound) && !errors.As(err, &refused) {
 		return false, nil
 	}
 	return err == nil, err

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
+	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
@@ -48,7 +49,9 @@ type harness struct {
 	// steps runs the buttons' steps when prepare sets it; nil: runner.
 	steps Runner
 	// logf is the loop's log when prepare sets it; nil: the test's.
-	logf func(string, ...any)
+	logf  func(string, ...any)
+	open  func() (Transport, error)
+	judge *device.Judge
 }
 
 func start(t *testing.T, setup *Setup, prepare func(h *harness)) *harness {
@@ -71,8 +74,11 @@ func start(t *testing.T, setup *Setup, prepare func(h *harness)) *harness {
 	if h.steps != nil {
 		steps = h.steps
 	}
+	if h.open == nil {
+		h.open = h.pad.Open
+	}
 	d := Deps{
-		Open: h.pad.Open,
+		Open: h.open,
 		Load: func() (*Setup, error) {
 			h.mu.Lock()
 			defer h.mu.Unlock()
@@ -103,6 +109,7 @@ func start(t *testing.T, setup *Setup, prepare func(h *harness)) *harness {
 		Values:  h.values,
 		Pressed: h.pressed,
 		Switch:  h.sw,
+		Judge:   h.judge,
 	}
 	go func() {
 		defer close(h.done)

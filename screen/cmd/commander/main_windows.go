@@ -162,6 +162,7 @@ func commander(args []string) int {
 		})
 	}
 	prev := supervisor.State{Phase: supervisor.Starting, Run: run.Status{Profile: -1}}
+	var refusal refusalBalloon
 	// The plugins are made once the folder is known, and the device
 	// modules start then; the supervisor only calls them from Serve on.
 	var plugins *plugin.Manager
@@ -225,6 +226,7 @@ func commander(args []string) int {
 				// The window shows a save itself.
 				bs = withoutSaved(n, bs)
 			}
+			bs = append(bs, refusal.next(n, st, shown)...)
 			for _, b := range bs {
 				tr.Balloon(b.title, b.text)
 			}
@@ -378,6 +380,7 @@ func commander(args []string) int {
 		OnDeviceChange: func() {
 			reader.Changed()
 			reg.DevicesChanged()
+			svc.DevicesChanged()
 		},
 		OnResume: reg.Resumed,
 		OnEndSession: func() {

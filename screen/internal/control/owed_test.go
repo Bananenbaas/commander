@@ -17,7 +17,7 @@ func TestStateCarriesTheOwedSave(t *testing.T) {
 	s := newService(t, (&fake{}).deps(writeFolder(t)))
 	s.SetState(running)
 	kb := call(t, s, "state", "")["keyboard"].(map[string]any)
-	for _, key := range []string{"owed", "saveError", "noAnswer", "notConnected", "saveFails"} {
+	for _, key := range []string{"owed", "saveError", "noAnswer", "notConnected", "unsupported", "saveFails"} {
 		if _, ok := kb[key]; ok {
 			t.Errorf("running: keyboard has %s: %v, want it left out", key, kb)
 		}
@@ -38,6 +38,16 @@ func TestStateCarriesTheOwedSave(t *testing.T) {
 	kb = call(t, s, "state", "")["keyboard"].(map[string]any)
 	if kb["notConnected"] != true || kb["saveError"] != st.SaveErr {
 		t.Errorf("not connected: keyboard %v, want notConnected with why", kb)
+	}
+
+	if _, ok := kb["unsupported"]; ok {
+		t.Errorf("not connected: keyboard %v has unsupported", kb)
+	}
+	st.SaveErr, st.Unsupported = "Commander doesn't support the KB7's firmware yet.", true
+	s.SetState(st)
+	kb = call(t, s, "state", "")["keyboard"].(map[string]any)
+	if kb["unsupported"] != true || kb["saveError"] != st.SaveErr {
+		t.Errorf("unsupported firmware: keyboard %v, want unsupported with why", kb)
 	}
 
 	st.Rest, st.Phase = true, supervisor.Resting
