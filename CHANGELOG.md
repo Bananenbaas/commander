@@ -6,6 +6,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Highlights
+- Commander now also sets the lighting of a motherboard, the Gigabyte X570 AORUS MASTER, in place of RGB Fusion. Other motherboards don't work with Commander yet.
+- When a connected device has firmware that Commander doesn't support yet, Commander says so and tells you what to do. Until now, the device showed as not connected.
+- When you record keys for a button and hold a key such as Ctrl, each key you press with it is now a step of its own. Until now, they became one step.
+- The buttons on the DisplayPad no longer react late while a plugin often changes the values they show.
+- The device test, a separate program that helps us add new devices, can now try colors on some devices and ask what you see.
+
 ### Added
 - The motherboard Gigabyte X570 AORUS MASTER, in place of RGB Fusion. Its
   page has the Lighting tab: the fans and strips on its headers, the I/O
