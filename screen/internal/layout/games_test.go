@@ -11,7 +11,6 @@ import (
 	"testing"
 )
 
-// gamesDir writes files into dir/profiles.
 func gamesDir(t *testing.T, dir string, files map[string]string) {
 	t.Helper()
 	g := filepath.Join(dir, "profiles")
@@ -108,6 +107,10 @@ func TestGamesErrors(t *testing.T) {
 			"a.toml": "name = \"A\"\nprogram = \"StarCitizen.exe\"\n",
 			"b.toml": "name = \"B\"\nprogram = \"starcitizen\"\n",
 		}, []string{"profiles/a.toml", "profiles/b.toml"}},
+		{"same program with its folder", nil, map[string]string{
+			"a.toml": "name = \"A\"\nprogram = 'C:\\Games\\StarCitizen.exe'\n",
+			"b.toml": "name = \"B\"\nprogram = \"StarCitizen\"\n",
+		}, []string{"profiles/a.toml", "profiles/b.toml"}},
 		{"same name", nil, map[string]string{
 			"a.toml": "name = \"Game\"\nprogram = \"A.exe\"\n",
 			"b.toml": "name = \"game\"\nprogram = \"B.exe\"\n",
@@ -192,7 +195,6 @@ func TestGamesDesktopLiftsTheFiveProgramRule(t *testing.T) {
 	}
 	gamesDir(t, dir, games)
 	for n := range 5 {
-		// The programs now live in profiles/; the layouts no longer name them.
 		write(t, dir, fmt.Sprintf("p%d.toml", n), fmt.Sprintf("profile = %d\n", n))
 	}
 	c, err := Load(dir)
@@ -273,8 +275,6 @@ func TestChoose(t *testing.T) {
 	}{
 		{"nothing running", nil, 0, nil},
 		{"most recent game with a profile", []string{"c.exe", "a.exe"}, 3, &g[2]},
-		// A game profile that is not on the KB7 shows the default profile's,
-		// also over a game started before it that is on the KB7.
 		{"game without kb7 shows the default profile", []string{"b.exe", "a.exe"}, 0, &g[1]},
 		{"only a game without kb7", []string{"b.exe"}, 0, &g[1]},
 	}

@@ -80,7 +80,6 @@ func TestLoadWithKB7Settings(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "devices/kb7/settings.toml") {
 		t.Fatalf("out of range from memory: %v", err)
 	}
-	// A folder without devices/kb7/ takes the file from memory too.
 	plain := folder(t, map[string]string{"desktop.toml": desktopTOML})
 	cfg, err = LoadWith(plain, map[string][]byte{KB7SettingsFile: []byte("[screen]\noff_after = 7\n")})
 	if err != nil || cfg.KB7.ScreenOffAfter != 7 {

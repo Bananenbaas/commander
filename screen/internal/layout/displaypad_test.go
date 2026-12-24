@@ -13,8 +13,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/action"
 )
 
-// padFolder makes a configuration folder with devices/displaypad/ holding
-// files.
 func padFolder(t *testing.T, files map[string]string) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -171,23 +169,18 @@ func TestShownFile(t *testing.T) {
 	}{
 		{nil, "desktop.toml"},
 		{sc, "sc.toml"},
-		{dayz, "desktop.toml"}, // a file without buttons
-		{&Game{Name: "New", Program: "new.exe", File: filepath.Join("c", "profiles", "new.toml")}, "desktop.toml"}, // no file
+		{dayz, "desktop.toml"},
+		{&Game{Name: "New", Program: "new.exe", File: filepath.Join("c", "profiles", "new.toml")}, "desktop.toml"},
 	} {
 		if got := p.ShownFile(c.g, nil); got != c.want {
 			t.Errorf("ShownFile(%+v) = %q, want %q", c.g, got, c.want)
 		}
 	}
-	// Desktop shows its own, also without buttons.
 	if got := (&Pad{}).ShownFile(nil, nil); got != "desktop.toml" {
 		t.Errorf("Desktop shows %q", got)
 	}
 }
 
-// TestShownFileOfAnotherDefault: with another game profile as the default
-// profile, a game profile without buttons of its own shows the default
-// profile's, the default profile always shows its own, and Desktop is an
-// ordinary game profile with its own buttons.
 func TestShownFileOfAnotherDefault(t *testing.T) {
 	sc := &Game{Name: "Star Citizen", File: filepath.Join("c", "profiles", "sc.toml")}
 	desk := &Game{Name: "Desktop", File: filepath.Join("c", "profiles", "desktop.toml")}

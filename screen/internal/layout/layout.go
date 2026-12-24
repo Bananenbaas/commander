@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Package layout loads the configuration folder: one TOML file per profile.
 package layout
 
 import (
@@ -26,49 +25,40 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
 
-// Mode says how a button's action is carried out.
 type Mode int
 
 const (
-	// Tap presses each chord and releases it shortly after.
 	Tap Mode = iota
-	// Hold keeps one chord down for as long as the touch lasts.
 	Hold
 )
 
-// Button is one configured button.
 type Button struct {
 	Page, Position int
 	Title, Label   string
-	TitleAt        picture.Place // where the title's center is; unset: the band at the bottom
-	TitleSize      string        // "small", "medium", "large", or "" for medium
-	Font           string        // a built-in font's name, the absolute path of a font file, or "" for the default
-	Symbol         string        // absolute path, or empty
-	Picture        string        // absolute path, or empty
-	Crop           picture.Crop  // the part of Picture that shows; zero: Fit
+	TitleAt        picture.Place
+	TitleSize      string
+	Font           string
+	Symbol         string
+	Picture        string
+	Crop           picture.Crop
 	Color          color.NRGBA
 	Mode           Mode
 	Action         []action.Step
-	State          string        // name of a lighting state this button flips, or empty
-	Confirm        time.Duration // how long the touch must last before a tap acts; 0 = acts at once
-	Shows          *PluginValue  // the plugin value shown in place of the title (DisplayPad only); nil: the title
+	State          string
+	Confirm        time.Duration
+	Shows          *PluginValue
 }
 
-// PluginValue is a value of a plugin that a button shows.
 type PluginValue struct {
-	Plugin string // the plugin's id: its folder in plugins/
-	Value  string // the value's id
-	Text   string // what is drawn, with "{value}" replaced by the value; never ""
+	Plugin string
+	Value  string
+	Text   string
 }
 
-// ValueMark is what a PluginValue's Text holds where the value goes, and
-// the Text of a button that gives none.
 const ValueMark = "{value}"
 
-// maxPluginText is the longest text with the value mark a button can have.
 const maxPluginText = 64
 
-// Style is the built-in picture of the button, with sym as its symbol.
 func (b Button) Style(sym image.Image) picture.Style {
 	return picture.Style{
 		Color: b.Color, Symbol: sym, Title: b.Title,
@@ -76,41 +66,28 @@ func (b Button) Style(sym image.Image) picture.Style {
 	}
 }
 
-// Profile is the content of one layout file.
 type Profile struct {
 	Number            byte
 	File              string
-	Name              string // the profile's name on the keyboard, or empty to leave it
+	Name              string
 	SwitchWhenRunning string
 	Buttons           []Button
-	Light             *light.Stack // nil when the layout has no [light]
-	StoredLight       *StoredLight // nil when the layout has no [stored_light]
+	Light             *light.Stack
+	StoredLight       *StoredLight
 }
 
-// StoredLight is the [stored_light] table: what the keyboard's stored
-// lighting of the profile is to hold.
 type StoredLight struct {
-	Color      color.NRGBA // every LED; alpha 0 when not given
-	Brightness int         // percent, 0 to 100; -1 when not given
+	Color      color.NRGBA
+	Brightness int
 }
 
-// Config is a loaded configuration folder.
 type Config struct {
 	Dir      string
 	Profiles []Profile
-	Games    []Game // without the default profile; profiles/ files by file name, then games built from layouts by profile number
-	// Desktop is the default profile, shown when no game runs: the game file
-	// that ProfilesSettingsFile names when it is there and on the KB7, else
-	// profiles/desktop.toml; nil when there is neither. When set, its KB7 is
-	// set and its Program is "".
-	Desktop *Game
-	KB7     KB7Settings // from devices/kb7/settings.toml; zero when there is none
-	// Legacy: the KB7's layouts are files in the folder's root, each giving
-	// its profile number and its name on the keyboard, as before the KB7's
-	// settings were kept per game profile. Otherwise Profiles come from
-	// KB7ProfilesFolder: one for each game profile on the KB7 that has a
-	// file there, named on the keyboard by KeyboardName.
-	Legacy bool
+	Games    []Game
+	Desktop  *Game
+	KB7      KB7Settings
+	Legacy   bool
 }
 
 type rawFile struct {
@@ -157,7 +134,6 @@ type rawButton struct {
 	PluginText  string `toml:"plugin_text"`
 }
 
-// rawOf is the raw button of a button as it is written.
 func rawOf(b FileButton) rawButton {
 	page, pos := b.Page, b.Position
 	return rawButton{
@@ -170,8 +146,6 @@ func rawOf(b FileButton) rawButton {
 	}
 }
 
-// pluginValue reads the plugin value a button shows; nil when it shows
-// its title.
 func pluginValue(rb rawButton) (*PluginValue, error) {
 	if rb.Plugin == "" && rb.PluginValue == "" && rb.PluginText == "" {
 		return nil, nil
@@ -194,18 +168,12 @@ func pluginValue(rb rawButton) (*PluginValue, error) {
 
 var defaultColor = color.NRGBA{R: 0x00, G: 0xAA, B: 0xFF, A: 0xFF}
 
-// maxProfile is the highest of the keyboard's five profiles.
 const maxProfile = 4
 
-// Load reads every *.toml file directly in dir, sorted by name. A folder
-// without any is a configuration without profiles: Commander starts in a new,
-// empty configuration folder with nothing set up.
 func Load(dir string) (*Config, error) {
 	return LoadWith(dir, nil)
 }
 
-// LoadLayouts is Load for kb7screen's commands, which have nothing to do in a
-// folder without layout files: such a folder is an error.
 func LoadLayouts(dir string) (*Config, error) {
 	cfg, err := Load(dir)
 	if err != nil {
@@ -217,11 +185,6 @@ func LoadLayouts(dir string) (*Config, error) {
 	return cfg, nil
 }
 
-// LoadWith loads dir as Load does, but takes the bytes of the files named in
-// files (paths relative to dir with forward slashes, such as "kb7-sc.toml" or
-// "profiles/sc.toml") from the map instead of the disk; a name that does not
-// exist on disk is added, and a nil value means that file is absent (a file on
-// disk with that name is ignored). Pictures and symbols are still looked up on disk.
 func LoadWith(dir string, files map[string][]byte) (*Config, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
@@ -237,7 +200,7 @@ func LoadWith(dir string, files map[string][]byte) (*Config, error) {
 		if !e.IsDir() && IsRootLayout(e.Name()) {
 			seen[e.Name()] = true
 			if b, ok := files[e.Name()]; ok && b == nil {
-				continue // removed by the caller
+				continue
 			}
 			names = append(names, e.Name())
 		}
@@ -301,8 +264,6 @@ func IsRootLayout(name string) bool {
 	return !strings.Contains(name, "/") && strings.EqualFold(filepath.Ext(name), ".toml") && !strings.EqualFold(name, paths.SettingsFile)
 }
 
-// fileBytes returns the bytes of the file rel (slashes, relative to dir): from
-// files when it is there, else from the disk.
 func fileBytes(dir, rel string, files map[string][]byte) ([]byte, error) {
 	if b, ok := files[rel]; ok {
 		return b, nil
@@ -310,10 +271,6 @@ func fileBytes(dir, rel string, files map[string][]byte) ([]byte, error) {
 	return os.ReadFile(filepath.Join(dir, filepath.FromSlash(rel)))
 }
 
-// loadFile reads the layout at path, named name in errors. With number nil
-// it is a layout in the folder's root, which gives its profile number and
-// may give its name; otherwise it is the KB7 file of a game profile, which
-// gives neither, and number is its profile.
 func loadFile(dir, path, name string, data []byte, number *byte) (*Profile, error) {
 	var raw rawFile
 	md, err := toml.Decode(string(data), &raw)
@@ -328,7 +285,6 @@ func loadFile(dir, path, name string, data []byte, number *byte) (*Profile, erro
 		return nil, fmt.Errorf("%s: unknown key(s): %s", name, strings.Join(keys, ", "))
 	}
 	if number != nil {
-		// The game profile's file gives these.
 		var keys []string
 		if raw.Profile != nil {
 			keys = append(keys, "profile")
@@ -397,7 +353,6 @@ func loadFile(dir, path, name string, data []byte, number *byte) (*Profile, erro
 	return p, nil
 }
 
-// stateNames lists the lighting states a stack declares; nil for no stack.
 func stateNames(st *light.Stack) []string {
 	if st == nil {
 		return nil
@@ -409,17 +364,11 @@ func stateNames(st *light.Stack) []string {
 	return names
 }
 
-// layerError is a light.LayerError with the file's layer number; its text is
-// the form Load has always printed, "light.layer N: ...".
 type layerError struct{ le *light.LayerError }
 
 func (e *layerError) Error() string { return "light." + e.le.Error() }
 func (e *layerError) Unwrap() error { return e.le }
 
-// LightError reads the lighting layer (1-based, counting every layer in the
-// file, switched-off ones included) and the setting a load error is about.
-// setting is "" when the error concerns the layer as a whole; ok is false for
-// an error that is not about one lighting layer.
 func LightError(err error) (layer int, setting string, ok bool) {
 	var le *light.LayerError
 	if !errors.As(err, &le) {
@@ -428,10 +377,6 @@ func LightError(err error) (layer int, setting string, ok bool) {
 	return le.Layer, le.Setting, true
 }
 
-// BuildLight builds the stack of a [light] table that is not in a file yet,
-// such as a draft in the window. The table is encoded and decoded first, so
-// its values have the types Load sees, and errors read as Load's without the
-// file name. A nil l is no lighting: a nil stack and no error.
 func BuildLight(l *FileLight) (*light.Stack, error) {
 	if l == nil {
 		return nil, nil
@@ -452,15 +397,12 @@ func BuildLight(l *FileLight) (*light.Stack, error) {
 
 var declaredBy = regexp.MustCompile(`is already declared by layer (\d+)$`)
 
-// buildLight turns the [light] table into a stack. Errors name light.layer N
-// (1-based, as the file numbers its layers) and the setting. A layer with
-// enabled = false stays out of the stack.
 func buildLight(rl *rawLight) (*light.Stack, error) {
 	cfg := light.Config{FPS: int(rl.FPS)}
 	if rl.FPS != int64(cfg.FPS) {
 		return nil, fmt.Errorf("light: fps %d is out of range", rl.FPS)
 	}
-	var fileNo []int // file layer number of each layer passed to Build
+	var fileNo []int
 	fail := func(n int, setting, format string, args ...any) error {
 		return &layerError{&light.LayerError{Layer: n, Setting: setting, Err: fmt.Errorf(format, args...)}}
 	}
@@ -516,7 +458,6 @@ func buildLight(rl *rawLight) (*light.Stack, error) {
 		if errors.As(err, &le) && le.Layer >= 1 && le.Layer <= len(fileNo) {
 			out := *le
 			out.Layer = fileNo[le.Layer-1]
-			// "state ... is already declared by layer K" names a Build layer too.
 			if m := declaredBy.FindStringSubmatch(le.Err.Error()); m != nil {
 				if k, _ := strconv.Atoi(m[1]); k >= 1 && k <= len(fileNo) {
 					text := le.Err.Error()
@@ -530,9 +471,6 @@ func buildLight(rl *rawLight) (*light.Stack, error) {
 	return stack, nil
 }
 
-// buildStored checks the [stored_light] table. It must give a color, a
-// brightness or both; the LEDs have no transparency, so the color must be
-// opaque.
 func buildStored(rs *rawStored) (*StoredLight, error) {
 	sl := &StoredLight{Brightness: -1}
 	if rs.Color == "" && rs.Brightness == nil {
@@ -557,8 +495,6 @@ func buildStored(rs *rawStored) (*StoredLight, error) {
 	return sl, nil
 }
 
-// checkState makes sure a button's state is one the profile's [light]
-// declares; states is nil when the layout has no [light].
 func checkState(states []string, name string) error {
 	if states == nil {
 		return fieldErr("state", fmt.Errorf("status light %q: the layout has no [light]", name))
@@ -571,14 +507,8 @@ func checkState(states []string, name string) error {
 	return fieldErr("state", fmt.Errorf("status light %q is not declared by any light layer of this layout", name))
 }
 
-// errKB7Value refuses a KB7 button with plugin value fields: as decided on
-// 2026-12-02, only the DisplayPad shows plugin values (see
-// docs/design/plugins.md).
 var errKB7Value = errors.New("a KB7 button can't show a plugin value")
 
-// buildButton builds a button with the rules of Load. values: the device
-// shows plugin values (the DisplayPad); without, plugin, plugin_value and
-// plugin_text are refused.
 func buildButton(dir string, rb rawButton, preview, values bool) (Button, error) {
 	b := Button{Page: *rb.Page, Position: *rb.Position, Title: rb.Title, Label: rb.Label, Color: defaultColor, State: rb.State}
 	if b.Page < 1 || b.Page > 3 {
@@ -636,8 +566,6 @@ func buildButton(dir string, rb rawButton, preview, values bool) (Button, error)
 		return b, nil
 	}
 	if len(rb.Action) == 0 && rb.State == "" && b.Shows == nil {
-		// A button that shows a plugin value may only tell the plugin
-		// that it was pressed.
 		return b, fieldErr("action", fmt.Errorf("action must hold at least one step"))
 	}
 	for i, s := range rb.Action {
@@ -675,8 +603,6 @@ func buildButton(dir string, rb rawButton, preview, values bool) (Button, error)
 	return b, nil
 }
 
-// titleLook reads where the title is, its size and its font into b. A
-// font file must be one a title can be drawn with.
 func titleLook(dir string, rb rawButton, b *Button) error {
 	if (rb.TitleX == nil) != (rb.TitleY == nil) {
 		return fieldErr("title", fmt.Errorf("title_x and title_y go together: set both or neither"))
@@ -712,11 +638,6 @@ func titleLook(dir string, rb rawButton, b *Button) error {
 	return nil
 }
 
-// CheckCrop reads the part of an own picture that shows from the keys
-// <prefix>_zoom, <prefix>_x and <prefix>_y (nil: absent), such as
-// "picture" for a button and "lock_picture" for the DisplayPad's lock
-// picture. The zoom is 1 to picture.MaxZoom; x and y are 0 to 1 and go
-// together; none of them goes without a picture (hasPicture).
 func CheckCrop(prefix string, zoom, x, y *float64, hasPicture bool) (picture.Crop, error) {
 	var c picture.Crop
 	if zoom == nil && x == nil && y == nil {
@@ -748,11 +669,9 @@ func CheckCrop(prefix string, zoom, x, y *float64, hasPicture bool) (picture.Cro
 	return c, nil
 }
 
-// FieldError is a button error tied to the field it concerns. Its Error()
-// is Err's text, unchanged, so the messages of Load stay as they are.
 type FieldError struct {
-	Field string // "position", "title", "font", "label", "color", "symbol", "picture", "plugin", "action", "mode", "state", "confirm"
-	Step  int    // index into the action for Field "action" when one step is wrong, else -1
+	Field string
+	Step  int
 	Err   error
 }
 
@@ -763,26 +682,16 @@ func fieldErr(field string, err error) *FieldError {
 	return &FieldError{Field: field, Step: -1, Err: err}
 }
 
-// PreviewButton builds what a button's picture shows (position, title and
-// where it is, its size and font, label, color, symbol and picture, the
-// files resolved against dir) with the rules of Load. Its steps, mode,
-// state and confirm are not looked at, so a button that is still being
-// made can be drawn. A plugin value is taken, as the DisplayPad shows one.
-// It returns nil or a *FieldError.
 func PreviewButton(dir string, b FileButton) (Button, error) {
 	rb := rawOf(b)
 	rb.Action, rb.Mode, rb.State, rb.Confirm = nil, "", "", ""
 	return buildButton(dir, rb, true, true)
 }
 
-// CheckButton checks one KB7 button as Load would, against the light
-// states the profile declares (nil = no [light]). It returns nil or a
-// *FieldError.
 func CheckButton(dir string, b FileButton, states []string) error {
 	return checkButton(dir, b, states, false)
 }
 
-// checkButton is CheckButton; values: the device shows plugin values.
 func checkButton(dir string, b FileButton, states []string, values bool) error {
 	built, err := buildButton(dir, rawOf(b), false, values)
 	if err != nil {
@@ -796,13 +705,11 @@ func checkButton(dir string, b FileButton, states []string, values bool) error {
 	return nil
 }
 
-// Limits of a confirm duration.
 const (
 	minConfirm = 200 * time.Millisecond
 	maxConfirm = 5 * time.Second
 )
 
-// parseConfirm reads "hold <duration>".
 func parseConfirm(s string) (time.Duration, error) {
 	bad := fmt.Errorf("confirm must be \"hold <duration>\", e.g. \"hold 1s\"")
 	rest, ok := strings.CutPrefix(s, "hold ")
@@ -843,8 +750,6 @@ func parseColor(s string) (color.NRGBA, error) {
 	return color.NRGBA{R: byte(v >> 24), G: byte(v >> 16), B: byte(v >> 8), A: byte(v)}, nil
 }
 
-// claimed returns the profiles that a program is tied to: by a layout's
-// switch_when_running or by the kb7 of a game.
 func (c *Config) claimed() map[byte]bool {
 	m := map[byte]bool{}
 	for _, p := range c.Profiles {
@@ -860,13 +765,6 @@ func (c *Config) claimed() map[byte]bool {
 	return m
 }
 
-// DesktopProfile returns the profile the keyboard is to show while no game
-// runs. With a default profile (Desktop) it is its kb7. Otherwise it is the
-// lowest profile that has a layout and that no program is tied to, by its
-// switch_when_running or by a game's kb7. When every layout's profile has a
-// program, it is the lowest profile, 0 to 4, that has none; that profile has
-// no layout, and its touches are not acted on. Only when all five profiles
-// have a program is it profile 0.
 func (c *Config) DesktopProfile() byte {
 	if c.Desktop != nil {
 		return *c.Desktop.KB7

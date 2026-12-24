@@ -11,7 +11,6 @@ import (
 	"testing"
 )
 
-// richLayout uses every key of the format, with comments and odd key order.
 const richLayout = `# my layout
 switch_when_running = "Game.exe" # the program
 name = "Rich"
@@ -111,7 +110,6 @@ func TestEncodeRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("encoded file does not load: %v\n%s", err, enc)
 	}
-	// File holds the path of the file on disk; the contents differ only by that.
 	if !reflect.DeepEqual(got.Profiles, want.Profiles) {
 		t.Errorf("profiles differ after a round trip\n got: %+v\nwant: %+v\n%s", got.Profiles, want.Profiles, enc)
 	}
@@ -213,7 +211,6 @@ func TestGameFileEncode(t *testing.T) {
 	}
 }
 
-// prof is a one-button layout for the given profile.
 func prof(n int) string {
 	return strings.Replace(btn(""), "profile = 0", "profile = "+string(rune('0'+n)), 1)
 }

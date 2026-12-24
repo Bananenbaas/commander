@@ -8,7 +8,6 @@ import (
 	"testing"
 )
 
-// defaultName is the name of the default profile of c, "" when there is none.
 func defaultName(c *Config) string {
 	if c.Desktop == nil {
 		return ""
@@ -16,7 +15,6 @@ func defaultName(c *Config) string {
 	return c.Desktop.Name
 }
 
-// gameNames are the names of c's games other than the default profile.
 func gameNames(c *Config) string {
 	var out []string
 	for _, g := range c.Games {
@@ -25,9 +23,6 @@ func gameNames(c *Config) string {
 	return strings.Join(out, ",")
 }
 
-// TestDefaultProfileWithoutChoice: a folder without settings.toml, as
-// every folder before the default profile could be chosen, has Desktop as its
-// default profile.
 func TestDefaultProfileWithoutChoice(t *testing.T) {
 	c, err := Load(byProfile(t, nil))
 	if err != nil {
@@ -38,10 +33,6 @@ func TestDefaultProfileWithoutChoice(t *testing.T) {
 	}
 }
 
-// TestDefaultProfileChosen: the game profile settings.toml names is
-// the default profile. It is not among the games, its program is not used, and
-// it is what the KB7 shows when no game runs. Desktop is an ordinary game
-// profile that keeps its name, its place on the KB7 and its program.
 func TestDefaultProfileChosen(t *testing.T) {
 	dir := byProfile(t, map[string]string{
 		ProfilesSettingsFile:    "default = \"profiles/sc.toml\"\n",
@@ -66,7 +57,6 @@ func TestDefaultProfileChosen(t *testing.T) {
 	if p, g := c.Choose(nil); p != 1 || g != nil {
 		t.Fatalf("no game: %d %+v", p, g)
 	}
-	// The KB7's profiles follow the game profiles as before.
 	if len(c.Profiles) != 3 || c.Profiles[0].Name != "Desktop" || c.Profiles[1].Name != "StarCitizen" {
 		t.Fatalf("profiles %+v", c.Profiles)
 	}
@@ -74,7 +64,6 @@ func TestDefaultProfileChosen(t *testing.T) {
 		t.Fatalf("PadFileOf(def) = %q", got)
 	}
 
-	// Desktop as an ordinary game profile may have a program.
 	dir = byProfile(t, map[string]string{
 		ProfilesSettingsFile:    "default = \"profiles/sc.toml\"\n",
 		"profiles/desktop.toml": "name = \"Desktop\"\nprogram = \"Home.exe\"\n[devices]\nkb7 = 0\n",
@@ -87,8 +76,6 @@ func TestDefaultProfileChosen(t *testing.T) {
 	}
 }
 
-// TestDefaultProfileWithAProgram: a program left in the default profile's file,
-// such as when a save stopped half way, is not used; the folder loads.
 func TestDefaultProfileWithAProgram(t *testing.T) {
 	dir := byProfile(t, map[string]string{
 		"profiles/desktop.toml": "name = \"Desktop\"\nprogram = \"A.exe\"\n[devices]\nkb7 = 0\n",
@@ -105,11 +92,6 @@ func TestDefaultProfileWithAProgram(t *testing.T) {
 	}
 }
 
-// TestDefaultProfileChoiceThatDoesNotFit: a choice that names no game profile
-// that can be the default profile (a file that is gone, a game profile that is
-// not on the KB7, a path outside profiles/, or Desktop itself) loads, with
-// Desktop as the default profile; without profiles/desktop.toml there is then
-// no default profile's file, as in a folder that never had one.
 func TestDefaultProfileChoiceThatDoesNotFit(t *testing.T) {
 	for _, def := range []string{"profiles/gone.toml", "profiles/off.toml", "sc.toml", "profiles/x/sc.toml", "profiles/desktop.toml", ""} {
 		dir := byProfile(t, map[string]string{
@@ -138,8 +120,6 @@ func TestDefaultProfileChoiceThatDoesNotFit(t *testing.T) {
 	}
 }
 
-// TestDefaultProfileFileErrors: settings.toml is checked as every
-// file of Commander: an unknown key or bad TOML is an error that names it.
 func TestDefaultProfileFileErrors(t *testing.T) {
 	for _, data := range []string{"default = \"profiles/sc.toml\"\nother = 1\n", "default = \n"} {
 		_, err := Load(byProfile(t, map[string]string{ProfilesSettingsFile: data}))
@@ -149,8 +129,6 @@ func TestDefaultProfileFileErrors(t *testing.T) {
 	}
 }
 
-// TestDefaultProfileFromFiles: LoadWith takes the choice from its files, and a
-// nil there is no choice.
 func TestDefaultProfileFromFiles(t *testing.T) {
 	dir := byProfile(t, map[string]string{ProfilesSettingsFile: "default = \"profiles/sc.toml\"\n"})
 	c, err := LoadWith(dir, map[string][]byte{ProfilesSettingsFile: []byte("default = \"profiles/notes.toml\"\n")})
@@ -165,7 +143,6 @@ func TestDefaultProfileFromFiles(t *testing.T) {
 	}
 }
 
-// TestProfilesFileRoundTrip: the file as Commander writes it reads back.
 func TestProfilesFileRoundTrip(t *testing.T) {
 	data, err := (&ProfilesFile{Default: DefaultRel("sc.toml")}).Encode()
 	if err != nil {
