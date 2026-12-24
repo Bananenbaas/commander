@@ -5,6 +5,7 @@ package device
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -30,6 +31,38 @@ func layoutErr(t *testing.T, cs []HIDCollection) *LayoutError {
 		t.Fatalf("err = %v, want a LayoutError that counts as not found", err)
 	}
 	return le
+}
+
+func TestOnlyCollectionsOfTheDeviceItself(t *testing.T) {
+	const ours, second, unread, foreign, half, elsewhere = `\\?\hid#vid_10f5&pid_5038&mi_02&col04#1`, `\\?\hid#vid_10f5&pid_5038&mi_02&col05#1`,
+		`\\?\hid#vid_10f5&pid_5038&mi_02&col06#1`, `\\?\hid#vid_10f5&pid_5038&mi_02&col04#2`, `\\?\hid#vid_10f5&pid_5038&mi_02&col05#2`, `\\?\hid#vid_1234&pid_5678#1`
+	l := &Layout{Vendor: 0x10f5, Product: 0x5038}
+	describe := func(p string) (HIDCollection, bool) {
+		switch p {
+		case ours, second:
+			return HIDCollection{Vendor: 0x10f5, Product: 0x5038, UsagePage: 0xff01}, true
+		case unread:
+			return HIDCollection{}, false
+		case foreign:
+			return HIDCollection{Vendor: 0x10f5, Product: 0x5039, UsagePage: 0xff01}, true
+		case half:
+			return HIDCollection{Vendor: 0x1234, Product: 0x5038}, false
+		}
+		t.Errorf("described %s", p)
+		return HIDCollection{}, false
+	}
+	got := l.among([]string{foreign, ours, half, second, elsewhere, unread}, describe)
+	want := []HIDCollection{
+		{Path: ours, Vendor: 0x10f5, Product: 0x5038, UsagePage: 0xff01, Interface: 2, Number: 4},
+		{Path: second, Vendor: 0x10f5, Product: 0x5038, UsagePage: 0xff01, Interface: 2, Number: 5},
+		{Path: unread, Vendor: 0x10f5, Product: 0x5038, Unread: true, Interface: 2, Number: 6},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %+v\nwant %+v", got, want)
+	}
+	if got := l.among([]string{foreign, half}, describe); got != nil {
+		t.Errorf("only another device: %+v", got)
+	}
 }
 
 func TestUnknownReleaseWithTheSameLayoutOpens(t *testing.T) {
