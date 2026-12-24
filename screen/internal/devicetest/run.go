@@ -53,7 +53,6 @@ const textNoAnswerPlain = "The device did not answer."
 // docs/design/device-test.md (Stream Deck and Kraken reads).
 const textNoAnswerKraken = "The Kraken did not answer the reads. It may need a start message first, which this test does not send because it changes a setting."
 
-// silentTexts is the text to show for a device that did not answer.
 var silentTexts = map[Silence]string{
 	SilentLogitech: textNoAnswer,
 	SilentRazer:    textNoAnswerRazer,
@@ -67,7 +66,6 @@ const textKrakenMasked = "Of each answer only the bytes the summary uses are sho
 
 // System is what the test needs of the computer; tests replace all of it.
 type System struct {
-	// Access opens the devices for the reads.
 	Access
 	// List lists the HID collections of every connected device.
 	List func() ([]device.HIDCollection, error)

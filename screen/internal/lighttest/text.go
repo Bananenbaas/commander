@@ -44,7 +44,7 @@ const (
 	textNotOpened   = "The %s couldn't be opened. Close other programs that use it and press Enter."
 	textSkip        = "To go on without the %s for now, type s and press Enter."
 	textSkipForGood = "To leave the %s out, type s and press Enter."
-	textAside       = "Back to the %s, which still has colors to show."
+	textAside       = "Back to the %s, which isn't done yet."
 
 	textStep     = "Step %d of %d: %s goes %s."
 	textFirst    = "If any light is %s or just changed, press Enter. If not, type n and press Enter."

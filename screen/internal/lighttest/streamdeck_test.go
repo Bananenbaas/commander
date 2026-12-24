@@ -232,6 +232,13 @@ func TestTheStreamDeckSoftwareBlocks(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 	b := deckBench(t)
+	b.running = []string{"OpenRGB.exe"}
+	b.press("1", "", "s", "", "s", "n", "")
+	if b.run(); b.opened != 0 {
+		t.Error("opened next to another lighting program")
+	}
+	wants(t, "screen", b.out.String(), "Back to the Elgato Stream Deck XL, which isn't done yet.\n")
+	b = deckBench(t)
 	b.press("1", "").press(deckHappy[:3]...)
 	b.then(key2{after: 3 * time.Second, do: func() { b.running = []string{"StreamDeck.exe"} }})
 	b.press("").then(key2{after: time.Second, do: func() { b.running = nil }})

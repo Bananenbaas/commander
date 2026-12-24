@@ -58,10 +58,6 @@ func readDevice(dev Device, sys System) (text string, noAnswer string) {
 	return scrub(b.String()), silentTexts[res.Silence]
 }
 
-// Requests sends a device its reads and writes every request to w with its
-// answer and time: for a Logitech device with HID++ collections, a Razer
-// product of razerProducts, a Stream Deck of streamDeckProducts and a
-// Kraken of krakenProducts. Any other device gets nothing sent.
 func Requests(w io.Writer, dev Device, a Access) Result {
 	switch {
 	case dev.Vendor == logitechVendor && a.OpenHIDPP != nil:
