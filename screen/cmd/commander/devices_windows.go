@@ -7,12 +7,30 @@ package main
 import (
 	"context"
 
+	"golang.org/x/sys/windows"
+
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/battery"
 	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
+	"github.com/Bananenbaas/commander/screen/internal/module"
+	"github.com/Bananenbaas/commander/screen/internal/pcinfo"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
+
+func (c *commanderRun) makeRegistry() (code int, ended bool) {
+	board, err := pcinfo.Board()
+	if err != nil {
+		c.logf("motherboard: not offered: %v", err)
+	}
+	c.reg, err = newRegistry(module.PC{Board: board}, c.logf)
+	if err != nil {
+		c.logf("not started: %v", err)
+		messageBox(errorBoxText("Commander can't start.", err), windows.MB_ICONWARNING)
+		return 1, true
+	}
+	return 0, false
+}
 
 func (c *commanderRun) followLead() {
 	lead, err := appdata.LoadFollow()

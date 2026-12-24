@@ -25,7 +25,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/icon"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/modules/kb7"
-	"github.com/Bananenbaas/commander/screen/internal/pcinfo"
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/startenv"
@@ -152,20 +151,7 @@ func commander(args []string) int {
 	startLogSettings(c.logf)
 
 	c.prev = supervisor.State{Phase: supervisor.Starting, Run: run.Status{Profile: -1}}
-	makeRegistry := func() (code int, ended bool) {
-		board, err := pcinfo.Board()
-		if err != nil {
-			c.logf("motherboard: not offered: %v", err)
-		}
-		c.reg, err = newRegistry(module.PC{Board: board}, c.logf)
-		if err != nil {
-			c.logf("not started: %v", err)
-			messageBox(errorBoxText("Commander can't start.", err), windows.MB_ICONWARNING)
-			return 1, true
-		}
-		return 0, false
-	}
-	if code, ended := makeRegistry(); ended {
+	if code, ended := c.makeRegistry(); ended {
 		return code
 	}
 	c.followLead()
