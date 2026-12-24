@@ -76,6 +76,7 @@ type Owner struct {
 	present   bool
 	failed    bool
 	held      bool
+	hidden    bool
 	clearAt   time.Time
 	pollAt    time.Time
 	settleAt  time.Time
@@ -132,7 +133,7 @@ func (o *Owner) Resumed() { o.signal(func(e *events) { e.resumed = true }) }
 func (o *Owner) Reload() { o.signal(func(e *events) { e.reload = true }) }
 
 func (o *Owner) Free() error {
-	held, _, err := o.fusion()
+	held, _, _, err := o.fusion()
 	switch {
 	case err != nil:
 		return fmt.Errorf("%w: %w", ErrUnknownPrograms, err)
@@ -235,28 +236,29 @@ func (o *Owner) differs() bool {
 	return err != nil || !slices.Equal(looks, o.sent)
 }
 
-func (o *Owner) fusion() (held bool, unseen, err error) {
+func (o *Owner) fusion() (held, hidden bool, unseen, err error) {
 	running, err := o.d.Running(procs.RGBFusion)
 	if err != nil {
-		return false, nil, err
+		return false, false, nil, err
 	}
 	for _, name := range procs.RGBFusion {
 		if running[name] && name != procs.RGBFusionApp {
-			return true, nil, nil
+			return true, false, nil, nil
 		}
 	}
 	if !running[procs.RGBFusionApp] {
-		return false, nil, nil
+		return false, false, nil, nil
 	}
 	shown, err := o.d.Shown([]string{procs.RGBFusionApp})
 	if err != nil {
-		return true, err, nil
+		return true, false, err, nil
 	}
-	return shown[procs.RGBFusionApp], nil, nil
+	held = shown[procs.RGBFusionApp]
+	return held, !held, nil, nil
 }
 
 func (o *Owner) look() (held, known bool) {
-	held, unseen, err := o.fusion()
+	held, hidden, unseen, err := o.fusion()
 	if err != nil {
 		o.logOnce(&o.programs, fmt.Sprintf("motherboard: checking the running programs: %v", err))
 		return false, false
@@ -267,6 +269,10 @@ func (o *Owner) look() (held, known bool) {
 	} else {
 		o.windows = ""
 	}
+	if hidden && !o.hidden {
+		o.d.Logf("motherboard: RGB Fusion is running without a window, which doesn't count as in use")
+	}
+	o.hidden = hidden
 	if held {
 		o.clearAt = time.Time{}
 		if !o.held {

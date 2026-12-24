@@ -328,6 +328,21 @@ func TestRGBFusionWithoutAWindowIsNotInUse(t *testing.T) {
 	b.want(4, inUse)
 }
 
+func TestTheLogNamesRGBFusionWithoutAWindow(t *testing.T) {
+	b := newBench(t, one(t, "pcie", red))
+	b.start()
+	for run := 1; run <= 2; run++ {
+		b.hidden = true
+		b.run(time.Minute)
+		b.save()
+		b.hidden = false
+		b.run(time.Minute)
+		if n := strings.Count(strings.Join(b.log, "\n"), "without a window"); n != run {
+			t.Errorf("run %d: logged %d times:\n%s", run, n, strings.Join(b.log, "\n"))
+		}
+	}
+	b.want(3, inUse)
+}
 func TestSentAgainWhenTheWindowOfRGBFusionCloses(t *testing.T) {
 	b := newBench(t, one(t, "pcie", red))
 	b.fusion = true
