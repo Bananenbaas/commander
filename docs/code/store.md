@@ -26,12 +26,19 @@
 ## Names of new files
 
 - `takenFiles` also gives the file that `settings.toml` names as the default profile, also when that file is gone. A new game profile with that name would become the default profile by itself.
-- `Migration` gives a program's game profile the name of its layout when the DisplayPad has buttons under that name (`slugOnThePad`). They belong to the game profile by that name.
-- `layout.Leftovers` gives only names of files in the root of the folder. The list can come with a folder from elsewhere, and the rewrite moves away what it names.
+- `Migration` gives a program's game profile the name of its layout when the DisplayPad has buttons under that name. They belong to the game profile by that name. Any other name it gives is free in every folder, so the game profile gets no buttons that belonged to something else.
+- `layout.Leftovers` gives only names of files in the root of the folder. The list can come with a folder from elsewhere, and the rewrite moves away what it names. The record of a conversion that stopped (`conversion-started.toml`) can come along too: it isn't used when it names a file outside the folder (`isInside`).
+- A rewrite that stopped after its `ready` mark still has game files to put in `profiles/`. `takenFiles` counts their names as taken.
+
+## A rewrite that goes on
+
+- The user can save with the KB7 off between the stop and the rest of the rewrite, and those saves don't touch the prepared files. `stagedGame` therefore takes the game file as it is now, and does to it what the rewrite had to do: take it off a place on the KB7 that it shared, and give it the short name of its layout when it has none. A game profile with a program whose file is gone was deleted, and stays gone. Without a program it can be one that the rewrite still has to make, so it's put there.
+- When the prepared files don't load together with what was saved since, the rewrite is planned anew.
 
 ## Order of writing
 
-- `Write.had` is the file as the save read it. `commitAll` compares every file with it before it writes the first one, and `replace` once more right before the rename, so a change that comes while a save works is never written over: the save ends with `ErrChanged` and puts the files it already wrote back, except one that has changed again since. A write without `had` replaces whatever is there. A file that has to be new has `had(nil)`, as every file of `DuplicateGame`.
+- `Write.had` is the file as the save read it. `commitAll` compares every file with it before it writes the first one, and `replace` once more right before the rename, so a change that comes while a save works is never written over: the save ends with `ErrChanged` and puts the files it already wrote back, except one that has changed again since. A write without `had` replaces whatever is there. A file that has to be new has `had(nil)`, as every file of `DuplicateGame`, `NewProfile`, and `LoadKept`.
 - `writeSynced` flushes the file before `put` renames it, so a power loss after the rename can't leave an empty file.
 - `commitWhole` writes everything or puts everything back, with the game file last. A crash in between leaves only files that no game profile uses.
+- A rename writes the game file and every button that names it with one `commitAll`, and so does a migration with its layouts and game files. A write that fails puts all of them back: a button never names a game profile that isn't there, and no program loses its game profile.
 - `removeGame` with `Files` moves every file to `backup/changed/`, also one that Commander wrote, and lists them in `Result.Moved`. `Result.Backups` has only the copies made before a file was rewritten. It takes the game file away first. A stop after it leaves only files that no game profile uses, and those load.

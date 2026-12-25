@@ -470,9 +470,9 @@ func TestSaveButtonsInterrupted(t *testing.T) {
 	broken := errors.New("disk full")
 	orig := newSaveWriter
 	t.Cleanup(func() { newSaveWriter = orig })
+	calls := 0
 	newSaveWriter = func(dir string) *writer {
 		w := newWriter(dir)
-		calls := 0
 		next := w.writeFile
 		w.writeFile = func(path string, data []byte) error {
 			calls++

@@ -84,6 +84,7 @@ type Result struct {
 	Moved    []string
 	Migrated bool
 	Written  bool
+	copied   map[string]bool
 }
 
 var ErrChanged = errors.New("the file was changed outside Commander")

@@ -582,6 +582,10 @@ func commitOne(w *writer, wr Write, res *Result) error {
 	}
 	if b != "" {
 		res.Backups = append(res.Backups, b)
+		if res.copied == nil {
+			res.copied = map[string]bool{}
+		}
+		res.copied[wr.Rel] = true
 	}
 	if err := w.replace(wr.Rel, wr.Data, time.Time{}, wr.had); err != nil {
 		return err
