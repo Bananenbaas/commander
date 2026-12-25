@@ -354,17 +354,27 @@
     var p = find(state.plugins, "id", a.plugin) || { values: [], actions: [], signals: [] };
     p.values.concat(p.actions, p.signals).forEach(function (e) {
       if (e[a.kind] && a.ids.indexOf(e.id) >= 0) {
-        out.icons[e.id] = drawn({}, 64, 64);
+        out.icons[e.id] = window.testIcon(e.id);
       }
     });
     return out;
+  }
+
+  function iconOfAPlugin(path) {
+    var stem = path.replace(/^media\/symbols\/|(-\d+)?\.png$/g, "");
+    return state.plugins.map(function (p) {
+      return p.values.concat(p.actions, p.signals).filter(function (e) {
+        return e.symbol && p.id + "-" + e.id === stem;
+      })[0];
+    }).filter(Boolean)[0];
   }
 
   function symbols(a) {
     var out = file("symbols");
     (a && a.used || []).forEach(function (path) {
       var own = find(out.symbols, "id", path.replace(/^media\/symbols\/|(-\d+)?\.png$/g, ""));
-      out.files[path] = own ? own.png : drawn({}, 64, 64);
+      var plugins = iconOfAPlugin(path);
+      out.files[path] = own ? own.png : plugins ? window.testIcon(plugins.id) : drawn({}, 64, 64);
       if (own) {
         out.of[path] = own.id;
       }
@@ -463,7 +473,7 @@
     folderInfo: function (a) { return filled("folderInfo", { dir: a.dir }); },
     gameProfile: function (a) { return gameProfile(a.id); },
     importFont: function () { return filled("path", { path: "media/fonts/example.ttf" }); },
-    importPicture: function () { return filled("path", { path: "media/pictures/example.png" }); },
+    importPicture: function (a) { return filled("path", { path: a.plugin ? "media/symbols/" + a.plugin + "-" + a.id + ".png" : "media/pictures/example.png" }); },
     installUpdate: function () { return file("update"); },
     keepAsIs: done,
     keptGameProfiles: function () {

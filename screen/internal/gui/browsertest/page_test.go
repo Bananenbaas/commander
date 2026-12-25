@@ -133,6 +133,7 @@ func standIn(t testing.TB, s screen) string {
 		"window.testState = " + text(t, state) + ";",
 		"window.CommanderOldButtons = " + text(t, s.oldButtons) + ";",
 		read(t, filepath.Join("testdata", "clock.js")),
+		read(t, filepath.Join("testdata", "icons.js")),
 		read(t, filepath.Join("testdata", "standin.js")),
 		read(t, filepath.Join("testdata", "seen.js")),
 		read(t, filepath.Join("testdata", "layout.js")),

@@ -155,9 +155,17 @@
       });
     }
 
+    function stepsFrom(step) {
+      var button = chosen();
+      if (!button || step === 1 && !button.steps.length && !button.state) {
+        return [1, 2, 3];
+      }
+      return step === 3 ? [3] : [1, 2];
+    }
+
     function open(step, back) {
       popup.open({
-        steps: !chosen() ? [1, 2, 3] : step === 3 ? [3] : [1, 2], step: step, place: { page: grid.page(), position: grid.position() },
+        steps: stepsFrom(step), step: step, place: { page: grid.page(), position: grid.position() },
         back: back || "place:" + grid.position(), onClose: closed
       });
     }

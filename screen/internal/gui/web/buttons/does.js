@@ -8,6 +8,7 @@
   var LONGEST = 5;
   var NOTCH = 0.1;
   var FIRST_HOLD = 1000;
+  var LOOK_EVERY = 1000;
 
   function menuOf(ctx, begin, add) {
     return P.menu.create(ctx, {
@@ -103,12 +104,15 @@
     } });
     var box = ctx.api.el("div", "brecording");
     var note = ctx.api.el("p", "note");
+    var came = ctx.api.el("p", "note");
+    var timer = window.setInterval(look, LOOK_EVERY);
+    var plugins = null;
     var rows = [];
     var recording = null;
     var menu = null;
     var on = { picking: null, record: changeKeys, move: move, remove: remove, choose: choose, draw: draw };
     on.chosen = work.steps[0] || null;
-    [list, box, note, add, runs.node].forEach(function (n) {
+    [list, box, note, add, came, runs.node].forEach(function (n) {
       node.appendChild(n);
     });
 
@@ -236,6 +240,12 @@
       }
     }
 
+    function look() {
+      if (plugins !== ctx.plugins()) {
+        draw();
+      }
+    }
+
     function showMenu(isNeeded) {
       if (menu && !isNeeded) {
         menu.end();
@@ -251,11 +261,14 @@
     }
 
     function refresh() {
+      plugins = ctx.plugins();
       drawRows();
       list.hidden = !rows.length;
       add.hidden = !rows.length || !!recording;
       box.hidden = !recording;
       note.hidden = !note.textContent;
+      came.hidden = work.by.steps !== "value" || !rows.length || !!recording;
+      ctx.fields.setText(came, came.hidden ? "" : ctx.words.steps.addedWith(work.came.name));
       runs.refresh();
       runs.node.hidden = runs.node.hidden || !!recording;
       showMenu(!rows.length && !recording);
@@ -270,6 +283,7 @@
         return !!menu && menu.back();
       },
       end: function () {
+        window.clearInterval(timer);
         endRecording();
         showMenu(false);
       }

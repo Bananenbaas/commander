@@ -172,7 +172,7 @@
         return line.example.length > 0;
       });
     });
-    return [build("p", "note", [(examples ? W.menu.notRunning : W.menu.off)(set.name)])];
+    return [build("p", "note", [(examples ? W.menu.notRunning : W.menu.off)(set.name, set.stopped)])];
   }
 
   function nothing(o, plugins) {

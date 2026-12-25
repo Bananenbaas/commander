@@ -135,7 +135,7 @@ func FitTitle(s Style) (title, size string) {
 	if w.name == "" {
 		return text, s.TitleSize
 	}
-	return w.cut(w.name, w.over[1]) + "\n" + text, s.TitleSize
+	return w.cutName() + "\n" + text, s.TitleSize
 }
 
 func CutTitle(s Style) (string, error) {
@@ -147,7 +147,7 @@ func CutTitle(s Style) (string, error) {
 		return "", err
 	}
 	if w.name != "" {
-		return w.cut(w.name, w.over[1]) + "\n" + w.cut(w.text, w.sizes[1]), nil
+		return w.cutName() + "\n" + w.cut(w.text, w.sizes[1]), nil
 	}
 	return w.cut(w.text, w.sizes[1]), nil
 }
@@ -159,6 +159,17 @@ func (w wording) cut(text string, px int) string {
 		}
 	}
 	return ""
+}
+
+func (w wording) cutName() string {
+	name := w.cut(w.name, w.over[1])
+	if name == w.name || strings.HasPrefix(w.name[len(name):], " ") {
+		return strings.TrimSpace(name)
+	}
+	if at := strings.LastIndex(name, " "); at > 0 {
+		return strings.TrimSpace(name[:at])
+	}
+	return name
 }
 
 func titleLines(s Style) ([]titleLine, error) {

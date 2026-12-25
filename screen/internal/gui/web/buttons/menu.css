@@ -242,6 +242,85 @@
 
 .bfind-list > .baction { margin-left: var(--s2); }
 
+.bvalue {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.bvalue.bfill {
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.bvalue > .note { margin: 0; }
+
+.bfield .boffer > .binput {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  width: 100%;
+  height: auto;
+  min-height: 34px;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bvalue .boffer > .binput {
+  min-height: 44px;
+  font-size: var(--t-head);
+}
+
+.boffer-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.boffer-now {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 50%;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.boffer-now[hidden] { display: none; }
+
+.boffer .bsign {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  stroke-width: 3;
+}
+
+.bwords,
+.bwords-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.bwords-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2);
+}
+
+.bwords[hidden],
+.bwords-pair[hidden] { display: none; }
+
+.bwords textarea.binput {
+  height: auto;
+  min-height: 34px;
+  field-sizing: content;
+  resize: none;
+}
+
 @container (max-width: 460px) {
   .bfind-columns {
     grid-auto-flow: row;

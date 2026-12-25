@@ -10,6 +10,10 @@
     return names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
   }
 
+  function inSettings(hasStopped) {
+    return (hasStopped ? "See why" : "Switch it on") + " in Settings, under Plugins.";
+  }
+
   function count(n) {
     return String(Math.round(n * 100) / 100);
   }
@@ -57,7 +61,8 @@
     choosePicture: "Choose picture",
     choosing: "Choosing",
     noFile: "Could not use this file",
-    noDialog: "Could not open the file dialog"
+    noDialog: "Could not open the file dialog",
+    alsoRuns: function (action) { return "Pressing this button also runs " + action + "."; }
   };
 
   var picture = {
@@ -141,6 +146,7 @@
     profile: "Profile",
     action: "Action",
     choice: "What it does",
+    addedWith: function (value) { return "Added with " + value + "."; },
     light: "Status light",
     onButton: { open: "Open", light: "Light" }
   };
@@ -194,8 +200,16 @@
     example: "Example",
     noValue: "Nothing right now",
     notFound: function (words) { return "Nothing found for " + quoted(words) + "."; },
-    notRunning: function (plugin) { return plugin + " isn't running, so you see examples. Switch it on in Settings, under Plugins."; },
-    off: function (plugin) { return plugin + " isn't running. Switch it on in Settings, under Plugins."; },
+    notRunning: function (plugin, hasStopped) { return plugin + " isn't running, so you see examples. " + inSettings(hasStopped); },
+    off: function (plugin, hasStopped) { return plugin + " isn't running. " + inSettings(hasStopped); },
+    noPlugin: {
+      values: function (id) { return "Commander can't find the plugin " + quoted(id) + ". Put its folder back, or choose another value."; },
+      actions: function (id) { return "Commander can't find the plugin " + quoted(id) + ". Put its folder back, or choose another action."; }
+    },
+    notOffered: {
+      values: function (plugin) { return plugin + " doesn't offer this value. Choose another one."; },
+      actions: function (plugin) { return plugin + " doesn't offer this action. Choose another one."; }
+    },
     noPlugins: "No plugins found. A plugin is a folder in plugins\\ in the configuration folder.",
     noValues: "Your plugins have no values to show on a button.",
     noActions: "Your plugins have no actions.",

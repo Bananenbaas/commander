@@ -414,6 +414,12 @@ func TestMenuOfPluginsThatDoNotRun(t *testing.T) {
 	p.visitTab("kb7", "buttons")
 	p.actionsMenu(ownSteps)
 	same(t, "the notes at the actions", p.namesIn(".bfind .note:not(.error)"), []string{"SC Link (unofficial) isn't running. Switch it on in Settings, under Plugins.", "Clock isn't running. Switch it on in Settings, under Plugins."})
+
+	p = openMenus(t, screen{}, with(thePlugin(), "status", "Stopped"), with(aPlugin("clock", "Clock", []object{}, []object{}), "status", "Could not start. The plugin's program file is missing."))
+	p.valuesMenu()
+	same(t, "the notes of plugins that stopped", p.namesIn(".bfind .note:not(.error)"), []string{
+		"SC Link (unofficial) isn't running, so you see examples. See why in Settings, under Plugins.", "Clock isn't running. See why in Settings, under Plugins.",
+	})
 }
 
 func TestMenuWithoutAnything(t *testing.T) {
@@ -778,11 +784,16 @@ const testContrast = `(function () {
 
 func (p *page) contrastOfTheMenu(when string) {
 	p.t.Helper()
+	p.contrastOf(when, ".bfind *")
+}
+
+func (p *page) contrastOf(when, selector string) {
+	p.t.Helper()
 	var all []struct {
 		What         string
 		Ratio, Least float64
 	}
-	p.js(testContrast, &all)
+	p.js(strings.Replace(testContrast, ".bfind *", selector, 1), &all)
 	lowest := 100.0
 	for _, one := range all {
 		lowest = min(lowest, one.Ratio)
@@ -792,14 +803,6 @@ func (p *page) contrastOfTheMenu(when string) {
 	}
 	p.t.Logf("%s: %d texts and signs, lowest contrast %v", when, len(all), lowest)
 }
-
-const drawnIcons = `(function (was, symbols) {
-	var next = 0;
-	HTMLCanvasElement.prototype.toDataURL = function () {
-		next += this.width === 64 ? 1 : 0;
-		return this.width === 64 ? symbols[next % symbols.length].png : was.apply(this, arguments);
-	};
-}(HTMLCanvasElement.prototype.toDataURL, testAnswers.symbols.symbols)), 0`
 
 func TestLayoutOfTheMenu(t *testing.T) {
 	long := strings.Repeat("Quantumspoolup", 4)
@@ -838,7 +841,6 @@ func TestLayoutOfTheMenu(t *testing.T) {
 			t.Run(name+" "+theme, func(t *testing.T) {
 				t.Parallel()
 				p := openMenus(t, screen{theme: theme}, append([]object{}, c.plugins...)...)
-				p.js(drawnIcons, nil)
 				if c.actions {
 					p.actionsMenu(ownSteps)
 				} else {
@@ -860,7 +862,6 @@ func TestLayoutOfTheMenu(t *testing.T) {
 
 func TestMenuInAContrastTheme(t *testing.T) {
 	p := openMenus(t, screen{}, thePlugin(), smallPlugin())
-	p.js(drawnIcons, nil)
 	p.do("Emulation.setEmulatedMedia", object{"features": []object{{"name": "forced-colors", "value": "active"}, {"name": "prefers-reduced-motion", "value": "reduce"}}})
 	p.valuesMenu()
 	p.searchFor("speed")

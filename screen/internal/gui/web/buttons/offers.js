@@ -3,7 +3,9 @@
 
 (function () {
   var RUNNING = "Running";
+  var OFF = "Off";
   var ICONS_AT_ONCE = 20;
+  var SWITCHES = "toggle";
 
   function listOf(value) {
     return Array.isArray(value) ? value : [];
@@ -72,10 +74,72 @@
     });
   }
 
+  function isRunning(plugin) {
+    return !!plugin.on && plugin.status === RUNNING;
+  }
+
+  function hasStopped(plugin) {
+    return !!plugin.on && !isRunning(plugin) && !String(plugin.status).startsWith(OFF);
+  }
+
+  function entryOf(plugins, id) {
+    return listOf(plugins).filter(function (plugin) {
+      return plugin.id === id;
+    })[0] || null;
+  }
+
+  function find(plugins, what, id, line) {
+    var plugin = entryOf(plugins, id);
+    var out = { plugin: plugin, name: plugin && plugin.name || id, running: !!plugin && isRunning(plugin), stopped: !!plugin && hasStopped(plugin), line: null, choice: null };
+    [].concat.apply([], plugin ? groupsOf(plugin, listOf(plugin[what])).map(function (group) {
+      return group.lines;
+    }) : []).some(function (one) {
+      var choice = one.choices.filter(function (c) {
+        return c.id === line;
+      })[0] || null;
+      if (choice || one.id === line) {
+        out.line = one;
+        out.choice = choice;
+      }
+      return !!out.line;
+    });
+    return out;
+  }
+
+  function nameOf(plugins, what, id, line) {
+    var found = find(plugins, what, id, line);
+    return (found.choice || found.line || { name: line }).name;
+  }
+
+  function partner(plugins, line) {
+    var plugin = entryOf(plugins, line.plugin);
+    var same = [].concat.apply([], plugin ? groupsOf(plugin, listOf(plugin.actions)).filter(function (group) {
+      return group.name === line.group;
+    }).map(function (group) {
+      return group.lines;
+    }) : []).filter(function (one) {
+      return one.name === line.name;
+    })[0];
+    var choice = same && same.choices.filter(function (one) {
+      return one.choice.toLowerCase() === SWITCHES;
+    })[0];
+    if (!same || same.choices.length && !choice || (choice || same).confirm) {
+      return null;
+    }
+    return { plugin: line.plugin, action: (choice || same).id };
+  }
+
+  function iconFor(line, choice) {
+    var from = [choice, line].filter(function (one) {
+      return !!one && one.icon === "symbol";
+    })[0];
+    return { plugin: line.plugin, source: line.source, of: line.plugin + "/" + (choice || line).id, id: from ? from.id : "" };
+  }
+
   function sets(plugins, what) {
     return listOf(plugins).map(function (plugin) {
       return {
-        plugin: plugin.id, name: plugin.name || plugin.id, running: !!plugin.on && plugin.status === RUNNING,
+        plugin: plugin.id, name: plugin.name || plugin.id, running: isRunning(plugin), stopped: hasStopped(plugin),
         groups: groupsOf(plugin, listOf(plugin[what]))
       };
     }).filter(function (set) {
@@ -156,5 +220,5 @@
     };
   }
 
-  window.CommanderOffers = { sets: sets, answers: answers };
+  window.CommanderOffers = { sets: sets, answers: answers, find: find, nameOf: nameOf, partner: partner, iconOf: iconFor };
 })();

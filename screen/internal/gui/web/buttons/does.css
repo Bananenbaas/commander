@@ -117,9 +117,10 @@
   grid-template-columns: subgrid;
 }
 
+.bsteprow .bfield .boffer > .binput { padding: 5px 1px 5px 14px; }
 .bsteprow .bfield > .label-caps { font-weight: 400; }
 .bsteprow .bfield > .note { grid-column: 2 / -1; }
-.wide > .bfield > .binput { grid-column: 2 / -1; }
+.wide > .bfield > :is(.binput, .boffer) { grid-column: 2 / -1; }
 .wide > .bfield:has(.bbrowse > :only-child) > .binput { grid-column: 2; }
 
 .bbrowse {
@@ -133,7 +134,7 @@
 
 @container (max-width: 419px) {
   .bsteprow-set.wide { grid-template-columns: minmax(0, 1fr) auto; }
-  .wide > .bfield > :is(.label-caps, .note, .binput, .bbrowse) { grid-column: 1 / -1; }
+  .wide > .bfield > :is(.label-caps, .note, .binput, .boffer, .bbrowse) { grid-column: 1 / -1; }
   .wide > .bfield:has(.bbrowse > :only-child) > .binput { grid-column: 1; }
   .bbrowse:has(> :only-child) { grid-column: 2; }
 }
