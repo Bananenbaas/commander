@@ -9,16 +9,38 @@
   var lastTimer = 0;
   var hop = new MessageChannel();
   var hops = [];
+  var closing = new Set();
 
   hop.port1.onmessage = function () {
     hops.shift()();
   };
 
-  function settle() {
+  new MutationObserver(function (list) {
+    list.forEach(function (m) {
+      var n = m.target;
+      if (n.localName !== "dialog" || m.oldValue === null || n.open || closing.has(n)) {
+        return;
+      }
+      closing.add(n);
+      n.addEventListener("close", function () {
+        closing.delete(n);
+      }, { once: true });
+    });
+  }).observe(document, { subtree: true, attributes: true, attributeFilter: ["open"], attributeOldValue: true });
+
+  function next() {
     return new Promise(function (resolve) {
       hops.push(resolve);
       hop.port2.postMessage(null);
     });
+  }
+
+  async function settle() {
+    await next();
+    for (var i = 0; closing.size && i < 10; i += 1) {
+      await new Promise(requestAnimationFrame);
+    }
+    closing.clear();
   }
 
   function add(fn, ms, every, args) {
