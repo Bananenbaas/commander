@@ -44,11 +44,8 @@ func (p *page) value(selector string) string {
 
 func (p *page) editTwoTabs() {
 	p.t.Helper()
-	p.click(".bplace:not(.empty)")
-	p.forward(time.Second)
-	p.write("#bp-title", "X")
-	p.forward(time.Second)
-	p.bar("after a button changed", "You have unsaved changes in Buttons. / Save / Discard")
+	p.deleteAt(1)
+	p.bar("after a button changed", kb7Waits)
 	p.click(keyed("tab:lighting"))
 	p.forward(time.Second)
 	p.setFocus(brightness)
@@ -58,7 +55,7 @@ func (p *page) editTwoTabs() {
 }
 
 func TestSecondOfTwoTabsFails(t *testing.T) {
-	p := open(t, screen{oldButtons: true})
+	p := open(t, screen{})
 	p.editTwoTabs()
 	p.click(keyed("tab:mixer"))
 	p.forward(time.Second)
@@ -80,7 +77,7 @@ func TestSecondOfTwoTabsFails(t *testing.T) {
 }
 
 func TestFirstOfTwoTabsFails(t *testing.T) {
-	p := open(t, screen{oldButtons: true})
+	p := open(t, screen{})
 	p.editTwoTabs()
 	p.next("saveDeviceProfile", object{"error": "saveDeviceProfile: something broke"})
 	p.fromNow()

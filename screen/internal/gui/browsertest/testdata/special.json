@@ -309,8 +309,8 @@
   "copy a button": [
     "page: kb7 buttons",
     "status: dot ok, Running · Space Trader",
-    "dialog: Copy the button to / Device / Game profile / Copy / Cancel",
-    "focus: bp-dlg-device"
+    "dialog: Copy the button to / Device / Game profile / Page / 1 / 2 / 3 / Choose an empty place. / + / + / + / + / + / Cancel",
+    "focus: to:profile"
   ],
   "copy of a game profile": [
     "page: game:profiles/space-trader-copy.toml",

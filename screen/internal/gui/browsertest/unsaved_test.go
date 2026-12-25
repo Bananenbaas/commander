@@ -9,45 +9,6 @@ import (
 	"time"
 )
 
-const (
-	oldButton    = ".bplace:not(.empty)"
-	copyTo       = ".bsel-acts [aria-haspopup=dialog]:nth-of-type(1)"
-	moveTo       = ".bsel-acts [aria-haspopup=dialog]:nth-of-type(2)"
-	buttonTitle  = "#bp-title"
-	waitsButtons = "You have unsaved changes in Buttons. / Save / Discard"
-)
-
-func (p *page) send(from string, device, profile int) {
-	p.t.Helper()
-	p.setFocus(from)
-	p.press("Enter", 0)
-	p.forward(time.Second)
-	for _, list := range []struct {
-		id   string
-		down int
-	}{{"#bp-dlg-device", device}, {"#bp-dlg-game", profile}} {
-		p.setFocus(list.id)
-		for range list.down {
-			p.press("ArrowDown", 0)
-		}
-	}
-	p.click(dialogGo)
-	p.forward(time.Second)
-	p.dialog("after the choice", "")
-}
-
-func (p *page) editTitle(add string) string {
-	p.t.Helper()
-	before := p.value(buttonTitle)
-	p.write(buttonTitle, add)
-	p.forward(time.Second)
-	after := p.value(buttonTitle)
-	if after == before {
-		p.t.Fatalf("the title is still %q", before)
-	}
-	return after
-}
-
 func (p *page) addProfile() {
 	p.t.Helper()
 	p.click(keyed("profile:new"))
@@ -86,72 +47,44 @@ func TestDeleteAfterTheGameProfileChanged(t *testing.T) {
 }
 
 func TestQuestionAfterTheProfileChanged(t *testing.T) {
-	each(t, map[string]struct {
-		open func(*page)
-		call string
-	}{
-		"take a game profile off": {func(p *page) {
-			p.editShortName("ST")
-			clicking(keyed("nav:game:profiles/deep-dive.toml"), ".gplace button.bsmall")(p)
-		}, "saveGameProfile"},
-		"copy a button": {func(p *page) {
-			clicking(oldButton)(p)
-			p.editTitle("X")
-			clicking(keyed("profile:0"))(p)
-			p.setFocus(copyTo)
-			p.press("Enter", 0)
-			p.forward(time.Second)
-		}, "placeButton"},
-	}, func(t *testing.T, c struct {
-		open func(*page)
-		call string
-	}) {
-		p := open(t, screen{oldButtons: c.call != "saveGameProfile"})
-		c.open(p)
-		if p.seen().dialog() == "" {
-			t.Fatal("no question opened")
-		}
-		p.press("s", withCtrl)
+	p := open(t, screen{})
+	p.editShortName("ST")
+	clicking(keyed("nav:game:profiles/deep-dive.toml"), ".gplace button.bsmall")(p)
+	if p.seen().dialog() == "" {
+		t.Fatal("no question opened")
+	}
+	p.press("s", withCtrl)
+	p.forward(time.Second)
+	if !p.saved() {
+		t.Fatal("Ctrl+S did not save")
+	}
+	p.fromNow()
+	if p.seen().dialog() != "" {
+		p.click("dialog[open] button:not(:disabled)")
 		p.forward(time.Second)
-		if !p.saved() {
-			t.Fatal("Ctrl+S did not save")
-		}
-		p.fromNow()
-		if p.seen().dialog() != "" {
-			p.click("dialog[open] button:not(:disabled)")
-			p.forward(time.Second)
-		}
-		same(t, "the calls for a profile the question was not about", p.asked(c.call), []string{})
-	})
+	}
+	same(t, "the calls for a profile the question was not about", p.asked("saveGameProfile"), []string{})
 }
 
 func TestDeleteAProfileWithOtherChangesWaiting(t *testing.T) {
 	each(t, map[string]func(*page){
 		"a copy to the DisplayPad": func(p *page) {
-			p.click(keyed("tab:buttons"))
-			p.forward(time.Second)
-			p.click(oldButton)
-			p.forward(time.Second)
-			p.send(copyTo, 1, 0)
+			clicking(keyed("tab:buttons"))(p)
+			p.sendsToThePad(copyButton, 5, nil)
 		},
 		"another profile's button": func(p *page) {
-			p.click(keyed("profile:1"))
-			p.forward(time.Second)
-			p.click(keyed("tab:buttons"))
-			p.forward(time.Second)
-			p.click(".bplace:nth-child(2)")
-			p.forward(time.Second)
-			p.editTitle("X")
-			p.click(".bplace:nth-child(1)")
-			p.forward(time.Second)
-			p.send(moveTo, 0, 2)
+			clicking(keyed("profile:1"), keyed("tab:buttons"))(p)
+			p.deleteAt(1)
+			clicking(at(0), moveButton)(p)
+			p.pick(targetGame, 2)
+			clicking(goal(8))(p)
 			same(p.t, "the profile after the move", p.say(`.chip[aria-pressed="true"] .name`), "Profile 4")
 		},
 	}, func(t *testing.T, change func(*page)) {
-		p := open(t, screen{oldButtons: true})
+		p := open(t, screen{})
 		p.addProfile()
 		change(p)
-		p.bar("before the delete", waitsButtons)
+		p.bar("before the delete", kb7Waits)
 		p.fromNow()
 		clicking(keyed("nav:game:profiles/profile-4.toml"))(p)
 		same(t, "the page while the changes wait", p.seen().Page, "kb7")
@@ -163,70 +96,6 @@ func TestDeleteAProfileWithOtherChangesWaiting(t *testing.T) {
 			t.Fatalf("the deletes are %q", got)
 		}
 	})
-}
-
-func TestEditWhileAButtonIsPlaced(t *testing.T) {
-	each(t, map[string]string{"copy": copyTo, "move": moveTo}, func(t *testing.T, how string) {
-		p := open(t, screen{oldButtons: true})
-		p.click(oldButton)
-		p.forward(time.Second)
-		p.next("placeButton", object{"wait": true, "early": true})
-		p.send(how, 1, 0)
-		p.click(".bplace:nth-child(2)")
-		p.forward(time.Second)
-		title := p.editTitle("X")
-		p.release("placeButton", 1)
-		p.forward(time.Second)
-		p.click(".bplace:nth-child(3)")
-		p.forward(time.Second)
-		p.click(".bplace:nth-child(2)")
-		p.forward(time.Second)
-		same(t, "the title typed meanwhile", p.value(buttonTitle), title)
-	})
-}
-
-func TestBarWhileAButtonIsPlaced(t *testing.T) {
-	each(t, map[string]struct{ answer, saved, bar, title string }{
-		"Save":    {saveButton, "saveBegin saveDeviceProfiles saveEnd", "", "HornX"},
-		"Discard": {saveDiscard, "", "", "Horn"},
-	}, func(t *testing.T, c struct{ answer, saved, bar, title string }) {
-		p := open(t, screen{oldButtons: true})
-		clicking(".bplace:nth-child(2)")(p)
-		p.editTitle("X")
-		clicking(oldButton)(p)
-		p.next("placeButton", object{"wait": true, "early": true})
-		p.send(copyTo, 1, 0)
-		p.fromNow()
-		clicking(c.answer)(p)
-		p.release("placeButton", 1)
-		p.forward(time.Second)
-		same(t, "the saves", p.savesAsked(), c.saved)
-		p.bar("in the end", c.bar)
-		clicking(".bplace:nth-child(2)")(p)
-		same(t, "the title in the end", p.value(buttonTitle), c.title)
-	})
-}
-
-func TestDraggedWhileItIsMoved(t *testing.T) {
-	p := open(t, screen{oldButtons: true})
-	clicking(oldButton)(p)
-	title := p.value(buttonTitle)
-	p.next("placeButton", object{"wait": true, "early": true})
-	p.send(moveTo, 1, 0)
-	p.dragAndDrop(".bplace:nth-child(1)", ".bplace:nth-child(2)", func() {})
-	p.forward(time.Second)
-	p.release("placeButton", 1)
-	p.forward(time.Second)
-	clicking(".bplace:nth-child(1)")(p)
-	if got := p.value(buttonTitle); got == title {
-		t.Errorf("%s is still there after it moved away", got)
-	}
-	p.fromNow()
-	clicking(saveButton)(p)
-	saves := p.asked("saveDeviceProfiles")
-	if len(saves) != 1 || strings.Count(saves[0], `"title":"`+title+`"`) != 1 {
-		t.Errorf("%s has to be saved once: %q", title, saves)
-	}
 }
 
 func TestEditDuringASaveOfAScreen(t *testing.T) {
@@ -270,9 +139,6 @@ func TestOlderReadAnswersLast(t *testing.T) {
 		edit        func(*page)
 	}{
 		"game profile": {"gameProfile", "#gp-short", func(p *page) { p.visitTab(aGame, "") }, func(p *page) { p.write("#gp-short", "ST") }},
-		"buttons": {"deviceProfile", buttonTitle, func(p *page) {
-			p.click(oldButton)
-		}, func(p *page) { p.write(buttonTitle, "X") }},
 		"lighting": {"deviceLight", brightness, func(p *page) {
 			p.click(keyed("tab:lighting"))
 		}, func(p *page) { p.setFocus(brightness); p.press("Home", 0) }},
@@ -281,7 +147,7 @@ func TestOlderReadAnswersLast(t *testing.T) {
 		open        func(*page)
 		edit        func(*page)
 	}) {
-		p := open(t, screen{oldButtons: c.read == "deviceProfile"})
+		p := open(t, screen{})
 		c.open(p)
 		p.forward(time.Second)
 		p.next(c.read, object{"wait": true, "early": true})
@@ -312,14 +178,13 @@ func TestOlderReadAnswersDuringTheNextEdit(t *testing.T) {
 		edit func(p *page, key string)
 	}{
 		"game profile": {"gameProfile", func(p *page) { p.visitTab(aGame, "") }, func(p *page, _ string) { p.write("#gp-short", "ST") }},
-		"buttons":      {"deviceProfile", clicking(oldButton), func(p *page, _ string) { p.write(buttonTitle, "X") }},
 		"lighting":     {"deviceLight", clicking(keyed("tab:lighting")), func(p *page, key string) { p.setFocus(brightness); p.press(key, 0) }},
 	}, func(t *testing.T, c struct {
 		read string
 		open func(*page)
 		edit func(p *page, key string)
 	}) {
-		p := open(t, screen{oldButtons: c.read == "deviceProfile"})
+		p := open(t, screen{})
 		c.open(p)
 		p.forward(time.Second)
 		c.edit(p, "Home")
@@ -360,30 +225,6 @@ func TestEditDuringTheSaveBeforeLeaving(t *testing.T) {
 	if saves := p.asked("saveGameProfile"); len(saves) != 1 || !strings.Contains(saves[0], `"shortName":"STAR"`) {
 		t.Errorf("the next saves are %q", saves)
 	}
-}
-
-const locked = `deviceProfile: open C:\Example\Commander\devices\kb7\profiles\desktop.toml: The process cannot access the file because it is being used by another process.`
-
-func TestMovedToAProfileThatDoesNotLoad(t *testing.T) {
-	each(t, map[string]string{"Save": saveButton, "Discard": saveDiscard}, func(t *testing.T, answer string) {
-		p := open(t, screen{oldButtons: true})
-		p.click(oldButton)
-		p.forward(time.Second)
-		p.next("deviceProfile", object{"error": locked})
-		p.send(moveTo, 0, 0)
-		same(t, "the profile after the move", p.say(`.chip[aria-pressed="true"] .name`), "Desktop")
-		if got := p.seen().Errors; !slices.ContainsFunc(got, func(e string) bool { return strings.HasPrefix(e, "Could not read this profile.") }) {
-			t.Fatalf("the errors after the move are %q", got)
-		}
-		p.bar("after the move", waitsButtons)
-		p.fromNow()
-		p.click(answer)
-		p.forward(time.Second)
-		p.bar("after the click", "")
-		if saves := p.savesAsked(); (answer == saveButton) != strings.Contains(saves, "saveDeviceProfile") {
-			t.Errorf("the saves are %q", saves)
-		}
-	})
 }
 
 func TestLightingEditedWhileAProfileIsMade(t *testing.T) {
@@ -445,63 +286,4 @@ func TestTypedWhileItBecomesTheDefaultProfile(t *testing.T) {
 	if saves := p.asked("saveGameProfile"); len(saves) != 1 || !strings.Contains(saves[0], `"id":"desktop"`) || !strings.Contains(saves[0], `"shortName":"ST"`) || !strings.Contains(saves[0], `"program":""`) {
 		t.Errorf("the saves are %q", saves)
 	}
-}
-
-func TestPickedForAButtonThatMoves(t *testing.T) {
-	const second, third = ".bplace:nth-child(2)", ".bplace:nth-child(3)"
-	swap := func(p *page) {
-		p.dragAndDrop(second, third, func() {})
-		p.forward(time.Second)
-	}
-	swapBack := func(p *page) {
-		p.dragAndDrop(third, second, func() {})
-		p.forward(time.Second)
-	}
-	each(t, map[string]struct {
-		pick, call, button, path string
-		then                     func(*page)
-		want                     int
-	}{
-		"symbol":                  {"__pickPicture", "importPicture", "Choose symbol", "media/pictures/example.png", swap, 1},
-		"picture":                 {"__pickPicture", "importPicture", "Choose picture", "media/pictures/example.png", swap, 1},
-		"font":                    {"__pickFont", "importFont", "Choose font", "media/fonts/example.ttf", swap, 1},
-		"symbol, then Discard":    {"__pickPicture", "importPicture", "Choose symbol", "media/pictures/example.png", func(p *page) { swap(p); clicking(saveDiscard)(p) }, 0},
-		"symbol, then moved away": {"__pickPicture", "importPicture", "Choose symbol", "media/pictures/example.png", func(p *page) { p.send(moveTo, 1, 0); swapBack(p) }, 0},
-	}, func(t *testing.T, c struct {
-		pick, call, button, path string
-		then                     func(*page)
-		want                     int
-	}) {
-		p := open(t, screen{oldButtons: true})
-		clicking(second)(p)
-		title := p.editTitle("Y")
-		clicking(saveButton)(p)
-		p.next(c.pick, object{"change": object{"path": `C:\Example\example`}})
-		p.next(c.call, object{"wait": true})
-		p.js(`Array.from(document.querySelectorAll(".bdock button")).filter(function (b) { return b.textContent === `+text(t, c.button)+`; })[0].click()`, nil)
-		p.forward(time.Second)
-		c.then(p)
-		p.release(c.call, 1)
-		p.forward(time.Second)
-		if !p.saved() {
-			p.fromNow()
-			clicking(saveButton)(p)
-		}
-		with, got := 0, p.asked("saveDeviceProfile", "saveDeviceProfiles")
-		for _, save := range got {
-			for _, b := range strings.Split(save, `"page"`) {
-				if !strings.Contains(b, c.path) {
-					continue
-				}
-				with++
-				if !strings.Contains(b, `"title":"`+title+`"`) {
-					t.Errorf("it is on another button than %s: %s", title, b)
-				}
-			}
-		}
-		if with != c.want {
-			t.Errorf("%d buttons have it, want %d: %q", with, c.want, got)
-		}
-		same(t, "what is busy in the end", p.seen().Busy, []string{})
-	})
 }

@@ -3,122 +3,20 @@
 package browsertest
 
 import (
-	"strings"
 	"testing"
 	"time"
 )
 
 const notSent = "Could not send the changes to your devices yet. Commander tries again within a minute."
 
-const recordKeys = ".bsteps ~ .row > button:nth-of-type(2)"
-
 func TestAnsweredAfterAnotherProfileIsShown(t *testing.T) {
-	const makeDefault = ".gacts .bsmall:not(.danger)"
-	each(t, map[string]struct {
-		call, busy  string
-		start, away func(*page)
-	}{
-		"the default profile": {"setDefaultProfile", "", func(p *page) {
-			p.visitTab(aGame, "")
-			clicking(makeDefault, dialogGo)(p)
-		}, clicking(keyed("nav:game:profiles/deep-dive.toml"))},
-		"a symbol": {"importPicture", "Choosing", func(p *page) {
-			clicking(oldButton)(p)
-			p.next("__pickPicture", object{"change": object{"path": `C:\Example\example.png`}})
-			p.js(`Array.from(document.querySelectorAll(".bdock button")).filter(function (b) { return b.textContent === "Choose symbol"; })[0].click()`, nil)
-			p.forward(time.Second)
-		}, clicking(keyed("profile:0"), oldButton)},
-	}, func(t *testing.T, c struct {
-		call, busy  string
-		start, away func(*page)
-	}) {
-		p := open(t, screen{oldButtons: c.call == "importPicture"})
-		p.next(c.call, object{"wait": true, "error": "busy"})
-		c.start(p)
-		c.away(p)
-		if !strings.Contains(p.say("#main"), c.busy) {
-			t.Fatalf("no button says %s before the answer", c.busy)
-		}
-		p.release(c.call, 1)
-		p.forward(time.Second)
-		same(t, "what is busy after the answer", p.seen().Busy, []string{})
-		if c.busy != "" && strings.Contains(p.say("#main"), c.busy) {
-			t.Errorf("a button still says %s", c.busy)
-		}
-	})
-}
-func TestStateWhileAButtonIsSent(t *testing.T) {
-	each(t, map[string]struct{ page, how string }{
-		"copy on the DisplayPad": {"displaypad", copyTo},
-		"move on the DisplayPad": {"displaypad", moveTo},
-		"copy on the KB7":        {"kb7", copyTo},
-	}, func(t *testing.T, c struct{ page, how string }) {
-		p := open(t, screen{oldButtons: true})
-		if c.page != "kb7" {
-			p.visitTab(c.page, "")
-		}
-		p.click(oldButton)
-		p.forward(time.Second)
-		p.click(c.how)
-		p.forward(time.Second)
-		p.focus("when the question opens", "bp-dlg-device")
-		p.become("saved")
-		p.forward(time.Second)
-		p.focus("after a state", "bp-dlg-device")
-		var modal bool
-		if p.js(`!!document.querySelector("dialog[open]:modal")`, &modal); !modal {
-			t.Error("the question no longer holds the page after a state")
-		}
-		p.press("Tab", 0)
-		p.focus("after Tab", "bp-dlg-game")
-	})
-}
-
-func TestKeysInAQuestionWhileRecording(t *testing.T) {
-	each(t, map[string]struct {
-		how     string
-		records bool
-	}{
-		"copy":                {copyTo, true},
-		"move":                {moveTo, true},
-		"copy, not recording": {copyTo, false},
-	}, func(t *testing.T, c struct {
-		how     string
-		records bool
-	}) {
-		const steps = ".bsteps"
-		p := open(t, screen{oldButtons: true})
-		p.click(oldButton)
-		p.forward(time.Second)
-		if c.records {
-			p.click(recordKeys)
-			p.forward(time.Second)
-			same(t, "the button while recording", p.say(recordKeys), "Stop")
-		}
-		before := p.say(steps)
-		p.click(c.how)
-		p.forward(time.Second)
-		p.press("Tab", 0)
-		p.focus("after Tab", "bp-dlg-game")
-		p.press("Escape", 0)
-		p.forward(time.Second)
-		p.dialog("after Escape", "")
-		same(t, "the button's steps", p.say(steps), before)
-		p.bar("after Escape", "")
-	})
-}
-
-func TestWorkDialogWhileRecording(t *testing.T) {
-	p := open(t, screen{oldButtons: true})
-	clicking(oldButton, recordKeys)(p)
-	before := p.say(".bsteps")
-	p.failSave("not saved")
-	p.dialog("while recording", notSaved)
-	p.press("Escape", 0)
+	p := open(t, screen{})
+	p.next("setDefaultProfile", object{"wait": true, "error": "busy"})
+	p.visitTab(aGame, "")
+	clicking(".gacts .bsmall:not(.danger)", dialogGo, keyed("nav:game:profiles/deep-dive.toml"))(p)
+	p.release("setDefaultProfile", 1)
 	p.forward(time.Second)
-	p.dialog("after Escape", "")
-	same(t, "the button's steps", p.say(".bsteps"), before)
-	same(t, "the button after Escape", p.say(recordKeys), "Record keys")
+	same(t, "what is busy after the answer", p.seen().Busy, []string{})
 }
 
 func TestFailuresAreSaid(t *testing.T) {

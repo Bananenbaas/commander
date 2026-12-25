@@ -109,17 +109,6 @@ func TestFocusAfterTheSaveBar(t *testing.T) {
 	})
 }
 
-func TestFocusAfterTheFieldBeforeTheSaveBarIsGone(t *testing.T) {
-	p := open(t, screen{oldButtons: true})
-	clicking(oldButton)(p)
-	p.editTitle("X")
-	p.js(`document.activeElement.blur()`, nil)
-	p.setFocus(saveButton)
-	p.press("Enter", 0)
-	p.forward(time.Second)
-	p.focus("after Enter", "tab:buttons")
-}
-
 func TestClosingTheWindowWithANameTyped(t *testing.T) {
 	const (
 		asks  = "You have unsaved changes in KB7. Save or discard them to go on. / Save / Discard / Keep editing"

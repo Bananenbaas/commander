@@ -200,11 +200,11 @@ document.addEventListener("click", function (e) {
   }
 });`)}))
 	both.run(t, func(t *testing.T) {
-		p := open(t, screen{oldButtons: true})
+		p := open(t, screen{})
 		p.click(".bplace:not(.empty)")
 		p.forward(time.Second)
 	})
-	same(t, "the differences", both.found.lines(), []string{"focus: another button.bplace in div#tabpanel has it, number 2 instead of number 1"})
+	same(t, "the differences", both.found.lines(), []string{"focus: button[data-key=place:1] in div#tabpanel has it instead of button[data-key=place:0] in div#tabpanel"})
 }
 
 func TestPlacesOutOfSightAreCompared(t *testing.T) {

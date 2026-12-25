@@ -4,17 +4,9 @@ package browsertest
 
 import (
 	"encoding/json"
-	"strings"
 	"testing"
 	"time"
 )
-
-func (p *page) titles() string {
-	p.t.Helper()
-	var out []string
-	p.js(`Array.from(document.querySelectorAll(".bgrid .bplace")).map(function (n) { return n.classList.contains("empty") ? "" : n.getAttribute("aria-label") || ""; })`, &out)
-	return strings.Join(out, "|")
-}
 
 func TestStateDuringADragOfASlider(t *testing.T) {
 	p := open(t, screen{})
@@ -36,14 +28,14 @@ func TestStateDuringADragOfASlider(t *testing.T) {
 }
 
 func TestStateDuringADragOfAButton(t *testing.T) {
-	each(t, map[string]struct{ page, tab, from, to, bar string }{
-		"to an empty place": {"kb7", "buttons", ".bgrid .bplace:nth-child(1)", ".bgrid .bplace:nth-child(9)", "You have unsaved changes in Buttons. / Save / Discard"},
-		"on the DisplayPad": {"displaypad", "displaypad:buttons", ".bgrid .bplace:nth-child(1)", ".bgrid .bplace:nth-child(2)", "You have unsaved changes in DisplayPad. / Save / Discard"},
-	}, func(t *testing.T, c struct{ page, tab, from, to, bar string }) {
-		p := open(t, screen{oldButtons: true})
+	each(t, map[string]struct{ page, tab, to, bar string }{
+		"to an empty place": {"kb7", "buttons", at(8), kb7Waits},
+		"on the DisplayPad": {"displaypad", "displaypad:buttons", at(1), padWaits},
+	}, func(t *testing.T, c struct{ page, tab, to, bar string }) {
+		p := open(t, screen{})
 		p.visitTab(c.page, c.tab)
-		before := p.titles()
-		p.dragAndDrop(c.from, c.to, func() {
+		before := p.titlesShown()
+		p.dragAndDrop(at(0), c.to, func() {
 			p.become("away")
 			p.forward(time.Second)
 			same(t, "the status during the drag", p.seen().Status, goesOn)
@@ -51,7 +43,7 @@ func TestStateDuringADragOfAButton(t *testing.T) {
 		got := p.seen()
 		same(t, "the status after the drag", got.Status, "KB7 not connected")
 		same(t, "the bar after the drag", got.Bar, c.bar)
-		if p.titles() == before {
+		if p.titlesShown() == before {
 			t.Errorf("nothing moved: %s", before)
 		}
 	})
