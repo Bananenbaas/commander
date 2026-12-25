@@ -398,10 +398,10 @@ func TestButtonPageWithoutButtons(t *testing.T) {
 	p.next("deviceProfile", aProfile("n1"))
 	p.click(`#main [data-key="displaypad:game:profiles/deep-dive.toml"]`)
 	p.forward(time.Second)
-	same(t, "the line under the cards", p.say(".bnote"), "This profile has no buttons yet. The DisplayPad shows Desktop's buttons while it's active.")
+	same(t, "the line under the cards", p.say(".bnote"), "This profile has no buttons yet. The DisplayPad shows Desktop's buttons while it's active. / "+dragHint)
 	p.click(`#main [data-key="displaypad:game:desktop"]`)
 	p.forward(time.Second)
-	same(t, "the line at a profile with buttons", p.say(".bnote"), "")
+	same(t, "the line at a profile with buttons", p.say(".bnote"), dragHint)
 }
 
 func TestButtonPageLeavesTheDeviceAlone(t *testing.T) {

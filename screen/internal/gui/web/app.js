@@ -3753,7 +3753,7 @@
 
   // profileGone goes to the lowest profile left after profile n was
   // deleted; what was unsaved in n went with it.
-  function profileGone(n) {
+  function profileGone(n, id) {
     var low = -1;
     profiles().forEach(function (p) {
       if (typeof p.number === "number" && p.number !== n && (low < 0 || p.number < low)) {
@@ -3761,9 +3761,8 @@
       }
     });
     app.leaving = null;
-    kb7Editors().forEach(function (e) {
-      e.ed.discard();
-    });
+    editor.drop(id);
+    lighting.discard();
     app.kb7Want = low;
     app.kb7Profile = low;
     kb7Editors().forEach(function (e) {
@@ -5040,7 +5039,10 @@
     profileEd = window.CommanderProfile.create({
       call: call, el: el, plainError: plainError, sentences: sentences, onDirtyChange: onDirtyChange,
       whenSaved: whenSaved, onDuplicated: profileMade, onDeleted: profileGone,
-      atRest: atRest, names: NAMES
+      atRest: atRest, names: NAMES,
+      state: function () {
+        return app.state;
+      }
     });
   }
   if (window.CommanderScreen) {

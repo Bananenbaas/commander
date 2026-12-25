@@ -2,6 +2,8 @@
 "use strict";
 
 (function () {
+  var DOES = ["action", "confirm", "mode", "state"];
+
   function create(api) {
     var el = api.el;
     var device = api.device;
@@ -18,7 +20,13 @@
     var board = el("div", "bboard");
     var large = el("div", "blarge");
     var picture = el("img");
-    var note = el("p", "note bnote");
+    var picked = el("div", "bpicked");
+    var actions = el("div", "bactions");
+    var notes = el("div", "bnote");
+    var lines = {
+      outside: el("p", "note error warm"), error: el("p", "note error"), saved: el("p", "note bsaid"),
+      device: el("p", "note"), hint: el("p", "note")
+    };
     var count = el("span", "bcount");
     var pages = pageRow();
     large.setAttribute("aria-hidden", "true");
@@ -28,14 +36,23 @@
     if (pages) {
       board.appendChild(pages.node);
     }
-    [board, large, cards.node, note].forEach(function (n) {
+    actions.appendChild(action("delete", words.remove, "bin", "danger", deleteChosen));
+    picked.appendChild(large);
+    picked.appendChild(actions);
+    [board, picked, cards.node].forEach(function (n) {
       set.appendChild(n);
     });
-    node.appendChild(problem);
-    node.appendChild(set);
+    notes.setAttribute("aria-live", "polite");
+    Object.keys(lines).forEach(function (name) {
+      notes.appendChild(lines[name]);
+    });
+    [problem, set, notes].forEach(function (n) {
+      node.appendChild(n);
+    });
     node.style.setProperty("--columns", String(device.columns));
     var view = null;
     var waits = false;
+    var wasDirty = false;
     var watch = new ResizeObserver(size);
 
     function size() {
@@ -63,6 +80,21 @@
           size();
         });
       }
+    }
+
+    function action(key, text, sign, cls, onClick) {
+      var button = el("button", "btn baction " + cls);
+      button.type = "button";
+      button.setAttribute("data-key", "button:" + key);
+      button.appendChild(window.CommanderSigns.sign(sign));
+      button.appendChild(el("span", "", text));
+      button.addEventListener("click", onClick);
+      return button;
+    }
+
+    function deleteChosen() {
+      store.remove({ page: grid.page(), position: grid.position() });
+      grid.focus();
     }
 
     function pageRow() {
@@ -114,12 +146,44 @@
       n.hidden = !text;
     }
 
+    function errorsOf(list, drawn) {
+      function said(at) {
+        return list.filter(function (e) {
+          return (DOES.indexOf(e.field) >= 0) === at;
+        }).map(function (e) {
+          return e.message;
+        });
+      }
+      return { shows: (drawn.error ? [drawn.error] : []).concat(said(false)), does: said(true) };
+    }
+
+    function drawNotes(saved) {
+      var shown = !set.hidden;
+      say(lines.outside, store.outside() ? words.changedOutside + " " + words.saveOrDiscard : "");
+      say(lines.error, store.error());
+      say(lines.saved, shown ? store.notes().join("\n") : "");
+      say(lines.device, shown && device.line ? device.line(saved, store.profile()) : "");
+      say(lines.hint, shown ? words.dragging : "");
+    }
+
+    function tellDirty() {
+      var dirty = store.dirty();
+      if (dirty !== wasDirty) {
+        wasDirty = dirty;
+        if (api.onDirtyChange) {
+          api.onDirtyChange(dirty);
+        }
+      }
+    }
+
     function draw() {
       sizeSoon();
+      tellDirty();
       var saved = store.saved();
       var failed = store.problem();
       say(problem, failed);
       set.hidden = !saved || !!failed;
+      drawNotes(saved);
       say(count, saved && device.count ? " \u00b7 " + device.count(saved) : "");
       if (set.hidden) {
         return;
@@ -132,12 +196,12 @@
         pages.draw();
       }
       large.classList.toggle("none", !button);
+      actions.hidden = !button;
       picture.hidden = !src;
       if (src && picture.getAttribute("src") !== src) {
         picture.src = src;
       }
-      cards.draw(button, { shows: drawn.error ? [drawn.error] : [] });
-      say(note, device.line ? device.line(saved, store.profile()) : "");
+      cards.draw(button, errorsOf(store.errorsAt(grid.page(), grid.position()), drawn));
     }
 
     store.onChange(function (fresh) {
@@ -148,6 +212,12 @@
     });
     pictures.onDrawn(draw);
     grid.onChoose(draw);
+    store.onLand(function (at, turn) {
+      if (turn) {
+        grid.choose(at.page, at.position);
+      }
+      grid.land(at);
+    });
     draw();
 
     return {
@@ -161,15 +231,19 @@
         }
       },
       refresh: store.refresh,
-      dirty: function () {
-        return false;
-      },
+      dirty: store.dirty,
       save: function () {
-        return Promise.resolve(true);
+        return store.save().then(function (ok) {
+          var at = ok ? null : store.firstError();
+          if (at && device.pages.indexOf(at.page) >= 0) {
+            grid.choose(at.page, at.position);
+          }
+          return ok;
+        });
       },
-      discard: function () {},
-      drop: function () {},
-      dropOn: function () {},
+      discard: store.discard,
+      drop: store.drop,
+      dropOn: grid.dropOn,
       stopRecording: function () {}
     };
   }

@@ -2,6 +2,8 @@
 "use strict";
 
 (function () {
+  var LANDED_MS = 1200;
+
   function places(device) {
     var out = [];
     for (var row = 0; row < device.rows; row++) {
@@ -21,6 +23,8 @@
     var page = device.pages[0];
     var chosen = 0;
     var told = [];
+    var dragged = -1;
+    var landed = null;
     node.setAttribute("role", "group");
     var all = places(device).map(function (at) {
       return makePlace(at);
@@ -34,12 +38,14 @@
       var picture = el("img");
       var plus = el("span", "bplus", "+");
       var mark = el("span", "bmark");
+      var flag = el("span", "bflag");
       button.type = "button";
       button.setAttribute("data-key", "place:" + at.position);
       picture.alt = "";
       picture.draggable = false;
       plus.setAttribute("aria-hidden", "true");
-      [picture, plus, mark].forEach(function (n) {
+      flag.appendChild(window.CommanderSigns.sign("warning"));
+      [picture, plus, mark, flag].forEach(function (n) {
         button.appendChild(n);
       });
       button.addEventListener("click", function () {
@@ -48,7 +54,84 @@
       button.addEventListener("keydown", function (e) {
         onArrow(e, at);
       });
-      return { at: at, node: button, picture: picture, mark: mark };
+      makeDraggable(button, at.position);
+      return { at: at, node: button, picture: picture, mark: mark, flag: flag };
+    }
+
+    function makeDraggable(button, position) {
+      button.addEventListener("dragstart", function (e) {
+        dragged = position;
+        e.dataTransfer.effectAllowed = "copyMove";
+        e.dataTransfer.setData("text/plain", String(position));
+        button.classList.add("dragging");
+      });
+      button.addEventListener("dragend", function () {
+        dragged = -1;
+        button.classList.remove("dragging");
+      });
+      takeDrops(button, function (e) {
+        if (dragged === position) {
+          return "";
+        }
+        return !e.ctrlKey ? "move" : store.at(page, position) ? "" : "copy";
+      }, function (how, from) {
+        var to = { page: page, position: position };
+        if (how === "copy") {
+          store.copy(from, to);
+          return;
+        }
+        chosen = chosen === from.position ? position : chosen === position ? from.position : chosen;
+        store.move(from, to);
+      });
+    }
+
+    function takeDrops(n, takes, drop) {
+      function how(e) {
+        return dragged >= 0 && store.at(page, dragged) ? takes(e) : "";
+      }
+      n.addEventListener("dragover", function (e) {
+        var effect = how(e);
+        n.classList.toggle("drop", !!effect);
+        if (effect) {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = effect;
+        }
+      });
+      n.addEventListener("dragleave", function () {
+        n.classList.remove("drop");
+      });
+      n.addEventListener("drop", function (e) {
+        var effect = how(e);
+        var from = { page: page, position: dragged };
+        n.classList.remove("drop");
+        e.preventDefault();
+        if (effect) {
+          dragged = -1;
+          drop(effect, from);
+        }
+      });
+    }
+
+    function dropOn(n, profile) {
+      takeDrops(n, function (e) {
+        return profile === store.profile() ? "" : e.ctrlKey ? "copy" : "move";
+      }, function (how, from) {
+        store.place(how, from, device.id, profile, null);
+      });
+    }
+
+    function land(at) {
+      if (landed) {
+        clearTimeout(landed.timer);
+      }
+      landed = {
+        page: at.page, position: at.position,
+        timer: setTimeout(function () {
+          landed = null;
+          all.forEach(drawPlace);
+        }, LANDED_MS)
+      };
+      all.forEach(drawPlace);
     }
 
     function onArrow(e, at) {
@@ -81,12 +164,19 @@
       var drawn = button ? pictures.get(button) : null;
       var src = drawn && drawn.src ? drawn.src : "";
       var error = drawn && drawn.error ? drawn.error : "";
+      var faults = button ? store.errorsAt(page, position) : [];
       p.node.hidden = !shown;
+      p.node.draggable = !!button;
+      p.node.classList.toggle("landed", !!landed && landed.page === page && landed.position === position);
+      p.node.classList.toggle("flagged", faults.length > 0);
+      p.flag.hidden = !faults.length || !!error;
       p.node.classList.toggle("empty", !button);
       p.node.classList.toggle("broken", !!error);
       p.node.setAttribute("aria-pressed", position === chosen ? "true" : "false");
       p.node.setAttribute("aria-label", words.place(p.at.row + 1, p.at.column + 1) + ": " +
-        (button ? button.title || words.noTitle : words.empty));
+        [button ? button.title || words.noTitle : words.empty].concat(faults.map(function (e) {
+          return e.message;
+        })).join(". "));
       p.node.tabIndex = position === chosen ? 0 : -1;
       p.node.title = error;
       p.picture.hidden = !src;
@@ -108,6 +198,11 @@
         return chosen;
       },
       choose: choose,
+      focus: function () {
+        all[chosen].node.focus();
+      },
+      land: land,
+      dropOn: dropOn,
       onChoose: function (fn) {
         told.push(fn);
       },

@@ -35,7 +35,15 @@
     needsAFix: "Could not save. A button needs a fix.",
     dragging: "Drag a button to another place, or onto a game profile to move it there. Hold Ctrl to copy.",
     changedOutside: "This profile was changed outside Commander since you opened it.",
-    saveOrDiscard: "Save to replace that change, or Discard to load it."
+    saveOrDiscard: "Save to replace that change, or Discard to load it.",
+    saved: "Saved.",
+    savingTo: function (device) { return "Saving to " + device; },
+    newSteps: "Commander uses the new steps now.",
+    filesKept: function (files) {
+      return "Commander doesn't keep comments, so it copied your original file to " + files.join(", ") + " first.";
+    },
+    programsMoved: "Programs that switch profiles are now game profiles in the sidebar.",
+    labelLeft: function (from, to) { return from + " label is not shown on " + to + "."; }
   };
 
   var shows = {
