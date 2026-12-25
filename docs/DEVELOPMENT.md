@@ -475,7 +475,13 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   Commander up to v0.3.0-beta.3 with such a `config\` ran as portable;
   `takeOverSettings` takes over its preferences into `%APPDATA%` once, and must
   run before `--setup` writes there, or it would undo the Setup's choices.
-  That file can stand in a folder other accounts can write to, so it never
+  The Setup makes a program folder outside the user's profile with rights of its
+  own and asks once about one that other accounts can change
+  (`installer-portable.md`, "Who can change the program"). In
+  `commander.iss`, pointers are 32 bits wide, as the Setup is a 32-bit program:
+  the calls to Windows for those rights need a change when that ends.
+  The portable settings can stand in a folder other accounts can write to, so that
+  file never
   decides anything about security: `portablePreferences`
   (`appdata/takeover.go`) lists the keys that come over, each checked, and a
   new setting stays out unless it is added there. Plugin consents never come

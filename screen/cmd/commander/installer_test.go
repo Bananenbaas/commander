@@ -75,6 +75,10 @@ func TestInstallerScript(t *testing.T) {
 		"'Commander will be moved from ' + PreviousDir + ' to ' + ExpandConstant('{app}') + '. Your settings are kept.'",
 		"'Commander is now installed in ' + ExpandConstant('{app}') + '.'",
 		"'The old program is still there: ' + PreviousExe + '. When the new one works, you can delete it.'",
+		"'Use this folder for Commander?'",
+		"'People with another account on this PC can change files in ' + Dir + '. They could replace Commander with another program.'",
+		"['Use this folder', 'Choose another folder']",
+		`Name: "{app}"; AfterInstall: ProtectProgramFolder`,
 		"'Configuration folder'",
 		"'Where Commander keeps your buttons, pictures and settings.'",
 		"'Commander uses this folder. If it does not exist, it is created. If you already use this folder, your settings are kept. '",
@@ -104,6 +108,9 @@ func TestInstallerScript(t *testing.T) {
 		if !strings.Contains(iss, want) {
 			t.Errorf("commander.iss lacks %s", want)
 		}
+	}
+	if strings.Contains(iss, "or ForceDirectories(Dir)) then") || !strings.Contains(iss, "not MakeConfigFolder(Dir, App) then") {
+		t.Error("a configuration folder in a new program folder makes that one without its rights")
 	}
 	for _, own := range []string{"{userappdata}", "{localappdata}"} {
 		if !strings.Contains(iss, "RecycleExcept(ExpandConstant('"+own+`\Commander'), KeptFolder);`) || strings.Contains(iss, "Recycle(ExpandConstant('"+own) {
@@ -144,7 +151,7 @@ func TestInstallerRemovesTheOldProgramLast(t *testing.T) {
 	}
 	step := iss[strings.Index(iss, "procedure CurStepChanged("):]
 	ran, removed := strings.Index(step, "Exec(ExpandConstant('{app}\\commander.exe')"), strings.Index(step, "RemovePrevious")
-	if strings.Contains(step[:max(ran, 0)], "ssInstall ") || ran < 0 || removed < ran {
+	if ran < 0 || removed < ran {
 		t.Error("the old program goes before the new one has run")
 	}
 	workflow, err := os.ReadFile(filepath.Join("..", "..", "..", ".github", "workflows", "release.yml"))

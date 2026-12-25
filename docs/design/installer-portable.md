@@ -207,6 +207,42 @@ a refused `/DIR` ends before anything is installed.
 `DirExistsWarning=no`: a folder that is there is fine, and Inno's question
 about it would stop a silent install.
 
+**Who can change the program.** In the default folder only this user,
+administrators and Windows can change files. On most other drives, everyone who
+can sign in to the PC can, and could replace `commander.exe`, which then runs
+under this user's account. So:
+
+- **A folder the Setup makes** outside the user's profile gets its own rights:
+  this user, administrators and Windows can change files, other accounts can only
+  read and start them (`CreateProtected`). The folder is made with those rights in
+  one call, so nobody can put a file in it before. That also goes when the next
+  page makes a configuration folder in it first (`MakeConfigFolder`). New files take the rights over,
+  so updates, moves and the uninstaller work as anywhere else. The folders above
+  it get the rights Windows gives them.
+- **A folder that exists** keeps its rights.
+- **When another account can still change files there**, the page asks once whether
+  to use the folder. Setup reads the real rights: of the folder itself and, as
+  someone who can rename a folder above it can put another one in its place, of
+  every folder above it. For a missing folder it makes the folder for the try
+  above and reads what it got. A drive without rights, such as exFAT, counts as
+  open to everyone. When Windows doesn't tell the rights, the log says so and the
+  page asks nothing. The default folder and the one Commander is in now are not
+  asked about; a silent install only writes it to the log.
+
+`CHANGE_RIGHTS` in the script are the rights to add a file or a folder, to delete
+and to take over the rights; `REPLACE_RIGHTS`, for the folders above, those to
+rename or delete a folder and to take over its rights. A drive itself can't be
+renamed, so its right to delete doesn't count.
+
+Other accounts are all but this user, administrators, Windows' own accounts and
+sandboxed apps. The script reads the rights as SDDL text and leaves out entries
+that forbid something, so it can ask when nothing is wrong, but not the other
+way around.
+
+After a new installation of Windows the user has another identity: a protected
+folder on a second drive then lets them read, and only an administrator can
+change files there, as in an old user profile.
+
 **Settings next to the program.** With the program in `D:\commander` and the
 settings in `D:\commander\config`, the folders look like the portable version.
 `portableStart` (`installed_windows.go`) therefore asks the apps list entry
@@ -268,7 +304,7 @@ the license texts and the uninstaller the apps list named before the install. A
 file added to `[Files]` must be added to that list too. It also deletes the
 files an update noted (`docs/DEVELOPMENT.md`), and the folder when it is then
 empty. It does nothing when the old folder is the new one in another spelling
-(it tries that with a file), or when a link leads there: Inno's RedirectionGuard
+(`SharesFiles` tries that with a file, and counts them as one when it can't), or when a link leads there: Inno's RedirectionGuard
 doesn't let Setup follow links a user made.
 
 `commander.exe --setup` gets
@@ -453,6 +489,7 @@ name it, were added on 2026-12-25 and are proposals; the rest is approved.
 | Page 2, used for other things | Commander needs a folder of its own, and {path} is used for other things. Choose another folder. |
 | Page 2, settings folder | Commander keeps its settings in {path}. Choose another folder for the program. |
 | Page 2, log folder | Commander keeps its logs in {path}. Choose another folder for the program. |
+| Page 2, other accounts can change files there | Use this folder for Commander? / People with another account on this PC can change files in {path}. They could replace Commander with another program. Buttons: Use this folder, Choose another folder |
 | Page 3 heading | Configuration folder |
 | Page 3 subheading | Where Commander keeps your buttons, pictures and settings. |
 | Page 3 body | Commander uses this folder. If it does not exist, it is created. If you already use this folder, your settings are kept. Commander sorts files from an older version into new subfolders. It first puts a copy of them in a subfolder named backup. Your other files stay where they are. |
@@ -621,8 +658,9 @@ Still open:
 - The WebView2 check of "Privacy statement" above is not done.
 - The Setup with the page for the program folder (2026-12-25) is compiled with
   Inno Setup 6.7.4 but has not run yet. Only its check of the folder ran, on
-  test folders, and later the functions that remove the old program, the update
-  files and the folders at uninstall. The look of the page, a move to another
+  test folders, and later the functions that read and set the rights of a folder
+  and that remove the old program, the update files and the folders at uninstall.
+  The look of the page, the question about other accounts, a move to another
   folder, a silent install, an install over an older one and the
   uninstall need a desktop check.
 - Compiling the script, installing Inno Setup on the runner, the zip, and

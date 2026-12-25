@@ -9,7 +9,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ### Added
 - The Setup lets you choose the folder Commander is installed in. Updates and
   a newer Setup keep that folder. If you choose another one later, the Setup
-  removes the program from the old folder and keeps your settings.
+  removes the program from the old folder and keeps your settings. If the Setup
+  makes a new folder outside your user folder, other accounts on the PC can't
+  change files in it. If they can change files in the folder you choose, the
+  Setup tells you.
 
 ### Changed
 - After an update from v0.2.0-beta.3 or older, your plugins are off. Switch
