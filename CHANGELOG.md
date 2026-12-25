@@ -9,7 +9,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ### Added
 - KB7 and DisplayPad: the Buttons tab has a new page. It shows your buttons, and
   what the selected button shows and does. To set up a button, select an empty
-  place or Change. A dialog with a preview then takes you through the settings
+  spot or Change. A dialog with a preview then takes you through the settings
   one step at a time, and Save there saves the button right away. When you move,
   copy, or delete a button on the page, the change still waits until you select
   Save at the bottom.
@@ -29,10 +29,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   save or discard them. Before, the window closed and the changes were lost.
 - Buttons: Commander now has 14 icons you can put on a button. You can still use
   an icon from a file.
-- Buttons: Copy to... and Move to... now let you choose the page and the place in
-  a picture of the device. Before, the button always went to the first free
-  place.
-- Buttons: to copy a button to an empty place on the same page, hold Ctrl while
+- Buttons: Copy to... and Move to... now let you choose the page and the spot in
+  a picture of the device. Before, the button always went to the first empty
+  spot.
+- Buttons: to copy a button to an empty spot on the same page, hold Ctrl while
   you drag it.
 - Buttons: when a text is too long for a button, Commander says so while you
   type, and the preview shows how much of it fits.
@@ -44,7 +44,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Plugins: a plugin can mark an action as dangerous, such as ejecting from a
   ship. A button with that action runs only after you hold it for 1.5 seconds,
   so a single tap does nothing. You can set another time for that button, from 1
-  to 5 seconds. You can also switch off holding for it. Commander then tells you
+  to 5 seconds. You can also turn off holding for it. Commander then tells you
   what one press does, and asks if you're sure.
 - For people who write plugins: a plugin can now group its values and actions,
   give examples, bring its own icons, send the number behind a value, and ask
@@ -53,6 +53,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
   lists all its actions keeps working without a change.
 
 ### Changed
+- Many texts in the window, the system tray, the Setup, and the device test are
+  clearer. The same thing now has the same name everywhere: you turn a device, a
+  service, or a plugin on and off, and you switch only from one game profile to
+  another. Some names in the window changed, such as "Restore a deleted game
+  profile" (was "Load a kept game profile") and, in Settings, "Device to follow"
+  (was "Follow the profile of").
+- When Commander can't check for updates because there's no connection, it now says
+  that it can't reach GitHub. Before, it showed a technical message.
 - KB7: on the Buttons tab, the page numbers now stand under the buttons. How many
   pictures are in use now stands in the line under the KB7's name.
 - Plugins: a button now stops at its Plugin action step when the action can't
@@ -61,7 +69,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The log: when the KB7 doesn't answer a lighting command in time, the log now
   also shows the last 40 steps before it, at most once each time the keyboard
   connects.
-- After an update from v0.2.0-beta.3 or older, your plugins are off. Switch
+- After an update from v0.2.0-beta.3 or older, your plugins are off. Turn
   each one on again in Settings: Commander asks once whether you trust it.
   The earlier approval was in the configuration folder, where other programs
   and people could have changed it.
@@ -77,7 +85,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   tab, with a dot at the active one, as on the KB7's page.
 - KB7 and DisplayPad: the Mixer tab, the screen timeout, and the lock screen
   picture now say that they apply to all game profiles.
-- When you delete a game profile with "Also delete its files from the disk", all
+- When you delete a game profile with "Also delete its files" selected, all
   its files now go to `backup/changed`, and Commander says so.
 - KB7: the Profile tab is gone. Duplicate and Delete are on the game profile's
   own page. After you add a profile with +, the tab you were on stays open.
@@ -110,7 +118,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   keys, the keys you press now go to it instead of into the recording.
 - With the keyboard: after Save, Discard, or Keep editing, the focus goes back
   to where it was. After you add a profile with +, it goes to that profile.
-- Plugins: a plugin that you switch off and right back on no longer loses its
+- Plugins: a plugin that you turn off and right back on no longer loses its
   values and actions.
 - KB7: when Commander quits right after you chose another profile on the
   keyboard, the lighting that stays is now that profile's.
@@ -123,9 +131,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   over the theme, the sidebar, the battery icon, the device whose profile it
   follows, and the names and switches of your devices from
   `config\commander`. For your safety it doesn't take over the rest: check
-  your update and log settings, and switch on your plugins again.
+  your update and log settings, and turn on your plugins again.
 - The Setup now tells you when it couldn't save your configuration folder, Start
-  with Windows or the update check. Until now, only a log said so.
+  with Windows, or the update check. Until now, only a log said so.
 
 ## [0.3.0-beta.3] - 2026-12-25
 

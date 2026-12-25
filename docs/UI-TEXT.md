@@ -40,12 +40,27 @@ has a word for.
 - No exclamation marks. No "please". No "successfully".
 - A sentence ends with a full stop; a button, tab, heading or menu item has
   none.
+- A comma before "and" and "or" in a list of three or more: "a website, a file,
+  or a folder".
+- Contractions: "isn't", "doesn't", "didn't", "can't". Three things keep the
+  long form: the lead "Could not", the status words "not connected" and "not
+  responding", and "is not using the KB7".
 - "Commander" is the program, always with a capital, never "the app".
 - The place of Commander's icon is the **system tray** ("the system
   tray", "System tray" as a heading), never "tray" alone or "notification
   area" (2026-12-13).
 
 ## Glossary
+
+### Words with one job (2026-12-25)
+
+| Use | For | Do not use |
+|---|---|---|
+| **turn on**, **turn off** | a device, a service, a setting, a plugin, a status light, holding. Where turning off a device could sound like its own power switch, the text says "in Commander" | switch on, switch off |
+| **switch** | only going from one game profile to another | |
+| **select** | something you see on the screen: a button, a key on the picture, Save | click (except "right-click"), pick |
+| **choose** | something from a list, a menu, or a file dialog | pick |
+| **spot** | where a button sits on a page: "an empty spot", and "Row 1, column 2" for a screen reader | place |
 
 ### Devices
 
@@ -92,7 +107,7 @@ decision 1.
 | **key** | a key of a keyboard, also as what a mouse button sends | button (for a key) |
 | **step** | one thing a KB7 button does: press keys, wait, start a program, open a website | action |
 | **lighting**, **effect**, **layer** | the KB7's lighting, as today | RGB, LED (except in technical notes) |
-| **status light** | a named on/off color on keys that a key or a screen button switches on or off | key state, lighting state, state (for this thing) |
+| **status light** | a named on/off color on keys that a key or a screen button turns on or off | key state, lighting state, state (for this thing) |
 | **not responding** | a device that is connected but does not reply | did not answer, not answering, no answer |
 | **DPI**, **DPI level**, **default DPI** | the mouse's pointer speed settings | step, sensitivity, CPI |
 | **report rate** | how often the mouse reports | polling rate |
@@ -165,19 +180,19 @@ typed error or a sentinel, and the layer above words it (`errors.Is` and
 `errors.As`, never the text of an error):
 
 - A device's switch or name, when the settings file is the cause: "Could not
-  switch off the G703. Commander can't save its settings.", "Could not
-  switch on My board. Commander can't read its settings.", and for a rename
+  turn off the G703. Commander can't save its settings.", "Could not
+  turn on My board. Commander can't read its settings.", and for a rename
   "Could not save. Commander can't save its settings." (the window puts
   "Could not save." in front). The sentence names no device.
 - The G703, with the device's name ("The G703 ...", "My board ..."):
   - "Could not save. Commander can't store the G703's default settings.
     Nothing has been changed." (the first save could not keep the default
     settings, so it wrote nothing to the mouse)
-  - "Could not save. The G703 did not accept the changes. Nothing has been
+  - "Could not save. The G703 didn't accept the changes. Nothing has been
     changed."
   - "The changes are saved on the G703, but the G703 isn't using them."
     (no lead: the changes did reach the mouse)
-  - "G703 not connected. Switch it on, or plug in its receiver." (also when
+  - "G703 not connected. Turn it on, or plug in its receiver." (also when
     the receiver was pulled out while Commander read or wrote the mouse)
   - "Could not restore the default settings. Commander can't read the G703's
     saved default settings."
@@ -196,6 +211,10 @@ typed error or a sentinel, and the layer above words it (`errors.Is` and
 - The end of a save, when the files are saved and Commander still has to send
   them: "Could not send the changes to your devices yet. Commander tries
   again within a minute."
+- A check for updates without a connection: "Could not check for updates.
+  Commander can't reach GitHub."
+- A failure that came without a reason: "Could not save. The reason is
+  unknown."
 - A plugin, in Settings, after "Could not start.":
   - "The plugin's program file is missing."
   - "Commander can't read the plugin's plugin.toml file."
@@ -205,7 +224,8 @@ typed error or a sentinel, and the layer above words it (`errors.Is` and
   - "The plugin's program sent a message Commander can't read."
 
 After a save that left the KB7 in upload mode, the error says what
-happened and no more, and the advice "Unplug the KB7 and plug it back in."
+happened and no more: "Could not save to the KB7. Commander was interrupted while
+sending a picture." The words "upload mode" stay in the log. The advice "Unplug the KB7 and plug it back in."
 ("Unplug My board and plug it back in.") stands once: under the error in
 the window, and as the title of the system tray's notification.
 
@@ -277,9 +297,9 @@ error, and the layer above words it with the name (`store.ErrProfilesFull`,
 Settings shows the name too: the label of each device's switch in
 Settings, Devices and the battery icon's choice in Settings, General show
 the name as the sidebar does, cut with "…" where it does not fit and in
-full on hover, and the line under a switched-off device names it in the
-sentence ("Switched off. Commander does not look for My board."). The name
-there is the one in Commander's settings, so a device that is switched off
+full on hover, and the line under a device that is turned off names it in the
+sentence ("Turned off. Commander doesn't look for My board."). The name
+there is the one in Commander's settings, so a device that is turned off
 keeps it.
 
 Only the product's line keeps the product's name, also for a renamed
@@ -431,7 +451,7 @@ Reasons (never the error text of Windows):
 - a file in use: "Another program has one of Commander's files open."
 - the new Commander did not start (with "Could not restart Commander."):
   "Windows didn't let Commander start again."
-- anything else: "Something unexpected went wrong. Commander's log has the
+- anything else: "Something unexpected happened. Commander's log has the
   details." The error itself goes to commander.log.
 ### The sign of life (2026-12-13)
 
@@ -465,7 +485,8 @@ The status is "KB7 not in use by Commander", the first line of the popover for
 every device ("DisplayPad not in use by Commander"). The page's notice takes
 the place of "not connected". What would go to the device once it is connected
 or responds again doesn't go there, so that sentence is left out: after a save
-"Saved." alone, and on the KB7's page "Not sent to the KB7 yet." alone.
+"Saved." alone, and on the KB7's page "The KB7 doesn't have your changes yet."
+alone.
 
 When a part is missing of a KB7 with firmware that is known to work, the
 firmware is not blamed: "KB7 not responding", "The KB7 isn't responding." and
@@ -480,8 +501,8 @@ Three forms, each with one job. A thing gets one of them, never two.
   control below has to finish ("Switch to this when").
 - **A note** under a field or a row of buttons says what the user needs to
   know before choosing: what the setting does, and what it applies to. It
-  is always visible and one or two short sentences: "Commander switches to
-  this profile while this program is running."
+  is always visible and one or two short sentences: "Commander uses this
+  profile while this program is running."
 - **A "?"** behind a word or a line says what it means, for whoever does
   not know yet. It shows on hover only, so the page stays quiet: the "?"
   behind a step's name, behind a row of "What each device does", beside the
@@ -519,12 +540,44 @@ also stands at the top of that page, with the name: "Could not duplicate Space
 Trader. The drive is full." It goes when you leave that page. Only the game profile
 that is copied has a button that reads "Duplicating".
 
-After a delete the default profile's page says "Space Trader was deleted." With
-"Also delete its files from the disk" ticked, a second line says where they went:
+A device's row has the button "Take off the KB7" or "Put on the KB7". The line
+about Duplicate uses the same words, and so do the question ("Take Star Citizen off
+the KB7?") and the line while every place is in use: "All 5 profiles on the KB7 are
+in use. Take another game profile off the KB7 first."
 
-- one file: "Its file was moved to backup/changed/profiles-space-trader-....toml, so
-  it can be restored."
-- more than one: "Its files were moved to backup/changed, so they can be restored."
+After a delete the default profile's page says "Space Trader was deleted." With
+"Also delete its files" selected, a second line says where they are:
+
+- one file: "Its file is now in backup/changed/profiles-space-trader-....toml, in
+  case you want it back."
+- more than one: "Its files are now in backup/changed, in case you want them back."
+
+A game profile whose files stayed can come back from New, under "Restore a deleted
+game profile".
+
+### After a save (2026-12-25)
+
+- a change that shows at once: "Saved. Your changes are in effect now."
+- a change the device gets later: "Saved. The DisplayPad will get your changes when
+  you connect it." The other cases have the same form ("The KB7 will get your
+  changes when ...", "The KB7 doesn't have your changes yet. It will get them when
+  it responds again.").
+- a file someone wrote by hand: "Commander doesn't keep comments in the files it
+  saves. Your original is in backup/game.toml."
+
+A page whose file changed outside Commander says: "This profile was changed outside
+Commander since you opened it. Select Save to keep your version, or Discard to load
+the outside changes."
+
+### A button (2026-12-25)
+
+- The three steps of the window that changes a button have one form: "What this
+  button shows", "How this button looks", "What this button does".
+- "When to run" has the choices "When you press it", "After you hold it", and "While
+  you hold it".
+- A dangerous action asks before one press runs it: "Turn off holding for this
+  button?" with the button "Turn off holding".
+- "Text before the value" and "Text after the value" stand around a plugin's value.
 
 ### A device page
 
@@ -550,11 +603,11 @@ added later:
   without any has no Advanced tab.
 - The service card has the service as its heading ("Mountain's Base Camp
   service"), and under it the sentence, the "?" and the power button of the
-  vendor-service notice. It shows whether the service runs or is switched
+  vendor-service notice. It shows whether the service runs or is turned
   off. When the service is not installed there is no card.
 - The vendor-service notice on the other tabs shows only while the service
-  runs. When the service is switched off the notice is gone, and the Advanced
-  tab is where users switch the service on again. The Advanced tab shows the
+  runs. When the service is turned off the notice is gone, and the Advanced
+  tab is where users turn the service on again. The Advanced tab shows the
   card and not the notice too.
 - The tab and the card come from one piece of code for every device
   (`advancedTab` in `web/app.js`, `card` in `web/service.js`).
@@ -564,25 +617,26 @@ device's name in them:
 
 | Text |
 |---|
-| Default settings: the KB7 as it was before using Commander. |
+| Default settings: how the KB7 was before you used Commander. |
 | Saved 29 Nov 2026 · factory settings |
 | Restore default settings |
 | Restore the default settings of the KB7? ... |
 | The KB7 has been restored to its default settings. |
 | ... followed, only when there are notes, by "1 note is in the log." or "2 notes are in the log." |
-| Commander never changed the KB7, so its current settings are saved as its default settings. |
+| Commander hasn't changed the KB7 yet, so it saved the current settings as the default settings. |
 | Factory reset the KB7 (only where the device has a factory reset) |
 
 A device whose changes stay in Commander while it isn't connected says so
 after a save, in one sentence for every device (`savedLater` in
-`web/app.js`): "Saved. It goes to the DisplayPad when it is connected." While the device is
+`web/app.js`): "Saved. The DisplayPad will get your changes when you connect it." While the device is
 connected but Commander can't use it, "Saved." stands alone.
 
 While the maker's program has the device, its page says so in two sentences,
 the same for every device, and the sidebar's popover has the same two: "Base
-Camp is running and controls the DisplayPad. Close Base Camp to use the
-DisplayPad here.", "RGB Fusion is running and controls the X570 AORUS MASTER.
-Close RGB Fusion to use the X570 AORUS MASTER here."
+Camp is controlling the DisplayPad. Close Base Camp to use the DisplayPad in
+Commander.", "RGB Fusion is controlling the X570 AORUS MASTER. Close RGB Fusion
+to use the X570 AORUS MASTER in Commander.", "G HUB is controlling the G703. Close
+G HUB to use the G703 in Commander."
 
 The motherboard's page has one tab, Lighting (approved 2026-12-24):
 
@@ -604,11 +658,11 @@ words in place of the ones that say "service" (approved 2026-12-24):
 | Text |
 |---|
 | Gigabyte's RGB Fusion (RGBFusion.exe) is running in the background. |
-| Switch RGB Fusion off (the power button) |
+| Turn RGB Fusion off (the power button) |
 | About RGB Fusion (the name of the "?") |
-| RGB Fusion only controls lighting and keeps running after you close it. Switching it off stops it and keeps it from starting with Windows. Opening it again undoes that. Windows asks for permission. You only need it for lighting Commander doesn't control, such as memory. Select the ? to read more. (the "?" on hover) |
+| RGB Fusion only controls lighting and keeps running after you close it. Turning it off stops it and keeps it from starting with Windows. Opening it again undoes that. Windows asks for permission. You only need it for lighting Commander doesn't control, such as memory. Select the ? to read more. (the "?" on hover) |
 | You didn't allow the change at the Windows prompt, so RGB Fusion is still running. |
-| Gigabyte's RGB Fusion wasn't switched off and is still running. |
+| Gigabyte's RGB Fusion wasn't turned off and is still running. |
 | Gigabyte's RGB Fusion isn't responding. Restart the PC to stop it. |
 | Gigabyte's RGB Fusion has stopped, but it still starts with Windows. |
 
@@ -618,11 +672,11 @@ of Windows is still there. The power button stays beside it, to try again. The
 sentence goes away when the entry is gone, when RGB Fusion runs again (then the
 first sentence comes back) and when Commander is started again.
 
-Commander can't switch RGB Fusion back on: opening it does that. So the notice
-goes away once it is switched off, and the page has no Advanced tab for it.
+Commander can't turn RGB Fusion back on: opening it does that. So the notice
+goes away once it is turned off, and the page has no Advanced tab for it.
 When the motherboard's page gets more tabs, the card goes on its Advanced tab
 too, as on every device. While RGB Fusion's window is open the page shows the
-two sentences above ("RGB Fusion is running and controls ..."), without a power
+two sentences above ("RGB Fusion is controlling ..."), without a power
 button.
 
 The names of the parts come from the table of motherboards
@@ -705,5 +759,5 @@ the tooltips alike.
 6. Progress lines use "Saving": "Saving buttons: profile 2 of 3", "Saving
    lighting and names", "Restoring default settings: profile 2 of 5".
    "Sending pictures to the KB7: 7 of 13" stays.
-7. The Defaults card of every device opens with "Default settings: the KB7 as
-   it was before using Commander." (with the device's name).
+7. The Defaults card of every device opens with "Default settings: how the KB7
+   was before you used Commander." (with the device's name).

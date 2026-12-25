@@ -84,7 +84,7 @@ with nothing set up, and the window fills it.
   folder. Commander then uses
   `config` as its configuration folder and keeps its settings, logs and the
   window's WebView2 data in `config\commander`, never in `%APPDATA%` or
-  `%LOCALAPPDATA%`. Start with Windows is off until you switch it on.
+  `%LOCALAPPDATA%`. Start with Windows is off until you turn it on.
   Settings shows a line "Portable" under the folder.
 - **Bare**: `commander-windows-amd64.exe` anywhere you can write to, as
   before.
@@ -120,13 +120,13 @@ Right-click the icon for the menu:
   itself. A balloon about something that went wrong always shows.
   A save that does not reach the KB7 (the KB7 isn't responding, for example
   because its own menu was open) stays in the dialog instead: "Could not
-  save to the KB7. The KB7 isn't responding. Your changes are kept in
-  Commander and go to the KB7 when it responds again.", with **Try again**
+  save to the KB7. The KB7 isn't responding. Your changes are saved in
+  Commander. The KB7 will get them when it responds again.", with **Try again**
   and **Close**. Commander then writes the save by itself as soon as the
   KB7 responds again: the first time it is back, and when that fails too,
   again at the earliest 1, 5 and then every 15 minutes after the last try.
-  Until then the KB7's page says "Not sent to the KB7 yet. It goes there
-  when the KB7 responds again." with **Try again**. Commander remembers
+  Until then the KB7's page says "The KB7 doesn't have your changes yet. It
+  will get them when it responds again." with **Try again**. Commander remembers
   this across a restart (`devices/kb7/defaults/owed` in the configuration folder) and
   forgets it when it stops using the KB7.
 - **Restore Commander settings**: shown only while Commander is not using
@@ -200,7 +200,7 @@ is one (see "The G703" below) and Commander's own pages. The top of the window s
   highlighted. The Buttons tab shows the profile's buttons and edits them:
   title (dragged to its place on the preview, its size and its font), look
   (color, symbol or your own picture), steps (press keys, wait,
-  start a program, open a website, file or folder) and options. The Lighting
+  start a program, open a website, file, or folder) and options. The Lighting
   tab edits the profile's lighting (below). The Mixer and Advanced
   tabs are described below.
 - **G703**: the Logitech G703 LIGHTSPEED mouse, with the tabs Buttons,
@@ -250,16 +250,16 @@ picked on the picture) and Status lights: a name, the key or keys that flip it
 (recorded like a button's keys), the keys it lights and a color. Wave and
 Breathing have a speed slider (Breathing from slow, 10 s a breath, to fast,
 1 s). Lighting the simple view cannot show (another order, other effects, an
-effect twice, settings it has no control for, a layer switched off) opens in
-**Advanced**, with the reason. Advanced edits the whole layer stack: add,
-remove, reorder (drag, or the arrows on the selected layer), switch a layer
+effect twice, settings it can't show, a layer that is turned off) opens in the
+**Advanced view**, with the reason. That view edits the whole layer stack: add,
+remove, reorder (drag, or the arrows on the selected layer), turn a layer
 off and set every setting of every effect; its fields come from the lighting
 engine, so a new effect needs no change in the window. Back to the simple view
 is offered when the stack fits it.
 
 Above the picture is a choice between two situations. **Commander running**
 sets the lighting described so far. **Commander closed** sets what the keyboard
-shows while Commander isn't running: "A still of this lighting" (the lighting
+shows while Commander isn't running: "This lighting without animation" (the lighting
 frozen as it is, which Commander writes to the keyboard's stored lighting when
 it applies the profile; `[stored_light]` then holds at most a brightness) or
 "One color" (the `[stored_light]` color), with a brightness from 0 to 100 %, or
@@ -272,7 +272,7 @@ After it, Commander applies the keyboard when the profile has no stored
 color (the stored still must follow the new lighting) or when `[stored_light]`
 changed, and otherwise reloads the configuration.
 
-A layer can be switched off with `enabled = false` in the layer: Commander keeps it
+A layer can be turned off with `enabled = false` in the layer: Commander keeps it
 in the file but leaves it out of the lighting. A `kb7screen` older than this
 version refuses that key ("unknown setting"). A stack whose layers are all off
 is an error ("every lighting layer is off; turn one on or remove the
@@ -285,13 +285,13 @@ A game profile is on the KB7 at a place of its own, or not on it. Its KB7 row
 says which ("KB7 · Uses this profile's settings", or "KB7 · Uses Desktop's settings" with the
 default profile's name), how many of the KB7's places are in use ("3 of 5
 profiles in use"), and has **Take off the KB7** or **Put on the KB7**. Take
-off asks first ("Take Elite off the KB7? Its settings for the KB7 are kept in
-Commander. The KB7 shows Desktop while Elite is active.", **Take off the
+off asks first ("Take Elite off the KB7? Commander keeps its settings for the
+KB7. While Elite is active, the KB7 shows Desktop.", **Take off the
 KB7** or **Cancel**); its KB7 file stays in `devices/kb7/profiles/`, and while the
 game profile is active the KB7 shows the default profile. Put on gives it a
 free place: the one it had while that is free, else the lowest free one, with
 its kept KB7 settings, or a copy of the default profile's when it has none.
-With all five places in use the row says "The KB7 holds 5 profiles and all 5
+With all five places in use the row says "All 5 profiles on the KB7
 are in use. Take another game profile off the KB7 first." and nothing
 changes. Take off is saved as soon as its question is answered, together
 with any other change waiting on the page; Put on is saved with **Save**.
@@ -300,31 +300,31 @@ the game profile's place. The default profile is always on the KB7 and has
 no button there. **+ New** in the
 sidebar makes a game profile, and **Delete** on its page removes it. Delete
 asks first in a dialog over the page: "Delete Elite? It's removed from Commander and
-from every device.", with the box "Also delete its files from the disk" (never
-ticked when the dialog opens) and under it "If you leave this off, its files stay on
-the disk, and you can load the game profile again from New." **Keep** or Escape closes it. Without the box
+from every device.", with the box "Also delete its files" (never
+ticked when the dialog opens) and under it "If you don't, its files stay on
+this PC and you can restore the game profile from New." **Keep** or Escape closes it. Without the box
 the game profile's file, its KB7 file and its DisplayPad file move to
 `backup/deleted/<name>/` in the configuration folder, which Commander does not load;
-with the box they go to `backup/changed/`, and the page says so. A device that is switched off keeps its file
-where it is. The page of **+ New** has **Load a kept game profile**: the kept
-game profiles by name ("No kept game profiles." when there are none);
+with the box they go to `backup/changed/`, and the page says so. A device that is turned off keeps its file
+where it is. The page of **+ New** has **Restore a deleted game profile**: the kept
+game profiles by name ("No deleted game profiles to restore." when there are none);
 choosing one puts it back with its files and opens its page. It gets its old
 KB7 profile when that is free, else the lowest free one, else it is not on
 the KB7; a name or a program another game profile has now is refused as a
-save refuses it ("Another game profile is called Elite."). The
+save refuses it ("There's already a game profile called Elite."). The
 sidebar lists the game profiles in the order they were made, the default
 profile first. The default profile, Desktop until another is chosen, is the
-profile shown when no game runs ("When the program ends: back to Desktop",
-with the default profile's name): it always has a KB7 profile, has no program
+profile shown when no game runs ("When the program closes, Commander switches
+back to Desktop.", with the default profile's name): it always has a KB7 profile, has no program
 and cannot be deleted. Its page has **Name** like every game profile, so it
 can be renamed; the name is checked the same way (not empty, not the name of
 another game profile), and it stays the default profile. Under its cards it
-says "This is the default profile. It shows when no game runs, and a new game
-profile starts as a copy of it." Its DisplayPad row says "Uses this profile's buttons": the
+says "This is the default profile. Your devices use it when no game is running, and a
+new game profile starts as a copy of it." Its DisplayPad row says "Uses this profile's buttons": the
 default profile always shows its own. Another game profile that is on the KB7
 has **Make this the default profile**, which asks first ("Make Elite the default
-profile? It shows when no game runs, and Desktop becomes an ordinary game
-profile.") and then opens the default profile's page; unsaved changes on the
+profile? Your devices use it when no game is running. Desktop becomes a regular
+game profile.") and then opens the default profile's page; unsaved changes on the
 page are saved first; a game profile that is not on the KB7 has no such
 button. A new game profile goes on the KB7 when a place is free, with a copy
 of the default profile's KB7 settings, and its page shows it so before it is
@@ -358,16 +358,16 @@ lowest free place, a copy of the default profile's (not shown when all five
 are in use).
 
 **The Advanced tab** is the way back to the KB7 as it was before using
-Commander. It opens with "Default settings: the KB7 as it was before using
+Commander. It opens with "Default settings: how the KB7 was before you used
 Commander." The default settings are a copy of the keyboard's tables (the
 five profile names, and per profile the buttons, the widget types and the
 stored lighting) that Commander saves the first time it saves to the KB7,
 before it writes anything. The tab says when they were saved and whether
-they are the factory settings or the KB7 as Commander found it, for example
+they are the factory settings or the settings Commander found on the KB7, for example
 "Saved 29 Nov 2026 · factory settings". A folder that was in use before
 this version has no such copy: there the default settings are the factory
-settings, and the tab says "Commander did not see the KB7 before it changed
-it. The default settings are the factory settings."
+settings, and the tab says "Commander has no copy of the KB7's settings from
+before its first change, so the factory settings are the default settings."
 
 **Restore default settings** asks first ("Restore the default settings of
 the KB7?", with **Restore default settings** and **Cancel**), then writes
@@ -378,8 +378,8 @@ no touch handling. That stays so after a restart of Commander and of the
 computer. The window and the system tray say "KB7 on default settings", "KB7 not
 in use by Commander" when you chose "Keep the KB7 as it is", or "KB7 on
 factory settings" after a factory reset. You can still edit and save
-meanwhile; the window then says "Saved. It goes to the KB7 when you restore
-your Commander settings." **Restore Commander settings**, on the tab and in
+meanwhile; the window then says "Saved. The KB7 will get your changes when you
+restore your Commander settings." **Restore Commander settings**, on the tab and in
 the system tray menu, puts your buttons, names, lighting and every picture on the
 KB7 again, and Commander uses it again. If restoring the default settings
 fails part-way, Commander says at which profile ("Could not restore the
@@ -396,10 +396,10 @@ cannot be written, the ones saved before stay the default settings.
 **Factory reset**, the section at the bottom of the tab, is something else
 than restoring the default settings: it sends the keyboard's own reset, which
 "erases everything on the KB7 and restores its factory settings:
-buttons, names, lighting effects, pictures and backgrounds". It is meant
+buttons, names, lighting effects, pictures, and backgrounds". It is meant
 for a keyboard you hand on: restoring the default settings leaves pictures and
 backgrounds on it. **Factory reset the KB7** asks first:
-"Everything stored on the KB7 is erased, including what other software put
+"This erases everything stored on the KB7, including what other software put
 on it. This can't be undone." Only **Factory reset the KB7** in that question
 sends it; **Cancel** changes nothing. Afterward Commander stops using the
 KB7, as after restoring the default settings, the tab says "The KB7 is on
@@ -415,7 +415,7 @@ and compares them with what it wrote. When they differ, for example after a
 reset in Swarm II, a bar at the top of the KB7 page says "The KB7 no longer
 has your Commander settings. Other software changed it, or it was reset."
 and a balloon sends you to the window. The same bar comes up, with
-"Commander's last change to it did not finish.", when restoring the
+"Commander's last change to it didn't finish.", when restoring the
 default settings or the Commander settings stopped part-way. Nothing is
 written until you choose: **Restore Commander settings** saves to the KB7
 with every picture sent again, **Keep the KB7 as it is** makes Commander
@@ -444,17 +444,17 @@ of it goes into the configuration folder except the default settings.
   "Set outside Commander" and keeps it unless you choose something else.
 - **Sensitivity**: the DPI levels (up to five, from the values the mouse
   offers), the default DPI and the report rate.
-- **Advanced**: "Default settings: the G703 as it was before using
+- **Advanced**: "Default settings: how the G703 was before you used
   Commander.", when they were saved, and **Restore default settings**,
-  which asks first and writes them back. Commander saves them the first
-  time it saves to the G703. When Logitech's LampArray service is installed,
-  its card shows whether it runs and switches it off and on.
+  which asks first and writes them back. Commander saves them right before its
+  first change to the G703. When Logitech's LampArray service is installed,
+  its card shows whether it runs and turns it off and on.
 
 Saving the page writes to the mouse at once, with a dialog "Working on the
 G703" while it works, and reads it back; then the page says "Saved to the
-G703. It works without Commander, on any PC." While G HUB
-runs it controls the mouse: the page says "G HUB is running and controls
-the G703. Close G HUB to use the G703 here." and nothing can be changed.
+G703. Your settings work on any PC, even without Commander." While G HUB
+runs it controls the mouse: the page says "G HUB is controlling the G703. Close
+G HUB to use the G703 in Commander." and nothing can be changed.
 If the mouse was changed outside Commander after the page read it, the
 save is refused and the page shows what the mouse holds now.
 
@@ -602,7 +602,7 @@ second `apply` of an unchanged folder is fast. While they work, `apply` and
 Advanced tab" above). It does not need the layouts to load. It reports each
 profile it wrote as `default settings restored: profile N` and the positions
 it gave up as restored, and ends with "The KB7 is on its default settings
-(factory settings)." or "(the KB7 as Commander found it)". Ctrl+C stops it between two profiles; run it again
+(factory settings)." or "(the settings Commander found on the KB7)". Ctrl+C stops it between two profiles; run it again
 to finish. When it fails or is stopped after it began to write, the folder
 records that the keyboard was left unfinished, and Commander asks what to do
 with it. Afterward `run` waits without opening the keyboard, and `apply`
@@ -658,11 +658,11 @@ looks different; Commander converts it by itself (see "A folder of an earlier
 version" below).
 
 `backup/deleted/<name>/` holds the files of a game profile deleted without
-"Also delete its files from the disk", at the paths they had
+"Also delete its files", at the paths they had
 (`backup/deleted/sc/profiles/sc.toml`,
 `backup/deleted/sc/devices/kb7/profiles/sc.toml`,
 `backup/deleted/sc/devices/displaypad/profiles/sc.toml`). Commander
-never loads them; **Load a kept game profile** under **+ New** puts them back.
+never loads them; **Restore a deleted game profile** under **+ New** puts them back.
 A second game profile kept under the same file name gets
 `backup/deleted/sc-2/`.
 
@@ -678,7 +678,7 @@ folder, one `*.toml` per profile (any name but `settings.toml`), and no
 `devices/kb7/profiles/`. It is read as before until the first save from the
 window, which rewrites it into `devices/kb7/profiles/` and puts the old files in
 `backup/changed/`. The window already shows the folder as that save will make it.
-While the KB7 is switched off nothing is rewritten; the KB7 settings of a game
+While the KB7 is turned off in Settings nothing is rewritten; the KB7 settings of a game
 profile you duplicate then wait in `devices/kb7/copies/`.
 
 A layout's `name` that differs from its game profile's name becomes the short name

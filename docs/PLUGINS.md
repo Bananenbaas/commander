@@ -56,10 +56,10 @@ also after following links. Commander starts it:
 
 - without a window (on Windows with `CREATE_NO_WINDOW`), with the plugin's
   folder as working directory;
-- only while the user has switched the plugin on in Settings. Every
-  plugin is off until then, and the first time Commander asks: "Switch on
-  the plugin "<name>"? It is a program that runs on this PC with your
-  rights, started by Commander. Only switch on plugins you trust." The
+- only while the user has turned the plugin on in Settings. Every
+  plugin is off until then, and the first time Commander asks: "Turn on
+  the plugin "<name>"? Commander will run this program with the same access to
+  this PC that you have. Only turn on plugins you trust." The
   answer is kept with Commander's own settings, not in the configuration
   folder, together with a fingerprint of every file in the plugin's
   folder, and on Windows sealed for the Windows user who gave it. A yes
@@ -68,11 +68,11 @@ also after following links. Commander starts it:
 - only while its files are the files the user said yes to. Before every
   start Commander fingerprints the plugin's folder again; when any file
   was added, changed or removed since, the plugin is not started and is
-  off until the user switches it on again, which asks again. Until then
+  off until the user turns it on again, which asks again. Until then
   its status in Settings reads "Off. The plugin's files changed since you
-  switched it on. Switch it on again if you trust the new files." This
+  turned it on. Turn it on again if you trust the new files." This
   stays after Commander restarts, as the yes is kept and the check before
-  the start refuses the files again; switching the plugin off makes it
+  the start refuses the files again; turning the plugin off makes it
   plain Off.
 
 The fingerprint covers every file in the plugin's folder and its
@@ -94,7 +94,7 @@ While Commander fingerprints a plugin just before starting it, on Windows
 its files cannot be changed, renamed or removed.
 
 `plugins/settings.toml` is Commander's own file. It says only which
-plugins are switched on; it allows nothing by itself:
+plugins are turned on; it allows nothing by itself:
 
 ```toml
 [plugin.star-citizen]
@@ -105,7 +105,7 @@ Versions up to v0.2.0-beta.3 kept the yes in this file as `asked = true`.
 Commander takes `asked` out of the file at its next start and allows nothing
 because of it, also after an update from such a version: anyone who can write
 to the configuration folder can put that line there. Those plugins are off
-until the user switches them on again, which asks once.
+until the user turns them on again, which asks once.
 
 Versions v0.3.0-beta.1 to v0.3.0-beta.3 still took such a yes over when
 Commander's own settings lacked the mark `plugin_consent_taken_over`. Commander
@@ -140,7 +140,7 @@ name of the one that is active as the sidebar shows it (Desktop's name,
 place the key's `<position>` (0 to 11, 0 at the top left, 6 the first of
 the bottom row).
 
-When the plugin is switched off, or Commander ends, Commander closes the
+When the plugin is turned off, or Commander ends, Commander closes the
 plugin's standard input. The plugin then has 2 s to end by itself; after
 that it is killed.
 
@@ -366,7 +366,7 @@ None of its steps run either while your plugin is off or hasn't sent its hello,
 or when the button has waited more than a second for steps of other buttons.
 
 `warning` is one sentence of at most 200 characters on what a single press can
-do. It is for the question that Commander asks before the user switches off
+do. It is for the question that Commander asks before the user turns off
 holding.
 
 Any `confirm` other than `false` counts as `true`, also `null` and a text.
@@ -384,7 +384,7 @@ hello doesn't list. So when Commander's hello has no `"confirm"` in `features`:
 Go by `features`, never by the version number. Never carry out a dangerous action
 on `pressed`, which comes at the start of a press.
 
-Users can switch off holding for one button, so an action that comes in after a
+Users can turn off holding for one button, so an action that comes in after a
 single press can be right. Don't add a check of your own. The button's file then
 names the plugin and the action, exactly as in `action`:
 
@@ -425,7 +425,7 @@ A session with these parts, `>` from Commander, `<` from the plugin:
 ## What Commander does with it
 
 **Buttons.** A button of the DisplayPad shows a text, a picture, or one of your
-values. For a value the user can set a name above it and a text after it. The
+values. For a value the user can set a text before it and a text after it. The
 button's file keeps them as one text with `{value}` in it (`{value}` when the
 user gives none). Commander draws that text with the button's
 color (or the plugin's), title place, size and font; a text that does not
@@ -444,7 +444,7 @@ The files of `devices\displaypad\profiles\` keep this per button as `plugin`,
 The KB7 shows no plugin values for now. The KB7 takes a picture only
 through the same work as a save of a picture, which stops its lighting
 and touches for a moment and writes to the keyboard, and that is still
-being tested during play. Its button editor does not offer "Shows", a
+being tested during play. Its button editor doesn't offer plugin values, a
 KB7 layout button with `plugin`, `plugin_value` or `plugin_text` is
 refused when the folder is loaded, and a button moved or copied to the
 KB7 leaves its plugin value behind and keeps the name before it as its
@@ -470,7 +470,7 @@ are listed under each plugin's name.
 A plugin that exits, writes a line that is not a JSON object, writes a
 line longer than 64 KiB or says another protocol in its hello is stopped,
 logged, and started again after 5 s, at most 3 times in 5 minutes. After
-that it stays stopped until the user switches it off and on. Its values
+that it stays stopped until the user turns it off and on. Its values
 and signals are gone while it does not run.
 
 Settings shows the status: Running, Stopped, Off, "Could not start." with
@@ -481,7 +481,7 @@ program.", "The plugin's program quit before it finished starting.", "The
 plugin is made for another version of Commander.", "The plugin's program
 sent a message Commander can't read."), "Could not start. The reason is in
 the log." for any other cause, or "Off. The plugin's files changed
-since you switched it on. Switch it on again if you trust the new files."
+since you turned it on. Turn it on again if you trust the new files."
 when its files are not the files the user said yes to.
 
 Commander drops messages to a plugin that does not read its input once 64
@@ -493,13 +493,13 @@ input.
 
 What the user does:
 
-1. Switch the plugin off in Settings, so its program ends.
+1. Turn the plugin off in Settings, so its program ends.
 2. Replace the files in the plugin's folder, but leave its `data` folder
    alone: that is where the plugin keeps its own files.
-3. Switch the plugin on. Its files are no longer the files the user said
-   yes to, so Commander asks at once: "Switch on the plugin "<name>"? The
-   plugin's files changed since you switched it on. It is a program that
-   runs on this PC with your rights, started by Commander. Only switch on
+3. Turn the plugin on. Its files are no longer the files the user said
+   yes to, so Commander asks at once: "Turn on the plugin "<name>"? The
+   plugin's files changed since you turned it on. Commander will run this
+   program with the same access to this PC that you have. Only turn on
    plugins you trust."
 
 The plugin starts only after the yes. That yes is for the files that were
