@@ -47,6 +47,7 @@ type mixer struct {
 	changes <-chan struct{}
 	dirty   bool
 	after   time.Time
+	settled time.Time
 	first   map[string]int
 	reads   int
 	shown   []string
@@ -184,11 +185,13 @@ func (l *loop) sendMixer(mk mixerKeyboard, sys Session, progs []Session) error {
 			return err
 		}
 		m.list, m.sys, m.levels = nil, nil, nil
-		if err := mk.WriteMixerList(b); err != nil {
+		err = mk.WriteMixerList(b)
+		m.settled = l.now().Add(mixSettle)
+		if err != nil {
 			return err
 		}
 		m.list, m.shown = names, ids
-		m.dirty, m.after = true, l.now().Add(mixSettle)
+		m.dirty, m.after = true, m.settled
 		return nil
 	}
 	m.shown = ids

@@ -176,6 +176,7 @@ type harness struct {
 	mixErr func(n int) error
 	mixes  int
 	mixAt  []time.Duration
+	listAt []time.Duration
 
 	screen    *int
 	screenErr func(call string, n int) error

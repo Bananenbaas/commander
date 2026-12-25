@@ -180,6 +180,9 @@ func (l *loop) frameDue() (time.Time, bool) {
 	if l.eng == nil || l.kb == nil || !l.eng.Lit(l.active) {
 		return time.Time{}, false
 	}
+	if l.nextFrame.Before(l.mix.settled) {
+		return l.mix.settled, true
+	}
 	return l.nextFrame, true
 }
 
@@ -272,6 +275,7 @@ func (l *loop) sendRest() error {
 	if p == nil {
 		return nil
 	}
+	time.Sleep(l.mix.settled.Sub(l.now()))
 	_, err := l.stream(p)
 	return err
 }

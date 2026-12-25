@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
+	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/keyboard"
 	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
@@ -38,6 +39,7 @@ func (k *fakeKB) WriteMixerList(b []byte) error {
 	}
 	k.h.record("list " + strings.Join(rows, "|"))
 	k.h.mixAt = append(k.h.mixAt, time.Since(k.h.start))
+	k.h.listAt = append(k.h.listAt, time.Since(k.h.start))
 	return nil
 }
 
@@ -436,6 +438,144 @@ func TestMixerWaitsForAHeldLockKey(t *testing.T) {
 		}
 		if h.mixAt[0] < released {
 			t.Errorf("the list was written at %v, while a lock key was held until %v", h.mixAt[0], released)
+		}
+	})
+}
+
+const busyGap = 600 * time.Millisecond
+
+func (h *harness) busyAfterAList() {
+	h.streamErr = func(int) error {
+		if n := len(h.listAt); n > 0 && time.Since(h.start) < h.listAt[n-1]+busyGap {
+			return fmt.Errorf("keyboard: lighting bank 1 acknowledgement: %w", device.ErrTimeout)
+		}
+		return nil
+	}
+}
+
+func (h *harness) setAfter(at time.Duration) time.Duration {
+	h.t.Helper()
+	i := slices.IndexFunc(h.streamAt, func(s time.Duration) bool { return s >= at })
+	if i < 0 {
+		h.t.Fatalf("no lighting set after %v", at)
+	}
+	return h.streamAt[i]
+}
+
+func TestLightingWaitsAfterTheMixerList(t *testing.T) {
+	slow := func(int) error {
+		time.Sleep(4463 * time.Millisecond)
+		return nil
+	}
+	for _, c := range []struct {
+		name  string
+		lists int
+		setup func(h *harness, a *fakeAudio)
+	}{
+		{"start with switches longer than the quiet time", 1, func(h *harness, a *fakeAudio) {
+			h.switchErr = slow
+		}},
+		{"start with a quick switch", 1, func(h *harness, a *fakeAudio) {}},
+		{"reconnect", 2, func(h *harness, a *fakeAudio) {
+			h.switchErr = slow
+			h.onPoll[2] = func() { h.push(failure(device.ErrDisconnected)) }
+		}},
+		{"the PC slept", 2, func(h *harness, a *fakeAudio) {
+			h.switchErr = slow
+			h.onPoll[2] = func() {
+				time.Sleep(8 * time.Hour)
+				h.push(failure(device.ErrDisconnected))
+			}
+		}},
+		{"a program with sound starts", 2, func(h *harness, a *fakeAudio) {
+			h.onPoll[4] = func() {
+				a.change(func(a *fakeAudio) { a.progs = append(a.progs, prog("b", "Opera", 100)) })
+			}
+		}},
+		{"to a game and back", 3, func(h *harness, a *fakeAudio) {
+			h.onPoll[3] = func() { h.running[game] = true }
+			h.onPoll[5] = func() { h.running[game] = false }
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			test(t, func(h *harness) {
+				a := newAudio(h, 50, prog("a", "Steam", 42))
+				cfg := litConfig(t)
+				h.lit(cfg)
+				h.busyAfterAList()
+				c.setup(h, a)
+				h.onPoll[9] = h.cancel
+				h.run(cfg)
+				if len(h.listAt) != c.lists {
+					t.Fatalf("mixer lists at %v, want %d", h.listAt, c.lists)
+				}
+				for _, list := range h.listAt {
+					if set := h.setAfter(list + 1); set < list+busyGap {
+						t.Errorf("a lighting set %v after the mixer list, want at least %v", set-list, busyGap)
+					}
+				}
+				last := h.listAt[len(h.listAt)-1]
+				if set := h.setAfter(last + busyGap); set > last+busyGap+frameGap {
+					t.Errorf("the lighting went on %v after the mixer list, want %v", set-last, busyGap)
+				}
+				h.wantLogged(0, "acknowledgement")
+			})
+		})
+	}
+}
+
+func TestLastLightingWaitsAfterTheMixerList(t *testing.T) {
+	const soon = 100 * time.Millisecond
+	for _, c := range []struct {
+		name string
+		then func(h *harness)
+	}{
+		{"stop", func(h *harness) { time.AfterFunc(soon, h.cancel) }},
+		{"a profile without lighting chosen on the keyboard", func(h *harness) {
+			h.push(idleFor(soon), event(proto.ProfileChanged{Profile: 2}))
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			test(t, func(h *harness) {
+				a := newAudio(h, 50, prog("a", "Steam", 42))
+				cfg := litConfig(t)
+				h.lit(cfg)
+				h.busyAfterAList()
+				h.onPoll[3] = func() {
+					a.change(func(a *fakeAudio) { a.progs = append(a.progs, prog("b", "Opera", 100)) })
+					c.then(h)
+				}
+				h.onPoll[6] = h.cancel
+				h.run(cfg)
+				if len(h.listAt) < 2 {
+					t.Fatalf("mixer lists at %v, want at least 2", h.listAt)
+				}
+				if set, want := h.setAfter(h.listAt[1]+1), h.listAt[1]+busyGap; set != want {
+					t.Errorf("the last lighting set at %v, want %v", set, want)
+				}
+				h.wantLogged(0, "acknowledgement")
+			})
+		})
+	}
+}
+
+func TestLightingWaitsAfterAFailedMixerList(t *testing.T) {
+	test(t, func(h *harness) {
+		newAudio(h, 50, prog("a", "Steam", 42))
+		cfg := litConfig(t)
+		h.lit(cfg)
+		var failed time.Duration
+		h.mixErr = func(n int) error {
+			if n > 0 {
+				return nil
+			}
+			failed = time.Since(h.start)
+			return errors.New("keyboard: status 05 01 01 00 after the mixer list, want 05 01 00 00")
+		}
+		h.onPoll[3] = h.cancel
+		h.run(cfg)
+		if set := h.setAfter(failed); set != failed+busyGap {
+			t.Errorf("a lighting set %v after the mixer list, want %v", set-failed, busyGap)
 		}
 	})
 }
