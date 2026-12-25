@@ -73,6 +73,7 @@ type Options struct {
 	Dir                        string
 	Version                    string
 	Consent                    ConsentStore
+	Confirms                   ConfirmStore
 	Logf                       func(format string, args ...any)
 	OnChange                   func()
 	OnValues                   func()
@@ -105,6 +106,7 @@ type Manager struct {
 	valuesAt     time.Time
 	valuesWait   *time.Timer
 	inView       map[string]shownOn
+	dangerous    map[string][]string
 }
 
 type plug struct {
@@ -114,6 +116,7 @@ type plug struct {
 	offers     *helloIn
 	icons      *iconSet
 	greeted    bool
+	owed       bool
 	view       viewSent
 	values     map[string]Value
 	signals    map[string]bool
@@ -181,7 +184,7 @@ func New(o Options) *Manager {
 	if o.Restarts <= 0 {
 		o.Restarts = Restarts
 	}
-	return &Manager{o: o, plugins: map[string]*plug{}, entries: map[string]Entry{}, allowed: map[string]string{}, filesChanged: map[string]bool{}, inView: map[string]shownOn{}}
+	return &Manager{o: o, plugins: map[string]*plug{}, entries: map[string]Entry{}, allowed: map[string]string{}, filesChanged: map[string]bool{}, inView: map[string]shownOn{}, dangerous: map[string][]string{}}
 }
 
 func (m *Manager) logf(format string, args ...any) { m.o.Logf(format, args...) }
@@ -223,6 +226,7 @@ func (m *Manager) Start() {
 	m.entries = entries
 	m.allowed = allowed
 	m.mu.Unlock()
+	m.loadConfirms()
 	m.Refresh()
 }
 
@@ -1014,6 +1018,19 @@ func (m *Manager) log(p *plug, body json.RawMessage) {
 	m.changed()
 }
 
+func (p *plug) sendLocked(b []byte) (sent bool) {
+	select {
+	case p.out <- b:
+		return true
+	default:
+		return false
+	}
+}
+
+func (m *Manager) logFull(p *plug) {
+	m.logOnce(p, "full", "does not read what Commander sends; messages are dropped")
+}
+
 func (m *Manager) send(id string, b []byte) error {
 	m.mu.Lock()
 	p := m.plugins[id]
@@ -1021,38 +1038,17 @@ func (m *Manager) send(id string, b []byte) error {
 		m.mu.Unlock()
 		return ErrNotOn
 	}
-	select {
-	case p.out <- b:
-		m.mu.Unlock()
-		return nil
-	default:
-	}
+	full := !p.sendLocked(b)
 	m.mu.Unlock()
-	m.logOnce(p, "full", "does not read what Commander sends; messages are dropped")
+	if full {
+		m.logFull(p)
+	}
 	return nil
 }
 
 func (m *Manager) Press(plugin, value, button string, down bool) {
 	m.send(plugin, pressOut(down, value, button))
 }
-
-func (m *Manager) Action(plugin, id string) error {
-	m.mu.Lock()
-	p := m.plugins[plugin]
-	known := p != nil && offered(p, id, actionsOf)
-	m.mu.Unlock()
-	if p == nil {
-		return fmt.Errorf("plugin %s: %w", plugin, ErrUnknown)
-	}
-	if !known {
-		m.logOnce(p, "action id "+id, fmt.Sprintf("action %q is not in its hello; it is sent all the same", id))
-	}
-	if err := m.send(plugin, actionOut(id)); err != nil {
-		return fmt.Errorf("plugin %s: %w", plugin, err)
-	}
-	return nil
-}
-
 func (m *Manager) Signals() map[string]bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()

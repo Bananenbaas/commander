@@ -55,7 +55,7 @@ func parseColor(s string) (color.NRGBA, error) {
 }
 
 func helloOut(version string) []byte {
-	return line(map[string]any{"hello": map[string]any{"commander": version, "protocol": Protocol}})
+	return line(map[string]any{"hello": map[string]any{"commander": version, "protocol": Protocol, "features": []string{featureConfirm}}})
 }
 
 func pressOut(down bool, value, button string) []byte {

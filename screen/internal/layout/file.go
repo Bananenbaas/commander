@@ -50,6 +50,7 @@ type FileButton struct {
 	Mode        string   `toml:"mode,omitempty"`
 	State       string   `toml:"state,omitempty"`
 	Confirm     string   `toml:"confirm,omitempty"`
+	ConfirmOff  []string `toml:"confirm_off,omitempty"`
 	Plugin      string   `toml:"plugin,omitempty"`
 	PluginValue string   `toml:"plugin_value,omitempty"`
 	PluginText  string   `toml:"plugin_text,omitempty"`

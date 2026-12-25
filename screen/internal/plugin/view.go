@@ -63,12 +63,11 @@ func (m *Manager) sendViewLocked(p *plug) {
 		m.viewLaterLocked(p, wait)
 		return
 	}
-	select {
-	case p.out <- msg:
-		p.view.last, p.view.at = msg, time.Now()
-	default:
+	if !p.sendLocked(msg) {
 		m.viewLaterLocked(p, viewGap)
+		return
 	}
+	p.view.last, p.view.at = msg, time.Now()
 }
 
 func (m *Manager) viewLaterLocked(p *plug, wait time.Duration) {

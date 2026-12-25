@@ -13,6 +13,7 @@ type pending struct {
 	key   int
 	b     layout.Button
 	since time.Time
+	need  time.Duration
 	done  bool
 }
 
@@ -33,10 +34,12 @@ func (l *loop) press(k int) {
 			l.held[k] = c
 			l.d.Steps.HoldDown(c, where(k))
 		}
-	case b.Confirm > 0:
-		l.confirm = &pending{key: k, b: *b, since: time.Now()}
 	default:
-		l.d.Steps.Tap(b.Action, where(k))
+		if need := l.d.Steps.HoldFor(b.Action, b.Press()); need > 0 {
+			l.confirm = &pending{key: k, b: *b, since: time.Now(), need: need}
+			return
+		}
+		l.d.Steps.Tap(b.Action, b.Press(), where(k))
 	}
 }
 
@@ -63,7 +66,7 @@ func (l *loop) confirmDue() (time.Duration, bool) {
 	if c == nil || c.done {
 		return 0, false
 	}
-	left := time.Until(c.since.Add(c.b.Confirm))
+	left := time.Until(c.since.Add(c.need))
 	if left > 0 {
 		return left, true
 	}
@@ -87,6 +90,8 @@ func (l *loop) confirmDue() (time.Duration, bool) {
 		return 0, true
 	}
 	c.done = true
-	l.d.Steps.Tap(c.b.Action, where(c.key))
+	press := c.b.Press()
+	press.Held = time.Since(c.since)
+	l.d.Steps.Tap(c.b.Action, press, where(c.key))
 	return l.confirmDue()
 }

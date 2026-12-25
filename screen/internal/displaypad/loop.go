@@ -29,7 +29,8 @@ type Status struct {
 }
 
 type Runner interface {
-	Tap(steps []action.Step, what string)
+	HoldFor(steps []action.Step, p action.Press) time.Duration
+	Tap(steps []action.Step, p action.Press, what string)
 	HoldDown(c action.Chord, what string)
 	HoldUp(c action.Chord, what string)
 }

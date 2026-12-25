@@ -468,9 +468,9 @@ type hookedRunner struct {
 	tapped func()
 }
 
-func (h *hookedRunner) Tap(steps []action.Step, what string) {
+func (h *hookedRunner) Tap(steps []action.Step, p action.Press, what string) {
 	h.tapped()
-	h.fakeRunner.Tap(steps, what)
+	h.fakeRunner.Tap(steps, p, what)
 }
 
 func TestValueThatComesDuringARefreshIsShown(t *testing.T) {

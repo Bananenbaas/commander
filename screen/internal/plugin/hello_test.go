@@ -20,7 +20,7 @@ func helloPlug(t *testing.T) (*Manager, *plug, *logs) {
 	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	m, p, lg := limitPlug(t, &clock)
 	p.man.Dir = t.TempDir()
-	p.offers = nil
+	p.offers, p.greeted = nil, false
 	m.plugins["lim"] = p
 	m.entries["lim"] = Entry{On: true}
 	m.allowed["lim"] = "yes"

@@ -22,6 +22,8 @@ const (
 type op struct {
 	kind  opKind
 	steps []action.Step
+	press action.Press
+	at    time.Time
 	chord action.Chord
 	what  string
 	done  chan struct{}
@@ -46,6 +48,7 @@ func startWorker(e *action.Executor, logf func(string, ...any)) *worker {
 }
 
 func (w *worker) add(o op) {
+	o.at = time.Now()
 	w.mu.Lock()
 	w.queue = append(w.queue, o)
 	w.mu.Unlock()
@@ -93,7 +96,8 @@ func (w *worker) do(o op) {
 	var err error
 	switch o.kind {
 	case opTap:
-		err = w.exec.Tap(o.steps)
+		o.press.Waited = time.Since(o.at)
+		err = w.exec.Tap(o.steps, o.press)
 	case opHoldDown:
 		err = w.exec.HoldDown(o.chord)
 	case opHoldUp:

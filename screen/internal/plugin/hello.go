@@ -75,6 +75,7 @@ func (m *Manager) hello(p *plug, body json.RawMessage) (bool, string) {
 		View:    r.flag("view"),
 	}
 	m.iconsOf(p).mark(&h)
+	m.markDangerous(p, h.Actions)
 	if m.takeOffers(p, &h) {
 		m.changed()
 	}

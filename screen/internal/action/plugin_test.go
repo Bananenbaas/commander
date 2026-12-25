@@ -54,19 +54,13 @@ func TestValidID(t *testing.T) {
 
 func TestTapPluginStep(t *testing.T) {
 	r := &recorder{}
-	var got []string
-	e := &Executor{In: r, L: r, Sleep: func(time.Duration) {}, Plugin: func(p, a string) error {
-		got = append(got, p+" "+a)
-		return nil
-	}}
-	if err := e.Tap([]Step{Plugin{"sc", "gear"}, Plugin{"sc", "lights"}}); err != nil {
+	e := &Executor{In: r, L: r, Sleep: func(time.Duration) {}, Plugins: &fakePlugins{log: r}}
+	if err := e.Tap([]Step{Plugin{"sc", "gear"}, Plugin{"sc", "lights"}}, Press{}); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(got, []string{"sc gear", "sc lights"}) {
-		t.Fatalf("got %v", got)
-	}
+	check(t, r, "action gear", "action lights")
 	none := &Executor{In: r, L: r, Sleep: func(time.Duration) {}}
-	if err := none.Tap([]Step{Plugin{"sc", "gear"}}); !errors.Is(err, errNoPlugins) {
+	if err := none.Tap([]Step{Plugin{"sc", "gear"}}, Press{}); !errors.Is(err, errNoPlugins) {
 		t.Fatalf("without plugins: %v", err)
 	}
 }

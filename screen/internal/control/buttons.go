@@ -77,6 +77,8 @@ type buttonJSON struct {
 	Plugin      string     `json:"plugin"`
 	PluginValue string     `json:"pluginValue"`
 	PluginText  string     `json:"pluginText"`
+
+	ConfirmOff *confirmOffJSON `json:"confirmOff,omitempty"`
 }
 
 func toStep(s stepJSON) (string, error) {
@@ -141,6 +143,7 @@ func toFile(b buttonJSON) (layout.FileButton, error) {
 	if b.ConfirmMs > 0 {
 		fb.Confirm = fmt.Sprintf("hold %dms", b.ConfirmMs)
 	}
+	fb.ConfirmOff = confirmOffOf(b, fb.Action)
 	return fb, nil
 }
 
@@ -192,6 +195,7 @@ func fromFile(fb layout.FileButton) (buttonJSON, error) {
 		}
 		b.ConfirmMs = d.Milliseconds()
 	}
+	b.ConfirmOff = confirmOffFrom(fb)
 	return b, nil
 }
 

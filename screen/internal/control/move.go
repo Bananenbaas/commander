@@ -94,6 +94,7 @@ func place(mode, from string, page, position int, source []buttonJSON, to string
 	b := source[at]
 	b.Steps = append([]stepJSON{}, b.Steps...)
 	b.Page, b.Position = places[free][0], places[free][1]
+	b.ConfirmOff = nil
 	out := placed{page: b.Page, position: b.Position}
 	if from != devicePad && to == devicePad && b.Label != "" {
 		b.Label = ""

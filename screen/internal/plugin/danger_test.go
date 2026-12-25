@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package plugin
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/Bananenbaas/commander/screen/internal/action"
+)
+
+type memConfirms struct {
+	kept    map[string][]string
+	saves   int
+	loadErr error
+	saveErr error
+}
+
+func (s *memConfirms) LoadConfirms() (map[string][]string, error) {
+	return maps.Clone(s.kept), s.loadErr
+}
+
+func (s *memConfirms) SaveConfirms(id string, actions []string) error {
+	s.saves++
+	if s.saveErr != nil {
+		return s.saveErr
+	}
+	if s.kept == nil {
+		s.kept = map[string][]string{}
+	}
+	s.kept[id] = slices.Clone(actions)
+	return nil
+}
+
+const helloWithDanger = `{"hello":{"protocol":1,"actions":[{"id":"gear"},{"id":"eject","confirm":true,"warning":"You can lose your ship."}]}}`
+
+func of(id string) action.Plugin { return action.Plugin{Plugin: "lim", Action: id} }
+
+func wantDanger(t *testing.T, m *Manager, when, id string, dangerous bool, want error) {
+	t.Helper()
+	got, err := m.Danger(of(id))
+	if got != dangerous || !errors.Is(err, want) || (want == nil) != (err == nil) {
+		t.Errorf("%s: %s is dangerous %v, %v; want %v, %v", when, id, got, err, dangerous, want)
+	}
+}
+
+func TestCommanderSaysThatItAsksToHold(t *testing.T) {
+	if got, want := string(helloOut("v1")), `{"hello":{"commander":"v1","features":["confirm"],"protocol":1}}`+"\n"; got != want {
+		t.Errorf("hello %s, want %s", got, want)
+	}
+}
+
+func TestWhichActionsAreDangerous(t *testing.T) {
+	m, p, _ := helloPlug(t)
+	wantDanger(t, m, "before the hello", "eject", false, errNoHello)
+	handled(t, m, p, helloWithDanger)
+	wantDanger(t, m, "after the hello", "eject", true, nil)
+	wantDanger(t, m, "after the hello", "gear", false, nil)
+	wantDanger(t, m, "after the hello", "nothing", false, errNotOffered)
+	out := p.out
+	m.end(p, out)
+	wantDanger(t, m, "after it stopped", "eject", true, ErrNotOn)
+	wantDanger(t, m, "after it stopped", "gear", false, ErrNotOn)
+	p.out = make(chan []byte, 4)
+	wantDanger(t, m, "before the hello of its next run", "eject", true, errNoHello)
+	handled(t, m, p, `{"hello":{"protocol":1,"actions":[{"id":"gear"},{"id":"eject"}]}}`)
+	wantDanger(t, m, "after a version that no longer says confirm", "eject", true, nil)
+	if a := info(m, "lim").Actions[1]; !a.Confirm {
+		t.Errorf("the list no longer marks it: %+v", a)
+	}
+	if got, err := m.Danger(action.Plugin{Plugin: "gone", Action: "eject"}); got || !errors.Is(err, ErrUnknown) {
+		t.Errorf("a plugin that is not there: %v, %v", got, err)
+	}
+}
+
+func TestAnActionGoesOutOnlyWhenItMay(t *testing.T) {
+	m, p, _ := helloPlug(t)
+	p.out = make(chan []byte, 8)
+	for _, id := range []string{"gear", "eject"} {
+		if err := m.Action(of(id), true); !errors.Is(err, errNoHello) {
+			t.Errorf("%s before the hello: %v", id, err)
+		}
+	}
+	handled(t, m, p, helloWithDanger)
+	for _, tt := range []struct {
+		id        string
+		confirmed bool
+		want      error
+	}{
+		{"gear", false, nil}, {"gear", true, nil}, {"eject", true, nil},
+		{"eject", false, errNotConfirmed}, {"nothing", true, errNotOffered},
+	} {
+		if err := m.Action(of(tt.id), tt.confirmed); !errors.Is(err, tt.want) || (tt.want == nil) != (err == nil) {
+			t.Errorf("%+v: %v", tt, err)
+		}
+	}
+	gear, eject := `{"action":{"id":"gear"}}`+"\n", `{"action":{"id":"eject"}}`+"\n"
+	wantSent(t, p, "in all", gear, gear, eject)
+}
+
+func TestDangerousActionsAreRemembered(t *testing.T) {
+	dir := t.TempDir()
+	kept := &memConfirms{kept: map[string][]string{"lim": {"destruct"}}}
+	m := New(Options{Dir: dir, Consent: &memStore{}, Confirms: kept})
+	m.Start()
+	p := &plug{man: Manifest{ID: "lim", Dir: dir}, values: map[string]Value{}, signals: map[string]bool{}, logged: map[string]bool{}}
+	m.plugins["lim"] = p
+	wantDanger(t, m, "after a start with the plugin off", "destruct", true, ErrNotOn)
+	p.out = make(chan []byte, 4)
+	for range 5 {
+		handled(t, m, p, helloWithDanger)
+		handled(t, m, p, helloOfToday)
+	}
+	if want := map[string][]string{"lim": {"destruct", "eject"}}; !reflect.DeepEqual(kept.kept, want) || kept.saves != 1 {
+		t.Errorf("kept %v in %d saves, want %v in one", kept.kept, kept.saves, want)
+	}
+}
+
+func TestDangerousActionsThatCannotBeKept(t *testing.T) {
+	kept := &memConfirms{saveErr: errors.New("disk full"), loadErr: errors.New("unreadable")}
+	m, p, lg := helloPlug(t)
+	m.o.Confirms, m.o.Consent, m.o.Dir = kept, &memStore{}, t.TempDir()
+	m.loadConfirms()
+	handled(t, m, p, helloWithDanger)
+	wantDanger(t, m, "with a store that fails", "eject", true, nil)
+	kept.saveErr = nil
+	handled(t, m, p, helloWithDanger)
+	if want := map[string][]string{"lim": {"eject"}}; !reflect.DeepEqual(kept.kept, want) {
+		t.Errorf("after the store works again %v, want %v", kept.kept, want)
+	}
+	if lg.count("unreadable") != 1 || lg.count("disk full") != 1 {
+		t.Errorf("logged:\n%s", lg)
+	}
+}
+
+func TestOnlySoManyDangerousActionsAreRemembered(t *testing.T) {
+	kept := &memConfirms{}
+	m, p, lg := helloPlug(t)
+	m.o.Confirms = kept
+	for i := range 3 {
+		var list []string
+		for n := range 100 {
+			list = append(list, fmt.Sprintf(`{"id":"a%d_%d","confirm":true}`, i, n))
+		}
+		handled(t, m, p, `{"hello":{"protocol":1,"actions":[`+strings.Join(list, ",")+`]}}`)
+	}
+	if n := len(kept.kept["lim"]); n != maxConfirms {
+		t.Errorf("%d kept, want %d", n, maxConfirms)
+	}
+	wantDanger(t, m, "one that was not kept, in this run", "a2_99", true, nil)
+	wantDanger(t, m, "one of the first", "a0_0", true, errNotOffered)
+	if n := lg.count("more than 256 dangerous actions"); n != 1 {
+		t.Errorf("%d lines about it:\n%s", n, lg)
+	}
+}
