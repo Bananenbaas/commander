@@ -55,6 +55,12 @@ var comparedTests = []func(*testing.T){
 	TestKB7QuestionFollowsTheState, TestKB7SwitchedOff,
 
 	TestStateDuringADragOfASlider, TestStateDuringADragOfAButton, TestPageOfADeviceThatGoesAway, TestRenameWhileTyping,
+
+	TestDeleteAfterTheGameProfileChanged, TestDeleteAProfileWithOtherChangesWaiting, TestEditWhileAButtonIsPlaced,
+	TestEditDuringASaveOfAScreen, TestOlderReadAnswersLast, TestMovedToAProfileThatDoesNotLoad,
+
+	TestDuplicateFailsAfterAnotherProfileIsShown, TestStateWhileAButtonIsSent, TestKeysInAQuestionWhileRecording, TestFailuresAreSaid,
+	TestSaveWhoseStartFails,
 }
 
 var notCompared = []string{

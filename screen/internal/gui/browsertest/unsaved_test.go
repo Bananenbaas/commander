@@ -1,0 +1,248 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package browsertest
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+const (
+	aButton      = ".bplace:not(.empty)"
+	copyTo       = ".bsel-acts [aria-haspopup=dialog]:nth-of-type(1)"
+	moveTo       = ".bsel-acts [aria-haspopup=dialog]:nth-of-type(2)"
+	buttonTitle  = "#bp-title"
+	waitsButtons = "You have unsaved changes in Buttons. / Save / Discard"
+)
+
+func (p *page) send(from string, device, profile int) {
+	p.t.Helper()
+	p.setFocus(from)
+	p.press("Enter", 0)
+	p.forward(time.Second)
+	for _, list := range []struct {
+		id   string
+		down int
+	}{{"#bp-dlg-device", device}, {"#bp-dlg-game", profile}} {
+		p.setFocus(list.id)
+		for range list.down {
+			p.press("ArrowDown", 0)
+		}
+	}
+	p.click(dialogGo)
+	p.forward(time.Second)
+	p.dialog("after the choice", "")
+}
+
+func (p *page) editTitle(add string) string {
+	p.t.Helper()
+	before := p.value(buttonTitle)
+	p.write(buttonTitle, add)
+	p.forward(time.Second)
+	after := p.value(buttonTitle)
+	if after == before {
+		p.t.Fatalf("the title is still %q", before)
+	}
+	return after
+}
+
+func (p *page) addProfile() {
+	p.t.Helper()
+	p.click(keyed("profile:new"))
+	p.forward(time.Second)
+	same(p.t, "the new profile", p.say(`.chip[aria-pressed="true"] .name`), "Profile 4")
+}
+
+func TestDeleteAfterTheGameProfileChanged(t *testing.T) {
+	each(t, map[string]struct {
+		files bool
+	}{"files kept": {false}, "files deleted": {true}}, func(t *testing.T, c struct{ files bool }) {
+		p := open(t, screen{})
+		p.editShortName("ST")
+		p.click(keyed("nav:game:profiles/deep-dive.toml"))
+		p.forward(time.Second)
+		p.bar("before the answer", leavingGame)
+		p.click(".gacts .danger")
+		p.forward(time.Second)
+		p.press("s", withCtrl)
+		p.forward(time.Second)
+		if !strings.HasPrefix(p.seen().dialog(), "Delete Space Trader?") {
+			return
+		}
+		if c.files {
+			p.click("dialog[open] input[type=checkbox]")
+		}
+		p.fromNow()
+		p.click(dialogGo)
+		p.forward(time.Second)
+		for _, asked := range p.asked("deleteGameProfile") {
+			if !strings.Contains(asked, `"id":"profiles/space-trader.toml"`) {
+				t.Errorf("the question was about Space Trader, and Delete sent %s", asked)
+			}
+		}
+	})
+}
+
+func TestDeleteAProfileWithOtherChangesWaiting(t *testing.T) {
+	each(t, map[string]func(*page){
+		"a copy to the DisplayPad": func(p *page) {
+			p.click(keyed("tab:buttons"))
+			p.forward(time.Second)
+			p.click(aButton)
+			p.forward(time.Second)
+			p.send(copyTo, 1, 0)
+		},
+		"another profile's button": func(p *page) {
+			p.click(keyed("profile:1"))
+			p.forward(time.Second)
+			p.click(keyed("tab:buttons"))
+			p.forward(time.Second)
+			p.click(".bplace:nth-child(2)")
+			p.forward(time.Second)
+			p.editTitle("X")
+			p.click(".bplace:nth-child(1)")
+			p.forward(time.Second)
+			p.send(moveTo, 0, 2)
+			same(p.t, "the profile after the move", p.say(`.chip[aria-pressed="true"] .name`), "Profile 4")
+		},
+	}, func(t *testing.T, change func(*page)) {
+		p := open(t, screen{})
+		p.addProfile()
+		change(p)
+		p.bar("before the delete", waitsButtons)
+		p.fromNow()
+		p.click(keyed("tab:profile"))
+		p.forward(time.Second)
+		p.click(".pacts .danger")
+		p.forward(time.Second)
+		p.click(dialogGo)
+		p.forward(time.Second)
+		if got := p.asked("deleteProfile"); len(got) != 1 || !strings.Contains(got[0], `"profile":3`) {
+			t.Fatalf("the deletes are %q", got)
+		}
+		if p.savesAsked() == "" {
+			p.bar("after the delete, with nothing saved", waitsButtons)
+		}
+	})
+}
+
+func TestEditWhileAButtonIsPlaced(t *testing.T) {
+	each(t, map[string]string{"copy": copyTo, "move": moveTo}, func(t *testing.T, how string) {
+		p := open(t, screen{})
+		p.click(aButton)
+		p.forward(time.Second)
+		p.next("placeButton", object{"wait": true, "early": true})
+		p.send(how, 1, 0)
+		p.click(".bplace:nth-child(2)")
+		p.forward(time.Second)
+		title := p.editTitle("X")
+		p.release("placeButton", 1)
+		p.forward(time.Second)
+		p.click(".bplace:nth-child(3)")
+		p.forward(time.Second)
+		p.click(".bplace:nth-child(2)")
+		p.forward(time.Second)
+		same(t, "the title typed meanwhile", p.value(buttonTitle), title)
+	})
+}
+
+func TestEditDuringASaveOfAScreen(t *testing.T) {
+	each(t, map[string]struct{ page, tab, field, call, bar string }{
+		"KB7 timeout":           {"kb7", "screen", "#sc-off", "saveScreen", "You have unsaved changes in Screen. / Save / Discard"},
+		"DisplayPad brightness": {"displaypad", "displaypad:screen", "#dp-bright", "saveDisplayPad", "You have unsaved changes in DisplayPad. / Save / Discard"},
+	}, func(t *testing.T, c struct{ page, tab, field, call, bar string }) {
+		p := open(t, screen{})
+		if c.page != "kb7" {
+			p.visitTab(c.page, "")
+		}
+		p.click(keyed("tab:" + c.tab))
+		p.forward(time.Second)
+		p.setFocus(c.field)
+		p.press("ArrowDown", 0)
+		p.forward(time.Second)
+		p.bar("after the first change", c.bar)
+		p.next(c.call, object{"wait": true})
+		p.click(saveButton)
+		p.forward(time.Second)
+		p.setFocus(c.field)
+		first := p.value(c.field)
+		p.press("ArrowDown", 0)
+		p.forward(time.Second)
+		second := p.value(c.field)
+		if second == first {
+			t.Fatalf("the field is still %s", first)
+		}
+		p.release(c.call, 1)
+		p.setFocus(keyed("tab:" + c.tab))
+		p.forward(time.Second)
+		same(t, "the value chosen during the save", p.value(c.field), second)
+		p.bar("after the save of the first value", c.bar)
+	})
+}
+
+func TestOlderReadAnswersLast(t *testing.T) {
+	each(t, map[string]struct {
+		read, field string
+		open        func(*page)
+		edit        func(*page)
+	}{
+		"game profile": {"gameProfile", "#gp-short", func(p *page) { p.visitTab(aGame, "") }, func(p *page) { p.write("#gp-short", "ST") }},
+		"buttons": {"deviceProfile", buttonTitle, func(p *page) {
+			p.click(aButton)
+		}, func(p *page) { p.write(buttonTitle, "X") }},
+		"lighting": {"deviceLight", brightness, func(p *page) {
+			p.click(keyed("tab:lighting"))
+		}, func(p *page) { p.setFocus(brightness); p.press("Home", 0) }},
+	}, func(t *testing.T, c struct {
+		read, field string
+		open        func(*page)
+		edit        func(*page)
+	}) {
+		p := open(t, screen{})
+		c.open(p)
+		p.forward(time.Second)
+		p.next(c.read, object{"wait": true, "early": true})
+		p.become("saved")
+		p.forward(time.Second)
+		before := p.value(c.field)
+		c.edit(p)
+		p.forward(time.Second)
+		saved := p.value(c.field)
+		if saved == before {
+			t.Fatalf("the field is still %q", before)
+		}
+		p.click(saveButton)
+		p.forward(time.Second)
+		p.bar("after the save", "")
+		same(t, "the value after the save", p.value(c.field), saved)
+		p.release(c.read, 1)
+		p.setFocus(keyed("nav:new"))
+		p.forward(time.Second)
+		same(t, "the value after the older read answered", p.value(c.field), saved)
+	})
+}
+
+func TestMovedToAProfileThatDoesNotLoad(t *testing.T) {
+	const locked = `deviceProfile: open C:\Example\Commander\devices\kb7\profiles\desktop.toml: The process cannot access the file because it is being used by another process.`
+	each(t, map[string]string{"Save": saveButton, "Discard": saveDiscard}, func(t *testing.T, answer string) {
+		p := open(t, screen{})
+		p.click(aButton)
+		p.forward(time.Second)
+		p.next("deviceProfile", object{"error": locked})
+		p.send(moveTo, 0, 0)
+		same(t, "the profile after the move", p.say(`.chip[aria-pressed="true"] .name`), "Desktop")
+		if got := p.seen().Errors; !slices.ContainsFunc(got, func(e string) bool { return strings.HasPrefix(e, "Could not read this profile.") }) {
+			t.Fatalf("the errors after the move are %q", got)
+		}
+		p.bar("after the move", waitsButtons)
+		p.fromNow()
+		p.click(answer)
+		p.forward(time.Second)
+		p.bar("after the click", "")
+		if saves := p.savesAsked(); (answer == saveButton) != strings.Contains(saves, "saveDeviceProfile") {
+			t.Errorf("the saves are %q", saves)
+		}
+	})
+}
