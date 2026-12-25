@@ -235,7 +235,7 @@
 
 .bpage.beside > .bset {
   grid-template-columns: var(--gw) minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-rows: var(--ph) minmax(var(--rest), auto);
+  grid-template-rows: minmax(var(--ph), auto) minmax(var(--rest), auto);
   gap: var(--s2) var(--card-gap);
 }
 

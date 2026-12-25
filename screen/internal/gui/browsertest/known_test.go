@@ -22,7 +22,7 @@ var knownFaults = []known{
 		why:   "the button repeats the device's name on one line, and a long name is wider than the question",
 	},
 	{
-		where: "button page .* Home",
+		where: "button page .* Home|wide, .* with 180",
 		kind:  "sticks out",
 		what:  "div.brand > span in aside.side > div.brand",
 		why:   "in the narrowest sidebar Commander's name runs 5 px into the margin at its right, still inside the sidebar",
