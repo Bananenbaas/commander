@@ -98,10 +98,53 @@
     return alike(Object.assign({}, a, anywhere), Object.assign({}, b, anywhere));
   }
 
+  function isAt(list, button, at) {
+    var there = find(list, at.page, at.position);
+    return !!there && sameButton(there, button);
+  }
+
+  function movesOf(was, now) {
+    var gone = was.filter(function (b) {
+      return !isAt(now, b, b);
+    });
+    return now.filter(function (b) {
+      return !isAt(was, b, b);
+    }).map(function (b) {
+      var from = gone.filter(function (old) {
+        return sameButton(old, b);
+      })[0];
+      gone = gone.filter(function (old) {
+        return old !== from;
+      });
+      return from ? [from, b] : null;
+    }).filter(Boolean);
+  }
+
+  function staysMine(was, draft, now) {
+    var moves = movesOf(was, now);
+    var pulled = [];
+    function isMine(at) {
+      return !alike(find(was, at.page, at.position), find(draft, at.page, at.position)) || pulled.some(function (one) {
+        return samePlace(one, at);
+      });
+    }
+    for (var more = true; more;) {
+      var next = moves.filter(function (move) {
+        return isMine(move[0]) !== isMine(move[1]);
+      })[0];
+      more = !!next;
+      if (next) {
+        pulled.push(isMine(next[0]) ? next[1] : next[0]);
+      }
+    }
+    return { at: isMine, pulls: pulled.length > 0 };
+  }
+
   function rebase(was, draft, now) {
     var out = [];
+    var stays = staysMine(was, draft, now);
     atPlaces([was, draft, now], function (old, mine, fresh) {
-      var button = alike(old, mine) ? fresh : mine;
+      var button = stays.at(old || mine || fresh) ? mine : fresh;
       if (button) {
         out.push(copy(button));
       }
@@ -110,7 +153,7 @@
   }
 
   function clash(was, draft, now) {
-    var found = false;
+    var found = staysMine(was, draft, now).pulls;
     atPlaces([was, draft, now], function (old, mine, fresh) {
       found = found || !alike(old, mine) && !alike(old, fresh) && !alike(mine, fresh);
     });
