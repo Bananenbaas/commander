@@ -125,6 +125,8 @@
   min-width: 104px;
 }
 
+.bpop-foot .btn[aria-busy="true"] { opacity: 0.8; }
+
 .bpop-foot:has(> .savebar) { padding: 0; }
 .bpop-foot:has(> .savebar) > :not(.savebar) { display: none; }
 

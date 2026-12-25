@@ -170,6 +170,8 @@ func standIn(t testing.TB, s screen) string {
 		read(t, filepath.Join("testdata", "standin.js")),
 		read(t, filepath.Join("testdata", "seen.js")),
 		read(t, filepath.Join("testdata", "layout.js")),
+		read(t, filepath.Join("testdata", "contrast.js")),
+		read(t, filepath.Join("testdata", "spacing.js")),
 		s.before,
 	}, "\n")
 }

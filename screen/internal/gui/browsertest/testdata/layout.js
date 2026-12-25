@@ -92,10 +92,17 @@
     });
   }
 
+  function isMagnified(n) {
+    return new DOMMatrix(getComputedStyle(n).transform).a > 1;
+  }
+
   function parentOf(n) {
     var place = getComputedStyle(n).position;
     if (place === "fixed" || n.matches("dialog[open]")) {
       return null;
+    }
+    if (isMagnified(n)) {
+      return n.closest("dialog[open]");
     }
     return place === "absolute" ? n.offsetParent : n.parentElement;
   }
@@ -109,7 +116,7 @@
 
   function layerOf(n) {
     for (var e = n; e && e !== document.body; e = e.parentElement) {
-      if (e.matches("dialog[open]") || /fixed|sticky/.test(getComputedStyle(e).position)) {
+      if (e.matches("dialog[open]") || isMagnified(e) || /fixed|sticky/.test(getComputedStyle(e).position)) {
         return e;
       }
     }

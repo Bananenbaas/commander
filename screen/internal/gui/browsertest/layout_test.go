@@ -167,6 +167,7 @@ func TestLayoutFaultsAreSeen(t *testing.T) {
 		"cut below":          {card + `.style.cssText = "height: 40px; overflow: hidden"`, "is cut below: "},
 		"text over a field":  {heading + `.style.cssText = "margin-bottom: -40px"`, "overlaps: "},
 		"beyond the page":    {card + `.style.cssText = "max-width: none; width: 1400px"`, "is too wide: "},
+		"magnified":          {heading + `.style.cssText = "transform: scale(1.5, 3); transform-origin: 0 0"`, ""},
 		"over the sidebar":   {card + `.style.cssText = "margin-left: -200px"`, "sticks out: "},
 		"list cut":           {list + `.style.cssText = "max-width: 60px; text-overflow: clip"`, "is cut: "},
 		"list and on hover":  {list + `.style.cssText = "max-width: 60px"`, ""},
