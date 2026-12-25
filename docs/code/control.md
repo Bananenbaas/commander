@@ -11,7 +11,7 @@
 
 ## Buttons and plugins
 
-- `confirmOff` of a button carries the page and position it was given for. The window moves and copies buttons in its own drafts, so a save can't see where a button came from. `toFile` drops a `confirmOff` of another place, and the button has to be held again. That goes for a moved button too: the window then says that holding is on again.
+- `confirmOff` of a button carries the page and position it was given for. The window moves and copies buttons in its own drafts, so a save can't see where a button came from. `toFile` drops a `confirmOff` of another place, and the button has to be held again. That goes for a moved button too: the window takes its `confirmOff` off with every move, also when the button goes back to its old place, and says that holding is on again.
 - `renderButton` with `large` draws a text that doesn't fit as far as it fits, with `cut` in the answer, so the popup keeps its preview while the user types. Without `large` it is an error, as the device can't draw that button either.
 - `titleThatFits` cuts the title of a button that goes to another game profile or device. The name before a plugin's value may be longer than a title: it is drawn smaller there, and cut.
 - `errorAt` is the one place that words a refused button for the window. `picture.ErrTitleTooLong` is for the logs and `kb7screen`.
