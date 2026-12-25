@@ -9,10 +9,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
@@ -140,6 +143,46 @@ func TestTakeOverSettingsThroughALink(t *testing.T) {
 				t.Errorf("folder %q, %v; want %q", got, err, dir)
 			}
 		})
+	}
+}
+
+func TestInstallerKnowsTheRightsWindowsWrites(t *testing.T) {
+	iss := installerFile(t, "commander.iss")
+	number := func(text string) uint32 {
+		n, err := strconv.ParseUint(text, 16, 32)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return uint32(n)
+	}
+	var asked uint32
+	for _, name := range []string{"CHANGE_RIGHTS", "REPLACE_RIGHTS"} {
+		m := regexp.MustCompile(name + ` = \$([0-9A-F]+);`).FindStringSubmatch(iss)
+		if m == nil {
+			t.Fatalf("commander.iss has no %s", name)
+		}
+		asked |= number(m[1])
+	}
+	script := map[string]uint32{}
+	for _, m := range regexp.MustCompile(`C = '([A-Z]{2})' then Result := Result or \$([0-9A-F]+)`).FindAllStringSubmatch(iss, -1) {
+		script[m[1]] = number(m[2])
+	}
+	for _, code := range strings.Fields("GA GR GW GX RC SD WD WO RP WP CC DC LC SW LO DT CR FA FR FW FX KA KR KW KX") {
+		sd, err := windows.SecurityDescriptorFromString("D:(A;;" + code + ";;;AU)")
+		if err != nil {
+			t.Fatalf("%s: %v", code, err)
+		}
+		dacl, _, err := sd.DACL()
+		if err != nil {
+			t.Fatalf("%s: %v", code, err)
+		}
+		var ace *windows.ACCESS_ALLOWED_ACE
+		if err := windows.GetAce(dacl, 0, &ace); err != nil {
+			t.Fatalf("%s: %v", code, err)
+		}
+		if got, want := script[code]&asked, uint32(ace.Mask)&asked; got != want {
+			t.Errorf("RightsMask reads %s as %#x, want %#x", code, got, want)
+		}
 	}
 }
 

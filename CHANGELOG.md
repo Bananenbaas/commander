@@ -27,6 +27,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   follows, and the names and switches of your devices from
   `config\commander`. For your safety it doesn't take over the rest: check
   your update and log settings, and switch on your plugins again.
+- The Setup now tells you when it couldn't save your configuration folder, Start
+  with Windows or the update check. Until now, only a log said so.
 
 ## [0.3.0-beta.3] - 2026-12-25
 

@@ -237,7 +237,9 @@ renamed, so its right to delete doesn't count.
 Other accounts are all but this user, administrators, Windows' own accounts and
 sandboxed apps. The script reads the rights as SDDL text and leaves out entries
 that forbid something, so it can ask when nothing is wrong, but not the other
-way around.
+way around. `RightsMask` must know every two-letter code for a right that counts
+here, those for registry keys too: Windows also writes them for a folder.
+`TestInstallerKnowsTheRightsWindowsWrites` compares the script with Windows.
 
 After a new installation of Windows the user has another identity: a protected
 folder on a second drive then lets them read, and only an administrator can
@@ -296,7 +298,10 @@ move that fails halfway leaves a Commander that works:
   one is set up.
 
 In the last two cases the Setup says so when the new install is done, except in
-a silent install, where only the log does. One gap is left: when Windows refuses
+a silent install, where only the log does. When `--setup` didn't start or failed,
+the same message says that the choices aren't all saved, also without a move. It
+tells the user to set them again, because a second Setup shows what is saved, not
+what was chosen the first time. One gap is left: when Windows refuses
 the apps list entry after the shortcut was written, Setup takes back the
 shortcut too. The old program still works, but must be started from its folder.
 
@@ -482,8 +487,8 @@ name it, were added on 2026-12-25 and are proposals; the rest is approved.
 | Page 1 subheading | What Commander does with your data. |
 | Page 1 body | the privacy statement, then: "Commander is free software under the GPL 2.0 or later. The license is in LICENSE.txt next to the program." |
 | Page 2 heading | Program folder |
-| Page 2 subheading | Where Commander is installed. |
-| Page 2 body, above the field | Commander is installed in this folder. If it doesn't exist, it is created. |
+| Page 2 subheading | Where Commander will be installed. |
+| Page 2 body, above the field | Commander will be installed in this folder. If the folder doesn't exist, it will be created. |
 | Page 2 body, at the field | Commander updates itself in this folder, so choose one where you can save files. |
 | Page 2, another commander.exe | There's already a commander.exe in {path}. Choose another folder. |
 | Page 2, can't save there | Commander can't save files in {path}. Choose another folder. |
@@ -502,7 +507,8 @@ name it, were added on 2026-12-25 and are proposals; the rest is approved.
 | Page 5 heading | Ready to install |
 | Page 5 body | Commander is installed in {app}. |
 | Page 5 body, another folder than before | Instead of the line above: Commander will be moved from {old path} to {app}. Your settings are kept. |
-| After a move, the old program is still there | Commander is now installed in {app}. The old program is still there: {old path}\commander.exe. When the new one works, you can delete it. (The first sentence is on a line of its own. Button: OK) |
+| After the install, `--setup` failed | Commander is now installed in {app}. Could not save all your choices. Run the Setup again and set the configuration folder, Start with Windows and the update check once more. (The first sentence is on a line of its own. Button: OK) |
+| After a move, the old program is still there | Commander is now installed in {app}. The old program is still there: {old path}\commander.exe. When the new one works, you can delete the old one. (The first sentence is on a line of its own. When `--setup` failed too, its two sentences are on a line in between. Button: OK) |
 | Page 7 heading | Commander is installed |
 | Page 7 checkbox | Start Commander now |
 | Buttons | Back, Next, Install, Finish, Cancel |
@@ -612,7 +618,7 @@ required, to buy a license. No conditions on the installers it builds.
   folder must be a full path; it is created when missing. Off removes the
   Run value only when it names this program, so a bare exe's stays. The result goes to `commander.log`,
   never to a message box, and the exit code is 1 when anything failed. The
-  installer only logs a failure and finishes.
+  installer logs a failure, tells the user (since 2026-12-25) and finishes.
 - **Apps list version.** After an update has started the new program,
   `installed_windows.go` writes the tag without its `v` to `DisplayVersion`
   of `Bananenbaas.Commander_is1`, only when its `InstallLocation` is the

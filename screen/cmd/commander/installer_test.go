@@ -60,8 +60,8 @@ func TestInstallerScript(t *testing.T) {
 		"WizardInfoBefore=Before you install\n",
 		"InfoBeforeLabel=What Commander does with your data.\n",
 		"WizardSelectDir=Program folder\n",
-		"SelectDirDesc=Where Commander is installed.\n",
-		"SelectDirLabel3=Commander is installed in this folder. If it doesn't exist, it is created.\n",
+		"SelectDirDesc=Where Commander will be installed.\n",
+		"SelectDirLabel3=Commander will be installed in this folder. If the folder doesn't exist, it will be created.\n",
 		"SelectDirBrowseLabel=Commander updates itself in this folder, so choose one where you can save files.\n",
 		"'There''s already a commander.exe in ' + Dir + '. Choose another folder.'",
 		"if HasOtherCommander(Dir) then",
@@ -74,7 +74,8 @@ func TestInstallerScript(t *testing.T) {
 		"'The configuration folder can''t be the program folder, ' + App + ', or contain it. Choose another folder.'",
 		"'Commander will be moved from ' + PreviousDir + ' to ' + ExpandConstant('{app}') + '. Your settings are kept.'",
 		"'Commander is now installed in ' + ExpandConstant('{app}') + '.'",
-		"'The old program is still there: ' + PreviousExe + '. When the new one works, you can delete it.'",
+		"'The old program is still there: ' + PreviousExe + '. When the new one works, you can delete the old one.'",
+		"'Could not save all your choices. Run the Setup again and set the configuration folder, Start with Windows and the update check once more.'",
 		"'Use this folder for Commander?'",
 		"'People with another account on this PC can change files in ' + Dir + '. They could replace Commander with another program.'",
 		"['Use this folder', 'Choose another folder']",
@@ -165,6 +166,24 @@ func TestInstallerRemovesTheOldProgramLast(t *testing.T) {
 	for _, font := range fonts {
 		if !strings.Contains(iss, "'"+font[1]+"'") {
 			t.Errorf("after a move %s stays in the old folder", font[1])
+		}
+	}
+}
+
+func TestInstallerTellsWhenTheChoicesAreNotSaved(t *testing.T) {
+	iss := installerFile(t, "commander.iss")
+	step := iss[strings.Index(iss, "procedure CurStepChanged("):]
+	step = step[:strings.Index(step, "\nend;")]
+	if strings.Contains(step, "if not Moved then\n    Exit;") {
+		t.Error("the Setup ends without a message when it didn't move Commander")
+	}
+	for _, want := range []string{
+		"Ready := Ready and (Code = 0);",
+		"if (not Ready or OldStays) and not WizardSilent then",
+		"SuppressibleMsgBox(FinishText(Ready, OldStays), Kind, MB_OK, IDOK);",
+	} {
+		if !strings.Contains(step, want) {
+			t.Errorf("CurStepChanged lacks %s", want)
 		}
 	}
 }

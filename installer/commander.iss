@@ -83,8 +83,8 @@ InfoBeforeLabel=What Commander does with your data.
 ButtonBack=&Back
 ButtonNext=&Next
 WizardSelectDir=Program folder
-SelectDirDesc=Where Commander is installed.
-SelectDirLabel3=Commander is installed in this folder. If it doesn't exist, it is created.
+SelectDirDesc=Where Commander will be installed.
+SelectDirLabel3=Commander will be installed in this folder. If the folder doesn't exist, it will be created.
 SelectDirBrowseLabel=Commander updates itself in this folder, so choose one where you can save files.
 WizardReady=Ready to install
 FinishedHeadingLabel=[name] is installed
@@ -421,6 +421,8 @@ begin
     C := Copy(Rights, I, 2);
     if C = 'FA' then Result := Result or $1F01FF
     else if C = 'FW' then Result := Result or $120116
+    else if C = 'KA' then Result := Result or $F003F
+    else if C = 'KW' then Result := Result or $20006
     else if C = 'GA' then Result := Result or $10000000
     else if C = 'GW' then Result := Result or $40000000
     else if C = 'SD' then Result := Result or $10000
@@ -843,11 +845,21 @@ begin
     Result := 'Commander is installed in ' + ExpandConstant('{app}') + '.';
 end;
 
+function FinishText(const Ready, OldStays: Boolean): String;
+begin
+  Result := 'Commander is now installed in ' + ExpandConstant('{app}') + '.';
+  if not Ready then
+    Result := Result + #13#10 + 'Could not save all your choices. Run the Setup again and set the configuration folder, Start with Windows and the update check once more.';
+  if OldStays then
+    Result := Result + #13#10 + 'The old program is still there: ' + PreviousExe + '. When the new one works, you can delete the old one.';
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Params: String;
   Code: Integer;
-  Ready: Boolean;
+  Ready, OldStays: Boolean;
+  Kind: TMsgBoxType;
 begin
   if CurStep = ssInstall then
     AppDirIsNew := not DirExists(ExpandConstant('{app}'));
@@ -864,18 +876,22 @@ begin
     Log('commander.exe --setup did not start: ' + SysErrorMessage(Code))
   else if Code <> 0 then
     Log('commander.exe --setup ended with ' + IntToStr(Code) + '; Commander''s log says why');
-  if not Moved then
-    Exit;
-  if Ready and (Code = 0) then
-    RemovePrevious(PreviousDir, PreviousUninstaller, ExpandConstant('{app}'))
-  else
-    Log('The Commander in ' + PreviousDir + ' stays, as the new one is not set up');
-  if FileExists(PreviousExe) and not SharesFiles(ExpandConstant('{app}'), PreviousDir) then begin
-    Log('The old program is still there: ' + PreviousExe);
-    if not WizardSilent then
-      SuppressibleMsgBox('Commander is now installed in ' + ExpandConstant('{app}') + '.' + #13#10 +
-        'The old program is still there: ' + PreviousExe + '. When the new one works, you can delete it.', mbInformation, MB_OK, IDOK);
+  Ready := Ready and (Code = 0);
+  OldStays := False;
+  if Moved then begin
+    if Ready then
+      RemovePrevious(PreviousDir, PreviousUninstaller, ExpandConstant('{app}'))
+    else
+      Log('The Commander in ' + PreviousDir + ' stays, as the new one is not set up');
+    OldStays := FileExists(PreviousExe) and not SharesFiles(ExpandConstant('{app}'), PreviousDir);
+    if OldStays then
+      Log('The old program is still there: ' + PreviousExe);
   end;
+  Kind := mbInformation;
+  if not Ready then
+    Kind := mbError;
+  if (not Ready or OldStays) and not WizardSilent then
+    SuppressibleMsgBox(FinishText(Ready, OldStays), Kind, MB_OK, IDOK);
 end;
 
 { SafeToDelete keeps the uninstaller from offering a folder that is more
