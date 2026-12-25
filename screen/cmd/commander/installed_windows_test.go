@@ -111,6 +111,38 @@ func TestInstalledThroughALink(t *testing.T) {
 	}
 }
 
+func TestTakeOverSettingsThroughALink(t *testing.T) {
+	for _, linked := range []string{"the program", "the saved folder"} {
+		t.Run(linked, func(t *testing.T) {
+			useSettings(t)
+			exe := exeIn(t, true)
+			config := portableConfig(exe)
+			file := filepath.Join(portableHome(config), "settings.toml")
+			if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			write(t, file, "theme = \"dark\"\n")
+			link := filepath.Join(t.TempDir(), "link")
+			if out, err := exec.Command("cmd", "/c", "mklink", "/J", link, filepath.Dir(exe)).CombinedOutput(); err != nil {
+				t.Skipf("cannot create a junction here (%v: %s); skipping", err, out)
+			}
+			dir := config
+			if linked == "the program" {
+				exe = filepath.Join(link, "commander.exe")
+			} else {
+				dir = filepath.Join(link, "config")
+			}
+			takeOverSettings(exe, "", t.Logf, dir)
+			if got, err := appdata.LoadTheme(); err != nil || got != "dark" {
+				t.Errorf("theme %q, %v; want dark", got, err)
+			}
+			if got, err := appdata.LoadFolder(); err != nil || got != dir {
+				t.Errorf("folder %q, %v; want %q", got, err, dir)
+			}
+		})
+	}
+}
+
 func TestUnreadableEntryIsLoggedAtSetup(t *testing.T) {
 	useSettings(t)
 	path := useTestUninstallKey(t)

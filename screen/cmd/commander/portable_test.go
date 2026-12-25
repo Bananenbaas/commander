@@ -160,8 +160,8 @@ func TestTakeOverSettings(t *testing.T) {
 	if got := theme(); got != "dark" {
 		t.Errorf("installed with its settings in config: theme %q, want dark", got)
 	}
-	if got, err := appdata.LoadFolder(); err != nil || got != config {
-		t.Errorf("folder %q, %v; want %q", got, err, config)
+	if got, err := appdata.LoadFolder(); err != nil || got != strings.ToUpper(config) {
+		t.Errorf("folder %q, %v; want %q as it was given", got, err, strings.ToUpper(config))
 	}
 }
 

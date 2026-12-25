@@ -254,9 +254,10 @@ as none, and the tray, the window and `--setup` each say so in their log.
 
 Up to v0.3.0-beta.3 an installed Commander with such a `config\` ran as
 portable and saved its settings in `config\commander\settings.toml`. When the
-installed Commander uses that `config\`, `takeOverSettings` (`portable.go`)
+installed Commander uses that `config\`, also when a link leads to it,
+`takeOverSettings` (`portable.go`)
 takes over the preferences in that file into `%APPDATA%` once, with the
-folder added, and renames the file to `settings.toml.old`. An earlier file with
+folder added as it was given, and renames the file to `settings.toml.old`. An earlier file with
 that name stays: the new one is then `settings.toml.old-2`, and so on. When
 another file took the place of the one that was read, it gets its name back and
 nothing is taken over. The take-over runs at the

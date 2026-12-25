@@ -7,7 +7,6 @@ package main
 import (
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -45,17 +44,6 @@ func installedAt(k registry.Key, exe string) (bool, error) {
 	return loc != "" && sameFolder(loc, filepath.Dir(exe)), nil
 }
 
-func sameFolder(a, b string) bool {
-	if samePath(a, b) {
-		return true
-	}
-	fa, err := os.Stat(a)
-	if err != nil {
-		return false
-	}
-	fb, err := os.Stat(b)
-	return err == nil && os.SameFile(fa, fb)
-}
 
 func portableStart(exe string) (string, error) {
 	installed, err := isInstalled(exe)

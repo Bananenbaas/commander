@@ -51,10 +51,15 @@ func takeOverSettings(exe, portable string, logf func(string, ...any), dirs ...s
 		return
 	}
 	for _, dir := range dirs {
-		if dir == "" || !samePath(dir, config) {
+		if dir == "" || !sameFolder(dir, config) {
 			continue
 		}
-		took, err := appdata.TakeOverPortable(portableHome(config), config, builtIn, module.CheckName)
+		folder, err := filepath.Abs(dir)
+		if err != nil {
+			logf("the settings in %s are not taken over: %v", portableHome(config), err)
+			return
+		}
+		took, err := appdata.TakeOverPortable(portableHome(config), folder, builtIn, module.CheckName)
 		if err != nil {
 			logf("the settings in %s are not taken over: %v", portableHome(config), err)
 		} else if took {
@@ -87,4 +92,16 @@ func samePath(a, b string) bool {
 		return false
 	}
 	return strings.EqualFold(filepath.Clean(aa), filepath.Clean(bb))
+}
+
+func sameFolder(a, b string) bool {
+	if samePath(a, b) {
+		return true
+	}
+	fa, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	fb, err := os.Stat(b)
+	return err == nil && os.SameFile(fa, fb)
 }
