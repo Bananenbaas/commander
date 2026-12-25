@@ -5,6 +5,7 @@
   var LARGEST = 106;
   var ENOUGH = 61;
   var SMALLEST = 44;
+  var LEAST = 24;
   var GAP = 8;
   var GROUP = 16;
   var EDGE = 1;
@@ -56,6 +57,14 @@
       return k;
     }
 
+    function thatFits() {
+      var k = largest(gridW, over - UNDER_WIDE);
+      while (k > LEAST && gridW(k) > of.room) {
+        k -= 1;
+      }
+      return k;
+    }
+
     function sizes(k, how) {
       return {
         k: k, kh: high(k), beside: !!how.beside, stacked: !!how.beside && !how.card, below: !!how.below, card: how.card || 0,
@@ -84,7 +93,7 @@
 
     function wideGrid() {
       var k = largest(rowOfAll, over - UNDER_WIDE);
-      return rowOfAll(k) <= of.room ? sizes(k, {}) : sizes(largest(gridW, over - UNDER_WIDE), { below: true });
+      return rowOfAll(k) <= of.room ? sizes(k, {}) : sizes(thatFits(), { below: true });
     }
 
     return (of.rows > of.columns && tallGrid()) || wideGrid();

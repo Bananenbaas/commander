@@ -204,7 +204,7 @@ func TestButtonPicturesDrawnAgain(t *testing.T) {
 	p.next("renderButton", object{"wait": true})
 	p.fromNow()
 	p.wake()
-	same(t, "the pictures asked for a changed file", len(p.asked("renderButton")), 7)
+	same(t, "the pictures asked for a changed file", len(p.asked("renderButton")), 8)
 	same(t, "the picture while it is drawn again", p.pictureOf("place:0"), true)
 	p.release("renderButton", 1)
 	same(t, "the picture after that", p.pictureOf("place:0"), true)

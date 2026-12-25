@@ -215,6 +215,28 @@ func TestRenderButton(t *testing.T) {
 	}
 }
 
+func TestRenderButtonLarge(t *testing.T) {
+	s, dir, _ := buttonDeps(t)
+	if err := os.MkdirAll(filepath.Join(dir, "media", "pictures"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "media", "pictures", "x.png"), pngFile(t, 8, 8), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for device, want := range map[string]image.Point{"kb7": {X: 568, Y: 592}, "displaypad": {X: 408, Y: 408}} {
+		for _, look := range []string{`"title":"Gear"`, `"picture":"media/pictures/x.png"`} {
+			args := `{"device":"` + device + `","button":{"page":1,"position":0,` + look + `}`
+			small, large := call(t, s, "renderButton", args+`}`), call(t, s, "renderButton", args+`,"large":true}`)
+			if got := decodeDataURL(t, large["png"]).Bounds().Size(); got != want {
+				t.Errorf("%s with %s: %v, want %v", device, look, got, want)
+			}
+			if !reflect.DeepEqual(small["picture"], large["picture"]) {
+				t.Errorf("%s with %s: the frame is %v, and %v for the small picture", device, look, large["picture"], small["picture"])
+			}
+		}
+	}
+}
+
 func decodeDataURL(t *testing.T, v any) image.Image {
 	t.Helper()
 	str, _ := v.(string)

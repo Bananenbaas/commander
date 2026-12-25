@@ -63,6 +63,34 @@ func TestKeyPictureIsOpaque(t *testing.T) {
 	}
 }
 
+func TestLargeKeyPicture(t *testing.T) {
+	pic := writePNG(t, t.TempDir(), "p.png", 50, 50)
+	const side, margin = Side * picture.Large, Margin * picture.Large
+	for name, b := range map[string]*layout.Button{
+		"style":   {Title: "Gear", Color: red},
+		"picture": {Picture: pic},
+	} {
+		img, err := LargeKeyPicture(b)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if img.Bounds() != image.Rect(0, 0, side, side) {
+			t.Fatalf("%s: %v, want %d x %d", name, img.Bounds(), side, side)
+		}
+		for i := range side {
+			for _, at := range [][2]int{{i, margin - 1}, {i, side - margin}, {margin - 1, i}, {side - margin, i}} {
+				if c := img.NRGBAAt(at[0], at[1]); c != (color.NRGBA{A: 0xff}) {
+					t.Fatalf("%s: %v is %v, want black under the rim", name, at, c)
+				}
+			}
+		}
+	}
+	img, _ := LargeKeyPicture(&layout.Button{Picture: pic})
+	if c := img.NRGBAAt(side-margin-2, side/2); c.G != 0xff {
+		t.Errorf("the green half ends early: %v", c)
+	}
+}
+
 func TestLockPictureFitsThePanel(t *testing.T) {
 	img, err := LockPicture(writePNG(t, t.TempDir(), "l.png", 100, 100), picture.Crop{})
 	if err != nil {

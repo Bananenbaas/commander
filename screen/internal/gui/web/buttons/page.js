@@ -125,8 +125,8 @@
         return;
       }
       var button = store.at(grid.page(), grid.position());
-      var drawn = button ? pictures.get(button) : null;
-      var src = drawn && drawn.src ? drawn.src : "";
+      var drawn = button ? pictures.large(button) : { src: "", error: "" };
+      var src = drawn.src;
       grid.draw();
       if (pages) {
         pages.draw();
@@ -136,7 +136,7 @@
       if (src && picture.getAttribute("src") !== src) {
         picture.src = src;
       }
-      cards.draw(button, { shows: drawn && drawn.error ? [drawn.error] : [] });
+      cards.draw(button, { shows: drawn.error ? [drawn.error] : [] });
       say(note, device.line ? device.line(saved, store.profile()) : "");
     }
 

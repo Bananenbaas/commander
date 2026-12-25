@@ -73,21 +73,17 @@
       })[0] || {};
     }
 
-    function words(text, whole) {
-      var n = el("span", text ? "bvalue-text" : "bvalue-none", text || W.shows.none);
-      n.title = whole || text || "";
-      return n;
+    function words(text) {
+      return el("span", text ? "bvalue-text" : "bvalue-none", text || W.shows.none);
     }
 
     function line(name, value, number) {
       var row = el("div", "bline");
       var label = el("dt");
-      var text = el("span", "bline-name", name);
-      text.title = name;
       if (number) {
         label.appendChild(el("span", "bline-number", number));
       }
-      label.appendChild(text);
+      label.appendChild(el("span", "bline-name", name));
       row.appendChild(label);
       var set = el("dd");
       value.forEach(function (n) {
@@ -113,7 +109,7 @@
 
     function linesOfShows(button) {
       if (button.picture) {
-        return [line(W.shows.picture, [words(plainName(button.picture), fileName(button.picture))])];
+        return [line(W.shows.picture, [words(plainName(button.picture))])];
       }
       var first = button.plugin ?
         line(W.shows.plugin, [words(nameIn(plugin(button.plugin).values, button.pluginValue))]) :
@@ -142,7 +138,7 @@
       }
       if (kind === "run") {
         var args = D.joinArgs(step.args);
-        return line(name, [words([fileName(step.run), args].filter(Boolean).join(" "), [step.run, args].filter(Boolean).join(" "))], number);
+        return line(name, [words([fileName(step.run), args].filter(Boolean).join(" "))], number);
       }
       if (kind === "open") {
         return line(targetName(step.open), [words(step.open)], number);

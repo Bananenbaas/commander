@@ -74,7 +74,27 @@ func newFace(f *opentype.Font, px int) (font.Face, error) {
 	})
 }
 
+const Large = ss
+
 func Render(s Style) (*image.NRGBA, error) {
+	big, err := drawBig(s)
+	if err != nil {
+		return nil, err
+	}
+	return downsample(big), nil
+}
+
+func RenderLarge(s Style) (*image.NRGBA, error) {
+	big, err := drawBig(s)
+	if err != nil {
+		return nil, err
+	}
+	out := image.NewNRGBA(big.Bounds())
+	draw.Draw(out, out.Bounds(), big, image.Point{}, draw.Src)
+	return out, nil
+}
+
+func drawBig(s Style) (*image.RGBA, error) {
 	big := image.NewRGBA(image.Rect(0, 0, W*ss, H*ss))
 	const k = 130 + 111 - 20
 	inset := 4 * math.Sqrt2
@@ -127,7 +147,7 @@ func Render(s Style) (*image.NRGBA, error) {
 			return nil, err
 		}
 	}
-	return downsample(big), nil
+	return big, nil
 }
 
 func premul(c color.NRGBA) color.RGBA {

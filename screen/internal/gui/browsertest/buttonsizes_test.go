@@ -10,7 +10,7 @@ import (
 )
 
 func init() {
-	comparedTests = append(comparedTests, TestButtonSizes, TestLinesOfTheButtonPage, TestButtonPageInEveryRoom, TestButtonPageFollowsTheRoom)
+	comparedTests = append(comparedTests, TestButtonSizes, TestLinesOfTheButtonPage, TestButtonPageInEveryRoom, TestButtonPageFollowsTheRoom, TestButtonPageInLittleRoom)
 }
 
 type buttonSizes struct {
@@ -41,6 +41,8 @@ func TestButtonSizes(t *testing.T) {
 		{6, 2, 1, 1, 1100, 1284, buttonSizes{106, 106, false, false, false, 0, 220, 220, 676}},
 		{5, 3, 1, 3, 850, 950, buttonSizes{98, 98, false, false, false, 0, 204, 204, 522}},
 		{8, 4, 1, 1, 600, 600, buttonSizes{61, 61, false, false, true, 0, 130, 130, 544}},
+		{8, 4, 1, 1, 352, 400, buttonSizes{37, 37, false, false, true, 0, 82, 82, 352}},
+		{3, 4, 1.042, 3, 352, 400, buttonSizes{59, 61, false, false, true, 0, 125, 130, 193}},
 	} {
 		of := object{"columns": c.columns, "rows": c.rows, "ratio": c.ratio, "pages": c.pages, "room": c.room, "height": c.height, "top": 212}
 		var got buttonSizes
@@ -169,6 +171,31 @@ func TestButtonPageInEveryRoom(t *testing.T) {
 					if large := p.side(".blarge"); large.Right > page.Right {
 						t.Errorf("%s: the preview ends %.1f px past the page", where, large.Right-page.Right)
 					}
+				}
+			}
+		})
+	}
+}
+
+func TestButtonPageInLittleRoom(t *testing.T) {
+	for _, on := range buttonPages {
+		t.Run(on.name, func(t *testing.T) {
+			t.Parallel()
+			p := open(t, screen{})
+			p.buttonPage(on.name, on.page, on.tab)
+			for _, size := range []struct{ width, height int }{{720, 480}, {600, 400}} {
+				p.resize(size.width, size.height)
+				var over, about float64
+				p.js(`(function (n) { return n.scrollWidth - n.clientWidth; }(document.getElementById("main")))`, &over)
+				if over > 0 {
+					t.Errorf("%d: the page scrolls sideways by %.0f px", size.width, over)
+				}
+				p.js(`(function (n) { return n ? n.getClientRects()[0].width : 999; }(document.querySelector(".blead-text")))`, &about)
+				if about < 100 {
+					t.Errorf("%d: only %.0f px of the description show", size.width, about)
+				}
+				if *pictures != "" {
+					p.picture(t, fmt.Sprintf("button page %s little room %d", on.name, size.width))
 				}
 			}
 		})

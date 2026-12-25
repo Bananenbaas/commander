@@ -225,8 +225,12 @@ func (s *Service) saveDisplayPad(args json.RawMessage) (any, error) {
 	return s.padAnswer("saveDisplayPad", "", res, err), nil
 }
 
-func (s *Service) renderPadButton(b layout.Button) (map[string]any, error) {
-	img, err := displaypad.KeyPicture(&b)
+func (s *Service) renderPadButton(b layout.Button, large bool) (map[string]any, error) {
+	render := displaypad.KeyPicture
+	if large {
+		render = displaypad.LargeKeyPicture
+	}
+	img, err := render(&b)
 	if err != nil {
 		return nil, err
 	}

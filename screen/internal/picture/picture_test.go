@@ -129,6 +129,39 @@ func TestRender(t *testing.T) {
 	}
 }
 
+func TestRenderLargeIsTheSameDrawing(t *testing.T) {
+	s := Style{Color: color.NRGBA{0, 200, 80, 255}, Title: "Power", TitleAt: Place{X: 0.4, Y: 0.6, Set: true}, Symbol: solid(50, 30, color.NRGBA{255, 255, 255, 255})}
+	small, err := Render(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	large, err := RenderLarge(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if large.Bounds() != image.Rect(0, 0, W*Large, H*Large) {
+		t.Fatalf("bounds %v", large.Bounds())
+	}
+	for y := range H {
+		for x := range W {
+			var green, alpha int
+			for i := range Large * Large {
+				c := large.NRGBAAt(x*Large+i%Large, y*Large+i/Large)
+				green += int(c.G) * int(c.A) / 255
+				alpha += int(c.A)
+			}
+			c := small.NRGBAAt(x, y)
+			const n = Large * Large
+			if a, g := alpha/n-int(c.A), green/n-int(c.G)*int(c.A)/255; max(a, -a, g, -g) > 2 {
+				t.Fatalf("at %d, %d the large drawing is %d, %d and the small one %v", x, y, green/n, alpha/n, c)
+			}
+		}
+	}
+	if _, err := RenderLarge(Style{Title: strings.Repeat("W", 60)}); !errors.Is(err, ErrTitleTooLong) {
+		t.Errorf("err = %v", err)
+	}
+}
+
 func TestRenderSymbol(t *testing.T) {
 	sym := solid(50, 50, color.NRGBA{255, 255, 255, 255})
 	col := color.NRGBA{200, 30, 30, 255}
