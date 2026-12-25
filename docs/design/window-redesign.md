@@ -162,13 +162,14 @@ Commander allows; the measurements are under "As built".
 
 ### KB7, Lighting, Simple view
 
-- Situation switch: "In use" and "When Commander is not running".
+- Situation switch: "Commander running" and "Commander closed" (since
+  2026-12-25; before, "In use" and "When Commander is not running").
 - Stage: the keyboard, with the strip "Brightness" and "Use the brightness
   set on the KB7" with its "?" (since 2026-12-25; before, "Keep the KB7's
   brightness"). The brightness is the profile's stored level, which is also
   the level the lighting starts from while Commander runs, so the strip
   shows in both situations.
-- Dock, in use:
+- Dock, Commander running:
   - **Lighting**: the four parts as rows, each with its name, a one-line
     summary (color dots and the effect, the keys, the names of the key
     states) and, for the three extras, its switch. "Remove lighting" at
@@ -181,7 +182,7 @@ Commander allows; the measurements are under "As built".
   light", the right card the selected one (Name, Key, Where it shows,
   Color), with Remove in its head. The list scrolls inside its card from
   about five.
-- Dock, when Commander is not running: one card with "A still of this
+- Dock, Commander closed: one card with "A still of this
   lighting" or "One color", and the color. The cards are as high as
   their content.
 - The hint for picking keys on the picture stands in the tools row while
@@ -256,12 +257,12 @@ Every text that is not in this table stays as it is in the window today.
 
 | Where | Text | New or changed |
 |---|---|---|
-| KB7 Lighting, situation switch | In use | new on the KB7 (the G703 has it) |
+| KB7 Lighting, situation switch | Commander running, Commander closed | since 2026-12-25; before, In use (new on the KB7) and When Commander is not running |
 | KB7 Lighting, first card | Lighting | new heading |
 | KB7 Lighting, summary of Ripple | 1 color / 3 colors | new |
 | KB7 Lighting, summary of Status lights | the names, or "6 status lights" from four | new |
 | KB7 Lighting, summary of a part or layer on all keys | Everywhere | existing word, new place |
-| KB7 Lighting, card when Commander is not running | Shows | new heading |
+| KB7 Lighting, card with Commander closed | Shows | new heading |
 | Advanced, beside Layers | Top first | replaces "The top layer covers the ones below it. Drag a layer, or use Up and Down, to change the order.", which becomes its tooltip (since 2026-12-25: "The top layer covers the ones below it. Drag a layer, or select it and use its arrows, to change the order.") |
 | Advanced, layer kind | Highlight keys | replaces "Keys in one color" |
 | Advanced, labels | Color, Colors | replace Color, Colors |
@@ -368,15 +369,15 @@ changed: the draft, its checks and what is saved are the code they were.
 Which situation, which part and which status light the tab shows is kept in
 the page and is not saved.
 
-- The tools. One row under the tabs: on the left "In use" and "When
-  Commander is not running", on the right "Simple view" and "Advanced" as
+- The tools. One row under the tabs: on the left "Commander running" and
+  "Commander closed", on the right "Simple view" and "Advanced" as
   one switch, in place of the two buttons that stood in different places.
   Between them stand the hint while keys are picked on the picture, and the
   line that a lighting does not fit the simple view.
 - The stage. The present drawing of the keyboard in the middle of a card
   over the page's width, with "Brightness" and "Use the brightness set on
   the KB7" in a strip along its lower edge, in both situations.
-- The dock, in use. "Lighting" holds the four parts as rows: the name, the
+- The dock, Commander running. "Lighting" holds the four parts as rows: the name, the
   summary, and for the three extras a switch, which replaces the tick box.
   The summary is the colors as dots and the effect for Base effect,
   "1 color" or "3 colors" for Ripple, the keys as key caps for Highlight
@@ -389,7 +390,7 @@ the page and is not saved.
   name and its key, and "Add status light" under it. The right card is named
   after the selected state, with "Remove" in its head and Name, Key, Where
   it shows and Color under each other.
-- The dock, when Commander is not running: one card "Shows" with the two
+- The dock, Commander closed: one card "Shows" with the two
   choices and, for One color, the color. It is as high as its content.
 - No lighting set: the dock holds the card with its line and "Set
   lighting". The situation switch stays, the view switch is not shown.
@@ -397,8 +398,8 @@ the page and is not saved.
   Commander and about a save that failed stands above the tools. The lines
   about the preview and about the lighting as a whole stand under the
   stage. The line of a part stands in that part's card; the row of a part
-  with such a line gets a red edge, and a save that fails shows "In use"
-  with the first such part selected.
+  with such a line gets a red edge, and a save that fails shows "Commander
+  running" with the first such part selected.
 - The height. From a window of 1100 by 950 px the tab takes the rest of
   the page's height: the dock fills it, its cards are equally high, and
   what does not fit a card scrolls inside it, the list of status lights
@@ -421,7 +422,7 @@ Where it differs from the text above:
 
 - The heading "Extras" is gone with the section it headed: the three
   extras are rows of the card "Lighting". "Base effect" is the name of a
-  row and "When Commander is not running" a choice of the situation
+  row and "Commander closed" a choice of the situation
   switch, where both were headings.
 - An extra that is switched off cannot be selected: it has nothing to
   show in the other cards. Its row carries the name and the switch;
@@ -1189,7 +1190,7 @@ again at the next release, also of the same width.
   usual size because of its height; a drawing that is less high would
   leave the keyboard larger. The drawings used an invented keyboard.
 - From step 2: whether the stage draws what the keyboard shows without
-  Commander while "When Commander is not running" is chosen. That needs
+  Commander while "Commander closed" is chosen. That needs
   the still from Commander, a call the window does not have.
 - From step 2: the card of Ripple and of Highlight keys is mostly empty.
   A second card needs a heading, a text that is not in "Texts".

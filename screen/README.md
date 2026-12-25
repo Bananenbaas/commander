@@ -257,11 +257,13 @@ off and set every setting of every effect; its fields come from the lighting
 engine, so a new effect needs no change in the window. Back to the simple view
 is offered when the stack fits it.
 
-**When Commander is not running** sets what the keyboard shows then: "A still of
-this lighting" (the lighting frozen as it is, which Commander writes to the
-keyboard's stored lighting when it applies the profile; `[stored_light]` then
-holds at most a brightness) or "One color" (the `[stored_light]` color),
-with a brightness from 0 to 100 %, or "Use the brightness set on the KB7".
+Above the picture is a choice between two situations. **Commander running**
+sets the lighting described so far. **Commander closed** sets what the keyboard
+shows while Commander isn't running: "A still of this lighting" (the lighting
+frozen as it is, which Commander writes to the keyboard's stored lighting when
+it applies the profile; `[stored_light]` then holds at most a brightness) or
+"One color" (the `[stored_light]` color), with a brightness from 0 to 100 %, or
+"Use the brightness set on the KB7".
 
 A lighting save is checked and written like a buttons save, and it only
 looks at the lighting: buttons and lighting of one profile are saved

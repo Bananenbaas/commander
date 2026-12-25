@@ -1925,8 +1925,8 @@ func TestLightingStageAndDock(t *testing.T) {
 		"add(dock, notSet, simpleBox, advBox, storedCard.node);",
 		"add(work, tools, stage, advReason, previewNote, wholeErr, storedErr, dock);",
 		// The texts the design adds.
-		`segBtn("In use", function () {`,
-		`segBtn("When Commander is not running", function () {`,
+		`segBtn("Commander running", function () {`,
+		`segBtn("Commander closed", function () {`,
 		`card("lparts", "Lighting")`,
 		`card("lshows", "Shows")`,
 		`n === 1 ? "1 color" : n + " colors"`,

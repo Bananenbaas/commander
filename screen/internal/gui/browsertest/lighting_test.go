@@ -221,3 +221,19 @@ func TestLayoutOfTheLayers(t *testing.T) {
 		})
 	}
 }
+func (p *page) namesIn(selector string) []string {
+	p.t.Helper()
+	var out []string
+	p.js(`Array.from(document.querySelectorAll(`+text(p.t, selector)+`)).filter(testPage.shows).map(function (n) { return n.getAttribute("aria-label") || n.textContent; })`, &out)
+	return out
+}
+
+func TestLightingWhileCommanderRunsAndWhileItIsClosed(t *testing.T) {
+	p := open(t, screen{})
+	p.visitTab("kb7", "lighting")
+	same(t, "the choice", p.namesIn(".ltools .seg:first-child button"), []string{"Commander running", "Commander closed"})
+	same(t, "the names of the groups while it runs", p.namesIn(".ledit .lshows, .lshows .seg, .lshows .lcolor"), []string{})
+	clicking(".ltools .seg:first-child button:nth-child(2)")(p)
+	same(t, "the names of the choice and the color while it is closed", p.namesIn(".lshows .seg, .lshows .lcolor"), []string{"Commander closed", "Color when Commander is closed"})
+	same(t, "the choices while it is closed", p.namesIn(".lshows .seg button"), []string{"A still of this lighting", "One color"})
+}

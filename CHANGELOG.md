@@ -28,6 +28,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - KB7: in the list of layers in the Advanced view of Lighting, small arrows on
   the selected layer take the place of Up and Down. The names of the layers no
   longer break into letters when the list is narrow.
+- KB7: the choice at the top of Lighting now reads "Commander running" and
+  "Commander closed" instead of "In use" and "When Commander is not running".
 
 ### Fixed
 - KB7: Commander now waits 0.6 seconds after sending the list of programs with

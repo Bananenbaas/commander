@@ -699,10 +699,10 @@
     // between them the hint while keys are picked on the picture.
     var tools = el("div", "ltools");
     var sitSeg = el("div", "seg");
-    var sitUse = segBtn("In use", function () {
+    var sitUse = segBtn("Commander running", function () {
       setSituation("use");
     });
-    var sitStored = segBtn("When Commander is not running", function () {
+    var sitStored = segBtn("Commander closed", function () {
       setSituation("stored");
     });
     add(sitSeg, sitUse, sitStored);
@@ -1059,7 +1059,7 @@
     var storedCard = card("lshows", "Shows");
     var storedSeg = el("div", "seg");
     storedSeg.setAttribute("role", "group");
-    storedSeg.setAttribute("aria-label", "When Commander is not running");
+    storedSeg.setAttribute("aria-label", "Commander closed");
     var stillBtn = segBtn("A still of this lighting", function () {
       edit("stored", function (d) {
         d.stored.mode = "still";
@@ -1071,7 +1071,7 @@
       });
     });
     add(storedSeg, stillBtn, oneBtn);
-    var storedColor = colorInput("Color when Commander is not running", function (v) {
+    var storedColor = colorInput("Color when Commander is closed", function (v) {
       edit("stored", function (d) {
         d.stored.color = v;
       });
