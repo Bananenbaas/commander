@@ -71,3 +71,27 @@ func TestLightingBesideEverySidebar(t *testing.T) {
 		}
 	}
 }
+
+func TestSummaryThatIsCutShowsWholeOnHover(t *testing.T) {
+	p := open(t, screen{})
+	p.js(`(function (s) {
+		s.replaceSync(".lpart { max-width: 90px; }");
+		document.adoptedStyleSheets = [s];
+	}(new CSSStyleSheet()))`, nil)
+	for _, at := range []lightingPage{lightingPages[0], lightingPages[5], lightingPages[10]} {
+		p.run(at.name, func(t *testing.T) {
+			p.visitTab(at.page, at.tab)
+			clicking(at.then...)(p)
+			var cut []struct{ Text, Title string }
+			p.js(`Array.from(document.querySelectorAll("#main .lpart-text, #main .lpart-sum .bcaps")).filter(function (n) {
+				return n.scrollWidth > n.clientWidth;
+			}).map(function (n) { return { text: (n.dataset.keys || "").split(" ").join(", ") || n.textContent, title: n.title }; })`, &cut)
+			if len(cut) == 0 {
+				t.Error("no summary is cut, so this test looks at nothing")
+			}
+			for _, c := range cut {
+				same(t, "on hover", c.Title, c.Text)
+			}
+		})
+	}
+}

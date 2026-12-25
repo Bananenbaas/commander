@@ -69,6 +69,12 @@
       return box;
     }
 
+    function words(text) {
+      var n = el("span", "lpart-text", text);
+      n.title = text;
+      return n;
+    }
+
     function part(p) {
       var row = el("div", "lpart" + (p.on ? " on" : "") + (p.cls ? " " + p.cls : ""));
       var pick = el(p.onPick ? "button" : "div", "lpart-name");
@@ -106,7 +112,7 @@
       return b;
     }
 
-    return { card: card, field: field, slider: slider, dot: dot, part: part, tile: tile };
+    return { card: card, field: field, slider: slider, dot: dot, words: words, part: part, tile: tile };
   }
 
   window.CommanderLightParts = { create: create };
