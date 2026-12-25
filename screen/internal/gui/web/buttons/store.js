@@ -64,7 +64,9 @@
       return (s.outside && s.waits() ? [words.changedOutside] : []).concat(s.others.filter(function (side) {
         return side.clashed;
       }).map(function (side) {
-        return words.changedElsewhere(nameOf(side), api.names.inSentence(side.device));
+        var device = api.names.inSentence(side.device);
+        var name = nameOf(side);
+        return name ? words.changedElsewhere(name, device) : words.goneElsewhere(device);
       })).join(" ");
     };
     s.edit = function () {
@@ -94,7 +96,7 @@
       })[0] || [];
       return (profiles.filter(function (p) {
         return p.id === side.profile;
-      })[0] || { name: words.anotherProfile }).name;
+      })[0] || { name: "" }).name;
     }
 
     return s;
@@ -358,7 +360,7 @@
       var turn = !!other && to.device === device.id && !s.queued.length && !s.grabbed && !!api.onPlaced && !!api.onPlaced(to.profile);
       s.left = left;
       [
-        res.labelDropped ? words.labelLeft(api.names.atStart(to.device)) : "",
+        res.labelDropped ? words.labelLeft(api.names.atStart(to.device), api.names.possessive(device.id)) : "",
         res.titleCut ? words.textCut(D.find(res.target, res.page, res.position).title) : "",
         res.lightDropped ? words.lightLeft(where ? api.names.atStart(to.device) : "", res.lightDropped) : "",
         mode === "move" && D.holdingOff(button).length ? words.holdsAgain : ""

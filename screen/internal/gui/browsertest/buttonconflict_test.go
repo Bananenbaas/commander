@@ -91,6 +91,18 @@ func TestChangeInAnotherProfileDuringASave(t *testing.T) {
 		p.bar("after the next save", "")
 		same(t, "the errors after the next save", p.seen().Errors, []string{})
 	})
+	t.Run("and that profile is gone", func(t *testing.T) {
+		p := movedToThePad(t)
+		clicking(saveDiscard)(p)
+		p.put("move", 0, "displaypad", "profiles/deep-dive.toml")
+		p.js(`chrome.webview.postMessage(JSON.stringify({ id: 99999, call: "deleteGameProfile", args: { id: "profiles/deep-dive.toml", files: true } }))`, nil)
+		p.forward(time.Second)
+		p.next("saveDeviceProfiles", object{"file": "save.changed"})
+		p.next("deviceProfile", object{})
+		p.next("deviceProfile", padWith("b2", aButton(1, "Siren", nil)))
+		clicking(saveButton)(p)
+		same(t, "the lines", p.say(".bnote"), "A game profile on the DisplayPad was removed or changed outside Commander in the meantime. Select Save to keep your version, or Discard to load the outside changes. / "+dragHint)
+	})
 	t.Run("Discard", func(t *testing.T) {
 		p := movedToThePad(t)
 		p.next("saveDeviceProfiles", object{"file": "save.changed"})

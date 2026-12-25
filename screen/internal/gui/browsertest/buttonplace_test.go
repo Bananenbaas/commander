@@ -578,7 +578,7 @@ func TestPlacementThatFails(t *testing.T) {
 }
 
 func TestLabelLeftBehind(t *testing.T) {
-	const left = "The DisplayPad can't show the label under a button, so it was left out."
+	const left = "The DisplayPad can't show the KB7's small label under this button, so the label was left out."
 	p := open(t, screen{})
 	p.next("placeButton", object{"change": object{"labelDropped": true}})
 	clicking(at(4), copyButton)(p)

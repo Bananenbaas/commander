@@ -413,7 +413,7 @@ func TestDefaultsPageTexts(t *testing.T) {
 		"Restore default settings",
 		`setText(toHint, "Commander stops using " + the() + " until you restore your Commander settings.");`,
 		`return "Restore the default settings of " + the() + "?";`,
-		`return "This replaces the buttons, names, and stored lighting on " + the() + ". Pictures and backgrounds stay as they are. Commander then stops using " + the() + " until you restore your Commander settings.";`,
+		`return "This replaces the buttons, names, and stored lighting on " + the() + " with its default settings. Pictures and backgrounds stay as they are. Commander then stops using " + the() + " until you restore your Commander settings.";`,
 		`askOver(askRestore(), askRestoreMore(), "Restore default settings", toBtn, function () {`,
 		`return The() + " is on its default settings. Commander is not using it.";`,
 		`return "Commander is not using " + the() + ".";`,
@@ -1322,7 +1322,7 @@ func TestMouseRestoreDialog(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
 	for _, want := range []string{
 		`return "Restore the default settings of " + the() + "?";`,
-		`return "This replaces the buttons, lighting, and sensitivity settings on " + the() + ".";`,
+		`return "This replaces the buttons, lighting, and sensitivity settings on " + the() + " with its default settings.";`,
 		"if (!off) {\n          askRestore(go);\n        }",
 		"askDlg = window.CommanderGames.askDialog(el);",
 		"askDlg.node.addEventListener(\"close\", function () {\n          focusKey(\"mp:restore\");\n        });",
@@ -1472,7 +1472,7 @@ func TestMouseIdleTimes(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
 	for _, text := range []string{
 		"Use idle lighting after",
-		"Then turn the lighting off after",
+		"Then turn the lighting off after another",
 		"1 minute", "2 minutes", "5 minutes", "10 minutes",
 	} {
 		if got := literals(t, "mouse.js", text); got != 1 {

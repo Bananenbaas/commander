@@ -36,10 +36,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   you drag it.
 - Buttons: when a text is too long for a button, Commander says so while you
   type, and the preview shows how much of it fits. When you copy or move a button
-  and its text has to be shortened to fit, a line under the cards says what is
-  left. You can still select Discard then.
-- Plugins: values and actions now have a menu with a search field, in the groups
-  the plugin gives them. Each value shows what you'd see on the button now, or an
+  and its text has to be shortened to fit, a line under the cards shows the
+  shortened text. You can select Discard to undo the change.
+- Plugins: you now choose values and actions from a menu with a search field,
+  sorted into the plugin's own groups. Each value shows what you'd see on the button now, or an
   example while the plugin isn't running. When you choose a value, its name goes
   on the button too, and its icon if the plugin has one. Actions that belong
   together, such as the operator modes of a ship, share one line.
@@ -60,8 +60,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ### Changed
 - Many texts in the window, the system tray, the Setup, and the device test are
   clearer. The same thing now has the same name everywhere: you turn a device, a
-  service, or a plugin on and off, and "switch" is now only used for going from one
-  game profile to another. Some names in the window changed, such as "Restore a
+  service, or a plugin on and off, for example. Some names in the window changed, such as "Restore a
   deleted game profile" (was "Load a kept game profile") and, in Settings, "Device
   to follow" (was "Follow the profile of").
 - KB7 and DisplayPad: "Hide button settings" and "Show button settings" are gone.
@@ -75,8 +74,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   go to the plugin, for example because the plugin no longer has that action.
   Before, the steps after it could still run.
 - The log: when the KB7 doesn't answer a lighting command in time, the log now
-  also shows the last 40 steps before it, at most once each time the keyboard
-  connects.
+  also shows the last 40 things Commander did with the keyboard before that, at
+  most once each time the keyboard connects.
 - After an update from v0.2.0-beta.3 or older, your plugins are off. Turn
   each one on again in Settings: Commander asks once whether you trust it.
   The earlier approval was in the configuration folder, where other programs
@@ -91,13 +90,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
   "Commander closed" instead of "In use" and "When Commander is not running".
 - DisplayPad: the game profiles are now above the tabs and stay there on every
   tab, with a dot on the active one, as on the KB7's page.
-- The bar for unsaved changes now names the tab for every device, such as "Buttons",
-  and the game profile by its own name.
+- The bar for unsaved changes now names the tabs with changes on every device's
+  page, such as "Buttons". On a game profile's page, it names the game profile.
 - DisplayPad: on the Screen tab, Zoom of the lock screen picture now shows its
   percentage, and Reset picture only shows when there's something to reset.
 - Every device's page now says in the same way that the device isn't connected or
-  that another program controls it: in a card under the tabs, with the sign that the
-  sidebar shows. The KB7's page didn't say before that the KB7 isn't connected.
+  that another program controls it: in a card under the tabs, with the same icon that
+  the sidebar shows. The KB7's page didn't say before that the KB7 isn't connected.
 - KB7 and DisplayPad: the Mixer tab, the screen timeout, and the lock screen
   picture now say that they apply to all game profiles.
 - When you delete a game profile with "Also delete its files" selected, all
@@ -107,9 +106,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - G703: the choice at the top of Lighting now reads "Mouse in use" and "Mouse
   idle" instead of "In use" and "While lying still". The text under Idle times
   uses the same names.
+- When you copy or move a button to another game profile and its icon, picture, or
+  font is outside the configuration folder, Commander now says right away that it
+  can't. Before, only Save did.
 
 ### Fixed
-- KB7, G703, and motherboard: the cards on the Lighting tab now follow the room
+- KB7, G703, and motherboard: the cards on the Lighting tab now fit the space
   beside the sidebar. Before, with a wide sidebar, a heading could run over the
   text under it, and a card could scroll sideways.
 - KB7 and motherboard: in the list on the Lighting tab, a line that is too long,
@@ -123,8 +125,22 @@ and the project uses [Semantic Versioning](https://semver.org/).
   actions. If all lists together are too long for the window, it leaves out the
   longest ones. The log says which, and the buttons keep working.
 - What you change while Commander saves is now kept, also while it moves or
-  copies a button, or makes or loads a game profile. Deleting a KB7 profile no
-  longer drops your other unsaved changes.
+  copies a button, or makes or restores a game profile. Deleting a game profile
+  that's on the KB7 no longer drops your other unsaved changes.
+- When you select another page or game profile while Commander finishes a save, it
+  now goes to the one you selected last. Before, it could go to an earlier one, or
+  duplicate the wrong game profile.
+- Buttons: when you drag a button while an earlier one is still on its way to
+  another game profile, the button you drag is now the one that moves.
+- Buttons: when a file was changed outside Commander and a button you moved was
+  moved there too, the button no longer shows up twice. Commander now says that the
+  profile was changed.
+- DisplayPad: a change of the brightness no longer undoes a new lock screen
+  picture, and the other way around. When Commander can't show the lock screen
+  picture, the Screen tab now says so.
+- When Commander can't restore a deleted game profile, the page now says why.
+- G703: the page now shows right away that the mouse isn't connected anymore. When
+  you go to another tab, recording a key stops.
 - Settings: when you change two settings right after each other, both now stay
   as you set them.
 - Commander now says so when it can't open the help page or its page on GitHub,
@@ -134,9 +150,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - With the keyboard: while you have unsaved changes, a control you go to with Tab
   no longer hides behind the bar with Save and Discard. The page scrolls it into
   view.
-- With the keyboard: every "?" now takes the focus and shows its explanation then,
-  also on a game profile's page, beside "Use the brightness set on the KB7", and in
-  the notice about a device maker's service. Esc closes the explanation.
+- With the keyboard: you can now go to every "?" with Tab, and it then shows its
+  explanation. That includes the ones on a game profile's page, beside "Use the
+  brightness set on the KB7", and in the notice about a device maker's service. Esc
+  closes the explanation.
+- With the keyboard and a screen reader: after you delete or restore a game profile,
+  make one the default, or rename a device, the focus stays on the page. The Mixer tab
+  no longer makes its rows anew every second, so a screen reader keeps its place.
 - With the keyboard: after Save, Discard, or Keep editing, the focus goes back
   to where it was. After you add a profile with +, it goes to that profile.
 - Plugins: a plugin that you turn off and right back on no longer loses its
@@ -148,10 +168,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   away, and at a start the keyboard didn't answer the first lighting command in
   time.
 - An installed Commander no longer runs as the portable version when your
-  settings are in a folder named `config` next to the program. It copies the
-  theme, the sidebar, the battery icon, the device whose profile it follows, and
-  the names of your devices and which ones are turned on from
-  `config\commander`. For your safety it doesn't copy the rest: check your update
+  settings are in a folder named `config` next to the program. It copies your
+  settings for the theme, the sidebar, and the battery icon, the device whose
+  profile it follows, and the names of your devices and which ones are turned on
+  from `config\commander`. For your safety it doesn't copy the rest: check your update
   and log settings, and turn on your plugins again.
 - The Setup now tells you when it couldn't save your configuration folder, Start
   with Windows, or the update check. Until now, only a log said so.

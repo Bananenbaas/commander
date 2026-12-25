@@ -96,7 +96,7 @@
   // that is not among them is offered beside them, said by idleLine. The
   // two choices stand under the heading of the lighting while lying still.
   var IDLE_DIM = "Use idle lighting after";
-  var IDLE_OFF = "Then turn the lighting off after";
+  var IDLE_OFF = "Then turn the lighting off after another";
   var IDLE_TIMES = [
     { seconds: 60, label: "1 minute" },
     { seconds: 120, label: "2 minutes" },
@@ -175,7 +175,7 @@
     return "Restore the default settings of " + the() + "?";
   }
   function askMoreText() {
-    return "This replaces the buttons, lighting, and sensitivity settings on " + the() + ".";
+    return "This replaces the buttons, lighting, and sensitivity settings on " + the() + " with its default settings.";
   }
   function restoredText() {
     return The() + " has been restored to its default settings.";

@@ -11,7 +11,7 @@ func init() {
 	comparedTests = append(comparedTests, TestHoldingAfterMovingThereAndBack, TestHoldingAfterDiscard, TestDangerousButtonMovedDuringASave)
 }
 
-const holdsAgain = "You have to hold the button again to run it, because it moved."
+const holdsAgain = "Holding is back on, because the button moved."
 
 func twoAtOnce(t *testing.T, c onDevice) *page {
 	t.Helper()

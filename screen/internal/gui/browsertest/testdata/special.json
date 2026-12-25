@@ -545,13 +545,13 @@
     "page: g703 g703:advanced",
     "status: dot ok, Running · Space Trader",
     "notice: Logitech's LampArray service (Logitech LampArray Service) is running. / ?",
-    "dialog: Restore the default settings of the G703? / This replaces the buttons, lighting, and sensitivity settings on the G703. / Restore default settings / Cancel",
+    "dialog: Restore the default settings of the G703? / This replaces the buttons, lighting, and sensitivity settings on the G703 with its default settings. / Restore default settings / Cancel",
     "focus: button Cancel"
   ],
   "question: restore the KB7": [
     "page: kb7 advanced",
     "status: dot ok, Running · Space Trader",
-    "dialog: Restore the default settings of the KB7? / This replaces the buttons, names, and stored lighting on the KB7. Pictures and backgrounds stay as they are. Commander then stops using the KB7 until you restore your Commander settings. / Restore default settings / Cancel",
+    "dialog: Restore the default settings of the KB7? / This replaces the buttons, names, and stored lighting on the KB7 with its default settings. Pictures and backgrounds stay as they are. Commander then stops using the KB7 until you restore your Commander settings. / Restore default settings / Cancel",
     "focus: button Cancel"
   ],
   "question: save the KB7's default settings": [

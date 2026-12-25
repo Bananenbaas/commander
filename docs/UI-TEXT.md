@@ -570,7 +570,8 @@ After a delete the default profile's page says "Space Trader was deleted." With
 - more than one: "Its files are now in backup/changed, in case you want them back."
 
 A game profile whose files stayed can come back from New, under "Restore a deleted
-game profile".
+game profile". A failure stands under the buttons: "Could not restore. The drive is
+full."
 
 ### The bar for unsaved changes (2026-12-25)
 
@@ -593,7 +594,9 @@ A page whose file changed outside Commander says: "This profile was changed outs
 Commander since you opened it. Select Save to keep your version, or Discard to load
 the outside changes." When a save also changes another game profile, and that is the
 one that changed, the first sentence names it: "Desktop on the DisplayPad was changed
-outside Commander in the meantime."
+outside Commander in the meantime." When Commander no longer has that game profile:
+"A game profile on the DisplayPad was removed or changed outside Commander in the
+meantime."
 
 ### A button (2026-12-25)
 

@@ -40,7 +40,7 @@
     dragging: "Drag a button to another spot, or onto a game profile to move it there. Hold Ctrl to copy.",
     changedOutside: "This profile was changed outside Commander since you opened it.",
     changedElsewhere: function (profile, device) { return profile + " on " + device + " was changed outside Commander in the meantime."; },
-    anotherProfile: "Another game profile",
+    goneElsewhere: function (device) { return "A game profile on " + device + " was removed or changed outside Commander in the meantime."; },
     saveOrDiscard: "Select Save to keep your version, or Discard to load the outside changes.",
     saved: "Saved.",
     savingTo: function (device) { return "Saving to " + device; },
@@ -49,10 +49,10 @@
       return "Commander doesn't keep comments in the files it saves. " + (files.length > 1 ? "Your originals are in " : "Your original is in ") + files.join(", ") + ".";
     },
     programsMoved: "Each program that was linked to a profile now has its own game profile in the sidebar.",
-    labelLeft: function (device) { return device + " can't show the label under a button, so it was left out."; },
+    labelLeft: function (device, whose) { return device + " can't show " + whose + " small label under this button, so the label was left out."; },
     textCut: function (text) { return "The text didn't fit on the button, so it was shortened to " + quoted(text.replace(/\s+/g, " ")) + "."; },
     lightLeft: function (where, light) { return (where || "That game profile") + " doesn't have the status light " + quoted(light) + ", so that step was left out."; },
-    holdsAgain: "You have to hold the button again to run it, because it moved."
+    holdsAgain: "Holding is back on, because the button moved."
   };
 
   var shows = {

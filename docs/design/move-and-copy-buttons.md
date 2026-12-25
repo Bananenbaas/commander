@@ -40,7 +40,7 @@ again.
 | Hint under the cards | Drag a button to another spot, or onto a game profile to move it there. Hold Ctrl to copy. |
 | No free place (copy) | Could not copy the button. That game profile is full. |
 | No free place (move) | Could not move the button. That game profile is full. |
-| KB7 to DisplayPad | The DisplayPad can't show the label under a button, so it was left out. |
+| KB7 to DisplayPad | The DisplayPad can't show the KB7's small label under this button, so the label was left out. |
 
 The texts use three dots in the window as the approved table shows them
 written with an ellipsis character ("Copy to…"); either form, as the other
@@ -83,8 +83,8 @@ menu items of the window use.
   step was left out." A full game profile answers the
   approved error and changes nothing.
 - A button whose holding was turned off has to be held again in its new place.
-  After a move, also within the page, the note says "You have to hold the button again
-  to run it, because it moved." Dragging it back brings the choice back.
+  After a move, also within the page, the note says "Holding is back on, because the
+  button moved." Dragging it back doesn't bring the choice back.
 - On the way to the KB7 a button leaves its plugin's value behind. The
   dialog says so before a place is chosen: "The KB7 can't show plugin values,
   so the button only shows the text before the value there.", or without such a

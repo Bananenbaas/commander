@@ -45,7 +45,7 @@
   }
 
   function askRestoreMore() {
-    return "This replaces the buttons, names, and stored lighting on " + the() + ". Pictures and backgrounds stay as they are. Commander then stops using " + the() + " until you restore your Commander settings.";
+    return "This replaces the buttons, names, and stored lighting on " + the() + " with its default settings. Pictures and backgrounds stay as they are. Commander then stops using " + the() + " until you restore your Commander settings.";
   }
 
   function askSave() {

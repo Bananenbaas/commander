@@ -846,14 +846,15 @@ Three things you may have to change by hand:
 
 #### Going back to an earlier version of Commander
 
-**To v0.3.0-beta.3.** This version reads the same folders, so you can start it
+**To v0.3.0-beta.3.** v0.3.0-beta.3 reads the same folders, so you can start it
 with your settings as they are. Two things to know:
 
 - If you turned off holding for a button with a dangerous plugin action, turn it
   back on first: select the button, select Change under What this button does, and
   choose After you hold it. v0.3.0-beta.3 can't read `confirm_off`, the line this
-  leaves in the button's file. With that line in one file, it loads none of your
-  game profiles for the DisplayPad, or no KB7 settings at all.
+  leaves in the button's file. If a DisplayPad button's file has that line, it
+  loads none of your DisplayPad game profiles. If a KB7 button's file has it, it
+  loads no KB7 settings at all.
 - A button that shows a plugin's value under its name has a small box between the
   two in v0.3.0-beta.3.
 
@@ -862,12 +863,12 @@ with your settings as they are. Two things to know:
 
 1. Stop Commander.
 2. Make a folder outside the configuration folder, and move `profiles/`,
-   `devices/`, `media/` and `settings.toml` to it. When
-   `backup/changed/before-conversion/` holds a `settings.toml`, move
-   `kb7-settings.toml` too. When there is a `conversion-started.toml` in
+   `devices/`, `media/` and `settings.toml` to it. If
+   `backup/changed/before-conversion/` has a `settings.toml`, move
+   `kb7-settings.toml` too. If there is a `conversion-started.toml` in
    `backup/changed/`, move that too. Leave the rest of `backup/` where it is.
 3. Copy everything in `backup/changed/before-conversion/` to the configuration
-   folder. When there is a `before-conversion-2/` or later, copy those after it
+   folder. If there is a `before-conversion-2/` or later, copy those after it
    in the same way, the newest last, and let them replace files.
 
 `settings.toml` has to go: such a version takes it for a layout of the KB7
