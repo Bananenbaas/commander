@@ -330,6 +330,42 @@ func TestOlderReadAnswersLast(t *testing.T) {
 	})
 }
 
+func TestOlderReadAnswersDuringTheNextEdit(t *testing.T) {
+	each(t, map[string]struct {
+		read string
+		open func(*page)
+		edit func(p *page, key string)
+	}{
+		"game profile": {"gameProfile", func(p *page) { p.visitTab(aGame, "") }, func(p *page, _ string) { p.write("#gp-short", "ST") }},
+		"buttons":      {"deviceProfile", clicking(aButton), func(p *page, _ string) { p.write(buttonTitle, "X") }},
+		"lighting":     {"deviceLight", clicking(keyed("tab:lighting")), func(p *page, key string) { p.setFocus(brightness); p.press(key, 0) }},
+	}, func(t *testing.T, c struct {
+		read string
+		open func(*page)
+		edit func(p *page, key string)
+	}) {
+		p := open(t, screen{})
+		c.open(p)
+		p.forward(time.Second)
+		c.edit(p, "Home")
+		p.forward(time.Second)
+		p.next(c.read, object{"wait": true, "early": true})
+		p.become("saved")
+		p.forward(time.Second)
+		clicking(saveButton)(p)
+		c.edit(p, "ArrowUp")
+		p.forward(time.Second)
+		if p.saved() {
+			t.Fatal("the next edit does not show as unsaved")
+		}
+		p.release(c.read, 1)
+		p.forward(time.Second)
+		if said := p.say("#main"); strings.Contains(said, "changed outside Commander") {
+			t.Errorf("the window takes its own save for a change from outside: %s", said)
+		}
+	})
+}
+
 func TestOlderReadOfAKB7ProfileAnswersLast(t *testing.T) {
 	const duplicate = `document.querySelector(".pacts .btn").getAttribute("aria-disabled") === "true"`
 	p := open(t, screen{})

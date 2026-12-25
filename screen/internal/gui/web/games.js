@@ -1250,6 +1250,7 @@
           ed.draft = draftOf(res);
         }
         draw();
+        return true;
       }, function (err) {
         if (gen !== ed.gen || !isNewest()) {
           return;
@@ -1424,8 +1425,8 @@
       var was = ed.saved ? ed.saved.version : "";
       var p = load();
       if (p && p.then) {
-        p.then(function () {
-          if (ed.saved && was && ed.saved.version !== was && isDirty() && !ed.saving) {
+        p.then(function (read) {
+          if (read && ed.saved && was && ed.saved.version !== was && isDirty() && !ed.saving) {
             ed.changed = true;
             draw();
           }
