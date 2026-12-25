@@ -2,25 +2,45 @@
 "use strict";
 
 (function () {
+  var AT_ONCE = 4;
+  var KEPT = { large: 12, small: 200 };
+
   function create(api) {
     var words = window.CommanderButtonWords.page;
     var D = window.CommanderButtonDraft;
     var drawn = {};
     var asked = {};
     var frames = {};
+    var used = { large: [], small: [] };
     var round = 0;
+    var running = 0;
     var told = [];
+
+    function use(kind, key) {
+      var keys = used[kind] = used[kind].filter(function (k) {
+        return k !== key;
+      }).concat(key);
+      if (keys.length > KEPT[kind]) {
+        var old = keys.shift();
+        delete drawn[old];
+        delete asked[old];
+      }
+    }
 
     function ask(button, key, large) {
       var mine = round;
       asked[key] = mine;
+      running += 1;
       function done(entry) {
+        if (mine === round) {
+          running -= 1;
+        }
         if (asked[key] === mine) {
           drawn[key] = entry;
-          told.forEach(function (fn) {
-            fn();
-          });
         }
+        told.forEach(function (fn) {
+          fn();
+        });
       }
       var look = Object.assign(D.newButton(api.device, button.page, button.position), D.look(button));
       api.call("renderButton", Object.assign({ button: look, device: api.device.id }, large ? { large: true } : {})).then(function (res) {
@@ -39,9 +59,10 @@
 
     function get(button, large) {
       var key = (large ? "large " : "") + D.lookKey(button);
-      if (asked[key] !== round) {
+      if (asked[key] !== round && running < AT_ONCE) {
         ask(button, key, large);
       }
+      use(large ? "large" : "small", key);
       return drawn[key] || null;
     }
 
@@ -57,9 +78,15 @@
       },
       again: function () {
         round += 1;
+        running = 0;
       },
       onDrawn: function (fn) {
-        told.push(fn);
+        told = told.concat(fn);
+        return function () {
+          told = told.filter(function (f) {
+            return f !== fn;
+          });
+        };
       }
     };
   }

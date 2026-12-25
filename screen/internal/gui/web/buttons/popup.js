@@ -9,7 +9,7 @@
   var Work = window.CommanderButtonWork;
   var STEPS = {
     1: { name: W.shows.heading, parts: ["shows"] },
-    2: { name: W.looks.heading, parts: ["crop", "words", "look"] },
+    2: { name: W.looks.heading, parts: ["words", "look", "crop"] },
     3: { name: W.steps.heading, parts: ["does"] }
   };
   var STEP_OF = { title: 1, plugin: 1, picture: 1, symbol: 2, color: 2, font: 2, action: 3, mode: 3, confirm: 3, state: 3 };
