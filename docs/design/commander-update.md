@@ -113,8 +113,11 @@ download; without that note it doesn't start.
 4. Only now stop the loop cleanly (as Quit does: keys released, stored
    lighting back; an upload in progress is finished first, as with any stop)
    and release the run lock and the per-user lock.
-5. Start the new `<exe>` with the same folder argument and the flag
-   `--updated-from <old version>`, then end.
+5. Open the new `<exe>`, so that on Windows nobody can write to, rename or
+   remove it, and compute its SHA-256 again. Only when that is still the one
+   from step 2, start it with the same folder argument and the flag
+   `--updated-from <old version>`, let go of the file, then end. Another file
+   counts as one that can't be started.
 
 Steps 2 and 3 run while the loop keeps going, so a failure there needs no
 restart: `.new` is deleted, the old file stays (or is renamed back), and a
@@ -124,6 +127,11 @@ says to move Commander to a folder of the user's own. If step 5 cannot start
 the new file, the renames of step 3 are undone and the old file is started
 the same way instead, without the flag, so the user is left with the old
 Commander running.
+
+The check in step 5 covers only the time between the download and the start. In
+a folder where other accounts can change files, they can still replace the
+program later, or put a DLL next to it. The Setup says so when the user chooses
+such a folder (`installer-portable.md`, "Who can change the program").
 
 After step 5 there is no watchdog: if the new file starts but fails at once,
 `<exe>.old` is still there and the log says so; renaming it back is the way

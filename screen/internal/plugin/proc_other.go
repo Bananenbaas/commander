@@ -16,6 +16,6 @@ func hide(*exec.Cmd) {}
 // elsewhere a program that cannot be started keeps the plain one.
 func refusedToRun(error) bool { return false }
 
-// openHeld opens path for reading. Unlike on Windows it does not keep the
+// OpenHeld opens path for reading. Unlike on Windows it does not keep the
 // file from being changed while it is open.
-func openHeld(path string) (*os.File, error) { return os.Open(path) }
+func OpenHeld(path string) (*os.File, error) { return os.Open(path) }

@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/panics"
+	"github.com/Bananenbaas/commander/screen/internal/plugin"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 	"github.com/Bananenbaas/commander/screen/internal/update"
@@ -45,6 +47,8 @@ const (
 	busyText       = "An update check or install is already running."
 )
 
+var errNotChecked = errors.New("it is not the file that was checked")
+
 // errUpdateBusy means another check, confirmation or install runs.
 var errUpdateBusy = errors.New(busyText)
 
@@ -65,9 +69,9 @@ func (e *installError) Unwrap() error { return e.err }
 type updater struct {
 	// releases fetches the release list; download fetches a release's
 	// executable into a file that must not exist yet, checked against its
-	// checksum, and removes the file on failure.
+	// checksum, which it returns, and removes the file on failure.
 	releases func(context.Context) ([]update.Release, error)
-	download func(context.Context, update.Release, string) error
+	download func(context.Context, update.Release, string) ([sha256.Size]byte, error)
 	// confirm asks the user; true means yes.
 	confirm func(text string) bool
 	// notify shows a balloon; a click on it runs onClick when that is set.
@@ -327,7 +331,8 @@ func (u *updater) install(ctx context.Context, rel update.Release) (restart func
 		}
 	}()
 	u.logf("downloading Commander %s", rel.Tag)
-	if err := u.download(ctx, rel, newFile); err != nil {
+	sum, err := u.download(ctx, rel, newFile)
+	if err != nil {
 		return fail(err.Error(), err)
 	}
 	u.swapMu.Lock()
@@ -353,7 +358,23 @@ func (u *updater) install(ctx context.Context, rel update.Release) (restart func
 		cleared()
 	}
 	u.logf("Commander %s is in place; the old program is kept as %s", rel.Tag, oldFile)
-	return func() error { return u.restartWith(undo, rel.Tag) }, nil
+	return func() error { return u.restartWith(undo, rel.Tag, sum) }, nil
+}
+
+func (u *updater) startChecked(sum [sha256.Size]byte, args []string) error {
+	f, err := plugin.OpenHeld(u.exe)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return err
+	}
+	if [sha256.Size]byte(h.Sum(nil)) != sum {
+		return errNotChecked
+	}
+	return u.start(u.exe, args)
 }
 
 // restartWith starts the new program, version tag; if that fails it undoes
@@ -361,8 +382,8 @@ func (u *updater) install(ctx context.Context, rel update.Release) (restart func
 // the old program could be started instead. Once the new program has
 // started, an installed Commander's entry in the apps list gets its version;
 // a failure there is only logged.
-func (u *updater) restartWith(undo func() error, tag string) error {
-	err := u.start(u.exe, []string{u.dir, "--updated-from", u.current})
+func (u *updater) restartWith(undo func() error, tag string, sum [sha256.Size]byte) error {
+	err := u.startChecked(sum, []string{u.dir, "--updated-from", u.current})
 	if err == nil {
 		if u.appsList != nil {
 			if ok, err := u.appsList(tag); err != nil {

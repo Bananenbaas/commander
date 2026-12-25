@@ -90,7 +90,7 @@ func release(held []heldFile) {
 	}
 }
 
-// holdFiles opens every file the fingerprint covers with openHeld, which on
+// holdFiles opens every file the fingerprint covers with OpenHeld, which on
 // Windows keeps them from being changed, renamed or removed until they are
 // closed. The caller closes them with release, also after an error: the
 // files opened by then are returned with it.
@@ -139,7 +139,7 @@ func holdFiles(dir string) ([]heldFile, error) {
 
 	var held []heldFile
 	for _, c := range cands {
-		f, err := openHeld(c.path)
+		f, err := OpenHeld(c.path)
 		if err != nil {
 			return held, fmt.Errorf("open %s: %w", c.rel, stripPath(err))
 		}

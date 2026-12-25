@@ -39,10 +39,10 @@ func refusedToRun(err error) bool {
 	return false
 }
 
-// openHeld opens path for reading and shares it for reading only: while it
+// OpenHeld opens path for reading and shares it for reading only: while it
 // is open, nobody can write, rename or remove the file, and it can still be
 // started as a program.
-func openHeld(path string) (*os.File, error) {
+func OpenHeld(path string) (*os.File, error) {
 	p, err := windows.UTF16PtrFromString(path)
 	if err != nil {
 		return nil, &os.PathError{Op: "open", Path: path, Err: err}
