@@ -114,7 +114,7 @@
           watch.observe(n);
         });
       }
-      var covered = bar && bar.offsetHeight ? view.getBoundingClientRect().bottom - bar.getBoundingClientRect().top : 0;
+      var covered = bar && view.contains(bar) && bar.offsetHeight ? view.getBoundingClientRect().bottom - bar.getBoundingClientRect().top : 0;
       node.style.setProperty("--under", "calc(" + covered + "px + var(--s4))");
       S.apply(node, S.measure({
         columns: device.columns, rows: device.rows, ratio: device.ratio, pages: device.pages.length,
@@ -241,6 +241,13 @@
       }
     }
 
+    function saveWaiting() {
+      return store.save().then(function (ok) {
+        goTo(ok ? null : store.firstError());
+        return ok;
+      });
+    }
+
     function draw() {
       sizeSoon();
       tellDirty();
@@ -270,6 +277,9 @@
     }
 
     store.onChange(function (fresh) {
+      if (store.problem() && !popup.saving()) {
+        popup.away();
+      }
       if (fresh) {
         pictures.again();
         cards.again();
@@ -296,7 +306,11 @@
     return {
       node: node,
       count: count,
+      popup: popup,
       show: function (profile) {
+        if (profile !== store.profile()) {
+          popup.away();
+        }
         if (store.show(profile)) {
           grid.choose(device.pages[0], 0);
         } else {
@@ -306,15 +320,17 @@
       refresh: store.refresh,
       dirty: store.dirty,
       save: function () {
-        return store.save().then(function (ok) {
-          goTo(ok ? null : store.firstError());
-          return ok;
-        });
+        return popup.changed() ? popup.save().then(function (ok) {
+          return ok && saveWaiting();
+        }) : saveWaiting();
       },
-      discard: store.discard,
+      discard: function () {
+        popup.leave();
+        store.discard();
+      },
       drop: store.drop,
       dropOn: grid.dropOn,
-      stopRecording: function () {}
+      stopRecording: popup.away
     };
   }
 

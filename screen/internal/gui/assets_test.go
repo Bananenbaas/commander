@@ -144,7 +144,7 @@ var pageFiles = []string{
 	"mouse.js",
 	"motherboard.js",
 	"rename.css",
-	"rename.js",
+	"rename.js", "closing.js",
 	"buttons/page.css",
 	"buttons/popup.css",
 	"buttons/loupe.css",
@@ -179,7 +179,7 @@ var pageFiles = []string{
 	"buttons/steps.js",
 	"buttons/does.js",
 	"buttons/place.js",
-	"buttons/popup.js",
+	"buttons/popupframe.js", "buttons/popupsave.js", "buttons/popup.js",
 	"buttons/page.js",
 	"kb7buttons.js",
 	"BarlowCondensed-SemiBold.ttf",
@@ -188,7 +188,7 @@ var pageFiles = []string{
 }
 
 // textPages are the pages written by hand, checked for their content.
-var textPages = []string{"index.html", "app.css", "rename.css", "app.js", "common.js", "keys.js", "buttons.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mousepic.js", "lightparts.js", "mouse.js", "motherboard.js", "rename.js", "buttons/page.css", "buttons/popup.css", "buttons/loupe.css", "buttons/look.css", "buttons/picture.css", "buttons/does.css", "buttons/menu.css", "buttons/words.js", "buttons/draft.js", "buttons/crop.js", "buttons/work.js", "buttons/saves.js", "buttons/store.js", "buttons/drawn.js", "buttons/signs.js", "buttons/fields.js", "buttons/sizes.js", "buttons/grid.js", "buttons/cards.js", "buttons/offers.js", "buttons/search.js", "buttons/menu.js", "buttons/value.js", "buttons/shows.js", "buttons/picture.js", "buttons/stage.js", "buttons/icons.js", "buttons/colors.js", "buttons/look.js", "buttons/loupe.js", "buttons/record.js", "buttons/steps.js", "buttons/does.js", "buttons/place.js", "buttons/popup.js", "buttons/page.js", "kb7buttons.js"}
+var textPages = []string{"index.html", "app.css", "rename.css", "app.js", "common.js", "keys.js", "buttons.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mousepic.js", "lightparts.js", "mouse.js", "motherboard.js", "rename.js", "closing.js", "buttons/page.css", "buttons/popup.css", "buttons/loupe.css", "buttons/look.css", "buttons/picture.css", "buttons/does.css", "buttons/menu.css", "buttons/words.js", "buttons/draft.js", "buttons/crop.js", "buttons/work.js", "buttons/saves.js", "buttons/store.js", "buttons/drawn.js", "buttons/signs.js", "buttons/fields.js", "buttons/sizes.js", "buttons/grid.js", "buttons/cards.js", "buttons/offers.js", "buttons/search.js", "buttons/menu.js", "buttons/value.js", "buttons/shows.js", "buttons/picture.js", "buttons/stage.js", "buttons/icons.js", "buttons/colors.js", "buttons/look.js", "buttons/loupe.js", "buttons/record.js", "buttons/steps.js", "buttons/does.js", "buttons/place.js", "buttons/popupframe.js", "buttons/popupsave.js", "buttons/popup.js", "buttons/page.js", "kb7buttons.js"}
 
 func page(t *testing.T, name string) string {
 	t.Helper()
@@ -242,7 +242,7 @@ func TestPagesHaveCSP(t *testing.T) {
 	if regexp.MustCompile(`\son[a-z]+=`).MatchString(html) {
 		t.Errorf("index.html has an inline event handler")
 	}
-	for _, want := range []string{`<link rel="stylesheet" href="app.css">`, `<link rel="stylesheet" href="rename.css">`, `<script src="common.js" defer>`, `<script src="keys.js" defer>`, `<script src="buttons.js" defer>`, `<script src="service.js" defer>`, `<script src="displaypad.js" defer>`, `<script src="lightadv.js" defer>`, `<script src="lighting.js" defer>`, `<script src="games.js" defer>`, `<script src="profile.js" defer>`, `<script src="screen.js" defer>`, `<script src="defaults.js" defer>`, `<script src="mousepic.js" defer>`, `<script src="lightparts.js" defer>`, `<script src="mouse.js" defer>`, `<script src="motherboard.js" defer>`, `<script src="rename.js" defer>`, `<script src="app.js" defer>`, `<link rel="stylesheet" href="buttons/page.css">`, `<link rel="stylesheet" href="buttons/popup.css">`, `<link rel="stylesheet" href="buttons/loupe.css">`, `<link rel="stylesheet" href="buttons/look.css">`, `<link rel="stylesheet" href="buttons/picture.css">`, `<link rel="stylesheet" href="buttons/does.css">`, `<link rel="stylesheet" href="buttons/menu.css">`, `<script src="buttons/words.js" defer>`, `<script src="buttons/draft.js" defer>`, `<script src="buttons/crop.js" defer>`, `<script src="buttons/work.js" defer>`, `<script src="buttons/saves.js" defer>`, `<script src="buttons/store.js" defer>`, `<script src="buttons/drawn.js" defer>`, `<script src="buttons/signs.js" defer>`, `<script src="buttons/fields.js" defer>`, `<script src="buttons/sizes.js" defer>`, `<script src="buttons/grid.js" defer>`, `<script src="buttons/cards.js" defer>`, `<script src="buttons/offers.js" defer>`, `<script src="buttons/search.js" defer>`, `<script src="buttons/menu.js" defer>`, `<script src="buttons/value.js" defer>`, `<script src="buttons/shows.js" defer>`, `<script src="buttons/picture.js" defer>`, `<script src="buttons/stage.js" defer>`, `<script src="buttons/icons.js" defer>`, `<script src="buttons/colors.js" defer>`, `<script src="buttons/look.js" defer>`, `<script src="buttons/loupe.js" defer>`, `<script src="buttons/record.js" defer>`, `<script src="buttons/steps.js" defer>`, `<script src="buttons/does.js" defer>`, `<script src="buttons/place.js" defer>`, `<script src="buttons/popup.js" defer>`, `<script src="buttons/page.js" defer>`, `<script src="kb7buttons.js" defer>`} {
+	for _, want := range []string{`<link rel="stylesheet" href="app.css">`, `<link rel="stylesheet" href="rename.css">`, `<script src="common.js" defer>`, `<script src="keys.js" defer>`, `<script src="buttons.js" defer>`, `<script src="service.js" defer>`, `<script src="displaypad.js" defer>`, `<script src="lightadv.js" defer>`, `<script src="lighting.js" defer>`, `<script src="games.js" defer>`, `<script src="profile.js" defer>`, `<script src="screen.js" defer>`, `<script src="defaults.js" defer>`, `<script src="mousepic.js" defer>`, `<script src="lightparts.js" defer>`, `<script src="mouse.js" defer>`, `<script src="motherboard.js" defer>`, `<script src="rename.js" defer>`, `<script src="closing.js" defer>`, `<script src="app.js" defer>`, `<link rel="stylesheet" href="buttons/page.css">`, `<link rel="stylesheet" href="buttons/popup.css">`, `<link rel="stylesheet" href="buttons/loupe.css">`, `<link rel="stylesheet" href="buttons/look.css">`, `<link rel="stylesheet" href="buttons/picture.css">`, `<link rel="stylesheet" href="buttons/does.css">`, `<link rel="stylesheet" href="buttons/menu.css">`, `<script src="buttons/words.js" defer>`, `<script src="buttons/draft.js" defer>`, `<script src="buttons/crop.js" defer>`, `<script src="buttons/work.js" defer>`, `<script src="buttons/saves.js" defer>`, `<script src="buttons/store.js" defer>`, `<script src="buttons/drawn.js" defer>`, `<script src="buttons/signs.js" defer>`, `<script src="buttons/fields.js" defer>`, `<script src="buttons/sizes.js" defer>`, `<script src="buttons/grid.js" defer>`, `<script src="buttons/cards.js" defer>`, `<script src="buttons/offers.js" defer>`, `<script src="buttons/search.js" defer>`, `<script src="buttons/menu.js" defer>`, `<script src="buttons/value.js" defer>`, `<script src="buttons/shows.js" defer>`, `<script src="buttons/picture.js" defer>`, `<script src="buttons/stage.js" defer>`, `<script src="buttons/icons.js" defer>`, `<script src="buttons/colors.js" defer>`, `<script src="buttons/look.js" defer>`, `<script src="buttons/loupe.js" defer>`, `<script src="buttons/record.js" defer>`, `<script src="buttons/steps.js" defer>`, `<script src="buttons/does.js" defer>`, `<script src="buttons/place.js" defer>`, `<script src="buttons/popupframe.js" defer>`, `<script src="buttons/popupsave.js" defer>`, `<script src="buttons/popup.js" defer>`, `<script src="buttons/page.js" defer>`, `<script src="kb7buttons.js" defer>`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("index.html lacks %s", want)
 		}
@@ -760,7 +760,7 @@ func TestDangerButtonHover(t *testing.T) {
 	}
 }
 func TestPagesUseNoUnsafeDOM(t *testing.T) {
-	for _, name := range []string{"app.js", "common.js", "keys.js", "buttons.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mousepic.js", "lightparts.js", "mouse.js", "motherboard.js", "rename.js"} {
+	for _, name := range []string{"app.js", "common.js", "keys.js", "buttons.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mousepic.js", "lightparts.js", "mouse.js", "motherboard.js", "rename.js", "closing.js"} {
 		js := page(t, name)
 		for _, bad := range []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "window.open", "eval(", "new Function", "_blank", "alert(", "confirm(", "prompt("} {
 			if strings.Contains(js, bad) {
@@ -910,7 +910,7 @@ func TestProgressBarIsOnePiece(t *testing.T) {
 	if strings.Contains(app, "progressLine: progressLine") {
 		t.Errorf("app.js still hands progressLine to a page")
 	}
-	for _, name := range []string{"buttons.js", "displaypad.js", "lighting.js", "profile.js", "screen.js", "defaults.js", "games.js", "lightadv.js", "lightparts.js", "mouse.js", "motherboard.js", "rename.js"} {
+	for _, name := range []string{"buttons.js", "displaypad.js", "lighting.js", "profile.js", "screen.js", "defaults.js", "games.js", "lightadv.js", "lightparts.js", "mouse.js", "motherboard.js", "rename.js", "closing.js"} {
 		text := page(t, name)
 		for _, bad := range []string{"progressLine", "progressbar", `"progress`} {
 			if strings.Contains(text, bad) {

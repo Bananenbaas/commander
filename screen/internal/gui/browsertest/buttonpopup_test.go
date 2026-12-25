@@ -589,7 +589,7 @@ func TestPopupSaveAfterAPlacement(t *testing.T) {
 	p.fromNow()
 	clicking(popupSave)(p)
 	same(t, "the saves while a button is placed", p.saves(), []string{})
-	same(t, "the foot while a button is placed", p.foot(), "Cancel off, Saving blue busy")
+	same(t, "the foot while a button is placed", p.foot(), "Cancel, Saving blue busy")
 	p.release("placeButton", 1)
 	p.forward(time.Second)
 	same(t, "the saves after that", p.saves(), []string{lightsSaved})
