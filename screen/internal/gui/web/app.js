@@ -2640,7 +2640,7 @@
   }
 
   function putSavedAway() {
-    app.unsent = false;
+    setUnsent(false);
     app.savedOff = savedCount();
   }
 
@@ -2650,6 +2650,20 @@
   }
 
   var UNSENT = "Could not send the changes to your devices yet. Commander tries again within a minute.";
+
+  var UNSENT_MS = 60 * 1000;
+  var unsentTimer = 0;
+
+  function setUnsent(on) {
+    clearTimeout(unsentTimer);
+    app.unsent = on;
+    if (on) {
+      unsentTimer = setTimeout(function () {
+        app.unsent = false;
+        render();
+      }, UNSENT_MS);
+    }
+  }
 
   function drawRestSaved() {
     if (!keyboard().rest) {
@@ -2726,7 +2740,7 @@
       if (!failed && go) {
         whenSaved(go);
       }
-      app.unsent = unsent;
+      setUnsent(unsent);
       if (failed && failed.tab) {
         app.tab = failed.tab;
       }

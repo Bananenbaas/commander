@@ -230,3 +230,14 @@ func TestSaveWhoseStartFails(t *testing.T) {
 	p.bar("after the save", "")
 	same(t, "the name after the save", p.value("#gp-short"), "ST")
 }
+
+func TestEndOfASaveThatFailsIsSaidForAMinute(t *testing.T) {
+	p := open(t, screen{})
+	p.editShortName("ST")
+	p.next("saveEnd", object{"error": "busy"})
+	clicking(saveButton)(p)
+	p.forward(58 * time.Second)
+	same(t, "the line within the minute", p.say(".restsaved.error"), notSent)
+	p.forward(2 * time.Second)
+	same(t, "the line after the minute", p.say(".restsaved"), "")
+}
