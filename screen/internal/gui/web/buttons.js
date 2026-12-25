@@ -520,7 +520,7 @@
       // with it: [{device, profile, version, states, buttons}].
       others: [],
       held: null, // the waiting changes of the profile shown, until it is loaded
-      placing: false, // a move or a copy is being worked out
+      placing: null, // a move or a copy is being worked out
       flash: "" // the line after a move or a copy, until the next change
     };
 
@@ -686,10 +686,12 @@
         // The selection stays with the button it was on, wherever that
         // went; the dragged button is not opened, as opening it made the
         // page jump (decided on 2026-12-02).
-        if (ed.selected === from) {
-          ed.selected = position;
-        } else if (ed.selected === position) {
-          ed.selected = from;
+        var went = function (p) {
+          return p === from ? position : p === position ? from : p;
+        };
+        ed.selected = went(ed.selected);
+        if (ed.placing && ed.placing.page === ed.page) {
+          ed.placing.position = went(ed.placing.position);
         }
         // The problems of the last save named places; those moved.
         ed.errors = {};
@@ -2823,6 +2825,12 @@
       if (own && mode !== "copy") {
         return Promise.resolve(false);
       }
+      ed.placing = { page: page, position: position };
+      ed.placing.done = askPlace(ed.placing, mode, device, profile, own);
+      return ed.placing.done;
+    }
+
+    function askPlace(at, mode, device, profile, own) {
       var other = own ? null : otherOf(device, profile);
       var target = null;
       if (own) {
@@ -2830,14 +2838,19 @@
       } else if (other) {
         target = { version: other.version, buttons: other.buttons, states: other.states };
       }
-      var gen = ed.gen;
-      ed.placing = true;
+      var sent = copy(ed.draft);
       return api.call("placeButton", {
-        mode: mode, device: dev.id, profile: ed.profile, page: page, position: position,
-        source: copy(ed.draft), to: { device: device, profile: profile }, target: target ? copy(target) : null
+        mode: mode, device: dev.id, profile: ed.profile, page: at.page, position: at.position,
+        source: sent, to: { device: device, profile: profile }, target: target ? copy(target) : null
       }).then(function (res) {
-        ed.placing = false;
-        if (gen !== ed.gen) {
+        if (ed.placing !== at) {
+          return false;
+        }
+        if (!same(ed.draft, sent) && find(ed.draft, at.page, at.position)) {
+          return askPlace(at, mode, device, profile, own);
+        }
+        ed.placing = null;
+        if (!same(ed.draft, sent)) {
           return false;
         }
         res = res && typeof res === "object" ? res : {};
@@ -2858,8 +2871,8 @@
           other.buttons = res.target;
         }
         if (mode === "move") {
-          delete ed.errors[page + ":" + position];
-          if (ed.page === page && ed.selected === position) {
+          delete ed.errors[at.page + ":" + at.position];
+          if (ed.page === at.page && ed.selected === at.position) {
             ed.selected = -1;
           }
         }
@@ -2886,8 +2899,8 @@
         }
         return true;
       }, function (err) {
-        ed.placing = false;
-        if (gen === ed.gen) {
+        if (ed.placing === at) {
+          ed.placing = null;
           ed.barError = api.plainError("Could not read this profile", err);
           draw();
         }
@@ -3116,6 +3129,7 @@
         return true;
       });
       dlg.close();
+      ed.placing = null;
       ed.gen += 1;
       ed.profile = profile;
       ed.saved = null;
@@ -3177,6 +3191,7 @@
     }
 
     function discard() {
+      ed.placing = null;
       if (!ed.saved) {
         return;
       }
@@ -3222,6 +3237,11 @@
     function save() {
       if (ed.saving) {
         return ed.saving;
+      }
+      if (ed.placing) {
+        return ed.placing.done.then(function () {
+          return ed.barError ? false : save();
+        });
       }
       if (!ed.saved) {
         return Promise.resolve(false);

@@ -57,7 +57,7 @@ var comparedTests = []func(*testing.T){
 	TestStateDuringADragOfASlider, TestStateDuringADragOfAButton, TestPageOfADeviceThatGoesAway, TestRenameWhileTyping,
 
 	TestDeleteAfterTheGameProfileChanged, TestQuestionAfterTheProfileChanged, TestDeleteAProfileWithOtherChangesWaiting, TestDeleteAProfileThatWaitsForAButtonOnTheDisplayPad,
-	TestEditWhileAButtonIsPlaced,
+	TestEditWhileAButtonIsPlaced, TestBarWhileAButtonIsPlaced, TestDraggedWhileItIsMoved,
 	TestEditDuringASaveOfAScreen, TestOlderReadAnswersLast, TestOlderReadOfAKB7ProfileAnswersLast, TestMovedToAProfileThatDoesNotLoad,
 
 	TestDuplicateFailsAfterAnotherProfileIsShown, TestStateWhileAButtonIsSent, TestKeysInAQuestionWhileRecording, TestFailuresAreSaid,

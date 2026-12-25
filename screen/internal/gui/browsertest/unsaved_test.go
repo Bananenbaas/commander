@@ -210,6 +210,50 @@ func TestEditWhileAButtonIsPlaced(t *testing.T) {
 	})
 }
 
+func TestBarWhileAButtonIsPlaced(t *testing.T) {
+	each(t, map[string]struct{ answer, saved, bar, title string }{
+		"Save":    {saveButton, "saveBegin saveDeviceProfiles saveEnd", "", "HornX"},
+		"Discard": {saveDiscard, "", "", "Horn"},
+	}, func(t *testing.T, c struct{ answer, saved, bar, title string }) {
+		p := open(t, screen{})
+		clicking(".bplace:nth-child(2)")(p)
+		p.editTitle("X")
+		clicking(aButton)(p)
+		p.next("placeButton", object{"wait": true, "early": true})
+		p.send(copyTo, 1, 0)
+		p.fromNow()
+		clicking(c.answer)(p)
+		p.release("placeButton", 1)
+		p.forward(time.Second)
+		same(t, "the saves", p.savesAsked(), c.saved)
+		p.bar("in the end", c.bar)
+		clicking(".bplace:nth-child(2)")(p)
+		same(t, "the title in the end", p.value(buttonTitle), c.title)
+	})
+}
+
+func TestDraggedWhileItIsMoved(t *testing.T) {
+	p := open(t, screen{})
+	clicking(aButton)(p)
+	title := p.value(buttonTitle)
+	p.next("placeButton", object{"wait": true, "early": true})
+	p.send(moveTo, 1, 0)
+	p.dragAndDrop(".bplace:nth-child(1)", ".bplace:nth-child(2)", func() {})
+	p.forward(time.Second)
+	p.release("placeButton", 1)
+	p.forward(time.Second)
+	clicking(".bplace:nth-child(1)")(p)
+	if got := p.value(buttonTitle); got == title {
+		t.Errorf("%s is still there after it moved away", got)
+	}
+	p.fromNow()
+	clicking(saveButton)(p)
+	saves := p.asked("saveDeviceProfiles")
+	if len(saves) != 1 || strings.Count(saves[0], `"title":"`+title+`"`) != 1 {
+		t.Errorf("%s has to be saved once: %q", title, saves)
+	}
+}
+
 func TestEditDuringASaveOfAScreen(t *testing.T) {
 	each(t, map[string]struct{ page, tab, field, call, bar string }{
 		"KB7 timeout":           {"kb7", "screen", "#sc-off", "saveScreen", "You have unsaved changes in Screen. / Save / Discard"},
