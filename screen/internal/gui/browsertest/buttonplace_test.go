@@ -588,6 +588,21 @@ func TestLabelLeftBehind(t *testing.T) {
 	same(t, "the lines after the next copy", p.say(".bnote"), dragHint)
 }
 
+func TestTextShortenedOnTheWay(t *testing.T) {
+	const shorter = "The text didn't fit on the button there, so it was shortened."
+	each(t, map[string]struct{ how, goal string }{
+		"copy": {copyButton, goal(5)},
+		"move": {moveButton, goal(5)},
+	}, func(t *testing.T, c struct{ how, goal string }) {
+		p := open(t, screen{})
+		p.next("placeButton", object{"change": object{"titleCut": true}})
+		clicking(at(4), c.how)(p)
+		p.pick(targetDevice, 1)
+		clicking(c.goal)(p)
+		same(t, "the lines", p.say(".bnote"), shorter+" / "+dragHint)
+	})
+}
+
 const (
 	placeLost   = placeDialog + " .bmap-lost"
 	valueStays  = "The KB7 can't show plugin values, so the button shows only the name there."

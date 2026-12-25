@@ -49,6 +49,7 @@
     programsMoved: "Programs that switch profiles are now game profiles in the sidebar.",
     labelLeft: function (from, to) { return from + " label is not shown on " + to + "."; },
     lightLeft: function (where, light) { return (where || "That game profile") + " doesn't have the status light " + quoted(light) + ", so that step was left out."; },
+    textShortened: "The text didn't fit on the button there, so it was shortened.",
     holdsAgain: "Holding is on again, because the button moved."
   };
 

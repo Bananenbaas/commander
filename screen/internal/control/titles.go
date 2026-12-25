@@ -22,8 +22,16 @@ func errorAt(page, position int, fe *layout.FieldError) buttonErrorOut {
 	return buttonErrorOut{page, position, fe.Field, fe.Step, message}
 }
 
-func (s *Service) cutTitle(title, size, font string) (string, error) {
-	b, err := layout.PreviewButton(s.d.Dir, layout.FileButton{Page: 1, Title: title, TitleSize: size, Font: font})
+type titleJSON struct {
+	Title     string   `json:"title"`
+	TitleX    *float64 `json:"titleX"`
+	TitleY    *float64 `json:"titleY"`
+	TitleSize string   `json:"titleSize"`
+	Font      string   `json:"font"`
+}
+
+func (s *Service) cutTitle(t titleJSON) (string, error) {
+	b, err := layout.PreviewButton(s.d.Dir, layout.FileButton{Page: 1, Title: t.Title, TitleX: t.TitleX, TitleY: t.TitleY, TitleSize: t.TitleSize, Font: t.Font})
 	if err != nil {
 		return "", err
 	}
@@ -31,10 +39,10 @@ func (s *Service) cutTitle(title, size, font string) (string, error) {
 }
 
 func (s *Service) titleThatFits(b buttonJSON) string {
-	if b.Picture != "" {
+	if b.Picture != "" || b.Plugin != "" {
 		return b.Title
 	}
-	title, err := s.cutTitle(b.Title, b.TitleSize, b.Font)
+	title, err := s.cutTitle(titleJSON{b.Title, b.TitleX, b.TitleY, b.TitleSize, b.Font})
 	if err != nil || title == b.Title {
 		return b.Title
 	}

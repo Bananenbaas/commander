@@ -143,3 +143,67 @@ func TestLargePictureOfAValueThatDoesNotFit(t *testing.T) {
 		}
 	}
 }
+
+func movedTitle(t *testing.T, s *Service, mode string, to map[string]any, button map[string]any) (title string, cut any) {
+	t.Helper()
+	button["page"], button["position"] = 1, 3
+	button["steps"] = []any{map[string]any{"keys": []any{"A"}}}
+	m := call(t, s, "placeButton", js(t, map[string]any{"mode": mode, "device": devicePad, "profile": "desktop", "page": 1, "position": 3, "source": []any{button},
+		"to": to, "target": map[string]any{"version": "v", "buttons": []any{}, "states": []string{}}}))
+	if m["ok"] != true {
+		t.Fatalf("placeButton: %v", m)
+	}
+	return m["target"].([]any)[0].(map[string]any)["title"].(string), m["titleCut"]
+}
+
+func TestATitleLosesLettersOnlyInSight(t *testing.T) {
+	s, _, _ := twoProfiles(t)
+	long := strings.Repeat("Long words ", 5)
+	pad, keyboard := map[string]any{"device": devicePad, "profile": "profiles/sc.toml"}, map[string]any{"device": "kb7", "profile": 2}
+	for name, w := range map[string]struct {
+		to     map[string]any
+		button map[string]any
+		want   string
+		cut    bool
+	}{
+		"under a value":             {pad, map[string]any{"title": long, "plugin": "clock", "pluginValue": "time"}, long, false},
+		"under a picture":           {pad, map[string]any{"title": long, "picture": "media/pictures/x.png"}, long, false},
+		"a text that fits":          {pad, map[string]any{"title": "Gear"}, "Gear", false},
+		"a text that doesn't fit":   {pad, map[string]any{"title": long}, "Long words Long", true},
+		"no longer under a value":   {keyboard, map[string]any{"title": long, "plugin": "clock", "pluginValue": "time"}, "Long words Long", true},
+		"the name before a value":   {keyboard, map[string]any{"plugin": "clock", "pluginValue": "time", "pluginText": "Incoming missile warning\n{value}"}, "Incoming missile", true},
+		"a short name before value": {keyboard, map[string]any{"plugin": "clock", "pluginValue": "time", "pluginText": "Speed\n{value}"}, "Speed", false},
+	} {
+		for _, mode := range []string{"move", "copy"} {
+			if got, cut := movedTitle(t, s, mode, w.to, w.button); got != w.want || cut != w.cut {
+				t.Errorf("%s, %s: %q, cut %v; want %q, %v", name, mode, got, cut, w.want, w.cut)
+			}
+		}
+	}
+}
+
+func TestATitleAtAPlaceIsMeasuredThere(t *testing.T) {
+	s, _, _ := twoProfiles(t)
+	title := "Speed\n" + strings.Repeat("W", 10)
+	draws := func(title string, x any) bool {
+		_, err := s.Handle(t.Context(), "renderButton", []byte(js(t, map[string]any{"device": devicePad, "button": map[string]any{"page": 1, "position": 0, "title": title, "titleX": x, "titleY": x}})))
+		return err == nil
+	}
+	if !draws(title, nil) || draws(title, 0.5) {
+		t.Fatal("the title has to fit in its usual place only")
+	}
+	for name, got := range map[string]string{
+		"fitTitle": call(t, s, "fitTitle", js(t, map[string]any{"title": title, "titleX": 0.5, "titleY": 0.5}))["title"].(string),
+		"a move": func() string {
+			got, _ := movedTitle(t, s, "move", map[string]any{"device": devicePad, "profile": "profiles/sc.toml"}, map[string]any{"title": title, "titleX": 0.5, "titleY": 0.5})
+			return got
+		}(),
+	} {
+		if !strings.HasPrefix(title, got) || len(got) <= len("Speed\n") || !draws(got, 0.5) {
+			t.Errorf("%s leaves %q, which can't be drawn there", name, got)
+		}
+	}
+	if got := call(t, s, "fitTitle", js(t, map[string]any{"title": title}))["title"]; got != title {
+		t.Errorf("in its usual place %q is left", got)
+	}
+}

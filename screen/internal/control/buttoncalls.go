@@ -135,15 +135,11 @@ type titleAnswer struct {
 }
 
 func (s *Service) fitTitle(args json.RawMessage) (any, error) {
-	var a struct {
-		Title     string `json:"title"`
-		TitleSize string `json:"titleSize"`
-		Font      string `json:"font"`
-	}
+	var a titleJSON
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("fitTitle: bad arguments: %w", err)
 	}
-	title, err := s.cutTitle(a.Title, a.TitleSize, a.Font)
+	title, err := s.cutTitle(a)
 	if err != nil {
 		return nil, fmt.Errorf("fitTitle: %w", err)
 	}

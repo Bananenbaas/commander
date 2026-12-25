@@ -621,6 +621,7 @@
           "titleY": null
         }
       ],
+      "titleCut": false,
       "version": "ca56886ef931c0df"
     }
   },
