@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -293,6 +294,27 @@ func TestLargePluginsLeaveTheWindowOpen(t *testing.T) {
 	}
 	if n != 1 {
 		t.Errorf("%d lines about it, want 1: %q", n, logged)
+	}
+}
+
+func TestAPluginWithoutItsListsStillSaysWhatHasToBeHeld(t *testing.T) {
+	actions := func(confirm bool) []plugin.Named {
+		return []plugin.Named{{ID: "gear", Name: strings.Repeat("x", 500)}, {ID: "eject", Confirm: confirm}}
+	}
+	for name, w := range map[string]struct {
+		in   plugin.Info
+		want []string
+	}{
+		"nothing dangerous": {plugin.Info{Actions: actions(false)}, nil},
+		"named already":     {plugin.Info{Actions: actions(true), Held: []string{"eject"}}, []string{"eject"}},
+		"only in the list":  {plugin.Info{Actions: actions(true)}, []string{"*"}},
+		"every action":      {plugin.Info{Actions: actions(true), Held: []string{"*"}}, []string{"*"}},
+	} {
+		list := []plugin.Info{w.in}
+		fitPlugins(list, 400)
+		if len(list[0].Actions) != 0 || !slices.Equal(list[0].Held, w.want) {
+			t.Errorf("%s: %d actions, held %q, want %q", name, len(list[0].Actions), list[0].Held, w.want)
+		}
 	}
 }
 

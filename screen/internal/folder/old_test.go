@@ -78,6 +78,20 @@ func TestFindFullPath(t *testing.T) {
 	}
 }
 
+func TestIsInside(t *testing.T) {
+	for rel, want := range map[string]bool{
+		"media/symbols/x.png": true, "symbols/x.png": true, `symbols\x.png`: true, "./pictures/a/../x.png": true, "x.png": true, "..x.png": true,
+		"../x.png": false, `..\x.png`: false, "symbols/../../x.png": false, `media\..\..\x.png`: false, "/x.png": false, "..": false, "": false,
+	} {
+		if got := IsInside(rel); got != want {
+			t.Errorf("IsInside(%q) = %v, want %v", rel, got, want)
+		}
+	}
+	if full := filepath.Join(t.TempDir(), "x.png"); IsInside(full) {
+		t.Errorf("%q counts as a file of the folder", full)
+	}
+}
+
 func TestOldMedia(t *testing.T) {
 	for rel, want := range map[string][]string{
 		"media/pictures/x.png":       {"displaypad/x.png", "pictures/x.png"},

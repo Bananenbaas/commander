@@ -90,7 +90,7 @@ func LoadFont(spec string) (*opentype.Font, error) {
 	if c, ok := fileFonts[spec]; ok && c.size == fi.Size() && c.mod.Equal(fi.ModTime()) {
 		return c.f, nil
 	}
-	data, err := os.ReadFile(spec)
+	data, err := ReadFile(spec, MaxFontSize)
 	if err != nil {
 		return nil, ErrBadFont
 	}

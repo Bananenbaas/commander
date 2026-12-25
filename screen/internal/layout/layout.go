@@ -685,7 +685,30 @@ func fieldErr(field string, err error) *FieldError {
 	return &FieldError{Field: field, Step: -1, Err: err}
 }
 
+func CheckInside(what, rel string) error {
+	if rel == "" || paths.IsInside(rel) {
+		return nil
+	}
+	return fmt.Errorf("%s file %q is outside the configuration folder", what, rel)
+}
+
+func CheckFiles(b FileButton) error {
+	font := b.Font
+	if picture.IsBuiltinFont(font) {
+		font = ""
+	}
+	for _, f := range [][2]string{{"font", font}, {"symbol", b.Symbol}, {"picture", b.Picture}} {
+		if err := CheckInside(f[0], f[1]); err != nil {
+			return fieldErr(f[0], err)
+		}
+	}
+	return nil
+}
+
 func PreviewButton(dir string, b FileButton) (Button, error) {
+	if err := CheckFiles(b); err != nil {
+		return Button{}, err
+	}
 	rb := rawOf(b)
 	rb.Action, rb.Mode, rb.State, rb.Confirm = nil, "", "", ""
 	return buildButton(dir, rb, true, true)

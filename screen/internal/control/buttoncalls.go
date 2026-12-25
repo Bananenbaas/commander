@@ -70,6 +70,9 @@ func (s *Service) symbolsCall(args json.RawMessage) (any, error) {
 		if _, had := out.Files[path]; had {
 			continue
 		}
+		if !folder.IsInside(path) {
+			continue
+		}
 		data, err := readSymbol(folder.Find(s.d.Dir, path))
 		if err != nil {
 			continue
@@ -91,10 +94,10 @@ func readSymbol(path string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !fi.Mode().IsRegular() || fi.Size() > picture.MaxFileSize {
+	if !fi.Mode().IsRegular() {
 		return nil, errors.New("no picture file")
 	}
-	return os.ReadFile(path)
+	return picture.ReadFile(path, picture.MaxFileSize)
 }
 
 func menuIcon(data []byte) (string, error) {
@@ -132,15 +135,11 @@ type titleAnswer struct {
 }
 
 func (s *Service) fitTitle(args json.RawMessage) (any, error) {
-	var a struct {
-		Title     string `json:"title"`
-		TitleSize string `json:"titleSize"`
-		Font      string `json:"font"`
-	}
+	var a titleJSON
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("fitTitle: bad arguments: %w", err)
 	}
-	title, err := s.cutTitle(a.Title, a.TitleSize, a.Font)
+	title, err := s.cutTitle(a)
 	if err != nil {
 		return nil, fmt.Errorf("fitTitle: %w", err)
 	}

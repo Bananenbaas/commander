@@ -106,7 +106,18 @@ func (m *Manager) heldLocked(plugin string) []string {
 	if d == nil {
 		return nil
 	}
-	return slices.Clone(d.ids[:min(len(d.ids), maxConfirms)])
+	ids := slices.Clone(d.ids)
+	if p := m.plugins[plugin]; len(ids) > maxConfirms && p != nil && p.offers != nil {
+		marked := map[string]bool{}
+		for _, a := range p.offers.Actions {
+			marked[a.ID] = a.Confirm
+		}
+		ids = slices.DeleteFunc(ids, func(id string) bool { return marked[id] })
+	}
+	if len(ids) > maxConfirms {
+		return []string{action.EveryID}
+	}
+	return ids
 }
 
 func dangersIn(hello fields) (ids []string) {

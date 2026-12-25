@@ -247,13 +247,16 @@ func (s *Service) placeButton(args json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, fmt.Errorf("placeButton: %w", err)
 	}
+	titleCut := false
 	if !same {
 		arrived := &got.target[len(got.target)-1]
+		whole := arrived.Title
 		arrived.Title = s.titleThatFits(*arrived)
+		titleCut = arrived.Title != whole
 	}
 	return map[string]any{
 		"ok": true, "source": got.source, "target": got.target,
-		"version": version, "states": states, "labelDropped": got.labelDropped, "lightDropped": got.lightDropped,
+		"version": version, "states": states, "labelDropped": got.labelDropped, "lightDropped": got.lightDropped, "titleCut": titleCut,
 		"page": got.page, "position": got.position,
 	}, nil
 }
@@ -308,7 +311,7 @@ func (s *Service) saveDeviceProfiles(args json.RawMessage) (any, error) {
 			kb7 = true
 			side := store.Side{Slot: slot, Base: sd.Version, Buttons: []layout.FileButton{}}
 			for _, b := range sd.Buttons {
-				fb, err := toFile(b)
+				fb, err := toSave(b)
 				if err != nil {
 					if err := refuse(b, err); err != nil {
 						return nil, err
@@ -332,7 +335,7 @@ func (s *Service) saveDeviceProfiles(args json.RawMessage) (any, error) {
 			}
 			side := store.Side{Pad: file, Base: sd.Version, PadButtons: []layout.PadButton{}}
 			for _, b := range sd.Buttons {
-				fb, err := toFile(b)
+				fb, err := toSave(b)
 				if err == nil {
 					pb := layout.PadButtonOf(fb)
 					if err = layout.CheckPadButton(s.d.Dir, pb); err == nil {
@@ -354,6 +357,14 @@ func (s *Service) saveDeviceProfiles(args json.RawMessage) (any, error) {
 	}
 
 	res, err := saveSides(s.d.Dir, sides)
+	if err != nil && res.Written {
+		if kb7 {
+			s.changed(store.Reload)
+		}
+		if res.Pad && s.padOn() {
+			s.d.PadReload()
+		}
+	}
 	if errors.Is(err, store.ErrChanged) {
 		return map[string]any{"ok": false, "changed": true, "error": padChangedText}, nil
 	}
@@ -364,14 +375,6 @@ func (s *Service) saveDeviceProfiles(args json.RawMessage) (any, error) {
 			return map[string]any{"ok": false, "side": se.Side, "errors": []buttonErrorOut{errorAt(be.Page, be.Position, be.Err)}}, nil
 		}
 		s.logf("control: saveDeviceProfiles: %v", err)
-		if res.Written {
-			if kb7 {
-				s.changed(store.Reload)
-			}
-			if res.Pad && s.padOn() {
-				s.d.PadReload()
-			}
-		}
 		return map[string]any{"ok": false, "error": s.storeErrorText(err)}, nil
 	}
 	if kb7 {

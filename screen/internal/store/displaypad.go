@@ -26,18 +26,23 @@ func PadFile(dir, name string) (*layout.PadFile, error) {
 	if err != nil {
 		return nil, err
 	}
+	f, _, err := readPad(dir, rel)
+	return f, err
+}
+
+func readPad(dir, rel string) (*layout.PadFile, []byte, error) {
 	data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(rel)))
 	if errors.Is(err, fs.ErrNotExist) {
-		return &layout.PadFile{}, nil
+		return &layout.PadFile{}, nil, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	f, err := layout.DecodePadFile(data)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", rel, err)
+		return nil, nil, fmt.Errorf("%s: %w", rel, err)
 	}
-	return f, nil
+	return f, data, nil
 }
 
 func PadButtonsVersion(f *layout.PadFile) string {
@@ -59,7 +64,7 @@ func SavePadButtons(dir, name, base string, buttons []layout.PadButton) (Result,
 	if err != nil {
 		return Result{}, err
 	}
-	f, err := PadFile(abs, name)
+	f, old, err := readPad(abs, rel)
 	if err != nil {
 		return Result{}, otherFile(err)
 	}
@@ -70,7 +75,7 @@ func SavePadButtons(dir, name, base string, buttons []layout.PadButton) (Result,
 	if err != nil {
 		return Result{}, err
 	}
-	return savePad(abs, rel, data, PadButtonsVersion(f))
+	return savePad(abs, Write{Rel: rel, Data: data, had: had(old)}, PadButtonsVersion(f))
 }
 
 type padTitle struct {
@@ -83,14 +88,29 @@ func padTitleOf(b layout.PadButton) (title padTitle, shown bool) {
 }
 
 func withPadButtons(dir string, f *layout.PadFile, buttons []layout.PadButton) ([]byte, error) {
-	had := map[padTitle]bool{}
+	before, had := map[int]padTitle{}, map[padTitle]int{}
 	for _, b := range f.Buttons {
 		if title, shown := padTitleOf(b); shown {
-			had[title] = true
+			before[b.Position] = title
+			had[title]++
+		}
+	}
+	stays := func(b layout.PadButton, title padTitle) bool {
+		was, there := before[b.Position]
+		return there && was == title
+	}
+	for _, b := range buttons {
+		if title, shown := padTitleOf(b); shown && stays(b, title) {
+			had[title]--
 		}
 	}
 	for _, b := range buttons {
-		if title, shown := padTitleOf(b); !shown || had[title] {
+		title, shown := padTitleOf(b)
+		if !shown || stays(b, title) {
+			continue
+		}
+		if had[title] > 0 {
+			had[title]--
 			continue
 		}
 		built, err := layout.PreviewButton(dir, b.File())
@@ -145,7 +165,7 @@ func SavePadSettings(dir string, brightness *int, lock PadLock) (Result, error) 
 	if err != nil {
 		return Result{}, err
 	}
-	return savePad(abs, layout.PadSettingsFile, data, Version(data))
+	return savePad(abs, Write{Rel: layout.PadSettingsFile, Data: data}, Version(data))
 }
 
 type PadLock struct {
@@ -153,8 +173,8 @@ type PadLock struct {
 	Zoom, X, Y *float64
 }
 
-func savePad(abs, rel string, data []byte, version string) (Result, error) {
-	writes := []Write{{Rel: rel, Data: data}}
+func savePad(abs string, wr Write, version string) (Result, error) {
+	writes := []Write{wr}
 	if _, err := layout.LoadPad(abs, asFiles(writes)); err != nil {
 		return Result{}, otherFile(err)
 	}

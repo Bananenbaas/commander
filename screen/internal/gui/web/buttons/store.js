@@ -360,6 +360,7 @@
       [
         res.labelDropped ? words.labelLeft(api.names.possessiveAtStart(device.id), api.names.inSentence(to.device)) : "",
         res.lightDropped ? words.lightLeft(where ? api.names.atStart(to.device) : "", res.lightDropped) : "",
+        res.titleCut ? words.textShortened : "",
         mode === "move" && D.holdingOff(button).length ? words.holdsAgain : ""
       ].forEach(function (line) {
         s.left = s.left.indexOf(line) < 0 ? [s.left, line].filter(Boolean).join("\n") : s.left;
