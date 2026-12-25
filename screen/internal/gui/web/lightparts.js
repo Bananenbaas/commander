@@ -19,7 +19,7 @@
   function create(el) {
     function card(cls, title) {
       var box = el("div", "lsec" + (cls ? " " + cls : ""));
-      box.appendChild(el("h3", "label-caps", title));
+      box.appendChild(el("h2", "label-caps", title));
       return box;
     }
 

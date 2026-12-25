@@ -3,13 +3,6 @@
 .main:has(.bpage) > :is(.tabpanel, .mpproblem, .savebar),
 .main:has(.bpage) > .dpage > :not(.chips, .tabs) { max-width: 1100px; }
 
-.main:has(.blead, .chips.above) .lead { margin-top: var(--s2); }
-.main:has(.blead, .chips.above) .chips { gap: var(--s2); }
-
-.main:has(.blead, .chips.above) .tabs {
-  gap: 0 var(--s4);
-  margin-top: var(--s4);
-}
 
 .dpage > .chips.above { margin: var(--s4) 0 0; }
 
@@ -260,7 +253,7 @@
   min-height: 228px;
 }
 
-.bcards h3 {
+.bcards h2 {
   margin: 0;
   font: 600 var(--t-head)/22px var(--sans);
 }

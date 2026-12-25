@@ -4,13 +4,17 @@
 .field.rename { max-width: 360px; }
 .field.rename .binput { display: block; width: 100%; margin: var(--s1) 0 var(--s3); }
 
+.main:has(> .phead, > .field.rename) :is(.phead, .tabs) { max-width: 1100px; }
+
 .phead {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--s4);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--s4);
 }
 
-.phead-text { flex: 1 1 0; min-width: 0; }
-.phead > .rename-row { flex: 0 0 auto; margin-top: 6px; text-align: right; }
+.phead-text { display: contents; }
+.phead h1 { grid-area: 1 / 1; }
+.phead .lead { grid-area: 2 / 1 / 3 / -1; }
+.phead > .rename-row { grid-area: 1 / 2 / 3 / 3; align-self: start; margin-top: 6px; text-align: right; }
 .phead > .rename-row .note { max-width: 260px; }
+.phead:has(> .rename-row .note:not(:empty)) .lead { grid-column-end: 2; }

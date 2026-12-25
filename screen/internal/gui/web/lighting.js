@@ -671,7 +671,7 @@
     // A card of the dock: its heading, then what it holds.
     function card(cls, title) {
       var box = el("div", "lsec" + (cls ? " " + cls : ""));
-      var head = el("h3", "label-caps", title);
+      var head = el("h2", "label-caps", title);
       box.appendChild(head);
       return { node: box, head: head };
     }
@@ -1028,7 +1028,7 @@
 
     var stateCard = el("div", "lsec");
     var stateHeadRow = el("div", "lsec-head");
-    var stateHead = el("h3", "label-caps");
+    var stateHead = el("h2", "label-caps");
     var removeStateBtn = smallBtn("Remove", "danger");
     removeStateBtn.setAttribute("aria-label", "Remove this status light");
     removeStateBtn.title = "Remove this status light";
@@ -1609,7 +1609,7 @@
           }
           var own = shown(ownCard.node);
           own.classList.toggle("lwide", p[0] !== "base");
-          own.replaceChildren(el("h3", "label-caps", ownTitle(p[0], s)), shown(p[1]));
+          own.replaceChildren(el("h2", "label-caps", ownTitle(p[0], s)), shown(p[1]));
           if (p[0] === "base") {
             measure(effectCard.node, own);
           } else {
@@ -1619,7 +1619,7 @@
         });
         stRows.forEach(function (r, i) {
           var own = shown(stateCard);
-          setText(own.querySelector("h3"), s.states[i].name);
+          setText(own.querySelector("h2"), s.states[i].name);
           own.lastChild.replaceChildren(r.node.cloneNode(true));
           measure(statesCard.node, own);
         });

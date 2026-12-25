@@ -55,7 +55,7 @@ func TestLightingPictureGivesHeight(t *testing.T) {
 		}
 	}
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
-	for _, want := range []string{"--lcanvas-min: 420px;", "clamp(var(--lcanvas-min), "} {
+	for _, want := range []string{"--lcanvas-min: 412px;", "clamp(var(--lcanvas-min), "} {
 		if !strings.Contains(css, want) {
 			t.Errorf("app.css lacks %s", want)
 		}

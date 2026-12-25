@@ -48,7 +48,7 @@
     function card(title, key, step) {
       made += 1;
       var box = el("section", "bcard");
-      var heading = el("h3", "", title);
+      var heading = el("h2", "", title);
       var body = el("div", "bcard-set");
       heading.id = "bcard-" + made;
       box.setAttribute("aria-labelledby", heading.id);

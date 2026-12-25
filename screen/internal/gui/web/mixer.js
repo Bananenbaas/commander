@@ -111,11 +111,11 @@
       } else {
         var sys = a.system && typeof a.system === "object" ? a.system : {};
         var sysSec = el("div", "msec");
-        sysSec.appendChild(el("h3", "label-caps", "System volume"));
+        sysSec.appendChild(el("h2", "label-caps", "System volume"));
         sysSec.appendChild(row(str(sys.name) || "Speakers", "", sys));
         kids.push(sysSec);
         var progSec = el("div", "msec");
-        progSec.appendChild(el("h3", "label-caps", "Programs"));
+        progSec.appendChild(el("h2", "label-caps", "Programs"));
         var progs = orderPrograms(a.programs);
         if (progs.length === 0) {
           progSec.appendChild(el("p", "note", "No programs are using sound right now."));

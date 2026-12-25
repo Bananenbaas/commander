@@ -55,7 +55,7 @@
   margin: calc(var(--s1) * -1) 0 var(--s2);
 }
 
-.lsec-head > h3 {
+.lsec-head > h2 {
   flex: 1 1 0;
   max-width: 100%;
   margin: var(--s1) 0;
@@ -69,7 +69,7 @@
   @container dock (width >= 55em) {
     .ldock.lfill {
       flex: 1 1 0;
-      min-height: 288px;
+      min-height: 292px;
       grid-template-rows: minmax(0, 1fr);
       align-items: stretch;
     }
@@ -114,7 +114,7 @@
 
 /* The dock of the mouse: Effect, the effect's own card, Idle times. Idle
    times keeps the third place in every situation. */
-.mpdock { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr); }
+.mpdock { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr); }
 .mpdock > .mpidle { grid-column: 3; }
 .mpdock > .lsec.lwide { grid-column: 1 / span 2; }
 .mpdock .bcheck { margin: 0 0 var(--s3); }

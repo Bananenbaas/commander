@@ -941,7 +941,7 @@
     function buttonRow(i) {
       var b = pg.draft.buttons[i] || {};
       var row = el("div", "lsec mpbtncard");
-      var name = el("h3", "label-caps", BUTTON_NAMES[i]);
+      var name = el("h2", "label-caps", BUTTON_NAMES[i]);
       name.id = "mp-name-" + i;
       var body = el("div", "mpbody");
       add(row, name, body);

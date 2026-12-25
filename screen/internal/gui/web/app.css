@@ -560,7 +560,7 @@ h1 {
 }
 
 .lead {
-  margin: var(--s1) 0 0;
+  margin: var(--s2) 0 0;
   font-size: var(--t-note);
   color: var(--text-muted);
 }
@@ -597,10 +597,10 @@ h1 {
 
 /* The card's heading. */
 .section > h2,
-.lsec > h3,
-.lsec-head > h3,
-.llist > h3,
-.msec > h3 {
+.lsec > h2,
+.lsec-head > h2,
+.llist > h2,
+.msec > h2 {
   font: 600 var(--t-head)/1.2 var(--sans);
   letter-spacing: 0;
   text-transform: none;
@@ -858,7 +858,7 @@ h1 {
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--s2);
   margin-top: var(--s4);
 }
 
@@ -928,8 +928,8 @@ h1 {
 .tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 22px;
-  margin-top: var(--s3);
+  gap: 0 var(--s4);
+  margin-top: var(--s4);
   border-bottom: 1px solid var(--line);
 }
 
@@ -1729,7 +1729,7 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
    high for nineteen wide, it leaves the dock its room at the usual
    height, and is never wider than a card of fields. */
 .lcanvas {
-  --lcanvas-min: 420px;
+  --lcanvas-min: 412px;
   display: block;
   width: min(100%, clamp(var(--lcanvas-min), calc(190vh - 1496px), var(--measure)));
   height: 160px;
@@ -2397,7 +2397,7 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 
 .mpstage {
   position: relative;
-  height: clamp(264px, calc(100vh - 760px), 312px);
+  height: clamp(260px, calc(100vh - 760px), 312px);
 }
 
 .mpstage > .mpic {

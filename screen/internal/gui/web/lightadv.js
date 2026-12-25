@@ -606,7 +606,7 @@
     // remove the lighting at its foot.
     var listSec = el("div", "lsec llist");
     var listHeadRow = el("div", "lsec-head");
-    var listHead = el("h3", "label-caps", "Layers");
+    var listHead = el("h2", "label-caps", "Layers");
     var topFirst = el("span", "note ltop", "Top first");
     topFirst.title = "The top layer covers the ones below it. Drag a layer, or select it and use its arrows, to change the order.";
     add(listHeadRow, listHead, topFirst);
@@ -643,7 +643,7 @@
     // is being added, choosing a tile makes it. Under the tiles, where the
     // selected layer shows.
     var effSec = el("div", "lsec leffect");
-    var effHead = el("h3", "label-caps", "Effect");
+    var effHead = el("h2", "label-caps", "Effect");
     effHead.id = nextId("l-effect-");
     var tiles = el("div", "ltiles");
     tiles.setAttribute("role", "group");
@@ -709,7 +709,7 @@
     // in its head.
     var detail = el("div", "lsec ldetail");
     var detailHeadRow = el("div", "lsec-head");
-    var detailHead = el("h3", "label-caps");
+    var detailHead = el("h2", "label-caps");
     var detailRemove = smallBtn("Remove", "danger");
     detailRemove.addEventListener("click", function () {
       if (selected >= 0 && selected < layers().length) {
