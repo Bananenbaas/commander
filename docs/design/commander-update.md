@@ -121,7 +121,9 @@ download; without that note it doesn't start.
 
 Steps 2 and 3 run while the loop keeps going, so a failure there needs no
 restart: `.new` is deleted, the old file stays (or is renamed back), and a
-balloon and the log say what went wrong. The folder may not be writable (for
+balloon and the log say what went wrong. When `.new` can't be deleted, for
+example because another program has it open, the log says so and its note stays,
+so the next start, the next update or the uninstaller removes it. The folder may not be writable (for
 example under `Program Files`): that is one of those failures, and the message
 says to move Commander to a folder of the user's own. If step 5 cannot start
 the new file, the renames of step 3 are undone and the old file is started

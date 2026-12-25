@@ -116,6 +116,19 @@ func (f updateFiles) reserve(exe string) (newFile, oldFile string, failed *insta
 	return newFile, oldFile, nil
 }
 
+func (f updateFiles) dropNew(newFile string, ours bool, logf func(string, ...any)) {
+	left := ""
+	if ours {
+		if err := removeFile(newFile); err != nil {
+			logf("the download of an update that failed is not removed: %v", err)
+			left = newFile
+		}
+	}
+	if err := f.save(left, ""); err != nil {
+		logf("the leftovers of an update are not noted: %v", err)
+	}
+}
+
 func (f updateFiles) clean(exe string, updated bool, logf func(string, ...any)) (ending string) {
 	newFile, oldFile, err := f.load()
 	if err != nil {

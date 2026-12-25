@@ -8,7 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
+	"io/fs"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -323,29 +323,27 @@ func (u *updater) install(ctx context.Context, rel update.Release) (restart func
 	if failed != nil {
 		return fail(failed.text, failed.err)
 	}
+	ours := true
 	defer func() {
 		if !installed {
-			if err := u.files.save("", ""); err != nil {
-				u.logf("the leftovers of an update are not noted: %v", err)
-			}
+			u.files.dropNew(newFile, ours, u.logf)
 		}
 	}()
 	u.logf("downloading Commander %s", rel.Tag)
 	sum, err := u.download(ctx, rel, newFile)
 	if err != nil {
+		ours = !errors.Is(err, fs.ErrExist)
 		return fail(err.Error(), err)
 	}
 	u.swapMu.Lock()
 	if err := ctx.Err(); err != nil {
 		u.swapMu.Unlock()
-		os.Remove(newFile)
 		err = fmt.Errorf("canceled, Commander is ending: %w", err)
 		return fail(err.Error(), err)
 	}
 	undo, err := swapIn(u.exe, newFile, oldFile)
 	if err != nil {
 		u.swapMu.Unlock()
-		os.Remove(newFile)
 		return fail(err.Error(), err)
 	}
 	installed = true

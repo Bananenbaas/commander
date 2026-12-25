@@ -595,7 +595,9 @@ paths of its download and of the old program in the settings (`update_new`,
 `update_old`; `updateFiles` in `cmd/commander/swap.go`) before it makes them,
 and picks names that are free (`commander.exe.old-2`), so a user's own
 `commander.exe.old` stays. The next start and the uninstaller remove what is
-noted, and only when it is next to the program and has such a name. Versions up
+noted, and only when it is next to the program and has such a name. A failed
+update clears its note only when its download is gone. A file someone else made
+under that name after the note was written is left alone, and so not noted. Versions up
 to v0.3.0-beta.3 noted nothing and always wrote `<exe>.old`: after a start with
 `--updated-from` and no note, that file is the old program.
 

@@ -503,6 +503,63 @@ func TestFailedInstallLeavesNoNote(t *testing.T) {
 	}
 }
 
+func TestFailedInstallNotesADownloadThatStays(t *testing.T) {
+	u, f := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
+	left := u.exe + ".new"
+	u.download = func(_ context.Context, _ update.Release, dst string) ([sha256.Size]byte, error) {
+		if err := os.Mkdir(dst, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		write(t, filepath.Join(dst, "holds it"), "x")
+		return [sha256.Size]byte{}, errors.New("no network")
+	}
+	if _, err := u.install(context.Background(), beta2()); err == nil || err.Error() != "no network" {
+		t.Fatalf("install = %v, want the download error alone", err)
+	}
+	if n, o, _ := u.files.load(); n != left || o != "" {
+		t.Errorf("noted %q, %q; want %q alone", n, o, left)
+	}
+	if !slices.ContainsFunc(f.logs, func(line string) bool { return strings.Contains(line, "not removed") }) {
+		t.Errorf("the log doesn't say that the download stays: %q", f.logs)
+	}
+	if err := os.Remove(filepath.Join(left, "holds it")); err != nil {
+		t.Fatal(err)
+	}
+	u.files.clean(u.exe, false, t.Logf)
+	if n, _, _ := u.files.load(); exists(left) || n != "" {
+		t.Errorf("after the next start: exists %v, noted %q", exists(left), n)
+	}
+}
+
+func TestFailedInstallRemovesAHalfDownload(t *testing.T) {
+	u, _ := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
+	u.download = func(_ context.Context, _ update.Release, dst string) ([sha256.Size]byte, error) {
+		write(t, dst, "half")
+		return [sha256.Size]byte{}, errors.New("no network")
+	}
+	if _, err := u.install(context.Background(), beta2()); err == nil {
+		t.Fatal("installed")
+	}
+	if n, _, _ := u.files.load(); exists(u.exe+".new") || n != "" {
+		t.Errorf("exists %v, noted %q", exists(u.exe+".new"), n)
+	}
+}
+
+func TestFailedInstallKeepsAFileThatCameInBetween(t *testing.T) {
+	u, _ := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
+	u.download = func(_ context.Context, _ update.Release, dst string) ([sha256.Size]byte, error) {
+		write(t, dst, "mine")
+		_, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o755)
+		return [sha256.Size]byte{}, fmt.Errorf("creating %s: %w", dst, err)
+	}
+	if _, err := u.install(context.Background(), beta2()); err == nil {
+		t.Fatal("installed")
+	}
+	if n, _, _ := u.files.load(); !exists(u.exe+".new") || n != "" {
+		t.Errorf("exists %v, noted %q", exists(u.exe+".new"), n)
+	}
+}
+
 func TestInstallKeepsFilesItDidNotMake(t *testing.T) {
 	u, _ := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
 	write(t, u.exe+".new", "mine new")
