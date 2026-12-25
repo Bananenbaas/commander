@@ -117,6 +117,25 @@ func themeOf(raw string) (dark, ok bool) {
 	return pc.Args == "dark", true
 }
 
+const (
+	unsavedCall = "__unsaved"
+	closeCall   = "__close"
+)
+
+func closingOf(raw string) (unsaved, end, ok bool) {
+	var pc pageCall
+	if json.Unmarshal([]byte(raw), &pc) != nil {
+		return false, false, false
+	}
+	switch pc.Call {
+	case unsavedCall:
+		return string(pc.Args) == "true", false, true
+	case closeCall:
+		return false, true, true
+	}
+	return false, false, false
+}
+
 // fromApp reports whether a message's source URI is a page of AppOrigin.
 // Anything else (a file dropped onto the window, any other page) is not
 // relayed.

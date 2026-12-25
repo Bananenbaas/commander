@@ -497,7 +497,7 @@
     __pickPicture: function () { return file("path"); },
     __pickProgram: function () { return file("path"); }
   };
-  var UNANSWERED = ["__theme", "__height"];
+  var UNANSWERED = ["__theme", "__height", "__unsaved", "__close"];
 
   function answerTo(m, plan) {
     if (plan.error !== undefined) {

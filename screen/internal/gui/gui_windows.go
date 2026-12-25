@@ -184,6 +184,7 @@ type window struct {
 	embedding  bool // Embed runs its own message loop; closing must wait
 	closeAsked bool
 	ready      bool // the page can take messages
+	unsaved    bool
 
 	// The window grows to fit the page until the user gives it a size.
 	handSized bool // sized by hand: the height is the user's from now on
@@ -382,6 +383,7 @@ func (w *window) embed() error {
 		}
 		w.fromPage(msg)
 	}
+	wv.ProcessFailedCallback = w.pageFailed
 	wv.WebResourceRequestedCallback = func(req *edge.ICoreWebView2WebResourceRequest, args *edge.ICoreWebView2WebResourceRequestedEventArgs) {
 		w.serve(req, args)
 	}
@@ -470,7 +472,7 @@ func (w *window) pump() {
 		w.enqueue(EventLine(m), false)
 	}
 	if !w.gone.Load() {
-		procPostMessage.Call(w.hwnd, wmClose, 0, 0)
+		procPostMessage.Call(w.hwnd, wmEnd, 0, 0)
 	}
 }
 
@@ -485,6 +487,9 @@ func (w *window) fromPage(msg string) {
 		if px > 0 && !w.handSized {
 			procPostMessage.Call(w.hwnd, wmFit, uintptr(px), 0)
 		}
+		return
+	}
+	if w.closing(msg) {
 		return
 	}
 	if id, kind, ok := pickOf(msg); ok {
@@ -797,13 +802,13 @@ func windowProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 		w.bringForward()
 		return 0
 	case wmClose:
-		if w.embedding {
-			w.closeAsked = true
-			return 0
-		}
-		w.ready = false
-		procDestroyWindow.Call(hwnd)
+		w.closeAfterAsking()
 		return 0
+	case wmEnd:
+		w.close()
+		return 0
+	case wmEndSession:
+		w.unsaved = w.unsaved && wParam == 0
 	case wmDestroy:
 		w.gone.Store(true)
 		procPostQuitMessage.Call(0)

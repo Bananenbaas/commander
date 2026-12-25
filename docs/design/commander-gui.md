@@ -153,8 +153,9 @@ How lighting is edited: **simple first, the layers behind "Advanced"**
 
 - The tray icon stays, with its menu. A new first item, **Open Commander**,
   opens the window; so does a left click on the icon (the right click keeps
-  the menu). Closing the window leaves Commander running in the tray. A
-  second Open Commander brings the open window to the front.
+  the menu). Closing the window leaves Commander running in the tray. With
+  unsaved changes the window stays open and the save bar asks first. A second
+  Open Commander brings the open window to the front.
 - **The window is a process of its own** (chosen on
   2026-11-22): Open Commander starts `commander.exe` again in window mode,
   and that process talks to the running Commander over a named pipe that

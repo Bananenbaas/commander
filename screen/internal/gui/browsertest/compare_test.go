@@ -43,6 +43,7 @@ var comparedTests = []func(*testing.T){
 	TestNoticeSaysTheSameErrorAgain, TestOwedSave, TestOneNoticeAtATime,
 
 	TestSecondOfTwoTabsFails, TestFirstOfTwoTabsFails, TestLeavingWithChanges, TestLeavingWithASaveThatFails,
+	TestClosingTheWindow, TestClosingTheWindowWithASaveThatFails, TestClosingTheWindowWithNothingChanged,
 	TestAnotherRowWhileItSaves, TestStateDuringASave, TestNewGameProfileGetsItsID, TestCtrlS,
 	TestDeviceWithChangesGoesAway, TestEverySaveIsNoted, TestASaveSucceedsFailsWaitsOrIsLate,
 

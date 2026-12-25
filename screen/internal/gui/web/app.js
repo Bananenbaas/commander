@@ -36,6 +36,7 @@
     owedError: "",
     savedAtRest: false, // the last save was made while Commander is not using the KB7
     unsent: false,
+    toldUnsaved: false,
     savedOff: -1, // the state's savedCount whose line is put away; -1 before the first state
     lost: false, // a call failed because the connection to Commander is gone
     mouseWork: "", // the id of the device a call of the mouse page writes to; "" while none runs
@@ -51,6 +52,11 @@
 
   function post(obj) {
     view.postMessage(JSON.stringify(obj));
+  }
+
+  function tellWindow(name, args) {
+    nextId += 1;
+    post({ id: nextId, call: name, args: args });
   }
 
   function call(name, args) {
@@ -77,6 +83,12 @@
     }
     // The binding echoes every posted message back: those carry "call".
     if (!m || typeof m !== "object" || Object.prototype.hasOwnProperty.call(m, "call")) {
+      return;
+    }
+    if (m.event === "__close") {
+      whenSaved(function () {
+        tellWindow("__close");
+      });
       return;
     }
     if (typeof m.event === "string") {
@@ -161,9 +173,8 @@
     document.documentElement.setAttribute("data-theme", effective);
     if (effective !== postedTheme) {
       postedTheme = effective;
-      nextId += 1;
       // Answered by the window process itself, with no reply.
-      post({ id: nextId, call: "__theme", args: effective });
+      tellWindow("__theme", effective);
     }
   }
 
@@ -2725,6 +2736,10 @@
 
   function drawSaveBar() {
     var dirty = dirtyEditors().length > 0;
+    if (dirty !== app.toldUnsaved) {
+      app.toldUnsaved = dirty;
+      tellWindow("__unsaved", dirty);
+    }
     var asking = !!app.leaving && dirty;
     saveBar.hidden = !dirty;
     saveBar.classList.toggle("asking", asking);

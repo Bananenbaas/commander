@@ -43,6 +43,9 @@ func TestEverySaveIsNoted(t *testing.T) {
 	p.forward(time.Second)
 	var names []string
 	for _, c := range p.calls()[before:] {
+		if strings.HasPrefix(c.Call, "__") {
+			continue
+		}
 		names = append(names, c.Call)
 		if c.Call != "saveGameProfile" {
 			continue
