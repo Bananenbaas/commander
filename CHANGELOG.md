@@ -7,6 +7,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- KB7 and DisplayPad: the Buttons tab has a new page. It shows your buttons, and
+  what the selected button shows and does. To set up a button, select an empty
+  place or Change. A dialog with a preview then takes you through the settings
+  one step at a time, and Save there saves the button right away. When you move,
+  copy, or delete a button on the page, the change still waits until you select
+  Save at the bottom.
 - The Setup lets you choose the folder Commander is installed in. Updates and
   a newer Setup keep that folder. If you choose another one later, the Setup
   removes the program from the old folder and keeps your settings. If the Setup
@@ -21,20 +27,34 @@ and the project uses [Semantic Versioning](https://semver.org/).
   its KB7 settings kept until you put it on the KB7.
 - When you close the window with unsaved changes, Commander now asks whether to
   save or discard them. Before, the window closed and the changes were lost.
+- Buttons: Commander now has 14 icons you can put on a button. You can still use
+  an icon from a file.
+- Buttons: Copy to... and Move to... now let you choose the page and the place in
+  a picture of the device. Before, the button always went to the first free
+  place.
+- Buttons: to copy a button to an empty place on the same page, hold Ctrl while
+  you drag it.
+- Buttons: when a text is too long for a button, Commander says so while you
+  type, and the preview shows how much of it fits.
+- Plugins: values and actions now have a menu with a search field, in the groups
+  the plugin gives them. Each value shows what you'd see on the button now, or an
+  example while the plugin isn't running. When you choose a value, its name goes
+  on the button too, and its icon if the plugin has one. Actions that belong
+  together, such as the operator modes of a ship, share one line.
 - Plugins: a plugin can mark an action as dangerous, such as ejecting from a
   ship. A button with that action runs only after you hold it for 1.5 seconds,
-  so a single tap does nothing. With Hold to confirm you can set another time
-  for that button, up to 5 seconds. A time under 1 second counts as 1 second.
-- Plugins: a plugin can say which of its values and actions belong together,
-  such as the actions that choose the operator mode of a ship. Commander's lists
-  keep those together. The names of the groups don't show in the window yet.
-- For people who write plugins: a plugin can also send the number behind a
-  value, bring its own icons, give examples, and ask which of its values are in
-  view. The numbers, icons, and examples don't show in Commander yet. The
+  so a single tap does nothing. You can set another time for that button, from 1
+  to 5 seconds. You can also switch off holding for it. Commander then tells you
+  what one press does, and asks if you're sure.
+- For people who write plugins: a plugin can now group its values and actions,
+  give examples, bring its own icons, send the number behind a value, and ask
+  which of its values are in view. Commander doesn't show the numbers yet. The
   [plugin guide](docs/PLUGINS.md) describes the new messages. A plugin that
   lists all its actions keeps working without a change.
 
 ### Changed
+- KB7: on the Buttons tab, the page numbers now stand under the buttons. How many
+  pictures are in use now stands in the line under the KB7's name.
 - Plugins: a button now stops at its Plugin action step when the action can't
   go to the plugin, for example because the plugin no longer has that action.
   Before, the steps after it could still run.
