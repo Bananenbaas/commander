@@ -18,17 +18,6 @@ const maxText = 64
 
 const maxLogLine = 200
 
-type Named struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-}
-
-type helloIn struct {
-	Protocol *int    `json:"protocol"`
-	Values   []Named `json:"values"`
-	Actions  []Named `json:"actions"`
-	Signals  []Named `json:"signals"`
-}
 
 type valueIn struct {
 	ID      string  `json:"id"`
