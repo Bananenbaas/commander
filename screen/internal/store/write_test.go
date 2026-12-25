@@ -75,9 +75,17 @@ func TestPutCleansUpOnRenameFailure(t *testing.T) {
 	mustWrite(t, target, []byte("old"))
 	w := newWriter(dir)
 	boom := errors.New("rename failed")
-	w.rename = func(from, to string) error { return boom }
+	tries := 0
+	w.rename = func(from, to string) error {
+		tries++
+		return boom
+	}
+	w.wait = func(time.Duration) { t.Fatal("waited after a rename failed for another reason") }
 	if err := w.put("kb7-sc.toml", []byte("new")); !errors.Is(err, boom) {
 		t.Fatalf("err = %v, want rename error", err)
+	}
+	if tries != 1 {
+		t.Errorf("rename tried %d times, want once", tries)
 	}
 	got, _ := os.ReadFile(target)
 	if string(got) != "old" {
