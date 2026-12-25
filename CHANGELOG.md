@@ -206,6 +206,20 @@ and the project uses [Semantic Versioning](https://semver.org/).
   USB port again. It doesn't find the device on another one.
 - The Setup now tells you when it couldn't save your configuration folder, Start
   with Windows, or the update check. Until now, only a log said so.
+- A very long name at the top of a page now stays on one line and shows in full when
+  you point to it.
+- With the keyboard: when the line under the KB7's name is cut, you can now go to it
+  with Tab to read all of it.
+- Beside the narrowest sidebar, the name Commander no longer runs into the margin.
+- In a low window, the bar with Save and Discard no longer covers the button or slider
+  you just used. The page moves up a little so you can still see it.
+- On the light theme, the empty part of a slider is now light. Before, it was almost
+  black, so it looked filled.
+- KB7, Lighting: the Length of a wave with three colors is no longer cut off, also
+  while the bar with Save and Discard shows.
+- KB7, Lighting: the Effect card of a Highlight keys or Status light layer no longer
+  scrolls at the usual size of the window. A "?" now explains that the effect only
+  lights the keys you select.
 
 ## [0.3.0-beta.3] - 2026-12-25
 

@@ -42,9 +42,6 @@
           w.confirmMs = way === "after" ? w.confirmMs || w.held || (is.list.length ? Danger.START_MS : FIRST_HOLD) : 0;
           w.forced = null;
         });
-        if (way !== "press") {
-          (way === "after" ? hold.node : help).scrollIntoView({ block: "nearest" });
-        }
       }
     });
     var during = ways.node.lastElementChild;
@@ -60,6 +57,7 @@
     var help = ctx.api.el("p", "note", W.duringHelp);
     var node = ctx.api.el("div", "bruns");
     var is = Danger.now(ctx.plugins(), work);
+    var seen = is.when;
     [when.node, hold.node, help].forEach(function (n) {
       node.appendChild(n);
     });
@@ -77,6 +75,13 @@
 
     return {
       node: node,
+      show: function () {
+        var added = { after: hold.node, while: help }[is.when];
+        if (is.when !== seen && added) {
+          added.scrollIntoView({ block: "nearest" });
+        }
+        seen = is.when;
+      },
       refresh: function (now) {
         var does = S.acting(work.steps);
         is = now;
@@ -293,6 +298,7 @@
       runs.refresh(is);
       runs.node.hidden = runs.node.hidden || !!recording;
       showMenu(!rows.length && !recording);
+      runs.show();
     }
 
     return {

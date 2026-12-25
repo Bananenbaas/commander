@@ -62,6 +62,7 @@
 }
 
 .bcropped:not(:has(> :not([hidden]))) { display: none; }
+.bcropped > .baction { scroll-margin-bottom: var(--s2); }
 
 .bzoom {
   display: grid;

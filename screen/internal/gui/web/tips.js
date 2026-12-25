@@ -105,6 +105,43 @@
     });
   }
 
+  function whole(n, key) {
+    var rest = n.getAttribute("tabindex");
+
+    function isCut() {
+      return n.scrollWidth > n.clientWidth;
+    }
+
+    function stop() {
+      if (isCut()) {
+        n.tabIndex = 0;
+      } else if (n.isConnected) {
+        closeOf(n);
+        if (rest === null) {
+          n.removeAttribute("tabindex");
+        } else {
+          n.setAttribute("tabindex", rest);
+        }
+      }
+    }
+
+    if (key) {
+      n.setAttribute("data-key", key);
+    }
+    n.tabIndex = -1;
+    n.title = n.textContent;
+    n.addEventListener("focus", function () {
+      if (isCut() && n.matches(":focus-visible")) {
+        focused(n, n.textContent);
+      }
+    });
+    n.addEventListener("blur", function () {
+      closeOf(n);
+    });
+    new ResizeObserver(stop).observe(n);
+    return n;
+  }
+
   function help(o) {
     var node = document.createElement("span");
     var b = document.createElement("button");
@@ -156,5 +193,5 @@
     }
   });
 
-  window.CommanderTips = { help: help, named: named, close: close };
+  window.CommanderTips = { help: help, named: named, whole: whole, close: close };
 })();
