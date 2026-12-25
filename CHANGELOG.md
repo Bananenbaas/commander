@@ -22,6 +22,17 @@ and the project uses [Semantic Versioning](https://semver.org/).
   each one on again in Settings: Commander asks once whether you trust it.
   The earlier approval was in the configuration folder, where other programs
   and people could have changed it.
+- KB7: on the Lighting tab, "Keep the KB7's brightness" is now "Use the
+  brightness set on the KB7", with a "?" that explains it. It does the same as
+  before.
+- KB7: in the list of layers in the Advanced view of Lighting, small arrows on
+  the selected layer take the place of Up and Down. The names of the layers no
+  longer break into letters when the list is narrow.
+- KB7: the choice at the top of Lighting now reads "Commander running" and
+  "Commander closed" instead of "In use" and "When Commander is not running".
+- G703: the choice at the top of Lighting now reads "Mouse in use" and "Mouse
+  idle" instead of "In use" and "While lying still". The text under Idle times
+  uses the same names.
 
 ### Fixed
 - KB7: Commander now waits 0.6 seconds after sending the list of programs with

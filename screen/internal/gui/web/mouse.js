@@ -79,10 +79,10 @@
   var SAME_AS_LOGO = "Same as the logo";
   // The two parts of the tab: the lighting in use, and the lighting while
   // the mouse lies still, as approved in docs/design/g703-lighting.md.
-  var IN_USE = "In use";
-  var STILL = "While lying still";
+  var IN_USE = "Mouse in use";
+  var STILL = "Mouse idle";
   function stillNote() {
-    return "When " + the() + " lies still, it switches to this lighting. When you move it, the lighting in use comes back. " + The() + " keeps the times itself, so they also work without Commander.";
+    return "When " + the() + " is idle, it switches to the lighting under " + STILL + ". When you move it, the lighting under " + IN_USE + " comes back. " + The() + " keeps the times itself, so they also work without Commander.";
   }
   var STILL_KINDS = [
     { kind: "dimmed", label: "Dimmed" },

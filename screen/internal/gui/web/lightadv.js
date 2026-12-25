@@ -490,6 +490,11 @@
       }
     }
 
+    function setTextAndTitle(n, text) {
+      setText(n, text);
+      n.title = text;
+    }
+
     function setValue(input, v) {
       if (document.activeElement !== input && input.value !== v) {
         input.value = v;
@@ -594,7 +599,7 @@
     var listHeadRow = el("div", "lsec-head");
     var listHead = el("h3", "label-caps", "Layers");
     var topFirst = el("span", "note ltop", "Top first");
-    topFirst.title = "The top layer covers the ones below it. Drag a layer, or use Up and Down, to change the order.";
+    topFirst.title = "The top layer covers the ones below it. Drag a layer, or select it and use its arrows, to change the order.";
     add(listHeadRow, listHead, topFirst);
     var list = el("ol", "llayers");
     list.setAttribute("aria-label", "Layers, top first");
@@ -753,7 +758,7 @@
     }
 
     // A layer's row in the list, at a place counted from the top: the grip,
-    // the name over the summary, the arrows on the selected layer, and the
+    // the arrows on the selected layer, the name over the summary, and the
     // switch.
     function makeRow(pos) {
       var li = el("li", "lpart llayer");
@@ -771,15 +776,17 @@
       var caps = el("span", "bcaps");
       add(sum, state, dots, stateName, whereText, caps);
       add(pick, title, sum);
-      var up = smallBtn("Up");
-      var down = smallBtn("Down");
+      var arrows = el("span", "larrows");
+      var up = smallBtn(String.fromCharCode(0x2191), "bicon");
+      var down = smallBtn(String.fromCharCode(0x2193), "bicon");
+      add(arrows, up, down);
       var sw = el("button", "toggle lswitch");
       sw.type = "button";
       sw.setAttribute("role", "switch");
       var track = el("span", "track");
       track.appendChild(el("span", "knob"));
       sw.appendChild(track);
-      add(li, grip, pick, up, down, sw);
+      add(li, grip, arrows, pick, sw);
 
       function index() {
         return layers().length - 1 - pos;
@@ -866,7 +873,7 @@
           var on = layer.enabled !== false;
           var flagged = layersWithErrors(host.errors()).indexOf(i + 1) >= 0 || lacksValue(layer, spec);
           var chosen = i === selected && !isAdding();
-          setText(title, name);
+          setTextAndTitle(title, name);
           var word = !on ? "Off" : (flagged ? "Needs a fix" : "");
           setText(state, word);
           state.hidden = !word;
@@ -878,20 +885,20 @@
           }) : [];
           drawDots(dots, on ? colorsOf(layer, spec) : []);
           var sName = on && layer.effect === "state" ? str((layer.settings || {}).name).trim() : "";
-          setText(stateName, sName);
+          setTextAndTitle(stateName, sName);
           stateName.hidden = !sName;
           var w = !on || flagged || keys.length > 0 ? "" : (spec && spec.needsKeys ? "No keys yet" : "Everywhere");
-          setText(whereText, w);
+          setTextAndTitle(whereText, w);
           whereText.hidden = !w;
           drawCaps(caps, keys);
+          caps.title = keys.join(", ");
           setPressed(pick, chosen);
           li.classList.toggle("on", chosen);
           li.classList.toggle("off", !on);
           li.classList.toggle("flagged", flagged);
           sw.setAttribute("aria-checked", on ? "true" : "false");
           sw.setAttribute("aria-label", name + " on");
-          up.hidden = !chosen;
-          down.hidden = !chosen;
+          arrows.style.visibility = chosen ? "" : "hidden";
           up.disabled = i >= all.length - 1;
           down.disabled = i <= 0;
           up.setAttribute("aria-label", "Move " + name + " up");

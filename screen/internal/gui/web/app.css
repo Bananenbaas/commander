@@ -2382,11 +2382,15 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .lstrip .label-caps { margin: 0; }
 
 .lbright {
-  flex: 0 1 240px;
+  flex: 1 1 180px;
+  max-width: 240px;
   display: flex;
   align-items: center;
   gap: var(--s3);
 }
+
+.lkeep { display: flex; align-items: center; min-width: 0; }
+.lkeep > .bstep-q { flex: 0 0 auto; cursor: help; }
 
 /* The dock: the card of the parts, and beside it the cards of the part
    that is selected. */
@@ -2764,12 +2768,23 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
   overflow-y: auto;
 }
 
-.llayer { padding-left: var(--s1); }
+.llayer { position: relative; isolation: isolate; padding-left: var(--s1); }
+.llayer > .lpart-name { padding-left: var(--s1); }
+.llayer > .lpart-name::before { content: ""; position: absolute; inset: 0; z-index: -1; }
 
-.llayer > .bsmall {
-  flex: 0 0 auto;
-  padding: 3px 6px;
+.llayer .lpart-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.larrows { display: grid; gap: var(--s1); }
+.larrows > .bsmall.bicon {
+  min-width: 24px;
+  min-height: 20px;
+  padding: 0;
+  font-size: var(--t-note);
+  line-height: 1;
 }
+
+.larrows > .bsmall:focus-visible { outline-offset: -1px; }
+
 .llayer.off .lpart-title { color: var(--text-muted); }
 .llayer.dragging { opacity: 0.5; }
 .llayer.drop { border: 2px dashed var(--accent); background: var(--glow); }

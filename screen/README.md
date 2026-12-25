@@ -252,16 +252,18 @@ Breathing have a speed slider (Breathing from slow, 10 s a breath, to fast,
 1 s). Lighting the simple view cannot show (another order, other effects, an
 effect twice, settings it has no control for, a layer switched off) opens in
 **Advanced**, with the reason. Advanced edits the whole layer stack: add,
-remove, reorder (drag, or Up and Down), switch a layer off and set every
-setting of every effect; its fields come from the lighting engine, so a new
-effect needs no change in the window. Back to the simple view is offered when the
-stack fits it.
+remove, reorder (drag, or the arrows on the selected layer), switch a layer
+off and set every setting of every effect; its fields come from the lighting
+engine, so a new effect needs no change in the window. Back to the simple view
+is offered when the stack fits it.
 
-**When Commander is not running** sets what the keyboard shows then: "A still of
-this lighting" (the lighting frozen as it is, which Commander writes to the
-keyboard's stored lighting when it applies the profile; `[stored_light]` then
-holds at most a brightness) or "One color" (the `[stored_light]` color),
-with a brightness from 0 to 100 %, or "Keep the KB7's brightness".
+Above the picture is a choice between two situations. **Commander running**
+sets the lighting described so far. **Commander closed** sets what the keyboard
+shows while Commander isn't running: "A still of this lighting" (the lighting
+frozen as it is, which Commander writes to the keyboard's stored lighting when
+it applies the profile; `[stored_light]` then holds at most a brightness) or
+"One color" (the `[stored_light]` color), with a brightness from 0 to 100 %, or
+"Use the brightness set on the KB7".
 
 A lighting save is checked and written like a buttons save, and it only
 looks at the lighting: buttons and lighting of one profile are saved

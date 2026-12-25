@@ -162,12 +162,14 @@ Commander allows; the measurements are under "As built".
 
 ### KB7, Lighting, Simple view
 
-- Situation switch: "In use" and "When Commander is not running".
-- Stage: the keyboard, with the strip "Brightness" and "Keep the KB7's
-  brightness". The brightness is the profile's stored level, which is also
+- Situation switch: "Commander running" and "Commander closed" (since
+  2026-12-25; before, "In use" and "When Commander is not running").
+- Stage: the keyboard, with the strip "Brightness" and "Use the brightness
+  set on the KB7" with its "?" (since 2026-12-25; before, "Keep the KB7's
+  brightness"). The brightness is the profile's stored level, which is also
   the level the lighting starts from while Commander runs, so the strip
   shows in both situations.
-- Dock, in use:
+- Dock, Commander running:
   - **Lighting**: the four parts as rows, each with its name, a one-line
     summary (color dots and the effect, the keys, the names of the key
     states) and, for the three extras, its switch. "Remove lighting" at
@@ -180,7 +182,7 @@ Commander allows; the measurements are under "As built".
   light", the right card the selected one (Name, Key, Where it shows,
   Color), with Remove in its head. The list scrolls inside its card from
   about five.
-- Dock, when Commander is not running: one card with "A still of this
+- Dock, Commander closed: one card with "A still of this
   lighting" or "One color", and the color. The cards are as high as
   their content.
 - The hint for picking keys on the picture stands in the tools row while
@@ -214,8 +216,9 @@ The same page: same stage, same three cards in the same places.
 
 - Notice strip: the Logitech service, with both of its sentences and its
   button.
-- Situation switch: "In use" and "While lying still"; beside it, while
-  lying still is chosen, "Dimmed", "Separate lighting", "Off".
+- Situation switch: "Mouse in use" and "Mouse idle" (since 2026-12-25;
+  before, "In use" and "While lying still"); beside it, with "Mouse idle"
+  chosen, "Dimmed", "Separate lighting", "Off".
 - Stage: the mouse with a line from each lamp to a summary (the effect,
   its speed in words, the brightness). A click on a summary or a lamp
   selects that zone.
@@ -255,13 +258,13 @@ Every text that is not in this table stays as it is in the window today.
 
 | Where | Text | New or changed |
 |---|---|---|
-| KB7 Lighting, situation switch | In use | new on the KB7 (the G703 has it) |
+| KB7 Lighting, situation switch | Commander running, Commander closed | since 2026-12-25; before, In use (new on the KB7) and When Commander is not running |
 | KB7 Lighting, first card | Lighting | new heading |
 | KB7 Lighting, summary of Ripple | 1 color / 3 colors | new |
 | KB7 Lighting, summary of Status lights | the names, or "6 status lights" from four | new |
 | KB7 Lighting, summary of a part or layer on all keys | Everywhere | existing word, new place |
-| KB7 Lighting, card when Commander is not running | Shows | new heading |
-| Advanced, beside Layers | Top first | replaces "The top layer covers the ones below it. Drag a layer, or use Up and Down, to change the order.", which becomes its tooltip |
+| KB7 Lighting, card with Commander closed | Shows | new heading |
+| Advanced, beside Layers | Top first | replaces "The top layer covers the ones below it. Drag a layer, or use Up and Down, to change the order.", which becomes its tooltip (since 2026-12-25: "The top layer covers the ones below it. Drag a layer, or select it and use its arrows, to change the order.") |
 | Advanced, layer kind | Highlight keys | replaces "Keys in one color" |
 | Advanced, labels | Color, Colors | replace Color, Colors |
 | Advanced, status light | Key | replaces Toggle |
@@ -367,15 +370,15 @@ changed: the draft, its checks and what is saved are the code they were.
 Which situation, which part and which status light the tab shows is kept in
 the page and is not saved.
 
-- The tools. One row under the tabs: on the left "In use" and "When
-  Commander is not running", on the right "Simple view" and "Advanced" as
+- The tools. One row under the tabs: on the left "Commander running" and
+  "Commander closed", on the right "Simple view" and "Advanced" as
   one switch, in place of the two buttons that stood in different places.
   Between them stand the hint while keys are picked on the picture, and the
   line that a lighting does not fit the simple view.
 - The stage. The present drawing of the keyboard in the middle of a card
-  over the page's width, with "Brightness" and "Keep the KB7's brightness"
-  in a strip along its lower edge, in both situations.
-- The dock, in use. "Lighting" holds the four parts as rows: the name, the
+  over the page's width, with "Brightness" and "Use the brightness set on
+  the KB7" in a strip along its lower edge, in both situations.
+- The dock, Commander running. "Lighting" holds the four parts as rows: the name, the
   summary, and for the three extras a switch, which replaces the tick box.
   The summary is the colors as dots and the effect for Base effect,
   "1 color" or "3 colors" for Ripple, the keys as key caps for Highlight
@@ -388,7 +391,7 @@ the page and is not saved.
   name and its key, and "Add status light" under it. The right card is named
   after the selected state, with "Remove" in its head and Name, Key, Where
   it shows and Color under each other.
-- The dock, when Commander is not running: one card "Shows" with the two
+- The dock, Commander closed: one card "Shows" with the two
   choices and, for One color, the color. It is as high as its content.
 - No lighting set: the dock holds the card with its line and "Set
   lighting". The situation switch stays, the view switch is not shown.
@@ -396,8 +399,8 @@ the page and is not saved.
   Commander and about a save that failed stands above the tools. The lines
   about the preview and about the lighting as a whole stand under the
   stage. The line of a part stands in that part's card; the row of a part
-  with such a line gets a red edge, and a save that fails shows "In use"
-  with the first such part selected.
+  with such a line gets a red edge, and a save that fails shows "Commander
+  running" with the first such part selected.
 - The height. From a window of 1100 by 950 px the tab takes the rest of
   the page's height: the dock fills it, its cards are equally high, and
   what does not fit a card scrolls inside it, the list of status lights
@@ -420,7 +423,7 @@ Where it differs from the text above:
 
 - The heading "Extras" is gone with the section it headed: the three
   extras are rows of the card "Lighting". "Base effect" is the name of a
-  row and "When Commander is not running" a choice of the situation
+  row and "Commander closed" a choice of the situation
   switch, where both were headings.
 - An extra that is switched off cannot be selected: it has nothing to
   show in the other cards. Its row carries the name and the switch;
@@ -490,7 +493,11 @@ kept in the page and is not saved.
   as key caps, "Everywhere", or "No keys yet" for a kind that lights only
   keys. A layer that is switched off says "Off", one that misses a value or
   has a line from Commander says "Needs a fix" in red, with a red edge.
-  "Up" and "Down" show on the selected row only. Dragging a row still
+  Two small arrows, one above the other, stand between the grip and the
+  name on the selected row only; the other rows keep their room free, so
+  nothing moves. A click in that empty room selects the layer, as a click on
+  its name does. A name that does not fit is cut with "…" and shown in full
+  on hover. Dragging a row still
   reorders. "Top first" stands beside the heading, with the old sentence
   as its tooltip. "Add layer" and "Remove lighting" are at the foot; the
   list scrolls inside the card from about five layers.
@@ -548,8 +555,9 @@ Where it differs from the text above:
   name in the window, where the simple view has them.
 - "Remove lighting" is new in Advanced, as the design says; before, the
   lighting went only with its last layer, which still works.
-- "Up" and "Down" keep their words where the drawing had arrows; arrows
-  would be a text that is not in "Texts".
+- "Up" and "Down" kept their words where the drawing had arrows, until
+  2026-12-25: beside the switch they left the name so little room that a
+  narrow list broke it into letters.
 
 Measured, on renderings without a window (a headless browser, the page's
 own content security policy in force, a stand-in for Commander) of 23
@@ -605,8 +613,8 @@ and is not saved. The only new text is "Idle times".
   readers. A click on a part or its summary selects it.
 - Lighting. A notice strip for the Logitech service on top, its two
   sentences beside its button (or the line that it is switched off). The
-  tools: "In use" and "While lying still", and beside them while lying
-  still is chosen "Dimmed", "Separate lighting", "Off". The stage shows
+  tools: "Mouse in use" and "Mouse idle", and beside them, with "Mouse idle"
+  chosen, "Dimmed", "Separate lighting", "Off". The stage shows
   the lamps of the chosen situation, each with its summary (effect, speed
   in words, brightness, joined by " · "; "Same as the logo" for a scroll
   wheel that follows it). The dock: Effect with the effects as tiles in
@@ -630,7 +638,7 @@ Where it differs from the text above:
   brightness and selects nothing; the dock holds a card "Dimmed" (the
   choice's own label) with its Brightness, and Idle times. Under Off the
   lamps are drawn open and the dock holds only Idle times. A lighting of
-  its own selects a zone as In use does.
+  its own selects a zone as Mouse in use does.
 - When the effect has no card of its own (Off, set in other software, or
   "Same as the logo") the Effect card takes the room of two.
 - The Buttons tab has no tools above the stage; the mouse stands higher
@@ -1164,9 +1172,6 @@ again at the next release, also of the same width.
   path of about 130 characters.
 - From step 6: the page was rendered, not yet used in a test build.
 
-- From step 3: on the selected row "Up" and "Down" leave the summary less
-  room, and at 1150 px it is cut ("Everyw..."); the other rows show it
-  whole and the cards beside it show it in full.
 - From step 3: a choice (Mode, Start, Direction) has no way back to "left
   out" once it is written; picking the default's value has the same
   effect but is written to the file. Before, "Use default" removed it.
@@ -1187,7 +1192,7 @@ again at the next release, also of the same width.
   usual size because of its height; a drawing that is less high would
   leave the keyboard larger. The drawings used an invented keyboard.
 - From step 2: whether the stage draws what the keyboard shows without
-  Commander while "When Commander is not running" is chosen. That needs
+  Commander while "Commander closed" is chosen. That needs
   the still from Commander, a call the window does not have.
 - From step 2: the card of Ripple and of Highlight keys is mostly empty.
   A second card needs a heading, a text that is not in "Texts".

@@ -366,8 +366,8 @@ Added on the evening of 2026-12-02, approved with the texts below.
 
 | Place | Text |
 |---|---|
-| Heading, first part | In use |
-| Heading, second part | While lying still |
+| Heading, first part | Mouse in use (since 2026-12-25; before, In use) |
+| Heading, second part | Mouse idle (since 2026-12-25; before, While lying still) |
 | Explanation, second part (replaced on 2026-12-04, see Idle times) | After about a minute without moving, the G703 switches to this lighting. When you move it, the lighting in use comes back. |
 | Choices, second part | Dimmed / Separate lighting / Off |
 | With Dimmed | Brightness / 50 % |
@@ -743,13 +743,18 @@ On our mouse on 2026-12-04:
 | First choice | Dim the lighting after |
 | Second choice | Switch the lighting off after another |
 | Values for both | 1 minute, 2 minutes, 5 minutes, 10 minutes |
-| Explanation under While lying still (replaces its second part) | When the G703 lies still, it switches to this lighting. When you move it, the lighting in use comes back. The G703 keeps the times itself, so they also work without Commander. |
+| Explanation (replaces the one of the second part) | When the G703 is idle, it switches to the lighting under Mouse idle. When you move it, the lighting under Mouse in use comes back. The G703 keeps the times itself, so they also work without Commander. (Since 2026-12-25; before, "When the G703 lies still, it switches to this lighting. When you move it, the lighting in use comes back.") |
 
-The two choices have no heading of their own: they stand under "While
-lying still", between its explanation and the choice of lighting. A first
-build gave them the heading "When the mouse lies still" at the end of the
-tab; seen in the window that read as a second subject, and the old
-explanation named a minute that is now a setting.
+Since 2026-12-07 the two choices stand in a card of their own, "Idle
+times", with the explanation under them. The card shows with "Mouse in use"
+and with "Mouse idle" (`window-redesign.md`, "Step 4, G703 Lighting and
+Buttons").
+
+Before that they had no heading of their own: they stood under "While lying
+still", as "Mouse idle" was called then, between its explanation and the
+choice of lighting. A first build gave them the heading "When the mouse lies
+still" at the end of the tab; seen in the window that read as a second
+subject, and the old explanation named a minute that is now a setting.
 
 A time outside the four reads in whole minutes when it is that ("4
 minutes"), else in seconds ("90 seconds").
