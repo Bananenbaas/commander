@@ -73,27 +73,37 @@
     var problem = el("p", "note error");
     problem.hidden = true;
     var body = el("div", "mixer-body");
+    var rows = [];
     add(node, lead, problem, body);
 
-    function row(label, sub, v) {
+    function row(label) {
       var r = el("div", "mrow");
       var name = el("span", "mname", label);
+      var bar = el("div", "mbar");
+      var fill = el("span", "mfill");
+      var now = el("span", "mlevel");
+      var state = el("span", "mstate");
       name.title = label;
-      r.appendChild(name);
-      var n = level(v.level);
-      var bar = el("div", "mbar" + (v.muted ? " muted" : ""));
       bar.setAttribute("role", "meter");
       bar.setAttribute("aria-label", label);
       bar.setAttribute("aria-valuemin", "0");
       bar.setAttribute("aria-valuemax", "100");
-      bar.setAttribute("aria-valuenow", String(n));
-      bar.setAttribute("aria-valuetext", n + "%" + (v.muted ? ", muted" : ""));
-      var fill = el("span", "mfill");
-      fill.style.width = n + "%";
       bar.appendChild(fill);
-      r.appendChild(bar);
-      r.appendChild(el("span", "mlevel", n + "%"));
-      r.appendChild(el("span", "mstate", v.muted ? "muted" : sub));
+      add(r, name, bar, now, state);
+      rows.push(function (v, sub) {
+        var n = level(v.level);
+        var text = n + "%" + (v.muted ? ", muted" : "");
+        if (bar.getAttribute("aria-valuetext") !== text) {
+          bar.classList.toggle("muted", !!v.muted);
+          bar.setAttribute("aria-valuenow", String(n));
+          bar.setAttribute("aria-valuetext", text);
+          fill.style.width = n + "%";
+          now.textContent = n + "%";
+        }
+        if (state.textContent !== (v.muted ? "muted" : sub)) {
+          state.textContent = v.muted ? "muted" : sub;
+        }
+      });
       return r;
     }
 
@@ -101,7 +111,21 @@
       setText(lead, names.possessiveAtStart("kb7") + " mixer page stays in sync with Windows while Commander is running. This applies to all game profiles.");
       setText(problem, m.error);
       var a = m.answer;
+      var sys = a && a.system && typeof a.system === "object" ? a.system : {};
+      var progs = orderPrograms(a && a.programs);
+      var shape = JSON.stringify([!a, !a && !m.error, !!a && !!a.available, sys.name, progs.map(function (p) { return p.name; })]);
+      if (shape !== m.shape) {
+        m.shape = shape;
+        fill(a, sys, progs);
+      }
+      rows.forEach(function (set, i) {
+        set(i ? progs[i - 1] : sys, i && progs[i - 1].active ? "playing" : "");
+      });
+    }
+
+    function fill(a, sys, progs) {
       var kids = [];
+      rows = [];
       if (!a) {
         if (!m.error) {
           kids.push(el("p", "note", "Reading the volumes"));
@@ -109,19 +133,17 @@
       } else if (!a.available) {
         kids.push(el("p", "note", "The volume mixer isn't available right now."));
       } else {
-        var sys = a.system && typeof a.system === "object" ? a.system : {};
         var sysSec = el("div", "msec");
         sysSec.appendChild(el("h2", "label-caps", "System volume"));
-        sysSec.appendChild(row(str(sys.name) || "Speakers", "", sys));
+        sysSec.appendChild(row(str(sys.name) || "Speakers"));
         kids.push(sysSec);
         var progSec = el("div", "msec");
         progSec.appendChild(el("h2", "label-caps", "Programs"));
-        var progs = orderPrograms(a.programs);
         if (progs.length === 0) {
           progSec.appendChild(el("p", "note", "No programs are using sound right now."));
         }
         progs.forEach(function (p) {
-          progSec.appendChild(row(str(p.name) || "Program", p.active ? "playing" : "", p));
+          progSec.appendChild(row(str(p.name) || "Program"));
         });
         kids.push(progSec);
       }

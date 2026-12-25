@@ -1739,6 +1739,9 @@
     }
 
     function selectTab(id) {
+      if (id !== pg.tab) {
+        stopRecording();
+      }
       pg.tab = id;
       draw();
     }

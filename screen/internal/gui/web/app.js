@@ -131,13 +131,13 @@
           render();
           refreshEditors();
           // The mouse page reads the mouse again when Commander has just
-          // found it, or says something else about its firmware.
-          var mouse = device("g703");
+          // found or lost it, or says something else about its firmware.
+          var mouseIs = !!(device("g703") && device("g703").connected);
           var refusedNow = refusedLines("g703").join(" ") !== refusedWas;
           if (mousePg && refusedNow) {
             mousePg.draw();
           }
-          if (mousePg && app.page === "g703" && (refusedNow || !mouseWas && mouse && mouse.connected)) {
+          if (mousePg && app.page === "g703" && (refusedNow || mouseWas !== mouseIs)) {
             mousePg.refresh();
           }
           refreshDefaults();
@@ -2695,7 +2695,7 @@
     if (app.savingAll || list.length === 0) {
       return;
     }
-    var go = null;
+    var go = app.leaving;
     var failed = null;
     var quiet = function () {};
     // Only what the KB7 tabs save goes on the keyboard.
@@ -2734,7 +2734,7 @@
     }).then(function () {
       app.savingAll = false;
       app.leaving = null;
-      go = closing.end() ? closeWindow : app.afterSave;
+      go = closing.end() ? closeWindow : go && app.afterSave;
       if (!failed && forKeyboard && keyboard().rest) {
         app.savedAtRest = true;
       }

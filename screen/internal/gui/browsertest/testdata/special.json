@@ -585,7 +585,8 @@
   ],
   "renamed with Enter": [
     "page: g703 g703:buttons",
-    "status: dot ok, Running · Space Trader"
+    "status: dot ok, Running · Space Trader",
+    "focus: rename:g703"
   ],
   "save failed, firmware": [
     "page: kb7 buttons",

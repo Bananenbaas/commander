@@ -6,6 +6,7 @@
   var made = 0;
   var tip = null;
   var tipOf = null;
+  var dismissed = null;
   var gone = new MutationObserver(function () {
     if (tipOf && !tipOf.isConnected) {
       close();
@@ -17,6 +18,7 @@
       return false;
     }
     window.removeEventListener("scroll", follow, true);
+    window.removeEventListener("resize", follow);
     document.removeEventListener("keydown", escape, true);
     gone.disconnect();
     tip.remove();
@@ -31,6 +33,7 @@
   }
 
   function put() {
+    tip.style.left = tip.style.top = "0";
     var from = tipOf.getBoundingClientRect();
     var is = tip.getBoundingClientRect();
     var above = from.top - is.height - GAP;
@@ -47,8 +50,20 @@
     }
   }
 
+  function keyOf(b) {
+    return b.getAttribute("data-key");
+  }
+
+  function focused(b, words) {
+    if (!dismissed || keyOf(b) !== dismissed) {
+      open(b, words);
+    }
+  }
+
   function escape(e) {
+    var at = tipOf;
     if (e.key === "Escape" && close()) {
+      dismissed = document.activeElement === at ? keyOf(at) : null;
       e.preventDefault();
       e.stopPropagation();
     }
@@ -66,6 +81,7 @@
     (dialog || document.body).appendChild(tip);
     put();
     window.addEventListener("scroll", follow, true);
+    window.addEventListener("resize", follow);
     gone.observe(document.body, { childList: true, subtree: true });
     if (!dialog) {
       document.addEventListener("keydown", escape, true);
@@ -79,7 +95,7 @@
     });
     b.addEventListener("focus", function () {
       if (b.matches(":focus-visible")) {
-        open(b, name);
+        focused(b, name);
       }
     });
     ["mouseleave", "blur"].forEach(function (type) {
@@ -113,10 +129,13 @@
       }
     }
 
-    ["mouseenter", "focus"].concat(o.onClick ? [] : "click").forEach(function (type) {
+    ["mouseenter"].concat(o.onClick ? [] : "click").forEach(function (type) {
       b.addEventListener(type, function () {
         open(b, words.textContent);
       });
+    });
+    b.addEventListener("focus", function () {
+      focused(b, words.textContent);
     });
     if (o.onClick) {
       b.addEventListener("click", o.onClick);
@@ -130,6 +149,12 @@
     node.appendChild(words);
     return { node: node, id: words.id, say: say };
   }
+
+  document.addEventListener("focusin", function (e) {
+    if (dismissed && keyOf(e.target) !== dismissed) {
+      dismissed = null;
+    }
+  });
 
   window.CommanderTips = { help: help, named: named, close: close };
 })();
