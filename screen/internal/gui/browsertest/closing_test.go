@@ -78,3 +78,42 @@ func TestClosingTheWindowIsAnswered(t *testing.T) {
 	p.closeWindow()
 	same(t, "what the window is told during the save", p.asked("__unsaved"), []string{"__unsaved true"})
 }
+
+func TestFocusAfterTheSaveBar(t *testing.T) {
+	leave := clicking(keyed("nav:updates"))
+	each(t, map[string]struct {
+		before      func(*page)
+		press, want string
+	}{
+		"Save":                               {nil, saveButton, "gp-short"},
+		"Discard":                            {nil, saveDiscard, "gp-short"},
+		"Save before another page":           {leave, saveButton, "nav:updates"},
+		"Discard before another page":        {leave, saveDiscard, "nav:updates"},
+		"Keep editing":                       {leave, saveKeep, "nav:updates"},
+		"Keep editing instead of closing it": {(*page).closeWindow, saveKeep, "gp-short"},
+	}, func(t *testing.T, c struct {
+		before      func(*page)
+		press, want string
+	}) {
+		p := open(t, screen{})
+		p.editShortName("ST")
+		if c.before != nil {
+			c.before(p)
+		}
+		p.setFocus(c.press)
+		p.press("Enter", 0)
+		p.forward(time.Second)
+		p.focus("after Enter", c.want)
+	})
+}
+
+func TestFocusAfterTheFieldBeforeTheSaveBarIsGone(t *testing.T) {
+	p := open(t, screen{})
+	clicking(aButton)(p)
+	p.editTitle("X")
+	p.js(`document.activeElement.blur()`, nil)
+	p.setFocus(saveButton)
+	p.press("Enter", 0)
+	p.forward(time.Second)
+	p.focus("after Enter", "tab:buttons")
+}

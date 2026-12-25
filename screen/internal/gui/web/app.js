@@ -1402,6 +1402,10 @@
     var key = work.backKey;
     work.back = null;
     work.backKey = "";
+    focusBack(to, key);
+  }
+
+  function focusBack(to, key) {
     if (!focusable(to) && key) {
       to = document.querySelector('[data-key="' + key.replace(/["\\]/g, "") + '"]');
     }
@@ -2589,6 +2593,14 @@
   });
   saveBar.appendChild(saveBarText);
   saveBar.appendChild(saveBarActs);
+  var barFrom = null;
+  var barFromKey = "";
+  saveBar.addEventListener("focusin", function (e) {
+    if (e.relatedTarget && !e.relatedTarget.closest("dialog, .savebar")) {
+      barFrom = e.relatedTarget;
+      barFromKey = str(barFrom.getAttribute("data-key"));
+    }
+  });
 
   // The line after a save made while Commander is not using the KB7: the
   // files are written, the keyboard is left alone.
@@ -4917,6 +4929,9 @@
       if (again) {
         again.focus({ preventScroll: true });
       }
+    }
+    if (saveBar.contains(focused) && !focusable(focused)) {
+      focusBack(barFrom, barFromKey);
     }
   }
 

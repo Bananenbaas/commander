@@ -290,13 +290,15 @@
   ],
   "another row clicked while it saves": [
     "page: game:profiles/space-trader.toml",
-    "status: dot ok, Running · Space Trader"
+    "status: dot ok, Running · Space Trader",
+    "focus: nav:updates"
   ],
   "changes not sent yet": [
     "page: game:profiles/space-trader.toml",
     "status: dot ok, Running · Space Trader",
     "error: Could not send the changes to your devices yet. Commander tries again within a minute.",
-    "saved: Could not send the changes to your devices yet. Commander tries again within a minute."
+    "saved: Could not send the changes to your devices yet. Commander tries again within a minute.",
+    "focus: gp-short"
   ],
   "configuration folder not changed": [
     "page: settings Settings:files",
