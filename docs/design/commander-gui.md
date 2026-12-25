@@ -280,7 +280,8 @@ Switching rules (settled in the implementation, approved with this document):
 
 Shows what the keyboard's mixer page follows: the system volume and the
 programs with sound, with their levels, live. Nothing to set today; the tab
-says that the keyboard follows Windows by itself while Commander runs.
+says that the keyboard follows Windows by itself while Commander runs, and
+that this applies to all game profiles.
 
 ### KB7, Profile tab
 

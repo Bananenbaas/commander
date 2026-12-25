@@ -62,6 +62,7 @@ var comparedTests = []func(*testing.T){
 	TestEditDuringASaveOfAScreen, TestEditDuringTheSaveBeforeLeaving, TestOlderReadAnswersLast, TestOlderReadAnswersDuringTheNextEdit, TestMovedToAProfileThatDoesNotLoad,
 
 	TestDuplicateStandsOnEveryGameProfile, TestDuplicate, TestDuplicateWithUnsavedChanges, TestDuplicateTwice, TestDuplicateFails, TestElsewhereWhileItDuplicates, TestNewKB7ProfileStaysOnTheTab,
+	TestProfileRowOnEveryTab, TestProfileChosenOnAnotherTab, TestSettingsForAllGameProfilesSaySo,
 
 	TestAnsweredAfterAnotherProfileIsShown, TestStateWhileAButtonIsSent, TestKeysInAQuestionWhileRecording, TestWorkDialogWhileRecording, TestFailuresAreSaid,
 	TestEndOfASaveThatFailsIsOver, TestEndOfASaveThatFailsIsSaidForAMinute, TestNothingToSendAtTheEndOfASave, TestSaveWhoseStartFails,

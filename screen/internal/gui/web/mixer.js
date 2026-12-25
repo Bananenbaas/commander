@@ -98,7 +98,7 @@
     }
 
     function draw() {
-      setText(lead, names.possessiveAtStart("kb7") + " mixer page follows Windows by itself while Commander runs.");
+      setText(lead, names.possessiveAtStart("kb7") + " mixer page follows Windows by itself while Commander runs. This applies to all game profiles.");
       setText(problem, m.error);
       var a = m.answer;
       var kids = [];

@@ -522,6 +522,15 @@ Screen (KB7, DisplayPad), Advanced. The Advanced tab is always last and holds
 what users rarely need. This is the standard for every device, also for one
 added later:
 
+- A device with settings per game profile has the row of game profiles above
+  its tabs, on every tab, with a dot at the active one. The KB7 also has **+**
+  and the count of its places. The G703 and the motherboard have no settings per
+  game profile, so they have no row.
+- On a page with that row, a setting that is the same in every game profile says
+  so at the end of its explanation: "This applies to all game profiles." The
+  Advanced tab doesn't say it: its cards are about the whole device or a Windows
+  service, and restoring the default settings changes no game profile in
+  Commander.
 - Its cards come in this order: Defaults, Factory reset, then the card of the
   vendor's Windows service. A device has only the cards it needs. A device
   without any has no Advanced tab.

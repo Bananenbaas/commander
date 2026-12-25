@@ -15,7 +15,7 @@ var padTexts = []string{
 	`"Brightness"`,
 	`"The brightness of the 12 screens. This applies to all game profiles."`,
 	`"Lock screen picture"`,
-	`"Shown over all 12 screens while Windows is locked. Without a picture they are black."`,
+	`"Shown over all 12 screens while Windows is locked. Without a picture they are black. This applies to all game profiles."`,
 	`"Choose picture"`,
 	`"Remove picture"`,
 	`"No picture chosen yet."`,
@@ -236,8 +236,8 @@ func TestDisplayPadSaysOnlyApprovedTexts(t *testing.T) {
 		"Buttons", "Screen", "Choosing", "Picture: ", "Could not use this file", "Could not save",
 		"Could not save: ", "Commander did not say why",
 		"Desktop", "Game profile", "Game profiles", " %", " now",
-			// What joins the banner's two sentences.
-			" ",
+		// What joins the banner's two sentences.
+		" ",
 		// Not shown: how the page tells an error line by its start, and
 		// the keys the lock picture's preview answers.
 		"Could not",

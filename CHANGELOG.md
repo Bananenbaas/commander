@@ -53,6 +53,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   longer break into letters when the list is narrow.
 - KB7: the choice at the top of Lighting now reads "Commander running" and
   "Commander closed" instead of "In use" and "When Commander is not running".
+- DisplayPad: the game profiles now stand above the tabs and stay there on every
+  tab, with a dot at the active one, as on the KB7's page.
+- KB7 and DisplayPad: the Mixer tab and the lock screen picture now say that they
+  apply to all game profiles.
 - KB7: the Profile tab is gone. Duplicate and Delete are on the game profile's
   own page. After you add a profile with +, the tab you were on stays open.
 - G703: the choice at the top of Lighting now reads "Mouse in use" and "Mouse
