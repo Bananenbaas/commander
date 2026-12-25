@@ -203,7 +203,7 @@ func TestDisplayPadSaysOnlyApprovedTexts(t *testing.T) {
 	for _, s := range []string{
 		"Buttons", "Screen", "Choosing", "Picture: ", "Could not use this file", "Could not save",
 		"Could not save: ", "The reason is unknown",
-		"Desktop", "Game profile", "Game profiles", " %",
+		"Desktop", "Game profile", "Game profiles",
 		// What joins the banner's two sentences.
 		" ",
 		// Not shown: how the page tells an error line by its start, and

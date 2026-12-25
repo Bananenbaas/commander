@@ -91,6 +91,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   "Commander closed" instead of "In use" and "When Commander is not running".
 - DisplayPad: the game profiles are now above the tabs and stay there on every
   tab, with a dot on the active one, as on the KB7's page.
+- The bar for unsaved changes now names the tab for every device, such as "Buttons",
+  and the game profile by its own name.
+- DisplayPad: on the Screen tab, Zoom of the lock screen picture now shows its
+  percentage, and Reset picture only shows when there's something to reset.
 - Every device's page now says in the same way that the device isn't connected or
   that another program controls it: in a card under the tabs, with the sign that the
   sidebar shows. The KB7's page didn't say before that the KB7 isn't connected.

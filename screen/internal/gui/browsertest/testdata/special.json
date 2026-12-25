@@ -374,7 +374,7 @@
   "game profile changed outside Commander": [
     "page: game:profiles/space-trader.toml",
     "status: dot ok, Running · Space Trader",
-    "save bar: You have unsaved changes in Game profile. / Save / Discard",
+    "save bar: You have unsaved changes in Space Trader. / Save / Discard",
     "focus: save:all",
     "also: This game profile was changed outside Commander since you opened it. Select Save to keep your version, or Discard to load the outside changes."
   ],
@@ -389,7 +389,7 @@
     "page: game:profiles/space-trader.toml",
     "status: dot ok, Running · Space Trader",
     "error: Could not save. The drive is full.",
-    "save bar: You have unsaved changes in Game profile. / Save / Discard",
+    "save bar: You have unsaved changes in Space Trader. / Save / Discard",
     "focus: save:all"
   ],
   "game profile without devices": [
@@ -663,13 +663,13 @@
   "unsaved changes": [
     "page: game:profiles/space-trader.toml",
     "status: dot ok, Running · Space Trader",
-    "save bar: You have unsaved changes in Game profile. / Save / Discard",
+    "save bar: You have unsaved changes in Space Trader. / Save / Discard",
     "focus: gp-short"
   ],
   "unsaved changes, leaving": [
     "page: game:profiles/space-trader.toml",
     "status: dot ok, Running · Space Trader",
-    "save bar: You have unsaved changes in Game profile. Save or discard them to continue. / Save / Discard / Keep editing",
+    "save bar: You have unsaved changes in Space Trader. Save or discard them to continue. / Save / Discard / Keep editing",
     "focus: save:all"
   ],
   "up to date": [
@@ -716,7 +716,7 @@
     "page: g703 g703:pointer",
     "status: dot ok, Running · Space Trader",
     "dialog: Working on the G703 / One moment / Keep the mouse turned on. This closes when it's done.",
-    "save bar: You have unsaved changes in G703. / Saving / Discard",
+    "save bar: You have unsaved changes in Sensitivity. / Saving / Discard",
     "focus: work"
   ],
   "work dialog, counting": [

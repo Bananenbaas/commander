@@ -12,9 +12,9 @@ import (
 const (
 	saveDiscard = `[data-key="save:discard"]`
 	saveKeep    = `[data-key="save:keep"]`
-	unsavedGame = "You have unsaved changes in Game profile. / Save / Discard"
-	leavingGame = "You have unsaved changes in Game profile. Save or discard them to continue. / Save / Discard / Keep editing"
-	savingGame  = "You have unsaved changes in Game profile. / Saving / Discard"
+	unsavedGame = "You have unsaved changes in Space Trader. / Save / Discard"
+	leavingGame = "You have unsaved changes in Space Trader. Save or discard them to continue. / Save / Discard / Keep editing"
+	savingGame  = "You have unsaved changes in Space Trader. / Saving / Discard"
 	brightness  = `input[aria-label="Brightness"]`
 )
 
@@ -214,7 +214,7 @@ func TestAnotherRowWhileItSaves(t *testing.T) {
 	p.forward(time.Second)
 	got := p.seen()
 	same(t, "the page during the save", got.Page, aGame)
-	same(t, "the bar after the click", got.Bar, "You have unsaved changes in Game profile. Save or discard them to continue. / Saving / Discard / Keep editing")
+	same(t, "the bar after the click", got.Bar, "You have unsaved changes in Space Trader. Save or discard them to continue. / Saving / Discard / Keep editing")
 	p.release("saveGameProfile", 1)
 	p.forward(time.Second)
 	same(t, "the page after the save", p.seen().Page, aGame)
@@ -315,7 +315,7 @@ func TestDeviceWithChangesGoesAway(t *testing.T) {
 	p.setFocus("#dp-bright")
 	p.press("Home", 0)
 	p.forward(time.Second)
-	p.bar("after the change", "You have unsaved changes in DisplayPad. / Save / Discard")
+	p.bar("after the change", "You have unsaved changes in Screen. / Save / Discard")
 	p.become("without pad")
 	p.forward(time.Second)
 	got := p.seen()

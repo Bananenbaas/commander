@@ -52,7 +52,7 @@ func TestBrightnessCheckboxKeepsWhatItDoes(t *testing.T) {
 	p.click(".lstrip .bstep-q")
 	p.forward(time.Second)
 	same(t, "checked after a click on the mark", p.isChecked(brightnessBox), false)
-	same(t, "the brightness while unchecked", p.say(".lbright"), "60 %")
+	same(t, "the brightness while unchecked", p.say(".lbright"), "60%")
 	p.click(brightnessBox)
 	p.forward(time.Second)
 	same(t, "the brightness while checked", p.say(".lbright"), "")

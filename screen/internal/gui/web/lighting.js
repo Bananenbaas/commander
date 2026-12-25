@@ -2102,7 +2102,7 @@
       brightRow.hidden = keep;
       if (!keep) {
         setValue(brightIn, String(st.brightness));
-        setText(brightVal, st.brightness + " %");
+        setText(brightVal, st.brightness + "%");
       }
       showErr(storedErr, errorsFor("stored"));
     }

@@ -9,7 +9,7 @@ import (
 )
 
 func init() {
-	comparedTests = append(comparedTests, TestLockPicture, TestDragTheLockPicture, TestLockPictureThatIsRefused)
+	comparedTests = append(comparedTests, TestLockPicture, TestDragTheLockPicture, TestLockPictureThatIsRefused, TestPercentagesHaveOneForm)
 }
 
 const (
@@ -40,9 +40,26 @@ func (p *page) savesTheLockPicture(want string) {
 	p.bar("after the save", "")
 }
 
+func TestPercentagesHaveOneForm(t *testing.T) {
+	p := open(t, screen{})
+	for _, at := range window {
+		for _, tab := range append([]string{""}, at.tabs...) {
+			p.visitTab(at.page, tab)
+			var odd []string
+			p.js(`Array.from(document.querySelectorAll("#main *")).filter(function (n) { return !n.children.length && testPage.shows(n) && (/\d\s%/.test(n.textContent) || /\d\s%/.test(n.getAttribute("aria-valuetext") || "")); }).map(function (n) { return n.textContent; })`, &odd)
+			same(t, "the percentages with a space on "+at.page+" "+tab, odd, []string{})
+		}
+	}
+}
+
 func TestLockPicture(t *testing.T) {
-	const crop = "Drag the picture to choose what shows. / Zoom / Fit / Fill / Reset picture"
+	const crop = "Drag the picture to choose what shows. / Zoom / 100% / Fit / Fill"
 	p := onTheScreenTab(t, "")
+	zoomed := func(when, says string, canReset bool) {
+		t.Helper()
+		same(t, "the zoom "+when, p.say(".bcropbox .lrange-val"), says)
+		same(t, "Reset picture shows "+when, p.visible(lockButton("reset")), canReset)
+	}
 	same(t, "the preview without a picture", p.visible(lockShown), false)
 	p.next("__pickPicture", object{"change": object{"path": `C:\Example\night.png`}})
 	p.fromNow()
@@ -51,19 +68,25 @@ func TestLockPicture(t *testing.T) {
 	same(t, "the card", strings.HasSuffix(p.say(lockCard), "Picture: example / Choose picture / Remove picture / "+crop), true)
 	same(t, "the preview", p.visible(lockShown+" img"), true)
 	p.bar("with a picture", padWaits)
+	zoomed("at first", "100%", false)
 	clicking(lockButton("fill"))(p)
 	same(t, "the slider after Fill", p.value(lockZoom), "579")
+	zoomed("after Fill", "333%", true)
 	p.setFocus(lockShown)
 	p.press("ArrowDown", withShift)
 	p.forward(time.Second)
 	p.savesTheLockPicture(`"lockPicture":"media/pictures/example.png","lockZoom":3.334,"lockX":0.5,"lockY":0.488`)
 	clicking(lockButton("fit"))(p)
 	same(t, "the slider after Fit", p.value(lockZoom), "0")
+	zoomed("after Fit, moved", "100%", true)
 	p.setFocus(lockZoom)
 	p.press("End", 0)
 	p.forward(time.Second)
+	zoomed("at the end of the slider", "800%", true)
 	p.savesTheLockPicture(`"lockZoom":8,"lockX":0.5,"lockY":0.488`)
 	clicking(lockButton("reset"))(p)
+	zoomed("after Reset picture", "100%", false)
+	p.focus("after Reset picture", "displaypad:zoom")
 	p.savesTheLockPicture(`"lockZoom":null,"lockX":null,"lockY":null`)
 	clicking(lockButton("remove"))(p)
 	same(t, "the preview after Remove picture", p.visible(lockShown), false)

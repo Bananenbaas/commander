@@ -2480,14 +2480,14 @@
       out.push({ ed: screenEd, tab: "screen", panel: screenPanel, label: "Screen" });
     }
     if (game) {
-      out.push({ ed: game, tab: "", panel: null, label: "Game profile" });
+      out.push({ ed: game, tab: "", panel: null, label: game.name() });
     }
     if (mousePg) {
-      out.push({ ed: mousePg, tab: "", panel: null, label: deviceName("g703") });
+      out.push({ ed: mousePg, tab: "", panel: null, page: mousePg.id, label: deviceName(mousePg.id) });
     }
     Object.keys(modulePgs).forEach(function (id) {
       var m = moduleOf(id);
-      out.push({ ed: modulePgs[id], tab: "", panel: null, label: m ? str(m.name) : id });
+      out.push({ ed: modulePgs[id], tab: "", panel: null, page: id, label: m ? str(m.name) : id });
     });
     return out;
   }
@@ -2557,12 +2557,13 @@
     tellWindow("__close");
   }
 
-  // unsavedText names the editors with changes, so Discard says what it
-  // drops.
+  // unsavedText names what has changes as the screen shows it, so Discard
+  // says what it drops: the tabs of the page shown, else the page.
   function unsavedText() {
-    var names = dirtyEditors().map(function (e) {
-      return e.label;
-    }).filter(function (name, i, all) {
+    var names = dirtyEditors().reduce(function (all, e) {
+      var tabs = e.ed.changedTabs && e.page === app.page ? e.ed.changedTabs() : [];
+      return all.concat(tabs.length ? tabs : e.label);
+    }, []).filter(function (name, i, all) {
       return all.indexOf(name) === i;
     });
     if (names.length === 0) {

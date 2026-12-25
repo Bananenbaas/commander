@@ -9,7 +9,7 @@ import (
 
 var boardTexts = []string{
 	"Lighting", "Effect", "One color", "Color cycle", "Breathing", "Off", "Not set by Commander",
-	"Color", "Speed", "Slow", "Fast", "Brightness", " %",
+	"Color", "Speed", "Slow", "Fast", "Brightness",
 	"RGB Fusion is controlling ", "Close RGB Fusion to use ", " in Commander.",
 	"Saved to ", "Could not save", "The reason is unknown",
 }

@@ -25,7 +25,7 @@ const (
 	deleteButton = `[data-key="button:delete"]`
 	dragHint     = "Drag a button to another spot, or onto a game profile to move it there. Hold Ctrl to copy."
 	kb7Waits     = "You have unsaved changes in Buttons. / Save / Discard"
-	padWaits     = "You have unsaved changes in DisplayPad. / Save / Discard"
+	padWaits     = "You have unsaved changes in Buttons. / Save / Discard"
 	firstPage    = "Lights Horn Map Radio Camera Reset Chat - - - - -"
 	otherButtons = "1:2 Map, 1:3 Radio, 1:4 Camera, 1:5 Reset, 1:6 Chat, 2:0 Notes, 2:1 Record"
 	outsideLine  = "This profile was changed outside Commander since you opened it. Select Save to keep your version, or Discard to load the outside changes."

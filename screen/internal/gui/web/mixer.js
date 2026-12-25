@@ -87,12 +87,12 @@
       bar.setAttribute("aria-valuemin", "0");
       bar.setAttribute("aria-valuemax", "100");
       bar.setAttribute("aria-valuenow", String(n));
-      bar.setAttribute("aria-valuetext", n + " %" + (v.muted ? ", muted" : ""));
+      bar.setAttribute("aria-valuetext", n + "%" + (v.muted ? ", muted" : ""));
       var fill = el("span", "mfill");
       fill.style.width = n + "%";
       bar.appendChild(fill);
       r.appendChild(bar);
-      r.appendChild(el("span", "mlevel", n + " %"));
+      r.appendChild(el("span", "mlevel", n + "%"));
       r.appendChild(el("span", "mstate", v.muted ? "muted" : sub));
       return r;
     }

@@ -21,7 +21,7 @@ func TestStateDuringADragOfASlider(t *testing.T) {
 	got := p.seen()
 	same(t, "the status after the drag", got.Status, "KB7 not connected")
 	same(t, "the KB7's mark after the drag", got.Marks["kb7"], "off: KB7 not connected")
-	same(t, "the bar after the drag", got.Bar, "You have unsaved changes in X570 AORUS MASTER. / Save / Discard")
+	same(t, "the bar after the drag", got.Bar, "You have unsaved changes in Lighting. / Save / Discard")
 	if v := p.value(`[data-key="motherboard:brightness"]`); v == "80" {
 		t.Error("the slider did not move")
 	}

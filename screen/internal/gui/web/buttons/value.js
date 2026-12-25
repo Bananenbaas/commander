@@ -297,7 +297,7 @@
     var hint = el("p", "note");
     var pair = el("div", "bwords-pair", [F.row(words.name, name).node, F.row(words.after, after).node]);
     var one = F.row(words.whole, whole).node;
-    var full = el("p", "note");
+    var full = el("p", "note error");
     var node = el("div", "bwords", [pair, one, full]);
     var tried = "";
     var now = live(ctx, node, function () {});

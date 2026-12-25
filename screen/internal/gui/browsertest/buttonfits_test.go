@@ -19,6 +19,7 @@ func init() {
 const (
 	textTooLong  = "This text doesn't fit on the button. Shorten it."
 	valueTooLong = "This text doesn't fit on the button. Shorten the text before or after the value."
+
 	longText     = "Toggle landing gear lights"
 )
 
@@ -88,6 +89,7 @@ func TestValueTextThatIsCut(t *testing.T) {
 	p.write(valueAfter, " and more")
 	p.forward(time.Second)
 	same(t, "the line as soon as the button cuts it", p.say(line), valueTooLong)
+	same(t, "it shows as an error, as at a normal text", p.attribute(line, "class"), "note error")
 	p.focus("while typing", "pop:after")
 	p.retype(valueAfter, "")
 	p.js(`document.execCommand("selectAll"), document.execCommand("delete")`, nil)

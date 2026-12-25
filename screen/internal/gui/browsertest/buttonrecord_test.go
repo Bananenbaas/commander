@@ -362,7 +362,7 @@ func TestRecordingOnTheMousePage(t *testing.T) {
 	p.chord("ControlLeft", "F9")
 	same(t, "the button after the keys", p.say(record), "Record")
 	same(t, "the keys", p.say(".mpdetail .bcaps"), "Ctrl / F9")
-	p.bar("after the keys", "You have unsaved changes in G703. / Save / Discard")
+	p.bar("after the keys", "You have unsaved changes in Buttons. / Save / Discard")
 }
 
 func TestLayoutOfARecording(t *testing.T) {

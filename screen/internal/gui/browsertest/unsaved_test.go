@@ -9,6 +9,56 @@ import (
 	"time"
 )
 
+func init() {
+	comparedTests = append(comparedTests, TestSaveBarNamesWhatIsOnTheScreen)
+}
+
+func TestSaveBarNamesWhatIsOnTheScreen(t *testing.T) {
+	alongside(t)
+	const start, end = "You have unsaved changes in ", ". / Save / Discard"
+	t.Run("two tabs of the DisplayPad", func(t *testing.T) {
+		p := open(t, screen{width: 1150, height: 950})
+		p.visitTab("displaypad", "displaypad:screen")
+		p.nudge(keyed("displaypad:brightness"))
+		p.bar("after the brightness", start+"Screen"+end)
+		p.click(keyed("tab:displaypad:buttons"))
+		p.forward(time.Second)
+		p.deleteAt(1)
+		p.bar("after a button too", start+"Buttons and Screen"+end)
+	})
+	t.Run("three tabs of the G703", func(t *testing.T) {
+		p := open(t, screen{width: 1150, height: 950})
+		p.visitTab("g703", "g703:pointer")
+		p.click(keyed("mp:default:0"))
+		p.forward(time.Second)
+		p.bar("after the DPI", start+"Sensitivity"+end)
+		p.click(keyed("tab:g703:lighting"))
+		p.forward(time.Second)
+		p.nudge("#main .brange")
+		p.forward(time.Second)
+		p.bar("after the lighting too", start+"Lighting and Sensitivity"+end)
+		p.click(keyed("tab:g703:buttons"))
+		p.forward(time.Second)
+		p.click(".mpbtncard .seg button:nth-child(4)")
+		p.forward(time.Second)
+		p.bar("after a button too", start+"Buttons, Lighting, and Sensitivity"+end)
+	})
+	t.Run("a new game profile", func(t *testing.T) {
+		p := open(t, screen{})
+		p.visitTab("new", "")
+		p.write("#gp-name", "Racer")
+		p.forward(time.Second)
+		p.bar("after the name", start+"New game profile"+end)
+	})
+	t.Run("the default profile", func(t *testing.T) {
+		p := open(t, screen{})
+		p.visitTab("desktop", "")
+		p.write("#gp-name", "s")
+		p.forward(time.Second)
+		p.bar("after the name", start+"Desktop"+end)
+	})
+}
+
 func (p *page) addProfile() {
 	p.t.Helper()
 	p.click(keyed("profile:new"))
@@ -101,7 +151,7 @@ func TestDeleteAProfileWithOtherChangesWaiting(t *testing.T) {
 func TestEditDuringASaveOfAScreen(t *testing.T) {
 	each(t, map[string]struct{ page, tab, field, call, bar string }{
 		"KB7 timeout":           {"kb7", "screen", "#sc-off", "saveScreen", "You have unsaved changes in Screen. / Save / Discard"},
-		"DisplayPad brightness": {"displaypad", "displaypad:screen", "#dp-bright", "saveDisplayPad", "You have unsaved changes in DisplayPad. / Save / Discard"},
+		"DisplayPad brightness": {"displaypad", "displaypad:screen", "#dp-bright", "saveDisplayPad", "You have unsaved changes in Screen. / Save / Discard"},
 	}, func(t *testing.T, c struct{ page, tab, field, call, bar string }) {
 		p := open(t, screen{})
 		if c.page != "kb7" {
@@ -258,7 +308,7 @@ func TestTypedWhileAKeptGameProfileLoads(t *testing.T) {
 	p.forward(time.Second)
 	same(t, "the page after the answer", p.seen().Page, "new")
 	same(t, "the name after the answer", p.value("#gp-name"), "My new game")
-	p.bar("after the answer", unsavedGame)
+	p.bar("after the answer", "You have unsaved changes in New game profile. / Save / Discard")
 	if !slices.Contains(p.seen().Nav, "nav:game:profiles/night-race.toml") && !slices.Contains(p.seen().Nav, "game:profiles/night-race.toml") {
 		t.Errorf("the sidebar has %q", p.seen().Nav)
 	}

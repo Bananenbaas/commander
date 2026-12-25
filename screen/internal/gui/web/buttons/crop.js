@@ -93,6 +93,10 @@
     return Math.min(f.max, Math.ceil(f.fill * 1000) / 1000);
   }
 
+  function zoomText(f, step) {
+    return Math.round((f ? zoomOfStep(f, step) : 1) * 100) + "%";
+  }
+
   function dragSignal(on) {
     document.dispatchEvent(new CustomEvent(on ? "previewdragstart" : "previewdragend"));
   }
@@ -121,7 +125,7 @@
   window.CommanderCrop = {
     WIDE: WIDE, HIGH: HIGH, ZOOM_STEPS: ZOOM_STEPS,
     titlePlace: titlePlace, titleMove: titleMove, ownPlace: ownPlace, isMoved: isMoved, fraction: fraction, pictureBox: pictureBox,
-    validFrame: validFrame, cropZoom: cropZoom, cropCenter: cropCenter, cropMove: cropMove, zoomOfStep: zoomOfStep, stepOfZoom: stepOfZoom, fillZoom: fillZoom,
+    validFrame: validFrame, cropZoom: cropZoom, cropCenter: cropCenter, cropMove: cropMove, zoomOfStep: zoomOfStep, stepOfZoom: stepOfZoom, fillZoom: fillZoom, zoomText: zoomText,
     dragSignal: dragSignal, untilLetGo: untilLetGo, holdRedraws: holdRedraws
   };
 })();

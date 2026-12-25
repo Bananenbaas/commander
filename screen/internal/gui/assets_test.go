@@ -1406,8 +1406,8 @@ func TestMouseLightingTab(t *testing.T) {
 	}
 	onceIn(t, "mouse.js", `return "If Dynamic Lighting is on in Windows, it controls " + names.possessive(DEVICE) + " lighting instead. To turn it off, go to Windows Settings > Personalization > Dynamic Lighting.";`)
 	// "One cycle every 8 seconds", "One cycle every second", "One breath
-	// every 4 seconds", "One breath every second" and "80 %".
-	for _, want := range []string{`"One cycle every " + s + " seconds"`, `"One breath every " + s + " seconds"`, `n + " %"`} {
+	// every 4 seconds", "One breath every second" and "80%".
+	for _, want := range []string{`"One cycle every " + s + " seconds"`, `"One breath every " + s + " seconds"`, `n + "%"`} {
 		if !strings.Contains(js, want) {
 			t.Errorf("mouse.js lacks %s", want)
 		}
@@ -1443,7 +1443,7 @@ func TestMouseLightingWhileStill(t *testing.T) {
 		`{ kind: "own", label: "Different lighting" }`,
 		`{ kind: "off", label: EFFECTS[0].label }`,
 		`slider("mp:still:dim", lab.id, 1, 100, st.brightness,`,
-		`return sameLighting(a.lighting, b.lighting) && sameStill(a.still, b.still);`,
+		`sameLighting(a.lighting, b.lighting) && sameStill(a.still, b.still)`,
 		// Since the redesign (docs/design/window-redesign.md, step 4) the two
 		// parts are the situation switch of the tools, Mouse in use first, with
 		// the three choices beside it while Mouse idle is chosen. A
@@ -1499,7 +1499,7 @@ func TestMouseIdleTimes(t *testing.T) {
 		`{ field: "dimAfter", text: IDLE_DIM, key: "mp:idle:dim" },`,
 		`{ field: "offAfter", text: IDLE_OFF, key: "mp:idle:off" }`,
 		// A changed time makes the draft differ, so Save is offered.
-		`if (!sameIdle(a.idle, b.idle)) {`,
+		`lighting: sameIdle(a.idle, b.idle) && sameLighting(a.lighting, b.lighting) && sameStill(a.still, b.still),`,
 		`return a.dimAfter === b.dimAfter && a.offAfter === b.offAfter;`,
 	} {
 		if !strings.Contains(js, want) {

@@ -225,7 +225,7 @@
 
     function brightnessField(zone) {
       var made = range("brightness", 1, 100, zone, function (v) {
-        return v + " %";
+        return v + "%";
       });
       var row = el("div", "row lrange-row");
       row.appendChild(made.input);
@@ -435,6 +435,9 @@
         }
       },
       dirty: isDirty,
+      changedTabs: function () {
+        return [TABS[0].label];
+      },
       save: save,
       discard: discard,
       stopRecording: function () {}

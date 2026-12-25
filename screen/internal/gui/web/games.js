@@ -1610,6 +1610,9 @@
         return ed.id;
       },
       refresh: refresh,
+      name: function () {
+        return ed.id === "" ? "New game profile" : savedName();
+      },
       dirty: isDirty,
       save: save,
       discard: discard,

@@ -315,28 +315,28 @@
     if (!a || !b) {
       return a === b;
     }
-    var da = Array.isArray(a.dpi) ? a.dpi : [];
-    var db = Array.isArray(b.dpi) ? b.dpi : [];
-    var ba = Array.isArray(a.buttons) ? a.buttons : [];
-    var bb = Array.isArray(b.buttons) ? b.buttons : [];
-    if (a.reportRate !== b.reportRate || a.defaultStep !== b.defaultStep ||
-      da.length !== db.length || ba.length !== bb.length) {
-      return false;
-    }
-    for (var i = 0; i < da.length; i++) {
-      if (da[i] !== db[i]) {
-        return false;
-      }
-    }
-    for (var j = 0; j < ba.length; j++) {
-      if (!sameBinding(ba[j], bb[j])) {
-        return false;
-      }
-    }
-    if (!sameIdle(a.idle, b.idle)) {
-      return false;
-    }
-    return sameLighting(a.lighting, b.lighting) && sameStill(a.still, b.still);
+    return differingTabs(a, b).length === 0;
+  }
+
+  function sameList(a, b, alike) {
+    a = Array.isArray(a) ? a : [];
+    b = Array.isArray(b) ? b : [];
+    return a.length === b.length && a.every(function (one, i) {
+      return alike(one, b[i]);
+    });
+  }
+
+  function differingTabs(a, b) {
+    var same = {
+      buttons: sameList(a.buttons, b.buttons, sameBinding),
+      lighting: sameIdle(a.idle, b.idle) && sameLighting(a.lighting, b.lighting) && sameStill(a.still, b.still),
+      pointer: a.reportRate === b.reportRate && a.defaultStep === b.defaultStep && sameList(a.dpi, b.dpi, Object.is)
+    };
+    return TABS.filter(function (t) {
+      return !same[t.id];
+    }).map(function (t) {
+      return t.label;
+    });
   }
 
   // sameIdle: two pairs of idle times are the same.
@@ -517,7 +517,7 @@
   }
 
   function brightnessLine(n) {
-    return n + " %";
+    return n + "%";
   }
 
   // refusalLine is the line for a call Commander refused, by its code.
@@ -653,7 +653,7 @@
       recError: {}, // button: why the last recorded chord cannot be used
       same: false, // the scroll wheel follows the logo
       stillSame: false, // the same, in the lighting of its own while still
-      wasDirty: false,
+      wasDirty: "",
       // What the Buttons and Lighting tabs show, kept in the page only: the
       // selected button (-1: the first that can be changed), the
       // situation ("use" or "still") and the selected zone.
@@ -767,11 +767,14 @@
     // tell lets the window know whether there are changes, and has it draw
     // the heading's line again.
     function tell() {
-      var dirty = isDirty();
-      pg.wasDirty = dirty;
+      pg.wasDirty = changedTabs().join();
       if (api.onDirtyChange) {
-        api.onDirtyChange(dirty);
+        api.onDirtyChange(isDirty());
       }
+    }
+
+    function changedTabs() {
+      return isDirty() ? differingTabs(pg.draft, pg.info.profile) : [];
     }
 
     // changed is called after every change to the draft.
@@ -779,7 +782,7 @@
       pg.note = "";
       pg.error = "";
       draw();
-      if (isDirty() !== pg.wasDirty) {
+      if (changedTabs().join() !== pg.wasDirty) {
         tell();
       }
     }
@@ -2006,13 +2009,14 @@
     draw();
 
     return {
+      id: DEVICE,
       node: node,
       lead: function () {
         return leadLine(found() ? pg.info : null);
       },
       draw: draw,
       refresh: refresh,
-      dirty: isDirty,
+      dirty: isDirty, changedTabs: changedTabs,
       save: save,
       discard: discard,
       stopRecording: stopRecording,

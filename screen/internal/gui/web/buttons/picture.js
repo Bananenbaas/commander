@@ -120,8 +120,7 @@
     }
 
     function percent(step) {
-      var f = frame();
-      return Math.round((f ? C.zoomOfStep(f, step) : 1) * 100) + "%";
+      return C.zoomText(frame(), step);
     }
 
     function zoom(z) {

@@ -100,7 +100,7 @@
       waits: false,
       connected: false,
       error: "",
-      wasDirty: false
+      wasDirty: "false false"
     };
 
     function state() {
@@ -152,12 +152,20 @@
       return screenDirty() || buttons.dirty();
     }
 
+    function changedTabs() {
+      return TABS.filter(function (t) {
+        return t.id === "screen" ? screenDirty() : buttons.dirty() || buttons.popup.changed();
+      }).map(function (t) {
+        return t.label;
+      });
+    }
+
     function dirtyChanged() {
-      var dirty = isDirty();
-      if (dirty !== pg.wasDirty) {
-        pg.wasDirty = dirty;
+      var tabs = [screenDirty(), buttons.dirty()].join(" ");
+      if (tabs !== pg.wasDirty) {
+        pg.wasDirty = tabs;
         if (api.onDirtyChange) {
-          api.onDirtyChange(dirty);
+          api.onDirtyChange(isDirty());
         }
       }
     }
@@ -311,6 +319,10 @@
     zoomIn.step = "1";
     zoomIn.id = "dp-zoom";
     zoomIn.setAttribute("data-key", "displaypad:zoom");
+    var zoomVal = el("span", "lrange-val");
+    var zoomRow = el("div", "row");
+    zoomRow.appendChild(zoomIn);
+    zoomRow.appendChild(zoomVal);
     C.holdRedraws(zoomIn);
     var cropRow = el("div", "row");
     var fitBtn = el("button", "bsmall", cropWords.fit);
@@ -328,7 +340,7 @@
     cropBox.appendChild(cropPreview);
     cropBox.appendChild(cropNote);
     cropBox.appendChild(zoomHead);
-    cropBox.appendChild(zoomIn);
+    cropBox.appendChild(zoomRow);
     cropBox.appendChild(cropRow);
 
     zoomIn.addEventListener("input", function () {
@@ -340,6 +352,7 @@
       editQuietly(function (d) {
         d.lockZoom = z > 1 ? z : null;
       });
+      sayZoom();
     });
     zoomIn.addEventListener("change", function () {
       draw();
@@ -361,6 +374,7 @@
     });
     resetCrop.addEventListener("click", function () {
       edit(noCrop);
+      zoomIn.focus();
     });
 
     cropPreview.addEventListener("pointerdown", function (e) {
@@ -493,8 +507,16 @@
           zoomIn.value = v;
         }
       }
-      fitBtn.disabled = s.lockZoom === null;
-      resetCrop.disabled = s.lockZoom === null && s.lockX === null;
+      fitBtn.disabled = !f;
+      sayZoom();
+    }
+
+    function sayZoom() {
+      var s = shown();
+      var f = lockFrame();
+      zoomVal.textContent = C.zoomText(f, f ? C.stepOfZoom(f, s.lockZoom) : 0);
+      zoomIn.setAttribute("aria-valuetext", zoomVal.textContent);
+      resetCrop.hidden = s.lockZoom === null && s.lockX === null && s.lockY === null;
     }
 
     lockCard.appendChild(lockHint);
@@ -644,7 +666,7 @@
       if (document.activeElement !== brightIn && brightIn.value !== String(s.brightness)) {
         brightIn.value = String(s.brightness);
       }
-      var val = s.brightness + " %";
+      var val = s.brightness + "%";
       if (brightVal.textContent !== val) {
         brightVal.textContent = val;
       }
@@ -858,7 +880,7 @@
       },
       draw: draw,
       refresh: refresh,
-      dirty: isDirty,
+      dirty: isDirty, changedTabs: changedTabs,
       save: save,
       discard: discard,
       putAway: buttons.putAway,

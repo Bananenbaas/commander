@@ -36,7 +36,8 @@ has a word for.
   "Running · Desktop", "Saved 29 Nov 2026 · factory settings".
 - Dates as "29 Nov 2026". Times as "14:05". Durations in words: "about 30
   seconds".
-- Numbers as digits. Units after a space: "500 ms", "1000 Hz", "800 DPI".
+- Numbers as digits. Units after a space: "500 ms", "1000 Hz", "800 DPI". The
+  percent sign has none: "60%".
 - No exclamation marks. No "please". No "successfully".
 - A sentence ends with a full stop; a button, tab, heading or menu item has
   none.
@@ -570,6 +571,13 @@ After a delete the default profile's page says "Space Trader was deleted." With
 
 A game profile whose files stayed can come back from New, under "Restore a deleted
 game profile".
+
+### The bar for unsaved changes (2026-12-25)
+
+The bar names what has changes as the screen shows it: the tabs of a device's page
+("You have unsaved changes in Buttons and Screen."), and the name of a page without
+tabs ("You have unsaved changes in Space Trader.", "... in New game profile."). For
+a device whose page isn't the one shown, it is the device's name.
 
 ### After a save (2026-12-25)
 

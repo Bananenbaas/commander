@@ -23,7 +23,7 @@ func init() {
 const (
 	popupFoot   = ".bpop-foot"
 	kb7Closing  = "You have unsaved changes in Buttons. Save or discard them to continue. / Save / Discard / Keep editing"
-	padClosing  = "You have unsaved changes in DisplayPad. Save or discard them to continue. / Save / Discard / Keep editing"
+	padClosing  = "You have unsaved changes in Buttons. Save or discard them to continue. / Save / Discard / Keep editing"
 	afterChange = "Cancel / Save"
 	kb7Locked   = "deviceProfile: the file is used by another program"
 	notReadable = "Could not read this profile. The file is used by another program."
@@ -479,7 +479,7 @@ func TestThePageGoesAwayWithThePopupOpen(t *testing.T) {
 			"Could not show the buttons. Commander can't read the configuration folder.",
 			`reading C:\Example\Commander\devices\kb7\profiles\deep-dive.toml: line 12: expected value but found "]" instead`,
 		}, "kb7", kb7Waits, "tab:buttons"},
-		"the DisplayPad is switched off": {"displaypad", "displaypad:buttons", func(p *page) { p.become("without pad"); p.forward(time.Second) }, nil, "kb7", padWaits, "tab:buttons"},
+		"the DisplayPad is switched off": {"displaypad", "displaypad:buttons", func(p *page) { p.become("without pad"); p.forward(time.Second) }, nil, "kb7", "You have unsaved changes in DisplayPad. / Save / Discard", "tab:buttons"},
 		"the DisplayPad's profile is deleted": {"displaypad", "displaypad:buttons", func(p *page) {
 			p.withoutSpaceTrader()
 		}, nil, "displaypad", padWaits, "tab:displaypad:buttons"},

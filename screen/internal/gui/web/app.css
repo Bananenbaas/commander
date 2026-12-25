@@ -1505,7 +1505,8 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 /* The part of the lock picture that shows: a preview with the panel's
    shape, 800 x 240, on which the picture is dragged. */
 .bcropbox { margin: var(--s2) 0 var(--s1); }
-.bcropbox .brange { display: block; width: 100%; max-width: 260px; margin: var(--s1) 0 var(--s2); }
+.bcropbox > .row { margin-top: var(--s2); }
+.bcropbox .brange { flex: 0 1 260px; min-width: 0; margin: 0; }
 
 .bpreview.lock {
   position: relative;
