@@ -180,20 +180,27 @@ disk; the README says it can be deleted.
   the Setup itself runs with administrator rights, the try says nothing about
   the user's own rights, so Program Files is refused without one. Commander's
   updates need such a folder;
+- a folder with a `commander.exe` that the Setup didn't install. It can be
+  another program's, which the Setup would write over and remove on uninstall.
+  It can also be the portable version: installing there would end that
+  version, and Commander would no longer read the settings in
+  `config\commander`;
 - a folder that is used for other things: a drive's root, the Windows folder
   and all in it, Program Files, `%LocalAppData%\Programs`, the user's profile,
-  Documents, Desktop, `%APPDATA%` or `%LOCALAPPDATA%` itself, and a folder
-  without `commander.exe` that has a `LICENSE.txt` or a
-  `THIRD-PARTY-NOTICES.txt`. The Setup has files with those two names, so it
-  would write over the other program's and remove them on uninstall. Other
-  files don't matter, as for the configuration folder;
+  Documents, Desktop, `%APPDATA%`, `%LOCALAPPDATA%` or `%ProgramData%` itself,
+  and a folder that has a `LICENSE.txt` or a `THIRD-PARTY-NOTICES.txt`. The
+  Setup has files with those two names, so it would write over the other
+  program's and remove them on uninstall. Other files don't matter, as for the
+  configuration folder;
 - the configuration folder the next page offers, or a folder in it, and the
   folders with Commander's own settings and logs. The configuration folder's
   page in its turn refuses a folder that holds the program folder, unless the
   settings already name it.
 
 The folder Commander is installed in now, or the default on a first install,
-is only tried. So a silent install without `/DIR` goes on as before; one with
+is only tried, with one exception: the default folder is refused when it holds
+the portable version (`commander.exe` with `config\` next to it). So a silent
+install without `/DIR` goes on as before unless that is there; one with
 a refused `/DIR` ends before anything is installed.
 `DirExistsWarning=no`: a folder that is there is fine, and Inno's question
 about it would stop a silent install.
@@ -204,6 +211,16 @@ settings in `D:\commander\config`, the folders look like the portable version.
 first: when its `InstallLocation` is the folder of the exe, Commander is
 installed, in the tray and in the `--window` process alike. An entry that
 can't be read counts as none, and the log says so.
+
+Up to v0.3.0-beta.3 an installed Commander with such a `config\` ran as
+portable and saved its settings in `config\commander\settings.toml`. When the
+installed Commander uses that `config\`, `takeOverSettings` (`portable.go`)
+writes those settings over the older ones in `%APPDATA%` once, with the
+folder added, and renames the file to `settings.toml.old`. It runs at the
+start and before `--setup` saves the Setup's choices, so those win; after a
+move `--setup` also looks in the old program folder. When
+either file can't be read or the save fails, both stay as they were and the
+log says why.
 
 **Another folder than before.** Windows has one apps list entry for the
 `AppId`, and the Start menu one shortcut, so the old uninstaller must not run
@@ -371,7 +388,8 @@ puts no condition on the installers built with it.
 Following `docs/UI-TEXT.md`: English, sentence case, no em or en dash, no
 "please". Inno's built-in texts on these pages are overridden in
 `[Messages]` / `[CustomMessages]`; texts not listed stay Inno's English
-default.
+default. The texts for the program folder, and the ones on pages 3 and 5 that
+name it, were added on 2026-12-25 and are proposals; the rest is approved.
 
 | Where | Text |
 |---|---|
@@ -383,6 +401,7 @@ default.
 | Page 2 subheading | Where Commander is installed. |
 | Page 2 body, above the field | Commander is installed in this folder. If it doesn't exist, it is created. |
 | Page 2 body, at the field | Commander updates itself in this folder, so choose one where you can save files. |
+| Page 2, another commander.exe | There's already a commander.exe in {path}. Choose another folder. |
 | Page 2, can't save there | Commander can't save files in {path}. Choose another folder. |
 | Page 2, used for other things | Commander needs a folder of its own, and {path} is used for other things. Choose another folder. |
 | Page 2, settings folder | Commander keeps its settings in {path}. Choose another folder for the program. |
@@ -391,13 +410,13 @@ default.
 | Page 3 subheading | Where Commander keeps your buttons, pictures and settings. |
 | Page 3 body | Commander uses this folder. If it does not exist, it is created. If you already use this folder, your settings are kept. Commander sorts files from an older version into new subfolders. It first puts a copy of them in a subfolder named backup. Your other files stay where they are. |
 | Pages 2 and 3, button | Browse... |
-| Page 3, holds the program folder | The program goes in {path}. Choose another folder for your settings. |
+| Page 3, holds the program folder | The configuration folder can't be the program folder, {path}, or contain it. Choose another folder. |
 | Page 4 heading | Start with Windows |
 | Page 4 checkbox | Start Commander when I sign in to Windows |
 | Page 4 note | You can change this later in Commander's Settings. |
 | Page 5 heading | Ready to install |
 | Page 5 body | Commander is installed in {app}. |
-| Page 5 body, another folder than before | Commander is removed from {old path}. Your settings are kept. |
+| Page 5 body, another folder than before | Instead of the line above: Commander will be moved from {old path} to {app}. Your settings are kept. |
 | Page 7 heading | Commander is installed |
 | Page 7 checkbox | Start Commander now |
 | Buttons | Back, Next, Install, Finish, Cancel |
@@ -552,9 +571,11 @@ required, to buy a license. No conditions on the installers it builds.
 Still open:
 
 - The WebView2 check of "Privacy statement" above is not done.
-- The page for the program folder (2026-12-25) is compiled with Inno Setup
-  6.7.4 but has not run yet: the refusals, a move to another folder with the
-  old uninstaller, and a silent install need a desktop check.
+- The Setup with the page for the program folder (2026-12-25) is compiled with
+  Inno Setup 6.7.4 but has not run yet. Only its check of the folder ran, on
+  test folders. The look of the page, a move to another folder with the old
+  uninstaller, a silent install, an install over an older one and the
+  uninstall need a desktop check.
 - Compiling the script, installing Inno Setup on the runner, the zip, and
   the uninstaller's form and Recycle Bin are first seen when the workflow
   and the Setup run; then the desktop check of install, reinstall over a

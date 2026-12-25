@@ -353,6 +353,13 @@ begin
     (InDir(Dir, ExpandConstant('{commonpf32}')) or InDir(Dir, ExpandConstant('{commonpf64}')));
 end;
 
+function HasOtherCommander(const Dir: String): Boolean;
+begin
+  Result := FileExists(AddBackslash(Dir) + 'commander.exe') and
+    not SameDir(Dir, PreviousDir) and
+    (not SameDir(Dir, KnownDir) or DirExists(AddBackslash(Dir) + 'config'));
+end;
+
 function UsedForOtherThings(const Dir: String): Boolean;
 begin
   Result := (CompareText(AddBackslash(ExtractFileDrive(Dir)), AddBackslash(Dir)) = 0) or
@@ -365,15 +372,17 @@ begin
     SameDir(Dir, ExpandConstant('{userdesktop}')) or
     SameDir(Dir, ExpandConstant('{userappdata}')) or
     SameDir(Dir, ExpandConstant('{localappdata}')) or
-    (not FileExists(AddBackslash(Dir) + 'commander.exe') and
-      (FileExists(AddBackslash(Dir) + 'LICENSE.txt') or
-       FileExists(AddBackslash(Dir) + 'THIRD-PARTY-NOTICES.txt')));
+    SameDir(Dir, ExpandConstant('{commonappdata}')) or
+    FileExists(AddBackslash(Dir) + 'LICENSE.txt') or
+    FileExists(AddBackslash(Dir) + 'THIRD-PARTY-NOTICES.txt');
 end;
 
 function ProgramFolderProblem(const Dir: String): String;
 begin
   Result := '';
-  if not SameDir(Dir, KnownDir) then begin
+  if HasOtherCommander(Dir) then
+    Result := 'There''s already a commander.exe in ' + Dir + '. Choose another folder.'
+  else if not SameDir(Dir, KnownDir) then begin
     if UsedForOtherThings(Dir) then
       Result := 'Commander needs a folder of its own, and ' + Dir + ' is used for other things. Choose another folder.'
     else if InDir(Dir, DefaultFolder) then
@@ -502,7 +511,7 @@ begin
   if CurPageID = FolderPage.ID then begin
     Dir := Trim(FolderPage.Values[0]);
     if IsFullPath(Dir) and InDir(App, Dir) and not SameDir(Dir, SettingsFolder) then begin
-      SuppressibleMsgBox('The program goes in ' + App + '. Choose another folder for your settings.', mbError, MB_OK, IDOK);
+      SuppressibleMsgBox('The configuration folder can''t be the program folder, ' + App + ', or contain it. Choose another folder.', mbError, MB_OK, IDOK);
       Result := False;
     end else if not IsFullPath(Dir) or not (DirExists(Dir) or ForceDirectories(Dir)) then begin
       SuppressibleMsgBox('Could not create the folder ' + Dir + '. Choose another folder.', mbError, MB_OK, IDOK);
@@ -521,9 +530,10 @@ end;
 function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo,
   MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
 begin
-  Result := 'Commander is installed in ' + ExpandConstant('{app}') + '.';
   if PreviousUninstaller <> '' then
-    Result := Result + NewLine + 'Commander is removed from ' + PreviousDir + '. Your settings are kept.';
+    Result := 'Commander will be moved from ' + PreviousDir + ' to ' + ExpandConstant('{app}') + '. Your settings are kept.'
+  else
+    Result := 'Commander is installed in ' + ExpandConstant('{app}') + '.';
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);

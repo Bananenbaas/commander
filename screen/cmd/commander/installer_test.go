@@ -30,7 +30,8 @@ const privacyStatement = "Commander contacts one service by itself: GitHub, to c
 	"Every download of this release is built by GitHub Actions from the public source code."
 
 // The installer runs the setup switch with the arguments parseStart takes,
-// keeps the settings that must never change and shows the approved texts.
+// keeps the settings that must never change and shows the texts of
+// docs/design/installer-portable.md.
 func TestInstallerScript(t *testing.T) {
 	iss := installerFile(t, "commander.iss")
 	for _, want := range []string{
@@ -53,7 +54,7 @@ func TestInstallerScript(t *testing.T) {
 		"Params := Params + ' --moved-from ' + QuoteArg(PreviousDir);",
 		"Result := 'on'",
 		"Result := 'off'",
-		// The approved texts.
+		// The texts.
 		"SetupWindowTitle=Install %1\n",
 		"WizardInfoBefore=Before you install\n",
 		"InfoBeforeLabel=What Commander does with your data.\n",
@@ -61,13 +62,16 @@ func TestInstallerScript(t *testing.T) {
 		"SelectDirDesc=Where Commander is installed.\n",
 		"SelectDirLabel3=Commander is installed in this folder. If it doesn't exist, it is created.\n",
 		"SelectDirBrowseLabel=Commander updates itself in this folder, so choose one where you can save files.\n",
+		"'There''s already a commander.exe in ' + Dir + '. Choose another folder.'",
+		"if HasOtherCommander(Dir) then",
+		"SameDir(Dir, ExpandConstant('{commonappdata}'))",
 		"'Commander needs a folder of its own, and ' + Dir + ' is used for other things. Choose another folder.'",
 		"'Commander keeps its settings in ' + DefaultFolder + '. Choose another folder for the program.'",
 		"'Commander keeps its settings in ' + ExpandConstant('{userappdata}\\Commander') + '. Choose another folder for the program.'",
 		"'Commander keeps its logs in ' + ExpandConstant('{localappdata}\\Commander') + '. Choose another folder for the program.'",
 		"'Commander can''t save files in ' + Dir + '. Choose another folder.'",
-		"'The program goes in ' + App + '. Choose another folder for your settings.'",
-		"'Commander is removed from ' + PreviousDir + '. Your settings are kept.'",
+		"'The configuration folder can''t be the program folder, ' + App + ', or contain it. Choose another folder.'",
+		"'Commander will be moved from ' + PreviousDir + ' to ' + ExpandConstant('{app}') + '. Your settings are kept.'",
 		"'Configuration folder'",
 		"'Where Commander keeps your buttons, pictures and settings.'",
 		"'Commander uses this folder. If it does not exist, it is created. If you already use this folder, your settings are kept. '",
