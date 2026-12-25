@@ -100,9 +100,49 @@ func TestTakeOverPortableTakesOnlyPreferences(t *testing.T) {
 		SideWidth: 300, SideStatusText: true,
 		Devices:                &devicesTable{Off: []string{"displaypad"}, Names: map[string]string{"kb7": "Board"}},
 		PluginConsentTakenOver: true,
+		PluginConfirm:          map[string][]string{"weather": {"theirs"}, "evil": {"act"}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("settings\n%+v, want\n%+v", got, want)
+	}
+}
+
+func TestTakeOverPortableOnlyAddsDangerousActions(t *testing.T) {
+	path := consentSettings(t)
+	home, config, file := portableFile(t)
+	many := func(prefix string, n int) []string {
+		var out []string
+		for i := range n {
+			out = append(out, fmt.Sprintf("%s%d", prefix, i))
+		}
+		return out
+	}
+	own := map[string][]string{"weather": {"storm"}, "nearly": many("own", 255), "beyond": many("own", 300)}
+	putSettings(t, path, settings{PluginConfirm: own})
+	putSettings(t, file, settings{PluginConfirm: map[string][]string{
+		"weather": {"rain", "storm", "rain", "", "../rain", strings.Repeat("x", 65), "a b"},
+		"nearly":  {"first", "second"},
+		"beyond":  {"first"},
+		"gone":    {"eject"},
+		"empty":   {"no/id"},
+		"../evil": {"act"},
+	}})
+	got := mustTakeOver(t, home, config).PluginConfirm
+	want := map[string][]string{"weather": {"storm", "rain"}, "nearly": append(many("own", 255), "first"), "beyond": many("own", 300), "gone": {"eject"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("dangerous actions\n%v, want\n%v", got, want)
+	}
+
+	flood := map[string][]string{}
+	for _, id := range many("plugin", 300) {
+		flood[id] = []string{"act"}
+	}
+	for range 2 {
+		putSettings(t, file, settings{PluginConfirm: flood})
+		got = mustTakeOver(t, home, config).PluginConfirm
+		if len(got) != maxTakenPlugins || len(got["gone"]) != 1 {
+			t.Errorf("%d plugins with dangerous actions, want %d", len(got), maxTakenPlugins)
+		}
 	}
 }
 
@@ -134,6 +174,7 @@ func TestTakeOverPortableKeepsTheCurrentSettings(t *testing.T) {
 	putSettings(t, file, hostileSettings(t))
 	want.Theme, want.BatteryTray, want.SideWidth = "dark", "g703", 300
 	want.Devices = &devicesTable{Off: []string{"kb7", "later", "displaypad"}, Names: map[string]string{"g703": "Mouse", "kb7": "Board"}}
+	want.PluginConfirm = map[string][]string{"weather": {"storm", "theirs"}, "evil": {"act"}}
 	if got := mustTakeOver(t, home, config); !reflect.DeepEqual(got, want) {
 		t.Errorf("a hostile file:\n%+v, want\n%+v", got, want)
 	}

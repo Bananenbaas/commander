@@ -273,10 +273,14 @@ someone else, so only these keys come over, and only with a value Commander
 would save itself: `theme`, `side_width`, `side_status_text`, `battery_tray`,
 `battery_own_icon`, `follow`, and in `[devices]` the names and the devices
 switched off, of devices Commander knows. A device that is off in `%APPDATA%`
-stays off. A key that is missing keeps what `%APPDATA%` has. Everything else
+stays off. A key that is missing keeps what `%APPDATA%` has. One more key only
+adds to it: `plugin_confirm`, the actions of plugins that Commander knows as
+dangerous. Without it, a button could run such an action at one tap after the
+plugin stopped calling it dangerous. The worst a made-up list can do is that a
+button has to be held for no reason. Only valid ids are added, up to 256 actions
+of a plugin and 100 plugins. Everything else
 stays as it is in `%APPDATA%`: the check for updates, the log's folder, detail
-and size, the leftovers of a moved folder, the plugins allowed and which of
-their actions are dangerous. The old yes in `plugins/settings.toml` counts for nothing either, whether the
+and size, the leftovers of a moved folder and the plugins allowed. The old yes in `plugins/settings.toml` counts for nothing either, whether the
 take-over works or not (`docs/PLUGINS.md`), so a plugin allowed only in the
 portable settings asks again when it is switched on. A file over 64 KiB, or with
 more than 1000 brackets, braces and dots, is refused, because a file made for it

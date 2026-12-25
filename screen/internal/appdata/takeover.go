@@ -14,6 +14,8 @@ import (
 	"slices"
 
 	"github.com/BurntSushi/toml"
+
+	"github.com/Bananenbaas/commander/screen/internal/action"
 )
 
 const (
@@ -21,6 +23,8 @@ const (
 	maxPortableSettings = 64 << 10
 	maxPortableNesting  = 1000
 	maxTaken            = 1000
+	maxTakenPlugins     = 100
+	maxTakenConfirms    = 256
 )
 
 var (
@@ -36,6 +40,32 @@ type portablePreferences struct {
 	SideWidth      *int         `toml:"side_width"`
 	SideStatusText *bool        `toml:"side_status_text"`
 	Devices        devicesTable `toml:"devices"`
+
+	PluginConfirm map[string][]string `toml:"plugin_confirm"`
+}
+
+func withConfirms(own, theirs map[string][]string) map[string][]string {
+	out := maps.Clone(own)
+	for _, id := range slices.Sorted(maps.Keys(theirs)) {
+		kept, there := out[id]
+		if !action.ValidID(id) || !there && len(out) >= maxTakenPlugins {
+			continue
+		}
+		kept = slices.Clone(kept)
+		for _, a := range theirs[id] {
+			if action.ValidID(a) && len(kept) < maxTakenConfirms && !slices.Contains(kept, a) {
+				kept = append(kept, a)
+			}
+		}
+		if len(kept) == 0 {
+			continue
+		}
+		if out == nil {
+			out = map[string][]string{}
+		}
+		out[id] = kept
+	}
+	return out
 }
 
 func (p portablePreferences) applyTo(s *settings, known func(id string) bool, checkName func(name string) (string, error)) {
@@ -57,6 +87,7 @@ func (p portablePreferences) applyTo(s *settings, known func(id string) bool, ch
 	if p.SideStatusText != nil {
 		s.SideStatusText = *p.SideStatusText
 	}
+	s.PluginConfirm = withConfirms(s.PluginConfirm, p.PluginConfirm)
 	var d devicesTable
 	if s.Devices != nil {
 		d = devicesTable{Off: slices.Clone(s.Devices.Off), Names: maps.Clone(s.Devices.Names)}

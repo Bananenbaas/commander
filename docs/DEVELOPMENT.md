@@ -570,9 +570,11 @@ failure on one of the two systems does not stop the other. A change goes to
   the calls to Windows for those rights need a change when that ends.
   The portable settings can stand in a folder other accounts can write to, so that
   file never
-  decides anything about security: `portablePreferences`
+  makes anything less safe: `portablePreferences`
   (`appdata/takeover.go`) lists the keys that come over, each checked, and a
-  new setting stays out unless it is added there. Plugin consents never come
+  new setting stays out unless it is added there. The dangerous actions of
+  plugins (`plugin_confirm`) come over because that list only adds protection;
+  it is added to the own one and never replaces it. Plugin consents never come
   over, not even with a seal that opens: DPAPI also opens a seal any account
   on the PC made for the whole machine.
 - **Screen timeout**: report `0x0d` is written only right after it was read
