@@ -236,7 +236,8 @@ and size, the leftovers of a moved folder and the plugins allowed. The
 settings are marked `plugin_consent_taken_over`, so the old yes in
 `plugins/settings.toml` counts for nothing either, and a plugin allowed only
 in the portable settings asks again when it is switched on. A file over 1 MiB
-is refused, and so is a link in place of the file or of `config\commander`.
+is refused, and so is a link in place of the file, of `config\commander` or of
+`config\`.
 
 **Another folder than before.** Windows has one apps list entry for the
 `AppId`, and the Start menu one shortcut, so the old uninstaller must not run

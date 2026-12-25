@@ -309,6 +309,17 @@ func TestTakeOverPortableRefusesALinkedFile(t *testing.T) {
 	refuseTakeOver(t, path, home, config)
 }
 
+func linkFolder(t *testing.T, target, link string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		if out, err := exec.Command("cmd", "/c", "mklink", "/J", link, target).CombinedOutput(); err != nil {
+			t.Skipf("cannot create a junction here (%v: %s); skipping", err, out)
+		}
+	} else if err := os.Symlink(target, link); err != nil {
+		t.Skipf("cannot create a symlink here (%v); skipping", err)
+	}
+}
+
 func TestTakeOverPortableRefusesALinkedFolder(t *testing.T) {
 	path := consentSettings(t)
 	home, config, _ := portableFile(t)
@@ -317,15 +328,22 @@ func TestTakeOverPortableRefusesALinkedFolder(t *testing.T) {
 	if err := os.MkdirAll(config, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if runtime.GOOS == "windows" {
-		if out, err := exec.Command("cmd", "/c", "mklink", "/J", home, target).CombinedOutput(); err != nil {
-			t.Skipf("cannot create a junction here (%v: %s); skipping", err, out)
-		}
-	} else if err := os.Symlink(target, home); err != nil {
-		t.Skipf("cannot create a symlink here (%v); skipping", err)
-	}
+	linkFolder(t, target, home)
 	refuseTakeOver(t, path, home, config)
 	if _, err := os.Stat(filepath.Join(target, "settings.toml")); err != nil {
+		t.Errorf("the file behind the link is gone: %v", err)
+	}
+}
+
+func TestTakeOverPortableRefusesALinkedConfig(t *testing.T) {
+	path := consentSettings(t)
+	home, config, _ := portableFile(t)
+	target := t.TempDir()
+	file := filepath.Join(target, "commander", "settings.toml")
+	putText(t, file, "theme = \"dark\"\n")
+	linkFolder(t, target, config)
+	refuseTakeOver(t, path, home, config)
+	if _, err := os.Stat(file); err != nil {
 		t.Errorf("the file behind the link is gone: %v", err)
 	}
 }

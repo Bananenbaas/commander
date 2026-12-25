@@ -80,20 +80,36 @@ func (p portablePreferences) applyTo(s *settings, known func(id string) bool, ch
 }
 
 func openPortableHome(home string) (*os.Root, error) {
-	was, err := os.Lstat(home)
+	config := filepath.Dir(home)
+	program, err := os.OpenRoot(filepath.Dir(config))
+	if err != nil {
+		return nil, err
+	}
+	defer program.Close()
+	folder, err := openUnlinked(program, filepath.Base(config))
+	if err != nil {
+		return nil, err
+	}
+	defer folder.Close()
+	return openUnlinked(folder, filepath.Base(home))
+}
+
+func openUnlinked(parent *os.Root, name string) (*os.Root, error) {
+	path := filepath.Join(parent.Name(), name)
+	was, err := parent.Lstat(name)
 	if err != nil {
 		return nil, err
 	}
 	if was.Mode().Type() != fs.ModeDir {
-		return nil, fmt.Errorf("%s is a link or not a folder", home)
+		return nil, fmt.Errorf("%s is a link or not a folder", path)
 	}
-	root, err := os.OpenRoot(home)
+	root, err := parent.OpenRoot(name)
 	if err != nil {
 		return nil, err
 	}
 	is, err := root.Stat(".")
 	if err == nil && !os.SameFile(was, is) {
-		err = fmt.Errorf("%s was replaced", home)
+		err = fmt.Errorf("%s was replaced", path)
 	}
 	if err != nil {
 		return nil, errors.Join(err, root.Close())
