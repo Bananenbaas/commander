@@ -20,8 +20,9 @@ var pluginTexts = map[string][]string{
 		`"?`,
 		"The plugin's files changed since you switched it on.",
 		`It is a program that runs on this PC with your rights, started by Commander. Only switch on plugins you trust.`,
-		"Switch on", "Cancel",
+		"Switch on",
 	},
+	"games.js": {"Cancel"},
 	"buttons.js": {
 		"Shows", "Title", "Plugin value",
 		"Plugin", "Value", "Text",
