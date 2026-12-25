@@ -27,7 +27,7 @@ func (p *page) showsInTheStore(profile int) {
 
 const (
 	placeTaken   = "Deep Dive took the place of Space Trader on the KB7."
-	placeAdvice  = " Select Save to put your changes in Deep Dive, or Discard to keep Deep Dive as it is."
+	placeAdvice  = " Select Save to put your changes in Deep Dive, or Discard to keep it as it is."
 	someoneTook  = "Another game profile took the place of Space Trader on the KB7."
 	someonesPart = " Select Save to put your changes in that game profile, or Discard to keep it as it is."
 )

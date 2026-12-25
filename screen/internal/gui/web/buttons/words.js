@@ -46,7 +46,7 @@
       return (now || "Another game profile") + " took the place of " + (was || "this profile") + " on " + device + ".";
     },
     saveOrDiscardThere: function (now) {
-      return "Select Save to put your changes in " + (now || "that game profile") + ", or Discard to keep " + (now || "it") + " as it is.";
+      return "Select Save to put your changes in " + (now || "that game profile") + ", or Discard to keep it as it is.";
     },
     saveOrDiscard: "Select Save to keep your version, or Discard to load the outside changes.",
     saved: "Saved.",

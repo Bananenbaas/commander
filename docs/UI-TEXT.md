@@ -614,7 +614,7 @@ meantime."
 When another game profile took its place on the device, nothing was changed outside
 Commander, and Save puts the changes in that other one. The Buttons and Lighting pages
 then say: "Deep Dive took the place of Space Trader on the KB7. Select Save to put your
-changes in Deep Dive, or Discard to keep Deep Dive as it is." Without a name for it:
+changes in Deep Dive, or Discard to keep it as it is." Without a name for it:
 "Another game profile took the place of Space Trader on the KB7. Select Save to put
 your changes in that game profile, or Discard to keep it as it is." The popup of a
 button has the first sentence only. Both come from `web/buttons/words.js`.
