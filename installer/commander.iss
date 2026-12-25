@@ -138,7 +138,7 @@ var
   FolderPage: TInputDirWizardPage;
   StartPage: TWizardPage;
   AutostartBox, UpdatesBox: TNewCheckBox;
-  PreviousDir: String;
+  PreviousDir, PreviousUninstaller: String;
   { What the uninstaller deletes after the program is gone: the
     configuration folder ('' keeps it) and Commander's settings and logs. }
   ConfigToDelete, KeptFolder: String;
@@ -423,31 +423,66 @@ begin
   Result := (PreviousDir <> '') and not SameDir(PreviousDir, ExpandConstant('{app}'));
 end;
 
-function PreviousUninstaller: String;
+function InstalledUninstaller: String;
 var
   V: String;
 begin
   Result := '';
-  if not Moved or not RegQueryStringValue(HKEY_CURRENT_USER, UninstallKey, 'UninstallString', V) then
+  if not RegQueryStringValue(HKEY_CURRENT_USER, UninstallKey, 'UninstallString', V) then
     Exit;
   V := RemoveQuotes(V);
-  if SameDir(ExtractFileDir(V), PreviousDir) and FileExists(V) then
+  if SameDir(ExtractFileDir(V), PreviousDir) and (CompareText(Copy(ExtractFileName(V), 1, 5), 'unins') = 0) then
     Result := V;
 end;
 
-procedure RemovePrevious;
-var
-  Exe: String;
-  Code: Integer;
+function PreviousExe: String;
 begin
-  Exe := PreviousUninstaller;
-  if Exe = '' then
+  Result := AddBackslash(PreviousDir) + 'commander.exe';
+end;
+
+{ SharesFiles tries whether two paths lead to one folder, whatever links are
+  in them. Without an answer it says they do. }
+function SharesFiles(const A, B: String): Boolean;
+var
+  Probe: String;
+begin
+  Probe := GenerateUniqueName(A, '.tmp');
+  Result := not SaveStringToFile(Probe, 'Commander', False) or
+    FileExists(AddBackslash(B) + ExtractFileName(Probe));
+  DeleteFile(Probe);
+end;
+
+procedure RemovePreviousFile(const Name: String);
+begin
+  if FileExists(Name) and not DeleteFile(Name) then
+    Log('Could not remove ' + Name);
+end;
+
+procedure RemovePrevious(const Dir, Uninstaller, NewDir: String);
+var
+  Names: TArrayOfString;
+  I: Integer;
+begin
+  if not FileExists(AddBackslash(Dir) + 'commander.exe') then begin
+    Log('There is no Commander in ' + Dir + ', or a link leads there that Setup does not follow: nothing is removed');
     Exit;
-  Log('Removing the Commander in ' + PreviousDir);
-  if not Exec(Exe, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE, ewWaitUntilTerminated, Code) then
-    Log('The uninstaller in ' + PreviousDir + ' did not start: ' + SysErrorMessage(Code))
-  else if Code <> 0 then
-    Log('The uninstaller in ' + PreviousDir + ' ended with ' + IntToStr(Code));
+  end;
+  if SharesFiles(NewDir, Dir) then begin
+    Log(Dir + ' and ' + NewDir + ' are one folder: nothing is removed');
+    Exit;
+  end;
+  Log('Removing the Commander in ' + Dir);
+  RemoveUpdateFiles(Dir);
+  Names := ['commander.exe', 'LICENSE.txt', 'OFL-BarlowCondensed.txt', 'OFL-Orbitron.txt',
+    'OFL-Rajdhani.txt', 'OFL-ShareTechMono.txt', 'THIRD-PARTY-NOTICES.txt'];
+  for I := 0 to GetArrayLength(Names) - 1 do
+    RemovePreviousFile(AddBackslash(Dir) + Names[I]);
+  if Uninstaller <> '' then begin
+    RemovePreviousFile(Uninstaller);
+    RemovePreviousFile(ChangeFileExt(Uninstaller, '.dat'));
+    RemovePreviousFile(ChangeFileExt(Uninstaller, '.msg'));
+  end;
+  RemoveDir(Dir);
 end;
 
 function OnOff(const On: Boolean): String;
@@ -465,6 +500,7 @@ var
   V: String;
 begin
   PreviousDir := InstalledDir;
+  PreviousUninstaller := InstalledUninstaller;
 
   FolderPage := CreateInputDirPage(wpSelectDir, 'Configuration folder',
     'Where Commander keeps your buttons, pictures and settings.',
@@ -552,7 +588,7 @@ end;
 function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo,
   MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
 begin
-  if PreviousUninstaller <> '' then
+  if Moved and FileExists(PreviousExe) then
     Result := 'Commander will be moved from ' + PreviousDir + ' to ' + ExpandConstant('{app}') + '. Your settings are kept.'
   else
     Result := 'Commander is installed in ' + ExpandConstant('{app}') + '.';
@@ -562,9 +598,8 @@ procedure CurStepChanged(CurStep: TSetupStep);
 var
   Params: String;
   Code: Integer;
+  Ready: Boolean;
 begin
-  if CurStep = ssInstall then
-    RemovePrevious;
   if CurStep <> ssPostInstall then
     Exit;
   Params := '--setup ' + QuoteArg(Trim(FolderPage.Values[0])) +
@@ -573,10 +608,23 @@ begin
   if Moved then
     Params := Params + ' --moved-from ' + QuoteArg(PreviousDir);
   Log('Running commander.exe ' + Params);
-  if not Exec(ExpandConstant('{app}\commander.exe'), Params, '', SW_HIDE, ewWaitUntilTerminated, Code) then
+  Ready := Exec(ExpandConstant('{app}\commander.exe'), Params, '', SW_HIDE, ewWaitUntilTerminated, Code);
+  if not Ready then
     Log('commander.exe --setup did not start: ' + SysErrorMessage(Code))
   else if Code <> 0 then
     Log('commander.exe --setup ended with ' + IntToStr(Code) + '; Commander''s log says why');
+  if not Moved then
+    Exit;
+  if Ready and (Code = 0) then
+    RemovePrevious(PreviousDir, PreviousUninstaller, ExpandConstant('{app}'))
+  else
+    Log('The Commander in ' + PreviousDir + ' stays, as the new one is not set up');
+  if FileExists(PreviousExe) and not SharesFiles(ExpandConstant('{app}'), PreviousDir) then begin
+    Log('The old program is still there: ' + PreviousExe);
+    if not WizardSilent then
+      SuppressibleMsgBox('Commander is now installed in ' + ExpandConstant('{app}') + '.' + #13#10 +
+        'The old program is still there: ' + PreviousExe + '. When the new one works, you can delete it.', mbInformation, MB_OK, IDOK);
+  end;
 end;
 
 { SafeToDelete keeps the uninstaller from offering a folder that is more

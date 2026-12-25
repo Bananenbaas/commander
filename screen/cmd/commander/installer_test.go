@@ -5,6 +5,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -72,6 +73,8 @@ func TestInstallerScript(t *testing.T) {
 		"'Commander can''t save files in ' + Dir + '. Choose another folder.'",
 		"'The configuration folder can''t be the program folder, ' + App + ', or contain it. Choose another folder.'",
 		"'Commander will be moved from ' + PreviousDir + ' to ' + ExpandConstant('{app}') + '. Your settings are kept.'",
+		"'Commander is now installed in ' + ExpandConstant('{app}') + '.'",
+		"'The old program is still there: ' + PreviousExe + '. When the new one works, you can delete it.'",
 		"'Configuration folder'",
 		"'Where Commander keeps your buttons, pictures and settings.'",
 		"'Commander uses this folder. If it does not exist, it is created. If you already use this folder, your settings are kept. '",
@@ -131,6 +134,31 @@ func TestInstallerScript(t *testing.T) {
 	sa, err := parseSetup([]string{"--setup", `D:\My config`, "--start-with-windows", "on", "--check-updates", "off"})
 	if err != nil || sa.dir != `D:\My config` || sa.autostart == nil || !*sa.autostart || sa.checkUpdates == nil || *sa.checkUpdates {
 		t.Errorf("parseSetup of the installer's arguments = %+v, %v", sa, err)
+	}
+}
+
+func TestInstallerRemovesTheOldProgramLast(t *testing.T) {
+	iss := installerFile(t, "commander.iss")
+	if strings.Contains(iss, "/VERYSILENT") {
+		t.Error("the Setup runs the old uninstaller, which also removes the new shortcut and apps list entry")
+	}
+	step := iss[strings.Index(iss, "procedure CurStepChanged("):]
+	ran, removed := strings.Index(step, "Exec(ExpandConstant('{app}\\commander.exe')"), strings.Index(step, "RemovePrevious")
+	if strings.Contains(step[:max(ran, 0)], "ssInstall ") || ran < 0 || removed < ran {
+		t.Error("the old program goes before the new one has run")
+	}
+	workflow, err := os.ReadFile(filepath.Join("..", "..", "..", ".github", "workflows", "release.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fonts := regexp.MustCompile(`\.\./dist/(OFL-\w+\.txt)`).FindAllStringSubmatch(string(workflow), -1)
+	if len(fonts) == 0 {
+		t.Fatal("release.yml names no OFL license")
+	}
+	for _, font := range fonts {
+		if !strings.Contains(iss, "'"+font[1]+"'") {
+			t.Errorf("after a move %s stays in the old folder", font[1])
+		}
 	}
 }
 

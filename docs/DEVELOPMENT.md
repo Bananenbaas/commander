@@ -468,8 +468,9 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   (`InstallLocation`) tells it from the portable version. In
   `installer/commander.iss`, `{app}` is the chosen folder and `KnownDir` the
   one Commander is installed in now, or the default. An install in another
-  folder runs the old uninstaller before the files are copied, never after:
-  the two share the apps list entry and the shortcut
+  folder never runs the old uninstaller, as the two share the apps list entry
+  and the shortcut. It removes the old program by name once the new one is set
+  up, so a file added to `[Files]` is also added to `RemovePrevious`
   (`docs/design/installer-portable.md`, "Program folder"). An installed
   Commander up to v0.3.0-beta.3 with such a `config\` ran as portable;
   `takeOverSettings` takes over its preferences into `%APPDATA%` once, and must

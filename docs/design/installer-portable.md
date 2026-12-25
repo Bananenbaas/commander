@@ -244,12 +244,34 @@ is refused, and so is a link in place of the file, of `config\commander` or of
 `config\`.
 
 **Another folder than before.** Windows has one apps list entry for the
-`AppId`, and the Start menu one shortcut, so the old uninstaller must not run
-after the new install: it would remove both. The script runs it silently just
-before the files are copied (`RemovePrevious`). It removes only what its
-own log lists, asks nothing, and leaves the settings alone. When it is missing
-or fails, the Setup logs that and goes on: the entry and the shortcut are
-written over, and the old files stay. `commander.exe --setup` gets
+`AppId`, and the Start menu one shortcut, so the old uninstaller must not run:
+it would remove both, also when the new install then fails. The Setup installs
+first. The old program goes only when Setup has finished the new one and
+`commander.exe --setup` ended well (`RemovePrevious` in `ssPostInstall`), so a
+move that fails halfway leaves a Commander that works:
+
+- canceled or failed while the files are copied: Setup takes the new files
+  back, and the old program, its entry, its shortcut and its Run value were not
+  touched;
+- `--setup` didn't start or failed: both programs stay. The entry and the
+  shortcut name the new one;
+- `commander.exe` can't be removed from the old folder: both stay, and the new
+  one is set up.
+
+In the last two cases the Setup says so when the new install is done, except in
+a silent install, where only the log does. One gap is left: when Windows refuses
+the apps list entry after the shortcut was written, Setup takes back the
+shortcut too. The old program still works, but must be started from its folder.
+
+`RemovePrevious` deletes by name what the Setup ever put there: `commander.exe`,
+the license texts and the uninstaller the apps list named before the install. A
+file added to `[Files]` must be added to that list too. It also deletes the
+files an update noted (`docs/DEVELOPMENT.md`), and the folder when it is then
+empty. It does nothing when the old folder is the new one in another spelling
+(it tries that with a file), or when a link leads there: Inno's RedirectionGuard
+doesn't let Setup follow links a user made.
+
+`commander.exe --setup` gets
 `--moved-from "<old program folder>"`, so that Start with Windows off also
 removes a Run value that still names the old program.
 
@@ -442,6 +464,7 @@ name it, were added on 2026-12-25 and are proposals; the rest is approved.
 | Page 5 heading | Ready to install |
 | Page 5 body | Commander is installed in {app}. |
 | Page 5 body, another folder than before | Instead of the line above: Commander will be moved from {old path} to {app}. Your settings are kept. |
+| After a move, the old program is still there | Commander is now installed in {app}. The old program is still there: {old path}\commander.exe. When the new one works, you can delete it. (The first sentence is on a line of its own. Button: OK) |
 | Page 7 heading | Commander is installed |
 | Page 7 checkbox | Start Commander now |
 | Buttons | Back, Next, Install, Finish, Cancel |
@@ -598,8 +621,9 @@ Still open:
 - The WebView2 check of "Privacy statement" above is not done.
 - The Setup with the page for the program folder (2026-12-25) is compiled with
   Inno Setup 6.7.4 but has not run yet. Only its check of the folder ran, on
-  test folders. The look of the page, a move to another folder with the old
-  uninstaller, a silent install, an install over an older one and the
+  test folders, and later the functions that remove the old program, the update
+  files and the folders at uninstall. The look of the page, a move to another
+  folder, a silent install, an install over an older one and the
   uninstall need a desktop check.
 - Compiling the script, installing Inno Setup on the runner, the zip, and
   the uninstaller's form and Recycle Bin are first seen when the workflow
