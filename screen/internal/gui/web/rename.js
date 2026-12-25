@@ -110,7 +110,11 @@
         if (res && Array.isArray(res.modules)) {
           api.onModules(res.modules);
         }
+        var within = renameEls[id].node.contains(document.activeElement);
         renaming = "";
+        if (within) {
+          renameClose(id);
+        }
       });
     }
 

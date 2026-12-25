@@ -60,7 +60,7 @@ func TestDeleteDialogWiring(t *testing.T) {
 		"keepBtn.addEventListener(\"click\", function () {\n      if (ask && !ask.busy) {\n        dlg.close();\n      }\n    });",
 		"if (ask && ask.busy) {\n        e.preventDefault();\n      }",
 		`if (e.key !== "Tab") {`,
-		"if (a && !a.done && a.back && a.back.isConnected) {\n        a.back.focus();\n      }",
+		"if (a && a.done) {\n        onDone();\n      } else if (a && a.back && a.back.isConnected) {\n        a.back.focus();\n      }",
 		"Promise.resolve(a.onDelete(!!filesBox.checked))",
 		`deleteDlg.open(savedName(), deleteBtn, doDelete);`,
 		`api.call("deleteGameProfile", { id: ed.id, version: str(ed.saved.version), files: !!files })`,
@@ -80,8 +80,9 @@ func TestDeleteDialogWiring(t *testing.T) {
 	for _, want := range []string{
 		`api.call("keptGameProfiles")`,
 		`api.call("loadGameProfile", { id: id })`,
-		`sec.node.hidden = !page.isNew() || (list === null && !error);`,
-		`api.plainError("Could not save", res && res.error || "The reason is unknown")`,
+		`sec.node.hidden = !page.isNew() || (list === null && !notRead && !notRestored);`,
+		`var NOT_RESTORED = "Could not restore";`,
+		`api.plainError(NOT_RESTORED, res && res.error || "The reason is unknown")`,
 	} {
 		if !strings.Contains(kept, want) {
 			t.Errorf("kept.js lacks %s", want)

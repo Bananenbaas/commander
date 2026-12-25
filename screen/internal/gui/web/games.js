@@ -332,7 +332,7 @@
   // delete, the focus back on the control that opened it.
   var dialogs = 0;
 
-  function createDeleteDialog(el) {
+  function createDeleteDialog(el, onDone) {
     dialogs += 1;
     var key = "gdel-" + dialogs;
     var dlg = el("dialog", "work gdialog");
@@ -443,7 +443,9 @@
     dlg.addEventListener("close", function () {
       var a = ask;
       ask = null;
-      if (a && !a.done && a.back && a.back.isConnected) {
+      if (a && a.done) {
+        onDone();
+      } else if (a && a.back && a.back.isConnected) {
         a.back.focus();
       }
     });
@@ -640,6 +642,7 @@
       fullAt: "", // the id of the device whose row says that all its places are in use
       making: false, // the call that makes this the default profile runs
       naming: false, // the copy just made gets the focus on its name
+      landing: false,
       notes: [], // lines after a save or a delete
       barError: "",
       fieldErrors: {}, // a refusal of the last save per field: name, shortName, program
@@ -659,6 +662,7 @@
     // being typed in keeps its focus and text.
 
     var head = el("h1", "", "");
+    head.tabIndex = -1;
     var node = el("div", "gedit");
 
     function add(parent) {
@@ -904,7 +908,7 @@
     }
 
     // The question before Delete: the dialog over the page.
-    var deleteDlg = createDeleteDialog(el);
+    var deleteDlg = createDeleteDialog(el, land);
     var deleteNote = el("p", "note error");
     deleteNote.hidden = true;
 
@@ -932,6 +936,7 @@
         if (api.onSaved) {
           api.onSaved("", id);
         }
+        land();
       }
     });
 
@@ -1208,6 +1213,17 @@
         nameIn.focus();
         nameIn.select();
       }
+      if (ready && ed.landing) {
+        ed.landing = false;
+        if (!document.activeElement || !document.activeElement.getClientRects().length || document.activeElement === document.body) {
+          head.focus({ preventScroll: true });
+        }
+      }
+    }
+
+    function land() {
+      ed.landing = true;
+      draw();
     }
 
     // changed is called after every change to the draft.
@@ -1245,6 +1261,9 @@
         if (ed.id === "") {
           placesOf(res).forEach(function (p) {
             setPlace(res, p.id, freePlace(p, null));
+            if (ed.draft) {
+              setPlace(ed.draft, p.id, placeOf(res, p.id));
+            }
           });
         }
         ed.loadError = "";
@@ -1327,7 +1346,7 @@
       ed.changed = false;
       ed.fullAt = "";
       ed.deleteNote = "";
-      ed.naming = false;
+      ed.naming = ed.landing = false;
       ed.pickError = "";
       kept.forget();
       draw();
@@ -1533,6 +1552,7 @@
             if (api.onSaved) {
               api.onSaved(oldId, "desktop");
             }
+            land();
             if (typed) {
               load();
             }

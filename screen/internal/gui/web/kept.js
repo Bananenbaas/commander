@@ -4,6 +4,7 @@
 (function () {
   var LOAD_KEPT = "Restore a deleted game profile";
   var NO_KEPT = "No deleted game profiles to restore.";
+  var NOT_RESTORED = "Could not restore";
 
   function listOf(res) {
     return (res && Array.isArray(res.profiles) ? res.profiles : []).filter(function (k) {
@@ -17,15 +18,17 @@
     var none = api.el("p", "note");
     var problem = api.el("p", "note error");
     var list = null;
-    var error = "";
+    var notRead = "";
+    var notRestored = "";
     var loading = "";
     var shape = null;
+    problem.setAttribute("role", "status");
     [row, none, problem].forEach(function (n) {
       sec.card.appendChild(n);
     });
 
     function draw() {
-      sec.node.hidden = !page.isNew() || (list === null && !error);
+      sec.node.hidden = !page.isNew() || (list === null && !notRead && !notRestored);
       if (sec.node.hidden) {
         return;
       }
@@ -46,7 +49,7 @@
       });
       row.hidden = !list || list.length === 0;
       page.setText(none, list !== null && list.length === 0 ? NO_KEPT : "");
-      page.setText(problem, error);
+      page.setText(problem, notRestored || notRead);
     }
 
     function mark(b, name, on) {
@@ -62,7 +65,7 @@
       function answered(found, why) {
         if (stays()) {
           list = found;
-          error = why;
+          notRead = why;
           draw();
         }
       }
@@ -86,7 +89,7 @@
     function ask(id) {
       var stays = page.staying();
       loading = id;
-      error = "";
+      notRestored = "";
       draw();
       api.call("loadGameProfile", { id: id }).then(function (res) {
         loading = "";
@@ -99,13 +102,13 @@
           page.loaded(res.id);
           return;
         }
-        error = ok ? "" : api.plainError("Could not save", res && res.error || "The reason is unknown");
+        notRestored = ok ? "" : api.plainError(NOT_RESTORED, res && res.error || "The reason is unknown");
         draw();
         read();
       }, function (err) {
         loading = "";
         if (stays()) {
-          error = api.plainError("Could not save", err);
+          notRestored = api.plainError(NOT_RESTORED, err);
         }
         draw();
       });
@@ -115,7 +118,7 @@
       node: sec.node, draw: draw, read: read,
       forget: function () {
         list = null;
-        error = "";
+        notRead = notRestored = "";
       }
     };
   }

@@ -26,6 +26,7 @@
     kb7Added: "",
     copyFailed: null,
     leaving: null, // what to do once the unsaved-changes question is answered
+    afterSave: null,
     busy: {}, // control key: true while its call runs
     notes: {}, // control key: {text, error}
     noticeRunning: "", // the call of the changed-keyboard notice that runs
@@ -2543,9 +2544,9 @@
   // whenSaved runs go now or, while a tab has unsaved changes, once the
   // user has answered the question in the page.
   function whenSaved(go) {
-    app.leaving = go;
+    app.leaving = app.afterSave = go;
     if (dirtyEditors().length === 0) {
-      app.leaving = null;
+      app.leaving = app.afterSave = null;
       go();
       return;
     }
@@ -2694,7 +2695,7 @@
     if (app.savingAll || list.length === 0) {
       return;
     }
-    var go = app.leaving;
+    var go = null;
     var failed = null;
     var quiet = function () {};
     // Only what the KB7 tabs save goes on the keyboard.
@@ -2702,6 +2703,7 @@
       return !!e.tab;
     });
     app.savingAll = true;
+    app.afterSave = app.leaving;
     app.savedAtRest = false;
     render();
     var begun = false;
@@ -2732,7 +2734,7 @@
     }).then(function () {
       app.savingAll = false;
       app.leaving = null;
-      go = closing.end() ? closeWindow : go;
+      go = closing.end() ? closeWindow : app.afterSave;
       if (!failed && forKeyboard && keyboard().rest) {
         app.savedAtRest = true;
       }
@@ -3322,13 +3324,14 @@
           return;
         }
         whenSaved(function () {
+          var shown = app.kb7Profile;
           app.making = true;
           app.makeError = "";
           render();
           call("newProfile", {}).then(function (res) {
             app.making = false;
             if (res && res.ok) {
-              profileMade(res.newProfile);
+              profileMade(res.newProfile, app.kb7Profile === shown);
               return;
             }
             app.makeError = plainError("Could not add a profile", (res && res.error) || "The reason is unknown");
@@ -3729,9 +3732,9 @@
   }
 
   // profileMade shows the KB7 profile just made, on the tab that is open.
-  function profileMade(n) {
+  function profileMade(n, stayed) {
     app.kb7Added = "profile:" + n;
-    if (dirtyEditors().length === 0) {
+    if (stayed && dirtyEditors().length === 0) {
       app.kb7Want = n;
       app.kb7Profile = n;
       kb7Editors().forEach(function (e) {

@@ -117,7 +117,7 @@ func TestRenameWhileTyping(t *testing.T) {
 	same(t, "the calls", p.asked("renameDevice"), []string{`renameDevice {"id":"g703","name":"my mouse"}`})
 	same(t, "the heading", p.say("h1"), "my mouse")
 	same(t, "the row", p.say(keyed("nav:g703")+" .label"), "my mouse")
-	p.focus("after Enter", "")
+	p.focus("after Enter", "rename:g703")
 
 	p.click(keyed("rename:g703"))
 	same(t, "the text of the open field", p.value(field), "my mouse")

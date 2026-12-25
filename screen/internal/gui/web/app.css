@@ -1238,7 +1238,8 @@ h1 {
 }
 
 .work:focus,
-.work:focus-visible { outline: none; }
+.work:focus-visible,
+h1:focus-visible { outline: none; }
 
 .work::backdrop {
   background: color-mix(in srgb, var(--bg) 72%, transparent);
