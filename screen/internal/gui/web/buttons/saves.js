@@ -9,9 +9,19 @@
     return res && typeof res === "object" ? res : {};
   }
 
-  function sender(api, device, s) {
+  function sender(api, device, s, load) {
     function sideOf(side) {
       return { device: side.device, profile: side.profile, version: side.version, buttons: D.copy(D.sorted(side.buttons)) };
+    }
+
+    function took(sides, res) {
+      sides.forEach(function (side, i) {
+        if (s.saved && s.isShown(side)) {
+          s.follow(s.saved.buttons, side.buttons);
+          s.saved.version = versionOf(res, i);
+          s.saved.buttons = side.buttons;
+        }
+      });
     }
 
     function readOther(side) {
@@ -28,6 +38,17 @@
       }, function (err) {
         return { problem: api.plainError(words.notRead, err) };
       });
+    }
+
+    function shownAgain(sides, res) {
+      took(sides, res);
+      s.outside = false;
+      sides.forEach(function (side, i) {
+        if (s.held && s.isShown(side)) {
+          Object.assign(s.held, { version: versionOf(res, i), base: side.buttons, clashed: false });
+        }
+      });
+      load();
     }
 
     return {
@@ -53,6 +74,7 @@
           return { problem: all.map(function (one) { return one.problem; }).filter(Boolean)[0] || "", clash: all.some(function (one) { return one.clash; }) };
         });
       },
+      took: took,
       savedElsewhere: function (sides, res) {
         s.others = s.others.filter(function (other) {
           return !sides.some(function (side, i) {
@@ -63,6 +85,9 @@
             return is && D.same(side.buttons, other.buttons);
           });
         });
+        if (sides.some(s.isShown)) {
+          shownAgain(sides, res);
+        }
         s.changed();
       },
       refused: function (res) {
@@ -139,13 +164,7 @@
     }
 
     function done(res, sides) {
-      sides.forEach(function (side, i) {
-        if (s.saved && s.isShown(side)) {
-          s.follow(s.saved.buttons, side.buttons);
-          s.saved.version = versionOf(res, i);
-          s.saved.buttons = side.buttons;
-        }
-      });
+      sending.took(sides, res);
       s.others = [];
       s.held = null;
       s.outside = false;
@@ -321,12 +340,12 @@
         if (from.shows !== s.shows) {
           return answer("gone");
         }
-        if (problem) {
-          return answer("error", problem);
-        }
         if (got[1].clash) {
           s.outside = s.outside || isChanged(at, button, from);
-          return clashed(at, from, s.changedOutside());
+          return clashed(at, from, [problem].concat(s.changedOutside()).filter(Boolean).join(" "));
+        }
+        if (problem) {
+          return answer("error", problem);
         }
         return !got[0] || again || all && s.outside ? clashed(at, from) : send(at, button, from, true);
       });
@@ -336,7 +355,7 @@
   }
 
   function create(api, device, s, load) {
-    var sending = sender(api, device, s);
+    var sending = sender(api, device, s, load);
     var one = buttonSaver(sending, s, load);
     return { save: saver(sending, s, load), open: one.open, isStill: one.isStill, saveButton: one.saveButton, keep: one.keep };
   }

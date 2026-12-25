@@ -11,7 +11,7 @@ import (
 
 func init() {
 	comparedTests = append(comparedTests,
-		TestChangeInAnotherProfileDuringASave, TestChangeInAnotherProfileDuringASaveOfThePopup, TestBackInAProfileThatWasChanged, TestSaveEndsWhileThePageIsReadAgain, TestProfileThatGoesDuringASave, TestLayoutOfAChangeInAnotherProfile,
+		TestChangeInAnotherProfileDuringASave, TestChangeInAnotherProfileDuringASaveOfThePopup, TestBackInAProfileThatWasChanged, TestSaveEndsWhileThePageIsReadAgain, TestProfileThatGoesDuringASave, TestBackInAProfileDuringItsSave, TestLayoutOfAChangeInAnotherProfile,
 	)
 }
 
@@ -106,7 +106,13 @@ func TestChangeInAnotherProfileDuringASave(t *testing.T) {
 
 func TestChangeInAnotherProfileDuringASaveOfThePopup(t *testing.T) {
 	own := strings.NewReplacer("1:1 Horn, 1:2 Map", "1:2 Map, 1:8 HornX", "1:1 Horn, 1:2 Chart", "1:2 Chart, 1:8 HornX")
-	each(t, changedElsewhere(), func(t *testing.T, c elsewhere) {
+	cases := changedElsewhere()
+	cases["at the same place, and this profile can't be read"] = elsewhere{
+		[]object{{"error": "deviceProfile: something broke"}, padWith("b2", aButton(5, "Siren", nil))},
+		[]string{"kb7 1 b1: 1:1 Horn, 1:2 Map and displaypad desktop b1: 1:0 Power, 1:5 Lights"},
+		[]string{"kb7 1 b1: 1:1 Horn, 1:2 Map and displaypad desktop b2: 1:0 Boost, 1:5 Lights"}, notReadLine + " " + padElsewhere,
+	}
+	each(t, cases, func(t *testing.T, c elsewhere) {
 		p := movedToThePad(t)
 		p.dragAndDrop(at(1), at(8), still)
 		clicking(at(8), changeShows)(p)
@@ -232,6 +238,39 @@ func TestProfileThatGoesDuringASave(t *testing.T) {
 		same(t, "the save worked", ok, len(c.errors) == 0)
 		same(t, "the errors", p.seen().Errors, c.errors)
 		p.bar("after the answer", c.bar)
+	})
+}
+
+func TestBackInAProfileDuringItsSave(t *testing.T) {
+	each(t, map[string]bool{"and it is read before the save ends": false, "and it is read after the save ends": true}, func(t *testing.T, late bool) {
+		p := open(t, screen{before: keepStores})
+		p.put("move", 0, "kb7", 0)
+		p.js("testStores.kb7.show(1)", nil)
+		p.forward(time.Second)
+		p.fromNow()
+		p.next("saveDeviceProfiles", object{"wait": true})
+		p.js("void testStores.kb7.save()", nil)
+		p.next("deviceProfile", object{"wait": late, "early": true})
+		p.js("testStores.kb7.show(0)", nil)
+		p.forward(time.Second)
+		if !late {
+			p.js("testStores.kb7.move({ page: 1, position: 7 }, { page: 1, position: 8 })", nil)
+		}
+		p.release("saveDeviceProfiles", 1)
+		p.forward(time.Second)
+		if late {
+			p.release("deviceProfile", 1)
+			p.forward(time.Second)
+			p.js("testStores.kb7.move({ page: 1, position: 7 }, { page: 1, position: 8 })", nil)
+		}
+		same(t, "the buttons", p.titlesShown(), "Lights Horn Map Radio Camera Reset Chat - Lights - - -")
+		p.fromNow()
+		p.next("saveDeviceProfile", object{"file": "save.changed"})
+		p.js("void testStores.kb7.save()", nil)
+		p.forward(time.Second)
+		same(t, "the buttons after a save that was refused once", p.titlesShown(), "Lights Horn Map Radio Camera Reset Chat - Lights - - -")
+		same(t, "the number of saves", len(p.saves()), 2)
+		p.bar("in the end", "")
 	})
 }
 
