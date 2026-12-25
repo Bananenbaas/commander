@@ -19,8 +19,10 @@ for this protocol.
 
 Parts marked **New** come with the version of Commander after
 v0.3.0-beta.3. You can leave all of them out: a plugin written for an
-earlier version keeps working without a change. The new parts are together
-in [New in the next version](#new-in-the-next-version).
+earlier version keeps working without a change, as long as it sends its
+hello and lists every action in it. Commander no longer sends an action
+that isn't in the hello. The new parts are together in
+[New in the next version](#new-in-the-next-version).
 
 ## On disk
 
@@ -406,7 +408,7 @@ confirm_off = ["plugin star-citizen eject"]
 |---|---|
 | a line, its line end included | 64 KiB; a longer line stops the plugin |
 | values, actions and signals in a hello | 1000 of each; the rest is left out |
-| dangerous actions that Commander remembers for a plugin | 256 |
+| dangerous actions of a plugin that Commander still knows after it restarts | 256 |
 
 A session with these parts, `>` from Commander, `<` from the plugin:
 
