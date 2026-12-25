@@ -3,6 +3,7 @@
 package browsertest
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -11,6 +12,7 @@ func init() {
 	comparedTests = append(comparedTests,
 		TestCallThatGetsNoAnswer, TestCallThatTakesLong, TestAnswerAfterCommanderWasSilent,
 		TestCommanderAnswersAgainAtStartup, TestCommanderAnswersAgainOnAGameProfile, TestCommanderAnswersAgainWithUnsavedChanges, TestCommanderAnswersAgainForAnotherTab,
+		TestCommanderAnswersAgainWithUnsavedChangesOfTheMouse, TestCommanderAnswersAgainForAPicture,
 		TestStateAfterCommanderWasSilent, TestOlderStateAfterCommanderWasSilent,
 	)
 }
@@ -140,6 +142,63 @@ func TestCommanderAnswersAgainForAnotherTab(t *testing.T) {
 	same(t, "the tab", p.seen().Tab, "buttons")
 	clicking(keyed("tab:lighting"))(p)
 	same(t, "the errors on Lighting", p.seen().Errors, []string{})
+}
+
+func TestCommanderAnswersAgainWithUnsavedChangesOfTheMouse(t *testing.T) {
+	alongside(t)
+	for _, on := range focusPages {
+		if on.page != "g703" {
+			continue
+		}
+		t.Run(on.tab, func(t *testing.T) {
+			p := open(t, screen{})
+			p.visitTab(on.page, on.tab)
+			p.silent("mouse", func(p *page) {
+				p.wake()
+				on.change(p)
+			})
+			same(t, "the errors while Commander is silent", p.seen().Errors, []string{noSign, "Could not read the G703. " + noSign})
+			bar := p.seen().Bar
+			p.release("alive", 1)
+			p.forward(time.Second)
+			same(t, "the errors", p.seen().Errors, []string{})
+			same(t, "the bar", p.seen().Bar, bar)
+			if bar == "" {
+				t.Error("nothing was unsaved")
+			}
+			p.fromNow()
+			p.wake()
+			same(t, "what is read with unsaved changes and no error", p.asked("mouse"), []string{})
+			p.release("mouse", 1)
+		})
+	}
+}
+
+func TestCommanderAnswersAgainForAPicture(t *testing.T) {
+	const notDrawn = "Could not draw this button. " + noSign
+	each(t, map[string]struct {
+		before, during func(*page)
+		where          string
+	}{
+		"on the page":  {func(*page) {}, clicking(keyed("bpage:2")), "#main"},
+		"in the popup": {(*page).lightsX, func(p *page) { p.write(popupText, "Y") }, popup},
+	}, func(t *testing.T, c struct {
+		before, during func(*page)
+		where          string
+	}) {
+		p := open(t, screen{})
+		c.before(p)
+		p.silent("renderButton", c.during)
+		if says := p.say(c.where); !strings.Contains(says, notDrawn) {
+			t.Fatalf("while Commander is silent: %s", says)
+		}
+		p.release("alive", 1)
+		p.forward(time.Second)
+		if says := p.say(c.where); strings.Contains(says, notDrawn) {
+			t.Errorf("after that: %s", says)
+		}
+		p.release("renderButton", 1)
+	})
 }
 
 func TestStateAfterCommanderWasSilent(t *testing.T) {

@@ -1909,8 +1909,8 @@
       });
     }
 
-    // refresh reads the mouse again, unless the draft has changes or a
-    // save or a restore runs. The service is read again either way.
+    // refresh reads the service again, and the mouse unless a save or a restore
+    // runs, or the draft has changes and the last reading went well.
     function refresh() {
       if (notice) {
         notice.load();
@@ -1920,9 +1920,10 @@
       }
       if (unsaved()) {
         setAway(!isConnected(api.state()));
-        return;
       }
-      load();
+      if (!unsaved() || pg.loadError) {
+        load();
+      }
     }
 
     // Saving and restoring

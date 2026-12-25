@@ -102,6 +102,14 @@
         round += 1;
         running = 0;
       },
+      retry: function () {
+        Object.keys(drawn).forEach(function (key) {
+          if (drawn[key].error) {
+            delete asked[key];
+          }
+        });
+        tell();
+      },
       onDrawn: function (fn) {
         told = told.concat(fn);
         return function () {

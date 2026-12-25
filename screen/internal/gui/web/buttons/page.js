@@ -358,7 +358,10 @@
           draw();
         }
       },
-      refresh: store.refresh,
+      refresh: function () {
+        pictures.retry();
+        store.refresh();
+      },
       dirty: store.dirty,
       save: function () {
         return popup.changed() ? popup.save().then(function (ok) {
