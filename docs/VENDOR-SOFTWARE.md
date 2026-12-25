@@ -1,8 +1,9 @@
-# Switching off the maker's software
+# Turning off the maker's software
 
-Commander and a maker's program should not drive the same device at the same
-time. While the maker's program runs, Commander leaves that device alone and
-the window says so; it takes the device back when the program has closed.
+Commander and the maker's software shouldn't control the same device at the same
+time. While that software is running, Commander doesn't use the device and tells
+you so in its window. When you close the software, Commander starts using the
+device again.
 You can keep the maker's software installed and start it whenever you need
 it, for instance for a firmware update.
 
@@ -28,7 +29,7 @@ in [`vendor-services.md`](vendor-services.md).
 
 1. Quit Base Camp (its icon in the system tray), and `Makalu Monitor`
    if it runs.
-2. Switch off its start with Windows: Task Manager, Startup apps, Base Camp,
+2. Turn off its start with Windows: Task Manager, Startup apps, Base Camp,
    Disable.
 3. Open `services.msc`, open `BaseCampService`, set its startup type to
    Manual and stop it.
@@ -47,8 +48,8 @@ go of the DisplayPad as long as any part of it runs.
 - After you sign in to Windows, your motherboard may show RGB Fusion's colors for
   a moment. Commander then puts your lighting back.
 - If you'd rather stop RGB Fusion, close its window first. Then go to the
-  motherboard's page in Commander and select **Switch RGB Fusion off**, the
+  motherboard's page in Commander and select **Turn RGB Fusion off**, the
   button with the power symbol. After that, RGB Fusion doesn't start with Windows
   anymore. If you open RGB Fusion later, it starts with Windows again.
 - If the page tells you that RGB Fusion still starts with Windows, select
-  **Switch RGB Fusion off** again.
+  **Turn RGB Fusion off** again.
