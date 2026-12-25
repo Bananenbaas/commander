@@ -214,6 +214,9 @@ typed error or a sentinel, and the layer above words it (`errors.Is` and
   shows" and in the popup: "Could not draw this button. That icon can't be
   read.", "... The picture can't be read.", "... star.png is missing.", or the
   sentence about a file that is too large.
+- A save on a page of the KB7, the DisplayPad, or a game profile, when another program
+  keeps the file open: "Could not save. Another program is using
+  C:\Games\Commander\devices\kb7\profiles\desktop.toml.", as in a message box (below).
 - The end of a save, when the files are saved and Commander still has to send
   them: "Could not send the changes to your devices yet. Commander tries
   again within a minute."

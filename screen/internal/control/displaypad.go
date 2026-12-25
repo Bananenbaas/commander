@@ -206,7 +206,7 @@ func (s *Service) padAnswer(call, changed string, res store.Result, err error) m
 	}
 	if err != nil {
 		s.logf("control: %s: %v", call, err)
-		return map[string]any{"ok": false, "error": err.Error()}
+		return map[string]any{"ok": false, "error": s.storeErrorText(err)}
 	}
 	backups := res.Backups
 	if backups == nil {

@@ -5,6 +5,7 @@ package control
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 
 	"github.com/Bananenbaas/commander/screen/internal/access"
@@ -99,7 +100,18 @@ func (s *Service) storeErrorText(err error) string {
 	case errors.As(err, &pe):
 		return fmt.Sprintf("%s can hold %d different pictures. This would make %d.", s.kb7Naming().AtStart(), pe.Max, pe.Want)
 	}
+	if path := fileInUse(err); path != "" {
+		return "Another program is using " + path + "."
+	}
 	return err.Error()
+}
+
+func fileInUse(err error) string {
+	var pe *fs.PathError
+	if _, several := err.(interface{ Unwrap() []error }); several || !isAny(err, inUse) || !errors.As(err, &pe) {
+		return ""
+	}
+	return pe.Path
 }
 
 func (s *Service) kb7Busy() bool {

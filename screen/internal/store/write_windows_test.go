@@ -4,6 +4,7 @@ package store
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"testing"
 	"time"
@@ -39,11 +40,9 @@ func TestReplaceWhenAFileStaysInUse(t *testing.T) {
 	mustPut(t, dir, "settings.toml", "old")
 	w := newWriter(dir)
 	tries, waits := 0, 0
-	var last *os.LinkError
 	w.rename = func(from, to string) error {
 		tries++
-		last = &os.LinkError{Op: "rename", Old: from, New: to, Err: windows.ERROR_ACCESS_DENIED}
-		return last
+		return &os.LinkError{Op: "rename", Old: from, New: to, Err: windows.ERROR_ACCESS_DENIED}
 	}
 	var total, previous time.Duration
 	w.wait = func(pause time.Duration) {
@@ -54,8 +53,9 @@ func TestReplaceWhenAFileStaysInUse(t *testing.T) {
 		}
 		previous = pause
 	}
-	if err := w.put("settings.toml", []byte("new")); err != last {
-		t.Errorf("err = %v, want the last rename error", err)
+	err := w.put("settings.toml", []byte("new"))
+	if want := "rename " + w.abs("settings.toml") + ": " + windows.ERROR_ACCESS_DENIED.Error(); err == nil || err.Error() != want {
+		t.Errorf("err = %v, want %s", err, want)
 	}
 	if waits < 2 || tries != waits+1 || total < 500*time.Millisecond {
 		t.Errorf("%d tries and %d waits totaling %v", tries, waits, total)
@@ -98,6 +98,31 @@ func TestReplaceWithAFileOpenOnWindows(t *testing.T) {
 		t.Fatalf("error %v after %d waits", err, waits)
 	}
 	sameTree(t, "after closing the file", snapshot(t, dir), map[string]string{"settings.toml": "new"})
+}
+
+func TestReplaceNamesTheFileAnotherProgramKeepsOpen(t *testing.T) {
+	for name, share := range map[string]uint32{
+		"for itself":                   0,
+		"others may read it":           windows.FILE_SHARE_READ,
+		"others may read and write":    windows.FILE_SHARE_READ | windows.FILE_SHARE_WRITE,
+		"others may do as they please": windows.FILE_SHARE_READ | windows.FILE_SHARE_WRITE | windows.FILE_SHARE_DELETE,
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			mustPut(t, dir, "settings.toml", "old")
+			w := newWriter(dir)
+			w.wait = func(time.Duration) {}
+			openWith(t, w.abs("settings.toml"), share)
+			err := w.put("settings.toml", []byte("new"))
+			if err == nil && share&windows.FILE_SHARE_DELETE != 0 {
+				return
+			}
+			var pe *fs.PathError
+			if !errors.As(err, &pe) || pe.Path != w.abs("settings.toml") || !errors.Is(err, windows.ERROR_SHARING_VIOLATION) {
+				t.Errorf("error %v", err)
+			}
+		})
+	}
 }
 
 func TestReplaceWhenAFileStaysUnreadable(t *testing.T) {

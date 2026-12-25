@@ -182,8 +182,11 @@ func (w *writer) renameTemp(name, target, rel string, had *content) error {
 		if err == nil {
 			err = w.rename(name, target)
 		}
-		if err == nil || !fileInUse(err) || pause > remaining {
-			return err
+		if err == nil {
+			return nil
+		}
+		if !fileInUse(err) || pause > remaining {
+			return notReplaced(target, err)
 		}
 		w.wait(pause)
 		remaining -= pause
