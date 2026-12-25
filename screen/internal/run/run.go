@@ -80,15 +80,17 @@ type Deps struct {
 
 type Trace interface {
 	Dump(reason string)
+	Recent(reason string)
 	Mark(text string)
 	Answered()
 }
 
 type noTrace struct{}
 
-func (noTrace) Dump(string) {}
-func (noTrace) Mark(string) {}
-func (noTrace) Answered()   {}
+func (noTrace) Dump(string)   {}
+func (noTrace) Recent(string) {}
+func (noTrace) Mark(string)   {}
+func (noTrace) Answered()     {}
 
 type Resume struct {
 	Profile byte
@@ -649,7 +651,7 @@ func (l *loop) connect(ctx context.Context) {
 	l.failures = 0
 	l.resume = nil
 	l.nextFrame, l.streamed, l.ackLogged, l.lockLogged = l.now().Add(quiet), false, false, false
-	l.mix.after = l.now().Add(quiet)
+	l.mix.after, l.mix.owed = l.now().Add(quiet), false
 	l.startHealth()
 	l.readNames()
 	if !l.switchTo(ctx, target, how) {

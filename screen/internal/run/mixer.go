@@ -47,6 +47,8 @@ type mixer struct {
 	changes <-chan struct{}
 	dirty   bool
 	after   time.Time
+	settled time.Time
+	owed    bool
 	first   map[string]int
 	reads   int
 	shown   []string
@@ -97,7 +99,7 @@ func (l *loop) mixerKB() (mixerKeyboard, bool) {
 func (l *loop) mixStep(ctx context.Context) {
 	m := &l.mix
 	mk, ok := l.mixerKB()
-	if !ok || !m.dirty || l.now().Before(m.after) || l.locked() {
+	if !ok || !m.dirty || l.now().Before(m.after) || l.lightsFirst() || l.locked() {
 		return
 	}
 	m.dirty = false
@@ -184,11 +186,13 @@ func (l *loop) sendMixer(mk mixerKeyboard, sys Session, progs []Session) error {
 			return err
 		}
 		m.list, m.sys, m.levels = nil, nil, nil
-		if err := mk.WriteMixerList(b); err != nil {
+		err = mk.WriteMixerList(b)
+		m.settled, m.owed = l.now().Add(mixSettle), true
+		if err != nil {
 			return err
 		}
 		m.list, m.shown = names, ids
-		m.dirty, m.after = true, l.now().Add(mixSettle)
+		m.dirty, m.after = true, m.settled
 		return nil
 	}
 	m.shown = ids

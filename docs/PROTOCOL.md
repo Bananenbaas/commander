@@ -502,6 +502,8 @@ within the capture.
 | A profile switch (`0x06`) sent right after the redraw request that follows a `0x25` write went well | observed (own program, an apply between two profiles) |
 | What the keyboard is busy with after an event, and whether the read is needed or only the time it takes | unknown |
 | The mixer list (`0x28`, see the volume mixer page) is written whenever the programs with sound change, so also right after an event. Since 2026-11-30 our own program reads the names (`ba`) before every such write. Whether a `0x28` write right after an event does what the tables above do, and whether it mattered | unknown |
+| At a start the first lighting set went out right after the `0x28` write and its status read, and bank 1 of that set was not acknowledged within 300 ms | observed (Commander's log, at every start), no capture |
+| The keyboard is still busy with the list then, as it is for the `a3` frames it ignores right after one. Our own program now waits 600 ms after the list before both | hypothesis |
 
 Our own program therefore reads a table between every keyboard event and the
 next table write. That order has not been run on a keyboard yet.

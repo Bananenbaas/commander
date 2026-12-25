@@ -18,6 +18,26 @@ lighting stream is in [`../PROTOCOL.md`](../PROTOCOL.md).
   hand. That loop saw a game start or end that this one hasn't seen yet, and
   without the poll the KB7 would switch twice.
 
+## The last lighting set
+
+A set sent after a profile switch replaces the colors the keyboard shows for
+that profile, and stays. So when the active profile has no lighting, `run`
+sends one last set with that profile's stored colors, and nothing follows it
+that could correct a wrong one.
+
+- `resting`: this last set is still to be sent. It is due in the loop like any
+  other set and never waits inside a step, because buttons, profile switches
+  and volume slides must still be read during the wait after a mixer list.
+- `frame` first reads the events that are waiting (`restRead`) and picks the
+  colors only when none is left. Another profile may have become active, or
+  one with lighting, and then this set must not go out.
+- `lightsFirst`: a new mixer list waits for the last set, and for one set after
+  every list (`mixer.owed`). Each list holds the lighting back for `mixSettle`,
+  so names that keep changing would otherwise keep the lighting away.
+- `settle` is the same wait when `run` stops or leaves the keyboard to Swarm
+  II. The loop no longer runs then, so it reads the events itself and follows
+  only the profile. Touches are dropped, as the actions have already stopped.
+
 ## Which profile the first connect takes
 
 - `Resume.Active`: the keyboard is known to be on `Profile`. `Resume.Known`: it

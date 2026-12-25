@@ -746,6 +746,11 @@ switch, and at most once per five minutes. When the replug advice comes after
 the trace was written, only the entries since then are written, once per
 episode.
 
+The first lighting set of a connection that is not acknowledged in full
+writes the last 40 entries (`Trace.Recent`), at most once per connection. It
+sends nothing to the keyboard and does not count as the writing of the whole
+trace, so a failure after it still writes that.
+
 **Detailed lines.** The setting Log detail (Normal or Detailed) is read
 through `appdata`: `appdata.Detailed()` says whether it is Detailed, and
 `appdata.Detailf(format, args...)` writes one line to Commander's log only
@@ -839,6 +844,18 @@ Tests that set the level set it back to Normal and register `nil` in a
   set must never be left half-written: one missing acknowledgement must not
   stop the remaining banks (`StreamLights` writes all six), or the keyboard
   apparently waits for the rest and the LEDs freeze until it is unplugged.
+- **Nothing on the stream for 600 ms after the mixer list.** The keyboard
+  ignores the volume frames sent right after the list (`0x28`), so they wait
+  `mixSettle` (600 ms; Swarm II waits about 580 ms). The lighting waits the
+  same time: `frameDue` gives no set before `mixer.settled`, and the last set
+  before a stop, or before a profile without lighting, waits for it too (see
+  "The last lighting set" in [`code/run.md`](code/run.md)). The time counts
+  from the end of the list write, also of one that failed, as the keyboard
+  may have taken it. The 2.5 s after `0x0e` do not cover it: the two
+  profile switches of a start can take longer than that, and then the list and
+  the first set went out back to back. In Commander's log the first set after
+  a start then missed the answer to bank 1. That the list is the cause is not
+  proven on a keyboard; the recent trace (see Diagnostics) is there to show it.
 - **Unplug and replug after an interrupted upload.** When `kb7screen` reports
   `keyboard.ErrUploadLeftOpen` (with a banner on the command line), the upload
   stopped after its opening frame may have been accepted. The keyboard may be
