@@ -1885,12 +1885,12 @@
     }
 
     // refresh reads the mouse again, unless the draft has changes or a
-    // call runs. The service is read again either way.
+    // save or a restore runs. The service is read again either way.
     function refresh() {
       if (notice) {
         notice.load();
       }
-      if (pg.running || unsaved()) {
+      if (writing() || unsaved()) {
         return;
       }
       load();
