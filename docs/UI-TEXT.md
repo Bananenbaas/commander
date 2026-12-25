@@ -632,14 +632,17 @@ outside Commander in the meantime." When Commander no longer has that game profi
 meantime."
 
 When another game profile took its place on the device, nothing was changed outside
-Commander, and Save puts the changes in that other one. The Buttons and Lighting pages
-then say: "Deep Dive replaced Space Trader on the KB7. Select Save to put your changes
-in Deep Dive, or Discard to throw them away." When Space Trader isn't the one on the
+Commander, and Save puts the changes in that other one. The Buttons page then says:
+"Deep Dive replaced Space Trader on the KB7. Select Save to put your changes in Deep
+Dive, or Discard to throw them away." When Space Trader isn't the one on the
 page, the second sentence says whose changes: "Select Save to put your Space Trader
 changes in Deep Dive, or Discard to throw them away." Without a name for the other one:
 "Another game profile replaced Space Trader on the KB7. Select Save to put your changes
 in that game profile, or Discard to throw them away." The popup of a button has the
-first sentence only. Both come from `web/buttons/words.js`.
+first sentence only. Both come from `web/buttons/words.js`. The Lighting page saves the
+lighting as a whole, so its second sentence says what goes: "Select Save to replace all
+lighting in Deep Dive with the lighting shown here, or Discard to throw your changes
+away." ("... all lighting in that game profile ..." without a name.)
 
 ### A button (2026-12-25)
 

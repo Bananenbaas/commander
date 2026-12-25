@@ -1906,7 +1906,8 @@
       var lines = [];
       var cls = "bbar-text";
       if (ed.changed) {
-        lines.push(ed.taken ? words.tookPlace(ed.taken.now, ed.taken.was, api.names.inSentence("kb7")) + " " + words.saveOrDiscardThere(ed.taken.now) :
+        lines.push(ed.taken ? words.tookPlace(ed.taken.now, ed.taken.was, api.names.inSentence("kb7")) + " Select Save to replace all lighting in " +
+          (ed.taken.now || "that game profile") + " with the lighting shown here, or Discard to throw your changes away." :
           "This profile's lighting was changed outside Commander since you opened it. Select Save to keep your version, or Discard to load the outside changes.");
         cls += " warm";
       } else if (!dirty) {

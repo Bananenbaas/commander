@@ -4,6 +4,7 @@ package browsertest
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
@@ -126,9 +127,15 @@ func TestAnotherGameProfileTookThePlace(t *testing.T) {
 }
 
 func TestAnotherGameProfileTookThePlaceOfTheLighting(t *testing.T) {
-	const outsideLight = "This profile's lighting was changed outside Commander since you opened it. Select Save to keep your version, or Discard to load the outside changes."
+	const (
+		outsideLight = "This profile's lighting was changed outside Commander since you opened it. Select Save to keep your version, or Discard to load the outside changes."
+		allLight     = " Select Save to replace all lighting in Deep Dive with the lighting shown here, or Discard to throw your changes away."
+		someonesAll  = " Select Save to replace all lighting in that game profile with the lighting shown here, or Discard to throw your changes away."
+	)
 	theirs := func(version, file, name string) object {
-		return object{"change": object{"version": version, "file": "devices/kb7/profiles/" + file + ".toml", "name": name}}
+		return object{"change": object{
+			"version": version, "file": "devices/kb7/profiles/" + file + ".toml", "name": name, "simple": object{"base": "static", "colors": []string{"#FF0000"}},
+		}}
 	}
 	seen := func(p *page) { p.wake() }
 	each(t, map[string]struct {
@@ -136,12 +143,12 @@ func TestAnotherGameProfileTookThePlaceOfTheLighting(t *testing.T) {
 		do     func(*page)
 		says   string
 	}{
-		"while the page stays open": {theirs("l7", "copy", "Deep Dive"), seen, placeTaken + placeAdvice},
+		"while the page stays open": {theirs("l7", "copy", "Deep Dive"), seen, placeTaken + allLight},
 		"seen by the save": {theirs("l7", "copy", "Deep Dive"), func(p *page) {
 			p.next("saveDeviceLight", object{"file": "save.changed"})
 			clicking(saveButton)(p)
-		}, placeTaken + placeAdvice},
-		"without a name":           {theirs("l7", "copy", ""), seen, someoneTook + someonesPart},
+		}, placeTaken + allLight},
+		"without a name":           {theirs("l7", "copy", ""), seen, someoneTook + someonesAll},
 		"the same game profile":    {theirs("l7", "profile-2", "Space Trader"), seen, outsideLight},
 		"in another file, renamed": {theirs("l7", "copy", "Space Trader"), seen, outsideLight},
 	}, func(t *testing.T, c struct {
@@ -158,6 +165,12 @@ func TestAnotherGameProfileTookThePlaceOfTheLighting(t *testing.T) {
 		c.do(p)
 		p.forward(time.Second)
 		same(t, "the line", p.say(".bbar-text.warm"), c.says)
+		p.fromNow()
+		clicking(saveButton)(p)
+		if sent := p.asked("saveDeviceLight"); len(sent) != 1 || !strings.Contains(sent[0], `"version":"l7"`) || !strings.Contains(sent[0], `"simple":{"base":`) {
+			t.Errorf("Save sent %q, not all lighting over the newer one", sent)
+		}
+		same(t, "the line after Save", p.say(".bbar-text.warm"), "")
 	})
 }
 
