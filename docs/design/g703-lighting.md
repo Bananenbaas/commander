@@ -745,11 +745,16 @@ On our mouse on 2026-12-04:
 | Values for both | 1 minute, 2 minutes, 5 minutes, 10 minutes |
 | Explanation (replaces the one of the second part) | When the G703 is idle, it switches to the lighting under Mouse idle. When you move it, the lighting under Mouse in use comes back. The G703 keeps the times itself, so they also work without Commander. (Since 2026-12-25; before, "When the G703 lies still, it switches to this lighting. When you move it, the lighting in use comes back.") |
 
-The two choices have no heading of their own: they stand under "While
-lying still", between its explanation and the choice of lighting. A first
-build gave them the heading "When the mouse lies still" at the end of the
-tab; seen in the window that read as a second subject, and the old
-explanation named a minute that is now a setting.
+Since 2026-12-07 the two choices stand in a card of their own, "Idle
+times", with the explanation under them. The card shows with "Mouse in use"
+and with "Mouse idle" (`window-redesign.md`, "Step 4, G703 Lighting and
+Buttons").
+
+Before that they had no heading of their own: they stood under "While lying
+still", as "Mouse idle" was called then, between its explanation and the
+choice of lighting. A first build gave them the heading "When the mouse lies
+still" at the end of the tab; seen in the window that read as a second
+subject, and the old explanation named a minute that is now a setting.
 
 A time outside the four reads in whole minutes when it is that ("4
 minutes"), else in seconds ("90 seconds").
