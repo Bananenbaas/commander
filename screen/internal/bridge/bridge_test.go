@@ -248,6 +248,51 @@ func TestAnEventThatIsTooLongLeavesTheConnection(t *testing.T) {
 	}
 }
 
+func TestTextTakesItsOwnLengthOnTheConnection(t *testing.T) {
+	signs := strings.Repeat("<&>", MaxLine/4)
+	ev := make(chan Message, 1)
+	h := func(ctx context.Context, call string, args json.RawMessage) (any, error) {
+		var back string
+		if err := json.Unmarshal(args, &back); err != nil {
+			return nil, err
+		}
+		return back, nil
+	}
+	c, _, _ := startWith(t, h, ev)
+	raw, err := c.Call(context.Background(), "echo", signs)
+	if err != nil {
+		t.Fatalf("%d signs there and back: %v", len(signs), err)
+	}
+	data, err := Encode(signs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev <- Message{Event: "signs", Data: data}
+	select {
+	case m := <-c.Events():
+		for what, line := range map[string]json.RawMessage{"answer": raw, "event": m.Data} {
+			var got string
+			if err := json.Unmarshal(line, &got); err != nil || got != signs {
+				t.Errorf("the %s has %d signs, %v; want %d", what, len(got), err, len(signs))
+			}
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the event did not come")
+	}
+}
+
+func TestEverythingStaysOnOneLine(t *testing.T) {
+	for name, v := range map[string]any{
+		"a text": "one\ntwo\r\u2028three", "JSON on more lines": json.RawMessage("{\n\"a\":\r\n1}"),
+		"a message": Message{Event: "x\n", Data: json.RawMessage("[\n1,\n\"</script>\"\n]")},
+	} {
+		line, err := Encode(v)
+		if err != nil || strings.ContainsAny(string(line), "\r\n") || !json.Valid(line) {
+			t.Errorf("%s: %q, %v", name, line, err)
+		}
+	}
+}
+
 func TestCallAfterCloseFails(t *testing.T) {
 	c, _, _ := start(t, nil)
 	c.Close()

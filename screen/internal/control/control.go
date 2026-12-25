@@ -357,7 +357,7 @@ func (s *Service) worker() {
 		if !ok {
 			continue
 		}
-		data, err := json.Marshal(s.state(st))
+		data, err := bridge.Encode(s.state(st))
 		if err != nil {
 			s.logf("control: state event: %v", err)
 			continue
@@ -390,7 +390,7 @@ func (s *Service) UpdateFound() {
 	if closed {
 		return
 	}
-	data, err := json.Marshal(s.update())
+	data, err := bridge.Encode(s.update())
 	if err != nil {
 		s.logf("control: update event: %v", err)
 		return

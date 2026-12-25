@@ -149,7 +149,7 @@ func (w *workList) tick(stop chan struct{}) {
 }
 
 func (w *workList) send() {
-	data, err := json.Marshal(w.event())
+	data, err := bridge.Encode(w.event())
 	if err != nil {
 		return
 	}

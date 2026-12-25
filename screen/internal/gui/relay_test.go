@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"strings"
 	"testing"
 
 	"github.com/Bananenbaas/commander/screen/internal/bridge"
@@ -136,6 +137,28 @@ func TestEventLine(t *testing.T) {
 		if got := EventLine(c.m); got != c.want {
 			t.Errorf("EventLine(%+v) = %s, want %s", c.m, got, c.want)
 		}
+	}
+}
+
+func TestNoTextReachesThePageAsMarkup(t *testing.T) {
+	const name = `</script><img src=x onerror="alert(1)"> & <!--`
+	named, err := bridge.Encode(map[string]string{"name": name})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, events := client(t)
+	events <- bridge.Message{Event: "state", Data: named}
+	event := EventLine(<-c.Events())
+	answer := Relay(context.Background(), c, `{"id":1,"call":"echo","args":`+string(named)+`}`)
+	refused := Relay(context.Background(), c, `{"id":2,"call":`+strings.Replace(string(named), `{"name":`, "", 1))
+	for what, line := range map[string]string{"event": event, "answer": answer, "error": refused} {
+		if !json.Valid([]byte(line)) || strings.ContainsAny(line, "<>&") {
+			t.Errorf("the %s goes to the page as %s", what, line)
+		}
+	}
+	var got struct{ Data struct{ Name string } }
+	if err := json.Unmarshal([]byte(event), &got); err != nil || got.Data.Name != name {
+		t.Errorf("the page reads %q, %v; want %q", got.Data.Name, err, name)
 	}
 }
 
