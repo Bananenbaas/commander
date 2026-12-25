@@ -4828,7 +4828,7 @@
     out.push(saveBar);
     drawSaveBar();
     var top = main.scrollTop;
-    replaceKeeping(main, out);
+    window.CommanderCommon.replaceKeeping(main, out);
     main.scrollTop = top;
     // Keys are recorded only while their tab is shown.
     kb7Editors().forEach(function (e) {
@@ -4871,26 +4871,6 @@
     } else {
       mixer.stop();
     }
-  }
-
-  // replaceKeeping makes nodes the children of parent. A node already in
-  // parent stays where it is instead of being taken out and put back, so
-  // the focus inside it survives.
-  function replaceKeeping(parent, nodes) {
-    var keep = new Set(nodes);
-    Array.prototype.slice.call(parent.childNodes).forEach(function (c) {
-      if (!keep.has(c)) {
-        parent.removeChild(c);
-      }
-    });
-    var at = parent.firstChild;
-    nodes.forEach(function (n) {
-      if (n === at) {
-        at = at.nextSibling;
-      } else {
-        parent.insertBefore(n, at);
-      }
-    });
   }
 
   // A drag in progress is canceled by the browser when the element being

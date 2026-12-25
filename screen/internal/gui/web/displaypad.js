@@ -213,6 +213,7 @@
     // Nodes, made once and kept.
 
     var node = el("div", "dpage");
+    var replaceKeeping = window.CommanderCommon.replaceKeeping;
     var banner = el("div", "banner");
     var bannerText = el("span", "");
     banner.appendChild(bannerText);
@@ -220,6 +221,9 @@
     var chips = el("div", "chips");
     chips.setAttribute("role", "group");
     chips.setAttribute("aria-label", "Game profiles");
+    var panel = el("div", "tabpanel");
+    panel.id = "tabpanel-" + DEVICE;
+    panel.setAttribute("role", "tabpanel");
     // The Buttons tab's editor; the tab takes the rest of the page's height
     // through it (app.css).
     var buttonsPanel = el("div", "bhost");
@@ -750,36 +754,34 @@
         }
         draw();
       }));
-      var panel = el("div", "tabpanel");
-      panel.id = "tabpanel-" + DEVICE;
-      panel.setAttribute("role", "tabpanel");
+      var focused = document.activeElement;
+      var key = focused && focused.getAttribute ? focused.getAttribute("data-key") : null;
+      var within = node.contains(focused);
+      var parts = [];
       panel.setAttribute("aria-labelledby", "tab-" + DEVICE + "-" + pg.tab);
       var box = notice && pg.tab !== advanced.id ? notice.node() : null;
       if (box) {
-        panel.appendChild(box);
+        parts.push(box);
       }
       var refusal = api.refusedNotice(DEVICE);
       if (refusal) {
-        panel.appendChild(refusal);
+        parts.push(refusal);
       }
       if (pg.tab === advanced.id) {
-        panel.appendChild(advanced.node());
+        parts.push(advanced.node());
       } else if (pg.tab === "screen") {
         drawScreen();
-        panel.appendChild(screenPanel);
+        parts.push(screenPanel);
       } else if (buttons) {
         drawChips();
         if (buttonsPanel.firstChild !== buttons.node) {
           buttonsPanel.replaceChildren(buttons.node);
         }
-        panel.appendChild(chips);
-        panel.appendChild(buttonsPanel);
+        parts.push(chips, buttonsPanel);
       }
+      replaceKeeping(panel, parts);
       kids.push(panel);
-      var focused = document.activeElement;
-      var key = focused && focused.getAttribute ? focused.getAttribute("data-key") : null;
-      var within = node.contains(focused);
-      node.replaceChildren.apply(node, kids);
+      replaceKeeping(node, kids);
       if (key) {
         var again = node.querySelector('[data-key="' + key.replace(/["\\]/g, "") + '"]');
         if (again && again !== document.activeElement) {
