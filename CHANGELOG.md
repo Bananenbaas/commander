@@ -6,6 +6,17 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- The log: when the KB7 doesn't answer a lighting command in time, the log now
+  also shows the last 40 steps before it, at most once each time the keyboard
+  connects.
+
+### Fixed
+- KB7: Commander now waits 0.6 seconds after sending the list of programs with
+  sound before it sends the lighting. Before, the lighting could follow right
+  away, and at a start the keyboard didn't answer the first lighting command in
+  time.
+
 ## [0.3.0-beta.3] - 2026-12-25
 
 ### Highlights
