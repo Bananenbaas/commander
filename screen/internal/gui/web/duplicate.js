@@ -3,21 +3,25 @@
 
 (function () {
   var COPIES_ALL = "Duplicate copies everything in this game profile except the program that starts it.";
+  var COPIES_DEFAULT = "Duplicate copies everything in this game profile.";
 
   function noPlaceText(names, id, max) {
     return names.atStart(id) + " already has " + max + " profiles, so the copy won't be on it. Take one off, then put the copy on.";
   }
 
-  function hint(names, places) {
+  function hint(names, places, id) {
     var full = places.filter(function (p) {
       return p.used >= p.max;
     })[0];
-    return full ? noPlaceText(names, full.id, full.max) : COPIES_ALL;
+    if (full) {
+      return noPlaceText(names, full.id, full.max);
+    }
+    return id === "desktop" ? COPIES_DEFAULT : COPIES_ALL;
   }
 
   function create(api, page) {
     var el = api.el;
-    var running = false;
+    var running = null;
     var failed = { id: null, text: "" };
     var button = el("button", "bsmall", "Duplicate");
     var note = el("p", "note");
@@ -46,39 +50,43 @@
     function draw() {
       var id = page.id();
       button.hidden = !id;
-      button.textContent = running ? "Duplicating" : "Duplicate";
-      set("aria-busy", running);
-      set("aria-disabled", running || page.waits());
-      say(note, id ? hint(api.names, page.places()) : "");
+      button.textContent = running === id ? "Duplicating" : "Duplicate";
+      set("aria-busy", running === id);
+      set("aria-disabled", running !== null || page.waits());
+      say(note, id ? hint(api.names, page.places(), id) : "");
       say(problem, failed.id === id ? failed.text : "");
     }
 
-    function fail(id, why) {
+    function fail(id, name, why) {
       failed = { id: id, text: api.plainError("Could not duplicate", why) };
       page.draw();
+      if (api.onCopyFailed) {
+        api.onCopyFailed(id, api.plainError("Could not duplicate " + name, why));
+      }
     }
 
     function run() {
-      if (running || page.waits()) {
+      if (running !== null || page.waits()) {
         return;
       }
       var id = page.id();
+      var name = page.name();
       var stays = page.staying();
-      running = true;
+      running = id;
       failed = { id: null, text: "" };
       page.draw();
       api.call("duplicateGameProfile", { id: id }).then(function (res) {
-        running = false;
+        running = null;
         if (!res || !res.ok || typeof res.id !== "string") {
-          fail(id, res && res.error || "Commander did not say why");
+          fail(id, name, res && res.error || "Commander did not say why");
         } else if (stays()) {
           page.copied(res);
         } else {
           page.draw();
         }
       }, function (err) {
-        running = false;
-        fail(id, err);
+        running = null;
+        fail(id, name, err);
       });
     }
 
@@ -91,7 +99,7 @@
     return {
       button: button, note: note, problem: problem, draw: draw,
       runs: function () {
-        return running;
+        return running !== null;
       },
       forget: function () {
         failed = { id: null, text: "" };

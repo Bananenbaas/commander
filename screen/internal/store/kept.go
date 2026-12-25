@@ -63,22 +63,11 @@ func removeGame(abs string, f gameFiles, o DeleteOpts, res *Result) error {
 	if !o.Files {
 		return keepFiles(w, f, res)
 	}
-	b, err := w.backup(f.game, gameLossless)
-	if err != nil {
-		return err
-	}
-	if b != "" {
-		res.Backups = append(res.Backups, b)
-	}
-	if err := os.Remove(w.abs(f.game)); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	res.Written = true
-	for _, rel := range []string{f.kb7, f.pad} {
+	for _, rel := range []string{f.game, f.kb7, f.pad} {
 		if rel == "" {
 			continue
 		}
-		if err := moveToBackup(w, rel, res); err != nil {
+		if err := moveInto(w, rel, &res.Moved, res); err != nil {
 			return err
 		}
 	}

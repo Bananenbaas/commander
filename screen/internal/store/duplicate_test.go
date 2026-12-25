@@ -4,6 +4,8 @@ package store
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"sync"
@@ -222,11 +224,101 @@ func TestDuplicateInAFolderWithLayoutsInItsRoot(t *testing.T) {
 
 	dir = legacyFolder(t, nil)
 	before := snapshot(t, dir)
-	duplicated(t, dir, starCitizen, true)
+	duplicated(t, dir, "profiles/off.toml", true)
 	after := snapshot(t, dir)
-	delete(after, theCopy)
+	delete(after, "profiles/off-copy.toml")
 	if !reflect.DeepEqual(after, before) {
-		t.Errorf("with the KB7 off the folder has %v, had %v", keys(after), keys(before))
+		t.Errorf("with nothing for the KB7 to copy the folder has %v, had %v", keys(after), keys(before))
+	}
+}
+
+func TestDuplicateLayoutsInTheRootWithTheKB7Off(t *testing.T) {
+	for name, c := range map[string]struct {
+		id, title string
+		times     int
+	}{
+		"a game profile":                  {starCitizen, "Gear", 1},
+		"one that shares its place":       {"profiles/elite.toml", "Gear", 1},
+		"the default profile":             {desktopID, "Mail", 1},
+		"a copy of the copy made earlier": {starCitizen, "Gear", 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := legacyFolder(t, nil)
+			before := snapshot(t, dir)
+			file, res := c.id, Result{}
+			for range c.times {
+				if file, res = duplicated(t, dir, file, true); res.Change != Reload || len(res.Backups) != 0 {
+					t.Errorf("result = %+v", res)
+				}
+			}
+			after := snapshot(t, dir)
+			for rel, was := range before {
+				if after[rel] != was {
+					t.Errorf("%s changed while the KB7 is off", rel)
+				}
+			}
+			g := gameOf(t, dir, file)
+			if g.Devices["kb7"] != nil {
+				t.Errorf("the copy is on the KB7: %+v", g)
+			}
+			if _, _, err := SaveGame(dir, file, res.Version, GameEdit{Name: g.Name, KB7: kb7(2)}); err != nil {
+				t.Fatal(err)
+			}
+			if p := profileOf(mustLoad(t, dir), 2); p == nil || len(p.Buttons) != 1 || p.Buttons[0].Title != c.title {
+				t.Errorf("%s put on the KB7 has %+v, want %q", file, p, c.title)
+			}
+			if fileThere(dir, layout.CopiesFolder) || strings.Contains(strings.Join(keys(snapshot(t, dir)), " "), layout.CopiesFolder) {
+				t.Errorf("%s stayed", layout.CopiesFolder)
+			}
+		})
+	}
+}
+
+func TestDeleteACopyMadeWithTheKB7Off(t *testing.T) {
+	dir := legacyFolder(t, nil)
+	file, res := duplicated(t, dir, starCitizen, true)
+	if _, err := DeleteGame(dir, file, res.Version, DeleteOpts{NoLayout: true}); err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := duplicated(t, dir, "profiles/off.toml", false); again != "profiles/off-copy.toml" {
+		t.Errorf("the other copy is %q", again)
+	}
+	back, _, err := LoadKept(dir, "star-citizen-copy", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kept := textOf(t, dir, "devices/kb7/profiles/star-citizen-copy.toml"); back != file || !strings.Contains(kept, "Gear") {
+		t.Errorf("%s came back with\n%s", back, kept)
+	}
+}
+
+func TestACopyWaitsThroughASaveThatDoesNotRewrite(t *testing.T) {
+	dir := legacyFolder(t, map[string]string{"profiles/desktop.toml": ""})
+	file, res := duplicated(t, dir, starCitizen, true)
+	if err := os.Remove(filepath.Join(dir, "profiles", "desktop.toml")); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := SaveGame(dir, "", "", GameEdit{Name: "Other", Program: "other.exe", NoLayout: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := SaveGame(dir, file, res.Version, GameEdit{Name: "Star Citizen copy", KB7: kb7(2)}); err != nil {
+		t.Fatal(err)
+	}
+	if got := textOf(t, dir, "devices/kb7/profiles/star-citizen-copy.toml"); !strings.Contains(got, "Gear") {
+		t.Errorf("put on the KB7 it has\n%s", got)
+	}
+}
+
+func TestDuplicateWithoutItsKB7File(t *testing.T) {
+	bare := map[string]string{"profiles/bare.toml": "name = \"Bare\"\nprogram = \"bare.exe\"\n[devices]\nkb7 = 2\n", "devices/kb7/profiles/desktop.toml": ejectButton}
+	dir := wholeFolder(t, bare)
+	file, _ := duplicated(t, dir, "profiles/bare.toml", false)
+	if _, _, err := SaveGame(dir, "profiles/bare.toml", fileVersion(t, dir, "profiles/bare.toml"), GameEdit{Name: "Bare", Program: "bare.exe", KB7: kb7(2)}); err != nil {
+		t.Fatal(err)
+	}
+	filled, copied := textOf(t, dir, "devices/kb7/profiles/bare.toml"), textOf(t, dir, "devices/kb7/profiles/bare-copy.toml")
+	if file != "profiles/bare-copy.toml" || copied != filled || !strings.Contains(copied, "Eject") {
+		t.Errorf("the copy has\n%s\na save of the game profile itself gives it\n%s", copied, filled)
 	}
 }
 
@@ -249,6 +341,9 @@ func TestDuplicateThatStopsLeavesNothingBehind(t *testing.T) {
 		"with the first save": func(t *testing.T) string {
 			return legacyFolder(t, map[string]string{"devices/displaypad/profiles/sc.toml": copiedPad})
 		},
+		"with the KB7 off": func(t *testing.T) string {
+			return legacyFolder(t, map[string]string{"devices/displaypad/profiles/sc.toml": copiedPad})
+		},
 		"a game profile alone": func(t *testing.T) string {
 			return wholeFolder(t, map[string]string{starCitizen: "name = \"Star Citizen\"\n"})
 		},
@@ -257,7 +352,7 @@ func TestDuplicateThatStopsLeavesNothingBehind(t *testing.T) {
 			for stop := 1; ; stop++ {
 				dir := folder(t)
 				failed := failWrites(t, stop)
-				_, res, err := DuplicateGame(dir, starCitizen, false)
+				_, res, err := DuplicateGame(dir, starCitizen, name == "with the KB7 off")
 				stopped := failed()
 				if stopped != errors.Is(err, errStopped) || !stopped && err != nil {
 					t.Fatalf("stop %d: err = %v", stop, err)

@@ -13,6 +13,7 @@ const (
 	duplicate  = ".gacts .bsmall:nth-of-type(2)"
 	theCopy    = "game:profiles/space-trader-copy.toml"
 	copiesAll  = "Duplicate copies everything in this game profile except the program that starts it."
+	copiesIt   = "Duplicate copies everything in this game profile."
 	noPlace    = "The KB7 already has 5 profiles, so the copy won't be on it. Take one off, then put the copy on."
 	copyOfGame = "This is a copy of Space Trader."
 )
@@ -44,7 +45,7 @@ func TestDuplicateStandsOnEveryGameProfile(t *testing.T) {
 	p.visitTab("game:profiles/music.toml", "")
 	same(t, "one that isn't on the KB7", p.acts(), "Duplicate / Delete | "+copiesAll)
 	p.visitTab("desktop", "")
-	same(t, "the default profile", p.acts(), "Duplicate | "+copiesAll)
+	same(t, "the default profile", p.acts(), "Duplicate | "+copiesIt)
 	p.visitTab("new", "")
 	same(t, "a new one", p.acts(), " | ")
 	p.fillKB7()
@@ -192,6 +193,62 @@ func TestDuplicateFails(t *testing.T) {
 		clicking(duplicate)(p)
 		same(t, "the page after another try", p.seen().Page, theCopy)
 		same(t, "the errors after another try", p.seen().Errors, []string{})
+	})
+}
+
+func TestDuplicateFailsElsewhere(t *testing.T) {
+	const line = "Could not duplicate Space Trader. The drive is full."
+	each(t, map[string]string{"another game profile": "game:profiles/deep-dive.toml", "the default profile": "desktop", "a device": "g703", "settings": "settings"}, func(t *testing.T, away string) {
+		p := open(t, screen{})
+		p.visitTab(aGame, "")
+		p.next("duplicateGameProfile", object{"wait": true, "error": "duplicateGameProfile: the drive is full"})
+		clicking(duplicate, keyed("nav:"+away))(p)
+		if strings.HasPrefix(away, "game:") {
+			same(t, "the buttons of a game profile that isn't copied", p.say(".gacts"), "Make this the default profile / Duplicate / Delete")
+			same(t, "its Duplicate button", p.attribute(duplicate, "aria-disabled")+" "+p.attribute(duplicate, "aria-busy"), "true ")
+		}
+		p.release("duplicateGameProfile", 1)
+		p.forward(time.Second)
+		same(t, "the page", p.seen().Page, away)
+		same(t, "the errors on the open page", p.seen().Errors, []string{line})
+		same(t, "the line at the top of the page", p.say("#main > .error:not([hidden])"), line)
+		p.visitTab("displaypad", "")
+		same(t, "the errors on the page after it", p.seen().Errors, []string{})
+		p.visitTab(away, "")
+		same(t, "the errors back on that page", p.seen().Errors, []string{})
+		p.visitTab(aGame, "")
+		same(t, "the errors on the game profile", p.seen().Errors, []string{"Could not duplicate. The drive is full."})
+	})
+}
+
+func TestDeletedFilesSayWhereTheyWent(t *testing.T) {
+	const deleted = "Space Trader was deleted."
+	each(t, map[string]struct {
+		files bool
+		moved []string
+		want  string
+	}{
+		"files kept":   {false, nil, deleted},
+		"one file":     {true, []string{"backup/changed/profiles-a.toml"}, deleted + " / Its file was moved to backup/changed/profiles-a.toml, so it can be restored."},
+		"several":      {true, nil, deleted + " / Its files were moved to backup/changed, so they can be restored."},
+		"none to move": {true, []string{}, deleted},
+	}, func(t *testing.T, c struct {
+		files bool
+		moved []string
+		want  string
+	}) {
+		p := open(t, screen{})
+		p.visitTab(aGame, "")
+		if c.moved != nil {
+			p.next("deleteGameProfile", object{"change": object{"moved": c.moved}})
+		}
+		clicking(".gacts .danger")(p)
+		if c.files {
+			clicking("dialog[open] input[type=checkbox]")(p)
+		}
+		clicking(dialogGo)(p)
+		same(t, "the page", p.seen().Page, "desktop")
+		same(t, "the lines", p.say("#main .bbar"), c.want)
 	})
 }
 

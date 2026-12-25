@@ -3,6 +3,7 @@
 package browsertest
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -44,6 +45,101 @@ func TestProfileRowOnEveryTab(t *testing.T) {
 	same(t, "the devices that were not looked at", len(rows), 0)
 }
 
+func longProfiles() object {
+	games, onKB7 := []object{}, []object{{"number": 0, "name": "Desktop", "file": "desktop.toml", "buttons": 9, "lit": true}}
+	for i, name := range []string{"Space Trader", "The Elder Scrolls Online", "Microsoft Flight Simulator 2024", "Euro Truck Simulator 2", "Deep Dive", "Baldur's Gate 3", "Kingdom Come: Deliverance II", "Music", "Cities: Skylines II", "Counter-Strike 2"} {
+		id := fmt.Sprintf("profiles/p%d.toml", i)
+		g := object{"id": id, "name": name, "program": fmt.Sprintf("P%d.exe", i), "kb7": nil, "file": id}
+		if n := i + 1; n < 5 {
+			g["kb7"] = n
+			onKB7 = append(onKB7, object{"number": n, "name": name, "file": id, "buttons": 9, "lit": true})
+		}
+		games = append(games, g)
+	}
+	return object{"state": object{"games": games, "profiles": onKB7, "kb7": object{"inUse": 5}}}
+}
+
+func (p *page) heading() map[string]string {
+	p.t.Helper()
+	out := map[string]string{}
+	p.js(`(function () {
+		var out = {};
+		var note = function (what, n) {
+			var r = n.getBoundingClientRect();
+			var s = getComputedStyle(n);
+			out[what] = [r.left, r.top, r.width, r.height].map(function (v) { return Math.round(v * 10) / 10; }).join(" ") + ", " + [s.fontFamily, s.fontSize, s.textTransform, s.borderRadius, s.borderTopWidth].join(" ");
+		};
+		note("the name", document.querySelector("#main h1"));
+		note("the line under it", document.querySelector("#main .lead"));
+		note("Rename", document.querySelector("#main .rename-row button"));
+		note("the tabs", document.querySelector('#main [role="tablist"]'));
+		document.querySelectorAll("#main .chip:not(.bpages .chip)").forEach(function (c) { note(testPage.say(c), c); });
+		return out;
+	}())`, &out)
+	return out
+}
+
+func TestHeadingStaysInPlaceOnEveryTab(t *testing.T) {
+	each(t, map[string]screen{
+		"wide":           {width: 1920, height: 1060, setup: longProfiles()},
+		"wide, named":    {width: 1920, height: 1060, setup: longProfiles(), named: true},
+		"usual":          {width: 1150, height: 950, setup: longProfiles()},
+		"small":          {width: 900, height: 600},
+		"small and long": {width: 900, height: 600, setup: longProfiles(), named: true},
+	}, func(t *testing.T, s screen) {
+		p := open(t, s)
+		for _, at := range window {
+			if at.page != "kb7" && at.page != "displaypad" {
+				continue
+			}
+			p.visitTab(at.page, at.tabs[0])
+			first := p.heading()
+			for _, tab := range at.tabs[1:] {
+				p.visitTab(at.page, tab)
+				now := p.heading()
+				for what, was := range first {
+					same(t, fmt.Sprintf("%s on %s, as on %s", what, tab, at.tabs[0]), now[what], was)
+				}
+			}
+		}
+		p.visitTab("g703", "")
+		form := func(what string) string { return what[strings.Index(what, ","):] }
+		mouse := form(p.heading()["Rename"])
+		p.visitTab("kb7", "buttons")
+		same(t, "the form of Rename, as on the mouse's page", form(p.heading()["Rename"]), mouse)
+	})
+}
+
+func TestFocusAfterANewKB7Profile(t *testing.T) {
+	p := open(t, screen{})
+	p.visitTab("kb7", "mixer")
+	for _, made := range []string{"profile:3", "profile:4"} {
+		p.next("newProfile", object{"wait": true})
+		p.setFocus(keyed("profile:new"))
+		p.press("Enter", 0)
+		p.focus("while it is added", "profile:new")
+		p.press("Enter", 0)
+		p.release("newProfile", 1)
+		p.forward(time.Second)
+		p.focus("on the profile that was added", made)
+	}
+	same(t, "the calls", len(p.asked("newProfile")), 2)
+
+	p = open(t, screen{})
+	p.visitTab("kb7", "mixer")
+	p.next("newProfile", object{"error": "newProfile: the drive is full"})
+	p.setFocus(keyed("profile:new"))
+	p.press("Enter", 0)
+	p.forward(time.Second)
+	p.focus("after it failed", "profile:new")
+	p.next("newProfile", object{"wait": true})
+	p.press("Enter", 0)
+	p.setFocus(keyed("tab:mixer"))
+	p.release("newProfile", 1)
+	p.forward(time.Second)
+	p.focus("on what was chosen meanwhile", "tab:mixer")
+}
+
 func TestProfileChosenOnAnotherTab(t *testing.T) {
 	p := open(t, screen{})
 	p.visitTab("displaypad", "displaypad:screen")
@@ -63,6 +159,7 @@ func TestSettingsForAllGameProfilesSaySo(t *testing.T) {
 		cards     []string
 	}{
 		{"kb7", "mixer", []string{".mixer-lead"}},
+		{"kb7", "screen", []string{"#sc-off-hint"}},
 		{"displaypad", "displaypad:screen", []string{"#dp-bright-hint", "#dp-lock-hint"}},
 	} {
 		p.visitTab(c.page, c.tab)

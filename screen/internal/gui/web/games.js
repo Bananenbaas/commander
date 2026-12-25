@@ -282,9 +282,17 @@
     return withFileNotes(["This is a copy of " + name + "."], res);
   }
 
+  function movedLine(moved) {
+    if (moved.length < 2) {
+      return moved.length ? "Its file was moved to " + moved[0] + ", so it can be restored." : "";
+    }
+    return "Its files were moved to " + moved[0].slice(0, moved[0].lastIndexOf("/")) + ", so they can be restored.";
+  }
+
   // deleteNotes are the lines after a delete that went through.
   function deleteNotes(name, res) {
-    return withFileNotes([name + " was deleted."], res);
+    var moved = Array.isArray(res.moved) ? res.moved : [];
+    return withFileNotes([name + " was deleted.", movedLine(moved)].filter(Boolean), res);
   }
 
   // The texts of deleting, as approved in docs/design/one-profile.md
@@ -869,6 +877,7 @@
       id: function () {
         return ed.saved ? ed.id : "";
       },
+      name: savedName,
       places: function () {
         return placesOf(ed.saved).map(function (p) {
           return { id: p.id, max: p.max, used: inUse(p, typeof placeOf(ed.draft, p.id) === "number") };

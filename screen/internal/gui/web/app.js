@@ -23,6 +23,8 @@
     settingsTab: "general", // the tab of the Settings page that shows
     kb7Profile: -1, // the KB7 profile the Buttons tab shows
     kb7Want: -1, // a profile just made, shown before the state lists it
+    kb7Added: "",
+    copyFailed: null,
     leaving: null, // what to do once the unsaved-changes question is answered
     closing: 0,
     busy: {}, // control key: true while its call runs
@@ -1017,6 +1019,10 @@
   var workSilent = el("p", "note error worksilent");
   workSilent.setAttribute("aria-live", "polite");
   workSilent.hidden = true;
+
+  var copyFailedLine = el("p", "note error worksilent");
+  copyFailedLine.setAttribute("aria-live", "polite");
+  copyFailedLine.hidden = true;
 
   function drawWorkSilent() {
     if (workSilent.textContent !== app.workSilent) {
@@ -3329,14 +3335,19 @@
     var places = st.kb7 && typeof st.kb7.places === "number" ? st.kb7.places : 0;
     var inUse = st.kb7 && typeof st.kb7.inUse === "number" ? st.kb7.inUse : 0;
     var gamesLogic = window.CommanderGames && window.CommanderGames.logic;
-    if (profiles().length > 0 && inUse < places && !str(st.loadError)) {
+    if (profiles().length > 0 && (inUse < places || app.making) && !str(st.loadError)) {
       var plus = el("button", "chip", app.making ? "Adding" : "+");
       plus.type = "button";
-      plus.disabled = !!app.making;
+      if (app.making) {
+        plus.setAttribute("aria-disabled", "true");
+      }
       plus.setAttribute("data-key", "profile:new");
       plus.setAttribute("aria-label", "Add a profile");
       plus.title = "Add a profile";
       plus.addEventListener("click", function () {
+        if (app.making) {
+          return;
+        }
         whenSaved(function () {
           app.making = true;
           app.makeError = "";
@@ -3751,6 +3762,7 @@
 
   // profileMade shows the KB7 profile just made, on the tab that is open.
   function profileMade(n) {
+    app.kb7Added = "profile:" + n;
     if (dirtyEditors().length === 0) {
       app.kb7Want = n;
       app.kb7Profile = n;
@@ -3759,6 +3771,22 @@
       });
     }
     render();
+  }
+
+  function copyFailed(id, text) {
+    app.copyFailed = gameIdOf(app.page) === id ? null : { page: app.page, text: text };
+    render();
+  }
+
+  function drawCopyFailed() {
+    if (app.copyFailed && app.copyFailed.page !== app.page) {
+      app.copyFailed = null;
+    }
+    var text = app.copyFailed ? app.copyFailed.text : "";
+    if (copyFailedLine.textContent !== text) {
+      copyFailedLine.textContent = text;
+    }
+    copyFailedLine.hidden = !text;
   }
 
   function gameDeleted() {
@@ -4814,6 +4842,8 @@
       renderMain();
       return;
     }
+    drawCopyFailed();
+    out.unshift(copyFailedLine);
     // First what the user has to know when the work dialog gave up.
     drawWorkSilent();
     out.unshift(workSilent);
@@ -4927,11 +4957,18 @@
     // Keep the focus on the same control across a redraw.
     var focused = document.activeElement;
     var key = focused && focused.getAttribute ? focused.getAttribute("data-key") : null;
+    if (key !== "profile:new") {
+      app.kb7Added = "";
+    }
     renderTop();
     renderMain();
     syncNotes();
     renderNav();
     watchHeight();
+    if (app.kb7Added && document.querySelector('[data-key="' + app.kb7Added + '"]')) {
+      key = app.kb7Added;
+      app.kb7Added = "";
+    }
     if (key) {
       var again = document.querySelector('[data-key="' + key.replace(/["\\]/g, "") + '"]');
       if (!again && key.indexOf("notice:") === 0) {
@@ -5004,7 +5041,7 @@
   if (window.CommanderGames) {
     game = window.CommanderGames.create({
       call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
-      onSaved: gameSaved, onCopied: gameCopied, onDeleted: gameDeleted, openProfile: openProfile,
+      onSaved: gameSaved, onCopied: gameCopied, onCopyFailed: copyFailed, onDeleted: gameDeleted, openProfile: openProfile,
       whenSaved: whenSaved, listed: listed, names: NAMES,
       // Desktop's name as the sidebar shows it, for its page's heading.
       desktopName: function () {

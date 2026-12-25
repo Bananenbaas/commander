@@ -80,6 +80,7 @@ type Result struct {
 	Version  string
 	Change   Change
 	Backups  []string
+	Moved    []string
 	Migrated bool
 	Written  bool
 }

@@ -263,7 +263,11 @@ func (s *Service) deleteGameProfile(args json.RawMessage) (any, error) {
 		return nil, fmt.Errorf("deleteGameProfile: bad arguments: %w", err)
 	}
 	res, err := store.DeleteGame(s.d.Dir, a.ID, a.Version, store.DeleteOpts{Files: a.Files, NoLayout: !s.kb7Open(), NoPad: !s.padOn()})
-	return s.saveAnswer("deleteGameProfile", gameChangedText, res, err, noRefusals), nil
+	out := s.saveAnswer("deleteGameProfile", gameChangedText, res, err, noRefusals)
+	if out["ok"] == true {
+		out["moved"] = append([]string{}, res.Moved...)
+	}
+	return out, nil
 }
 
 type keptOut struct {

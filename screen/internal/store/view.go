@@ -192,6 +192,7 @@ type rewrite struct {
 	games    []Write
 	kb7      []Write
 	roots    []string
+	whole    bool
 	stage    bool
 	staged   bool
 	change   Change
@@ -273,21 +274,24 @@ func (r *rewrite) commit(abs string, res *Result) error {
 			return err
 		}
 	}
-	if err := os.RemoveAll(w.abs(layout.RewriteFolder)); err != nil {
-		return err
+	if r.whole {
+		if err := os.RemoveAll(w.abs(layout.CopiesFolder)); err != nil {
+			return err
+		}
 	}
-	return nil
+	return os.RemoveAll(w.abs(layout.RewriteFolder))
 }
 
 func moveToBackup(w *writer, rel string, res *Result) error {
+	return moveInto(w, rel, &res.Backups, res)
+}
+
+func moveInto(w *writer, rel string, list *[]string, res *Result) error {
 	b, err := w.backup(rel, func([]byte) bool { return false })
-	if err != nil {
+	if err != nil || b == "" {
 		return err
 	}
-	if b == "" {
-		return nil
-	}
-	res.Backups = append(res.Backups, b)
+	*list = append(*list, b)
 	if err := os.Remove(w.abs(rel)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -296,7 +300,7 @@ func moveToBackup(w *writer, rel string, res *Result) error {
 }
 
 func planRewrite(abs string, disk *layout.Config, o viewOpts) (*rewrite, error) {
-	r := &rewrite{}
+	r := &rewrite{whole: o.rewrite}
 	migrate := false
 	for _, p := range disk.Profiles {
 		migrate = migrate || p.SwitchWhenRunning != ""
@@ -376,33 +380,44 @@ func planRewrite(abs string, disk *layout.Config, o viewOpts) (*rewrite, error) 
 	return r, nil
 }
 
+func readInto(abs, folder, into string) ([]Write, error) {
+	entries, err := os.ReadDir(filepath.Join(abs, filepath.FromSlash(folder)))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	var out []Write
+	for _, e := range entries {
+		if e.IsDir() || !strings.EqualFold(filepath.Ext(e.Name()), ".toml") {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(abs, filepath.FromSlash(folder), e.Name()))
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, Write{Rel: into + "/" + e.Name(), Data: data})
+	}
+	return out, nil
+}
+
+func (r *rewrite) addCopies(abs string) error {
+	copies, err := readInto(abs, layout.CopiesFolder, layout.KB7ProfilesFolder)
+	for _, c := range copies {
+		if fileBytes(r.kb7, c.Rel) == nil {
+			r.kb7 = append(r.kb7, c)
+		}
+	}
+	return err
+}
+
 func (r *rewrite) readStaged(abs string) (bool, error) {
 	if _, err := os.Stat(filepath.Join(abs, filepath.FromSlash(stagedReady))); err != nil {
 		return false, nil
 	}
-	read := func(folder, into string) ([]Write, error) {
-		entries, err := os.ReadDir(filepath.Join(abs, filepath.FromSlash(folder)))
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return nil, err
-		}
-		var out []Write
-		for _, e := range entries {
-			if e.IsDir() || !strings.EqualFold(filepath.Ext(e.Name()), ".toml") {
-				continue
-			}
-			data, err := os.ReadFile(filepath.Join(abs, filepath.FromSlash(folder), e.Name()))
-			if err != nil {
-				return nil, err
-			}
-			out = append(out, Write{Rel: into + "/" + e.Name(), Data: data})
-		}
-		return out, nil
-	}
 	var err error
-	if r.kb7, err = read(stagedProfiles, layout.KB7ProfilesFolder); err != nil {
+	if r.kb7, err = readInto(abs, stagedProfiles, layout.KB7ProfilesFolder); err != nil {
 		return false, err
 	}
-	if r.games, err = read(stagedGames, paths.Profiles); err != nil {
+	if r.games, err = readInto(abs, stagedGames, paths.Profiles); err != nil {
 		return false, err
 	}
 	if r.roots, err = layout.Leftovers(abs); err != nil {
@@ -529,7 +544,7 @@ func (r *rewrite) plan(abs string, cfg *layout.Config, bySlot map[byte]*layout.F
 			return err
 		}
 	}
-	return nil
+	return r.addCopies(abs)
 }
 
 func readGameFile(abs, path string, pre map[string][]byte) (*layout.GameFile, error) {
@@ -554,7 +569,7 @@ func readGameFile(abs, path string, pre map[string][]byte) (*layout.GameFile, er
 }
 
 func takenFiles(abs string, taken map[string]bool) error {
-	for _, sub := range []string{paths.Profiles, layout.KB7ProfilesFolder, layout.PadProfilesFolder} {
+	for _, sub := range []string{paths.Profiles, layout.KB7ProfilesFolder, layout.CopiesFolder, layout.PadProfilesFolder} {
 		entries, err := os.ReadDir(filepath.Join(abs, filepath.FromSlash(sub)))
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err

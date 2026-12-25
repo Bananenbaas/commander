@@ -11,6 +11,6 @@
   gap: var(--s4);
 }
 
-.phead-text { min-width: 0; }
+.phead-text { flex: 1 1 0; min-width: 0; }
 .phead > .rename-row { flex: 0 0 auto; margin-top: 6px; text-align: right; }
 .phead > .rename-row .note { max-width: 260px; }

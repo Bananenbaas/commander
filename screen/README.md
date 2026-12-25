@@ -305,8 +305,7 @@ ticked when the dialog opens) and under it "If you leave this off, its files sta
 the disk, and you can load the game profile again from New." **Keep** or Escape closes it. Without the box
 the game profile's file, its KB7 file and its DisplayPad file move to
 `backup/deleted/<name>/` in the configuration folder, which Commander does not load;
-with the box they go to `backup/changed/` as a delete always did (the game file only
-when it was written by hand). A device that is switched off keeps its file
+with the box they go to `backup/changed/`, and the page says so. A device that is switched off keeps its file
 where it is. The page of **+ New** has **Load a kept game profile**: the kept
 game profiles by name ("No kept game profiles." when there are none);
 choosing one puts it back with its files and opens its page. It gets its old
@@ -339,7 +338,7 @@ file. A game profile is saved like the buttons (checked first, backup of a
 hand-written file), and Commander then reloads the configuration.
 
 **Duplicate** on a game profile's page, also the default profile's, copies
-everything in it except the program: the KB7's buttons and lighting and the
+everything in it except the program (the default profile has none): the KB7's buttons and lighting and the
 DisplayPad's buttons. The copy is called "Elite copy" and opens at once, with
 its name selected. It goes on the KB7 when the original is on it and a place is
 free. Otherwise its KB7 settings wait in `devices/kb7/profiles/` until **Put on
@@ -353,8 +352,8 @@ keyboard's mixer page shows, and asks Commander every second while it is open.
 Nothing is set from the window. Without Windows audio, or when Commander is not
 running, it says "The volume mixer is not available right now."
 
-The KB7 page lists the game profiles on the KB7 by name, with the count under
-them ("3 of 5 profiles in use"). **+** after them adds a profile in the
+The KB7 page lists the game profiles on the KB7 by name, with the count in the
+line above them ("3 of 5 profiles in use"). **+** after them adds a profile in the
 lowest free place, a copy of the default profile's (not shown when all five
 are in use).
 
@@ -679,6 +678,8 @@ folder, one `*.toml` per profile (any name but `settings.toml`), and no
 `devices/kb7/profiles/`. It is read as before until the first save from the
 window, which rewrites it into `devices/kb7/profiles/` and puts the old files in
 `backup/changed/`. The window already shows the folder as that save will make it.
+While the KB7 is switched off nothing is rewritten; the KB7 settings of a game
+profile you duplicate then wait in `devices/kb7/copies/`.
 
 A layout's `name` that differs from its game profile's name becomes the short name
 of the game profile that keeps the KB7 profile, when it has none yet. A layout

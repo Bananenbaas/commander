@@ -1,72 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 
-.main:has(.bpage) > :is(.phead, .chips, .tabs, .tabpanel, .dpage, .mpproblem, .savebar) { max-width: 1100px; }
-
-.main:has(.bpage) .phead-text {
-  flex: 1 1 0;
-  overflow: hidden;
-}
-
-.main:has(.bpage) .rename-row > .bsmall {
-  --cut: 8px;
-  --edge: var(--text-muted);
-  --fill: transparent;
-  --ring: transparent;
-  --fill-at: calc(var(--cut) * 0.7071 + 0.5px);
-  position: relative;
-  min-height: 30px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 0;
-  background: linear-gradient(315deg, transparent calc(var(--fill-at) - 0.5px), var(--fill) calc(var(--fill-at) + 0.5px));
-  font: 600 15px/1 var(--display);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.main:has(.bpage) .rename-row > .bsmall::before,
-.main:has(.bpage) .rename-row > .bsmall::after {
-  --out: 0px;
-  --n: 1;
-  --w: calc(var(--n) * 1px);
-  --line-of: var(--edge);
-  --d: calc((var(--cut) + var(--out) * 0.5858) * 0.7071);
-  --dp: calc(var(--d) - var(--w) * 1.4142);
-  content: "";
-  position: absolute;
-  inset: calc(-1 * var(--out));
-  border: var(--w) solid transparent;
-  border-image: linear-gradient(315deg, transparent calc(var(--d) - 0.5px), var(--line-of) calc(var(--d) + 0.5px)) var(--n);
-  background: linear-gradient(315deg,
-    transparent calc(var(--dp) - 0.5px),
-    var(--line-of) calc(var(--dp) + 0.5px),
-    var(--line-of) calc(var(--dp) + var(--w) - 0.5px),
-    transparent calc(var(--dp) + var(--w) + 0.5px)) padding-box;
-  pointer-events: none;
-}
-
-.main:has(.bpage) .rename-row > .bsmall::after {
-  --out: 4px;
-  --n: 2;
-  --line-of: var(--ring);
-}
-
-.main:has(.bpage) .rename-row > .bsmall:focus-visible {
-  --ring: var(--focus);
-  outline: none;
-}
-
-.main:has(.bpage) .rename-row > .bsmall:not([aria-disabled="true"]):is(:hover, :active) {
-  --edge: var(--text);
-  --fill: color-mix(in srgb, transparent, var(--text) var(--step-hover));
-}
-
-@media (forced-colors: active) {
-  .main:has(.bpage) .rename-row > .bsmall { --edge: CanvasText; }
-  .main:has(.bpage) .rename-row > .bsmall:focus-visible { --ring: Highlight; }
-  .main:has(.bpage) .rename-row > .bsmall::before,
-  .main:has(.bpage) .rename-row > .bsmall::after { forced-color-adjust: none; }
-}
+.main:has(.bpage) > :is(.tabpanel, .mpproblem, .savebar),
+.main:has(.bpage) > .dpage > :not(.chips, .tabs) { max-width: 1100px; }
 
 .main:has(.blead, .chips.above) .lead { margin-top: var(--s2); }
 .main:has(.blead, .chips.above) .chips { gap: var(--s2); }

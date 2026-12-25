@@ -354,10 +354,10 @@ func TestDeleteGame(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Change != Reload || !res.Written || len(res.Backups) != 1 {
+	if res.Change != Reload || !res.Written || len(res.Moved) != 1 {
 		t.Fatalf("result = %+v", res)
 	}
-	if b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(res.Backups[0]))); err != nil || string(b) != hand {
+	if b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(res.Moved[0]))); err != nil || string(b) != hand {
 		t.Errorf("backup does not hold the original (%v)", err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "profiles", "sc.toml")); !os.IsNotExist(err) {
@@ -371,11 +371,12 @@ func TestDeleteGame(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	written := textOf(t, dir, file)
 	if res, err = DeleteGame(dir, file, saved.Version, DeleteOpts{Files: true}); err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Backups) != 0 {
-		t.Errorf("Backups = %v, want none", res.Backups)
+	if len(res.Moved) != 1 || textOf(t, dir, res.Moved[0]) != written {
+		t.Errorf("Moved = %v, want the file Commander wrote", res.Moved)
 	}
 }
 

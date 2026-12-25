@@ -91,19 +91,29 @@ func shortCopy(short, ending string) string {
 
 func (v *view) deviceCopies(from, to *layout.Game) ([]Write, error) {
 	var writes []Write
-	if !v.cfg.Legacy {
-		data, err := v.kb7Copy(layout.KB7FileOf(from))
+	rewritten, rel := v, layout.KB7FileOf(to)
+	if v.cfg.Legacy {
+		var err error
+		if rewritten, err = openView(v.abs, viewOpts{rewrite: true, pin: true}); err != nil {
+			return nil, err
+		}
+		rel = layout.CopiesFolder + "/" + filepath.Base(rel)
+	}
+	data, err := rewritten.kb7Copy(layout.KB7FileOf(from))
+	if err != nil {
+		return nil, err
+	}
+	if data == nil && to.KB7 != nil {
+		none, err := (&layout.ProfileFile{}).Encode()
 		if err != nil {
 			return nil, err
 		}
-		if data == nil && to.KB7 != nil {
-			if data, err = (&layout.ProfileFile{}).Encode(); err != nil {
-				return nil, err
-			}
+		if data, err = v.defaultKB7(none); err != nil {
+			return nil, err
 		}
-		if data != nil {
-			writes = append(writes, Write{Rel: layout.KB7FileOf(to), Data: data})
-		}
+	}
+	if data != nil {
+		writes = append(writes, Write{Rel: rel, Data: data})
 	}
 	pad, err := PadFile(v.abs, layout.PadFileOf(from))
 	if err != nil {
@@ -115,8 +125,7 @@ func (v *view) deviceCopies(from, to *layout.Game) ([]Write, error) {
 	for i := range pad.Buttons {
 		pad.Buttons[i].ConfirmOff = nil
 	}
-	data, err := pad.Encode()
-	if err != nil {
+	if data, err = pad.Encode(); err != nil {
 		return nil, err
 	}
 	return append(writes, Write{Rel: layout.PadProfilesFolder + "/" + layout.PadFileOf(to), Data: data}), nil

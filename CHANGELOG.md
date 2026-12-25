@@ -55,8 +55,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   "Commander closed" instead of "In use" and "When Commander is not running".
 - DisplayPad: the game profiles now stand above the tabs and stay there on every
   tab, with a dot at the active one, as on the KB7's page.
-- KB7 and DisplayPad: the Mixer tab and the lock screen picture now say that they
-  apply to all game profiles.
+- KB7 and DisplayPad: the Mixer tab, the screen timeout, and the lock screen
+  picture now say that they apply to all game profiles.
+- When you delete a game profile with "Also delete its files from the disk", all
+  its files now go to `backup/changed`, and Commander says so.
 - KB7: the Profile tab is gone. Duplicate and Delete are on the game profile's
   own page. After you add a profile with +, the tab you were on stays open.
 - G703: the choice at the top of Lighting now reads "Mouse in use" and "Mouse
@@ -87,7 +89,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Buttons, Record keys: when a question or a message opens while you record
   keys, the keys you press now go to it instead of into the recording.
 - With the keyboard: after Save, Discard, or Keep editing, the focus goes back
-  to where it was.
+  to where it was. After you add a profile with +, it goes to that profile.
 - Plugins: a plugin that you switch off and right back on no longer loses its
   values and actions.
 - KB7: when Commander quits right after you chose another profile on the

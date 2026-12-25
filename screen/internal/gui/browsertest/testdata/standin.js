@@ -219,7 +219,11 @@
     }
     placeKB7();
     changedState();
-    return saved();
+    return filled("deleteGameProfile", {
+      moved: files ? ["", "devices-kb7-", "devices-displaypad-"].map(function (from) {
+        return "backup/changed/" + from + g.id.replace(/\//g, "-").replace(".toml", "-20261225-124640.toml");
+      }) : []
+    });
   }
 
   function loadKept(id) {

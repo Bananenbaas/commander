@@ -361,7 +361,9 @@ profile", also on the default profile's page. The page of New has none.
 
 - **What it copies.** The game file without its program, the KB7 file and the
   DisplayPad file. The G703 and the motherboard have no settings per game
-  profile, so there is nothing of theirs to copy. A game profile without
+  profile, so there is nothing of theirs to copy. This holds while the KB7 is
+  switched off too. In a folder with its layouts still in the root, the copy's
+  KB7 settings wait in `devices/kb7/copies/` until the rewrite. A KB7 file that is missing gives the copy the default profile's. A game profile without
   DisplayPad buttons of its own gives a copy without them. A dangerous plugin
   action has to be held again in the copy (`confirm_off` is not copied).
 - **The name** gets " copy", then " copy 2". A short name gets the same
@@ -375,7 +377,8 @@ profile", also on the default profile's page. The page of New has none.
   of the game profile as it is saved.
 - **After it** the page of the copy opens with the name selected, so a new name
   can be typed at once. When another page was opened meanwhile, or something was
-  typed, the window stays there and the copy is only in the sidebar.
+  typed, the window stays there and the copy is only in the sidebar. A failure
+  then also shows at the top of the page that is open.
 - **Twice.** The button waits while a copy is made, and the second click of a
   double click does nothing. Two copies asked at the same time are made one
   after the other, each with its own name and place.
@@ -412,9 +415,9 @@ profile", also on the default profile's page. The page of New has none.
 - **Two kept game profiles with one file name** never overwrite each other:
   the kept folder is named after the game file, and numbered when that
   name is taken (`kept/sc/`, then `kept/sc-2/`).
-- **With the box** the files go to `backup/` as a delete did before: the game
-  file only when it was written by hand (on the KB7's page always, as there
-  before), the KB7 file always. The DisplayPad file now goes to `backup/`
+- **With the box** the files go to `backup/`, the game file too: until
+  2026-12-25 only when it was written by hand, except on the KB7's page. The
+  page then says where they went. The DisplayPad file now goes to `backup/`
   with them; before this step it stayed in `displaypad/`, unused.
 - **A device that is switched off** keeps its file where it is, with or
   without the box: the KB7 file stays in `kb7/profiles/` and the DisplayPad

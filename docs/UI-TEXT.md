@@ -507,12 +507,24 @@ Under the buttons stands one line about Duplicate:
 
 - "Duplicate copies everything in this game profile except the program that
   starts it."
+- on the default profile's page, which has no program: "Duplicate copies
+  everything in this game profile."
 - while every place on the device is in use: "The KB7 already has 5 profiles, so
   the copy won't be on it. Take one off, then put the copy on."
 
 The copy is called "Space Trader copy", then "Space Trader copy 2". Its page
 opens with "This is a copy of Space Trader." A failure stands under the line:
-"Could not duplicate. ..." with the reason.
+"Could not duplicate. ..." with the reason. When another page is open by then, it
+also stands at the top of that page, with the name: "Could not duplicate Space
+Trader. The drive is full." It goes when you leave that page. Only the game profile
+that is copied has a button that reads "Duplicating".
+
+After a delete the default profile's page says "Space Trader was deleted." With
+"Also delete its files from the disk" ticked, a second line says where they went:
+
+- one file: "Its file was moved to backup/changed/profiles-space-trader-....toml, so
+  it can be restored."
+- more than one: "Its files were moved to backup/changed, so they can be restored."
 
 ### A device page
 
@@ -526,6 +538,8 @@ added later:
   its tabs, on every tab, with a dot at the active one. The KB7 also has **+**
   and the count of its places. The G703 and the motherboard have no settings per
   game profile, so they have no row.
+- The heading, the line under it, Rename, the row and the tabs stand in the same
+  place and look the same on every tab of a device, in a window of any width.
 - On a page with that row, a setting that is the same in every game profile says
   so at the end of its explanation: "This applies to all game profiles." The
   Advanced tab doesn't say it: its cards are about the whole device or a Windows

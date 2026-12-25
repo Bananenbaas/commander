@@ -110,8 +110,8 @@ func TestDeleteWithFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Backups) != 3 {
-		t.Fatalf("Backups = %v, want the game file (hand-written), the KB7 file and the DisplayPad file", res.Backups)
+	if len(res.Moved) != 3 || len(res.Backups) != 0 {
+		t.Fatalf("Moved = %v, Backups = %v, want the game file, the KB7 file and the DisplayPad file moved", res.Moved, res.Backups)
 	}
 	after := snapshot(t, dir)
 	for rel := range after {
@@ -119,7 +119,7 @@ func TestDeleteWithFiles(t *testing.T) {
 			t.Errorf("%s was kept", rel)
 		}
 	}
-	for _, b := range res.Backups {
+	for _, b := range res.Moved {
 		if !strings.HasPrefix(b, "backup/changed/") || after[b] == "" && !strings.Contains(b, "displaypad") {
 			t.Errorf("backup %s", b)
 		}

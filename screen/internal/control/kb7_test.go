@@ -19,6 +19,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
+	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 	padmodule "github.com/Bananenbaas/commander/screen/internal/modules/displaypad"
 	kb7module "github.com/Bananenbaas/commander/screen/internal/modules/kb7"
@@ -339,7 +340,7 @@ func TestKB7ModuleOffIsNoKB7(t *testing.T) {
 			}
 			for rel := range after {
 				keptGame := strings.HasPrefix(rel, "backup/deleted/") && strings.Contains(rel, "/profiles/") && !strings.Contains(rel, "/devices/")
-				if _, ok := kb7Before[rel]; !ok && !strings.HasPrefix(rel, "profiles/") && !strings.HasPrefix(rel, "backup/changed/profiles-") && !keptGame {
+				if _, ok := kb7Before[rel]; !ok && !strings.HasPrefix(rel, "profiles/") && !strings.HasPrefix(rel, "backup/changed/profiles-") && !strings.HasPrefix(rel, layout.CopiesFolder+"/") && !keptGame {
 					t.Errorf("%s was written while the KB7 is off", rel)
 				}
 			}
