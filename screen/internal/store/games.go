@@ -381,7 +381,7 @@ func SetDefault(dir, id, base string, noLayout bool) (Result, error) {
 	if t.rel == "" || t.old == nil {
 		return Result{}, errors.New("store: the game profile has no file to make the default profile")
 	}
-	if _, ok := t.old.Devices["kb7"]; !ok {
+	if !isOnKB7(t.old.Devices) {
 		return Result{}, errors.New("store: the default profile needs a KB7 profile")
 	}
 	choice, err := (&layout.ProfilesFile{Default: t.rel}).Encode()

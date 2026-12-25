@@ -100,8 +100,8 @@ func stagedGame(abs string, w Write) ([]byte, error) {
 	if err != nil {
 		return nil, otherFile(fmt.Errorf("%s: %w", w.Rel, err))
 	}
-	if _, isOn := staged.Devices["kb7"]; !isOn {
-		delete(now.Devices, "kb7")
+	if !isOnKB7(staged.Devices) {
+		putOnKB7(now.Devices, nil)
 	}
 	if now.ShortName == "" {
 		now.ShortName = staged.ShortName
