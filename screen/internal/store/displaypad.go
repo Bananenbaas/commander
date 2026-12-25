@@ -146,21 +146,28 @@ func withPadButtons(dir string, f *layout.PadFile, buttons []layout.PadButton) (
 }
 
 func PadSettings(dir string) (*layout.PadSettings, error) {
+	f, _, err := readPadSettings(dir)
+	return f, err
+}
+
+func readPadSettings(dir string) (*layout.PadSettings, []byte, error) {
 	data, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(layout.PadSettingsFile)))
 	if errors.Is(err, fs.ErrNotExist) {
-		return &layout.PadSettings{}, nil
+		return &layout.PadSettings{}, nil, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	f, err := layout.DecodePadSettings(data)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", layout.PadSettingsFile, err)
+		return nil, nil, fmt.Errorf("%s: %w", layout.PadSettingsFile, err)
 	}
-	return f, nil
+	return f, data, nil
 }
 
-func SavePadSettings(dir string, brightness *int, lock PadLock) (Result, error) {
+const padSettingsTries = 3
+
+func SavePadSettings(dir string, brightness *int, lock *PadLock) (Result, error) {
 	if brightness != nil && (*brightness < 0 || *brightness > 100) {
 		return Result{}, fmt.Errorf("the brightness is 0 to 100, not %d", *brightness)
 	}
@@ -170,27 +177,37 @@ func SavePadSettings(dir string, brightness *int, lock PadLock) (Result, error) 
 	if err != nil {
 		return Result{}, err
 	}
-	f, err := PadSettings(abs)
+	for try := 1; ; try++ {
+		res, err := changePadSettings(abs, brightness, lock)
+		if !errors.Is(err, ErrChanged) || try == padSettingsTries {
+			return res, err
+		}
+	}
+}
+
+func changePadSettings(abs string, brightness *int, lock *PadLock) (Result, error) {
+	f, old, err := readPadSettings(abs)
 	if err != nil {
 		return Result{}, otherFile(err)
 	}
-	if lock.Picture != f.LockPicture {
-		if err := layout.CheckInside("picture", lock.Picture); err != nil {
-			return Result{}, err
-		}
-	}
-	f.Brightness = nil
 	if brightness != nil {
 		v := int64(*brightness)
 		f.Brightness = &v
 	}
-	f.LockPicture = lock.Picture
-	f.LockPictureZoom, f.LockPictureX, f.LockPictureY = lock.Zoom, lock.X, lock.Y
+	if lock != nil {
+		if lock.Picture != f.LockPicture {
+			if err := layout.CheckInside("picture", lock.Picture); err != nil {
+				return Result{}, err
+			}
+		}
+		f.LockPicture = lock.Picture
+		f.LockPictureZoom, f.LockPictureX, f.LockPictureY = lock.Zoom, lock.X, lock.Y
+	}
 	data, err := f.Encode()
 	if err != nil {
 		return Result{}, err
 	}
-	return savePad(abs, Write{Rel: layout.PadSettingsFile, Data: data}, Version(data))
+	return savePad(abs, Write{Rel: layout.PadSettingsFile, Data: data, had: had(old)}, Version(data))
 }
 
 type PadLock struct {

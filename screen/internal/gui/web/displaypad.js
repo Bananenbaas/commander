@@ -55,6 +55,24 @@
     { id: "buttons", label: "Buttons" },
     { id: "screen", label: "Screen" }
   ];
+  var PARTS = [["brightness"], ["lockPicture", "lockZoom", "lockX", "lockY"]];
+
+  function changedParts(now, was) {
+    var out = {};
+    PARTS.forEach(function (part) {
+      if (part.some(function (key) { return now[key] !== was[key]; })) {
+        part.forEach(function (key) {
+          out[key] = now[key];
+        });
+      }
+    });
+    return out;
+  }
+
+  function differs(a, b) {
+    return Object.keys(changedParts(a, b)).length > 0;
+  }
+
   // The brightness the slider starts at while none is saved.
   var START_BRIGHTNESS = 100;
 
@@ -93,7 +111,8 @@
     var pg = {
       tab: "buttons",
       game: "", // the id of the game profile the Buttons tab shows
-      draft: null, // {brightness, lockPicture} while the Screen tab has changes
+      draft: null,
+      stored: null,
       saving: null,
       picking: false,
       note: "",
@@ -113,10 +132,7 @@
       return p && typeof p === "object" ? p : {};
     }
 
-    // saved is what the configuration folder holds: the brightness, the
-    // lock picture and the part of it that shows (lockZoom, lockX and
-    // lockY; null: Fit, the center).
-    function saved() {
+    function fromState() {
       var p = pad();
       return {
         brightness: percent(p.brightness), lockPicture: str(p.lockPicture),
@@ -124,28 +140,28 @@
       };
     }
 
-    // shown is what the Screen tab shows: the draft, or what is saved.
-    function shown() {
-      if (pg.draft) {
-        return pg.draft;
+    function saved() {
+      var now = fromState();
+      if (pg.stored && differs(now, pg.stored.before)) {
+        pg.stored = null;
       }
+      return Object.assign(now, pg.stored ? pg.stored.now : {});
+    }
+
+    function shown() {
       var s = saved();
       if (s.brightness < 0) {
         s.brightness = START_BRIGHTNESS;
       }
-      return s;
+      return Object.assign(s, pg.draft);
+    }
+
+    function unsaved() {
+      return changedParts(Object.assign(saved(), pg.draft), saved());
     }
 
     function screenDirty() {
-      if (!pg.draft) {
-        return false;
-      }
-      return differs(pg.draft, saved());
-    }
-
-    function differs(a, b) {
-      return a.brightness !== b.brightness || a.lockPicture !== b.lockPicture ||
-        a.lockZoom !== b.lockZoom || a.lockX !== b.lockX || a.lockY !== b.lockY;
+      return Object.keys(unsaved()).length > 0;
     }
 
     function isDirty() {
@@ -293,6 +309,7 @@
     var cropWords = window.CommanderButtonWords.picture;
     var lockPngs = {}; // key of picture and crop -> {src} or {error}
     var lockBusy = false; // a lock picture is being drawn
+    var choosing = window.CommanderCommon.newest();
     var lockFrames = {}; // lock picture -> its frame (C.validFrame)
     var lockShownSrc = "";
     var lockDrag = null; // {x0, y0, from, at, timer} while the picture is dragged
@@ -465,13 +482,14 @@
     function drawLock() {
       var s = shown();
       cropBox.hidden = !s.lockPicture;
+      sayLockError();
       if (cropBox.hidden) {
         return;
       }
       var key = lockKey(s);
       var drawn = lockPngs[key];
       // One picture is drawn at a time; the one asked for last follows.
-      if (!drawn && !lockBusy) {
+      if ((!drawn || drawn.again) && !lockBusy) {
         lockBusy = true;
         api.call("renderLockPicture", { picture: s.lockPicture, zoom: s.lockZoom, x: s.lockX, y: s.lockY }).then(function (res) {
           lockBusy = false;
@@ -511,6 +529,16 @@
       sayZoom();
     }
 
+    function sayLockError() {
+      var s = shown();
+      var drawn = s.lockPicture ? lockPngs[lockKey(s)] : null;
+      var text = pg.error || drawn && drawn.error || "";
+      if (lockErr.textContent !== text) {
+        lockErr.textContent = text;
+      }
+      lockErr.hidden = !text;
+    }
+
     function sayZoom() {
       var s = shown();
       var f = lockFrame();
@@ -536,6 +564,7 @@
       if (pg.picking) {
         return;
       }
+      var isNewest = choosing();
       pg.picking = true;
       pg.error = "";
       draw();
@@ -548,7 +577,7 @@
       }).then(function (res) {
         pg.picking = false;
         var rel = res ? str(res.path) : "";
-        if (rel) {
+        if (rel && isNewest()) {
           edit(function (d) {
             // Another picture starts at Fit.
             if (d.lockPicture !== rel) {
@@ -561,11 +590,12 @@
         draw();
       }, function (err) {
         pg.picking = false;
-        pg.error = api.plainError("Could not use this file", err);
+        pg.error = isNewest() ? api.plainError("Could not use this file", err) : "";
         draw();
       });
     });
     removeBtn.addEventListener("click", function () {
+      choosing();
       edit(function (d) {
         d.lockPicture = "";
         noCrop(d);
@@ -582,14 +612,9 @@
     // part of the tab: a full draw moves the tab's nodes, which ends a drag
     // on the preview or on the zoom slider.
     function editQuietly(fn) {
-      if (!pg.draft) {
-        var s = shown();
-        pg.draft = {
-          brightness: s.brightness, lockPicture: s.lockPicture,
-          lockZoom: s.lockZoom, lockX: s.lockX, lockY: s.lockY
-        };
-      }
-      fn(pg.draft);
+      var now = shown();
+      fn(now);
+      pg.draft = Object.assign({}, pg.draft, changedParts(now, shown()));
       pg.note = "";
       pg.error = "";
       pg.failed = "";
@@ -682,8 +707,6 @@
       } else {
         chooseBtn.removeAttribute("aria-busy");
       }
-      lockErr.textContent = pg.error;
-      lockErr.hidden = !pg.error;
       if (screenLine.textContent !== pg.note) {
         screenLine.textContent = pg.note;
       }
@@ -799,10 +822,8 @@
       if (pg.saving) {
         return pg.saving;
       }
-      var sent = {
-        brightness: pg.draft.brightness, lockPicture: pg.draft.lockPicture,
-        lockZoom: pg.draft.lockZoom, lockX: pg.draft.lockX, lockY: pg.draft.lockY
-      };
+      var sent = unsaved();
+      var before = fromState();
       pg.note = "";
       pg.waits = false;
       pg.saving = api.call("saveDisplayPad", sent).then(function (res) {
@@ -813,9 +834,8 @@
           draw();
           return false;
         }
-        if (pg.draft && !differs(pg.draft, sent)) {
-          pg.draft = null;
-        }
+        pg.stored = { before: before, now: Object.assign({}, pg.stored && pg.stored.now, sent) };
+        pg.draft = unsaved();
         pg.waits = !res.connected;
         pg.note = res.connected ? "" : api.savedLater(DEVICE);
         draw();
@@ -848,6 +868,7 @@
     }
 
     function discard() {
+      choosing();
       pg.draft = null;
       pg.note = "";
       pg.error = "";
@@ -861,9 +882,10 @@
         notice.load();
       }
       buttons.refresh();
-      if (pg.draft && !screenDirty()) {
-        pg.draft = null;
-      }
+      pg.draft = unsaved();
+      Object.keys(lockPngs).forEach(function (key) {
+        lockPngs[key].again = !!lockPngs[key].error;
+      });
       draw();
     }
 

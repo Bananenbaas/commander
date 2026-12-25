@@ -639,7 +639,7 @@
   {
     "name": "saveDisplayPad",
     "args": "{\"brightness\":400,\"lockPicture\":\"\"}",
-    "error": "saveDisplayPad: bad arguments: a brightness of 0 to 100 and a lock picture are needed"
+    "error": "saveDisplayPad: bad arguments: a brightness of 0 to 100 or a lock picture is needed"
   },
   {
     "name": "saveDeviceProfile",

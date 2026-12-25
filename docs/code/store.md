@@ -11,7 +11,7 @@
 
 ## Files outside the configuration folder
 
-- `checkButtons` and `checkPadButtons` refuse a symbol, picture or font outside the configuration folder, except one that a button of the saved file already has in the same field. The window sends all buttons with every save, so a path written by hand would otherwise stop every save of its game profile. It may move to another place of the profile, not to another profile: `placeButton` in `control` already refuses that, so that no button waits for a save that can't work. `SavePadSettings` does the same for the lock picture, which comes along with the brightness. The check comes after the one of the version, so that a path that has left the file since ends in `ErrChanged` and the window reads the file again.
+- `checkButtons` and `checkPadButtons` refuse a symbol, picture or font outside the configuration folder, except one that a button of the saved file already has in the same field. The window sends all buttons with every save, so a path written by hand would otherwise stop every save of its game profile. It may move to another place of the profile, not to another profile: `placeButton` in `control` already refuses that, so that no button waits for a save that can't work. `SavePadSettings` does the same for the lock picture. The window sends the brightness and the lock picture each only when the user changed it, and the other one stays as the file has it. The check comes after the one of the version, so that a path that has left the file since ends in `ErrChanged` and the window reads the file again.
 
 ## Copies
 

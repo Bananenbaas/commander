@@ -233,7 +233,15 @@ func TestSaveDisplayPad(t *testing.T) {
 	if p["brightness"] != float64(35) || p["lockPicture"] != "" || p["loadError"] != "" {
 		t.Fatalf("state %v", p)
 	}
-	for _, bad := range []string{`{"brightness":101,"lockPicture":""}`, `{"lockPicture":""}`, `{"brightness":5}`} {
+	for _, part := range []string{`{"brightness":20}`, `{"lockPicture":""}`} {
+		if res := call(t, s, "saveDisplayPad", part); res["ok"] != true {
+			t.Errorf("%s: %v", part, res)
+		}
+	}
+	if p := call(t, s, "state", "")["displaypad"].(map[string]any); p["brightness"] != float64(20) {
+		t.Errorf("the brightness after a save of the lock picture alone: %v", p)
+	}
+	for _, bad := range []string{`{"brightness":101,"lockPicture":""}`, `{"brightness":-1}`, `{}`, `{"lockZoom":2}`} {
 		if _, err := s.Handle(t.Context(), "saveDisplayPad", []byte(bad)); err == nil {
 			t.Errorf("%s was saved", bad)
 		}

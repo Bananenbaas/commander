@@ -229,10 +229,14 @@ func (s *Service) saveDisplayPad(args json.RawMessage) (any, error) {
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("saveDisplayPad: bad arguments: %w", err)
 	}
-	if a.Brightness == nil || *a.Brightness < 0 || *a.Brightness > 100 || a.LockPicture == nil {
-		return nil, errors.New("saveDisplayPad: bad arguments: a brightness of 0 to 100 and a lock picture are needed")
+	if a.Brightness == nil && a.LockPicture == nil || a.Brightness != nil && (*a.Brightness < 0 || *a.Brightness > 100) {
+		return nil, errors.New("saveDisplayPad: bad arguments: a brightness of 0 to 100 or a lock picture is needed")
 	}
-	res, err := savePadSettings(s.d.Dir, a.Brightness, store.PadLock{Picture: *a.LockPicture, Zoom: a.LockZoom, X: a.LockX, Y: a.LockY})
+	var lock *store.PadLock
+	if a.LockPicture != nil {
+		lock = &store.PadLock{Picture: *a.LockPicture, Zoom: a.LockZoom, X: a.LockX, Y: a.LockY}
+	}
+	res, err := savePadSettings(s.d.Dir, a.Brightness, lock)
 	return s.padAnswer("saveDisplayPad", "", res, err), nil
 }
 
