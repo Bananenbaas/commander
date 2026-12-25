@@ -500,6 +500,9 @@
       var gen = ed.gen;
       var n = ed.profile;
       var name = label();
+      var game = (api.state().games || []).filter(function (g) {
+        return g.kb7 === n;
+      })[0];
       ed.deleting = true;
       draw();
       return api.call("deleteProfile", { profile: n, version: str(ed.saved.version), files: !!files }).then(function (res) {
@@ -510,7 +513,7 @@
         res = res && typeof res === "object" ? res : {};
         if (res.ok) {
           if (api.onDeleted) {
-            api.onDeleted(n);
+            api.onDeleted(n, game ? str(game.id) : "");
           }
           ed.notes = deleteNotes(name, res, atRest());
           draw();

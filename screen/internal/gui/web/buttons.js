@@ -3034,6 +3034,10 @@
       if (ed.others.length > 0 || ed.held) {
         return true;
       }
+      return edited();
+    }
+
+    function edited() {
       return !!ed.saved && !same(ed.draft, ed.saved.buttons);
     }
 
@@ -3051,7 +3055,7 @@
         if (gen !== ed.gen || !validAnswer(res)) {
           return;
         }
-        var wasDirty = isDirty();
+        var wasDirty = edited();
         var fresh = !ed.saved || ed.saved.version !== res.version;
         ed.loadError = "";
         var held = ed.held;
@@ -3095,7 +3099,7 @@
       var keep = ed.others.filter(function (o) {
         return !(o.device === dev.id && o.profile === ed.profile);
       });
-      if (ed.saved && !same(ed.draft, ed.saved.buttons)) {
+      if (edited()) {
         keep.push({
           device: dev.id, profile: ed.profile, version: ed.saved.version,
           states: ed.saved.states || [], buttons: ed.draft
@@ -3162,7 +3166,7 @@
       var p = load();
       if (p && p.then) {
         p.then(function () {
-          if (ed.saved && was && ed.saved.version !== was && isDirty() && !ed.saving) {
+          if (ed.saved && was && ed.saved.version !== was && edited() && !ed.saving) {
             ed.changed = true;
             draw();
           }
@@ -3182,6 +3186,14 @@
         ed.selected = -1;
       }
       changed();
+    }
+
+    function drop(gone) {
+      ed.others = ed.others.filter(function (o) {
+        return o.device === dev.id || o.profile !== gone;
+      });
+      ed.held = null;
+      ed.draft = ed.saved ? copy(ed.saved.buttons) : [];
     }
 
     // showErrors keeps the field errors of a save per button and selects
@@ -3224,7 +3236,7 @@
       // With other game profiles changed by a move or a copy, every one of
       // them is saved in one call, this one only when it changed too.
       var others = ed.others.slice();
-      var mineToo = others.length === 0 || !same(ed.draft, ed.saved.buttons);
+      var mineToo = others.length === 0 || edited();
       var sides = (mineToo ? [mine] : []).concat(others.map(function (o) {
         return { device: o.device, profile: o.profile, version: o.version, buttons: copy(sorted(o.buttons)) };
       }));
@@ -3308,6 +3320,7 @@
       dirty: isDirty,
       save: save,
       discard: discard,
+      drop: drop,
       changeSelected: changeSelected,
       dropOn: dropOn,
       // stopRecording ends a key recording, for when the tab is left.

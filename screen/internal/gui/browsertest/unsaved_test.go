@@ -174,6 +174,22 @@ func TestDeleteAProfileWithOtherChangesWaiting(t *testing.T) {
 	})
 }
 
+func TestDeleteAProfileThatWaitsForAButtonOnTheDisplayPad(t *testing.T) {
+	p := open(t, screen{})
+	p.addProfile()
+	clicking(keyed("tab:buttons"), aButton)(p)
+	p.send(copyTo, 1, 4)
+	p.send(copyTo, 1, 0)
+	clicking(keyed("tab:profile"), ".pacts .danger", dialogGo)(p)
+	p.bar("after the delete", waitsButtons)
+	p.fromNow()
+	clicking(saveButton)(p)
+	saves := p.asked("saveDeviceProfiles")
+	if len(saves) != 1 || !strings.Contains(saves[0], `{"sides":[{"device":"displaypad","profile":"desktop",`) || strings.Count(saves[0], `"device"`) != 1 {
+		t.Errorf("the saves after the delete are %q", saves)
+	}
+}
+
 func TestEditWhileAButtonIsPlaced(t *testing.T) {
 	each(t, map[string]string{"copy": copyTo, "move": moveTo}, func(t *testing.T, how string) {
 		p := open(t, screen{})
