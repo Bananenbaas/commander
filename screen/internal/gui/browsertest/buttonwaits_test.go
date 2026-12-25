@@ -268,9 +268,10 @@ func TestDeleteByKeyboard(t *testing.T) {
 	p := open(t, screen{})
 	p.setFocus(at(0))
 	p.press("ArrowRight", 0)
-	p.press("Tab", 0)
-	p.press("Tab", 0)
-	p.focus("after the pages", "button:delete")
+	for _, key := range []string{"bpage:1", "button:copy", "button:move", "button:delete"} {
+		p.press("Tab", 0)
+		p.focus("after Tab", key)
+	}
 	p.press("Enter", 0)
 	p.forward(time.Second)
 	same(t, "the buttons", p.titlesShown(), "Lights - Map Radio Camera Reset Chat - - - - -")
@@ -681,15 +682,22 @@ func TestPlaceOfTheDeleteButton(t *testing.T) {
 			for _, size := range []struct{ width, height int }{{1410, 1284}, {1150, 950}, {900, 600}} {
 				p.resize(size.width, size.height)
 				where := fmt.Sprint(on.name, " ", size.width, ": ")
-				remove, large := p.side(deleteButton), p.side(".blarge")
-				near(t, where+"between the preview and Delete", remove.Left-large.Right, 16)
-				near(t, where+"the top of Delete, as the preview", remove.Top, large.Top)
-				near(t, where+"the height of Delete", remove.Bottom-remove.Top, 30)
-				if page := p.side(".bpage"); remove.Right > page.Right {
-					t.Errorf("%sDelete ends %.1f px past the page", where, remove.Right-page.Right)
+				copies, moves, remove, large := p.side(copyButton), p.side(moveButton), p.side(deleteButton), p.side(".blarge")
+				near(t, where+"the top of Copy to, as the preview", copies.Top, large.Top)
+				near(t, where+"between Copy to and Move to", moves.Top-copies.Bottom, 8)
+				near(t, where+"between Move to and Delete", remove.Top-moves.Bottom, 16)
+				if remove.Bottom > large.Bottom+0.6 {
+					t.Errorf("%sDelete ends %.1f px under the preview", where, remove.Bottom-large.Bottom)
 				}
-				if on.name == "KB7" && size.width != 900 {
-					near(t, where+"the right edge of Delete, as the first card", remove.Right, p.side(firstCard).Right)
+				for name, one := range map[string]side{"Copy to": copies, "Move to": moves, "Delete": remove} {
+					near(t, where+"between the preview and "+name, one.Left-large.Right, 16)
+					near(t, where+"the height of "+name, one.Bottom-one.Top, 30)
+					if page := p.side(".bpage"); one.Right > page.Right {
+						t.Errorf("%s%s ends %.1f px past the page", where, name, one.Right-page.Right)
+					}
+					if on.name == "KB7" && size.width != 900 {
+						near(t, where+"the right edge of "+name+", as the first card", one.Right, p.side(firstCard).Right)
+					}
 				}
 				if sign, word := p.side(deleteButton+" svg"), p.side(deleteButton+" span"); sign.Left < remove.Left+7.5 || word.Right > remove.Right-7.5 {
 					t.Errorf("%sthe sign and the word stand from %.1f to %.1f in Delete, from %.1f to %.1f", where, sign.Left, word.Right, remove.Left, remove.Right)

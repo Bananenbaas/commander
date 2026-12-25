@@ -270,7 +270,7 @@ func TestDisplayPadUsesTheButtonsEditor(t *testing.T) {
 	js := page(t, "displaypad.js")
 	for _, want := range []string{
 		"api.buttons.create({",
-		`id: DEVICE, columns: 6, places: 12, pages: [1], gridClass: "pad",`,
+		`var SHAPE = { id: DEVICE, columns: 6, rows: 2, ratio: 1, pages: [1], missing: [] };`, `places: 12, gridClass: "pad",`,
 		`kind: "lock"`,
 		`api.call("saveDisplayPad", sent)`,
 		"window.CommanderPages[DEVICE] = { create: create };",

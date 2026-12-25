@@ -14,28 +14,11 @@
     row.setAttribute("role", "group");
     row.setAttribute("aria-label", words.pages);
     row.appendChild(label);
-    var chips = device.pages.map(function (n) {
-      var chip = el("button", "chip");
-      chip.type = "button";
-      chip.appendChild(el("span", "name", n));
-      chip.setAttribute("data-key", "bpage:" + n);
-      chip.setAttribute("aria-label", words.pageNumber(n));
-      chip.addEventListener("click", function () {
-        turnTo(n);
-      });
-      row.appendChild(chip);
-      return chip;
-    });
-    var settle = window.CommanderFields.rove(row, function (chip) {
-      turnTo(device.pages[chips.indexOf(chip)]);
-    });
+    var show = window.CommanderFields.pages({ row: row, key: "bpage", pages: device.pages, name: words.pageNumber, onPick: turnTo });
     return {
       node: row,
       draw: function () {
-        chips.forEach(function (chip, i) {
-          chip.setAttribute("aria-pressed", device.pages[i] === grid.page() ? "true" : "false");
-        });
-        settle();
+        show(grid.page());
       }
     };
   }
@@ -51,6 +34,9 @@
     var grid = window.CommanderButtonGrid.create(api, store, pictures);
     var cards = window.CommanderButtonCards.create(api);
     var popup = window.CommanderButtonPopup.create(api, store, pictures);
+    var goals = window.CommanderButtonPlace.create(api, store, pictures, { grid: grid, goTo: goTo, failed: function () {
+      show(lines.error);
+    } });
 
     var node = el("div", "bpage");
     var problem = el("p", "note error");
@@ -74,6 +60,15 @@
     if (pages) {
       board.appendChild(pages.node);
     }
+    [["copy", words.copyTo], ["move", words.moveTo]].forEach(function (how) {
+      var button = window.CommanderFields.small({ key: "button:" + how[0], text: how[1], onClick: function () {
+        whenPlaced(function () {
+          goals.open(how[0]);
+        });
+      } });
+      button.setAttribute("aria-haspopup", "dialog");
+      actions.appendChild(button);
+    });
     actions.appendChild(window.CommanderFields.small({ key: "button:delete", text: words.remove, sign: "bin", danger: true, onClick: deleteChosen }));
     large.addEventListener("click", function () {
       if (chosen()) {
@@ -139,18 +134,24 @@
     }
 
     function change(step, back) {
+      whenPlaced(function () {
+        open(step, back);
+      });
+    }
+
+    function whenPlaced(then) {
       var placed = store.placed();
       var button = chosen();
       var profile = store.profile();
       asked += 1;
       var mine = asked;
       if (!placed) {
-        open(step, back);
+        then();
         return;
       }
       placed.then(function (went) {
         if (mine === asked && node.getClientRects().length && (went || store.profile() === profile) && D.sameButton(button, chosen())) {
-          open(step, back);
+          then();
         }
       });
     }
@@ -266,6 +267,7 @@
       if (src && picture.getAttribute("src") !== src) {
         picture.src = src;
       }
+      goals.refresh();
       cards.draw(button, errorsOf(store.errorsAt(grid.page(), grid.position()), drawn));
     }
 
@@ -314,7 +316,7 @@
       discard: store.discard,
       drop: store.drop,
       dropOn: grid.dropOn,
-      stopRecording: function () {}
+      stopRecording: goals.close
     };
   }
 

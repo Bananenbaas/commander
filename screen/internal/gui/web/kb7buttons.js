@@ -3,14 +3,14 @@
 
 (function () {
   var DEVICE = "kb7";
+  var SHAPE = { id: DEVICE, columns: 3, rows: 4, ratio: 1.042, pages: [1, 2, 3], missing: [{ page: 3, position: 11 }] };
 
   function describe(api) {
     function resting() {
       return typeof api.atRest === "function" && !!api.atRest();
     }
 
-    return {
-      id: DEVICE, columns: 3, rows: 4, ratio: 1.042, pages: [1, 2, 3], missing: [{ page: 3, position: 11 }],
+    return Object.assign({
       frame: null, newTitle: null, can: { value: false },
       count: function (res) {
         return window.CommanderButtonWords.page.picturesInUse(res.picturesUsed, res.pictureSlots);
@@ -26,7 +26,7 @@
           res.migrated ? words.programsMoved : ""
         ].filter(Boolean);
       }
-    };
+    }, SHAPE);
   }
 
   function create(api) {
@@ -42,5 +42,6 @@
     lead.replaceChildren(about, counts);
   }
 
+  window.CommanderButtonPlace.shapes[DEVICE] = SHAPE;
   window.CommanderKB7Buttons = { create: create, sayCounts: sayCounts };
 })();
