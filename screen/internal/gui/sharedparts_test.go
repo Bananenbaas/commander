@@ -3,6 +3,8 @@
 package gui
 
 import (
+	"os"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -26,7 +28,56 @@ func TestLightPartsAreShared(t *testing.T) {
 	}
 }
 
+func TestEveryWordAndPartOfTheButtonsIsUsed(t *testing.T) {
+	used := map[string]string{}
+	for _, name := range textPages {
+		if strings.HasSuffix(name, ".js") && name != "buttons/words.js" {
+			used[name] = page(t, name)
+		}
+	}
+	arithmetic, err := os.ReadFile("browsertest/buttonpicture_test.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	isUsed := func(name, but string) bool {
+		is := regexp.MustCompile(`(\.|")` + name + `\b`)
+		for in, src := range used {
+			if in != but && is.MatchString(src) {
+				return true
+			}
+		}
+		return but == "buttons/crop.js" && is.Match(arithmetic)
+	}
+	for _, m := range regexp.MustCompile(`(?m)^    (\w+): `).FindAllStringSubmatch(page(t, "buttons/words.js"), -1) {
+		if m[1] != "page" && !isUsed(m[1], "") {
+			t.Errorf("no script uses the text %s of buttons/words.js", m[1])
+		}
+	}
+	for name, src := range used {
+		for _, m := range regexp.MustCompile(`(?s)window\.Commander\w+ = \{([^{}]*)\};`).FindAllStringSubmatch(src, -1) {
+			for _, part := range regexp.MustCompile(`(\w+): `).FindAllStringSubmatch(m[1], -1) {
+				if strings.HasPrefix(name, "buttons/") && !isUsed(part[1], name) {
+					t.Errorf("only %s itself uses %s, which it hands to the other scripts", name, part[1])
+				}
+			}
+		}
+	}
+}
+
+func saidOnlyIn(t *testing.T, home string, texts ...string) {
+	t.Helper()
+	for _, name := range textPages {
+		src := page(t, name)
+		for _, text := range texts {
+			if has := strings.Contains(src, text); has != (name == home) {
+				t.Errorf("%s says %q: %v, and it belongs in %s alone", name, text, has, home)
+			}
+		}
+	}
+}
+
 func TestDevicePagesShareTheirNotices(t *testing.T) {
+	saidOnlyIn(t, "app.js", "will get your changes when you connect it.", "will get your changes when you restore your Commander settings.")
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
 		`return "Saved. " + deviceAtStart(id) + " will get your changes when you connect it.";`,
@@ -47,7 +98,7 @@ func TestDevicePagesShareTheirNotices(t *testing.T) {
 				t.Errorf("%s lacks %s", name, want)
 			}
 		}
-		for _, own := range []string{"when it is connected", `" not connected."`, "Could not read the configuration folder"} {
+		for _, own := range []string{`" not connected."`, "Could not read the configuration folder"} {
 			if strings.Contains(js, own) {
 				t.Errorf("%s words %q itself", name, own)
 			}

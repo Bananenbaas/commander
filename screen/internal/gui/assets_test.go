@@ -524,7 +524,7 @@ func TestSaveLinesKnowTheRest(t *testing.T) {
 		if got := strings.Count(text, `res.change === "apply" && !rest`); got != 1 {
 			t.Errorf("%s decides on the keyboard line with the rest %d times, want 1", name, got)
 		}
-		if strings.Contains(text, "Saved. It goes to the KB7") {
+		if strings.Contains(text, "will get your changes") {
 			t.Errorf("%s repeats the window's line about a save at rest", name)
 		}
 	}

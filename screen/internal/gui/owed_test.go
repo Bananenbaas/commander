@@ -54,17 +54,7 @@ func TestOwedSaveTexts(t *testing.T) {
 			t.Errorf("app.js says %q %d times, want once", text, count[text])
 		}
 	}
-	for _, name := range textPages {
-		if name == "app.js" {
-			continue
-		}
-		src := page(t, name)
-		for _, text := range []string{"Your changes are kept in Commander and go to", " yet. It goes there when "} {
-			if strings.Contains(src, text) {
-				t.Errorf("%s says %q as well", name, text)
-			}
-		}
-	}
+	saidOnlyIn(t, "app.js", "Your changes are saved in Commander.", " will get them when it responds again.", "doesn't have your changes yet.")
 }
 
 // TestOwedSaveDialogWiring: a save asked for that did not reach the KB7 (the

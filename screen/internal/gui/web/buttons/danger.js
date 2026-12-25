@@ -157,6 +157,6 @@
     };
   }
 
-  window.CommanderDanger = { START_MS: START_MS, LEAST_MS: LEAST_MS, now: now, ofButton: ofButton, settle: settle, note: note };
+  window.CommanderDanger = { START_MS: START_MS, now: now, ofButton: ofButton, settle: settle, note: note };
   window.CommanderButtonParts.danger = { create: create };
 })();

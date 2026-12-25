@@ -105,14 +105,14 @@ func TestDangerousActionHasToBeHeld(t *testing.T) {
 
 func TestTimesOfADangerousAction(t *testing.T) {
 	p := dangerOnThePad(t, nil)
-	var times []int64
-	p.js(`[CommanderDanger.START_MS, CommanderDanger.LEAST_MS]`, &times)
-	same(t, "the times of the window", times, []int64{action.DangerHold.Milliseconds(), action.MinDangerHold.Milliseconds()})
+	var start int64
+	p.js("CommanderDanger.START_MS", &start)
+	same(t, "the time the window starts with", start, action.DangerHold.Milliseconds())
 	p.addAction("Danger zone", "eject")
 	p.setFocus(holdFor)
 	p.press("Home", 0)
 	same(t, "the shortest time", p.runsNow(), heldFor+"1.0 s")
-	same(t, "the start of the slider", p.attribute(holdFor, "min"), "1")
+	same(t, "the start of the slider", p.attribute(holdFor, "min"), fmt.Sprint(action.MinDangerHold.Seconds()))
 	p.press("End", 0)
 	same(t, "the longest time", p.runsNow(), heldFor+"5.0 s")
 	clicking(ofStep("remove", 1))(p)

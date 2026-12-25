@@ -31,10 +31,11 @@ func TestKB7ModuleTexts(t *testing.T) {
 			t.Errorf("app.js says %q %d times, want once", want, count[want])
 		}
 	}
+	saidOnlyIn(t, "app.js", "When you change the profile on the device you choose here,")
 	for _, name := range textPages {
 		src := page(t, name)
-		if strings.Contains(src, "When you change the profile on the KB7 itself") {
-			t.Errorf("%s still names the KB7 in the explanation of the device to follow", name)
+		if strings.Contains(src, "When you change the profile on the KB7") {
+			t.Errorf("%s names the KB7 in the explanation of the device to follow", name)
 		}
 		if name == "app.js" {
 			continue
