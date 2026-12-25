@@ -23,6 +23,13 @@ var linesAndQuestions = map[string]func(*page){
 		p.next("loadGameProfile", object{"file": "save.failed"})
 		clicking(keptGame)(p)
 	},
+	"duplicate-without-an-answer": func(p *page) {
+		p.visitTab(aGame, "")
+		p.next("duplicateGameProfile", object{"wait": true})
+		p.next("alive", object{"wait": true})
+		clicking(duplicate)(p)
+		p.forward(26 * time.Second)
+	},
 	"deleted-by-keyboard": func(p *page) {
 		p.visitTab(aGame, "")
 		p.byEnter(".gacts .danger", dialogGo)
@@ -59,6 +66,11 @@ var linesAndQuestions = map[string]func(*page){
 var broughtUp = map[string]string{
 	"displaypad-lock-picture-not-shown": lockCard + " .error",
 	"g703-idle-times":                   keyed("mp:idle:off"),
+	"new-restore-refused":               ".gkept ~ .error:not([hidden])",
+	"duplicate-without-an-answer":       ".gacts ~ .error:not([hidden])",
+	"kb7-buttons-file-outside":          ".bnote .error:not([hidden])",
+	"kb7-buttons-label-left-out":        ".bnote .bsaid",
+	"kb7-buttons-holding-back-on":       ".bnote .bsaid",
 }
 
 func TestLayoutOfLinesAndQuestions(t *testing.T) {
