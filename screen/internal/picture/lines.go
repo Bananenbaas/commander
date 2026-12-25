@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"unicode/utf8"
 
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/opentype"
@@ -95,7 +96,7 @@ func (w wording) face(text string, most, least int) (font.Face, int, error) {
 		if err != nil {
 			return nil, 0, ErrBadFont
 		}
-		if font.MeasureString(fc, text) <= fixed.I(w.wide*ss) {
+		if fitting(fc, text, w.wide) == len(text) {
 			return fc, px, nil
 		}
 		fc.Close()
@@ -152,13 +153,31 @@ func CutTitle(s Style) (string, error) {
 	return w.cut(w.text, w.sizes[1]), nil
 }
 
-func (w wording) cut(text string, px int) string {
-	for r := []rune(text); len(r) > 0; r = r[:len(r)-1] {
-		if ok, err := w.fits(string(r), px); ok || err != nil {
-			return string(r)
+func fitting(face font.Face, text string, wide int) (most int) {
+	at, end, before := int64(0), int64(fixed.I(wide*ss)), rune(-1)
+	for i := 0; i < len(text) && at <= 4*end; {
+		c, size := utf8.DecodeRuneInString(text[i:])
+		i += size
+		if before >= 0 {
+			at += int64(face.Kern(before, c))
+		}
+		step, _ := face.GlyphAdvance(c)
+		at += int64(step)
+		before = c
+		if at <= end {
+			most = i
 		}
 	}
-	return ""
+	return most
+}
+
+func (w wording) cut(text string, px int) string {
+	fc, err := newFace(w.font, px)
+	if err != nil {
+		return text
+	}
+	defer fc.Close()
+	return text[:fitting(fc, text, w.wide)]
 }
 
 func (w wording) cutName() string {
