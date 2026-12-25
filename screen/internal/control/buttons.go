@@ -144,6 +144,14 @@ func toFile(b buttonJSON) (layout.FileButton, error) {
 	return fb, nil
 }
 
+func toSave(b buttonJSON) (layout.FileButton, error) {
+	fb, err := toFile(b)
+	if err != nil {
+		return fb, err
+	}
+	return fb, layout.CheckFiles(fb)
+}
+
 func fromFile(fb layout.FileButton) (buttonJSON, error) {
 	b := buttonJSON{
 		Page: fb.Page, Position: fb.Position, Title: fb.Title,
@@ -300,7 +308,7 @@ func (s *Service) saveDeviceProfile(args json.RawMessage) (any, error) {
 	files := make([]layout.FileButton, 0, len(a.Buttons))
 	var bad []buttonErrorOut
 	for _, b := range a.Buttons {
-		fb, err := toFile(b)
+		fb, err := toSave(b)
 		var fe *layout.FieldError
 		if errors.As(err, &fe) {
 			bad = append(bad, errorAt(b.Page, b.Position, fe))

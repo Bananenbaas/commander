@@ -5,6 +5,7 @@ package folder
 import (
 	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 )
@@ -46,6 +47,10 @@ func Find(dir, rel string) string {
 		}
 	}
 	return Path(dir, now)
+}
+
+func IsInside(rel string) bool {
+	return filepath.IsLocal(filepath.FromSlash(strings.ReplaceAll(rel, `\`, "/")))
 }
 
 func IsOldPath(rel string) bool {

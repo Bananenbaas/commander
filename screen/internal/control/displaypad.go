@@ -166,7 +166,7 @@ func (s *Service) savePadProfile(args json.RawMessage) (any, error) {
 	var buttons []layout.PadButton
 	var bad []buttonErrorOut
 	for _, b := range a.Buttons {
-		fb, err := toFile(b)
+		fb, err := toSave(b)
 		if err == nil {
 			pb := layout.PadButtonOf(fb)
 			if err = layout.CheckPadButton(s.d.Dir, pb); err == nil {
@@ -226,6 +226,9 @@ func (s *Service) saveDisplayPad(args json.RawMessage) (any, error) {
 	if a.Brightness == nil || *a.Brightness < 0 || *a.Brightness > 100 || a.LockPicture == nil {
 		return nil, errors.New("saveDisplayPad: bad arguments: a brightness of 0 to 100 and a lock picture are needed")
 	}
+	if err := layout.CheckInside("picture", *a.LockPicture); err != nil {
+		return s.padAnswer("saveDisplayPad", "", store.Result{}, err), nil
+	}
 	res, err := savePadSettings(s.d.Dir, a.Brightness, store.PadLock{Picture: *a.LockPicture, Zoom: a.LockZoom, X: a.LockX, Y: a.LockY})
 	return s.padAnswer("saveDisplayPad", "", res, err), nil
 }
@@ -269,7 +272,7 @@ func (s *Service) renderLockPicture(args json.RawMessage) (any, error) {
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("renderLockPicture: bad arguments: %w", err)
 	}
-	if a.Picture == "" || !filepath.IsLocal(filepath.FromSlash(a.Picture)) {
+	if a.Picture == "" || !folder.IsInside(a.Picture) {
 		return nil, fmt.Errorf("renderLockPicture: bad arguments: a picture in the configuration folder is needed")
 	}
 	crop, err := layout.CheckCrop("lock_picture", a.Zoom, a.X, a.Y, true)

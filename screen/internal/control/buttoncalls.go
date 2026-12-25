@@ -70,6 +70,9 @@ func (s *Service) symbolsCall(args json.RawMessage) (any, error) {
 		if _, had := out.Files[path]; had {
 			continue
 		}
+		if !folder.IsInside(path) {
+			continue
+		}
 		data, err := readSymbol(folder.Find(s.d.Dir, path))
 		if err != nil {
 			continue
