@@ -3,10 +3,32 @@
 package control
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
+
+func TestAGameProfileThatChangesAtEveryRead(t *testing.T) {
+	s, _, _ := twoProfiles(t)
+	handWritten(t, s, "sc.toml", "profile = 2\n")
+	handWritten(t, s, "profiles/desktop.toml", "name = \"Desktop\"\n[devices]\nkb7 = 0\n")
+	handWritten(t, s, "profiles/sc.toml", "name = \"SC\"\nprogram = \"sc.exe\"\n")
+	call(t, s, "newProfile", "{}")
+	load, n := s.d.Load, 0
+	s.d.Load = func(dir string) (*layout.Config, error) {
+		cfg, err := load(dir)
+		n++
+		handWritten(t, s, "profiles/sc.toml", fmt.Sprintf("name = \"SC %d\"\nprogram = \"sc.exe\"\n", n))
+		return cfg, err
+	}
+	read := call(t, s, "gameProfile", `{"id":"profiles/sc.toml"}`)
+	s.d.Load = load
+	saved := call(t, s, "saveGameProfile", fmt.Sprintf(`{"id":"profiles/sc.toml","version":%q,"name":"Mine","program":"sc.exe"}`, read["version"]))
+	if saved["changed"] != true {
+		t.Errorf("read %v, the save says %v", read, saved)
+	}
+}
 
 func TestAGameProfileThatChangesWhileItIsRead(t *testing.T) {
 	const older = "name = \"SC\"\nprogram = \"sc.exe\"\n[devices]\nkb7 = 2\n"
