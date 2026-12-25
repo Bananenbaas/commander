@@ -124,6 +124,44 @@ func TestAnotherFileOutsideTheFolderIsStillRefused(t *testing.T) {
 	}
 }
 
+func TestAButtonWithAFileOutsideTheFolderStaysInItsGameProfile(t *testing.T) {
+	button := func(field, file string) map[string]any {
+		return map[string]any{"page": 1, "position": 0, "title": "Gear", field: file, "steps": []any{map[string]any{"keys": []any{"N"}}}}
+	}
+	for field, file := range map[string]string{"symbol": "../outside.png", "picture": "../outside.png", "font": "../outside.ttf"} {
+		for _, to := range []map[string]any{{"device": "kb7", "profile": 0}, {"device": devicePad, "profile": "desktop"}} {
+			for mode, lead := range map[string]string{"move": "Could not move the button. ", "copy": "Could not copy the button. "} {
+				s, _, _ := twoProfiles(t)
+				outsideFiles(t, s.d.Dir)
+				place := func(to map[string]any, target ...any) map[string]any {
+					args := map[string]any{"mode": mode, "device": "kb7", "profile": 2, "page": 1, "position": 0, "source": []any{button(field, file)}, "to": to}
+					if target != nil {
+						args["target"] = map[string]any{"version": "v", "buttons": target, "states": []string{}}
+					}
+					return call(t, s, "placeButton", js(t, args))
+				}
+				want := lead + strings.ToUpper(field[:1]) + field[1:] + fmt.Sprintf(" file %q is outside the configuration folder.", file)
+				if m := place(to); m["ok"] != false || m["error"] != want || m["target"] != nil {
+					t.Errorf("%s, %s to %v: %v, want %q", field, mode, to["device"], m, want)
+				}
+				has := button(field, file)
+				has["position"] = 1
+				to["page"], to["position"] = 1, 5
+				if m := place(to, has); m["ok"] != true {
+					t.Errorf("%s, %s to a game profile that has the file: %v", field, mode, m)
+				}
+				delete(to, "page")
+				delete(to, "position")
+				if mode == "copy" {
+					if m := place(map[string]any{"device": "kb7", "profile": 2}); m["ok"] != true {
+						t.Errorf("%s, copy within the game profile: %v", field, m)
+					}
+				}
+			}
+		}
+	}
+}
+
 func TestAFileOutsideTheFolderThatIsGoneMeanwhile(t *testing.T) {
 	withOutsideFile(t, "symbol", "../outside.png", func(t *testing.T, d savedSide) {
 		old, now := d.read(), d.read()

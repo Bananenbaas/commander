@@ -97,6 +97,30 @@ func (e errNoStep) Error() string {
 	return moveNoStepText
 }
 
+type errOutside struct {
+	mode string
+	err  error
+}
+
+func (e errOutside) Error() string {
+	why := e.err.Error()
+	return "Could not " + e.mode + " the button. " + strings.ToUpper(why[:1]) + why[1:] + "."
+}
+
+func checkFilesIn(mode string, b buttonJSON, target []buttonJSON) error {
+	files := func(b buttonJSON) layout.FileButton {
+		return layout.FileButton{Font: b.Font, Symbol: b.Symbol, Picture: b.Picture}
+	}
+	had := make([]layout.FileButton, len(target))
+	for i, t := range target {
+		had[i] = files(t)
+	}
+	if err := layout.CheckFiles(files(b), had...); err != nil {
+		return errOutside{mode, err}
+	}
+	return nil
+}
+
 func nameBeforeValue(says string) string {
 	name, _, hasValue := strings.Cut(says, "{value}")
 	if !hasValue {
@@ -157,6 +181,9 @@ func place(mode, from string, page, position int, source []buttonJSON, to string
 	}
 	if len(b.Steps) == 0 && b.State == "" && b.Plugin == "" {
 		return placed{}, errNoStep{mode}
+	}
+	if err := checkFilesIn(mode, b, target); !same && err != nil {
+		return placed{}, err
 	}
 	out.target = append(append([]buttonJSON{}, target...), b)
 	switch {
@@ -241,7 +268,8 @@ func (s *Service) placeButton(args json.RawMessage) (any, error) {
 	got, err := place(a.Mode, a.Device, a.Page, a.Position, a.Source, a.To.Device, target, states, same, want)
 	var full errNoPlace
 	var noStep errNoStep
-	if errors.As(err, &full) || errors.As(err, &noStep) {
+	var outside errOutside
+	if errors.As(err, &full) || errors.As(err, &noStep) || errors.As(err, &outside) {
 		return map[string]any{"ok": false, "error": err.Error()}, nil
 	}
 	if err != nil {
