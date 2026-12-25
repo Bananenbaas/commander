@@ -9,7 +9,7 @@ import (
 )
 
 func init() {
-	comparedTests = append(comparedTests, TestFocusStaysClearOfTheSaveBar, TestSaveBarComesOverTheFocus)
+	comparedTests = append(comparedTests, TestFocusStaysClearOfTheSaveBar, TestSaveBarComesOverTheFocus, TestSaveBarComesOverWhatThePointerUses)
 }
 
 const focusIsSeen = `(function (n) {
@@ -83,6 +83,58 @@ func TestFocusStaysClearOfTheSaveBar(t *testing.T) {
 					}
 				}
 			}
+		})
+	}
+}
+
+func (p *page) lowInTheView(selector string) {
+	p.t.Helper()
+	p.js(`(function (n) {
+		var main = document.getElementById("main");
+		n.scrollIntoView({ block: "center" });
+		main.scrollTop -= main.getBoundingClientRect().bottom - n.getBoundingClientRect().bottom - 24;
+	}(document.querySelector(`+text(p.t, selector)+`)))`, nil)
+	p.drawn()
+}
+
+func (p *page) atItsMiddle(selector string) point {
+	p.t.Helper()
+	at := p.side(selector)
+	return point{X: (at.Left + at.Right) / 2, Y: (at.Top + at.Bottom) / 2}
+}
+
+func TestSaveBarComesOverWhatThePointerUses(t *testing.T) {
+	alongside(t)
+	nightPicture := object{"state": object{"displaypad": object{"lockPicture": "media/pictures/night.png", "lockZoom": 3}}}
+	for _, on := range []struct {
+		page, tab, control string
+		drags              bool
+	}{
+		{"displaypad", "displaypad:screen", lockButton("fill"), false},
+		{"displaypad", "displaypad:screen", "#dp-zoom", true},
+		{"motherboard", "motherboard:lighting", "#main .brange", true},
+		{"g703", "g703:pointer", keyed("mp:default:2"), false},
+	} {
+		t.Run(on.control, func(t *testing.T) {
+			t.Parallel()
+			p := open(t, screen{width: 900, height: 480, setup: nightPicture})
+			p.visitTab(on.page, on.tab)
+			p.lowInTheView(on.control)
+			at := p.atItsMiddle(on.control)
+			p.mouse("Moved", at, 0)
+			p.mouse("Pressed", at, 1)
+			if on.drags {
+				at.X += 40
+				p.mouse("Moved", at, 1)
+				p.forward(time.Second)
+				near(t, "the top of the control during the drag", p.atItsMiddle(on.control).Y, at.Y)
+			}
+			p.mouse("Released", at, 1)
+			p.forward(time.Second)
+			if p.seen().Bar == "" {
+				t.Fatal("nothing is unsaved, so this test looks at nothing")
+			}
+			p.clearOfTheBar("the control", on.control)
 		})
 	}
 }

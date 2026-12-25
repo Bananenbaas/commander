@@ -196,6 +196,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - With the keyboard: when the line under the KB7's name is cut, you can now go to it
   with Tab to read all of it.
 - Beside the narrowest sidebar, the name Commander no longer runs into the margin.
+- In a low window, the bar with Save and Discard no longer covers the button or slider
+  you just used. The page moves up a little so you can still see it.
 
 ## [0.3.0-beta.3] - 2026-12-25
 
