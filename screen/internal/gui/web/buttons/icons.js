@@ -82,6 +82,7 @@
 
   function create(api) {
     var files = {};
+    var errors = Object.create(null);
     var of = {};
     var taken = {};
     var asked = {};
@@ -105,13 +106,19 @@
       if (asked[path] === round || !path && own.length) {
         return;
       }
-      asked[path] = round;
+      var mine = round;
+      asked[path] = mine;
       api.call("symbols", path ? { used: [path] } : {}).then(function (res) {
         if (!res || !Array.isArray(res.symbols)) {
           throw new Error(W.page.noReason);
         }
+        if (mine !== round) {
+          return;
+        }
         own = res.symbols;
         if (path) {
+          var reason = res.errors && res.errors[path];
+          errors[path] = reason ? api.plainError(W.shows.noFile, reason) : "";
           files[path] = res.files && res.files[path] || "";
           of[path] = res.of && res.of[path] || "";
         }
@@ -186,6 +193,9 @@
       load: load, commanders: commanders, plugins: plugins, entryOf: entryOf, want: pngs.want,
       picture: function (path) {
         return files[path] || "";
+      },
+      errorOf: function (path) {
+        return errors[path] || "";
       },
       problem: function () {
         return problem;

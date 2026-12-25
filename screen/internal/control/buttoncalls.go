@@ -9,6 +9,7 @@ import (
 	"os"
 
 	"github.com/Bananenbaas/commander/screen/internal/folder"
+	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/picture"
 	"github.com/Bananenbaas/commander/screen/internal/store"
 	"github.com/Bananenbaas/commander/screen/internal/symbols"
@@ -40,6 +41,7 @@ type symbolsOut struct {
 	Symbols []symbolOut       `json:"symbols"`
 	Of      map[string]string `json:"of"`
 	Files   map[string]string `json:"files"`
+	Errors  map[string]string `json:"errors,omitempty"`
 }
 
 func (s *Service) symbolsCall(args json.RawMessage) (any, error) {
@@ -54,7 +56,7 @@ func (s *Service) symbolsCall(args json.RawMessage) (any, error) {
 	if len(a.Used) > maxUsed {
 		return nil, fmt.Errorf("symbols: bad arguments: at most %d files at once", maxUsed)
 	}
-	out := symbolsOut{Symbols: []symbolOut{}, Of: map[string]string{}, Files: map[string]string{}}
+	out := symbolsOut{Symbols: []symbolOut{}, Of: map[string]string{}, Files: map[string]string{}, Errors: map[string]string{}}
 	for _, known := range symbols.All() {
 		data, ok := symbols.Data(known.ID)
 		if !ok {
@@ -67,18 +69,12 @@ func (s *Service) symbolsCall(args json.RawMessage) (any, error) {
 		out.Symbols = append(out.Symbols, symbolOut{known.ID, known.Name, drawn})
 	}
 	for _, path := range a.Used {
-		if _, had := out.Files[path]; had {
+		if out.Files[path] != "" || out.Errors[path] != "" || !folder.IsInside(path) {
 			continue
 		}
-		if !folder.IsInside(path) {
-			continue
-		}
-		data, err := readSymbol(folder.Find(s.d.Dir, path))
+		data, drawn, err := symbolIcon(s.d.Dir, path)
 		if err != nil {
-			continue
-		}
-		drawn, err := menuIcon(data)
-		if err != nil {
+			out.Errors[path] = s.unreadable("symbol", path, err).Error()
 			continue
 		}
 		out.Files[path] = drawn
@@ -87,6 +83,18 @@ func (s *Service) symbolsCall(args json.RawMessage) (any, error) {
 		}
 	}
 	return out, nil
+}
+
+func symbolIcon(dir, path string) ([]byte, string, error) {
+	data, err := readSymbol(folder.Find(dir, path))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, "", &layout.MissingFile{What: "symbol", Rel: path}
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	drawn, err := menuIcon(data)
+	return data, drawn, err
 }
 
 func readSymbol(path string) ([]byte, error) {

@@ -209,7 +209,7 @@ func TestRenderButton(t *testing.T) {
 		t.Errorf("picture size %v", b)
 	}
 	_, err := s.Handle(context.Background(), "renderButton", json.RawMessage(`{"button":{"page":1,"position":0,"title":"","label":"","color":"","symbol":"media/symbols/none.png","picture":"","steps":[],"hold":false,"confirmMs":0,"state":""}}`))
-	if err == nil || !strings.Contains(err.Error(), "symbol") {
+	if err == nil || !strings.Contains(err.Error(), "none.png is missing.") {
 		t.Errorf("missing symbol: %v", err)
 	}
 	_, err = s.Handle(context.Background(), "renderButton", json.RawMessage(`{"button":{"page":1,"position":0,"title":"","label":"","color":"nope","symbol":"","picture":"","steps":[],"hold":false,"confirmMs":0,"state":""}}`))
