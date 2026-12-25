@@ -23,12 +23,12 @@ func init() {
 
 const (
 	deleteButton = `[data-key="button:delete"]`
-	dragHint     = "Drag a button to another place, or onto a game profile to move it there. Hold Ctrl to copy."
+	dragHint     = "Drag a button to another spot, or onto a game profile to move it there. Hold Ctrl to copy."
 	kb7Waits     = "You have unsaved changes in Buttons. / Save / Discard"
 	padWaits     = "You have unsaved changes in DisplayPad. / Save / Discard"
 	firstPage    = "Lights Horn Map Radio Camera Reset Chat - - - - -"
 	otherButtons = "1:2 Map, 1:3 Radio, 1:4 Camera, 1:5 Reset, 1:6 Chat, 2:0 Notes, 2:1 Record"
-	outsideLine  = "This profile was changed outside Commander since you opened it. Save to replace that change, or Discard to load it."
+	outsideLine  = "This profile was changed outside Commander since you opened it. Select Save to keep your version, or Discard to load the outside changes."
 
 	keepStores = `(function () {
 		var real;
@@ -125,11 +125,11 @@ func TestDragInTheGrid(t *testing.T) {
 		from, to            int
 		after, still, waits string
 	}{
-		"the chosen button onto another": {"kb7", "buttons", "place:0", 0, 1, "Horn Lights Map Radio Camera Reset Chat - - - - -", "Row 1, place 2: Lights", kb7Waits},
-		"onto the chosen button":         {"kb7", "buttons", "place:1", 0, 1, "Horn Lights Map Radio Camera Reset Chat - - - - -", "Row 1, place 1: Horn", kb7Waits},
-		"another button is chosen":       {"kb7", "buttons", "place:4", 0, 1, "Horn Lights Map Radio Camera Reset Chat - - - - -", "Row 2, place 2: Camera", kb7Waits},
-		"onto an empty place":            {"kb7", "buttons", "place:0", 0, 8, "- Horn Map Radio Camera Reset Chat - Lights - - -", "Row 3, place 3: Lights", kb7Waits},
-		"on the DisplayPad":              {"displaypad", "displaypad:buttons", "place:0", 0, 1, "Shields Power Engines Fuel Chat - Map - - - - Desktop", "Row 1, place 2: Power", padWaits},
+		"the chosen button onto another": {"kb7", "buttons", "place:0", 0, 1, "Horn Lights Map Radio Camera Reset Chat - - - - -", "Row 1, column 2: Lights", kb7Waits},
+		"onto the chosen button":         {"kb7", "buttons", "place:1", 0, 1, "Horn Lights Map Radio Camera Reset Chat - - - - -", "Row 1, column 1: Horn", kb7Waits},
+		"another button is chosen":       {"kb7", "buttons", "place:4", 0, 1, "Horn Lights Map Radio Camera Reset Chat - - - - -", "Row 2, column 2: Camera", kb7Waits},
+		"onto an empty place":            {"kb7", "buttons", "place:0", 0, 8, "- Horn Map Radio Camera Reset Chat - Lights - - -", "Row 3, column 3: Lights", kb7Waits},
+		"on the DisplayPad":              {"displaypad", "displaypad:buttons", "place:0", 0, 1, "Shields Power Engines Fuel Chat - Map - - - - Desktop", "Row 1, column 2: Power", padWaits},
 	}, func(t *testing.T, c struct {
 		page, tab, chosen   string
 		from, to            int
@@ -160,7 +160,7 @@ func TestCtrlDragInTheGrid(t *testing.T) {
 	p.bar("after that", "")
 	p.dragWith(withCtrl, at(0), at(8), still)
 	same(t, "the buttons after a drop on an empty place", p.titlesShown(), "Lights Horn Map Radio Camera Reset Chat - Lights - - -")
-	same(t, "the chosen button", p.chosen(), "Row 1, place 1: Lights")
+	same(t, "the chosen button", p.chosen(), "Row 1, column 1: Lights")
 	same(t, "the place that is marked", p.landed(), "place:8")
 	p.bar("after the copy", kb7Waits)
 	clicking(at(8))(p)
@@ -197,7 +197,7 @@ func TestDragOntoAProfile(t *testing.T) {
 		var pressed string
 		p.js(`document.querySelector('#main .chips [aria-pressed="true"]').dataset.key`, &pressed)
 		same(t, "the profile", pressed, "profile:0")
-		same(t, "the chosen button", p.chosen(), "Row 3, place 2: Lights")
+		same(t, "the chosen button", p.chosen(), "Row 3, column 2: Lights")
 		same(t, "the place that is marked", p.landed(), "place:7")
 		p.bar("after the drag", kb7Waits)
 		clicking(saveButton)(p)
@@ -207,7 +207,7 @@ func TestDragOntoAProfile(t *testing.T) {
 }
 
 func TestDragOntoAFullProfile(t *testing.T) {
-	const full = "Could not move the button. All places of that game profile are taken."
+	const full = "Could not move the button. That game profile is full."
 	p := open(t, screen{})
 	p.next("placeButton", object{"change": object{"ok": false, "error": full}})
 	p.dragAndDrop(at(0), keyed("profile:0"), still)
@@ -250,7 +250,7 @@ func TestDeleteWaits(t *testing.T) {
 	p.fromNow()
 	p.deleteAt(1)
 	same(t, "the buttons", p.titlesShown(), "Lights - Map Radio Camera Reset Chat - - - - -")
-	same(t, "the chosen place", p.chosen(), "Row 1, place 2: empty")
+	same(t, "the chosen place", p.chosen(), "Row 1, column 2: empty")
 	same(t, "what it shows", p.say(firstCard), "What this button shows / Nothing / Change")
 	same(t, "the calls", p.asked(append(everySave, "placeButton")...), []string{})
 	p.bar("after Delete", kb7Waits)
@@ -293,15 +293,15 @@ func TestSaveOfWaitingChanges(t *testing.T) {
 			t.Errorf("the save has %q, want %q", got[0], c.sent)
 		}
 		p.bar("after the save", "")
-		same(t, "the second place", p.label(at(1)), "Row 1, place 2: empty")
+		same(t, "the second place", p.label(at(1)), "Row 1, column 2: empty")
 		p.wake()
-		same(t, "the second place once it is read again", p.label(at(1)), "Row 1, place 2: empty")
+		same(t, "the second place once it is read again", p.label(at(1)), "Row 1, column 2: empty")
 		p.bar("once it is read again", "")
 	})
 }
 
 func TestLinesAfterASave(t *testing.T) {
-	const kept = "Commander doesn't keep comments, so it copied your original file to desktop.toml.bak first."
+	const kept = "Commander doesn't keep comments in the files it saves. Your original is in desktop.toml.bak."
 	backup := object{"change": object{"backups": []string{"desktop.toml.bak"}}}
 	p := open(t, screen{})
 	same(t, "the lines at first", p.say(".bnote"), dragHint)
@@ -316,7 +316,7 @@ func TestLinesAfterASave(t *testing.T) {
 	p.next("saveDeviceProfile", object{"change": object{"change": "reload", "migrated": true}})
 	clicking(saveButton)(p)
 	same(t, "the lines after a save of steps", p.say(".bnote"),
-		"Saved. / Commander uses the new steps now. / Programs that switch profiles are now game profiles in the sidebar. / "+dragHint)
+		"Saved. / Your changes are in effect now. / Each program that was linked to a profile now has its own game profile in the sidebar. / "+dragHint)
 
 	p.visitTab("displaypad", "displaypad:buttons")
 	p.next("saveDeviceProfile", backup)
@@ -353,7 +353,7 @@ func TestSaveOfWaitingChangesFails(t *testing.T) {
 }
 
 func TestProblemsAfterASave(t *testing.T) {
-	const needs, noKeys, noIcon = "Could not save. A button needs a fix.", "Pick the keys for this step.", "The symbol is gone."
+	const needs, noKeys, noIcon = "Could not save. A button needs a fix.", "Add the keys for this step.", "The symbol is gone."
 	problems := object{"file": "save.failed", "change": object{"errors": []object{
 		{"page": 2, "position": 1, "field": "action", "step": 0, "message": noKeys},
 		{"page": 1, "position": 2, "field": "symbol", "step": -1, "message": noIcon},
@@ -363,7 +363,7 @@ func TestProblemsAfterASave(t *testing.T) {
 	p.next("saveDeviceProfile", problems)
 	clicking(saveButton)(p)
 	same(t, "the page", p.label(".bplaces"), "Buttons on page 2")
-	same(t, "the chosen button", p.chosen(), "Row 1, place 2: Record. "+noKeys)
+	same(t, "the chosen button", p.chosen(), "Row 1, column 2: Record. "+noKeys)
 	same(t, "the mark in the grid", p.flagged(), "place:1")
 	same(t, "the second card", strings.HasSuffix(p.say(secondCard), noKeys+" / Change"), true)
 	same(t, "the errors", p.seen().Errors, []string{noKeys, needs})
@@ -571,7 +571,7 @@ func TestPlacedInAProfileThatDoesNotLoad(t *testing.T) {
 }
 
 func TestPlacedOnAnotherDevice(t *testing.T) {
-	const left = "The KB7's label is not shown on the DisplayPad."
+	const left = "The KB7's label isn't shown on the DisplayPad."
 	p := open(t, screen{before: keepStores})
 	p.next("placeButton", object{"change": object{"labelDropped": true}})
 	p.fromNow()
@@ -606,12 +606,12 @@ func TestDraftOfWaitingChanges(t *testing.T) {
 		`names(D.swap([a, b, c], { page: 1, position: 0 }, { page: 2, position: 5 }))`:             `["1:1 B","2:0 C","2:5 A"]`,
 		`names(D.swap([a], { page: 1, position: 3 }, { page: 1, position: 0 }))`:                   `["1:0 A"]`,
 		`(D.swap([a, b], { page: 1, position: 0 }, { page: 1, position: 1 }), names([a, b]))`:      `["1:0 A","1:1 B"]`,
-		`checks([], "")`:      `[[-1,"Add at least one step, or pick a status light."]]`,
+		`checks([], "")`:      `[[-1,"Add a step or choose a status light."]]`,
 		`checks([], "Radio")`: `[]`,
 		`D.pageChecks([x(a, "", { steps: [] })], true)[0].message`:                                         `"Add at least one step."`,
 		`checks([{ keys: ["A"] }, { waitMs: 60000 }, { run: "a" }, { open: "b" }, { game: "c" }, {}], "")`: `[]`,
-		`checks([{ keys: [] }, { waitMs: 0 }, { waitMs: 60001 }, { waitMs: 1.5 }, { run: " " }, { open: "" }], "")`: `[[0,"Pick the keys for this step."],[1,"A wait is 1 to 60000 ms."],[2,"A wait is 1 to 60000 ms."],` +
-			`[3,"A wait is 1 to 60000 ms."],[4,"Type the program to start."],[5,"Type the website, file or folder to open."]]`,
+		`checks([{ keys: [] }, { waitMs: 0 }, { waitMs: 60001 }, { waitMs: 1.5 }, { run: " " }, { open: "" }], "")`: `[[0,"Add the keys for this step."],[1,"Enter a wait of 1 to 60000 ms."],[2,"Enter a wait of 1 to 60000 ms."],` +
+			`[3,"Enter a wait of 1 to 60000 ms."],[4,"Type the program to start."],[5,"Type the website, file, or folder to open."]]`,
 		`D.pageChecks([x(a, "", { steps: [], plugin: "gauges" })])`:                                                                    `[]`,
 		`D.pageChecks([x(c, "", { steps: [] }), x(b, "", { steps: [] })]).map(function (e) { return [e.page, e.position, e.field]; })`: `[[1,1,"action"],[2,0,"action"]]`,
 	} {
@@ -669,7 +669,7 @@ func TestPlaceOfTheDeleteButton(t *testing.T) {
 }
 
 func TestProblemsMoveWithTheirButtons(t *testing.T) {
-	const noKeys = "Pick the keys for this step."
+	const noKeys = "Add the keys for this step."
 	p := open(t, screen{})
 	p.deleteAt(5)
 	p.next("saveDeviceProfile", object{"file": "save.failed", "change": object{"errors": []object{{"page": 1, "position": 2, "field": "action", "step": 0, "message": noKeys}}}})
@@ -682,7 +682,7 @@ func TestProblemsMoveWithTheirButtons(t *testing.T) {
 		same(t, fmt.Sprintf("the mark after a drag from %d to %d", drag.from, drag.to), p.flagged(), drag.mark)
 	}
 	clicking(at(1))(p)
-	same(t, "the chosen button", p.chosen(), "Row 1, place 2: Map. "+noKeys)
+	same(t, "the chosen button", p.chosen(), "Row 1, column 2: Map. "+noKeys)
 	same(t, "the second card", strings.HasSuffix(p.say(secondCard), noKeys+" / Change"), true)
 }
 
@@ -724,7 +724,7 @@ func TestFocusAboveTheSaveBar(t *testing.T) {
 func TestLayoutOfWaitingChanges(t *testing.T) {
 	alongside(t)
 	problem := object{"file": "save.failed", "change": object{"errors": []object{
-		{"page": 1, "position": 3, "field": "action", "step": 0, "message": "Pick the keys for this step."},
+		{"page": 1, "position": 3, "field": "action", "step": 0, "message": "Add the keys for this step."},
 		{"page": 1, "position": 2, "field": "symbol", "step": -1, "message": "The symbol is gone."},
 	}}}
 	cases := map[string]func(*page){

@@ -409,7 +409,7 @@ func TestDragTheText(t *testing.T) {
 		p.dragBy(stage, -140, -140, still)
 		p.dragBy(stage, -140, -140, still)
 		same(t, "dragged past the edge", p.inWork(textAt), `[0,0]`)
-		same(t, "the button after a drag", p.say(moveBack), "Move the text back")
+		same(t, "the button after a drag", p.say(moveBack), "Reset position")
 		clicking(moveBack)(p)
 		same(t, "the text put back", p.inWork(textAt), `[null,null]`)
 		same(t, "the button after that", p.visible(moveBack), false)

@@ -71,7 +71,7 @@ func TestSmallViewOfThePage(t *testing.T) {
 		same(t, "the places", is.Places, c.places)
 		same(t, "the places in a row", is.Columns, c.columns)
 		same(t, "the framed places", is.Here, []int{c.here})
-		same(t, "its name", is.Name, "Larger view of the buttons")
+		same(t, "its name", is.Name, "Enlarge the buttons")
 		same(t, "its places for a screen reader", is.Hidden, "true")
 		stage, view, foot := p.side(".bpop-stage"), p.side(inView), p.side(".bpop-foot")
 		near(t, "its left edge, as the preview", view.Left, stage.Left)

@@ -7,11 +7,11 @@
   }
 
   function andList(names) {
-    return names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
+    return names.length < 3 ? names.join(" and ") : names.slice(0, -1).join(", ") + ", and " + names[names.length - 1];
   }
 
   function inSettings(hasStopped) {
-    return (hasStopped ? "See why" : "Switch it on") + " in Settings, under Plugins.";
+    return (hasStopped ? "See why" : "Turn it on") + " in Settings, under Plugins.";
   }
 
   function count(n) {
@@ -21,7 +21,7 @@
   var page = {
     buttons: "Buttons",
     buttonsOn: function (n) { return "Buttons on page " + n; },
-    place: function (row, column) { return "Row " + row + ", place " + column; },
+    place: function (row, column) { return "Row " + row + ", column " + column; },
     empty: "empty",
     noTitle: "button without a title",
     page: "Page",
@@ -35,19 +35,19 @@
     notRead: "Could not read this profile",
     notDrawn: "Could not draw this button",
     notSaved: "Could not save",
-    noReason: "Commander did not say why",
+    noReason: "The reason is unknown",
     needsAFix: "Could not save. A button needs a fix.",
-    dragging: "Drag a button to another place, or onto a game profile to move it there. Hold Ctrl to copy.",
+    dragging: "Drag a button to another spot, or onto a game profile to move it there. Hold Ctrl to copy.",
     changedOutside: "This profile was changed outside Commander since you opened it.",
-    saveOrDiscard: "Save to replace that change, or Discard to load it.",
+    saveOrDiscard: "Select Save to keep your version, or Discard to load the outside changes.",
     saved: "Saved.",
     savingTo: function (device) { return "Saving to " + device; },
-    newSteps: "Commander uses the new steps now.",
+    newSteps: "Your changes are in effect now.",
     filesKept: function (files) {
-      return "Commander doesn't keep comments, so it copied your original file to " + files.join(", ") + " first.";
+      return "Commander doesn't keep comments in the files it saves. " + (files.length > 1 ? "Your originals are in " : "Your original is in ") + files.join(", ") + ".";
     },
-    programsMoved: "Programs that switch profiles are now game profiles in the sidebar.",
-    labelLeft: function (from, to) { return from + " label is not shown on " + to + "."; },
+    programsMoved: "Each program that was linked to a profile now has its own game profile in the sidebar.",
+    labelLeft: function (from, to) { return from + " label isn't shown on " + to + "."; },
     lightLeft: function (where, light) { return (where || "That game profile") + " doesn't have the status light " + quoted(light) + ", so that step was left out."; },
     holdsAgain: "Holding is on again, because the button moved."
   };
@@ -77,11 +77,11 @@
     fill: "Fill",
     reset: "Reset picture",
     on: "On the picture",
-    larger: "Larger view of the buttons"
+    larger: "Enlarge the buttons"
   };
 
   var looks = {
-    heading: "How it looks",
+    heading: "How this button looks",
     icon: "Icon",
     moreIcons: "More icons...",
     fromFile: "From a file",
@@ -91,6 +91,7 @@
     hue: "Hue",
     saturation: "Saturation",
     brightness: "Brightness",
+    code: "Hex code",
     font: "Font",
     moreFonts: "More fonts...",
     noFont: "Could not use this font file.",
@@ -101,13 +102,13 @@
     preview: "The button.",
     drag: "Drag the text to move it.",
     keys: "Use the arrow keys to move the text.",
-    moveBack: "Move the text back",
-    name: "Name",
+    moveBack: "Reset position",
+    name: "Text before the value",
     after: "Text after the value",
     whole: "Text with the plugin's value",
     wholeHelp: "{value} is replaced by the plugin's value.",
-    tooLong: "This text doesn't fit on the button. Shorten the name or the text after the value.",
-    fromPlugin: "From the plugin",
+    tooLong: "This text doesn't fit on the button. Shorten the text before or after the value.",
+    fromPlugin: "Plugin value",
     paints: { blue: "Blue", orange: "Orange", green: "Green", red: "Red", purple: "Purple", yellow: "Yellow", white: "White", dark: "Dark" },
     fonts: ["Barlow Condensed SemiBold", "Orbitron", "Rajdhani SemiBold", "Share Tech Mono"]
   };
@@ -117,14 +118,14 @@
     kinds: {
       keys: { name: "Press keys", help: "Presses a key or a key combination, as if you typed it." },
       wait: { name: "Wait", help: "Waits this long before the next step." },
-      run: { name: "Start a program", help: "Starts a program. Arguments are options the program takes, and can stay empty." },
+      run: { name: "Start a program", help: "Starts a program. Arguments are extra options for the program. You can leave them empty." },
       open: {
-        name: "Open a website, file or folder",
-        help: "Opens a web address, a file or a folder the way Windows does: in your browser, in the program for that file, or in Explorer."
+        name: "Open a website, file, or folder",
+        help: "Opens a website in your browser, a file in its usual program, or a folder in File Explorer."
       },
       plugin: { name: "Plugin action", help: "" },
-      game: { name: "Switch game profile", help: "Makes another game profile the active one on every device." },
-      state: { name: "Switch a status light", help: "" }
+      game: { name: "Switch game profile", help: "Switches your devices to another game profile." },
+      state: { name: "Turn a status light on or off", help: "" }
     },
     unknown: "A step Commander can't show",
     about: function (name) { return "About " + name; },
@@ -138,7 +139,7 @@
     keys: "Keys",
     program: "Program",
     arguments: "Arguments",
-    target: "Website, file or folder",
+    target: "Website, file, or folder",
     website: "Website",
     file: "File",
     folder: "Folder",
@@ -150,20 +151,19 @@
     unit: "ms",
     profile: "Profile",
     action: "Action",
-    choice: "What it does",
-    addedWith: function (value) { return "Added with " + value + "."; },
+    choice: "Option",
+    addedWith: function (value) { return "Added because you chose " + value + "."; },
     light: "Status light",
     onButton: { open: "Open", light: "Light" }
   };
 
   var runs = {
-    label: "Runs",
-    when: "When the button runs",
-    press: "When you press",
-    after: "After you hold",
-    afterFor: function (ms) { return "After you hold for " + count(ms / 1000) + " s"; },
-    during: "While you hold",
-    duringHelp: "The keys stay down until you let go.",
+    when: "When to run",
+    press: "When you press it",
+    after: "After you hold it",
+    afterFor: function (ms) { return "After you hold it for " + count(ms / 1000) + " s"; },
+    during: "While you hold it",
+    duringHelp: "The keys stay down for as long as you hold the button.",
     howLong: "How long to hold"
   };
 
@@ -175,16 +175,16 @@
     steps: "Recording. A pause between keys becomes a Wait step. It stops when you select Stop or don't press a key for 10 seconds.",
     pick: "Add a key from the list",
     skipped: function (names) { return "Commander can't press these keys, so they were skipped: " + names.join(", ") + "."; },
-    windows: "Windows keeps some keys for itself, such as the Windows key combinations and Print Screen; add those with Add step."
+    windows: "Some keys can't be recorded because Windows uses them, such as Print Screen and shortcuts with the Windows key. Add those with Add step."
   };
 
   var checks = {
-    noStep: "Add at least one step, or pick a status light.",
+    noStep: "Add a step or choose a status light.",
     noStepHere: "Add at least one step.",
-    noKeys: "Pick the keys for this step.",
-    wait: "A wait is 1 to 60000 ms.",
+    noKeys: "Add the keys for this step.",
+    wait: "Enter a wait of 1 to 60000 ms.",
     noProgram: "Type the program to start.",
-    noTarget: "Type the website, file or folder to open."
+    noTarget: "Type the website, file, or folder to open."
   };
 
   var popup = {
@@ -206,7 +206,7 @@
     example: "Example",
     noValue: "Nothing right now",
     notFound: function (words) { return "Nothing found for " + quoted(words) + "."; },
-    notRunning: function (plugin, hasStopped) { return plugin + " isn't running, so you see examples. " + inSettings(hasStopped); },
+    notRunning: function (plugin, hasStopped) { return plugin + " isn't running, so these are examples. " + inSettings(hasStopped); },
     off: function (plugin, hasStopped) { return plugin + " isn't running. " + inSettings(hasStopped); },
     noPlugin: {
       values: function (id) { return "Commander can't find the plugin " + quoted(id) + ". Put its folder back, or choose another value."; },
@@ -216,7 +216,7 @@
       values: function (plugin) { return plugin + " doesn't offer this value. Choose another one."; },
       actions: function (plugin) { return plugin + " doesn't offer this action. Choose another one."; }
     },
-    noPlugins: "No plugins found. A plugin is a folder in plugins\\ in the configuration folder.",
+    noPlugins: "No plugins found. Each plugin has its own folder inside the plugins folder of your configuration folder.",
     noValues: "Your plugins have no values to show on a button.",
     noActions: "Your plugins have no actions.",
     valuesNotRead: function (plugin) { return "Could not read the values of " + plugin; },
@@ -228,10 +228,10 @@
     move: "Move the button to",
     device: "Device",
     profile: "Game profile",
-    choose: "Choose a place. If it's taken, the two buttons swap places.",
-    chooseEmpty: "Choose an empty place.",
+    choose: "Choose a spot. If it already has a button, the two swap.",
+    chooseEmpty: "Choose an empty spot.",
     withoutValue: function (device, hasName) {
-      return device + " can't show plugin values, so the button " + (hasName ? "shows only the name there." : "has no text there.");
+      return device + " can't show plugin values, so the button " + (hasName ? "only shows the text before the value there." : "has no text there.");
     },
     needsStep: function (device) { return device + " can't show plugin values, and this button does nothing when you press it. Add a step first."; },
     changed: {
@@ -239,19 +239,19 @@
       move: "Could not move the button. It changed in the meantime."
     },
     full: {
-      copy: "Could not copy the button. All places of that game profile are taken.",
-      move: "Could not move the button. All places of that game profile are taken."
+      copy: "Could not copy the button. That game profile is full.",
+      move: "Could not move the button. That game profile is full."
     }
   };
 
   var danger = {
-    held: "Runs after you hold",
+    held: "Runs after you hold the button",
     rightAway: "Runs right away",
-    ask: "Switch off holding for this button?",
+    ask: "Turn off holding for this button?",
     then: function (names) { return "One press then runs " + andList(names) + "."; },
-    off: "Switch off holding",
+    off: "Turn off holding",
     isOff: function (names) { return "One press runs " + andList(names) + ". Holding is off."; },
-    notOff: "Could not switch off holding. The button still runs after you hold."
+    notOff: "Could not turn off holding. You still have to hold the button."
   };
 
   window.CommanderButtonWords = {

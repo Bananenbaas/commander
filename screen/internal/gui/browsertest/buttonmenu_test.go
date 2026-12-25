@@ -174,7 +174,7 @@ const (
 	menuClear  = `[data-key="pop:clear"]`
 	emptyOnPad = 8
 	ownSteps   = `[{ id: "keys", name: "Press keys", help: "Presses a key or a key combination, as if you typed it." }, { id: "run", name: "Start a program", help: "Starts a program." },
-		{ id: "open", name: "Open a website, file or folder", help: "Opens a web address, a file or a folder the way Windows does." }, { id: "wait", name: "Wait", help: "Waits this long before the next step." }]`
+		{ id: "open", name: "Open a website, file, or folder", help: "Opens a website in your browser, a file in its usual program, or a folder in File Explorer." }, { id: "wait", name: "Wait", help: "Waits this long before the next step." }]`
 
 	testMenus = `(function () {
 		window.testPicked = [];
@@ -299,7 +299,7 @@ func TestMenuOfActions(t *testing.T) {
 	p := openMenus(t, screen{}, thePlugin())
 	p.actionsMenu(ownSteps)
 	same(t, "the headings", p.heads(), "Commander / SC Link (unofficial)")
-	same(t, "the first lines", p.offers()[:6], []string{"Press keys", "Start a program", "Open a website, file or folder", "Wait", "Systems | 25", "Flight | 5"})
+	same(t, "the first lines", p.offers()[:6], []string{"Press keys", "Start a program", "Open a website, file, or folder", "Wait", "Systems | 25", "Flight | 5"})
 	p.press("ArrowDown", 0)
 	same(t, "the explanation of a step", p.footSays(), "Presses a key or a key combination, as if you typed it.")
 	for range 4 {
@@ -312,7 +312,7 @@ func TestMenuOfActions(t *testing.T) {
 	p.press("Enter", 0)
 	same(t, "what was picked", p.picked(), "Operator mode/Flight/operator_mode_flight")
 	clicking(menuAll, keyed("pop:group:sc:Danger zone"))(p)
-	same(t, "the dangerous lines", p.offers(), []string{"Self-destruct | Runs after you hold now", "Eject | Runs after you hold", "Emergency exit | Runs after you hold", "Jettison volatile cargo | Runs right away"})
+	same(t, "the dangerous lines", p.offers(), []string{"Self-destruct | Runs after you hold the button now", "Eject | Runs after you hold the button", "Emergency exit | Runs after you hold the button", "Jettison volatile cargo | Runs right away"})
 	same(t, "the headings of the dangerous lines", p.heads(), "Danger zone | SC Link (unofficial) | How it runs")
 	var signs int
 	p.js(`document.querySelectorAll(".bfind [role=option] svg.bfind-warning").length`, &signs)
@@ -369,7 +369,7 @@ func TestMenuSearch(t *testing.T) {
 	p.press("Enter", 0)
 	same(t, "the choice that was picked", p.picked(), "Ship lights/Off/ship_lights_off")
 	p.searchFor("website")
-	same(t, "a step of Commander's own", p.offers(), []string{"Open a website, file or folder | Opens a web address, a file or a folder the way Windows does. now"})
+	same(t, "a step of Commander's own", p.offers(), []string{"Open a website, file, or folder | Opens a website in your browser, a file in its usual program, or a folder in File Explorer. now"})
 	p.searchFor("wave")
 	p.click(`.bfind [role="option"]`)
 	same(t, "what a click picks", p.picked(), "Wave/wave")
@@ -395,10 +395,10 @@ func TestMenuShowsWhatIsChosen(t *testing.T) {
 }
 
 func TestMenuOfPluginsThatDoNotRun(t *testing.T) {
-	const off = "SC Link (unofficial) isn't running, so you see examples. Switch it on in Settings, under Plugins."
+	const off = "SC Link (unofficial) isn't running, so these are examples. Turn it on in Settings, under Plugins."
 	p := openMenus(t, screen{}, switchedOff(thePlugin()), smallPlugin(), switchedOff(aPlugin("clock", "Clock", []object{}, []object{})))
 	p.valuesMenu()
-	same(t, "the notes", p.namesIn(".bfind .note:not(.error)"), []string{off, "Clock isn't running. Switch it on in Settings, under Plugins."})
+	same(t, "the notes", p.namesIn(".bfind .note:not(.error)"), []string{off, "Clock isn't running. Turn it on in Settings, under Plugins."})
 	clicking(keyed("pop:group:sc:Flight"))(p)
 	same(t, "the note in a group", p.namesIn(".bfind .note:not(.error)"), []string{off})
 	same(t, "the headings", p.heads(), "Flight | SC Link (unofficial) | Example")
@@ -413,12 +413,12 @@ func TestMenuOfPluginsThatDoNotRun(t *testing.T) {
 	clicking(popupCancel)(p)
 	p.visitTab("kb7", "buttons")
 	p.actionsMenu(ownSteps)
-	same(t, "the notes at the actions", p.namesIn(".bfind .note:not(.error)"), []string{"SC Link (unofficial) isn't running. Switch it on in Settings, under Plugins.", "Clock isn't running. Switch it on in Settings, under Plugins."})
+	same(t, "the notes at the actions", p.namesIn(".bfind .note:not(.error)"), []string{"SC Link (unofficial) isn't running. Turn it on in Settings, under Plugins.", "Clock isn't running. Turn it on in Settings, under Plugins."})
 
 	p = openMenus(t, screen{}, with(thePlugin(), "status", "Stopped"), with(aPlugin("clock", "Clock", []object{}, []object{}), "status", "Could not start. The plugin's program file is missing."))
 	p.valuesMenu()
 	same(t, "the notes of plugins that stopped", p.namesIn(".bfind .note:not(.error)"), []string{
-		"SC Link (unofficial) isn't running, so you see examples. See why in Settings, under Plugins.", "Clock isn't running. See why in Settings, under Plugins.",
+		"SC Link (unofficial) isn't running, so these are examples. See why in Settings, under Plugins.", "Clock isn't running. See why in Settings, under Plugins.",
 	})
 }
 
@@ -427,9 +427,9 @@ func TestMenuWithoutAnything(t *testing.T) {
 		plugins []object
 		want    string
 	}{
-		"no plugins": {[]object{}, `No plugins found. A plugin is a folder in plugins\ in the configuration folder.`},
+		"no plugins": {[]object{}, `No plugins found. Each plugin has its own folder inside the plugins folder of your configuration folder.`},
 		"no values":  {[]object{aPlugin("a", "A", []object{}, []object{})}, "Your plugins have no values to show on a button."},
-		"off":        {[]object{switchedOff(aPlugin("a", "A", []object{}, []object{}))}, "A / A isn't running. Switch it on in Settings, under Plugins."},
+		"off":        {[]object{switchedOff(aPlugin("a", "A", []object{}, []object{}))}, "A / A isn't running. Turn it on in Settings, under Plugins."},
 	}, func(t *testing.T, c struct {
 		plugins []object
 		want    string

@@ -22,7 +22,7 @@ const (
 	firstCard  = ".bcard:nth-of-type(1)"
 	secondCard = ".bcard:nth-of-type(2)"
 	plainFont  = "Font: Barlow Condensed SemiBold"
-	onPress    = "Runs: When you press"
+	onPress    = "When to run: When you press it"
 )
 
 func (p *page) places() int {
@@ -79,7 +79,7 @@ func TestButtonPageShowsTheChosenButton(t *testing.T) {
 	p.click(keyed("place:5"))
 	p.forward(time.Second)
 	same(t, "what it shows", p.lines(firstCard), []string{"Text: Reset", "Icon: None", "Color: #FF5C5C", plainFont})
-	same(t, "what it does", p.lines(secondCard), []string{"Press keys: Alt Y", "Runs: After you hold for 1.5 s"})
+	same(t, "what it does", p.lines(secondCard), []string{"Press keys: Alt Y", "When to run: After you hold it for 1.5 s"})
 	p.choose(keyed("place:8"))
 	same(t, "what an empty place shows", p.say(firstCard), "What this button shows / Nothing / Change")
 	same(t, "what an empty place does", p.say(secondCard), "What this button does / Nothing / Change")
@@ -132,7 +132,7 @@ func TestButtonPagePages(t *testing.T) {
 	p.click(keyed("bpage:2"))
 	p.forward(time.Second)
 	p.focus("after page 2 was clicked", "bpage:2")
-	same(t, "the chosen place of page 2", p.label(".bplace[aria-pressed=true]"), "Row 1, place 1: Notes")
+	same(t, "the chosen place of page 2", p.label(".bplace[aria-pressed=true]"), "Row 1, column 1: Notes")
 	same(t, "what it does", p.lines(secondCard), []string{`Open a file: C:\Example\notes.txt`, onPress})
 	p.press("ArrowRight", 0)
 	p.focus("after ArrowRight", "bpage:3")
@@ -156,10 +156,10 @@ func TestButtonPageOlderRead(t *testing.T) {
 	p := open(t, screen{plans: map[string]object{"deviceProfile": older}})
 	same(t, "the places before an answer", p.places(), 0)
 	p.wake()
-	same(t, "the first place", p.label(keyed("place:0")), "Row 1, place 1: Lights")
+	same(t, "the first place", p.label(keyed("place:0")), "Row 1, column 1: Lights")
 	p.release("deviceProfile", 1)
 	p.forward(time.Second)
-	same(t, "the first place after the older answer", p.label(keyed("place:0")), "Row 1, place 1: Lights")
+	same(t, "the first place after the older answer", p.label(keyed("place:0")), "Row 1, column 1: Lights")
 	same(t, "what it shows", p.lines(firstCard)[0], "Text: Lights")
 }
 
@@ -235,9 +235,9 @@ func TestButtonCards(t *testing.T) {
 	}{
 		"KB7": {"kb7", "buttons", []cards{
 			{"1", "0", written("Lights", "Blue"), []string{"Press keys: L", onPress}},
-			{"1", "1", written("Horn", "Orange"), []string{"Press keys: H", "Runs: While you hold"}},
+			{"1", "1", written("Horn", "Orange"), []string{"Press keys: H", "When to run: While you hold it"}},
 			{"1", "2", written("Map", "#7A3DFF"), []string{"1 Press keys: M", "2 Wait: 400 ms", "3 Press keys: M", onPress}},
-			{"1", "3", written("Radio", "Green"), []string{"1 Press keys: Alt R", "2 Switch a status light: Radio", onPress}},
+			{"1", "3", written("Radio", "Green"), []string{"1 Press keys: Alt R", "2 Turn a status light on or off: Radio", onPress}},
 			{"1", "4", written("Camera", "Blue"), []string{"Press keys: Tab", onPress}},
 			{"1", "6", written("Chat", "Blue"), []string{"1 Start a program: chat.exe --minimized", "2 Open a website: https://example.invalid/chat", onPress}},
 			{"2", "0", written("Notes", "#7A3DFF"), []string{`Open a file: C:\Example\notes.txt`, onPress}},
@@ -294,19 +294,19 @@ func TestButtonCardsOfRareButtons(t *testing.T) {
 		},
 		"only a status light": {
 			object{"steps": []object{}, "state": "Radio"},
-			[]string{"Text: X", "Icon: None", "Color: Blue", plainFont}, []string{"Switch a status light: Radio", onPress},
+			[]string{"Text: X", "Icon: None", "Color: Blue", plainFont}, []string{"Turn a status light on or off: Radio", onPress},
 		},
 		"a step without a form": {
 			object{"steps": step(object{}), "confirmMs": 1250},
-			[]string{"Text: X", "Icon: None", "Color: Blue", plainFont}, []string{"A step Commander can't show", "Runs: After you hold for 1.25 s"},
+			[]string{"Text: X", "Icon: None", "Color: Blue", plainFont}, []string{"A step Commander can't show", "When to run: After you hold it for 1.25 s"},
 		},
 		"arguments": {
 			object{"steps": step(object{"run": "a.exe", "args": []string{"two words", "x"}}), "confirmMs": 2000},
-			[]string{"Text: X", "Icon: None", "Color: Blue", plainFont}, []string{`Start a program: a.exe "two words" x`, "Runs: After you hold for 2 s"},
+			[]string{"Text: X", "Icon: None", "Color: Blue", plainFont}, []string{`Start a program: a.exe "two words" x`, "When to run: After you hold it for 2 s"},
 		},
 		"nothing to open": {
 			object{"steps": step(object{"open": ""})},
-			[]string{"Text: X", "Icon: None", "Color: Blue", plainFont}, []string{"Open a website, file or folder: None", onPress},
+			[]string{"Text: X", "Icon: None", "Color: Blue", plainFont}, []string{"Open a website, file, or folder: None", onPress},
 		},
 	}, func(t *testing.T, c struct {
 		more        object
@@ -397,7 +397,7 @@ func TestButtonPageWithoutButtons(t *testing.T) {
 	p.next("deviceProfile", aProfile("n1"))
 	p.click(`#main [data-key="displaypad:game:profiles/deep-dive.toml"]`)
 	p.forward(time.Second)
-	same(t, "the line under the cards", p.say(".bnote"), "This profile has no buttons yet. The DisplayPad shows Desktop's buttons while it's active. / "+dragHint)
+	same(t, "the line under the cards", p.say(".bnote"), "This profile has no buttons yet. Until you add one, the DisplayPad shows Desktop's buttons. / "+dragHint)
 	p.click(`#main [data-key="displaypad:game:desktop"]`)
 	p.forward(time.Second)
 	same(t, "the line at a profile with buttons", p.say(".bnote"), dragHint)

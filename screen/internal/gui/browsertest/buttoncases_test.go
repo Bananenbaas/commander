@@ -125,7 +125,7 @@ var buttonStates = []buttonCase{
 	{"a value on a button", "displaypad", clicking(at(6))},
 	{"a problem after a save", "", refusedButton(
 		object{"page": 1, "position": 0, "field": "symbol", "step": -1, "message": "The symbol is gone."},
-		object{"page": 1, "position": 0, "field": "action", "step": 0, "message": "Pick the keys for this step."},
+		object{"page": 1, "position": 0, "field": "action", "step": 0, "message": "Add the keys for this step."},
 	)},
 	{"changed outside Commander", "", func(p *page) {
 		p.deleteAt(5)

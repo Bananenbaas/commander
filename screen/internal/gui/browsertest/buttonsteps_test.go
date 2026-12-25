@@ -110,11 +110,11 @@ func TestStepRows(t *testing.T) {
 		"1 Press keys Ctrl F9 |  | up off, down, remove | chosen",
 		"2 Wait | Time | ",
 		"3 Start a program | Program, Arguments | ",
-		"4 Open a website | Website, file or folder | ",
+		"4 Open a website | Website, file, or folder | ",
 		"5 Plugin action | Action | ",
 		"6 Switch game profile | Profile | ",
 		"7 A step Commander can't show |  | up, down off, remove",
-		"8 Switch a status light | Status light | ",
+		"8 Turn a status light on or off | Status light | ",
 	})
 	for field, want := range map[string]string{
 		ofStep("time", 1): "400", ofStep("program", 2): `C:\Example\chat.exe`, ofStep("arguments", 2): `--name "two words"`,
@@ -198,7 +198,7 @@ func TestTimeOfAWait(t *testing.T) {
 			}
 			clicking(popupSave)(p)
 			same(t, "the saves", p.saves(), []string{})
-			same(t, "the line under the step", p.shownErrors(), []string{"A wait is 1 to 60000 ms."})
+			same(t, "the line under the step", p.shownErrors(), []string{"Enter a wait of 1 to 60000 ms."})
 			same(t, "the foot", p.footSays(), "")
 			p.focus("after Save", "pop:time:1")
 			p.retype(ofStep("time", 1), "60000")
@@ -404,11 +404,11 @@ func TestStatusLightOfAButton(t *testing.T) {
 	p := stepsOpen(t, screen{}, object{"state": "Radio", "steps": []object{pressing("A"), pressing("B")}})
 	p.setFocus(ofStep("light", 2))
 	p.forward(0)
-	same(t, "the status light", p.stepRows()[2], "3 Switch a status light | Status light | remove | chosen")
+	same(t, "the status light", p.stepRows()[2], "3 Turn a status light on or off | Status light | remove | chosen")
 	clicking(addStep)(p)
 	same(t, "the light can be added again", p.visible(addable("state")), false)
 	clicking(addable("wait"))(p)
-	same(t, "the light stays the last", p.stepRows()[3], "4 Switch a status light | Status light | ")
+	same(t, "the light stays the last", p.stepRows()[3], "4 Turn a status light on or off | Status light | ")
 	same(t, "the step before it", p.stepRows()[2], "3 Wait | Time | up, down off, remove | chosen")
 	clicking(ofStep("remove", 2))(p)
 	p.setFocus(ofStep("light", 2))
@@ -438,14 +438,14 @@ func TestWhenTheButtonRuns(t *testing.T) {
 		button object
 		want   string
 	}{
-		"one step with keys":           {nil, "When you press now, After you hold, While you hold"},
-		"one step with a program":      {object{"steps": []object{{"run": "a.exe", "args": []string{}}}}, "When you press now, After you hold"},
-		"three steps":                  {threeSteps(), "When you press now, After you hold"},
-		"keys and a status light":      {object{"state": "Radio"}, "When you press now, After you hold, While you hold"},
+		"one step with keys":           {nil, "When you press it now, After you hold it, While you hold it"},
+		"one step with a program":      {object{"steps": []object{{"run": "a.exe", "args": []string{}}}}, "When you press it now, After you hold it"},
+		"three steps":                  {threeSteps(), "When you press it now, After you hold it"},
+		"keys and a status light":      {object{"state": "Radio"}, "When you press it now, After you hold it, While you hold it"},
 		"only a status light":          {object{"state": "Radio", "steps": []object{}}, ""},
 		"without steps":                {object{"steps": []object{}}, ""},
-		"while you hold, already set":  {object{"hold": true}, "When you press, After you hold, While you hold now"},
-		"after you hold, already set ": {object{"confirmMs": 1250}, "When you press, After you hold now, While you hold"},
+		"while you hold, already set":  {object{"hold": true}, "When you press it, After you hold it, While you hold it now"},
+		"after you hold, already set ": {object{"confirmMs": 1250}, "When you press it, After you hold it now, While you hold it"},
 	}, func(t *testing.T, c struct {
 		button object
 		want   string
@@ -462,12 +462,12 @@ func TestWhenTheButtonRuns(t *testing.T) {
 			same(t, "hold and confirmMs after "+choice, fmt.Sprint(sent["hold"], " ", sent["confirmMs"]), want)
 		}
 	})
-	t.Run("a second step ends While you hold", func(t *testing.T) {
+	t.Run("a second step ends While you hold it", func(t *testing.T) {
 		p := stepsOpen(t, screen{}, object{"hold": true})
-		same(t, "the line under the choices", strings.Contains(p.say(".bdoes"), "The keys stay down until you let go."), true)
+		same(t, "the line under the choices", strings.Contains(p.say(".bdoes"), "The keys stay down for as long as you hold the button."), true)
 		clicking(addStep, addable("wait"))(p)
-		same(t, "the choices", p.whenItRuns(), "When you press now, After you hold")
-		same(t, "the line under the choices", strings.Contains(p.say(".bdoes"), "The keys stay down until you let go."), false)
+		same(t, "the choices", p.whenItRuns(), "When you press it now, After you hold it")
+		same(t, "the line under the choices", strings.Contains(p.say(".bdoes"), "The keys stay down for as long as you hold the button."), false)
 		p.fromNow()
 		clicking(popupSave)(p)
 		same(t, "hold", p.sentButton()["hold"], any(false))
@@ -520,7 +520,7 @@ func TestHoldOfAReplacedStep(t *testing.T) {
 	refuel := object{"plugin": "gauges", "action": "refuel"}
 	held := func(more object) *page { return stepsOpen(t, screen{setup: gauges()}, more) }
 	says := func(p *page) string { return p.whenItRuns() + " / " + p.say(".bslide") }
-	const after = "When you press, After you hold now / 3.5 s"
+	const after = "When you press it, After you hold it now / 3.5 s"
 
 	t.Run("the same step again", func(t *testing.T) {
 		p := held(object{"confirmMs": 3500, "steps": []object{refuel}})
@@ -529,7 +529,7 @@ func TestHoldOfAReplacedStep(t *testing.T) {
 		clicking(keyed("pop:line:gauges:refuel"))(p)
 		same(t, "with a step again", says(p), after)
 		clicking(atPress)(p)
-		same(t, "after When you press", says(p), "When you press now, After you hold / ")
+		same(t, "after When you press it", says(p), "When you press it now, After you hold it / ")
 		clicking(atAfter)(p)
 		same(t, "after going back", says(p), after)
 		p.fromNow()
@@ -542,13 +542,13 @@ func TestHoldOfAReplacedStep(t *testing.T) {
 		clicking(ofStep("remove", 0), popupSave)(p)
 		same(t, "the time of only a status light", p.sentButton()["confirmMs"], any(0.0))
 	})
-	t.Run("While you hold", func(t *testing.T) {
+	t.Run("While you hold it", func(t *testing.T) {
 		p := held(object{"hold": true})
 		clicking(ofStep("remove", 0), addable("keys"))(p)
 		p.chord("KeyB")
-		same(t, "While you hold with other keys", p.whenItRuns(), "When you press, After you hold, While you hold now")
+		same(t, "While you hold it with other keys", p.whenItRuns(), "When you press it, After you hold it, While you hold it now")
 		clicking(ofStep("remove", 0), addable("wait"))(p)
-		same(t, "While you hold with a wait", p.whenItRuns(), "When you press now, After you hold")
+		same(t, "While you hold it with a wait", p.whenItRuns(), "When you press it now, After you hold it")
 	})
 }
 
@@ -576,7 +576,7 @@ func TestHoldInView(t *testing.T) {
 		whole("the slider after an arrow", ".bruns > .bfield:nth-child(2)")
 		whole("the choice with the focus", atAfter)
 		clicking(popupCancel, at(1), changeDoes, atWhile)(p)
-		whole("the line of While you hold", ".bruns > .note")
+		whole("the line of While you hold it", ".bruns > .note")
 	})
 }
 
@@ -646,7 +646,7 @@ func TestExplanationOfAStep(t *testing.T) {
 	p.js(`Array.from(document.querySelectorAll('[data-key^="pop:help:"]')).map(function (n) { return n.dataset.key; })`, &kinds)
 	var names []string
 	p.js(`Array.from(document.querySelectorAll('[data-key^="pop:help:"]')).map(function (n) { return n.getAttribute("aria-label"); })`, &names)
-	same(t, "their names", names, []string{"About Press keys", "About Wait", "About Start a program", "About Open a website, file or folder", "About Switch game profile"})
+	same(t, "their names", names, []string{"About Press keys", "About Wait", "About Start a program", "About Open a website, file, or folder", "About Switch game profile"})
 	same(t, "the steps with an explanation", kinds, []string{"pop:help:0", "pop:help:1", "pop:help:2", "pop:help:3", "pop:help:5"})
 }
 
@@ -766,7 +766,7 @@ func (p *page) canAdd() string {
 }
 
 func TestAddStep(t *testing.T) {
-	const own = "Press keys, Start a program, Open a website, file or folder, Switch game profile, Switch a status light, Wait, Record keys"
+	const own = "Press keys, Start a program, Open a website, file, or folder, Switch game profile, Turn a status light on or off, Wait, Record keys"
 	p := newSteps(t, "Hello")
 	same(t, "what an empty button offers", p.canAdd(), own)
 	same(t, "the headings", p.heads(), "Commander / Clock / Gauges")
@@ -805,11 +805,11 @@ func TestPluginActionFromTheMenu(t *testing.T) {
 	p.focus("after an action", "pop:action:0")
 	same(t, "the text of the button", p.nowTitled(), "Ship lights: toggle")
 	clicking(addStep)(p)
-	p.searchFor("lights off")
+	p.searchFor("ship lights off")
 	same(t, "what a search finds", p.offers(), []string{"Ship lights | Off now"})
 	p.press("Enter", 0)
 	p.focus("after an action found by its choice", "pop:action:1")
-	same(t, "the steps", p.stepRows(), []string{"1 Plugin action | Action, What it does | ", "2 Plugin action | Action, What it does | up, down off, remove | chosen"})
+	same(t, "the steps", p.stepRows(), []string{"1 Plugin action | Action, Option | ", "2 Plugin action | Action, Option | up, down off, remove | chosen"})
 	clicking(addStep, keyed("pop:line:music:play"))(p)
 	p.fromNow()
 	clicking(popupSave)(p)
@@ -833,7 +833,7 @@ func TestStepsToAdd(t *testing.T) {
 		same(t, "the step is the chosen one", strings.HasSuffix(p.stepRows()[1], "chosen"), true)
 		p.fromNow()
 		clicking(popupSave)(p)
-		if needs := map[string]string{addable("run"): "Type the program to start.", addable("open"): "Type the website, file or folder to open."}[c.line]; needs != "" {
+		if needs := map[string]string{addable("run"): "Type the program to start.", addable("open"): "Type the website, file, or folder to open."}[c.line]; needs != "" {
 			same(t, "the line under it", p.shownErrors(), []string{needs})
 			p.focus("after Save", c.focus)
 			return
@@ -844,7 +844,7 @@ func TestStepsToAdd(t *testing.T) {
 		p := open(t, screen{setup: object{"state": object{"plugins": []object{}}}})
 		p.visitTab("displaypad", "displaypad:buttons")
 		clicking(at(0), changeDoes, addStep)(p)
-		same(t, "what it offers", p.canAdd(), "Press keys, Start a program, Open a website, file or folder, Switch game profile, Wait, Record keys")
+		same(t, "what it offers", p.canAdd(), "Press keys, Start a program, Open a website, file, or folder, Switch game profile, Wait, Record keys")
 	})
 }
 

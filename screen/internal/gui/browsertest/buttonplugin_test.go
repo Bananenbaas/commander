@@ -107,7 +107,7 @@ func TestValueOnAButton(t *testing.T) {
 	}
 	same(t, "the menu after the choice", p.visible(menuSearch), false)
 	same(t, "the field", p.field(valueField), "Speed / 141 m/s")
-	same(t, "the label", p.say(".bvalue"), "From the plugin / Speed / 141 m/s")
+	same(t, "the label", p.say(".bvalue"), "Plugin value / Speed / 141 m/s")
 	p.focus("after the choice", "pop:value")
 	same(t, "the kinds after the choice", p.tiles(), "Text, Plugin now, Picture")
 	clicking(popupNext)(p)
@@ -328,8 +328,8 @@ func TestActionOfAValue(t *testing.T) {
 	same(t, "the steps", p.inWork("b.steps"), toggles)
 	same(t, "the line that says so", p.alsoRuns(), lightsRun)
 	clicking(popupNext, popupNext)(p)
-	same(t, "the step", p.stepRows(), []string{"Plugin action | Action, What it does | remove"})
-	same(t, "the line in step 3", p.namesIn(".bdoes > .note"), []string{"Added with Ship lights."})
+	same(t, "the step", p.stepRows(), []string{"Plugin action | Action, Option | remove"})
+	same(t, "the line in step 3", p.namesIn(".bdoes > .note"), []string{"Added because you chose Ship lights."})
 	clicking(popupBack, popupBack)(p)
 	p.valueOf("Flight", "speed")
 	same(t, "the steps with another value", p.inWork("b.steps"), `[]`)
@@ -435,7 +435,7 @@ func TestBackToATextOrAPicture(t *testing.T) {
 func TestTextWithoutAStep(t *testing.T) {
 	p := onThePad(t, screen{}, with(aValue("sc", "speed", "Speed\n{value}"), "steps", []object{}))
 	clicking(at(0), changeShows)(p)
-	same(t, "the steps", p.steps(), []string{"What this button shows now", "How it looks", "What this button does"})
+	same(t, "the steps", p.steps(), []string{"What this button shows now", "How this button looks", "What this button does"})
 	same(t, "the foot", p.foot(), "Cancel, Save blue")
 	clicking(kindText)(p)
 	p.fromNow()
@@ -464,7 +464,7 @@ func TestNameAndTextAfter(t *testing.T) {
 		var unlabeled []string
 		p.js("testLayout.unlabeled()", &unlabeled)
 		same(t, "the fields without a label", unlabeled, []string{})
-		same(t, "the labels", strings.Join(p.namesIn(".bwords .label-caps"), ", "), "Name, Text after the value")
+		same(t, "the labels", strings.Join(p.namesIn(".bwords .label-caps"), ", "), "Text before the value, Text after the value")
 		if c.name != "" {
 			p.retype(valueName, c.name)
 		}
@@ -581,7 +581,7 @@ func TestValueNow(t *testing.T) {
 }
 
 func TestValueOfAPluginThatIsOff(t *testing.T) {
-	const off = "SC Link (unofficial) isn't running. Switch it on in Settings, under Plugins."
+	const off = "SC Link (unofficial) isn't running. Turn it on in Settings, under Plugins."
 	unread := switchedOff(aPlugin("sc", "SC Link (unofficial)", []object{}, []object{}))
 	each(t, map[string]struct {
 		plugins      []object
@@ -634,7 +634,7 @@ func TestPluginChangesWhileThePopupIsOpen(t *testing.T) {
 	p.fromNow()
 	p.press("Escape", 0)
 	p.pluginsBecome(switchedOff(thePlugin()))
-	same(t, "the note of a plugin that went off", strings.Join(p.namesIn(".bvalue .note"), " / "), "SC Link (unofficial) isn't running. Switch it on in Settings, under Plugins.")
+	same(t, "the note of a plugin that went off", strings.Join(p.namesIn(".bvalue .note"), " / "), "SC Link (unofficial) isn't running. Turn it on in Settings, under Plugins.")
 	same(t, "the preview is drawn again", p.drawnLarge(), 1)
 	p.pluginsBecome(thePlugin())
 	same(t, "the note when it runs again", strings.Join(p.namesIn(".bvalue .note"), " / "), "")
@@ -655,7 +655,7 @@ func TestActionInItsRow(t *testing.T) {
 		}
 		p.visitTab(c.page, c.tab)
 		clicking(at(0), changeDoes)(p)
-		same(t, "the step", p.stepRows(), []string{"Plugin action | Action, What it does | remove"})
+		same(t, "the step", p.stepRows(), []string{"Plugin action | Action, Option | remove"})
 		p.focus("at the start", "pop:action:0")
 		same(t, "the action", p.field(action), "Ship lights")
 		var choices []string
@@ -695,7 +695,7 @@ func TestActionOfAPluginThatIsOff(t *testing.T) {
 	p := onThePad(t, screen{setup: withPlugins(switchedOff(thePlugin()), smallPlugin())}, object{"steps": steps})
 	clicking(at(0), changeDoes)(p)
 	same(t, "the actions", []string{p.field(ofStep("action", 0)), p.field(ofStep("action", 1)), p.field(ofStep("action", 2))}, []string{"Ship lights", "horn", "shuffle"})
-	same(t, "the notes", p.namesIn(".bsteprow .note"), []string{"SC Link (unofficial) isn't running. Switch it on in Settings, under Plugins.", gone, "Music doesn't offer this action. Choose another one."})
+	same(t, "the notes", p.namesIn(".bsteprow .note"), []string{"SC Link (unofficial) isn't running. Turn it on in Settings, under Plugins.", gone, "Music doesn't offer this action. Choose another one."})
 	p.pluginsBecome(thePlugin(), smallPlugin())
 	same(t, "the notes when it runs", len(p.namesIn(".bsteprow .note")), 2)
 	p.fromNow()
@@ -749,11 +749,11 @@ func TestPluginFieldsForAScreenReader(t *testing.T) {
 		return strings.Join(out, " | ")
 	}
 	clicking(at(0), changeShows)(p)
-	if got := names(); !strings.Contains(got, "From the plugin Speed 141 m/s") {
+	if got := names(); !strings.Contains(got, "Plugin value Speed 141 m/s") {
 		t.Errorf("the buttons are %s", got)
 	}
 	clicking(popupCancel, changeDoes)(p)
-	if got := names(); !strings.Contains(got, "Action Ship lights") || !strings.Contains(got, "What it does") {
+	if got := names(); !strings.Contains(got, "Action Ship lights") || !strings.Contains(got, "Option") {
 		t.Errorf("the buttons are %s", got)
 	}
 }

@@ -111,7 +111,7 @@
     chip.setAttribute("aria-hidden", "true");
     box.appendChild(chip);
     box.appendChild(input);
-    var code = F.row(words.color, box);
+    var code = F.row(words.code, box);
     node.appendChild(code.node);
     input.addEventListener("blur", writeCode);
 

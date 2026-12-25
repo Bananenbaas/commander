@@ -20,8 +20,8 @@ type onDevice struct {
 }
 
 var bothDevices = map[string]onDevice{
-	"KB7":        {"kb7", "buttons", 8, []string{"ArrowDown", "ArrowDown", "ArrowRight", "ArrowRight"}, "Row 3, place 3: Hello"},
-	"DisplayPad": {"displaypad", "displaypad:buttons", 8, []string{"ArrowDown", "ArrowRight", "ArrowRight"}, "Row 2, place 3: Hello"},
+	"KB7":        {"kb7", "buttons", 8, []string{"ArrowDown", "ArrowDown", "ArrowRight", "ArrowRight"}, "Row 3, column 3: Hello"},
+	"DisplayPad": {"displaypad", "displaypad:buttons", 8, []string{"ArrowDown", "ArrowRight", "ArrowRight"}, "Row 2, column 3: Hello"},
 }
 
 func (p *page) tabTo(key string) {
@@ -78,7 +78,7 @@ func TestWholeButton(t *testing.T) {
 		same(t, "the icons after going back", strings.HasPrefix(p.tilesOf("Icon"), "None, Microphone now, "), true)
 		clicking(popupNext)(p)
 		same(t, "the steps after going back and on", p.order(), "CtrlShiftF9")
-		same(t, "when it runs after going back and on", p.whenItRuns(), "When you press, After you hold now")
+		same(t, "when it runs after going back and on", p.whenItRuns(), "When you press it, After you hold it now")
 		clicking(popupSave)(p)
 		p.ended("after Save", c)
 		p.savedButton(c.free, object{
@@ -86,7 +86,7 @@ func TestWholeButton(t *testing.T) {
 			"steps": []object{{"plugin": "sc", "action": "autoland"}, {"keys": []string{"LCtrl", "LShift", "F9"}}, {"waitMs": 100}},
 		})
 		same(t, "what it shows", p.lines(firstCard), []string{"Text: Hello", "Icon: Microphone", "Color: Orange", "Font: Barlow Condensed SemiBold"})
-		same(t, "what it does", p.lines(secondCard), []string{"1 Plugin action: Autoland", "2 Press keys: Ctrl Shift F9", "3 Wait: 100 ms", "Runs: After you hold for 1 s"})
+		same(t, "what it does", p.lines(secondCard), []string{"1 Plugin action: Autoland", "2 Press keys: Ctrl Shift F9", "3 Wait: 100 ms", "When to run: After you hold it for 1 s"})
 	})
 }
 
@@ -121,7 +121,7 @@ func TestWholeButtonByKeyboard(t *testing.T) {
 		p.press("ArrowUp", withShift)
 		p.tabTo("pop:moveback")
 		p.press("Enter", 0)
-		p.focus("after Move the text back", "pop:stage")
+		p.focus("after Reset position", "pop:stage")
 		p.tabTo("pop:next")
 		p.press("Enter", 0)
 		p.focus("in step 3", "pop:search")
@@ -134,7 +134,7 @@ func TestWholeButtonByKeyboard(t *testing.T) {
 		p.tabTo("pop:add")
 		p.press("Enter", 0)
 		p.focus("in the menu", "pop:search")
-		p.do("Input.insertText", object{"text": "lights off"})
+		p.do("Input.insertText", object{"text": "ship lights off"})
 		p.forward(0)
 		p.press("Enter", 0)
 		p.focus("after an action", "pop:action:1")

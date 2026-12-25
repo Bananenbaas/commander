@@ -26,8 +26,8 @@ const (
 	targetGame   = `[data-key="to:profile"]`
 	targetCancel = `[data-key="to:cancel"]`
 
-	swapLine  = "Choose a place. If it's taken, the two buttons swap places."
-	emptyLine = "Choose an empty place."
+	swapLine  = "Choose a spot. If it already has a button, the two swap."
+	emptyLine = "Choose an empty spot."
 
 	padOff = "(Power) (Shields) (Engines) (Fuel) (Chat) - (Map) - - - - (Desktop)"
 )
@@ -131,8 +131,8 @@ func TestMoveToAChosenPlace(t *testing.T) {
 		picks                  []string
 		buttons, chosen, focus string
 	}{
-		"an empty place":  {[]string{goal(8)}, "- Horn Map Radio Camera Reset Chat - Lights - - -", "Row 3, place 3: Lights", "place:8"},
-		"on another page": {[]string{keyed("to:page:2"), goal(5)}, "Notes Record - - - Lights - - - - - -", "Row 2, place 3: Lights", "place:5"},
+		"an empty place":  {[]string{goal(8)}, "- Horn Map Radio Camera Reset Chat - Lights - - -", "Row 3, column 3: Lights", "place:8"},
+		"on another page": {[]string{keyed("to:page:2"), goal(5)}, "Notes Record - - - Lights - - - - - -", "Row 2, column 3: Lights", "place:5"},
 	}, func(t *testing.T, c struct {
 		picks                  []string
 		buttons, chosen, focus string
@@ -159,7 +159,7 @@ func TestSwapWithATakenPlace(t *testing.T) {
 	p := open(t, screen{})
 	clicking(moveButton, goal(4))(p)
 	same(t, "the buttons", p.titlesShown(), "Camera Horn Map Radio Lights Reset Chat - - - - -")
-	same(t, "the chosen button", p.chosen(), "Row 2, place 2: Lights")
+	same(t, "the chosen button", p.chosen(), "Row 2, column 2: Lights")
 	p.focus("after the choice", "place:4")
 	p.fromNow()
 	clicking(saveButton)(p)
@@ -179,8 +179,8 @@ func TestCopyToAChosenPlace(t *testing.T) {
 		picks                      []string
 		to, buttons, chosen, focus string
 	}{
-		"on this page":    {[]string{goal(8)}, `{"device":"kb7","profile":1,"page":1,"position":8}`, "Lights Horn Map Radio Camera Reset Chat - Lights - - -", "Row 3, place 3: Lights", "place:8"},
-		"on another page": {[]string{keyed("to:page:3"), goal(10)}, `{"device":"kb7","profile":1,"page":3,"position":10}`, "- - - - - - - - - - Lights", "Row 4, place 2: Lights", "place:10"},
+		"on this page":    {[]string{goal(8)}, `{"device":"kb7","profile":1,"page":1,"position":8}`, "Lights Horn Map Radio Camera Reset Chat - Lights - - -", "Row 3, column 3: Lights", "place:8"},
+		"on another page": {[]string{keyed("to:page:3"), goal(10)}, `{"device":"kb7","profile":1,"page":3,"position":10}`, "- - - - - - - - - - Lights", "Row 4, column 2: Lights", "place:10"},
 	}, func(t *testing.T, c struct {
 		picks                      []string
 		to, buttons, chosen, focus string
@@ -215,7 +215,7 @@ func TestCopyToAnotherProfile(t *testing.T) {
 		p.placedOnce(c.mode, `{"device":"kb7","profile":0,"page":2,"position":4}`)
 		same(t, "the profile shown", p.shownProfile(), "profile:0")
 		same(t, "the page shown", p.label(".bplaces"), "Buttons on page 2")
-		same(t, "the chosen button", p.chosen(), "Row 2, place 2: Lights")
+		same(t, "the chosen button", p.chosen(), "Row 2, column 2: Lights")
 		p.focus("after the choice", "place:4")
 		p.bar("after the choice", kb7Waits)
 		p.fromNow()
@@ -256,7 +256,7 @@ func TestPlaceInTheDisplayPadsOwnProfile(t *testing.T) {
 	p.fromNow()
 	clicking(copyButton, goal(9))(p)
 	p.placedOnce("copy", `{"device":"displaypad","profile":"profiles/space-trader.toml","page":1,"position":9}`)
-	same(t, "the chosen button", p.chosen(), "Row 2, place 4: Power")
+	same(t, "the chosen button", p.chosen(), "Row 2, column 4: Power")
 	p.bar("after the choice", padWaits)
 }
 
@@ -276,8 +276,8 @@ func fullKB7(free ...string) object {
 
 func TestFullGameProfile(t *testing.T) {
 	each(t, map[string]struct{ how, says string }{
-		"copy": {copyButton, "Could not copy the button. All places of that game profile are taken."},
-		"move": {moveButton, "Could not move the button. All places of that game profile are taken."},
+		"copy": {copyButton, "Could not copy the button. That game profile is full."},
+		"move": {moveButton, "Could not move the button. That game profile is full."},
 	}, func(t *testing.T, c struct{ how, says string }) {
 		p := open(t, screen{})
 		clicking(c.how)(p)
@@ -543,7 +543,7 @@ func TestWorkOverTheDialogOfPlaces(t *testing.T) {
 	p.placesUp("after the work", true)
 	p.focus("after the work", "to:place:8")
 	clicking(goal(8))(p)
-	same(t, "the chosen button", p.chosen(), "Row 3, place 3: Lights")
+	same(t, "the chosen button", p.chosen(), "Row 3, column 3: Lights")
 }
 func TestPlacementThatFails(t *testing.T) {
 	each(t, map[string]struct {
@@ -551,7 +551,7 @@ func TestPlacementThatFails(t *testing.T) {
 		plan object
 		says string
 	}{
-		"a place taken meanwhile": {copyButton, object{"file": "placeButton.taken"}, "Could not copy the button. That place is taken."},
+		"a place taken meanwhile": {copyButton, object{"file": "placeButton.taken"}, "Could not copy the button. That spot already has a button."},
 		"a call that breaks":      {moveButton, object{"error": "placeButton: something broke"}, "Could not read this profile. Something broke."},
 	}, func(t *testing.T, c struct {
 		how  string
@@ -575,7 +575,7 @@ func TestPlacementThatFails(t *testing.T) {
 }
 
 func TestLabelLeftBehind(t *testing.T) {
-	const left = "The KB7's label is not shown on the DisplayPad."
+	const left = "The KB7's label isn't shown on the DisplayPad."
 	p := open(t, screen{})
 	p.next("placeButton", object{"change": object{"labelDropped": true}})
 	clicking(at(4), copyButton)(p)
@@ -590,7 +590,7 @@ func TestLabelLeftBehind(t *testing.T) {
 
 const (
 	placeLost   = placeDialog + " .bmap-lost"
-	valueStays  = "The KB7 can't show plugin values, so the button shows only the name there."
+	valueStays  = "The KB7 can't show plugin values, so the button only shows the text before the value there."
 	valueNoStep = "The KB7 can't show plugin values, and this button does nothing when you press it. Add a step first."
 )
 
