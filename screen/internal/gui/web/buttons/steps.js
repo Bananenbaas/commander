@@ -398,6 +398,20 @@
     return b;
   }
 
+  function arrow(sign, move) {
+    var button = mark(sign, function () {
+      if (button.tabIndex === 0) {
+        move();
+      }
+    });
+    return button;
+  }
+
+  function usable(button, on) {
+    button.setAttribute("aria-disabled", String(!on));
+    button.tabIndex = on ? 0 : -1;
+  }
+
   function row(ctx, step, on) {
     var kind = kindOf(step);
     var fields = FIELDS[kind](ctx, step, on);
@@ -407,8 +421,8 @@
     var what = el("div", "bsteprow-what", [name]);
     var help = words.help ? F.help({ key: "", name: W.about(words.name), text: words.help }) : null;
     var set = el("div", "bsteprow-set" + (fields.wide ? " wide" : ""), [what].concat(fields.nodes));
-    var up = mark(UP, function () { on.move(step, -1); });
-    var down = mark(DOWN, function () { on.move(step, 1); });
+    var up = arrow(UP, function () { on.move(step, -1); });
+    var down = arrow(DOWN, function () { on.move(step, 1); });
     var remove = mark(CROSS, function () { on.remove(step); });
     var arrows = el("span", "larrows", [up, down]);
     var node = el("li", "bsteprow", [number, set, arrows, remove]);
@@ -450,8 +464,8 @@
         arrows.hidden = view.movable < 2;
         arrows.style.visibility = shows && !isLight(step) ? "" : "hidden";
         remove.style.visibility = shows || !view.many ? "" : "hidden";
-        up.disabled = at === 0;
-        down.disabled = at >= view.movable - 1;
+        usable(up, at > 0);
+        usable(down, at < view.movable - 1);
         node.classList.toggle("on", view.many && view.chosen === step);
         F.setText(name, fields.name ? fields.name() : words.name);
         fields.draw();

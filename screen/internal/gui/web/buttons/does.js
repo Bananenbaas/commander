@@ -216,8 +216,7 @@
         S.follow(ctx, w);
       });
       var row = rowOf(step);
-      var same = by < 0 ? row.up : row.down;
-      (same.disabled ? by < 0 ? row.down : row.up : same).focus();
+      (by < 0 ? row.up : row.down).focus();
     }
 
     function remove(step) {
