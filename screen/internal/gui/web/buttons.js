@@ -3192,10 +3192,8 @@
 
     function discard() {
       ed.placing = null;
-      if (!ed.saved) {
-        return;
-      }
-      ed.draft = copy(ed.saved.buttons);
+      ed.held = null;
+      ed.draft = ed.saved ? copy(ed.saved.buttons) : [];
       ed.changed = false;
       ed.errors = {};
       ed.others = [];
@@ -3243,7 +3241,7 @@
           return ed.barError ? false : save();
         });
       }
-      if (!ed.saved) {
+      if (!ed.saved && !isDirty()) {
         return Promise.resolve(false);
       }
       var bad = pageChecks(ed.draft);
@@ -3254,10 +3252,10 @@
       var gen = ed.gen;
       var sent = copy(sorted(ed.draft));
       ed.barError = "";
-      var mine = { device: dev.id, profile: ed.profile, version: ed.saved.version, buttons: sent };
+      var mine = ed.saved && { device: dev.id, profile: ed.profile, version: ed.saved.version, buttons: sent };
       // With other game profiles changed by a move or a copy, every one of
       // them is saved in one call, this one only when it changed too.
-      var others = ed.others.slice();
+      var others = ed.others.concat(ed.held || []);
       var mineToo = others.length === 0 || edited();
       var sides = (mineToo ? [mine] : []).concat(others.map(function (o) {
         return { device: o.device, profile: o.profile, version: o.version, buttons: copy(sorted(o.buttons)) };
@@ -3272,15 +3270,14 @@
         if (res.ok) {
           ed.errors = {};
           ed.changed = false;
-          ed.others = ed.others.filter(function (o) {
-            return others.indexOf(o) < 0;
+          ed.others = [];
+          ed.held = null;
+          sides.forEach(function (side, i) {
+            if (ed.saved && side.device === dev.id && side.profile === ed.profile) {
+              ed.saved.version = str(Array.isArray(res.versions) ? res.versions[i] : res.version);
+              ed.saved.buttons = side.buttons;
+            }
           });
-          if (others.length === 0) {
-            ed.saved.version = str(res.version);
-          } else if (mineToo && Array.isArray(res.versions)) {
-            ed.saved.version = str(res.versions[0]);
-          }
-          ed.saved.buttons = sent;
           ed.notes = saveNotes(res, atRest());
           if (dev.notes) {
             ed.savedAs = res;
@@ -3300,7 +3297,7 @@
           // changed there with what the move or copy made of it.
           others.forEach(function (o) {
             api.call("deviceProfile", { device: o.device, profile: o.profile }).then(function (r) {
-              if (gen === ed.gen && validAnswer(r) && ed.others.indexOf(o) >= 0) {
+              if (gen === ed.gen && validAnswer(r)) {
                 o.version = str(r.version);
               }
             }, function () {});

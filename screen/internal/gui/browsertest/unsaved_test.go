@@ -351,8 +351,9 @@ func TestOlderReadOfAKB7ProfileAnswersLast(t *testing.T) {
 	}
 }
 
+const locked = `deviceProfile: open C:\Example\Commander\devices\kb7\profiles\desktop.toml: The process cannot access the file because it is being used by another process.`
+
 func TestMovedToAProfileThatDoesNotLoad(t *testing.T) {
-	const locked = `deviceProfile: open C:\Example\Commander\devices\kb7\profiles\desktop.toml: The process cannot access the file because it is being used by another process.`
 	each(t, map[string]string{"Save": saveButton, "Discard": saveDiscard}, func(t *testing.T, answer string) {
 		p := open(t, screen{})
 		p.click(aButton)
