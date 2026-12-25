@@ -13,8 +13,25 @@ and the project uses [Semantic Versioning](https://semver.org/).
   makes a new folder outside your user folder, other accounts on the PC can't
   change files in it. If they can change files in the folder you choose, the
   Setup tells you.
+- When you close the window with unsaved changes, Commander now asks whether to
+  save or discard them. Before, the window closed and the changes were lost.
+- Plugins: a plugin can mark an action as dangerous, such as ejecting from a
+  ship. A button with that action runs only after you hold it for 1.5 seconds,
+  so a single tap does nothing. With Hold to confirm you can set another time
+  for that button, up to 5 seconds. A time under 1 second counts as 1 second.
+- Plugins: a plugin can say which of its values and actions belong together,
+  such as the actions that choose the operator mode of a ship. Commander's lists
+  keep those together. The names of the groups don't show in the window yet.
+- For people who write plugins: a plugin can also send the number behind a
+  value, bring its own icons, give examples, and ask which of its values are in
+  view. The numbers, icons, and examples don't show in Commander yet. The
+  [plugin guide](docs/PLUGINS.md) describes the new messages. A plugin that
+  lists all its actions keeps working without a change.
 
 ### Changed
+- Plugins: a button now stops at its Plugin action step when the action can't
+  go to the plugin, for example because the plugin no longer has that action.
+  Before, the steps after it could still run.
 - The log: when the KB7 doesn't answer a lighting command in time, the log now
   also shows the last 40 steps before it, at most once each time the keyboard
   connects.
@@ -35,6 +52,34 @@ and the project uses [Semantic Versioning](https://semver.org/).
   uses the same names.
 
 ### Fixed
+- KB7, G703, and motherboard: the cards on the Lighting tab now follow the room
+  beside the sidebar. Before, with a wide sidebar, a heading could run over the
+  text under it, and a card could scroll sideways.
+- KB7 and motherboard: in the list on the Lighting tab, a line that is too long,
+  such as the names of your status lights, now shows in full when you point to
+  it.
+- KB7: in the list of layers in the Advanced view of Lighting, the keyboard
+  focus stays on the same arrow when a layer reaches the top or the bottom.
+  Before, it went to the other arrow, so pressing Enter once more moved the
+  layer back.
+- The window no longer closes when plugins offer very long lists of values and
+  actions. If all lists together are too long for the window, it leaves out the
+  longest ones. The log says which, and the buttons keep working.
+- What you change while Commander saves is now kept, also while it moves or
+  copies a button, or makes or loads a game profile. Deleting a KB7 profile no
+  longer drops your other unsaved changes.
+- Settings: when you change two settings right after each other, both now stay
+  as you set them.
+- Commander now says so when it can't open the help page or its page on GitHub,
+  can't check for new plugins, or can't send saved changes to your devices yet.
+- Buttons, Record keys: when a question or a message opens while you record
+  keys, the keys you press now go to it instead of into the recording.
+- With the keyboard: after Save, Discard, or Keep editing, the focus goes back
+  to where it was.
+- Plugins: a plugin that you switch off and right back on no longer loses its
+  values and actions.
+- KB7: when Commander quits right after you chose another profile on the
+  keyboard, the lighting that stays is now that profile's.
 - KB7: Commander now waits 0.6 seconds after sending the list of programs with
   sound before it sends the lighting. Before, the lighting could follow right
   away, and at a start the keyboard didn't answer the first lighting command in

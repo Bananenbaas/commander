@@ -34,13 +34,23 @@ var ErrClosed = errors.New("bridge: connection closed")
 
 type Handler func(ctx context.Context, call string, args json.RawMessage) (any, error)
 
+func Encode(v any) ([]byte, error) {
+	var b bytes.Buffer
+	e := json.NewEncoder(&b)
+	e.SetEscapeHTML(false)
+	if err := e.Encode(v); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSuffix(b.Bytes(), []byte("\n")), nil
+}
+
 type writer struct {
 	mu sync.Mutex
 	w  io.Writer
 }
 
 func (w *writer) send(m Message) error {
-	b, err := json.Marshal(m)
+	b, err := Encode(m)
 	if err != nil {
 		return err
 	}
@@ -176,7 +186,7 @@ func answer(ctx context.Context, h Handler, m Message) (ans Message) {
 	case err != nil:
 		ans.Error = err.Error()
 	case res != nil:
-		b, merr := json.Marshal(res)
+		b, merr := Encode(res)
 		if merr != nil {
 			ans.Error = "bad result: " + merr.Error()
 		} else {
@@ -256,7 +266,7 @@ func (c *Client) Call(ctx context.Context, call string, args any) (json.RawMessa
 	}
 	m := Message{ID: c.nextID.Add(1), Call: call}
 	if args != nil {
-		b, err := json.Marshal(args)
+		b, err := Encode(args)
 		if err != nil {
 			return nil, fmt.Errorf("bridge: encode args: %w", err)
 		}

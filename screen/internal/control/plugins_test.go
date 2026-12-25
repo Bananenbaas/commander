@@ -209,17 +209,52 @@ func TestTheValuesOfManyPluginsLeaveTheWindowOpen(t *testing.T) {
 	}
 }
 
+func namesOf(n int, sign string) []plugin.Named {
+	var out []plugin.Named
+	for i := range n {
+		out = append(out, plugin.Named{ID: fmt.Sprintf("a%03d", i), Name: strings.Repeat(sign, 64)})
+	}
+	return out
+}
+
+func TestSignsInTheListsOfPluginsTakeNoExtraRoom(t *testing.T) {
+	for _, sign := range []string{"x", "<", ">", "&"} {
+		t.Run(sign, func(t *testing.T) {
+			s, p := pluginService(t)
+			for i := range 4 {
+				p.more = append(p.more, plugin.Info{ID: fmt.Sprint("large", i), On: true, Status: plugin.StatusRunning,
+					Values: []plugin.Named{}, Actions: namesOf(1000, sign), Signals: []plugin.Named{}})
+			}
+			a, b := net.Pipe()
+			ctx, cancel := context.WithCancel(context.Background())
+			go bridge.Serve(ctx, a, s.Handle, s.Events())
+			c := bridge.NewClient(b)
+			t.Cleanup(func() { cancel(); c.Close() })
+			s.SetState(running)
+			select {
+			case ev := <-c.Events():
+				var got struct{ Plugins []plugin.Info }
+				if err := json.Unmarshal(ev.Data, &got); err != nil || len(got.Plugins) != 5 {
+					t.Fatalf("%d plugins, %v", len(got.Plugins), err)
+				}
+				for _, in := range got.Plugins[1:] {
+					if !reflect.DeepEqual(in.Actions, namesOf(1000, sign)) {
+						t.Errorf("%s shows %d actions, want its 1000", in.ID, len(in.Actions))
+					}
+				}
+			case <-time.After(10 * time.Second):
+				t.Fatal("no state")
+			}
+		})
+	}
+}
+
 func TestLargePluginsLeaveTheWindowOpen(t *testing.T) {
+	const sixBytesInJSON = "\u2028"
 	var mu sync.Mutex
 	var logged []string
 	p := newFakePlugins()
-	large := func(n int) []plugin.Named {
-		var out []plugin.Named
-		for i := range n {
-			out = append(out, plugin.Named{ID: fmt.Sprintf("a%03d", i), Name: strings.Repeat("<", 64)})
-		}
-		return out
-	}
+	large := func(n int) []plugin.Named { return namesOf(n, sixBytesInJSON) }
 	for i := range 5 {
 		id := fmt.Sprintf("large%d", i)
 		p.more = append(p.more, plugin.Info{ID: id, Name: id, On: true, Status: plugin.StatusRunning,
