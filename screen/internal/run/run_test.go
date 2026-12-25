@@ -159,6 +159,7 @@ type harness struct {
 	lockHeld    func() bool
 	brightReads int
 	bright      int
+	brightOf    map[byte]int
 	brightErr   error
 	stored      map[byte]proto.LightPayload
 	notifyAt    []time.Duration
@@ -514,6 +515,9 @@ func (k *fakeKB) ReadLights(p byte) (*proto.LightPayload, int, error) {
 		return nil, 0, k.h.brightErr
 	}
 	stored := k.h.stored[p]
+	if pct, ok := k.h.brightOf[p]; ok {
+		return &stored, pct, nil
+	}
 	return &stored, k.h.bright, nil
 }
 

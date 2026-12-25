@@ -312,10 +312,21 @@ func (l *loop) settle() error {
 		if !until.IsZero() && err != nil && !errors.Is(err, keyboard.ErrSkipped) {
 			return nil
 		}
-		if p, ok := ev.(proto.ProfileChanged); ok {
-			l.active = p.Profile
+		switch ev := ev.(type) {
+		case proto.ProfileChanged:
+			l.active = ev.Profile
+			if pct, ok := l.levels[l.active]; ok {
+				l.eng.SetBrightness(pct)
+			}
+		case proto.Brightness:
+			l.setBrightness(ev.Percent)
 		}
 	}
+}
+
+func (l *loop) setBrightness(pct int) {
+	l.eng.SetBrightness(pct)
+	l.levels[l.active] = pct
 }
 
 func (l *loop) sendRest() error {
@@ -350,7 +361,7 @@ func (l *loop) readLights() error {
 		return nil
 	}
 	l.brightMsg = ""
-	l.eng.SetBrightness(level)
+	l.setBrightness(level)
 	l.stored[l.active] = stored
 	return nil
 }

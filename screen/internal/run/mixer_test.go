@@ -785,3 +785,47 @@ func TestLightingGoesOnWhileTheProgramsKeepChanging(t *testing.T) {
 		})
 	}
 }
+
+func TestLastLightingOfAStopHasTheBrightnessThatWaits(t *testing.T) {
+	on := func(p byte) item { return event(proto.ProfileChanged{Profile: p}) }
+	bright := func(pct int) item { return event(proto.Brightness{Percent: pct}) }
+	for _, c := range []struct {
+		name    string
+		earlier []item
+		waiting []item
+		want    proto.LightPayload
+		reads   int
+	}{
+		{"of the lit profile", nil, []item{bright(50)}, scaledBy(storedGreen(), 50), 0},
+		{"the last of two", nil, []item{bright(50), touch(3, true), bright(30)}, scaledBy(storedGreen(), 30), 0},
+		{"of a profile seen before", []item{on(2), on(0)}, []item{on(2)}, scaledBy(storedBlue(), 60), 0},
+		{"changed on a profile seen before", []item{on(2), bright(20), on(0)}, []item{on(2)}, scaledBy(storedBlue(), 20), 0},
+		{"changed before the switch", []item{on(2), on(0)}, []item{bright(50), on(2)}, scaledBy(storedBlue(), 60), 0},
+		{"changed after the switch", []item{on(2), on(0)}, []item{on(2), bright(30)}, scaledBy(storedBlue(), 30), 0},
+		{"changed there and back", []item{on(2), on(0)}, []item{bright(50), on(2), on(0)}, scaledBy(storedGreen(), 50), 0},
+		{"of a profile not seen before", nil, []item{bright(50), on(2)}, scaledBy(storedBlue(), 60), 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			test(t, func(h *harness) {
+				cfg := litConfig(t)
+				h.lit(cfg)
+				h.stored = map[byte]proto.LightPayload{0: storedGreen(), 2: storedBlue()}
+				h.brightOf = map[byte]int{2: 60}
+				h.onPoll[3] = func() { h.push(c.earlier...) }
+				reads := 0
+				h.onPoll[5] = func() {
+					reads = h.brightReads
+					h.push(c.waiting...)
+					h.cancel()
+				}
+				h.run(cfg)
+				if got := h.frames[len(h.frames)-1].p; got != c.want {
+					t.Errorf("the last lighting set has %v for A, want %v", rgb(&got, ledOf(action.A)), rgb(&c.want, ledOf(action.A)))
+				}
+				if n := h.brightReads - reads; n != c.reads {
+					t.Errorf("%d reads of the stored lighting during the stop, want %d", n, c.reads)
+				}
+			})
+		})
+	}
+}
