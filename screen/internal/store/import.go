@@ -28,7 +28,10 @@ func ImportPicture(dir, path, kind string) (string, error) {
 	if fi.Size() > picture.MaxFileSize {
 		return "", picture.ErrFileTooLarge
 	}
-	data, err := os.ReadFile(path)
+	data, err := picture.ReadFile(path, picture.MaxFileSize)
+	if errors.Is(err, picture.ErrFileTooLarge) {
+		return "", err
+	}
 	if err != nil {
 		return "", errors.New("That file can't be read.")
 	}
@@ -68,7 +71,7 @@ func ImportFont(dir, path string) (string, error) {
 	if err != nil || fi.IsDir() || fi.Size() > picture.MaxFontSize {
 		return "", picture.ErrBadFont
 	}
-	data, err := os.ReadFile(path)
+	data, err := picture.ReadFile(path, picture.MaxFontSize)
 	if err != nil {
 		return "", picture.ErrBadFont
 	}
@@ -95,7 +98,7 @@ func copyIn(dir, sub, path, ext string, data []byte) (string, error) {
 			name = fmt.Sprintf("%s-%d%s", stem, n, ext)
 		}
 		rel := sub + "/" + name
-		existing, err := os.ReadFile(paths.Find(abs, rel))
+		same, err := isFile(paths.Find(abs, rel), data)
 		switch {
 		case errors.Is(err, os.ErrNotExist):
 			taken, err := takenInOldPlace(abs, rel, data)
@@ -111,22 +114,30 @@ func copyIn(dir, sub, path, ext string, data []byte) (string, error) {
 			return rel, nil
 		case err != nil:
 			return "", err
-		case bytes.Equal(existing, data):
+		case same:
 			return rel, nil
 		}
 	}
 }
 
+func isFile(path string, data []byte) (bool, error) {
+	existing, err := picture.ReadFile(path, int64(len(data)))
+	if errors.Is(err, picture.ErrFileTooLarge) {
+		return false, nil
+	}
+	return err == nil && bytes.Equal(existing, data), err
+}
+
 func takenInOldPlace(abs, rel string, data []byte) (bool, error) {
 	for _, old := range paths.OldMedia(rel) {
-		existing, err := os.ReadFile(paths.Path(abs, old))
+		same, err := isFile(paths.Path(abs, old), data)
 		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}
 		if err != nil {
 			return false, err
 		}
-		if !bytes.Equal(existing, data) {
+		if !same {
 			return true, nil
 		}
 	}

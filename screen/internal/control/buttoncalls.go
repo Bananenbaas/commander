@@ -94,10 +94,10 @@ func readSymbol(path string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !fi.Mode().IsRegular() || fi.Size() > picture.MaxFileSize {
+	if !fi.Mode().IsRegular() {
 		return nil, errors.New("no picture file")
 	}
-	return os.ReadFile(path)
+	return picture.ReadFile(path, picture.MaxFileSize)
 }
 
 func menuIcon(data []byte) (string, error) {
