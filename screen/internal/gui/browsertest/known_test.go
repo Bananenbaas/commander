@@ -21,6 +21,12 @@ var knownFaults = []known{
 		what:  "div.row.bacts > button.btn.danger in dialog.work.gdialog > div.row.bacts",
 		why:   "the button repeats the device's name on one line, and a long name is wider than the question",
 	},
+	{
+		where: "button page .* Home",
+		kind:  "sticks out",
+		what:  "div.brand > span in aside.side > div.brand",
+		why:   "in the narrowest sidebar Commander's name runs 5 px into the margin at its right, still inside the sidebar",
+	},
 }
 
 var knownBehavior = []struct{ at, why string }{

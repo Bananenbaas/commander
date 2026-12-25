@@ -6,6 +6,7 @@
     var el = api.el;
     var device = api.device;
     var words = window.CommanderButtonWords.page;
+    var S = window.CommanderButtonSizes;
     var store = window.CommanderButtonStore.create(api);
     var pictures = window.CommanderButtonPictures.create(api);
     var grid = window.CommanderButtonGrid.create(api, store, pictures);
@@ -13,7 +14,7 @@
 
     var node = el("div", "bpage");
     var problem = el("p", "note error");
-    var set = el("div", "bset" + (device.rows > device.columns ? " beside" : ""));
+    var set = el("div", "bset");
     var board = el("div", "bboard");
     var large = el("div", "blarge");
     var picture = el("img");
@@ -32,9 +33,37 @@
     });
     node.appendChild(problem);
     node.appendChild(set);
-    [["--columns", device.columns], ["--rows", device.rows], ["--ratio", device.ratio]].forEach(function (v) {
-      node.style.setProperty(v[0], String(v[1]));
-    });
+    node.style.setProperty("--columns", String(device.columns));
+    var view = null;
+    var waits = false;
+    var watch = new ResizeObserver(size);
+
+    function size() {
+      var now = node.closest(".main");
+      if (!now) {
+        return;
+      }
+      if (view !== now) {
+        view = now;
+        watch.disconnect();
+        watch.observe(view);
+      }
+      S.apply(node, S.measure({
+        columns: device.columns, rows: device.rows, ratio: device.ratio, pages: device.pages.length,
+        room: node.clientWidth, height: view.clientHeight,
+        top: node.getBoundingClientRect().top - view.getBoundingClientRect().top + view.scrollTop
+      }));
+    }
+
+    function sizeSoon() {
+      if (!waits) {
+        waits = true;
+        Promise.resolve().then(function () {
+          waits = false;
+          size();
+        });
+      }
+    }
 
     function pageRow() {
       if (device.pages.length < 2) {
@@ -86,6 +115,7 @@
     }
 
     function draw() {
+      sizeSoon();
       var saved = store.saved();
       var failed = store.problem();
       say(problem, failed);

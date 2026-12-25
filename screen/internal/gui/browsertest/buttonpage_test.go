@@ -475,16 +475,13 @@ func TestButtonDraft(t *testing.T) {
 }
 
 func TestLayoutOfTheButtonPage(t *testing.T) {
-	seen := []struct{ width, height int }{{1150, 950}, {900, 600}, {1410, 1284}}
+	seen := []struct{ width, height int }{{1150, 950}, {900, 600}, {1410, 1284}, {2560, 1440}}
 	for _, theme := range themes {
-		for _, at := range []struct{ name, page, tab, full, empty string }{
-			{"KB7", "kb7", "buttons", "place:2", "place:8"},
-			{"DisplayPad", "displaypad", "displaypad:buttons", "place:3", "place:9"},
-		} {
+		for _, at := range buttonPages {
 			t.Run(at.name+" "+theme, func(t *testing.T) {
 				t.Parallel()
 				p := open(t, screen{theme: theme})
-				p.visitTab(at.page, at.tab)
+				p.buttonPage(at.name, at.page, at.tab)
 				for _, size := range seen {
 					p.resize(size.width, size.height)
 					for what, key := range map[string]string{"button": at.full, "empty": at.empty} {
