@@ -337,11 +337,11 @@ func TestTabStaysInThePopup(t *testing.T) {
 	p := open(t, screen{})
 	clicking(at(0), changeShows)(p)
 	round := []string{}
-	for range 6 {
+	for range 7 {
 		p.press("Tab", 0)
 		round = append(round, p.seen().Focus)
 	}
-	want := []string{"pop:cancel", "pop:save", "pop:step:1", "pop:step:2", "pop:kind:text", "pop:text"}
+	want := []string{"pop:cancel", "pop:save", "pop:step:1", "pop:step:2", "pop:device", "pop:kind:text", "pop:text"}
 	same(t, "Tab goes to", round, want)
 	for i := len(want) - 2; i >= 0; i-- {
 		p.press("Tab", withShift)

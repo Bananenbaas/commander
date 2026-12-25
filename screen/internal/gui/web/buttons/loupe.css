@@ -1,1 +1,109 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
+
+.bloupe {
+  --frame: var(--text);
+  --shade: color-mix(in srgb, var(--bg-sunk) 85%, transparent);
+  position: relative;
+  z-index: 3;
+  flex: none;
+  align-self: flex-start;
+}
+
+:root[data-theme="light"] .bloupe {
+  --frame: var(--focus);
+  --shade: color-mix(in srgb, var(--text) 22%, transparent);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .bloupe {
+    --frame: var(--focus);
+    --shade: color-mix(in srgb, var(--text) 22%, transparent);
+  }
+}
+
+.bloupe:focus-visible { outline: none; }
+
+.bloupe-view {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), var(--m));
+  grid-auto-rows: var(--mh);
+  gap: 3px;
+  width: max-content;
+  transform-origin: 0 0;
+  cursor: zoom-in;
+}
+
+.below > .bloupe-view { transform-origin: 0 100%; }
+
+.bloupe-view::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(-12px / var(--z));
+  border-radius: calc(var(--r-tile) / var(--z));
+  background: var(--bg-raised);
+  box-shadow:
+    0 0 0 calc(1px / var(--z)) var(--text-muted),
+    0 4px 12px var(--shade);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.bloupe:focus-visible > .bloupe-view {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+
+.bloupe.large > .bloupe-view { transform: translateX(var(--tx)) scale(var(--z)); }
+
+.bloupe.large > .bloupe-view::before {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.bloupe.large:focus-visible > .bloupe-view { outline-color: transparent; }
+
+.bloupe.large:focus-visible > .bloupe-view::before {
+  outline: calc(2px / var(--z)) solid var(--focus);
+  outline-offset: calc(2px / var(--z));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bloupe-view { transition: transform 0.14s ease-out; }
+}
+
+.bloupe-place {
+  position: relative;
+  display: block;
+  min-width: 0;
+  background: var(--button-back);
+}
+
+.bloupe-place.empty {
+  background: var(--bg-sunk);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.large .bloupe-place.empty { box-shadow: inset 0 0 0 calc(1px / var(--z)) var(--line); }
+
+.bloupe-place.here {
+  z-index: 1;
+  outline: 2px solid var(--frame);
+}
+
+.large .bloupe-place.here { outline-width: calc(3px / var(--z)); }
+
+.bloupe-place > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+@media (forced-colors: active) {
+  .bloupe-place.empty { border: 1px solid GrayText; }
+  .bloupe-place.here { outline-color: Highlight; }
+}
