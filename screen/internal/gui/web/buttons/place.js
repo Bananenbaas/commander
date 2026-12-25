@@ -122,7 +122,7 @@
     var opened = store.opened(o.from.page, o.from.position);
     var reading = window.CommanderCommon.newest();
     var drawers = {};
-    var a = { device: api.device.id, profile: own, page: o.from.page, turned: false, buttons: null, error: "", over: false };
+    var a = { device: api.device.id, profile: own, page: o.from.page, turned: false, target: null, error: "", over: false };
     var ui = frame(api.el, o.mode, {
       device: function (id) {
         go(JSON.parse(id), null);
@@ -157,8 +157,13 @@
       });
     }
 
+    function target() {
+      return store.targetOf(a.device, a.profile) || a.target;
+    }
+
     function buttons() {
-      return store.draftOf(a.device, a.profile) || a.buttons;
+      var to = target();
+      return to && to.buttons;
     }
 
     function atHome(page) {
@@ -180,7 +185,14 @@
 
     function needsStep() {
       var button = store.at(o.from.page, o.from.position);
-      return losesValue() && !button.steps.length && !button.state;
+      if (button.steps.length || button.plugin && !losesValue()) {
+        return "";
+      }
+      var to = target();
+      if (button.state && to && (to.states || []).indexOf(button.state) < 0) {
+        return W.place.noStep[o.mode];
+      }
+      return losesValue() && !button.state ? W.place.needsStep(api.names.atStart(a.device)) : "";
     }
 
     function takes(page, position) {
@@ -226,7 +238,7 @@
           draw();
         }
       }
-      a.buttons = null;
+      a.target = null;
       a.error = "";
       if (buttons()) {
         arrived();
@@ -236,7 +248,7 @@
         if (!res || !Array.isArray(res.buttons)) {
           failed(W.page.noReason);
         } else if (!late()) {
-          a.buttons = res.buttons;
+          a.target = res;
           arrived();
         }
       }, failed);
@@ -317,7 +329,7 @@
     function say(list) {
       var full = !!list && !withRoom().length;
       var name = api.names.atStart(a.device);
-      var error = a.error || (needsStep() ? W.place.needsStep(name) : full ? W.place.full[o.mode] : "");
+      var error = a.error || needsStep() || (full ? W.place.full[o.mode] : "");
       F.setText(ui.lost, losesValue() && !error ? W.place.withoutValue(name, hasName()) : "");
       F.setText(ui.line, error || (o.mode === "move" && atHome(a.page) ? W.place.choose : W.place.chooseEmpty));
       ui.line.classList.toggle("error", !!error);
