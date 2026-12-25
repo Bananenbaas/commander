@@ -14,7 +14,7 @@
     var told = [];
     var landing = [];
     var s = {
-      profile: -1, shows: 0, saved: null, draft: [], others: [], held: null, placing: null, queued: [], saving: null,
+      profile: -1, shows: 0, saved: null, draft: [], others: [], held: null, placing: null, queued: [], grabbed: null, saving: null,
       savedAs: null, savedOne: false, savingOne: false, outside: false, clashes: 0, opened: null, problem: "", error: "", left: "", faults: []
     };
 
@@ -54,7 +54,7 @@
       if (o && D.alike(D.find(before, o.page, o.position), o.was)) {
         o.was = D.copy(D.find(after, o.page, o.position));
       }
-      s.sending().forEach(function (one) {
+      s.sending().concat(s.grabbed || []).forEach(function (one) {
         if (D.sameButton(D.find(before, one.page, one.position), one.was)) {
           one.was = D.copy(D.find(after, one.page, one.position));
         }
@@ -355,7 +355,7 @@
         s.faults = D.without(s.faults, at);
       }
       s.edit();
-      var turn = !!other && to.device === device.id && !s.queued.length && !!api.onPlaced && !!api.onPlaced(to.profile);
+      var turn = !!other && to.device === device.id && !s.queued.length && !s.grabbed && !!api.onPlaced && !!api.onPlaced(to.profile);
       s.left = left;
       [
         res.labelDropped ? words.labelLeft(api.names.atStart(to.device)) : "",
@@ -374,7 +374,26 @@
       }
     }
 
-    return { move: move, copy: copy, remove: remove, place: place };
+    function grab(at) {
+      s.grabbed = { page: at.page, position: at.position, shows: s.shows, was: D.copy(D.find(s.draft, at.page, at.position)) };
+    }
+
+    function letGo() {
+      var at = s.grabbed;
+      s.grabbed = null;
+      return at;
+    }
+
+    function drop(mode) {
+      var at = letGo();
+      if (at.shows === s.shows && isStill(at)) {
+        return { page: at.page, position: at.position };
+      }
+      lose(lost[mode]);
+      return null;
+    }
+
+    return { move: move, copy: copy, remove: remove, place: place, grab: grab, letGo: letGo, drop: drop };
   }
 
   function create(api) {
@@ -433,6 +452,12 @@
       copy: places.copy,
       remove: places.remove,
       place: places.place,
+      grab: places.grab,
+      grabbed: function () {
+        return s.grabbed;
+      },
+      letGo: places.letGo,
+      drop: places.drop,
       placed: function (at) {
         var one = s.placing || at && s.queued.filter(function (waiting) {
           return D.samePlace(waiting, at);

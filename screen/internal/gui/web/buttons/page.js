@@ -315,6 +315,7 @@
     pictures.onDrawn(draw);
     grid.onChoose(draw);
     grid.onOpen(change);
+    grid.onFailed(placingFailed);
     cards.onChange(change);
     store.onLand(function (at, turn) {
       if (turn) {
@@ -350,7 +351,7 @@
         store.discard();
       },
       dropOn: function (n, profile) {
-        grid.dropOn(n, profile, placingFailed);
+        grid.dropOn(n, profile);
       },
       putAway: goals.close,
       stopRecording: function () {

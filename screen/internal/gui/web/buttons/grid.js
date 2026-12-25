@@ -59,7 +59,7 @@
     var chosen = 0;
     var told = [];
     var opens = function () {};
-    var dragged = -1;
+    var failed = function () {};
     var landed = null;
     node.setAttribute("role", "group");
     var all = places(device).map(function (at) {
@@ -90,17 +90,17 @@
 
     function makeDraggable(button, position) {
       button.addEventListener("dragstart", function (e) {
-        dragged = position;
+        store.grab({ page: page, position: position });
         e.dataTransfer.effectAllowed = "copyMove";
         e.dataTransfer.setData("text/plain", String(position));
         button.classList.add("dragging");
       });
       button.addEventListener("dragend", function () {
-        dragged = -1;
+        store.letGo();
         button.classList.remove("dragging");
       });
-      takeDrops(button, function (e) {
-        if (dragged === position) {
+      takeDrops(button, function (e, from) {
+        if (D.samePlace(from, { page: page, position: position })) {
           return "";
         }
         return !e.ctrlKey ? "move" : store.at(page, position) ? "" : "copy";
@@ -117,7 +117,8 @@
 
     function takeDrops(n, takes, drop) {
       function how(e) {
-        return dragged >= 0 && store.at(page, dragged) ? takes(e) : "";
+        var from = store.grabbed();
+        return from ? takes(e, from) : "";
       }
       n.addEventListener("dragover", function (e) {
         var effect = how(e);
@@ -132,17 +133,18 @@
       });
       n.addEventListener("drop", function (e) {
         var effect = how(e);
-        var from = { page: page, position: dragged };
+        var from = effect ? store.drop(effect) : null;
         n.classList.remove("drop");
         e.preventDefault();
-        if (effect) {
-          dragged = -1;
+        if (from) {
           drop(effect, from);
+        } else if (effect) {
+          failed();
         }
       });
     }
 
-    function dropOn(n, profile, failed) {
+    function dropOn(n, profile) {
       takeDrops(n, function (e) {
         return profile === store.profile() ? "" : e.ctrlKey ? "copy" : "move";
       }, function (how, from) {
@@ -227,6 +229,9 @@
       },
       onOpen: function (fn) {
         opens = fn;
+      },
+      onFailed: function (fn) {
+        failed = fn;
       },
       draw: function () {
         node.setAttribute("aria-label", device.pages.length > 1 ? words.buttonsOn(page) : words.buttons);
