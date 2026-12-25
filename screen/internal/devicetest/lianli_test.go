@@ -15,7 +15,7 @@ import (
 
 func hubCollections(name string) []device.HIDCollection {
 	hub := device.HIDCollection{
-		Path: "the hub's colors", Vendor: 0x0cf2, Product: 0xa100, Release: 0x0100, Name: name, Interface: 1, Number: -1, UsagePage: 0xff72, Usage: 0xa1, OutputLen: 353,
+		Path: "the hub's colors", Device: "the hub", Vendor: 0x0cf2, Product: 0xa100, Release: 0x0100, Name: name, Interface: 1, Number: -1, UsagePage: 0xff72, Usage: 0xa1, OutputLen: 353,
 		Caps: []device.HIDCap{{Kind: device.OutputReport, ReportID: 0xe0, BitSize: 8, Count: 352}},
 	}
 	other := hub
@@ -90,6 +90,34 @@ func TestOnlyVersion18OfTheHubGetsColors(t *testing.T) {
 		t.Errorf("opened %d times", b.opened)
 	}
 	wants(t, "report", b.report.String(), "No colors: "+textOtherHub+"\n")
+}
+
+func TestTheVersionBelongsToOneHub(t *testing.T) {
+	d := deviceOf(t, 0x0cf2, 0xa100)
+	older := func(device string) []device.HIDCollection {
+		cs := hubCollections("LianLi-UNI FAN-SL-v1.7")
+		for i := range cs {
+			cs[i].Path, cs[i].Device = "older: "+cs[i].Path, device
+		}
+		return cs
+	}
+	for _, id := range []string{"the older hub", ""} {
+		b := hubBench(t, "LianLi-UNI FAN-SL-v1.8")
+		b.cs = append(older(id), b.cs...)
+		jobs := jobsFrom([]Device{d}, b.cs, nil)
+		if len(jobs) != 1 || !jobs[0].color || jobs[0].path != "the hub's colors" {
+			t.Fatalf("%q: %d jobs, the first goes to %q", id, len(jobs), jobs[0].path)
+		}
+		b.press("1", "", "").then(key2{after: 3 * time.Second, do: func() {
+			b.cs = append(hubCollections("LianLi-UNI FAN-SL-v1.7"), older(id)...)
+			b.cs[2].Name, b.cs[3].Name = "LianLi-UNI FAN-SL-v1.8", "LianLi-UNI FAN-SL-v1.8"
+			b.fakes[0].OnSend = func([]byte) error { return fmt.Errorf("not connected") }
+		}}).press("stop", "n", "")
+		b.run()
+		if b.opened != 1 {
+			t.Errorf("%q: opened %d times", id, b.opened)
+		}
+	}
 }
 
 func TestAHubOfAnotherVersionInTheSamePlace(t *testing.T) {

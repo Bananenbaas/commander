@@ -31,20 +31,6 @@
     return found ? found.label : NOT_SET;
   }
 
-  function same(a, b) {
-    return FIELDS.every(function (f) {
-      return a[f] === b[f];
-    });
-  }
-
-  function look(zone) {
-    var out = { id: zone.id, label: zone.label };
-    FIELDS.forEach(function (f) {
-      out[f] = zone[f];
-    });
-    return out;
-  }
-
   function create(api) {
     var el = api.el;
     var names = api.names;
@@ -80,7 +66,7 @@
 
     function zones() {
       return saved().map(function (z) {
-        return pg.drafts[z.id] || z;
+        return Object.assign({}, z, pg.drafts[z.id]);
       });
     }
 
@@ -92,10 +78,17 @@
     }
 
     function changed() {
-      return saved().filter(function (z) {
-        return pg.drafts[z.id] && !same(pg.drafts[z.id], z);
-      }).map(function (z) {
-        return pg.drafts[z.id];
+      return saved().map(function (z) {
+        var draft = pg.drafts[z.id] || {};
+        var out = { id: z.id };
+        FIELDS.forEach(function (f) {
+          if (f in draft && draft[f] !== z[f]) {
+            out[f] = draft[f];
+          }
+        });
+        return out;
+      }).filter(function (c) {
+        return Object.keys(c).length > 1;
       });
     }
 
@@ -121,15 +114,14 @@
       if (locked() || !zone) {
         return;
       }
-      var next = look(zone);
-      next[field] = value;
+      var draft = pg.drafts[zone.id] = pg.drafts[zone.id] || {};
       var was = saved().filter(function (z) {
         return z.id === zone.id;
       })[0];
-      if (same(next, was)) {
-        delete pg.drafts[zone.id];
+      if (value === was[field]) {
+        delete draft[field];
       } else {
-        pg.drafts[zone.id] = next;
+        draft[field] = value;
       }
       pg.note = "";
       pg.error = "";

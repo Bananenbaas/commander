@@ -93,6 +93,46 @@ dev.baseCamp = true; say();
 	}
 }
 
+func TestDiscardDropsOnlyWhatItNames(t *testing.T) {
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	setup := refusedAPI + `
+var app = {}, others = 1;
+function render() {}
+function stopRecording() {}
+function follow() {}
+function changed() {}
+function writing() { return false; }
+function copy(v) { return JSON.parse(JSON.stringify(v)); }
+function sameProfile(a, b) { return a.dpi === b.dpi; }
+pg = { info: { found: true, profile: { dpi: 1 } }, draft: { dpi: 2 } };
+function editors() {
+  return [
+    { label: "Board", ed: { dirty: function () { return others > 0; }, discard: function () { others = 0; } } },
+    { label: "G703", ed: { dirty: isDirty, discard: discard } }
+  ];
+}
+`
+	for _, name := range []string{"dirtyEditors", "unsavedText", "discardAll"} {
+		setup += fnBody(t, app, "app.js", name, "")
+	}
+	got := pageSays(t, "mouse.js", setup, []string{"unsupported", "found", "profile", "unsaved", "isDirty", "discard"}, `
+function say() { out.push(unsavedText(), others + " " + JSON.stringify(pg.draft)); }
+refused = true; say();
+discardAll(); say();
+refused = false; say();
+discardAll(); say();
+`)
+	want := []string{
+		"You have unsaved changes in Board.", `1 {"dpi":2}`,
+		"You have unsaved changes.", `0 {"dpi":2}`,
+		"You have unsaved changes in G703.", `0 {"dpi":2}`,
+		"You have unsaved changes.", `0 {"dpi":1}`,
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
+
 func TestARefusedG703KeepsUnsavedChangesOutOfSight(t *testing.T) {
 	got := pageSays(t, "mouse.js", refusedAPI+`
 function sameProfile(a, b) { return a.dpi === b.dpi; }

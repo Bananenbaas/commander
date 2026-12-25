@@ -19,7 +19,13 @@ var (
 
 	ErrStreamStalled = errors.New("keyboard: the keyboard did not take the lighting frame")
 	ErrStreamSilent  = errors.New("keyboard: no frame of the lighting set was answered")
+
+	ErrSkipped error = skipped{device.ErrTimeout}
 )
+
+type skipped struct{ error }
+
+func (s skipped) Unwrap() error { return s.error }
 
 const (
 	ackTimeout     = 5 * time.Second
@@ -59,12 +65,16 @@ func (k *KB) Close() error { return k.d.Close() }
 
 func (k *KB) NextEvent(timeout time.Duration) (any, error) {
 	deadline := k.now().Add(timeout)
+	late := device.ErrTimeout
 	for {
 		remaining := deadline.Sub(k.now())
 		if remaining <= 0 {
-			return nil, device.ErrTimeout
+			return nil, late
 		}
 		r, err := k.d.ReadInput(remaining)
+		if errors.Is(err, device.ErrTimeout) {
+			return nil, late
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -72,6 +82,7 @@ func (k *KB) NextEvent(timeout time.Duration) (any, error) {
 			k.note(ev)
 			return ev, nil
 		}
+		late = ErrSkipped
 	}
 }
 

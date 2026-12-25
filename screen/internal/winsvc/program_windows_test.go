@@ -169,6 +169,47 @@ func TestEndARealProgram(t *testing.T) {
 	}
 }
 
+func TestAStartupKeyThatIsReplacedStays(t *testing.T) {
+	path := fmt.Sprintf(`Software\Commander test key %d`, os.Getpid())
+	a := app{folder: t.TempDir(), starter: "RunLed.exe", root: registry.CURRENT_USER, key: path, value: "SelLed"}
+	create := func(command string) {
+		t.Helper()
+		k, existed, err := registry.CreateKey(registry.CURRENT_USER, path, registry.SET_VALUE)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer k.Close()
+		if existed {
+			t.Fatalf("%s is there already", path)
+		}
+		if err := k.SetStringValue("SelLed", command); err != nil {
+			t.Fatal(err)
+		}
+	}
+	create(filepath.Join(a.folder, a.starter))
+	t.Cleanup(func() {
+		if err := registry.DeleteKey(registry.CURRENT_USER, path); err != nil {
+			t.Errorf("the test's key stays behind: %v", err)
+		}
+	})
+	entry, err := a.openStartup()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer entry.close()
+	if st, err := entry.read(); err != nil || st != StartAuto {
+		t.Fatalf("%v, %v", st, err)
+	}
+	if err := registry.DeleteKey(registry.CURRENT_USER, path); err != nil {
+		t.Fatal(err)
+	}
+	create(`C:\Windows\notepad.exe`)
+	entry.remove()
+	if st, err := a.readStartup(); err != nil || st != StartOther {
+		t.Errorf("the new entry: %v, %v", st, err)
+	}
+}
+
 func TestAFolderThatOnlyLooksTheSame(t *testing.T) {
 	dir := t.TempDir()
 	name := fmt.Sprintf("commander-folder-%d.exe", os.Getpid())

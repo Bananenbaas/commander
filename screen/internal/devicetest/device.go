@@ -162,8 +162,12 @@ func (d Device) takes(c device.HIDCollection) bool {
 	return d.is(c) && (d.Match == nil || d.Match(c))
 }
 
-func (d Device) named(cs []device.HIDCollection) bool {
-	return d.Named == nil || slices.ContainsFunc(cs, func(c device.HIDCollection) bool { return d.is(c) && d.Named(c.Name) })
+func (d Device) named(c device.HIDCollection, cs []device.HIDCollection) bool {
+	return d.Named == nil || slices.ContainsFunc(cs, func(o device.HIDCollection) bool { return d.is(o) && sameDevice(c, o) && d.Named(o.Name) })
+}
+
+func sameDevice(a, b device.HIDCollection) bool {
+	return a.Path == b.Path || a.Device != "" && a.Device == b.Device
 }
 
 func (d Device) steps() int { return stepsOf(d.Zones) }

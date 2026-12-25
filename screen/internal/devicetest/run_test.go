@@ -509,10 +509,7 @@ func TestADeviceThatDisappears(t *testing.T) {
 		b.cs = nil
 		b.fakes[len(b.fakes)-1].OnSend = func([]byte) error { return errors.New("not connected") }
 	}
-	plug := func() {
-		b.cs = slices.Clone(all)
-		b.cs[0].Path = "another port"
-	}
+	plug := func() { b.cs = all }
 	b.press("1", "").press(zoneKeys...).press("").then(key2{after: 3 * time.Second, do: unplug})
 	b.press("").then(key2{do: plug}).press("n", "n", "n", "")
 	if code := b.run(); code != 0 {
@@ -523,6 +520,30 @@ func TestADeviceThatDisappears(t *testing.T) {
 		t.Errorf("asked %d times to connect it", n)
 	}
 	wants(t, "report", b.report.String(), "  Header 1: The right", "  Header 2: "+textNoneTyped)
+}
+
+func TestAnotherDeviceNeverTakesThePlaceOfTheChosenOne(t *testing.T) {
+	for _, d := range []Device{featureDevice(), outputDevice(2, 0xe0, 353)} {
+		for name, there := range map[string]bool{"from the start": true, "later": false} {
+			b := newBench(t, d)
+			one, other := b.cs[0], b.cs[0]
+			other.Path = "the other one"
+			if there {
+				b.cs = append(b.cs, other)
+			}
+			b.press("1", "", "").then(key2{after: 3 * time.Second, do: func() {
+				b.cs = []device.HIDCollection{other}
+				b.fakes[0].OnSend = func([]byte) error { return errors.New("not connected") }
+			}}).press("", "s", "", "").then(key2{after: time.Second, do: func() { b.cs = nil }}).press("s", "n", "")
+			b.run()
+			for _, f := range slices.Concat(b.early, b.fakes) {
+				if f.c.Path != one.Path {
+					t.Errorf("%s, %s: %q was opened and got %d reports", d.Name, name, f.c.Path, len(f.Sent))
+				}
+			}
+			wants(t, "screen", b.out.String(), " isn't connected anymore.")
+		}
+	}
 }
 
 func TestADeviceThatWasAwayBetweenTwoKeys(t *testing.T) {

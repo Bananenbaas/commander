@@ -71,7 +71,7 @@ func (r *runner) windowsLightingLines(j *job) []string {
 func (r *runner) guard(j *job, cs []device.HIDCollection) func() error {
 	programs := guardFor(r.running, j.dev.Programs)
 	paths := lampArrays(j.dev.Vendor, j.dev.Product, cs)
-	return func() error {
+	free := func() error {
 		if err := programs(); err != nil {
 			return err
 		}
@@ -85,5 +85,19 @@ func (r *runner) guard(j *job, cs []device.HIDCollection) func() error {
 			}
 		}
 		return nil
+	}
+	return func() error {
+		for range watchTries {
+			if err := r.watchGuard(j.dev.Watch); err != nil {
+				return err
+			}
+			if err := free(); err != nil {
+				return err
+			}
+			if r.readLately(j.dev.Watch) {
+				return nil
+			}
+		}
+		return r.notWatched(r.watching, errNoReading)
 	}
 }

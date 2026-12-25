@@ -3,6 +3,7 @@
 package displaypad
 
 import (
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"image"
@@ -322,6 +323,7 @@ func TestConfirmIsKeptWhileKeysAreDrawn(t *testing.T) {
 			p.pad.press(7)
 		case 3:
 			time.Sleep(60 * time.Millisecond)
+		case 4:
 			p.pad.press()
 		}
 	})
@@ -399,6 +401,7 @@ func pressWhileValuesKeepComing(t *testing.T, at int, samePicture bool) {
 	looks, pressed, polls, drawn, allowed := 0, 0, 0, 0, 0
 	acted, over := false, make(chan struct{})
 	onDraw(t, func(n int) {
+		time.Sleep(30 * time.Millisecond)
 		if n == Keys+3 {
 			pressed, polls = n, h.polls()
 			h.pad.press(at)
@@ -419,8 +422,9 @@ func pressWhileValuesKeepComing(t *testing.T, at int, samePicture bool) {
 			return nil, err
 		}
 	}
-	h = start(t, setupWith(map[string][]layout.Button{"desktop.toml": {b}}), func(s *harness) {
+	start(t, setupWith(map[string][]layout.Button{"desktop.toml": {b}}), func(s *harness) {
 		h = s
+		s.poll = 500 * time.Millisecond
 		s.values = make(chan struct{}, 1)
 		s.look = func(b layout.Button) layout.Button {
 			looks++
@@ -437,7 +441,7 @@ func pressWhileValuesKeepComing(t *testing.T, at int, samePicture bool) {
 	select {
 	case <-over:
 	case <-time.After(patience):
-		t.Fatal("the keys were not drawn again")
+		t.Fatal("the press was not taken")
 	}
 	h.quiet()
 	h.stop()
@@ -446,6 +450,121 @@ func pressWhileValuesKeepComing(t *testing.T, at int, samePicture bool) {
 	}
 	if got := h.runner.list(); len(got) != 1 {
 		t.Errorf("steps %q for one press", got)
+	}
+}
+
+type hookedPad struct {
+	Transport
+	sending func()
+}
+
+func (h *hookedPad) WriteData(r []byte) error {
+	h.sending()
+	return h.Transport.WriteData(r)
+}
+
+type hookedRunner struct {
+	*fakeRunner
+	tapped func()
+}
+
+func (h *hookedRunner) Tap(steps []action.Step, what string) {
+	h.tapped()
+	h.fakeRunner.Tap(steps, what)
+}
+
+func TestValueThatComesDuringARefreshIsShown(t *testing.T) {
+	for name, arm := range map[string]func(t *testing.T, p *shownPad, value func()){
+		"a key is drawn": func(t *testing.T, p *shownPad, value func()) {
+			onDraw(t, func(n int) {
+				if n == 2 {
+					value()
+				}
+			})
+		},
+		"a drawing gives the same picture": func(t *testing.T, p *shownPad, value func()) {
+			n := onDraw(t, nil)
+			draw := keyPicture
+			keyPicture = func(b *layout.Button) (*image.NRGBA, error) {
+				if *n >= Keys {
+					return draw(b)
+				}
+				same := *b
+				same.Title = ""
+				img, err := draw(&same)
+				if *n == Keys {
+					value()
+				}
+				return img, err
+			}
+		},
+		"a press is handled": func(t *testing.T, p *shownPad, value func()) {
+			p.d.Pressed = func(layout.PluginValue, string, bool) { value() }
+			onDraw(t, func(n int) {
+				if n == 1 {
+					p.pad.press(7)
+				}
+			})
+		},
+		"a hold is checked": func(t *testing.T, p *shownPad, value func()) {
+			p.d.Steps = &hookedRunner{p.runner, value}
+			onDraw(t, func(n int) {
+				switch n {
+				case 1:
+					p.pad.press(7)
+				case 3:
+					time.Sleep(20 * time.Millisecond)
+				}
+			})
+		},
+		"a picture is sent": func(t *testing.T, p *shownPad, value func()) {
+			p.t = &hookedPad{p.t, value}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var titles [Keys]string
+			p := showKeys(t, titled(&titles), twelve(func(k int) layout.Button {
+				b := pluginButton(k)
+				b.Action, b.Confirm = tapButton(k, "a.exe").Action, 10*time.Millisecond
+				return b
+			})...)
+			values := make(chan struct{}, 1)
+			p.d.Values = values
+			came := false
+			arm(t, p, func() {
+				if came {
+					return
+				}
+				came = true
+				titles[0], titles[Keys-1] = "new", "new"
+				values <- struct{}{}
+			})
+			for k := range titles {
+				titles[k] = fmt.Sprint(k)
+			}
+			p.gapOver()
+			values <- struct{}{}
+			p.events()
+			if !came {
+				t.Fatal("no value came during the refresh")
+			}
+			p.events()
+			if !p.redrawAt.IsZero() {
+				p.gapOver()
+				p.refresh()
+			}
+			for _, k := range []int{0, Keys - 1} {
+				b := pluginButton(k)
+				b.Title = "new"
+				img, err := KeyPicture(&b)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !p.have[k] || p.sent[k] != sha256.Sum256(keyData(img)) {
+					t.Errorf("key %d does not show the value that came last", k)
+				}
+			}
+		})
 	}
 }
 
@@ -576,5 +695,174 @@ func TestCommandOutsideTheProtocolIsNotWritten(t *testing.T) {
 	}
 	if got := p.pad.writes()[before:]; len(got) != 0 {
 		t.Errorf("%d reports written", len(got))
+	}
+}
+
+func confirmKeys(t *testing.T, after time.Duration) *shownPad {
+	t.Helper()
+	var titles [Keys]string
+	p := showKeys(t, titled(&titles), twelve(func(k int) layout.Button {
+		b := pluginButton(k)
+		b.Action, b.Confirm = tapButton(k, "a.exe").Action, after
+		return b
+	})...)
+	for k := range titles {
+		titles[k] = fmt.Sprint(k)
+	}
+	p.gapStays()
+	return p
+}
+
+func TestReleaseDuringASlowDrawingEndsTheConfirm(t *testing.T) {
+	for name, reports := range map[string]func(p *shownPad){
+		"released":                func(p *shownPad) { p.pad.press() },
+		"another key, released":   func(p *shownPad) { p.pad.press(7, 3); p.pad.press(3); p.pad.press() },
+		"released, pressed again": func(p *shownPad) { p.pad.press(); p.pad.press(7); p.pad.press() },
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := confirmKeys(t, 500*time.Millisecond)
+			onDraw(t, func(n int) {
+				switch n {
+				case 1:
+					p.pad.press(7)
+				case 3:
+					reports(p)
+					time.Sleep(600 * time.Millisecond)
+				}
+			})
+			p.refresh()
+			if got := p.runner.list(); len(got) != 0 {
+				t.Errorf("steps %q for a key released before its Confirm was over", got)
+			}
+		})
+	}
+}
+
+func TestReleaseWaitingForTheLoopEndsTheConfirm(t *testing.T) {
+	p := confirmKeys(t, 20*time.Millisecond)
+	p.pad.press(7)
+	p.read(patience)
+	p.pad.press()
+	time.Sleep(40 * time.Millisecond)
+	if _, waits := p.confirmDue(); waits || p.confirm != nil {
+		t.Error("the press still waits for its Confirm after the release")
+	}
+	if got := p.runner.list(); len(got) != 0 {
+		t.Errorf("steps %q", got)
+	}
+}
+
+func TestConfirmDueWhileALockNoticeWaitsRunsNothing(t *testing.T) {
+	p := confirmKeys(t, 20*time.Millisecond)
+	locks := make(chan bool, 16)
+	p.d.Locks = locks
+	p.pad.press(7)
+	p.read(patience)
+	locks <- true
+	time.Sleep(40 * time.Millisecond)
+	p.confirmDue()
+	p.events()
+	p.confirmDue()
+	if got := p.runner.list(); len(got) != 0 || !p.locked {
+		t.Errorf("locked %v, steps %q after the lock notice", p.locked, got)
+	}
+}
+
+func TestReadFailsWhileAConfirmIsDue(t *testing.T) {
+	p := confirmKeys(t, 20*time.Millisecond)
+	p.pad.press(7)
+	p.read(patience)
+	p.pad.set(func(f *fakePad) { f.readErr = errFakeClosed })
+	time.Sleep(40 * time.Millisecond)
+	p.refresh()
+	p.confirmDue()
+	p.read(0)
+	if got := p.runner.list(); len(got) != 0 || p.t != nil {
+		t.Errorf("steps %q, open %v", got, p.t != nil)
+	}
+}
+
+func TestAnotherPressThatWaitsKeepsTheConfirmThatIsDue(t *testing.T) {
+	for name, tt := range map[string]struct {
+		waiting [][]int
+		steps   []string
+	}{
+		"both stay down":                     {[][]int{{7, 3}}, []string{"7", "3"}},
+		"the first is let go after":          {[][]int{{7, 3}, {3}}, []string{"3"}},
+		"the first is let go before":         {[][]int{{}, {3}}, []string{"3"}},
+		"the first is let go and down again": {[][]int{{7, 3}, {3}, {7, 3}}, []string{"7"}},
+		"the second is let go":               {[][]int{{7, 3}, {7}}, []string{"7"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := confirmKeys(t, 200*time.Millisecond)
+			p.pad.press(7)
+			p.read(patience)
+			for _, keys := range tt.waiting {
+				p.pad.press(keys...)
+			}
+			for range 2 {
+				time.Sleep(220 * time.Millisecond)
+				p.confirmDue()
+				for p.read(time.Millisecond) {
+				}
+			}
+			var want []string
+			for _, k := range tt.steps {
+				want = append(want, "tap a.exe at DisplayPad position "+k)
+			}
+			if got := p.runner.list(); !reflect.DeepEqual(got, want) {
+				t.Errorf("steps %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+type queuedReports struct {
+	Transport
+	taken int
+	flood time.Time
+}
+
+func (q *queuedReports) Read(timeout time.Duration) ([]byte, error) {
+	if time.Now().Before(q.flood) {
+		return command(0x99), nil
+	}
+	if q.taken >= 64 && timeout <= 0 {
+		return nil, ErrTimeout
+	}
+	q.taken++
+	return q.Transport.Read(timeout)
+}
+
+func TestConfirmWaitsForEveryReportThatWasWaiting(t *testing.T) {
+	for name, tt := range map[string]struct {
+		others  int
+		release bool
+		flood   time.Duration
+		steps   int
+	}{
+		"a release after hundreds of others": {others: 600, release: true},
+		"only hundreds of others":            {others: 600, steps: 1},
+		"others without an end":              {flood: 400 * time.Millisecond},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := confirmKeys(t, 20*time.Millisecond)
+			p.pad.press(7)
+			p.read(patience)
+			for range tt.others {
+				p.pad.in <- command(0x99)
+			}
+			if tt.release {
+				p.pad.press()
+			}
+			time.Sleep(40 * time.Millisecond)
+			p.t = &queuedReports{Transport: p.t, flood: time.Now().Add(tt.flood)}
+			p.confirmDue()
+			time.Sleep(time.Until(p.t.(*queuedReports).flood))
+			p.confirmDue()
+			if got := p.runner.list(); len(got) != tt.steps {
+				t.Errorf("steps %q, want %d", got, tt.steps)
+			}
+		})
 	}
 }

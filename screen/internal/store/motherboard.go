@@ -66,10 +66,10 @@ func SaveMotherboard(dir, board string, zones []layout.BoardZone) (Result, error
 func setZone(b *layout.BoardSettings, z layout.BoardZone) {
 	i := slices.IndexFunc(b.Zones, func(have layout.BoardZone) bool { return have.ID == z.ID })
 	if i < 0 {
-		b.Zones = append(b.Zones, z)
+		b.Zones = append(b.Zones, layout.UnsetBoardZone(z.ID).With(z))
 		return
 	}
-	b.Zones[i] = z
+	b.Zones[i] = b.Zones[i].With(z)
 }
 
 func motherboardLossless(data []byte) bool {

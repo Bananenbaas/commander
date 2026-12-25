@@ -64,6 +64,7 @@ const (
 	defaultRetry = 5 * time.Second
 	readWait     = 100 * time.Millisecond
 	betweenKeys  = time.Millisecond
+	confirmRead  = 100 * time.Millisecond
 )
 
 var errNoAnswer = errors.New("the DisplayPad did not answer")
@@ -103,6 +104,7 @@ type loop struct {
 	down     [Keys]bool
 	held     map[int]action.Chord
 	confirm  *pending
+	due      *pending
 	switched <-chan struct{}
 	ownEnd   bool
 	gameWas  string
@@ -436,7 +438,7 @@ func (l *loop) drop() {
 }
 
 func (l *loop) releaseHeld() {
-	l.confirm = nil
+	l.confirm, l.due = nil, nil
 	if len(l.held) == 0 {
 		return
 	}
@@ -735,17 +737,21 @@ func (l *loop) reloaded() {
 	l.sendKeys(file, file != l.shown)
 }
 
-func (l *loop) read(d time.Duration) {
+func (l *loop) read(d time.Duration) bool {
+	if l.t == nil {
+		return false
+	}
 	r, err := l.t.Read(d)
 	if errors.Is(err, ErrTimeout) {
-		return
+		return false
 	}
 	if err != nil {
 		l.logf("DisplayPad: reading: %v", err)
 		l.drop()
-		return
+		return true
 	}
 	l.input(r)
+	return true
 }
 
 func (l *loop) input(r []byte) {
@@ -805,6 +811,9 @@ func (l *loop) release(k int) {
 	if l.confirm != nil && l.confirm.key == k {
 		l.confirm = nil
 	}
+	if l.due != nil && l.due.key == k {
+		l.due = nil
+	}
 	if !l.locked {
 		if b := l.buttonAt(k); b != nil {
 			l.tell(b, k, false)
@@ -825,7 +834,26 @@ func (l *loop) confirmDue() (time.Duration, bool) {
 	if left > 0 {
 		return left, true
 	}
+	l.due = c
+	until := time.Now().Add(confirmRead)
+	for l.read(time.Millisecond) {
+		if l.due != c {
+			return l.confirmDue()
+		}
+		if !time.Now().Before(until) {
+			l.due = nil
+			if l.confirm != c {
+				return l.confirmDue()
+			}
+			l.confirm = nil
+			return 0, false
+		}
+	}
+	l.due = nil
+	if len(l.d.Locks) > 0 {
+		return 0, true
+	}
 	c.done = true
 	l.d.Steps.Tap(c.b.Action, where(c.key))
-	return 0, false
+	return l.confirmDue()
 }

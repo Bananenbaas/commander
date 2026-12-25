@@ -37,16 +37,10 @@ func ListHID() ([]HIDCollection, error) {
 		return nil, err
 	}
 	nodes := pnpNodes()
-	var out []HIDCollection
-	for _, p := range paths {
-		c, ok := describeAny(p)
-		if !ok {
-			continue
-		}
-		c.Path = p
-		c.Interface, c.Number = pathPlace(p)
-		c.Name = nodes.name(instanceID(p))
-		out = append(out, c)
+	out := listed(paths, describeAny)
+	for i, c := range out {
+		out[i].Name = nodes.name(instanceID(c.Path))
+		out[i].Device = nodes.device(instanceID(c.Path))
 	}
 	return out, nil
 }
@@ -80,20 +74,7 @@ func (l *Layout) List() ([]HIDCollection, error) {
 	if err != nil {
 		return nil, err
 	}
-	var out []HIDCollection
-	for _, p := range paths {
-		if !matchesID(p, l.Vendor, l.Product) {
-			continue
-		}
-		c, ok := describeAny(p)
-		if !ok {
-			c = HIDCollection{Vendor: l.Vendor, Product: l.Product, Unread: true}
-		}
-		c.Path = p
-		c.Interface, c.Number = pathPlace(p)
-		out = append(out, c)
-	}
-	return out, nil
+	return l.among(paths, describeAny), nil
 }
 
 func (l *Layout) look() ([]HIDCollection, []int, error) {
@@ -153,16 +134,17 @@ func describeAny(path string) (HIDCollection, bool) {
 	if byte(r) == 0 {
 		return HIDCollection{}, false
 	}
+	ids := HIDCollection{Vendor: attrs.vendorID, Product: attrs.productID}
 	var pp uintptr
 	r, _, _ = procHidDGetPreparsedData.Call(uintptr(h), uintptr(unsafe.Pointer(&pp)))
 	if byte(r) == 0 {
-		return HIDCollection{}, false
+		return ids, false
 	}
 	defer procHidDFreePreparsedData.Call(pp)
 	var caps hidpCaps
 	r, _, _ = procHidPGetCaps.Call(pp, uintptr(unsafe.Pointer(&caps)))
 	if uint32(r) != hidpStatusSuccess {
-		return HIDCollection{}, false
+		return ids, false
 	}
 	c := HIDCollection{
 		Vendor:     attrs.vendorID,

@@ -38,6 +38,26 @@ type Layout struct {
 	Multiple        error
 }
 
+func (l *Layout) among(paths []string, describe func(string) (HIDCollection, bool)) []HIDCollection {
+	var out []HIDCollection
+	for _, p := range paths {
+		if !matchesID(p, l.Vendor, l.Product) {
+			continue
+		}
+		c, ok := describe(p)
+		if (ok || c.Vendor != 0) && (c.Vendor != l.Vendor || c.Product != l.Product) {
+			continue
+		}
+		if !ok {
+			c = HIDCollection{Vendor: l.Vendor, Product: l.Product, Unread: true}
+		}
+		c.Path = p
+		c.Interface, c.Number = pathPlace(p)
+		out = append(out, c)
+	}
+	return out
+}
+
 func (l *Layout) Find(cs []HIDCollection) ([]int, error) {
 	if len(cs) == 0 {
 		return nil, l.Absent

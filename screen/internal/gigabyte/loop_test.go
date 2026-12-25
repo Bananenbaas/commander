@@ -292,6 +292,21 @@ func TestAShortGapBetweenItsProgramsIsNotTheEnd(t *testing.T) {
 	b.want(1, inUse)
 }
 
+func TestAListThatFailsStartsTheWaitAgain(t *testing.T) {
+	b := newBench(t, one(t, "pcie", red))
+	b.fusion = true
+	b.start()
+	b.fusion = false
+	b.run(2 * time.Second)
+	b.progErr = errors.New("no list")
+	b.run(2 * time.Second)
+	b.progErr = nil
+	b.run(2 * time.Second)
+	b.want(0, left)
+	b.run(2 * time.Second)
+	b.want(1, inUse)
+}
+
 func TestASaveRightAfterItClosedGoesOut(t *testing.T) {
 	b := newBench(t, one(t, "pcie", red))
 	b.fusion = true

@@ -117,58 +117,59 @@ it does not start with Windows.
 
 ### What it is
 
-RGB Fusion is Gigabyte's program for the lighting of a motherboard and of other
-parts, such as memory. It isn't a Windows service, so you won't find it in
-`services.msc`. When you close its window, it keeps running in the background,
-without an icon in the system tray. It also makes an entry that starts a part of
-it the next time you sign in to Windows.
+RGB Fusion is Gigabyte's lighting program for motherboards and other parts, such
+as memory. It starts with Windows. When you close its window, it keeps running in
+the background, without an icon in the system tray. It isn't a Windows service,
+so you won't find it in the Windows Services list (`services.msc`).
 
 ### Why Commander mentions it
 
-You don't need RGB Fusion for the lighting that Commander controls. While its
-window is closed, it can keep running without getting in Commander's way, so you
-can also leave it as it is. You only need it for lighting Commander doesn't
-control, such as memory.
+You don't need RGB Fusion for the lighting you set in Commander. You only need it
+for lighting that Commander doesn't control, such as memory. While its window is
+closed, RGB Fusion can keep running without getting in Commander's way. So you
+can switch it off, but you don't have to.
 
 ### The button
 
-- **Switch RGB Fusion off** stops RGB Fusion and removes its entry for the next
-  start of Windows. Commander then sends the motherboard the lighting you saved
-  once more.
+- **Switch RGB Fusion off** stops RGB Fusion and keeps it from starting with
+  Windows. The motherboard then gets the lighting you saved in Commander.
 
-Windows asks you for permission first. If you refuse, nothing is changed.
-Commander removes nothing else: RGB Fusion stays installed. While its window is
-open, the button isn't there. Close the window first.
+Windows first asks you to give Commander administrator rights. If you say no,
+nothing changes. RGB Fusion stays installed. You don't see the button while RGB
+Fusion's window is open, so close the window first.
 
-There is no button to switch RGB Fusion back on. Open RGB Fusion: it then runs
-again, and starts with Windows again.
+There's no button to switch RGB Fusion back on. Just open RGB Fusion. From then
+on, it starts with Windows again.
 
 ### By hand
 
-1. Close the window of RGB Fusion.
-2. Open Task Manager, go to **Details**, select **RGBFusion.exe** and choose
-   **End task**.
+1. Close RGB Fusion's window.
+2. Open Task Manager and go to the **Details** tab. Select **RGBFusion.exe**, and
+   then select **End task**.
 3. Open the Registry Editor (`regedit`) and go to
    `HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\RunOnce`.
-4. Delete the value **SelLed**, if it is there. Leave the other values alone.
+4. If you see a value named **SelLed**, delete it. Leave the other values alone.
 
 ### Questions
 
 **Commander says that RGB Fusion wasn't switched off.**
-Commander only stops the RGB Fusion that is installed in the folder
-`GIGABYTE\RGBFusion` of `Program Files (x86)`, and only removes an entry that
-starts RGB Fusion from that folder. When something else is there, it changes
-nothing. The reason is in Commander's log.
+You can find the reason in Commander's log. To open it, right-click Commander's
+icon in the system tray, and then select **Open log**. RGB Fusion may be installed
+in a different folder than usual. Commander can only switch it off if it's in the
+folder `GIGABYTE\RGBFusion` inside `Program Files (x86)`. You can still switch it
+off [by hand](#by-hand-2).
 
 **Commander says that RGB Fusion isn't responding.**
-RGB Fusion didn't stop within 10 seconds. Restart the PC to stop it.
+RGB Fusion didn't stop within 10 seconds. Restart your PC to stop it.
 
 **Commander says that RGB Fusion has stopped, but still starts with Windows.**
-RGB Fusion no longer runs, but its entry for the next start of Windows is still
-there. Use the button once more: Commander then only removes the entry. If that
-doesn't work, delete the entry [by hand](#by-hand-2). The reason is in
-Commander's log.
+RGB Fusion isn't running anymore, but Windows would still start it the next time
+you sign in. Select **Switch RGB Fusion off** again to fix that. If that doesn't
+help, follow steps 3 and 4 of [By hand](#by-hand-2). You can find the reason in
+Commander's log. To open it, right-click Commander's icon in the system tray, and
+then select **Open log**.
 
-**RGB Fusion is back.**
-It runs again, and starts with Windows again, once you have opened it. Switch it
-off again when you are done with it.
+**I switched RGB Fusion off, but it starts with Windows again.**
+That happens after you open RGB Fusion. When you're done with it, close its
+window. Then go to the motherboard's page in Commander and select
+**Switch RGB Fusion off** again.

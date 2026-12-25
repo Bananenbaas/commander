@@ -11,7 +11,7 @@
 
 ## Locks
 
-- `Service.mu` is never held during a `Load` or a send. Hold it when you call `noteSaved`, `noteUnplug`, `mouseEntry`, `padEntry` or `boardEntry`.
+- `Service.mu` is never held during a `Load` or a send. Hold it when you call `noteSaved` or `noteUnplug`, never when you call `mouseEntry`, `padEntry` or `boardEntry`: they look for the device's folder on the disk.
 - `push` never waits while it holds `qmu`: it tries to send, and drops the oldest event when the queue is full.
 - `workList` has a mutex of its own. Hold it when you call `add`, `drop`, `send` or `event`. `drop` sends the last event under it, so a tick that read the list earlier can't come after it.
 

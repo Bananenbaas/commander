@@ -52,6 +52,7 @@ type Deps struct {
 	Version         string
 	Updated         bool
 	Dir             string
+	IsFolder        func(path string) bool
 	Load            func(dir string) (*layout.Config, error)
 	Autostart       func() (bool, error)
 	SetAutostart    func(on bool) error
@@ -178,6 +179,9 @@ type Service struct {
 }
 
 func New(d Deps) *Service {
+	if d.IsFolder == nil {
+		d.IsFolder = isFolder
+	}
 	s := &Service{
 		d:       d,
 		logPath: d.LogPath,
@@ -672,26 +676,24 @@ func (s *Service) state(st supervisor.State) stateInfo {
 		}
 	}
 	if s.mouseOwner() != nil {
-		s.mu.Lock()
-		out.Devices = append(out.Devices, s.mouseEntry())
-		s.mu.Unlock()
+		out.Devices = append(out.Devices, s.mouseEntry(s.mouseNow()))
 	}
 	var pad displaypad.Status
 	padOn := s.padOn()
 	if padOn {
 		s.mu.Lock()
-		entry, ps := s.padEntry(), s.pad
+		ps, seen := s.pad, s.padSeen
 		s.mu.Unlock()
-		out.Devices = append(out.Devices, entry)
+		out.Devices = append(out.Devices, s.padEntry(ps, seen))
 		pi := padState(s.d.Dir, ps)
 		out.DisplayPad = &pi
 		pad = ps
 	}
 	if _, m, ok := s.boardOwner(); ok {
 		s.mu.Lock()
-		entry, st := s.boardEntry(m), s.board
+		st, seen := s.board, s.boardSeen
 		s.mu.Unlock()
-		out.Devices = append(out.Devices, entry)
+		out.Devices = append(out.Devices, s.boardEntry(m, st, seen))
 		bi := boardState(s.d.Dir, st, m)
 		out.Motherboard = &bi
 	}

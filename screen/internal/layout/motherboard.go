@@ -33,6 +33,26 @@ type BoardZone struct {
 	Speed      int    `toml:"speed"`
 }
 
+func UnsetBoardZone(id string) BoardZone {
+	return BoardZone{ID: id, Color: "#FFFFFF", Brightness: 100, Speed: 3}
+}
+
+func (z BoardZone) With(change BoardZone) BoardZone {
+	if change.Effect != "" {
+		z.Effect = change.Effect
+	}
+	if change.Color != "" {
+		z.Color = change.Color
+	}
+	if change.Brightness != 0 {
+		z.Brightness = change.Brightness
+	}
+	if change.Speed != 0 {
+		z.Speed = change.Speed
+	}
+	return z
+}
+
 func (f *MotherboardFile) Encode() ([]byte, error) { return encode(f) }
 
 func (f *MotherboardFile) Zones(board string) []BoardZone {

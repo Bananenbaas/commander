@@ -207,8 +207,11 @@ result is in the exit code. That run does this and nothing else:
 3. It removes one registry value, `SelLed` under
    `HKLM\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\RunOnce`, and only
    if it starts `RunLed.exe` from that folder. A missing value counts as done;
-   with anything else in it, nothing is changed.
-4. It ends `RGBFusion.exe` and waits up to 10 s.
+   with anything else in it, nothing is changed. The key is opened once for both
+   the check and the removal. Windows has no call that removes a value only if it
+   still has a given content, so a change right between the two isn't seen.
+4. It looks for a visible window once more, right before it ends
+   `RGBFusion.exe`, and stops there if there is one. Then it waits up to 10 s.
 5. It reads the value once more and removes it if it came back.
 
 `SelLed.exe`, `SelLedV2.exe`, `GvLedServices.exe`, the driver and the files are
@@ -336,8 +339,10 @@ already.
   switch for it there. `module.System` brings a module Windows' device changes
   and resume notices.
 - `internal/control/motherboard.go`: `motherboard` in the state, and the call
-  `saveMotherboard`. Its answer is `refused: "held"` while RGB Fusion is in use;
-  once the settings are written it is `ok` with `sent`, `connected` and `held`.
+  `saveMotherboard`. It takes only the settings of a zone that change; the others
+  stay as the file has them. Its answer is `refused: "held"` while RGB Fusion is
+  in use; once the settings are written it is `ok` with `sent`, `connected` and
+  `held`.
 - `internal/winsvc`: RGB Fusion is the one entry of the table that is a program
   (`Program`) and not a service. `program.go` has the five steps of the switch
   behind two small interfaces, so the tests run them with fakes; `program_windows.go`

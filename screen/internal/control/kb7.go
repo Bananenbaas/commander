@@ -34,6 +34,11 @@ func kb7Files(dir string) bool {
 	return false
 }
 
+func isFolder(path string) bool {
+	fi, err := os.Stat(path)
+	return err == nil && fi.IsDir()
+}
+
 func kb7Reached(st supervisor.State) bool {
 	return st.Phase == supervisor.Running && st.Run.Waiting == "" && st.Run.Profile >= 0
 }

@@ -166,9 +166,91 @@ func TestMotherboardPageTakesAnEdit(t *testing.T) {
   var dirty = pg.dirty();
   await pg.save();
   return { Untouched: untouched, Dirty: dirty, Saves: saves };`, &got)
-		want := [][]map[string]any{{{"id": "a", "label": "A", "effect": "breathing", "color": "#0000FF", "brightness": 40.0, "speed": 3.0}}}
+		want := [][]map[string]any{{{"id": "a", "effect": "breathing", "color": "#0000FF", "brightness": 40.0}}}
 		if !got.Untouched || !got.Dirty || !reflect.DeepEqual(got.Saves, want) {
 			t.Errorf("RGB Fusion %s: %+v, want one save of %v", state, got, want)
+		}
+	}
+}
+
+func TestMotherboardPageSavesOnlyWhatWasChanged(t *testing.T) {
+	const slide = `
+  function slide(v) {
+    var slider = byKey("brightness");
+    slider.value = String(v);
+    slider.on.input();
+    slider.on.change();
+  }
+  function outside(id, change) {
+    state = { motherboard: Object.assign({}, state.motherboard, { zones: state.motherboard.zones.map(function (z) {
+      return z.id === id ? Object.assign({}, z, change) : z;
+    }) }) };
+    pg.draw();
+  }
+  function shown() { return [byKey("color").value, byKey("brightness").value, pg.dirty()].join(" "); }
+  make();
+  await read({ state: "none" });
+`
+	for _, c := range []struct {
+		name, script string
+		says         []string
+		saves        [][]map[string]any
+	}{
+		{"another setting changed outside", `
+  slide(40);
+  outside("a", { color: "#00FF00" });
+  says.push(shown());
+  await pg.save();
+  says.push(shown());`,
+			[]string{"#00ff00 40 true", "#00ff00 40 false"},
+			[][]map[string]any{{{"id": "a", "brightness": 40.0}}}},
+		{"the same setting changed outside", `
+  slide(40);
+  outside("a", { brightness: 70 });
+  says.push(shown());
+  await pg.save();`,
+			[]string{"#ff0000 40 true"},
+			[][]map[string]any{{{"id": "a", "brightness": 40.0}}}},
+		{"changed outside to what the draft has", `
+  slide(40);
+  outside("a", { brightness: 40 });
+  says.push(shown());
+  await pg.save();`,
+			[]string{"#ff0000 40 false"}, nil},
+		{"back to what is saved", `
+  slide(40);
+  slide(100);
+  says.push(shown());
+  outside("a", { color: "#00FF00" });
+  says.push(shown());`,
+			[]string{"#ff0000 100 false", "#00ff00 100 false"}, nil},
+		{"two zones, one of them never set", `
+  outside("b", { effect: "" });
+  slide(40);
+  byKey("zone:b").on.click();
+  byKey("effect:breathing").on.click();
+  says.push(shown());
+  await pg.save();
+  says.push(shown());`,
+			[]string{"#00ff00 100 true", "#00ff00 100 false"},
+			[][]map[string]any{{{"id": "a", "brightness": 40.0}, {"id": "b", "effect": "breathing"}}}},
+		{"discarded", `
+  slide(40);
+  outside("a", { color: "#00FF00" });
+  pg.discard();
+  says.push(shown());`,
+			[]string{"#00ff00 100 false"}, nil},
+	} {
+		var got struct {
+			Says  []string
+			Saves [][]map[string]any
+		}
+		runPage(t, slide+"  var says = [];"+c.script+"\n  return { Says: says, Saves: saves };", &got)
+		if len(got.Saves) == 0 {
+			got.Saves = nil
+		}
+		if !reflect.DeepEqual(got.Says, c.says) || !reflect.DeepEqual(got.Saves, c.saves) {
+			t.Errorf("%s: the page shows %q and saves %v, want %q and %v", c.name, got.Says, got.Saves, c.says, c.saves)
 		}
 	}
 }

@@ -10,7 +10,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
@@ -19,13 +18,12 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
+	"github.com/Bananenbaas/commander/screen/internal/keyboard"
 	"github.com/Bananenbaas/commander/screen/internal/keys"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/light"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
 	"github.com/Bananenbaas/commander/screen/internal/proto"
-
-	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 type Keyboard interface {
@@ -103,6 +101,7 @@ const (
 	defaultPoll = 2 * time.Second
 	readTimeout = 100 * time.Millisecond
 	stopTimeout = 5 * time.Second
+	confirmRead = 100 * time.Millisecond
 )
 
 type spot struct{ profile, page, position byte }
@@ -220,8 +219,11 @@ func Run(ctx context.Context, cfg *layout.Config, d Deps) error {
 			continue
 		}
 		wait := min(left, readTimeout)
-		if until, ok := l.confirmDue(); ok {
+		if until, ok := l.confirmDue(ctx); ok {
 			wait = min(wait, until)
+		}
+		if l.kb == nil {
+			continue
 		}
 		if due, ok := l.frameDue(); ok {
 			until := due.Sub(l.now())
@@ -833,21 +835,21 @@ func positions(ps []place) string {
 	return strings.Join(groups, "; ")
 }
 
-func (l *loop) read(ctx context.Context, timeout time.Duration) {
+func (l *loop) read(ctx context.Context, timeout time.Duration) bool {
 	ev, err := l.kb.NextEvent(timeout)
 	if err != nil {
 		if errors.Is(err, device.ErrTimeout) {
-			return
+			return errors.Is(err, keyboard.ErrSkipped)
 		}
 		l.logf("reading the keyboard: %v; opening it again", err)
 		l.drop(ctx)
-		return
+		return true
 	}
 	l.answered()
 	switch ev := ev.(type) {
 	case proto.ProfileChanged:
 		if !l.release(ctx) {
-			return
+			return true
 		}
 		chosen := ev.Profile != l.active
 		l.active, l.assumed = ev.Profile, false
@@ -873,6 +875,7 @@ func (l *loop) read(ctx context.Context, timeout time.Duration) {
 			l.eng.SetBrightness(ev.Percent)
 		}
 	}
+	return true
 }
 
 func (l *loop) touch(ev proto.Touch) {
@@ -920,7 +923,7 @@ func (l *loop) tapAction(s spot, b layout.Button, what string) {
 	}
 }
 
-func (l *loop) confirmDue() (time.Duration, bool) {
+func (l *loop) confirmDue(ctx context.Context) (time.Duration, bool) {
 	c := l.confirm
 	if c == nil || c.done {
 		return 0, false
@@ -928,6 +931,16 @@ func (l *loop) confirmDue() (time.Duration, bool) {
 	left := c.since.Add(c.b.Confirm).Sub(l.now())
 	if left > 0 {
 		return left, true
+	}
+	until := l.now().Add(confirmRead)
+	for l.read(ctx, time.Millisecond) {
+		if l.confirm != c {
+			return l.confirmDue(ctx)
+		}
+		if !l.now().Before(until) {
+			l.confirm = nil
+			return 0, false
+		}
 	}
 	c.done = true
 	l.tapAction(c.s, c.b, c.s.String())
@@ -950,120 +963,5 @@ func (l *loop) stop() {
 	}()
 	if err := l.rest(); err != nil {
 		l.logf("leaving the keyboard's lighting: %v", err)
-	}
-}
-
-type opKind int
-
-const (
-	opTap opKind = iota
-	opHoldDown
-	opHoldUp
-	opRelease
-)
-
-type op struct {
-	kind  opKind
-	steps []action.Step
-	chord action.Chord
-	what  string
-	done  chan struct{}
-}
-
-type worker struct {
-	exec *action.Executor
-	logf func(string, ...any)
-
-	mu     sync.Mutex
-	queue  []op
-	closed bool
-
-	wake   chan struct{}
-	exited chan struct{}
-}
-
-func startWorker(e *action.Executor, logf func(string, ...any)) *worker {
-	w := &worker{exec: e, logf: logf, wake: make(chan struct{}, 1), exited: make(chan struct{})}
-	panics.Go(w.run)
-	return w
-}
-
-func (w *worker) add(o op) {
-	w.mu.Lock()
-	w.queue = append(w.queue, o)
-	w.mu.Unlock()
-	w.signal()
-}
-
-func (w *worker) signal() {
-	select {
-	case w.wake <- struct{}{}:
-	default:
-	}
-}
-
-func (w *worker) next() (op, bool) {
-	for {
-		w.mu.Lock()
-		if len(w.queue) > 0 {
-			o := w.queue[0]
-			w.queue[0] = op{}
-			w.queue = w.queue[1:]
-			w.mu.Unlock()
-			return o, true
-		}
-		closed := w.closed
-		w.mu.Unlock()
-		if closed {
-			return op{}, false
-		}
-		<-w.wake
-	}
-}
-
-func (w *worker) run() {
-	defer close(w.exited)
-	for {
-		o, ok := w.next()
-		if !ok {
-			return
-		}
-		w.do(o)
-	}
-}
-
-func (w *worker) do(o op) {
-	var err error
-	switch o.kind {
-	case opTap:
-		err = w.exec.Tap(o.steps)
-	case opHoldDown:
-		err = w.exec.HoldDown(o.chord)
-	case opHoldUp:
-		err = w.exec.HoldUp(o.chord)
-	case opRelease:
-		err = w.exec.ReleaseAll()
-		if o.done != nil {
-			close(o.done)
-		}
-	}
-	if err != nil {
-		w.logf("%s: %v", o.what, err)
-	}
-}
-
-func (w *worker) stop(timeout time.Duration) bool {
-	w.mu.Lock()
-	w.queue = []op{{kind: opRelease, what: "releasing the held keys"}}
-	w.closed = true
-	w.mu.Unlock()
-	w.signal()
-	t := time.NewTimer(timeout)
-	defer t.Stop()
-	select {
-	case <-w.exited:
-		return true
-	case <-t.C:
-		return false
 	}
 }

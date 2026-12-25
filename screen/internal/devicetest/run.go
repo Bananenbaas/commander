@@ -78,11 +78,12 @@ type runner struct {
 	owed     *Watch
 	lost     map[*Watch]bool
 	needed   map[*Watch]bool
+	seen     map[*Watch]map[string]string
 	still    []*Watch
 }
 
 func Run(ctx context.Context, sys System) int {
-	r := &runner{ctx: ctx, sys: sys, rep: &report{}, lost: map[*Watch]bool{}, needed: map[*Watch]bool{}}
+	r := &runner{ctx: ctx, sys: sys, rep: &report{}, lost: map[*Watch]bool{}, needed: map[*Watch]bool{}, seen: map[*Watch]map[string]string{}}
 	r.say(textTitle)
 	if sys.Dry {
 		r.say(textDry)
@@ -212,6 +213,15 @@ func (r *runner) leave(j *job, rest []*job) (asked bool, err error) {
 	return true, r.startAgain(w, true)
 }
 
+func (r *runner) list() ([]device.HIDCollection, error) {
+	cs, err := r.sys.List()
+	return readable(cs), err
+}
+
+func readable(cs []device.HIDCollection) []device.HIDCollection {
+	return slices.DeleteFunc(slices.Clone(cs), func(c device.HIDCollection) bool { return c.Unread })
+}
+
 func (r *runner) choose() error {
 	cs, err := r.sys.List()
 	if err != nil {
@@ -219,7 +229,7 @@ func (r *runner) choose() error {
 		r.note("Cause: %s", r.outside(err.Error()))
 		return errNotFound
 	}
-	all := jobsFrom(r.sys.Devices, cs, r.sys.Personal)
+	all := jobsFrom(r.sys.Devices, readable(cs), r.sys.Personal)
 	if len(all) == 0 {
 		r.both(textNoDevices)
 		return errNotFound
@@ -245,6 +255,9 @@ func (r *runner) choose() error {
 	r.running()
 	colors := 0
 	for _, j := range r.jobs {
+		if j.dev.Watch != nil {
+			r.see(j.dev.Watch, cs)
+		}
 		if j.color {
 			colors++
 		}
@@ -295,7 +308,7 @@ func (r *runner) begin(j *job) {
 	if j.dev.Intro != "" {
 		r.say(j.dev.Intro)
 	}
-	c, ok := find(j, r.jobs, j.group)
+	c, ok := find(j, j.group)
 	if ok {
 		r.note("The commands go to the collection with usage page %04x usage %04x.", c.UsagePage, c.Usage)
 	}
@@ -419,7 +432,7 @@ func (r *runner) pause(j *job, text string, final bool) (again bool, err error) 
 }
 
 func (r *runner) pass(j *job) error {
-	if err := r.checkWatched(); err != nil {
+	if err := r.checkWatched(true); err != nil {
 		return err
 	}
 	if err := r.connect(j); err != nil {
@@ -481,11 +494,11 @@ func (r *runner) connect(j *job) error {
 }
 
 func (r *runner) open(j *job) error {
-	cs, err := r.sys.List()
+	cs, err := r.list()
 	if err != nil {
 		return fmt.Errorf("%w: %w", errGone, err)
 	}
-	c, ok := find(j, r.jobs, cs)
+	c, ok := find(j, cs)
 	if !ok {
 		return errGone
 	}
@@ -501,17 +514,18 @@ func (r *runner) open(j *job) error {
 		now:   r.sys.Now,
 	})
 	var blocked *BlockedError
-	if errors.As(err, &blocked) {
+	if errors.As(err, &blocked) || errors.Is(err, errTrouble) || errors.Is(err, errNotSaved) {
 		return err
 	}
 	if err != nil {
 		return &openError{err: err}
 	}
-	j.gate, j.path, j.started = g, c.Path, false
+	j.gate, j.started = g, false
 	return nil
 }
 
 func (r *runner) reads(j *job) error {
+	j.answers = Answers{}
 	for _, rd := range j.dev.Reads {
 		r.note("Read: %s", rd.Name)
 		if !j.gate.offers(rd) {
@@ -561,7 +575,7 @@ func (r *runner) reads(j *job) error {
 }
 
 func (r *runner) present(j *job) bool {
-	cs, err := r.sys.List()
+	cs, err := r.list()
 	if err != nil {
 		r.note("The connected devices couldn't be listed: %s", r.outside(err.Error()))
 		return true
@@ -793,11 +807,6 @@ func (r *runner) dark(j *job, z Zone) error {
 }
 
 func (r *runner) show(j *job, s Show) error {
-	if w := r.watching; w != nil && (!w.looked || r.sys.Now().Sub(w.last) >= watchEvery) {
-		if err := r.checkWatched(); err != nil {
-			return err
-		}
-	}
 	if !j.started {
 		if err := r.send(j, j.dev.Start); err != nil {
 			return err
@@ -1209,7 +1218,7 @@ func (r *runner) key() (Line, error) {
 			return Line{}, errStopped
 		}
 		var blocked *BlockedError
-		if err := r.checkWatched(); err != nil && !errors.As(err, &blocked) {
+		if err := r.checkWatched(true); err != nil && !errors.As(err, &blocked) {
 			return Line{}, err
 		}
 	}

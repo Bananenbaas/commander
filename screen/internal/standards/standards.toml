@@ -353,7 +353,7 @@ date = "2026-12-24"
 rule = 3
 place = "internal/run/run.go"
 what = "lines"
-number = 1000
+number = 950
 reason = "Longer than the limit from before the rule; it is split by subject when its package is cleaned up"
 date = "2026-12-24"
 

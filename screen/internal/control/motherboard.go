@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 
@@ -20,8 +19,6 @@ import (
 )
 
 const deviceBoard = "motherboard"
-
-const unsetColor = "#FFFFFF"
 
 type boardInfo struct {
 	Connected bool                 `json:"connected"`
@@ -38,6 +35,14 @@ type boardZoneInfo struct {
 	Color      string `json:"color"`
 	Brightness int    `json:"brightness"`
 	Speed      int    `json:"speed"`
+}
+
+type boardZoneIn struct {
+	ID         string  `json:"id"`
+	Effect     *string `json:"effect"`
+	Color      *string `json:"color"`
+	Brightness *int    `json:"brightness"`
+	Speed      *int    `json:"speed"`
 }
 
 type adjustOut struct {
@@ -71,19 +76,15 @@ func (s *Service) SetBoard(st gigabyte.Status) {
 	s.queueState()
 }
 
-func (s *Service) boardEntry(m gigabyte.Model) deviceInfo {
-	known := s.boardSeen
-	if !known {
-		fi, err := os.Stat(folder.Path(s.d.Dir, folder.Motherboard.Dir()))
-		known = err == nil && fi.IsDir()
-	}
+func (s *Service) boardEntry(m gigabyte.Model, st gigabyte.Status, seen bool) deviceInfo {
+	known := seen || s.d.IsFolder(folder.Path(s.d.Dir, folder.Motherboard.Dir()))
 	n := s.deviceNaming(deviceBoard, m.Product)
-	e := deviceInfo{ID: deviceBoard, Name: n.Name, Renamed: n.Given, Known: known, Connected: s.board.Connected,
-		Status: "not connected", Tone: "warm", Held: s.board.Held}
+	e := deviceInfo{ID: deviceBoard, Name: n.Name, Renamed: n.Given, Known: known, Connected: st.Connected,
+		Status: "not connected", Tone: "warm", Held: st.Held}
 	if e.Connected {
 		e.Status, e.Tone = "connected", "ok"
 	}
-	e.refuse(n, s.board.Refusal)
+	e.refuse(n, st.Refusal)
 	return e
 }
 
@@ -102,11 +103,11 @@ func boardState(dir string, st gigabyte.Status, m gigabyte.Model) boardInfo {
 		}
 	}
 	for _, zone := range m.Zones {
-		info := boardZoneInfo{ID: zone.ID, Label: zone.Label, Color: unsetColor, Brightness: gigabyte.DefaultBrightness, Speed: gigabyte.DefaultSpeed}
-		if z, ok := saved[zone.ID]; ok {
-			info.Effect, info.Color, info.Brightness, info.Speed = z.Effect, strings.ToUpper(z.Color), z.Brightness, z.Speed
+		z, ok := saved[zone.ID]
+		if !ok {
+			z = layout.UnsetBoardZone(zone.ID)
 		}
-		out.Zones = append(out.Zones, info)
+		out.Zones = append(out.Zones, boardZoneInfo{ID: zone.ID, Label: zone.Label, Effect: z.Effect, Color: strings.ToUpper(z.Color), Brightness: z.Brightness, Speed: z.Speed})
 	}
 	return out
 }
@@ -149,7 +150,7 @@ func (s *Service) saveMotherboard(ctx context.Context, args json.RawMessage) (an
 
 func boardZones(args json.RawMessage, m gigabyte.Model) ([]layout.BoardZone, error) {
 	var a struct {
-		Zones []boardZoneInfo `json:"zones"`
+		Zones []boardZoneIn `json:"zones"`
 	}
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("bad arguments: %w", err)
@@ -160,7 +161,21 @@ func boardZones(args json.RawMessage, m gigabyte.Model) ([]layout.BoardZone, err
 	zones := make([]layout.BoardZone, 0, len(a.Zones))
 	seen := map[string]bool{}
 	for _, in := range a.Zones {
-		z := layout.BoardZone{ID: in.ID, Effect: in.Effect, Color: strings.ToUpper(in.Color), Brightness: in.Brightness, Speed: in.Speed}
+		z, whole := layout.BoardZone{ID: in.ID}, layout.UnsetBoardZone(in.ID)
+		whole.Effect = string(gigabyte.EffectOff)
+		if in.Effect != nil {
+			z.Effect, whole.Effect = *in.Effect, *in.Effect
+		}
+		if in.Color != nil {
+			z.Color = strings.ToUpper(*in.Color)
+			whole.Color = z.Color
+		}
+		if in.Brightness != nil {
+			z.Brightness, whole.Brightness = *in.Brightness, *in.Brightness
+		}
+		if in.Speed != nil {
+			z.Speed, whole.Speed = *in.Speed, *in.Speed
+		}
 		if !slices.ContainsFunc(m.Zones, func(have gigabyte.Zone) bool { return have.ID == z.ID }) {
 			return nil, fmt.Errorf("bad arguments: %s has no zone %q", m.Product, z.ID)
 		}
@@ -168,7 +183,7 @@ func boardZones(args json.RawMessage, m gigabyte.Model) ([]layout.BoardZone, err
 			return nil, fmt.Errorf("bad arguments: zone %q is there twice", z.ID)
 		}
 		seen[z.ID] = true
-		if err := z.Check(); err != nil {
+		if err := whole.Check(); err != nil {
 			return nil, fmt.Errorf("bad arguments: %w", err)
 		}
 		zones = append(zones, z)
