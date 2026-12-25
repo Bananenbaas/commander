@@ -75,6 +75,12 @@ sides are saved together, and the tests.
   the grid, until the next change), every status light on the DisplayPad, and a status light
   the target KB7 profile does not have. A full game profile answers the
   approved error and changes nothing.
+- `placeButton` also takes a chosen place (`page` and `position` in `to`), for
+  a dialog in which the user picks one. A taken place changes nothing and
+  answers "Could not copy the button. That place is taken." or "Could not move
+  the button. That place is taken." A place the device doesn't have is an
+  error. Without a chosen place it stays the first free one. Moving a button
+  within its game profile stays the window's own work.
 - The other game profiles a move or copy changed are unsaved changes of
   the editor, shown by the window's save bar like any other. Save sends
   them all in one call, `saveDeviceProfiles`; the game profile shown is in

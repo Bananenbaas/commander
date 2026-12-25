@@ -265,17 +265,25 @@
   function placeButton(a) {
     var same = a.device === a.to.device && a.profile === a.to.profile;
     var target = same ? { version: "", buttons: a.source, states: [] } : a.target || buttonsOf(a.to);
-    var free = 0;
-    while (target.buttons.some(function (b) { return b.page === 1 && b.position === free; })) {
+    var chosen = typeof a.to.page === "number";
+    var page = chosen ? a.to.page : 1;
+    var free = chosen ? a.to.position : 0;
+    var taken = function () {
+      return target.buttons.some(function (b) { return b.page === page && b.position === free; });
+    };
+    if (chosen && taken()) {
+      return filled("placeButton.taken", { error: "Could not " + a.mode + " the button. That place is taken." });
+    }
+    while (taken()) {
       free += 1;
     }
     var button = a.source.filter(function (b) {
       return b.page === a.page && b.position === a.position;
     })[0];
-    var list = target.buttons.concat([Object.assign({}, button, { page: 1, position: free })]);
+    var list = target.buttons.concat([Object.assign({}, button, { page: page, position: free })]);
     return filled("placeButton", {
       source: same ? list : a.mode === "move" ? without(a.source, button) : a.source,
-      target: list, version: target.version, states: target.states, position: free
+      target: list, version: target.version, states: target.states, page: page, position: free
     });
   }
 

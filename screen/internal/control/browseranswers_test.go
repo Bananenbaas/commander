@@ -131,6 +131,15 @@ var answersMade = map[string]func(*testing.T) any{
 		})
 		return call(t, s, "placeButton", string(args))
 	},
+	"placeButton.taken": func(t *testing.T) any {
+		s := openService(t)
+		args, _ := json.Marshal(map[string]any{
+			"mode": "copy", "device": "kb7", "profile": 0, "page": 1, "position": 0,
+			"source": call(t, s, "deviceProfile", `{"device":"kb7","profile":0}`)["buttons"],
+			"to":     map[string]any{"device": "kb7", "profile": 0, "page": 1, "position": 0},
+		})
+		return call(t, s, "placeButton", string(args))
+	},
 	"restoreMouseDefaults": func(t *testing.T) any {
 		s, _ := savedMouse(t)
 		return call(t, s, "restoreMouseDefaults", "")

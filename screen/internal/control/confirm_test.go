@@ -92,7 +92,7 @@ func TestAPlacedButtonAsksToHoldAgain(t *testing.T) {
 		{"copy", "kb7", "kb7", true}, {"copy", "kb7", "kb7", false}, {"move", "kb7", "kb7", false},
 		{"copy", "displaypad", "displaypad", true}, {"copy", "displaypad", "kb7", false}, {"move", "kb7", "displaypad", false},
 	} {
-		got, err := place(tt.mode, tt.from, 1, 0, source, tt.to, nil, nil, tt.same)
+		got, err := place(tt.mode, tt.from, 1, 0, source, tt.to, nil, nil, tt.same, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

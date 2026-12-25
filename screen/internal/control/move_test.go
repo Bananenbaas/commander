@@ -3,6 +3,7 @@
 package control
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,6 +23,12 @@ func TestMoveAndCopyTexts(t *testing.T) {
 	}
 	if moveFullText != "Could not move the button. All places of that game profile are taken." {
 		t.Errorf("move: %q", moveFullText)
+	}
+	if copyTakenText != "Could not copy the button. That place is taken." {
+		t.Errorf("copy to a taken place: %q", copyTakenText)
+	}
+	if moveTakenText != "Could not move the button. That place is taken." {
+		t.Errorf("move to a taken place: %q", moveTakenText)
 	}
 }
 
@@ -196,6 +203,80 @@ func TestPlaceOnAFullGameProfile(t *testing.T) {
 	}
 }
 
+func TestPlaceAtAChosenPlace(t *testing.T) {
+	s, c, pads := twoProfiles(t)
+	before := snapshotDir(t, s.d.Dir)
+	source := profileCall(t, s)["buttons"].([]any)
+	first := source[0].(map[string]any)
+	first["label"], first["state"] = "WEB", "gear"
+	ask := func(mode, device string, profile any, at map[string]any) string {
+		to := map[string]any{"device": device, "profile": profile}
+		for k, v := range at {
+			to[k] = v
+		}
+		return js(t, map[string]any{"mode": mode, "device": "kb7", "profile": 0, "page": 1, "position": 0, "source": source, "to": to})
+	}
+	at := func(page, position int) map[string]any { return map[string]any{"page": page, "position": position} }
+	for _, w := range []struct {
+		mode, device   string
+		profile        any
+		page, position int
+		left           int
+	}{
+		{"copy", "kb7", 2, 3, 10, 2},
+		{"move", "kb7", 2, 2, 11, 1},
+		{"copy", "kb7", 0, 1, 7, 3},
+		{"copy", "displaypad", "desktop", 1, 11, 2},
+		{"move", "displaypad", "desktop", 1, 0, 1},
+	} {
+		m := call(t, s, "placeButton", ask(w.mode, w.device, w.profile, at(w.page, w.position)))
+		if m["ok"] != true || m["page"] != float64(w.page) || m["position"] != float64(w.position) || len(m["source"].([]any)) != w.left {
+			t.Errorf("%s to %s %v: %v", w.mode, w.device, w.profile, m)
+			continue
+		}
+		target := m["target"].([]any)
+		b := target[len(target)-1].(map[string]any)
+		if b["title"] != "Browser" || b["page"] != float64(w.page) || b["position"] != float64(w.position) || b["state"] != "" {
+			t.Errorf("%s to %s %v: %v", w.mode, w.device, w.profile, b)
+		}
+		if pad := w.device == "displaypad"; (b["label"] == "") != pad || m["labelDropped"] != pad {
+			t.Errorf("the label on %s: %v, dropped %v", w.device, b["label"], m["labelDropped"])
+		}
+	}
+	for mode, want := range map[string]string{"copy": copyTakenText, "move": moveTakenText} {
+		var args map[string]any
+		if err := json.Unmarshal([]byte(ask(mode, "kb7", 2, at(1, 1))), &args); err != nil {
+			t.Fatal(err)
+		}
+		args["target"] = map[string]any{"version": "v", "buttons": source, "states": []string{}}
+		if m := call(t, s, "placeButton", js(t, args)); m["ok"] != false || m["error"] != want || m["source"] != nil || m["target"] != nil {
+			t.Errorf("%s to a taken place: %v", mode, m)
+		}
+	}
+	for _, w := range []struct {
+		device  string
+		profile any
+		at      map[string]any
+		want    string
+	}{
+		{"kb7", 2, at(3, 11), "there is no place at page 3 position 11"},
+		{"kb7", 2, at(4, 0), "there is no place at page 4 position 0"},
+		{"kb7", 2, at(1, -1), "there is no place at page 1 position -1"},
+		{"displaypad", "desktop", at(1, 12), "there is no place at page 1 position 12"},
+		{"displaypad", "desktop", at(2, 0), "there is no place at page 2 position 0"},
+		{"kb7", 2, map[string]any{"page": 1}, "page and position go together"},
+		{"kb7", 2, map[string]any{"position": 1}, "page and position go together"},
+	} {
+		_, err := s.Handle(context.Background(), "placeButton", json.RawMessage(ask("copy", w.device, w.profile, w.at)))
+		if err == nil || !strings.HasPrefix(err.Error(), "placeButton: ") || !strings.HasSuffix(err.Error(), w.want) {
+			t.Errorf("%s at %v: %v", w.device, w.at, err)
+		}
+	}
+	if after := snapshotDir(t, s.d.Dir); !reflect.DeepEqual(before, after) || c.apply+c.reload+*pads != 0 {
+		t.Error("placeButton changed the folder or had Commander act")
+	}
+}
+
 func TestPlaceKeepsOnlyStatesTheTargetHas(t *testing.T) {
 	source := []buttonJSON{{Page: 1, Position: 0, Title: "Gear", State: "gear", Steps: []stepJSON{}}}
 	for _, c := range []struct {
@@ -207,7 +288,7 @@ func TestPlaceKeepsOnlyStatesTheTargetHas(t *testing.T) {
 		{"kb7", nil, ""},
 		{devicePad, []string{"gear"}, ""},
 	} {
-		got, err := place("copy", "kb7", 1, 0, source, c.to, nil, c.states, false)
+		got, err := place("copy", "kb7", 1, 0, source, c.to, nil, c.states, false, nil)
 		if err != nil || got.target[0].State != c.want {
 			t.Errorf("to %s with %v: %+v, %v", c.to, c.states, got.target, err)
 		}
@@ -216,7 +297,7 @@ func TestPlaceKeepsOnlyStatesTheTargetHas(t *testing.T) {
 	valued := []buttonJSON{{Page: 1, Position: 0, Plugin: "sc", PluginValue: "shields", PluginText: "{value}",
 		Steps: []stepJSON{{Plugin: &act, Action: "gear"}}}}
 	for _, to := range []string{devicePad, "kb7"} {
-		got, err := place("copy", devicePad, 1, 0, valued, to, nil, nil, false)
+		got, err := place("copy", devicePad, 1, 0, valued, to, nil, nil, false, nil)
 		b := got.target[0]
 		if err != nil || len(b.Steps) != 1 || b.Steps[0].Plugin == nil {
 			t.Fatalf("to %s: %+v, %v", to, got.target, err)
@@ -225,7 +306,7 @@ func TestPlaceKeepsOnlyStatesTheTargetHas(t *testing.T) {
 			t.Errorf("to %s: plugin %q %q %q", to, b.Plugin, b.PluginValue, b.PluginText)
 		}
 	}
-	got, err := place("copy", "kb7", 1, 0, source, "kb7", nil, []string{"gear"}, true)
+	got, err := place("copy", "kb7", 1, 0, source, "kb7", nil, []string{"gear"}, true, nil)
 	if err != nil || len(got.target) != 2 || got.target[1].Position != 1 || !reflect.DeepEqual(got.source, got.target) {
 		t.Errorf("a copy within the profile: %+v, %v", got, err)
 	}

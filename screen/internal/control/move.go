@@ -15,6 +15,9 @@ import (
 const (
 	copyFullText = "Could not copy the button. All places of that game profile are taken."
 	moveFullText = "Could not move the button. All places of that game profile are taken."
+
+	copyTakenText = "Could not copy the button. That place is taken."
+	moveTakenText = "Could not move the button. That place is taken."
 )
 
 func kb7Places() [][2]int {
@@ -38,13 +41,47 @@ func padPlaces() [][2]int {
 	return out
 }
 
-type errNoPlace struct{ mode string }
+type errNoPlace struct {
+	mode  string
+	taken bool
+}
 
 func (e errNoPlace) Error() string {
-	if e.mode == "copy" {
+	switch {
+	case e.taken && e.mode == "copy":
+		return copyTakenText
+	case e.taken:
+		return moveTakenText
+	case e.mode == "copy":
 		return copyFullText
 	}
 	return moveFullText
+}
+
+func pickPlace(mode, device string, buttons []buttonJSON, want *[2]int) ([2]int, error) {
+	places := kb7Places()
+	if device == devicePad {
+		places = padPlaces()
+	}
+	if want != nil && !slices.Contains(places, *want) {
+		return [2]int{}, fmt.Errorf("there is no place at page %d position %d", want[0], want[1])
+	}
+	taken := map[[2]int]bool{}
+	for _, b := range buttons {
+		taken[[2]int{b.Page, b.Position}] = true
+	}
+	if want != nil {
+		if taken[*want] {
+			return [2]int{}, errNoPlace{mode: mode, taken: true}
+		}
+		return *want, nil
+	}
+	for _, p := range places {
+		if !taken[p] {
+			return p, nil
+		}
+	}
+	return [2]int{}, errNoPlace{mode: mode}
 }
 
 type placed struct {
@@ -53,7 +90,7 @@ type placed struct {
 	page, position int
 }
 
-func place(mode, from string, page, position int, source []buttonJSON, to string, target []buttonJSON, states []string, same bool) (placed, error) {
+func place(mode, from string, page, position int, source []buttonJSON, to string, target []buttonJSON, states []string, same bool, want *[2]int) (placed, error) {
 	if mode != "move" && mode != "copy" {
 		return placed{}, fmt.Errorf("unknown mode %q", mode)
 	}
@@ -72,28 +109,14 @@ func place(mode, from string, page, position int, source []buttonJSON, to string
 	if same {
 		target = source
 	}
-	taken := map[[2]int]bool{}
-	for _, b := range target {
-		taken[[2]int{b.Page, b.Position}] = true
-	}
-	places := kb7Places()
-	if to == devicePad {
-		places = padPlaces()
-	}
-	free := -1
-	for i, p := range places {
-		if !taken[p] {
-			free = i
-			break
-		}
-	}
-	if free < 0 {
-		return placed{}, errNoPlace{mode}
+	goal, err := pickPlace(mode, to, target, want)
+	if err != nil {
+		return placed{}, err
 	}
 
 	b := source[at]
 	b.Steps = append([]stepJSON{}, b.Steps...)
-	b.Page, b.Position = places[free][0], places[free][1]
+	b.Page, b.Position = goal[0], goal[1]
 	b.ConfirmOff = nil
 	out := placed{page: b.Page, position: b.Position}
 	if from != devicePad && to == devicePad && b.Label != "" {
@@ -126,8 +149,10 @@ type placeArgs struct {
 	Position int             `json:"position"`
 	Source   []buttonJSON    `json:"source"`
 	To       struct {
-		Device  string          `json:"device"`
-		Profile json.RawMessage `json:"profile"`
+		Device   string          `json:"device"`
+		Profile  json.RawMessage `json:"profile"`
+		Page     *int            `json:"page"`
+		Position *int            `json:"position"`
 	} `json:"to"`
 	Target *struct {
 		Version string       `json:"version"`
@@ -148,6 +173,13 @@ func (s *Service) placeButton(args json.RawMessage) (any, error) {
 		if d == deviceKB7 && !s.kb7Open() {
 			return nil, fmt.Errorf("placeButton: %s is not available", s.kb7Naming().InSentence())
 		}
+	}
+	if (a.To.Page == nil) != (a.To.Position == nil) {
+		return nil, errors.New("placeButton: bad arguments: page and position go together")
+	}
+	var want *[2]int
+	if a.To.Page != nil {
+		want = &[2]int{*a.To.Page, *a.To.Position}
 	}
 	same := a.Device == a.To.Device && string(a.Profile) == string(a.To.Profile)
 	version, states := "", []string{}
@@ -177,7 +209,7 @@ func (s *Service) placeButton(args json.RawMessage) (any, error) {
 	if target == nil {
 		target = []buttonJSON{}
 	}
-	got, err := place(a.Mode, a.Device, a.Page, a.Position, a.Source, a.To.Device, target, states, same)
+	got, err := place(a.Mode, a.Device, a.Page, a.Position, a.Source, a.To.Device, target, states, same, want)
 	var full errNoPlace
 	if errors.As(err, &full) {
 		return map[string]any{"ok": false, "error": full.Error()}, nil
