@@ -8,12 +8,14 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
 
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
+	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
 
 func padService(t *testing.T) (*Service, *atomic.Int32) {
@@ -197,6 +199,28 @@ func TestPadButtonErrors(t *testing.T) {
 	}
 	if _, err := s.Handle(t.Context(), "deviceProfile", []byte(`{"device":"displaypad","profile":"profiles/none.toml"}`)); err == nil {
 		t.Fatal("an unknown game profile was answered")
+	}
+}
+
+func TestPadTitleThatDoesNotFit(t *testing.T) {
+	s, reloads := padService(t)
+	version := call(t, s, "deviceProfile", `{"device":"displaypad","profile":"desktop"}`)["version"].(string)
+	side := `{"device":"displaypad","profile":"desktop","version":"` + version + `","buttons":[
+		{"page":1,"position":4,"title":"` + strings.Repeat("W", 40) + `\n85%","steps":[{"keys":["N"]}]}]}`
+	for name, args := range map[string]string{"saveDeviceProfile": side, "saveDeviceProfiles": `{"sides":[` + side + `]}`} {
+		res := call(t, s, name, args)
+		errs, _ := res["errors"].([]any)
+		if res["ok"] != false || len(errs) != 1 {
+			t.Errorf("%s: %v", name, res)
+			continue
+		}
+		want := map[string]any{"page": float64(1), "position": float64(4), "field": "title", "step": float64(-1), "message": picture.ErrTitleTooLong.Error()}
+		if !reflect.DeepEqual(errs[0], want) {
+			t.Errorf("%s: %v, want %v", name, errs[0], want)
+		}
+	}
+	if reloads.Load() != 0 {
+		t.Error("a refused save reloaded")
 	}
 }
 
