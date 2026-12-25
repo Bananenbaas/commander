@@ -204,8 +204,19 @@ func (s *Service) setPlugin(args json.RawMessage) (any, error) {
 		return nil, fmt.Errorf("setPlugin: bad arguments: %w", err)
 	}
 	q, err := s.d.Plugins.SetOn(a.ID, a.On, a.Files)
-	if err != nil {
+	if errors.Is(err, plugin.ErrUnknown) {
 		return nil, fmt.Errorf("setPlugin: %w", err)
 	}
+	if err != nil {
+		s.logf("control: setPlugin %s on=%v: %v", a.ID, a.On, err)
+		return nil, errors.New("setPlugin: " + pluginReason(err))
+	}
 	return map[string]any{"plugins": s.pluginList(), "question": q}, nil
+}
+
+func pluginReason(err error) string {
+	if errors.Is(err, plugin.ErrFiles) {
+		return plugin.FilesReason
+	}
+	return settingsReason(err)
 }

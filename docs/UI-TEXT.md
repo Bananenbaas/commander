@@ -224,6 +224,13 @@ typed error or a sentinel, and the layer above words it (`errors.Is` and
   - "The plugin's program quit before it finished starting."
   - "The plugin is made for another version of Commander."
   - "The plugin's program sent a message Commander can't read."
+  - "Commander can't read the plugin's files."
+- Turning a plugin on or off, under its switch: "Could not turn on the plugin.
+  Commander can't read the plugin's files.", or with the reason about Commander's
+  settings from the first point.
+- A plugin that was on, but that Commander may not run here, such as after a move
+  from a portable Commander: "Off. Commander needs your permission to run this
+  plugin. Turn it on again if you trust it."
 
 After a save that left the KB7 in upload mode, the error says what
 happened and no more: "Could not save to the KB7. Commander was interrupted while

@@ -42,8 +42,9 @@ func TestPluginTexts(t *testing.T) {
 		}
 	}
 	allowed := map[string]bool{
-		"Could not save": true, // the lead of an error under a switch, as in General
-		"Choose":         true, // the first line of the list of signals, as of every list of the lighting
+		"Could not turn on the plugin":  true,
+		"Could not turn off the plugin": true,
+		"Choose":                        true, // the first line of the list of signals, as of every list of the lighting
 	}
 	for _, list := range pluginTexts {
 		for _, s := range list {

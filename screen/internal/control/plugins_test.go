@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/bridge"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
@@ -34,6 +35,7 @@ type fakePlugins struct {
 	live      map[string]map[string]plugin.Live
 	more      []plugin.Info
 	cuts      bool
+	fail      error
 }
 
 func fakeLive() map[string]map[string]plugin.Live {
@@ -82,6 +84,9 @@ func (f *fakePlugins) SetOn(id string, on bool, yes string) (*plugin.Question, e
 	defer f.mu.Unlock()
 	if id != "sc" {
 		return nil, plugin.ErrUnknown
+	}
+	if f.fail != nil {
+		return nil, f.fail
 	}
 	if on && !f.info.Asked && yes != "v2" {
 		return &plugin.Question{Files: "v2", Changed: true}, nil
@@ -143,6 +148,29 @@ func TestPluginCalls(t *testing.T) {
 	}
 	if _, err := bare.Handle(context.Background(), "setPlugin", json.RawMessage(`{"id":"sc","on":true}`)); err == nil {
 		t.Error("setPlugin without plugins")
+	}
+}
+
+func TestAPluginThatCannotBeTurnedOnSaysWhy(t *testing.T) {
+	for _, c := range []struct {
+		err  error
+		want string
+	}{
+		{fmt.Errorf("%w: fingerprinting plugin sc: open extra.dll: in use", plugin.ErrFiles), "Commander can't read the plugin's files."},
+		{fmt.Errorf("saving the consent of plugin sc: %w", &appdata.SettingsError{Err: os.ErrPermission}), "Commander can't save its settings."},
+		{fmt.Errorf("fingerprinting plugin sc: a.lnk: %w", plugin.ErrPluginLink), "The reason is in the log."},
+	} {
+		s, p := pluginService(t)
+		var lines []string
+		s.d.Logf = func(format string, args ...any) { lines = append(lines, fmt.Sprintf(format, args...)) }
+		p.fail = c.err
+		_, err := s.Handle(context.Background(), "setPlugin", json.RawMessage(`{"id":"sc","on":true}`))
+		if err == nil || err.Error() != "setPlugin: "+c.want {
+			t.Errorf("%v: the window gets %v, want %q", c.err, err, c.want)
+		}
+		if !strings.Contains(strings.Join(lines, "\n"), c.err.Error()) {
+			t.Errorf("%v isn't in the log: %q", c.err, lines)
+		}
 	}
 }
 

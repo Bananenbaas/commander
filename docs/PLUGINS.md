@@ -479,10 +479,13 @@ cause ("The plugin's program file is missing.", "Commander can't read the
 plugin's plugin.toml file.", "Windows won't let Commander run the plugin's
 program.", "The plugin's program quit before it finished starting.", "The
 plugin is made for another version of Commander.", "The plugin's program
-sent a message Commander can't read."), "Could not start. The reason is in
-the log." for any other cause, or "Off. The plugin's files changed
-since you turned it on. Turn it on again if you trust the new files."
-when its files are not the files the user said yes to.
+sent a message Commander can't read.", "Commander can't read the plugin's
+files."), "Could not start. The reason is in the log." for any other cause,
+"Off. The plugin's files changed since you turned it on. Turn it on again if
+you trust the new files." when its files are not the files the user said yes
+to, or "Off. Commander needs your permission to run this plugin. Turn it on
+again if you trust it." when it was on but this Commander has no yes of this
+user, such as after a move from a portable Commander.
 
 Commander drops messages to a plugin that does not read its input once 64
 are waiting, with one line in the log. **New:** a button then stops at its

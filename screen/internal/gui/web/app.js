@@ -4033,7 +4033,7 @@
   // answers with a question when it has no yes for the plugin's files.
   function setPlugin(id, on, files) {
     var key = "plugin:" + id;
-    leads[key] = "Could not save";
+    leads[key] = on ? "Could not turn on the plugin" : "Could not turn off the plugin";
     run(key, "setPlugin", { id: id, on: on, files: files }, function (res) {
       if (res && Array.isArray(res.plugins) && app.state) {
         app.state.plugins = res.plugins;

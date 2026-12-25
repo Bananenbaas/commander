@@ -177,6 +177,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   to where it was. After you add a profile with +, it goes to that profile.
 - Plugins: a plugin that you turn off and right back on no longer loses its
   values and actions.
+- Plugins: when Commander can't read the files of a plugin you turn on, it now says
+  so. Before, it showed a technical message.
+- Plugins: when a plugin that was on is off because Commander needs your permission
+  again, Settings now says so. Before, only the log did.
 - KB7: when Commander quits right after you chose another profile on the
   keyboard, the lighting that stays is now that profile's.
 - KB7: Commander now waits 0.6 seconds after sending the list of programs with
