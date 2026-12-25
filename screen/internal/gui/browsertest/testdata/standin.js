@@ -279,11 +279,12 @@
     });
   }
 
-  function drawn(b, w, h) {
+  function drawn(b, w, h, times) {
     var c = document.createElement("canvas");
-    c.width = w;
-    c.height = h;
+    c.width = w * (times || 1);
+    c.height = h * (times || 1);
     var g = c.getContext("2d");
+    g.scale(times || 1, times || 1);
     g.fillStyle = "#0b0f1c";
     g.fillRect(0, 0, w, h);
     g.strokeStyle = g.fillStyle = b.color || "#e8edf7";
@@ -295,6 +296,43 @@
     g.textAlign = "center";
     g.fillText(String(b.title || "").toUpperCase(), w / 2, h * 0.86);
     return c.toDataURL("image/png");
+  }
+
+  function plugins(a) {
+    if (a && a.icons) {
+      return pluginIcons(a.icons);
+    }
+    return a && a.values ? file("plugins.values") : filled("plugins", { plugins: state.plugins });
+  }
+
+  function pluginIcons(a) {
+    var out = file("plugins.icons");
+    var p = find(state.plugins, "id", a.plugin) || { values: [], actions: [], signals: [] };
+    p.values.concat(p.actions, p.signals).forEach(function (e) {
+      if (e[a.kind] && a.ids.indexOf(e.id) >= 0) {
+        out.icons[e.id] = drawn({}, 64, 64);
+      }
+    });
+    return out;
+  }
+
+  function symbols(a) {
+    var out = file("symbols");
+    (a && a.used || []).forEach(function (path) {
+      var own = find(out.symbols, "id", path.replace(/^media\/symbols\/|(-\d+)?\.png$/g, ""));
+      out.files[path] = own ? own.png : drawn({}, 64, 64);
+      if (own) {
+        out.of[path] = own.id;
+      }
+    });
+    return out;
+  }
+
+  function useSymbol(a) {
+    if (!find(file("symbols").symbols, "id", a.id)) {
+      throw new Error("useSymbol: there is no symbol \"" + a.id + "\"");
+    }
+    return filled("path", { path: "media/symbols/" + a.id + ".png" });
   }
 
   function setPlugin(a) {
@@ -404,7 +442,7 @@
     openLog: nothing,
     openProject: nothing,
     placeButton: placeButton,
-    plugins: function () { return filled("plugins", { plugins: state.plugins }); },
+    plugins: plugins,
     profileInfo: function (a) {
       var p = find(state.profiles, "number", a.profile);
       return filled("profileInfo", { profile: a.profile, name: p.name, usedBy: [p.name], canDuplicate: state.profiles.length < 5 });
@@ -412,7 +450,8 @@
     putProfilesBack: done,
     renameDevice: rename,
     renderButton: function (a) {
-      return { png: a.device === "displaypad" ? drawn(a.button, 102, 102) : drawn(a.button, 142, 148) };
+      var times = a.large ? 4 : 1;
+      return { png: a.device === "displaypad" ? drawn(a.button, 102, 102, times) : drawn(a.button, 142, 148, times) };
     },
     renderLockPicture: function () { return filled("renderLockPicture", { png: drawn({ title: "Lock" }, 800, 240) }); },
     restoreDefaults: done,
@@ -459,7 +498,9 @@
       services[a.device] = a.on ? "running" : "off";
       return filled("switchService", { on: a.on, state: services[a.device] });
     },
+    symbols: symbols,
     update: function () { return file("update"); },
+    useSymbol: useSymbol,
     __pickFile: function () { return file("path"); },
     __pickFolder: function () { return file("path"); },
     __pickFont: function () { return file("path"); },
