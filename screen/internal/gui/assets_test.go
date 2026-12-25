@@ -142,13 +142,49 @@ var pageFiles = []string{
 	"lightparts.js",
 	"mouse.js",
 	"motherboard.js",
+	"buttons/page.css",
+	"buttons/popup.css",
+	"buttons/loupe.css",
+	"buttons/look.css",
+	"buttons/picture.css",
+	"buttons/does.css",
+	"buttons/menu.css",
+	"buttons/words.js",
+	"buttons/draft.js",
+	"buttons/crop.js",
+	"buttons/work.js",
+	"buttons/store.js",
+	"buttons/drawn.js",
+	"buttons/signs.js",
+	"buttons/fields.js",
+	"buttons/sizes.js",
+	"buttons/grid.js",
+	"buttons/cards.js",
+	"buttons/offers.js",
+	"buttons/search.js",
+	"buttons/menu.js",
+	"buttons/value.js",
+	"buttons/shows.js",
+	"buttons/picture.js",
+	"buttons/stage.js",
+	"buttons/icons.js",
+	"buttons/colors.js",
+	"buttons/look.js",
+	"buttons/loupe.js",
+	"buttons/record.js",
+	"buttons/steps.js",
+	"buttons/does.js",
+	"buttons/place.js",
+	"buttons/popup.js",
+	"buttons/page.js",
+	"kb7buttons.js",
 	"BarlowCondensed-SemiBold.ttf",
 	"OFL.txt",
 	"helmet-256.png",
 }
 
 // textPages are the pages written by hand, checked for their content.
-var textPages = []string{"index.html", "app.css", "app.js", "keys.js", "buttons.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mousepic.js", "lightparts.js", "mouse.js", "motherboard.js"}
+var textPages = []string{"index.html", "app.css", "app.js", "keys.js", "buttons.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mousepic.js", "lightparts.js", "mouse.js", "motherboard.js", "buttons/page.css", "buttons/popup.css", "buttons/loupe.css", "buttons/look.css", "buttons/picture.css", "buttons/does.css", "buttons/menu.css", "buttons/words.js", "buttons/draft.js", "buttons/crop.js", "buttons/work.js", "buttons/store.js", "buttons/drawn.js", "buttons/signs.js", "buttons/fields.js", "buttons/sizes.js", "buttons/grid.js", "buttons/cards.js", "buttons/offers.js", "buttons/search.js", "buttons/menu.js", "buttons/value.js", "buttons/shows.js", "buttons/picture.js", "buttons/stage.js", "buttons/icons.js", "buttons/colors.js", "buttons/look.js", "buttons/loupe.js", "buttons/record.js", "buttons/steps.js", "buttons/does.js", "buttons/place.js", "buttons/popup.js", "buttons/page.js", "kb7buttons.js"}
 
 func page(t *testing.T, name string) string {
 	t.Helper()
@@ -178,7 +214,7 @@ func TestPagesLoadNothingExternal(t *testing.T) {
 			// The name of SVG's namespace, which the picture of the mouse and
 			// the power symbol of the service notice and the sidebar's marks draw
 			// in: nothing is loaded from it.
-			if u == "http://www.w3.org/2000/svg" && (name == "mousepic.js" || name == "service.js" || name == "app.js") {
+			if u == "http://www.w3.org/2000/svg" && (name == "buttons/signs.js" || name == "mousepic.js" || name == "service.js" || name == "app.js") {
 				continue
 			}
 			t.Errorf("%s: refers to %q", name, u)
@@ -202,7 +238,7 @@ func TestPagesHaveCSP(t *testing.T) {
 	if regexp.MustCompile(`\son[a-z]+=`).MatchString(html) {
 		t.Errorf("index.html has an inline event handler")
 	}
-	for _, want := range []string{`<link rel="stylesheet" href="app.css">`, `<script src="keys.js" defer>`, `<script src="buttons.js" defer>`, `<script src="service.js" defer>`, `<script src="displaypad.js" defer>`, `<script src="lightadv.js" defer>`, `<script src="lighting.js" defer>`, `<script src="games.js" defer>`, `<script src="profile.js" defer>`, `<script src="screen.js" defer>`, `<script src="defaults.js" defer>`, `<script src="mousepic.js" defer>`, `<script src="lightparts.js" defer>`, `<script src="mouse.js" defer>`, `<script src="motherboard.js" defer>`, `<script src="app.js" defer>`} {
+	for _, want := range []string{`<link rel="stylesheet" href="app.css">`, `<script src="keys.js" defer>`, `<script src="buttons.js" defer>`, `<script src="service.js" defer>`, `<script src="displaypad.js" defer>`, `<script src="lightadv.js" defer>`, `<script src="lighting.js" defer>`, `<script src="games.js" defer>`, `<script src="profile.js" defer>`, `<script src="screen.js" defer>`, `<script src="defaults.js" defer>`, `<script src="mousepic.js" defer>`, `<script src="lightparts.js" defer>`, `<script src="mouse.js" defer>`, `<script src="motherboard.js" defer>`, `<script src="app.js" defer>`, `<link rel="stylesheet" href="buttons/page.css">`, `<link rel="stylesheet" href="buttons/popup.css">`, `<link rel="stylesheet" href="buttons/loupe.css">`, `<link rel="stylesheet" href="buttons/look.css">`, `<link rel="stylesheet" href="buttons/picture.css">`, `<link rel="stylesheet" href="buttons/does.css">`, `<link rel="stylesheet" href="buttons/menu.css">`, `<script src="buttons/words.js" defer>`, `<script src="buttons/draft.js" defer>`, `<script src="buttons/crop.js" defer>`, `<script src="buttons/work.js" defer>`, `<script src="buttons/store.js" defer>`, `<script src="buttons/drawn.js" defer>`, `<script src="buttons/signs.js" defer>`, `<script src="buttons/fields.js" defer>`, `<script src="buttons/sizes.js" defer>`, `<script src="buttons/grid.js" defer>`, `<script src="buttons/cards.js" defer>`, `<script src="buttons/offers.js" defer>`, `<script src="buttons/search.js" defer>`, `<script src="buttons/menu.js" defer>`, `<script src="buttons/value.js" defer>`, `<script src="buttons/shows.js" defer>`, `<script src="buttons/picture.js" defer>`, `<script src="buttons/stage.js" defer>`, `<script src="buttons/icons.js" defer>`, `<script src="buttons/colors.js" defer>`, `<script src="buttons/look.js" defer>`, `<script src="buttons/loupe.js" defer>`, `<script src="buttons/record.js" defer>`, `<script src="buttons/steps.js" defer>`, `<script src="buttons/does.js" defer>`, `<script src="buttons/place.js" defer>`, `<script src="buttons/popup.js" defer>`, `<script src="buttons/page.js" defer>`, `<script src="kb7buttons.js" defer>`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("index.html lacks %s", want)
 		}

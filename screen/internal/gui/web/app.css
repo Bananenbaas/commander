@@ -68,6 +68,15 @@
   --step-hover-on: 8%;
   --step-press-on: 14%;
   --dim: 0.45;
+  --button-back: #000000;
+  --paint-blue: #00aaff;
+  --paint-orange: #ff9a3d;
+  --paint-green: #3ddc84;
+  --paint-red: #ff4d6d;
+  --paint-purple: #b388ff;
+  --paint-yellow: #ffd23f;
+  --paint-white: #e8edf7;
+  --paint-dark: #10172a;
   color-scheme: dark;
 }
 

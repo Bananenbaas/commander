@@ -200,7 +200,7 @@ document.addEventListener("click", function (e) {
   }
 });`)}))
 	both.run(t, func(t *testing.T) {
-		p := open(t, screen{})
+		p := open(t, screen{oldButtons: true})
 		p.click(".bplace:not(.empty)")
 		p.forward(time.Second)
 	})

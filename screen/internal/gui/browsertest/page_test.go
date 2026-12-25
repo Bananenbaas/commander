@@ -24,6 +24,7 @@ type screen struct {
 	setup         object
 	state         string
 	named         bool
+	oldButtons    bool
 	plans         map[string]object
 }
 
@@ -129,6 +130,7 @@ func standIn(t testing.TB, s screen) string {
 		"window.testStates = " + text(t, states(t, s.named)) + ";",
 		"window.testPlans = " + text(t, plans) + ";",
 		"window.testState = " + text(t, state) + ";",
+		"window.CommanderOldButtons = " + text(t, s.oldButtons) + ";",
 		read(t, filepath.Join("testdata", "clock.js")),
 		read(t, filepath.Join("testdata", "standin.js")),
 		read(t, filepath.Join("testdata", "seen.js")),

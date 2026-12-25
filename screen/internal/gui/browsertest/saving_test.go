@@ -58,7 +58,7 @@ func (p *page) editTwoTabs() {
 }
 
 func TestSecondOfTwoTabsFails(t *testing.T) {
-	p := open(t, screen{})
+	p := open(t, screen{oldButtons: true})
 	p.editTwoTabs()
 	p.click(keyed("tab:mixer"))
 	p.forward(time.Second)
@@ -80,7 +80,7 @@ func TestSecondOfTwoTabsFails(t *testing.T) {
 }
 
 func TestFirstOfTwoTabsFails(t *testing.T) {
-	p := open(t, screen{})
+	p := open(t, screen{oldButtons: true})
 	p.editTwoTabs()
 	p.next("saveDeviceProfile", object{"error": "saveDeviceProfile: something broke"})
 	p.fromNow()
