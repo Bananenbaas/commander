@@ -293,14 +293,24 @@ func (l *loop) rest() error {
 }
 
 func (l *loop) settle() error {
+	var until time.Time
 	for {
-		left := l.mix.settled.Sub(l.now())
-		if left <= 0 {
-			return nil
+		wait := min(l.mix.settled.Sub(l.now()), readTimeout)
+		if wait <= 0 {
+			if until.IsZero() {
+				until = l.now().Add(confirmRead)
+			}
+			if !l.now().Before(until) {
+				return nil
+			}
+			wait = restRead
 		}
-		ev, err := l.kb.NextEvent(min(left, readTimeout))
+		ev, err := l.kb.NextEvent(wait)
 		if err != nil && !errors.Is(err, device.ErrTimeout) {
 			return fmt.Errorf("waiting before the last lighting set: %w", err)
+		}
+		if !until.IsZero() && err != nil && !errors.Is(err, keyboard.ErrSkipped) {
+			return nil
 		}
 		if p, ok := ev.(proto.ProfileChanged); ok {
 			l.active = p.Profile

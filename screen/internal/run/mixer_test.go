@@ -631,6 +631,7 @@ func (h *harness) wantOneRest(from time.Duration, want proto.LightPayload) {
 func TestLastLightingIsOfTheActiveProfile(t *testing.T) {
 	on := func(p byte) item { return event(proto.ProfileChanged{Profile: p}) }
 	const ms = time.Millisecond
+	const atOnce = -ms
 	for _, c := range []struct {
 		name string
 		list bool
@@ -646,6 +647,8 @@ func TestLastLightingIsOfTheActiveProfile(t *testing.T) {
 			[]item{on(2), on(4)}, storedGreen()},
 		{"stopping", true, 100 * ms,
 			[]item{idleFor(300 * ms), on(4)}, storedGreen()},
+		{"stopping with switches waiting to be read", false, atOnce,
+			[]item{on(2), touch(3, true), on(4)}, storedGreen()},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			test(t, func(h *harness) {
@@ -661,6 +664,9 @@ func TestLastLightingIsOfTheActiveProfile(t *testing.T) {
 						time.AfterFunc(c.stop, h.cancel)
 					}
 					h.push(c.then...)
+					if c.stop == atOnce {
+						h.cancel()
+					}
 				}
 				h.onPoll[5] = h.cancel
 				h.run(cfg)
@@ -668,6 +674,25 @@ func TestLastLightingIsOfTheActiveProfile(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestAStopDoesNotWaitForEventsWithoutEnd(t *testing.T) {
+	test(t, func(h *harness) {
+		cfg := litConfig(t)
+		h.lit(cfg)
+		var stopped time.Duration
+		h.onPoll[3] = func() {
+			for range 5000 {
+				h.push(idleFor(500*time.Microsecond), touch(3, true))
+			}
+			stopped = time.Since(h.start)
+			h.cancel()
+		}
+		h.run(cfg)
+		if set := h.setAfter(stopped); set > stopped+confirmRead+frameGap {
+			t.Errorf("the last lighting set %v after the stop, want at most %v", set-stopped, confirmRead)
+		}
+	})
 }
 
 func TestButtonsWorkWhileTheLastLightingWaits(t *testing.T) {

@@ -1765,7 +1765,7 @@ func TestRestFallsBackWhenTheReadFails(t *testing.T) {
 				"poll", "frames",
 				"poll", "lights 0", "frame (gear off)", "close",
 				"poll")
-			if got := *h.frameAt(4 * time.Second); got != storedBlue() {
+			if got := *h.frameAt(4*time.Second + restRead); got != storedBlue() {
 				h.t.Error("the frame sent before closing for Swarm II is not the stored table")
 			}
 		})
@@ -1789,10 +1789,10 @@ func TestSwarmWhileStreaming(t *testing.T) {
 			"poll", "open", "notify", "fresh 0", "lights 0", "read 0", "read 2", "read 3",
 			"poll", "frames",
 			"poll", "frame (gear off)", "close")
-		if n := h.framesBetween(4*time.Second+time.Nanosecond, h.notified(1)+quietGap); n != 0 {
+		if n := h.framesBetween(4*time.Second+restRead+time.Nanosecond, h.notified(1)+quietGap); n != 0 {
 			h.t.Errorf("%d frames while paused or quiet", n)
 		}
-		if got := *h.frameAt(4 * time.Second); got != storedBlue() {
+		if got := *h.frameAt(4*time.Second + restRead); got != storedBlue() {
 			h.t.Error("the frame sent before closing for Swarm II is not the stored table")
 		}
 	})
