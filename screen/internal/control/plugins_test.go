@@ -3,9 +3,15 @@
 package control
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"image"
+	"image/png"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"sync"
@@ -32,6 +38,23 @@ func (f *fakePlugins) List() []plugin.Info {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return []plugin.Info{f.info}
+}
+
+func (f *fakePlugins) Values() map[string]map[string]plugin.Live {
+	n := 74.0
+	return map[string]map[string]plugin.Live{"sc": {"shields": {Text: "74 %", Scale: plugin.Scale{Number: &n, Unit: "%"}}}}
+}
+
+func (f *fakePlugins) Icon(id, icon, kind string) (plugin.Icon, error) {
+	if id != "sc" || icon != "gear" || kind != plugin.IconSymbol {
+		return plugin.Icon{}, plugin.ErrNoIcon
+	}
+	img := image.NewNRGBA(image.Rect(0, 0, 304, 304))
+	var b bytes.Buffer
+	if err := png.Encode(&b, img); err != nil {
+		return plugin.Icon{}, err
+	}
+	return plugin.Icon{Data: b.Bytes(), Image: img}, nil
 }
 
 func (f *fakePlugins) Refresh() {
@@ -104,6 +127,58 @@ func TestPluginCalls(t *testing.T) {
 	}
 	if _, err := bare.Handle(context.Background(), "setPlugin", json.RawMessage(`{"id":"sc","on":true}`)); err == nil {
 		t.Error("setPlugin without plugins")
+	}
+}
+
+func TestWhatTheMenuOfPluginsNeeds(t *testing.T) {
+	s, p := pluginService(t)
+	m := call(t, s, "plugins", `{"refresh":false}`)
+	if p.refreshes != 0 || len(m["plugins"].([]any)) != 1 {
+		t.Errorf("%d refreshes, plugins %v", p.refreshes, m["plugins"])
+	}
+	if want := (map[string]any{"sc": map[string]any{"shields": map[string]any{"text": "74 %", "number": 74.0, "unit": "%"}}}); !reflect.DeepEqual(m["values"], want) {
+		t.Errorf("values %v, want %v", m["values"], want)
+	}
+	if want := (map[string]any{"startMs": 1500.0, "leastMs": 1000.0, "mostMs": 5000.0}); !reflect.DeepEqual(m["hold"], want) {
+		t.Errorf("hold %v, want %v", m["hold"], want)
+	}
+	m = call(t, s, "plugins", `{"icons":{"plugin":"sc","kind":"symbol","ids":["gear","eject","../gear"]}}`)
+	icons := m["icons"].(map[string]any)
+	if len(m) != 1 || len(icons) != 1 || p.refreshes != 0 {
+		t.Fatalf("icons: %.200v", m)
+	}
+	data, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(icons["gear"].(string), "data:image/png;base64,"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if img, err := png.Decode(bytes.NewReader(data)); err != nil || img.Bounds().Dx() != iconSide || img.Bounds().Dy() != iconSide {
+		t.Errorf("the icon for the menu: %v", err)
+	}
+	ids := `"gear"` + strings.Repeat(`,"gear"`, maxIcons)
+	if _, err := s.Handle(context.Background(), "plugins", json.RawMessage(`{"icons":{"plugin":"sc","kind":"symbol","ids":[`+ids+`]}}`)); err == nil {
+		t.Errorf("more than %d icons at once", maxIcons)
+	}
+}
+
+func TestAnIconOfAPluginOnAButton(t *testing.T) {
+	s, p := pluginService(t)
+	m := call(t, s, "importPicture", `{"plugin":"sc","id":"gear","kind":"symbol"}`)
+	if m["path"] != "media/symbols/sc-gear.png" {
+		t.Fatalf("path %v", m["path"])
+	}
+	data, err := os.ReadFile(filepath.Join(s.d.Dir, "media", "symbols", "sc-gear.png"))
+	icon, _ := p.Icon("sc", "gear", plugin.IconSymbol)
+	if err != nil || !bytes.Equal(data, icon.Data) {
+		t.Errorf("the copy: %v", err)
+	}
+	for _, args := range []string{`{"plugin":"sc","id":"eject","kind":"symbol"}`, `{"plugin":"sc","id":"gear","kind":"lock"}`} {
+		if _, err := s.Handle(context.Background(), "importPicture", json.RawMessage(args)); err == nil || !strings.Contains(err.Error(), "That icon can't be read.") {
+			t.Errorf("%s: %v", args, err)
+		}
+	}
+	bare := newService(t, (&fake{}).deps(writeFolder(t)))
+	if _, err := bare.Handle(context.Background(), "importPicture", json.RawMessage(`{"plugin":"sc","id":"gear","kind":"symbol"}`)); err == nil {
+		t.Error("an icon without plugins")
 	}
 }
 

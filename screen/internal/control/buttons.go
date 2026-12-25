@@ -415,11 +415,20 @@ func (s *Service) renderButton(args json.RawMessage) (any, error) {
 
 func (s *Service) importPicture(args json.RawMessage) (any, error) {
 	var a struct {
-		Path string `json:"path"`
-		Kind string `json:"kind"`
+		Path   string `json:"path"`
+		Kind   string `json:"kind"`
+		Plugin string `json:"plugin"`
+		ID     string `json:"id"`
 	}
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("importPicture: bad arguments: %w", err)
+	}
+	if a.Plugin != "" {
+		rel, err := s.importIcon(a.Plugin, a.ID, a.Kind)
+		if err != nil {
+			return nil, fmt.Errorf("importPicture: %w", err)
+		}
+		return map[string]string{"path": rel}, nil
 	}
 	rel, err := store.ImportPicture(s.d.Dir, a.Path, a.Kind)
 	if err != nil {

@@ -15,14 +15,8 @@ import (
 )
 
 func ImportPicture(dir, path, kind string) (string, error) {
-	var sub string
-	switch kind {
-	case "picture", "lock":
-		sub = paths.Pictures
-	case "symbol":
-		sub = paths.Symbols
-	default:
-		return "", fmt.Errorf("unknown kind %q", kind)
+	if _, err := folderOf(kind); err != nil {
+		return "", err
 	}
 	fi, err := os.Stat(path)
 	if err != nil {
@@ -38,13 +32,31 @@ func ImportPicture(dir, path, kind string) (string, error) {
 	if err != nil {
 		return "", errors.New("That file can't be read.")
 	}
+	return ImportPictureData(dir, path, kind, data)
+}
+
+func folderOf(kind string) (string, error) {
+	switch kind {
+	case "picture", "lock":
+		return paths.Pictures, nil
+	case "symbol":
+		return paths.Symbols, nil
+	}
+	return "", fmt.Errorf("unknown kind %q", kind)
+}
+
+func ImportPictureData(dir, name, kind string, data []byte) (string, error) {
+	sub, err := folderOf(kind)
+	if err != nil {
+		return "", err
+	}
 	if _, err := picture.DecodePNG(data); err != nil {
 		if errors.Is(err, picture.ErrTooLarge) {
 			return "", err
 		}
 		return "", errors.New("That file is not a PNG picture.")
 	}
-	return copyIn(dir, sub, path, ".png", data)
+	return copyIn(dir, sub, name, ".png", data)
 }
 
 func ImportFont(dir, path string) (string, error) {
