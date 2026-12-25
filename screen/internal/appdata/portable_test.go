@@ -121,7 +121,7 @@ func TestTakeOverPortable(t *testing.T) {
 	roaming, _ := setDirs(t)
 	config := filepath.Join(t.TempDir(), "config")
 	home := filepath.Join(config, "commander")
-	if took, err := TakeOverPortable(home, config); took || err != nil {
+	if took, err := takeOverPortable(home, config); took || err != nil {
 		t.Fatalf("without portable settings: %v, %v", took, err)
 	}
 	if entries, _ := os.ReadDir(roaming); len(entries) != 0 {
@@ -142,12 +142,12 @@ func TestTakeOverPortable(t *testing.T) {
 	if err := SaveSideWidth(300); err != nil {
 		t.Fatal(err)
 	}
-	if took, err := TakeOverPortable(home, config); took || err != nil {
+	if took, err := takeOverPortable(home, config); took || err != nil {
 		t.Fatalf("while portable: %v, %v", took, err)
 	}
 	SetPortable("")
 
-	if took, err := TakeOverPortable(home, config); !took || err != nil {
+	if took, err := takeOverPortable(home, config); !took || err != nil {
 		t.Fatalf("TakeOverPortable = %v, %v", took, err)
 	}
 	if got, err := LoadTheme(); err != nil || got != "dark" {
@@ -163,7 +163,7 @@ func TestTakeOverPortable(t *testing.T) {
 	if err := SaveTheme("light"); err != nil {
 		t.Fatal(err)
 	}
-	if took, err := TakeOverPortable(home, config); took || err != nil {
+	if took, err := takeOverPortable(home, config); took || err != nil {
 		t.Errorf("the second time: %v, %v", took, err)
 	}
 	if got, _ := LoadTheme(); got != "light" {
@@ -196,7 +196,7 @@ func TestTakeOverPortableFailsWithoutLoss(t *testing.T) {
 
 	put(portable, bad)
 	put(own, good)
-	if took, err := TakeOverPortable(home, config); took || err == nil {
+	if took, err := takeOverPortable(home, config); took || err == nil {
 		t.Errorf("unreadable portable settings: %v, %v", took, err)
 	}
 	same(portable, bad)
@@ -204,7 +204,7 @@ func TestTakeOverPortableFailsWithoutLoss(t *testing.T) {
 
 	put(portable, good)
 	put(own, bad)
-	if took, err := TakeOverPortable(home, config); took || err == nil {
+	if took, err := takeOverPortable(home, config); took || err == nil {
 		t.Errorf("unreadable settings: %v, %v", took, err)
 	}
 	same(portable, good)
@@ -213,7 +213,7 @@ func TestTakeOverPortableFailsWithoutLoss(t *testing.T) {
 	put(own, good)
 	createTemp = func(string, string) (*os.File, error) { return nil, os.ErrPermission }
 	t.Cleanup(func() { createTemp = os.CreateTemp })
-	if took, err := TakeOverPortable(home, config); took || err == nil {
+	if took, err := takeOverPortable(home, config); took || err == nil {
 		t.Errorf("a failed save: %v, %v", took, err)
 	}
 	same(portable, good)

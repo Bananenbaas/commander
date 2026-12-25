@@ -4,12 +4,15 @@ package main
 
 import (
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
+	"github.com/Bananenbaas/commander/screen/internal/module"
 )
 
 // exeIn makes a folder with an empty commander.exe, and config next to it
@@ -159,6 +162,30 @@ func TestTakeOverSettings(t *testing.T) {
 	}
 	if got, err := appdata.LoadFolder(); err != nil || got != config {
 		t.Errorf("folder %q, %v; want %q", got, err, config)
+	}
+}
+
+func TestTakeOverSettingsChecksDevices(t *testing.T) {
+	useSettings(t)
+	exe := exeIn(t, true)
+	config := portableConfig(exe)
+	file := filepath.Join(portableHome(config), "settings.toml")
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	long := strings.Repeat("x", module.MaxName+1)
+	text := "battery_tray = \"g703\"\n[devices]\noff = [\"evil\", \"motherboard\"]\n" +
+		"names = { evil = \"Evil\", kb7 = \"" + long + "\", g703 = \"a\\nb\", displaypad = \" Pad \" }\n"
+	if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	takeOverSettings(exe, "", t.Logf, config)
+	off, names, err := appdata.LoadDevices()
+	if err != nil || !slices.Equal(off, []string{"motherboard"}) || !maps.Equal(names, map[string]string{"displaypad": "Pad"}) {
+		t.Errorf("devices off %q, names %q, %v", off, names, err)
+	}
+	if got, err := appdata.LoadBatteryTray(); err != nil || got != "g703" {
+		t.Errorf("battery %q, %v; want g703", got, err)
 	}
 }
 

@@ -282,12 +282,9 @@ func (r *Registry) Rename(id ID, name string) error {
 	if !ok {
 		return fmt.Errorf("%w: %q", ErrUnknown, id)
 	}
-	name = strings.TrimSpace(name)
-	if utf8.RuneCountInString(name) > MaxName {
-		return fmt.Errorf("%w: at most %d characters", ErrName, MaxName)
-	}
-	if strings.IndexFunc(name, unicode.IsControl) >= 0 || !utf8.ValidString(name) {
-		return fmt.Errorf("%w: a control character", ErrName)
+	name, err := CheckName(name)
+	if err != nil {
+		return err
 	}
 	if name == m.Info().Name {
 		name = ""
@@ -303,6 +300,17 @@ func (r *Registry) Rename(id ID, name string) error {
 		fn()
 	}
 	return nil
+}
+
+func CheckName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if utf8.RuneCountInString(name) > MaxName {
+		return "", fmt.Errorf("%w: at most %d characters", ErrName, MaxName)
+	}
+	if strings.IndexFunc(name, unicode.IsControl) >= 0 || !utf8.ValidString(name) {
+		return "", fmt.Errorf("%w: a control character", ErrName)
+	}
+	return name, nil
 }
 
 // rename saves the name and says whether the device's name changed by it.

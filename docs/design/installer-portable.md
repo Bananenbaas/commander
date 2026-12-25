@@ -215,12 +215,25 @@ can't be read counts as none, and the log says so.
 Up to v0.3.0-beta.3 an installed Commander with such a `config\` ran as
 portable and saved its settings in `config\commander\settings.toml`. When the
 installed Commander uses that `config\`, `takeOverSettings` (`portable.go`)
-writes those settings over the older ones in `%APPDATA%` once, with the
+takes over the preferences in that file into `%APPDATA%` once, with the
 folder added, and renames the file to `settings.toml.old`. It runs at the
 start and before `--setup` saves the Setup's choices, so those win; after a
 move `--setup` also looks in the old program folder. When
 either file can't be read or the save fails, both stay as they were and the
 log says why.
+
+Other accounts may be able to write to that folder, or the file may come from
+someone else, so only these keys come over, and only with a value Commander
+would save itself: `theme`, `side_width`, `side_status_text`, `battery_tray`,
+`battery_own_icon`, `follow`, and in `[devices]` the names and the devices
+switched off, of devices Commander knows. A device that is off in `%APPDATA%`
+stays off. A key that is missing keeps what `%APPDATA%` has. Everything else
+stays as it is in `%APPDATA%`: the check for updates, the log's folder, detail
+and size, the leftovers of a moved folder and the plugins allowed. The
+settings are marked `plugin_consent_taken_over`, so the old yes in
+`plugins/settings.toml` counts for nothing either, and a plugin allowed only
+in the portable settings asks again when it is switched on. A file over 1 MiB
+is refused, and so is a link in place of the file or of `config\commander`.
 
 **Another folder than before.** Windows has one apps list entry for the
 `AppId`, and the Start menu one shortcut, so the old uninstaller must not run

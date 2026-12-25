@@ -205,45 +205,13 @@ func LoadFollow() (string, error) {
 // game profile, "none" or "kb7", and keeps the other settings. A settings
 // file that cannot be read is an error and is left alone.
 func SaveFollow(device string) error {
-	switch device {
-	case followNone, followKB7:
-	default:
+	if !validFollow(device) {
 		return fmt.Errorf("unknown device to follow %q", device)
 	}
 	return update(func(s *settings) { s.Follow = device })
 }
 
-func TakeOverPortable(home, folder string) (bool, error) {
-	if Portable() != "" {
-		return false, nil
-	}
-	settingsMu.Lock()
-	defer settingsMu.Unlock()
-	path := filepath.Join(home, "settings.toml")
-	raw, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return false, nil
-	}
-	if err != nil {
-		return false, fmt.Errorf("reading %s: %w", path, err)
-	}
-	var s settings
-	if err := toml.Unmarshal(raw, &s); err != nil {
-		return false, fmt.Errorf("reading %s: %w", path, err)
-	}
-	if _, _, err := loadUnlocked(); err != nil {
-		return false, err
-	}
-	taken := path + ".old"
-	if err := os.Rename(path, taken); err != nil {
-		return false, fmt.Errorf("renaming %s: %w", path, err)
-	}
-	s.Folder = folder
-	if err := save(s); err != nil {
-		return false, errors.Join(err, os.Rename(taken, path))
-	}
-	return true, nil
-}
+func validFollow(device string) bool { return device == followNone || device == followKB7 }
 
 // load reads the settings under settingsMu. found is false when there is no
 // file yet; a file that cannot be read or parsed is an error.
@@ -309,12 +277,14 @@ func LoadTheme() (string, error) {
 // "dark", and keeps the other settings. A settings file that cannot be read
 // is an error and is left alone.
 func SaveTheme(theme string) error {
-	switch theme {
-	case "system", "light", "dark":
-	default:
+	if !validTheme(theme) {
 		return fmt.Errorf("unknown theme %q", theme)
 	}
 	return update(func(s *settings) { s.Theme = theme })
+}
+
+func validTheme(theme string) bool {
+	return theme == "system" || theme == "light" || theme == "dark"
 }
 
 // The width of the window's sidebar, in CSS pixels. DefaultSideWidth is the

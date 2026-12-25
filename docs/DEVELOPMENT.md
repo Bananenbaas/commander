@@ -472,8 +472,14 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   the two share the apps list entry and the shortcut
   (`docs/design/installer-portable.md`, "Program folder"). An installed
   Commander up to v0.3.0-beta.3 with such a `config\` ran as portable;
-  `takeOverSettings` moves its settings to `%APPDATA%` once, and must run
-  before `--setup` writes there, or it would undo the Setup's choices.
+  `takeOverSettings` takes over its preferences into `%APPDATA%` once, and must
+  run before `--setup` writes there, or it would undo the Setup's choices.
+  That file can stand in a folder other accounts can write to, so it never
+  decides anything about security: `portablePreferences`
+  (`appdata/takeover.go`) lists the keys that come over, each checked, and a
+  new setting stays out unless it is added there. Plugin consents never come
+  over, not even with a seal that opens: DPAPI also opens a seal any account
+  on the PC made for the whole machine.
 - **Screen timeout**: report `0x0d` is written only right after it was read
   (`keyboard.ReadScreen`, which selects the names table first), never
   without that read in between: by `run` at most once per connect, when

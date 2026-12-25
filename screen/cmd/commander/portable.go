@@ -5,9 +5,11 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
+	"github.com/Bananenbaas/commander/screen/internal/module"
 )
 
 // portableFolder is the name of the configuration folder next to a portable
@@ -39,6 +41,10 @@ func portableHome(config string) string {
 	return filepath.Join(config, portableOwn)
 }
 
+func builtIn(id string) bool {
+	return slices.ContainsFunc(modules, func(m module.Module) bool { return string(m.Info().ID) == id })
+}
+
 func takeOverSettings(exe, portable string, logf func(string, ...any), dirs ...string) {
 	config := portableConfig(exe)
 	if config == "" || portable != "" {
@@ -48,11 +54,11 @@ func takeOverSettings(exe, portable string, logf func(string, ...any), dirs ...s
 		if dir == "" || !samePath(dir, config) {
 			continue
 		}
-		took, err := appdata.TakeOverPortable(portableHome(config), config)
+		took, err := appdata.TakeOverPortable(portableHome(config), config, builtIn, module.CheckName)
 		if err != nil {
 			logf("the settings in %s are not taken over: %v", portableHome(config), err)
 		} else if took {
-			logf("the settings in %s are taken over", portableHome(config))
+			logf("the preferences in %s are taken over, without its updates and log settings; a plugin allowed only there asks again when it is switched on", portableHome(config))
 		}
 		return
 	}
