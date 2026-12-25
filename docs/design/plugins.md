@@ -78,9 +78,11 @@ most 3 times in 5 minutes; after that it stays stopped with its status.
 
 ### Buttons
 
-The button editor (KB7 and DisplayPad) gets a choice "Shows": the title, as
-today, or a plugin value. For a plugin value: the plugin, the value, and a
-text with `{value}` in it (default `{value}`). Commander draws it with the
+A button can show a text, a plugin value, or a picture; only a device that can
+show values offers the plugin's (the DisplayPad). For a plugin value the file
+keeps the plugin, the value, and a text with `{value}` in it (default
+`{value}`). On the Buttons page a menu with search offers the values, and the
+text is a name and what follows the value. Commander draws it with the
 button's color (or the plugin's color when it gives one), title place, size
 and font. A plugin picture replaces the drawn picture. Without an answer from
 the plugin the button shows its text with `{value}` as `-`.
@@ -110,9 +112,8 @@ its status and its last log line.
 | Question when switching on | Switch on the plugin "<name>"? It is a program that runs on this PC with your rights, started by Commander. Only switch on plugins you trust. |
 | Before the second sentence of that question, when the user allowed other files of the plugin before | The plugin's files changed since you switched it on. |
 | Question buttons | Switch on, Cancel |
-| Editor choice | Shows: Title / Plugin value |
-| Editor fields | Plugin, Value, Text |
-| Editor hint | {value} is replaced by the plugin's value. |
+| What a button shows | Text / Plugin / Picture |
+| Hint at a text the page can't split | {value} is replaced by the plugin's value. |
 | Step | Plugin action |
 | Step fields | Plugin, Action |
 | A plugin that is off, on a button | <plugin> is off. |
@@ -170,9 +171,9 @@ fake plugin program that the tests start).
   not tested enough for live values on its screen: on the KB7 every
   changed value runs such an apply,
   which pauses the lighting and touches and writes to the keyboard, and
-  the KB7's command channel is fragile during play. So the KB7's button
-  editor does not offer "Shows" (the editor's device option
-  `pluginValues`, true for the DisplayPad only); a KB7 layout button with
+  the KB7's command channel is fragile during play. So the KB7's
+  Buttons page doesn't offer "Plugin" (`can: { value: false }` in the
+  description of the device); a KB7 layout button with
   `plugin`, `plugin_value` or `plugin_text` is refused by `layout.Load`
   and `layout.CheckButton` with the field error `plugin` "a KB7 button
   can't show a plugin value"; a button moved or copied to the KB7 leaves

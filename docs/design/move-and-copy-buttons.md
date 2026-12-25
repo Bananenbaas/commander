@@ -14,18 +14,17 @@ again.
 1. **Within a page:** drag a button to another place. On a place that holds
    a button, the two change places.
 2. **To another game profile of the same device:** drag a button onto a game
-   profile's tab above the grid; it moves to the first free place of that
+   profile's chip above the tabs; it moves to the first free place of that
    game profile (on the KB7: the first free place on page 1, then 2, then
    3). With Ctrl held it is copied instead.
-3. **To any device and game profile:** "Copy to..." and "Move to..." in the
-   button editor open a choice of device and game profile; the button goes
-   to the first free place there.
+3. **To any device and game profile:** "Copy to..." and "Move to..." on the
+   Buttons page open a choice of device, game profile, and place.
 4. From the KB7 to the DisplayPad, the KB7's label (drawn by the keyboard
    under the picture) is left out and a note says so; title, picture, title
    placement, font and steps go along. From the DisplayPad to the KB7
    only a plugin's value is left out, as the KB7 shows none.
 5. When the target has no free place, nothing changes and an error says so.
-6. Every change goes through the editor's normal unsaved-changes and Save
+6. Every change goes through the page's normal unsaved-changes and Save
    path; nothing is written before Save. A move between game profiles or
    devices saves both sides together, so a button is never lost or doubled
    by a half-done save.
@@ -34,11 +33,11 @@ again.
 
 | Place | Text |
 |---|---|
-| Buttons in the editor | Copy to..., Move to... |
+| Buttons beside the preview | Copy to..., Move to... |
 | Dialog heading | Copy the button to / Move the button to |
-| Dialog fields | Device, Game profile |
-| Dialog buttons | Copy / Move, Cancel |
-| Hint under the grid | Drag a button to another place, or onto a game profile to move it there. Hold Ctrl to copy. |
+| Dialog fields | Device, Game profile, Page |
+| Dialog button | Cancel |
+| Hint under the cards | Drag a button to another place, or onto a game profile to move it there. Hold Ctrl to copy. |
 | No free place (copy) | Could not copy the button. All places of that game profile are taken. |
 | No free place (move) | Could not move the button. All places of that game profile are taken. |
 | KB7 to DisplayPad | The KB7's label is not shown on the DisplayPad. |
@@ -47,19 +46,16 @@ The texts use three dots in the window as the approved table shows them
 written with an ellipsis character ("Copy to…"); either form, as the other
 menu items of the window use.
 
-## Open for the implementation
-
-The drag handling (mouse and keyboard accessible), the dialog, how the two
-sides are saved together, and the tests.
-
 ## As built
 
-- Within a page the grid's existing drag is kept: a place that holds a
-  button swaps with it. Its tab stop and arrow keys stay as they were; with
-  the keyboard, Copy to... and Move to... cover moving and copying.
-- The tabs above the grid take a dragged button: on the KB7 its profile
+- Within a page a drag onto a place that holds a button swaps the two. With
+  Ctrl held, a drag onto an empty place copies the button there; a taken place
+  doesn't take the copy. The grid is one tab stop, and the arrow keys choose a
+  place; with the keyboard, Copy to... and Move to... cover moving and copying.
+- The game profiles above the tabs take a dragged button: on the KB7 its profile
   chips, on the DisplayPad the game profile chips. Without Ctrl it moves,
-  with Ctrl it is copied; the tab the grid shows takes nothing.
+  with Ctrl it is copied, both to the first free place there; the chip of the
+  game profile that shows takes nothing.
 - Copy to... and Move to... stand above Delete, beside the large preview, and
   open a dialog (`web/buttons/place.js`) with Device, Game profile, Page (only
   for a device with more than one), and the places of that page with their
@@ -79,8 +75,8 @@ sides are saved together, and the tests.
   game profile that shows Desktop's buttons gets its own by receiving one.
 - Commander works the place out (`placeButton`, in `internal/control`): on
   the window's drafts, writing nothing. It leaves out the KB7's label on
-  the way to the DisplayPad (the note shows once, in the editor's line above
-  the grid, until the next change), every status light on the DisplayPad, and a status light
+  the way to the DisplayPad (the note shows once, in the lines under
+  the cards, until the next change), every status light on the DisplayPad, and a status light
   the target KB7 profile does not have. For a status light the note is "The
   DisplayPad doesn't have the status light "Gear", so that step was left
   out." or "That game profile doesn't have the status light "Gear", so that
@@ -116,7 +112,7 @@ sides are saved together, and the tests.
 - The dialog closes by itself when another button stands on the place it was
   opened for.
 - The other game profiles a move or copy changed are unsaved changes of
-  the editor, shown by the window's save bar like any other. Save sends
+  the page, shown by the window's save bar like any other. Save sends
   them all in one call, `saveDeviceProfiles`; the game profile shown is in
   it only when it changed. `store.SaveSides` checks every version and loads
   the folder with every new file before it writes anything, writes them in
@@ -129,6 +125,7 @@ sides are saved together, and the tests.
   between profiles, a copy to the DisplayPad, refusals before writing, the
   first file put back), `internal/control/move_test.go` (move between game
   profiles, copy to the DisplayPad without the label and back with it, a
-  full game profile, states, the save's errors), `internal/gui/move_test.go`
-  (the approved texts and only those in the editor's part, the wiring),
-  `internal/gui/browsertest/buttonplace_test.go` (the dialog with the places).
+  full game profile, states, the save's errors), and in
+  `internal/gui/browsertest` `buttonplace_test.go` (the dialog with the places),
+  `buttonwaits_test.go` (dragging, and what waits for Save), `buttonkept_test.go`
+  and `buttonelsewhere_test.go` (moves while something else goes on).

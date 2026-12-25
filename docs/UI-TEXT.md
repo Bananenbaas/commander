@@ -90,7 +90,7 @@ decision 1.
 |---|---|---|
 | **button** | a screen button of the KB7, a button of the G703 | key (for a screen button), widget, tile |
 | **key** | a key of a keyboard, also as what a mouse button sends | button (for a key) |
-| **step** | one thing a KB7 button does: press keys, wait, start a program, open a website | action |
+| **step** | one thing a button of the KB7 or the DisplayPad does: press keys, wait, start a program, open a website | action (only for what a plugin can do) |
 | **lighting**, **effect**, **layer** | the KB7's lighting, as today | RGB, LED (except in technical notes) |
 | **status light** | a named on/off color on keys that a key or a screen button switches on or off | key state, lighting state, state (for this thing) |
 | **not responding** | a device that is connected but does not reply | did not answer, not answering, no answer |
@@ -483,8 +483,9 @@ Three forms, each with one job. A thing gets one of them, never two.
   is always visible and one or two short sentences: "Commander switches to
   this profile while this program is running."
 - **A "?"** behind a word or a line says what it means, for whoever does
-  not know yet. It shows on hover only, so the page stays quiet: the "?"
-  behind a step's name, behind a row of "What each device does", beside the
+  not know yet. It shows only on hover, so the page stays quiet: the "?"
+  behind a step's name (there it also opens with the keyboard and with a
+  click, and Esc closes it), behind a row of "What each device does", beside the
   checkbox "Use the brightness set on the KB7", and in a vendor service
   notice (there it opens the help page).
 
@@ -525,6 +526,25 @@ After a delete the default profile's page says "Space Trader was deleted." With
 - one file: "Its file was moved to backup/changed/profiles-space-trader-....toml, so
   it can be restored."
 - more than one: "Its files were moved to backup/changed, so they can be restored."
+
+### The Buttons page (2026-12-25)
+
+The Buttons page is the same for every device that has buttons to set up. The
+texts of the page, of its popup, and of the dialog of Copy to... and Move to...
+stand in one file, `web/buttons/words.js`. None of them holds the name of a device:
+a sentence that needs one takes the name the device has now. A line that is true
+for one device only stands with that device's page.
+- The page says what is set and changes nothing by itself: two cards, "What this
+  button shows" and "What this button does", each with **Change**. A line in a
+  card is a label and a value; what isn't there reads "None", and an empty place
+  "Nothing".
+- The popup has the same headings over its steps. **Next** goes on, **Save**
+  saves the button, **Cancel** drops what was changed, and **Back** goes back.
+- A problem with a field stands under that field, any other at the bottom of the
+  popup.
+- The lines under the cards are one sentence each: what a save did, what was
+  left out on the way to another device or game profile, and the hint about
+  dragging.
 
 ### A device page
 

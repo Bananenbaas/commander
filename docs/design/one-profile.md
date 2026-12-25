@@ -457,7 +457,7 @@ profile", also on the default profile's page. The page of New has none.
 - A "Switch game profile" step that names a deleted game profile does what
   it did: the step still switches to that name, no game profile has it, so
   the KB7 stays where it is (the log says so once) and the DisplayPad shows
-  what the running programs choose. The button editor keeps listing the
+  what the running programs choose. The Buttons page keeps listing the
   name. Once the game profile is loaded again, the step works again.
 - Not done here: a deleted game profile's files elsewhere (pictures,
   symbols, fonts) stay where they are, shared as before; a kept game profile

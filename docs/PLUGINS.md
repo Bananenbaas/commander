@@ -444,7 +444,7 @@ The files of `devices\displaypad\profiles\` keep this per button as `plugin`,
 The KB7 shows no plugin values for now. The KB7 takes a picture only
 through the same work as a save of a picture, which stops its lighting
 and touches for a moment and writes to the keyboard, and that is still
-being tested during play. Its button editor does not offer "Shows", a
+being tested during play. Its Buttons page doesn't offer "Plugin", a
 KB7 layout button with `plugin`, `plugin_value` or `plugin_text` is
 refused when the folder is loaded, and a button moved or copied to the
 KB7 leaves its plugin value behind and keeps the name before it as its

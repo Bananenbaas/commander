@@ -81,8 +81,8 @@ loops, the setting's storage, and the tests.
   profile that leaves the KB7 alone ("(don't switch)") the running games
   decide the KB7's profile, as while that game runs. A name that no game
   profile has (renamed or deleted since) is logged once and changes
-  nothing; the button editor keeps it in the list under that name until
-  another is picked. In the editor the step's one field is a list of the
+  nothing; the Buttons page keeps it in the list under that name until
+  another is picked. In the popup the step's one field is a list of the
   game profiles in the sidebar's order, Desktop first, and a new step starts
   on Desktop. `kb7screen run` has no game profiles to share: there the
   step is logged as not available.

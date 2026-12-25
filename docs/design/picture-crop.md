@@ -14,7 +14,7 @@ Status: approved on 2026-12-02, texts included. Built.
 - The point at the center is moved as far as needed for the picture to
   show no empty edge Fit would not show: a side still smaller than its
   space (between Fit and Fill) is centered, a side larger than its space
-  keeps covering it. The editor stores the point as drawn, to three
+  keeps covering it. The page stores the point as drawn, to three
   places.
 - Pictures without the keys, and pictures at zoom 1, are drawn by the same
   code as before (`picture.FitInto`), pinned by hashes of pictures drawn
@@ -25,8 +25,8 @@ Status: approved on 2026-12-02, texts included. Built.
 - The preview is dragged with the pointer or moved with the arrow keys (a
   pixel of the space at a time, ten with Shift). Fit removes the zoom and
   keeps the point; Reset picture removes all three keys. Choosing another
-  picture, a symbol or Commander style removes them too, as the keys are
-  refused without a picture. The lock picture's preview, slider and
+  picture removes them too, and so does a button that shows a text, as the keys
+  are refused without a picture. The lock picture's preview, slider and
   buttons are on the DisplayPad's Screen tab, under its picture.
 - Refused, with the button's field `picture` (or the settings file): a
   zoom below 1 or above 64, a point outside 0 to 1, `x` without `y` or the

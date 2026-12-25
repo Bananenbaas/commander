@@ -7,7 +7,7 @@
 
 ## Titles
 
-- `builtins` is in the order in which the button editor lists the fonts.
+- `builtins` is in the order in which the Buttons page lists the fonts.
 - `drawTitle` takes 0.7 of the ascent for a font without a cap height. That is about the cap height of most fonts.
 - `TestDefaultPicturesUnchanged` and `TestTitlesOnOneLineUnchanged` pin the pixels of buttons with a title on one line. With other pixels, `apply` sends the pictures of all those buttons to the KB7 again.
 - `FitTitle` takes a title in a font that can't be read as one that fits. The error comes when the button is drawn.

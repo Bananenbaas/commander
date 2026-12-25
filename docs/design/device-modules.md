@@ -70,7 +70,7 @@ never talk to a device, and that stays.
 | Game profiles | `layout.Game.KB7`, `run` follows `switch_when_running` | not followed ("(don't switch)") | own following in the loop (`layout.StartOrder`) |
 | Files | layouts, `games/`, `kb7/settings.toml` (`store`) | `g703/defaults/` (`mouse`) | `displaypad/` (`layout/displaypad.go`, `store/displaypad.go`) |
 | Control | most of `control`: state, profiles, lighting, defaults, mixer, screen | `control/mouse.go`: `mouse`, `saveMouse`, `restoreMouseDefaults`, `checkMouse` | `control/displaypad.go`: `deviceProfile`/`saveDeviceProfile` with `device: "displaypad"`, `saveDisplayPad`, `renderLockPicture`, `SetPad`; branches in `buttons.go`, `move.go`, `games.go` |
-| Window | `kb7Page`, notices, progress in `app.js` | `mouse.js` | `displaypad.js`, shares `buttons.js` |
+| Window | `kb7Page`, notices, progress in `app.js` | `mouse.js` | `displaypad.js`; both use the Buttons page in `buttons/` |
 | Tray | tooltip, balloons, "Save to the KB7", "Restore Commander settings" | battery in the tooltip and its own icon (`internal/battery`, built in `c479d83` while this draft was written) | none |
 
 The core names each device in many places: `control.Deps` has `Mouse` and
@@ -183,7 +183,7 @@ is the module ID; `control.Handle` looks in `Calls` before its own
 Optional capabilities, found with a type assertion on the Instance:
 
 ```go
-type Buttons interface { // the shared editor, buttons.js
+type Buttons interface { // the shared Buttons page, web/buttons
 	Places() [][2]int                            // today kb7Places, padPlaces
 	Render(b layout.Button) (image.Image, error) // at the device's size
 	Profile(args json.RawMessage) (any, error)   // deviceProfile

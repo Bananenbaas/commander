@@ -27,8 +27,8 @@ action: Commander has to run for the buttons to show and to work.
   any new one), twelve buttons in two rows of six, as on the pad.
 - A button is made and edited as a KB7 screen button is: title, label,
   color, symbol or picture, and its steps (press keys, wait, start a
-  program, open a website, with Hold while pressed where it applies). The
-  editor of the KB7's Buttons tab is used for it.
+  program, open a website, with While you hold where it applies). The
+  Buttons page of the KB7 is used for it.
 - When the game profile changes (a game starts or ends), Commander sends
   the twelve pictures of that game profile (about 0.2 s).
 - A Screen tab with the brightness, 0 to 100 %, sent when the pad is
@@ -57,7 +57,7 @@ few buttons is no load; it gets its own design.
 
 1. **One button system for both devices** (proposed): the DisplayPad's
    buttons are stored and edited like the KB7's screen buttons, with the
-   same steps and the same pictures, drawn at 102 x 102. The editor, the
+   same steps and the same pictures, drawn at 102 x 102. The Buttons page, the
    steps, the symbols and the tests are shared. Costs: the KB7's button
    code has to learn a device with one page of twelve.
 2. A separate, simpler editor for the DisplayPad. Faster at first, but a
@@ -82,7 +82,7 @@ empty buttons.
 A second loop, apart from the KB7's, owns the pad: it starts it (`11 80 00
 00 01`), sends the pictures of the active game profile one key at a time
 after each answer, reads the key reports and runs a button's steps on press
-(and release, for Hold while pressed) through the same step runner as the
+(and release, for While you hold) through the same step runner as the
 KB7. Base Camp's processes (`Base Camp.exe`, `BaseCamp.UI.exe`,
 `BaseCamp.Service.exe`, `MountainDisplayPadWorker.exe`, `Makalu Monitor.exe`)
 make it let go. On Windows' lock notice the loop sends the panel black,
@@ -115,7 +115,7 @@ at the active one while the DisplayPad is connected, as on the KB7's page. The
 KB7 alone has **+** and the count of its places. A button can be dragged onto a
 game profile in the row, as before.
 
-Everything else (the button editor, its steps and errors, Save, Cancel) uses
+Everything else (the Buttons page, its steps and errors, Save, Cancel) uses
 the texts the KB7's Buttons tab has.
 
 ## Open for the implementation
@@ -131,8 +131,8 @@ the KB7's size).
   `layout.LoadPad` and `store.SavePadButtons` / `SavePadSettings`,
   `internal/session` (Windows' lock notices), `run.Steps` (the KB7's step
   runner, shared), `control` (the calls) and `gui/web/displaypad.js`, which
-  makes the KB7's button editor (`buttons.js`) with one page of twelve
-  places in two rows of six.
+  gives the Buttons page every device shares (`web/buttons/`) one page of
+  twelve places in two rows of six.
 - A key's picture is the KB7's drawing (built-in style or own picture)
   fitted into 102 x 102 on black; the lock picture is fitted into 800 x 240
   on black.
