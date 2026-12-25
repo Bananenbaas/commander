@@ -9,7 +9,7 @@ import (
 )
 
 func init() {
-	comparedTests = append(comparedTests, TestAnotherGameProfileTookThePlace)
+	comparedTests = append(comparedTests, TestAnotherGameProfileTookThePlace, TestAnotherGameProfileTookThePlaceOfAnOpenButton)
 }
 
 func threeInEach(t *testing.T) *page {
