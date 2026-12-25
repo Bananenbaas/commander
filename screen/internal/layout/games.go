@@ -54,7 +54,7 @@ func IsDesktopFile(file string) bool {
 
 const KeptFolder = paths.Deleted
 
-const maxGameOrder = 1 << 30
+const MaxGameOrder = 1 << 30
 
 const desktopGameFile = "desktop.toml"
 
@@ -226,8 +226,8 @@ func loadGame(path, label string, data []byte, isDesktop bool) (*Game, error) {
 		}
 		return nil, fmt.Errorf("%s: unknown key(s): %s", label, strings.Join(keys, ", "))
 	}
-	if raw.Order < 0 || raw.Order > maxGameOrder {
-		return nil, fmt.Errorf("%s: order must be 0 to %d, got %d", label, maxGameOrder, raw.Order)
+	if raw.Order < 0 || raw.Order > MaxGameOrder {
+		return nil, fmt.Errorf("%s: order must be 0 to %d, got %d", label, MaxGameOrder, raw.Order)
 	}
 	g := &Game{Name: raw.Name, File: path, Order: int(raw.Order)}
 	if raw.ShortName != nil && *raw.ShortName != "" {
@@ -254,6 +254,15 @@ func loadGame(path, label string, data []byte, isDesktop bool) (*Game, error) {
 		g.Program = *raw.Program
 	}
 	return g, nil
+}
+
+func (g *Game) IsIn(data []byte, isDefault bool) bool {
+	now, err := loadGame(g.File, g.File, data, IsDesktopFile(g.File))
+	if err != nil {
+		return false
+	}
+	isSame := now.Name == g.Name && now.ShortName == g.ShortName && (isDefault || now.Program == g.Program) && (now.KB7 == nil) == (g.KB7 == nil)
+	return isSame && (g.KB7 == nil || *now.KB7 == *g.KB7)
 }
 
 func StartOrder(prev []string, running map[string]bool, games []Game) []string {

@@ -69,8 +69,12 @@ func TestAnOlderReadCanAnswerLast(t *testing.T) {
 			c.save(t, s)
 			newer := text(t, call(t, s, name, c.args)[c.field])
 			close(goOn)
-			if got := <-older; got != before || newer == before {
-				t.Errorf("before the save %s, the read after it %s, the read from before it that answered last %s", before, newer, got)
+			want := before
+			if name == "gameProfile" {
+				want = newer
+			}
+			if got := <-older; got != want || newer == before {
+				t.Errorf("before the save %s, the read after it %s, the read from before it that answered last %s, want %s", before, newer, got, want)
 			}
 		})
 	}

@@ -57,7 +57,7 @@ func DuplicateGame(dir, id string, noLayout bool) (file string, r Result, err er
 	if data, err = gf.Encode(); err != nil {
 		return "", Result{}, err
 	}
-	writes = append(writes, Write{Rel: next.rel, Data: data})
+	writes = append(writes, Write{Rel: next.rel, Data: data, had: had(nil)})
 
 	all := v.files(writes)
 	cfg, err := layout.LoadWith(v.abs, all)
@@ -113,7 +113,7 @@ func (v *view) deviceCopies(from, to *layout.Game) ([]Write, error) {
 		}
 	}
 	if data != nil {
-		writes = append(writes, Write{Rel: rel, Data: data})
+		writes = append(writes, Write{Rel: rel, Data: data, had: had(nil)})
 	}
 	pad, err := PadFile(v.abs, layout.PadFileOf(from))
 	if err != nil {
@@ -128,7 +128,7 @@ func (v *view) deviceCopies(from, to *layout.Game) ([]Write, error) {
 	if data, err = pad.Encode(); err != nil {
 		return nil, err
 	}
-	return append(writes, Write{Rel: layout.PadProfilesFolder + "/" + layout.PadFileOf(to), Data: data}), nil
+	return append(writes, Write{Rel: layout.PadProfilesFolder + "/" + layout.PadFileOf(to), Data: data, had: had(nil)}), nil
 }
 
 func (v *view) kb7Copy(rel string) ([]byte, error) {
@@ -177,9 +177,6 @@ type nextGame struct {
 func (v *view) nextGame(base string) (nextGame, error) {
 	names := map[string]bool{}
 	slugs := map[string]bool{"desktop": true}
-	stem := func(rel string) string {
-		return strings.ToLower(strings.TrimSuffix(filepath.Base(rel), filepath.Ext(rel)))
-	}
 	order := 0
 	all := append([]layout.Game(nil), v.cfg.Games...)
 	if v.cfg.Desktop != nil {
@@ -187,7 +184,7 @@ func (v *view) nextGame(base string) (nextGame, error) {
 	}
 	for _, g := range all {
 		names[strings.ToLower(g.Name)] = true
-		slugs[stem(g.File)] = true
+		slugs[stemOf(g.File)] = true
 		order = max(order, g.Order)
 	}
 	if err := takenFiles(v.abs, slugs); err != nil {
@@ -195,9 +192,9 @@ func (v *view) nextGame(base string) (nextGame, error) {
 	}
 	for rel, b := range v.files(nil) {
 		if b != nil {
-			slugs[stem(rel)] = true
+			slugs[stemOf(rel)] = true
 		}
 	}
 	name := unique(base, " ", names)
-	return nextGame{name: name, rel: paths.Profiles + "/" + unique(slug(name), "-", slugs) + ".toml", order: int64(order + 1)}, nil
+	return nextGame{name: name, rel: paths.Profiles + "/" + unique(slug(name), "-", slugs) + ".toml", order: int64(min(order+1, layout.MaxGameOrder))}, nil
 }

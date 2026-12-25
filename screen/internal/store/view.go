@@ -192,6 +192,7 @@ type rewrite struct {
 	games    []Write
 	kb7      []Write
 	roots    []string
+	added    []Write
 	whole    bool
 	stage    bool
 	staged   bool
@@ -248,6 +249,11 @@ func (r *rewrite) commit(abs string, res *Result) error {
 				return err
 			}
 			res.Written = true
+		}
+		for _, wr := range r.added {
+			if err := w.put(stagedProfiles+"/"+filepath.Base(wr.Rel), wr.Data); err != nil {
+				return err
+			}
 		}
 		for _, wr := range r.games {
 			if err := commitOne(w, wr, res); err != nil {
@@ -340,7 +346,7 @@ func planRewrite(abs string, disk *layout.Config, o viewOpts) (*rewrite, error) 
 			return nil, err
 		}
 		for _, n := range left {
-			if _, err := os.Stat(filepath.Join(abs, n)); err == nil && n == filepath.Base(n) {
+			if _, err := os.Stat(filepath.Join(abs, n)); err == nil {
 				r.roots = append(r.roots, n)
 			}
 		}
@@ -423,8 +429,13 @@ func (r *rewrite) readStaged(abs string) (bool, error) {
 	if r.roots, err = layout.Leftovers(abs); err != nil {
 		return false, err
 	}
+	staged := len(r.kb7)
+	if err = r.addCopies(abs); err != nil {
+		return false, err
+	}
+	r.added = r.kb7[staged:]
 	if _, err := layout.LoadWith(abs, r.files()); err != nil {
-		r.kb7, r.games, r.roots = nil, nil, nil
+		r.kb7, r.games, r.roots, r.added = nil, nil, nil, nil
 		return false, nil
 	}
 	r.staged = true
@@ -531,7 +542,7 @@ func (r *rewrite) plan(abs string, cfg *layout.Config, bySlot map[byte]*layout.F
 		}
 		name := unique(base, " ", names)
 		slug := unique(slug(name), "-", slugs)
-		order++
+		order = min(order+1, layout.MaxGameOrder)
 		gf := &layout.GameFile{Name: name, Order: int64(order), Devices: map[string]any{"kb7": int64(n)}}
 		if src.Name != nil && *src.Name != "" && name != *src.Name {
 			gf.ShortName = *src.Name
@@ -568,7 +579,18 @@ func readGameFile(abs, path string, pre map[string][]byte) (*layout.GameFile, er
 	return gf, nil
 }
 
+func stemOf(rel string) string {
+	return strings.ToLower(strings.TrimSuffix(filepath.Base(rel), filepath.Ext(rel)))
+}
+
 func takenFiles(abs string, taken map[string]bool) error {
+	data, err := os.ReadFile(filepath.Join(abs, filepath.FromSlash(layout.ProfilesSettingsFile)))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if choice, err := layout.DecodeProfilesFile(data); err == nil && choice.Default != "" {
+		taken[stemOf(choice.Default)] = true
+	}
 	for _, sub := range []string{paths.Profiles, layout.KB7ProfilesFolder, layout.CopiesFolder, layout.PadProfilesFolder} {
 		entries, err := os.ReadDir(filepath.Join(abs, filepath.FromSlash(sub)))
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {

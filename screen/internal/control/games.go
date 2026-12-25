@@ -161,11 +161,25 @@ func (s *Service) gameProfile(args json.RawMessage) (any, error) {
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("gameProfile: bad arguments: %w", err)
 	}
+	for try := 1; ; try++ {
+		out, isOneVersion, err := s.readGameProfile(a.ID)
+		if err != nil {
+			return nil, fmt.Errorf("gameProfile: %w", err)
+		}
+		if isOneVersion || try == gameProfileTries {
+			return out, nil
+		}
+	}
+}
+
+const gameProfileTries = 3
+
+func (s *Service) readGameProfile(id string) (out gameProfileOut, isOneVersion bool, err error) {
 	cfg, err := s.load()
 	if err != nil {
-		return nil, fmt.Errorf("gameProfile: %w", err)
+		return out, false, err
 	}
-	out := gameProfileOut{ID: a.ID, Profiles: []profileName{}, Taken: []profileName{}, Places: []placesOut{}}
+	out = gameProfileOut{ID: id, Profiles: []profileName{}, Taken: []profileName{}, Places: []placesOut{}}
 	if s.kb7Open() {
 		for _, p := range cfg.Profiles {
 			out.Profiles = append(out.Profiles, profileName{int(p.Number), profileNameOf(cfg, p.Number)})
@@ -174,28 +188,28 @@ func (s *Service) gameProfile(args json.RawMessage) (any, error) {
 
 	var g *layout.Game
 	switch {
-	case isDefault(cfg, a.ID):
+	case isDefault(cfg, id):
 		out.ID, out.Desktop = desktopID, true
 		if cfg.Desktop == nil {
 			n := int(cfg.DesktopProfile())
 			out.Name, out.KB7 = "Desktop", &n
 			out.Places = s.places(cfg, &layout.Game{Name: "Desktop"})
-			return out, nil
+			return out, true, nil
 		}
 		g = cfg.Desktop
-	case a.ID == "":
+	case id == "":
 		out.DisplayPad = s.padShows(cfg, nil)
 		out.Taken = s.taken(cfg, nil)
 		out.Places = s.places(cfg, nil)
-		return out, nil
+		return out, true, nil
 	default:
 		for i := range cfg.Games {
-			if gameID(cfg, cfg.Games[i]) == a.ID {
+			if gameID(cfg, cfg.Games[i]) == id {
 				g = &cfg.Games[i]
 			}
 		}
 		if g == nil {
-			return nil, fmt.Errorf("gameProfile: no game profile %q", a.ID)
+			return out, false, fmt.Errorf("no game profile %q", id)
 		}
 	}
 
@@ -209,14 +223,15 @@ func (s *Service) gameProfile(args json.RawMessage) (any, error) {
 		n := int(*g.KB7)
 		out.KB7 = &n
 	}
-	if !strings.HasPrefix(a.ID, layoutPrefix) {
-		data, err := store.GameData(s.d.Dir, relOf(cfg.Dir, g.File), s.kb7Open())
-		if err != nil {
-			return nil, fmt.Errorf("gameProfile: %w", err)
-		}
-		out.Version = store.Version(data)
+	if strings.HasPrefix(id, layoutPrefix) {
+		return out, true, nil
 	}
-	return out, nil
+	data, err := store.GameData(s.d.Dir, relOf(cfg.Dir, g.File), s.kb7Open())
+	if err != nil {
+		return out, false, err
+	}
+	out.Version = store.Version(data)
+	return out, g.IsIn(data, out.Desktop), nil
 }
 
 func (s *Service) saveGameProfile(args json.RawMessage) (any, error) {

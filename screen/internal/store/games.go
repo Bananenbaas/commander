@@ -105,7 +105,7 @@ func SaveGame(dir, id, base string, g GameEdit) (file string, r Result, err erro
 		for _, other := range v.cfg.Games {
 			gf.Order = max(gf.Order, int64(other.Order))
 		}
-		gf.Order++
+		gf.Order = min(gf.Order+1, layout.MaxGameOrder)
 	}
 	putOnKB7(gf.Devices, g.KB7)
 	data, err := gf.Encode()

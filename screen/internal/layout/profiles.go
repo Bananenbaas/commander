@@ -40,7 +40,7 @@ func Leftovers(dir string) ([]string, error) {
 	}
 	var out []string
 	for _, line := range strings.Split(string(data), "\n") {
-		if n := strings.TrimSpace(line); n != "" {
+		if n := strings.TrimSpace(line); n == filepath.Base(n) && IsRootLayout(n) {
 			out = append(out, n)
 		}
 	}

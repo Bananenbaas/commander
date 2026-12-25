@@ -94,6 +94,7 @@ func Serve(ctx context.Context, conn io.ReadWriteCloser, h Handler, events <-cha
 
 	readErr := make(chan error, 1)
 	readDone := make(chan struct{})
+	unsent := make(chan struct{}, 1)
 	go func() {
 		defer panics.Log()
 		defer close(readDone)
@@ -137,8 +138,15 @@ func Serve(ctx context.Context, conn io.ReadWriteCloser, h Handler, events <-cha
 				defer wg.Done()
 				ans := answer(ctx, h, m)
 				<-slots
-				if errors.Is(out.send(ans), ErrLineTooLong) {
-					_ = out.send(Message{ID: m.ID, Error: "bad result: " + ErrLineTooLong.Error()})
+				err := out.send(ans)
+				if errors.Is(err, ErrLineTooLong) {
+					err = out.send(Message{ID: m.ID, Error: "bad result: " + ErrLineTooLong.Error()})
+				}
+				if err != nil {
+					select {
+					case unsent <- struct{}{}:
+					default:
+					}
 				}
 			}()
 		}
@@ -150,6 +158,8 @@ loop:
 		select {
 		case <-ctx.Done():
 			result = ctx.Err()
+			break loop
+		case <-unsent:
 			break loop
 		case err := <-readErr:
 			if !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrClosedPipe) {

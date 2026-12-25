@@ -226,6 +226,31 @@ func TestAnAnswerThatIsTooLongLeavesTheConnection(t *testing.T) {
 	}
 }
 
+type noWrites struct{ net.Conn }
+
+func (noWrites) Write([]byte) (int, error) { return 0, errors.New("no room") }
+
+func TestAnAnswerThatCannotBeSentEndsTheConnection(t *testing.T) {
+	a, b := net.Pipe()
+	ended := make(chan error, 1)
+	go func() { ended <- Serve(context.Background(), noWrites{a}, echoHandler, nil) }()
+	c := NewClient(b)
+	defer c.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if _, err := c.Call(ctx, "double", map[string]int{"n": 1}); !errors.Is(err, ErrClosed) {
+		t.Errorf("the call: %v, want %v", err, ErrClosed)
+	}
+	select {
+	case err := <-ended:
+		if err != nil {
+			t.Errorf("Serve ends with %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("Serve goes on")
+	}
+}
+
 func TestAnEventThatIsTooLongLeavesTheConnection(t *testing.T) {
 	ev := make(chan Message, 2)
 	c, _, _ := start(t, ev)
