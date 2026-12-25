@@ -73,7 +73,5 @@ func TestAnActionThatCannotReachThePluginIsAnError(t *testing.T) {
 	if got := m.Fill(button("{value}")).Title; got != "74" {
 		t.Errorf("a plugin that only sends lost its value: %q", got)
 	}
-	if n := lg.count("no longer reads what Commander sends"); n != 1 {
-		t.Errorf("%d lines about it, want 1:\n%s", n, lg)
-	}
+	waitFor(t, "the line about it", lg, func() bool { return lg.count("no longer reads what Commander sends") == 1 })
 }
