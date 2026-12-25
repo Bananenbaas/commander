@@ -9,6 +9,9 @@
 
 - `Options.OnChange` and `Options.OnValues` are called from the Manager's own goroutines. While they wait, the plugin's messages wait too.
 - `OnValues` is apart from `OnChange` because a changed value doesn't change `List`. Writing out that list for every value took most of the time of a value (0.1 ms with 372 entries). `valuesGap` limits it to 10 calls a second; the DisplayPad draws a key at most 4 times a second.
+- `plug.run` is the run that counts and is nil as soon as it has to stop. `plug.latest` is also set while that run is still stopping, which can take `Grace` and a moment more. Until it is done its goroutine reads `plug.man` without the lock, so only change `man`, or start another run, when `latest` isn't alive.
+- `wait` has one deadline for the end of the error output and of the program together, from the moment the input is closed. A program that quit can leave another one behind that holds the error output open until the deadline. `exitNotice` is there to see then that the plugin itself had ended, so it isn't logged as killed.
+- A plugin that closes its input can go on sending values, so `plug.deaf` stops only its actions.
 - `SetOn` hashes the files without holding `Manager.mu`, because a large plugin takes a moment. After that it checks that the plugin is still the same one.
 
 ## Titles
@@ -18,7 +21,8 @@
 ## Reading messages
 
 - `fields` reads every field on its own. With a struct, one example of the wrong type would lose the whole hello.
-- `readFields` takes a field in other letter case when the exact name is missing, as `encoding/json` does for a struct. Plugins that depended on it keep working. It reads the fields in the order in which they were sent, so a field that comes twice always gives the same result: the exact name wins, and otherwise the first one. For `confirm`, anything but `false` wins, whatever its place or letter case.
+- `readFields` takes a field in other letter case when the exact name is missing, as `encoding/json` does for a struct. Plugins that depended on it keep working. It keeps everything a field was given, with the one that counts first: the last with the exact name, and otherwise the first one. For `confirm`, anything but `false` wins, whatever its place or letter case. Lists that come twice count as one (`entries`), as the second could otherwise name a dangerous action without its `confirm`.
+- Reading takes work in proportion to the length of the line, also when it repeats one key thousands of times. The plugin's goroutine sees a stop only between two lines, so a slow line would hold up switching off and quitting.
 - `skip` logs a problem once per kind of entry and field, so 190 wrong examples give one line and leave room in the 256 lines of a run.
 - `inMenuOrder` sorts the lists here, so every device and page shows a plugin's groups in the same order.
 
@@ -35,6 +39,8 @@
 
 ## Dangerous actions
 
-- `Manager.dangerous` keeps every action that ever had `confirm`, also when a later hello leaves it out. In doubt the button is held. That list has no limit while Commander runs; only the first `maxConfirms` of a plugin are saved for the next start.
+- `Manager.dangerous` keeps every action that ever had `confirm`, also when a later hello leaves it out. In doubt the button is held. Only the first `maxConfirms` of a plugin are saved for the next start. While Commander runs it keeps `maxDangers` of them. Past that nothing is forgotten either: every action of the plugin then counts as dangerous (`dangers.endless`), so a plugin that sends new ids without end costs no more memory and gets no action out at one tap.
+- `dangers.forGood` is `"*"` in the saved list: more than Commander keeps came over from portable settings. It has the effect of `endless`, but also after a restart. The saved list then stays as it is, so the mark can't get lost.
+- `dangersIn` finds the dangerous actions apart from what the hello offers. So a hello that is ignored, two hellos in one message, an entry with two ids and the actions past `maxOffers` offer nothing, but still count as dangerous.
 - `Manager.Action` sends only what the hello of this run lists. Before that hello, an update can have made an action dangerous that nobody knows of yet.
 - `featureConfirm` promises all of it: the hold on every device, the check in the runner and the repair of a hold that fired after the release. Don't name a feature in `helloOut` that only a part of the devices has.

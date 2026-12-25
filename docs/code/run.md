@@ -44,7 +44,18 @@ that could correct a wrong one.
   so names that keep changing would otherwise keep the lighting away.
 - `settle` is the same wait when `run` stops or leaves the keyboard to Swarm
   II. The loop no longer runs then, so it reads the events itself and follows
-  only the profile. Touches are dropped, as the actions have already stopped.
+  only the profile and the brightness. Touches are dropped, as the actions have
+  already stopped. `levels` has the brightness of each profile as it was last
+  read or reported since the connect, so a switch back to a known profile sends
+  nothing extra to the keyboard.
+  It also reads what is waiting when no wait is left: stopping can wait seconds
+  for a button's steps, and a profile chosen in that time would get the colors of
+  the one before it. That ends after `confirmRead`, so a keyboard that keeps
+  sending doesn't hold up the stop.
+- `frame` has no such limit. While Fn is held the keyboard sends hundreds of
+  reports a second, so the last set can wait until it is let go. A set sent
+  before the waiting events are read could be of the wrong profile, and nothing
+  would correct it.
 
 ## Which profile the first connect takes
 

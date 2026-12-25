@@ -21,6 +21,7 @@ Calls to Windows
 - `allowForeground`: Windows lets the window's process come to the front only when the process the user is working with, Commander, allows it first.
 - `windowKids.start`: holds the lock across the start, so a connection from the new process waits in `has` until the process is listed.
 - `servedConn`: leaves `windowConn` as soon as it is closed, while calls of the old window may still run. So a new window can connect at once.
+- `setupLostPreferences`: is 3 because a Go program that panicked ends with 2. The Setup has the same number (`LOST_PREFERENCES`).
 - `failMark` and `serviceBadArgs`: exit codes with the mark can't be mistaken for the 2 of a Go program that panicked, or for the codes Windows gives a process that crashed, which have bit 31 set.
 - `packFields`: `TASKDIALOGCONFIG` and `TASKDIALOG_BUTTON` have no padding, which a Go struct can't express, so they are written field by field.
 - `taskDialogMemory`: holds everything Windows gets an address of, the strings included, in one object on the heap. The dialog runs Go code in its callback, which can move the stack.

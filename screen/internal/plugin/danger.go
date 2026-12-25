@@ -3,6 +3,7 @@
 package plugin
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -14,15 +15,51 @@ const featureConfirm = "confirm"
 
 const maxConfirms = 256
 
+const maxDangers = 10 * maxOffers
+
 var (
 	errNoHello      = errors.New("the plugin has not said yet what it offers")
 	errNotOffered   = errors.New("the plugin does not offer this action")
+	errNotReading   = errors.New("the plugin does not read what Commander sends")
 	errNotConfirmed = errors.New("a dangerous action that was not confirmed")
 )
 
 type ConfirmStore interface {
 	LoadConfirms() (map[string][]string, error)
 	SaveConfirms(plugin string, actions []string) error
+}
+
+type dangers struct {
+	ids     []string
+	known   map[string]bool
+	endless bool
+	forGood bool
+}
+
+func (d *dangers) has(id string) bool { return d != nil && (d.endless || d.known[id]) }
+
+func (d *dangers) add(id string) (added bool) {
+	if d.known[id] || d.forGood {
+		return false
+	}
+	if len(d.ids) == maxDangers {
+		d.endless = true
+		return false
+	}
+	if d.known == nil {
+		d.known = map[string]bool{}
+	}
+	d.ids, d.known[id] = append(d.ids, id), true
+	return true
+}
+
+func (m *Manager) dangersLocked(plugin string) *dangers {
+	d := m.dangerous[plugin]
+	if d == nil {
+		d = &dangers{}
+		m.dangerous[plugin] = d
+	}
+	return d
 }
 
 func (m *Manager) loadConfirms() {
@@ -34,31 +71,109 @@ func (m *Manager) loadConfirms() {
 		m.logf("plugins: which actions are dangerous cannot be read; each plugin says it again in its hello: %v", err)
 		return
 	}
+	var all []string
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	for id, actions := range kept {
-		m.dangerous[id] = slices.Clone(actions)
+		d := m.dangersLocked(id)
+		if slices.Contains(actions, action.EveryID) {
+			d.endless, d.forGood = true, true
+			all = append(all, id)
+		}
+		for _, a := range actions {
+			d.add(a)
+		}
+	}
+	m.mu.Unlock()
+	slices.Sort(all)
+	for _, id := range all {
+		if id == action.EveryID {
+			m.logf("plugins: more plugins with dangerous actions than Commander keeps; every action of every plugin has to be held")
+			return
+		}
+		m.logf("plugins: more dangerous actions than Commander keeps for %s; every action of it has to be held", short(id))
 	}
 }
 
-func (m *Manager) markDangerous(p *plug, actions []Named) {
+func (m *Manager) dangerousLocked(plugin, id string) bool {
+	return m.dangerous[plugin].has(id) || m.dangerous[action.EveryID].has(id)
+}
+
+func dangersIn(hello fields) (ids []string) {
+	list, _ := hello.entries("actions")
+	for _, raw := range list {
+		f, err := readFields(raw)
+		if err != nil || !f.confirms() {
+			continue
+		}
+		for _, raw := range f["id"] {
+			var id string
+			if json.Unmarshal(raw, &id) == nil && action.ValidID(id) {
+				ids = append(ids, id)
+			}
+		}
+	}
+	return ids
+}
+
+func (m *Manager) dangersOfRefused(p *plug, msg []field) {
+	var ids []string
+	for _, f := range msg {
+		if f.name != "hello" {
+			continue
+		}
+		if hello, err := readFields(f.raw); err == nil {
+			ids = append(ids, dangersIn(hello)...)
+		}
+	}
+	if len(ids) > 0 {
+		m.noteDangers(p, ids)
+		m.markOffers(p)
+	}
+}
+
+func (m *Manager) markLocked(p *plug, actions []Named) (changed bool) {
+	for i := range actions {
+		a := &actions[i]
+		if dangerous := m.dangerousLocked(p.man.ID, a.ID); a.Confirm != dangerous {
+			a.Confirm, changed = dangerous, true
+		}
+	}
+	return changed
+}
+
+func (m *Manager) markActions(p *plug, actions []Named) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.markLocked(p, actions)
+}
+
+func (m *Manager) markOffers(p *plug) {
+	m.mu.Lock()
+	changed := p.offers != nil && m.markLocked(p, p.offers.Actions)
+	m.mu.Unlock()
+	if changed {
+		m.changed()
+	}
+}
+
+func (m *Manager) noteDangers(p *plug, ids []string) {
 	id := p.man.ID
 	full := false
 	m.mu.Lock()
-	kept := m.dangerous[id]
-	for i := range actions {
-		if slices.Contains(kept, actions[i].ID) {
-			actions[i].Confirm = true
-		} else if actions[i].Confirm {
-			kept = append(kept, actions[i].ID)
-			full = full || len(kept) > maxConfirms
-			p.owed = p.owed || len(kept) <= maxConfirms
+	d := m.dangersLocked(id)
+	for _, a := range ids {
+		if d.add(a) {
+			full = full || len(d.ids) > maxConfirms
+			p.owed = p.owed || len(d.ids) <= maxConfirms
 		}
 	}
-	m.dangerous[id] = kept
+	endless := d.endless && !d.forGood
 	save := p.owed && m.o.Confirms != nil
-	kept = slices.Clone(kept[:min(len(kept), maxConfirms)])
+	kept := slices.Clone(d.ids[:min(len(d.ids), maxConfirms)])
 	m.mu.Unlock()
+	if endless {
+		m.logOnce(p, "confirms endless", fmt.Sprintf("more than %d dangerous actions since Commander started; every action of it has to be held until Commander starts again", maxDangers))
+	}
 	if full {
 		m.logOnce(p, "confirms", fmt.Sprintf("more than %d dangerous actions; the rest is not remembered after Commander stops", maxConfirms))
 	}
@@ -76,7 +191,7 @@ func (m *Manager) markDangerous(p *plug, actions []Named) {
 
 func (m *Manager) dangerLocked(a action.Plugin) (dangerous bool, notNow error) {
 	p := m.plugins[a.Plugin]
-	dangerous = slices.Contains(m.dangerous[a.Plugin], a.Action)
+	dangerous = m.dangerousLocked(a.Plugin, a.Action)
 	switch {
 	case p == nil:
 		notNow = ErrUnknown
@@ -84,6 +199,8 @@ func (m *Manager) dangerLocked(a action.Plugin) (dangerous bool, notNow error) {
 		notNow = ErrNotOn
 	case !p.greeted:
 		notNow = errNoHello
+	case p.deaf:
+		notNow = errNotReading
 	case !offered(p, a.Action, actionsOf):
 		notNow = errNotOffered
 	}
@@ -114,6 +231,19 @@ func (m *Manager) Action(a action.Plugin, confirmed bool) error {
 	m.mu.Unlock()
 	if full {
 		m.logFull(p)
+		return fmt.Errorf("plugin %s, action %s: %w", a.Plugin, a.Action, errNotReading)
 	}
 	return nil
+}
+
+func (m *Manager) notReading(p *plug, out chan []byte, err error) {
+	m.mu.Lock()
+	now := p.out == out
+	if now {
+		p.deaf = true
+	}
+	m.mu.Unlock()
+	if now {
+		m.logOnce(p, "input", fmt.Sprintf("no longer reads what Commander sends: %v", err))
+	}
 }

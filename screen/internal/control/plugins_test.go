@@ -31,6 +31,7 @@ type fakePlugins struct {
 	refreshes int
 	asks      []string
 	live      map[string]map[string]plugin.Live
+	more      []plugin.Info
 }
 
 func fakeLive() map[string]map[string]plugin.Live {
@@ -46,7 +47,7 @@ func newFakePlugins() *fakePlugins {
 func (f *fakePlugins) List() []plugin.Info {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return []plugin.Info{f.info}
+	return append([]plugin.Info{f.info}, f.more...)
 }
 
 func (f *fakePlugins) Values(id string) map[string]plugin.Live {
@@ -205,6 +206,90 @@ func TestTheValuesOfManyPluginsLeaveTheWindowOpen(t *testing.T) {
 		if asked := strings.Contains(args, "values"); len(got.Values) != want || (got.Values != nil) != asked || (got.Plugins == nil) != asked {
 			t.Errorf("plugins %s: %d values, want %d, and plugins %v", args, len(got.Values), want, got.Plugins)
 		}
+	}
+}
+
+func TestLargePluginsLeaveTheWindowOpen(t *testing.T) {
+	var mu sync.Mutex
+	var logged []string
+	p := newFakePlugins()
+	large := func(n int) []plugin.Named {
+		var out []plugin.Named
+		for i := range n {
+			out = append(out, plugin.Named{ID: fmt.Sprintf("a%03d", i), Name: strings.Repeat("<", 64)})
+		}
+		return out
+	}
+	for i := range 5 {
+		id := fmt.Sprintf("large%d", i)
+		p.more = append(p.more, plugin.Info{ID: id, Name: id, On: true, Status: plugin.StatusRunning,
+			Values: []plugin.Named{}, Actions: large(1000 - i), Signals: []plugin.Named{}})
+	}
+	d := (&fake{}).deps(writeFolder(t))
+	d.Plugins = p
+	d.Logf = func(format string, args ...any) {
+		mu.Lock()
+		defer mu.Unlock()
+		logged = append(logged, fmt.Sprintf(format, args...))
+	}
+	s := newService(t, d)
+	a, b := net.Pipe()
+	ctx, cancel := context.WithCancel(context.Background())
+	go bridge.Serve(ctx, a, s.Handle, s.Events())
+	c := bridge.NewClient(b)
+	t.Cleanup(func() { cancel(); c.Close() })
+
+	check := func(what string, raw json.RawMessage) {
+		t.Helper()
+		var got struct{ Plugins []plugin.Info }
+		if err := json.Unmarshal(raw, &got); err != nil {
+			t.Fatalf("%s: %v", what, err)
+		}
+		if len(got.Plugins) != 6 || len(got.Plugins[0].Values) != 1 {
+			t.Fatalf("%s: %d plugins, the small one with %d values", what, len(got.Plugins), len(got.Plugins[0].Values))
+		}
+		full := 0
+		for i, in := range got.Plugins[1:] {
+			if in.Status != plugin.StatusRunning || in.Actions == nil {
+				t.Errorf("%s: %s is %q with actions %v", what, in.ID, in.Status, in.Actions == nil)
+			}
+			if n := len(in.Actions); n == 1000-i {
+				full++
+			} else if n != 0 {
+				t.Errorf("%s: %s has %d of its actions", what, in.ID, n)
+			}
+		}
+		if full != 1 {
+			t.Errorf("%s: %d large plugins with their actions, want 1", what, full)
+		}
+	}
+	s.SetState(running)
+	select {
+	case ev, ok := <-c.Events():
+		if !ok || ev.Event != "state" {
+			t.Fatalf("event %q, open %v", ev.Event, ok)
+		}
+		check("the event", ev.Data)
+	case <-time.After(10 * time.Second):
+		t.Fatal("no state")
+	}
+	for _, call := range []string{"state", "plugins"} {
+		raw, err := c.Call(ctx, call, nil)
+		if err != nil {
+			t.Fatalf("%s: %v", call, err)
+		}
+		check(call, raw)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	n := 0
+	for _, line := range logged {
+		if strings.Contains(line, "large0, large1, large2, large3") {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("%d lines about it, want 1: %q", n, logged)
 	}
 }
 

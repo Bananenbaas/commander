@@ -159,6 +159,7 @@ type harness struct {
 	lockHeld    func() bool
 	brightReads int
 	bright      int
+	brightOf    map[byte]int
 	brightErr   error
 	stored      map[byte]proto.LightPayload
 	notifyAt    []time.Duration
@@ -514,6 +515,9 @@ func (k *fakeKB) ReadLights(p byte) (*proto.LightPayload, int, error) {
 		return nil, 0, k.h.brightErr
 	}
 	stored := k.h.stored[p]
+	if pct, ok := k.h.brightOf[p]; ok {
+		return &stored, pct, nil
+	}
 	return &stored, k.h.bright, nil
 }
 
@@ -1765,7 +1769,7 @@ func TestRestFallsBackWhenTheReadFails(t *testing.T) {
 				"poll", "frames",
 				"poll", "lights 0", "frame (gear off)", "close",
 				"poll")
-			if got := *h.frameAt(4 * time.Second); got != storedBlue() {
+			if got := *h.frameAt(4*time.Second + restRead); got != storedBlue() {
 				h.t.Error("the frame sent before closing for Swarm II is not the stored table")
 			}
 		})
@@ -1789,10 +1793,10 @@ func TestSwarmWhileStreaming(t *testing.T) {
 			"poll", "open", "notify", "fresh 0", "lights 0", "read 0", "read 2", "read 3",
 			"poll", "frames",
 			"poll", "frame (gear off)", "close")
-		if n := h.framesBetween(4*time.Second+time.Nanosecond, h.notified(1)+quietGap); n != 0 {
+		if n := h.framesBetween(4*time.Second+restRead+time.Nanosecond, h.notified(1)+quietGap); n != 0 {
 			h.t.Errorf("%d frames while paused or quiet", n)
 		}
-		if got := *h.frameAt(4 * time.Second); got != storedBlue() {
+		if got := *h.frameAt(4*time.Second + restRead); got != storedBlue() {
 			h.t.Error("the frame sent before closing for Swarm II is not the stored table")
 		}
 	})

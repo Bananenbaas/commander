@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -164,5 +165,182 @@ func TestOnlySoManyDangerousActionsAreRemembered(t *testing.T) {
 	}
 	if n := lg.count("more than 256 dangerous actions"); n != 1 {
 		t.Errorf("%d lines about it:\n%s", n, lg)
+	}
+}
+
+func TestAListOfActionsThatComesTwiceLosesNoDanger(t *testing.T) {
+	const danger, harmless = `[{"id":"eject","confirm":true,"warning":"You can lose your ship."}]`, `[{"id":"gear"},{"id":"eject","name":"Eject"}]`
+	for name, lists := range map[string]string{
+		"the dangerous one first":     `"actions":` + danger + `,"actions":` + harmless,
+		"the dangerous one last":      `"actions":` + harmless + `,"actions":` + danger,
+		"in other letter case, first": `"Actions":` + danger + `,"actions":` + harmless,
+		"in other letter case, last":  `"actions":` + harmless + `,"ACTIONS":` + danger,
+		"then null":                   `"actions":` + danger + `,"actions":null`,
+		"then no list":                `"actions":` + danger + `,"actions":"none"`,
+		"no list first":               `"actions":7,"Actions":` + danger,
+		"three times":                 `"actions":` + harmless + `,"actions":` + danger + `,"actions":` + harmless,
+	} {
+		m, p, _ := helloPlug(t)
+		handled(t, m, p, `{"hello":{"protocol":1,`+lists+`}}`)
+		wantDanger(t, m, name, "eject", true, nil)
+		if err := m.Action(of("eject"), false); !errors.Is(err, errNotConfirmed) {
+			t.Errorf("%s: one tap: %v, want %v", name, err, errNotConfirmed)
+		}
+	}
+}
+
+func TestAPluginWithoutEndToItsDangerousActionsHasToBeHeld(t *testing.T) {
+	m, p, lg := helloPlug(t)
+	hello := func(run, n int, confirm string) {
+		var list []string
+		for i := range n {
+			list = append(list, fmt.Sprintf(`{"id":"a%d_%d"%s}`, run, i, confirm))
+		}
+		handled(t, m, p, `{"hello":{"protocol":1,"actions":[{"id":"gear"},`+strings.Join(list, ",")+`]}}`)
+	}
+	const each = 500
+	for run := range maxDangers / each {
+		hello(run, each, `,"confirm":true`)
+	}
+	wantDanger(t, m, "at the limit", "gear", false, nil)
+	hello(1000, each, `,"confirm":true`)
+	wantDanger(t, m, "past the limit", "gear", true, nil)
+	hello(1000, each, "")
+	wantDanger(t, m, "one past the limit, without confirm", "a1000_499", true, nil)
+	if err := m.Action(of("a1000_499"), false); !errors.Is(err, errNotConfirmed) {
+		t.Errorf("one tap: %v, want %v", err, errNotConfirmed)
+	}
+	for _, a := range info(m, "lim").Actions {
+		if !a.Confirm {
+			t.Fatalf("the list does not mark %s", a.ID)
+		}
+	}
+	for run := range 100 {
+		hello(2000+run, each, `,"confirm":true`)
+	}
+	if n := len(m.dangerous["lim"].ids); n != maxDangers {
+		t.Errorf("%d ids kept, want %d", n, maxDangers)
+	}
+	if n := lg.count("every action of it has to be held"); n != 1 {
+		t.Errorf("%d lines about it, want 1", n)
+	}
+}
+
+func TestAMessageThatIsRefusedLosesNoDanger(t *testing.T) {
+	const danger, harmless = `{"protocol":1,"actions":[{"id":"gear"},{"id":"eject","confirm":true}]}`, `{"protocol":1,"actions":[{"id":"gear"},{"id":"eject"}]}`
+	for name, message := range map[string]string{
+		"two hellos, the dangerous one first": `{"hello":` + danger + `,"hello":` + harmless + `}`,
+		"two hellos, the dangerous one last":  `{"hello":` + harmless + `,"hello":` + danger + `}`,
+		"a hello beside another message":      `{"hello":` + danger + `,"log":"ready"}`,
+		"a hello that cannot be read":         `{"hello":{"protocol":"1","actions":[{"id":"eject","confirm":true}]}}`,
+	} {
+		m, p, lg := helloPlug(t)
+		handled(t, m, p, `{"hello":`+harmless+`}`)
+		wantDanger(t, m, name+", before it", "eject", false, nil)
+		handled(t, m, p, message)
+		wantDanger(t, m, name, "eject", true, nil)
+		if a := info(m, "lim").Actions; len(a) != 2 || a[0].Confirm || !a[1].Confirm {
+			t.Errorf("%s: the list says %+v", name, a)
+		}
+		handled(t, m, p, `{"hello":`+harmless+`}`)
+		wantDanger(t, m, name+", then a harmless hello", "eject", true, nil)
+		if err := m.Action(of("eject"), false); !errors.Is(err, errNotConfirmed) {
+			t.Errorf("%s: one tap: %v, want %v", name, err, errNotConfirmed)
+		}
+		if n := lg.count("ignored"); n != 1 {
+			t.Errorf("%s: %d lines about it, want 1:\n%s", name, n, lg)
+		}
+	}
+}
+
+func TestTwoHellosInOneMessageOfferNothing(t *testing.T) {
+	m, p, _ := helloPlug(t)
+	handled(t, m, p, `{"hello":{"protocol":1,"actions":[{"id":"eject","confirm":true}]},"hello":{"protocol":1,"actions":[{"id":"eject"}]}}`)
+	wantDanger(t, m, "without another hello", "eject", true, errNoHello)
+}
+
+func TestAMessageWithTheSameKeyTwiceIsIgnored(t *testing.T) {
+	m, p, lg := helloPlug(t)
+	handled(t, m, p, `{"log":"first","log":"second"}`)
+	if n := lg.count("a message is one object with one key; ignored"); n != 1 || len(lg.lines) != 1 {
+		t.Errorf("%d lines about it, want only that one:\n%s", n, lg)
+	}
+}
+
+func TestAnActionWithTwoIDsIsDangerousUnderBoth(t *testing.T) {
+	for _, ids := range []string{`"id":"gear","id":"eject"`, `"id":"eject","id":"gear"`, `"id":"gear","ID":"eject"`, `"id":7,"id":"eject"`} {
+		m, p, _ := helloPlug(t)
+		handled(t, m, p, `{"hello":{"protocol":1,"actions":[{`+ids+`,"confirm":true},{"id":"eject"}]}}`)
+		wantDanger(t, m, ids, "eject", true, nil)
+	}
+}
+
+func TestADangerousActionPastTheFirstThousandKeepsItsFlag(t *testing.T) {
+	m, p, _ := helloPlug(t)
+	list := make([]string, maxOffers)
+	for i := range list {
+		list[i] = fmt.Sprintf(`{"id":"a%d"}`, i)
+	}
+	handled(t, m, p, `{"hello":{"protocol":1,"actions":[`+strings.Join(list, ",")+`,{"id":"eject","confirm":true}]}}`)
+	wantDanger(t, m, "left out", "eject", true, errNotOffered)
+	handled(t, m, p, `{"hello":{"protocol":1,"actions":[{"id":"eject"}]}}`)
+	wantDanger(t, m, "offered later without confirm", "eject", true, nil)
+}
+
+func TestALineFullOfRepeatedKeysTakesLittleWork(t *testing.T) {
+	fill := func(start, part, end string) string {
+		return start + strings.Repeat(part, (MaxLine-len(start)-len(end))/len(part)) + end
+	}
+	for name, line := range map[string]string{
+		"lists of actions": fill(`{"hello":{"protocol":1`, `,"actions":[{}]`, `}}`),
+		"hellos":           fill(`{"log":"x"`, `,"hello":{"actions":[{}]}`, `}`),
+		"ids":              fill(`{"hello":{"protocol":1,"actions":[{"confirm":true`, `,"id":"a"`, `}]}}`),
+		"flags":            fill(`{"hello":{"protocol":1,"actions":[{"id":"a"`, `,"confirm":false`, `}]}}`),
+	} {
+		m, p, _ := helloPlug(t)
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		handled(t, m, p, line)
+		runtime.ReadMemStats(&after)
+		if mb := (after.TotalAlloc - before.TotalAlloc) >> 20; mb > 20 {
+			t.Errorf("%s: %d MB for a line of %d bytes, want at most 20", name, mb, len(line))
+		}
+	}
+}
+
+func TestAPluginWithMoreDangerThanIsKeptHasToBeHeld(t *testing.T) {
+	for name, tt := range map[string]struct {
+		kept  map[string][]string
+		saved map[string][]string
+		log   string
+	}{
+		"this plugin": {
+			map[string][]string{"lim": {"destruct", "*"}}, map[string][]string{"lim": {"destruct", "*"}},
+			"plugins: more dangerous actions than Commander keeps for lim; every action of it has to be held",
+		},
+		"every plugin": {
+			map[string][]string{"*": {"*"}}, map[string][]string{"*": {"*"}, "lim": {"eject"}},
+			"plugins: more plugins with dangerous actions than Commander keeps; every action of every plugin has to be held",
+		},
+	} {
+		kept := &memConfirms{kept: tt.kept}
+		m, p, lg := helloPlug(t)
+		m.o.Confirms = kept
+		m.loadConfirms()
+		handled(t, m, p, helloWithDanger)
+		handled(t, m, p, `{"hello":{"protocol":1,"actions":[{"id":"gear"}]}}`)
+		wantDanger(t, m, name, "gear", true, nil)
+		if err := m.Action(of("gear"), false); !errors.Is(err, errNotConfirmed) {
+			t.Errorf("%s: one tap: %v, want %v", name, err, errNotConfirmed)
+		}
+		if a := info(m, "lim").Actions; !a[0].Confirm {
+			t.Errorf("%s: the list does not mark it: %+v", name, a)
+		}
+		if !reflect.DeepEqual(kept.kept, tt.saved) {
+			t.Errorf("%s: kept %v, want %v", name, kept.kept, tt.saved)
+		}
+		if got := problems(lg); !reflect.DeepEqual(got, []string{tt.log}) {
+			t.Errorf("%s: logged %q, want %q", name, got, tt.log)
+		}
 	}
 }

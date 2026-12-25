@@ -14,6 +14,8 @@ type Plugin struct {
 
 const MaxIDLen = 64
 
+const EveryID = "*"
+
 func ValidID(s string) bool {
 	if s == "" || len(s) > MaxIDLen {
 		return false

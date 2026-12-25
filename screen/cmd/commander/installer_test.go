@@ -68,6 +68,8 @@ func TestInstallerScript(t *testing.T) {
 		"'Commander is now installed in ' + ExpandConstant('{app}') + '.'",
 		"'The old program is still there: ' + PreviousExe + '. When the new one works, you can delete the old one.'",
 		"'Could not save all your choices. Run the Setup again and set the configuration folder, Start with Windows and the update check once more.'",
+		"'Could not keep some of your settings, such as the theme and device names. Set them again in Commander.'",
+		"'The Setup can''t check who can change files in ' + Dir + '. If people with another account on this PC can, they could replace Commander with another program.'",
 		"'Use this folder for Commander?'",
 		"'People with another account on this PC can change files in ' + Dir + '. They could replace Commander with another program.'",
 		"['Use this folder', 'Choose another folder']",
@@ -169,12 +171,49 @@ func TestInstallerTellsWhenTheChoicesAreNotSaved(t *testing.T) {
 		t.Error("the Setup ends without a message when it didn't move Commander")
 	}
 	for _, want := range []string{
-		"Ready := Ready and (Code = 0);",
-		"if (not Ready or OldStays) and not WizardSilent then",
-		"SuppressibleMsgBox(FinishText(Ready, OldStays), Kind, MB_OK, IDOK);",
+		"Kept := not Ready or (Code <> LOST_PREFERENCES);",
+		"Ready := Ready and ((Code = 0) or not Kept);",
+		"if Ready and Kept then\n      RemovePrevious(",
+		"if (not Ready or not Kept or OldStays) and not WizardSilent then",
+		"SuppressibleMsgBox(FinishText(Ready, Kept, OldStays), Kind, MB_OK, IDOK);",
 	} {
 		if !strings.Contains(step, want) {
 			t.Errorf("CurStepChanged lacks %s", want)
+		}
+	}
+}
+
+func scriptPart(t *testing.T, name string) string {
+	t.Helper()
+	iss := installerFile(t, "commander.iss")
+	at := strings.Index(iss, "\nfunction "+name+"(")
+	if at < 0 {
+		t.Fatalf("commander.iss has no function %s", name)
+	}
+	part := iss[at:]
+	return part[:strings.Index(part, "\nend;")]
+}
+
+func TestInstallerLooksAtTheDefaultFolderOfAFirstInstall(t *testing.T) {
+	if other := scriptPart(t, "HasOtherCommander"); strings.Contains(other, "KnownDir") || !strings.Contains(other, "not SameDir(Dir, PreviousDir)") {
+		t.Error("a first install writes over a commander.exe in the default folder")
+	}
+	if problem := scriptPart(t, "ProgramFolderProblem"); !strings.Contains(problem, "(not SameDir(Dir, PreviousDir) and HasOurNames(Dir))") {
+		t.Error("a first install writes over the license files of another program in the default folder")
+	}
+	if accepts := scriptPart(t, "AcceptsOthers"); strings.Contains(accepts, "KnownDir") || !strings.Contains(accepts, "SameDir(Dir, PreviousDir)") {
+		t.Error("a first install doesn't say that others can change the default folder")
+	}
+}
+
+func TestInstallerSaysWhenItCannotReadTheRights(t *testing.T) {
+	if rights := scriptPart(t, "FolderRights"); !strings.Contains(rights, "if Result = '' then\n    RightsUnknown := True;") {
+		t.Error("rights that can't be read count as safe")
+	}
+	others := scriptPart(t, "OthersCanChange")
+	for _, want := range []string{"RightsUnknown := False;", "Result := RightsUnknown"} {
+		if !strings.Contains(others, want) {
+			t.Errorf("OthersCanChange lacks %s", want)
 		}
 	}
 }

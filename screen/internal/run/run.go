@@ -182,6 +182,7 @@ type loop struct {
 	profNames  [5]string
 	namesRead  bool
 	stored     map[byte]*proto.LightPayload
+	levels     map[byte]int
 
 	mix    mixer
 	health health
@@ -638,7 +639,7 @@ func (l *loop) connect(ctx context.Context) {
 	}
 	l.openMsg = ""
 	l.kb = kb
-	l.stored = map[byte]*proto.LightPayload{}
+	l.stored, l.levels = map[byte]*proto.LightPayload{}, map[byte]int{}
 	if !l.release(ctx) {
 		return
 	}
@@ -874,7 +875,7 @@ func (l *loop) read(ctx context.Context, timeout time.Duration) bool {
 		}
 	case proto.Brightness:
 		if l.eng != nil {
-			l.eng.SetBrightness(ev.Percent)
+			l.setBrightness(ev.Percent)
 		}
 	}
 	return true

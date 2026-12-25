@@ -293,19 +293,40 @@ func (l *loop) rest() error {
 }
 
 func (l *loop) settle() error {
+	var until time.Time
 	for {
-		left := l.mix.settled.Sub(l.now())
-		if left <= 0 {
-			return nil
+		wait := min(l.mix.settled.Sub(l.now()), readTimeout)
+		if wait <= 0 {
+			if until.IsZero() {
+				until = l.now().Add(confirmRead)
+			}
+			if !l.now().Before(until) {
+				return nil
+			}
+			wait = restRead
 		}
-		ev, err := l.kb.NextEvent(min(left, readTimeout))
+		ev, err := l.kb.NextEvent(wait)
 		if err != nil && !errors.Is(err, device.ErrTimeout) {
 			return fmt.Errorf("waiting before the last lighting set: %w", err)
 		}
-		if p, ok := ev.(proto.ProfileChanged); ok {
-			l.active = p.Profile
+		if !until.IsZero() && err != nil && !errors.Is(err, keyboard.ErrSkipped) {
+			return nil
+		}
+		switch ev := ev.(type) {
+		case proto.ProfileChanged:
+			l.active = ev.Profile
+			if pct, ok := l.levels[l.active]; ok {
+				l.eng.SetBrightness(pct)
+			}
+		case proto.Brightness:
+			l.setBrightness(ev.Percent)
 		}
 	}
+}
+
+func (l *loop) setBrightness(pct int) {
+	l.eng.SetBrightness(pct)
+	l.levels[l.active] = pct
 }
 
 func (l *loop) sendRest() error {
@@ -340,7 +361,7 @@ func (l *loop) readLights() error {
 		return nil
 	}
 	l.brightMsg = ""
-	l.eng.SetBrightness(level)
+	l.setBrightness(level)
 	l.stored[l.active] = stored
 	return nil
 }

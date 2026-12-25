@@ -6,8 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
+	"github.com/Bananenbaas/commander/screen/internal/bridge"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/picture"
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
@@ -27,7 +30,45 @@ func (s *Service) pluginList() []plugin.Info {
 	if s.d.Plugins == nil {
 		return []plugin.Info{}
 	}
-	return s.d.Plugins.List()
+	list := s.d.Plugins.List()
+	cut := strings.Join(fitPlugins(list, maxPluginLists), ", ")
+	s.mu.Lock()
+	known := cut == s.pluginsCut
+	s.pluginsCut = cut
+	s.mu.Unlock()
+	if cut != "" && !known {
+		s.logf("plugins: the window doesn't show what %s offers, as the lists of all plugins together are larger than %d KiB", cut, maxPluginLists>>10)
+	}
+	return list
+}
+
+const (
+	maxPluginLists = bridge.MaxLine / 2
+	maxStateEvent  = bridge.MaxLine - 1024
+)
+
+func fitPlugins(list []plugin.Info, most int) (cut []string) {
+	sizes, total := make([]int, len(list)), 0
+	measure := func(i int) {
+		total -= sizes[i]
+		data, _ := json.Marshal(list[i])
+		sizes[i] = len(data)
+		total += sizes[i]
+	}
+	for i := range list {
+		measure(i)
+	}
+	for total > most {
+		at := slices.Index(sizes, slices.Max(sizes))
+		in := &list[at]
+		if len(in.Values)+len(in.Actions)+len(in.Signals) == 0 {
+			return cut
+		}
+		in.Values, in.Actions, in.Signals = []plugin.Named{}, []plugin.Named{}, []plugin.Named{}
+		measure(at)
+		cut = append(cut, in.ID)
+	}
+	return cut
 }
 
 func (s *Service) PluginsChanged() {

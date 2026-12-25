@@ -44,6 +44,8 @@ const (
 	Grace       = 2 * time.Second
 )
 
+const exitNotice = 100 * time.Millisecond
+
 const outQueue = 64
 
 const (
@@ -104,7 +106,7 @@ type Manager struct {
 	valuesAt     time.Time
 	valuesWait   *time.Timer
 	inView       map[string]shownOn
-	dangerous    map[string][]string
+	dangerous    map[string]*dangers
 }
 
 type plug struct {
@@ -119,7 +121,9 @@ type plug struct {
 	values     map[string]Value
 	signals    map[string]bool
 	run        *runner
+	latest     *runner
 	out        chan []byte
+	deaf       bool
 	logged     map[string]bool
 	loggedFull bool
 	hellos     int
@@ -182,7 +186,7 @@ func New(o Options) *Manager {
 	if o.Restarts <= 0 {
 		o.Restarts = Restarts
 	}
-	return &Manager{o: o, plugins: map[string]*plug{}, entries: map[string]Entry{}, allowed: map[string]string{}, filesChanged: map[string]bool{}, inView: map[string]shownOn{}, dangerous: map[string][]string{}}
+	return &Manager{o: o, plugins: map[string]*plug{}, entries: map[string]Entry{}, allowed: map[string]string{}, filesChanged: map[string]bool{}, inView: map[string]shownOn{}, dangerous: map[string]*dangers{}}
 }
 
 func (m *Manager) logf(format string, args ...any) { m.o.Logf(format, args...) }
@@ -297,12 +301,12 @@ func (m *Manager) Refresh() {
 			}
 			continue
 		}
-		if !alive(p.run) {
+		if !alive(p.latest) {
 			p.man = man
 		}
 	}
 	for id, p := range m.plugins {
-		if !seen[id] && !alive(p.run) {
+		if !seen[id] && !alive(p.latest) {
 			delete(m.plugins, id)
 		}
 	}
@@ -330,10 +334,9 @@ func (m *Manager) Close() {
 	m.closed = true
 	var runs []*runner
 	for _, p := range m.plugins {
-		if p.run != nil {
-			runs = append(runs, p.run)
-			close(p.run.stop)
-			p.run = nil
+		p.stopLocked()
+		if alive(p.latest) {
+			runs = append(runs, p.latest)
 		}
 	}
 	m.mu.Unlock()
@@ -435,7 +438,7 @@ func (m *Manager) SetOn(id string, on bool, yes string) (*Question, error) {
 			man := readManifest(filepath.Dir(dir), id)
 			m.mu.Lock()
 			renamed := false
-			if m.plugins[id] == p && !alive(p.run) {
+			if m.plugins[id] == p && !alive(p.latest) {
 				renamed = p.man.Name != man.Name
 				p.man = man
 				if allowed != "" && m.allowed[id] == allowed {
@@ -469,12 +472,8 @@ func (m *Manager) SetOn(id string, on bool, yes string) (*Question, error) {
 		return nil, fmt.Errorf("saving %s/%s: %w", Folder, SettingsFile, err)
 	}
 	m.entries = next
-	var wait *runner
-	if p.run != nil {
-		wait = p.run
-		close(p.run.stop)
-		p.run = nil
-	}
+	p.stopLocked()
+	wait := p.latest
 	if !on {
 		p.status = StatusOff
 		m.logf("plugin %s: switched off", id)
@@ -497,9 +496,16 @@ func (m *Manager) SetOn(id string, on bool, yes string) (*Question, error) {
 	return nil, nil
 }
 
+func (p *plug) stopLocked() {
+	if p.run != nil {
+		close(p.run.stop)
+		p.run = nil
+	}
+}
+
 func (m *Manager) startLocked(p *plug) {
 	r := &runner{stop: make(chan struct{}), done: make(chan struct{})}
-	p.run = r
+	p.run, p.latest = r, r
 	p.lastLog = ""
 	go func() { defer panics.Log(); m.supervise(p, r) }()
 }
@@ -659,12 +665,15 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final, cause string) {
 	p.out = out
 	p.logged = map[string]bool{}
 	p.loggedFull, p.hellos, p.icons = false, 0, nil
-	p.greeted = false
+	p.greeted, p.deaf = false, false
 	p.forgetView()
 	m.mu.Unlock()
 	m.setStatus(p, r, StatusRunning)
 
-	go func() { defer panics.Log(); writeLines(stdin, out) }()
+	go func() {
+		defer panics.Log()
+		writeLines(stdin, out, func(err error) { m.notReading(p, out, err) })
+	}()
 	errDone := make(chan struct{})
 	go func() {
 		defer panics.Log()
@@ -720,22 +729,7 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final, cause string) {
 	}
 	if stopped {
 		m.end(p, out)
-		t := time.NewTimer(m.o.Grace)
-		defer t.Stop()
-	wait:
-		for {
-			select {
-			case _, ok := <-lines:
-				if !ok {
-					break wait
-				}
-			case <-t.C:
-				m.logf("plugin %s: did not end within %v; killing it", man.ID, m.o.Grace)
-				cmd.Process.Kill()
-				go func() { defer panics.Log(); drain(lines) }()
-				break wait
-			}
-		}
+		go func() { defer panics.Log(); drain(lines) }()
 		m.wait(man.ID, cmd, errDone, true)
 	}
 	return hello, "", ""
@@ -772,25 +766,25 @@ func (m *Manager) end(p *plug, out chan []byte) {
 		p.out, p.greeted = nil, false
 		p.forgetView()
 	}
-	n := p.logLim.dropped
+	id, n := p.man.ID, p.logLim.dropped
 	p.logLim.dropped = 0
 	m.mu.Unlock()
-	m.logDropped(p.man.ID, n)
+	m.logDropped(id, n)
 	close(out)
 }
 
 func (m *Manager) wait(id string, cmd *exec.Cmd, errDone <-chan struct{}, quiet bool) (err error, killed bool) {
-	t := time.NewTimer(m.o.Grace)
-	defer t.Stop()
+	deadline := time.Now().Add(m.o.Grace)
 	select {
 	case <-errDone:
-	case <-t.C:
+	case <-time.After(m.o.Grace):
 	}
 	exited := make(chan error, 1)
 	go func() { defer panics.Log(); exited <- cmd.Wait() }()
 	select {
 	case err = <-exited:
-	case <-time.After(m.o.Grace):
+	case <-time.After(max(time.Until(deadline), exitNotice)):
+		m.logf("plugin %s: did not end within %v; killing it", id, m.o.Grace)
 		cmd.Process.Kill()
 		killed = true
 		err = <-exited
@@ -805,12 +799,13 @@ func (m *Manager) wait(id string, cmd *exec.Cmd, errDone <-chan struct{}, quiet 
 	return err, killed
 }
 
-func writeLines(w io.WriteCloser, out <-chan []byte) {
+func writeLines(w io.WriteCloser, out <-chan []byte, failed func(error)) {
 	ok := true
 	for b := range out {
 		if ok {
 			if _, err := w.Write(b); err != nil {
 				ok = false
+				failed(err)
 			}
 		}
 	}
@@ -870,6 +865,7 @@ func (m *Manager) errDropped(id string, n int) {
 func (m *Manager) logOnce(p *plug, key, msg string) {
 	key = cleanText(key, maxKey)
 	m.mu.Lock()
+	id := p.man.ID
 	seen := p.logged[key]
 	room := len(p.logged) < logOnceMax
 	if !seen && room {
@@ -883,9 +879,9 @@ func (m *Manager) logOnce(p *plug, key, msg string) {
 	switch {
 	case seen:
 	case room:
-		m.logf("plugin %s: %s", p.man.ID, msg)
+		m.logf("plugin %s: %s", id, msg)
 	case first:
-		m.logf("plugin %s: more kinds of message than it can log once each; the rest are not logged", p.man.ID)
+		m.logf("plugin %s: more kinds of message than it can log once each; the rest are not logged", id)
 	}
 }
 
@@ -903,27 +899,26 @@ func (m *Manager) handle(p *plug, ln []byte) (hello bool, bad string) {
 	if len(ln) == 0 {
 		return false, ""
 	}
-	var msg map[string]json.RawMessage
-	if err := json.Unmarshal(ln, &msg); err != nil {
+	msg, err := readObject(ln)
+	if err != nil || !json.Valid(ln) {
 		return false, badNotJSON
 	}
 	if len(msg) != 1 {
+		m.dangersOfRefused(p, msg)
 		m.logOnce(p, "shape", "a message is one object with one key; ignored")
 		return false, ""
 	}
-	for kind, body := range msg {
-		switch kind {
-		case "hello":
-			return m.hello(p, body)
-		case "value":
-			m.value(p, body)
-		case "signal":
-			m.signal(p, body)
-		case "log":
-			m.log(p, body)
-		default:
-			m.logOnce(p, "kind "+short(kind), fmt.Sprintf("unknown message %q; ignored", short(kind)))
-		}
+	switch kind, body := msg[0].name, msg[0].raw; kind {
+	case "hello":
+		return m.hello(p, body)
+	case "value":
+		m.value(p, body)
+	case "signal":
+		m.signal(p, body)
+	case "log":
+		m.log(p, body)
+	default:
+		m.logOnce(p, "kind "+short(kind), fmt.Sprintf("unknown message %q; ignored", short(kind)))
 	}
 	return false, ""
 }

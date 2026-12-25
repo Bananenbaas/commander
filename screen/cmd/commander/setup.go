@@ -88,6 +88,18 @@ func onOff(s string) (on, ok bool) {
 	return false, false
 }
 
+const setupLostPreferences = 3
+
+func setupCode(choices, preferences error) int {
+	switch {
+	case choices != nil:
+		return 1
+	case preferences != nil:
+		return setupLostPreferences
+	}
+	return 0
+}
+
 type setupDeps struct {
 	exe              string
 	saveFolder       func(dir string) error

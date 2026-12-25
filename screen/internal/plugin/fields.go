@@ -12,61 +12,91 @@ import (
 	"unicode/utf8"
 )
 
-type fields map[string]json.RawMessage
+type field struct {
+	name string
+	raw  json.RawMessage
+}
 
-func readFields(body json.RawMessage) (fields, error) {
-	out := fields{}
+func readObject(body json.RawMessage) ([]field, error) {
 	dec := json.NewDecoder(bytes.NewReader(body))
 	switch start, err := dec.Token(); {
 	case err != nil:
 		return nil, err
 	case start == nil:
-		return out, nil
+		return nil, nil
 	case start != json.Delim('{'):
 		return nil, errNotObject
 	}
+	var out []field
 	for dec.More() {
 		name, err := dec.Token()
 		if err != nil {
 			return nil, err
 		}
-		var v json.RawMessage
-		if err := dec.Decode(&v); err != nil {
+		var f field
+		if err := dec.Decode(&f.raw); err != nil {
 			return nil, err
 		}
-		k, _ := name.(string)
-		key := strings.ToLower(k)
-		old, taken := out[key]
-		if key == "confirm" && taken {
-			if isFalse(old) {
-				out[key] = v
-			}
-			continue
+		f.name, _ = name.(string)
+		out = append(out, f)
+	}
+	return out, nil
+}
+
+type fields map[string][]json.RawMessage
+
+func readFields(body json.RawMessage) (fields, error) {
+	list, err := readObject(body)
+	if err != nil {
+		return nil, err
+	}
+	out := fields{}
+	for _, f := range slices.Backward(list) {
+		if strings.ToLower(f.name) == f.name {
+			out[f.name] = append(out[f.name], f.raw)
 		}
-		if !taken || k == key {
-			out[key] = v
+	}
+	for _, f := range list {
+		if key := strings.ToLower(f.name); key != f.name {
+			out[key] = append(out[key], f.raw)
 		}
 	}
 	return out, nil
 }
 
+func (f fields) entries(key string) (list []json.RawMessage, err error) {
+	for _, raw := range f[key] {
+		var some []json.RawMessage
+		if json.Unmarshal(raw, &some) != nil {
+			err = errNotList
+			continue
+		}
+		list = append(list, some...)
+	}
+	return list, err
+}
+
+func (f fields) confirms() bool {
+	return slices.ContainsFunc(f["confirm"], func(raw json.RawMessage) bool { return !isFalse(raw) })
+}
+
 func isFalse(raw json.RawMessage) bool { return bytes.Equal(bytes.TrimSpace(raw), []byte("false")) }
 
 func (f fields) given(key string) bool {
-	raw, ok := f[key]
-	return ok && !bytes.Equal(bytes.TrimSpace(raw), []byte("null"))
+	return len(f[key]) > 0 && !bytes.Equal(bytes.TrimSpace(f[key][0]), []byte("null"))
 }
 
 func (f fields) into(key string, to any) error {
 	if !f.given(key) {
 		return nil
 	}
-	return json.Unmarshal(f[key], to)
+	return json.Unmarshal(f[key][0], to)
 }
 
 var (
 	errNotObject = errors.New("is not an object")
 	errNotText   = errors.New("is not a text")
+	errNotList   = errors.New("is not a list")
 )
 
 type tooLong int
