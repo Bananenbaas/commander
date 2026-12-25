@@ -669,6 +669,8 @@
       pickError: ""
     };
 
+    var reading = window.CommanderCommon.newest();
+
     // Nodes, made once and kept: a redraw only changes them, so a field
     // being typed in keeps its focus and text.
 
@@ -1226,8 +1228,9 @@
     // have come in while the call ran); otherwise the draft becomes the file.
     function load() {
       var gen = ed.gen;
+      var isNewest = reading();
       return api.call("gameProfile", { id: ed.id }).then(function (res) {
-        if (gen !== ed.gen || !res || typeof res !== "object") {
+        if (gen !== ed.gen || !isNewest() || !res || typeof res !== "object") {
           return;
         }
         var wasDirty = isDirty();
@@ -1248,7 +1251,7 @@
         }
         draw();
       }, function (err) {
-        if (gen !== ed.gen) {
+        if (gen !== ed.gen || !isNewest()) {
           return;
         }
         ed.loadError = api.plainError("Could not read this game profile", err);

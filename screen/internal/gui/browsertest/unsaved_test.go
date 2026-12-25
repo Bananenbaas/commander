@@ -286,6 +286,27 @@ func TestOlderReadAnswersLast(t *testing.T) {
 	})
 }
 
+func TestOlderReadOfAKB7ProfileAnswersLast(t *testing.T) {
+	const duplicate = `document.querySelector(".pacts .btn").getAttribute("aria-disabled") === "true"`
+	p := open(t, screen{})
+	clicking(keyed("tab:profile"))(p)
+	p.next("profileInfo", object{"wait": true})
+	p.become("saved")
+	p.forward(time.Second)
+	p.next("profileInfo", object{"change": object{"canDuplicate": false}})
+	p.become(calm)
+	p.forward(time.Second)
+	var full bool
+	if p.js(duplicate, &full); !full {
+		t.Fatal("Duplicate is offered with every place in use")
+	}
+	p.release("profileInfo", 1)
+	p.forward(time.Second)
+	if p.js(duplicate, &full); !full {
+		t.Error("the older read offers Duplicate again")
+	}
+}
+
 func TestMovedToAProfileThatDoesNotLoad(t *testing.T) {
 	const locked = `deviceProfile: open C:\Example\Commander\devices\kb7\profiles\desktop.toml: The process cannot access the file because it is being used by another process.`
 	each(t, map[string]string{"Save": saveButton, "Discard": saveDiscard}, func(t *testing.T, answer string) {

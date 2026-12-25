@@ -262,6 +262,7 @@
       deleteNote: "",
       gen: 0 // counts shows, so an overtaken answer is ignored
     };
+    var reading = window.CommanderCommon.newest();
 
     function btn(text, cls, onClick) {
       var b = el("button", cls, text);
@@ -379,15 +380,16 @@
     // load fetches the profile.
     function load() {
       var gen = ed.gen;
+      var isNewest = reading();
       return api.call("profileInfo", { profile: ed.profile }).then(function (res) {
-        if (gen !== ed.gen || !res || typeof res !== "object") {
+        if (gen !== ed.gen || !isNewest() || !res || typeof res !== "object") {
           return;
         }
         ed.loadError = "";
         ed.saved = res;
         draw();
       }, function (err) {
-        if (gen !== ed.gen) {
+        if (gen !== ed.gen || !isNewest()) {
           return;
         }
         ed.loadError = api.plainError("Could not read this profile", err);

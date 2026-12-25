@@ -524,6 +524,7 @@
       flash: "" // the line after a move or a copy, until the next change
     };
 
+    var reading = window.CommanderCommon.newest();
     var pngs = {}; // lookKey -> {src} or {error}
     var frames = {}; // own picture -> its frame (validFrame), once drawn
     var drawing = {}; // lookKey -> true while renderButton runs
@@ -3051,8 +3052,9 @@
     function load() {
       var gen = ed.gen;
       var profile = ed.profile;
+      var isNewest = reading();
       return api.call("deviceProfile", { device: dev.id, profile: profile }).then(function (res) {
-        if (gen !== ed.gen || !validAnswer(res)) {
+        if (gen !== ed.gen || !isNewest() || !validAnswer(res)) {
           return;
         }
         var wasDirty = edited();
@@ -3079,7 +3081,7 @@
         }
         draw();
       }, function (err) {
-        if (gen !== ed.gen) {
+        if (gen !== ed.gen || !isNewest()) {
           return;
         }
         ed.loadError = api.plainError("Could not read this profile", err);

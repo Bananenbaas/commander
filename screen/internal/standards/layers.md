@@ -32,7 +32,7 @@ Core and device never use each other. They meet in `cmd/commander`, through
 The scripts of the window, in `gui/web`. A page is one or more scripts; it uses
 no other page. A script in a folder is named with it: `components/card.js`.
 
-- **Script base** (uses nothing): keys.js
+- **Script base** (uses nothing): common.js, keys.js
 - **Components** (uses Script base): buttons.js, lightparts.js, mousepic.js, service.js
 - **Pages** (uses Script base, Components):
   - **KB7**: defaults.js, lightadv.js, lighting.js, profile.js, screen.js
