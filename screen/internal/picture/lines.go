@@ -1,0 +1,264 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package picture
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"strings"
+
+	"golang.org/x/image/font"
+	"golang.org/x/image/font/opentype"
+	"golang.org/x/image/math/fixed"
+)
+
+const (
+	framedMaxW = 106
+	twoTop     = 111
+	tallest    = "\u00c9g"
+)
+
+var nameSizes = map[string][2]int{
+	SizeSmall:  {12, 11},
+	SizeMedium: {16, 12},
+	SizeLarge:  {21, 12},
+}
+
+type titleLine struct {
+	face font.Face
+	text string
+	x, y fixed.Int26_6
+}
+
+type wording struct {
+	font        *opentype.Font
+	name, text  string
+	sizes, over [2]int
+	wide        int
+}
+
+func splitTitle(title string) (name, text string) {
+	if !strings.Contains(title, "\n") {
+		return "", title
+	}
+	var lines []string
+	for line := range strings.SplitSeq(title, "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			lines = append(lines, line)
+		}
+	}
+	switch len(lines) {
+	case 0:
+		return "", ""
+	case 1:
+		return "", lines[0]
+	}
+	return lines[0], strings.Join(lines[1:], " ")
+}
+
+func wordingOf(s Style) (wording, error) {
+	size := s.TitleSize
+	if size == "" {
+		size = SizeMedium
+	}
+	sizes, ok := titleSizes[size]
+	if !ok {
+		return wording{}, fmt.Errorf("picture: unknown title size %q", s.TitleSize)
+	}
+	f, err := LoadFont(s.Font)
+	if err != nil {
+		return wording{}, err
+	}
+	w := wording{font: f, sizes: sizes, over: nameSizes[size], wide: titleMaxW}
+	w.name, w.text = splitTitle(s.Title)
+	if w.name != "" && s.TitleAt.Set {
+		w.wide = framedMaxW
+	}
+	return w, nil
+}
+
+func (w wording) fits(text string, px int) (bool, error) {
+	fc, _, err := w.face(text, px, px)
+	if errors.Is(err, ErrTitleTooLong) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, fc.Close()
+}
+
+func (w wording) face(text string, most, least int) (font.Face, int, error) {
+	for px := most; px >= least; px-- {
+		fc, err := newFace(w.font, px)
+		if err != nil {
+			return nil, 0, ErrBadFont
+		}
+		if font.MeasureString(fc, text) <= fixed.I(w.wide*ss) {
+			return fc, px, nil
+		}
+		fc.Close()
+	}
+	return nil, 0, ErrTitleTooLong
+}
+
+func TitleFits(s Style) (bool, error) {
+	if s.Title == "" {
+		return true, nil
+	}
+	w, err := wordingOf(s)
+	if err != nil {
+		return false, err
+	}
+	name, err := w.fits(w.name, w.over[1])
+	if err != nil {
+		return false, err
+	}
+	text, err := w.fits(w.text, w.sizes[1])
+	return name && text, err
+}
+
+func FitTitle(s Style) (title, size string) {
+	if ok, err := TitleFits(s); ok || err != nil {
+		return s.Title, s.TitleSize
+	}
+	w, err := wordingOf(s)
+	if err != nil {
+		return s.Title, s.TitleSize
+	}
+	if ok, err := w.fits(w.text, w.sizes[1]); err != nil || !ok {
+		s.TitleSize = SizeSmall
+		w.sizes, w.over = titleSizes[SizeSmall], nameSizes[SizeSmall]
+	}
+	text := w.cut(w.text, w.sizes[1])
+	if w.name == "" {
+		return text, s.TitleSize
+	}
+	return w.cut(w.name, w.over[1]) + "\n" + text, s.TitleSize
+}
+
+func (w wording) cut(text string, px int) string {
+	for r := []rune(text); len(r) > 0; r = r[:len(r)-1] {
+		if ok, err := w.fits(string(r), px); ok || err != nil {
+			return string(r)
+		}
+	}
+	return ""
+}
+
+func titleLines(s Style) ([]titleLine, error) {
+	w, err := wordingOf(s)
+	switch {
+	case err != nil:
+		return nil, err
+	case w.text == "":
+		return nil, nil
+	case w.name == "":
+		return w.oneLine(s)
+	}
+	return w.twoLines(s)
+}
+
+func capHeight(face font.Face) fixed.Int26_6 {
+	if capH := face.Metrics().CapHeight; capH > 0 {
+		return capH
+	}
+	return face.Metrics().Ascent * 7 / 10
+}
+
+func (w wording) oneLine(s Style) ([]titleLine, error) {
+	face, _, err := w.face(w.text, w.sizes[0], w.sizes[1])
+	if err != nil {
+		return nil, err
+	}
+	wide := font.MeasureString(face, w.text)
+	centerY := fixed.I((bandTop + bandBot) * ss / 2)
+	x := (fixed.I(W*ss) - wide) / 2
+	if s.TitleAt.Set {
+		x = alongside(s.TitleAt.X, W) - wide/2
+		centerY = alongside(s.TitleAt.Y, H)
+	}
+	y := centerY + capHeight(face)/2
+	if s.TitleAt.Set || (s.TitleSize != "" && s.TitleSize != SizeMedium) || (s.Font != "" && s.Font != DefaultFont) {
+		ink, _ := font.BoundString(face, w.text)
+		x = keepInside(x, ink.Min.X, ink.Max.X, fixed.I(W*ss))
+		y = keepInside(y, ink.Min.Y, ink.Max.Y, fixed.I(H*ss))
+	}
+	return []titleLine{{face, w.text, x, y}}, nil
+}
+
+func alongside(part float64, whole int) fixed.Int26_6 {
+	return fixed.Int26_6(math.Round(clamp01(part) * float64(whole) * ss * 64))
+}
+
+type twoSlots struct {
+	most, over                   int
+	name, gap, text, above, deep fixed.Int26_6
+}
+
+func (t twoSlots) caps() fixed.Int26_6 { return t.name + t.gap + t.text }
+
+func (w wording) slots(most int) (twoSlots, error) {
+	t := twoSlots{most: most, over: max(w.over[0]*most/w.sizes[0], w.over[1])}
+	name, err := newFace(w.font, t.over)
+	if err != nil {
+		return t, ErrBadFont
+	}
+	defer name.Close()
+	text, err := newFace(w.font, t.most)
+	if err != nil {
+		return t, ErrBadFont
+	}
+	defer text.Close()
+	t.name, t.text = capHeight(name), capHeight(text)
+	t.gap = t.name * 2 / 5
+	high, _ := font.BoundString(name, tallest)
+	low, _ := font.BoundString(text, tallest)
+	t.above, t.deep = max(-high.Min.Y-t.name, 0), max(low.Max.Y, 0)
+	return t, nil
+}
+
+func (w wording) twoLines(s Style) ([]titleLine, error) {
+	const outline = 2 * outlineR
+	t, err := w.slots(w.sizes[0])
+	for px := w.sizes[0] - 1; err == nil && !s.TitleAt.Set && px >= w.sizes[1] && t.above+t.caps()+t.deep > fixed.I((H-twoTop-outline)*ss); px-- {
+		t, err = w.slots(px)
+	}
+	if err != nil {
+		return nil, err
+	}
+	text, px, err := w.face(w.text, t.most, w.sizes[1])
+	if err != nil {
+		return nil, err
+	}
+	name, _, err := w.face(w.name, min(t.over, px-1), w.over[1])
+	if err != nil {
+		return nil, err
+	}
+
+	x := fixed.I(W*ss) / 2
+	y := fixed.I((twoTop+H)*ss)/2 + (t.above-t.caps()-t.deep)/2
+	if s.TitleAt.Set {
+		x = alongside(s.TitleAt.X, W)
+		y = alongside(s.TitleAt.Y, H) - t.caps()/2
+	}
+	lines := []titleLine{
+		{name, w.name, 0, (t.name + capHeight(name)) / 2},
+		{text, w.text, 0, t.name + t.gap + (t.text+capHeight(text))/2},
+	}
+	left, right, top, bottom := fixed.Int26_6(0), fixed.Int26_6(0), -t.above, t.caps()+t.deep
+	for i, l := range lines {
+		ink, wide := font.BoundString(l.face, l.text)
+		lines[i].x = -wide / 2
+		left, right = min(left, ink.Min.X-wide/2), max(right, ink.Max.X-wide/2)
+		top, bottom = min(top, ink.Min.Y+l.y), max(bottom, ink.Max.Y+l.y)
+	}
+	x = keepInside(x, left, right, fixed.I(W*ss))
+	y = keepInside(y, top, bottom, fixed.I(H*ss))
+	for i := range lines {
+		lines[i].x += x
+		lines[i].y += y
+	}
+	return lines, nil
+}

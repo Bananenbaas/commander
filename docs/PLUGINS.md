@@ -429,7 +429,9 @@ A session with these parts, `>` from Commander, `<` from the plugin:
 or a Plugin value: the plugin, the value and a text with `{value}` in it (`{value}`
 when the user gives none). Commander draws that text with the button's
 color (or the plugin's), title place, size and font; a text that does not
-fit is drawn small, then cut. Until the plugin has sent the value, `{value}`
+fit is drawn small, then cut. **New:** in a text on two lines the first one is
+a name, drawn smaller above the value; a line that does not fit is cut, and the
+other one stays whole. Until the plugin has sent the value, `{value}`
 is drawn as `-`; while the plugin is off the button says "<plugin> is
 off.". Such a button needs no step: a press only tells the plugin.
 

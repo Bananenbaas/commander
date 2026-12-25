@@ -349,6 +349,29 @@ func TestPreview(t *testing.T) {
 	}
 }
 
+func TestPreviewDrawsANameAboveAValue(t *testing.T) {
+	sizes := map[string]int{}
+	for _, title := range []string{`Speed\n163 m/s`, `Speed`} {
+		dir := t.TempDir()
+		text := "profile = 1\n[[button]]\npage = 1\nposition = 0\ntitle = \"" + title + "\"\naction = [\"F5\"]\n"
+		if err := os.WriteFile(filepath.Join(dir, "game.toml"), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		var out, errOut bytes.Buffer
+		if code := realMain([]string{"preview", dir}, &out, &errOut); code != 0 {
+			t.Fatalf("%s: exit %d: %s", title, code, errOut.String())
+		}
+		data, err := os.ReadFile(filepath.Join(dir, "previews", "1-1-0.png"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		sizes[title] = len(data)
+	}
+	if sizes[`Speed`] == 0 || sizes[`Speed\n163 m/s`] <= sizes[`Speed`] {
+		t.Errorf("the previews have %v bytes", sizes)
+	}
+}
+
 func TestPreviewPages(t *testing.T) {
 	for _, c := range []struct{ extra, want string }{
 		{"[[button]]\npage = 3\nposition = 2\naction = [\"A\"]\n",

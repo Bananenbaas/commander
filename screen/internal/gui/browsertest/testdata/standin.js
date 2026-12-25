@@ -292,9 +292,14 @@
     g.beginPath();
     g.arc(w / 2, h * 0.4, w * 0.2, 0, Math.PI * 2);
     g.stroke();
-    g.font = "600 " + Math.round(w * 0.15) + "px 'Barlow Condensed', sans-serif";
     g.textAlign = "center";
-    g.fillText(String(b.title || "").toUpperCase(), w / 2, h * 0.86);
+    var lines = String(b.title || "").toUpperCase().split("\n");
+    if (lines.length > 1 && lines[0] && lines[1]) {
+      g.font = "600 " + Math.round(w * 0.1) + "px 'Barlow Condensed', sans-serif";
+      g.fillText(lines.shift(), w / 2, h * 0.74);
+    }
+    g.font = "600 " + Math.round(w * 0.15) + "px 'Barlow Condensed', sans-serif";
+    g.fillText(lines.join(""), w / 2, h * 0.86);
     return c.toDataURL("image/png");
   }
 

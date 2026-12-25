@@ -114,3 +114,36 @@ func TestRenderButtonWithABadFont(t *testing.T) {
 		t.Errorf("size %v", img.Bounds())
 	}
 }
+
+func TestANameAndAValueThroughTheWindow(t *testing.T) {
+	const title = "Speed\n163 m/s"
+	s, dir, _ := buttonDeps(t)
+	p := profileCall(t, s)
+	m := call(t, s, "saveDeviceProfile", saveArgs(t, p, p["version"].(string), func(b []any) { b[0].(map[string]any)["title"] = title }))
+	if m["ok"] != true {
+		t.Fatalf("save: %v", m)
+	}
+	if got := profileCall(t, s)["buttons"].([]any)[0].(map[string]any)["title"]; got != title {
+		t.Errorf("the title came back as %q", got)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, deskRel))
+	if err != nil || !strings.Contains(string(data), `title = "Speed\n163 m/s"`) {
+		t.Errorf("%v, the file:\n%s", err, data)
+	}
+	draw := func(device, title string) any {
+		args, _ := json.Marshal(map[string]any{"device": device, "button": map[string]any{"page": 1, "position": 0, "title": title}})
+		return call(t, s, "renderButton", string(args))["png"]
+	}
+	for _, device := range []string{"kb7", "displaypad"} {
+		if two := draw(device, title); two == draw(device, "Speed163 m/s") || two == draw(device, "Speed 163 m/s") {
+			t.Errorf("%s draws the name and the value on one line", device)
+		}
+		if draw(device, "Speed\n") != draw(device, "Speed") {
+			t.Errorf("%s doesn't draw a name without a value as a title", device)
+		}
+	}
+	args, _ := json.Marshal(map[string]any{"button": map[string]any{"page": 1, "position": 0, "title": strings.Repeat("W", 40) + "\n85%"}})
+	if _, err := s.Handle(context.Background(), "renderButton", args); err == nil {
+		t.Error("a name that doesn't fit was drawn")
+	}
+}

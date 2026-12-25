@@ -11,10 +11,6 @@
 - `OnValues` is apart from `OnChange` because a changed value doesn't change `List`. Writing out that list for every value took most of the time of a value (0.1 ms with 372 entries). `valuesGap` limits it to 10 calls a second; the DisplayPad draws a key at most 4 times a second.
 - `SetOn` hashes the files without holding `Manager.mu`, because a large plugin takes a moment. After that it checks that the plugin is still the same one.
 
-## Titles
-
-- `fitTitle` takes a title in a font that can't be read as one that fits. The error comes when the button is drawn.
-
 ## Reading messages
 
 - `fields` reads every field on its own. With a struct, one example of the wrong type would lose the whole hello.
