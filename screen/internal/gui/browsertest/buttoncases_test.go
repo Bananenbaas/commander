@@ -172,7 +172,11 @@ var buttonStates = []buttonCase{
 	{"an action the plugin doesn't have", "", clicking(at(5), changeDoes)},
 	{"the explanation of a step", "", clicking(at(4), changeDoes, stepRow+" .bstep-q")},
 	{"recording a key combination", "", func(p *page) { clicking(at(0), changeDoes, ofStep("keys", 0))(p); p.down("ControlLeft", "ShiftLeft") }},
-	{"recording keys", "", func(p *page) { clicking(at(0), changeDoes, addStep, addable("record"))(p); p.chord("BrowserBack"); p.chord("KeyB") }},
+	{"recording keys", "", func(p *page) {
+		clicking(at(0), changeDoes, addStep, addable("record"))(p)
+		p.chord("BrowserBack")
+		p.chord("KeyB")
+	}},
 	{"the menu", "", clicking(at(0), changeDoes, addStep)},
 	{"a group in the menu", "", clicking(at(0), changeDoes, addStep, ofGroup("Ship"))},
 	{"the menu, searching", "", searching("lights off", at(0), changeDoes, addStep)},
