@@ -37,7 +37,9 @@ func TestInstallerScript(t *testing.T) {
 		"AppId=Bananenbaas.Commander\n",
 		"PrivilegesRequired=lowest\n",
 		"DefaultDirName={autopf}\\Commander\n",
-		"DisableDirPage=yes\n",
+		"DisableDirPage=no\n",
+		"UsePreviousAppDir=yes\n",
+		"DirExistsWarning=no\n",
 		"AppMutex=Commander-KB7\n",
 		"CloseApplications=no\n",
 		"UninstallDisplayName=Commander\n",
@@ -48,12 +50,24 @@ func TestInstallerScript(t *testing.T) {
 		"Params := '--setup ' + QuoteArg(",
 		"' --start-with-windows ' + OnOff(AutostartBox.Checked)",
 		"' --check-updates ' + OnOff(UpdatesBox.Checked)",
+		"Params := Params + ' --moved-from ' + QuoteArg(PreviousDir);",
 		"Result := 'on'",
 		"Result := 'off'",
 		// The approved texts.
 		"SetupWindowTitle=Install %1\n",
 		"WizardInfoBefore=Before you install\n",
 		"InfoBeforeLabel=What Commander does with your data.\n",
+		"WizardSelectDir=Program folder\n",
+		"SelectDirDesc=Where Commander is installed.\n",
+		"SelectDirLabel3=Commander is installed in this folder. If it doesn't exist, it is created.\n",
+		"SelectDirBrowseLabel=Commander updates itself in this folder, so choose one where you can save files.\n",
+		"'Commander needs a folder of its own, and ' + Dir + ' is used for other things. Choose another folder.'",
+		"'Commander keeps its settings in ' + DefaultFolder + '. Choose another folder for the program.'",
+		"'Commander keeps its settings in ' + ExpandConstant('{userappdata}\\Commander') + '. Choose another folder for the program.'",
+		"'Commander keeps its logs in ' + ExpandConstant('{localappdata}\\Commander') + '. Choose another folder for the program.'",
+		"'Commander can''t save files in ' + Dir + '. Choose another folder.'",
+		"'The program goes in ' + App + '. Choose another folder for your settings.'",
+		"'Commander is removed from ' + PreviousDir + '. Your settings are kept.'",
 		"'Configuration folder'",
 		"'Where Commander keeps your buttons, pictures and settings.'",
 		"'Commander uses this folder. If it does not exist, it is created. If you already use this folder, your settings are kept. '",
@@ -83,6 +97,16 @@ func TestInstallerScript(t *testing.T) {
 		if !strings.Contains(iss, want) {
 			t.Errorf("commander.iss lacks %s", want)
 		}
+	}
+	if n := strings.Count(iss, `{autopf}\Commander`); n != 2 {
+		t.Errorf("commander.iss names the default program folder %d times, want 2: DefaultDirName and KnownDir", n)
+	}
+	if !strings.Contains(iss, "FolderPage := CreateInputDirPage(wpSelectDir,") {
+		t.Error("the configuration folder's page doesn't follow the program folder's")
+	}
+	moved, err := parseSetup([]string{"--setup", `D:\My config`, "--start-with-windows", "off", "--check-updates", "on", "--moved-from", `D:\Old folder`})
+	if err != nil || moved.movedFrom != `D:\Old folder` {
+		t.Errorf("parseSetup after a move = %+v, %v", moved, err)
 	}
 	// What the installer passes is what the setup switch takes.
 	sa, err := parseSetup([]string{"--setup", `D:\My config`, "--start-with-windows", "on", "--check-updates", "off"})

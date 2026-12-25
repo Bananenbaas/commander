@@ -1,7 +1,8 @@
 ; SPDX-License-Identifier: GPL-2.0-or-later
 ;
-; The installer of Commander, for Inno Setup 6: a per-user install in
-; %LocalAppData%\Programs\Commander without administrator rights. Design and
+; The installer of Commander, for Inno Setup 6: a per-user install without
+; administrator rights, in %LocalAppData%\Programs\Commander or a folder the
+; user chooses. Design and
 ; texts: docs/design/installer-portable.md. The release workflow compiles it
 ; with
 ;
@@ -43,14 +44,15 @@ VersionInfoProductName=Commander
 VersionInfoDescription=Commander
 VersionInfoCopyright=Copyright 2026 Bananenbaas. GPL-2.0-or-later.
 ; Per user, without administrator rights: {autopf} is then
-; %LocalAppData%\Programs. The folder is not offered: one the user cannot
-; write to would break Commander's own updates.
+; %LocalAppData%\Programs.
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 DefaultDirName={autopf}\Commander
-DisableDirPage=yes
+DisableDirPage=no
+UsePreviousAppDir=yes
+DirExistsWarning=no
 DisableProgramGroupPage=yes
 DisableWelcomePage=yes
 InfoBeforeFile=before-install.txt
@@ -80,6 +82,10 @@ WizardInfoBefore=Before you install
 InfoBeforeLabel=What Commander does with your data.
 ButtonBack=&Back
 ButtonNext=&Next
+WizardSelectDir=Program folder
+SelectDirDesc=Where Commander is installed.
+SelectDirLabel3=Commander is installed in this folder. If it doesn't exist, it is created.
+SelectDirBrowseLabel=Commander updates itself in this folder, so choose one where you can save files.
 WizardReady=Ready to install
 FinishedHeadingLabel=[name] is installed
 SetupAppRunningError=Commander is running. Quit it from its icon in the system tray, then choose OK.
@@ -141,6 +147,7 @@ var
   FolderPage: TInputDirWizardPage;
   StartPage: TWizardPage;
   AutostartBox, UpdatesBox: TNewCheckBox;
+  PreviousDir: String;
   { What the uninstaller deletes after the program is gone: the
     configuration folder ('' keeps it) and Commander's settings and logs. }
   ConfigToDelete: String;
@@ -238,6 +245,42 @@ begin
   Result := ((Length(Dir) >= 3) and (Copy(Dir, 2, 2) = ':\')) or (Copy(Dir, 1, 2) = '\\');
 end;
 
+function FullDir(const Dir: String): String;
+begin
+  Result := Trim(Dir);
+  StringChangeEx(Result, '/', '\', True);
+  if IsFullPath(Result) then
+    Result := RemoveBackslashUnlessRoot(ExpandFileName(Result));
+end;
+
+function SameDir(const A, B: String): Boolean;
+begin
+  Result := (A <> '') and (CompareText(FullDir(A), FullDir(B)) = 0);
+end;
+
+function InDir(const Dir, Parent: String): Boolean;
+var
+  P: String;
+begin
+  P := AddBackslash(FullDir(Parent));
+  Result := (Parent <> '') and
+    (CompareText(Copy(AddBackslash(FullDir(Dir)), 1, Length(P)), P) = 0);
+end;
+
+function InstalledDir: String;
+begin
+  if not RegQueryStringValue(HKEY_CURRENT_USER, UninstallKey, 'InstallLocation', Result) then
+    Result := '';
+  Result := FullDir(Result);
+end;
+
+function KnownDir: String;
+begin
+  Result := PreviousDir;
+  if Result = '' then
+    Result := ExpandConstant('{autopf}\Commander');
+end;
+
 { DefaultFolder is the folder offered on the configuration folder page: the
   one the settings name when it is there, so a user who already uses
   Commander keeps theirs, otherwise Documents\Commander. }
@@ -268,6 +311,114 @@ begin
   Result := '"' + Result + '"';
 end;
 
+function CanSaveIn(const Dir: String): Boolean;
+var
+  Missing: TStringList;
+  D, Probe: String;
+  Made: Integer;
+begin
+  Missing := TStringList.Create;
+  try
+    D := Dir;
+    while not DirExists(D) and (ExtractFileDir(D) <> D) do begin
+      Missing.Insert(0, D);
+      D := ExtractFileDir(D);
+    end;
+    Result := True;
+    Made := 0;
+    while Result and (Made < Missing.Count) do begin
+      Result := CreateDir(Missing[Made]);
+      if Result then
+        Made := Made + 1;
+    end;
+    if Result then begin
+      Probe := GenerateUniqueName(Dir, '.tmp');
+      Result := SaveStringToFile(Probe, 'Commander', False);
+      if FileExists(Probe) and not DeleteFile(Probe) then
+        Result := False;
+    end;
+    while Made > 0 do begin
+      Made := Made - 1;
+      if not RemoveDir(Missing[Made]) then
+        Log('Could not remove the folder ' + Missing[Made] + ' made to try it');
+    end;
+  finally
+    Missing.Free;
+  end;
+end;
+
+function NeedsAdmin(const Dir: String): Boolean;
+begin
+  Result := IsAdmin and
+    (InDir(Dir, ExpandConstant('{commonpf32}')) or InDir(Dir, ExpandConstant('{commonpf64}')));
+end;
+
+function UsedForOtherThings(const Dir: String): Boolean;
+begin
+  Result := (CompareText(AddBackslash(ExtractFileDrive(Dir)), AddBackslash(Dir)) = 0) or
+    InDir(Dir, ExpandConstant('{win}')) or
+    SameDir(Dir, ExpandConstant('{commonpf32}')) or
+    SameDir(Dir, ExpandConstant('{commonpf64}')) or
+    SameDir(Dir, ExpandConstant('{autopf}')) or
+    SameDir(Dir, ExpandConstant('{%USERPROFILE}')) or
+    SameDir(Dir, ExpandConstant('{userdocs}')) or
+    SameDir(Dir, ExpandConstant('{userdesktop}')) or
+    SameDir(Dir, ExpandConstant('{userappdata}')) or
+    SameDir(Dir, ExpandConstant('{localappdata}')) or
+    (not FileExists(AddBackslash(Dir) + 'commander.exe') and
+      (FileExists(AddBackslash(Dir) + 'LICENSE.txt') or
+       FileExists(AddBackslash(Dir) + 'THIRD-PARTY-NOTICES.txt')));
+end;
+
+function ProgramFolderProblem(const Dir: String): String;
+begin
+  Result := '';
+  if not SameDir(Dir, KnownDir) then begin
+    if UsedForOtherThings(Dir) then
+      Result := 'Commander needs a folder of its own, and ' + Dir + ' is used for other things. Choose another folder.'
+    else if InDir(Dir, DefaultFolder) then
+      Result := 'Commander keeps its settings in ' + DefaultFolder + '. Choose another folder for the program.'
+    else if InDir(Dir, ExpandConstant('{userappdata}\Commander')) then
+      Result := 'Commander keeps its settings in ' + ExpandConstant('{userappdata}\Commander') + '. Choose another folder for the program.'
+    else if InDir(Dir, ExpandConstant('{localappdata}\Commander')) then
+      Result := 'Commander keeps its logs in ' + ExpandConstant('{localappdata}\Commander') + '. Choose another folder for the program.';
+  end;
+  if (Result = '') and (NeedsAdmin(Dir) or not CanSaveIn(Dir)) then
+    Result := 'Commander can''t save files in ' + Dir + '. Choose another folder.';
+end;
+
+function Moved: Boolean;
+begin
+  Result := (PreviousDir <> '') and not SameDir(PreviousDir, ExpandConstant('{app}'));
+end;
+
+function PreviousUninstaller: String;
+var
+  V: String;
+begin
+  Result := '';
+  if not Moved or not RegQueryStringValue(HKEY_CURRENT_USER, UninstallKey, 'UninstallString', V) then
+    Exit;
+  V := RemoveQuotes(V);
+  if SameDir(ExtractFileDir(V), PreviousDir) and FileExists(V) then
+    Result := V;
+end;
+
+procedure RemovePrevious;
+var
+  Exe: String;
+  Code: Integer;
+begin
+  Exe := PreviousUninstaller;
+  if Exe = '' then
+    Exit;
+  Log('Removing the Commander in ' + PreviousDir);
+  if not Exec(Exe, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE, ewWaitUntilTerminated, Code) then
+    Log('The uninstaller in ' + PreviousDir + ' did not start: ' + SysErrorMessage(Code))
+  else if Code <> 0 then
+    Log('The uninstaller in ' + PreviousDir + ' ended with ' + IntToStr(Code));
+end;
+
 function OnOff(const On: Boolean): String;
 begin
   if On then
@@ -282,7 +433,9 @@ var
   Privacy, Note: TNewStaticText;
   V: String;
 begin
-  FolderPage := CreateInputDirPage(wpInfoBefore, 'Configuration folder',
+  PreviousDir := InstalledDir;
+
+  FolderPage := CreateInputDirPage(wpSelectDir, 'Configuration folder',
     'Where Commander keeps your buttons, pictures and settings.',
     'Commander uses this folder. If it does not exist, it is created. If you already use this folder, your settings are kept. ' +
     'Commander sorts files from an older version into new subfolders. It first puts a copy of them in a subfolder named backup. Your other files stay where they are.',
@@ -329,18 +482,29 @@ begin
     Run value has it for this program, and the update check as the
     settings have it. }
   Reinstall := RegKeyExists(HKEY_CURRENT_USER, UninstallKey);
-  AutostartBox.Checked := not Reinstall or RunNames(ExpandConstant('{autopf}\Commander\commander.exe'));
+  AutostartBox.Checked := not Reinstall or RunNames(AddBackslash(KnownDir) + 'commander.exe');
   UpdatesBox.Checked := not Reinstall or (SettingValue('check_updates', V) and (V = 'true'));
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
 var
-  Dir: String;
+  Dir, App, Problem: String;
 begin
   Result := True;
+  App := FullDir(WizardDirValue);
+  if (CurPageID = wpSelectDir) and IsFullPath(App) then begin
+    Problem := ProgramFolderProblem(App);
+    if Problem <> '' then begin
+      SuppressibleMsgBox(Problem, mbError, MB_OK, IDOK);
+      Result := False;
+    end;
+  end;
   if CurPageID = FolderPage.ID then begin
     Dir := Trim(FolderPage.Values[0]);
-    if not IsFullPath(Dir) or not (DirExists(Dir) or ForceDirectories(Dir)) then begin
+    if IsFullPath(Dir) and InDir(App, Dir) and not SameDir(Dir, SettingsFolder) then begin
+      SuppressibleMsgBox('The program goes in ' + App + '. Choose another folder for your settings.', mbError, MB_OK, IDOK);
+      Result := False;
+    end else if not IsFullPath(Dir) or not (DirExists(Dir) or ForceDirectories(Dir)) then begin
       SuppressibleMsgBox('Could not create the folder ' + Dir + '. Choose another folder.', mbError, MB_OK, IDOK);
       Result := False;
     end;
@@ -358,6 +522,8 @@ function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoType
   MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
 begin
   Result := 'Commander is installed in ' + ExpandConstant('{app}') + '.';
+  if PreviousUninstaller <> '' then
+    Result := Result + NewLine + 'Commander is removed from ' + PreviousDir + '. Your settings are kept.';
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -365,11 +531,15 @@ var
   Params: String;
   Code: Integer;
 begin
+  if CurStep = ssInstall then
+    RemovePrevious;
   if CurStep <> ssPostInstall then
     Exit;
   Params := '--setup ' + QuoteArg(Trim(FolderPage.Values[0])) +
     ' --start-with-windows ' + OnOff(AutostartBox.Checked) +
     ' --check-updates ' + OnOff(UpdatesBox.Checked);
+  if Moved then
+    Params := Params + ' --moved-from ' + QuoteArg(PreviousDir);
   Log('Running commander.exe ' + Params);
   if not Exec(ExpandConstant('{app}\commander.exe'), Params, '', SW_HIDE, ewWaitUntilTerminated, Code) then
     Log('commander.exe --setup did not start: ' + SysErrorMessage(Code))
@@ -519,8 +689,10 @@ begin
           Recycle(ExpandConstant('{userappdata}\Commander'));
           Recycle(ExpandConstant('{localappdata}\Commander'));
         end;
-        if ConfigToDelete <> '' then
+        if ConfigToDelete <> '' then begin
           Recycle(ConfigToDelete);
+          RemoveDir(ExpandConstant('{app}'));
+        end;
       end;
   end;
 end;
