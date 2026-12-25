@@ -17,7 +17,11 @@ var KB7SettingsFile = paths.KB7.Settings()
 
 var KB7ProfilesFolder = paths.KB7.Profiles()
 
-var RewriteFolder = paths.KB7.Dir() + "/.rewrite"
+var kb7Dir = paths.KB7.Dir()
+
+var RewriteFolder = kb7Dir + "/.rewrite"
+
+var CopiesFolder = kb7Dir + "/copies"
 
 var LeftoversFile = RewriteFolder + "/root-layouts.txt"
 

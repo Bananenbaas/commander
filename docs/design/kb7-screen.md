@@ -105,7 +105,7 @@ The Screen tab, as approved:
 Turn off screen after
 [ 30 minutes          v ]
 The KB7 turns its screen off when it has not been touched for this long.
-This applies to all profiles.
+This applies to all game profiles.
                                              [ Save ]
 ```
 
@@ -114,7 +114,7 @@ This applies to all profiles.
 | Tab | Screen | approved |
 | Heading | Screen timeout | approved |
 | List | 1 minute, 2 minutes ... 30 minutes | approved |
-| Explanation | The KB7 turns its screen off when it has not been touched for this long. This applies to all profiles. | approved |
+| Explanation | The KB7 turns its screen off when it has not been touched for this long. This applies to all game profiles. | approved; "all profiles" until 2026-12-25 |
 | Button | Save | approved |
 | While the KB7 gets it | Saving to the KB7 | approved |
 | The read failed | Could not read the screen settings of the KB7. | approved |

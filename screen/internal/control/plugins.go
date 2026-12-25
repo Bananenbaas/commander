@@ -52,7 +52,7 @@ func fitPlugins(list []plugin.Info, most int) (cut []string) {
 	sizes, total := make([]int, len(list)), 0
 	measure := func(i int) {
 		total -= sizes[i]
-		data, _ := json.Marshal(list[i])
+		data, _ := bridge.Encode(list[i])
 		sizes[i] = len(data)
 		total += sizes[i]
 	}

@@ -1,0 +1,139 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+.lwork,
+.mpwork,
+.tabpanel:has(> .ldock) {
+  container: dock / inline-size;
+  overflow-wrap: break-word;
+}
+
+/* The dock: the card of the parts, and beside it the cards of the part
+   that is selected. */
+.ldock {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--card-gap);
+}
+
+.ldock.leven { align-items: stretch; }
+
+.lsimple { display: contents; }
+
+.lsec {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lsec > * { flex-shrink: 0; }
+.lsec .bsmall { max-width: 100%; white-space: normal; }
+:where(.lsec .row > *) { max-width: 100%; }
+
+.lsec.lwide { grid-column: span 2; }
+
+.lnotset,
+.lshows {
+  grid-column: 1 / -1;
+  justify-self: start;
+  max-width: 100%;
+}
+
+.lnotset { border-style: dashed; }
+.lnotset p { margin: 0 0 var(--s3); }
+.lshows { min-width: min(100%, 330px); }
+.lshows > .seg { align-self: flex-start; }
+.lshows > .lfld { margin-top: var(--s3); }
+
+.lsec-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-height: 30px;
+  margin: calc(var(--s1) * -1) 0 var(--s2);
+}
+
+.lsec-head > h3 {
+  flex: 1 1 0;
+  max-width: 100%;
+  margin: var(--s1) 0;
+}
+
+/* At the usual size of the window the dock takes the rest of the height
+   and its cards are equally high; what does not fit a card scrolls inside
+   it. In a lower window the page scrolls as a whole, and with less room
+   beside the sidebar the cards of the selected part stand under the list. */
+@media (min-height: 950px) {
+  @container dock (width >= 55em) {
+    .ldock.lfill {
+      flex: 1 1 0;
+      min-height: 288px;
+      grid-template-rows: minmax(0, 1fr);
+      align-items: stretch;
+    }
+
+    /* A card keeps the room of its scroll bar in its padding, so nothing in
+       it moves or wraps when the bar appears. */
+    .ldock.lfill .lsec {
+      min-height: 0;
+      padding-right: calc(var(--card-pad) - var(--scroll));
+      overflow-y: auto;
+      scrollbar-gutter: stable;
+    }
+
+    .ldock.lfill .lstatelist,
+    .ldock.lfill .llist {
+      padding-right: var(--card-pad);
+      overflow-y: hidden;
+      scrollbar-gutter: auto;
+    }
+
+    .ldock.lfill .lstates,
+    .ldock.lfill .llayers {
+      flex: 1 1 0;
+      min-height: 0;
+      max-height: none;
+    }
+  }
+}
+
+@container dock (width < 55em) {
+  .ldock { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+
+  .lparts,
+  .llist,
+  .lsec.lwide { grid-column: 1 / -1; }
+}
+
+@container dock (width < 32em) {
+  .ldock { grid-template-columns: minmax(0, 1fr); }
+  .lsec.lwide { grid-column: auto; }
+}
+
+/* The dock of the mouse: Effect, the effect's own card, Idle times. Idle
+   times keeps the third place in every situation. */
+.mpdock { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr); }
+.mpdock > .mpidle { grid-column: 3; }
+.mpdock > .lsec.lwide { grid-column: 1 / span 2; }
+.mpdock .bcheck { margin: 0 0 var(--s3); }
+.mpdock .lfld > .binput { display: block; max-width: 100%; }
+.mpdock .lctl > .note { margin: 0; }
+.mpdock .lfld > .note { margin-top: var(--s1); }
+.mpdock .mpother { margin: var(--s3) 0 0; }
+
+/* The card of the selected button takes the dock's width. */
+.mpbtndock > .mpbtncard { grid-column: 1 / -1; }
+
+@container dock (width < 55em) {
+  .mpdock { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mpdock > .mpidle,
+  .mpdock > .lsec.lwide { grid-column: 1 / -1; }
+}
+
+@container dock (width < 32em) {
+  .mpdock { grid-template-columns: minmax(0, 1fr); }
+  .mpdock > .mpidle,
+  .mpdock > .lsec.lwide { grid-column: auto; }
+}

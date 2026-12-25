@@ -36,7 +36,7 @@
   }
 
   function hintText() {
-    return names.atStart("kb7") + " turns its screen off when it has not been touched for this long. This applies to all profiles.";
+    return names.atStart("kb7") + " turns its screen off when it has not been touched for this long. This applies to all game profiles.";
   }
 
   function str(v) {

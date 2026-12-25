@@ -41,8 +41,7 @@ func TestACopiedGameProfileAsksToHoldAgain(t *testing.T) {
 		copy func(dir string) error
 		rel  string
 	}{
-		"duplicated": {func(dir string) error { _, _, err := DuplicateProfile(dir, 0); return err }, "devices/kb7/profiles/desktop-copy.toml"},
-		"new":        {func(dir string) error { _, _, err := NewProfile(dir); return err }, "devices/kb7/profiles/profile-3.toml"},
+		"new": {func(dir string) error { _, _, err := NewProfile(dir); return err }, "devices/kb7/profiles/profile-3.toml"},
 		"new with a program": {func(dir string) error {
 			n := byte(3)
 			_, _, err := SaveGame(dir, "", "", GameEdit{Name: "Other", Program: "other.exe", KB7: &n})

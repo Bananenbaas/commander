@@ -104,8 +104,8 @@ func TestAStopHalfWayLeavesAWholeFolder(t *testing.T) {
 			_, _, err := NewProfile(dir)
 			return err
 		}, scIsWhole},
-		{"a copy of a KB7 profile", whole, func(t *testing.T, dir string) error {
-			_, _, err := DuplicateProfile(dir, 1)
+		{"a copy of a game profile", whole, func(t *testing.T, dir string) error {
+			_, _, err := DuplicateGame(dir, "profiles/sc.toml", false)
 			return err
 		}, scIsWhole},
 		{"another default profile", whole, func(t *testing.T, dir string) error {

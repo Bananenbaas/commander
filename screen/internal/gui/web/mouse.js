@@ -1060,7 +1060,7 @@
           var b = pg.draft.buttons[i] || {};
           // A button that keeps its function says so as the page did: in
           // muted words, on a row with a dashed edge.
-          var row = partRow("b" + i, BUTTON_NAMES[i], [el("span", "lpart-text", bindingLine(b))], i === sel, function () {
+          var row = partRow("b" + i, BUTTON_NAMES[i], [kit.words(bindingLine(b))], i === sel, function () {
             selectButton(i);
           }, fixedButton(i, b) ? "mpfixedpart" : "");
           items.push({ key: "b" + i, node: row });
@@ -1233,14 +1233,14 @@
       var z = l.zone;
       var part = zonePart();
       if (i === 1 && part && following(part)) {
-        return [dot(z.color, z.effect === "cycle"), el("span", "lpart-text", SAME_AS_LOGO)];
+        return [dot(z.color, z.effect === "cycle"), kit.words(SAME_AS_LOGO)];
       }
       if (z.effect === "off") {
-        return [el("span", "lpart-text", label(EFFECTS, "effect", "off"))];
+        return [kit.words(label(EFFECTS, "effect", "off"))];
       }
       var name = label(EFFECTS, "effect", z.effect);
       if (!name) {
-        return [el("span", "lpart-text", OTHER)];
+        return [kit.words(OTHER)];
       }
       // A list, one line each with its sign in front: the effect with its
       // color, the speed with a gauge, the brightness with a bulb.
@@ -1264,7 +1264,7 @@
     function sumLine(mark, text) {
       var row = el("span", "mprow");
       row.appendChild(mark);
-      row.appendChild(el("span", "lpart-text", text));
+      row.appendChild(kit.words(text));
       return row;
     }
 

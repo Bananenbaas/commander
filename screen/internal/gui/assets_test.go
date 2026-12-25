@@ -127,6 +127,7 @@ func TestResponseHeaders(t *testing.T) {
 var pageFiles = []string{
 	"index.html",
 	"app.css",
+	"dock.css",
 	"app.js",
 	"common.js",
 	"keys.js",
@@ -136,7 +137,9 @@ var pageFiles = []string{
 	"lightadv.js",
 	"lighting.js",
 	"games.js",
-	"profile.js",
+	"duplicate.js",
+	"kept.js",
+	"mixer.js",
 	"screen.js",
 	"defaults.js",
 	"mousepic.js",
@@ -189,7 +192,7 @@ var pageFiles = []string{
 }
 
 // textPages are the pages written by hand, checked for their content.
-var textPages = []string{"index.html", "app.css", "rename.css", "app.js", "common.js", "keys.js", "buttons.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mousepic.js", "lightparts.js", "mouse.js", "motherboard.js", "rename.js", "closing.js", "buttons/page.css", "buttons/popup.css", "buttons/loupe.css", "buttons/look.css", "buttons/picture.css", "buttons/does.css", "buttons/menu.css", "buttons/words.js", "buttons/draft.js", "buttons/crop.js", "buttons/work.js", "buttons/saves.js", "buttons/store.js", "buttons/drawn.js", "buttons/signs.js", "buttons/fields.js", "buttons/sizes.js", "buttons/grid.js", "buttons/cards.js", "buttons/offers.js", "buttons/search.js", "buttons/menu.js", "buttons/danger.js", "buttons/value.js", "buttons/shows.js", "buttons/picture.js", "buttons/stage.js", "buttons/icons.js", "buttons/colors.js", "buttons/look.js", "buttons/loupe.js", "buttons/record.js", "buttons/steps.js", "buttons/does.js", "buttons/place.js", "buttons/popupframe.js", "buttons/popupsave.js", "buttons/popup.js", "buttons/page.js", "kb7buttons.js"}
+var textPages = []string{"index.html", "app.css", "dock.css", "rename.css", "app.js", "common.js", "keys.js", "buttons.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "duplicate.js", "kept.js", "games.js", "mixer.js", "screen.js", "defaults.js", "mousepic.js", "lightparts.js", "mouse.js", "motherboard.js", "rename.js", "closing.js", "buttons/page.css", "buttons/popup.css", "buttons/loupe.css", "buttons/look.css", "buttons/picture.css", "buttons/does.css", "buttons/menu.css", "buttons/words.js", "buttons/draft.js", "buttons/crop.js", "buttons/work.js", "buttons/saves.js", "buttons/store.js", "buttons/drawn.js", "buttons/signs.js", "buttons/fields.js", "buttons/sizes.js", "buttons/grid.js", "buttons/cards.js", "buttons/offers.js", "buttons/search.js", "buttons/menu.js", "buttons/danger.js", "buttons/value.js", "buttons/shows.js", "buttons/picture.js", "buttons/stage.js", "buttons/icons.js", "buttons/colors.js", "buttons/look.js", "buttons/loupe.js", "buttons/record.js", "buttons/steps.js", "buttons/does.js", "buttons/place.js", "buttons/popupframe.js", "buttons/popupsave.js", "buttons/popup.js", "buttons/page.js", "kb7buttons.js"}
 
 func page(t *testing.T, name string) string {
 	t.Helper()
@@ -243,7 +246,7 @@ func TestPagesHaveCSP(t *testing.T) {
 	if regexp.MustCompile(`\son[a-z]+=`).MatchString(html) {
 		t.Errorf("index.html has an inline event handler")
 	}
-	for _, want := range []string{`<link rel="stylesheet" href="app.css">`, `<link rel="stylesheet" href="rename.css">`, `<script src="common.js" defer>`, `<script src="keys.js" defer>`, `<script src="buttons.js" defer>`, `<script src="service.js" defer>`, `<script src="displaypad.js" defer>`, `<script src="lightadv.js" defer>`, `<script src="lighting.js" defer>`, `<script src="games.js" defer>`, `<script src="profile.js" defer>`, `<script src="screen.js" defer>`, `<script src="defaults.js" defer>`, `<script src="mousepic.js" defer>`, `<script src="lightparts.js" defer>`, `<script src="mouse.js" defer>`, `<script src="motherboard.js" defer>`, `<script src="rename.js" defer>`, `<script src="closing.js" defer>`, `<script src="app.js" defer>`, `<link rel="stylesheet" href="buttons/page.css">`, `<link rel="stylesheet" href="buttons/popup.css">`, `<link rel="stylesheet" href="buttons/loupe.css">`, `<link rel="stylesheet" href="buttons/look.css">`, `<link rel="stylesheet" href="buttons/picture.css">`, `<link rel="stylesheet" href="buttons/does.css">`, `<link rel="stylesheet" href="buttons/menu.css">`, `<script src="buttons/words.js" defer>`, `<script src="buttons/draft.js" defer>`, `<script src="buttons/crop.js" defer>`, `<script src="buttons/work.js" defer>`, `<script src="buttons/saves.js" defer>`, `<script src="buttons/store.js" defer>`, `<script src="buttons/drawn.js" defer>`, `<script src="buttons/signs.js" defer>`, `<script src="buttons/fields.js" defer>`, `<script src="buttons/sizes.js" defer>`, `<script src="buttons/grid.js" defer>`, `<script src="buttons/cards.js" defer>`, `<script src="buttons/offers.js" defer>`, `<script src="buttons/search.js" defer>`, `<script src="buttons/menu.js" defer>`, `<script src="buttons/danger.js" defer>`, `<script src="buttons/value.js" defer>`, `<script src="buttons/shows.js" defer>`, `<script src="buttons/picture.js" defer>`, `<script src="buttons/stage.js" defer>`, `<script src="buttons/icons.js" defer>`, `<script src="buttons/colors.js" defer>`, `<script src="buttons/look.js" defer>`, `<script src="buttons/loupe.js" defer>`, `<script src="buttons/record.js" defer>`, `<script src="buttons/steps.js" defer>`, `<script src="buttons/does.js" defer>`, `<script src="buttons/place.js" defer>`, `<script src="buttons/popupframe.js" defer>`, `<script src="buttons/popupsave.js" defer>`, `<script src="buttons/popup.js" defer>`, `<script src="buttons/page.js" defer>`, `<script src="kb7buttons.js" defer>`} {
+	for _, want := range []string{`<link rel="stylesheet" href="app.css">`, `<link rel="stylesheet" href="dock.css">`, `<link rel="stylesheet" href="rename.css">`, `<script src="common.js" defer>`, `<script src="keys.js" defer>`, `<script src="buttons.js" defer>`, `<script src="service.js" defer>`, `<script src="displaypad.js" defer>`, `<script src="lightadv.js" defer>`, `<script src="lighting.js" defer>`, `<script src="duplicate.js" defer>`, `<script src="kept.js" defer>`, `<script src="games.js" defer>`, `<script src="mixer.js" defer>`, `<script src="screen.js" defer>`, `<script src="defaults.js" defer>`, `<script src="mousepic.js" defer>`, `<script src="lightparts.js" defer>`, `<script src="mouse.js" defer>`, `<script src="motherboard.js" defer>`, `<script src="rename.js" defer>`, `<script src="closing.js" defer>`, `<script src="app.js" defer>`, `<link rel="stylesheet" href="buttons/page.css">`, `<link rel="stylesheet" href="buttons/popup.css">`, `<link rel="stylesheet" href="buttons/loupe.css">`, `<link rel="stylesheet" href="buttons/look.css">`, `<link rel="stylesheet" href="buttons/picture.css">`, `<link rel="stylesheet" href="buttons/does.css">`, `<link rel="stylesheet" href="buttons/menu.css">`, `<script src="buttons/words.js" defer>`, `<script src="buttons/draft.js" defer>`, `<script src="buttons/crop.js" defer>`, `<script src="buttons/work.js" defer>`, `<script src="buttons/saves.js" defer>`, `<script src="buttons/store.js" defer>`, `<script src="buttons/drawn.js" defer>`, `<script src="buttons/signs.js" defer>`, `<script src="buttons/fields.js" defer>`, `<script src="buttons/sizes.js" defer>`, `<script src="buttons/grid.js" defer>`, `<script src="buttons/cards.js" defer>`, `<script src="buttons/offers.js" defer>`, `<script src="buttons/search.js" defer>`, `<script src="buttons/menu.js" defer>`, `<script src="buttons/danger.js" defer>`, `<script src="buttons/value.js" defer>`, `<script src="buttons/shows.js" defer>`, `<script src="buttons/picture.js" defer>`, `<script src="buttons/stage.js" defer>`, `<script src="buttons/icons.js" defer>`, `<script src="buttons/colors.js" defer>`, `<script src="buttons/look.js" defer>`, `<script src="buttons/loupe.js" defer>`, `<script src="buttons/record.js" defer>`, `<script src="buttons/steps.js" defer>`, `<script src="buttons/does.js" defer>`, `<script src="buttons/place.js" defer>`, `<script src="buttons/popupframe.js" defer>`, `<script src="buttons/popupsave.js" defer>`, `<script src="buttons/popup.js" defer>`, `<script src="buttons/page.js" defer>`, `<script src="kb7buttons.js" defer>`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("index.html lacks %s", want)
 		}
@@ -304,10 +307,9 @@ func TestDefaultsPageCalls(t *testing.T) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
-	// The Advanced tab comes after Profile.
-	profile, defaults := strings.Index(app, `id: "profile"`), strings.Index(app, "    ADVANCED")
-	if profile < 0 || defaults < profile {
-		t.Errorf(`app.js: ADVANCED at %d, want it after id: "profile" at %d`, defaults, profile)
+	mixer, defaults := strings.Index(app, `id: "mixer"`), strings.Index(app, "    ADVANCED")
+	if mixer < 0 || defaults < mixer {
+		t.Errorf(`app.js: ADVANCED at %d, want it after id: "mixer" at %d`, defaults, mixer)
 	}
 }
 
@@ -492,7 +494,7 @@ func TestDefaultsSaveDialog(t *testing.T) {
 // keyboard alone out of what a user reads in the window: the texts say
 // what is on the keyboard, its default settings or your Commander settings.
 func TestDefaultsWords(t *testing.T) {
-	for _, name := range []string{"defaults.js", "app.js", "buttons.js", "displaypad.js", "lighting.js", "profile.js", "screen.js", "mouse.js"} {
+	for _, name := range []string{"defaults.js", "app.js", "buttons.js", "displaypad.js", "lighting.js", "mixer.js", "screen.js", "mouse.js"} {
 		text := page(t, name)
 		for _, word := range []string{"at rest", "At rest", "Commander back on", "turned back on", "turn it back on", "paused", "resume", "standard"} {
 			if strings.Contains(text, word) {
@@ -502,21 +504,17 @@ func TestDefaultsWords(t *testing.T) {
 	}
 }
 
-// TestSaveLinesKnowTheRest keeps the Buttons, Lighting and Profile tabs from
+// TestSaveLinesKnowTheRest keeps the Buttons and Lighting tabs from
 // saying that something is put on the KB7 while Commander is at rest: where
 // they set their lines after a save, they ask the window for the rest.
 func TestSaveLinesKnowTheRest(t *testing.T) {
 	app := page(t, "app.js")
-	if got := strings.Count(app, "atRest: atRest"); got != 3 {
-		t.Errorf("app.js hands atRest to %d pages, want 3", got)
+	if got := strings.Count(app, "atRest: atRest"); got != 2 {
+		t.Errorf("app.js hands atRest to %d pages, want 2", got)
 	}
 	for name, wants := range map[string][]string{
 		"buttons.js":  {"ed.notes = saveNotes(res, atRest());"},
 		"lighting.js": {"ed.notes = saveNotes(res, atRest());"},
-		"profile.js": {
-			"ed.notes = duplicateNotes(from, res, atRest())",
-			"ed.notes = deleteNotes(name, res, atRest());",
-		},
 	} {
 		text := page(t, name)
 		for _, want := range wants {
@@ -538,6 +536,7 @@ func TestPagesHaveSPDX(t *testing.T) {
 	want := map[string]string{
 		"index.html":     "<!-- SPDX-License-Identifier: GPL-2.0-or-later -->",
 		"app.css":        "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"dock.css":       "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"app.js":         "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"common.js":      "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"keys.js":        "/* SPDX-License-Identifier: GPL-2.0-or-later */",
@@ -547,7 +546,9 @@ func TestPagesHaveSPDX(t *testing.T) {
 		"lightadv.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"lighting.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"games.js":       "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"profile.js":     "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"duplicate.js":   "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"kept.js":        "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"mixer.js":       "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"screen.js":      "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"defaults.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"mousepic.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
@@ -761,7 +762,7 @@ func TestDangerButtonHover(t *testing.T) {
 	}
 }
 func TestPagesUseNoUnsafeDOM(t *testing.T) {
-	for _, name := range []string{"app.js", "common.js", "keys.js", "buttons.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mousepic.js", "lightparts.js", "mouse.js", "motherboard.js", "rename.js", "closing.js"} {
+	for _, name := range []string{"app.js", "common.js", "keys.js", "buttons.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "duplicate.js", "kept.js", "games.js", "mixer.js", "screen.js", "defaults.js", "mousepic.js", "lightparts.js", "mouse.js", "motherboard.js", "rename.js", "closing.js"} {
 		js := page(t, name)
 		for _, bad := range []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "window.open", "eval(", "new Function", "_blank", "alert(", "confirm(", "prompt("} {
 			if strings.Contains(js, bad) {
@@ -911,7 +912,7 @@ func TestProgressBarIsOnePiece(t *testing.T) {
 	if strings.Contains(app, "progressLine: progressLine") {
 		t.Errorf("app.js still hands progressLine to a page")
 	}
-	for _, name := range []string{"buttons.js", "displaypad.js", "lighting.js", "profile.js", "screen.js", "defaults.js", "games.js", "lightadv.js", "lightparts.js", "mouse.js", "motherboard.js", "rename.js", "closing.js"} {
+	for _, name := range []string{"buttons.js", "displaypad.js", "lighting.js", "mixer.js", "screen.js", "defaults.js", "games.js", "lightadv.js", "lightparts.js", "mouse.js", "motherboard.js", "rename.js", "closing.js"} {
 		text := page(t, name)
 		for _, bad := range []string{"progressLine", "progressbar", `"progress`} {
 			if strings.Contains(text, bad) {
@@ -921,7 +922,7 @@ func TestProgressBarIsOnePiece(t *testing.T) {
 	}
 	// The lines are made in Go (control.ProgressText) and come with the
 	// state: no page repeats them.
-	for _, name := range []string{"app.js", "buttons.js", "displaypad.js", "lighting.js", "profile.js", "screen.js", "defaults.js", "games.js"} {
+	for _, name := range []string{"app.js", "buttons.js", "displaypad.js", "lighting.js", "mixer.js", "screen.js", "defaults.js", "games.js"} {
 		text := page(t, name)
 		for _, line := range []string{"Sending pictures to the KB7", "Saving buttons", "Saving lighting and names", "Restoring default settings:", "Finishing"} {
 			if strings.Contains(text, line) {
@@ -1992,15 +1993,15 @@ func TestLightingStageAndDock(t *testing.T) {
 			t.Errorf("lighting.js sends %s to Commander", bad)
 		}
 	}
-	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	css := strings.ReplaceAll(page(t, "app.css")+page(t, "dock.css"), "\r\n", "\n")
 	for _, want := range []string{
 		".main > .tabpanel:has(> .ledit),\n.ledit,\n.ledit > .lwork {\n  flex: 1 0 auto;",
-		"@media (min-width: 1100px) and (min-height: 950px) {\n  .ldock.lfill {\n    flex: 1 1 0;",
+		"@media (min-height: 950px) {\n  @container dock (width >= 55em) {\n    .ldock.lfill {\n      flex: 1 1 0;",
 		".lsimple { display: contents; }",
-		"@media (max-width: 1099px) {\n  .ldock { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }",
+		"@container dock (width < 55em) {\n  .ldock { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }",
 	} {
 		if !strings.Contains(css, want) {
-			t.Errorf("app.css lacks %q", want)
+			t.Errorf("app.css and dock.css lack %q", want)
 		}
 	}
 	// The list of status lights scrolls inside its card.
@@ -2060,15 +2061,15 @@ func TestLightingAdvancedStageAndDock(t *testing.T) {
 			t.Errorf("lightadv.js still has %s", bad)
 		}
 	}
-	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	css := strings.ReplaceAll(page(t, "app.css")+page(t, "dock.css"), "\r\n", "\n")
 	for _, want := range []string{
 		".ladv,\n.ladv-stack { display: contents; }",
-		"  .ldock.lfill .lstatelist,\n  .ldock.lfill .llist {",
-		"  .ldock.lfill .lstates,\n  .ldock.lfill .llayers {",
+		"    .ldock.lfill .lstatelist,\n    .ldock.lfill .llist {",
+		"    .ldock.lfill .lstates,\n    .ldock.lfill .llayers {",
 		"  .lparts,\n  .llist,\n  .lsec.lwide { grid-column: 1 / -1; }",
 	} {
 		if !strings.Contains(css, want) {
-			t.Errorf("app.css lacks %q", want)
+			t.Errorf("app.css and dock.css lack %q", want)
 		}
 	}
 	list := regexp.MustCompile(`(?s)\n\.llayers \{.*?\}`).FindString(css)
@@ -2108,7 +2109,7 @@ func TestMouseLeadHasTheBattery(t *testing.T) {
 
 // TestPagesLeaveTheProgressToTheDialog keeps a line from showing twice: the
 // Advanced tab no longer has a busy line of its own, which would repeat the
-// heading of the dialog, and the Buttons, Lighting and Profile tabs keep the
+// heading of the dialog, and the Buttons and Lighting tabs keep the
 // line after a save that says where it goes, without a bar.
 func TestPagesLeaveTheProgressToTheDialog(t *testing.T) {
 	js := page(t, "defaults.js")
@@ -2123,7 +2124,6 @@ func TestPagesLeaveTheProgressToTheDialog(t *testing.T) {
 	for name, lines := range map[string][2]string{
 		"buttons.js":  {`lines.push("Saving to " + names.inSentence("kb7"));`, "bar.appendChild(barText);"},
 		"lighting.js": {`lines.push("Saving to " + devNames.inSentence("kb7"));`, "bar.appendChild(barText);"},
-		"profile.js":  {`? "Saving to " + names.inSentence("kb7") : "";`, "bar.appendChild(barText);"},
 	} {
 		text := page(t, name)
 		for _, want := range lines {
@@ -2509,45 +2509,6 @@ func TestStepHelpTexts(t *testing.T) {
 	} {
 		if got := literals(t, "buttons.js", text); got != 1 {
 			t.Errorf("buttons.js has the text %q %d times, want 1", text, got)
-		}
-	}
-}
-
-// TestDockCardsAreAsHighAsTheirContent keeps the one rule of the cards under
-// and beside the buttons: a card is as high as what is in it, nothing in it
-// is cut off and no card scrolls inside; the page scrolls instead. A card or
-// the list of steps that may shrink or scroll cuts a high step off.
-func TestDockCardsAreAsHighAsTheirContent(t *testing.T) {
-	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
-	list := regexp.MustCompile(`(?s)\n\.bsteps \{.*?\}`).FindString(css)
-	if list == "" {
-		t.Fatal("app.css has no rule for .bsteps")
-	}
-	for _, not := range []string{"overflow", "max-height", "scrollbar-gutter"} {
-		if strings.Contains(list, not) {
-			t.Errorf(".bsteps %q has %s: the list of steps must not scroll inside its card", list, not)
-		}
-	}
-	start := strings.Index(css, "/* One rule for the cards of the dock")
-	end := strings.Index(css, "/* A card of the dock: its heading")
-	if start < 0 || end < start {
-		t.Fatal("app.css lacks the rules of the dock's cards")
-	}
-	dock := css[start:end]
-	for _, want := range []string{
-		".bedit > .bwork > .bbody {\n    flex: 1 0 auto;",
-		".bdev-wide .bdock { flex: 1 0 auto; }",
-		".bdock > .bselcard,\n  .bdock > .boptcard { flex: 0 0 auto; }",
-		".bdock > .bstepcard {\n    flex: 1 0 auto;",
-		".bdock > .bstepcard > .bsteps { flex: 0 0 auto; }",
-	} {
-		if !strings.Contains(dock, want) {
-			t.Errorf("the dock's rules lack %q", want)
-		}
-	}
-	for _, not := range []string{"overflow", "max-height", "min-height: 0", "minmax(0,", ":has(> .bmenu"} {
-		if strings.Contains(dock, not) {
-			t.Errorf("the dock's rules have %q: a card would shrink or scroll inside", not)
 		}
 	}
 }

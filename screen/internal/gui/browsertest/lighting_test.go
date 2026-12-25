@@ -112,12 +112,34 @@ func TestLayersMovedWithTheKeyboard(t *testing.T) {
 	p.press("Enter", 0)
 	p.press("Enter", 0)
 	p.layersAre("with the layer on top", "Wave, Status light, Highlight keys, Ripple")
-	p.focusIsOn("with the layer on top", "Move Wave down")
+	p.focusIsOn("with the layer on top", "Move Wave up")
+	var opacity string
+	p.js("getComputedStyle(document.activeElement).opacity", &opacity)
+	same(t, "the opacity of the focus around an arrow that can't be used", opacity, "1")
+	p.fromNow()
+	p.press("Enter", 0)
+	p.layersAre("after Enter with the layer on top", "Wave, Status light, Highlight keys, Ripple")
+	p.focusIsOn("after Enter with the layer on top", "Move Wave up")
+	p.press("Tab", 0)
+	p.focusIsOn("on the other arrow", "Move Wave down")
+	p.press("Tab", withShift)
+	var before bool
+	p.js("document.activeElement.matches("+text(t, brightnessBox)+")", &before)
+	same(t, "the focus before the arrow that can be used is on the checkbox above the list", before, true)
+	p.press("Tab", 0)
 	p.press("Enter", 0)
 	p.layersAre("after one step down", "Status light, Wave, Highlight keys, Ripple")
 	p.focusIsOn("after one step down", "Move Wave down")
 	p.press("Tab", withShift)
-	p.focusIsOn("on the other arrow", "Move Wave up")
+	p.focusIsOn("on the arrow that can be used again", "Move Wave up")
+	p.press("Tab", 0)
+	p.press("Enter", 0)
+	p.press("Enter", 0)
+	p.press("Enter", 0)
+	p.layersAre("with the layer at the bottom", "Status light, Highlight keys, Ripple, Wave")
+	p.focusIsOn("with the layer at the bottom", "Move Wave down")
+	p.press("Tab", withShift)
+	p.focusIsOn("before the arrow at the bottom", "Move Wave up")
 }
 
 type rowSeen struct {
@@ -141,7 +163,7 @@ func (p *page) rows() []rowSeen {
 		return {
 			name: at(row.querySelector(".lpart-title")), grip: at(row.querySelector(".lgrip")), up: at(arrows[0]), down: at(arrows[1]),
 			height: row.getBoundingClientRect().height, arrows: Array.from(arrows).filter(testPage.shows).length,
-			upDisabled: arrows[0].disabled, downDisabled: arrows[1].disabled
+			upDisabled: arrows[0].getAttribute("aria-disabled") === "true", downDisabled: arrows[1].getAttribute("aria-disabled") === "true"
 		};
 	})`, &out)
 	return out

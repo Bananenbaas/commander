@@ -102,19 +102,3 @@ func TestDefaultProfileTexts(t *testing.T) {
 		}
 	}
 }
-
-// TestProfileTabHasNoName: the KB7's Profile tab has no name of its own any
-// more; the name on the keyboard is the game profile's.
-func TestProfileTabHasNoName(t *testing.T) {
-	js := page(t, "profile.js")
-	for _, gone := range []string{"Name on the KB7", "Empty means: leave the KB7's name as it is.", "saveProfileName", "nameNotes", "pf-name"} {
-		if strings.Contains(js, gone) {
-			t.Errorf("profile.js still has %q", gone)
-		}
-	}
-	for _, want := range []string{"add(actCard, acts, dupNote, deleteNote);", "add(form, actCard);", "function isDirty() {\n      return false;\n    }"} {
-		if !strings.Contains(strings.ReplaceAll(js, "\r\n", "\n"), want) {
-			t.Errorf("profile.js lacks %s", want)
-		}
-	}
-}

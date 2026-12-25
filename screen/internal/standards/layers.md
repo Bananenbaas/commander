@@ -35,11 +35,11 @@ no other page. A script in a folder is named with it: `components/card.js`.
 - **Script base** (uses nothing): common.js, keys.js
 - **Components** (uses Script base): buttons.js, buttons/words.js, buttons/draft.js, buttons/crop.js, buttons/work.js, buttons/saves.js, buttons/store.js, buttons/drawn.js, buttons/signs.js, buttons/fields.js, buttons/sizes.js, buttons/grid.js, buttons/cards.js, buttons/offers.js, buttons/search.js, buttons/menu.js, buttons/danger.js, buttons/value.js, buttons/shows.js, buttons/picture.js, buttons/stage.js, buttons/icons.js, buttons/colors.js, buttons/look.js, buttons/loupe.js, buttons/record.js, buttons/steps.js, buttons/does.js, buttons/place.js, buttons/popupframe.js, buttons/popupsave.js, buttons/popup.js, buttons/page.js, closing.js, lightparts.js, mousepic.js, rename.js, service.js
 - **Pages** (uses Script base, Components):
-  - **KB7**: defaults.js, kb7buttons.js, lightadv.js, lighting.js, profile.js, screen.js
+  - **KB7**: defaults.js, kb7buttons.js, lightadv.js, lighting.js, mixer.js, screen.js
   - **G703**: mouse.js
   - **DisplayPad**: displaypad.js
   - **Motherboard**: motherboard.js
-  - **Game profiles**: games.js
+  - **Game profiles**: duplicate.js, games.js, kept.js
 - **Shell** (uses everything): app.js
 
 ## Devices

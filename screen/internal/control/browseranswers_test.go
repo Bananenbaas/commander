@@ -80,7 +80,6 @@ var answerTypes = map[string]any{
 	"plugins":                  pluginsOut{},
 	"plugins.icons":            iconsAnswer{},
 	"plugins.values":           valuesAnswer{},
-	"profileInfo":              profileInfoOut{},
 	"renderLockPicture":        pictureAnswer{},
 	"runningPrograms":          programsAnswer{},
 	"setPlugin":                setPluginAnswer{},
@@ -115,6 +114,11 @@ func savedMouse(t *testing.T) (*Service, map[string]any) {
 }
 
 var answersMade = map[string]func(*testing.T) any{
+	"deleteGameProfile": func(t *testing.T) any {
+		s := openService(t)
+		made := call(t, s, "saveGameProfile", `{"id":"","version":"","name":"New","shortName":"","program":"New.exe","kb7":null}`)
+		return call(t, s, "deleteGameProfile", argsOf(t, map[string]any{"id": made["id"], "version": made["version"]}))
+	},
 	"folderInfo": func(t *testing.T) any {
 		s := openService(t)
 		s.d.FolderHasSettings = func(string) (bool, error) { return false, nil }

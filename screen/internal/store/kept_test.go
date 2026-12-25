@@ -110,8 +110,8 @@ func TestDeleteWithFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Backups) != 3 {
-		t.Fatalf("Backups = %v, want the game file (hand-written), the KB7 file and the DisplayPad file", res.Backups)
+	if len(res.Moved) != 3 || len(res.Backups) != 0 {
+		t.Fatalf("Moved = %v, Backups = %v, want the game file, the KB7 file and the DisplayPad file moved", res.Moved, res.Backups)
 	}
 	after := snapshot(t, dir)
 	for rel := range after {
@@ -119,7 +119,7 @@ func TestDeleteWithFiles(t *testing.T) {
 			t.Errorf("%s was kept", rel)
 		}
 	}
-	for _, b := range res.Backups {
+	for _, b := range res.Moved {
 		if !strings.HasPrefix(b, "backup/changed/") || after[b] == "" && !strings.Contains(b, "displaypad") {
 			t.Errorf("backup %s", b)
 		}
@@ -274,37 +274,6 @@ func TestLoadKeptSlot(t *testing.T) {
 	}
 	if p, _ := loads(t, dir).Choose([]string{"StarCitizen.exe"}); p != 0 {
 		t.Errorf("Choose = %d, want the default profile's", p)
-	}
-}
-
-func TestDeleteProfileKeepsFiles(t *testing.T) {
-	dir := profileFolder(t, map[string]string{
-		"profiles/spare.toml":             "name = \"Spare\"\norder = 2\n[devices]\nkb7 = 2\n",
-		"devices/kb7/profiles/spare.toml": keptKB7File,
-	})
-	before := snapshot(t, dir)
-	_, data, err := LayoutFile(dir, 2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	res, err := DeleteProfile(dir, 2, Version(data), DeleteOpts{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.Change != Apply || len(res.Backups) != 0 {
-		t.Errorf("result = %+v", res)
-	}
-	if got := listKept(t, dir); !reflect.DeepEqual(got, []Kept{{ID: "spare", Name: "Spare"}}) {
-		t.Errorf("kept = %+v", got)
-	}
-	if len(loads(t, dir).Games) != 1 {
-		t.Error("Spare still loads")
-	}
-	if _, _, err := LoadKept(dir, "spare", false); err != nil {
-		t.Fatal(err)
-	}
-	if got := snapshot(t, dir); !reflect.DeepEqual(got, before) {
-		t.Errorf("after the load: %v", keys(got))
 	}
 }
 

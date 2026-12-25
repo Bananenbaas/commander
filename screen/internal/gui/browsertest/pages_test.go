@@ -20,7 +20,7 @@ var window = []place{
 	{page: "game:profiles/deep-dive.toml"},
 	{page: "game:profiles/music.toml"},
 	{page: "new"},
-	{page: "kb7", tabs: []string{"buttons", "lighting", "mixer", "profile", "screen", "advanced"}},
+	{page: "kb7", tabs: []string{"buttons", "lighting", "mixer", "screen", "advanced"}},
 	{page: "g703", tabs: []string{"g703:buttons", "g703:lighting", "g703:pointer", "g703:advanced"}},
 	{page: "displaypad", tabs: []string{"displaypad:buttons", "displaypad:screen", "displaypad:advanced"}},
 	{page: "motherboard", tabs: []string{"motherboard:lighting"}},

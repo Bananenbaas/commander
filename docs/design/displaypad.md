@@ -103,12 +103,17 @@ again after 5 s; nothing else is sent to it meanwhile.
 | Screen tab heading | Brightness |
 | Screen tab explanation | The brightness of the 12 screens. This applies to all game profiles. |
 | Screen tab heading | Lock screen picture |
-| Screen tab explanation | Shown over all 12 screens while Windows is locked. Without a picture they are black. |
+| Screen tab explanation | Shown over all 12 screens while Windows is locked. Without a picture they are black. This applies to all game profiles. |
 | Buttons | Choose picture, Remove picture |
 | No picture | No picture chosen yet. |
 | Saved, pad connected | the pad shows it at once; no text |
 | Saved, pad not connected | Saved. It goes to the DisplayPad when it is connected. |
 | Pictures failed | Could not send the pictures to the DisplayPad. The reason is in the log. |
+
+Since 2026-12-25 the game profiles stand above the tabs on every tab, with a dot
+at the active one while the DisplayPad is connected, as on the KB7's page. The
+KB7 alone has **+** and the count of its places. A button can be dragged onto a
+game profile in the row, as before.
 
 Everything else (the button editor, its steps and errors, Save, Cancel) uses
 the texts the KB7's Buttons tab has.

@@ -828,6 +828,7 @@
           }
           drawDots(dotsBox, on ? colors : []);
           setText(text, on ? words : "");
+          text.title = text.textContent;
           text.hidden = !on || !words;
           var shown = on && keys ? keys : [];
           if (caps.getAttribute("data-keys") !== shown.join(" ")) {
@@ -835,6 +836,7 @@
             K.caps(shown, caps);
           }
           caps.hidden = shown.length === 0;
+          caps.title = shown.join(", ");
         }
       };
     }

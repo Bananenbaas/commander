@@ -363,7 +363,7 @@ func TestButtonPageHeadsStandStill(t *testing.T) {
 		return out
 	}
 	for name, tabs := range map[string][]string{
-		"kb7":        {"buttons", "lighting", "mixer", "profile", "screen", "advanced"},
+		"kb7":        {"buttons", "lighting", "mixer", "screen", "advanced"},
 		"displaypad": {"displaypad:buttons", "displaypad:screen", "displaypad:advanced"},
 	} {
 		p := open(t, screen{width: 1150, height: 950})
@@ -384,10 +384,10 @@ func TestButtonPageKeepsTheWidths(t *testing.T) {
 		p.js("Math.round(document.querySelector("+text(t, selector)+").getBoundingClientRect().width)", &out)
 		return out
 	}
-	page, notice := width(".bpage"), width("#main .banner")
+	page, notice, tabs := width(".bpage"), width("#main .banner"), width("#main .tabs")
 	same(t, "the width of the page", page, 1100)
-	same(t, "the width of the row of tabs", width("#main .tabs"), 1100)
 	p.visitTab("kb7", "mixer")
+	same(t, "the width of the row of tabs on another tab", width("#main .tabs"), tabs)
 	same(t, "the width of a notice on another tab", width("#main .banner"), notice)
 }
 

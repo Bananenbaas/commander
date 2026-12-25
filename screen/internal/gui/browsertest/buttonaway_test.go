@@ -59,9 +59,6 @@ func (p *page) fieldsOff() bool {
 
 func (p *page) withoutSpaceTrader() {
 	p.t.Helper()
-	for range 3 {
-		p.next("profileInfo", object{"error": "profileInfo: there is no profile 2"})
-	}
 	p.js(`chrome.webview.postMessage(JSON.stringify({ id: 1e9, call: "deleteGameProfile", args: { id: "profiles/space-trader.toml", files: true } })), 0`, nil)
 	p.forward(time.Second)
 }

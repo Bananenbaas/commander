@@ -791,14 +791,6 @@ date = "2026-12-24"
 
 [[exception]]
 rule = 4
-place = "internal/gui/web/profile.js"
-what = "uses games.js"
-number = 1
-reason = "The question dialog stands in the page of the game profiles; it becomes a component"
-date = "2026-12-24"
-
-[[exception]]
-rule = 4
 place = "internal/gui/web/service.js"
 what = "device displaypad"
 number = 2

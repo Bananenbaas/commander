@@ -357,7 +357,7 @@ func (s *Service) worker() {
 		if !ok {
 			continue
 		}
-		data, err := json.Marshal(s.state(st))
+		data, err := bridge.Encode(s.state(st))
 		if err != nil {
 			s.logf("control: state event: %v", err)
 			continue
@@ -390,7 +390,7 @@ func (s *Service) UpdateFound() {
 	if closed {
 		return
 	}
-	data, err := json.Marshal(s.update())
+	data, err := bridge.Encode(s.update())
 	if err != nil {
 		s.logf("control: update event: %v", err)
 		return
@@ -871,8 +871,8 @@ func noArgs(args json.RawMessage) bool {
 var kb7Calls = map[string]bool{
 	"deviceProfile": true, "saveDeviceProfile": true,
 	"deviceLight": true, "saveDeviceLight": true, "lightFrames": true,
-	"mixer":       true,
-	"profileInfo": true, "duplicateProfile": true, "newProfile": true, "deleteProfile": true,
+	"mixer":      true,
+	"newProfile": true,
 	"saveScreen": true,
 	"defaults":   true, "restoreDefaults": true, "putProfilesBack": true, "keepAsIs": true, "saveDefaultsAgain": true, "factoryReset": true,
 	"saveToKB7": true,
@@ -1091,6 +1091,8 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		return map[string]any{"ok": true}, nil
 	case "saveGameProfile":
 		return s.saveGameProfile(args)
+	case "duplicateGameProfile":
+		return s.duplicateGameProfile(args)
 	case "deleteGameProfile":
 		return s.deleteGameProfile(args)
 	case "setDefaultProfile":
@@ -1103,14 +1105,8 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		return s.runningPrograms()
 	case "mixer":
 		return s.mixer(), nil
-	case "profileInfo":
-		return s.profileInfo(args)
-	case "duplicateProfile":
-		return s.duplicateProfile(args)
 	case "newProfile":
 		return s.newProfile()
-	case "deleteProfile":
-		return s.deleteProfile(args)
 	case "saveScreen":
 		return s.saveScreen(args)
 	case "defaults":

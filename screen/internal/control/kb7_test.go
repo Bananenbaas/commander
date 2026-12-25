@@ -19,6 +19,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
+	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 	padmodule "github.com/Bananenbaas/commander/screen/internal/modules/displaypad"
 	kb7module "github.com/Bananenbaas/commander/screen/internal/modules/kb7"
@@ -220,10 +221,7 @@ func kb7Steps(t *testing.T, s *Service, dir string) []goldenStep {
 	do("saveDeviceLight", `{"device":"kb7","profile":0,"version":"","light":null}`)
 	do("lightFrames", `{"device":"kb7","profile":0}`)
 	do("mixer", "")
-	do("profileInfo", `{"profile":0}`)
-	do("duplicateProfile", `{"profile":0}`)
 	do("newProfile", "")
-	do("deleteProfile", `{"profile":0}`)
 	do("saveScreen", `{"screenOffAfter":5}`)
 	do("defaults", "")
 	do("restoreDefaults", "")
@@ -247,6 +245,8 @@ func kb7Steps(t *testing.T, s *Service, dir string) []goldenStep {
 	}))
 	do("saveGameProfile", argsOf(t, map[string]any{"id": "", "version": "", "name": "Elite", "program": "Elite.exe"}))
 	do("gameProfile", `{"id":"profiles/sc.toml"}`)
+	do("duplicateGameProfile", `{"id":"profiles/sc.toml"}`)
+	do("duplicateGameProfile", `{"id":"desktop"}`)
 	do("deleteGameProfile", argsOf(t, map[string]any{"id": "profiles/elite.toml", "version": versionOf(t, dir, "profiles/elite.toml")}))
 	return steps
 }
@@ -340,7 +340,7 @@ func TestKB7ModuleOffIsNoKB7(t *testing.T) {
 			}
 			for rel := range after {
 				keptGame := strings.HasPrefix(rel, "backup/deleted/") && strings.Contains(rel, "/profiles/") && !strings.Contains(rel, "/devices/")
-				if _, ok := kb7Before[rel]; !ok && !strings.HasPrefix(rel, "profiles/") && !strings.HasPrefix(rel, "backup/changed/profiles-") && !keptGame {
+				if _, ok := kb7Before[rel]; !ok && !strings.HasPrefix(rel, "profiles/") && !strings.HasPrefix(rel, "backup/changed/profiles-") && !strings.HasPrefix(rel, layout.CopiesFolder+"/") && !keptGame {
 					t.Errorf("%s was written while the KB7 is off", rel)
 				}
 			}

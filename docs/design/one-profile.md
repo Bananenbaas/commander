@@ -284,9 +284,8 @@ short name (its layout was called StarCitizen too), DayZ got
   every device but the KB7 fell back to the default profile. The log line
   that names the profile the KB7 stays on after an Apply now gives the
   name the Apply wrote.
-- Duplicate and New on the KB7's page make a game profile without a
-  program; Delete there deletes such a game profile and refuses one with a
-  program, which is deleted from its own page.
+- New on the KB7's page makes a game profile without a program. Duplicate and
+  Delete stood there too until 2026-12-25 (see "Duplicate").
 - Desktop stays Desktop: it is shown when no game runs and cannot be
   deleted, until another game profile is made the default profile (see "The
   default profile").
@@ -296,8 +295,8 @@ Differences from the text above:
 - "Names that differ": a name on the keyboard that differs from the game
   profile's becomes its short name, so the keyboard keeps showing it, rather
   than being replaced by the game profile's name.
-- A game profile without a program can only be made by the rewrite and by
-  Duplicate and New on the KB7's page; New in the sidebar still asks for a
+- A game profile without a program can only be made by the rewrite, by
+  Duplicate and by New on the KB7's page; New in the sidebar still asks for a
   program.
 - A game profile on "(don't switch)" kept the behavior of before until
   step 4, which made it a game profile that is not on the KB7.
@@ -354,6 +353,37 @@ Differences from the text above:
   the page and not saved yet has no button either. The store keeps its
   rule: the default profile is on the KB7.
 
+### Duplicate (2026-12-25)
+
+Game profiles are managed in one place, the game profile's own page. The KB7's
+Profile tab is gone, and Duplicate stands beside "Make this the default
+profile", also on the default profile's page. The page of New has none.
+
+- **What it copies.** The game file without its program, the KB7 file and the
+  DisplayPad file. The G703 and the motherboard have no settings per game
+  profile, so there is nothing of theirs to copy. This holds while the KB7 is
+  switched off too. In a folder with its layouts still in the root, the copy's
+  KB7 settings wait in `devices/kb7/copies/` until the rewrite. A KB7 file that is missing gives the copy the default profile's. A game profile without
+  DisplayPad buttons of its own gives a copy without them. A dangerous plugin
+  action has to be held again in the copy (`confirm_off` is not copied).
+- **The name** gets " copy", then " copy 2". A short name gets the same
+  ending when it fits in 19 characters; otherwise the copy has no short name
+  and the KB7 shows its name.
+- **The place on the KB7.** The copy of a game profile on the KB7 gets the
+  lowest free place. With every place in use, or when the original isn't on the
+  KB7, the copy is off it, and its KB7 settings are kept in
+  `devices/kb7/profiles/<copy>.toml`, as after Take off. Put on uses them.
+- **Unsaved changes** are asked about first, by the save bar: the copy is made
+  of the game profile as it is saved.
+- **After it** the page of the copy opens with the name selected, so a new name
+  can be typed at once. When another page was opened meanwhile, or something was
+  typed, the window stays there and the copy is only in the sidebar. A failure
+  then also shows at the top of the page that is open.
+- **Twice.** The button waits while a copy is made, and the second click of a
+  double click does nothing. Two copies asked at the same time are made one
+  after the other, each with its own name and place.
+- **A failure** leaves nothing of the copy behind.
+
 ### Deleting and loading
 
 - **The question.** Delete on a game profile's page asks text 13 in a dialog
@@ -366,12 +396,8 @@ Differences from the text above:
   back to Delete. While the delete runs, "Delete" reads "Deleting" and the
   dialog stays. A refusal closes it and shows under the page's buttons, as
   before.
-- **Delete on the KB7's page** deletes a game profile without a program
-  (one that New or Duplicate there made). It asks the same question and
-  does the same delete, so a delete has one meaning; its old question ("Its
-  file is moved to the backup folder, so it can be restored.") is gone. It
-  still refuses a profile of the default profile or of a game profile with a
-  program, after the question, with the sentence of before.
+- **Delete on the KB7's page** (gone since 2026-12-25) deleted a game profile without a program
+  (one that New or Duplicate there made), with the same question.
 - **Without the box** the game profile leaves the folder: it is no longer in
   the sidebar, on a KB7 profile, shown on the DisplayPad, or a target of a
   switch. Its KB7 profile is free, as after any delete; the change is an
@@ -389,9 +415,9 @@ Differences from the text above:
 - **Two kept game profiles with one file name** never overwrite each other:
   the kept folder is named after the game file, and numbered when that
   name is taken (`kept/sc/`, then `kept/sc-2/`).
-- **With the box** the files go to `backup/` as a delete did before: the game
-  file only when it was written by hand (on the KB7's page always, as there
-  before), the KB7 file always. The DisplayPad file now goes to `backup/`
+- **With the box** the files go to `backup/`, the game file too: until
+  2026-12-25 only when it was written by hand, except on the KB7's page. The
+  page then says where they went. The DisplayPad file now goes to `backup/`
   with them; before this step it stayed in `displaypad/`, unused.
 - **A device that is switched off** keeps its file where it is, with or
   without the box: the KB7 file stays in `kb7/profiles/` and the DisplayPad
@@ -424,7 +450,7 @@ Differences from the text above:
     sentences a save gives ("Another game profile is called SC.", "Star
     Citizen already switches on StarCitizen.exe."), under the list after
     "Could not save:"; nothing is written.
-- The window's calls: `deleteGameProfile` and `deleteProfile` take `files`;
+- The window's calls: `deleteGameProfile` takes `files`;
   `keptGameProfiles` lists the kept game profiles and `loadGameProfile`
   loads one, with the answer of a save and the id of its page. Loading the
   folder, the window's view of it and the list write nothing.
@@ -511,7 +537,6 @@ Differences from the text above:
   `kb7.places` and `kb7.inUse`). The Profile tab lost the card "Profile"
   with "Slot 3 of 5" and "Used by: ..." or "No game profile uses this
   profile.": every KB7 profile is one game profile's, named on its chip.
-  With all five in use **+** is not shown and Duplicate keeps its line of
-  before, "The KB7 has five profiles and all five are in use.", a text from
-  before this design that names the KB7.
+  With all five in use **+** is not shown. The whole tab went on 2026-12-25
+  (see "Duplicate").
 

@@ -106,10 +106,7 @@ func SaveGame(dir, id, base string, g GameEdit) (file string, r Result, err erro
 		}
 		gf.Order++
 	}
-	delete(gf.Devices, "kb7")
-	if g.KB7 != nil {
-		gf.Devices["kb7"] = int64(*g.KB7)
-	}
+	putOnKB7(gf.Devices, g.KB7)
 	data, err := gf.Encode()
 	if err != nil {
 		return "", Result{}, err
@@ -357,7 +354,7 @@ func DeleteGame(dir, id, base string, o DeleteOpts) (Result, error) {
 	if err := v.commit(nil, &res); err != nil {
 		return res, err
 	}
-	if err := removeGame(v.abs, f, o, true, &res); err != nil {
+	if err := removeGame(v.abs, f, o, &res); err != nil {
 		return res, err
 	}
 	return res, nil

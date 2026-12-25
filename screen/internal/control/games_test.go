@@ -273,8 +273,8 @@ func TestSaveGameProfileRenamesDesktop(t *testing.T) {
 	if d := st["desktop"].(map[string]any); d["name"] != "Home" || d["kb7"] != float64(0) {
 		t.Errorf("state desktop: %v", d)
 	}
-	if info := call(t, s, "profileInfo", `{"profile":0}`); !reflect.DeepEqual(info["usedBy"], []any{"Home"}) {
-		t.Errorf("usedBy %v", info["usedBy"])
+	if got := kb7Names(t, s); got[0] != "Home" {
+		t.Errorf("the names on the KB7: %v", got)
 	}
 
 	v := versionOf(t, dir, "profiles/desktop.toml")
@@ -323,7 +323,7 @@ func TestKeptGameProfiles(t *testing.T) {
 		t.Errorf("none kept: %v", m)
 	}
 	m := call(t, s, "deleteGameProfile", argsOf(t, map[string]any{"id": "profiles/sc.toml", "version": versionOf(t, dir, "profiles/sc.toml")}))
-	if m["ok"] != true || c.apply != 1 {
+	if moved, ok := m["moved"].([]any); m["ok"] != true || c.apply != 1 || !ok || len(moved) != 0 {
 		t.Fatalf("delete: %v apply %d", m, c.apply)
 	}
 	want := map[string]any{"profiles": []any{map[string]any{"id": "sc", "name": "Star Citizen"}}}
@@ -342,7 +342,7 @@ func TestKeptGameProfiles(t *testing.T) {
 	}
 
 	m = call(t, s, "deleteGameProfile", argsOf(t, map[string]any{"id": "profiles/sc.toml", "version": versionOf(t, dir, "profiles/sc.toml"), "files": true}))
-	if m["ok"] != true {
+	if moved, _ := m["moved"].([]any); m["ok"] != true || len(moved) != 2 || len(m["backups"].([]any)) != 0 {
 		t.Fatalf("delete with its files: %v", m)
 	}
 	if m := call(t, s, "keptGameProfiles", ""); !reflect.DeepEqual(m, map[string]any{"profiles": []any{}}) {

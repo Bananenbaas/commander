@@ -136,7 +136,7 @@
       var box = kit.card("lparts", "Lighting");
       var list = el("div", "lpartlist");
       zones().forEach(function (z) {
-        var sum = [el("span", "lpart-text", effectName(z.effect))];
+        var sum = [kit.words(effectName(z.effect))];
         if (z.effect && z.effect !== "off") {
           sum.unshift(kit.dot(z.color, z.effect === "cycle"));
         }

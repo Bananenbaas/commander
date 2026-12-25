@@ -65,7 +65,7 @@ has a word for.
 | **factory settings** | what the device holds after a factory reset | factory layout, as it left the factory, stock |
 | **factory reset** | the device's own erase-everything command | reset to default, hard reset |
 | **your Commander settings** | everything Commander puts on a device from the configuration folder: buttons, names, lighting, pictures, mouse buttons and DPI | Commander profiles, Commander layout, your layout |
-| **profile** | one of the KB7's five slots, "profile 1" to "profile 5" | slot (except in "Slot 1 of 5" on the Profile tab), layout |
+| **profile** | one of the KB7's five slots, "profile 1" to "profile 5" | slot, layout |
 | **game profile** | the sidebar's entries, which choose a profile per game | game, mode |
 | **default profile** | the role: the game profile that shows when no game runs ("This is the default profile.", "Make this the default profile") | Desktop, as the name of the role |
 | **Desktop** | the name the default profile has at first, which the user can rename | |
@@ -497,14 +497,54 @@ Write the sentence as shipped software would, with contractions where
 they read naturally ("isn't", "it's"). Every text must be clear at first
 read to someone who never saw the design.
 
+### A game profile's page (2026-12-25)
+
+A game profile is managed on its own page and nowhere else: its name, its
+program, its place on a device, Make this the default profile, Duplicate and
+Delete. A device's page only lists the game profiles.
+
+Under the buttons stands one line about Duplicate:
+
+- "Duplicate copies everything in this game profile except the program that
+  starts it."
+- on the default profile's page, which has no program: "Duplicate copies
+  everything in this game profile."
+- while every place on the device is in use: "The KB7 already has 5 profiles, so
+  the copy won't be on it. Take one off, then put the copy on."
+
+The copy is called "Space Trader copy", then "Space Trader copy 2". Its page
+opens with "This is a copy of Space Trader." A failure stands under the line:
+"Could not duplicate. ..." with the reason. When another page is open by then, it
+also stands at the top of that page, with the name: "Could not duplicate Space
+Trader. The drive is full." It goes when you leave that page. Only the game profile
+that is copied has a button that reads "Duplicating".
+
+After a delete the default profile's page says "Space Trader was deleted." With
+"Also delete its files from the disk" ticked, a second line says where they went:
+
+- one file: "Its file was moved to backup/changed/profiles-space-trader-....toml, so
+  it can be restored."
+- more than one: "Its files were moved to backup/changed, so they can be restored."
+
 ### A device page
 
 Every device page has the same parts where the device has them, in this
-order: Buttons, Lighting, Sensitivity (mouse), Mixer (KB7), Profile (KB7),
+order: Buttons, Lighting, Sensitivity (mouse), Mixer (KB7),
 Screen (KB7, DisplayPad), Advanced. The Advanced tab is always last and holds
 what users rarely need. This is the standard for every device, also for one
 added later:
 
+- A device with settings per game profile has the row of game profiles above
+  its tabs, on every tab, with a dot at the active one. The KB7 also has **+**
+  and the count of its places. The G703 and the motherboard have no settings per
+  game profile, so they have no row.
+- The heading, the line under it, Rename, the row and the tabs stand in the same
+  place and look the same on every tab of a device, in a window of any width.
+- On a page with that row, a setting that is the same in every game profile says
+  so at the end of its explanation: "This applies to all game profiles." The
+  Advanced tab doesn't say it: its cards are about the whole device or a Windows
+  service, and restoring the default settings changes no game profile in
+  Commander.
 - Its cards come in this order: Defaults, Factory reset, then the card of the
   vendor's Windows service. A device has only the cards it needs. A device
   without any has no Advanced tab.

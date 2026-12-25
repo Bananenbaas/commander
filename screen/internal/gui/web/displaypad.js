@@ -44,7 +44,7 @@
   var BRIGHTNESS = "Brightness";
   var BRIGHTNESS_NOTE = "The brightness of the 12 screens. This applies to all game profiles.";
   var LOCK = "Lock screen picture";
-  var LOCK_NOTE = "Shown over all 12 screens while Windows is locked. Without a picture they are black.";
+  var LOCK_NOTE = "Shown over all 12 screens while Windows is locked. Without a picture they are black. This applies to all game profiles.";
   var NO_PICTURE = "No picture chosen yet.";
   // noneOwn is the line of a game profile without buttons of its own; desk
   // is the default profile's name.
@@ -273,11 +273,13 @@
     lockSec.appendChild(lockHead);
     var lockCard = el("div", "card");
     var lockHint = el("p", "note", LOCK_NOTE);
+    lockHint.id = "dp-lock-hint";
     var lockText = el("p", "note");
     var lockRow = el("div", "row");
     var chooseBtn = el("button", "bsmall", "Choose picture");
     chooseBtn.type = "button";
     chooseBtn.setAttribute("data-key", "displaypad:choose");
+    chooseBtn.setAttribute("aria-describedby", "dp-lock-hint");
     var removeBtn = el("button", "bsmall", "Remove picture");
     removeBtn.type = "button";
     removeBtn.setAttribute("data-key", "displaypad:remove");
