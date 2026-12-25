@@ -1329,7 +1329,7 @@ func TestMouseRestoreDialog(t *testing.T) {
 		"askDlg = window.CommanderGames.askDialog(el);",
 		"askDlg.node.addEventListener(\"close\", function () {\n          focusKey(\"mp:restore\");\n        });",
 		"askDlg.open(askText(), RESTORE, back, function () {\n        restore();\n      }, askMoreText());",
-		"if (!pg.info || !found() || ghub() || pg.tab !== advanced.id) {\n        askDlg.close();\n        return;\n      }\n      askDlg.hold(writing());",
+		"if (!pg.info || !found() || pg.away || ghub() || pg.tab !== advanced.id) {\n        askDlg.close();\n        return;\n      }\n      askDlg.hold(writing());",
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("mouse.js lacks %s", want)

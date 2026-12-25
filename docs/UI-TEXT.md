@@ -493,7 +493,9 @@ line of its own.
   G703 in Commander."
 - The hollow ring, with a gray edge: the device isn't connected. "KB7 not
   connected.", and only where users can do more than plug it in: "Turn it on, or plug
-  in its receiver."
+  in its receiver." The G703's page then shows nothing else, unless it has unsaved
+  changes: those stay on the page under the notice, also after a Save that failed
+  because the mouse was gone.
 
 A device whose firmware Commander doesn't support (2026-12-24) has these
 sentences on its page, in the sidebar's popover and, for the KB7, in the one

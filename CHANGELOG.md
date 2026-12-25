@@ -157,6 +157,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   other game profile without a word.
 - G703: the page now shows right away that the mouse isn't connected anymore. When
   you go to another tab, recording a key stops.
+- G703: when the mouse disconnects while you have unsaved changes, the page now says
+  so and keeps your changes. Before, Save said it first, and your changes were lost.
 - Settings: when you change two settings right after each other, both now stay
   as you set them.
 - Commander now says so when it can't open the help page or its page on GitHub,
@@ -193,6 +195,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   profile it follows, and the names of your devices and which ones are turned on
   from `config\commander`. For your safety it doesn't copy the rest: check your update
   and log settings, and turn on your plugins again.
+- Device test: when a device disconnects, the test now says to connect it to the same
+  USB port again. It doesn't find the device on another one.
 - The Setup now tells you when it couldn't save your configuration folder, Start
   with Windows, or the update check. Until now, only a log said so.
 
