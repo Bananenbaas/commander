@@ -550,8 +550,8 @@ func TestLastLightingWaitsAfterTheMixerList(t *testing.T) {
 				if len(h.listAt) < 2 {
 					t.Fatalf("mixer lists at %v, want at least 2", h.listAt)
 				}
-				if set, want := h.setAfter(h.listAt[1]+1), h.listAt[1]+busyGap; set != want {
-					t.Errorf("the last lighting set at %v, want %v", set, want)
+				if set, want := h.setAfter(h.listAt[1]+1), h.listAt[1]+busyGap; set < want || set > want+frameGap {
+					t.Errorf("the last lighting set at %v, want from %v to %v", set, want, want+frameGap)
 				}
 				h.wantLogged(0, "acknowledgement")
 			})
@@ -604,4 +604,159 @@ func TestFirstMissedLightingAnswerWritesTheRecentTrace(t *testing.T) {
 		}
 		h.wantLogged(0, "trace dump")
 	})
+}
+
+func storedGreen() proto.LightPayload {
+	var p proto.LightPayload
+	for i := range 112 {
+		proto.SetLED(&p, i, 0, 150, 0)
+	}
+	return p
+}
+
+func (h *harness) wantOneRest(from time.Duration, want proto.LightPayload) {
+	h.t.Helper()
+	names := map[proto.LightPayload]string{storedBlue(): "profile 2's", storedGreen(): "profile 4's", {}: "no stored"}
+	var got []string
+	for _, f := range h.frames {
+		if name, ok := names[f.p]; ok && f.at >= from {
+			got = append(got, name)
+		}
+	}
+	if !slices.Equal(got, []string{names[want]}) {
+		h.t.Errorf("last lighting sets with %q colors, want one with %s", got, names[want])
+	}
+}
+
+func TestLastLightingIsOfTheActiveProfile(t *testing.T) {
+	on := func(p byte) item { return event(proto.ProfileChanged{Profile: p}) }
+	const ms = time.Millisecond
+	for _, c := range []struct {
+		name string
+		list bool
+		stop time.Duration
+		then []item
+		want proto.LightPayload
+	}{
+		{"two profiles without lighting", true, 0,
+			[]item{idleFor(100 * ms), on(2), idleFor(300 * ms), on(4)}, storedGreen()},
+		{"back to the lit profile", true, 0,
+			[]item{idleFor(100 * ms), on(2), idleFor(300 * ms), on(0)}, proto.LightPayload{}},
+		{"both switches waiting to be read", false, 0,
+			[]item{on(2), on(4)}, storedGreen()},
+		{"stopping", true, 100 * ms,
+			[]item{idleFor(300 * ms), on(4)}, storedGreen()},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			test(t, func(h *harness) {
+				a := newAudio(h, 50, prog("a", "Steam", 42))
+				cfg := litConfig(t)
+				h.lit(cfg)
+				h.stored = map[byte]proto.LightPayload{2: storedBlue(), 4: storedGreen()}
+				h.onPoll[3] = func() {
+					if c.list {
+						a.change(func(a *fakeAudio) { a.progs = append(a.progs, prog("b", "Opera", 100)) })
+					}
+					if c.stop > 0 {
+						time.AfterFunc(c.stop, h.cancel)
+					}
+					h.push(c.then...)
+				}
+				h.onPoll[5] = h.cancel
+				h.run(cfg)
+				h.wantOneRest(h.pollTimes[3], c.want)
+			})
+		})
+	}
+}
+
+func TestButtonsWorkWhileTheLastLightingWaits(t *testing.T) {
+	test(t, func(h *harness) {
+		a := newAudio(h, 50, prog("a", "Steam", 42))
+		cfg := litConfig(t)
+		h.lit(cfg)
+		h.onPoll[3] = func() {
+			a.change(func(a *fakeAudio) { a.progs = append(a.progs, prog("b", "Opera", 100)) })
+			h.push(script(idleFor(50*time.Millisecond), event(proto.ProfileChanged{Profile: 2}),
+				idleFor(50*time.Millisecond), tap(3))...)
+		}
+		h.onPoll[5] = h.cancel
+		h.run(cfg)
+		if len(h.downAt) != 1 {
+			t.Fatalf("keys down at %v, want one", h.downAt)
+		}
+		if want := h.pollTimes[3] + 100*time.Millisecond; h.downAt[0] != want {
+			t.Errorf("the button sent its key at %v, want %v", h.downAt[0], want)
+		}
+	})
+}
+
+func TestLastLightingWaitsForAHeldLockKey(t *testing.T) {
+	test(t, func(h *harness) {
+		a := newAudio(h, 50, prog("a", "Steam", 42))
+		cfg := litConfig(t)
+		h.lit(cfg)
+		h.stored = map[byte]proto.LightPayload{2: storedBlue()}
+		const from, to = 6300 * time.Millisecond, 7500 * time.Millisecond
+		h.lockHeld = func() bool {
+			at := time.Since(h.start)
+			return at >= from && at < to
+		}
+		h.onPoll[3] = func() {
+			a.change(func(a *fakeAudio) { a.progs = append(a.progs, prog("b", "Opera", 100)) })
+			h.push(idleFor(100*time.Millisecond), event(proto.ProfileChanged{Profile: 2}))
+		}
+		h.onPoll[5] = h.cancel
+		h.run(cfg)
+		if h.pollTimes[3] != 6*time.Second {
+			t.Fatalf("poll 3 at %v, want 6s", h.pollTimes[3])
+		}
+		if set := h.setAfter(6*time.Second + 1); set < to {
+			t.Errorf("a lighting set at %v, while a lock key was held from %v to %v", set, from, to)
+		}
+		h.wantOneRest(6*time.Second, storedBlue())
+	})
+}
+
+func TestLightingGoesOnWhileTheProgramsKeepChanging(t *testing.T) {
+	for _, every := range []time.Duration{100, 300, 500, 700, 1000} {
+		every *= time.Millisecond
+		t.Run(every.String(), func(t *testing.T) {
+			test(t, func(h *harness) {
+				a := newAudio(h, 50, prog("a", "Steam", 42))
+				cfg := litConfig(t)
+				h.lit(cfg)
+				h.busyAfterAList()
+				n := 0
+				var rename func()
+				rename = func() {
+					if h.ctx.Err() != nil {
+						return
+					}
+					n++
+					a.change(func(a *fakeAudio) { a.progs[0].Name = fmt.Sprintf("Song %d", n) })
+					time.AfterFunc(every, rename)
+				}
+				time.AfterFunc(every, rename)
+				h.onPoll[10] = h.cancel
+				h.run(cfg)
+				if len(h.listAt) < 10 {
+					t.Fatalf("mixer lists at %v, want at least 10", h.listAt)
+				}
+				lists, sets := 0, 0
+				for _, s := range h.log {
+					switch {
+					case strings.HasPrefix(s, "list "):
+						if lists > 0 && sets == 0 {
+							t.Errorf("no lighting set between the mixer lists at %v and %v", h.listAt[lists-1], h.listAt[lists])
+						}
+						lists, sets = lists+1, 0
+					case strings.HasPrefix(s, "frame"):
+						sets++
+					}
+				}
+				h.wantLogged(0, "acknowledgement")
+			})
+		})
+	}
 }

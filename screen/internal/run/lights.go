@@ -21,6 +21,8 @@ const quiet = 2500 * time.Millisecond
 
 const lockWait = 250 * time.Millisecond
 
+const restRead = time.Millisecond
+
 const silentDump = 2
 
 func (l *loop) locked() bool {
@@ -176,8 +178,12 @@ func (l *loop) noteStarts(running map[string]bool) {
 	}
 }
 
+func (l *loop) resting() bool {
+	return l.eng != nil && l.kb != nil && l.streamed && !l.eng.Lit(l.active)
+}
+
 func (l *loop) frameDue() (time.Time, bool) {
-	if l.eng == nil || l.kb == nil || !l.eng.Lit(l.active) {
+	if l.eng == nil || l.kb == nil || !l.eng.Lit(l.active) && !l.resting() {
 		return time.Time{}, false
 	}
 	if l.nextFrame.Before(l.mix.settled) {
@@ -186,7 +192,15 @@ func (l *loop) frameDue() (time.Time, bool) {
 	return l.nextFrame, true
 }
 
+func (l *loop) lightsFirst() bool {
+	_, due := l.frameDue()
+	return due && (l.mix.owed || l.resting())
+}
+
 func (l *loop) frame(ctx context.Context) {
+	if l.resting() && l.read(ctx, restRead) {
+		return
+	}
 	every := time.Second / time.Duration(l.eng.FPS())
 	if l.locked() {
 		now := l.now()
@@ -199,6 +213,14 @@ func (l *loop) frame(ctx context.Context) {
 	if !l.pausedAt.IsZero() {
 		l.lag += l.now().Sub(l.pausedAt)
 		l.pausedAt = time.Time{}
+	}
+	l.mix.owed = false
+	if l.resting() {
+		if err := l.sendRest(); err != nil {
+			l.logf("lighting the keyboard: %v; opening it again", err)
+			l.drop(ctx)
+		}
+		return
 	}
 	next := l.nextFrame.Add(every)
 	if l.signals != nil {
@@ -259,6 +281,9 @@ func (l *loop) rest() error {
 	if l.eng == nil || l.kb == nil || !l.streamed {
 		return nil
 	}
+	if err := l.settle(); err != nil {
+		return err
+	}
 	if _, ok := l.stored[l.active]; !ok {
 		if err := l.readLights(); err != nil {
 			return fmt.Errorf("reading the stored lighting of profile %d: %w", l.active, err)
@@ -267,16 +292,28 @@ func (l *loop) rest() error {
 	return l.sendRest()
 }
 
-func (l *loop) sendRest() error {
-	if !l.streamed {
-		return nil
+func (l *loop) settle() error {
+	for {
+		left := l.mix.settled.Sub(l.now())
+		if left <= 0 {
+			return nil
+		}
+		ev, err := l.kb.NextEvent(min(left, readTimeout))
+		if err != nil && !errors.Is(err, device.ErrTimeout) {
+			return fmt.Errorf("waiting before the last lighting set: %w", err)
+		}
+		if p, ok := ev.(proto.ProfileChanged); ok {
+			l.active = p.Profile
+		}
 	}
+}
+
+func (l *loop) sendRest() error {
 	l.streamed = false
 	p := l.restFrame()
 	if p == nil {
 		return nil
 	}
-	time.Sleep(l.mix.settled.Sub(l.now()))
 	_, err := l.stream(p)
 	return err
 }
@@ -319,12 +356,8 @@ func (l *loop) activate(ctx context.Context) bool {
 		l.drop(ctx)
 		return false
 	}
-	if !l.eng.Lit(l.active) {
-		if err := l.sendRest(); err != nil {
-			l.logf("lighting the keyboard: %v; opening it again", err)
-			l.drop(ctx)
-			return false
-		}
+	if l.resting() {
+		l.nextFrame = l.now()
 	}
 	return true
 }

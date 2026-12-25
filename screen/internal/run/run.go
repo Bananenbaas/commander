@@ -651,7 +651,7 @@ func (l *loop) connect(ctx context.Context) {
 	l.failures = 0
 	l.resume = nil
 	l.nextFrame, l.streamed, l.ackLogged, l.lockLogged = l.now().Add(quiet), false, false, false
-	l.mix.after = l.now().Add(quiet)
+	l.mix.after, l.mix.owed = l.now().Add(quiet), false
 	l.startHealth()
 	l.readNames()
 	if !l.switchTo(ctx, target, how) {

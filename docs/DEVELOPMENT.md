@@ -848,9 +848,10 @@ Tests that set the level set it back to Normal and register `nil` in a
   ignores the volume frames sent right after the list (`0x28`), so they wait
   `mixSettle` (600 ms; Swarm II waits about 580 ms). The lighting waits the
   same time: `frameDue` gives no set before `mixer.settled`, and the last set
-  before a stop, or before a profile without lighting, waits for it too. The
-  time counts from the end of the list write, also of one that failed, as the
-  keyboard may have taken it. The 2.5 s after `0x0e` do not cover it: the two
+  before a stop, or before a profile without lighting, waits for it too (see
+  "The last lighting set" in [`code/run.md`](code/run.md)). The time counts
+  from the end of the list write, also of one that failed, as the keyboard
+  may have taken it. The 2.5 s after `0x0e` do not cover it: the two
   profile switches of a start can take longer than that, and then the list and
   the first set went out back to back. In Commander's log the first set after
   a start then missed the answer to bank 1. That the list is the cause is not
