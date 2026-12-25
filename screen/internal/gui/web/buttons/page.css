@@ -117,6 +117,8 @@
   :root:not([data-theme]) .bpage { --frame: var(--focus); }
 }
 
+.bpage :is(button, .note) { scroll-margin-bottom: var(--under); }
+
 .bset {
   display: grid;
   grid-template-columns: var(--gw) minmax(0, 1fr);

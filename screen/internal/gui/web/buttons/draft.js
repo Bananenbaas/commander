@@ -22,6 +22,16 @@
     })[0] || null;
   }
 
+  function samePlace(a, b) {
+    return a.page === b.page && a.position === b.position;
+  }
+
+  function without(list, at) {
+    return list.filter(function (b) {
+      return !samePlace(b, at);
+    });
+  }
+
   function allPaints() {
     if (!paints) {
       var root = getComputedStyle(document.documentElement);
@@ -81,6 +91,11 @@
 
   function alike(a, b) {
     return canonical(a) === canonical(b);
+  }
+
+  function sameButton(a, b) {
+    var anywhere = { page: 0, position: 0 };
+    return alike(Object.assign({}, a, anywhere), Object.assign({}, b, anywhere));
   }
 
   function rebase(was, draft, now) {
@@ -204,7 +219,7 @@
   }
 
   window.CommanderButtonDraft = {
-    hasPlace: hasPlace, copy: copy, find: find, newButton: newButton, sorted: sorted, same: same, look: look, lookKey: lookKey,
-    alike: alike, rebase: rebase, clash: clash, swap: swap, pageChecks: pageChecks, stepKind: stepKind, splitArgs: splitArgs, joinArgs: joinArgs, paints: allPaints
+    hasPlace: hasPlace, copy: copy, find: find, samePlace: samePlace, without: without, newButton: newButton, sorted: sorted, same: same, look: look, lookKey: lookKey,
+    alike: alike, sameButton: sameButton, rebase: rebase, clash: clash, swap: swap, pageChecks: pageChecks, stepKind: stepKind, splitArgs: splitArgs, joinArgs: joinArgs, paints: allPaints
   };
 })();

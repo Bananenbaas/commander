@@ -17,6 +17,7 @@ func init() {
 		TestChangedOutsideAtAnotherPlace, TestChangedOutsideAtTheSamePlace, TestSaveMeetsAnOutsideChange, TestOlderReadAfterASaveOfButtons, TestChangeDuringASaveOfButtons,
 		TestProfileDeletedWithChangesWaiting, TestProfileDeletedThatWaitsOnAnotherDevice, TestDraggedWhileItIsPlaced, TestAnswerWhileAButtonIsPlaced,
 		TestPlacedInAProfileThatDoesNotLoad, TestPlacedOnAnotherDevice, TestDraftOfWaitingChanges, TestPlaceOfTheDeleteButton, TestLayoutOfWaitingChanges,
+		TestProblemsMoveWithTheirButtons, TestFocusAboveTheSaveBar,
 	)
 }
 
@@ -418,6 +419,7 @@ func TestChangedOutsideAtTheSamePlace(t *testing.T) {
 		p.wake()
 		same(t, "the buttons", p.titlesShown(), "Lights - Map - - - - - - - - -")
 		same(t, "the lines", p.say(".bnote"), outsideLine+" / "+dragHint)
+		p.clearOfTheBar("the line about the outside change", ".bnote .warm")
 		p.fromNow()
 		clicking(c.answer)(p)
 		same(t, "the buttons after the answer", p.titlesShown(), c.after)
@@ -691,6 +693,58 @@ func TestPlaceOfTheDeleteButton(t *testing.T) {
 				if sign, word := p.side(deleteButton+" svg"), p.side(deleteButton+" span"); sign.Left < remove.Left+7.5 || word.Right > remove.Right-7.5 {
 					t.Errorf("%sthe sign and the word stand from %.1f to %.1f in Delete, from %.1f to %.1f", where, sign.Left, word.Right, remove.Left, remove.Right)
 				}
+			}
+		})
+	}
+}
+
+func TestProblemsMoveWithTheirButtons(t *testing.T) {
+	const noKeys = "Pick the keys for this step."
+	p := open(t, screen{})
+	p.deleteAt(5)
+	p.next("saveDeviceProfile", object{"file": "save.failed", "change": object{"errors": []object{{"page": 1, "position": 2, "field": "action", "step": 0, "message": noKeys}}}})
+	clicking(saveButton)(p)
+	for _, drag := range []struct {
+		from, to int
+		mark     string
+	}{{0, 8, "place:2"}, {2, 5, "place:5"}, {1, 5, "place:1"}} {
+		p.dragAndDrop(at(drag.from), at(drag.to), still)
+		same(t, fmt.Sprintf("the mark after a drag from %d to %d", drag.from, drag.to), p.flagged(), drag.mark)
+	}
+	clicking(at(1))(p)
+	same(t, "the chosen button", p.chosen(), "Row 1, place 2: Map. "+noKeys)
+	same(t, "the second card", strings.HasSuffix(p.say(secondCard), noKeys+" / Change"), true)
+}
+
+func (p *page) clearOfTheBar(what, selector string) {
+	p.t.Helper()
+	if n, bar := p.side(selector), p.side(".savebar"); n.Bottom > bar.Top-12 || n.Top < 0 {
+		p.t.Errorf("%s stands from %.0f to %.0f, and the bar with the band around it begins at %.0f", what, n.Top, n.Bottom, bar.Top-12)
+	}
+}
+
+func TestFocusAboveTheSaveBar(t *testing.T) {
+	for _, on := range buttonPages {
+		t.Run(on.name, func(t *testing.T) {
+			t.Parallel()
+			p := open(t, screen{width: 900, height: 600})
+			p.visitTab(on.page, on.tab)
+			p.deleteAt(1)
+			p.setFocus(at(0))
+			reached := ""
+			for reached != "change:does" {
+				p.press("Tab", 0)
+				p.forward(500 * time.Millisecond)
+				now := p.seen().Focus
+				if now == reached || !strings.Contains(now, ":") || strings.HasPrefix(now, "save:") {
+					t.Fatalf("Tab went from %q to %q", reached, now)
+				}
+				reached = now
+				p.clearOfTheBar(reached, keyed(reached))
+			}
+			for range 2 {
+				p.press("Tab", withShift)
+				p.clearOfTheBar("after Shift+Tab "+p.seen().Focus, keyed(p.seen().Focus))
 			}
 		})
 	}

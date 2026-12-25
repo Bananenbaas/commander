@@ -52,7 +52,7 @@
       button.addEventListener("click", function (e) {
         choose(page, at.position);
         if (!e.detail || !store.at(page, at.position)) {
-          opens(1, "place:" + at.position);
+          opens(1);
         }
       });
       button.addEventListener("keydown", function (e) {

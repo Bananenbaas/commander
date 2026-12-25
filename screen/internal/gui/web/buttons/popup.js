@@ -151,6 +151,9 @@
         })[0];
         return found ? found.message : "";
       },
+      add: function (field, message) {
+        list = list.concat({ field: field, step: -1, message: message });
+      },
       drop: function (field) {
         list = list.filter(function (e) {
           return e.field !== field && !((field === "state" || field === "plugin") && e.field === "action" && stepOf(e) < 0);
@@ -174,6 +177,31 @@
     };
   }
 
+  function answers(api, failed) {
+    var open = [];
+    return {
+      wait: function (field, promise) {
+        var mine = promise.then(function (text) {
+          return typeof text === "string" ? text : "";
+        }, function (err) {
+          return api.plainError(W.shows.noFile, err);
+        }).then(function (text) {
+          open.splice(open.indexOf(mine), 1);
+          if (text) {
+            failed(field, text);
+          }
+          return !text;
+        });
+        open.push(mine);
+      },
+      all: function all(before) {
+        return !open.length ? Promise.resolve(before) : Promise.all(open).then(function (fine) {
+          return all(before && fine.every(Boolean));
+        });
+      }
+    };
+  }
+
   function makeContext(p, api, store, pictures, act) {
     var device = api.device;
     function listed(name) {
@@ -190,7 +218,7 @@
       step: function () {
         return p.step;
       },
-      edit: act.edit, errors: p.problems.ask, deeper: act.deeper, up: act.up, say: act.say, button: button,
+      edit: act.edit, wait: p.answers.wait, errors: p.problems.ask, deeper: act.deeper, up: act.up, say: act.say, button: button,
       list: function () {
         return D.sorted(store.list().filter(function (b) {
           return b.page !== p.place.page || b.position !== p.place.position;
@@ -208,8 +236,8 @@
     var button = store.at(o.place.page, o.place.position);
     var p = {
       place: { page: o.place.page, position: o.place.position }, isNew: !button, work: Work.begin(button, o.place, api.device),
-      opened: store.opened(o.place.page, o.place.position), problems: problems(),
-      step: 0, far: 0, parts: [], level: null, busy: false, said: "", text: ""
+      opened: store.opened(o.place.page, o.place.position), problems: problems(), answers: answers(api, failed),
+      step: 0, far: 0, parts: [], level: null, busy: false, sealed: false, other: null, said: "", text: ""
     };
     var first = Work.finish(p.work);
     var ui = frame(o.steps, p.isNew, { step: go, cancel: close, back: back, next: next, save: save });
@@ -233,12 +261,6 @@
     stand(ui, api.device.ratio);
     go(p.isNew ? o.steps[0] : o.step);
 
-    function each(name) {
-      p.parts.concat(p.level ? p.level.part : []).forEach(function (part) {
-        part[name]();
-      });
-    }
-
     function drawn() {
       stage.refresh();
       if (loupe) {
@@ -248,7 +270,9 @@
 
     function refresh() {
       p.problems.asking();
-      each("refresh");
+      (p.level ? [p.level.part] : p.parts).forEach(function (part) {
+        part.refresh();
+      });
       drawn();
       draw();
     }
@@ -333,8 +357,16 @@
       }
     }
 
+    function failed(field, text) {
+      if (!p.sealed) {
+        p.problems.drop(field);
+        p.problems.add(field, text);
+        refresh();
+      }
+    }
+
     function edit(field, fn) {
-      if (p.busy) {
+      if (p.sealed) {
         return;
       }
       fn(p.work);
@@ -367,8 +399,7 @@
       });
       ui.body.setAttribute("data-level", name);
       ui.body.appendChild(p.level.part.node);
-      p.level.part.refresh();
-      draw();
+      refresh();
       focusFirst([p.level.part]);
     }
 
@@ -424,38 +455,46 @@
       F.closeTip();
       p.busy = true;
       p.said = p.text = "";
+      p.other = null;
       p.problems.set([]);
       draw();
       ui.save.focus();
-      store.saveButton(p.place.page, p.place.position, Work.finish(p.work), p.opened).then(answer, function (err) {
+      p.answers.all(true).then(function (fine) {
+        p.sealed = fine;
+        return fine ? store.saveButton(p.place.page, p.place.position, Work.finish(p.work), p.opened) : null;
+      }).then(answer, function (err) {
         answer({ ok: false, kind: "error", errors: [], text: api.plainError(W.page.notSaved, err) });
       });
     }
 
     function answer(res) {
-      p.busy = false;
-      if (res.ok || res.kind === "gone") {
+      p.busy = p.sealed = false;
+      if (res && (res.ok || res.kind === "gone")) {
         close();
         if (res.ok && api.savedNow) {
           api.savedNow();
         }
         return;
       }
-      p.text = res.text;
-      p.problems.set(res.errors);
+      if (res) {
+        p.text = res.text;
+        p.other = res.other || null;
+        p.problems.set(res.errors);
+      }
       var step = p.problems.goTo(o.steps, p.step);
       if (step !== p.step) {
         go(step);
       } else {
         refresh();
       }
-      var wrong = ui.body.querySelector("[aria-invalid='true']");
+      var wrong = (p.level ? p.level.part.node : ui.body).querySelector("[aria-invalid='true']");
       if (wrong) {
         wrong.focus();
       }
     }
 
     function close() {
+      p.sealed = true;
       unfollow();
       F.closeTip();
       endParts();
@@ -469,6 +508,7 @@
       if (to) {
         to.focus({ preventScroll: true });
       }
+      o.onClose(p.other);
     }
 
     return {

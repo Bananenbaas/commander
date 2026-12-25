@@ -582,10 +582,10 @@ func TestPopupSaveWithWaitingChanges(t *testing.T) {
 
 func TestPopupSaveAfterAPlacement(t *testing.T) {
 	p := open(t, screen{before: keepStores})
+	p.lightsX()
 	p.next("placeButton", object{"wait": true})
 	p.put("copy", 1, "displaypad", "desktop")
 	p.fromNow()
-	p.lightsX()
 	clicking(popupSave)(p)
 	same(t, "the saves while a button is placed", p.saves(), []string{})
 	same(t, "the foot while a button is placed", p.foot(), "Cancel off, Saving blue busy")

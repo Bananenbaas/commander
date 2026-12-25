@@ -150,7 +150,7 @@ func TestOneLevelDeeper(t *testing.T) {
 	p.js(down, nil)
 	p.log()
 	p.js(`testCtx.edit("symbol", function (w) { w.symbol = "a.png"; }), testCtx.up()`, nil)
-	same(t, "the parts after a choice", p.log(), "look drawn, icons drawn, icons ended, look drawn")
+	same(t, "the parts after a choice", p.log(), "icons drawn, icons ended, look drawn")
 	p.focus("after a choice", "pop:test:look")
 	p.js(down, nil)
 	p.js(`testCtx.deeper("color", testPart("color").create, "pop:test:look")`, nil)
