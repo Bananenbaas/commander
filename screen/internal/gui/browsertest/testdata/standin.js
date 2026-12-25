@@ -311,7 +311,9 @@
     var button = a.source.filter(function (b) {
       return b.page === a.page && b.position === a.position;
     })[0];
-    var list = target.buttons.concat([Object.assign({}, button, { page: page, position: free })]);
+    var placed = Object.assign({}, button, { page: page, position: free });
+    delete placed.confirmOff;
+    var list = target.buttons.concat([placed]);
     return filled("placeButton", {
       source: same ? list : a.mode === "move" ? without(a.source, button) : a.source,
       target: list, version: target.version, states: target.states, page: page, position: free

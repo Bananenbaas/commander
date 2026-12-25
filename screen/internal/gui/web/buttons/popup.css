@@ -234,6 +234,7 @@
 
   .btile { border: 1px solid ButtonText; }
 
+  .bfield > .seg > button[aria-pressed="true"],
   .btile[aria-pressed="true"] {
     outline: 3px solid Highlight;
     outline-offset: -3px;

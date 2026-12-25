@@ -98,6 +98,17 @@ func (m *Manager) dangerousLocked(plugin, id string) bool {
 	return m.dangerous[plugin].has(id) || m.dangerous[action.EveryID].has(id)
 }
 
+func (m *Manager) heldLocked(plugin string) []string {
+	d := m.dangerous[plugin]
+	if every := m.dangerous[action.EveryID]; every != nil && every.endless || d != nil && d.endless {
+		return []string{action.EveryID}
+	}
+	if d == nil {
+		return nil
+	}
+	return slices.Clone(d.ids[:min(len(d.ids), maxConfirms)])
+}
+
 func dangersIn(hello fields) (ids []string) {
 	list, _ := hello.entries("actions")
 	for _, raw := range list {

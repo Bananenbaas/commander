@@ -93,7 +93,7 @@
       picture: { path: kept.picture, zoom: kept.pictureZoom, x: kept.pictureX, y: kept.pictureY }, over: overOf(kept),
       steps: steps,
       when: kept.hold ? "while" : kept.confirmMs > 0 ? "after" : "press", confirmMs: kept.confirmMs,
-      held: kept.confirmMs, paused: "", wants: "",
+      held: kept.confirmMs, paused: "", wants: "", off: D.copy(D.holdingOff(kept)), forced: null,
       by: { text: by(kept.title), name: kept.plugin ? "kept" : "", symbol: kept.symbol ? "kept" : "", steps: by(steps.length) },
       came: null, brought: null, own: device.newTitle,
       kept: kept
@@ -133,6 +133,10 @@
       hold: work.when === "while", confirmMs: work.when === "after" ? work.confirmMs : 0
     });
     delete out.pictureText;
+    delete out.confirmOff;
+    if (work.when === "press" && work.off.length) {
+      out.confirmOff = { page: kept.page, position: kept.position, actions: D.copy(work.off) };
+    }
     return picture && work.over ? Object.assign(out, { pictureText: true }) : out;
   }
 

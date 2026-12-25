@@ -168,7 +168,9 @@
       if (!button || !D.hasPlace(device, to.page, to.position) || D.find(s.draft, to.page, to.position)) {
         return false;
       }
-      s.draft = s.draft.concat(Object.assign(D.copy(button), { page: to.page, position: to.position }));
+      button = Object.assign(D.copy(button), { page: to.page, position: to.position });
+      delete button.confirmOff;
+      s.draft = s.draft.concat(button);
       s.edit();
       s.land(to, false);
       return true;

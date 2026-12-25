@@ -8,6 +8,7 @@
   var LONGEST = 5;
   var NOTCH = 0.1;
   var FIRST_HOLD = 1000;
+  var Danger = window.CommanderDanger;
   var LOOK_EVERY = 1000;
 
   function menuOf(ctx, begin, add) {
@@ -30,9 +31,16 @@
     var ways = F.choice({
       key: "pop:when", options: [{ id: "press", name: W.press }, { id: "after", name: W.after }, { id: "while", name: W.during }],
       onPick: function (way) {
+        if (way === "press" && is.list.length) {
+          if (!is.isOff) {
+            ctx.deeper("danger", P.danger.create, "pop:when:press");
+          }
+          return;
+        }
         ctx.edit("mode", function (w) {
           w.when = way;
-          w.confirmMs = way === "after" ? w.confirmMs || w.held || FIRST_HOLD : 0;
+          w.confirmMs = way === "after" ? w.confirmMs || w.held || (is.list.length ? Danger.START_MS : FIRST_HOLD) : 0;
+          w.forced = null;
         });
         if (way !== "press") {
           (way === "after" ? hold.node : help).scrollIntoView({ block: "nearest" });
@@ -43,27 +51,35 @@
     var when = F.row(W.when, ways.node);
     var slide = F.slider({ key: "pop:hold", min: SHORTEST, max: LONGEST, step: NOTCH, say: say, onInput: function (seconds) {
       ctx.edit("confirm", function (w) {
+        w.when = "after";
         w.confirmMs = Math.round(seconds * 10) * 100;
+        w.forced = null;
       });
     } });
     var hold = F.row(W.howLong, slide.node);
     var help = ctx.api.el("p", "note", W.duringHelp);
     var node = ctx.api.el("div", "bruns");
+    var is = Danger.now(ctx.plugins(), work);
     [when.node, hold.node, help].forEach(function (n) {
       node.appendChild(n);
     });
 
+    function onSlider() {
+      return Math.min(LONGEST, Math.max(SHORTEST, is.confirmMs / 1000));
+    }
+
     function say(seconds) {
-      var set = work.confirmMs / 1000;
-      var on = Math.min(LONGEST, Math.max(SHORTEST, set));
+      var set = is.confirmMs / 1000;
+      var on = onSlider();
       var shown = Math.abs(on - seconds) < NOTCH * 0.6 ? set : seconds;
       return (Math.round(shown * 10) / 10 === shown ? shown.toFixed(1) : String(shown)) + " s";
     }
 
     return {
       node: node,
-      refresh: function () {
+      refresh: function (now) {
         var does = S.acting(work.steps);
+        is = now;
         node.hidden = !does.length;
         if (node.hidden) {
           return;
@@ -73,12 +89,12 @@
         } else {
           during.remove();
         }
-        ways.set(work.when);
+        ways.set(is.when);
         when.say(ctx.errors("mode"));
-        hold.node.hidden = work.when !== "after";
-        help.hidden = work.when !== "while";
+        hold.node.hidden = is.when !== "after";
+        help.hidden = is.when !== "while";
         if (!hold.node.hidden) {
-          slide.set(Math.min(LONGEST, Math.max(SHORTEST, work.confirmMs / 1000)));
+          slide.set(onSlider(), is.leastMs / 1000);
           hold.say(ctx.errors("confirm"));
         }
       }
@@ -105,6 +121,7 @@
     var box = ctx.api.el("div", "brecording");
     var note = ctx.api.el("p", "note");
     var came = ctx.api.el("p", "note");
+    var warned = Danger.note();
     var timer = window.setInterval(look, LOOK_EVERY);
     var plugins = null;
     var rows = [];
@@ -112,7 +129,8 @@
     var menu = null;
     var on = { picking: null, record: changeKeys, move: move, remove: remove, choose: choose, draw: draw };
     on.chosen = work.steps[0] || null;
-    [list, box, note, add, came, runs.node].forEach(function (n) {
+    warned.node.setAttribute("role", "status");
+    [list, box, note, warned.node, add, came, runs.node].forEach(function (n) {
       node.appendChild(n);
     });
 
@@ -269,7 +287,9 @@
       note.hidden = !note.textContent;
       came.hidden = work.by.steps !== "value" || !rows.length || !!recording;
       ctx.fields.setText(came, came.hidden ? "" : ctx.words.steps.addedWith(work.came.name));
-      runs.refresh();
+      var is = Danger.now(ctx.plugins(), work);
+      warned.draw(is);
+      runs.refresh(is);
       runs.node.hidden = runs.node.hidden || !!recording;
       showMenu(!rows.length && !recording);
     }

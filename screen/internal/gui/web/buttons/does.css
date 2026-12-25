@@ -151,7 +151,7 @@
 }
 
 .bruns > .note { margin: 0; }
-.bruns > * { scroll-margin: var(--card-pad); }
+.bruns :is(.bfield, .note, button) { scroll-margin: var(--card-pad); }
 
 .brecord {
   display: grid;
@@ -194,3 +194,45 @@
 }
 
 .bdoes > .note { margin: 0; }
+
+.bwarned,
+.bdanger-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0;
+}
+
+.bwarned[hidden] { display: none; }
+.bcard-set > .bwarned { margin-top: var(--s3); }
+
+.bwarned > span,
+.bdanger-head > span,
+.bdanger-says > p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+:is(.bwarned, .bdanger-head) > .bsign {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  color: var(--warm);
+}
+
+.bdanger {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s4);
+}
+
+.bdanger > .baction { justify-self: start; }
+
+.bdanger-head { font: 600 var(--t-head)/1.3 var(--sans); }
+
+.bdanger-says {
+  display: grid;
+  gap: var(--s2);
+}
+
+.bdanger-says > p { margin: 0; }

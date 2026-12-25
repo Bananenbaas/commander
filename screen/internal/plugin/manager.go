@@ -83,15 +83,16 @@ type Options struct {
 }
 
 type Info struct {
-	ID      string  `json:"id"`
-	Name    string  `json:"name"`
-	On      bool    `json:"on"`
-	Asked   bool    `json:"asked"`
-	Status  string  `json:"status"`
-	Log     string  `json:"log"`
-	Values  []Named `json:"values"`
-	Actions []Named `json:"actions"`
-	Signals []Named `json:"signals"`
+	ID      string   `json:"id"`
+	Name    string   `json:"name"`
+	On      bool     `json:"on"`
+	Asked   bool     `json:"asked"`
+	Status  string   `json:"status"`
+	Log     string   `json:"log"`
+	Values  []Named  `json:"values"`
+	Actions []Named  `json:"actions"`
+	Signals []Named  `json:"signals"`
+	Held    []string `json:"held,omitempty"`
 }
 
 type Manager struct {
@@ -353,7 +354,7 @@ func (m *Manager) List() []Info {
 		in := Info{
 			ID: p.man.ID, Name: p.man.Name, On: m.onLocked(p.man.ID), Asked: m.allowedLocked(p.man.ID),
 			Status: p.status, Log: p.lastLog,
-			Values: []Named{}, Actions: []Named{}, Signals: []Named{},
+			Values: []Named{}, Actions: []Named{}, Signals: []Named{}, Held: m.heldLocked(p.man.ID),
 		}
 		if p.offers != nil {
 			in.Values = append(in.Values, p.offers.Values...)

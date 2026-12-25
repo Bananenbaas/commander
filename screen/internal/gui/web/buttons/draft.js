@@ -132,6 +132,11 @@
     return out;
   }
 
+  function holdingOff(button) {
+    var off = button.confirmOff;
+    return off && samePlace(off, button) && !button.confirmMs && Array.isArray(off.actions) ? off.actions : [];
+  }
+
   function look(button) {
     var out = {};
     ["title", "titleX", "titleY", "titleSize", "font", "label", "color", "symbol", "picture", "pictureZoom", "pictureX",
@@ -225,6 +230,6 @@
 
   window.CommanderButtonDraft = {
     hasPlace: hasPlace, copy: copy, find: find, samePlace: samePlace, without: without, newButton: newButton, sorted: sorted, same: same, look: look, lookKey: lookKey,
-    alike: alike, sameButton: sameButton, rebase: rebase, clash: clash, swap: swap, pageChecks: pageChecks, stepKind: stepKind, splitArgs: splitArgs, joinArgs: joinArgs, paints: allPaints
+    alike: alike, sameButton: sameButton, rebase: rebase, clash: clash, swap: swap, holdingOff: holdingOff, pageChecks: pageChecks, stepKind: stepKind, splitArgs: splitArgs, joinArgs: joinArgs, paints: allPaints
   };
 })();

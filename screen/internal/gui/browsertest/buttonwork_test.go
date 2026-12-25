@@ -64,6 +64,7 @@ func TestEveryButtonComesBackUnchanged(t *testing.T) {
 		"only an icon":                    `{"title":"","symbol":"media/symbols/a.png"}`,
 		"held for 1.25 s":                 `{"confirmMs":1250}`,
 		"while it's held":                 `{"hold":true}`,
+		"holding off for an action":       `{"steps":[{"plugin":"sc","action":"eject"}],"confirmOff":{"page":1,"position":0,"actions":[{"plugin":"sc","action":"eject"}]}}`,
 		"a status light and a step":       `{"state":"Radio","steps":[{"keys":["A"]}]}`,
 		"only a status light":             `{"state":"Radio","steps":[]}`,
 		"a step without a form":           `{"steps":[{}]}`,

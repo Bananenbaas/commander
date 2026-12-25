@@ -232,7 +232,8 @@
     ask: "Switch holding off for this button?",
     then: function (names) { return "One press then runs " + andList(names) + "."; },
     off: "Switch holding off",
-    isOff: function (names) { return "One press runs " + andList(names) + ". Holding is off."; }
+    isOff: function (names) { return "One press runs " + andList(names) + ". Holding is off."; },
+    notOff: "Could not switch holding off. The button still runs after you hold."
   };
 
   window.CommanderButtonWords = {
