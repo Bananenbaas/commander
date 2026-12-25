@@ -442,6 +442,9 @@
       notes: function () {
         return (s.savedAs && (s.savedOne || !s.waits()) && device.notes ? device.notes(s.savedAs) : []).concat(s.left || []);
       },
+      left: function () {
+        return s.left;
+      },
       errorsAt: function (page, position) {
         return s.faults.filter(function (e) {
           return D.samePlace(e, { page: page, position: position });

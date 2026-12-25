@@ -21,7 +21,11 @@
   grid-auto-rows: minmax(36px, 1fr);
 }
 
-.bglyphs .btiles { grid-auto-rows: 64px; }
+.narrow .bstyle .btiles { grid-auto-rows: minmax(32px, 1fr); }
+.narrow .bstyle .btile { min-height: 32px; }
+
+.bglyphs .btiles,
+.narrow .bglyphs .btiles { grid-auto-rows: 64px; }
 .bglyphs > .baction { align-self: flex-start; }
 
 .bglyph {

@@ -110,6 +110,8 @@
     var asked = 0;
     var warned = false;
     var unseen = false;
+    var left = "";
+    var leftUnseen = false;
     var watch = new ResizeObserver(size);
 
     function size() {
@@ -215,8 +217,17 @@
     }
 
     function warn() {
+      if (left !== store.left()) {
+        left = store.left();
+        leftUnseen = !!left;
+      }
+      if (leftUnseen && isFree() && !lines.saved.hidden) {
+        leftUnseen = false;
+        show(lines.saved);
+      }
       if (unseen && isFree()) {
         unseen = false;
+        show(lines.saved);
         show(lines.error);
       }
       if (!store.outside()) {
