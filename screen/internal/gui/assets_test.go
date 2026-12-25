@@ -131,7 +131,6 @@ var pageFiles = []string{
 	"app.js",
 	"common.js",
 	"keys.js",
-	"buttons.js",
 	"service.js",
 	"displaypad.js",
 	"lightadv.js",
@@ -192,7 +191,7 @@ var pageFiles = []string{
 }
 
 // textPages are the pages written by hand, checked for their content.
-var textPages = []string{"index.html", "app.css", "dock.css", "rename.css", "app.js", "common.js", "keys.js", "buttons.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "duplicate.js", "kept.js", "games.js", "mixer.js", "screen.js", "defaults.js", "mousepic.js", "lightparts.js", "mouse.js", "motherboard.js", "rename.js", "closing.js", "buttons/page.css", "buttons/popup.css", "buttons/loupe.css", "buttons/look.css", "buttons/picture.css", "buttons/does.css", "buttons/menu.css", "buttons/words.js", "buttons/draft.js", "buttons/crop.js", "buttons/work.js", "buttons/saves.js", "buttons/store.js", "buttons/drawn.js", "buttons/signs.js", "buttons/fields.js", "buttons/sizes.js", "buttons/grid.js", "buttons/cards.js", "buttons/offers.js", "buttons/search.js", "buttons/menu.js", "buttons/danger.js", "buttons/value.js", "buttons/shows.js", "buttons/picture.js", "buttons/stage.js", "buttons/icons.js", "buttons/colors.js", "buttons/look.js", "buttons/loupe.js", "buttons/record.js", "buttons/steps.js", "buttons/does.js", "buttons/place.js", "buttons/popupframe.js", "buttons/popupsave.js", "buttons/popup.js", "buttons/page.js", "kb7buttons.js"}
+var textPages = []string{"index.html", "app.css", "dock.css", "rename.css", "app.js", "common.js", "keys.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "duplicate.js", "kept.js", "games.js", "mixer.js", "screen.js", "defaults.js", "mousepic.js", "lightparts.js", "mouse.js", "motherboard.js", "rename.js", "closing.js", "buttons/page.css", "buttons/popup.css", "buttons/loupe.css", "buttons/look.css", "buttons/picture.css", "buttons/does.css", "buttons/menu.css", "buttons/words.js", "buttons/draft.js", "buttons/crop.js", "buttons/work.js", "buttons/saves.js", "buttons/store.js", "buttons/drawn.js", "buttons/signs.js", "buttons/fields.js", "buttons/sizes.js", "buttons/grid.js", "buttons/cards.js", "buttons/offers.js", "buttons/search.js", "buttons/menu.js", "buttons/danger.js", "buttons/value.js", "buttons/shows.js", "buttons/picture.js", "buttons/stage.js", "buttons/icons.js", "buttons/colors.js", "buttons/look.js", "buttons/loupe.js", "buttons/record.js", "buttons/steps.js", "buttons/does.js", "buttons/place.js", "buttons/popupframe.js", "buttons/popupsave.js", "buttons/popup.js", "buttons/page.js", "kb7buttons.js"}
 
 func page(t *testing.T, name string) string {
 	t.Helper()
@@ -246,7 +245,7 @@ func TestPagesHaveCSP(t *testing.T) {
 	if regexp.MustCompile(`\son[a-z]+=`).MatchString(html) {
 		t.Errorf("index.html has an inline event handler")
 	}
-	for _, want := range []string{`<link rel="stylesheet" href="app.css">`, `<link rel="stylesheet" href="dock.css">`, `<link rel="stylesheet" href="rename.css">`, `<script src="common.js" defer>`, `<script src="keys.js" defer>`, `<script src="buttons.js" defer>`, `<script src="service.js" defer>`, `<script src="displaypad.js" defer>`, `<script src="lightadv.js" defer>`, `<script src="lighting.js" defer>`, `<script src="duplicate.js" defer>`, `<script src="kept.js" defer>`, `<script src="games.js" defer>`, `<script src="mixer.js" defer>`, `<script src="screen.js" defer>`, `<script src="defaults.js" defer>`, `<script src="mousepic.js" defer>`, `<script src="lightparts.js" defer>`, `<script src="mouse.js" defer>`, `<script src="motherboard.js" defer>`, `<script src="rename.js" defer>`, `<script src="closing.js" defer>`, `<script src="app.js" defer>`, `<link rel="stylesheet" href="buttons/page.css">`, `<link rel="stylesheet" href="buttons/popup.css">`, `<link rel="stylesheet" href="buttons/loupe.css">`, `<link rel="stylesheet" href="buttons/look.css">`, `<link rel="stylesheet" href="buttons/picture.css">`, `<link rel="stylesheet" href="buttons/does.css">`, `<link rel="stylesheet" href="buttons/menu.css">`, `<script src="buttons/words.js" defer>`, `<script src="buttons/draft.js" defer>`, `<script src="buttons/crop.js" defer>`, `<script src="buttons/work.js" defer>`, `<script src="buttons/saves.js" defer>`, `<script src="buttons/store.js" defer>`, `<script src="buttons/drawn.js" defer>`, `<script src="buttons/signs.js" defer>`, `<script src="buttons/fields.js" defer>`, `<script src="buttons/sizes.js" defer>`, `<script src="buttons/grid.js" defer>`, `<script src="buttons/cards.js" defer>`, `<script src="buttons/offers.js" defer>`, `<script src="buttons/search.js" defer>`, `<script src="buttons/menu.js" defer>`, `<script src="buttons/danger.js" defer>`, `<script src="buttons/value.js" defer>`, `<script src="buttons/shows.js" defer>`, `<script src="buttons/picture.js" defer>`, `<script src="buttons/stage.js" defer>`, `<script src="buttons/icons.js" defer>`, `<script src="buttons/colors.js" defer>`, `<script src="buttons/look.js" defer>`, `<script src="buttons/loupe.js" defer>`, `<script src="buttons/record.js" defer>`, `<script src="buttons/steps.js" defer>`, `<script src="buttons/does.js" defer>`, `<script src="buttons/place.js" defer>`, `<script src="buttons/popupframe.js" defer>`, `<script src="buttons/popupsave.js" defer>`, `<script src="buttons/popup.js" defer>`, `<script src="buttons/page.js" defer>`, `<script src="kb7buttons.js" defer>`} {
+	for _, want := range []string{`<link rel="stylesheet" href="app.css">`, `<link rel="stylesheet" href="dock.css">`, `<link rel="stylesheet" href="rename.css">`, `<script src="common.js" defer>`, `<script src="keys.js" defer>`, `<script src="service.js" defer>`, `<script src="displaypad.js" defer>`, `<script src="lightadv.js" defer>`, `<script src="lighting.js" defer>`, `<script src="duplicate.js" defer>`, `<script src="kept.js" defer>`, `<script src="games.js" defer>`, `<script src="mixer.js" defer>`, `<script src="screen.js" defer>`, `<script src="defaults.js" defer>`, `<script src="mousepic.js" defer>`, `<script src="lightparts.js" defer>`, `<script src="mouse.js" defer>`, `<script src="motherboard.js" defer>`, `<script src="rename.js" defer>`, `<script src="closing.js" defer>`, `<script src="app.js" defer>`, `<link rel="stylesheet" href="buttons/page.css">`, `<link rel="stylesheet" href="buttons/popup.css">`, `<link rel="stylesheet" href="buttons/loupe.css">`, `<link rel="stylesheet" href="buttons/look.css">`, `<link rel="stylesheet" href="buttons/picture.css">`, `<link rel="stylesheet" href="buttons/does.css">`, `<link rel="stylesheet" href="buttons/menu.css">`, `<script src="buttons/words.js" defer>`, `<script src="buttons/draft.js" defer>`, `<script src="buttons/crop.js" defer>`, `<script src="buttons/work.js" defer>`, `<script src="buttons/saves.js" defer>`, `<script src="buttons/store.js" defer>`, `<script src="buttons/drawn.js" defer>`, `<script src="buttons/signs.js" defer>`, `<script src="buttons/fields.js" defer>`, `<script src="buttons/sizes.js" defer>`, `<script src="buttons/grid.js" defer>`, `<script src="buttons/cards.js" defer>`, `<script src="buttons/offers.js" defer>`, `<script src="buttons/search.js" defer>`, `<script src="buttons/menu.js" defer>`, `<script src="buttons/danger.js" defer>`, `<script src="buttons/value.js" defer>`, `<script src="buttons/shows.js" defer>`, `<script src="buttons/picture.js" defer>`, `<script src="buttons/stage.js" defer>`, `<script src="buttons/icons.js" defer>`, `<script src="buttons/colors.js" defer>`, `<script src="buttons/look.js" defer>`, `<script src="buttons/loupe.js" defer>`, `<script src="buttons/record.js" defer>`, `<script src="buttons/steps.js" defer>`, `<script src="buttons/does.js" defer>`, `<script src="buttons/place.js" defer>`, `<script src="buttons/popupframe.js" defer>`, `<script src="buttons/popupsave.js" defer>`, `<script src="buttons/popup.js" defer>`, `<script src="buttons/page.js" defer>`, `<script src="kb7buttons.js" defer>`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("index.html lacks %s", want)
 		}
@@ -494,7 +493,7 @@ func TestDefaultsSaveDialog(t *testing.T) {
 // keyboard alone out of what a user reads in the window: the texts say
 // what is on the keyboard, its default settings or your Commander settings.
 func TestDefaultsWords(t *testing.T) {
-	for _, name := range []string{"defaults.js", "app.js", "buttons.js", "displaypad.js", "lighting.js", "mixer.js", "screen.js", "mouse.js"} {
+	for _, name := range []string{"defaults.js", "app.js", "buttons/words.js", "displaypad.js", "lighting.js", "mixer.js", "screen.js", "mouse.js"} {
 		text := page(t, name)
 		for _, word := range []string{"at rest", "At rest", "Commander back on", "turned back on", "turn it back on", "paused", "resume", "standard"} {
 			if strings.Contains(text, word) {
@@ -504,16 +503,15 @@ func TestDefaultsWords(t *testing.T) {
 	}
 }
 
-// TestSaveLinesKnowTheRest keeps the Buttons and Lighting tabs from
-// saying that something is put on the KB7 while Commander is at rest: where
-// they set their lines after a save, they ask the window for the rest.
+// TestSaveLinesKnowTheRest keeps the Lighting tab from saying that
+// something is put on the KB7 while Commander is at rest: where it sets its
+// lines after a save, it asks the window for the rest.
 func TestSaveLinesKnowTheRest(t *testing.T) {
 	app := page(t, "app.js")
 	if got := strings.Count(app, "atRest: atRest"); got != 2 {
 		t.Errorf("app.js hands atRest to %d pages, want 2", got)
 	}
 	for name, wants := range map[string][]string{
-		"buttons.js":  {"ed.notes = saveNotes(res, atRest());"},
 		"lighting.js": {"ed.notes = saveNotes(res, atRest());"},
 	} {
 		text := page(t, name)
@@ -540,7 +538,6 @@ func TestPagesHaveSPDX(t *testing.T) {
 		"app.js":         "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"common.js":      "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"keys.js":        "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"buttons.js":     "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"service.js":     "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"displaypad.js":  "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"lightadv.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
@@ -762,7 +759,10 @@ func TestDangerButtonHover(t *testing.T) {
 	}
 }
 func TestPagesUseNoUnsafeDOM(t *testing.T) {
-	for _, name := range []string{"app.js", "common.js", "keys.js", "buttons.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "duplicate.js", "kept.js", "games.js", "mixer.js", "screen.js", "defaults.js", "mousepic.js", "lightparts.js", "mouse.js", "motherboard.js", "rename.js", "closing.js"} {
+	for _, name := range textPages {
+		if !strings.HasSuffix(name, ".js") {
+			continue
+		}
 		js := page(t, name)
 		for _, bad := range []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "window.open", "eval(", "new Function", "_blank", "alert(", "confirm(", "prompt("} {
 			if strings.Contains(js, bad) {
@@ -912,7 +912,7 @@ func TestProgressBarIsOnePiece(t *testing.T) {
 	if strings.Contains(app, "progressLine: progressLine") {
 		t.Errorf("app.js still hands progressLine to a page")
 	}
-	for _, name := range []string{"buttons.js", "displaypad.js", "lighting.js", "mixer.js", "screen.js", "defaults.js", "games.js", "lightadv.js", "lightparts.js", "mouse.js", "motherboard.js", "rename.js", "closing.js"} {
+	for _, name := range []string{"buttons/page.js", "displaypad.js", "lighting.js", "mixer.js", "screen.js", "defaults.js", "games.js", "lightadv.js", "lightparts.js", "mouse.js", "motherboard.js", "rename.js", "closing.js"} {
 		text := page(t, name)
 		for _, bad := range []string{"progressLine", "progressbar", `"progress`} {
 			if strings.Contains(text, bad) {
@@ -922,7 +922,7 @@ func TestProgressBarIsOnePiece(t *testing.T) {
 	}
 	// The lines are made in Go (control.ProgressText) and come with the
 	// state: no page repeats them.
-	for _, name := range []string{"app.js", "buttons.js", "displaypad.js", "lighting.js", "mixer.js", "screen.js", "defaults.js", "games.js"} {
+	for _, name := range []string{"app.js", "buttons/words.js", "displaypad.js", "lighting.js", "mixer.js", "screen.js", "defaults.js", "games.js"} {
 		text := page(t, name)
 		for _, line := range []string{"Sending pictures to the KB7", "Saving buttons", "Saving lighting and names", "Restoring default settings:", "Finishing"} {
 			if strings.Contains(text, line) {
@@ -1644,8 +1644,8 @@ func TestBreathingSpeedText(t *testing.T) {
 // key or a button switches it on or off, it never "flips".
 func TestStatusLightIsSwitched(t *testing.T) {
 	for file, want := range map[string]string{
-		"buttons.js":  `el("label", "", "Switch status light on or off")`,
-		"lighting.js": `el("p", "note", "Press the key or keys that switch this status light on or off.")`,
+		"buttons/words.js": `name: "Switch a status light"`,
+		"lighting.js":      `el("p", "note", "Press the key or keys that switch this status light on or off.")`,
 	} {
 		js := page(t, file)
 		if !strings.Contains(js, want) {
@@ -1742,12 +1742,8 @@ func TestControlEdgesReach3To1(t *testing.T) {
 		"  flex-wrap: wrap;\n  border: 1px solid var(--text-muted);",
 		".seg button + button { border-left: 1px solid var(--text-muted); }",
 		".btn {\n  --cut: 11px;\n  --fill-rest: var(--line);\n  --edge-rest: var(--text-muted);",
-		"  aspect-ratio: 142 / 148;\n  --fill-rest: var(--bg-sunk);\n  --edge-rest: var(--text-muted);\n  --ink-rest: var(--text);\n  border: 1px solid var(--edge);",
+		"  justify-content: center;\n  --fill-rest: var(--bg-sunk);\n  --edge-rest: var(--text-muted);\n  --ink-rest: var(--text);\n  border: 1px solid var(--edge);",
 		".binput:hover { border-color: var(--text); }",
-		".bswatch:hover { border-color: var(--text); }",
-		".bany input:hover { border-color: var(--text); }",
-		".bstep:hover { border-color: var(--text); }",
-		".bstep-help:hover > .bstep-q { border-color: var(--text); color: var(--text); }",
 		".bcap {\n  --cut: 7px;\n  --edge: var(--text-muted);",
 		"  padding-right: var(--s2);\n  --fill-rest: var(--bg-sunk);\n  --edge-rest: var(--text-muted);\n  --ink-rest: var(--text);\n  border: 1px solid var(--edge);",
 		"  height: 10px;\n  border: 1px solid var(--text-muted);\n  border-radius: 50%;",
@@ -1865,11 +1861,11 @@ func TestCutCornerEdgeAndSelectedEdge(t *testing.T) {
 	}
 }
 
-// TestDisabledControlEdgeStaysOnHover keeps the edge of a disabled field,
-// swatch or color box at rest while the pointer is over it.
+// TestDisabledControlEdgeStaysOnHover keeps the edge of a disabled field
+// or color box at rest while the pointer is over it.
 func TestDisabledControlEdgeStaysOnHover(t *testing.T) {
 	css := page(t, "app.css")
-	for _, sel := range []string{".binput", ".bswatch", ".bany input", ".lcolor"} {
+	for _, sel := range []string{".binput", ".lcolor"} {
 		want := sel + ":disabled:hover { border-color: var(--text-muted); }"
 		if !strings.Contains(css, want) {
 			t.Errorf("app.css lacks %s", want)
@@ -2109,8 +2105,8 @@ func TestMouseLeadHasTheBattery(t *testing.T) {
 
 // TestPagesLeaveTheProgressToTheDialog keeps a line from showing twice: the
 // Advanced tab no longer has a busy line of its own, which would repeat the
-// heading of the dialog, and the Buttons and Lighting tabs keep the
-// line after a save that says where it goes, without a bar.
+// heading of the dialog, and the Lighting tab keeps the line after a save
+// that says where it goes, without a bar.
 func TestPagesLeaveTheProgressToTheDialog(t *testing.T) {
 	js := page(t, "defaults.js")
 	for _, bad := range []string{"Working on the KB7", "WORKING", "working.node", "sworking"} {
@@ -2122,7 +2118,6 @@ func TestPagesLeaveTheProgressToTheDialog(t *testing.T) {
 		t.Errorf("defaults.js keeps room between the card and its first button")
 	}
 	for name, lines := range map[string][2]string{
-		"buttons.js":  {`lines.push("Saving to " + names.inSentence("kb7"));`, "bar.appendChild(barText);"},
 		"lighting.js": {`lines.push("Saving to " + devNames.inSentence("kb7"));`, "bar.appendChild(barText);"},
 	} {
 		text := page(t, name)
@@ -2288,8 +2283,8 @@ func TestWorkDialogLook(t *testing.T) {
 	if !strings.Contains(motion, "  .work[open],\n  .work[open]::backdrop { animation: work-in ") {
 		t.Errorf("the motion rules %q lack the fade of the dialog", motion)
 	}
-	if got := strings.Count(css, "animation:"); got != 4 {
-		t.Errorf("app.css has %d animations, want 4: the progress bar, the fade of the dialog, that of a place a button landed on and the pulse of a sidebar mark", got)
+	if got := strings.Count(css, "animation:"); got != 3 {
+		t.Errorf("app.css has %d animations, want 3: the progress bar, the fade of the dialog and the pulse of a sidebar mark", got)
 	}
 	if got := strings.Count(motion, "animation:"); got != 2 {
 		t.Errorf("%d animations are kept to users who want motion, want both", got)
@@ -2507,8 +2502,8 @@ func TestStepHelpTexts(t *testing.T) {
 		"Opens a web address, a file or a folder the way Windows does: in your browser, in the program for that file, or in Explorer.",
 		"Makes another game profile the active one on every device.",
 	} {
-		if got := literals(t, "buttons.js", text); got != 1 {
-			t.Errorf("buttons.js has the text %q %d times, want 1", text, got)
+		if got := literals(t, "buttons/words.js", text); got != 1 {
+			t.Errorf("buttons/words.js has the text %q %d times, want 1", text, got)
 		}
 	}
 }

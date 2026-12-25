@@ -58,6 +58,7 @@ func TestPadServiceNotice(t *testing.T) {
 		`var line = bannerLine();`,
 		`if (pad().baseCamp && notice && (notice.running() || notice.busy())) {`,
 		`line = "";`,
+		`kids.push(chips);`,
 		`var tabs = advanced.tabs(TABS);`,
 		`pg.tab = TABS[0].id;`,
 		`kids.push(api.tabBar(DEVICE, tabs, pg.tab, function (id) {`,
@@ -69,7 +70,6 @@ func TestPadServiceNotice(t *testing.T) {
 		`parts.push(advanced.node());`,
 		`} else if (pg.tab === "screen") {`,
 		`parts.push(screenPanel);`,
-		`parts.push(chips);`,
 		`parts.push(buttonsPanel);`,
 		`replaceKeeping(panel, parts);`,
 		`kids.push(panel);`,
@@ -163,32 +163,6 @@ func TestGameProfileDeviceRows(t *testing.T) {
 	}
 }
 
-// TestDisplayPadNoteWithoutOwnButtons: the note shows under the grid of a
-// game profile other than Desktop that has no buttons saved, through the
-// editor's line for the device.
-func TestDisplayPadNoteWithoutOwnButtons(t *testing.T) {
-	js := page(t, "displaypad.js")
-	for _, want := range []string{
-		"line: function (res, profile) {",
-		`if (profile === "desktop" || !none) {`,
-		`return noneOwn(games()[0].name);`,
-	} {
-		if !strings.Contains(js, want) {
-			t.Errorf("displaypad.js lacks %s", want)
-		}
-	}
-	buttons := page(t, "buttons.js")
-	for _, want := range []string{
-		`line: typeof d.line === "function" ? d.line : null`,
-		"var line = ready && dev.line ? str(dev.line(ed.saved, ed.profile)) : \"\";",
-		"toolsText.appendChild(devLine);",
-	} {
-		if !strings.Contains(buttons, want) {
-			t.Errorf("buttons.js lacks %s", want)
-		}
-	}
-}
-
 func TestDisplayPadPageTexts(t *testing.T) {
 	js := page(t, "displaypad.js")
 	for _, want := range append(append([]string{}, padTexts...), padNamed...) {
@@ -263,14 +237,14 @@ func isText(s string) bool {
 	return unicode.IsUpper(r) || r == ' '
 }
 
-// TestDisplayPadUsesTheButtonsEditor keeps one button editor for both
-// devices: the page makes the KB7's with the DisplayPad's one page of
-// twelve places in two rows of six, and copies none of it.
-func TestDisplayPadUsesTheButtonsEditor(t *testing.T) {
+// TestDisplayPadUsesTheButtonsPage keeps one Buttons page for every device:
+// the DisplayPad gives it one page of twelve places in two rows of six, and
+// copies none of it.
+func TestDisplayPadUsesTheButtonsPage(t *testing.T) {
 	js := page(t, "displaypad.js")
 	for _, want := range []string{
 		"api.buttons.create({",
-		`var SHAPE = { id: DEVICE, columns: 6, rows: 2, ratio: 1, pages: [1], missing: [], can: { value: true } };`, `places: 12, gridClass: "pad",`,
+		`var SHAPE = { id: DEVICE, columns: 6, rows: 2, ratio: 1, pages: [1], missing: [], can: { value: true } };`,
 		`kind: "lock"`,
 		`api.call("saveDisplayPad", sent)`,
 		"window.CommanderPages[DEVICE] = { create: create };",
@@ -279,27 +253,9 @@ func TestDisplayPadUsesTheButtonsEditor(t *testing.T) {
 			t.Errorf("displaypad.js lacks %s", want)
 		}
 	}
-	for _, copied := range []string{"Add step", "Record keys", "Hold while pressed", "renderButton"} {
+	for _, copied := range []string{"Add step", "Record keys", "When you press", "renderButton"} {
 		if strings.Contains(js, copied) {
 			t.Errorf("displaypad.js copies %q of the Buttons tab", copied)
-		}
-	}
-	buttons := page(t, "buttons.js")
-	for _, want := range []string{
-		"var dev = deviceOf(api.device);",
-		`api.call("deviceProfile", { device: dev.id, profile: profile })`,
-		"device: dev.id, profile: ed.profile, version: ed.saved.version, buttons: sent",
-		`{ button: look, device: dev.id }`,
-		"pageChips.hidden = dev.pages.length < 2;",
-	} {
-		if !strings.Contains(buttons, want) {
-			t.Errorf("buttons.js lacks %s", want)
-		}
-	}
-	css := page(t, "app.css")
-	for _, want := range []string{".bgrid.pad { grid-template-columns: repeat(6, 88px); }", ".bgrid.pad .bplace { aspect-ratio: 1 / 1; }"} {
-		if !strings.Contains(css, want) {
-			t.Errorf("app.css lacks %s", want)
 		}
 	}
 }
@@ -316,7 +272,7 @@ func TestSidebarListsTheDisplayPad(t *testing.T) {
 		"modulePgs[id] = pages[id].create(pageApi());",
 		`label: m ? str(m.name) : id`,
 		"pg.stopRecording();",
-		"buttons: window.CommanderOldButtons ? window.CommanderButtons : window.CommanderButtonPage",
+		"buttons: window.CommanderButtonPage",
 		"var out = head(name, pg.lead());",
 	} {
 		if !strings.Contains(app, want) {
@@ -336,7 +292,7 @@ func TestSidebarListsTheDisplayPad(t *testing.T) {
 	}
 	html := page(t, "index.html")
 	d := strings.Index(html, `src="displaypad.js"`)
-	if d < strings.Index(html, `src="buttons.js"`) || d > strings.Index(html, `src="app.js"`) {
-		t.Errorf("index.html does not load displaypad.js after buttons.js and before app.js")
+	if d < strings.Index(html, `src="buttons/page.js"`) || d > strings.Index(html, `src="app.js"`) {
+		t.Errorf("index.html does not load displaypad.js after buttons/page.js and before app.js")
 	}
 }

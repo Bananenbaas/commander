@@ -351,8 +351,6 @@
   }
 
   window.CommanderButtonPage = {
-    create: create,
-    chipsAbove: true,
-    logic: window.CommanderButtons ? window.CommanderButtons.logic : null
+    create: create
   };
 })();

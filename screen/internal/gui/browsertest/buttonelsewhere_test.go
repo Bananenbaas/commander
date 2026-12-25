@@ -101,8 +101,20 @@ func TestAnotherProfileUnderTheDialogOfPlaces(t *testing.T) {
 }
 
 func TestGameProfilesOfAStep(t *testing.T) {
-	p := stepsOpen(t, screen{}, object{"steps": []object{{"game": "Deep Dive"}}})
-	var names []string
-	p.js(`Array.from(document.querySelectorAll('`+ofStep("profile", 0)+` option')).map(function (n) { return n.textContent; })`, &names)
-	same(t, "the game profiles", names, []string{"Desktop", "Space Trader", "Deep Dive", "Music"})
+	each(t, map[string]struct {
+		game string
+		list []string
+	}{
+		"one of them":         {"Deep Dive", []string{"Desktop", "Space Trader", "Deep Dive", "Music"}},
+		"one that isn't left": {"Old Game", []string{"Old Game", "Desktop", "Space Trader", "Deep Dive", "Music"}},
+	}, func(t *testing.T, c struct {
+		game string
+		list []string
+	}) {
+		p := stepsOpen(t, screen{}, object{"steps": []object{{"game": c.game}}})
+		var names []string
+		p.js(`Array.from(document.querySelectorAll('`+ofStep("profile", 0)+` option')).map(function (n) { return n.textContent; })`, &names)
+		same(t, "the game profiles", names, c.list)
+		same(t, "the chosen one", p.value(ofStep("profile", 0)), c.game)
+	})
 }

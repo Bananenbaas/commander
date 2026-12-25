@@ -123,7 +123,7 @@ func TestATextColorWithoutAPair(t *testing.T) {
 }
 
 func TestLooseColorsInScripts(t *testing.T) {
-	f := source(t, scriptDir+"/a.js", "var a = \"#00AAFF\"; // \"#fff\"\nvar b = \"rgb(\" + r + \")\", c = \"#bp-font\", d = /^#[0-9a-f]{6}$/;\n")
+	f := source(t, scriptDir+"/a.js", "var a = \"#00AAFF\"; // \"#fff\"\nvar b = \"rgb(\" + r + \")\", c = \"#gp-name\", d = /^#[0-9a-f]{6}$/;\n")
 	expect(t, worse(nil, looseInScript(f)), scriptDir+"/a.js:1: a.js has a color of its own 2 times (rule 12).")
 }
 

@@ -50,7 +50,7 @@ func TestPlaceTexts(t *testing.T) {
 	}
 	// The KB7's page counts the same way.
 	app := page(t, "app.js")
-	if !strings.Contains(app, `out.push(el("p", "gcount kb7count", gamesLogic.inUseLine(inUse, places)));`) {
+	if !strings.Contains(app, `gamesLogic.inUseLine(inUse, places), editor, el);`) {
 		t.Error("app.js does not show the count of the KB7's places")
 	}
 }
@@ -144,7 +144,7 @@ func TestPlaceTextsThatGo(t *testing.T) {
 			t.Errorf("app.js still has %s", gone)
 		}
 	}
-	for _, name := range []string{"games.js", "app.js", "buttons.js", "displaypad.js"} {
+	for _, name := range []string{"games.js", "app.js", "buttons/words.js", "displaypad.js"} {
 		for _, gone := range []string{"(slot ", "Used by:", "No game profile uses this profile."} {
 			if strings.Contains(page(t, name), gone) {
 				t.Errorf("%s still has %q", name, gone)

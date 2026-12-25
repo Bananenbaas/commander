@@ -70,7 +70,6 @@
   gap: var(--s2);
 }
 
-.bplaces .bplace { aspect-ratio: auto; }
 .bplaces .bplace[aria-pressed="true"] { background: var(--bg-sunk); }
 .bplaces .bplace:has(> img:not([hidden])) { background: var(--button-back); }
 .bplaces .bplus { font-size: min(34px, calc(var(--k) * 0.3)); line-height: 1; }
@@ -97,7 +96,10 @@
 
 .bflag[hidden] { display: none; }
 
-.bplaces .bplace.landed { outline: 2px solid var(--focus); }
+.bplaces .bplace.landed {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
 
 .bplaces .bplace.drop:not(.empty) {
   outline: 2px dashed var(--focus);
@@ -105,7 +107,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .bplaces .bplace.landed { animation-name: bplace-landed; }
+  .bplaces .bplace.landed { animation: bplace-landed 1.2s ease-out forwards; }
 }
 
 @keyframes bplace-landed {

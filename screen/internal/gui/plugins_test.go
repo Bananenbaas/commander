@@ -22,15 +22,8 @@ var pluginTexts = map[string][]string{
 		`It is a program that runs on this PC with your rights, started by Commander. Only switch on plugins you trust.`,
 		"Switch on",
 	},
-	"games.js": {"Cancel"},
-	"buttons.js": {
-		"Shows", "Title", "Plugin value",
-		"Plugin", "Value", "Text",
-		"{value} is replaced by the plugin's value.",
-		// The step and its two fields, named for each step as the other
-		// steps' fields are.
-		"Plugin action", "Plugin, step ", "Action, step ",
-	},
+	"games.js":         {"Cancel"},
+	"buttons/words.js": {"Plugin", "{value} is replaced by the plugin's value.", "Plugin action"},
 }
 
 // TestPluginTexts: the pages say the approved texts, and the parts made
@@ -59,7 +52,6 @@ func TestPluginTexts(t *testing.T) {
 	}
 	for _, part := range []struct{ file, from, to string }{
 		{"app.js", "// plugins are the plugins Commander found", "function settingsPage() {"},
-		{"buttons.js", "// What the button shows: its title, or a value of a plugin", "// Where the title is, its size and its font"},
 		{"lightadv.js", "// signalPicker lists the signals of the plugins", "window.CommanderLightAdvanced ="},
 	} {
 		src := page(t, part.file)
@@ -94,10 +86,10 @@ func TestPluginTileSaysTheStatus(t *testing.T) {
 	}
 }
 
-// TestPluginsReachTheEditors: the KB7's and the DisplayPad's button editor
+// TestPluginsReachTheEditors: the KB7's and the DisplayPad's Buttons page
 // and the lighting get the plugins of the state, only the DisplayPad's
-// editor offers "Shows" (the KB7 shows no plugin values, decided on
-// 2026-12-02) while both offer the Plugin action step, and Commander says
+// buttons can show a plugin's value (the KB7 shows none, decided on
+// 2026-12-02), and Commander says
 // whether the question is asked before a plugin is switched on.
 func TestPluginsReachTheEditors(t *testing.T) {
 	for file, wants := range map[string][]string{
@@ -110,18 +102,10 @@ func TestPluginsReachTheEditors(t *testing.T) {
 			"setPlugin(id, true, str(question.files));",
 			`run("plugins", "plugins", undefined, function (res) {`,
 		},
-		"displaypad.js": {"plugins: api.plugins,", "pluginValues: true,"},
+		"displaypad.js": {"plugins: api.plugins,", "can: { value: true }"},
+		"kb7buttons.js": {"can: { value: false }"},
 		"lighting.js":   {"plugins: api.plugins,", `A.signalPicker(el, "Name", api.plugins,`},
 		"lightadv.js":   {`o.value = str(p.id) + "." + str(s.id);`, "g.label = str(p.name) || str(p.id);"},
-		"buttons.js": {
-			`["plugin", "Plugin action"]`,
-			"if (steps.length === 0 && !b.state && !b.plugin) {",
-			"look.plugin = str(b.plugin);",
-			"box: pictureBox(0, 0), rim: 0, newTitle: null, pluginValues: false",
-			"pluginValues: d.pluginValues === true",
-			"var on = dev.pluginValues && !!str(b.plugin);",
-			"showsBox.hidden = !dev.pluginValues || (!on && plugins().length === 0);",
-		},
 	} {
 		src := strings.ReplaceAll(page(t, file), "\r\n", "\n")
 		for _, want := range wants {

@@ -210,9 +210,7 @@
       made.input.addEventListener("input", function () {
         put(field, Number(made.input.value));
       });
-      if (api.buttons) {
-        api.buttons.logic.holdRedraws(made.input);
-      }
+      window.CommanderCrop.holdRedraws(made.input);
       return made;
     }
 

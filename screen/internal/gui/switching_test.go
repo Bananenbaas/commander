@@ -20,12 +20,7 @@ var switchingTexts = map[string][]string{
 		"When you change the profile on that device itself, Commander switches to the game profile that uses it, and the other devices follow.",
 		"None of the devices that are switched on has profiles of its own.",
 	},
-	"buttons.js": {
-		"Switch game profile",
-		// The step's one field, named for each step as the other steps'
-		// fields are.
-		"Game profile, step ",
-	},
+	"buttons/words.js": {"Switch game profile"},
 }
 
 // TestSwitchingTexts: the pages say the approved texts, and the parts made
@@ -53,8 +48,6 @@ func TestSwitchingTexts(t *testing.T) {
 	for _, part := range []struct{ file, from, to string }{
 		{"app.js", `// The texts of "Switching game profiles"`, "// plugins are the plugins Commander found"},
 		{"app.js", "// gameProfileNames are the names of the game profiles", "// activeGame is the index"},
-		{"buttons.js", "// gameNames are the names of the game profiles", "function stepsShape(b) {"},
-		{"buttons.js", `} else if (kind === "game") {`, "} else {"},
 	} {
 		src := page(t, part.file)
 		a := strings.Index(src, part.from)
@@ -90,13 +83,6 @@ func TestSwitchingReachesThePages(t *testing.T) {
 			`var names = [str(desk.name) || "Desktop"];`,
 		},
 		"displaypad.js": {"games: api.games,"},
-		"buttons.js": {
-			`["game", "Switch game profile"]`,
-			`if (typeof s.game === "string") {`,
-			"step = { game: gameNames()[0] };",
-			"b.steps[i].game = v;",
-			`var list = typeof api.games === "function" ? api.games() : [];`,
-		},
 	} {
 		src := strings.ReplaceAll(page(t, file), "\r\n", "\n")
 		for _, want := range wants {

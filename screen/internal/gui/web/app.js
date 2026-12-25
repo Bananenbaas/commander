@@ -2433,7 +2433,7 @@
     return out;
   }
 
-  var kb7Buttons = window.CommanderOldButtons ? null : window.CommanderKB7Buttons;
+  var kb7Buttons = window.CommanderKB7Buttons;
 
   // The Buttons and Lighting tabs: one editor each for the window's life.
   // Its node is put back in the page on every redraw, never rebuilt, so a
@@ -3370,10 +3370,8 @@
       chips.setAttribute("role", "group");
       chips.setAttribute("aria-label", "Profiles on " + deviceInSentence("kb7"));
       out.push(chips);
-      if (places > 0 && gamesLogic && kb7Buttons) {
+      if (places > 0 && gamesLogic) {
         kb7Buttons.sayCounts(out[0].querySelector(".lead") || out[1], gamesLogic.inUseLine(inUse, places), editor, el);
-      } else if (places > 0 && gamesLogic) {
-        out.push(el("p", "gcount kb7count", gamesLogic.inUseLine(inUse, places)));
       }
     } else if (!str(st.loadError)) {
       out.push(el("p", "lead", "There are no profiles in the configuration folder yet."));
@@ -3652,7 +3650,7 @@
   function pageApi() {
     return {
       call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
-      tabBar: tabBar, advancedTab: advancedTab, whenSaved: whenSaved, buttons: window.CommanderOldButtons ? window.CommanderButtons : window.CommanderButtonPage,
+      tabBar: tabBar, advancedTab: advancedTab, whenSaved: whenSaved, buttons: window.CommanderButtonPage,
       names: NAMES, noAnswer: noAnswerText,
       notConnected: function (id) {
         return notConnectedText(id) + ".";
@@ -4913,7 +4911,7 @@
   }, true);
   // A drag with the pointer on a preview (a title, a picture) loses the
   // pointer when a redraw moves the preview: it says when it starts and
-  // ends (buttons.js dragSignal), and redraws wait for it the same way.
+  // ends (buttons/crop.js dragSignal), and redraws wait for it the same way.
   document.addEventListener("previewdragstart", function () {
     app.dragging = true;
   });
@@ -5004,9 +5002,9 @@
     applyTheme();
   });
   applyTheme();
-  if (window.CommanderButtons) {
-    editor = (kb7Buttons || window.CommanderButtons).create({
-      call: call, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
+  if (kb7Buttons) {
+    editor = kb7Buttons.create({
+      call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
       atRest: atRest, targets: buttonTargets, plugins: plugins, games: gameProfileNames, names: NAMES, onPopup: closing.onPopup, keepEditing: keepEditing,
       savedNow: function () {
         app.savedAtRest = atRest();

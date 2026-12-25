@@ -2,12 +2,12 @@
 "use strict";
 
 // The DisplayPad's page: per game profile its twelve buttons, in two rows
-// of six as on the DisplayPad, edited with the KB7's Buttons tab editor, and
-// the Screen tab with the brightness and the picture while the PC is
-// locked. On top of both it shows the notice about the Windows service of
-// Base Camp, which also talks to the DisplayPad, while the service runs: the
-// notice every device shares (service.js). The Advanced tab, also shared
-// (advancedTab in app.js), has the card about that service. Built with
+// of six as on the DisplayPad, on the Buttons page every device shares
+// (buttons/page.js), and the Screen tab with the brightness and the picture
+// while the PC is locked. On top of both it shows the notice about the Windows
+// service of Base Camp, which also talks to the DisplayPad, while the service
+// runs: the notice every device shares (service.js). The Advanced tab, also
+// shared (advancedTab in app.js), has the card about that service. Built with
 // createElement and textContent only.
 
 (function () {
@@ -82,7 +82,7 @@
 
   // The page. api: call, el, plainError, onDirtyChange, tabBar, advancedTab,
   // whenSaved,
-  // buttons (window.CommanderButtons), state() for the state Commander sent
+  // buttons (window.CommanderButtonPage), state() for the state Commander sent
   // last, active() for the id of the game profile that is active and
   // targets() for the devices and game profiles a button can go to.
   function create(api) {
@@ -149,7 +149,7 @@
     }
 
     function isDirty() {
-      return screenDirty() || (!!buttons && buttons.dirty());
+      return screenDirty() || buttons.dirty();
     }
 
     function dirtyChanged() {
@@ -162,10 +162,10 @@
       }
     }
 
-    // The Buttons tab: the KB7's editor with the DisplayPad's one page of
+    // The Buttons tab: the shared page with the DisplayPad's one page of
     // twelve places, two rows of six.
-    var buttons = api.buttons ? api.buttons.create({
-      call: api.call, el: el, str: str, plainError: api.plainError, names: api.names,
+    var buttons = api.buttons.create({
+      call: api.call, el: el, plainError: api.plainError, names: api.names,
       onDirtyChange: function () {
         dirtyChanged();
       },
@@ -183,20 +183,15 @@
       // The game profiles, for the "Switch game profile" step.
       games: api.games,
       device: Object.assign({
-        places: 12, gridClass: "pad",
         // A key is 102 x 102; its rim hides 13 pixels on every side
         // (displaypad.Margin). A new button has its title in the middle.
         frame: { side: 102, margin: 13 },
         newTitle: { x: 0.5, y: 0.5 },
-        // Its buttons may show a plugin value; the KB7's do not.
-        pluginValues: true,
         notes: function (res) {
           // Once connected, the DisplayPad shows it: no line for that.
           res.connected = res.connected || !!pad().connected;
           var lines = res.connected ? [] : [api.savedLater(DEVICE)];
-          // The KB7's lines about a backup, without its other lines.
-          var more = api.buttons.logic.saveNotes({ change: "none", backups: res.backups, migrated: false }, true).slice(1);
-          return lines.concat(more);
+          return res.backups && res.backups.length ? lines.concat(window.CommanderButtonWords.page.filesKept(res.backups)) : lines;
         },
         line: function (res, profile) {
           // A game profile without buttons of its own shows the default
@@ -210,7 +205,7 @@
           return noneOwn(games()[0].name);
         }
       }, SHAPE)
-    }) : null;
+    });
 
     // Nodes, made once and kept.
 
@@ -220,16 +215,12 @@
     var bannerText = el("span", "");
     banner.appendChild(bannerText);
 
-    var chips = el("div", "chips");
+    var chips = el("div", "chips above");
     chips.setAttribute("role", "group");
     chips.setAttribute("aria-label", "Game profiles");
     var panel = el("div", "tabpanel");
     panel.id = "tabpanel-" + DEVICE;
     panel.setAttribute("role", "tabpanel");
-    var above = !!api.buttons && !!api.buttons.chipsAbove;
-    chips.classList.toggle("above", above);
-    // The Buttons tab's editor; the tab takes the rest of the page's height
-    // through it (app.css).
     var buttonsPanel = el("div", "bhost");
 
     // The Screen tab.
@@ -288,153 +279,152 @@
     var lockErr = el("p", "note error");
     lockErr.hidden = true;
 
-    // What part of the lock picture shows, as in the button editor (its
-    // texts and its arithmetic, CommanderButtons.logic): a preview with the
+    // What part of the lock picture shows, as on a button (the same texts
+    // and the same arithmetic, buttons/crop.js): a preview with the
     // panel's shape, the picture dragged on it or moved with the arrow
     // keys, Zoom, Fit, Fill and Reset picture.
-    var L = api.buttons ? api.buttons.logic : null;
+    var C = window.CommanderCrop;
+    var cropWords = window.CommanderButtonWords.picture;
     var lockPngs = {}; // key of picture and crop -> {src} or {error}
     var lockBusy = false; // a lock picture is being drawn
-    var lockFrames = {}; // lock picture -> its frame (L.validFrame)
+    var lockFrames = {}; // lock picture -> its frame (C.validFrame)
     var lockShownSrc = "";
     var lockDrag = null; // {x0, y0, from, at, timer} while the picture is dragged
     var LOCK_PAUSE = 150; // ms between pictures drawn while dragging
     var cropBox = el("div", "bcropbox");
     cropBox.hidden = true;
-    if (L) {
-      var cropPreview = el("div", "bpreview lock");
-      cropPreview.tabIndex = 0;
-      cropPreview.setAttribute("role", "img");
-      cropPreview.setAttribute("aria-labelledby", "dp-lock-label");
-      cropPreview.setAttribute("aria-describedby", "dp-crop-note");
-      var cropImg = el("img");
-      cropImg.alt = "";
-      cropImg.draggable = false;
-      cropPreview.appendChild(cropImg);
-      var cropNote = el("p", "note", L.CROP_TEXTS.drag);
-      cropNote.id = "dp-crop-note";
-      var zoomHead = el("label", "label-caps bhead", L.CROP_TEXTS.zoom);
-      zoomHead.htmlFor = "dp-zoom";
-      var zoomIn = el("input", "brange");
-      zoomIn.type = "range";
-      zoomIn.min = "0";
-      zoomIn.max = String(L.ZOOM_STEPS);
-      zoomIn.step = "1";
-      zoomIn.id = "dp-zoom";
-      zoomIn.setAttribute("data-key", "displaypad:zoom");
-      L.holdRedraws(zoomIn);
-      var cropRow = el("div", "row");
-      var fitBtn = el("button", "bsmall", L.CROP_TEXTS.fit);
-      fitBtn.type = "button";
-      fitBtn.setAttribute("data-key", "displaypad:fit");
-      var fillBtn = el("button", "bsmall", L.CROP_TEXTS.fill);
-      fillBtn.type = "button";
-      fillBtn.setAttribute("data-key", "displaypad:fill");
-      var resetCrop = el("button", "bsmall", L.CROP_TEXTS.reset);
-      resetCrop.type = "button";
-      resetCrop.setAttribute("data-key", "displaypad:reset");
-      cropRow.appendChild(fitBtn);
-      cropRow.appendChild(fillBtn);
-      cropRow.appendChild(resetCrop);
-      cropBox.appendChild(cropPreview);
-      cropBox.appendChild(cropNote);
-      cropBox.appendChild(zoomHead);
-      cropBox.appendChild(zoomIn);
-      cropBox.appendChild(cropRow);
+    var cropPreview = el("div", "bpreview lock");
+    cropPreview.tabIndex = 0;
+    cropPreview.setAttribute("role", "img");
+    cropPreview.setAttribute("aria-labelledby", "dp-lock-label");
+    cropPreview.setAttribute("aria-describedby", "dp-crop-note");
+    var cropImg = el("img");
+    cropImg.alt = "";
+    cropImg.draggable = false;
+    cropPreview.appendChild(cropImg);
+    var cropNote = el("p", "note", cropWords.drag);
+    cropNote.id = "dp-crop-note";
+    var zoomHead = el("label", "label-caps bhead", cropWords.zoom);
+    zoomHead.htmlFor = "dp-zoom";
+    var zoomIn = el("input", "brange");
+    zoomIn.type = "range";
+    zoomIn.min = "0";
+    zoomIn.max = String(C.ZOOM_STEPS);
+    zoomIn.step = "1";
+    zoomIn.id = "dp-zoom";
+    zoomIn.setAttribute("data-key", "displaypad:zoom");
+    C.holdRedraws(zoomIn);
+    var cropRow = el("div", "row");
+    var fitBtn = el("button", "bsmall", cropWords.fit);
+    fitBtn.type = "button";
+    fitBtn.setAttribute("data-key", "displaypad:fit");
+    var fillBtn = el("button", "bsmall", cropWords.fill);
+    fillBtn.type = "button";
+    fillBtn.setAttribute("data-key", "displaypad:fill");
+    var resetCrop = el("button", "bsmall", cropWords.reset);
+    resetCrop.type = "button";
+    resetCrop.setAttribute("data-key", "displaypad:reset");
+    cropRow.appendChild(fitBtn);
+    cropRow.appendChild(fillBtn);
+    cropRow.appendChild(resetCrop);
+    cropBox.appendChild(cropPreview);
+    cropBox.appendChild(cropNote);
+    cropBox.appendChild(zoomHead);
+    cropBox.appendChild(zoomIn);
+    cropBox.appendChild(cropRow);
 
-      zoomIn.addEventListener("input", function () {
-        var f = lockFrame();
-        if (!f) {
-          return;
-        }
-        var z = L.zoomOfStep(f, Number(zoomIn.value));
-        editQuietly(function (d) {
-          d.lockZoom = z > 1 ? z : null;
-        });
+    zoomIn.addEventListener("input", function () {
+      var f = lockFrame();
+      if (!f) {
+        return;
+      }
+      var z = C.zoomOfStep(f, Number(zoomIn.value));
+      editQuietly(function (d) {
+        d.lockZoom = z > 1 ? z : null;
       });
-      zoomIn.addEventListener("change", function () {
-        draw();
+    });
+    zoomIn.addEventListener("change", function () {
+      draw();
+    });
+    fitBtn.addEventListener("click", function () {
+      edit(function (d) {
+        d.lockZoom = null;
       });
-      fitBtn.addEventListener("click", function () {
-        edit(function (d) {
-          d.lockZoom = null;
-        });
+    });
+    fillBtn.addEventListener("click", function () {
+      var f = lockFrame();
+      if (!f) {
+        return;
+      }
+      var z = C.fillZoom(f);
+      edit(function (d) {
+        d.lockZoom = z > 1 ? z : null;
       });
-      fillBtn.addEventListener("click", function () {
-        var f = lockFrame();
-        if (!f) {
-          return;
-        }
-        var z = L.fillZoom(f);
-        edit(function (d) {
-          d.lockZoom = z > 1 ? z : null;
-        });
-      });
-      resetCrop.addEventListener("click", function () {
-        edit(noCrop);
-      });
+    });
+    resetCrop.addEventListener("click", function () {
+      edit(noCrop);
+    });
 
-      cropPreview.addEventListener("pointerdown", function (e) {
-        var s = shown();
-        var f = lockFrame();
-        if (e.button !== 0 || !f || lockDrag) {
-          return;
-        }
-        e.preventDefault();
-        cropPreview.focus();
-        if (cropPreview.setPointerCapture) {
-          cropPreview.setPointerCapture(e.pointerId);
-        }
-        lockDrag = { x0: e.clientX, y0: e.clientY, from: L.cropCenter(f, s.lockZoom, s.lockX, s.lockY), at: null, timer: null };
-        L.dragSignal(true);
-      });
-      cropPreview.addEventListener("pointermove", function (e) {
-        var f = lockFrame();
-        var w = cropPreview.clientWidth;
-        if (!lockDrag || !f || !w) {
-          return;
-        }
-        // Pixels of the panel per pixel of the preview.
-        var k = f.spaceW / w;
-        lockDrag.at = L.cropMove(f, shown().lockZoom, lockDrag.from, (e.clientX - lockDrag.x0) * k, (e.clientY - lockDrag.y0) * k);
-        if (!lockDrag.timer) {
-          lockDrag.timer = setTimeout(function () {
-            if (lockDrag) {
-              lockDrag.timer = null;
-              placeLock(lockDrag.at);
-            }
-          }, LOCK_PAUSE);
-        }
-      });
-      var dragEnd = function () {
-        if (!lockDrag) {
-          return;
-        }
-        var d = lockDrag;
-        lockDrag = null;
-        if (d.timer) {
-          clearTimeout(d.timer);
-        }
-        placeLock(d.at);
-        L.dragSignal(false);
-        draw();
-      };
-      cropPreview.addEventListener("pointerup", dragEnd);
-      cropPreview.addEventListener("pointercancel", dragEnd);
-      cropPreview.addEventListener("lostpointercapture", dragEnd);
-      cropPreview.addEventListener("keydown", function (e) {
-        var s = shown();
-        var f = lockFrame();
-        var dx = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
-        var dy = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
-        if (!f || (!dx && !dy)) {
-          return;
-        }
-        e.preventDefault();
-        var step = e.shiftKey ? 10 : 1;
-        placeLock(L.cropMove(f, s.lockZoom, L.cropCenter(f, s.lockZoom, s.lockX, s.lockY), dx * step, dy * step));
-      });
-    }
+    cropPreview.addEventListener("pointerdown", function (e) {
+      var s = shown();
+      var f = lockFrame();
+      if (e.button !== 0 || !f || lockDrag) {
+        return;
+      }
+      e.preventDefault();
+      cropPreview.focus();
+      if (cropPreview.setPointerCapture) {
+        cropPreview.setPointerCapture(e.pointerId);
+      }
+      lockDrag = { x0: e.clientX, y0: e.clientY, from: C.cropCenter(f, s.lockZoom, s.lockX, s.lockY), at: null, timer: null };
+      C.dragSignal(true);
+    });
+    cropPreview.addEventListener("pointermove", function (e) {
+      var f = lockFrame();
+      var w = cropPreview.clientWidth;
+      if (!lockDrag || !f || !w) {
+        return;
+      }
+      // Pixels of the panel per pixel of the preview.
+      var k = f.spaceW / w;
+      lockDrag.at = C.cropMove(f, shown().lockZoom, lockDrag.from, (e.clientX - lockDrag.x0) * k, (e.clientY - lockDrag.y0) * k);
+      if (!lockDrag.timer) {
+        lockDrag.timer = setTimeout(function () {
+          if (lockDrag) {
+            lockDrag.timer = null;
+            placeLock(lockDrag.at);
+          }
+        }, LOCK_PAUSE);
+      }
+    });
+    var dragEnd = function () {
+      if (!lockDrag) {
+        return;
+      }
+      var d = lockDrag;
+      lockDrag = null;
+      if (d.timer) {
+        clearTimeout(d.timer);
+      }
+      placeLock(d.at);
+      C.dragSignal(false);
+      draw();
+    };
+    cropPreview.addEventListener("pointerup", dragEnd);
+    cropPreview.addEventListener("pointercancel", dragEnd);
+    cropPreview.addEventListener("lostpointercapture", dragEnd);
+    cropPreview.addEventListener("keydown", function (e) {
+      var s = shown();
+      var f = lockFrame();
+      var dx = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+      var dy = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+      if (!f || (!dx && !dy)) {
+        return;
+      }
+      e.preventDefault();
+      var step = e.shiftKey ? 10 : 1;
+      placeLock(C.cropMove(f, s.lockZoom, C.cropCenter(f, s.lockZoom, s.lockX, s.lockY), dx * step, dy * step));
+    });
 
     // placeLock makes at the point of the lock picture shown at the center.
     function placeLock(at) {
@@ -451,7 +441,7 @@
     // or null while it has not drawn it yet.
     function lockFrame() {
       var f = lockFrames[shown().lockPicture];
-      return L && L.validFrame(f) ? f : null;
+      return C.validFrame(f) ? f : null;
     }
 
     function lockKey(s) {
@@ -462,7 +452,7 @@
     // has Commander draw it when it has not yet.
     function drawLock() {
       var s = shown();
-      cropBox.hidden = !L || !s.lockPicture;
+      cropBox.hidden = !s.lockPicture;
       if (cropBox.hidden) {
         return;
       }
@@ -474,7 +464,7 @@
         api.call("renderLockPicture", { picture: s.lockPicture, zoom: s.lockZoom, x: s.lockX, y: s.lockY }).then(function (res) {
           lockBusy = false;
           lockPngs[key] = { src: res && typeof res.png === "string" ? res.png : "" };
-          if (res && L.validFrame(res.picture)) {
+          if (res && C.validFrame(res.picture)) {
             lockFrames[s.lockPicture] = res.picture;
           }
           drawLock();
@@ -500,7 +490,7 @@
       zoomIn.disabled = !f;
       fillBtn.disabled = !f;
       if (f && document.activeElement !== zoomIn) {
-        var v = String(L.stepOfZoom(f, s.lockZoom));
+        var v = String(C.stepOfZoom(f, s.lockZoom));
         if (zoomIn.value !== v) {
           zoomIn.value = v;
         }
@@ -607,9 +597,7 @@
 
     function pickGame(id) {
       pg.game = id;
-      if (buttons) {
-        buttons.show(id);
-      }
+      buttons.show(id);
       draw();
     }
 
@@ -623,9 +611,7 @@
           return g.id === want;
         }) ? want : "desktop";
       }
-      if (buttons) {
-        buttons.show(pg.game);
-      }
+      buttons.show(pg.game);
       var kids = list.map(function (g) {
         var c = el("button", "chip");
         c.type = "button";
@@ -634,16 +620,14 @@
         var n = el("span", "name", g.name);
         n.title = g.name;
         c.appendChild(n);
-        if (above && pad().connected && g.id === api.active()) {
+        if (pad().connected && g.id === api.active()) {
           var now = ", on " + the() + " now";
           c.classList.add("live");
           n.title = g.name + now;
           c.appendChild(el("span", "sr-only", now));
         }
         // A button dragged from the grid onto the chip moves there.
-        if (buttons) {
-          buttons.dropOn(c, g.id);
-        }
+        buttons.dropOn(c, g.id);
         c.addEventListener("click", function () {
           if (g.id === pg.game) {
             return;
@@ -753,9 +737,7 @@
       if (loadError) {
         kids.push(api.folderBanner(loadError));
       }
-      if (above) {
-        kids.push(chips);
-      }
+      kids.push(chips);
       var tabs = advanced.tabs(TABS);
       if (!tabs.some(function (t) {
         return t.id === pg.tab;
@@ -764,7 +746,7 @@
       }
       kids.push(api.tabBar(DEVICE, tabs, pg.tab, function (id) {
         pg.tab = id;
-        if (id !== "buttons" && buttons) {
+        if (id !== "buttons") {
           buttons.stopRecording();
         }
         draw();
@@ -772,9 +754,7 @@
       var focused = document.activeElement;
       var key = focused && focused.getAttribute ? focused.getAttribute("data-key") : null;
       var within = node.contains(focused);
-      if (above) {
-        drawChips();
-      }
+      drawChips();
       var parts = [];
       panel.setAttribute("aria-labelledby", "tab-" + DEVICE + "-" + pg.tab);
       var box = notice && pg.tab !== advanced.id ? notice.node() : null;
@@ -790,13 +770,9 @@
       } else if (pg.tab === "screen") {
         drawScreen();
         parts.push(screenPanel);
-      } else if (buttons) {
+      } else {
         if (buttonsPanel.firstChild !== buttons.node) {
           buttonsPanel.replaceChildren(buttons.node);
-        }
-        if (!above) {
-          drawChips();
-          parts.push(chips);
         }
         parts.push(buttonsPanel);
       }
@@ -854,7 +830,7 @@
     }
 
     function save() {
-      var first = buttons && (buttons.dirty() || buttons.popup && buttons.popup.changed()) ? buttons.save() : Promise.resolve(true);
+      var first = buttons.dirty() || buttons.popup.changed() ? buttons.save() : Promise.resolve(true);
       return first.then(function (ok) {
         if (!ok) {
           pg.tab = "buttons";
@@ -875,9 +851,7 @@
       pg.draft = null;
       pg.note = "";
       pg.error = "";
-      if (buttons) {
-        buttons.discard();
-      }
+      buttons.discard();
       draw();
     }
 
@@ -886,9 +860,7 @@
       if (notice) {
         notice.load();
       }
-      if (buttons) {
-        buttons.refresh();
-      }
+      buttons.refresh();
       if (pg.draft && !screenDirty()) {
         pg.draft = null;
       }
@@ -902,7 +874,7 @@
 
     return {
       node: node,
-      popup: buttons ? buttons.popup : null,
+      popup: buttons.popup,
       lead: function () {
         return LEAD;
       },
@@ -911,12 +883,8 @@
       dirty: isDirty,
       save: save,
       discard: discard,
-      putAway: buttons ? buttons.putAway : null,
-      stopRecording: function () {
-        if (buttons) {
-          buttons.stopRecording();
-        }
-      }
+      putAway: buttons.putAway,
+      stopRecording: buttons.stopRecording
     };
   }
 

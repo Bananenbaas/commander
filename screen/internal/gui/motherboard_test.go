@@ -65,7 +65,7 @@ func TestMotherboardPageIsWired(t *testing.T) {
 		"return held() || !!pg.saving;",
 		"if (can.speed) {",
 		"if (can.brightness) {",
-		"api.buttons.logic.holdRedraws(made.input);",
+		"window.CommanderCrop.holdRedraws(made.input);",
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("motherboard.js lacks %s", want)
@@ -112,7 +112,7 @@ func TestMotherboardPageIsWired(t *testing.T) {
 	})
 	html := page(t, "index.html")
 	at := -1
-	for _, name := range []string{"buttons.js", "mousepic.js", "lightparts.js", "mouse.js", "motherboard.js", "app.js"} {
+	for _, name := range []string{"buttons/crop.js", "mousepic.js", "lightparts.js", "mouse.js", "motherboard.js", "app.js"} {
 		i := strings.Index(html, `src="`+name+`"`)
 		if i <= at {
 			t.Errorf("index.html does not load %s after the scripts before it", name)

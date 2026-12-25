@@ -854,7 +854,7 @@ func TestLayoutOfTheMenu(t *testing.T) {
 				p.contrastOfTheMenu(name + " " + theme)
 				for _, size := range []struct{ width, height int }{{1150, 950}, {900, 600}} {
 					p.resize(size.width, size.height)
-					p.layout(t, fmt.Sprintf("bp-menu %s %s %d", name, theme, size.width))
+					p.layout(t, fmt.Sprintf("offer menu %s %s %d", name, theme, size.width))
 				}
 			})
 		}
@@ -874,6 +874,6 @@ func TestMenuInAContrastTheme(t *testing.T) {
 	p.js(`(function (n) { return getComputedStyle(n).color === getComputedStyle(n.parentElement).color; }(document.querySelector(".bfind mark")))`, &alike)
 	same(t, "a word that was found can be read", alike, true)
 	if *pictures != "" {
-		p.picture(t, "bp-menu contrast theme")
+		p.picture(t, "offer menu contrast theme")
 	}
 }

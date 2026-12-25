@@ -130,7 +130,7 @@ func runPage(t *testing.T, script string, out any) {
 		t.Skip("node is not installed")
 	}
 	src := pageStand
-	for _, name := range []string{"lightparts.js", "service.js", "motherboard.js"} {
+	for _, name := range []string{"buttons/crop.js", "lightparts.js", "service.js", "motherboard.js"} {
 		src += page(t, name) + "\n"
 	}
 	src += "(async function () {\n" + script + "\n})().then(function (got) { console.log(JSON.stringify(got)); }, function (err) { console.error(err); process.exit(1); });\n"

@@ -68,11 +68,6 @@ refused = true; say();
 		"res.connected = res.connected || !!pad().connected;",
 		"var lines = res.connected ? [] : [api.savedLater(DEVICE)];",
 	})
-	inOrder(t, "drawBar", fnBody(t, strings.ReplaceAll(page(t, "buttons.js"), "\r\n", "\n"), "buttons.js", "drawBar", ""), []string{
-		"if (dev.notes && ed.notes.length > 0) {",
-		"ed.notes = dev.notes(ed.savedAs);",
-		"lines = ed.notes.slice();",
-	})
 }
 
 func TestARefusedDisplayPadHasOneNotice(t *testing.T) {
