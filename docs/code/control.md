@@ -9,6 +9,11 @@
 - `SetState` has to keep what only one state carries, such as the note of a save (`noteSaved`) and the mark of work for the default settings (`defaultsErr`). The worker sees only the newest state, so a later one can overtake it.
 - `batchLimit` ends a batch of saves whose `saveEnd` never came because the window went away. Without it, what was written would not be loaded.
 
+## Buttons and plugins
+
+- `confirmOff` of a button carries the page and position it was given for. The window moves and copies buttons in its own drafts, so a save can't see where a button came from. `toFile` drops a `confirmOff` of another place, and the button has to be held again.
+- `plugins` with `icons` answers only the icons, and with `values` only the values of the plugin it names: with the lists they could pass the limit of 1 MiB a line between Commander and its window. The 1000 values of one plugin take at most about 700 KB, because JSON writes a `<` as 6 bytes; those of two plugins can already be too much. With `refresh` false it doesn't look at the folder.
+
 ## Locks
 
 - `Service.mu` is never held during a `Load` or a send. Hold it when you call `noteSaved` or `noteUnplug`, never when you call `mouseEntry`, `padEntry` or `boardEntry`: they look for the device's folder on the disk.

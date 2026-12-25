@@ -6,4 +6,5 @@
 
 ## Loop
 
-- `Deps.Status` and `Deps.Pressed` are called from the goroutine of `Run`. While they wait, key presses and pictures wait too.
+- `Deps.Status`, `Deps.Pressed` and `Deps.InView` are called from the goroutine of `Run`. While they wait, key presses and pictures wait too.
+- `tellInView` compares in every round instead of being called where the page changes, so no path that shows or clears the keys can forget it.

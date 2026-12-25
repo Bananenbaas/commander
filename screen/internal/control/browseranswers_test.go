@@ -37,9 +37,6 @@ type (
 	pathAnswer struct {
 		Path string `json:"path"`
 	}
-	pluginsAnswer struct {
-		Plugins []plugin.Info `json:"plugins"`
-	}
 	setPluginAnswer struct {
 		Plugins  []plugin.Info    `json:"plugins"`
 		Question *plugin.Question `json:"question"`
@@ -73,7 +70,7 @@ var answerTypes = map[string]any{
 	"mixer":                    mixerOut{},
 	"mouse":                    mouseOut{},
 	"path":                     pathAnswer{},
-	"plugins":                  pluginsAnswer{},
+	"plugins":                  pluginsOut{},
 	"profileInfo":              profileInfoOut{},
 	"renderLockPicture":        pictureAnswer{},
 	"runningPrograms":          programsAnswer{},

@@ -1146,7 +1146,7 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 	case "renameDevice":
 		return s.renameDevice(args)
 	case "plugins":
-		return s.pluginsCall()
+		return s.pluginsCall(args)
 	case "setPlugin":
 		return s.setPlugin(args)
 	case "openFolder":

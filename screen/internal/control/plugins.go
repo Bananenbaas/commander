@@ -7,8 +7,11 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
+	"github.com/Bananenbaas/commander/screen/internal/picture"
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
+	"github.com/Bananenbaas/commander/screen/internal/store"
 )
 
 type Plugins interface {
@@ -16,6 +19,8 @@ type Plugins interface {
 	Refresh()
 	SetOn(id string, on bool, yes string) (*plugin.Question, error)
 	Fill(b layout.Button) layout.Button
+	Values(id string) map[string]plugin.Live
+	Icon(id, icon, kind string) (plugin.Icon, error)
 }
 
 func (s *Service) pluginList() []plugin.Info {
@@ -47,11 +52,98 @@ func (s *Service) PluginsChanged() {
 	}
 }
 
-func (s *Service) pluginsCall() (any, error) {
-	if s.d.Plugins != nil {
+const (
+	maxIcons = 20
+	iconSide = 64
+)
+
+type holdOut struct {
+	StartMs int64 `json:"startMs"`
+	LeastMs int64 `json:"leastMs"`
+	MostMs  int64 `json:"mostMs"`
+}
+
+type pluginsOut struct {
+	Plugins []plugin.Info `json:"plugins"`
+	Hold    holdOut       `json:"hold"`
+}
+
+type iconsArgs struct {
+	Plugin string   `json:"plugin"`
+	Kind   string   `json:"kind"`
+	IDs    []string `json:"ids"`
+}
+
+func (s *Service) pluginsCall(args json.RawMessage) (any, error) {
+	var a struct {
+		Refresh *bool      `json:"refresh"`
+		Values  *string    `json:"values"`
+		Icons   *iconsArgs `json:"icons"`
+	}
+	if len(args) > 0 {
+		if err := json.Unmarshal(args, &a); err != nil {
+			return nil, fmt.Errorf("plugins: bad arguments: %w", err)
+		}
+	}
+	if a.Icons != nil {
+		return s.pluginIcons(*a.Icons)
+	}
+	if a.Values != nil {
+		return map[string]any{"values": s.pluginValues(*a.Values)}, nil
+	}
+	if s.d.Plugins != nil && (a.Refresh == nil || *a.Refresh) {
 		s.d.Plugins.Refresh()
 	}
-	return map[string]any{"plugins": s.pluginList()}, nil
+	return pluginsOut{
+		Plugins: s.pluginList(),
+		Hold: holdOut{
+			StartMs: action.DangerHold.Milliseconds(),
+			LeastMs: action.MinDangerHold.Milliseconds(),
+			MostMs:  action.MaxHold.Milliseconds(),
+		},
+	}, nil
+}
+
+func (s *Service) pluginValues(id string) map[string]plugin.Live {
+	if s.d.Plugins == nil {
+		return map[string]plugin.Live{}
+	}
+	return s.d.Plugins.Values(id)
+}
+
+func (s *Service) pluginIcons(a iconsArgs) (any, error) {
+	if len(a.IDs) > maxIcons {
+		return nil, fmt.Errorf("plugins: bad arguments: at most %d icons at once", maxIcons)
+	}
+	icons := map[string]any{}
+	for _, id := range a.IDs {
+		if s.d.Plugins == nil {
+			break
+		}
+		icon, err := s.d.Plugins.Icon(a.Plugin, id, a.Kind)
+		if err != nil {
+			continue
+		}
+		drawn, err := pngAnswer(picture.FitInto(icon.Image, iconSide, iconSide))
+		if err != nil {
+			return nil, fmt.Errorf("plugins: %w", err)
+		}
+		icons[id] = drawn["png"]
+	}
+	return map[string]any{"icons": icons}, nil
+}
+
+var errBadIcon = errors.New("That icon can't be read.")
+
+func (s *Service) importIcon(id, icon, kind string) (string, error) {
+	if s.d.Plugins == nil {
+		return "", errBadIcon
+	}
+	got, err := s.d.Plugins.Icon(id, icon, kind)
+	if err != nil {
+		return "", errBadIcon
+	}
+	return store.ImportPictureData(s.d.Dir, id+"-"+icon+".png", kind, got.Data)
 }
 
 func (s *Service) setPlugin(args json.RawMessage) (any, error) {

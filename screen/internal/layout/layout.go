@@ -46,6 +46,7 @@ type Button struct {
 	Action         []action.Step
 	State          string
 	Confirm        time.Duration
+	ConfirmOff     []action.Plugin
 	Shows          *PluginValue
 }
 
@@ -128,6 +129,7 @@ type rawButton struct {
 	Mode        string   `toml:"mode"`
 	State       string   `toml:"state"`
 	Confirm     string   `toml:"confirm"`
+	ConfirmOff  []string `toml:"confirm_off"`
 
 	Plugin      string `toml:"plugin"`
 	PluginValue string `toml:"plugin_value"`
@@ -141,7 +143,7 @@ func rawOf(b FileButton) rawButton {
 		TitleX: b.TitleX, TitleY: b.TitleY, TitleSize: b.TitleSize, Font: b.Font,
 		Label: b.Label, Color: b.Color, Symbol: b.Symbol, Picture: b.Picture,
 		PictureZoom: b.PictureZoom, PictureX: b.PictureX, PictureY: b.PictureY,
-		Action: b.Action, Mode: b.Mode, State: b.State, Confirm: b.Confirm,
+		Action: b.Action, Mode: b.Mode, State: b.State, Confirm: b.Confirm, ConfirmOff: b.ConfirmOff,
 		Plugin: b.Plugin, PluginValue: b.PluginValue, PluginText: b.PluginText,
 	}
 }
@@ -600,6 +602,7 @@ func buildButton(dir string, rb rawButton, preview, values bool) (Button, error)
 			return b, fieldErr("confirm", err)
 		}
 	}
+	b.ConfirmOff = confirmOff(rb, b.Action)
 	return b, nil
 }
 
@@ -703,27 +706,6 @@ func checkButton(dir string, b FileButton, states []string, values bool) error {
 		}
 	}
 	return nil
-}
-
-const (
-	minConfirm = 200 * time.Millisecond
-	maxConfirm = 5 * time.Second
-)
-
-func parseConfirm(s string) (time.Duration, error) {
-	bad := fmt.Errorf("confirm must be \"hold <duration>\", e.g. \"hold 1s\"")
-	rest, ok := strings.CutPrefix(s, "hold ")
-	if !ok || rest == "" || strings.TrimSpace(rest) != rest {
-		return 0, bad
-	}
-	d, err := time.ParseDuration(rest)
-	if err != nil {
-		return 0, bad
-	}
-	if d < minConfirm || d > maxConfirm {
-		return 0, fmt.Errorf("confirm duration must be from %v to %v, got %v", minConfirm, maxConfirm, d)
-	}
-	return d, nil
 }
 
 func resolveFile(dir, what, rel string) (string, error) {

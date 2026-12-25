@@ -17,6 +17,13 @@ Writing your plugin in Go? The
 [Commander plugins](https://github.com/Bananenbaas/commander-plugins) page has a package
 for this protocol.
 
+Parts marked **New** come with the version of Commander after
+v0.3.0-beta.3. You can leave all of them out: a plugin written for an
+earlier version keeps working without a change, as long as it sends its
+hello and lists every action in it. Commander no longer sends an action
+that isn't in the hello. The new parts are together in
+[New in the next version](#new-in-the-next-version).
+
 ## On disk
 
 A plugin is a folder in `plugins/` of the configuration folder:
@@ -29,6 +36,7 @@ A plugin is a folder in `plugins/` of the configuration folder:
       plugin.toml
       sc-plugin.exe
       pictures/shield.png
+      symbols/gear.png      new: icons, see Adding icons
 ```
 
 The folder's name is the plugin's id: 1 to 64 letters `a` to `z`, `A` to
@@ -42,7 +50,8 @@ program = "sc-plugin.exe"   # relative to this folder, and inside it
 args = ["--quiet"]          # optional
 ```
 
-Unknown keys are an error. The program must lie inside the plugin's folder,
+Unknown keys are an error, so put nothing new in this file: an earlier
+version of Commander then doesn't start your plugin. The program must lie inside the plugin's folder,
 also after following links. Commander starts it:
 
 - without a window (on Windows with `CREATE_NO_WINDOW`), with the plugin's
@@ -119,14 +128,18 @@ One JSON object per line, both ways, UTF-8, each line ended by `\n`. A
 line a plugin writes may be at most 64 KiB, its line end included. Each
 object has exactly one key, the kind of message. Empty lines are skipped.
 
+Ignore every message and every field you don't know. A later version of
+Commander can send more than this page describes.
+
 ### Commander to the plugin
 
 | Message | When |
 |---|---|
-| `{"hello": {"commander": "v0.2.0", "protocol": 1}}` | first, as soon as the program runs |
+| `{"hello": {"commander": "v0.3.0", "protocol": 1, "features": ["confirm"]}}` | first, as soon as the program runs. **New:** `features` names what this Commander can do; an earlier version leaves it out |
 | `{"pressed": {"value": "shields", "button": "displaypad/Star Citizen/4"}}` | a button that shows one of your values is pressed |
 | `{"released": {"value": "shields", "button": "displaypad/Star Citizen/4"}}` | and let go |
 | `{"action": {"id": "gear"}}` | a "Plugin action" step with your action runs |
+| `{"view": {"values": {"speed": 10}}}` | **New:** what is in view changed; only for a plugin that asks for it, see [Following what is in view](#following-what-is-in-view) |
 
 `button` is `<device>/<game profile>/<place>`: the device is `displaypad`
 (the only device that shows plugin values for now), the game profile the
@@ -154,8 +167,11 @@ names users see.
 `protocol` must be 1; any other stops the plugin. Ids follow the rule of
 plugin ids; an entry with another id, or an id that comes twice, is left
 out with a line in the log. A name is cut at 64 characters, and an entry
-without one is named by its id. A later hello replaces the lists, and the
-values and signals it no longer offers are forgotten.
+without one is named by its id. When your plugin offers something new, send
+another complete hello. It replaces the lists, Commander shows the new ones
+at once, and the values and signals it no longer offers are forgotten.
+**New:** entries can have more fields, see
+[Filling the menu](#filling-the-menu).
 
 **value**: the latest of one of its values.
 
@@ -181,6 +197,8 @@ values and signals it no longer offers are forgotten.
 - A value with neither `text` nor `picture` is ignored with a line in the
   log, and the old value stays.
 - A value whose id is not in the hello is ignored.
+- **New:** a value can carry the number behind the text, see
+  [Sending the number behind a value](#sending-the-number-behind-a-value).
 
 **signal**: a signal on or off.
 
@@ -206,11 +224,204 @@ the rest of that window is dropped, with one line in Commander's log saying
 how many. Sending values is not limited, and the last one you send always
 shows. Still, collect your values and send them at most 2 times a second,
 only those that changed, and send signals at once: a key is drawn at most
-4 times a second, and every change costs Commander work. An id in a
+4 times a second. **New:** Commander passes changed values on to the devices
+at most 10 times a second, the last one always, so values that come faster
+don't show. An id in a
 message that Commander logs is cut at 64 characters, and Commander logs at
 most 256 different problems of one plugin per run (each problem once), then
 says so once and logs no more. Only the first 5 hello messages of a run are
 logged.
+
+## New in the next version
+
+Everything in this section comes with the version of Commander after
+v0.3.0-beta.3. Each field is optional. The protocol stays 1, and earlier
+versions skip the fields they don't know, except where this section says
+otherwise.
+
+Commander leaves out a field that is unknown, has the wrong type or is too
+long, writes one line to its log, and uses the rest of the message. A
+`null` counts as missing, except for `confirm`.
+
+### Filling the menu
+
+These fields of an entry in the hello are for the menu in which users will pick
+your values and actions. The menu isn't in Commander's window yet; the lists
+there already follow the order of your groups.
+
+| Field | For | What it is |
+|---|---|---|
+| `group` | values, actions, signals | the heading the entry stands under, at most 64 characters |
+| `example` | values, actions, signals | what appears on the button, as a text or a list of at most 20 texts, each at most 64 characters |
+| `set`, `choice` | values, actions | the line that entries share, and what this entry is called on it, each at most 64 characters |
+| `relative` | values, actions | `true` for a choice that steps, such as Next and Previous |
+| `confirm`, `warning` | actions | see [Protecting a dangerous action](#protecting-a-dangerous-action) |
+
+This hello uses all of them. Your plugin writes it on one line:
+
+```json
+{"hello": {"protocol": 1, "view": true,
+  "values": [
+    {"id": "speed", "name": "Speed", "group": "Flight", "example": "163 m/s"},
+    {"id": "drive", "name": "Quantum drive", "group": "Quantum travel", "example": ["Off", "Ready", "Aligning"]}],
+  "actions": [
+    {"id": "mode_guns", "name": "Operator mode: guns", "group": "Ship", "set": "Operator mode", "choice": "Guns"},
+    {"id": "mode_mining", "name": "Operator mode: mining", "group": "Ship", "set": "Operator mode", "choice": "Mining"},
+    {"id": "mode_next", "name": "Operator mode: next", "group": "Ship", "set": "Operator mode", "choice": "Next", "relative": true},
+    {"id": "eject", "name": "Eject", "group": "Danger zone", "confirm": true, "warning": "You can lose your ship."}],
+  "signals": [{"id": "gear_down", "name": "Gear down", "group": "Ship"}]}}
+```
+
+- Groups stand in the order in which you first name them, and entries keep
+  your order within their group. An entry without a group stands above the
+  first heading. Two groups are the same only when their names are exactly
+  the same.
+- Entries with the same `set` in the same `group` share one line, at the
+  place of the first one. Give each choice once. The second entry with the
+  same choice gets a line of its own.
+- `set` and `choice` go together. An entry with only one of them, or alone in
+  its set, gets a line of its own.
+- Keep `name` complete, such as "Operator mode: guns". Commander uses it
+  wherever the entry stands alone, and earlier versions show nothing else.
+- Buttons store only the id, so you can change groups and sets later without
+  breaking a button.
+
+### Sending the number behind a value
+
+Add the number to a value so that a device can draw a gauge, a bar or a
+graph:
+
+```json
+{"value": {"id": "speed", "text": "163 m/s", "number": 163, "unit": "m/s", "min": 0, "max": 1200}}
+```
+
+| Field | What it is |
+|---|---|
+| `number` | a JSON number from -1e15 to 1e15 |
+| `unit` | at most 16 characters |
+| `min`, `max` | the ends of the scale, with `min` below `max` |
+
+- `text` (or `picture`) stays required. Commander never makes a text from the
+  number and never converts a unit.
+- Send `unit`, `min` and `max` with every value that has a number. A field you
+  leave out counts as "none", and never as "the same as before".
+- Leave `number` out while you don't know it, and for a state such as "Ready".
+  Don't send 0 for unknown.
+- `NaN` and `Infinity` aren't JSON. A line that has one stops your plugin.
+
+No device draws a gauge yet. Buttons show the text.
+
+### Following what is in view
+
+Put `"view": true` in your hello when your plugin can use this message:
+
+```json
+{"view": {"values": {"speed": 10, "fuel": 2}}}
+```
+
+It lists every value that a device shows now, with the most times a second you
+send it, from 1 to 10. The keys of the DisplayPad ask for 2.
+
+- The list is always complete and replaces the one before. With `{}` as
+  `values`, nothing is in view.
+- Commander sends it after each hello that has `"view": true` and at every
+  change. The first change comes at once and later ones at most every half
+  second.
+- Keep sending the values that aren't in view, at most 2 times a second and
+  only when they changed, so that a page that opens has something to show.
+- Send signals at once. They aren't in the list.
+- An earlier version of Commander never sends the list. Send at most 2 times a
+  second then.
+
+### Adding icons
+
+Commander finds an icon by the id of the value, action or signal. No message is
+needed:
+
+| File in your plugin's folder | What it is |
+|---|---|
+| `symbols/<id>.png` | white on transparent; Commander gives it the button's color and draws the frame |
+| `pictures/<id>.png` | a colored picture for the whole button, for actions only |
+
+- Use a square PNG of 304 by 304 pixels. The limit is 1024 by 1024 pixels and
+  1 MiB.
+- The file's name is the id in the same case, with `.png` in lowercase.
+- A value, an action and a signal with the same id share an icon.
+- Commander reads only files inside your plugin's folder. It leaves out a link
+  that leads out of it, and an icon that is broken or too large, with one line
+  in the log. The value or action itself still works.
+- Commander reads the folders after the first hello of a run. An icon you add
+  while the plugin runs counts from the next start.
+- On a button, Commander uses a copy in `media/`, so the button keeps its icon
+  when your plugin is gone.
+
+### Protecting a dangerous action
+
+Set `"confirm": true` on an action that can cost the user something, such as
+ejecting from a ship. A button with that action runs only after the user has held
+it:
+
+- for 1.5 seconds, or for the time set for the button, from 1 to 5 seconds;
+- on every device, wherever the action stands among the steps of the button;
+- as a whole: until then, none of its steps run.
+
+None of its steps run either while your plugin is off or hasn't sent its hello,
+or when the button has waited more than a second for steps of other buttons.
+
+`warning` is one sentence of at most 200 characters on what a single press can
+do. It is for the question that Commander asks before the user switches holding
+off.
+
+Any `confirm` other than `false` counts as `true`, also `null` and a text.
+Commander remembers which actions had it. When a later version of your plugin
+leaves `confirm` out, buttons with that id still have to be held.
+
+**Check for `features` first.** An earlier version of Commander ignores `confirm`
+and runs the action at one tap, also when a saved button has an action that your
+hello doesn't list. So when Commander's hello has no `"confirm"` in `features`:
+
+1. Leave the action out of your hello.
+2. Refuse the action when it comes in all the same.
+
+Go by `features`, never by the version number. Never carry out a dangerous action
+on `pressed`, which comes at the start of a press.
+
+Users can switch holding off for one button, so an action that comes in after a
+single press can be right. Don't add a check of your own. The button's file then
+names the plugin and the action, exactly as in `action`:
+
+```toml
+action = ["plugin star-citizen eject"]
+confirm_off = ["plugin star-citizen eject"]
+```
+
+- Every dangerous action of the button has to be named, and the button has no
+  `confirm`. Otherwise the button has to be held.
+- The choice is for that button only. After another action, a copy, a move or a
+  duplicated game profile, the button has to be held again.
+- Leave `confirm_off` out of buttons you share. v0.3.0-beta.3 and earlier don't
+  load a file that has it.
+
+### Staying within the limits
+
+| What | Limit |
+|---|---|
+| a line, its line end included | 64 KiB; a longer line stops the plugin |
+| values, actions and signals in a hello | 1000 of each; the rest is left out |
+| dangerous actions of a plugin that Commander still knows after it restarts | 256 |
+
+A session with these parts, `>` from Commander, `<` from the plugin:
+
+```
+> {"hello":{"commander":"v0.3.0","features":["confirm"],"protocol":1}}
+< {"hello":{"protocol":1,"view":true,"values":[{"id":"speed","name":"Speed","group":"Flight","example":"163 m/s"}],"actions":[{"id":"eject","name":"Eject","group":"Danger zone","confirm":true,"warning":"You can lose your ship."}]}}
+> {"view":{"values":{}}}
+< {"value":{"id":"speed","text":"163 m/s","number":163,"unit":"m/s","min":0,"max":1200}}
+> {"view":{"values":{"speed":2}}}
+< {"value":{"id":"speed","text":"170 m/s","number":170,"unit":"m/s","min":0,"max":1200}}
+> {"action":{"id":"eject"}}
+< {"log":"ejected"}
+```
 
 ## What Commander does with it
 
@@ -240,7 +451,10 @@ buttons as on the DisplayPad's.
 **Steps.** The step "Plugin action" names a plugin and one of its actions;
 in a layout file it is `plugin <plugin> <action>`. It is sent to the plugin
 when the step runs, without waiting for the plugin; a plugin that does not
-run gets nothing.
+run gets nothing. **New:** an action goes out only after the hello of this
+run, and only when that hello lists it. Earlier versions send an action that
+isn't in the hello as well. When the action can't go out, the button stops
+at that step; the steps before it have run.
 
 **Lighting.** A signal is a status light named `<plugin>.<signal>`, such
 as `star-citizen.shields_low`: a status light of that name lights its keys
@@ -333,7 +547,7 @@ for line in sys.stdin:                          # ends when Commander closes it
 A session, `>` from Commander, `<` from the plugin:
 
 ```
-> {"hello":{"commander":"v0.2.0","protocol":1}}
+> {"hello":{"commander":"v0.3.0","features":["confirm"],"protocol":1}}
 < {"hello":{"protocol":1,"values":[{"id":"clock","name":"Clock"}],"actions":[{"id":"ping","name":"Ping"}],"signals":[{"id":"even","name":"Even minute"}]}}
 < {"value":{"id":"clock","text":"14:06"}}
 < {"signal":{"id":"even","on":true}}

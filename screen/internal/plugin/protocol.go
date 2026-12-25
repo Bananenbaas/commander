@@ -18,25 +18,6 @@ const maxText = 64
 
 const maxLogLine = 200
 
-type Named struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-}
-
-type helloIn struct {
-	Protocol *int    `json:"protocol"`
-	Values   []Named `json:"values"`
-	Actions  []Named `json:"actions"`
-	Signals  []Named `json:"signals"`
-}
-
-type valueIn struct {
-	ID      string  `json:"id"`
-	Text    *string `json:"text"`
-	Picture *string `json:"picture"`
-	Color   *string `json:"color"`
-}
-
 type signalIn struct {
 	ID string `json:"id"`
 	On bool   `json:"on"`
@@ -46,6 +27,21 @@ type Value struct {
 	Text    string
 	Picture string
 	Color   *color.NRGBA
+	Scale
+}
+
+type Scale struct {
+	Number *float64 `json:"number,omitempty"`
+	Unit   string   `json:"unit,omitempty"`
+	Min    *float64 `json:"min,omitempty"`
+	Max    *float64 `json:"max,omitempty"`
+}
+
+type Live struct {
+	Text    string `json:"text"`
+	Picture bool   `json:"picture,omitempty"`
+	Color   string `json:"color,omitempty"`
+	Scale
 }
 
 var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
@@ -59,7 +55,7 @@ func parseColor(s string) (color.NRGBA, error) {
 }
 
 func helloOut(version string) []byte {
-	return line(map[string]any{"hello": map[string]any{"commander": version, "protocol": Protocol}})
+	return line(map[string]any{"hello": map[string]any{"commander": version, "protocol": Protocol, "features": []string{featureConfirm}}})
 }
 
 func pressOut(down bool, value, button string) []byte {
@@ -68,6 +64,10 @@ func pressOut(down bool, value, button string) []byte {
 		kind = "pressed"
 	}
 	return line(map[string]any{kind: map[string]string{"value": value, "button": button}})
+}
+
+func viewOut(values map[string]int) []byte {
+	return line(map[string]any{"view": map[string]any{"values": values}})
 }
 
 func actionOut(id string) []byte {

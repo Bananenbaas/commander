@@ -17,8 +17,12 @@ func StartSteps(e *action.Executor, logf func(string, ...any)) *Steps {
 	return &Steps{w: startWorker(e, logf)}
 }
 
-func (s *Steps) Tap(steps []action.Step, what string) {
-	s.w.add(op{kind: opTap, steps: steps, what: what})
+func (s *Steps) HoldFor(steps []action.Step, p action.Press) time.Duration {
+	return s.w.exec.HoldFor(steps, p)
+}
+
+func (s *Steps) Tap(steps []action.Step, p action.Press, what string) {
+	s.w.add(op{kind: opTap, steps: steps, press: p, what: what})
 }
 
 func (s *Steps) HoldDown(c action.Chord, what string) {

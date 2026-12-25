@@ -10,6 +10,7 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
+	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
@@ -28,11 +29,12 @@ func hostFor(dir string, plugins *plugin.Manager, sw *gameswitch.Switch, logf fu
 					logf("%s: buttons cannot press keys: %v", in.Name, err)
 					inj = noKeys{}
 				}
-				return run.StartSteps(&action.Executor{In: inj, L: action.NewLauncher(), Sleep: time.Sleep, Plugin: plugins.Action, Game: sw.SwitchTo}, logf)
+				return run.StartSteps(&action.Executor{In: inj, L: action.NewLauncher(), Sleep: time.Sleep, Plugins: plugins, Game: sw.SwitchTo}, logf)
 			},
 			Plugins: module.Plugins{
 				Fill:  plugins.Fill,
 				Press: plugins.Press,
+				View:  func(shown []layout.PluginValue, perSecond int) { plugins.View(string(in.ID), shown, perSecond) },
 			},
 			WatchLocks: session.Watch,
 			Switch:     sw,

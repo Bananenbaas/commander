@@ -195,3 +195,8 @@ fake plugin program that the tests start).
   under it, and the question shows under the plugin with Switch on and
   Cancel, the focus on Cancel. Opening Settings has Commander look for
   plugins again.
+- **After v0.3.0-beta.3** the messages got optional fields for a menu, the number
+  behind a value, icons by id, the list of what is in view and dangerous actions
+  that a button has to be held for. They are in `docs/PLUGINS.md`, "New in the
+  next version"; the reasons are in `docs/code/plugin.md` and
+  `docs/code/action.md`.

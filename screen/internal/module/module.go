@@ -66,6 +66,7 @@ type Switcher interface {
 type Plugins struct {
 	Fill  func(layout.Button) layout.Button
 	Press func(plugin, value, button string, down bool)
+	View  func(shown []layout.PluginValue, perSecond int)
 }
 
 type Instance interface {

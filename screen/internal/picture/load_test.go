@@ -85,6 +85,17 @@ func TestLoadPNGLimits(t *testing.T) {
 	}
 }
 
+func TestDecodePNGWithinASmallerSide(t *testing.T) {
+	if _, err := DecodePNGWithin(normalPNG(t, 20, 10), 20); err != nil {
+		t.Errorf("on the limit: %v", err)
+	}
+	for _, data := range [][]byte{normalPNG(t, 21, 10), normalPNG(t, 10, 21), hugePNG(60000, 1)} {
+		if _, err := DecodePNGWithin(data, 20); !errors.Is(err, ErrTooLarge) {
+			t.Errorf("over the limit: %v, want ErrTooLarge", err)
+		}
+	}
+}
+
 var errAny = errors.New("any decode error")
 
 func TestLoadPNGMissingFile(t *testing.T) {
@@ -113,7 +124,7 @@ func TestTooLargeNeverReachesTheDecoder(t *testing.T) {
 		"width over":    hugePNG(MaxSide+1, 1),
 		"height over":   hugePNG(1, MaxSide+1),
 	} {
-		if _, err := decode(data, png.DecodeConfig, spy); !errors.Is(err, ErrTooLarge) {
+		if _, err := decode(data, MaxSide, png.DecodeConfig, spy); !errors.Is(err, ErrTooLarge) {
 			t.Errorf("%s: err = %v", name, err)
 		}
 	}
