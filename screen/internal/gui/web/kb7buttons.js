@@ -3,7 +3,7 @@
 
 (function () {
   var DEVICE = "kb7";
-  var SHAPE = { id: DEVICE, columns: 3, rows: 4, ratio: 1.042, pages: [1, 2, 3], missing: [{ page: 3, position: 11 }] };
+  var SHAPE = { id: DEVICE, columns: 3, rows: 4, ratio: 1.042, pages: [1, 2, 3], missing: [{ page: 3, position: 11 }], can: { value: false } };
 
   function describe(api) {
     function resting() {
@@ -11,7 +11,7 @@
     }
 
     return Object.assign({
-      frame: null, newTitle: null, can: { value: false },
+      frame: null, newTitle: null,
       count: function (res) {
         return window.CommanderButtonWords.page.picturesInUse(res.picturesUsed, res.pictureSlots);
       },

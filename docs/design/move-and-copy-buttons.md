@@ -23,7 +23,7 @@ again.
 4. From the KB7 to the DisplayPad, the KB7's label (drawn by the keyboard
    under the picture) is left out and a note says so; title, picture, title
    placement, font and steps go along. From the DisplayPad to the KB7
-   nothing is lost.
+   only a plugin's value is left out, as the KB7 shows none.
 5. When the target has no free place, nothing changes and an error says so.
 6. Every change goes through the editor's normal unsaved-changes and Save
    path; nothing is written before Save. A move between game profiles or
@@ -83,6 +83,16 @@ sides are saved together, and the tests.
   the grid, until the next change), every status light on the DisplayPad, and a status light
   the target KB7 profile does not have. A full game profile answers the
   approved error and changes nothing.
+- On the way to the KB7 a button leaves its plugin's value behind. The
+  dialog says so before a place is chosen: "The KB7 can't show plugin values,
+  so the button goes there without its value." The name before the value
+  becomes its title, unless it has one. A button that only shows a value
+  would do nothing there, so the dialog offers no places and says "The KB7
+  can't show plugin values, and this button has no steps. Add at least one
+  step first." `placeButton` refuses every button that would arrive without a
+  step and without a status light: "Could not copy the button. Add at least
+  one step first." (or "move"). So what goes to another device can be saved
+  there.
 - `placeButton` also takes a chosen place (`page` and `position` in `to`), the
   one the user picks in the dialog. A taken place changes nothing and
   answers "Could not copy the button. That place is taken." or "Could not move

@@ -314,6 +314,8 @@
 .bwords[hidden],
 .bwords-pair[hidden] { display: none; }
 
+.bwords > .note:empty { position: absolute; }
+
 .bwords textarea.binput {
   height: auto;
   min-height: 34px;

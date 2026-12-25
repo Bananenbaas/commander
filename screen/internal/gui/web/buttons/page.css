@@ -436,6 +436,9 @@
   gap: var(--s2);
 }
 
+.bmap-lost { margin: var(--card-gap) 0 0; }
+.bmap-lost:empty { position: absolute; }
+.bmap-lost:not(:empty) + .bmap-line { margin-top: var(--s3); }
 .bmap-line { margin: var(--card-gap) 0 var(--s3); }
 .bmap-line.error { color: var(--bad-text); }
 .bmap > .row { margin-top: var(--card-gap); }

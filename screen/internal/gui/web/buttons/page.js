@@ -287,8 +287,11 @@
     }
 
     store.onChange(function (fresh) {
-      if (store.problem() && !popup.saving()) {
-        popup.away();
+      if (store.problem()) {
+        goals.close();
+        if (!popup.saving()) {
+          popup.away();
+        }
       }
       if (fresh) {
         pictures.again();

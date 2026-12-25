@@ -102,6 +102,8 @@
     after: "Text after",
     whole: "Text with the plugin's value",
     wholeHelp: "{value} is replaced by the plugin's value.",
+    fullPair: "No more letters fit. Shorten the name or the text after it.",
+    fullWhole: "No more letters fit. Shorten this text first.",
     fromPlugin: "From the plugin",
     paints: { blue: "Blue", orange: "Orange", green: "Green", red: "Red", purple: "Purple", yellow: "Yellow", white: "White", dark: "Dark" },
     fonts: ["Barlow Condensed SemiBold", "Orbitron", "Rajdhani SemiBold", "Share Tech Mono"]
@@ -224,6 +226,8 @@
     profile: "Game profile",
     choose: "Choose a place. If it's taken, the two buttons swap places.",
     chooseEmpty: "Choose an empty place.",
+    withoutValue: function (device) { return device + " can't show plugin values, so the button goes there without its value."; },
+    needsStep: function (device) { return device + " can't show plugin values, and this button has no steps. Add at least one step first."; },
     full: {
       copy: "Could not copy the button. All places of that game profile are taken.",
       move: "Could not move the button. All places of that game profile are taken."

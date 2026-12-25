@@ -12,7 +12,7 @@
 
 (function () {
   var DEVICE = "displaypad";
-  var SHAPE = { id: DEVICE, columns: 6, rows: 2, ratio: 1, pages: [1], missing: [] };
+  var SHAPE = { id: DEVICE, columns: 6, rows: 2, ratio: 1, pages: [1], missing: [], can: { value: true } };
   var LEAD = "Mountain DisplayPad \u00b7 12 buttons with a screen each";
   // The texts name the DisplayPad by the name it has now, through the
   // window's naming functions (api.names), which create takes.
@@ -183,7 +183,7 @@
       // The game profiles, for the "Switch game profile" step.
       games: api.games,
       device: Object.assign({
-        places: 12, gridClass: "pad", can: { value: true },
+        places: 12, gridClass: "pad",
         // A key is 102 x 102; its rim hides 13 pixels on every side
         // (displaypad.Margin). A new button has its title in the middle.
         frame: { side: 102, margin: 13 },

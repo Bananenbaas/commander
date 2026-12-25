@@ -30,6 +30,12 @@ func TestMoveAndCopyTexts(t *testing.T) {
 	if moveTakenText != "Could not move the button. That place is taken." {
 		t.Errorf("move to a taken place: %q", moveTakenText)
 	}
+	if copyNoStepText != "Could not copy the button. Add at least one step first." {
+		t.Errorf("copy without a step: %q", copyNoStepText)
+	}
+	if moveNoStepText != "Could not move the button. Add at least one step first." {
+		t.Errorf("move without a step: %q", moveNoStepText)
+	}
 }
 
 func twoProfiles(t *testing.T) (*Service, *counts, *int) {
@@ -278,7 +284,8 @@ func TestPlaceAtAChosenPlace(t *testing.T) {
 }
 
 func TestPlaceKeepsOnlyStatesTheTargetHas(t *testing.T) {
-	source := []buttonJSON{{Page: 1, Position: 0, Title: "Gear", State: "gear", Steps: []stepJSON{}}}
+	act := "gear"
+	source := []buttonJSON{{Page: 1, Position: 0, Title: "Gear", State: "gear", Steps: []stepJSON{{Plugin: &act, Action: "gear"}}}}
 	for _, c := range []struct {
 		to     string
 		states []string
@@ -293,7 +300,6 @@ func TestPlaceKeepsOnlyStatesTheTargetHas(t *testing.T) {
 			t.Errorf("to %s with %v: %+v, %v", c.to, c.states, got.target, err)
 		}
 	}
-	act := "gear"
 	valued := []buttonJSON{{Page: 1, Position: 0, Plugin: "sc", PluginValue: "shields", PluginText: "{value}",
 		Steps: []stepJSON{{Plugin: &act, Action: "gear"}}}}
 	for _, to := range []string{devicePad, "kb7"} {
@@ -369,4 +375,57 @@ func snapshotDir(t *testing.T, dir string) map[string]string {
 		t.Fatal(err)
 	}
 	return m
+}
+
+func TestPluginValueOnTheWayToTheKB7(t *testing.T) {
+	s, c, _ := twoProfiles(t)
+	value := func(title, says string, steps ...any) map[string]any {
+		return map[string]any{"page": 1, "position": 3, "title": title, "plugin": "clock", "pluginValue": "time", "pluginText": says, "steps": append([]any{}, steps...)}
+	}
+	press := map[string]any{"keys": []any{"A"}}
+	send := func(mode string, b map[string]any) map[string]any {
+		return call(t, s, "placeButton", js(t, map[string]any{
+			"mode": mode, "device": "displaypad", "profile": "desktop", "page": 1, "position": 3,
+			"source": []any{b}, "to": map[string]any{"device": "kb7", "profile": 2},
+		}))
+	}
+	for _, w := range []struct{ title, says, want string }{
+		{"", "Speed\n{value}", "Speed"},
+		{"", "Speed: {value} now", "Speed:"},
+		{"", "{value} left", ""},
+		{"", "", ""},
+		{"Mine", "Speed\n{value}", "Mine"},
+	} {
+		m := send("copy", value(w.title, w.says, press))
+		if m["ok"] != true {
+			t.Fatalf("%q: %v", w.says, m)
+		}
+		b := m["target"].([]any)[0].(map[string]any)
+		if b["title"] != w.want || b["plugin"] != "" || b["pluginValue"] != "" || b["pluginText"] != "" {
+			t.Errorf("%q became %v, want the title %q and no value", w.says, b, w.want)
+		}
+		res := call(t, s, "saveDeviceProfiles", js(t, map[string]any{"sides": []any{
+			map[string]any{"device": "kb7", "profile": 2, "version": m["version"], "buttons": m["target"]},
+		}}))
+		if res["ok"] != true {
+			t.Errorf("%q can't be saved on the KB7: %v", w.says, res)
+		}
+		call(t, s, "saveDeviceProfile", js(t, map[string]any{"device": "kb7", "profile": 2, "version": res["versions"].([]any)[0], "buttons": []any{}}))
+	}
+	if c.apply+c.reload == 0 {
+		t.Error("nothing was saved")
+	}
+	for mode, want := range map[string]string{"copy": "Could not copy the button. Add at least one step first.", "move": "Could not move the button. Add at least one step first."} {
+		if m := send(mode, value("", "Speed\n{value}")); m["ok"] != false || m["error"] != want || m["target"] != nil {
+			t.Errorf("%s without a step: %v", mode, m)
+		}
+	}
+	light := map[string]any{"page": 1, "position": 0, "title": "Gear", "state": "gear", "steps": []any{}}
+	m := call(t, s, "placeButton", js(t, map[string]any{
+		"mode": "copy", "device": "kb7", "profile": 0, "page": 1, "position": 0,
+		"source": []any{light}, "to": map[string]any{"device": "displaypad", "profile": "desktop"},
+	}))
+	if m["ok"] != false || m["error"] != "Could not copy the button. Add at least one step first." {
+		t.Errorf("a button with only a status light: %v", m)
+	}
 }

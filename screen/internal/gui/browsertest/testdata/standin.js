@@ -313,6 +313,13 @@
     })[0];
     var placed = Object.assign({}, button, { page: page, position: free });
     delete placed.confirmOff;
+    if (a.to.device !== "displaypad" && placed.plugin) {
+      placed.title = placed.title || placed.pluginText.split("{value}")[0].trim();
+      placed.plugin = placed.pluginValue = placed.pluginText = "";
+    }
+    if (!placed.steps.length && !placed.state && !placed.plugin) {
+      return filled("placeButton.taken", { error: "Could not " + a.mode + " the button. Add at least one step first." });
+    }
     var list = target.buttons.concat([placed]);
     return filled("placeButton", {
       source: same ? list : a.mode === "move" ? without(a.source, button) : a.source,

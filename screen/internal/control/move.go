@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/store"
@@ -18,6 +19,9 @@ const (
 
 	copyTakenText = "Could not copy the button. That place is taken."
 	moveTakenText = "Could not move the button. That place is taken."
+
+	copyNoStepText = "Could not copy the button. Add at least one step first."
+	moveNoStepText = "Could not move the button. Add at least one step first."
 )
 
 func kb7Places() [][2]int {
@@ -84,6 +88,23 @@ func pickPlace(mode, device string, buttons []buttonJSON, want *[2]int) ([2]int,
 	return [2]int{}, errNoPlace{mode: mode}
 }
 
+type errNoStep struct{ mode string }
+
+func (e errNoStep) Error() string {
+	if e.mode == "copy" {
+		return copyNoStepText
+	}
+	return moveNoStepText
+}
+
+func nameBeforeValue(says string) string {
+	name, _, hasValue := strings.Cut(says, "{value}")
+	if !hasValue {
+		return ""
+	}
+	return strings.TrimSpace(name)
+}
+
 type placed struct {
 	source, target []buttonJSON
 	labelDropped   bool
@@ -127,7 +148,13 @@ func place(mode, from string, page, position int, source []buttonJSON, to string
 		b.State = ""
 	}
 	if to != devicePad {
+		if b.Plugin != "" && b.Title == "" {
+			b.Title = nameBeforeValue(b.PluginText)
+		}
 		b.Plugin, b.PluginValue, b.PluginText = "", "", ""
+	}
+	if len(b.Steps) == 0 && b.State == "" && b.Plugin == "" {
+		return placed{}, errNoStep{mode}
 	}
 	out.target = append(append([]buttonJSON{}, target...), b)
 	switch {
@@ -211,8 +238,9 @@ func (s *Service) placeButton(args json.RawMessage) (any, error) {
 	}
 	got, err := place(a.Mode, a.Device, a.Page, a.Position, a.Source, a.To.Device, target, states, same, want)
 	var full errNoPlace
-	if errors.As(err, &full) {
-		return map[string]any{"ok": false, "error": full.Error()}, nil
+	var noStep errNoStep
+	if errors.As(err, &full) || errors.As(err, &noStep) {
+		return map[string]any{"ok": false, "error": err.Error()}, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("placeButton: %w", err)

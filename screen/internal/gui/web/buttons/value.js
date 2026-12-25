@@ -280,12 +280,29 @@
     var hint = el("p", "note");
     var pair = el("div", "bwords-pair", [F.row(words.name, name).node, F.row(words.after, after).node]);
     var one = F.row(words.whole, whole).node;
-    var node = el("div", "bwords", [pair, one]);
+    var full = el("p", "note");
+    var node = el("div", "bwords", [pair, one, full]);
+    var tried = "";
     var now = live(ctx, node, function () {});
     hint.textContent = words.wholeHelp;
     hint.id = whole.id + "-hint";
     whole.setAttribute("aria-describedby", hint.id);
     one.insertBefore(hint, one.lastElementChild);
+    full.setAttribute("role", "status");
+    [["name", name], ["after", after], ["whole", whole]].forEach(function (one) {
+      var input = one[1];
+      input.addEventListener("beforeinput", function (e) {
+        var more = (e.data || "").length - (input.selectionEnd - input.selectionStart);
+        if (more > 0 && input.value.length + more > input.maxLength) {
+          tried = one[0];
+          sayFull();
+        }
+      });
+    });
+
+    function sayFull() {
+      F.setText(full, !tried ? "" : tried === "whole" ? words.fullWhole : words.fullPair);
+    }
 
     function put(part) {
       return function (text) {
@@ -314,6 +331,10 @@
           write(name, "name");
           write(after, "after");
         }
+        if (tried && value[tried].length < Work.roomFor(value, tried)) {
+          tried = "";
+        }
+        sayFull();
         now.ask();
       },
       focus: function () {

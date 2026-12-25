@@ -14,7 +14,7 @@ func init() {
 		TestPlacesToChooseFrom, TestPlacesOnAnotherPage, TestMoveToAChosenPlace, TestCopyToAChosenPlace, TestSwapWithATakenPlace, TestCopyToAnotherProfile, TestMoveToTheDisplayPad, TestPlaceInTheDisplayPadsOwnProfile,
 		TestFullGameProfile, TestPageWithRoom, TestOlderTargetInTheDialog, TestTargetThatDoesNotLoad, TestTargetWithWaitingChanges, TestPicturesOfTheTarget,
 		TestPlacesByKeyboard, TestDialogOfPlacesCloses, TestStateInTheDialogOfPlaces, TestChangesWhileAButtonIsSent, TestPlaceDuringASave, TestCtrlSInTheDialogOfPlaces, TestWorkOverTheDialogOfPlaces, TestPlacementThatFails,
-		TestLabelLeftBehind, TestDialogOfPlacesOfAPageThatGoes, TestClosingTheWindowWithTheDialogOfPlaces, TestDoubleClicksAndTheDialogOfPlaces, TestDialogOfPlacesInEveryRoom, TestLayoutOfTheDialogOfPlaces,
+		TestLabelLeftBehind, TestValueOnTheWayToTheKB7, TestValueWithoutAStepOnTheWayToTheKB7, TestDialogOfPlacesOfAPageThatGoes, TestClosingTheWindowWithTheDialogOfPlaces, TestDoubleClicksAndTheDialogOfPlaces, TestDialogOfPlacesInEveryRoom, TestLayoutOfTheDialogOfPlaces,
 	)
 }
 
@@ -44,7 +44,7 @@ func (p *page) goals() string {
 	return strings.Join(out, " ")
 }
 
-func (p *page) goalLine() string { p.t.Helper(); return p.say(placeDialog + " [role=status]") }
+func (p *page) goalLine() string { p.t.Helper(); return p.say(placeDialog + " .bmap-line") }
 
 func (p *page) placesUp(when string, want bool) {
 	p.t.Helper()
@@ -588,6 +588,57 @@ func TestLabelLeftBehind(t *testing.T) {
 	same(t, "the lines after the next copy", p.say(".bnote"), dragHint)
 }
 
+const (
+	placeLost   = placeDialog + " .bmap-lost"
+	valueStays  = "The KB7 can't show plugin values, so the button goes there without its value."
+	valueNoStep = "The KB7 can't show plugin values, and this button has no steps. Add at least one step first."
+)
+
+func (p *page) toTheKB7(how string) {
+	p.t.Helper()
+	clicking(how)(p)
+	same(p.t, "the line about the value for its own device", p.say(placeLost), "")
+	p.setFocus(targetDevice)
+	p.press("Home", 0)
+	p.forward(time.Second)
+}
+
+func TestValueOnTheWayToTheKB7(t *testing.T) {
+	each(t, map[string]struct{ how, mode, own string }{
+		"copy": {copyButton, "copy", ""},
+		"move": {moveButton, "move", "displaypad profiles/space-trader.toml v1:  and "},
+	}, func(t *testing.T, c struct{ how, mode, own string }) {
+		p := onThePad(t, screen{}, aValue("sc", "speed", "Speed\n{value}"))
+		p.toTheKB7(c.how)
+		same(t, "the line before the choice", p.say(placeLost), valueStays)
+		same(t, "the line under it", p.goalLine(), emptyLine)
+		p.fromNow()
+		clicking(goal(8))(p)
+		p.placedOnce(c.mode, `{"device":"kb7","profile":0,"page":1,"position":8}`)
+		p.fromNow()
+		clicking(saveButton)(p)
+		same(t, "the saves", p.saves(), []string{c.own + "kb7 0 b1: 1:0 Lights, 1:1 Horn, 1:2 Map, 1:3 Radio, 1:4 Camera, 1:5 Reset, 1:6 Chat, 1:8 Speed, 2:0 Notes, 2:1 Record"})
+		p.bar("after the save", "")
+		clicking(keyed("nav:kb7"), keyed("tab:buttons"))(p)
+		same(t, "the errors on the KB7", p.seen().Errors, []string{})
+	})
+}
+
+func TestValueWithoutAStepOnTheWayToTheKB7(t *testing.T) {
+	for _, how := range []string{copyButton, moveButton} {
+		p := onThePad(t, screen{}, with(aValue("sc", "speed", "Speed\n{value}"), "steps", []object{}))
+		p.toTheKB7(how)
+		same(t, "the line", p.goalLine(), valueNoStep)
+		same(t, "the line about the value alone", p.say(placeLost), "")
+		same(t, "the places", p.goals(), "(Lights) (Horn) (Map) (Radio) (Camera) (Reset) (Chat) (-) (-) (-) (-) (-)")
+		p.focus("on the device", "to:device")
+		p.press("End", 0)
+		p.forward(time.Second)
+		same(t, "the line back on the DisplayPad", p.goalLine(), map[string]string{copyButton: emptyLine, moveButton: swapLine}[how])
+		clicking(targetCancel)(p)
+	}
+}
+
 func TestDialogOfPlacesOfAPageThatGoes(t *testing.T) {
 	each(t, map[string]struct{ page, tab, state string }{
 		"the KB7":        {"kb7", "buttons", "without KB7"},
@@ -610,6 +661,14 @@ func TestDialogOfPlacesOfAPageThatGoes(t *testing.T) {
 		p.wake()
 		p.placesUp("after the button was deleted outside", false)
 	})
+	t.Run("a game profile that can't be read anymore", func(t *testing.T) {
+		p := open(t, screen{})
+		clicking(copyButton)(p)
+		p.next("deviceProfile", object{"error": kb7Locked})
+		p.wake()
+		p.placesUp("after the page went away", false)
+		same(t, "the errors", p.seen().Errors, []string{notReadable})
+	})
 	t.Run("a target that goes away", func(t *testing.T) {
 		p := open(t, screen{})
 		clicking(copyButton)(p)
@@ -625,16 +684,48 @@ func TestDialogOfPlacesOfAPageThatGoes(t *testing.T) {
 }
 
 func TestClosingTheWindowWithTheDialogOfPlaces(t *testing.T) {
-	p := open(t, screen{})
-	p.deleteAt(1)
-	clicking(at(0), copyButton)(p)
-	p.closeWindow()
-	p.placesUp("after the window was asked to close", false)
-	p.bar("after the window was asked to close", "You have unsaved changes in Buttons. Save or discard them to go on. / Save / Discard / Keep editing")
-	if focus := p.seen().Focus; !strings.HasPrefix(focus, "save:") {
-		t.Errorf("the focus is on %q, not on the question", focus)
+	for name, on := range closingPages {
+		each(t, map[string]struct{ how, answer, focus string }{
+			name + ", copy": {copyButton, saveKeep, "button:copy"},
+			name + ", move": {moveButton, saveDiscard, ""},
+		}, func(t *testing.T, c struct{ how, answer, focus string }) {
+			p := open(t, screen{})
+			p.visitTab(on.page, on.tab)
+			p.deleteAt(1)
+			clicking(at(0), c.how)(p)
+			p.pick(targetDevice, 1)
+			p.closeWindow()
+			p.placesUp("after the window was asked to close", false)
+			p.bar("after the window was asked to close", on.asks)
+			p.focus("after the window was asked to close", "save:all")
+			p.closed("before the answer", false)
+			clicking(c.answer)(p)
+			p.closed("after the answer", c.focus == "")
+			if c.focus != "" {
+				p.focus("after the answer", c.focus)
+			}
+		})
 	}
-	same(t, "the window closes", p.asked("__close"), []string{})
+	t.Run("with nothing waiting", func(t *testing.T) {
+		p := open(t, screen{})
+		clicking(copyButton)(p)
+		p.closeWindow()
+		p.closed("at once", true)
+	})
+
+	t.Run("while the page saves", func(t *testing.T) {
+		p := open(t, screen{})
+		p.deleteAt(1)
+		p.next("saveDeviceProfile", object{"wait": true})
+		clicking(saveButton, at(0), copyButton)(p)
+		p.placesUp("during the save", true)
+		p.closeWindow()
+		p.placesUp("after the window was asked to close", false)
+		p.closed("during the save", false)
+		p.release("saveDeviceProfile", 1)
+		p.forward(time.Second)
+		p.closed("after the save", true)
+	})
 }
 
 func TestDoubleClicksAndTheDialogOfPlaces(t *testing.T) {

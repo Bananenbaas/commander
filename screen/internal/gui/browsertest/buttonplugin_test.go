@@ -12,7 +12,7 @@ import (
 func init() {
 	comparedTests = append(comparedTests,
 		TestValueOnAButton, TestValueByKeyboard, TestAnotherValue, TestNoValuesOnTheKB7, TestWhatTheUserChoseStays, TestNameOfASavedValue, TestIconOfAValue, TestIconOfAValueThatFails, TestLastIconWithAValue,
-		TestActionOfAValue, TestActionsThatDoNotComeAlong, TestBackToATextOrAPicture, TestTextWithoutAStep, TestNameAndTextAfter, TestLongestTextOfAValue, TestWholeTextOfAValue,
+		TestActionOfAValue, TestActionsThatDoNotComeAlong, TestBackToATextOrAPicture, TestTextWithoutAStep, TestNameAndTextAfter, TestLongestTextOfAValue, TestNoMoreLettersFit, TestWholeTextOfAValue,
 		TestValueNow, TestValueOfAPluginThatIsOff, TestPluginChangesWhileThePopupIsOpen,
 		TestActionInItsRow, TestActionOfAPluginThatIsOff, TestFirstActionBringsItsIcon, TestPluginFieldsForAScreenReader, TestPluginFieldsInAContrastTheme, TestLayoutOfPluginValues,
 	)
@@ -488,6 +488,42 @@ func TestLongestTextOfAValue(t *testing.T) {
 	var most int
 	p.js(`testCtx.button().pluginText.length`, &most)
 	same(t, "the longest text", most, 64)
+}
+
+func TestNoMoreLettersFit(t *testing.T) {
+	const (
+		twoFields = "No more letters fit. Shorten the name or the text after it."
+		oneField  = "No more letters fit. Shorten this text first."
+		saysFull  = ".bwords > [role=status]"
+	)
+	long := strings.Repeat("Long name ", 5) + "123456"
+	each(t, map[string]struct{ says, field, more, line string }{
+		"a text after a long name": {long + "\n{value}", valueAfter, "m", twoFields},
+		"a longer name":            {long + "\n{value}", valueName, "m", twoFields},
+		"a text that is pasted":    {"Speed\n{value}", valueAfter, strings.Repeat("x", 80), twoFields},
+		"one letter more":          {"Speed\n{value}", valueAfter, "m", ""},
+		"the text as a whole":      {"{value} of {value} " + strings.Repeat("x", 45), valueWhole, "m", oneField},
+	}, func(t *testing.T, c struct{ says, field, more, line string }) {
+		p := onThePad(t, screen{}, aValue("sc", "speed", c.says))
+		clicking(at(0), changeShows, lookStep)(p)
+		same(t, "the line at first", p.say(saysFull), "")
+		p.setFocus(c.field)
+		p.press("End", 0)
+		p.do("Input.insertText", object{"text": c.more})
+		p.forward(time.Second)
+		same(t, "the line after more letters", p.say(saysFull), c.line)
+		if c.line == "" {
+			return
+		}
+		p.press("Backspace", 0)
+		p.setFocus(lookStep)
+		p.forward(time.Second)
+		if c.field == valueAfter && strings.HasPrefix(c.says, long) {
+			same(t, "the line as long as nothing is shorter", p.say(saysFull), c.line)
+			p.retype(valueName, "Speed")
+		}
+		same(t, "the line after it is shorter", p.say(saysFull), "")
+	})
 }
 
 func TestWholeTextOfAValue(t *testing.T) {

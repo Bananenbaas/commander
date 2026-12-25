@@ -42,19 +42,21 @@
     var ui = {
       dialog: el("dialog", "work bmap"), head: el("h2", "work-title", W.place[mode]), form: el("div", "bmap-form"),
       device: F.list({ key: "to:device", onPick: on.device }), profile: F.list({ key: "to:profile", onPick: on.profile }),
-      line: el("p", "bmap-line"), row: el("div", "row"), cancel: el("button", "btn", W.popup.cancel), map: null
+      lost: el("p", "bmap-lost"), line: el("p", "bmap-line"), row: el("div", "row"), cancel: el("button", "btn", W.popup.cancel), map: null
     };
     ui.head.id = "bmap-head";
     ui.line.id = "bmap-line";
     ui.dialog.setAttribute("aria-labelledby", ui.head.id);
-    ui.line.setAttribute("role", "status");
+    [ui.lost, ui.line].forEach(function (n) {
+      n.setAttribute("role", "status");
+    });
     ui.cancel.type = "button";
     ui.cancel.setAttribute("data-key", "to:cancel");
     ui.cancel.addEventListener("click", on.cancel);
     ui.row.appendChild(ui.cancel);
     ui.form.appendChild(F.row(W.place.device, ui.device.node).node);
     ui.form.appendChild(F.row(W.place.profile, ui.profile.node).node);
-    [ui.head, ui.form, ui.line, ui.row].forEach(function (n) {
+    [ui.head, ui.form, ui.lost, ui.line, ui.row].forEach(function (n) {
       ui.dialog.appendChild(n);
     });
     return ui;
@@ -161,9 +163,18 @@
       return a.device === api.device.id && a.profile === own && page === o.from.page;
     }
 
+    function losesValue() {
+      return !!store.at(o.from.page, o.from.position).plugin && !shapeOf(a.device).can.value;
+    }
+
+    function needsStep() {
+      var button = store.at(o.from.page, o.from.position);
+      return losesValue() && !button.steps.length && !button.state;
+    }
+
     function takes(page, position) {
       var list = buttons();
-      if (!list || a.error || !D.hasPlace(shapeOf(a.device), page, position) || atHome(page) && position === o.from.position) {
+      if (!list || a.error || needsStep() || !D.hasPlace(shapeOf(a.device), page, position) || atHome(page) && position === o.from.position) {
         return false;
       }
       return !D.find(list, page, position) || o.mode === "move" && atHome(page);
@@ -292,7 +303,9 @@
 
     function say(list) {
       var full = !!list && !withRoom().length;
-      var error = a.error || (full ? W.place.full[o.mode] : "");
+      var name = api.names.atStart(a.device);
+      var error = a.error || (needsStep() ? W.place.needsStep(name) : full ? W.place.full[o.mode] : "");
+      F.setText(ui.lost, losesValue() && !error ? W.place.withoutValue(name) : "");
       F.setText(ui.line, error || (o.mode === "move" && atHome(a.page) ? W.place.choose : W.place.chooseEmpty));
       ui.line.classList.toggle("error", !!error);
     }
