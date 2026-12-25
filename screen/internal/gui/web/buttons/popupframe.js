@@ -150,7 +150,7 @@
     ui.line.classList.toggle("error", is.wrong);
     ui.back.hidden = !is.deeper && is.first;
     ui.next.hidden = is.last;
-    ui.save.hidden = !is.last;
+    ui.save.hidden = !is.last || is.question;
     ui.next.disabled = is.deeper;
     ui.save.disabled = is.nothing;
     ui.cancel.disabled = is.sealed;

@@ -109,6 +109,10 @@
       preview: function () {
         return latest(button());
       },
+      isCut: function () {
+        var drawn = latest(button());
+        return !!drawn && !!drawn.cut;
+      },
       list: function () {
         return D.sorted(store.list().filter(function (b) {
           return b.page !== p.place.page || b.position !== p.place.position;
@@ -225,12 +229,22 @@
       draw();
     }
 
+    function drawn() {
+      side.refresh();
+      (p.level ? [p.level.part] : p.parts).forEach(function (part) {
+        if (part.drawn) {
+          part.drawn();
+        }
+      });
+    }
+
     function draw() {
       var last = !p.isNew || p.step === o.steps[o.steps.length - 1];
       var text = [p.text].concat(p.problems.notAsked()).filter(Boolean).join(" ");
       Frame.draw(ui, {
         name: STEPS[p.step].name, step: p.step, far: p.isNew ? p.far : 0, said: p.said || text, wrong: !p.said && !!text,
-        first: !p.isNew || p.step === o.steps[0], last: last, deeper: !!p.level, nothing: p.isNew && !Work.showsSomething(p.work),
+        first: !p.isNew || p.step === o.steps[0], last: last, deeper: !!p.level, question: !!p.level && !!p.level.part.asks,
+        nothing: p.isNew && !Work.showsSomething(p.work) || p.parts.some(function (part) { return !!part.isOpen && part.isOpen(); }),
         busy: saving.busy(), sealed: saving.sealed(), asks: !!p.bar
       });
     }
@@ -303,9 +317,10 @@
         return;
       }
       var fields = [].concat(field);
+      var steps = D.copy(p.work.steps);
       fn(p.work);
       Work.tidy(p.work);
-      if (fields.some(function (one) { return RUNS.indexOf(one) >= 0; })) {
+      if (!D.alike(steps, p.work.steps) || fields.some(function (one) { return RUNS.indexOf(one) >= 0; })) {
         window.CommanderDanger.settle(p.work, ctx.plugins());
       }
       p.said = p.text = "";
@@ -469,7 +484,7 @@
     }
 
     return {
-      drawn: side.refresh, ask: ask, focus: focus, save: saveNow, stopWaiting: saving.stopWaiting, away: away, leave: close, saving: saving.busy,
+      drawn: drawn, ask: ask, focus: focus, save: saveNow, stopWaiting: saving.stopWaiting, away: away, leave: close, saving: saving.busy,
       changed: function () {
         return saving.waiting() || !D.alike(Work.finish(p.work), first);
       }

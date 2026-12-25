@@ -95,7 +95,7 @@
       when: kept.hold ? "while" : kept.confirmMs > 0 ? "after" : "press", confirmMs: kept.confirmMs,
       held: kept.confirmMs, paused: "", wants: "", off: D.copy(D.holdingOff(kept)), forced: null,
       by: { text: by(kept.title), name: kept.plugin ? "kept" : "", symbol: kept.symbol ? "kept" : "", steps: by(steps.length) },
-      came: null, brought: null, own: device.newTitle,
+      came: null, partners: [], brought: null, own: device.newTitle,
       kept: kept
     };
   }

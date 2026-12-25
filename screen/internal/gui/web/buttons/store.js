@@ -4,6 +4,7 @@
 (function () {
   var D = window.CommanderButtonDraft;
   var words = window.CommanderButtonWords.page;
+  var lost = window.CommanderButtonWords.place.changed;
 
   function known(profile) {
     return profile !== -1 && profile !== null && profile !== undefined && profile !== "";
@@ -13,7 +14,7 @@
     var told = [];
     var landing = [];
     var s = {
-      profile: -1, shows: 0, saved: null, draft: [], others: [], held: null, placing: null, saving: null,
+      profile: -1, shows: 0, saved: null, draft: [], others: [], held: null, placing: null, queued: [], saving: null,
       savedAs: null, savedOne: false, savingOne: false, outside: false, clashes: 0, opened: null, problem: "", error: "", left: "", faults: []
     };
 
@@ -23,8 +24,11 @@
     s.edited = function () {
       return !!s.saved && !D.same(s.draft, s.saved.buttons);
     };
-    s.dirty = function () {
+    s.waits = function () {
       return s.others.length > 0 || !!s.held || s.edited();
+    };
+    s.dirty = function () {
+      return !!s.placing || s.queued.length > 0 || s.waits();
     };
     s.onChange = function (fn) {
       told.push(fn);
@@ -59,6 +63,12 @@
       s.error = text;
       s.changed();
       return false;
+    };
+    s.leave = function (lines) {
+      if (lines.length) {
+        s.left = lines.join("\n");
+        s.changed();
+      }
     };
     return s;
   }
@@ -132,6 +142,7 @@
       s.saved = s.placing = s.savedAs = null;
       s.draft = [];
       s.faults = [];
+      s.queued = [];
       s.outside = false;
       s.problem = s.error = s.left = "";
       s.changed();
@@ -154,13 +165,20 @@
       if (!D.find(s.draft, from.page, from.position) || !D.hasPlace(device, to.page, to.position)) {
         return;
       }
+      var before = s.draft;
       s.draft = D.swap(s.draft, from, to);
-      s.faults.concat(s.placing || []).forEach(function (one) {
+      s.faults.concat(s.placing || [], s.queued).forEach(function (one) {
         var went = D.samePlace(one, from) ? to : D.samePlace(one, to) ? from : one;
         Object.assign(one, { page: went.page, position: went.position });
       });
       s.edit();
+      s.leave(holdsAgain(before, from, to) || holdsAgain(before, to, from) ? [words.holdsAgain] : []);
       s.land(to, false);
+    }
+
+    function holdsAgain(before, from, to) {
+      var was = D.find(before, from.page, from.position);
+      return !!was && D.holdingOff(was).length > 0 && !D.holdingOff(D.find(s.draft, to.page, to.position)).length;
     }
 
     function copy(from, to) {
@@ -179,7 +197,14 @@
     function remove(at) {
       s.draft = D.without(s.draft, at);
       s.faults = D.without(s.faults, at);
+      s.queued = s.queued.filter(isNotAMoveOf(at));
       s.edit();
+    }
+
+    function isNotAMoveOf(at) {
+      return function (one) {
+        return one.mode !== "move" || !D.samePlace(one, at);
+      };
     }
 
     function place(mode, from, toDevice, toProfile, to) {
@@ -189,15 +214,31 @@
         return Promise.resolve(false);
       }
       if (s.saving || s.placing) {
-        var shows = s.shows;
-        var was = D.copy(button);
-        return (s.saving || s.placing.done).then(function () {
-          return shows === s.shows && D.alike(was, D.find(s.draft, from.page, from.position)) && place(mode, from, toDevice, toProfile, to);
-        });
+        return queue({ page: from.page, position: from.position, mode: mode }, D.copy(button), toDevice, toProfile, to);
       }
       s.placing = { page: from.page, position: from.position };
       s.placing.done = ask(s.placing, mode, Object.assign({ device: toDevice, profile: toProfile }, to), own);
-      return s.placing.done;
+      var done = s.placing.done;
+      s.changed();
+      return done;
+    }
+
+    function queue(mine, was, toDevice, toProfile, to) {
+      s.queued = s.queued.filter(isNotAMoveOf(mine)).concat(mine);
+      mine.done = (s.saving || s.placing.done).then(function () {
+        if (s.queued.indexOf(mine) < 0) {
+          return false;
+        }
+        s.queued = s.queued.filter(function (one) {
+          return one !== mine;
+        });
+        if (!D.sameButton(was, D.find(s.draft, mine.page, mine.position))) {
+          return s.fail(lost[mine.mode]);
+        }
+        return place(mine.mode, mine, toDevice, toProfile, to);
+      });
+      s.changed();
+      return mine.done;
     }
 
     function ask(at, mode, to, own) {
@@ -219,7 +260,8 @@
         }
         s.placing = null;
         if (meanwhile) {
-          return false;
+          s.changed();
+          return mode === "copy" && s.fail(lost.copy);
         }
         if (!res || !res.ok || !Array.isArray(res.source) || !Array.isArray(res.target)) {
           return s.fail(res && res.error || api.plainError(words.notRead, words.noReason));
@@ -236,6 +278,8 @@
     }
 
     function put(res, at, mode, to, other) {
+      var button = D.find(s.draft, at.page, at.position);
+      var where = other && to.device !== device.id;
       s.draft = other ? res.source : res.target;
       if (other && !other.buttons) {
         Object.assign(other, { device: to.device, profile: to.profile, version: res.version, states: res.states || [] });
@@ -249,10 +293,11 @@
       }
       s.edit();
       var turn = !!other && to.device === device.id && !!api.onPlaced && !!api.onPlaced(to.profile);
-      if (res.labelDropped) {
-        s.left = words.labelLeft(api.names.possessiveAtStart(device.id), api.names.inSentence(to.device));
-        s.changed();
-      }
+      s.leave([
+        res.labelDropped ? words.labelLeft(api.names.possessiveAtStart(device.id), api.names.inSentence(to.device)) : "",
+        res.lightDropped ? words.lightLeft(where ? api.names.atStart(to.device) : "", res.lightDropped) : "",
+        mode === "move" && D.holdingOff(button).length ? words.holdsAgain : ""
+      ].filter(Boolean));
       if (!other || turn) {
         s.land(res, turn);
       }
@@ -270,6 +315,7 @@
 
     function drop() {
       s.placing = s.held = null;
+      s.queued = [];
       s.outside = false;
       s.draft = s.saved ? D.copy(s.saved.buttons) : [];
       s.faults = [];
@@ -279,7 +325,7 @@
     return {
       show: read.show,
       refresh: function () {
-        if (known(s.profile) && !s.saving && !(s.outside && s.dirty())) {
+        if (known(s.profile) && !s.saving && !(s.outside && s.waits())) {
           read.load();
         }
       },
@@ -310,10 +356,10 @@
         return s.error;
       },
       outside: function () {
-        return s.outside && s.dirty();
+        return s.outside && s.waits();
       },
       notes: function () {
-        return (s.savedAs && (s.savedOne || !s.dirty()) && device.notes ? device.notes(s.savedAs) : []).concat(s.left || []);
+        return (s.savedAs && (s.savedOne || !s.waits()) && device.notes ? device.notes(s.savedAs) : []).concat(s.left || []);
       },
       errorsAt: function (page, position) {
         return s.faults.filter(function (e) {
@@ -337,6 +383,7 @@
       dirty: s.dirty,
       save: saves.save,
       opened: saves.open,
+      isStill: saves.isStill,
       saveButton: saves.saveButton,
       keep: saves.keep,
       discard: function () {

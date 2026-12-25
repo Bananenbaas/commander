@@ -313,7 +313,7 @@ func TestMenuOfActions(t *testing.T) {
 	same(t, "what was picked", p.picked(), "Operator mode/Flight/operator_mode_flight")
 	clicking(menuAll, keyed("pop:group:sc:Danger zone"))(p)
 	same(t, "the dangerous lines", p.offers(), []string{"Self-destruct | Runs after you hold now", "Eject | Runs after you hold", "Emergency exit | Runs after you hold", "Jettison volatile cargo | Runs right away"})
-	same(t, "the headings of the dangerous lines", p.heads(), "Danger zone | SC Link (unofficial) | When you press")
+	same(t, "the headings of the dangerous lines", p.heads(), "Danger zone | SC Link (unofficial) | How it runs")
 	var signs int
 	p.js(`document.querySelectorAll(".bfind [role=option] svg.bfind-warning").length`, &signs)
 	same(t, "the signs at the dangerous lines", signs, 3)

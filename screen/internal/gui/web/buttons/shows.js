@@ -106,9 +106,13 @@
       typed.node.hidden = kind !== "text";
       if (kind === "text") {
         F.setValue(input, work.text);
-        typed.say(ctx.errors("title"));
+        sayText();
       }
       host(kind);
+    }
+
+    function sayText() {
+      typed.say(ctx.errors("title") || (work.show !== "plugin" && work.show !== "picture" && ctx.isCut() ? words.tooLong : ""));
     }
 
     function focus() {
@@ -125,6 +129,14 @@
 
     return {
       node: node, refresh: refresh, focus: focus,
+      drawn: function () {
+        if (shown() === "text") {
+          sayText();
+        }
+      },
+      isOpen: function () {
+        return picked === "plugin";
+      },
       back: function () {
         return !!hosted && !!hosted.part.back && hosted.part.back();
       },

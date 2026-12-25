@@ -8,8 +8,8 @@
   var BESIDE = 8;
   var BETWEEN = [
     { of: ".bcard, .bpop-body > *, .bstyle > .bfield, .bshow > *, .bdoes > :not(.note, .bwarned)", is: GROUPS },
-    { of: ".bsteprow, .bvalue > *, .bruns > *, .brecord > *, .bpick > *, .bmap-form > .bfield", is: ROWS },
-    { of: ".bplace, .chip, .btile, .btn, .bline, .bstyle .seg, .bfont > *, .bsteprow-set > :not(.note), .bwords-pair > *, .bpop-foot > *", is: BESIDE }
+    { of: ".bsteprow, .bvalue > *, .bruns > *, .brecord > *, .bsteprow-set.wide > :not(.note), .bpick > *, .bmap-form > .bfield", is: ROWS },
+    { of: ".bplace, .chip, .btile, .btn, .bline, .bstyle .seg, .bfont > *, .bsteprow-set:not(.wide) > :not(.note), .bwords-pair > *, .bpop-foot > *", is: BESIDE }
   ];
   var PADDED = ".bcard, .bpop-foot, .bmap";
 

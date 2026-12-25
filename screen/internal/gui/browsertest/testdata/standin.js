@@ -4,6 +4,7 @@
 (function () {
   var ANSWER_MS = 3;
   var EVENT_MS = 50;
+  var MOST_LETTERS = 22;
   var files = window.testAnswers;
   var setup = window.testSetup;
   var states = window.testStates;
@@ -313,6 +314,8 @@
     })[0];
     var placed = Object.assign({}, button, { page: page, position: free });
     delete placed.confirmOff;
+    var light = placed.state && target.states.indexOf(placed.state) < 0 && !same ? placed.state : "";
+    placed.state = light ? "" : placed.state;
     if (a.to.device !== "displaypad" && placed.plugin) {
       placed.title = placed.title || placed.pluginText.split("{value}")[0].trim();
       placed.plugin = placed.pluginValue = placed.pluginText = "";
@@ -323,7 +326,7 @@
     var list = target.buttons.concat([placed]);
     return filled("placeButton", {
       source: same ? list : a.mode === "move" ? without(a.source, button) : a.source,
-      target: list, version: target.version, states: target.states, page: page, position: free
+      target: list, version: target.version, states: target.states, lightDropped: light, page: page, position: free
     });
   }
 
@@ -349,6 +352,16 @@
     g.font = "600 " + Math.round(w * 0.15) + "px 'Barlow Condensed', sans-serif";
     g.fillText(lines.join(""), w / 2, h * 0.86);
     return c.toDataURL("image/png");
+  }
+
+  function isTooLong(b) {
+    var values = file("plugins.values").values;
+    var now = Object.prototype.hasOwnProperty.call(values, b.pluginValue) ? values[b.pluginValue] : { text: "-" };
+    var value = now.text || "";
+    var says = b.picture || b.plugin && now.picture ? "" : b.plugin ? String(b.pluginText || "{value}").split("{value}").join(value) : String(b.title || "");
+    return says.split("\n").some(function (line) {
+      return line.length > MOST_LETTERS;
+    });
   }
 
   function plugins(a) {
@@ -515,7 +528,11 @@
     renameDevice: rename,
     renderButton: function (a) {
       var times = a.large ? 4 : 1;
-      return { png: a.device === "displaypad" ? drawn(a.button, 102, 102, times) : drawn(a.button, 142, 148, times) };
+      var out = { png: a.device === "displaypad" ? drawn(a.button, 102, 102, times) : drawn(a.button, 142, 148, times) };
+      if (a.large && isTooLong(a.button)) {
+        out.cut = true;
+      }
+      return out;
     },
     renderLockPicture: function () { return filled("renderLockPicture", { png: drawn({ title: "Lock" }, 800, 240) }); },
     restoreDefaults: done,

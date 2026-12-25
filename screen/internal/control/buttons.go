@@ -303,7 +303,7 @@ func (s *Service) saveDeviceProfile(args json.RawMessage) (any, error) {
 		fb, err := toFile(b)
 		var fe *layout.FieldError
 		if errors.As(err, &fe) {
-			bad = append(bad, buttonErrorOut{b.Page, b.Position, fe.Field, fe.Step, fe.Error()})
+			bad = append(bad, errorAt(b.Page, b.Position, fe))
 			continue
 		}
 		files = append(files, fb)
@@ -317,7 +317,7 @@ func (s *Service) saveDeviceProfile(args json.RawMessage) (any, error) {
 		func(err error) map[string]any {
 			var be *store.ButtonError
 			if errors.As(err, &be) {
-				return map[string]any{"ok": false, "errors": []buttonErrorOut{{be.Page, be.Position, be.Err.Field, be.Err.Step, be.Err.Error()}}}
+				return map[string]any{"ok": false, "errors": []buttonErrorOut{errorAt(be.Page, be.Position, be.Err)}}
 			}
 			return nil
 		}), nil
@@ -369,49 +369,55 @@ func (s *Service) renderButton(args json.RawMessage) (any, error) {
 		}
 		return nil, fmt.Errorf("renderButton: %w", err)
 	}
-	if a.Device == devicePad {
-		if s.d.Plugins != nil {
-			b = s.d.Plugins.Fill(b)
-		}
-		out, err := s.renderPadButton(b, a.Large)
-		if errors.Is(err, picture.ErrBadFont) {
-			return nil, fmt.Errorf("renderButton: %w", err)
-		}
-		if err != nil {
-			return nil, fmt.Errorf("renderButton: the picture or symbol can't be read: %w", err)
-		}
-		if b.Picture != "" {
-			if out["picture"], err = frameOf(b.Picture, displaypad.Inner, displaypad.Inner); err != nil {
-				return nil, fmt.Errorf("renderButton: the picture can't be read: %w", err)
-			}
-		}
-		return out, nil
+	onPad, cut := a.Device == devicePad, false
+	if onPad && s.d.Plugins != nil {
+		cut = a.Large && s.d.Plugins.Cuts(b)
+		b = s.d.Plugins.Fill(b)
 	}
-	render := apply.RenderButton
 	if a.Large {
-		render = apply.RenderLargeButton
+		cut = cutToFit(&b) || cut
 	}
-	img, err := render(b)
+	field, wide, high := "symbol", picture.W, picture.H
+	if b.Picture != "" {
+		field = "picture"
+	}
+	if onPad {
+		wide, high = displaypad.Inner, displaypad.Inner
+	}
+	out, err := s.drawButton(b, onPad, a.Large)
 	if errors.Is(err, picture.ErrBadFont) {
 		return nil, fmt.Errorf("renderButton: %w", err)
 	}
+	if errors.Is(err, picture.ErrTitleTooLong) {
+		return nil, fmt.Errorf("renderButton: %w", errTitleTooLong)
+	}
 	if err != nil {
-		field := "symbol"
-		if fb.Picture != "" {
-			field = "picture"
-		}
 		return nil, fmt.Errorf("renderButton: the %s can't be read: %w", field, err)
 	}
-	out, err := pngAnswer(img)
-	if err != nil {
-		return nil, fmt.Errorf("renderButton: %w", err)
-	}
 	if b.Picture != "" {
-		if out["picture"], err = frameOf(b.Picture, picture.W, picture.H); err != nil {
+		if out["picture"], err = frameOf(b.Picture, wide, high); err != nil {
 			return nil, fmt.Errorf("renderButton: the picture can't be read: %w", err)
 		}
 	}
+	if cut {
+		out["cut"] = true
+	}
 	return out, nil
+}
+
+func (s *Service) drawButton(b layout.Button, onPad, large bool) (map[string]any, error) {
+	if onPad {
+		return s.renderPadButton(b, large)
+	}
+	render := apply.RenderButton
+	if large {
+		render = apply.RenderLargeButton
+	}
+	img, err := render(b)
+	if err != nil {
+		return nil, err
+	}
+	return pngAnswer(img)
 }
 
 func (s *Service) importPicture(args json.RawMessage) (any, error) {

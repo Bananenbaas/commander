@@ -11,7 +11,10 @@
 
 ## Buttons and plugins
 
-- `confirmOff` of a button carries the page and position it was given for. The window moves and copies buttons in its own drafts, so a save can't see where a button came from. `toFile` drops a `confirmOff` of another place, and the button has to be held again.
+- `confirmOff` of a button carries the page and position it was given for. The window moves and copies buttons in its own drafts, so a save can't see where a button came from. `toFile` drops a `confirmOff` of another place, and the button has to be held again. That goes for a moved button too: the window then says that holding is on again.
+- `renderButton` with `large` draws a text that doesn't fit as far as it fits, with `cut` in the answer, so the popup keeps its preview while the user types. Without `large` it is an error, as the device can't draw that button either.
+- `titleThatFits` cuts the title of a button that goes to another game profile or device. The name before a plugin's value may be longer than a title: it is drawn smaller there, and cut.
+- `errorAt` is the one place that words a refused button for the window. `picture.ErrTitleTooLong` is for the logs and `kb7screen`.
 - `plugins` with `icons` answers only the icons, and with `values` only the values of the plugin it names: with the lists they could pass the limit of 1 MiB a line between Commander and its window. The 1000 values of one plugin take at most about 700 KB, because JSON writes a `<` as 6 bytes; those of two plugins can already be too much. With `refresh` false it doesn't look at the folder.
 - `fitPlugins` keeps the lists of all plugins together under half of that limit, in the state and in `plugins`. The plugins with the largest lists lose theirs first; to the window they look like a plugin that has not said yet what it offers. Their buttons keep working, as those don't need the lists.
 - `symbols` leaves a file of `used` that can't be read out of its answer. The button itself says what is wrong when `renderButton` draws it.

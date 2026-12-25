@@ -118,6 +118,8 @@
 
   function run(o, api, store, pictures, ended) {
     var own = store.profile();
+    var was = D.copy(store.at(o.from.page, o.from.position));
+    var opened = store.opened(o.from.page, o.from.position);
     var reading = window.CommanderCommon.newest();
     var drawers = {};
     var a = { device: api.device.id, profile: own, page: o.from.page, turned: false, buttons: null, error: "", over: false };
@@ -165,6 +167,15 @@
 
     function losesValue() {
       return !!store.at(o.from.page, o.from.position).plugin && !shapeOf(a.device).can.value;
+    }
+
+    function hasName() {
+      return !!was.title.trim() || !!was.pluginText.split("{value}").slice(0, -1).join("").trim();
+    }
+
+    function isStillThere() {
+      var button = store.profile() === own ? store.at(o.from.page, o.from.position) : null;
+      return !!button && (D.alike(button, was) || store.isStill(opened));
     }
 
     function needsStep() {
@@ -305,7 +316,7 @@
       var full = !!list && !withRoom().length;
       var name = api.names.atStart(a.device);
       var error = a.error || (needsStep() ? W.place.needsStep(name) : full ? W.place.full[o.mode] : "");
-      F.setText(ui.lost, losesValue() && !error ? W.place.withoutValue(name) : "");
+      F.setText(ui.lost, losesValue() && !error ? W.place.withoutValue(name, hasName()) : "");
       F.setText(ui.line, error || (o.mode === "move" && atHome(a.page) ? W.place.choose : W.place.chooseEmpty));
       ui.line.classList.toggle("error", !!error);
     }
@@ -324,7 +335,7 @@
     }
 
     function refresh() {
-      if (store.profile() !== own || !store.at(o.from.page, o.from.position)) {
+      if (!isStillThere()) {
         close();
         return;
       }

@@ -81,15 +81,23 @@ sides are saved together, and the tests.
   the window's drafts, writing nothing. It leaves out the KB7's label on
   the way to the DisplayPad (the note shows once, in the editor's line above
   the grid, until the next change), every status light on the DisplayPad, and a status light
-  the target KB7 profile does not have. A full game profile answers the
+  the target KB7 profile does not have. For a status light the note is "The
+  DisplayPad doesn't have the status light "Gear", so that step was left
+  out." or "That game profile doesn't have the status light "Gear", so that
+  step was left out." A full game profile answers the
   approved error and changes nothing.
+- A button whose holding was switched off has to be held again in its new place.
+  After a move, also within the page, the note says "Holding is on again,
+  because the button moved." Dragging it back brings the choice back.
 - On the way to the KB7 a button leaves its plugin's value behind. The
   dialog says so before a place is chosen: "The KB7 can't show plugin values,
-  so the button goes there without its value." The name before the value
-  becomes its title, unless it has one. A button that only shows a value
+  so the button shows only the name there.", or without a name "..., so the
+  button has no text there." The name before the value
+  becomes its title, unless it has one. A title that doesn't fit is cut, after
+  a whole word where it can. A button that only shows a value
   would do nothing there, so the dialog offers no places and says "The KB7
-  can't show plugin values, and this button has no steps. Add at least one
-  step first." `placeButton` refuses every button that would arrive without a
+  can't show plugin values, and this button does nothing when you press it. Add
+  a step first." `placeButton` refuses every button that would arrive without a
   step and without a status light: "Could not copy the button. Add at least
   one step first." (or "move"). So what goes to another device can be saved
   there.
@@ -99,6 +107,14 @@ sides are saved together, and the tests.
   the button. That place is taken." A place the device doesn't have is an
   error. Without a chosen place it stays the first free one. Moving a button
   within its game profile stays the window's own work.
+- From the choice on, a move or copy counts as an unsaved change, also while
+  Commander works it out or a save is still running. A choice made during a
+  save waits for it. When the user picks something else for a button whose move
+  still waits, that move is dropped; copies are all made. When the button
+  changed or went away before its turn, the page says "Could not copy the
+  button. It changed in the meantime." (or "move").
+- The dialog closes by itself when another button stands on the place it was
+  opened for.
 - The other game profiles a move or copy changed are unsaved changes of
   the editor, shown by the window's save bar like any other. Save sends
   them all in one call, `saveDeviceProfiles`; the game profile shown is in

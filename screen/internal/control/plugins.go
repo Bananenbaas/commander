@@ -22,6 +22,7 @@ type Plugins interface {
 	Refresh()
 	SetOn(id string, on bool, yes string) (*plugin.Question, error)
 	Fill(b layout.Button) layout.Button
+	Cuts(b layout.Button) bool
 	Values(id string) map[string]plugin.Live
 	Icon(id, icon, kind string) (plugin.Icon, error)
 }

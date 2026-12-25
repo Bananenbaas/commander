@@ -55,7 +55,7 @@
         if (button.picture && res.picture) {
           frames[button.picture] = res.picture;
         }
-        done({ src: res.png });
+        done({ src: res.png, cut: res.cut === true });
       }, function (err) {
         done({ error: api.plainError(words.notDrawn, err) });
       });

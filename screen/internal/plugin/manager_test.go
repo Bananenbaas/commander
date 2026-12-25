@@ -123,6 +123,34 @@ func TestStartAndHello(t *testing.T) {
 	}
 }
 
+func TestCutsWhatDoesNotFit(t *testing.T) {
+	dir := fakeDir(t, "normal", true)
+	m, lg := start(t, dir, Options{})
+	waitFor(t, "the first value", lg, func() bool { return m.Fill(button("S {value}")).Title == "S 74" })
+	long := strings.Repeat("and more ", 4)
+	picture, noValue, noPlugin := button(long+"{value}"), button("Quantum {value}"), button("{value} "+long)
+	picture.Shows.Value, noValue.Shows.Value, noPlugin.Shows.Plugin = "pic", "quantum", "gone"
+	waitFor(t, "the picture", lg, func() bool { return m.Fill(picture).Picture != "" })
+	for name, c := range map[string]struct {
+		b    layout.Button
+		want bool
+	}{
+		"a text that fits":         {button("Shields\n{value}"), false},
+		"spaces that go":           {button("Shields \n {value} "), false},
+		"small, but whole":         {button("{value} of all shields"), false},
+		"a long text after it":     {button("Shields\n{value} " + long), true},
+		"a long name above it":     {button(long + "\n{value}"), true},
+		"a picture":                {picture, false},
+		"no value yet":             {noValue, false},
+		"a plugin that isn't on":   {noPlugin, true},
+		"a button without a value": {layout.Button{Title: long + long}, false},
+	} {
+		if got := m.Cuts(c.b); got != c.want {
+			t.Errorf("%s: cut %v, drawn as %q", name, got, m.Fill(c.b).Title)
+		}
+	}
+}
+
 func TestPressAndAction(t *testing.T) {
 	dir := fakeDir(t, "normal", true)
 	m, lg := start(t, dir, Options{})

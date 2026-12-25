@@ -525,6 +525,7 @@
     "args": "{\"mode\":\"copy\",\"device\":\"kb7\",\"profile\":0,\"page\":1,\"position\":0,\"source\":[{\"color\":\"\",\"confirmMs\":0,\"font\":\"\",\"hold\":false,\"label\":\"\",\"page\":1,\"picture\":\"\",\"pictureX\":null,\"pictureY\":null,\"pictureZoom\":null,\"plugin\":\"\",\"pluginText\":\"\",\"pluginValue\":\"\",\"position\":0,\"state\":\"\",\"steps\":[{\"keys\":[\"A\"]}],\"symbol\":\"\",\"title\":\"Browser\",\"titleSize\":\"\",\"titleX\":null,\"titleY\":null},{\"color\":\"\",\"confirmMs\":0,\"font\":\"\",\"hold\":false,\"label\":\"\",\"page\":1,\"picture\":\"\",\"pictureX\":null,\"pictureY\":null,\"pictureZoom\":null,\"plugin\":\"\",\"pluginText\":\"\",\"pluginValue\":\"\",\"position\":1,\"state\":\"\",\"steps\":[{\"keys\":[\"B\"]}],\"symbol\":\"\",\"title\":\"Two\",\"titleSize\":\"\",\"titleX\":null,\"titleY\":null}],\"to\":{\"device\":\"displaypad\",\"profile\":\"desktop\"}}",
     "answer": {
       "labelDropped": false,
+      "lightDropped": "",
       "ok": true,
       "page": 1,
       "position": 0,

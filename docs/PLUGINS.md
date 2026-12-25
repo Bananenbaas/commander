@@ -159,7 +159,9 @@ names users see.
 `protocol` must be 1; any other stops the plugin. Ids follow the rule of
 plugin ids; an entry with another id, or an id that comes twice, is left
 out with a line in the log. A name is cut at 64 characters, and an entry
-without one is named by its id. When your plugin offers something new, send
+without one is named by its id. From every text of a plugin Commander leaves
+out control characters, marks that change the reading direction, characters
+that can't be seen, and more than two accents on one letter. When your plugin offers something new, send
 another complete hello. It replaces the lists, Commander shows the new ones
 at once, and the values and signals it no longer offers are forgotten.
 **New:** entries can have more fields, see
@@ -364,8 +366,8 @@ None of its steps run either while your plugin is off or hasn't sent its hello,
 or when the button has waited more than a second for steps of other buttons.
 
 `warning` is one sentence of at most 200 characters on what a single press can
-do. It is for the question that Commander asks before the user switches holding
-off.
+do. It is for the question that Commander asks before the user switches off
+holding.
 
 Any `confirm` other than `false` counts as `true`, also `null` and a text.
 Commander remembers which actions had it, also from a hello it ignores and for
@@ -382,7 +384,7 @@ hello doesn't list. So when Commander's hello has no `"confirm"` in `features`:
 Go by `features`, never by the version number. Never carry out a dangerous action
 on `pressed`, which comes at the start of a press.
 
-Users can switch holding off for one button, so an action that comes in after a
+Users can switch off holding for one button, so an action that comes in after a
 single press can be right. Don't add a check of your own. The button's file then
 names the plugin and the action, exactly as in `action`:
 

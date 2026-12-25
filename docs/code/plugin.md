@@ -22,6 +22,9 @@
 - `skip` logs a problem once per kind of entry and field, so 190 wrong examples give one line and leave room in the 256 lines of a run.
 - `inMenuOrder` sorts the lists here, so every device and page shows a plugin's groups in the same order.
 
+- `cleanText` leaves out what users can't see. The window puts these texts in Commander's own sentences, so a mark that turns the reading direction would turn those too, and a name of only invisible characters would leave a gap where the action is named. A joiner (U+200C, U+200D) stays between two characters, because Persian and some emoji need it.
+- `Cuts` measures a value that hasn't come yet as `NoValue`, also while the plugin is off. `Fill` draws "<plugin> is off." then, which says nothing about the user's own text.
+
 ## Icons
 
 - `iconSet` is read once per run. The files can't change during a run without the plugin being asked about again, and a flood of hellos then doesn't read the folder each time.

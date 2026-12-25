@@ -47,7 +47,9 @@
       return "Commander doesn't keep comments, so it copied your original file to " + files.join(", ") + " first.";
     },
     programsMoved: "Programs that switch profiles are now game profiles in the sidebar.",
-    labelLeft: function (from, to) { return from + " label is not shown on " + to + "."; }
+    labelLeft: function (from, to) { return from + " label is not shown on " + to + "."; },
+    lightLeft: function (where, light) { return (where || "That game profile") + " doesn't have the status light " + quoted(light) + ", so that step was left out."; },
+    holdsAgain: "Holding is on again, because the button moved."
   };
 
   var shows = {
@@ -62,7 +64,9 @@
     choosing: "Choosing",
     noFile: "Could not use this file",
     noDialog: "Could not open the file dialog",
-    alsoRuns: function (action) { return "Pressing this button also runs " + action + "."; }
+    tooLong: "This text doesn't fit on the button. Shorten it.",
+    alsoRuns: function (action) { return "Pressing this button also runs " + action + "."; },
+    stillRuns: function (action) { return "Pressing this button still runs " + action + ". You can change that under What this button does."; }
   };
 
   var picture = {
@@ -99,11 +103,10 @@
     keys: "Use the arrow keys to move the text.",
     moveBack: "Move the text back",
     name: "Name",
-    after: "Text after",
+    after: "Text after the value",
     whole: "Text with the plugin's value",
     wholeHelp: "{value} is replaced by the plugin's value.",
-    fullPair: "No more letters fit. Shorten the name or the text after it.",
-    fullWhole: "No more letters fit. Shorten this text first.",
+    tooLong: "This text doesn't fit on the button. Shorten the name or the text after the value.",
     fromPlugin: "From the plugin",
     paints: { blue: "Blue", orange: "Orange", green: "Green", red: "Red", purple: "Purple", yellow: "Yellow", white: "White", dark: "Dark" },
     fonts: ["Barlow Condensed SemiBold", "Orbitron", "Rajdhani SemiBold", "Share Tech Mono"]
@@ -199,6 +202,7 @@
     all: "All groups",
     values: "What you'd see now",
     actions: "What it can do",
+    runs: "How it runs",
     example: "Example",
     noValue: "Nothing right now",
     notFound: function (words) { return "Nothing found for " + quoted(words) + "."; },
@@ -226,8 +230,14 @@
     profile: "Game profile",
     choose: "Choose a place. If it's taken, the two buttons swap places.",
     chooseEmpty: "Choose an empty place.",
-    withoutValue: function (device) { return device + " can't show plugin values, so the button goes there without its value."; },
-    needsStep: function (device) { return device + " can't show plugin values, and this button has no steps. Add at least one step first."; },
+    withoutValue: function (device, hasName) {
+      return device + " can't show plugin values, so the button " + (hasName ? "shows only the name there." : "has no text there.");
+    },
+    needsStep: function (device) { return device + " can't show plugin values, and this button does nothing when you press it. Add a step first."; },
+    changed: {
+      copy: "Could not copy the button. It changed in the meantime.",
+      move: "Could not move the button. It changed in the meantime."
+    },
     full: {
       copy: "Could not copy the button. All places of that game profile are taken.",
       move: "Could not move the button. All places of that game profile are taken."
@@ -237,11 +247,11 @@
   var danger = {
     held: "Runs after you hold",
     rightAway: "Runs right away",
-    ask: "Switch holding off for this button?",
+    ask: "Switch off holding for this button?",
     then: function (names) { return "One press then runs " + andList(names) + "."; },
-    off: "Switch holding off",
+    off: "Switch off holding",
     isOff: function (names) { return "One press runs " + andList(names) + ". Holding is off."; },
-    notOff: "Could not switch holding off. The button still runs after you hold."
+    notOff: "Could not switch off holding. The button still runs after you hold."
   };
 
   window.CommanderButtonWords = {

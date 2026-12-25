@@ -9,7 +9,6 @@ import (
 	"os"
 
 	"github.com/Bananenbaas/commander/screen/internal/folder"
-	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/picture"
 	"github.com/Bananenbaas/commander/screen/internal/store"
 	"github.com/Bananenbaas/commander/screen/internal/symbols"
@@ -141,15 +140,7 @@ func (s *Service) fitTitle(args json.RawMessage) (any, error) {
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("fitTitle: bad arguments: %w", err)
 	}
-	fb, err := toFile(buttonJSON{Page: 1, Title: a.Title, TitleSize: a.TitleSize, Font: a.Font})
-	if err != nil {
-		return nil, fmt.Errorf("fitTitle: %w", err)
-	}
-	b, err := layout.PreviewButton(s.d.Dir, fb)
-	if err != nil {
-		return nil, fmt.Errorf("fitTitle: %w", err)
-	}
-	title, err := picture.CutTitle(b.Style(nil))
+	title, err := s.cutTitle(a.Title, a.TitleSize, a.Font)
 	if err != nil {
 		return nil, fmt.Errorf("fitTitle: %w", err)
 	}

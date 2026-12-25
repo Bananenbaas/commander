@@ -48,7 +48,7 @@
         }) } }).then(function (res) {
           var icons = res && res.icons || {};
           entries.forEach(function (e) {
-            pngs[e.id] = icons[e.args.id] || null;
+            pngs[e.id] = Object.prototype.hasOwnProperty.call(icons, e.args.id) ? icons[e.args.id] : null;
           });
         }).then(tell, function (err) {
           entries.forEach(function (e) {
@@ -64,7 +64,7 @@
         return pngs[id];
       },
       want: function (entries) {
-        var by = {};
+        var by = Object.create(null);
         entries.forEach(function (e) {
           if (e.plugin && pngs[e.id] === undefined) {
             pngs[e.id] = "";
@@ -127,7 +127,7 @@
 
     function plugins() {
       return listed(typeof api.plugins === "function" ? api.plugins() : []).map(function (p) {
-        var seen = {};
+        var seen = Object.create(null);
         return {
           id: p.id, name: p.name || p.id,
           entries: listed(p.values).concat(listed(p.actions), listed(p.signals)).filter(function (e) {
@@ -357,7 +357,7 @@
     var node = ctx.api.el("div", "bstyle bglyphs");
     var file = ctx.fields.small({ key: "pop:icon:file", text: words.fromFile, onClick: fromAFile });
     var main = row(ctx, words.icon, "pop:all:", pick);
-    var groups = {};
+    var groups = Object.create(null);
     var busy = false;
     var ended = false;
     var said = "";

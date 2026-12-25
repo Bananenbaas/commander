@@ -15,6 +15,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/ledger"
 	"github.com/Bananenbaas/commander/screen/internal/light"
+	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
 
 type Change int
@@ -311,6 +312,9 @@ func refusal(err error, saved string, buttons []layout.FileButton) error {
 		if b.Page == page && b.Position == pos && b.Picture != "" {
 			field = "picture"
 		}
+	}
+	if errors.Is(err, picture.ErrTitleTooLong) {
+		field = "title"
 	}
 	inner := errors.Unwrap(err)
 	if inner == nil {

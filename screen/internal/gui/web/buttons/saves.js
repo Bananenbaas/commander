@@ -61,12 +61,13 @@
       if (s.saving) {
         return s.savingOne ? s.saving.then(save) : s.saving;
       }
-      if (s.placing) {
-        return s.placing.done.then(function () {
+      var first = s.placing || s.queued[0];
+      if (first) {
+        return first.done.then(function () {
           return s.error ? false : save();
         });
       }
-      return s.dirty() ? send(false) : Promise.resolve(true);
+      return s.waits() ? send(false) : Promise.resolve(true);
     }
 
     function send(again) {
@@ -131,7 +132,7 @@
           return false;
         }
         if (read && !s.outside && !waiting.length && !again) {
-          return s.dirty() ? send(true) : true;
+          return s.waits() ? send(true) : true;
         }
         s.outside = true;
         s.changed();
@@ -191,6 +192,10 @@
     function open(page, position) {
       s.opened = { page: page, position: position, shows: s.shows, clashes: s.clashes, was: D.copy(stored({ page: page, position: position })) };
       return s.opened;
+    }
+
+    function isStill(from) {
+      return from.shows === s.shows && D.alike(stored(from), from.was);
     }
 
     function send(at, button, from, again) {
@@ -302,13 +307,13 @@
       });
     }
 
-    return { open: open, saveButton: saveButton, keep: keep };
+    return { open: open, isStill: isStill, saveButton: saveButton, keep: keep };
   }
 
   function create(api, device, s, load) {
     var sending = sender(api, device, s);
     var one = buttonSaver(sending, s, load);
-    return { save: saver(sending, s, load), open: one.open, saveButton: one.saveButton, keep: one.keep };
+    return { save: saver(sending, s, load), open: one.open, isStill: one.isStill, saveButton: one.saveButton, keep: one.keep };
   }
 
   window.CommanderButtonSaves = { create: create };

@@ -32,6 +32,7 @@ type fakePlugins struct {
 	asks      []string
 	live      map[string]map[string]plugin.Live
 	more      []plugin.Info
+	cuts      bool
 }
 
 func fakeLive() map[string]map[string]plugin.Live {
@@ -98,6 +99,8 @@ func (f *fakePlugins) Fill(b layout.Button) layout.Button {
 	}
 	return b
 }
+
+func (f *fakePlugins) Cuts(b layout.Button) bool { return b.Shows != nil && f.cuts }
 
 func pluginService(t *testing.T) (*Service, *fakePlugins) {
 	t.Helper()

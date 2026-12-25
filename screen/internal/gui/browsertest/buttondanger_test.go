@@ -29,7 +29,8 @@ const (
 	cardWarn  = ".bcard:nth-of-type(2) .bwarned"
 	runsHeld  = "Runs: After you hold for 1.5 s"
 	ejectOff  = "One press runs Eject. Holding is off."
-	askEject  = "Switch holding off for this button? / One press then runs Eject. You can lose your ship. / Switch holding off"
+	askEject  = askOff + "One press then runs Eject. You can lose your ship. / Switch off holding"
+	askOff    = "Switch off holding for this button? / "
 )
 
 var warnings = map[string]string{"eject": "You can lose your ship.", "self_destruct": "This destroys your ship."}
@@ -216,9 +217,9 @@ func TestQuestionThatIsNotAnswered(t *testing.T) {
 		same(t, "the question", p.say(askDanger), askEject)
 		p.focus("at the question", "pop:back")
 	})
-	t.Run("Save", func(t *testing.T) {
+	t.Run("Back and Save", func(t *testing.T) {
 		p := dangerOnThePad(t, with(runsAction("eject"), "confirmMs", 2500))
-		clicking(atPress)(p)
+		clicking(atPress, popupBack)(p)
 		p.fromNow()
 		clicking(popupSave)(p)
 		p.savedButton(0, object{"confirmMs": 2500, "confirmOff": nil})
@@ -239,7 +240,7 @@ func TestHoldingOffForSeveralSteps(t *testing.T) {
 	p := dangerOnThePad(t, with(with(runsAction("self_destruct", "wave", "eject", "eject"), "confirmMs", 1500), "state", ""))
 	clicking(atPress)(p)
 	same(t, "the question", p.say(askDanger),
-		"Switch holding off for this button? / One press then runs Self-destruct. This destroys your ship. / One press then runs Eject. You can lose your ship. / Switch holding off")
+		"Switch off holding for this button? / One press then runs Self-destruct. This destroys your ship. / One press then runs Eject. You can lose your ship. / Switch off holding")
 	clicking(yesDanger)(p)
 	same(t, "the line that says so", p.runsNow()+p.say(popupWarn), atOnce+both)
 	same(t, "the button", p.inWork("b.confirmOff.actions"), `[{"plugin":"sc","action":"self_destruct"},{"plugin":"sc","action":"eject"}]`)
@@ -266,7 +267,7 @@ func TestDangerousChoiceOfASet(t *testing.T) {
 	p.press("ArrowDown", 0)
 	same(t, "the dangerous choice", p.runsNow(), heldFor+"1.5 s")
 	clicking(atPress)(p)
-	same(t, "a question without a warning of the plugin", p.say(askDanger), "Switch holding off for this button? / One press then runs Siren: blast. / Switch holding off")
+	same(t, "a question without a warning of the plugin", p.say(askDanger), "Switch off holding for this button? / One press then runs Siren: blast. / Switch off holding")
 	clicking(yesDanger)(p)
 	p.setFocus(ofStep("choice", 0))
 	p.press("ArrowUp", 0)
@@ -390,7 +391,7 @@ func TestQuestionThatChanges(t *testing.T) {
 	}
 	p.pluginsAre(more, smallPlugin())
 	same(t, "the question", p.say(askDanger),
-		"Switch holding off for this button? / One press then runs Eject. You can lose your ship. / One press then runs Wave. Everyone sees you. / Switch holding off")
+		"Switch off holding for this button? / One press then runs Eject. You can lose your ship. / One press then runs Wave. Everyone sees you. / Switch off holding")
 	p.focus("after the change", "pop:back")
 	clicking(yesDanger)(p)
 	same(t, "the button", p.inWork("b.confirmOff.actions"), `[{"plugin":"sc","action":"eject"},{"plugin":"sc","action":"wave"}]`)
@@ -471,8 +472,8 @@ func TestDangerousActionOfAPluginThatIsOff(t *testing.T) {
 		asks   string
 	}{
 		"off":                       {switchedOff(riskyPlugin()), heldFor + "1.5 s", askEject},
-		"off since the start":       {unread, heldFor + "1.5 s", "Switch holding off for this button? / One press then runs eject. / Switch holding off"},
-		"every action has to be":    {every, heldFor + "1.5 s", "Switch holding off for this button? / One press then runs eject. / Switch holding off"},
+		"off since the start":       {unread, heldFor + "1.5 s", "Switch off holding for this button? / One press then runs eject. / Switch off holding"},
+		"every action has to be":    {every, heldFor + "1.5 s", "Switch off holding for this button? / One press then runs eject. / Switch off holding"},
 		"another one was dangerous": {with(unread, "held", []string{"exit"}), atOnce, ""},
 	}, func(t *testing.T, c struct {
 		plugin object
@@ -516,7 +517,7 @@ func TestHoldingOffChangedOutside(t *testing.T) {
 
 func TestHoldingOffThatFails(t *testing.T) {
 	alongside(t)
-	const notOff = "Could not switch holding off. The button still runs after you hold."
+	const notOff = "Could not switch off holding. The button still runs after you hold."
 	held := with(runsAction("eject"), "confirmMs", 1500)
 	t.Run("the save", func(t *testing.T) {
 		p := dangerOnThePad(t, held)
@@ -587,7 +588,7 @@ func TestDangerForAScreenReader(t *testing.T) {
 	p.js(`(function (back, ask) {
 		return [back.getAttribute("aria-describedby").split(" ").map(function (id) { return document.getElementById(id).textContent; }).join(" / "), ask.getAttribute("role"), document.getElementById(ask.getAttribute("aria-labelledby")).textContent, ask.querySelector("h2") ? "h2" : ""];
 	}(document.activeElement, document.querySelector(".bdanger")))`, &said)
-	same(t, "what is said with Back", said, []string{"Switch holding off for this button? / One press then runs Eject. You can lose your ship.", "group", "Switch holding off for this button?", "h2"})
+	same(t, "what is said with Back", said, []string{"Switch off holding for this button? / One press then runs Eject. You can lose your ship.", "group", "Switch off holding for this button?", "h2"})
 	clicking(yesDanger)(p)
 	same(t, "the line in the popup is said", p.attribute(popupWarn, "role"), "status")
 	clicking(atAfter, atPress, popupBack)(p)

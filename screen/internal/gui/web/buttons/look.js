@@ -196,12 +196,16 @@
       }), { id: MORE, name: words.moreFonts }), work.font === words.fonts[0] ? "" : work.font);
     }
 
+    function sayFont() {
+      row.say(ctx.errors("font") || (work.show !== "plugin" && ctx.isCut() ? ctx.words.shows.tooLong : ""));
+    }
+
     return {
-      node: row.node,
+      node: row.node, drawn: sayFont,
       refresh: function () {
         sizes.set(work.titleSize || "medium");
         draw();
-        row.say(ctx.errors("font"));
+        sayFont();
       }
     };
   }
@@ -221,7 +225,7 @@
     }
 
     return {
-      node: node,
+      node: node, drawn: font.drawn,
       refresh: function () {
         var rows = shown();
         [icons, colors, font].forEach(function (row) {

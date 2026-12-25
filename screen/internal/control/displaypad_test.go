@@ -15,7 +15,6 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
-	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
 
 func padService(t *testing.T) (*Service, *atomic.Int32) {
@@ -214,7 +213,7 @@ func TestPadTitleThatDoesNotFit(t *testing.T) {
 			t.Errorf("%s: %v", name, res)
 			continue
 		}
-		want := map[string]any{"page": float64(1), "position": float64(4), "field": "title", "step": float64(-1), "message": picture.ErrTitleTooLong.Error()}
+		want := map[string]any{"page": float64(1), "position": float64(4), "field": "title", "step": float64(-1), "message": tooLong}
 		if !reflect.DeepEqual(errs[0], want) {
 			t.Errorf("%s: %v, want %v", name, errs[0], want)
 		}

@@ -126,7 +126,7 @@
     if (what === "values") {
       return running || !some(function (line) { return line.example.length > 0; }) ? W.menu.values : W.menu.example;
     }
-    return some(function (line) { return line.confirm; }) ? W.runs.press : some(function (line) { return line.choices.length > 0; }) ? W.menu.actions : "";
+    return some(function (line) { return line.confirm; }) ? W.menu.runs : some(function (line) { return line.choices.length > 0; }) ? W.menu.actions : "";
   }
 
   function lineItem(line, of) {

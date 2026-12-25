@@ -464,7 +464,7 @@ func TestNameAndTextAfter(t *testing.T) {
 		var unlabeled []string
 		p.js("testLayout.unlabeled()", &unlabeled)
 		same(t, "the fields without a label", unlabeled, []string{})
-		same(t, "the labels", strings.Join(p.namesIn(".bwords .label-caps"), ", "), "Name, Text after")
+		same(t, "the labels", strings.Join(p.namesIn(".bwords .label-caps"), ", "), "Name, Text after the value")
 		if c.name != "" {
 			p.retype(valueName, c.name)
 		}
@@ -494,8 +494,8 @@ func TestLongestTextOfAValue(t *testing.T) {
 
 func TestNoMoreLettersFit(t *testing.T) {
 	const (
-		twoFields = "No more letters fit. Shorten the name or the text after it."
-		oneField  = "No more letters fit. Shorten this text first."
+		twoFields = valueTooLong
+		oneField  = textTooLong
 		saysFull  = ".bwords > [role=status]"
 	)
 	long := strings.Repeat("Long name ", 5) + "123456"
@@ -507,6 +507,7 @@ func TestNoMoreLettersFit(t *testing.T) {
 		"the text as a whole":      {"{value} of {value} " + strings.Repeat("x", 45), valueWhole, "m", oneField},
 	}, func(t *testing.T, c struct{ says, field, more, line string }) {
 		p := onThePad(t, screen{}, aValue("sc", "speed", c.says))
+		p.js(`testAnswers["plugins.values"].values.speed = { picture: true }, 0`, nil)
 		clicking(at(0), changeShows, lookStep)(p)
 		same(t, "the line at first", p.say(saysFull), "")
 		p.setFocus(c.field)

@@ -178,7 +178,7 @@ func (s *Service) savePadProfile(args json.RawMessage) (any, error) {
 		if !errors.As(err, &fe) {
 			return nil, fmt.Errorf("saveDeviceProfile: %w", err)
 		}
-		bad = append(bad, buttonErrorOut{b.Page, b.Position, fe.Field, fe.Step, fe.Error()})
+		bad = append(bad, errorAt(b.Page, b.Position, fe))
 	}
 	if len(bad) > 0 {
 		return map[string]any{"ok": false, "errors": bad}, nil
@@ -186,7 +186,7 @@ func (s *Service) savePadProfile(args json.RawMessage) (any, error) {
 	res, err := savePadButtons(s.d.Dir, file, a.Version, buttons)
 	var be *store.ButtonError
 	if errors.As(err, &be) {
-		return map[string]any{"ok": false, "errors": []buttonErrorOut{{be.Page, be.Position, be.Err.Field, be.Err.Step, be.Err.Error()}}}, nil
+		return map[string]any{"ok": false, "errors": []buttonErrorOut{errorAt(be.Page, be.Position, be.Err)}}, nil
 	}
 	return s.padAnswer("saveDeviceProfile", padChangedText, res, err), nil
 }

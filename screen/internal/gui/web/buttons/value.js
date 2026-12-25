@@ -7,6 +7,7 @@
   var P = window.CommanderButtonParts;
   var Offers = window.CommanderOffers;
   var Work = window.CommanderButtonWork;
+  var D = window.CommanderButtonDraft;
   var LOOK_EVERY = 1000;
 
   function el(tag, cls, kids) {
@@ -171,11 +172,26 @@
     }
   }
 
+  function partnerNow(w, plugins) {
+    var line = Offers.find(plugins, "values", w.value.plugin, w.value.id).line;
+    return line ? Offers.partner(plugins, line) : null;
+  }
+
+  function leftBehind(w, plugins) {
+    var now = partnerNow(w, plugins);
+    return w.steps.filter(function (step) {
+      return w.partners.some(function (one) {
+        return D.alike(one, step);
+      }) && !D.alike(now, step);
+    })[0];
+  }
+
   function choose(ctx, line, choice) {
     ctx.edit(["plugin", "symbol"], function (w) {
       var plugins = ctx.plugins();
       if (w.value.id) {
         takesItsOwn(w, plugins);
+        w.partners = w.partners.concat(partnerNow(w, plugins) || []);
       }
       w.value.plugin = line.plugin;
       w.value.id = (choice || line).id;
@@ -236,11 +252,12 @@
       if (menu) {
         return;
       }
-      var steps = ctx.work.by.steps === "value" ? ctx.work.steps : [];
+      var came = ctx.work.by.steps === "value";
+      var step = came ? ctx.work.steps[0] : leftBehind(ctx.work, ctx.plugins());
       one.draw(now.text());
       one.say(ctx.errors("plugin"));
-      F.setText(runs, steps.length ? W.shows.alsoRuns(Offers.nameOf(ctx.plugins(), "actions", steps[0].plugin, steps[0].action)) : "");
-      runs.hidden = !steps.length;
+      F.setText(runs, step ? W.shows[came ? "alsoRuns" : "stillRuns"](Offers.nameOf(ctx.plugins(), "actions", step.plugin, step.action)) : "");
+      runs.hidden = !step;
     }
 
     return {
@@ -301,7 +318,7 @@
     });
 
     function sayFull() {
-      F.setText(full, !tried ? "" : tried === "whole" ? words.fullWhole : words.fullPair);
+      F.setText(full, !tried && !(ctx.work.show === "plugin" && ctx.isCut()) ? "" : value.whole !== null ? W.shows.tooLong : words.tooLong);
     }
 
     function put(part) {
@@ -319,7 +336,7 @@
     }
 
     return {
-      node: node,
+      node: node, drawn: sayFull,
       refresh: function () {
         var isWhole = value.whole !== null;
         node.hidden = ctx.work.show !== "plugin" || !value.id;

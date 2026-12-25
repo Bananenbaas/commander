@@ -3,6 +3,7 @@
 package plugin
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/Bananenbaas/commander/screen/internal/layout"
@@ -17,23 +18,11 @@ func (m *Manager) Fill(b layout.Button) layout.Button {
 	if b.Shows == nil {
 		return b
 	}
-	sv := *b.Shows
-	m.mu.Lock()
-	p := m.plugins[sv.Plugin]
-	text := OffText(sv.Plugin)
-	var v Value
-	has := false
-	if p != nil {
-		text = OffText(p.man.Name)
-		if m.onLocked(sv.Plugin) {
-			v, has = p.values[sv.Value]
-			text = strings.ReplaceAll(sv.Text, layout.ValueMark, NoValue)
-			if has && v.Picture == "" {
-				text = strings.ReplaceAll(sv.Text, layout.ValueMark, v.Text)
-			}
-		}
+	name, v, on, has := m.shown(*b.Shows)
+	text := OffText(name)
+	if on {
+		text = saying(b.Shows.Text, v, has)
 	}
-	m.mu.Unlock()
 	if has && v.Color != nil {
 		b.Color = *v.Color
 	}
@@ -44,4 +33,38 @@ func (m *Manager) Fill(b layout.Button) layout.Button {
 	b.Picture, b.Title = "", text
 	b.Title, b.TitleSize = picture.FitTitle(b.Style(nil))
 	return b
+}
+
+func (m *Manager) Cuts(b layout.Button) bool {
+	if b.Shows == nil {
+		return false
+	}
+	_, v, _, has := m.shown(*b.Shows)
+	if v.Picture != "" {
+		return false
+	}
+	b.Title = saying(b.Shows.Text, v, has)
+	drawn, _ := picture.FitTitle(b.Style(nil))
+	return !slices.Equal(strings.Fields(drawn), strings.Fields(b.Title))
+}
+
+func (m *Manager) shown(sv layout.PluginValue) (name string, v Value, on, has bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	p := m.plugins[sv.Plugin]
+	if p == nil {
+		return sv.Plugin, v, false, false
+	}
+	if on = m.onLocked(sv.Plugin); on {
+		v, has = p.values[sv.Value]
+	}
+	return p.man.Name, v, on, has
+}
+
+func saying(text string, v Value, has bool) string {
+	value := NoValue
+	if has && v.Picture == "" {
+		value = v.Text
+	}
+	return strings.ReplaceAll(text, layout.ValueMark, value)
 }

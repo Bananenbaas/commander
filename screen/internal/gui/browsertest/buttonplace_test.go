@@ -590,8 +590,8 @@ func TestLabelLeftBehind(t *testing.T) {
 
 const (
 	placeLost   = placeDialog + " .bmap-lost"
-	valueStays  = "The KB7 can't show plugin values, so the button goes there without its value."
-	valueNoStep = "The KB7 can't show plugin values, and this button has no steps. Add at least one step first."
+	valueStays  = "The KB7 can't show plugin values, so the button shows only the name there."
+	valueNoStep = "The KB7 can't show plugin values, and this button does nothing when you press it. Add a step first."
 )
 
 func (p *page) toTheKB7(how string) {

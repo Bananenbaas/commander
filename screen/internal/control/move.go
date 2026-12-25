@@ -108,6 +108,7 @@ func nameBeforeValue(says string) string {
 type placed struct {
 	source, target []buttonJSON
 	labelDropped   bool
+	lightDropped   string
 	page, position int
 }
 
@@ -145,6 +146,7 @@ func place(mode, from string, page, position int, source []buttonJSON, to string
 		out.labelDropped = true
 	}
 	if to == devicePad || !slices.Contains(states, b.State) {
+		out.lightDropped = b.State
 		b.State = ""
 	}
 	if to != devicePad {
@@ -245,9 +247,13 @@ func (s *Service) placeButton(args json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, fmt.Errorf("placeButton: %w", err)
 	}
+	if !same {
+		arrived := &got.target[len(got.target)-1]
+		arrived.Title = s.titleThatFits(*arrived)
+	}
 	return map[string]any{
 		"ok": true, "source": got.source, "target": got.target,
-		"version": version, "states": states, "labelDropped": got.labelDropped,
+		"version": version, "states": states, "labelDropped": got.labelDropped, "lightDropped": got.lightDropped,
 		"page": got.page, "position": got.position,
 	}, nil
 }
@@ -283,7 +289,7 @@ func (s *Service) saveDeviceProfiles(args json.RawMessage) (any, error) {
 			if !errors.As(err, &fe) {
 				return fmt.Errorf("saveDeviceProfiles: %w", err)
 			}
-			bad = append(bad, buttonErrorOut{b.Page, b.Position, fe.Field, fe.Step, fe.Error()})
+			bad = append(bad, errorAt(b.Page, b.Position, fe))
 			return nil
 		}
 		switch sd.Device {
@@ -355,7 +361,7 @@ func (s *Service) saveDeviceProfiles(args json.RawMessage) (any, error) {
 		var se *store.SideError
 		var be *store.ButtonError
 		if errors.As(err, &se) && errors.As(se.Err, &be) {
-			return map[string]any{"ok": false, "side": se.Side, "errors": []buttonErrorOut{{be.Page, be.Position, be.Err.Field, be.Err.Step, be.Err.Error()}}}, nil
+			return map[string]any{"ok": false, "side": se.Side, "errors": []buttonErrorOut{errorAt(be.Page, be.Position, be.Err)}}, nil
 		}
 		s.logf("control: saveDeviceProfiles: %v", err)
 		if res.Written {
