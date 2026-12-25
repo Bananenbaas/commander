@@ -22,8 +22,8 @@ func init() {
 
 const (
 	popupFoot   = ".bpop-foot"
-	kb7Closing  = "You have unsaved changes in Buttons. Save or discard them to go on. / Save / Discard / Keep editing"
-	padClosing  = "You have unsaved changes in DisplayPad. Save or discard them to go on. / Save / Discard / Keep editing"
+	kb7Closing  = "You have unsaved changes in Buttons. Save or discard them to continue. / Save / Discard / Keep editing"
+	padClosing  = "You have unsaved changes in DisplayPad. Save or discard them to continue. / Save / Discard / Keep editing"
 	afterChange = "Cancel / Save"
 	kb7Locked   = "deviceProfile: the file is used by another program"
 	notReadable = "Could not read this profile. The file is used by another program."
@@ -158,7 +158,7 @@ func TestClosingTheWindowWithThePopupUnchanged(t *testing.T) {
 }
 
 func TestClosingTheWindowWithMoreThanThePopup(t *testing.T) {
-	const both = "You have unsaved changes in Buttons and Lighting. Save or discard them to go on. / Save / Discard / Keep editing"
+	const both = "You have unsaved changes in Buttons and Lighting. Save or discard them to continue. / Save / Discard / Keep editing"
 	lighting := func(p *page) {
 		clicking(keyed("tab:lighting"))(p)
 		p.setFocus(brightness)
@@ -476,7 +476,7 @@ func TestThePageGoesAwayWithThePopupOpen(t *testing.T) {
 		}, []string{notReadable}, "displaypad", padWaits, "tab:displaypad:buttons"},
 		"the KB7 is switched off": {"kb7", "buttons", func(p *page) { p.become("without KB7"); p.forward(time.Second) }, nil, "g703", kb7Waits, "nav:g703"},
 		"the folder doesn't load": {"kb7", "buttons", func(p *page) { p.become("folder"); p.forward(time.Second) }, []string{
-			"Could not show the buttons. Commander could not read the configuration folder.",
+			"Could not show the buttons. Commander can't read the configuration folder.",
 			`reading C:\Example\Commander\devices\kb7\profiles\deep-dive.toml: line 12: expected value but found "]" instead`,
 		}, "kb7", kb7Waits, "tab:buttons"},
 		"the DisplayPad is switched off": {"displaypad", "displaypad:buttons", func(p *page) { p.become("without pad"); p.forward(time.Second) }, nil, "kb7", padWaits, "tab:buttons"},

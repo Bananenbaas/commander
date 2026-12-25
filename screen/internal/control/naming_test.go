@@ -71,14 +71,14 @@ func TestStatusTextNamesTheKB7(t *testing.T) {
 
 func TestKB7RefusalsNameTheKB7(t *testing.T) {
 	cases := []struct{ got, want string }{
-		{kb7BusyText(kb7ProductName), "Could not switch off the KB7. Commander is saving to it. Nothing has been changed."},
-		{kb7BusyText(myBoard), "Could not switch off My board. Commander is saving to it. Nothing has been changed."},
-		{switchFailedText(false, kb7ProductName, errors.New("unknown")), "Could not switch off the KB7. The reason is in the log."},
-		{switchFailedText(true, myBoard, errors.New("unknown")), "Could not switch on My board. The reason is in the log."},
-		{switchFailedText(false, kb7ProductName, &appdata.SettingsError{Err: errors.New("full")}), "Could not switch off the KB7. Commander can't save its settings."},
-		{switchFailedText(false, myBoard, &appdata.SettingsError{Err: errors.New("full")}), "Could not switch off My board. Commander can't save its settings."},
-		{switchFailedText(true, kb7ProductName, &appdata.SettingsError{Read: true, Err: errors.New("bad")}), "Could not switch on the KB7. Commander can't read its settings."},
-		{switchFailedText(true, myBoard, &appdata.SettingsError{Read: true, Err: errors.New("bad")}), "Could not switch on My board. Commander can't read its settings."},
+		{kb7BusyText(kb7ProductName), "Could not turn off the KB7. Commander is saving to it. Nothing has been changed."},
+		{kb7BusyText(myBoard), "Could not turn off My board. Commander is saving to it. Nothing has been changed."},
+		{switchFailedText(false, kb7ProductName, errors.New("unknown")), "Could not turn off the KB7. The reason is in the log."},
+		{switchFailedText(true, myBoard, errors.New("unknown")), "Could not turn on My board. The reason is in the log."},
+		{switchFailedText(false, kb7ProductName, &appdata.SettingsError{Err: errors.New("full")}), "Could not turn off the KB7. Commander can't save its settings."},
+		{switchFailedText(false, myBoard, &appdata.SettingsError{Err: errors.New("full")}), "Could not turn off My board. Commander can't save its settings."},
+		{switchFailedText(true, kb7ProductName, &appdata.SettingsError{Read: true, Err: errors.New("bad")}), "Could not turn on the KB7. Commander can't read its settings."},
+		{switchFailedText(true, myBoard, &appdata.SettingsError{Read: true, Err: errors.New("bad")}), "Could not turn on My board. Commander can't read its settings."},
 		{replugText(kb7ProductName), "KB7 not responding"},
 		{replugText(myBoard), "My board not responding"},
 	}
@@ -94,8 +94,8 @@ func TestStoreRefusalsNameTheKB7(t *testing.T) {
 	pictures := &store.PicturesError{Max: 15, Want: 16}
 	other := errors.New("profiles/sc.toml: something else")
 	product := map[error]string{
-		store.ErrProfilesFull: "The KB7 has five profiles and all five are in use.",
-		pictures:              "The KB7 holds 15 different pictures; this would be 16.",
+		store.ErrProfilesFull: "All 5 profiles on the KB7 are in use.",
+		pictures:              "The KB7 can hold 15 different pictures. This would make 16.",
 		other:                 "profiles/sc.toml: something else",
 	}
 	for err, want := range product {
@@ -110,8 +110,8 @@ func TestStoreRefusalsNameTheKB7(t *testing.T) {
 		t.Fatal(err)
 	}
 	given := map[error]string{
-		store.ErrProfilesFull: "My board has five profiles and all five are in use.",
-		pictures:              "My board holds 15 different pictures; this would be 16.",
+		store.ErrProfilesFull: "All 5 profiles on My board are in use.",
+		pictures:              "My board can hold 15 different pictures. This would make 16.",
 		other:                 "profiles/sc.toml: something else",
 	}
 	for err, want := range given {

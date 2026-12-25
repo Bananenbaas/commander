@@ -15,7 +15,7 @@ import (
 func init() {
 	Register(Spec{
 		Name:      "state",
-		Help:      "Lights its keys while its status light is on.",
+		Help:      "While the status light is on, the keys you select light up.",
 		NeedsKeys: true,
 		Settings: []Setting{
 			{Name: "name", Kind: KindName, Required: true, Help: "Name of the status light."},

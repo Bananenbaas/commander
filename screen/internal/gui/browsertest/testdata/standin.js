@@ -321,7 +321,7 @@
       return target.buttons.some(function (b) { return b.page === page && b.position === free; });
     };
     if (chosen && taken()) {
-      return filled("placeButton.taken", { error: "Could not " + a.mode + " the button. That place is taken." });
+      return filled("placeButton.taken", { error: "Could not " + a.mode + " the button. That spot already has a button." });
     }
     while (taken()) {
       free += 1;

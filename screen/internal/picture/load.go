@@ -18,7 +18,7 @@ const MaxSide = 4096
 
 var (
 	ErrFileTooLarge = errors.New("That file is larger than 20 MB.")
-	ErrTooLarge     = errors.New("This picture is too large; use one of at most 4096 by 4096 pixels.")
+	ErrTooLarge     = errors.New("This picture is too large. Use one of 4096 by 4096 pixels or smaller.")
 )
 
 func LoadPNG(path string) (image.Image, error) {

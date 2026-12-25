@@ -26,16 +26,16 @@ func TestTextsNameTheKB7(t *testing.T) {
 	}{
 		{"the note at rest", RestNoteFor,
 			RestNote,
-			"Commander is not using My board. Nothing goes to it until you restore your Commander settings."},
+			"Commander is not using My board. My board won't get any changes until you restore your Commander settings."},
 		{"the note after a factory reset", FactoryResetNoteFor,
 			FactoryResetNote,
 			"My board is on factory settings."},
 		{"an unreadable rest marker", func(n module.DeviceName) string { return restErrFor(n, "x") },
-			"Commander can't tell whether it may use the KB7: x; it does not use the KB7",
-			"Commander can't tell whether it may use My board: x; it does not use My board"},
+			"Could not check whether Commander should use the KB7, so Commander is not using it. X.",
+			"Could not check whether Commander should use My board, so Commander is not using it. X."},
 		{"nothing written", func(n module.DeviceName) string { return defaultsSummary(apply.Report{}, n) },
-			"Commander never changed the KB7, so its current settings are saved as its default settings.",
-			"Commander never changed My board, so its current settings are saved as its default settings."},
+			"Commander hasn't changed the KB7 yet, so it saved the current settings as the default settings.",
+			"Commander hasn't changed My board yet, so it saved the current settings as the default settings."},
 		{"defaults restored", func(n module.DeviceName) string {
 			return defaultsSummary(apply.Report{Written: []byte{0}, Notes: []string{"a"}}, n)
 		},
@@ -43,7 +43,7 @@ func TestTextsNameTheKB7(t *testing.T) {
 			"My board has been restored to its default settings. 1 note is in the log."},
 		{"defaults saved", func(n module.DeviceName) string { return savedLine(dir, n) },
 			access.DefaultsSavedFound,
-			"Default settings saved (My board as Commander found it)"},
+			"Default settings saved (the settings Commander found on My board)"},
 	}
 	for _, c := range cases {
 		if got := c.of(productName); got != c.product {
@@ -53,9 +53,9 @@ func TestTextsNameTheKB7(t *testing.T) {
 			t.Errorf("%s, renamed: %q, want %q", c.what, got, c.mine)
 		}
 	}
-	if RestNote != "Commander is not using the KB7. Nothing goes to it until you restore your Commander settings." ||
+	if RestNote != "Commander is not using the KB7. The KB7 won't get any changes until you restore your Commander settings." ||
 		FactoryResetNote != "The KB7 is on factory settings." ||
-		access.DefaultsSavedFound != "Default settings saved (the KB7 as Commander found it)" {
+		access.DefaultsSavedFound != "Default settings saved (the settings Commander found on the KB7)" {
 		t.Error("a text with the product's name changed")
 	}
 }
@@ -94,7 +94,7 @@ func TestNamingWithoutAName(t *testing.T) {
 		t.Fatalf("named: %+v", got)
 	}
 	s.restWhy = "x"
-	if got := s.restErr(); got != "Commander can't tell whether it may use My board: x; it does not use My board" {
+	if got := s.restErr(); got != "Could not check whether Commander should use My board, so Commander is not using it. X." {
 		t.Fatalf("restErr = %q", got)
 	}
 }
@@ -175,6 +175,6 @@ func TestRenameShowsInTheNoteAtRest(t *testing.T) {
 	serve(t, s)
 	eventually(t, "Resting", f.resting)
 	s.Apply()
-	want := "Commander is not using My board. Nothing goes to it until you restore your Commander settings."
+	want := "Commander is not using My board. My board won't get any changes until you restore your Commander settings."
 	eventually(t, "the note", func() bool { return f.last().Note == want })
 }

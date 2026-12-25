@@ -98,7 +98,7 @@
     }
 
     function draw() {
-      setText(lead, names.possessiveAtStart("kb7") + " mixer page follows Windows by itself while Commander runs. This applies to all game profiles.");
+      setText(lead, names.possessiveAtStart("kb7") + " mixer page stays in sync with Windows while Commander is running. This applies to all game profiles.");
       setText(problem, m.error);
       var a = m.answer;
       var kids = [];
@@ -107,7 +107,7 @@
           kids.push(el("p", "note", "Reading the volumes"));
         }
       } else if (!a.available) {
-        kids.push(el("p", "note", "The volume mixer is not available right now."));
+        kids.push(el("p", "note", "The volume mixer isn't available right now."));
       } else {
         var sys = a.system && typeof a.system === "object" ? a.system : {};
         var sysSec = el("div", "msec");
@@ -118,7 +118,7 @@
         progSec.appendChild(el("h3", "label-caps", "Programs"));
         var progs = orderPrograms(a.programs);
         if (progs.length === 0) {
-          progSec.appendChild(el("p", "note", "No program uses sound right now."));
+          progSec.appendChild(el("p", "note", "No programs are using sound right now."));
         }
         progs.forEach(function (p) {
           progSec.appendChild(row(str(p.name) || "Program", p.active ? "playing" : "", p));

@@ -31,7 +31,7 @@ func TestTheReadsComeBeforeTheFirstColor(t *testing.T) {
 	if len(*all) != 2 {
 		t.Errorf("read %d devices as the device test does, want the mouse and the cooler", len(*all))
 	}
-	before, _, _ := strings.Cut(b.report.String(), "goes red")
+	before, _, _ := strings.Cut(b.report.String(), "turns red")
 	wants(t, "report before the first color", before,
 		"Device Razer Basilisk V3 (1532:0099)", "\nRazer requests (", "  firmware (00 81): v0.0\n",
 		"Device Gigabyte lighting controller (048d:5711)", "Read: information about the controller\n", "sent feature report cc 60 + 62 x 00\n",
@@ -53,8 +53,8 @@ func TestADeviceNextToItsMakersProgramIsRead(t *testing.T) {
 		t.Errorf("opened %d and %d times for colors, %d times for the reads", b.opened, len(b.early), len(*all))
 	}
 	wants(t, "report", b.report.String(), "  firmware (00 81): v0.0\n", "OpenRazer lists it as BLACKWIDOW_V4", "\nStream Deck requests (",
-		"Reads of the color test left for later: running: RGB Fusion\n", "  the logo: "+textNotTested)
-	wants(t, "screen", b.out.String(), "The report has what the Razer Basilisk V3 says about itself.\n", "The report has what Windows says about the Gigabyte lighting controller.\n")
+		"Not everything has been read yet (running: RGB Fusion). The color test will try again.\n", "  the logo: "+textNotTested)
+	wants(t, "screen", b.out.String(), "The report now has the information from the Razer Basilisk V3.\n", "The report now has the information from Windows about the Gigabyte lighting controller.\n")
 }
 
 func TestTwoOfTheSameDeviceAreEachRead(t *testing.T) {
@@ -77,7 +77,7 @@ func TestASilentColorDeviceIsNotSentAway(t *testing.T) {
 	if code := b.run(); code != 0 {
 		t.Errorf("code %d", code)
 	}
-	wants(t, "screen", b.out.String(), "The Razer Basilisk V3 didn't answer.\n\nNow the Razer Basilisk V3.\n")
+	wants(t, "screen", b.out.String(), "The Razer Basilisk V3 didn't answer.\n\nNext: the Razer Basilisk V3.\n")
 	wants(t, "report", b.report.String(), "  the logo: "+textNoneTyped)
 }
 

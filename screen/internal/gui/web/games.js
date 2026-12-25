@@ -9,7 +9,7 @@
   var MAX_SHORT = 19; // the longest name the keyboard keeps
   // The texts of the default profile, as approved in docs/design/one-profile.md.
   // "Desktop" in a text stands for the default profile (namedDesktop).
-  var DEFAULT_LINE = "This is the default profile. It shows when no game runs, and a new game profile starts as a copy of it.";
+  var DEFAULT_LINE = "This is the default profile. Your devices use it when no game is running, and a new game profile starts as a copy of it.";
   var MAKE_DEFAULT = "Make this the default profile";
   // The texts name each device by the name it has now, through the window's
   // naming functions (api.names), which create takes.
@@ -151,11 +151,11 @@
   }
 
   function fullLine(id, max) {
-    return names.atStart(id) + " holds " + max + " profiles and all " + max + " are in use. Take another game profile off " + names.inSentence(id) + " first.";
+    return "All " + max + " profiles on " + names.inSentence(id) + " are in use. Take another game profile off " + names.inSentence(id) + " first.";
   }
 
   function takeOffQuestion(name, id, def) {
-    return "Take " + name + " off " + names.inSentence(id) + "? Its settings for " + names.inSentence(id) + " are kept in Commander. " + names.atStart(id) + " shows " + def + " while " + name + " is active.";
+    return "Take " + name + " off " + names.inSentence(id) + "? Commander keeps its settings for " + names.inSentence(id) + ". While " + name + " is active, " + names.inSentence(id) + " shows " + def + ".";
   }
 
   // placesOf are the devices of the gameProfile answer that hold game
@@ -252,7 +252,7 @@
   // defaultQuestionMore is what the question says after it, under the
   // title: def is the default profile that name takes the place of.
   function defaultQuestionMore(def) {
-    return "It shows when no game runs, and " + def + " becomes an ordinary game profile.";
+    return "Your devices use it when no game is running. " + def + " becomes a regular game profile.";
   }
 
   // canBeDefault says whether the gameProfile answer res, of a page other than
@@ -265,17 +265,17 @@
   function withFileNotes(lines, res) {
     var backups = Array.isArray(res.backups) ? res.backups : [];
     if (backups.length > 0) {
-      lines.push("Commander doesn't keep comments, so it copied your original file to " + backups.join(", ") + " first.");
+      lines.push("Commander doesn't keep comments in the files it saves. " + (backups.length > 1 ? "Your originals are in " : "Your original is in ") + backups.join(", ") + ".");
     }
     if (res.migrated) {
-      lines.push("Programs that switch profiles are now game profiles in the sidebar.");
+      lines.push("Each program that was linked to a profile now has its own game profile in the sidebar.");
     }
     return lines;
   }
 
   // saveNotes are the lines after a save that went through.
   function saveNotes(res) {
-    return withFileNotes(["Saved.", "Commander uses this game profile now."], res);
+    return withFileNotes(["Saved.", "Your changes are in effect now."], res);
   }
 
   function copyNotes(name, res) {
@@ -284,9 +284,9 @@
 
   function movedLine(moved) {
     if (moved.length < 2) {
-      return moved.length ? "Its file was moved to " + moved[0] + ", so it can be restored." : "";
+      return moved.length ? "Its file is now in " + moved[0] + ", in case you want it back." : "";
     }
-    return "Its files were moved to " + moved[0].slice(0, moved[0].lastIndexOf("/")) + ", so they can be restored.";
+    return "Its files are now in " + moved[0].slice(0, moved[0].lastIndexOf("/")) + ", in case you want them back.";
   }
 
   // deleteNotes are the lines after a delete that went through.
@@ -297,8 +297,8 @@
 
   // The texts of deleting, as approved in docs/design/one-profile.md
   // (texts 13 to 15).
-  var DELETE_FILES = "Also delete its files from the disk";
-  var DELETE_FILES_HINT = "If you leave this off, its files stay on the disk, and you can load the game profile again from New.";
+  var DELETE_FILES = "Also delete its files";
+  var DELETE_FILES_HINT = "If you don't, its files stay on this PC and you can restore the game profile from New.";
 
   // deleteQuestion is the question asked before name is deleted.
   function deleteQuestion(name) {
@@ -786,7 +786,7 @@
     add(progRow, progIn, refreshBtn, browseBtn);
     var progErr = el("p", "note error");
     progErr.hidden = true;
-    add(progSec.card, progRow, el("p", "note", "Commander switches to this profile while this program is running."), progErr);
+    add(progSec.card, progRow, el("p", "note", "Commander uses this profile while this program is running."), progErr);
     var progShape = null;
 
     // What each device does: first a row for each device that holds game
@@ -1121,7 +1121,7 @@
       var lines = [];
       var cls = "bbar-text";
       if (ed.changed) {
-        lines.push("This game profile was changed outside Commander since you opened it. Save to replace that change, or Discard to load it.");
+        lines.push("This game profile was changed outside Commander since you opened it. Select Save to keep your version, or Discard to load the outside changes.");
         cls += " warm";
       } else if (!dirty) {
         lines = ed.notes.slice();
@@ -1174,7 +1174,7 @@
         // A game profile without a program is switched to by hand only:
         // no program ends.
         var ends = ed.desktop || !!ed.draft.program;
-        setText(endLine, !ends ? "" : ed.desktop ? DEFAULT_LINE : namedDesktop("When the program ends: back to Desktop.", deskName()));
+        setText(endLine, !ends ? "" : ed.desktop ? DEFAULT_LINE : namedDesktop("When the program closes, Commander switches back to Desktop.", deskName()));
         // Only a game profile on the KB7 can be the default profile; off it,
         // the row above offers to put it on.
         defaultBtn.hidden = !canBeDefault(ed.saved, ed.id) || typeof ed.draft.kb7 !== "number";
@@ -1447,7 +1447,7 @@
           draw();
           return false;
         }
-        ed.barError = api.plainError("Could not save", str(res.error) || "Commander did not say why");
+        ed.barError = api.plainError("Could not save", str(res.error) || "The reason is unknown");
         draw();
         return false;
       }, function (err) {
@@ -1545,7 +1545,7 @@
             }
             return;
           }
-          ed.barError = api.plainError("Could not save", str(res.error) || "Commander did not say why");
+          ed.barError = api.plainError("Could not save", str(res.error) || "The reason is unknown");
           if (res.changed) {
             load();
           }
@@ -1589,10 +1589,10 @@
           return true;
         }
         if (res.changed) {
-          ed.deleteNote = "This game profile was changed outside Commander since you opened it. Check it and delete again if you still want to.";
+          ed.deleteNote = "This game profile was changed outside Commander since you opened it. Check the changes, then select Delete again if you still want to delete it.";
           load();
         } else {
-          ed.deleteNote = api.plainError("Could not delete", str(res.error) || "Commander did not say why");
+          ed.deleteNote = api.plainError("Could not delete", str(res.error) || "The reason is unknown");
         }
         draw();
         return false;

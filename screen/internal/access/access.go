@@ -41,7 +41,7 @@ func RefuseWhileSwarm(what string) error {
 		return err
 	}
 	if len(names) > 0 {
-		return fmt.Errorf("%s is running; close it first, then %s again (it would overwrite the buttons and receive the taps)", strings.Join(names, " and "), what)
+		return fmt.Errorf("%s is running. Close it, then %s again. Otherwise, it will overwrite your buttons and react when you press them.", strings.Join(names, " and "), what)
 	}
 	return nil
 }
@@ -72,11 +72,11 @@ func LoadLedger(dir string) (*ledger.Ledger, func() error, error) {
 
 const (
 	DefaultsSavedFactory = "Default settings saved (factory settings)"
-	DefaultsSavedFound   = "Default settings saved (the KB7 as Commander found it)"
+	DefaultsSavedFound   = "Default settings saved (the settings Commander found on the KB7)"
 )
 
 func DefaultsSavedFoundOf(device string) string {
-	return "Default settings saved (" + device + " as Commander found it)"
+	return "Default settings saved (the settings Commander found on " + device + ")"
 }
 
 func SaveDefaults(kb apply.Keyboard, l *ledger.Ledger, dir, version string) (saved string, err error) {

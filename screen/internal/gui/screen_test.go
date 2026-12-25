@@ -17,10 +17,10 @@ func TestScreenTabTexts(t *testing.T) {
 		// The texts name the KB7 by the name it has now (docs/UI-TEXT.md,
 		// "A device's name in a text").
 		`return names.inSentence("kb7");`,
-		`return names.atStart("kb7") + " turns its screen off when it has not been touched for this long. This applies to all game profiles.";`,
+		`return names.possessiveAtStart("kb7") + " screen turns off when you haven't touched it for this long. This applies to all game profiles.";`,
 		`return "Saving to " + the();`,
 		`return "Could not read the screen settings of " + the() + ".";`,
-		`return "Saved. It goes to " + the() + " when you unplug " + the() + " and plug it back in.";`,
+		`return "Saved. " + names.atStart("kb7") + " will get your changes when you unplug it and plug it back in.";`,
 		`return { text: api.savedLater("kb7"), error: false };`,
 		`var MAX = 30;`,
 	} {

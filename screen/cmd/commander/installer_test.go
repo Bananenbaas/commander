@@ -21,11 +21,11 @@ func installerFile(t *testing.T, name string) string {
 
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 
-const privacyStatement = "Commander contacts one service by itself: GitHub, to check for a newer version. " +
-	"The installer has the box \"Check for updates automatically\", ticked. You can switch it off in Settings at any time. " +
-	"A Commander not installed by the Setup (the portable zip or the bare program) has the check off until you switch it on in Settings or the system tray menu. " +
-	"The request carries only the name and version of Commander. Commander sends no usage data and no crash reports. " +
-	"Every download of this release is built by GitHub Actions from the public source code."
+const privacyStatement = "The only service Commander contacts on its own is GitHub, to check for a new version. " +
+	"In the Setup, \"Check for updates automatically\" is selected the first time you install Commander. You can turn it off in Settings at any time. " +
+	"With the portable zip or the single .exe file, the check is off until you turn it on in Settings or the system tray menu. " +
+	"The request contains only Commander's name and version. Commander doesn't send usage data or crash reports. " +
+	"GitHub Actions builds every download of this release from the public source code."
 
 func TestInstallerScript(t *testing.T) {
 	iss := installerFile(t, "commander.iss")
@@ -67,7 +67,7 @@ func TestInstallerScript(t *testing.T) {
 		"'Commander will be moved from ' + PreviousDir + ' to ' + ExpandConstant('{app}') + '. Your settings are kept.'",
 		"'Commander is now installed in ' + ExpandConstant('{app}') + '.'",
 		"'The old program is still there: ' + PreviousExe + '. When the new one works, you can delete the old one.'",
-		"'Could not save all your choices. Run the Setup again and set the configuration folder, Start with Windows and the update check once more.'",
+		"'Could not save all your choices. Run the Setup again and set the configuration folder, Start with Windows, and the update check once more.'",
 		"'Could not keep some of your settings, such as the theme and device names. Set them again in Commander.'",
 		"'The Setup can''t check who can change files in ' + Dir + '. If people with another account on this PC can, they could replace Commander with another program.'",
 		"'Use this folder for Commander?'",
@@ -75,14 +75,14 @@ func TestInstallerScript(t *testing.T) {
 		"['Use this folder', 'Choose another folder']",
 		`Name: "{app}"; AfterInstall: ProtectProgramFolder`,
 		"'Configuration folder'",
-		"'Where Commander keeps your buttons, pictures and settings.'",
-		"'Commander uses this folder. If it does not exist, it is created. If you already use this folder, your settings are kept. '",
-		"'Commander sorts files from an older version into new subfolders. It first puts a copy of them in a subfolder named backup. Your other files stay where they are.'",
+		"'Where Commander keeps your buttons, pictures, and settings.'",
+		"'If this folder doesn''t exist, the Setup creates it. If it already has your Commander settings, they''re kept. '",
+		"'Commander moves files from an older version into new subfolders. Before that, it saves a copy in a subfolder named backup. Your other files stay where they are.'",
 		"'Start with Windows'",
 		"'Start Commander when I sign in to Windows'",
 		"'You can change this later in Commander''s Settings.'",
 		"WizardReady=Ready to install\n",
-		"'Commander is installed in '",
+		"'Commander will be installed in '",
 		"FinishedHeadingLabel=[name] is installed\n",
 		`Description: "Start Commander now"`,
 		"'Stop installing Commander?', 'Nothing has been installed yet.'",
@@ -90,9 +90,9 @@ func TestInstallerScript(t *testing.T) {
 		"SetupAppRunningError=Commander is running. Quit it from its icon in the system tray, then choose OK.\n",
 		"UninstallAppRunningError=Commander is running. Quit it from its icon in the system tray, then choose OK.\n",
 		"'Could not create the folder ' + Dir + '. Choose another folder.'",
-		"ConfirmUninstall=Uninstall Commander? The program, its shortcut and Start with Windows are removed.\n",
+		"ConfirmUninstall=Uninstall Commander? This removes the program and its shortcut. Commander will no longer start with Windows.\n",
 		"'Also delete your configuration folder?'",
-		"' holds your buttons, pictures and the saved default settings of your devices. It goes to the Recycle Bin.'",
+		"' has your buttons, your pictures, and the saved default settings of your devices. If you delete it, it goes to the Recycle Bin.'",
 		"'Delete folder'",
 		"'Keep folder'",
 		"'Also delete Commander''s settings and logs'",
@@ -225,8 +225,8 @@ func TestInstallerTexts(t *testing.T) {
 		t.Errorf("before-install.txt =\n%s\nwant\n%s", before, want)
 	}
 	readme := oneLine(installerFile(t, "portable-README.txt"))
-	want = "Commander, portable. Start commander.exe. Commander keeps your buttons, pictures and settings in the config folder next to it, " +
-		`and its log in config\commander. To move Commander, move this whole folder. Start with Windows is off; switch it on in ` +
+	want = "Portable Commander Start commander.exe. Commander keeps your buttons, pictures, and settings in the config folder next to it, " +
+		`and its log in config\commander. To move Commander, move this whole folder. Start with Windows is off. You can turn it on in ` +
 		"Commander's Settings. Updates replace commander.exe in this folder. " + privacyStatement
 	if readme != want {
 		t.Errorf("portable-README.txt =\n%s\nwant\n%s", readme, want)

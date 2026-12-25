@@ -256,7 +256,7 @@ func menu(sup *supervisor.Supervisor, kb7 func() (save, restore bool), kb7Name f
 
 func toggleAutostart(exe, dir string, logf func(string, ...any)) {
 	if exe == "" {
-		messageBox("Start with Windows can't be changed: Commander can't find its own program file.", windows.MB_ICONWARNING)
+		messageBox("Could not change Start with Windows. Commander can't find its own program file.", windows.MB_ICONWARNING)
 		return
 	}
 	on, err := autostart.Enabled(exe)
@@ -266,7 +266,7 @@ func toggleAutostart(exe, dir string, logf func(string, ...any)) {
 		err = setAutostart(exe, dir, !on, logf)
 	}
 	if err != nil {
-		messageBox(errorBoxText("Start with Windows was not changed.", err), windows.MB_ICONWARNING)
+		messageBox(errorBoxText("Could not change Start with Windows.", err), windows.MB_ICONWARNING)
 	}
 }
 

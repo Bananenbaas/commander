@@ -75,10 +75,10 @@ func TestDefaultProfileDialog(t *testing.T) {
 func TestDefaultProfileTexts(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "games.js"), "\r\n", "\n")
 	for _, want := range []string{
-		`var DEFAULT_LINE = "This is the default profile. It shows when no game runs, and a new game profile starts as a copy of it.";`,
+		`var DEFAULT_LINE = "This is the default profile. Your devices use it when no game is running, and a new game profile starts as a copy of it.";`,
 		`var MAKE_DEFAULT = "Make this the default profile";`,
 		`return "Make " + name + " the default profile?";`,
-		`return "It shows when no game runs, and " + def + " becomes an ordinary game profile.";`,
+		`return "Your devices use it when no game is running. " + def + " becomes a regular game profile.";`,
 		`var defaultBtn = btn(MAKE_DEFAULT, "bsmall", function () {`,
 		`askDlg.open(defaultQuestion(savedName()), MAKE_DEFAULT, defaultBtn, function () {`,
 		`}, defaultQuestionMore(deskName()));`,

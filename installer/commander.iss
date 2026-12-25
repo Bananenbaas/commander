@@ -90,7 +90,7 @@ WizardReady=Ready to install
 FinishedHeadingLabel=[name] is installed
 SetupAppRunningError=Commander is running. Quit it from its icon in the system tray, then choose OK.
 UninstallAppRunningError=Commander is running. Quit it from its icon in the system tray, then choose OK.
-ConfirmUninstall=Uninstall Commander? The program, its shortcut and Start with Windows are removed.
+ConfirmUninstall=Uninstall Commander? This removes the program and its shortcut. Commander will no longer start with Windows.
 UninstalledAll=Commander has been uninstalled.
 
 [Dirs]
@@ -759,9 +759,9 @@ begin
   UserSid := CurrentUserSid;
 
   FolderPage := CreateInputDirPage(wpSelectDir, 'Configuration folder',
-    'Where Commander keeps your buttons, pictures and settings.',
-    'Commander uses this folder. If it does not exist, it is created. If you already use this folder, your settings are kept. ' +
-    'Commander sorts files from an older version into new subfolders. It first puts a copy of them in a subfolder named backup. Your other files stay where they are.',
+    'Where Commander keeps your buttons, pictures, and settings.',
+    'If this folder doesn''t exist, the Setup creates it. If it already has your Commander settings, they''re kept. ' +
+    'Commander moves files from an older version into new subfolders. Before that, it saves a copy in a subfolder named backup. Your other files stay where they are.',
     False, '');
   FolderPage.Add('');
   FolderPage.Values[0] := DefaultFolder;
@@ -788,7 +788,7 @@ begin
   Privacy.Left := ScaleX(18);
   Privacy.Top := UpdatesBox.Top + UpdatesBox.Height + ScaleY(4);
   Privacy.Width := StartPage.SurfaceWidth - Privacy.Left;
-  Privacy.Caption := 'Commander contacts one service by itself: GitHub, to check for a newer version. The request carries only the name and version of Commander.';
+  Privacy.Caption := 'The only service Commander contacts on its own is GitHub, to check for a new version. The request contains only Commander''s name and version.';
   Privacy.Parent := StartPage.Surface;
   Privacy.AdjustHeight;
 
@@ -867,14 +867,14 @@ begin
   if Moved and FileExists(PreviousExe) then
     Result := 'Commander will be moved from ' + PreviousDir + ' to ' + ExpandConstant('{app}') + '. Your settings are kept.'
   else
-    Result := 'Commander is installed in ' + ExpandConstant('{app}') + '.';
+    Result := 'Commander will be installed in ' + ExpandConstant('{app}') + '.';
 end;
 
 function FinishText(const Ready, Kept, OldStays: Boolean): String;
 begin
   Result := 'Commander is now installed in ' + ExpandConstant('{app}') + '.';
   if not Ready then
-    Result := Result + #13#10 + 'Could not save all your choices. Run the Setup again and set the configuration folder, Start with Windows and the update check once more.';
+    Result := Result + #13#10 + 'Could not save all your choices. Run the Setup again and set the configuration folder, Start with Windows, and the update check once more.';
   if not Kept then
     Result := Result + #13#10 + 'Could not keep some of your settings, such as the theme and device names. Set them again in Commander.';
   if OldStays then
@@ -1032,7 +1032,7 @@ begin
     Text.Left := Instruction.Left;
     Text.Top := Instruction.Top + Instruction.Height + ScaleY(8);
     Text.Width := Instruction.Width;
-    Text.Caption := Folder + ' holds your buttons, pictures and the saved default settings of your devices. It goes to the Recycle Bin.';
+    Text.Caption := Folder + ' has your buttons, your pictures, and the saved default settings of your devices. If you delete it, it goes to the Recycle Bin.';
     Text.Parent := Form;
     Text.AdjustHeight;
 

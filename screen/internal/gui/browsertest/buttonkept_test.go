@@ -288,10 +288,10 @@ func TestStatusLightLeftBehind(t *testing.T) {
 
 func TestLongNameOnTheWayToTheKB7(t *testing.T) {
 	each(t, map[string]struct{ says, title, line string }{
-		"a name":     {"Incoming missile warning\n{value}", "", "The KB7 can't show plugin values, so the button shows only the name there."},
+		"a name":     {"Incoming missile warning\n{value}", "", "The KB7 can't show plugin values, so the button only shows the text before the value there."},
 		"no name":    {"{value} left", "", "The KB7 can't show plugin values, so the button has no text there."},
 		"without it": {"", "", "The KB7 can't show plugin values, so the button has no text there."},
-		"two values": {"Fuel {value} of {value}", "", "The KB7 can't show plugin values, so the button shows only the name there."},
+		"two values": {"Fuel {value} of {value}", "", "The KB7 can't show plugin values, so the button only shows the text before the value there."},
 	}, func(t *testing.T, c struct{ says, title, line string }) {
 		p := onThePad(t, screen{}, aValue("sc", "speed", c.says))
 		p.toTheKB7(moveButton)

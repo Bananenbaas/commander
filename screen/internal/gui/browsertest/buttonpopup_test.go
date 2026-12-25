@@ -28,7 +28,7 @@ const (
 	changeShows = `[data-key="change:shows"]`
 	changeDoes  = `[data-key="change:does"]`
 
-	needsAStep     = "Add at least one step, or pick a status light."
+	needsAStep     = "Add a step or choose a status light."
 	outsideInPopup = "This profile was changed outside Commander since you opened it."
 	lightsSaved    = "kb7 1 b1: 1:0 LightsX, 1:1 Horn, " + otherButtons
 )
@@ -123,10 +123,10 @@ func TestChangeInBothCards(t *testing.T) {
 
 func TestWaysToOpenThePopup(t *testing.T) {
 	const (
-		shows, looks, does = "What this button shows", "How it looks", "What this button does"
-		change             = "What this button shows now|How it looks"
+		shows, looks, does = "What this button shows", "How this button looks", "What this button does"
+		change             = "What this button shows now|How this button looks"
 		steps              = "What this button does now"
-		fresh              = "1 What this button shows now|2 How it looks off|3 What this button does off"
+		fresh              = "1 What this button shows now|2 How this button looks off|3 What this button does off"
 	)
 	focus := func(selector, key string) func(*page) {
 		return func(p *page) { p.setFocus(selector); p.press(key, 0) }
@@ -167,7 +167,7 @@ func TestWaysToOpenThePopup(t *testing.T) {
 		p := open(t, screen{})
 		clicking(at(1))(p)
 		p.popupOpen("after the click", false)
-		same(t, "the chosen button", p.chosen(), "Row 1, place 2: Horn")
+		same(t, "the chosen button", p.chosen(), "Row 1, column 2: Horn")
 	})
 }
 
@@ -175,16 +175,16 @@ func TestNewButton(t *testing.T) {
 	p := open(t, screen{})
 	p.fromNow()
 	clicking(at(8))(p)
-	same(t, "the steps", p.steps(), []string{"1 What this button shows now", "2 How it looks off", "3 What this button does off"})
+	same(t, "the steps", p.steps(), []string{"1 What this button shows now", "2 How this button looks off", "3 What this button does off"})
 	same(t, "the name of the popup", p.label(popup), "What this button shows")
 	p.focus("in a new popup", "pop:text")
 	same(t, "the foot in step 1", p.foot(), "Cancel, Next blue")
 	p.do("Input.insertText", object{"text": "Hello"})
 	clicking(popupNext)(p)
-	same(t, "the steps after Next", p.steps(), []string{"1 What this button shows", "2 How it looks now", "3 What this button does off"})
+	same(t, "the steps after Next", p.steps(), []string{"1 What this button shows", "2 How this button looks now", "3 What this button does off"})
 	same(t, "the foot in step 2", p.foot(), "Cancel, Back, Next blue")
 	clicking(popupNext)(p)
-	same(t, "the steps after Next again", p.steps(), []string{"1 What this button shows", "2 How it looks", "3 What this button does now"})
+	same(t, "the steps after Next again", p.steps(), []string{"1 What this button shows", "2 How this button looks", "3 What this button does now"})
 	same(t, "the foot in step 3", p.foot(), "Cancel, Back, Save blue")
 	clicking(popupSave)(p)
 	p.popupOpen("after a save without a step", true)
@@ -219,7 +219,7 @@ func TestNewButtonInAllSteps(t *testing.T) {
 	p.write(popupText, "Hello")
 	p.press("Enter", 0)
 	p.press("Enter", 0)
-	same(t, "the steps after Enter in the text", p.steps()[1], "2 How it looks now")
+	same(t, "the steps after Enter in the text", p.steps()[1], "2 How this button looks now")
 	clicking(popupNext)(p)
 	p.focus("in step 3", "pop:test:add")
 	same(t, "the foot with a text", p.foot(), "Cancel, Back, Save blue")
@@ -227,7 +227,7 @@ func TestNewButtonInAllSteps(t *testing.T) {
 	p.popupOpen("after Save", false)
 	same(t, "the saves", p.saves(), []string{"kb7 1 b1: 1:0 Lights, 1:1 Horn, 1:2 Map, 1:3 Radio, 1:4 Camera, 1:5 Reset, 1:6 Chat, 1:8 Hello, 2:0 Notes, 2:1 Record"})
 	same(t, "the calls", p.savesAsked(), "saveDeviceProfile")
-	same(t, "the chosen button", p.chosen(), "Row 3, place 3: Hello")
+	same(t, "the chosen button", p.chosen(), "Row 3, column 3: Hello")
 	same(t, "what it does", p.lines(secondCard), []string{"Press keys: F9", onPress})
 	p.focus("after Save", "place:8")
 	p.bar("after Save", "")
@@ -250,7 +250,7 @@ func TestDoubleClickOnNext(t *testing.T) {
 	p.write(popupText, "Hello")
 	p.fromNow()
 	p.doubleClick(popupNext)
-	same(t, "the step after a double click", p.steps()[1], "2 How it looks now")
+	same(t, "the step after a double click", p.steps()[1], "2 How this button looks now")
 	p.doubleClick(popupNext)
 	same(t, "the step after another one", p.steps()[2], "3 What this button does now")
 	same(t, "the line in the foot", p.footSays(), "")
@@ -407,7 +407,7 @@ func TestProblemsInThePopup(t *testing.T) {
 	same(t, "a problem of a step that isn't here", p.footSays(), "The key is unknown.")
 	p.next("saveDeviceProfile", problem(0, "symbol", "The symbol is gone."))
 	clicking(popupSave)(p)
-	same(t, "the step of a problem of the icon", p.steps()[1], "How it looks now")
+	same(t, "the step of a problem of the icon", p.steps()[1], "How this button looks now")
 	same(t, "the line under the icons", p.shownErrors(), []string{"The symbol is gone."})
 	same(t, "the line in the foot at the icons", p.footSays(), "")
 	p.next("saveDeviceProfile", problem(2, "action", "The key is unknown."))
@@ -546,7 +546,7 @@ func TestPopupSaveWithWaitingChanges(t *testing.T) {
 	t.Run("on another profile", func(t *testing.T) {
 		p := open(t, screen{})
 		p.dragAndDrop(at(0), keyed("profile:0"), still)
-		same(t, "the chosen button", p.chosen(), "Row 3, place 2: Lights")
+		same(t, "the chosen button", p.chosen(), "Row 3, column 2: Lights")
 		p.fromNow()
 		clicking(changeShows)(p)
 		p.write(popupText, "X")
@@ -683,11 +683,11 @@ func TestPreviewInThePopup(t *testing.T) {
 	p.write(popupText, "Z")
 	p.forward(time.Second)
 	same(t, "the next picture", p.say(popup+" .bpop-stage"), "")
-	same(t, "the picture in the grid", p.label(at(0)), "Row 1, place 1: Lights")
+	same(t, "the picture in the grid", p.label(at(0)), "Row 1, column 1: Lights")
 }
 
 func TestSavedAtRestFromThePopup(t *testing.T) {
-	const line = "Saved. It goes to the KB7 when you restore your Commander settings."
+	const line = "Saved. The KB7 will get your changes when you restore your Commander settings."
 	p := open(t, screen{state: "rest"})
 	p.visitTab("kb7", "buttons")
 	p.lightsX()

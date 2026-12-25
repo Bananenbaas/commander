@@ -136,8 +136,8 @@ func TestTheNZXTControllers(t *testing.T) {
 			"read input report 11 01 xx xx xx xx xx xx xx xx xx xx xx xx 00 00 00 01 05 02",
 			"read input report 21 03 xx xx xx xx xx xx xx xx xx xx xx xx 06 13",
 			"Version 1.5.2\n",
-			fmt.Sprintf(" Step 1 of %d: channel 1 goes red.\n", tt.steps),
-			fmt.Sprintf(" Step %d of %d: channel %d goes off.\n", tt.steps, tt.steps, len(tt.masks)),
+			fmt.Sprintf(" Step 1 of %d: channel 1 turns red.\n", tt.steps),
+			fmt.Sprintf(" Step %d of %d: channel %d turns off.\n", tt.steps, tt.steps, len(tt.masks)),
 			"  channel 1: The right colors: red, green, blue, off\n")
 	}
 }
@@ -152,7 +152,7 @@ func TestAnNZXTChannelWithNothingConnectedIsLeftOut(t *testing.T) {
 	wantSent(t, b.fakes[0].Sent, 64, slices.Concat(nzxtReads, nzxtColor("02", openRGBForm))...)
 	wants(t, "report", b.report.String(),
 		"Connected: channel 1: nothing; channel 2: 13 13; channel 3: nothing\n",
-		" Step 1 of 8: channel 2 goes red.\n",
+		" Step 1 of 8: channel 2 turns red.\n",
 		"  channel 1: "+textNothingThere+"\n  channel 2: The right colors: red, green, blue, off\n  channel 3: "+textNothingThere+"\n")
 }
 
@@ -187,7 +187,7 @@ func TestTheSecondFormIsTriedOnceAndOnlyAfterNothing(t *testing.T) {
 		wants(t, "report", b.report.String(),
 			"  channel 2: "+textNoneTyped+"; second form: Only some of the lights changed: half of it\n",
 			"  channel 3: second form: "+textNoneTyped+"\n")
-		wants(t, "screen", b.out.String(), "Nothing lit up on channel 2, so the test tries it once more.\n")
+		wants(t, "screen", b.out.String(), "Nothing lit up on channel 2, so the test will try once more.\n")
 	}
 
 	b := nzxtBench(t, 0x2012, 64)

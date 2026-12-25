@@ -21,9 +21,9 @@
   // users find it in services.msc. Without a name the parentheses are left
   // out.
   var RUNNING = "{phrase} ({service}) is running.";
-  var IS_OFF = "{phrase} ({service}) is switched off.";
-  var SWITCH_OFF = "Switch the service off";
-  var SWITCH_ON = "Switch the service back on";
+  var IS_OFF = "{phrase} ({service}) is turned off.";
+  var SWITCH_OFF = "Turn the service off";
+  var SWITCH_ON = "Turn the service back on";
   var ABOUT = "About this service";
   var HELP_FAILED = "Could not open the help page";
   // A switch that failed, per kind of failure in the answer, in place of
@@ -32,8 +32,8 @@
   var REFUSED_ON = "You didn't allow the change at the Windows prompt, so the service is still off.";
   // Any other failure, and a service that does not respond on a device
   // whose entry has no sentence for that:
-  var OTHER_OFF = "{phrase} wasn't switched off and is still running.";
-  var OTHER_ON = "{phrase} wasn't switched on and is still off.";
+  var OTHER_OFF = "{phrase} wasn't turned off and is still running.";
+  var OTHER_ON = "{phrase} wasn't turned on and is still off.";
 
   // DEVICES, by the device's id in the calls:
   //   product   the device's name in the texts, or none; the name the user
@@ -55,9 +55,9 @@
       phrase: "Mountain's Base Camp service",
       taken: "Commander can't use the DisplayPad.",
       help: {
-        running: "This service also talks to the DisplayPad, so buttons and pictures can fail. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.",
-        taken: "Switching this service off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.",
-        off: "You only need this service for Base Camp. Switching it back on makes it start with Windows again. Windows asks for permission. Select the ? to read more."
+        running: "This service also talks to the DisplayPad, so its buttons and pictures may not work. Turning it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.",
+        taken: "Turning this service off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.",
+        off: "You only need this service for Base Camp. Turning it back on makes it start with Windows again. Windows asks for permission. Select the ? to read more."
       },
       stuck: "Mountain's Base Camp service isn't responding. Restart the PC, or end BaseCamp.Service.exe in Task Manager."
     },
@@ -66,8 +66,8 @@
       phrase: "Logitech's LampArray service",
       taken: "",
       help: {
-        running: "This service came with G HUB and can leave the G703's lighting off. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it to control Logitech devices from Windows Dynamic Lighting. Select the ? to read more.",
-        off: "You only need this service to control Logitech devices from Windows Dynamic Lighting. Switching it back on makes it start with Windows again. Windows asks for permission. Select the ? to read more."
+        running: "This service comes with G HUB and can keep the G703's lighting off. Turning it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it to control Logitech devices from Windows Dynamic Lighting. Select the ? to read more.",
+        off: "You only need this service to control Logitech devices from Windows Dynamic Lighting. Turning it back on makes it start with Windows again. Windows asks for permission. Select the ? to read more."
       },
       stuck: ""
     },
@@ -76,12 +76,12 @@
       phrase: "Gigabyte's RGB Fusion",
       taken: "",
       running: "{phrase} ({service}) is running in the background.",
-      switchOff: "Switch RGB Fusion off",
+      switchOff: "Turn RGB Fusion off",
       about: "About RGB Fusion",
       refusedOff: "You didn't allow the change at the Windows prompt, so RGB Fusion is still running.",
       starts: "Gigabyte's RGB Fusion has stopped, but it still starts with Windows.",
       help: {
-        running: "RGB Fusion only controls lighting and keeps running after you close it. Switching it off stops it and keeps it from starting with Windows. Opening it again undoes that. Windows asks for permission. You only need it for lighting Commander doesn't control, such as memory. Select the ? to read more."
+        running: "RGB Fusion only controls lighting and keeps running after you close it. Turning it off stops it and keeps it from starting with Windows. Opening it again undoes that. Windows asks for permission. You only need it for lighting Commander doesn't control, such as memory. Select the ? to read more."
       },
       stuck: "Gigabyte's RGB Fusion isn't responding. Restart the PC to stop it."
     }

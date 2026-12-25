@@ -130,15 +130,15 @@ func TestTheStreamDeck(t *testing.T) {
 	wants(t, "screen", b.out.String(),
 		"1. Elgato Stream Deck XL (0fd9:006c): "+textDeckDoes,
 		"Up to 6 steps, about 2 minutes.", textDeckIntro,
-		"Step 1 of 6: the test waits for a key press and sends nothing. Press Enter to go on, or type stop and press Enter.\n",
+		"Step 1 of 6: the test waits for a key press and sends nothing. Press Enter to continue, or type stop and press Enter.\n",
 		"Press the top-left key of the Stream Deck.\n", "Seen: key 1.\n",
-		"Step 2 of 6: the brightness goes to 30%. Press Enter to go on, or type stop and press Enter.\n",
+		"Step 2 of 6: the brightness goes to 30%. Press Enter to continue, or type stop and press Enter.\n",
 		"Did the keys get darker?\nType y for yes, n for no, or o for something else, and press Enter.\n",
 		"Step 3 of 6: the brightness goes to 100%.", "Are the keys bright again?\n",
-		"Step 4 of 6: a red picture with 1 goes to the top-left key.",
+		"Step 4 of 6: the top-left key shows a red picture with the number 1.",
 		"Which key shows the picture? Type its row and column, counted from the top left (for example 1 1), or type none, and press Enter.\n",
 		"Is the picture upright?\nType y for yes, n for no, or o for something else, and press Enter.\n",
-		"Step 5 of 6: a green picture with 32 goes to the bottom-right key.",
+		"Step 5 of 6: the bottom-right key shows a green picture with the number 32.",
 		"Step 6 of 6: the Stream Deck shows its logo again.", "Is the logo back?\n", textDeckBack)
 	if strings.Contains(b.out.String(), textDeckLogo) {
 		t.Error("the logo was brought back twice")
@@ -153,8 +153,8 @@ func TestTheStreamDeck(t *testing.T) {
 		"Summary\nElgato Stream Deck XL (0fd9:006c):\n"+
 			"  the test waits for a key press and sends nothing: key 1\n"+
 			"  the brightness goes to 30%: y\n  the brightness goes to 100%: y\n"+
-			"  a red picture with 1 goes to the top-left key: row 1, column 1; upright: y\n"+
-			"  a green picture with 32 goes to the bottom-right key: row 4, column 8; upright: y\n"+
+			"  the top-left key shows a red picture with the number 1: row 1, column 1; upright: y\n"+
+			"  the bottom-right key shows a green picture with the number 32: row 4, column 8; upright: y\n"+
 			"  the Stream Deck shows its logo again: y\n")
 	if strings.Contains(b.report.String(), "ff d8") {
 		t.Error("the report has the bytes of a picture")
@@ -192,8 +192,8 @@ func TestAnswersAboutTheStreamDeck(t *testing.T) {
 	wants(t, "report", b.report.String(),
 		" No key press was seen in 20 seconds.\n", "sends nothing: no key press seen\n",
 		"  the brightness goes to 30%: something else: only the top row\n  the brightness goes to 100%: n\n",
-		"  a red picture with 1 goes to the top-left key: none\n",
-		"  a green picture with 32 goes to the bottom-right key: row 1, column 8; upright: something else: it is mirrored\n",
+		"  the top-left key shows a red picture with the number 1: none\n",
+		"  the bottom-right key shows a green picture with the number 32: row 1, column 8; upright: something else: it is mirrored\n",
 		"  the Stream Deck shows its logo again: n\n")
 }
 
@@ -237,7 +237,7 @@ func TestTheStreamDeckSoftwareBlocks(t *testing.T) {
 	if b.run(); b.opened != 0 {
 		t.Error("opened next to another lighting program")
 	}
-	wants(t, "screen", b.out.String(), "Back to the Elgato Stream Deck XL, which isn't done yet.\n")
+	wants(t, "screen", b.out.String(), "Back to the Elgato Stream Deck XL. Its test isn't finished yet.\n")
 	b = deckBench(t)
 	b.press("1", "").press(deckHappy[:3]...)
 	b.then(key2{after: 3 * time.Second, do: func() { b.running = []string{"StreamDeck.exe"} }})
@@ -249,7 +249,7 @@ func TestTheStreamDeckSoftwareBlocks(t *testing.T) {
 	if a, c := deckSent(t, b.fakes[0]), deckSent(t, b.fakes[1]); a != "dim" || c != "full one thirty-two logo" {
 		t.Errorf("sent %q, then %q", a, c)
 	}
-	wants(t, "screen", b.out.String(), "Running now: Stream Deck software. Close it, also in the system tray, and press Enter.\n")
+	wants(t, "screen", b.out.String(), "Still running: Stream Deck software. Close it, and also quit it from the system tray. Then press Enter.\n")
 }
 
 func TestAStreamDeckThatIsNotAsDocumented(t *testing.T) {
@@ -306,8 +306,8 @@ func TestAPictureTheStreamDeckDoesNotTake(t *testing.T) {
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}
-	wants(t, "screen", b.out.String(), "The Elgato Stream Deck XL didn't accept that command. The test connects to it again", "The Elgato Stream Deck XL didn't accept that command, so the test skips this part.")
-	wants(t, "report", b.report.String(), "  a red picture with 1 goes to the top-left key: "+textCommandNotTaken+"\n", "  the Stream Deck shows its logo again: y\n")
+	wants(t, "screen", b.out.String(), "The Elgato Stream Deck XL didn't accept that command. The test will connect to it again", "The Elgato Stream Deck XL didn't accept that command, so the test skips this part.")
+	wants(t, "report", b.report.String(), "  the top-left key shows a red picture with the number 1: "+textCommandNotTaken+"\n", "  the Stream Deck shows its logo again: y\n")
 }
 
 func TestStreamDeckReportsThatAreNeverSent(t *testing.T) {

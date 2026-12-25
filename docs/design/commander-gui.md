@@ -242,8 +242,8 @@ Switching rules (settled in the implementation, approved with this document):
 
 - Page chips 1, 2, 3, and the grid of the selected page drawn as the keyboard
   will show it (three columns, four rows). Clicking a button selects it;
-  clicking an empty place starts a new one there. Dragging a button to another place
-  moves it (to an empty place) or swaps the two.
+  clicking an empty spot starts a new one there. Dragging a button to another spot
+  moves it (to an empty spot) or swaps the two.
 - Since 2026-12-25 the page shows what is set and a popup changes it. Beside or
   under the grid stand the large preview, with Copy to..., Move to..., and
   Delete, and two cards: what the button shows, and what it does. Each has
@@ -252,16 +252,16 @@ Switching rules (settled in the implementation, approved with this document):
   belongs to:
   - What this button shows: a text, a plugin's value (DisplayPad only), or a
     picture (a PNG).
-  - How it looks: an icon, a color from a palette or any color, a size and a
+  - How this button looks: an icon, a color from a palette or any color, a size and a
     font, with the text dragged on the preview; for a picture, which part of it
     shows.
   - What this button does: a list of steps: press keys, wait, start a program,
-    open a website, file or folder, a plugin's action, another game profile, a
+    open a website, file, or folder, a plugin's action, another game profile, a
     status light. **Record keys** records a key combination or a sequence with
     its pauses; **Add step** adds one by hand. Steps can be reordered and
     removed. Keys are shown as key caps, never as codes. Under the steps stands
-    when the button runs: when you press, after you hold (the `confirm`
-    duration), or while you hold (the `hold` mode).
+    When to run: when you press it, after you hold it (the `confirm`
+    duration), or while you hold it (the `hold` mode).
 - Save in the popup saves the button at once. What is moved, copied, or deleted
   on the page waits for the save bar.
 

@@ -236,7 +236,7 @@ func TestSaveGameProfileRefused(t *testing.T) {
 		t.Errorf("empty name: %v", m)
 	}
 	m = call(t, s, "saveGameProfile", `{"id":"","version":"","name":"Other","program":"StarCitizen.exe"}`)
-	if m["ok"] != false || m["error"] != "Star Citizen already switches on StarCitizen.exe." {
+	if m["ok"] != false || m["error"] != "StarCitizen.exe is already linked to Star Citizen." {
 		t.Errorf("same program: %v", m)
 	}
 	m = call(t, s, "saveGameProfile", `{"id":"profiles/sc.toml","version":"stale","name":"Star Citizen","program":"StarCitizen.exe","kb7":1}`)
@@ -280,8 +280,8 @@ func TestSaveGameProfileRenamesDesktop(t *testing.T) {
 	v := versionOf(t, dir, "profiles/desktop.toml")
 	for _, c := range []struct{ args, want string }{
 		{argsOf(t, map[string]any{"id": "desktop", "version": v, "name": " ", "program": "", "kb7": 0}), "Give the game profile a name."},
-		{argsOf(t, map[string]any{"id": "desktop", "version": v, "name": "star citizen", "program": "", "kb7": 0}), "Another game profile is called Star Citizen."},
-		{argsOf(t, map[string]any{"id": "profiles/sc.toml", "version": versionOf(t, dir, "profiles/sc.toml"), "name": "HOME", "program": "StarCitizen.exe", "kb7": 1}), "Another game profile is called Home."},
+		{argsOf(t, map[string]any{"id": "desktop", "version": v, "name": "star citizen", "program": "", "kb7": 0}), "There's already a game profile called Star Citizen."},
+		{argsOf(t, map[string]any{"id": "profiles/sc.toml", "version": versionOf(t, dir, "profiles/sc.toml"), "name": "HOME", "program": "StarCitizen.exe", "kb7": 1}), "There's already a game profile called Home."},
 	} {
 		m := call(t, s, "saveGameProfile", c.args)
 		want := map[string]any{"ok": false, "error": c.want, "field": "name"}
@@ -359,7 +359,7 @@ func TestLoadGameProfileRefused(t *testing.T) {
 		t.Fatalf("save: %v", m)
 	}
 	m := call(t, s, "loadGameProfile", `{"id":"sc"}`)
-	if m["ok"] != false || m["error"] != "Another game profile is called Star Citizen." {
+	if m["ok"] != false || m["error"] != "There's already a game profile called Star Citizen." {
 		t.Errorf("load: %v", m)
 	}
 }

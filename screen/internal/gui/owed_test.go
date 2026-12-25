@@ -15,9 +15,9 @@ func TestOwedSaveTexts(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
 		"function saveFailLead(id) {\n    return \"Could not save to \" + deviceInSentence(id);\n  }",
-		`return saveFailLead(id) + ". " + why + " Your changes are kept in Commander and go to " + deviceInSentence(id) + " when it responds again.";`,
+		`return saveFailLead(id) + ". " + why + " Your changes are saved in Commander. " + deviceAtStart(id) + " will get them when it responds again.";`,
 		`return deviceAtStart(id) + " isn't responding.";`,
-		`return "Not sent to " + deviceInSentence(id) + " yet. It goes there when " + deviceInSentence(id) + " responds again.";`,
+		`return deviceAtStart(id) + " doesn't have your changes yet. It will get them when it responds again.";`,
 		`var TRY_AGAIN = "Try again";`,
 		`var CLOSE = "Close";`,
 		// The advice: Commander's advice to unplug the KB7 when its error is
@@ -49,7 +49,7 @@ func TestOwedSaveTexts(t *testing.T) {
 	for _, lit := range jsStrings(t, "app.js", app) {
 		count[lit]++
 	}
-	for _, text := range []string{"Try again", "Close", " isn't responding.", " yet. It goes there when ", " Your changes are kept in Commander and go to "} {
+	for _, text := range []string{"Try again", "Close", " isn't responding.", " doesn't have your changes yet. It will get them when it responds again.", " Your changes are saved in Commander. "} {
 		if count[text] != 1 {
 			t.Errorf("app.js says %q %d times, want once", text, count[text])
 		}
@@ -150,7 +150,7 @@ func TestNoticeFailureOpensTheSaveFailDialog(t *testing.T) {
 		`var text = work.again ? againText(work.again) : keyboard().unsupported ? unsupportedText(failWhy()) : saveFailText("kb7", failWhy());`,
 		`var advice = fail ? (work.again ? againAdvice(work.again) : saveFailAdvice()) : "";`,
 		"function noticeFail(name, lead, why) {\n    work.again = { name: name, lead: lead, why: why };\n    work.failed = true;",
-		`noticeFail(name, lead, (res && res.error) || "Commander did not say why");`,
+		`noticeFail(name, lead, (res && res.error) || "The reason is unknown");`,
 		"noticeFail(name, lead, err);",
 		"noticeFail(noticeLast.name, noticeLast.lead, error);",
 		`return "Could not restore the Commander settings";`,

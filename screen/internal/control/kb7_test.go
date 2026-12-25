@@ -475,7 +475,7 @@ func TestNoUploadWhileTheKB7IsNotListed(t *testing.T) {
 }
 
 func TestSwitchingOffTheKB7IsRefusedWhileSaving(t *testing.T) {
-	const text = "Could not switch off the KB7. Commander is saving to it. Nothing has been changed."
+	const text = "Could not turn off the KB7. Commander is saving to it. Nothing has been changed."
 	if got := kb7BusyText(kb7ProductName); got != text {
 		t.Fatalf("the refusal is %q", got)
 	}
@@ -532,10 +532,10 @@ func TestTheKB7IsTheFirstModule(t *testing.T) {
 	if !reflect.DeepEqual(mods[0], want) {
 		t.Fatalf("modules[0] %v", mods[0])
 	}
-	if got := switchFailedText(false, kb7ProductName, os.ErrPermission); got != "Could not switch off the KB7. The reason is in the log." {
+	if got := switchFailedText(false, kb7ProductName, os.ErrPermission); got != "Could not turn off the KB7. The reason is in the log." {
 		t.Errorf("off: %q", got)
 	}
-	if got := switchFailedText(true, kb7ProductName, &appdata.SettingsError{Err: os.ErrPermission}); got != "Could not switch on the KB7. Commander can't save its settings." {
+	if got := switchFailedText(true, kb7ProductName, &appdata.SettingsError{Err: os.ErrPermission}); got != "Could not turn on the KB7. Commander can't save its settings." {
 		t.Errorf("on: %q", got)
 	}
 }

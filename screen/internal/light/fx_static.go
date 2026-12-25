@@ -12,8 +12,8 @@ func init() {
 		name, help string
 		keys       bool
 	}{
-		{"static", "Every LED in one color.", false},
-		{"fixed", "The listed keys in one color.", true},
+		{"static", "The whole keyboard in one color.", false},
+		{"fixed", "The keys you select, in one color.", true},
 	} {
 		Register(Spec{
 			Name:      s.name,

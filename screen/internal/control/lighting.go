@@ -339,7 +339,7 @@ func (s *Service) saveDeviceLight(args json.RawMessage) (any, error) {
 			return map[string]any{"ok": false, "errors": []lightErrorJSON{{le.Layer, le.Setting, le.Err.Error()}}}
 		case errors.As(err, &be):
 			return map[string]any{"ok": false, "error": fmt.Sprintf(
-				"The button at page %d position %d does not work with this lighting: %v.", be.Page, be.Position, be.Err)}
+				"The button on page %d, position %d doesn't work with this lighting: %v.", be.Page, be.Position, be.Err)}
 		}
 		return nil
 	}), nil

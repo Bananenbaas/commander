@@ -18,16 +18,16 @@ import (
 )
 
 func TestMoveAndCopyTexts(t *testing.T) {
-	if copyFullText != "Could not copy the button. All places of that game profile are taken." {
+	if copyFullText != "Could not copy the button. That game profile is full." {
 		t.Errorf("copy: %q", copyFullText)
 	}
-	if moveFullText != "Could not move the button. All places of that game profile are taken." {
+	if moveFullText != "Could not move the button. That game profile is full." {
 		t.Errorf("move: %q", moveFullText)
 	}
-	if copyTakenText != "Could not copy the button. That place is taken." {
+	if copyTakenText != "Could not copy the button. That spot already has a button." {
 		t.Errorf("copy to a taken place: %q", copyTakenText)
 	}
-	if moveTakenText != "Could not move the button. That place is taken." {
+	if moveTakenText != "Could not move the button. That spot already has a button." {
 		t.Errorf("move to a taken place: %q", moveTakenText)
 	}
 	if copyNoStepText != "Could not copy the button. Add at least one step first." {
@@ -180,9 +180,9 @@ func TestPlaceOnAFullGameProfile(t *testing.T) {
 		places       [][2]int
 		want         string
 	}{
-		{"copy", "displaypad", "desktop", padPlaces(), "Could not copy the button. All places of that game profile are taken."},
-		{"move", "displaypad", "desktop", padPlaces(), "Could not move the button. All places of that game profile are taken."},
-		{"move", "kb7", 2, kb7Places(), "Could not move the button. All places of that game profile are taken."},
+		{"copy", "displaypad", "desktop", padPlaces(), "Could not copy the button. That game profile is full."},
+		{"move", "displaypad", "desktop", padPlaces(), "Could not move the button. That game profile is full."},
+		{"move", "kb7", 2, kb7Places(), "Could not move the button. That game profile is full."},
 	} {
 		m := call(t, s, "placeButton", js(t, map[string]any{
 			"mode": c.mode, "device": "kb7", "profile": 0, "page": 1, "position": 1,

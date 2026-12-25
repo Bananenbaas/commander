@@ -168,7 +168,7 @@ func TestTheBlackWidow(t *testing.T) {
 	}
 	wants(t, "screen", b.out.String(), "1. Razer BlackWidow V4 (1532:0287): colors", "unplug the keyboard and plug it in again")
 	wants(t, "report", b.report.String(),
-		" Step 1 of 12: the key lighting goes red.\n", " Step 5 of 12: the left light strip goes red.\n", " Step 12 of 12: the right light strip goes off.\n",
+		" Step 1 of 12: the key lighting turns red.\n", " Step 5 of 12: the left light strip turns red.\n", " Step 12 of 12: the right light strip turns off.\n",
 		"Version 1.3\n", "Device mode 03 00\n", "Keyboard layout 01\n", "Polling rate 4000 Hz\n", "Stored brightness of LED 05: 255 of 255\n",
 		"interface 3, usage page 0001 usage 0000, input 0, output 0, feature 91 bytes\n")
 }

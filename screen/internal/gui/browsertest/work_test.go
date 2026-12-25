@@ -8,11 +8,11 @@ import (
 )
 
 const (
-	atWork    = "Working on the KB7 / One moment / Keep the keyboard plugged in. This closes by itself when it is done."
-	sending7  = "Working on the KB7 / Sending pictures to the KB7: 7 of 13 / Keep the keyboard plugged in. This closes by itself when it is done."
-	sending8  = "Working on the KB7 / Sending pictures to the KB7: 8 of 13 / Keep the keyboard plugged in. This closes by itself when it is done."
-	mouseWork = "Working on the G703 / One moment / Keep the mouse switched on. This closes by itself when it is done."
-	notSaved  = "Could not save to the KB7. The KB7 isn't responding. Your changes are kept in Commander and go to the KB7 when it responds again. / Close the menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it back in. / Try again / Close"
+	atWork    = "Working on the KB7 / One moment / Keep the keyboard plugged in. This closes when it's done."
+	sending7  = "Working on the KB7 / Sending pictures to the KB7: 7 of 13 / Keep the keyboard plugged in. This closes when it's done."
+	sending8  = "Working on the KB7 / Sending pictures to the KB7: 8 of 13 / Keep the keyboard plugged in. This closes when it's done."
+	mouseWork = "Working on the G703 / One moment / Keep the mouse turned on. This closes when it's done."
+	notSaved  = "Could not save to the KB7. The KB7 isn't responding. Your changes are saved in Commander. The KB7 will get them when it responds again. / Close the menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it back in. / Try again / Close"
 	silent    = "Commander isn't responding. It was working on the KB7."
 	goesOn    = "Running · Space Trader"
 )
@@ -134,7 +134,7 @@ func TestFailedSaveCloses(t *testing.T) {
 		p.forward(time.Minute)
 		p.dialog("after the same failed save again", "")
 		same(t, "the saves asked", p.asked("saveToKB7"), []string{})
-		same(t, "the notices", p.seen().Notices, []string{"Not sent to the KB7 yet. It goes there when the KB7 responds again. / Try again"})
+		same(t, "the notices", p.seen().Notices, []string{"The KB7 doesn't have your changes yet. It will get them when it responds again. / Try again"})
 	})
 }
 

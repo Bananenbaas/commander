@@ -412,7 +412,7 @@ func TestSaveButtonsRefuses(t *testing.T) {
 			if !errors.As(err, &pe) || pe.Max != 15 || pe.Want != 16 {
 				t.Fatalf("err = %#v, want a PicturesError of 15 and 16", err)
 			}
-			if want := "The KB7 holds 15 different pictures; this would be 16."; err == nil || err.Error() != want {
+			if want := "The KB7 can hold 15 different pictures. This would make 16."; err == nil || err.Error() != want {
 				t.Fatalf("err = %v, want %q", err, want)
 			}
 		}},
@@ -429,7 +429,7 @@ func TestSaveButtonsRefuses(t *testing.T) {
 			}
 		}},
 		{"no layout", handFolder, 4, false, sixteen, func(t *testing.T, err error) {
-			if want := "There is no layout for profile 5."; err == nil || err.Error() != want {
+			if want := "There's no profile 5."; err == nil || err.Error() != want {
 				t.Fatalf("err = %v, want %q", err, want)
 			}
 		}},

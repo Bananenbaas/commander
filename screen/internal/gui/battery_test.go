@@ -17,8 +17,8 @@ func TestBatterySettingTexts(t *testing.T) {
 		"Show it as",
 		"Commander's icon",
 		"Separate icon",
-		"Commander's icon turns into a battery. When something is wrong, the helmet comes back with its warning. Point at it for the exact level.",
-		"Shows a battery icon next to Commander's icon. Windows puts a new icon behind the arrow at first: drag it to the taskbar once. Point at it for the exact level.",
+		"Commander's icon turns into a battery. If something is wrong, Commander's helmet icon comes back with a warning. Point to the icon to see the exact level.",
+		"Shows a battery icon next to Commander's icon. Windows hides new icons behind the arrow at first, so drag it onto the taskbar once. Point to it to see the exact level.",
 	} {
 		if got := literals(t, "app.js", text); got != 1 {
 			t.Errorf("app.js has the text %q %d times, want 1", text, got)

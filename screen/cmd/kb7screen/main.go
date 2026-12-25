@@ -473,7 +473,7 @@ func defaultsDone(stdout io.Writer, dir string) {
 		case defaults.KindFactory, defaults.KindBuiltin:
 			kind = " (factory settings)"
 		case defaults.KindFound:
-			kind = " (the KB7 as Commander found it)"
+			kind = " (the settings Commander found on the KB7)"
 		}
 	}
 	fmt.Fprintf(stdout, "The KB7 is on its default settings%s.\n", kind)

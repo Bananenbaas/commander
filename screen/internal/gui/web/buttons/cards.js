@@ -167,7 +167,7 @@
       return steps.map(function (s, i) {
         var number = steps.length > 1 ? String(i + 1) : "";
         return s.step ? lineOfStep(s.step, number) : line(W.steps.kinds.state.name, [words(s.state)], number);
-      }).concat([line(W.runs.label, [words(when)])]);
+      }).concat([line(W.runs.when, [words(when)])]);
     }
 
     function warned(is) {

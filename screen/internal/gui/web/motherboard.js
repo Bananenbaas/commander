@@ -15,7 +15,7 @@
   var SPEEDS = 5;
 
   function fusionLines(n) {
-    return ["RGB Fusion is running and controls " + n.inSentence(DEVICE) + ".", "Close RGB Fusion to use " + n.inSentence(DEVICE) + " here."];
+    return ["RGB Fusion is controlling " + n.inSentence(DEVICE) + ".", "Close RGB Fusion to use " + n.inSentence(DEVICE) + " in Commander."];
   }
   window.CommanderHeld = window.CommanderHeld || {};
   window.CommanderHeld[DEVICE] = fusionLines;
@@ -384,7 +384,7 @@
         pg.waits = !res.sent;
         pg.note = res.sent ? "Saved to " + names.inSentence(DEVICE) + "." : api.savedLater(DEVICE);
       } else {
-        pg.error = api.plainError("Could not save", str(res.error) || "Commander did not say why");
+        pg.error = api.plainError("Could not save", str(res.error) || "The reason is unknown");
       }
       draw();
       return ok;

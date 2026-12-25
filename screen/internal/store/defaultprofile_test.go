@@ -157,7 +157,7 @@ func TestOldDefaultTakesAProgram(t *testing.T) {
 		t.Errorf("Choose = %d, %+v", p, g)
 	}
 	_, _, err := SaveGame(dir, "desktop", fileVersion(t, dir, "profiles/sc.toml"), GameEdit{Name: "Star Citizen", Program: "x.exe", KB7: kb7(1)})
-	if err == nil || err.Error() != "Star Citizen has no program." {
+	if err == nil || err.Error() != "Star Citizen can't have a linked program." {
 		t.Errorf("program on the default profile: %v", err)
 	}
 	_, _, err = SaveGame(dir, "profiles/sc.toml", fileVersion(t, dir, "profiles/sc.toml"), GameEdit{Name: "Star Citizen"})

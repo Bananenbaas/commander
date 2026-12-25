@@ -9,7 +9,7 @@ Status: approved on 2026-12-02, texts included. Built.
   inside its rim. Absent `title_x` and `title_y` mean the band at the
   bottom on both devices, so buttons saved before keep their pictures pixel
   for pixel. The Buttons page writes `title_x = 0.5`, `title_y = 0.5`
-  into a new DisplayPad button, and Move the text back puts that back on the
+  into a new DisplayPad button, and Reset position puts that back on the
   DisplayPad and removes the two keys on the KB7. A button with an icon has its
   title in the band on both devices.
 - Sizes: Small draws the title at 17 px, Medium at 23 px (as before) and
@@ -38,7 +38,7 @@ missed on the KB7 too, as were fonts of the user's own.
   on the preview to any place. The preview shows the button as it will look,
   for the DisplayPad with the rim margin (13 px) that is not visible.
 - Title size: Small, Medium, Large.
-- Move the text back puts it back where a new button has it.
+- Reset position puts the text back where a new button has it.
 - A font per button: Commander's own fonts, or a font file the user
   chooses (`.ttf`, `.otf`), copied into the configuration folder
   (`fonts/`), as own pictures are.
@@ -71,7 +71,7 @@ configuration folder; absent means the default font).
 | On the preview | Drag the text to move it. |
 | Heading | Title size |
 | Choices | Small, Medium, Large |
-| Button | Move the text back |
+| Button | Reset position |
 | Heading | Font |
 | Last line of the list | More fonts... |
 | A font file that cannot be used | Could not use this font file. |

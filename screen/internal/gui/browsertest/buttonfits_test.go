@@ -18,7 +18,7 @@ func init() {
 
 const (
 	textTooLong  = "This text doesn't fit on the button. Shorten it."
-	valueTooLong = "This text doesn't fit on the button. Shorten the name or the text after the value."
+	valueTooLong = "This text doesn't fit on the button. Shorten the text before or after the value."
 	longText     = "Toggle landing gear lights"
 )
 

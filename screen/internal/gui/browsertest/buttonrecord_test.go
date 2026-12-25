@@ -24,7 +24,7 @@ const (
 	recordStop   = `[data-key="pop:record:stop"]`
 	pressTheKeys = "Press the keys for this step together, or add them from the list."
 	recordingNow = "Recording. A pause between keys becomes a Wait step. It stops when you select Stop or don't press a key for 10 seconds."
-	windowsKeeps = "Windows keeps some keys for itself, such as the Windows key combinations and Print Screen; add those with Add step."
+	windowsKeeps = "Some keys can't be recorded because Windows uses them, such as Print Screen and shortcuts with the Windows key. Add those with Add step."
 )
 
 var modifiers = map[string]struct {
@@ -287,7 +287,7 @@ func TestEndOfRecordKeys(t *testing.T) {
 		end(p)
 		same(t, "the box at the end", p.visible(recordBox), false)
 		p.focus("at the end", "pop:add")
-		same(t, "the steps", p.stepRows(), []string{"1 Press keys A |  | up off, down, remove | chosen", "2 Press keys B |  | ", "3 Switch a status light | Status light | "})
+		same(t, "the steps", p.stepRows(), []string{"1 Press keys A |  | up off, down, remove | chosen", "2 Press keys B |  | ", "3 Turn a status light on or off | Status light | "})
 		p.press("Tab", 0)
 		p.focus("Tab goes on", "pop:when:press")
 	})

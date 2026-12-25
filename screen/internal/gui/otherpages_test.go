@@ -14,7 +14,7 @@ func TestMixerCards(t *testing.T) {
 	js := page(t, "mixer.js")
 	for _, want := range []string{
 		`var lead = el("p", "mixer-lead", "");`,
-		`setText(lead, names.possessiveAtStart("kb7") + " mixer page follows Windows by itself while Commander runs. This applies to all game profiles.");`,
+		`setText(lead, names.possessiveAtStart("kb7") + " mixer page stays in sync with Windows while Commander is running. This applies to all game profiles.");`,
 		"add(node, lead, problem, body);",
 		`var sysSec = el("div", "msec");`,
 		`var progSec = el("div", "msec");`,

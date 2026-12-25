@@ -136,7 +136,7 @@ func TestOneLevelDeeper(t *testing.T) {
 	same(t, "the parts one level deeper", p.log(), "icons made, icons drawn")
 	p.focus("one level deeper", "pop:test:icons")
 	same(t, "the step's own part shows", p.visible(keyed("pop:test:look")), false)
-	same(t, "the steps", p.steps()[1], "2 How it looks now")
+	same(t, "the steps", p.steps()[1], "2 How this button looks now")
 	same(t, "the foot", p.foot(), "Cancel, Back, Next blue off")
 	p.press("Escape", 0)
 	p.popupOpen("after Escape", true)
@@ -145,7 +145,7 @@ func TestOneLevelDeeper(t *testing.T) {
 	same(t, "the foot after Escape", p.foot(), "Cancel, Back, Next blue")
 	p.js(down, nil)
 	clicking(popupBack)(p)
-	same(t, "the step after Back", p.steps()[1], "2 How it looks now")
+	same(t, "the step after Back", p.steps()[1], "2 How this button looks now")
 	p.focus("after Back", "pop:test:look")
 	p.js(down, nil)
 	p.log()
@@ -411,9 +411,9 @@ func TestNamesOfTheSteps(t *testing.T) {
 	}
 	p := open(t, screen{})
 	clicking(at(8))(p)
-	same(t, "the names of the steps", names(p), []string{"1 What this button shows", "2 How it looks", "3 What this button does"})
+	same(t, "the names of the steps", names(p), []string{"1 What this button shows", "2 How this button looks", "3 What this button does"})
 	clicking(popupCancel, at(0), changeShows)(p)
-	same(t, "the names without a number", names(p), []string{"What this button shows", "How it looks"})
+	same(t, "the names without a number", names(p), []string{"What this button shows", "How this button looks"})
 }
 
 func TestExplanationOfAField(t *testing.T) {

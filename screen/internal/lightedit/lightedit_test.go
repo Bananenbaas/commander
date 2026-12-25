@@ -158,14 +158,14 @@ color = "#FF0000"
 [[light.layer]]
 effect = "wave"
 colors = ["#FF0000", "#0000FF"]
-`, "This lighting has two base effects, so it opens in Advanced."},
+`, "This lighting has two base effects, so it opens in the advanced view."},
 		"ripple below base": {`
 [[light.layer]]
 effect = "ripple"
 [[light.layer]]
 effect = "static"
 color = "#FF0000"
-`, "The ripple sits below the base effect, so it opens in Advanced."},
+`, "The ripple sits below the base effect, so this lighting opens in the advanced view."},
 		"state below highlight": {`
 [[light.layer]]
 effect = "state"
@@ -176,26 +176,26 @@ color = "#FF0000"
 effect = "fixed"
 keys = ["W"]
 color = "#FF0000"
-`, "A status light sits below the highlighted keys, so it opens in Advanced."},
+`, "A status light sits below the highlighted keys, so this lighting opens in the advanced view."},
 		"two ripples": {`
 [[light.layer]]
 effect = "ripple"
 [[light.layer]]
 effect = "ripple"
-`, "This lighting has two ripples, so it opens in Advanced."},
+`, "This lighting has two ripples, so it opens in the advanced view."},
 		"length": {`
 [[light.layer]]
 effect = "wave"
 colors = ["#FF0000", "#0000FF"]
 length = 20
-`, "The wave's length is changed, which the simple view has no control for."},
+`, "The wave's length was changed. The simple view can't show that, so this lighting opens in the advanced view."},
 		"fps": {`
 [light]
 fps = 20
 [[light.layer]]
 effect = "static"
 color = "#FF0000"
-`, "The frame rate is changed, which the simple view has no control for."},
+`, "The frame rate was changed. The simple view can't show that, so this lighting opens in the advanced view."},
 		"layer off": {`
 [[light.layer]]
 effect = "static"
@@ -203,7 +203,7 @@ color = "#FF0000"
 [[light.layer]]
 effect = "ripple"
 enabled = false
-`, "One of the layers is switched off, so it opens in Advanced."},
+`, "One of the layers is turned off, so this lighting opens in the advanced view."},
 		"blink": {`
 [[light.layer]]
 effect = "state"
@@ -211,7 +211,7 @@ name = "caps"
 keys = ["CapsLock"]
 color = "#FF0000"
 blink = 2
-`, "The status light's blinking is changed, which the simple view has no control for."},
+`, "The status light's blinking was changed. The simple view can't show that, so this lighting opens in the advanced view."},
 		"hold": {`
 [[light.layer]]
 effect = "state"
@@ -220,7 +220,7 @@ toggle = "CapsLock"
 hold = "500ms"
 keys = ["CapsLock"]
 color = "#FF0000"
-`, "The status light's hold time is set, which the simple view has no control for."},
+`, "The status light's hold time was set. The simple view can't show that, so this lighting opens in the advanced view."},
 		"start on": {`
 [[light.layer]]
 effect = "state"
@@ -228,33 +228,33 @@ name = "caps"
 keys = ["CapsLock"]
 color = "#FF0000"
 start = "on"
-`, "The status light's starting state is changed, which the simple view has no control for."},
+`, "The status light's starting state was changed. The simple view can't show that, so this lighting opens in the advanced view."},
 		"ripple wave mode": {`
 [[light.layer]]
 effect = "ripple"
 colors = ["#FF0000", "#0000FF"]
 mode = "wave"
-`, "The ripple's color mode is changed, which the simple view has no control for."},
+`, "The ripple's color mode was changed. The simple view can't show that, so this lighting opens in the advanced view."},
 		"low": {`
 [[light.layer]]
 effect = "breathing"
 low = 0.3
-`, "The breathing's lowest brightness is changed, which the simple view has no control for."},
+`, "The breathing's lowest brightness was changed. The simple view can't show that, so this lighting opens in the advanced view."},
 		"base on some keys": {`
 [[light.layer]]
 effect = "static"
 keys = ["W"]
 color = "#FF0000"
-`, "The one color covers only some keys, which the simple view has no control for."},
+`, "The one color only covers some keys. The simple view can't show that, so this lighting opens in the advanced view."},
 		"unknown effect": {`
 [[light.layer]]
 effect = "sparkle"
-`, "This lighting uses the sparkle effect, which the simple view has no control for."},
+`, "The simple view can't show the sparkle effect, so this lighting opens in the advanced view."},
 		"slow breathing": {`
 [[light.layer]]
 effect = "breathing"
 period = "30s"
-`, "The breathing's speed is outside what the simple view's slider covers, so it opens in Advanced."},
+`, "The simple view can't show a breathing effect this fast or slow, so this lighting opens in the advanced view."},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := decode(t, tc.toml)
@@ -272,7 +272,7 @@ period = "30s"
 func TestReasonsAreSentences(t *testing.T) {
 	f := decode(t, "[[light.layer]]\neffect = \"wave\"\ncolors = \"#FF0000\"\n")
 	_, ok, reason := FromFile(f.Light)
-	if ok || reason != "The wave's colors are not valid, so it opens in Advanced." || strings.ContainsRune(reason, 0x2014) {
+	if ok || reason != "The wave's colors aren't valid, so this lighting opens in the advanced view." || strings.ContainsRune(reason, 0x2014) {
 		t.Fatalf("got ok %v, reason %q", ok, reason)
 	}
 }
@@ -290,7 +290,7 @@ func TestToFileOff(t *testing.T) {
 
 func TestFromFileNoLayers(t *testing.T) {
 	_, ok, reason := FromFile(&layout.FileLight{})
-	if ok || reason != "This lighting has no layers, so it opens in Advanced." {
+	if ok || reason != "This lighting has no layers, so it opens in the advanced view." {
 		t.Fatalf("got ok %v, reason %q", ok, reason)
 	}
 	_, ok, _ = FromFile(&layout.FileLight{FPS: 30, Layers: []map[string]any{}})

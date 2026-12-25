@@ -22,7 +22,7 @@ func lockButton(name string) string { return keyed("displaypad:" + name) }
 
 func onTheScreenTab(t *testing.T, picture string) *page {
 	t.Helper()
-	p := open(t, screen{setup: object{
+	p := open(t, screen{width: 1150, height: 950, setup: object{
 		"state":             object{"displaypad": object{"lockPicture": picture}},
 		"renderLockPicture": object{"picture": object{"w": 800, "h": 800, "spaceW": 800, "spaceH": 240, "fill": 10.0 / 3, "max": 8}},
 	}})

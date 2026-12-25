@@ -16,7 +16,7 @@ func init() {
 }
 
 func TestLineUntilTheDisplayPadIsConnected(t *testing.T) {
-	const later = "Saved. It goes to the DisplayPad when it is connected."
+	const later = "Saved. The DisplayPad will get your changes when you connect it."
 	p := open(t, screen{state: "nothing connected"})
 	p.visitTab("displaypad", "displaypad:buttons")
 	p.deleteAt(1)

@@ -15,8 +15,8 @@ import (
 // names the device as a sentence does: "the G703", "My board".
 var devicesTexts = []string{
 	`el("h2", "", "Devices")`,
-	`"Commander only looks for the devices switched on here. A device switched off is not used and does not appear anywhere else in the window."`,
-	`"Switched off. Commander does not look for " + deviceInSentence(id) + "."`,
+	`"Commander only looks for the devices you turn on here. If you turn a device off here, you won't see it anywhere else in this window."`,
+	`"Turned off. Commander doesn't look for " + deviceInSentence(id) + "."`,
 	`m.on ? "On" : "Off"`,
 	`m.on ? str(m.lead) : switchedOffLine(m.id)`,
 	`var name = deviceName(m.id);`,
@@ -27,7 +27,7 @@ var devicesTexts = []string{
 
 func TestDevicesSectionTexts(t *testing.T) {
 	app := page(t, "app.js")
-	for _, want := range append(append([]string{}, devicesTexts...), `return "Switch off " + deviceInSentence("kb7") + "?";`) {
+	for _, want := range append(append([]string{}, devicesTexts...), `return "Turn off " + deviceInSentence("kb7") + " in Commander?";`) {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
 		}
@@ -36,13 +36,13 @@ func TestDevicesSectionTexts(t *testing.T) {
 	// of an error under a switch, as in General.
 	allowed := map[string]bool{
 		"Devices": true, "On": true, "Off": true, "Could not save": true,
-		"Commander only looks for the devices switched on here. A device switched off is not used and does not appear anywhere else in the window.": true,
-		"Switched off. Commander does not look for ": true,
+		"Commander only looks for the devices you turn on here. If you turn a device off here, you won't see it anywhere else in this window.": true,
+		"Turned off. Commander doesn't look for ": true,
 		// The question before the KB7 is switched off, approved on
 		// 2026-12-02 with its two buttons.
-		"Switch off ": true, "?": true,
-		"Commander stops using it, and it shows its stored lighting.": true,
-		"Switch off": true, "Cancel": true,
+		"Turn off ": true, " in Commander?": true,
+		"Commander stops using it, and ": true, " goes back to the lighting stored on it.": true,
+		"Turn off": true, "Cancel": true,
 	}
 	a, b := strings.Index(app, "var DEVICES_NOTE"), strings.Index(app, "function setUpdate(result) {")
 	if a < 0 || b < a {

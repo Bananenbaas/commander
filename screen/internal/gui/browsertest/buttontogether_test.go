@@ -201,7 +201,7 @@ func TestChangeWhileAButtonIsPlaced(t *testing.T) {
 		p.release("placeButton", 1)
 		p.forward(time.Second)
 		p.popupOpen("once the page shows the other profile", false)
-		same(t, "the chosen button", p.chosen(), "Row 3, place 2: Lights")
+		same(t, "the chosen button", p.chosen(), "Row 3, column 2: Lights")
 	})
 	t.Run("onto another device", func(t *testing.T) {
 		p := open(t, screen{before: keepStores})
@@ -277,7 +277,7 @@ func TestPopupDuringASaveOfTheBar(t *testing.T) {
 
 func TestProblemOfAnotherButton(t *testing.T) {
 	alongside(t)
-	const noKeys = "Pick the keys for this step."
+	const noKeys = "Add the keys for this step."
 	for _, size := range []struct{ width, height int }{{1150, 950}, {900, 600}} {
 		t.Run(fmt.Sprint(size.width), func(t *testing.T) {
 			p := open(t, screen{width: size.width, height: size.height})
@@ -288,7 +288,7 @@ func TestProblemOfAnotherButton(t *testing.T) {
 			same(t, "the page behind the popup", p.label(".bplaces"), "Buttons on page 1")
 			clicking(popupCancel)(p)
 			same(t, "the page after Cancel", p.label(".bplaces"), "Buttons on page 2")
-			same(t, "the chosen button", p.chosen(), "Row 1, place 2: Record. "+noKeys)
+			same(t, "the chosen button", p.chosen(), "Row 1, column 2: Record. "+noKeys)
 			same(t, "the mark in the grid", p.flagged(), "place:1")
 			same(t, "the errors", p.seen().Errors, []string{noKeys})
 			p.focus("after Cancel", "place:1")
@@ -296,7 +296,7 @@ func TestProblemOfAnotherButton(t *testing.T) {
 				t.Errorf("the problem ends at %.0f, in a window of %d", line.Bottom, size.height)
 			}
 			clicking(at(0), changeShows, popupCancel)(p)
-			same(t, "the chosen button after Cancel without a save", p.chosen(), "Row 1, place 1: Notes")
+			same(t, "the chosen button after Cancel without a save", p.chosen(), "Row 1, column 1: Notes")
 			p.focus("after Cancel without a save", "change:shows")
 		})
 	}

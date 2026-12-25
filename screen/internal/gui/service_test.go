@@ -18,14 +18,14 @@ import (
 // call answers from the table of internal/winsvc.
 var serviceShared = []string{
 	"{phrase} ({service}) is running.",
-	"{phrase} ({service}) is switched off.",
-	"Switch the service off",
-	"Switch the service back on",
+	"{phrase} ({service}) is turned off.",
+	"Turn the service off",
+	"Turn the service back on",
 	"About this service",
 	"You didn't allow the change at the Windows prompt, so the service is still running.",
 	"You didn't allow the change at the Windows prompt, so the service is still off.",
-	"{phrase} wasn't switched off and is still running.",
-	"{phrase} wasn't switched on and is still off.",
+	"{phrase} wasn't turned off and is still running.",
+	"{phrase} wasn't turned on and is still off.",
 }
 
 // serviceDevice is a device's entry in the table of service.js: its texts
@@ -43,28 +43,28 @@ var serviceDevices = map[string]serviceDevice{
 		taken:   "Commander can't use the DisplayPad.",
 		stuck:   "Mountain's Base Camp service isn't responding. Restart the PC, or end BaseCamp.Service.exe in Task Manager.",
 		help: map[string]string{
-			"running": "This service also talks to the DisplayPad, so buttons and pictures can fail. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.",
-			"taken":   "Switching this service off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.",
-			"off":     "You only need this service for Base Camp. Switching it back on makes it start with Windows again. Windows asks for permission. Select the ? to read more.",
+			"running": "This service also talks to the DisplayPad, so its buttons and pictures may not work. Turning it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.",
+			"taken":   "Turning this service off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.",
+			"off":     "You only need this service for Base Camp. Turning it back on makes it start with Windows again. Windows asks for permission. Select the ? to read more.",
 		},
 	},
 	"g703": {
 		product: "G703",
 		phrase:  "Logitech's LampArray service",
 		help: map[string]string{
-			"running": "This service came with G HUB and can leave the G703's lighting off. Switching it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it to control Logitech devices from Windows Dynamic Lighting. Select the ? to read more.",
-			"off":     "You only need this service to control Logitech devices from Windows Dynamic Lighting. Switching it back on makes it start with Windows again. Windows asks for permission. Select the ? to read more.",
+			"running": "This service comes with G HUB and can keep the G703's lighting off. Turning it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it to control Logitech devices from Windows Dynamic Lighting. Select the ? to read more.",
+			"off":     "You only need this service to control Logitech devices from Windows Dynamic Lighting. Turning it back on makes it start with Windows again. Windows asks for permission. Select the ? to read more.",
 		},
 	},
 	"motherboard": {
 		phrase: "Gigabyte's RGB Fusion",
 		stuck:  "Gigabyte's RGB Fusion isn't responding. Restart the PC to stop it.",
 		help: map[string]string{
-			"running": "RGB Fusion only controls lighting and keeps running after you close it. Switching it off stops it and keeps it from starting with Windows. Opening it again undoes that. Windows asks for permission. You only need it for lighting Commander doesn't control, such as memory. Select the ? to read more.",
+			"running": "RGB Fusion only controls lighting and keeps running after you close it. Turning it off stops it and keeps it from starting with Windows. Opening it again undoes that. Windows asks for permission. You only need it for lighting Commander doesn't control, such as memory. Select the ? to read more.",
 		},
 		words: map[string]string{
 			"running":    "{phrase} ({service}) is running in the background.",
-			"switchOff":  "Switch RGB Fusion off",
+			"switchOff":  "Turn RGB Fusion off",
 			"about":      "About RGB Fusion",
 			"refusedOff": "You didn't allow the change at the Windows prompt, so RGB Fusion is still running.",
 			"starts":     "Gigabyte's RGB Fusion has stopped, but it still starts with Windows.",
@@ -77,19 +77,19 @@ var serviceDevices = map[string]serviceDevice{
 var serviceSentences = map[string][]string{
 	"displaypad": {
 		"Mountain's Base Camp service (BaseCampService) is running.",
-		"Mountain's Base Camp service (BaseCampService) is switched off.",
-		"Mountain's Base Camp service wasn't switched off and is still running.",
-		"Mountain's Base Camp service wasn't switched on and is still off.",
+		"Mountain's Base Camp service (BaseCampService) is turned off.",
+		"Mountain's Base Camp service wasn't turned off and is still running.",
+		"Mountain's Base Camp service wasn't turned on and is still off.",
 	},
 	"g703": {
 		"Logitech's LampArray service (Logitech LampArray Service) is running.",
-		"Logitech's LampArray service (Logitech LampArray Service) is switched off.",
-		"Logitech's LampArray service wasn't switched off and is still running.",
-		"Logitech's LampArray service wasn't switched on and is still off.",
+		"Logitech's LampArray service (Logitech LampArray Service) is turned off.",
+		"Logitech's LampArray service wasn't turned off and is still running.",
+		"Logitech's LampArray service wasn't turned on and is still off.",
 	},
 	"motherboard": {
 		"Gigabyte's RGB Fusion (RGBFusion.exe) is running in the background.",
-		"Gigabyte's RGB Fusion wasn't switched off and is still running.",
+		"Gigabyte's RGB Fusion wasn't turned off and is still running.",
 	},
 }
 

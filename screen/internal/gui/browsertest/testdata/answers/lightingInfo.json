@@ -2,7 +2,7 @@
   "effects": [
     {
       "name": "breathing",
-      "help": "All LEDs fade between a dim level and full brightness; the color changes at each minimum.",
+      "help": "The whole keyboard fades in and out. The color changes when it's at its dimmest.",
       "needsKeys": false,
       "settings": [
         {
@@ -41,7 +41,7 @@
     },
     {
       "name": "fixed",
-      "help": "The listed keys in one color.",
+      "help": "The keys you select, in one color.",
       "needsKeys": true,
       "settings": [
         {
@@ -148,7 +148,7 @@
     },
     {
       "name": "state",
-      "help": "Lights its keys while its status light is on.",
+      "help": "While the status light is on, the keys you select light up.",
       "needsKeys": true,
       "settings": [
         {
@@ -218,7 +218,7 @@
     },
     {
       "name": "static",
-      "help": "Every LED in one color.",
+      "help": "The whole keyboard in one color.",
       "needsKeys": false,
       "settings": [
         {

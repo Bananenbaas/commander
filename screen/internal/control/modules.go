@@ -117,7 +117,7 @@ func switchFailedText(on bool, n module.DeviceName, err error) string {
 	if on {
 		verb = "on"
 	}
-	return "Could not switch " + verb + " " + n.InSentence() + ". " + settingsReason(err)
+	return "Could not turn " + verb + " " + n.InSentence() + ". " + settingsReason(err)
 }
 
 func (s *Service) setDevice(args json.RawMessage) (any, error) {

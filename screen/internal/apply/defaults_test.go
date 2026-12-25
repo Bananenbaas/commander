@@ -798,7 +798,7 @@ func TestWriteDefaultsNamesFailure(t *testing.T) {
 	}
 }
 
-const builtinNote = "Commander did not see the KB7 before it changed it. The default settings are the factory settings."
+const builtinNote = "Commander has no copy of the KB7's settings from before its first change, so the factory settings are the default settings."
 
 func hasNote(rep Report, part string) bool {
 	return slices.ContainsFunc(rep.Notes, func(n string) bool { return strings.Contains(n, part) })
@@ -899,7 +899,7 @@ func TestRestoreDefaultsOnAnUntouchedKeyboard(t *testing.T) {
 	if info.Kind != defaults.KindFound || info.Version != "1.2.3" {
 		t.Errorf("info = %+v", info)
 	}
-	if !hasNote(rep, "Commander never changed the KB7, so its current settings are saved as its default settings.") || len(rep.Written) != 0 {
+	if !hasNote(rep, "Commander hasn't changed the KB7 yet, so it saved the current settings as the default settings.") || len(rep.Written) != 0 {
 		t.Errorf("notes %q, Written %v", rep.Notes, rep.Written)
 	}
 	if rep.On != NoProfile {

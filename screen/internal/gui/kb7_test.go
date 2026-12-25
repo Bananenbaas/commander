@@ -12,11 +12,11 @@ import (
 // 2026-12-02 and 2026-12-05). The switch's label, the line under it and the
 // refusals come with the state and the setDevice answer.
 var kb7ModuleTexts = []string{
-	"Commander stops using it, and it shows its stored lighting.",
-	"No devices switched on. Switch one on in Settings.",
-	"No devices connected yet. A device shows here once it is connected.",
-	"When you change the profile on that device itself, Commander switches to the game profile that uses it, and the other devices follow.",
-	"None of the devices that are switched on has profiles of its own.",
+	"Commander stops using it, and ",
+	"No devices are turned on in Commander. Turn one on in Settings.",
+	"No devices connected yet. Devices show up here when you connect them.",
+	"When you change the profile on the device you choose here, Commander switches your other devices to the same game profile.",
+	"None of the devices turned on in Commander has its own profiles.",
 }
 
 // TestKB7ModuleTexts: each of the texts is in app.js once, and the
@@ -149,15 +149,15 @@ func TestKB7SwitchOffIsAsked(t *testing.T) {
 // TestKB7SwitchOffDialog: the question before the KB7 is switched off is
 // the ask dialog over the window, not a block under the switch: its first
 // sentence is the title, the one after it the body. The KB7 stays on until
-// Switch off, and the focus goes back to the switch when the dialog
+// Turn off, and the focus goes back to the switch when the dialog
 // closes, also when a redraw replaced the switch meanwhile.
 func TestKB7SwitchOffDialog(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
-		`return "Switch off " + deviceInSentence("kb7") + "?";`,
-		`var KB7_OFF_QUESTION_MORE = "Commander stops using it, and it shows its stored lighting.";`,
+		`return "Turn off " + deviceInSentence("kb7") + " in Commander?";`,
+		`return "Commander stops using it, and " + deviceInSentence(id) + " goes back to the lighting stored on it.";`,
 		"deviceAskDlg = window.CommanderGames.askDialog(el);",
-		"deviceAskDlg.open(kb7OffQuestion(), \"Switch off\", back, function () {\n      setDevice(m, false);\n    }, KB7_OFF_QUESTION_MORE);",
+		"deviceAskDlg.open(kb7OffQuestion(), \"Turn off\", back, function () {\n      setDevice(m, false);\n    }, offQuestionMore(m.id));",
 		`deviceAskKey = str(back.getAttribute("data-key"));`,
 		"deviceAskDlg.node.addEventListener(\"close\", function () {\n        var key = deviceAskKey;\n        deviceAskKey = \"\";",
 		"var now = key ? document.querySelector('[data-key=\"' + key.replace(/[\"\\\\]/g, \"\") + '\"]') : null;\n        if (now && document.activeElement !== now) {\n          now.focus();\n        }",

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -125,8 +124,8 @@ func TestUploadLeftOpenIsAFlag(t *testing.T) {
 	s := startInUse(t, f, h, nil)
 	failSave(t, s, f, h, fmt.Errorf("apply: %w (frame 7 of 1065: timeout)", keyboard.ErrUploadLeftOpen))
 	st := f.last()
-	if !st.ErrUnplug || !strings.HasPrefix(st.Err, "Could not save to the KB7. Apply: ") {
-		t.Fatalf("state %+v, want ErrUnplug with the error as sentences", st)
+	if !st.ErrUnplug || st.Err != "Could not save to the KB7. Commander was interrupted while sending a picture." {
+		t.Fatalf("state %+v, want ErrUnplug with a sentence for the error", st)
 	}
 	failSave(t, s, f, h, errors.New("apply: profile 2: no free picture slot"))
 	if st := f.last(); st.ErrUnplug {
@@ -156,6 +155,7 @@ func TestOtherFailureSaysWhy(t *testing.T) {
 
 func TestDeviceReason(t *testing.T) {
 	keys := module.DeviceName{Name: "keys", Given: true}
+	const interrupted = "Commander was interrupted while sending a picture."
 	cases := []struct {
 		err             error
 		product, myName string
@@ -167,6 +167,7 @@ func TestDeviceReason(t *testing.T) {
 		{device.ErrTimeout, "The KB7 isn't responding.", "My board isn't responding.", "Keys isn't responding."},
 		{fmt.Errorf("profile 2: %w", device.ErrTimeout), "The KB7 isn't responding.", "My board isn't responding.", "Keys isn't responding."},
 		{fmt.Errorf("%w: write stream: gone", device.ErrDisconnected), "The KB7 isn't responding.", "My board isn't responding.", "Keys isn't responding."},
+		{fmt.Errorf("%w (frame 7 of 1065: %w)", keyboard.ErrUploadLeftOpen, device.ErrTimeout), interrupted, interrupted, interrupted},
 	}
 	for _, c := range cases {
 		for _, w := range []struct {
@@ -178,7 +179,7 @@ func TestDeviceReason(t *testing.T) {
 			}
 		}
 	}
-	for _, err := range []error{device.ErrClosed, errors.New("apply: profile 2: no free picture slot"), fmt.Errorf("apply: %w", keyboard.ErrUploadLeftOpen), fmt.Errorf("%w (frame 7 of 1065: %w)", keyboard.ErrUploadLeftOpen, device.ErrTimeout)} {
+	for _, err := range []error{device.ErrClosed, errors.New("apply: profile 2: no free picture slot")} {
 		if got, ok := deviceReason(productName, err); ok || got != "" {
 			t.Errorf("deviceReason(%v) = %q, %v, want no sentence", err, got, ok)
 		}

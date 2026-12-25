@@ -2,8 +2,8 @@
 "use strict";
 
 (function () {
-  var LOAD_KEPT = "Load a kept game profile";
-  var NO_KEPT = "No kept game profiles.";
+  var LOAD_KEPT = "Restore a deleted game profile";
+  var NO_KEPT = "No deleted game profiles to restore.";
 
   function listOf(res) {
     return (res && Array.isArray(res.profiles) ? res.profiles : []).filter(function (k) {
@@ -99,7 +99,7 @@
           page.loaded(res.id);
           return;
         }
-        error = ok ? "" : api.plainError("Could not save", res && res.error || "Commander did not say why");
+        error = ok ? "" : api.plainError("Could not save", res && res.error || "The reason is unknown");
         draw();
         read();
       }, function (err) {

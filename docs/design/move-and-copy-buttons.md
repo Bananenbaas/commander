@@ -18,7 +18,7 @@ again.
    game profile (on the KB7: the first free place on page 1, then 2, then
    3). With Ctrl held it is copied instead.
 3. **To any device and game profile:** "Copy to..." and "Move to..." on the
-   Buttons page open a choice of device, game profile, and place.
+   Buttons page open a choice of device, game profile, and spot.
 4. From the KB7 to the DisplayPad, the KB7's label (drawn by the keyboard
    under the picture) is left out and a note says so; title, picture, title
    placement, font and steps go along. From the DisplayPad to the KB7
@@ -37,10 +37,10 @@ again.
 | Dialog heading | Copy the button to / Move the button to |
 | Dialog fields | Device, Game profile, Page |
 | Dialog button | Cancel |
-| Hint under the cards | Drag a button to another place, or onto a game profile to move it there. Hold Ctrl to copy. |
-| No free place (copy) | Could not copy the button. All places of that game profile are taken. |
-| No free place (move) | Could not move the button. All places of that game profile are taken. |
-| KB7 to DisplayPad | The KB7's label is not shown on the DisplayPad. |
+| Hint under the cards | Drag a button to another spot, or onto a game profile to move it there. Hold Ctrl to copy. |
+| No free place (copy) | Could not copy the button. That game profile is full. |
+| No free place (move) | Could not move the button. That game profile is full. |
+| KB7 to DisplayPad | The KB7's label isn't shown on the DisplayPad. |
 
 The texts use three dots in the window as the approved table shows them
 written with an ellipsis character ("Copy to…"); either form, as the other
@@ -48,13 +48,13 @@ menu items of the window use.
 
 ## As built
 
-- Within a page a drag onto a place that holds a button swaps the two. With
-  Ctrl held, a drag onto an empty place copies the button there; a taken place
+- Within a page a drag onto a spot that holds a button swaps the two. With
+  Ctrl held, a drag onto an empty spot copies the button there; a taken spot
   doesn't take the copy. The grid is one tab stop, and the arrow keys choose a
-  place; with the keyboard, Copy to... and Move to... cover moving and copying.
+  spot; with the keyboard, Copy to... and Move to... cover moving and copying.
 - The game profiles above the tabs take a dragged button: on the KB7 its profile
   chips, on the DisplayPad the game profile chips. Without Ctrl it moves,
-  with Ctrl it is copied, both to the first free place there; the chip of the
+  with Ctrl it is copied, both to the first free spot there; the chip of the
   game profile that shows takes nothing.
 - Copy to... and Move to... stand above Delete, beside the large preview, and
   open a dialog (`web/buttons/place.js`) with Device, Game profile, Page (only
@@ -82,13 +82,13 @@ menu items of the window use.
   out." or "That game profile doesn't have the status light "Gear", so that
   step was left out." A full game profile answers the
   approved error and changes nothing.
-- A button whose holding was switched off has to be held again in its new place.
+- A button whose holding was turned off has to be held again in its new place.
   After a move, also within the page, the note says "Holding is on again,
   because the button moved." Dragging it back brings the choice back.
 - On the way to the KB7 a button leaves its plugin's value behind. The
   dialog says so before a place is chosen: "The KB7 can't show plugin values,
-  so the button shows only the name there.", or without a name "..., so the
-  button has no text there." The name before the value
+  so the button only shows the text before the value there.", or without such a
+  text "..., so the button has no text there." The text before the value
   becomes its title, unless it has one. A title that doesn't fit is cut, after
   a whole word where it can. A button that only shows a value
   would do nothing there, so the dialog offers no places and says "The KB7
@@ -99,8 +99,8 @@ menu items of the window use.
   there.
 - `placeButton` also takes a chosen place (`page` and `position` in `to`), the
   one the user picks in the dialog. A taken place changes nothing and
-  answers "Could not copy the button. That place is taken." or "Could not move
-  the button. That place is taken." A place the device doesn't have is an
+  answers "Could not copy the button. That spot already has a button." or "Could not move
+  the button. That spot already has a button." A place the device doesn't have is an
   error. Without a chosen place it stays the first free one. Moving a button
   within its game profile stays the window's own work.
 - From the choice on, a move or copy counts as an unsaved change, also while

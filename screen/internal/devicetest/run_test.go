@@ -66,7 +66,7 @@ func newBench(t *testing.T, devs ...Device) *bench {
 			return b.lighting, b.lightingErr
 		},
 		Open: func(c device.HIDCollection, _ Use) (Handle, error) {
-			ahead := !strings.Contains(b.out.String(), "\nNow the ")
+			ahead := !strings.Contains(b.out.String(), "\nNext: the ")
 			if !ahead {
 				b.opened++
 			}
@@ -230,9 +230,9 @@ func TestAFullRun(t *testing.T) {
 		"input 0, output 0, feature 64 bytes\n    feature report cc",
 		"sent feature report cc 60 + 62 x 00\n",
 		"read feature report 00 01 07 00 00 00 00 00 xx xx xx xx + 52 x 00\nVersion 7\n",
-		" Step 5 of 16: Header 1 goes red.\n",
-		" Step 16 of 16: Header 3 goes off.\n",
-		" Step 4 of 16: Channel 1 goes off.\n",
+		" Step 5 of 16: Header 1 turns red.\n",
+		" Step 16 of 16: Header 3 turns off.\n",
+		" Step 4 of 16: Channel 1 turns off.\n",
 		"Answer: The right colors: red, green, blue, off\n",
 		"Answer: Other colors: Green red blue, on (name left out)'s fans\n",
 		"Answer: The right colors: red, green, blue, off (photo taken)\n",
@@ -266,7 +266,7 @@ func TestADarkZoneTakesOneKey(t *testing.T) {
 		t.Errorf("code %d", code)
 	}
 	equal(t, b.sent(), boardStart(), boardZone(1)[:2], boardZone(1)[6:], boardZone(2), boardZone(3)[:2], boardZone(3)[6:])
-	wants(t, "report", b.report.String(), "  Header 1: "+textNoneTyped+"\n  Header 2: The right colors", " Step 2 of 9: Header 2 goes red.")
+	wants(t, "report", b.report.String(), "  Header 1: "+textNoneTyped+"\n  Header 2: The right colors", " Step 2 of 9: Header 2 turns red.")
 }
 
 func TestTheStepNumbersHaveNoGaps(t *testing.T) {
@@ -435,7 +435,7 @@ func TestARefusedWriteSkipsTheZoneAndTwoTheDevice(t *testing.T) {
 	if code := b.run(); code != 0 {
 		t.Errorf("code %d", code)
 	}
-	wants(t, "screen", b.out.String(), "The Test Board didn't accept two colors in a row", "Step 1 of 16: Channel 1 goes red.")
+	wants(t, "screen", b.out.String(), "The Test Board didn't accept two colors in a row", "Step 1 of 16: Channel 1 turns red.")
 	wants(t, "report", b.report.String(), "  Header 2: "+textWasNotTaken+"\n  Header 3: not tested")
 
 	b = newBench(t, featureDevice())
@@ -459,7 +459,7 @@ func TestAProgramThatStartsPausesTheDevice(t *testing.T) {
 			t.Errorf("%s: code %d", program, code)
 		}
 		equal(t, b.sent(), boardStart(), boardZone(1)[:4], boardStart(), boardZone(1), boardZone(2)[:2], boardZone(2)[6:], boardZone(3)[:2], boardZone(3)[6:])
-		wants(t, "screen", b.out.String(), "Running now: ")
+		wants(t, "screen", b.out.String(), "Still running:")
 		wants(t, "report", b.report.String(), "Paused: running: ")
 	}
 }
@@ -476,7 +476,7 @@ func TestAMakersProgramBlocksOnlyItsOwnDevice(t *testing.T) {
 	if b.fakes[0].c.Product != 1 || b.fakes[1].c.Product != 2 {
 		t.Error("the free device didn't go first")
 	}
-	wants(t, "screen", b.out.String(), "Running now: Board Studio.", "Back to the Test Hub")
+	wants(t, "screen", b.out.String(), "Still running: Board Studio.", "Back to the Test Hub")
 	wants(t, "report", b.report.String(), "Put aside for now.", "  Channel 1: "+textNoneTyped, textDone)
 }
 
@@ -560,7 +560,7 @@ func TestADeviceThatWasAwayBetweenTwoKeys(t *testing.T) {
 		t.Errorf("opened %d times, want 2", b.opened)
 	}
 	equal(t, b.sent(), boardStart(), boardZone(1), boardZone(2)[:4], boardStart(), boardZone(2), boardZone(3))
-	wants(t, "screen", b.out.String(), "The Test Board didn't accept that color. The test connects to it again")
+	wants(t, "screen", b.out.String(), "The Test Board didn't accept that color. The test will connect to it again")
 	wants(t, "report", b.report.String(), "  Header 2: The right colors", "  Header 3: The right colors")
 	if strings.Contains(b.report.String(), textWasNotTaken) {
 		t.Error("a color counts as refused")
@@ -599,7 +599,7 @@ func TestADeviceThatCannotBeOpened(t *testing.T) {
 		t.Errorf("code %d", code)
 	}
 	wants(t, "screen", b.out.String(), "The Test Board couldn't be opened.")
-	wants(t, "report", b.report.String(), "left for later: the device couldn't be opened: access denied\nThe report has what Windows says about the Test Board.\n", "Paused: the device couldn't be opened: access denied")
+	wants(t, "report", b.report.String(), "Not everything has been read yet (the device couldn't be opened: access denied). The color test will try again.\nThe report now has the information from Windows about the Test Board.\n", "Paused: the device couldn't be opened: access denied")
 }
 
 func TestAnotherAnswerMeansNoColors(t *testing.T) {
@@ -779,7 +779,7 @@ func TestTheDryRunShowsEveryPacket(t *testing.T) {
 		"packet: feature report, 64 bytes: cc 60 + 62 x 00", "packet: output report, 353 bytes: e0 10 01 + 350 x 00",
 		"packet: output report, 512 bytes: 22 11 + 510 x 00",
 		"example answer: feature report, 64 bytes: 00 01 07 00 00 00 00 00 xx xx xx xx + 52 x 00",
-		"Step 8 of 20: Channel 1 goes off.", "Step 20 of 20: Header 3 goes off.")
+		"Step 8 of 20: Channel 1 turns off.", "Step 20 of 20: Header 3 turns off.")
 }
 
 func TestInputKeepsTheTimeOfEachLine(t *testing.T) {

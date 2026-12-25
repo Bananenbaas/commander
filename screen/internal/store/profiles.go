@@ -97,7 +97,7 @@ func (v *view) newProfileGame(name string, data []byte) (byte, Result, error) {
 	return free, res, nil
 }
 
-const fiveProfiles = "The KB7 has five profiles and all five are in use."
+const fiveProfiles = "All 5 profiles on the KB7 are in use."
 
 var ErrProfilesFull = errors.New(fiveProfiles)
 
@@ -106,7 +106,7 @@ type PicturesError struct {
 }
 
 func (e *PicturesError) Error() string {
-	return fmt.Sprintf("The KB7 holds %d different pictures; this would be %d.", e.Max, e.Want)
+	return fmt.Sprintf("The KB7 can hold %d different pictures. This would make %d.", e.Max, e.Want)
 }
 
 func asFiles(writes []Write) map[string][]byte {

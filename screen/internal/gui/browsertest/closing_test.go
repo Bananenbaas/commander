@@ -111,7 +111,7 @@ func TestFocusAfterTheSaveBar(t *testing.T) {
 
 func TestClosingTheWindowWithANameTyped(t *testing.T) {
 	const (
-		asks  = "You have unsaved changes in KB7. Save or discard them to go on. / Save / Discard / Keep editing"
+		asks  = "You have unsaved changes in KB7. Save or discard them to continue. / Save / Discard / Keep editing"
 		named = `renameDevice {"id":"kb7","name":"My board"}`
 	)
 	each(t, map[string]struct {
@@ -165,7 +165,7 @@ func TestClosingTheWindowWithTheNameNotSavedOnAnotherPage(t *testing.T) {
 	p.write(nameField, "My board")
 	p.editShortName("ST")
 	p.closeWindow()
-	p.bar("after the click on the close button", "You have unsaved changes in Game profile and KB7. Save or discard them to go on. / Save / Discard / Keep editing")
+	p.bar("after the click on the close button", "You have unsaved changes in Game profile and KB7. Save or discard them to continue. / Save / Discard / Keep editing")
 	clicking(saveButton)(p)
 	same(t, "closed after the failed save", p.asked("__close"), []string{})
 	same(t, "the page after the failed save", p.seen().Page, "kb7")

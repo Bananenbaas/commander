@@ -13,7 +13,7 @@ const (
 	keep          = "notice:keepAsIs"
 	owedAgain     = "notice:saveToKB7"
 	changedNotice = "The KB7 no longer has your Commander settings. Other software changed it, or it was reset. / Restore Commander settings / Keep the KB7 as it is"
-	owedNotice    = "Not sent to the KB7 yet. It goes there when the KB7 responds again. / Try again"
+	owedNotice    = "The KB7 doesn't have your changes yet. It will get them when it responds again. / Try again"
 	replug        = " / Close the menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it back in. / Try again / Close"
 )
 
@@ -97,7 +97,7 @@ func TestNoticeChoiceNeverShown(t *testing.T) {
 }
 
 func TestNoticeChoiceEndsInAnError(t *testing.T) {
-	const oldError = "Could not restore the Commander settings. Could not reload the configuration. The previous one stays." + replug
+	const oldError = "Could not restore the Commander settings. Could not reload the configuration. Commander is still using the previous one." + replug
 	const newError = "Could not restore the Commander settings. The KB7 isn't responding." + replug
 	each(t, map[string]struct {
 		states []string

@@ -127,7 +127,7 @@ func toggleCheckUpdates(ctx context.Context, u *updater, logf func(string, ...an
 		err = setCheckUpdates(!on, func() { u.check(ctx, false) }, logf)
 	}
 	if err != nil {
-		messageBox(errorBoxText("Check for updates automatically was not changed.", err), windows.MB_ICONWARNING)
+		messageBox(errorBoxText("Could not change Check for updates automatically.", err), windows.MB_ICONWARNING)
 	}
 }
 
