@@ -23,7 +23,7 @@ const (
 	recordCancel = `[data-key="pop:record:cancel"]`
 	recordStop   = `[data-key="pop:record:stop"]`
 	pressTheKeys = "Press the keys for this step together, or add them from the list."
-	recordingNow = "Recording. A pause between keys becomes a Wait step. It stops when you select Stop or don't press a key for 10 seconds."
+	recordingNow = "Recording. A pause between keys becomes a Wait step. Recording stops when you select Stop or don't press a key for 10 seconds."
 	windowsKeeps = "Some keys can't be recorded because Windows uses them, such as Print Screen and shortcuts with the Windows key. Add those with Add step."
 )
 

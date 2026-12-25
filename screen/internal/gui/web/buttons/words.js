@@ -23,7 +23,7 @@
     buttonsOn: function (n) { return "Buttons on page " + n; },
     place: function (row, column) { return "Row " + row + ", column " + column; },
     empty: "empty",
-    noTitle: "button without a title",
+    noTitle: "button without text",
     page: "Page",
     pages: "Pages",
     pageNumber: function (n) { return "Page " + n; },
@@ -36,7 +36,7 @@
     notDrawn: "Could not draw this button",
     notSaved: "Could not save",
     noReason: "The reason is unknown",
-    needsAFix: "Could not save. A button needs a fix.",
+    needsAFix: "Could not save. Fix the problem on one of your buttons first.",
     dragging: "Drag a button to another spot, or onto a game profile to move it there. Hold Ctrl to copy.",
     changedOutside: "This profile was changed outside Commander since you opened it.",
     saveOrDiscard: "Select Save to keep your version, or Discard to load the outside changes.",
@@ -47,10 +47,10 @@
       return "Commander doesn't keep comments in the files it saves. " + (files.length > 1 ? "Your originals are in " : "Your original is in ") + files.join(", ") + ".";
     },
     programsMoved: "Each program that was linked to a profile now has its own game profile in the sidebar.",
-    labelLeft: function (from, to) { return from + " label isn't shown on " + to + "."; },
+    labelLeft: function (device) { return device + " can't show the label under a button, so it was left out."; },
     textCut: function (text) { return "The text didn't fit on the button, so it was shortened to " + quoted(text.replace(/\s+/g, " ")) + "."; },
     lightLeft: function (where, light) { return (where || "That game profile") + " doesn't have the status light " + quoted(light) + ", so that step was left out."; },
-    holdsAgain: "Holding is on again, because the button moved."
+    holdsAgain: "You have to hold the button again to run it, because it moved."
   };
 
   var shows = {
@@ -96,7 +96,7 @@
     font: "Font",
     moreFonts: "More fonts...",
     noFont: "Could not use this font file.",
-    size: "Title size",
+    size: "Text size",
     small: "Small",
     medium: "Medium",
     large: "Large",
@@ -173,7 +173,7 @@
     stop: "Stop",
     done: "Done",
     chord: "Press the keys for this step together, or add them from the list.",
-    steps: "Recording. A pause between keys becomes a Wait step. It stops when you select Stop or don't press a key for 10 seconds.",
+    steps: "Recording. A pause between keys becomes a Wait step. Recording stops when you select Stop or don't press a key for 10 seconds.",
     pick: "Add a key from the list",
     skipped: function (names) { return "Commander can't press these keys, so they were skipped: " + names.join(", ") + "."; },
     windows: "Some keys can't be recorded because Windows uses them, such as Print Screen and shortcuts with the Windows key. Add those with Add step."
@@ -184,8 +184,8 @@
     noStepHere: "Add at least one step.",
     noKeys: "Add the keys for this step.",
     wait: "Enter a wait of 1 to 60000 ms.",
-    noProgram: "Type the program to start.",
-    noTarget: "Type the website, file, or folder to open."
+    noProgram: "Enter the program to start, or browse for it.",
+    noTarget: "Enter the website, file, or folder to open."
   };
 
   var popup = {

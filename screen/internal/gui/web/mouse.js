@@ -96,7 +96,7 @@
   // that is not among them is offered beside them, said by idleLine. The
   // two choices stand under the heading of the lighting while lying still.
   var IDLE_DIM = "Use idle lighting after";
-  var IDLE_OFF = "Turn the lighting off after another";
+  var IDLE_OFF = "Then turn the lighting off after";
   var IDLE_TIMES = [
     { seconds: 60, label: "1 minute" },
     { seconds: 120, label: "2 minutes" },
@@ -165,7 +165,7 @@
   }
 
   function defaultsText() {
-    return "Default settings: how " + the() + " was before you used Commander.";
+    return "Default settings: what Restore default settings puts back on " + the() + ".";
   }
   var RESTORE = "Restore default settings";
   // The question before restoring: its first sentence is the dialog's
@@ -173,7 +173,9 @@
   function askText() {
     return "Restore the default settings of " + the() + "?";
   }
-  var ASK_MORE = "The buttons, lighting, and pointer settings go back to how they were before you used Commander.";
+  function askMoreText() {
+    return "This replaces the buttons, lighting, and sensitivity settings on " + the() + ".";
+  }
   function restoredText() {
     return The() + " has been restored to its default settings.";
   }
@@ -1723,7 +1725,7 @@
       }
       askDlg.open(askText(), RESTORE, back, function () {
         restore();
-      }, ASK_MORE);
+      }, askMoreText());
     }
 
     // Drawing

@@ -75,7 +75,7 @@ has a word for.
 
 | Use | For | Do not use |
 |---|---|---|
-| **default settings** | what the device held before Commander first changed it, saved by Commander | defaults (in a sentence), standard, keyboard defaults, mouse defaults |
+| **default settings** | what Restore default settings puts back on the device: what it held before Commander first changed it, or what the user saved with Save as default settings. A text doesn't say "before you used Commander", because that isn't always so | defaults (in a sentence), standard, keyboard defaults, mouse defaults |
 | **Defaults** | only as the heading of the card on the Advanced tab | |
 | **factory settings** | what the device holds after a factory reset | factory layout, as it left the factory, stock |
 | **factory reset** | the device's own erase-everything command | reset to default, hard reset |
@@ -105,6 +105,7 @@ decision 1.
 |---|---|---|
 | **button** | a screen button of the KB7, a button of the G703 | key (for a screen button), widget, tile |
 | **key** | a key of a keyboard, also as what a mouse button sends | button (for a key) |
+| **text** | the words on a button: "Text on the button", "Text size", "button without text" | title |
 | **step** | one thing a button of the KB7 or the DisplayPad does: press keys, wait, start a program, open a website | action (only for what a plugin can do) |
 | **lighting**, **effect**, **layer** | the KB7's lighting, as today | RGB, LED (except in technical notes) |
 | **status light** | a named on/off color on keys that a key or a screen button turns on or off | key state, lighting state, state (for this thing) |
@@ -527,8 +528,8 @@ Delete. A device's page only lists the game profiles.
 
 Under the buttons stands one line about Duplicate:
 
-- "Duplicate copies everything in this game profile except the program that
-  starts it."
+- "Duplicate copies everything in this game profile except the linked
+  program."
 - on the default profile's page, which has no program: "Duplicate copies
   everything in this game profile."
 - while every place on the device is in use: "The KB7 already has 5 profiles, so
@@ -596,8 +597,9 @@ for one device only stands with that device's page.
 - A problem with a field stands under that field, any other at the bottom of the
   popup.
 - The lines under the cards are one sentence each: what a save did, what was
-  left out on the way to another device or game profile, and the hint about
-  dragging.
+  left out or shortened on the way to another device or game profile, and the hint
+  about dragging. Each says why and what happened: "The text didn't fit on the
+  button, so it was shortened to "Distance left to"."
 
 ### A device page
 
@@ -608,7 +610,7 @@ what users rarely need. This is the standard for every device, also for one
 added later:
 
 - A device with settings per game profile has the row of game profiles above
-  its tabs, on every tab, with a dot at the active one. The KB7 also has **+**
+  its tabs, on every tab, with a dot on the active one. The KB7 also has **+**
   and the count of its places. The G703 and the motherboard have no settings per
   game profile, so they have no row.
 - The heading, the line under it, Rename, the row and the tabs stand in the same
@@ -637,7 +639,7 @@ device's name in them:
 
 | Text |
 |---|
-| Default settings: how the KB7 was before you used Commander. |
+| Default settings: what Restore default settings puts back on the KB7. |
 | Saved 29 Nov 2026 · factory settings |
 | Restore default settings |
 | Restore the default settings of the KB7? ... |
@@ -779,5 +781,6 @@ the tooltips alike.
 6. Progress lines use "Saving": "Saving buttons: profile 2 of 3", "Saving
    lighting and names", "Restoring default settings: profile 2 of 5".
    "Sending pictures to the KB7: 7 of 13" stays.
-7. The Defaults card of every device opens with "Default settings: how the KB7
-   was before you used Commander." (with the device's name).
+7. The Defaults card of every device opens with "Default settings: what Restore
+   default settings puts back on the KB7." (with the device's name). The line
+   under it says where they come from.

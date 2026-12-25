@@ -69,7 +69,7 @@ configuration folder; absent means the default font).
 | Place | Text |
 |---|---|
 | On the preview | Drag the text to move it. |
-| Heading | Title size |
+| Heading | Text size |
 | Choices | Small, Medium, Large |
 | Button | Reset position |
 | Heading | Font |

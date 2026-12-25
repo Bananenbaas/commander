@@ -326,7 +326,7 @@ func TestTextShortenedOnTheWay(t *testing.T) {
 }
 
 func TestHoldingIsOnAgainAfterAMove(t *testing.T) {
-	const again = "Holding is on again, because the button moved."
+	const again = "You have to hold the button again to run it, because it moved."
 	alongside(t)
 	t.Run("in the grid", func(t *testing.T) {
 		p := onDanger(t, bothDevices["DisplayPad"], ejectAtOnce())

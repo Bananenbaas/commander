@@ -284,7 +284,7 @@ func TestProblemOfAnotherButton(t *testing.T) {
 			p.next("saveDeviceProfile", refusedFor(2, 1, "action", noKeys))
 			p.lightsX()
 			clicking(popupSave)(p)
-			same(t, "the foot", p.footSays(), "Could not save. A button needs a fix.")
+			same(t, "the foot", p.footSays(), "Could not save. Fix the problem on one of your buttons first.")
 			same(t, "the page behind the popup", p.label(".bplaces"), "Buttons on page 1")
 			clicking(popupCancel)(p)
 			same(t, "the page after Cancel", p.label(".bplaces"), "Buttons on page 2")

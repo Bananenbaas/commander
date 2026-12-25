@@ -353,7 +353,7 @@ func TestSaveOfWaitingChangesFails(t *testing.T) {
 }
 
 func TestProblemsAfterASave(t *testing.T) {
-	const needs, noKeys, noIcon = "Could not save. A button needs a fix.", "Add the keys for this step.", "The symbol is gone."
+	const needs, noKeys, noIcon = "Could not save. Fix the problem on one of your buttons first.", "Add the keys for this step.", "The symbol is gone."
 	problems := object{"file": "save.failed", "change": object{"errors": []object{
 		{"page": 2, "position": 1, "field": "action", "step": 0, "message": noKeys},
 		{"page": 1, "position": 2, "field": "symbol", "step": -1, "message": noIcon},
@@ -571,7 +571,7 @@ func TestPlacedInAProfileThatDoesNotLoad(t *testing.T) {
 }
 
 func TestPlacedOnAnotherDevice(t *testing.T) {
-	const left = "The KB7's label isn't shown on the DisplayPad."
+	const left = "The DisplayPad can't show the label under a button, so it was left out."
 	p := open(t, screen{before: keepStores})
 	p.next("placeButton", object{"change": object{"labelDropped": true}})
 	p.fromNow()
@@ -611,7 +611,7 @@ func TestDraftOfWaitingChanges(t *testing.T) {
 		`D.pageChecks([x(a, "", { steps: [] })], true)[0].message`:                                         `"Add at least one step."`,
 		`checks([{ keys: ["A"] }, { waitMs: 60000 }, { run: "a" }, { open: "b" }, { game: "c" }, {}], "")`: `[]`,
 		`checks([{ keys: [] }, { waitMs: 0 }, { waitMs: 60001 }, { waitMs: 1.5 }, { run: " " }, { open: "" }], "")`: `[[0,"Add the keys for this step."],[1,"Enter a wait of 1 to 60000 ms."],[2,"Enter a wait of 1 to 60000 ms."],` +
-			`[3,"Enter a wait of 1 to 60000 ms."],[4,"Type the program to start."],[5,"Type the website, file, or folder to open."]]`,
+			`[3,"Enter a wait of 1 to 60000 ms."],[4,"Enter the program to start, or browse for it."],[5,"Enter the website, file, or folder to open."]]`,
 		`D.pageChecks([x(a, "", { steps: [], plugin: "gauges" })])`:                                                                    `[]`,
 		`D.pageChecks([x(c, "", { steps: [] }), x(b, "", { steps: [] })]).map(function (e) { return [e.page, e.position, e.field]; })`: `[[1,1,"action"],[2,0,"action"]]`,
 	} {

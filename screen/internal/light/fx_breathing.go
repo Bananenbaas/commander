@@ -11,7 +11,7 @@ import (
 func init() {
 	Register(Spec{
 		Name: "breathing",
-		Help: "The whole keyboard fades in and out. The color changes when it's at its dimmest.",
+		Help: "The whole keyboard fades in and out. The color changes each time the light is at its dimmest.",
 		Settings: []Setting{
 			{Name: "colors", Kind: KindColors, Default: []string{"#FFFFFF"}, Help: "Colors used one per breath."},
 			{Name: "period", Kind: KindDuration, Default: "4s", Min: 0.5, Max: 60, Help: "Length of one breath."},

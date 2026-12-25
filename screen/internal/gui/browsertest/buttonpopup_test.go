@@ -412,7 +412,7 @@ func TestProblemsInThePopup(t *testing.T) {
 	same(t, "the line in the foot at the icons", p.footSays(), "")
 	p.next("saveDeviceProfile", problem(2, "action", "The key is unknown."))
 	clicking(popupSave)(p)
-	same(t, "a problem of another button", p.footSays(), "Could not save. A button needs a fix.")
+	same(t, "a problem of another button", p.footSays(), "Could not save. Fix the problem on one of your buttons first.")
 	clicking(popupCancel)(p)
 	same(t, "the mark of the other button", p.flagged(), "place:2")
 }
@@ -576,7 +576,7 @@ func TestPopupSaveWithWaitingChanges(t *testing.T) {
 		p.write(popupText, "X")
 		clicking(popupSave)(p)
 		same(t, "the saves", p.saves(), []string{})
-		same(t, "the line in the foot", p.footSays(), "Could not save. A button needs a fix.")
+		same(t, "the line in the foot", p.footSays(), "Could not save. Fix the problem on one of your buttons first.")
 		clicking(popupCancel)(p)
 		same(t, "the mark in the grid", p.flagged(), "place:8")
 	})

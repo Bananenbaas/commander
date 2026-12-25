@@ -86,7 +86,7 @@ const (
 	textNotFinished     = "started, but not finished"
 	textNotAsked        = "shown, no question"
 	textNameLeftOut     = "(name left out)"
-	textDoneWithOne     = "The test of the %s is done."
+	textDoneWithOne     = "The %s test is done."
 	textBackNotSent     = "The test couldn't restore the device's old lighting."
 	textNextDevice      = "Press Enter to continue with the next device."
 	textNothingShown    = "The test didn't change anything on your devices."

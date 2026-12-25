@@ -786,7 +786,7 @@ func TestCAMThatStaysClosedIsAskedForAgain(t *testing.T) {
 	}
 	out := c.out.String()
 	wants(t, "screen", out, textKrakenAgain+"\n"+textNext+"\n\n"+textCAMNotYet+"\n"+textNext+"\n\nNext: the Gigabyte lighting controller.\n")
-	if n := strings.Count(out, textKrakenAgain); n != 2 || strings.LastIndex(out, textKrakenAgain) < strings.Index(out, "The test of the Gigabyte lighting controller is done.") {
+	if n := strings.Count(out, textKrakenAgain); n != 2 || strings.LastIndex(out, textKrakenAgain) < strings.Index(out, "The Gigabyte lighting controller test is done.") {
 		t.Errorf("asked %d times to start CAM, want once more at the end", n)
 	}
 

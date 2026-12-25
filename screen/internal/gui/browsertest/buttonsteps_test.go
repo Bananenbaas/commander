@@ -833,7 +833,7 @@ func TestStepsToAdd(t *testing.T) {
 		same(t, "the step is the chosen one", strings.HasSuffix(p.stepRows()[1], "chosen"), true)
 		p.fromNow()
 		clicking(popupSave)(p)
-		if needs := map[string]string{addable("run"): "Type the program to start.", addable("open"): "Type the website, file, or folder to open."}[c.line]; needs != "" {
+		if needs := map[string]string{addable("run"): "Enter the program to start, or browse for it.", addable("open"): "Enter the website, file, or folder to open."}[c.line]; needs != "" {
 			same(t, "the line under it", p.shownErrors(), []string{needs})
 			p.focus("after Save", c.focus)
 			return

@@ -1174,7 +1174,7 @@
         // A game profile without a program is switched to by hand only:
         // no program ends.
         var ends = ed.desktop || !!ed.draft.program;
-        setText(endLine, !ends ? "" : ed.desktop ? DEFAULT_LINE : namedDesktop("When the program closes, Commander switches back to Desktop.", deskName()));
+        setText(endLine, !ends ? "" : ed.desktop ? DEFAULT_LINE : namedDesktop("When the linked program closes, Commander switches back to Desktop.", deskName()));
         // Only a game profile on the KB7 can be the default profile; off it,
         // the row above offers to put it on.
         defaultBtn.hidden = !canBeDefault(ed.saved, ed.id) || typeof ed.draft.kb7 !== "number";

@@ -402,7 +402,7 @@ func TestDefaultsPageTexts(t *testing.T) {
 		// its start.
 		`return names.inSentence(DEVICE);`,
 		`return names.atStart(DEVICE);`,
-		`setText(intro, "Default settings: how " + the() + " was before you used Commander.");`,
+		`setText(intro, "Default settings: what Restore default settings puts back on " + the() + ".");`,
 		`parts.push("Saved " + date);`,
 		`return start ? "Factory settings" : "factory settings";`,
 		`return (start ? "The" : "the") + " settings Commander found on " + the();`,
@@ -413,7 +413,7 @@ func TestDefaultsPageTexts(t *testing.T) {
 		"Restore default settings",
 		`setText(toHint, "Commander stops using " + the() + " until you restore your Commander settings.");`,
 		`return "Restore the default settings of " + the() + "?";`,
-		`return "The buttons, names, and stored lighting go back to how they were before you used Commander. Pictures and backgrounds stay as they are. Commander then stops using " + the() + " until you restore your Commander settings.";`,
+		`return "This replaces the buttons, names, and stored lighting on " + the() + ". Pictures and backgrounds stay as they are. Commander then stops using " + the() + " until you restore your Commander settings.";`,
 		`askOver(askRestore(), askRestoreMore(), "Restore default settings", toBtn, function () {`,
 		`return The() + " is on its default settings. Commander is not using it.";`,
 		`return "Commander is not using " + the() + ".";`,
@@ -780,7 +780,7 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 	js := page(t, "defaults.js")
 	for _, want := range []string{
 		`section("Factory reset")`,
-		`setText(resetIntro, "Erases everything on " + the() + " and restores its factory settings: buttons, names, lighting effects, pictures, and backgrounds.");`,
+		`setText(resetIntro, "Erases everything on " + the() + ", including buttons, names, lighting effects, pictures, and backgrounds, and restores its factory settings.");`,
 		`return "Factory reset " + the();`,
 		`btn("", "bsmall danger", function () {`,
 		`setText(resetBtn, resetButton());`,
@@ -1265,14 +1265,14 @@ func TestMousePageTexts(t *testing.T) {
 		`return "Saved to " + the() + ". Your settings work on any PC, even without Commander.";`,
 		`return "G HUB is controlling " + the() + ". Close G HUB to use " + the() + " in Commander.";`,
 		`return names.bare(DEVICE) + " not connected. Turn it on, or plug in its receiver.";`,
-		`return "Default settings: how " + the() + " was before you used Commander.";`,
+		`return "Default settings: what Restore default settings puts back on " + the() + ".";`,
 	)
 }
 
 // TestMousePageOtherTexts keeps the sentences of the G703's page for what
 // goes wrong and for the default settings.
 func TestMousePageOtherTexts(t *testing.T) {
-	if got := literals(t, "mouse.js", "The buttons, lighting, and pointer settings go back to how they were before you used Commander."); got != 1 {
+	if got := literals(t, "mouse.js", "This replaces the buttons, lighting, and sensitivity settings on "); got != 1 {
 		t.Errorf("mouse.js has the question's body %d times, want 1", got)
 	}
 	onceIn(t, "mouse.js",
@@ -1322,11 +1322,11 @@ func TestMouseRestoreDialog(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
 	for _, want := range []string{
 		`return "Restore the default settings of " + the() + "?";`,
-		`var ASK_MORE = "The buttons, lighting, and pointer settings go back to how they were before you used Commander.";`,
+		`return "This replaces the buttons, lighting, and sensitivity settings on " + the() + ".";`,
 		"if (!off) {\n          askRestore(go);\n        }",
 		"askDlg = window.CommanderGames.askDialog(el);",
 		"askDlg.node.addEventListener(\"close\", function () {\n          focusKey(\"mp:restore\");\n        });",
-		"askDlg.open(askText(), RESTORE, back, function () {\n        restore();\n      }, ASK_MORE);",
+		"askDlg.open(askText(), RESTORE, back, function () {\n        restore();\n      }, askMoreText());",
 		"if (!pg.info || !found() || ghub() || pg.tab !== advanced.id) {\n        askDlg.close();\n        return;\n      }\n      askDlg.hold(writing());",
 	} {
 		if !strings.Contains(js, want) {
@@ -1472,7 +1472,7 @@ func TestMouseIdleTimes(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
 	for _, text := range []string{
 		"Use idle lighting after",
-		"Turn the lighting off after another",
+		"Then turn the lighting off after",
 		"1 minute", "2 minutes", "5 minutes", "10 minutes",
 	} {
 		if got := literals(t, "mouse.js", text); got != 1 {

@@ -133,7 +133,7 @@
     "status: dot ok, Running · Space Trader",
     "notice: Logitech's LampArray service (Logitech LampArray Service) is running. / ?",
     "focus: tab:g703:advanced",
-    "also: Default settings: how the G703 was before you used Commander. / Commander saves the default settings right before its first change to the G703. / Restore default settings",
+    "also: Default settings: what Restore default settings puts back on the G703. / Commander saves the default settings right before its first change to the G703. / Restore default settings",
     "also: Logitech's LampArray service (Logitech LampArray Service) is running. / ?"
   ],
   "GitHub not opened": [
@@ -246,8 +246,8 @@
     "page: kb7 advanced",
     "status: dot ok, Running · Space Trader",
     "focus: tab:advanced",
-    "also: Default settings: how the KB7 was before you used Commander. / Commander saves the default settings right before its first change to the KB7. / Restore default settings / Commander stops using the KB7 until you restore your Commander settings. / Pictures and backgrounds aren't part of the default settings. / Save as default settings",
-    "also: Erases everything on the KB7 and restores its factory settings: buttons, names, lighting effects, pictures, and backgrounds. / Factory reset the KB7"
+    "also: Default settings: what Restore default settings puts back on the KB7. / Commander saves the default settings right before its first change to the KB7. / Restore default settings / Commander stops using the KB7 until you restore your Commander settings. / Pictures and backgrounds aren't part of the default settings. / Save as default settings",
+    "also: Erases everything on the KB7, including buttons, names, lighting effects, pictures, and backgrounds, and restores its factory settings. / Factory reset the KB7"
   ],
   "RGB Fusion runs": [
     "page: motherboard motherboard:lighting",
@@ -543,13 +543,13 @@
     "page: g703 g703:advanced",
     "status: dot ok, Running · Space Trader",
     "notice: Logitech's LampArray service (Logitech LampArray Service) is running. / ?",
-    "dialog: Restore the default settings of the G703? / The buttons, lighting, and pointer settings go back to how they were before you used Commander. / Restore default settings / Cancel",
+    "dialog: Restore the default settings of the G703? / This replaces the buttons, lighting, and sensitivity settings on the G703. / Restore default settings / Cancel",
     "focus: button Cancel"
   ],
   "question: restore the KB7": [
     "page: kb7 advanced",
     "status: dot ok, Running · Space Trader",
-    "dialog: Restore the default settings of the KB7? / The buttons, names, and stored lighting go back to how they were before you used Commander. Pictures and backgrounds stay as they are. Commander then stops using the KB7 until you restore your Commander settings. / Restore default settings / Cancel",
+    "dialog: Restore the default settings of the KB7? / This replaces the buttons, names, and stored lighting on the KB7. Pictures and backgrounds stay as they are. Commander then stops using the KB7 until you restore your Commander settings. / Restore default settings / Cancel",
     "focus: button Cancel"
   ],
   "question: save the KB7's default settings": [

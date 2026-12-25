@@ -7,7 +7,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
-- KB7 and DisplayPad: the Buttons tab has a new page. It shows your buttons, and
+- KB7 and DisplayPad: the Buttons tab has a new design. It shows your buttons, and
   what the selected button shows and does. To set up a button, select an empty
   spot or Change. A dialog with a preview then takes you through the settings
   one step at a time, and Save there saves the button right away. When you move,
@@ -19,9 +19,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   makes a new folder outside your user folder, other accounts on the PC can't
   change files in it. If they can change files in the folder you choose, the
   Setup tells you.
-- Every game profile's page now has Duplicate, also the page of the default
-  profile. The copy has the settings of every device in it: the buttons,
-  pictures, and lighting of the KB7 and the buttons of the DisplayPad. Before,
+- Every game profile's page, including the default profile's, now has Duplicate.
+  The copy has the settings of every device in it: the buttons, pictures, and
+  lighting of the KB7 and the buttons of the DisplayPad. Before,
   Duplicate copied only the KB7's part. The copy has no program, so you choose
   one yourself. If the KB7 already has 5 profiles, you still get the copy, with
   its KB7 settings kept until you put it on the KB7.
@@ -35,7 +35,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Buttons: to copy a button to an empty spot on the same page, hold Ctrl while
   you drag it.
 - Buttons: when a text is too long for a button, Commander says so while you
-  type, and the preview shows how much of it fits.
+  type, and the preview shows how much of it fits. When you copy or move a button
+  and its text has to be shortened to fit, a line under the cards says what is
+  left. You can still select Discard then.
 - Plugins: values and actions now have a menu with a search field, in the groups
   the plugin gives them. Each value shows what you'd see on the button now, or an
   example while the plugin isn't running. When you choose a value, its name goes
@@ -45,7 +47,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   ship. A button with that action runs only after you hold it for 1.5 seconds,
   so a single tap does nothing. You can set another time for that button, from 1
   to 5 seconds. You can also turn off holding for it. Commander then tells you
-  what one press does, and asks if you're sure.
+  what one press does, and asks if you're sure. v0.3.0-beta.3 can't read the
+  settings of a device once you do that for one of its buttons. Before you go back
+  to that version, read
+  [Going back to an earlier version of Commander](screen/README.md#going-back-to-an-earlier-version-of-commander).
 - For people who write plugins: a plugin can now group its values and actions,
   give examples, bring its own icons, send the number behind a value, and ask
   which of its values are in view. Commander doesn't show the numbers yet. The
@@ -55,14 +60,17 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ### Changed
 - Many texts in the window, the system tray, the Setup, and the device test are
   clearer. The same thing now has the same name everywhere: you turn a device, a
-  service, or a plugin on and off, and you switch only from one game profile to
-  another. Some names in the window changed, such as "Restore a deleted game
-  profile" (was "Load a kept game profile") and, in Settings, "Device to follow"
-  (was "Follow the profile of").
+  service, or a plugin on and off, and "switch" is now only used for going from one
+  game profile to another. Some names in the window changed, such as "Restore a
+  deleted game profile" (was "Load a kept game profile") and, in Settings, "Device
+  to follow" (was "Follow the profile of").
+- KB7 and DisplayPad: "Hide button settings" and "Show button settings" are gone.
+  The settings of a button now open in a dialog, so they no longer take up room on
+  the page.
 - When Commander can't check for updates because there's no connection, it now says
   that it can't reach GitHub. Before, it showed a technical message.
-- KB7: on the Buttons tab, the page numbers now stand under the buttons. How many
-  pictures are in use now stands in the line under the KB7's name.
+- KB7: on the Buttons tab, the page numbers are now under the buttons. The number
+  of pictures in use is now in the line under the KB7's name.
 - Plugins: a button now stops at its Plugin action step when the action can't
   go to the plugin, for example because the plugin no longer has that action.
   Before, the steps after it could still run.
@@ -81,8 +89,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   longer break into letters when the list is narrow.
 - KB7: the choice at the top of Lighting now reads "Commander running" and
   "Commander closed" instead of "In use" and "When Commander is not running".
-- DisplayPad: the game profiles now stand above the tabs and stay there on every
-  tab, with a dot at the active one, as on the KB7's page.
+- DisplayPad: the game profiles are now above the tabs and stay there on every
+  tab, with a dot on the active one, as on the KB7's page.
 - KB7 and DisplayPad: the Mixer tab, the screen timeout, and the lock screen
   picture now say that they apply to all game profiles.
 - When you delete a game profile with "Also delete its files" selected, all
@@ -126,12 +134,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   sound before it sends the lighting. Before, the lighting could follow right
   away, and at a start the keyboard didn't answer the first lighting command in
   time.
-- An installed Commander no longer takes itself for the portable version when
-  your settings are in a folder named `config` next to the program. It takes
-  over the theme, the sidebar, the battery icon, the device whose profile it
-  follows, and the names and switches of your devices from
-  `config\commander`. For your safety it doesn't take over the rest: check
-  your update and log settings, and turn on your plugins again.
+- An installed Commander no longer runs as the portable version when your
+  settings are in a folder named `config` next to the program. It copies the
+  theme, the sidebar, the battery icon, the device whose profile it follows, and
+  the names of your devices and which ones are turned on from
+  `config\commander`. For your safety it doesn't copy the rest: check your update
+  and log settings, and turn on your plugins again.
 - The Setup now tells you when it couldn't save your configuration folder, Start
   with Windows, or the update check. Until now, only a log said so.
 

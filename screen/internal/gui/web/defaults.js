@@ -45,7 +45,7 @@
   }
 
   function askRestoreMore() {
-    return "The buttons, names, and stored lighting go back to how they were before you used Commander. Pictures and backgrounds stay as they are. Commander then stops using " + the() + " until you restore your Commander settings.";
+    return "This replaces the buttons, names, and stored lighting on " + the() + ". Pictures and backgrounds stay as they are. Commander then stops using " + the() + " until you restore your Commander settings.";
   }
 
   function askSave() {
@@ -401,10 +401,10 @@
       var atRest = flag("rest");
       var off = blocked();
       // The lines and buttons that name the KB7, by the name it has now.
-      setText(intro, "Default settings: how " + the() + " was before you used Commander.");
+      setText(intro, "Default settings: what Restore default settings puts back on " + the() + ".");
       setText(toHint, "Commander stops using " + the() + " until you restore your Commander settings.");
       setText(onHint, "Restores your buttons, names, lighting, and pictures on " + the() + ".");
-      setText(resetIntro, "Erases everything on " + the() + " and restores its factory settings: buttons, names, lighting effects, pictures, and backgrounds.");
+      setText(resetIntro, "Erases everything on " + the() + ", including buttons, names, lighting effects, pictures, and backgrounds, and restores its factory settings.");
       setText(resetBtn, resetButton());
       setText(problem, sd.loadError);
       setText(status, sd.info ? savedLine(sd.info) : (sd.loadError ? "" : "Reading the default settings"));

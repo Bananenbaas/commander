@@ -294,7 +294,7 @@
       s.edit();
       var turn = !!other && to.device === device.id && !!api.onPlaced && !!api.onPlaced(to.profile);
       s.leave([
-        res.labelDropped ? words.labelLeft(api.names.possessiveAtStart(device.id), api.names.inSentence(to.device)) : "",
+        res.labelDropped ? words.labelLeft(api.names.atStart(to.device)) : "",
         res.titleCut ? words.textCut(D.find(res.target, res.page, res.position).title) : "",
         res.lightDropped ? words.lightLeft(where ? api.names.atStart(to.device) : "", res.lightDropped) : "",
         mode === "move" && D.holdingOff(button).length ? words.holdsAgain : ""

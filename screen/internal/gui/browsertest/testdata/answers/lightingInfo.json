@@ -2,7 +2,7 @@
   "effects": [
     {
       "name": "breathing",
-      "help": "The whole keyboard fades in and out. The color changes when it's at its dimmest.",
+      "help": "The whole keyboard fades in and out. The color changes each time the light is at its dimmest.",
       "needsKeys": false,
       "settings": [
         {

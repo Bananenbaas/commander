@@ -554,7 +554,7 @@ func TestSizeAndFont(t *testing.T) {
 	p.js(`(function (all) { return [all[0].parentNode.getAttribute("role"), all[0].parentNode.getAttribute("aria-label")].concat(all.map(function (n) {
 		return [n.textContent, n.getAttribute("aria-label"), n.title, n.getAttribute("aria-pressed")].join(" ");
 	})); }(Array.from(document.querySelectorAll('[data-key^="pop:size:"]'))))`, &sizes)
-	same(t, "the sizes", sizes, []string{"group", "Title size", "A Small  false", "A Medium  true", "A Large  false"})
+	same(t, "the sizes", sizes, []string{"group", "Text size", "A Small  false", "A Medium  true", "A Large  false"})
 	var fonts []string
 	p.js(`Array.from(document.querySelectorAll('`+fontList+` option')).map(function (n) { return n.value + "=" + n.textContent; })`, &fonts)
 	same(t, "the fonts", fonts, []string{"=Barlow Condensed SemiBold", "Orbitron=Orbitron", "Rajdhani SemiBold=Rajdhani SemiBold", "Share Tech Mono=Share Tech Mono", ":more=More fonts..."})
@@ -636,7 +636,7 @@ func TestLinesOfTheLook(t *testing.T) {
 	left, right := p.side(".bpop-stage").Right+16, p.side(popupSave).Right
 	icons, colors := p.side(icon("none")), p.side(paint("blue"))
 	near(t, "the top of the first label, as the preview", p.side(".bstyle .label-caps").Top, p.side(".bpop-stage").Top)
-	for what, at := range map[string]side{"the icons": icons, "the colors": colors, "the sizes": p.side(`[aria-label="Title size"]`)} {
+	for what, at := range map[string]side{"the icons": icons, "the colors": colors, "the sizes": p.side(`[aria-label="Text size"]`)} {
 		near(t, "the left edge of "+what, at.Left, left)
 	}
 	for what, at := range map[string]side{"the icons": p.side(icon("chat")), "More icons...": p.side(moreIcons), "the colors": p.side(paint("purple")), "any color": p.side(anyPaint), "the fonts": p.side(fontList)} {

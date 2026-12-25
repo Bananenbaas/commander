@@ -314,7 +314,7 @@ the KB7; a name or a program another game profile has now is refused as a
 save refuses it ("There's already a game profile called Elite."). The
 sidebar lists the game profiles in the order they were made, the default
 profile first. The default profile, Desktop until another is chosen, is the
-profile shown when no game runs ("When the program closes, Commander switches
+profile shown when no game runs ("When the linked program closes, Commander switches
 back to Desktop.", with the default profile's name): it always has a KB7 profile, has no program
 and cannot be deleted. Its page has **Name** like every game profile, so it
 can be renamed; the name is checked the same way (not empty, not the name of
@@ -358,8 +358,8 @@ lowest free place, a copy of the default profile's (not shown when all five
 are in use).
 
 **The Advanced tab** is the way back to the KB7 as it was before using
-Commander. It opens with "Default settings: how the KB7 was before you used
-Commander." The default settings are a copy of the keyboard's tables (the
+Commander. It opens with "Default settings: what Restore default settings puts
+back on the KB7." The default settings are a copy of the keyboard's tables (the
 five profile names, and per profile the buttons, the widget types and the
 stored lighting) that Commander saves the first time it saves to the KB7,
 before it writes anything. The tab says when they were saved and whether
@@ -395,8 +395,8 @@ cannot be written, the ones saved before stay the default settings.
 
 **Factory reset**, the section at the bottom of the tab, is something else
 than restoring the default settings: it sends the keyboard's own reset, which
-"erases everything on the KB7 and restores its factory settings:
-buttons, names, lighting effects, pictures, and backgrounds". It is meant
+"erases everything on the KB7, including buttons, names, lighting effects,
+pictures, and backgrounds, and restores its factory settings". It is meant
 for a keyboard you hand on: restoring the default settings leaves pictures and
 backgrounds on it. **Factory reset the KB7** asks first:
 "This erases everything stored on the KB7, including what other software put
@@ -444,8 +444,8 @@ of it goes into the configuration folder except the default settings.
   "Set outside Commander" and keeps it unless you choose something else.
 - **Sensitivity**: the DPI levels (up to five, from the values the mouse
   offers), the default DPI and the report rate.
-- **Advanced**: "Default settings: how the G703 was before you used
-  Commander.", when they were saved, and **Restore default settings**,
+- **Advanced**: "Default settings: what Restore default settings puts back on
+  the G703.", when they were saved, and **Restore default settings**,
   which asks first and writes them back. Commander saves them right before its
   first change to the G703. When Logitech's LampArray service is installed,
   its card shows whether it runs and turns it off and on.
@@ -846,7 +846,19 @@ Three things you may have to change by hand:
 
 #### Going back to an earlier version of Commander
 
-An earlier version can't read the new folders. Do this in the order given:
+**To v0.3.0-beta.3.** This version reads the same folders, so you can start it
+with your settings as they are. Two things to know:
+
+- If you turned off holding for a button with a dangerous plugin action, turn it
+  back on first: select the button, select Change under What this button does, and
+  choose After you hold it. v0.3.0-beta.3 can't read `confirm_off`, the line this
+  leaves in the button's file. With that line in one file, it loads none of your
+  game profiles for the DisplayPad, or no KB7 settings at all.
+- A button that shows a plugin's value under its name has a small box between the
+  two in v0.3.0-beta.3.
+
+**To a version that kept its files in the old places**, such as `games/` and
+`kb7/`. Such a version can't read the new folders. Do this in the order given:
 
 1. Stop Commander.
 2. Make a folder outside the configuration folder, and move `profiles/`,
@@ -858,7 +870,7 @@ An earlier version can't read the new folders. Do this in the order given:
    folder. When there is a `before-conversion-2/` or later, copy those after it
    in the same way, the newest last, and let them replace files.
 
-`settings.toml` has to go: an earlier version takes it for a layout of the KB7
+`settings.toml` has to go: such a version takes it for a layout of the KB7
 and refuses the folder. What you changed after the conversion is only in the
 folder of step 2.
 
