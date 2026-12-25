@@ -123,7 +123,7 @@ func TestGameProfileDeviceRows(t *testing.T) {
 		`out.push({ id: "displaypad", kind: pad });`,
 		`if (listed("g703")) {`,
 		`out.push({ id: "g703", kind: "g703" });`,
-		`return { name: names.bare(row.id), text: rowText(row, def), help: rowHelp(row, def) };`,
+		`return { id: row.id, name: names.bare(row.id), text: rowText(row, def), help: rowHelp(row, def) };`,
 		`var row = el("div", "row gdevice");`,
 		`row.appendChild(el("span", "gdevice-name", r.name));`,
 	} {

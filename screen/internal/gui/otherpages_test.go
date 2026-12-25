@@ -53,7 +53,7 @@ func TestGamePagesCards(t *testing.T) {
 		"add(form, nameSec.node, progSec.node, devSec.node, endLine, acts, copying.note, copying.problem, deleteNote);",
 		"add(node, bar, problem, form, kept.node);",
 		`r.row = el("div", "row gdevice");`,
-		"add(r.row, r.name, r.what, r.help, r.count, r.act, r.edit);",
+		"add(r.row, r.name, r.what, r.help.node, r.count, r.act, r.edit);",
 		`r.what = el("span", "gdevice-what");`,
 		`var what = el("span", "gdevice-what", r.text.slice(r.name.length + 1));`,
 	} {

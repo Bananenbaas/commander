@@ -20,7 +20,8 @@ func TestPlaceTexts(t *testing.T) {
 		`return "Take off " + names.inSentence(id);`,
 		`return "Put on " + names.inSentence(id);`,
 		`return "All " + max + " profiles on " + names.inSentence(id) + " are in use. Take another game profile off " + names.inSentence(id) + " first.";`,
-		`return "Take " + name + " off " + names.inSentence(id) + "? Commander keeps its settings for " + names.inSentence(id) + ". While " + name + " is active, " + names.inSentence(id) + " shows " + def + ".";`,
+		`return "Take " + name + " off " + names.inSentence(id) + "?";`,
+		`return "Commander keeps its settings for " + names.inSentence(id) + ". While " + name + " is active, " + names.inSentence(id) + " shows " + def + ".";`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("games.js lacks %s", want)
@@ -33,11 +34,12 @@ func TestPlaceTexts(t *testing.T) {
 		"var text = on ? ownLine(p.id) : defaultLine(p.id, deskName());",
 		"var name = names.bare(p.id);",
 		"setText(r.what, text.slice(name.length + 1));",
-		"setHelp(r.what, r.help, on ? ownHelp(p.id) : defaultHelp(p.id, deskName()));",
+		"r.help.say(aboutRow(p.id), on ? ownHelp(p.id) : defaultHelp(p.id, deskName()));",
 		"setText(r.count, inUseLine(inUse(p, on), p.max));",
 		"var act = on ? takeOffText(p.id) : putOnText(p.id);",
 		"setText(r.full, choose && !on && ed.fullAt === p.id ? fullLine(p.id, p.max) : \"\");",
-		"askDlg.open(takeOffQuestion(savedName(), p.id, deskName()), takeOffText(p.id), r.act, function () {",
+		"askDlg.open(takeOffQuestion(savedName(), p.id), takeOffText(p.id), r.act, function () {",
+		"}, takeOffMore(savedName(), p.id, deskName()));",
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("games.js lacks %s", want)

@@ -116,22 +116,8 @@
     return "This profile isn't stored on " + names.inSentence(id) + ", so " + names.inSentence(id) + " stays on " + def + ".";
   }
 
-  // helpMark is the small "?" behind a row; the row's text carries the
-  // help as its title, and the mark shows it on hover too.
-  function helpMark() {
-    var m = document.createElement("span");
-    m.className = "bstep-q";
-    m.textContent = "?";
-    m.setAttribute("aria-hidden", "true");
-    return m;
-  }
-
-  // setHelp puts the help text on a row's text and on its mark.
-  function setHelp(what, mark, text) {
-    if (what.title !== text) {
-      what.title = text;
-      mark.title = text;
-    }
+  function aboutRow(id) {
+    return "About " + names.bare(id);
   }
 
   function defaultLine(id, def) {
@@ -154,8 +140,12 @@
     return "All " + max + " profiles on " + names.inSentence(id) + " are in use. Take another game profile off " + names.inSentence(id) + " first.";
   }
 
-  function takeOffQuestion(name, id, def) {
-    return "Take " + name + " off " + names.inSentence(id) + "? Commander keeps its settings for " + names.inSentence(id) + ". While " + name + " is active, " + names.inSentence(id) + " shows " + def + ".";
+  function takeOffQuestion(name, id) {
+    return "Take " + name + " off " + names.inSentence(id) + "?";
+  }
+
+  function takeOffMore(name, id, def) {
+    return "Commander keeps its settings for " + names.inSentence(id) + ". While " + name + " is active, " + names.inSentence(id) + " shows " + def + ".";
   }
 
   // placesOf are the devices of the gameProfile answer that hold game
@@ -302,8 +292,9 @@
 
   // deleteQuestion is the question asked before name is deleted.
   function deleteQuestion(name) {
-    return "Delete " + name + "? It's removed from Commander and from every device.";
+    return "Delete " + name + "?";
   }
+  var DELETE_MORE = "It's removed from Commander and from every device.";
 
   var logic = {
     fileName: fileName,
@@ -350,6 +341,9 @@
     var question = el("h2", "work-title");
     question.id = key + "-q";
     dlg.setAttribute("aria-labelledby", question.id);
+    var more = el("p", "work-note", DELETE_MORE);
+    more.id = key + "-b";
+    dlg.setAttribute("aria-describedby", more.id);
     var check = el("label", "bcheck");
     var filesBox = el("input");
     filesBox.type = "checkbox";
@@ -367,6 +361,7 @@
     row.appendChild(delBtn);
     row.appendChild(keepBtn);
     dlg.appendChild(question);
+    dlg.appendChild(more);
     dlg.appendChild(check);
     dlg.appendChild(hint);
     dlg.appendChild(row);
@@ -809,7 +804,7 @@
       r.row.setAttribute("role", "group");
       r.name = el("span", "gdevice-name");
       r.what = el("span", "gdevice-what");
-      r.help = helpMark();
+      r.help = window.CommanderTips.help({ key: "gp:about:" + id });
       r.count = el("span", "gcount");
       r.act = btn("", "bsmall", function () {
         if (r.p && typeof placeOf(ed.draft, r.p.id) === "number") {
@@ -825,7 +820,7 @@
           api.openProfile(n);
         }
       });
-      add(r.row, r.name, r.what, r.help, r.count, r.act, r.edit);
+      add(r.row, r.name, r.what, r.help.node, r.count, r.act, r.edit);
       // Text 11, after Put on with every place in use.
       r.full = el("p", "note gfull");
       r.full.setAttribute("role", "status");
@@ -1023,7 +1018,7 @@
         var name = names.bare(p.id);
         setText(r.name, name);
         setText(r.what, text.slice(name.length + 1));
-        setHelp(r.what, r.help, on ? ownHelp(p.id) : defaultHelp(p.id, deskName()));
+        r.help.say(aboutRow(p.id), on ? ownHelp(p.id) : defaultHelp(p.id, deskName()));
         setText(r.count, inUseLine(inUse(p, on), p.max));
         r.row.setAttribute("aria-label", name);
         var act = on ? takeOffText(p.id) : putOnText(p.id);
@@ -1077,13 +1072,13 @@
         return;
       }
       var p = r.p;
-      askDlg.open(takeOffQuestion(savedName(), p.id, deskName()), takeOffText(p.id), r.act, function () {
+      askDlg.open(takeOffQuestion(savedName(), p.id), takeOffText(p.id), r.act, function () {
         if (ed.draft) {
           setPlace(ed.draft, p.id, null);
           changed();
           save();
         }
-      });
+      }, takeOffMore(savedName(), p.id, deskName()));
     }
 
     function drawDevices() {
@@ -1094,7 +1089,7 @@
       // The default profile's name, for "Desktop" in the texts.
       var def = namedDesktop("Desktop", deskName());
       var rows = deviceRows(ed.saved, ed.desktop, listed).map(function (row) {
-        return { name: names.bare(row.id), text: rowText(row, def), help: rowHelp(row, def) };
+        return { id: row.id, name: names.bare(row.id), text: rowText(row, def), help: rowHelp(row, def) };
       });
       devSec.node.hidden = holders === 0 && rows.length === 0;
       var shape = JSON.stringify(rows);
@@ -1107,9 +1102,7 @@
           var what = el("span", "gdevice-what", r.text.slice(r.name.length + 1));
           row.appendChild(what);
           if (r.help) {
-            var mark = helpMark();
-            setHelp(what, mark, r.help);
-            row.appendChild(mark);
+            row.appendChild(window.CommanderTips.help({ key: "gp:about:" + r.id, name: aboutRow(r.id), text: r.help }).node);
           }
           return row;
         }));

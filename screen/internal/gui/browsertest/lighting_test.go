@@ -36,10 +36,13 @@ func TestBrightnessSetOnTheDevice(t *testing.T) {
 			first = name
 		}
 		same(t, "the text of the checkbox", p.say(".lstrip .bcheck"), "Use the brightness set on "+name)
-		same(t, "the mark beside it", p.say(".lstrip .bcheck + .bstep-q"), "?")
+		same(t, "the mark beside it", p.say(".lstrip .bcheck + .bhelp"), "?")
 		help := first + " has a brightness of its own, which you change with Fn+Up and Fn+Down. With this checked, Commander leaves that brightness as it is. With it unchecked, you set the brightness here, for this profile."
-		same(t, "the help on the mark", p.attribute(".lstrip .bstep-q", "title"), help)
-		same(t, "the help on the checkbox, for a screen reader", p.attribute(brightnessBox, "title"), help)
+		p.setFocus(".lstrip .bstep-q")
+		same(t, "the help on the mark", p.say(".btip"), help)
+		var heard string
+		p.js(`document.getElementById(document.querySelector("`+brightnessBox+`").getAttribute("aria-describedby")).textContent`, &heard)
+		same(t, "the help on the checkbox, for a screen reader", heard, help)
 	})
 }
 

@@ -9,7 +9,7 @@ import (
 )
 
 func init() {
-	comparedTests = append(comparedTests, TestOneFormOfANotice, TestServiceNoticeHasOneColor)
+	comparedTests = append(comparedTests, TestOneFormOfANotice, TestQuestionsHaveOneForm, TestServiceNoticeHasOneColor)
 }
 
 func caseNamed(t *testing.T, name string) special {
@@ -79,6 +79,31 @@ func TestOneFormOfANotice(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestQuestionsHaveOneForm(t *testing.T) {
+	alongside(t)
+	for _, c := range specialCases {
+		if !strings.HasPrefix(c.name, "question: ") {
+			continue
+		}
+		t.Run(strings.TrimPrefix(c.name, "question: "), func(t *testing.T) {
+			t.Parallel()
+			p := c.open(t, "dark", false)
+			var is struct{ Asks, More, Says string }
+			p.js(`(function (d) {
+				var more = document.getElementById(d.getAttribute("aria-describedby") || "");
+				return { asks: document.getElementById(d.getAttribute("aria-labelledby")).textContent, more: more ? more.className : "", says: more ? more.textContent : "" };
+			}(document.querySelector("dialog[open]")))`, &is)
+			if strings.Index(is.Asks, "?") != len(is.Asks)-1 {
+				t.Errorf("the heading is %q, want only the question", is.Asks)
+			}
+			same(t, "the form of what follows", is.More, "work-note")
+			if is.Says == "" {
+				t.Error("nothing says what follows")
+			}
+		})
 	}
 }
 

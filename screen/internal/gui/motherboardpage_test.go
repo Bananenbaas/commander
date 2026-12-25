@@ -54,6 +54,11 @@ function el(tag, cls, text) {
   n.words = text || "";
   return n;
 }
+window.CommanderTips = { help: function (o) {
+  var b = el("button", o.cls, "?");
+  b.attrs["data-key"] = o.key;
+  return { node: b };
+} };
 function find(n, ok) {
   return n.kids.reduce(function (got, k) { return got || (ok(k) ? k : find(k, ok)); }, null);
 }

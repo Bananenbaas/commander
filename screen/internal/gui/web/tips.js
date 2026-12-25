@@ -1,0 +1,135 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+"use strict";
+
+(function () {
+  var GAP = 8;
+  var made = 0;
+  var tip = null;
+  var tipOf = null;
+  var gone = new MutationObserver(function () {
+    if (tipOf && !tipOf.isConnected) {
+      close();
+    }
+  });
+
+  function close() {
+    if (!tip) {
+      return false;
+    }
+    window.removeEventListener("scroll", follow, true);
+    document.removeEventListener("keydown", escape, true);
+    gone.disconnect();
+    tip.remove();
+    tip = tipOf = null;
+    return true;
+  }
+
+  function closeOf(at) {
+    if (tipOf === at) {
+      close();
+    }
+  }
+
+  function put() {
+    var from = tipOf.getBoundingClientRect();
+    var is = tip.getBoundingClientRect();
+    var above = from.top - is.height - GAP;
+    tip.style.left = Math.max(GAP, Math.min(from.left - GAP, window.innerWidth - is.width - GAP)) + "px";
+    tip.style.top = (above >= GAP ? above : from.bottom + GAP) + "px";
+  }
+
+  function follow() {
+    var at = tipOf.getBoundingClientRect();
+    if (tipOf.contains(document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2))) {
+      put();
+    } else {
+      close();
+    }
+  }
+
+  function escape(e) {
+    if (e.key === "Escape" && close()) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }
+
+  function open(at, words) {
+    var dialog = at.closest("dialog");
+    var text = document.createElement("span");
+    close();
+    tip = document.createElement("div");
+    tip.className = "btip";
+    text.textContent = words;
+    tip.appendChild(text);
+    tipOf = at;
+    (dialog || document.body).appendChild(tip);
+    put();
+    window.addEventListener("scroll", follow, true);
+    gone.observe(document.body, { childList: true, subtree: true });
+    if (!dialog) {
+      document.addEventListener("keydown", escape, true);
+    }
+  }
+
+  function named(b, name) {
+    b.setAttribute("aria-label", name);
+    b.addEventListener("mouseenter", function () {
+      open(b, name);
+    });
+    b.addEventListener("focus", function () {
+      if (b.matches(":focus-visible")) {
+        open(b, name);
+      }
+    });
+    ["mouseleave", "blur"].forEach(function (type) {
+      b.addEventListener(type, function () {
+        closeOf(b);
+      });
+    });
+  }
+
+  function help(o) {
+    var node = document.createElement("span");
+    var b = document.createElement("button");
+    var words = document.createElement("span");
+    made += 1;
+    node.className = "bhelp";
+    b.className = o.cls || "bstep-q";
+    b.type = "button";
+    b.textContent = "?";
+    b.setAttribute("data-key", o.key);
+    words.id = "tip-" + made;
+    words.hidden = true;
+    b.setAttribute("aria-describedby", words.id);
+
+    function say(name, text) {
+      b.setAttribute("aria-label", name || "?");
+      if (words.textContent !== text) {
+        words.textContent = text;
+        if (tipOf === b) {
+          open(b, text);
+        }
+      }
+    }
+
+    ["mouseenter", "focus"].concat(o.onClick ? [] : "click").forEach(function (type) {
+      b.addEventListener(type, function () {
+        open(b, words.textContent);
+      });
+    });
+    if (o.onClick) {
+      b.addEventListener("click", o.onClick);
+    }
+    ["mouseleave", "blur"].forEach(function (type) {
+      b.addEventListener(type, close);
+    });
+    b.addEventListener("keydown", escape);
+    say(o.name, o.text || "");
+    node.appendChild(b);
+    node.appendChild(words);
+    return { node: node, id: words.id, say: say };
+  }
+
+  window.CommanderTips = { help: help, named: named, close: close };
+})();

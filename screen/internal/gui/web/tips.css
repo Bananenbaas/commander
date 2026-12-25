@@ -1,0 +1,30 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+.bhelp { display: inline-flex; }
+
+.bhelp > .bstep-q {
+  flex: none;
+  padding: 0;
+  cursor: help;
+}
+
+.bhelp > .bstep-q:is(:hover, :focus-visible) {
+  border-color: var(--text);
+  color: var(--text);
+}
+
+.btip {
+  position: fixed;
+  z-index: 60;
+  max-width: 300px;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--text-muted);
+  border-radius: var(--r-ctl);
+  background: var(--bg-raised);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--bg-sunk) 70%, transparent);
+  color: var(--text);
+  font-size: var(--t-note);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}

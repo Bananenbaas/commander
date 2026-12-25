@@ -514,7 +514,7 @@
   "question: delete a game profile": [
     "page: game:profiles/space-trader.toml",
     "status: dot ok, Running · Space Trader",
-    "dialog: Delete Space Trader? It's removed from Commander and from every device. / Also delete its files / If you don't, its files stay on this PC and you can restore the game profile from New. / Delete / Keep",
+    "dialog: Delete Space Trader? / It's removed from Commander and from every device. / Also delete its files / If you don't, its files stay on this PC and you can restore the game profile from New. / Delete / Keep",
     "focus: button Keep"
   ],
   "question: factory reset": [
@@ -569,7 +569,7 @@
   "question: take off the KB7": [
     "page: game:profiles/space-trader.toml",
     "status: dot ok, Running · Space Trader",
-    "dialog: Take Space Trader off the KB7? Commander keeps its settings for the KB7. While Space Trader is active, the KB7 shows Desktop. / Take off the KB7 / Cancel",
+    "dialog: Take Space Trader off the KB7? / Commander keeps its settings for the KB7. While Space Trader is active, the KB7 shows Desktop. / Take off the KB7 / Cancel",
     "focus: button Cancel"
   ],
   "rename": [

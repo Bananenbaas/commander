@@ -412,7 +412,7 @@
     var arrows = el("span", "larrows", [up, down]);
     var node = el("li", "bsteprow", [number, set, arrows, remove]);
     if (help) {
-      what.appendChild(help);
+      what.appendChild(help.node);
     }
     made += 1;
     number.id = "bsteprow-n" + made;
@@ -430,7 +430,7 @@
         fields.keyed[key].setAttribute("data-key", "pop:" + key + ":" + at);
       });
       if (help) {
-        help.firstElementChild.setAttribute("data-key", "pop:help:" + at);
+        help.node.firstElementChild.setAttribute("data-key", "pop:help:" + at);
       }
       [[up, "up", W.up], [down, "down", W.down], [remove, "remove", W.remove]].forEach(function (b) {
         b[0].setAttribute("data-key", "pop:" + b[1] + ":" + at);

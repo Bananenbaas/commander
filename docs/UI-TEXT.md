@@ -139,8 +139,8 @@ under Mouse idle") or its words ("Color when Commander is closed").
 
 1. The question, naming the device: "Restore the default settings of the
    KB7?"
-2. One or two sentences: what changes, what stays, whether it can be
-   undone.
+2. One or two sentences under it, in normal text: what changes, what stays,
+   whether it can be undone. The heading holds nothing but the question.
 3. Two buttons: the action, in the same words as the button that opened the
    question, and **Cancel**. Focus goes to Cancel.
 
@@ -517,11 +517,13 @@ Three forms, each with one job. A thing gets one of them, never two.
   is always visible and one or two short sentences: "Commander uses this
   profile while this program is running."
 - **A "?"** behind a word or a line says what it means, for whoever does
-  not know yet. It shows only on hover, so the page stays quiet: the "?"
-  behind a step's name (there it also opens with the keyboard and with a
-  click, and Esc closes it), behind a row of "What each device does", beside the
+  not know yet. The page stays quiet until someone asks: the "?" is a button
+  whose explanation shows while the pointer is on it, while it has the keyboard's
+  focus, and after a click, and Esc closes it (`web/tips.js`, for every "?"). It
+  stands behind a step's name, behind a row of "What each device does", beside the
   checkbox "Use the brightness set on the KB7", and in a vendor service
-  notice (there it opens the help page).
+  notice (there a click opens the help page). A screen reader hears its name
+  first: "About Press keys", "About KB7", "About this setting".
 
 A line that says what a device does names the device and uses a verb:
 "Uses this profile's settings", "Uses Desktop's buttons", "Not affected".

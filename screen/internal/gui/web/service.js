@@ -215,26 +215,27 @@
     }
 
     // helpButton is the small square "?" after the text and before the
-    // switch. On hover it says what the case means and what the switch
+    // switch. On hover and with the keyboard's focus it says what the case
+    // means and what the switch
     // does; a click opens the section about the service on the help page in
     // the browser. Commander picks the address from its table.
     function helpButton(note) {
-      var b = el("button", "bsmall bicon", "?");
-      b.type = "button";
-      b.setAttribute("data-key", device + ":service:help");
-      b.title = note;
-      b.setAttribute("aria-label", dev.about || ABOUT);
-      b.addEventListener("click", function () {
-        if (sv.helpError) {
-          sv.helpError = "";
-          redraw();
+      return window.CommanderTips.help({
+        key: device + ":service:help",
+        cls: "bsmall bicon",
+        name: dev.about || ABOUT,
+        text: note,
+        onClick: function () {
+          if (sv.helpError) {
+            sv.helpError = "";
+            redraw();
+          }
+          api.call("serviceHelp", { device: device }).then(null, function (err) {
+            sv.helpError = api.plainError(HELP_FAILED, err);
+            redraw();
+          });
         }
-        api.call("serviceHelp", { device: device }).then(null, function (err) {
-          sv.helpError = api.plainError(HELP_FAILED, err);
-          redraw();
-        });
-      });
-      return b;
+      }).node;
     }
 
     // powerIcon is the standard power symbol (IEC 5009): an open circle

@@ -281,11 +281,11 @@ func TestServiceNoticeForm(t *testing.T) {
 		`return phrased(f.on ? OTHER_ON : OTHER_OFF);`,
 	})
 	inOrder(t, "helpButton", fnBody(t, js, "service.js", "helpButton", "note"), []string{
-		`var b = el("button", "bsmall bicon", "?");`,
-		`b.type = "button";`,
-		`b.setAttribute("data-key", device + ":service:help");`,
-		`b.title = note;`,
-		`b.setAttribute("aria-label", dev.about || ABOUT);`,
+		`return window.CommanderTips.help({`,
+		`key: device + ":service:help",`,
+		`cls: "bsmall bicon",`,
+		`name: dev.about || ABOUT,`,
+		`text: note,`,
 		`api.call("serviceHelp", { device: device }).then(null, function (err) {`,
 	})
 	inOrder(t, "switchButton", fnBody(t, js, "service.js", "switchButton", "c"), []string{

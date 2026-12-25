@@ -1463,6 +1463,7 @@ h1 {
    the question as its heading, the box with its line under it, and the
    answers. */
 .gdialog .bcheck { display: flex; }
+.gdialog .work-note + .bcheck { margin-top: var(--s4); }
 .gdialog .note { margin: 0 0 0 21px; }
 .gdialog .bacts { margin-top: var(--s4); }
 .gdialog .work-note { overflow-wrap: anywhere; }
@@ -1803,7 +1804,7 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 }
 
 .lkeep { display: flex; align-items: center; min-width: 0; }
-.lkeep > .bstep-q { flex: 0 0 auto; cursor: help; }
+.lkeep > .bhelp { flex: 0 0 auto; }
 
 /* A part in the list: its name over its summary, and the switch of an
    extra. */
@@ -2218,8 +2219,8 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 
 /* The "?" behind what a row says; it takes the room that is left, so the
    count and the buttons stay at the row's right end. */
-.gdevice-what[title] { cursor: help; }
-.gdevice > .bstep-q { flex: 0 0 auto; margin-left: 0; margin-right: auto; cursor: help; }
+.gdevice > .bhelp { flex: 0 0 auto; margin-right: auto; }
+.gdevice .bstep-q { margin-left: 0; }
 
 .gdevice + .gdevice,
 .gplace + .gplace,
