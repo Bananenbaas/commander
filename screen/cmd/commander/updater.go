@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/control"
@@ -40,6 +41,7 @@ const (
 	installFailed  = "Could not install the update"
 	busyText       = "An update check or install is already running."
 	noGitHubText   = "Commander can't reach GitHub."
+	driveFullText  = "The drive is full."
 )
 
 var errNotChecked = errors.New("it is not the file that was checked")
@@ -120,12 +122,28 @@ func (u *updater) pendingRestart() func() error {
 
 var errDevBuild = errors.New("this is a development build, so it doesn't check for updates")
 
-func checkError(err error) error {
+func isFromNetwork(err error) bool {
 	var ne net.Error
-	if errors.As(err, &ne) {
-		return &installError{text: noGitHubText, err: err}
+	if !errors.As(err, &ne) {
+		return false
 	}
-	return &installError{text: logReason, err: err}
+	_, isOnlyACode := ne.(syscall.Errno)
+	return !isOnlyACode
+}
+
+func updateReason(err error) string {
+	switch {
+	case errors.Is(err, update.ErrAssetAddress):
+		return update.ErrAssetAddress.Error()
+	case control.FolderReason(err) == control.ReasonFull:
+		return driveFullText
+	case isFromNetwork(err):
+		return noGitHubText
+	}
+	if why := plainReason(err); why != "" {
+		return why
+	}
+	return logReason
 }
 
 type asker int
@@ -170,7 +188,7 @@ func (u *updater) checkOutcome(ctx context.Context, by asker) error {
 	rels, err := u.releases(ctx)
 	if err != nil {
 		u.logf("update check failed: %v", err)
-		err = checkError(err)
+		err = &installError{text: updateReason(err), err: err}
 		if manual {
 			u.notify(checkFailTitle, err.Error(), nil)
 		}
@@ -179,6 +197,7 @@ func (u *updater) checkOutcome(ctx context.Context, by asker) error {
 	rel, ok, err := update.Pick(u.current, rels)
 	if err != nil {
 		u.logf("update check failed: %v", err)
+		err = &installError{text: updateReason(err), err: err}
 		if manual {
 			u.notify(checkFailTitle, err.Error(), nil)
 		}
@@ -272,18 +291,18 @@ func (u *updater) install(ctx context.Context, rel update.Release) (restart func
 	sum, err := u.download(ctx, rel, newFile)
 	if err != nil {
 		ours = !errors.Is(err, fs.ErrExist)
-		return fail(err.Error(), err)
+		return fail(updateReason(err), err)
 	}
 	u.swapMu.Lock()
 	if err := ctx.Err(); err != nil {
 		u.swapMu.Unlock()
 		err = fmt.Errorf("canceled, Commander is ending: %w", err)
-		return fail(err.Error(), err)
+		return fail(updateReason(err), err)
 	}
 	undo, err := swapIn(u.exe, newFile, oldFile)
 	if err != nil {
 		u.swapMu.Unlock()
-		return fail(err.Error(), err)
+		return fail(updateReason(err), err)
 	}
 	installed = true
 	u.mu.Lock()

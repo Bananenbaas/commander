@@ -86,7 +86,7 @@ func removeFile(path string) error {
 
 func (f updateFiles) reserve(exe string) (newFile, oldFile string, failed *installError) {
 	inTheWay := func(err error) *installError {
-		return &installError{text: "A file from an earlier update is in the way: " + err.Error(), err: err}
+		return &installError{text: "A file from an earlier update is in the way. " + updateReason(err), err: err}
 	}
 	wasNew, wasOld, err := f.load()
 	if err != nil {

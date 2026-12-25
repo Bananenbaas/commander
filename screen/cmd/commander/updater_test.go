@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"os"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -382,13 +384,73 @@ func TestInstallDownloadFails(t *testing.T) {
 		t.Error("a failed download changed the files")
 	}
 	n := f.notified()
-	if len(n) != 1 || !strings.Contains(n[0].text, "checksum") {
-		t.Errorf("notified %v, want the download error", n)
+	if len(n) != 1 || n[0].text != logReason {
+		t.Errorf("notified %v, want %q", n, logReason)
 	}
 	if _, err := u.install(context.Background(), beta2()); err == nil {
 		t.Error("second attempt did not fail the same way")
 	} else if strings.Contains(err.Error(), "already running") {
 		t.Errorf("a failed install kept the updater busy: %v", err)
+	}
+}
+
+func TestInstallSaysTheCauseInPlainWords(t *testing.T) {
+	const newFile = `C:\Games\commander.exe.new`
+	at := func(err error) error {
+		return fmt.Errorf("creating the file: %w", &fs.PathError{Op: "open", Path: newFile, Err: err})
+	}
+	cases := map[string]struct {
+		err  error
+		want string
+	}{
+		"no connection":        {fmt.Errorf("downloading commander: %w", &net.OpError{Op: "dial", Net: "tcp", Err: errors.New("no such host")}), noGitHubText},
+		"too slow":             {fmt.Errorf("downloading commander: %w", context.DeadlineExceeded), noGitHubText},
+		"a file Windows holds": {at(fs.ErrPermission), "Windows won't let Commander open " + newFile + "."},
+		"a file not moved":     {&os.LinkError{Op: "rename", Old: newFile, New: `C:\Games\commander.exe`, Err: syscall.Errno(17)}, logReason},
+		"another cause":        {errors.New("server answered 500 Internal Server Error"), logReason},
+	}
+	if runtime.GOOS == "windows" {
+		cases["a file in use"] = struct {
+			err  error
+			want string
+		}{at(errSharingViolation), "Another program is using " + newFile + "."}
+		cases["a full drive"] = struct {
+			err  error
+			want string
+		}{at(syscall.Errno(112)), "The drive is full."}
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			u, f := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
+			var logged strings.Builder
+			u.logf = func(format string, args ...any) { fmt.Fprintf(&logged, format+"\n", args...) }
+			u.download = func(context.Context, update.Release, string) ([sha256.Size]byte, error) {
+				return [sha256.Size]byte{}, c.err
+			}
+			_, err := u.install(context.Background(), beta2())
+			if n := f.notified(); err == nil || err.Error() != c.want || len(n) != 1 || n[0].text != c.want {
+				t.Errorf("install = %v, notified %v, want %q", err, n, c.want)
+			}
+			if !errors.Is(err, c.err) || !strings.Contains(logged.String(), c.err.Error()) {
+				t.Errorf("the cause is gone: error %v, log %q", err, logged.String())
+			}
+		})
+	}
+}
+
+func TestInstallWithAFileInTheWay(t *testing.T) {
+	u, f := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
+	old := u.exe + oldSuffix
+	if err := os.MkdirAll(filepath.Join(old, "kept"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := u.files.save("", old); err != nil {
+		t.Fatal(err)
+	}
+	const want = "A file from an earlier update is in the way. " + logReason
+	_, err := u.install(context.Background(), beta2())
+	if n := f.notified(); err == nil || err.Error() != want || len(n) != 1 || n[0].text != want {
+		t.Errorf("install = %v, notified %v, want %q", err, n, want)
 	}
 }
 
@@ -437,7 +499,7 @@ func TestInstallCanceledAfterDownload(t *testing.T) {
 		return sha256.Sum256([]byte("new")), os.WriteFile(dst, []byte("new"), 0o644)
 	}
 	restart, err := u.install(ctx, beta2())
-	if err == nil || restart != nil || !strings.Contains(err.Error(), "canceled") {
+	if !errors.Is(err, context.Canceled) || restart != nil || err.Error() != logReason {
 		t.Fatalf("install = %v, %v", restart != nil, err)
 	}
 	if read(t, u.exe) != "old" || exists(u.exe+".new") || exists(u.exe+".old") {
@@ -511,8 +573,8 @@ func TestFailedInstallNotesADownloadThatStays(t *testing.T) {
 		write(t, filepath.Join(dst, "holds it"), "x")
 		return [sha256.Size]byte{}, errors.New("no network")
 	}
-	if _, err := u.install(context.Background(), beta2()); err == nil || err.Error() != "no network" {
-		t.Fatalf("install = %v, want the download error alone", err)
+	if _, err := u.install(context.Background(), beta2()); err == nil || err.Error() != logReason {
+		t.Fatalf("install = %v, want %q alone", err, logReason)
 	}
 	if n, o, _ := u.files.load(); n != left || o != "" {
 		t.Errorf("noted %q, %q; want %q alone", n, o, left)
