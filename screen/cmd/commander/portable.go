@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 )
 
 // portableFolder is the name of the configuration folder next to a portable
@@ -35,6 +37,36 @@ func portableConfig(exe string) string {
 // that folder is read as a layout.
 func portableHome(config string) string {
 	return filepath.Join(config, portableOwn)
+}
+
+func takeOverSettings(exe, portable string, logf func(string, ...any), dirs ...string) {
+	config := portableConfig(exe)
+	if config == "" || portable != "" {
+		return
+	}
+	for _, dir := range dirs {
+		if dir == "" || !samePath(dir, config) {
+			continue
+		}
+		took, err := appdata.TakeOverPortable(portableHome(config), config)
+		if err != nil {
+			logf("the settings in %s are not taken over: %v", portableHome(config), err)
+		} else if took {
+			logf("the settings in %s are taken over", portableHome(config))
+		}
+		return
+	}
+}
+
+func takeOverAtSetup(sa setupArgs, exe, portable string, logf func(string, ...any)) {
+	saved, err := appdata.LoadFolder()
+	if err != nil {
+		logf("setup: reading the settings: %v", err)
+	}
+	takeOverSettings(exe, portable, logf, sa.dir, saved)
+	if sa.movedFrom != "" {
+		takeOverSettings(filepath.Join(sa.movedFrom, installedExe), "", logf, sa.dir, saved)
+	}
 }
 
 // samePath reports whether a and b name the same folder: compared absolute,

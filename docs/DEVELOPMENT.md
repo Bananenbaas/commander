@@ -470,7 +470,10 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
   one Commander is installed in now, or the default. An install in another
   folder runs the old uninstaller before the files are copied, never after:
   the two share the apps list entry and the shortcut
-  (`docs/design/installer-portable.md`, "Program folder").
+  (`docs/design/installer-portable.md`, "Program folder"). An installed
+  Commander up to v0.3.0-beta.3 with such a `config\` ran as portable;
+  `takeOverSettings` moves its settings to `%APPDATA%` once, and must run
+  before `--setup` writes there, or it would undo the Setup's choices.
 - **Screen timeout**: report `0x0d` is written only right after it was read
   (`keyboard.ReadScreen`, which selects the names table first), never
   without that read in between: by `run` at most once per connect, when

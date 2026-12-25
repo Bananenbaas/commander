@@ -13,7 +13,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 - An installed Commander no longer takes itself for the portable version when
-  your settings are in a folder named `config` next to the program.
+  your settings are in a folder named `config` next to the program. It takes
+  over the settings it kept in `config\commander`, such as device names and
+  the theme.
 
 ## [0.3.0-beta.3] - 2026-12-25
 

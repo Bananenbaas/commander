@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 )
 
 // exeIn makes a folder with an empty commander.exe, and config next to it
@@ -116,5 +118,70 @@ func TestSamePath(t *testing.T) {
 		if got := samePath(c.a, c.b); got != c.want {
 			t.Errorf("samePath(%q, %q) = %v, want %v", c.a, c.b, got, c.want)
 		}
+	}
+}
+
+func TestTakeOverSettings(t *testing.T) {
+	useSettings(t)
+	exe := exeIn(t, true)
+	config := portableConfig(exe)
+	file := filepath.Join(portableHome(config), "settings.toml")
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("theme = \"dark\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	theme := func() string {
+		t.Helper()
+		got, err := appdata.LoadTheme()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+
+	takeOverSettings(exe, config, t.Logf, config)
+	if got := theme(); got != "system" {
+		t.Errorf("a portable Commander: theme %q, want system", got)
+	}
+	takeOverSettings(exe, "", t.Logf, "", t.TempDir())
+	if got := theme(); got != "system" {
+		t.Errorf("settings in another folder: theme %q, want system", got)
+	}
+	takeOverSettings("", "", t.Logf, config)
+	if got := theme(); got != "system" {
+		t.Errorf("without a program: theme %q, want system", got)
+	}
+	takeOverSettings(exe, "", t.Logf, t.TempDir(), strings.ToUpper(config))
+	if got := theme(); got != "dark" {
+		t.Errorf("installed with its settings in config: theme %q, want dark", got)
+	}
+	if got, err := appdata.LoadFolder(); err != nil || got != config {
+		t.Errorf("folder %q, %v; want %q", got, err, config)
+	}
+}
+
+func TestTakeOverAtSetupAfterAMove(t *testing.T) {
+	useSettings(t)
+	old := exeIn(t, true)
+	config := portableConfig(old)
+	file := filepath.Join(portableHome(config), "settings.toml")
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("theme = \"dark\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(old); err != nil {
+		t.Fatal(err)
+	}
+	if err := appdata.SaveFolder(config); err != nil {
+		t.Fatal(err)
+	}
+	sa := setupArgs{dir: t.TempDir(), movedFrom: filepath.Dir(old) + string(filepath.Separator)}
+	takeOverAtSetup(sa, exeIn(t, false), "", t.Logf)
+	if got, err := appdata.LoadTheme(); err != nil || got != "dark" {
+		t.Errorf("theme %q, %v; want dark", got, err)
 	}
 }

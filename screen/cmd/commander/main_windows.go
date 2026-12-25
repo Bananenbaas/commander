@@ -72,7 +72,7 @@ func commander(args []string) int {
 	// The installer's switch shows no window, also when its arguments are
 	// wrong, and writes only the user's settings, never portable ones.
 	if errors.Is(parseErr, errBadSetup) || (parseErr == nil && parsed.setup != nil) {
-		return setupMain(args, exe, parsed.setup)
+		return setupMain(args, exe, portable, parsed.setup)
 	}
 	if parseErr == nil && parsed.portable {
 		// Settings, logs and WebView2's data stay in the portable folder.
@@ -137,6 +137,7 @@ func commander(args []string) int {
 		messageBox(errorBoxText("Commander can't read its settings.", err), windows.MB_ICONWARNING)
 		return 1
 	}
+	takeOverSettings(exe, portable, logf, dir)
 	startLogSettings(logf)
 
 	// The tray exists before Serve starts, and OnState is only called by
@@ -503,7 +504,7 @@ func commander(args []string) int {
 // waits for: it writes the settings and the Run value as sa says, logs what
 // it did and returns the exit code, 0 when every step worked. sa is nil when
 // the arguments were not usable. It shows nothing.
-func setupMain(args []string, exe string, sa *setupArgs) int {
+func setupMain(args []string, exe, portable string, sa *setupArgs) int {
 	logw, err := appdata.OpenLog()
 	out := io.Discard
 	if err == nil {
@@ -516,6 +517,7 @@ func setupMain(args []string, exe string, sa *setupArgs) int {
 		logf("setup: unusable arguments: %q", args)
 		return 1
 	}
+	takeOverAtSetup(*sa, exe, portable, logf)
 	err = runSetup(*sa, setupDeps{
 		exe:              exe,
 		saveFolder:       appdata.SaveFolder,

@@ -213,6 +213,38 @@ func SaveFollow(device string) error {
 	return update(func(s *settings) { s.Follow = device })
 }
 
+func TakeOverPortable(home, folder string) (bool, error) {
+	if Portable() != "" {
+		return false, nil
+	}
+	settingsMu.Lock()
+	defer settingsMu.Unlock()
+	path := filepath.Join(home, "settings.toml")
+	raw, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("reading %s: %w", path, err)
+	}
+	var s settings
+	if err := toml.Unmarshal(raw, &s); err != nil {
+		return false, fmt.Errorf("reading %s: %w", path, err)
+	}
+	if _, _, err := loadUnlocked(); err != nil {
+		return false, err
+	}
+	taken := path + ".old"
+	if err := os.Rename(path, taken); err != nil {
+		return false, fmt.Errorf("renaming %s: %w", path, err)
+	}
+	s.Folder = folder
+	if err := save(s); err != nil {
+		return false, errors.Join(err, os.Rename(taken, path))
+	}
+	return true, nil
+}
+
 // load reads the settings under settingsMu. found is false when there is no
 // file yet; a file that cannot be read or parsed is an error.
 func load() (s settings, found bool, err error) {
