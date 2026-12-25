@@ -47,16 +47,16 @@ func TestAnsweredAfterAnotherProfileIsShown(t *testing.T) {
 			clicking(makeDefault, dialogGo)(p)
 		}, clicking(keyed("nav:game:profiles/deep-dive.toml"))},
 		"a symbol": {"importPicture", "Choosing", func(p *page) {
-			clicking(aButton)(p)
+			clicking(oldButton)(p)
 			p.next("__pickPicture", object{"change": object{"path": `C:\Example\example.png`}})
 			p.js(`Array.from(document.querySelectorAll(".bdock button")).filter(function (b) { return b.textContent === "Choose symbol"; })[0].click()`, nil)
 			p.forward(time.Second)
-		}, clicking(keyed("profile:0"), aButton)},
+		}, clicking(keyed("profile:0"), oldButton)},
 	}, func(t *testing.T, c struct {
 		call, busy  string
 		start, away func(*page)
 	}) {
-		p := open(t, screen{})
+		p := open(t, screen{oldButtons: c.call == "importPicture"})
 		p.next(c.call, object{"wait": true, "error": "busy"})
 		c.start(p)
 		c.away(p)
@@ -77,11 +77,11 @@ func TestStateWhileAButtonIsSent(t *testing.T) {
 		"move on the DisplayPad": {"displaypad", moveTo},
 		"copy on the KB7":        {"kb7", copyTo},
 	}, func(t *testing.T, c struct{ page, how string }) {
-		p := open(t, screen{})
+		p := open(t, screen{oldButtons: true})
 		if c.page != "kb7" {
 			p.visitTab(c.page, "")
 		}
-		p.click(aButton)
+		p.click(oldButton)
 		p.forward(time.Second)
 		p.click(c.how)
 		p.forward(time.Second)
@@ -111,8 +111,8 @@ func TestKeysInAQuestionWhileRecording(t *testing.T) {
 		records bool
 	}) {
 		const steps = ".bsteps"
-		p := open(t, screen{})
-		p.click(aButton)
+		p := open(t, screen{oldButtons: true})
+		p.click(oldButton)
 		p.forward(time.Second)
 		if c.records {
 			p.click(recordKeys)
@@ -133,8 +133,8 @@ func TestKeysInAQuestionWhileRecording(t *testing.T) {
 }
 
 func TestWorkDialogWhileRecording(t *testing.T) {
-	p := open(t, screen{})
-	clicking(aButton, recordKeys)(p)
+	p := open(t, screen{oldButtons: true})
+	clicking(oldButton, recordKeys)(p)
 	before := p.say(".bsteps")
 	p.failSave("not saved")
 	p.dialog("while recording", notSaved)

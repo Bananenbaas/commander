@@ -32,6 +32,8 @@ type special struct {
 	then    string
 	do      func(p *page)
 	also    string
+
+	oldButtons bool
 }
 
 func clicking(selectors ...string) func(*page) {
@@ -176,7 +178,7 @@ var dialogCases = []special{
 	{name: "question: save the KB7's default settings", page: "kb7", tab: "advanced", do: clicking(".sfoot .linkbtn")},
 	{name: "question: factory reset", page: "kb7", tab: "advanced", do: clicking(".sact .danger")},
 	{name: "question: restore the G703", page: "g703", tab: "g703:advanced", do: clicking(keyed("mp:restore"))},
-	{name: "copy a button", page: "kb7", tab: "buttons", do: clicking(".bplace:not(.empty)", ".bsel-acts [aria-haspopup=dialog]")},
+	{name: "copy a button", oldButtons: true, page: "kb7", tab: "buttons", do: clicking(".bplace:not(.empty)", ".bsel-acts [aria-haspopup=dialog]")},
 }
 
 var settingsCases = []special{
@@ -270,7 +272,7 @@ var barCases = []special{
 
 func (c special) open(t *testing.T, theme string, named bool) *page {
 	t.Helper()
-	p := open(t, screen{theme: theme, state: c.state, named: named, setup: changes(t, c.changes...), plans: c.plans})
+	p := open(t, screen{theme: theme, state: c.state, named: named, oldButtons: c.oldButtons, setup: changes(t, c.changes...), plans: c.plans})
 	if p.seen().Page != c.page {
 		p.visitTab(c.page, "")
 	}

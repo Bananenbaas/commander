@@ -69,7 +69,8 @@ func TestPadServiceNotice(t *testing.T) {
 		`parts.push(advanced.node());`,
 		`} else if (pg.tab === "screen") {`,
 		`parts.push(screenPanel);`,
-		`parts.push(chips, buttonsPanel);`,
+		`parts.push(chips);`,
+		`parts.push(buttonsPanel);`,
 		`replaceKeeping(panel, parts);`,
 		`kids.push(panel);`,
 	})
@@ -234,7 +235,7 @@ func TestDisplayPadSaysOnlyApprovedTexts(t *testing.T) {
 	for _, s := range []string{
 		"Buttons", "Screen", "Choosing", "Picture: ", "Could not use this file", "Could not save",
 		"Could not save: ", "Commander did not say why",
-		"Desktop", "Game profile", "Game profiles", " %",
+		"Desktop", "Game profile", "Game profiles", " %", " now",
 			// What joins the banner's two sentences.
 			" ",
 		// Not shown: how the page tells an error line by its start, and
@@ -315,7 +316,7 @@ func TestSidebarListsTheDisplayPad(t *testing.T) {
 		"modulePgs[id] = pages[id].create(pageApi());",
 		`label: m ? str(m.name) : id`,
 		"pg.stopRecording();",
-		"buttons: window.CommanderButtons || null",
+		"buttons: window.CommanderOldButtons ? window.CommanderButtons : window.CommanderButtonPage",
 		"var out = head(name, pg.lead());",
 	} {
 		if !strings.Contains(app, want) {

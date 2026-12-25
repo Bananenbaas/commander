@@ -16,15 +16,24 @@ import (
 )
 
 func KeyPicture(b *layout.Button) (*image.NRGBA, error) {
+	return drawKey(b, 1, picture.Render)
+}
+
+func LargeKeyPicture(b *layout.Button) (*image.NRGBA, error) {
+	return drawKey(b, picture.Large, picture.RenderLarge)
+}
+
+func drawKey(b *layout.Button, times int, render func(picture.Style) (*image.NRGBA, error)) (*image.NRGBA, error) {
+	side := Side * times
 	if b == nil {
-		return onBlack(nil, Side, Side), nil
+		return onBlack(nil, side, side), nil
 	}
 	if b.Picture != "" {
 		src, err := loadPNG(b.Picture)
 		if err != nil {
 			return nil, err
 		}
-		return onBlack(insetCrop(src, b.Crop), Side, Side), nil
+		return onBlack(insetCrop(src, b.Crop, times), side, side), nil
 	}
 	var sym image.Image
 	if b.Symbol != "" {
@@ -34,11 +43,11 @@ func KeyPicture(b *layout.Button) (*image.NRGBA, error) {
 		}
 		sym = s
 	}
-	img, err := picture.Render(b.Style(sym))
+	img, err := render(b.Style(sym))
 	if err != nil {
 		return nil, err
 	}
-	return onBlack(inset(img), Side, Side), nil
+	return onBlack(insetCrop(img, picture.Crop{}, times), side, side), nil
 }
 
 type fileStamp struct {
@@ -95,16 +104,13 @@ func lookOf(b *layout.Button) (look keyLook, settled bool) {
 
 const Margin = 13
 
-func inset(img image.Image) *image.NRGBA {
-	return insetCrop(img, picture.Crop{})
-}
-
 const Inner = Side - 2*Margin
 
-func insetCrop(img image.Image, c picture.Crop) *image.NRGBA {
-	fitted := picture.CropInto(img, Inner, Inner, c)
-	out := image.NewNRGBA(image.Rect(0, 0, Side, Side))
-	draw.Draw(out, image.Rect(Margin, Margin, Margin+Inner, Margin+Inner), fitted, image.Point{}, draw.Src)
+func insetCrop(img image.Image, c picture.Crop, times int) *image.NRGBA {
+	margin, inner := Margin*times, Inner*times
+	fitted := picture.CropInto(img, inner, inner, c)
+	out := image.NewNRGBA(image.Rect(0, 0, Side*times, Side*times))
+	draw.Draw(out, image.Rect(margin, margin, margin+inner, margin+inner), fitted, image.Point{}, draw.Src)
 	return out
 }
 

@@ -80,10 +80,9 @@ func SaveSides(dir string, sides []Side) (SidesResult, error) {
 			if PadButtonsVersion(f) != sd.Base {
 				return SidesResult{}, ErrChanged
 			}
-			f.Buttons = sd.PadButtons
-			data, err := f.Encode()
+			data, err := withPadButtons(abs, f, sd.PadButtons)
 			if err != nil {
-				return SidesResult{}, err
+				return SidesResult{}, &SideError{Side: i, Err: err}
 			}
 			padWrites = append(padWrites, Write{Rel: rel, Data: data})
 			res.Versions[i] = PadButtonsVersion(f)

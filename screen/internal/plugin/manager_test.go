@@ -498,6 +498,29 @@ func TestFillFitsTheTitle(t *testing.T) {
 	}
 }
 
+func TestFillANameAboveTheValue(t *testing.T) {
+	m := New(Options{Dir: t.TempDir()})
+	p := &plug{man: Manifest{ID: "fake", Name: "Fake"}, values: map[string]Value{}}
+	m.plugins["fake"], m.entries["fake"], m.allowed["fake"] = p, Entry{On: true}, "sha256-v1:fake"
+	value := button("Speed\n{value}").Shows.Value
+	if got := m.Fill(button("Speed\n{value}")); got.Title != "Speed\n-" {
+		t.Errorf("before the first value: %q", got.Title)
+	}
+	for text, want := range map[string]string{"163 m/s": "Speed\n163 m/s", "": "Speed\n"} {
+		p.values[value] = Value{Text: text}
+		if got := m.Fill(button("Speed\n{value}")); got.Title != want || got.TitleSize != "" {
+			t.Errorf("%q: %q at %q, want %q", text, got.Title, got.TitleSize, want)
+		}
+	}
+	p.values[value] = Value{Text: "85%"}
+	name := "Speed, or time left in quantum travel now"
+	got := m.Fill(button(name + "\n{value}"))
+	cut, shown, _ := strings.Cut(got.Title, "\n")
+	if shown != "85%" || got.TitleSize != "" || !strings.HasPrefix(name, cut) || len(cut) < 8 || cut == name {
+		t.Errorf("a long name: %q at %q", got.Title, got.TitleSize)
+	}
+}
+
 func limitPlug(t *testing.T, clock *time.Time) (*Manager, *plug, *logs) {
 	t.Helper()
 	lg := &logs{}

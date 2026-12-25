@@ -10,7 +10,7 @@ What breaks this today is listed in `standards.toml`.
 A package may use the packages of its own line, and those of the layers after
 "uses".
 
-- **Base** (uses nothing): action, appdata, audio, autostart, battery, bridge, device, folder, gui, icon, icon/gen, panics, pcinfo, picture, pipe, procs, runlock, sentence, session, startenv, tray, update, winsvc
+- **Base** (uses nothing): action, appdata, audio, autostart, battery, bridge, device, folder, gui, icon, icon/gen, panics, pcinfo, picture, pipe, procs, runlock, sentence, session, startenv, symbols, tray, update, winsvc
 - **Shared** (uses Base): gameswitch, layout, light, lightedit, module, plugin
 - **Device** (uses Base, Shared):
   - **KB7**: access, apply, defaults, keyboard, keys, ledger, proto, request, run, supervisor, modules/kb7
@@ -33,9 +33,9 @@ The scripts of the window, in `gui/web`. A page is one or more scripts; it uses
 no other page. A script in a folder is named with it: `components/card.js`.
 
 - **Script base** (uses nothing): common.js, keys.js
-- **Components** (uses Script base): buttons.js, lightparts.js, mousepic.js, rename.js, service.js
+- **Components** (uses Script base): buttons.js, buttons/words.js, buttons/draft.js, buttons/crop.js, buttons/work.js, buttons/store.js, buttons/drawn.js, buttons/signs.js, buttons/fields.js, buttons/sizes.js, buttons/grid.js, buttons/cards.js, buttons/offers.js, buttons/search.js, buttons/menu.js, buttons/value.js, buttons/shows.js, buttons/picture.js, buttons/stage.js, buttons/icons.js, buttons/colors.js, buttons/look.js, buttons/loupe.js, buttons/record.js, buttons/steps.js, buttons/does.js, buttons/place.js, buttons/popup.js, buttons/page.js, lightparts.js, mousepic.js, rename.js, service.js
 - **Pages** (uses Script base, Components):
-  - **KB7**: defaults.js, lightadv.js, lighting.js, profile.js, screen.js
+  - **KB7**: defaults.js, kb7buttons.js, lightadv.js, lighting.js, profile.js, screen.js
   - **G703**: mouse.js
   - **DisplayPad**: displaypad.js
   - **Motherboard**: motherboard.js

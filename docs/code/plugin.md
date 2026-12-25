@@ -14,10 +14,6 @@
 - A plugin that closes its input can go on sending values, so `plug.deaf` stops only its actions.
 - `SetOn` hashes the files without holding `Manager.mu`, because a large plugin takes a moment. After that it checks that the plugin is still the same one.
 
-## Titles
-
-- `fitTitle` takes a title in a font that can't be read as one that fits. The error comes when the button is drawn.
-
 ## Reading messages
 
 - `fields` reads every field on its own. With a struct, one example of the wrong type would lose the whole hello.

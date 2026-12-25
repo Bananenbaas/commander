@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/Bananenbaas/commander/screen/internal/layout"
+	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
 
 func padRel(name string) (string, error) {
@@ -65,12 +66,43 @@ func SavePadButtons(dir, name, base string, buttons []layout.PadButton) (Result,
 	if PadButtonsVersion(f) != base {
 		return Result{}, ErrChanged
 	}
-	f.Buttons = buttons
-	data, err := f.Encode()
+	data, err := withPadButtons(abs, f, buttons)
 	if err != nil {
 		return Result{}, err
 	}
 	return savePad(abs, rel, data, PadButtonsVersion(f))
+}
+
+type padTitle struct {
+	text, size, font string
+	placed           bool
+}
+
+func padTitleOf(b layout.PadButton) (title padTitle, shown bool) {
+	return padTitle{b.Title, b.TitleSize, b.Font, b.TitleX != nil}, b.Picture == "" && b.Plugin == ""
+}
+
+func withPadButtons(dir string, f *layout.PadFile, buttons []layout.PadButton) ([]byte, error) {
+	had := map[padTitle]bool{}
+	for _, b := range f.Buttons {
+		if title, shown := padTitleOf(b); shown {
+			had[title] = true
+		}
+	}
+	for _, b := range buttons {
+		if title, shown := padTitleOf(b); !shown || had[title] {
+			continue
+		}
+		built, err := layout.PreviewButton(dir, b.File())
+		if err != nil {
+			continue
+		}
+		if ok, err := picture.TitleFits(built.Style(nil)); err == nil && !ok {
+			return nil, &ButtonError{Page: 1, Position: b.Position, Err: &layout.FieldError{Field: "title", Step: -1, Err: picture.ErrTitleTooLong}}
+		}
+	}
+	f.Buttons = buttons
+	return f.Encode()
 }
 
 func PadSettings(dir string) (*layout.PadSettings, error) {

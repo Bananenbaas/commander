@@ -40,7 +40,7 @@ func TestStateDuringADragOfAButton(t *testing.T) {
 		"to an empty place": {"kb7", "buttons", ".bgrid .bplace:nth-child(1)", ".bgrid .bplace:nth-child(9)", "You have unsaved changes in Buttons. / Save / Discard"},
 		"on the DisplayPad": {"displaypad", "displaypad:buttons", ".bgrid .bplace:nth-child(1)", ".bgrid .bplace:nth-child(2)", "You have unsaved changes in DisplayPad. / Save / Discard"},
 	}, func(t *testing.T, c struct{ page, tab, from, to, bar string }) {
-		p := open(t, screen{})
+		p := open(t, screen{oldButtons: true})
 		p.visitTab(c.page, c.tab)
 		before := p.titles()
 		p.dragAndDrop(c.from, c.to, func() {

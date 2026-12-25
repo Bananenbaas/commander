@@ -182,6 +182,7 @@
       games: api.games,
       device: {
         id: DEVICE, columns: 6, places: 12, pages: [1], gridClass: "pad",
+        rows: 2, ratio: 1, missing: [], can: { value: true },
         // A key is 102 x 102; its rim hides 13 pixels on every side
         // (displaypad.Margin). A new button has its title in the middle.
         frame: { side: 102, margin: 13 },
@@ -224,6 +225,8 @@
     var panel = el("div", "tabpanel");
     panel.id = "tabpanel-" + DEVICE;
     panel.setAttribute("role", "tabpanel");
+    var above = !!api.buttons && !!api.buttons.chipsAbove;
+    chips.classList.toggle("above", above);
     // The Buttons tab's editor; the tab takes the rest of the page's height
     // through it (app.css).
     var buttonsPanel = el("div", "bhost");
@@ -628,6 +631,12 @@
         var n = el("span", "name", g.name);
         n.title = g.name;
         c.appendChild(n);
+        if (above && pad().connected && g.id === api.active()) {
+          var now = ", on " + the() + " now";
+          c.classList.add("live");
+          n.title = g.name + now;
+          c.appendChild(el("span", "sr-only", now));
+        }
         // A button dragged from the grid onto the chip moves there.
         if (buttons) {
           buttons.dropOn(c, g.id);
@@ -741,6 +750,9 @@
       if (loadError) {
         kids.push(api.folderBanner(loadError));
       }
+      if (above) {
+        kids.push(chips);
+      }
       var tabs = advanced.tabs(TABS);
       if (!tabs.some(function (t) {
         return t.id === pg.tab;
@@ -757,6 +769,9 @@
       var focused = document.activeElement;
       var key = focused && focused.getAttribute ? focused.getAttribute("data-key") : null;
       var within = node.contains(focused);
+      if (above) {
+        drawChips();
+      }
       var parts = [];
       panel.setAttribute("aria-labelledby", "tab-" + DEVICE + "-" + pg.tab);
       var box = notice && pg.tab !== advanced.id ? notice.node() : null;
@@ -773,11 +788,14 @@
         drawScreen();
         parts.push(screenPanel);
       } else if (buttons) {
-        drawChips();
         if (buttonsPanel.firstChild !== buttons.node) {
           buttonsPanel.replaceChildren(buttons.node);
         }
-        parts.push(chips, buttonsPanel);
+        if (!above) {
+          drawChips();
+          parts.push(chips);
+        }
+        parts.push(buttonsPanel);
       }
       replaceKeeping(panel, parts);
       kids.push(panel);

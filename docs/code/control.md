@@ -14,6 +14,9 @@
 - `confirmOff` of a button carries the page and position it was given for. The window moves and copies buttons in its own drafts, so a save can't see where a button came from. `toFile` drops a `confirmOff` of another place, and the button has to be held again.
 - `plugins` with `icons` answers only the icons, and with `values` only the values of the plugin it names: with the lists they could pass the limit of 1 MiB a line between Commander and its window. The 1000 values of one plugin take at most about 700 KB, because JSON writes a `<` as 6 bytes; those of two plugins can already be too much. With `refresh` false it doesn't look at the folder.
 - `fitPlugins` keeps the lists of all plugins together under half of that limit, in the state and in `plugins`. The plugins with the largest lists lose theirs first; to the window they look like a plugin that has not said yet what it offers. Their buttons keep working, as those don't need the lists.
+- `symbols` leaves a file of `used` that can't be read out of its answer. The button itself says what is wrong when `renderButton` draws it.
+- `symbols` takes every path a button may have, also one that leaves the configuration folder: `layout` loads such a button, and `renderButton` draws it.
+- `pngAnswer` makes a picture smaller until it fits in a line of `bridge`. The large picture of a KB7 button that is all noise takes about 1.7 MB.
 
 ## Locks
 

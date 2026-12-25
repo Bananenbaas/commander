@@ -539,13 +539,13 @@ func render(b layout.Button) ([]byte, error) {
 	return picture.Encode(img)
 }
 
-func RenderButton(b layout.Button) (*image.NRGBA, error) {
+func renderButton(b layout.Button, times int, render func(picture.Style) (*image.NRGBA, error)) (*image.NRGBA, error) {
 	if b.Picture != "" {
 		src, err := loadPNG(b.Picture)
 		if err != nil {
 			return nil, err
 		}
-		return picture.CropInto(src, picture.W, picture.H, b.Crop), nil
+		return picture.CropInto(src, picture.W*times, picture.H*times, b.Crop), nil
 	}
 	var sym image.Image
 	if b.Symbol != "" {
@@ -555,7 +555,7 @@ func RenderButton(b layout.Button) (*image.NRGBA, error) {
 		}
 		sym = s
 	}
-	return picture.Render(b.Style(sym))
+	return render(b.Style(sym))
 }
 
 func loadPNG(path string) (image.Image, error) {

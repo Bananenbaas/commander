@@ -2424,6 +2424,8 @@
     return out;
   }
 
+  var kb7Buttons = window.CommanderOldButtons ? null : window.CommanderKB7Buttons;
+
   // The Buttons and Lighting tabs: one editor each for the window's life.
   // Its node is put back in the page on every redraw, never rebuilt, so a
   // field being typed in keeps its focus and text.
@@ -3369,7 +3371,9 @@
       chips.setAttribute("role", "group");
       chips.setAttribute("aria-label", "Profiles on " + deviceInSentence("kb7"));
       out.push(chips);
-      if (places > 0 && gamesLogic) {
+      if (places > 0 && gamesLogic && kb7Buttons) {
+        kb7Buttons.sayCounts(out[0].querySelector(".lead") || out[1], gamesLogic.inUseLine(inUse, places), editor, el);
+      } else if (places > 0 && gamesLogic) {
         out.push(el("p", "gcount kb7count", gamesLogic.inUseLine(inUse, places)));
       }
     } else if (!str(st.loadError)) {
@@ -3654,7 +3658,7 @@
   function pageApi() {
     return {
       call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
-      tabBar: tabBar, advancedTab: advancedTab, whenSaved: whenSaved, buttons: window.CommanderButtons || null,
+      tabBar: tabBar, advancedTab: advancedTab, whenSaved: whenSaved, buttons: window.CommanderOldButtons ? window.CommanderButtons : window.CommanderButtonPage,
       names: NAMES, noAnswer: noAnswerText,
       notConnected: function (id) {
         return notConnectedText(id) + ".";
@@ -4993,7 +4997,7 @@
   });
   applyTheme();
   if (window.CommanderButtons) {
-    editor = window.CommanderButtons.create({
+    editor = (kb7Buttons || window.CommanderButtons).create({
       call: call, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
       atRest: atRest, targets: buttonTargets, plugins: plugins, games: gameProfileNames, names: NAMES,
       // A button moved or copied to another KB7 profile: the page goes to

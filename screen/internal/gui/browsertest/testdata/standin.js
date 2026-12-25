@@ -296,25 +296,34 @@
   function placeButton(a) {
     var same = a.device === a.to.device && a.profile === a.to.profile;
     var target = same ? { version: "", buttons: a.source, states: [] } : a.target || buttonsOf(a.to);
-    var free = 0;
-    while (target.buttons.some(function (b) { return b.page === 1 && b.position === free; })) {
+    var chosen = typeof a.to.page === "number";
+    var page = chosen ? a.to.page : 1;
+    var free = chosen ? a.to.position : 0;
+    var taken = function () {
+      return target.buttons.some(function (b) { return b.page === page && b.position === free; });
+    };
+    if (chosen && taken()) {
+      return filled("placeButton.taken", { error: "Could not " + a.mode + " the button. That place is taken." });
+    }
+    while (taken()) {
       free += 1;
     }
     var button = a.source.filter(function (b) {
       return b.page === a.page && b.position === a.position;
     })[0];
-    var list = target.buttons.concat([Object.assign({}, button, { page: 1, position: free })]);
+    var list = target.buttons.concat([Object.assign({}, button, { page: page, position: free })]);
     return filled("placeButton", {
       source: same ? list : a.mode === "move" ? without(a.source, button) : a.source,
-      target: list, version: target.version, states: target.states, position: free
+      target: list, version: target.version, states: target.states, page: page, position: free
     });
   }
 
-  function drawn(b, w, h) {
+  function drawn(b, w, h, times) {
     var c = document.createElement("canvas");
-    c.width = w;
-    c.height = h;
+    c.width = w * (times || 1);
+    c.height = h * (times || 1);
     var g = c.getContext("2d");
+    g.scale(times || 1, times || 1);
     g.fillStyle = "#0b0f1c";
     g.fillRect(0, 0, w, h);
     g.strokeStyle = g.fillStyle = b.color || "#e8edf7";
@@ -322,10 +331,52 @@
     g.beginPath();
     g.arc(w / 2, h * 0.4, w * 0.2, 0, Math.PI * 2);
     g.stroke();
-    g.font = "600 " + Math.round(w * 0.15) + "px 'Barlow Condensed', sans-serif";
     g.textAlign = "center";
-    g.fillText(String(b.title || "").toUpperCase(), w / 2, h * 0.86);
+    var lines = String(b.title || "").toUpperCase().split("\n");
+    if (lines.length > 1 && lines[0] && lines[1]) {
+      g.font = "600 " + Math.round(w * 0.1) + "px 'Barlow Condensed', sans-serif";
+      g.fillText(lines.shift(), w / 2, h * 0.74);
+    }
+    g.font = "600 " + Math.round(w * 0.15) + "px 'Barlow Condensed', sans-serif";
+    g.fillText(lines.join(""), w / 2, h * 0.86);
     return c.toDataURL("image/png");
+  }
+
+  function plugins(a) {
+    if (a && a.icons) {
+      return pluginIcons(a.icons);
+    }
+    return a && a.values ? file("plugins.values") : filled("plugins", { plugins: state.plugins });
+  }
+
+  function pluginIcons(a) {
+    var out = file("plugins.icons");
+    var p = find(state.plugins, "id", a.plugin) || { values: [], actions: [], signals: [] };
+    p.values.concat(p.actions, p.signals).forEach(function (e) {
+      if (e[a.kind] && a.ids.indexOf(e.id) >= 0) {
+        out.icons[e.id] = drawn({}, 64, 64);
+      }
+    });
+    return out;
+  }
+
+  function symbols(a) {
+    var out = file("symbols");
+    (a && a.used || []).forEach(function (path) {
+      var own = find(out.symbols, "id", path.replace(/^media\/symbols\/|(-\d+)?\.png$/g, ""));
+      out.files[path] = own ? own.png : drawn({}, 64, 64);
+      if (own) {
+        out.of[path] = own.id;
+      }
+    });
+    return out;
+  }
+
+  function useSymbol(a) {
+    if (!find(file("symbols").symbols, "id", a.id)) {
+      throw new Error("useSymbol: there is no symbol \"" + a.id + "\"");
+    }
+    return filled("path", { path: "media/symbols/" + a.id + ".png" });
   }
 
   function setPlugin(a) {
@@ -435,7 +486,7 @@
     openLog: nothing,
     openProject: nothing,
     placeButton: placeButton,
-    plugins: function () { return filled("plugins", { plugins: state.plugins }); },
+    plugins: plugins,
     profileInfo: function (a) {
       var p = find(state.profiles, "number", a.profile);
       return filled("profileInfo", { profile: a.profile, name: p.name, usedBy: [p.name], canDuplicate: state.profiles.length < 5 });
@@ -443,7 +494,8 @@
     putProfilesBack: done,
     renameDevice: rename,
     renderButton: function (a) {
-      return { png: a.device === "displaypad" ? drawn(a.button, 102, 102) : drawn(a.button, 142, 148) };
+      var times = a.large ? 4 : 1;
+      return { png: a.device === "displaypad" ? drawn(a.button, 102, 102, times) : drawn(a.button, 142, 148, times) };
     },
     renderLockPicture: function () { return filled("renderLockPicture", { png: drawn({ title: "Lock" }, 800, 240) }); },
     restoreDefaults: done,
@@ -490,7 +542,9 @@
       services[a.device] = a.on ? "running" : "off";
       return filled("switchService", { on: a.on, state: services[a.device] });
     },
+    symbols: symbols,
     update: function () { return file("update"); },
+    useSymbol: useSymbol,
     __pickFile: function () { return file("path"); },
     __pickFolder: function () { return file("path"); },
     __pickFont: function () { return file("path"); },

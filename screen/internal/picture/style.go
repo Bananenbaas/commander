@@ -5,7 +5,6 @@ package picture
 import (
 	_ "embed"
 	"errors"
-	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
@@ -74,7 +73,27 @@ func newFace(f *opentype.Font, px int) (font.Face, error) {
 	})
 }
 
+const Large = ss
+
 func Render(s Style) (*image.NRGBA, error) {
+	big, err := drawBig(s)
+	if err != nil {
+		return nil, err
+	}
+	return downsample(big), nil
+}
+
+func RenderLarge(s Style) (*image.NRGBA, error) {
+	big, err := drawBig(s)
+	if err != nil {
+		return nil, err
+	}
+	out := image.NewNRGBA(big.Bounds())
+	draw.Draw(out, out.Bounds(), big, image.Point{}, draw.Src)
+	return out, nil
+}
+
+func drawBig(s Style) (*image.RGBA, error) {
 	big := image.NewRGBA(image.Rect(0, 0, W*ss, H*ss))
 	const k = 130 + 111 - 20
 	inset := 4 * math.Sqrt2
@@ -127,7 +146,7 @@ func Render(s Style) (*image.NRGBA, error) {
 			return nil, err
 		}
 	}
-	return downsample(big), nil
+	return big, nil
 }
 
 func premul(c color.NRGBA) color.RGBA {
@@ -135,82 +154,17 @@ func premul(c color.NRGBA) color.RGBA {
 	return color.RGBA{uint8(r >> 8), uint8(g >> 8), uint8(b >> 8), uint8(a >> 8)}
 }
 
-func TitleFits(s Style) (bool, error) {
-	if s.Title == "" {
-		return true, nil
-	}
-	size := s.TitleSize
-	if size == "" {
-		size = SizeMedium
-	}
-	sizes, ok := titleSizes[size]
-	if !ok {
-		return false, fmt.Errorf("picture: unknown title size %q", s.TitleSize)
-	}
-	f, err := LoadFont(s.Font)
-	if err != nil {
-		return false, err
-	}
-	fc, err := newFace(f, sizes[1])
-	if err != nil {
-		return false, ErrBadFont
-	}
-	defer fc.Close()
-	return font.MeasureString(fc, s.Title) <= fixed.I(titleMaxW*ss), nil
-}
-
 func drawTitle(dst *image.RGBA, s Style) error {
-	title := s.Title
-	sizes, ok := titleSizes[s.TitleSize]
-	if s.TitleSize == "" {
-		sizes, ok = titleSizes[SizeMedium], true
-	}
-	if !ok {
-		return fmt.Errorf("picture: unknown title size %q", s.TitleSize)
-	}
-	f, err := LoadFont(s.Font)
-	if err != nil {
+	lines, err := titleLines(s)
+	if err != nil || len(lines) == 0 {
 		return err
 	}
-	var face font.Face
-	for px := sizes[0]; px >= sizes[1]; px-- {
-		fc, err := newFace(f, px)
-		if err != nil {
-			return ErrBadFont
-		}
-		w := font.MeasureString(fc, title)
-		if w <= fixed.I(titleMaxW*ss) {
-			face = fc
-			break
-		}
-		fc.Close()
-	}
-	if face == nil {
-		return ErrTitleTooLong
-	}
-	defer face.Close()
-
-	w := font.MeasureString(face, title)
-	capH := face.Metrics().CapHeight
-	if capH <= 0 {
-		capH = face.Metrics().Ascent * 7 / 10
-	}
-	centerY := fixed.I((bandTop + bandBot) * ss / 2)
-	x := (fixed.I(W*ss) - w) / 2
-	if s.TitleAt.Set {
-		x = fixed.Int26_6(math.Round(clamp01(s.TitleAt.X)*W*ss*64)) - w/2
-		centerY = fixed.Int26_6(math.Round(clamp01(s.TitleAt.Y) * H * ss * 64))
-	}
-	y := centerY + capH/2
-	if s.TitleAt.Set || (s.TitleSize != "" && s.TitleSize != SizeMedium) || (s.Font != "" && s.Font != DefaultFont) {
-		ink, _ := font.BoundString(face, title)
-		x = keepInside(x, ink.Min.X, ink.Max.X, fixed.I(W*ss))
-		y = keepInside(y, ink.Min.Y, ink.Max.Y, fixed.I(H*ss))
-	}
-
 	mask := image.NewAlpha(dst.Bounds())
-	d := &font.Drawer{Dst: mask, Src: image.Opaque, Face: face, Dot: fixed.Point26_6{X: x, Y: y}}
-	d.DrawString(title)
+	for _, l := range lines {
+		d := &font.Drawer{Dst: mask, Src: image.Opaque, Face: l.face, Dot: fixed.Point26_6{X: l.x, Y: l.y}}
+		d.DrawString(l.text)
+		l.face.Close()
+	}
 
 	r := outlineR * ss
 	var offs []image.Point

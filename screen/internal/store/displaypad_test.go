@@ -49,6 +49,59 @@ func TestSavePadButtons(t *testing.T) {
 	}
 }
 
+func TestATitleThatDoesNotFitOnTheDisplayPad(t *testing.T) {
+	const rel = "devices/displaypad/profiles/sc.toml"
+	long, at := strings.Repeat("W", 40), 0.5
+	button := func(position int, title string) layout.PadButton {
+		return layout.PadButton{Position: position, Title: title, Action: []string{"N"}}
+	}
+	placed := button(1, "Speed\n"+strings.Repeat("W", 10))
+	placed.TitleX, placed.TitleY = &at, &at
+	value := button(3, long)
+	value.Plugin, value.PluginValue = "sc", "speed"
+	saves := map[string]func(dir, base string, buttons []layout.PadButton) error{
+		"alone": func(dir, base string, buttons []layout.PadButton) error {
+			_, err := SavePadButtons(dir, "sc.toml", base, buttons)
+			return err
+		},
+		"together": func(dir, base string, buttons []layout.PadButton) error {
+			_, err := SaveSides(dir, []Side{{Pad: "sc.toml", Base: base, PadButtons: buttons}})
+			return err
+		},
+	}
+	for how, save := range saves {
+		for name, wrong := range map[string]layout.PadButton{"one line": button(1, long), "a value": button(1, "Speed\n"+long), "a name": button(1, long+"\n85%"), "two lines at a place": placed} {
+			dir := t.TempDir()
+			err := save(dir, PadButtonsVersion(&layout.PadFile{}), []layout.PadButton{button(0, "Gear"), wrong})
+			var be *ButtonError
+			if !errors.As(err, &be) || be.Page != 1 || be.Position != 1 || be.Err.Field != "title" || !errors.Is(err, picture.ErrTitleTooLong) {
+				t.Errorf("%s, %s: %v", how, name, err)
+			}
+			if files := snapshot(t, dir); len(files) != 0 {
+				t.Errorf("%s, %s: a refused save wrote %v", how, name, keys(files))
+			}
+		}
+
+		dir := folder(t, map[string]string{rel: "[[button]]\nposition = 2\ntitle = \"" + long + "\"\naction = [\"N\"]\n"})
+		f, err := PadFile(dir, "sc.toml")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := save(dir, PadButtonsVersion(f), []layout.PadButton{button(0, "Gear"), button(5, long), button(6, placed.Title), value}); err != nil {
+			t.Errorf("%s: beside a title the file already had: %v", how, err)
+		}
+
+		hidden := folder(t, map[string]string{rel: "[[button]]\nposition = 3\ntitle = \"" + long + "\"\nplugin = \"sc\"\nplugin_value = \"speed\"\n"})
+		if f, err = PadFile(hidden, "sc.toml"); err != nil {
+			t.Fatal(err)
+		}
+		var be *ButtonError
+		if err := save(hidden, PadButtonsVersion(f), []layout.PadButton{button(3, long)}); !errors.As(err, &be) || be.Position != 3 {
+			t.Errorf("%s: a title that a value hid before: %v", how, err)
+		}
+	}
+}
+
 func TestSavePadButtonsRefusesOtherNames(t *testing.T) {
 	for _, name := range []string{"", "../sc.toml", "a/b.toml", "sc.txt", `c:\x.toml`} {
 		if _, err := SavePadButtons(t.TempDir(), name, "", nil); err == nil {

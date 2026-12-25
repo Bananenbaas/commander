@@ -42,25 +42,6 @@ func (m *Manager) Fill(b layout.Button) layout.Button {
 		return b
 	}
 	b.Picture, b.Title = "", text
-	fitTitle(&b)
+	b.Title, b.TitleSize = picture.FitTitle(b.Style(nil))
 	return b
-}
-
-func fitTitle(b *layout.Button) {
-	fits := func() bool {
-		ok, err := picture.TitleFits(b.Style(nil))
-		return ok || err != nil
-	}
-	if fits() {
-		return
-	}
-	b.TitleSize = picture.SizeSmall
-	for !fits() {
-		r := []rune(b.Title)
-		if len(r) <= 1 {
-			b.Title = ""
-			return
-		}
-		b.Title = string(r[:len(r)-1])
-	}
 }

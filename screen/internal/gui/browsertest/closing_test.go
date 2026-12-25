@@ -110,8 +110,8 @@ func TestFocusAfterTheSaveBar(t *testing.T) {
 }
 
 func TestFocusAfterTheFieldBeforeTheSaveBarIsGone(t *testing.T) {
-	p := open(t, screen{})
-	clicking(aButton)(p)
+	p := open(t, screen{oldButtons: true})
+	clicking(oldButton)(p)
 	p.editTitle("X")
 	p.js(`document.activeElement.blur()`, nil)
 	p.setFocus(saveButton)

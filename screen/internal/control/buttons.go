@@ -3,12 +3,9 @@
 package control
 
 import (
-	"bytes"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"image/png"
 	"strings"
 	"time"
 
@@ -352,6 +349,7 @@ func (s *Service) renderButton(args json.RawMessage) (any, error) {
 	var a struct {
 		Button buttonJSON `json:"button"`
 		Device string     `json:"device"`
+		Large  bool       `json:"large"`
 	}
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("renderButton: bad arguments: %w", err)
@@ -375,7 +373,7 @@ func (s *Service) renderButton(args json.RawMessage) (any, error) {
 		if s.d.Plugins != nil {
 			b = s.d.Plugins.Fill(b)
 		}
-		out, err := s.renderPadButton(b)
+		out, err := s.renderPadButton(b, a.Large)
 		if errors.Is(err, picture.ErrBadFont) {
 			return nil, fmt.Errorf("renderButton: %w", err)
 		}
@@ -389,7 +387,11 @@ func (s *Service) renderButton(args json.RawMessage) (any, error) {
 		}
 		return out, nil
 	}
-	img, err := apply.RenderButton(b)
+	render := apply.RenderButton
+	if a.Large {
+		render = apply.RenderLargeButton
+	}
+	img, err := render(b)
 	if errors.Is(err, picture.ErrBadFont) {
 		return nil, fmt.Errorf("renderButton: %w", err)
 	}
@@ -400,11 +402,10 @@ func (s *Service) renderButton(args json.RawMessage) (any, error) {
 		}
 		return nil, fmt.Errorf("renderButton: the %s can't be read: %w", field, err)
 	}
-	var buf bytes.Buffer
-	if err := png.Encode(&buf, img); err != nil {
+	out, err := pngAnswer(img)
+	if err != nil {
 		return nil, fmt.Errorf("renderButton: %w", err)
 	}
-	out := map[string]any{"png": "data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes())}
 	if b.Picture != "" {
 		if out["picture"], err = frameOf(b.Picture, picture.W, picture.H); err != nil {
 			return nil, fmt.Errorf("renderButton: the picture can't be read: %w", err)

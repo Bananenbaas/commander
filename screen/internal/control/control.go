@@ -1180,5 +1180,8 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		}
 		return nil, nil
 	}
+	if out, known, err := s.buttonCall(call, args); known {
+		return out, err
+	}
 	return nil, fmt.Errorf("unknown call %q", call)
 }

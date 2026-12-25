@@ -68,6 +68,15 @@
   --step-hover-on: 8%;
   --step-press-on: 14%;
   --dim: 0.45;
+  --button-back: #000000;
+  --paint-blue: #00aaff;
+  --paint-orange: #ff9a3d;
+  --paint-green: #3ddc84;
+  --paint-red: #ff4d6d;
+  --paint-purple: #b388ff;
+  --paint-yellow: #ffd23f;
+  --paint-white: #e8edf7;
+  --paint-dark: #10172a;
   color-scheme: dark;
 }
 
@@ -555,11 +564,6 @@ h1 {
   font-size: var(--t-note);
   color: var(--text-muted);
 }
-
-/* Rename, under a device module's heading */
-.rename-row, .field.rename { margin-top: var(--s3); }
-.field.rename { max-width: 360px; }
-.field.rename .binput { display: block; width: 100%; margin: var(--s1) 0 var(--s3); }
 
 /* The card: one look for every block of the page that stands on its own.
    A section is a card with its heading inside; the block of rows in it
@@ -3040,19 +3044,6 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .mppanel { color: var(--text); }
 
 .mppanel > .note { max-width: var(--measure); margin-top: var(--s3); }
-
-/* The head of a device module's page: the name and its line on the left,
-   Rename on the right. */
-.phead {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--s4);
-}
-
-.phead-text { min-width: 0; }
-.phead > .rename-row { flex: 0 0 auto; margin-top: 6px; text-align: right; }
-.phead > .rename-row .note { max-width: 260px; }
 
 /* Buttons and Lighting take what is left of the page's height, so the
    dock can fill it. */

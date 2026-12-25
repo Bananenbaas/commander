@@ -10,12 +10,15 @@ import (
 	"errors"
 	"image"
 	"image/png"
+	"math"
+	"math/rand"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 
+	"github.com/Bananenbaas/commander/screen/internal/bridge"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/picture"
 	"github.com/Bananenbaas/commander/screen/internal/store"
@@ -212,6 +215,75 @@ func TestRenderButton(t *testing.T) {
 	_, err = s.Handle(context.Background(), "renderButton", json.RawMessage(`{"button":{"page":1,"position":0,"title":"","label":"","color":"nope","symbol":"","picture":"","steps":[],"hold":false,"confirmMs":0,"state":""}}`))
 	if err == nil || !strings.Contains(err.Error(), "color") {
 		t.Errorf("bad color: %v", err)
+	}
+}
+
+func TestRenderButtonLarge(t *testing.T) {
+	s, dir, _ := buttonDeps(t)
+	if err := os.MkdirAll(filepath.Join(dir, "media", "pictures"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "media", "pictures", "x.png"), pngFile(t, 8, 8), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for device, want := range map[string]image.Point{"kb7": {X: 568, Y: 592}, "displaypad": {X: 408, Y: 408}} {
+		for _, look := range []string{`"title":"Gear"`, `"picture":"media/pictures/x.png"`} {
+			args := `{"device":"` + device + `","button":{"page":1,"position":0,` + look + `}`
+			small, large := call(t, s, "renderButton", args+`}`), call(t, s, "renderButton", args+`,"large":true}`)
+			if got := decodeDataURL(t, large["png"]).Bounds().Size(); got != want {
+				t.Errorf("%s with %s: %v, want %v", device, look, got, want)
+			}
+			if !reflect.DeepEqual(small["picture"], large["picture"]) {
+				t.Errorf("%s with %s: the frame is %v, and %v for the small picture", device, look, large["picture"], small["picture"])
+			}
+		}
+	}
+}
+
+func TestRenderButtonLargeFitsInOneLine(t *testing.T) {
+	s, dir, _ := buttonDeps(t)
+	if err := os.MkdirAll(filepath.Join(dir, "media", "pictures"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	noise := image.NewNRGBA(image.Rect(0, 0, 1200, 1200))
+	rand.New(rand.NewSource(1)).Read(noise.Pix)
+	for _, name := range []string{"partly clear", "opaque"} {
+		if name == "opaque" {
+			for i := 3; i < len(noise.Pix); i += 4 {
+				noise.Pix[i] = 0xFF
+			}
+		}
+		var buf bytes.Buffer
+		if err := png.Encode(&buf, noise); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "media", "pictures", "noise.png"), buf.Bytes(), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		for _, device := range []string{"kb7", "displaypad"} {
+			for _, zoom := range []string{"1", "3"} {
+				out, err := s.Handle(context.Background(), "renderButton", json.RawMessage(
+					`{"device":"`+device+`","large":true,"button":{"page":1,"position":0,"picture":"media/pictures/noise.png","pictureZoom":`+zoom+`}}`))
+				if err != nil {
+					t.Fatal(err)
+				}
+				result, err := json.Marshal(out)
+				if err != nil {
+					t.Fatal(err)
+				}
+				line, err := json.Marshal(bridge.Message{ID: math.MaxInt64, Result: result})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(line) > bridge.MaxLine {
+					t.Errorf("%s, %s, zoom %s: %d bytes, and a line takes %d", device, name, zoom, len(line), bridge.MaxLine)
+				}
+				got := decodeDataURL(t, out.(map[string]any)["png"]).Bounds().Size()
+				if device == "kb7" && (got.X <= 2*picture.W || got.X*picture.H != got.Y*picture.W) {
+					t.Errorf("%s, zoom %s: %v is not a sharp picture in the shape of a button", name, zoom, got)
+				}
+			}
+		}
 	}
 }
 

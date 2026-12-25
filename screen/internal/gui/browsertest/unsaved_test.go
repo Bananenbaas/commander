@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	aButton      = ".bplace:not(.empty)"
+	oldButton    = ".bplace:not(.empty)"
 	copyTo       = ".bsel-acts [aria-haspopup=dialog]:nth-of-type(1)"
 	moveTo       = ".bsel-acts [aria-haspopup=dialog]:nth-of-type(2)"
 	buttonTitle  = "#bp-title"
@@ -96,12 +96,12 @@ func TestQuestionAfterTheProfileChanged(t *testing.T) {
 		}, "saveGameProfile"},
 		"delete a KB7 profile": {func(p *page) {
 			p.addProfile()
-			clicking(keyed("tab:buttons"), aButton)(p)
+			clicking(keyed("tab:buttons"), oldButton)(p)
 			p.editTitle("X")
 			clicking(keyed("profile:1"), keyed("tab:profile"), ".pacts .danger")(p)
 		}, "deleteProfile"},
 		"copy a button": {func(p *page) {
-			clicking(aButton)(p)
+			clicking(oldButton)(p)
 			p.editTitle("X")
 			clicking(keyed("profile:0"))(p)
 			p.setFocus(copyTo)
@@ -112,7 +112,7 @@ func TestQuestionAfterTheProfileChanged(t *testing.T) {
 		open func(*page)
 		call string
 	}) {
-		p := open(t, screen{})
+		p := open(t, screen{oldButtons: c.call != "saveGameProfile"})
 		c.open(p)
 		if p.seen().dialog() == "" {
 			t.Fatal("no question opened")
@@ -136,7 +136,7 @@ func TestDeleteAProfileWithOtherChangesWaiting(t *testing.T) {
 		"a copy to the DisplayPad": func(p *page) {
 			p.click(keyed("tab:buttons"))
 			p.forward(time.Second)
-			p.click(aButton)
+			p.click(oldButton)
 			p.forward(time.Second)
 			p.send(copyTo, 1, 0)
 		},
@@ -154,7 +154,7 @@ func TestDeleteAProfileWithOtherChangesWaiting(t *testing.T) {
 			same(p.t, "the profile after the move", p.say(`.chip[aria-pressed="true"] .name`), "Profile 4")
 		},
 	}, func(t *testing.T, change func(*page)) {
-		p := open(t, screen{})
+		p := open(t, screen{oldButtons: true})
 		p.addProfile()
 		change(p)
 		p.bar("before the delete", waitsButtons)
@@ -175,9 +175,9 @@ func TestDeleteAProfileWithOtherChangesWaiting(t *testing.T) {
 }
 
 func TestDeleteAProfileThatWaitsForAButtonOnTheDisplayPad(t *testing.T) {
-	p := open(t, screen{})
+	p := open(t, screen{oldButtons: true})
 	p.addProfile()
-	clicking(keyed("tab:buttons"), aButton)(p)
+	clicking(keyed("tab:buttons"), oldButton)(p)
 	p.send(copyTo, 1, 4)
 	p.send(copyTo, 1, 0)
 	clicking(keyed("tab:profile"), ".pacts .danger", dialogGo)(p)
@@ -192,8 +192,8 @@ func TestDeleteAProfileThatWaitsForAButtonOnTheDisplayPad(t *testing.T) {
 
 func TestEditWhileAButtonIsPlaced(t *testing.T) {
 	each(t, map[string]string{"copy": copyTo, "move": moveTo}, func(t *testing.T, how string) {
-		p := open(t, screen{})
-		p.click(aButton)
+		p := open(t, screen{oldButtons: true})
+		p.click(oldButton)
 		p.forward(time.Second)
 		p.next("placeButton", object{"wait": true, "early": true})
 		p.send(how, 1, 0)
@@ -215,10 +215,10 @@ func TestBarWhileAButtonIsPlaced(t *testing.T) {
 		"Save":    {saveButton, "saveBegin saveDeviceProfiles saveEnd", "", "HornX"},
 		"Discard": {saveDiscard, "", "", "Horn"},
 	}, func(t *testing.T, c struct{ answer, saved, bar, title string }) {
-		p := open(t, screen{})
+		p := open(t, screen{oldButtons: true})
 		clicking(".bplace:nth-child(2)")(p)
 		p.editTitle("X")
-		clicking(aButton)(p)
+		clicking(oldButton)(p)
 		p.next("placeButton", object{"wait": true, "early": true})
 		p.send(copyTo, 1, 0)
 		p.fromNow()
@@ -233,8 +233,8 @@ func TestBarWhileAButtonIsPlaced(t *testing.T) {
 }
 
 func TestDraggedWhileItIsMoved(t *testing.T) {
-	p := open(t, screen{})
-	clicking(aButton)(p)
+	p := open(t, screen{oldButtons: true})
+	clicking(oldButton)(p)
 	title := p.value(buttonTitle)
 	p.next("placeButton", object{"wait": true, "early": true})
 	p.send(moveTo, 1, 0)
@@ -296,7 +296,7 @@ func TestOlderReadAnswersLast(t *testing.T) {
 	}{
 		"game profile": {"gameProfile", "#gp-short", func(p *page) { p.visitTab(aGame, "") }, func(p *page) { p.write("#gp-short", "ST") }},
 		"buttons": {"deviceProfile", buttonTitle, func(p *page) {
-			p.click(aButton)
+			p.click(oldButton)
 		}, func(p *page) { p.write(buttonTitle, "X") }},
 		"lighting": {"deviceLight", brightness, func(p *page) {
 			p.click(keyed("tab:lighting"))
@@ -306,7 +306,7 @@ func TestOlderReadAnswersLast(t *testing.T) {
 		open        func(*page)
 		edit        func(*page)
 	}) {
-		p := open(t, screen{})
+		p := open(t, screen{oldButtons: c.read == "deviceProfile"})
 		c.open(p)
 		p.forward(time.Second)
 		p.next(c.read, object{"wait": true, "early": true})
@@ -337,14 +337,14 @@ func TestOlderReadAnswersDuringTheNextEdit(t *testing.T) {
 		edit func(p *page, key string)
 	}{
 		"game profile": {"gameProfile", func(p *page) { p.visitTab(aGame, "") }, func(p *page, _ string) { p.write("#gp-short", "ST") }},
-		"buttons":      {"deviceProfile", clicking(aButton), func(p *page, _ string) { p.write(buttonTitle, "X") }},
+		"buttons":      {"deviceProfile", clicking(oldButton), func(p *page, _ string) { p.write(buttonTitle, "X") }},
 		"lighting":     {"deviceLight", clicking(keyed("tab:lighting")), func(p *page, key string) { p.setFocus(brightness); p.press(key, 0) }},
 	}, func(t *testing.T, c struct {
 		read string
 		open func(*page)
 		edit func(p *page, key string)
 	}) {
-		p := open(t, screen{})
+		p := open(t, screen{oldButtons: c.read == "deviceProfile"})
 		c.open(p)
 		p.forward(time.Second)
 		c.edit(p, "Home")
@@ -412,8 +412,8 @@ const locked = `deviceProfile: open C:\Example\Commander\devices\kb7\profiles\de
 
 func TestMovedToAProfileThatDoesNotLoad(t *testing.T) {
 	each(t, map[string]string{"Save": saveButton, "Discard": saveDiscard}, func(t *testing.T, answer string) {
-		p := open(t, screen{})
-		p.click(aButton)
+		p := open(t, screen{oldButtons: true})
+		p.click(oldButton)
 		p.forward(time.Second)
 		p.next("deviceProfile", object{"error": locked})
 		p.send(moveTo, 0, 0)
@@ -534,7 +534,7 @@ func TestPickedForAButtonThatMoves(t *testing.T) {
 		then                     func(*page)
 		want                     int
 	}) {
-		p := open(t, screen{})
+		p := open(t, screen{oldButtons: true})
 		clicking(second)(p)
 		title := p.editTitle("Y")
 		clicking(saveButton)(p)

@@ -1,0 +1,205 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+"use strict";
+
+(function () {
+  function quoted(name) {
+    return "\"" + name + "\"";
+  }
+
+  function andList(names) {
+    return names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
+  }
+
+  function count(n) {
+    return String(Math.round(n * 100) / 100);
+  }
+
+  var page = {
+    buttons: "Buttons",
+    buttonsOn: function (n) { return "Buttons on page " + n; },
+    place: function (row, column) { return "Row " + row + ", place " + column; },
+    empty: "empty",
+    noTitle: "button without a title",
+    page: "Page",
+    pages: "Pages",
+    pageNumber: function (n) { return "Page " + n; },
+    picturesInUse: function (used, all) { return used + " of " + all + " pictures in use"; },
+    change: "Change",
+    copyTo: "Copy to...",
+    moveTo: "Move to...",
+    remove: "Delete",
+    notRead: "Could not read this profile",
+    notDrawn: "Could not draw this button",
+    notSaved: "Could not save",
+    noReason: "Commander did not say why",
+    needsAFix: "Could not save. A button needs a fix.",
+    dragging: "Drag a button to another place, or onto a game profile to move it there. Hold Ctrl to copy.",
+    changedOutside: "This profile was changed outside Commander since you opened it.",
+    saveOrDiscard: "Save to replace that change, or Discard to load it."
+  };
+
+  var shows = {
+    heading: "What this button shows",
+    nothing: "Nothing",
+    none: "None",
+    text: "Text",
+    plugin: "Plugin",
+    picture: "Picture",
+    textOnButton: "Text on the button",
+    choosePicture: "Choose picture",
+    choosing: "Choosing",
+    noFile: "Could not use this file",
+    noDialog: "Could not open the file dialog"
+  };
+
+  var picture = {
+    drag: "Drag the picture to choose what shows.",
+    zoom: "Zoom",
+    fit: "Fit",
+    fill: "Fill",
+    reset: "Reset picture",
+    on: "On the picture",
+    larger: "Larger view of the buttons"
+  };
+
+  var looks = {
+    heading: "How it looks",
+    icon: "Icon",
+    moreIcons: "More icons...",
+    fromFile: "From a file",
+    color: "Color",
+    anyColor: "Any color",
+    hue: "Hue",
+    saturation: "Saturation",
+    brightness: "Brightness",
+    font: "Font",
+    moreFonts: "More fonts...",
+    noFont: "Could not use this font file.",
+    size: "Title size",
+    small: "Small",
+    medium: "Medium",
+    large: "Large",
+    drag: "Drag the text to move it.",
+    moveBack: "Move the text back",
+    name: "Name",
+    after: "Text after",
+    whole: "Text with the plugin's value",
+    wholeHelp: "{value} is replaced by the plugin's value.",
+    fromPlugin: "From the plugin",
+    paints: { blue: "Blue", orange: "Orange", green: "Green", red: "Red", purple: "Purple", yellow: "Yellow", white: "White", dark: "Dark" },
+    fonts: ["Barlow Condensed SemiBold", "Orbitron", "Rajdhani SemiBold", "Share Tech Mono"]
+  };
+
+  var steps = {
+    heading: "What this button does",
+    kinds: {
+      keys: { name: "Press keys", help: "Presses a key or a key combination, as if you typed it." },
+      wait: { name: "Wait", help: "Waits this long before the next step." },
+      run: { name: "Start a program", help: "Starts a program. Arguments are options the program takes, and can stay empty." },
+      open: {
+        name: "Open a website, file or folder",
+        help: "Opens a web address, a file or a folder the way Windows does: in your browser, in the program for that file, or in Explorer."
+      },
+      plugin: { name: "Plugin action", help: "" },
+      game: { name: "Switch game profile", help: "Makes another game profile the active one on every device." },
+      state: { name: "Switch a status light", help: "" }
+    },
+    unknown: "A step Commander can't show",
+    openWebsite: "Open a website",
+    openFile: "Open a file",
+    openFolder: "Open a folder",
+    add: "Add step",
+    remove: function (n) { return "Remove step " + n; },
+    up: function (n) { return "Move step " + n + " up"; },
+    down: function (n) { return "Move step " + n + " down"; },
+    keys: "Keys",
+    program: "Program",
+    arguments: "Arguments",
+    target: "Website, file or folder",
+    website: "Website",
+    file: "File",
+    folder: "Folder",
+    browse: "Browse",
+    browseFile: "Browse file",
+    browseFolder: "Browse folder",
+    time: "Time",
+    milliseconds: function (n) { return n + " ms"; },
+    unit: "ms",
+    profile: "Profile",
+    action: "Action",
+    choice: "What it does",
+    light: "Status light"
+  };
+
+  var runs = {
+    label: "Runs",
+    when: "When the button runs",
+    press: "When you press",
+    after: "After you hold",
+    afterFor: function (ms) { return "After you hold for " + count(ms / 1000) + " s"; },
+    during: "While you hold",
+    duringHelp: "The keys stay down until you let go.",
+    howLong: "How long to hold"
+  };
+
+  var recording = {
+    start: "Record keys",
+    stop: "Stop",
+    done: "Done",
+    chord: "Press the keys for this step together, or add them from the list.",
+    steps: "Recording. A pause between keys becomes a Wait step. It stops when you select Stop or don't press a key for 10 seconds.",
+    pick: "Add a key from the list",
+    skipped: function (names) { return "Commander can't press these keys, so they were skipped: " + names.join(", ") + "."; },
+    windows: "Windows keeps some keys for itself, such as the Windows key combinations and Print Screen; add those with Add step."
+  };
+
+  var checks = {
+    noStep: "Add at least one step, or pick a status light.",
+    noKeys: "Pick the keys for this step.",
+    wait: "A wait is 1 to 60000 ms.",
+    noProgram: "Type the program to start.",
+    noTarget: "Type the website, file or folder to open."
+  };
+
+  var popup = {
+    cancel: "Cancel",
+    back: "Back",
+    next: "Next",
+    save: "Save",
+    saving: "Saving"
+  };
+
+  var menu = {
+    search: "Search",
+    clear: "Clear search",
+    all: "All groups",
+    values: "What you'd see now",
+    actions: "What it can do",
+    example: "Example",
+    noValue: "Nothing right now",
+    notFound: function (words) { return "Nothing found for " + quoted(words) + "."; },
+    notRunning: function (plugin) { return plugin + " isn't running, so you see examples. Switch it on in Settings, under Plugins."; }
+  };
+
+  var place = {
+    copy: "Copy the button to",
+    move: "Move the button to",
+    device: "Device",
+    profile: "Game profile",
+    choose: "Choose a place. If it's taken, the two buttons swap places.",
+    chooseEmpty: "Choose an empty place."
+  };
+
+  var danger = {
+    rightAway: "Runs right away",
+    ask: "Switch holding off for this button?",
+    then: function (names) { return "One press then runs " + andList(names) + "."; },
+    off: "Switch holding off",
+    isOff: function (names) { return "One press runs " + andList(names) + ". Holding is off."; }
+  };
+
+  window.CommanderButtonWords = {
+    page: page, shows: shows, picture: picture, looks: looks, steps: steps, runs: runs, recording: recording,
+    checks: checks, popup: popup, menu: menu, place: place, danger: danger
+  };
+})();

@@ -47,6 +47,12 @@ type (
 	programsAnswer struct {
 		Programs []string `json:"programs"`
 	}
+	valuesAnswer struct {
+		Values map[string]plugin.Live `json:"values"`
+	}
+	iconsAnswer struct {
+		Icons map[string]string `json:"icons"`
+	}
 	pictureAnswer struct {
 		PNG     string       `json:"png"`
 		Picture pictureFrame `json:"picture"`
@@ -71,12 +77,15 @@ var answerTypes = map[string]any{
 	"mouse":                    mouseOut{},
 	"path":                     pathAnswer{},
 	"plugins":                  pluginsOut{},
+	"plugins.icons":            iconsAnswer{},
+	"plugins.values":           valuesAnswer{},
 	"profileInfo":              profileInfoOut{},
 	"renderLockPicture":        pictureAnswer{},
 	"runningPrograms":          programsAnswer{},
 	"setPlugin":                setPluginAnswer{},
 	"settings":                 settingsInfo{},
 	"state":                    stateInfo{},
+	"symbols":                  symbolsOut{},
 	"update":                   updateInfo{},
 }
 
@@ -119,6 +128,15 @@ var answersMade = map[string]func(*testing.T) any{
 			"mode": "copy", "device": "kb7", "profile": 0, "page": 1, "position": 0,
 			"source": call(t, s, "deviceProfile", `{"device":"kb7","profile":0}`)["buttons"],
 			"to":     map[string]any{"device": "displaypad", "profile": "desktop"},
+		})
+		return call(t, s, "placeButton", string(args))
+	},
+	"placeButton.taken": func(t *testing.T) any {
+		s := openService(t)
+		args, _ := json.Marshal(map[string]any{
+			"mode": "copy", "device": "kb7", "profile": 0, "page": 1, "position": 0,
+			"source": call(t, s, "deviceProfile", `{"device":"kb7","profile":0}`)["buttons"],
+			"to":     map[string]any{"device": "kb7", "profile": 0, "page": 1, "position": 0},
 		})
 		return call(t, s, "placeButton", string(args))
 	},
@@ -309,6 +327,7 @@ func answersOfGo(t *testing.T) map[string]any {
 	}
 	return map[string]any{
 		"state": st, "deviceLight": lights, "lightingInfo": lightingInfo(),
+		"symbols":     call(t, openService(t), "symbols", ""),
 		"lightFrames": call(t, openService(t), "lightFrames", string(draft)),
 	}
 }
