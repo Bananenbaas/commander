@@ -98,7 +98,7 @@ func TestAKrakenIsReadAtTheLengthWindowsLists(t *testing.T) {
 			t.Fatalf("opened %d collections", len(*all))
 		}
 		wantSent(t, (*all)[0].sent, length, "10 01", "74 01", "30 01")
-		wants(t, "screen", b.out.String(), fmt.Sprintf("(1e71:%04x): read only\n", product), textNoSteps, "Reading the NZXT Kraken Elite", "The report has what the NZXT Kraken Elite")
+		wants(t, "screen", b.out.String(), fmt.Sprintf("(1e71:%04x): read only\n", product), textNoSteps, "Reading the NZXT Kraken Elite", "The report now has the information from the NZXT Kraken Elite")
 		wants(t, "report", b.report.String(),
 			"\nKraken requests (", "output report 74 01 answer 75 01 .. ..",
 			"  status (74 01): liquid 31.2 \u00b0C, pump 2100 rpm at 60 %, fan 900 rpm at 40 %\n", "  serial number: not read\n")
@@ -154,10 +154,10 @@ func TestDevicesThatDoNotAnswerTheirReads(t *testing.T) {
 		t.Errorf("opened %d collections, want those of the Kraken, the mouse and the Stream Deck", len(*all))
 	}
 	wants(t, "screen", b.out.String(),
-		"1. Corsair HX1500i (1b1c:1c1f): read only\n", "The report has what Windows says about the Corsair HX1500i.\n",
+		"1. Corsair HX1500i (1b1c:1c1f): read only\n", "The report now has the information from Windows about the Corsair HX1500i.\n",
 		"The NZXT Kraken Elite V2 didn't answer. "+textNeedsStart+"\n",
-		"The Razer DEATHADDER V2 PRO WIRELESS didn't answer. Make sure your device is switched on and Razer Synapse is closed.",
-		"The Logitech receiver didn't answer. Make sure your device is switched on and Logitech G HUB is closed.",
+		"The Razer DEATHADDER V2 PRO WIRELESS didn't answer. Make sure your device is turned on and Razer Synapse is closed.",
+		"The Logitech receiver didn't answer. Make sure your device is turned on and Logitech G HUB is closed.",
 		"The Stream Deck XL didn't answer.\n")
 	wants(t, "report", b.report.String(), "\nHID++ requests, ", "no HID++ device answered\n", "the Razer device did not answer\n", "the Stream Deck did not answer\n",
 		"didn't answer. "+textNeedsStart+"\n")
@@ -173,7 +173,7 @@ func TestAReceiverIsNamedAfterItsMouse(t *testing.T) {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}
 	const mouse = "G703 LIGHTSPEED Wireless Gaming Mouse w/ HERO"
-	wants(t, "screen", b.out.String(), "1. Logitech receiver (046d:c539): read only\n", "Reading the Logitech receiver.", "The report has what the "+mouse+" says about itself.\n")
+	wants(t, "screen", b.out.String(), "1. Logitech receiver (046d:c539): read only\n", "Reading the Logitech receiver.", "The report now has the information from the "+mouse+".\n")
 	wants(t, "report", b.report.String(), "Device Logitech receiver (046d:c539), ", "\nWindows calls it: USB Receiver\n", "\nSummary\n"+mouse+" (046d:c539): read only\n")
 	if len(b.urls) != 1 || !strings.Contains(b.urls[0], "Device%20test%3A%20G703%20LIGHTSPEED") {
 		t.Errorf("page %q", b.urls)
@@ -238,7 +238,7 @@ func TestTheDryRunShowsTheReadsOfAKraken(t *testing.T) {
 		t.Errorf("code %d", code)
 	}
 	_, reads, _ := strings.Cut(out.String(), "Reading the NZXT Kraken Elite V2.")
-	reads, _, _ = strings.Cut(reads, "The report has")
+	reads, _, _ = strings.Cut(reads, "The report now has")
 	var got []string
 	for line := range strings.SplitSeq(reads, "\n") {
 		if strings.Contains(line, "packet: ") {

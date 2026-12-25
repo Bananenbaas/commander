@@ -799,7 +799,7 @@ func (r *runner) shows(j *job, z Zone) (again bool, err error) {
 func (r *runner) dark(j *job, z Zone) error {
 	for _, s := range z.Shows {
 		if s.Color == Off {
-			r.note("%s goes off before the next part.", z.Name)
+			r.note("%s turns off before the next part.", z.Name)
 			return r.show(j, s)
 		}
 	}

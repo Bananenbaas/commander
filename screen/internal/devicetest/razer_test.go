@@ -77,7 +77,7 @@ func TestTheBasilisk(t *testing.T) {
 		t.Errorf("%d answers to %d reports, waited %v", b.fakes[0].Reads, n, waited)
 	}
 	wants(t, "report", b.report.String(),
-		" Step 1 of 12: the logo goes red.\n", " Step 5 of 12: the scroll wheel goes red.\n", " Step 12 of 12: the light strip goes off.\n",
+		" Step 1 of 12: the logo turns red.\n", " Step 5 of 12: the scroll wheel turns red.\n", " Step 12 of 12: the light strip turns off.\n",
 		"The device says: done\n", "Stored brightness of LED 04: 255 of 255\n")
 }
 

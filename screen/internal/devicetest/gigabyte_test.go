@@ -140,11 +140,11 @@ func TestTheX570DoesWhatTheBoardTestDid(t *testing.T) {
 	wants(t, "report", b.report.String(),
 		"read feature report "+boardAnswer+"xx xx xx xx + 4 x 00\n",
 		"IT8297BX-GBX570", "1.0.6.0", "GRB, RGB", "BGR",
-		" Step 1 of 16: D_LED1/D_LED2 goes red.\n",
-		" Step 5 of 16: I/O Cover goes red.\n",
-		" Step 9 of 16: PCI-E Accent goes red.\n",
-		" Step 13 of 16: LED_C1/LED_C2 goes red.\n",
-		" Step 16 of 16: LED_C1/LED_C2 goes off.\n",
+		" Step 1 of 16: D_LED1/D_LED2 turns red.\n",
+		" Step 5 of 16: I/O Cover turns red.\n",
+		" Step 9 of 16: PCI-E Accent turns red.\n",
+		" Step 13 of 16: LED_C1/LED_C2 turns red.\n",
+		" Step 16 of 16: LED_C1/LED_C2 turns off.\n",
 		textX570Back)
 	if strings.Contains(b.report.String()+b.out.String(), "power supply") {
 		t.Error("tells to switch off the power supply, which makes this board forget its colors")
@@ -152,7 +152,7 @@ func TestTheX570DoesWhatTheBoardTestDid(t *testing.T) {
 }
 
 func TestThe5711StillNamesThePowerSupply(t *testing.T) {
-	if d := theDevice(t, 0x5711); d.WayBack != textGigabyteBack || !strings.Contains(d.WayBack, "switch off the power supply") {
+	if d := theDevice(t, 0x5711); d.WayBack != textGigabyteBack || !strings.Contains(d.WayBack, "turn off the power supply") {
 		t.Errorf("%q", d.WayBack)
 	}
 }
@@ -245,8 +245,8 @@ func TestThe5711GetsAllZonesFirstAndThenEleven(t *testing.T) {
 		"32, 32, 64, 256, 256, 32",
 		"GRB, RGB; motherboard BGR", "GRB, off, GBR, unknown",
 		"xx xx xx xx",
-		" Step 1 of 46: every zone goes red.\n", " Step 2 of 46: every zone goes off.\n",
-		" Step 3 of 46: zone 1 goes red.\n", " Step 46 of 46: zone 11 goes off.\n",
+		" Step 1 of 46: every zone turns red.\n", " Step 2 of 46: every zone turns off.\n",
+		" Step 3 of 46: zone 1 turns red.\n", " Step 46 of 46: zone 11 turns off.\n",
 		"  every zone: "+textNotAsked+"\n  zone 1: The right colors: red, green, blue, off; place: near (name left out)'s memory\n")
 	if n := strings.Count(b.out.String(), "What did you see on "); n != 11 {
 		t.Errorf("%d questions, want 11", n)
@@ -395,7 +395,7 @@ func TestTheX570WaitsForCommanderAndRGBFusion(t *testing.T) {
 	b.running = []string{"commander.exe"}
 	b.press("1", "", "stop", "n", "")
 	b.run()
-	wants(t, "screen", b.out.String(), "Running now: Commander. Close it, also in the system tray, and press Enter.\nTo skip ")
+	wants(t, "screen", b.out.String(), "Still running: Commander. Close it, and also quit it from the system tray. Then press Enter.\nTo skip ")
 	if n := len(b.sent()); n != 0 {
 		t.Errorf("%d packets sent next to Commander", n)
 	}
@@ -404,17 +404,17 @@ func TestTheX570WaitsForCommanderAndRGBFusion(t *testing.T) {
 	b.running = []string{"RGBFusion.exe", "commander.exe"}
 	b.press("1", "", "stop", "n", "")
 	b.run()
-	wants(t, "screen", b.out.String(), "Running now: Commander. Close it, also in the system tray, and press Enter.\n"+textFusion+"\nTo skip ")
+	wants(t, "screen", b.out.String(), "Still running: Commander. Close it, and also quit it from the system tray. Then press Enter.\n"+textFusion+"\nTo skip ")
 
 	b = gigabyteBench(t, 0x5711)
 	b.running = []string{"RGBFusion.exe"}
 	b.press("1", "", "stop", "n", "")
 	b.run()
-	wants(t, "screen", b.out.String(), "Running now: RGB Fusion. Close it, also in the system tray, and press Enter.\nTo skip ")
+	wants(t, "screen", b.out.String(), "Still running: RGB Fusion. Close it, and also quit it from the system tray. Then press Enter.\nTo skip ")
 }
 
 func TestTheX570NamesTaskManagerOnlyForRGBFusionItself(t *testing.T) {
-	general := "Running now: RGB Fusion. Close it, also in the system tray, and press Enter."
+	general := "Still running: RGB Fusion. Close it, and also quit it from the system tray. Then press Enter."
 	for _, c := range []struct {
 		running []string
 		want    string
@@ -426,7 +426,7 @@ func TestTheX570NamesTaskManagerOnlyForRGBFusionItself(t *testing.T) {
 		{[]string{"SelLedV2.exe"}, general},
 		{[]string{"SelLEDControl.exe"}, general},
 		{[]string{"RgbFusion2.exe"}, general},
-		{[]string{"SelLed.exe", "commander.exe"}, "Running now: RGB Fusion, Commander. Close them, also in the system tray, and press Enter."},
+		{[]string{"SelLed.exe", "commander.exe"}, "Still running: RGB Fusion, Commander. Close them, and also quit them from the system tray. Then press Enter."},
 	} {
 		b := gigabyteBench(t, 0x8297)
 		b.running = c.running

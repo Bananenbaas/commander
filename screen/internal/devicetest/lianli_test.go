@@ -64,7 +64,7 @@ func TestTheUNIFANHub(t *testing.T) {
 	if waited != 32*5*time.Millisecond {
 		t.Errorf("waited %v", waited)
 	}
-	wants(t, "report", b.report.String(), " Step 1 of 16: channel 1 goes red.\n", " Step 16 of 16: channel 4 goes off.\n", "L-Connect")
+	wants(t, "report", b.report.String(), " Step 1 of 16: channel 1 turns red.\n", " Step 16 of 16: channel 4 turns off.\n", "L-Connect")
 }
 
 func TestOnlyVersion18OfTheHubGetsColors(t *testing.T) {
@@ -165,7 +165,7 @@ func TestLConnectBlocks(t *testing.T) {
 	b.running = []string{"L-Connect 3.exe", "OpenRGB.exe"}
 	b.press("1", "", "stop", "n", "")
 	b.run()
-	wants(t, "screen", b.out.String(), "Running now: OpenRGB. Close it, also in the system tray, and press Enter.\n"+textLConnect)
+	wants(t, "screen", b.out.String(), "Still running: OpenRGB. Close it, and also quit it from the system tray. Then press Enter.\n"+textLConnect)
 }
 
 func TestLConnectIsAskedForRightAfterTheHub(t *testing.T) {
@@ -185,7 +185,7 @@ func TestLConnectIsAskedForRightAfterTheHub(t *testing.T) {
 		t.Errorf("code %d\n%s", code, b.out.String())
 	}
 	out := b.out.String()
-	wants(t, "screen", out, textLianLiBack+"\n\n"+textLConnectAgain+"\n"+textNext+"\n\nNow the Gigabyte lighting controller.\n")
+	wants(t, "screen", out, textLianLiBack+"\n\n"+textLConnectAgain+"\n"+textNext+"\n\nNext: the Gigabyte lighting controller.\n")
 	if n := strings.Count(out, textLConnectAgain); n != 1 {
 		t.Errorf("asked %d times to start L-Connect", n)
 	}
