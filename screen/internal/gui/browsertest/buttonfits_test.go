@@ -20,7 +20,7 @@ const (
 	textTooLong  = "This text doesn't fit on the button. Shorten it."
 	valueTooLong = "This text doesn't fit on the button. Shorten the text before or after the value."
 
-	longText     = "Toggle landing gear lights"
+	longText = "Toggle landing gear lights"
 )
 
 func TestTextThatDoesNotFit(t *testing.T) {

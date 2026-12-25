@@ -1099,7 +1099,7 @@ func TestMousePageIsRouted(t *testing.T) {
 		"window.CommanderMouse.create(",
 		`"Could not load " + deviceInSentence("g703") + " page."`,
 		// The mouse's name: the one given to it, else the product's.
-		`label: deviceName("g703")`,
+		`label: deviceName(mousePg.id)`,
 		`var out = head(deviceName("g703"), mousePg ? mousePg.lead() : "");`,
 		"mousePg.stopRecording()",
 		"mousePg.refresh()",
