@@ -7,9 +7,34 @@
 
 ## Manager
 
-- `Options.OnChange` is called from the Manager's own goroutines. While it waits, the plugin's messages wait too.
+- `Options.OnChange` and `Options.OnValues` are called from the Manager's own goroutines. While they wait, the plugin's messages wait too.
+- `OnValues` is apart from `OnChange` because a changed value doesn't change `List`. Writing out that list for every value took most of the time of a value (0.1 ms with 372 entries). `valuesGap` limits it to 10 calls a second; the DisplayPad draws a key at most 4 times a second.
 - `SetOn` hashes the files without holding `Manager.mu`, because a large plugin takes a moment. After that it checks that the plugin is still the same one.
 
 ## Titles
 
 - `fitTitle` takes a title in a font that can't be read as one that fits. The error comes when the button is drawn.
+
+## Reading messages
+
+- `fields` reads every field on its own. With a struct, one example of the wrong type would lose the whole hello.
+- `readFields` takes a field in other letter case when the exact name is missing, as `encoding/json` does for a struct. Plugins that depended on it keep working.
+- `skip` logs a problem once per kind of entry and field, so 190 wrong examples give one line and leave room in the 256 lines of a run.
+- `inMenuOrder` sorts the lists here, so every device and page shows a plugin's groups in the same order.
+
+## Icons
+
+- `iconSet` is read once per run. The files can't change during a run without the plugin being asked about again, and a flood of hellos then doesn't read the folder each time.
+- `os.Root` opens the icons, so a link that is put in place between the check and the opening can't lead out either.
+- A broken PNG is found only when it is asked for: `iconsIn` looks only at the size of the file, so a start doesn't decode hundreds of icons.
+
+## What is in view
+
+- The list goes only to a plugin with `view` in its hello. The guide of v0.3.0-beta.3 and earlier doesn't say that a plugin must ignore a message it doesn't know, so a strict one could stop.
+- `sendViewLocked` sends the newest list when it is called again. A full queue only makes it later.
+
+## Dangerous actions
+
+- `Manager.dangerous` keeps every action that ever had `confirm`, also when a later hello leaves it out. In doubt the button is held.
+- `Manager.Action` sends only what the hello of this run lists. Before that hello, an update can have made an action dangerous that nobody knows of yet.
+- `featureConfirm` promises all of it: the hold on every device, the check in the runner and the repair of a hold that fired after the release. Don't name a feature in `helloOut` that only a part of the devices has.

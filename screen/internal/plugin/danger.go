@@ -87,7 +87,7 @@ func (m *Manager) dangerLocked(a action.Plugin) (dangerous bool, notNow error) {
 	switch {
 	case p == nil:
 		notNow = ErrUnknown
-	case p.out == nil:
+	case p.out == nil, dangerous && !m.onLocked(a.Plugin):
 		notNow = ErrNotOn
 	case !p.greeted:
 		notNow = errNoHello

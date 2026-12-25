@@ -2,8 +2,21 @@
 
 ## Steps
 
-- `Executor.Plugin` and `Executor.Game` run under the lock that `Tap` holds, so
+- `Executor.Plugins` and `Executor.Game` run under the lock that `Tap` holds, so
   they must not wait for the plugin to act or the devices to follow.
+
+## Dangerous actions
+
+- `Tap` checks every step before it runs the first one, so a button with a
+  dangerous action runs completely or not at all. A device asks `HoldFor` how
+  long to wait, and gives back in `Press.Held` how long the button was really
+  held. A device that leaves `Held` out can't run a dangerous action.
+- An action that `Press.Off` names counts as dangerous too, even when the plugin
+  is off and nobody remembers it. So such a button doesn't run its other steps
+  while the plugin is off.
+- `Press.Confirm` wins from `Press.Off`: a file that says both is held.
+- `maxDangerWait`: steps of an earlier button can take up to a minute each. An
+  action that costs a ship must not come out of that queue long after the press.
 
 ## Key codes
 

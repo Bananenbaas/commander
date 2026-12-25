@@ -916,7 +916,8 @@ the title only.
 | `action` | the steps, see below |
 | `mode` | `tap` presses the steps once when the button is pressed; `hold` keeps one key chord down while the button is pressed |
 | `state` | name of a status light the button flips; see Lighting. Without an `action` the button flips only the status light |
-| `confirm` | `"hold 1s"`: the button acts only once the finger has stayed on it that long (200 ms to 5 s), so an accidental touch does nothing. Not with `mode = "hold"`, and needs an `action` |
+| `confirm` | `"hold 1s"`: the button acts only once the finger has stayed on it that long (200 ms to 5 s), so an accidental touch does nothing. Not with `mode = "hold"`, and needs an `action`. A button with a plugin action that the plugin calls dangerous has to be held also without this key: 1.5 s, and never less than 1 s |
+| `confirm_off` | a list with the dangerous plugin actions of this button that run without holding, each written as in `action`: `["plugin star-citizen eject"]`. It counts only when every dangerous action of the button is named and the button has no `confirm`. A copied or moved button doesn't keep it. Versions up to v0.3.0-beta.3 don't load a file with this key |
 
 `kb7screen` uses up to 15 picture slots, so at most 15 different pictures can
 be on the keyboard at once, over all profiles; buttons with an identical
