@@ -69,6 +69,7 @@ func (p *page) wideGrid() {
 			},
 			call: function (name) { return Promise.resolve(answers[name]()); },
 			plainError: function (what) { return what + "."; },
+			targets: function () { return []; },
 			device: { id: "wide", columns: 8, rows: 4, ratio: 1, pages: [1], missing: [], newTitle: null, can: { value: true } }
 		});
 		old.replaceWith(wide.node);

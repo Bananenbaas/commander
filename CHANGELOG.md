@@ -157,8 +157,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   changes could end up in the other one without a word, or Commander said that the
   profile was changed outside Commander.
 - Buttons: when Commander can't read a game profile, it now says which one.
-- KB7: when a picture could not be sent to the end, the message now says so in plain
-  words. Before, it showed technical terms.
+- KB7: when Commander is interrupted while sending a picture, the message now says so
+  in plain words. Before, it showed technical terms.
 - G703: the page now shows right away that the mouse isn't connected anymore. When
   you go to another tab, recording a key stops.
 - G703: when the mouse disconnects while you have unsaved changes, the page now says

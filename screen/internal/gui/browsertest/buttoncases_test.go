@@ -132,6 +132,14 @@ var buttonStates = []buttonCase{
 		p.next("deviceProfile", aProfile("o1", aButton(0, "Siren", nil)))
 		p.wake()
 	}},
+	{"another game profile took the place", "kb7", func(p *page) {
+		p.deleteAt(5)
+		theirs := aProfile("o1", aButton(0, "Siren", nil))
+		theirs["change"].(object)["file"] = "devices/kb7/profiles/copy.toml"
+		theirs["change"].(object)["name"] = "The Complete Anniversary Edition With All Expansions"
+		p.next("deviceProfile", theirs)
+		p.wake()
+	}},
 	{"step 1, new", "", clicking(at(8))},
 	{"step 1, text", "", aNewButton()},
 	{"step 1, picture", "", clicking(at(1), changeShows)},
