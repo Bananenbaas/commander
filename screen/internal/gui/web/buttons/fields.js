@@ -110,6 +110,28 @@
     };
   }
 
+  function pages(o) {
+    var chips = o.pages.map(function (n) {
+      var chip = button(o.key + ":" + n, "chip");
+      chip.appendChild(el("span", "name", n));
+      chip.setAttribute("aria-label", o.name(n));
+      chip.addEventListener("click", function () {
+        o.onPick(n);
+      });
+      o.row.appendChild(chip);
+      return chip;
+    });
+    var settle = rove(o.row, function (chip) {
+      o.onPick(o.pages[chips.indexOf(chip)]);
+    });
+    return function (page) {
+      chips.forEach(function (chip, i) {
+        chip.setAttribute("aria-pressed", o.pages[i] === page ? "true" : "false");
+      });
+      settle();
+    };
+  }
+
   function row(label, content) {
     var control = content.matches(FIELDS) ? content : content.querySelector(FIELDS);
     var node = el("div", "bfield");
@@ -375,7 +397,7 @@
   }
 
   window.CommanderFields = {
-    rove: rove, row: row, text: text, list: list, slider: slider, choice: choice, tile: tile, tiles: tiles, small: small,
+    rove: rove, pages: pages, row: row, text: text, list: list, slider: slider, choice: choice, tile: tile, tiles: tiles, small: small,
     help: help, named: named, closeTip: closeTip, setValue: setValue, setText: setText
   };
   window.CommanderButtonParts = {};

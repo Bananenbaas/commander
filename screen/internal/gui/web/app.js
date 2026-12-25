@@ -2543,6 +2543,11 @@
 
   function closeAsked() {
     tellUnsaved(true);
+    editors().forEach(function (e) {
+      if (e.ed.stopRecording) {
+        e.ed.stopRecording();
+      }
+    });
     if (!app.savingAll) {
       whenSaved(closeWindow);
     } else if (!app.closing) {

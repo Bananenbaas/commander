@@ -60,12 +60,20 @@ sides are saved together, and the tests.
 - The tabs above the grid take a dragged button: on the KB7 its profile
   chips, on the DisplayPad the game profile chips. Without Ctrl it moves,
   with Ctrl it is copied; the tab the grid shows takes nothing.
-- Copy to... and Move to... sit next to Delete and open a modal dialog with
-  Device and Game profile. On the KB7 the game profiles are its profiles,
-  named as on its chips; on the DisplayPad Desktop and the game profiles.
-  Move leaves out the game profile the button is in; Copy may pick it, and
-  the copy then goes to its first free place. Escape or Cancel closes the
-  dialog with nothing changed.
+- Copy to... and Move to... stand above Delete, beside the large preview, and
+  open a dialog (`web/buttons/place.js`) with Device, Game profile, Page (only
+  for a device with more than one), and the places of that page with their
+  pictures. On the KB7 the game profiles are its profiles, named as on its
+  chips; on the DisplayPad Desktop and the game profiles. A click on a place
+  sends the button there and closes the dialog, so it has no Copy or Move
+  button. Copy offers the empty places. Move offers them too, and on the page
+  the button is on also the taken ones: the two buttons change places. The
+  button's own place has a frame. When the page has no empty place and another
+  one does, the dialog opens that page. Escape or Cancel closes the dialog
+  with nothing changed.
+- What the dialog knows of a device is its shape: columns, rows, pages, and
+  the places it doesn't have. The script of each device's page puts it in
+  `CommanderButtonPlace.shapes`; a device without one isn't offered.
 - First free place: on the KB7 page 1 positions 0 to 11, page 2, then page
   3 positions 0 to 10; on the DisplayPad positions 0 to 11. A DisplayPad
   game profile that shows Desktop's buttons gets its own by receiving one.
@@ -75,8 +83,8 @@ sides are saved together, and the tests.
   the grid, until the next change), every status light on the DisplayPad, and a status light
   the target KB7 profile does not have. A full game profile answers the
   approved error and changes nothing.
-- `placeButton` also takes a chosen place (`page` and `position` in `to`), for
-  a dialog in which the user picks one. A taken place changes nothing and
+- `placeButton` also takes a chosen place (`page` and `position` in `to`), the
+  one the user picks in the dialog. A taken place changes nothing and
   answers "Could not copy the button. That place is taken." or "Could not move
   the button. That place is taken." A place the device doesn't have is an
   error. Without a chosen place it stays the first free one. Moving a button
@@ -96,4 +104,5 @@ sides are saved together, and the tests.
   first file put back), `internal/control/move_test.go` (move between game
   profiles, copy to the DisplayPad without the label and back with it, a
   full game profile, states, the save's errors), `internal/gui/move_test.go`
-  (the approved texts and only those in the editor's part, the wiring).
+  (the approved texts and only those in the editor's part, the wiring),
+  `internal/gui/browsertest/buttonplace_test.go` (the dialog with the places).

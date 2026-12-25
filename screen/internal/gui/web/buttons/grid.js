@@ -14,6 +14,41 @@
     return out;
   }
 
+  function makeTile(el, key) {
+    var button = el("button", "bplace");
+    var tile = { node: button, picture: el("img"), mark: el("span", "bmark") };
+    var plus = el("span", "bplus", "+");
+    button.type = "button";
+    button.setAttribute("data-key", key);
+    tile.picture.alt = "";
+    tile.picture.draggable = false;
+    plus.setAttribute("aria-hidden", "true");
+    [tile.picture, plus, tile.mark].forEach(function (n) {
+      button.appendChild(n);
+    });
+    return tile;
+  }
+
+  function drawTile(tile, at, button, drawn, faults) {
+    var words = window.CommanderButtonWords.page;
+    var src = drawn && drawn.src ? drawn.src : "";
+    var error = drawn && drawn.error ? drawn.error : "";
+    var mark = error ? "!" : button && !src ? button.title : "";
+    tile.node.classList.toggle("empty", !button);
+    tile.node.classList.toggle("broken", !!error);
+    tile.node.title = error;
+    tile.node.setAttribute("aria-label", words.place(at.row + 1, at.column + 1) + ": " +
+      [button ? button.title || words.noTitle : words.empty].concat(faults).join(". "));
+    tile.picture.hidden = !src;
+    if (src && tile.picture.getAttribute("src") !== src) {
+      tile.picture.src = src;
+    }
+    if (tile.mark.textContent !== mark) {
+      tile.mark.textContent = mark;
+    }
+    return error;
+  }
+
   function create(api, store, pictures) {
     var el = api.el;
     var device = api.device;
@@ -35,20 +70,11 @@
     });
 
     function makePlace(at) {
-      var button = el("button", "bplace");
-      var picture = el("img");
-      var plus = el("span", "bplus", "+");
-      var mark = el("span", "bmark");
+      var tile = makeTile(el, "place:" + at.position);
+      var button = tile.node;
       var flag = el("span", "bflag");
-      button.type = "button";
-      button.setAttribute("data-key", "place:" + at.position);
-      picture.alt = "";
-      picture.draggable = false;
-      plus.setAttribute("aria-hidden", "true");
       flag.appendChild(window.CommanderSigns.sign("warning"));
-      [picture, plus, mark, flag].forEach(function (n) {
-        button.appendChild(n);
-      });
+      button.appendChild(flag);
       button.addEventListener("click", function (e) {
         choose(page, at.position);
         if (!e.detail || !store.at(page, at.position)) {
@@ -59,7 +85,7 @@
         onArrow(e, at);
       });
       makeDraggable(button, at.position);
-      return { at: at, node: button, picture: picture, mark: mark, flag: flag };
+      return Object.assign(tile, { at: at, flag: flag });
     }
 
     function makeDraggable(button, position) {
@@ -165,32 +191,17 @@
       var position = p.at.position;
       var shown = D.hasPlace(device, page, position);
       var button = shown ? store.at(page, position) : null;
-      var drawn = button ? pictures.get(button) : null;
-      var src = drawn && drawn.src ? drawn.src : "";
-      var error = drawn && drawn.error ? drawn.error : "";
       var faults = button ? store.errorsAt(page, position) : [];
+      var error = drawTile(p, p.at, button, button ? pictures.get(button) : null, faults.map(function (e) {
+        return e.message;
+      }));
       p.node.hidden = !shown;
       p.node.draggable = !!button;
       p.node.classList.toggle("landed", !!landed && landed.page === page && landed.position === position);
       p.node.classList.toggle("flagged", faults.length > 0);
       p.flag.hidden = !faults.length || !!error;
-      p.node.classList.toggle("empty", !button);
-      p.node.classList.toggle("broken", !!error);
       p.node.setAttribute("aria-pressed", position === chosen ? "true" : "false");
-      p.node.setAttribute("aria-label", words.place(p.at.row + 1, p.at.column + 1) + ": " +
-        [button ? button.title || words.noTitle : words.empty].concat(faults.map(function (e) {
-          return e.message;
-        })).join(". "));
       p.node.tabIndex = position === chosen ? 0 : -1;
-      p.node.title = error;
-      p.picture.hidden = !src;
-      if (src && p.picture.getAttribute("src") !== src) {
-        p.picture.src = src;
-      }
-      var mark = error ? "!" : button && !src ? button.title : "";
-      if (p.mark.textContent !== mark) {
-        p.mark.textContent = mark;
-      }
     }
 
     return {
@@ -220,5 +231,5 @@
     };
   }
 
-  window.CommanderButtonGrid = { create: create, places: places };
+  window.CommanderButtonGrid = { create: create, places: places, makeTile: makeTile, drawTile: drawTile };
 })();

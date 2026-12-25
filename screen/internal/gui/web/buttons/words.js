@@ -223,7 +223,11 @@
     device: "Device",
     profile: "Game profile",
     choose: "Choose a place. If it's taken, the two buttons swap places.",
-    chooseEmpty: "Choose an empty place."
+    chooseEmpty: "Choose an empty place.",
+    full: {
+      copy: "Could not copy the button. All places of that game profile are taken.",
+      move: "Could not move the button. All places of that game profile are taken."
+    }
   };
 
   var danger = {

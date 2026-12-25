@@ -184,8 +184,16 @@
 
     function place(mode, from, toDevice, toProfile, to) {
       var own = s.isShown({ device: toDevice, profile: toProfile });
-      if (!s.saved || s.placing || s.saving || !D.find(s.draft, from.page, from.position) || own && mode !== "copy") {
+      var button = D.find(s.draft, from.page, from.position);
+      if (!s.saved || !button || own && mode !== "copy") {
         return Promise.resolve(false);
+      }
+      if (s.saving || s.placing) {
+        var shows = s.shows;
+        var was = D.copy(button);
+        return (s.saving || s.placing.done).then(function () {
+          return shows === s.shows && D.alike(was, D.find(s.draft, from.page, from.position)) && place(mode, from, toDevice, toProfile, to);
+        });
       }
       s.placing = { page: from.page, position: from.position };
       s.placing.done = ask(s.placing, mode, Object.assign({ device: toDevice, profile: toProfile }, to), own);
@@ -284,6 +292,14 @@
       list: function () {
         return s.draft;
       },
+      draftOf: function (toDevice, toProfile) {
+        var side = { device: toDevice, profile: toProfile };
+        var other = s.others.filter(function (one) {
+          return one.device === toDevice && one.profile === toProfile;
+        })[0];
+        return s.isShown(side) && s.saved ? s.draft : other ? other.buttons : null;
+      },
+      read: read.last,
       at: function (page, position) {
         return D.find(s.draft, page, position);
       },

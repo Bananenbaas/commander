@@ -612,5 +612,5 @@
     };
   }
 
-  window.CommanderButtonPopup = { create: create };
+  window.CommanderButtonPopup = { create: create, follow: follow, keepTab: keepTab };
 })();
