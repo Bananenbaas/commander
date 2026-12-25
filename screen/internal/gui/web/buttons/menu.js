@@ -83,12 +83,16 @@
     return ui;
   }
 
+  function isDangerous(line, choice) {
+    return choice ? choice.confirm : line.confirm;
+  }
+
   function actionSays(item) {
     var line = item.line;
     var parts = item.choice ? [item.choice.choice] : line.choices.length ? [line.choices.map(function (one) {
       return one.choice;
     }).join(", ")] : [];
-    if (line.confirm) {
+    if (isDangerous(line, item.choice)) {
       parts.push(W.danger.held);
     } else if (!parts.length && item.danger) {
       parts.push(W.danger.rightAway);
@@ -132,7 +136,7 @@
       value: build("span", "bfind-value" + (of.wraps ? " wraps" : " bfind-cut")), icon: of.icons ? build("span", "bfind-icon") : null, said: null
     };
     if (of.danger) {
-      name.prepend(line.confirm ? sign("warning", "bfind-warning") : build("span", "bfind-warning"));
+      name.prepend(isDangerous(line, of.choice) ? sign("warning", "bfind-warning") : build("span", "bfind-warning"));
     }
     if (item.icon) {
       name.prepend(item.icon);
@@ -172,7 +176,7 @@
         return line.example.length > 0;
       });
     });
-    return [build("p", "note", [(examples ? W.menu.notRunning : W.menu.off)(set.name)])];
+    return [build("p", "note", [(examples ? W.menu.notRunning : W.menu.off)(set.name, set.stopped)])];
   }
 
   function nothing(o, plugins) {
@@ -184,7 +188,7 @@
 
     function lines(list, more) {
       var icons = list.some(function (one) { return !!one.line.icon; });
-      var danger = list.some(function (one) { return one.line.confirm; });
+      var danger = list.some(function (one) { return isDangerous(one.line, one.choice); });
       return list.map(function (one) {
         return lineItem(one.line, {
           choice: one.choice || null, words: more.words, byExample: one.score === Find.IN_CHOICE_OR_EXAMPLE && !one.choice, running: more.running, danger: danger,

@@ -12,6 +12,7 @@
     2: { name: W.looks.heading, parts: ["words", "look", "crop"] },
     3: { name: W.steps.heading, parts: ["does"] }
   };
+  var RUNS = ["action", "state", "mode", "confirm"];
   var STEP_OF = { title: 1, plugin: 1, picture: 1, symbol: 2, color: 2, font: 2, action: 3, mode: 3, confirm: 3, state: 3 };
   var WIDEST = 880;
   var HIGHEST = 600;
@@ -410,10 +411,14 @@
       if (p.sealed) {
         return;
       }
+      var fields = [].concat(field);
       fn(p.work);
       Work.tidy(p.work);
+      if (fields.some(function (one) { return RUNS.indexOf(one) >= 0; })) {
+        window.CommanderDanger.settle(p.work, ctx.plugins());
+      }
       p.said = p.text = "";
-      [].concat(field).forEach(p.problems.drop);
+      fields.forEach(p.problems.drop);
       refresh();
     }
 
@@ -426,6 +431,7 @@
       p.level.part.end();
       p.level.part.node.remove();
       p.level = null;
+      ui.back.removeAttribute("aria-describedby");
       ui.body.removeAttribute("data-level");
     }
 
@@ -441,7 +447,12 @@
       ui.body.setAttribute("data-level", name);
       ui.body.appendChild(p.level.part.node);
       refresh();
-      focusFirst([p.level.part]);
+      if (p.level.part.asks) {
+        ui.back.setAttribute("aria-describedby", p.level.part.asks);
+        ui.back.focus();
+      } else {
+        focusFirst([p.level.part]);
+      }
     }
 
     function up() {

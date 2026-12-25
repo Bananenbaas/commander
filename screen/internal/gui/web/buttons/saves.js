@@ -248,8 +248,18 @@
       s.savedAs = res;
       s.savedOne = true;
       s.changed();
-      load();
+      lookAtHolding(at, button);
       return answer("");
+    }
+
+    function lookAtHolding(at, button) {
+      var mine = s.shows;
+      load().then(function (read) {
+        if (read && mine === s.shows && D.holdingOff(button).length && !D.holdingOff(stored(at) || {}).length) {
+          s.faults = D.without(s.faults, at).concat({ page: at.page, position: at.position, field: "confirm", step: -1, message: window.CommanderButtonWords.danger.notOff });
+          s.changed();
+        }
+      });
     }
 
     function readAgain(at, button, from, waiting, again, all) {

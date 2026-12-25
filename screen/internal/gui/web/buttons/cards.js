@@ -64,8 +64,12 @@
       return { node: box, body: body };
     }
 
+    function plugins() {
+      return typeof api.plugins === "function" ? api.plugins() : [];
+    }
+
     function plugin(id) {
-      return (typeof api.plugins === "function" ? api.plugins() : []).filter(function (p) {
+      return plugins().filter(function (p) {
         return p.id === id;
       })[0] || {};
     }
@@ -152,26 +156,32 @@
       return line(name, [words(kind === "plugin" ? nameIn(plugin(step.plugin).actions, step.action) : step.game)], number);
     }
 
-    function linesOfDoes(button) {
+    function linesOfDoes(button, is) {
       var steps = button.steps.map(function (s) {
         return { step: s };
       }).concat(button.state ? [{ state: button.state }] : []);
       if (!steps.length) {
         return [];
       }
-      var when = button.hold ? W.runs.during : button.confirmMs > 0 ? W.runs.afterFor(button.confirmMs) : W.runs.press;
+      var when = is.when === "while" ? W.runs.during : is.when === "after" ? W.runs.afterFor(is.confirmMs) : W.runs.press;
       return steps.map(function (s, i) {
         var number = steps.length > 1 ? String(i + 1) : "";
         return s.step ? lineOfStep(s.step, number) : line(W.steps.kinds.state.name, [words(s.state)], number);
       }).concat([line(W.runs.label, [words(when)])]);
     }
 
-    function fill(to, lines, errors) {
+    function warned(is) {
+      var note = window.CommanderDanger.note();
+      note.draw(is);
+      return is.isOff ? [note.node] : [];
+    }
+
+    function fill(to, lines, notes, errors) {
       var list = lines.length ? el("dl", "blines") : el("p", "bnothing", W.shows.nothing);
       lines.forEach(function (n) {
         list.appendChild(n);
       });
-      to.body.replaceChildren.apply(to.body, [list].concat(errors.map(function (text) {
+      to.body.replaceChildren.apply(to.body, [list].concat(notes, errors.map(function (text) {
         return el("p", "note error", text);
       })));
     }
@@ -179,8 +189,9 @@
     function draw(button, errors) {
       errors = errors || {};
       last = [button, errors];
-      fill(shows, button ? linesOfShows(button) : [], errors.shows || []);
-      fill(does, button ? linesOfDoes(button) : [], errors.does || []);
+      var is = button ? window.CommanderDanger.ofButton(plugins(), button) : null;
+      fill(shows, button ? linesOfShows(button) : [], [], errors.shows || []);
+      fill(does, button ? linesOfDoes(button, is) : [], button ? warned(is) : [], errors.does || []);
     }
 
     return {

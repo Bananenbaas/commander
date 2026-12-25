@@ -226,7 +226,7 @@ func TestIconsOfAPlugin(t *testing.T) {
 	p.fromNow()
 	p.lookOf(3)
 	same(t, "the icons", p.tilesOf("Icon"), "None now, Fuel, Refuel, Microphone, Folder, Play, Chat, More icons...")
-	same(t, "the pictures asked for", p.asked("plugins"), []string{`plugins {"icons":{"plugin":"gauges","kind":"symbol","ids":["fuel","refuel"]}}`})
+	same(t, "the pictures asked for", p.askedFor("icons"), []string{`plugins {"icons":{"plugin":"gauges","kind":"symbol","ids":["fuel","refuel"]}}`})
 	p.next("importPicture", taken)
 	p.fromNow()
 	clicking(icon("gauges/fuel"))(p)
@@ -291,10 +291,11 @@ func TestIconsThatFail(t *testing.T) {
 }
 
 func TestLineOfAFailureGoes(t *testing.T) {
-	p := open(t, screen{setup: gauges()})
-	p.visitTab("displaypad", "displaypad:buttons")
+	s := oneButton(object{"steps": []object{{"plugin": "gauges", "action": "refuel"}}})
+	s.setup = gauges()
+	p := open(t, s)
 	p.next("plugins", object{"error": "plugins: no answer"})
-	p.lookOf(3)
+	p.lookOf(0)
 	same(t, "the line under the icons", p.shownErrors(), []string{"Could not read the icons. No answer."})
 	clicking(paint("red"))(p)
 	same(t, "the line after a color", p.shownErrors(), []string{"Could not read the icons. No answer."})

@@ -52,6 +52,10 @@
       ctx.edit([KINDS[kind].field, "picture"], function (w) {
         w.wants = kind;
         w.show = has ? kind : w.show;
+        if (kind === "text" && w.value.name && (w.by.text === "value" || !w.text.trim())) {
+          w.by.text = "value";
+          window.CommanderButtonSteps.follow(ctx, w);
+        }
       });
       if (!hosted || !hosted.part.begin || has) {
         focus();

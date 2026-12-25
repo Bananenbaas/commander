@@ -43,18 +43,8 @@
     });
   }
 
-  function offering(ctx) {
-    return ctx.plugins().filter(function (p) {
-      return Array.isArray(p.actions) && p.actions.length > 0;
-    });
-  }
-
-  function actionsOf(ctx, id) {
-    return offering(ctx).filter(function (p) {
-      return p.id === id;
-    }).reduce(function (all, p) {
-      return all.concat(p.actions);
-    }, []);
+  function foundAction(ctx, step) {
+    return window.CommanderOffers.find(ctx.plugins(), "actions", step.plugin, step.action);
   }
 
   function named(names) {
@@ -74,12 +64,10 @@
 
   function nameOfAction(ctx, work, step) {
     var key = step.plugin + "\n" + step.action;
-    var isThere = actionsOf(ctx, step.plugin).some(function (a) {
-      return a.id === step.action;
-    });
+    var name = window.CommanderButtonValue.nameOf(foundAction(ctx, step));
     work.names = work.names || {};
-    if (isThere || !work.names[key]) {
-      work.names[key] = window.CommanderButtonCards.nameIn(actionsOf(ctx, step.plugin), step.action);
+    if (name || !work.names[key]) {
+      work.names[key] = name || step.action;
     }
     return work.names[key];
   }
@@ -100,8 +88,9 @@
     return { open: W.onButton.open, game: step.game, state: W.onButton.light }[kind] || "";
   }
 
-  function fitted(ctx, work, step) {
-    var text = short(textOf(ctx, work, step), LONGEST_TEXT);
+  function fitted(ctx, work, whole, least) {
+    var by = work.by.text;
+    var text = short(whole, LONGEST_TEXT);
     var look = { title: text, titleSize: work.titleSize, font: work.font };
     if (work.fits && D.alike(work.fits.look, look)) {
       return work.fits.text;
@@ -113,8 +102,8 @@
       if (!fits || fits === text) {
         return;
       }
-      mine.text = kindOf(step) === "keys" ? K.capLabel(step.keys[step.keys.length - 1]) : short(text, fits.length);
-      if (work.fits === mine && work.by.text === "step") {
+      mine.text = least || short(text, fits.length);
+      if (work.fits === mine && work.by.text === by) {
         ctx.edit("title", function (w) {
           w.text = mine.text;
         });
@@ -124,12 +113,23 @@
   }
 
   function follow(ctx, work) {
-    if (work.by.text === "step") {
-      var first = work.steps.filter(function (step) {
-        return !!textOf(ctx, work, step);
-      })[0];
-      work.text = first ? fitted(ctx, work, first) : "";
+    var first = work.steps.filter(function (step) {
+      return !!textOf(ctx, work, step);
+    })[0];
+    if (work.by.text === "value") {
+      work.text = fitted(ctx, work, work.value.name, "");
+    } else if (work.by.text === "step") {
+      work.text = first ? fitted(ctx, work, textOf(ctx, work, first), kindOf(first) === "keys" ? K.capLabel(first.keys[first.keys.length - 1]) : "") : "";
     }
+    if (work.by.symbol === "step") {
+      bringIcon(ctx, work, first);
+    }
+  }
+
+  function bringIcon(ctx, work, step) {
+    var found = step && kindOf(step) === "plugin" ? foundAction(ctx, step) : null;
+    window.CommanderButtonIcons.bring(ctx, work, "step", found && found.line ? window.CommanderOffers.iconOf(found.line, found.choice) :
+      { of: found ? step.plugin + "/" + step.action : "", id: "" });
   }
 
   function put(ctx, steps) {
@@ -137,7 +137,8 @@
       var isBlank = (!work.show || work.show === "text") && !work.text.trim() && !work.symbol;
       if (!work.steps.length && isBlank) {
         work.show = "text";
-        work.by.text = "step";
+        work.by.text = work.by.symbol = "step";
+        work.brought = { of: "", path: "" };
       }
       var light = work.steps.filter(isLight);
       work.steps = acting(work.steps).concat(steps, light);
@@ -326,23 +327,34 @@
       };
     },
     plugin: function (ctx, step) {
-      var plugin = choice("", window.CommanderButtonWords.shows.plugin, function (id) {
-        change(ctx, step, function () {
-          step.plugin = id;
-          step.action = (actionsOf(ctx, id)[0] || { id: "" }).id;
-        });
+      var action = window.CommanderButtonValue.field(ctx, {
+        what: "actions", key: "", label: W.action,
+        nameOf: function (found) {
+          return found.line ? found.line.name : "";
+        },
+        chosen: function () {
+          return { plugin: step.plugin, id: step.action };
+        },
+        onPick: function (line, one) {
+          change(ctx, step, function () {
+            step.plugin = line.plugin;
+            step.action = (one || line).id;
+          });
+        }
       });
-      var action = choice("", W.action, function (id) {
+      var does = choice("", W.choice, function (id) {
         change(ctx, step, function () {
           step.action = id;
         });
       });
       return {
-        nodes: [plugin.row.node, action.row.node], wide: true, first: plugin.list.node, say: action.row.say,
-        keyed: { plugin: plugin.list.node, action: action.list.node },
+        nodes: [action.node, does.row.node], wide: true, first: action.button, say: action.say, keyed: { action: action.button, choice: does.list.node },
         draw: function () {
-          plugin.list.set(offering(ctx), step.plugin);
-          action.list.set(actionsOf(ctx, step.plugin), step.action);
+          var line = action.draw().line;
+          does.row.node.hidden = !line || !line.choices.length;
+          does.list.set(line ? line.choices.map(function (one) {
+            return { id: one.id, name: one.choice };
+          }) : [], step.action);
         }
       };
     },

@@ -211,7 +211,8 @@
     put(node, [input, says]);
     return {
       node: node,
-      set: function (value) {
+      set: function (value, least) {
+        input.min = String(least || o.min);
         setValue(input, value);
         say();
       }

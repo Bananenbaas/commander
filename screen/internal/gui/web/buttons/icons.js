@@ -168,28 +168,13 @@
       };
     }
 
-    function placeText(w, own, path) {
-      if (!own) {
-        return;
-      }
-      if (path && w.titleX === own.x && w.titleY === own.y) {
-        w.lowered = true;
-        w.titleX = w.titleY = null;
-      } else if (!path && w.lowered && w.titleX === null && w.titleY === null) {
-        w.lowered = false;
-        w.titleX = own.x;
-        w.titleY = own.y;
-      }
-    }
-
     function use(ctx, entry, path, after) {
       if (entry && entry.call) {
         taken[path] = entry.id;
       }
       problem = "";
       ctx.edit("symbol", function (w) {
-        placeText(w, ctx.device.newTitle, path);
-        w.symbol = path;
+        window.CommanderButtonWork.setSymbol(w, path);
         w.by.symbol = "user";
       });
       if (after) {
@@ -217,24 +202,73 @@
           use(ctx, entry, entry.path, after);
           return;
         }
+        var undo = claim(ctx.work);
         ctx.wait("symbol", api.call(entry.call, entry.args).then(function (res) {
           var path = pathIn(res);
           if (isLast()) {
             use(ctx, entry, path, after);
           }
         }, function (err) {
-          return isLast() ? api.plainError(W.shows.noFile, err) : "";
+          if (!isLast()) {
+            return "";
+          }
+          undo();
+          return api.plainError(W.shows.noFile, err);
         }));
       },
       takeFile: function (ctx, after, done) {
         fromFile(ctx, {
-          field: "symbol", dialog: "__pickPicture", call: "importPicture", args: { kind: "symbol" }, lead: W.shows.noFile, done: done,
+          field: "symbol", dialog: "__pickPicture", call: "importPicture", args: { kind: "symbol" }, lead: W.shows.noFile, done: done, claim: claim,
           use: function (path) {
             use(ctx, null, path, after);
           }
         });
       }
     };
+  }
+
+  function claim(work) {
+    var was = work.by.symbol;
+    work.by.symbol = "user";
+    return function () {
+      work.by.symbol = was;
+    };
+  }
+
+  function isOf(path, plugin, id) {
+    var stem = stemOf(path);
+    var name = (plugin + "-" + id).toLowerCase();
+    return stem === name || stem.replace(/-\d+$/, "") === name;
+  }
+
+  function bring(ctx, work, by, icon) {
+    var last = work.brought;
+    if (work.by.symbol === "user" || work.by.symbol === "kept" || last && last.of === icon.of && work.by.symbol === by) {
+      return;
+    }
+    var isLast = ctx.turns.next("symbol");
+    var mine = { of: icon.of, path: icon.id ? work.symbol : "" };
+    work.by.symbol = by;
+    work.brought = mine;
+    if (!icon.id) {
+      return;
+    }
+    ctx.wait("symbol", ctx.api.call("importPicture", { plugin: icon.plugin, id: icon.id, kind: "symbol" }).then(function (res) {
+      var path = pathIn(res);
+      if (isLast()) {
+        ctx.edit("symbol", function () {
+          mine.path = path;
+        });
+      }
+    }).then(null, function (err) {
+      if (!isLast()) {
+        return "";
+      }
+      ctx.edit("symbol", function () {
+        mine.path = "";
+      });
+      return ctx.api.plainError(W.menu.iconsNotRead(icon.source), err);
+    }));
   }
 
   function fromFile(ctx, o) {
@@ -246,13 +280,18 @@
         return "";
       }
       var isLast = ctx.turns.next(o.field);
+      var undo = o.claim ? o.claim(ctx.work) : function () {};
       return ctx.api.call(o.call, Object.assign({ path: path }, o.args)).then(function (got) {
         var taken = pathIn(got);
         if (isLast()) {
           o.use(taken);
         }
       }, function (err) {
-        return !isLast() ? "" : o.says || ctx.api.plainError(o.lead, err);
+        if (!isLast()) {
+          return "";
+        }
+        undo();
+        return o.says || ctx.api.plainError(o.lead, err);
       });
     }, function (err) {
       return ctx.api.plainError(W.shows.noDialog, err);
@@ -393,6 +432,6 @@
     };
   }
 
-  window.CommanderButtonIcons = { create: create, picture: picture, row: row, none: none, fromFile: fromFile };
+  window.CommanderButtonIcons = { create: create, picture: picture, row: row, none: none, fromFile: fromFile, bring: bring, isOf: isOf };
   P.icons = { create: createPart };
 })();

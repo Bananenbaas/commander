@@ -238,8 +238,7 @@ long, writes one line to its log, and uses the rest of the message. A
 ### Filling the menu
 
 These fields of an entry in the hello are for the menu in which users pick what
-a button does. Your actions are in it now. The menu for your values isn't in
-Commander's window yet.
+a button shows and what it does.
 
 | Field | For | What it is |
 |---|---|---|
@@ -277,6 +276,10 @@ This hello uses all of them. Your plugin writes it on one line:
   wherever the entry stands alone, and earlier versions show nothing else.
 - Buttons store only the id, so you can change groups and sets later without
   breaking a button.
+- When a user picks a value, its name and its icon go on the button too. A
+  button that does nothing yet also gets an action: the one with the same name in
+  the same `group`, or the choice "Toggle" of the `set` with that name. Commander
+  tells the user which one. It never adds an action that has `confirm`.
 
 ### Sending the number behind a value
 
@@ -419,13 +422,14 @@ A session with these parts, `>` from Commander, `<` from the plugin:
 
 ## What Commander does with it
 
-**Buttons.** In the DisplayPad's button editor a button "Shows" its Title
-or a Plugin value: the plugin, the value and a text with `{value}` in it (`{value}`
-when the user gives none). Commander draws that text with the button's
+**Buttons.** A button of the DisplayPad shows a text, a picture, or one of your
+values. For a value the user can set a name above it and a text after it. The
+button's file keeps them as one text with `{value}` in it (`{value}` when the
+user gives none). Commander draws that text with the button's
 color (or the plugin's), title place, size and font; a text that does not
 fit is drawn small, then cut. **New:** in a text on two lines the first one is
-a name, drawn smaller above the value; a line that does not fit is cut, and the
-other one stays whole. Until the plugin has sent the value, `{value}`
+a name, drawn smaller above the value; a line that does not fit is cut, the name
+after a whole word, and the other one stays whole. Until the plugin has sent the value, `{value}`
 is drawn as `-`; while the plugin is off the button says "<plugin> is
 off.". Such a button needs no step: a press only tells the plugin.
 

@@ -220,6 +220,24 @@ func TestALongNameAndValueAreCutAtTheEnd(t *testing.T) {
 	}
 }
 
+func TestALongNameIsCutAtAWord(t *testing.T) {
+	for title, want := range map[string]string{
+		"Incoming missile warning\n-":             "Incoming missile\n-",
+		"Speed, or time left in quantum\n163 m/s": "Speed, or time left in\n163 m/s",
+		strings.Repeat("W", 40) + "\n85%":         strings.Repeat("W", 13) + "\n85%",
+		"Speed\n163 m/s":                          "Speed\n163 m/s",
+	} {
+		s := Style{Title: title, TitleAt: inFrame}
+		got, _ := FitTitle(s)
+		if got != want {
+			t.Errorf("%q became %q, want %q", title, got, want)
+		}
+		if cut, err := CutTitle(s); err != nil || cut != want {
+			t.Errorf("%q was cut to %q, %v, want %q", title, cut, err, want)
+		}
+	}
+}
+
 func TestATitleOnOneLineIsCutAsBefore(t *testing.T) {
 	for _, c := range []struct{ title, size, want, wantSize string }{
 		{"Shields 74", SizeLarge, "Shields 74", SizeLarge},

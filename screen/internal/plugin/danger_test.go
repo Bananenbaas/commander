@@ -3,6 +3,7 @@
 package plugin
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -77,6 +78,38 @@ func TestWhichActionsAreDangerous(t *testing.T) {
 	if got, err := m.Danger(action.Plugin{Plugin: "gone", Action: "eject"}); got || !errors.Is(err, ErrUnknown) {
 		t.Errorf("a plugin that is not there: %v, %v", got, err)
 	}
+}
+
+func TestTheListSaysWhatHasToBeHeld(t *testing.T) {
+	held := func(m *Manager, when string, want ...string) {
+		t.Helper()
+		if got := info(m, "lim").Held; !slices.Equal(got, want) {
+			t.Errorf("%s: %q, want %q", when, got, want)
+		}
+	}
+	m, p, _ := helloPlug(t)
+	held(m, "before the hello")
+	if raw, err := json.Marshal(info(m, "lim")); err != nil || strings.Contains(string(raw), "held") {
+		t.Errorf("a plugin without them says %s, %v", raw, err)
+	}
+	handled(t, m, p, helloWithDanger)
+	held(m, "after the hello", "eject")
+	m.end(p, p.out)
+	p.offers = nil
+	held(m, "after it stopped", "eject")
+	if raw, err := json.Marshal(info(m, "lim")); err != nil || !strings.Contains(string(raw), `"held":["eject"]`) {
+		t.Errorf("it says %s, %v", raw, err)
+	}
+	for i := range maxConfirms {
+		m.dangersLocked("lim").add(fmt.Sprint("a", i))
+	}
+	if n := len(info(m, "lim").Held); n != maxConfirms {
+		t.Errorf("%d named, want %d", n, maxConfirms)
+	}
+	m.dangersLocked("lim").endless = true
+	held(m, "when every action counts", action.EveryID)
+	m.dangerous = map[string]*dangers{action.EveryID: {endless: true}}
+	held(m, "when every plugin counts", action.EveryID)
 }
 
 func TestAnActionGoesOutOnlyWhenItMay(t *testing.T) {

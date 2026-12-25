@@ -111,15 +111,14 @@ func TestStepRows(t *testing.T) {
 		"2 Wait | Time | ",
 		"3 Start a program | Program, Arguments | ",
 		"4 Open a website | Website, file or folder | ",
-		"5 Plugin action | Plugin, Action | ",
+		"5 Plugin action | Action | ",
 		"6 Switch game profile | Profile | ",
 		"7 A step Commander can't show |  | up, down off, remove",
 		"8 Switch a status light | Status light | ",
 	})
 	for field, want := range map[string]string{
 		ofStep("time", 1): "400", ofStep("program", 2): `C:\Example\chat.exe`, ofStep("arguments", 2): `--name "two words"`,
-		ofStep("target", 3): "https://example.invalid/chat", ofStep("plugin", 4): "gauges", ofStep("action", 4): "refuel",
-		ofStep("profile", 5): "Deep Dive", ofStep("light", 7): "Radio",
+		ofStep("target", 3): "https://example.invalid/chat", ofStep("profile", 5): "Deep Dive", ofStep("light", 7): "Radio",
 	} {
 		same(t, field, p.value(field), want)
 	}
@@ -801,14 +800,14 @@ func TestPluginActionFromTheMenu(t *testing.T) {
 	p := newStepsWith(t, plan, "")
 	same(t, "the headings", p.heads(), "Commander / SC Link (unofficial) / Music | What it can do")
 	clicking(keyed("pop:group:sc:Ship"), keyed("pop:line:sc:ship_lights_toggle"))(p)
-	p.focus("after an action", "pop:plugin:0")
+	p.focus("after an action", "pop:action:0")
 	same(t, "the text of the button", p.nowTitled(), "Ship lights: toggle")
 	clicking(addStep)(p)
 	p.searchFor("lights off")
 	same(t, "what a search finds", p.offers(), []string{"Ship lights | Off now"})
 	p.press("Enter", 0)
-	p.focus("after an action found by its choice", "pop:plugin:1")
-	same(t, "the steps", p.stepRows(), []string{"1 Plugin action | Plugin, Action | ", "2 Plugin action | Plugin, Action | up, down off, remove | chosen"})
+	p.focus("after an action found by its choice", "pop:action:1")
+	same(t, "the steps", p.stepRows(), []string{"1 Plugin action | Action, What it does | ", "2 Plugin action | Action, What it does | up, down off, remove | chosen"})
 	clicking(addStep, keyed("pop:line:music:play"))(p)
 	p.fromNow()
 	clicking(popupSave)(p)
@@ -822,7 +821,7 @@ func TestStepsToAdd(t *testing.T) {
 	each(t, map[string]struct{ line, focus, step string }{
 		"run":    {addable("run"), "pop:program:1", `{"args":[],"run":""}`},
 		"open":   {addable("open"), "pop:target:1", `{"open":""}`},
-		"plugin": {keyed("pop:line:gauges:refuel"), "pop:plugin:1", `{"action":"refuel","plugin":"gauges"}`},
+		"plugin": {keyed("pop:line:gauges:refuel"), "pop:action:1", `{"action":"refuel","plugin":"gauges"}`},
 		"game":   {addable("game"), "pop:profile:1", `{"game":"Desktop"}`},
 		"wait":   {addable("wait"), "pop:time:1", `{"waitMs":100}`},
 	}, func(t *testing.T, c struct{ line, focus, step string }) {

@@ -4,6 +4,7 @@
 (function () {
   var D = window.CommanderButtonDraft;
   var MARK = "{value}";
+  var MOST_TEXT = 64;
 
   function wholeText(text) {
     return { name: "", gap: "\n", space: " ", after: "", whole: text };
@@ -30,6 +31,38 @@
       return value.whole;
     }
     return (value.name ? value.name + value.gap : "") + MARK + (value.after ? value.space + value.after : "");
+  }
+
+  function roomFor(value, part) {
+    var other = part === "whole" ? 0 : joinText(Object.assign({}, value, { whole: null, name: "", after: "" }, part === "name" ? { name: "-", after: value.after } : { name: value.name, after: "-" })).length - 1;
+    return MOST_TEXT - other;
+  }
+
+  function shortName(value, name) {
+    return name.slice(0, Math.max(0, roomFor(value, "name"))).trim();
+  }
+
+  function setSymbol(work, path) {
+    var own = work.own;
+    if (own && path && work.titleX === own.x && work.titleY === own.y) {
+      work.lowered = true;
+      work.titleX = work.titleY = null;
+    } else if (own && !path && work.lowered && work.titleX === null && work.titleY === null) {
+      work.lowered = false;
+      work.titleX = own.x;
+      work.titleY = own.y;
+    }
+    work.symbol = path;
+  }
+
+  function bringAlong(work) {
+    var on = work.show === "plugin";
+    if (work.by.steps === "value") {
+      work.steps = on ? work.came.steps : [];
+    }
+    if (work.by.symbol === "step" || work.by.symbol === "value") {
+      setSymbol(work, on || work.by.symbol === "step" ? work.brought.path : "");
+    }
   }
 
   function textOf(value, kept) {
@@ -60,8 +93,9 @@
       picture: { path: kept.picture, zoom: kept.pictureZoom, x: kept.pictureX, y: kept.pictureY }, over: overOf(kept),
       steps: steps,
       when: kept.hold ? "while" : kept.confirmMs > 0 ? "after" : "press", confirmMs: kept.confirmMs,
-      held: kept.confirmMs, paused: "", wants: "",
-      by: { text: by(kept.title), name: by(value.name || value.whole), symbol: by(kept.symbol), steps: by(steps.length) },
+      held: kept.confirmMs, paused: "", wants: "", off: D.copy(D.holdingOff(kept)), forced: null,
+      by: { text: by(kept.title), name: kept.plugin ? "kept" : "", symbol: kept.symbol ? "kept" : "", steps: by(steps.length) },
+      came: null, brought: null, own: device.newTitle,
       kept: kept
     };
   }
@@ -99,10 +133,15 @@
       hold: work.when === "while", confirmMs: work.when === "after" ? work.confirmMs : 0
     });
     delete out.pictureText;
+    delete out.confirmOff;
+    if (work.when === "press" && work.off.length) {
+      out.confirmOff = { page: kept.page, position: kept.position, actions: D.copy(work.off) };
+    }
     return picture && work.over ? Object.assign(out, { pictureText: true }) : out;
   }
 
   function tidy(work) {
+    bringAlong(work);
     var does = actions(work);
     work.held = work.confirmMs || work.held;
     if (!does.length) {
@@ -128,5 +167,7 @@
     return work.show === "plugin" ? !!work.value.id : !!(work.text.trim() || work.symbol);
   }
 
-  window.CommanderButtonWork = { begin: begin, finish: finish, tidy: tidy, showsSomething: showsSomething };
+  window.CommanderButtonWork = {
+    begin: begin, finish: finish, tidy: tidy, showsSomething: showsSomething, setSymbol: setSymbol, roomFor: roomFor, shortName: shortName
+  };
 })();

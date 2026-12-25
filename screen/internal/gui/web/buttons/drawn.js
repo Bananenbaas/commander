@@ -16,6 +16,12 @@
     var running = 0;
     var told = [];
 
+    function tell() {
+      told.forEach(function (fn) {
+        fn();
+      });
+    }
+
     function use(kind, key) {
       var keys = used[kind] = used[kind].filter(function (k) {
         return k !== key;
@@ -38,9 +44,7 @@
         if (asked[key] === mine) {
           drawn[key] = entry;
         }
-        told.forEach(function (fn) {
-          fn();
-        });
+        tell();
       }
       var look = Object.assign(D.newButton(api.device, button.page, button.position), D.look(button));
       api.call("renderButton", Object.assign({ button: look, device: api.device.id }, large ? { large: true } : {})).then(function (res) {
@@ -87,6 +91,12 @@
       },
       frame: function (path) {
         return frames[path] || null;
+      },
+      fresh: function (button) {
+        ["", "large "].forEach(function (size) {
+          delete asked[size + D.lookKey(button)];
+        });
+        tell();
       },
       again: function () {
         round += 1;
