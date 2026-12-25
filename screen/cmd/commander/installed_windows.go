@@ -7,6 +7,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -41,7 +42,19 @@ func installedAt(k registry.Key, exe string) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("reading the apps list entry: %w", err)
 	}
-	return loc != "" && samePath(loc, filepath.Dir(exe)), nil
+	return loc != "" && sameFolder(loc, filepath.Dir(exe)), nil
+}
+
+func sameFolder(a, b string) bool {
+	if samePath(a, b) {
+		return true
+	}
+	fa, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	fb, err := os.Stat(b)
+	return err == nil && os.SameFile(fa, fb)
 }
 
 func portableStart(exe string) (string, error) {
@@ -50,6 +63,12 @@ func portableStart(exe string) (string, error) {
 		return "", nil
 	}
 	return portableConfig(exe), err
+}
+
+func logInstalled(logf func(string, ...any), err error) {
+	if err != nil {
+		logf("cannot tell whether Commander is installed or portable: %v", err)
+	}
 }
 
 // setAppsListVersion writes the version of tag (v0.2.0 gives 0.2.0, as the

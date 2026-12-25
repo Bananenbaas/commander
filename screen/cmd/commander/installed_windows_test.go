@@ -7,11 +7,15 @@ package main
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"golang.org/x/sys/windows/registry"
+
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 )
 
 // useTestUninstallKey points setAppsListVersion at a scratch key under HKCU
@@ -87,6 +91,46 @@ func TestInstalledWithConfigNextToItIsNotPortable(t *testing.T) {
 	st, err := parseStart([]string{"--window"}, portable, saved)
 	if err != nil || !st.window || st.portable || st.dir != "" {
 		t.Errorf("the window: %+v, %v", st, err)
+	}
+}
+
+func TestInstalledThroughALink(t *testing.T) {
+	path := useTestUninstallKey(t)
+	exe := exeIn(t, true)
+	link := filepath.Join(t.TempDir(), "link")
+	if out, err := exec.Command("cmd", "/c", "mklink", "/J", link, filepath.Dir(exe)).CombinedOutput(); err != nil {
+		t.Skipf("cannot create a junction here (%v: %s); skipping", err, out)
+	}
+	putInstallLocation(t, path, link+`\`)
+	if ok, err := isInstalled(exe); !ok || err != nil {
+		t.Errorf("the entry names a link to the folder: %v, %v", ok, err)
+	}
+	putInstallLocation(t, path, filepath.Dir(exe)+`\`)
+	if ok, err := isInstalled(filepath.Join(link, "commander.exe")); !ok || err != nil {
+		t.Errorf("started through a link: %v, %v", ok, err)
+	}
+}
+
+func TestUnreadableEntryIsLoggedAtSetup(t *testing.T) {
+	useSettings(t)
+	path := useTestUninstallKey(t)
+	exe := exeIn(t, true)
+	k, _, err := registry.CreateKey(registry.CURRENT_USER, path, registry.ALL_ACCESS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer k.Close()
+	if err := k.SetDWordValue("InstallLocation", 1); err != nil {
+		t.Fatal(err)
+	}
+	portable, installedErr := portableStart(exe)
+	if portable == "" || installedErr == nil {
+		t.Fatalf("portableStart = %q, %v; want the folder and an error", portable, installedErr)
+	}
+	setupMain(nil, exe, portable, installedErr, nil)
+	raw, err := os.ReadFile(appdata.LogPath())
+	if err != nil || !strings.Contains(string(raw), "cannot tell whether Commander is installed or portable: "+installedErr.Error()) {
+		t.Errorf("log: %v\n%s", err, raw)
 	}
 }
 

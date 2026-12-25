@@ -72,14 +72,14 @@ func commander(args []string) int {
 	// The installer's switch shows no window, also when its arguments are
 	// wrong, and writes only the user's settings, never portable ones.
 	if errors.Is(parseErr, errBadSetup) || (parseErr == nil && parsed.setup != nil) {
-		return setupMain(args, exe, portable, parsed.setup)
+		return setupMain(args, exe, portable, installedErr, parsed.setup)
 	}
 	if parseErr == nil && parsed.portable {
 		// Settings, logs and WebView2's data stay in the portable folder.
 		appdata.SetPortable(portableHome(parsed.dir))
 	}
 	if parseErr == nil && parsed.window {
-		return windowMain()
+		return windowMain(installedErr)
 	}
 	// The tray shows no browser: undo what the WebView2 binding's init set,
 	// so the programs it starts get the environment Commander got.
@@ -101,9 +101,7 @@ func commander(args []string) int {
 	if parseErr == nil && parsed.portable {
 		logf("portable: using %s", parsed.dir)
 	}
-	if installedErr != nil {
-		logf("cannot tell whether Commander is installed or portable: %v", installedErr)
-	}
+	logInstalled(logf, installedErr)
 	if envErr != nil {
 		logf("cannot put the WEBVIEW2_* environment variables back: %v", envErr)
 	}
@@ -504,7 +502,7 @@ func commander(args []string) int {
 // waits for: it writes the settings and the Run value as sa says, logs what
 // it did and returns the exit code, 0 when every step worked. sa is nil when
 // the arguments were not usable. It shows nothing.
-func setupMain(args []string, exe, portable string, sa *setupArgs) int {
+func setupMain(args []string, exe, portable string, installedErr error, sa *setupArgs) int {
 	logw, err := appdata.OpenLog()
 	out := io.Discard
 	if err == nil {
@@ -513,6 +511,7 @@ func setupMain(args []string, exe, portable string, sa *setupArgs) int {
 	}
 	logf := log.New(out, "", 0).Printf
 	logf("Commander %s setup", version)
+	logInstalled(logf, installedErr)
 	if sa == nil {
 		logf("setup: unusable arguments: %q", args)
 		return 1

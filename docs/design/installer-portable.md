@@ -209,8 +209,10 @@ about it would stop a silent install.
 settings in `D:\commander\config`, the folders look like the portable version.
 `portableStart` (`installed_windows.go`) therefore asks the apps list entry
 first: when its `InstallLocation` is the folder of the exe, Commander is
-installed, in the tray and in the `--window` process alike. An entry that
-can't be read counts as none, and the log says so.
+installed, in the tray and in the `--window` process alike. The folder may be
+written in another way there, or reached through a link: the two are the same
+when Windows says they are the same folder. An entry that can't be read counts
+as none, and the tray, the window and `--setup` each say so in their log.
 
 Up to v0.3.0-beta.3 an installed Commander with such a `config\` ran as
 portable and saved its settings in `config\commander\settings.toml`. When the

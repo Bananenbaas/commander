@@ -218,7 +218,7 @@ func webviewRuntime() (string, error) {
 // windowMain is commander.exe --window: it shows the window, connected to the
 // Commander already running, until the window is closed or Commander ends,
 // and returns the exit code. It takes no lock and never opens the keyboard.
-func windowMain() int {
+func windowMain(installedErr error) int {
 	logw, logErr := appdata.OpenWindowLog()
 	out := io.Discard
 	if logErr == nil {
@@ -229,6 +229,7 @@ func windowMain() int {
 	logf := log.New(out, "", 0).Printf
 	panics.SetLog(logf)
 	logf("Commander %s window starts", version)
+	logInstalled(logf, installedErr)
 
 	if v, err := webviewRuntime(); err != nil || v == "" {
 		logf("no WebView2 runtime: %v", err)
