@@ -36,7 +36,7 @@
   function sayCounts(lead, profiles, editor, el) {
     var about = el("span", "blead-text", lead.textContent);
     var counts = el("span", "blead-counts", " \u00b7 " + profiles);
-    about.title = lead.textContent;
+    window.CommanderTips.whole(about, "head:lead");
     counts.appendChild(editor.count);
     lead.classList.add("blead");
     lead.replaceChildren(about, counts);

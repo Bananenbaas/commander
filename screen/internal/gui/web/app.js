@@ -2414,7 +2414,7 @@
   // Pages
 
   function head(title, lead) {
-    var out = [el("h1", "", title)];
+    var out = [window.CommanderTips.whole(el("h1", "", title), "head:name")];
     if (lead) {
       out.push(el("p", "lead", lead));
     }

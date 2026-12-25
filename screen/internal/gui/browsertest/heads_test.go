@@ -5,10 +5,12 @@ package browsertest
 import (
 	"fmt"
 	"testing"
+	"time"
 )
 
 func init() {
-	comparedTests = append(comparedTests, TestHeadsOfEveryDeviceMatch, TestHeadStopsWithTheButtonPage, TestSubtitleUsesTheRoomUnderRename, TestNoCardScrollsAtTheUsualSize, TestEffectCardHasRoomForItsLayer, TestHeadingLevels)
+	comparedTests = append(comparedTests, TestHeadsOfEveryDeviceMatch, TestHeadStopsWithTheButtonPage, TestSubtitleUsesTheRoomUnderRename, TestNoCardScrollsAtTheUsualSize, TestEffectCardHasRoomForItsLayer, TestHeadingLevels,
+		TestCutSubtitleOpensByKeyboard, TestLongNameInTheHeading, TestNameOfCommanderShrinksWithTheSidebar)
 }
 
 var devicePages = []string{"kb7", "g703", "displaypad", "motherboard"}
@@ -67,6 +69,89 @@ func TestSubtitleUsesTheRoomUnderRename(t *testing.T) {
 		}
 		if counts.Top < rename.Bottom {
 			t.Errorf("%d: the subtitle runs into Rename", width)
+		}
+	}
+}
+
+const (
+	productLine = "Turtle Beach Command Series \u00b7 touchscreen, per-key lighting, volume mixer"
+	longestName = "Workshop keyboard Workshop keybo"
+)
+
+func (p *page) tabStop(selector string) bool {
+	p.t.Helper()
+	var stop bool
+	p.js("document.querySelector("+text(p.t, selector)+").tabIndex === 0", &stop)
+	return stop
+}
+
+func TestCutSubtitleOpensByKeyboard(t *testing.T) {
+	p := open(t, screen{width: 1150, height: 950})
+	p.visitTab("kb7", "mixer")
+	same(t, "the whole subtitle is a stop for Tab", p.tabStop(".blead-text"), false)
+	for _, width := range []int{980, 900} {
+		p.resize(width, 760)
+		same(t, fmt.Sprint("the cut subtitle at ", width, " is a stop for Tab"), p.tabStop(".blead-text"), true)
+		p.setFocus("#side-grip")
+		p.press("Tab", 0)
+		p.focus("after the sidebar", "head:lead")
+		same(t, "what the focus shows", p.say(".btip"), productLine)
+		p.wake()
+		p.focus("after another state", "head:lead")
+		same(t, "what the focus shows after another state", p.say(".btip"), productLine)
+		p.press("Escape", 0)
+		same(t, "what shows after Escape", p.say(".btip"), "")
+		p.press("Tab", 0)
+		same(t, "what shows after the next Tab", p.say(".btip"), "")
+	}
+	p.resize(1150, 950)
+	same(t, "the subtitle with room again is a stop for Tab", p.tabStop(".blead-text"), false)
+}
+
+func TestLongNameInTheHeading(t *testing.T) {
+	alongside(t)
+	for _, size := range []struct{ width, height, side int }{{900, 600, 480}, {900, 600, 232}, {1150, 950, 480}, {1920, 1060, 232}} {
+		t.Run(fmt.Sprintf("%d with %d", size.width, size.side), func(t *testing.T) {
+			t.Parallel()
+			p := open(t, screen{width: size.width, height: size.height, setup: object{"settings": object{"sideWidth": size.side}}})
+			p.visitTab("kb7", "")
+			before := p.side("#main h1")
+			clicking(keyed("rename:kb7"))(p)
+			p.write(keyed("rename:kb7:name"), longestName)
+			p.press("Enter", 0)
+			p.forward(time.Second)
+			now := p.side("#main h1")
+			near(t, "the height of the heading", now.Bottom-now.Top, before.Bottom-before.Top)
+			same(t, "the name on hover", p.attribute("#main h1", "title"), longestName)
+			same(t, "the cut name is a stop for Tab", p.tabStop("#main h1"), size.side == 480 && size.width == 900)
+			if p.tabStop("#main h1") {
+				p.setFocus("#side-grip")
+				p.press("Tab", 0)
+				same(t, "what the focus shows", p.say(".btip"), longestName)
+			}
+			p.layout(t, fmt.Sprintf("long name %d with %d", size.width, size.side))
+		})
+	}
+}
+
+func TestNameOfCommanderShrinksWithTheSidebar(t *testing.T) {
+	for _, c := range []struct {
+		side int
+		font string
+	}{{180, ""}, {232, "22px"}, {480, "22px"}} {
+		p := open(t, screen{width: 1150, height: 950, setup: object{"settings": object{"sideWidth": c.side}}})
+		name, room := p.side(".brand > span"), p.side(".brand")
+		if name.Right > room.Right+0.5 {
+			t.Errorf("beside %d the name ends %.1f px in the margin", c.side, name.Right-room.Right)
+		}
+		var is struct {
+			Font string
+			Cut  bool
+		}
+		p.js(`(function (n) { return { font: getComputedStyle(n).fontSize, cut: n.scrollWidth > n.clientWidth }; }(document.querySelector(".brand > span")))`, &is)
+		same(t, fmt.Sprint("the name beside ", c.side, " is cut"), is.Cut, false)
+		if c.font != "" {
+			same(t, fmt.Sprint("the size of the name beside ", c.side), is.Font, c.font)
 		}
 	}
 }

@@ -191,6 +191,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   and log settings, and turn on your plugins again.
 - The Setup now tells you when it couldn't save your configuration folder, Start
   with Windows, or the update check. Until now, only a log said so.
+- A very long name at the top of a page now stays on one line and shows in full when
+  you point to it.
+- With the keyboard: when the line under the KB7's name is cut, you can now go to it
+  with Tab to read all of it.
+- Beside the narrowest sidebar, the name Commander no longer runs into the margin.
 
 ## [0.3.0-beta.3] - 2026-12-25
 

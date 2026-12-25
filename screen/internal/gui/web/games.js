@@ -663,6 +663,7 @@
 
     var head = el("h1", "", "");
     head.tabIndex = -1;
+    window.CommanderTips.whole(head, "");
     var node = el("div", "gedit");
 
     function add(parent) {
@@ -1140,7 +1141,7 @@
     function draw() {
       var t = title();
       if (head.textContent !== t) {
-        head.textContent = t;
+        head.textContent = head.title = t;
       }
       setText(problem, ed.loadError);
       var ready = !!ed.saved && !!ed.draft;

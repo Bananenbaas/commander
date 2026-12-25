@@ -217,6 +217,7 @@ button[aria-disabled="true"] { cursor: default; }
 
 .brand {
   flex: 0 0 auto;
+  container-type: inline-size;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -226,6 +227,8 @@ button[aria-disabled="true"] { cursor: default; }
   text-transform: uppercase;
   white-space: nowrap;
 }
+
+.brand > span { font-size: min(1em, calc(20.6cqi - 8px)); }
 
 .brand img {
   width: 28px;
@@ -555,8 +558,11 @@ button[aria-disabled="true"] { cursor: default; }
 h1 {
   font: 600 var(--t-title)/1.05 var(--display);
   letter-spacing: 0.01em;
+  min-width: 0;
   margin: 0;
-  overflow-wrap: anywhere;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .lead {
@@ -1239,7 +1245,7 @@ h1 {
 
 .work:focus,
 .work:focus-visible,
-h1:focus-visible { outline: none; }
+h1[tabindex="-1"]:focus-visible { outline: none; }
 
 .work::backdrop {
   background: color-mix(in srgb, var(--bg) 72%, transparent);
