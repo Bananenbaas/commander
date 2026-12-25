@@ -18,14 +18,6 @@ const maxText = 64
 
 const maxLogLine = 200
 
-
-type valueIn struct {
-	ID      string  `json:"id"`
-	Text    *string `json:"text"`
-	Picture *string `json:"picture"`
-	Color   *string `json:"color"`
-}
-
 type signalIn struct {
 	ID string `json:"id"`
 	On bool   `json:"on"`
@@ -35,6 +27,21 @@ type Value struct {
 	Text    string
 	Picture string
 	Color   *color.NRGBA
+	Scale
+}
+
+type Scale struct {
+	Number *float64 `json:"number,omitempty"`
+	Unit   string   `json:"unit,omitempty"`
+	Min    *float64 `json:"min,omitempty"`
+	Max    *float64 `json:"max,omitempty"`
+}
+
+type Live struct {
+	Text    string `json:"text"`
+	Picture bool   `json:"picture,omitempty"`
+	Color   string `json:"color,omitempty"`
+	Scale
 }
 
 var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)

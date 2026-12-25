@@ -408,6 +408,9 @@ OnChange {
 	reg.Values
 	svc.PluginsChanged
 }
+OnValues {
+	reg.Values
+}
 plugin.New
 cleanLeftovers
 record.atStart

@@ -5,65 +5,154 @@ package plugin
 import (
 	"encoding/json"
 	"fmt"
+	"math"
+	"reflect"
+	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
+)
+
+const (
+	maxNumber = 1e15
+	maxUnit   = 16
+	valuesGap = 100 * time.Millisecond
 )
 
 func (m *Manager) value(p *plug, body json.RawMessage) {
-	var v valueIn
-	if err := json.Unmarshal(body, &v); err != nil {
+	f, err := readFields(body)
+	var id string
+	var text, picture *string
+	if err != nil || f.into("id", &id) != nil || f.into("text", &text) != nil || f.into("picture", &picture) != nil {
 		m.logOnce(p, "value", "a value that cannot be read; ignored")
 		return
 	}
 	m.mu.Lock()
-	known := offered(p, v.ID, valuesOf)
+	known := offered(p, id, valuesOf)
 	dir := p.man.Dir
 	m.mu.Unlock()
-	id := short(v.ID)
+	name := short(id)
 	if !known {
-		m.logOnce(p, "value id "+id, fmt.Sprintf("value %q is not in its hello; ignored", id))
+		m.logOnce(p, "value id "+name, fmt.Sprintf("value %q is not in its hello; ignored", name))
 		return
 	}
+	r := reader{m: m, p: p, kind: kindValue, id: id, f: f}
+	r.onlyKnows("id", "text", "picture", "color", "number", "unit", "min", "max")
 	var nv Value
-	if v.Color != nil {
-		c, err := parseColor(*v.Color)
-		if err != nil {
-			m.logOnce(p, "color "+short(*v.Color), fmt.Sprintf("value %q: %s; the button's color is used", id, err))
-		} else {
-			nv.Color = &c
-		}
-	}
+	r.color(&nv)
 	switch {
-	case v.Picture != nil:
-		path, err := inside(dir, *v.Picture)
+	case picture != nil:
+		path, err := inside(dir, *picture)
 		if err != nil {
-			m.logOnce(p, "picture "+short(*v.Picture), fmt.Sprintf("value %q: picture refused: %s", id, err))
+			m.logOnce(p, "picture "+short(*picture), fmt.Sprintf("value %q: picture refused: %s", name, err))
 			return
 		}
 		nv.Picture = path
-	case v.Text != nil:
-		nv.Text = cleanText(*v.Text, maxText)
+	case text != nil:
+		nv.Text = cleanText(*text, maxText)
 	default:
-		m.logOnce(p, "value empty "+id, fmt.Sprintf("value %q has neither text nor picture; ignored", id))
+		m.logOnce(p, "value empty "+name, fmt.Sprintf("value %q has neither text nor picture; ignored", name))
 		return
 	}
+	nv.Scale = r.scale()
 	m.mu.Lock()
-	old, had := p.values[v.ID]
-	same := had && sameValue(old, nv)
-	if !same && p.out != nil {
-		if offered(p, v.ID, valuesOf) {
-			p.values[v.ID] = nv
-		} else {
-			same = true
-		}
+	old, had := p.values[id]
+	changed := p.out != nil && offered(p, id, valuesOf) && !(had && reflect.DeepEqual(old, nv))
+	if changed {
+		p.values[id] = nv
 	}
 	m.mu.Unlock()
-	if !same {
-		m.changed()
+	if changed {
+		m.valuesChanged()
 	}
 }
 
-func sameValue(a, b Value) bool {
-	if a.Text != b.Text || a.Picture != b.Picture || (a.Color == nil) != (b.Color == nil) {
-		return false
+func (r reader) color(v *Value) {
+	var s *string
+	if r.f.into("color", &s) != nil {
+		r.skip("color", errNotText.Error())
+		return
 	}
-	return a.Color == nil || *a.Color == *b.Color
+	if s == nil {
+		return
+	}
+	c, err := parseColor(*s)
+	if err != nil {
+		r.m.logOnce(r.p, "color "+short(*s), fmt.Sprintf("value %q: %s; the button's color is used", short(r.id), err))
+		return
+	}
+	v.Color = &c
+}
+
+func (r reader) number(key string) *float64 {
+	var n *float64
+	if r.f.into(key, &n) != nil || n != nil && math.Abs(*n) > maxNumber {
+		r.skip(key, "is not a number from -1e15 to 1e15")
+		return nil
+	}
+	return n
+}
+
+func (r reader) scale() Scale {
+	s := Scale{Number: r.number("number")}
+	if s.Number == nil {
+		return s
+	}
+	s.Unit, s.Min, s.Max = r.text("unit", maxUnit), r.number("min"), r.number("max")
+	if s.Min != nil && s.Max != nil && *s.Min >= *s.Max {
+		r.skip("min", `is not below "max"`)
+		s.Min, s.Max = nil, nil
+	}
+	return s
+}
+
+func (m *Manager) valuesChanged() {
+	if m.o.OnValues == nil {
+		return
+	}
+	m.mu.Lock()
+	if m.closed || m.valuesWait != nil {
+		m.mu.Unlock()
+		return
+	}
+	if wait := valuesGap - time.Since(m.valuesAt); wait > 0 {
+		m.valuesWait = time.AfterFunc(wait, func() {
+			defer panics.Log()
+			m.valuesLater()
+		})
+		m.mu.Unlock()
+		return
+	}
+	m.valuesAt = time.Now()
+	m.mu.Unlock()
+	m.o.OnValues()
+}
+
+func (m *Manager) valuesLater() {
+	m.mu.Lock()
+	closed := m.closed
+	m.valuesWait, m.valuesAt = nil, time.Now()
+	m.mu.Unlock()
+	if !closed {
+		m.o.OnValues()
+	}
+}
+
+func (m *Manager) Values() map[string]map[string]Live {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := map[string]map[string]Live{}
+	for id, p := range m.plugins {
+		if len(p.values) == 0 {
+			continue
+		}
+		out[id] = make(map[string]Live, len(p.values))
+		for v, now := range p.values {
+			l := Live{Text: now.Text, Picture: now.Picture != "", Scale: now.Scale}
+			if c := now.Color; c != nil {
+				l.Color = fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B)
+			}
+			out[id][v] = l
+		}
+	}
+	return out
 }

@@ -75,6 +75,7 @@ type Options struct {
 	Consent                    ConsentStore
 	Logf                       func(format string, args ...any)
 	OnChange                   func()
+	OnValues                   func()
 	RestartWait, Window, Grace time.Duration
 	Restarts                   int
 	Now                        func() time.Time
@@ -101,6 +102,8 @@ type Manager struct {
 	allowed      map[string]string
 	filesChanged map[string]bool
 	closed       bool
+	valuesAt     time.Time
+	valuesWait   *time.Timer
 }
 
 type plug struct {
@@ -975,7 +978,7 @@ func (m *Manager) signal(p *plug, body json.RawMessage) {
 		return
 	}
 	if changed {
-		m.changed()
+		m.valuesChanged()
 	}
 }
 

@@ -94,6 +94,7 @@ func (c *commanderRun) makePlugins() {
 			c.reg.Values()
 			c.svc.PluginsChanged()
 		},
+		OnValues: func() { c.reg.Values() },
 	})
 }
 

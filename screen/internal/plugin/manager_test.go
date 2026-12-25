@@ -722,16 +722,11 @@ func TestErrorOutputTooLong(t *testing.T) {
 func TestValueBurstKeepsLast(t *testing.T) {
 	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	m, p, _ := limitPlug(t, &clock)
-	changes := 0
-	m.o.OnChange = func() { changes++ }
 	for i := 0; i < 10000; i++ {
 		m.handle(p, []byte(fmt.Sprintf(`{"value":{"id":"v","text":"%d"}}`, i)))
 	}
 	if got := p.values["v"].Text; got != "9999" {
 		t.Errorf("last value %q", got)
-	}
-	if changes != 10000 {
-		t.Errorf("%d changes", changes)
 	}
 }
 
