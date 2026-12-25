@@ -6,6 +6,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- The Setup lets you choose the folder Commander is installed in. Updates and
+  a newer Setup keep that folder. If you choose another one later, the Setup
+  removes the program from the old folder and keeps your settings.
+
+### Fixed
+- An installed Commander no longer takes itself for the portable version when
+  your settings are in a folder named `config` next to the program.
+
 ## [0.3.0-beta.3] - 2026-12-25
 
 ### Highlights
