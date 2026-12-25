@@ -10,7 +10,7 @@ import (
 
 func init() {
 	comparedTests = append(comparedTests,
-		TestRestoreThatIsRefused, TestRestoreTakesThePlaceOfANewGameProfile, TestFocusAfterAGameProfileGoes, TestFocusAfterRename, TestChoiceMadeWhileASaveEnds, TestAnotherProfileWhileOneIsAdded,
+		TestRestoreThatIsRefused, TestRestoreTakesThePlaceOfANewGameProfile, TestPlaceTakenWhileANewGameProfileIsSaved, TestFocusAfterAGameProfileGoes, TestFocusAfterRename, TestChoiceMadeWhileASaveEnds, TestAnotherProfileWhileOneIsAdded,
 	)
 }
 
@@ -59,6 +59,25 @@ func TestRestoreTakesThePlaceOfANewGameProfile(t *testing.T) {
 	saves := p.asked("saveGameProfile")
 	if len(saves) != 1 || !strings.Contains(saves[0], `"kb7":4`) {
 		t.Errorf("the saves are %q, want one at a place that is free", saves)
+	}
+}
+
+func TestPlaceTakenWhileANewGameProfileIsSaved(t *testing.T) {
+	p := open(t, screen{})
+	p.visitTab("new", "")
+	p.write("#gp-name", "My new game")
+	p.next("saveGameProfile", object{"wait": true, "file": "save.failed"})
+	p.fromNow()
+	clicking(saveButton)(p)
+	p.js("chrome.webview.postMessage(JSON.stringify({ id: 99999, call: \"newProfile\", args: {} })), 0", nil)
+	p.forward(time.Second)
+	p.release("saveGameProfile", 1)
+	p.forward(time.Second)
+	same(t, "the errors", p.seen().Errors, []string{"Could not save. The drive is full."})
+	clicking(saveButton)(p)
+	saves := p.asked("saveGameProfile")
+	if len(saves) != 2 || !strings.Contains(saves[0], `"kb7":3`) || !strings.Contains(saves[1], `"kb7":4`) {
+		t.Errorf("the saves are %q, want the second one at a place that is free", saves)
 	}
 }
 
@@ -165,6 +184,15 @@ func TestChoiceMadeWhileASaveEnds(t *testing.T) {
 		p.release("saveEnd", 1)
 		p.forward(time.Second)
 		same(t, "the page", p.seen().Page, other)
+	})
+	t.Run("Delete", func(t *testing.T) {
+		p := begin(t, duplicate)
+		clicking(".gacts .danger", dialogGo)(p)
+		same(t, "the page after Delete", p.seen().Page, "desktop")
+		p.release("saveEnd", 1)
+		p.forward(time.Second)
+		same(t, "the page", p.seen().Page, "desktop")
+		same(t, "the copies", p.asked("duplicateGameProfile"), []string{})
 	})
 	t.Run("nothing else", func(t *testing.T) {
 		p := begin(t, duplicate)

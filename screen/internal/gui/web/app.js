@@ -49,44 +49,17 @@
 
   // Calls
 
-  var nextId = 0;
-  var pending = {};
-
-  function post(obj) {
+  var calls = window.CommanderCalls.create(function (obj) {
     view.postMessage(JSON.stringify(obj));
-  }
-
-  function tellWindow(name, args) {
-    nextId += 1;
-    post({ id: nextId, call: name, args: args });
-  }
-
-  var allSettings = ["saveSettings", "changeLogFolder"];
-  var settingsTurn = Promise.resolve();
-
-  function call(name, args) {
-    if (allSettings.indexOf(name) < 0) {
-      return ask(name, args);
+  }, function () {
+    if (work.gaveUp) {
+      checkAlive();
+    } else if (!work.silentTimer && !work.aliveAt) {
+      watchSilence();
     }
-    var answer = settingsTurn.then(function () {
-      return ask(name, args);
-    });
-    settingsTurn = answer.then(function () {}, function () {});
-    return answer;
-  }
-
-  function ask(name, args) {
-    return new Promise(function (resolve, reject) {
-      nextId += 1;
-      var id = nextId;
-      pending[id] = { resolve: resolve, reject: reject, name: name };
-      var msg = { id: id, call: name };
-      if (args !== undefined) {
-        msg.args = args;
-      }
-      post(msg);
-    });
-  }
+  });
+  var call = calls.call;
+  var tellWindow = calls.tell;
 
   function onMessage(e) {
     var m = e.data;
@@ -154,11 +127,16 @@
       }
       return;
     }
-    if (typeof m.id !== "number" || !Object.prototype.hasOwnProperty.call(pending, m.id)) {
+    if (typeof m.id !== "number") {
       return;
     }
-    var p = pending[m.id];
-    delete pending[m.id];
+    var p = calls.take(m.id);
+    if (!p) {
+      if (!lostConnection(m.error)) {
+        heard();
+      }
+      return;
+    }
     if (typeof m.error === "string") {
       // The error goes to whoever made the call and shows there. When it
       // says that the connection to Commander is gone, no state will end
@@ -228,9 +206,8 @@
     if (over <= 0) {
       return;
     }
-    nextId += 1;
     // Answered by the window process itself, with no reply.
-    post({ id: nextId, call: "__height", args: Math.ceil(window.innerHeight + over) });
+    tellWindow("__height", Math.ceil(window.innerHeight + over));
   }
 
   // fitSoon measures once the page has been still for a moment.
@@ -941,7 +918,7 @@
     shownAt: 0,
     showTimer: 0, // runs while the work has not lasted WORK_SHOW_MS yet
     hideTimer: 0, // runs while a dialog whose work is over is kept up
-    silentTimer: 0, // runs from one message of Commander's to the next while the dialog is up
+    silentTimer: 0, // runs from one message of Commander's to the next while the dialog is up or a call waits
     waitFrom: 0, // when that wait began: the dialog came, or Commander was last heard
     aliveTimer: 0, // runs while the alive call waits for its answer
     aliveAt: 0, // when the alive call was made; 0 while none waits
@@ -1309,7 +1286,7 @@
   // message of Commander's, ends the check (heard); without one within
   // WORK_ALIVE_MS, aliveOver decides.
   function checkAlive() {
-    if (work.aliveAt || work.gaveUp) {
+    if (work.aliveAt) {
       return;
     }
     work.aliveAt = Date.now();
@@ -1335,14 +1312,19 @@
     app.workSilent = workSilentText(workDevice());
     drawWorkSilent();
     renderTop();
+    calls.letGo(WORK_SILENT);
     syncWork();
+  }
+
+  function waits() {
+    return work.up || calls.waits();
   }
 
   // wakeCheck: the window shows again. When the wait ran out while it was
   // hidden, the check call goes out now rather than when a slowed timer
   // ends.
   function wakeCheck() {
-    if (work.up && !work.gaveUp && !work.aliveAt && Date.now() - work.waitFrom >= WORK_SILENT_MS) {
+    if (waits() && !work.gaveUp && !work.aliveAt && Date.now() - work.waitFrom >= WORK_SILENT_MS) {
       stopTimer("silentTimer");
       checkAlive();
     }
@@ -1355,8 +1337,10 @@
     app.lost = false;
     stopTimer("aliveTimer");
     work.aliveAt = 0;
-    if (work.up) {
+    if (waits()) {
       watchSilence();
+    } else {
+      stopTimer("silentTimer");
     }
     if (!work.gaveUp) {
       return;
@@ -1404,6 +1388,9 @@
     stopTimer("silentTimer");
     stopTimer("aliveTimer");
     work.aliveAt = 0;
+    if (waits()) {
+      watchSilence();
+    }
     if (workBox.open) {
       workBox.close();
     }

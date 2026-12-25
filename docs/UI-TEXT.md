@@ -465,6 +465,10 @@ first sentence stands alone. The sidebar's status says "Commander not
 responding" meanwhile. The old sentence that pointed to the icon in the
 system tray is gone: the line says what is the case and the device, nothing else.
 
+This also holds while a button waits for Commander without a dialog, such as
+Duplicate (2026-12-25). The button then works again, and the failure under it has the
+same sentence as its reason: "Could not duplicate. Commander isn't responding."
+
 ### Notices (a card on a device page, a system tray notification)
 
 What is the case, then why if known, then what the user can do, as

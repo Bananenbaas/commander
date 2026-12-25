@@ -10,7 +10,7 @@ import (
 func init() {
 	comparedTests = append(comparedTests,
 		TestExplanationFollowsTheSizeOfTheWindow, TestExplanationStaysClosedThroughARedraw, TestMixerKeepsItsRows,
-		TestRecordingEndsOnAnotherTab, TestMouseThatGoesAway,
+		TestRecordingEndsOnAnotherTab, TestMouseThatGoesAwayWhileItIsRead, TestMouseThatGoesAway,
 	)
 }
 
@@ -103,6 +103,20 @@ func TestRecordingEndsOnAnotherTab(t *testing.T) {
 	same(t, "the button afterward", p.say(record), "Record")
 	same(t, "what is unsaved", p.seen().Bar, bar)
 	p.notShown("the button's key", "Q")
+}
+
+func TestMouseThatGoesAwayWhileItIsRead(t *testing.T) {
+	p := open(t, screen{})
+	p.next("mouse", object{"wait": true, "early": true})
+	p.visitTab("g703", "")
+	for range 2 {
+		p.next("mouse", object{"change": changes(t, "mouse away")["mouse"]})
+	}
+	p.become("nothing connected")
+	p.forward(time.Second)
+	p.release("mouse", 1)
+	p.forward(time.Second)
+	same(t, "the page", p.say("#main .pline"), "G703 not connected. / Turn it on, or plug in its receiver.")
 }
 
 func TestMouseThatGoesAway(t *testing.T) {

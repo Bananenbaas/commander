@@ -14,8 +14,8 @@ import (
 // brings the list of the work that runs.
 func TestAnyMessageIsASignOfLife(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
-	if !strings.Contains(js, "pending[id] = { resolve: resolve, reject: reject, name: name };") {
-		t.Error("app.js does not note the name of a call")
+	if !strings.Contains(page(t, "calls.js"), "pending[tell(name, args)] = { resolve: resolve, reject: reject, name: name };") {
+		t.Error("calls.js does not note the name of a call")
 	}
 	inOrder(t, "onMessage", fnBody(t, js, "app.js", "onMessage", "e"), []string{
 		"if (typeof m.event === \"string\") {",
@@ -35,7 +35,7 @@ func TestAnyMessageIsASignOfLife(t *testing.T) {
 		"app.lost = false;",
 		`stopTimer("aliveTimer");`,
 		"work.aliveAt = 0;",
-		"if (work.up) {\n      watchSilence();\n    }",
+		"if (waits()) {\n      watchSilence();\n    } else {\n      stopTimer(\"silentTimer\");\n    }",
 		"work.gaveUp = false;",
 		`app.workSilent = "";`,
 		"drawWorkSilent();",
@@ -72,7 +72,7 @@ func TestSilenceAsksBeforeItSaysSo(t *testing.T) {
 		"checkAlive();",
 	})
 	inOrder(t, "checkAlive", fnBody(t, js, "app.js", "checkAlive", ""), []string{
-		"if (work.aliveAt || work.gaveUp) {\n      return;\n    }",
+		"if (work.aliveAt) {\n      return;\n    }",
 		"work.aliveAt = Date.now();",
 		"work.aliveTimer = setTimeout(aliveOver, WORK_ALIVE_MS);",
 		`call("alive").then(null, function () {});`,
@@ -84,10 +84,11 @@ func TestSilenceAsksBeforeItSaysSo(t *testing.T) {
 		"app.workSilent = workSilentText(workDevice());",
 		"drawWorkSilent();",
 		"renderTop();",
+		"calls.letGo(WORK_SILENT);",
 		"syncWork();",
 	})
 	inOrder(t, "wakeCheck", fnBody(t, js, "app.js", "wakeCheck", ""), []string{
-		"if (work.up && !work.gaveUp && !work.aliveAt && Date.now() - work.waitFrom >= WORK_SILENT_MS) {",
+		"if (waits() && !work.gaveUp && !work.aliveAt && Date.now() - work.waitFrom >= WORK_SILENT_MS) {",
 		"checkAlive();",
 	})
 	if !strings.Contains(js, "if (document.visibilityState === \"visible\") {\n      wakeCheck();\n    }") {

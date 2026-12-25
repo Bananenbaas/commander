@@ -1453,6 +1453,9 @@
           load();
           return false;
         }
+        if (ed.id === "") {
+          load();
+        }
         // A refusal about one field is said at that field.
         if (res.field === "name" || res.field === "shortName" || res.field === "program") {
           ed.fieldErrors[res.field] = str(res.error);
