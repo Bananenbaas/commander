@@ -29,6 +29,8 @@ type Named struct {
 	Relative bool     `json:"relative,omitempty"`
 	Confirm  bool     `json:"confirm,omitempty"`
 	Warning  string   `json:"warning,omitempty"`
+	Symbol   bool     `json:"symbol,omitempty"`
+	Picture  bool     `json:"picture,omitempty"`
 }
 
 type helloIn struct {
@@ -70,6 +72,7 @@ func (m *Manager) hello(p *plug, body json.RawMessage) (bool, string) {
 		Actions: m.offersOf(r, "actions", kindAction),
 		Signals: m.offersOf(r, "signals", kindSignal),
 	}
+	m.iconsOf(p).mark(&h)
 	if m.takeOffers(p, &h) {
 		m.changed()
 	}

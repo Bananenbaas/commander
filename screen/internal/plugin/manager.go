@@ -111,6 +111,7 @@ type plug struct {
 	status     string
 	lastLog    string
 	offers     *helloIn
+	icons      *iconSet
 	values     map[string]Value
 	signals    map[string]bool
 	run        *runner
@@ -693,7 +694,7 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final, cause string) {
 	m.mu.Lock()
 	p.out = out
 	p.logged = map[string]bool{}
-	p.loggedFull, p.hellos = false, 0
+	p.loggedFull, p.hellos, p.icons = false, 0, nil
 	m.mu.Unlock()
 	m.setStatus(p, r, StatusRunning)
 
