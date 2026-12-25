@@ -54,7 +54,7 @@ func ImportPictureData(dir, name, kind string, data []byte) (string, error) {
 		if errors.Is(err, picture.ErrTooLarge) {
 			return "", err
 		}
-		return "", errors.New("That file is not a PNG picture.")
+		return "", errors.New("That file isn't a PNG picture.")
 	}
 	return copyIn(dir, sub, name, ".png", data)
 }

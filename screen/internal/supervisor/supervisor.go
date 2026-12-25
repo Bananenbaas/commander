@@ -91,10 +91,10 @@ type State struct {
 
 const reloadLimit = 15 * time.Second
 
-const RestNote = "Commander is not using the KB7. Nothing goes to it until you restore your Commander settings."
+const RestNote = "Commander is not using the KB7. The KB7 won't get any changes until you restore your Commander settings."
 
 func RestNoteFor(n module.DeviceName) string {
-	return "Commander is not using " + n.InSentence() + ". Nothing goes to it until you restore your Commander settings."
+	return "Commander is not using " + n.InSentence() + ". " + n.AtStart() + " won't get any changes until you restore your Commander settings."
 }
 
 const FactoryResetNote = "The KB7 is on factory settings."
@@ -661,7 +661,7 @@ func notRespondingFor(n module.DeviceName) string {
 func deviceReason(n module.DeviceName, err error) (reason string, ok bool) {
 	switch {
 	case leftOpen(err):
-		return "", false
+		return "Commander was interrupted while sending a picture.", true
 	case errors.Is(err, device.ErrMultiple):
 		return "More than one " + productName.Bare() + " is connected. Unplug all but one.", true
 	case errors.Is(err, device.ErrNotFound):
@@ -1094,7 +1094,7 @@ func (s *Supervisor) reload(ctx context.Context) {
 		if s.cur != nil {
 			s.logf("Could not reload the configuration. The previous one stays: %s", msg)
 			s.update(func(st *State) bool {
-				st.Err, st.ErrUnplug = asSentences("Could not reload the configuration. The previous one stays", msg), false
+				st.Err, st.ErrUnplug = asSentences("Could not reload the configuration. Commander is still using the previous one", msg), false
 				return true
 			})
 			return
@@ -1208,7 +1208,7 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 			return
 		}
 		if err := defaults.SetRest(s.dir, ""); err != nil {
-			msg := asSentences("Commander is still not using "+s.name().InSentence(), oneLine(err))
+			msg := asSentences("Could not start using "+s.name().InSentence()+" again", oneLine(err))
 			s.logf("%s", msg)
 			s.update(func(st *State) bool { st.Err, st.ErrUnplug = msg, false; return true })
 			return
@@ -1388,7 +1388,7 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 	case job != SaveAgain:
 		if err := defaults.SetRest(s.dir, kind); err != nil {
 			r.err = err
-			errMsg = asSentences("Could not record that Commander stops using "+n.InSentence()+", so it still uses it", oneLine(err))
+			errMsg = asSentences("Could not stop using "+n.InSentence(), oneLine(err))
 		} else {
 			s.restWhy = ""
 		}
@@ -1435,7 +1435,7 @@ func (s *Supervisor) restErr() string {
 }
 
 func restErrFor(n module.DeviceName, why string) string {
-	return "Commander can't tell whether it may use " + n.InSentence() + ": " + why + "; it does not use " + n.InSentence()
+	return asSentences("Could not check whether Commander should use "+n.InSentence()+", so Commander is not using it", why)
 }
 
 func leftOpen(err error) bool {
@@ -1561,7 +1561,7 @@ func summary(rep apply.Report) string {
 		fmt.Sprintf("%d unchanged", len(rep.Skipped)),
 	}
 	if n := len(rep.Restored); n > 0 {
-		parts = append(parts, count(n, "position", "positions")+" restored")
+		parts = append(parts, count(n, "original button", "original buttons")+" restored")
 	}
 	if n := len(rep.Notes); n > 0 {
 		parts = append(parts, count(n, "note", "notes")+" in the log")
@@ -1683,7 +1683,7 @@ func savedLine(dir string, n module.DeviceName) string {
 
 func defaultsSummary(rep apply.Report, n module.DeviceName) string {
 	if len(rep.Written)+len(rep.Kept) == 0 {
-		return "Commander never changed " + n.InSentence() + ", so its current settings are saved as its default settings."
+		return "Commander hasn't changed " + n.InSentence() + " yet, so it saved the current settings as the default settings."
 	}
 	out := n.AtStart() + " has been restored to its default settings."
 	switch n := len(rep.Notes); {

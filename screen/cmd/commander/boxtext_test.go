@@ -92,8 +92,8 @@ func TestOpenFailureTextTrimsOneTrailingSeparator(t *testing.T) {
 func TestErrorBoxTextOtherCauseIsInTheLog(t *testing.T) {
 	withBoxLog(t, true)
 	err := errors.New("registry: the key is gone")
-	if got, want := errorBoxText("Start with Windows was not changed.", err),
-		"Start with Windows was not changed. The reason is in the log."; got != want {
+	if got, want := errorBoxText("Could not change Start with Windows.", err),
+		"Could not change Start with Windows. The reason is in the log."; got != want {
 		t.Errorf("other cause: %q, want %q", got, want)
 	}
 	odd := &fs.PathError{Op: "read", Path: `C:\cfg\x`, Err: errors.New("bad header")}

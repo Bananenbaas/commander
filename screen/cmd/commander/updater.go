@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -38,6 +39,7 @@ const (
 	checkFailTitle = "Could not check for updates"
 	installFailed  = "Could not install the update"
 	busyText       = "An update check or install is already running."
+	noGitHubText   = "Commander can't reach GitHub."
 )
 
 var errNotChecked = errors.New("it is not the file that was checked")
@@ -116,7 +118,15 @@ func (u *updater) pendingRestart() func() error {
 	return u.restart
 }
 
-var errDevBuild = errors.New("this is a development build; it does not look for updates")
+var errDevBuild = errors.New("this is a development build, so it doesn't check for updates")
+
+func checkError(err error) error {
+	var ne net.Error
+	if errors.As(err, &ne) {
+		return &installError{text: noGitHubText, err: err}
+	}
+	return &installError{text: logReason, err: err}
+}
 
 type asker int
 
@@ -153,13 +163,14 @@ func (u *updater) checkOutcome(ctx context.Context, by asker) error {
 
 	if _, err := update.ParseVersion(u.current); err != nil {
 		if manual {
-			u.notify(updateTitle, "This is a development build of Commander ("+u.current+"); it does not look for updates.", nil)
+			u.notify(updateTitle, "This is a development build of Commander ("+u.current+"), so it doesn't check for updates.", nil)
 		}
 		return errDevBuild
 	}
 	rels, err := u.releases(ctx)
 	if err != nil {
 		u.logf("update check failed: %v", err)
+		err = checkError(err)
 		if manual {
 			u.notify(checkFailTitle, err.Error(), nil)
 		}
@@ -195,7 +206,7 @@ func (u *updater) checkOutcome(ctx context.Context, by asker) error {
 	}
 	if manual || (by == askedAuto && !again) {
 		u.notify("Commander "+rel.Tag+" is available",
-			"Click here, or choose Update to "+rel.Tag+" in the menu, to install it.",
+			"To install it, click here or select Update to "+rel.Tag+" in the menu.",
 			func() { u.installOffer(ctx) })
 	}
 	return nil
@@ -203,8 +214,7 @@ func (u *updater) checkOutcome(ctx context.Context, by asker) error {
 
 func (u *updater) confirmText(rel update.Release) string {
 	return "Update Commander from " + u.current + " to " + rel.Tag + "?\n\n" +
-		"Commander downloads the new version, checks it against its checksum, " +
-		"puts it in place of this one and starts it again with the same configuration folder.\n\n" +
+		"This downloads the new version, verifies the download, and restarts Commander. Your settings stay the same.\n\n" +
 		"Release page:\n" + rel.Page
 }
 
@@ -245,8 +255,8 @@ func (u *updater) install(ctx context.Context, rel update.Release) (restart func
 		return fail(err.Error()+".", err)
 	}
 	if err := checkWritable(filepath.Dir(u.exe)); err != nil {
-		return fail("Commander can't update itself in this folder. "+
-			"Move Commander to a folder of your own and start it from there. ("+err.Error()+")", err)
+		return fail("Commander can't update itself because it can't save files in this folder. "+
+			"Move Commander to a folder where you can save files, and start it from there.", err)
 	}
 	newFile, oldFile, failed := u.files.reserve(u.exe)
 	if failed != nil {

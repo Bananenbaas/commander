@@ -23,14 +23,14 @@ import (
 
 func mouseRefusals(n module.DeviceName) map[string]string {
 	return map[string]string{
-		"notFound":         n.Bare() + " not connected. Switch it on, or plug in its receiver.",
-		"ghub":             "G HUB is running and controls " + n.InSentence() + ". Close G HUB to use " + n.InSentence() + " here.",
-		"changed":          n.AtStart() + " was changed outside Commander since you opened it. Its current settings are shown.",
-		"unreadable":       "Could not read the profile in " + n.InSentence() + ". Restore the default settings to use it here.",
+		"notFound":         n.Bare() + " not connected. Turn it on, or plug in its receiver.",
+		"ghub":             "G HUB is controlling " + n.InSentence() + ". Close G HUB to use " + n.InSentence() + " in Commander.",
+		"changed":          n.AtStart() + " was changed outside Commander since you opened this page. You now see its current settings.",
+		"unreadable":       "Could not read the profile stored on " + n.InSentence() + ". Restore the default settings to use " + n.InSentence() + " in Commander.",
 		"fixed":            "Could not save. Left click and Right click can't be changed.",
 		"value":            "Could not save. " + n.AtStart() + " can't store this setting.",
-		"readBack":         "Could not save. " + n.AtStart() + " did not accept the changes. Nothing has been changed.",
-		"noDefaults":       "Commander saves the default settings the first time it saves to " + n.InSentence() + ".",
+		"readBack":         "Could not save. " + n.AtStart() + " didn't accept the changes. Nothing has been changed.",
+		"noDefaults":       "Commander saves the default settings right before its first change to " + n.InSentence() + ".",
 		"defaultsNotSaved": "Could not save. Commander can't store " + n.Possessive() + " default settings. Nothing has been changed.",
 		"notLoaded":        "The changes are saved on " + n.InSentence() + ", but " + n.InSentence() + " isn't using them.",
 		"firmware":         "Could not save. " + module.RefusalReason(n, device.Refusal{Kind: device.Firmware}),
@@ -40,7 +40,7 @@ func mouseRefusals(n module.DeviceName) map[string]string {
 
 func restoreRefusals(n module.DeviceName) map[string]string {
 	return map[string]string{
-		"readBack":           "Could not restore the default settings. " + n.AtStart() + " did not accept the changes.",
+		"readBack":           "Could not restore the default settings. " + n.AtStart() + " didn't accept the changes.",
 		"defaultsUnreadable": "Could not restore the default settings. Commander can't read " + n.Possessive() + " saved default settings.",
 		"notLoaded":          "The default settings are saved on " + n.InSentence() + ", but " + n.InSentence() + " isn't using them.",
 		"firmware":           "Could not restore the default settings. " + module.RefusalReason(n, device.Refusal{Kind: device.Firmware}),

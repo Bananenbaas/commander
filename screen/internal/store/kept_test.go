@@ -186,7 +186,7 @@ func TestKeptOfOneName(t *testing.T) {
 	}
 	before := snapshot(t, dir)
 	_, _, err = LoadKept(dir, "sc-2", false)
-	if fe, ok := err.(*GameFieldError); !ok || fe.Field != "name" || fe.Msg != "Another game profile is called SC." {
+	if fe, ok := err.(*GameFieldError); !ok || fe.Field != "name" || fe.Msg != "There's already a game profile called SC." {
 		t.Errorf("err = %v", err)
 	}
 	if after := snapshot(t, dir); !reflect.DeepEqual(after, before) {
@@ -204,7 +204,7 @@ func TestLoadKeptProgramTaken(t *testing.T) {
 	}
 	before := snapshot(t, dir)
 	_, _, err := LoadKept(dir, "sc", false)
-	if fe, ok := err.(*GameFieldError); !ok || fe.Field != "program" || fe.Msg != "Star Citizen already switches on StarCitizen.exe." {
+	if fe, ok := err.(*GameFieldError); !ok || fe.Field != "program" || fe.Msg != "StarCitizen.exe is already linked to Star Citizen." {
 		t.Errorf("err = %v", err)
 	}
 	if after := snapshot(t, dir); !reflect.DeepEqual(after, before) {

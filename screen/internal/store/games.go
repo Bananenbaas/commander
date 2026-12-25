@@ -40,8 +40,8 @@ type GameFieldError struct {
 func (e *GameFieldError) Error() string { return e.Msg }
 
 var (
-	shortTooLong = fmt.Sprintf("A name on the keyboard is at most %d characters.", proto.MaxNameLen)
-	shortPlain   = "The keyboard can only show plain letters, digits and symbols (no accents or emoji)."
+	shortTooLong = fmt.Sprintf("A name on the keyboard can have up to %d characters.", proto.MaxNameLen)
+	shortPlain   = "The keyboard can only show plain letters, digits, and symbols (no accents or emoji)."
 )
 
 func SaveGame(dir, id, base string, g GameEdit) (file string, r Result, err error) {
@@ -54,7 +54,7 @@ func SaveGame(dir, id, base string, g GameEdit) (file string, r Result, err erro
 		return "", Result{}, err
 	}
 	if id == "" && program == "" {
-		return "", Result{}, &GameFieldError{"program", "Choose the program that starts it."}
+		return "", Result{}, &GameFieldError{"program", "Choose a program for this game profile."}
 	}
 
 	saveMu.Lock()
@@ -70,7 +70,7 @@ func SaveGame(dir, id, base string, g GameEdit) (file string, r Result, err erro
 		}
 	}
 	if !t.desktop && program == "" && (t.old == nil || t.old.Program != "") {
-		return "", Result{}, &GameFieldError{"program", "Choose the program that starts it."}
+		return "", Result{}, &GameFieldError{"program", "Choose a program for this game profile."}
 	}
 	if g.KB7 != nil && !v.cfg.Legacy {
 		if o := owner(v.cfg, *g.KB7); o != nil && (t.rel == "" || o.File != filepath.Join(v.abs, filepath.FromSlash(t.rel))) {
@@ -288,7 +288,7 @@ func checkGame(def bool, g GameEdit) (name, short, program string, err error) {
 	name, short, program = strings.TrimSpace(g.Name), strings.TrimSpace(g.ShortName), strings.TrimSpace(g.Program)
 	if def {
 		if program != "" {
-			return "", "", "", errors.New("Desktop has no program.")
+			return "", "", "", errors.New("Desktop can't have a linked program.")
 		}
 		if g.KB7 == nil {
 			return "", "", "", errors.New("Desktop needs a KB7 profile.")
@@ -535,9 +535,9 @@ func gameRefusal(err error, rel string, before *layout.Config) error {
 			continue
 		}
 		if m[3] == "use the name" {
-			return &GameFieldError{"name", fmt.Sprintf("Another game profile is called %s.", g.Name)}
+			return &GameFieldError{"name", fmt.Sprintf("There's already a game profile called %s.", g.Name)}
 		}
-		return &GameFieldError{"program", fmt.Sprintf("%s already switches on %s.", g.Name, g.Program)}
+		return &GameFieldError{"program", fmt.Sprintf("%s is already linked to %s.", g.Program, g.Name)}
 	}
 	return otherFile(err)
 }

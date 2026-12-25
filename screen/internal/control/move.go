@@ -14,11 +14,11 @@ import (
 )
 
 const (
-	copyFullText = "Could not copy the button. All places of that game profile are taken."
-	moveFullText = "Could not move the button. All places of that game profile are taken."
+	copyFullText = "Could not copy the button. That game profile is full."
+	moveFullText = "Could not move the button. That game profile is full."
 
-	copyTakenText = "Could not copy the button. That place is taken."
-	moveTakenText = "Could not move the button. That place is taken."
+	copyTakenText = "Could not copy the button. That spot already has a button."
+	moveTakenText = "Could not move the button. That spot already has a button."
 
 	copyNoStepText = "Could not copy the button. Add at least one step first."
 	moveNoStepText = "Could not move the button. Add at least one step first."

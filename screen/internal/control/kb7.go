@@ -88,16 +88,16 @@ func (s *Service) noUpload(c store.Change) store.Change {
 }
 
 func kb7BusyText(n module.DeviceName) string {
-	return "Could not switch off " + n.InSentence() + ". Commander is saving to it. Nothing has been changed."
+	return "Could not turn off " + n.InSentence() + ". Commander is saving to it. Nothing has been changed."
 }
 
 func (s *Service) storeErrorText(err error) string {
 	var pe *store.PicturesError
 	switch {
 	case errors.Is(err, store.ErrProfilesFull):
-		return s.kb7Naming().AtStart() + " has five profiles and all five are in use."
+		return "All 5 profiles on " + s.kb7Naming().InSentence() + " are in use."
 	case errors.As(err, &pe):
-		return fmt.Sprintf("%s holds %d different pictures; this would be %d.", s.kb7Naming().AtStart(), pe.Max, pe.Want)
+		return fmt.Sprintf("%s can hold %d different pictures. This would make %d.", s.kb7Naming().AtStart(), pe.Max, pe.Want)
 	}
 	return err.Error()
 }

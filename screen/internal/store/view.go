@@ -155,7 +155,7 @@ func (v *view) kb7File(slot byte) (*layoutFile, error) {
 		}
 		return &layoutFile{rel: rel, data: data, file: pf.At(int(slot))}, nil
 	}
-	return nil, fmt.Errorf("There is no layout for profile %d.", int(slot)+1)
+	return nil, fmt.Errorf("There's no profile %d.", int(slot)+1)
 }
 
 func encodeKB7(rel string, f *layout.File) ([]byte, error) {

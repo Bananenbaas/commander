@@ -202,7 +202,7 @@ func windowMain(installedErr error) int {
 	name, err := windowPipeName(logf)
 	if err != nil {
 		logf("no pipe name: %v", err)
-		messageBox(errorBoxText("Commander's window can't find its connection to Commander.", err), windows.MB_ICONWARNING)
+		messageBox(errorBoxText("Commander's window can't connect to Commander.", err), windows.MB_ICONWARNING)
 		return 1
 	}
 	ico, err := icon.ICO(icon.Sizes, false)

@@ -29,8 +29,8 @@ func TestMouseRefusalReasons(t *testing.T) {
 		product, mine string
 	}{
 		{"save, the mouse went while its default settings were read", false, pulled, "notFound",
-			"G703 not connected. Switch it on, or plug in its receiver.",
-			"My board not connected. Switch it on, or plug in its receiver."},
+			"G703 not connected. Turn it on, or plug in its receiver.",
+			"My board not connected. Turn it on, or plug in its receiver."},
 		{"save, no answer while the default settings were read, found again after it", false,
 			fmt.Errorf("mouse: the default settings could not be saved, nothing was written: %w", fmt.Errorf("hidpp: read sector 0002 at 0: %w", hidpp.ErrTimeout)), "failed",
 			"Could not save. The reason is in the log.", "Could not save. The reason is in the log."},
@@ -39,8 +39,8 @@ func TestMouseRefusalReasons(t *testing.T) {
 			"Could not save. Commander can't store the G703's default settings. Nothing has been changed.",
 			"Could not save. Commander can't store My board's default settings. Nothing has been changed."},
 		{"save, an error report before anything was written", false, report, "readBack",
-			"Could not save. The G703 did not accept the changes. Nothing has been changed.",
-			"Could not save. My board did not accept the changes. Nothing has been changed."},
+			"Could not save. The G703 didn't accept the changes. Nothing has been changed.",
+			"Could not save. My board didn't accept the changes. Nothing has been changed."},
 		{"save, written but not selected", false, fmt.Errorf("%w: sector 0001: %w", mouse.ErrNotLoaded, report), "notLoaded",
 			"The changes are saved on the G703, but the G703 isn't using them.",
 			"The changes are saved on My board, but My board isn't using them."},
@@ -131,7 +131,7 @@ func TestMouseCallsSayWhy(t *testing.T) {
 		setButton(p, 3, map[string]any{"kind": "key", "key": "ScrollLock"})
 		failMouseFrom(o, fm, func(req []byte) bool { return onboardRequest(fm, req, fnRead, 0) })
 		m := call(t, s, "saveMouse", saveMouseArgs(t, p))
-		if m["refused"] != "readBack" || m["error"] != "Could not save. The G703 did not accept the changes. Nothing has been changed." {
+		if m["refused"] != "readBack" || m["error"] != "Could not save. The G703 didn't accept the changes. Nothing has been changed." {
 			t.Fatalf("answer %v", m)
 		}
 		if w := fm.Writes(); len(w) != 0 {

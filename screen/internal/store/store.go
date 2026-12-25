@@ -233,7 +233,7 @@ func pickLayout(abs string, layouts []layoutFile, slot byte) (*layoutFile, error
 	if _, err := layout.Load(abs); err != nil {
 		return nil, otherFile(err)
 	}
-	return nil, fmt.Errorf("There is no layout for profile %d.", int(slot)+1)
+	return nil, fmt.Errorf("There's no profile %d.", int(slot)+1)
 }
 
 type layoutFile struct {

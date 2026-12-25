@@ -123,16 +123,16 @@ func TestSwitchFailedTexts(t *testing.T) {
 		err  error
 		want string
 	}{
-		{false, g703, notSaved, "Could not switch off the G703. Commander can't save its settings."},
-		{true, g703, notSaved, "Could not switch on the G703. Commander can't save its settings."},
-		{false, g703, notRead, "Could not switch off the G703. Commander can't read its settings."},
-		{true, g703, notRead, "Could not switch on the G703. Commander can't read its settings."},
-		{false, g703, other, "Could not switch off the G703. The reason is in the log."},
-		{true, g703, other, "Could not switch on the G703. The reason is in the log."},
-		{false, board, notSaved, "Could not switch off My board. Commander can't save its settings."},
-		{true, board, notRead, "Could not switch on My board. Commander can't read its settings."},
-		{true, board, other, "Could not switch on My board. The reason is in the log."},
-		{false, board, fmt.Errorf("saving: %w", notRead), "Could not switch off My board. Commander can't read its settings."},
+		{false, g703, notSaved, "Could not turn off the G703. Commander can't save its settings."},
+		{true, g703, notSaved, "Could not turn on the G703. Commander can't save its settings."},
+		{false, g703, notRead, "Could not turn off the G703. Commander can't read its settings."},
+		{true, g703, notRead, "Could not turn on the G703. Commander can't read its settings."},
+		{false, g703, other, "Could not turn off the G703. The reason is in the log."},
+		{true, g703, other, "Could not turn on the G703. The reason is in the log."},
+		{false, board, notSaved, "Could not turn off My board. Commander can't save its settings."},
+		{true, board, notRead, "Could not turn on My board. Commander can't read its settings."},
+		{true, board, other, "Could not turn on My board. The reason is in the log."},
+		{false, board, fmt.Errorf("saving: %w", notRead), "Could not turn off My board. Commander can't read its settings."},
 	} {
 		if got := switchFailedText(c.on, c.n, c.err); got != c.want {
 			t.Errorf("%v %q %v: %q, want %q", c.on, c.n.Name, c.err, got, c.want)
@@ -171,9 +171,9 @@ func TestSetDeviceNotSaved(t *testing.T) {
 		err  error
 		want string
 	}{
-		{os.ErrPermission, "Could not switch off the DisplayPad. The reason is in the log."},
-		{&appdata.SettingsError{Err: os.ErrPermission}, "Could not switch off the DisplayPad. Commander can't save its settings."},
-		{&appdata.SettingsError{Read: true, Err: os.ErrPermission}, "Could not switch off the DisplayPad. Commander can't read its settings."},
+		{os.ErrPermission, "Could not turn off the DisplayPad. The reason is in the log."},
+		{&appdata.SettingsError{Err: os.ErrPermission}, "Could not turn off the DisplayPad. Commander can't save its settings."},
+		{&appdata.SettingsError{Read: true, Err: os.ErrPermission}, "Could not turn off the DisplayPad. Commander can't read its settings."},
 	} {
 		reg, err := module.NewRegistry([]module.Module{padmodule.Module{}}, module.Settings{}, func(module.Settings) error { return c.err })
 		if err != nil {

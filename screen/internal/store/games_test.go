@@ -130,10 +130,10 @@ func TestSaveGameClashes(t *testing.T) {
 		g    GameEdit
 		want string
 	}{
-		{"", GameEdit{Name: "Other", Program: "starcitizen.EXE", KB7: kb7(3)}, "Star Citizen already switches on StarCitizen.exe."},
-		{"", GameEdit{Name: "star citizen", Program: "x.exe"}, "Another game profile is called Star Citizen."},
-		{"profiles/elite.toml", GameEdit{Name: "Elite", Program: "C:\\Games\\StarCitizen.exe"}, "Star Citizen already switches on StarCitizen.exe."},
-		{"profiles/elite.toml", GameEdit{Name: "STAR CITIZEN", Program: "elite.exe"}, "Another game profile is called Star Citizen."},
+		{"", GameEdit{Name: "Other", Program: "starcitizen.EXE", KB7: kb7(3)}, "StarCitizen.exe is already linked to Star Citizen."},
+		{"", GameEdit{Name: "star citizen", Program: "x.exe"}, "There's already a game profile called Star Citizen."},
+		{"profiles/elite.toml", GameEdit{Name: "Elite", Program: "C:\\Games\\StarCitizen.exe"}, "StarCitizen.exe is already linked to Star Citizen."},
+		{"profiles/elite.toml", GameEdit{Name: "STAR CITIZEN", Program: "elite.exe"}, "There's already a game profile called Star Citizen."},
 	}
 	for _, c := range cases {
 		base := ""
@@ -161,7 +161,7 @@ func TestSaveGameRefusesBeforeLoading(t *testing.T) {
 		want string
 	}{
 		{"", GameEdit{Name: " ", Program: "x.exe"}, "Give the game profile a name."},
-		{"", GameEdit{Name: "X"}, "Choose the program that starts it."},
+		{"", GameEdit{Name: "X"}, "Choose a program for this game profile."},
 		{"desktop", GameEdit{Name: "Desktop"}, "Desktop needs a KB7 profile."},
 		{"desktop", GameEdit{Name: " ", KB7: kb7(0)}, "Give the game profile a name."},
 	}
@@ -208,7 +208,7 @@ func TestSaveGameMigratesLayoutGame(t *testing.T) {
 func TestSaveGameNewMigrates(t *testing.T) {
 	dir := migrationFolder(t, nil)
 	file, res, err := SaveGame(dir, "", "", GameEdit{Name: "StarCitizen", Program: "sc2.exe"})
-	if err == nil || err.Error() != "Another game profile is called StarCitizen." {
+	if err == nil || err.Error() != "There's already a game profile called StarCitizen." {
 		t.Fatalf("SaveGame = %q, %+v, %v", file, res, err)
 	}
 	file, res, err = SaveGame(dir, "", "", GameEdit{Name: "Star Citizen", Program: "sc2.exe"})
@@ -291,10 +291,10 @@ func TestDesktopNameRefusals(t *testing.T) {
 	}{
 		{"desktop", desk, GameEdit{Name: "", KB7: kb7(0)}, "Give the game profile a name."},
 		{"desktop", desk, GameEdit{Name: "  ", KB7: kb7(0)}, "Give the game profile a name."},
-		{"desktop", desk, GameEdit{Name: "star citizen", KB7: kb7(0)}, "Another game profile is called Star Citizen."},
-		{"profiles/desktop.toml", desk, GameEdit{Name: "STAR CITIZEN", KB7: kb7(0)}, "Another game profile is called Star Citizen."},
-		{"profiles/sc.toml", sc, GameEdit{Name: "home", Program: "StarCitizen.exe", KB7: kb7(1)}, "Another game profile is called Home."},
-		{"", "", GameEdit{Name: "HOME", Program: "x.exe"}, "Another game profile is called Home."},
+		{"desktop", desk, GameEdit{Name: "star citizen", KB7: kb7(0)}, "There's already a game profile called Star Citizen."},
+		{"profiles/desktop.toml", desk, GameEdit{Name: "STAR CITIZEN", KB7: kb7(0)}, "There's already a game profile called Star Citizen."},
+		{"profiles/sc.toml", sc, GameEdit{Name: "home", Program: "StarCitizen.exe", KB7: kb7(1)}, "There's already a game profile called Home."},
+		{"", "", GameEdit{Name: "HOME", Program: "x.exe"}, "There's already a game profile called Home."},
 	}
 	for _, c := range cases {
 		_, res, err := SaveGame(dir, c.id, c.base, c.g)
@@ -314,7 +314,7 @@ func TestDesktopNameRefusals(t *testing.T) {
 	if cfg := mustLoad(t, dir); cfg.Desktop != nil {
 		t.Fatalf("Desktop has a file: %+v", cfg.Desktop)
 	}
-	if _, _, err := SaveGame(dir, "", "", GameEdit{Name: "desktop", Program: "x.exe"}); err == nil || err.Error() != "Another game profile is called Desktop." {
+	if _, _, err := SaveGame(dir, "", "", GameEdit{Name: "desktop", Program: "x.exe"}); err == nil || err.Error() != "There's already a game profile called Desktop." {
 		t.Errorf("a game called desktop: %v", err)
 	}
 }
@@ -549,8 +549,8 @@ func TestSaveGameShortName(t *testing.T) {
 	}
 	before := snapshot(t, dir)
 	for short, want := range map[string]string{
-		"Twenty characters ok": "A name on the keyboard is at most 19 characters.",
-		"\u00c9lite":           "The keyboard can only show plain letters, digits and symbols (no accents or emoji).",
+		"Twenty characters ok": "A name on the keyboard can have up to 19 characters.",
+		"\u00c9lite":           "The keyboard can only show plain letters, digits, and symbols (no accents or emoji).",
 	} {
 		_, err := save(GameEdit{Name: "Star Citizen", ShortName: short})
 		var fe *GameFieldError

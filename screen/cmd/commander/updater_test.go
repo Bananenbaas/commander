@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -212,8 +213,23 @@ func TestCheckFails(t *testing.T) {
 	}
 	u.check(context.Background(), true)
 	n := f.notified()
-	if len(n) != 1 || !strings.Contains(n[0].text, "403") {
-		t.Errorf("failed manual check notified %v, want the error", n)
+	if len(n) != 1 || n[0].text != "The reason is in the log." {
+		t.Errorf("failed manual check notified %v, want that the log has the reason", n)
+	}
+}
+
+func TestCheckWithoutAConnection(t *testing.T) {
+	cause := fmt.Errorf("fetching the release list: %w", &net.OpError{Op: "dial", Net: "tcp", Err: &net.DNSError{Err: "no such host", Name: "api.github.com"}})
+	u, f := newTestUpdater(t, "v0.1.0-beta.1", nil, cause)
+	u.check(context.Background(), true)
+	if n := f.notified(); len(n) != 1 || n[0].title != "Could not check for updates" || n[0].text != "Commander can't reach GitHub." {
+		t.Errorf("a check without a connection notified %v", n)
+	}
+	if err := u.windowCheck(context.Background()); !errors.Is(err, cause) || err.Error() != "Commander can't reach GitHub." {
+		t.Errorf("a check without a connection answered the window %v", err)
+	}
+	if !strings.Contains(strings.Join(f.logs, "\n"), "no such host") {
+		t.Errorf("the cause isn't in the log: %q", f.logs)
 	}
 }
 
@@ -313,7 +329,7 @@ func TestSplitQuestion(t *testing.T) {
 		if question+"\n\n"+explanation != text {
 			t.Errorf("question %q and explanation %q are not %q", question, explanation, text)
 		}
-		if strings.HasPrefix(explanation, "\n") || !strings.HasPrefix(explanation, "Commander downloads") {
+		if strings.HasPrefix(explanation, "\n") || !strings.HasPrefix(explanation, "This downloads the new version") {
 			t.Errorf("explanation starts wrong: %q", explanation)
 		}
 		if !strings.HasSuffix(explanation, "Release page:\n"+rel.Page) {
@@ -858,8 +874,8 @@ func TestWindowCheckAnswersInTheWindow(t *testing.T) {
 	}
 
 	u, f = newTestUpdater(t, "v0.1.0-beta.1", nil, errors.New("server answered 403 Forbidden"))
-	if err := u.windowCheck(context.Background()); err == nil || !strings.Contains(err.Error(), "403") {
-		t.Errorf("failed check: %v, want the error", err)
+	if err := u.windowCheck(context.Background()); err == nil || err.Error() != "The reason is in the log." {
+		t.Errorf("failed check: %v, want that the log has the reason", err)
 	}
 	if n := f.notified(); len(n) != 0 {
 		t.Errorf("failed check notified %v, want nothing", n)
@@ -904,7 +920,7 @@ func TestTrayCheckStillAnswersInABalloon(t *testing.T) {
 	}
 	u, f = newTestUpdater(t, "v0.1.0-beta.1", nil, errors.New("server answered 403 Forbidden"))
 	u.check(context.Background(), true)
-	if n := f.notified(); len(n) != 1 || n[0].title != checkFailTitle || !strings.Contains(n[0].text, "403") {
+	if n := f.notified(); len(n) != 1 || n[0].title != checkFailTitle || n[0].text != "The reason is in the log." {
 		t.Errorf("failed check notified %v", n)
 	}
 }

@@ -708,7 +708,7 @@ func TestSummary(t *testing.T) {
 	}{
 		{apply.Report{}, "0 pictures sent, 0 unchanged."},
 		{apply.Report{Uploaded: []ledger.Owner{o}, Skipped: []ledger.Owner{o, o}}, "1 picture sent, 2 unchanged."},
-		{apply.Report{Restored: []ledger.Owner{o}, Notes: []string{"a", "b"}}, "0 pictures sent, 0 unchanged, 1 position restored, 2 notes in the log."},
+		{apply.Report{Restored: []ledger.Owner{o}, Notes: []string{"a", "b"}}, "0 pictures sent, 0 unchanged, 1 original button restored, 2 notes in the log."},
 	} {
 		if got := summary(c.rep); got != c.want {
 			t.Errorf("summary = %q, want %q", got, c.want)
@@ -1469,7 +1469,7 @@ func TestSaveAgainKeepsThePhase(t *testing.T) {
 	t.Run("running", func(t *testing.T) {
 		f := newFake()
 		f.status = &run.Status{Profile: 4}
-		f.summaryOf = "Default settings saved (the KB7 as Commander found it)"
+		f.summaryOf = "Default settings saved (the settings Commander found on the KB7)"
 		s, dir := newSupervisor(t, f)
 		serve(t, s)
 		eventually(t, "the loop's status", func() bool { return f.last().Run.Profile == 4 })
@@ -1488,7 +1488,7 @@ func TestSaveAgainKeepsThePhase(t *testing.T) {
 		defer f.mu.Unlock()
 		var noted bool
 		for _, st := range f.states {
-			if st.Phase == Running && st.Note == "Default settings saved (the KB7 as Commander found it)" && st.Err == "" {
+			if st.Phase == Running && st.Note == "Default settings saved (the settings Commander found on the KB7)" && st.Err == "" {
 				noted = true
 			}
 		}
@@ -1593,7 +1593,7 @@ func TestDefaultsSummary(t *testing.T) {
 		{apply.Report{Written: []byte{0, 1, 2, 3, 4}, Notes: []string{"a", "b"}}, "The KB7 has been restored to its default settings. 2 notes are in the log."},
 		{apply.Report{Kept: []byte{0, 1, 2, 3, 4}}, "The KB7 has been restored to its default settings."},
 		{apply.Report{Kept: []byte{0, 1, 2, 4}, Written: []byte{3}}, "The KB7 has been restored to its default settings."},
-		{apply.Report{Notes: []string{"a"}}, "Commander never changed the KB7, so its current settings are saved as its default settings."},
+		{apply.Report{Notes: []string{"a"}}, "Commander hasn't changed the KB7 yet, so it saved the current settings as the default settings."},
 	} {
 		if got := defaultsSummary(c.rep, productName); got != c.want {
 			t.Errorf("defaultsSummary = %q, want %q", got, c.want)
@@ -1792,7 +1792,7 @@ func TestPositionsOfTheRealLedger(t *testing.T) {
 func TestDefaultsMarksItsStates(t *testing.T) {
 	f := newFake()
 	f.status = &run.Status{Profile: 4}
-	f.summaryOf = "Default settings saved (the KB7 as Commander found it)"
+	f.summaryOf = "Default settings saved (the settings Commander found on the KB7)"
 	s, _ := newSupervisor(t, f)
 	serve(t, s)
 	eventually(t, "the loop's status", func() bool { return f.last().Run.Profile == 4 })
@@ -2131,8 +2131,7 @@ func TestARestMarkerThatCannotBeReadCountsAsRest(t *testing.T) {
 		t.Helper()
 		st := f.last()
 		if st.Phase != Resting || !st.Rest ||
-			!strings.HasPrefix(st.Err, "Commander can't tell whether it may use the KB7: ") ||
-			!strings.HasSuffix(st.Err, "; it does not use the KB7") {
+			!strings.HasPrefix(st.Err, "Could not check whether Commander should use the KB7, so Commander is not using it. ") {
 			t.Fatalf("%s: state %+v, want Resting with the marker that could not be read", what, st)
 		}
 	}

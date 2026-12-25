@@ -25,8 +25,8 @@ const (
 	usageText    = "Start Commander once with your configuration folder: commander.exe <folder>"
 	tipPrefix    = "Commander: "
 	maxTip       = 127
-	failedAdvice = "Fix the configuration, then choose Reload configuration."
-	applyingText = "Keep the keyboard plugged in. It does not type while pictures are sent."
+	failedAdvice = "Fix the error, then right-click Commander's icon in the system tray and select Reload configuration."
+	applyingText = "Keep the keyboard plugged in. You can't type while Commander is sending pictures."
 	reloadedText = "Configuration reloaded"
 )
 
@@ -54,7 +54,7 @@ func changedText(n module.DeviceName, by string) string {
 	case defaults.ChangedFound:
 		text += " Other software changed it, or it was reset."
 	case defaults.ChangedUnfinished:
-		text += " Commander's last change to it did not finish."
+		text += " Commander's last change to it didn't finish."
 	}
 	return text + " Open Commander to choose what to do."
 }

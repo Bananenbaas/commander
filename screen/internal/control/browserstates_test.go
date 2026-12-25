@@ -132,7 +132,7 @@ func situations(kb7 module.DeviceName) map[string]situation {
 	all["changed"] = onKB7(func(st *supervisor.State) { st.Changed, st.ChangedBy = true, defaults.ChangedFound })
 	all["changed half"] = onKB7(func(st *supervisor.State) { st.Changed, st.ChangedBy = true, defaults.ChangedUnfinished })
 	all["changed, old error"] = onKB7(func(st *supervisor.State) {
-		st.Changed, st.ChangedBy, st.Err = true, defaults.ChangedFound, "Could not reload the configuration. The previous one stays."
+		st.Changed, st.ChangedBy, st.Err = true, defaults.ChangedFound, "Could not reload the configuration. Commander is still using the previous one."
 	})
 	all["changed, new error"] = onKB7(func(st *supervisor.State) {
 		st.Changed, st.ChangedBy, st.Err = true, defaults.ChangedFound, module.NotResponding(kb7)

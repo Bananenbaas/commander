@@ -63,7 +63,7 @@ func TestWindowOpen(t *testing.T) {
 		{name: "start under way does nothing", fake: &fakeWindow{runtime: "120.0"}, starting: true},
 		{name: "runtime error tells, no start", fake: &fakeWindow{rtErr: errors.New("not found")}, tellStart: webviewMissingText},
 		{name: "empty runtime tells, no start", fake: &fakeWindow{}, tellStart: webviewMissingText},
-		{name: "start error tells", fake: &fakeWindow{runtime: "120.0", startErr: errors.New("access denied")}, starts: 1, tellStart: "Commander's window could not be started: access denied"},
+		{name: "start error tells", fake: &fakeWindow{runtime: "120.0", startErr: errors.New("access denied")}, starts: 1, tellStart: "Could not start Commander's window: access denied"},
 		{name: "normal starts", fake: &fakeWindow{runtime: "120.0"}, starts: 1},
 	}
 	for _, c := range cases {
@@ -89,12 +89,12 @@ func TestWindowOpen(t *testing.T) {
 }
 
 func TestWindowMissingText(t *testing.T) {
-	want := "Commander's window needs the Microsoft Edge WebView2 Runtime, which is not installed. " +
+	want := "Commander's window needs the Microsoft Edge WebView2 Runtime, which isn't installed. " +
 		"Download it from https://developer.microsoft.com/microsoft-edge/webview2/ and open Commander again."
 	if webviewMissingText != want {
 		t.Errorf("webviewMissingText = %q, want %q", webviewMissingText, want)
 	}
-	if notRunningText != "Commander is not running. Start Commander first." {
+	if notRunningText != "Commander isn't running. Start Commander first." {
 		t.Errorf("notRunningText = %q", notRunningText)
 	}
 }
@@ -229,12 +229,12 @@ func TestOpenFailedText(t *testing.T) {
 	withBoxLog(t, true)
 	pipeErr := fmt.Errorf("gui: connecting to Commander: %w", pipe.ErrNotOurs)
 	text := openFailedMessage(pipeErr)
-	if want := "Commander's window could not be opened. The reason is in the log."; text != want {
+	if want := "Could not open Commander's window. The reason is in the log."; text != want {
 		t.Errorf("pipe failure: %q, want %q", text, want)
 	}
 	wvErr := fmt.Errorf("gui: %w", &gui.WebView2Error{Err: errors.New("WebView2 has no view")})
 	text = openFailedMessage(wvErr)
-	if want := "Commander's window could not be opened. The reason is in the log.\n\n" + webviewRepairText; text != want {
+	if want := "Could not open Commander's window. The reason is in the log.\n\n" + webviewRepairText; text != want {
 		t.Errorf("WebView2 failure: %q, want %q", text, want)
 	}
 }

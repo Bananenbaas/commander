@@ -498,15 +498,12 @@ func buildStored(rs *rawStored) (*StoredLight, error) {
 }
 
 func checkState(states []string, name string) error {
-	if states == nil {
-		return fieldErr("state", fmt.Errorf("status light %q: the layout has no [light]", name))
-	}
 	for _, d := range states {
 		if d == name {
 			return nil
 		}
 	}
-	return fieldErr("state", fmt.Errorf("status light %q is not declared by any light layer of this layout", name))
+	return fieldErr("state", fmt.Errorf("this profile's lighting has no status light called %q", name))
 }
 
 var errKB7Value = errors.New("a KB7 button can't show a plugin value")

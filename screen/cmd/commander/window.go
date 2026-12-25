@@ -15,13 +15,13 @@ import (
 const startWait = 15 * time.Second
 
 const (
-	webviewMissingText = "Commander's window needs the Microsoft Edge WebView2 Runtime, which is not installed. " +
+	webviewMissingText = "Commander's window needs the Microsoft Edge WebView2 Runtime, which isn't installed. " +
 		"Download it from https://developer.microsoft.com/microsoft-edge/webview2/ and open Commander again."
-	startFailedText   = "Commander's window could not be started: "
-	openFailedText    = "Commander's window could not be opened."
+	startFailedText   = "Could not start Commander's window: "
+	openFailedText    = "Could not open Commander's window."
 	webviewRepairText = "If this keeps happening, install the Microsoft Edge WebView2 Runtime again from " +
 		"https://developer.microsoft.com/microsoft-edge/webview2/ and open Commander again."
-	notRunningText = "Commander is not running. Start Commander first."
+	notRunningText = "Commander isn't running. Start Commander first."
 )
 
 func openFailedMessage(err error) string {

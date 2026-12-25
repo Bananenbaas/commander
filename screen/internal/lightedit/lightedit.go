@@ -105,16 +105,21 @@ var specs = func() map[string]light.Spec {
 	return m
 }()
 
+const (
+	opensInAdvanced = ", so this lighting opens in the advanced view."
+	cantShowThat    = " The simple view can't show that" + opensInAdvanced
+)
+
 func FromFile(l *layout.FileLight) (s Simple, ok bool, reason string) {
 	s = Simple{Colors: []string{}, States: []State{}}
 	if l == nil {
 		return s, true, ""
 	}
 	if l.FPS != 0 && l.FPS != light.DefaultFPS {
-		return Simple{}, false, "The frame rate is changed, which the simple view has no control for."
+		return Simple{}, false, "The frame rate was changed." + cantShowThat
 	}
 	if len(l.Layers) == 0 {
-		return Simple{}, false, "This lighting has no layers, so it opens in Advanced."
+		return Simple{}, false, "This lighting has no layers, so it opens in the advanced view."
 	}
 	last := -1
 	for _, m := range l.Layers {
@@ -129,26 +134,26 @@ func readLayer(s *Simple, m map[string]any, last *int) string {
 	if v, given := m["enabled"]; given {
 		on, isBool := v.(bool)
 		if !isBool {
-			return "One of the layers has an on/off setting that is not true or false, so it opens in Advanced."
+			return "One of the layers has an on/off setting that isn't valid" + opensInAdvanced
 		}
 		if !on {
-			return "One of the layers is switched off, so it opens in Advanced."
+			return "One of the layers is turned off" + opensInAdvanced
 		}
 	}
 	e, _ := m["effect"].(string)
 	e = strings.ToLower(strings.TrimSpace(e))
 	if e == "" {
-		return "One of the layers has no effect, so it opens in Advanced."
+		return "One of the layers has no effect selected" + opensInAdvanced
 	}
 	p, known := place[e]
 	if _, registered := specs[e]; !known || !registered {
-		return "This lighting uses the " + e + " effect, which the simple view has no control for."
+		return "The simple view can't show the " + e + " effect" + opensInAdvanced
 	}
 	switch {
 	case p < *last:
-		return capital(placeName[*last]) + " sits below " + placeName[p] + ", so it opens in Advanced."
+		return capital(placeName[*last]) + forNoun(placeName[*last], " sits", " sit") + " below " + placeName[p] + opensInAdvanced
 	case p == *last && p != placeState:
-		return "This lighting has " + twice[p] + ", so it opens in Advanced."
+		return "This lighting has " + twice[p] + ", so it opens in the advanced view."
 	}
 	*last = p
 	if reason := checkOthers(e, m); reason != "" {
@@ -159,7 +164,7 @@ func readLayer(s *Simple, m map[string]any, last *int) string {
 		return invalid(e, "keys")
 	}
 	if len(keys) > 0 && (p == placeBase || p == placeRipple) {
-		return "The " + noun[e] + " covers only some keys, which the simple view has no control for."
+		return "The " + noun[e] + " only covers some keys." + cantShowThat
 	}
 	switch e {
 	case "static":
@@ -197,7 +202,7 @@ func readLayer(s *Simple, m map[string]any, last *int) string {
 		}
 		sec := d.Seconds()
 		if sec < minPeriod || sec > maxPeriod {
-			return "The breathing's speed is outside what the simple view's slider covers, so it opens in Advanced."
+			return "The simple view can't show a breathing effect this fast or slow" + opensInAdvanced
 		}
 		s.Base, s.Colors, s.Period = e, cs, sec
 	case "ripple":
@@ -206,7 +211,7 @@ func readLayer(s *Simple, m map[string]any, last *int) string {
 		r := &Ripple{Colors: []string{"#FFFFFF"}}
 		switch {
 		case hasOne && hasList:
-			return "The ripple has both one color and a list of colors, so it opens in Advanced."
+			return "The ripple has both one color and a list of colors" + opensInAdvanced
 		case hasOne:
 			c, ok := colorOf(one)
 			if !ok {
@@ -268,7 +273,7 @@ func checkOthers(e string, m map[string]any) string {
 		}
 		st, found := settingOf(e, k)
 		if !found {
-			return "The " + noun[e] + " has a setting the simple view does not know (" + k + "), so it opens in Advanced."
+			return "The " + noun[e] + forNoun(noun[e], " has", " have") + " a setting that the simple view doesn't recognize (" + k + ")" + opensInAdvanced
 		}
 		if st.Default != nil && equalsDefault(st, m[k]) {
 			continue
@@ -277,7 +282,7 @@ func checkOthers(e string, m map[string]any) string {
 		if st.Default == nil {
 			verb = "set"
 		}
-		return "The " + possessive(e) + " " + word(e, k) + " is " + verb + ", which the simple view has no control for."
+		return "The " + possessive(e) + " " + word(e, k) + forNoun(word(e, k), " was ", " were ") + verb + "." + cantShowThat
 	}
 	return ""
 }
@@ -526,11 +531,15 @@ func uppers(cs []string) []string {
 }
 
 func invalid(e, name string) string {
-	w, verb := word(e, name), "is"
-	if strings.HasSuffix(w, "s") {
-		verb = "are"
+	w := word(e, name)
+	return "The " + possessive(e) + " " + w + forNoun(w, " isn't", " aren't") + " valid" + opensInAdvanced
+}
+
+func forNoun(noun, one, many string) string {
+	if strings.HasSuffix(noun, "s") && !strings.HasSuffix(noun, "ss") {
+		return many
 	}
-	return "The " + possessive(e) + " " + w + " " + verb + " not valid, so it opens in Advanced."
+	return one
 }
 
 func word(e, name string) string {

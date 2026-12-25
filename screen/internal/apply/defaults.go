@@ -197,7 +197,7 @@ func RestoreDefaults(ctx context.Context, kb Keyboard, l *ledger.Ledger, save fu
 		if _, err := EnsureDefaults(kb, l, dir, info); err != nil {
 			return rep, err
 		}
-		rep.Notes = append(rep.Notes, "Commander never changed the KB7, so its current settings are saved as its default settings.")
+		rep.Notes = append(rep.Notes, "Commander hasn't changed the KB7 yet, so it saved the current settings as the default settings.")
 		return rep, nil
 	}
 	if err != nil {
@@ -211,7 +211,7 @@ func RestoreDefaults(ctx context.Context, kb Keyboard, l *ledger.Ledger, save fu
 				return rep, err
 			}
 		}
-		notes = append(notes, "Commander did not see the KB7 before it changed it. The default settings are the factory settings.")
+		notes = append(notes, "Commander has no copy of the KB7's settings from before its first change, so the factory settings are the default settings.")
 	}
 	if doubt {
 		l.Forget()

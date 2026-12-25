@@ -30,7 +30,7 @@ func TestRenameShowsOnTheKB7Profile(t *testing.T) {
 		t.Errorf("the names on the KB7: %v", got)
 	}
 	m = call(t, s, "saveGameProfile", argsOf(t, map[string]any{"id": "profiles/sc.toml", "version": versionOf(t, dir, "profiles/sc.toml"), "name": "Squadron", "shortName": "\u00c9", "program": "StarCitizen.exe", "kb7": 1}))
-	want := map[string]any{"ok": false, "field": "shortName", "error": "The keyboard can only show plain letters, digits and symbols (no accents or emoji)."}
+	want := map[string]any{"ok": false, "field": "shortName", "error": "The keyboard can only show plain letters, digits, and symbols (no accents or emoji)."}
 	if !reflect.DeepEqual(m, want) || c.apply != 1 {
 		t.Errorf("short name: %v", m)
 	}
@@ -55,7 +55,7 @@ func TestNewProfileWithEveryPlaceInUse(t *testing.T) {
 		files[string(rune('a'+n))+".toml"] = "profile = " + string(rune('0'+n)) + "\n"
 	}
 	s, _ := countingDeps(t, filesFolder(t, files))
-	if m := call(t, s, "newProfile", ""); m["ok"] != false || m["error"] != "The KB7 has five profiles and all five are in use." {
+	if m := call(t, s, "newProfile", ""); m["ok"] != false || m["error"] != "All 5 profiles on the KB7 are in use." {
 		t.Errorf("sixth: %v", m)
 	}
 }
