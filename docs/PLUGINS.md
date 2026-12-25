@@ -399,6 +399,7 @@ confirm_off = ["plugin star-citizen eject"]
 | a line, its line end included | 64 KiB; a longer line stops the plugin |
 | values, actions and signals in a hello | 1000 of each; the rest is left out |
 | dangerous actions of a plugin that Commander still knows after it restarts | 256 |
+| dangerous actions of a plugin while Commander runs, over all its hellos together | 10,000; past that, every action of the plugin has to be held |
 
 A session with these parts, `>` from Commander, `<` from the plugin:
 

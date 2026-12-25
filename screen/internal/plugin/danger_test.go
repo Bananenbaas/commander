@@ -166,3 +166,61 @@ func TestOnlySoManyDangerousActionsAreRemembered(t *testing.T) {
 		t.Errorf("%d lines about it:\n%s", n, lg)
 	}
 }
+
+func TestAListOfActionsThatComesTwiceLosesNoDanger(t *testing.T) {
+	const danger, harmless = `[{"id":"eject","confirm":true,"warning":"You can lose your ship."}]`, `[{"id":"gear"},{"id":"eject","name":"Eject"}]`
+	for name, lists := range map[string]string{
+		"the dangerous one first":     `"actions":` + danger + `,"actions":` + harmless,
+		"the dangerous one last":      `"actions":` + harmless + `,"actions":` + danger,
+		"in other letter case, first": `"Actions":` + danger + `,"actions":` + harmless,
+		"in other letter case, last":  `"actions":` + harmless + `,"ACTIONS":` + danger,
+		"then null":                   `"actions":` + danger + `,"actions":null`,
+		"then no list":                `"actions":` + danger + `,"actions":"none"`,
+		"no list first":               `"actions":7,"Actions":` + danger,
+		"three times":                 `"actions":` + harmless + `,"actions":` + danger + `,"actions":` + harmless,
+	} {
+		m, p, _ := helloPlug(t)
+		handled(t, m, p, `{"hello":{"protocol":1,`+lists+`}}`)
+		wantDanger(t, m, name, "eject", true, nil)
+		if err := m.Action(of("eject"), false); !errors.Is(err, errNotConfirmed) {
+			t.Errorf("%s: one tap: %v, want %v", name, err, errNotConfirmed)
+		}
+	}
+}
+
+func TestAPluginWithoutEndToItsDangerousActionsHasToBeHeld(t *testing.T) {
+	m, p, lg := helloPlug(t)
+	hello := func(run, n int, confirm string) {
+		var list []string
+		for i := range n {
+			list = append(list, fmt.Sprintf(`{"id":"a%d_%d"%s}`, run, i, confirm))
+		}
+		handled(t, m, p, `{"hello":{"protocol":1,"actions":[{"id":"gear"},`+strings.Join(list, ",")+`]}}`)
+	}
+	const each = 500
+	for run := range maxDangers / each {
+		hello(run, each, `,"confirm":true`)
+	}
+	wantDanger(t, m, "at the limit", "gear", false, nil)
+	hello(1000, each, `,"confirm":true`)
+	wantDanger(t, m, "past the limit", "gear", true, nil)
+	hello(1000, each, "")
+	wantDanger(t, m, "one past the limit, without confirm", "a1000_499", true, nil)
+	if err := m.Action(of("a1000_499"), false); !errors.Is(err, errNotConfirmed) {
+		t.Errorf("one tap: %v, want %v", err, errNotConfirmed)
+	}
+	for _, a := range info(m, "lim").Actions {
+		if !a.Confirm {
+			t.Fatalf("the list does not mark %s", a.ID)
+		}
+	}
+	for run := range 100 {
+		hello(2000+run, each, `,"confirm":true`)
+	}
+	if n := len(m.dangerous["lim"].ids); n != maxDangers {
+		t.Errorf("%d ids kept, want %d", n, maxDangers)
+	}
+	if n := lg.count("every action of it has to be held"); n != 1 {
+		t.Errorf("%d lines about it, want 1", n)
+	}
+}

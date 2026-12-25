@@ -104,7 +104,7 @@ type Manager struct {
 	valuesAt     time.Time
 	valuesWait   *time.Timer
 	inView       map[string]shownOn
-	dangerous    map[string][]string
+	dangerous    map[string]*dangers
 }
 
 type plug struct {
@@ -182,7 +182,7 @@ func New(o Options) *Manager {
 	if o.Restarts <= 0 {
 		o.Restarts = Restarts
 	}
-	return &Manager{o: o, plugins: map[string]*plug{}, entries: map[string]Entry{}, allowed: map[string]string{}, filesChanged: map[string]bool{}, inView: map[string]shownOn{}, dangerous: map[string][]string{}}
+	return &Manager{o: o, plugins: map[string]*plug{}, entries: map[string]Entry{}, allowed: map[string]string{}, filesChanged: map[string]bool{}, inView: map[string]shownOn{}, dangerous: map[string]*dangers{}}
 }
 
 func (m *Manager) logf(format string, args ...any) { m.o.Logf(format, args...) }

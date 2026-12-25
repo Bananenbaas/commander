@@ -14,6 +14,8 @@ const featureConfirm = "confirm"
 
 const maxConfirms = 256
 
+const maxDangers = 10 * maxOffers
+
 var (
 	errNoHello      = errors.New("the plugin has not said yet what it offers")
 	errNotOffered   = errors.New("the plugin does not offer this action")
@@ -23,6 +25,38 @@ var (
 type ConfirmStore interface {
 	LoadConfirms() (map[string][]string, error)
 	SaveConfirms(plugin string, actions []string) error
+}
+
+type dangers struct {
+	ids     []string
+	known   map[string]bool
+	endless bool
+}
+
+func (d *dangers) has(id string) bool { return d != nil && (d.endless || d.known[id]) }
+
+func (d *dangers) add(id string) (added bool) {
+	if d.known[id] {
+		return false
+	}
+	if len(d.ids) == maxDangers {
+		d.endless = true
+		return false
+	}
+	if d.known == nil {
+		d.known = map[string]bool{}
+	}
+	d.ids, d.known[id] = append(d.ids, id), true
+	return true
+}
+
+func (m *Manager) dangersLocked(plugin string) *dangers {
+	d := m.dangerous[plugin]
+	if d == nil {
+		d = &dangers{}
+		m.dangerous[plugin] = d
+	}
+	return d
 }
 
 func (m *Manager) loadConfirms() {
@@ -37,7 +71,10 @@ func (m *Manager) loadConfirms() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for id, actions := range kept {
-		m.dangerous[id] = slices.Clone(actions)
+		d := m.dangersLocked(id)
+		for _, a := range actions {
+			d.add(a)
+		}
 	}
 }
 
@@ -45,20 +82,23 @@ func (m *Manager) markDangerous(p *plug, actions []Named) {
 	id := p.man.ID
 	full := false
 	m.mu.Lock()
-	kept := m.dangerous[id]
-	for i := range actions {
-		if slices.Contains(kept, actions[i].ID) {
-			actions[i].Confirm = true
-		} else if actions[i].Confirm {
-			kept = append(kept, actions[i].ID)
-			full = full || len(kept) > maxConfirms
-			p.owed = p.owed || len(kept) <= maxConfirms
+	d := m.dangersLocked(id)
+	for _, a := range actions {
+		if a.Confirm && d.add(a.ID) {
+			full = full || len(d.ids) > maxConfirms
+			p.owed = p.owed || len(d.ids) <= maxConfirms
 		}
 	}
-	m.dangerous[id] = kept
+	for i := range actions {
+		actions[i].Confirm = d.has(actions[i].ID)
+	}
+	endless := d.endless
 	save := p.owed && m.o.Confirms != nil
-	kept = slices.Clone(kept[:min(len(kept), maxConfirms)])
+	kept := slices.Clone(d.ids[:min(len(d.ids), maxConfirms)])
 	m.mu.Unlock()
+	if endless {
+		m.logOnce(p, "confirms endless", fmt.Sprintf("more than %d dangerous actions since Commander started; every action of it has to be held until Commander starts again", maxDangers))
+	}
 	if full {
 		m.logOnce(p, "confirms", fmt.Sprintf("more than %d dangerous actions; the rest is not remembered after Commander stops", maxConfirms))
 	}
@@ -76,7 +116,7 @@ func (m *Manager) markDangerous(p *plug, actions []Named) {
 
 func (m *Manager) dangerLocked(a action.Plugin) (dangerous bool, notNow error) {
 	p := m.plugins[a.Plugin]
-	dangerous = slices.Contains(m.dangerous[a.Plugin], a.Action)
+	dangerous = m.dangerous[a.Plugin].has(a.Action)
 	switch {
 	case p == nil:
 		notNow = ErrUnknown

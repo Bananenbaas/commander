@@ -43,11 +43,33 @@ func readFields(body json.RawMessage) (fields, error) {
 			}
 			continue
 		}
-		if !taken || k == key {
+		switch {
+		case !taken:
+			out[key] = v
+		case key == "actions" && k == key:
+			out[key] = bothLists(v, old)
+		case key == "actions":
+			out[key] = bothLists(old, v)
+		case k == key:
 			out[key] = v
 		}
 	}
 	return out, nil
+}
+
+func bothLists(first, second json.RawMessage) json.RawMessage {
+	var a, b []json.RawMessage
+	if json.Unmarshal(first, &a) != nil {
+		return second
+	}
+	if json.Unmarshal(second, &b) != nil || len(b) == 0 {
+		return first
+	}
+	both, err := json.Marshal(append(a, b...))
+	if err != nil {
+		return first
+	}
+	return both
 }
 
 func isFalse(raw json.RawMessage) bool { return bytes.Equal(bytes.TrimSpace(raw), []byte("false")) }
