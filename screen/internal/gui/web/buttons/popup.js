@@ -151,8 +151,8 @@
         })[0];
         return found ? found.message : "";
       },
-      add: function (field, message) {
-        list = list.concat({ field: field, step: -1, message: message });
+      add: function (field, message, step) {
+        list = list.concat({ field: field, step: step, message: message });
       },
       drop: function (field) {
         list = list.filter(function (e) {
@@ -180,7 +180,7 @@
   function answers(api, failed) {
     var open = [];
     return {
-      wait: function (field, promise) {
+      wait: function (field, promise, stepOf) {
         var mine = promise.then(function (text) {
           return typeof text === "string" ? text : "";
         }, function (err) {
@@ -188,7 +188,7 @@
         }).then(function (text) {
           open.splice(open.indexOf(mine), 1);
           if (text) {
-            failed(field, text);
+            failed(field, text, stepOf ? stepOf() : -1);
           }
           return !text;
         });
@@ -357,10 +357,10 @@
       }
     }
 
-    function failed(field, text) {
+    function failed(field, text, step) {
       if (!p.sealed) {
         p.problems.drop(field);
-        p.problems.add(field, text);
+        p.problems.add(field, text, step);
         refresh();
       }
     }
