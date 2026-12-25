@@ -96,10 +96,8 @@
 
 .bflag[hidden] { display: none; }
 
-.bplaces .bplace.landed {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
+.bplace.landed { outline-offset: 2px; }
+.bplaces .bplace.landed { outline: 2px solid var(--focus); }
 
 .bplaces .bplace.drop:not(.empty) {
   outline: 2px dashed var(--focus);
