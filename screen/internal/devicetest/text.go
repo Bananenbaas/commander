@@ -46,7 +46,7 @@ const (
 
 	textRunning     = "Still running: %s. Close %[2]s, and also quit %[2]s from the system tray. Then press Enter."
 	textUnchecked   = "The test couldn't check which programs are running, so nothing is sent. Press Enter to try again."
-	textGone        = "The %s isn't connected anymore. Connect it again and press Enter."
+	textGone        = "The %s isn't connected anymore. Connect it to the same USB port again and press Enter."
 	textNotOpened   = "The %s couldn't be opened. Close other programs that use it and press Enter."
 	textSkip        = "To skip the %s for now, type s and press Enter."
 	textSkipForGood = "To skip the %s, type s and press Enter."
