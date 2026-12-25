@@ -252,10 +252,10 @@ Breathing have a speed slider (Breathing from slow, 10 s a breath, to fast,
 1 s). Lighting the simple view cannot show (another order, other effects, an
 effect twice, settings it has no control for, a layer switched off) opens in
 **Advanced**, with the reason. Advanced edits the whole layer stack: add,
-remove, reorder (drag, or Up and Down), switch a layer off and set every
-setting of every effect; its fields come from the lighting engine, so a new
-effect needs no change in the window. Back to the simple view is offered when the
-stack fits it.
+remove, reorder (drag, or the arrows on the selected layer), switch a layer
+off and set every setting of every effect; its fields come from the lighting
+engine, so a new effect needs no change in the window. Back to the simple view
+is offered when the stack fits it.
 
 **When Commander is not running** sets what the keyboard shows then: "A still of
 this lighting" (the lighting frozen as it is, which Commander writes to the

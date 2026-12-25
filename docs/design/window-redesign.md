@@ -262,7 +262,7 @@ Every text that is not in this table stays as it is in the window today.
 | KB7 Lighting, summary of Status lights | the names, or "6 status lights" from four | new |
 | KB7 Lighting, summary of a part or layer on all keys | Everywhere | existing word, new place |
 | KB7 Lighting, card when Commander is not running | Shows | new heading |
-| Advanced, beside Layers | Top first | replaces "The top layer covers the ones below it. Drag a layer, or use Up and Down, to change the order.", which becomes its tooltip |
+| Advanced, beside Layers | Top first | replaces "The top layer covers the ones below it. Drag a layer, or use Up and Down, to change the order.", which becomes its tooltip (since 2026-12-25: "The top layer covers the ones below it. Drag a layer, or select it and use its arrows, to change the order.") |
 | Advanced, layer kind | Highlight keys | replaces "Keys in one color" |
 | Advanced, labels | Color, Colors | replace Color, Colors |
 | Advanced, status light | Key | replaces Toggle |
@@ -491,7 +491,10 @@ kept in the page and is not saved.
   as key caps, "Everywhere", or "No keys yet" for a kind that lights only
   keys. A layer that is switched off says "Off", one that misses a value or
   has a line from Commander says "Needs a fix" in red, with a red edge.
-  "Up" and "Down" show on the selected row only. Dragging a row still
+  Two small arrows, one above the other, stand between the grip and the
+  name on the selected row only; the other rows keep their room free, so
+  nothing moves. A name that does not fit is cut with "…" and shown in full
+  on hover. Dragging a row still
   reorders. "Top first" stands beside the heading, with the old sentence
   as its tooltip. "Add layer" and "Remove lighting" are at the foot; the
   list scrolls inside the card from about five layers.
@@ -549,8 +552,9 @@ Where it differs from the text above:
   name in the window, where the simple view has them.
 - "Remove lighting" is new in Advanced, as the design says; before, the
   lighting went only with its last layer, which still works.
-- "Up" and "Down" keep their words where the drawing had arrows; arrows
-  would be a text that is not in "Texts".
+- "Up" and "Down" kept their words where the drawing had arrows, until
+  2026-12-25: beside the switch they left the name so little room that a
+  narrow list broke it into letters.
 
 Measured, on renderings without a window (a headless browser, the page's
 own content security policy in force, a stand-in for Commander) of 23
@@ -1165,9 +1169,6 @@ again at the next release, also of the same width.
   path of about 130 characters.
 - From step 6: the page was rendered, not yet used in a test build.
 
-- From step 3: on the selected row "Up" and "Down" leave the summary less
-  room, and at 1150 px it is cut ("Everyw..."); the other rows show it
-  whole and the cards beside it show it in full.
 - From step 3: a choice (Mode, Start, Direction) has no way back to "left
   out" once it is written; picking the default's value has the same
   effect but is written to the file. Before, "Use default" removed it.

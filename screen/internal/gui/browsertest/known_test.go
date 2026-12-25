@@ -21,6 +21,12 @@ var knownFaults = []known{
 		what:  "div.row.bacts > button.btn.danger in dialog.work.gdialog > div.row.bacts",
 		why:   "the button repeats the device's name on one line, and a long name is wider than the question",
 	},
+	{
+		where: "layers .*",
+		kind:  "sticks out below",
+		what:  "div.lsec-head > button.bsmall.danger in div.lsec.ldetail > div.lsec-head",
+		why:   "Remove is higher than the heading beside it and reaches past it on both sides, so the heading keeps its place",
+	},
 }
 
 var knownBehavior = []struct{ at, why string }{

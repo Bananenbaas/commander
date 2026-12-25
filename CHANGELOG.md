@@ -25,6 +25,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - KB7: on the Lighting tab, "Keep the KB7's brightness" is now "Use the
   brightness set on the KB7", with a "?" that explains it. It does the same as
   before.
+- KB7: in the list of layers in the Advanced view of Lighting, small arrows on
+  the selected layer take the place of Up and Down. The names of the layers no
+  longer break into letters when the list is narrow.
 
 ### Fixed
 - KB7: Commander now waits 0.6 seconds after sending the list of programs with

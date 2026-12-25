@@ -4,6 +4,8 @@ package browsertest
 
 import (
 	"encoding/json"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
@@ -69,4 +71,153 @@ func TestBrightnessCheckboxKeepsWhatItDoes(t *testing.T) {
 		}
 	}
 	t.Error("the lighting was not saved")
+}
+func (p *page) openLayers() {
+	p.t.Helper()
+	p.visitTab("kb7", "lighting")
+	clicking(".lviewseg button:nth-child(2)")(p)
+}
+
+func layer(n int) string { return fmt.Sprintf(".llayer:nth-child(%d)", n) }
+
+func (p *page) selectLayer(n int) {
+	p.t.Helper()
+	clicking(layer(n) + " .lpart-name")(p)
+}
+
+func (p *page) layersAre(when, want string) {
+	p.t.Helper()
+	var names []string
+	p.js(`Array.from(document.querySelectorAll(".llayer .lpart-title")).map(function (n) { return n.textContent; })`, &names)
+	same(p.t, "the layers "+when, strings.Join(names, ", "), want)
+}
+
+func (p *page) focusIsOn(when, want string) {
+	p.t.Helper()
+	var name string
+	p.js(`document.activeElement.getAttribute("aria-label") || document.activeElement.textContent`, &name)
+	same(p.t, "the focus "+when, name, want)
+}
+
+func TestLayersMovedWithTheKeyboard(t *testing.T) {
+	p := open(t, screen{})
+	p.openLayers()
+	p.layersAre("at first", "Status light, Highlight keys, Ripple, Wave")
+	p.selectLayer(4)
+	p.press("Tab", withShift)
+	p.focusIsOn("before the last layer's name", "Move Wave up")
+	p.press("Enter", 0)
+	p.layersAre("after one step up", "Status light, Highlight keys, Wave, Ripple")
+	p.focusIsOn("after one step up", "Move Wave up")
+	p.press("Enter", 0)
+	p.press("Enter", 0)
+	p.layersAre("with the layer on top", "Wave, Status light, Highlight keys, Ripple")
+	p.focusIsOn("with the layer on top", "Move Wave down")
+	p.press("Enter", 0)
+	p.layersAre("after one step down", "Status light, Wave, Highlight keys, Ripple")
+	p.focusIsOn("after one step down", "Move Wave down")
+	p.press("Tab", withShift)
+	p.focusIsOn("on the other arrow", "Move Wave up")
+}
+
+type rowSeen struct {
+	Name, Up, Down, Grip     rect
+	Height                   float64
+	Arrows                   int
+	UpDisabled, DownDisabled bool
+}
+
+type rect struct{ Left, Top, Right, Bottom float64 }
+
+func (p *page) rows() []rowSeen {
+	p.t.Helper()
+	var out []rowSeen
+	p.js(`Array.from(document.querySelectorAll(".llayer")).map(function (row) {
+		function at(n) {
+			var r = n.getBoundingClientRect(), o = row.getBoundingClientRect();
+			return { left: r.left - o.left, top: r.top - o.top, right: r.right - o.left, bottom: r.bottom - o.top };
+		}
+		var arrows = row.querySelectorAll('[aria-label^="Move "]');
+		return {
+			name: at(row.querySelector(".lpart-title")), grip: at(row.querySelector(".lgrip")), up: at(arrows[0]), down: at(arrows[1]),
+			height: row.getBoundingClientRect().height, arrows: Array.from(arrows).filter(testPage.shows).length,
+			upDisabled: arrows[0].disabled, downDisabled: arrows[1].disabled
+		};
+	})`, &out)
+	return out
+}
+
+func TestArrowsOfTheSelectedLayer(t *testing.T) {
+	for _, size := range []struct{ width, height int }{{1150, 950}, {900, 600}} {
+		t.Run(fmt.Sprint(size.width), func(t *testing.T) {
+			p := open(t, screen{width: size.width, height: size.height, setup: object{"settings": object{"sideWidth": 480}}})
+			p.openLayers()
+			clicking(".lfoot .bsmall")(p)
+			none := p.rows()
+			for i, r := range none {
+				if r.Arrows != 0 {
+					t.Errorf("layer %d shows %d arrows while no layer is selected", i+1, r.Arrows)
+				}
+			}
+			for n := 1; n <= len(none); n++ {
+				p.selectLayer(n)
+				for i, r := range p.rows() {
+					want := 0
+					if i == n-1 {
+						want = 2
+					}
+					same(t, fmt.Sprintf("with layer %d selected, the arrows of layer %d", n, i+1), r.Arrows, want)
+					if r.Name != none[i].Name || r.Height != none[i].Height {
+						t.Errorf("with layer %d selected, layer %d moved from %v to %v", n, i+1, none[i], r)
+					}
+					if r.Up.Left < r.Grip.Right || r.Up.Right > r.Name.Left || r.Up.Bottom > r.Down.Top || r.Up.Left != r.Down.Left {
+						t.Errorf("the arrows don't stand above each other between the grip and the name: %+v", r)
+					}
+					if r.Up.Right-r.Up.Left < 24 || r.Down.Top-r.Up.Top < 24 {
+						t.Errorf("the arrows are too small or too close: %+v", r)
+					}
+					same(t, fmt.Sprintf("up of layer %d can't be used", i+1), r.UpDisabled, i == 0)
+					same(t, fmt.Sprintf("down of layer %d can't be used", i+1), r.DownDisabled, i == len(none)-1)
+				}
+			}
+		})
+	}
+}
+
+func TestLayoutOfTheLayers(t *testing.T) {
+	const longName = "Landing gear down and the cargo doors open"
+	light := object{"fps": 0, "layers": []object{
+		{"effect": "wave", "enabled": true, "keys": []string{}, "leds": []int{}, "settings": object{}},
+		{"effect": "fixed", "enabled": true, "keys": []string{"W", "A", "S", "D"}, "leds": []int{30, 43, 44, 45}, "settings": object{"color": "#FF9A3D"}},
+		{"effect": "state", "enabled": true, "keys": []string{}, "leds": []int{}, "settings": object{"name": longName, "color": "#3DDC84", "toggle": "LAlt+R"}},
+	}}
+	for _, theme := range themes {
+		t.Run(theme, func(t *testing.T) {
+			p := open(t, screen{theme: theme, setup: object{"settings": object{"sideWidth": 480}, "deviceLight": object{"light": light}}})
+			p.openLayers()
+			p.selectLayer(2)
+			p.layoutInEverySize("layers " + theme)
+			p.run("smallest", func(t *testing.T) {
+				p.resize(900, 600)
+				p.layout(t, "layers "+theme+" smallest")
+				same(t, "the name of the status light on hover", p.attribute(layer(1)+" .lpart-text", "title"), longName)
+			})
+			p.run("no room", func(t *testing.T) {
+				p.js(`document.querySelector(".llayers").style.width = "190px"`, nil)
+				p.drawn()
+				var name struct {
+					High float64
+					Cut  bool
+					Ends string
+				}
+				p.js(`(function (n) {
+					return { high: n.getBoundingClientRect().height, cut: n.scrollWidth > n.clientWidth, ends: getComputedStyle(n).textOverflow };
+				}(document.querySelector(`+text(t, layer(2)+" .lpart-title")+`)))`, &name)
+				if name.High > 24 || !name.Cut || name.Ends != "ellipsis" {
+					t.Errorf("the name without room is %+v, want one line cut with an ellipsis", name)
+				}
+				same(t, "the whole name on hover", p.attribute(layer(2)+" .lpart-title", "title"), "Highlight keys")
+			})
+		})
+	}
 }

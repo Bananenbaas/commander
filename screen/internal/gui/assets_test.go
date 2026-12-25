@@ -1994,7 +1994,7 @@ func TestLightingAdvancedStageAndDock(t *testing.T) {
 		"add(detailHeadRow, detailHead, detailRemove);",
 		// The texts the design adds or changes.
 		`el("span", "note ltop", "Top first")`,
-		`topFirst.title = "The top layer covers the ones below it. Drag a layer, or use Up and Down, to change the order.";`,
+		`topFirst.title = "The top layer covers the ones below it. Drag a layer, or select it and use its arrows, to change the order.";`,
 		`fixed: "Highlight keys"`,
 		`var SETTING_LABELS = { color: "Color", colors: "Colors", toggle: "Key" };`,
 		`var SLIDER_ENDS = { speed: ["Slow", "Fast"], length: ["Short", "Long"] };`,
@@ -2008,8 +2008,8 @@ func TestLightingAdvancedStageAndDock(t *testing.T) {
 		`smallBtn("Remove", "danger")`,
 		// Both ways of reordering stay.
 		`li.draggable = true;`,
-		`smallBtn("Up")`,
-		`smallBtn("Down")`,
+		`smallBtn(String.fromCharCode(0x2191), "bicon")`,
+		`smallBtn(String.fromCharCode(0x2193), "bicon")`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("lightadv.js lacks %s", want)
