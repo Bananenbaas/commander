@@ -99,6 +99,10 @@
   }
 }
 
+@container dock (width >= 55em) {
+  .ldock:has(> .ladv:not([hidden]), > .ladv-stack) { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr); }
+}
+
 @container dock (width < 55em) {
   .ldock { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 

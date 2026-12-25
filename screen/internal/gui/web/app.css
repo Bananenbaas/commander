@@ -2061,7 +2061,7 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 
 .llayer.off .lpart-title { color: var(--text-muted); }
 .llayer.dragging { opacity: 0.5; }
-.llayer.drop { border: 2px dashed var(--accent); background: var(--glow); }
+.llayer.drop { border-color: transparent; outline: 2px dashed var(--accent); outline-offset: -2px; background: var(--glow); }
 
 /* A grip of dots to show the row can be dragged. */
 .lgrip {

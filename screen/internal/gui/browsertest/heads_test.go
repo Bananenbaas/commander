@@ -8,7 +8,7 @@ import (
 )
 
 func init() {
-	comparedTests = append(comparedTests, TestHeadsOfEveryDeviceMatch, TestHeadStopsWithTheButtonPage, TestSubtitleUsesTheRoomUnderRename, TestNoCardScrollsAtTheUsualSize, TestHeadingLevels)
+	comparedTests = append(comparedTests, TestHeadsOfEveryDeviceMatch, TestHeadStopsWithTheButtonPage, TestSubtitleUsesTheRoomUnderRename, TestNoCardScrollsAtTheUsualSize, TestEffectCardHasRoomForItsLayer, TestHeadingLevels)
 }
 
 var devicePages = []string{"kb7", "g703", "displaypad", "motherboard"}
@@ -83,6 +83,25 @@ func TestNoCardScrollsAtTheUsualSize(t *testing.T) {
 			}).map(function (n) { return testPage.say(n).slice(0, 40) + " +" + (n.scrollHeight - n.clientHeight); })`, &over)
 			same(t, "the cards that scroll for a few pixels", over, []string{})
 		})
+	}
+}
+
+func TestEffectCardHasRoomForItsLayer(t *testing.T) {
+	for _, theme := range themes {
+		for _, width := range []int{1130, 1150, 1440} {
+			t.Run(fmt.Sprint(theme, " ", width), func(t *testing.T) {
+				t.Parallel()
+				p := open(t, screen{theme: theme, width: width, height: 950})
+				p.visitTab("kb7", "lighting")
+				clicking(advancedView)(p)
+				for name, n := range map[string]int{"Ripple": 3, "Wave": 4} {
+					clicking(layer(n) + " .lpart-name")(p)
+					var more float64
+					p.js(`(function (n) { return getComputedStyle(n).overflowY === "auto" ? n.scrollHeight - n.clientHeight : -1; }(document.querySelector("#main .leffect")))`, &more)
+					same(t, "how far the Effect card scrolls with "+name, more, 0.0)
+				}
+			})
+		}
 	}
 }
 
