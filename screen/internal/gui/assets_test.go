@@ -2142,8 +2142,8 @@ func TestProgressDoesNotReadThePagesAgain(t *testing.T) {
 	for _, want := range []string{
 		"function withoutProgress(st) {",
 		`if (k !== "progress" && k !== "status") {`,
-		"if (before === withoutProgress(app.state)) {",
-		"renderTop();\n            drawNavStatus();\n            syncWork();\n            return;",
+		"if (!readAll && before === withoutProgress(app.state)) {",
+		"renderTop();\n      drawNavStatus();\n      syncWork();\n      return;",
 		// The status in the popover of the KB7's row follows too.
 		"drawNavStatus();",
 		`var row = nav.querySelector('[data-key="nav:kb7"]');`,
@@ -2152,7 +2152,7 @@ func TestProgressDoesNotReadThePagesAgain(t *testing.T) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
-	quiet := regexp.MustCompile(`(?s)if \(before === withoutProgress\(app\.state\)\) \{.*?\}`).FindString(app)
+	quiet := regexp.MustCompile(`(?s)if \(!readAll && before === withoutProgress\(app\.state\)\) \{.*?\}`).FindString(app)
 	for _, bad := range []string{"refresh", "render()"} {
 		if strings.Contains(quiet, bad) {
 			t.Errorf("a state that only carries progress still does %s: %q", bad, quiet)

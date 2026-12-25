@@ -120,7 +120,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - KB7: in the list of layers in the Advanced view of Lighting, the keyboard
   focus stays on the same arrow when a layer reaches the top or the bottom.
   Before, it went to the other arrow, so pressing Enter once more moved the
-  layer back.
+  layer back. The same goes for the steps of a button.
+- Motherboard: when RGB Fusion keeps Commander from saving and then closes, you
+  can use the page again right away. Before, its controls could stay off.
 - The window no longer closes when plugins offer very long lists of values and
   actions. If all lists together are too long for the window, it leaves out the
   longest ones. The log says which, and the buttons keep working.

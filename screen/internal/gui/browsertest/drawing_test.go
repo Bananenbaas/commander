@@ -8,6 +8,43 @@ import (
 	"time"
 )
 
+func TestMotherboardAfterARefusedSave(t *testing.T) {
+	p := open(t, screen{setup: object{"saveMotherboard": object{"ok": false, "refused": "held"}}})
+	p.visitTab("motherboard", "")
+	const slider = `[data-key="motherboard:brightness"]`
+	p.nudge(slider)
+	want := p.value(slider)
+	p.fromNow()
+	p.next("saveMotherboard", object{"file": "saveMotherboard"})
+	p.next("state", object{"wait": true})
+	clicking(saveButton)(p)
+	var locked bool
+	p.js(`document.querySelector('`+slider+`').disabled`, &locked)
+	same(t, "while waiting for the state", locked, true)
+	same(t, "asked after the refusal", p.asked("state"), []string{"state"})
+	p.release("state", 1)
+	p.forward(time.Second)
+	p.js(`document.querySelector('`+slider+`').disabled`, &locked)
+	same(t, "after RGB Fusion closed", locked, false)
+	same(t, "the unsaved brightness", p.value(slider), want)
+	same(t, "the bar", p.seen().Bar, "You have unsaved changes in Lighting. / Save / Discard")
+}
+
+func TestMotherboardAfterARefusedSaveAndTheSameState(t *testing.T) {
+	p := open(t, screen{setup: object{"saveMotherboard": object{"ok": false, "refused": "held"}}})
+	p.visitTab("motherboard", "")
+	p.nudge(`[data-key="motherboard:brightness"]`)
+	p.next("saveMotherboard", object{"file": "saveMotherboard"})
+	p.next("state", object{"wait": true})
+	clicking(saveButton)(p)
+	p.become("running")
+	p.release("state", 1)
+	p.forward(time.Second)
+	var locked bool
+	p.js(`document.querySelector('[data-key="motherboard:brightness"]').disabled`, &locked)
+	same(t, "the brightness is locked", locked, false)
+}
+
 func TestStateDuringADragOfASlider(t *testing.T) {
 	p := open(t, screen{})
 	p.visitTab("motherboard", "")

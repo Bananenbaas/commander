@@ -41,6 +41,7 @@ func TestAnyMessageIsASignOfLife(t *testing.T) {
 		"drawWorkSilent();",
 		"renderTop();",
 		"syncWork();",
+		"readState();",
 	})
 	for _, gone := range []string{"heardState", "Check the tray icon"} {
 		if strings.Contains(js, gone) {
