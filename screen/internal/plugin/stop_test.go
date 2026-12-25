@@ -75,3 +75,37 @@ func TestAnActionThatCannotReachThePluginIsAnError(t *testing.T) {
 	}
 	waitFor(t, "the line about it", lg, func() bool { return lg.count("no longer reads what Commander sends") == 1 })
 }
+
+func TestStoppingHasOneDeadline(t *testing.T) {
+	const grace = time.Second
+	for name, args := range map[string]string{
+		"standard output closed at once":                  "leaveserr 0s",
+		"standard output closed just before the deadline": "leaveserr 800ms",
+	} {
+		t.Run(name, func(t *testing.T) {
+			m, lg := start(t, fakeDir(t, args, true), Options{Grace: grace})
+			waitFor(t, "the hello", lg, func() bool { _, notNow := m.Danger(gearOfFake); return notNow == nil })
+			began := time.Now()
+			if err := setOn(m, false, false); err != nil {
+				t.Fatal(err)
+			}
+			if took := time.Since(began); took < grace || took >= 2*grace {
+				t.Errorf("stopping took %v, want %v and hardly more", took, grace)
+			}
+			if n := lg.count("did not end within"); n != 1 {
+				t.Errorf("%d lines about the kill, want 1:\n%s", n, lg)
+			}
+		})
+	}
+}
+
+func TestAPluginThatQuitIsNotKilledForWhatItsOwnProgramHoldsOpen(t *testing.T) {
+	dir := fakeDir(t, "leaveschild", true)
+	m, lg := start(t, dir, Options{Grace: 300 * time.Millisecond, RestartWait: 10 * time.Millisecond, Restarts: 1})
+	t.Cleanup(func() { os.Remove(filepath.Join(pluginDir(dir), ManifestFile)) })
+	waitFor(t, "the last stop", lg, func() bool { return lg.count("stopped after 1 restarts") == 1 })
+	waitFor(t, "the status", lg, func() bool { return info(m, "fake").Status != StatusStopped })
+	if got := info(m, "fake").Status; got != StatusQuit || lg.count("did not end within") != 0 {
+		t.Errorf("status %q; log:\n%s", got, lg)
+	}
+}

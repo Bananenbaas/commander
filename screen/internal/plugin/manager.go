@@ -44,6 +44,8 @@ const (
 	Grace       = 2 * time.Second
 )
 
+const exitNotice = 100 * time.Millisecond
+
 const outQueue = 64
 
 const (
@@ -727,22 +729,7 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final, cause string) {
 	}
 	if stopped {
 		m.end(p, out)
-		t := time.NewTimer(m.o.Grace)
-		defer t.Stop()
-	wait:
-		for {
-			select {
-			case _, ok := <-lines:
-				if !ok {
-					break wait
-				}
-			case <-t.C:
-				m.logf("plugin %s: did not end within %v; killing it", man.ID, m.o.Grace)
-				cmd.Process.Kill()
-				go func() { defer panics.Log(); drain(lines) }()
-				break wait
-			}
-		}
+		go func() { defer panics.Log(); drain(lines) }()
 		m.wait(man.ID, cmd, errDone, true)
 	}
 	return hello, "", ""
@@ -787,17 +774,17 @@ func (m *Manager) end(p *plug, out chan []byte) {
 }
 
 func (m *Manager) wait(id string, cmd *exec.Cmd, errDone <-chan struct{}, quiet bool) (err error, killed bool) {
-	t := time.NewTimer(m.o.Grace)
-	defer t.Stop()
+	deadline := time.Now().Add(m.o.Grace)
 	select {
 	case <-errDone:
-	case <-t.C:
+	case <-time.After(m.o.Grace):
 	}
 	exited := make(chan error, 1)
 	go func() { defer panics.Log(); exited <- cmd.Wait() }()
 	select {
 	case err = <-exited:
-	case <-time.After(m.o.Grace):
+	case <-time.After(max(time.Until(deadline), exitNotice)):
+		m.logf("plugin %s: did not end within %v; killing it", id, m.o.Grace)
 		cmd.Process.Kill()
 		killed = true
 		err = <-exited

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -31,9 +32,9 @@ func say(w io.Writer, v any) {
 }
 
 func fakePlugin(args []string) int {
-	mode := "normal"
+	mode, late := "normal", ""
 	if len(args) > 0 {
-		mode = args[0]
+		mode, late, _ = strings.Cut(args[0], " ")
 	}
 	out := bufio.NewWriter(os.Stdout)
 	defer out.Flush()
@@ -88,6 +89,31 @@ func fakePlugin(args []string) int {
 		os.Stdin.Close()
 		say(out, map[string]any{"value": map[string]any{"id": "shields", "text": "74"}})
 		out.Flush()
+		for {
+			time.Sleep(time.Hour)
+		}
+	case "leaveschild":
+		child := exec.Command(os.Args[0], "child")
+		child.Stderr = os.Stderr
+		if err := child.Start(); err != nil {
+			return 1
+		}
+		return 0
+	case "child":
+		for range 1000 {
+			if _, err := os.Stat(ManifestFile); err != nil {
+				return 0
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		return 0
+	case "leaveserr":
+		say(out, hello)
+		out.Flush()
+		io.Copy(io.Discard, os.Stdin)
+		wait, _ := time.ParseDuration(late)
+		time.Sleep(wait)
+		os.Stdout.Close()
 		for {
 			time.Sleep(time.Hour)
 		}
