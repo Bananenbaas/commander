@@ -146,6 +146,25 @@
     });
     box.appendChild(sizes.node);
     box.appendChild(fonts.node);
+    var browsing = false;
+    fonts.node.addEventListener("keydown", function (e) {
+      browsing = !e.altKey && ["Enter", " ", "F4"].indexOf(e.key) < 0;
+      if (e.key === "Enter" && fonts.node.value === MORE) {
+        e.preventDefault();
+        if (!e.repeat) {
+          pickFont(MORE);
+        }
+      }
+    });
+    ["keyup", "mousedown"].forEach(function (type) {
+      fonts.node.addEventListener(type, function () {
+        browsing = false;
+      });
+    });
+    fonts.node.addEventListener("blur", function () {
+      browsing = false;
+      draw();
+    });
     var row = F.row(words.font, box);
 
     function pickSize(id) {
@@ -169,6 +188,9 @@
         ctx.turns.next("font");
         busy = false;
         setFont(font);
+        return;
+      }
+      if (browsing) {
         return;
       }
       draw();
