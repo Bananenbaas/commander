@@ -3,6 +3,8 @@
 package browsertest
 
 import (
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -122,8 +124,8 @@ func TestEveryFolderReason(t *testing.T) {
 	}, func(t *testing.T, c struct{ control, call, lead string }) {
 		p := open(t, screen{})
 		p.visitTab("settings", "Settings:files")
-		for code, reason := range folderReasons {
-			lead := c.lead
+		for _, code := range slices.Sorted(maps.Keys(folderReasons)) {
+			lead, reason := c.lead, folderReasons[code]
 			if code == "restart" {
 				lead = "Could not restart Commander."
 			}
