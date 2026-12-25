@@ -18,14 +18,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Plugins: a plugin can mark an action as dangerous, such as ejecting from a
   ship. A button with that action runs only after you hold it for 1.5 seconds,
   so a single tap does nothing. With Hold to confirm you can set another time
-  for that button, from 1 to 5 seconds.
-- Plugins: a plugin can put what it offers in groups, and mark actions as the
-  choices of one setting. Commander's lists follow the order of the groups and
-  keep the choices of one setting together.
+  for that button, up to 5 seconds. A time under 1 second counts as 1 second.
+- Plugins: a plugin can say which of its values and actions belong together,
+  such as the actions that choose the operator mode of a ship. Commander's lists
+  keep those together. The names of the groups don't show in the window yet.
 - For people who write plugins: a plugin can also send the number behind a
   value, bring its own icons, give examples, and ask which of its values are in
-  view. The [plugin guide](docs/PLUGINS.md) describes the new messages. A plugin
-  that lists all its actions keeps working without a change.
+  view. The numbers, icons, and examples don't show in Commander yet. The
+  [plugin guide](docs/PLUGINS.md) describes the new messages. A plugin that
+  lists all its actions keeps working without a change.
 
 ### Changed
 - Plugins: a button now stops at its Plugin action step when the action can't
@@ -54,6 +55,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - KB7, G703, and motherboard: the cards on the Lighting tab now follow the room
   beside the sidebar. Before, with a wide sidebar, a heading could run over the
   text under it, and a card could scroll sideways.
+- KB7 and motherboard: in the list on the Lighting tab, a line that is too long,
+  such as the names of your status lights, now shows in full when you point to
+  it.
 - KB7: in the list of layers in the Advanced view of Lighting, the keyboard
   focus stays on the same arrow when a layer reaches the top or the bottom.
   Before, it went to the other arrow, so pressing Enter once more moved the
