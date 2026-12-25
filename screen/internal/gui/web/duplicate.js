@@ -92,7 +92,12 @@
 
     button.addEventListener("click", function (e) {
       if (e.detail < 2 && button.getAttribute("aria-disabled") !== "true") {
-        api.whenSaved(run);
+        var stays = page.staying();
+        api.whenSaved(function () {
+          if (stays()) {
+            run();
+          }
+        });
       }
     });
 

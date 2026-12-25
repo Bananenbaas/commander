@@ -139,6 +139,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   picture, and the other way around. When Commander can't show the lock screen
   picture, the Screen tab now says so.
 - When Commander can't restore a deleted game profile, the page now says why.
+- When a new game profile can't be saved because another one just took its place on
+  the KB7, you can now select Save again, and it gets a free place.
+- When Commander stops responding while it saves, duplicates, restores, or deletes
+  something, the window now says so and the button works again. Before, the button
+  could keep saying "Saving" or "Duplicating".
 - A folder from v0.2.0-beta.3 or older: when Commander takes over the program a KB7
   profile was linked to, your default profile and the DisplayPad buttons of that
   game now stay as they are. If this stopped halfway before, the KB7 settings of a
