@@ -180,6 +180,7 @@
   };
 
   var menu = {
+    own: "Commander",
     search: "Search",
     clear: "Clear search",
     all: "All groups",
@@ -188,7 +189,13 @@
     example: "Example",
     noValue: "Nothing right now",
     notFound: function (words) { return "Nothing found for " + quoted(words) + "."; },
-    notRunning: function (plugin) { return plugin + " isn't running, so you see examples. Switch it on in Settings, under Plugins."; }
+    notRunning: function (plugin) { return plugin + " isn't running, so you see examples. Switch it on in Settings, under Plugins."; },
+    off: function (plugin) { return plugin + " isn't running. Switch it on in Settings, under Plugins."; },
+    noPlugins: "No plugins found. A plugin is a folder in plugins\\ in the configuration folder.",
+    noValues: "Your plugins have no values to show on a button.",
+    noActions: "Your plugins have no actions.",
+    valuesNotRead: function (plugin) { return "Could not read the values of " + plugin; },
+    iconsNotRead: function (plugin) { return "Could not read the icons of " + plugin; }
   };
 
   var place = {
@@ -201,6 +208,7 @@
   };
 
   var danger = {
+    held: "Runs after you hold",
     rightAway: "Runs right away",
     ask: "Switch holding off for this button?",
     then: function (names) { return "One press then runs " + andList(names) + "."; },

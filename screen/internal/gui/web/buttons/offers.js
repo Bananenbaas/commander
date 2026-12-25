@@ -1,4 +1,160 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 "use strict";
 
-window.CommanderOffers = {};
+(function () {
+  var RUNNING = "Running";
+  var ICONS_AT_ONCE = 20;
+
+  function listOf(value) {
+    return Array.isArray(value) ? value : [];
+  }
+
+  function kept(map, key, make) {
+    if (!map.has(key)) {
+      map.set(key, make());
+    }
+    return map.get(key);
+  }
+
+  function setOf(sets, entry) {
+    return kept(kept(sets, entry.group || "", function () {
+      return new Map();
+    }), entry.set, function () {
+      return { choices: new Map(), line: null };
+    });
+  }
+
+  function iconOf(entry) {
+    return entry.symbol ? "symbol" : entry.picture ? "picture" : "";
+  }
+
+  function lineOf(plugin, entry, name) {
+    return {
+      plugin: plugin.id, source: plugin.name || plugin.id, group: entry.group || "", id: entry.id, name: name,
+      example: listOf(entry.example), icon: iconOf(entry), confirm: !!entry.confirm, choices: []
+    };
+  }
+
+  function choiceOf(entry) {
+    return { id: entry.id, name: entry.name, choice: entry.choice, relative: !!entry.relative, icon: iconOf(entry), confirm: !!entry.confirm };
+  }
+
+  function groupsOf(plugin, entries) {
+    var sets = new Map();
+    var groups = new Map([["", []]]);
+    entries.forEach(function (entry) {
+      if (entry.set && entry.choice) {
+        kept(setOf(sets, entry).choices, entry.choice, function () {
+          return entry;
+        });
+      }
+    });
+    entries.forEach(function (entry) {
+      var lines = kept(groups, entry.group || "", function () {
+        return [];
+      });
+      var set = entry.set && entry.choice ? setOf(sets, entry) : null;
+      if (!set || set.choices.size < 2 || set.choices.get(entry.choice) !== entry) {
+        lines.push(lineOf(plugin, entry, entry.name));
+        return;
+      }
+      if (!set.line) {
+        set.line = lineOf(plugin, entry, entry.set);
+        lines.push(set.line);
+      }
+      set.line.choices.push(choiceOf(entry));
+      set.line.confirm = set.line.confirm || !!entry.confirm;
+    });
+    return Array.from(groups, function (group) {
+      return { name: group[0], lines: group[1] };
+    }).filter(function (group) {
+      return group.lines.length > 0;
+    });
+  }
+
+  function sets(plugins, what) {
+    return listOf(plugins).map(function (plugin) {
+      return {
+        plugin: plugin.id, name: plugin.name || plugin.id, running: !!plugin.on && plugin.status === RUNNING,
+        groups: groupsOf(plugin, listOf(plugin[what]))
+      };
+    }).filter(function (set) {
+      return set.groups.length > 0 || !set.running;
+    });
+  }
+
+  function answers(ctx, changed, tell) {
+    var values = new Map();
+    var waits = new Set();
+    var icons = new Map();
+    var over = false;
+    var words = window.CommanderButtonWords.menu;
+
+    function ask(args, kind, plugin, notRead, done) {
+      function answered(answer, failure) {
+        if (!over) {
+          done(answer || {});
+          tell(kind + " " + plugin.id, failure ? ctx.api.plainError(notRead(plugin.name), failure) : "");
+          changed();
+        }
+      }
+      ctx.api.call("plugins", args).then(function (res) {
+        answered(res, null);
+      }, function (err) {
+        answered(null, err);
+      });
+    }
+
+    return {
+      value: function (line) {
+        var of = values.get(line.plugin);
+        return of && Object.prototype.hasOwnProperty.call(of, line.id) ? of[line.id] : null;
+      },
+      icon: function (line) {
+        return icons.get(line.plugin + ":" + line.id) || "";
+      },
+      askValues: function (sets) {
+        sets.forEach(function (set) {
+          if (!set.running || !set.groups.length || waits.has(set.plugin)) {
+            return;
+          }
+          waits.add(set.plugin);
+          ask({ values: set.plugin }, "values", { id: set.plugin, name: set.name }, words.valuesNotRead, function (res) {
+            waits.delete(set.plugin);
+            values.set(set.plugin, res.values || {});
+          });
+        });
+      },
+      askIcons: function (lines) {
+        var by = new Map();
+        lines.forEach(function (line) {
+          var key = line.plugin + ":" + line.id;
+          if (!line.icon || icons.has(key)) {
+            return;
+          }
+          icons.set(key, "");
+          var kind = line.plugin + ":" + line.icon;
+          by.set(kind, (by.get(kind) || []).concat(line));
+        });
+        by.forEach(function (all) {
+          for (var i = 0; i < all.length; i += ICONS_AT_ONCE) {
+            var some = all.slice(i, i + ICONS_AT_ONCE);
+            var ids = some.map(function (line) {
+              return line.id;
+            });
+            ask({ icons: { plugin: some[0].plugin, kind: some[0].icon, ids: ids } }, "icons", { id: some[0].plugin, name: some[0].source }, words.iconsNotRead, function (res) {
+              Object.keys(res.icons || {}).forEach(function (id) {
+                icons.set(all[0].plugin + ":" + id, res.icons[id]);
+              });
+            });
+          }
+        });
+      },
+      end: function () {
+        over = true;
+      }
+    };
+  }
+
+  window.CommanderOffers = { sets: sets, answers: answers };
+})();
