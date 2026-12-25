@@ -2128,6 +2128,8 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .lfld-head > .lnum { width: 84px; }
 .lfld-head.lfld,
 .lfld-head:has(+ .lfield-ctl:empty) { margin-bottom: 0; }
+.lfld-head.lfld { justify-content: flex-start; gap: var(--s3); }
+.lfld-head.lfld > .label-caps { flex: 0 1 auto; }
 
 .lfield-ctl .lcolors { min-width: 0; }
 .lnum { width: 110px; }
