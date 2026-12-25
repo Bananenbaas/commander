@@ -26,7 +26,7 @@ func NewProfile(dir string) (newSlot byte, r Result, err error) {
 		if g == nil || profileOf(v.cfg, n) != nil {
 			continue
 		}
-		writes := []Write{{Rel: layout.KB7FileOf(g), Data: data}}
+		writes := []Write{{Rel: layout.KB7FileOf(g), Data: data, had: had(nil)}}
 		if _, err := layout.LoadWith(v.abs, v.files(writes)); err != nil {
 			return 0, Result{}, otherFile(err)
 		}
@@ -81,7 +81,7 @@ func (v *view) newProfileGame(name string, data []byte) (byte, Result, error) {
 		return 0, Result{}, err
 	}
 	kb7rel := layout.KB7FileOf(&layout.Game{File: filepath.Join(v.abs, filepath.FromSlash(next.rel))})
-	writes := []Write{{Rel: kb7rel, Data: data}, {Rel: next.rel, Data: gd}}
+	writes := []Write{{Rel: kb7rel, Data: data, had: had(nil)}, {Rel: next.rel, Data: gd, had: had(nil)}}
 	cfg, err := layout.LoadWith(v.abs, v.files(writes))
 	if err != nil {
 		return 0, Result{}, otherFile(err)

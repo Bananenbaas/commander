@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	paths "github.com/Bananenbaas/commander/screen/internal/folder"
@@ -336,7 +337,13 @@ func LoadKept(dir, id string, noLayout bool) (file string, r Result, err error) 
 		return "", res, err
 	}
 	w := newSaveWriter(v.abs)
-	for _, wr := range append(padWrite, writes...) {
+	writes = append(padWrite, writes...)
+	for _, wr := range writes {
+		if err := w.unchanged(wr.Rel, had(nil)); err != nil {
+			return "", res, err
+		}
+	}
+	for _, wr := range writes {
 		if wr.Rel == rel && !changedGame {
 			if err := os.MkdirAll(filepath.Dir(w.abs(rel)), 0o755); err != nil {
 				return "", res, err
@@ -348,7 +355,7 @@ func LoadKept(dir, id string, noLayout bool) (file string, r Result, err error) 
 			appdata.Detailf("configuration folder: moved %s to %s", from+keptRel, rel)
 			continue
 		}
-		if err := w.put(wr.Rel, wr.Data); err != nil {
+		if err := w.replace(wr.Rel, wr.Data, time.Time{}, had(nil)); err != nil {
 			return "", res, err
 		}
 		res.Written = true

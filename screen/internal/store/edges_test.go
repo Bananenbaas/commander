@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -126,6 +127,50 @@ func TestDuplicateKeepsAFileThatCameMeanwhile(t *testing.T) {
 		}
 		if got := textOf(t, dir, rel); got != "# mine\n" {
 			t.Errorf("%s is now\n%s", rel, got)
+		}
+	}
+}
+
+func TestANewFileKeepsOneThatCameMeanwhile(t *testing.T) {
+	kept := func(t *testing.T) string {
+		dir := scFolder(t, nil)
+		if _, err := DeleteGame(dir, starCitizen, fileVersion(t, dir, starCitizen), DeleteOpts{}); err != nil {
+			t.Fatal(err)
+		}
+		return dir
+	}
+	load := func(dir string) error {
+		_, _, err := LoadKept(dir, "sc", false)
+		return err
+	}
+	create := func(dir string) error {
+		_, _, err := NewProfile(dir)
+		return err
+	}
+	without := func(t *testing.T) string {
+		return profileFolder(t, map[string]string{"profiles/three.toml": "name = \"Three\"\n[devices]\nkb7 = 2\n"})
+	}
+	for _, c := range []struct {
+		rel string
+		dir func(t *testing.T) string
+		do  func(dir string) error
+	}{
+		{"profiles/profile-3.toml", func(t *testing.T) string { return profileFolder(t, nil) }, create},
+		{"devices/kb7/profiles/profile-3.toml", func(t *testing.T) string { return profileFolder(t, nil) }, create},
+		{"devices/kb7/profiles/three.toml", without, create},
+		{starCitizen, kept, load},
+		{"devices/kb7/profiles/sc.toml", kept, load},
+		{"devices/displaypad/profiles/sc.toml", kept, load},
+	} {
+		dir := c.dir(t)
+		before := snapshot(t, dir)
+		before[c.rel] = "# mine\n"
+		meanwhile(t, 0, func() { mustPut(t, dir, c.rel, "# mine\n") })
+		if err := c.do(dir); !errors.Is(err, ErrChanged) {
+			t.Errorf("%s: %v, want ErrChanged", c.rel, err)
+		}
+		if got := snapshot(t, dir); !reflect.DeepEqual(got, before) {
+			t.Errorf("%s: the folder has %v, had %v", c.rel, got, before)
 		}
 	}
 }
