@@ -53,7 +53,7 @@ func (p *page) stepRows() []string {
 	p.js(`Array.from(document.querySelectorAll("`+stepRow+`")).map(function (row) {
 		var said = function (s) { return Array.from(row.querySelectorAll(s)).filter(testPage.shows).map(function (n) { return n.textContent; }); };
 		var acts = Array.from(row.querySelectorAll("button[aria-label*=' step ']")).filter(testPage.shows).map(function (n) {
-			return n.getAttribute("aria-label").split(" ").filter(function (w, i, all) { return i === 0 && w !== "Move" || i === 3; }).join("").toLowerCase() + (n.disabled ? " off" : "");
+			return n.getAttribute("aria-label").split(" ").filter(function (w, i, all) { return i === 0 && w !== "Move" || i === 3; }).join("").toLowerCase() + (n.matches(':disabled, [aria-disabled="true"]') ? " off" : "");
 		});
 		var parts = [said(".bsteprow-number").concat(said(".bsteprow-name"), said(".bcap")).join(" "), said(".label-caps").join(", "), acts.join(", ")];
 		return parts.join(" | ") + (row.classList.contains("on") ? " | chosen" : "");
@@ -333,11 +333,26 @@ func TestOrderOfTheSteps(t *testing.T) {
 	same(t, "the step that moved", p.stepRows()[1], "2 Press keys C |  | up, down, remove | chosen")
 	p.press("Enter", 0)
 	same(t, "the order after Up again", p.order(), "CAB")
-	p.focus("at the top", "pop:down:0")
+	p.focus("at the top", "pop:up:0")
+	opacity := func(selector string) string {
+		var is string
+		p.js("getComputedStyle(document.querySelector("+text(t, selector)+")).opacity", &is)
+		return is
+	}
+	same(t, "the opacity of the arrow at the top with the focus", opacity(ofStep("up", 0)), "1")
+	p.press("Enter", 0)
+	same(t, "another Up at the top", p.order(), "CAB")
+	p.press("Tab", 0)
+	p.focus("on the other arrow", "pop:down:0")
+	same(t, "the opacity of the arrow at the top without the focus", opacity(ofStep("up", 0)), "0.4")
 	p.press("Enter", 0)
 	p.press("Enter", 0)
 	same(t, "the order after Down twice", p.order(), "ABC")
-	p.focus("at the end", "pop:up:2")
+	p.focus("at the end", "pop:down:2")
+	p.press("Enter", 0)
+	same(t, "another Down at the end", p.order(), "ABC")
+	p.press("Tab", withShift)
+	p.focus("back on Up", "pop:up:2")
 	p.press("Enter", 0)
 	clicking(popupSave)(p)
 	same(t, "the steps that are saved", p.sentSteps(), `[{"keys":["A"]},{"keys":["C"]},{"keys":["B"]}]`)

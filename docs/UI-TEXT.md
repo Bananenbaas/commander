@@ -473,6 +473,9 @@ This also holds while a button waits for Commander without a dialog, such as
 Duplicate (2026-12-25). The button then works again, and the failure under it has the
 same sentence as its reason: "Could not duplicate. Commander isn't responding."
 
+When Commander responds again, the window reads the page again, so the line goes
+and so does an error about something it couldn't read. Unsaved changes stay.
+
 ### Notices (a card on a device page, a system tray notification)
 
 What is the case, then why if known, then what the user can do, as

@@ -85,37 +85,8 @@
       }
       heard();
       if (m.event === "state" && m.data && typeof m.data === "object") {
-        var before = app.state ? withoutProgress(app.state) : "";
-        var mouseWas = !!(device("g703") && device("g703").connected);
-        var refusedWas = refusedLines("g703").join(" ");
-        app.state = m.data;
-        app.stateError = "";
-        noticeState();
-        owedState();
-        saveEnded();
-        savedState();
-        if (app.started) {
-          if (before === withoutProgress(app.state)) {
-            renderTop();
-            drawNavStatus();
-            syncWork();
-            return;
-          }
-          render();
-          refreshEditors();
-          // The mouse page reads the mouse again when Commander has just
-          // found or lost it, or says something else about its firmware.
-          var mouseIs = !!(device("g703") && device("g703").connected);
-          var refusedNow = refusedLines("g703").join(" ") !== refusedWas;
-          if (mousePg && refusedNow) {
-            mousePg.draw();
-          }
-          if (mousePg && app.page === "g703" && (refusedNow || mouseWas !== mouseIs)) {
-            mousePg.refresh();
-          }
-          refreshDefaults();
-          syncWork();
-        }
+        readingState();
+        takeState(m.data, false);
       }
       // A check found an update, also one in the background: the foot and
       // the Updates row show it without a visit to Updates.
@@ -152,6 +123,61 @@
       answered(p.name);
       p.resolve(m.result);
     }
+  }
+
+  var readingState = window.CommanderCommon.newest();
+
+  function takeState(state, readAll) {
+    var before = app.state ? withoutProgress(app.state) : "";
+    var mouseWas = !!(device("g703") && device("g703").connected);
+    var refusedWas = refusedLines("g703").join(" ");
+    app.state = state;
+    app.stateError = "";
+    noticeState();
+    owedState();
+    saveEnded();
+    savedState();
+    if (!app.started) {
+      return;
+    }
+    if (!readAll && before === withoutProgress(app.state)) {
+      renderTop();
+      drawNavStatus();
+      syncWork();
+      return;
+    }
+    render();
+    refreshEditors();
+    // The mouse page reads the mouse again when Commander has just
+    // found or lost it, or says something else about its firmware.
+    var mouseIs = !!(device("g703") && device("g703").connected);
+    var refusedNow = refusedLines("g703").join(" ") !== refusedWas;
+    if (mousePg && refusedNow) {
+      mousePg.draw();
+    }
+    if (mousePg && app.page === "g703" && (readAll || refusedNow || mouseWas !== mouseIs)) {
+      mousePg.refresh();
+    }
+    if (readAll && game && game.node.isConnected) {
+      game.readLists();
+    }
+    refreshDefaults();
+    syncWork();
+  }
+
+  function readState() {
+    var isNewest = readingState();
+    return call("state").then(function (result) {
+      var state = isNewest() ? result : app.state;
+      if (state && typeof state === "object") {
+        takeState(state, true);
+      }
+    }, function (err) {
+      if (!app.state) {
+        app.stateError = err.message;
+        render();
+      }
+    });
   }
 
   // Theme
@@ -1350,6 +1376,13 @@
     drawWorkSilent();
     renderTop();
     syncWork();
+    readState();
+    if (!app.settings || app.settingsError) {
+      loadSettings("");
+    }
+    if (!app.update || app.updateError) {
+      loadUpdate();
+    }
   }
 
   // focusable says whether the focus can go to n: it is in the page, not
@@ -3618,7 +3651,7 @@
   // pageApi is what a device module's page gets from the window.
   function pageApi() {
     return {
-      call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
+      call: call, readState: readState, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
       tabBar: tabBar, advancedTab: advancedTab, whenSaved: whenSaved, buttons: window.CommanderButtonPage,
       names: NAMES, noAnswer: noAnswerText,
       savedLater: savedLaterText, folderBanner: folderBanner, problemNotice: notices.problem, refusedNotice: refusedNotice, awayNotice: awayNotice,
@@ -5070,16 +5103,7 @@
     }
   });
 
-  var gotState = call("state").then(function (result) {
-    // A "state" event may have come first: it is newer than this answer.
-    if (result && typeof result === "object" && !app.state) {
-      app.state = result;
-      saveEnded();
-      savedState();
-    }
-  }, function (err) {
-    app.stateError = err.message;
-  });
+  var gotState = readState();
   var gotSettings = loadSettings("");
   Promise.all([gotState, gotSettings]).then(function () {
     app.started = true;

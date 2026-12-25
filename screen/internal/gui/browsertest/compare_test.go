@@ -55,6 +55,7 @@ var comparedTests = []func(*testing.T){
 	TestFolderTriedAgain, TestTwoPluginQuestions, TestPluginQuestionAfterSettingsWasLeft, TestPluginQuestionDuringWork,
 	TestKB7QuestionFollowsTheState, TestKB7SwitchedOff,
 
+	TestMotherboardAfterARefusedSave, TestMotherboardAfterARefusedSaveAndTheSameState,
 	TestStateDuringADragOfASlider, TestStateDuringADragOfAButton, TestPageOfADeviceThatGoesAway, TestRenameWhileTyping,
 
 	TestDeleteAfterTheGameProfileChanged, TestQuestionAfterTheProfileChanged, TestDeleteAProfileWithOtherChangesWaiting,

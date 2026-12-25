@@ -20,8 +20,7 @@ func TestSavedLineWiring(t *testing.T) {
 		"return text && savedCount() !== app.savedOff ? text : \"\";",
 		"if (dirtyEditors().length === 0) {\n      text = app.savedAtRest ? restSavedText() : savedText();\n    }",
 		"if (app.savedOff < 0) {\n      app.savedOff = savedCount();\n    }",
-		"saveEnded();\n        savedState();",
-		"saveEnded();\n      savedState();",
+		"saveEnded();\n    savedState();",
 		"app.savedAtRest = false;\n        putSavedAway();\n        render();",
 		"app.savedAtRest = false;\n      putSavedAway();\n    }",
 	} {

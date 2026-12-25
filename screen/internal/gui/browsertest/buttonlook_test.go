@@ -13,7 +13,7 @@ func init() {
 	comparedTests = append(comparedTests,
 		TestIconsOfAButton, TestTextMakesRoomForAnIcon, TestIconOutsideTheRow, TestMoreIcons, TestIconFromAFile, TestIconsOfAPlugin, TestManyIconsOfAPlugin,
 		TestIconsThatFail, TestLineOfAFailureGoes, TestIconWithANumber, TestLastIconWins, TestNameOfTheIconInTheCard, TestBrokenIconInTheCard, TestNamesOfTheTiles, TestNamesWhileItScrolls, TestColorsOfAButton, TestAnyColor, TestColorOnlyInTheFile,
-		TestSizeAndFont, TestFontFromAFile, TestLookOfAPicture, TestLinesOfTheLook, TestLookByKeyboard, TestLookInAContrastTheme, TestLayoutOfTheLook,
+		TestSizeAndFont, TestArrowsOnTheClosedFontList, TestMoreFontsInTheOpenList, TestFontFromAFile, TestLookOfAPicture, TestLinesOfTheLook, TestLookByKeyboard, TestLookInAContrastTheme, TestLayoutOfTheLook,
 	)
 }
 
@@ -601,13 +601,46 @@ func TestSizeAndFont(t *testing.T) {
 	p.savedAs(`"titleSize":"","font":""`)
 }
 
+func TestArrowsOnTheClosedFontList(t *testing.T) {
+	p := open(t, screen{})
+	p.lookOf(0)
+	p.fromNow()
+	p.setFocus(fontList)
+	p.press("End", 0)
+	p.press("ArrowUp", 0)
+	p.press("ArrowDown", 0)
+	p.forward(time.Second)
+	same(t, "the dialogs after the arrows", p.asked("__pickFont"), []string{})
+	p.press("Enter", 0)
+	p.forward(time.Second)
+	same(t, "the dialog after Enter", p.asked("__pickFont"), []string{"__pickFont"})
+	same(t, "the font after Cancel", p.value(fontList), "Share Tech Mono")
+}
+
+func TestMoreFontsInTheOpenList(t *testing.T) {
+	each(t, map[string]string{
+		"opened with Alt and Down": `new KeyboardEvent("keydown", { key: "ArrowDown", altKey: true, bubbles: true })`,
+		"opened with the spacebar": `new KeyboardEvent("keydown", { key: " ", bubbles: true })`,
+		"opened with F4":           `new KeyboardEvent("keydown", { key: "F4", bubbles: true })`,
+		"opened with the mouse":    `new MouseEvent("mousedown", { bubbles: true })`,
+	}, func(t *testing.T, opens string) {
+		p := open(t, screen{})
+		p.lookOf(0)
+		p.fromNow()
+		p.js(`(function (list) {
+			list.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+			list.dispatchEvent(`+opens+`);
+			list.selectedIndex = list.options.length - 1;
+			list.dispatchEvent(new Event("change", { bubbles: true }));
+		}(document.querySelector(`+text(t, fontList)+`)))`, nil)
+		p.forward(time.Second)
+		same(t, "the dialogs", p.asked("__pickFont"), []string{"__pickFont"})
+	})
+}
+
 func TestFontFromAFile(t *testing.T) {
 	picked := object{"change": object{"path": `C:\Fonts\Mine.ttf`}}
-	more := func(p *page) {
-		p.setFocus(fontList)
-		p.press("End", 0)
-		p.forward(time.Second)
-	}
+	more := (*page).moreFonts
 	p := open(t, oneButton(object{"font": "media/fonts/Old one.ttf"}))
 	p.lookOf(0)
 	var now string

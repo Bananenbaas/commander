@@ -69,7 +69,7 @@ func TestOwedSaveDialogWiring(t *testing.T) {
 		`var n = typeof kb.saveFails === "number" ? kb.saveFails : 0;`,
 		"var grew = work.fails >= 0 && n > work.fails;",
 		"if (grew && kb.owed) {",
-		"        saveEnded();",
+		"    saveEnded();\n    savedState();",
 		// The end shows at once, with the focus on Try again.
 		"} else if (work.failed) {\n        // The end of a failed save shows at once.\n        stopTimer(\"showTimer\");\n        showWork();",
 		"if (work.failed) {\n      workTry.focus();\n    } else {\n      workBox.focus();\n    }",
@@ -116,7 +116,7 @@ func TestOwedNoticeWiring(t *testing.T) {
 		"if (app.owedRunning || app.owedWait || working()) {\n      return;\n    }",
 		"app.owedWait = m;",
 		"if (app.owedWait && moved(app.owedWait)) {",
-		"        owedState();",
+		"    owedState();\n    saveEnded();",
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)

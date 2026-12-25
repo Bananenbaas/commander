@@ -8,7 +8,11 @@ import (
 )
 
 func init() {
-	comparedTests = append(comparedTests, TestCallThatGetsNoAnswer, TestCallThatTakesLong, TestAnswerAfterCommanderWasSilent)
+	comparedTests = append(comparedTests,
+		TestCallThatGetsNoAnswer, TestCallThatTakesLong, TestAnswerAfterCommanderWasSilent,
+		TestCommanderAnswersAgainAtStartup, TestCommanderAnswersAgainOnAGameProfile, TestCommanderAnswersAgainWithUnsavedChanges, TestCommanderAnswersAgainForAnotherTab,
+		TestStateAfterCommanderWasSilent, TestOlderStateAfterCommanderWasSilent,
+	)
 }
 
 const noSign = "Commander isn't responding."
@@ -66,6 +70,103 @@ func TestCallThatTakesLong(t *testing.T) {
 	p.forward(5 * time.Minute)
 	same(t, "the page", p.seen().Page, theCopy)
 	same(t, "asked when nothing waits", p.asked("alive"), []string{})
+}
+
+func TestCommanderAnswersAgainAtStartup(t *testing.T) {
+	p := open(t, screen{plans: map[string]object{
+		"state":    {"wait": true},
+		"settings": {"wait": true},
+		"alive":    {"wait": true},
+	}})
+	p.forward(26 * time.Second)
+	same(t, "while Commander is silent", p.seen().Dot, "dot bad")
+	p.fromNow()
+	p.release("alive", 1)
+	p.forward(time.Second)
+	same(t, "the state read again", p.asked("state"), []string{"state"})
+	same(t, "the settings read again", p.asked("settings"), []string{"settings"})
+	same(t, "the open page", p.seen().Page, "kb7")
+	same(t, "the errors", p.seen().Errors, []string{})
+	p.release("state", 1)
+	p.release("settings", 1)
+}
+
+func TestCommanderAnswersAgainOnAGameProfile(t *testing.T) {
+	p := open(t, screen{})
+	p.next("gameProfile", object{"wait": true})
+	p.next("alive", object{"wait": true})
+	p.visitTab(aGame, "")
+	p.forward(26 * time.Second)
+	if len(p.seen().Errors) < 2 {
+		t.Fatal("the game profile did not time out")
+	}
+	p.release("gameProfile", 1)
+	p.forward(time.Second)
+	same(t, "the page", p.seen().Page, aGame)
+	same(t, "the errors after the late answer", p.seen().Errors, []string{})
+}
+
+func TestCommanderAnswersAgainWithUnsavedChanges(t *testing.T) {
+	p := open(t, screen{})
+	p.visitTab(aGame, "")
+	p.write("#gp-short", "ST")
+	p.next("gameProfile", object{"wait": true})
+	p.next("alive", object{"wait": true})
+	p.js(`window.dispatchEvent(new Event("focus"))`, nil)
+	p.forward(26 * time.Second)
+	same(t, "while Commander is silent", p.seen().Dot, "dot bad")
+	p.release("alive", 1)
+	p.forward(time.Second)
+	same(t, "the page", p.seen().Page, aGame)
+	same(t, "the errors", p.seen().Errors, []string{})
+	same(t, "the short name", p.value("#gp-short"), "ST")
+	p.release("gameProfile", 1)
+}
+
+func (p *page) silent(call string, begin func(*page)) {
+	p.t.Helper()
+	p.next(call, object{"wait": true})
+	p.next("alive", object{"wait": true})
+	begin(p)
+	p.forward(26 * time.Second)
+	same(p.t, "while Commander is silent", p.seen().Dot, "dot bad")
+}
+
+func TestCommanderAnswersAgainForAnotherTab(t *testing.T) {
+	p := open(t, screen{})
+	p.silent("deviceLight", (*page).wake)
+	p.release("alive", 1)
+	p.forward(time.Second)
+	same(t, "the tab", p.seen().Tab, "buttons")
+	clicking(keyed("tab:lighting"))(p)
+	same(t, "the errors on Lighting", p.seen().Errors, []string{})
+}
+
+func TestStateAfterCommanderWasSilent(t *testing.T) {
+	p := open(t, screen{})
+	p.silent("mouse", func(p *page) { p.visitTab("g703", "") })
+	p.fromNow()
+	p.become("running")
+	p.forward(time.Second)
+	same(t, "what is read again", p.asked("state", "mouse", "settings", "update"), []string{"state", `mouse {"device":"g703"}`})
+	same(t, "the errors", p.seen().Errors, []string{})
+	p.fromNow()
+	p.forward(time.Minute)
+	same(t, "what is read after that", p.asked("state", "mouse", "settings", "update"), []string{})
+}
+
+func TestOlderStateAfterCommanderWasSilent(t *testing.T) {
+	p := open(t, screen{})
+	p.silent("gameProfile", func(p *page) { p.visitTab(aGame, "") })
+	p.next("state", object{"wait": true, "early": true})
+	p.release("alive", 1)
+	p.become("nothing connected")
+	now := p.seen()
+	p.release("state", 1)
+	p.forward(time.Second)
+	same(t, "the page", p.seen().Page, aGame)
+	same(t, "the errors", p.seen().Errors, []string{})
+	same(t, "the status", p.seen().Dot+", "+p.seen().Status, now.Dot+", "+now.Status)
 }
 
 func TestAnswerAfterCommanderWasSilent(t *testing.T) {

@@ -1351,10 +1351,14 @@
       kept.forget();
       draw();
       load();
+      loadLists();
+    }
+
+    function loadLists() {
       if (!ed.desktop) {
         loadRunning();
       }
-      if (id === "") {
+      if (ed.id === "") {
         kept.read();
       }
     }
@@ -1632,7 +1636,7 @@
       shows: function () {
         return ed.id;
       },
-      refresh: refresh,
+      refresh: refresh, readLists: loadLists,
       name: function () {
         return ed.id === "" ? "New game profile" : savedName();
       },

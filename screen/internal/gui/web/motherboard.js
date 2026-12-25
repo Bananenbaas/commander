@@ -376,6 +376,7 @@
       }
       if (res.held || res.refused === "held") {
         pg.heldBy = state().motherboard;
+        api.readState();
       } else if (ok) {
         pg.waits = !res.sent;
         pg.note = res.sent ? "Saved to " + names.inSentence(DEVICE) + "." : api.savedLater(DEVICE);

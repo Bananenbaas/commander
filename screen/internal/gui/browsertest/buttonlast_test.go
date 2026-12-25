@@ -20,6 +20,7 @@ func (p *page) moreFonts() {
 	p.t.Helper()
 	p.setFocus(fontList)
 	p.press("End", 0)
+	p.press("Enter", 0)
 	p.forward(time.Second)
 }
 

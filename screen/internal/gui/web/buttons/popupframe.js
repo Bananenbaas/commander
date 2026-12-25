@@ -116,8 +116,12 @@
     var all = Array.prototype.filter.call(dialog.querySelectorAll("button, input, select, textarea, [tabindex='0']"), function (n) {
       return n.tabIndex >= 0 && !n.disabled && n.getClientRects().length > 0 && !n.closest("[inert]");
     });
-    var at = all.indexOf(document.activeElement);
-    if (at < 0 || at === (e.shiftKey ? 0 : all.length - 1)) {
+    var on = document.activeElement;
+    var side = e.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
+    var hasNext = on !== dialog && dialog.contains(on) && all.some(function (n) {
+      return !!(on.compareDocumentPosition(n) & side);
+    });
+    if (!hasNext) {
       e.preventDefault();
       all[e.shiftKey ? all.length - 1 : 0].focus();
     }

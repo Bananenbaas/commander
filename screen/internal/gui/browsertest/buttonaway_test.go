@@ -707,7 +707,6 @@ func TestWorkDialogAfterASaveOfThePopup(t *testing.T) {
 }
 
 func TestPickedInThePopupForAMovedButton(t *testing.T) {
-	font := func(p *page) { p.setFocus(fontList); p.press("End", 0); p.forward(time.Second) }
 	each(t, map[string]struct {
 		pick, call, path string
 		do               func(*page)
@@ -716,7 +715,7 @@ func TestPickedInThePopupForAMovedButton(t *testing.T) {
 	}{
 		"symbol":                {"__pickPicture", "importPicture", "media/pictures/example.png", clicking(lookStep, moreIcons, iconFile), nil, 1},
 		"picture":               {"__pickPicture", "importPicture", "media/pictures/example.png", clicking(kindPicture), nil, 1},
-		"font":                  {"__pickFont", "importFont", "media/fonts/example.ttf", func(p *page) { clicking(lookStep)(p); font(p) }, nil, 1},
+		"font":                  {"__pickFont", "importFont", "media/fonts/example.ttf", func(p *page) { clicking(lookStep)(p); p.moreFonts() }, nil, 1},
 		"symbol, then Cancel":   {"__pickPicture", "importPicture", "media/pictures/example.png", clicking(lookStep, moreIcons, iconFile), clicking(popupCancel, saveButton), 0},
 		"symbol, then no page":  {"__pickPicture", "importPicture", "media/pictures/example.png", clicking(lookStep, moreIcons, iconFile), func(p *page) { p.become("without KB7"); p.forward(time.Second); clicking(saveButton)(p) }, 0},
 		"picture, then closing": {"__pickPicture", "importPicture", "media/pictures/example.png", clicking(kindPicture), func(p *page) { p.closeWindow(); clicking(saveButton)(p) }, 1},
