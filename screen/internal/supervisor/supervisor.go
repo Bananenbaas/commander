@@ -147,7 +147,7 @@ type Options struct {
 	Positions func(dir string) (int, error)
 	Poll      time.Duration
 	Version   string
-	Plugin    func(plugin, action string) error
+	Plugins   action.Plugins
 	Signals   func() map[string]bool
 	Switch    *gameswitch.Switch
 	Off       bool
@@ -390,7 +390,7 @@ func New(dir string, o Options) (*Supervisor, error) {
 			locks := release
 			release = func() error { return errors.Join(cl.Close(), locks()) }
 		}
-		exec := &action.Executor{In: inj, L: action.NewLauncher(), Sleep: time.Sleep, Plugin: o.Plugin}
+		exec := &action.Executor{In: inj, L: action.NewLauncher(), Sleep: time.Sleep, Plugins: o.Plugins}
 		if o.Switch != nil {
 			exec.Game = o.Switch.SwitchTo
 		}

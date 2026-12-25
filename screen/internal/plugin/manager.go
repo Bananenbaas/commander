@@ -13,7 +13,6 @@ import (
 	"maps"
 	"os/exec"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"sort"
 	"strings"
@@ -74,8 +73,10 @@ type Options struct {
 	Dir                        string
 	Version                    string
 	Consent                    ConsentStore
+	Confirms                   ConfirmStore
 	Logf                       func(format string, args ...any)
 	OnChange                   func()
+	OnValues                   func()
 	RestartWait, Window, Grace time.Duration
 	Restarts                   int
 	Now                        func() time.Time
@@ -102,6 +103,10 @@ type Manager struct {
 	allowed      map[string]string
 	filesChanged map[string]bool
 	closed       bool
+	valuesAt     time.Time
+	valuesWait   *time.Timer
+	inView       map[string]shownOn
+	dangerous    map[string][]string
 }
 
 type plug struct {
@@ -109,6 +114,10 @@ type plug struct {
 	status     string
 	lastLog    string
 	offers     *helloIn
+	icons      *iconSet
+	greeted    bool
+	owed       bool
+	view       viewSent
 	values     map[string]Value
 	signals    map[string]bool
 	run        *runner
@@ -175,7 +184,7 @@ func New(o Options) *Manager {
 	if o.Restarts <= 0 {
 		o.Restarts = Restarts
 	}
-	return &Manager{o: o, plugins: map[string]*plug{}, entries: map[string]Entry{}, allowed: map[string]string{}, filesChanged: map[string]bool{}}
+	return &Manager{o: o, plugins: map[string]*plug{}, entries: map[string]Entry{}, allowed: map[string]string{}, filesChanged: map[string]bool{}, inView: map[string]shownOn{}, dangerous: map[string][]string{}}
 }
 
 func (m *Manager) logf(format string, args ...any) { m.o.Logf(format, args...) }
@@ -217,6 +226,7 @@ func (m *Manager) Start() {
 	m.entries = entries
 	m.allowed = allowed
 	m.mu.Unlock()
+	m.loadConfirms()
 	m.Refresh()
 }
 
@@ -691,7 +701,9 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final, cause string) {
 	m.mu.Lock()
 	p.out = out
 	p.logged = map[string]bool{}
-	p.loggedFull, p.hellos = false, 0
+	p.loggedFull, p.hellos, p.icons = false, 0, nil
+	p.greeted = false
+	p.forgetView()
 	m.mu.Unlock()
 	m.setStatus(p, r, StatusRunning)
 
@@ -800,7 +812,8 @@ func badCause(bad string) string {
 func (m *Manager) end(p *plug, out chan []byte) {
 	m.mu.Lock()
 	if p.out == out {
-		p.out = nil
+		p.out, p.greeted = nil, false
+		p.forgetView()
 	}
 	n := p.logLim.dropped
 	p.logLim.dropped = 0
@@ -958,155 +971,6 @@ func (m *Manager) handle(p *plug, ln []byte) (hello bool, bad string) {
 	return false, ""
 }
 
-func (m *Manager) hello(p *plug, body json.RawMessage) (bool, string) {
-	var h helloIn
-	if err := json.Unmarshal(body, &h); err != nil {
-		m.logOnce(p, "hello", "a hello that cannot be read; ignored")
-		return false, ""
-	}
-	if h.Protocol == nil || *h.Protocol != Protocol {
-		got := "none"
-		if h.Protocol != nil {
-			got = fmt.Sprint(*h.Protocol)
-		}
-		return false, fmt.Sprintf("%s%s, Commander speaks %d", badProtocol, got, Protocol)
-	}
-	h.Values = m.named(p, "value", h.Values)
-	h.Actions = m.named(p, "action", h.Actions)
-	h.Signals = m.named(p, "signal", h.Signals)
-	m.mu.Lock()
-	changed := !reflect.DeepEqual(p.offers, &h)
-	p.offers = &h
-	for id := range p.values {
-		if !listed(h.Values, id) {
-			delete(p.values, id)
-			changed = true
-		}
-	}
-	for id := range p.signals {
-		if !listed(h.Signals, id) {
-			delete(p.signals, id)
-			changed = true
-		}
-	}
-	p.hellos++
-	say := p.hellos <= helloLines
-	m.mu.Unlock()
-	if say {
-		m.logf("plugin %s: offers %d values, %d actions, %d signals", p.man.ID, len(h.Values), len(h.Actions), len(h.Signals))
-	} else {
-		m.logOnce(p, "hellos", "sends hello again and again; the rest are not logged")
-	}
-	if changed {
-		m.changed()
-	}
-	return true, ""
-}
-
-func listed(list []Named, id string) bool {
-	for _, n := range list {
-		if n.ID == id {
-			return true
-		}
-	}
-	return false
-}
-
-func (m *Manager) named(p *plug, what string, list []Named) []Named {
-	out := []Named{}
-	seen := map[string]bool{}
-	for _, n := range list {
-		if !action.ValidID(n.ID) || seen[n.ID] {
-			m.logOnce(p, what+" id "+short(n.ID), fmt.Sprintf("%s id %q is not letters, digits, - and _, or comes twice; left out", what, short(n.ID)))
-			continue
-		}
-		seen[n.ID] = true
-		name := cleanText(n.Name, maxName)
-		if name == "" {
-			name = n.ID
-		}
-		out = append(out, Named{ID: n.ID, Name: name})
-	}
-	return out
-}
-
-func offered(p *plug, id string, list func(*helloIn) []Named) bool {
-	if p.offers == nil {
-		return false
-	}
-	for _, n := range list(p.offers) {
-		if n.ID == id {
-			return true
-		}
-	}
-	return false
-}
-
-func valuesOf(h *helloIn) []Named  { return h.Values }
-func actionsOf(h *helloIn) []Named { return h.Actions }
-func signalsOf(h *helloIn) []Named { return h.Signals }
-
-func (m *Manager) value(p *plug, body json.RawMessage) {
-	var v valueIn
-	if err := json.Unmarshal(body, &v); err != nil {
-		m.logOnce(p, "value", "a value that cannot be read; ignored")
-		return
-	}
-	m.mu.Lock()
-	known := offered(p, v.ID, valuesOf)
-	dir := p.man.Dir
-	m.mu.Unlock()
-	id := short(v.ID)
-	if !known {
-		m.logOnce(p, "value id "+id, fmt.Sprintf("value %q is not in its hello; ignored", id))
-		return
-	}
-	var nv Value
-	if v.Color != nil {
-		c, err := parseColor(*v.Color)
-		if err != nil {
-			m.logOnce(p, "color "+short(*v.Color), fmt.Sprintf("value %q: %s; the button's color is used", id, err))
-		} else {
-			nv.Color = &c
-		}
-	}
-	switch {
-	case v.Picture != nil:
-		path, err := inside(dir, *v.Picture)
-		if err != nil {
-			m.logOnce(p, "picture "+short(*v.Picture), fmt.Sprintf("value %q: picture refused: %s", id, err))
-			return
-		}
-		nv.Picture = path
-	case v.Text != nil:
-		nv.Text = cleanText(*v.Text, maxText)
-	default:
-		m.logOnce(p, "value empty "+id, fmt.Sprintf("value %q has neither text nor picture; ignored", id))
-		return
-	}
-	m.mu.Lock()
-	old, had := p.values[v.ID]
-	same := had && sameValue(old, nv)
-	if !same && p.out != nil {
-		if offered(p, v.ID, valuesOf) {
-			p.values[v.ID] = nv
-		} else {
-			same = true
-		}
-	}
-	m.mu.Unlock()
-	if !same {
-		m.changed()
-	}
-}
-
-func sameValue(a, b Value) bool {
-	if a.Text != b.Text || a.Picture != b.Picture || (a.Color == nil) != (b.Color == nil) {
-		return false
-	}
-	return a.Color == nil || *a.Color == *b.Color
-}
-
 func (m *Manager) signal(p *plug, body json.RawMessage) {
 	var s signalIn
 	if err := json.Unmarshal(body, &s); err != nil {
@@ -1125,7 +989,7 @@ func (m *Manager) signal(p *plug, body json.RawMessage) {
 		return
 	}
 	if changed {
-		m.changed()
+		m.valuesChanged()
 	}
 }
 
@@ -1154,6 +1018,19 @@ func (m *Manager) log(p *plug, body json.RawMessage) {
 	m.changed()
 }
 
+func (p *plug) sendLocked(b []byte) (sent bool) {
+	select {
+	case p.out <- b:
+		return true
+	default:
+		return false
+	}
+}
+
+func (m *Manager) logFull(p *plug) {
+	m.logOnce(p, "full", "does not read what Commander sends; messages are dropped")
+}
+
 func (m *Manager) send(id string, b []byte) error {
 	m.mu.Lock()
 	p := m.plugins[id]
@@ -1161,38 +1038,17 @@ func (m *Manager) send(id string, b []byte) error {
 		m.mu.Unlock()
 		return ErrNotOn
 	}
-	select {
-	case p.out <- b:
-		m.mu.Unlock()
-		return nil
-	default:
-	}
+	full := !p.sendLocked(b)
 	m.mu.Unlock()
-	m.logOnce(p, "full", "does not read what Commander sends; messages are dropped")
+	if full {
+		m.logFull(p)
+	}
 	return nil
 }
 
 func (m *Manager) Press(plugin, value, button string, down bool) {
 	m.send(plugin, pressOut(down, value, button))
 }
-
-func (m *Manager) Action(plugin, id string) error {
-	m.mu.Lock()
-	p := m.plugins[plugin]
-	known := p != nil && offered(p, id, actionsOf)
-	m.mu.Unlock()
-	if p == nil {
-		return fmt.Errorf("plugin %s: %w", plugin, ErrUnknown)
-	}
-	if !known {
-		m.logOnce(p, "action id "+id, fmt.Sprintf("action %q is not in its hello; it is sent all the same", id))
-	}
-	if err := m.send(plugin, actionOut(id)); err != nil {
-		return fmt.Errorf("plugin %s: %w", plugin, err)
-	}
-	return nil
-}
-
 func (m *Manager) Signals() map[string]bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()

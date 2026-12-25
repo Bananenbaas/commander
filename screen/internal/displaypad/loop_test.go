@@ -44,6 +44,7 @@ type harness struct {
 	look    func(layout.Button) layout.Button
 	values  chan struct{}
 	pressed func(layout.PluginValue, string, bool)
+	inView  func([]layout.PluginValue)
 
 	sw    *gameswitch.Switch
 	steps Runner
@@ -111,6 +112,7 @@ func start(t *testing.T, setup *Setup, prepare func(h *harness)) *harness {
 		Look:    h.look,
 		Values:  h.values,
 		Pressed: h.pressed,
+		InView:  h.inView,
 		Switch:  h.sw,
 		Judge:   h.judge,
 	}

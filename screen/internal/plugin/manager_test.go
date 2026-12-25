@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
@@ -82,6 +83,8 @@ func info(m *Manager, id string) Info {
 	return Info{}
 }
 
+func order(m *Manager, id string) { m.send("fake", actionOut(id)) }
+
 func button(text string) layout.Button {
 	return layout.Button{Page: 1, Color: color.NRGBA{B: 0xFF, A: 0xFF}, Shows: &layout.PluginValue{Plugin: "fake", Value: "shields", Text: text}}
 }
@@ -124,15 +127,15 @@ func TestPressAndAction(t *testing.T) {
 	waitFor(t, "the press", lg, func() bool { return lg.count("got pressed shields kb7/Desktop/1.0") == 1 })
 	m.Press("fake", "shields", "displaypad/Desktop/4", false)
 	waitFor(t, "the release", lg, func() bool { return lg.count("got released shields displaypad/Desktop/4") == 1 })
-	if err := m.Action("fake", "gear"); err != nil {
+	if err := m.Action(action.Plugin{Plugin: "fake", Action: "gear"}, false); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the action", lg, func() bool { return info(m, "fake").Log == "got action gear" })
-	if err := m.Action("fake", "set"); err != nil {
+	if err := m.Action(action.Plugin{Plugin: "fake", Action: "set"}, false); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the new value", lg, func() bool { return m.Fill(button("{value}")).Title == "50" })
-	if err := m.Action("other", "gear"); !errors.Is(err, ErrUnknown) {
+	if err := m.Action(action.Plugin{Plugin: "other", Action: "gear"}, false); !errors.Is(err, ErrUnknown) {
 		t.Errorf("unknown plugin: %v", err)
 	}
 }
@@ -141,7 +144,7 @@ func TestSignalsFollowThePlugin(t *testing.T) {
 	dir := fakeDir(t, "normal", true)
 	m, lg := start(t, dir, Options{})
 	waitFor(t, "the signal", lg, func() bool { return m.Signals()["fake.shields_low"] })
-	m.Action("fake", "off")
+	order(m, "off")
 	waitFor(t, "the signal off", lg, func() bool { return !m.Signals()["fake.shields_low"] })
 
 	dir2 := fakeDir(t, "normal", true)
@@ -295,7 +298,7 @@ func TestBadOutput(t *testing.T) {
 		t.Run(what, func(t *testing.T) {
 			m, lg := start(t, fakeDir(t, "normal", true), Options{RestartWait: 300 * time.Millisecond})
 			waitFor(t, "the start", lg, func() bool { return info(m, "fake").Log == "ready" })
-			m.Action("fake", what)
+			order(m, what)
 			waitFor(t, "the stop", lg, func() bool { return lg.count("stopping it") == 1 })
 			waitFor(t, "the restart", lg, func() bool { return lg.count("plugin fake: started") == 2 })
 			waitFor(t, "the value again", lg, func() bool { return m.Fill(button("{value}")).Title == "74" })
@@ -306,7 +309,7 @@ func TestBadOutput(t *testing.T) {
 func TestUnknownLoggedOnce(t *testing.T) {
 	m, lg := start(t, fakeDir(t, "normal", true), Options{})
 	waitFor(t, "the start", lg, func() bool { return info(m, "fake").Log == "ready" })
-	m.Action("fake", "unknown")
+	order(m, "unknown")
 	waitFor(t, "the action", lg, func() bool { return info(m, "fake").Log == "got action unknown" })
 	if n := lg.count(`unknown message "wave"`); n != 1 {
 		t.Errorf("logged %d times", n)
@@ -320,7 +323,7 @@ func TestPictureOutsideRefused(t *testing.T) {
 	dir := fakeDir(t, "normal", true)
 	m, lg := start(t, dir, Options{})
 	waitFor(t, "the start", lg, func() bool { return info(m, "fake").Log == "ready" })
-	m.Action("fake", "outside")
+	order(m, "outside")
 	waitFor(t, "the refusal", lg, func() bool { return lg.count("picture refused") == 1 })
 	pic := button("{value}")
 	pic.Shows.Value = "pic"
@@ -499,7 +502,7 @@ func limitPlug(t *testing.T, clock *time.Time) (*Manager, *plug, *logs) {
 		man:    Manifest{ID: "lim", Name: "Lim"},
 		values: map[string]Value{}, signals: map[string]bool{}, logged: map[string]bool{},
 		out:    make(chan []byte, 1),
-		offers: &helloIn{Values: []Named{{ID: "v"}}},
+		offers: &helloIn{Values: []Named{{ID: "v"}}, Actions: []Named{{ID: "gear"}}}, greeted: true,
 	}
 	return m, p, lg
 }
@@ -722,16 +725,11 @@ func TestErrorOutputTooLong(t *testing.T) {
 func TestValueBurstKeepsLast(t *testing.T) {
 	clock := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	m, p, _ := limitPlug(t, &clock)
-	changes := 0
-	m.o.OnChange = func() { changes++ }
 	for i := 0; i < 10000; i++ {
 		m.handle(p, []byte(fmt.Sprintf(`{"value":{"id":"v","text":"%d"}}`, i)))
 	}
 	if got := p.values["v"].Text; got != "9999" {
 		t.Errorf("last value %q", got)
-	}
-	if changes != 10000 {
-		t.Errorf("%d changes", changes)
 	}
 }
 
@@ -840,7 +838,7 @@ func TestMessagesAPluginDoesNotReadAreDropped(t *testing.T) {
 		for range 5 {
 			m.Press("lim", "v", "displaypad/Desktop/0", true)
 		}
-		if err := m.Action("lim", "gear"); err != nil {
+		if err := m.Action(of("gear"), false); err != nil {
 			t.Errorf("action with a full queue: %v", err)
 		}
 	}()
@@ -853,7 +851,7 @@ func TestMessagesAPluginDoesNotReadAreDropped(t *testing.T) {
 		t.Errorf("%d lines about it, want 1:\n%s", n, lg)
 	}
 	p.out = nil
-	if err := m.Action("lim", "gear"); !errors.Is(err, ErrNotOn) {
+	if err := m.Action(of("gear"), false); !errors.Is(err, ErrNotOn) {
 		t.Errorf("action of a plugin that does not run: %v", err)
 	}
 }

@@ -77,6 +77,8 @@ type buttonJSON struct {
 	Plugin      string     `json:"plugin"`
 	PluginValue string     `json:"pluginValue"`
 	PluginText  string     `json:"pluginText"`
+
+	ConfirmOff *confirmOffJSON `json:"confirmOff,omitempty"`
 }
 
 func toStep(s stepJSON) (string, error) {
@@ -141,6 +143,7 @@ func toFile(b buttonJSON) (layout.FileButton, error) {
 	if b.ConfirmMs > 0 {
 		fb.Confirm = fmt.Sprintf("hold %dms", b.ConfirmMs)
 	}
+	fb.ConfirmOff = confirmOffOf(b, fb.Action)
 	return fb, nil
 }
 
@@ -192,6 +195,7 @@ func fromFile(fb layout.FileButton) (buttonJSON, error) {
 		}
 		b.ConfirmMs = d.Milliseconds()
 	}
+	b.ConfirmOff = confirmOffFrom(fb)
 	return b, nil
 }
 
@@ -411,11 +415,20 @@ func (s *Service) renderButton(args json.RawMessage) (any, error) {
 
 func (s *Service) importPicture(args json.RawMessage) (any, error) {
 	var a struct {
-		Path string `json:"path"`
-		Kind string `json:"kind"`
+		Path   string `json:"path"`
+		Kind   string `json:"kind"`
+		Plugin string `json:"plugin"`
+		ID     string `json:"id"`
 	}
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("importPicture: bad arguments: %w", err)
+	}
+	if a.Plugin != "" {
+		rel, err := s.importIcon(a.Plugin, a.ID, a.Kind)
+		if err != nil {
+			return nil, fmt.Errorf("importPicture: %w", err)
+		}
+		return map[string]string{"path": rel}, nil
 	}
 	rel, err := store.ImportPicture(s.d.Dir, a.Path, a.Kind)
 	if err != nil {

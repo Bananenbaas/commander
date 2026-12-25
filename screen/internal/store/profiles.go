@@ -29,7 +29,9 @@ func DuplicateProfile(dir string, slot byte) (newSlot byte, r Result, err error)
 	if from != nil {
 		base = from.Name
 	}
-	data, err := layout.ProfileOf(saved.file).Encode()
+	copied := layout.ProfileOf(saved.file)
+	copied.Buttons = layout.HoldingAgain(copied.Buttons)
+	data, err := copied.Encode()
 	if err != nil {
 		return 0, Result{}, err
 	}
@@ -90,6 +92,7 @@ func (v *view) defaultKB7(none []byte) ([]byte, error) {
 	if err != nil {
 		return nil, otherFile(fmt.Errorf("%s: %w", rel, err))
 	}
+	f.Buttons = layout.HoldingAgain(f.Buttons)
 	return f.Encode()
 }
 

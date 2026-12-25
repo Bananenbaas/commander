@@ -50,14 +50,14 @@ func TestTapGameStep(t *testing.T) {
 		got = append(got, name)
 		return nil
 	}}
-	if err := e.Tap([]Step{SwitchGame{"Star Citizen"}, SwitchGame{"Desktop"}}); err != nil {
+	if err := e.Tap([]Step{SwitchGame{"Star Citizen"}, SwitchGame{"Desktop"}}, Press{}); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(got, []string{"Star Citizen", "Desktop"}) {
 		t.Fatalf("got %v", got)
 	}
 	none := &Executor{In: r, L: r, Sleep: func(time.Duration) {}}
-	if err := none.Tap([]Step{SwitchGame{"Desktop"}}); !errors.Is(err, errNoGames) {
+	if err := none.Tap([]Step{SwitchGame{"Desktop"}}, Press{}); !errors.Is(err, errNoGames) {
 		t.Fatalf("without game profiles: %v", err)
 	}
 }

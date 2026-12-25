@@ -23,11 +23,11 @@ const (
 )
 
 type Executor struct {
-	In     Injector
-	L      Launcher
-	Sleep  func(time.Duration)
-	Plugin func(plugin, action string) error
-	Game   func(name string) error
+	In      Injector
+	L       Launcher
+	Sleep   func(time.Duration)
+	Plugins Plugins
+	Game    func(name string) error
 
 	mu   sync.Mutex
 	held []Key
@@ -41,9 +41,12 @@ func (e *Executor) sleep(d time.Duration) {
 	time.Sleep(d)
 }
 
-func (e *Executor) Tap(steps []Step) error {
+func (e *Executor) Tap(steps []Step, p Press) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	if err := e.mayRun(steps, p); err != nil {
+		return err
+	}
 	for i, s := range steps {
 		if i > 0 {
 			e.sleep(stepSpacing)
@@ -59,10 +62,10 @@ func (e *Executor) Tap(steps []Step) error {
 		case Open:
 			err = e.L.Open(s.Target)
 		case Plugin:
-			if e.Plugin == nil {
+			if e.Plugins == nil {
 				err = errNoPlugins
 			} else {
-				err = e.Plugin(s.Plugin, s.Action)
+				err = e.Plugins.Action(s, p.confirms(s))
 			}
 		case SwitchGame:
 			if e.Game == nil {

@@ -43,7 +43,11 @@ func DecodePNG(data []byte) (image.Image, error) {
 	if len(data) > MaxFileSize {
 		return nil, ErrFileTooLarge
 	}
-	return decode(data, png.DecodeConfig, png.Decode)
+	return DecodePNGWithin(data, MaxSide)
+}
+
+func DecodePNGWithin(data []byte, side int) (image.Image, error) {
+	return decode(data, side, png.DecodeConfig, png.Decode)
 }
 
 func IsOpenError(err error) bool {
@@ -71,15 +75,15 @@ func load(path string, cfg func(io.Reader) (image.Config, error), dec func(io.Re
 	if len(data) > MaxFileSize {
 		return nil, ErrFileTooLarge
 	}
-	return decode(data, cfg, dec)
+	return decode(data, MaxSide, cfg, dec)
 }
 
-func decode(data []byte, cfg func(io.Reader) (image.Config, error), dec func(io.Reader) (image.Image, error)) (image.Image, error) {
+func decode(data []byte, side int, cfg func(io.Reader) (image.Config, error), dec func(io.Reader) (image.Image, error)) (image.Image, error) {
 	c, err := cfg(bytes.NewReader(data))
 	if err != nil {
 		return nil, err
 	}
-	if c.Width > MaxSide || c.Height > MaxSide {
+	if c.Width > side || c.Height > side {
 		return nil, ErrTooLarge
 	}
 	return dec(bytes.NewReader(data))

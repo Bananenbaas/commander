@@ -85,6 +85,7 @@ type settings struct {
 	Devices                *devicesTable                `toml:"devices,omitempty"`
 	PluginConsent          map[string]pluginConsent     `toml:"plugin_consent,omitempty"`
 	PluginConsentTakenOver bool                         `toml:"plugin_consent_taken_over,omitempty"`
+	PluginConfirm          map[string][]string          `toml:"plugin_confirm,omitempty"`
 	FolderLeftovers        map[string]map[string]string `toml:"folder_leftovers,omitempty"`
 }
 

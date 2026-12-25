@@ -10,6 +10,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
+	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/autostart"
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
@@ -50,12 +51,20 @@ func (c *commanderRun) mayStart() (code int, ended bool) {
 	return 0, false
 }
 
+type pluginsOf struct{ c *commanderRun }
+
+func (p pluginsOf) Danger(a action.Plugin) (bool, error) { return p.c.plugins.Danger(a) }
+
+func (p pluginsOf) Action(a action.Plugin, confirmed bool) error {
+	return p.c.plugins.Action(a, confirmed)
+}
+
 func (c *commanderRun) startSupervisor() (code int, ended bool) {
 	var err error
 	opts := supervisor.Options{
 		Logf:     c.logf,
 		Version:  version,
-		Plugin:   func(p, a string) error { return c.plugins.Action(p, a) },
+		Plugins:  pluginsOf{c},
 		Signals:  func() map[string]bool { return c.plugins.Signals() },
 		Switch:   c.sw,
 		Off:      !kb7On(c.reg),
@@ -89,11 +98,13 @@ func (c *commanderRun) startSupervisor() (code int, ended bool) {
 func (c *commanderRun) makePlugins() {
 	c.plugins = plugin.New(plugin.Options{
 		Dir: c.dir, Version: version, Logf: c.logf,
-		Consent: appdata.PluginConsentStore{},
+		Consent:  appdata.PluginConsentStore{},
+		Confirms: appdata.PluginConfirmStore{},
 		OnChange: func() {
 			c.reg.Values()
 			c.svc.PluginsChanged()
 		},
+		OnValues: func() { c.reg.Values() },
 	})
 }
 

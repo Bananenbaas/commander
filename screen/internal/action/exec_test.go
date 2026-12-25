@@ -62,7 +62,7 @@ func check(t *testing.T, r *recorder, want ...string) {
 
 func TestTapChord(t *testing.T) {
 	r := &recorder{}
-	if err := newExec(r).Tap([]Step{Chord{Keys: []Key{LAlt, N}}}); err != nil {
+	if err := newExec(r).Tap([]Step{Chord{Keys: []Key{LAlt, N}}}, Press{}); err != nil {
 		t.Fatal(err)
 	}
 	check(t, r, "down 0xe2", "down 0x11", "sleep 40ms", "up 0x11", "up 0xe2")
@@ -70,7 +70,7 @@ func TestTapChord(t *testing.T) {
 
 func TestTapTwoStepsSleepBetween(t *testing.T) {
 	r := &recorder{}
-	err := newExec(r).Tap([]Step{Chord{Keys: []Key{A}}, Chord{Keys: []Key{B}}})
+	err := newExec(r).Tap([]Step{Chord{Keys: []Key{A}}, Chord{Keys: []Key{B}}}, Press{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestTapWaitRunOpen(t *testing.T) {
 		Wait{D: 600 * time.Millisecond},
 		Run{Program: "prog", Args: []string{"a b"}},
 		Open{Target: "https://example.org"},
-	})
+	}, Press{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestTapWaitRunOpen(t *testing.T) {
 
 func TestTapInjectorErrorReleasesPressed(t *testing.T) {
 	r := &recorder{failing: true, failDn: N}
-	err := newExec(r).Tap([]Step{Chord{Keys: []Key{LCtrl, LAlt, N}}, Chord{Keys: []Key{A}}})
+	err := newExec(r).Tap([]Step{Chord{Keys: []Key{LCtrl, LAlt, N}}, Chord{Keys: []Key{A}}}, Press{})
 	if err == nil {
 		t.Fatal("expected an error")
 	}
@@ -164,7 +164,7 @@ func TestTapHoldsTheLockWhileItWaits(t *testing.T) {
 			t.Error("another call could come between the steps of a tap")
 		}
 	}
-	if err := e.Tap([]Step{Chord{Keys: []Key{A}}, Wait{D: time.Second}}); err != nil {
+	if err := e.Tap([]Step{Chord{Keys: []Key{A}}, Wait{D: time.Second}}, Press{}); err != nil {
 		t.Fatal(err)
 	}
 	if waits != 3 {

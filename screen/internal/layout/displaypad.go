@@ -69,6 +69,7 @@ type PadButton struct {
 	Action      []string `toml:"action,omitempty"`
 	Mode        string   `toml:"mode,omitempty"`
 	Confirm     string   `toml:"confirm,omitempty"`
+	ConfirmOff  []string `toml:"confirm_off,omitempty"`
 	Plugin      string   `toml:"plugin,omitempty"`
 	PluginValue string   `toml:"plugin_value,omitempty"`
 	PluginText  string   `toml:"plugin_text,omitempty"`
@@ -89,7 +90,7 @@ func (b PadButton) File() FileButton {
 		Page: 1, Position: b.Position, Title: b.Title,
 		TitleX: b.TitleX, TitleY: b.TitleY, TitleSize: b.TitleSize, Font: b.Font,
 		Label: b.Label, Color: b.Color,
-		Symbol: b.Symbol, Picture: b.Picture, Action: b.Action, Mode: b.Mode, Confirm: b.Confirm,
+		Symbol: b.Symbol, Picture: b.Picture, Action: b.Action, Mode: b.Mode, Confirm: b.Confirm, ConfirmOff: b.ConfirmOff,
 		PictureZoom: b.PictureZoom, PictureX: b.PictureX, PictureY: b.PictureY,
 		Plugin: b.Plugin, PluginValue: b.PluginValue, PluginText: b.PluginText,
 	}
@@ -100,7 +101,7 @@ func PadButtonOf(b FileButton) PadButton {
 		Position: b.Position, Title: b.Title,
 		TitleX: b.TitleX, TitleY: b.TitleY, TitleSize: b.TitleSize, Font: b.Font,
 		Label: b.Label, Color: b.Color,
-		Symbol: b.Symbol, Picture: b.Picture, Action: b.Action, Mode: b.Mode, Confirm: b.Confirm,
+		Symbol: b.Symbol, Picture: b.Picture, Action: b.Action, Mode: b.Mode, Confirm: b.Confirm, ConfirmOff: b.ConfirmOff,
 		PictureZoom: b.PictureZoom, PictureX: b.PictureX, PictureY: b.PictureY,
 		Plugin: b.Plugin, PluginValue: b.PluginValue, PluginText: b.PluginText,
 	}

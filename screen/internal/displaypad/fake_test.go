@@ -167,7 +167,9 @@ func (r *fakeRunner) add(s string) {
 	r.done = append(r.done, s)
 }
 
-func (r *fakeRunner) Tap(steps []action.Step, what string) {
+func (r *fakeRunner) HoldFor(steps []action.Step, p action.Press) time.Duration { return p.Confirm }
+
+func (r *fakeRunner) Tap(steps []action.Step, p action.Press, what string) {
 	if run, ok := steps[0].(action.Run); ok {
 		r.add("tap " + run.Program + " at " + what)
 		return

@@ -891,11 +891,11 @@ func (l *loop) touch(ev proto.Touch) {
 	switch {
 	case b.Mode == layout.Tap:
 		if ev.Down {
-			if b.Confirm > 0 {
-				l.confirm = &pendingTap{s: s, b: b, since: l.now()}
+			if need := l.w.exec.HoldFor(b.Action, b.Press()); need > 0 {
+				l.confirm = &pendingTap{s: s, b: b, since: l.now(), need: need}
 				return
 			}
-			l.tapAction(s, b, what)
+			l.tapAction(s, b, 0, what)
 		}
 	case ev.Down:
 		if _, held := l.held[s]; !held {
@@ -915,13 +915,16 @@ type pendingTap struct {
 	s     spot
 	b     layout.Button
 	since time.Time
+	need  time.Duration
 	done  bool
 }
 
-func (l *loop) tapAction(s spot, b layout.Button, what string) {
+func (l *loop) tapAction(s spot, b layout.Button, held time.Duration, what string) {
 	l.sent(s, b.Action)
 	if len(b.Action) > 0 {
-		l.w.add(op{kind: opTap, steps: b.Action, what: what})
+		press := b.Press()
+		press.Held = held
+		l.w.add(op{kind: opTap, steps: b.Action, press: press, what: what})
 	}
 }
 
@@ -930,7 +933,7 @@ func (l *loop) confirmDue(ctx context.Context) (time.Duration, bool) {
 	if c == nil || c.done {
 		return 0, false
 	}
-	left := c.since.Add(c.b.Confirm).Sub(l.now())
+	left := c.since.Add(c.need).Sub(l.now())
 	if left > 0 {
 		return left, true
 	}
@@ -945,7 +948,7 @@ func (l *loop) confirmDue(ctx context.Context) (time.Duration, bool) {
 		}
 	}
 	c.done = true
-	l.tapAction(c.s, c.b, c.s.String())
+	l.tapAction(c.s, c.b, l.now().Sub(c.since), c.s.String())
 	return 0, false
 }
 

@@ -436,11 +436,15 @@ func (r *rewrite) plan(abs string, cfg *layout.Config, bySlot map[byte]*layout.F
 		return err
 	}
 
-	kb7File := func(g *layout.Game, f *layout.File) error {
+	kb7File := func(g *layout.Game, f *layout.File, copied bool) error {
 		if f == nil {
 			return nil
 		}
-		data, err := layout.ProfileOf(f).Encode()
+		p := layout.ProfileOf(f)
+		if copied {
+			p.Buttons = layout.HoldingAgain(p.Buttons)
+		}
+		data, err := p.Encode()
 		if err != nil {
 			return err
 		}
@@ -473,7 +477,7 @@ func (r *rewrite) plan(abs string, cfg *layout.Config, bySlot map[byte]*layout.F
 		}
 		if !held[slot] {
 			held[slot] = true
-			if err := kb7File(g, src); err != nil {
+			if err := kb7File(g, src, false); err != nil {
 				return err
 			}
 			if g.ShortName == "" && src != nil && src.Name != nil && *src.Name != "" && *src.Name != g.Name {
@@ -484,7 +488,7 @@ func (r *rewrite) plan(abs string, cfg *layout.Config, bySlot map[byte]*layout.F
 			}
 			continue
 		}
-		if err := kb7File(g, src); err != nil {
+		if err := kb7File(g, src, true); err != nil {
 			return err
 		}
 		delete(gf.Devices, "kb7")
@@ -509,7 +513,7 @@ func (r *rewrite) plan(abs string, cfg *layout.Config, bySlot map[byte]*layout.F
 		if err := gameFile(g, gf); err != nil {
 			return err
 		}
-		if err := kb7File(g, src); err != nil {
+		if err := kb7File(g, src, false); err != nil {
 			return err
 		}
 	}

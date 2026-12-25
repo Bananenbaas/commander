@@ -18,6 +18,14 @@ lighting stream is in [`../PROTOCOL.md`](../PROTOCOL.md).
   hand. That loop saw a game start or end that this one hasn't seen yet, and
   without the poll the KB7 would switch twice.
 
+- `Steps` is the one runner of every device with buttons. `op.at` is the moment
+  the button came in, which `Executor.Tap` needs to drop a dangerous button that
+  waited too long. The check is there and in `plugin.Manager.Action`, so an
+  editor or a file that forgets to ask for holding can't get around it.
+- `pendingTap.need` is set when the touch comes. When the plugin calls the action
+  dangerous only while the button is held, the shorter wait ends in a refusal by
+  the runner.
+
 ## The last lighting set
 
 A set sent after a profile switch replaces the colors the keyboard shows for

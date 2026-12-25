@@ -39,7 +39,7 @@ func TestStepsRunInOrder(t *testing.T) {
 	l := &stepsLog{}
 	s := StartSteps(&action.Executor{In: l, L: l, Sleep: func(time.Duration) {}}, nil)
 	a, b := action.Key(4), action.Key(5)
-	s.Tap([]action.Step{action.Run{Program: "x.exe"}, action.Open{Target: "https://example.org"}}, "first")
+	s.Tap([]action.Step{action.Run{Program: "x.exe"}, action.Open{Target: "https://example.org"}}, action.Press{}, "first")
 	s.HoldDown(action.Chord{Keys: []action.Key{a, b}}, "held")
 	s.HoldUp(action.Chord{Keys: []action.Key{a, b}}, "held")
 	s.HoldDown(action.Chord{Keys: []action.Key{a}}, "still held")
