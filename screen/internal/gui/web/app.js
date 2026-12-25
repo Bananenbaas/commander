@@ -3689,6 +3689,10 @@
 
   // profileMade shows the profile a duplicate made, on the Profile tab.
   function profileMade(n) {
+    if (dirtyEditors().length > 0) {
+      render();
+      return false;
+    }
     app.kb7Want = n;
     app.kb7Profile = n;
     app.tab = "profile";
@@ -3696,6 +3700,7 @@
       e.ed.show(n);
     });
     render();
+    return true;
   }
 
   // profileGone goes to the lowest profile left after profile n was

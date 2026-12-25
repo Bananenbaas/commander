@@ -457,10 +457,8 @@
               draw();
               return;
             }
-            if (api.onDuplicated) {
-              api.onDuplicated(res.newProfile);
-            }
-            ed.notes = duplicateNotes(from, res, atRest());
+            var shown = !api.onDuplicated || api.onDuplicated(res.newProfile);
+            ed.notes = duplicateNotes(from, res, atRest()).slice(shown ? 0 : 1);
             draw();
             return;
           }

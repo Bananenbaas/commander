@@ -1378,6 +1378,11 @@
             return;
           }
           res = res && typeof res === "object" ? res : {};
+          if (res.ok && (isDirty() || ed.id !== "")) {
+            draw();
+            loadKeptList();
+            return;
+          }
           if (res.ok && str(res.id)) {
             // The editor holds the game profile put back, so its page
             // opens before the state names it.
@@ -1576,9 +1581,18 @@
           }
           res = res && typeof res === "object" ? res : {};
           if (res.ok) {
+            var typed = isDirty();
+            if (typed) {
+              ed.id = "desktop";
+              ed.desktop = true;
+              ed.draft.program = "";
+            }
             draw();
             if (api.onSaved) {
               api.onSaved(oldId, "desktop");
+            }
+            if (typed) {
+              load();
             }
             return;
           }

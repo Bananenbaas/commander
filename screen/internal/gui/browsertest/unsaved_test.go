@@ -431,3 +431,80 @@ func TestMovedToAProfileThatDoesNotLoad(t *testing.T) {
 		}
 	})
 }
+
+func TestLightingEditedWhileAProfileIsMade(t *testing.T) {
+	const waits = "You have unsaved changes in Lighting. / Save / Discard"
+	each(t, map[string]struct {
+		call string
+		make func(*page)
+	}{
+		"Duplicate":     {"duplicateProfile", clicking(keyed("tab:profile"), ".pacts .btn")},
+		"Add a profile": {"newProfile", clicking(keyed("profile:new"))},
+	}, func(t *testing.T, c struct {
+		call string
+		make func(*page)
+	}) {
+		p := open(t, screen{})
+		p.next(c.call, object{"wait": true})
+		c.make(p)
+		clicking(keyed("tab:lighting"))(p)
+		p.setFocus(brightness)
+		p.press("Home", 0)
+		p.forward(time.Second)
+		p.bar("before the answer", waits)
+		p.release(c.call, 1)
+		p.forward(time.Second)
+		p.bar("after the answer", waits)
+		same(t, "the tab after the answer", p.seen().Tab, "lighting")
+		same(t, "the profile after the answer", p.say(`.chip[aria-pressed="true"] .name`), "Space Trader")
+		same(t, "the brightness after the answer", p.value(brightness), "0")
+		if !strings.Contains(p.say("#main"), "Profile 4") {
+			t.Error("the new profile is not in the row")
+		}
+		clicking(keyed("tab:profile"))(p)
+		if said := p.say("#main"); strings.Contains(said, "This is a copy of") {
+			t.Errorf("the profile that was copied is called the copy: %s", said)
+		}
+	})
+}
+
+func TestTypedWhileAKeptGameProfileLoads(t *testing.T) {
+	p := open(t, screen{})
+	p.visitTab("new", "")
+	p.next("loadGameProfile", object{"wait": true})
+	clicking(`[data-kept="night-race"]`)(p)
+	p.write("#gp-name", "My new game")
+	p.forward(time.Second)
+	p.release("loadGameProfile", 1)
+	p.forward(time.Second)
+	same(t, "the page after the answer", p.seen().Page, "new")
+	same(t, "the name after the answer", p.value("#gp-name"), "My new game")
+	p.bar("after the answer", unsavedGame)
+	if !slices.Contains(p.seen().Nav, "nav:game:profiles/night-race.toml") && !slices.Contains(p.seen().Nav, "game:profiles/night-race.toml") {
+		t.Errorf("the sidebar has %q", p.seen().Nav)
+	}
+	var kept int
+	if p.js(`document.querySelectorAll("[data-kept]").length`, &kept); kept != 0 {
+		t.Error("the game profile that was put back is still offered")
+	}
+}
+
+func TestTypedWhileItBecomesTheDefaultProfile(t *testing.T) {
+	p := open(t, screen{})
+	p.visitTab(aGame, "")
+	p.next("setDefaultProfile", object{"wait": true})
+	clicking(".gacts .bsmall:not(.danger)", dialogGo)(p)
+	p.write("#gp-short", "ST")
+	p.forward(time.Second)
+	p.release("setDefaultProfile", 1)
+	p.forward(time.Second)
+	same(t, "the page after the answer", p.seen().Page, "desktop")
+	same(t, "the short name after the answer", p.value("#gp-short"), "ST")
+	p.bar("after the answer", unsavedGame)
+	p.fromNow()
+	clicking(saveButton)(p)
+	p.bar("after the save", "")
+	if saves := p.asked("saveGameProfile"); len(saves) != 1 || !strings.Contains(saves[0], `"id":"desktop"`) || !strings.Contains(saves[0], `"shortName":"ST"`) || !strings.Contains(saves[0], `"program":""`) {
+		t.Errorf("the saves are %q", saves)
+	}
+}

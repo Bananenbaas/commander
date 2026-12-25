@@ -475,7 +475,7 @@ func TestSaveLinesKnowTheRest(t *testing.T) {
 		"buttons.js":  {"ed.notes = saveNotes(res, atRest());"},
 		"lighting.js": {"ed.notes = saveNotes(res, atRest());"},
 		"profile.js": {
-			"ed.notes = duplicateNotes(from, res, atRest());",
+			"ed.notes = duplicateNotes(from, res, atRest())",
 			"ed.notes = deleteNotes(name, res, atRest());",
 		},
 	} {

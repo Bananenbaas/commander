@@ -65,6 +65,7 @@ var comparedTests = []func(*testing.T){
 	TestEndOfASaveThatFailsIsOver, TestNothingToSendAtTheEndOfASave, TestSaveWhoseStartFails,
 
 	TestClosingTheWindowDuringASave, TestClosingTheWindowDuringASaveWithoutAnAnswer, TestClosingTheWindowIsAnswered,
+	TestLightingEditedWhileAProfileIsMade, TestTypedWhileAKeptGameProfileLoads, TestTypedWhileItBecomesTheDefaultProfile,
 }
 
 var notCompared = []string{
