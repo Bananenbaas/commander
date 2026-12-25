@@ -7,7 +7,7 @@
 
 ## Titles on the DisplayPad
 
-- `withPadButtons` refuses a title that doesn't fit, as `apply.CheckPictures` does for the KB7: the key would go black. A title the file already had passes. Older versions saved those, and one of them would otherwise stop every save of its game profile.
+- `withPadButtons` refuses a title that doesn't fit, as `apply.CheckPictures` does for the KB7: the key would go black. A title the file already had passes. Older versions saved those, and one of them would otherwise stop every save of its game profile. It passes as often as the file had it, at the same position first, so a copy of it is refused.
 
 ## Copies
 

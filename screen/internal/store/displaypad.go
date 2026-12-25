@@ -88,14 +88,29 @@ func padTitleOf(b layout.PadButton) (title padTitle, shown bool) {
 }
 
 func withPadButtons(dir string, f *layout.PadFile, buttons []layout.PadButton) ([]byte, error) {
-	had := map[padTitle]bool{}
+	before, had := map[int]padTitle{}, map[padTitle]int{}
 	for _, b := range f.Buttons {
 		if title, shown := padTitleOf(b); shown {
-			had[title] = true
+			before[b.Position] = title
+			had[title]++
+		}
+	}
+	stays := func(b layout.PadButton, title padTitle) bool {
+		was, there := before[b.Position]
+		return there && was == title
+	}
+	for _, b := range buttons {
+		if title, shown := padTitleOf(b); shown && stays(b, title) {
+			had[title]--
 		}
 	}
 	for _, b := range buttons {
-		if title, shown := padTitleOf(b); !shown || had[title] {
+		title, shown := padTitleOf(b)
+		if !shown || stays(b, title) {
+			continue
+		}
+		if had[title] > 0 {
+			had[title]--
 			continue
 		}
 		built, err := layout.PreviewButton(dir, b.File())
