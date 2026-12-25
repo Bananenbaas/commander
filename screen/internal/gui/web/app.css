@@ -2688,6 +2688,7 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 }
 
 .larrows > .bsmall:focus-visible { outline-offset: -1px; }
+.larrows > .bsmall[aria-disabled="true"]:focus-visible { opacity: 1; border-color: var(--line); color: var(--text-muted); }
 
 .llayer.off .lpart-title { color: var(--text-muted); }
 .llayer.dragging { opacity: 0.5; }

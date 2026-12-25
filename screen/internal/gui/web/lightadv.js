@@ -505,6 +505,15 @@
       b.setAttribute("aria-pressed", on ? "true" : "false");
     }
 
+    function setUsable(b, on) {
+      if (on) {
+        b.removeAttribute("aria-disabled");
+      } else {
+        b.setAttribute("aria-disabled", "true");
+      }
+      b.tabIndex = on ? 0 : -1;
+    }
+
     function smallBtn(text, cls) {
       var b = el("button", "bsmall" + (cls ? " " + cls : ""), text);
       b.type = "button";
@@ -812,7 +821,7 @@
       // The focus follows the layer to its new row.
       function follow(r, b) {
         if (r) {
-          (b === "up" && r.up.disabled ? r.down : (b === "down" && r.down.disabled ? r.up : r[b])).focus();
+          r[b].focus();
         }
       }
       up.addEventListener("click", function () {
@@ -899,8 +908,8 @@
           sw.setAttribute("aria-checked", on ? "true" : "false");
           sw.setAttribute("aria-label", name + " on");
           arrows.style.visibility = chosen ? "" : "hidden";
-          up.disabled = i >= all.length - 1;
-          down.disabled = i <= 0;
+          setUsable(up, i < all.length - 1);
+          setUsable(down, i > 0);
           up.setAttribute("aria-label", "Move " + name + " up");
           down.setAttribute("aria-label", "Move " + name + " down");
         }
