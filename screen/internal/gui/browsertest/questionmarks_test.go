@@ -62,6 +62,11 @@ func TestQuestionMarksOpenByKeyboard(t *testing.T) {
 			same(t, "the question marks on "+page+" "+tab, p.checkQuestionMarks(t, page+" "+tab), want)
 		}
 	}
+	p.openLayers()
+	for n, want := range map[int]int{1: 2, 2: 2, 3: 1, 4: 1} {
+		p.selectLayer(n)
+		same(t, fmt.Sprint("the question marks with layer ", n), p.checkQuestionMarks(t, fmt.Sprint("layer ", n)), want)
+	}
 }
 
 func TestQuestionMarkThatGoes(t *testing.T) {

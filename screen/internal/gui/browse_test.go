@@ -43,8 +43,9 @@ func TestLightingPictureGivesHeight(t *testing.T) {
 	for _, want := range []string{
 		`getPropertyValue("--lcanvas-min")`,
 		`if (place === fittedFor && (isDirty() || rec || ed.picking || ed.notes.length > 0)) {`,
-		`var bars = [[bar, true], [saving, false]].filter(function (b) {`,
-		`var give = Math.min(heightLacking(page), full.height * STAGE_GIVES);`,
+		`var bars = [bar, saving].filter(Boolean).map(function (b) {`,
+		`var give = Math.min(Math.max(0, now.tallest - now.room), full.height * STAGE_GIVES);`,
+		`dock.style.setProperty("--dock-rest", now.room + full.height - height + "px");`,
 		`ed.draft.light.layers.forEach(function (l, i) {`,
 		"          api.onDirtyChange(dirty);\n        }\n      }\n      fitStage();\n",
 		"      geom = null;\n      fitStage();\n",
@@ -55,7 +56,7 @@ func TestLightingPictureGivesHeight(t *testing.T) {
 		}
 	}
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
-	for _, want := range []string{"--lcanvas-min: 412px;", "clamp(var(--lcanvas-min), "} {
+	for _, want := range []string{"--lcanvas-min: 396px;", "clamp(var(--lcanvas-min), "} {
 		if !strings.Contains(css, want) {
 			t.Errorf("app.css lacks %s", want)
 		}

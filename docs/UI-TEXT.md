@@ -526,7 +526,8 @@ Three forms, each with one job. A thing gets one of them, never two.
   whose explanation shows while the pointer is on it, while it has the keyboard's
   focus, and after a click, and Esc closes it (`web/tips.js`, for every "?"). It
   stands behind a step's name, behind a row of "What each device does", beside the
-  checkbox "Use the brightness set on the KB7", and in a vendor service
+  checkbox "Use the brightness set on the KB7", behind "Where it lights up" of an
+  effect that only lights the keys you select, and in a vendor service
   notice (there a click opens the help page). A screen reader hears its name
   first: "About Press keys", "About KB7", "About this setting".
 

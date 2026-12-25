@@ -1731,15 +1731,15 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
   background: var(--bg-raised);
 }
 
-.lboard { padding: var(--s2) var(--s3); }
+.lboard { padding: var(--s1) var(--s3); }
 
 /* The picture is as wide as the window's height allows: about ten keys
    high for nineteen wide, it leaves the dock its room at the usual
    height, and is never wider than a card of fields. */
 .lcanvas {
-  --lcanvas-min: 412px;
+  --lcanvas-min: 396px;
   display: block;
-  width: min(100%, clamp(var(--lcanvas-min), calc(190vh - 1496px), var(--measure)));
+  width: min(100%, clamp(var(--lcanvas-min), calc(190vh - 1512px), var(--measure)));
   height: 160px;
   margin: 0 auto;
 }
@@ -1751,7 +1751,7 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s1) var(--s4);
-  padding: var(--s2) var(--card-pad);
+  padding: var(--s1) var(--card-pad);
   border-top: 1px solid var(--line);
 }
 
@@ -1939,12 +1939,14 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .lcolor:hover { border-color: var(--text); }
 .lcolor:disabled:hover { border-color: var(--text-muted); }
 
-.lcolor-list {
+.lcolors {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--s2);
-  margin-bottom: var(--s2);
 }
+
+.lcolor-list { display: contents; }
 
 .lcolor-row {
   display: inline-flex;
@@ -2102,6 +2104,8 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .leffect.lwide .ltiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
 .lwhere { margin-top: var(--s3); }
+.lwhere-head { display: flex; align-items: center; margin-bottom: var(--s1); }
+.lwhere-head > .label-caps { margin: 0; }
 .lwhere .lkeys { margin-top: var(--s2); min-height: 24px; }
 
 /* A setting with a slider has its exact value beside its label. */
@@ -2116,11 +2120,14 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 
 .lfld-head > .label-caps { flex: 1 1 0; max-width: 100%; margin: 0; }
 
-.lfld-head > .lnum {
-  width: 84px;
+.lfld-head > .binput {
   min-height: 30px;
   padding: 3px 8px;
 }
+
+.lfld-head > .lnum { width: 84px; }
+.lfld-head.lfld,
+.lfld-head:has(+ .lfield-ctl:empty) { margin-bottom: 0; }
 
 .lfield-ctl .lcolors { min-width: 0; }
 .lnum { width: 110px; }

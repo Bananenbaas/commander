@@ -1187,7 +1187,7 @@
             setSetting(i, name, sel.value);
           }
         });
-        ctl.appendChild(sel);
+        head.appendChild(sel);
         var optKey = "";
         return function (layer, has) {
           var v = has ? value(layer) : def;
@@ -1392,10 +1392,13 @@
       var caps = el("div", "bcaps");
       var none = el("span", "muted", needs ? "No keys yet" : "Everywhere");
       add(shownRow, caps, none);
-      var note = el("p", "note", "This effect only lights the keys you select on the picture.");
-      note.hidden = !needs;
+      var head = el("div", "lwhere-head");
       var err = errLine();
-      add(box, lab, row, shownRow, note, err);
+      add(head, lab);
+      if (needs) {
+        add(head, window.CommanderTips.help({ key: "light:where", name: "About this setting", text: "This effect only lights the keys you select on the picture." }).node);
+      }
+      add(box, head, row, shownRow, err);
       return {
         name: "keys",
         node: box,

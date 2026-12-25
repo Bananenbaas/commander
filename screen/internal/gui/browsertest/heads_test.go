@@ -179,11 +179,16 @@ func TestEffectCardHasRoomForItsLayer(t *testing.T) {
 				p := open(t, screen{theme: theme, width: width, height: 950})
 				p.visitTab("kb7", "lighting")
 				clicking(advancedView)(p)
-				for name, n := range map[string]int{"Ripple": 3, "Wave": 4} {
-					clicking(layer(n) + " .lpart-name")(p)
-					var more float64
-					p.js(`(function (n) { return getComputedStyle(n).overflowY === "auto" ? n.scrollHeight - n.clientHeight : -1; }(document.querySelector("#main .leffect")))`, &more)
-					same(t, "how far the Effect card scrolls with "+name, more, 0.0)
+				for _, state := range []string{"saved", "unsaved"} {
+					if state == "unsaved" {
+						p.nudge(".lbright .brange")
+						p.forward(time.Second)
+						p.bar("after a change", "You have unsaved changes in Lighting. / Save / Discard")
+					}
+					for n, name := range []string{"Status light", "Highlight keys", "Ripple", "Wave"} {
+						clicking(layer(n+1) + " .lpart-name")(p)
+						same(t, "how far the Effect card scrolls with "+name+", "+state, p.scrollsBy(".leffect"), 0.0)
+					}
 				}
 			})
 		}

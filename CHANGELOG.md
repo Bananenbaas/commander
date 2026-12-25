@@ -200,6 +200,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   you just used. The page moves up a little so you can still see it.
 - On the light theme, the empty part of a slider is now light. Before, it was almost
   black, so it looked filled.
+- KB7, Lighting: the Length of a wave with three colors is no longer cut off, also
+  while the bar with Save and Discard shows.
+- KB7, Lighting: the Effect card of a Highlight keys or Status light layer no longer
+  scrolls at the usual size of the window. A "?" now explains that the effect only
+  lights the keys you select.
 
 ## [0.3.0-beta.3] - 2026-12-25
 

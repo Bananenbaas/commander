@@ -41,6 +41,46 @@
     return { shows: (drawn.error ? [drawn.error] : []).concat(said(false)), does: said(true) };
   }
 
+  function show(line) {
+    if (line) {
+      line.scrollIntoView({ block: "nearest" });
+    }
+  }
+
+  function newLines(store, lines, isFree) {
+    var left = "";
+    var isLeftNew = false;
+    var isErrorNew = false;
+    var warned = false;
+
+    function look() {
+      if (left !== store.left()) {
+        left = store.left();
+        isLeftNew = !!left;
+      }
+      if ((isLeftNew || isErrorNew) && isFree() && (isErrorNew || !lines.saved.hidden)) {
+        show(lines.saved);
+        show(isErrorNew ? lines.error : null);
+        isLeftNew = isLeftNew && lines.saved.hidden;
+        isErrorNew = false;
+      }
+      if (!store.outside()) {
+        warned = false;
+      } else if (!warned && isFree()) {
+        warned = true;
+        show(lines.outside);
+      }
+    }
+
+    return {
+      look: look,
+      failed: function () {
+        isErrorNew = true;
+        look();
+      }
+    };
+  }
+
   function create(api) {
     var el = api.el;
     var device = api.device;
@@ -108,10 +148,7 @@
     var waits = false;
     var wasDirty = false;
     var asked = 0;
-    var warned = false;
-    var unseen = false;
-    var left = "";
-    var leftUnseen = false;
+    var news = newLines(store, lines, isFree);
     var watch = new ResizeObserver(size);
 
     function size() {
@@ -130,7 +167,7 @@
         room: node.clientWidth, height: view.clientHeight,
         top: node.getBoundingClientRect().top - view.getBoundingClientRect().top + view.scrollTop
       }));
-      warn();
+      news.look();
     }
 
     function sizeSoon() {
@@ -201,41 +238,12 @@
       return found;
     }
 
-    function show(line) {
-      if (line) {
-        line.scrollIntoView({ block: "nearest" });
-      }
+    function placingFailed() {
+      news.failed();
     }
 
     function isFree() {
       return !popup.isOpen() && node.getClientRects().length > 0 && !node.querySelector(".dragging");
-    }
-
-    function placingFailed() {
-      unseen = true;
-      warn();
-    }
-
-    function warn() {
-      if (left !== store.left()) {
-        left = store.left();
-        leftUnseen = !!left;
-      }
-      if (leftUnseen && isFree() && !lines.saved.hidden) {
-        leftUnseen = false;
-        show(lines.saved);
-      }
-      if (unseen && isFree()) {
-        unseen = false;
-        show(lines.saved);
-        show(lines.error);
-      }
-      if (!store.outside()) {
-        warned = false;
-      } else if (!warned && isFree()) {
-        warned = true;
-        show(lines.outside);
-      }
     }
 
     function deleteChosen() {
@@ -322,7 +330,7 @@
         e.preventDefault();
       }
     });
-    node.addEventListener("dragend", warn);
+    node.addEventListener("dragend", news.look);
     pictures.onDrawn(draw);
     grid.onChoose(draw);
     grid.onOpen(change);

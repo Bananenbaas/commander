@@ -11,7 +11,7 @@
    that is selected. */
 .ldock {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.27fr) minmax(0, 1fr) minmax(0, 1fr);
   align-items: start;
   gap: var(--card-gap);
 }
@@ -74,6 +74,11 @@
       align-items: stretch;
     }
 
+    .main:has(> .savebar:not([hidden])) .ldock.lfill {
+      flex: 1 0 auto;
+      max-height: max(292px, var(--dock-rest, 0px));
+    }
+
     /* A card keeps the room of its scroll bar in its padding, so nothing in
        it moves or wraps when the bar appears. */
     .ldock.lfill .lsec {
@@ -96,11 +101,13 @@
       min-height: 0;
       max-height: none;
     }
+
+    .main:has(> .savebar:not([hidden])) .ldock.lfill :is(.lstates, .llayers) { flex-basis: auto; }
   }
 }
 
 @container dock (width >= 55em) {
-  .ldock:has(> .ladv:not([hidden]), > .ladv-stack) { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr); }
+  .ldock:has(> .ladv:not([hidden]), > .ladv-stack) { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1.16fr) minmax(0, 1fr); }
 }
 
 @container dock (width < 55em) {
