@@ -233,6 +233,7 @@ The same page: same stage, same three cards in the same places.
   Change.
 - A popup changes one button and saves it at once. "Step 5" says how.
 - The pictures on the buttons are drawn by Commander as they are now.
+
 ### Settings
 
 The same cards: General, Switching game profiles, Devices, Plugins, Files,
@@ -701,6 +702,7 @@ the title of a button with a picture of its own isn't drawn.
 Measured in a real browser by the tests in `internal/gui/browsertest`, whose names
 start with `button`: the sizes and distances, the contrast in both themes, the
 page beside every width of the sidebar, long names, and words twice as long.
+
 ### Step 6, Settings
 
 Built in `web/app.js` (the functions of the Settings page only) and

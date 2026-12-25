@@ -264,6 +264,7 @@ Switching rules (settled in the implementation, approved with this document):
     duration), or while you hold (the `hold` mode).
 - Save in the popup saves the button at once. What is moved, copied, or deleted
   on the page waits for the save bar.
+
 ### KB7, Lighting tab
 
 - A live preview of the keyboard on top, animated, drawn by the lighting

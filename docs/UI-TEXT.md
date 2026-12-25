@@ -534,10 +534,10 @@ texts of the page, of its popup, and of the dialog of Copy to... and Move to...
 stand in one file, `web/buttons/words.js`. None of them holds the name of a device:
 a sentence that needs one takes the name the device has now. A line that is true
 for one device only stands with that device's page.
-- The page says what is set and changes nothing by itself: two cards, "What this
-  button shows" and "What this button does", each with **Change**. A line in a
-  card is a label and a value; what isn't there reads "None", and an empty place
-  "Nothing".
+
+- The page says what is set in two cards, "What this button shows" and "What this
+  button does", each with **Change**. A line in a card is a label and a value; what
+  isn't there reads "None", and an empty place "Nothing".
 - The popup has the same headings over its steps. **Next** goes on, **Save**
   saves the button, **Cancel** drops what was changed, and **Back** goes back.
 - A problem with a field stands under that field, any other at the bottom of the
