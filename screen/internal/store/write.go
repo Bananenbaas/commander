@@ -60,6 +60,7 @@ type writer struct {
 	now       func() time.Time
 	writeFile func(path string, data []byte) error
 	rename    func(from, to string) error
+	wait      func(time.Duration)
 	remove    func(path string) error
 }
 
@@ -69,6 +70,7 @@ func newWriter(dir string) *writer {
 		now:       time.Now,
 		writeFile: writeSynced,
 		rename:    os.Rename,
+		wait:      time.Sleep,
 		remove:    os.Remove,
 	}
 }
@@ -164,14 +166,27 @@ func (w *writer) replace(rel string, data []byte, at time.Time, had *content) er
 			appdata.Detailf("configuration folder: the time of %s was not kept: %v", rel, err)
 		}
 	}
-	if err := w.unchanged(rel, had); err != nil {
-		os.Remove(name)
-		return err
-	}
-	if err := w.rename(name, target); err != nil {
+	if err := w.renameTemp(name, target, rel, had); err != nil {
 		os.Remove(name)
 		return err
 	}
 	appdata.Detailf("configuration folder: wrote %s", rel)
 	return nil
+}
+
+func (w *writer) renameTemp(name, target, rel string, had *content) error {
+	pause := 10 * time.Millisecond
+	remaining := time.Second
+	for {
+		err := w.unchanged(rel, had)
+		if err == nil {
+			err = w.rename(name, target)
+		}
+		if err == nil || !fileInUse(err) || pause > remaining {
+			return err
+		}
+		w.wait(pause)
+		remaining -= pause
+		pause = min(2*pause, 100*time.Millisecond)
+	}
 }
