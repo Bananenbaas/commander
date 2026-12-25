@@ -1,0 +1,548 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+"use strict";
+
+(function () {
+  var ANSWER_MS = 3;
+  var EVENT_MS = 50;
+  var files = window.testAnswers;
+  var setup = window.testSetup;
+  var states = window.testStates;
+  var now = {};
+  var LISTED = ["devices", "modules"];
+  var NEEDS_FOLDER = ["deviceLight", "deviceProfile", "gameProfile", "profileInfo"];
+  var listeners = [];
+  var calls = [];
+  var plans = window.testPlans;
+  var held = [];
+  var drafts = {};
+  var services = {};
+  var shortNames = {};
+  var saves = 0;
+
+  function copy(v) {
+    return JSON.parse(JSON.stringify(v));
+  }
+
+  function file(name) {
+    if (!Object.prototype.hasOwnProperty.call(files, name)) {
+      throw new Error("the stand-in has no answer " + name);
+    }
+    return copy(files[name]);
+  }
+
+  function filled(name, changes) {
+    var out = file(name);
+    Object.keys(changes).forEach(function (key) {
+      if (!Object.prototype.hasOwnProperty.call(out, key)) {
+        throw new Error("Commander's answer " + name + " has no " + key);
+      }
+      out[key] = changes[key];
+    });
+    return out;
+  }
+
+  function merge(into, change) {
+    Object.keys(change).forEach(function (key) {
+      var v = change[key];
+      if (LISTED.indexOf(key) >= 0) {
+        v.forEach(function (part) {
+          var entry = find(into[key], "id", part.id);
+          if (entry) {
+            merge(entry, part);
+          }
+        });
+      } else if (v && typeof v === "object" && !Array.isArray(v) && into[key] && typeof into[key] === "object") {
+        merge(into[key], v);
+      } else {
+        into[key] = copy(v);
+      }
+    });
+  }
+
+  Object.keys(setup).forEach(function (name) {
+    var changed = file(name);
+    merge(changed, setup[name]);
+    files[name] = changed;
+  });
+
+  var state = file("state");
+  merge(state, situation("running"));
+  now = situation(window.testState);
+  var settings = file("settings");
+  var mouse = file("mouse");
+  var kept = file("keptGameProfiles").profiles.map(function (k) {
+    return { id: k.id, name: k.name, game: { id: "profiles/" + k.id + ".toml", name: k.name, program: "", kb7: null, file: pathOf(k.id) } };
+  });
+  var allDevices = copy(state.devices);
+
+  function pathOf(id) {
+    return state.folder + "\\profiles\\" + id + ".toml";
+  }
+
+  function send(o) {
+    var data = JSON.stringify(o);
+    listeners.forEach(function (fn) {
+      fn({ data: data });
+    });
+  }
+
+  function emit(event, data) {
+    send({ event: event, data: data });
+  }
+
+  function stateNow() {
+    var out = copy(state);
+    merge(out, now);
+    out.devices = out.devices.filter(function (d) {
+      return find(out.modules, "id", d.id).on;
+    });
+    return out;
+  }
+
+  function changedState() {
+    setTimeout(function () {
+      emit("state", stateNow());
+    }, EVENT_MS);
+  }
+
+  function situation(name) {
+    if (!Object.prototype.hasOwnProperty.call(states, name)) {
+      throw new Error("the stand-in knows no state " + name);
+    }
+    return states[name];
+  }
+
+  function become(name) {
+    now = situation(name);
+    emit("state", stateNow());
+  }
+
+  function saved(name, more) {
+    saves += 1;
+    return filled(name || "save", Object.assign({ version: "s" + saves }, more));
+  }
+
+  function find(list, field, value) {
+    return list.filter(function (e) {
+      return e[field] === value;
+    })[0];
+  }
+
+  function without(list, gone) {
+    return list.filter(function (e) {
+      return e !== gone;
+    });
+  }
+
+  function onKB7(except) {
+    var all = [{ number: state.desktop.kb7, name: state.desktop.name, id: "desktop" }].concat(state.games.map(function (g) {
+      return { number: g.kb7, name: g.name, id: g.id };
+    }));
+    return all.filter(function (p) {
+      return typeof p.number === "number" && p.id !== except;
+    }).map(function (p) {
+      return { number: p.number, name: p.name };
+    });
+  }
+
+  function placeKB7() {
+    var old = state.profiles;
+    state.profiles = onKB7().sort(function (a, b) {
+      return a.number - b.number;
+    }).map(function (p) {
+      var was = find(old, "name", p.name);
+      return { number: p.number, name: p.name, file: was ? was.file : pathOf(p.name), buttons: was ? was.buttons : 0, lit: was ? was.lit : false };
+    });
+    state.kb7.inUse = state.profiles.length;
+  }
+
+  function gameProfile(id) {
+    var taken = onKB7(id);
+    var g = id === "desktop" ? { id: id, name: state.desktop.name, program: "", kb7: state.desktop.kb7 } : find(state.games, "id", id);
+    if (!g && id !== "") {
+      throw new Error("gameProfile: no game profile \"" + id + "\"");
+    }
+    g = g || { id: "", name: "", program: "", kb7: null };
+    var out = filled("gameProfile", {
+      id: g.id, name: g.name, shortName: shortNames[g.id] || "", program: g.program, kb7: g.kb7, desktop: id === "desktop", taken: taken,
+      file: id === "desktop" ? "profiles/desktop.toml" : g.id, version: id === "" ? "" : "g" + saves,
+      profiles: state.profiles.map(function (p) {
+        return { number: p.number, name: p.name };
+      })
+    });
+    out.places.forEach(function (p) {
+      p.taken = taken.map(function (t) {
+        return t.number;
+      }).sort();
+    });
+    if (out.desktop) {
+      delete out.displaypad;
+    }
+    return out;
+  }
+
+  function saveGameProfile(a) {
+    var g = find(state.games, "id", a.id);
+    if (a.id === "desktop") {
+      state.desktop.name = a.name;
+      state.desktop.kb7 = a.kb7;
+    } else if (g) {
+      g.name = a.name;
+      g.program = a.program;
+      g.kb7 = a.kb7;
+    } else {
+      g = { id: "profiles/" + a.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".toml", name: a.name, program: a.program, kb7: a.kb7 };
+      g.file = pathOf(g.name);
+      state.games.push(g);
+    }
+    shortNames[a.id === "desktop" ? a.id : g.id] = a.shortName;
+    placeKB7();
+    changedState();
+    return saved("saveGameProfile", { id: a.id === "desktop" ? "profiles/desktop.toml" : g.id });
+  }
+
+  function makeDefault(id) {
+    var g = find(state.games, "id", id);
+    var old = { id: "profiles/desktop.toml", name: state.desktop.name, program: "", kb7: state.desktop.kb7, file: pathOf("desktop") };
+    state.games = [old].concat(without(state.games, g));
+    state.desktop = { name: g.name, kb7: g.kb7 };
+    placeKB7();
+    changedState();
+    return saved();
+  }
+
+  function deleteGame(g, files) {
+    state.games = without(state.games, g);
+    if (!files) {
+      kept.push({ id: g.id.replace(/^profiles\/|\.toml$/g, ""), name: g.name, game: g });
+    }
+    placeKB7();
+    changedState();
+    return saved();
+  }
+
+  function loadKept(id) {
+    var k = find(kept, "id", id);
+    kept = without(kept, k);
+    state.games.push(k.game);
+    changedState();
+    return saved("saveGameProfile", { id: k.game.id });
+  }
+
+  function addProfile() {
+    var free = [0, 1, 2, 3, 4].filter(function (n) {
+      return !find(state.profiles, "number", n);
+    })[0];
+    var name = "Profile " + (free + 1);
+    state.games.push({ id: "profiles/profile-" + (free + 1) + ".toml", name: name, program: "", kb7: free, file: pathOf(name) });
+    placeKB7();
+    changedState();
+    return saved("newProfile", { newProfile: free });
+  }
+
+  function buttonsOf(a) {
+    var key = a.device + " " + a.profile;
+    if (!drafts[key]) {
+      drafts[key] = file("deviceProfile." + a.device);
+      drafts[key].profile = a.profile;
+      if (a.device === "kb7") {
+        drafts[key].name = (find(state.profiles, "number", a.profile) || { name: "" }).name;
+      } else {
+        drafts[key].file = "devices/displaypad/profiles/" + String(a.profile).replace(/^profiles\/|\.toml$/g, "") + ".toml";
+      }
+    }
+    return drafts[key];
+  }
+
+  function saveButtons(a) {
+    var out = saved(a.device === "kb7" ? "save" : "saveDisplayPad");
+    var draft = buttonsOf(a);
+    draft.buttons = copy(a.buttons);
+    draft.version = out.version;
+    return out;
+  }
+
+  function placeButton(a) {
+    var same = a.device === a.to.device && a.profile === a.to.profile;
+    var target = same ? { version: "", buttons: a.source, states: [] } : a.target || buttonsOf(a.to);
+    var free = 0;
+    while (target.buttons.some(function (b) { return b.page === 1 && b.position === free; })) {
+      free += 1;
+    }
+    var button = a.source.filter(function (b) {
+      return b.page === a.page && b.position === a.position;
+    })[0];
+    var list = target.buttons.concat([Object.assign({}, button, { page: 1, position: free })]);
+    return filled("placeButton", {
+      source: same ? list : a.mode === "move" ? without(a.source, button) : a.source,
+      target: list, version: target.version, states: target.states, position: free
+    });
+  }
+
+  function drawn(b, w, h) {
+    var c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    var g = c.getContext("2d");
+    g.fillStyle = "#0b0f1c";
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = g.fillStyle = b.color || "#e8edf7";
+    g.lineWidth = 4;
+    g.beginPath();
+    g.arc(w / 2, h * 0.4, w * 0.2, 0, Math.PI * 2);
+    g.stroke();
+    g.font = "600 " + Math.round(w * 0.15) + "px 'Barlow Condensed', sans-serif";
+    g.textAlign = "center";
+    g.fillText(String(b.title || "").toUpperCase(), w / 2, h * 0.86);
+    return c.toDataURL("image/png");
+  }
+
+  function setPlugin(a) {
+    var p = find(state.plugins, "id", a.id);
+    var ask = a.on && !p.asked && !a.files;
+    if (!ask) {
+      p.on = a.on;
+      p.asked = p.asked || a.on;
+      p.status = a.on ? "Running" : "Off";
+      changedState();
+    }
+    return filled("setPlugin", ask ? { plugins: state.plugins } : { plugins: state.plugins, question: null });
+  }
+
+  function setModule(id, changes) {
+    Object.assign(find(state.modules, "id", id), changes);
+    if (id === "kb7" && typeof changes.on === "boolean") {
+      now = situation(changes.on ? "running" : "without KB7");
+    }
+    state.devices = allDevices.filter(function (d) {
+      return find(state.modules, "id", d.id).on;
+    });
+    changedState();
+    return filled("setDevice", { modules: state.modules });
+  }
+
+  function rename(a) {
+    var m = find(state.modules, "id", a.id);
+    var name = String(a.name).trim() || m.product;
+    var d = find(allDevices, "id", a.id);
+    d.name = name;
+    d.renamed = name !== m.product;
+    if (!d.renamed) {
+      delete d.renamed;
+    }
+    return setModule(a.id, { name: name, renamed: name !== m.product });
+  }
+
+  function saveDisplayPad(a) {
+    Object.keys(a).forEach(function (key) {
+      state.displaypad[key] = a[key];
+    });
+    changedState();
+    return saved("saveDisplayPad");
+  }
+
+  function saveMotherboard(a) {
+    a.zones.forEach(function (z) {
+      Object.assign(find(state.motherboard.zones, "id", z.id), z);
+    });
+    changedState();
+    return file("saveMotherboard");
+  }
+
+  function serviceOf(a) {
+    var names = { g703: "Logitech LampArray Service", displaypad: "BaseCampService", motherboard: "RGBFusion.exe" };
+    return filled("service", { device: a.device, service: names[a.device], state: services[a.device] || (a.device === "motherboard" ? "none" : file("service").state) });
+  }
+
+  function done() {
+    return file("ok");
+  }
+
+  function nothing() {
+    return null;
+  }
+
+  var ANSWERS = {
+    alive: nothing,
+    changeFolder: done,
+    changeLogFolder: function (a) {
+      settings.logPath = a.dir + "\\commander.log";
+      return settings;
+    },
+    checkUpdate: function () { return file("update"); },
+    defaults: function () { return file("defaults"); },
+    deleteGameProfile: function (a) { return deleteGame(find(state.games, "id", a.id), a.files); },
+    deleteProfile: function (a) { return deleteGame(find(state.games, "kb7", a.profile), a.files); },
+    deviceLight: function () { return file("deviceLight"); },
+    deviceProfile: buttonsOf,
+    duplicateProfile: addProfile,
+    factoryReset: done,
+    folderInfo: function (a) { return filled("folderInfo", { dir: a.dir }); },
+    gameProfile: function (a) { return gameProfile(a.id); },
+    importFont: function () { return filled("path", { path: "media/fonts/example.ttf" }); },
+    importPicture: function () { return filled("path", { path: "media/pictures/example.png" }); },
+    installUpdate: function () { return file("update"); },
+    keepAsIs: done,
+    keptGameProfiles: function () {
+      return filled("keptGameProfiles", {
+        profiles: kept.map(function (k) {
+          return { id: k.id, name: k.name };
+        })
+      });
+    },
+    lightFrames: function (a) {
+      var out = file("lightFrames");
+      return filled("lightFrames", { simple: a.simple || out.simple, light: a.light || out.light });
+    },
+    lightingInfo: function () { return file("lightingInfo"); },
+    loadGameProfile: function (a) { return loadKept(a.id); },
+    mixer: function () { return file("mixer"); },
+    mouse: function () { return mouse; },
+    newProfile: addProfile,
+    openFolder: nothing,
+    openHelp: nothing,
+    openLog: nothing,
+    openProject: nothing,
+    placeButton: placeButton,
+    plugins: function () { return filled("plugins", { plugins: state.plugins }); },
+    profileInfo: function (a) {
+      var p = find(state.profiles, "number", a.profile);
+      return filled("profileInfo", { profile: a.profile, name: p.name, usedBy: [p.name], canDuplicate: state.profiles.length < 5 });
+    },
+    putProfilesBack: done,
+    renameDevice: rename,
+    renderButton: function (a) {
+      return { png: a.device === "displaypad" ? drawn(a.button, 102, 102) : drawn(a.button, 142, 148) };
+    },
+    renderLockPicture: function () { return filled("renderLockPicture", { png: drawn({ title: "Lock" }, 800, 240) }); },
+    restoreDefaults: done,
+    restoreMouseDefaults: function () { return filled("restoreMouseDefaults", { mouse: mouse }); },
+    runningPrograms: function () { return file("runningPrograms"); },
+    saveBegin: done,
+    saveDefaultsAgain: done,
+    saveDeviceLight: function () { return saved(); },
+    saveDeviceProfile: saveButtons,
+    saveDeviceProfiles: function (a) {
+      return filled("saveDeviceProfiles", {
+        versions: a.sides.map(function (side) {
+          return saveButtons(side).version;
+        })
+      });
+    },
+    saveDisplayPad: saveDisplayPad,
+    saveEnd: done,
+    saveGameProfile: saveGameProfile,
+    saveMotherboard: saveMotherboard,
+    saveMouse: function (a) {
+      Object.assign(mouse.profile, a.profile);
+      return filled("saveMouse", { mouse: mouse });
+    },
+    saveScreen: function (a) {
+      state.kb7.screenOffAfter = a.minutes;
+      state.keyboard.screenOff = a.minutes;
+      changedState();
+      return saved();
+    },
+    saveSettings: function (a) {
+      settings = Object.assign({}, settings, a);
+      return settings;
+    },
+    saveToKB7: done,
+    service: serviceOf,
+    serviceHelp: nothing,
+    setDefaultProfile: function (a) { return makeDefault(a.id); },
+    setDevice: function (a) { return setModule(a.id, { on: a.on }); },
+    setPlugin: setPlugin,
+    settings: function () { return settings; },
+    state: stateNow,
+    switchService: function (a) {
+      services[a.device] = a.on ? "running" : "off";
+      return filled("switchService", { on: a.on, state: services[a.device] });
+    },
+    update: function () { return file("update"); },
+    __pickFile: function () { return file("path"); },
+    __pickFolder: function () { return file("path"); },
+    __pickFont: function () { return file("path"); },
+    __pickPicture: function () { return file("path"); },
+    __pickProgram: function () { return file("path"); }
+  };
+  var UNANSWERED = ["__theme", "__height"];
+
+  function answer(m, plan) {
+    if (plan.error !== undefined) {
+      send({ id: m.id, error: plan.error });
+      return;
+    }
+    var result;
+    try {
+      if (!Object.prototype.hasOwnProperty.call(ANSWERS, m.call)) {
+        throw new Error("the stand-in does not know the call " + m.call);
+      }
+      if (NEEDS_FOLDER.indexOf(m.call) >= 0 && stateNow().loadError) {
+        send({ id: m.id, error: m.call + ": " + stateNow().loadError });
+        return;
+      }
+      result = plan.file ? file(plan.file) : ANSWERS[m.call](m.args);
+      if (plan.change) {
+        result = copy(result);
+        merge(result, plan.change);
+      }
+    } catch (err) {
+      console.error(String(err && err.stack || err));
+      send({ id: m.id, error: String(err) });
+      return;
+    }
+    send({ id: m.id, result: result });
+  }
+
+  function onCall(text) {
+    var m = JSON.parse(text);
+    setTimeout(function () {
+      send(m);
+    }, 0);
+    calls.push({ call: m.call, args: m.args === undefined ? null : m.args });
+    if (UNANSWERED.indexOf(m.call) >= 0) {
+      return;
+    }
+    var plan = (plans[m.call] || []).shift() || {};
+    var go = function () {
+      answer(m, plan);
+    };
+    if (plan.wait) {
+      held.push({ call: m.call, go: go });
+      return;
+    }
+    setTimeout(go, plan.after || ANSWER_MS);
+  }
+
+  window.chrome = window.chrome || {};
+  window.chrome.webview = {
+    postMessage: onCall,
+    addEventListener: function (type, fn) {
+      if (type === "message") {
+        listeners.push(fn);
+      }
+    }
+  };
+
+  window.standIn = {
+    calls: calls,
+    become: become,
+    next: function (call, plan) {
+      (plans[call] = plans[call] || []).push(plan);
+    },
+    release: function (call) {
+      var waiting = held.filter(function (h) {
+        return h.call === call;
+      });
+      held = held.filter(function (h) {
+        return h.call !== call;
+      });
+      waiting.forEach(function (h) {
+        h.go();
+      });
+      return waiting.length;
+    },
+    emit: emit
+  };
+}());

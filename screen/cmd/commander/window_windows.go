@@ -478,7 +478,7 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 		CheckUpdates: appdata.LoadCheckUpdates,
 		SetCheckUpdates: func(on bool) error {
 			// The check runs on its own: the call answers at once.
-			return setCheckUpdates(on, func() { go u.check(ctx, false) }, logf)
+			return setCheckUpdates(on, func() { go func() { defer panics.Log(); u.check(ctx, false) }() }, logf)
 		},
 		Theme:    appdata.LoadTheme,
 		SetTheme: appdata.SaveTheme,

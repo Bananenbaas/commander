@@ -1,0 +1,1126 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+[[data]]
+file = "internal/deviceread/razer_products.go"
+reason = "The table of Razer products, one row per product, without functions"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "cmd/commander/folders.go"
+what = "lines"
+number = 650
+reason = "Under the limit by less than 10 lines, or on it, when the rule came; the room lets a small fix fit"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "cmd/commander/main_windows.go"
+what = "function commander"
+number = 350
+reason = "Longer than the limit from before the rule; it is split when its package is cleaned up"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "cmd/commander/window_windows.go"
+what = "function controlDeps"
+number = 150
+reason = "Longer than the limit from before the rule; it is split when its package is cleaned up"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "cmd/kb7screen/cli.go"
+what = "function parseArgs"
+number = 150
+reason = "Longer than the limit from before the rule; it is split when its package is cleaned up"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "cmd/kb7screen/main.go"
+what = "lines"
+number = 650
+reason = "Longer than the limit from before the rule; it is split by subject when its package is cleaned up"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/apply/apply.go"
+what = "function ApplyOn"
+number = 150
+reason = "Under the limit by less than 10 lines, or on it, when the rule came; the room lets a small fix fit"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/apply/apply.go"
+what = "lines"
+number = 850
+reason = "Longer than the limit from before the rule; it is split by subject when its package is cleaned up"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/apply/apply_test.go"
+what = "lines"
+number = 1650
+reason = "Longer than the limit from before the rule; it is split with the code it tests"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/apply/defaults.go"
+what = "function WriteDefaults"
+number = 150
+reason = "Under the limit by less than 10 lines, or on it, when the rule came; the room lets a small fix fit"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/apply/defaults_test.go"
+what = "lines"
+number = 1050
+reason = "Under the limit by less than 10 lines, or on it, when the rule came; the room lets a small fix fit"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/control/control.go"
+what = "function Service.handle"
+number = 300
+reason = "Longer than the limit from before the rule; it is split when its package is cleaned up"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/control/control.go"
+what = "function Service.state"
+number = 150
+reason = "Longer than the limit from before the rule; it is split when its package is cleaned up"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/control/control.go"
+what = "lines"
+number = 1100
+reason = "Longer than the limit from before the rule; it is split by subject when its package is cleaned up"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/control/move.go"
+what = "function Service.saveDeviceProfiles"
+number = 150
+reason = "Longer than the limit from before the rule; it is split when its package is cleaned up"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/devicetest/run.go"
+what = "lines"
+number = 1250
+reason = "It came with the code of 0.3.0-beta.3"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/displaypad/loop.go"
+what = "lines"
+number = 800
+reason = "Longer than the limit from before the rule; it is split by subject when its package is cleaned up"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/gui/assets_test.go"
+what = "lines"
+number = 2100
+reason = "Longer than the limit from before the rule; it is split with the code it tests"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/gui/gui_windows.go"
+what = "lines"
+number = 750
+reason = "Longer than the limit from before the rule; it is split by subject when its package is cleaned up"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/gui/web/app.css"
+what = "lines"
+number = 2400
+reason = "Not split yet; it follows the split of app.js"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/gui/web/app.js"
+what = "lines"
+number = 4100
+reason = "Not split yet; the window is split page by page, after the check in a real browser is there. Raised from 4050 to 4100: It came with the code of 0.3.0-beta.3"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/gui/web/buttons.js"
+what = "function create"
+number = 2500
+reason = "Not split yet; it follows the split of app.js"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/gui/web/buttons.js"
+what = "lines"
+number = 2850
+reason = "Not split yet; it follows the split of app.js"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/gui/web/defaults.js"
+what = "function createDefaults"
+number = 350
+reason = "Not split yet; it follows the split of app.js"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/gui/web/displaypad.js"
+what = "function create"
+number = 750
+reason = "Not split yet; it follows the split of app.js. Raised from 700 to 750: It came with the code of 0.3.0-beta.3"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/gui/web/displaypad.js"
+what = "lines"
+number = 800
+reason = "Not split yet; it follows the split of app.js. Raised from 750 to 800: It came with the code of 0.3.0-beta.3"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/gui/web/games.js"
+what = "function create"
+number = 900
+reason = "Not split yet; it follows the split of app.js"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/gui/web/games.js"
+what = "lines"
+number = 1400
+reason = "Not split yet; it follows the split of app.js"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/gui/web/lightadv.js"
+what = "function create"
+number = 1050
+reason = "Not split yet; it follows the split of app.js"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/gui/web/lightadv.js"
+what = "function makeControl"
+number = 350
+reason = "Not split yet; it follows the split of app.js"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/gui/web/lightadv.js"
+what = "lines"
+number = 1450
+reason = "Not split yet; it follows the split of app.js"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/gui/web/lighting.js"
+what = "function create"
+number = 1850
+reason = "Not split yet; it follows the split of app.js"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/gui/web/lighting.js"
+what = "lines"
+number = 2250
+reason = "Not split yet; it follows the split of app.js"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/gui/web/motherboard.js"
+what = "function create"
+number = 400
+reason = "Not split yet; it follows the split of app.js. Raised from 350 to 400: It came with the code of 0.3.0-beta.3"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/gui/web/mouse.js"
+what = "function createMouse"
+number = 1200
+reason = "Not split yet; it follows the split of app.js"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/gui/web/mouse.js"
+what = "lines"
+number = 1700
+reason = "Not split yet; it follows the split of app.js. Raised from 1650 to 1700: It came with the code of 0.3.0-beta.3"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/icon/syso.go"
+what = "function Resources"
+number = 200
+reason = "Longer than the limit from before the rule; it is split when its package is cleaned up"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/keyboard/keyboard_test.go"
+what = "lines"
+number = 1100
+reason = "Longer than the limit from before the rule; it is split with the code it tests"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/layout/games.go"
+what = "function loadGames"
+number = 150
+reason = "Longer than the limit from before the rule; it is split when its package is cleaned up"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/layout/layout.go"
+what = "function buildButton"
+number = 150
+reason = "Under the limit by less than 10 lines, or on it, when the rule came; the room lets a small fix fit"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/layout/layout.go"
+what = "lines"
+number = 750
+reason = "Longer than the limit from before the rule; it is split by subject when its package is cleaned up"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/lightedit/lightedit.go"
+what = "function readLayer"
+number = 150
+reason = "Longer than the limit from before the rule; it is split when its package is cleaned up"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/mouse/save.go"
+what = "function Owner.save"
+number = 200
+reason = "Longer than the limit from before the rule; it is split when its package is cleaned up"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/plugin/manager.go"
+what = "function Manager.once"
+number = 200
+reason = "Longer than the limit from before the rule; it is split when its package is cleaned up"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/plugin/manager.go"
+what = "lines"
+number = 1150
+reason = "Longer than the limit from before the rule; it is split by subject when its package is cleaned up"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/run/run.go"
+what = "lines"
+number = 1000
+reason = "Longer than the limit from before the rule; it is split by subject when its package is cleaned up"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/run/run_test.go"
+what = "lines"
+number = 2350
+reason = "Longer than the limit from before the rule; it is split with the code it tests"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/store/convert.go"
+what = "function placing.fit"
+number = 150
+reason = "Longer than the limit from before the rule; it is split when its package is cleaned up"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/store/convert.go"
+what = "lines"
+number = 1700
+reason = "Longer than the limit from before the rule; it is split by subject when its package is cleaned up"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/store/games.go"
+what = "function SaveGame"
+number = 150
+reason = "Longer than the limit from before the rule; it is split when its package is cleaned up"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/store/games.go"
+what = "function renameSteps"
+number = 150
+reason = "Longer than the limit from before the rule; it is split when its package is cleaned up"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/store/kept.go"
+what = "function LoadKept"
+number = 200
+reason = "Longer than the limit from before the rule; it is split when its package is cleaned up"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/store/together.go"
+what = "function SaveSides"
+number = 150
+reason = "Longer than the limit from before the rule; it is split when its package is cleaned up"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/store/view.go"
+what = "function rewrite.plan"
+number = 150
+reason = "Longer than the limit from before the rule; it is split when its package is cleaned up"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/supervisor/supervisor.go"
+what = "function New"
+number = 150
+reason = "Under the limit by less than 10 lines, or on it, when the rule came; the room lets a small fix fit"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/supervisor/supervisor.go"
+what = "function Supervisor.Serve"
+number = 150
+reason = "Under the limit by less than 10 lines, or on it, when the rule came; the room lets a small fix fit"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/supervisor/supervisor.go"
+what = "function Supervisor.defaultsWork"
+number = 150
+reason = "Longer than the limit from before the rule; it is split when its package is cleaned up"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/supervisor/supervisor.go"
+what = "lines"
+number = 1600
+reason = "Longer than the limit from before the rule; it is split by subject when its package is cleaned up"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/supervisor/supervisor_test.go"
+what = "lines"
+number = 2100
+reason = "Longer than the limit from before the rule; it is split with the code it tests"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/tray/tray_windows.go"
+what = "function windowProc"
+number = 150
+reason = "Under the limit by less than 10 lines, or on it, when the rule came; the room lets a small fix fit"
+date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/tray/tray_windows.go"
+what = "lines"
+number = 700
+reason = "Longer than the limit from before the rule; it is split by subject when its package is cleaned up"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "cmd/commander"
+what = "device displaypad"
+number = 1
+reason = "The KB7 and the DisplayPad are not wired through their modules alone yet"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "cmd/commander"
+what = "device kb7"
+number = 3
+reason = "The KB7 and the DisplayPad are not wired through their modules alone yet"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "cmd/commander"
+what = "uses access"
+number = 1
+reason = "The KB7 and the DisplayPad are not wired through their modules alone yet"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "cmd/commander"
+what = "uses defaults"
+number = 1
+reason = "The KB7 and the DisplayPad are not wired through their modules alone yet"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "cmd/commander"
+what = "uses modules/displaypad"
+number = 1
+reason = "The KB7 and the DisplayPad are not wired through their modules alone yet"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "cmd/commander"
+what = "uses modules/kb7"
+number = 1
+reason = "The KB7 and the DisplayPad are not wired through their modules alone yet"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "cmd/commander"
+what = "uses run"
+number = 1
+reason = "The KB7 and the DisplayPad are not wired through their modules alone yet"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "cmd/commander"
+what = "uses supervisor"
+number = 1
+reason = "The KB7 and the DisplayPad are not wired through their modules alone yet"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/appdata"
+what = "device kb7"
+number = 3
+reason = "Knows a device from before the device modules; it moves to the device's module"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/control"
+what = "device displaypad"
+number = 25
+reason = "The window calls of the devices still stand in control; they move to the device's module"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/control"
+what = "device g703"
+number = 19
+reason = "The window calls of the devices still stand in control; they move to the device's module. Raised from 18 to 19: It came with the code of 0.3.0-beta.3"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/control"
+what = "device kb7"
+number = 27
+reason = "The window calls of the devices still stand in control; they move to the device's module"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/control"
+what = "device motherboard"
+number = 10
+reason = "Built before the parts the devices share were moved; it moves with them. Raised from 8 to 10: It came with the code of 0.3.0-beta.3"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/control"
+what = "uses access"
+number = 1
+reason = "The window calls of the devices still stand in control; they move to the device's module"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/control"
+what = "uses apply"
+number = 1
+reason = "The window calls of the devices still stand in control; they move to the device's module"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/control"
+what = "uses defaults"
+number = 1
+reason = "The window calls of the devices still stand in control; they move to the device's module"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/control"
+what = "uses displaypad"
+number = 1
+reason = "The window calls of the devices still stand in control; they move to the device's module"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/control"
+what = "uses g703"
+number = 1
+reason = "The window calls of the devices still stand in control; they move to the device's module"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/control"
+what = "uses gigabyte"
+number = 1
+reason = "Built before the parts the devices share were moved; it moves with them"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/control"
+what = "uses hidpp"
+number = 1
+reason = "The window calls of the devices still stand in control; they move to the device's module"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/control"
+what = "uses mouse"
+number = 1
+reason = "The window calls of the devices still stand in control; they move to the device's module"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/control"
+what = "uses proto"
+number = 1
+reason = "It takes the KB7's limits (name length, screen timeout) from its frames; they move to the KB7's own code"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/control"
+what = "uses run"
+number = 1
+reason = "The window calls of the devices still stand in control; they move to the device's module"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/control"
+what = "uses supervisor"
+number = 1
+reason = "The window calls of the devices still stand in control; they move to the device's module"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/device"
+what = "device kb7"
+number = 1
+reason = "It came with the code of 0.3.0-beta.3"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/deviceread"
+what = "uses g703"
+number = 1
+reason = "It came with the code of 0.3.0-beta.3"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/deviceread"
+what = "uses hidpp"
+number = 1
+reason = "It came with the code of 0.3.0-beta.3"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/devicetest"
+what = "uses gigabyte"
+number = 1
+reason = "It came with the code of 0.3.0-beta.3"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/gameswitch"
+what = "device kb7"
+number = 6
+reason = "Knows a device from before the device modules; it moves to the device's module"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/gui/web/app.js"
+what = "device g703"
+number = 15
+reason = "The window still knows the devices it was built for; it moves to the device's page in the split. Raised from 13 to 15: It came with the code of 0.3.0-beta.3"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/gui/web/app.js"
+what = "device kb7"
+number = 61
+reason = "The window still knows the devices it was built for; it moves to the device's page in the split. Raised from 54 to 61: It came with the code of 0.3.0-beta.3"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/gui/web/buttons.js"
+what = "device displaypad"
+number = 1
+reason = "The window still knows the devices it was built for; it moves to the device's page in the split"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/gui/web/buttons.js"
+what = "device kb7"
+number = 6
+reason = "The window still knows the devices it was built for; it moves to the device's page in the split"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/gui/web/defaults.js"
+what = "uses games.js"
+number = 1
+reason = "The question dialog stands in the page of the game profiles; it becomes a component"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/gui/web/games.js"
+what = "device displaypad"
+number = 6
+reason = "The window still knows the devices it was built for; it moves to the device's page in the split"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/gui/web/games.js"
+what = "device g703"
+number = 6
+reason = "The window still knows the devices it was built for; it moves to the device's page in the split"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/gui/web/games.js"
+what = "device kb7"
+number = 21
+reason = "The window still knows the devices it was built for; it moves to the device's page in the split"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/gui/web/mouse.js"
+what = "uses games.js"
+number = 1
+reason = "The question dialog stands in the page of the game profiles; it becomes a component"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/gui/web/mousepic.js"
+what = "device g703"
+number = 1
+reason = "The table of the mouse drawings names each mouse by its id; the G703's drawing moves to its page in the split"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/gui/web/profile.js"
+what = "uses games.js"
+number = 1
+reason = "The question dialog stands in the page of the game profiles; it becomes a component"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/gui/web/service.js"
+what = "device displaypad"
+number = 2
+reason = "The window still knows the devices it was built for; it moves to the device's page in the split"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/gui/web/service.js"
+what = "device g703"
+number = 2
+reason = "The window still knows the devices it was built for; it moves to the device's page in the split"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/gui/web/service.js"
+what = "device motherboard"
+number = 1
+reason = "It came with the code of 0.3.0-beta.3"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/layout"
+what = "device displaypad"
+number = 3
+reason = "Knows a device from before the device modules; it moves to the device's module"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/layout"
+what = "device kb7"
+number = 5
+reason = "Knows a device from before the device modules; it moves to the device's module"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/layout"
+what = "device motherboard"
+number = 2
+reason = "Built before the parts the devices share were moved; it moves with them"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/layout"
+what = "uses proto"
+number = 1
+reason = "It takes the KB7's limits (name length, screen timeout) from its frames; they move to the KB7's own code"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/light"
+what = "uses proto"
+number = 1
+reason = "It makes the lighting frames of the KB7 itself; they move to the KB7's own code"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/module"
+what = "uses run"
+number = 1
+reason = "The step runner stands in the loop of the KB7; it moves to action"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/modules/displaypad"
+what = "uses run"
+number = 1
+reason = "The step runner stands in the loop of the KB7; it moves to action"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/modules/gigabyte"
+what = "uses store"
+number = 1
+reason = "Built before the parts the devices share were moved; it moves with them"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/store"
+what = "device displaypad"
+number = 12
+reason = "The files of the devices are still written and converted in store; they move to the device's module"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/store"
+what = "device g703"
+number = 6
+reason = "The files of the devices are still written and converted in store; they move to the device's module"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/store"
+what = "device kb7"
+number = 23
+reason = "The files of the devices are still written and converted in store; they move to the device's module"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/store"
+what = "uses apply"
+number = 1
+reason = "The files of the devices are still written and converted in store; they move to the device's module"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/store"
+what = "uses defaults"
+number = 1
+reason = "The files of the devices are still written and converted in store; they move to the device's module"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/store"
+what = "uses ledger"
+number = 1
+reason = "The files of the devices are still written and converted in store; they move to the device's module"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/store"
+what = "uses mouse"
+number = 1
+reason = "The files of the devices are still written and converted in store; they move to the device's module"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/store"
+what = "uses proto"
+number = 1
+reason = "It takes the KB7's limits (name length, screen timeout) from its frames; they move to the KB7's own code"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/supervisor"
+what = "uses store"
+number = 1
+reason = "It converts an older configuration folder before the KB7's loop reads it"
+date = "2026-12-24"
+
+[[exception]]
+rule = 12
+place = "internal/gui/web/app.css"
+what = "color of .bpreview.lock"
+number = 1
+reason = "A picture of a device"
+date = "2026-12-24"
+
+[[exception]]
+rule = 12
+place = "internal/gui/web/app.css"
+what = "color of .bpreview.pad"
+number = 1
+reason = "A picture of a device"
+date = "2026-12-24"
+
+[[exception]]
+rule = 12
+place = "internal/gui/web/app.css"
+what = "contrast of --accent on --bg-sunk, theme light"
+number = 2.32
+reason = "The accent colors the numbers of the steps, which is too light on the light theme"
+date = "2026-12-24"
+
+[[exception]]
+rule = 12
+place = "internal/gui/web/app.css"
+what = "contrast of --accent on the selected fill, theme light"
+number = 2.54
+reason = "The accent colors the numbers of the steps, which is too light on the light theme"
+date = "2026-12-24"
+
+[[exception]]
+rule = 12
+place = "internal/gui/web/app.css"
+what = "width of .bgrid"
+number = 1
+reason = "A picture of a device"
+date = "2026-12-24"
+
+[[exception]]
+rule = 12
+place = "internal/gui/web/app.css"
+what = "width of .bgrid.pad"
+number = 1
+reason = "A picture of a device"
+date = "2026-12-24"
+
+[[exception]]
+rule = 12
+place = "internal/gui/web/app.css"
+what = "width of .binput.bms"
+number = 1
+reason = "A field or column for a short number, not made to grow with the font yet"
+date = "2026-12-24"
+
+[[exception]]
+rule = 12
+place = "internal/gui/web/app.css"
+what = "width of .bpreview"
+number = 1
+reason = "A picture of a device"
+date = "2026-12-24"
+
+[[exception]]
+rule = 12
+place = "internal/gui/web/app.css"
+what = "width of .bpreview.pad"
+number = 1
+reason = "A picture of a device"
+date = "2026-12-24"
+
+[[exception]]
+rule = 12
+place = "internal/gui/web/app.css"
+what = "width of .lfld-head > .lnum"
+number = 1
+reason = "A field or column for a short number, not made to grow with the font yet"
+date = "2026-12-24"
+
+[[exception]]
+rule = 12
+place = "internal/gui/web/app.css"
+what = "width of .lnum"
+number = 1
+reason = "A field or column for a short number, not made to grow with the font yet"
+date = "2026-12-24"
+
+[[exception]]
+rule = 12
+place = "internal/gui/web/app.css"
+what = "width of .mpnum"
+number = 1
+reason = "A field or column for a short number, not made to grow with the font yet"
+date = "2026-12-24"
+
+[[exception]]
+rule = 12
+place = "internal/gui/web/app.css"
+what = "width of .mrow"
+number = 1
+reason = "The last column of the volume mixer holds a word (muted, playing) and the one before it a number; not made to grow with the font yet"
+date = "2026-12-24"
+
+[[exception]]
+rule = 12
+place = "internal/gui/web/app.js"
+what = "colors"
+number = 3
+reason = "Black and white of an SVG mask, never seen as a color"
+date = "2026-12-24"
+
+[[exception]]
+rule = 12
+place = "internal/gui/web/buttons.js"
+what = "colors"
+number = 9
+reason = "Colors a user can give a lamp or a button, and the lamps in a picture of a device"
+date = "2026-12-24"
+
+[[exception]]
+rule = 12
+place = "internal/gui/web/lightadv.js"
+what = "colors"
+number = 4
+reason = "Colors a user can give a lamp or a button, and the lamps in a picture of a device"
+date = "2026-12-24"
+
+[[exception]]
+rule = 12
+place = "internal/gui/web/lighting.js"
+what = "colors"
+number = 10
+reason = "Colors a user can give a lamp, and copies of --accent and --line for the picture of the keyboard, used only when the variable cannot be read"
+date = "2026-12-24"
+
+[[exception]]
+rule = 12
+place = "internal/gui/web/lightparts.js"
+what = "colors"
+number = 1
+reason = "Colors of the lamps in a picture of a device"
+date = "2026-12-24"
+
+[[exception]]
+rule = 12
+place = "internal/gui/web/mouse.js"
+what = "colors"
+number = 2
+reason = "White for a lamp without a color: one in the picture of the mouse, one as the start of a color field"
+date = "2026-12-24"
+
+[[exception]]
+rule = 12
+place = "internal/gui/web/mousepic.js"
+what = "colors"
+number = 10
+reason = "Colors of the lamps in a picture of a device, and black and white of its SVG masks, never seen as a color"
+date = "2026-12-24"

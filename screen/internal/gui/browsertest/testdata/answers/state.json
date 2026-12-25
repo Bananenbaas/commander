@@ -1,0 +1,263 @@
+{
+  "version": "v0.9.0",
+  "phase": "running",
+  "status": "Space Trader",
+  "failed": false,
+  "error": "",
+  "errorFrom": "",
+  "keyboard": {
+    "connected": true,
+    "waiting": "",
+    "profile": 1,
+    "name": "Space Trader",
+    "game": "Space Trader",
+    "rest": false,
+    "restKind": "",
+    "changed": false,
+    "changedBy": "",
+    "screenOff": 5,
+    "screenFailed": ""
+  },
+  "devices": [
+    {
+      "id": "kb7",
+      "name": "KB7",
+      "known": true,
+      "connected": true
+    },
+    {
+      "id": "g703",
+      "name": "G703",
+      "known": true,
+      "connected": true,
+      "status": "connected",
+      "tone": "ok"
+    },
+    {
+      "id": "displaypad",
+      "name": "DisplayPad",
+      "known": true,
+      "connected": true,
+      "status": "connected",
+      "tone": "ok"
+    },
+    {
+      "id": "motherboard",
+      "name": "X570 AORUS MASTER",
+      "known": true,
+      "connected": true,
+      "status": "connected",
+      "tone": "ok"
+    }
+  ],
+  "folder": "C:\\Example\\Commander",
+  "loadError": "",
+  "profiles": [
+    {
+      "number": 0,
+      "name": "Desktop",
+      "file": "C:\\Example\\Commander\\devices\\kb7\\profiles\\desktop.toml",
+      "buttons": 9,
+      "lit": true
+    },
+    {
+      "number": 1,
+      "name": "Space Trader",
+      "file": "C:\\Example\\Commander\\devices\\kb7\\profiles\\space-trader.toml",
+      "buttons": 9,
+      "lit": true
+    },
+    {
+      "number": 2,
+      "name": "Deep Dive",
+      "file": "C:\\Example\\Commander\\devices\\kb7\\profiles\\deep-dive.toml",
+      "buttons": 9,
+      "lit": true
+    }
+  ],
+  "games": [
+    {
+      "id": "profiles/space-trader.toml",
+      "name": "Space Trader",
+      "program": "SpaceTrader.exe",
+      "kb7": 1,
+      "file": "C:\\Example\\Commander\\profiles\\space-trader.toml"
+    },
+    {
+      "id": "profiles/deep-dive.toml",
+      "name": "Deep Dive",
+      "program": "DeepDive.exe",
+      "kb7": 2,
+      "file": "C:\\Example\\Commander\\profiles\\deep-dive.toml"
+    },
+    {
+      "id": "profiles/music.toml",
+      "name": "Music",
+      "program": "Player.exe",
+      "kb7": null,
+      "file": "C:\\Example\\Commander\\profiles\\music.toml"
+    }
+  ],
+  "desktop": {
+    "name": "Desktop",
+    "kb7": 0
+  },
+  "kb7": {
+    "screenOffAfter": 5,
+    "places": 5,
+    "inUse": 3
+  },
+  "displaypad": {
+    "connected": true,
+    "baseCamp": false,
+    "picturesFailed": false,
+    "brightness": 60,
+    "lockPicture": "media/pictures/lock.png",
+    "lockZoom": null,
+    "lockX": null,
+    "lockY": null,
+    "loadError": ""
+  },
+  "motherboard": {
+    "connected": true,
+    "held": false,
+    "loadError": "",
+    "zones": [
+      {
+        "id": "d_led",
+        "label": "Fans and strips (D_LED1, D_LED2)",
+        "effect": "color",
+        "color": "#00AAFF",
+        "brightness": 80,
+        "speed": 3
+      },
+      {
+        "id": "io_cover",
+        "label": "I/O cover",
+        "effect": "breathing",
+        "color": "#FF9A3D",
+        "brightness": 100,
+        "speed": 2
+      },
+      {
+        "id": "pcie",
+        "label": "PCIe slots",
+        "effect": "cycle",
+        "color": "#FFFFFF",
+        "brightness": 100,
+        "speed": 3
+      },
+      {
+        "id": "led_c",
+        "label": "Fans and strips (LED_C1, LED_C2)",
+        "effect": "",
+        "color": "#FFFFFF",
+        "brightness": 100,
+        "speed": 3
+      }
+    ],
+    "adjusts": {
+      "breathing": {
+        "brightness": true,
+        "speed": true
+      },
+      "color": {
+        "brightness": true,
+        "speed": false
+      },
+      "cycle": {
+        "brightness": true,
+        "speed": true
+      },
+      "off": {
+        "brightness": false,
+        "speed": false
+      }
+    }
+  },
+  "modules": [
+    {
+      "id": "kb7",
+      "name": "KB7",
+      "product": "KB7",
+      "lead": "Turtle Beach Command Series · touchscreen, per-key lighting, volume mixer",
+      "on": true,
+      "renamed": false,
+      "buttons": false
+    },
+    {
+      "id": "g703",
+      "name": "G703",
+      "product": "G703",
+      "lead": "Logitech G703 LIGHTSPEED · wireless mouse",
+      "on": true,
+      "renamed": false,
+      "buttons": false
+    },
+    {
+      "id": "displaypad",
+      "name": "DisplayPad",
+      "product": "DisplayPad",
+      "lead": "Mountain DisplayPad · 12 buttons with a screen each",
+      "on": true,
+      "renamed": false,
+      "buttons": true
+    },
+    {
+      "id": "motherboard",
+      "name": "X570 AORUS MASTER",
+      "product": "X570 AORUS MASTER",
+      "lead": "Gigabyte X570 AORUS MASTER · motherboard",
+      "on": true,
+      "renamed": false,
+      "buttons": false
+    }
+  ],
+  "plugins": [
+    {
+      "id": "clock",
+      "name": "Clock",
+      "on": false,
+      "asked": false,
+      "status": "Off",
+      "log": "",
+      "values": [],
+      "actions": [],
+      "signals": []
+    },
+    {
+      "id": "gauges",
+      "name": "Gauges",
+      "on": true,
+      "asked": true,
+      "status": "Running",
+      "log": "",
+      "values": [
+        {
+          "id": "speed",
+          "name": "Speed"
+        },
+        {
+          "id": "fuel",
+          "name": "Fuel"
+        }
+      ],
+      "actions": [
+        {
+          "id": "refuel",
+          "name": "Refuel"
+        }
+      ],
+      "signals": [
+        {
+          "id": "low",
+          "name": "Low fuel"
+        }
+      ]
+    }
+  ],
+  "activeGame": {
+    "device": "kb7",
+    "name": "Space Trader"
+  }
+}

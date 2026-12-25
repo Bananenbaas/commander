@@ -115,7 +115,7 @@ func Watch(ctx context.Context, on func(locked bool)) error {
 			return
 		}
 		ready <- nil
-		stop := context.AfterFunc(ctx, func() { procPostMessage.Call(hwnd, wmClose, 0, 0) })
+		stop := context.AfterFunc(ctx, func() { defer panics.Log(); procPostMessage.Call(hwnd, wmClose, 0, 0) })
 		defer stop()
 		var m winMsg
 		for {

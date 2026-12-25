@@ -97,7 +97,7 @@ func Serve(ctx context.Context, conn io.ReadWriteCloser, h Handler, events <-cha
 	ctx, cancel := context.WithCancel(ctx)
 	// Closing conn when ctx ends also releases a write that is blocked on a
 	// peer that does not read.
-	stop := context.AfterFunc(ctx, func() { conn.Close() })
+	stop := context.AfterFunc(ctx, func() { defer panics.Log(); conn.Close() })
 	out := &writer{w: conn}
 	var wg sync.WaitGroup
 	slots := make(chan struct{}, MaxCalls)

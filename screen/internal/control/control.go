@@ -399,7 +399,7 @@ func (s *Service) saveBegin() {
 	s.bmu.Lock()
 	defer s.bmu.Unlock()
 	s.batching, s.batched = true, store.NoChange
-	s.batchTimer = time.AfterFunc(batchLimit, s.saveEnd)
+	s.batchTimer = time.AfterFunc(batchLimit, func() { defer panics.Log(); s.saveEnd() })
 }
 
 // saveEnd ends the batch and does what its saves asked for.
