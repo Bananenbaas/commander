@@ -139,9 +139,12 @@
       if (!pg.draft) {
         return false;
       }
-      var s = saved();
-      return pg.draft.brightness !== s.brightness || pg.draft.lockPicture !== s.lockPicture ||
-        pg.draft.lockZoom !== s.lockZoom || pg.draft.lockX !== s.lockX || pg.draft.lockY !== s.lockY;
+      return differs(pg.draft, saved());
+    }
+
+    function differs(a, b) {
+      return a.brightness !== b.brightness || a.lockPicture !== b.lockPicture ||
+        a.lockZoom !== b.lockZoom || a.lockX !== b.lockX || a.lockY !== b.lockY;
     }
 
     function isDirty() {
@@ -811,7 +814,9 @@
           draw();
           return false;
         }
-        pg.draft = null;
+        if (pg.draft && !differs(pg.draft, sent)) {
+          pg.draft = null;
+        }
         pg.waits = !res.connected;
         pg.note = res.connected ? "" : api.savedLater(DEVICE);
         draw();

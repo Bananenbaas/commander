@@ -351,6 +351,27 @@ func TestOlderReadOfAKB7ProfileAnswersLast(t *testing.T) {
 	}
 }
 
+func TestEditDuringTheSaveBeforeLeaving(t *testing.T) {
+	p := open(t, screen{})
+	p.editShortName("ST")
+	clicking(keyed("nav:updates"))(p)
+	p.next("saveGameProfile", object{"wait": true})
+	clicking(saveButton)(p)
+	p.write("#gp-short", "AR")
+	p.forward(time.Second)
+	p.release("saveGameProfile", 1)
+	p.forward(time.Second)
+	same(t, "the page after the save", p.seen().Page, aGame)
+	same(t, "the short name after the save", p.value("#gp-short"), "STAR")
+	p.bar("after the save", leavingGame)
+	p.fromNow()
+	clicking(saveButton)(p)
+	same(t, "the page after the next save", p.seen().Page, "updates")
+	if saves := p.asked("saveGameProfile"); len(saves) != 1 || !strings.Contains(saves[0], `"shortName":"STAR"`) {
+		t.Errorf("the next saves are %q", saves)
+	}
+}
+
 const locked = `deviceProfile: open C:\Example\Commander\devices\kb7\profiles\desktop.toml: The process cannot access the file because it is being used by another process.`
 
 func TestMovedToAProfileThatDoesNotLoad(t *testing.T) {

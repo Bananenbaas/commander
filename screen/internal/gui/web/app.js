@@ -2628,7 +2628,7 @@
         app.savedAtRest = true;
       }
       if (!failed && go) {
-        go();
+        whenSaved(go);
         return;
       }
       if (failed && failed.tab) {
