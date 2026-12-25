@@ -84,7 +84,7 @@ func TestLineOfAPlacementThatFails(t *testing.T) {
 		p.dragAndDrop(at(1), keyed("profile:2"), still)
 		p.release("placeButton", 1)
 		p.forward(time.Second)
-		same(t, "the errors", p.seen().Errors, []string{full + " Could not read this profile. Something broke."})
+		same(t, "the errors", p.seen().Errors, []string{full + " Could not read Deep Dive on the KB7. Something broke."})
 		same(t, "the buttons", p.titlesShown(), firstPage)
 	})
 	t.Run("a save that fails before a copy", func(t *testing.T) {

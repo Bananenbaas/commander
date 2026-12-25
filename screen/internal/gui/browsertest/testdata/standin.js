@@ -291,7 +291,11 @@
   }
 
   function lightOf(a) {
-    lights[a.profile] = lights[a.profile] || file("deviceLight");
+    if (!lights[a.profile]) {
+      lights[a.profile] = file("deviceLight");
+      lights[a.profile].name = (find(state.profiles, "number", a.profile) || { name: "" }).name;
+      lights[a.profile].file = "devices/kb7/profiles/" + (a.profile ? "profile-" + (a.profile + 1) : "desktop") + ".toml";
+    }
     return lights[a.profile];
   }
 

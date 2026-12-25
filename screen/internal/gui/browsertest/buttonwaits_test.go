@@ -216,7 +216,7 @@ func TestDragOntoAFullProfile(t *testing.T) {
 	p.bar("after the drag", "")
 	p.next("placeButton", object{"error": "placeButton: something broke"})
 	p.dragAndDrop(at(0), keyed("profile:0"), still)
-	same(t, "the errors of a call that fails", p.seen().Errors, []string{"Could not read this profile. Something broke."})
+	same(t, "the errors of a call that fails", p.seen().Errors, []string{"Could not read Desktop on the KB7. Something broke."})
 	p.deleteAt(0)
 	same(t, "the errors after the next change", p.seen().Errors, []string{})
 }
@@ -553,12 +553,12 @@ func TestPlacedInAProfileThatDoesNotLoad(t *testing.T) {
 		p := open(t, screen{})
 		p.next("deviceProfile", object{"error": "deviceProfile: the file is used by another program"})
 		p.dragAndDrop(at(0), keyed("profile:0"), still)
-		same(t, "the errors after the move", p.seen().Errors, []string{"Could not read this profile. The file is used by another program."})
+		same(t, "the errors after the move", p.seen().Errors, []string{"Could not read Desktop. The file is used by another program."})
 		p.bar("after the move", kb7Waits)
 		if answer == saveButton {
 			p.next("saveDeviceProfiles", object{"file": "save.failed"})
 			clicking(answer)(p)
-			same(t, "the errors after a failed save", p.seen().Errors, []string{"Could not read this profile. The file is used by another program.", "Could not save. The drive is full."})
+			same(t, "the errors after a failed save", p.seen().Errors, []string{"Could not read Desktop. The file is used by another program.", "Could not save. The drive is full."})
 			p.bar("after a failed save", kb7Waits)
 		}
 		p.fromNow()

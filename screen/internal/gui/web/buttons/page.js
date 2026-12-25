@@ -240,7 +240,7 @@
 
     function drawNotes(saved) {
       var shown = !set.hidden;
-      say(lines.outside, store.outside() ? store.outside() + " " + words.saveOrDiscard : "");
+      say(lines.outside, store.outside());
       say(lines.error, store.error());
       say(lines.saved, shown ? store.notes().join("\n") : "");
       say(lines.device, shown && device.line ? device.line(saved, store.profile()) : "");

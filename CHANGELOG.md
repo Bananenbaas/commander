@@ -153,8 +153,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - A new or duplicated game profile no longer becomes the default profile by itself,
   which could happen if your settings named a default profile that was gone.
 - KB7: when another game profile takes the place of the one you're changing,
-  Commander now asks before it saves. Before, your changes could end up in the
-  other game profile without a word.
+  Commander now asks before it saves, and names the two game profiles. Before, your
+  changes could end up in the other one without a word, or Commander said that the
+  profile was changed outside Commander.
+- Buttons: when Commander can't read a game profile, it now says which one.
+- KB7: when a picture could not be sent to the end, the message now says so in plain
+  words. Before, it showed technical terms.
 - G703: the page now shows right away that the mouse isn't connected anymore. When
   you go to another tab, recording a key stops.
 - G703: when the mouse disconnects while you have unsaved changes, the page now says

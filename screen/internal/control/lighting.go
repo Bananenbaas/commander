@@ -249,6 +249,8 @@ func (d lightDraft) fileLight(old *layout.FileLight) (*layout.FileLight, []light
 }
 
 type deviceLightOut struct {
+	File    string            `json:"file"`
+	Name    string            `json:"name"`
 	Version string            `json:"version"`
 	Light   *lightJSON        `json:"light"`
 	Simple  *lightedit.Simple `json:"simple"`
@@ -274,7 +276,7 @@ func (s *Service) deviceLight(args json.RawMessage) (any, error) {
 		return nil, fmt.Errorf("deviceLight: %w", err)
 	}
 	out := deviceLightOut{
-		Version: store.LightVersion(rel, f), Light: toLightJSON(f.Light),
+		File: rel, Version: store.LightVersion(rel, f), Light: toLightJSON(f.Light),
 		Stored: lightedit.StoredFromFile(f.StoredLight), States: []string{},
 	}
 	if simple, ok, reason := lightedit.FromFile(f.Light); ok {
@@ -283,6 +285,7 @@ func (s *Service) deviceLight(args json.RawMessage) (any, error) {
 		out.Reason = reason
 	}
 	if cfg, err := s.load(); err == nil {
+		out.Name = profileNameOf(cfg, slot)
 		for _, p := range cfg.Profiles {
 			if p.Number == slot && p.Light != nil {
 				for _, d := range p.Light.States() {

@@ -320,6 +320,13 @@ func TestSaveDeviceLightRemove(t *testing.T) {
 	}
 }
 
+func TestLightingSaysWhoseItIs(t *testing.T) {
+	s, _, _ := lightDeps(t, lightSimple)
+	if m := lightCall(t, s); m["file"] != deskRel || m["name"] != "Desktop" {
+		t.Errorf("file %v, name %v; want %s and Desktop", m["file"], m["name"], deskRel)
+	}
+}
+
 func TestSaveDeviceLightErrors(t *testing.T) {
 	s, _, c := lightDeps(t, lightSimple)
 	m := lightCall(t, s)

@@ -611,6 +611,14 @@ outside Commander in the meantime." When Commander no longer has that game profi
 "A game profile on the DisplayPad was removed or changed outside Commander in the
 meantime."
 
+When another game profile took its place on the device, nothing was changed outside
+Commander, and Save puts the changes in that other one. The Buttons and Lighting pages
+then say: "Deep Dive took the place of Space Trader on the KB7. Select Save to put your
+changes in Deep Dive, or Discard to keep Deep Dive as it is." Without a name for it:
+"Another game profile took the place of Space Trader on the KB7. Select Save to put
+your changes in that game profile, or Discard to keep it as it is." The popup of a
+button has the first sentence only. Both come from `web/buttons/words.js`.
+
 ### A button (2026-12-25)
 
 - The three steps of the popup have one form: "What this button shows", "How this
@@ -639,7 +647,12 @@ for one device only stands with that device's page.
 - The lines under the cards are one sentence each: what a save did, what was
   left out or shortened on the way to another device or game profile, and the hint
   about dragging. Each says why and what happened: "The text didn't fit on the
-  button, so it was shortened to "Distance left to"."
+  button, so it was shortened to "Distance left to"." Each shortened text has its own
+  line. When more buttons get the same one, it says how many: "The text didn't fit on 2
+  buttons, so it was shortened to "Distance left to"."
+- A game profile that can't be read is named: "Could not read Space Trader.", and with
+  its device when it isn't the one on the page: "Could not read Desktop on the
+  DisplayPad." The reason follows.
 
 ### A device page
 

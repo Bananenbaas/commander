@@ -531,6 +531,7 @@
     };
 
     var reading = window.CommanderCommon.newest();
+    var words = window.CommanderButtonWords.page;
     var info = null; // the lightingInfo answer
     var infoError = "";
     var infoAsked = false;
@@ -1903,7 +1904,8 @@
       var lines = [];
       var cls = "bbar-text";
       if (ed.changed) {
-        lines.push("This profile's lighting was changed outside Commander since you opened it. Select Save to keep your version, or Discard to load the outside changes.");
+        lines.push(ed.taken ? words.tookPlace(ed.taken.now, ed.taken.was, api.names.inSentence("kb7")) + " " + words.saveOrDiscardThere(ed.taken.now) :
+          "This profile's lighting was changed outside Commander since you opened it. Select Save to keep your version, or Discard to load the outside changes.");
         cls += " warm";
       } else if (!dirty) {
         lines = ed.notes.slice();
@@ -2334,6 +2336,7 @@
         // changed outside Commander and the draft follows it.
         var stay = !!ed.draft && ed.draft.kind === "light" && (wasDirty || !fresh);
         ed.loadError = "";
+        ed.taken = wasDirty && window.CommanderButtonDraft.replaced(ed.saved, res) || ed.taken;
         ed.saved = res;
         ed.base = fromSaved(res);
         if (stay) {
@@ -2388,6 +2391,7 @@
       ed.notes = [];
       ed.barError = "";
       ed.changed = false;
+      ed.taken = null;
       ed.errors = {};
       ed.previewErrors = {};
       ed.picking = "";
@@ -2448,6 +2452,7 @@
       ed.picking = "";
       adv.reset();
       ed.changed = false;
+      ed.taken = null;
       ed.errors = {};
       ed.previewErrors = {};
       changed();
@@ -2513,6 +2518,7 @@
         if (res.ok) {
           ed.errors = {};
           ed.changed = false;
+          ed.taken = null;
           ed.saved.version = str(res.version);
           ed.base = copy(sent);
           ed.notes = saveNotes(res, atRest());

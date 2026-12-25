@@ -10,6 +10,10 @@
     return profile !== -1 && profile !== null && profile !== undefined && profile !== "";
   }
 
+  function isTaken(outside) {
+    return typeof outside === "object";
+  }
+
   function makeState(api, device) {
     var told = [];
     var landing = [];
@@ -60,14 +64,27 @@
         }
       });
     };
+    s.nameOf = nameOf;
+    s.called = function (side) {
+      return s.isShown(side) ? nameOf(side) : words.onDevice(nameOf(side), api.names.inSentence(side.device));
+    };
+    s.giveName = function (res, side) {
+      res.name = res.name === undefined ? nameOf(side) : res.name;
+    };
+    s.saysOwn = function (outside) {
+      return isTaken(outside) ? words.tookPlace(outside.now, outside.was, api.names.inSentence(device.id)) : words.changedOutside;
+    };
     s.changedOutside = function () {
-      return (s.outside && s.waits() ? [words.changedOutside] : []).concat(s.others.filter(function (side) {
-        return side.clashed;
-      }).map(function (side) {
-        var device = api.names.inSentence(side.device);
-        var name = nameOf(side);
-        return name ? words.changedElsewhere(name, device) : words.goneElsewhere(device);
-      })).join(" ");
+      return changes().map(function (one) {
+        return one.says;
+      }).join(" ");
+    };
+    s.outsideText = function () {
+      var all = changes();
+      var changed = all.filter(function (one) { return !one.taken; });
+      return all.filter(function (one) { return one.taken; }).map(function (one) {
+        return one.says + " " + words.saveOrDiscardThere(one.taken.now);
+      }).concat(changed.map(function (one) { return one.says; }), changed.length ? words.saveOrDiscard : []).join(" ");
     };
     s.edit = function () {
       s.savedAs = null;
@@ -87,6 +104,20 @@
         s.changed();
       }
     };
+
+    function changes() {
+      return (s.outside && s.waits() ? [{ taken: isTaken(s.outside) && s.outside, says: s.saysOwn(s.outside) }] : []).concat(s.others.filter(function (side) {
+        return side.clashed;
+      }).map(function (side) {
+        var device = api.names.inSentence(side.device);
+        var name = nameOf(side);
+        var taken = isTaken(side.clashed) && side.clashed;
+        return {
+          taken: taken,
+          says: taken ? words.tookPlace(taken.now, taken.was, device) : name ? words.changedElsewhere(name, device) : words.goneElsewhere(device)
+        };
+      }));
+    }
 
     function nameOf(side) {
       var profiles = api.targets().filter(function (d) {
@@ -108,14 +139,15 @@
 
     function take(res) {
       var fresh = !s.saved || s.saved.version !== res.version;
+      s.giveName(res, { device: device.id, profile: s.profile });
       if (!s.saved) {
-        s.outside = !!s.held && (!!s.held.clashed || D.isOther(s.held.file, res.file) || D.clash(s.held.base, s.held.buttons, res.buttons));
+        s.outside = !!s.held && (D.replaced(s.held, res) || s.held.clashed || D.isOther(s.held.file, res.file) || D.clash(s.held.base, s.held.buttons, res.buttons));
         s.draft = s.held ? D.rebase(s.held.base, s.held.buttons, res.buttons) : D.copy(res.buttons);
       } else {
         if (!fresh) {
           s.follow(s.saved.buttons, res.buttons);
         } else if (s.edited() && D.isOther(s.saved.file, res.file) || D.clash(s.saved.buttons, s.draft, res.buttons)) {
-          s.outside = true;
+          s.outside = D.replaced(s.saved, res) || s.outside || true;
           s.clashes += 1;
         }
         s.draft = D.rebase(s.saved.buttons, s.draft, res.buttons);
@@ -132,7 +164,7 @@
         if (!isNewest()) {
           return latest;
         }
-        s.problem = api.plainError(words.notRead, err);
+        s.problem = api.plainError(words.notRead(s.called({ device: device.id, profile: s.profile })), err);
         s.changed();
         return false;
       }
@@ -160,7 +192,7 @@
       var gone = s.sending()[0];
       if (s.edited()) {
         keep.push({
-          device: device.id, profile: s.profile, file: s.saved.file, version: s.saved.version, states: s.saved.states || [],
+          device: device.id, profile: s.profile, file: s.saved.file, name: s.saved.name, version: s.saved.version, states: s.saved.states || [],
           buttons: s.draft, base: s.saved.buttons, clashed: s.outside
         });
       }
@@ -195,6 +227,7 @@
   }
 
   function placer(api, device, s) {
+    var cuts = {};
     function move(from, to) {
       if (!D.find(s.draft, from.page, from.position) || !D.hasPlace(device, to.page, to.position)) {
         return;
@@ -327,7 +360,7 @@
           return lose(lost[mode]);
         }
         if (!res || !res.ok || !Array.isArray(res.source) || !Array.isArray(res.target)) {
-          return lose(res && res.error || api.plainError(words.notRead, words.noReason));
+          return lose(res && res.error || api.plainError(words.notRead(s.called(to)), words.noReason));
         }
         put(res, at, mode, to, other);
         return true;
@@ -336,8 +369,24 @@
           return false;
         }
         s.placing = null;
-        return lose(api.plainError(words.notRead, err));
+        return lose(api.plainError(words.notRead(s.called(to)), err));
       });
+    }
+
+    function cutLine(title) {
+      var one = words.textCut(title, 1);
+      var before = cuts[one];
+      var lines = s.left.split("\n");
+      var isShown = !!before && lines.indexOf(before.line) >= 0;
+      var count = isShown ? before.count + 1 : 1;
+      var line = words.textCut(title, count);
+      if (isShown) {
+        s.left = lines.map(function (text) {
+          return text === before.line ? line : text;
+        }).join("\n");
+      }
+      cuts[one] = { line: line, count: count };
+      return line;
     }
 
     function put(res, at, mode, to, other) {
@@ -347,7 +396,7 @@
       var left = s.left;
       s.draft = other ? res.source : res.target;
       if (other && !other.buttons) {
-        Object.assign(other, { device: to.device, profile: to.profile, file: res.file, version: res.version, states: res.states || [], base: D.without(res.target, res) });
+        Object.assign(other, { device: to.device, profile: to.profile, file: res.file, name: s.nameOf(to), version: res.version, states: res.states || [], base: D.without(res.target, res) });
         s.others.push(other);
       }
       if (other) {
@@ -361,7 +410,7 @@
       s.left = left;
       [
         res.labelDropped ? words.labelLeft(api.names.atStart(to.device), api.names.possessive(device.id)) : "",
-        res.titleCut ? words.textCut(D.find(res.target, res.page, res.position).title) : "",
+        res.titleCut ? cutLine(D.find(res.target, res.page, res.position).title) : "",
         res.lightDropped ? words.lightLeft(where ? api.names.atStart(to.device) : "", res.lightDropped) : "",
         mode === "move" && D.holdingOff(button).length ? words.holdsAgain : ""
       ].forEach(function (line) {
@@ -438,7 +487,7 @@
       error: function () {
         return s.error;
       },
-      outside: s.changedOutside,
+      outside: s.outsideText,
       notes: function () {
         return (s.savedAs && (s.savedOne || !s.waits()) && device.notes ? device.notes(s.savedAs) : []).concat(s.left || []);
       },
