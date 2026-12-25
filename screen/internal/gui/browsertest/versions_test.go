@@ -24,7 +24,7 @@ func replaced(old, with string) func(string) string {
 }
 
 func (d *differences) lines() (out []string) {
-	for _, one := range d.list {
+	for _, one := range d.shown() {
 		out = append(out, one.kind+": "+one.what)
 	}
 	slices.Sort(out)
@@ -63,8 +63,8 @@ func TestTwoVersionsAreCompared(t *testing.T) {
 			p.forward(time.Second)
 		})
 		same(t, "the differences", both.found.lines(), c.want)
-		if len(c.want) == 1 && len(both.found.list) == 1 {
-			same(t, "the times it was seen", both.found.list[0].times, 1)
+		if shown := both.found.shown(); len(c.want) == 1 && len(shown) == 1 {
+			same(t, "the times it was seen", shown[0].times, 1)
 		}
 	})
 }
@@ -109,7 +109,7 @@ func lookOf(t *testing.T, focus string, body *part) look {
 	var count func(e *part)
 	count = func(e *part) {
 		if e.Tag != "" {
-			boxes = append(boxes, [4]int{})
+			boxes = append(boxes, [4]int{e.box.Min.X, e.box.Min.Y, e.box.Max.X, e.box.Max.Y})
 		}
 		for _, c := range e.Parts {
 			count(c)
@@ -161,6 +161,66 @@ func TestElementsAreCompared(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestFocusIsCompared(t *testing.T) {
+	place := func() *part { return &part{Tag: "button", Attrs: map[string]string{"class": "bplace"}} }
+	panel := func(places ...*part) *part { return element("body", "", "", element("div", "tabpanel", "", places...)) }
+	for name, c := range map[string]struct {
+		was, is       string
+		before, after *part
+		want          []string
+	}{
+		"the same":           {"3", "3", panel(place(), place()), panel(place(), place()), nil},
+		"another one alike":  {"2", "3", panel(place(), place()), panel(place(), place()), []string{"focus: another button.bplace in div#tabpanel has it, number 2 instead of number 1"}},
+		"nothing anymore":    {"2", "", panel(place()), panel(place()), []string{"focus: nothing has it instead of button.bplace in div#tabpanel"}},
+		"nothing before":     {"", "2", panel(place()), panel(place()), []string{"focus: button.bplace in div#tabpanel has it instead of nothing"}},
+		"moved by a new one": {"2", "3", panel(place()), panel(element("p", "", ""), place()), []string{"elements: p is new in div#tabpanel"}},
+		"another id": {"2", "2", panel(element("button", "save", "")), panel(element("button", "keep", "")),
+			[]string{`elements: id of button#keep in div#tabpanel was "save", is "keep"`}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := &differences{}
+			if err := d.compare("here", lookOf(t, c.was, c.before), lookOf(t, c.is, c.after)); err != nil {
+				t.Fatal(err)
+			}
+			same(t, "the differences", d.lines(), c.want)
+		})
+	}
+}
+
+func TestFocusOnAnotherPlaceIsSeen(t *testing.T) {
+	is := working(t)
+	both := newComparison(t, is, is.with(map[string]func(string) string{"app.js": appended(`
+document.addEventListener("click", function (e) {
+  var place = e.target.closest(".bplace");
+  if (place) {
+    var all = Array.from(document.querySelectorAll(".bplace:not(.empty)"));
+    all[all.indexOf(place) + 1].focus();
+  }
+});`)}))
+	both.run(t, func(t *testing.T) {
+		p := open(t, screen{})
+		p.click(".bplace:not(.empty)")
+		p.forward(time.Second)
+	})
+	same(t, "the differences", both.found.lines(), []string{"focus: another button.bplace in div#tabpanel has it, number 2 instead of number 1"})
+}
+
+func TestPlacesOutOfSightAreCompared(t *testing.T) {
+	at := func(x int) *part {
+		inner, outer := element("p", "", ""), element("div", "list", "")
+		inner.box, outer.box = image.Rect(x, 0, x+10, 10), image.Rect(x, 0, x+20, 20)
+		outer.Parts = []*part{inner}
+		return element("body", "", "", outer)
+	}
+	d := &differences{}
+	if err := d.compare("here", lookOf(t, "", at(0)), lookOf(t, "", at(1))); err != nil {
+		t.Fatal(err)
+	}
+	same(t, "the differences", d.lines(), []string{"place: div#list"})
+	d.add("picture", "div#list", "there", "", nil)
+	same(t, "the differences once a picture shows it", d.lines(), []string{"picture: div#list"})
 }
 
 func TestPicturesAreCompared(t *testing.T) {

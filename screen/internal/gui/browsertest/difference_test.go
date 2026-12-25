@@ -45,6 +45,14 @@ func (d *differences) addKnown(why string) {
 	d.known[why]++
 }
 
+func (d *differences) shown() []*difference {
+	return slices.DeleteFunc(slices.Clone(d.list), func(one *difference) bool {
+		return one.kind == "place" && slices.ContainsFunc(d.list, func(other *difference) bool {
+			return other.kind == "picture" && other.what == one.what
+		})
+	})
+}
+
 func (d *difference) String() string {
 	out := fmt.Sprintf("%s: %s\n  seen %d times, first at %s", d.kind, d.what, d.times, d.first)
 	if d.detail != "" {
@@ -98,13 +106,57 @@ func readView(raw json.RawMessage) (*view, error) {
 	return &v, walk(v.Body, nil)
 }
 
-func (v *view) focused() string {
+func (v *view) focused() *part {
 	for _, e := range v.all {
 		if fmt.Sprint(e.order) == v.Focus {
-			return e.String()
+			return e
 		}
 	}
-	return "nothing"
+	return nil
+}
+
+func (v *view) number(e *part) int {
+	n := 0
+	for _, other := range v.all[:e.order+1] {
+		if other.String() == e.String() {
+			n++
+		}
+	}
+	return n
+}
+
+func compareFocus(b, a *view, pairs map[*part]*part) string {
+	was, is := b.focused(), a.focused()
+	switch {
+	case was == nil && is == nil:
+		return ""
+	case was == nil:
+		return is.String() + " has it instead of nothing"
+	case is == nil:
+		return "nothing has it instead of " + was.String()
+	case pairs[is] == was:
+		return ""
+	case is.String() != was.String():
+		return is.String() + " has it instead of " + was.String()
+	}
+	stays := false
+	for _, e := range pairs {
+		stays = stays || e == was
+	}
+	if pairs[is] == nil && !stays {
+		return ""
+	}
+	return fmt.Sprintf("another %s has it, number %d instead of number %d", is, a.number(is), b.number(was))
+}
+
+func outOfSight(a *view, pairs map[*part]*part) (out []string) {
+	moved := func(e *part) bool { return e != nil && pairs[e] != nil && pairs[e].box != e.box }
+	for _, e := range a.all {
+		if moved(e) && !moved(e.up) {
+			out = append(out, e.String())
+		}
+	}
+	return out
 }
 
 func (e *part) marked() string {
@@ -162,19 +214,22 @@ func (d *differences) compare(where string, was, now look) error {
 	compareAttrs("the page", b.Page, a.Page, plain)
 	pairs := map[*part]*part{}
 	compareParts(b.Body, a.Body, pairs, plain)
-	bf, af := b.focused(), a.focused()
-	if bf != af {
-		plain("focus", af+" has it instead of "+bf)
+	if what := compareFocus(b, a, pairs); what != "" {
+		plain("focus", what)
 	}
-	if bytes.Equal(was.picture, now.picture) {
-		return nil
+	if !bytes.Equal(was.picture, now.picture) {
+		regions, err := changedRegions(was.picture, now.picture)
+		if err != nil {
+			return err
+		}
+		for _, r := range regions {
+			report("picture", owner(r, b, a, pairs), fmt.Sprintf("%d by %d px at %d, %d", r.Dx(), r.Dy(), r.Min.X, r.Min.Y))
+		}
 	}
-	regions, err := changedRegions(was.picture, now.picture)
-	if err != nil {
-		return err
-	}
-	for _, r := range regions {
-		report("picture", owner(r, b, a, pairs), fmt.Sprintf("%d by %d px at %d, %d", r.Dx(), r.Dy(), r.Min.X, r.Min.Y))
+	if len(seen) == 0 {
+		for _, what := range outOfSight(a, pairs) {
+			report("place", what, "it moved or has another size, and the picture does not show it")
+		}
 	}
 	return nil
 }

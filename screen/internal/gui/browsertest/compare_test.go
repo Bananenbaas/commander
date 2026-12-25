@@ -61,7 +61,7 @@ var notCompared = []string{
 	"TestPageWithOnlyItsTitleShowsNothing", "TestLayoutFaultsAreSeen", "TestErrorsInTheConsoleAreSeen",
 	"TestTheClockIsTheTestsOwn", "TestSpecialCasesAreOnRecord",
 	"TestNearby", "TestSocketsAreSeen", "TestStoppedBrowser", "TestBrowserEndsWithTheTest", "TestEnding", "TestMissingBrowserFailsInCI",
-	"TestCompare", "TestEveryCaseIsCompared", "TestTwoVersionsAreCompared", "TestCallsAreCompared", "TestElementsAreCompared", "TestPicturesAreCompared", "TestFunctionsNotReachedAreListed",
+	"TestCompare", "TestEveryCaseIsCompared", "TestTwoVersionsAreCompared", "TestCallsAreCompared", "TestElementsAreCompared", "TestFocusIsCompared", "TestFocusOnAnotherPlaceIsSeen", "TestPlacesOutOfSightAreCompared", "TestPicturesAreCompared", "TestFunctionsNotReachedAreListed",
 }
 
 func nameOf(test func(*testing.T)) string {
@@ -129,11 +129,12 @@ func TestCompare(t *testing.T) {
 
 func (d *differences) print(t *testing.T) {
 	t.Helper()
-	if len(d.list) == 0 {
+	list := d.shown()
+	if len(list) == 0 {
 		fmt.Println("No differences.")
 		return
 	}
-	for i, one := range d.list {
+	for i, one := range list {
 		fmt.Printf("Difference %d, %s\n", i+1, one)
 		if *pictures == "" || one.pictures == nil {
 			continue
@@ -148,7 +149,7 @@ func (d *differences) print(t *testing.T) {
 			}
 		}
 	}
-	t.Errorf("the two versions differ: %d", len(d.list))
+	t.Errorf("the two versions differ: %d", len(list))
 }
 
 type web map[string][]byte

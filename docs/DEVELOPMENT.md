@@ -598,7 +598,9 @@ copy both times. After every step of a case it compares:
 - the picture, every pixel; the layout cases also draw the page at its full
   height
 - the elements with all their attributes and texts, and what fields hold
-- which element has the focus
+- which element has the focus, also between elements that look alike
+- when nothing of the above differs: the place and size of every element, for
+  what the picture does not show
 
 At the end of each case it compares the calls to Commander: name, content and
 order. Of `__height` only the last one counts, because the number of them
@@ -611,8 +613,8 @@ within one element can be one line: repair it and compare again. A change in
 the order of the calls that is agreed beforehand stands in `knownCallOrder`,
 with its reason. The number of windows and states goes into the commit message.
 
-Not compared are animations, the text cursor, the `script` elements, and what is
-scrolled out of sight in a list or question of its own.
+Not compared are animations, the text cursor, the `script` elements, and the
+picture of what is scrolled out of sight in a list or question of its own.
 
 The last lines are the functions of the working copy that no case reached, per
 script with their line. What stands inside such a function is not listed. A
@@ -620,6 +622,7 @@ function is moved only after a case has reached it.
 
 A new test of the window goes on the list in `compare_test.go`;
 `TestEveryCaseIsCompared` fails until it does.
+
 ### Releases
 
 A release is made by pushing a tag `vX.Y.Z` (or `vX.Y.Z-beta.N` for a
