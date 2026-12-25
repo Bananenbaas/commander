@@ -238,7 +238,7 @@ func (s *Service) placeButton(args json.RawMessage) (any, error) {
 		want = &[2]int{*a.To.Page, *a.To.Position}
 	}
 	same := a.Device == a.To.Device && string(a.Profile) == string(a.To.Profile)
-	version, states := "", []string{}
+	file, version, states := "", "", []string{}
 	var target []buttonJSON
 	switch {
 	case a.Target != nil:
@@ -253,14 +253,14 @@ func (s *Service) placeButton(args json.RawMessage) (any, error) {
 			return nil, err
 		}
 		p := out.(padProfileOut)
-		version, target, states = p.Version, p.Buttons, p.States
+		file, version, target, states = p.File, p.Version, p.Buttons, p.States
 	default:
 		out, err := s.deviceProfile(profileArgs("kb7", a.To.Profile))
 		if err != nil {
 			return nil, err
 		}
 		p := out.(deviceProfileOut)
-		version, target, states = p.Version, p.Buttons, p.States
+		file, version, target, states = p.File, p.Version, p.Buttons, p.States
 	}
 	if target == nil {
 		target = []buttonJSON{}
@@ -284,7 +284,7 @@ func (s *Service) placeButton(args json.RawMessage) (any, error) {
 	}
 	return map[string]any{
 		"ok": true, "source": got.source, "target": got.target,
-		"version": version, "states": states, "labelDropped": got.labelDropped, "lightDropped": got.lightDropped, "titleCut": titleCut,
+		"file": file, "version": version, "states": states, "labelDropped": got.labelDropped, "lightDropped": got.lightDropped, "titleCut": titleCut,
 		"page": got.page, "position": got.position,
 	}, nil
 }

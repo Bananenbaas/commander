@@ -4,7 +4,7 @@ package store
 
 import (
 	"fmt"
-	"os"
+	"maps"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -38,6 +38,13 @@ func Migration(cfg *layout.Config, files map[string]*layout.File) ([]Write, erro
 		slugs[stemOf(cfg.Desktop.File)] = true
 		used[strings.ToLower(cfg.Desktop.Name)] = true
 	}
+	if err := takenByDefault(cfg.Dir, slugs); err != nil {
+		return nil, err
+	}
+	taken := maps.Clone(slugs)
+	if err := takenFiles(cfg.Dir, taken); err != nil {
+		return nil, err
+	}
 
 	var writes []Write
 	if cfg.Desktop == nil {
@@ -65,7 +72,11 @@ func Migration(cfg *layout.Config, files map[string]*layout.File) ([]Write, erro
 		}
 		writes = append(writes, Write{Rel: rel, Data: data})
 
-		slug := unique(slugOnThePad(cfg.Dir, p, slugs), "-", slugs)
+		slug := stemOf(p.File)
+		if slugs[slug] || !fileThere(cfg.Dir, layout.PadProfilesFolder+"/"+slug+".toml") {
+			slug = unique(programSlug(p.SwitchWhenRunning), "-", taken)
+		}
+		slugs[slug] = true
 		name := unique(programName(p.SwitchWhenRunning), " ", used)
 		g := &layout.GameFile{Name: name, Program: p.SwitchWhenRunning, Devices: map[string]any{"kb7": int64(p.Number)}}
 		if data, err = g.Encode(); err != nil {
@@ -74,15 +85,6 @@ func Migration(cfg *layout.Config, files map[string]*layout.File) ([]Write, erro
 		writes = append(writes, Write{Rel: paths.Profiles + "/" + slug + ".toml", Data: data})
 	}
 	return writes, nil
-}
-
-func slugOnThePad(dir string, p layout.Profile, taken map[string]bool) string {
-	stem := stemOf(p.File)
-	_, err := os.Stat(filepath.Join(dir, filepath.FromSlash(layout.PadProfilesFolder), stem+".toml"))
-	if err == nil && !taken[stem] {
-		return stem
-	}
-	return programSlug(p.SwitchWhenRunning)
 }
 
 func unique(s, sep string, taken map[string]bool) string {

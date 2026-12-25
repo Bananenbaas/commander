@@ -202,7 +202,7 @@ func buttonsOf(t *testing.T, dir, rel string) ([]layout.FileButton, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return f.Buttons, ButtonsVersion(f)
+	return f.Buttons, ButtonsVersion(rel, f)
 }
 
 func mustLoad(t *testing.T, dir string) *layout.Config {
@@ -256,8 +256,8 @@ func TestSaveButtons(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Version != ButtonsVersion(saved) {
-		t.Errorf("Version = %q, want the buttons version %q", res.Version, ButtonsVersion(saved))
+	if res.Version != ButtonsVersion(scRel, saved) {
+		t.Errorf("Version = %q, want the buttons version %q", res.Version, ButtonsVersion(scRel, saved))
 	}
 	if res.Change != Apply {
 		t.Errorf("Change = %v, want apply", res.Change)
@@ -291,7 +291,8 @@ func TestSaveButtons(t *testing.T) {
 
 func TestSaveButtonsMigratesOnce(t *testing.T) {
 	dir := migrationFolder(t, nil)
-	buttons, base := buttonsOf(t, dir, "kb7-0.toml")
+	buttons, _ := buttonsOf(t, dir, "kb7-0.toml")
+	base := ButtonsVersion(deskRel, &layout.File{Buttons: buttons})
 	buttons[0].Title = "Mail"
 	res, err := SaveButtons(dir, 0, base, buttons)
 	if err != nil {
@@ -439,9 +440,9 @@ func TestSaveButtonsRefuses(t *testing.T) {
 			dir := c.dir(t)
 			base := "0000000000000000"
 			if !c.stale {
-				if _, data, err := LayoutFile(dir, c.slot); err == nil {
+				if rel, data, err := LayoutFile(dir, c.slot); err == nil {
 					if f, err := layout.DecodeFile(data); err == nil {
-						base = ButtonsVersion(f)
+						base = ButtonsVersion(rel, f)
 					}
 				}
 			}
@@ -469,13 +470,13 @@ func TestSaveButtonsInterrupted(t *testing.T) {
 	broken := errors.New("disk full")
 	orig := newSaveWriter
 	t.Cleanup(func() { newSaveWriter = orig })
+	calls := 0
 	newSaveWriter = func(dir string) *writer {
 		w := newWriter(dir)
-		calls := 0
 		next := w.writeFile
 		w.writeFile = func(path string, data []byte) error {
 			calls++
-			if calls == 3 {
+			if calls == 6 {
 				return broken
 			}
 			return next(path, data)
@@ -483,14 +484,15 @@ func TestSaveButtonsInterrupted(t *testing.T) {
 		return w
 	}
 
-	buttons, base := buttonsOf(t, dir, "kb7-0.toml")
+	buttons, _ := buttonsOf(t, dir, "kb7-0.toml")
+	base := ButtonsVersion(deskRel, &layout.File{Buttons: buttons})
 	buttons[0].Title = "Mail"
 	res, err := SaveButtons(dir, 0, base, buttons)
 	if !errors.Is(err, broken) {
 		t.Fatalf("err = %v, want the write error", err)
 	}
-	if len(res.Backups) != 1 {
-		t.Errorf("Backups = %v, want the one made before the failing write", res.Backups)
+	if len(res.Backups) != 2 {
+		t.Errorf("Backups = %v, want the two made before the failing write", res.Backups)
 	}
 	if !res.Written {
 		t.Error("Written = false, but files were written before the failure")
@@ -513,7 +515,8 @@ func TestSaveButtonsFirstWriteFails(t *testing.T) {
 		w.writeFile = func(string, []byte) error { return broken }
 		return w
 	}
-	buttons, base := buttonsOf(t, dir, "kb7-0.toml")
+	buttons, _ := buttonsOf(t, dir, "kb7-0.toml")
+	base := ButtonsVersion(deskRel, &layout.File{Buttons: buttons})
 	buttons[0].Title = "Mail"
 	res, err := SaveButtons(dir, 0, base, buttons)
 	if !errors.Is(err, broken) {
@@ -587,19 +590,19 @@ func TestSaveProfileVersionsPerSection(t *testing.T) {
 	t.Run("lighting with a stale buttons version", func(t *testing.T) {
 		dir := handFolder(t)
 		f := fileOf(t, dir, scRel)
-		bases := map[string]string{"buttons": "0000000000000000", "light": LightVersion(f)}
+		bases := map[string]string{"buttons": "0000000000000000", "light": LightVersion(scRel, f)}
 		res, err := SaveProfile(dir, 1, bases, Edit{Light: lightPtr(blue)})
 		if err != nil {
 			t.Fatal(err)
 		}
 		saved := fileOf(t, dir, scRel)
-		if res.Version != LightVersion(saved) {
-			t.Errorf("Version = %q, want the lighting version %q", res.Version, LightVersion(saved))
+		if res.Version != LightVersion(scRel, saved) {
+			t.Errorf("Version = %q, want the lighting version %q", res.Version, LightVersion(scRel, saved))
 		}
-		if res.Version == LightVersion(f) {
+		if res.Version == LightVersion(scRel, f) {
 			t.Error("the lighting version did not change")
 		}
-		if ButtonsVersion(saved) != ButtonsVersion(f) {
+		if ButtonsVersion(scRel, saved) != ButtonsVersion(scRel, f) {
 			t.Error("the buttons version changed in a lighting save")
 		}
 		if res.Change != Reload {
@@ -611,7 +614,7 @@ func TestSaveProfileVersionsPerSection(t *testing.T) {
 		dir := handFolder(t)
 		f := fileOf(t, dir, scRel)
 		f.Buttons[1].Title = "Afterburner"
-		bases := map[string]string{"buttons": ButtonsVersion(fileOf(t, dir, scRel)), "light": "0000000000000000"}
+		bases := map[string]string{"buttons": ButtonsVersion(scRel, fileOf(t, dir, scRel)), "light": "0000000000000000"}
 		if _, err := SaveProfile(dir, 1, bases, Edit{Buttons: &f.Buttons}); err != nil {
 			t.Fatal(err)
 		}
@@ -624,7 +627,7 @@ func TestSaveProfileVersionsPerSection(t *testing.T) {
 		dir := handFolder(t)
 		f := fileOf(t, dir, scRel)
 		before := snapshot(t, dir)
-		bases := map[string]string{"buttons": ButtonsVersion(f), "light": "0000000000000000"}
+		bases := map[string]string{"buttons": ButtonsVersion(scRel, f), "light": "0000000000000000"}
 		if _, err := SaveProfile(dir, 1, bases, Edit{Light: lightPtr(blue)}); !errors.Is(err, ErrChanged) {
 			t.Fatalf("err = %v, want ErrChanged", err)
 		}
@@ -639,16 +642,16 @@ func TestSaveProfileVersionsPerSection(t *testing.T) {
 
 	t.Run("versions of absent and empty sections", func(t *testing.T) {
 		empty := &layout.File{Profile: 1}
-		if LightVersion(empty) != LightVersion(&layout.File{Profile: 3, Buttons: []layout.FileButton{{Page: 1}}}) {
+		if LightVersion(scRel, empty) != LightVersion(scRel, &layout.File{Profile: 3, Buttons: []layout.FileButton{{Page: 1}}}) {
 			t.Error("the lighting version depends on the rest of the file")
 		}
-		if ButtonsVersion(empty) != ButtonsVersion(&layout.File{Profile: 2, Buttons: []layout.FileButton{}}) {
+		if ButtonsVersion(scRel, empty) != ButtonsVersion(scRel, &layout.File{Profile: 2, Buttons: []layout.FileButton{}}) {
 			t.Error("no buttons and an empty button list have different versions")
 		}
-		if ButtonsVersion(empty) != ButtonsVersion(&layout.File{Profile: 1, Light: blue}) {
+		if ButtonsVersion(scRel, empty) != ButtonsVersion(scRel, &layout.File{Profile: 1, Light: blue}) {
 			t.Error("the buttons version depends on the lighting")
 		}
-		if LightVersion(empty) == LightVersion(&layout.File{Light: &layout.FileLight{}}) {
+		if LightVersion(scRel, empty) == LightVersion(scRel, &layout.File{Light: &layout.FileLight{}}) {
 			t.Error("no [light] and an empty [light] have the same version")
 		}
 	})
@@ -662,7 +665,7 @@ func TestSaveProfileLightError(t *testing.T) {
 		{"effect": "wave", "colors": []string{"#FF0000"}},
 		{"effect": "state", "name": "gear", "toggle": "N", "keys": []string{"N"}, "color": "#30E070"},
 	}}
-	res, err := SaveProfile(dir, 1, map[string]string{"light": LightVersion(f)}, Edit{Light: lightPtr(wave)})
+	res, err := SaveProfile(dir, 1, map[string]string{"light": LightVersion(scRel, f)}, Edit{Light: lightPtr(wave)})
 	var le *LightError
 	if !errors.As(err, &le) || le.Layer != 1 || le.Setting != "colors" {
 		t.Fatalf("err = %#v, want a LightError for layer 1, setting colors", err)
@@ -680,7 +683,7 @@ func TestSaveProfileLightError(t *testing.T) {
 	off := &layout.FileLight{Layers: []map[string]any{{"effect": "static", "color": "#FF0000", "enabled": false}}}
 	dir = folder(t, perGame(map[string]string{"kb7-sc.toml": noState}))
 	f = fileOf(t, dir, scRel)
-	_, err = SaveProfile(dir, 1, map[string]string{"light": LightVersion(f)}, Edit{Light: lightPtr(off)})
+	_, err = SaveProfile(dir, 1, map[string]string{"light": LightVersion(scRel, f)}, Edit{Light: lightPtr(off)})
 	if !errors.As(err, &le) || le.Layer != 0 || le.Setting != "" {
 		t.Fatalf("err = %#v, want a LightError for the lighting as a whole", err)
 	}
@@ -690,7 +693,7 @@ func TestSaveProfileLightError(t *testing.T) {
 
 	bright := int64(120)
 	bad := &layout.FileStored{Brightness: &bright}
-	_, err = SaveProfile(dir, 1, map[string]string{"light": LightVersion(f)}, Edit{StoredLight: &bad})
+	_, err = SaveProfile(dir, 1, map[string]string{"light": LightVersion(scRel, f)}, Edit{StoredLight: &bad})
 	if !errors.As(err, &le) || le.Layer != 0 {
 		t.Fatalf("err = %#v, want a LightError for the lighting as a whole", err)
 	}
@@ -703,7 +706,7 @@ func TestSaveProfileRemovesLight(t *testing.T) {
 	dir := folder(t, perGame(map[string]string{"kb7-sc.toml": noState}))
 	f := fileOf(t, dir, scRel)
 	var none *layout.FileLight
-	res, err := SaveProfile(dir, 1, map[string]string{"light": LightVersion(f)}, Edit{Light: &none})
+	res, err := SaveProfile(dir, 1, map[string]string{"light": LightVersion(scRel, f)}, Edit{Light: &none})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -749,9 +752,10 @@ action = ["A"]
 func TestSaveProfileUnchangedLight(t *testing.T) {
 	dir := folder(t, perGame(map[string]string{"kb7-light.toml": handLight}))
 	before := mustLoad(t, dir)
-	f := fileOf(t, dir, "devices/kb7/profiles/kb7-light.toml")
+	const lightRel = "devices/kb7/profiles/kb7-light.toml"
+	f := fileOf(t, dir, lightRel)
 	decoded := f.Light
-	res, err := SaveProfile(dir, 2, map[string]string{"light": LightVersion(f)}, Edit{Light: &decoded})
+	res, err := SaveProfile(dir, 2, map[string]string{"light": LightVersion(lightRel, f)}, Edit{Light: &decoded})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -768,8 +772,8 @@ func TestSaveProfileUnchangedLight(t *testing.T) {
 	if _, ok := saved.Light.Layers[0]["speed"].(float64); !ok {
 		t.Errorf("speed = %#v, want a float", saved.Light.Layers[0]["speed"])
 	}
-	if res.Version != LightVersion(f) {
-		t.Errorf("Version = %q, want the unchanged lighting version %q", res.Version, LightVersion(f))
+	if res.Version != LightVersion(lightRel, f) {
+		t.Errorf("Version = %q, want the unchanged lighting version %q", res.Version, LightVersion(lightRel, f))
 	}
 	after := mustLoad(t, dir)
 	if !reflect.DeepEqual(before.Profiles, after.Profiles) {

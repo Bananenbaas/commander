@@ -38,7 +38,7 @@ func legacyFolder(t *testing.T, extra map[string]string) string {
 
 func rewriteNow(t *testing.T, dir string, slot byte) SidesResult {
 	t.Helper()
-	_, data, err := LayoutFile(dir, slot)
+	rel, data, err := LayoutFile(dir, slot)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func rewriteNow(t *testing.T, dir string, slot byte) SidesResult {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := SaveButtons(dir, slot, ButtonsVersion(f), f.Buttons)
+	res, err := SaveButtons(dir, slot, ButtonsVersion(rel, f), f.Buttons)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -360,12 +360,12 @@ func TestRewriteInterrupted(t *testing.T) {
 			}
 			return w
 		}
-		_, data, err := LayoutFile(dir, 0)
+		rel, data, err := LayoutFile(dir, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
 		f, _ := layout.DecodeFile(data)
-		_, err = SaveButtons(dir, 0, ButtonsVersion(f), f.Buttons)
+		_, err = SaveButtons(dir, 0, ButtonsVersion(rel, f), f.Buttons)
 		newSaveWriter = orig
 		if !failed {
 			if err != nil {

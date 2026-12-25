@@ -84,6 +84,7 @@ type Result struct {
 	Moved    []string
 	Migrated bool
 	Written  bool
+	copied   map[string]bool
 }
 
 var ErrChanged = errors.New("the file was changed outside Commander")
@@ -120,20 +121,20 @@ type Edit struct {
 	StoredLight **layout.FileStored
 }
 
-func ButtonsVersion(f *layout.File) string {
-	return sectionVersion(&layout.File{Buttons: f.Buttons})
+func ButtonsVersion(rel string, f *layout.File) string {
+	return sectionVersion(rel, &layout.File{Buttons: f.Buttons})
 }
 
-func LightVersion(f *layout.File) string {
-	return sectionVersion(&layout.File{Light: f.Light, StoredLight: f.StoredLight})
+func LightVersion(rel string, f *layout.File) string {
+	return sectionVersion(rel, &layout.File{Light: f.Light, StoredLight: f.StoredLight})
 }
 
-func sectionVersion(f *layout.File) string {
+func sectionVersion(rel string, f *layout.File) string {
 	data, err := f.Encode()
 	if err != nil {
-		return Version([]byte("unencodable: " + err.Error()))
+		data = []byte("unencodable: " + err.Error())
 	}
-	return Version(data)
+	return Version(append([]byte(rel+"\n"), data...))
 }
 
 var saveMu sync.Mutex
@@ -157,10 +158,10 @@ func SaveProfile(dir string, slot byte, bases map[string]string, e Edit) (Result
 		return Result{}, err
 	}
 	lighting := e.Light != nil || e.StoredLight != nil
-	if e.Buttons != nil && ButtonsVersion(saved.file) != bases["buttons"] {
+	if e.Buttons != nil && ButtonsVersion(saved.rel, saved.file) != bases["buttons"] {
 		return Result{}, ErrChanged
 	}
-	if lighting && LightVersion(saved.file) != bases["light"] {
+	if lighting && LightVersion(saved.rel, saved.file) != bases["light"] {
 		return Result{}, ErrChanged
 	}
 
@@ -199,9 +200,9 @@ func SaveProfile(dir string, slot byte, bases map[string]string, e Edit) (Result
 	if err != nil {
 		return Result{}, err
 	}
-	version := ButtonsVersion(final)
+	version := ButtonsVersion(saved.rel, final)
 	if lighting {
-		version = LightVersion(final)
+		version = LightVersion(saved.rel, final)
 	}
 
 	res := Result{Change: max(v.change(), Decide(profileOf(v.cfg, slot), profileOf(cfg, slot)))}

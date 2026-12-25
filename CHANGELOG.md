@@ -141,11 +141,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - When Commander can't restore a deleted game profile, the page now says why.
 - A folder from v0.2.0-beta.3 or older: when Commander takes over the program a KB7
   profile was linked to, your default profile and the DisplayPad buttons of that
-  game now stay as they are. If this stopped halfway before, the KB7 settings of a
-  copy you made in between are kept too, and Commander never moves files that are
-  outside the configuration folder.
+  game now stay as they are. If this stopped halfway before, what you changed in
+  between is kept too: new names, deleted game profiles, and the KB7 settings of a
+  copy. While it takes over an old folder, Commander never writes, moves, or deletes
+  files outside the configuration folder.
 - A new or duplicated game profile no longer becomes the default profile by itself,
   which could happen if your settings named a default profile that was gone.
+- KB7: when another game profile takes the place of the one you're changing,
+  Commander now asks before it saves. Before, your changes could end up in the
+  other game profile without a word.
 - G703: the page now shows right away that the mouse isn't connected anymore. When
   you go to another tab, recording a key stops.
 - Settings: when you change two settings right after each other, both now stay

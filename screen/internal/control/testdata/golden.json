@@ -359,12 +359,13 @@
         }
       ],
       "device": "kb7",
+      "file": "devices/kb7/profiles/desktop.toml",
       "name": "Desktop",
       "pictureSlots": 15,
       "picturesUsed": 2,
       "profile": 0,
       "states": [],
-      "version": "fdb616e4d03a066f"
+      "version": "f9515d43e3aaeb9c"
     }
   },
   {
@@ -524,6 +525,7 @@
     "name": "placeButton",
     "args": "{\"mode\":\"copy\",\"device\":\"kb7\",\"profile\":0,\"page\":1,\"position\":0,\"source\":[{\"color\":\"\",\"confirmMs\":0,\"font\":\"\",\"hold\":false,\"label\":\"\",\"page\":1,\"picture\":\"\",\"pictureX\":null,\"pictureY\":null,\"pictureZoom\":null,\"plugin\":\"\",\"pluginText\":\"\",\"pluginValue\":\"\",\"position\":0,\"state\":\"\",\"steps\":[{\"keys\":[\"A\"]}],\"symbol\":\"\",\"title\":\"Browser\",\"titleSize\":\"\",\"titleX\":null,\"titleY\":null},{\"color\":\"\",\"confirmMs\":0,\"font\":\"\",\"hold\":false,\"label\":\"\",\"page\":1,\"picture\":\"\",\"pictureX\":null,\"pictureY\":null,\"pictureZoom\":null,\"plugin\":\"\",\"pluginText\":\"\",\"pluginValue\":\"\",\"position\":1,\"state\":\"\",\"steps\":[{\"keys\":[\"B\"]}],\"symbol\":\"\",\"title\":\"Two\",\"titleSize\":\"\",\"titleX\":null,\"titleY\":null}],\"to\":{\"device\":\"displaypad\",\"profile\":\"desktop\"}}",
     "answer": {
+      "file": "devices/displaypad/profiles/desktop.toml",
       "labelDropped": false,
       "lightDropped": "",
       "ok": true,

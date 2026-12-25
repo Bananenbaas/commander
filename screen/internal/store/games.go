@@ -381,7 +381,7 @@ func SetDefault(dir, id, base string, noLayout bool) (Result, error) {
 	if t.rel == "" || t.old == nil {
 		return Result{}, errors.New("store: the game profile has no file to make the default profile")
 	}
-	if _, ok := t.old.Devices["kb7"]; !ok {
+	if !isOnKB7(t.old.Devices) {
 		return Result{}, errors.New("store: the default profile needs a KB7 profile")
 	}
 	choice, err := (&layout.ProfilesFile{Default: t.rel}).Encode()
@@ -582,6 +582,10 @@ func commitOne(w *writer, wr Write, res *Result) error {
 	}
 	if b != "" {
 		res.Backups = append(res.Backups, b)
+		if res.copied == nil {
+			res.copied = map[string]bool{}
+		}
+		res.copied[wr.Rel] = true
 	}
 	if err := w.replace(wr.Rel, wr.Data, time.Time{}, wr.had); err != nil {
 		return err

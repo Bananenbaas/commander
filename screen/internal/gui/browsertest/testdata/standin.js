@@ -274,6 +274,7 @@
       drafts[key].profile = a.profile;
       if (a.device === "kb7") {
         drafts[key].name = (find(state.profiles, "number", a.profile) || { name: "" }).name;
+        drafts[key].file = "devices/kb7/profiles/" + (a.profile ? "profile-" + (a.profile + 1) : "desktop") + ".toml";
       } else {
         drafts[key].file = "devices/displaypad/profiles/" + String(a.profile).replace(/^profiles\/|\.toml$/g, "") + ".toml";
       }
@@ -352,7 +353,7 @@
     var list = target.buttons.concat([placed]);
     return filled("placeButton", {
       source: same ? list : a.mode === "move" ? without(a.source, button) : a.source,
-      target: list, version: target.version, states: target.states, lightDropped: light, titleCut: isCut, page: page, position: free
+      target: list, file: target.file || "", version: target.version, states: target.states, lightDropped: light, titleCut: isCut, page: page, position: free
     });
   }
 

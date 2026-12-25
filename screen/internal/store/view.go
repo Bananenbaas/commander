@@ -216,13 +216,8 @@ func (r *rewrite) files() map[string][]byte {
 
 func (r *rewrite) commit(abs string, res *Result) error {
 	w := newSaveWriter(abs)
-	backedUp := map[string]bool{}
-	for _, wr := range r.pre {
-		n := len(res.Backups)
-		if err := commitOne(w, wr, res); err != nil {
-			return err
-		}
-		backedUp[wr.Rel] = len(res.Backups) > n
+	if err := commitAll(abs, r.pre, res); err != nil {
+		return err
 	}
 	if r.stage {
 		if !r.staged {
@@ -269,7 +264,7 @@ func (r *rewrite) commit(abs string, res *Result) error {
 		res.Written = true
 	}
 	for _, n := range r.roots {
-		if backedUp[n] {
+		if res.copied[n] {
 			if err := os.Remove(w.abs(n)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 				return err
 			}
@@ -384,62 +379,6 @@ func planRewrite(abs string, disk *layout.Config, o viewOpts) (*rewrite, error) 
 		return nil, err
 	}
 	return r, nil
-}
-
-func readInto(abs, folder, into string) ([]Write, error) {
-	entries, err := os.ReadDir(filepath.Join(abs, filepath.FromSlash(folder)))
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, err
-	}
-	var out []Write
-	for _, e := range entries {
-		if e.IsDir() || !strings.EqualFold(filepath.Ext(e.Name()), ".toml") {
-			continue
-		}
-		data, err := os.ReadFile(filepath.Join(abs, filepath.FromSlash(folder), e.Name()))
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, Write{Rel: into + "/" + e.Name(), Data: data})
-	}
-	return out, nil
-}
-
-func (r *rewrite) addCopies(abs string) error {
-	copies, err := readInto(abs, layout.CopiesFolder, layout.KB7ProfilesFolder)
-	for _, c := range copies {
-		if fileBytes(r.kb7, c.Rel) == nil {
-			r.kb7 = append(r.kb7, c)
-		}
-	}
-	return err
-}
-
-func (r *rewrite) readStaged(abs string) (bool, error) {
-	if _, err := os.Stat(filepath.Join(abs, filepath.FromSlash(stagedReady))); err != nil {
-		return false, nil
-	}
-	var err error
-	if r.kb7, err = readInto(abs, stagedProfiles, layout.KB7ProfilesFolder); err != nil {
-		return false, err
-	}
-	if r.games, err = readInto(abs, stagedGames, paths.Profiles); err != nil {
-		return false, err
-	}
-	if r.roots, err = layout.Leftovers(abs); err != nil {
-		return false, err
-	}
-	staged := len(r.kb7)
-	if err = r.addCopies(abs); err != nil {
-		return false, err
-	}
-	r.added = r.kb7[staged:]
-	if _, err := layout.LoadWith(abs, r.files()); err != nil {
-		r.kb7, r.games, r.roots, r.added = nil, nil, nil, nil
-		return false, nil
-	}
-	r.staged = true
-	return true, nil
 }
 
 func (r *rewrite) plan(abs string, cfg *layout.Config, bySlot map[byte]*layout.File, pre map[string][]byte) error {
@@ -583,7 +522,7 @@ func stemOf(rel string) string {
 	return strings.ToLower(strings.TrimSuffix(filepath.Base(rel), filepath.Ext(rel)))
 }
 
-func takenFiles(abs string, taken map[string]bool) error {
+func takenByDefault(abs string, taken map[string]bool) error {
 	data, err := os.ReadFile(filepath.Join(abs, filepath.FromSlash(layout.ProfilesSettingsFile)))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
@@ -591,7 +530,18 @@ func takenFiles(abs string, taken map[string]bool) error {
 	if choice, err := layout.DecodeProfilesFile(data); err == nil && choice.Default != "" {
 		taken[stemOf(choice.Default)] = true
 	}
-	for _, sub := range []string{paths.Profiles, layout.KB7ProfilesFolder, layout.CopiesFolder, layout.PadProfilesFolder} {
+	return nil
+}
+
+func takenFiles(abs string, taken map[string]bool) error {
+	if err := takenByDefault(abs, taken); err != nil {
+		return err
+	}
+	folders := []string{paths.Profiles, layout.KB7ProfilesFolder, layout.CopiesFolder, layout.PadProfilesFolder}
+	if fileThere(abs, stagedReady) {
+		folders = append(folders, stagedGames)
+	}
+	for _, sub := range folders {
 		entries, err := os.ReadDir(filepath.Join(abs, filepath.FromSlash(sub)))
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err

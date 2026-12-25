@@ -206,21 +206,22 @@ func kb7Slot(device string, profile int) (byte, error) {
 	return byte(profile), nil
 }
 
-func layoutOf(dir string, slot byte) ([]byte, *layout.File, error) {
-	_, data, err := store.LayoutFile(dir, slot)
+func layoutOf(dir string, slot byte) (string, *layout.File, error) {
+	rel, data, err := store.LayoutFile(dir, slot)
 	if err != nil {
-		return nil, nil, err
+		return "", nil, err
 	}
 	f, err := layout.DecodeFile(data)
 	if err != nil {
-		return nil, nil, err
+		return "", nil, err
 	}
-	return data, f, nil
+	return rel, f, nil
 }
 
 type deviceProfileOut struct {
 	Device       string       `json:"device"`
 	Profile      int          `json:"profile"`
+	File         string       `json:"file"`
 	Name         string       `json:"name"`
 	Version      string       `json:"version"`
 	Buttons      []buttonJSON `json:"buttons"`
@@ -241,12 +242,12 @@ func (s *Service) deviceProfile(args json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, fmt.Errorf("deviceProfile: %w", err)
 	}
-	_, f, err := layoutOf(s.d.Dir, slot)
+	rel, f, err := layoutOf(s.d.Dir, slot)
 	if err != nil {
 		return nil, fmt.Errorf("deviceProfile: %w", err)
 	}
 	out := deviceProfileOut{
-		Device: "kb7", Profile: int(slot), Version: store.ButtonsVersion(f),
+		Device: "kb7", Profile: int(slot), File: rel, Version: store.ButtonsVersion(rel, f),
 		Buttons: []buttonJSON{}, States: []string{}, PictureSlots: pictureSlots,
 	}
 	for _, fb := range f.Buttons {

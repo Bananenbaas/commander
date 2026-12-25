@@ -166,7 +166,11 @@ func (s *Service) gameProfile(args json.RawMessage) (any, error) {
 		if err != nil {
 			return nil, fmt.Errorf("gameProfile: %w", err)
 		}
-		if isOneVersion || try == gameProfileTries {
+		if isOneVersion {
+			return out, nil
+		}
+		if try == gameProfileTries {
+			out.Version = ""
 			return out, nil
 		}
 	}

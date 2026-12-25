@@ -82,6 +82,11 @@ func putOnKB7(devices map[string]any, place *byte) {
 	}
 }
 
+func isOnKB7(devices map[string]any) bool {
+	_, is := devices["kb7"]
+	return is
+}
+
 func shortCopy(short, ending string) string {
 	if short == "" || len(short)+len(ending) > proto.MaxNameLen {
 		return ""

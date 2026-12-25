@@ -98,7 +98,7 @@ func SaveSides(dir string, sides []Side) (SidesResult, error) {
 			return SidesResult{}, fmt.Errorf("%s is saved twice", saved.rel)
 		}
 		seen[saved.rel] = true
-		if ButtonsVersion(saved.file) != sd.Base {
+		if ButtonsVersion(saved.rel, saved.file) != sd.Base {
 			return SidesResult{}, ErrChanged
 		}
 		if err := checkButtons(saved.file.Buttons, sd.Buttons); err != nil {
@@ -144,7 +144,7 @@ func SaveSides(dir string, sides []Side) (SidesResult, error) {
 			if err != nil {
 				return SidesResult{}, err
 			}
-			res.Versions[k.i] = ButtonsVersion(final)
+			res.Versions[k.i] = ButtonsVersion(k.rel, final)
 			res.Change = max(res.Change, Decide(profileOf(v.cfg, k.slot), profileOf(cfg, k.slot)))
 		}
 	}

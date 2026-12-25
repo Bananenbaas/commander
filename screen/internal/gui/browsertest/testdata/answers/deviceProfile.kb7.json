@@ -1,6 +1,7 @@
 {
   "device": "kb7",
   "profile": 0,
+  "file": "devices/kb7/profiles/desktop.toml",
   "name": "Desktop",
   "version": "b1",
   "buttons": [
