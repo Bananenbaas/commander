@@ -85,6 +85,52 @@ func TestDeleteAfterTheGameProfileChanged(t *testing.T) {
 	})
 }
 
+func TestQuestionAfterTheProfileChanged(t *testing.T) {
+	each(t, map[string]struct {
+		open func(*page)
+		call string
+	}{
+		"take a game profile off": {func(p *page) {
+			p.editShortName("ST")
+			clicking(keyed("nav:game:profiles/deep-dive.toml"), ".gplace button.bsmall")(p)
+		}, "saveGameProfile"},
+		"delete a KB7 profile": {func(p *page) {
+			p.addProfile()
+			clicking(keyed("tab:buttons"), aButton)(p)
+			p.editTitle("X")
+			clicking(keyed("profile:1"), keyed("tab:profile"), ".pacts .danger")(p)
+		}, "deleteProfile"},
+		"copy a button": {func(p *page) {
+			clicking(aButton)(p)
+			p.editTitle("X")
+			clicking(keyed("profile:0"))(p)
+			p.setFocus(copyTo)
+			p.press("Enter", 0)
+			p.forward(time.Second)
+		}, "placeButton"},
+	}, func(t *testing.T, c struct {
+		open func(*page)
+		call string
+	}) {
+		p := open(t, screen{})
+		c.open(p)
+		if p.seen().dialog() == "" {
+			t.Fatal("no question opened")
+		}
+		p.press("s", withCtrl)
+		p.forward(time.Second)
+		if !p.saved() {
+			t.Fatal("Ctrl+S did not save")
+		}
+		p.fromNow()
+		if p.seen().dialog() != "" {
+			p.click("dialog[open] button:not(:disabled)")
+			p.forward(time.Second)
+		}
+		same(t, "the calls for a profile the question was not about", p.asked(c.call), []string{})
+	})
+}
+
 func TestDeleteAProfileWithOtherChangesWaiting(t *testing.T) {
 	each(t, map[string]func(*page){
 		"a copy to the DisplayPad": func(p *page) {

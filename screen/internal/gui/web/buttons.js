@@ -3109,6 +3109,7 @@
         }
         return true;
       });
+      dlg.close();
       ed.gen += 1;
       ed.profile = profile;
       ed.saved = null;

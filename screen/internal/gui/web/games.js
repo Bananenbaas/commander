@@ -466,6 +466,11 @@
     return {
       node: dlg,
       open: open,
+      close: function () {
+        if (dlg.open && !ask.busy) {
+          dlg.close();
+        }
+      },
       isOpen: function () {
         return dlg.open;
       }
@@ -1301,6 +1306,8 @@
       if (id === ed.id) {
         return;
       }
+      askDlg.close();
+      deleteDlg.close();
       ed.gen += 1;
       ed.id = id;
       ed.desktop = id === "desktop";

@@ -400,6 +400,9 @@
       if (n === ed.profile) {
         return;
       }
+      if (deleteDlg) {
+        deleteDlg.close();
+      }
       ed.gen += 1;
       ed.profile = n;
       ed.saved = null;
