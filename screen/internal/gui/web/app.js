@@ -60,7 +60,21 @@
     post({ id: nextId, call: name, args: args });
   }
 
+  var allSettings = ["saveSettings", "changeLogFolder"];
+  var settingsTurn = Promise.resolve();
+
   function call(name, args) {
+    if (allSettings.indexOf(name) < 0) {
+      return ask(name, args);
+    }
+    var answer = settingsTurn.then(function () {
+      return ask(name, args);
+    });
+    settingsTurn = answer.then(function () {}, function () {});
+    return answer;
+  }
+
+  function ask(name, args) {
     return new Promise(function (resolve, reject) {
       nextId += 1;
       var id = nextId;
