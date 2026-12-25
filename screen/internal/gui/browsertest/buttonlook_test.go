@@ -12,7 +12,7 @@ import (
 func init() {
 	comparedTests = append(comparedTests,
 		TestIconsOfAButton, TestTextMakesRoomForAnIcon, TestIconOutsideTheRow, TestMoreIcons, TestIconFromAFile, TestIconsOfAPlugin, TestManyIconsOfAPlugin,
-		TestIconsThatFail, TestLineOfAFailureGoes, TestIconWithANumber, TestLastIconWins, TestNameOfTheIconInTheCard, TestNamesOfTheTiles, TestNamesWhileItScrolls, TestColorsOfAButton, TestAnyColor, TestColorOnlyInTheFile,
+		TestIconsThatFail, TestLineOfAFailureGoes, TestIconWithANumber, TestLastIconWins, TestNameOfTheIconInTheCard, TestBrokenIconInTheCard, TestNamesOfTheTiles, TestNamesWhileItScrolls, TestColorsOfAButton, TestAnyColor, TestColorOnlyInTheFile,
 		TestSizeAndFont, TestFontFromAFile, TestLookOfAPicture, TestLinesOfTheLook, TestLookByKeyboard, TestLookInAContrastTheme, TestLayoutOfTheLook,
 	)
 }
@@ -463,6 +463,29 @@ func TestNameOfTheIconInTheCard(t *testing.T) {
 		p.wake()
 		same(t, "an icon without a picture", shown(p), look{"gone", "", false})
 		same(t, "the errors", p.seen().Errors, []string{})
+	})
+}
+
+func TestBrokenIconInTheCard(t *testing.T) {
+	const path = "media/symbols/broken.png"
+	const reason = "That icon can't be read."
+	each(t, map[string]struct {
+		draw object
+		want string
+	}{
+		"only the icon fails": {nil, "Could not use this file. That icon can't be read."},
+		"drawing fails too":   {object{"error": "renderButton: " + reason}, "Could not draw this button. That icon can't be read."},
+	}, func(t *testing.T, c struct {
+		draw object
+		want string
+	}) {
+		s := oneButton(object{"symbol": path})
+		s.plans["symbols"] = object{"change": object{"errors": object{path: reason}, "files": object{path: ""}}}
+		if c.draw != nil {
+			s.plans["renderButton"] = c.draw
+		}
+		p := open(t, s)
+		same(t, "the reason on the card", p.seen().Errors, []string{c.want})
 	})
 }
 

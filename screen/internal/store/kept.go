@@ -14,6 +14,7 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	paths "github.com/Bananenbaas/commander/screen/internal/folder"
+	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
@@ -159,6 +160,14 @@ func keptGame(abs, id string) (rel string, data []byte, ok bool, err error) {
 	return rel, data, true, nil
 }
 
+func nameKeptDesktop(rel string, gf *layout.GameFile) bool {
+	if gf.Name != "" || !layout.IsDesktopFile(rel) {
+		return false
+	}
+	gf.Name = gameswitch.DesktopName(nil)
+	return true
+}
+
 func ListKept(dir string) ([]Kept, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
@@ -176,7 +185,7 @@ func ListKept(dir string) ([]Kept, error) {
 		if !e.IsDir() || !validKeptID(e.Name()) {
 			continue
 		}
-		_, data, ok, err := keptGame(abs, e.Name())
+		rel, data, ok, err := keptGame(abs, e.Name())
 		if err != nil {
 			return nil, err
 		}
@@ -184,7 +193,11 @@ func ListKept(dir string) ([]Kept, error) {
 			continue
 		}
 		gf, err := layout.DecodeGameFile(data)
-		if err != nil || strings.TrimSpace(gf.Name) == "" {
+		if err != nil {
+			continue
+		}
+		nameKeptDesktop(rel, gf)
+		if strings.TrimSpace(gf.Name) == "" {
 			continue
 		}
 		out = append(out, Kept{ID: e.Name(), Name: gf.Name})
@@ -271,7 +284,7 @@ func LoadKept(dir, id string, noLayout bool) (file string, r Result, err error) 
 	rel := paths.Profiles + "/" + stem + ".toml"
 	game := &layout.Game{File: filepath.Join(v.abs, filepath.FromSlash(rel))}
 
-	changedGame := false
+	changedGame := nameKeptDesktop(keptRel, gf)
 	if val, ok := gf.Devices["kb7"]; ok {
 		slot, isInt := val.(int64)
 		taken := !isInt || slot < 0 || slot > 4 || owner(v.cfg, byte(slot)) != nil ||

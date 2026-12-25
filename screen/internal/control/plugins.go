@@ -178,8 +178,6 @@ func (s *Service) pluginIcons(a iconsArgs) (any, error) {
 	return map[string]any{"icons": icons}, nil
 }
 
-var errBadIcon = errors.New("That icon can't be read.")
-
 func (s *Service) importIcon(id, icon, kind string) (string, error) {
 	if s.d.Plugins == nil {
 		return "", errBadIcon

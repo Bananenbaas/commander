@@ -3,12 +3,16 @@
 package control
 
 import (
+	"bytes"
+	"fmt"
 	"image/color"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
 
 func outsideFiles(t *testing.T, dir string) (pic, font string) {
@@ -128,19 +132,49 @@ func TestAFolderWithASymbolOutsideItStillLoads(t *testing.T) {
 
 func TestABrokenSymbolIsExplainedWhereTheButtonIsDrawn(t *testing.T) {
 	s, dir, _ := buttonDeps(t)
+	var logged strings.Builder
+	s.d.Logf = func(format string, args ...any) { fmt.Fprintf(&logged, format+"\n", args...) }
 	putSymbol(t, dir, "broken.png", []byte("no picture"))
+	putSymbol(t, dir, "huge.png", bytes.Repeat([]byte{0}, picture.MaxFileSize+1))
 	for path, why := range map[string]string{
-		"media/symbols/broken.png": "renderButton: the symbol can't be read: broken.png: png: invalid format: not a PNG file",
-		"media/symbols/gone.png":   `renderButton: symbol: symbol file "media/symbols/gone.png" does not exist`,
+		"media/symbols/broken.png": "That icon can't be read.",
+		"media/symbols/huge.png":   "That file is larger than 20 MB.",
+		"media/symbols/gone.png":   "gone.png is missing.",
 	} {
-		if m := call(t, s, "symbols", js(t, map[string]any{"used": []string{path}})); m["files"].(map[string]any)[path] != nil {
+		m := call(t, s, "symbols", js(t, map[string]any{"used": []string{path}}))
+		if m["files"].(map[string]any)[path] != nil {
 			t.Errorf("symbols has a picture of %s", path)
 		}
-		for _, device := range []string{"kb7", devicePad} {
-			_, err := s.Handle(t.Context(), "renderButton", []byte(js(t, map[string]any{"device": device, "button": map[string]any{"page": 1, "position": 0, "symbol": path}})))
-			if err == nil || err.Error() != why {
-				t.Errorf("%s on %s: %v, want %s", path, device, err, why)
-			}
+		reasons, _ := m["errors"].(map[string]any)
+		if got := reasons[path]; got != why {
+			t.Errorf("symbols: %s: %v, want %s", path, got, why)
+		}
+		checkDrawingFails(t, s, map[string]any{"page": 1, "position": 0, "symbol": path}, why)
+	}
+	if got := logged.String(); !strings.Contains(got, "media/symbols/broken.png") || !strings.Contains(got, "not a PNG file") {
+		t.Errorf("the log lacks the cause: %q", got)
+	}
+}
+
+func TestABrokenPictureIsExplainedWhereTheButtonIsDrawn(t *testing.T) {
+	s, dir, _ := buttonDeps(t)
+	if err := os.WriteFile(filepath.Join(dir, "broken.png"), []byte("no picture"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for path, why := range map[string]string{
+		"broken.png":              "The picture can't be read.",
+		"media/pictures/gone.png": "gone.png is missing.",
+	} {
+		checkDrawingFails(t, s, map[string]any{"page": 1, "position": 0, "picture": path}, why)
+	}
+}
+
+func checkDrawingFails(t *testing.T, s *Service, button map[string]any, why string) {
+	t.Helper()
+	for _, device := range []string{"kb7", devicePad} {
+		_, err := s.Handle(t.Context(), "renderButton", []byte(js(t, map[string]any{"device": device, "button": button})))
+		if err == nil || err.Error() != "renderButton: "+why {
+			t.Errorf("%v on %s: %v, want %s", button, device, err, why)
 		}
 	}
 }

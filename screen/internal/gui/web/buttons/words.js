@@ -233,6 +233,10 @@
     withoutValue: function (device, hasName) {
       return device + " can't show plugin values, so the button " + (hasName ? "only shows the text before the value there." : "has no text there.");
     },
+    noStep: {
+      copy: "Could not copy the button. Add at least one step first.",
+      move: "Could not move the button. Add at least one step first."
+    },
     needsStep: function (device) { return device + " can't show plugin values, and this button does nothing when you press it. Add a step first."; },
     changed: {
       copy: "Could not copy the button. It changed in the meantime.",

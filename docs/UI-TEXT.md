@@ -210,6 +210,10 @@ typed error or a sentinel, and the layer above words it (`errors.Is` and
 - Something of the window's own, under its button, followed by the reason:
   "Could not open the help page.", "Could not open Commander's page on
   GitHub.", and in Settings "Could not check for new plugins."
+- A button whose icon or picture can't be used, in the card "What this button
+  shows" and in the popup: "Could not draw this button. That icon can't be
+  read.", "... The picture can't be read.", "... star.png is missing.", or the
+  sentence about a file that is too large.
 - The end of a save, when the files are saved and Commander still has to send
   them: "Could not send the changes to your devices yet. Commander tries
   again within a minute."

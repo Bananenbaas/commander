@@ -421,12 +421,12 @@
       list: function () {
         return s.draft;
       },
-      draftOf: function (toDevice, toProfile) {
+      targetOf: function (toDevice, toProfile) {
         var side = { device: toDevice, profile: toProfile };
         var other = s.others.filter(function (one) {
           return one.device === toDevice && one.profile === toProfile;
         })[0];
-        return s.isShown(side) && s.saved ? s.draft : other ? other.buttons : null;
+        return s.isShown(side) && s.saved ? { buttons: s.draft, states: s.saved.states } : other;
       },
       read: read.last,
       at: function (page, position) {

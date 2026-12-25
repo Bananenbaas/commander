@@ -14,7 +14,7 @@ func init() {
 		TestPlacesToChooseFrom, TestPlacesOnAnotherPage, TestMoveToAChosenPlace, TestCopyToAChosenPlace, TestSwapWithATakenPlace, TestCopyToAnotherProfile, TestMoveToTheDisplayPad, TestPlaceInTheDisplayPadsOwnProfile,
 		TestFullGameProfile, TestPageWithRoom, TestOlderTargetInTheDialog, TestTargetThatDoesNotLoad, TestTargetWithWaitingChanges, TestPicturesOfTheTarget,
 		TestPlacesByKeyboard, TestDialogOfPlacesCloses, TestStateInTheDialogOfPlaces, TestChangesWhileAButtonIsSent, TestPlaceDuringASave, TestCtrlSInTheDialogOfPlaces, TestWorkOverTheDialogOfPlaces, TestPlacementThatFails,
-		TestLabelLeftBehind, TestTextShortenedOnTheWayToTheDisplayPad, TestValueOnTheWayToTheKB7, TestValueWithoutAStepOnTheWayToTheKB7, TestDialogOfPlacesOfAPageThatGoes, TestClosingTheWindowWithTheDialogOfPlaces, TestDoubleClicksAndTheDialogOfPlaces, TestDialogOfPlacesInEveryRoom, TestLayoutOfTheDialogOfPlaces,
+		TestLightWithoutAStepOnTheWayToTheDisplayPad, TestLabelLeftBehind, TestTextShortenedOnTheWayToTheDisplayPad, TestValueOnTheWayToTheKB7, TestValueWithoutAStepOnTheWayToTheKB7, TestDialogOfPlacesOfAPageThatGoes, TestClosingTheWindowWithTheDialogOfPlaces, TestDoubleClicksAndTheDialogOfPlaces, TestDialogOfPlacesInEveryRoom, TestLayoutOfTheDialogOfPlaces,
 	)
 }
 
@@ -633,6 +633,21 @@ func TestValueOnTheWayToTheKB7(t *testing.T) {
 		p.bar("after the save", "")
 		clicking(keyed("nav:kb7"), keyed("tab:buttons"))(p)
 		same(t, "the errors on the KB7", p.seen().Errors, []string{})
+	})
+}
+
+func TestLightWithoutAStepOnTheWayToTheDisplayPad(t *testing.T) {
+	each(t, map[string]struct{ how, first, want string }{
+		"copy": {copyButton, emptyLine, "Could not copy the button. Add at least one step first."},
+		"move": {moveButton, swapLine, "Could not move the button. Add at least one step first."},
+	}, func(t *testing.T, c struct{ how, first, want string }) {
+		p := open(t, oneButton(object{"state": "Radio", "steps": []object{}}))
+		clicking(c.how)(p)
+		same(t, "the line on the KB7", p.goalLine(), c.first)
+		p.pick(targetDevice, 1)
+		same(t, "the line before the choice", p.goalLine(), c.want)
+		same(t, "the places", p.goals(), strings.ReplaceAll(padOff, " -", " (-)"))
+		clicking(targetCancel)(p)
 	})
 }
 

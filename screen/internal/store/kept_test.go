@@ -104,6 +104,28 @@ func TestDeleteKeepsFiles(t *testing.T) {
 	}
 }
 
+func TestRestoreUnnamedFormerDefault(t *testing.T) {
+	dir := defaultFolder(t, nil)
+	const desktop = "profiles/desktop.toml"
+	if _, err := SetDefault(dir, "profiles/sc.toml", fileVersion(t, dir, "profiles/sc.toml"), false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := DeleteGame(dir, desktop, fileVersion(t, dir, desktop), DeleteOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	got := listKept(t, dir)
+	if !reflect.DeepEqual(got, []Kept{{ID: "desktop", Name: "Desktop"}}) {
+		t.Fatalf("kept = %+v", got)
+	}
+	file, _, err := LoadKept(dir, got[0].ID, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g := gameOf(t, dir, file); g.Name != "Desktop" || defaultOf(t, dir).Name != "Star Citizen" {
+		t.Errorf("restored %s = %+v, default = %+v", file, g, defaultOf(t, dir))
+	}
+}
+
 func TestDeleteWithFiles(t *testing.T) {
 	dir := scFolder(t, nil)
 	res, err := DeleteGame(dir, "profiles/sc.toml", fileVersion(t, dir, "profiles/sc.toml"), DeleteOpts{Files: true})

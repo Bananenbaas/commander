@@ -364,9 +364,12 @@ func (s *Service) renderButton(args json.RawMessage) (any, error) {
 	}
 	b, err := layout.PreviewButton(s.d.Dir, fb)
 	if err != nil {
+		var gone *layout.MissingFile
 		var fe *layout.FieldError
-		if errors.As(err, &fe) {
-			return nil, fmt.Errorf("renderButton: %s: %w", fe.Field, err)
+		if errors.As(err, &gone) {
+			err = s.unreadable(gone.What, gone.Rel, err)
+		} else if errors.As(err, &fe) {
+			err = fmt.Errorf("%s: %w", fe.Field, err)
 		}
 		return nil, fmt.Errorf("renderButton: %w", err)
 	}
@@ -393,11 +396,11 @@ func (s *Service) renderButton(args json.RawMessage) (any, error) {
 		return nil, fmt.Errorf("renderButton: %w", errTitleTooLong)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("renderButton: the %s can't be read: %w", field, err)
+		return nil, fmt.Errorf("renderButton: %w", s.unreadable(field, a.Button.Symbol+a.Button.Picture, err))
 	}
 	if b.Picture != "" {
 		if out["picture"], err = frameOf(b.Picture, wide, high); err != nil {
-			return nil, fmt.Errorf("renderButton: the picture can't be read: %w", err)
+			return nil, fmt.Errorf("renderButton: %w", s.unreadable(field, b.Picture, err))
 		}
 	}
 	if cut {

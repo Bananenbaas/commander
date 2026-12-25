@@ -190,7 +190,9 @@
       errors = errors || {};
       last = [button, errors];
       var is = button ? window.CommanderDanger.ofButton(plugins(), button) : null;
-      fill(shows, button ? linesOfShows(button) : [], [], errors.shows || []);
+      var notes = errors.shows || [];
+      var reason = button && !button.picture && icons.errorOf(button.symbol);
+      fill(shows, button ? linesOfShows(button) : [], [], reason && !notes.length ? [reason] : notes);
       fill(does, button ? linesOfDoes(button, is) : [], button ? warned(is) : [], errors.does || []);
     }
 

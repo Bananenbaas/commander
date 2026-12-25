@@ -738,7 +738,7 @@ func resolveFile(dir, what, rel string) (string, error) {
 	p := paths.Find(dir, rel)
 	fi, err := os.Stat(p)
 	if err != nil || fi.IsDir() {
-		return "", fmt.Errorf("%s file %q does not exist", what, rel)
+		return "", &MissingFile{What: what, Rel: rel}
 	}
 	return p, nil
 }
