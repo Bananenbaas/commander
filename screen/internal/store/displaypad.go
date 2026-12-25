@@ -87,7 +87,27 @@ func padTitleOf(b layout.PadButton) (title padTitle, shown bool) {
 	return padTitle{b.Title, b.TitleSize, b.Font, b.TitleX != nil}, b.Picture == "" && b.Plugin == ""
 }
 
+func checkPadButtons(dir string, had []layout.FileButton, buttons []layout.PadButton) error {
+	for _, b := range buttons {
+		err := layout.CheckFiles(b.File(), had...)
+		if err == nil {
+			err = layout.CheckPadButton(dir, b)
+		}
+		if err != nil {
+			return buttonError(b.File(), err)
+		}
+	}
+	return nil
+}
+
 func withPadButtons(dir string, f *layout.PadFile, buttons []layout.PadButton) ([]byte, error) {
+	saved := make([]layout.FileButton, len(f.Buttons))
+	for i, b := range f.Buttons {
+		saved[i] = b.File()
+	}
+	if err := checkPadButtons(dir, saved, buttons); err != nil {
+		return nil, err
+	}
 	before, had := map[int]padTitle{}, map[padTitle]int{}
 	for _, b := range f.Buttons {
 		if title, shown := padTitleOf(b); shown {
@@ -113,7 +133,7 @@ func withPadButtons(dir string, f *layout.PadFile, buttons []layout.PadButton) (
 			had[title]--
 			continue
 		}
-		built, err := layout.PreviewButton(dir, b.File())
+		built, err := layout.PreviewButton(dir, b.File(), saved...)
 		if err != nil {
 			continue
 		}
@@ -153,6 +173,11 @@ func SavePadSettings(dir string, brightness *int, lock PadLock) (Result, error) 
 	f, err := PadSettings(abs)
 	if err != nil {
 		return Result{}, otherFile(err)
+	}
+	if lock.Picture != f.LockPicture {
+		if err := layout.CheckInside("picture", lock.Picture); err != nil {
+			return Result{}, err
+		}
 	}
 	f.Brightness = nil
 	if brightness != nil {

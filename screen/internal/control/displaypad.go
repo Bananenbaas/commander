@@ -154,6 +154,15 @@ func (s *Service) padProfile(args json.RawMessage) (any, error) {
 	return out, nil
 }
 
+func (s *Service) toPad(b buttonJSON) (layout.PadButton, error) {
+	fb, err := toFile(b)
+	pb := layout.PadButtonOf(fb)
+	if err != nil || layout.CheckFiles(fb) != nil {
+		return pb, err
+	}
+	return pb, layout.CheckPadButton(s.d.Dir, pb)
+}
+
 func (s *Service) savePadProfile(args json.RawMessage) (any, error) {
 	var a padArgs
 	if err := json.Unmarshal(args, &a); err != nil {
@@ -166,13 +175,10 @@ func (s *Service) savePadProfile(args json.RawMessage) (any, error) {
 	var buttons []layout.PadButton
 	var bad []buttonErrorOut
 	for _, b := range a.Buttons {
-		fb, err := toSave(b)
+		pb, err := s.toPad(b)
 		if err == nil {
-			pb := layout.PadButtonOf(fb)
-			if err = layout.CheckPadButton(s.d.Dir, pb); err == nil {
-				buttons = append(buttons, pb)
-				continue
-			}
+			buttons = append(buttons, pb)
+			continue
 		}
 		var fe *layout.FieldError
 		if !errors.As(err, &fe) {
@@ -225,9 +231,6 @@ func (s *Service) saveDisplayPad(args json.RawMessage) (any, error) {
 	}
 	if a.Brightness == nil || *a.Brightness < 0 || *a.Brightness > 100 || a.LockPicture == nil {
 		return nil, errors.New("saveDisplayPad: bad arguments: a brightness of 0 to 100 and a lock picture are needed")
-	}
-	if err := layout.CheckInside("picture", *a.LockPicture); err != nil {
-		return s.padAnswer("saveDisplayPad", "", store.Result{}, err), nil
 	}
 	res, err := savePadSettings(s.d.Dir, a.Brightness, store.PadLock{Picture: *a.LockPicture, Zoom: a.LockZoom, X: a.LockX, Y: a.LockY})
 	return s.padAnswer("saveDisplayPad", "", res, err), nil

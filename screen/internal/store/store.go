@@ -165,7 +165,7 @@ func SaveProfile(dir string, slot byte, bases map[string]string, e Edit) (Result
 
 	edited := *saved.file
 	if e.Buttons != nil {
-		if err := checkPlaces(*e.Buttons); err != nil {
+		if err := checkButtons(saved.file.Buttons, *e.Buttons); err != nil {
 			return Result{}, err
 		}
 		edited.Buttons = append([]layout.FileButton(nil), *e.Buttons...)
@@ -281,6 +281,26 @@ func checkPlaces(buttons []layout.FileButton) error {
 		seen[k] = true
 	}
 	return nil
+}
+
+func checkButtons(had, buttons []layout.FileButton) error {
+	if err := checkPlaces(buttons); err != nil {
+		return err
+	}
+	for _, b := range buttons {
+		if err := layout.CheckFiles(b, had...); err != nil {
+			return buttonError(b, err)
+		}
+	}
+	return nil
+}
+
+func buttonError(b layout.FileButton, err error) error {
+	var fe *layout.FieldError
+	if errors.As(err, &fe) {
+		return &ButtonError{Page: b.Page, Position: b.Position, Err: fe}
+	}
+	return err
 }
 
 func refusal(err error, saved string, buttons []layout.FileButton) error {

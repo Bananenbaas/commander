@@ -311,7 +311,7 @@ func (s *Service) saveDeviceProfiles(args json.RawMessage) (any, error) {
 			kb7 = true
 			side := store.Side{Slot: slot, Base: sd.Version, Buttons: []layout.FileButton{}}
 			for _, b := range sd.Buttons {
-				fb, err := toSave(b)
+				fb, err := toFile(b)
 				if err != nil {
 					if err := refuse(b, err); err != nil {
 						return nil, err
@@ -335,13 +335,10 @@ func (s *Service) saveDeviceProfiles(args json.RawMessage) (any, error) {
 			}
 			side := store.Side{Pad: file, Base: sd.Version, PadButtons: []layout.PadButton{}}
 			for _, b := range sd.Buttons {
-				fb, err := toSave(b)
+				pb, err := s.toPad(b)
 				if err == nil {
-					pb := layout.PadButtonOf(fb)
-					if err = layout.CheckPadButton(s.d.Dir, pb); err == nil {
-						side.PadButtons = append(side.PadButtons, pb)
-						continue
-					}
+					side.PadButtons = append(side.PadButtons, pb)
+					continue
 				}
 				if err := refuse(b, err); err != nil {
 					return nil, err

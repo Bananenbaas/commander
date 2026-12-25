@@ -9,6 +9,10 @@
 
 - `withPadButtons` refuses a title that doesn't fit, as `apply.CheckPictures` does for the KB7: the key would go black. A title the file already had passes. Older versions saved those, and one of them would otherwise stop every save of its game profile. It passes as often as the file had it, at the same position first, so a copy of it is refused.
 
+## Files outside the configuration folder
+
+- `checkButtons` and `checkPadButtons` refuse a symbol, picture or font outside the configuration folder, except one that a button of the saved file already has in the same field. The window sends all buttons with every save, so a path written by hand would otherwise stop every save of its game profile. It may move to another place of the profile, not to another profile. `SavePadSettings` does the same for the lock picture, which comes along with the brightness. The check comes after the one of the version, so that a path that has left the file since ends in `ErrChanged` and the window reads the file again.
+
 ## Copies
 
 - `layout.HoldingAgain` takes `confirm_off` out of every copy of a game profile (`DuplicateProfile`, `defaultKB7`, the second game profile of a shared place in `rewrite.plan`). The choice was made for one button. `LoadKept` puts back the user's own files and leaves them as they are.

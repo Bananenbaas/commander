@@ -101,7 +101,7 @@ func SaveSides(dir string, sides []Side) (SidesResult, error) {
 		if ButtonsVersion(saved.file) != sd.Base {
 			return SidesResult{}, ErrChanged
 		}
-		if err := checkPlaces(sd.Buttons); err != nil {
+		if err := checkButtons(saved.file.Buttons, sd.Buttons); err != nil {
 			return SidesResult{}, &SideError{Side: i, Err: err}
 		}
 		edited := *saved.file
