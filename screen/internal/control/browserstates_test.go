@@ -204,13 +204,11 @@ func stateOf(t *testing.T, sit situation, names map[string]string) stateInfo {
 	s.mu.Unlock()
 	s.SetState(sit.kb7)
 	out := s.state(sit.kb7)
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	if !slices.Contains(sit.off, "g703") {
-		out.Devices = append(out.Devices, s.mouseEntry())
+		out.Devices = append(out.Devices, s.mouseEntry(s.mouseNow()))
 	}
 	if !slices.Contains(sit.off, "motherboard") {
-		out.Devices = append(out.Devices, s.boardEntry(board))
+		out.Devices = append(out.Devices, s.boardEntry(board, sit.board, !sit.empty))
 		info := boardState(dir, sit.board, board)
 		out.Motherboard = &info
 	}
