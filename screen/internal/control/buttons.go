@@ -3,12 +3,9 @@
 package control
 
 import (
-	"bytes"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"image/png"
 	"strings"
 	"time"
 
@@ -405,11 +402,10 @@ func (s *Service) renderButton(args json.RawMessage) (any, error) {
 		}
 		return nil, fmt.Errorf("renderButton: the %s can't be read: %w", field, err)
 	}
-	var buf bytes.Buffer
-	if err := png.Encode(&buf, img); err != nil {
+	out, err := pngAnswer(img)
+	if err != nil {
 		return nil, fmt.Errorf("renderButton: %w", err)
 	}
-	out := map[string]any{"png": "data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes())}
 	if b.Picture != "" {
 		if out["picture"], err = frameOf(b.Picture, picture.W, picture.H); err != nil {
 			return nil, fmt.Errorf("renderButton: the picture can't be read: %w", err)

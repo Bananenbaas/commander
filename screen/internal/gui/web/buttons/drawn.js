@@ -50,7 +50,7 @@
       large: function (button) {
         var small = get(button) || {};
         var large = get(button, true) || {};
-        return { src: large.src || small.src || "", error: small.error || large.error || "" };
+        return { src: large.src || small.src || "", error: small.error || "" };
       },
       frame: function (path) {
         return frames[path] || null;

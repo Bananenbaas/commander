@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/Bananenbaas/commander/screen/internal/bridge"
 	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
 	"github.com/Bananenbaas/commander/screen/internal/folder"
@@ -237,12 +238,21 @@ func (s *Service) renderPadButton(b layout.Button, large bool) (map[string]any, 
 	return pngAnswer(img)
 }
 
+const maxPNG = bridge.MaxLine - 4<<10
+
 func pngAnswer(img image.Image) (map[string]any, error) {
-	var buf bytes.Buffer
-	if err := png.Encode(&buf, img); err != nil {
-		return nil, err
+	for {
+		var buf bytes.Buffer
+		if err := png.Encode(&buf, img); err != nil {
+			return nil, err
+		}
+		data := "data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes())
+		if len(data) <= maxPNG {
+			return map[string]any{"png": data}, nil
+		}
+		size := img.Bounds().Size()
+		img = picture.FitInto(img, size.X*3/4, size.Y*3/4)
 	}
-	return map[string]any{"png": "data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes())}, nil
 }
 
 func (s *Service) renderLockPicture(args json.RawMessage) (any, error) {

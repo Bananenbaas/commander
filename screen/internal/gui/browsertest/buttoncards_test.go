@@ -116,14 +116,16 @@ func TestLargePictureOfTheChosenButton(t *testing.T) {
 
 func TestLargePictureThatFails(t *testing.T) {
 	p := open(t, screen{})
-	p.next("renderButton", object{"error": "renderButton: the symbol can't be read: it is gone"})
+	p.next("renderButton", object{"error": "bad result: bridge: line longer than MaxLine"})
+	p.fromNow()
 	p.click(keyed("place:1"))
 	p.forward(time.Second)
+	same(t, "the pictures asked", len(p.asked("renderButton")), 1)
 	large, small := p.picturesShown()
 	if large == "" || large != small {
 		t.Error("the preview doesn't keep the small picture")
 	}
-	same(t, "the errors", p.seen().Errors, []string{"Could not draw this button. The symbol can't be read: it is gone."})
+	same(t, "the errors", p.seen().Errors, []string{})
 }
 
 func TestColorInAContrastTheme(t *testing.T) {
