@@ -46,26 +46,46 @@ type portablePreferences struct {
 
 func withConfirms(own, theirs map[string][]string) map[string][]string {
 	out := maps.Clone(own)
+	if out == nil {
+		out = map[string][]string{}
+	}
 	for _, id := range slices.Sorted(maps.Keys(theirs)) {
+		if !confirmID(id) {
+			continue
+		}
 		kept, there := out[id]
-		if !action.ValidID(id) || !there && len(out) >= maxTakenPlugins {
+		all := addConfirms(kept, theirs[id])
+		if len(all) == len(kept) {
 			continue
 		}
-		kept = slices.Clone(kept)
-		for _, a := range theirs[id] {
-			if action.ValidID(a) && len(kept) < maxTakenConfirms && !slices.Contains(kept, a) {
-				kept = append(kept, a)
-			}
+		if !there && len(out) >= maxTakenPlugins {
+			id, all = action.EveryID, []string{action.EveryID}
 		}
-		if len(kept) == 0 {
-			continue
-		}
-		if out == nil {
-			out = map[string][]string{}
-		}
-		out[id] = kept
+		out[id] = all
+	}
+	if len(out) == 0 {
+		return own
 	}
 	return out
+}
+
+func confirmID(id string) bool { return id == action.EveryID || action.ValidID(id) }
+
+func addConfirms(kept, theirs []string) []string {
+	all := slices.Clone(kept)
+	for _, a := range theirs {
+		if slices.Contains(all, action.EveryID) {
+			break
+		}
+		if !confirmID(a) || slices.Contains(all, a) {
+			continue
+		}
+		if len(all) >= maxTakenConfirms {
+			a = action.EveryID
+		}
+		all = append(all, a)
+	}
+	return all
 }
 
 func (p portablePreferences) applyTo(s *settings, known func(id string) bool, checkName func(name string) (string, error)) {

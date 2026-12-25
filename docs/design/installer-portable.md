@@ -280,7 +280,9 @@ adds to it: `plugin_confirm`, the actions of plugins that Commander knows as
 dangerous. Without it, a button could run such an action at one tap after the
 plugin stopped calling it dangerous. The worst a made-up list can do is that a
 button has to be held for no reason. Only valid ids are added, up to 256 actions
-of a plugin and 100 plugins. Everything else
+of a plugin and 100 plugins. What doesn't fit isn't dropped: past 256 actions the
+plugin gets the mark `*`, and every action of it has to be held. Past 100
+plugins that goes for every plugin. Everything else
 stays as it is in `%APPDATA%`: the check for updates, the log's folder, detail
 and size, the leftovers of a moved folder and the plugins allowed. The old yes in `plugins/settings.toml` counts for nothing either, whether the
 take-over works or not (`docs/PLUGINS.md`), so a plugin allowed only in the

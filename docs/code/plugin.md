@@ -39,6 +39,7 @@
 ## Dangerous actions
 
 - `Manager.dangerous` keeps every action that ever had `confirm`, also when a later hello leaves it out. In doubt the button is held. Only the first `maxConfirms` of a plugin are saved for the next start. While Commander runs it keeps `maxDangers` of them. Past that nothing is forgotten either: every action of the plugin then counts as dangerous (`dangers.endless`), so a plugin that sends new ids without end costs no more memory and gets no action out at one tap.
+- `dangers.forGood` is `"*"` in the saved list: more than Commander keeps came over from portable settings. It has the effect of `endless`, but also after a restart. The saved list then stays as it is, so the mark can't get lost.
 - `dangersIn` finds the dangerous actions apart from what the hello offers. So a hello that is ignored, two hellos in one message, an entry with two ids and the actions past `maxOffers` offer nothing, but still count as dangerous.
 - `Manager.Action` sends only what the hello of this run lists. Before that hello, an update can have made an action dangerous that nobody knows of yet.
 - `featureConfirm` promises all of it: the hold on every device, the check in the runner and the repair of a hold that fired after the release. Don't name a feature in `helloOut` that only a part of the devices has.

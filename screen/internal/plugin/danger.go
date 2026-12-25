@@ -33,12 +33,13 @@ type dangers struct {
 	ids     []string
 	known   map[string]bool
 	endless bool
+	forGood bool
 }
 
 func (d *dangers) has(id string) bool { return d != nil && (d.endless || d.known[id]) }
 
 func (d *dangers) add(id string) (added bool) {
-	if d.known[id] {
+	if d.known[id] || d.forGood {
 		return false
 	}
 	if len(d.ids) == maxDangers {
@@ -70,14 +71,31 @@ func (m *Manager) loadConfirms() {
 		m.logf("plugins: which actions are dangerous cannot be read; each plugin says it again in its hello: %v", err)
 		return
 	}
+	var all []string
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	for id, actions := range kept {
 		d := m.dangersLocked(id)
+		if slices.Contains(actions, action.EveryID) {
+			d.endless, d.forGood = true, true
+			all = append(all, id)
+		}
 		for _, a := range actions {
 			d.add(a)
 		}
 	}
+	m.mu.Unlock()
+	slices.Sort(all)
+	for _, id := range all {
+		if id == action.EveryID {
+			m.logf("plugins: more plugins with dangerous actions than Commander keeps; every action of every plugin has to be held")
+			return
+		}
+		m.logf("plugins: more dangerous actions than Commander keeps for %s; every action of it has to be held", short(id))
+	}
+}
+
+func (m *Manager) dangerousLocked(plugin, id string) bool {
+	return m.dangerous[plugin].has(id) || m.dangerous[action.EveryID].has(id)
 }
 
 func dangersIn(hello fields) (ids []string) {
@@ -114,10 +132,9 @@ func (m *Manager) dangersOfRefused(p *plug, msg []field) {
 }
 
 func (m *Manager) markLocked(p *plug, actions []Named) (changed bool) {
-	d := m.dangerous[p.man.ID]
 	for i := range actions {
 		a := &actions[i]
-		if dangerous := d.has(a.ID); a.Confirm != dangerous {
+		if dangerous := m.dangerousLocked(p.man.ID, a.ID); a.Confirm != dangerous {
 			a.Confirm, changed = dangerous, true
 		}
 	}
@@ -150,7 +167,7 @@ func (m *Manager) noteDangers(p *plug, ids []string) {
 			p.owed = p.owed || len(d.ids) <= maxConfirms
 		}
 	}
-	endless := d.endless
+	endless := d.endless && !d.forGood
 	save := p.owed && m.o.Confirms != nil
 	kept := slices.Clone(d.ids[:min(len(d.ids), maxConfirms)])
 	m.mu.Unlock()
@@ -174,7 +191,7 @@ func (m *Manager) noteDangers(p *plug, ids []string) {
 
 func (m *Manager) dangerLocked(a action.Plugin) (dangerous bool, notNow error) {
 	p := m.plugins[a.Plugin]
-	dangerous = m.dangerous[a.Plugin].has(a.Action)
+	dangerous = m.dangerousLocked(a.Plugin, a.Action)
 	switch {
 	case p == nil:
 		notNow = ErrUnknown

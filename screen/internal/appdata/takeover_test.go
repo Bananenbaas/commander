@@ -126,9 +126,11 @@ func TestTakeOverPortableOnlyAddsDangerousActions(t *testing.T) {
 		"gone":    {"eject"},
 		"empty":   {"no/id"},
 		"../evil": {"act"},
+		"marked":  {"a", "*", "b"},
 	}})
 	got := mustTakeOver(t, home, config).PluginConfirm
-	want := map[string][]string{"weather": {"storm", "rain"}, "nearly": append(many("own", 255), "first"), "beyond": many("own", 300), "gone": {"eject"}}
+	want := map[string][]string{"weather": {"storm", "rain"}, "nearly": append(many("own", 255), "first", "*"), "beyond": append(many("own", 300), "*"),
+		"gone": {"eject"}, "marked": {"a", "*"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("dangerous actions\n%v, want\n%v", got, want)
 	}
@@ -140,9 +142,26 @@ func TestTakeOverPortableOnlyAddsDangerousActions(t *testing.T) {
 	for range 2 {
 		putSettings(t, file, settings{PluginConfirm: flood})
 		got = mustTakeOver(t, home, config).PluginConfirm
-		if len(got) != maxTakenPlugins || len(got["gone"]) != 1 {
-			t.Errorf("%d plugins with dangerous actions, want %d", len(got), maxTakenPlugins)
+		if len(got) != maxTakenPlugins+1 || len(got["gone"]) != 1 || !reflect.DeepEqual(got["*"], []string{"*"}) {
+			t.Errorf("%d plugins with dangerous actions, want %d and one for every other: %v", len(got), maxTakenPlugins, got["*"])
 		}
+	}
+}
+
+func TestTakeOverPortableOfAFullListAddsNoMark(t *testing.T) {
+	path := consentSettings(t)
+	home, config, file := portableFile(t)
+	own := map[string][]string{}
+	for i := range maxTakenPlugins {
+		own[fmt.Sprintf("plugin%d", i)] = []string{"act"}
+	}
+	for i := range maxTakenConfirms - 1 {
+		own["plugin0"] = append(own["plugin0"], fmt.Sprintf("act%d", i))
+	}
+	putSettings(t, path, settings{PluginConfirm: own})
+	putSettings(t, file, settings{PluginConfirm: map[string][]string{"plugin0": {"act", "act7", "no/id"}, "plugin1": {"act"}, "new": {"no/id"}}})
+	if got := mustTakeOver(t, home, config).PluginConfirm; !reflect.DeepEqual(got, own) {
+		t.Errorf("dangerous actions\n%v, want\n%v", got, own)
 	}
 }
 

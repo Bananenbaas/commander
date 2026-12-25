@@ -307,3 +307,40 @@ func TestALineFullOfRepeatedKeysTakesLittleWork(t *testing.T) {
 		}
 	}
 }
+
+func TestAPluginWithMoreDangerThanIsKeptHasToBeHeld(t *testing.T) {
+	for name, tt := range map[string]struct {
+		kept  map[string][]string
+		saved map[string][]string
+		log   string
+	}{
+		"this plugin": {
+			map[string][]string{"lim": {"destruct", "*"}}, map[string][]string{"lim": {"destruct", "*"}},
+			"plugins: more dangerous actions than Commander keeps for lim; every action of it has to be held",
+		},
+		"every plugin": {
+			map[string][]string{"*": {"*"}}, map[string][]string{"*": {"*"}, "lim": {"eject"}},
+			"plugins: more plugins with dangerous actions than Commander keeps; every action of every plugin has to be held",
+		},
+	} {
+		kept := &memConfirms{kept: tt.kept}
+		m, p, lg := helloPlug(t)
+		m.o.Confirms = kept
+		m.loadConfirms()
+		handled(t, m, p, helloWithDanger)
+		handled(t, m, p, `{"hello":{"protocol":1,"actions":[{"id":"gear"}]}}`)
+		wantDanger(t, m, name, "gear", true, nil)
+		if err := m.Action(of("gear"), false); !errors.Is(err, errNotConfirmed) {
+			t.Errorf("%s: one tap: %v, want %v", name, err, errNotConfirmed)
+		}
+		if a := info(m, "lim").Actions; !a[0].Confirm {
+			t.Errorf("%s: the list does not mark it: %+v", name, a)
+		}
+		if !reflect.DeepEqual(kept.kept, tt.saved) {
+			t.Errorf("%s: kept %v, want %v", name, kept.kept, tt.saved)
+		}
+		if got := problems(lg); !reflect.DeepEqual(got, []string{tt.log}) {
+			t.Errorf("%s: logged %q, want %q", name, got, tt.log)
+		}
+	}
+}
