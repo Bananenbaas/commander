@@ -25,6 +25,7 @@
   var SWITCH_OFF = "Switch the service off";
   var SWITCH_ON = "Switch the service back on";
   var ABOUT = "About this service";
+  var HELP_FAILED = "Could not open the help page";
   // A switch that failed, per kind of failure in the answer, in place of
   // the line. The user did not allow it at Windows' prompt:
   var REFUSED_OFF = "You didn't allow the change at the Windows prompt, so the service is still running.";
@@ -142,6 +143,7 @@
       gen: 0, // counts reads, so an overtaken answer is ignored
       switching: false, // a switch made here runs
       held: "", // the case the notice shows while a switch runs
+      helpError: "",
       failed: null, // the switch that failed last: { on, kind }
       timer: 0 // the next read while busy
     };
@@ -223,7 +225,14 @@
       b.title = note;
       b.setAttribute("aria-label", dev.about || ABOUT);
       b.addEventListener("click", function () {
-        api.call("serviceHelp", { device: device }).then(null, function () {});
+        if (sv.helpError) {
+          sv.helpError = "";
+          redraw();
+        }
+        api.call("serviceHelp", { device: device }).then(null, function (err) {
+          sv.helpError = api.plainError(HELP_FAILED, err);
+          redraw();
+        });
       });
       return b;
     }
@@ -307,7 +316,7 @@
     // that failed shows as its line in red, in place of the sentence, for as
     // long as the case stays.
     function boxOf(c) {
-      var failed = c.starts ? dev.starts : sv.failed && sv.failed.on === c.on ? failedLine(sv.failed) : "";
+      var failed = sv.helpError || (c.starts ? dev.starts : sv.failed && sv.failed.on === c.on ? failedLine(sv.failed) : "");
       var box = el("div", c.cls);
       var line = el("p", failed ? "pline error" : "pline");
       sentences(el, line, failed || named(phrased(own(c, "running", c.line))), "");
@@ -342,6 +351,9 @@
     }
 
     function take(state) {
+      if (stateOf(state) !== sv.state) {
+        sv.helpError = "";
+      }
       sv.state = stateOf(state);
       if (sv.failed && sv.state !== (sv.failed.on ? "off" : "running")) {
         sv.failed = null;
@@ -391,6 +403,7 @@
       sv.switching = true;
       sv.gen += 1;
       sv.failed = null;
+      sv.helpError = "";
       redraw();
       var end = function (res) {
         sv.switching = false;

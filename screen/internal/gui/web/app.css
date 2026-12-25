@@ -528,6 +528,9 @@ button[aria-disabled="true"] { cursor: default; }
   overflow-wrap: anywhere;
 }
 
+.nav > .note:not(:empty) { margin: var(--s1) 10px 0; }
+.side > .note:not(:empty) { margin: var(--s1) calc(var(--s3) + 10px) 0; }
+
 .main {
   flex: 1 1 auto;
   min-width: 0;

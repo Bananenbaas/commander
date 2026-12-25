@@ -35,6 +35,7 @@
     owedWait: null, // the mark of that Try again, until the state shows it
     owedError: "",
     savedAtRest: false, // the last save was made while Commander is not using the KB7
+    unsent: false,
     savedOff: -1, // the state's savedCount whose line is put away; -1 before the first state
     lost: false, // a call failed because the connection to Commander is gone
     mouseWork: "", // the id of the device a call of the mouse page writes to; "" while none runs
@@ -640,6 +641,9 @@
     logNoLimit: "Could not save",
     openFolder: "Could not open the folder",
     openLog: "Could not open the log",
+    openHelp: "Could not open the help page",
+    openProject: "Could not open Commander's page on GitHub",
+    plugins: "Could not check for new plugins",
     checkUpdate: "Could not check for updates",
     installUpdate: "Could not install the update"
   };
@@ -1532,12 +1536,11 @@
         if (page === "settings") {
           loadSettings("settings");
           // Commander looks for plugins again: a folder added since shows.
-          call("plugins").then(function (res) {
+          run("plugins", "plugins", undefined, function (res) {
             if (res && Array.isArray(res.plugins) && app.state) {
               app.state.plugins = res.plugins;
-              render();
             }
-          }, function () {});
+          });
         } else if (page === "updates") {
           loadUpdate("updates");
         }
@@ -1566,7 +1569,7 @@
     b.appendChild(markSlot());
     b.appendChild(el("span", "label", "Help"));
     b.addEventListener("click", function () {
-      call("openHelp").then(null, function () {});
+      run("openHelp", "openHelp", undefined, function () {});
     });
     return b;
   }
@@ -2054,6 +2057,7 @@
     kids.push(iconRow(navItem("settings", "Settings", ""), gearMark()));
     kids.push(iconRow(navItem("updates", "Updates", ""), updatesMark(updateOffered())));
     kids.push(iconRow(helpItem(), helpMark()));
+    kids.push(noteLine("openHelp"));
     replaceNav(kids);
     renderFoot();
   }
@@ -2182,7 +2186,7 @@
   footLink.setAttribute("data-key", "foot:github");
   footLink.appendChild(markSvg()).appendChild(svgEl("path", { d: GITHUB_MARK, fill: "currentColor" }));
   footLink.addEventListener("click", function () {
-    call("openProject").then(null, function () {});
+    run("openProject", "openProject", undefined, function () {});
   });
   var footVersion = el("span", "foot-version");
   var footUpdate = el("span", "foot-update", UPDATE_READY);
@@ -2190,6 +2194,7 @@
   if (foot) {
     foot.appendChild(footLink);
     foot.appendChild(footVersion);
+    foot.after(noteLine("openProject"));
   }
 
   // The sidebar's width, as the side panes of VS Code and Explorer: its
@@ -2564,6 +2569,7 @@
   }
 
   function putSavedAway() {
+    app.unsent = false;
     app.savedOff = savedCount();
   }
 
@@ -2571,6 +2577,8 @@
     var text = str(keyboard().saved);
     return text && savedCount() !== app.savedOff ? text : "";
   }
+
+  var UNSENT = "Could not send the changes to your devices yet. Commander tries again within a minute.";
 
   function drawRestSaved() {
     if (!keyboard().rest) {
@@ -2580,6 +2588,11 @@
     if (dirtyEditors().length === 0) {
       text = app.savedAtRest ? restSavedText() : savedText();
     }
+    var unsent = !text && app.unsent;
+    if (unsent) {
+      text = UNSENT;
+    }
+    restSaved.classList.toggle("error", unsent);
     if (restSaved.textContent !== text) {
       restSaved.textContent = text;
     }
@@ -2604,7 +2617,11 @@
     app.savingAll = true;
     app.savedAtRest = false;
     render();
-    call("saveBegin", {}).then(quiet, quiet).then(function () {
+    var begun = false;
+    var unsent = false;
+    call("saveBegin", {}).then(function () {
+      begun = true;
+    }, quiet).then(function () {
       return list.reduce(function (p, e) {
         return p.then(function () {
           if (failed) {
@@ -2620,7 +2637,11 @@
         });
       }, Promise.resolve());
     }).then(function () {
-      return call("saveEnd", {}).then(quiet, quiet);
+      return call("saveEnd", {}).then(quiet, function () {
+        unsent = begun && !app.lost && failed !== list[0] && list.some(function (e) {
+          return !!e.tab || e.ed === game;
+        });
+      });
     }).then(function () {
       app.savingAll = false;
       app.leaving = null;
@@ -2629,8 +2650,8 @@
       }
       if (!failed && go) {
         whenSaved(go);
-        return;
       }
+      app.unsent = unsent;
       if (failed && failed.tab) {
         app.tab = failed.tab;
       }
@@ -4112,6 +4133,7 @@
       card.appendChild(f);
     });
     sec.appendChild(card);
+    sec.appendChild(noteLine("plugins"));
     return sec;
   }
 

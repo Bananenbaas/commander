@@ -107,7 +107,7 @@ func TestPluginsReachTheEditors(t *testing.T) {
 			`setPlugin(p.id, !p.on, "");`,
 			"if (res && res.question) {\n        askPlugin(id, res.question);\n      }",
 			"setPlugin(id, true, str(question.files));",
-			`call("plugins")`,
+			`run("plugins", "plugins", undefined, function (res) {`,
 		},
 		"displaypad.js": {"plugins: api.plugins,", "pluginValues: true,"},
 		"lighting.js":   {"plugins: api.plugins,", `A.signalPicker(el, "Name", api.plugins,`},

@@ -159,7 +159,7 @@ func TestServiceNoticeTexts(t *testing.T) {
 		}
 	}
 	// Every sentence and label of service.js is one of the approved texts.
-	allowed := map[string]bool{" ": true} // the space between two sentences
+	allowed := map[string]bool{" ": true, "Could not open the help page": true} // the space between two sentences
 	for _, s := range all {
 		allowed[s] = true
 	}
@@ -239,7 +239,7 @@ func TestServiceNoticeForm(t *testing.T) {
 	})
 	box := fnBody(t, js, "service.js", "boxOf", "c")
 	order := []string{
-		`var failed = c.starts ? dev.starts : sv.failed && sv.failed.on === c.on ? failedLine(sv.failed) : "";`,
+		`var failed = sv.helpError || (c.starts ? dev.starts : sv.failed && sv.failed.on === c.on ? failedLine(sv.failed) : "");`,
 		`var box = el("div", c.cls);`,
 		`var line = el("p", failed ? "pline error" : "pline");`,
 		`sentences(el, line, failed || named(phrased(own(c, "running", c.line))), "");`,
@@ -286,7 +286,7 @@ func TestServiceNoticeForm(t *testing.T) {
 		`b.setAttribute("data-key", device + ":service:help");`,
 		`b.title = note;`,
 		`b.setAttribute("aria-label", dev.about || ABOUT);`,
-		`api.call("serviceHelp", { device: device }).then(null, function () {});`,
+		`api.call("serviceHelp", { device: device }).then(null, function (err) {`,
 	})
 	inOrder(t, "switchButton", fnBody(t, js, "service.js", "switchButton", "c"), []string{
 		`var b = el("button", "bsmall bicon bpower");`,

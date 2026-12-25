@@ -176,6 +176,12 @@ typed error or a sentinel, and the layer above words it (`errors.Is` and
   top of its page, under "Could not read the configuration folder", stands
   the file's name with the error, as for the KB7 and the DisplayPad:
   "devices/motherboard/settings.toml: ...".
+- Something of the window's own, under its button, followed by the reason:
+  "Could not open the help page.", "Could not open Commander's page on
+  GitHub.", and in Settings "Could not check for new plugins."
+- The end of a save, when the files are saved and Commander still has to send
+  them: "Could not send the changes to your devices yet. Commander tries
+  again within a minute."
 - A plugin, in Settings, after "Could not start.":
   - "The plugin's program file is missing."
   - "Commander can't read the plugin's plugin.toml file."
