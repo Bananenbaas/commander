@@ -1373,6 +1373,7 @@
         api.call("loadGameProfile", { id: id }).then(function (res) {
           ed.loading = "";
           if (gen !== ed.gen) {
+            draw();
             return;
           }
           res = res && typeof res === "object" ? res : {};
@@ -1392,8 +1393,8 @@
           ed.loading = "";
           if (gen === ed.gen) {
             ed.keptError = api.plainError("Could not save", err);
-            draw();
           }
+          draw();
         });
       };
       if (api.whenSaved) {
@@ -1560,11 +1561,7 @@
       draw();
       var saved = isDirty() ? save() : Promise.resolve(true);
       saved.then(function (ok) {
-        if (gen !== ed.gen) {
-          ed.making = false;
-          return null;
-        }
-        if (!ok) {
+        if (gen !== ed.gen || !ok) {
           ed.making = false;
           draw();
           return null;
@@ -1573,6 +1570,7 @@
         return api.call("setDefaultProfile", { id: ed.id, version: str(ed.saved.version) }).then(function (res) {
           ed.making = false;
           if (gen !== ed.gen) {
+            draw();
             return;
           }
           res = res && typeof res === "object" ? res : {};
@@ -1593,8 +1591,8 @@
         ed.making = false;
         if (gen === ed.gen) {
           ed.barError = api.plainError("Could not save", err);
-          draw();
         }
+        draw();
       });
     }
 
@@ -1611,6 +1609,7 @@
       return api.call("deleteGameProfile", { id: ed.id, version: str(ed.saved.version), files: !!files }).then(function (res) {
         ed.deleting = false;
         if (gen !== ed.gen) {
+          draw();
           return false;
         }
         res = res && typeof res === "object" ? res : {};
@@ -1637,8 +1636,8 @@
         ed.deleting = false;
         if (gen === ed.gen) {
           ed.deleteNote = api.plainError("Could not delete", err);
-          draw();
         }
+        draw();
         return false;
       });
     }

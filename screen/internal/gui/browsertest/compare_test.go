@@ -60,7 +60,7 @@ var comparedTests = []func(*testing.T){
 	TestEditWhileAButtonIsPlaced, TestBarWhileAButtonIsPlaced, TestDraggedWhileItIsMoved,
 	TestEditDuringASaveOfAScreen, TestEditDuringTheSaveBeforeLeaving, TestOlderReadAnswersLast, TestOlderReadOfAKB7ProfileAnswersLast, TestMovedToAProfileThatDoesNotLoad,
 
-	TestDuplicateFailsAfterAnotherProfileIsShown, TestStateWhileAButtonIsSent, TestKeysInAQuestionWhileRecording, TestFailuresAreSaid,
+	TestDuplicateFailsAfterAnotherProfileIsShown, TestAnsweredAfterAnotherProfileIsShown, TestStateWhileAButtonIsSent, TestKeysInAQuestionWhileRecording, TestFailuresAreSaid,
 	TestSaveWhoseStartFails,
 }
 

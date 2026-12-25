@@ -451,11 +451,12 @@
         draw();
         api.call("duplicateProfile", { profile: ed.profile }).then(function (res) {
           ed.duplicating = false;
-          if (gen !== ed.gen) {
-            return;
-          }
           res = res && typeof res === "object" ? res : {};
           if (res.ok && typeof res.newProfile === "number") {
+            if (gen !== ed.gen) {
+              draw();
+              return;
+            }
             if (api.onDuplicated) {
               api.onDuplicated(res.newProfile);
             }
@@ -465,13 +466,11 @@
           }
           ed.dupNote = api.sentences("Could not duplicate", str(res.error) || "Commander did not say why");
           draw();
-          load();
+          refresh();
         }, function (err) {
           ed.duplicating = false;
-          if (gen === ed.gen) {
-            ed.dupNote = api.plainError("Could not duplicate", err);
-            draw();
-          }
+          ed.dupNote = api.plainError("Could not duplicate", err);
+          draw();
         });
       };
       // The copy is made of the file as saved.
@@ -510,6 +509,7 @@
       return api.call("deleteProfile", { profile: n, version: str(ed.saved.version), files: !!files }).then(function (res) {
         ed.deleting = false;
         if (gen !== ed.gen) {
+          draw();
           return false;
         }
         res = res && typeof res === "object" ? res : {};
@@ -533,8 +533,8 @@
         ed.deleting = false;
         if (gen === ed.gen) {
           ed.deleteNote = api.plainError("Could not delete", err);
-          draw();
         }
+        draw();
         return false;
       });
     }

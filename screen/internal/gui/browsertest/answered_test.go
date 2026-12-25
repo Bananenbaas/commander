@@ -28,9 +28,47 @@ func TestDuplicateFailsAfterAnotherProfileIsShown(t *testing.T) {
 		p.forward(time.Minute)
 		same(t, "the button after the error", p.say(duplicate), "Duplicate")
 		same(t, "what is busy after the error", p.seen().Busy, []string{})
+		if got := p.seen().Errors; len(got) != 1 || !strings.HasPrefix(got[0], "Could not duplicate.") {
+			t.Errorf("the errors are %q", got)
+		}
 	})
 }
 
+func TestAnsweredAfterAnotherProfileIsShown(t *testing.T) {
+	const makeDefault = ".gacts .bsmall:not(.danger)"
+	each(t, map[string]struct {
+		call, busy  string
+		start, away func(*page)
+	}{
+		"the default profile": {"setDefaultProfile", "", func(p *page) {
+			p.visitTab(aGame, "")
+			clicking(makeDefault, dialogGo)(p)
+		}, clicking(keyed("nav:game:profiles/deep-dive.toml"))},
+		"a symbol": {"importPicture", "Choosing", func(p *page) {
+			clicking(aButton)(p)
+			p.next("__pickPicture", object{"change": object{"path": `C:\Example\example.png`}})
+			p.js(`Array.from(document.querySelectorAll(".bdock button")).filter(function (b) { return b.textContent === "Choose symbol"; })[0].click()`, nil)
+			p.forward(time.Second)
+		}, clicking(keyed("profile:0"), aButton)},
+	}, func(t *testing.T, c struct {
+		call, busy  string
+		start, away func(*page)
+	}) {
+		p := open(t, screen{})
+		p.next(c.call, object{"wait": true, "error": "busy"})
+		c.start(p)
+		c.away(p)
+		if !strings.Contains(p.say("#main"), c.busy) {
+			t.Fatalf("no button says %s before the answer", c.busy)
+		}
+		p.release(c.call, 1)
+		p.forward(time.Second)
+		same(t, "what is busy after the answer", p.seen().Busy, []string{})
+		if c.busy != "" && strings.Contains(p.say("#main"), c.busy) {
+			t.Errorf("a button still says %s", c.busy)
+		}
+	})
+}
 func TestStateWhileAButtonIsSent(t *testing.T) {
 	each(t, map[string]struct{ page, how string }{
 		"copy on the DisplayPad": {"displaypad", copyTo},

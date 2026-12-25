@@ -2006,9 +2006,7 @@
       draw();
       function done() {
         pickBusy = "";
-        if (gen === ed.gen) {
-          draw();
-        }
+        draw();
       }
       api.call("__pickPicture").then(function (res) {
         var path = res && typeof res.path === "string" ? res.path : "";
@@ -2092,9 +2090,7 @@
         var rel = res ? str(res.path) : "";
         var target = rel && gen === ed.gen ? find(ed.draft, page, position) : null;
         if (!target) {
-          if (gen === ed.gen) {
-            draw();
-          }
+          draw();
           return;
         }
         dropErrors(target, function (e) {
@@ -2105,9 +2101,7 @@
       }, function () {
         pickBusy = "";
         pickError.font = FONT_FAILED;
-        if (gen === ed.gen) {
-          draw();
-        }
+        draw();
       });
     }
 
@@ -2548,9 +2542,7 @@
       function done() {
         pickBusy = "";
         stepPick = null;
-        if (gen === ed.gen) {
-          draw();
-        }
+        draw();
       }
       api.call(call).then(function (res) {
         var path = res && typeof res.path === "string" ? res.path : "";
