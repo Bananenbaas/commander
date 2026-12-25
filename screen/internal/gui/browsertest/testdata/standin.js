@@ -311,6 +311,12 @@
     return out;
   }
 
+  function shortened(text) {
+    return text.split("\n").map(function (line) {
+      return line.length > MOST_LETTERS ? line.slice(0, MOST_LETTERS + 1).replace(/ [^ ]*$/, "") : line;
+    }).join("\n");
+  }
+
   function placeButton(a) {
     var same = a.device === a.to.device && a.profile === a.to.profile;
     var target = same ? { version: "", buttons: a.source, states: [] } : a.target || buttonsOf(a.to);
@@ -340,10 +346,13 @@
     if (!placed.steps.length && !placed.state && !placed.plugin) {
       return filled("placeButton.taken", { error: "Could not " + a.mode + " the button. Add at least one step first." });
     }
+    var fits = same || placed.picture ? placed.title : shortened(placed.title || "");
+    var isCut = fits !== (placed.title || "");
+    placed.title = isCut ? fits : placed.title;
     var list = target.buttons.concat([placed]);
     return filled("placeButton", {
       source: same ? list : a.mode === "move" ? without(a.source, button) : a.source,
-      target: list, version: target.version, states: target.states, lightDropped: light, page: page, position: free
+      target: list, version: target.version, states: target.states, lightDropped: light, titleCut: isCut, page: page, position: free
     });
   }
 

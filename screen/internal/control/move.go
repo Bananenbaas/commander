@@ -247,13 +247,16 @@ func (s *Service) placeButton(args json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, fmt.Errorf("placeButton: %w", err)
 	}
+	titleCut := false
 	if !same {
 		arrived := &got.target[len(got.target)-1]
-		arrived.Title = s.titleThatFits(*arrived)
+		title := s.titleThatFits(*arrived)
+		titleCut = title != arrived.Title
+		arrived.Title = title
 	}
 	return map[string]any{
 		"ok": true, "source": got.source, "target": got.target,
-		"version": version, "states": states, "labelDropped": got.labelDropped, "lightDropped": got.lightDropped,
+		"version": version, "states": states, "labelDropped": got.labelDropped, "lightDropped": got.lightDropped, "titleCut": titleCut,
 		"page": got.page, "position": got.position,
 	}, nil
 }

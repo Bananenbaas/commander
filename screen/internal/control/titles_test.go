@@ -40,6 +40,9 @@ func TestLongNamesOnTheWayToAnotherDevice(t *testing.T) {
 				if got := m["target"].([]any)[0].(map[string]any)["title"]; got != w.want {
 					t.Errorf("%s %q became %q, want %q", mode, w.says+w.title, got, w.want)
 				}
+				if cut := w.want != strings.TrimSuffix(w.says+w.title, "\n{value}"); m["titleCut"] != cut {
+					t.Errorf("%s %q: shortened %v, want %v", mode, w.says+w.title, m["titleCut"], cut)
+				}
 				res := call(t, s, "saveDeviceProfiles", js(t, map[string]any{"sides": []any{
 					map[string]any{"device": "kb7", "profile": 2, "version": m["version"], "buttons": m["target"]},
 				}}))
@@ -71,6 +74,9 @@ func TestTextThatStaysAsItIs(t *testing.T) {
 		target := m["target"].([]any)
 		if got := target[len(target)-1].(map[string]any)["title"]; got != w.want {
 			t.Errorf("%s: %q, want %q", name, got, w.want)
+		}
+		if m["titleCut"] != false {
+			t.Errorf("%s: it counts as shortened: %v", name, m["titleCut"])
 		}
 	}
 }

@@ -3,6 +3,7 @@
 package browsertest
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -11,7 +12,7 @@ import (
 func init() {
 	comparedTests = append(comparedTests,
 		TestClosingTheWindowWhileAButtonIsPlaced, TestAnotherProfileWhileAButtonIsPlaced, TestAnotherButtonUnderTheDialogOfPlaces, TestTheSameButtonUnderTheDialogOfPlaces,
-		TestLastChoiceForAButtonDuringASave, TestSaveWithChoicesThatWait, TestButtonThatChangedBeforeItWasPlaced, TestStatusLightLeftBehind, TestLongNameOnTheWayToTheKB7, TestHoldingIsOnAgainAfterAMove,
+		TestLastChoiceForAButtonDuringASave, TestSaveWithChoicesThatWait, TestButtonThatChangedBeforeItWasPlaced, TestStatusLightLeftBehind, TestLongNameOnTheWayToTheKB7, TestTextShortenedOnTheWay, TestHoldingIsOnAgainAfterAMove,
 	)
 }
 
@@ -296,6 +297,31 @@ func TestLongNameOnTheWayToTheKB7(t *testing.T) {
 		p := onThePad(t, screen{}, aValue("sc", "speed", c.says))
 		p.toTheKB7(moveButton)
 		same(t, "the line before the choice", p.say(placeLost), c.line)
+	})
+}
+
+func TestTextShortenedOnTheWay(t *testing.T) {
+	const line = "The text didn't fit on the button, so it was shortened to \"%s\"."
+	each(t, map[string]struct{ more, how, says string }{
+		"a value that moves": {"Distance left to destination\n{value}", moveButton, "Distance left to"},
+		"a value on a copy":  {"Distance left to destination\n{value}", copyButton, "Distance left to"},
+		"a value that fits":  {"Speed\n{value}", moveButton, ""},
+	}, func(t *testing.T, c struct{ more, how, says string }) {
+		p := onThePad(t, screen{}, aValue("sc", "speed", c.more))
+		p.toTheKB7(c.how)
+		clicking(goal(8))(p)
+		want := dragHint
+		if c.says != "" {
+			want = fmt.Sprintf(line, c.says) + " / " + dragHint
+		}
+		same(t, "the lines", p.say(".bnote"), want)
+	})
+	alongside(t)
+	t.Run("a text of more lines", func(t *testing.T) {
+		p := onThePad(t, screen{}, object{"title": "Open the\ncargo doors of the ship"})
+		p.toTheKB7(copyButton)
+		clicking(goal(8))(p)
+		same(t, "the lines", p.say(".bnote"), fmt.Sprintf(line, "Open the cargo doors of the")+" / "+dragHint)
 	})
 }
 

@@ -48,6 +48,7 @@
     },
     programsMoved: "Each program that was linked to a profile now has its own game profile in the sidebar.",
     labelLeft: function (from, to) { return from + " label isn't shown on " + to + "."; },
+    textCut: function (text) { return "The text didn't fit on the button, so it was shortened to " + quoted(text.replace(/\s+/g, " ")) + "."; },
     lightLeft: function (where, light) { return (where || "That game profile") + " doesn't have the status light " + quoted(light) + ", so that step was left out."; },
     holdsAgain: "Holding is on again, because the button moved."
   };
