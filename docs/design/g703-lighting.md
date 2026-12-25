@@ -366,8 +366,8 @@ Added on the evening of 2026-12-02, approved with the texts below.
 
 | Place | Text |
 |---|---|
-| Heading, first part | In use |
-| Heading, second part | While lying still |
+| Heading, first part | Mouse in use (since 2026-12-25; before, In use) |
+| Heading, second part | Mouse idle (since 2026-12-25; before, While lying still) |
 | Explanation, second part (replaced on 2026-12-04, see Idle times) | After about a minute without moving, the G703 switches to this lighting. When you move it, the lighting in use comes back. |
 | Choices, second part | Dimmed / Separate lighting / Off |
 | With Dimmed | Brightness / 50 % |
@@ -743,7 +743,7 @@ On our mouse on 2026-12-04:
 | First choice | Dim the lighting after |
 | Second choice | Switch the lighting off after another |
 | Values for both | 1 minute, 2 minutes, 5 minutes, 10 minutes |
-| Explanation under While lying still (replaces its second part) | When the G703 lies still, it switches to this lighting. When you move it, the lighting in use comes back. The G703 keeps the times itself, so they also work without Commander. |
+| Explanation (replaces the one of the second part) | When the G703 is idle, it switches to the lighting under Mouse idle. When you move it, the lighting under Mouse in use comes back. The G703 keeps the times itself, so they also work without Commander. (Since 2026-12-25; before, "When the G703 lies still, it switches to this lighting. When you move it, the lighting in use comes back.") |
 
 The two choices have no heading of their own: they stand under "While
 lying still", between its explanation and the choice of lighting. A first

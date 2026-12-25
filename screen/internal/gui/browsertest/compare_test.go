@@ -72,7 +72,7 @@ var comparedTests = []func(*testing.T){
 
 	TestBrightnessSetOnTheDevice, TestBrightnessCheckboxKeepsWhatItDoes,
 	TestLayersMovedWithTheKeyboard, TestArrowsOfTheSelectedLayer, TestLayoutOfTheLayers,
-	TestLightingWhileCommanderRunsAndWhileItIsClosed,
+	TestLightingWhileCommanderRunsAndWhileItIsClosed, TestLightingWhileTheMouseIsInUseAndWhileItIsIdle,
 }
 
 var notCompared = []string{

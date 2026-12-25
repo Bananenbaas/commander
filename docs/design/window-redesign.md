@@ -216,8 +216,9 @@ The same page: same stage, same three cards in the same places.
 
 - Notice strip: the Logitech service, with both of its sentences and its
   button.
-- Situation switch: "In use" and "While lying still"; beside it, while
-  lying still is chosen, "Dimmed", "Separate lighting", "Off".
+- Situation switch: "Mouse in use" and "Mouse idle" (since 2026-12-25;
+  before, "In use" and "While lying still"); beside it, with "Mouse idle"
+  chosen, "Dimmed", "Separate lighting", "Off".
 - Stage: the mouse with a line from each lamp to a summary (the effect,
   its speed in words, the brightness). A click on a summary or a lamp
   selects that zone.
@@ -611,8 +612,8 @@ and is not saved. The only new text is "Idle times".
   readers. A click on a part or its summary selects it.
 - Lighting. A notice strip for the Logitech service on top, its two
   sentences beside its button (or the line that it is switched off). The
-  tools: "In use" and "While lying still", and beside them while lying
-  still is chosen "Dimmed", "Separate lighting", "Off". The stage shows
+  tools: "Mouse in use" and "Mouse idle", and beside them, with "Mouse idle"
+  chosen, "Dimmed", "Separate lighting", "Off". The stage shows
   the lamps of the chosen situation, each with its summary (effect, speed
   in words, brightness, joined by " · "; "Same as the logo" for a scroll
   wheel that follows it). The dock: Effect with the effects as tiles in
@@ -636,7 +637,7 @@ Where it differs from the text above:
   brightness and selects nothing; the dock holds a card "Dimmed" (the
   choice's own label) with its Brightness, and Idle times. Under Off the
   lamps are drawn open and the dock holds only Idle times. A lighting of
-  its own selects a zone as In use does.
+  its own selects a zone as Mouse in use does.
 - When the effect has no card of its own (Off, set in other software, or
   "Same as the logo") the Effect card takes the room of two.
 - The Buttons tab has no tools above the stage; the mouse stands higher

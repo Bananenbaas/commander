@@ -105,6 +105,20 @@ A verb and its object: "Save", "Restore default settings", "Factory reset
 the KB7", "Open folder", "Check now". The system tray menu uses the same words as
 the window for the same action.
 
+### A choice between situations (2026-12-25)
+
+A choice between situations names both in the same form: the same thing
+first, then the state it is in. Each name is then clear without the other.
+
+| Where | The choice |
+|---|---|
+| The KB7's Lighting | Commander running / Commander closed |
+| The G703's Lighting | Mouse in use / Mouse idle |
+
+Not "In use" beside "When Commander is not running": "In use" doesn't say what
+is in use. A sentence about one of the situations uses its name ("the lighting
+under Mouse idle") or its words ("Color when Commander is closed").
+
 ### Questions before something that cannot be undone or changes a device
 
 1. The question, naming the device: "Restore the default settings of the

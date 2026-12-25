@@ -30,6 +30,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   longer break into letters when the list is narrow.
 - KB7: the choice at the top of Lighting now reads "Commander running" and
   "Commander closed" instead of "In use" and "When Commander is not running".
+- G703: the choice at the top of Lighting now reads "Mouse in use" and "Mouse
+  idle" instead of "In use" and "While lying still". The text under Idle times
+  uses the same names.
 
 ### Fixed
 - KB7: Commander now waits 0.6 seconds after sending the list of programs with

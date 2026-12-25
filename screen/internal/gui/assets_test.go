@@ -1382,21 +1382,21 @@ func TestMouseLightingTab(t *testing.T) {
 
 // TestMouseLightingWhileStill keeps the two parts of the G703's Lighting tab
 // as approved in docs/design/g703-lighting.md ("The lighting right after a
-// save, and while lying still"): In use over the zones, then While lying
-// still with its explanation, the choices Dimmed, Separate lighting and
+// save, and while lying still"): Mouse in use over the zones, then Mouse
+// idle with its explanation, the choices Dimmed, Separate lighting and
 // Off, Dimmed with a brightness of 1 to 100, and a lighting of its own with
 // the zones of the first part and "Same as the logo".
 func TestMouseLightingWhileStill(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
 	for _, text := range []string{
-		"In use", "While lying still",
+		"Mouse in use", "Mouse idle",
 		"Dimmed", "Separate lighting",
 	} {
 		if got := literals(t, "mouse.js", text); got != 1 {
 			t.Errorf("mouse.js has the text %q %d times, want 1", text, got)
 		}
 	}
-	onceIn(t, "mouse.js", `return "When " + the() + " lies still, it switches to this lighting. When you move it, the lighting in use comes back. " + The() + " keeps the times itself, so they also work without Commander.";`)
+	onceIn(t, "mouse.js", `return "When " + the() + " is idle, it switches to the lighting under " + STILL + ". When you move it, the lighting under " + IN_USE + " comes back. " + The() + " keeps the times itself, so they also work without Commander.";`)
 	for _, want := range []string{
 		`{ kind: "dimmed", label: "Dimmed" }`,
 		`{ kind: "own", label: "Separate lighting" }`,
@@ -1404,8 +1404,8 @@ func TestMouseLightingWhileStill(t *testing.T) {
 		`slider("mp:still:dim", lab.id, 1, 100, st.brightness,`,
 		`return sameLighting(a.lighting, b.lighting) && sameStill(a.still, b.still);`,
 		// Since the redesign (docs/design/window-redesign.md, step 4) the two
-		// parts are the situation switch of the tools, In use first, with
-		// the three choices beside it while lying still is chosen. A
+		// parts are the situation switch of the tools, Mouse in use first, with
+		// the three choices beside it while Mouse idle is chosen. A
 		// lighting of its own sets the zones of the second part with the
 		// cards of the first; Dimmed has a card of its own.
 		`[{ id: "use", text: IN_USE }, { id: "still", text: STILL }]`,
@@ -1425,7 +1425,7 @@ func TestMouseLightingWhileStill(t *testing.T) {
 // Lighting tab as approved in docs/design/g703-lighting.md ("Idle times"):
 // its texts, each written once; the four times and no other; a time the
 // mouse holds outside them said in whole minutes or else in seconds and
-// offered beside the four; the block right after While lying still; and
+// offered beside the four; the block right after Mouse idle; and
 // the times in the draft, so the tab's Save carries them.
 func TestMouseIdleTimes(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")

@@ -237,3 +237,14 @@ func TestLightingWhileCommanderRunsAndWhileItIsClosed(t *testing.T) {
 	same(t, "the names of the choice and the color while it is closed", p.namesIn(".lshows .seg, .lshows .lcolor"), []string{"Commander closed", "Color when Commander is closed"})
 	same(t, "the choices while it is closed", p.namesIn(".lshows .seg button"), []string{"A still of this lighting", "One color"})
 }
+func TestLightingWhileTheMouseIsInUseAndWhileItIsIdle(t *testing.T) {
+	p := open(t, screen{})
+	p.visitTab("g703", "g703:lighting")
+	same(t, "the choice", p.namesIn(".ltools .seg:first-child button"), []string{"Mouse in use", "Mouse idle"})
+	const note = "When the G703 is idle, it switches to the lighting under Mouse idle. When you move it, the lighting under Mouse in use comes back. The G703 keeps the times itself, so they also work without Commander."
+	same(t, "what the idle times do, while in use", p.say(".mpidle .note"), note)
+	clicking(keyed("mp:sit:still"))(p)
+	same(t, "what the idle times do, while idle", p.say(".mpidle .note"), note)
+	same(t, "the name of the choices while idle", p.namesIn(`.ltools .seg:nth-child(2)`), []string{"Mouse idle"})
+	same(t, "the choices while idle", p.namesIn(".ltools .seg:nth-child(2) button"), []string{"Dimmed", "Separate lighting", "Off"})
+}
