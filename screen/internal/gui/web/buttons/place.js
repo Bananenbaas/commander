@@ -78,7 +78,7 @@
       tile.at = at;
       tile.node.addEventListener("click", function (e) {
         if (e.detail < 2) {
-          on.place(at.position);
+          on.place(at.position, e.detail > 0);
         }
       });
       map.appendChild(tile.node);
@@ -257,10 +257,12 @@
       draw();
     }
 
-    function choose(position) {
+    function choose(position, byMouse) {
       if (takes(a.page, position)) {
         close();
-        ignoreSecondClick();
+        if (byMouse) {
+          ignoreSecondClick();
+        }
         o.onPick({ device: a.device, profile: a.profile, page: a.page, position: position });
       }
     }
