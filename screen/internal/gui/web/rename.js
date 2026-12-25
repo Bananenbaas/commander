@@ -34,6 +34,7 @@
           renameClose(id);
         }
       });
+      r.input.addEventListener("input", api.onTyped);
       r.save = el("button", "btn primary", "Save");
       r.cancel = el("button", "btn", "Cancel");
       r.product = el("button", "bsmall", "Use the product name");
@@ -61,10 +62,35 @@
       return r;
     }
 
+    function givenName(m) {
+      return m && m.renamed ? str(m.name) : "";
+    }
+
+    function nameTyped() {
+      var r = renaming ? renameEls[renaming] : null;
+      return !!r && r.input.value.trim() !== givenName(api.moduleOf(renaming));
+    }
+
+    function nameEditor() {
+      var id = renaming;
+      return {
+        tab: "", panel: null, page: id, label: api.deviceName(id),
+        ed: {
+          save: function () {
+            return renameSave(id, renameEls[id].input.value);
+          },
+          discard: function () {
+            renaming = "";
+            api.render();
+          }
+        }
+      };
+    }
+
     function renameOpen(id) {
       var m = api.moduleOf(id);
       var r = renameBox(id);
-      r.input.value = m && m.renamed ? str(m.name) : "";
+      r.input.value = givenName(m);
       r.input.placeholder = m ? str(m.product) : "";
       api.clearNote("rename:" + id);
       renaming = id;
@@ -84,7 +110,7 @@
     function renameSave(id, name) {
       var key = "rename:" + id;
       api.setLead(key, "Could not save");
-      api.run(key, "renameDevice", { id: id, name: name }, function (res) {
+      return api.run(key, "renameDevice", { id: id, name: name }, function (res) {
         if (res && Array.isArray(res.modules)) {
           api.onModules(res.modules);
         }
@@ -136,7 +162,7 @@
     }
 
     return {
-      row: renameRow, beside: besideHead
+      row: renameRow, beside: besideHead, typed: nameTyped, editor: nameEditor
     };
   }
 

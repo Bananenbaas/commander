@@ -66,6 +66,7 @@ var comparedTests = []func(*testing.T){
 
 	TestClosingTheWindowDuringASave, TestClosingTheWindowDuringASaveWithoutAnAnswer, TestClosingTheWindowIsAnswered,
 	TestFocusAfterTheSaveBar, TestFocusAfterTheFieldBeforeTheSaveBarIsGone,
+	TestClosingTheWindowWithANameTyped, TestClosingTheWindowWithTheNameNotSavedOnAnotherPage, TestClosingTheWindowWithTheNameTakenBack,
 	TestLightingEditedWhileAProfileIsMade, TestTypedWhileAKeptGameProfileLoads, TestTypedWhileItBecomesTheDefaultProfile,
 	TestPickedForAButtonThatMoves, TestTwoSettingsAtOnce,
 }

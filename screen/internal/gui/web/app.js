@@ -705,20 +705,24 @@
   // answer goes to done, an error to the line under the control.
   function run(key, name, args, done) {
     if (app.busy[key]) {
-      return;
+      return app.busy[key];
     }
     app.busy[key] = true;
     delete app.notes[key];
     render();
-    call(name, args).then(function (result) {
+    var ended = call(name, args).then(function (result) {
       app.busy[key] = false;
       done(result);
       render();
+      return true;
     }, function (err) {
       app.busy[key] = false;
       setNote(key, plainError(leads[key] || "Something went wrong", err), true);
       render();
+      return false;
     });
+    app.busy[key] = ended;
+    return ended;
   }
 
   function button(key, cls, label, busyLabel, onClick) {
@@ -2493,9 +2497,13 @@
   }
 
   function dirtyEditors() {
-    return editors().filter(function (e) {
+    var out = editors().filter(function (e) {
       return e.ed.dirty();
     });
+    if (app.leaving === closeWindow && rename.typed()) {
+      out.push(rename.editor());
+    }
+    return out;
   }
 
   // onDirtyChange can come in the middle of a redraw (render shows the
@@ -2515,12 +2523,12 @@
   // whenSaved runs go now or, while a tab has unsaved changes, once the
   // user has answered the question in the page.
   function whenSaved(go) {
+    app.leaving = go;
     if (dirtyEditors().length === 0) {
       app.leaving = null;
       go();
       return;
     }
-    app.leaving = go;
     render();
     saveAllBtn.focus();
   }
@@ -2543,7 +2551,7 @@
   }
 
   function tellUnsaved(again) {
-    var unsaved = dirtyEditors().length > 0;
+    var unsaved = dirtyEditors().length > 0 || rename.typed();
     if (again || unsaved !== app.toldUnsaved) {
       app.toldUnsaved = unsaved;
       tellWindow("__unsaved", unsaved);
@@ -2555,6 +2563,8 @@
   function unsavedText() {
     var names = dirtyEditors().map(function (e) {
       return e.label;
+    }).filter(function (name, i, all) {
+      return all.indexOf(name) === i;
     });
     if (names.length === 0) {
       return "You have unsaved changes.";
@@ -2720,6 +2730,9 @@
       if (failed && failed.tab) {
         app.tab = failed.tab;
       }
+      if (failed && failed.page) {
+        app.page = failed.page;
+      }
       render();
       if (failed) {
         showErrorLine(failed.panel || failed.ed.node || main);
@@ -2777,8 +2790,9 @@
       return;
     }
     var go = app.leaving;
+    var list = dirtyEditors();
     app.leaving = null;
-    dirtyEditors().forEach(function (e) {
+    list.forEach(function (e) {
       e.ed.discard();
     });
     if (go) {
@@ -3589,6 +3603,7 @@
 
   var rename = window.CommanderRename.create({
     el: el, str: str, button: button, noteLine: noteLine, run: run, render: render, moduleOf: moduleOf,
+    deviceName: deviceName,
     busy: function (key) {
       return !!app.busy[key];
     },
@@ -3602,6 +3617,12 @@
       if (app.state) {
         app.state.modules = modules;
       }
+    },
+    onTyped: function () {
+      if (app.leaving && !app.savingAll && dirtyEditors().length === 0) {
+        app.leaving = null;
+      }
+      drawSaveBar();
     }
   });
 

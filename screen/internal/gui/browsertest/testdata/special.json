@@ -427,6 +427,12 @@
     "notice: RGB Fusion is running and controls the X570 AORUS MASTER. / Close RGB Fusion to use the X570 AORUS MASTER here.",
     "focus: nav:motherboard"
   ],
+  "name typed when the window closes": [
+    "page: g703 g703:buttons",
+    "status: dot ok, Running · Space Trader",
+    "save bar: You have unsaved changes in G703. Save or discard them to go on. / Save / Discard / Keep editing",
+    "focus: save:all"
+  ],
   "no battery icon": [
     "page: settings Settings:general",
     "status: dot ok, Running · Space Trader",

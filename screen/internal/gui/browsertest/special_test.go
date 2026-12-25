@@ -240,6 +240,11 @@ var barCases = []special{
 		p.press("Enter", 0)
 		p.forward(time.Second)
 	}},
+	{name: "name typed when the window closes", page: "g703", do: func(p *page) {
+		clicking(keyed("rename:g703"))(p)
+		p.write(keyed("rename:g703:name"), "Mouse")
+		p.closeWindow()
+	}},
 	{name: "renamed with Enter", page: "g703", do: func(p *page) {
 		clicking(keyed("rename:g703"))(p)
 		p.write(keyed("rename:g703:name"), "Mouse")
