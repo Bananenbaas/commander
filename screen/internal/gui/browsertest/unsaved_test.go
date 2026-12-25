@@ -508,3 +508,62 @@ func TestTypedWhileItBecomesTheDefaultProfile(t *testing.T) {
 		t.Errorf("the saves are %q", saves)
 	}
 }
+
+func TestPickedForAButtonThatMoves(t *testing.T) {
+	const second, third = ".bplace:nth-child(2)", ".bplace:nth-child(3)"
+	swap := func(p *page) {
+		p.dragAndDrop(second, third, func() {})
+		p.forward(time.Second)
+	}
+	swapBack := func(p *page) {
+		p.dragAndDrop(third, second, func() {})
+		p.forward(time.Second)
+	}
+	each(t, map[string]struct {
+		pick, call, button, path string
+		then                     func(*page)
+		want                     int
+	}{
+		"symbol":                  {"__pickPicture", "importPicture", "Choose symbol", "media/pictures/example.png", swap, 1},
+		"picture":                 {"__pickPicture", "importPicture", "Choose picture", "media/pictures/example.png", swap, 1},
+		"font":                    {"__pickFont", "importFont", "Choose font", "media/fonts/example.ttf", swap, 1},
+		"symbol, then Discard":    {"__pickPicture", "importPicture", "Choose symbol", "media/pictures/example.png", func(p *page) { swap(p); clicking(saveDiscard)(p) }, 0},
+		"symbol, then moved away": {"__pickPicture", "importPicture", "Choose symbol", "media/pictures/example.png", func(p *page) { p.send(moveTo, 1, 0); swapBack(p) }, 0},
+	}, func(t *testing.T, c struct {
+		pick, call, button, path string
+		then                     func(*page)
+		want                     int
+	}) {
+		p := open(t, screen{})
+		clicking(second)(p)
+		title := p.editTitle("Y")
+		clicking(saveButton)(p)
+		p.next(c.pick, object{"change": object{"path": `C:\Example\example`}})
+		p.next(c.call, object{"wait": true})
+		p.js(`Array.from(document.querySelectorAll(".bdock button")).filter(function (b) { return b.textContent === `+text(t, c.button)+`; })[0].click()`, nil)
+		p.forward(time.Second)
+		c.then(p)
+		p.release(c.call, 1)
+		p.forward(time.Second)
+		if !p.saved() {
+			p.fromNow()
+			clicking(saveButton)(p)
+		}
+		with, got := 0, p.asked("saveDeviceProfile", "saveDeviceProfiles")
+		for _, save := range got {
+			for _, b := range strings.Split(save, `"page"`) {
+				if !strings.Contains(b, c.path) {
+					continue
+				}
+				with++
+				if !strings.Contains(b, `"title":"`+title+`"`) {
+					t.Errorf("it is on another button than %s: %s", title, b)
+				}
+			}
+		}
+		if with != c.want {
+			t.Errorf("%d buttons have it, want %d: %q", with, c.want, got)
+		}
+		same(t, "what is busy in the end", p.seen().Busy, []string{})
+	})
+}

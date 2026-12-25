@@ -521,6 +521,7 @@
       others: [],
       held: null, // the waiting changes of the profile shown, until it is loaded
       placing: null, // a move or a copy is being worked out
+      picking: null,
       flash: "" // the line after a move or a copy, until the next change
     };
 
@@ -690,9 +691,12 @@
           return p === from ? position : p === position ? from : p;
         };
         ed.selected = went(ed.selected);
-        if (ed.placing && ed.placing.page === ed.page) {
-          ed.placing.position = went(ed.placing.position);
-        }
+        [ed.placing, ed.picking].forEach(function (at) {
+          if (at && at.page === ed.page) {
+            at.position = went(at.position);
+            at.moved = true;
+          }
+        });
         // The problems of the last save named places; those moved.
         ed.errors = {};
         markLanded(ed.page, position);
@@ -1999,8 +2003,7 @@
         return;
       }
       var gen = ed.gen;
-      var page = b.page;
-      var position = b.position;
+      var at = ed.picking = { page: b.page, position: b.position };
       pickBusy = kind;
       pickError[kind] = "";
       draw();
@@ -2021,7 +2024,7 @@
           return;
         }
         var rel = str(res.path);
-        var target = find(ed.draft, page, position);
+        var target = ed.picking === at ? find(ed.draft, at.page, at.position) : null;
         if (!rel || !target) {
           done();
           return;
@@ -2046,6 +2049,12 @@
         pickError[kind] = api.plainError("Could not use this file", err);
         done();
       });
+    }
+
+    function pickedGone(page, position) {
+      if (ed.picking && ed.picking.page === page && ed.picking.position === position) {
+        ed.picking = null;
+      }
     }
 
     // noCrop puts b's own picture back to Fit, centered: the fields left out.
@@ -2074,8 +2083,7 @@
         return;
       }
       var gen = ed.gen;
-      var page = b.page;
-      var position = b.position;
+      var at = ed.picking = { page: b.page, position: b.position };
       pickBusy = "font";
       pickError.font = "";
       draw();
@@ -2088,7 +2096,7 @@
       }).then(function (res) {
         pickBusy = "";
         var rel = res ? str(res.path) : "";
-        var target = rel && gen === ed.gen ? find(ed.draft, page, position) : null;
+        var target = rel && gen === ed.gen && ed.picking === at ? find(ed.draft, at.page, at.position) : null;
         if (!target) {
           draw();
           return;
@@ -2179,6 +2187,7 @@
       ed.draft = ed.draft.filter(function (x) {
         return x !== b;
       });
+      pickedGone(b.page, position);
       delete ed.errors[b.page + ":" + b.position];
       ed.selected = -1;
       changed();
@@ -2863,6 +2872,7 @@
           other.buttons = res.target;
         }
         if (mode === "move") {
+          pickedGone(at.page, at.position);
           delete ed.errors[at.page + ":" + at.position];
           if (ed.page === at.page && ed.selected === at.position) {
             ed.selected = -1;
@@ -3185,6 +3195,9 @@
 
     function discard() {
       ed.placing = null;
+      if (ed.picking && ed.picking.moved) {
+        ed.picking = null;
+      }
       ed.held = null;
       ed.draft = ed.saved ? copy(ed.saved.buttons) : [];
       ed.changed = false;
