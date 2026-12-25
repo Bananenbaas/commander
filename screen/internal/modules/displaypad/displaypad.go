@@ -20,6 +20,8 @@ const ID module.ID = "displaypad"
 
 const Lead = "Mountain DisplayPad · 12 buttons with a screen each"
 
+const viewRate = 2
+
 type Module struct {
 	Open func() (pad.Transport, error)
 }
@@ -80,6 +82,11 @@ func (m Module) Start(ctx context.Context, h module.Host) (module.Instance, erro
 			Pressed: func(v layout.PluginValue, button string, down bool) {
 				if press != nil {
 					press(v.Plugin, v.Value, button, down)
+				}
+			},
+			InView: func(shown []layout.PluginValue) {
+				if h.Plugins.View != nil {
+					h.Plugins.View(shown, viewRate)
 				}
 			},
 			Switch: h.Switch,

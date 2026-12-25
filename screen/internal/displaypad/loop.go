@@ -53,6 +53,7 @@ type Deps struct {
 	Look                func(layout.Button) layout.Button
 	Values              <-chan struct{}
 	Pressed             func(v layout.PluginValue, button string, down bool)
+	InView              func(shown []layout.PluginValue)
 	Switch              *gameswitch.Switch
 	Judge               *device.Judge
 }
@@ -116,16 +117,10 @@ type loop struct {
 	brighMsg string
 	picMsg   [Keys]string
 
-	drawn [Keys]drawing
+	drawn  [Keys]drawing
+	inView []layout.PluginValue
 
 	refusal device.Refusal
-}
-
-type pending struct {
-	key   int
-	b     layout.Button
-	since time.Time
-	done  bool
 }
 
 func Run(ctx context.Context, d Deps) error {
@@ -161,11 +156,15 @@ func Run(ctx context.Context, d Deps) error {
 	var unwatch func()
 	l.switched, unwatch = d.Switch.Watch()
 	defer unwatch()
-	defer l.drop()
+	defer func() {
+		l.drop()
+		l.tellInView()
+	}()
 	l.report()
 	next := time.Now()
 	for ctx.Err() == nil {
 		l.events()
+		l.tellInView()
 		now := time.Now()
 		if !now.Before(next) {
 			l.poll()
@@ -772,30 +771,6 @@ func (l *loop) input(r []byte) {
 	}
 }
 
-func (l *loop) press(k int) {
-	if l.locked || len(l.d.Locks) > 0 {
-		return
-	}
-	b := l.buttonAt(k)
-	if b == nil {
-		return
-	}
-	l.tell(b, k, true)
-	switch {
-	case len(b.Action) == 0:
-	case b.Mode == layout.Hold:
-		c, ok := b.Action[0].(action.Chord)
-		if _, held := l.held[k]; ok && !held {
-			l.held[k] = c
-			l.d.Steps.HoldDown(c, where(k))
-		}
-	case b.Confirm > 0:
-		l.confirm = &pending{key: k, b: *b, since: time.Now()}
-	default:
-		l.d.Steps.Tap(b.Action, where(k))
-	}
-}
-
 func (l *loop) tell(b *layout.Button, k int, down bool) {
 	if b.Shows == nil || l.d.Pressed == nil {
 		return
@@ -805,55 +780,4 @@ func (l *loop) tell(b *layout.Button, k int, down bool) {
 		game = g.Name
 	}
 	l.d.Pressed(*b.Shows, fmt.Sprintf("displaypad/%s/%d", game, k), down)
-}
-
-func (l *loop) release(k int) {
-	if l.confirm != nil && l.confirm.key == k {
-		l.confirm = nil
-	}
-	if l.due != nil && l.due.key == k {
-		l.due = nil
-	}
-	if !l.locked {
-		if b := l.buttonAt(k); b != nil {
-			l.tell(b, k, false)
-		}
-	}
-	if c, ok := l.held[k]; ok {
-		delete(l.held, k)
-		l.d.Steps.HoldUp(c, where(k))
-	}
-}
-
-func (l *loop) confirmDue() (time.Duration, bool) {
-	c := l.confirm
-	if c == nil || c.done {
-		return 0, false
-	}
-	left := time.Until(c.since.Add(c.b.Confirm))
-	if left > 0 {
-		return left, true
-	}
-	l.due = c
-	until := time.Now().Add(confirmRead)
-	for l.read(time.Millisecond) {
-		if l.due != c {
-			return l.confirmDue()
-		}
-		if !time.Now().Before(until) {
-			l.due = nil
-			if l.confirm != c {
-				return l.confirmDue()
-			}
-			l.confirm = nil
-			return 0, false
-		}
-	}
-	l.due = nil
-	if len(l.d.Locks) > 0 {
-		return 0, true
-	}
-	c.done = true
-	l.d.Steps.Tap(c.b.Action, where(c.key))
-	return l.confirmDue()
 }

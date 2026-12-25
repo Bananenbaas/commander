@@ -66,6 +66,10 @@ func pressOut(down bool, value, button string) []byte {
 	return line(map[string]any{kind: map[string]string{"value": value, "button": button}})
 }
 
+func viewOut(values map[string]int) []byte {
+	return line(map[string]any{"view": map[string]any{"values": values}})
+}
+
 func actionOut(id string) []byte {
 	return line(map[string]any{"action": map[string]string{"id": id}})
 }

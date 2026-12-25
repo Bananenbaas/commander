@@ -104,6 +104,7 @@ type Manager struct {
 	closed       bool
 	valuesAt     time.Time
 	valuesWait   *time.Timer
+	inView       map[string]shownOn
 }
 
 type plug struct {
@@ -112,6 +113,8 @@ type plug struct {
 	lastLog    string
 	offers     *helloIn
 	icons      *iconSet
+	greeted    bool
+	view       viewSent
 	values     map[string]Value
 	signals    map[string]bool
 	run        *runner
@@ -178,7 +181,7 @@ func New(o Options) *Manager {
 	if o.Restarts <= 0 {
 		o.Restarts = Restarts
 	}
-	return &Manager{o: o, plugins: map[string]*plug{}, entries: map[string]Entry{}, allowed: map[string]string{}, filesChanged: map[string]bool{}}
+	return &Manager{o: o, plugins: map[string]*plug{}, entries: map[string]Entry{}, allowed: map[string]string{}, filesChanged: map[string]bool{}, inView: map[string]shownOn{}}
 }
 
 func (m *Manager) logf(format string, args ...any) { m.o.Logf(format, args...) }
@@ -695,6 +698,8 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final, cause string) {
 	p.out = out
 	p.logged = map[string]bool{}
 	p.loggedFull, p.hellos, p.icons = false, 0, nil
+	p.greeted = false
+	p.forgetView()
 	m.mu.Unlock()
 	m.setStatus(p, r, StatusRunning)
 
@@ -803,7 +808,8 @@ func badCause(bad string) string {
 func (m *Manager) end(p *plug, out chan []byte) {
 	m.mu.Lock()
 	if p.out == out {
-		p.out = nil
+		p.out, p.greeted = nil, false
+		p.forgetView()
 	}
 	n := p.logLim.dropped
 	p.logLim.dropped = 0

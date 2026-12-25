@@ -37,6 +37,7 @@ type helloIn struct {
 	Values  []Named
 	Actions []Named
 	Signals []Named
+	View    bool
 }
 
 const (
@@ -66,11 +67,12 @@ func (m *Manager) hello(p *plug, body json.RawMessage) (bool, string) {
 		return false, fmt.Sprintf("%s%s, Commander speaks %d", badProtocol, got, Protocol)
 	}
 	r := reader{m: m, p: p, kind: "hello", f: f}
-	r.onlyKnows("protocol", "values", "actions", "signals")
+	r.onlyKnows("protocol", "values", "actions", "signals", "view")
 	h := helloIn{
 		Values:  m.offersOf(r, "values", kindValue),
 		Actions: m.offersOf(r, "actions", kindAction),
 		Signals: m.offersOf(r, "signals", kindSignal),
+		View:    r.flag("view"),
 	}
 	m.iconsOf(p).mark(&h)
 	if m.takeOffers(p, &h) {
@@ -82,7 +84,7 @@ func (m *Manager) hello(p *plug, body json.RawMessage) (bool, string) {
 func (m *Manager) takeOffers(p *plug, h *helloIn) (changed bool) {
 	m.mu.Lock()
 	changed = !reflect.DeepEqual(p.offers, h)
-	p.offers = h
+	p.offers, p.greeted, p.view.last = h, true, nil
 	for id := range p.values {
 		if !listed(h.Values, id) {
 			delete(p.values, id)
@@ -97,6 +99,7 @@ func (m *Manager) takeOffers(p *plug, h *helloIn) (changed bool) {
 	}
 	p.hellos++
 	say := p.hellos <= helloLines
+	m.sendViewLocked(p)
 	m.mu.Unlock()
 	if say {
 		m.logf("plugin %s: offers %d values, %d actions, %d signals", p.man.ID, len(h.Values), len(h.Actions), len(h.Signals))
