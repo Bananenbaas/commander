@@ -127,6 +127,7 @@ func TestResponseHeaders(t *testing.T) {
 var pageFiles = []string{
 	"index.html",
 	"app.css",
+	"dock.css",
 	"app.js",
 	"common.js",
 	"keys.js",
@@ -150,7 +151,7 @@ var pageFiles = []string{
 }
 
 // textPages are the pages written by hand, checked for their content.
-var textPages = []string{"index.html", "app.css", "app.js", "common.js", "keys.js", "buttons.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mousepic.js", "lightparts.js", "mouse.js", "motherboard.js", "rename.js"}
+var textPages = []string{"index.html", "app.css", "dock.css", "app.js", "common.js", "keys.js", "buttons.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "games.js", "profile.js", "screen.js", "defaults.js", "mousepic.js", "lightparts.js", "mouse.js", "motherboard.js", "rename.js"}
 
 func page(t *testing.T, name string) string {
 	t.Helper()
@@ -204,7 +205,7 @@ func TestPagesHaveCSP(t *testing.T) {
 	if regexp.MustCompile(`\son[a-z]+=`).MatchString(html) {
 		t.Errorf("index.html has an inline event handler")
 	}
-	for _, want := range []string{`<link rel="stylesheet" href="app.css">`, `<script src="common.js" defer>`, `<script src="keys.js" defer>`, `<script src="buttons.js" defer>`, `<script src="service.js" defer>`, `<script src="displaypad.js" defer>`, `<script src="lightadv.js" defer>`, `<script src="lighting.js" defer>`, `<script src="games.js" defer>`, `<script src="profile.js" defer>`, `<script src="screen.js" defer>`, `<script src="defaults.js" defer>`, `<script src="mousepic.js" defer>`, `<script src="lightparts.js" defer>`, `<script src="mouse.js" defer>`, `<script src="motherboard.js" defer>`, `<script src="rename.js" defer>`, `<script src="app.js" defer>`} {
+	for _, want := range []string{`<link rel="stylesheet" href="app.css">`, `<link rel="stylesheet" href="dock.css">`, `<script src="common.js" defer>`, `<script src="keys.js" defer>`, `<script src="buttons.js" defer>`, `<script src="service.js" defer>`, `<script src="displaypad.js" defer>`, `<script src="lightadv.js" defer>`, `<script src="lighting.js" defer>`, `<script src="games.js" defer>`, `<script src="profile.js" defer>`, `<script src="screen.js" defer>`, `<script src="defaults.js" defer>`, `<script src="mousepic.js" defer>`, `<script src="lightparts.js" defer>`, `<script src="mouse.js" defer>`, `<script src="motherboard.js" defer>`, `<script src="rename.js" defer>`, `<script src="app.js" defer>`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("index.html lacks %s", want)
 		}
@@ -499,6 +500,7 @@ func TestPagesHaveSPDX(t *testing.T) {
 	want := map[string]string{
 		"index.html":     "<!-- SPDX-License-Identifier: GPL-2.0-or-later -->",
 		"app.css":        "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"dock.css":       "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"app.js":         "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"common.js":      "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"keys.js":        "/* SPDX-License-Identifier: GPL-2.0-or-later */",
@@ -1952,15 +1954,15 @@ func TestLightingStageAndDock(t *testing.T) {
 			t.Errorf("lighting.js sends %s to Commander", bad)
 		}
 	}
-	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	css := strings.ReplaceAll(page(t, "app.css")+page(t, "dock.css"), "\r\n", "\n")
 	for _, want := range []string{
 		".main > .tabpanel:has(> .ledit),\n.ledit,\n.ledit > .lwork {\n  flex: 1 0 auto;",
-		"@media (min-width: 1100px) and (min-height: 950px) {\n  .ldock.lfill {\n    flex: 1 1 0;",
+		"@media (min-height: 950px) {\n  @container dock (width >= 55em) {\n    .ldock.lfill {\n      flex: 1 1 0;",
 		".lsimple { display: contents; }",
-		"@media (max-width: 1099px) {\n  .ldock { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }",
+		"@container dock (width < 55em) {\n  .ldock { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }",
 	} {
 		if !strings.Contains(css, want) {
-			t.Errorf("app.css lacks %q", want)
+			t.Errorf("app.css and dock.css lack %q", want)
 		}
 	}
 	// The list of status lights scrolls inside its card.
@@ -2020,15 +2022,15 @@ func TestLightingAdvancedStageAndDock(t *testing.T) {
 			t.Errorf("lightadv.js still has %s", bad)
 		}
 	}
-	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
+	css := strings.ReplaceAll(page(t, "app.css")+page(t, "dock.css"), "\r\n", "\n")
 	for _, want := range []string{
 		".ladv,\n.ladv-stack { display: contents; }",
-		"  .ldock.lfill .lstatelist,\n  .ldock.lfill .llist {",
-		"  .ldock.lfill .lstates,\n  .ldock.lfill .llayers {",
+		"    .ldock.lfill .lstatelist,\n    .ldock.lfill .llist {",
+		"    .ldock.lfill .lstates,\n    .ldock.lfill .llayers {",
 		"  .lparts,\n  .llist,\n  .lsec.lwide { grid-column: 1 / -1; }",
 	} {
 		if !strings.Contains(css, want) {
-			t.Errorf("app.css lacks %q", want)
+			t.Errorf("app.css and dock.css lack %q", want)
 		}
 	}
 	list := regexp.MustCompile(`(?s)\n\.llayers \{.*?\}`).FindString(css)
