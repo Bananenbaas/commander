@@ -8,6 +8,15 @@
 
 .bdoes > .baction { justify-self: start; }
 
+.bpop-body > .bdoes:has(> .bfind) {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.bdoes > .bfind { flex: 1 1 0; }
+
 .bsteplist {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -132,20 +141,6 @@
 .bsteprow .binput { text-overflow: ellipsis; }
 .bsteprow .bfield .bshort { width: 7em; }
 .bunit { color: var(--text-muted); }
-
-.bown {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14em), 1fr));
-  gap: 0 var(--s2);
-}
-
-.bown-line {
-  min-height: 32px;
-  padding: var(--s1) var(--s2);
-  border-radius: var(--r-ctl);
-}
-
-.bown-line:hover { background: color-mix(in srgb, var(--bg-raised), var(--text) 9%); }
 
 .bruns {
   display: grid;

@@ -121,27 +121,22 @@
   }
 
   function fresh(ctx, kind) {
-    var plugin = offering(ctx)[0];
     return {
       wait: function () { return { waitMs: FIRST_WAIT }; },
       run: function () { return { run: "", args: [] }; },
       open: function () { return { open: "" }; },
-      plugin: function () { return { plugin: plugin.id, action: plugin.actions[0].id }; },
       game: function () { return { game: games(ctx)[0] }; },
       state: function () { return { state: ctx.states()[0] }; }
     }[kind]();
   }
 
   function own(ctx) {
-    var has = {
-      plugin: offering(ctx).length > 0,
-      state: ctx.states().length > 0 && !ctx.work.steps.some(isLight)
-    };
-    return ["keys", "run", "open", "plugin", "game", "state", "wait"].filter(function (kind) {
-      return has[kind] !== false;
+    var hasLight = ctx.states().length > 0 && !ctx.work.steps.some(isLight);
+    return ["keys", "run", "open", "game", "state", "wait"].filter(function (kind) {
+      return kind !== "state" || hasLight;
     }).map(function (kind) {
-      return { id: kind, name: W.kinds[kind].name };
-    }).concat([{ id: "record", name: window.CommanderButtonWords.recording.start }]);
+      return { id: kind, name: W.kinds[kind].name, help: W.kinds[kind].help };
+    }).concat([{ id: "record", name: window.CommanderButtonWords.recording.start, help: "" }]);
   }
 
   function typed(key, name, onInput) {

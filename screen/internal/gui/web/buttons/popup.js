@@ -210,6 +210,7 @@
         return Array.isArray(list) ? list : [];
       };
     }
+    var latest = pictures.latest();
     function button() {
       return Work.finish(p.work);
     }
@@ -219,6 +220,9 @@
         return p.step;
       },
       edit: act.edit, wait: p.answers.wait, errors: p.problems.ask, deeper: act.deeper, up: act.up, say: act.say, button: button,
+      preview: function () {
+        return latest(button());
+      },
       list: function () {
         return D.sorted(store.list().filter(function (b) {
           return b.page !== p.place.page || b.position !== p.place.position;

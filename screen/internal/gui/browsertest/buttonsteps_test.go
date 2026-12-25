@@ -15,7 +15,7 @@ func init() {
 		TestStepRows, TestStepsComeBackUnchanged, TestFieldsOfTheSteps, TestTimeOfAWait, TestBrowseInAStep, TestBrowseThatFails, TestBrowseForAStepThatIsGone,
 		TestSaveWaitsForBrowse, TestOneStep, TestOrderOfTheSteps, TestRemoveAStep, TestStepWithTheFocus, TestStatusLightOfAButton,
 		TestWhenTheButtonRuns, TestHowLongToHold, TestExplanationOfAStep, TestTextFromTheFirstStep, TestTextThatFitsOnAButton,
-		TestAddStep, TestStepsToAdd, TestLinesOfTheSteps, TestLayoutOfTheSteps,
+		TestAddStep, TestStepsToAdd, TestPluginActionFromTheMenu, TestLinesOfTheSteps, TestLayoutOfTheSteps,
 	)
 }
 
@@ -69,6 +69,11 @@ func (p *page) order() string {
 
 func (p *page) sentButton() object {
 	p.t.Helper()
+	return p.sentButtons()[0]
+}
+
+func (p *page) sentButtons() []object {
+	p.t.Helper()
 	asked := p.asked("saveDeviceProfile")
 	if len(asked) == 0 {
 		p.t.Fatal("nothing was saved")
@@ -78,7 +83,7 @@ func (p *page) sentButton() object {
 	if err := json.Unmarshal([]byte(args), &sent); err != nil {
 		p.t.Fatal(err)
 	}
-	return sent.Buttons[0]
+	return sent.Buttons
 }
 
 func (p *page) sentSteps() string { p.t.Helper(); return text(p.t, p.sentButton()["steps"]) }
@@ -351,7 +356,7 @@ func TestRemoveAStep(t *testing.T) {
 	p.press("Enter", 0)
 	same(t, "the steps", p.stepRows(), []string{})
 	same(t, "the choice of when it runs", p.visible(atPress), false)
-	p.focus("without steps", "pop:own:keys")
+	p.focus("without steps", "pop:search")
 }
 
 func TestStepWithTheFocus(t *testing.T) {
@@ -530,7 +535,12 @@ func (p *page) nowTitled() string {
 
 func newSteps(t *testing.T, typed string) *page {
 	t.Helper()
-	p := open(t, screen{})
+	return newStepsWith(t, screen{}, typed)
+}
+
+func newStepsWith(t *testing.T, s screen, typed string) *page {
+	t.Helper()
+	p := open(t, s)
 	p.js(`(function (create) {
 		var said = document.createElement("i");
 		said.className = "test-title";
@@ -611,41 +621,75 @@ func (p *page) canAdd() string {
 }
 
 func TestAddStep(t *testing.T) {
-	const own = "Press keys, Start a program, Open a website, file or folder, Plugin action, Switch game profile, Switch a status light, Wait, Record keys"
+	const own = "Press keys, Start a program, Open a website, file or folder, Switch game profile, Switch a status light, Wait, Record keys"
 	p := newSteps(t, "Hello")
 	same(t, "what an empty button offers", p.canAdd(), own)
+	same(t, "the headings", p.heads(), "Commander / Clock / Gauges")
 	same(t, "Add step at an empty button", p.visible(addStep), false)
-	p.focus("at an empty button", "pop:own:keys")
+	p.focus("at an empty button", "pop:search")
 	p.press("ArrowDown", 0)
+	same(t, "the marked line", p.offerNow(), "Press keys")
+	same(t, "its explanation", p.footSays(), "Presses a key or a key combination, as if you typed it.")
 	p.press("Tab", 0)
-	p.focus("the list is one stop of Tab", "pop:cancel")
-	clicking(addable("wait"))(p)
+	p.focus("the menu is one stop of Tab", "pop:cancel")
+	p.setFocus(menuSearch)
+	p.searchFor("wait")
+	same(t, "what a search finds", p.offers(), []string{"Wait | Waits this long before the next step. now"})
+	p.press("Enter", 0)
 	p.focus("after the first step", "pop:time:0")
+	same(t, "the menu after the first step", p.visible(menuSearch), false)
+	same(t, "the foot after the first step", p.footSays(), "")
 	clicking(addStep)(p)
 	same(t, "what Add step offers", p.canAdd(), own)
-	same(t, "the steps behind the list", p.visible(stepRow), false)
-	p.focus("in the list", "pop:own:keys")
+	same(t, "the steps behind the menu", p.visible(stepRow), false)
+	p.focus("in the menu", "pop:search")
 	p.press("Escape", 0)
 	p.focus("after Escape", "pop:add")
 	same(t, "the steps after Escape", p.stepRows(), []string{"Wait | Time | remove"})
+	clicking(ofStep("remove", 0))(p)
+	same(t, "the menu when the last step is gone", p.canAdd(), own)
+	p.press("Escape", 0)
+	p.popupOpen("after Escape in the step itself", false)
+}
+
+func TestPluginActionFromTheMenu(t *testing.T) {
+	plan := screen{setup: withPlugins(thePlugin(), smallPlugin())}
+	p := newStepsWith(t, plan, "")
+	same(t, "the headings", p.heads(), "Commander / SC Link (unofficial) / Music | What it can do")
+	clicking(keyed("pop:group:sc:Ship"), keyed("pop:line:sc:ship_lights_toggle"))(p)
+	p.focus("after an action", "pop:plugin:0")
+	same(t, "the text of the button", p.nowTitled(), "Ship lights: toggle")
+	clicking(addStep)(p)
+	p.searchFor("lights off")
+	same(t, "what a search finds", p.offers(), []string{"Ship lights | Off now"})
+	p.press("Enter", 0)
+	p.focus("after an action found by its choice", "pop:plugin:1")
+	same(t, "the steps", p.stepRows(), []string{"1 Plugin action | Plugin, Action | ", "2 Plugin action | Plugin, Action | up, down off, remove | chosen"})
+	clicking(addStep, keyed("pop:line:music:play"))(p)
+	p.fromNow()
+	clicking(popupSave)(p)
+	p.popupOpen("after Save", false)
+	if got, want := p.asked("saveDeviceProfile"), `"steps":[{"plugin":"sc","action":"ship_lights_toggle"},{"plugin":"sc","action":"ship_lights_off"},{"plugin":"music","action":"play"}]`; len(got) != 1 || !strings.Contains(got[0], want) {
+		t.Errorf("the saves are %q, want one with %s", got, want)
+	}
 }
 
 func TestStepsToAdd(t *testing.T) {
-	each(t, map[string]struct{ kind, focus, step string }{
-		"run":    {"run", "pop:program:1", `{"args":[],"run":""}`},
-		"open":   {"open", "pop:target:1", `{"open":""}`},
-		"plugin": {"plugin", "pop:plugin:1", `{"action":"refuel","plugin":"gauges"}`},
-		"game":   {"game", "pop:profile:1", `{"game":"Desktop"}`},
-		"wait":   {"wait", "pop:time:1", `{"waitMs":100}`},
-	}, func(t *testing.T, c struct{ kind, focus, step string }) {
+	each(t, map[string]struct{ line, focus, step string }{
+		"run":    {addable("run"), "pop:program:1", `{"args":[],"run":""}`},
+		"open":   {addable("open"), "pop:target:1", `{"open":""}`},
+		"plugin": {keyed("pop:line:gauges:refuel"), "pop:plugin:1", `{"action":"refuel","plugin":"gauges"}`},
+		"game":   {addable("game"), "pop:profile:1", `{"game":"Desktop"}`},
+		"wait":   {addable("wait"), "pop:time:1", `{"waitMs":100}`},
+	}, func(t *testing.T, c struct{ line, focus, step string }) {
 		p := stepsOpen(t, screen{}, nil)
-		clicking(addStep, addable(c.kind))(p)
+		clicking(addStep, c.line)(p)
 		p.focus("after adding it", c.focus)
 		same(t, "the step is the chosen one", strings.HasSuffix(p.stepRows()[1], "chosen"), true)
 		p.fromNow()
 		clicking(popupSave)(p)
-		if c.kind == "run" || c.kind == "open" {
-			same(t, "the line under it", p.shownErrors(), []string{map[string]string{"run": "Type the program to start.", "open": "Type the website, file or folder to open."}[c.kind]})
+		if needs := map[string]string{addable("run"): "Type the program to start.", addable("open"): "Type the website, file or folder to open."}[c.line]; needs != "" {
+			same(t, "the line under it", p.shownErrors(), []string{needs})
 			p.focus("after Save", c.focus)
 			return
 		}

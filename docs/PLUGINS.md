@@ -237,9 +237,9 @@ long, writes one line to its log, and uses the rest of the message. A
 
 ### Filling the menu
 
-These fields of an entry in the hello are for the menu in which users will pick
-your values and actions. The menu isn't in Commander's window yet; the lists
-there already follow the order of your groups.
+These fields of an entry in the hello are for the menu in which users pick what
+a button does. Your actions are in it now. The menu for your values isn't in
+Commander's window yet.
 
 | Field | For | What it is |
 |---|---|---|

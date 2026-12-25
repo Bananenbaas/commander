@@ -219,7 +219,7 @@ func TestRecordKeys(t *testing.T) {
 	p := newSteps(t, "")
 	clicking(addable("keys"))(p)
 	p.press("Escape", 0)
-	p.focus("without steps after Escape", "pop:own:keys")
+	p.focus("without steps after Escape", "pop:search")
 	clicking(addable("record"))(p)
 	p.focus("while recording", "pop:record")
 	same(t, "the box", p.say(recordBox), recordingNow+" / "+windowsKeeps+" / Stop / Esc")

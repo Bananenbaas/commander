@@ -73,6 +73,18 @@
         var large = get(button, true) || {};
         return { src: large.src || small.src || "", error: small.error || "" };
       },
+      latest: function () {
+        var asked = null;
+        var shown = null;
+        return function (button) {
+          var before = asked && get(asked, true);
+          if (!asked || before) {
+            asked = button;
+            shown = get(asked, true) || before || shown;
+          }
+          return shown;
+        };
+      },
       frame: function (path) {
         return frames[path] || null;
       },

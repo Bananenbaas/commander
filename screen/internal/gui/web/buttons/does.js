@@ -9,43 +9,17 @@
   var NOTCH = 0.1;
   var FIRST_HOLD = 1000;
 
-  function ownList(ctx, onPick) {
-    var node = ctx.api.el("div", "bown");
-    var shown = "";
-    var settle = ctx.fields.rove(node, null);
-    node.addEventListener("focusin", function (e) {
-      Array.from(node.children).forEach(function (b) {
-        b.tabIndex = b === e.target ? 0 : -1;
-      });
-    });
-    return {
-      node: node,
-      clear: function () {
-        shown = "";
-        node.replaceChildren();
-      },
-      refresh: function () {
-        var lines = S.own(ctx);
-        if (shown === JSON.stringify(lines)) {
-          return;
+  function menuOf(ctx, begin, add) {
+    return P.menu.create(ctx, {
+      what: "actions", chosen: null, own: S.own(ctx),
+      onPick: function (line, choice) {
+        if (line.plugin) {
+          add({ plugin: line.plugin, action: (choice || line).id });
+        } else {
+          begin(line.id);
         }
-        shown = JSON.stringify(lines);
-        node.replaceChildren.apply(node, lines.map(function (line) {
-          var b = ctx.api.el("button", "bown-line", line.name);
-          b.type = "button";
-          b.setAttribute("data-key", "pop:own:" + line.id);
-          b.addEventListener("click", function () {
-            onPick(line.id);
-          });
-          return b;
-        }));
-        settle();
-      },
-      focus: function () {
-        node.firstElementChild.focus();
-      },
-      end: function () {}
-    };
+      }
+    });
   }
 
   function runsPart(ctx) {
@@ -112,13 +86,15 @@
     var work = ctx.work;
     var node = ctx.api.el("div", "bdoes");
     var list = ctx.api.el("ol", "bsteplist");
-    var first = ownList(ctx, start);
     var runs = runsPart(ctx);
     var add = F.small({ key: "pop:add", text: ctx.words.steps.add, sign: "plus", onClick: function () {
       ctx.deeper("steps", function () {
-        return ownList(ctx, function (kind) {
+        return menuOf(ctx, function (kind) {
           ctx.up();
           start(kind);
+        }, function (step) {
+          ctx.up();
+          put(step);
         });
       }, "pop:add");
     } });
@@ -126,9 +102,10 @@
     var note = ctx.api.el("p", "note");
     var rows = [];
     var recording = null;
+    var menu = null;
     var on = { picking: null, record: changeKeys, move: move, remove: remove, choose: choose, draw: draw };
     on.chosen = work.steps[0] || null;
-    [list, first.node, box, note, add, runs.node].forEach(function (n) {
+    [list, box, note, add, runs.node].forEach(function (n) {
       node.appendChild(n);
     });
 
@@ -151,7 +128,11 @@
         record(kind === "keys" ? "chord" : "steps", null);
         return;
       }
-      var step = S.fresh(ctx, kind);
+      put(S.fresh(ctx, kind));
+    }
+
+    function put(step) {
+      ctx.fields.setText(note, "");
       on.chosen = step;
       S.put(ctx, [step]);
       rowOf(step).focus();
@@ -184,7 +165,7 @@
           ctx.fields.setText(note, said);
           draw();
           if (!isLeft) {
-            (target ? rowOf(target) : rows.length ? { focus: function () { add.focus(); } } : first).focus();
+            (target ? rowOf(target) : rows.length ? add : menu).focus();
           }
         }
       });
@@ -223,7 +204,7 @@
       if (on.chosen) {
         rowOf(on.chosen).remove.focus();
       } else {
-        first.focus();
+        menu.focus();
       }
     }
 
@@ -252,28 +233,40 @@
       }
     }
 
+    function showMenu(isNeeded) {
+      if (menu && !isNeeded) {
+        menu.end();
+        menu.node.remove();
+        menu = null;
+      } else if (!menu && isNeeded) {
+        menu = menuOf(ctx, start, put);
+        node.appendChild(menu.node);
+      }
+      if (menu) {
+        menu.refresh();
+      }
+    }
+
     function refresh() {
       drawRows();
       list.hidden = !rows.length;
-      first.node.hidden = rows.length > 0 || !!recording;
       add.hidden = !rows.length || !!recording;
       box.hidden = !recording;
       note.hidden = !note.textContent;
-      if (first.node.hidden) {
-        first.clear();
-      } else {
-        first.refresh();
-      }
       runs.refresh();
       runs.node.hidden = runs.node.hidden || !!recording;
+      showMenu(!rows.length && !recording);
     }
 
     return {
       node: node, refresh: refresh,
       focus: function () {
-        (rows[0] || first).focus();
+        (rows[0] || menu).focus();
       },
-      end: endRecording
+      end: function () {
+        endRecording();
+        showMenu(false);
+      }
     };
   }
 

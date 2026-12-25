@@ -85,14 +85,27 @@
       }
     });
 
-    return function () {
+    function stop(at) {
       var all = choices();
-      var on = all.filter(function (b) {
+      var on = all.indexOf(at) >= 0 ? at : all.filter(function (b) {
         return b.getAttribute("aria-pressed") === "true";
       })[0] || all[0];
       all.forEach(function (b) {
         b.tabIndex = b === on ? 0 : -1;
       });
+    }
+
+    row.addEventListener("focusin", function (e) {
+      stop(e.target);
+    });
+    row.addEventListener("focusout", function (e) {
+      if (!row.contains(e.relatedTarget)) {
+        stop(null);
+      }
+    });
+
+    return function () {
+      stop(document.activeElement);
     };
   }
 

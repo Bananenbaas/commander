@@ -120,7 +120,6 @@
     var hint = el("span", "bhint");
     var error = el("p", "note error");
     var moves = mover(ctx, node);
-    var asked = null;
     picture.alt = "";
     picture.draggable = false;
     error.hidden = true;
@@ -132,15 +131,6 @@
     });
     if (rimmed) {
       rim.style.inset = ctx.device.frame.margin / ctx.device.frame.side * 100 + "%";
-    }
-
-    function newest() {
-      var before = asked ? ctx.pictures.get(asked, true) : null;
-      if (asked && !before) {
-        return null;
-      }
-      asked = ctx.button();
-      return ctx.pictures.get(asked, true) || before;
     }
 
     function drawMoves() {
@@ -164,7 +154,7 @@
     return {
       node: node,
       refresh: function () {
-        var drawn = newest();
+        var drawn = ctx.preview();
         if (drawn) {
           F.setText(error, drawn.error || "");
           error.hidden = !drawn.error;

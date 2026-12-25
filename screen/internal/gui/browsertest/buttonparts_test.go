@@ -355,6 +355,8 @@ func TestChoicesAndTiles(t *testing.T) {
 	p.press("ArrowDown", 0)
 	same(t, "what ArrowDown picks in one row", p.picked(), "b")
 	p.js(`way.set("none")`, nil)
+	same(t, "the choices without one chosen, with the focus on one", pressed(), "way:a false -1, way:b false 0, way:c false -1")
+	p.js(`document.activeElement.blur()`, nil)
 	same(t, "the choices without one chosen", pressed(), "way:a false 0, way:b false -1, way:c false -1")
 
 	p.js(`window.row = F.tiles({ arrows: "move" }), row.node.style.cssText = "display: grid; grid-template-columns: repeat(3, 44px)",
