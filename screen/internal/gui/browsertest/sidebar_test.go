@@ -128,6 +128,7 @@ func TestSidebarWidthByDragging(t *testing.T) {
 	p.width("dragged too far left", 180)
 	p.drag(grip, 700, func() {})
 	p.width("dragged too far right", 480)
+	p.forward(time.Second)
 	p.fromNow()
 	at := p.middle(grip)
 	p.mouse("Moved", at, 0)

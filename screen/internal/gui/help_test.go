@@ -43,7 +43,7 @@ func TestHelpRow(t *testing.T) {
 		`b.type = "button";`,
 		`b.setAttribute("data-key", "nav:help");`,
 		`b.appendChild(el("span", "label", "Help"));`,
-		`call("openHelp").then(null, function () {});`,
+		`run("openHelp", "openHelp", undefined, function () {});`,
 	} {
 		if !strings.Contains(fn, want) {
 			t.Errorf("helpItem lacks %s", want)
@@ -59,7 +59,7 @@ func TestHelpRow(t *testing.T) {
 	if got := literals(t, "app.js", "Help"); got != 1 {
 		t.Errorf("app.js has the text %q %d times, want 1", "Help", got)
 	}
-	if got := strings.Count(js, `call("openHelp")`); got != 1 {
+	if got := strings.Count(js, `run("openHelp"`); got != 1 {
 		t.Errorf("app.js makes the openHelp call %d times, want 1", got)
 	}
 	for _, bad := range []string{"issues/new", "github.com"} {

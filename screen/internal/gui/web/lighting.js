@@ -530,6 +530,7 @@
       wasDirty: false
     };
 
+    var reading = window.CommanderCommon.newest();
     var info = null; // the lightingInfo answer
     var infoError = "";
     var infoAsked = false;
@@ -2311,8 +2312,14 @@
     // the file.
     function load() {
       var gen = ed.gen;
+      var isNewest = reading();
       return api.call("deviceLight", { device: "kb7", profile: ed.profile }).then(function (res) {
-        if (gen !== ed.gen || !validAnswer(res)) {
+        if (gen !== ed.gen || !isNewest()) {
+          return;
+        }
+        ed.reloading = false;
+        if (!validAnswer(res)) {
+          draw();
           return;
         }
         var wasDirty = isDirty();
@@ -2339,10 +2346,12 @@
           }
         }
         draw();
+        return true;
       }, function (err) {
-        if (gen !== ed.gen) {
+        if (gen !== ed.gen || !isNewest()) {
           return;
         }
+        ed.reloading = false;
         ed.loadError = api.plainError("Could not read this profile's lighting", err);
         draw();
       });
@@ -2401,8 +2410,8 @@
       var was = ed.saved ? ed.saved.version : "";
       var p = load();
       if (p && p.then) {
-        p.then(function () {
-          if (ed.saved && was && ed.saved.version !== was && isDirty() && !ed.saving) {
+        p.then(function (read) {
+          if (read && ed.saved && was && ed.saved.version !== was && isDirty() && !ed.saving) {
             ed.changed = true;
             draw();
           }
@@ -2505,12 +2514,7 @@
           // they are: the saved stack is not the new one yet.
           ed.reloading = true;
           draw();
-          load().then(function () {
-            if (gen === ed.gen) {
-              ed.reloading = false;
-              draw();
-            }
-          });
+          load();
           return true;
         }
         if (res.changed) {

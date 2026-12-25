@@ -488,7 +488,7 @@ func TestSidebarFoot(t *testing.T) {
 		`var ON_GITHUB = "Commander on GitHub";`,
 		`footLink.setAttribute("aria-label", ON_GITHUB);`,
 		`footLink.title = ON_GITHUB;`,
-		`call("openProject").then(null, function () {});`,
+		`run("openProject", "openProject", undefined, function () {});`,
 		`footUpdate.title = UPDATE_READY;`,
 		// An update found in the background reaches the foot and the row.
 		"if (m.event === \"update\" && m.data && typeof m.data === \"object\") {\n        setUpdate(m.data);\n        if (app.started) {\n          render();",
@@ -497,7 +497,7 @@ func TestSidebarFoot(t *testing.T) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
-	if got := strings.Count(js, `call("openProject")`); got != 1 {
+	if got := strings.Count(js, `run("openProject"`); got != 1 {
 		t.Errorf("app.js makes the openProject call %d times, want 1", got)
 	}
 	fn := sidebarFunc(t, js, "renderFoot")

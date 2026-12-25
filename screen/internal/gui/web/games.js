@@ -466,6 +466,11 @@
     return {
       node: dlg,
       open: open,
+      close: function () {
+        if (dlg.open && !ask.busy) {
+          dlg.close();
+        }
+      },
       isOpen: function () {
         return dlg.open;
       }
@@ -663,6 +668,8 @@
       picking: false, // the file dialog is open
       pickError: ""
     };
+
+    var reading = window.CommanderCommon.newest();
 
     // Nodes, made once and kept: a redraw only changes them, so a field
     // being typed in keeps its focus and text.
@@ -1221,8 +1228,9 @@
     // have come in while the call ran); otherwise the draft becomes the file.
     function load() {
       var gen = ed.gen;
+      var isNewest = reading();
       return api.call("gameProfile", { id: ed.id }).then(function (res) {
-        if (gen !== ed.gen || !res || typeof res !== "object") {
+        if (gen !== ed.gen || !isNewest() || !res || typeof res !== "object") {
           return;
         }
         var wasDirty = isDirty();
@@ -1242,8 +1250,9 @@
           ed.draft = draftOf(res);
         }
         draw();
+        return true;
       }, function (err) {
-        if (gen !== ed.gen) {
+        if (gen !== ed.gen || !isNewest()) {
           return;
         }
         ed.loadError = api.plainError("Could not read this game profile", err);
@@ -1301,6 +1310,8 @@
       if (id === ed.id) {
         return;
       }
+      askDlg.close();
+      deleteDlg.close();
       ed.gen += 1;
       ed.id = id;
       ed.desktop = id === "desktop";
@@ -1363,9 +1374,15 @@
         api.call("loadGameProfile", { id: id }).then(function (res) {
           ed.loading = "";
           if (gen !== ed.gen) {
+            draw();
             return;
           }
           res = res && typeof res === "object" ? res : {};
+          if (res.ok && (isDirty() || ed.id !== "")) {
+            draw();
+            loadKeptList();
+            return;
+          }
           if (res.ok && str(res.id)) {
             // The editor holds the game profile put back, so its page
             // opens before the state names it.
@@ -1382,8 +1399,8 @@
           ed.loading = "";
           if (gen === ed.gen) {
             ed.keptError = api.plainError("Could not save", err);
-            draw();
           }
+          draw();
         });
       };
       if (api.whenSaved) {
@@ -1413,8 +1430,8 @@
       var was = ed.saved ? ed.saved.version : "";
       var p = load();
       if (p && p.then) {
-        p.then(function () {
-          if (ed.saved && was && ed.saved.version !== was && isDirty() && !ed.saving) {
+        p.then(function (read) {
+          if (read && ed.saved && was && ed.saved.version !== was && isDirty() && !ed.saving) {
             ed.changed = true;
             draw();
           }
@@ -1550,11 +1567,7 @@
       draw();
       var saved = isDirty() ? save() : Promise.resolve(true);
       saved.then(function (ok) {
-        if (gen !== ed.gen) {
-          ed.making = false;
-          return null;
-        }
-        if (!ok) {
+        if (gen !== ed.gen || !ok) {
           ed.making = false;
           draw();
           return null;
@@ -1563,13 +1576,23 @@
         return api.call("setDefaultProfile", { id: ed.id, version: str(ed.saved.version) }).then(function (res) {
           ed.making = false;
           if (gen !== ed.gen) {
+            draw();
             return;
           }
           res = res && typeof res === "object" ? res : {};
           if (res.ok) {
+            var typed = isDirty();
+            if (typed) {
+              ed.id = "desktop";
+              ed.desktop = true;
+              ed.draft.program = "";
+            }
             draw();
             if (api.onSaved) {
               api.onSaved(oldId, "desktop");
+            }
+            if (typed) {
+              load();
             }
             return;
           }
@@ -1583,8 +1606,8 @@
         ed.making = false;
         if (gen === ed.gen) {
           ed.barError = api.plainError("Could not save", err);
-          draw();
         }
+        draw();
       });
     }
 
@@ -1601,6 +1624,7 @@
       return api.call("deleteGameProfile", { id: ed.id, version: str(ed.saved.version), files: !!files }).then(function (res) {
         ed.deleting = false;
         if (gen !== ed.gen) {
+          draw();
           return false;
         }
         res = res && typeof res === "object" ? res : {};
@@ -1627,8 +1651,8 @@
         ed.deleting = false;
         if (gen === ed.gen) {
           ed.deleteNote = api.plainError("Could not delete", err);
-          draw();
         }
+        draw();
         return false;
       });
     }

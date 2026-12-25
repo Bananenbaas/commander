@@ -24,6 +24,7 @@
     kb7Profile: -1, // the KB7 profile the Buttons tab shows
     kb7Want: -1, // a profile just made, shown before the state lists it
     leaving: null, // what to do once the unsaved-changes question is answered
+    closing: 0,
     busy: {}, // control key: true while its call runs
     notes: {}, // control key: {text, error}
     noticeRunning: "", // the call of the changed-keyboard notice that runs
@@ -35,6 +36,8 @@
     owedWait: null, // the mark of that Try again, until the state shows it
     owedError: "",
     savedAtRest: false, // the last save was made while Commander is not using the KB7
+    unsent: false,
+    toldUnsaved: false,
     savedOff: -1, // the state's savedCount whose line is put away; -1 before the first state
     lost: false, // a call failed because the connection to Commander is gone
     mouseWork: "", // the id of the device a call of the mouse page writes to; "" while none runs
@@ -52,7 +55,26 @@
     view.postMessage(JSON.stringify(obj));
   }
 
+  function tellWindow(name, args) {
+    nextId += 1;
+    post({ id: nextId, call: name, args: args });
+  }
+
+  var allSettings = ["saveSettings", "changeLogFolder"];
+  var settingsTurn = Promise.resolve();
+
   function call(name, args) {
+    if (allSettings.indexOf(name) < 0) {
+      return ask(name, args);
+    }
+    var answer = settingsTurn.then(function () {
+      return ask(name, args);
+    });
+    settingsTurn = answer.then(function () {}, function () {});
+    return answer;
+  }
+
+  function ask(name, args) {
     return new Promise(function (resolve, reject) {
       nextId += 1;
       var id = nextId;
@@ -76,6 +98,10 @@
     }
     // The binding echoes every posted message back: those carry "call".
     if (!m || typeof m !== "object" || Object.prototype.hasOwnProperty.call(m, "call")) {
+      return;
+    }
+    if (m.event === "__close") {
+      closeAsked();
       return;
     }
     if (typeof m.event === "string") {
@@ -160,9 +186,8 @@
     document.documentElement.setAttribute("data-theme", effective);
     if (effective !== postedTheme) {
       postedTheme = effective;
-      nextId += 1;
       // Answered by the window process itself, with no reply.
-      post({ id: nextId, call: "__theme", args: effective });
+      tellWindow("__theme", effective);
     }
   }
 
@@ -640,6 +665,9 @@
     logNoLimit: "Could not save",
     openFolder: "Could not open the folder",
     openLog: "Could not open the log",
+    openHelp: "Could not open the help page",
+    openProject: "Could not open Commander's page on GitHub",
+    plugins: "Could not check for new plugins",
     checkUpdate: "Could not check for updates",
     installUpdate: "Could not install the update"
   };
@@ -677,20 +705,24 @@
   // answer goes to done, an error to the line under the control.
   function run(key, name, args, done) {
     if (app.busy[key]) {
-      return;
+      return app.busy[key];
     }
     app.busy[key] = true;
     delete app.notes[key];
     render();
-    call(name, args).then(function (result) {
+    var ended = call(name, args).then(function (result) {
       app.busy[key] = false;
       done(result);
       render();
+      return true;
     }, function (err) {
       app.busy[key] = false;
       setNote(key, plainError(leads[key] || "Something went wrong", err), true);
       render();
+      return false;
     });
+    app.busy[key] = ended;
+    return ended;
   }
 
   function button(key, cls, label, busyLabel, onClick) {
@@ -1374,6 +1406,10 @@
     var key = work.backKey;
     work.back = null;
     work.backKey = "";
+    focusBack(to, key);
+  }
+
+  function focusBack(to, key) {
     if (!focusable(to) && key) {
       to = document.querySelector('[data-key="' + key.replace(/["\\]/g, "") + '"]');
     }
@@ -1532,12 +1568,11 @@
         if (page === "settings") {
           loadSettings("settings");
           // Commander looks for plugins again: a folder added since shows.
-          call("plugins").then(function (res) {
+          run("plugins", "plugins", undefined, function (res) {
             if (res && Array.isArray(res.plugins) && app.state) {
               app.state.plugins = res.plugins;
-              render();
             }
-          }, function () {});
+          });
         } else if (page === "updates") {
           loadUpdate("updates");
         }
@@ -1566,7 +1601,7 @@
     b.appendChild(markSlot());
     b.appendChild(el("span", "label", "Help"));
     b.addEventListener("click", function () {
-      call("openHelp").then(null, function () {});
+      run("openHelp", "openHelp", undefined, function () {});
     });
     return b;
   }
@@ -2054,6 +2089,7 @@
     kids.push(iconRow(navItem("settings", "Settings", ""), gearMark()));
     kids.push(iconRow(navItem("updates", "Updates", ""), updatesMark(updateOffered())));
     kids.push(iconRow(helpItem(), helpMark()));
+    kids.push(noteLine("openHelp"));
     replaceNav(kids);
     renderFoot();
   }
@@ -2182,7 +2218,7 @@
   footLink.setAttribute("data-key", "foot:github");
   footLink.appendChild(markSvg()).appendChild(svgEl("path", { d: GITHUB_MARK, fill: "currentColor" }));
   footLink.addEventListener("click", function () {
-    call("openProject").then(null, function () {});
+    run("openProject", "openProject", undefined, function () {});
   });
   var footVersion = el("span", "foot-version");
   var footUpdate = el("span", "foot-update", UPDATE_READY);
@@ -2190,6 +2226,7 @@
   if (foot) {
     foot.appendChild(footLink);
     foot.appendChild(footVersion);
+    foot.after(noteLine("openProject"));
   }
 
   // The sidebar's width, as the side panes of VS Code and Explorer: its
@@ -2460,9 +2497,13 @@
   }
 
   function dirtyEditors() {
-    return editors().filter(function (e) {
+    var out = editors().filter(function (e) {
       return e.ed.dirty();
     });
+    if (app.leaving === closeWindow && rename.typed()) {
+      out.push(rename.editor());
+    }
+    return out;
   }
 
   // onDirtyChange can come in the middle of a redraw (render shows the
@@ -2482,14 +2523,39 @@
   // whenSaved runs go now or, while a tab has unsaved changes, once the
   // user has answered the question in the page.
   function whenSaved(go) {
+    app.leaving = go;
     if (dirtyEditors().length === 0) {
       app.leaving = null;
       go();
       return;
     }
-    app.leaving = go;
     render();
     saveAllBtn.focus();
+  }
+
+  function closeWindow() {
+    tellWindow("__close");
+  }
+
+  var CLOSE_ANYWAY_MS = 5000;
+
+  function closeAsked() {
+    tellUnsaved(true);
+    if (!app.savingAll) {
+      whenSaved(closeWindow);
+    } else if (!app.closing) {
+      app.closing = Date.now();
+    } else if (Date.now() - app.closing >= CLOSE_ANYWAY_MS) {
+      closeWindow();
+    }
+  }
+
+  function tellUnsaved(again) {
+    var unsaved = dirtyEditors().length > 0 || rename.typed();
+    if (again || unsaved !== app.toldUnsaved) {
+      app.toldUnsaved = unsaved;
+      tellWindow("__unsaved", unsaved);
+    }
   }
 
   // unsavedText names the editors with changes, so Discard says what it
@@ -2497,6 +2563,8 @@
   function unsavedText() {
     var names = dirtyEditors().map(function (e) {
       return e.label;
+    }).filter(function (name, i, all) {
+      return all.indexOf(name) === i;
     });
     if (names.length === 0) {
       return "You have unsaved changes.";
@@ -2535,6 +2603,14 @@
   });
   saveBar.appendChild(saveBarText);
   saveBar.appendChild(saveBarActs);
+  var barFrom = null;
+  var barFromKey = "";
+  saveBar.addEventListener("focusin", function (e) {
+    if (e.relatedTarget && !e.relatedTarget.closest("dialog, .savebar")) {
+      barFrom = e.relatedTarget;
+      barFromKey = str(barFrom.getAttribute("data-key"));
+    }
+  });
 
   // The line after a save made while Commander is not using the KB7: the
   // files are written, the keyboard is left alone.
@@ -2564,12 +2640,29 @@
   }
 
   function putSavedAway() {
+    setUnsent(false);
     app.savedOff = savedCount();
   }
 
   function savedText() {
     var text = str(keyboard().saved);
     return text && savedCount() !== app.savedOff ? text : "";
+  }
+
+  var UNSENT = "Could not send the changes to your devices yet. Commander tries again within a minute.";
+
+  var UNSENT_MS = 60 * 1000;
+  var unsentTimer = 0;
+
+  function setUnsent(on) {
+    clearTimeout(unsentTimer);
+    app.unsent = on;
+    if (on) {
+      unsentTimer = setTimeout(function () {
+        app.unsent = false;
+        render();
+      }, UNSENT_MS);
+    }
   }
 
   function drawRestSaved() {
@@ -2580,6 +2673,11 @@
     if (dirtyEditors().length === 0) {
       text = app.savedAtRest ? restSavedText() : savedText();
     }
+    var unsent = !text && app.unsent;
+    if (unsent) {
+      text = UNSENT;
+    }
+    restSaved.classList.toggle("error", unsent);
     if (restSaved.textContent !== text) {
       restSaved.textContent = text;
     }
@@ -2604,7 +2702,11 @@
     app.savingAll = true;
     app.savedAtRest = false;
     render();
-    call("saveBegin", {}).then(quiet, quiet).then(function () {
+    var begun = false;
+    var unsent = false;
+    call("saveBegin", {}).then(function () {
+      begun = true;
+    }, quiet).then(function () {
       return list.reduce(function (p, e) {
         return p.then(function () {
           if (failed) {
@@ -2620,19 +2722,30 @@
         });
       }, Promise.resolve());
     }).then(function () {
-      return call("saveEnd", {}).then(quiet, quiet);
+      return call("saveEnd", {}).then(quiet, function () {
+        unsent = begun && !app.lost && failed !== list[0] && list.some(function (e) {
+          return !!e.tab || e.ed === game;
+        });
+      });
     }).then(function () {
       app.savingAll = false;
       app.leaving = null;
+      if (app.closing) {
+        go = closeWindow;
+      }
+      app.closing = 0;
       if (!failed && forKeyboard && keyboard().rest) {
         app.savedAtRest = true;
       }
       if (!failed && go) {
-        go();
-        return;
+        whenSaved(go);
       }
+      setUnsent(unsent);
       if (failed && failed.tab) {
         app.tab = failed.tab;
+      }
+      if (failed && failed.page) {
+        app.page = failed.page;
       }
       render();
       if (failed) {
@@ -2691,8 +2804,9 @@
       return;
     }
     var go = app.leaving;
+    var list = dirtyEditors();
     app.leaving = null;
-    dirtyEditors().forEach(function (e) {
+    list.forEach(function (e) {
       e.ed.discard();
     });
     if (go) {
@@ -2704,6 +2818,7 @@
 
   function drawSaveBar() {
     var dirty = dirtyEditors().length > 0;
+    tellUnsaved(false);
     var asking = !!app.leaving && dirty;
     saveBar.hidden = !dirty;
     saveBar.classList.toggle("asking", asking);
@@ -3157,9 +3272,9 @@
     var st = app.state || {};
     var out = head(deviceName("kb7"), "Turtle Beach Command Series \u00b7 touchscreen, per-key lighting, volume mixer");
     if (moduleOf("kb7")) {
-      out.push(renameRow("kb7"));
+      out.push(rename.row("kb7"));
     }
-    out = besideHead(out);
+    out = rename.beside(out);
     if (drawNotice()) {
       out.push(notice);
     } else if (drawOwed()) {
@@ -3493,30 +3608,37 @@
       return out;
     }
     if (moduleOf("g703")) {
-      out.push(renameRow("g703"));
+      out.push(rename.row("g703"));
     }
-    out = besideHead(out);
+    out = rename.beside(out);
     out.push(mousePg.node);
     return out;
   }
 
-  // besideHead puts Rename on the right of the head, where the skeleton
-  // of a device page has the device's own action. The open field stays
-  // under the head.
-  function besideHead(out) {
-    var last = out[out.length - 1];
-    if (!last || !last.classList || !last.classList.contains("rename-row")) {
-      return out;
+  var rename = window.CommanderRename.create({
+    el: el, str: str, button: button, noteLine: noteLine, run: run, render: render, moduleOf: moduleOf,
+    deviceName: deviceName,
+    busy: function (key) {
+      return !!app.busy[key];
+    },
+    clearNote: function (key) {
+      delete app.notes[key];
+    },
+    setLead: function (key, lead) {
+      leads[key] = lead;
+    },
+    onModules: function (modules) {
+      if (app.state) {
+        app.state.modules = modules;
+      }
+    },
+    onTyped: function () {
+      if (app.leaving && !app.savingAll && dirtyEditors().length === 0) {
+        app.leaving = null;
+      }
+      drawSaveBar();
     }
-    var box = el("div", "phead");
-    var text = el("div", "phead-text");
-    out.slice(0, -1).forEach(function (n) {
-      text.appendChild(n);
-    });
-    box.appendChild(text);
-    box.appendChild(last);
-    return [box];
-  }
+  });
 
   // modulePg is the page of the device module with this id, made the
   // first time it is asked for; null when no page script registered it.
@@ -3558,121 +3680,11 @@
       return head(name);
     }
     var out = head(name, pg.lead());
-    out.push(renameRow(id));
-    out = besideHead(out);
+    out.push(rename.row(id));
+    out = rename.beside(out);
     pg.draw();
     out.push(pg.node);
     return out;
-  }
-
-  // Renaming the device of a module: "Rename" under the page's heading
-  // and, while it is open, the field "Name" with Save, Cancel and "Use the
-  // product name". The field is made once per device and kept across
-  // redraws, so what is typed and its focus stay.
-  var MAX_NAME = 32;
-  var renameEls = {};
-
-  function renameBox(id) {
-    var r = renameEls[id];
-    if (r) {
-      return r;
-    }
-    var key = "rename:" + id;
-    r = { node: el("div", "field rename"), input: el("input", "binput") };
-    r.input.type = "text";
-    r.input.maxLength = MAX_NAME;
-    r.input.setAttribute("data-key", key + ":name");
-    r.input.setAttribute("aria-label", "Name");
-    r.input.addEventListener("keydown", function (e) {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        renameSave(id, r.input.value);
-      } else if (e.key === "Escape") {
-        e.preventDefault();
-        renameClose(id);
-      }
-    });
-    r.save = el("button", "btn primary", "Save");
-    r.cancel = el("button", "btn", "Cancel");
-    r.product = el("button", "bsmall", "Use the product name");
-    [r.save, r.cancel, r.product].forEach(function (b) {
-      b.type = "button";
-    });
-    r.save.addEventListener("click", function () {
-      renameSave(id, r.input.value);
-    });
-    r.cancel.addEventListener("click", function () {
-      renameClose(id);
-    });
-    r.product.addEventListener("click", function () {
-      renameSave(id, "");
-    });
-    var row = el("div", "row");
-    row.appendChild(r.save);
-    row.appendChild(r.cancel);
-    row.appendChild(r.product);
-    r.node.appendChild(el("p", "label-caps", "Name"));
-    r.node.appendChild(r.input);
-    r.node.appendChild(row);
-    r.node.appendChild(noteLine(key));
-    renameEls[id] = r;
-    return r;
-  }
-
-  function renameOpen(id) {
-    var m = moduleOf(id);
-    var r = renameBox(id);
-    r.input.value = m && m.renamed ? str(m.name) : "";
-    r.input.placeholder = m ? str(m.product) : "";
-    delete app.notes["rename:" + id];
-    app.renaming = id;
-    render();
-    r.input.focus();
-  }
-
-  function renameClose(id) {
-    app.renaming = "";
-    render();
-    var b = document.querySelector('[data-key="rename:' + id.replace(/["\\]/g, "") + '"]');
-    if (b) {
-      b.focus();
-    }
-  }
-
-  function renameSave(id, name) {
-    var key = "rename:" + id;
-    leads[key] = "Could not save";
-    run(key, "renameDevice", { id: id, name: name }, function (res) {
-      if (res && Array.isArray(res.modules) && app.state) {
-        app.state.modules = res.modules;
-      }
-      app.renaming = "";
-    });
-  }
-
-  // renameRow is what a device module's page shows under its heading:
-  // the Rename button, or the open field.
-  function renameRow(id) {
-    var key = "rename:" + id;
-    if (app.renaming !== id) {
-      var row = el("div", "rename-row");
-      row.appendChild(button(key, "bsmall", "Rename", "Rename", function () {
-        renameOpen(id);
-      }));
-      row.appendChild(noteLine(key));
-      return row;
-    }
-    var m = moduleOf(id);
-    var r = renameBox(id);
-    r.product.hidden = !(m && m.renamed);
-    [r.save, r.cancel, r.product].forEach(function (b) {
-      if (app.busy[key]) {
-        b.setAttribute("aria-disabled", "true");
-      } else {
-        b.removeAttribute("aria-disabled");
-      }
-    });
-    return r.node;
   }
 
   // pageOf is the page of the game with this id: "desktop", a game's id,
@@ -3738,6 +3750,10 @@
 
   // profileMade shows the profile a duplicate made, on the Profile tab.
   function profileMade(n) {
+    if (dirtyEditors().length > 0) {
+      render();
+      return false;
+    }
     app.kb7Want = n;
     app.kb7Profile = n;
     app.tab = "profile";
@@ -3745,11 +3761,12 @@
       e.ed.show(n);
     });
     render();
+    return true;
   }
 
   // profileGone goes to the lowest profile left after profile n was
   // deleted; what was unsaved in n went with it.
-  function profileGone(n) {
+  function profileGone(n, id) {
     var low = -1;
     profiles().forEach(function (p) {
       if (typeof p.number === "number" && p.number !== n && (low < 0 || p.number < low)) {
@@ -3757,9 +3774,8 @@
       }
     });
     app.leaving = null;
-    kb7Editors().forEach(function (e) {
-      e.ed.discard();
-    });
+    editor.drop(id);
+    lighting.discard();
     app.kb7Want = low;
     app.kb7Profile = low;
     kb7Editors().forEach(function (e) {
@@ -4113,6 +4129,7 @@
       card.appendChild(f);
     });
     sec.appendChild(card);
+    sec.appendChild(noteLine("plugins"));
     return sec;
   }
 
@@ -4829,7 +4846,7 @@
     out.push(saveBar);
     drawSaveBar();
     var top = main.scrollTop;
-    replaceKeeping(main, out);
+    window.CommanderCommon.replaceKeeping(main, out);
     main.scrollTop = top;
     // Keys are recorded only while their tab is shown.
     kb7Editors().forEach(function (e) {
@@ -4872,26 +4889,6 @@
     } else {
       mixer.stop();
     }
-  }
-
-  // replaceKeeping makes nodes the children of parent. A node already in
-  // parent stays where it is instead of being taken out and put back, so
-  // the focus inside it survives.
-  function replaceKeeping(parent, nodes) {
-    var keep = new Set(nodes);
-    Array.prototype.slice.call(parent.childNodes).forEach(function (c) {
-      if (!keep.has(c)) {
-        parent.removeChild(c);
-      }
-    });
-    var at = parent.firstChild;
-    nodes.forEach(function (n) {
-      if (n === at) {
-        at = at.nextSibling;
-      } else {
-        parent.insertBefore(n, at);
-      }
-    });
   }
 
   // A drag in progress is canceled by the browser when the element being
@@ -4968,6 +4965,9 @@
         again.focus({ preventScroll: true });
       }
     }
+    if (saveBar.contains(focused) && !focusable(focused)) {
+      focusBack(barFrom, barFromKey);
+    }
   }
 
   // Start
@@ -5036,7 +5036,10 @@
     profileEd = window.CommanderProfile.create({
       call: call, el: el, plainError: plainError, sentences: sentences, onDirtyChange: onDirtyChange,
       whenSaved: whenSaved, onDuplicated: profileMade, onDeleted: profileGone,
-      atRest: atRest, names: NAMES
+      atRest: atRest, names: NAMES,
+      state: function () {
+        return app.state;
+      }
     });
   }
   if (window.CommanderScreen) {

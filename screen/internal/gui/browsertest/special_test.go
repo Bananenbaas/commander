@@ -60,6 +60,8 @@ func startingWith(call string, plan object, where, tab string) func(*page) {
 	}
 }
 
+const notFound = "The system cannot find the file specified."
+
 const otherFolder = `D:\Other`
 
 func picking(control string, info object) func(*page) {
@@ -130,6 +132,7 @@ var deviceCases = []special{
 		p.next("switchService", object{"file": "switchService.failed"})
 		clicking(keyed("displaypad:service:off"))(p)
 	}},
+	{name: "service help not opened", page: "displaypad", do: refusing("serviceHelp", notFound, keyed("displaypad:service:help"))},
 	{name: "motherboard not connected", state: "nothing connected", page: "motherboard"},
 	{name: "motherboard used by RGB Fusion", state: "taken", page: "motherboard"},
 	{name: "motherboard firmware not supported", state: "firmware", page: "motherboard"},
@@ -196,6 +199,9 @@ var settingsCases = []special{
 	{name: "up to date", changes: []string{"up to date"}, page: "updates", do: clicking(keyed("checkUpdate")), also: "#main .section"},
 	{name: "update not installed", page: "updates", do: refusing("installUpdate", "the download stopped", keyed("installUpdate"))},
 	{name: "updates not checked", page: "updates", do: refusing("checkUpdate", "GitHub did not answer", keyed("checkUpdate"))},
+	{name: "plugins not checked", page: "kb7", do: refusing("plugins", "busy", keyed("nav:settings"), keyed("tab:Settings:plugins"))},
+	{name: "help page not opened", page: "updates", do: refusing("openHelp", notFound, keyed("nav:help")), also: "#nav > .note"},
+	{name: "GitHub not opened", page: "updates", do: refusing("openProject", notFound, "#foot button"), also: ".side > .note"},
 	{name: "status words", state: "firmware", changes: []string{"status words"}, page: "updates"},
 }
 
@@ -208,6 +214,12 @@ var barCases = []special{
 	}},
 	{name: "game profile not saved", page: aGame, do: func(p *page) {
 		p.next("saveGameProfile", object{"file": "save.failed"})
+		p.write("#gp-short", "ST")
+		p.forward(time.Second)
+		clicking(saveButton)(p)
+	}},
+	{name: "changes not sent yet", page: aGame, do: func(p *page) {
+		p.next("saveEnd", object{"error": "busy"})
 		p.write("#gp-short", "ST")
 		p.forward(time.Second)
 		clicking(saveButton)(p)
@@ -227,6 +239,11 @@ var barCases = []special{
 		p.write(keyed("rename:g703:name"), "Mouse")
 		p.press("Enter", 0)
 		p.forward(time.Second)
+	}},
+	{name: "name typed when the window closes", page: "g703", do: func(p *page) {
+		clicking(keyed("rename:g703"))(p)
+		p.write(keyed("rename:g703:name"), "Mouse")
+		p.closeWindow()
 	}},
 	{name: "renamed with Enter", page: "g703", do: func(p *page) {
 		clicking(keyed("rename:g703"))(p)

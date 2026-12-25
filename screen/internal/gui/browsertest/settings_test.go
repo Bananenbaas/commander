@@ -261,3 +261,30 @@ func TestKB7SwitchedOff(t *testing.T) {
 	p.dialog("when it is switched on again", "")
 	same(t, "the switch in the end", p.state(keyed("device:kb7")), "true")
 }
+
+func TestTwoSettingsAtOnce(t *testing.T) {
+	first, second := keyed("startWithWindows"), keyed("checkUpdates")
+	each(t, map[string]object{
+		"the first goes through": {"wait": true, "early": true},
+		"the first fails":        {"wait": true, "error": "saveSettings: the drive is full"},
+	}, func(t *testing.T, plan object) {
+		p := open(t, screen{})
+		p.visitTab("settings", "Settings:general")
+		was := map[string]string{first: p.state(first), second: p.state(second)}
+		p.next("saveSettings", plan)
+		p.fromNow()
+		clicking(first, second)(p)
+		p.release("saveSettings", 1)
+		p.forward(time.Second)
+		if got := p.asked("saveSettings"); len(got) != 2 {
+			t.Fatalf("the saves are %q", got)
+		}
+		if got := p.state(second); got == was[second] {
+			t.Errorf("the second switch still says %s", got)
+		}
+		if got := p.state(first); (got == was[first]) != (plan["error"] != nil) {
+			t.Errorf("the first switch says %s", got)
+		}
+		same(t, "what is busy in the end", p.seen().Busy, []string{})
+	})
+}

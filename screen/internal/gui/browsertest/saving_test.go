@@ -18,7 +18,7 @@ const (
 	brightness  = `input[aria-label="Brightness"]`
 )
 
-var everySave = []string{"saveBegin", "saveDeviceProfile", "saveDeviceLight", "saveGameProfile", "saveScreen", "saveMouse", "saveDisplayPad", "saveMotherboard", "saveEnd"}
+var everySave = []string{"saveBegin", "saveDeviceProfile", "saveDeviceProfiles", "saveDeviceLight", "saveGameProfile", "saveScreen", "saveMouse", "saveDisplayPad", "saveMotherboard", "saveEnd"}
 
 func (p *page) savesAsked() string {
 	p.t.Helper()
@@ -144,6 +144,63 @@ func TestLeavingWithASaveThatFails(t *testing.T) {
 	p.forward(time.Second)
 	same(t, "the page after the next save", p.seen().Page, aGame)
 	p.bar("after the next save", "")
+}
+
+func (p *page) closeWindow() {
+	p.t.Helper()
+	p.js(`standIn.emit("__close", null)`, nil)
+	p.forward(time.Second)
+}
+
+func TestClosingTheWindow(t *testing.T) {
+	const saves = "saveBegin saveGameProfile saveEnd"
+	each(t, map[string]struct {
+		answer, bar, asked, name string
+		closes, told             []string
+	}{
+		"Save":         {saveButton, "", saves, "ST", []string{"__close"}, []string{"__unsaved true", "__unsaved true", "__unsaved false"}},
+		"Discard":      {saveDiscard, "", "", "", []string{"__close"}, []string{"__unsaved true", "__unsaved true", "__unsaved false"}},
+		"Keep editing": {saveKeep, unsavedGame, "", "ST", nil, []string{"__unsaved true", "__unsaved true"}},
+	}, func(t *testing.T, c struct {
+		answer, bar, asked, name string
+		closes, told             []string
+	}) {
+		p := open(t, screen{})
+		p.fromNow()
+		p.editShortName("ST")
+		p.closeWindow()
+		p.bar("after the click on the close button", leavingGame)
+		p.focus("after the click on the close button", "save:all")
+		same(t, "closed before the answer", p.asked("__close"), []string{})
+		clicking(c.answer)(p)
+		p.bar("after the answer", c.bar)
+		same(t, "the saves", p.savesAsked(), c.asked)
+		same(t, "the page", p.seen().Page, aGame)
+		same(t, "the short name", p.value("#gp-short"), c.name)
+		same(t, "closed after the answer", p.asked("__close"), c.closes)
+		same(t, "what the window was told", p.asked("__unsaved"), c.told)
+	})
+}
+
+func TestClosingTheWindowWithASaveThatFails(t *testing.T) {
+	p := open(t, screen{})
+	p.editShortName("ST")
+	p.next("saveGameProfile", object{"file": "save.failed"})
+	p.closeWindow()
+	clicking(saveButton)(p)
+	same(t, "closed after the failed save", p.asked("__close"), []string{})
+	p.bar("after the failed save", unsavedGame)
+	same(t, "the errors", p.seen().Errors, []string{"Could not save. The drive is full."})
+	p.closeWindow()
+	clicking(saveButton)(p)
+	same(t, "closed after the next save", p.asked("__close"), []string{"__close"})
+}
+
+func TestClosingTheWindowWithNothingChanged(t *testing.T) {
+	p := open(t, screen{})
+	same(t, "what the window was told", p.asked("__unsaved"), []string{})
+	p.closeWindow()
+	same(t, "closed", p.asked("__close"), []string{"__close"})
 }
 
 func TestAnotherRowWhileItSaves(t *testing.T) {

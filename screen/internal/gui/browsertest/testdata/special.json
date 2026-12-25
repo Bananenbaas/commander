@@ -136,6 +136,12 @@
     "also: Default settings: the G703 as it was before using Commander. / Commander saves the default settings the first time it saves to the G703. / Restore default settings",
     "also: Logitech's LampArray service (Logitech LampArray Service) is running. / ?"
   ],
+  "GitHub not opened": [
+    "page: updates",
+    "status: dot ok, Running · Space Trader",
+    "focus: foot:github",
+    "also: Could not open Commander's page on GitHub. The system cannot find the file specified."
+  ],
   "KB7 change not finished": [
     "page: kb7 buttons",
     "status: dot ok, Running · Space Trader",
@@ -284,7 +290,15 @@
   ],
   "another row clicked while it saves": [
     "page: game:profiles/space-trader.toml",
-    "status: dot ok, Running · Space Trader"
+    "status: dot ok, Running · Space Trader",
+    "focus: nav:updates"
+  ],
+  "changes not sent yet": [
+    "page: game:profiles/space-trader.toml",
+    "status: dot ok, Running · Space Trader",
+    "error: Could not send the changes to your devices yet. Commander tries again within a minute.",
+    "saved: Could not send the changes to your devices yet. Commander tries again within a minute.",
+    "focus: gp-short"
   ],
   "configuration folder not changed": [
     "page: settings Settings:files",
@@ -362,6 +376,12 @@
     "status: dot, ",
     "focus: nav:game:profiles/space-trader.toml"
   ],
+  "help page not opened": [
+    "page: updates",
+    "status: dot ok, Running · Space Trader",
+    "focus: nav:help",
+    "also: Could not open the help page. The system cannot find the file specified."
+  ],
   "log not written": [
     "page: settings Settings:files",
     "status: dot ok, Running · Space Trader",
@@ -407,6 +427,12 @@
     "notice: RGB Fusion is running and controls the X570 AORUS MASTER. / Close RGB Fusion to use the X570 AORUS MASTER here.",
     "focus: nav:motherboard"
   ],
+  "name typed when the window closes": [
+    "page: g703 g703:buttons",
+    "status: dot ok, Running · Space Trader",
+    "save bar: You have unsaved changes in G703. Save or discard them to go on. / Save / Discard / Keep editing",
+    "focus: save:all"
+  ],
   "no battery icon": [
     "page: settings Settings:general",
     "status: dot ok, Running · Space Trader",
@@ -435,6 +461,13 @@
     "status: dot ok, Running · Space Trader",
     "focus: tab:Settings:games",
     "also: Switching game profiles / Follow the profile of / None / None of the devices that are switched on has profiles of its own."
+  ],
+  "plugins not checked": [
+    "page: settings Settings:plugins",
+    "status: dot ok, Running · Space Trader",
+    "error: Could not check for new plugins. Busy.",
+    "problem on tab: Settings:plugins: Could not check for new plugins. Busy.",
+    "focus: tab:Settings:plugins"
   ],
   "portable": [
     "page: settings Settings:files",
@@ -577,6 +610,12 @@
     "status: dot ok, Running · Space Trader",
     "focus: nav:settings",
     "also: System tray / Battery / Off / G703 / Show it as / Commander's icon / Separate icon / Shows a battery icon next to Commander's icon. Windows puts a new icon behind the arrow at first: drag it to the taskbar once. Point at it for the exact level."
+  ],
+  "service help not opened": [
+    "page: displaypad displaypad:buttons",
+    "status: dot ok, Running · Space Trader",
+    "notice: Could not open the help page. / The system cannot find the file specified. / ?",
+    "focus: displaypad:service:help"
   ],
   "settings not read": [
     "page: settings Settings:general",

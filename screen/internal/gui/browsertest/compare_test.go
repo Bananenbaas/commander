@@ -43,6 +43,7 @@ var comparedTests = []func(*testing.T){
 	TestNoticeSaysTheSameErrorAgain, TestOwedSave, TestOneNoticeAtATime,
 
 	TestSecondOfTwoTabsFails, TestFirstOfTwoTabsFails, TestLeavingWithChanges, TestLeavingWithASaveThatFails,
+	TestClosingTheWindow, TestClosingTheWindowWithASaveThatFails, TestClosingTheWindowWithNothingChanged,
 	TestAnotherRowWhileItSaves, TestStateDuringASave, TestNewGameProfileGetsItsID, TestCtrlS,
 	TestDeviceWithChangesGoesAway, TestEverySaveIsNoted, TestASaveSucceedsFailsWaitsOrIsLate,
 
@@ -55,6 +56,19 @@ var comparedTests = []func(*testing.T){
 	TestKB7QuestionFollowsTheState, TestKB7SwitchedOff,
 
 	TestStateDuringADragOfASlider, TestStateDuringADragOfAButton, TestPageOfADeviceThatGoesAway, TestRenameWhileTyping,
+
+	TestDeleteAfterTheGameProfileChanged, TestQuestionAfterTheProfileChanged, TestDeleteAProfileWithOtherChangesWaiting, TestDeleteAProfileThatWaitsForAButtonOnTheDisplayPad,
+	TestEditWhileAButtonIsPlaced, TestBarWhileAButtonIsPlaced, TestDraggedWhileItIsMoved,
+	TestEditDuringASaveOfAScreen, TestEditDuringTheSaveBeforeLeaving, TestOlderReadAnswersLast, TestOlderReadAnswersDuringTheNextEdit, TestOlderReadOfAKB7ProfileAnswersLast, TestMovedToAProfileThatDoesNotLoad,
+
+	TestDuplicateFailsAfterAnotherProfileIsShown, TestAnsweredAfterAnotherProfileIsShown, TestStateWhileAButtonIsSent, TestKeysInAQuestionWhileRecording, TestWorkDialogWhileRecording, TestFailuresAreSaid,
+	TestEndOfASaveThatFailsIsOver, TestEndOfASaveThatFailsIsSaidForAMinute, TestNothingToSendAtTheEndOfASave, TestSaveWhoseStartFails,
+
+	TestClosingTheWindowDuringASave, TestClosingTheWindowDuringASaveWithoutAnAnswer, TestClosingTheWindowIsAnswered,
+	TestFocusAfterTheSaveBar, TestFocusAfterTheFieldBeforeTheSaveBarIsGone,
+	TestClosingTheWindowWithANameTyped, TestClosingTheWindowWithTheNameNotSavedOnAnotherPage, TestClosingTheWindowWithTheNameTakenBack,
+	TestLightingEditedWhileAProfileIsMade, TestTypedWhileAKeptGameProfileLoads, TestTypedWhileItBecomesTheDefaultProfile,
+	TestPickedForAButtonThatMoves, TestTwoSettingsAtOnce,
 }
 
 var notCompared = []string{

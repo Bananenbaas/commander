@@ -520,10 +520,12 @@
       // with it: [{device, profile, version, states, buttons}].
       others: [],
       held: null, // the waiting changes of the profile shown, until it is loaded
-      placing: false, // a move or a copy is being worked out
+      placing: null, // a move or a copy is being worked out
+      picking: null,
       flash: "" // the line after a move or a copy, until the next change
     };
 
+    var reading = window.CommanderCommon.newest();
     var pngs = {}; // lookKey -> {src} or {error}
     var frames = {}; // own picture -> its frame (validFrame), once drawn
     var drawing = {}; // lookKey -> true while renderButton runs
@@ -685,11 +687,16 @@
         // The selection stays with the button it was on, wherever that
         // went; the dragged button is not opened, as opening it made the
         // page jump (decided on 2026-12-02).
-        if (ed.selected === from) {
-          ed.selected = position;
-        } else if (ed.selected === position) {
-          ed.selected = from;
-        }
+        var went = function (p) {
+          return p === from ? position : p === position ? from : p;
+        };
+        ed.selected = went(ed.selected);
+        [ed.placing, ed.picking].forEach(function (at) {
+          if (at && at.page === ed.page) {
+            at.position = went(at.position);
+            at.moved = true;
+          }
+        });
         // The problems of the last save named places; those moved.
         ed.errors = {};
         markLanded(ed.page, position);
@@ -1996,16 +2003,13 @@
         return;
       }
       var gen = ed.gen;
-      var page = b.page;
-      var position = b.position;
+      var at = ed.picking = { page: b.page, position: b.position };
       pickBusy = kind;
       pickError[kind] = "";
       draw();
       function done() {
         pickBusy = "";
-        if (gen === ed.gen) {
-          draw();
-        }
+        draw();
       }
       api.call("__pickPicture").then(function (res) {
         var path = res && typeof res.path === "string" ? res.path : "";
@@ -2020,7 +2024,7 @@
           return;
         }
         var rel = str(res.path);
-        var target = find(ed.draft, page, position);
+        var target = ed.picking === at ? find(ed.draft, at.page, at.position) : null;
         if (!rel || !target) {
           done();
           return;
@@ -2045,6 +2049,12 @@
         pickError[kind] = api.plainError("Could not use this file", err);
         done();
       });
+    }
+
+    function pickedGone(page, position) {
+      if (ed.picking && ed.picking.page === page && ed.picking.position === position) {
+        ed.picking = null;
+      }
     }
 
     // noCrop puts b's own picture back to Fit, centered: the fields left out.
@@ -2073,8 +2083,7 @@
         return;
       }
       var gen = ed.gen;
-      var page = b.page;
-      var position = b.position;
+      var at = ed.picking = { page: b.page, position: b.position };
       pickBusy = "font";
       pickError.font = "";
       draw();
@@ -2087,11 +2096,9 @@
       }).then(function (res) {
         pickBusy = "";
         var rel = res ? str(res.path) : "";
-        var target = rel && gen === ed.gen ? find(ed.draft, page, position) : null;
+        var target = rel && gen === ed.gen && ed.picking === at ? find(ed.draft, at.page, at.position) : null;
         if (!target) {
-          if (gen === ed.gen) {
-            draw();
-          }
+          draw();
           return;
         }
         dropErrors(target, function (e) {
@@ -2102,9 +2109,7 @@
       }, function () {
         pickBusy = "";
         pickError.font = FONT_FAILED;
-        if (gen === ed.gen) {
-          draw();
-        }
+        draw();
       });
     }
 
@@ -2182,6 +2187,7 @@
       ed.draft = ed.draft.filter(function (x) {
         return x !== b;
       });
+      pickedGone(b.page, position);
       delete ed.errors[b.page + ":" + b.position];
       ed.selected = -1;
       changed();
@@ -2545,9 +2551,7 @@
       function done() {
         pickBusy = "";
         stepPick = null;
-        if (gen === ed.gen) {
-          draw();
-        }
+        draw();
       }
       api.call(call).then(function (res) {
         var path = res && typeof res.path === "string" ? res.path : "";
@@ -2822,6 +2826,12 @@
       if (own && mode !== "copy") {
         return Promise.resolve(false);
       }
+      ed.placing = { page: page, position: position };
+      ed.placing.done = askPlace(ed.placing, mode, device, profile, own);
+      return ed.placing.done;
+    }
+
+    function askPlace(at, mode, device, profile, own) {
       var other = own ? null : otherOf(device, profile);
       var target = null;
       if (own) {
@@ -2829,14 +2839,19 @@
       } else if (other) {
         target = { version: other.version, buttons: other.buttons, states: other.states };
       }
-      var gen = ed.gen;
-      ed.placing = true;
+      var sent = copy(ed.draft);
       return api.call("placeButton", {
-        mode: mode, device: dev.id, profile: ed.profile, page: page, position: position,
-        source: copy(ed.draft), to: { device: device, profile: profile }, target: target ? copy(target) : null
+        mode: mode, device: dev.id, profile: ed.profile, page: at.page, position: at.position,
+        source: sent, to: { device: device, profile: profile }, target: target ? copy(target) : null
       }).then(function (res) {
-        ed.placing = false;
-        if (gen !== ed.gen) {
+        if (ed.placing !== at) {
+          return false;
+        }
+        if (!same(ed.draft, sent) && find(ed.draft, at.page, at.position)) {
+          return askPlace(at, mode, device, profile, own);
+        }
+        ed.placing = null;
+        if (!same(ed.draft, sent)) {
           return false;
         }
         res = res && typeof res === "object" ? res : {};
@@ -2857,8 +2872,9 @@
           other.buttons = res.target;
         }
         if (mode === "move") {
-          delete ed.errors[page + ":" + position];
-          if (ed.page === page && ed.selected === position) {
+          pickedGone(at.page, at.position);
+          delete ed.errors[at.page + ":" + at.position];
+          if (ed.page === at.page && ed.selected === at.position) {
             ed.selected = -1;
           }
         }
@@ -2885,8 +2901,8 @@
         }
         return true;
       }, function (err) {
-        ed.placing = false;
-        if (gen === ed.gen) {
+        if (ed.placing === at) {
+          ed.placing = null;
           ed.barError = api.plainError("Could not read this profile", err);
           draw();
         }
@@ -3034,6 +3050,10 @@
       if (ed.others.length > 0 || ed.held) {
         return true;
       }
+      return edited();
+    }
+
+    function edited() {
       return !!ed.saved && !same(ed.draft, ed.saved.buttons);
     }
 
@@ -3047,11 +3067,12 @@
     function load() {
       var gen = ed.gen;
       var profile = ed.profile;
+      var isNewest = reading();
       return api.call("deviceProfile", { device: dev.id, profile: profile }).then(function (res) {
-        if (gen !== ed.gen || !validAnswer(res)) {
+        if (gen !== ed.gen || !isNewest() || !validAnswer(res)) {
           return;
         }
-        var wasDirty = isDirty();
+        var wasDirty = edited();
         var fresh = !ed.saved || ed.saved.version !== res.version;
         ed.loadError = "";
         var held = ed.held;
@@ -3074,8 +3095,9 @@
           ed.draft = copy(res.buttons);
         }
         draw();
+        return true;
       }, function (err) {
-        if (gen !== ed.gen) {
+        if (gen !== ed.gen || !isNewest()) {
           return;
         }
         ed.loadError = api.plainError("Could not read this profile", err);
@@ -3095,7 +3117,7 @@
       var keep = ed.others.filter(function (o) {
         return !(o.device === dev.id && o.profile === ed.profile);
       });
-      if (ed.saved && !same(ed.draft, ed.saved.buttons)) {
+      if (edited()) {
         keep.push({
           device: dev.id, profile: ed.profile, version: ed.saved.version,
           states: ed.saved.states || [], buttons: ed.draft
@@ -3109,6 +3131,8 @@
         }
         return true;
       });
+      dlg.close();
+      ed.placing = null;
       ed.gen += 1;
       ed.profile = profile;
       ed.saved = null;
@@ -3160,8 +3184,8 @@
       var was = ed.saved ? ed.saved.version : "";
       var p = load();
       if (p && p.then) {
-        p.then(function () {
-          if (ed.saved && was && ed.saved.version !== was && isDirty() && !ed.saving) {
+        p.then(function (read) {
+          if (read && ed.saved && was && ed.saved.version !== was && edited() && !ed.saving) {
             ed.changed = true;
             draw();
           }
@@ -3170,10 +3194,12 @@
     }
 
     function discard() {
-      if (!ed.saved) {
-        return;
+      ed.placing = null;
+      if (ed.picking && ed.picking.moved) {
+        ed.picking = null;
       }
-      ed.draft = copy(ed.saved.buttons);
+      ed.held = null;
+      ed.draft = ed.saved ? copy(ed.saved.buttons) : [];
       ed.changed = false;
       ed.errors = {};
       ed.others = [];
@@ -3181,6 +3207,14 @@
         ed.selected = -1;
       }
       changed();
+    }
+
+    function drop(gone) {
+      ed.others = ed.others.filter(function (o) {
+        return o.device === dev.id || o.profile !== gone;
+      });
+      ed.held = null;
+      ed.draft = ed.saved ? copy(ed.saved.buttons) : [];
     }
 
     // showErrors keeps the field errors of a save per button and selects
@@ -3208,7 +3242,12 @@
       if (ed.saving) {
         return ed.saving;
       }
-      if (!ed.saved) {
+      if (ed.placing) {
+        return ed.placing.done.then(function () {
+          return ed.barError ? false : save();
+        });
+      }
+      if (!ed.saved && !isDirty()) {
         return Promise.resolve(false);
       }
       var bad = pageChecks(ed.draft);
@@ -3219,11 +3258,11 @@
       var gen = ed.gen;
       var sent = copy(sorted(ed.draft));
       ed.barError = "";
-      var mine = { device: dev.id, profile: ed.profile, version: ed.saved.version, buttons: sent };
+      var mine = ed.saved && { device: dev.id, profile: ed.profile, version: ed.saved.version, buttons: sent };
       // With other game profiles changed by a move or a copy, every one of
       // them is saved in one call, this one only when it changed too.
-      var others = ed.others.slice();
-      var mineToo = others.length === 0 || !same(ed.draft, ed.saved.buttons);
+      var others = ed.others.concat(ed.held || []);
+      var mineToo = others.length === 0 || edited();
       var sides = (mineToo ? [mine] : []).concat(others.map(function (o) {
         return { device: o.device, profile: o.profile, version: o.version, buttons: copy(sorted(o.buttons)) };
       }));
@@ -3237,15 +3276,14 @@
         if (res.ok) {
           ed.errors = {};
           ed.changed = false;
-          ed.others = ed.others.filter(function (o) {
-            return others.indexOf(o) < 0;
+          ed.others = [];
+          ed.held = null;
+          sides.forEach(function (side, i) {
+            if (ed.saved && side.device === dev.id && side.profile === ed.profile) {
+              ed.saved.version = str(Array.isArray(res.versions) ? res.versions[i] : res.version);
+              ed.saved.buttons = side.buttons;
+            }
           });
-          if (others.length === 0) {
-            ed.saved.version = str(res.version);
-          } else if (mineToo && Array.isArray(res.versions)) {
-            ed.saved.version = str(res.versions[0]);
-          }
-          ed.saved.buttons = sent;
           ed.notes = saveNotes(res, atRest());
           if (dev.notes) {
             ed.savedAs = res;
@@ -3265,7 +3303,7 @@
           // changed there with what the move or copy made of it.
           others.forEach(function (o) {
             api.call("deviceProfile", { device: o.device, profile: o.profile }).then(function (r) {
-              if (gen === ed.gen && validAnswer(r) && ed.others.indexOf(o) >= 0) {
+              if (gen === ed.gen && validAnswer(r)) {
                 o.version = str(r.version);
               }
             }, function () {});
@@ -3307,6 +3345,7 @@
       dirty: isDirty,
       save: save,
       discard: discard,
+      drop: drop,
       changeSelected: changeSelected,
       dropOn: dropOn,
       // stopRecording ends a key recording, for when the tab is left.

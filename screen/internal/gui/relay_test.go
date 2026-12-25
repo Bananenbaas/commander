@@ -168,6 +168,23 @@ func TestThemeOf(t *testing.T) {
 	}
 }
 
+func TestClosingOf(t *testing.T) {
+	for raw, want := range map[string][3]bool{
+		`{"id":1,"call":"__unsaved","args":true}`:  {true, false, true},
+		`{"id":2,"call":"__unsaved","args":false}`: {false, false, true},
+		`{"id":3,"call":"__unsaved"}`:              {false, false, true},
+		`{"id":4,"call":"__close"}`:                {false, true, true},
+		`{"id":5,"call":"__theme","args":"dark"}`:  {},
+		`{"id":6,"call":"state"}`:                  {},
+		`{`:                                        {},
+	} {
+		unsaved, end, ok := closingOf(raw)
+		if got := [3]bool{unsaved, end, ok}; got != want {
+			t.Errorf("closingOf(%s) = %v, want %v", raw, got, want)
+		}
+	}
+}
+
 func TestFromApp(t *testing.T) {
 	for src, want := range map[string]bool{
 		AppOrigin + "/":                      true,

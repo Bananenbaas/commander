@@ -15,6 +15,7 @@
   var plans = window.testPlans;
   var held = [];
   var drafts = {};
+  var lights = {};
   var services = {};
   var shortNames = {};
   var saves = 0;
@@ -262,6 +263,36 @@
     return out;
   }
 
+  function lightOf(a) {
+    lights[a.profile] = lights[a.profile] || file("deviceLight");
+    return lights[a.profile];
+  }
+
+  function saveLight(a) {
+    var light = lightOf(a);
+    var out = saved();
+    if (a.simple !== undefined) {
+      light.simple = copy(a.simple);
+    }
+    if (a.light !== undefined) {
+      light.light = copy(a.light);
+      light.simple = null;
+    }
+    if (a.stored) {
+      light.stored = copy(a.stored);
+    }
+    light.version = out.version;
+    return out;
+  }
+
+  function deleteProfile(a) {
+    var g = find(state.games, "kb7", a.profile);
+    if (!g || g.program) {
+      return filled("save.failed", { error: (g ? g.name : state.desktop.name) + " uses this profile; choose another profile there first." });
+    }
+    return deleteGame(g, a.files);
+  }
+
   function placeButton(a) {
     var same = a.device === a.to.device && a.profile === a.to.profile;
     var target = same ? { version: "", buttons: a.source, states: [] } : a.target || buttonsOf(a.to);
@@ -372,8 +403,8 @@
     checkUpdate: function () { return file("update"); },
     defaults: function () { return file("defaults"); },
     deleteGameProfile: function (a) { return deleteGame(find(state.games, "id", a.id), a.files); },
-    deleteProfile: function (a) { return deleteGame(find(state.games, "kb7", a.profile), a.files); },
-    deviceLight: function () { return file("deviceLight"); },
+    deleteProfile: deleteProfile,
+    deviceLight: lightOf,
     deviceProfile: buttonsOf,
     duplicateProfile: addProfile,
     factoryReset: done,
@@ -420,7 +451,7 @@
     runningPrograms: function () { return file("runningPrograms"); },
     saveBegin: done,
     saveDefaultsAgain: done,
-    saveDeviceLight: function () { return saved(); },
+    saveDeviceLight: saveLight,
     saveDeviceProfile: saveButtons,
     saveDeviceProfiles: function (a) {
       return filled("saveDeviceProfiles", {
@@ -466,12 +497,11 @@
     __pickPicture: function () { return file("path"); },
     __pickProgram: function () { return file("path"); }
   };
-  var UNANSWERED = ["__theme", "__height"];
+  var UNANSWERED = ["__theme", "__height", "__unsaved", "__close"];
 
-  function answer(m, plan) {
+  function answerTo(m, plan) {
     if (plan.error !== undefined) {
-      send({ id: m.id, error: plan.error });
-      return;
+      return { id: m.id, error: plan.error };
     }
     var result;
     try {
@@ -479,8 +509,7 @@
         throw new Error("the stand-in does not know the call " + m.call);
       }
       if (NEEDS_FOLDER.indexOf(m.call) >= 0 && stateNow().loadError) {
-        send({ id: m.id, error: m.call + ": " + stateNow().loadError });
-        return;
+        return { id: m.id, error: m.call + ": " + stateNow().loadError };
       }
       result = plan.file ? file(plan.file) : ANSWERS[m.call](m.args);
       if (plan.change) {
@@ -489,10 +518,9 @@
       }
     } catch (err) {
       console.error(String(err && err.stack || err));
-      send({ id: m.id, error: String(err) });
-      return;
+      return { id: m.id, error: String(err) };
     }
-    send({ id: m.id, result: result });
+    return copy({ id: m.id, result: result });
   }
 
   function onCall(text) {
@@ -505,8 +533,9 @@
       return;
     }
     var plan = (plans[m.call] || []).shift() || {};
+    var early = plan.early ? answerTo(m, plan) : null;
     var go = function () {
-      answer(m, plan);
+      send(early || answerTo(m, plan));
     };
     if (plan.wait) {
       held.push({ call: m.call, go: go });

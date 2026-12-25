@@ -237,7 +237,7 @@
         }
         var kb = keyboard();
         ed.saved = sent;
-        ed.touched = false;
+        ed.touched = ed.draft !== sent;
         ed.wait = sent;
         // A failure the state shows now is that of the connect before the
         // save, which the reload ends.

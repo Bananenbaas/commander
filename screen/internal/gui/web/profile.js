@@ -262,6 +262,7 @@
       deleteNote: "",
       gen: 0 // counts shows, so an overtaken answer is ignored
     };
+    var reading = window.CommanderCommon.newest();
 
     function btn(text, cls, onClick) {
       var b = el("button", cls, text);
@@ -379,15 +380,16 @@
     // load fetches the profile.
     function load() {
       var gen = ed.gen;
+      var isNewest = reading();
       return api.call("profileInfo", { profile: ed.profile }).then(function (res) {
-        if (gen !== ed.gen || !res || typeof res !== "object") {
+        if (gen !== ed.gen || !isNewest() || !res || typeof res !== "object") {
           return;
         }
         ed.loadError = "";
         ed.saved = res;
         draw();
       }, function (err) {
-        if (gen !== ed.gen) {
+        if (gen !== ed.gen || !isNewest()) {
           return;
         }
         ed.loadError = api.plainError("Could not read this profile", err);
@@ -399,6 +401,9 @@
     function show(n) {
       if (n === ed.profile) {
         return;
+      }
+      if (deleteDlg) {
+        deleteDlg.close();
       }
       ed.gen += 1;
       ed.profile = n;
@@ -446,27 +451,24 @@
         draw();
         api.call("duplicateProfile", { profile: ed.profile }).then(function (res) {
           ed.duplicating = false;
-          if (gen !== ed.gen) {
-            return;
-          }
           res = res && typeof res === "object" ? res : {};
           if (res.ok && typeof res.newProfile === "number") {
-            if (api.onDuplicated) {
-              api.onDuplicated(res.newProfile);
+            if (gen !== ed.gen) {
+              draw();
+              return;
             }
-            ed.notes = duplicateNotes(from, res, atRest());
+            var shown = !api.onDuplicated || api.onDuplicated(res.newProfile);
+            ed.notes = duplicateNotes(from, res, atRest()).slice(shown ? 0 : 1);
             draw();
             return;
           }
           ed.dupNote = api.sentences("Could not duplicate", str(res.error) || "Commander did not say why");
           draw();
-          load();
+          refresh();
         }, function (err) {
           ed.duplicating = false;
-          if (gen === ed.gen) {
-            ed.dupNote = api.plainError("Could not duplicate", err);
-            draw();
-          }
+          ed.dupNote = api.plainError("Could not duplicate", err);
+          draw();
         });
       };
       // The copy is made of the file as saved.
@@ -497,17 +499,21 @@
       var gen = ed.gen;
       var n = ed.profile;
       var name = label();
+      var game = (api.state().games || []).filter(function (g) {
+        return g.kb7 === n;
+      })[0];
       ed.deleting = true;
       draw();
       return api.call("deleteProfile", { profile: n, version: str(ed.saved.version), files: !!files }).then(function (res) {
         ed.deleting = false;
         if (gen !== ed.gen) {
+          draw();
           return false;
         }
         res = res && typeof res === "object" ? res : {};
         if (res.ok) {
           if (api.onDeleted) {
-            api.onDeleted(n);
+            api.onDeleted(n, game ? str(game.id) : "");
           }
           ed.notes = deleteNotes(name, res, atRest());
           draw();
@@ -525,8 +531,8 @@
         ed.deleting = false;
         if (gen === ed.gen) {
           ed.deleteNote = api.plainError("Could not delete", err);
-          draw();
         }
+        draw();
         return false;
       });
     }

@@ -100,6 +100,7 @@ var app = {}, others = 1;
 function render() {}
 function stopRecording() {}
 function follow() {}
+function closeWindow() {}
 function changed() {}
 function writing() { return false; }
 function copy(v) { return JSON.parse(JSON.stringify(v)); }
