@@ -110,7 +110,7 @@ func TestStaticLinesFollowARename(t *testing.T) {
 	for name, want := range map[string]string{
 		"screen.js":   `var h = hintText();`,
 		"defaults.js": `setText(resetBtn, resetButton());`,
-		"mouse.js":    `setText(absent, notFound());`,
+		"mouse.js":    `kids.push(api.refusedNotice(DEVICE) || api.awayNotice(DEVICE, FIND_IT));`,
 		"lighting.js": `setText(keepBright.text, "Use the brightness set on " + devNames.inSentence("kb7"));`,
 	} {
 		if !strings.Contains(page(t, name), want) {

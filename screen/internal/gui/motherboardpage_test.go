@@ -81,6 +81,7 @@ function make() {
     tabBar: function () { return el("div"); },
     problemNotice: function () { return el("div", "problem"); },
     refusedNotice: function () { return null; },
+    awayNotice: function () { return el("div", "away"); },
     savedLater: function () { return ""; },
     plainError: function (a, b) { return a + b; },
     onDirtyChange: function () {},

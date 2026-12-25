@@ -82,10 +82,10 @@ func TestDevicePagesShareTheirNotices(t *testing.T) {
 	for _, want := range []string{
 		`return "Saved. " + deviceAtStart(id) + " will get your changes when you connect it.";`,
 		"return deviceName(id) + NOT_CONNECTED;",
-		`return notConnectedText(id) + ".";`,
-		"savedLater: savedLaterText, folderBanner: folderBanner, problemNotice: problemNotice, refusedNotice: refusedNotice,",
-		"names: NAMES, refusedNotice: refusedNotice,",
-		"return problemNotice(id, refusedLines(id));",
+		`return notices.away(id, [notConnectedText(id) + "."].concat(advice || []));`,
+		"savedLater: savedLaterText, folderBanner: folderBanner, problemNotice: notices.problem, refusedNotice: refusedNotice, awayNotice: awayNotice,",
+		"names: NAMES, problemNotice: notices.problem, refusedNotice: refusedNotice, awayNotice: awayNotice,",
+		"return notices.problem(id, refusedLines(id));",
 	} {
 		if n := strings.Count(app, want); n != 1 {
 			t.Errorf("app.js has %s %d times, want 1", want, n)
@@ -93,7 +93,7 @@ func TestDevicePagesShareTheirNotices(t *testing.T) {
 	}
 	for _, name := range []string{"displaypad.js", "motherboard.js"} {
 		js := page(t, name)
-		for _, want := range []string{"api.savedLater(DEVICE)", "api.notConnected(DEVICE)", "api.folderBanner("} {
+		for _, want := range []string{"api.savedLater(DEVICE)", "api.folderBanner("} {
 			if !strings.Contains(js, want) {
 				t.Errorf("%s lacks %s", name, want)
 			}
@@ -105,8 +105,14 @@ func TestDevicePagesShareTheirNotices(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"displaypad.js", "motherboard.js", "mouse.js"} {
-		if !strings.Contains(page(t, name), "api.refusedNotice(DEVICE)") {
-			t.Errorf("%s does not show the shared notice about firmware", name)
+		js := page(t, name)
+		for _, want := range []string{"api.refusedNotice(DEVICE)", "api.awayNotice(DEVICE", "api.problemNotice(DEVICE, "} {
+			if !strings.Contains(js, want) {
+				t.Errorf("%s does not show the shared notice %s", name, want)
+			}
+		}
+		if strings.Contains(js, `"banner"`) {
+			t.Errorf("%s makes a notice of its own form", name)
 		}
 	}
 	for _, name := range textPages {

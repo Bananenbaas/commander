@@ -2395,7 +2395,7 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 
 /* The text's first line is centered on the buttons (30 px high), and the
    buttons stay at the top when the text takes more lines. */
-.mpservice > .pline { flex: 1 1 0; min-width: 0; margin: 0; padding-top: calc((30px - 1lh) / 2); }
+.mpservice > .pline { flex: 1 1 0; min-width: 0; margin: 0; padding-top: calc((30px - 1lh) / 2); color: var(--text); }
 .mpservicesent { display: inline-block; width: max-content; max-width: 100%; }
 /* The "?" and the switch stay together on one line, always beside the text. */
 .mpservice > .row { flex: 0 0 auto; margin: 0; flex-wrap: nowrap; }
@@ -2421,14 +2421,14 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .dpage > .tabpanel > .mpservice { flex: 0 0 auto; margin: 0 0 var(--card-gap); }
 
 /* The notice on a device's page while its row in the sidebar has the
-   warning triangle (app.js, problemNotice): the card above, under the
+   warning triangle or the ring of a device that is not connected
+   (notices.js): the card above, under the
    page's tabs, where the DisplayPad's page has it, or under the heading
    of a page without tabs. The sidebar's triangle
    stands before the text, centered on its first line as the buttons are,
    and every sentence has a line of its own. */
 .main > .mpproblem,
 .mpedit > .mpproblem { margin: var(--card-gap) 0 0; }
-.mpproblem > .pline { color: var(--text); }
 .mpproblem > .nav-mark {
   position: static;
   flex: none;

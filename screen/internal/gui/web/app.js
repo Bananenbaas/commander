@@ -3183,7 +3183,8 @@
   // shown on every tab, or under the heading of a page without tabs. It has
   // the orange edge that the service notice uses when Commander can't use
   // the device. The sidebar's warning triangle
-  // stands before the text, and each sentence is on its own line. It is not
+  // stands before the text, or its ring while the device is not connected,
+  // and each sentence is on its own line. It is not
   // a live region, because the sidebar's status line already announces the
   // state.
 
@@ -3226,33 +3227,18 @@
     return mark.lines;
   }
 
-  // problemNotice is the notice for the device with this id that says
-  // lines, or null when there are none. A line of more than one sentence
-  // is split as the service notice splits its text.
-  function problemNotice(id, lines) {
-    if (!lines.length) {
-      return null;
-    }
-    var box = el("div", "card mpservice mpservicewarn mpproblem");
-    var mark = el("span", "nav-mark alert");
-    mark.setAttribute("aria-hidden", "true");
-    mark.appendChild(triangleMark("problem-" + id));
-    var line = el("p", "pline");
-    lines.forEach(function (text) {
-      text.split(/(?<=\.) /).forEach(function (s) {
-        if (line.firstChild) {
-          line.appendChild(document.createTextNode(" "));
-        }
-        line.appendChild(el("span", "mpservicesent", s));
-      });
-    });
-    box.appendChild(mark);
-    box.appendChild(line);
-    return box;
-  }
+  var notices = window.CommanderNotices.create({ el: el, triangle: triangleMark });
 
   function refusedNotice(id) {
-    return problemNotice(id, refusedLines(id));
+    return notices.problem(id, refusedLines(id));
+  }
+
+  function awayNotice(id, advice) {
+    return notices.away(id, [notConnectedText(id) + "."].concat(advice || []));
+  }
+
+  function stateNotice(id, lines, isAway) {
+    return notices.problem(id, lines) || (isAway ? awayNotice(id) : null);
   }
 
   function folderBanner(error) {
@@ -3432,7 +3418,7 @@
     });
     out.push(bar);
     // What the KB7's row in the sidebar warns about, on top of every tab.
-    var problem = problemNotice("kb7", kb7Problem());
+    var problem = stateNotice("kb7", kb7Problem(), kb.waiting === "keyboard" && !kb.rest);
     if (problem) {
       out.push(problem);
     }
@@ -3652,10 +3638,7 @@
       call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
       tabBar: tabBar, advancedTab: advancedTab, whenSaved: whenSaved, buttons: window.CommanderButtonPage,
       names: NAMES, noAnswer: noAnswerText,
-      notConnected: function (id) {
-        return notConnectedText(id) + ".";
-      },
-      savedLater: savedLaterText, folderBanner: folderBanner, problemNotice: problemNotice, refusedNotice: refusedNotice,
+      savedLater: savedLaterText, folderBanner: folderBanner, problemNotice: notices.problem, refusedNotice: refusedNotice, awayNotice: awayNotice,
       state: function () {
         return app.state;
       },
@@ -5063,7 +5046,7 @@
     mousePg = window.CommanderMouse.create({
       call: call, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
       tabBar: tabBar, advancedTab: advancedTab, setWork: setMouseWork, keys: window.CommanderKeys,
-      names: NAMES, refusedNotice: refusedNotice,
+      names: NAMES, problemNotice: notices.problem, refusedNotice: refusedNotice, awayNotice: awayNotice,
       state: function () {
         return app.state;
       }

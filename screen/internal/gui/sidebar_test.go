@@ -178,7 +178,7 @@ func TestSidebarMarkRule(t *testing.T) {
 	pad := strings.ReplaceAll(page(t, "displaypad.js"), "\r\n", "\n")
 	for _, want := range []string{
 		`return ["Base Camp is controlling " + n.inSentence(DEVICE) + ".", "Close Base Camp to use " + n.inSentence(DEVICE) + " in Commander."];`,
-		`return baseCampLines(names).join(" ");`,
+		`api.problemNotice(DEVICE, baseCampLines(names))`,
 		"window.CommanderHeld[DEVICE] = baseCampLines;",
 	} {
 		if !strings.Contains(pad, want) {

@@ -124,8 +124,9 @@
     return "G HUB is controlling " + the() + ". Close G HUB to use " + the() + " in Commander.";
   }
 
+  var FIND_IT = "Turn it on, or plug in its receiver.";
   function notFound() {
-    return names.bare(DEVICE) + " not connected. Turn it on, or plug in its receiver.";
+    return names.bare(DEVICE) + " not connected. " + FIND_IT;
   }
 
   function unreadable() {
@@ -679,11 +680,7 @@
 
     // The nodes that stay, so what they say is announced once.
     var node = el("div", "mpedit");
-    var banner = el("div", "banner");
-    banner.setAttribute("role", "alert");
-    var bannerText = el("p", "");
-    banner.appendChild(bannerText);
-    var absent = el("p", "pline", "");
+
     var status = el("p", "note");
     status.setAttribute("aria-live", "polite");
 
@@ -1762,17 +1759,9 @@
         kids.push(el("p", "note error", pg.loadError));
       }
       if (pg.info && !found()) {
-        var refusal = api.refusedNotice(DEVICE);
-        if (!refusal) {
-          setText(absent, notFound());
-        }
-        kids.push(refusal || absent);
+        kids.push(api.refusedNotice(DEVICE) || api.awayNotice(DEVICE, FIND_IT));
       } else if (pg.info) {
         var p = profile();
-        if (ghub() || !p) {
-          setText(bannerText, ghub() ? ghubText() : unreadable());
-          kids.push(banner);
-        }
         if (!p) {
           pg.draft = null;
         } else if (!pg.draft) {
@@ -1786,6 +1775,10 @@
           pg.tab = TABS[0].id;
         }
         kids.push(api.tabBar(DEVICE, tabs, pg.tab, selectTab));
+        if (ghub() || !p) {
+          kids.push(api.problemNotice(DEVICE, [ghub() ? ghubText() : unreadable()]));
+          kids[kids.length - 1].setAttribute("role", "alert");
+        }
         var panel = el("div", "tabpanel mppanel");
         panel.id = "tabpanel-" + DEVICE;
         panel.setAttribute("role", "tabpanel");

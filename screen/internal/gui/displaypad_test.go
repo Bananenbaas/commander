@@ -43,7 +43,7 @@ var padNamed = []string{
 // its device, shows it only while Commander or Base Camp has the
 // DisplayPad, says the service has taken the DisplayPad while Base Camp has
 // it, and puts it on top of every tab but Advanced, which has the card. The
-// banner about Base Camp never shows beside a notice or a card that says the
+// notice about Base Camp never shows beside a notice or a card that says the
 // service runs, nor while a switch runs or settles. The page holds no
 // text and no call about the service of its own.
 func TestPadServiceNotice(t *testing.T) {
@@ -55,17 +55,14 @@ func TestPadServiceNotice(t *testing.T) {
 		`return !!pad().baseCamp;`,
 	})
 	inOrder(t, "draw", fnBody(t, js, "displaypad.js", "draw", ""), []string{
-		`var line = bannerLine();`,
-		`if (pad().baseCamp && notice && (notice.running() || notice.busy())) {`,
-		`line = "";`,
 		`kids.push(chips);`,
 		`var tabs = advanced.tabs(TABS);`,
 		`pg.tab = TABS[0].id;`,
 		`kids.push(api.tabBar(DEVICE, tabs, pg.tab, function (id) {`,
 		`var box = notice && pg.tab !== advanced.id ? notice.node() : null;`,
 		`parts.push(box);`,
-		`var refusal = api.refusedNotice(DEVICE);`,
-		`parts.push(refusal);`,
+		`var said = stateNotice();`,
+		`parts.push(said);`,
 		`if (pg.tab === advanced.id) {`,
 		`parts.push(advanced.node());`,
 		`} else if (pg.tab === "screen") {`,
@@ -74,10 +71,7 @@ func TestPadServiceNotice(t *testing.T) {
 		`replaceKeeping(panel, parts);`,
 		`kids.push(panel);`,
 	})
-	// The banner's other uses stay.
-	inOrder(t, "bannerLine", fnBody(t, js, "displaypad.js", "bannerLine", ""), []string{
-		`if (p.baseCamp) {`, `return baseCampLines(names).join(" ");`, `if (api.refusedNotice(DEVICE)) {`, `if (p.picturesFailed) {`, `return picturesFailed();`, `return p.connected ? "" : api.notConnected(DEVICE);`,
-	})
+
 	// The service is read when the page is made and refreshed.
 	if !strings.Contains(js, "    draw();\n    if (notice) {\n      notice.load();\n    }\n") {
 		t.Error("displaypad.js does not read the service when the page is made")

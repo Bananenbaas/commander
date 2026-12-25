@@ -82,14 +82,13 @@ func TestMotherboardPageIsWired(t *testing.T) {
 	})
 	inOrder(t, "parts", fnBody(t, js, "motherboard.js", "parts", ""), []string{
 		"var refusal = held() ? null : api.refusedNotice(DEVICE);",
-		"if (!board().connected && !held() && !refusal) {",
-		"api.notConnected(DEVICE)",
 		"api.folderBanner(board().loadError)",
 		"api.tabBar(DEVICE, TABS, TABS[0].id,",
 		"api.problemNotice(DEVICE, fusionLines(names))",
 		"var box = notice.node();",
 		"panel.appendChild(box);",
-		"panel.appendChild(refusal);",
+		"if (refusal || !board().connected && !held()) {",
+		"panel.appendChild(refusal || api.awayNotice(DEVICE));",
 		"panel.appendChild(dock(zone));",
 		"panel.appendChild(status);",
 	})

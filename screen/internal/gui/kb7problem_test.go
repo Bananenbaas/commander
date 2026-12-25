@@ -29,26 +29,19 @@ func TestKB7ProblemNotice(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	inOrder(t, "kb7Page", sidebarFunc(t, js, "kb7Page"), []string{
 		"out.push(bar);",
-		`var problem = problemNotice("kb7", kb7Problem());`,
+		`var problem = stateNotice("kb7", kb7Problem(), kb.waiting === "keyboard" && !kb.rest);`,
 		"out.push(problem);",
 		"var panel;",
 	})
-	notice := sidebarFunc(t, js, "problemNotice")
-	inOrder(t, "problemNotice", notice, []string{
-		"if (!lines.length) {\n      return null;\n    }",
-		`var box = el("div", "card mpservice mpservicewarn mpproblem");`,
-		`var mark = el("span", "nav-mark alert");`,
-		`mark.setAttribute("aria-hidden", "true");`,
-		`mark.appendChild(triangleMark("problem-" + id));`,
-		`var line = el("p", "pline");`,
-		`text.split(/(?<=\.) /).forEach(function (s) {`,
-		`line.appendChild(el("span", "mpservicesent", s));`,
-		"box.appendChild(mark);",
-		"box.appendChild(line);",
-	})
+	notice := page(t, "notices.js")
 	for _, bad := range []string{"aria-live", "role", "pulse", `el("button"`} {
 		if strings.Contains(notice, bad) {
-			t.Errorf("problemNotice has %s", bad)
+			t.Errorf("notices.js has %s", bad)
+		}
+	}
+	for _, lit := range jsStrings(t, "notices.js", notice) {
+		if isText(lit) && strings.Contains(strings.TrimSpace(lit), ". ") {
+			t.Errorf("notices.js says %q: the sentences are the page's", lit)
 		}
 	}
 	// The sentences are the window's own, from the same facts as the
@@ -68,7 +61,7 @@ func TestKB7ProblemNotice(t *testing.T) {
 			t.Errorf("kb7Problem lacks %s", want)
 		}
 	}
-	for _, lit := range jsStrings(t, "app.js", problem+notice) {
+	for _, lit := range jsStrings(t, "app.js", problem) {
 		// The space between two sentences is no text.
 		if isText(lit) && lit != " " {
 			t.Errorf("the problem notice says %q, which is not a text of the window", lit)

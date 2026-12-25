@@ -37,8 +37,9 @@ func pageSays(t *testing.T, file, setup string, fns []string, asks string) []str
 const refusedAPI = `
 var DEVICE = "x", names = null, refused = false, pg = {}, dev = {};
 var api = {
-  refusedNotice: function () { return refused ? {} : null; },
-  notConnected: function () { return "away"; },
+  refusedNotice: function () { return refused ? "refused" : null; },
+  problemNotice: function (id, lines) { return lines.join(" "); },
+  awayNotice: function () { return "away"; },
   savedLater: function () { return refused ? "Saved." : "Saved. Later."; }
 };
 `
@@ -75,15 +76,17 @@ func TestARefusedDisplayPadHasOneNotice(t *testing.T) {
 function pad() { return dev; }
 function picturesFailed() { return "pictures"; }
 function baseCampLines() { return ["Base", "Camp"]; }
-`, []string{"bannerLine"}, `
-function say() { out.push(bannerLine()); }
+var running = false, notice = { running: function () { return running; }, busy: function () { return false; } };
+`, []string{"stateNotice"}, `
+function say() { out.push(stateNotice()); }
 say();
 dev.picturesFailed = true; say();
 refused = true; say();
 dev.picturesFailed = false; say();
 dev.baseCamp = true; say();
+running = true; say();
 `)
-	if want := []string{"away", "pictures", "", "", "Base Camp"}; !slices.Equal(got, want) {
+	if want := []string{"away", "pictures", "refused", "refused", "Base Camp", "null"}; !slices.Equal(got, want) {
 		t.Errorf("%q, want %q", got, want)
 	}
 }

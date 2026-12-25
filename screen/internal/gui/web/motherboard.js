@@ -274,11 +274,7 @@
     function parts() {
       var kids = [];
       var refusal = held() ? null : api.refusedNotice(DEVICE);
-      if (!board().connected && !held() && !refusal) {
-        var banner = el("div", "banner");
-        banner.appendChild(el("span", "", api.notConnected(DEVICE)));
-        kids.push(banner);
-      }
+
       if (str(board().loadError)) {
         kids.push(api.folderBanner(board().loadError));
       }
@@ -294,8 +290,8 @@
       if (box) {
         panel.appendChild(box);
       }
-      if (refusal) {
-        panel.appendChild(refusal);
+      if (refusal || !board().connected && !held()) {
+        panel.appendChild(refusal || api.awayNotice(DEVICE));
       }
       var zone = selected();
       if (zone) {

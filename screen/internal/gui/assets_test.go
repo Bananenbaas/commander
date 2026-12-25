@@ -146,7 +146,7 @@ var pageFiles = []string{
 	"mouse.js",
 	"motherboard.js",
 	"rename.css",
-	"rename.js", "closing.js",
+	"rename.js", "closing.js", "notices.js",
 	"buttons/page.css",
 	"buttons/popup.css",
 	"buttons/loupe.css",
@@ -191,7 +191,7 @@ var pageFiles = []string{
 }
 
 // textPages are the pages written by hand, checked for their content.
-var textPages = []string{"index.html", "app.css", "dock.css", "rename.css", "app.js", "common.js", "keys.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "duplicate.js", "kept.js", "games.js", "mixer.js", "screen.js", "defaults.js", "mousepic.js", "lightparts.js", "mouse.js", "motherboard.js", "rename.js", "closing.js", "buttons/page.css", "buttons/popup.css", "buttons/loupe.css", "buttons/look.css", "buttons/picture.css", "buttons/does.css", "buttons/menu.css", "buttons/words.js", "buttons/draft.js", "buttons/crop.js", "buttons/work.js", "buttons/saves.js", "buttons/store.js", "buttons/drawn.js", "buttons/signs.js", "buttons/fields.js", "buttons/sizes.js", "buttons/grid.js", "buttons/cards.js", "buttons/offers.js", "buttons/search.js", "buttons/menu.js", "buttons/danger.js", "buttons/value.js", "buttons/shows.js", "buttons/picture.js", "buttons/stage.js", "buttons/icons.js", "buttons/colors.js", "buttons/look.js", "buttons/loupe.js", "buttons/record.js", "buttons/steps.js", "buttons/does.js", "buttons/place.js", "buttons/popupframe.js", "buttons/popupsave.js", "buttons/popup.js", "buttons/page.js", "kb7buttons.js"}
+var textPages = []string{"index.html", "app.css", "dock.css", "rename.css", "app.js", "common.js", "keys.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "duplicate.js", "kept.js", "games.js", "mixer.js", "screen.js", "defaults.js", "mousepic.js", "lightparts.js", "mouse.js", "motherboard.js", "rename.js", "closing.js", "notices.js", "buttons/page.css", "buttons/popup.css", "buttons/loupe.css", "buttons/look.css", "buttons/picture.css", "buttons/does.css", "buttons/menu.css", "buttons/words.js", "buttons/draft.js", "buttons/crop.js", "buttons/work.js", "buttons/saves.js", "buttons/store.js", "buttons/drawn.js", "buttons/signs.js", "buttons/fields.js", "buttons/sizes.js", "buttons/grid.js", "buttons/cards.js", "buttons/offers.js", "buttons/search.js", "buttons/menu.js", "buttons/danger.js", "buttons/value.js", "buttons/shows.js", "buttons/picture.js", "buttons/stage.js", "buttons/icons.js", "buttons/colors.js", "buttons/look.js", "buttons/loupe.js", "buttons/record.js", "buttons/steps.js", "buttons/does.js", "buttons/place.js", "buttons/popupframe.js", "buttons/popupsave.js", "buttons/popup.js", "buttons/page.js", "kb7buttons.js"}
 
 func page(t *testing.T, name string) string {
 	t.Helper()
@@ -1264,7 +1264,7 @@ func TestMousePageTexts(t *testing.T) {
 		`return The() + " can't store this key.";`,
 		`return "Saved to " + the() + ". Your settings work on any PC, even without Commander.";`,
 		`return "G HUB is controlling " + the() + ". Close G HUB to use " + the() + " in Commander.";`,
-		`return names.bare(DEVICE) + " not connected. Turn it on, or plug in its receiver.";`,
+		`return names.bare(DEVICE) + " not connected. " + FIND_IT;`,
 		`return "Default settings: what Restore default settings puts back on " + the() + ".";`,
 	)
 }
@@ -1568,7 +1568,7 @@ func TestMouseServiceNotice(t *testing.T) {
 	}
 	// The page gets the naming functions and the state, for the name the user gave the G703.
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
-	if !strings.Contains(app, "tabBar: tabBar, advancedTab: advancedTab, setWork: setMouseWork, keys: window.CommanderKeys,\n      names: NAMES, refusedNotice: refusedNotice,\n      state: function () {\n        return app.state;\n      }") {
+	if !strings.Contains(app, "tabBar: tabBar, advancedTab: advancedTab, setWork: setMouseWork, keys: window.CommanderKeys,\n      names: NAMES, problemNotice: notices.problem, refusedNotice: refusedNotice, awayNotice: awayNotice,\n      state: function () {\n        return app.state;\n      }") {
 		t.Error("app.js does not hand the G703's page the state")
 	}
 }

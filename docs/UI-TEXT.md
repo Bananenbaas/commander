@@ -471,6 +471,18 @@ small square icon buttons to the right of the text, or one sentence: "The KB7 no
 Other software changed it, or it was reset." with "Restore Commander
 settings" and "Keep it as it is".
 
+What a device's page says about the state of its device has one form on every
+page (2026-12-25, `web/notices.js`): a card under the tabs, or under the heading of
+a page without tabs, with the sidebar's sign before the text and each sentence on a
+line of its own.
+
+- The warning triangle, with an orange edge: something is wrong, or another program
+  controls the device. "G HUB is controlling the G703." / "Close G HUB to use the
+  G703 in Commander."
+- The hollow ring, with a gray edge: the device isn't connected. "KB7 not
+  connected.", and only where users can do more than plug it in: "Turn it on, or plug
+  in its receiver."
+
 A device whose firmware Commander doesn't support (2026-12-24) has these
 sentences on its page, in the sidebar's popover and, for the KB7, in the one
 notification per start of Commander, from `module.RefusalLines`:

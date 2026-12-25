@@ -211,9 +211,7 @@
 
     var node = el("div", "dpage");
     var replaceKeeping = window.CommanderCommon.replaceKeeping;
-    var banner = el("div", "banner");
-    var bannerText = el("span", "");
-    banner.appendChild(bannerText);
+
 
     var chips = el("div", "chips above");
     chips.setAttribute("role", "group");
@@ -671,19 +669,12 @@
       screenLine.hidden = !pg.note;
     }
 
-    // bannerLine is what the top of the page says about the DisplayPad.
-    function bannerLine() {
+    function stateNotice() {
       var p = pad();
       if (p.baseCamp) {
-        return baseCampLines(names).join(" ");
+        return notice && (notice.running() || notice.busy()) ? null : api.problemNotice(DEVICE, baseCampLines(names));
       }
-      if (api.refusedNotice(DEVICE)) {
-        return "";
-      }
-      if (p.picturesFailed) {
-        return picturesFailed();
-      }
-      return p.connected ? "" : api.notConnected(DEVICE);
+      return api.refusedNotice(DEVICE) || (p.picturesFailed ? api.problemNotice(DEVICE, [picturesFailed()]) : p.connected ? null : api.awayNotice(DEVICE));
     }
 
     function renewNote() {
@@ -719,20 +710,7 @@
     function draw() {
       renewNote();
       var kids = [];
-      var line = bannerLine();
-      // While the notice or the card says the service runs, and while a
-      // switch of it runs or settles, the banner about Base Camp does not
-      // show: one message about one thing, not two.
-      if (pad().baseCamp && notice && (notice.running() || notice.busy())) {
-        line = "";
-      }
-      if (line) {
-        if (bannerText.textContent !== line) {
-          bannerText.textContent = line;
-        }
-        banner.classList.toggle("error", line === picturesFailed());
-        kids.push(banner);
-      }
+
       var loadError = str(pad().loadError) || str(state().loadError);
       if (loadError) {
         kids.push(api.folderBanner(loadError));
@@ -761,9 +739,9 @@
       if (box) {
         parts.push(box);
       }
-      var refusal = api.refusedNotice(DEVICE);
-      if (refusal) {
-        parts.push(refusal);
+      var said = stateNotice();
+      if (said) {
+        parts.push(said);
       }
       if (pg.tab === advanced.id) {
         parts.push(advanced.node());

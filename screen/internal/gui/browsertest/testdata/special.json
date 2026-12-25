@@ -29,8 +29,8 @@
   "DisplayPad did not take the pictures": [
     "page: displaypad displaypad:buttons",
     "status: dot ok, Running · Space Trader",
-    "notice: Could not send the pictures to the DisplayPad. The DisplayPad isn't responding.",
     "notice: Mountain's Base Camp service (BaseCampService) is running. / ?",
+    "notice: Could not send the pictures to the DisplayPad. / The DisplayPad isn't responding.",
     "focus: nav:displaypad"
   ],
   "DisplayPad firmware not supported": [
@@ -80,13 +80,13 @@
     "status: dot ok, Running · Space Trader",
     "mark displaypad: alert: Base Camp is controlling the DisplayPad. / Close Base Camp to use the DisplayPad in Commander.",
     "mark motherboard: alert: RGB Fusion is controlling the X570 AORUS MASTER. / Close RGB Fusion to use the X570 AORUS MASTER in Commander.",
-    "notice: Base Camp is controlling the DisplayPad. Close Base Camp to use the DisplayPad in Commander.",
+    "notice: Base Camp is controlling the DisplayPad. / Close Base Camp to use the DisplayPad in Commander.",
     "focus: nav:displaypad"
   ],
   "G703 controlled by G HUB": [
     "page: g703 g703:buttons",
     "status: dot ok, Running · Space Trader",
-    "notice: G HUB is controlling the G703. Close G HUB to use the G703 in Commander.",
+    "notice: G HUB is controlling the G703. / Close G HUB to use the G703 in Commander.",
     "focus: nav:g703"
   ],
   "G703 firmware not supported": [
@@ -106,13 +106,14 @@
     "mark g703: off: G703 not connected",
     "mark kb7: off: KB7 not connected",
     "mark motherboard: off: X570 AORUS MASTER not connected",
+    "notice: G703 not connected. / Turn it on, or plug in its receiver.",
     "focus: nav:g703",
-    "also: G703 not connected. Turn it on, or plug in its receiver."
+    "also: G703 not connected. / Turn it on, or plug in its receiver."
   ],
   "G703 not readable": [
     "page: g703 g703:buttons",
     "status: dot ok, Running · Space Trader",
-    "notice: Could not read the profile stored on the G703. Restore the default settings to use the G703 in Commander.",
+    "notice: Could not read the profile stored on the G703. / Restore the default settings to use the G703 in Commander.",
     "focus: nav:g703"
   ],
   "G703 read fails": [
@@ -177,7 +178,8 @@
   "KB7 not connected": [
     "page: kb7 buttons",
     "status: dot, KB7 not connected",
-    "mark kb7: off: KB7 not connected"
+    "mark kb7: off: KB7 not connected",
+    "notice: KB7 not connected."
   ],
   "KB7 not in use": [
     "page: kb7 advanced",
@@ -599,6 +601,7 @@
     "status: dot, KB7 not connected",
     "mark kb7: off: KB7 not connected",
     "notice: The KB7 doesn't have your changes yet. It will get them when it responds again. / Try again",
+    "notice: KB7 not connected.",
     "dialog: Could not save to the KB7. The KB7 is not connected. Your changes are saved in Commander. The KB7 will get them when it responds again. / Try again / Close",
     "focus: button Try again"
   ],
@@ -725,6 +728,7 @@
   "work dialog, reloading": [
     "page: kb7 buttons",
     "status: dot, Working on the KB7",
+    "notice: KB7 not connected.",
     "dialog: Working on the KB7 / One moment / Keep the keyboard plugged in. This closes when it's done.",
     "focus: work"
   ]

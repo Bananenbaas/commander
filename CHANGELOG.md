@@ -91,6 +91,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   "Commander closed" instead of "In use" and "When Commander is not running".
 - DisplayPad: the game profiles are now above the tabs and stay there on every
   tab, with a dot on the active one, as on the KB7's page.
+- Every device's page now says in the same way that the device isn't connected or
+  that another program controls it: in a card under the tabs, with the sign that the
+  sidebar shows. The KB7's page didn't say before that the KB7 isn't connected.
 - KB7 and DisplayPad: the Mixer tab, the screen timeout, and the lock screen
   picture now say that they apply to all game profiles.
 - When you delete a game profile with "Also delete its files" selected, all
