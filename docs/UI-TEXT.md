@@ -636,7 +636,9 @@ added later:
   and the count of its places. The G703 and the motherboard have no settings per
   game profile, so they have no row.
 - The heading, the line under it, Rename, the row and the tabs stand in the same
-  place and look the same on every tab of a device, in a window of any width.
+  place and look the same on every tab of a device, in a window of any width. They
+  look the same on every device, and stop at 1100 px in a wide window, as the
+  Buttons page does.
 - On a page with that row, a setting that is the same in every game profile says
   so at the end of its explanation: "This applies to all game profiles." The
   Advanced tab doesn't say it: its cards are about the whole device or a Windows
