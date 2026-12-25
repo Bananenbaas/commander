@@ -252,6 +252,26 @@ func TestSaveMotherboardWhileRGBFusionRuns(t *testing.T) {
 	}
 }
 
+func TestTheStateSaysWhyASaveOfTheMotherboardWasRefused(t *testing.T) {
+	r := &boardRig{}
+	s, _ := boardService(t, r)
+	waitBoard(t, s, connected)
+	r.set(func() { r.fusion = true })
+	if res := call(t, s, "saveMotherboard", savePCIe); res["ok"] != false || res["refused"] != "held" {
+		t.Fatalf("answer %v", res)
+	}
+	if e, p := boardOf(call(t, s, "state", "")); !held(e) || p["held"] != true {
+		t.Errorf("the state right after the refusal: %v, held %v", e, p["held"])
+	}
+	r.set(func() { r.fusion = false })
+	if e, p := waitBoard(t, s, connected); held(e) || p["held"] == true {
+		t.Errorf("after RGB Fusion closed: %v, held %v", e, p["held"])
+	}
+	if boardFile(t, s) != "" {
+		t.Error("the refused save wrote the file")
+	}
+}
+
 func TestSaveMotherboardWhileRGBFusionHasNoWindow(t *testing.T) {
 	r := &boardRig{hidden: true}
 	s, _ := boardService(t, r)

@@ -123,6 +123,9 @@ func (s *Service) saveMotherboard(ctx context.Context, args json.RawMessage) (an
 	}
 	if err := owner.Free(); errors.Is(err, gigabyte.ErrHeld) {
 		s.logf("saveMotherboard refused: RGB Fusion is running")
+		if _, err := owner.Look(ctx); err != nil {
+			s.logf("control: saveMotherboard: the state doesn't show RGB Fusion yet: %v", err)
+		}
 		return map[string]any{"ok": false, "refused": "held"}, nil
 	} else if err != nil {
 		s.logf("control: saveMotherboard: %v", err)

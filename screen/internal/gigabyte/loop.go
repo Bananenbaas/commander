@@ -60,6 +60,7 @@ type events struct {
 	resumed bool
 	reload  bool
 	saves   []chan Outcome
+	looks   []chan Outcome
 }
 
 type Owner struct {
@@ -152,8 +153,16 @@ func (o *Owner) Free() error {
 }
 
 func (o *Owner) Send(ctx context.Context) (Outcome, error) {
+	return o.ask(ctx, func(e *events, reply chan Outcome) { e.saves = append(e.saves, reply) })
+}
+
+func (o *Owner) Look(ctx context.Context) (Outcome, error) {
+	return o.ask(ctx, func(e *events, reply chan Outcome) { e.looks = append(e.looks, reply) })
+}
+
+func (o *Owner) ask(ctx context.Context, what func(*events, chan Outcome)) (Outcome, error) {
 	reply := make(chan Outcome, 1)
-	o.signal(func(e *events) { e.saves = append(e.saves, reply) })
+	o.signal(func(e *events) { what(e, reply) })
 	t := time.NewTimer(o.wait)
 	defer t.Stop()
 	select {
@@ -206,6 +215,9 @@ func (o *Owner) step(now time.Time, ev events) time.Time {
 	if ev.reload && o.differs() {
 		o.owe(now)
 	}
+	if len(ev.looks) > 0 {
+		o.pollAt = now
+	}
 	o.watch(now, saving)
 	if o.held {
 		o.refusal = o.judge.See(nil)
@@ -215,7 +227,7 @@ func (o *Owner) step(now time.Time, ev events) time.Time {
 		o.try(now)
 	}
 	o.report()
-	for _, reply := range ev.saves {
+	for _, reply := range append(ev.saves, ev.looks...) {
 		reply <- Outcome{Sent: !o.owed, Status: o.status()}
 	}
 	return o.next()

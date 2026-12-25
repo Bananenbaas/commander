@@ -548,6 +548,34 @@ func TestFree(t *testing.T) {
 	}
 }
 
+func TestALookBeforeTheNextOne(t *testing.T) {
+	b := newBench(t, one(t, "pcie", red))
+	b.start()
+	b.want(1, inUse)
+	look := func() Outcome {
+		reply := make(chan Outcome, 1)
+		b.event(events{looks: []chan Outcome{reply}})
+		return <-reply
+	}
+	b.now = b.now.Add(time.Second)
+	b.fusion = true
+	if out := look(); out.Status != left {
+		t.Errorf("RGB Fusion runs: %+v", out)
+	}
+	b.want(1, left)
+	b.now = b.now.Add(time.Second)
+	b.fusion = false
+	if out := look(); out.Status != left {
+		t.Errorf("RGB Fusion has just closed: %+v", out)
+	}
+	b.run(2 * time.Second)
+	b.want(2, inUse)
+	if out := look(); !out.Sent || out.Status != inUse {
+		t.Errorf("RGB Fusion is gone: %+v", out)
+	}
+	b.want(2, inUse)
+}
+
 func TestSendsNeverOverlap(t *testing.T) {
 	var open, most, sends atomic.Int32
 	looks := []ZoneLook{one(t, "pcie", red)}
