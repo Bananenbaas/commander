@@ -335,13 +335,10 @@ func (s *Service) saveDeviceProfiles(args json.RawMessage) (any, error) {
 			}
 			side := store.Side{Pad: file, Base: sd.Version, PadButtons: []layout.PadButton{}}
 			for _, b := range sd.Buttons {
-				fb, err := toFile(b)
+				pb, err := s.toPad(b)
 				if err == nil {
-					pb := layout.PadButtonOf(fb)
-					if err = layout.CheckPadButton(s.d.Dir, pb); err == nil {
-						side.PadButtons = append(side.PadButtons, pb)
-						continue
-					}
+					side.PadButtons = append(side.PadButtons, pb)
+					continue
 				}
 				if err := refuse(b, err); err != nil {
 					return nil, err
@@ -357,6 +354,14 @@ func (s *Service) saveDeviceProfiles(args json.RawMessage) (any, error) {
 	}
 
 	res, err := saveSides(s.d.Dir, sides)
+	if err != nil && res.Written {
+		if kb7 {
+			s.changed(store.Reload)
+		}
+		if res.Pad && s.padOn() {
+			s.d.PadReload()
+		}
+	}
 	if errors.Is(err, store.ErrChanged) {
 		return map[string]any{"ok": false, "changed": true, "error": padChangedText}, nil
 	}
@@ -367,14 +372,6 @@ func (s *Service) saveDeviceProfiles(args json.RawMessage) (any, error) {
 			return map[string]any{"ok": false, "side": se.Side, "errors": []buttonErrorOut{errorAt(be.Page, be.Position, be.Err)}}, nil
 		}
 		s.logf("control: saveDeviceProfiles: %v", err)
-		if res.Written {
-			if kb7 {
-				s.changed(store.Reload)
-			}
-			if res.Pad && s.padOn() {
-				s.d.PadReload()
-			}
-		}
 		return map[string]any{"ok": false, "error": s.storeErrorText(err)}, nil
 	}
 	if kb7 {

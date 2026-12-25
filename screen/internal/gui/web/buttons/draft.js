@@ -94,7 +94,7 @@
   }
 
   function sameButton(a, b) {
-    var anywhere = { page: 0, position: 0 };
+    var anywhere = { page: 0, position: 0, confirmOff: null };
     return alike(Object.assign({}, a, anywhere), Object.assign({}, b, anywhere));
   }
 
@@ -125,9 +125,11 @@
       if (other) {
         other.page = from.page;
         other.position = from.position;
+        delete other.confirmOff;
       }
       button.page = to.page;
       button.position = to.position;
+      delete button.confirmOff;
     }
     return out;
   }

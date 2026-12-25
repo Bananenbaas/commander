@@ -198,6 +198,7 @@
       if (on.picking) {
         return;
       }
+      var before = step[o.field];
       on.picking = { step: step, call: o.call };
       change(ctx, step, function () {});
       ctx.wait("action", ctx.api.call(o.call).then(function (res) {
@@ -207,7 +208,7 @@
       }).then(function (got) {
         on.picking = null;
         change(ctx, step, function () {
-          if (got.path) {
+          if (got.path && step[o.field] === before) {
             step[o.field] = got.path;
           }
         });

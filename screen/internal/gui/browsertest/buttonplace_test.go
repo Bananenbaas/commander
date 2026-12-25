@@ -14,7 +14,7 @@ func init() {
 		TestPlacesToChooseFrom, TestPlacesOnAnotherPage, TestMoveToAChosenPlace, TestCopyToAChosenPlace, TestSwapWithATakenPlace, TestCopyToAnotherProfile, TestMoveToTheDisplayPad, TestPlaceInTheDisplayPadsOwnProfile,
 		TestFullGameProfile, TestPageWithRoom, TestOlderTargetInTheDialog, TestTargetThatDoesNotLoad, TestTargetWithWaitingChanges, TestPicturesOfTheTarget,
 		TestPlacesByKeyboard, TestDialogOfPlacesCloses, TestStateInTheDialogOfPlaces, TestChangesWhileAButtonIsSent, TestPlaceDuringASave, TestCtrlSInTheDialogOfPlaces, TestWorkOverTheDialogOfPlaces, TestPlacementThatFails,
-		TestLabelLeftBehind, TestValueOnTheWayToTheKB7, TestValueWithoutAStepOnTheWayToTheKB7, TestDialogOfPlacesOfAPageThatGoes, TestClosingTheWindowWithTheDialogOfPlaces, TestDoubleClicksAndTheDialogOfPlaces, TestDialogOfPlacesInEveryRoom, TestLayoutOfTheDialogOfPlaces,
+		TestLabelLeftBehind, TestTextShortenedOnTheWayToTheDisplayPad, TestValueOnTheWayToTheKB7, TestValueWithoutAStepOnTheWayToTheKB7, TestDialogOfPlacesOfAPageThatGoes, TestClosingTheWindowWithTheDialogOfPlaces, TestDoubleClicksAndTheDialogOfPlaces, TestDialogOfPlacesInEveryRoom, TestLayoutOfTheDialogOfPlaces,
 	)
 }
 
@@ -589,6 +589,15 @@ func TestLabelLeftBehind(t *testing.T) {
 	p.pick(targetDevice, 1)
 	clicking(goal(7))(p)
 	same(t, "the lines after the next copy", p.say(".bnote"), dragHint)
+}
+
+func TestTextShortenedOnTheWayToTheDisplayPad(t *testing.T) {
+	long := aProfile("b1", aButton(0, "Distance left to destination", nil))
+	each(t, map[string]string{"copy": copyButton, "move": moveButton}, func(t *testing.T, how string) {
+		p := open(t, screen{plans: map[string]object{"deviceProfile": long}})
+		p.sendsToThePad(how, 5, nil)
+		same(t, "the lines", p.say(".bnote"), shortenedTo("Distance left to")+" / "+dragHint)
+	})
 }
 
 const (

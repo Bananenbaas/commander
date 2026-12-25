@@ -3,6 +3,7 @@
 package store
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -25,6 +26,33 @@ func Version(data []byte) string {
 type Write struct {
 	Rel  string
 	Data []byte
+	had  *content
+}
+
+type content struct {
+	data  []byte
+	there bool
+}
+
+func had(data []byte) *content { return &content{data, data != nil} }
+
+func (w *writer) read(rel string) (content, error) {
+	data, err := os.ReadFile(w.abs(rel))
+	if errors.Is(err, os.ErrNotExist) {
+		return content{}, nil
+	}
+	return content{data, true}, err
+}
+
+func (w *writer) unchanged(rel string, had *content) error {
+	if had == nil {
+		return nil
+	}
+	now, err := w.read(rel)
+	if err == nil && (now.there != had.there || !bytes.Equal(now.data, had.data)) {
+		err = ErrChanged
+	}
+	return err
 }
 
 type writer struct {
@@ -105,6 +133,10 @@ func (w *writer) backup(rel string, lossless func([]byte) bool) (string, error) 
 func (w *writer) put(rel string, data []byte) error { return w.putAt(rel, data, time.Time{}) }
 
 func (w *writer) putAt(rel string, data []byte, at time.Time) error {
+	return w.replace(rel, data, at, nil)
+}
+
+func (w *writer) replace(rel string, data []byte, at time.Time, had *content) error {
 	target := w.abs(rel)
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return err
@@ -131,6 +163,10 @@ func (w *writer) putAt(rel string, data []byte, at time.Time) error {
 		if err := os.Chtimes(name, at, at); err != nil {
 			appdata.Detailf("configuration folder: the time of %s was not kept: %v", rel, err)
 		}
+	}
+	if err := w.unchanged(rel, had); err != nil {
+		os.Remove(name)
+		return err
 	}
 	if err := w.rename(name, target); err != nil {
 		os.Remove(name)

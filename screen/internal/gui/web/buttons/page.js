@@ -149,11 +149,11 @@
     function change(step, back) {
       whenPlaced(function () {
         open(step, back);
-      });
+      }, { page: grid.page(), position: grid.position() });
     }
 
-    function whenPlaced(then) {
-      var placed = store.placed();
+    function whenPlaced(then, at) {
+      var placed = store.placed(at);
       var button = chosen();
       var profile = store.profile();
       asked += 1;
@@ -164,7 +164,7 @@
       }
       placed.then(function (went) {
         if (mine === asked && node.getClientRects().length && (went || store.profile() === profile) && D.sameButton(button, chosen())) {
-          then();
+          whenPlaced(then, at);
         }
       });
     }
@@ -228,7 +228,7 @@
 
     function drawNotes(saved) {
       var shown = !set.hidden;
-      say(lines.outside, store.outside() ? words.changedOutside + " " + words.saveOrDiscard : "");
+      say(lines.outside, store.outside() ? store.outside() + " " + words.saveOrDiscard : "");
       say(lines.error, store.error());
       say(lines.saved, shown ? store.notes().join("\n") : "");
       say(lines.device, shown && device.line ? device.line(saved, store.profile()) : "");

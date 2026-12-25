@@ -9,9 +9,46 @@
     return res && typeof res === "object" ? res : {};
   }
 
-  function sender(api, device, s) {
+  function sender(api, device, s, load) {
     function sideOf(side) {
       return { device: side.device, profile: side.profile, version: side.version, buttons: D.copy(D.sorted(side.buttons)) };
+    }
+
+    function took(sides, res) {
+      sides.forEach(function (side, i) {
+        if (s.saved && s.isShown(side)) {
+          s.follow(s.saved.buttons, side.buttons);
+          s.saved.version = versionOf(res, i);
+          s.saved.buttons = side.buttons;
+        }
+      });
+    }
+
+    function readOther(side) {
+      return api.call("deviceProfile", { device: side.device, profile: side.profile }).then(function (res) {
+        res = answered(res);
+        if (!Array.isArray(res.buttons)) {
+          return { problem: api.plainError(words.notRead, words.noReason) };
+        }
+        var clash = D.clash(side.base, side.buttons, res.buttons);
+        Object.assign(side, {
+          version: res.version, states: res.states || [], buttons: D.rebase(side.base, side.buttons, res.buttons), base: res.buttons, clashed: side.clashed || clash
+        });
+        return { clash: clash };
+      }, function (err) {
+        return { problem: api.plainError(words.notRead, err) };
+      });
+    }
+
+    function shownAgain(sides, res) {
+      took(sides, res);
+      s.outside = false;
+      sides.forEach(function (side, i) {
+        if (s.held && s.isShown(side)) {
+          Object.assign(s.held, { version: versionOf(res, i), base: side.buttons, clashed: false });
+        }
+      });
+      load();
     }
 
     return {
@@ -24,12 +61,34 @@
       send: function (sides, several) {
         return several ? api.call("saveDeviceProfiles", { sides: sides }) : api.call("saveDeviceProfile", sides[0]);
       },
-      readVersions: function (waiting) {
-        waiting.forEach(function (side) {
-          api.call("deviceProfile", { device: side.device, profile: side.profile }).then(function (res) {
-            side.version = answered(res).version || side.version;
-          }, function () {});
+      hold: function (going, one) {
+        s.savingOne = one;
+        s.saving = going.finally(function () {
+          s.saving = null;
+          s.savingOne = false;
         });
+        return s.saving;
+      },
+      readOthers: function () {
+        return Promise.all(s.others.map(readOther)).then(function (all) {
+          return { problem: all.map(function (one) { return one.problem; }).filter(Boolean)[0] || "", clash: all.some(function (one) { return one.clash; }) };
+        });
+      },
+      took: took,
+      savedElsewhere: function (sides, res) {
+        s.others = s.others.filter(function (other) {
+          return !sides.some(function (side, i) {
+            var is = side.device === other.device && side.profile === other.profile;
+            if (is) {
+              Object.assign(other, { version: versionOf(res, i), base: side.buttons, clashed: false });
+            }
+            return is && D.same(side.buttons, other.buttons);
+          });
+        });
+        if (sides.some(s.isShown)) {
+          shownAgain(sides, res);
+        }
+        s.changed();
       },
       refused: function (res) {
         var list = errorsIn(res);
@@ -67,7 +126,7 @@
           return s.error ? false : save();
         });
       }
-      return s.waits() ? send(false) : Promise.resolve(true);
+      return s.waits() ? sending.hold(send(false), false) : Promise.resolve(true);
     }
 
     function send(again) {
@@ -81,38 +140,31 @@
       var sides = sending.sides(own ? s.draft : null, waiting);
       s.error = "";
       s.faults = [];
-      s.saving = sending.send(sides, waiting.length > 0).then(function (res) {
-        s.saving = null;
-        if (mine !== s.shows) {
-          return false;
-        }
+      var sent = sending.send(sides, waiting.length > 0).then(function (res) {
         res = answered(res);
+        if (res.ok && mine !== s.shows) {
+          sending.savedElsewhere(sides, res);
+          return true;
+        }
         if (res.ok) {
           return done(res, sides);
         }
         if (res.changed) {
-          return readAgain(waiting, again);
+          return readAgain(again);
         }
-        if (errorsIn(res).length && own && (!waiting.length || res.side === 0)) {
+        if (mine === s.shows && errorsIn(res).length && own && (!waiting.length || res.side === 0)) {
           return refuse(errorsIn(res));
         }
         return s.fail(sending.refused(res));
       }, function (err) {
-        s.saving = null;
-        return mine === s.shows && s.fail(sending.failed(err));
+        return s.fail(sending.failed(err));
       });
       s.changed();
-      return s.saving;
+      return sent;
     }
 
     function done(res, sides) {
-      sides.forEach(function (side, i) {
-        if (s.saved && s.isShown(side)) {
-          s.follow(s.saved.buttons, side.buttons);
-          s.saved.version = versionOf(res, i);
-          s.saved.buttons = side.buttons;
-        }
-      });
+      sending.took(sides, res);
       s.others = [];
       s.held = null;
       s.outside = false;
@@ -124,17 +176,16 @@
       return true;
     }
 
-    function readAgain(waiting, again) {
-      var mine = s.shows;
-      sending.readVersions(waiting);
-      return load().then(function (read) {
-        if (mine !== s.shows) {
-          return false;
+    function readAgain(again) {
+      return Promise.all([load(true), sending.readOthers()]).then(function (got) {
+        var others = got[1];
+        if (others.problem) {
+          return s.fail(others.problem);
         }
-        if (read && !s.outside && !waiting.length && !again) {
+        if (got[0] && !s.outside && !others.clash && !again) {
           return s.waits() ? send(true) : true;
         }
-        s.outside = true;
+        s.outside = s.outside || !others.clash;
         s.changed();
         return false;
       });
@@ -152,9 +203,11 @@
       return s.saved ? D.find(s.saved.buttons, at.page, at.position) : null;
     }
 
-    function whenFree() {
+    function whenFree(then) {
       var runs = s.saving || s.placing && s.placing.done;
-      return runs ? runs.then(whenFree) : Promise.resolve();
+      return runs ? runs.then(function () {
+        return whenFree(then);
+      }) : then();
     }
 
     function saveButton(page, position, button, opened, begins) {
@@ -165,9 +218,9 @@
       if (bad.length) {
         return Promise.resolve(answer("fields", "", bad));
       }
-      return whenFree().then(function () {
-        return !begins || begins() ? send(at, mine, from, false) : answer("gone");
-      });
+      return Promise.resolve(whenFree(function () {
+        return !begins || begins() ? sending.hold(Promise.resolve(send(at, mine, from, false)), true) : answer("gone");
+      }));
     }
 
     function keep(from, button) {
@@ -176,17 +229,6 @@
         s.draft = D.without(s.draft, from).concat(D.copy(button));
         s.edit();
       }
-    }
-
-    function savedElsewhere(sides, res) {
-      s.others = s.others.filter(function (other) {
-        return !sides.some(function (side, i) {
-          var is = side.device === other.device && side.profile === other.profile;
-          other.version = is ? versionOf(res, i) : other.version;
-          return is && D.same(side.buttons, other.buttons);
-        });
-      });
-      s.changed();
     }
 
     function open(page, position) {
@@ -207,7 +249,7 @@
       }
       var now = stored(at);
       var alone = D.alike(now, D.find(s.draft, at.page, at.position));
-      if (!D.alike(now, from.was) && !D.alike(now, button) || !alone && s.outside && s.clashes !== from.clashes) {
+      if (isChanged(at, button, from) || !alone && s.outside && s.clashes !== from.clashes) {
         return clashed(at, from);
       }
       var waiting = alone ? [] : s.others.concat(s.held || []);
@@ -217,14 +259,11 @@
         return refuse(at, bad);
       }
       var sides = sending.sides(list, waiting);
-      s.savingOne = true;
-      s.saving = sending.send(sides, waiting.length > 0).then(function (res) {
-        s.saving = null;
-        s.savingOne = false;
+      return sending.send(sides, waiting.length > 0).then(function (res) {
         res = answered(res);
         if (from.shows !== s.shows) {
           if (res.ok) {
-            savedElsewhere(sides, res);
+            sending.savedElsewhere(sides, res);
           }
           return answer("gone");
         }
@@ -232,21 +271,22 @@
           return done(res, at, button, list, alone);
         }
         if (res.changed) {
-          return readAgain(at, button, from, waiting, again, !alone);
+          return readAgain(at, button, from, again, !alone);
         }
         return errorsIn(res).length && (!waiting.length || res.side === 0) ? refuse(at, errorsIn(res)) : answer("error", sending.refused(res));
       }, function (err) {
-        s.saving = null;
-        s.savingOne = false;
         return from.shows === s.shows ? answer("error", sending.failed(err)) : answer("gone");
       });
-      return s.saving;
     }
 
-    function clashed(at, from) {
+    function clashed(at, from, text) {
       from.was = D.copy(stored(at));
       from.clashes = s.clashes;
-      return answer("changed", words.changedOutside);
+      return answer("changed", text || words.changedOutside);
+    }
+
+    function isChanged(at, button, from) {
+      return !D.alike(stored(at), from.was) && !D.alike(stored(at), button);
     }
 
     function refuse(at, list) {
@@ -294,16 +334,20 @@
       });
     }
 
-    function readAgain(at, button, from, waiting, again, all) {
-      sending.readVersions(waiting);
-      return load().then(function (read) {
+    function readAgain(at, button, from, again, all) {
+      return Promise.all([load(true), all ? sending.readOthers() : {}]).then(function (got) {
+        var problem = !got[0] && s.problem || got[1].problem;
         if (from.shows !== s.shows) {
           return answer("gone");
         }
-        if (!read && s.problem) {
-          return answer("error", s.problem);
+        if (got[1].clash) {
+          s.outside = s.outside || isChanged(at, button, from);
+          return clashed(at, from, [problem].concat(s.changedOutside()).filter(Boolean).join(" "));
         }
-        return !read || again || waiting.length || all && s.outside ? clashed(at, from) : send(at, button, from, true);
+        if (problem) {
+          return answer("error", problem);
+        }
+        return !got[0] || again || all && s.outside ? clashed(at, from) : send(at, button, from, true);
       });
     }
 
@@ -311,7 +355,7 @@
   }
 
   function create(api, device, s, load) {
-    var sending = sender(api, device, s);
+    var sending = sender(api, device, s, load);
     var one = buttonSaver(sending, s, load);
     return { save: saver(sending, s, load), open: one.open, isStill: one.isStill, saveButton: one.saveButton, keep: one.keep };
   }

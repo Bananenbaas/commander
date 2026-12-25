@@ -10,7 +10,7 @@
     return profile !== -1 && profile !== null && profile !== undefined && profile !== "";
   }
 
-  function makeState(device) {
+  function makeState(api, device) {
     var told = [];
     var landing = [];
     var s = {
@@ -46,11 +46,26 @@
         fn({ page: at.page, position: at.position }, turn);
       });
     };
+    s.sending = function () {
+      return s.queued.concat(s.placing || []);
+    };
     s.follow = function (before, after) {
       var o = s.opened;
       if (o && D.alike(D.find(before, o.page, o.position), o.was)) {
         o.was = D.copy(D.find(after, o.page, o.position));
       }
+      s.sending().forEach(function (one) {
+        if (D.sameButton(D.find(before, one.page, one.position), one.was)) {
+          one.was = D.copy(D.find(after, one.page, one.position));
+        }
+      });
+    };
+    s.changedOutside = function () {
+      return (s.outside && s.waits() ? [words.changedOutside] : []).concat(s.others.filter(function (side) {
+        return side.clashed;
+      }).map(function (side) {
+        return words.changedElsewhere(nameOf(side), api.names.inSentence(side.device));
+      })).join(" ");
     };
     s.edit = function () {
       s.savedAs = null;
@@ -70,6 +85,18 @@
         s.changed();
       }
     };
+
+    function nameOf(side) {
+      var profiles = api.targets().filter(function (d) {
+        return d.id === side.device;
+      }).map(function (d) {
+        return d.profiles;
+      })[0] || [];
+      return (profiles.filter(function (p) {
+        return p.id === side.profile;
+      })[0] || { name: words.anotherProfile }).name;
+    }
+
     return s;
   }
 
@@ -80,8 +107,8 @@
     function take(res) {
       var fresh = !s.saved || s.saved.version !== res.version;
       if (!s.saved) {
-        s.outside = !!s.held && !!s.held.version && s.held.version !== res.version;
-        s.draft = D.copy(s.held ? s.held.buttons : res.buttons);
+        s.outside = !!s.held && (!!s.held.clashed || D.clash(s.held.base, s.held.buttons, res.buttons));
+        s.draft = s.held ? D.rebase(s.held.base, s.held.buttons, res.buttons) : D.copy(res.buttons);
       } else {
         if (!fresh) {
           s.follow(s.saved.buttons, res.buttons);
@@ -97,7 +124,7 @@
       s.changed(fresh);
     }
 
-    function load() {
+    function load(isOfTheSave) {
       var isNewest = reading();
       function failed(err) {
         if (!isNewest()) {
@@ -111,7 +138,7 @@
         if (!isNewest()) {
           return latest;
         }
-        if (s.saving && s.saved) {
+        if (s.saving && s.saved && !isOfTheSave) {
           return false;
         }
         if (!res || !Array.isArray(res.buttons)) {
@@ -128,8 +155,12 @@
         return false;
       }
       var keep = s.others.concat(s.held || []);
+      var gone = s.sending()[0];
       if (s.edited()) {
-        keep.push({ device: device.id, profile: s.profile, version: s.saved.version, states: s.saved.states || [], buttons: s.draft });
+        keep.push({
+          device: device.id, profile: s.profile, version: s.saved.version, states: s.saved.states || [],
+          buttons: s.draft, base: s.saved.buttons, clashed: s.outside
+        });
       }
       reading();
       latest = Promise.resolve(false);
@@ -144,7 +175,8 @@
       s.faults = [];
       s.queued = [];
       s.outside = false;
-      s.problem = s.error = s.left = "";
+      s.problem = s.left = "";
+      s.error = gone ? lost[gone.mode] : "";
       s.changed();
       if (known(next)) {
         load();
@@ -167,7 +199,7 @@
       }
       var before = s.draft;
       s.draft = D.swap(s.draft, from, to);
-      s.faults.concat(s.placing || [], s.queued).forEach(function (one) {
+      s.faults.concat(s.sending()).forEach(function (one) {
         var went = D.samePlace(one, from) ? to : D.samePlace(one, to) ? from : one;
         Object.assign(one, { page: went.page, position: went.position });
       });
@@ -177,8 +209,10 @@
     }
 
     function holdsAgain(before, from, to) {
-      var was = D.find(before, from.page, from.position);
-      return !!was && D.holdingOff(was).length > 0 && !D.holdingOff(D.find(s.draft, to.page, to.position)).length;
+      var now = D.find(s.draft, to.page, to.position);
+      return !!now && [D.find(before, from.page, from.position), D.find(s.saved.buttons, to.page, to.position)].some(function (was) {
+        return !!was && D.holdingOff(was).length > 0 && D.sameButton(was, now);
+      });
     }
 
     function copy(from, to) {
@@ -197,7 +231,11 @@
     function remove(at) {
       s.draft = D.without(s.draft, at);
       s.faults = D.without(s.faults, at);
-      s.queued = s.queued.filter(isNotAMoveOf(at));
+      s.sending().forEach(function (one) {
+        if (D.samePlace(one, at)) {
+          one.page = one.position = -1;
+        }
+      });
       s.edit();
     }
 
@@ -213,32 +251,57 @@
       if (!s.saved || !button || own && mode !== "copy") {
         return Promise.resolve(false);
       }
+      var mine = { page: from.page, position: from.position, mode: mode, was: D.copy(button) };
+      to = Object.assign({ device: toDevice, profile: toProfile }, to);
       if (s.saving || s.placing) {
-        return queue({ page: from.page, position: from.position, mode: mode }, D.copy(button), toDevice, toProfile, to);
+        return queue(mine, to);
       }
-      s.placing = { page: from.page, position: from.position };
-      s.placing.done = ask(s.placing, mode, Object.assign({ device: toDevice, profile: toProfile }, to), own);
-      var done = s.placing.done;
-      s.changed();
-      return done;
+      s.error = s.left = "";
+      return start(mine, to);
     }
 
-    function queue(mine, was, toDevice, toProfile, to) {
-      s.queued = s.queued.filter(isNotAMoveOf(mine)).concat(mine);
-      mine.done = (s.saving || s.placing.done).then(function () {
+    function start(mine, to) {
+      s.placing = mine;
+      mine.done = ask(mine, mine.mode, to, s.isShown(to));
+      s.changed();
+      return mine.done;
+    }
+
+    function queue(mine, to) {
+      s.queued = (mine.mode === "move" ? s.queued.filter(isNotAMoveOf(mine)) : s.queued).concat(mine);
+      mine.done = (s.saving || s.placing.done).then(function wake() {
         if (s.queued.indexOf(mine) < 0) {
           return false;
+        }
+        var first = s.saving || (s.placing || copyBefore(mine) || {}).done;
+        if (first) {
+          return first.then(wake);
         }
         s.queued = s.queued.filter(function (one) {
           return one !== mine;
         });
-        if (!D.sameButton(was, D.find(s.draft, mine.page, mine.position))) {
-          return s.fail(lost[mine.mode]);
-        }
-        return place(mine.mode, mine, toDevice, toProfile, to);
+        return isStill(mine) ? start(mine, to) : lose(lost[mine.mode]);
       });
       s.changed();
       return mine.done;
+    }
+
+    function copyBefore(mine) {
+      return mine.mode === "move" && s.queued.filter(function (one) {
+        return one.mode === "copy" && D.samePlace(one, mine);
+      })[0];
+    }
+
+    function isStill(mine) {
+      var now = D.find(s.draft, mine.page, mine.position);
+      return !!now && D.sameButton(mine.was, now);
+    }
+
+    function lose(text) {
+      s.savedAs = null;
+      s.error = s.error.indexOf(text) < 0 ? [s.error, text].filter(Boolean).join(" ") : s.error;
+      s.changed();
+      return false;
     }
 
     function ask(at, mode, to, own) {
@@ -254,17 +317,15 @@
         if (s.placing !== at) {
           return false;
         }
-        var meanwhile = !D.same(s.draft, sent);
-        if (meanwhile && D.find(s.draft, at.page, at.position)) {
+        if (isStill(at) && !D.same(s.draft, sent)) {
           return ask(at, mode, to, own);
         }
         s.placing = null;
-        if (meanwhile) {
-          s.changed();
-          return mode === "copy" && s.fail(lost.copy);
+        if (!isStill(at)) {
+          return lose(lost[mode]);
         }
         if (!res || !res.ok || !Array.isArray(res.source) || !Array.isArray(res.target)) {
-          return s.fail(res && res.error || api.plainError(words.notRead, words.noReason));
+          return lose(res && res.error || api.plainError(words.notRead, words.noReason));
         }
         put(res, at, mode, to, other);
         return true;
@@ -273,16 +334,18 @@
           return false;
         }
         s.placing = null;
-        return s.fail(api.plainError(words.notRead, err));
+        return lose(api.plainError(words.notRead, err));
       });
     }
 
     function put(res, at, mode, to, other) {
       var button = D.find(s.draft, at.page, at.position);
       var where = other && to.device !== device.id;
+      var error = s.error;
+      var left = s.left;
       s.draft = other ? res.source : res.target;
       if (other && !other.buttons) {
-        Object.assign(other, { device: to.device, profile: to.profile, version: res.version, states: res.states || [] });
+        Object.assign(other, { device: to.device, profile: to.profile, version: res.version, states: res.states || [], base: D.without(res.target, res) });
         s.others.push(other);
       }
       if (other) {
@@ -292,13 +355,20 @@
         s.faults = D.without(s.faults, at);
       }
       s.edit();
-      var turn = !!other && to.device === device.id && !!api.onPlaced && !!api.onPlaced(to.profile);
-      s.leave([
+      var turn = !!other && to.device === device.id && !s.queued.length && !!api.onPlaced && !!api.onPlaced(to.profile);
+      s.left = left;
+      [
         res.labelDropped ? words.labelLeft(api.names.atStart(to.device)) : "",
         res.titleCut ? words.textCut(D.find(res.target, res.page, res.position).title) : "",
         res.lightDropped ? words.lightLeft(where ? api.names.atStart(to.device) : "", res.lightDropped) : "",
         mode === "move" && D.holdingOff(button).length ? words.holdsAgain : ""
-      ].filter(Boolean));
+      ].forEach(function (line) {
+        s.left = s.left.indexOf(line) < 0 ? [s.left, line].filter(Boolean).join("\n") : s.left;
+      });
+      if (error || s.left) {
+        s.error = error;
+        s.changed();
+      }
       if (!other || turn) {
         s.land(res, turn);
       }
@@ -309,7 +379,7 @@
 
   function create(api) {
     var device = api.device;
-    var s = makeState(device);
+    var s = makeState(api, device);
     var read = reader(api, device, s);
     var places = placer(api, device, s);
     var saves = window.CommanderButtonSaves.create(api, device, s, read.load);
@@ -347,9 +417,7 @@
       error: function () {
         return s.error;
       },
-      outside: function () {
-        return s.outside && s.waits();
-      },
+      outside: s.changedOutside,
       notes: function () {
         return (s.savedAs && (s.savedOne || !s.waits()) && device.notes ? device.notes(s.savedAs) : []).concat(s.left || []);
       },
@@ -365,8 +433,11 @@
       copy: places.copy,
       remove: places.remove,
       place: places.place,
-      placed: function () {
-        return s.placing ? s.placing.done.then(function (went) {
+      placed: function (at) {
+        var one = s.placing || at && s.queued.filter(function (waiting) {
+          return D.samePlace(waiting, at);
+        })[0];
+        return one ? one.done.then(function (went) {
           return read.last().then(function () {
             return went;
           });

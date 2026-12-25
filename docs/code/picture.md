@@ -11,4 +11,5 @@
 - `drawTitle` takes 0.7 of the ascent for a font without a cap height. That is about the cap height of most fonts.
 - `TestDefaultPicturesUnchanged` and `TestTitlesOnOneLineUnchanged` pin the pixels of buttons with a title on one line. With other pixels, `apply` sends the pictures of all those buttons to the KB7 again.
 - `FitTitle` takes a title in a font that can't be read as one that fits. The error comes when the button is drawn.
+- `fitting` measures a text in one pass and stops at four times the width: kerning can take a letter back, but never that far. Titles have no limit on their length, and a line to the window can hold one of 1 MiB. It counts in an `int64`, because the width of such a title no longer fits in a `fixed.Int26_6` and would come out negative.
 - A title with a line break is a name above a value (`splitTitle`). `twoSlots` keeps room for accents and descenders whatever the text is, so the name doesn't move when a plugin sends another value.

@@ -39,6 +39,8 @@
     needsAFix: "Could not save. Fix the problem on one of your buttons first.",
     dragging: "Drag a button to another spot, or onto a game profile to move it there. Hold Ctrl to copy.",
     changedOutside: "This profile was changed outside Commander since you opened it.",
+    changedElsewhere: function (profile, device) { return profile + " on " + device + " was changed outside Commander in the meantime."; },
+    anotherProfile: "Another game profile",
     saveOrDiscard: "Select Save to keep your version, or Discard to load the outside changes.",
     saved: "Saved.",
     savingTo: function (device) { return "Saving to " + device; },

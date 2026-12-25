@@ -65,6 +65,9 @@ func fitPlugins(list []plugin.Info, most int) (cut []string) {
 		if len(in.Values)+len(in.Actions)+len(in.Signals) == 0 {
 			return cut
 		}
+		if !slices.Contains(in.Held, action.EveryID) && slices.ContainsFunc(in.Actions, func(a plugin.Named) bool { return a.Confirm && !slices.Contains(in.Held, a.ID) }) {
+			in.Held = []string{action.EveryID}
+		}
 		in.Values, in.Actions, in.Signals = []plugin.Named{}, []plugin.Named{}, []plugin.Named{}
 		measure(at)
 		cut = append(cut, in.ID)

@@ -7,7 +7,11 @@
 
 ## Titles on the DisplayPad
 
-- `withPadButtons` refuses a title that doesn't fit, as `apply.CheckPictures` does for the KB7: the key would go black. A title the file already had passes. Older versions saved those, and one of them would otherwise stop every save of its game profile.
+- `withPadButtons` refuses a title that doesn't fit, as `apply.CheckPictures` does for the KB7: the key would go black. A title the file already had passes. Older versions saved those, and one of them would otherwise stop every save of its game profile. It passes as often as the file had it, at the same position first, so a copy of it is refused.
+
+## Files outside the configuration folder
+
+- `checkButtons` and `checkPadButtons` refuse a symbol, picture or font outside the configuration folder, except one that a button of the saved file already has in the same field. The window sends all buttons with every save, so a path written by hand would otherwise stop every save of its game profile. It may move to another place of the profile, not to another profile. `SavePadSettings` does the same for the lock picture, which comes along with the brightness. The check comes after the one of the version, so that a path that has left the file since ends in `ErrChanged` and the window reads the file again.
 
 ## Copies
 
@@ -20,6 +24,7 @@
 
 ## Order of writing
 
+- `Write.had` is the file as the save read it. `commitAll` compares every file with it before it writes the first one, and `replace` once more right before the rename, so a change that comes while a save works is never written over: the save ends with `ErrChanged` and puts the files it already wrote back, except one that has changed again since. A write without `had` replaces whatever is there.
 - `writeSynced` flushes the file before `put` renames it, so a power loss after the rename can't leave an empty file.
 - `commitWhole` writes everything or puts everything back, with the game file last. A crash in between leaves only files that no game profile uses.
 - `removeGame` with `Files` moves every file to `backup/changed/`, also one that Commander wrote, and lists them in `Result.Moved`. `Result.Backups` has only the copies made before a file was rewritten. It takes the game file away first. A stop after it leaves only files that no game profile uses, and those load.

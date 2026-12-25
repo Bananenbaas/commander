@@ -85,7 +85,9 @@
           return;
         }
         if (does.length === 1 && S.kindOf(does[0]) === "keys") {
-          ways.node.appendChild(during);
+          if (!during.parentNode) {
+            ways.node.appendChild(during);
+          }
         } else {
           during.remove();
         }

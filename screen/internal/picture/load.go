@@ -56,6 +56,14 @@ func IsOpenError(err error) bool {
 }
 
 func load(path string, cfg func(io.Reader) (image.Config, error), dec func(io.Reader) (image.Image, error)) (image.Image, error) {
+	data, err := ReadFile(path, MaxFileSize)
+	if err != nil {
+		return nil, err
+	}
+	return decode(data, MaxSide, cfg, dec)
+}
+
+func ReadFile(path string, most int64) ([]byte, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -65,17 +73,21 @@ func load(path string, cfg func(io.Reader) (image.Config, error), dec func(io.Re
 	if err != nil {
 		return nil, err
 	}
-	if fi.Size() > MaxFileSize {
+	if fi.Size() > most {
 		return nil, ErrFileTooLarge
 	}
-	data, err := io.ReadAll(io.LimitReader(f, MaxFileSize+1))
+	return readAll(f, most)
+}
+
+func readAll(r io.Reader, most int64) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(r, most+1))
 	if err != nil {
 		return nil, err
 	}
-	if len(data) > MaxFileSize {
+	if int64(len(data)) > most {
 		return nil, ErrFileTooLarge
 	}
-	return decode(data, MaxSide, cfg, dec)
+	return data, nil
 }
 
 func decode(data []byte, side int, cfg func(io.Reader) (image.Config, error), dec func(io.Reader) (image.Image, error)) (image.Image, error) {

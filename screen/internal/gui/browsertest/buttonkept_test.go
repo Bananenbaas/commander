@@ -3,7 +3,6 @@
 package browsertest
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -12,7 +11,7 @@ import (
 func init() {
 	comparedTests = append(comparedTests,
 		TestClosingTheWindowWhileAButtonIsPlaced, TestAnotherProfileWhileAButtonIsPlaced, TestAnotherButtonUnderTheDialogOfPlaces, TestTheSameButtonUnderTheDialogOfPlaces,
-		TestLastChoiceForAButtonDuringASave, TestSaveWithChoicesThatWait, TestButtonThatChangedBeforeItWasPlaced, TestStatusLightLeftBehind, TestLongNameOnTheWayToTheKB7, TestTextShortenedOnTheWay, TestHoldingIsOnAgainAfterAMove,
+		TestTwoChoicesForAButtonDuringASave, TestSaveWithChoicesThatWait, TestButtonThatChangedBeforeItWasPlaced, TestStatusLightLeftBehind, TestLongNameOnTheWayToTheKB7, TestTextShortenedOnTheWay, TestHoldingIsOnAgainAfterAMove,
 	)
 }
 
@@ -150,21 +149,18 @@ func (p *page) duringASave(answer object, choices func()) {
 	p.forward(time.Second)
 }
 
-func TestLastChoiceForAButtonDuringASave(t *testing.T) {
-	const left = " - Map Radio Camera Reset Chat - "
+func TestTwoChoicesForAButtonDuringASave(t *testing.T) {
 	each(t, map[string]struct {
-		first    string
-		buttons  string
-		onThePad bool
-		second   int
+		first   string
+		buttons string
+		second  int
 	}{
-		"a move and then a copy": {moveButton, "Lights" + left + "Lights - - -", false, 8},
-		"a copy and then a copy": {copyButton, "Lights" + left + "- Lights - -", true, 9},
+		"a move and then a copy": {moveButton, "- - Map Radio Camera Reset Chat - Lights - - -", 8},
+		"a copy and then a copy": {copyButton, "Lights - Map Radio Camera Reset Chat - - Lights - -", 9},
 	}, func(t *testing.T, c struct {
-		first    string
-		buttons  string
-		onThePad bool
-		second   int
+		first   string
+		buttons string
+		second  int
 	}) {
 		p := open(t, screen{})
 		p.duringASave(nil, func() {
@@ -176,7 +172,7 @@ func TestLastChoiceForAButtonDuringASave(t *testing.T) {
 		p.fromNow()
 		clicking(saveButton)(p)
 		saves := strings.Join(p.saves(), " | ")
-		same(t, "Lights is saved on the DisplayPad: "+saves, strings.Contains(saves, "1:5 Lights"), c.onThePad)
+		same(t, "Lights is saved on the DisplayPad: "+saves, strings.Contains(saves, "1:5 Lights"), true)
 		p.bar("in the end", "")
 	})
 }
@@ -301,7 +297,6 @@ func TestLongNameOnTheWayToTheKB7(t *testing.T) {
 }
 
 func TestTextShortenedOnTheWay(t *testing.T) {
-	const line = "The text didn't fit on the button, so it was shortened to \"%s\"."
 	each(t, map[string]struct{ more, how, says string }{
 		"a value that moves": {"Distance left to destination\n{value}", moveButton, "Distance left to"},
 		"a value on a copy":  {"Distance left to destination\n{value}", copyButton, "Distance left to"},
@@ -312,7 +307,7 @@ func TestTextShortenedOnTheWay(t *testing.T) {
 		clicking(goal(8))(p)
 		want := dragHint
 		if c.says != "" {
-			want = fmt.Sprintf(line, c.says) + " / " + dragHint
+			want = shortenedTo(c.says) + " / " + dragHint
 		}
 		same(t, "the lines", p.say(".bnote"), want)
 	})
@@ -321,19 +316,18 @@ func TestTextShortenedOnTheWay(t *testing.T) {
 		p := onThePad(t, screen{}, object{"title": "Open the\ncargo doors of the ship"})
 		p.toTheKB7(copyButton)
 		clicking(goal(8))(p)
-		same(t, "the lines", p.say(".bnote"), fmt.Sprintf(line, "Open the cargo doors of the")+" / "+dragHint)
+		same(t, "the lines", p.say(".bnote"), shortenedTo("Open the cargo doors of the")+" / "+dragHint)
 	})
 }
 
 func TestHoldingIsOnAgainAfterAMove(t *testing.T) {
-	const again = "You have to hold the button again to run it, because it moved."
 	alongside(t)
 	t.Run("in the grid", func(t *testing.T) {
 		p := onDanger(t, bothDevices["DisplayPad"], ejectAtOnce())
 		p.dragAndDrop(at(0), at(3), still)
-		same(t, "the lines", p.say(".bnote"), again+" / "+dragHint)
+		same(t, "the lines", p.say(".bnote"), holdsAgain+" / "+dragHint)
 		p.dragAndDrop(at(3), at(0), still)
-		same(t, "the lines back at its place", p.say(".bnote"), dragHint)
+		same(t, "the lines back at its place", p.say(".bnote"), holdsAgain+" / "+dragHint)
 		p.dragWith(withCtrl, at(0), at(3), still)
 		same(t, "the lines after a copy", p.say(".bnote"), dragHint)
 	})
@@ -341,11 +335,11 @@ func TestHoldingIsOnAgainAfterAMove(t *testing.T) {
 		p := onDanger(t, bothDevices["DisplayPad"], ejectAtOnce())
 		p.dragWith(withCtrl, at(0), at(3), still)
 		p.dragAndDrop(at(3), at(0), still)
-		same(t, "the lines", p.say(".bnote"), again+" / "+dragHint)
+		same(t, "the lines", p.say(".bnote"), holdsAgain+" / "+dragHint)
 	})
 	t.Run("to another game profile", func(t *testing.T) {
 		p := onDanger(t, bothDevices["KB7"], ejectAtOnce())
 		p.dragAndDrop(at(0), keyed("profile:0"), still)
-		same(t, "the lines", p.say(".bnote"), again+" / "+dragHint)
+		same(t, "the lines", p.say(".bnote"), holdsAgain+" / "+dragHint)
 	})
 }

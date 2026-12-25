@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -682,7 +683,35 @@ func fieldErr(field string, err error) *FieldError {
 	return &FieldError{Field: field, Step: -1, Err: err}
 }
 
-func PreviewButton(dir string, b FileButton) (Button, error) {
+func CheckInside(what, rel string) error {
+	if rel == "" || paths.IsInside(rel) {
+		return nil
+	}
+	return fmt.Errorf("%s file %q is outside the configuration folder", what, rel)
+}
+
+func filesOf(b FileButton) [][2]string {
+	font := b.Font
+	if picture.IsBuiltinFont(font) {
+		font = ""
+	}
+	return [][2]string{{"font", font}, {"symbol", b.Symbol}, {"picture", b.Picture}}
+}
+
+func CheckFiles(b FileButton, had ...FileButton) error {
+	for _, f := range filesOf(b) {
+		err := CheckInside(f[0], f[1])
+		if err != nil && !slices.ContainsFunc(had, func(h FileButton) bool { return slices.Contains(filesOf(h), f) }) {
+			return fieldErr(f[0], err)
+		}
+	}
+	return nil
+}
+
+func PreviewButton(dir string, b FileButton, had ...FileButton) (Button, error) {
+	if err := CheckFiles(b, had...); err != nil {
+		return Button{}, err
+	}
 	rb := rawOf(b)
 	rb.Action, rb.Mode, rb.State, rb.Confirm = nil, "", "", ""
 	return buildButton(dir, rb, true, true)

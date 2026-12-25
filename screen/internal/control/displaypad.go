@@ -154,6 +154,15 @@ func (s *Service) padProfile(args json.RawMessage) (any, error) {
 	return out, nil
 }
 
+func (s *Service) toPad(b buttonJSON) (layout.PadButton, error) {
+	fb, err := toFile(b)
+	pb := layout.PadButtonOf(fb)
+	if err != nil || layout.CheckFiles(fb) != nil {
+		return pb, err
+	}
+	return pb, layout.CheckPadButton(s.d.Dir, pb)
+}
+
 func (s *Service) savePadProfile(args json.RawMessage) (any, error) {
 	var a padArgs
 	if err := json.Unmarshal(args, &a); err != nil {
@@ -166,13 +175,10 @@ func (s *Service) savePadProfile(args json.RawMessage) (any, error) {
 	var buttons []layout.PadButton
 	var bad []buttonErrorOut
 	for _, b := range a.Buttons {
-		fb, err := toFile(b)
+		pb, err := s.toPad(b)
 		if err == nil {
-			pb := layout.PadButtonOf(fb)
-			if err = layout.CheckPadButton(s.d.Dir, pb); err == nil {
-				buttons = append(buttons, pb)
-				continue
-			}
+			buttons = append(buttons, pb)
+			continue
 		}
 		var fe *layout.FieldError
 		if !errors.As(err, &fe) {
@@ -192,11 +198,11 @@ func (s *Service) savePadProfile(args json.RawMessage) (any, error) {
 }
 
 func (s *Service) padAnswer(call, changed string, res store.Result, err error) map[string]any {
-	if errors.Is(err, store.ErrChanged) {
-		return map[string]any{"ok": false, "changed": true, "error": changed}
-	}
 	if res.Written && s.padOn() {
 		s.d.PadReload()
+	}
+	if errors.Is(err, store.ErrChanged) {
+		return map[string]any{"ok": false, "changed": true, "error": changed}
 	}
 	if err != nil {
 		s.logf("control: %s: %v", call, err)
@@ -269,7 +275,7 @@ func (s *Service) renderLockPicture(args json.RawMessage) (any, error) {
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("renderLockPicture: bad arguments: %w", err)
 	}
-	if a.Picture == "" || !filepath.IsLocal(filepath.FromSlash(a.Picture)) {
+	if a.Picture == "" || !folder.IsInside(a.Picture) {
 		return nil, fmt.Errorf("renderLockPicture: bad arguments: a picture in the configuration folder is needed")
 	}
 	crop, err := layout.CheckCrop("lock_picture", a.Zoom, a.X, a.Y, true)

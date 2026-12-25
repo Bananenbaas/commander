@@ -100,16 +100,37 @@ func TestTheListSaysWhatHasToBeHeld(t *testing.T) {
 	if raw, err := json.Marshal(info(m, "lim")); err != nil || !strings.Contains(string(raw), `"held":["eject"]`) {
 		t.Errorf("it says %s, %v", raw, err)
 	}
-	for i := range maxConfirms {
-		m.dangersLocked("lim").add(fmt.Sprint("a", i))
+	d := m.dangersLocked("lim")
+	for len(d.ids) < maxConfirms {
+		d.add(fmt.Sprint("a", len(d.ids)))
 	}
-	if n := len(info(m, "lim").Held); n != maxConfirms {
-		t.Errorf("%d named, want %d", n, maxConfirms)
-	}
+	held(m, "at the most it names", d.ids...)
+	d.add("one more")
+	held(m, "when there are more than it names", action.EveryID)
 	m.dangersLocked("lim").endless = true
 	held(m, "when every action counts", action.EveryID)
 	m.dangerous = map[string]*dangers{action.EveryID: {endless: true}}
 	held(m, "when every plugin counts", action.EveryID)
+}
+
+func TestAHarmlessActionBesideManyDangerousOnes(t *testing.T) {
+	m, p, _ := helloPlug(t)
+	list := []string{`{"id":"gear"}`}
+	for i := range maxConfirms + 50 {
+		list = append(list, fmt.Sprintf(`{"id":"a%d","confirm":true}`, i))
+	}
+	handled(t, m, p, `{"hello":{"protocol":1,"actions":[`+strings.Join(list, ",")+`]}}`)
+	in := info(m, "lim")
+	for _, a := range in.Actions {
+		says := a.Confirm || slices.Contains(in.Held, a.ID) || slices.Contains(in.Held, action.EveryID)
+		if dangerous, _ := m.Danger(of(a.ID)); says != dangerous {
+			t.Fatalf("the list says %v about %s, Commander %v", says, a.ID, dangerous)
+		}
+	}
+	handled(t, m, p, `{"hello":{"protocol":1,"actions":[`+strings.Join(list[:40], ",")+`]}}`)
+	if got := info(m, "lim").Held; !slices.Equal(got, []string{action.EveryID}) {
+		t.Errorf("with too many that it no longer offers: %q", got)
+	}
 }
 
 func TestAnActionGoesOutOnlyWhenItMay(t *testing.T) {
