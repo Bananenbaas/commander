@@ -184,6 +184,57 @@ func TestArrowsOfTheSelectedLayer(t *testing.T) {
 	}
 }
 
+func (p *page) selectedLayers() []string {
+	p.t.Helper()
+	var out []string
+	p.js(`Array.from(document.querySelectorAll('.llayer .lpart-name[aria-pressed="true"] .lpart-title')).map(function (n) { return n.textContent; })`, &out)
+	return out
+}
+
+func (p *page) lookOfLayer(n int) string {
+	p.t.Helper()
+	var out string
+	p.js(`(function (s) { return s.backgroundColor + " " + s.borderTopColor; }(getComputedStyle(document.querySelector(`+text(p.t, layer(n))+`))))`, &out)
+	return out
+}
+
+func TestRoomOfTheArrowsBelongsToTheName(t *testing.T) {
+	names := []string{"Status light", "Highlight keys", "Ripple", "Wave"}
+	for _, size := range []struct{ width, height int }{{1150, 950}, {900, 600}} {
+		t.Run(fmt.Sprint(size.width), func(t *testing.T) {
+			p := open(t, screen{width: size.width, height: size.height})
+			p.openLayers()
+			for _, n := range []int{3, 1, 4, 2} {
+				p.pointAway()
+				rest := p.lookOfLayer(n)
+				p.hover(layer(n) + " .lpart-name")
+				onName := p.lookOfLayer(n)
+				for _, arrow := range []string{"up", "down"} {
+					at := p.middle(layer(n) + ` [aria-label$=" ` + arrow + `"]`)
+					p.pointAway()
+					p.mouse("Moved", at, 0)
+					p.forward(0)
+					if onRoom := p.lookOfLayer(n); onRoom != onName || onRoom == rest {
+						t.Errorf("layer %d looks like %s with the pointer in the room of the arrow %s, %s on the name and %s at rest", n, onRoom, arrow, onName, rest)
+					}
+				}
+				at := p.middle(layer(n) + ` [aria-label$=" up"]`)
+				p.mouse("Pressed", at, 1)
+				p.mouse("Released", at, 1)
+				p.forward(time.Second)
+				same(t, fmt.Sprintf("the selected layer after a click in the empty room of layer %d", n), p.selectedLayers(), []string{names[n-1]})
+			}
+			p.click(layer(4) + " .lswitch")
+			p.forward(time.Second)
+			same(t, "the switch of a layer that isn't selected", p.attribute(layer(4)+" .lswitch", "aria-checked"), "false")
+			same(t, "the selected layer after a click on another one's switch", p.selectedLayers(), []string{names[1]})
+			p.js("document.querySelector("+text(t, layer(4))+`).scrollIntoView({ block: "center", behavior: "instant" })`, nil)
+			p.dragAndDrop(layer(4)+" .larrows", layer(3), func() {})
+			p.layersAre("after a drag by the empty room", "Status light, Highlight keys, Wave, Ripple")
+		})
+	}
+}
+
 func TestLayoutOfTheLayers(t *testing.T) {
 	const longName = "Landing gear down and the cargo doors open"
 	light := object{"fps": 0, "layers": []object{

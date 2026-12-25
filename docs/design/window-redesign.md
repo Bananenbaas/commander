@@ -495,7 +495,8 @@ kept in the page and is not saved.
   has a line from Commander says "Needs a fix" in red, with a red edge.
   Two small arrows, one above the other, stand between the grip and the
   name on the selected row only; the other rows keep their room free, so
-  nothing moves. A name that does not fit is cut with "…" and shown in full
+  nothing moves. A click in that empty room selects the layer, as a click on
+  its name does. A name that does not fit is cut with "…" and shown in full
   on hover. Dragging a row still
   reorders. "Top first" stands beside the heading, with the old sentence
   as its tooltip. "Add layer" and "Remove lighting" are at the foot; the

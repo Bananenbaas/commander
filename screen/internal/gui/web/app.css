@@ -2768,8 +2768,9 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
   overflow-y: auto;
 }
 
-.llayer { padding-left: var(--s1); }
+.llayer { position: relative; isolation: isolate; padding-left: var(--s1); }
 .llayer > .lpart-name { padding-left: var(--s1); }
+.llayer > .lpart-name::before { content: ""; position: absolute; inset: 0; z-index: -1; }
 
 .llayer .lpart-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
