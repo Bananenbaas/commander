@@ -12,7 +12,7 @@ import (
 const (
 	duplicate  = ".gacts .bsmall:nth-of-type(2)"
 	theCopy    = "game:profiles/space-trader-copy.toml"
-	copiesAll  = "Duplicate copies everything in this game profile except the linked program."
+	copiesAll  = "Duplicate copies everything in this game profile except the program that starts it."
 	copiesIt   = "Duplicate copies everything in this game profile."
 	noPlace    = "The KB7 already has 5 profiles, so the copy won't be on it. Take one off, then put the copy on."
 	copyOfGame = "This is a copy of Space Trader."

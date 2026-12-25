@@ -543,8 +543,8 @@ Delete. A device's page only lists the game profiles.
 
 Under the buttons stands one line about Duplicate:
 
-- "Duplicate copies everything in this game profile except the linked
-  program."
+- "Duplicate copies everything in this game profile except the program that
+  starts it." (approved word for word)
 - on the default profile's page, which has no program: "Duplicate copies
   everything in this game profile."
 - while every place on the device is in use: "The KB7 already has 5 profiles, so
@@ -591,7 +591,9 @@ a device whose page isn't the one shown, it is the device's name.
 
 A page whose file changed outside Commander says: "This profile was changed outside
 Commander since you opened it. Select Save to keep your version, or Discard to load
-the outside changes."
+the outside changes." When a save also changes another game profile, and that is the
+one that changed, the first sentence names it: "Desktop on the DisplayPad was changed
+outside Commander in the meantime."
 
 ### A button (2026-12-25)
 

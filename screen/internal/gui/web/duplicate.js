@@ -2,7 +2,7 @@
 "use strict";
 
 (function () {
-  var COPIES_ALL = "Duplicate copies everything in this game profile except the linked program.";
+  var COPIES_ALL = "Duplicate copies everything in this game profile except the program that starts it.";
   var COPIES_DEFAULT = "Duplicate copies everything in this game profile.";
 
   function noPlaceText(names, id, max) {
