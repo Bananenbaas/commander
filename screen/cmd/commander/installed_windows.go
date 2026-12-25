@@ -44,7 +44,6 @@ func installedAt(k registry.Key, exe string) (bool, error) {
 	return loc != "" && sameFolder(loc, filepath.Dir(exe)), nil
 }
 
-
 func portableStart(exe string) (string, error) {
 	installed, err := isInstalled(exe)
 	if installed {
