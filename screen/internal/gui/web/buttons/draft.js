@@ -205,6 +205,6 @@
 
   window.CommanderButtonDraft = {
     hasPlace: hasPlace, copy: copy, find: find, newButton: newButton, sorted: sorted, same: same, look: look, lookKey: lookKey,
-    rebase: rebase, clash: clash, swap: swap, pageChecks: pageChecks, stepKind: stepKind, splitArgs: splitArgs, joinArgs: joinArgs, paints: allPaints
+    alike: alike, rebase: rebase, clash: clash, swap: swap, pageChecks: pageChecks, stepKind: stepKind, splitArgs: splitArgs, joinArgs: joinArgs, paints: allPaints
   };
 })();

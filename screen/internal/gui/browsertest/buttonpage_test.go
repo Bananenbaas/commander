@@ -80,10 +80,9 @@ func TestButtonPageShowsTheChosenButton(t *testing.T) {
 	p.forward(time.Second)
 	same(t, "what it shows", p.lines(firstCard), []string{"Text: Reset", "Icon: None", "Color: #FF5C5C", plainFont})
 	same(t, "what it does", p.lines(secondCard), []string{"Press keys: Alt Y", "Runs: After you hold for 1.5 s"})
-	p.click(keyed("place:8"))
-	p.forward(time.Second)
-	same(t, "what an empty place shows", p.say(firstCard), "What this button shows / Nothing")
-	same(t, "what an empty place does", p.say(secondCard), "What this button does / Nothing")
+	p.choose(keyed("place:8"))
+	same(t, "what an empty place shows", p.say(firstCard), "What this button shows / Nothing / Change")
+	same(t, "what an empty place does", p.say(secondCard), "What this button does / Nothing / Change")
 	p.click(keyed("bpage:3"))
 	p.forward(time.Second)
 	same(t, "the places on page 3", p.places(), 11)
@@ -408,10 +407,13 @@ func TestButtonPageLeavesTheDeviceAlone(t *testing.T) {
 	p := open(t, screen{})
 	p.fromNow()
 	for _, key := range []string{"place:0", "place:9", "bpage:2", "place:1"} {
-		p.click(keyed(key))
-		p.press("Enter", 0)
-		p.press(" ", 0)
-		p.forward(time.Second)
+		p.choose(keyed(key))
+		for _, open := range []string{"Enter", " "} {
+			p.press(open, 0)
+			p.forward(time.Second)
+			p.press("Escape", 0)
+			p.forward(time.Second)
+		}
 	}
 	p.press("s", withCtrl)
 	p.forward(time.Second)
@@ -485,8 +487,7 @@ func TestLayoutOfTheButtonPage(t *testing.T) {
 				for _, size := range seen {
 					p.resize(size.width, size.height)
 					for what, key := range map[string]string{"button": at.full, "empty": at.empty} {
-						p.click(keyed(key))
-						p.forward(time.Second)
+						p.choose(keyed(key))
 						p.pointAway()
 						p.js(`document.getElementById("main").scrollTop = 0`, nil)
 						p.layout(t, fmt.Sprintf("button page %s %s %s %d", at.name, what, theme, size.width))

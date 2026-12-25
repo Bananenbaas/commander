@@ -50,20 +50,28 @@
   function create(api) {
     var el = api.el;
     var node = el("div", "bcards");
-    var shows = card(W.shows.heading);
-    var does = card(W.steps.heading);
+    var changes = function () {};
+    var shows = card(W.shows.heading, "shows", 1);
+    var does = card(W.steps.heading, "does", 3);
     node.appendChild(shows.node);
     node.appendChild(does.node);
 
-    function card(title) {
+    function card(title, key, step) {
       made += 1;
       var box = el("section", "bcard");
       var heading = el("h3", "", title);
       var body = el("div", "bcard-set");
       heading.id = "bcard-" + made;
       box.setAttribute("aria-labelledby", heading.id);
+      var change = window.CommanderFields.small({ key: "change:" + key, text: W.page.change, onClick: function () {
+        changes(step, "change:" + key);
+      } });
+      change.classList.add("bchange");
+      change.setAttribute("aria-describedby", heading.id);
+      change.setAttribute("aria-haspopup", "dialog");
       box.appendChild(heading);
       box.appendChild(body);
+      box.appendChild(change);
       return { node: box, body: body };
     }
 
@@ -176,7 +184,12 @@
       fill(does, button ? linesOfDoes(button) : [], errors.does || []);
     }
 
-    return { node: node, draw: draw };
+    return {
+      node: node, draw: draw,
+      onChange: function (fn) {
+        changes = fn;
+      }
+    };
   }
 
   window.CommanderButtonCards = { create: create };

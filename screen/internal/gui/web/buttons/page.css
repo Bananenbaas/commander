@@ -204,6 +204,9 @@
   background: var(--button-back);
 }
 
+.blarge:not(.none) { cursor: pointer; }
+.blarge:not(.none):hover { border-color: var(--text-muted); }
+
 .blarge.none {
   border: 1px dashed color-mix(in srgb, var(--text-muted) 55%, transparent);
   background: none;
@@ -237,12 +240,22 @@
   --cut: 8px;
   --fill-rest: transparent;
   justify-content: center;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
   min-height: 30px;
-  padding: 0 var(--s2);
+  padding: 0 var(--s3);
   font-size: 15px;
   line-height: 1;
+}
+
+.bactions > .baction {
+  gap: 5px;
+  padding: 0 var(--s2);
+}
+
+.bchange {
+  justify-self: start;
+  min-width: 86px;
 }
 
 .baction.danger { --edge-rest: var(--bad-text); }

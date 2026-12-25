@@ -13,6 +13,7 @@
     var pictures = window.CommanderButtonPictures.create(api);
     var grid = window.CommanderButtonGrid.create(api, store, pictures);
     var cards = window.CommanderButtonCards.create(api);
+    var popup = window.CommanderButtonPopup.create(api, store, pictures);
 
     var node = el("div", "bpage");
     var problem = el("p", "note error");
@@ -36,7 +37,12 @@
     if (pages) {
       board.appendChild(pages.node);
     }
-    actions.appendChild(action("delete", words.remove, "bin", "danger", deleteChosen));
+    actions.appendChild(window.CommanderFields.small({ key: "button:delete", text: words.remove, sign: "bin", danger: true, onClick: deleteChosen }));
+    large.addEventListener("click", function () {
+      if (store.at(grid.page(), grid.position())) {
+        change(1, "place:" + grid.position());
+      }
+    });
     picked.appendChild(large);
     picked.appendChild(actions);
     [board, picked, cards.node].forEach(function (n) {
@@ -82,14 +88,9 @@
       }
     }
 
-    function action(key, text, sign, cls, onClick) {
-      var button = el("button", "btn baction " + cls);
-      button.type = "button";
-      button.setAttribute("data-key", "button:" + key);
-      button.appendChild(window.CommanderSigns.sign(sign));
-      button.appendChild(el("span", "", text));
-      button.addEventListener("click", onClick);
-      return button;
+    function change(step, back) {
+      var place = { page: grid.page(), position: grid.position() };
+      popup.open({ steps: !store.at(place.page, place.position) ? [1, 2, 3] : step === 3 ? [3] : [1, 2], step: step, place: place, back: back });
     }
 
     function deleteChosen() {
@@ -212,6 +213,8 @@
     });
     pictures.onDrawn(draw);
     grid.onChoose(draw);
+    grid.onOpen(change);
+    cards.onChange(change);
     store.onLand(function (at, turn) {
       if (turn) {
         grid.choose(at.page, at.position);

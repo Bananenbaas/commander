@@ -4999,6 +4999,10 @@
     editor = (kb7Buttons || window.CommanderButtons).create({
       call: call, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
       atRest: atRest, targets: buttonTargets, plugins: plugins, games: gameProfileNames, names: NAMES,
+      savedNow: function () {
+        app.savedAtRest = atRest();
+        render();
+      },
       // A button moved or copied to another KB7 profile: the page goes to
       // that profile, unless another tab has unsaved changes, which a
       // switch would drop (its Buttons editor keeps its own). Says whether

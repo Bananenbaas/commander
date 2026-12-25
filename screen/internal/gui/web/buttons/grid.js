@@ -23,6 +23,7 @@
     var page = device.pages[0];
     var chosen = 0;
     var told = [];
+    var opens = function () {};
     var dragged = -1;
     var landed = null;
     node.setAttribute("role", "group");
@@ -48,8 +49,11 @@
       [picture, plus, mark, flag].forEach(function (n) {
         button.appendChild(n);
       });
-      button.addEventListener("click", function () {
+      button.addEventListener("click", function (e) {
         choose(page, at.position);
+        if (!e.detail || !store.at(page, at.position)) {
+          opens(1, "place:" + at.position);
+        }
       });
       button.addEventListener("keydown", function (e) {
         onArrow(e, at);
@@ -205,6 +209,9 @@
       dropOn: dropOn,
       onChoose: function (fn) {
         told.push(fn);
+      },
+      onOpen: function (fn) {
+        opens = fn;
       },
       draw: function () {
         node.setAttribute("aria-label", device.pages.length > 1 ? words.buttonsOn(page) : words.buttons);

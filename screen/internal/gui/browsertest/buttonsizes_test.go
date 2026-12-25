@@ -100,8 +100,7 @@ func TestLinesOfTheButtonPage(t *testing.T) {
 			at := func(n int) side { return p.side(keyed(fmt.Sprint("place:", n))) }
 			p.visitTab("kb7", "buttons")
 			for _, place := range []int{0, 8} {
-				p.click(keyed(fmt.Sprint("place:", place)))
-				p.forward(time.Second)
+				p.choose(keyed(fmt.Sprint("place:", place)))
 				page, large, shows, does := p.side(".bpage"), p.side(".blarge"), p.side(firstCard), p.side(secondCard)
 				near(t, "the top of the preview, as row 1", large.Top, at(0).Top)
 				near(t, "the bottom of the preview, as row 2", large.Bottom, at(3).Bottom)
