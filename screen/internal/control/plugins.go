@@ -214,7 +214,7 @@ func (s *Service) setPlugin(args json.RawMessage) (any, error) {
 
 func pluginReason(err error) string {
 	if errors.Is(err, plugin.ErrFiles) {
-		return plugin.FilesReason
+		return plugin.FilesReason(err)
 	}
 	return settingsReason(err)
 }

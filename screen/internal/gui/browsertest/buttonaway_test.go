@@ -26,7 +26,7 @@ const (
 	padClosing  = "You have unsaved changes in Buttons. Save or discard them to continue. / Save / Discard / Keep editing"
 	afterChange = "Cancel / Save"
 	kb7Locked   = "deviceProfile: the file is used by another program"
-	notReadable = "Could not read Space Trader. The file is used by another program."
+	notReadable = "Could not read the game profile Space Trader. The file is used by another program."
 )
 
 type closingOn struct{ page, tab, asks, saved, typed string }

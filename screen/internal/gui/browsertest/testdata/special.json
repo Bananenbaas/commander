@@ -363,7 +363,7 @@
     "mark kb7: alert: KB7 error / Reading C:\\Example\\Commander\\devices\\kb7\\profiles\\deep-dive.toml: line 12: expected value but found \"]\" instead",
     "notice: Could not read the configuration folder / reading C:\\Example\\Commander\\devices\\kb7\\profiles\\deep-dive.toml: line 12: expected value but found \"]\" instead",
     "notice: Mountain's Base Camp service (BaseCampService) is running. / ?",
-    "error: Could not read Desktop. Reading C:\\Example\\Commander\\devices\\kb7\\profiles\\deep-dive.toml: line 12: expected value but found \"]\" instead.",
+    "error: Could not read the game profile Desktop. Reading C:\\Example\\Commander\\devices\\kb7\\profiles\\deep-dive.toml: line 12: expected value but found \"]\" instead.",
     "focus: nav:displaypad"
   ],
   "folder does not load, KB7": [

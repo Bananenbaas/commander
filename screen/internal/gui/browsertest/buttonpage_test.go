@@ -166,14 +166,14 @@ func TestButtonPageOlderRead(t *testing.T) {
 func TestButtonPageThatDoesNotLoad(t *testing.T) {
 	locked := object{"error": "deviceProfile: the file is used by another program"}
 	p := open(t, screen{plans: map[string]object{"deviceProfile": locked}})
-	same(t, "the errors", p.seen().Errors, []string{"Could not read Space Trader. The file is used by another program."})
+	same(t, "the errors", p.seen().Errors, []string{"Could not read the game profile Space Trader. The file is used by another program."})
 	same(t, "the places", p.places(), 0)
 	p.wake()
 	same(t, "the errors once it loads", p.seen().Errors, []string{})
 	same(t, "the places once it loads", p.places(), 12)
 	p.next("deviceProfile", locked)
 	p.wake()
-	same(t, "the errors when it stops loading", p.seen().Errors, []string{"Could not read Space Trader. The file is used by another program."})
+	same(t, "the errors when it stops loading", p.seen().Errors, []string{"Could not read the game profile Space Trader. The file is used by another program."})
 	same(t, "the places when it stops loading", p.places(), 0)
 }
 

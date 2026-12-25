@@ -12,8 +12,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
+	"syscall"
 )
 
 const DataFolder = "data"
@@ -33,7 +35,22 @@ func filesCause(err error) string {
 	if errors.Is(err, ErrPluginLink) || errors.Is(err, ErrPluginTooBig) {
 		return ""
 	}
+	if isInUse(err) {
+		return StatusFilesInUse
+	}
 	return StatusFiles
+}
+
+func isInUse(err error) bool {
+	const sharing, lock = syscall.Errno(32), syscall.Errno(33)
+	return runtime.GOOS == "windows" && (errors.Is(err, sharing) || errors.Is(err, lock))
+}
+
+func FilesReason(err error) string {
+	if isInUse(err) {
+		return filesInUse + " Close that program, then try again."
+	}
+	return filesUnreadable
 }
 
 func filesError(id string, err error) error {

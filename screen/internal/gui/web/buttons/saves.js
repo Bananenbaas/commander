@@ -28,7 +28,7 @@
       return api.call("deviceProfile", { device: side.device, profile: side.profile }).then(function (res) {
         res = answered(res);
         if (!Array.isArray(res.buttons)) {
-          return { problem: api.plainError(words.notRead(s.called(side)), words.noReason) };
+          return { problem: api.plainError(s.notRead(side), words.noReason) };
         }
         s.giveName(res, side);
         var taken = D.replaced(side, res);
@@ -38,7 +38,7 @@
         });
         return { clash: clash };
       }, function (err) {
-        return { problem: api.plainError(words.notRead(s.called(side)), err) };
+        return { problem: api.plainError(s.notRead(side), err) };
       });
     }
 

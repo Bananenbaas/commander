@@ -480,7 +480,7 @@ func TestChangedOutsideInThePopup(t *testing.T) {
 		p.next("deviceProfile", object{"error": "deviceProfile: something broke"})
 		clicking(popupSave)(p)
 		p.popupOpen("after the save", true)
-		same(t, "the line in the foot", p.footSays(), "Could not read Space Trader. Something broke.")
+		same(t, "the line in the foot", p.footSays(), "Could not read the game profile Space Trader. Something broke.")
 	})
 }
 

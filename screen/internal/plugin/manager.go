@@ -34,8 +34,10 @@ const (
 	StatusQuit        = "Could not start. The plugin's program quit before it finished starting."
 	StatusProtocol    = "Could not start. The plugin is made for another version of Commander."
 	StatusUnreadable  = "Could not start. The plugin's program sent a message Commander can't read."
-	FilesReason       = "Commander can't read the plugin's files."
-	StatusFiles       = "Could not start. " + FilesReason
+	filesUnreadable   = "Commander can't read the plugin's files."
+	filesInUse        = "Another program is using the plugin's files."
+	StatusFiles       = "Could not start. " + filesUnreadable
+	StatusFilesInUse  = "Could not start. " + filesInUse + " Close that program, then turn the plugin off and on again."
 	StatusChanged     = "Off. The plugin's files changed since you turned it on. Turn it on again if you trust the new files."
 	StatusAsks        = "Off. Commander needs your permission to run this plugin. Turn it on again if you trust it."
 )

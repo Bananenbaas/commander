@@ -516,7 +516,7 @@ func TestADeviceThatDisappears(t *testing.T) {
 		t.Errorf("code %d", code)
 	}
 	equal(t, b.sent(), boardStart(), boardZone(1), boardZone(2)[:4], boardStart(), boardZone(2)[:2], boardZone(2)[6:], boardZone(3)[:2], boardZone(3)[6:])
-	if n := strings.Count(b.out.String(), "The Test Board isn't connected anymore. Connect it to the same USB port again and press Enter."); n != 2 {
+	if n := strings.Count(b.out.String(), "The Test Board isn't connected anymore. Plug it back into the same USB port, then press Enter."); n != 2 {
 		t.Errorf("asked %d times to connect it", n)
 	}
 	wants(t, "report", b.report.String(), "  Header 1: The right", "  Header 2: "+textNoneTyped)

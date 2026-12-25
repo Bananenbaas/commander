@@ -160,6 +160,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   changes could end up in the other one without a word, or Commander said that the
   profile was changed outside Commander.
 - Buttons: when Commander can't read a game profile, it now says which one.
+- Buttons: when the icon or picture of a button can't be used, Commander now says why
+  in plain words. Before, it showed a technical message.
+- When an update can't be installed, Commander now says why in plain words. Before, it
+  showed a technical message.
 - KB7: when Commander is interrupted while sending a picture, the message now says so
   in plain words. Before, it showed technical terms.
 - G703: the page now shows right away that the mouse isn't connected anymore. When
@@ -202,8 +206,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   profile it follows, and the names of your devices and which ones are turned on
   from `config\commander`. For your safety it doesn't copy the rest: check your update
   and log settings, and turn on your plugins again.
-- Device test: when a device disconnects, the test now says to connect it to the same
-  USB port again. It doesn't find the device on another one.
+- Device test: when a device disconnects, the test now says to plug it back into
+  the same USB port. It doesn't find the device on another one.
 - The Setup now tells you when it couldn't save your configuration folder, Start
   with Windows, or the update check. Until now, only a log said so.
 - A very long name at the top of a page now stays on one line and shows in full when

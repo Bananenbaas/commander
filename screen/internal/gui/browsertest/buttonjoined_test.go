@@ -54,7 +54,7 @@ func TestShortenedTextOfOneOfTwoPlacements(t *testing.T) {
 
 func TestTheSameTextShortenedOnMoreButtons(t *testing.T) {
 	onMore := func(n int, left string) string {
-		return fmt.Sprintf("The text didn't fit on %d buttons, so it was shortened to \"%s\".", n, left)
+		return fmt.Sprintf("On %d buttons, the text didn't fit, so it was shortened to \"%s\".", n, left)
 	}
 	each(t, map[string]struct {
 		from []string

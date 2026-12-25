@@ -219,6 +219,12 @@ typed error or a sentinel, and the layer above words it (`errors.Is` and
   again within a minute."
 - A check for updates without a connection: "Could not check for updates.
   Commander can't reach GitHub."
+- An update that can't be installed, in the notification and on the Updates page:
+  "Could not install the update." with the reason about GitHub, "The drive is full.",
+  a sentence about the file as in a message box (below), or "The reason is in the
+  log." A file from an earlier update that can't be removed is named first: "A file
+  from an earlier update is in the way. Another program is using
+  C:\Games\Commander\commander.exe.old."
 - A failure that came without a reason: "Could not save. The reason is
   unknown."
 - A plugin, in Settings, after "Could not start.":
@@ -228,10 +234,13 @@ typed error or a sentinel, and the layer above words it (`errors.Is` and
   - "The plugin's program quit before it finished starting."
   - "The plugin is made for another version of Commander."
   - "The plugin's program sent a message Commander can't read."
+  - "Another program is using the plugin's files. Close that program, then turn the
+    plugin off and on again."
   - "Commander can't read the plugin's files."
 - Turning a plugin on or off, under its switch: "Could not turn on the plugin.
-  Commander can't read the plugin's files.", or with the reason about Commander's
-  settings from the first point.
+  Another program is using the plugin's files. Close that program, then try again.",
+  "... Commander can't read the plugin's files.", or with the reason about
+  Commander's settings from the first point.
 - A plugin that was on, but that Commander may not run here, such as after a move
   from a portable Commander: "Off. Commander needs your permission to run this
   plugin. Turn it on again if you trust it."
@@ -621,11 +630,13 @@ meantime."
 
 When another game profile took its place on the device, nothing was changed outside
 Commander, and Save puts the changes in that other one. The Buttons and Lighting pages
-then say: "Deep Dive took the place of Space Trader on the KB7. Select Save to put your
-changes in Deep Dive, or Discard to keep it as it is." Without a name for it:
-"Another game profile took the place of Space Trader on the KB7. Select Save to put
-your changes in that game profile, or Discard to keep it as it is." The popup of a
-button has the first sentence only. Both come from `web/buttons/words.js`.
+then say: "Deep Dive replaced Space Trader on the KB7. Select Save to put your changes
+in Deep Dive, or Discard to throw them away." When Space Trader isn't the one on the
+page, the second sentence says whose changes: "Select Save to put your Space Trader
+changes in Deep Dive, or Discard to throw them away." Without a name for the other one:
+"Another game profile replaced Space Trader on the KB7. Select Save to put your changes
+in that game profile, or Discard to throw them away." The popup of a button has the
+first sentence only. Both come from `web/buttons/words.js`.
 
 ### A button (2026-12-25)
 
@@ -656,11 +667,11 @@ for one device only stands with that device's page.
   left out or shortened on the way to another device or game profile, and the hint
   about dragging. Each says why and what happened: "The text didn't fit on the
   button, so it was shortened to "Distance left to"." Each shortened text has its own
-  line. When more buttons get the same one, it says how many: "The text didn't fit on 2
-  buttons, so it was shortened to "Distance left to"."
-- A game profile that can't be read is named: "Could not read Space Trader.", and with
-  its device when it isn't the one on the page: "Could not read Desktop on the
-  DisplayPad." The reason follows.
+  line. When more buttons get the same one, it says how many: "On 2 buttons, the text
+  didn't fit, so it was shortened to "Distance left to"."
+- A game profile that can't be read is named: "Could not read the game profile Space
+  Trader.", and with its device when it isn't the one on the page: "Could not read the
+  game profile Desktop on the DisplayPad." The reason follows.
 
 ### A device page
 

@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -550,7 +551,19 @@ func TestFilesThatCannotBeRead(t *testing.T) {
 	if lg.count("plugin fake: not switched on, as its files cannot be fingerprinted") != 1 {
 		t.Errorf("log:\n%s", lg)
 	}
+	inUse := fmt.Errorf("open extra.dll: %w", syscall.Errno(32))
+	wantInUse, saysInUse := StatusFiles, "Commander can't read the plugin's files."
+	if runtime.GOOS == "windows" {
+		wantInUse, saysInUse = StatusFilesInUse, "Another program is using the plugin's files. Close that program, then try again."
+	}
+	if got := FilesReason(filesError("fake", inUse)); got != saysInUse {
+		t.Errorf("a file in use: %q", got)
+	}
+	if got := FilesReason(filesError("fake", os.ErrPermission)); got != "Commander can't read the plugin's files." {
+		t.Errorf("a file Windows refuses: %q", got)
+	}
 	for err, want := range map[error]string{
+		inUse: wantInUse,
 		fmt.Errorf("open extra.dll: %w", os.ErrPermission): StatusFiles,
 		fmt.Errorf("extra.dll: %w", ErrPluginLink):         "",
 		ErrPluginTooBig: "",

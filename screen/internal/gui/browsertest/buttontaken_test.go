@@ -26,10 +26,11 @@ func (p *page) showsInTheStore(profile int) {
 }
 
 const (
-	placeTaken   = "Deep Dive took the place of Space Trader on the KB7."
-	placeAdvice  = " Select Save to put your changes in Deep Dive, or Discard to keep it as it is."
-	someoneTook  = "Another game profile took the place of Space Trader on the KB7."
-	someonesPart = " Select Save to put your changes in that game profile, or Discard to keep it as it is."
+	placeTaken    = "Deep Dive replaced Space Trader on the KB7."
+	placeAdvice   = " Select Save to put your changes in Deep Dive, or Discard to throw them away."
+	adviceForAway = " Select Save to put your Space Trader changes in Deep Dive, or Discard to throw them away."
+	someoneTook   = "Another game profile replaced Space Trader on the KB7."
+	someonesPart  = " Select Save to put your changes in that game profile, or Discard to throw them away."
 )
 
 func inItsPlace() object {
@@ -120,7 +121,7 @@ func TestAnotherGameProfileTookThePlace(t *testing.T) {
 		p.js("void testStores.kb7.save()", nil)
 		p.forward(time.Second)
 		same(t, "the saves", p.saves(), []string{"kb7 1 b1: 1:0 Lights, 1:2 Map"})
-		same(t, "the lines", p.say(".bnote"), placeTaken+placeAdvice+" / "+dragHint)
+		same(t, "the lines", p.say(".bnote"), placeTaken+adviceForAway+" / "+dragHint)
 	})
 }
 

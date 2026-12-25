@@ -32,21 +32,22 @@
     copyTo: "Copy to...",
     moveTo: "Move to...",
     remove: "Delete",
-    notRead: function (profile) { return "Could not read " + (profile || "this profile"); },
-    onDevice: function (profile, device) { return (profile || "a game profile") + " on " + device; },
+    notRead: function (profile, device) {
+      return "Could not read " + (profile ? "the game profile " + profile : device ? "a game profile" : "this profile") + (device ? " on " + device : "");
+    },
     notDrawn: "Could not draw this button",
     notSaved: "Could not save",
     noReason: "The reason is unknown",
     needsAFix: "Could not save. Fix the problem on one of your buttons first.",
     dragging: "Drag a button to another spot, or onto a game profile to move it there. Hold Ctrl to copy.",
     changedOutside: "This profile was changed outside Commander since you opened it.",
-    changedElsewhere: function (profile, device) { return page.onDevice(profile, device) + " was changed outside Commander in the meantime."; },
+    changedElsewhere: function (profile, device) { return profile + " on " + device + " was changed outside Commander in the meantime."; },
     goneElsewhere: function (device) { return "A game profile on " + device + " was removed or changed outside Commander in the meantime."; },
     tookPlace: function (now, was, device) {
-      return (now || "Another game profile") + " took the place of " + (was || "this profile") + " on " + device + ".";
+      return (now || "Another game profile") + " replaced " + (was || "this profile") + " on " + device + ".";
     },
-    saveOrDiscardThere: function (now) {
-      return "Select Save to put your changes in " + (now || "that game profile") + ", or Discard to keep it as it is.";
+    saveOrDiscardThere: function (now, whose) {
+      return "Select Save to put your " + (whose ? whose + " " : "") + "changes in " + (now || "that game profile") + ", or Discard to throw them away.";
     },
     saveOrDiscard: "Select Save to keep your version, or Discard to load the outside changes.",
     saved: "Saved.",
@@ -57,7 +58,7 @@
     },
     programsMoved: "Each program that was linked to a profile now has its own game profile in the sidebar.",
     labelLeft: function (device, whose) { return device + " can't show " + whose + " small label under this button, so the label was left out."; },
-    textCut: function (text, count) { return "The text didn't fit on " + (count > 1 ? count + " buttons" : "the button") + ", so it was shortened to " + quoted(text.replace(/\s+/g, " ")) + "."; },
+    textCut: function (text, count) { return (count > 1 ? "On " + count + " buttons, the text didn't fit" : "The text didn't fit on the button") + ", so it was shortened to " + quoted(text.replace(/\s+/g, " ")) + "."; },
     lightLeft: function (where, light) { return (where || "That game profile") + " doesn't have the status light " + quoted(light) + ", so that step was left out."; },
     holdsAgain: "Holding is back on, because the button moved."
   };

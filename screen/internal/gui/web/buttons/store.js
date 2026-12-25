@@ -65,8 +65,8 @@
       });
     };
     s.nameOf = nameOf;
-    s.called = function (side) {
-      return s.isShown(side) ? nameOf(side) : words.onDevice(nameOf(side), api.names.inSentence(side.device));
+    s.notRead = function (side) {
+      return words.notRead(nameOf(side), s.isShown(side) ? "" : api.names.inSentence(side.device));
     };
     s.giveName = function (res, side) {
       res.name = res.name === undefined ? nameOf(side) : res.name;
@@ -83,7 +83,7 @@
       var all = changes();
       var changed = all.filter(function (one) { return !one.taken; });
       return all.filter(function (one) { return one.taken; }).map(function (one) {
-        return one.says + " " + words.saveOrDiscardThere(one.taken.now);
+        return one.says + " " + words.saveOrDiscardThere(one.taken.now, one.whose);
       }).concat(changed.map(function (one) { return one.says; }), changed.length ? words.saveOrDiscard : []).join(" ");
     };
     s.edit = function () {
@@ -113,7 +113,7 @@
         var name = nameOf(side);
         var taken = isTaken(side.clashed) && side.clashed;
         return {
-          taken: taken,
+          taken: taken, whose: taken && taken.was,
           says: taken ? words.tookPlace(taken.now, taken.was, device) : name ? words.changedElsewhere(name, device) : words.goneElsewhere(device)
         };
       }));
@@ -164,7 +164,7 @@
         if (!isNewest()) {
           return latest;
         }
-        s.problem = api.plainError(words.notRead(s.called({ device: device.id, profile: s.profile })), err);
+        s.problem = api.plainError(s.notRead({ device: device.id, profile: s.profile }), err);
         s.changed();
         return false;
       }
@@ -360,7 +360,7 @@
           return lose(lost[mode]);
         }
         if (!res || !res.ok || !Array.isArray(res.source) || !Array.isArray(res.target)) {
-          return lose(res && res.error || api.plainError(words.notRead(s.called(to)), words.noReason));
+          return lose(res && res.error || api.plainError(s.notRead(to), words.noReason));
         }
         put(res, at, mode, to, other);
         return true;
@@ -369,7 +369,7 @@
           return false;
         }
         s.placing = null;
-        return lose(api.plainError(words.notRead(s.called(to)), err));
+        return lose(api.plainError(s.notRead(to), err));
       });
     }
 
