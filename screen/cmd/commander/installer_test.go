@@ -102,6 +102,11 @@ func TestInstallerScript(t *testing.T) {
 			t.Errorf("commander.iss lacks %s", want)
 		}
 	}
+	for _, own := range []string{"{userappdata}", "{localappdata}"} {
+		if !strings.Contains(iss, "RecycleExcept(ExpandConstant('"+own+`\Commander'), KeptFolder);`) || strings.Contains(iss, "Recycle(ExpandConstant('"+own) {
+			t.Errorf("the uninstaller can delete a kept configuration folder in %s", own)
+		}
+	}
 	for _, no := range []string{"[InstallDelete]", "[UninstallDelete]"} {
 		if strings.Contains(iss, no) {
 			t.Errorf("commander.iss has %s, which deletes files whoever made them", no)

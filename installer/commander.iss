@@ -141,7 +141,7 @@ var
   PreviousDir: String;
   { What the uninstaller deletes after the program is gone: the
     configuration folder ('' keeps it) and Commander's settings and logs. }
-  ConfigToDelete: String;
+  ConfigToDelete, KeptFolder: String;
   DeleteOwn: Boolean;
 
 { SettingValue finds the line "Key = value" at the top of Commander's
@@ -603,7 +603,7 @@ var
   Op: TSHFileOpStruct;
   Res: Integer;
 begin
-  if not DirExists(Dir) then
+  if not DirExists(Dir) and not FileExists(Dir) then
     Exit;
   Op.Wnd := 0;
   Op.wFunc := FO_DELETE;
@@ -617,6 +617,34 @@ begin
   Res := SHFileOperation(Op);
   if Res <> 0 then
     Log('Could not move ' + Dir + ' to the Recycle Bin: ' + IntToStr(Res));
+end;
+
+procedure RecycleExcept(const Dir, Keep: String);
+var
+  Found: TFindRec;
+  Names: TStringList;
+  I: Integer;
+begin
+  if SameDir(Keep, Dir) then
+    Exit;
+  if not InDir(Keep, Dir) then begin
+    Recycle(Dir);
+    Exit;
+  end;
+  Names := TStringList.Create;
+  try
+    if FindFirst(AddBackslash(Dir) + '*', Found) then begin
+      repeat
+        if (Found.Name <> '.') and (Found.Name <> '..') then
+          Names.Add(AddBackslash(Dir) + Found.Name);
+      until not FindNext(Found);
+      FindClose(Found);
+    end;
+    for I := 0 to Names.Count - 1 do
+      RecycleExcept(Names[I], Keep);
+  finally
+    Names.Free;
+  end;
 end;
 
 { AskWhatToDelete asks whether the configuration folder goes too, focus on
@@ -633,6 +661,7 @@ var
   W: Integer;
 begin
   ConfigToDelete := '';
+  KeptFolder := SettingsFolder;
   DeleteOwn := False;
   if UninstallSilent then
     Exit;
@@ -697,8 +726,10 @@ begin
     Form.ClientHeight := KeepButton.Top + KeepButton.Height + ScaleY(16);
 
     Form.ActiveControl := KeepButton;
-    if Form.ShowModal = mrOk then
+    if Form.ShowModal = mrOk then begin
       ConfigToDelete := Folder;
+      KeptFolder := '';
+    end;
     DeleteOwn := OwnBox.Checked;
   finally
     Form.Free;
@@ -719,8 +750,8 @@ begin
     usPostUninstall:
       begin
         if DeleteOwn then begin
-          Recycle(ExpandConstant('{userappdata}\Commander'));
-          Recycle(ExpandConstant('{localappdata}\Commander'));
+          RecycleExcept(ExpandConstant('{userappdata}\Commander'), KeptFolder);
+          RecycleExcept(ExpandConstant('{localappdata}\Commander'), KeptFolder);
         end;
         if ConfigToDelete <> '' then begin
           Recycle(ConfigToDelete);

@@ -369,7 +369,10 @@ Kept unless the user chooses otherwise: the configuration folder, and
 WebView2 data). The configuration folder holds buttons, pictures and the
 saved default settings of each device, which nothing else has. The second
 question shows its full path, and its focus is on Keep folder; a checkbox on
-it, off, also deletes Commander's settings and logs. Deleted folders go to
+it, off, also deletes Commander's settings and logs. A configuration folder in
+`%APPDATA%\Commander` or `%LOCALAPPDATA%\Commander` that the user keeps stays:
+everything beside it goes, and the folders it is in stay (`RecycleExcept`).
+Deleted folders go to
 the Recycle Bin (`SHFileOperation` with undo, from the uninstaller's
 script), so a wrong click can be undone. At the end Inno shows its fixed
 "Commander has been uninstalled.", without the path of a kept folder.
