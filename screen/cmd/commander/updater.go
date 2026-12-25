@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -84,6 +83,7 @@ type updater struct {
 	// there; ok is false for a portable or bare Commander, which has no
 	// entry. nil: there is none.
 	appsList func(tag string) (ok bool, err error)
+	files    updateFiles
 
 	// current is the running version, exe the running program's real path
 	// and dir the configuration folder the restarted Commander gets.
@@ -276,7 +276,8 @@ func splitQuestion(text string) (question, explanation string) {
 }
 
 // install asks the user, downloads rel next to the running program as
-// <exe>.new and swaps it in, keeping the old program as <exe>.old. A failure
+// <exe>.new and swaps it in, keeping the old program as <exe>.old, or under
+// the next free names (updateFiles). A failure
 // is notified and returned, with the notification's text as the error's;
 // the running Commander is left as it was. When
 // the user declines, restart and err are both nil and the offer stays.
@@ -314,13 +315,19 @@ func (u *updater) install(ctx context.Context, rel update.Release) (restart func
 		return fail("Commander can't update itself in this folder. "+
 			"Move Commander to a folder of your own and start it from there. ("+err.Error()+")", err)
 	}
-	newFile := u.exe + ".new"
-	if err := os.Remove(newFile); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return fail("A file from an earlier update is in the way: "+err.Error(), err)
+	newFile, oldFile, failed := u.files.reserve(u.exe)
+	if failed != nil {
+		return fail(failed.text, failed.err)
 	}
+	defer func() {
+		if !installed {
+			if err := u.files.save("", ""); err != nil {
+				u.logf("the leftovers of an update are not noted: %v", err)
+			}
+		}
+	}()
 	u.logf("downloading Commander %s", rel.Tag)
 	if err := u.download(ctx, rel, newFile); err != nil {
-		os.Remove(newFile)
 		return fail(err.Error(), err)
 	}
 	u.swapMu.Lock()
@@ -330,7 +337,7 @@ func (u *updater) install(ctx context.Context, rel update.Release) (restart func
 		err = fmt.Errorf("canceled, Commander is ending: %w", err)
 		return fail(err.Error(), err)
 	}
-	undo, err := swapIn(u.exe)
+	undo, err := swapIn(u.exe, newFile, oldFile)
 	if err != nil {
 		u.swapMu.Unlock()
 		os.Remove(newFile)
@@ -345,7 +352,7 @@ func (u *updater) install(ctx context.Context, rel update.Release) (restart func
 	if cleared != nil {
 		cleared()
 	}
-	u.logf("Commander %s is in place; the old program is kept as %s", rel.Tag, u.exe+".old")
+	u.logf("Commander %s is in place; the old program is kept as %s", rel.Tag, oldFile)
 	return func() error { return u.restartWith(undo, rel.Tag) }, nil
 }
 

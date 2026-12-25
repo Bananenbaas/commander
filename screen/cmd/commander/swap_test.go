@@ -3,8 +3,10 @@
 package main
 
 import (
+	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -33,7 +35,7 @@ func TestSwapIn(t *testing.T) {
 	exe := filepath.Join(t.TempDir(), "commander.exe")
 	write(t, exe, "old")
 	write(t, exe+".new", "new")
-	if _, err := swapIn(exe); err != nil {
+	if _, err := swapIn(exe, exe+".new", exe+".old"); err != nil {
 		t.Fatal(err)
 	}
 	if read(t, exe) != "new" || read(t, exe+".old") != "old" || exists(exe+".new") {
@@ -44,7 +46,7 @@ func TestSwapIn(t *testing.T) {
 func TestSwapInWithoutNew(t *testing.T) {
 	exe := filepath.Join(t.TempDir(), "commander.exe")
 	write(t, exe, "old")
-	if _, err := swapIn(exe); err == nil {
+	if _, err := swapIn(exe, exe+".new", exe+".old"); err == nil {
 		t.Fatal("swapIn without .new succeeded")
 	}
 	if read(t, exe) != "old" || exists(exe+".old") {
@@ -56,7 +58,7 @@ func TestSwapUndo(t *testing.T) {
 	exe := filepath.Join(t.TempDir(), "commander.exe")
 	write(t, exe, "old")
 	write(t, exe+".new", "new")
-	undo, err := swapIn(exe)
+	undo, err := swapIn(exe, exe+".new", exe+".old")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,22 +70,87 @@ func TestSwapUndo(t *testing.T) {
 	}
 }
 
+func memUpdateFiles() updateFiles {
+	var newFile, oldFile string
+	return updateFiles{
+		load: func() (string, string, error) { return newFile, oldFile, nil },
+		save: func(n, o string) error { newFile, oldFile = n, o; return nil },
+	}
+}
+
 func TestCleanLeftovers(t *testing.T) {
-	for _, c := range []struct{ old, new bool }{{true, true}, {true, false}, {false, true}, {false, false}} {
+	for _, c := range []struct {
+		name    string
+		noted   [2]string
+		updated bool
+		left    []string
+		after   [2]string
+		ending  string
+	}{
+		{name: "nothing noted", left: []string{".old", ".new", ".old-2"}},
+		{name: "noted", noted: [2]string{".new", ".old-2"}, left: []string{".old"}},
+		{name: "after an update", noted: [2]string{".new", ".old-2"}, updated: true, left: []string{".old", ".old-2"}, after: [2]string{"", ".old-2"}, ending: ".old-2"},
+		{name: "after an update by an older version", updated: true, left: []string{".old", ".new", ".old-2"}, ending: ".old"},
+	} {
 		exe := filepath.Join(t.TempDir(), "commander.exe")
-		write(t, exe, "exe")
-		if c.old {
-			write(t, exe+".old", "o")
+		full := func(suffix string) string {
+			if suffix == "" {
+				return ""
+			}
+			return exe + suffix
 		}
-		if c.new {
-			write(t, exe+".new", "n")
+		for _, suffix := range []string{".old", ".new", ".old-2"} {
+			write(t, exe+suffix, "x")
 		}
-		if errs := cleanLeftovers(exe, false); len(errs) != 0 {
-			t.Errorf("%+v: errors %v", c, errs)
+		f := memUpdateFiles()
+		f.save(full(c.noted[0]), full(c.noted[1]))
+		if got := f.clean(exe, c.updated, t.Logf); got != full(c.ending) {
+			t.Errorf("%s: ending %q", c.name, got)
 		}
-		if exists(exe+".old") || exists(exe+".new") || read(t, exe) != "exe" {
-			t.Errorf("%+v: leftovers remain or exe changed", c)
+		for _, suffix := range []string{".old", ".new", ".old-2"} {
+			if want := slices.Contains(c.left, suffix); exists(exe+suffix) != want {
+				t.Errorf("%s: %s exists %v", c.name, suffix, !want)
+			}
 		}
+		if n, o, _ := f.load(); n != full(c.after[0]) || o != full(c.after[1]) {
+			t.Errorf("%s: noted %q, %q", c.name, n, o)
+		}
+	}
+}
+
+func TestCleanLeavesOtherPathsAlone(t *testing.T) {
+	exe := filepath.Join(t.TempDir(), "commander.exe")
+	other := filepath.Join(t.TempDir(), "commander.exe.old")
+	for _, path := range []string{other, exe, exe + ".new", exe + ".old-x", exe + ".oldest", filepath.Join(filepath.Dir(exe), "photo.old")} {
+		write(t, path, "x")
+		f := memUpdateFiles()
+		f.save("", path)
+		f.clean(exe, false, t.Logf)
+		if !exists(path) {
+			t.Errorf("removed %s", path)
+		}
+	}
+}
+
+func TestRemoveEnding(t *testing.T) {
+	exe := filepath.Join(t.TempDir(), "commander.exe")
+	write(t, exe+".old", "x")
+	f := memUpdateFiles()
+	f.save(exe+".new", exe+".old")
+	f.removeEnding(context.Background(), exe+".old", t.Logf)
+	if n, o, _ := f.load(); exists(exe+".old") || n != exe+".new" || o != "" {
+		t.Errorf("exists %v, noted %q, %q", exists(exe+".old"), n, o)
+	}
+	stays := filepath.Join(exe+".old", "file")
+	if err := os.Mkdir(exe+".old", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, stays, "x")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	f.removeEnding(ctx, exe+".old", t.Logf)
+	if _, o, _ := f.load(); o != exe+".old" {
+		t.Errorf("noted %q for a file that stays", o)
 	}
 }
 

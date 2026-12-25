@@ -89,7 +89,10 @@ refused above 64 MB.
 The file names below stand for the running executable's real path as
 `os.Executable` gives it, whatever the user named it (`commander.exe`,
 `commander-windows-amd64.exe`, ...): `<exe>`, `<exe>.new`, `<exe>.old`. The
-downloaded asset's own name is not used on disk.
+downloaded asset's own name is not used on disk. When a file with such a name
+is already there, the update takes the next free one, such as `<exe>.old-2`. It
+notes both paths in Commander's settings (`update_new`, `update_old`) before the
+download; without that note it doesn't start.
 
 1. Confirm with the user. The question is a task dialog
    (`TaskDialogIndirect`, Common Controls 6 from the manifest) titled
@@ -151,7 +154,7 @@ may still be ending, it retries taking the run lock and the per-user lock for
 up to 10 s before it gives up with the usual "already running" message. Once
 its tray icon is up it deletes `<exe>.old` and shows a balloon "Commander
 updated to v..."; if the delete fails it is left for the next start, which,
-like every start, quietly deletes a leftover `<exe>.old` or `<exe>.new`. The
+like every start, quietly deletes the files an update noted and no others. The
 argument parser accepts the flag next to the folder; the flag is not
 remembered and not written to the `Run` value.
 

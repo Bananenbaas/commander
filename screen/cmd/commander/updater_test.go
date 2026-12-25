@@ -105,6 +105,7 @@ func newTestUpdater(t *testing.T, current string, rels []update.Release, relErr 
 			f.logs = append(f.logs, fmt.Sprintf(format, args...))
 		},
 		start: func(string, []string) error { return errors.New("no starter in this test") },
+		files: memUpdateFiles(),
 	}
 	return u, f
 }
@@ -441,15 +442,69 @@ func TestInstallCanceledAfterDownload(t *testing.T) {
 	}
 }
 
-func TestInstallLeftoverNew(t *testing.T) {
+func TestInstallNotesItsFiles(t *testing.T) {
 	u, _ := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
-	write(t, u.exe+".new", "stale")
+	stale := u.exe + ".new-7"
+	write(t, stale, "stale")
+	write(t, u.exe+".old", "mine")
+	if err := u.files.save(stale, ""); err != nil {
+		t.Fatal(err)
+	}
+	var newDuring, oldDuring string
+	fetch := u.download
+	u.download = func(ctx context.Context, rel update.Release, dst string) error {
+		newDuring, oldDuring, _ = u.files.load()
+		return fetch(ctx, rel, dst)
+	}
+	if restart, err := u.install(context.Background(), beta2()); err != nil || restart == nil {
+		t.Fatalf("install = %v, %v", restart != nil, err)
+	}
+	if newDuring != u.exe+".new" || oldDuring != u.exe+".old-2" {
+		t.Errorf("noted before the download: %q, %q", newDuring, oldDuring)
+	}
+	if exists(stale) {
+		t.Error("the file of an earlier update stays")
+	}
+	if read(t, u.exe+".old-2") != "old" {
+		t.Error("the old program is not where it was noted")
+	}
+}
+
+func TestInstallFailsWithoutANote(t *testing.T) {
+	u, f := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
+	u.files.save = func(string, string) error { return errors.New("disk full") }
+	if _, err := u.install(context.Background(), beta2()); err == nil || err.Error() != "Commander can't save its settings." {
+		t.Errorf("install = %v", err)
+	}
+	if f.download != 0 || read(t, u.exe) != "old" {
+		t.Error("the update went on without a note of its files")
+	}
+}
+
+func TestFailedInstallLeavesNoNote(t *testing.T) {
+	u, _ := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
+	u.download = func(context.Context, update.Release, string) error { return errors.New("no network") }
+	if _, err := u.install(context.Background(), beta2()); err == nil {
+		t.Fatal("installed")
+	}
+	if n, o, _ := u.files.load(); n != "" || o != "" {
+		t.Errorf("noted %q, %q", n, o)
+	}
+}
+
+func TestInstallKeepsFilesItDidNotMake(t *testing.T) {
+	u, _ := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
+	write(t, u.exe+".new", "mine new")
+	write(t, u.exe+".old", "mine old")
 	restart, err := u.install(context.Background(), beta2())
 	if err != nil || restart == nil {
-		t.Fatalf("install over a stale .new = %v, %v", restart != nil, err)
+		t.Fatalf("install = %v, %v", restart != nil, err)
 	}
 	if read(t, u.exe) != "new" {
 		t.Errorf("exe holds %q", read(t, u.exe))
+	}
+	if !exists(u.exe+".new") || read(t, u.exe+".new") != "mine new" || read(t, u.exe+".old") != "mine old" {
+		t.Error("the update touched files it did not make")
 	}
 }
 

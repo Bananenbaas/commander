@@ -583,12 +583,21 @@ text: the body of the notification shown for it is also the error that
 `Deps.Install` returns, and `installUpdate` passes it on, so the Updates card shows the
 same words after "Could not install the update".
 
+Commander and the Setup delete only files Commander made. An update notes the
+paths of its download and of the old program in the settings (`update_new`,
+`update_old`; `updateFiles` in `cmd/commander/swap.go`) before it makes them,
+and picks names that are free (`commander.exe.old-2`), so a user's own
+`commander.exe.old` stays. The next start and the uninstaller remove what is
+noted, and only when it is next to the program and has such a name. Versions up
+to v0.3.0-beta.3 noted nothing and always wrote `<exe>.old`: after a start with
+`--updated-from` and no note, that file is the old program.
+
 Compatibility contract: from v0.1.0-beta.2 on, released Commanders rely on
 every later release keeping the `--updated-from <version>` argument, the asset
 names `commander-windows-amd64.exe` and `SHA256SUMS.txt`, the `sha256sum` line
 format with plain file names, the `vMAJOR.MINOR.PATCH[-pre]` tag scheme, and
-deleting `<exe>.old` and `<exe>.new` at start. Changing any of them breaks
-updates for installed Commanders. The installer adds two more: its
+deleting `<exe>.old` after a start with `--updated-from`. Changing any of them
+breaks updates for installed Commanders. The installer adds two more: its
 `AppId=Bananenbaas.Commander` (Windows keys the apps list entry
 `Bananenbaas.Commander_is1` on it, and `installed_windows.go` looks for that
 key) and the run lock's mutex name `Commander-KB7`, which its `AppMutex`

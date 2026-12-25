@@ -135,6 +135,8 @@ type settings struct {
 	// brings no such yes along.
 	PluginConsentTakenOver bool                         `toml:"plugin_consent_taken_over,omitempty"`
 	FolderLeftovers        map[string]map[string]string `toml:"folder_leftovers,omitempty"`
+	UpdateNew              string                       `toml:"update_new,omitempty"`
+	UpdateOld              string                       `toml:"update_old,omitempty"`
 }
 
 // SettingsError is an error of reading or saving the settings file: Read is

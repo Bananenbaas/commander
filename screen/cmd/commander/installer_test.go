@@ -102,6 +102,16 @@ func TestInstallerScript(t *testing.T) {
 			t.Errorf("commander.iss lacks %s", want)
 		}
 	}
+	for _, no := range []string{"[InstallDelete]", "[UninstallDelete]"} {
+		if strings.Contains(iss, no) {
+			t.Errorf("commander.iss has %s, which deletes files whoever made them", no)
+		}
+	}
+	for _, file := range []string{"LICENSE.txt", "OFL-*.txt", "THIRD-PARTY-NOTICES.txt"} {
+		if !strings.Contains(iss, "Source: \"{#SourceDir}\\"+file+"\"") || !strings.Contains(iss, "HasFile(Dir, '"+file+"')") {
+			t.Errorf("commander.iss doesn't both install %s and refuse a folder that has one", file)
+		}
+	}
 	if n := strings.Count(iss, `{autopf}\Commander`); n != 2 {
 		t.Errorf("commander.iss names the default program folder %d times, want 2: DefaultDirName and KnownDir", n)
 	}

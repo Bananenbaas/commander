@@ -38,11 +38,14 @@ func newUpdater(exe, dir string, notify func(title, text string, onClick func())
 			}
 			return setAppsListVersion(exe, tag)
 		},
+		files:   savedUpdateFiles,
 		current: version,
 		exe:     exe,
 		dir:     dir,
 	}
 }
+
+var savedUpdateFiles = updateFiles{load: appdata.LoadUpdateFiles, save: appdata.SaveUpdateFiles}
 
 // startProgram starts exe with args and lets it run on its own. Commander is
 // a program without a console, so no console window appears.

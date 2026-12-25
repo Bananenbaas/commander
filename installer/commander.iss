@@ -100,15 +100,6 @@ Source: "{#SourceDir}\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\OFL-*.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
-[InstallDelete]
-; Left by an update Commander installed itself.
-Type: files; Name: "{app}\commander.exe.old"
-Type: files; Name: "{app}\commander.exe.new"
-
-[UninstallDelete]
-Type: files; Name: "{app}\commander.exe.old"
-Type: files; Name: "{app}\commander.exe.new"
-
 [Icons]
 Name: "{autoprograms}\Commander"; Filename: "{app}\commander.exe"
 
@@ -258,6 +249,27 @@ begin
   Result := (A <> '') and (CompareText(FullDir(A), FullDir(B)) = 0);
 end;
 
+procedure RemoveUpdateFile(const Key, Name, Dir: String);
+var
+  V, S, Rest: String;
+begin
+  if not SettingValue(Key, V) or not TomlString(V, S) then
+    Exit;
+  if CompareText(Copy(ExtractFileName(S), 1, Length(Name)), Name) <> 0 then
+    Exit;
+  Rest := Copy(ExtractFileName(S), Length(Name) + 1, Length(S));
+  if (Rest <> '') and ((Copy(Rest, 1, 1) <> '-') or (StrToIntDef(Copy(Rest, 2, Length(Rest)), 0) < 2)) then
+    Exit;
+  if SameDir(ExtractFileDir(S), Dir) and FileExists(S) and not DeleteFile(S) then
+    Log('Could not remove ' + S + ', left by an update');
+end;
+
+procedure RemoveUpdateFiles(const Dir: String);
+begin
+  RemoveUpdateFile('update_new', 'commander.exe.new', Dir);
+  RemoveUpdateFile('update_old', 'commander.exe.old', Dir);
+end;
+
 function InDir(const Dir, Parent: String): Boolean;
 var
   P: String;
@@ -360,6 +372,15 @@ begin
     (not SameDir(Dir, KnownDir) or DirExists(AddBackslash(Dir) + 'config'));
 end;
 
+function HasFile(const Dir, Pattern: String): Boolean;
+var
+  Found: TFindRec;
+begin
+  Result := FindFirst(AddBackslash(Dir) + Pattern, Found);
+  if Result then
+    FindClose(Found);
+end;
+
 function UsedForOtherThings(const Dir: String): Boolean;
 begin
   Result := (CompareText(AddBackslash(ExtractFileDrive(Dir)), AddBackslash(Dir)) = 0) or
@@ -373,8 +394,9 @@ begin
     SameDir(Dir, ExpandConstant('{userappdata}')) or
     SameDir(Dir, ExpandConstant('{localappdata}')) or
     SameDir(Dir, ExpandConstant('{commonappdata}')) or
-    FileExists(AddBackslash(Dir) + 'LICENSE.txt') or
-    FileExists(AddBackslash(Dir) + 'THIRD-PARTY-NOTICES.txt');
+    HasFile(Dir, 'LICENSE.txt') or
+    HasFile(Dir, 'OFL-*.txt') or
+    HasFile(Dir, 'THIRD-PARTY-NOTICES.txt');
 end;
 
 function ProgramFolderProblem(const Dir: String): String;
@@ -691,6 +713,7 @@ begin
         { Start with Windows goes only when it starts this program. }
         if RunNames(ExpandConstant('{app}\commander.exe')) then
           RegDeleteValue(HKEY_CURRENT_USER, RunKey, RunValue);
+        RemoveUpdateFiles(ExpandConstant('{app}'));
         AskWhatToDelete;
       end;
     usPostUninstall:

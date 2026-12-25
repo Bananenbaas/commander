@@ -133,7 +133,8 @@ entry on it), `AppName=Commander`, `AppPublisher=Bananenbaas`,
 The program folder is the user's choice (see "Program folder" below; up to
 v0.3.0-beta.3 it was fixed). Files: `{app}\commander.exe` (the release's
 `commander-windows-amd64.exe`, renamed), the license texts and
-`THIRD-PARTY-NOTICES.txt`; `[InstallDelete]` removes `.old` and `.new`.
+`THIRD-PARTY-NOTICES.txt`. The Setup removes no other file; Commander itself
+removes what an update left (`docs/DEVELOPMENT.md`, the updater).
 Shortcut: `{autoprograms}\Commander.lnk`, without an argument.
 
 ### Pages and questions, in order
@@ -188,8 +189,9 @@ disk; the README says it can be deleted.
 - a folder that is used for other things: a drive's root, the Windows folder
   and all in it, Program Files, `%LocalAppData%\Programs`, the user's profile,
   Documents, Desktop, `%APPDATA%`, `%LOCALAPPDATA%` or `%ProgramData%` itself,
-  and a folder that has a `LICENSE.txt` or a `THIRD-PARTY-NOTICES.txt`. The
-  Setup has files with those two names, so it would write over the other
+  and a folder that has a `LICENSE.txt`, an `OFL-*.txt` or a
+  `THIRD-PARTY-NOTICES.txt`. The
+  Setup has files with those names, so it would write over the other
   program's and remove them on uninstall. Other files don't matter, as for the
   configuration folder;
 - the configuration folder the next page offers, or a folder in it, and the
@@ -356,7 +358,8 @@ Inno's uninstaller (`{app}\unins000.exe`, also reached from the apps list)
 first asks its own question, in Inno's box with Windows' Yes and No buttons,
 then checks the mutex, as Setup does, then asks the second question below.
 
-Removed: `{app}\commander.exe`, `.old` and `.new`, the license texts, the
+Removed: `{app}\commander.exe`, the files an update noted in the settings
+(`update_new`, `update_old`) when they are in `{app}`, the license texts, the
 uninstaller itself and the `{app}` folder when empty; the Start menu
 shortcut; the uninstall key; the Run value `Commander`, only when it names
 `{app}\commander.exe`.

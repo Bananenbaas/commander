@@ -276,12 +276,11 @@ func commander(args []string) int {
 	if exeErr != nil {
 		logf("cannot find commander.exe itself, so Start with Windows cannot be changed and updates cannot be installed: %v", exeErr)
 	}
+	// After a restart the old program may still be ending, so its .old is
+	// left to the retry once the tray is up.
+	ending := ""
 	if exe != "" {
-		// Files left by an update. After a restart the old program may still
-		// be ending, so its .old is left to the retry once the tray is up.
-		for _, err := range cleanLeftovers(exe, parsed.updatedFrom != "") {
-			logf("leftover of an update not removed: %v", err)
-		}
+		ending = savedUpdateFiles.clean(exe, parsed.updatedFrom != "", logf)
 	}
 	record := startRecord{
 		exe: exe, dir: dir,
@@ -428,8 +427,8 @@ func commander(args []string) int {
 	}
 	if parsed.updatedFrom != "" {
 		logf("updated from %s to %s", parsed.updatedFrom, version)
-		if exe != "" {
-			go func() { defer panics.Log(); removeOld(updCtx, exe+".old", logf) }()
+		if ending != "" {
+			go func() { defer panics.Log(); savedUpdateFiles.removeEnding(updCtx, ending, logf) }()
 		}
 		tr.Balloon(appTitle, control.UpdatedText(version))
 	}

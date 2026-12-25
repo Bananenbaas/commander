@@ -77,6 +77,8 @@ func hostileSettings(t *testing.T) settings {
 		PluginConsent:          map[string]pluginConsent{"evil": {Fingerprint: "fp", Seal: fakeSeal("theirs:", "evil", "fp")}},
 		PluginConsentTakenOver: true,
 		FolderLeftovers:        map[string]map[string]string{"c:/users": {"a": "b"}},
+		UpdateNew:              `C:\elsewhere\file.new`,
+		UpdateOld:              `C:\elsewhere\file.old`,
 	}
 	v := reflect.ValueOf(s)
 	for i := range v.NumField() {
@@ -113,6 +115,8 @@ func TestTakeOverPortableKeepsTheCurrentSettings(t *testing.T) {
 		PluginConsent:          map[string]pluginConsent{"weather": {Fingerprint: "fp", Seal: fakeSeal("mine:", "weather", "fp")}},
 		PluginConsentTakenOver: true,
 		FolderLeftovers:        map[string]map[string]string{"d:/old": {"a": "b"}},
+		UpdateNew:              `D:\commander\commander.exe.new`,
+		UpdateOld:              `D:\commander\commander.exe.old`,
 	}
 	home, config, file := portableFile(t)
 
