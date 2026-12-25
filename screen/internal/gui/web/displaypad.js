@@ -169,6 +169,7 @@
       onDirtyChange: function () {
         dirtyChanged();
       },
+      onPopup: api.onPopup, keepEditing: api.keepEditing,
       // Where Copy to... and Move to... can send a button.
       targets: api.targets,
       // A button moved or copied to another game profile: the page goes
@@ -851,7 +852,7 @@
     }
 
     function save() {
-      var first = buttons && buttons.dirty() ? buttons.save() : Promise.resolve(true);
+      var first = buttons && (buttons.dirty() || buttons.popup && buttons.popup.changed()) ? buttons.save() : Promise.resolve(true);
       return first.then(function (ok) {
         if (!ok) {
           pg.tab = "buttons";
@@ -899,6 +900,7 @@
 
     return {
       node: node,
+      popup: buttons ? buttons.popup : null,
       lead: function () {
         return LEAD;
       },
@@ -907,6 +909,7 @@
       dirty: isDirty,
       save: save,
       discard: discard,
+      putAway: buttons ? buttons.putAway : null,
       stopRecording: function () {
         if (buttons) {
           buttons.stopRecording();

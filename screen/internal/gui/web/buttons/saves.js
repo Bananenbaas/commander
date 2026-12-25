@@ -41,6 +41,10 @@
     };
   }
 
+  function versionOf(res, i) {
+    return Array.isArray(res.versions) ? res.versions[i] : res.version;
+  }
+
   function errorsIn(res) {
     return Array.isArray(res.errors) ? res.errors : [];
   }
@@ -104,7 +108,7 @@
       sides.forEach(function (side, i) {
         if (s.saved && s.isShown(side)) {
           s.follow(s.saved.buttons, side.buttons);
-          s.saved.version = Array.isArray(res.versions) ? res.versions[i] : res.version;
+          s.saved.version = versionOf(res, i);
           s.saved.buttons = side.buttons;
         }
       });
@@ -152,7 +156,7 @@
       return runs ? runs.then(whenFree) : Promise.resolve();
     }
 
-    function saveButton(page, position, button, opened) {
+    function saveButton(page, position, button, opened, begins) {
       var at = { page: page, position: position };
       var mine = Object.assign(D.copy(button), at);
       var from = opened || open(page, position);
@@ -161,8 +165,27 @@
         return Promise.resolve(answer("fields", "", bad));
       }
       return whenFree().then(function () {
-        return send(at, mine, from, false);
+        return !begins || begins() ? send(at, mine, from, false) : answer("gone");
       });
+    }
+
+    function keep(from, button) {
+      if (from.shows === s.shows && s.saved) {
+        s.outside = s.outside || !D.alike(stored(from), from.was);
+        s.draft = D.without(s.draft, from).concat(D.copy(button));
+        s.edit();
+      }
+    }
+
+    function savedElsewhere(sides, res) {
+      s.others = s.others.filter(function (other) {
+        return !sides.some(function (side, i) {
+          var is = side.device === other.device && side.profile === other.profile;
+          other.version = is ? versionOf(res, i) : other.version;
+          return is && D.same(side.buttons, other.buttons);
+        });
+      });
+      s.changed();
     }
 
     function open(page, position) {
@@ -188,12 +211,16 @@
       if (bad.length) {
         return refuse(at, bad);
       }
+      var sides = sending.sides(list, waiting);
       s.savingOne = true;
-      s.saving = sending.send(sending.sides(list, waiting), waiting.length > 0).then(function (res) {
+      s.saving = sending.send(sides, waiting.length > 0).then(function (res) {
         s.saving = null;
         s.savingOne = false;
         res = answered(res);
         if (from.shows !== s.shows) {
+          if (res.ok) {
+            savedElsewhere(sides, res);
+          }
           return answer("gone");
         }
         if (res.ok) {
@@ -235,7 +262,7 @@
     }
 
     function done(res, at, button, list, alone) {
-      s.saved.version = Array.isArray(res.versions) ? res.versions[0] : res.version;
+      s.saved.version = versionOf(res, 0);
       s.saved.buttons = D.copy(list);
       s.draft = alone ? D.without(s.draft, at).concat(D.copy(button)) : D.copy(list);
       s.faults = alone ? D.without(s.faults, at) : [];
@@ -275,13 +302,13 @@
       });
     }
 
-    return { open: open, saveButton: saveButton };
+    return { open: open, saveButton: saveButton, keep: keep };
   }
 
   function create(api, device, s, load) {
     var sending = sender(api, device, s);
     var one = buttonSaver(sending, s, load);
-    return { save: saver(sending, s, load), open: one.open, saveButton: one.saveButton };
+    return { save: saver(sending, s, load), open: one.open, saveButton: one.saveButton, keep: one.keep };
   }
 
   window.CommanderButtonSaves = { create: create };

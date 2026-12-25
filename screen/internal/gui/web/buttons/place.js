@@ -137,7 +137,7 @@
     });
     ui.dialog.addEventListener("close", close);
     ui.dialog.showModal();
-    var unfollow = window.CommanderButtonPopup.follow(function () {
+    var unfollow = window.CommanderButtonPopupFrame.follow(function () {
       stand(ui, shown.shape);
     });
     read();
@@ -340,7 +340,7 @@
       } else if (e.key === "Enter" && e.repeat) {
         e.preventDefault();
       } else if (e.key === "Tab") {
-        window.CommanderButtonPopup.keepTab(ui.dialog, e);
+        window.CommanderButtonPopupFrame.keepTab(ui.dialog, e);
       }
     }
 

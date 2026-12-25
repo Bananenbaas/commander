@@ -24,7 +24,6 @@
     kb7Profile: -1, // the KB7 profile the Buttons tab shows
     kb7Want: -1, // a profile just made, shown before the state lists it
     leaving: null, // what to do once the unsaved-changes question is answered
-    closing: 0,
     busy: {}, // control key: true while its call runs
     notes: {}, // control key: {text, error}
     noticeRunning: "", // the call of the changed-keyboard notice that runs
@@ -37,7 +36,6 @@
     owedError: "",
     savedAtRest: false, // the last save was made while Commander is not using the KB7
     unsent: false,
-    toldUnsaved: false,
     savedOff: -1, // the state's savedCount whose line is put away; -1 before the first state
     lost: false, // a call failed because the connection to Commander is gone
     mouseWork: "", // the id of the device a call of the mouse page writes to; "" while none runs
@@ -101,7 +99,7 @@
       return;
     }
     if (m.event === "__close") {
-      closeAsked();
+      closing.ask();
       return;
     }
     if (typeof m.event === "string") {
@@ -1413,6 +1411,11 @@
     if (!focusable(to) && key) {
       to = document.querySelector('[data-key="' + key.replace(/["\\]/g, "") + '"]');
     }
+    var popup = closing.popup();
+    if (popup && (!focusable(to) || to.closest("[inert]"))) {
+      popup.focus();
+      return;
+    }
     if (!focusable(to)) {
       to = document.getElementById("tab-" + app.tab);
     }
@@ -2498,9 +2501,23 @@
     });
   }
 
+  var closing = window.CommanderClosing.create({
+    editors: editors, dirtyEditors: dirtyEditors, typed: function () { return rename.typed(); }, render: render, close: closeWindow,
+    savingAll: function () { return app.savingAll; },
+    tell: function (unsaved) { tellWindow("__unsaved", unsaved); },
+    leave: function () { whenSaved(closeWindow); },
+    changed: dropLeaving, focusable: focusable, focusBack: focusBack
+  });
+
+  function dropLeaving() {
+    if (dirtyEditors().length === 0) {
+      app.leaving = null;
+    }
+  }
+
   function dirtyEditors() {
     var out = editors().filter(function (e) {
-      return e.ed.dirty();
+      return e.ed.dirty() || app.leaving === closeWindow && !!e.ed.popup && e.ed.popup.changed();
     });
     if (app.leaving === closeWindow && rename.typed()) {
       out.push(rename.editor());
@@ -2512,8 +2529,8 @@
   // editor a profile), so the redraw it asks for waits for that one.
   function onDirtyChange(dirty) {
     // The question stays while another tab still has changes.
-    if (!dirty && dirtyEditors().length === 0) {
-      app.leaving = null;
+    if (!dirty) {
+      dropLeaving();
     }
     if (dirty) {
       app.savedAtRest = false;
@@ -2537,32 +2554,6 @@
 
   function closeWindow() {
     tellWindow("__close");
-  }
-
-  var CLOSE_ANYWAY_MS = 5000;
-
-  function closeAsked() {
-    tellUnsaved(true);
-    editors().forEach(function (e) {
-      if (e.ed.stopRecording) {
-        e.ed.stopRecording();
-      }
-    });
-    if (!app.savingAll) {
-      whenSaved(closeWindow);
-    } else if (!app.closing) {
-      app.closing = Date.now();
-    } else if (Date.now() - app.closing >= CLOSE_ANYWAY_MS) {
-      closeWindow();
-    }
-  }
-
-  function tellUnsaved(again) {
-    var unsaved = dirtyEditors().length > 0 || rename.typed();
-    if (again || unsaved !== app.toldUnsaved) {
-      app.toldUnsaved = unsaved;
-      tellWindow("__unsaved", unsaved);
-    }
   }
 
   // unsavedText names the editors with changes, so Discard says what it
@@ -2602,12 +2593,13 @@
   }
   var saveAllBtn = barButton("save:all", "btn primary", "Save", saveAll);
   var discardAllBtn = barButton("save:discard", "btn", "Discard", discardAll);
-  var keepBtn = barButton("save:keep", "btn", "Keep editing", function () {
+  var keepBtn = barButton("save:keep", "btn", "Keep editing", keepEditing);
+  function keepEditing() {
     if (!app.savingAll) {
       app.leaving = null;
       render();
     }
-  });
+  }
   saveBar.appendChild(saveBarText);
   saveBar.appendChild(saveBarActs);
   var barFrom = null;
@@ -2737,10 +2729,7 @@
     }).then(function () {
       app.savingAll = false;
       app.leaving = null;
-      if (app.closing) {
-        go = closeWindow;
-      }
-      app.closing = 0;
+      go = closing.end() ? closeWindow : go;
       if (!failed && forKeyboard && keyboard().rest) {
         app.savedAtRest = true;
       }
@@ -2825,7 +2814,7 @@
 
   function drawSaveBar() {
     var dirty = dirtyEditors().length > 0;
-    tellUnsaved(false);
+    closing.tell(false);
     var asking = !!app.leaving && dirty;
     saveBar.hidden = !dirty;
     saveBar.classList.toggle("asking", asking);
@@ -3294,7 +3283,7 @@
       // While the folder does not load the list is empty; keep the profile
       // (and a draft in it) until it loads again.
       var shown = shownProfile();
-      if (!(dirtyEditors().length > 0 && app.kb7Profile >= 0)) {
+      if (!((dirtyEditors().length > 0 || closing.popupChanged()) && app.kb7Profile >= 0)) {
         app.kb7Profile = shown;
       }
       kb7Editors().forEach(function (e) {
@@ -3672,7 +3661,7 @@
       state: function () {
         return app.state;
       },
-      active: activeGameId,
+      active: activeGameId, onPopup: closing.onPopup, keepEditing: keepEditing,
       targets: buttonTargets,
       plugins: plugins,
       games: gameProfileNames
@@ -4852,7 +4841,10 @@
     // The save bar comes last in every page and sticks to its bottom.
     drawRestSaved();
     out.push(restSaved);
-    out.push(saveBar);
+    var asks = app.leaving === closeWindow && closing.popupChanged();
+    if (!asks) {
+      out.push(saveBar);
+    }
     drawSaveBar();
     var top = main.scrollTop;
     window.CommanderCommon.replaceKeeping(main, out);
@@ -4884,6 +4876,7 @@
         pg.stopRecording();
       }
     });
+    closing.askIn(asks ? saveBar : null);
     pollMixer(out.indexOf(mixerPanel) >= 0);
   }
 
@@ -5004,7 +4997,7 @@
   if (window.CommanderButtons) {
     editor = (kb7Buttons || window.CommanderButtons).create({
       call: call, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
-      atRest: atRest, targets: buttonTargets, plugins: plugins, games: gameProfileNames, names: NAMES,
+      atRest: atRest, targets: buttonTargets, plugins: plugins, games: gameProfileNames, names: NAMES, onPopup: closing.onPopup, keepEditing: keepEditing,
       savedNow: function () {
         app.savedAtRest = atRest();
         render();

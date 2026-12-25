@@ -338,6 +338,7 @@
       save: saves.save,
       opened: saves.open,
       saveButton: saves.saveButton,
+      keep: saves.keep,
       discard: function () {
         s.others = [];
         drop();

@@ -23,6 +23,24 @@
     };
   }
 
+  function say(n, text) {
+    if (n.textContent !== text) {
+      n.textContent = text;
+    }
+    n.hidden = !text;
+  }
+
+  function errorsOf(list, drawn) {
+    function said(at) {
+      return list.filter(function (e) {
+        return (DOES.indexOf(e.field) >= 0) === at;
+      }).map(function (e) {
+        return e.message;
+      });
+    }
+    return { shows: (drawn.error ? [drawn.error] : []).concat(said(false)), does: said(true) };
+  }
+
   function create(api) {
     var el = api.el;
     var device = api.device;
@@ -109,7 +127,7 @@
           watch.observe(n);
         });
       }
-      var covered = bar && bar.offsetHeight ? view.getBoundingClientRect().bottom - bar.getBoundingClientRect().top : 0;
+      var covered = bar && view.contains(bar) && bar.offsetHeight ? view.getBoundingClientRect().bottom - bar.getBoundingClientRect().top : 0;
       node.style.setProperty("--under", "calc(" + covered + "px + var(--s4))");
       S.apply(node, S.measure({
         columns: device.columns, rows: device.rows, ratio: device.ratio, pages: device.pages.length,
@@ -213,24 +231,6 @@
       }
     }
 
-    function say(n, text) {
-      if (n.textContent !== text) {
-        n.textContent = text;
-      }
-      n.hidden = !text;
-    }
-
-    function errorsOf(list, drawn) {
-      function said(at) {
-        return list.filter(function (e) {
-          return (DOES.indexOf(e.field) >= 0) === at;
-        }).map(function (e) {
-          return e.message;
-        });
-      }
-      return { shows: (drawn.error ? [drawn.error] : []).concat(said(false)), does: said(true) };
-    }
-
     function drawNotes(saved) {
       var shown = !set.hidden;
       say(lines.outside, store.outside() ? words.changedOutside + " " + words.saveOrDiscard : "");
@@ -248,6 +248,13 @@
           api.onDirtyChange(dirty);
         }
       }
+    }
+
+    function saveWaiting() {
+      return store.save().then(function (ok) {
+        goTo(ok ? null : store.firstError());
+        return ok;
+      });
     }
 
     function draw() {
@@ -280,6 +287,9 @@
     }
 
     store.onChange(function (fresh) {
+      if (store.problem() && !popup.saving()) {
+        popup.away();
+      }
       if (fresh) {
         pictures.again();
         cards.again();
@@ -306,7 +316,11 @@
     return {
       node: node,
       count: count,
+      popup: popup,
       show: function (profile) {
+        if (profile !== store.profile()) {
+          popup.away();
+        }
         if (store.show(profile)) {
           grid.choose(device.pages[0], 0);
         } else {
@@ -316,15 +330,21 @@
       refresh: store.refresh,
       dirty: store.dirty,
       save: function () {
-        return store.save().then(function (ok) {
-          goTo(ok ? null : store.firstError());
-          return ok;
-        });
+        return popup.changed() ? popup.save().then(function (ok) {
+          return ok && saveWaiting();
+        }) : saveWaiting();
       },
-      discard: store.discard,
+      discard: function () {
+        popup.leave();
+        store.discard();
+      },
       drop: store.drop,
       dropOn: grid.dropOn,
-      stopRecording: goals.close
+      putAway: goals.close,
+      stopRecording: function () {
+        goals.close();
+        popup.away();
+      }
     };
   }
 
