@@ -210,6 +210,22 @@ func TestLongLineEndsTheConnection(t *testing.T) {
 	}
 }
 
+func TestAnAnswerThatIsTooLongLeavesTheConnection(t *testing.T) {
+	h := func(ctx context.Context, call string, args json.RawMessage) (any, error) {
+		if call == "large" {
+			return strings.Repeat("x", MaxLine), nil
+		}
+		return echoHandler(ctx, call, args)
+	}
+	c, _, _ := startWith(t, h, nil)
+	if _, err := c.Call(context.Background(), "large", nil); err == nil || !strings.Contains(err.Error(), ErrLineTooLong.Error()) {
+		t.Errorf("a large answer: %v, want %v", err, ErrLineTooLong)
+	}
+	if got, err := c.Call(context.Background(), "double", map[string]int{"n": 1}); err != nil || string(got) != `{"n":2}` {
+		t.Errorf("the next call: %s, %v", got, err)
+	}
+}
+
 func TestCallAfterCloseFails(t *testing.T) {
 	c, _, _ := start(t, nil)
 	c.Close()

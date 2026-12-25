@@ -44,6 +44,9 @@ func (w *writer) send(m Message) error {
 	if err != nil {
 		return err
 	}
+	if len(b) > MaxLine {
+		return ErrLineTooLong
+	}
 	b = append(b, '\n')
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -124,7 +127,9 @@ func Serve(ctx context.Context, conn io.ReadWriteCloser, h Handler, events <-cha
 				defer wg.Done()
 				ans := answer(ctx, h, m)
 				<-slots
-				_ = out.send(ans)
+				if errors.Is(out.send(ans), ErrLineTooLong) {
+					_ = out.send(Message{ID: m.ID, Error: "bad result: " + ErrLineTooLong.Error()})
+				}
 			}()
 		}
 	}()

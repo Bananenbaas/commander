@@ -137,22 +137,20 @@ func (m *Manager) valuesLater() {
 	}
 }
 
-func (m *Manager) Values() map[string]map[string]Live {
+func (m *Manager) Values(id string) map[string]Live {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	out := map[string]map[string]Live{}
-	for id, p := range m.plugins {
-		if len(p.values) == 0 {
-			continue
+	out := map[string]Live{}
+	p := m.plugins[id]
+	if p == nil {
+		return out
+	}
+	for v, now := range p.values {
+		l := Live{Text: now.Text, Picture: now.Picture != "", Scale: now.Scale}
+		if c := now.Color; c != nil {
+			l.Color = fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B)
 		}
-		out[id] = make(map[string]Live, len(p.values))
-		for v, now := range p.values {
-			l := Live{Text: now.Text, Picture: now.Picture != "", Scale: now.Scale}
-			if c := now.Color; c != nil {
-				l.Color = fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B)
-			}
-			out[id][v] = l
-		}
+		out[v] = l
 	}
 	return out
 }

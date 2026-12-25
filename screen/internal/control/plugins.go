@@ -19,7 +19,7 @@ type Plugins interface {
 	Refresh()
 	SetOn(id string, on bool, yes string) (*plugin.Question, error)
 	Fill(b layout.Button) layout.Button
-	Values() map[string]map[string]plugin.Live
+	Values(id string) map[string]plugin.Live
 	Icon(id, icon, kind string) (plugin.Icon, error)
 }
 
@@ -64,9 +64,8 @@ type holdOut struct {
 }
 
 type pluginsOut struct {
-	Plugins []plugin.Info                     `json:"plugins"`
-	Values  map[string]map[string]plugin.Live `json:"values"`
-	Hold    holdOut                           `json:"hold"`
+	Plugins []plugin.Info `json:"plugins"`
+	Hold    holdOut       `json:"hold"`
 }
 
 type iconsArgs struct {
@@ -78,6 +77,7 @@ type iconsArgs struct {
 func (s *Service) pluginsCall(args json.RawMessage) (any, error) {
 	var a struct {
 		Refresh *bool      `json:"refresh"`
+		Values  *string    `json:"values"`
 		Icons   *iconsArgs `json:"icons"`
 	}
 	if len(args) > 0 {
@@ -88,22 +88,27 @@ func (s *Service) pluginsCall(args json.RawMessage) (any, error) {
 	if a.Icons != nil {
 		return s.pluginIcons(*a.Icons)
 	}
-	out := pluginsOut{
-		Values: map[string]map[string]plugin.Live{},
+	if a.Values != nil {
+		return map[string]any{"values": s.pluginValues(*a.Values)}, nil
+	}
+	if s.d.Plugins != nil && (a.Refresh == nil || *a.Refresh) {
+		s.d.Plugins.Refresh()
+	}
+	return pluginsOut{
+		Plugins: s.pluginList(),
 		Hold: holdOut{
 			StartMs: action.DangerHold.Milliseconds(),
 			LeastMs: action.MinDangerHold.Milliseconds(),
 			MostMs:  action.MaxHold.Milliseconds(),
 		},
+	}, nil
+}
+
+func (s *Service) pluginValues(id string) map[string]plugin.Live {
+	if s.d.Plugins == nil {
+		return map[string]plugin.Live{}
 	}
-	if s.d.Plugins != nil {
-		if a.Refresh == nil || *a.Refresh {
-			s.d.Plugins.Refresh()
-		}
-		out.Values = s.d.Plugins.Values()
-	}
-	out.Plugins = s.pluginList()
-	return out, nil
+	return s.d.Plugins.Values(id)
 }
 
 func (s *Service) pluginIcons(a iconsArgs) (any, error) {

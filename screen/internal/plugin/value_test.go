@@ -10,11 +10,14 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/action"
+	"github.com/Bananenbaas/commander/screen/internal/bridge"
 )
 
 func liveValue(t *testing.T, m *Manager, id string) string {
 	t.Helper()
-	v, ok := m.Values()["lim"][id]
+	v, ok := m.Values("lim")[id]
 	if !ok {
 		return "nothing"
 	}
@@ -72,6 +75,27 @@ func TestAValueReplacesTheWholeOldOne(t *testing.T) {
 	}
 }
 
+func TestTheLargestValuesOfAPluginFitInALineToTheWindow(t *testing.T) {
+	m, p, _ := helloPlug(t)
+	var ids []string
+	for i := range maxOffers {
+		ids = append(ids, fmt.Sprintf("%0*d", action.MaxIDLen, i))
+	}
+	handled(t, m, p, `{"hello":{"protocol":1,"values":[{"id":"`+strings.Join(ids, `"},{"id":"`)+`"}]}}`)
+	n := -1.2345678901234567e-7
+	for _, id := range ids {
+		handled(t, m, p, fmt.Sprintf(`{"value":{"id":%q,"text":%q,"color":"#ff3030","number":%v,"unit":%q,"min":%v,"max":1.2345678901234567e-7}}`,
+			id, strings.Repeat("<", maxText), n, strings.Repeat("<", maxUnit), n))
+	}
+	b, err := json.Marshal(m.Values("lim"))
+	if err != nil || len(m.Values("lim")) != maxOffers || len(b) > bridge.MaxLine*3/4 {
+		t.Errorf("%d values in %d bytes, %v; a line takes %d", len(m.Values("lim")), len(b), err, bridge.MaxLine)
+	}
+	if got := m.Values("gone"); got == nil || len(got) != 0 {
+		t.Errorf("a plugin that is not there: %v", got)
+	}
+}
+
 func TestAFloodOfValuesReachesTheDevicesCalmly(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		m, p, _ := helloPlug(t)
@@ -81,7 +105,7 @@ func TestAFloodOfValuesReachesTheDevicesCalmly(t *testing.T) {
 		last := ""
 		m.o.OnValues = func() {
 			values.Add(1)
-			last = m.Values()["lim"]["v"].Text
+			last = m.Values("lim")["v"].Text
 		}
 		for i := range 10000 {
 			handled(t, m, p, fmt.Sprintf(`{"value":{"id":"v","text":"%d"}}`, i))

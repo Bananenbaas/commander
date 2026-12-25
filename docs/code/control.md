@@ -12,7 +12,7 @@
 ## Buttons and plugins
 
 - `confirmOff` of a button carries the page and position it was given for. The window moves and copies buttons in its own drafts, so a save can't see where a button came from. `toFile` drops a `confirmOff` of another place, and the button has to be held again.
-- `plugins` with `icons` answers only the icons: 20 of them with the lists could pass the limit of 1 MiB a line between Commander and its window. With `refresh` false it doesn't look at the folder, for a menu that reads the values every second.
+- `plugins` with `icons` answers only the icons, and with `values` only the values of the plugin it names: with the lists they could pass the limit of 1 MiB a line between Commander and its window. The 1000 values of one plugin take at most about 700 KB, because JSON writes a `<` as 6 bytes; those of two plugins can already be too much. With `refresh` false it doesn't look at the folder.
 
 ## Locks
 
