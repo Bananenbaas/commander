@@ -272,6 +272,7 @@
     store.onChange(function (fresh) {
       if (fresh) {
         pictures.again();
+        cards.again();
       }
       draw();
     });

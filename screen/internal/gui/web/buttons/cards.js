@@ -4,7 +4,6 @@
 (function () {
   var W = window.CommanderButtonWords;
   var D = window.CommanderButtonDraft;
-  var EDGE_LEAST = 3;
   var made = 0;
 
   function fileName(path) {
@@ -13,21 +12,6 @@
 
   function plainName(path) {
     return fileName(path).replace(/\.(png|ttf|otf)$/i, "");
-  }
-
-  function light(color) {
-    var parts = /^#(..)(..)(..)/.exec(color).slice(1).map(function (two) {
-      var v = parseInt(two, 16) / 255;
-      return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
-    });
-    return parts[0] * 0.2126 + parts[1] * 0.7152 + parts[2] * 0.0722;
-  }
-
-  function isFaint(color) {
-    var card = getComputedStyle(document.documentElement).getPropertyValue("--bg-raised").trim();
-    var a = light(color);
-    var b = light(card);
-    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < EDGE_LEAST;
   }
 
   function nameIn(list, id) {
@@ -51,10 +35,15 @@
     var el = api.el;
     var node = el("div", "bcards");
     var changes = function () {};
+    var icons = window.CommanderButtonIcons.create(api);
+    var last = [null];
     var shows = card(W.shows.heading, "shows", 1);
     var does = card(W.steps.heading, "does", 3);
     node.appendChild(shows.node);
     node.appendChild(does.node);
+    icons.onNews(function () {
+      draw.apply(null, last);
+    });
 
     function card(title, key, step) {
       made += 1;
@@ -108,11 +97,20 @@
       })[0];
       var dot = el("span", "bpaint");
       dot.setAttribute("aria-hidden", "true");
-      if (/^#[0-9A-F]{6}/.test(value)) {
-        dot.style.setProperty("--paint", value);
-        dot.classList.toggle("faint", isFaint(value));
-      }
+      window.CommanderColors.paint(dot, value);
       return line(W.looks.color, [dot, words(paint ? paint.name : value)]);
+    }
+
+    function iconLine(button) {
+      if (!button.symbol) {
+        return line(W.looks.icon, [words("")]);
+      }
+      icons.load(button.symbol);
+      var png = icons.picture(button.symbol);
+      var tile = el("span", "bglyph-tile");
+      tile.setAttribute("aria-hidden", "true");
+      tile.appendChild(window.CommanderButtonIcons.picture(png));
+      return line(W.looks.icon, (png ? [tile] : []).concat(words(icons.entryOf(button.symbol).name)));
     }
 
     function linesOfShows(button) {
@@ -124,7 +122,7 @@
         line(W.shows.text, [words(button.title)]);
       return [
         first,
-        line(W.looks.icon, [words(button.symbol ? plainName(button.symbol) : "")]),
+        iconLine(button),
         colorLine(button),
         line(W.looks.font, [words(button.font ? plainName(button.font) : W.looks.fonts[0])])
       ];
@@ -180,17 +178,18 @@
 
     function draw(button, errors) {
       errors = errors || {};
+      last = [button, errors];
       fill(shows, button ? linesOfShows(button) : [], errors.shows || []);
       fill(does, button ? linesOfDoes(button) : [], errors.does || []);
     }
 
     return {
-      node: node, draw: draw,
+      node: node, draw: draw, again: icons.again,
       onChange: function (fn) {
         changes = fn;
       }
     };
   }
 
-  window.CommanderButtonCards = { create: create };
+  window.CommanderButtonCards = { create: create, plainName: plainName };
 })();

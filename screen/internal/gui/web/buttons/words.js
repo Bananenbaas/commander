@@ -75,6 +75,7 @@
     icon: "Icon",
     moreIcons: "More icons...",
     fromFile: "From a file",
+    noIcons: "Could not read the icons",
     color: "Color",
     anyColor: "Any color",
     hue: "Hue",
