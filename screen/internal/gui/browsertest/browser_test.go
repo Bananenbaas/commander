@@ -117,10 +117,16 @@ func (b *browser) stop() {
 	})
 }
 
+const pagesInABrowser = 4
+
 var shared struct {
 	once    sync.Once
 	browser *browser
 	err     error
+
+	mu    sync.Mutex
+	more  []*browser
+	pages map[*browser]int
 }
 
 var errNoBrowser = errors.New("the window's pages are not checked: Microsoft Edge is not installed")
@@ -144,19 +150,59 @@ func theBrowser(t testing.TB) *browser {
 	return shared.browser
 }
 
+func browserWithRoom(t testing.TB) *browser {
+	t.Helper()
+	b := theBrowser(t)
+	shared.mu.Lock()
+	defer shared.mu.Unlock()
+	if shared.pages == nil {
+		shared.pages = map[*browser]int{}
+	}
+	for _, one := range shared.more {
+		if shared.pages[one] < shared.pages[b] {
+			b = one
+		}
+	}
+	if shared.pages[b] >= pagesInABrowser {
+		exe, err := browserPath()
+		if err == nil {
+			b, err = startBrowser(exe)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		shared.more = append(shared.more, b)
+	}
+	shared.pages[b]++
+	t.Cleanup(func() {
+		shared.mu.Lock()
+		defer shared.mu.Unlock()
+		shared.pages[b]--
+	})
+	return b
+}
+
+func stopBrowsers() error {
+	shared.mu.Lock()
+	defer shared.mu.Unlock()
+	var strayed []error
+	for _, b := range append([]*browser{shared.browser}, shared.more...) {
+		if b != nil {
+			b.stop()
+			strayed = append(strayed, b.strayed)
+		}
+	}
+	return errors.Join(strayed...)
+}
+
 func mustHaveBrowser(ci string) bool { return ci != "" && ci != "false" && ci != "0" }
 
 func TestMain(m *testing.M) {
 	os.Exit(func() int {
-		defer func() {
-			if shared.browser != nil {
-				shared.browser.stop()
-			}
-		}()
+		defer stopBrowsers()
 		code := m.Run()
 		if shared.browser != nil {
-			shared.browser.stop()
-			if err := shared.browser.strayed; err != nil {
+			if err := stopBrowsers(); err != nil {
 				fmt.Println("FAIL:", err)
 				return max(code, 1)
 			}

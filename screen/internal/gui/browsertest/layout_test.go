@@ -127,6 +127,7 @@ func (p *page) layoutInEverySize(name string) {
 }
 
 func TestLayoutOfEveryPageAndTab(t *testing.T) {
+	alongside(t)
 	for _, theme := range themes {
 		t.Run(theme, func(t *testing.T) {
 			p := open(t, screen{theme: theme, named: true, setup: changes(t, "status words")})

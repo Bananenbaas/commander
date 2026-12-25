@@ -716,7 +716,7 @@ func TestLongWordsInTheMenu(t *testing.T) {
 }
 
 func TestMenuIsQuick(t *testing.T) {
-	p := openMenus(t, screen{}, thePlugin(), aPlugin("b", "Second", offered(manyValues, false), []object{}))
+	p := openMenus(t, screen{alone: true}, thePlugin(), aPlugin("b", "Second", offered(manyValues, false), []object{}))
 	p.valuesMenu()
 	var took float64
 	p.js(`(function (input) {
@@ -805,6 +805,7 @@ func (p *page) contrastOf(when, selector string) {
 }
 
 func TestLayoutOfTheMenu(t *testing.T) {
+	alongside(t)
 	long := strings.Repeat("Quantumspoolup", 4)
 	longOnes := aPlugin("long", strings.Repeat("Plugin name ", 5), []object{
 		{"id": "a", "name": long, "group": "Group of " + long, "example": []string{long}}, {"id": "b", "name": strings.Repeat("Shield power ", 6), "group": "Group of " + long, "example": []string{strings.Repeat("85% ", 20)}, "symbol": true},

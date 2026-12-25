@@ -290,7 +290,7 @@ func TestFullGameProfile(t *testing.T) {
 			t.Errorf("the places are %q", places)
 		}
 		var red bool
-		p.js(`document.querySelector("dialog.bmap [role=status]").classList.contains("error")`, &red)
+		p.js(`document.querySelector("dialog.bmap .bmap-line").classList.contains("error")`, &red)
 		same(t, "the line is an error", red, true)
 		p.press("ArrowDown", 0)
 		p.forward(time.Second)
@@ -684,6 +684,7 @@ func TestDialogOfPlacesOfAPageThatGoes(t *testing.T) {
 }
 
 func TestClosingTheWindowWithTheDialogOfPlaces(t *testing.T) {
+	alongside(t)
 	for name, on := range closingPages {
 		each(t, map[string]struct{ how, answer, focus string }{
 			name + ", copy": {copyButton, saveKeep, "button:copy"},
@@ -729,6 +730,7 @@ func TestClosingTheWindowWithTheDialogOfPlaces(t *testing.T) {
 }
 
 func TestDoubleClicksAndTheDialogOfPlaces(t *testing.T) {
+	alongside(t)
 	double := func(p *page, selector string) {
 		at := p.middle(selector)
 		for _, clicks := range []int{1, 2} {
@@ -774,6 +776,7 @@ func TestDoubleClicksAndTheDialogOfPlaces(t *testing.T) {
 }
 
 func TestDialogOfPlacesInEveryRoom(t *testing.T) {
+	alongside(t)
 	for _, on := range buttonPages[:2] {
 		t.Run(on.name, func(t *testing.T) {
 			t.Parallel()
@@ -818,6 +821,7 @@ func TestDialogOfPlacesInEveryRoom(t *testing.T) {
 }
 
 func TestLayoutOfTheDialogOfPlaces(t *testing.T) {
+	alongside(t)
 	cases := map[string]func(*page){
 		"copy": clicking(copyButton),
 		"move": clicking(moveButton),

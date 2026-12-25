@@ -148,6 +148,7 @@ func (p *page) rows() []rowSeen {
 }
 
 func TestArrowsOfTheSelectedLayer(t *testing.T) {
+	alongside(t)
 	for _, size := range []struct{ width, height int }{{1150, 950}, {900, 600}} {
 		t.Run(fmt.Sprint(size.width), func(t *testing.T) {
 			p := open(t, screen{width: size.width, height: size.height, setup: object{"settings": object{"sideWidth": 480}}})
@@ -199,6 +200,7 @@ func (p *page) lookOfLayer(n int) string {
 }
 
 func TestRoomOfTheArrowsBelongsToTheName(t *testing.T) {
+	alongside(t)
 	names := []string{"Status light", "Highlight keys", "Ripple", "Wave"}
 	for _, size := range []struct{ width, height int }{{1150, 950}, {900, 600}} {
 		t.Run(fmt.Sprint(size.width), func(t *testing.T) {
@@ -236,6 +238,7 @@ func TestRoomOfTheArrowsBelongsToTheName(t *testing.T) {
 }
 
 func TestLayoutOfTheLayers(t *testing.T) {
+	alongside(t)
 	const longName = "Landing gear down and the cargo doors open"
 	light := object{"fps": 0, "layers": []object{
 		{"effect": "wave", "enabled": true, "keys": []string{}, "leds": []int{}, "settings": object{}},

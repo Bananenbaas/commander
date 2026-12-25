@@ -308,6 +308,7 @@ func TestSkippedKeys(t *testing.T) {
 }
 
 func TestDialogDuringARecording(t *testing.T) {
+	alongside(t)
 	const question = `(function () {
 		var d = document.createElement("dialog"), a = document.createElement("button"), b = document.createElement("button");
 		a.dataset.key = "test:a";
@@ -365,6 +366,7 @@ func TestRecordingOnTheMousePage(t *testing.T) {
 }
 
 func TestLayoutOfARecording(t *testing.T) {
+	alongside(t)
 	cases := map[string]func(*page){
 		"keys": func(p *page) { clicking(ofStep("keys", 0))(p); p.down("ControlLeft", "ShiftLeft") },
 		"list": func(p *page) {

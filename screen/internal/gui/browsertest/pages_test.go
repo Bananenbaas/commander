@@ -33,6 +33,7 @@ var sizes = []struct{ width, height int }{{900, 760}, {1440, 900}, {1920, 1080}}
 var themes = []string{"dark", "light"}
 
 func TestEveryPageAndTab(t *testing.T) {
+	alongside(t)
 	for _, theme := range themes {
 		for _, size := range sizes {
 			t.Run(fmt.Sprintf("%s %d", theme, size.width), func(t *testing.T) {

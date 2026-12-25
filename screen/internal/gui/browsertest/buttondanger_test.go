@@ -292,6 +292,7 @@ func TestCancelAfterHoldingOff(t *testing.T) {
 }
 
 func TestHoldingOffOnAnotherPlace(t *testing.T) {
+	alongside(t)
 	card := func(p *page) string { return p.lines(secondCard)[1] + p.say(cardWarn) }
 	open := func(t *testing.T) *page {
 		p := onDanger(t, bothDevices["DisplayPad"], ejectAtOnce())
@@ -487,6 +488,7 @@ func TestDangerousActionOfAPluginThatIsOff(t *testing.T) {
 }
 
 func TestHoldingOffChangedOutside(t *testing.T) {
+	alongside(t)
 	file := func(version string, more object) object { return aProfile(version, aButton(0, "Lights", more)) }
 	t.Run("switched off in the file", func(t *testing.T) {
 		p := onDanger(t, bothDevices["DisplayPad"], with(runsAction("eject"), "confirmMs", 1500))
@@ -513,6 +515,7 @@ func TestHoldingOffChangedOutside(t *testing.T) {
 }
 
 func TestHoldingOffThatFails(t *testing.T) {
+	alongside(t)
 	const notOff = "Could not switch holding off. The button still runs after you hold."
 	held := with(runsAction("eject"), "confirmMs", 1500)
 	t.Run("the save", func(t *testing.T) {
@@ -607,6 +610,7 @@ func TestDangerInAContrastTheme(t *testing.T) {
 }
 
 func TestLayoutOfDanger(t *testing.T) {
+	alongside(t)
 	long := strings.TrimSpace(strings.Repeat("Quantumspoolup ", 4))
 	entry := func(name string) object {
 		return object{"id": idOf(name), "name": name, "group": "G", "confirm": true, "warning": strings.TrimSpace(strings.Repeat("You can lose your ship and everything in it. ", 5))[:200]}

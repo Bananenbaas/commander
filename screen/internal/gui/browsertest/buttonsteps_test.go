@@ -184,6 +184,7 @@ func TestFieldsOfTheSteps(t *testing.T) {
 }
 
 func TestTimeOfAWait(t *testing.T) {
+	alongside(t)
 	for _, typed := range []string{"0", "60001", ""} {
 		t.Run("typed "+typed, func(t *testing.T) {
 			p := stepsOpen(t, screen{}, object{"steps": []object{pressing("A"), waiting(400)}})
@@ -515,6 +516,7 @@ func TestHowLongToHold(t *testing.T) {
 }
 
 func TestHoldOfAReplacedStep(t *testing.T) {
+	alongside(t)
 	refuel := object{"plugin": "gauges", "action": "refuel"}
 	held := func(more object) *page { return stepsOpen(t, screen{setup: gauges()}, more) }
 	says := func(p *page) string { return p.whenItRuns() + " / " + p.say(".bslide") }
@@ -879,6 +881,7 @@ func TestLinesOfTheSteps(t *testing.T) {
 }
 
 func TestLayoutOfTheSteps(t *testing.T) {
+	alongside(t)
 	long := strings.Repeat("a long name ", 9)
 	cases := map[string]struct {
 		button object

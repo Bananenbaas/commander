@@ -96,6 +96,7 @@ const twiceAsLong = `(function () {
 }());`
 
 func TestPageWithWordsTwiceAsLong(t *testing.T) {
+	alongside(t)
 	for _, theme := range themes {
 		for _, on := range buttonPages {
 			t.Run(on.name+" "+theme, func(t *testing.T) {
@@ -129,6 +130,7 @@ func near(t *testing.T, what string, got, want float64) {
 }
 
 func TestLinesOfTheButtonPage(t *testing.T) {
+	alongside(t)
 	for _, size := range []struct{ width, height int }{{1150, 950}, {1410, 1284}} {
 		t.Run(fmt.Sprint(size.width), func(t *testing.T) {
 			p := open(t, screen{width: size.width, height: size.height})
@@ -181,6 +183,7 @@ func (p *page) buttonPage(name, page, tab string) {
 }
 
 func TestButtonPageInEveryRoom(t *testing.T) {
+	alongside(t)
 	for _, on := range buttonPages {
 		t.Run(on.name, func(t *testing.T) {
 			t.Parallel()
@@ -212,6 +215,7 @@ func TestButtonPageInEveryRoom(t *testing.T) {
 }
 
 func TestButtonPageInLittleRoom(t *testing.T) {
+	alongside(t)
 	for _, on := range buttonPages {
 		t.Run(on.name, func(t *testing.T) {
 			t.Parallel()

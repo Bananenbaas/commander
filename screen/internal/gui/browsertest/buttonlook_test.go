@@ -305,6 +305,7 @@ func TestLineOfAFailureGoes(t *testing.T) {
 }
 
 func TestIconWithANumber(t *testing.T) {
+	alongside(t)
 	setup := gauges(object{"id": "engine", "name": "Engine", "symbol": true}, object{"id": "engine-2", "name": "Engine two", "symbol": true})
 	for file, want := range map[string]string{
 		"gauges-engine":     "Engine now, Engine two",
@@ -732,6 +733,7 @@ func (p *page) contrast(what, front, back string, least float64) {
 }
 
 func TestLayoutOfTheLook(t *testing.T) {
+	alongside(t)
 	fresh := func(p *page) {
 		clicking(at(9))(p)
 		p.write(popupText, "Hello")

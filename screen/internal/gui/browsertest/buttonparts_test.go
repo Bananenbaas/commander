@@ -550,6 +550,7 @@ func TestPopupInAContrastTheme(t *testing.T) {
 }
 
 func TestLayoutOfThePopup(t *testing.T) {
+	alongside(t)
 	long := aButton(0, strings.Repeat("Quantum drive ", 12), nil)
 	cases := map[string]func(*page){
 		"step 1":      clicking(at(8)),

@@ -515,6 +515,7 @@ func TestChangedOutsideWhileThePopupIsOpen(t *testing.T) {
 }
 
 func TestPopupSaveWithWaitingChanges(t *testing.T) {
+	alongside(t)
 	t.Run("at another place", func(t *testing.T) {
 		p := open(t, screen{})
 		p.deleteAt(1)

@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -25,6 +27,7 @@ type screen struct {
 	state         string
 	named         bool
 	oldButtons    bool
+	alone         bool
 	before        string
 	plans         map[string]object
 }
@@ -42,13 +45,43 @@ type page struct {
 	errors []string
 }
 
-var pagesAtOnce = make(chan struct{}, 4)
+var (
+	pagesAtOnce = make(chan struct{}, max(pagesInABrowser, runtime.NumCPU()*3/4))
+	withAPage   sync.Map
+	besides     sync.Map
+)
+
+func alongside(t testing.TB) {
+	test, ok := t.(*testing.T)
+	if !ok || strings.Contains(t.Name(), "/") {
+		return
+	}
+	if _, already := besides.LoadOrStore(test, true); !already {
+		test.Parallel()
+	}
+}
+
+func waitForRoom(t testing.TB) {
+	for name := t.Name(); name != "."; name = path.Dir(name) {
+		if _, has := withAPage.Load(name); has {
+			return
+		}
+	}
+	pagesAtOnce <- struct{}{}
+	withAPage.Store(t.Name(), true)
+	t.Cleanup(func() {
+		withAPage.Delete(t.Name())
+		<-pagesAtOnce
+	})
+}
 
 func openPage(t testing.TB, s screen) *page {
 	t.Helper()
-	pagesAtOnce <- struct{}{}
-	t.Cleanup(func() { <-pagesAtOnce })
-	b := theBrowser(t)
+	if !s.alone {
+		alongside(t)
+	}
+	waitForRoom(t)
+	b := browserWithRoom(t)
 	p := &page{t: t, pipe: b.pipe, loaded: make(chan struct{}, 1), dragged: make(chan json.RawMessage, 1), track: trackOf(t)}
 	var made struct {
 		Context string `json:"browserContextId"`

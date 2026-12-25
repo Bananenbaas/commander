@@ -144,6 +144,7 @@ func TestPartThatFails(t *testing.T) {
 }
 
 func TestMovedButtonAndAnOutsideChange(t *testing.T) {
+	alongside(t)
 	moved := []string{"kb7 1 b2: 1:1 Horn, 1:2 Map, 1:8 LightsX"}
 	t.Run("while the popup is open", func(t *testing.T) {
 		p := threeButtons(t)
@@ -175,6 +176,7 @@ func TestMovedButtonAndAnOutsideChange(t *testing.T) {
 }
 
 func TestChangeWhileAButtonIsPlaced(t *testing.T) {
+	alongside(t)
 	t.Run("onto another profile", func(t *testing.T) {
 		p := open(t, screen{})
 		p.next("placeButton", object{"wait": true})
@@ -226,6 +228,7 @@ func TestChangeWhileAButtonIsPlaced(t *testing.T) {
 }
 
 func TestPopupDuringASaveOfTheBar(t *testing.T) {
+	alongside(t)
 	begin := func(t *testing.T) *page {
 		p := threeButtons(t)
 		p.dragAndDrop(at(0), at(8), still)
@@ -273,6 +276,7 @@ func TestPopupDuringASaveOfTheBar(t *testing.T) {
 }
 
 func TestProblemOfAnotherButton(t *testing.T) {
+	alongside(t)
 	const noKeys = "Pick the keys for this step."
 	for _, size := range []struct{ width, height int }{{1150, 950}, {900, 600}} {
 		t.Run(fmt.Sprint(size.width), func(t *testing.T) {
@@ -299,6 +303,7 @@ func TestProblemOfAnotherButton(t *testing.T) {
 }
 
 func TestReadOvertaken(t *testing.T) {
+	alongside(t)
 	late := func(p *page, position int) {
 		first := outside(position, "Chart")
 		first["wait"] = true

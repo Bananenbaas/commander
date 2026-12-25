@@ -70,6 +70,7 @@ func TestEverySaveIsNoted(t *testing.T) {
 }
 
 func TestASaveSucceedsFailsWaitsOrIsLate(t *testing.T) {
+	alongside(t)
 	const call = "saveGameProfile"
 	for name, c := range map[string]struct {
 		plan object

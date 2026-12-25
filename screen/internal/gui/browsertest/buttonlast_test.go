@@ -265,6 +265,7 @@ func (p *page) slowDoubleClick(selector string) {
 }
 
 func TestDoubleClickInTheMenu(t *testing.T) {
+	alongside(t)
 	menu := func(t *testing.T, more object) *page {
 		return stepsOpen(t, screen{width: 1150, height: 950, setup: withPlugins(thePlugin(), smallPlugin())}, more)
 	}
@@ -324,6 +325,7 @@ func TestDoubleClickThatOpensSomething(t *testing.T) {
 }
 
 func TestTextThatFitsItsFont(t *testing.T) {
+	alongside(t)
 	const asks = `fitTitle {"title":"Microsoft Flight","titleSize":"","font":""}`
 	program := func(p *page) {
 		p.next("__pickProgram", object{"change": object{"path": `C:\Games\Microsoft Flight Simulator 2024.exe`}})

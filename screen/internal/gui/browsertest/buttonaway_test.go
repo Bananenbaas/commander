@@ -132,6 +132,7 @@ func TestClosingTheWindowWithThePopupOpen(t *testing.T) {
 }
 
 func TestClosingTheWindowWithThePopupUnchanged(t *testing.T) {
+	alongside(t)
 	t.Run("with nothing waiting", func(t *testing.T) {
 		p := open(t, screen{})
 		p.fromNow()
@@ -202,6 +203,7 @@ func TestClosingTheWindowWithMoreThanThePopup(t *testing.T) {
 }
 
 func TestClosingTheWindowWithAPopupThatDoesNotSave(t *testing.T) {
+	alongside(t)
 	t.Run("as Commander refuses it", func(t *testing.T) {
 		p := open(t, screen{})
 		p.lightsX()
@@ -264,6 +266,7 @@ func TestClosingTheWindowWithAPopupThatDoesNotSave(t *testing.T) {
 }
 
 func TestClosingTheWindowWhileThePopupSaves(t *testing.T) {
+	alongside(t)
 	begin := func(t *testing.T, plan object) *page {
 		p := open(t, screen{})
 		p.lightsX()
@@ -671,6 +674,7 @@ func TestWorkDialogOverThePopup(t *testing.T) {
 }
 
 func TestWorkDialogAfterASaveOfThePopup(t *testing.T) {
+	alongside(t)
 	begin := func(t *testing.T) *page {
 		p := open(t, screen{})
 		p.lightsX()
@@ -790,6 +794,7 @@ func TestQuestionWhileRecordingInThePopup(t *testing.T) {
 }
 
 func TestWorkDialogWhileRecordingInThePopup(t *testing.T) {
+	alongside(t)
 	for name, first := range map[string]string{"one step": ofStep("keys", 0), "a sequence": addStep} {
 		t.Run(name, func(t *testing.T) {
 			p := stepsOpen(t, screen{}, object{"steps": []object{pressing("H")}})
@@ -833,6 +838,7 @@ func TestFocusAfterTheButtonBeforeTheSaveBarIsGone(t *testing.T) {
 }
 
 func TestLayoutOfTheQuestionInThePopup(t *testing.T) {
+	alongside(t)
 	for _, theme := range themes {
 		for name, on := range closingPages {
 			for _, side := range []int{0, 480} {

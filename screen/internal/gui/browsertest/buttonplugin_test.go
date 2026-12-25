@@ -261,6 +261,7 @@ func TestIconOfAValueThatFails(t *testing.T) {
 }
 
 func TestLastIconWithAValue(t *testing.T) {
+	alongside(t)
 	held := object{"wait": true}
 	t.Run("another value", func(t *testing.T) {
 		p := onThePad(t, screen{}, nil)
@@ -369,6 +370,7 @@ func TestActionsThatDoNotComeAlong(t *testing.T) {
 }
 
 func TestBackToATextOrAPicture(t *testing.T) {
+	alongside(t)
 	was := object{"steps": []object{}, "plugin": "", "titleX": 0.5, "titleY": 0.5}
 	t.Run("a text that was there", func(t *testing.T) {
 		p := onThePad(t, screen{}, was)
@@ -768,6 +770,7 @@ func TestPluginFieldsInAContrastTheme(t *testing.T) {
 }
 
 func TestLayoutOfPluginValues(t *testing.T) {
+	alongside(t)
 	long := strings.TrimSpace(strings.Repeat("Quantumspoolup ", 4))
 	longOne := aPlugin("long", strings.TrimSpace(strings.Repeat("Plugin name ", 5)), []object{{"id": "a", "name": long, "group": "G"}}, offered("# G\n"+long+"|Toggle, "+long, true))
 	type state struct {

@@ -239,6 +239,7 @@ func open(t testing.TB, s screen) *page {
 
 func each[T any](t *testing.T, cases map[string]T, check func(*testing.T, T)) {
 	t.Helper()
+	alongside(t)
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

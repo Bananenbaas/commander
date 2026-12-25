@@ -242,6 +242,7 @@ func TestNameOfALongFile(t *testing.T) {
 }
 
 func TestAnotherChoiceWhileAPictureLoads(t *testing.T) {
+	alongside(t)
 	begin := func(place string) *page {
 		p := open(t, screen{})
 		p.js(keepWork, nil)
@@ -364,6 +365,7 @@ func TestZoomOfAPicture(t *testing.T) {
 }
 
 func TestDragThePicture(t *testing.T) {
+	alongside(t)
 	t.Run("KB7", func(t *testing.T) {
 		p := openStage(t, false, aPicture(object{"pictureZoom": 3}))
 		p.dragBy(stage, 57.8, -28.9, still)
@@ -390,6 +392,7 @@ func TestDragThePicture(t *testing.T) {
 }
 
 func TestDragTheText(t *testing.T) {
+	alongside(t)
 	t.Run("KB7", func(t *testing.T) {
 		p := openStage(t, false, nil)
 		same(t, "the button before a drag", p.visible(moveBack), false)
@@ -471,6 +474,7 @@ func TestWhereThePreviewIsDragged(t *testing.T) {
 }
 
 func TestStateDuringADragOnThePreview(t *testing.T) {
+	alongside(t)
 	for name, more := range map[string]object{"the text": nil, "the picture": aPicture(object{"pictureZoom": 3})} {
 		t.Run(name, func(t *testing.T) {
 			p := openStage(t, false, more)
@@ -493,6 +497,7 @@ func TestStateDuringADragOnThePreview(t *testing.T) {
 }
 
 func TestEndOfADragOnThePreview(t *testing.T) {
+	alongside(t)
 	t.Run("Escape puts it back", func(t *testing.T) {
 		p := openStage(t, false, object{"titleX": 0.3, "titleY": 0.3})
 		p.dragBy(stage, 28.9, 0, func() {
@@ -701,6 +706,7 @@ func TestPictureInAContrastTheme(t *testing.T) {
 }
 
 func TestLayoutOfThePicture(t *testing.T) {
+	alongside(t)
 	type shot struct {
 		onPad bool
 		more  object

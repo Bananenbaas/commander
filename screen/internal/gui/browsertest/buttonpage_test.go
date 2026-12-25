@@ -479,6 +479,7 @@ func TestButtonDraft(t *testing.T) {
 }
 
 func TestLayoutOfTheButtonPage(t *testing.T) {
+	alongside(t)
 	seen := []struct{ width, height int }{{1150, 950}, {900, 600}, {1410, 1284}, {2560, 1440}}
 	for _, theme := range themes {
 		for _, at := range buttonPages {

@@ -323,6 +323,7 @@ func (p *page) shows(also string) []string {
 }
 
 func TestSpecialCases(t *testing.T) {
+	alongside(t)
 	want := map[string][]string{}
 	if !*record {
 		if err := json.Unmarshal([]byte(read(t, recordFile)), &want); err != nil {
@@ -384,6 +385,7 @@ func TestSpecialCasesAreOnRecord(t *testing.T) {
 	}
 }
 func TestLayoutOfSpecialCases(t *testing.T) {
+	alongside(t)
 	for _, theme := range themes {
 		for _, c := range specialCases {
 			t.Run(fmt.Sprintf("%s %s", c.name, theme), func(t *testing.T) {

@@ -674,6 +674,7 @@ func TestDraftOfWaitingChanges(t *testing.T) {
 }
 
 func TestPlaceOfTheDeleteButton(t *testing.T) {
+	alongside(t)
 	for _, on := range buttonPages {
 		t.Run(on.name, func(t *testing.T) {
 			t.Parallel()
@@ -733,6 +734,7 @@ func (p *page) clearOfTheBar(what, selector string) {
 }
 
 func TestFocusAboveTheSaveBar(t *testing.T) {
+	alongside(t)
 	for _, on := range buttonPages {
 		t.Run(on.name, func(t *testing.T) {
 			t.Parallel()
@@ -760,6 +762,7 @@ func TestFocusAboveTheSaveBar(t *testing.T) {
 }
 
 func TestLayoutOfWaitingChanges(t *testing.T) {
+	alongside(t)
 	problem := object{"file": "save.failed", "change": object{"errors": []object{
 		{"page": 1, "position": 3, "field": "action", "step": 0, "message": "Pick the keys for this step."},
 		{"page": 1, "position": 2, "field": "symbol", "step": -1, "message": "The symbol is gone."},
