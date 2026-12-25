@@ -226,6 +226,28 @@ func TestAnAnswerThatIsTooLongLeavesTheConnection(t *testing.T) {
 	}
 }
 
+func TestAnEventThatIsTooLongLeavesTheConnection(t *testing.T) {
+	ev := make(chan Message, 2)
+	c, _, _ := start(t, ev)
+	long, err := json.Marshal(strings.Repeat("x", MaxLine))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev <- Message{Event: "large", Data: long}
+	ev <- Message{Event: "next"}
+	select {
+	case m := <-c.Events():
+		if m.Event != "next" {
+			t.Errorf("event %q, want the one after the large one", m.Event)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no event after the large one")
+	}
+	if got, err := c.Call(context.Background(), "double", map[string]int{"n": 1}); err != nil || string(got) != `{"n":2}` {
+		t.Errorf("the next call: %s, %v", got, err)
+	}
+}
+
 func TestCallAfterCloseFails(t *testing.T) {
 	c, _, _ := start(t, nil)
 	c.Close()

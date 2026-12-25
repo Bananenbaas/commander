@@ -151,7 +151,7 @@ loop:
 				events = nil
 				continue
 			}
-			if err := out.send(ev); err != nil {
+			if err := out.send(ev); err != nil && !errors.Is(err, ErrLineTooLong) {
 				break loop
 			}
 		}

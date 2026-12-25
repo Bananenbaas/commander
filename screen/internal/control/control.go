@@ -159,6 +159,7 @@ type Service struct {
 	kb7Seen bool
 
 	pluginMark string
+	pluginsCut string
 
 	wake    chan struct{}
 	done    chan struct{}
@@ -360,6 +361,9 @@ func (s *Service) worker() {
 		if err != nil {
 			s.logf("control: state event: %v", err)
 			continue
+		}
+		if len(data) > maxStateEvent {
+			s.logf("control: a state event of %d bytes is too long for the window; it keeps the state it has", len(data))
 		}
 		select {
 		case <-s.done:
