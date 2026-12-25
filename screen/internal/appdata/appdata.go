@@ -129,11 +129,10 @@ type settings struct {
 	// id, each sealed for the Windows user (plugins.go); nil while there
 	// are none.
 	PluginConsent map[string]pluginConsent `toml:"plugin_consent,omitempty"`
-	// PluginConsentTakenOver says that the plugins switched on in the
-	// configuration folder in the old way were given a consent record once
-	// (TakeOverPluginConsents), or that there were none to take over: every
-	// settings file this version makes starts with it (update). After that
-	// a yes kept there counts for nothing.
+	// PluginConsentTakenOver is only for Commander 0.3.0-beta.1 to beta.3,
+	// which take over a yes from the configuration folder when it is
+	// missing: every save sets it (update), so going back to one of those
+	// brings no such yes along.
 	PluginConsentTakenOver bool                         `toml:"plugin_consent_taken_over,omitempty"`
 	FolderLeftovers        map[string]map[string]string `toml:"folder_leftovers,omitempty"`
 }
@@ -165,15 +164,11 @@ var settingsMu sync.Mutex
 func update(change func(s *settings)) error {
 	settingsMu.Lock()
 	defer settingsMu.Unlock()
-	s, found, err := loadUnlocked()
+	s, _, err := loadUnlocked()
 	if err != nil {
 		return &SettingsError{Read: true, Err: err}
 	}
-	if !found {
-		// A settings file this version makes has no consents of an older
-		// Commander to take over.
-		s.PluginConsentTakenOver = true
-	}
+	s.PluginConsentTakenOver = true
 	change(&s)
 	if err := save(s); err != nil {
 		return &SettingsError{Read: false, Err: err}

@@ -233,9 +233,9 @@ switched off, of devices Commander knows. A device that is off in `%APPDATA%`
 stays off. A key that is missing keeps what `%APPDATA%` has. Everything else
 stays as it is in `%APPDATA%`: the check for updates, the log's folder, detail
 and size, the leftovers of a moved folder and the plugins allowed. The
-settings are marked `plugin_consent_taken_over`, so the old yes in
-`plugins/settings.toml` counts for nothing either, and a plugin allowed only
-in the portable settings asks again when it is switched on. A file over 1 MiB
+old yes in `plugins/settings.toml` counts for nothing either, whether the
+take-over works or not (`docs/PLUGINS.md`), so a plugin allowed only in the
+portable settings asks again when it is switched on. A file over 1 MiB
 is refused, and so is a link in place of the file, of `config\commander` or of
 `config\`.
 

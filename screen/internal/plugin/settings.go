@@ -25,9 +25,9 @@ type Entry struct {
 	// On: the user switched the plugin on.
 	On bool `toml:"on"`
 	// Asked is the yes of a Commander from before the consent store: the
-	// user answered the question for this plugin. It is read only to take
-	// that yes over once (Manager.Start) and grants nothing after that;
-	// Commander never writes it as true.
+	// user answered the question for this plugin. It grants nothing and is
+	// read only to take it out of the file (Manager.scrub); Commander never
+	// writes it as true.
 	Asked bool `toml:"asked,omitempty"`
 }
 

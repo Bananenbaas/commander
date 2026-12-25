@@ -11,6 +11,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   a newer Setup keep that folder. If you choose another one later, the Setup
   removes the program from the old folder and keeps your settings.
 
+### Changed
+- After an update from v0.2.0-beta.3 or older, your plugins are off. Switch
+  each one on again in Settings: Commander asks once whether you trust it.
+  The earlier approval was in the configuration folder, where other programs
+  and people could have changed it.
+
 ### Fixed
 - An installed Commander no longer takes itself for the portable version when
   your settings are in a folder named `config` next to the program. It takes

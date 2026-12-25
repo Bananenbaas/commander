@@ -92,26 +92,16 @@ plugins are switched on; it allows nothing by itself:
 on = true
 ```
 
-Older versions of Commander kept the yes in this file as `asked = true`.
-When Commander is updated from such a version, it takes each such yes
-over once at its first start, with the files the plugin has at that
-moment, and takes `asked` out of the file. It knows it was updated when
-its own settings file exists but lacks the mark
-`plugin_consent_taken_over`, which every settings file of a newer version
-carries. A new installation, or one whose own settings file is gone,
-takes nothing over: those plugins ask. After that, `asked` in this file
-counts for nothing.
+Versions up to v0.2.0-beta.3 kept the yes in this file as `asked = true`.
+Commander takes `asked` out of the file at its next start and allows nothing
+because of it, also after an update from such a version: anyone who can write
+to the configuration folder can put that line there. Those plugins are off
+until the user switches them on again, which asks once.
 
-What this cannot tell apart:
-
-- Taking `plugin_consent_taken_over` out of Commander's own settings by
-  hand, or a save by an older version of Commander, which drops it, makes
-  the next start take over again.
-- A portable Commander keeps its own settings inside its folder. Such a
-  folder made by an older version and copied whole from someone else
-  brings that person's yes along once.
-- An older version that never wrote its own settings file leaves nothing
-  to show the update, so its plugins ask once.
+Versions v0.3.0-beta.1 to v0.3.0-beta.3 still took such a yes over when
+Commander's own settings lacked the mark `plugin_consent_taken_over`. Commander
+therefore keeps setting that mark whenever it saves its settings, so going
+back to one of those versions doesn't bring an old yes to life.
 
 ## The conversation
 

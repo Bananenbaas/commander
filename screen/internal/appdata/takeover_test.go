@@ -152,9 +152,6 @@ func TestTakeOverPortableOpensNoWayForConsents(t *testing.T) {
 				if got := mustTakeOver(t, home, config); !got.PluginConsentTakenOver {
 					t.Error("the settings are not marked")
 				}
-				if taken, err := TakeOverPluginConsents(map[string]string{"evil": "fp"}); taken || err != nil {
-					t.Errorf("TakeOverPluginConsents = %v, %v", taken, err)
-				}
 				if allowed, ignored := loadConsents(t); len(allowed) != 0 || ignored != 0 {
 					t.Errorf("consents %v, %d ignored", allowed, ignored)
 				}

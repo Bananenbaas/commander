@@ -51,14 +51,18 @@ func (l *logs) String() string {
 	return strings.Join(l.lines, "\n")
 }
 
-// start starts a Manager for dir. Without o.Consent it gets a new memStore
-// that was never taken over, so a plugin fakeDir switched on (with the yes
-// of an older Commander) is taken over and runs.
+// start starts a Manager for dir. Without o.Consent it gets a memStore that
+// allows the plugin fake with the files it has now, so one that fakeDir
+// switched on runs.
 func start(t *testing.T, dir string, o Options) (*Manager, *logs) {
 	t.Helper()
 	lg := &logs{}
 	if o.Consent == nil {
-		o.Consent = &memStore{}
+		store := &memStore{}
+		if fp, err := Fingerprint(pluginDir(dir)); err == nil {
+			store.recs = map[string]string{"fake": fp}
+		}
+		o.Consent = store
 	}
 	o.Dir, o.Version, o.Logf = dir, "v-test", lg.logf
 	m := New(o)
