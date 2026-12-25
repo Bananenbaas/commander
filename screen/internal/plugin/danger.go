@@ -19,6 +19,7 @@ const maxDangers = 10 * maxOffers
 var (
 	errNoHello      = errors.New("the plugin has not said yet what it offers")
 	errNotOffered   = errors.New("the plugin does not offer this action")
+	errNotReading   = errors.New("the plugin does not read what Commander sends")
 	errNotConfirmed = errors.New("a dangerous action that was not confirmed")
 )
 
@@ -124,6 +125,8 @@ func (m *Manager) dangerLocked(a action.Plugin) (dangerous bool, notNow error) {
 		notNow = ErrNotOn
 	case !p.greeted:
 		notNow = errNoHello
+	case p.deaf:
+		notNow = errNotReading
 	case !offered(p, a.Action, actionsOf):
 		notNow = errNotOffered
 	}
@@ -154,6 +157,19 @@ func (m *Manager) Action(a action.Plugin, confirmed bool) error {
 	m.mu.Unlock()
 	if full {
 		m.logFull(p)
+		return fmt.Errorf("plugin %s, action %s: %w", a.Plugin, a.Action, errNotReading)
 	}
 	return nil
+}
+
+func (m *Manager) notReading(p *plug, out chan []byte, err error) {
+	m.mu.Lock()
+	now := p.out == out
+	if now {
+		p.deaf = true
+	}
+	m.mu.Unlock()
+	if now {
+		m.logOnce(p, "input", fmt.Sprintf("no longer reads what Commander sends: %v", err))
+	}
 }

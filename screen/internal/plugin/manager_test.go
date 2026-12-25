@@ -842,7 +842,7 @@ func TestMessagesAPluginDoesNotReadAreDropped(t *testing.T) {
 		for range 5 {
 			m.Press("lim", "v", "displaypad/Desktop/0", true)
 		}
-		if err := m.Action(of("gear"), false); err != nil {
+		if err := m.Action(of("gear"), false); !errors.Is(err, errNotReading) {
 			t.Errorf("action with a full queue: %v", err)
 		}
 	}()

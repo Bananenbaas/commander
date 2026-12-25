@@ -474,7 +474,9 @@ since you switched it on. Switch it on again if you trust the new files."
 when its files are not the files the user said yes to.
 
 Commander drops messages to a plugin that does not read its input once 64
-are waiting, with one line in the log.
+are waiting, with one line in the log. **New:** a button then stops at its
+"Plugin action" step, as it does when your plugin has closed its standard
+input.
 
 ## Updating a plugin
 

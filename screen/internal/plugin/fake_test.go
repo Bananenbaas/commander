@@ -82,6 +82,15 @@ func fakePlugin(args []string) int {
 			fmt.Fprintf(os.Stderr, "after %d\n", i)
 		}
 		return 0
+	case "closedin":
+		say(out, hello)
+		out.Flush()
+		os.Stdin.Close()
+		say(out, map[string]any{"value": map[string]any{"id": "shields", "text": "74"}})
+		out.Flush()
+		for {
+			time.Sleep(time.Hour)
+		}
 	case "deaf":
 		say(out, hello)
 		out.Flush()

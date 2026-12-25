@@ -9,6 +9,8 @@
 
 - `Options.OnChange` and `Options.OnValues` are called from the Manager's own goroutines. While they wait, the plugin's messages wait too.
 - `OnValues` is apart from `OnChange` because a changed value doesn't change `List`. Writing out that list for every value took most of the time of a value (0.1 ms with 372 entries). `valuesGap` limits it to 10 calls a second; the DisplayPad draws a key at most 4 times a second.
+- `plug.run` is the run that counts and is nil as soon as it has to stop. `plug.latest` is also set while that run is still stopping, which can take twice `Grace`. Until it is done its goroutine reads `plug.man` without the lock, so only change `man`, or start another run, when `latest` isn't alive.
+- A plugin that closes its input can go on sending values, so `plug.deaf` stops only its actions.
 - `SetOn` hashes the files without holding `Manager.mu`, because a large plugin takes a moment. After that it checks that the plugin is still the same one.
 
 ## Titles
