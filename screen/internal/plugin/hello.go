@@ -53,8 +53,10 @@ var entryFields = map[string][]string{
 
 func (m *Manager) hello(p *plug, body json.RawMessage) (bool, string) {
 	f, err := readFields(body)
+	m.noteDangers(p, dangersIn(f))
 	var protocol *int
 	if err != nil || f.into("protocol", &protocol) != nil {
+		m.markOffers(p)
 		m.logOnce(p, "hello", "a hello that cannot be read; ignored")
 		return false, ""
 	}
@@ -74,7 +76,7 @@ func (m *Manager) hello(p *plug, body json.RawMessage) (bool, string) {
 		View:    r.flag("view"),
 	}
 	m.iconsOf(p).mark(&h)
-	m.markDangerous(p, h.Actions)
+	m.markActions(p, h.Actions)
 	if m.takeOffers(p, &h) {
 		m.changed()
 	}
@@ -114,9 +116,9 @@ func listed(list []Named, id string) bool {
 }
 
 func (m *Manager) offersOf(r reader, key, kind string) []Named {
-	var list []json.RawMessage
-	if r.f.into(key, &list) != nil {
-		r.skip(key, "is not a list")
+	list, err := r.f.entries(key)
+	if err != nil {
+		r.skip(key, err.Error())
 	}
 	out := []Named{}
 	seen := map[string]int{}
@@ -133,7 +135,6 @@ func (m *Manager) offersOf(r reader, key, kind string) []Named {
 			m.logOnce(r.p, kind+" id "+short(id), fmt.Sprintf("%s id %q is not letters, digits, - and _, or comes twice; left out", kind, short(id)))
 			if twice && kind == kindAction {
 				again := reader{m: m, p: r.p, kind: kind, id: id, f: f}.entry(id)
-				out[at].Confirm = out[at].Confirm || again.Confirm
 				out[at].Warning = cmp.Or(out[at].Warning, again.Warning)
 			}
 			continue
@@ -170,9 +171,7 @@ func (r reader) entry(id string) Named {
 			n.Relative = false
 		}
 	}
-	if slices.Contains(known, "confirm") {
-		raw, asked := r.f["confirm"]
-		n.Confirm = asked && !isFalse(raw)
+	if slices.Contains(known, "warning") {
 		n.Warning = r.text("warning", maxWarning)
 	}
 	return n

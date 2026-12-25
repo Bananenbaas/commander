@@ -116,7 +116,9 @@ back to one of those versions doesn't bring an old yes to life.
 
 One JSON object per line, both ways, UTF-8, each line ended by `\n`. A
 line a plugin writes may be at most 64 KiB, its line end included. Each
-object has exactly one key, the kind of message. Empty lines are skipped.
+object has exactly one key, the kind of message. An object with more keys, also
+when it is the same key twice, is ignored with a line in the log. Empty lines
+are skipped.
 
 Ignore every message and every field you don't know. A later version of
 Commander can send more than this page describes.
@@ -363,8 +365,9 @@ do. It is for the question that Commander asks before the user switches holding
 off.
 
 Any `confirm` other than `false` counts as `true`, also `null` and a text.
-Commander remembers which actions had it. When a later version of your plugin
-leaves `confirm` out, buttons with that id still have to be held.
+Commander remembers which actions had it, also from a hello it ignores and for
+an action past the first 1000. When a later version of your plugin leaves
+`confirm` out, buttons with that id still have to be held.
 
 **Check for `features` first.** An earlier version of Commander ignores `confirm`
 and runs the action at one tap, also when a saved button has an action that your

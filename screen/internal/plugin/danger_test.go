@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -222,5 +223,87 @@ func TestAPluginWithoutEndToItsDangerousActionsHasToBeHeld(t *testing.T) {
 	}
 	if n := lg.count("every action of it has to be held"); n != 1 {
 		t.Errorf("%d lines about it, want 1", n)
+	}
+}
+
+func TestAMessageThatIsRefusedLosesNoDanger(t *testing.T) {
+	const danger, harmless = `{"protocol":1,"actions":[{"id":"gear"},{"id":"eject","confirm":true}]}`, `{"protocol":1,"actions":[{"id":"gear"},{"id":"eject"}]}`
+	for name, message := range map[string]string{
+		"two hellos, the dangerous one first": `{"hello":` + danger + `,"hello":` + harmless + `}`,
+		"two hellos, the dangerous one last":  `{"hello":` + harmless + `,"hello":` + danger + `}`,
+		"a hello beside another message":      `{"hello":` + danger + `,"log":"ready"}`,
+		"a hello that cannot be read":         `{"hello":{"protocol":"1","actions":[{"id":"eject","confirm":true}]}}`,
+	} {
+		m, p, lg := helloPlug(t)
+		handled(t, m, p, `{"hello":`+harmless+`}`)
+		wantDanger(t, m, name+", before it", "eject", false, nil)
+		handled(t, m, p, message)
+		wantDanger(t, m, name, "eject", true, nil)
+		if a := info(m, "lim").Actions; len(a) != 2 || a[0].Confirm || !a[1].Confirm {
+			t.Errorf("%s: the list says %+v", name, a)
+		}
+		handled(t, m, p, `{"hello":`+harmless+`}`)
+		wantDanger(t, m, name+", then a harmless hello", "eject", true, nil)
+		if err := m.Action(of("eject"), false); !errors.Is(err, errNotConfirmed) {
+			t.Errorf("%s: one tap: %v, want %v", name, err, errNotConfirmed)
+		}
+		if n := lg.count("ignored"); n != 1 {
+			t.Errorf("%s: %d lines about it, want 1:\n%s", name, n, lg)
+		}
+	}
+}
+
+func TestTwoHellosInOneMessageOfferNothing(t *testing.T) {
+	m, p, _ := helloPlug(t)
+	handled(t, m, p, `{"hello":{"protocol":1,"actions":[{"id":"eject","confirm":true}]},"hello":{"protocol":1,"actions":[{"id":"eject"}]}}`)
+	wantDanger(t, m, "without another hello", "eject", true, errNoHello)
+}
+
+func TestAMessageWithTheSameKeyTwiceIsIgnored(t *testing.T) {
+	m, p, lg := helloPlug(t)
+	handled(t, m, p, `{"log":"first","log":"second"}`)
+	if n := lg.count("a message is one object with one key; ignored"); n != 1 || len(lg.lines) != 1 {
+		t.Errorf("%d lines about it, want only that one:\n%s", n, lg)
+	}
+}
+
+func TestAnActionWithTwoIDsIsDangerousUnderBoth(t *testing.T) {
+	for _, ids := range []string{`"id":"gear","id":"eject"`, `"id":"eject","id":"gear"`, `"id":"gear","ID":"eject"`, `"id":7,"id":"eject"`} {
+		m, p, _ := helloPlug(t)
+		handled(t, m, p, `{"hello":{"protocol":1,"actions":[{`+ids+`,"confirm":true},{"id":"eject"}]}}`)
+		wantDanger(t, m, ids, "eject", true, nil)
+	}
+}
+
+func TestADangerousActionPastTheFirstThousandKeepsItsFlag(t *testing.T) {
+	m, p, _ := helloPlug(t)
+	list := make([]string, maxOffers)
+	for i := range list {
+		list[i] = fmt.Sprintf(`{"id":"a%d"}`, i)
+	}
+	handled(t, m, p, `{"hello":{"protocol":1,"actions":[`+strings.Join(list, ",")+`,{"id":"eject","confirm":true}]}}`)
+	wantDanger(t, m, "left out", "eject", true, errNotOffered)
+	handled(t, m, p, `{"hello":{"protocol":1,"actions":[{"id":"eject"}]}}`)
+	wantDanger(t, m, "offered later without confirm", "eject", true, nil)
+}
+
+func TestALineFullOfRepeatedKeysTakesLittleWork(t *testing.T) {
+	fill := func(start, part, end string) string {
+		return start + strings.Repeat(part, (MaxLine-len(start)-len(end))/len(part)) + end
+	}
+	for name, line := range map[string]string{
+		"lists of actions": fill(`{"hello":{"protocol":1`, `,"actions":[{}]`, `}}`),
+		"hellos":           fill(`{"log":"x"`, `,"hello":{"actions":[{}]}`, `}`),
+		"ids":              fill(`{"hello":{"protocol":1,"actions":[{"confirm":true`, `,"id":"a"`, `}]}}`),
+		"flags":            fill(`{"hello":{"protocol":1,"actions":[{"id":"a"`, `,"confirm":false`, `}]}}`),
+	} {
+		m, p, _ := helloPlug(t)
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		handled(t, m, p, line)
+		runtime.ReadMemStats(&after)
+		if mb := (after.TotalAlloc - before.TotalAlloc) >> 20; mb > 20 {
+			t.Errorf("%s: %d MB for a line of %d bytes, want at most 20", name, mb, len(line))
+		}
 	}
 }

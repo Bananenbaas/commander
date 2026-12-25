@@ -3,6 +3,7 @@
 package plugin
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -79,19 +80,75 @@ func (m *Manager) loadConfirms() {
 	}
 }
 
-func (m *Manager) markDangerous(p *plug, actions []Named) {
+func dangersIn(hello fields) (ids []string) {
+	list, _ := hello.entries("actions")
+	for _, raw := range list {
+		f, err := readFields(raw)
+		if err != nil || !f.confirms() {
+			continue
+		}
+		for _, raw := range f["id"] {
+			var id string
+			if json.Unmarshal(raw, &id) == nil && action.ValidID(id) {
+				ids = append(ids, id)
+			}
+		}
+	}
+	return ids
+}
+
+func (m *Manager) dangersOfRefused(p *plug, msg []field) {
+	var ids []string
+	for _, f := range msg {
+		if f.name != "hello" {
+			continue
+		}
+		if hello, err := readFields(f.raw); err == nil {
+			ids = append(ids, dangersIn(hello)...)
+		}
+	}
+	if len(ids) > 0 {
+		m.noteDangers(p, ids)
+		m.markOffers(p)
+	}
+}
+
+func (m *Manager) markLocked(p *plug, actions []Named) (changed bool) {
+	d := m.dangerous[p.man.ID]
+	for i := range actions {
+		a := &actions[i]
+		if dangerous := d.has(a.ID); a.Confirm != dangerous {
+			a.Confirm, changed = dangerous, true
+		}
+	}
+	return changed
+}
+
+func (m *Manager) markActions(p *plug, actions []Named) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.markLocked(p, actions)
+}
+
+func (m *Manager) markOffers(p *plug) {
+	m.mu.Lock()
+	changed := p.offers != nil && m.markLocked(p, p.offers.Actions)
+	m.mu.Unlock()
+	if changed {
+		m.changed()
+	}
+}
+
+func (m *Manager) noteDangers(p *plug, ids []string) {
 	id := p.man.ID
 	full := false
 	m.mu.Lock()
 	d := m.dangersLocked(id)
-	for _, a := range actions {
-		if a.Confirm && d.add(a.ID) {
+	for _, a := range ids {
+		if d.add(a) {
 			full = full || len(d.ids) > maxConfirms
 			p.owed = p.owed || len(d.ids) <= maxConfirms
 		}
-	}
-	for i := range actions {
-		actions[i].Confirm = d.has(actions[i].ID)
 	}
 	endless := d.endless
 	save := p.owed && m.o.Confirms != nil

@@ -912,27 +912,26 @@ func (m *Manager) handle(p *plug, ln []byte) (hello bool, bad string) {
 	if len(ln) == 0 {
 		return false, ""
 	}
-	var msg map[string]json.RawMessage
-	if err := json.Unmarshal(ln, &msg); err != nil {
+	msg, err := readObject(ln)
+	if err != nil || !json.Valid(ln) {
 		return false, badNotJSON
 	}
 	if len(msg) != 1 {
+		m.dangersOfRefused(p, msg)
 		m.logOnce(p, "shape", "a message is one object with one key; ignored")
 		return false, ""
 	}
-	for kind, body := range msg {
-		switch kind {
-		case "hello":
-			return m.hello(p, body)
-		case "value":
-			m.value(p, body)
-		case "signal":
-			m.signal(p, body)
-		case "log":
-			m.log(p, body)
-		default:
-			m.logOnce(p, "kind "+short(kind), fmt.Sprintf("unknown message %q; ignored", short(kind)))
-		}
+	switch kind, body := msg[0].name, msg[0].raw; kind {
+	case "hello":
+		return m.hello(p, body)
+	case "value":
+		m.value(p, body)
+	case "signal":
+		m.signal(p, body)
+	case "log":
+		m.log(p, body)
+	default:
+		m.logOnce(p, "kind "+short(kind), fmt.Sprintf("unknown message %q; ignored", short(kind)))
 	}
 	return false, ""
 }
