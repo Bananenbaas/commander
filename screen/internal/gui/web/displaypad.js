@@ -26,7 +26,7 @@
   }
 
   // What it says while Base Camp has the DisplayPad, as two sentences, made
-  // with the naming functions n: the banner of this page joins them, and the
+  // with the naming functions n: the notice of this page shows them, and the
   // sidebar's popover (app.js) shows them as they are, through
   // window.CommanderHeld, by the device's id.
   function baseCampLines(n) {

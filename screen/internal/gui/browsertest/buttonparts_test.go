@@ -424,7 +424,7 @@ func TestExplanationOfAField(t *testing.T) {
 		var other = document.createElement("button");
 		other.dataset.key = "pop:test:other";
 		other.textContent = "Other";
-		node.append(other, CommanderFields.help({ key: "pop:test:help", text: "`+words+`" }));
+		node.append(other, CommanderFields.help({ key: "pop:test:help", text: "`+words+`" }).node);
 		return { node: node, refresh: function () {}, focus: function () { other.focus(); }, end: function () {} };
 	} }, 0`, nil)
 	tip := func() string { return p.say(".btip") }

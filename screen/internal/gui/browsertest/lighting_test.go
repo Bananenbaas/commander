@@ -127,8 +127,8 @@ func TestLayersMovedWithTheKeyboard(t *testing.T) {
 	p.focusIsOn("on the other arrow", "Move Wave down")
 	p.press("Tab", withShift)
 	var before bool
-	p.js("document.activeElement.matches("+text(t, brightnessBox)+")", &before)
-	same(t, "the focus before the arrow that can be used is on the checkbox above the list", before, true)
+	p.js(`document.activeElement.matches(".lstrip .bstep-q")`, &before)
+	same(t, "the focus before the arrow that can be used is on the ? above the list", before, true)
 	p.press("Tab", 0)
 	p.press("Enter", 0)
 	p.layersAre("after one step down", "Status light, Wave, Highlight keys, Ripple")

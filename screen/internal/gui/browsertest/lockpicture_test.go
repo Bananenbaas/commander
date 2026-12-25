@@ -12,6 +12,8 @@ func init() {
 	comparedTests = append(comparedTests, TestLockPicture, TestDragTheLockPicture, TestLockPictureThatIsRefused, TestPercentagesHaveOneForm)
 }
 
+const screenWaits = "You have unsaved changes in Screen. / Save / Discard"
+
 const (
 	lockCard  = ".pedit .section:nth-of-type(2) .card"
 	lockShown = ".bpreview.lock"
@@ -67,7 +69,7 @@ func TestLockPicture(t *testing.T) {
 	same(t, "the calls", p.asked("importPicture"), []string{`importPicture {"path":"C:\\Example\\night.png","kind":"lock"}`})
 	same(t, "the card", strings.HasSuffix(p.say(lockCard), "Picture: example / Choose picture / Remove picture / "+crop), true)
 	same(t, "the preview", p.visible(lockShown+" img"), true)
-	p.bar("with a picture", padWaits)
+	p.bar("with a picture", screenWaits)
 	zoomed("at first", "100%", false)
 	clicking(lockButton("fill"))(p)
 	same(t, "the slider after Fill", p.value(lockZoom), "579")
@@ -110,7 +112,7 @@ func TestDragTheLockPicture(t *testing.T) {
 		same(t, "the status while the slider is dragged", p.seen().Status, "KB7 not connected")
 	})
 	same(t, "the status after that", p.seen().Status, goesOn)
-	p.bar("after the slider", padWaits)
+	p.bar("after the slider", screenWaits)
 }
 
 func TestLockPictureThatIsRefused(t *testing.T) {

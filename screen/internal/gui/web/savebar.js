@@ -8,7 +8,7 @@
     function measure() {
       var cover = main.contains(bar) && bar.offsetHeight ? main.getBoundingClientRect().bottom - bar.getBoundingClientRect().top : 0;
       var at = document.activeElement;
-      main.style.setProperty("--under", cover ? "calc(" + cover + "px + var(--s4))" : "0px");
+      main.style.setProperty("--under", "calc(" + cover + "px + var(--s4))");
       if (cover > was && main.contains(at) && !bar.contains(at) && at !== main && at.matches(":focus-visible")) {
         at.scrollIntoView({ block: "nearest" });
       }
