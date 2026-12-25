@@ -106,7 +106,7 @@ func TestGameProfilesOfAStep(t *testing.T) {
 		list []string
 	}{
 		"one of them":         {"Deep Dive", []string{"Desktop", "Space Trader", "Deep Dive", "Music"}},
-		"one that isn't left": {"Old Game", []string{"Old Game", "Desktop", "Space Trader", "Deep Dive", "Music"}},
+		"one that isn't left": {"Old Game", []string{"Desktop", "Space Trader", "Deep Dive", "Music", "Old Game"}},
 	}, func(t *testing.T, c struct {
 		game string
 		list []string

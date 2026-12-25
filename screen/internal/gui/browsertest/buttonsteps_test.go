@@ -454,7 +454,7 @@ func TestWhenTheButtonRuns(t *testing.T) {
 		same(t, "the choices", p.whenItRuns(), c.want)
 	})
 	t.Run("saved", func(t *testing.T) {
-		for choice, want := range map[string]string{atPress: "false 0", atAfter: "false 1000", atWhile: "true 0"} {
+		for choice, want := range byName(map[string]string{atPress: "false 0", atAfter: "false 1000", atWhile: "true 0"}) {
 			p := stepsOpen(t, screen{}, object{"confirmMs": map[bool]int{true: 700, false: 0}[choice == atPress]})
 			p.fromNow()
 			clicking(choice, popupSave)(p)

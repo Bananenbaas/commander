@@ -362,10 +362,10 @@ func TestButtonPageHeadsStandStill(t *testing.T) {
 		}).join("\n")`, &out)
 		return out
 	}
-	for name, tabs := range map[string][]string{
+	for name, tabs := range byName(map[string][]string{
 		"kb7":        {"buttons", "lighting", "mixer", "screen", "advanced"},
 		"displaypad": {"displaypad:buttons", "displaypad:screen", "displaypad:advanced"},
-	} {
+	}) {
 		p := open(t, screen{width: 1150, height: 950})
 		p.visitTab(name, tabs[0])
 		first := where(p)
@@ -489,7 +489,7 @@ func TestLayoutOfTheButtonPage(t *testing.T) {
 				p.buttonPage(at.name, at.page, at.tab)
 				for _, size := range seen {
 					p.resize(size.width, size.height)
-					for what, key := range map[string]string{"button": at.full, "empty": at.empty} {
+					for what, key := range byName(map[string]string{"button": at.full, "empty": at.empty}) {
 						p.choose(keyed(key))
 						p.pointAway()
 						p.js(`document.getElementById("main").scrollTop = 0`, nil)

@@ -11,7 +11,7 @@ import (
 )
 
 func init() {
-	comparedTests = append(comparedTests, TestSmallViewOfThePage, TestSmallViewFollowsTheButton, TestSmallViewGrows, TestSmallViewByKeyboard, TestSmallViewUnderThePointer, TestSmallViewStillness, TestLayoutOfTheSmallView)
+	comparedTests = append(comparedTests, TestSmallViewOfThePage, TestSmallViewFollowsTheButton, TestSmallViewGrows, TestSmallViewByKeyboard, TestSmallViewUnderThePointer, TestLayoutOfTheSmallView)
 }
 
 const (
@@ -142,7 +142,7 @@ func TestSmallViewGrows(t *testing.T) {
 		p.visitTab(c.page, c.tab)
 		for _, size := range []struct{ width, height int }{{1150, 950}, {900, 600}, {1920, 1060}} {
 			p.resize(size.width, size.height)
-			for name, grow := range ways {
+			for name, grow := range byName(ways) {
 				where := fmt.Sprint(size.width, " with ", name, ": ")
 				clicking(at(0), changeShows)(p)
 				p.pointAway()

@@ -232,7 +232,7 @@ func TestNoSaveAtTheQuestion(t *testing.T) {
 
 func TestFieldsOfTheStepsLineUp(t *testing.T) {
 	steps := append(runsAction("doors_open", "eject", "self_destruct")["steps"].([]object), object{"run": "a.exe", "args": []string{}}, object{"open": "https://example.invalid"})
-	for name, c := range bothDevices {
+	for name, c := range byName(bothDevices) {
 		p := onDanger(t, c, object{"steps": steps, "confirmMs": 1500})
 		clicking(at(0), changeDoes)(p)
 		for _, size := range []struct{ width, height int }{{1150, 950}, {900, 600}} {

@@ -5,6 +5,8 @@ package browsertest
 import (
 	"encoding/json"
 	"fmt"
+	"iter"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -245,6 +247,16 @@ func each[T any](t *testing.T, cases map[string]T, check func(*testing.T, T)) {
 			t.Parallel()
 			check(t, c)
 		})
+	}
+}
+
+func byName[T any](all map[string]T) iter.Seq2[string, T] {
+	return func(yield func(string, T) bool) {
+		for _, name := range slices.Sorted(maps.Keys(all)) {
+			if !yield(name, all[name]) {
+				return
+			}
+		}
 	}
 }
 
