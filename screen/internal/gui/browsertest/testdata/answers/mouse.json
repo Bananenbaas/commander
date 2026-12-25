@@ -1,0 +1,40 @@
+{
+  "device": "g703",
+  "found": true,
+  "name": "G703 LIGHTSPEED Wireless Gaming Mouse w/ HERO",
+  "inCharge": "mouse",
+  "readable": true,
+  "profile": {
+    "sector": 1,
+    "base": "010100900120034006800c0000ffffffff00ffffffffffffffffffff3c00f000800100018001000280010004800100088001001090050000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0300000000001f406400000300000000001f406400000300000000001f403200000300000000001f40320000ff2cac",
+    "reportRate": 1000,
+    "dpi": [400, 800, 1600, 3200],
+    "defaultStep": 1,
+    "buttons": [
+      {"kind": "mouse", "button": "left", "fixed": true},
+      {"kind": "mouse", "button": "right", "fixed": true},
+      {"kind": "mouse", "button": "middle"},
+      {"kind": "key", "key": "F", "ctrl": true, "shift": false, "alt": false, "win": false},
+      {"kind": "mouse", "button": "forward"},
+      {"kind": "dpi", "dpi": "cycle"}
+    ],
+    "lighting": [
+      {"effect": "color", "color": "#00AAFF", "periodMs": 8000, "brightness": 100},
+      {"effect": "breathing", "color": "#FF9A3D", "periodMs": 4000, "brightness": 80}
+    ],
+    "still": {
+      "kind": "dimmed",
+      "brightness": 50,
+      "zones": [
+        {"effect": "color", "color": "#00AAFF", "periodMs": 8000, "brightness": 50},
+        {"effect": "breathing", "color": "#FF9A3D", "periodMs": 4000, "brightness": 40}
+      ]
+    },
+    "idle": {"dimAfter": 60, "offAfter": 240}
+  },
+  "defaults": {"exists": true, "taken": "2026-11-20"},
+  "battery": 82,
+  "dpiChoices": {"min": 100, "max": 25600, "step": 50},
+  "rates": [1000, 500, 250, 125],
+  "batteryText": "82%"
+}

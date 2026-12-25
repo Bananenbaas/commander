@@ -1,0 +1,14 @@
+{
+  "id": "profiles/space-trader.toml",
+  "file": "profiles/space-trader.toml",
+  "version": "g1",
+  "name": "Space Trader",
+  "shortName": "",
+  "program": "SpaceTrader.exe",
+  "kb7": 1,
+  "desktop": false,
+  "profiles": [{"number": 0, "name": "Desktop"}],
+  "taken": [{"number": 0, "name": "Desktop"}],
+  "displaypad": "own",
+  "places": [{"id": "kb7", "name": "KB7", "max": 5, "taken": [0]}]
+}

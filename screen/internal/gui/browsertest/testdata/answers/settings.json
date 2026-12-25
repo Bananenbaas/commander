@@ -1,0 +1,22 @@
+{
+  "startWithWindows": true,
+  "checkUpdates": true,
+  "theme": "dark",
+  "follow": "kb7",
+  "followDevices": [{"id": "kb7", "name": "KB7"}],
+  "folder": "C:\\Example\\Commander",
+  "logPath": "C:\\Example\\Logs\\commander.log",
+  "portable": false,
+  "batteryTray": "g703",
+  "batteryDevices": [{"id": "g703", "name": "G703"}],
+  "batteryOwnIcon": false,
+  "logDetail": "normal",
+  "logLimitMB": 4,
+  "logNoLimit": false,
+  "logUsedMB": 1,
+  "sideWidth": 232,
+  "sideWidthMin": 180,
+  "sideWidthMax": 480,
+  "sideWidthDefault": 232,
+  "sideStatusText": false
+}

@@ -1,0 +1,108 @@
+{
+  "version": "l1",
+  "light": {
+    "fps": 0,
+    "layers": [
+      {
+        "effect": "wave",
+        "enabled": true,
+        "keys": [],
+        "leds": [],
+        "settings": {
+          "colors": [
+            "#00AAFF",
+            "#7A3DFF",
+            "#FF3D9A"
+          ]
+        }
+      },
+      {
+        "effect": "ripple",
+        "enabled": true,
+        "keys": [],
+        "leds": [],
+        "settings": {
+          "color": "#FFFFFF"
+        }
+      },
+      {
+        "effect": "fixed",
+        "enabled": true,
+        "keys": [
+          "W",
+          "A",
+          "S",
+          "D"
+        ],
+        "leds": [
+          30,
+          43,
+          44,
+          45
+        ],
+        "settings": {
+          "color": "#FF9A3D"
+        }
+      },
+      {
+        "effect": "state",
+        "enabled": true,
+        "keys": [
+          "R"
+        ],
+        "leds": [
+          32
+        ],
+        "settings": {
+          "color": "#3DDC84",
+          "name": "Radio",
+          "toggle": "LAlt+R"
+        }
+      }
+    ]
+  },
+  "simple": {
+    "base": "wave",
+    "colors": [
+      "#00AAFF",
+      "#7A3DFF",
+      "#FF3D9A"
+    ],
+    "speed": 0.5,
+    "period": 4,
+    "direction": "right",
+    "ripple": {
+      "colors": [
+        "#FFFFFF"
+      ]
+    },
+    "highlight": {
+      "keys": [
+        "W",
+        "A",
+        "S",
+        "D"
+      ],
+      "color": "#FF9A3D"
+    },
+    "states": [
+      {
+        "name": "Radio",
+        "toggle": "LAlt+R",
+        "keys": [
+          "R"
+        ],
+        "color": "#3DDC84"
+      }
+    ]
+  },
+  "reason": "",
+  "stored": {
+    "mode": "color",
+    "color": "#00AAFF",
+    "brightness": 60
+  },
+  "states": [
+    "Radio"
+  ]
+}

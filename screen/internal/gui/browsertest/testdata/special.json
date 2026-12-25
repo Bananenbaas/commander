@@ -1,0 +1,679 @@
+{
+  "Commander answers late": [
+    "page: ",
+    "status: dot, Connecting to Commander",
+    "also: Connecting to Commander"
+  ],
+  "Commander does not answer at the start": [
+    "page: ",
+    "status: dot, Commander not responding",
+    "error: Commander not responding. Not connected.",
+    "also: Commander not responding. Not connected."
+  ],
+  "Commander not responding": [
+    "page: kb7 buttons",
+    "status: dot bad, Commander not responding",
+    "error: Commander isn't responding. It was working on the KB7.",
+    "focus: tab:buttons"
+  ],
+  "Commander starting": [
+    "page: kb7 buttons",
+    "status: dot, Starting",
+    "mark kb7: off: Starting"
+  ],
+  "Commander stopped": [
+    "page: kb7 buttons",
+    "status: dot, Stopped",
+    "mark kb7: off: Stopped"
+  ],
+  "DisplayPad did not take the pictures": [
+    "page: displaypad displaypad:buttons",
+    "status: dot ok, Running · Space Trader",
+    "notice: Could not send the pictures to the DisplayPad. The DisplayPad isn't responding.",
+    "notice: Mountain's Base Camp service (BaseCampService) is running. / ?",
+    "focus: nav:displaypad"
+  ],
+  "DisplayPad firmware not supported": [
+    "page: displaypad displaypad:buttons",
+    "status: dot, KB7 not in use by Commander",
+    "mark displaypad: alert: DisplayPad not in use by Commander / The DisplayPad is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
+    "mark g703: alert: G703 not in use by Commander / The G703 is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
+    "mark kb7: alert: KB7 not in use by Commander / The KB7 is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
+    "mark motherboard: alert: X570 AORUS MASTER not in use by Commander / The X570 AORUS MASTER is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
+    "notice: The DisplayPad is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
+    "focus: nav:displaypad"
+  ],
+  "DisplayPad incomplete": [
+    "page: displaypad displaypad:buttons",
+    "status: dot, KB7 not responding",
+    "mark displaypad: alert: DisplayPad not responding / Unplug the DisplayPad and plug it back in.",
+    "mark kb7: alert: KB7 not responding / Unplug the KB7 and plug it back in.",
+    "notice: The DisplayPad isn't responding. / Unplug the DisplayPad and plug it back in.",
+    "focus: nav:displaypad"
+  ],
+  "DisplayPad not connected": [
+    "page: displaypad displaypad:buttons",
+    "status: dot, KB7 not connected",
+    "mark displaypad: off: DisplayPad not connected",
+    "mark g703: off: G703 not connected",
+    "mark kb7: off: KB7 not connected",
+    "mark motherboard: off: X570 AORUS MASTER not connected",
+    "notice: DisplayPad not connected.",
+    "focus: nav:displaypad"
+  ],
+  "DisplayPad service not switched off": [
+    "page: displaypad displaypad:buttons",
+    "status: dot ok, Running · Space Trader",
+    "notice: You didn't allow the change at the Windows prompt, so the service is still running. / ?",
+    "focus: displaypad:service:off"
+  ],
+  "DisplayPad used by Base Camp": [
+    "page: displaypad displaypad:buttons",
+    "status: dot ok, Running · Space Trader",
+    "mark displaypad: alert: Base Camp is running and controls the DisplayPad. / Close Base Camp to use the DisplayPad here.",
+    "mark motherboard: alert: RGB Fusion is running and controls the X570 AORUS MASTER. / Close RGB Fusion to use the X570 AORUS MASTER here.",
+    "notice: Mountain's Base Camp service (BaseCampService) is running. / Commander can't use the DisplayPad. / ?",
+    "focus: nav:displaypad"
+  ],
+  "DisplayPad used by Base Camp, service off": [
+    "page: displaypad displaypad:buttons",
+    "status: dot ok, Running · Space Trader",
+    "mark displaypad: alert: Base Camp is running and controls the DisplayPad. / Close Base Camp to use the DisplayPad here.",
+    "mark motherboard: alert: RGB Fusion is running and controls the X570 AORUS MASTER. / Close RGB Fusion to use the X570 AORUS MASTER here.",
+    "notice: Base Camp is running and controls the DisplayPad. Close Base Camp to use the DisplayPad here.",
+    "focus: nav:displaypad"
+  ],
+  "G703 controlled by G HUB": [
+    "page: g703 g703:buttons",
+    "status: dot ok, Running · Space Trader",
+    "notice: G HUB is running and controls the G703. Close G HUB to use the G703 here.",
+    "focus: nav:g703"
+  ],
+  "G703 firmware not supported": [
+    "page: g703",
+    "status: dot, KB7 not in use by Commander",
+    "mark displaypad: alert: DisplayPad not in use by Commander / The DisplayPad is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
+    "mark g703: alert: G703 not in use by Commander / The G703 is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
+    "mark kb7: alert: KB7 not in use by Commander / The KB7 is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
+    "mark motherboard: alert: X570 AORUS MASTER not in use by Commander / The X570 AORUS MASTER is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
+    "notice: The G703 is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
+    "focus: nav:g703"
+  ],
+  "G703 not connected": [
+    "page: g703",
+    "status: dot, KB7 not connected",
+    "mark displaypad: off: DisplayPad not connected",
+    "mark g703: off: G703 not connected",
+    "mark kb7: off: KB7 not connected",
+    "mark motherboard: off: X570 AORUS MASTER not connected",
+    "focus: nav:g703",
+    "also: G703 not connected. Switch it on, or plug in its receiver."
+  ],
+  "G703 not readable": [
+    "page: g703 g703:buttons",
+    "status: dot ok, Running · Space Trader",
+    "notice: Could not read the profile in the G703. Restore the default settings to use it here.",
+    "focus: nav:g703"
+  ],
+  "G703 read fails": [
+    "page: g703",
+    "status: dot ok, Running · Space Trader",
+    "error: Could not read the G703. The mouse did not answer.",
+    "focus: nav:g703"
+  ],
+  "G703 services off": [
+    "page: g703 g703:advanced",
+    "status: dot ok, Running · Space Trader",
+    "notice: Logitech's LampArray service (Logitech LampArray Service) is switched off. / ?",
+    "focus: tab:g703:advanced",
+    "also: Logitech's LampArray service (Logitech LampArray Service) is switched off. / ?"
+  ],
+  "G703 without saved default settings": [
+    "page: g703 g703:advanced",
+    "status: dot ok, Running · Space Trader",
+    "notice: Logitech's LampArray service (Logitech LampArray Service) is running. / ?",
+    "focus: tab:g703:advanced",
+    "also: Default settings: the G703 as it was before using Commander. / Commander saves the default settings the first time it saves to the G703. / Restore default settings",
+    "also: Logitech's LampArray service (Logitech LampArray Service) is running. / ?"
+  ],
+  "KB7 change not finished": [
+    "page: kb7 buttons",
+    "status: dot ok, Running · Space Trader",
+    "notice: The KB7 no longer has your Commander settings. Commander's last change to it did not finish. / Restore Commander settings / Keep the KB7 as it is"
+  ],
+  "KB7 changed by other software": [
+    "page: kb7 buttons",
+    "status: dot ok, Running · Space Trader",
+    "notice: The KB7 no longer has your Commander settings. Other software changed it, or it was reset. / Restore Commander settings / Keep the KB7 as it is"
+  ],
+  "KB7 error": [
+    "page: kb7 buttons",
+    "status: dot bad, KB7 error",
+    "mark kb7: alert: KB7 error / Opening the sound of this PC failed",
+    "notice: Opening the sound of this PC failed. / Fix the configuration, then choose Reload configuration."
+  ],
+  "KB7 firmware not supported": [
+    "page: kb7 buttons",
+    "status: dot, KB7 not in use by Commander",
+    "mark displaypad: alert: DisplayPad not in use by Commander / The DisplayPad is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
+    "mark g703: alert: G703 not in use by Commander / The G703 is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
+    "mark kb7: alert: KB7 not in use by Commander / The KB7 is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
+    "mark motherboard: alert: X570 AORUS MASTER not in use by Commander / The X570 AORUS MASTER is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
+    "notice: The KB7 is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem."
+  ],
+  "KB7 incomplete": [
+    "page: kb7 buttons",
+    "status: dot, KB7 not responding",
+    "mark displaypad: alert: DisplayPad not responding / Unplug the DisplayPad and plug it back in.",
+    "mark kb7: alert: KB7 not responding / Unplug the KB7 and plug it back in.",
+    "notice: The KB7 isn't responding. / Unplug the KB7 and plug it back in."
+  ],
+  "KB7 not connected": [
+    "page: kb7 buttons",
+    "status: dot, KB7 not connected",
+    "mark kb7: off: KB7 not connected"
+  ],
+  "KB7 not in use": [
+    "page: kb7 advanced",
+    "status: dot, KB7 not in use by Commander",
+    "mark kb7: off: KB7 not in use by Commander",
+    "focus: tab:advanced",
+    "also: Commander is not using the KB7. / Restore Commander settings / Restores your buttons, names, lighting and pictures on the KB7."
+  ],
+  "KB7 not responding": [
+    "page: kb7 buttons",
+    "status: dot, KB7 not responding",
+    "mark kb7: alert: KB7 not responding / Close the menu on the KB7's screen. / If that doesn't help, unplug the KB7 and plug it back in.",
+    "notice: The KB7 isn't responding. / Close the menu on the KB7's screen. / If that doesn't help, unplug the KB7 and plug it back in."
+  ],
+  "KB7 on default settings": [
+    "page: kb7 advanced",
+    "status: dot, KB7 on default settings",
+    "mark kb7: off: KB7 on default settings",
+    "focus: tab:advanced",
+    "also: The KB7 is on its default settings. Commander is not using it. / Restore Commander settings / Restores your buttons, names, lighting and pictures on the KB7."
+  ],
+  "KB7 on factory settings": [
+    "page: kb7 advanced",
+    "status: dot, KB7 on factory settings",
+    "mark kb7: off: KB7 on factory settings",
+    "focus: tab:advanced",
+    "also: The KB7 is on factory settings. Commander is not using it. / Restore Commander settings / Restores your buttons, names, lighting and pictures on the KB7."
+  ],
+  "KB7 save asked again fails": [
+    "page: kb7 buttons",
+    "status: dot ok, Running · Space Trader",
+    "notice: Not sent to the KB7 yet. It goes there when the KB7 responds again. / Try again / Could not save to the KB7. saveToKB7: the KB7 is not available.",
+    "error: Could not save to the KB7. saveToKB7: the KB7 is not available.",
+    "focus: notice:saveToKB7"
+  ],
+  "KB7 save not sent yet": [
+    "page: kb7 buttons",
+    "status: dot ok, Running · Space Trader",
+    "notice: Not sent to the KB7 yet. It goes there when the KB7 responds again. / Try again"
+  ],
+  "KB7 save not sent, firmware": [
+    "page: kb7 buttons",
+    "status: dot, KB7 not in use by Commander",
+    "mark kb7: alert: KB7 not in use by Commander / The KB7 is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
+    "notice: Not sent to the KB7 yet. / Try again",
+    "notice: The KB7 is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem."
+  ],
+  "KB7 saved": [
+    "page: kb7 buttons",
+    "status: dot ok, Running · Space Trader",
+    "saved: Saved to the KB7. 3 pictures sent, 9 unchanged."
+  ],
+  "KB7 to unplug": [
+    "page: kb7 buttons",
+    "status: dot, KB7 not responding",
+    "mark kb7: alert: KB7 error / The KB7 did not take the last picture. / Unplug the KB7 and plug it back in.",
+    "notice: The KB7 did not take the last picture. / Unplug the KB7 and plug it back in."
+  ],
+  "KB7 used by Swarm II": [
+    "page: kb7 buttons",
+    "status: dot, Waiting for Swarm II to close",
+    "mark kb7: alert: Waiting for Swarm II to close",
+    "notice: Waiting for Swarm II to close"
+  ],
+  "KB7 without saved default settings": [
+    "page: kb7 advanced",
+    "status: dot ok, Running · Space Trader",
+    "focus: tab:advanced",
+    "also: Default settings: the KB7 as it was before using Commander. / Commander saves the default settings the first time it saves to the KB7. / Restore default settings / Commander stops using the KB7 until you restore your Commander settings. / Pictures and backgrounds are not part of the default settings. / Save as default settings",
+    "also: Erases everything on the KB7 and restores its factory settings: buttons, names, lighting effects, pictures and backgrounds. / Factory reset the KB7"
+  ],
+  "RGB Fusion runs": [
+    "page: motherboard motherboard:lighting",
+    "status: dot ok, Running · Space Trader",
+    "notice: Gigabyte's RGB Fusion (RGBFusion.exe) is running in the background. / ?",
+    "focus: nav:motherboard"
+  ],
+  "RGB Fusion starts with Windows": [
+    "page: motherboard motherboard:lighting",
+    "status: dot ok, Running · Space Trader",
+    "notice: Gigabyte's RGB Fusion has stopped, but it still starts with Windows. / ?",
+    "focus: nav:motherboard"
+  ],
+  "a long mark explained": [
+    "page: updates",
+    "status: dot, KB7 not in use by Commander",
+    "mark displaypad: alert: DisplayPad not in use by Commander / The DisplayPad is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
+    "mark g703: alert: G703 not in use by Commander / The G703 is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
+    "mark kb7: alert: KB7 not in use by Commander / The KB7 is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
+    "mark motherboard: alert: X570 AORUS MASTER not in use by Commander / The X570 AORUS MASTER is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
+    "popover: DisplayPad not in use by Commander / The DisplayPad is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
+    "focus: nav:updates"
+  ],
+  "a mark comes on the row with the keyboard": [
+    "page: kb7 buttons",
+    "status: dot, KB7 not responding",
+    "mark kb7: alert: KB7 not responding / Close the menu on the KB7's screen. / If that doesn't help, unplug the KB7 and plug it back in.",
+    "notice: The KB7 isn't responding. / Close the menu on the KB7's screen. / If that doesn't help, unplug the KB7 and plug it back in.",
+    "focus: nav:kb7"
+  ],
+  "a mark explained": [
+    "page: updates",
+    "status: dot, KB7 not connected",
+    "mark displaypad: off: DisplayPad not connected",
+    "mark g703: off: G703 not connected",
+    "mark kb7: off: KB7 not connected",
+    "mark motherboard: off: X570 AORUS MASTER not connected",
+    "popover: KB7 not connected",
+    "focus: nav:updates"
+  ],
+  "another row clicked while it saves": [
+    "page: game:profiles/space-trader.toml",
+    "status: dot ok, Running · Space Trader"
+  ],
+  "configuration folder not changed": [
+    "page: settings Settings:files",
+    "status: dot ok, Running · Space Trader",
+    "dialog: Could not copy Commander's settings to this folder. / Windows doesn't let Commander write to this folder. / Commander keeps using the old folder. / Try again / Close",
+    "focus: button Try again"
+  ],
+  "copy a button": [
+    "page: kb7 buttons",
+    "status: dot ok, Running · Space Trader",
+    "dialog: Copy the button to / Device / Game profile / Copy / Cancel",
+    "focus: bp-dlg-device"
+  ],
+  "development build": [
+    "page: updates",
+    "status: dot ok, Running · Space Trader",
+    "focus: nav:updates",
+    "also: Commander dev / This is a development build; it does not look for updates."
+  ],
+  "device switched off": [
+    "page: settings Settings:devices",
+    "status: dot ok, Running · Space Trader",
+    "focus: device:displaypad",
+    "also: DisplayPad / Off / Switched off. Commander does not look for the DisplayPad."
+  ],
+  "folder does not load, Desktop": [
+    "page: desktop",
+    "status: dot bad, KB7 error",
+    "mark kb7: alert: KB7 error / Reading C:\\Example\\Commander\\devices\\kb7\\profiles\\deep-dive.toml: line 12: expected value but found \"]\" instead",
+    "error: Could not read this game profile. Reading C:\\Example\\Commander\\devices\\kb7\\profiles\\deep-dive.toml: line 12: expected value but found \"]\" instead.",
+    "focus: nav:desktop"
+  ],
+  "folder does not load, DisplayPad": [
+    "page: displaypad displaypad:buttons",
+    "status: dot bad, KB7 error",
+    "mark kb7: alert: KB7 error / Reading C:\\Example\\Commander\\devices\\kb7\\profiles\\deep-dive.toml: line 12: expected value but found \"]\" instead",
+    "notice: Could not read the configuration folder / reading C:\\Example\\Commander\\devices\\kb7\\profiles\\deep-dive.toml: line 12: expected value but found \"]\" instead",
+    "notice: Mountain's Base Camp service (BaseCampService) is running. / ?",
+    "error: Could not read this profile. Reading C:\\Example\\Commander\\devices\\kb7\\profiles\\deep-dive.toml: line 12: expected value but found \"]\" instead.",
+    "focus: nav:displaypad"
+  ],
+  "folder does not load, KB7": [
+    "page: kb7 buttons",
+    "status: dot bad, KB7 error",
+    "mark kb7: alert: KB7 error / Reading C:\\Example\\Commander\\devices\\kb7\\profiles\\deep-dive.toml: line 12: expected value but found \"]\" instead",
+    "notice: Could not read the configuration folder / reading C:\\Example\\Commander\\devices\\kb7\\profiles\\deep-dive.toml: line 12: expected value but found \"]\" instead",
+    "error: Could not show the buttons. Commander could not read the configuration folder.",
+    "error: reading C:\\Example\\Commander\\devices\\kb7\\profiles\\deep-dive.toml: line 12: expected value but found \"]\" instead"
+  ],
+  "folder does not load, KB7 lighting": [
+    "page: kb7 lighting",
+    "status: dot bad, KB7 error",
+    "mark kb7: alert: KB7 error / Reading C:\\Example\\Commander\\devices\\kb7\\profiles\\deep-dive.toml: line 12: expected value but found \"]\" instead",
+    "notice: Could not read the configuration folder / reading C:\\Example\\Commander\\devices\\kb7\\profiles\\deep-dive.toml: line 12: expected value but found \"]\" instead",
+    "error: Could not show the lighting. Commander could not read the configuration folder.",
+    "error: reading C:\\Example\\Commander\\devices\\kb7\\profiles\\deep-dive.toml: line 12: expected value but found \"]\" instead",
+    "focus: tab:lighting"
+  ],
+  "game profile changed outside Commander": [
+    "page: game:profiles/space-trader.toml",
+    "status: dot ok, Running · Space Trader",
+    "save bar: You have unsaved changes in Game profile. / Save / Discard",
+    "focus: save:all",
+    "also: This game profile was changed outside Commander since you opened it. Save to replace that change, or Discard to load it."
+  ],
+  "game profile not saved": [
+    "page: game:profiles/space-trader.toml",
+    "status: dot ok, Running · Space Trader",
+    "error: Could not save. The drive is full.",
+    "save bar: You have unsaved changes in Game profile. / Save / Discard",
+    "focus: save:all"
+  ],
+  "game profile without devices": [
+    "page: game:profiles/space-trader.toml",
+    "status: dot, ",
+    "focus: nav:game:profiles/space-trader.toml"
+  ],
+  "log not written": [
+    "page: settings Settings:files",
+    "status: dot ok, Running · Space Trader",
+    "error: The log can't be written: access is denied",
+    "focus: tab:Settings:files"
+  ],
+  "log without limit": [
+    "page: settings Settings:files",
+    "status: dot ok, Running · Space Trader",
+    "focus: tab:Settings:files",
+    "also: Maximum log size / 4 MB / No limit / When the logs reach this size, Commander deletes the oldest part. / Less than 1 MB used for logs"
+  ],
+  "long program name": [
+    "page: game:profiles/space-trader.toml",
+    "status: dot ok, Running · Space Trader",
+    "focus: nav:game:profiles/space-trader.toml"
+  ],
+  "motherboard firmware not supported": [
+    "page: motherboard motherboard:lighting",
+    "status: dot, KB7 not in use by Commander",
+    "mark displaypad: alert: DisplayPad not in use by Commander / The DisplayPad is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
+    "mark g703: alert: G703 not in use by Commander / The G703 is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
+    "mark kb7: alert: KB7 not in use by Commander / The KB7 is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
+    "mark motherboard: alert: X570 AORUS MASTER not in use by Commander / The X570 AORUS MASTER is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
+    "notice: The X570 AORUS MASTER is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
+    "focus: nav:motherboard"
+  ],
+  "motherboard not connected": [
+    "page: motherboard motherboard:lighting",
+    "status: dot, KB7 not connected",
+    "mark displaypad: off: DisplayPad not connected",
+    "mark g703: off: G703 not connected",
+    "mark kb7: off: KB7 not connected",
+    "mark motherboard: off: X570 AORUS MASTER not connected",
+    "notice: X570 AORUS MASTER not connected.",
+    "focus: nav:motherboard"
+  ],
+  "motherboard used by RGB Fusion": [
+    "page: motherboard motherboard:lighting",
+    "status: dot ok, Running · Space Trader",
+    "mark displaypad: alert: Base Camp is running and controls the DisplayPad. / Close Base Camp to use the DisplayPad here.",
+    "mark motherboard: alert: RGB Fusion is running and controls the X570 AORUS MASTER. / Close RGB Fusion to use the X570 AORUS MASTER here.",
+    "notice: RGB Fusion is running and controls the X570 AORUS MASTER. / Close RGB Fusion to use the X570 AORUS MASTER here.",
+    "focus: nav:motherboard"
+  ],
+  "no battery icon": [
+    "page: settings Settings:general",
+    "status: dot ok, Running · Space Trader",
+    "focus: nav:settings",
+    "also: System tray / Battery / Off / G703"
+  ],
+  "no device found": [
+    "page: settings Settings:devices",
+    "status: dot, ",
+    "also: Game profiles / Desktop / Space Trader / Deep Dive / Music / New / Devices / No devices connected yet. A device shows here once it is connected. / Commander / Settings / Updates / Help"
+  ],
+  "no plugins": [
+    "page: settings Settings:plugins",
+    "status: dot ok, Running · Space Trader",
+    "focus: tab:Settings:plugins",
+    "also: Plugins / No plugins found. A plugin is a folder in plugins\\ in the configuration folder."
+  ],
+  "nothing kept": [
+    "page: new",
+    "status: dot ok, Running · Space Trader",
+    "focus: nav:new",
+    "also: Load a kept game profile / No kept game profiles."
+  ],
+  "nothing to follow": [
+    "page: settings Settings:games",
+    "status: dot ok, Running · Space Trader",
+    "focus: tab:Settings:games",
+    "also: Switching game profiles / Follow the profile of / None / None of the devices that are switched on has profiles of its own."
+  ],
+  "portable": [
+    "page: settings Settings:files",
+    "status: dot ok, Running · Space Trader",
+    "focus: tab:Settings:files",
+    "also: Configuration folder / C:\\Example\\Commander / Open folder / Portable: Commander keeps its settings in this folder.",
+    "also: Log / C:\\Example\\Logs\\commander.log / Open log / Change / New log entries go to the folder you choose. The old log stays where it is.",
+    "also: Log detail / Normal / Detailed / Detailed also writes what was saved and what was sent to each device. Choose it when something goes wrong, so the log shows what happened.",
+    "also: Maximum log size / 4 MB / No limit / When the logs reach this size, Commander deletes the oldest part. / 1 MB used for logs"
+  ],
+  "question: configuration folder": [
+    "page: settings Settings:files",
+    "status: dot ok, Running · Space Trader",
+    "dialog: Use this folder for Commander's settings? / D:\\Other / Commander copies its current settings to this folder and then restarts. / Restart Commander / Cancel",
+    "focus: button Cancel"
+  ],
+  "question: default profile": [
+    "page: game:profiles/space-trader.toml",
+    "status: dot ok, Running · Space Trader",
+    "dialog: Make Space Trader the default profile? / It shows when no game runs, and Desktop becomes an ordinary game profile. / Make this the default profile / Cancel",
+    "focus: button Cancel"
+  ],
+  "question: delete a KB7 profile": [
+    "page: kb7 profile",
+    "status: dot ok, Running · Space Trader",
+    "dialog: Delete Space Trader? It's removed from Commander and from every device. / Also delete its files from the disk / If you leave this off, its files stay on the disk, and you can load the game profile again from New. / Delete / Keep",
+    "focus: button Keep"
+  ],
+  "question: delete a game profile": [
+    "page: game:profiles/space-trader.toml",
+    "status: dot ok, Running · Space Trader",
+    "dialog: Delete Space Trader? It's removed from Commander and from every device. / Also delete its files from the disk / If you leave this off, its files stay on the disk, and you can load the game profile again from New. / Delete / Keep",
+    "focus: button Keep"
+  ],
+  "question: factory reset": [
+    "page: kb7 advanced",
+    "status: dot ok, Running · Space Trader",
+    "dialog: Factory reset the KB7? / Everything stored on the KB7 is erased, including what other software put on it. This can't be undone. Commander then stops using the KB7 until you restore your Commander settings. / Factory reset the KB7 / Cancel",
+    "focus: button Cancel"
+  ],
+  "question: folder with settings": [
+    "page: settings Settings:files",
+    "status: dot ok, Running · Space Trader",
+    "dialog: Use this folder for Commander's settings? / D:\\Other / This folder already has Commander settings. / Commander switches to them and then restarts. / Your current settings stay in the old folder. / Restart Commander / Cancel",
+    "focus: button Cancel"
+  ],
+  "question: plugin": [
+    "page: settings Settings:plugins",
+    "status: dot ok, Running · Space Trader",
+    "dialog: Switch on the plugin \"Clock\"? / It is a program that runs on this PC with your rights, started by Commander. Only switch on plugins you trust. / Switch on / Cancel",
+    "focus: button Cancel"
+  ],
+  "question: plugin with changed files": [
+    "page: settings Settings:plugins",
+    "status: dot ok, Running · Space Trader",
+    "dialog: Switch on the plugin \"Clock\"? / The plugin's files changed since you switched it on. / It is a program that runs on this PC with your rights, started by Commander. Only switch on plugins you trust. / Switch on / Cancel",
+    "focus: button Cancel"
+  ],
+  "question: restore the G703": [
+    "page: g703 g703:advanced",
+    "status: dot ok, Running · Space Trader",
+    "notice: Logitech's LampArray service (Logitech LampArray Service) is running. / ?",
+    "dialog: Restore the default settings of the G703? / The buttons, lighting and pointer settings go back to how they were before using Commander. / Restore default settings / Cancel",
+    "focus: button Cancel"
+  ],
+  "question: restore the KB7": [
+    "page: kb7 advanced",
+    "status: dot ok, Running · Space Trader",
+    "dialog: Restore the default settings of the KB7? / The buttons, names and stored lighting go back to how they were before using Commander. Pictures and backgrounds stay as they are. Commander then stops using the KB7 until you restore your Commander settings. / Restore default settings / Cancel",
+    "focus: button Cancel"
+  ],
+  "question: save the KB7's default settings": [
+    "page: kb7 advanced",
+    "status: dot ok, Running · Space Trader",
+    "dialog: Save the KB7 as it is now as its default settings? / The default settings saved before are kept in the configuration folder. The KB7 has your Commander settings now. / Save as default settings / Cancel",
+    "focus: button Cancel"
+  ],
+  "question: switch off the KB7": [
+    "page: settings Settings:devices",
+    "status: dot ok, Running · Space Trader",
+    "dialog: Switch off the KB7? / Commander stops using it, and it shows its stored lighting. / Switch off / Cancel",
+    "focus: button Cancel"
+  ],
+  "question: take off the KB7": [
+    "page: game:profiles/space-trader.toml",
+    "status: dot ok, Running · Space Trader",
+    "dialog: Take Space Trader off the KB7? Its settings for the KB7 are kept in Commander. The KB7 shows Desktop while Space Trader is active. / Take off the KB7 / Cancel",
+    "focus: button Cancel"
+  ],
+  "rename": [
+    "page: g703 g703:buttons",
+    "status: dot ok, Running · Space Trader",
+    "focus: rename:g703:name"
+  ],
+  "rename not saved": [
+    "page: g703 g703:buttons",
+    "status: dot ok, Running · Space Trader",
+    "error: Could not save. The drive is full.",
+    "focus: rename:g703:name"
+  ],
+  "renamed with Enter": [
+    "page: g703 g703:buttons",
+    "status: dot ok, Running · Space Trader"
+  ],
+  "save failed, firmware": [
+    "page: kb7 buttons",
+    "status: dot, KB7 not in use by Commander",
+    "mark kb7: alert: KB7 not in use by Commander / The KB7 is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
+    "notice: Not sent to the KB7 yet. / Try again",
+    "notice: The KB7 is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
+    "dialog: Could not save. Commander doesn't support the KB7's firmware yet. / Try again / Close",
+    "focus: button Try again"
+  ],
+  "save failed, not connected": [
+    "page: kb7 buttons",
+    "status: dot, KB7 not connected",
+    "mark kb7: off: KB7 not connected",
+    "notice: Not sent to the KB7 yet. It goes there when the KB7 responds again. / Try again",
+    "dialog: Could not save to the KB7. The KB7 is not connected. Your changes are kept in Commander and go to the KB7 when it responds again. / Try again / Close",
+    "focus: button Try again"
+  ],
+  "save failed, not responding": [
+    "page: kb7 buttons",
+    "status: dot ok, Running · Space Trader",
+    "notice: Not sent to the KB7 yet. It goes there when the KB7 responds again. / Try again",
+    "dialog: Could not save to the KB7. The KB7 isn't responding. Your changes are kept in Commander and go to the KB7 when it responds again. / Close the menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it back in. / Try again / Close",
+    "focus: button Try again"
+  ],
+  "save failed, unplug": [
+    "page: kb7 buttons",
+    "status: dot, KB7 not responding",
+    "mark kb7: alert: KB7 error / Could not save to the KB7. The KB7 did not take the last picture. / Unplug the KB7 and plug it back in.",
+    "notice: Not sent to the KB7 yet. It goes there when the KB7 responds again. / Try again",
+    "notice: Could not save to the KB7. / The KB7 did not take the last picture. / Unplug the KB7 and plug it back in.",
+    "dialog: Could not save to the KB7. The KB7 did not take the last picture. Your changes are kept in Commander and go to the KB7 when it responds again. / Unplug the KB7 and plug it back in. / Try again / Close",
+    "focus: button Try again"
+  ],
+  "separate battery icon": [
+    "page: settings Settings:general",
+    "status: dot ok, Running · Space Trader",
+    "focus: nav:settings",
+    "also: System tray / Battery / Off / G703 / Show it as / Commander's icon / Separate icon / Shows a battery icon next to Commander's icon. Windows puts a new icon behind the arrow at first: drag it to the taskbar once. Point at it for the exact level."
+  ],
+  "settings not read": [
+    "page: settings Settings:general",
+    "status: dot ok, Running · Space Trader",
+    "focus: nav:settings"
+  ],
+  "settings not read at the start": [
+    "page: settings",
+    "status: dot ok, Running · Space Trader",
+    "error: Could not read the settings. The settings file is damaged.",
+    "focus: nav:settings"
+  ],
+  "settings not saved": [
+    "page: settings Settings:general",
+    "status: dot ok, Running · Space Trader",
+    "error: Could not save. The drive is full.",
+    "problem on tab: Settings:general: Could not save. The drive is full.",
+    "focus: startWithWindows"
+  ],
+  "status words": [
+    "page: updates",
+    "status: dot, KB7 not in use by Commander",
+    "mark displaypad: alert: DisplayPad not in use by Commander / The DisplayPad is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem. (not in use)",
+    "mark g703: alert: G703 not in use by Commander / The G703 is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem. (not in use)",
+    "mark kb7: alert: KB7 not in use by Commander / The KB7 is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem. (not in use)",
+    "mark motherboard: alert: X570 AORUS MASTER not in use by Commander / The X570 AORUS MASTER is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem. (not in use)",
+    "focus: nav:updates"
+  ],
+  "unsaved changes": [
+    "page: game:profiles/space-trader.toml",
+    "status: dot ok, Running · Space Trader",
+    "save bar: You have unsaved changes in Game profile. / Save / Discard",
+    "focus: gp-short"
+  ],
+  "unsaved changes, leaving": [
+    "page: game:profiles/space-trader.toml",
+    "status: dot ok, Running · Space Trader",
+    "save bar: You have unsaved changes in Game profile. Save or discard them to go on. / Save / Discard / Keep editing",
+    "focus: save:all"
+  ],
+  "up to date": [
+    "page: updates",
+    "status: dot ok, Running · Space Trader",
+    "focus: checkUpdate",
+    "also: Commander v0.9.0 / Check now / Commander is up to date."
+  ],
+  "update not installed": [
+    "page: updates",
+    "status: dot ok, Running · Space Trader",
+    "error: Could not install the update. The download stopped.",
+    "focus: installUpdate"
+  ],
+  "updated": [
+    "page: updates",
+    "status: dot ok, Running · Space Trader",
+    "focus: nav:updates",
+    "also: Commander v0.9.0 / Commander updated to v0.9.0 / Check now"
+  ],
+  "updates not checked": [
+    "page: updates",
+    "status: dot ok, Running · Space Trader",
+    "error: Could not check for updates. GitHub did not answer.",
+    "focus: checkUpdate"
+  ],
+  "window opens on Settings": [
+    "page: settings Settings:devices",
+    "status: dot, ",
+    "also: Game profiles / Desktop / Space Trader / Deep Dive / Music / New / Devices / No devices switched on. Switch one on in Settings. / Commander / Settings / Updates / Help"
+  ],
+  "window opens on the G703": [
+    "page: g703",
+    "status: dot ok, Space Trader",
+    "also: G703 / Logitech G703 LIGHTSPEED · wireless mouse / Rename"
+  ],
+  "work dialog": [
+    "page: kb7 buttons",
+    "status: dot, Saving to the KB7",
+    "dialog: Working on the KB7 / One moment / Keep the keyboard plugged in. This closes by itself when it is done.",
+    "focus: work"
+  ],
+  "work dialog, G703": [
+    "page: g703 g703:pointer",
+    "status: dot ok, Running · Space Trader",
+    "dialog: Working on the G703 / One moment / Keep the mouse switched on. This closes by itself when it is done.",
+    "save bar: You have unsaved changes in G703. / Saving / Discard",
+    "focus: work"
+  ],
+  "work dialog, counting": [
+    "page: kb7 buttons",
+    "status: dot, Sending pictures to the KB7: 7 of 13",
+    "dialog: Working on the KB7 / Sending pictures to the KB7: 7 of 13 / Keep the keyboard plugged in. This closes by itself when it is done.",
+    "focus: work"
+  ],
+  "work dialog, reloading": [
+    "page: kb7 buttons",
+    "status: dot, Working on the KB7",
+    "dialog: Working on the KB7 / One moment / Keep the keyboard plugged in. This closes by itself when it is done.",
+    "focus: work"
+  ]
+}
