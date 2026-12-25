@@ -215,6 +215,48 @@ func TestTakeOverPortableTurnsPreferencesOff(t *testing.T) {
 	}
 }
 
+func TestTakeOverPortableKeepsEarlierFiles(t *testing.T) {
+	consentSettings(t)
+	home, config, file := portableFile(t)
+	putText(t, file+".old", "mine")
+	putText(t, file, "theme = \"dark\"\n")
+	mustTakeOver(t, home, config)
+	putText(t, file, "theme = \"light\"\n")
+	mustTakeOver(t, home, config)
+	for path, want := range map[string]string{
+		file + ".old":   "mine",
+		file + ".old-2": "theme = \"dark\"\n",
+		file + ".old-3": "theme = \"light\"\n",
+	} {
+		if raw, err := os.ReadFile(path); err != nil || string(raw) != want {
+			t.Errorf("%s = %q, %v; want %q", path, raw, err, want)
+		}
+	}
+	if _, err := os.Lstat(file); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the file is still there: %v", err)
+	}
+}
+
+func TestTakeOverPortableLeavesAReplacedFile(t *testing.T) {
+	path := consentSettings(t)
+	home, config, file := portableFile(t)
+	putText(t, file, "theme = \"dark\"\n")
+	beforeRename = func() {
+		if err := os.Rename(file, file+".read"); err != nil {
+			t.Fatal(err)
+		}
+		putText(t, file, "another")
+	}
+	t.Cleanup(func() { beforeRename = func() {} })
+	refuseTakeOver(t, path, home, config)
+	if raw, err := os.ReadFile(file); err != nil || string(raw) != "another" {
+		t.Errorf("the other file became %q, %v", raw, err)
+	}
+	if _, err := os.Lstat(file + ".old"); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a .old is left: %v", err)
+	}
+}
+
 func refuseTakeOver(t *testing.T, path, home, config string) {
 	t.Helper()
 	const own = "theme = \"light\"\n"

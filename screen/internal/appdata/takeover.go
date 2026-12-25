@@ -18,6 +18,12 @@ import (
 const (
 	portableSettings    = "settings.toml"
 	maxPortableSettings = 1 << 20
+	maxTaken            = 1000
+)
+
+var (
+	errReplaced  = errors.New("it was replaced")
+	beforeRename = func() {}
 )
 
 type portablePreferences struct {
@@ -95,34 +101,72 @@ func openPortableHome(home string) (*os.Root, error) {
 	return root, nil
 }
 
-func readPortableSettings(root *os.Root) ([]byte, error) {
+func readPortableSettings(root *os.Root) ([]byte, fs.FileInfo, error) {
 	was, err := root.Lstat(portableSettings)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if !was.Mode().IsRegular() {
-		return nil, errors.New("it is a link or not a file")
+		return nil, nil, errors.New("it is a link or not a file")
 	}
 	f, err := root.Open(portableSettings)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer f.Close()
 	is, err := f.Stat()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if !os.SameFile(was, is) {
-		return nil, errors.New("it was replaced")
+		return nil, nil, errReplaced
 	}
 	raw, err := io.ReadAll(io.LimitReader(f, maxPortableSettings+1))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if len(raw) > maxPortableSettings {
-		return nil, fmt.Errorf("it is larger than %d bytes", maxPortableSettings)
+		return nil, nil, fmt.Errorf("it is larger than %d bytes", maxPortableSettings)
 	}
-	return raw, nil
+	return raw, is, nil
+}
+
+func reserveTaken(root *os.Root) (string, error) {
+	for n := 1; n <= maxTaken; n++ {
+		name := portableSettings + ".old"
+		if n > 1 {
+			name = fmt.Sprintf("%s-%d", name, n)
+		}
+		f, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if errors.Is(err, fs.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		return name, f.Close()
+	}
+	return "", fmt.Errorf("there are %d earlier ones", maxTaken)
+}
+
+func moveAside(root *os.Root, read fs.FileInfo) (back func() error, err error) {
+	taken, err := reserveTaken(root)
+	if err != nil {
+		return nil, err
+	}
+	beforeRename()
+	if err := root.Rename(portableSettings, taken); err != nil {
+		return nil, errors.Join(err, root.Remove(taken))
+	}
+	back = func() error { return root.Rename(taken, portableSettings) }
+	is, err := root.Lstat(taken)
+	if err == nil && !os.SameFile(read, is) {
+		err = errReplaced
+	}
+	if err != nil {
+		return nil, errors.Join(err, back())
+	}
+	return back, nil
 }
 
 func TakeOverPortable(home, folder string, known func(id string) bool, checkName func(name string) (string, error)) (bool, error) {
@@ -140,7 +184,7 @@ func TakeOverPortable(home, folder string, known func(id string) bool, checkName
 	}
 	defer root.Close()
 	path := filepath.Join(home, portableSettings)
-	raw, err := readPortableSettings(root)
+	raw, read, err := readPortableSettings(root)
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
 	}
@@ -155,15 +199,15 @@ func TakeOverPortable(home, folder string, known func(id string) bool, checkName
 	if err != nil {
 		return false, err
 	}
-	const taken = portableSettings + ".old"
-	if err := root.Rename(portableSettings, taken); err != nil {
+	back, err := moveAside(root, read)
+	if err != nil {
 		return false, fmt.Errorf("renaming %s: %w", path, err)
 	}
 	p.applyTo(&s, known, checkName)
 	s.Folder = folder
 	s.PluginConsentTakenOver = true
 	if err := save(s); err != nil {
-		return false, errors.Join(err, root.Rename(taken, portableSettings))
+		return false, errors.Join(err, back())
 	}
 	return true, nil
 }

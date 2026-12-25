@@ -216,7 +216,10 @@ Up to v0.3.0-beta.3 an installed Commander with such a `config\` ran as
 portable and saved its settings in `config\commander\settings.toml`. When the
 installed Commander uses that `config\`, `takeOverSettings` (`portable.go`)
 takes over the preferences in that file into `%APPDATA%` once, with the
-folder added, and renames the file to `settings.toml.old`. It runs at the
+folder added, and renames the file to `settings.toml.old`. An earlier file with
+that name stays: the new one is then `settings.toml.old-2`, and so on. When
+another file took the place of the one that was read, it gets its name back and
+nothing is taken over. The take-over runs at the
 start and before `--setup` saves the Setup's choices, so those win; after a
 move `--setup` also looks in the old program folder. When
 either file can't be read or the save fails, both stay as they were and the
