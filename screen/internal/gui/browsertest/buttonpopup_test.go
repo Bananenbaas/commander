@@ -337,11 +337,11 @@ func TestTabStaysInThePopup(t *testing.T) {
 	p := open(t, screen{})
 	clicking(at(0), changeShows)(p)
 	round := []string{}
-	for range 6 {
+	for range 7 {
 		p.press("Tab", 0)
 		round = append(round, p.seen().Focus)
 	}
-	want := []string{"pop:cancel", "pop:save", "pop:step:1", "pop:step:2", "pop:kind:text", "pop:text"}
+	want := []string{"pop:cancel", "pop:save", "pop:step:1", "pop:step:2", "pop:device", "pop:kind:text", "pop:text"}
 	same(t, "Tab goes to", round, want)
 	for i := len(want) - 2; i >= 0; i-- {
 		p.press("Tab", withShift)
@@ -407,8 +407,9 @@ func TestProblemsInThePopup(t *testing.T) {
 	same(t, "a problem of a step that isn't here", p.footSays(), "The key is unknown.")
 	p.next("saveDeviceProfile", problem(0, "symbol", "The symbol is gone."))
 	clicking(popupSave)(p)
-	same(t, "the step of a problem without a line of its own", p.steps()[1], "How it looks now")
-	same(t, "its line in the foot", p.footSays(), "The symbol is gone.")
+	same(t, "the step of a problem of the icon", p.steps()[1], "How it looks now")
+	same(t, "the line under the icons", p.shownErrors(), []string{"The symbol is gone."})
+	same(t, "the line in the foot at the icons", p.footSays(), "")
 	p.next("saveDeviceProfile", problem(2, "action", "The key is unknown."))
 	clicking(popupSave)(p)
 	same(t, "a problem of another button", p.footSays(), "Could not save. A button needs a fix.")
