@@ -11,7 +11,7 @@ import (
 
 // The hidden setup switch the installer runs once the files are in place:
 //
-//	commander.exe --setup "<folder>" --start-with-windows on|off --check-updates on|off
+//	commander.exe --setup "<folder>" --start-with-windows on|off --check-updates on|off --moved-from "<old program folder>"
 //
 // It saves the folder in the settings, writes or removes the Run value and
 // saves the update check, then ends: it takes no lock, shows no window and
@@ -22,6 +22,9 @@ const (
 	setupFlag     = "--setup"
 	autostartFlag = "--start-with-windows"
 	updatesFlag   = "--check-updates"
+	movedFlag     = "--moved-from"
+
+	installedExe = "commander.exe"
 )
 
 // errBadSetup means the arguments hold --setup but are not what the
@@ -33,6 +36,7 @@ type setupArgs struct {
 	dir          string
 	autostart    *bool
 	checkUpdates *bool
+	movedFrom    string
 }
 
 // hasSetup reports whether args ask for the setup switch.
@@ -47,7 +51,8 @@ func hasSetup(args []string) bool {
 
 // parseSetup reads the arguments of the setup switch: --setup with a folder,
 // and at most once each --start-with-windows and --check-updates with on or
-// off, in any order. Anything else gives errBadSetup.
+// off and --moved-from with a folder, in any order. Anything else gives
+// errBadSetup.
 func parseSetup(args []string) (setupArgs, error) {
 	var sa setupArgs
 	seen := map[string]bool{}
@@ -65,6 +70,11 @@ func parseSetup(args []string) (setupArgs, error) {
 				return setupArgs{}, errBadSetup
 			}
 			sa.dir = v
+		case movedFlag:
+			if v == "" {
+				return setupArgs{}, errBadSetup
+			}
+			sa.movedFrom = v
 		case autostartFlag, updatesFlag:
 			on, ok := onOff(v)
 			if !ok {
@@ -113,9 +123,9 @@ type setupDeps struct {
 // runSetup does what sa asks: the folder, which must be absolute, is made
 // when it is missing and saved as the configuration folder; the update check
 // is saved; Start with Windows on writes the Run value for this program and
-// the folder, off removes it only when it names this program, so that a Run
-// value of another Commander is left alone. Each step is tried; the error
-// joins those that failed.
+// the folder, off removes it only when it names this program or the one in
+// movedFrom, so that a Run value of another Commander is left alone. Each
+// step is tried; the error joins those that failed.
 func runSetup(sa setupArgs, d setupDeps) error {
 	if !filepath.IsAbs(sa.dir) {
 		return fmt.Errorf("the folder %q is not a full path", sa.dir)
@@ -141,7 +151,7 @@ func runSetup(sa setupArgs, d setupDeps) error {
 		}
 	}
 	if sa.autostart != nil {
-		if err := setupAutostart(*sa.autostart, dir, d); err != nil {
+		if err := setupAutostart(*sa.autostart, dir, sa.movedFrom, d); err != nil {
 			fail("Start with Windows", err)
 		}
 	}
@@ -149,7 +159,7 @@ func runSetup(sa setupArgs, d setupDeps) error {
 }
 
 // setupAutostart switches Start with Windows for runSetup.
-func setupAutostart(on bool, dir string, d setupDeps) error {
+func setupAutostart(on bool, dir, movedFrom string, d setupDeps) error {
 	if d.exe == "" {
 		return errNoExe
 	}
@@ -161,6 +171,9 @@ func setupAutostart(on bool, dir string, d setupDeps) error {
 		return nil
 	}
 	mine, err := d.enabled(d.exe)
+	if err == nil && !mine && movedFrom != "" {
+		mine, err = d.enabled(filepath.Join(movedFrom, installedExe))
+	}
 	if err != nil {
 		return err
 	}

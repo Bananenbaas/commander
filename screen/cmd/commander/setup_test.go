@@ -28,6 +28,8 @@ func TestParseSetup(t *testing.T) {
 		{[]string{"--check-updates", "on", "--setup", `D:\My config`, "--start-with-windows", "off"},
 			setupArgs{dir: `D:\My config`, autostart: &off, checkUpdates: &on}},
 		{[]string{"--setup", `D:\cfg`}, setupArgs{dir: `D:\cfg`}},
+		{[]string{"--setup", `D:\cfg`, "--start-with-windows", "off", "--moved-from", `D:\Old folder`},
+			setupArgs{dir: `D:\cfg`, autostart: &off, movedFrom: `D:\Old folder`}},
 	}
 	for _, c := range good {
 		// The folder next to the program does not count for the installer.
@@ -37,7 +39,7 @@ func TestParseSetup(t *testing.T) {
 			continue
 		}
 		got := *st.setup
-		if got.dir != c.want.dir || !sameChoice(got.autostart, c.want.autostart) || !sameChoice(got.checkUpdates, c.want.checkUpdates) {
+		if got.dir != c.want.dir || got.movedFrom != c.want.movedFrom || !sameChoice(got.autostart, c.want.autostart) || !sameChoice(got.checkUpdates, c.want.checkUpdates) {
 			t.Errorf("parseStart(%q) setup = %+v, want %+v", c.args, got, c.want)
 		}
 	}
@@ -51,6 +53,9 @@ func TestParseSetup(t *testing.T) {
 		{"--setup", `D:\a`, "--check-updates", "ON"},
 		{"--setup", `D:\a`, `D:\b`},
 		{"--setup", `D:\a`, "--window"},
+		{"--setup", `D:\a`, "--moved-from"},
+		{"--setup", `D:\a`, "--moved-from", ""},
+		{"--setup", `D:\a`, "--moved-from", `D:\b`, "--moved-from", `D:\c`},
 		{"--setup", `D:\a`, "--updated-from", "v0.1.0"},
 		{"--start-with-windows", "on", "--setup"},
 		{`D:\a`, "--setup", `D:\b`},
@@ -167,6 +172,40 @@ func TestRunSetupOffLeavesAnotherProgram(t *testing.T) {
 	}
 	if !r.set || r.exe != installed || r.dir != dir {
 		t.Errorf("Run value %+v, want the installed program", r)
+	}
+}
+
+func TestRunSetupInAnotherFolderThanBefore(t *testing.T) {
+	useSettings(t)
+	dir := t.TempDir()
+	old := t.TempDir()
+	oldExe := filepath.Join(old, "commander.exe")
+	exe := filepath.Join(t.TempDir(), "commander.exe")
+	on, off := true, false
+
+	r := fakeRun{exe: oldExe, dir: dir, set: true}
+	if err := runSetup(setupArgs{dir: dir, autostart: &off, movedFrom: old + `\`}, r.deps(t, exe)); err != nil {
+		t.Fatal(err)
+	}
+	if r.set {
+		t.Errorf("off: Windows still starts %s", r.exe)
+	}
+
+	r = fakeRun{exe: oldExe, dir: dir, set: true}
+	if err := runSetup(setupArgs{dir: dir, autostart: &on, movedFrom: old}, r.deps(t, exe)); err != nil {
+		t.Fatal(err)
+	}
+	if !r.set || r.exe != exe {
+		t.Errorf("on: Run value %+v, want %s", r, exe)
+	}
+
+	bare := filepath.Join(t.TempDir(), "commander-windows-amd64.exe")
+	r = fakeRun{exe: bare, dir: dir, set: true}
+	if err := runSetup(setupArgs{dir: dir, autostart: &off, movedFrom: old}, r.deps(t, exe)); err != nil {
+		t.Fatal(err)
+	}
+	if !r.set || r.exe != bare {
+		t.Errorf("off: Run value of another program changed: %+v", r)
 	}
 }
 

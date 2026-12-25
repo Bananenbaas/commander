@@ -129,8 +129,8 @@ type startArgs struct {
 	// program.
 	dir     string
 	fromArg bool
-	// portable is set when dir is the folder config next to the program:
-	// Commander is then portable and keeps its own files in
+	// portable is set when dir is the folder config next to a program that
+	// is not installed: Commander is then portable and keeps its own files in
 	// config\commander (portableHome). The window process gets it too, with
 	// dir, so that it finds its own files there.
 	portable bool
@@ -149,8 +149,8 @@ type startArgs struct {
 // parseStart reads the arguments: an optional folder and an optional
 // --updated-from <version>, in either order, or --window on its own.
 //
-// portable is the folder config next to the program when there is one (see
-// portableConfig), else "". The configuration folder is, in this order: the
+// portable is the folder config next to the program when there is one and
+// the program is not installed (portableStart), else "". The configuration folder is, in this order: the
 // folder argument; portable; the one the settings remember (read with saved
 // only then, and never for --window). A folder argument that names portable
 // itself, as the restart after an update does, keeps Commander portable; one

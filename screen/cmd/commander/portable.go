@@ -16,8 +16,8 @@ const (
 )
 
 // portableConfig returns the folder config next to the program exe when that
-// folder is there: such a Commander is portable. It is "" when exe is ""
-// or there is no such folder.
+// folder is there: such a Commander is portable, unless the installer put it
+// there (portableStart). It is "" when exe is "" or there is no such folder.
 func portableConfig(exe string) string {
 	if exe == "" {
 		return ""

@@ -28,6 +28,68 @@ func useTestUninstallKey(t *testing.T) string {
 	return path
 }
 
+func putInstallLocation(t *testing.T, path, dir string) {
+	t.Helper()
+	k, _, err := registry.CreateKey(registry.CURRENT_USER, path, registry.ALL_ACCESS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer k.Close()
+	if err := k.SetStringValue("InstallLocation", dir); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestIsInstalled(t *testing.T) {
+	path := useTestUninstallKey(t)
+	exe := exeIn(t, true)
+	if ok, err := isInstalled(exe); ok || err != nil {
+		t.Errorf("without an entry: %v, %v", ok, err)
+	}
+	putInstallLocation(t, path, t.TempDir()+`\`)
+	if ok, err := isInstalled(exe); ok || err != nil {
+		t.Errorf("for another folder: %v, %v", ok, err)
+	}
+	putInstallLocation(t, path, "")
+	if ok, err := isInstalled(exe); ok || err != nil {
+		t.Errorf("without a folder: %v, %v", ok, err)
+	}
+	putInstallLocation(t, path, filepath.Dir(exe)+`\`)
+	if ok, err := isInstalled(exe); !ok || err != nil {
+		t.Errorf("installed: %v, %v", ok, err)
+	}
+	if ok, err := isInstalled(""); ok || err != nil {
+		t.Errorf("without a program: %v, %v", ok, err)
+	}
+}
+
+func TestInstalledWithConfigNextToItIsNotPortable(t *testing.T) {
+	path := useTestUninstallKey(t)
+	exe := exeIn(t, true)
+	config := filepath.Join(filepath.Dir(exe), "config")
+	saved := func() (string, error) { return config, nil }
+
+	portable, err := portableStart(exe)
+	if err != nil || portable != config {
+		t.Fatalf("portable: %q, %v; want %q", portable, err, config)
+	}
+	putInstallLocation(t, path, filepath.Dir(exe)+`\`)
+	portable, err = portableStart(exe)
+	if err != nil || portable != "" {
+		t.Fatalf("installed: %q, %v; want none", portable, err)
+	}
+	for _, args := range [][]string{nil, {config}, {config, "--updated-from", "v0.1.0"}} {
+		st, err := parseStart(args, portable, saved)
+		if err != nil || st.portable || st.dir != config {
+			t.Errorf("parseStart(%q) = %+v, %v", args, st, err)
+		}
+	}
+	st, err := parseStart([]string{"--window"}, portable, saved)
+	if err != nil || !st.window || st.portable || st.dir != "" {
+		t.Errorf("the window: %+v, %v", st, err)
+	}
+}
+
 func TestSetAppsListVersion(t *testing.T) {
 	path := useTestUninstallKey(t)
 	app := filepath.Join(t.TempDir(), "Commander")

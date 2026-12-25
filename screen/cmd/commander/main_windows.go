@@ -59,7 +59,7 @@ func commander(args []string) int {
 		return runService(args, winsvc.Control{})
 	}
 	// A folder config next to the program makes Commander portable, unless
-	// a folder argument names another folder.
+	// it is installed or a folder argument names another folder.
 	exe, exeErr := os.Executable()
 	if exeErr != nil {
 		exe = ""
@@ -67,7 +67,8 @@ func commander(args []string) int {
 	// The window process (--window) comes first: it takes no lock, starts
 	// no supervisor and no tray, and has a log of its own. The settings
 	// are read only for a start without a folder.
-	parsed, parseErr := parseStart(args, portableConfig(exe), appdata.LoadFolder)
+	portable, installedErr := portableStart(exe)
+	parsed, parseErr := parseStart(args, portable, appdata.LoadFolder)
 	// The installer's switch shows no window, also when its arguments are
 	// wrong, and writes only the user's settings, never portable ones.
 	if errors.Is(parseErr, errBadSetup) || (parseErr == nil && parsed.setup != nil) {
@@ -99,6 +100,9 @@ func commander(args []string) int {
 	logf("Commander %s starts", version)
 	if parseErr == nil && parsed.portable {
 		logf("portable: using %s", parsed.dir)
+	}
+	if installedErr != nil {
+		logf("cannot tell whether Commander is installed or portable: %v", installedErr)
 	}
 	if envErr != nil {
 		logf("cannot put the WEBVIEW2_* environment variables back: %v", envErr)
