@@ -142,11 +142,15 @@
       });
     }
 
-    function dropOn(n, profile) {
+    function dropOn(n, profile, failed) {
       takeDrops(n, function (e) {
         return profile === store.profile() ? "" : e.ctrlKey ? "copy" : "move";
       }, function (how, from) {
-        store.place(how, from, device.id, profile, null);
+        store.place(how, from, device.id, profile, null).then(function (went) {
+          if (!went && store.error()) {
+            failed();
+          }
+        });
       });
     }
 

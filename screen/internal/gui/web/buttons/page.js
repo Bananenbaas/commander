@@ -52,9 +52,7 @@
     var grid = window.CommanderButtonGrid.create(api, store, pictures);
     var cards = window.CommanderButtonCards.create(api);
     var popup = window.CommanderButtonPopup.create(api, store, pictures);
-    var goals = window.CommanderButtonPlace.create(api, store, pictures, { grid: grid, goTo: goTo, failed: function () {
-      show(lines.error);
-    } });
+    var goals = window.CommanderButtonPlace.create(api, store, pictures, { grid: grid, goTo: goTo, failed: placingFailed });
 
     var node = el("div", "bpage");
     var problem = el("p", "note error");
@@ -111,6 +109,7 @@
     var wasDirty = false;
     var asked = 0;
     var warned = false;
+    var unseen = false;
     var watch = new ResizeObserver(size);
 
     function size() {
@@ -206,10 +205,23 @@
       }
     }
 
+    function isFree() {
+      return !popup.isOpen() && node.getClientRects().length > 0 && !node.querySelector(".dragging");
+    }
+
+    function placingFailed() {
+      unseen = true;
+      warn();
+    }
+
     function warn() {
+      if (unseen && isFree()) {
+        unseen = false;
+        show(lines.error);
+      }
       if (!store.outside()) {
         warned = false;
-      } else if (!warned && !popup.isOpen() && node.getClientRects().length && !node.querySelector(".dragging")) {
+      } else if (!warned && isFree()) {
         warned = true;
         show(lines.outside);
       }
@@ -299,6 +311,7 @@
         e.preventDefault();
       }
     });
+    node.addEventListener("dragend", warn);
     pictures.onDrawn(draw);
     grid.onChoose(draw);
     grid.onOpen(change);
@@ -336,7 +349,9 @@
         popup.leave();
         store.discard();
       },
-      dropOn: grid.dropOn,
+      dropOn: function (n, profile) {
+        grid.dropOn(n, profile, placingFailed);
+      },
       putAway: goals.close,
       stopRecording: function () {
         goals.close();
