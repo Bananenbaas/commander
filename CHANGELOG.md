@@ -146,6 +146,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   outside the configuration folder.
 - A new or duplicated game profile no longer becomes the default profile by itself,
   which could happen if your settings named a default profile that was gone.
+- KB7: when another game profile takes the place of the one you're changing,
+  Commander now asks before it saves. Before, your changes could end up in the
+  other game profile without a word.
 - G703: the page now shows right away that the mouse isn't connected anymore. When
   you go to another tab, recording a key stops.
 - Settings: when you change two settings right after each other, both now stay

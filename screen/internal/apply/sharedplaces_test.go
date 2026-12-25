@@ -82,7 +82,7 @@ func TestFirstSaveLeavesOtherKB7ProfilesAlone(t *testing.T) {
 			}
 			shared := apply.FakeShown(f, 1)
 
-			_, data, err := store.LayoutFile(dir, c.save)
+			rel, data, err := store.LayoutFile(dir, c.save)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -90,7 +90,7 @@ func TestFirstSaveLeavesOtherKB7ProfilesAlone(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			base := store.ButtonsVersion(file)
+			base := store.ButtonsVersion(rel, file)
 			file.Buttons[0].Title = "Changed"
 			res, err := store.SaveButtons(dir, c.save, base, file.Buttons)
 			if err != nil {

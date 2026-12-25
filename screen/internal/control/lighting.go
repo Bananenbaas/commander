@@ -269,12 +269,12 @@ func (s *Service) deviceLight(args json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, fmt.Errorf("deviceLight: %w", err)
 	}
-	_, f, err := layoutOf(s.d.Dir, slot)
+	rel, f, err := layoutOf(s.d.Dir, slot)
 	if err != nil {
 		return nil, fmt.Errorf("deviceLight: %w", err)
 	}
 	out := deviceLightOut{
-		Version: store.LightVersion(f), Light: toLightJSON(f.Light),
+		Version: store.LightVersion(rel, f), Light: toLightJSON(f.Light),
 		Stored: lightedit.StoredFromFile(f.StoredLight), States: []string{},
 	}
 	if simple, ok, reason := lightedit.FromFile(f.Light); ok {

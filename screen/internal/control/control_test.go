@@ -77,7 +77,7 @@ const deskRel = "devices/kb7/profiles/desktop.toml"
 
 func rewrite(t *testing.T, dir string) {
 	t.Helper()
-	_, data, err := store.LayoutFile(dir, 0)
+	rel, data, err := store.LayoutFile(dir, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func rewrite(t *testing.T, dir string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.SaveButtons(dir, 0, store.ButtonsVersion(f), f.Buttons); err != nil {
+	if _, err := store.SaveButtons(dir, 0, store.ButtonsVersion(rel, f), f.Buttons); err != nil {
 		t.Fatal(err)
 	}
 }

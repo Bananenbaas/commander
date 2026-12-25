@@ -109,12 +109,12 @@
     function take(res) {
       var fresh = !s.saved || s.saved.version !== res.version;
       if (!s.saved) {
-        s.outside = !!s.held && (!!s.held.clashed || D.clash(s.held.base, s.held.buttons, res.buttons));
+        s.outside = !!s.held && (!!s.held.clashed || D.isOther(s.held.file, res.file) || D.clash(s.held.base, s.held.buttons, res.buttons));
         s.draft = s.held ? D.rebase(s.held.base, s.held.buttons, res.buttons) : D.copy(res.buttons);
       } else {
         if (!fresh) {
           s.follow(s.saved.buttons, res.buttons);
-        } else if (D.clash(s.saved.buttons, s.draft, res.buttons)) {
+        } else if (s.edited() && D.isOther(s.saved.file, res.file) || D.clash(s.saved.buttons, s.draft, res.buttons)) {
           s.outside = true;
           s.clashes += 1;
         }
@@ -160,7 +160,7 @@
       var gone = s.sending()[0];
       if (s.edited()) {
         keep.push({
-          device: device.id, profile: s.profile, version: s.saved.version, states: s.saved.states || [],
+          device: device.id, profile: s.profile, file: s.saved.file, version: s.saved.version, states: s.saved.states || [],
           buttons: s.draft, base: s.saved.buttons, clashed: s.outside
         });
       }
@@ -347,7 +347,7 @@
       var left = s.left;
       s.draft = other ? res.source : res.target;
       if (other && !other.buttons) {
-        Object.assign(other, { device: to.device, profile: to.profile, version: res.version, states: res.states || [], base: D.without(res.target, res) });
+        Object.assign(other, { device: to.device, profile: to.profile, file: res.file, version: res.version, states: res.states || [], base: D.without(res.target, res) });
         s.others.push(other);
       }
       if (other) {

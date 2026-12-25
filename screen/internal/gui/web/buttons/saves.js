@@ -30,9 +30,9 @@
         if (!Array.isArray(res.buttons)) {
           return { problem: api.plainError(words.notRead, words.noReason) };
         }
-        var clash = D.clash(side.base, side.buttons, res.buttons);
+        var clash = D.isOther(side.file, res.file) || D.clash(side.base, side.buttons, res.buttons);
         Object.assign(side, {
-          version: res.version, states: res.states || [], buttons: D.rebase(side.base, side.buttons, res.buttons), base: res.buttons, clashed: side.clashed || clash
+          file: res.file, version: res.version, states: res.states || [], buttons: D.rebase(side.base, side.buttons, res.buttons), base: res.buttons, clashed: side.clashed || clash
         });
         return { clash: clash };
       }, function (err) {
@@ -225,14 +225,16 @@
 
     function keep(from, button) {
       if (from.shows === s.shows && s.saved) {
-        s.outside = s.outside || !D.alike(stored(from), from.was);
+        s.outside = s.outside || D.isOther(from.file, s.saved.file) || !D.alike(stored(from), from.was);
         s.draft = D.without(s.draft, from).concat(D.copy(button));
         s.edit();
       }
     }
 
     function open(page, position) {
-      s.opened = { page: page, position: position, shows: s.shows, clashes: s.clashes, was: D.copy(stored({ page: page, position: position })) };
+      s.opened = {
+        page: page, position: position, file: s.saved ? s.saved.file : "", shows: s.shows, clashes: s.clashes, was: D.copy(stored({ page: page, position: position }))
+      };
       return s.opened;
     }
 
@@ -281,12 +283,13 @@
 
     function clashed(at, from, text) {
       from.was = D.copy(stored(at));
+      from.file = s.saved ? s.saved.file : from.file;
       from.clashes = s.clashes;
       return answer("changed", text || words.changedOutside);
     }
 
     function isChanged(at, button, from) {
-      return !D.alike(stored(at), from.was) && !D.alike(stored(at), button);
+      return !!s.saved && D.isOther(from.file, s.saved.file) || !D.alike(stored(at), from.was) && !D.alike(stored(at), button);
     }
 
     function refuse(at, list) {
