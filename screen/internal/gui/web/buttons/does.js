@@ -122,10 +122,13 @@
         });
       }, "pop:add");
     } });
+    var box = ctx.api.el("div", "brecording");
+    var note = ctx.api.el("p", "note");
     var rows = [];
-    var on = { picking: null, record: function () {}, move: move, remove: remove, choose: choose, draw: draw };
+    var recording = null;
+    var on = { picking: null, record: changeKeys, move: move, remove: remove, choose: choose, draw: draw };
     on.chosen = work.steps[0] || null;
-    [list, first.node, add, runs.node].forEach(function (n) {
+    [list, first.node, box, note, add, runs.node].forEach(function (n) {
       node.appendChild(n);
     });
 
@@ -143,13 +146,57 @@
     }
 
     function start(kind) {
+      ctx.fields.setText(note, "");
       if (kind === "keys" || kind === "record") {
+        record(kind === "keys" ? "chord" : "steps", null);
         return;
       }
       var step = S.fresh(ctx, kind);
       on.chosen = step;
       S.put(ctx, [step]);
       rowOf(step).focus();
+    }
+
+    function changeKeys(step) {
+      ctx.fields.setText(note, "");
+      record("chord", step);
+    }
+
+    function record(mode, step) {
+      endRecording();
+      var target = step;
+      recording = P.record.create(ctx, {
+        mode: mode,
+        onSteps: function (steps) {
+          if (target) {
+            S.change(ctx, target, function () {
+              target.keys = steps[0].keys;
+            });
+            return;
+          }
+          S.put(ctx, steps);
+          on.chosen = mode === "chord" ? steps[0] : on.chosen;
+          target = mode === "chord" ? steps[0] : null;
+        },
+        onStop: function (said, isLeft) {
+          recording = null;
+          box.replaceChildren();
+          ctx.fields.setText(note, said);
+          draw();
+          if (!isLeft) {
+            (target ? rowOf(target) : rows.length ? { focus: function () { add.focus(); } } : first).focus();
+          }
+        }
+      });
+      box.replaceChildren(recording.node);
+      refresh();
+      recording.focus();
+    }
+
+    function endRecording() {
+      if (recording) {
+        recording.end();
+      }
     }
 
     function move(step, by) {
@@ -208,14 +255,17 @@
     function refresh() {
       drawRows();
       list.hidden = !rows.length;
-      first.node.hidden = rows.length > 0;
-      add.hidden = !rows.length;
-      if (rows.length) {
+      first.node.hidden = rows.length > 0 || !!recording;
+      add.hidden = !rows.length || !!recording;
+      box.hidden = !recording;
+      note.hidden = !note.textContent;
+      if (first.node.hidden) {
         first.clear();
       } else {
         first.refresh();
       }
       runs.refresh();
+      runs.node.hidden = runs.node.hidden || !!recording;
     }
 
     return {
@@ -223,7 +273,7 @@
       focus: function () {
         (rows[0] || first).focus();
       },
-      end: function () {}
+      end: endRecording
     };
   }
 
