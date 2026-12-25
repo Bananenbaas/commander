@@ -470,8 +470,9 @@ Three forms, each with one job. A thing gets one of them, never two.
   this profile while this program is running."
 - **A "?"** behind a word or a line says what it means, for whoever does
   not know yet. It shows on hover only, so the page stays quiet: the "?"
-  behind a step's name, behind a row of "What each device does", and in a
-  vendor service notice (there it opens the help page).
+  behind a step's name, behind a row of "What each device does", beside the
+  checkbox "Use the brightness set on the KB7", and in a vendor service
+  notice (there it opens the help page).
 
 A line that says what a device does names the device and uses a verb:
 "Uses this profile's settings", "Uses Desktop's buttons", "Not affected".

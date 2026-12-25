@@ -752,7 +752,10 @@
         d.stored.brightness = keep ? null : 100;
       });
     });
-    add(strip, brightHead, brightRow, keepBright.node);
+    var brightHelp = el("span", "bstep-q", "?");
+    brightHelp.setAttribute("aria-hidden", "true");
+    var keepRow = add(el("div", "lkeep"), keepBright.node, brightHelp);
+    add(strip, brightHead, brightRow, keepRow);
     add(stage, board, strip);
 
     // The lines under the stage: about the preview, about the lighting as a
@@ -2105,7 +2108,10 @@
     function draw() {
       // The texts that name the KB7, by the name it has now.
       canvas.setAttribute("aria-label", "Preview of the lighting on " + devNames.inSentence("kb7"));
-      setText(keepBright.text, "Keep " + devNames.possessive("kb7") + " brightness");
+      setText(keepBright.text, "Use the brightness set on " + devNames.inSentence("kb7"));
+      [keepBright.box, keepBright.text, brightHelp].forEach(function (n) {
+        n.title = devNames.atStart("kb7") + " has a brightness of its own, which you change with Fn+Up and Fn+Down. With this checked, Commander leaves that brightness as it is. With it unchecked, you set the brightness here, for this profile.";
+      });
       setText(notSetText, "Commander does not control this profile's lighting; " + devNames.inSentence("kb7") + " shows its own.");
       var ready = !!(ed.saved && ed.draft);
       setText(problem, ed.loadError);

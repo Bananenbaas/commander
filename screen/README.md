@@ -261,7 +261,7 @@ stack fits it.
 this lighting" (the lighting frozen as it is, which Commander writes to the
 keyboard's stored lighting when it applies the profile; `[stored_light]` then
 holds at most a brightness) or "One color" (the `[stored_light]` color),
-with a brightness from 0 to 100 %, or "Keep the KB7's brightness".
+with a brightness from 0 to 100 %, or "Use the brightness set on the KB7".
 
 A lighting save is checked and written like a buttons save, and it only
 looks at the lighting: buttons and lighting of one profile are saved

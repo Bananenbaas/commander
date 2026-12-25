@@ -163,8 +163,9 @@ Commander allows; the measurements are under "As built".
 ### KB7, Lighting, Simple view
 
 - Situation switch: "In use" and "When Commander is not running".
-- Stage: the keyboard, with the strip "Brightness" and "Keep the KB7's
-  brightness". The brightness is the profile's stored level, which is also
+- Stage: the keyboard, with the strip "Brightness" and "Use the brightness
+  set on the KB7" with its "?" (since 2026-12-25; before, "Keep the KB7's
+  brightness"). The brightness is the profile's stored level, which is also
   the level the lighting starts from while Commander runs, so the strip
   shows in both situations.
 - Dock, in use:
@@ -373,8 +374,8 @@ the page and is not saved.
   Between them stand the hint while keys are picked on the picture, and the
   line that a lighting does not fit the simple view.
 - The stage. The present drawing of the keyboard in the middle of a card
-  over the page's width, with "Brightness" and "Keep the KB7's brightness"
-  in a strip along its lower edge, in both situations.
+  over the page's width, with "Brightness" and "Use the brightness set on
+  the KB7" in a strip along its lower edge, in both situations.
 - The dock, in use. "Lighting" holds the four parts as rows: the name, the
   summary, and for the three extras a switch, which replaces the tick box.
   The summary is the colors as dots and the effect for Base effect,

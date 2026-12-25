@@ -2382,11 +2382,20 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .lstrip .label-caps { margin: 0; }
 
 .lbright {
-  flex: 0 1 240px;
+  flex: 1 1 180px;
+  max-width: 240px;
   display: flex;
   align-items: center;
   gap: var(--s3);
 }
+
+.lkeep {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.lkeep > .bstep-q { flex: 0 0 auto; cursor: help; }
 
 /* The dock: the card of the parts, and beside it the cards of the part
    that is selected. */

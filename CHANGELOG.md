@@ -22,6 +22,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   each one on again in Settings: Commander asks once whether you trust it.
   The earlier approval was in the configuration folder, where other programs
   and people could have changed it.
+- KB7: on the Lighting tab, "Keep the KB7's brightness" is now "Use the
+  brightness set on the KB7", with a "?" that explains it. It does the same as
+  before.
 
 ### Fixed
 - KB7: Commander now waits 0.6 seconds after sending the list of programs with

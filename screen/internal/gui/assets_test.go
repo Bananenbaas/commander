@@ -1919,7 +1919,7 @@ func TestLightingStageAndDock(t *testing.T) {
 	for _, want := range []string{
 		// The order of the page, which is also the order of the focus.
 		"add(tools, sitSeg, pickNote, noSimple, viewSeg);",
-		"add(strip, brightHead, brightRow, keepBright.node);",
+		"add(strip, brightHead, brightRow, keepRow);",
 		"add(stage, board, strip);",
 		"add(simpleBox, partsCard.node, effectCard.node, ownCard.node, statesCard.node, stateCard);",
 		"add(dock, notSet, simpleBox, advBox, storedCard.node);",

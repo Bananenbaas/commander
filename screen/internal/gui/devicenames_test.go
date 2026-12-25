@@ -111,7 +111,7 @@ func TestStaticLinesFollowARename(t *testing.T) {
 		"screen.js":   `var h = hintText();`,
 		"defaults.js": `setText(resetBtn, resetButton());`,
 		"mouse.js":    `setText(absent, notFound());`,
-		"lighting.js": `setText(keepBright.text, "Keep " + devNames.possessive("kb7") + " brightness");`,
+		"lighting.js": `setText(keepBright.text, "Use the brightness set on " + devNames.inSentence("kb7"));`,
 	} {
 		if !strings.Contains(page(t, name), want) {
 			t.Errorf("%s lacks %s", name, want)
