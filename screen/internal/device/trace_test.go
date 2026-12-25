@@ -496,5 +496,45 @@ func TestTraceNilWrapsNothing(t *testing.T) {
 	}
 	tr.Mark("x")
 	tr.Dump("y")
+	tr.Recent("z")
 	tr.Answered()
+}
+
+func TestTraceRecentWritesTheLastEntries(t *testing.T) {
+	c := newClock()
+	var log []string
+	tr := newTestTrace(c, &log)
+	d := tr.Wrap(&Fake{}, "run")
+	for i := range 60 {
+		c.add(time.Second)
+		d.SetFeature([]byte{byte(i)})
+	}
+	tr.Recent("a lighting set was not acknowledged in full")
+	if len(log) != recentSize+3 {
+		t.Fatalf("%d lines, want %d", len(log), recentSize+3)
+	}
+	if h := headers(log); len(h) != 1 || !strings.HasPrefix(h[0], "trace: a lighting set was not acknowledged in full; ") || !strings.HasSuffix(h[0], fmt.Sprintf("; %d entries", recentSize)) {
+		t.Errorf("headers %q", h)
+	}
+	if want := fmt.Sprintf("trace -%dms set 0x%02x 1B 0ms ok", (recentSize-1)*1000, 60-recentSize); log[2] != want {
+		t.Errorf("first entry %q, want %q", log[2], want)
+	}
+	if want := "trace -0ms set 0x3b 1B 0ms ok"; log[len(log)-2] != want {
+		t.Errorf("last entry %q, want %q", log[len(log)-2], want)
+	}
+}
+
+func TestTraceRecentLeavesTheWholeTraceForAFailure(t *testing.T) {
+	c := newClock()
+	var log []string
+	tr := newTestTrace(c, &log)
+	d := tr.Wrap(&Fake{}, "run")
+	d.WriteStream(streamFrame(0xa1, 0x01))
+	tr.Recent("a lighting set was not acknowledged in full")
+	d.WriteStream(streamFrame(0xa1, 0x01))
+	log = nil
+	tr.Dump("the keyboard does not answer")
+	if h := headers(log); len(h) != 1 || !strings.HasSuffix(h[0], "; 2 entries") || strings.Contains(h[0], "since the trace written") {
+		t.Errorf("headers %q, want the whole trace", h)
+	}
 }

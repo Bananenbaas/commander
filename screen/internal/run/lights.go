@@ -247,6 +247,7 @@ func (l *loop) stream(p *proto.LightPayload) (silent bool, err error) {
 		l.ackLogged = true
 		l.ackSince, l.ackMissed = now, 0
 		l.logf("lighting the keyboard: %v", err)
+		l.trace.Recent("a lighting set was not acknowledged in full")
 	} else if now.Sub(l.ackSince) >= time.Minute {
 		l.logf("lighting the keyboard: %d more sets were not acknowledged in full since %s", l.ackMissed, l.ackSince.Format("15:04:05"))
 		l.ackSince, l.ackMissed = now, 0

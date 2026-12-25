@@ -15,6 +15,8 @@ const (
 	keptMarks = 8
 	dumpEvery = 5 * time.Minute
 	maxText   = 100
+
+	recentSize = 40
 )
 
 const (
@@ -203,6 +205,17 @@ func (t *Trace) Dump(reason string) {
 	case !t.sinceDone:
 		lines = t.writeSince(reason, now)
 	}
+	t.mu.Unlock()
+	t.log(lines)
+}
+
+func (t *Trace) Recent(reason string) {
+	if t == nil {
+		return
+	}
+	now := t.now()
+	t.mu.Lock()
+	lines := t.lines(reason, now, min(t.size, recentSize), false)
 	t.mu.Unlock()
 	t.log(lines)
 }

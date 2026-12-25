@@ -80,15 +80,17 @@ type Deps struct {
 
 type Trace interface {
 	Dump(reason string)
+	Recent(reason string)
 	Mark(text string)
 	Answered()
 }
 
 type noTrace struct{}
 
-func (noTrace) Dump(string) {}
-func (noTrace) Mark(string) {}
-func (noTrace) Answered()   {}
+func (noTrace) Dump(string)   {}
+func (noTrace) Recent(string) {}
+func (noTrace) Mark(string)   {}
+func (noTrace) Answered()     {}
 
 type Resume struct {
 	Profile byte

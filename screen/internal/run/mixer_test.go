@@ -579,3 +579,29 @@ func TestLightingWaitsAfterAFailedMixerList(t *testing.T) {
 		}
 	})
 }
+
+func TestFirstMissedLightingAnswerWritesTheRecentTrace(t *testing.T) {
+	test(t, func(h *harness) {
+		cfg := litConfig(t)
+		h.lit(cfg)
+		h.streamErr = func(n int) error {
+			if n%3 == 0 {
+				return fmt.Errorf("keyboard: lighting bank 1 acknowledgement: %w", device.ErrTimeout)
+			}
+			return nil
+		}
+		h.onPoll[3] = func() { h.push(failure(device.ErrDisconnected)) }
+		h.onPoll[6] = h.cancel
+		d := h.deps()
+		d.Trace = &traceLog{h: h}
+		if err := Run(h.ctx, cfg, d); err != nil {
+			t.Fatal(err)
+		}
+		const missed = "lighting the keyboard: keyboard: lighting bank 1 acknowledgement: device: timed out"
+		want := []string{missed, "trace recent: a lighting set was not acknowledged in full"}
+		if got := h.logged("acknowledge"); !slices.Equal(got, slices.Concat(want, want)) {
+			t.Errorf("logged\n got %q\nwant %q for each of the 2 connections", got, want)
+		}
+		h.wantLogged(0, "trace dump")
+	})
+}
