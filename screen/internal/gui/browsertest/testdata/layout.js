@@ -240,5 +240,14 @@
     document.querySelectorAll(".test-fault").forEach(function (n) { n.remove(); });
   }
 
-  window.testLayout = { faults: faults, show: show, unshow: unshow };
+  function unlabeled() {
+    return Array.from(document.querySelectorAll("input, select, textarea")).filter(function (n) {
+      var by = (n.getAttribute("aria-labelledby") || "").split(" ").map(function (id) { return document.getElementById(id); });
+      return testPage.shows(n) && !Array.from(n.labels || []).concat(by).some(function (l) {
+        return l && testPage.shows(l) && l.textContent.trim() !== "";
+      });
+    }).map(function (n) { return n.dataset.key || n.id || n.outerHTML.slice(0, 80); });
+  }
+
+  window.testLayout = { faults: faults, show: show, unshow: unshow, unlabeled: unlabeled };
 }());

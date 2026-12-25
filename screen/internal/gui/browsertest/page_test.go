@@ -25,6 +25,7 @@ type screen struct {
 	state         string
 	named         bool
 	oldButtons    bool
+	before        string
 	plans         map[string]object
 }
 
@@ -135,6 +136,7 @@ func standIn(t testing.TB, s screen) string {
 		read(t, filepath.Join("testdata", "standin.js")),
 		read(t, filepath.Join("testdata", "seen.js")),
 		read(t, filepath.Join("testdata", "layout.js")),
+		s.before,
 	}, "\n")
 }
 

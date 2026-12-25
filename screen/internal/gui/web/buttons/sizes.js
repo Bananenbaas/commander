@@ -10,6 +10,7 @@
   var GROUP = 16;
   var EDGE = 1;
   var ACTIONS = 86;
+  var ACTIONS_MOST = 132;
   var PAGES = 48;
   var TWO_CARDS = 250;
   var ONE_CARD = 340;
@@ -68,7 +69,8 @@
     function sizes(k, how) {
       return {
         k: k, kh: high(k), beside: !!how.beside, stacked: !!how.beside && !how.card, below: !!how.below, card: how.card || 0,
-        previewW: previewW(k), previewH: previewH(k), gridW: gridW(k), rest: rest(k)
+        previewW: previewW(k), previewH: previewH(k), gridW: gridW(k), rest: rest(k),
+        actions: how.card ? Math.max(0, Math.min(ACTIONS_MOST, how.card - previewW(k) - GROUP)) : ACTIONS
       };
     }
 
@@ -100,7 +102,7 @@
   }
 
   function apply(node, sizes) {
-    [["--k", sizes.k], ["--kh", sizes.kh], ["--p", sizes.previewW], ["--ph", sizes.previewH], ["--gw", sizes.gridW], ["--rest", sizes.rest]].forEach(function (v) {
+    [["--k", sizes.k], ["--kh", sizes.kh], ["--p", sizes.previewW], ["--ph", sizes.previewH], ["--gw", sizes.gridW], ["--rest", sizes.rest], ["--aw", sizes.actions]].forEach(function (v) {
       node.style.setProperty(v[0], v[1] + "px");
     });
     node.classList.toggle("beside", sizes.beside);

@@ -59,6 +59,11 @@ func TestStateDuringADragOfAButton(t *testing.T) {
 
 func (p *page) dragAndDrop(from, to string, during func()) {
 	p.t.Helper()
+	p.dragWith(0, from, to, during)
+}
+
+func (p *page) dragWith(modifiers int, from, to string, during func()) {
+	p.t.Helper()
 	p.do("Input.setInterceptDrags", object{"enabled": true})
 	at, end := p.middle(from), p.middle(to)
 	p.mouse("Moved", at, 0)
@@ -72,7 +77,7 @@ func (p *page) dragAndDrop(from, to string, during func()) {
 		p.t.Fatal("no drag began")
 	}
 	send := func(kind string) {
-		p.do("Input.dispatchDragEvent", object{"type": kind, "x": end.X, "y": end.Y, "data": data})
+		p.do("Input.dispatchDragEvent", object{"type": kind, "x": end.X, "y": end.Y, "data": data, "modifiers": modifiers})
 	}
 	send("dragEnter")
 	send("dragOver")

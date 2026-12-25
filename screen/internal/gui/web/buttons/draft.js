@@ -12,10 +12,24 @@
       });
   }
 
+  function copy(v) {
+    return JSON.parse(JSON.stringify(v));
+  }
+
   function find(list, page, position) {
     return list.filter(function (b) {
       return b.page === page && b.position === position;
     })[0] || null;
+  }
+
+  function samePlace(a, b) {
+    return a.page === b.page && a.position === b.position;
+  }
+
+  function without(list, at) {
+    return list.filter(function (b) {
+      return !samePlace(b, at);
+    });
   }
 
   function allPaints() {
@@ -62,6 +76,62 @@
     return canonical(sorted(a)) === canonical(sorted(b));
   }
 
+  function atPlaces(lists, fn) {
+    var seen = {};
+    [].concat.apply([], lists).forEach(function (b) {
+      var key = b.page + ":" + b.position;
+      if (!seen[key]) {
+        seen[key] = true;
+        fn.apply(null, lists.map(function (list) {
+          return find(list, b.page, b.position);
+        }));
+      }
+    });
+  }
+
+  function alike(a, b) {
+    return canonical(a) === canonical(b);
+  }
+
+  function sameButton(a, b) {
+    var anywhere = { page: 0, position: 0 };
+    return alike(Object.assign({}, a, anywhere), Object.assign({}, b, anywhere));
+  }
+
+  function rebase(was, draft, now) {
+    var out = [];
+    atPlaces([was, draft, now], function (old, mine, fresh) {
+      var button = alike(old, mine) ? fresh : mine;
+      if (button) {
+        out.push(copy(button));
+      }
+    });
+    return out;
+  }
+
+  function clash(was, draft, now) {
+    var found = false;
+    atPlaces([was, draft, now], function (old, mine, fresh) {
+      found = found || !alike(old, mine) && !alike(old, fresh) && !alike(mine, fresh);
+    });
+    return found;
+  }
+
+  function swap(list, from, to) {
+    var out = copy(list);
+    var button = find(out, from.page, from.position);
+    var other = find(out, to.page, to.position);
+    if (button) {
+      if (other) {
+        other.page = from.page;
+        other.position = from.position;
+      }
+      button.page = to.page;
+      button.position = to.position;
+    }
+    return out;
+  }
+
   function look(button) {
     var out = {};
     ["title", "titleX", "titleY", "titleSize", "font", "label", "color", "symbol", "picture", "pictureZoom", "pictureX",
@@ -85,6 +155,39 @@
     return ["run", "open", "plugin", "game"].filter(function (kind) {
       return typeof step[kind] === "string";
     })[0] || "";
+  }
+
+  function stepProblem(step) {
+    var kind = stepKind(step);
+    if (kind === "keys" && !step.keys.length) {
+      return W.checks.noKeys;
+    }
+    if (kind === "wait" && !(step.waitMs >= 1 && step.waitMs <= window.CommanderKeys.WAIT_MAX && step.waitMs % 1 === 0)) {
+      return W.checks.wait;
+    }
+    if (kind === "run" && !step.run.trim()) {
+      return W.checks.noProgram;
+    }
+    return kind === "open" && !step.open.trim() ? W.checks.noTarget : "";
+  }
+
+  function pageChecks(list) {
+    var out = [];
+    sorted(list).forEach(function (b) {
+      function bad(step, message) {
+        out.push({ page: b.page, position: b.position, field: "action", step: step, message: message });
+      }
+      if (!b.steps.length && !b.state && !b.plugin) {
+        bad(-1, W.checks.noStep);
+      }
+      b.steps.forEach(function (step, i) {
+        var message = stepProblem(step);
+        if (message) {
+          bad(i, message);
+        }
+      });
+    });
+    return out;
   }
 
   function splitArgs(text) {
@@ -116,7 +219,7 @@
   }
 
   window.CommanderButtonDraft = {
-    hasPlace: hasPlace, find: find, newButton: newButton, sorted: sorted, same: same, look: look, lookKey: lookKey,
-    stepKind: stepKind, splitArgs: splitArgs, joinArgs: joinArgs, paints: allPaints
+    hasPlace: hasPlace, copy: copy, find: find, samePlace: samePlace, without: without, newButton: newButton, sorted: sorted, same: same, look: look, lookKey: lookKey,
+    alike: alike, sameButton: sameButton, rebase: rebase, clash: clash, swap: swap, pageChecks: pageChecks, stepKind: stepKind, splitArgs: splitArgs, joinArgs: joinArgs, paints: allPaints
   };
 })();
