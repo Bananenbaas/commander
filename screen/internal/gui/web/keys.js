@@ -263,6 +263,13 @@
       finish(true);
     }
 
+    function isUnderADialog() {
+      return !!document.querySelector("dialog[open]") && !(options.within &&
+        Array.from(document.querySelectorAll("dialog[open]")).every(function (d) {
+          return d.contains(options.within);
+        }));
+    }
+
     function takeShiftUps() {
       clearTimeout(state.shiftTimer);
       var ups = state.shiftUps;
@@ -276,7 +283,7 @@
       if (!state) {
         return;
       }
-      if (document.querySelector("dialog[open]")) {
+      if (isUnderADialog()) {
         finish(true);
         return;
       }

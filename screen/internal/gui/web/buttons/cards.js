@@ -191,5 +191,5 @@
     };
   }
 
-  window.CommanderButtonCards = { create: create, plainName: plainName };
+  window.CommanderButtonCards = { create: create, plainName: plainName, nameIn: nameIn, targetName: targetName };
 })();

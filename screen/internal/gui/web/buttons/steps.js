@@ -1,4 +1,432 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 "use strict";
 
-window.CommanderButtonParts.steps = null;
+(function () {
+  var W = window.CommanderButtonWords.steps;
+  var D = window.CommanderButtonDraft;
+  var K = window.CommanderKeys;
+  var F = window.CommanderFields;
+  var UP = "\u2191";
+  var DOWN = "\u2193";
+  var CROSS = "\u00d7";
+  var FIRST_WAIT = 100;
+  var LONGEST_KEYS = 13;
+  var LONGEST_TEXT = 20;
+  var made = 0;
+
+  function el(tag, cls, kids) {
+    var n = document.createElement(tag);
+    n.className = cls;
+    (kids || []).forEach(function (k) {
+      n.appendChild(k);
+    });
+    return n;
+  }
+
+  function said(cls, text) {
+    var n = el("span", cls);
+    n.textContent = text;
+    return n;
+  }
+
+  function isLight(step) {
+    return typeof step.state === "string";
+  }
+
+  function kindOf(step) {
+    return isLight(step) ? "state" : D.stepKind(step);
+  }
+
+  function acting(steps) {
+    return steps.filter(function (step) {
+      return !isLight(step);
+    });
+  }
+
+  function offering(ctx) {
+    return ctx.plugins().filter(function (p) {
+      return Array.isArray(p.actions) && p.actions.length > 0;
+    });
+  }
+
+  function actionsOf(ctx, id) {
+    return offering(ctx).filter(function (p) {
+      return p.id === id;
+    }).reduce(function (all, p) {
+      return all.concat(p.actions);
+    }, []);
+  }
+
+  function named(names) {
+    return names.map(function (name) {
+      return { id: name, name: name };
+    });
+  }
+
+  function games(ctx) {
+    var names = ctx.games();
+    return names.length ? names : ["Desktop"];
+  }
+
+  function short(text) {
+    return text.length <= LONGEST_TEXT ? text : text.slice(0, LONGEST_TEXT + 1).replace(/\s+\S*$/, "").slice(0, LONGEST_TEXT);
+  }
+
+  function textOf(ctx, step) {
+    var kind = kindOf(step);
+    if (kind === "keys") {
+      var names = step.keys.map(K.capLabel);
+      var together = names.join("+");
+      return together.length <= LONGEST_KEYS ? together : names[names.length - 1];
+    }
+    if (kind === "run") {
+      return step.run.split(/[\\/]/).pop().replace(/\.\w+$/, "") || W.program;
+    }
+    if (kind === "plugin") {
+      return window.CommanderButtonCards.nameIn(actionsOf(ctx, step.plugin), step.action);
+    }
+    return { open: W.onButton.open, game: step.game, state: W.onButton.light }[kind] || "";
+  }
+
+  function follow(ctx, work) {
+    if (work.by.text === "step") {
+      work.text = work.steps.map(function (step) {
+        return short(textOf(ctx, step));
+      }).filter(Boolean)[0] || "";
+    }
+  }
+
+  function put(ctx, steps) {
+    ctx.edit("action", function (work) {
+      var isBlank = (!work.show || work.show === "text") && !work.text.trim() && !work.symbol;
+      if (!work.steps.length && isBlank) {
+        work.show = "text";
+        work.by.text = "step";
+      }
+      var light = work.steps.filter(isLight);
+      work.steps = acting(work.steps).concat(steps, light);
+      work.by.steps = "user";
+      follow(ctx, work);
+    });
+  }
+
+  function change(ctx, step, fn) {
+    if (ctx.work.steps.indexOf(step) >= 0) {
+      ctx.edit(isLight(step) ? "state" : "action", function (work) {
+        fn(step, work);
+        work.by.steps = "user";
+        follow(ctx, work);
+      });
+    }
+  }
+
+  function fresh(ctx, kind) {
+    var plugin = offering(ctx)[0];
+    return {
+      wait: function () { return { waitMs: FIRST_WAIT }; },
+      run: function () { return { run: "", args: [] }; },
+      open: function () { return { open: "" }; },
+      plugin: function () { return { plugin: plugin.id, action: plugin.actions[0].id }; },
+      game: function () { return { game: games(ctx)[0] }; },
+      state: function () { return { state: ctx.states()[0] }; }
+    }[kind]();
+  }
+
+  function own(ctx) {
+    var has = {
+      plugin: offering(ctx).length > 0,
+      state: ctx.states().length > 0 && !ctx.work.steps.some(isLight)
+    };
+    return ["keys", "run", "open", "plugin", "game", "state", "wait"].filter(function (kind) {
+      return has[kind] !== false;
+    }).map(function (kind) {
+      return { id: kind, name: W.kinds[kind].name };
+    }).concat([{ id: "record", name: window.CommanderButtonWords.recording.start }]);
+  }
+
+  function typed(key, name, onInput) {
+    var input = F.text({ key: key, onInput: onInput });
+    var row = F.row(name, input);
+    return {
+      node: row.node, say: row.say, input: input,
+      set: function (text) {
+        F.setValue(input, text);
+        input.title = text;
+      }
+    };
+  }
+
+  function choice(key, name, onPick) {
+    var list = F.list({ key: key, onPick: onPick });
+    return { row: F.row(name, list.node), list: list };
+  }
+
+  function browseButton(ctx, on, step, o) {
+    var button = F.small({ key: "", text: o.text, onClick: function () {
+      if (on.picking) {
+        return;
+      }
+      on.picking = { step: step, call: o.call };
+      change(ctx, step, function () {});
+      ctx.wait("action", ctx.api.call(o.call).then(function (res) {
+        return { path: res && typeof res.path === "string" ? res.path : "", error: "" };
+      }, function (err) {
+        return { path: "", error: ctx.api.plainError(window.CommanderButtonWords.shows.noDialog, err) };
+      }).then(function (got) {
+        on.picking = null;
+        change(ctx, step, function () {
+          if (got.path) {
+            step[o.field] = got.path;
+          }
+        });
+        on.draw();
+        return ctx.work.steps.indexOf(step) >= 0 ? got.error : "";
+      }), function () {
+        return ctx.work.steps.indexOf(step);
+      });
+    } });
+    return {
+      node: button,
+      draw: function (at) {
+        var open = !!on.picking && on.picking.step === step && on.picking.call === o.call;
+        button.setAttribute("data-key", "pop:" + o.key + ":" + at);
+        F.setText(button.firstElementChild, open ? window.CommanderButtonWords.shows.choosing : o.text);
+        ["aria-busy", "aria-disabled"].forEach(function (name) {
+          if (open) {
+            button.setAttribute(name, "true");
+          } else {
+            button.removeAttribute(name);
+          }
+        });
+      }
+    };
+  }
+
+  function withBrowse(ctx, on, step, field, buttons) {
+    var all = buttons.map(function (o) {
+      return browseButton(ctx, on, step, o);
+    });
+    field.node.classList.add("bpath");
+    field.input.after(el("div", "bbrowse", all.map(function (b) {
+      return b.node;
+    })));
+    return all;
+  }
+
+  var FIELDS = {
+    keys: function (ctx, step, on) {
+      var caps = el("span", "bcaps");
+      var again = F.small({ key: "", text: window.CommanderButtonWords.page.change, onClick: function () {
+        on.record(step);
+      } });
+      var error = el("p", "note error");
+      var shown = "";
+      return {
+        nodes: [el("div", "binline", [caps, again]), error], first: again, keyed: { keys: again }, error: error,
+        draw: function () {
+          if (shown !== step.keys.join()) {
+            shown = step.keys.join();
+            K.caps(step.keys, caps);
+          }
+        }
+      };
+    },
+    wait: function (ctx, step) {
+      var input = F.text({ key: "", onInput: function (text) {
+        change(ctx, step, function () {
+          step.waitMs = text.trim() === "" || !isFinite(Number(text)) ? 0 : Number(text);
+        });
+      } });
+      var unit = said("bunit", W.unit);
+      var row = F.row(W.time, el("div", "binline", [input, unit]));
+      input.type = "number";
+      input.min = "1";
+      input.max = String(K.WAIT_MAX);
+      input.step = "1";
+      input.classList.add("bshort");
+      return {
+        nodes: [row.node], first: input, keyed: { time: input }, say: row.say,
+        draw: function () {
+          F.setValue(input, step.waitMs > 0 ? step.waitMs : "");
+        }
+      };
+    },
+    run: function (ctx, step, on) {
+      var program = typed("", W.program, function (text) {
+        change(ctx, step, function () {
+          step.run = text;
+        });
+      });
+      var rest = typed("", W.arguments, function (text) {
+        change(ctx, step, function () {
+          step.args = D.splitArgs(text);
+        });
+      });
+      var browse = withBrowse(ctx, on, step, program, [{ key: "browse", text: W.browse, field: "run", call: "__pickProgram" }]);
+      return {
+        nodes: [program.node, rest.node], wide: true, first: program.input, keyed: { program: program.input, arguments: rest.input }, say: program.say, browse: browse,
+        draw: function () {
+          program.set(step.run);
+          if (!D.alike(D.splitArgs(rest.input.value), step.args || [])) {
+            rest.set(D.joinArgs(step.args));
+          }
+          rest.input.title = rest.input.value;
+        }
+      };
+    },
+    open: function (ctx, step, on) {
+      var target = typed("", W.target, function (text) {
+        change(ctx, step, function () {
+          step.open = text;
+        });
+      });
+      var browse = withBrowse(ctx, on, step, target, [
+        { key: "browse-file", text: W.browseFile, field: "open", call: "__pickFile" },
+        { key: "browse-folder", text: W.browseFolder, field: "open", call: "__pickFolder" }
+      ]);
+      return {
+        nodes: [target.node], wide: true, first: target.input, keyed: { target: target.input }, say: target.say, browse: browse,
+        name: function () {
+          return window.CommanderButtonCards.targetName(step.open);
+        },
+        draw: function () {
+          target.set(step.open);
+        }
+      };
+    },
+    plugin: function (ctx, step) {
+      var plugin = choice("", window.CommanderButtonWords.shows.plugin, function (id) {
+        change(ctx, step, function () {
+          step.plugin = id;
+          step.action = (actionsOf(ctx, id)[0] || { id: "" }).id;
+        });
+      });
+      var action = choice("", W.action, function (id) {
+        change(ctx, step, function () {
+          step.action = id;
+        });
+      });
+      return {
+        nodes: [plugin.row.node, action.row.node], wide: true, first: plugin.list.node, say: action.row.say,
+        keyed: { plugin: plugin.list.node, action: action.list.node },
+        draw: function () {
+          plugin.list.set(offering(ctx), step.plugin);
+          action.list.set(actionsOf(ctx, step.plugin), step.action);
+        }
+      };
+    },
+    game: function (ctx, step) {
+      var game = choice("", W.profile, function (name) {
+        change(ctx, step, function () {
+          step.game = name;
+        });
+      });
+      return {
+        nodes: [game.row.node], first: game.list.node, keyed: { profile: game.list.node }, say: game.row.say,
+        draw: function () {
+          game.list.set(named(games(ctx)), step.game);
+        }
+      };
+    },
+    state: function (ctx, step) {
+      var light = choice("", W.light, function (name) {
+        change(ctx, step, function () {
+          step.state = name;
+        });
+      });
+      return {
+        nodes: [light.row.node], first: light.list.node, keyed: { light: light.list.node }, say: light.row.say,
+        draw: function () {
+          light.list.set(named(ctx.states()), step.state);
+        }
+      };
+    },
+    "": function () {
+      return { nodes: [], first: null, keyed: {}, draw: function () {} };
+    }
+  };
+
+  function mark(sign, onClick) {
+    var b = el("button", "bsmall bicon");
+    b.type = "button";
+    b.textContent = sign;
+    b.addEventListener("click", onClick);
+    return b;
+  }
+
+  function row(ctx, step, on) {
+    var kind = kindOf(step);
+    var fields = FIELDS[kind](ctx, step, on);
+    var words = kind ? W.kinds[kind] : { name: W.unknown, help: "" };
+    var number = said("bsteprow-number", "");
+    var name = said("bsteprow-name", words.name);
+    var what = el("div", "bsteprow-what", [name]);
+    var help = words.help ? F.help({ key: "", text: words.help }) : null;
+    var set = el("div", "bsteprow-set" + (fields.wide ? " wide" : ""), [what].concat(fields.nodes));
+    var up = mark(UP, function () { on.move(step, -1); });
+    var down = mark(DOWN, function () { on.move(step, 1); });
+    var remove = mark(CROSS, function () { on.remove(step); });
+    var arrows = el("span", "larrows", [up, down]);
+    var node = el("li", "bsteprow", [arrows, number, set, remove]);
+    if (help) {
+      what.appendChild(help);
+    }
+    made += 1;
+    number.id = "bsteprow-n" + made;
+    name.id = "bsteprow-w" + made;
+    set.setAttribute("role", "group");
+    remove.classList.add("bremove");
+    ["click", "focusin"].forEach(function (type) {
+      node.addEventListener(type, function () {
+        on.choose(step);
+      });
+    });
+
+    function keys(at) {
+      Object.keys(fields.keyed).forEach(function (key) {
+        fields.keyed[key].setAttribute("data-key", "pop:" + key + ":" + at);
+      });
+      if (help) {
+        help.firstElementChild.setAttribute("data-key", "pop:help:" + at);
+      }
+      [[up, "up", W.up], [down, "down", W.down], [remove, "remove", W.remove]].forEach(function (b) {
+        b[0].setAttribute("data-key", "pop:" + b[1] + ":" + at);
+        b[0].setAttribute("aria-label", b[2](at + 1));
+      });
+    }
+
+    return {
+      step: step, node: node, up: up, down: down, remove: remove,
+      draw: function (at, view) {
+        var shows = view.chosen === step || !kind;
+        keys(at);
+        F.setText(number, view.many ? String(at + 1) : "");
+        number.hidden = !view.many;
+        set.setAttribute("aria-labelledby", (view.many ? number.id + " " : "") + name.id);
+        arrows.hidden = view.movable < 2;
+        arrows.style.visibility = shows && !isLight(step) ? "" : "hidden";
+        remove.style.visibility = shows || !view.many ? "" : "hidden";
+        up.disabled = at === 0;
+        down.disabled = at >= view.movable - 1;
+        node.classList.toggle("on", view.many && view.chosen === step);
+        F.setText(name, fields.name ? fields.name() : words.name);
+        fields.draw();
+        (fields.browse || []).forEach(function (b) {
+          b.draw(at);
+        });
+        var wrong = ctx.errors(isLight(step) ? "state" : "action", isLight(step) ? undefined : at);
+        if (fields.say) {
+          fields.say(wrong);
+        } else if (fields.error) {
+          F.setText(fields.error, wrong);
+          fields.error.hidden = !wrong;
+        }
+      },
+      focus: function () {
+        (fields.first || remove).focus();
+      }
+    };
+  }
+
+  window.CommanderButtonSteps = { row: row, own: own, fresh: fresh, put: put, change: change, follow: follow, acting: acting, kindOf: kindOf };
+})();

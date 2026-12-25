@@ -137,7 +137,8 @@
     profile: "Profile",
     action: "Action",
     choice: "What it does",
-    light: "Status light"
+    light: "Status light",
+    onButton: { open: "Open", light: "Light" }
   };
 
   var runs = {
