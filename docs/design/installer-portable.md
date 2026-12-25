@@ -278,9 +278,10 @@ stays as it is in `%APPDATA%`: the check for updates, the log's folder, detail
 and size, the leftovers of a moved folder, the plugins allowed and which of
 their actions are dangerous. The old yes in `plugins/settings.toml` counts for nothing either, whether the
 take-over works or not (`docs/PLUGINS.md`), so a plugin allowed only in the
-portable settings asks again when it is switched on. A file over 1 MiB
-is refused, and so is a link in place of the file, of `config\commander` or of
-`config\`.
+portable settings asks again when it is switched on. A file over 64 KiB, or with
+more than 1000 brackets, braces and dots, is refused, because a file made for it
+could end Commander (`docs/code/appdata.md`). So is a link in place of the file,
+of `config\commander` or of `config\`.
 
 **Another folder than before.** Windows has one apps list entry for the
 `AppId`, and the Start menu one shortcut, so the old uninstaller must not run:

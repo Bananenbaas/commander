@@ -3,6 +3,7 @@
 package appdata
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -17,7 +18,8 @@ import (
 
 const (
 	portableSettings    = "settings.toml"
-	maxPortableSettings = 1 << 20
+	maxPortableSettings = 64 << 10
+	maxPortableNesting  = 1000
 	maxTaken            = 1000
 )
 
@@ -143,6 +145,9 @@ func readPortableSettings(root *os.Root) ([]byte, fs.FileInfo, error) {
 	}
 	if len(raw) > maxPortableSettings {
 		return nil, nil, fmt.Errorf("it is larger than %d bytes", maxPortableSettings)
+	}
+	if bytes.Count(raw, []byte("["))+bytes.Count(raw, []byte("{"))+bytes.Count(raw, []byte(".")) > maxPortableNesting {
+		return nil, nil, fmt.Errorf("it has more than %d brackets, braces and dots", maxPortableNesting)
 	}
 	return raw, is, nil
 }

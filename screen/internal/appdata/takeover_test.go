@@ -292,6 +292,48 @@ func TestTakeOverPortableSurvivesDeepNesting(t *testing.T) {
 	refuseTakeOver(t, path, home, config)
 }
 
+func TestTakeOverPortableRefusesWhatTheTOMLLibraryCannotBear(t *testing.T) {
+	const least = 1001
+	for name, text := range map[string]string{
+		"arrays":        "x = " + strings.Repeat("[", least) + strings.Repeat("]", least),
+		"inline tables": "x = " + strings.Repeat("{a = ", least) + "1" + strings.Repeat("}", least),
+		"dotted keys":   strings.Repeat("a.", least) + "a = 1",
+		"dotted header": "[" + strings.Repeat("a.", least-1) + "a]",
+		"a mix":         "x = " + strings.Repeat("[{a.a = ", least/3+1) + "1" + strings.Repeat("}]", least/3+1),
+		"large":         "#" + strings.Repeat("x", 64<<10),
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := consentSettings(t)
+			home, config, file := portableFile(t)
+			putText(t, file, text)
+			refuseTakeOver(t, path, home, config)
+			if raw, err := os.ReadFile(file); err != nil || string(raw) != text {
+				t.Errorf("the file changed: %v", err)
+			}
+		})
+	}
+}
+
+func TestTakeOverPortableTakesAFullFile(t *testing.T) {
+	consentSettings(t)
+	home, config, file := portableFile(t)
+	s := settings{Theme: "dark", LogFolder: `D:\my.logs\commander`, UpdateOld: `D:\my.tools\commander.exe.old-2`,
+		Devices:       &devicesTable{Off: []string{"displaypad"}, Names: map[string]string{"kb7": "[Board] v1.0 {desk}"}},
+		PluginConsent: map[string]pluginConsent{}, PluginConfirm: map[string][]string{}}
+	for i := range 30 {
+		id := fmt.Sprintf("plugin-%d", i)
+		s.PluginConsent[id] = pluginConsent{Fingerprint: "sha256-v1:" + strings.Repeat("a", 64), Seal: strings.Repeat("A", 400)}
+		for j := range 40 {
+			s.PluginConfirm[id] = append(s.PluginConfirm[id], fmt.Sprintf("dangerous-action-%d", j))
+		}
+	}
+	putSettings(t, file, s)
+	got := mustTakeOver(t, home, config)
+	if got.Theme != "dark" || got.Devices == nil || got.Devices.Names["kb7"] != "[Board] v1.0 {desk}" {
+		t.Errorf("settings %+v", got)
+	}
+}
+
 func TestTakeOverPortableRefusesAFolder(t *testing.T) {
 	path := consentSettings(t)
 	home, config, file := portableFile(t)
