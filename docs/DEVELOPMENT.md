@@ -636,8 +636,8 @@ the user sees. In `screen/internal/gui/browsertest`, because with a package
 path Go shows the result only after a failure:
 
 ```sh
-go test -count=1 -timeout 30m -run '^TestCompare$' -args -against=HEAD    # the working copy with a commit, in about ten minutes
-go test -count=1 -timeout 30m -run '^TestCompare$' -args -against=HEAD -pictures=<folder>    # also writes the window before and after of every difference
+go test -count=1 -timeout 60m -run '^TestCompare$' -args -against=HEAD    # the working copy with a commit, in about half an hour
+go test -count=1 -timeout 60m -run '^TestCompare$' -args -against=HEAD -pictures=<folder>    # also writes the window before and after of every difference
 go test -count=1 -run '^TestCompare$/^cases$/^TestOwedSave$' -args -against=HEAD    # one test, while looking for a cause
 ```
 
@@ -666,6 +666,14 @@ with its reason. The number of windows and states goes into the commit message.
 
 Not compared are animations, the text cursor, the `script` elements, and the
 picture of what is scrolled out of sight in a list or question of its own.
+
+Three things the browser draws itself can differ between two runs of the same
+version: the text cursor in a contrast theme, the open list of a `select`, and an
+edge that falls on half a pixel. They show as a picture alone, without a
+difference in the elements, the focus, or the calls. Compare the commit with itself
+for that one test (`-against=HEAD` with nothing changed) to see whether it is one of
+them. A test goes through its cases in a fixed order (`byName`), as the pictures
+are compared one by one.
 
 The last lines are the functions of the working copy that no case reached, per
 script with their line. What stands inside such a function is not listed. A
