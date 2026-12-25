@@ -14,7 +14,7 @@ func init() {
 		TestPlacesToChooseFrom, TestPlacesOnAnotherPage, TestMoveToAChosenPlace, TestCopyToAChosenPlace, TestSwapWithATakenPlace, TestCopyToAnotherProfile, TestMoveToTheDisplayPad, TestPlaceInTheDisplayPadsOwnProfile,
 		TestFullGameProfile, TestPageWithRoom, TestOlderTargetInTheDialog, TestTargetThatDoesNotLoad, TestTargetWithWaitingChanges, TestPicturesOfTheTarget,
 		TestPlacesByKeyboard, TestDialogOfPlacesCloses, TestStateInTheDialogOfPlaces, TestChangesWhileAButtonIsSent, TestPlaceDuringASave, TestCtrlSInTheDialogOfPlaces, TestWorkOverTheDialogOfPlaces, TestPlacementThatFails,
-		TestLabelLeftBehind, TestValueOnTheWayToTheKB7, TestValueWithoutAStepOnTheWayToTheKB7, TestDialogOfPlacesOfAPageThatGoes, TestClosingTheWindowWithTheDialogOfPlaces, TestDoubleClicksAndTheDialogOfPlaces, TestDialogOfPlacesInEveryRoom, TestLayoutOfTheDialogOfPlaces,
+		TestLabelLeftBehind, TestTextShortenedOnTheWay, TestValueOnTheWayToTheKB7, TestValueWithoutAStepOnTheWayToTheKB7, TestDialogOfPlacesOfAPageThatGoes, TestClosingTheWindowWithTheDialogOfPlaces, TestDoubleClicksAndTheDialogOfPlaces, TestDialogOfPlacesInEveryRoom, TestLayoutOfTheDialogOfPlaces,
 	)
 }
 
