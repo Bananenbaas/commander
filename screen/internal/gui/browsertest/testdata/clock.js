@@ -41,6 +41,9 @@
       await new Promise(requestAnimationFrame);
     }
     closing.clear();
+    if (window.testDrawn) {
+      await window.testDrawn();
+    }
   }
 
   function add(fn, ms, every, args) {

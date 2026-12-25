@@ -309,6 +309,7 @@ func TestSilenceNamesTheDeviceOfTheWork(t *testing.T) {
 func (p *page) sleep(d time.Duration) {
 	p.t.Helper()
 	p.js("testClock.sleep("+text(p.t, d.Milliseconds())+")", nil)
+	p.look()
 }
 
 func TestLateTimers(t *testing.T) {

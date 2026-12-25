@@ -29,9 +29,27 @@ func (f fault) String() string {
 
 func (p *page) resize(width, height int) {
 	p.t.Helper()
+	p.size(width, height)
+	p.forward(time.Second)
+}
+
+func (p *page) size(width, height int) {
+	p.t.Helper()
 	p.do("Emulation.setDeviceMetricsOverride", object{"width": width, "height": height, "deviceScaleFactor": 1, "mobile": false})
 	p.drawn()
-	p.forward(time.Second)
+}
+
+func (p *page) lookAtAll() {
+	p.t.Helper()
+	var is struct{ Width, Height, More int }
+	p.js(`({ width: innerWidth, height: innerHeight, more: Math.max.apply(null, ["main", "nav"].map(function (id) {
+		var n = document.getElementById(id);
+		return n.scrollHeight - n.clientHeight;
+	})) })`, &is)
+	if is.More > 0 {
+		p.resize(is.Width, is.Height+is.More)
+		p.size(is.Width, is.Height)
+	}
 }
 
 func (p *page) drawn() {
@@ -59,6 +77,10 @@ func (p *page) layout(t *testing.T, name string) {
 			kind = " fault"
 			t.Errorf("%s", f)
 		}
+	}
+	if p.track != nil {
+		p.lookAtAll()
+		return
 	}
 	if *pictures == "" {
 		return

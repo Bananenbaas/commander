@@ -30,6 +30,8 @@ var browserFlags = []string{
 	"--disable-backgrounding-occluded-windows",
 	"--disable-renderer-backgrounding",
 	"--host-resolver-rules=MAP * ~NOTFOUND",
+	"--disable-gpu",
+	"--disable-partial-raster",
 	"--force-device-scale-factor=1",
 	"--force-color-profile=srgb",
 	"--mute-audio",

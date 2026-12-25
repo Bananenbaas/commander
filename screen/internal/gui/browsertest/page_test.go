@@ -34,6 +34,7 @@ type page struct {
 	loaded  chan struct{}
 	from    int
 	dragged chan json.RawMessage
+	track   *track
 
 	mu     sync.Mutex
 	errors []string
@@ -46,7 +47,7 @@ func openPage(t testing.TB, s screen) *page {
 	pagesAtOnce <- struct{}{}
 	t.Cleanup(func() { <-pagesAtOnce })
 	b := theBrowser(t)
-	p := &page{t: t, pipe: b.pipe, loaded: make(chan struct{}, 1), dragged: make(chan json.RawMessage, 1)}
+	p := &page{t: t, pipe: b.pipe, loaded: make(chan struct{}, 1), dragged: make(chan json.RawMessage, 1), track: trackOf(t)}
 	var made struct {
 		Context string `json:"browserContextId"`
 		Target  string `json:"targetId"`
@@ -66,6 +67,7 @@ func openPage(t testing.TB, s screen) *page {
 	b.listen(p.session, p.heard)
 	t.Cleanup(func() {
 		p.forward(0)
+		p.endTrack()
 		p.noErrors(t)
 		b.listen(p.session, nil)
 	})
@@ -80,6 +82,10 @@ func openPage(t testing.TB, s screen) *page {
 	p.do("Emulation.setLocaleOverride", object{"locale": "en-US"})
 	p.do("Emulation.setEmulatedMedia", object{"features": []object{{"name": "prefers-reduced-motion", "value": "reduce"}}})
 	p.do("Page.addScriptToEvaluateOnNewDocument", object{"source": standIn(t, s)})
+	if p.track != nil {
+		p.do("Page.addScriptToEvaluateOnNewDocument", object{"source": read(t, filepath.Join("testdata", "look.js"))})
+		p.watchReached()
+	}
 	p.do("Page.navigate", object{"url": gui.AppOrigin + "/"})
 	select {
 	case <-p.loaded:
@@ -266,7 +272,7 @@ func (p *page) noErrors(t testing.TB) {
 }
 
 func (p *page) serve(request, address string) {
-	status, kind, body := gui.Resource(address)
+	status, kind, body := p.track.web().resource(address)
 	if u, err := url.Parse(address); status == 404 && err == nil {
 		switch u.Path {
 		case "/start.css":
@@ -329,6 +335,7 @@ func (p *page) js(script string, out any) {
 func (p *page) forward(d time.Duration) {
 	p.t.Helper()
 	p.js(fmt.Sprintf("testClock.forward(%d)", d.Milliseconds()), nil)
+	p.look()
 }
 
 func (p *page) click(selector string) {
