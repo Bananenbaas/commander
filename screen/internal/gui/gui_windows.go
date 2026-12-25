@@ -185,6 +185,7 @@ type window struct {
 	closeAsked bool
 	ready      bool // the page can take messages
 	unsaved    bool
+	asked      time.Time
 
 	// The window grows to fit the page until the user gives it a size.
 	handSized bool // sized by hand: the height is the user's from now on

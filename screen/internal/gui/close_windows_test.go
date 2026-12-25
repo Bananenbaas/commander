@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"syscall"
 	"testing"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -88,6 +89,40 @@ func TestCloseAsksThePageFirst(t *testing.T) {
 			})
 			if closed != c.closed || len(told) != c.told {
 				t.Errorf("closed %v, want %v; the page was told %q, want %d", closed, c.closed, told, c.told)
+			}
+		})
+	}
+}
+
+func TestCloseWithoutAWordFromThePage(t *testing.T) {
+	const changed = `{"id":7,"call":"__unsaved","args":true}`
+	for name, c := range map[string]struct {
+		later  time.Duration
+		says   string
+		closed bool
+	}{
+		"a second click right away": {0, "", false},
+		"a second click later":      {pageSilence, "", true},
+		"after the page answered":   {pageSilence, changed, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := &window{ready: true}
+			var first, second bool
+			onHiddenWindow(t, w, func(send func(msg, wParam uintptr) uintptr) {
+				w.fromPage(changed)
+				send(wmClose, 0)
+				first = w.gone.Load()
+				if c.says != "" {
+					w.fromPage(c.says)
+				}
+				if !w.asked.IsZero() {
+					w.asked = w.asked.Add(-c.later)
+				}
+				send(wmClose, 0)
+				second = w.gone.Load()
+			})
+			if first || second != c.closed {
+				t.Errorf("closed at the first click %v, at the second %v, want %v", first, second, c.closed)
 			}
 		})
 	}

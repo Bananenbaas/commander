@@ -63,6 +63,8 @@ var comparedTests = []func(*testing.T){
 
 	TestDuplicateFailsAfterAnotherProfileIsShown, TestAnsweredAfterAnotherProfileIsShown, TestStateWhileAButtonIsSent, TestKeysInAQuestionWhileRecording, TestWorkDialogWhileRecording, TestFailuresAreSaid,
 	TestEndOfASaveThatFailsIsOver, TestNothingToSendAtTheEndOfASave, TestSaveWhoseStartFails,
+
+	TestClosingTheWindowDuringASave, TestClosingTheWindowDuringASaveWithoutAnAnswer, TestClosingTheWindowIsAnswered,
 }
 
 var notCompared = []string{

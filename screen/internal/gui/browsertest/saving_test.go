@@ -158,9 +158,9 @@ func TestClosingTheWindow(t *testing.T) {
 		answer, bar, asked, name string
 		closes, told             []string
 	}{
-		"Save":         {saveButton, "", saves, "ST", []string{"__close"}, []string{"__unsaved true", "__unsaved false"}},
-		"Discard":      {saveDiscard, "", "", "", []string{"__close"}, []string{"__unsaved true", "__unsaved false"}},
-		"Keep editing": {saveKeep, unsavedGame, "", "ST", nil, []string{"__unsaved true"}},
+		"Save":         {saveButton, "", saves, "ST", []string{"__close"}, []string{"__unsaved true", "__unsaved true", "__unsaved false"}},
+		"Discard":      {saveDiscard, "", "", "", []string{"__close"}, []string{"__unsaved true", "__unsaved true", "__unsaved false"}},
+		"Keep editing": {saveKeep, unsavedGame, "", "ST", nil, []string{"__unsaved true", "__unsaved true"}},
 	}, func(t *testing.T, c struct {
 		answer, bar, asked, name string
 		closes, told             []string

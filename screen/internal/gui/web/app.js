@@ -24,6 +24,7 @@
     kb7Profile: -1, // the KB7 profile the Buttons tab shows
     kb7Want: -1, // a profile just made, shown before the state lists it
     leaving: null, // what to do once the unsaved-changes question is answered
+    closing: 0,
     busy: {}, // control key: true while its call runs
     notes: {}, // control key: {text, error}
     noticeRunning: "", // the call of the changed-keyboard notice that runs
@@ -86,9 +87,7 @@
       return;
     }
     if (m.event === "__close") {
-      whenSaved(function () {
-        tellWindow("__close");
-      });
+      closeAsked();
       return;
     }
     if (typeof m.event === "string") {
@@ -2508,6 +2507,31 @@
     saveAllBtn.focus();
   }
 
+  function closeWindow() {
+    tellWindow("__close");
+  }
+
+  var CLOSE_ANYWAY_MS = 5000;
+
+  function closeAsked() {
+    tellUnsaved(true);
+    if (!app.savingAll) {
+      whenSaved(closeWindow);
+    } else if (!app.closing) {
+      app.closing = Date.now();
+    } else if (Date.now() - app.closing >= CLOSE_ANYWAY_MS) {
+      closeWindow();
+    }
+  }
+
+  function tellUnsaved(again) {
+    var unsaved = dirtyEditors().length > 0;
+    if (again || unsaved !== app.toldUnsaved) {
+      app.toldUnsaved = unsaved;
+      tellWindow("__unsaved", unsaved);
+    }
+  }
+
   // unsavedText names the editors with changes, so Discard says what it
   // drops.
   function unsavedText() {
@@ -2656,6 +2680,10 @@
     }).then(function () {
       app.savingAll = false;
       app.leaving = null;
+      if (app.closing) {
+        go = closeWindow;
+      }
+      app.closing = 0;
       if (!failed && forKeyboard && keyboard().rest) {
         app.savedAtRest = true;
       }
@@ -2736,10 +2764,7 @@
 
   function drawSaveBar() {
     var dirty = dirtyEditors().length > 0;
-    if (dirty !== app.toldUnsaved) {
-      app.toldUnsaved = dirty;
-      tellWindow("__unsaved", dirty);
-    }
+    tellUnsaved(false);
     var asking = !!app.leaving && dirty;
     saveBar.hidden = !dirty;
     saveBar.classList.toggle("asking", asking);

@@ -3,6 +3,8 @@
 package gui
 
 import (
+	"time"
+
 	"github.com/wailsapp/go-webview2/pkg/edge"
 
 	"github.com/Bananenbaas/commander/screen/internal/bridge"
@@ -11,12 +13,18 @@ import (
 const (
 	wmEndSession = 0x0016
 	wmEnd        = wmApp + 4
+
+	pageSilence = 5 * time.Second
 )
 
 func (w *window) closeAfterAsking() {
-	if !w.ready || !w.unsaved {
+	silent := !w.asked.IsZero() && time.Since(w.asked) >= pageSilence
+	if !w.ready || !w.unsaved || silent {
 		w.close()
 		return
+	}
+	if w.asked.IsZero() {
+		w.asked = time.Now()
 	}
 	w.enqueue(EventLine(bridge.Message{Event: closeCall}), true)
 	procPostMessage.Call(w.hwnd, wmShow, 0, 0)
@@ -36,7 +44,7 @@ func (w *window) closing(msg string) bool {
 	if ok && end {
 		procPostMessage.Call(w.hwnd, wmEnd, 0, 0)
 	} else if ok {
-		w.unsaved = unsaved
+		w.unsaved, w.asked = unsaved, time.Time{}
 	}
 	return ok
 }
