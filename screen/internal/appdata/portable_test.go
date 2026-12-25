@@ -109,3 +109,106 @@ func TestFolderKeyOnlyWhenSet(t *testing.T) {
 		t.Errorf("settings file:\n%s", raw)
 	}
 }
+
+func TestTakeOverPortable(t *testing.T) {
+	roaming, _ := setDirs(t)
+	config := filepath.Join(t.TempDir(), "config")
+	home := filepath.Join(config, "commander")
+	if took, err := takeOverPortable(home, config); took || err != nil {
+		t.Fatalf("without portable settings: %v, %v", took, err)
+	}
+	if entries, _ := os.ReadDir(roaming); len(entries) != 0 {
+		t.Fatalf("without portable settings %s was written to: %v", roaming, entries)
+	}
+
+	if err := SaveFolder(config); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveTheme("light"); err != nil {
+		t.Fatal(err)
+	}
+	SetPortable(home)
+	t.Cleanup(func() { SetPortable("") })
+	if err := SaveTheme("dark"); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveSideWidth(300); err != nil {
+		t.Fatal(err)
+	}
+	if took, err := takeOverPortable(home, config); took || err != nil {
+		t.Fatalf("while portable: %v, %v", took, err)
+	}
+	SetPortable("")
+
+	if took, err := takeOverPortable(home, config); !took || err != nil {
+		t.Fatalf("TakeOverPortable = %v, %v", took, err)
+	}
+	if got, err := LoadTheme(); err != nil || got != "dark" {
+		t.Errorf("theme %q, %v; want dark", got, err)
+	}
+	if got, err := LoadSideWidth(); err != nil || got != 300 {
+		t.Errorf("side width %d, %v; want 300", got, err)
+	}
+	if got, err := LoadFolder(); err != nil || got != config {
+		t.Errorf("folder %q, %v; want %q", got, err, config)
+	}
+
+	if err := SaveTheme("light"); err != nil {
+		t.Fatal(err)
+	}
+	if took, err := takeOverPortable(home, config); took || err != nil {
+		t.Errorf("the second time: %v, %v", took, err)
+	}
+	if got, _ := LoadTheme(); got != "light" {
+		t.Errorf("theme after the second time %q, want light", got)
+	}
+}
+
+func TestTakeOverPortableFailsWithoutLoss(t *testing.T) {
+	roaming, _ := setDirs(t)
+	config := filepath.Join(t.TempDir(), "config")
+	home := filepath.Join(config, "commander")
+	portable := filepath.Join(home, "settings.toml")
+	own := filepath.Join(roaming, "Commander", "settings.toml")
+	put := func(path, text string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	same := func(path, want string) {
+		t.Helper()
+		if raw, err := os.ReadFile(path); err != nil || string(raw) != want {
+			t.Errorf("%s = %q, %v; want %q", path, raw, err, want)
+		}
+	}
+	const good, bad = "theme = \"dark\"\n", "theme = \n"
+
+	put(portable, bad)
+	put(own, good)
+	if took, err := takeOverPortable(home, config); took || err == nil {
+		t.Errorf("unreadable portable settings: %v, %v", took, err)
+	}
+	same(portable, bad)
+	same(own, good)
+
+	put(portable, good)
+	put(own, bad)
+	if took, err := takeOverPortable(home, config); took || err == nil {
+		t.Errorf("unreadable settings: %v, %v", took, err)
+	}
+	same(portable, good)
+	same(own, bad)
+
+	put(own, good)
+	createTemp = func(string, string) (*os.File, error) { return nil, os.ErrPermission }
+	t.Cleanup(func() { createTemp = os.CreateTemp })
+	if took, err := takeOverPortable(home, config); took || err == nil {
+		t.Errorf("a failed save: %v, %v", took, err)
+	}
+	same(portable, good)
+	same(own, good)
+}

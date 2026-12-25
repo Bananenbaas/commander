@@ -5,7 +5,11 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
+	"github.com/Bananenbaas/commander/screen/internal/module"
 )
 
 const (
@@ -28,6 +32,45 @@ func portableHome(config string) string {
 	return filepath.Join(config, portableOwn)
 }
 
+func builtIn(id string) bool {
+	return slices.ContainsFunc(modules, func(m module.Module) bool { return string(m.Info().ID) == id })
+}
+
+func takeOverSettings(exe, portable string, logf func(string, ...any), dirs ...string) {
+	config := portableConfig(exe)
+	if config == "" || portable != "" {
+		return
+	}
+	for _, dir := range dirs {
+		if dir == "" || !sameFolder(dir, config) {
+			continue
+		}
+		folder, err := filepath.Abs(dir)
+		if err != nil {
+			logf("the settings in %s are not taken over: %v", portableHome(config), err)
+			return
+		}
+		took, err := appdata.TakeOverPortable(portableHome(config), folder, builtIn, module.CheckName)
+		if err != nil {
+			logf("the settings in %s are not taken over: %v", portableHome(config), err)
+		} else if took {
+			logf("the preferences in %s are taken over, without its updates and log settings; a plugin allowed only there asks again when it is switched on", portableHome(config))
+		}
+		return
+	}
+}
+
+func takeOverAtSetup(sa setupArgs, exe, portable string, logf func(string, ...any)) {
+	saved, err := appdata.LoadFolder()
+	if err != nil {
+		logf("setup: reading the settings: %v", err)
+	}
+	takeOverSettings(exe, portable, logf, sa.dir, saved)
+	if sa.movedFrom != "" {
+		takeOverSettings(filepath.Join(sa.movedFrom, installedExe), "", logf, sa.dir, saved)
+	}
+}
+
 func samePath(a, b string) bool {
 	aa, err := filepath.Abs(a)
 	if err != nil {
@@ -38,4 +81,16 @@ func samePath(a, b string) bool {
 		return false
 	}
 	return strings.EqualFold(filepath.Clean(aa), filepath.Clean(bb))
+}
+
+func sameFolder(a, b string) bool {
+	if samePath(a, b) {
+		return true
+	}
+	fa, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	fb, err := os.Stat(b)
+	return err == nil && os.SameFile(fa, fb)
 }

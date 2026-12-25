@@ -104,67 +104,12 @@ func SavePluginConsent(id, fingerprint string) error {
 	})
 }
 
-func PluginConsentsTakenOver() (bool, error) {
-	s, _, err := load()
-	if err != nil {
-		return false, err
-	}
-	return s.PluginConsentTakenOver, nil
-}
-
-func TakeOverPluginConsents(consents map[string]string) (taken bool, err error) {
-	settingsMu.Lock()
-	defer settingsMu.Unlock()
-	s, found, err := loadUnlocked()
-	if err != nil {
-		return false, err
-	}
-	if s.PluginConsentTakenOver {
-		return false, nil
-	}
-	s.PluginConsentTakenOver = true
-	if found {
-		for id, fp := range consents {
-			if err := checkConsent(id, fp); err != nil {
-				return false, err
-			}
-			if fp == "" {
-				return false, fmt.Errorf("%w: the fingerprint of plugin %q is empty", errBadConsent, id)
-			}
-			sealed, err := sealer.seal(consentText(id, fp))
-			if err != nil {
-				return false, fmt.Errorf("sealing the consent of plugin %q: %w", id, err)
-			}
-			if s.PluginConsent == nil {
-				s.PluginConsent = map[string]pluginConsent{}
-			}
-			s.PluginConsent[id] = pluginConsent{Fingerprint: fp, Seal: base64.StdEncoding.EncodeToString(sealed)}
-		}
-	}
-	if err := save(s); err != nil {
-		return false, err
-	}
-	return found, nil
-}
-
 type PluginConsentStore struct{}
 
-func (PluginConsentStore) Load() (allowed map[string]string, ignored []string, takenOver bool, err error) {
-	allowed, ignored, err = loadPluginConsents()
-	if err != nil {
-		return nil, nil, false, err
-	}
-	takenOver, err = PluginConsentsTakenOver()
-	if err != nil {
-		return nil, nil, false, err
-	}
-	return allowed, ignored, takenOver, nil
+func (PluginConsentStore) Load() (allowed map[string]string, ignored []string, err error) {
+	return loadPluginConsents()
 }
 
 func (PluginConsentStore) Save(id, fingerprint string) error {
 	return SavePluginConsent(id, fingerprint)
-}
-
-func (PluginConsentStore) TakeOver(consents map[string]string) (bool, error) {
-	return TakeOverPluginConsents(consents)
 }

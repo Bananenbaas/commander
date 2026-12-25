@@ -32,7 +32,7 @@ func refusedToRun(err error) bool {
 	return false
 }
 
-func openHeld(path string) (*os.File, error) {
+func OpenHeld(path string) (*os.File, error) {
 	p, err := windows.UTF16PtrFromString(path)
 	if err != nil {
 		return nil, &os.PathError{Op: "open", Path: path, Err: err}

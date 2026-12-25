@@ -97,13 +97,19 @@ func sumLine(b []byte, name string) string {
 	return hex.EncodeToString(s[:]) + "  " + name + "\n"
 }
 
+func download(c *Client, rel Release, dst string) error {
+	_, err := c.Download(context.Background(), rel, dst)
+	return err
+}
+
 func TestDownloadGood(t *testing.T) {
 	data := []byte("MZ pretend executable")
 	rel := downloadServer(t, func(w http.ResponseWriter) { w.Write(data) }, sumLine(data, ExeAsset))
 	dst := filepath.Join(t.TempDir(), "commander.exe.new")
 	c := &Client{UserAgent: "Commander/test"}
-	if err := c.Download(context.Background(), rel, dst); err != nil {
-		t.Fatal(err)
+	sum, err := c.Download(context.Background(), rel, dst)
+	if err != nil || sum != sha256.Sum256(data) {
+		t.Fatalf("sum %x, %v", sum, err)
 	}
 	got, err := os.ReadFile(dst)
 	if err != nil || string(got) != string(data) {
@@ -114,7 +120,7 @@ func TestDownloadGood(t *testing.T) {
 func TestDownloadMismatch(t *testing.T) {
 	rel := downloadServer(t, func(w http.ResponseWriter) { w.Write([]byte("real")) }, sumLine([]byte("other"), ExeAsset))
 	dst := filepath.Join(t.TempDir(), "x.new")
-	err := (&Client{}).Download(context.Background(), rel, dst)
+	err := download(&Client{}, rel, dst)
 	if err == nil || !strings.Contains(err.Error(), "checksum") {
 		t.Fatalf("err = %v", err)
 	}
@@ -126,7 +132,7 @@ func TestDownloadMismatch(t *testing.T) {
 func TestDownloadNoSumLine(t *testing.T) {
 	rel := downloadServer(t, func(w http.ResponseWriter) { w.Write([]byte("real")) }, sumLine([]byte("real"), "other.exe"))
 	dst := filepath.Join(t.TempDir(), "x.new")
-	if err := (&Client{}).Download(context.Background(), rel, dst); err == nil {
+	if err := download(&Client{}, rel, dst); err == nil {
 		t.Fatal("no error")
 	}
 	if _, serr := os.Stat(dst); !os.IsNotExist(serr) {
@@ -148,7 +154,7 @@ func TestDownloadTooLarge(t *testing.T) {
 		}
 	}, sumLine([]byte("irrelevant"), ExeAsset))
 	dst := filepath.Join(t.TempDir(), "x.new")
-	err := (&Client{}).Download(context.Background(), rel, dst)
+	err := download(&Client{}, rel, dst)
 	if err == nil || !strings.Contains(err.Error(), "larger than") {
 		t.Fatalf("err = %v, want the size-limit error", err)
 	}
@@ -164,7 +170,7 @@ func TestDownloadDstExists(t *testing.T) {
 	if err := os.WriteFile(dst, []byte("precious"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := (&Client{}).Download(context.Background(), rel, dst); err == nil {
+	if err := download(&Client{}, rel, dst); err == nil {
 		t.Fatal("no error")
 	}
 	got, _ := os.ReadFile(dst)
@@ -195,7 +201,7 @@ func TestDownloadRefusesAddress(t *testing.T) {
 		c := &Client{Logf: func(f string, a ...any) { logged = append(logged, fmt.Sprintf(f, a...)) }}
 		rel := Release{Tag: "v0.2.0", Assets: []Asset{{Name: ExeAsset, URL: addr}, {Name: SumsAsset, URL: good + "v1/s"}}}
 		dst := filepath.Join(t.TempDir(), "x.new")
-		err := c.Download(context.Background(), rel, dst)
+		err := download(c, rel, dst)
 		if !errors.Is(err, ErrAssetAddress) || err.Error() != refusedText {
 			t.Errorf("%q: err = %v", addr, err)
 		}
@@ -214,7 +220,7 @@ func TestDownloadMissingAssetKeepsText(t *testing.T) {
 		"exe":  {Tag: "v0.2.0", Assets: []Asset{{Name: SumsAsset}}},
 		"sums": {Tag: "v0.2.0", Assets: []Asset{{Name: ExeAsset}}},
 	} {
-		err := c.Download(context.Background(), rel, filepath.Join(t.TempDir(), "x.new"))
+		err := download(c, rel, filepath.Join(t.TempDir(), "x.new"))
 		want := "release v0.2.0 has no " + ExeAsset
 		if name == "sums" {
 			want = "release v0.2.0 has no " + SumsAsset
@@ -259,7 +265,7 @@ func TestDownloadFollowsAllowedRedirect(t *testing.T) {
 	data := []byte("good")
 	_, rel := redirectServer(t, 1, "", data, []byte("other"))
 	dst := filepath.Join(t.TempDir(), "x.new")
-	err := (&Client{}).Download(context.Background(), rel, dst)
+	err := download(&Client{}, rel, dst)
 	if err == nil || !strings.Contains(err.Error(), "checksum") {
 		t.Fatalf("err = %v, want a checksum error", err)
 	}
@@ -284,7 +290,7 @@ func TestDownloadInstallsAfterRedirect(t *testing.T) {
 		{Name: SumsAsset, URL: srv.URL + "/dl/sums"},
 	}}
 	dst := filepath.Join(t.TempDir(), "x.new")
-	if err := (&Client{}).Download(context.Background(), rel, dst); err != nil {
+	if err := download(&Client{}, rel, dst); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := os.ReadFile(dst); string(got) != string(data) {
@@ -306,7 +312,7 @@ func TestDownloadRefusesRedirectToOtherHost(t *testing.T) {
 	c := &Client{Logf: func(f string, a ...any) { logged = append(logged, fmt.Sprintf(f, a...)) }}
 	rel := Release{Tag: "v0.2.0", Assets: []Asset{
 		{Name: ExeAsset, URL: srv.URL + "/exe"}, {Name: SumsAsset, URL: srv.URL + "/sums"}}}
-	err := c.Download(context.Background(), rel, filepath.Join(t.TempDir(), "x.new"))
+	err := download(c, rel, filepath.Join(t.TempDir(), "x.new"))
 	if err == nil {
 		t.Fatal("no error")
 	}
@@ -319,7 +325,7 @@ func TestDownloadAllowsExactlyMaxRedirects(t *testing.T) {
 	data := []byte("three hops")
 	_, rel := redirectServer(t, maxRedirects-1, "", data, data)
 	dst := filepath.Join(t.TempDir(), "x.new")
-	if err := (&Client{}).Download(context.Background(), rel, dst); err != nil {
+	if err := download(&Client{}, rel, dst); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -333,7 +339,7 @@ func TestDownloadRefusesRedirectWithPortOrUserinfo(t *testing.T) {
 		anyPort = false
 		rel := Release{Tag: "v0.2.0", Assets: []Asset{
 			{Name: ExeAsset, URL: srv.URL + "/exe"}, {Name: SumsAsset, URL: srv.URL + "/sums"}}}
-		err := (&Client{}).Download(context.Background(), rel, filepath.Join(t.TempDir(), "x.new"))
+		err := download(&Client{}, rel, filepath.Join(t.TempDir(), "x.new"))
 		srv.Close()
 		if err == nil || !strings.Contains(err.Error(), "not allowed") {
 			t.Errorf("%s: err = %v", loc, err)
@@ -366,11 +372,11 @@ func TestErrorsCarryNoQueryString(t *testing.T) {
 	useTestRules(t, srv.URL+"/")
 	rel := Release{Tag: "v0.2.0", Assets: []Asset{
 		{Name: ExeAsset, URL: srv.URL + "/exe?sig=SECRET"}, {Name: SumsAsset, URL: srv.URL + "/sums?sig=SECRET"}}}
-	errs := []error{(&Client{}).Download(context.Background(), rel, filepath.Join(t.TempDir(), "a.new"))}
+	errs := []error{download(&Client{}, rel, filepath.Join(t.TempDir(), "a.new"))}
 	_, err := (&Client{ListURL: srv.URL + "/l?sig=SECRET"}).Releases(context.Background())
 	errs = append(errs, err)
 	srv.Close()
-	errs = append(errs, (&Client{}).Download(context.Background(), rel, filepath.Join(t.TempDir(), "b.new")))
+	errs = append(errs, download(&Client{}, rel, filepath.Join(t.TempDir(), "b.new")))
 	_, err = (&Client{ListURL: srv.URL + "/l?sig=SECRET"}).Releases(context.Background())
 	errs = append(errs, err)
 	for i, err := range errs {
@@ -389,14 +395,14 @@ func TestDownloadRefusesRedirectToHttp(t *testing.T) {
 	redirectScheme = "https"
 	rel := Release{Tag: "v0.2.0", Assets: []Asset{
 		{Name: ExeAsset, URL: srv.URL + "/exe"}, {Name: SumsAsset, URL: srv.URL + "/sums"}}}
-	if err := (&Client{}).Download(context.Background(), rel, filepath.Join(t.TempDir(), "x.new")); err == nil {
+	if err := download(&Client{}, rel, filepath.Join(t.TempDir(), "x.new")); err == nil {
 		t.Fatal("no error")
 	}
 }
 
 func TestDownloadRefusesLongRedirectChain(t *testing.T) {
 	_, rel := redirectServer(t, maxRedirects+1, "", []byte("d"), []byte("d"))
-	err := (&Client{}).Download(context.Background(), rel, filepath.Join(t.TempDir(), "x.new"))
+	err := download(&Client{}, rel, filepath.Join(t.TempDir(), "x.new"))
 	if err == nil || !strings.Contains(err.Error(), "redirects") {
 		t.Fatalf("err = %v", err)
 	}

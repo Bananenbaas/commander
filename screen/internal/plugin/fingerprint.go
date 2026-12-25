@@ -108,7 +108,7 @@ func holdFiles(dir string) ([]heldFile, error) {
 
 	var held []heldFile
 	for _, c := range cands {
-		f, err := openHeld(c.path)
+		f, err := OpenHeld(c.path)
 		if err != nil {
 			return held, fmt.Errorf("open %s: %w", c.rel, stripPath(err))
 		}

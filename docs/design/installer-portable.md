@@ -49,7 +49,8 @@ own.
 ## Goals
 
 1. `Commander-Setup-<version>.exe`: per-user install in
-   `%LocalAppData%\Programs\Commander`, no admin, Start menu shortcut, the
+   `%LocalAppData%\Programs\Commander` or a folder the user chooses, no
+   admin, Start menu shortcut, the
    question Start with Windows, the configuration folder chosen or created,
    an uninstaller and an entry in Windows' apps list.
 2. `Commander-Portable-<version>.zip`: `commander.exe` with `config\` next to
@@ -96,6 +97,8 @@ portable at all; every existing start from the Run key, a shortcut or the
 updater passes the folder, so those stay as they are; (2) the log says
 `portable: using <path>` right after the start line. Order in `parseStart`:
 `--window`; a folder argument; `config\` next to the exe; the settings.
+Since 2026-12-25 there is a third: the Commander the installer put there is
+never portable, whatever is next to it ("Program folder" below).
 
 ## Portable mode in Commander
 
@@ -123,35 +126,39 @@ the path of `config\`, as it does today.
 `AppId=Bananenbaas.Commander` (never changed: Windows keys the uninstall
 entry on it), `AppName=Commander`, `AppPublisher=Bananenbaas`,
 `PrivilegesRequired=lowest`, `DefaultDirName={autopf}\Commander`,
-`DisableDirPage=yes`, `DisableProgramGroupPage=yes`,
+`DisableDirPage=no`, `DisableProgramGroupPage=yes`,
 `UninstallDisplayIcon={app}\commander.exe`, `AppMutex=Commander-KB7`,
 `CloseApplications=no`, `WizardStyle=modern`.
 
-The install folder is not offered: one the user cannot write to would
-break the updater. Files: `{app}\commander.exe` (the release's
+The program folder is the user's choice (see "Program folder" below; up to
+v0.3.0-beta.3 it was fixed). Files: `{app}\commander.exe` (the release's
 `commander-windows-amd64.exe`, renamed), the license texts and
-`THIRD-PARTY-NOTICES.txt`; `[InstallDelete]` removes `.old` and `.new`.
+`THIRD-PARTY-NOTICES.txt`. The Setup removes no other file; Commander itself
+removes what an update left (`docs/DEVELOPMENT.md`, the updater).
 Shortcut: `{autoprograms}\Commander.lnk`, without an argument.
 
 ### Pages and questions, in order
 
 1. **Before you install**: the privacy statement and the license line
    (`InfoBeforeFile`). No license to accept: GPL asks no acceptance for use.
-2. **Configuration folder** (custom `CreateInputDirPage`): one folder field
+2. **Program folder** (Inno's own page for it, `wpSelectDir`): one folder
+   field with Browse. Default: the folder Commander is installed in now,
+   otherwise `{autopf}\Commander`.
+3. **Configuration folder** (custom `CreateInputDirPage`): one folder field
    with Browse. Default: the `folder` in `%APPDATA%\Commander\settings.toml`
    when it exists and the folder is there (so
    `D:\Bananenbaas\kb7-commander-sc` is offered as it is); otherwise
    `{userdocs}\Commander`. The script only reads the line `folder = "..."`
    and falls back to the default when it cannot. A missing folder is
    created. An existing folder is never changed.
-3. **Start with Windows** (tasks page): one checkbox. Ticked on a first
-   install; on a reinstall ticked when the Run value names
-   `{app}\commander.exe`.
-4. **Ready to install**: Inno's summary.
-5. **Installing**. When Commander runs, the `AppMutex` check asks the user
+4. **Start with Windows** (tasks page): one checkbox. Ticked on a first
+   install; on a reinstall ticked when the Run value names `commander.exe`
+   in the folder Commander is installed in now.
+5. **Ready to install**: Inno's summary.
+6. **Installing**. When Commander runs, the `AppMutex` check asks the user
    to quit it from the tray first. The installer never closes Commander
    itself: a Save to the KB7 that is cut off needs the keyboard replugged.
-6. **Finished**: checkbox "Start Commander now", ticked.
+7. **Finished**: checkbox "Start Commander now", ticked.
 
 After the files are in place the installer runs
 `commander.exe --setup "<folder>" --start-with-windows on|off` (hidden,
@@ -165,12 +172,161 @@ folder. Ticking Start with Windows moves the Run value to the installed exe;
 unticked, a Run value naming another exe is left alone. The old exe stays on
 disk; the README says it can be deleted.
 
+### Program folder (2026-12-25)
+
+**What the page refuses**, each with one message and the page left open:
+
+- a folder where the user can't save files. The script tries it: it makes the
+  folders that are missing, writes a file, and removes all of that again. When
+  the Setup itself runs with administrator rights, the try says nothing about
+  the user's own rights, so Program Files is refused without one. Commander's
+  updates need such a folder;
+- a folder with a `commander.exe` that the Setup didn't install. It can be
+  another program's, which the Setup would write over and remove on uninstall.
+  It can also be the portable version: installing there would end that
+  version, and Commander would no longer read the settings in
+  `config\commander`;
+- a folder that is used for other things: a drive's root, the Windows folder
+  and all in it, Program Files, `%LocalAppData%\Programs`, the user's profile,
+  Documents, Desktop, `%APPDATA%`, `%LOCALAPPDATA%` or `%ProgramData%` itself,
+  and a folder that has a `LICENSE.txt`, an `OFL-*.txt` or a
+  `THIRD-PARTY-NOTICES.txt`. The
+  Setup has files with those names, so it would write over the other
+  program's and remove them on uninstall. Other files don't matter, as for the
+  configuration folder;
+- the configuration folder the next page offers, or a folder in it, and the
+  folders with Commander's own settings and logs. The configuration folder's
+  page in its turn refuses a folder that holds the program folder, unless the
+  settings already name it.
+
+The folder Commander is installed in now, or the default on a first install,
+is only tried, with one exception: the default folder is refused when it holds
+the portable version (`commander.exe` with `config\` next to it). So a silent
+install without `/DIR` goes on as before unless that is there; one with
+a refused `/DIR` ends before anything is installed.
+`DirExistsWarning=no`: a folder that is there is fine, and Inno's question
+about it would stop a silent install.
+
+**Who can change the program.** In the default folder only this user,
+administrators and Windows can change files. On most other drives, everyone who
+can sign in to the PC can, and could replace `commander.exe`, which then runs
+under this user's account. So:
+
+- **A folder the Setup makes** outside the user's profile gets its own rights:
+  this user, administrators and Windows can change files, other accounts can only
+  read and start them (`CreateProtected`). The folder is made with those rights in
+  one call, so nobody can put a file in it before. That also goes when the next
+  page makes a configuration folder in it first (`MakeConfigFolder`). New files take the rights over,
+  so updates, moves and the uninstaller work as anywhere else. The folders above
+  it get the rights Windows gives them.
+- **A folder that exists** keeps its rights.
+- **When another account can still change files there**, the page asks once whether
+  to use the folder. Setup reads the real rights: of the folder itself and, as
+  someone who can rename a folder above it can put another one in its place, of
+  every folder above it. For a missing folder it makes the folder for the try
+  above and reads what it got. A drive without rights, such as exFAT, counts as
+  open to everyone. When Windows doesn't tell the rights, the log says so and the
+  page asks nothing. The default folder and the one Commander is in now are not
+  asked about; a silent install only writes it to the log.
+
+`CHANGE_RIGHTS` in the script are the rights to add a file or a folder, to delete
+and to take over the rights; `REPLACE_RIGHTS`, for the folders above, those to
+rename or delete a folder and to take over its rights. A drive itself can't be
+renamed, so its right to delete doesn't count.
+
+Other accounts are all but this user, administrators, Windows' own accounts and
+sandboxed apps. The script reads the rights as SDDL text and leaves out entries
+that forbid something, so it can ask when nothing is wrong, but not the other
+way around. `RightsMask` must know every two-letter code for a right that counts
+here, those for registry keys too: Windows also writes them for a folder.
+`TestInstallerKnowsTheRightsWindowsWrites` compares the script with Windows.
+
+After a new installation of Windows the user has another identity: a protected
+folder on a second drive then lets them read, and only an administrator can
+change files there, as in an old user profile.
+
+**Settings next to the program.** With the program in `D:\commander` and the
+settings in `D:\commander\config`, the folders look like the portable version.
+`portableStart` (`installed_windows.go`) therefore asks the apps list entry
+first: when its `InstallLocation` is the folder of the exe, Commander is
+installed, in the tray and in the `--window` process alike. The folder may be
+written in another way there, or reached through a link: the two are the same
+when Windows says they are the same folder. An entry that can't be read counts
+as none, and the tray, the window and `--setup` each say so in their log.
+
+Up to v0.3.0-beta.3 an installed Commander with such a `config\` ran as
+portable and saved its settings in `config\commander\settings.toml`. When the
+installed Commander uses that `config\`, also when a link leads to it,
+`takeOverSettings` (`portable.go`)
+takes over the preferences in that file into `%APPDATA%` once, with the
+folder added as it was given, and renames the file to `settings.toml.old`. An earlier file with
+that name stays: the new one is then `settings.toml.old-2`, and so on. When
+another file took the place of the one that was read, it gets its name back and
+nothing is taken over. The take-over runs at the
+start and before `--setup` saves the Setup's choices, so those win; after a
+move `--setup` also looks in the old program folder. When
+either file can't be read or the save fails, both stay as they were and the
+log says why.
+
+Other accounts may be able to write to that folder, or the file may come from
+someone else, so only these keys come over, and only with a value Commander
+would save itself: `theme`, `side_width`, `side_status_text`, `battery_tray`,
+`battery_own_icon`, `follow`, and in `[devices]` the names and the devices
+switched off, of devices Commander knows. A device that is off in `%APPDATA%`
+stays off. A key that is missing keeps what `%APPDATA%` has. Everything else
+stays as it is in `%APPDATA%`: the check for updates, the log's folder, detail
+and size, the leftovers of a moved folder, the plugins allowed and which of
+their actions are dangerous. The old yes in `plugins/settings.toml` counts for nothing either, whether the
+take-over works or not (`docs/PLUGINS.md`), so a plugin allowed only in the
+portable settings asks again when it is switched on. A file over 1 MiB
+is refused, and so is a link in place of the file, of `config\commander` or of
+`config\`.
+
+**Another folder than before.** Windows has one apps list entry for the
+`AppId`, and the Start menu one shortcut, so the old uninstaller must not run:
+it would remove both, also when the new install then fails. The Setup installs
+first. The old program goes only when Setup has finished the new one and
+`commander.exe --setup` ended well (`RemovePrevious` in `ssPostInstall`), so a
+move that fails halfway leaves a Commander that works:
+
+- canceled or failed while the files are copied: Setup takes the new files
+  back, and the old program, its entry, its shortcut and its Run value were not
+  touched;
+- `--setup` didn't start or failed: both programs stay. The entry and the
+  shortcut name the new one;
+- `commander.exe` can't be removed from the old folder: both stay, and the new
+  one is set up.
+
+In the last two cases the Setup says so when the new install is done, except in
+a silent install, where only the log does. When `--setup` didn't start or failed,
+the same message says that the choices aren't all saved, also without a move. It
+tells the user to set them again, because a second Setup shows what is saved, not
+what was chosen the first time. One gap is left: when Windows refuses
+the apps list entry after the shortcut was written, Setup takes back the
+shortcut too. The old program still works, but must be started from its folder.
+
+`RemovePrevious` deletes by name what the Setup ever put there: `commander.exe`,
+the license texts and the uninstaller the apps list named before the install. A
+file added to `[Files]` must be added to that list too. It also deletes the
+files an update noted (`docs/DEVELOPMENT.md`), and the folder when it is then
+empty. It does nothing when the old folder is the new one in another spelling
+(`SharesFiles` tries that with a file, and counts them as one when it can't), or when a link leads there: Inno's RedirectionGuard
+doesn't let Setup follow links a user made.
+
+`commander.exe --setup` gets
+`--moved-from "<old program folder>"`, so that Start with Windows off also
+removes a Run value that still names the old program.
+
+**Uninstall.** It works from `{app}`, so it follows the choice. Inno removes
+the program folder only when it is empty, so a configuration folder in it
+stays, unless the user picks **Delete folder** in the second question.
+
 ## The updater per kind of install
 
 | Kind | How Commander tells | What the update does |
 |---|---|---|
 | Installed | the key `HKCU\...\Uninstall\Bananenbaas.Commander_is1` exists and its `InstallLocation` is the exe's folder | as today; after the swap it also writes the new version to `DisplayVersion` of that key, so the apps list stays right (a failure is only logged) |
-| Portable | `config\` next to the exe and no folder argument for another folder | as today; the restart passes `config\` as folder, which the new exe recognizes as portable and does not save |
+| Portable | not installed, `config\` next to the exe and no folder argument for another folder | as today; the restart passes `config\` as folder, which the new exe recognizes as portable and does not save |
 | Bare exe | neither | exactly as today |
 
 All three download the same asset, `commander-windows-amd64.exe`, and keep
@@ -266,7 +422,8 @@ Inno's uninstaller (`{app}\unins000.exe`, also reached from the apps list)
 first asks its own question, in Inno's box with Windows' Yes and No buttons,
 then checks the mutex, as Setup does, then asks the second question below.
 
-Removed: `{app}\commander.exe`, `.old` and `.new`, the license texts, the
+Removed: `{app}\commander.exe`, the files an update noted in the settings
+(`update_new`, `update_old`) when they are in `{app}`, the license texts, the
 uninstaller itself and the `{app}` folder when empty; the Start menu
 shortcut; the uninstall key; the Run value `Commander`, only when it names
 `{app}\commander.exe`.
@@ -276,7 +433,10 @@ Kept unless the user chooses otherwise: the configuration folder, and
 WebView2 data). The configuration folder holds buttons, pictures and the
 saved default settings of each device, which nothing else has. The second
 question shows its full path, and its focus is on Keep folder; a checkbox on
-it, off, also deletes Commander's settings and logs. Deleted folders go to
+it, off, also deletes Commander's settings and logs. A configuration folder in
+`%APPDATA%\Commander` or `%LOCALAPPDATA%\Commander` that the user keeps stays:
+everything beside it goes, and the folders it is in stay (`RecycleExcept`).
+Deleted folders go to
 the Recycle Bin (`SHFileOperation` with undo, from the uninstaller's
 script), so a wrong click can be undone. At the end Inno shows its fixed
 "Commander has been uninstalled.", without the path of a kept folder.
@@ -317,7 +477,8 @@ puts no condition on the installers built with it.
 Following `docs/UI-TEXT.md`: English, sentence case, no em or en dash, no
 "please". Inno's built-in texts on these pages are overridden in
 `[Messages]` / `[CustomMessages]`; texts not listed stay Inno's English
-default.
+default. The texts for the program folder, and the ones on pages 3 and 5 that
+name it, were added on 2026-12-25 and are proposals; the rest is approved.
 
 | Where | Text |
 |---|---|
@@ -325,17 +486,31 @@ default.
 | Page 1 heading | Before you install |
 | Page 1 subheading | What Commander does with your data. |
 | Page 1 body | the privacy statement, then: "Commander is free software under the GPL 2.0 or later. The license is in LICENSE.txt next to the program." |
-| Page 2 heading | Configuration folder |
-| Page 2 subheading | Where Commander keeps your buttons, pictures and settings. |
-| Page 2 body | Commander uses this folder. If it does not exist, it is created. If you already use this folder, your settings are kept. Commander sorts files from an older version into new subfolders. It first puts a copy of them in a subfolder named backup. Your other files stay where they are. |
-| Page 2 button | Browse... |
-| Page 3 heading | Start with Windows |
-| Page 3 checkbox | Start Commander when I sign in to Windows |
-| Page 3 note | You can change this later in Commander's Settings. |
-| Page 4 heading | Ready to install |
-| Page 4 body | Commander is installed in {app}. |
-| Page 6 heading | Commander is installed |
-| Page 6 checkbox | Start Commander now |
+| Page 2 heading | Program folder |
+| Page 2 subheading | Where Commander will be installed. |
+| Page 2 body, above the field | Commander will be installed in this folder. If the folder doesn't exist, it will be created. |
+| Page 2 body, at the field | Commander updates itself in this folder, so choose one where you can save files. |
+| Page 2, another commander.exe | There's already a commander.exe in {path}. Choose another folder. |
+| Page 2, can't save there | Commander can't save files in {path}. Choose another folder. |
+| Page 2, used for other things | Commander needs a folder of its own, and {path} is used for other things. Choose another folder. |
+| Page 2, settings folder | Commander keeps its settings in {path}. Choose another folder for the program. |
+| Page 2, log folder | Commander keeps its logs in {path}. Choose another folder for the program. |
+| Page 2, other accounts can change files there | Use this folder for Commander? / People with another account on this PC can change files in {path}. They could replace Commander with another program. Buttons: Use this folder, Choose another folder |
+| Page 3 heading | Configuration folder |
+| Page 3 subheading | Where Commander keeps your buttons, pictures and settings. |
+| Page 3 body | Commander uses this folder. If it does not exist, it is created. If you already use this folder, your settings are kept. Commander sorts files from an older version into new subfolders. It first puts a copy of them in a subfolder named backup. Your other files stay where they are. |
+| Pages 2 and 3, button | Browse... |
+| Page 3, holds the program folder | The configuration folder can't be the program folder, {path}, or contain it. Choose another folder. |
+| Page 4 heading | Start with Windows |
+| Page 4 checkbox | Start Commander when I sign in to Windows |
+| Page 4 note | You can change this later in Commander's Settings. |
+| Page 5 heading | Ready to install |
+| Page 5 body | Commander is installed in {app}. |
+| Page 5 body, another folder than before | Instead of the line above: Commander will be moved from {old path} to {app}. Your settings are kept. |
+| After the install, `--setup` failed | Commander is now installed in {app}. Could not save all your choices. Run the Setup again and set the configuration folder, Start with Windows and the update check once more. (The first sentence is on a line of its own. Button: OK) |
+| After a move, the old program is still there | Commander is now installed in {app}. The old program is still there: {old path}\commander.exe. When the new one works, you can delete the old one. (The first sentence is on a line of its own. When `--setup` failed too, its two sentences are on a line in between. Button: OK) |
+| Page 7 heading | Commander is installed |
+| Page 7 checkbox | Start Commander now |
 | Buttons | Back, Next, Install, Finish, Cancel |
 | Cancel question | Stop installing Commander? Nothing has been installed yet. Buttons: Stop, Continue |
 | Commander running (Setup) | Commander is running. Quit it from its icon in the notification area, then choose OK. |
@@ -443,7 +618,7 @@ required, to buy a license. No conditions on the installers it builds.
   folder must be a full path; it is created when missing. Off removes the
   Run value only when it names this program, so a bare exe's stays. The result goes to `commander.log`,
   never to a message box, and the exit code is 1 when anything failed. The
-  installer only logs a failure and finishes.
+  installer logs a failure, tells the user (since 2026-12-25) and finishes.
 - **Apps list version.** After an update has started the new program,
   `installed_windows.go` writes the tag without its `v` to `DisplayVersion`
   of `Bananenbaas.Commander_is1`, only when its `InstallLocation` is the
@@ -488,6 +663,13 @@ required, to buy a license. No conditions on the installers it builds.
 Still open:
 
 - The WebView2 check of "Privacy statement" above is not done.
+- The Setup with the page for the program folder (2026-12-25) is compiled with
+  Inno Setup 6.7.4 but has not run yet. Only its check of the folder ran, on
+  test folders, and later the functions that read and set the rights of a folder
+  and that remove the old program, the update files and the folders at uninstall.
+  The look of the page, the question about other accounts, a move to another
+  folder, a silent install, an install over an older one and the
+  uninstall need a desktop check.
 - Compiling the script, installing Inno Setup on the runner, the zip, and
   the uninstaller's form and Recycle Bin are first seen when the workflow
   and the Setup run; then the desktop check of install, reinstall over a

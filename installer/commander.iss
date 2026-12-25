@@ -1,7 +1,8 @@
 ; SPDX-License-Identifier: GPL-2.0-or-later
 ;
-; The installer of Commander, for Inno Setup 6: a per-user install in
-; %LocalAppData%\Programs\Commander without administrator rights. Design and
+; The installer of Commander, for Inno Setup 6: a per-user install without
+; administrator rights, in %LocalAppData%\Programs\Commander or a folder the
+; user chooses. Design and
 ; texts: docs/design/installer-portable.md. The release workflow compiles it
 ; with
 ;
@@ -43,14 +44,15 @@ VersionInfoProductName=Commander
 VersionInfoDescription=Commander
 VersionInfoCopyright=Copyright 2026 Bananenbaas. GPL-2.0-or-later.
 ; Per user, without administrator rights: {autopf} is then
-; %LocalAppData%\Programs. The folder is not offered: one the user cannot
-; write to would break Commander's own updates.
+; %LocalAppData%\Programs.
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 DefaultDirName={autopf}\Commander
-DisableDirPage=yes
+DisableDirPage=no
+UsePreviousAppDir=yes
+DirExistsWarning=no
 DisableProgramGroupPage=yes
 DisableWelcomePage=yes
 InfoBeforeFile=before-install.txt
@@ -80,6 +82,10 @@ WizardInfoBefore=Before you install
 InfoBeforeLabel=What Commander does with your data.
 ButtonBack=&Back
 ButtonNext=&Next
+WizardSelectDir=Program folder
+SelectDirDesc=Where Commander will be installed.
+SelectDirLabel3=Commander will be installed in this folder. If the folder doesn't exist, it will be created.
+SelectDirBrowseLabel=Commander updates itself in this folder, so choose one where you can save files.
 WizardReady=Ready to install
 FinishedHeadingLabel=[name] is installed
 SetupAppRunningError=Commander is running. Quit it from its icon in the system tray, then choose OK.
@@ -87,21 +93,15 @@ UninstallAppRunningError=Commander is running. Quit it from its icon in the syst
 ConfirmUninstall=Uninstall Commander? The program, its shortcut and Start with Windows are removed.
 UninstalledAll=Commander has been uninstalled.
 
+[Dirs]
+Name: "{app}"; AfterInstall: ProtectProgramFolder
+
 [Files]
 ; The release's bare program, under the name the updater keeps.
 Source: "{#SourceDir}\commander-windows-amd64.exe"; DestDir: "{app}"; DestName: "commander.exe"; Flags: ignoreversion
 Source: "{#SourceDir}\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\OFL-*.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
-
-[InstallDelete]
-; Left by an update Commander installed itself.
-Type: files; Name: "{app}\commander.exe.old"
-Type: files; Name: "{app}\commander.exe.new"
-
-[UninstallDelete]
-Type: files; Name: "{app}\commander.exe.old"
-Type: files; Name: "{app}\commander.exe.new"
 
 [Icons]
 Name: "{autoprograms}\Commander"; Filename: "{app}\commander.exe"
@@ -122,6 +122,11 @@ const
   FOF_ALLOWUNDO = $40;
   FOF_WANTNUKEWARNING = $4000;
 
+  OWNER_AND_DACL = 5;
+  CHANGE_RIGHTS = $500D0046;
+  REPLACE_RIGHTS = $100D0040;
+  DELETE_RIGHT = $10000;
+
 type
   TSHFileOpStruct = record
     Wnd: HWND;
@@ -134,16 +139,48 @@ type
     lpszProgressTitle: String;
   end;
 
+  TSecurityAttributes = record
+    nLength: Cardinal;
+    lpSecurityDescriptor: Longword;
+    bInheritHandle: BOOL;
+  end;
+
 function SHFileOperation(var lpFileOp: TSHFileOpStruct): Integer;
   external 'SHFileOperationW@shell32.dll stdcall';
+function GetCurrentProcess: THandle;
+  external 'GetCurrentProcess@kernel32.dll stdcall';
+function CloseHandle(Handle: THandle): BOOL;
+  external 'CloseHandle@kernel32.dll stdcall';
+function LocalFree(Memory: Longword): Longword;
+  external 'LocalFree@kernel32.dll stdcall';
+function CopyText(Dest: String; Source: Longword; Size: Integer): Longword;
+  external 'lstrcpynW@kernel32.dll stdcall';
+function TextLength(Source: Longword): Integer;
+  external 'lstrlenW@kernel32.dll stdcall';
+function CreateDirectorySecure(Path: String; var Attributes: TSecurityAttributes): BOOL;
+  external 'CreateDirectoryW@kernel32.dll stdcall';
+function OpenProcessToken(Process: THandle; Access: Cardinal; var Token: THandle): BOOL;
+  external 'OpenProcessToken@advapi32.dll stdcall';
+function GetTokenInformation(Token: THandle; InfoClass: Cardinal; Info: String; Size: Cardinal; var Needed: Cardinal): BOOL;
+  external 'GetTokenInformation@advapi32.dll stdcall';
+function ConvertSidToStringSid(Sid: Longword; var Text: Longword): BOOL;
+  external 'ConvertSidToStringSidW@advapi32.dll stdcall';
+function GetNamedSecurityInfo(Name: String; ObjectType, Info: Cardinal; Owner, Group, Dacl, Sacl: Longword; var Descriptor: Longword): Cardinal;
+  external 'GetNamedSecurityInfoW@advapi32.dll stdcall';
+function DescriptorToText(Descriptor: Longword; Revision, Info: Cardinal; var Text: Longword; Size: Longword): BOOL;
+  external 'ConvertSecurityDescriptorToStringSecurityDescriptorW@advapi32.dll stdcall';
+function TextToDescriptor(Text: String; Revision: Cardinal; var Descriptor: Longword; Size: Longword): BOOL;
+  external 'ConvertStringSecurityDescriptorToSecurityDescriptorW@advapi32.dll stdcall';
 
 var
   FolderPage: TInputDirWizardPage;
   StartPage: TWizardPage;
   AutostartBox, UpdatesBox: TNewCheckBox;
+  PreviousDir, PreviousUninstaller, UserSid, ToldAbout: String;
+  AppDirIsNew: Boolean;
   { What the uninstaller deletes after the program is gone: the
     configuration folder ('' keeps it) and Commander's settings and logs. }
-  ConfigToDelete: String;
+  ConfigToDelete, KeptFolder: String;
   DeleteOwn: Boolean;
 
 { SettingValue finds the line "Key = value" at the top of Commander's
@@ -238,6 +275,63 @@ begin
   Result := ((Length(Dir) >= 3) and (Copy(Dir, 2, 2) = ':\')) or (Copy(Dir, 1, 2) = '\\');
 end;
 
+function FullDir(const Dir: String): String;
+begin
+  Result := Trim(Dir);
+  StringChangeEx(Result, '/', '\', True);
+  if IsFullPath(Result) then
+    Result := RemoveBackslashUnlessRoot(ExpandFileName(Result));
+end;
+
+function SameDir(const A, B: String): Boolean;
+begin
+  Result := (A <> '') and (CompareText(FullDir(A), FullDir(B)) = 0);
+end;
+
+procedure RemoveUpdateFile(const Key, Name, Dir: String);
+var
+  V, S, Rest: String;
+begin
+  if not SettingValue(Key, V) or not TomlString(V, S) then
+    Exit;
+  if CompareText(Copy(ExtractFileName(S), 1, Length(Name)), Name) <> 0 then
+    Exit;
+  Rest := Copy(ExtractFileName(S), Length(Name) + 1, Length(S));
+  if (Rest <> '') and ((Copy(Rest, 1, 1) <> '-') or (StrToIntDef(Copy(Rest, 2, Length(Rest)), 0) < 2)) then
+    Exit;
+  if SameDir(ExtractFileDir(S), Dir) and FileExists(S) and not DeleteFile(S) then
+    Log('Could not remove ' + S + ', left by an update');
+end;
+
+procedure RemoveUpdateFiles(const Dir: String);
+begin
+  RemoveUpdateFile('update_new', 'commander.exe.new', Dir);
+  RemoveUpdateFile('update_old', 'commander.exe.old', Dir);
+end;
+
+function InDir(const Dir, Parent: String): Boolean;
+var
+  P: String;
+begin
+  P := AddBackslash(FullDir(Parent));
+  Result := (Parent <> '') and
+    (CompareText(Copy(AddBackslash(FullDir(Dir)), 1, Length(P)), P) = 0);
+end;
+
+function InstalledDir: String;
+begin
+  if not RegQueryStringValue(HKEY_CURRENT_USER, UninstallKey, 'InstallLocation', Result) then
+    Result := '';
+  Result := FullDir(Result);
+end;
+
+function KnownDir: String;
+begin
+  Result := PreviousDir;
+  if Result = '' then
+    Result := ExpandConstant('{autopf}\Commander');
+end;
+
 { DefaultFolder is the folder offered on the configuration folder page: the
   one the settings name when it is there, so a user who already uses
   Commander keeps theirs, otherwise Documents\Commander. }
@@ -268,6 +362,363 @@ begin
   Result := '"' + Result + '"';
 end;
 
+function TakeText(const Source: Longword): String;
+var
+  Size: Integer;
+begin
+  Size := TextLength(Source) + 1;
+  SetLength(Result, Size);
+  CopyText(Result, Source, Size);
+  SetLength(Result, Size - 1);
+  LocalFree(Source);
+end;
+
+function CurrentUserSid: String;
+var
+  Token: THandle;
+  Info: String;
+  Needed: Cardinal;
+  Text: Longword;
+begin
+  Result := '';
+  if not OpenProcessToken(GetCurrentProcess, 8, Token) then
+    Exit;
+  SetLength(Info, 256);
+  if GetTokenInformation(Token, 1, Info, 512, Needed) and
+    ConvertSidToStringSid(Longword(Ord(Info[1])) or (Longword(Ord(Info[2])) shl 16), Text) then
+    Result := TakeText(Text);
+  CloseHandle(Token);
+end;
+
+function FolderRights(const Dir: String): String;
+var
+  Descriptor, Text: Longword;
+  Code: Cardinal;
+begin
+  Result := '';
+  Code := GetNamedSecurityInfo(Dir, 1, OWNER_AND_DACL, 0, 0, 0, 0, Descriptor);
+  if Code <> 0 then begin
+    Log('Could not read the rights of ' + Dir + ': ' + SysErrorMessage(Code));
+    Exit;
+  end;
+  if DescriptorToText(Descriptor, 1, OWNER_AND_DACL, Text, 0) then
+    Result := TakeText(Text);
+  LocalFree(Descriptor);
+end;
+
+function RightsMask(const Rights: String): Cardinal;
+var
+  I: Integer;
+  C: String;
+begin
+  Result := 0;
+  if Copy(Rights, 1, 2) = '0x' then begin
+    Result := Cardinal(StrToInt64Def('$' + Copy(Rights, 3, Length(Rights)), 0));
+    Exit;
+  end;
+  I := 1;
+  while I < Length(Rights) do begin
+    C := Copy(Rights, I, 2);
+    if C = 'FA' then Result := Result or $1F01FF
+    else if C = 'FW' then Result := Result or $120116
+    else if C = 'KA' then Result := Result or $F003F
+    else if C = 'KW' then Result := Result or $20006
+    else if C = 'GA' then Result := Result or $10000000
+    else if C = 'GW' then Result := Result or $40000000
+    else if C = 'SD' then Result := Result or $10000
+    else if C = 'WD' then Result := Result or $40000
+    else if C = 'WO' then Result := Result or $80000
+    else if C = 'DC' then Result := Result or $2
+    else if C = 'LC' then Result := Result or $4
+    else if C = 'DT' then Result := Result or $40;
+    I := I + 2;
+  end;
+end;
+
+function IsTrusted(const Sid: String): Boolean;
+begin
+  Result := (Sid = UserSid) or (Pos('|' + Sid + '|', '|BA|SY|CO|OW|LA|DA|EA|AC|') > 0) or
+    (Copy(Sid, 1, 9) = 'S-1-5-80-') or (Copy(Sid, 1, 7) = 'S-1-15-');
+end;
+
+function NextField(var Entry: String): String;
+var
+  P: Integer;
+begin
+  P := Pos(';', Entry);
+  if P = 0 then
+    P := Length(Entry) + 1;
+  Result := Copy(Entry, 1, P - 1);
+  Entry := Copy(Entry, P + 1, Length(Entry));
+end;
+
+function OthersHave(const Rights: String; const Mask: Cardinal; const ForContents: Boolean): Boolean;
+var
+  P, Start, Depth: Integer;
+  Owner, Entry, Kind, Flags, Given: String;
+begin
+  Result := False;
+  if Rights = '' then
+    Exit;
+  Result := True;
+  P := Pos('D:', Rights);
+  if (P = 0) or (Pos('NO_ACCESS_CONTROL', Rights) > 0) then
+    Exit;
+  if Copy(Rights, 1, 2) = 'O:' then begin
+    Owner := Copy(Rights, 3, P - 3);
+    if not IsTrusted(Owner) then
+      Exit;
+  end;
+  Depth := 0;
+  Start := 0;
+  while P <= Length(Rights) do begin
+    if Rights[P] = '(' then begin
+      if Depth = 0 then
+        Start := P + 1;
+      Depth := Depth + 1;
+    end else if Rights[P] = ')' then begin
+      Depth := Depth - 1;
+      if Depth = 0 then begin
+        Entry := Copy(Rights, Start, P - Start);
+        Kind := NextField(Entry);
+        Flags := NextField(Entry);
+        Given := NextField(Entry);
+        NextField(Entry);
+        NextField(Entry);
+        if ((Kind = 'A') or (Kind = 'XA')) and (ForContents or (Pos('IO', Flags) = 0)) and
+          (RightsMask(Given) and Mask <> 0) and not IsTrusted(NextField(Entry)) then
+          Exit;
+      end;
+    end;
+    P := P + 1;
+  end;
+  Result := False;
+end;
+
+function OthersCanChange(const Dir: String): Boolean;
+var
+  D: String;
+  Mask: Cardinal;
+begin
+  Result := OthersHave(FolderRights(Dir), CHANGE_RIGHTS, True);
+  D := Dir;
+  while not Result and (ExtractFileDir(D) <> D) do begin
+    D := ExtractFileDir(D);
+    Mask := REPLACE_RIGHTS;
+    if ExtractFileDir(D) = D then
+      Mask := Mask and not DELETE_RIGHT;
+    Result := OthersHave(FolderRights(D), Mask, False);
+  end;
+end;
+
+function CreateProtected(const Dir: String): Boolean;
+var
+  Attributes: TSecurityAttributes;
+  Descriptor: Longword;
+begin
+  Result := False;
+  if UserSid = '' then
+    Exit;
+  if not TextToDescriptor('D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;' + UserSid + ')(A;OICI;0x1200a9;;;BU)', 1, Descriptor, 0) then
+    Exit;
+  Attributes.nLength := 12;
+  Attributes.lpSecurityDescriptor := Descriptor;
+  Attributes.bInheritHandle := False;
+  Result := CreateDirectorySecure(Dir, Attributes);
+  LocalFree(Descriptor);
+end;
+
+function CreateProgramFolder(const Dir: String): Boolean;
+begin
+  Result := (not InDir(Dir, ExpandConstant('{%USERPROFILE}')) and CreateProtected(Dir)) or CreateDir(Dir);
+end;
+
+function MakeConfigFolder(const Dir, App: String): Boolean;
+begin
+  if InDir(Dir, App) and not DirExists(App) and ForceDirectories(ExtractFileDir(App)) and not CreateProgramFolder(App) then
+    Log('Could not make ' + App);
+  Result := DirExists(Dir) or ForceDirectories(Dir);
+end;
+
+procedure ProtectProgramFolder;
+var
+  App: String;
+begin
+  App := ExpandConstant('{app}');
+  if not AppDirIsNew or InDir(App, ExpandConstant('{%USERPROFILE}')) then
+    Exit;
+  if not RemoveDir(App) or not CreateProgramFolder(App) then
+    Log('Could not protect ' + App);
+  if OthersCanChange(App) then
+    Log('Other accounts on this PC can change files in ' + App);
+end;
+
+function CanSaveIn(const Dir: String; var ByOthers: Boolean): Boolean;
+var
+  Missing: TStringList;
+  D, Probe: String;
+  Made: Integer;
+begin
+  ByOthers := False;
+  Missing := TStringList.Create;
+  try
+    D := Dir;
+    while not DirExists(D) and (ExtractFileDir(D) <> D) do begin
+      Missing.Insert(0, D);
+      D := ExtractFileDir(D);
+    end;
+    Result := True;
+    Made := 0;
+    while Result and (Made < Missing.Count) do begin
+      if Made = Missing.Count - 1 then
+        Result := CreateProgramFolder(Missing[Made])
+      else
+        Result := CreateDir(Missing[Made]);
+      if Result then
+        Made := Made + 1;
+    end;
+    if Result then begin
+      Probe := GenerateUniqueName(Dir, '.tmp');
+      Result := SaveStringToFile(Probe, 'Commander', False);
+      if FileExists(Probe) and not DeleteFile(Probe) then
+        Result := False;
+      ByOthers := OthersCanChange(Dir);
+    end;
+    while Made > 0 do begin
+      Made := Made - 1;
+      if not RemoveDir(Missing[Made]) then
+        Log('Could not remove the folder ' + Missing[Made] + ' made to try it');
+    end;
+  finally
+    Missing.Free;
+  end;
+end;
+
+function NeedsAdmin(const Dir: String): Boolean;
+begin
+  Result := IsAdmin and
+    (InDir(Dir, ExpandConstant('{commonpf32}')) or InDir(Dir, ExpandConstant('{commonpf64}')));
+end;
+
+function HasOtherCommander(const Dir: String): Boolean;
+begin
+  Result := FileExists(AddBackslash(Dir) + 'commander.exe') and
+    not SameDir(Dir, PreviousDir) and
+    (not SameDir(Dir, KnownDir) or DirExists(AddBackslash(Dir) + 'config'));
+end;
+
+function HasFile(const Dir, Pattern: String): Boolean;
+var
+  Found: TFindRec;
+begin
+  Result := FindFirst(AddBackslash(Dir) + Pattern, Found);
+  if Result then
+    FindClose(Found);
+end;
+
+function UsedForOtherThings(const Dir: String): Boolean;
+begin
+  Result := (CompareText(AddBackslash(ExtractFileDrive(Dir)), AddBackslash(Dir)) = 0) or
+    InDir(Dir, ExpandConstant('{win}')) or
+    SameDir(Dir, ExpandConstant('{commonpf32}')) or
+    SameDir(Dir, ExpandConstant('{commonpf64}')) or
+    SameDir(Dir, ExpandConstant('{autopf}')) or
+    SameDir(Dir, ExpandConstant('{%USERPROFILE}')) or
+    SameDir(Dir, ExpandConstant('{userdocs}')) or
+    SameDir(Dir, ExpandConstant('{userdesktop}')) or
+    SameDir(Dir, ExpandConstant('{userappdata}')) or
+    SameDir(Dir, ExpandConstant('{localappdata}')) or
+    SameDir(Dir, ExpandConstant('{commonappdata}')) or
+    HasFile(Dir, 'LICENSE.txt') or
+    HasFile(Dir, 'OFL-*.txt') or
+    HasFile(Dir, 'THIRD-PARTY-NOTICES.txt');
+end;
+
+function ProgramFolderProblem(const Dir: String; var ByOthers: Boolean): String;
+begin
+  Result := '';
+  if HasOtherCommander(Dir) then
+    Result := 'There''s already a commander.exe in ' + Dir + '. Choose another folder.'
+  else if not SameDir(Dir, KnownDir) then begin
+    if UsedForOtherThings(Dir) then
+      Result := 'Commander needs a folder of its own, and ' + Dir + ' is used for other things. Choose another folder.'
+    else if InDir(Dir, DefaultFolder) then
+      Result := 'Commander keeps its settings in ' + DefaultFolder + '. Choose another folder for the program.'
+    else if InDir(Dir, ExpandConstant('{userappdata}\Commander')) then
+      Result := 'Commander keeps its settings in ' + ExpandConstant('{userappdata}\Commander') + '. Choose another folder for the program.'
+    else if InDir(Dir, ExpandConstant('{localappdata}\Commander')) then
+      Result := 'Commander keeps its logs in ' + ExpandConstant('{localappdata}\Commander') + '. Choose another folder for the program.';
+  end;
+  ByOthers := False;
+  if (Result = '') and (NeedsAdmin(Dir) or not CanSaveIn(Dir, ByOthers)) then
+    Result := 'Commander can''t save files in ' + Dir + '. Choose another folder.';
+end;
+
+function Moved: Boolean;
+begin
+  Result := (PreviousDir <> '') and not SameDir(PreviousDir, ExpandConstant('{app}'));
+end;
+
+function InstalledUninstaller: String;
+var
+  V: String;
+begin
+  Result := '';
+  if not RegQueryStringValue(HKEY_CURRENT_USER, UninstallKey, 'UninstallString', V) then
+    Exit;
+  V := RemoveQuotes(V);
+  if SameDir(ExtractFileDir(V), PreviousDir) and (CompareText(Copy(ExtractFileName(V), 1, 5), 'unins') = 0) then
+    Result := V;
+end;
+
+function PreviousExe: String;
+begin
+  Result := AddBackslash(PreviousDir) + 'commander.exe';
+end;
+
+function SharesFiles(const A, B: String): Boolean;
+var
+  Probe: String;
+begin
+  Probe := GenerateUniqueName(A, '.tmp');
+  Result := not SaveStringToFile(Probe, 'Commander', False) or
+    FileExists(AddBackslash(B) + ExtractFileName(Probe));
+  DeleteFile(Probe);
+end;
+
+procedure RemovePreviousFile(const Name: String);
+begin
+  if FileExists(Name) and not DeleteFile(Name) then
+    Log('Could not remove ' + Name);
+end;
+
+procedure RemovePrevious(const Dir, Uninstaller, NewDir: String);
+var
+  Names: TArrayOfString;
+  I: Integer;
+begin
+  if not FileExists(AddBackslash(Dir) + 'commander.exe') then begin
+    Log('There is no Commander in ' + Dir + ', or a link leads there that Setup does not follow: nothing is removed');
+    Exit;
+  end;
+  if SharesFiles(NewDir, Dir) then begin
+    Log(Dir + ' and ' + NewDir + ' are one folder: nothing is removed');
+    Exit;
+  end;
+  Log('Removing the Commander in ' + Dir);
+  RemoveUpdateFiles(Dir);
+  Names := ['commander.exe', 'LICENSE.txt', 'OFL-BarlowCondensed.txt', 'OFL-Orbitron.txt',
+    'OFL-Rajdhani.txt', 'OFL-ShareTechMono.txt', 'THIRD-PARTY-NOTICES.txt'];
+  for I := 0 to GetArrayLength(Names) - 1 do
+    RemovePreviousFile(AddBackslash(Dir) + Names[I]);
+  if Uninstaller <> '' then begin
+    RemovePreviousFile(Uninstaller);
+    RemovePreviousFile(ChangeFileExt(Uninstaller, '.dat'));
+    RemovePreviousFile(ChangeFileExt(Uninstaller, '.msg'));
+  end;
+  RemoveDir(Dir);
+end;
+
 function OnOff(const On: Boolean): String;
 begin
   if On then
@@ -282,7 +733,11 @@ var
   Privacy, Note: TNewStaticText;
   V: String;
 begin
-  FolderPage := CreateInputDirPage(wpInfoBefore, 'Configuration folder',
+  PreviousDir := InstalledDir;
+  PreviousUninstaller := InstalledUninstaller;
+  UserSid := CurrentUserSid;
+
+  FolderPage := CreateInputDirPage(wpSelectDir, 'Configuration folder',
     'Where Commander keeps your buttons, pictures and settings.',
     'Commander uses this folder. If it does not exist, it is created. If you already use this folder, your settings are kept. ' +
     'Commander sorts files from an older version into new subfolders. It first puts a copy of them in a subfolder named backup. Your other files stay where they are.',
@@ -329,18 +784,45 @@ begin
     Run value has it for this program, and the update check as the
     settings have it. }
   Reinstall := RegKeyExists(HKEY_CURRENT_USER, UninstallKey);
-  AutostartBox.Checked := not Reinstall or RunNames(ExpandConstant('{autopf}\Commander\commander.exe'));
+  AutostartBox.Checked := not Reinstall or RunNames(AddBackslash(KnownDir) + 'commander.exe');
   UpdatesBox.Checked := not Reinstall or (SettingValue('check_updates', V) and (V = 'true'));
+end;
+
+function AcceptsOthers(const Dir: String): Boolean;
+begin
+  Result := True;
+  if SameDir(Dir, KnownDir) or SameDir(Dir, ToldAbout) then
+    Exit;
+  Log('Other accounts on this PC can change files in ' + Dir);
+  if not WizardSilent then
+    Result := SuppressibleTaskDialogMsgBox('Use this folder for Commander?',
+      'People with another account on this PC can change files in ' + Dir + '. They could replace Commander with another program.',
+      mbConfirmation, MB_OKCANCEL, ['Use this folder', 'Choose another folder'], 0, IDOK) = IDOK;
+  if Result then
+    ToldAbout := Dir;
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
 var
-  Dir: String;
+  Dir, App, Problem: String;
+  ByOthers: Boolean;
 begin
   Result := True;
+  App := FullDir(WizardDirValue);
+  if (CurPageID = wpSelectDir) and IsFullPath(App) then begin
+    Problem := ProgramFolderProblem(App, ByOthers);
+    if Problem <> '' then begin
+      SuppressibleMsgBox(Problem, mbError, MB_OK, IDOK);
+      Result := False;
+    end else if ByOthers then
+      Result := AcceptsOthers(App);
+  end;
   if CurPageID = FolderPage.ID then begin
     Dir := Trim(FolderPage.Values[0]);
-    if not IsFullPath(Dir) or not (DirExists(Dir) or ForceDirectories(Dir)) then begin
+    if IsFullPath(Dir) and InDir(App, Dir) and not SameDir(Dir, SettingsFolder) then begin
+      SuppressibleMsgBox('The configuration folder can''t be the program folder, ' + App + ', or contain it. Choose another folder.', mbError, MB_OK, IDOK);
+      Result := False;
+    end else if not IsFullPath(Dir) or not MakeConfigFolder(Dir, App) then begin
       SuppressibleMsgBox('Could not create the folder ' + Dir + '. Choose another folder.', mbError, MB_OK, IDOK);
       Result := False;
     end;
@@ -357,24 +839,59 @@ end;
 function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo,
   MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
 begin
-  Result := 'Commander is installed in ' + ExpandConstant('{app}') + '.';
+  if Moved and FileExists(PreviousExe) then
+    Result := 'Commander will be moved from ' + PreviousDir + ' to ' + ExpandConstant('{app}') + '. Your settings are kept.'
+  else
+    Result := 'Commander is installed in ' + ExpandConstant('{app}') + '.';
+end;
+
+function FinishText(const Ready, OldStays: Boolean): String;
+begin
+  Result := 'Commander is now installed in ' + ExpandConstant('{app}') + '.';
+  if not Ready then
+    Result := Result + #13#10 + 'Could not save all your choices. Run the Setup again and set the configuration folder, Start with Windows and the update check once more.';
+  if OldStays then
+    Result := Result + #13#10 + 'The old program is still there: ' + PreviousExe + '. When the new one works, you can delete the old one.';
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Params: String;
   Code: Integer;
+  Ready, OldStays: Boolean;
+  Kind: TMsgBoxType;
 begin
+  if CurStep = ssInstall then
+    AppDirIsNew := not DirExists(ExpandConstant('{app}'));
   if CurStep <> ssPostInstall then
     Exit;
   Params := '--setup ' + QuoteArg(Trim(FolderPage.Values[0])) +
     ' --start-with-windows ' + OnOff(AutostartBox.Checked) +
     ' --check-updates ' + OnOff(UpdatesBox.Checked);
+  if Moved then
+    Params := Params + ' --moved-from ' + QuoteArg(PreviousDir);
   Log('Running commander.exe ' + Params);
-  if not Exec(ExpandConstant('{app}\commander.exe'), Params, '', SW_HIDE, ewWaitUntilTerminated, Code) then
+  Ready := Exec(ExpandConstant('{app}\commander.exe'), Params, '', SW_HIDE, ewWaitUntilTerminated, Code);
+  if not Ready then
     Log('commander.exe --setup did not start: ' + SysErrorMessage(Code))
   else if Code <> 0 then
     Log('commander.exe --setup ended with ' + IntToStr(Code) + '; Commander''s log says why');
+  Ready := Ready and (Code = 0);
+  OldStays := False;
+  if Moved then begin
+    if Ready then
+      RemovePrevious(PreviousDir, PreviousUninstaller, ExpandConstant('{app}'))
+    else
+      Log('The Commander in ' + PreviousDir + ' stays, as the new one is not set up');
+    OldStays := FileExists(PreviousExe) and not SharesFiles(ExpandConstant('{app}'), PreviousDir);
+    if OldStays then
+      Log('The old program is still there: ' + PreviousExe);
+  end;
+  Kind := mbInformation;
+  if not Ready then
+    Kind := mbError;
+  if (not Ready or OldStays) and not WizardSilent then
+    SuppressibleMsgBox(FinishText(Ready, OldStays), Kind, MB_OK, IDOK);
 end;
 
 { SafeToDelete keeps the uninstaller from offering a folder that is more
@@ -401,7 +918,7 @@ var
   Op: TSHFileOpStruct;
   Res: Integer;
 begin
-  if not DirExists(Dir) then
+  if not DirExists(Dir) and not FileExists(Dir) then
     Exit;
   Op.Wnd := 0;
   Op.wFunc := FO_DELETE;
@@ -415,6 +932,34 @@ begin
   Res := SHFileOperation(Op);
   if Res <> 0 then
     Log('Could not move ' + Dir + ' to the Recycle Bin: ' + IntToStr(Res));
+end;
+
+procedure RecycleExcept(const Dir, Keep: String);
+var
+  Found: TFindRec;
+  Names: TStringList;
+  I: Integer;
+begin
+  if SameDir(Keep, Dir) then
+    Exit;
+  if not InDir(Keep, Dir) then begin
+    Recycle(Dir);
+    Exit;
+  end;
+  Names := TStringList.Create;
+  try
+    if FindFirst(AddBackslash(Dir) + '*', Found) then begin
+      repeat
+        if (Found.Name <> '.') and (Found.Name <> '..') then
+          Names.Add(AddBackslash(Dir) + Found.Name);
+      until not FindNext(Found);
+      FindClose(Found);
+    end;
+    for I := 0 to Names.Count - 1 do
+      RecycleExcept(Names[I], Keep);
+  finally
+    Names.Free;
+  end;
 end;
 
 { AskWhatToDelete asks whether the configuration folder goes too, focus on
@@ -431,6 +976,7 @@ var
   W: Integer;
 begin
   ConfigToDelete := '';
+  KeptFolder := SettingsFolder;
   DeleteOwn := False;
   if UninstallSilent then
     Exit;
@@ -495,8 +1041,10 @@ begin
     Form.ClientHeight := KeepButton.Top + KeepButton.Height + ScaleY(16);
 
     Form.ActiveControl := KeepButton;
-    if Form.ShowModal = mrOk then
+    if Form.ShowModal = mrOk then begin
       ConfigToDelete := Folder;
+      KeptFolder := '';
+    end;
     DeleteOwn := OwnBox.Checked;
   finally
     Form.Free;
@@ -511,16 +1059,19 @@ begin
         { Start with Windows goes only when it starts this program. }
         if RunNames(ExpandConstant('{app}\commander.exe')) then
           RegDeleteValue(HKEY_CURRENT_USER, RunKey, RunValue);
+        RemoveUpdateFiles(ExpandConstant('{app}'));
         AskWhatToDelete;
       end;
     usPostUninstall:
       begin
         if DeleteOwn then begin
-          Recycle(ExpandConstant('{userappdata}\Commander'));
-          Recycle(ExpandConstant('{localappdata}\Commander'));
+          RecycleExcept(ExpandConstant('{userappdata}\Commander'), KeptFolder);
+          RecycleExcept(ExpandConstant('{localappdata}\Commander'), KeptFolder);
         end;
-        if ConfigToDelete <> '' then
+        if ConfigToDelete <> '' then begin
           Recycle(ConfigToDelete);
+          RemoveDir(ExpandConstant('{app}'));
+        end;
       end;
   end;
 end;

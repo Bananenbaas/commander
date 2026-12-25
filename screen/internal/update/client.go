@@ -162,32 +162,32 @@ func (c *Client) Releases(ctx context.Context) ([]Release, error) {
 
 var ErrAssetAddress = errors.New("Commander didn't download this update, because its download link doesn't lead to Commander's releases on GitHub. Your current version keeps working. You can download the new version yourself from Commander's releases page on GitHub.")
 
-func (c *Client) Download(ctx context.Context, rel Release, dst string) error {
+func (c *Client) Download(ctx context.Context, rel Release, dst string) (sum [sha256.Size]byte, err error) {
 	exe, ok := rel.Asset(ExeAsset)
 	if !ok {
-		return fmt.Errorf("release %s has no %s", rel.Tag, ExeAsset)
+		return sum, fmt.Errorf("release %s has no %s", rel.Tag, ExeAsset)
 	}
 	sumsAsset, ok := rel.Asset(SumsAsset)
 	if !ok {
-		return fmt.Errorf("release %s has no %s", rel.Tag, SumsAsset)
+		return sum, fmt.Errorf("release %s has no %s", rel.Tag, SumsAsset)
 	}
 
 	if !c.checkAsset(exe.URL) || !c.checkAsset(sumsAsset.URL) {
-		return ErrAssetAddress
+		return sum, ErrAssetAddress
 	}
 
 	sums, err := c.fetchSums(ctx, sumsAsset.URL)
 	if err != nil {
-		return fmt.Errorf("fetching %s: %w", SumsAsset, err)
+		return sum, fmt.Errorf("fetching %s: %w", SumsAsset, err)
 	}
 	want, err := SumFor(sums, ExeAsset)
 	if err != nil {
-		return err
+		return sum, err
 	}
 
 	f, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o755)
 	if err != nil {
-		return fmt.Errorf("creating %s: %w", dst, err)
+		return sum, fmt.Errorf("creating %s: %w", dst, err)
 	}
 	err = c.fetchExe(ctx, exe.URL, f, want)
 	if cerr := f.Close(); err == nil && cerr != nil {
@@ -195,9 +195,9 @@ func (c *Client) Download(ctx context.Context, rel Release, dst string) error {
 	}
 	if err != nil {
 		os.Remove(dst)
-		return err
+		return sum, err
 	}
-	return nil
+	return want, nil
 }
 
 func (c *Client) fetchSums(ctx context.Context, addr string) ([]byte, error) {

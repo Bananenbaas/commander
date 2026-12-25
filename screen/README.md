@@ -68,8 +68,11 @@ with nothing set up, and the window fills it.
 ### Installed, portable or bare
 
 - **Installed** with `Commander-Setup-<version>.exe`: per user, without
-  administrator rights, in `%LOCALAPPDATA%\Programs\Commander`, with a Start
-  menu shortcut and an entry in Windows' apps list. The installer asks for
+  administrator rights, in `%LOCALAPPDATA%\Programs\Commander` or a folder
+  you choose, with a Start menu shortcut and an entry in Windows' apps list.
+  Updates and a newer Setup keep that folder. To move Commander, run the
+  Setup again and choose another folder: it removes the program from the old
+  one and keeps your settings. The installer also asks for
   the configuration folder (it offers the one in your settings when there is
   one), Start with Windows and Check for updates automatically. Uninstalling removes the
   program, its shortcut and Start with Windows when that starts the
@@ -77,7 +80,8 @@ with nothing set up, and the window fills it.
   configuration folder, and deletes Commander's own settings and logs only
   when you tick that. What it deletes goes to the Recycle Bin.
 - **Portable**: a folder `config` next to `commander.exe` makes Commander
-  portable, unless an argument names another folder. Commander then uses
+  portable, unless the Setup installed it there or an argument names another
+  folder. Commander then uses
   `config` as its configuration folder and keeps its settings, logs and the
   window's WebView2 data in `config\commander`, never in `%APPDATA%` or
   `%LOCALAPPDATA%`. Start with Windows is off until you switch it on.

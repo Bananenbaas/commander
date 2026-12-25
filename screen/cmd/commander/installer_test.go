@@ -5,6 +5,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -32,7 +33,9 @@ func TestInstallerScript(t *testing.T) {
 		"AppId=Bananenbaas.Commander\n",
 		"PrivilegesRequired=lowest\n",
 		"DefaultDirName={autopf}\\Commander\n",
-		"DisableDirPage=yes\n",
+		"DisableDirPage=no\n",
+		"UsePreviousAppDir=yes\n",
+		"DirExistsWarning=no\n",
 		"AppMutex=Commander-KB7\n",
 		"CloseApplications=no\n",
 		"UninstallDisplayName=Commander\n",
@@ -42,11 +45,33 @@ func TestInstallerScript(t *testing.T) {
 		"Params := '--setup ' + QuoteArg(",
 		"' --start-with-windows ' + OnOff(AutostartBox.Checked)",
 		"' --check-updates ' + OnOff(UpdatesBox.Checked)",
+		"Params := Params + ' --moved-from ' + QuoteArg(PreviousDir);",
 		"Result := 'on'",
 		"Result := 'off'",
 		"SetupWindowTitle=Install %1\n",
 		"WizardInfoBefore=Before you install\n",
 		"InfoBeforeLabel=What Commander does with your data.\n",
+		"WizardSelectDir=Program folder\n",
+		"SelectDirDesc=Where Commander will be installed.\n",
+		"SelectDirLabel3=Commander will be installed in this folder. If the folder doesn't exist, it will be created.\n",
+		"SelectDirBrowseLabel=Commander updates itself in this folder, so choose one where you can save files.\n",
+		"'There''s already a commander.exe in ' + Dir + '. Choose another folder.'",
+		"if HasOtherCommander(Dir) then",
+		"SameDir(Dir, ExpandConstant('{commonappdata}'))",
+		"'Commander needs a folder of its own, and ' + Dir + ' is used for other things. Choose another folder.'",
+		"'Commander keeps its settings in ' + DefaultFolder + '. Choose another folder for the program.'",
+		"'Commander keeps its settings in ' + ExpandConstant('{userappdata}\\Commander') + '. Choose another folder for the program.'",
+		"'Commander keeps its logs in ' + ExpandConstant('{localappdata}\\Commander') + '. Choose another folder for the program.'",
+		"'Commander can''t save files in ' + Dir + '. Choose another folder.'",
+		"'The configuration folder can''t be the program folder, ' + App + ', or contain it. Choose another folder.'",
+		"'Commander will be moved from ' + PreviousDir + ' to ' + ExpandConstant('{app}') + '. Your settings are kept.'",
+		"'Commander is now installed in ' + ExpandConstant('{app}') + '.'",
+		"'The old program is still there: ' + PreviousExe + '. When the new one works, you can delete the old one.'",
+		"'Could not save all your choices. Run the Setup again and set the configuration folder, Start with Windows and the update check once more.'",
+		"'Use this folder for Commander?'",
+		"'People with another account on this PC can change files in ' + Dir + '. They could replace Commander with another program.'",
+		"['Use this folder', 'Choose another folder']",
+		`Name: "{app}"; AfterInstall: ProtectProgramFolder`,
 		"'Configuration folder'",
 		"'Where Commander keeps your buttons, pictures and settings.'",
 		"'Commander uses this folder. If it does not exist, it is created. If you already use this folder, your settings are kept. '",
@@ -77,9 +102,80 @@ func TestInstallerScript(t *testing.T) {
 			t.Errorf("commander.iss lacks %s", want)
 		}
 	}
+	if strings.Contains(iss, "or ForceDirectories(Dir)) then") || !strings.Contains(iss, "not MakeConfigFolder(Dir, App) then") {
+		t.Error("a configuration folder in a new program folder makes that one without its rights")
+	}
+	for _, own := range []string{"{userappdata}", "{localappdata}"} {
+		if !strings.Contains(iss, "RecycleExcept(ExpandConstant('"+own+`\Commander'), KeptFolder);`) || strings.Contains(iss, "Recycle(ExpandConstant('"+own) {
+			t.Errorf("the uninstaller can delete a kept configuration folder in %s", own)
+		}
+	}
+	for _, no := range []string{"[InstallDelete]", "[UninstallDelete]"} {
+		if strings.Contains(iss, no) {
+			t.Errorf("commander.iss has %s, which deletes files whoever made them", no)
+		}
+	}
+	for _, file := range []string{"LICENSE.txt", "OFL-*.txt", "THIRD-PARTY-NOTICES.txt"} {
+		if !strings.Contains(iss, "Source: \"{#SourceDir}\\"+file+"\"") || !strings.Contains(iss, "HasFile(Dir, '"+file+"')") {
+			t.Errorf("commander.iss doesn't both install %s and refuse a folder that has one", file)
+		}
+	}
+	if n := strings.Count(iss, `{autopf}\Commander`); n != 2 {
+		t.Errorf("commander.iss names the default program folder %d times, want 2: DefaultDirName and KnownDir", n)
+	}
+	if !strings.Contains(iss, "FolderPage := CreateInputDirPage(wpSelectDir,") {
+		t.Error("the configuration folder's page doesn't follow the program folder's")
+	}
+	moved, err := parseSetup([]string{"--setup", `D:\My config`, "--start-with-windows", "off", "--check-updates", "on", "--moved-from", `D:\Old folder`})
+	if err != nil || moved.movedFrom != `D:\Old folder` {
+		t.Errorf("parseSetup after a move = %+v, %v", moved, err)
+	}
 	sa, err := parseSetup([]string{"--setup", `D:\My config`, "--start-with-windows", "on", "--check-updates", "off"})
 	if err != nil || sa.dir != `D:\My config` || sa.autostart == nil || !*sa.autostart || sa.checkUpdates == nil || *sa.checkUpdates {
 		t.Errorf("parseSetup of the installer's arguments = %+v, %v", sa, err)
+	}
+}
+
+func TestInstallerRemovesTheOldProgramLast(t *testing.T) {
+	iss := installerFile(t, "commander.iss")
+	if strings.Contains(iss, "/VERYSILENT") {
+		t.Error("the Setup runs the old uninstaller, which also removes the new shortcut and apps list entry")
+	}
+	step := iss[strings.Index(iss, "procedure CurStepChanged("):]
+	ran, removed := strings.Index(step, "Exec(ExpandConstant('{app}\\commander.exe')"), strings.Index(step, "RemovePrevious")
+	if ran < 0 || removed < ran {
+		t.Error("the old program goes before the new one has run")
+	}
+	workflow, err := os.ReadFile(filepath.Join("..", "..", "..", ".github", "workflows", "release.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fonts := regexp.MustCompile(`\.\./dist/(OFL-\w+\.txt)`).FindAllStringSubmatch(string(workflow), -1)
+	if len(fonts) == 0 {
+		t.Fatal("release.yml names no OFL license")
+	}
+	for _, font := range fonts {
+		if !strings.Contains(iss, "'"+font[1]+"'") {
+			t.Errorf("after a move %s stays in the old folder", font[1])
+		}
+	}
+}
+
+func TestInstallerTellsWhenTheChoicesAreNotSaved(t *testing.T) {
+	iss := installerFile(t, "commander.iss")
+	step := iss[strings.Index(iss, "procedure CurStepChanged("):]
+	step = step[:strings.Index(step, "\nend;")]
+	if strings.Contains(step, "if not Moved then\n    Exit;") {
+		t.Error("the Setup ends without a message when it didn't move Commander")
+	}
+	for _, want := range []string{
+		"Ready := Ready and (Code = 0);",
+		"if (not Ready or OldStays) and not WizardSilent then",
+		"SuppressibleMsgBox(FinishText(Ready, OldStays), Kind, MB_OK, IDOK);",
+	} {
+		if !strings.Contains(step, want) {
+			t.Errorf("CurStepChanged lacks %s", want)
+		}
 	}
 }
 

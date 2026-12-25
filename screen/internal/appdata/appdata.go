@@ -87,6 +87,8 @@ type settings struct {
 	PluginConsentTakenOver bool                         `toml:"plugin_consent_taken_over,omitempty"`
 	PluginConfirm          map[string][]string          `toml:"plugin_confirm,omitempty"`
 	FolderLeftovers        map[string]map[string]string `toml:"folder_leftovers,omitempty"`
+	UpdateNew              string                       `toml:"update_new,omitempty"`
+	UpdateOld              string                       `toml:"update_old,omitempty"`
 }
 
 type SettingsError struct {
@@ -103,13 +105,11 @@ var settingsMu sync.Mutex
 func update(change func(s *settings)) error {
 	settingsMu.Lock()
 	defer settingsMu.Unlock()
-	s, found, err := loadUnlocked()
+	s, _, err := loadUnlocked()
 	if err != nil {
 		return &SettingsError{Read: true, Err: err}
 	}
-	if !found {
-		s.PluginConsentTakenOver = true
-	}
+	s.PluginConsentTakenOver = true
 	change(&s)
 	if err := save(s); err != nil {
 		return &SettingsError{Read: false, Err: err}
@@ -134,13 +134,13 @@ func LoadFollow() (string, error) {
 }
 
 func SaveFollow(device string) error {
-	switch device {
-	case followNone, followKB7:
-	default:
+	if !validFollow(device) {
 		return fmt.Errorf("unknown device to follow %q", device)
 	}
 	return update(func(s *settings) { s.Follow = device })
 }
+
+func validFollow(device string) bool { return device == followNone || device == followKB7 }
 
 func load() (s settings, found bool, err error) {
 	settingsMu.Lock()
@@ -194,12 +194,14 @@ func LoadTheme() (string, error) {
 }
 
 func SaveTheme(theme string) error {
-	switch theme {
-	case "system", "light", "dark":
-	default:
+	if !validTheme(theme) {
 		return fmt.Errorf("unknown theme %q", theme)
 	}
 	return update(func(s *settings) { s.Theme = theme })
+}
+
+func validTheme(theme string) bool {
+	return theme == "system" || theme == "light" || theme == "dark"
 }
 
 const (

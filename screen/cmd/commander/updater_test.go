@@ -4,11 +4,14 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -78,11 +81,11 @@ func newTestUpdater(t *testing.T, current string, rels []update.Release, relErr 
 			f.mu.Unlock()
 			return rels, relErr
 		},
-		download: func(_ context.Context, _ update.Release, dst string) error {
+		download: func(_ context.Context, _ update.Release, dst string) ([sha256.Size]byte, error) {
 			f.mu.Lock()
 			f.download++
 			f.mu.Unlock()
-			return os.WriteFile(dst, []byte("new"), 0o644)
+			return sha256.Sum256([]byte("new")), os.WriteFile(dst, []byte("new"), 0o644)
 		},
 		confirm: func(text string) bool {
 			f.mu.Lock()
@@ -101,6 +104,7 @@ func newTestUpdater(t *testing.T, current string, rels []update.Release, relErr 
 			f.logs = append(f.logs, fmt.Sprintf(format, args...))
 		},
 		start: func(string, []string) error { return errors.New("no starter in this test") },
+		files: memUpdateFiles(),
 	}
 	return u, f
 }
@@ -349,10 +353,10 @@ func TestInstallNotWritable(t *testing.T) {
 
 func TestInstallDownloadFails(t *testing.T) {
 	u, f := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
-	u.download = func(_ context.Context, _ update.Release, dst string) error {
+	u.download = func(_ context.Context, _ update.Release, dst string) ([sha256.Size]byte, error) {
 		os.WriteFile(dst, []byte("half"), 0o644)
 		os.Remove(dst)
-		return errors.New("checksum of commander-windows-amd64.exe does not match")
+		return [sha256.Size]byte{}, errors.New("checksum of commander-windows-amd64.exe does not match")
 	}
 	restart, err := u.install(context.Background(), beta2())
 	if err == nil || restart != nil {
@@ -374,7 +378,9 @@ func TestInstallDownloadFails(t *testing.T) {
 
 func TestInstallRefusedAddressNotifiesItsText(t *testing.T) {
 	u, f := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
-	u.download = func(context.Context, update.Release, string) error { return update.ErrAssetAddress }
+	u.download = func(context.Context, update.Release, string) ([sha256.Size]byte, error) {
+		return [sha256.Size]byte{}, update.ErrAssetAddress
+	}
 	if _, err := u.install(context.Background(), beta2()); !errors.Is(err, update.ErrAssetAddress) {
 		t.Fatalf("install = %v", err)
 	}
@@ -387,8 +393,12 @@ func TestInstallRefusedAddressNotifiesItsText(t *testing.T) {
 func TestInstallErrorIsTheNotificationText(t *testing.T) {
 	cause := errors.New("checksum of commander-windows-amd64.exe does not match SHA256SUMS")
 	for name, setup := range map[string]func(u *updater){
-		"folder":   func(u *updater) { u.exe = filepath.Join(t.TempDir(), "missing", "commander.exe") },
-		"download": func(u *updater) { u.download = func(context.Context, update.Release, string) error { return cause } },
+		"folder": func(u *updater) { u.exe = filepath.Join(t.TempDir(), "missing", "commander.exe") },
+		"download": func(u *updater) {
+			u.download = func(context.Context, update.Release, string) ([sha256.Size]byte, error) {
+				return [sha256.Size]byte{}, cause
+			}
+		},
 	} {
 		u, f := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
 		setup(u)
@@ -406,9 +416,9 @@ func TestInstallErrorIsTheNotificationText(t *testing.T) {
 func TestInstallCanceledAfterDownload(t *testing.T) {
 	u, _ := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
 	ctx, cancel := context.WithCancel(context.Background())
-	u.download = func(_ context.Context, _ update.Release, dst string) error {
+	u.download = func(_ context.Context, _ update.Release, dst string) ([sha256.Size]byte, error) {
 		cancel()
-		return os.WriteFile(dst, []byte("new"), 0o644)
+		return sha256.Sum256([]byte("new")), os.WriteFile(dst, []byte("new"), 0o644)
 	}
 	restart, err := u.install(ctx, beta2())
 	if err == nil || restart != nil || !strings.Contains(err.Error(), "canceled") {
@@ -423,15 +433,128 @@ func TestInstallCanceledAfterDownload(t *testing.T) {
 	}
 }
 
-func TestInstallLeftoverNew(t *testing.T) {
+func TestInstallNotesItsFiles(t *testing.T) {
 	u, _ := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
-	write(t, u.exe+".new", "stale")
+	stale := u.exe + ".new-7"
+	write(t, stale, "stale")
+	write(t, u.exe+".old", "mine")
+	if err := u.files.save(stale, ""); err != nil {
+		t.Fatal(err)
+	}
+	var newDuring, oldDuring string
+	fetch := u.download
+	u.download = func(ctx context.Context, rel update.Release, dst string) ([sha256.Size]byte, error) {
+		newDuring, oldDuring, _ = u.files.load()
+		return fetch(ctx, rel, dst)
+	}
+	if restart, err := u.install(context.Background(), beta2()); err != nil || restart == nil {
+		t.Fatalf("install = %v, %v", restart != nil, err)
+	}
+	if newDuring != u.exe+".new" || oldDuring != u.exe+".old-2" {
+		t.Errorf("noted before the download: %q, %q", newDuring, oldDuring)
+	}
+	if exists(stale) {
+		t.Error("the file of an earlier update stays")
+	}
+	if read(t, u.exe+".old-2") != "old" {
+		t.Error("the old program is not where it was noted")
+	}
+}
+
+func TestInstallFailsWithoutANote(t *testing.T) {
+	u, f := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
+	u.files.save = func(string, string) error { return errors.New("disk full") }
+	if _, err := u.install(context.Background(), beta2()); err == nil || err.Error() != "Commander can't save its settings." {
+		t.Errorf("install = %v", err)
+	}
+	if f.download != 0 || read(t, u.exe) != "old" {
+		t.Error("the update went on without a note of its files")
+	}
+}
+
+func TestFailedInstallLeavesNoNote(t *testing.T) {
+	u, _ := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
+	u.download = func(context.Context, update.Release, string) ([sha256.Size]byte, error) {
+		return [sha256.Size]byte{}, errors.New("no network")
+	}
+	if _, err := u.install(context.Background(), beta2()); err == nil {
+		t.Fatal("installed")
+	}
+	if n, o, _ := u.files.load(); n != "" || o != "" {
+		t.Errorf("noted %q, %q", n, o)
+	}
+}
+
+func TestFailedInstallNotesADownloadThatStays(t *testing.T) {
+	u, f := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
+	left := u.exe + ".new"
+	u.download = func(_ context.Context, _ update.Release, dst string) ([sha256.Size]byte, error) {
+		if err := os.Mkdir(dst, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		write(t, filepath.Join(dst, "holds it"), "x")
+		return [sha256.Size]byte{}, errors.New("no network")
+	}
+	if _, err := u.install(context.Background(), beta2()); err == nil || err.Error() != "no network" {
+		t.Fatalf("install = %v, want the download error alone", err)
+	}
+	if n, o, _ := u.files.load(); n != left || o != "" {
+		t.Errorf("noted %q, %q; want %q alone", n, o, left)
+	}
+	if !slices.ContainsFunc(f.logs, func(line string) bool { return strings.Contains(line, "not removed") }) {
+		t.Errorf("the log doesn't say that the download stays: %q", f.logs)
+	}
+	if err := os.Remove(filepath.Join(left, "holds it")); err != nil {
+		t.Fatal(err)
+	}
+	u.files.clean(u.exe, false, t.Logf)
+	if n, _, _ := u.files.load(); exists(left) || n != "" {
+		t.Errorf("after the next start: exists %v, noted %q", exists(left), n)
+	}
+}
+
+func TestFailedInstallRemovesAHalfDownload(t *testing.T) {
+	u, _ := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
+	u.download = func(_ context.Context, _ update.Release, dst string) ([sha256.Size]byte, error) {
+		write(t, dst, "half")
+		return [sha256.Size]byte{}, errors.New("no network")
+	}
+	if _, err := u.install(context.Background(), beta2()); err == nil {
+		t.Fatal("installed")
+	}
+	if n, _, _ := u.files.load(); exists(u.exe+".new") || n != "" {
+		t.Errorf("exists %v, noted %q", exists(u.exe+".new"), n)
+	}
+}
+
+func TestFailedInstallKeepsAFileThatCameInBetween(t *testing.T) {
+	u, _ := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
+	u.download = func(_ context.Context, _ update.Release, dst string) ([sha256.Size]byte, error) {
+		write(t, dst, "mine")
+		_, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o755)
+		return [sha256.Size]byte{}, fmt.Errorf("creating %s: %w", dst, err)
+	}
+	if _, err := u.install(context.Background(), beta2()); err == nil {
+		t.Fatal("installed")
+	}
+	if n, _, _ := u.files.load(); !exists(u.exe+".new") || n != "" {
+		t.Errorf("exists %v, noted %q", exists(u.exe+".new"), n)
+	}
+}
+
+func TestInstallKeepsFilesItDidNotMake(t *testing.T) {
+	u, _ := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
+	write(t, u.exe+".new", "mine new")
+	write(t, u.exe+".old", "mine old")
 	restart, err := u.install(context.Background(), beta2())
 	if err != nil || restart == nil {
-		t.Fatalf("install over a stale .new = %v, %v", restart != nil, err)
+		t.Fatalf("install = %v, %v", restart != nil, err)
 	}
 	if read(t, u.exe) != "new" {
 		t.Errorf("exe holds %q", read(t, u.exe))
+	}
+	if !exists(u.exe+".new") || read(t, u.exe+".new") != "mine new" || read(t, u.exe+".old") != "mine old" {
+		t.Error("the update touched files it did not make")
 	}
 }
 
@@ -470,6 +593,49 @@ func TestInstallSwaps(t *testing.T) {
 	}
 	if read(t, u.exe) != "old" || exists(u.exe+".old") {
 		t.Errorf("after the failed restart: exe %q, .old exists %v", read(t, u.exe), exists(u.exe+".old"))
+	}
+}
+
+func TestRestartRefusesAReplacedProgram(t *testing.T) {
+	u, _ := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
+	restart, err := u.install(context.Background(), beta2())
+	if err != nil || restart == nil {
+		t.Fatalf("install = %v, %v", restart != nil, err)
+	}
+	write(t, u.exe, "someone else's")
+	var started []string
+	u.start = func(exe string, _ []string) error {
+		started = append(started, read(t, exe))
+		return nil
+	}
+	if err := restart(); err == nil || !errors.Is(err, errNotChecked) {
+		t.Errorf("restart = %v, want %v", err, errNotChecked)
+	}
+	if !slices.Equal(started, []string{"old"}) {
+		t.Errorf("started %q, want the old program alone", started)
+	}
+}
+
+func TestRestartHoldsTheProgram(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("only Windows keeps an open file from being changed")
+	}
+	u, _ := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
+	restart, err := u.install(context.Background(), beta2())
+	if err != nil || restart == nil {
+		t.Fatalf("install = %v, %v", restart != nil, err)
+	}
+	u.start = func(exe string, _ []string) error {
+		if os.WriteFile(exe, []byte("x"), 0o644) == nil || os.Rename(exe, exe+".aside") == nil || os.Remove(exe) == nil {
+			t.Error("the program could be changed while it was started")
+		}
+		return nil
+	}
+	if err := restart(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(u.exe, u.exe+".aside"); err != nil {
+		t.Errorf("the program is still held after the start: %v", err)
 	}
 }
 
@@ -580,7 +746,9 @@ func TestInstallOffer(t *testing.T) {
 func TestInstallOfferReturnsTheFailure(t *testing.T) {
 	u, f := newTestUpdater(t, "v0.1.0-beta.1", []update.Release{beta2()}, nil)
 	u.stop = func() {}
-	u.download = func(context.Context, update.Release, string) error { return update.ErrAssetAddress }
+	u.download = func(context.Context, update.Release, string) ([sha256.Size]byte, error) {
+		return [sha256.Size]byte{}, update.ErrAssetAddress
+	}
 	u.check(context.Background(), false)
 	before := len(f.notified())
 	err := u.installOffer(context.Background())

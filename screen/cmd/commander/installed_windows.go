@@ -15,6 +15,46 @@ import (
 
 var uninstallKey = `Software\Microsoft\Windows\CurrentVersion\Uninstall\Bananenbaas.Commander_is1`
 
+func isInstalled(exe string) (bool, error) {
+	if exe == "" {
+		return false, nil
+	}
+	k, err := registry.OpenKey(registry.CURRENT_USER, uninstallKey, registry.QUERY_VALUE)
+	if errors.Is(err, registry.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("opening the apps list entry: %w", err)
+	}
+	defer k.Close()
+	return installedAt(k, exe)
+}
+
+func installedAt(k registry.Key, exe string) (bool, error) {
+	loc, _, err := k.GetStringValue("InstallLocation")
+	if errors.Is(err, registry.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("reading the apps list entry: %w", err)
+	}
+	return loc != "" && sameFolder(loc, filepath.Dir(exe)), nil
+}
+
+func portableStart(exe string) (string, error) {
+	installed, err := isInstalled(exe)
+	if installed {
+		return "", nil
+	}
+	return portableConfig(exe), err
+}
+
+func logInstalled(logf func(string, ...any), err error) {
+	if err != nil {
+		logf("cannot tell whether Commander is installed or portable: %v", err)
+	}
+}
+
 func setAppsListVersion(exe, tag string) (ok bool, err error) {
 	k, err := registry.OpenKey(registry.CURRENT_USER, uninstallKey, registry.QUERY_VALUE|registry.SET_VALUE)
 	if errors.Is(err, registry.ErrNotExist) {
@@ -24,15 +64,8 @@ func setAppsListVersion(exe, tag string) (ok bool, err error) {
 		return false, fmt.Errorf("opening the apps list entry: %w", err)
 	}
 	defer k.Close()
-	loc, _, err := k.GetStringValue("InstallLocation")
-	if errors.Is(err, registry.ErrNotExist) {
-		return false, nil
-	}
-	if err != nil {
-		return false, fmt.Errorf("reading the apps list entry: %w", err)
-	}
-	if loc == "" || !samePath(loc, filepath.Dir(exe)) {
-		return false, nil
+	if installed, err := installedAt(k, exe); err != nil || !installed {
+		return false, err
 	}
 	if err := k.SetStringValue("DisplayVersion", strings.TrimPrefix(tag, "v")); err != nil {
 		return true, fmt.Errorf("writing the apps list entry: %w", err)

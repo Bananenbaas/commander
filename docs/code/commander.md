@@ -29,3 +29,4 @@ Calls to Windows
 Updates
 
 - `swapMu`: is held for the two renames of a swap, so Commander never ends between them. `waitSwap` only waits for it; after `updCtx` has ended no new swap starts.
+- `updateFiles.clean`: after an update the old program can still be ending, so `clean` leaves its file and returns the path. `removeEnding` removes it once the icon is up.

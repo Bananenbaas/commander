@@ -279,58 +279,20 @@ func writeOldSettings(t *testing.T, path string) {
 	}
 }
 
-func TestTakeOverOnce(t *testing.T) {
-	path := consentSettings(t)
-	writeOldSettings(t, path)
-	if over, err := PluginConsentsTakenOver(); err != nil || over {
-		t.Fatalf("before: %v, %v", over, err)
-	}
-	taken, err := TakeOverPluginConsents(map[string]string{"weather": "sha256-v1:aa"})
-	if err != nil || !taken {
-		t.Fatalf("first take-over: %v, %v", taken, err)
-	}
-	taken, err = TakeOverPluginConsents(map[string]string{"weather": "sha256-v1:bb", "copied": "sha256-v1:cc"})
-	if err != nil || taken {
-		t.Fatalf("second take-over: %v, %v", taken, err)
-	}
-	allowed, ignored, over, err := PluginConsentStore{}.Load()
-	if err != nil || !over || len(ignored) != 0 || !reflect.DeepEqual(allowed, map[string]string{"weather": "sha256-v1:aa"}) {
-		t.Fatalf("Load = %v, %v, %v, %v", allowed, ignored, over, err)
-	}
-	if theme, err := LoadTheme(); err != nil || theme != "dark" {
-		t.Fatalf("LoadTheme = %q, %v", theme, err)
-	}
-}
-
-func TestTakeOverWithoutSettings(t *testing.T) {
-	path := consentSettings(t)
-	for round := range 2 {
-		if taken, err := TakeOverPluginConsents(map[string]string{"copied": "sha256-v1:aa"}); err != nil || taken {
-			t.Fatalf("round %d: take-over %v, %v", round, taken, err)
-		}
-		raw, _ := os.ReadFile(path)
-		if !strings.Contains(string(raw), "plugin_consent_taken_over = true") || strings.Contains(string(raw), "[plugin_consent") {
-			t.Fatalf("round %d: settings.toml:\n%s", round, raw)
-		}
-		if err := os.Remove(path); err != nil {
-			t.Fatal(err)
-		}
-	}
-}
-
-func TestNewSettingsAreMarked(t *testing.T) {
-	consentSettings(t)
-	if err := SaveTheme("dark"); err != nil {
-		t.Fatal(err)
-	}
-	if over, err := PluginConsentsTakenOver(); err != nil || !over {
-		t.Fatalf("PluginConsentsTakenOver = %v, %v", over, err)
-	}
-	if taken, err := TakeOverPluginConsents(map[string]string{"copied": "sha256-v1:aa"}); err != nil || taken {
-		t.Fatalf("take-over: %v, %v", taken, err)
-	}
-	if allowed, _ := loadConsents(t); len(allowed) != 0 {
-		t.Fatalf("recorded %v", allowed)
+func TestEverySaveMarksTheSettings(t *testing.T) {
+	for name, old := range map[string]bool{"new": false, "older": true} {
+		t.Run(name, func(t *testing.T) {
+			path := consentSettings(t)
+			if old {
+				writeOldSettings(t, path)
+			}
+			if err := SaveTheme("light"); err != nil {
+				t.Fatal(err)
+			}
+			if raw, err := os.ReadFile(path); err != nil || !strings.Contains(string(raw), "plugin_consent_taken_over = true") {
+				t.Fatalf("settings.toml: %v\n%s", err, raw)
+			}
+		})
 	}
 }
 
@@ -344,7 +306,7 @@ func TestIgnoredIDs(t *testing.T) {
 	if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, ignored, _, err := (PluginConsentStore{}).Load(); err != nil || !reflect.DeepEqual(ignored, []string{"a", "b"}) {
+	if _, ignored, err := (PluginConsentStore{}).Load(); err != nil || !reflect.DeepEqual(ignored, []string{"a", "b"}) {
 		t.Fatalf("ignored %v, %v", ignored, err)
 	}
 }
@@ -353,24 +315,24 @@ type failSealer struct{ fakeSealer }
 
 func (failSealer) seal([]byte) ([]byte, error) { return nil, errors.New("no key") }
 
-func TestTakeOverFails(t *testing.T) {
+func TestConsentFailures(t *testing.T) {
 	path := consentSettings(t)
 	writeOldSettings(t, path)
 	sealer = failSealer{}
-	if taken, err := TakeOverPluginConsents(map[string]string{"weather": "sha256-v1:aa"}); err == nil || taken {
-		t.Fatalf("take-over without a seal: %v, %v", taken, err)
+	if err := SavePluginConsent("weather", "sha256-v1:aa"); err == nil {
+		t.Fatal("saved a consent without a seal")
 	}
 	if raw, _ := os.ReadFile(path); string(raw) != "theme = \"dark\"\n" {
-		t.Fatalf("a failed take-over wrote the settings:\n%s", raw)
+		t.Fatalf("a failed save wrote the settings:\n%s", raw)
 	}
 	sealer = fakeSealer{}
 	if err := os.WriteFile(path, []byte("not = = toml"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if taken, err := TakeOverPluginConsents(nil); err == nil || taken {
-		t.Fatalf("take-over with unreadable settings: %v, %v", taken, err)
+	if err := SavePluginConsent("weather", "sha256-v1:aa"); err == nil {
+		t.Fatal("saved a consent in unreadable settings")
 	}
-	if _, _, _, err := (PluginConsentStore{}).Load(); err == nil {
+	if _, _, err := (PluginConsentStore{}).Load(); err == nil {
 		t.Fatal("Load of unreadable settings gave no error")
 	}
 	if raw, _ := os.ReadFile(path); string(raw) != "not = = toml" {

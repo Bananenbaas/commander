@@ -17,17 +17,17 @@ import (
 const sharedType, sharedName = "commanderRun", "c"
 
 var orderSteps = strings.Fields(`
-	runService os.Executable parseStart setupMain appdata.SetPortable windowMain startenv.Restore
-	appdata.OpenLog boxLogOK.Store panics.SetLog switchMarked messageBox startLogSettings
+	runService os.Executable portableStart parseStart setupMain appdata.SetPortable windowMain startenv.Restore
+	appdata.OpenLog boxLogOK.Store panics.SetLog switchMarked messageBox takeOverSettings startLogSettings
 	pcinfo.Board newRegistry appdata.LoadFollow gameswitch.New
-	startUnlessSwitching newWithRetry supervisor.New sup.Dir plugin.New cleanLeftovers record.atStart
+	startUnlessSwitching newWithRetry supervisor.New sup.Dir plugin.New savedUpdateFiles.clean record.atStart
 	icon.TrayICO sup.Close context.WithCancel newUpdater appdata.LoadBatteryTray appdata.LoadBatteryOwnIcon
 	newBatteryTray controlDeps control.New upd.setOnOffer reg.Start bat.setState bat.setLevels
 	reg.OnSwitch reg.OnRename plugins.Start newWindowServer windowOpen.Store tray.Run
 	win.stop reg.Stop close record.atReady reportReady win.ctl.open bat.attach reader.Run
 	tr.SetFailed tr.SetAlert tr.Balloon tr.BalloonAction svc.SetState
 	reader.Changed reg.DevicesChanged svc.DevicesChanged reg.Values svc.PluginsChanged
-	removeOld scheduleChecks sup.Serve sessionEnd.Store sup.Stop
+	savedUpdateFiles.removeEnding scheduleChecks sup.Serve sessionEnd.Store sup.Stop
 	plugins.Close updCancel upd.waitSwap cancel upd.pendingRestart restart recover os.Exit`)
 
 type orderFrame struct {
@@ -347,6 +347,7 @@ const orderOfStartAndStop = `
 runService
 return runService
 os.Executable
+portableStart
 parseStart
 setupMain
 return setupMain
@@ -369,6 +370,7 @@ return 1
 messageBox
 return 1
 	deferred logw.Close
+takeOverSettings
 startLogSettings
 pcinfo.Board
 newRegistry
@@ -412,7 +414,7 @@ OnValues {
 	reg.Values
 }
 plugin.New
-cleanLeftovers
+savedUpdateFiles.clean
 record.atStart
 icon.TrayICO
 icon.TrayICO
@@ -481,7 +483,7 @@ go {
 }
 tr.Balloon
 go {
-	removeOld
+	savedUpdateFiles.removeEnding
 }
 tr.Balloon
 go {

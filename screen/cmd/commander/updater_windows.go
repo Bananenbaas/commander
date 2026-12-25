@@ -36,11 +36,14 @@ func newUpdater(exe, dir string, notify func(title, text string, onClick func())
 			}
 			return setAppsListVersion(exe, tag)
 		},
+		files:   savedUpdateFiles,
 		current: version,
 		exe:     exe,
 		dir:     dir,
 	}
 }
+
+var savedUpdateFiles = updateFiles{load: appdata.LoadUpdateFiles, save: appdata.SaveUpdateFiles}
 
 func startProgram(exe string, args []string) error {
 	cmd := exec.Command(exe, args...)

@@ -89,7 +89,10 @@ refused above 64 MB.
 The file names below stand for the running executable's real path as
 `os.Executable` gives it, whatever the user named it (`commander.exe`,
 `commander-windows-amd64.exe`, ...): `<exe>`, `<exe>.new`, `<exe>.old`. The
-downloaded asset's own name is not used on disk.
+downloaded asset's own name is not used on disk. When a file with such a name
+is already there, the update takes the next free one, such as `<exe>.old-2`. It
+notes both paths in Commander's settings (`update_new`, `update_old`) before the
+download; without that note it doesn't start.
 
 1. Confirm with the user. The question is a task dialog
    (`TaskDialogIndirect`, Common Controls 6 from the manifest) titled
@@ -110,17 +113,27 @@ downloaded asset's own name is not used on disk.
 4. Only now stop the loop cleanly (as Quit does: keys released, stored
    lighting back; an upload in progress is finished first, as with any stop)
    and release the run lock and the per-user lock.
-5. Start the new `<exe>` with the same folder argument and the flag
-   `--updated-from <old version>`, then end.
+5. Open the new `<exe>`, so that on Windows nobody can write to, rename or
+   remove it, and compute its SHA-256 again. Only when that is still the one
+   from step 2, start it with the same folder argument and the flag
+   `--updated-from <old version>`, let go of the file, then end. Another file
+   counts as one that can't be started.
 
 Steps 2 and 3 run while the loop keeps going, so a failure there needs no
 restart: `.new` is deleted, the old file stays (or is renamed back), and a
-balloon and the log say what went wrong. The folder may not be writable (for
+balloon and the log say what went wrong. When `.new` can't be deleted, for
+example because another program has it open, the log says so and its note stays,
+so the next start, the next update or the uninstaller removes it. The folder may not be writable (for
 example under `Program Files`): that is one of those failures, and the message
 says to move Commander to a folder of the user's own. If step 5 cannot start
 the new file, the renames of step 3 are undone and the old file is started
 the same way instead, without the flag, so the user is left with the old
 Commander running.
+
+The check in step 5 covers only the time between the download and the start. In
+a folder where other accounts can change files, they can still replace the
+program later, or put a DLL next to it. The Setup says so when the user chooses
+such a folder (`installer-portable.md`, "Who can change the program").
 
 After step 5 there is no watchdog: if the new file starts but fails at once,
 `<exe>.old` is still there and the log says so; renaming it back is the way
@@ -151,7 +164,7 @@ may still be ending, it retries taking the run lock and the per-user lock for
 up to 10 s before it gives up with the usual "already running" message. Once
 its tray icon is up it deletes `<exe>.old` and shows a balloon "Commander
 updated to v..."; if the delete fails it is left for the next start, which,
-like every start, quietly deletes a leftover `<exe>.old` or `<exe>.new`. The
+like every start, quietly deletes the files an update noted and no others. The
 argument parser accepts the flag next to the folder; the flag is not
 remembered and not written to the `Run` value.
 

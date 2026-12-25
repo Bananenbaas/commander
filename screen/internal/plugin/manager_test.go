@@ -54,7 +54,11 @@ func start(t *testing.T, dir string, o Options) (*Manager, *logs) {
 	t.Helper()
 	lg := &logs{}
 	if o.Consent == nil {
-		o.Consent = &memStore{}
+		store := &memStore{}
+		if fp, err := Fingerprint(pluginDir(dir)); err == nil {
+			store.recs = map[string]string{"fake": fp}
+		}
+		o.Consent = store
 	}
 	o.Dir, o.Version, o.Logf = dir, "v-test", lg.logf
 	m := New(o)

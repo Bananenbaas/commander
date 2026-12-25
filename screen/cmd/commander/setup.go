@@ -13,6 +13,9 @@ const (
 	setupFlag     = "--setup"
 	autostartFlag = "--start-with-windows"
 	updatesFlag   = "--check-updates"
+	movedFlag     = "--moved-from"
+
+	installedExe = "commander.exe"
 )
 
 var errBadSetup = errors.New("unusable arguments for --setup")
@@ -21,6 +24,7 @@ type setupArgs struct {
 	dir          string
 	autostart    *bool
 	checkUpdates *bool
+	movedFrom    string
 }
 
 func hasSetup(args []string) bool {
@@ -49,6 +53,11 @@ func parseSetup(args []string) (setupArgs, error) {
 				return setupArgs{}, errBadSetup
 			}
 			sa.dir = v
+		case movedFlag:
+			if v == "" {
+				return setupArgs{}, errBadSetup
+			}
+			sa.movedFrom = v
 		case autostartFlag, updatesFlag:
 			on, ok := onOff(v)
 			if !ok {
@@ -114,14 +123,14 @@ func runSetup(sa setupArgs, d setupDeps) error {
 		}
 	}
 	if sa.autostart != nil {
-		if err := setupAutostart(*sa.autostart, dir, d); err != nil {
+		if err := setupAutostart(*sa.autostart, dir, sa.movedFrom, d); err != nil {
 			fail("Start with Windows", err)
 		}
 	}
 	return errors.Join(errs...)
 }
 
-func setupAutostart(on bool, dir string, d setupDeps) error {
+func setupAutostart(on bool, dir, movedFrom string, d setupDeps) error {
 	if d.exe == "" {
 		return errNoExe
 	}
@@ -133,6 +142,9 @@ func setupAutostart(on bool, dir string, d setupDeps) error {
 		return nil
 	}
 	mine, err := d.enabled(d.exe)
+	if err == nil && !mine && movedFrom != "" {
+		mine, err = d.enabled(filepath.Join(movedFrom, installedExe))
+	}
 	if err != nil {
 		return err
 	}

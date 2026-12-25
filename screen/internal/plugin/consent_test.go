@@ -17,27 +17,24 @@ import (
 )
 
 type memStore struct {
-	mu        sync.Mutex
-	recs      map[string]string
-	takenOver bool
-	takeOvers int
-	fresh     bool
-	ignored   []string
+	mu      sync.Mutex
+	recs    map[string]string
+	ignored []string
 
-	loadErr, saveErr, takeOverErr error
+	loadErr, saveErr error
 }
 
-func (s *memStore) Load() (map[string]string, []string, bool, error) {
+func (s *memStore) Load() (map[string]string, []string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.loadErr != nil {
-		return nil, nil, false, s.loadErr
+		return nil, nil, s.loadErr
 	}
 	out := maps.Clone(s.recs)
 	if out == nil {
 		out = map[string]string{}
 	}
-	return out, s.ignored, s.takenOver, nil
+	return out, s.ignored, nil
 }
 
 func (s *memStore) Save(id, fp string) error {
@@ -57,37 +54,10 @@ func (s *memStore) Save(id, fp string) error {
 	return nil
 }
 
-func (s *memStore) TakeOver(allowed map[string]string) (bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.takeOverErr != nil {
-		return false, s.takeOverErr
-	}
-	if s.takenOver {
-		return false, nil
-	}
-	s.takenOver = true
-	if s.fresh {
-		return false, nil
-	}
-	s.takeOvers++
-	if s.recs == nil {
-		s.recs = map[string]string{}
-	}
-	maps.Copy(s.recs, allowed)
-	return true, nil
-}
-
 func (s *memStore) get(id string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.recs[id]
-}
-
-func (s *memStore) state() (takenOver bool, takeOvers int) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.takenOver, s.takeOvers
 }
 
 func pluginDir(dir string) string { return filepath.Join(dir, Folder, "fake") }
@@ -116,32 +86,28 @@ func settingsText(t *testing.T, dir string) string {
 	return read(t, filepath.Join(dir, Folder, SettingsFile))
 }
 
-func TestTakeOverOnce(t *testing.T) {
+func TestAnOldYesCountsForNothing(t *testing.T) {
 	dir := fakeDir(t, "normal", true)
-	want := fingerprintOf(t, dir)
-	store := &memStore{}
+	store := &memStore{recs: map[string]string{"other": "sha256-v1:aa"}}
 	m, lg := start(t, dir, Options{Consent: store})
-	waitFor(t, "the start", lg, func() bool { return info(m, "fake").Status == StatusRunning })
-	if over, n := store.state(); !over || n != 1 || store.get("fake") != want {
-		t.Fatalf("store: taken over %v, %d times, record %q, want %q", over, n, store.get("fake"), want)
+	notRunning(t, m)
+	if in := info(m, "fake"); in.On || in.Asked || in.Status != StatusOff {
+		t.Fatalf("info %+v", in)
 	}
-	if in := info(m, "fake"); !in.On || !in.Asked {
-		t.Errorf("info %+v", in)
+	if store.get("fake") != "" {
+		t.Errorf("recorded %q", store.get("fake"))
 	}
-	if s := settingsText(t, dir); strings.Contains(s, "asked") || !strings.Contains(s, "on = true") {
-		t.Errorf("settings file after the take-over:\n%s", s)
+	if s := settingsText(t, dir); strings.Contains(s, "asked") {
+		t.Errorf("the old yes stays in the file:\n%s", s)
 	}
-	m.Close()
-	m2, lg2 := start(t, dir, Options{Consent: store})
-	waitFor(t, "the second start", lg2, func() bool { return info(m2, "fake").Status == StatusRunning })
-	if _, n := store.state(); n != 1 {
-		t.Errorf("taken over %d times", n)
+	if lg.count("the yes of an older Commander for fake counts for nothing; those plugins ask again") != 1 {
+		t.Errorf("log:\n%s", lg)
 	}
 }
 
 func TestCopiedYesCountsForNothing(t *testing.T) {
 	dir := fakeDir(t, "normal", true)
-	store := &memStore{takenOver: true}
+	store := &memStore{}
 	m, lg := start(t, dir, Options{Consent: store})
 	notRunning(t, m)
 	if in := info(m, "fake"); in.On || in.Asked || in.Status != StatusOff {
@@ -150,8 +116,8 @@ func TestCopiedYesCountsForNothing(t *testing.T) {
 	if err := setOn(m, true, false); !errors.Is(err, errAsked) {
 		t.Fatalf("switching on without the question: %v", err)
 	}
-	if _, n := store.state(); n != 0 || store.get("fake") != "" {
-		t.Errorf("store after a copied yes: %d take-overs, record %q", n, store.get("fake"))
+	if store.get("fake") != "" {
+		t.Errorf("recorded %q", store.get("fake"))
 	}
 	if s := settingsText(t, dir); strings.Contains(s, "asked") {
 		t.Errorf("the copied yes stays in the file:\n%s", s)
@@ -163,7 +129,7 @@ func TestCopiedYesCountsForNothing(t *testing.T) {
 
 func TestChangedFilesSwitchOff(t *testing.T) {
 	dir := fakeDir(t, "normal", true)
-	store := &memStore{takenOver: true, recs: map[string]string{"fake": fingerprintOf(t, dir)}}
+	store := &memStore{recs: map[string]string{"fake": fingerprintOf(t, dir)}}
 	if err := os.WriteFile(filepath.Join(pluginDir(dir), "extra.dll"), []byte("new"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +163,7 @@ func TestChangedFilesSwitchOff(t *testing.T) {
 
 func TestChangedFilesClearedAtSwitchOn(t *testing.T) {
 	dir := fakeDir(t, "normal", true)
-	store := &memStore{takenOver: true, recs: map[string]string{"fake": fingerprintOf(t, dir)}}
+	store := &memStore{recs: map[string]string{"fake": fingerprintOf(t, dir)}}
 	if err := os.WriteFile(filepath.Join(pluginDir(dir), "extra.dll"), []byte("new"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -251,7 +217,7 @@ func ask(t *testing.T, m *Manager, yes string) *Question {
 func TestUpdatedWhileOffAsksAtOnce(t *testing.T) {
 	dir := fakeDir(t, "normal", true)
 	old := fingerprintOf(t, dir)
-	store := &memStore{takenOver: true, recs: map[string]string{"fake": old}}
+	store := &memStore{recs: map[string]string{"fake": old}}
 	m, lg := start(t, dir, Options{Consent: store})
 	waitFor(t, "the start", lg, func() bool { return info(m, "fake").Status == StatusRunning })
 	if err := setOn(m, false, false); err != nil {
@@ -283,7 +249,7 @@ func TestUpdatedWhileOffAsksAtOnce(t *testing.T) {
 }
 
 func TestFirstQuestionSaysNothingChanged(t *testing.T) {
-	m, _ := start(t, fakeDir(t, "normal", false), Options{Consent: &memStore{takenOver: true}})
+	m, _ := start(t, fakeDir(t, "normal", false), Options{Consent: &memStore{}})
 	if q := ask(t, m, ""); q.Changed {
 		t.Errorf("question %+v", *q)
 	}
@@ -291,7 +257,7 @@ func TestFirstQuestionSaysNothingChanged(t *testing.T) {
 
 func TestQuestionAfterChangedStatusSaysChanged(t *testing.T) {
 	dir := fakeDir(t, "normal", true)
-	store := &memStore{takenOver: true, recs: map[string]string{"fake": fingerprintOf(t, dir)}}
+	store := &memStore{recs: map[string]string{"fake": fingerprintOf(t, dir)}}
 	addFile(t, dir, "extra.dll")
 	m, lg := start(t, dir, Options{Consent: store})
 	waitFor(t, "the refusal", lg, func() bool { return info(m, "fake").Status == StatusChanged })
@@ -303,7 +269,7 @@ func TestQuestionAfterChangedStatusSaysChanged(t *testing.T) {
 func TestSwitchOnFailsWhenNotFingerprinted(t *testing.T) {
 	dir := fakeDir(t, "normal", true)
 	old := fingerprintOf(t, dir)
-	store := &memStore{takenOver: true, recs: map[string]string{"fake": old}}
+	store := &memStore{recs: map[string]string{"fake": old}}
 	m, lg := start(t, dir, Options{Consent: store})
 	waitFor(t, "the start", lg, func() bool { return info(m, "fake").Status == StatusRunning })
 	if err := setOn(m, false, false); err != nil {
@@ -354,7 +320,7 @@ func TestQuestionStillSaysChanged(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := fakeDir(t, "normal", true)
-			store := &memStore{takenOver: true, recs: map[string]string{"fake": fingerprintOf(t, dir)}}
+			store := &memStore{recs: map[string]string{"fake": fingerprintOf(t, dir)}}
 			addFile(t, dir, "extra.dll")
 			m, lg := start(t, dir, Options{Consent: store})
 			waitFor(t, "the refusal", lg, func() bool {
@@ -375,7 +341,7 @@ func TestQuestionStillSaysChanged(t *testing.T) {
 
 func TestQuestionNamesTheNewFiles(t *testing.T) {
 	dir := fakeDir(t, "normal", false)
-	m, _ := start(t, dir, Options{Consent: &memStore{takenOver: true, recs: map[string]string{"fake": fingerprintOf(t, dir)}}})
+	m, _ := start(t, dir, Options{Consent: &memStore{recs: map[string]string{"fake": fingerprintOf(t, dir)}}})
 	file := filepath.Join(pluginDir(dir), ManifestFile)
 	data, err := os.ReadFile(file)
 	if err != nil {
@@ -398,7 +364,7 @@ func TestQuestionNamesTheNewFiles(t *testing.T) {
 func TestAskedEndsWhenTheFilesAreFoundChanged(t *testing.T) {
 	dir := fakeDir(t, "normal", false)
 	allowed := fingerprintOf(t, dir)
-	store := &memStore{takenOver: true, recs: map[string]string{"fake": allowed}}
+	store := &memStore{recs: map[string]string{"fake": allowed}}
 	m, lg := start(t, dir, Options{Consent: store})
 	if in := info(m, "fake"); !in.Asked || in.On {
 		t.Fatalf("before: %+v", in)
@@ -427,7 +393,7 @@ func TestAskedEndsWhenTheFilesAreFoundChanged(t *testing.T) {
 func TestYesCoversOnlyTheFilesAskedAbout(t *testing.T) {
 	for _, allowedBefore := range []bool{false, true} {
 		dir := fakeDir(t, "normal", false)
-		store := &memStore{takenOver: true}
+		store := &memStore{}
 		old := ""
 		if allowedBefore {
 			old = fingerprintOf(t, dir)
@@ -467,7 +433,7 @@ func (s *hookStore) Save(id, fp string) error {
 
 func TestChangedBetweenYesAndStart(t *testing.T) {
 	dir := fakeDir(t, "normal", false)
-	store := &hookStore{memStore: &memStore{takenOver: true}, onSave: func() { addFile(t, dir, "after.dll") }}
+	store := &hookStore{memStore: &memStore{}, onSave: func() { addFile(t, dir, "after.dll") }}
 	m, lg := start(t, dir, Options{Consent: store})
 	if err := setOn(m, true, true); err != nil {
 		t.Fatal(err)
@@ -480,7 +446,7 @@ func TestChangedBetweenYesAndStart(t *testing.T) {
 
 func TestChangedBetweenRestarts(t *testing.T) {
 	dir := fakeDir(t, "crash", true)
-	store := &memStore{takenOver: true, recs: map[string]string{"fake": fingerprintOf(t, dir)}}
+	store := &memStore{recs: map[string]string{"fake": fingerprintOf(t, dir)}}
 	m, lg := start(t, dir, Options{Consent: store, RestartWait: time.Second})
 	waitFor(t, "the first start", lg, func() bool { return lg.count("plugin fake: started") == 1 })
 	if err := os.WriteFile(filepath.Join(pluginDir(dir), "extra.dll"), []byte("new"), 0o644); err != nil {
@@ -496,7 +462,7 @@ func TestChangedBetweenRestarts(t *testing.T) {
 
 func TestChangedFilesAfterRestart(t *testing.T) {
 	dir := fakeDir(t, "normal", true)
-	store := &memStore{takenOver: true, recs: map[string]string{"fake": fingerprintOf(t, dir)}}
+	store := &memStore{recs: map[string]string{"fake": fingerprintOf(t, dir)}}
 	if err := os.WriteFile(filepath.Join(pluginDir(dir), "extra.dll"), []byte("new"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -519,14 +485,14 @@ func TestChangedFilesAfterRestart(t *testing.T) {
 func TestOtherOffCausesSayOff(t *testing.T) {
 	t.Run("never switched on", func(t *testing.T) {
 		dir := fakeDir(t, "normal", false)
-		m, _ := start(t, dir, Options{Consent: &memStore{takenOver: true}})
+		m, _ := start(t, dir, Options{Consent: &memStore{}})
 		if in := info(m, "fake"); in.Status != StatusOff {
 			t.Errorf("status %q", in.Status)
 		}
 	})
 	t.Run("switched off", func(t *testing.T) {
 		dir := fakeDir(t, "normal", true)
-		store := &memStore{takenOver: true, recs: map[string]string{"fake": fingerprintOf(t, dir)}}
+		store := &memStore{recs: map[string]string{"fake": fingerprintOf(t, dir)}}
 		m, lg := start(t, dir, Options{Consent: store})
 		waitFor(t, "the start", lg, func() bool { return info(m, "fake").Status == StatusRunning })
 		if err := setOn(m, false, false); err != nil {
@@ -538,7 +504,7 @@ func TestOtherOffCausesSayOff(t *testing.T) {
 	})
 	t.Run("another user or PC", func(t *testing.T) {
 		dir := fakeDir(t, "normal", true)
-		m, lg := start(t, dir, Options{Consent: &memStore{takenOver: true, ignored: []string{"fake"}}})
+		m, lg := start(t, dir, Options{Consent: &memStore{ignored: []string{"fake"}}})
 		if lg.count("were given by another Windows user") != 1 {
 			t.Errorf("log:\n%s", lg)
 		}
@@ -551,7 +517,7 @@ func TestOtherOffCausesSayOff(t *testing.T) {
 
 func TestSwitchOnStoresRecord(t *testing.T) {
 	dir := fakeDir(t, "normal", false)
-	store := &memStore{takenOver: true}
+	store := &memStore{}
 	m, lg := start(t, dir, Options{Consent: store})
 	if err := setOn(m, true, true); err != nil {
 		t.Fatal(err)
@@ -567,7 +533,7 @@ func TestSwitchOnStoresRecord(t *testing.T) {
 
 func TestDataFolderDoesNotCount(t *testing.T) {
 	dir := fakeDir(t, "normal", true)
-	store := &memStore{takenOver: true, recs: map[string]string{"fake": fingerprintOf(t, dir)}}
+	store := &memStore{recs: map[string]string{"fake": fingerprintOf(t, dir)}}
 	for _, rel := range []string{"data/state.json", "Data/cache/x.bin"} {
 		p := filepath.Join(pluginDir(dir), filepath.FromSlash(rel))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -593,31 +559,13 @@ func TestFailingStore(t *testing.T) {
 		if lg.count("the consents cannot be read, so no plugin runs (switched on: fake): unreadable") != 1 {
 			t.Errorf("log:\n%s", lg)
 		}
-		if over, _ := store.state(); over || !strings.Contains(settingsText(t, dir), "asked = true") {
-			t.Errorf("taken over %v; settings:\n%s", over, settingsText(t, dir))
-		}
-	})
-	t.Run("take-over", func(t *testing.T) {
-		dir := fakeDir(t, "normal", true)
-		store := &memStore{takeOverErr: errors.New("disk full")}
-		m, lg := start(t, dir, Options{Consent: store})
-		notRunning(t, m)
-		if lg.count("were not taken over, so they do not run now") != 1 {
-			t.Errorf("log:\n%s", lg)
-		}
 		if !strings.Contains(settingsText(t, dir), "asked = true") {
-			t.Fatalf("the old yes left the file:\n%s", settingsText(t, dir))
+			t.Errorf("settings:\n%s", settingsText(t, dir))
 		}
-		m.Close()
-		store.mu.Lock()
-		store.takeOverErr = nil
-		store.mu.Unlock()
-		m2, lg2 := start(t, dir, Options{Consent: store})
-		waitFor(t, "the start", lg2, func() bool { return info(m2, "fake").Status == StatusRunning })
 	})
 	t.Run("save", func(t *testing.T) {
 		dir := fakeDir(t, "normal", false)
-		store := &memStore{takenOver: true, saveErr: errors.New("disk full")}
+		store := &memStore{saveErr: errors.New("disk full")}
 		m, lg := start(t, dir, Options{Consent: store})
 		if err := setOn(m, true, true); err == nil {
 			t.Fatal("switched on without a saved consent")
@@ -646,7 +594,7 @@ func TestFailingStore(t *testing.T) {
 
 func TestFingerprintFails(t *testing.T) {
 	dir := fakeDir(t, "normal", true)
-	store := &memStore{takenOver: true, recs: map[string]string{"fake": fingerprintOf(t, dir)}}
+	store := &memStore{recs: map[string]string{"fake": fingerprintOf(t, dir)}}
 	old := limitFiles
 	limitFiles = 1
 	t.Cleanup(func() { limitFiles = old })
@@ -668,28 +616,9 @@ func TestFingerprintFails(t *testing.T) {
 	waitFor(t, "the start", lg, func() bool { return info(m, "fake").Status == StatusRunning })
 }
 
-func TestFreshInstallTakesNothingOver(t *testing.T) {
-	dir := fakeDir(t, "normal", true)
-	store := &memStore{fresh: true}
-	m, lg := start(t, dir, Options{Consent: store})
-	notRunning(t, m)
-	if in := info(m, "fake"); in.On || in.Asked {
-		t.Errorf("info %+v", in)
-	}
-	if over, _ := store.state(); !over || store.get("fake") != "" {
-		t.Errorf("store: taken over %v, record %q", over, store.get("fake"))
-	}
-	if lg.count("of fake is not taken over, as Commander's own settings show no earlier version") != 1 {
-		t.Errorf("log:\n%s", lg)
-	}
-	if s := settingsText(t, dir); strings.Contains(s, "asked") {
-		t.Errorf("the yes stays in the file:\n%s", s)
-	}
-}
-
 func TestIgnoredLogged(t *testing.T) {
 	dir := fakeDir(t, "normal", false)
-	_, lg := start(t, dir, Options{Consent: &memStore{takenOver: true, ignored: []string{"b", "a"}}})
+	_, lg := start(t, dir, Options{Consent: &memStore{ignored: []string{"b", "a"}}})
 	if lg.count("the consents of a, b were given by another Windows user") != 1 {
 		t.Errorf("log:\n%s", lg)
 	}
@@ -700,7 +629,7 @@ func TestFailedSwitchOnLeavesNoConsent(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dir, Folder, SettingsFile, "x"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	store := &memStore{takenOver: true}
+	store := &memStore{}
 	m, _ := start(t, dir, Options{Consent: store})
 	if err := setOn(m, true, true); err == nil {
 		t.Fatal("switched on without saving the settings")

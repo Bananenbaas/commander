@@ -62,6 +62,7 @@ type commanderRun struct {
 	sup        *supervisor.Supervisor
 	upd        *updater
 	record     startRecord
+	ending     string
 
 	normal, failed, lamp []byte
 
@@ -83,15 +84,16 @@ func commander(args []string) int {
 	if exeErr != nil {
 		exe = ""
 	}
-	parsed, parseErr := parseStart(args, portableConfig(exe), appdata.LoadFolder)
+	portable, installedErr := portableStart(exe)
+	parsed, parseErr := parseStart(args, portable, appdata.LoadFolder)
 	if errors.Is(parseErr, errBadSetup) || (parseErr == nil && parsed.setup != nil) {
-		return setupMain(args, exe, parsed.setup)
+		return setupMain(args, exe, portable, installedErr, parsed.setup)
 	}
 	if parseErr == nil && parsed.portable {
 		appdata.SetPortable(portableHome(parsed.dir))
 	}
 	if parseErr == nil && parsed.window {
-		return windowMain()
+		return windowMain(installedErr)
 	}
 	envErr := startenv.Restore()
 
@@ -108,6 +110,7 @@ func commander(args []string) int {
 	if parseErr == nil && parsed.portable {
 		logf("portable: using %s", parsed.dir)
 	}
+	logInstalled(logf, installedErr)
 	if envErr != nil {
 		logf("cannot put the WEBVIEW2_* environment variables back: %v", envErr)
 	}
@@ -116,6 +119,7 @@ func commander(args []string) int {
 	if code, ended := c.mayStart(); ended {
 		return code
 	}
+	takeOverSettings(exe, portable, c.logf, c.dir)
 	startLogSettings(c.logf)
 
 	c.prev = supervisor.State{Phase: supervisor.Starting, Run: run.Status{Profile: -1}}
@@ -161,7 +165,7 @@ func commander(args []string) int {
 	return c.stop()
 }
 
-func setupMain(args []string, exe string, sa *setupArgs) int {
+func setupMain(args []string, exe, portable string, installedErr error, sa *setupArgs) int {
 	logw, err := appdata.OpenLog()
 	out := io.Discard
 	if err == nil {
@@ -170,10 +174,12 @@ func setupMain(args []string, exe string, sa *setupArgs) int {
 	}
 	logf := log.New(out, "", 0).Printf
 	logf("Commander %s setup", version)
+	logInstalled(logf, installedErr)
 	if sa == nil {
 		logf("setup: unusable arguments: %q", args)
 		return 1
 	}
+	takeOverAtSetup(*sa, exe, portable, logf)
 	err = runSetup(*sa, setupDeps{
 		exe:              exe,
 		saveFolder:       appdata.SaveFolder,

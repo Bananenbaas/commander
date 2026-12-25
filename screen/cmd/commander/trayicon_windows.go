@@ -91,8 +91,8 @@ func (c *commanderRun) trayIsUp() {
 	}
 	if c.parsed.updatedFrom != "" {
 		c.logf("updated from %s to %s", c.parsed.updatedFrom, version)
-		if c.exe != "" {
-			go func() { defer panics.Log(); removeOld(c.updCtx, c.exe+".old", c.logf) }()
+		if c.ending != "" {
+			go func() { defer panics.Log(); savedUpdateFiles.removeEnding(c.updCtx, c.ending, c.logf) }()
 		}
 		c.tr.Balloon(appTitle, control.UpdatedText(version))
 	}

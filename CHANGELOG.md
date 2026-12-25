@@ -6,16 +6,36 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- The Setup lets you choose the folder Commander is installed in. Updates and
+  a newer Setup keep that folder. If you choose another one later, the Setup
+  removes the program from the old folder and keeps your settings. If the Setup
+  makes a new folder outside your user folder, other accounts on the PC can't
+  change files in it. If they can change files in the folder you choose, the
+  Setup tells you.
+
 ### Changed
 - The log: when the KB7 doesn't answer a lighting command in time, the log now
   also shows the last 40 steps before it, at most once each time the keyboard
   connects.
+- After an update from v0.2.0-beta.3 or older, your plugins are off. Switch
+  each one on again in Settings: Commander asks once whether you trust it.
+  The earlier approval was in the configuration folder, where other programs
+  and people could have changed it.
 
 ### Fixed
 - KB7: Commander now waits 0.6 seconds after sending the list of programs with
   sound before it sends the lighting. Before, the lighting could follow right
   away, and at a start the keyboard didn't answer the first lighting command in
   time.
+- An installed Commander no longer takes itself for the portable version when
+  your settings are in a folder named `config` next to the program. It takes
+  over the theme, the sidebar, the battery icon, the device whose profile it
+  follows, and the names and switches of your devices from
+  `config\commander`. For your safety it doesn't take over the rest: check
+  your update and log settings, and switch on your plugins again.
+- The Setup now tells you when it couldn't save your configuration folder, Start
+  with Windows or the update check. Until now, only a log said so.
 
 ## [0.3.0-beta.3] - 2026-12-25
 

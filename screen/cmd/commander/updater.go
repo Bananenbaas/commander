@@ -4,11 +4,11 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -16,6 +16,7 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/panics"
+	"github.com/Bananenbaas/commander/screen/internal/plugin"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 	"github.com/Bananenbaas/commander/screen/internal/update"
@@ -39,6 +40,8 @@ const (
 	busyText       = "An update check or install is already running."
 )
 
+var errNotChecked = errors.New("it is not the file that was checked")
+
 var errUpdateBusy = errors.New(busyText)
 
 type installError struct {
@@ -51,7 +54,7 @@ func (e *installError) Unwrap() error { return e.err }
 
 type updater struct {
 	releases func(context.Context) ([]update.Release, error)
-	download func(context.Context, update.Release, string) error
+	download func(context.Context, update.Release, string) ([sha256.Size]byte, error)
 	confirm  func(text string) bool
 	notify   func(title, text string, onClick func())
 	logf     func(string, ...any)
@@ -59,6 +62,7 @@ type updater struct {
 	launch   func(exe string, args []string) (*newCommander, error)
 	stop     func()
 	appsList func(tag string) (ok bool, err error)
+	files    updateFiles
 
 	current, exe, dir string
 
@@ -244,26 +248,31 @@ func (u *updater) install(ctx context.Context, rel update.Release) (restart func
 		return fail("Commander can't update itself in this folder. "+
 			"Move Commander to a folder of your own and start it from there. ("+err.Error()+")", err)
 	}
-	newFile := u.exe + ".new"
-	if err := os.Remove(newFile); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return fail("A file from an earlier update is in the way: "+err.Error(), err)
+	newFile, oldFile, failed := u.files.reserve(u.exe)
+	if failed != nil {
+		return fail(failed.text, failed.err)
 	}
+	ours := true
+	defer func() {
+		if !installed {
+			u.files.dropNew(newFile, ours, u.logf)
+		}
+	}()
 	u.logf("downloading Commander %s", rel.Tag)
-	if err := u.download(ctx, rel, newFile); err != nil {
-		os.Remove(newFile)
+	sum, err := u.download(ctx, rel, newFile)
+	if err != nil {
+		ours = !errors.Is(err, fs.ErrExist)
 		return fail(err.Error(), err)
 	}
 	u.swapMu.Lock()
 	if err := ctx.Err(); err != nil {
 		u.swapMu.Unlock()
-		os.Remove(newFile)
 		err = fmt.Errorf("canceled, Commander is ending: %w", err)
 		return fail(err.Error(), err)
 	}
-	undo, err := swapIn(u.exe)
+	undo, err := swapIn(u.exe, newFile, oldFile)
 	if err != nil {
 		u.swapMu.Unlock()
-		os.Remove(newFile)
 		return fail(err.Error(), err)
 	}
 	installed = true
@@ -275,12 +284,28 @@ func (u *updater) install(ctx context.Context, rel update.Release) (restart func
 	if cleared != nil {
 		cleared()
 	}
-	u.logf("Commander %s is in place; the old program is kept as %s", rel.Tag, u.exe+".old")
-	return func() error { return u.restartWith(undo, rel.Tag) }, nil
+	u.logf("Commander %s is in place; the old program is kept as %s", rel.Tag, oldFile)
+	return func() error { return u.restartWith(undo, rel.Tag, sum) }, nil
 }
 
-func (u *updater) restartWith(undo func() error, tag string) error {
-	err := u.start(u.exe, []string{u.dir, "--updated-from", u.current})
+func (u *updater) startChecked(sum [sha256.Size]byte, args []string) error {
+	f, err := plugin.OpenHeld(u.exe)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return err
+	}
+	if [sha256.Size]byte(h.Sum(nil)) != sum {
+		return errNotChecked
+	}
+	return u.start(u.exe, args)
+}
+
+func (u *updater) restartWith(undo func() error, tag string, sum [sha256.Size]byte) error {
+	err := u.startChecked(sum, []string{u.dir, "--updated-from", u.current})
 	if err == nil {
 		if u.appsList != nil {
 			if ok, err := u.appsList(tag); err != nil {
