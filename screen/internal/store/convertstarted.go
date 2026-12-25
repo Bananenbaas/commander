@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"syscall"
 	"time"
@@ -51,6 +52,16 @@ func (r *record) check() (string, error) {
 	return Version(b.Bytes()), err
 }
 
+func (r *record) isInside() bool {
+	rels := slices.Concat([]string{r.Copy}, r.Remove, r.Stays, r.Folders)
+	for _, f := range r.Files {
+		rels = append(rels, f.From, f.To)
+	}
+	return !slices.ContainsFunc(rels, func(rel string) bool {
+		return rel != "" && !filepath.IsLocal(filepath.FromSlash(rel))
+	})
+}
+
 func notThere(err error) bool {
 	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR)
 }
@@ -70,6 +81,9 @@ func (c *conversion) readRecord() (*record, error) {
 		if sum, err = r.check(); err == nil && sum != r.Check {
 			err = errors.New("it is damaged")
 		}
+	}
+	if err == nil && !r.isInside() {
+		err = errors.New("it names files outside the configuration folder")
 	}
 	if err != nil {
 		c.logf("configuration folder: %s is not used: %v", startedFile, err)
