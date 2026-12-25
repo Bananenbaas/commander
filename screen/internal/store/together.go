@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/apply"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
@@ -184,12 +185,18 @@ func commitAll(abs string, writes []Write, res *Result) error {
 		}
 		var undo []error
 		for j := i - 1; j >= 0; j-- {
-			rel := writes[j].Rel
+			rel, ours := writes[j].Rel, had(writes[j].Data)
 			if olds[j].there {
-				if uerr := w.put(rel, olds[j].data); uerr != nil {
+				if uerr := w.replace(rel, olds[j].data, time.Time{}, ours); uerr != nil {
 					undo = append(undo, fmt.Errorf("could not put %s back: %w", rel, uerr))
 				}
-			} else if uerr := os.Remove(w.abs(rel)); uerr != nil && !errors.Is(uerr, fs.ErrNotExist) {
+				continue
+			}
+			uerr := w.unchanged(rel, ours)
+			if uerr == nil {
+				uerr = os.Remove(w.abs(rel))
+			}
+			if uerr != nil && !errors.Is(uerr, fs.ErrNotExist) {
 				undo = append(undo, fmt.Errorf("could not remove %s again: %w", rel, uerr))
 			}
 		}

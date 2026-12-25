@@ -144,6 +144,33 @@ func TestASaveOfAFileThatWasNotThereYet(t *testing.T) {
 	}
 }
 
+func TestPuttingAFileBackLosesNoNewerChange(t *testing.T) {
+	const pad = "devices/displaypad/profiles/sc.toml"
+	for name, wasThere := range map[string]bool{"a file that was there": true, "a file that the save made": false} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			if wasThere {
+				mustPut(t, dir, pad, "old")
+			}
+			mustPut(t, dir, scRel, "old")
+			writes := []Write{{Rel: pad, Data: []byte("saved"), had: had([]byte("old"))}, {Rel: scRel, Data: []byte("saved"), had: had([]byte("old"))}}
+			if !wasThere {
+				writes[0].had = had(nil)
+			}
+			meanwhile(t, 2, func() {
+				mustPut(t, dir, pad, "newer")
+				mustPut(t, dir, scRel, "newer")
+			})
+			if err := commitAll(dir, writes, &Result{}); !errors.Is(err, ErrChanged) {
+				t.Errorf("err = %v, want ErrChanged", err)
+			}
+			if got := snapshot(t, dir); got[pad] != "newer" || got[scRel] != "newer" {
+				t.Errorf("a newer change is gone: %q and %q", got[pad], got[scRel])
+			}
+		})
+	}
+}
+
 func mustPut(t *testing.T, dir, rel, data string) {
 	t.Helper()
 	at := filepath.Join(dir, filepath.FromSlash(rel))

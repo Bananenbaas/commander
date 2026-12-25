@@ -360,6 +360,41 @@ func TestSaveDeviceProfilesErrors(t *testing.T) {
 	}
 }
 
+func TestASaveThatStopsForANewerChangeReloadsWhatItWrote(t *testing.T) {
+	origSides, origKB7, origPad := saveSides, saveButtons, savePadButtons
+	t.Cleanup(func() { saveSides, saveButtons, savePadButtons = origSides, origKB7, origPad })
+	for _, written := range []bool{false, true} {
+		half := store.Result{Written: written}
+		saveSides = func(string, []store.Side) (store.SidesResult, error) {
+			return store.SidesResult{Result: half, Pad: true}, store.ErrChanged
+		}
+		saveButtons = func(string, byte, string, []layout.FileButton) (store.Result, error) { return half, store.ErrChanged }
+		savePadButtons = func(string, string, string, []layout.PadButton) (store.Result, error) { return half, store.ErrChanged }
+		kb7Side := map[string]any{"device": "kb7", "profile": 2, "version": "v", "buttons": []any{}}
+		padSide := map[string]any{"device": devicePad, "profile": "desktop", "version": "v", "buttons": []any{}}
+		for name, w := range map[string]struct {
+			call     string
+			args     any
+			kb7, pad int
+		}{
+			"together":             {"saveDeviceProfiles", map[string]any{"sides": []any{kb7Side, padSide}}, 1, 1},
+			"the KB7 alone":        {"saveDeviceProfile", kb7Side, 1, 0},
+			"the DisplayPad alone": {"saveDeviceProfile", padSide, 0, 1},
+		} {
+			s, c, pads := twoProfiles(t)
+			if res := call(t, s, w.call, js(t, w.args)); res["changed"] != true {
+				t.Errorf("%s: %v", name, res)
+			}
+			if !written {
+				w.kb7, w.pad = 0, 0
+			}
+			if c.reload != w.kb7 || *pads != w.pad {
+				t.Errorf("%s, written %v: %d and %d reloads, want %d and %d", name, written, c.reload, *pads, w.kb7, w.pad)
+			}
+		}
+	}
+}
+
 func snapshotDir(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	m := map[string]string{}

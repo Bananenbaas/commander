@@ -192,11 +192,11 @@ func (s *Service) savePadProfile(args json.RawMessage) (any, error) {
 }
 
 func (s *Service) padAnswer(call, changed string, res store.Result, err error) map[string]any {
-	if errors.Is(err, store.ErrChanged) {
-		return map[string]any{"ok": false, "changed": true, "error": changed}
-	}
 	if res.Written && s.padOn() {
 		s.d.PadReload()
+	}
+	if errors.Is(err, store.ErrChanged) {
+		return map[string]any{"ok": false, "changed": true, "error": changed}
 	}
 	if err != nil {
 		s.logf("control: %s: %v", call, err)

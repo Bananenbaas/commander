@@ -332,6 +332,9 @@ func (s *Service) saveDeviceProfile(args json.RawMessage) (any, error) {
 }
 
 func (s *Service) saveAnswer(call, changed string, res store.Result, err error, refused func(error) map[string]any) map[string]any {
+	if err != nil && res.Written {
+		s.changed(store.Reload)
+	}
 	if errors.Is(err, store.ErrChanged) {
 		return map[string]any{"ok": false, "changed": true, "error": changed}
 	}
@@ -340,9 +343,6 @@ func (s *Service) saveAnswer(call, changed string, res store.Result, err error, 
 			return out
 		}
 		s.logf("control: %s: %v", call, err)
-		if res.Written {
-			s.changed(store.Reload)
-		}
 		return map[string]any{"ok": false, "error": s.storeErrorText(err)}
 	}
 	s.changed(res.Change)

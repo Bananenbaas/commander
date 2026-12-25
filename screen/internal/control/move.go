@@ -357,6 +357,14 @@ func (s *Service) saveDeviceProfiles(args json.RawMessage) (any, error) {
 	}
 
 	res, err := saveSides(s.d.Dir, sides)
+	if err != nil && res.Written {
+		if kb7 {
+			s.changed(store.Reload)
+		}
+		if res.Pad && s.padOn() {
+			s.d.PadReload()
+		}
+	}
 	if errors.Is(err, store.ErrChanged) {
 		return map[string]any{"ok": false, "changed": true, "error": padChangedText}, nil
 	}
@@ -367,14 +375,6 @@ func (s *Service) saveDeviceProfiles(args json.RawMessage) (any, error) {
 			return map[string]any{"ok": false, "side": se.Side, "errors": []buttonErrorOut{errorAt(be.Page, be.Position, be.Err)}}, nil
 		}
 		s.logf("control: saveDeviceProfiles: %v", err)
-		if res.Written {
-			if kb7 {
-				s.changed(store.Reload)
-			}
-			if res.Pad && s.padOn() {
-				s.d.PadReload()
-			}
-		}
 		return map[string]any{"ok": false, "error": s.storeErrorText(err)}, nil
 	}
 	if kb7 {
