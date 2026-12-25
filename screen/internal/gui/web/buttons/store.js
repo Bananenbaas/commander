@@ -313,15 +313,6 @@
     var places = placer(api, device, s);
     var saves = window.CommanderButtonSaves.create(api, device, s, read.load);
 
-    function drop() {
-      s.placing = s.held = null;
-      s.queued = [];
-      s.outside = false;
-      s.draft = s.saved ? D.copy(s.saved.buttons) : [];
-      s.faults = [];
-      s.edit();
-    }
-
     return {
       show: read.show,
       refresh: function () {
@@ -387,14 +378,13 @@
       saveButton: saves.saveButton,
       keep: saves.keep,
       discard: function () {
+        s.placing = s.held = null;
         s.others = [];
-        drop();
-      },
-      drop: function (gone) {
-        s.others = s.others.filter(function (side) {
-          return side.device === device.id || side.profile !== gone;
-        });
-        drop();
+        s.queued = [];
+        s.outside = false;
+        s.draft = s.saved ? D.copy(s.saved.buttons) : [];
+        s.faults = [];
+        s.edit();
       },
       onChange: s.onChange,
       onLand: s.onLand

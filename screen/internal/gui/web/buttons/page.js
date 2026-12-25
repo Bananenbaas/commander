@@ -341,7 +341,6 @@
         popup.leave();
         store.discard();
       },
-      drop: store.drop,
       dropOn: grid.dropOn,
       putAway: goals.close,
       stopRecording: function () {
