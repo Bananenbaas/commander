@@ -276,6 +276,10 @@
       if (!state) {
         return;
       }
+      if (document.querySelector("dialog[open]")) {
+        finish(true);
+        return;
+      }
       if (options.ignore && options.ignore(e)) {
         return;
       }

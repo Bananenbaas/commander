@@ -130,6 +130,19 @@ func TestKeysInAQuestionWhileRecording(t *testing.T) {
 	})
 }
 
+func TestWorkDialogWhileRecording(t *testing.T) {
+	p := open(t, screen{})
+	clicking(aButton, recordKeys)(p)
+	before := p.say(".bsteps")
+	p.failSave("not saved")
+	p.dialog("while recording", notSaved)
+	p.press("Escape", 0)
+	p.forward(time.Second)
+	p.dialog("after Escape", "")
+	same(t, "the button's steps", p.say(".bsteps"), before)
+	same(t, "the button after Escape", p.say(recordKeys), "Record keys")
+}
+
 func TestFailuresAreSaid(t *testing.T) {
 	const reason = "The system cannot find the file specified."
 	each(t, map[string]struct {

@@ -16,6 +16,7 @@ function unlisten(type, fn) { on[type] = (on[type] || []).filter(function (f) { 
 function fire(type, e) { (on[type] || []).slice().forEach(function (f) { f(e); }); }
 var window = { addEventListener: listen, removeEventListener: unlisten };
 var document = window;
+document.querySelector = function () { return null; };
 function setTimeout(fn, ms) { timers[++lastTimer] = { fn: fn, at: now + ms }; return lastTimer; }
 function clearTimeout(id) { delete timers[id]; }
 function pass(ms) {
