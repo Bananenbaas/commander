@@ -18,7 +18,7 @@
 ## Reading messages
 
 - `fields` reads every field on its own. With a struct, one example of the wrong type would lose the whole hello.
-- `readFields` takes a field in other letter case when the exact name is missing, as `encoding/json` does for a struct. Plugins that depended on it keep working.
+- `readFields` takes a field in other letter case when the exact name is missing, as `encoding/json` does for a struct. Plugins that depended on it keep working. It reads the fields in the order in which they were sent, so a field that comes twice always gives the same result: the exact name wins, and otherwise the first one. For `confirm`, anything but `false` wins, whatever its place or letter case.
 - `skip` logs a problem once per kind of entry and field, so 190 wrong examples give one line and leave room in the 256 lines of a run.
 - `inMenuOrder` sorts the lists here, so every device and page shows a plugin's groups in the same order.
 
@@ -35,6 +35,6 @@
 
 ## Dangerous actions
 
-- `Manager.dangerous` keeps every action that ever had `confirm`, also when a later hello leaves it out. In doubt the button is held.
+- `Manager.dangerous` keeps every action that ever had `confirm`, also when a later hello leaves it out. In doubt the button is held. That list has no limit while Commander runs; only the first `maxConfirms` of a plugin are saved for the next start.
 - `Manager.Action` sends only what the hello of this run lists. Before that hello, an update can have made an action dangerous that nobody knows of yet.
 - `featureConfirm` promises all of it: the hold on every device, the check in the runner and the repair of a hold that fired after the release. Don't name a feature in `helloOut` that only a part of the devices has.

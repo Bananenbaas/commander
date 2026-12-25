@@ -222,10 +222,38 @@ func TestWhatCountsAsConfirm(t *testing.T) {
 			t.Errorf("%s: %v, want %v", raw, got, want)
 		}
 	}
+	for _, raw := range []string{
+		`"Confirm":true,"CONFIRM":false`, `"CONFIRM":false,"Confirm":true`, `"confirm":false,"Confirm":true`, `"Confirm":true,"confirm":false`,
+		`"confirm":true,"confirm":false`, `"confirm":false,"confirm":null`, `"CONFIRM":"no","confirm":false,"Confirm":false`,
+	} {
+		for range 20 {
+			m, p, _ := helloPlug(t)
+			handled(t, m, p, `{"hello":{"protocol":1,"actions":[{"id":"eject",`+raw+`}]}}`)
+			if !info(m, "lim").Actions[0].Confirm {
+				t.Errorf("%s: harmless, want dangerous", raw)
+				break
+			}
+		}
+	}
 	m, p, _ := helloPlug(t)
 	handled(t, m, p, `{"hello":{"protocol":1,"actions":[{"id":"eject","name":"Eject"},{"id":"eject","name":"Again","confirm":true,"warning":"Gone."}]}}`)
 	if want, got := []Named{{ID: "eject", Name: "Eject", Confirm: true, Warning: "Gone."}}, info(m, "lim").Actions; !reflect.DeepEqual(got, want) {
 		t.Errorf("an id that comes twice: %+v, want %+v", got, want)
+	}
+}
+
+func TestAFieldThatComesTwice(t *testing.T) {
+	for raw, want := range map[string]string{
+		`"name":"a","Name":"b"`: "a", `"Name":"b","name":"a"`: "a", `"Name":"a","NAME":"b"`: "a", `"NAME":"a","Name":"b"`: "a", `"name":"b","name":"a"`: "a",
+	} {
+		for range 20 {
+			m, p, _ := helloPlug(t)
+			handled(t, m, p, `{"hello":{"protocol":1,"actions":[{"id":"gear",`+raw+`}]}}`)
+			if got := info(m, "lim").Actions[0].Name; got != want {
+				t.Errorf("%s: %q, want %q", raw, got, want)
+				break
+			}
+		}
 	}
 }
 

@@ -3,7 +3,6 @@
 package plugin
 
 import (
-	"bytes"
 	"cmp"
 	"encoding/json"
 	"fmt"
@@ -173,7 +172,7 @@ func (r reader) entry(id string) Named {
 	}
 	if slices.Contains(known, "confirm") {
 		raw, asked := r.f["confirm"]
-		n.Confirm = asked && !bytes.Equal(bytes.TrimSpace(raw), []byte("false"))
+		n.Confirm = asked && !isFalse(raw)
 		n.Warning = r.text("warning", maxWarning)
 	}
 	return n

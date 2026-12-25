@@ -47,24 +47,20 @@ func (m *Manager) markDangerous(p *plug, actions []Named) {
 	m.mu.Lock()
 	kept := m.dangerous[id]
 	for i := range actions {
-		known := slices.Contains(kept, actions[i].ID)
-		switch {
-		case known:
+		if slices.Contains(kept, actions[i].ID) {
 			actions[i].Confirm = true
-		case !actions[i].Confirm:
-		case len(kept) == maxConfirms:
-			full = true
-		default:
+		} else if actions[i].Confirm {
 			kept = append(kept, actions[i].ID)
-			p.owed = true
+			full = full || len(kept) > maxConfirms
+			p.owed = p.owed || len(kept) <= maxConfirms
 		}
 	}
 	m.dangerous[id] = kept
 	save := p.owed && m.o.Confirms != nil
-	kept = slices.Clone(kept)
+	kept = slices.Clone(kept[:min(len(kept), maxConfirms)])
 	m.mu.Unlock()
 	if full {
-		m.logOnce(p, "confirms", fmt.Sprintf("more than %d dangerous actions; the rest is not remembered after this run", maxConfirms))
+		m.logOnce(p, "confirms", fmt.Sprintf("more than %d dangerous actions; the rest is not remembered after Commander stops", maxConfirms))
 	}
 	if !save {
 		return
@@ -81,9 +77,6 @@ func (m *Manager) markDangerous(p *plug, actions []Named) {
 func (m *Manager) dangerLocked(a action.Plugin) (dangerous bool, notNow error) {
 	p := m.plugins[a.Plugin]
 	dangerous = slices.Contains(m.dangerous[a.Plugin], a.Action)
-	if p != nil && p.offers != nil {
-		dangerous = dangerous || slices.ContainsFunc(p.offers.Actions, func(n Named) bool { return n.ID == a.Action && n.Confirm })
-	}
 	switch {
 	case p == nil:
 		notNow = ErrUnknown

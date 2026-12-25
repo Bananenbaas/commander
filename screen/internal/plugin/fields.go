@@ -15,19 +15,42 @@ import (
 type fields map[string]json.RawMessage
 
 func readFields(body json.RawMessage) (fields, error) {
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(body, &raw); err != nil {
+	out := fields{}
+	dec := json.NewDecoder(bytes.NewReader(body))
+	switch start, err := dec.Token(); {
+	case err != nil:
 		return nil, err
+	case start == nil:
+		return out, nil
+	case start != json.Delim('{'):
+		return nil, errNotObject
 	}
-	out := make(fields, len(raw))
-	for k, v := range raw {
+	for dec.More() {
+		name, err := dec.Token()
+		if err != nil {
+			return nil, err
+		}
+		var v json.RawMessage
+		if err := dec.Decode(&v); err != nil {
+			return nil, err
+		}
+		k, _ := name.(string)
 		key := strings.ToLower(k)
-		if _, taken := out[key]; !taken || k == key {
+		old, taken := out[key]
+		if key == "confirm" && taken {
+			if isFalse(old) {
+				out[key] = v
+			}
+			continue
+		}
+		if !taken || k == key {
 			out[key] = v
 		}
 	}
 	return out, nil
 }
+
+func isFalse(raw json.RawMessage) bool { return bytes.Equal(bytes.TrimSpace(raw), []byte("false")) }
 
 func (f fields) given(key string) bool {
 	raw, ok := f[key]
@@ -41,7 +64,10 @@ func (f fields) into(key string, to any) error {
 	return json.Unmarshal(f[key], to)
 }
 
-var errNotText = errors.New("is not a text")
+var (
+	errNotObject = errors.New("is not an object")
+	errNotText   = errors.New("is not a text")
+)
 
 type tooLong int
 

@@ -154,6 +154,14 @@ func TestOnlySoManyDangerousActionsAreRemembered(t *testing.T) {
 	}
 	wantDanger(t, m, "one that was not kept, in this run", "a2_99", true, nil)
 	wantDanger(t, m, "one of the first", "a0_0", true, errNotOffered)
+	handled(t, m, p, `{"hello":{"protocol":1,"actions":[{"id":"a2_99"}]}}`)
+	wantDanger(t, m, "one that was not kept, after a hello without confirm", "a2_99", true, nil)
+	if err := m.Action(of("a2_99"), false); !errors.Is(err, errNotConfirmed) {
+		t.Errorf("one tap: %v, want %v", err, errNotConfirmed)
+	}
+	if kept.saves != 3 {
+		t.Errorf("%d saves, want 3", kept.saves)
+	}
 	if n := lg.count("more than 256 dangerous actions"); n != 1 {
 		t.Errorf("%d lines about it:\n%s", n, lg)
 	}
