@@ -198,6 +198,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Beside the narrowest sidebar, the name Commander no longer runs into the margin.
 - In a low window, the bar with Save and Discard no longer covers the button or slider
   you just used. The page moves up a little so you can still see it.
+- On the light theme, the empty part of a slider is now light. Before, it was almost
+  black, so it looked filled.
 
 ## [0.3.0-beta.3] - 2026-12-25
 

@@ -1573,8 +1573,8 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
   cursor: pointer;
 }
 
-.bcheck input,
-.brange { accent-color: var(--accent); }
+.bcheck input { accent-color: var(--accent); }
+.brange { accent-color: var(--link); }
 
 /* The box starts where the column starts, as the labels over it do. */
 .bcheck input { margin: 0; }
