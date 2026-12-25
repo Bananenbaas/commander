@@ -4,6 +4,7 @@
 
 - `GameData`: pass `rewrite` as the opposite of the `NoLayout` of the save or delete that follows. Otherwise the version it leads to isn't the one that `SaveGame` and `DeleteGame` check.
 - `ButtonsVersion` and `LightVersion` also cover the name of the KB7 file. The window saves by the place on the KB7, and another game profile with the same buttons or lighting can take that place while a save is on its way. The version differs then, so the save ends in `ErrChanged`. The answers of `deviceProfile` and `placeButton` name the file too: the page of the buttons brings its changes together with the newer file by itself, and it asks first when that file belongs to another game profile (`isOther` in `buttons/draft.js`).
+- `gameProfile` answers with an empty version when the file changed at every read. No save goes through with it. The game profile's page takes an empty version as a version like any other: when a later read has another one, the page says that the file was changed (`outside` in `games.js`).
 - `sectionVersion`: sections that can't be encoded share a version when they fail in the same way, so the version check passes. The save still fails, when it encodes the edited file.
 
 ## Titles on the DisplayPad

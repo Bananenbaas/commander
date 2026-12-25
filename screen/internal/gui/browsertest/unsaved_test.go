@@ -10,7 +10,7 @@ import (
 )
 
 func init() {
-	comparedTests = append(comparedTests, TestSaveBarNamesWhatIsOnTheScreen)
+	comparedTests = append(comparedTests, TestSaveBarNamesWhatIsOnTheScreen, TestGameProfileThatChangedAtEveryRead)
 }
 
 func TestSaveBarNamesWhatIsOnTheScreen(t *testing.T) {
@@ -252,6 +252,33 @@ func TestOlderReadAnswersDuringTheNextEdit(t *testing.T) {
 		p.forward(time.Second)
 		if said := p.say("#main"); strings.Contains(said, "changed outside Commander") {
 			t.Errorf("the window takes its own save for a change from outside: %s", said)
+		}
+	})
+}
+
+func TestGameProfileThatChangedAtEveryRead(t *testing.T) {
+	const outside = "This game profile was changed outside Commander since you opened it. Select Save to keep your version, or Discard to load the outside changes."
+	each(t, map[string]struct {
+		page, field string
+		first, next object
+		says        bool
+	}{
+		"and then stays still":            {aGame, "#gp-short", object{"version": ""}, object{"version": "g2", "name": "Theirs"}, true},
+		"and still changes":               {aGame, "#gp-short", object{"version": "g1"}, object{"version": "", "name": "Theirs"}, true},
+		"never, for one that is not made": {"new", "#gp-name", object{"version": ""}, object{"version": ""}, false},
+	}, func(t *testing.T, c struct {
+		page, field string
+		first, next object
+		says        bool
+	}) {
+		p := open(t, screen{})
+		p.next("gameProfile", object{"change": c.first})
+		p.visitTab(c.page, "")
+		p.write(c.field, "ST")
+		p.next("gameProfile", object{"change": c.next})
+		p.wake()
+		if said := p.say("#main"); strings.Contains(said, outside) != c.says {
+			t.Errorf("the page says %q, want the line about the change: %v", said, c.says)
 		}
 	})
 }

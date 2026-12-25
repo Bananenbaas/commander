@@ -1376,11 +1376,11 @@
     // the user has unsaved edits here: the edits stay, and the bar says
     // so. Save then replaces that change, Discard loads it.
     function outside() {
-      var was = ed.saved ? ed.saved.version : "";
+      var was = ed.saved ? ed.saved.version : null;
       var p = load();
       if (p && p.then) {
         p.then(function (read) {
-          if (read && ed.saved && was && ed.saved.version !== was && isDirty() && !ed.saving) {
+          if (read && ed.saved && was !== null && ed.saved.version !== was && isDirty() && !ed.saving) {
             ed.changed = true;
             draw();
           }
