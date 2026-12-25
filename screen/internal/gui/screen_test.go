@@ -35,15 +35,15 @@ func TestScreenTabTexts(t *testing.T) {
 	}
 }
 
-// TestScreenTabIsWired keeps the Screen tab between Profile and Advanced, its
+// TestScreenTabIsWired keeps the Screen tab between Mixer and Advanced, its
 // save on its own call and its Save in the window's save bar.
 func TestScreenTabIsWired(t *testing.T) {
 	app := page(t, "app.js")
-	profile := strings.Index(app, `{ id: "profile", label: "Profile" },`)
+	mixer := strings.Index(app, `{ id: "mixer", label: "Mixer" },`)
 	screen := strings.Index(app, `{ id: "screen", label: "Screen" },`)
 	defaults := strings.Index(app, "    ADVANCED")
-	if profile < 0 || screen < 0 || defaults < 0 || !(profile < screen && screen < defaults) {
-		t.Errorf("app.js does not put the Screen tab between Profile and Advanced")
+	if mixer < 0 || screen < 0 || defaults < 0 || !(mixer < screen && screen < defaults) {
+		t.Errorf("app.js does not put the Screen tab between Mixer and Advanced")
 	}
 	for _, want := range []string{
 		"screenEd = window.CommanderScreen.create({",

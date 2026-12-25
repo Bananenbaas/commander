@@ -220,10 +220,7 @@ func kb7Steps(t *testing.T, s *Service, dir string) []goldenStep {
 	do("saveDeviceLight", `{"device":"kb7","profile":0,"version":"","light":null}`)
 	do("lightFrames", `{"device":"kb7","profile":0}`)
 	do("mixer", "")
-	do("profileInfo", `{"profile":0}`)
-	do("duplicateProfile", `{"profile":0}`)
 	do("newProfile", "")
-	do("deleteProfile", `{"profile":0}`)
 	do("saveScreen", `{"screenOffAfter":5}`)
 	do("defaults", "")
 	do("restoreDefaults", "")
@@ -247,6 +244,8 @@ func kb7Steps(t *testing.T, s *Service, dir string) []goldenStep {
 	}))
 	do("saveGameProfile", argsOf(t, map[string]any{"id": "", "version": "", "name": "Elite", "program": "Elite.exe"}))
 	do("gameProfile", `{"id":"profiles/sc.toml"}`)
+	do("duplicateGameProfile", `{"id":"profiles/sc.toml"}`)
+	do("duplicateGameProfile", `{"id":"desktop"}`)
 	do("deleteGameProfile", argsOf(t, map[string]any{"id": "profiles/elite.toml", "version": versionOf(t, dir, "profiles/elite.toml")}))
 	return steps
 }

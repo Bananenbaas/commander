@@ -277,37 +277,6 @@ func TestLoadKeptSlot(t *testing.T) {
 	}
 }
 
-func TestDeleteProfileKeepsFiles(t *testing.T) {
-	dir := profileFolder(t, map[string]string{
-		"profiles/spare.toml":             "name = \"Spare\"\norder = 2\n[devices]\nkb7 = 2\n",
-		"devices/kb7/profiles/spare.toml": keptKB7File,
-	})
-	before := snapshot(t, dir)
-	_, data, err := LayoutFile(dir, 2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	res, err := DeleteProfile(dir, 2, Version(data), DeleteOpts{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.Change != Apply || len(res.Backups) != 0 {
-		t.Errorf("result = %+v", res)
-	}
-	if got := listKept(t, dir); !reflect.DeepEqual(got, []Kept{{ID: "spare", Name: "Spare"}}) {
-		t.Errorf("kept = %+v", got)
-	}
-	if len(loads(t, dir).Games) != 1 {
-		t.Error("Spare still loads")
-	}
-	if _, _, err := LoadKept(dir, "spare", false); err != nil {
-		t.Fatal(err)
-	}
-	if got := snapshot(t, dir); !reflect.DeepEqual(got, before) {
-		t.Errorf("after the load: %v", keys(got))
-	}
-}
-
 func TestKeptNeverLoads(t *testing.T) {
 	dir := scFolder(t, map[string]string{
 		"backup/deleted/elite/profiles/elite.toml":             "name = \"Elite\"\nprogram = \"elite.exe\"\n[devices]\nkb7 = 1\n",

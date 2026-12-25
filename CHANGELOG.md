@@ -13,6 +13,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   makes a new folder outside your user folder, other accounts on the PC can't
   change files in it. If they can change files in the folder you choose, the
   Setup tells you.
+- Every game profile's page now has Duplicate, also the page of the default
+  profile. The copy has the settings of every device in it: the buttons,
+  pictures, and lighting of the KB7 and the buttons of the DisplayPad. Before,
+  Duplicate copied only the KB7's part. The copy has no program, so you choose
+  one yourself. If the KB7 already has 5 profiles, you still get the copy, with
+  its KB7 settings kept until you put it on the KB7.
 - When you close the window with unsaved changes, Commander now asks whether to
   save or discard them. Before, the window closed and the changes were lost.
 - Plugins: a plugin can mark an action as dangerous, such as ejecting from a
@@ -47,6 +53,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   longer break into letters when the list is narrow.
 - KB7: the choice at the top of Lighting now reads "Commander running" and
   "Commander closed" instead of "In use" and "When Commander is not running".
+- KB7: the Profile tab is gone. Duplicate and Delete are on the game profile's
+  own page. After you add a profile with +, the tab you were on stays open.
 - G703: the choice at the top of Lighting now reads "Mouse in use" and "Mouse
   idle" instead of "In use" and "While lying still". The text under Idle times
   uses the same names.

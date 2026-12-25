@@ -201,7 +201,7 @@ is one (see "The G703" below) and Commander's own pages. The top of the window s
   title (dragged to its place on the preview, its size and its font), look
   (color, symbol or your own picture), steps (press keys, wait,
   start a program, open a website, file or folder) and options. The Lighting
-  tab edits the profile's lighting (below). The Mixer, Profile and Advanced
+  tab edits the profile's lighting (below). The Mixer and Advanced
   tabs are described below.
 - **G703**: the Logitech G703 LIGHTSPEED mouse, with the tabs Buttons,
   Sensitivity and Advanced (below).
@@ -332,11 +332,21 @@ of the default profile's KB7 settings, and its page shows it so before it is
 saved; with no place free it is not on the KB7. The KB7 page's **+** does the
 same. When
 `profiles/desktop.toml` does not exist yet, the Desktop page shows the profile
-Commander uses now, and the first game profile or Desktop save, game profile delete, or KB7
-profile duplicate or delete writes that file so that Desktop stays where it is. A new game's file is
+Commander uses now, and the first game profile or Desktop save, game profile delete or
+duplicate writes that file so that Desktop stays where it is. A new game's file is
 `profiles/<name>.toml` (lower case; `-2`, `-3` on a clash); renaming keeps the
 file. A game profile is saved like the buttons (checked first, backup of a
 hand-written file), and Commander then reloads the configuration.
+
+**Duplicate** on a game profile's page, also the default profile's, copies
+everything in it except the program: the KB7's buttons and lighting and the
+DisplayPad's buttons. The copy is called "Elite copy" and opens at once, with
+its name selected. It goes on the KB7 when the original is on it and a place is
+free. Otherwise its KB7 settings wait in `devices/kb7/profiles/` until **Put on
+the KB7**. When all five places are in use the page says so beforehand: "The KB7
+already has 5 profiles, so the copy won't be on it. Take one off, then put the
+copy on." A button with a dangerous plugin action has to be held again in the
+copy. Unsaved changes are asked about first.
 
 **The Mixer tab** shows the system volume and the programs with sound that the
 keyboard's mixer page shows, and asks Commander every second while it is open.
@@ -347,19 +357,6 @@ The KB7 page lists the game profiles on the KB7 by name, with the count under
 them ("3 of 5 profiles in use"). **+** after them adds a profile in the
 lowest free place, a copy of the default profile's (not shown when all five
 are in use).
-
-**The Profile tab** has **Duplicate**, which copies the profile into the lowest free
-slot as `kb7-<slot>.toml` named "... copy" (refused when all five slots are in use:
-"The KB7 has five profiles and all five are in use."), and **Delete**
-removes it. A profile a game profile uses (Desktop included) cannot be deleted:
-"Desktop and Star Citizen use this profile; choose another profile there
-first." Neither can the last one: "The last profile can't be deleted." A
-profile that belongs to a game profile without a program is deleted with
-that game profile, after the same dialog as Delete on a game profile's page:
-its files are kept for **+ New** unless the box is ticked, and then they go
-to `backup/changed/`, so they can be restored. A name
-change, a duplicate and a delete apply the keyboard; a duplicate and a delete
-pin Desktop in `profiles/desktop.toml` first when it is not there yet.
 
 **The Advanced tab** is the way back to the KB7 as it was before using
 Commander. It opens with "Default settings: the KB7 as it was before using
@@ -987,7 +984,7 @@ The rules:
   "Desktop". `program` is matched like `switch_when_running`: upper or lower
   case, with or without `.exe`. A game without `program` is only switched to
   by hand, with the KB7's profile key or a "Switch game profile" step; the
-  window makes such games from the KB7's page (Duplicate and New). Unknown
+  window makes such games with Duplicate and with **+** on the KB7's page. Unknown
   top-level keys are refused.
 - `short_name` is optional: the name the KB7 shows, 1 to 19 printable ASCII
   characters. Without it the KB7 shows `name`, made to fit. Its screen cuts

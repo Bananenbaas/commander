@@ -12,30 +12,6 @@ const notSent = "Could not send the changes to your devices yet. Commander tries
 
 const recordKeys = ".bsteps ~ .row > button:nth-of-type(2)"
 
-func TestDuplicateFailsAfterAnotherProfileIsShown(t *testing.T) {
-	each(t, map[string]object{
-		"refused": {"wait": true, "file": "save.failed"},
-		"error":   {"wait": true, "error": "busy"},
-	}, func(t *testing.T, plan object) {
-		const duplicate = ".pacts .btn"
-		p := open(t, screen{})
-		p.click(keyed("tab:profile"))
-		p.forward(time.Second)
-		p.next("duplicateProfile", plan)
-		p.click(duplicate)
-		p.forward(time.Second)
-		p.click(keyed("profile:2"))
-		p.forward(time.Second)
-		p.release("duplicateProfile", 1)
-		p.forward(time.Minute)
-		same(t, "the button after the error", p.say(duplicate), "Duplicate")
-		same(t, "what is busy after the error", p.seen().Busy, []string{})
-		if got := p.seen().Errors; len(got) != 1 || !strings.HasPrefix(got[0], "Could not duplicate.") {
-			t.Errorf("the errors are %q", got)
-		}
-	})
-}
-
 func TestAnsweredAfterAnotherProfileIsShown(t *testing.T) {
 	const makeDefault = ".gacts .bsmall:not(.danger)"
 	each(t, map[string]struct {

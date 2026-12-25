@@ -312,6 +312,12 @@
     "dialog: Copy the button to / Device / Game profile / Copy / Cancel",
     "focus: bp-dlg-device"
   ],
+  "copy of a game profile": [
+    "page: game:profiles/space-trader-copy.toml",
+    "status: dot ok, Running · Space Trader",
+    "focus: gp-name",
+    "also: This is a copy of Space Trader."
+  ],
   "development build": [
     "page: updates",
     "status: dot ok, Running · Space Trader",
@@ -323,6 +329,12 @@
     "status: dot ok, Running · Space Trader",
     "focus: device:displaypad",
     "also: DisplayPad / Off / Switched off. Commander does not look for the DisplayPad."
+  ],
+  "every place on the KB7 in use": [
+    "page: game:profiles/space-trader.toml",
+    "status: dot ok, Running · Space Trader",
+    "focus: nav:game:profiles/space-trader.toml",
+    "also: The KB7 already has 5 profiles, so the copy won't be on it. Take one off, then put the copy on."
   ],
   "folder does not load, Desktop": [
     "page: desktop",
@@ -363,6 +375,13 @@
     "save bar: You have unsaved changes in Game profile. / Save / Discard",
     "focus: save:all",
     "also: This game profile was changed outside Commander since you opened it. Save to replace that change, or Discard to load it."
+  ],
+  "game profile not duplicated": [
+    "page: game:profiles/space-trader.toml",
+    "status: dot ok, Running · Space Trader",
+    "error: Could not duplicate. The drive is full.",
+    "focus: button Duplicate",
+    "also: Make this the default profile / Duplicate / Delete"
   ],
   "game profile not saved": [
     "page: game:profiles/space-trader.toml",
@@ -489,12 +508,6 @@
     "status: dot ok, Running · Space Trader",
     "dialog: Make Space Trader the default profile? / It shows when no game runs, and Desktop becomes an ordinary game profile. / Make this the default profile / Cancel",
     "focus: button Cancel"
-  ],
-  "question: delete a KB7 profile": [
-    "page: kb7 profile",
-    "status: dot ok, Running · Space Trader",
-    "dialog: Delete Space Trader? It's removed from Commander and from every device. / Also delete its files from the disk / If you leave this off, its files stay on the disk, and you can load the game profile again from New. / Delete / Keep",
-    "focus: button Keep"
   ],
   "question: delete a game profile": [
     "page: game:profiles/space-trader.toml",

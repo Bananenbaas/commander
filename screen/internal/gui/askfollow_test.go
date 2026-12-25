@@ -95,8 +95,8 @@ func TestAskDialogsFollowTheState(t *testing.T) {
 	for _, want := range []string{
 		// doDefault refuses while a save, a delete or the change runs: the
 		// button waits for the same.
-		"if (defaultAsked !== ed.gen || !ready || defaultBtn.hidden) {\n        askDlg.close();\n        return;\n      }\n      askDlg.hold(!!(ed.saving || ed.deleting || ed.making));",
-		"followDefaultAsk(ready);\n      drawKept();",
+		"if (defaultAsked !== ed.gen || !ready || defaultBtn.hidden) {\n        askDlg.close();\n        return;\n      }\n      askDlg.hold(held());",
+		"followDefaultAsk(ready);\n      kept.draw();",
 		"if (askDlg.isOpen()) {\n        defaultAsked = gen;\n      }",
 		"leave: function () {\n        if (defaultAsked >= 0) {\n          askDlg.close();\n        }",
 	} {
@@ -104,7 +104,7 @@ func TestAskDialogsFollowTheState(t *testing.T) {
 			t.Errorf("games.js lacks %s", want)
 		}
 	}
-	if !strings.Contains(games, "if (ed.saving || ed.deleting || ed.making || !ed.saved) {\n        return;\n      }\n      var gen = ed.gen;\n      ed.making = true;") {
+	if !strings.Contains(games, "if (held() || !ed.saved) {\n        return;\n      }\n      var gen = ed.gen;\n      ed.making = true;") {
 		t.Error("doDefault no longer refuses on what the dialog's button waits for")
 	}
 }

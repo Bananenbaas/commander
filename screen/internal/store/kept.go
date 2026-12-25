@@ -58,26 +58,22 @@ func filesOf(v *view, rel string, g *layout.Game, o DeleteOpts) (gameFiles, erro
 	return f, nil
 }
 
-func removeGame(abs string, f gameFiles, o DeleteOpts, gameBackup bool, res *Result) error {
+func removeGame(abs string, f gameFiles, o DeleteOpts, res *Result) error {
 	w := newSaveWriter(abs)
 	if !o.Files {
 		return keepFiles(w, f, res)
 	}
-	if gameBackup {
-		b, err := w.backup(f.game, gameLossless)
-		if err != nil {
-			return err
-		}
-		if b != "" {
-			res.Backups = append(res.Backups, b)
-		}
-		if err := os.Remove(w.abs(f.game)); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-		res.Written = true
-	} else if err := moveToBackup(w, f.game, res); err != nil {
+	b, err := w.backup(f.game, gameLossless)
+	if err != nil {
 		return err
 	}
+	if b != "" {
+		res.Backups = append(res.Backups, b)
+	}
+	if err := os.Remove(w.abs(f.game)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	res.Written = true
 	for _, rel := range []string{f.kb7, f.pad} {
 		if rel == "" {
 			continue

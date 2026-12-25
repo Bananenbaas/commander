@@ -840,7 +840,8 @@ every card of fields.
   card's right edge, and under them the line of a duplicate and the line
   of a delete, which stood under the card. The lines Slot and Used by went
   with one place for each game profile, and the question before a delete
-  is the dialog of the game profile's delete.
+  is the dialog of the game profile's delete. The tab is gone since
+  2026-12-25 (`one-profile.md`, "Duplicate").
 - KB7, Screen. One card: the choice, its explanation, and the line after a
   save, which stood under the card.
 - KB7, Defaults. The Defaults card holds its two lines, Restore default

@@ -98,13 +98,25 @@ func (v *view) read(rel string) ([]byte, error) {
 }
 
 func (v *view) commit(writes []Write, res *Result) error {
-	if v.rw != nil {
-		res.Migrated = res.Migrated || v.rw.migrated
-		if err := v.rw.commit(v.abs, res); err != nil {
-			return err
-		}
+	if err := v.commitRewrite(res); err != nil {
+		return err
 	}
 	return commit(v.abs, writes, res)
+}
+
+func (v *view) commitWhole(writes []Write, res *Result) error {
+	if err := v.commitRewrite(res); err != nil {
+		return err
+	}
+	return commitAll(v.abs, writes, res)
+}
+
+func (v *view) commitRewrite(res *Result) error {
+	if v.rw == nil {
+		return nil
+	}
+	res.Migrated = res.Migrated || v.rw.migrated
+	return v.rw.commit(v.abs, res)
 }
 
 func owner(cfg *layout.Config, slot byte) *layout.Game {

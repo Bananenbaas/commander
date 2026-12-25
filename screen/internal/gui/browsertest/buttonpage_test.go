@@ -363,7 +363,7 @@ func TestButtonPageHeadsStandStill(t *testing.T) {
 		return out
 	}
 	for name, tabs := range map[string][]string{
-		"kb7":        {"buttons", "lighting", "mixer", "profile", "screen", "advanced"},
+		"kb7":        {"buttons", "lighting", "mixer", "screen", "advanced"},
 		"displaypad": {"displaypad:buttons", "displaypad:screen", "displaypad:advanced"},
 	} {
 		p := open(t, screen{width: 1150, height: 950})

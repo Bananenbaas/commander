@@ -2833,6 +2833,7 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 
 /* Make this the default profile, and Delete at the right edge. */
 .gacts { max-width: var(--measure); margin-top: var(--s4); }
+.gacts + .note { margin-top: var(--s2); }
 
 /* Mixer tab: the line about the KB7's mixer page over two cards, System
    volume and Programs, each a row per volume. */
@@ -2880,19 +2881,14 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 
 .mstate { color: var(--text-muted); font-size: var(--t-note); }
 
-/* Profile tab */
+/* The Screen tabs */
 
 .pedit { color: var(--text); }
 
 .pline { margin: 0 0 var(--s1); }
 .pline:last-child { margin-bottom: 0; }
 
-/* The card of Duplicate and Delete, as wide as every card of fields:
-   the two at its top, Delete at its right edge, their lines under them. */
-.pform > .card { max-width: var(--measure); }
-.pacts { margin: 0; }
-
-/* The Screen tabs, the KB7's and the DisplayPad's: in a card the control
+/* The KB7's and the DisplayPad's: in a card the control
    under its heading, its explanation under it, and the line after a save
    under that. */
 .pedit .card > .binput + .note,

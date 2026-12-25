@@ -286,7 +286,8 @@ says that the keyboard follows Windows by itself while Commander runs.
 
 The profile's name on the keyboard, its slot (1 to 5), which game profiles
 use it, Duplicate (into a free slot) and Delete (refused while a game profile
-uses it, naming which).
+uses it, naming which). The tab is gone since 2026-12-25: a game profile is
+managed on its own page (`one-profile.md`, "Duplicate").
 
 ### KB7, Advanced tab
 

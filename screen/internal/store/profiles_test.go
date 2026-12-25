@@ -4,9 +4,7 @@ package store
 
 import (
 	"errors"
-	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -24,129 +22,6 @@ func profileFolder(t *testing.T, extra map[string]string) string {
 		files[k] = v
 	}
 	return folder(t, files)
-}
-
-func TestDuplicateProfile(t *testing.T) {
-	dir := profileFolder(t, nil)
-	n, res, err := DuplicateProfile(dir, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if n != 2 || res.Change != Apply || !res.Written || res.Migrated {
-		t.Fatalf("n = %d, result = %+v", n, res)
-	}
-	g := gameOf(t, dir, "profiles/desktop-copy.toml")
-	if g.Name != "Desktop copy" || g.Program != "" || g.Devices["kb7"] != int64(2) {
-		t.Fatalf("game = %+v", g)
-	}
-	data, err := os.ReadFile(filepath.Join(dir, "devices", "kb7", "profiles", "desktop-copy.toml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.Version != Version(data) {
-		t.Errorf("Version = %q", res.Version)
-	}
-	cfg := mustLoad(t, dir)
-	if p := profileOf(cfg, 2); p == nil || p.Name != "Desktop copy" || len(p.Buttons) != 1 || p.Buttons[0].Title != "A" {
-		t.Errorf("copy = %+v", p)
-	}
-	if n, _, err = DuplicateProfile(dir, 0); err != nil || n != 3 {
-		t.Fatalf("n = %d, err = %v", n, err)
-	}
-	if p := profileOf(mustLoad(t, dir), 3); p == nil || p.Name != "Desktop copy 2" {
-		t.Errorf("second copy = %+v", p)
-	}
-}
-
-func TestDuplicateProfileRefuses(t *testing.T) {
-	dir := profileFolder(t, nil)
-	for want := byte(2); want <= 4; want++ {
-		if n, _, err := DuplicateProfile(dir, 1); err != nil || n != want {
-			t.Fatalf("n = %d, err = %v, want %d", n, err, want)
-		}
-	}
-	before := snapshot(t, dir)
-	if _, _, err := DuplicateProfile(dir, 0); err == nil || err.Error() != fiveProfiles {
-		t.Fatalf("err = %v", err)
-	}
-	if after := snapshot(t, dir); !reflect.DeepEqual(after, before) {
-		t.Error("a refused duplicate changed the folder")
-	}
-	dir = profileFolder(t, nil)
-	if _, _, err := DuplicateProfile(dir, 2); err == nil || err.Error() != "There is no layout for profile 3." {
-		t.Errorf("missing slot: %v", err)
-	}
-}
-
-func TestDeleteProfile(t *testing.T) {
-	dir := profileFolder(t, map[string]string{
-		"profiles/spare.toml":             "name = \"Spare\"\norder = 2\n[devices]\nkb7 = 2\n",
-		"devices/kb7/profiles/spare.toml": "",
-	})
-	_, data, err := LayoutFile(dir, 2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	res, err := DeleteProfile(dir, 2, Version(data), DeleteOpts{Files: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.Change != Apply || !res.Written || len(res.Backups) != 2 {
-		t.Fatalf("result = %+v", res)
-	}
-	for _, rel := range []string{"profiles/spare.toml", "devices/kb7/profiles/spare.toml"} {
-		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(rel))); !os.IsNotExist(err) {
-			t.Errorf("%s still there (%v)", rel, err)
-		}
-	}
-	cfg := mustLoad(t, dir)
-	if len(cfg.Profiles) != 2 || len(cfg.Games) != 1 {
-		t.Errorf("profiles = %+v, games = %+v", cfg.Profiles, cfg.Games)
-	}
-}
-
-func TestDeleteProfileInUse(t *testing.T) {
-	cases := []struct {
-		files map[string]string
-		slot  byte
-		want  string
-	}{
-		{nil, 1, "Star Citizen uses this profile; choose another profile there first."},
-		{nil, 0, "Desktop uses this profile; choose another profile there first."},
-		{map[string]string{"profiles/desktop.toml": "name = \"Home\"\n[devices]\nkb7 = 0\n"}, 0,
-			"Home uses this profile; choose another profile there first."},
-	}
-	for _, c := range cases {
-		dir := profileFolder(t, c.files)
-		before := snapshot(t, dir)
-		_, data, err := LayoutFile(dir, c.slot)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := DeleteProfile(dir, c.slot, Version(data), DeleteOpts{Files: true}); err == nil || err.Error() != c.want {
-			t.Errorf("err = %v, want %q", err, c.want)
-		}
-		if after := snapshot(t, dir); !reflect.DeepEqual(after, before) {
-			t.Error("a refused delete changed the folder")
-		}
-	}
-}
-
-func TestDeleteProfileRefuses(t *testing.T) {
-	dir := folder(t, map[string]string{
-		"profiles/desktop.toml":             "[devices]\nkb7 = 0\n",
-		"devices/kb7/profiles/desktop.toml": "",
-	})
-	base := fileVersion(t, dir, "devices/kb7/profiles/desktop.toml")
-	if _, err := DeleteProfile(dir, 0, "0000000000000000", DeleteOpts{Files: true}); !errors.Is(err, ErrChanged) {
-		t.Errorf("stale base: %v", err)
-	}
-	if _, err := DeleteProfile(dir, 1, base, DeleteOpts{Files: true}); err == nil || err.Error() != "There is no layout for profile 2." {
-		t.Errorf("missing slot: %v", err)
-	}
-	if _, err := DeleteProfile(dir, 0, base, DeleteOpts{Files: true}); err == nil || err.Error() != "The last profile can't be deleted." {
-		t.Errorf("last profile: %v", err)
-	}
 }
 
 func TestNewProfile(t *testing.T) {

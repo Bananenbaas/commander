@@ -15,7 +15,7 @@ func init() {
 		TestDragInTheGrid, TestCtrlDragInTheGrid, TestDragOntoAProfile, TestDragOntoAFullProfile, TestStateWhileAButtonIsDragged,
 		TestDeleteWaits, TestDeleteByKeyboard, TestSaveOfWaitingChanges, TestLinesAfterASave, TestSaveOfWaitingChangesFails, TestProblemsAfterASave,
 		TestChangedOutsideAtAnotherPlace, TestChangedOutsideAtTheSamePlace, TestSaveMeetsAnOutsideChange, TestOlderReadAfterASaveOfButtons, TestChangeDuringASaveOfButtons,
-		TestProfileDeletedWithChangesWaiting, TestProfileDeletedThatWaitsOnAnotherDevice, TestDraggedWhileItIsPlaced, TestAnswerWhileAButtonIsPlaced,
+		TestDraggedWhileItIsPlaced, TestAnswerWhileAButtonIsPlaced,
 		TestPlacedInAProfileThatDoesNotLoad, TestPlacedOnAnotherDevice, TestDraftOfWaitingChanges, TestPlaceOfTheDeleteButton, TestLayoutOfWaitingChanges,
 		TestProblemsMoveWithTheirButtons, TestFocusAboveTheSaveBar,
 	)
@@ -510,46 +510,6 @@ func TestChangeDuringASaveOfButtons(t *testing.T) {
 	clicking(saveButton)(p)
 	same(t, "the next save", p.saves(), []string{"kb7 1 s1: 1:2 Map"})
 	p.bar("after the next save", "")
-}
-
-func (p *page) madeProfile() {
-	p.t.Helper()
-	clicking(keyed("profile:new"), keyed("tab:buttons"))(p)
-	same(p.t, "the new profile", p.say(`#main .chip[aria-pressed="true"] .name`), "Profile 4")
-}
-
-func TestProfileDeletedWithChangesWaiting(t *testing.T) {
-	p := open(t, screen{})
-	p.madeProfile()
-	clicking(keyed("profile:1"))(p)
-	p.deleteAt(1)
-	p.dragAndDrop(at(0), keyed("profile:3"), still)
-	same(t, "the profile after the drag", p.say(`#main .chip[aria-pressed="true"] .name`), "Profile 4")
-	clicking(keyed("tab:profile"), ".pacts .danger")(p)
-	p.fromNow()
-	clicking(dialogGo)(p)
-	if got := p.asked("deleteProfile"); len(got) != 1 || !strings.Contains(got[0], `"profile":3`) {
-		t.Fatalf("the deletes are %q", got)
-	}
-	p.bar("after the delete", kb7Waits)
-	clicking(saveButton)(p)
-	same(t, "the saves", p.saves(), []string{"kb7 1 b1: " + otherButtons})
-	p.bar("after the save", "")
-}
-
-func TestProfileDeletedThatWaitsOnAnotherDevice(t *testing.T) {
-	p := open(t, screen{before: keepStores})
-	p.madeProfile()
-	p.put("copy", 0, "displaypad", "profiles/profile-4.toml")
-	p.put("copy", 0, "displaypad", "desktop")
-	clicking(keyed("tab:profile"), ".pacts .danger", dialogGo)(p)
-	p.bar("after the delete", kb7Waits)
-	p.fromNow()
-	clicking(saveButton)(p)
-	saves := p.saves()
-	if len(saves) != 1 || !strings.HasPrefix(saves[0], "displaypad desktop ") || strings.Contains(saves[0], " and ") {
-		t.Errorf("the saves after the delete are %q", saves)
-	}
 }
 
 func TestDraggedWhileItIsPlaced(t *testing.T) {

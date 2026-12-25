@@ -80,7 +80,6 @@ var answerTypes = map[string]any{
 	"plugins":                  pluginsOut{},
 	"plugins.icons":            iconsAnswer{},
 	"plugins.values":           valuesAnswer{},
-	"profileInfo":              profileInfoOut{},
 	"renderLockPicture":        pictureAnswer{},
 	"runningPrograms":          programsAnswer{},
 	"setPlugin":                setPluginAnswer{},

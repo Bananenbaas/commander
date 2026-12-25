@@ -173,7 +173,6 @@ var dialogCases = []special{
 	{name: "question: delete a game profile", page: aGame, do: clicking(".gacts .danger")},
 	{name: "question: default profile", page: aGame, do: clicking(".gacts .bsmall:not(.danger)")},
 	{name: "question: take off the KB7", page: aGame, do: clicking(".gplace button.bsmall")},
-	{name: "question: delete a KB7 profile", page: "kb7", tab: "profile", do: clicking(".pacts .danger")},
 	{name: "question: restore the KB7", page: "kb7", tab: "advanced", do: clicking("[aria-describedby=sd-to-hint]")},
 	{name: "question: save the KB7's default settings", page: "kb7", tab: "advanced", do: clicking(".sfoot .linkbtn")},
 	{name: "question: factory reset", page: "kb7", tab: "advanced", do: clicking(".sact .danger")},
@@ -233,6 +232,12 @@ var barCases = []special{
 		clicking(saveButton)(p)
 	}, also: "#main .bbar"},
 	{name: "long program name", changes: []string{"long program name"}, page: aGame},
+	{name: "game profile not duplicated", page: aGame, do: refusing("duplicateGameProfile", "the drive is full", duplicate), also: ".gacts"},
+	{name: "every place on the KB7 in use", page: "kb7", do: func(p *page) {
+		p.fillKB7()
+		p.visitTab(aGame, "")
+	}, also: "#gp-copy-hint"},
+	{name: "copy of a game profile", page: aGame, do: clicking(duplicate), also: "#main .bbar"},
 	{name: "nothing kept", changes: []string{"nothing kept"}, page: "new", also: ".section:has(.gkept)"},
 	{name: "rename", page: "g703", do: clicking(keyed("rename:g703"))},
 	{name: "rename not saved", page: "g703", do: func(p *page) {

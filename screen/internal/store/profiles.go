@@ -5,39 +5,10 @@ package store
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"path/filepath"
-	"strings"
 
-	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
-
-func DuplicateProfile(dir string, slot byte) (newSlot byte, r Result, err error) {
-	saveMu.Lock()
-	defer saveMu.Unlock()
-	v, err := openView(dir, viewOpts{rewrite: true, pin: true})
-	if err != nil {
-		return 0, Result{}, err
-	}
-	saved, err := v.kb7File(slot)
-	if err != nil {
-		return 0, Result{}, err
-	}
-	from := owner(v.cfg, slot)
-	base := fmt.Sprintf("Profile %d", int(slot)+1)
-	if from != nil {
-		base = from.Name
-	}
-	copied := layout.ProfileOf(saved.file)
-	copied.Buttons = layout.HoldingAgain(copied.Buttons)
-	data, err := copied.Encode()
-	if err != nil {
-		return 0, Result{}, err
-	}
-	n, res, err := v.newProfileGame(base+" copy", data)
-	return n, res, err
-}
 
 func NewProfile(dir string) (newSlot byte, r Result, err error) {
 	saveMu.Lock()
@@ -80,20 +51,11 @@ func (v *view) defaultKB7(none []byte) ([]byte, error) {
 	if v.cfg.Legacy || v.cfg.Desktop == nil {
 		return none, nil
 	}
-	rel := layout.KB7FileOf(v.cfg.Desktop)
-	data, err := v.read(rel)
-	if errors.Is(err, fs.ErrNotExist) {
-		return none, nil
+	data, err := v.kb7Copy(layout.KB7FileOf(v.cfg.Desktop))
+	if err != nil || data != nil {
+		return data, err
 	}
-	if err != nil {
-		return nil, err
-	}
-	f, err := layout.DecodeProfileFile(data)
-	if err != nil {
-		return nil, otherFile(fmt.Errorf("%s: %w", rel, err))
-	}
-	f.Buttons = layout.HoldingAgain(f.Buttons)
-	return f.Encode()
+	return none, nil
 }
 
 func (v *view) freeSlot() (byte, bool) {
@@ -110,34 +72,16 @@ func (v *view) newProfileGame(name string, data []byte) (byte, Result, error) {
 	if !ok {
 		return 0, Result{}, ErrProfilesFull
 	}
-	names := map[string]bool{}
-	slugs := map[string]bool{"desktop": true}
-	order := 0
-	all := append([]layout.Game(nil), v.cfg.Games...)
-	if v.cfg.Desktop != nil {
-		all = append(all, *v.cfg.Desktop)
-	}
-	for _, g := range all {
-		names[strings.ToLower(g.Name)] = true
-		slugs[strings.ToLower(strings.TrimSuffix(filepath.Base(g.File), filepath.Ext(g.File)))] = true
-		order = max(order, g.Order)
-	}
-	if err := takenFiles(v.abs, slugs); err != nil {
-		return 0, Result{}, err
-	}
-	for rel, b := range v.files(nil) {
-		if b != nil {
-			slugs[strings.ToLower(strings.TrimSuffix(filepath.Base(rel), filepath.Ext(rel)))] = true
-		}
-	}
-	name = unique(name, " ", names)
-	rel := paths.Profiles + "/" + unique(slug(name), "-", slugs) + ".toml"
-	gd, err := (&layout.GameFile{Name: name, Order: int64(order + 1), Devices: map[string]any{"kb7": int64(free)}}).Encode()
+	next, err := v.nextGame(name)
 	if err != nil {
 		return 0, Result{}, err
 	}
-	kb7rel := layout.KB7FileOf(&layout.Game{File: filepath.Join(v.abs, filepath.FromSlash(rel))})
-	writes := []Write{{Rel: kb7rel, Data: data}, {Rel: rel, Data: gd}}
+	gd, err := (&layout.GameFile{Name: next.name, Order: next.order, Devices: map[string]any{"kb7": int64(free)}}).Encode()
+	if err != nil {
+		return 0, Result{}, err
+	}
+	kb7rel := layout.KB7FileOf(&layout.Game{File: filepath.Join(v.abs, filepath.FromSlash(next.rel))})
+	writes := []Write{{Rel: kb7rel, Data: data}, {Rel: next.rel, Data: gd}}
 	cfg, err := layout.LoadWith(v.abs, v.files(writes))
 	if err != nil {
 		return 0, Result{}, otherFile(err)
@@ -151,56 +95,6 @@ func (v *view) newProfileGame(name string, data []byte) (byte, Result, error) {
 	}
 	res.Version = Version(data)
 	return free, res, nil
-}
-
-func DeleteProfile(dir string, slot byte, base string, o DeleteOpts) (Result, error) {
-	o.NoLayout = false
-	saveMu.Lock()
-	defer saveMu.Unlock()
-	v, err := openView(dir, viewOpts{rewrite: true, pin: true})
-	if err != nil {
-		return Result{}, err
-	}
-	saved, err := v.kb7File(slot)
-	if err != nil {
-		return Result{}, err
-	}
-	if base != "" && Version(saved.data) != base {
-		return Result{}, ErrChanged
-	}
-	if len(v.cfg.Profiles) < 2 {
-		return Result{}, errors.New("The last profile can't be deleted.")
-	}
-	g := owner(v.cfg, slot)
-	if g == nil {
-		return Result{}, fmt.Errorf("store: no game profile on profile %d", slot)
-	}
-	if g == v.cfg.Desktop || g.Program != "" {
-		return Result{}, fmt.Errorf("%s uses this profile; choose another profile there first.", g.Name)
-	}
-	rel, err := filepath.Rel(v.abs, g.File)
-	if err != nil {
-		return Result{}, err
-	}
-	f, err := filesOf(v, filepath.ToSlash(rel), g, o)
-	if err != nil {
-		return Result{}, err
-	}
-	if f.kb7 == "" {
-		f.kb7 = saved.rel
-	}
-	writes := []Write{{Rel: f.game}, {Rel: f.kb7}}
-	if _, err := layout.LoadWith(v.abs, v.files(writes)); err != nil {
-		return Result{}, otherFile(err)
-	}
-	res := Result{Change: Apply}
-	if err := v.commit(nil, &res); err != nil {
-		return res, err
-	}
-	if err := removeGame(v.abs, f, o, false, &res); err != nil {
-		return res, err
-	}
-	return res, nil
 }
 
 const fiveProfiles = "The KB7 has five profiles and all five are in use."

@@ -2433,8 +2433,6 @@
   var buttonsPanel = el("div", "tabpanel");
   var lighting = null;
   var lightingPanel = el("div", "tabpanel");
-  var profileEd = null;
-  var profilePanel = el("div", "tabpanel");
   var mixer = null;
   var mixerPanel = el("div", "tabpanel");
   // The Screen tab is the KB7's, not a profile's: no profile is shown in it.
@@ -2461,9 +2459,6 @@
     }
     if (lighting) {
       out.push({ ed: lighting, tab: "lighting", panel: lightingPanel, label: "Lighting" });
-    }
-    if (profileEd) {
-      out.push({ ed: profileEd, tab: "profile", panel: profilePanel, label: "Profile" });
     }
     return out;
   }
@@ -2887,7 +2882,6 @@
     { id: "buttons", label: "Buttons" },
     { id: "lighting", label: "Lighting" },
     { id: "mixer", label: "Mixer" },
-    { id: "profile", label: "Profile" },
     { id: "screen", label: "Screen" },
     ADVANCED
   ];
@@ -3386,11 +3380,6 @@
     // One tab stop for the row; the arrow keys move between the tabs.
     function selectTab(id, focus) {
       app.tab = id;
-      // The Profile tab shows the file as it is now: a save on another tab
-      // changes it.
-      if (id === "profile" && profileEd) {
-        profileEd.refresh();
-      }
       render();
       refreshDefaults();
       if (focus) {
@@ -3451,7 +3440,7 @@
         shownEditor = e;
       }
     });
-    var what = { buttons: "buttons", lighting: "lighting", profile: "profile" }[app.tab];
+    var what = { buttons: "buttons", lighting: "lighting" }[app.tab];
     if (app.tab === "mixer") {
       // The mixer follows Windows, not the configuration folder.
       if (mixer) {
@@ -3752,39 +3741,23 @@
     render();
   }
 
-  // profileMade shows the profile a duplicate made, on the Profile tab.
-  function profileMade(n) {
-    if (dirtyEditors().length > 0) {
-      render();
-      return false;
+  function gameCopied(oldId, newId) {
+    if (app.page === pageOf(oldId)) {
+      app.page = pageOf(newId);
+      main.scrollTop = 0;
     }
-    app.kb7Want = n;
-    app.kb7Profile = n;
-    app.tab = "profile";
-    kb7Editors().forEach(function (e) {
-      e.ed.show(n);
-    });
     render();
-    return true;
   }
 
-  // profileGone goes to the lowest profile left after profile n was
-  // deleted; what was unsaved in n went with it.
-  function profileGone(n, id) {
-    var low = -1;
-    profiles().forEach(function (p) {
-      if (typeof p.number === "number" && p.number !== n && (low < 0 || p.number < low)) {
-        low = p.number;
-      }
-    });
-    app.leaving = null;
-    editor.drop(id);
-    lighting.discard();
-    app.kb7Want = low;
-    app.kb7Profile = low;
-    kb7Editors().forEach(function (e) {
-      e.ed.show(low);
-    });
+  // profileMade shows the KB7 profile just made, on the tab that is open.
+  function profileMade(n) {
+    if (dirtyEditors().length === 0) {
+      app.kb7Want = n;
+      app.kb7Profile = n;
+      kb7Editors().forEach(function (e) {
+        e.ed.show(n);
+      });
+    }
     render();
   }
 
@@ -5031,7 +5004,7 @@
   if (window.CommanderGames) {
     game = window.CommanderGames.create({
       call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
-      onSaved: gameSaved, onDeleted: gameDeleted, openProfile: openProfile,
+      onSaved: gameSaved, onCopied: gameCopied, onDeleted: gameDeleted, openProfile: openProfile,
       whenSaved: whenSaved, listed: listed, names: NAMES,
       // Desktop's name as the sidebar shows it, for its page's heading.
       desktopName: function () {
@@ -5039,16 +5012,8 @@
       }
     });
   }
-  if (window.CommanderProfile) {
-    mixer = window.CommanderProfile.createMixer({ call: call, el: el, plainError: plainError, names: NAMES });
-    profileEd = window.CommanderProfile.create({
-      call: call, el: el, plainError: plainError, sentences: sentences, onDirtyChange: onDirtyChange,
-      whenSaved: whenSaved, onDuplicated: profileMade, onDeleted: profileGone,
-      atRest: atRest, names: NAMES,
-      state: function () {
-        return app.state;
-      }
-    });
+  if (window.CommanderMixer) {
+    mixer = window.CommanderMixer.create({ call: call, el: el, plainError: plainError, names: NAMES });
   }
   if (window.CommanderScreen) {
     screenEd = window.CommanderScreen.create({

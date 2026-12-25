@@ -9,7 +9,7 @@
   var states = window.testStates;
   var now = {};
   var LISTED = ["devices", "modules"];
-  var NEEDS_FOLDER = ["deviceLight", "deviceProfile", "gameProfile", "profileInfo"];
+  var NEEDS_FOLDER = ["deviceLight", "deviceProfile", "gameProfile"];
   var listeners = [];
   var calls = [];
   var plans = window.testPlans;
@@ -230,10 +230,31 @@
     return saved("saveGameProfile", { id: k.game.id });
   }
 
-  function addProfile() {
-    var free = [0, 1, 2, 3, 4].filter(function (n) {
+  function freePlace() {
+    return [0, 1, 2, 3, 4].filter(function (n) {
       return !find(state.profiles, "number", n);
     })[0];
+  }
+
+  function duplicateGame(id) {
+    var from = id === "desktop" ? state.desktop : find(state.games, "id", id);
+    var ending = " copy";
+    for (var n = 2; find(state.games, "name", from.name + ending); n += 1) {
+      ending = " copy " + n;
+    }
+    var free = freePlace();
+    var g = { name: from.name + ending, program: "", kb7: typeof from.kb7 === "number" && free !== undefined ? free : null };
+    g.id = "profiles/" + g.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".toml";
+    g.file = pathOf(g.name);
+    shortNames[g.id] = shortNames[id] ? shortNames[id] + ending : "";
+    state.games.push(g);
+    placeKB7();
+    changedState();
+    return saved("saveGameProfile", { id: g.id });
+  }
+
+  function addProfile() {
+    var free = freePlace();
     var name = "Profile " + (free + 1);
     state.games.push({ id: "profiles/profile-" + (free + 1) + ".toml", name: name, program: "", kb7: free, file: pathOf(name) });
     placeKB7();
@@ -283,14 +304,6 @@
     }
     light.version = out.version;
     return out;
-  }
-
-  function deleteProfile(a) {
-    var g = find(state.games, "kb7", a.profile);
-    if (!g || g.program) {
-      return filled("save.failed", { error: (g ? g.name : state.desktop.name) + " uses this profile; choose another profile there first." });
-    }
-    return deleteGame(g, a.files);
   }
 
   function placeButton(a) {
@@ -454,10 +467,9 @@
     checkUpdate: function () { return file("update"); },
     defaults: function () { return file("defaults"); },
     deleteGameProfile: function (a) { return deleteGame(find(state.games, "id", a.id), a.files); },
-    deleteProfile: deleteProfile,
     deviceLight: lightOf,
     deviceProfile: buttonsOf,
-    duplicateProfile: addProfile,
+    duplicateGameProfile: function (a) { return duplicateGame(a.id); },
     factoryReset: done,
     fitTitle: function (a) { return filled("fitTitle", { title: a.title }); },
     folderInfo: function (a) { return filled("folderInfo", { dir: a.dir }); },
@@ -488,10 +500,6 @@
     openProject: nothing,
     placeButton: placeButton,
     plugins: plugins,
-    profileInfo: function (a) {
-      var p = find(state.profiles, "number", a.profile);
-      return filled("profileInfo", { profile: a.profile, name: p.name, usedBy: [p.name], canDuplicate: state.profiles.length < 5 });
-    },
     putProfilesBack: done,
     renameDevice: rename,
     renderButton: function (a) {

@@ -11,7 +11,7 @@ import (
 // it built in step 7: the line about the KB7's mixer page over two cards,
 // System volume and Programs.
 func TestMixerCards(t *testing.T) {
-	js := page(t, "profile.js")
+	js := page(t, "mixer.js")
 	for _, want := range []string{
 		`var lead = el("p", "mixer-lead", "");`,
 		`setText(lead, names.possessiveAtStart("kb7") + " mixer page follows Windows by itself while Commander runs.");`,
@@ -20,7 +20,7 @@ func TestMixerCards(t *testing.T) {
 		`var progSec = el("div", "msec");`,
 	} {
 		if !strings.Contains(js, want) {
-			t.Errorf("profile.js lacks %s", want)
+			t.Errorf("mixer.js lacks %s", want)
 		}
 	}
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
@@ -32,44 +32,11 @@ func TestMixerCards(t *testing.T) {
 	}
 }
 
-// TestProfileCardHoldsItsActions keeps Duplicate and Delete and their lines in
-// the Profile tab's card, in their order.
-func TestProfileCardHoldsItsActions(t *testing.T) {
-	js := strings.ReplaceAll(page(t, "profile.js"), "\r\n", "\n")
-	for _, want := range []string{
-		`var acts = el("div", "row pacts");`,
-		`var dupBtn = btn("Duplicate", "btn", function () {`,
-		`var deleteBtn = btn("Delete", "bsmall danger", function () {`,
-		`var actCard = el("div", "card");`,
-		"add(actCard, acts, dupNote, deleteNote);",
-		"add(form, actCard);",
-	} {
-		if !strings.Contains(js, want) {
-			t.Errorf("profile.js lacks %s", want)
-		}
-	}
-}
-
-// TestProfileCardLooksLikeTheOthers keeps the Profile tab's card as wide as
-// every card of fields, with Duplicate and Delete at its top and nothing of
-// the question that stood in the tab before the dialog.
-func TestProfileCardLooksLikeTheOthers(t *testing.T) {
-	css := page(t, "app.css")
-	for _, want := range []string{".pform > .card { max-width: var(--measure); }", ".pacts { margin: 0; }"} {
-		if !strings.Contains(css, want) {
-			t.Errorf("app.css lacks %s", want)
-		}
-	}
-	if strings.Contains(css, ".pedit .banner.ask") {
-		t.Errorf("app.css still styles a question in the Profile tab")
-	}
-}
-
 // TestGamePagesCards keeps the game profile pages and New as
 // docs/design/window-redesign.md has them built in step 7: the cards Name,
 // Linked program and What each device does in that order, the line
-// under them, Make this the default profile with Delete as the small red
-// text, the question under them, and on New the card of the kept game
+// under them, Make this the default profile and Duplicate with Delete as the
+// small red text, the question under them, and on New the card of the kept game
 // profiles; each device's row a label column, what it does, and the rest
 // at its right end; the two dialogs in the work dialog's look.
 func TestGamePagesCards(t *testing.T) {
@@ -78,18 +45,17 @@ func TestGamePagesCards(t *testing.T) {
 		`var nameSec = section("Name");`,
 		`var progSec = section("Linked program");`,
 		`var devSec = section("What each device does");`,
-		`var keptSec = section(LOAD_KEPT);`,
 		`var endLine = el("p", "gline");`,
 		`var acts = el("div", "row gacts");`,
 		`var defaultBtn = btn(MAKE_DEFAULT, "bsmall", function () {`,
 		`var deleteBtn = btn("Delete", "bsmall danger", function () {`,
-		"add(form, nameSec.node, progSec.node, devSec.node, endLine, acts, deleteNote);",
-		"add(node, bar, problem, form, keptSec.node);",
+		"add(acts, defaultBtn, copying.button, deleteBtn);",
+		"add(form, nameSec.node, progSec.node, devSec.node, endLine, acts, copying.note, copying.problem, deleteNote);",
+		"add(node, bar, problem, form, kept.node);",
 		`r.row = el("div", "row gdevice");`,
 		"add(r.row, r.name, r.what, r.help, r.count, r.act, r.edit);",
 		`r.what = el("span", "gdevice-what");`,
 		`var what = el("span", "gdevice-what", r.text.slice(r.name.length + 1));`,
-		`var keptRow = el("div", "row gkept");`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("games.js lacks %s", want)

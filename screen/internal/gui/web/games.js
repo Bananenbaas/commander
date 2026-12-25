@@ -262,57 +262,39 @@
     return id !== "" && id !== "desktop" && !!res && typeof res.kb7 === "number";
   }
 
-  function backupLine(res) {
+  function withFileNotes(lines, res) {
     var backups = Array.isArray(res.backups) ? res.backups : [];
-    if (backups.length === 0) {
-      return "";
+    if (backups.length > 0) {
+      lines.push("Commander doesn't keep comments, so it copied your original file to " + backups.join(", ") + " first.");
     }
-    return "Commander doesn't keep comments, so it copied your original file to " + backups.join(", ") + " first.";
+    if (res.migrated) {
+      lines.push("Programs that switch profiles are now game profiles in the sidebar.");
+    }
+    return lines;
   }
 
   // saveNotes are the lines after a save that went through.
   function saveNotes(res) {
-    var lines = ["Saved.", "Commander uses this game profile now."];
-    var b = backupLine(res);
-    if (b) {
-      lines.push(b);
-    }
-    if (res.migrated) {
-      lines.push("Programs that switch profiles are now game profiles in the sidebar.");
-    }
-    return lines;
+    return withFileNotes(["Saved.", "Commander uses this game profile now."], res);
+  }
+
+  function copyNotes(name, res) {
+    return withFileNotes(["This is a copy of " + name + "."], res);
   }
 
   // deleteNotes are the lines after a delete that went through.
   function deleteNotes(name, res) {
-    var lines = [name + " was deleted."];
-    var b = backupLine(res);
-    if (b) {
-      lines.push(b);
-    }
-    if (res.migrated) {
-      lines.push("Programs that switch profiles are now game profiles in the sidebar.");
-    }
-    return lines;
+    return withFileNotes([name + " was deleted."], res);
   }
 
-  // The texts of deleting and loading, as approved in
-  // docs/design/one-profile.md (texts 13 to 17).
+  // The texts of deleting, as approved in docs/design/one-profile.md
+  // (texts 13 to 15).
   var DELETE_FILES = "Also delete its files from the disk";
   var DELETE_FILES_HINT = "If you leave this off, its files stay on the disk, and you can load the game profile again from New.";
-  var LOAD_KEPT = "Load a kept game profile";
-  var NO_KEPT = "No kept game profiles.";
 
   // deleteQuestion is the question asked before name is deleted.
   function deleteQuestion(name) {
     return "Delete " + name + "? It's removed from Commander and from every device.";
-  }
-
-  // keptList is the keptGameProfiles answer as a list of {id, name}.
-  function keptList(res) {
-    return (res && Array.isArray(res.profiles) ? res.profiles : []).filter(function (k) {
-      return k && typeof k.id === "string" && k.id && typeof k.name === "string" && k.name;
-    });
   }
 
   var logic = {
@@ -338,15 +320,15 @@
     defaultQuestionMore: defaultQuestionMore,
     canBeDefault: canBeDefault,
     saveNotes: saveNotes,
+    copyNotes: copyNotes,
     deleteNotes: deleteNotes,
-    deleteQuestion: deleteQuestion,
-    keptList: keptList
+    deleteQuestion: deleteQuestion
   };
 
   // The question before a game profile is deleted: a dialog over the page in
   // the work dialog's look, with the box that deletes its files as well. It
-  // is the one question of every Delete of a game profile: on its page and
-  // on the KB7's page. The box starts unticked every time, the focus starts
+  // is the one question of every Delete of a game profile.
+  // The box starts unticked every time, the focus starts
   // on Keep and stays in the dialog, and Escape or Keep closes it without a
   // delete, the focus back on the control that opened it.
   var dialogs = 0;
@@ -634,6 +616,7 @@
   // The editor: one for the window's life, shown on the page of the game it
   // holds. api: call, el, plainError, onDirtyChange, and
   // onSaved(oldId, newId) when a save gives the game another id,
+  // onCopied(oldId, newId) after a duplicate,
   // onDeleted() after a delete, openProfile(n) for an Edit link,
   // listed(id) whether the sidebar lists the device with that id,
   // whenSaved(go) to run go once unsaved changes are dealt with.
@@ -651,11 +634,9 @@
       saving: null, // the Promise of a save that runs
       deleting: false,
       deleteNote: "",
-      kept: null, // the kept game profiles, [{id, name}], on the page of New; null before the answer
-      keptError: "",
-      loading: "", // the id of the kept game profile being loaded
       fullAt: "", // the id of the device whose row says that all its places are in use
       making: false, // the call that makes this the default profile runs
+      naming: false, // the copy just made gets the focus on its name
       notes: [], // lines after a save or a delete
       barError: "",
       fieldErrors: {}, // a refusal of the last save per field: name, shortName, program
@@ -865,7 +846,7 @@
         askDlg.close();
         return;
       }
-      askDlg.hold(!!(ed.saving || ed.deleting || ed.making));
+      askDlg.hold(held());
     }
 
     // The other devices: plain rows in the same style, the device's
@@ -876,7 +857,7 @@
 
     var endLine = el("p", "gline");
 
-    // Make this the default profile, and Delete (saving is the window's own bar)
+    // Make this the default profile, Duplicate, and Delete (saving is the window's own bar)
     var acts = el("div", "row gacts");
     var defaultBtn = btn(MAKE_DEFAULT, "bsmall", function () {
       askDefault();
@@ -884,28 +865,73 @@
     var deleteBtn = btn("Delete", "bsmall danger", function () {
       askDelete();
     });
-    add(acts, defaultBtn, deleteBtn);
+    var copying = window.CommanderDuplicate.create(api, {
+      id: function () {
+        return ed.saved ? ed.id : "";
+      },
+      places: function () {
+        return placesOf(ed.saved).map(function (p) {
+          return { id: p.id, max: p.max, used: inUse(p, typeof placeOf(ed.draft, p.id) === "number") };
+        });
+      },
+      waits: function () {
+        return !!(ed.saving || ed.deleting || ed.making);
+      },
+      staying: function () {
+        var stays = staying();
+        return function () {
+          return stays() && !isDirty() && !ed.saving;
+        };
+      },
+      draw: draw,
+      copied: copied
+    });
+    add(acts, defaultBtn, copying.button, deleteBtn);
+
+    function staying() {
+      var gen = ed.gen;
+      return function () {
+        return gen === ed.gen;
+      };
+    }
+
+    function held() {
+      return !!(ed.saving || ed.deleting || ed.making) || copying.runs();
+    }
 
     // The question before Delete: the dialog over the page.
     var deleteDlg = createDeleteDialog(el);
     var deleteNote = el("p", "note error");
     deleteNote.hidden = true;
 
-    add(form, nameSec.node, progSec.node, devSec.node, endLine, acts, deleteNote);
+    add(form, nameSec.node, progSec.node, devSec.node, endLine, acts, copying.note, copying.problem, deleteNote);
 
     // Load a kept game profile: on the page of New, the game profiles
     // deleted with their files kept, by name. Choosing one puts it back.
-    var keptSec = section(LOAD_KEPT);
-    keptSec.node.hidden = true;
-    var keptRow = el("div", "row gkept");
-    var keptNone = el("p", "note");
-    keptNone.hidden = true;
-    var keptErr = el("p", "note error");
-    keptErr.hidden = true;
-    add(keptSec.card, keptRow, keptNone, keptErr);
-    var keptShape = null;
+    var kept = window.CommanderKept.create(api, {
+      section: section,
+      setText: setText,
+      button: function (name, onClick) {
+        return btn(name, "bsmall", onClick);
+      },
+      isNew: function () {
+        return ed.id === "";
+      },
+      staying: staying,
+      untouched: function () {
+        return ed.id === "" && !isDirty();
+      },
+      // The editor holds the game profile put back, so its page opens
+      // before the state names it.
+      loaded: function (id) {
+        show(id);
+        if (api.onSaved) {
+          api.onSaved("", id);
+        }
+      }
+    });
 
-    add(node, bar, problem, form, keptSec.node);
+    add(node, bar, problem, form, kept.node);
 
     // Drawing
 
@@ -996,7 +1022,7 @@
           r.act.textContent = act;
         }
         r.act.hidden = !choose;
-        if (ed.saving || ed.deleting || ed.making) {
+        if (held()) {
           r.act.setAttribute("aria-disabled", "true");
         } else {
           r.act.removeAttribute("aria-disabled");
@@ -1020,7 +1046,7 @@
     // has saved while that is free, else the lowest free one. With every
     // place in use the row says so (text 11) and nothing else changes.
     function putOn(p) {
-      if (!ed.draft || ed.saving || ed.deleting || ed.making) {
+      if (!ed.draft || held()) {
         return;
       }
       var n = freePlace(p, placeOf(draftOf(ed.saved), p.id));
@@ -1038,7 +1064,7 @@
     // question is the confirmation, as with Delete, so no Save follows it.
     // Other changes waiting in the draft are saved with it.
     function askTakeOff(r) {
-      if (!ed.draft || ed.saving || ed.deleting || ed.making) {
+      if (!ed.draft || held()) {
         return;
       }
       var p = r.p;
@@ -1104,41 +1130,6 @@
       bar.classList.toggle("dirty", !!ed.changed);
     }
 
-    // drawKept draws Load a kept game profile, on the page of New only.
-    function drawKept() {
-      keptSec.node.hidden = ed.id !== "" || (ed.kept === null && !ed.keptError);
-      if (keptSec.node.hidden) {
-        return;
-      }
-      var list = ed.kept || [];
-      var shape = JSON.stringify(list);
-      if (shape !== keptShape) {
-        keptShape = shape;
-        keptRow.replaceChildren.apply(keptRow, list.map(function (k) {
-          var b = btn(k.name, "bsmall", function () {
-            loadKept(k.id);
-          });
-          b.setAttribute("data-kept", k.id);
-          return b;
-        }));
-      }
-      Array.prototype.forEach.call(keptRow.children, function (b) {
-        if (ed.loading) {
-          b.setAttribute("aria-disabled", "true");
-        } else {
-          b.removeAttribute("aria-disabled");
-        }
-        if (ed.loading && b.getAttribute("data-kept") === ed.loading) {
-          b.setAttribute("aria-busy", "true");
-        } else {
-          b.removeAttribute("aria-busy");
-        }
-      });
-      keptRow.hidden = list.length === 0;
-      setText(keptNone, ed.kept !== null && list.length === 0 ? NO_KEPT : "");
-      setText(keptErr, ed.keptError);
-    }
-
     function draw() {
       var t = title();
       if (head.textContent !== t) {
@@ -1187,9 +1178,13 @@
           defaultBtn.removeAttribute("aria-busy");
           defaultBtn.removeAttribute("aria-disabled");
         }
+        if (copying.runs()) {
+          defaultBtn.setAttribute("aria-disabled", "true");
+        }
+        copying.draw();
         deleteBtn.hidden = ed.desktop || ed.id === "";
-        acts.hidden = defaultBtn.hidden && deleteBtn.hidden;
-        if (ed.deleting) {
+        acts.hidden = ed.id === "";
+        if (ed.deleting || copying.runs()) {
           deleteBtn.setAttribute("aria-disabled", "true");
         } else {
           deleteBtn.removeAttribute("aria-disabled");
@@ -1197,7 +1192,7 @@
         setText(deleteNote, ed.deleteNote);
       }
       followDefaultAsk(ready);
-      drawKept();
+      kept.draw();
       drawBar();
       var dirty = isDirty();
       if (dirty !== ed.wasDirty) {
@@ -1205,6 +1200,11 @@
         if (api.onDirtyChange) {
           api.onDirtyChange(dirty);
         }
+      }
+      if (ready && ed.naming) {
+        ed.naming = false;
+        nameIn.focus();
+        nameIn.select();
       }
     }
 
@@ -1215,6 +1215,7 @@
       ed.fieldErrors = {};
       ed.deleteNote = "";
       ed.fullAt = "";
+      copying.forget();
       draw();
     }
 
@@ -1324,89 +1325,16 @@
       ed.changed = false;
       ed.fullAt = "";
       ed.deleteNote = "";
+      ed.naming = false;
       ed.pickError = "";
-      ed.kept = null;
-      ed.keptError = "";
+      kept.forget();
       draw();
       load();
       if (!ed.desktop) {
         loadRunning();
       }
       if (id === "") {
-        loadKeptList();
-      }
-    }
-
-    // loadKeptList asks for the kept game profiles, for the page of New.
-    function loadKeptList() {
-      var gen = ed.gen;
-      api.call("keptGameProfiles").then(function (res) {
-        if (gen !== ed.gen) {
-          return;
-        }
-        ed.kept = keptList(res);
-        ed.keptError = "";
-        draw();
-      }, function (err) {
-        if (gen !== ed.gen) {
-          return;
-        }
-        ed.kept = null;
-        ed.keptError = api.plainError("Could not load the game profiles", err);
-        draw();
-      });
-    }
-
-    // loadKept puts the kept game profile id back, once unsaved changes are
-    // dealt with, and opens its page.
-    function loadKept(id) {
-      if (ed.loading) {
-        return;
-      }
-      var go = function () {
-        if (ed.loading) {
-          return;
-        }
-        var gen = ed.gen;
-        ed.loading = id;
-        ed.keptError = "";
-        draw();
-        api.call("loadGameProfile", { id: id }).then(function (res) {
-          ed.loading = "";
-          if (gen !== ed.gen) {
-            draw();
-            return;
-          }
-          res = res && typeof res === "object" ? res : {};
-          if (res.ok && (isDirty() || ed.id !== "")) {
-            draw();
-            loadKeptList();
-            return;
-          }
-          if (res.ok && str(res.id)) {
-            // The editor holds the game profile put back, so its page
-            // opens before the state names it.
-            show(res.id);
-            if (api.onSaved) {
-              api.onSaved("", res.id);
-            }
-            return;
-          }
-          ed.keptError = api.plainError("Could not save", str(res.error) || "Commander did not say why");
-          draw();
-          loadKeptList();
-        }, function (err) {
-          ed.loading = "";
-          if (gen === ed.gen) {
-            ed.keptError = api.plainError("Could not save", err);
-          }
-          draw();
-        });
-      };
-      if (api.whenSaved) {
-        api.whenSaved(go);
-      } else {
-        go();
+        kept.read();
       }
     }
 
@@ -1525,9 +1453,21 @@
       return ed.saving;
     }
 
+    function copied(res) {
+      var oldId = ed.id;
+      var from = savedName();
+      show(res.id);
+      ed.notes = copyNotes(from, res);
+      ed.naming = true;
+      draw();
+      if (api.onCopied) {
+        api.onCopied(oldId, res.id);
+      }
+    }
+
     // askDelete asks in the dialog before the game profile is deleted.
     function askDelete() {
-      if (ed.saving || ed.deleting || ed.making || !ed.saved) {
+      if (held() || !ed.saved) {
         return;
       }
       ed.deleteNote = "";
@@ -1538,7 +1478,7 @@
     // askDefault asks in the ask dialog before this game profile becomes the
     // default profile; its first button repeats the action.
     function askDefault() {
-      if (ed.saving || ed.deleting || ed.making) {
+      if (held()) {
         return;
       }
       ed.barError = "";
@@ -1559,7 +1499,7 @@
     // is unsaved on the page, as a save before leaving it would. The page
     // then follows it to the default profile's page.
     function doDefault() {
-      if (ed.saving || ed.deleting || ed.making || !ed.saved) {
+      if (held() || !ed.saved) {
         return;
       }
       var gen = ed.gen;
@@ -1681,5 +1621,5 @@
     };
   }
 
-  window.CommanderGames = { create: create, logic: logic, deleteDialog: createDeleteDialog, askDialog: createAskDialog };
+  window.CommanderGames = { create: create, logic: logic, askDialog: createAskDialog };
 })();

@@ -273,8 +273,8 @@ func TestSaveGameProfileRenamesDesktop(t *testing.T) {
 	if d := st["desktop"].(map[string]any); d["name"] != "Home" || d["kb7"] != float64(0) {
 		t.Errorf("state desktop: %v", d)
 	}
-	if info := call(t, s, "profileInfo", `{"profile":0}`); !reflect.DeepEqual(info["usedBy"], []any{"Home"}) {
-		t.Errorf("usedBy %v", info["usedBy"])
+	if got := kb7Names(t, s); got[0] != "Home" {
+		t.Errorf("the names on the KB7: %v", got)
 	}
 
 	v := versionOf(t, dir, "profiles/desktop.toml")

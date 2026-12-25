@@ -65,7 +65,7 @@ has a word for.
 | **factory settings** | what the device holds after a factory reset | factory layout, as it left the factory, stock |
 | **factory reset** | the device's own erase-everything command | reset to default, hard reset |
 | **your Commander settings** | everything Commander puts on a device from the configuration folder: buttons, names, lighting, pictures, mouse buttons and DPI | Commander profiles, Commander layout, your layout |
-| **profile** | one of the KB7's five slots, "profile 1" to "profile 5" | slot (except in "Slot 1 of 5" on the Profile tab), layout |
+| **profile** | one of the KB7's five slots, "profile 1" to "profile 5" | slot, layout |
 | **game profile** | the sidebar's entries, which choose a profile per game | game, mode |
 | **default profile** | the role: the game profile that shows when no game runs ("This is the default profile.", "Make this the default profile") | Desktop, as the name of the role |
 | **Desktop** | the name the default profile has at first, which the user can rename | |
@@ -497,10 +497,27 @@ Write the sentence as shipped software would, with contractions where
 they read naturally ("isn't", "it's"). Every text must be clear at first
 read to someone who never saw the design.
 
+### A game profile's page (2026-12-25)
+
+A game profile is managed on its own page and nowhere else: its name, its
+program, its place on a device, Make this the default profile, Duplicate and
+Delete. A device's page only lists the game profiles.
+
+Under the buttons stands one line about Duplicate:
+
+- "Duplicate copies everything in this game profile except the program that
+  starts it."
+- while every place on the device is in use: "The KB7 already has 5 profiles, so
+  the copy won't be on it. Take one off, then put the copy on."
+
+The copy is called "Space Trader copy", then "Space Trader copy 2". Its page
+opens with "This is a copy of Space Trader." A failure stands under the line:
+"Could not duplicate. ..." with the reason.
+
 ### A device page
 
 Every device page has the same parts where the device has them, in this
-order: Buttons, Lighting, Sensitivity (mouse), Mixer (KB7), Profile (KB7),
+order: Buttons, Lighting, Sensitivity (mouse), Mixer (KB7),
 Screen (KB7, DisplayPad), Advanced. The Advanced tab is always last and holds
 what users rarely need. This is the standard for every device, also for one
 added later:

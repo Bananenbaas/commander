@@ -94,12 +94,6 @@ func TestQuestionAfterTheProfileChanged(t *testing.T) {
 			p.editShortName("ST")
 			clicking(keyed("nav:game:profiles/deep-dive.toml"), ".gplace button.bsmall")(p)
 		}, "saveGameProfile"},
-		"delete a KB7 profile": {func(p *page) {
-			p.addProfile()
-			clicking(keyed("tab:buttons"), oldButton)(p)
-			p.editTitle("X")
-			clicking(keyed("profile:1"), keyed("tab:profile"), ".pacts .danger")(p)
-		}, "deleteProfile"},
 		"copy a button": {func(p *page) {
 			clicking(oldButton)(p)
 			p.editTitle("X")
@@ -159,35 +153,16 @@ func TestDeleteAProfileWithOtherChangesWaiting(t *testing.T) {
 		change(p)
 		p.bar("before the delete", waitsButtons)
 		p.fromNow()
-		p.click(keyed("tab:profile"))
-		p.forward(time.Second)
-		p.click(".pacts .danger")
-		p.forward(time.Second)
-		p.click(dialogGo)
-		p.forward(time.Second)
-		if got := p.asked("deleteProfile"); len(got) != 1 || !strings.Contains(got[0], `"profile":3`) {
+		clicking(keyed("nav:game:profiles/profile-4.toml"))(p)
+		same(t, "the page while the changes wait", p.seen().Page, "kb7")
+		clicking(saveButton, ".gacts .danger", dialogGo)(p)
+		if saves := p.savesAsked(); !strings.Contains(saves, "saveDeviceProfile") {
+			t.Errorf("the saves are %q", saves)
+		}
+		if got := p.asked("deleteGameProfile"); len(got) != 1 || !strings.Contains(got[0], `"id":"profiles/profile-4.toml"`) {
 			t.Fatalf("the deletes are %q", got)
 		}
-		if p.savesAsked() == "" {
-			p.bar("after the delete, with nothing saved", waitsButtons)
-		}
 	})
-}
-
-func TestDeleteAProfileThatWaitsForAButtonOnTheDisplayPad(t *testing.T) {
-	p := open(t, screen{oldButtons: true})
-	p.addProfile()
-	clicking(keyed("tab:buttons"), oldButton)(p)
-	p.send(copyTo, 1, 4)
-	p.send(copyTo, 1, 0)
-	clicking(keyed("tab:profile"), ".pacts .danger", dialogGo)(p)
-	p.bar("after the delete", waitsButtons)
-	p.fromNow()
-	clicking(saveButton)(p)
-	saves := p.asked("saveDeviceProfiles")
-	if len(saves) != 1 || !strings.Contains(saves[0], `{"sides":[{"device":"displaypad","profile":"desktop",`) || strings.Count(saves[0], `"device"`) != 1 {
-		t.Errorf("the saves after the delete are %q", saves)
-	}
 }
 
 func TestEditWhileAButtonIsPlaced(t *testing.T) {
@@ -366,27 +341,6 @@ func TestOlderReadAnswersDuringTheNextEdit(t *testing.T) {
 	})
 }
 
-func TestOlderReadOfAKB7ProfileAnswersLast(t *testing.T) {
-	const duplicate = `document.querySelector(".pacts .btn").getAttribute("aria-disabled") === "true"`
-	p := open(t, screen{})
-	clicking(keyed("tab:profile"))(p)
-	p.next("profileInfo", object{"wait": true})
-	p.become("saved")
-	p.forward(time.Second)
-	p.next("profileInfo", object{"change": object{"canDuplicate": false}})
-	p.become(calm)
-	p.forward(time.Second)
-	var full bool
-	if p.js(duplicate, &full); !full {
-		t.Fatal("Duplicate is offered with every place in use")
-	}
-	p.release("profileInfo", 1)
-	p.forward(time.Second)
-	if p.js(duplicate, &full); !full {
-		t.Error("the older read offers Duplicate again")
-	}
-}
-
 func TestEditDuringTheSaveBeforeLeaving(t *testing.T) {
 	p := open(t, screen{})
 	p.editShortName("ST")
@@ -434,38 +388,22 @@ func TestMovedToAProfileThatDoesNotLoad(t *testing.T) {
 
 func TestLightingEditedWhileAProfileIsMade(t *testing.T) {
 	const waits = "You have unsaved changes in Lighting. / Save / Discard"
-	each(t, map[string]struct {
-		call string
-		make func(*page)
-	}{
-		"Duplicate":     {"duplicateProfile", clicking(keyed("tab:profile"), ".pacts .btn")},
-		"Add a profile": {"newProfile", clicking(keyed("profile:new"))},
-	}, func(t *testing.T, c struct {
-		call string
-		make func(*page)
-	}) {
-		p := open(t, screen{})
-		p.next(c.call, object{"wait": true})
-		c.make(p)
-		clicking(keyed("tab:lighting"))(p)
-		p.setFocus(brightness)
-		p.press("Home", 0)
-		p.forward(time.Second)
-		p.bar("before the answer", waits)
-		p.release(c.call, 1)
-		p.forward(time.Second)
-		p.bar("after the answer", waits)
-		same(t, "the tab after the answer", p.seen().Tab, "lighting")
-		same(t, "the profile after the answer", p.say(`.chip[aria-pressed="true"] .name`), "Space Trader")
-		same(t, "the brightness after the answer", p.value(brightness), "0")
-		if !strings.Contains(p.say("#main"), "Profile 4") {
-			t.Error("the new profile is not in the row")
-		}
-		clicking(keyed("tab:profile"))(p)
-		if said := p.say("#main"); strings.Contains(said, "This is a copy of") {
-			t.Errorf("the profile that was copied is called the copy: %s", said)
-		}
-	})
+	p := open(t, screen{})
+	p.next("newProfile", object{"wait": true})
+	clicking(keyed("profile:new"), keyed("tab:lighting"))(p)
+	p.setFocus(brightness)
+	p.press("Home", 0)
+	p.forward(time.Second)
+	p.bar("before the answer", waits)
+	p.release("newProfile", 1)
+	p.forward(time.Second)
+	p.bar("after the answer", waits)
+	same(t, "the tab after the answer", p.seen().Tab, "lighting")
+	same(t, "the profile after the answer", p.say(`.chip[aria-pressed="true"] .name`), "Space Trader")
+	same(t, "the brightness after the answer", p.value(brightness), "0")
+	if !strings.Contains(p.say("#main"), "Profile 4") {
+		t.Error("the new profile is not in the row")
+	}
 }
 
 func TestTypedWhileAKeptGameProfileLoads(t *testing.T) {

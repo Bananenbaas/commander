@@ -124,7 +124,7 @@ func TestTakeOffDialogWiring(t *testing.T) {
 
 // TestPlaceTextsThatGo: the texts of "Texts that go" that this step
 // replaces are nowhere in the window: the KB7's "(don't switch)" choice,
-// the slot choices, and the KB7 Profile tab's slot and users. The G703's
+// the slot choices, and the slot and users of a KB7 profile. The G703's
 // row says "Not affected" until the G703 is measured.
 func TestPlaceTextsThatGo(t *testing.T) {
 	games := page(t, "games.js")
@@ -138,19 +138,13 @@ func TestPlaceTextsThatGo(t *testing.T) {
 	if strings.Contains(games, "(don't switch)") || !strings.Contains(games, `var G703_ROW = "Not affected";`) {
 		t.Errorf("games.js still has \"(don't switch)\", or lacks the G703's row")
 	}
-	prof := page(t, "profile.js")
-	for _, gone := range []string{"Used by: ", "No game profile uses this profile.", `"Slot "`, "usedBy", "slotLine"} {
-		if strings.Contains(prof, gone) {
-			t.Errorf("profile.js still has %q", gone)
-		}
-	}
 	app := page(t, "app.js")
 	for _, gone := range []string{`el("span", "slot", p.number + 1)`, "profiles().length < 5"} {
 		if strings.Contains(app, gone) {
 			t.Errorf("app.js still has %s", gone)
 		}
 	}
-	for _, name := range []string{"games.js", "profile.js", "app.js", "buttons.js", "displaypad.js"} {
+	for _, name := range []string{"games.js", "app.js", "buttons.js", "displaypad.js"} {
 		for _, gone := range []string{"(slot ", "Used by:", "No game profile uses this profile."} {
 			if strings.Contains(page(t, name), gone) {
 				t.Errorf("%s still has %q", name, gone)

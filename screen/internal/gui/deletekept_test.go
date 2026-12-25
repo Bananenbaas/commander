@@ -16,13 +16,9 @@ func TestDeleteDialogTexts(t *testing.T) {
 		`return "Delete " + name + "? It's removed from Commander and from every device.";`,
 		`var DELETE_FILES = "Also delete its files from the disk";`,
 		`var DELETE_FILES_HINT = "If you leave this off, its files stay on the disk, and you can load the game profile again from New.";`,
-		`var LOAD_KEPT = "Load a kept game profile";`,
-		`var NO_KEPT = "No kept game profiles.";`,
 		`var delBtn = el("button", "btn danger", "Delete");`,
 		`var keepBtn = el("button", "btn", "Keep");`,
 		`delBtn.textContent = on ? "Deleting" : "Delete";`,
-		`var keptSec = section(LOAD_KEPT);`,
-		`setText(keptNone, ed.kept !== null && list.length === 0 ? NO_KEPT : "");`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("games.js lacks %s", want)
@@ -34,10 +30,15 @@ func TestDeleteDialogTexts(t *testing.T) {
 			t.Errorf("games.js still has %s", gone)
 		}
 	}
-	prof := page(t, "profile.js")
-	for _, gone := range []string{"Its file is moved to the backup folder, so it can be restored.", `"Delete profile"`, "askKeepBtn"} {
-		if strings.Contains(prof, gone) {
-			t.Errorf("profile.js still has %q", gone)
+	kept := page(t, "kept.js")
+	for _, want := range []string{
+		`var LOAD_KEPT = "Load a kept game profile";`,
+		`var NO_KEPT = "No kept game profiles.";`,
+		`var sec = page.section(LOAD_KEPT);`,
+		`page.setText(none, list !== null && list.length === 0 ? NO_KEPT : "");`,
+	} {
+		if !strings.Contains(kept, want) {
+			t.Errorf("kept.js lacks %s", want)
 		}
 	}
 }
@@ -46,7 +47,6 @@ func TestDeleteDialogTexts(t *testing.T) {
 // dialog's look, labeled by its question; the box starts unticked every
 // time and the focus on Keep; Keep and Escape close it without a call, the
 // focus back on Delete; Tab stays in it; Delete sends the box as "files".
-// The KB7's page asks the same question.
 func TestDeleteDialogWiring(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "games.js"), "\r\n", "\n")
 	for _, want := range []string{
@@ -63,13 +63,7 @@ func TestDeleteDialogWiring(t *testing.T) {
 		"Promise.resolve(a.onDelete(!!filesBox.checked))",
 		`deleteDlg.open(savedName(), deleteBtn, doDelete);`,
 		`api.call("deleteGameProfile", { id: ed.id, version: str(ed.saved.version), files: !!files })`,
-		`deleteDialog: createDeleteDialog`,
-		// Load a kept game profile.
-		`api.call("keptGameProfiles")`,
-		`api.call("loadGameProfile", { id: id })`,
-		`keptSec.node.hidden = ed.id !== "" || (ed.kept === null && !ed.keptError);`,
-		`api.onSaved("", res.id);`,
-		`api.plainError("Could not save", str(res.error) || "Commander did not say why")`,
+		`api.onSaved("", id);`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("games.js lacks %s", want)
@@ -81,14 +75,15 @@ func TestDeleteDialogWiring(t *testing.T) {
 	if strings.Contains(keep, "call") || strings.Contains(keep, "onDelete") {
 		t.Errorf("Keep does more than close: %s", keep)
 	}
-	prof := strings.ReplaceAll(page(t, "profile.js"), "\r\n", "\n")
+	kept := page(t, "kept.js")
 	for _, want := range []string{
-		`window.CommanderGames.deleteDialog(el)`,
-		`deleteDlg.open(label(), deleteBtn, doDelete);`,
-		`api.call("deleteProfile", { profile: n, version: str(ed.saved.version), files: !!files })`,
+		`api.call("keptGameProfiles")`,
+		`api.call("loadGameProfile", { id: id })`,
+		`sec.node.hidden = !page.isNew() || (list === null && !error);`,
+		`api.plainError("Could not save", res && res.error || "Commander did not say why")`,
 	} {
-		if !strings.Contains(prof, want) {
-			t.Errorf("profile.js lacks %s", want)
+		if !strings.Contains(kept, want) {
+			t.Errorf("kept.js lacks %s", want)
 		}
 	}
 	if app := page(t, "app.js"); !strings.Contains(app, "whenSaved: whenSaved, listed: listed,") {

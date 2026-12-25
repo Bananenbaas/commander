@@ -179,6 +179,7 @@ func commitAll(abs string, writes []Write, res *Result) error {
 			return err
 		}
 	}
+	written := res.Written
 	w := newSaveWriter(abs)
 	for i, wr := range writes {
 		err := commitOne(w, wr, res)
@@ -199,7 +200,7 @@ func commitAll(abs string, writes []Write, res *Result) error {
 		if len(undo) > 0 {
 			return errors.Join(append([]error{err}, undo...)...)
 		}
-		res.Written = false
+		res.Written = written
 		return err
 	}
 	return nil
