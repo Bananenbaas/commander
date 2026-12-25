@@ -181,7 +181,7 @@ func SaveProfile(dir string, slot byte, bases map[string]string, e Edit) (Result
 	if err != nil {
 		return Result{}, err
 	}
-	writes := []Write{{Rel: saved.rel, Data: data}}
+	writes := []Write{{Rel: saved.rel, Data: data, had: had(saved.data)}}
 	cfg, err := layout.LoadWith(abs, v.files(writes))
 	if err != nil {
 		return Result{}, refusal(err, saved.rel, buttons)

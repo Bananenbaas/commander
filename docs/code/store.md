@@ -15,5 +15,6 @@
 
 ## Order of writing
 
+- `Write.had` is the file as the save read it. `commitAll` compares every file with it before it writes the first one, and `replace` once more right before the rename, so a change that comes while a save works is never written over: the save ends with `ErrChanged` and puts the files it already wrote back. A write without `had` replaces whatever is there.
 - `writeSynced` flushes the file before `put` renames it, so a power loss after the rename can't leave an empty file.
 - `removeGame` with `Files` takes the game file away first. A stop after it leaves only files that no game profile uses, and those load.

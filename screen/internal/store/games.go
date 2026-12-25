@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
 	paths "github.com/Bananenbaas/commander/screen/internal/folder"
@@ -126,12 +127,12 @@ func SaveGame(dir, id, base string, g GameEdit) (file string, r Result, err erro
 			if data, err = v.defaultKB7(data); err != nil {
 				return "", Result{}, err
 			}
-			writes = append(writes, Write{Rel: kb7rel, Data: data})
+			writes = append(writes, Write{Rel: kb7rel, Data: data, had: had(nil)})
 		} else if err != nil {
 			return "", Result{}, err
 		}
 	}
-	writes = append(writes, Write{Rel: rel, Data: data})
+	writes = append(writes, Write{Rel: rel, Data: data, had: had(t.data)})
 	if t.oldName != "" && t.oldName != name {
 		steps, err := renameSteps(v, t.oldName, name, !g.NoLayout && !v.cfg.Legacy, !g.NoPad)
 		if err != nil {
@@ -219,11 +220,11 @@ func renameSteps(v *view, from, to string, kb7, pad bool) ([]Write, error) {
 				}
 			}
 			if changed {
-				data, err := f.Encode()
+				out, err := f.Encode()
 				if err != nil {
 					return nil, err
 				}
-				writes = append(writes, Write{Rel: rel, Data: data})
+				writes = append(writes, Write{Rel: rel, Data: out, had: had(data)})
 			}
 		}
 	}
@@ -248,11 +249,11 @@ func renameSteps(v *view, from, to string, kb7, pad bool) ([]Write, error) {
 				}
 			}
 			if changed {
-				data, err := f.Encode()
+				out, err := f.Encode()
 				if err != nil {
 					return nil, err
 				}
-				writes = append(writes, Write{Rel: rel, Data: data})
+				writes = append(writes, Write{Rel: rel, Data: out, had: had(data)})
 			}
 		}
 	}
@@ -392,16 +393,13 @@ func SetDefault(dir, id, base string, noLayout bool) (Result, error) {
 	}
 	writes := []Write{{Rel: layout.ProfilesSettingsFile, Data: choice}}
 	gf := *t.old
-	gameData, err := v.read(t.rel)
-	if err != nil {
-		return Result{}, err
-	}
+	gameData := t.data
 	if gf.Program != "" {
 		gf.Program = ""
 		if gameData, err = gf.Encode(); err != nil {
 			return Result{}, err
 		}
-		writes = append(writes, Write{Rel: t.rel, Data: gameData})
+		writes = append(writes, Write{Rel: t.rel, Data: gameData, had: had(t.data)})
 	}
 	cfg, err := layout.LoadWith(v.abs, v.files(writes))
 	if err != nil {
@@ -428,6 +426,7 @@ type gameTarget struct {
 	desktop bool
 	old     *layout.GameFile
 	oldName string
+	data    []byte
 }
 
 func findGame(dir, id, base string, o viewOpts) (*gameTarget, error) {
@@ -497,6 +496,7 @@ func findGame(dir, id, base string, o viewOpts) (*gameTarget, error) {
 		data, err := v.read(t.rel)
 		switch {
 		case err == nil:
+			t.data = data
 			if inFile && Version(data) != base && !(t.desktop && v.disk.Desktop == nil && base == "") {
 				return nil, ErrChanged
 			}
@@ -555,13 +555,7 @@ func profilesLossless(data []byte) bool {
 }
 
 func commit(abs string, writes []Write, res *Result) error {
-	w := newSaveWriter(abs)
-	for _, wr := range writes {
-		if err := commitOne(w, wr, res); err != nil {
-			return err
-		}
-	}
-	return nil
+	return commitAll(abs, writes, res)
 }
 
 func commitOne(w *writer, wr Write, res *Result) error {
@@ -592,7 +586,7 @@ func commitOne(w *writer, wr Write, res *Result) error {
 	if b != "" {
 		res.Backups = append(res.Backups, b)
 	}
-	if err := w.put(wr.Rel, wr.Data); err != nil {
+	if err := w.replace(wr.Rel, wr.Data, time.Time{}, wr.had); err != nil {
 		return err
 	}
 	res.Written = true

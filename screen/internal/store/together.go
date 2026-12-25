@@ -58,6 +58,7 @@ func SaveSides(dir string, sides []Side) (SidesResult, error) {
 		rel  string
 		slot byte
 		file *layout.File
+		data []byte
 	}
 	var kb7 []kb7Side
 	var padWrites []Write
@@ -73,7 +74,7 @@ func SaveSides(dir string, sides []Side) (SidesResult, error) {
 				return SidesResult{}, fmt.Errorf("%s is saved twice", rel)
 			}
 			seen[rel] = true
-			f, err := PadFile(abs, sd.Pad)
+			f, old, err := readPad(abs, rel)
 			if err != nil {
 				return SidesResult{}, otherFile(err)
 			}
@@ -84,7 +85,7 @@ func SaveSides(dir string, sides []Side) (SidesResult, error) {
 			if err != nil {
 				return SidesResult{}, &SideError{Side: i, Err: err}
 			}
-			padWrites = append(padWrites, Write{Rel: rel, Data: data})
+			padWrites = append(padWrites, Write{Rel: rel, Data: data, had: had(old)})
 			res.Versions[i] = PadButtonsVersion(f)
 			continue
 		}
@@ -104,7 +105,7 @@ func SaveSides(dir string, sides []Side) (SidesResult, error) {
 		}
 		edited := *saved.file
 		edited.Buttons = append([]layout.FileButton(nil), sd.Buttons...)
-		kb7 = append(kb7, kb7Side{i: i, rel: saved.rel, slot: sd.Slot, file: &edited})
+		kb7 = append(kb7, kb7Side{i: i, rel: saved.rel, slot: sd.Slot, file: &edited, data: saved.data})
 	}
 
 	var writes []Write
@@ -122,7 +123,7 @@ func SaveSides(dir string, sides []Side) (SidesResult, error) {
 			if err != nil {
 				return SidesResult{}, err
 			}
-			writes = append(writes, Write{Rel: k.rel, Data: data})
+			writes = append(writes, Write{Rel: k.rel, Data: data, had: had(k.data)})
 		}
 		cfg, err := layout.LoadWith(abs, v.files(writes))
 		if err != nil {
@@ -165,21 +166,17 @@ func SaveSides(dir string, sides []Side) (SidesResult, error) {
 }
 
 func commitAll(abs string, writes []Write, res *Result) error {
-	type before struct {
-		data  []byte
-		there bool
-	}
-	olds := make([]before, len(writes))
+	w, written := newSaveWriter(abs), res.Written
+	olds := make([]content, len(writes))
 	for i, wr := range writes {
-		data, err := os.ReadFile(filepath.Join(abs, filepath.FromSlash(wr.Rel)))
-		switch {
-		case err == nil:
-			olds[i] = before{data: data, there: true}
-		case !errors.Is(err, fs.ErrNotExist):
+		err := w.unchanged(wr.Rel, wr.had)
+		if err != nil {
+			return err
+		}
+		if olds[i], err = w.read(wr.Rel); err != nil {
 			return err
 		}
 	}
-	w := newSaveWriter(abs)
 	for i, wr := range writes {
 		err := commitOne(w, wr, res)
 		if err == nil {
@@ -199,7 +196,7 @@ func commitAll(abs string, writes []Write, res *Result) error {
 		if len(undo) > 0 {
 			return errors.Join(append([]error{err}, undo...)...)
 		}
-		res.Written = false
+		res.Written = written
 		return err
 	}
 	return nil
