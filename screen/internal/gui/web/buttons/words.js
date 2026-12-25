@@ -62,6 +62,7 @@
 
   var picture = {
     drag: "Drag the picture to choose what shows.",
+    keys: "Use the arrow keys to move the picture.",
     zoom: "Zoom",
     fit: "Fit",
     fill: "Fill",
@@ -88,7 +89,9 @@
     small: "Small",
     medium: "Medium",
     large: "Large",
+    preview: "The button.",
     drag: "Drag the text to move it.",
+    keys: "Use the arrow keys to move the text.",
     moveBack: "Move the text back",
     name: "Name",
     after: "Text after",
@@ -114,6 +117,7 @@
       state: { name: "Switch a status light", help: "" }
     },
     unknown: "A step Commander can't show",
+    about: function (name) { return "About " + name; },
     openWebsite: "Open a website",
     openFile: "Open a file",
     openFolder: "Open a folder",
@@ -165,6 +169,7 @@
 
   var checks = {
     noStep: "Add at least one step, or pick a status light.",
+    noStepHere: "Add at least one step.",
     noKeys: "Pick the keys for this step.",
     wait: "A wait is 1 to 60000 ms.",
     noProgram: "Type the program to start.",

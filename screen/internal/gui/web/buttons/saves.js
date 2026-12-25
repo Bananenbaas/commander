@@ -15,6 +15,9 @@
     }
 
     return {
+      checks: function (list) {
+        return D.pageChecks(list, !!s.saved && !(s.saved.states || []).length);
+      },
       sides: function (own, waiting) {
         return (own ? [{ device: device.id, profile: s.profile, version: s.saved.version, buttons: own }] : []).concat(waiting).map(sideOf);
       },
@@ -65,7 +68,7 @@
     function send(again) {
       var own = s.edited();
       var waiting = s.others.concat(s.held || []);
-      var bad = own ? D.pageChecks(s.draft) : [];
+      var bad = own ? sending.checks(s.draft) : [];
       if (bad.length) {
         return Promise.resolve(refuse(bad));
       }
@@ -153,7 +156,7 @@
       var at = { page: page, position: position };
       var mine = Object.assign(D.copy(button), at);
       var from = opened || open(page, position);
-      var bad = D.pageChecks([mine]);
+      var bad = sending.checks([mine]);
       if (bad.length) {
         return Promise.resolve(answer("fields", "", bad));
       }
@@ -181,7 +184,7 @@
       }
       var waiting = alone ? [] : s.others.concat(s.held || []);
       var list = D.sorted(D.without(alone ? s.saved.buttons : s.draft, at).concat(button));
-      var bad = alone ? [] : D.pageChecks(list);
+      var bad = alone ? [] : sending.checks(list);
       if (bad.length) {
         return refuse(at, bad);
       }

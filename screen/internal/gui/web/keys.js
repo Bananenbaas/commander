@@ -392,6 +392,13 @@
       stop: function (keep) {
         finish(keep !== false);
       },
+      rest: function (on) {
+        if (state && on) {
+          clearTimeout(state.timer);
+        } else if (state) {
+          arm();
+        }
+      },
       running: function () {
         return state !== null;
       },

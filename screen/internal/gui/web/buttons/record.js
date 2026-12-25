@@ -54,6 +54,11 @@
         recorder.stop(true);
       }
     });
+    node.addEventListener("focusin", function (e) {
+      if (chord) {
+        recorder.rest(e.target !== node);
+      }
+    });
     node.addEventListener("keydown", onKey);
 
     function endButton(key, text, keep) {

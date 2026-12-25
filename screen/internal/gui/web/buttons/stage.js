@@ -6,7 +6,6 @@
   var ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   var FAST = 10;
   var STILL = 3;
-  var HINT = "bpop-stage-hint";
 
   function mover(ctx, node) {
     var work = ctx.work;
@@ -118,12 +117,15 @@
     var picture = el("img");
     var rim = el("span", "brim");
     var hint = el("span", "bhint");
+    var drag = el("span", "bhint-drag");
+    var keys = el("span", "bhint-keys");
     var error = el("p", "note error");
     var moves = mover(ctx, node);
     picture.alt = "";
     picture.draggable = false;
     error.hidden = true;
-    hint.id = HINT;
+    hint.appendChild(drag);
+    hint.appendChild(keys);
     rim.setAttribute("aria-hidden", "true");
     node.setAttribute("data-key", "pop:stage");
     [picture, rim, hint, error].forEach(function (n) {
@@ -135,17 +137,19 @@
 
     function drawMoves() {
       var kind = error.hidden ? moves.what() : "";
+      var says = kind === "picture" ? ctx.words.picture : ctx.words.looks;
       rim.hidden = !rimmed || kind !== "picture";
       hint.hidden = !kind;
-      F.setText(hint, kind === "picture" ? ctx.words.picture.drag : ctx.words.looks.drag);
+      F.setText(drag, says.drag);
+      F.setText(keys, says.keys);
       hint.classList.toggle("above", kind === "text" && C.titlePlace(ctx.work).y > 0.5);
       node.classList.toggle("movable", !!kind);
       if (kind) {
         node.tabIndex = 0;
         node.setAttribute("role", "img");
-        node.setAttribute("aria-labelledby", HINT);
+        node.setAttribute("aria-label", ctx.words.looks.preview + " " + says.keys);
       } else if (document.activeElement !== node) {
-        ["tabindex", "role", "aria-labelledby"].forEach(function (name) {
+        ["tabindex", "role", "aria-label"].forEach(function (name) {
           node.removeAttribute(name);
         });
       }

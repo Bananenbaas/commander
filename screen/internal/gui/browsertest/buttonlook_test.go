@@ -12,7 +12,7 @@ import (
 func init() {
 	comparedTests = append(comparedTests,
 		TestIconsOfAButton, TestTextMakesRoomForAnIcon, TestIconOutsideTheRow, TestMoreIcons, TestIconFromAFile, TestIconsOfAPlugin, TestManyIconsOfAPlugin,
-		TestIconsThatFail, TestLastIconWins, TestNameOfTheIconInTheCard, TestColorsOfAButton, TestAnyColor, TestColorOnlyInTheFile,
+		TestIconsThatFail, TestLineOfAFailureGoes, TestIconWithANumber, TestLastIconWins, TestNameOfTheIconInTheCard, TestNamesOfTheTiles, TestNamesWhileItScrolls, TestColorsOfAButton, TestAnyColor, TestColorOnlyInTheFile,
 		TestSizeAndFont, TestFontFromAFile, TestLookOfAPicture, TestLinesOfTheLook, TestLookByKeyboard, TestLookInAContrastTheme, TestLayoutOfTheLook,
 	)
 }
@@ -290,6 +290,106 @@ func TestIconsThatFail(t *testing.T) {
 	same(t, "the line for a problem of the icon", p.shownErrors(), []string{"The symbol is gone."})
 }
 
+func TestLineOfAFailureGoes(t *testing.T) {
+	p := open(t, screen{setup: gauges()})
+	p.visitTab("displaypad", "displaypad:buttons")
+	p.next("plugins", object{"error": "plugins: no answer"})
+	p.lookOf(3)
+	same(t, "the line under the icons", p.shownErrors(), []string{"Could not read the icons. No answer."})
+	clicking(paint("red"))(p)
+	same(t, "the line after a color", p.shownErrors(), []string{"Could not read the icons. No answer."})
+	clicking(icon("mic"))(p)
+	same(t, "the line after an icon", p.shownErrors(), []string{})
+	same(t, "the icon", strings.HasPrefix(p.tilesOf("Icon"), "None, Microphone now, "), true)
+}
+
+func TestIconWithANumber(t *testing.T) {
+	setup := gauges(object{"id": "engine", "name": "Engine", "symbol": true}, object{"id": "engine-2", "name": "Engine two", "symbol": true})
+	for file, want := range map[string]string{
+		"gauges-engine":     "Engine now, Engine two",
+		"gauges-engine-2":   "Engine, Engine two now",
+		"gauges-engine-3":   "Engine now, Engine two",
+		"gauges-engine-2-2": "Engine, Engine two now",
+	} {
+		t.Run(file, func(t *testing.T) {
+			s := oneButton(object{"symbol": "media/symbols/" + file + ".png"})
+			s.setup = setup
+			p := open(t, s)
+			p.lookOf(0)
+			clicking(moreIcons)(p)
+			if got := p.tilesOf("Gauges"); !strings.Contains(got, want) || strings.Count(got, " now") != 1 {
+				t.Errorf("%q, want %q in it", got, want)
+			}
+		})
+	}
+}
+
+func (p *page) nameShown() string { p.t.Helper(); return p.say(".btip") }
+
+func TestNamesOfTheTiles(t *testing.T) {
+	p := open(t, screen{setup: gauges()})
+	clicking(at(0), changeShows)(p)
+	p.setFocus(keyed("pop:step:2"))
+	p.press("Enter", 0)
+	p.forward(time.Second)
+	p.focus("in the step", "pop:icon:none")
+	same(t, "the name at None", p.nameShown(), "")
+	for _, c := range []struct{ key, name string }{
+		{"ArrowRight", "Microphone"}, {"ArrowRight", "Folder"}, {"Tab", "Blue"}, {"ArrowRight", "Orange"}, {"ArrowLeft", "Blue"}, {"ArrowLeft", "Any color"}, {"Tab", "Medium"}, {"ArrowRight", "Large"}, {"Tab", ""},
+	} {
+		p.press(c.key, 0)
+		same(t, "the name after "+c.key+" at "+p.seen().Focus, p.nameShown(), c.name)
+	}
+	p.setFocus(icon("folder"))
+	tile, name := p.side(icon("folder")), p.side(".btip")
+	if name.Bottom > tile.Top+0.5 && name.Top < tile.Bottom-0.5 || name.Left > tile.Right || name.Right < tile.Left {
+		t.Errorf("the name stands at %+v, its tile at %+v", name, tile)
+	}
+	p.press("Enter", 0)
+	p.forward(time.Second)
+	same(t, "the name after a choice", p.nameShown(), "Folder")
+	p.press("Escape", 0)
+	same(t, "the name after Escape", p.nameShown(), "")
+	p.popupOpen("after Escape", true)
+	p.hover(paint("green"))
+	same(t, "the name under the pointer", p.nameShown(), "Green")
+	p.pointAway()
+	same(t, "the name without the pointer", p.nameShown(), "")
+	clicking(icon("play"))(p)
+	p.pointAway()
+	same(t, "the name after a click", p.nameShown(), "")
+	var titles int
+	p.js(`document.querySelectorAll("dialog.bpop .btile[title], dialog.bpop .seg [title]").length`, &titles)
+	same(t, "the tiles with a second name on hover", titles, 0)
+}
+
+func TestNamesWhileItScrolls(t *testing.T) {
+	var more []object
+	for i := range 45 {
+		more = append(more, object{"id": fmt.Sprint("v", i), "name": fmt.Sprint("Value ", i), "symbol": true})
+	}
+	p := open(t, screen{width: 900, height: 600, setup: gauges(more...)})
+	p.lookOf(0)
+	p.setFocus(moreIcons)
+	p.press("Enter", 0)
+	p.forward(time.Second)
+	p.setFocus(fromAll("gauges/speed"))
+	for i, want := range []string{"Value 3", "Value 8", "Value 13", "Value 18", "Value 23"} {
+		p.press("ArrowDown", 0)
+		p.drawn()
+		p.forward(0)
+		same(t, fmt.Sprint("the name after ", i+1, " rows"), p.nameShown(), want)
+		tile, name, room := p.side(`dialog.bpop .btile:focus`), p.side(".btip"), p.side(popup)
+		if tile.Top-name.Bottom > 9 || name.Top-tile.Bottom > 9 || name.Bottom > room.Bottom+40 {
+			t.Errorf("the name stands at %+v, its tile at %+v", name, tile)
+		}
+	}
+	p.js(`document.querySelector(".bpop-body").scrollTop = 0`, nil)
+	p.drawn()
+	p.forward(0)
+	same(t, "the name of a tile that scrolled away", p.nameShown(), "")
+}
+
 func TestLastIconWins(t *testing.T) {
 	p := open(t, screen{})
 	p.lookOf(0)
@@ -452,7 +552,7 @@ func TestSizeAndFont(t *testing.T) {
 	p.js(`(function (all) { return [all[0].parentNode.getAttribute("role"), all[0].parentNode.getAttribute("aria-label")].concat(all.map(function (n) {
 		return [n.textContent, n.getAttribute("aria-label"), n.title, n.getAttribute("aria-pressed")].join(" ");
 	})); }(Array.from(document.querySelectorAll('[data-key^="pop:size:"]'))))`, &sizes)
-	same(t, "the sizes", sizes, []string{"group", "Title size", "A Small Small false", "A Medium Medium true", "A Large Large false"})
+	same(t, "the sizes", sizes, []string{"group", "Title size", "A Small  false", "A Medium  true", "A Large  false"})
 	var fonts []string
 	p.js(`Array.from(document.querySelectorAll('`+fontList+` option')).map(function (n) { return n.value + "=" + n.textContent; })`, &fonts)
 	same(t, "the fonts", fonts, []string{"=Barlow Condensed SemiBold", "Orbitron=Orbitron", "Rajdhani SemiBold=Rajdhani SemiBold", "Share Tech Mono=Share Tech Mono", ":more=More fonts..."})

@@ -232,8 +232,9 @@
 
 .bactions {
   display: grid;
-  grid-template-columns: minmax(var(--aw), max-content);
+  grid-template-columns: fit-content(100%);
   gap: var(--s2);
+  min-width: 0;
 }
 
 .bactions[hidden] { display: none; }
@@ -252,7 +253,10 @@
 
 .bactions > .baction {
   gap: 5px;
-  padding: 0 var(--s2);
+  min-width: var(--aw);
+  padding: var(--s1) var(--s2);
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .bchange {

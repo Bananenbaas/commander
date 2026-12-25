@@ -476,14 +476,18 @@
       }
     }
 
+    function back() {
+      var isIn = !!open || !!ui.input.value;
+      if (isIn) {
+        home();
+      }
+      return isIn;
+    }
+
     function handle(e) {
       var empty = !ui.input.value;
       if (e.key === "Escape") {
-        if (open || !empty) {
-          home();
-          return true;
-        }
-        return false;
+        return back();
       }
       if (e.target !== ui.input || e.isComposing || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) {
         return false;
@@ -573,6 +577,7 @@
     ui.list.addEventListener("mousedown", function (e) {
       if (!e.target.closest("button")) {
         e.preventDefault();
+        ui.input.focus({ preventScroll: true });
       }
     });
     ui.box.addEventListener("mousemove", function (e) {
@@ -589,7 +594,7 @@
     });
 
     return {
-      node: ui.node, refresh: refresh,
+      node: ui.node, refresh: refresh, back: back,
       focus: function () {
         ui.input.focus();
       },

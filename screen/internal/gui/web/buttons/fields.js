@@ -6,6 +6,7 @@
   var FIELDS = "input, select, textarea";
   var made = 0;
   var tip = null;
+  var tipOf = null;
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -148,8 +149,12 @@
   }
 
   function text(o) {
-    var input = el("input", "binput");
-    input.type = "text";
+    var input = el(o.lines ? "textarea" : "input", "binput");
+    if (o.lines) {
+      input.rows = 1;
+    } else {
+      input.type = "text";
+    }
     input.autocomplete = "off";
     input.spellcheck = false;
     input.setAttribute("data-key", o.key);
@@ -262,8 +267,7 @@
     if (o.words) {
       b.appendChild(el("span", "btile-name", o.name));
     } else {
-      b.title = o.name;
-      b.setAttribute("aria-label", o.name);
+      named(b, o.name);
     }
     b.addEventListener("click", function () {
       o.onPick(o.id);
@@ -289,22 +293,59 @@
     if (!tip) {
       return false;
     }
-    window.removeEventListener("scroll", closeTip, true);
+    window.removeEventListener("scroll", moveTip, true);
     tip.remove();
-    tip = null;
+    tip = tipOf = null;
     return true;
+  }
+
+  function closeTipOf(at) {
+    if (tipOf === at) {
+      closeTip();
+    }
+  }
+
+  function placeTip() {
+    var from = tipOf.getBoundingClientRect();
+    var is = tip.getBoundingClientRect();
+    var above = from.top - is.height - TIP_GAP;
+    tip.style.left = Math.max(TIP_GAP, Math.min(from.left - TIP_GAP, window.innerWidth - is.width - TIP_GAP)) + "px";
+    tip.style.top = (above >= TIP_GAP ? above : from.bottom + TIP_GAP) + "px";
+  }
+
+  function moveTip() {
+    var at = tipOf.getBoundingClientRect();
+    if (tipOf.contains(document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2))) {
+      placeTip();
+    } else {
+      closeTip();
+    }
   }
 
   function openTip(at, words) {
     closeTip();
     tip = put(el("div", "btip"), [el("span", "", words)]);
+    tipOf = at;
     (at.closest("dialog") || document.body).appendChild(tip);
-    var from = at.getBoundingClientRect();
-    var is = tip.getBoundingClientRect();
-    var above = from.top - is.height - TIP_GAP;
-    tip.style.left = Math.max(TIP_GAP, Math.min(from.left - TIP_GAP, window.innerWidth - is.width - TIP_GAP)) + "px";
-    tip.style.top = (above >= TIP_GAP ? above : from.bottom + TIP_GAP) + "px";
-    window.addEventListener("scroll", closeTip, true);
+    placeTip();
+    window.addEventListener("scroll", moveTip, true);
+  }
+
+  function named(b, name) {
+    b.setAttribute("aria-label", name);
+    b.addEventListener("mouseenter", function () {
+      openTip(b, name);
+    });
+    b.addEventListener("focus", function () {
+      if (b.matches(":focus-visible")) {
+        openTip(b, name);
+      }
+    });
+    ["mouseleave", "blur"].forEach(function (type) {
+      b.addEventListener(type, function () {
+        closeTipOf(b);
+      });
+    });
   }
 
   function help(o) {
@@ -313,7 +354,7 @@
     var words = el("span", "", o.text);
     words.id = newId();
     words.hidden = true;
-    b.setAttribute("aria-label", "?");
+    b.setAttribute("aria-label", o.name || "?");
     b.setAttribute("aria-describedby", words.id);
     ["mouseenter", "focus", "click"].forEach(function (name) {
       b.addEventListener(name, function () {
@@ -334,7 +375,7 @@
 
   window.CommanderFields = {
     rove: rove, row: row, text: text, list: list, slider: slider, choice: choice, tile: tile, tiles: tiles, small: small,
-    help: help, closeTip: closeTip, setValue: setValue, setText: setText
+    help: help, named: named, closeTip: closeTip, setValue: setValue, setText: setText
   };
   window.CommanderButtonParts = {};
 })();

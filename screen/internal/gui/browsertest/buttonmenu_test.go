@@ -16,7 +16,7 @@ func init() {
 	comparedTests = append(comparedTests,
 		TestOffersOfThePlugins, TestOffersOfPluginsThatDoNotRun, TestSearchInTheOffers, TestSearchKeepsTheBestHits,
 		TestMenuOpensWithTheGroups, TestMenuOfOnePlugin, TestMenuOfActions, TestMenuSearch, TestMenuShowsWhatIsChosen, TestMenuOfPluginsThatDoNotRun, TestMenuWithoutAnything,
-		TestKeysInTheMenu, TestEscapeInTheMenu, TestMenuAsksForValues, TestMenuAsksForIconsInView, TestMenuWhenThePluginsChange, TestLongWordsInTheMenu, TestMenuIsQuick, TestMenuForAScreenReader, TestMenuInAContrastTheme, TestLayoutOfTheMenu,
+		TestKeysInTheMenu, TestEscapeInTheMenu, TestEscapeBesideTheMenu, TestMenuAsksForValues, TestMenuAsksForIconsInView, TestMenuWhenThePluginsChange, TestLongWordsInTheMenu, TestMenuIsQuick, TestMenuForAScreenReader, TestMenuInAContrastTheme, TestLayoutOfTheMenu,
 	)
 }
 
@@ -507,6 +507,45 @@ func TestEscapeInTheMenu(t *testing.T) {
 	p.popupOpen("after Escape at the groups", true)
 	p.press("Escape", 0)
 	p.popupOpen("after the last Escape", false)
+}
+
+func TestEscapeBesideTheMenu(t *testing.T) {
+	const line = ".bpop-stage"
+	each(t, bothDevices, func(t *testing.T, c onDevice) {
+		p := open(t, screen{width: 1150, height: 950, setup: withPlugins(thePlugin())})
+		p.visitTab(c.page, c.tab)
+		clicking(at(c.free))(p)
+		p.write(popupText, "Hello")
+		clicking(popupNext, popupNext)(p)
+		group := keyed("pop:group:sc:Ship")
+		back := func(when string) {
+			t.Helper()
+			p.press("Escape", 0)
+			p.popupOpen(when, true)
+			same(t, "the marked line "+when, p.offerNow(), "Ship | 6")
+			p.focus(when, "pop:search")
+		}
+		clicking(line, group)(p)
+		p.focus("in a group after a click beside the menu", "pop:search")
+		p.press("ArrowDown", 0)
+		same(t, "the arrow keys in the group", strings.HasPrefix(p.offerNow(), "Doors | "), true)
+		back("after Escape")
+		clicking(group, line)(p)
+		p.focus("after a click beside the group", "dialog.bpop")
+		back("after Escape beside the group")
+		p.searchFor("wave")
+		clicking(line)(p)
+		p.press("Escape", 0)
+		p.popupOpen("after Escape beside a search", true)
+		same(t, "the search after Escape", p.value(menuSearch), "")
+
+		clicking(addable("wait"), addStep, line, group, line)(p)
+		back("after Escape beside a group of Add step")
+		clicking(line)(p)
+		p.press("Escape", 0)
+		p.popupOpen("after Escape beside the groups of Add step", true)
+		same(t, "the steps", p.stepRows(), []string{"Wait | Time | remove"})
+	})
 }
 
 func TestMenuAsksForValues(t *testing.T) {

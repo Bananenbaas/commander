@@ -69,6 +69,7 @@ var answerTypes = map[string]any{
 	"deviceLight":              deviceLightOut{},
 	"deviceProfile.displaypad": padProfileOut{},
 	"deviceProfile.kb7":        deviceProfileOut{},
+	"fitTitle":                 titleAnswer{},
 	"gameProfile":              gameProfileOut{},
 	"keptGameProfiles":         keptAnswer{},
 	"lightFrames":              framesAnswer{},

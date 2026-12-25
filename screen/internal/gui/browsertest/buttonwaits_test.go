@@ -647,6 +647,7 @@ func TestDraftOfWaitingChanges(t *testing.T) {
 		`(D.swap([a, b], { page: 1, position: 0 }, { page: 1, position: 1 }), names([a, b]))`:      `["1:0 A","1:1 B"]`,
 		`checks([], "")`:      `[[-1,"Add at least one step, or pick a status light."]]`,
 		`checks([], "Radio")`: `[]`,
+		`D.pageChecks([x(a, "", { steps: [] })], true)[0].message`:                                         `"Add at least one step."`,
 		`checks([{ keys: ["A"] }, { waitMs: 60000 }, { run: "a" }, { open: "b" }, { game: "c" }, {}], "")`: `[]`,
 		`checks([{ keys: [] }, { waitMs: 0 }, { waitMs: 60001 }, { waitMs: 1.5 }, { run: " " }, { open: "" }], "")`: `[[0,"Pick the keys for this step."],[1,"A wait is 1 to 60000 ms."],[2,"A wait is 1 to 60000 ms."],` +
 			`[3,"A wait is 1 to 60000 ms."],[4,"Type the program to start."],[5,"Type the website, file or folder to open."]]`,

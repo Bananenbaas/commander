@@ -13,7 +13,7 @@ import (
 func init() {
 	comparedTests = append(comparedTests,
 		TestCropNumbers, TestChooseAPicture, TestPictureThatIsNotChosen, TestAnotherChoiceWhileAPictureLoads, TestPictureAndTextUntilSave, TestZoomOfAPicture,
-		TestDragThePicture, TestDragTheText, TestWhereThePreviewIsDragged, TestStateDuringADragOnThePreview, TestEndOfADragOnThePreview, TestHintOnThePreview, TestRimOnThePreview,
+		TestDragThePicture, TestDragTheText, TestWhereThePreviewIsDragged, TestStateDuringADragOnThePreview, TestEndOfADragOnThePreview, TestHintOnThePreview, TestNameOfALongFile, TestRimOnThePreview,
 		TestPreviewFollowsADrag, TestDrawnPicturesInOneGo, TestPictureInAContrastTheme, TestLayoutOfThePicture,
 	)
 }
@@ -34,6 +34,8 @@ const (
 
 	dragText    = "Drag the text to move it."
 	dragPicture = "Drag the picture to choose what shows."
+	textKeys    = "Use the arrow keys to move the text."
+	pictureKeys = "Use the arrow keys to move the picture."
 
 	keepWork = `(function () {
 		var make = CommanderButtonStage.create;
@@ -163,7 +165,6 @@ func TestChooseAPicture(t *testing.T) {
 		p.forward(time.Second)
 		same(t, "the calls after the choice", p.asked("importPicture"), []string{`importPicture {"path":"C:\\Example\\evening.png","kind":"picture"}`})
 		same(t, "the row of the picture", p.say(popup+" .bpick"), "Choose picture / example.png")
-		same(t, "the name on hover", p.inWork(`document.querySelector(".bpick > .note").title`), `"example.png"`)
 		same(t, "what the button shows", p.inWork(`[w.show, w.picture.path]`), `["picture","media/pictures/example.png"]`)
 		p.focus("after the choice", "pop:picture")
 		same(t, "the text field", p.visible(popupText), false)
@@ -184,15 +185,15 @@ func TestPictureThatIsNotChosen(t *testing.T) {
 	each(t, map[string]struct {
 		call   string
 		answer object
-		errors []string
+		says   string
 	}{
-		"Cancel":                 {"__pickPicture", object{}, []string{}},
-		"no file dialog":         {"__pickPicture", object{"error": "__pickPicture: something broke"}, []string{"Could not open the file dialog. Something broke."}},
-		"a file that is refused": {"importPicture", object{"error": "importPicture: this is not a PNG picture"}, []string{"Could not use this file. This is not a PNG picture."}},
+		"Cancel":                 {"__pickPicture", object{}, ""},
+		"no file dialog":         {"__pickPicture", object{"error": "__pickPicture: something broke"}, "Could not open the file dialog. Something broke."},
+		"a file that is refused": {"importPicture", object{"error": "importPicture: this is not a PNG picture"}, "Could not use this file. This is not a PNG picture."},
 	}, func(t *testing.T, c struct {
 		call   string
 		answer object
-		errors []string
+		says   string
 	}) {
 		p := open(t, screen{})
 		p.js(keepWork, nil)
@@ -202,16 +203,42 @@ func TestPictureThatIsNotChosen(t *testing.T) {
 		}
 		p.next(c.call, c.answer)
 		clicking(kindPicture)(p)
-		same(t, "the line under the field", p.shownErrors(), c.errors)
-		same(t, "the foot", p.footSays(), "")
-		same(t, "the row of the picture", p.say(choosePicture), "Choose picture")
+		same(t, "the lines under the fields", p.shownErrors(), []string{})
+		same(t, "the foot", p.footSays(), c.says)
+		same(t, "the tiles", p.tiles(), "Text now, Picture")
 		same(t, "what the button shows", p.inWork(`[w.show, w.text, w.picture.path]`), `["text","Lights",""]`)
-		p.focus("after it", "pop:picture")
+		p.focus("after it", "pop:kind:picture")
 		p.picks("evening.png")
-		clicking(choosePicture)(p)
-		same(t, "the line after the next choice", p.shownErrors(), []string{})
+		clicking(kindPicture)(p)
+		same(t, "the foot after the next choice", p.footSays(), "")
 		same(t, "what the button shows after the next choice", p.inWork(`[w.show, w.picture.path]`), `["picture","media/pictures/example.png"]`)
+		if c.call == "importPicture" {
+			p.picks("notes.png")
+		}
+		p.next(c.call, c.answer)
+		clicking(choosePicture)(p)
+		same(t, "the tiles of a button with a picture", p.tiles(), "Text, Picture now")
+		same(t, "the lines under the picture", strings.Join(p.shownErrors(), ""), c.says)
+		p.focus("at a button with a picture", "pop:picture")
 	})
+}
+
+func TestNameOfALongFile(t *testing.T) {
+	name := strings.Repeat("evening-over-the-long-valley-", 3) + "and the hills.png"
+	p := openStage(t, false, aPicture(object{"picture": "media/pictures/" + name}))
+	clicking(keyed("pop:step:1"))(p)
+	for _, size := range []struct{ width, height int }{{1150, 950}, {900, 600}} {
+		p.resize(size.width, size.height)
+		var is struct {
+			Text    string
+			Hidden  float64
+			Matches bool
+		}
+		p.js(`(function (n) { return { text: n.textContent, hidden: Math.max(n.scrollWidth - n.clientWidth, n.scrollHeight - n.clientHeight), matches: n.title === "" }; }(document.querySelector(".bpick > .note")))`, &is)
+		if is.Text != name || is.Hidden > 0 || !is.Matches {
+			t.Errorf("at %d the name is %+v", size.width, is)
+		}
+	}
 }
 
 func TestAnotherChoiceWhileAPictureLoads(t *testing.T) {
@@ -247,7 +274,7 @@ func TestAnotherChoiceWhileAPictureLoads(t *testing.T) {
 		p := begin("place:0")
 		p.fromNow()
 		clicking(popupSave)(p)
-		same(t, "the foot before the answer", p.foot(), "Cancel off, Saving blue busy")
+		same(t, "the foot before the answer", p.foot(), "Cancel, Saving blue busy")
 		p.release("importPicture", 1)
 		p.forward(time.Second)
 		if got := p.asked("saveDeviceProfile"); len(got) != 1 || !strings.Contains(got[0], `"picture":"media/pictures/example.png"`) {
@@ -526,10 +553,9 @@ func TestHintOnThePreview(t *testing.T) {
 	p.press("Tab", 0)
 	p.setFocus(stage)
 	p.press("ArrowUp", withShift)
-	same(t, "the hint with the focus", p.say(stageHint), dragText)
-	var named string
-	p.js(`(function (n) { return n.getAttribute("role") + "|" + document.getElementById(n.getAttribute("aria-labelledby")).textContent; }(document.querySelector('[data-key="pop:stage"]')))`, &named)
-	same(t, "what a screen reader hears", named, "img|"+dragText)
+	same(t, "the hint with the focus", p.say(stageHint), textKeys)
+	named := func() string { return p.attribute(stage, "role") + "|" + p.attribute(stage, "aria-label") }
+	same(t, "what a screen reader hears", named(), "img|The button. "+textKeys)
 	for range 5 {
 		p.press("ArrowUp", withShift)
 	}
@@ -545,10 +571,22 @@ func TestHintOnThePreview(t *testing.T) {
 	p.resize(900, 600)
 	p.hover(stage)
 	same(t, "the hint in a small window", p.say(stageHint), dragPicture)
-	hint, box, top := p.side(stageHint), p.side(".bpop-stage"), p.side(".bpop-top")
-	if hint.Bottom > box.Top+0.5 || hint.Top < top.Bottom-0.5 {
-		t.Errorf("the hint stands at %+v, the preview at %+v under %+v", hint, box, top)
+	stands = func(p *page) string {
+		t.Helper()
+		hint, box, top := p.side(stageHint), p.side(".bpop-stage"), p.side(".bpop-top")
+		if hint.Bottom > box.Top+0.5 || hint.Top < top.Bottom-0.5 {
+			t.Errorf("the hint stands at %+v, the preview at %+v under %+v", hint, box, top)
+		}
+		return ""
 	}
+	stands(p)
+	p.setFocus(pictureZoom)
+	p.press("Tab", withShift)
+	p.setFocus(stage)
+	p.press("ArrowUp", 0)
+	same(t, "the hint at a picture with the focus", p.say(stageHint), pictureKeys)
+	same(t, "what a screen reader hears at a picture", p.attribute(stage, "aria-label"), "The button. "+pictureKeys)
+	stands(p)
 }
 
 func TestRimOnThePreview(t *testing.T) {

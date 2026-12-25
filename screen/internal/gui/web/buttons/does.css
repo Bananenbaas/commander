@@ -45,6 +45,7 @@
 }
 
 .bsteprow > :is(.larrows, .bsteprow-number, .bremove) { flex: none; }
+.bsteprow > .larrows { order: -1; }
 
 .bsteprow-number {
   min-width: 12px;
@@ -149,6 +150,7 @@
 }
 
 .bruns > .note { margin: 0; }
+.bruns > * { scroll-margin: var(--card-pad); }
 
 .brecord {
   display: grid;

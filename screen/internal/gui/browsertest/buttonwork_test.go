@@ -145,13 +145,15 @@ func TestChangedWorkAsAButton(t *testing.T) {
 func TestTidyWork(t *testing.T) {
 	p := open(t, screen{})
 	for script, want := range map[string]string{
-		`tidied({ hold: true }, function () {})`:                                        `["while",0]`,
-		`tidied({ hold: true }, function (w) { w.steps.push({ waitMs: 5 }); })`:         `["press",0]`,
-		`tidied({ hold: true }, function (w) { w.steps.push({ state: "Radio" }); })`:    `["while",0]`,
-		`tidied({ hold: true }, function (w) { w.steps = [{ open: "a" }]; })`:           `["press",0]`,
-		`tidied({ confirmMs: 1500 }, function (w) { w.steps.push({ waitMs: 5 }); })`:    `["after",1500]`,
-		`tidied({ confirmMs: 1500 }, function (w) { w.steps = [{ state: "Radio" }]; })`: `["press",0]`,
-		`tidied({ confirmMs: 1500 }, function (w) { w.steps = []; })`:                   `["press",0]`,
+		`tidied({ hold: true }, function () {})`:                                                               `["while",0]`,
+		`tidied({ hold: true }, function (w) { w.steps.push({ waitMs: 5 }); })`:                                `["press",0]`,
+		`tidied({ hold: true }, function (w) { w.steps.push({ state: "Radio" }); })`:                           `["while",0]`,
+		`tidied({ hold: true }, function (w) { w.steps = [{ open: "a" }]; })`:                                  `["press",0]`,
+		`tidied({ confirmMs: 1500 }, function (w) { w.steps.push({ waitMs: 5 }); })`:                           `["after",1500]`,
+		`tidied({ confirmMs: 1500 }, function (w) { w.steps = [{ state: "Radio" }]; })`:                        `["press",0]`,
+		`tidied({ confirmMs: 1500 }, function (w) { w.steps = []; })`:                                          `["press",0]`,
+		`tidied({ confirmMs: 1500 }, function (w) { var s = w.steps; w.steps = []; W.tidy(w); w.steps = s; })`: `["after",1500]`,
+		`tidied({ hold: true }, function (w) { var s = w.steps; w.steps = []; W.tidy(w); w.steps = s; })`:      `["while",0]`,
 	} {
 		same(t, script, p.work(script), want)
 	}

@@ -136,3 +136,33 @@ func TestASymbolOnAButtonNeedsNoNewKeyInTheFile(t *testing.T) {
 		t.Errorf("the file names the symbol %d times:\n%s", n, data)
 	}
 }
+
+func TestFitTitleCall(t *testing.T) {
+	s, dir, _ := buttonDeps(t)
+	before := snapshotDir(t, dir)
+	fit := func(args string) any {
+		t.Helper()
+		return call(t, s, "fitTitle", args)["title"]
+	}
+	for args, want := range map[string]string{
+		`{"title":"Microsoft Flight","titleSize":"","font":""}`: "Microsoft Flight",
+		`{"title":"Fuel"}`: "Fuel",
+		`{"title":""}`:     "",
+	} {
+		if got := fit(args); got != want {
+			t.Errorf("%s: %q, want %q", args, got, want)
+		}
+	}
+	wide, small := fit(`{"title":"Microsoft Flight","font":"Orbitron"}`).(string), fit(`{"title":"Microsoft Flight","titleSize":"small","font":"Orbitron"}`).(string)
+	if !strings.HasPrefix("Microsoft Flight", wide) || len(wide) >= len(small) || wide == "" {
+		t.Errorf("in Orbitron %q, smaller %q", wide, small)
+	}
+	if after := snapshotDir(t, dir); !reflect.DeepEqual(before, after) {
+		t.Error("measuring a title changed the folder")
+	}
+	for _, args := range []string{`{"title":"A","font":"media/fonts/gone.ttf"}`, `{"title":"A","titleSize":"huge"}`, `[]`} {
+		if _, err := s.Handle(context.Background(), "fitTitle", json.RawMessage(args)); err == nil || !strings.HasPrefix(err.Error(), "fitTitle: ") {
+			t.Errorf("%s: %v", args, err)
+		}
+	}
+}

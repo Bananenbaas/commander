@@ -37,6 +37,8 @@
 }
 
 .bpop-stage:is(:hover, :focus-visible):not(.dragging) > .bhint { visibility: visible; }
+.bpop-stage:not(:focus-visible) > .bhint > .bhint-keys,
+.bpop-stage:focus-visible > .bhint > .bhint-drag { display: none; }
 
 .bpick {
   display: flex;
@@ -56,9 +58,7 @@
 .bpick > .note {
   min-width: 0;
   margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .bcropped:not(:has(> :not([hidden]))) { display: none; }

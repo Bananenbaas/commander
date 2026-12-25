@@ -31,8 +31,11 @@
       onPick: function (way) {
         ctx.edit("mode", function (w) {
           w.when = way;
-          w.confirmMs = way === "after" ? w.confirmMs || FIRST_HOLD : 0;
+          w.confirmMs = way === "after" ? w.confirmMs || w.held || FIRST_HOLD : 0;
         });
+        if (way !== "press") {
+          (way === "after" ? hold.node : help).scrollIntoView({ block: "nearest" });
+        }
       }
     });
     var during = ways.node.lastElementChild;
@@ -262,6 +265,9 @@
       node: node, refresh: refresh,
       focus: function () {
         (rows[0] || menu).focus();
+      },
+      back: function () {
+        return !!menu && menu.back();
       },
       end: function () {
         endRecording();

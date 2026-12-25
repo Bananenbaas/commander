@@ -12,31 +12,36 @@
     var name = ctx.api.el("p", "note");
     var button = F.small({ key: "pop:picture", text: words.choosePicture, onClick: choose });
     var row = F.row(words.picture, content);
-    var choosing = false;
-    var ended = false;
+    var choosing = null;
     content.appendChild(button);
     content.appendChild(name);
 
-    function take(path, before) {
+    function take(path) {
       ctx.edit("picture", function (w) {
         if (path !== w.picture.path) {
           w.picture = { path: path, zoom: null, x: null, y: null };
         }
-        if (w.show === before && !(ended && ctx.step() === 1)) {
+        if (w.wants === "picture") {
           w.show = "picture";
         }
       });
     }
 
     function pick() {
-      var before = ctx.work.show;
+      var isFree = ctx.turns.now("picture");
       return ctx.api.call("__pickPicture").then(function (res) {
-        return res && res.path ? ctx.api.call("importPicture", { path: res.path, kind: "picture" }).then(function (made) {
-          take(made.path, before);
+        if (!res || !res.path || !isFree()) {
+          return "";
+        }
+        var isLast = ctx.turns.next("picture");
+        return ctx.api.call("importPicture", { path: res.path, kind: "picture" }).then(function (made) {
+          if (isLast()) {
+            take(made.path);
+          }
           return "";
         }, function (err) {
-          return ctx.api.plainError(words.noFile, err);
-        }) : "";
+          return isLast() ? ctx.api.plainError(words.noFile, err) : "";
+        });
       }, function (err) {
         return ctx.api.plainError(words.noDialog, err);
       });
@@ -44,15 +49,18 @@
 
     function choose() {
       if (choosing) {
-        return;
+        return choosing;
       }
-      choosing = true;
-      ctx.edit("picture", function () {});
-      ctx.wait("picture", pick().then(function (text) {
-        choosing = false;
+      choosing = pick().then(function (text) {
+        choosing = null;
         refresh();
         return text;
-      }));
+      });
+      ctx.edit("picture", function (w) {
+        w.wants = "picture";
+      });
+      ctx.wait("picture", choosing);
+      return choosing;
     }
 
     function refresh() {
@@ -62,7 +70,6 @@
       button.setAttribute("aria-disabled", choosing ? "true" : "false");
       button.setAttribute("aria-busy", choosing ? "true" : "false");
       F.setText(name, file);
-      name.title = file;
       row.say(ctx.errors("picture"));
     }
 
@@ -73,11 +80,9 @@
       },
       begin: function () {
         button.focus();
-        choose();
+        return choose();
       },
-      end: function () {
-        ended = true;
-      }
+      end: function () {}
     };
   }
 

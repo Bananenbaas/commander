@@ -171,14 +171,14 @@
     return kind === "open" && !step.open.trim() ? W.checks.noTarget : "";
   }
 
-  function pageChecks(list) {
+  function pageChecks(list, noLights) {
     var out = [];
     sorted(list).forEach(function (b) {
       function bad(step, message) {
         out.push({ page: b.page, position: b.position, field: "action", step: step, message: message });
       }
       if (!b.steps.length && !b.state && !b.plugin) {
-        bad(-1, W.checks.noStep);
+        bad(-1, noLights ? W.checks.noStepHere : W.checks.noStep);
       }
       b.steps.forEach(function (step, i) {
         var message = stepProblem(step);
@@ -195,9 +195,14 @@
     var word = "";
     var quoted = false;
     var has = false;
-    text.split("").forEach(function (ch) {
-      if (ch === "\"") {
-        quoted = !quoted;
+    var skip = false;
+    text.split("").forEach(function (ch, i, all) {
+      if (skip) {
+        skip = false;
+      } else if (ch === "\"") {
+        skip = quoted && all[i + 1] === "\"";
+        quoted = skip || !quoted;
+        word += skip ? ch : "";
         has = true;
       } else if (quoted || !/\s/.test(ch)) {
         word += ch;
@@ -214,7 +219,7 @@
   function joinArgs(args) {
     return (Array.isArray(args) ? args : []).map(function (a) {
       a = String(a);
-      return a === "" || /[\s"]/.test(a) ? "\"" + a.replace(/"/g, "") + "\"" : a;
+      return a === "" || /[\s"]/.test(a) ? "\"" + a.replace(/"/g, "\"\"") + "\"" : a;
     }).join(" ");
   }
 

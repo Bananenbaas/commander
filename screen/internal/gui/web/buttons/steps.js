@@ -68,11 +68,23 @@
     return names.length ? names : ["Desktop"];
   }
 
-  function short(text) {
-    return text.length <= LONGEST_TEXT ? text : text.slice(0, LONGEST_TEXT + 1).replace(/\s+\S*$/, "").slice(0, LONGEST_TEXT);
+  function short(text, most) {
+    return text.length <= most ? text : text.slice(0, most + 1).replace(/\s+\S*$/, "").slice(0, most).replace(/[\s:]+$/, "");
   }
 
-  function textOf(ctx, step) {
+  function nameOfAction(ctx, work, step) {
+    var key = step.plugin + "\n" + step.action;
+    var isThere = actionsOf(ctx, step.plugin).some(function (a) {
+      return a.id === step.action;
+    });
+    work.names = work.names || {};
+    if (isThere || !work.names[key]) {
+      work.names[key] = window.CommanderButtonCards.nameIn(actionsOf(ctx, step.plugin), step.action);
+    }
+    return work.names[key];
+  }
+
+  function textOf(ctx, work, step) {
     var kind = kindOf(step);
     if (kind === "keys") {
       var names = step.keys.map(K.capLabel);
@@ -83,16 +95,40 @@
       return step.run.split(/[\\/]/).pop().replace(/\.\w+$/, "") || W.program;
     }
     if (kind === "plugin") {
-      return window.CommanderButtonCards.nameIn(actionsOf(ctx, step.plugin), step.action);
+      return nameOfAction(ctx, work, step);
     }
     return { open: W.onButton.open, game: step.game, state: W.onButton.light }[kind] || "";
   }
 
+  function fitted(ctx, work, step) {
+    var text = short(textOf(ctx, work, step), LONGEST_TEXT);
+    var look = { title: text, titleSize: work.titleSize, font: work.font };
+    if (work.fits && D.alike(work.fits.look, look)) {
+      return work.fits.text;
+    }
+    var mine = { look: look, text: text };
+    work.fits = mine;
+    ctx.wait("title", ctx.api.call("fitTitle", look).then(function (res) {
+      var fits = res && res.title;
+      if (!fits || fits === text) {
+        return;
+      }
+      mine.text = kindOf(step) === "keys" ? K.capLabel(step.keys[step.keys.length - 1]) : short(text, fits.length);
+      if (work.fits === mine && work.by.text === "step") {
+        ctx.edit("title", function (w) {
+          w.text = mine.text;
+        });
+      }
+    }, function () {}));
+    return text;
+  }
+
   function follow(ctx, work) {
     if (work.by.text === "step") {
-      work.text = work.steps.map(function (step) {
-        return short(textOf(ctx, step));
-      }).filter(Boolean)[0] || "";
+      var first = work.steps.filter(function (step) {
+        return !!textOf(ctx, work, step);
+      })[0];
+      work.text = first ? fitted(ctx, work, first) : "";
     }
   }
 
@@ -356,13 +392,13 @@
     var number = said("bsteprow-number", "");
     var name = said("bsteprow-name", words.name);
     var what = el("div", "bsteprow-what", [name]);
-    var help = words.help ? F.help({ key: "", text: words.help }) : null;
+    var help = words.help ? F.help({ key: "", name: W.about(words.name), text: words.help }) : null;
     var set = el("div", "bsteprow-set" + (fields.wide ? " wide" : ""), [what].concat(fields.nodes));
     var up = mark(UP, function () { on.move(step, -1); });
     var down = mark(DOWN, function () { on.move(step, 1); });
     var remove = mark(CROSS, function () { on.remove(step); });
     var arrows = el("span", "larrows", [up, down]);
-    var node = el("li", "bsteprow", [arrows, number, set, remove]);
+    var node = el("li", "bsteprow", [number, set, arrows, remove]);
     if (help) {
       what.appendChild(help);
     }

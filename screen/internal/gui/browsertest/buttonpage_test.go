@@ -458,9 +458,11 @@ func TestButtonDraft(t *testing.T) {
 		`[D.newButton(d, 1, 0).titleX, D.newButton(e, 1, 0).titleX]`:    `[null,0.5]`,
 		`D.newButton(d, 1, 0).color`:                                    `"#00AAFF"`,
 		`[{ keys: [] }, { waitMs: 0 }, { run: "" }, { open: "" }, { plugin: "" }, { game: "" }, {}].map(D.stepKind)`: `["keys","wait","run","open","plugin","game",""]`,
-		`D.splitArgs(' a "b c"  "" d"e f" ')`: `["a","b c","","de f"]`,
-		`D.joinArgs(["a", "b c", "", 'd"e'])`: `"a \"b c\" \"\" \"de\""`,
-		`D.joinArgs(null)`:                    `""`,
+		`D.splitArgs(' a "b c"  "" d"e f" ')`:                                             `["a","b c","","de f"]`,
+		`D.joinArgs(["a", "b c", "", 'd"e'])`:                                             `"a \"b c\" \"\" \"d\"\"e\""`,
+		`D.splitArgs(D.joinArgs(["a", "b c", "", 'd"e', '"', '""', 'C:\\x y\\', ' " ']))`: `["a","b c","","d\"e","\"","\"\"","C:\\x y\\"," \" "]`,
+		`D.splitArgs('--x="" "a b')`:                                                      `["--x=","a b"]`,
+		`D.joinArgs(null)`:                                                                `""`,
 	} {
 		var got string
 		p.js(`(function () {

@@ -459,6 +459,7 @@
     deviceProfile: buttonsOf,
     duplicateProfile: addProfile,
     factoryReset: done,
+    fitTitle: function (a) { return filled("fitTitle", { title: a.title }); },
     folderInfo: function (a) { return filled("folderInfo", { dir: a.dir }); },
     gameProfile: function (a) { return gameProfile(a.id); },
     importFont: function () { return filled("path", { path: "media/fonts/example.ttf" }); },

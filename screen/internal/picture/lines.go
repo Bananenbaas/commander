@@ -138,6 +138,20 @@ func FitTitle(s Style) (title, size string) {
 	return w.cut(w.name, w.over[1]) + "\n" + text, s.TitleSize
 }
 
+func CutTitle(s Style) (string, error) {
+	if ok, err := TitleFits(s); ok || err != nil {
+		return s.Title, err
+	}
+	w, err := wordingOf(s)
+	if err != nil {
+		return "", err
+	}
+	if w.name != "" {
+		return w.cut(w.name, w.over[1]) + "\n" + w.cut(w.text, w.sizes[1]), nil
+	}
+	return w.cut(w.text, w.sizes[1]), nil
+}
+
 func (w wording) cut(text string, px int) string {
 	for r := []rune(text); len(r) > 0; r = r[:len(r)-1] {
 		if ok, err := w.fits(string(r), px); ok || err != nil {

@@ -60,6 +60,7 @@
       picture: { path: kept.picture, zoom: kept.pictureZoom, x: kept.pictureX, y: kept.pictureY }, over: overOf(kept),
       steps: steps,
       when: kept.hold ? "while" : kept.confirmMs > 0 ? "after" : "press", confirmMs: kept.confirmMs,
+      held: kept.confirmMs, paused: "", wants: "",
       by: { text: by(kept.title), name: by(value.name || value.whole), symbol: by(kept.symbol), steps: by(steps.length) },
       kept: kept
     };
@@ -103,7 +104,16 @@
 
   function tidy(work) {
     var does = actions(work);
-    if (!does.length || work.when === "while" && (does.length > 1 || D.stepKind(does[0]) !== "keys")) {
+    work.held = work.confirmMs || work.held;
+    if (!does.length) {
+      work.paused = work.when === "press" ? work.paused : work.when;
+      work.when = "press";
+    } else if (work.paused) {
+      work.when = work.paused;
+      work.confirmMs = work.when === "after" ? work.held : 0;
+      work.paused = "";
+    }
+    if (work.when === "while" && (does.length > 1 || D.stepKind(does[0]) !== "keys")) {
       work.when = "press";
     }
     if (work.when !== "after") {

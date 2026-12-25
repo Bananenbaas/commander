@@ -12,7 +12,7 @@ import (
 func init() {
 	comparedTests = append(comparedTests,
 		TestPartsOfThePopup, TestWhatAPartGets, TestOneLevelDeeper, TestLoupeInThePopup, TestKindsOfAButton, TestKindsWithoutAPart,
-		TestFieldsWithALabel, TestChoicesAndTiles, TestExplanationOfAField, TestPopupStandsInThePage, TestLinesOfThePopup, TestPopupInAContrastTheme, TestLayoutOfThePopup,
+		TestFieldsWithALabel, TestChoicesAndTiles, TestExplanationOfAField, TestPopupStandsInThePage, TestLinesOfThePopup, TestTextOnTwoLines, TestNamesOfTheSteps, TestPopupInAContrastTheme, TestLayoutOfThePopup,
 	)
 }
 
@@ -365,7 +365,7 @@ func TestChoicesAndTiles(t *testing.T) {
 	same(t, "the tiles", pressed(), "a false -1, b true 0, c false -1, d false -1, e false -1")
 	var tile string
 	p.js(`(function (n) { return n.getAttribute("aria-label") + " " + n.title + " " + n.textContent; }(document.querySelector('[data-key="t:a"]')))`, &tile)
-	same(t, "a tile with only a sign", tile, "A A ")
+	same(t, "a tile with only a sign", tile, "A  ")
 	p.setFocus(keyed("t:b"))
 	for _, step := range []struct{ key, to string }{{"ArrowDown", "t:e"}, {"ArrowDown", "t:e"}, {"ArrowUp", "t:b"}, {"ArrowRight", "t:c"}, {"ArrowDown", "t:e"}, {"ArrowRight", "t:a"}} {
 		p.press(step.key, 0)
@@ -374,6 +374,46 @@ func TestChoicesAndTiles(t *testing.T) {
 	same(t, "what moving over the tiles picks", p.picked(), "")
 	p.press("Enter", 0)
 	same(t, "what Enter picks", p.picked(), "a")
+}
+
+func TestTextOnTwoLines(t *testing.T) {
+	p := open(t, screen{width: 1150, height: 950})
+	p.next("deviceProfile", aProfile("n1", aButton(0, "Fuel\nPump", nil), aButton(1, "Horn", nil)))
+	p.wake()
+	clicking(at(1), changeShows)(p)
+	one := p.side(popupText)
+	clicking(popupCancel, at(0), changeShows)(p)
+	two := p.side(popupText)
+	same(t, "the text", p.value(popupText), "Fuel\nPump")
+	if two.Bottom-two.Top < one.Bottom-one.Top+15 {
+		t.Errorf("a text on two lines stands in %.0f px, one on one line in %.0f px", two.Bottom-two.Top, one.Bottom-one.Top)
+	}
+	var unlabeled []string
+	p.js("testLayout.unlabeled()", &unlabeled)
+	same(t, "the fields without a visible label", unlabeled, []string{})
+	p.setFocus(popupText)
+	p.press("End", withCtrl)
+	p.do("Input.insertText", object{"text": "x"})
+	p.forward(0)
+	p.press("Enter", withShift)
+	p.forward(time.Second)
+	p.popupOpen("after Enter", false)
+	p.savedButton(0, object{"title": "Fuel\nPumpx"})
+	clicking(changeShows)(p)
+	p.retype(popupText, "Fuel")
+	near(t, "the height with the text on one line", p.side(popupText).Bottom-p.side(popupText).Top, one.Bottom-one.Top)
+}
+
+func TestNamesOfTheSteps(t *testing.T) {
+	names := func(p *page) (out []string) {
+		p.js(`Array.from(document.querySelectorAll('[data-key^="pop:step:"]')).map(function (n) { return n.getAttribute("aria-label") || n.textContent; })`, &out)
+		return out
+	}
+	p := open(t, screen{})
+	clicking(at(8))(p)
+	same(t, "the names of the steps", names(p), []string{"1 What this button shows", "2 How it looks", "3 What this button does"})
+	clicking(popupCancel, at(0), changeShows)(p)
+	same(t, "the names without a number", names(p), []string{"What this button shows", "How it looks"})
 }
 
 func TestExplanationOfAField(t *testing.T) {

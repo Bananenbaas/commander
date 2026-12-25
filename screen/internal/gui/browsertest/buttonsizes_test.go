@@ -10,7 +10,7 @@ import (
 )
 
 func init() {
-	comparedTests = append(comparedTests, TestButtonSizes, TestLinesOfTheButtonPage, TestButtonPageInEveryRoom, TestButtonPageFollowsTheRoom, TestButtonPageInLittleRoom)
+	comparedTests = append(comparedTests, TestButtonSizes, TestLinesOfTheButtonPage, TestButtonPageInEveryRoom, TestButtonPageFollowsTheRoom, TestButtonPageInLittleRoom, TestPageWithWordsTwiceAsLong)
 }
 
 type buttonSizes struct {
@@ -75,6 +75,41 @@ func (p *page) wideGrid() {
 		wide.show("desktop");
 	}(document.querySelector(".bpage"))), 0`, nil)
 	p.forward(time.Second)
+}
+
+const twiceAsLong = `(function () {
+	var words = null;
+	function twice(text) { return text && !/^[{A-Z ]*[}]?$/.test(text) ? text + " " + text : text; }
+	function doubled(v) {
+		Object.keys(v).forEach(function (k) {
+			var one = v[k];
+			if (typeof one === "string") {
+				v[k] = twice(one);
+			} else if (typeof one === "function") {
+				v[k] = function () { return twice(one.apply(null, arguments)); };
+			} else if (k !== "fonts") {
+				doubled(one);
+			}
+		});
+	}
+	Object.defineProperty(window, "CommanderButtonWords", { get: function () { return words; }, set: function (v) { doubled(v); words = v; } });
+}());`
+
+func TestPageWithWordsTwiceAsLong(t *testing.T) {
+	for _, theme := range themes {
+		for _, on := range buttonPages {
+			t.Run(on.name+" "+theme, func(t *testing.T) {
+				t.Parallel()
+				p := open(t, screen{theme: theme, width: 1150, height: 950, before: twiceAsLong})
+				p.buttonPage(on.name, on.page, on.tab)
+				same(t, "the word on Delete", p.say(deleteButton), "Delete Delete")
+				for _, size := range []struct{ width, height int }{{1150, 950}, {900, 600}} {
+					p.resize(size.width, size.height)
+					p.layout(t, fmt.Sprintf("button page twice %s %s %d", on.name, theme, size.width))
+				}
+			})
+		}
+	}
 }
 
 type side struct{ Left, Top, Right, Bottom float64 }

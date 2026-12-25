@@ -88,7 +88,6 @@
     var round = 0;
     var problem = "";
     var told = [];
-    var pick = window.CommanderCommon.newest();
     var pngs = pluginPictures(api, failed, tell);
 
     function tell() {
@@ -149,12 +148,14 @@
 
     function ofPlugin(path) {
       var stem = stemOf(path);
-      return [].concat.apply([], plugins().map(function (p) {
+      var all = [].concat.apply([], plugins().map(function (p) {
         return p.entries;
-      })).filter(function (e) {
-        var name = (e.plugin + "-" + e.args.id).toLowerCase();
-        return stem === name || stem.replace(/-\d+$/, "") === name;
-      })[0] || null;
+      }));
+      return [stem, stem.replace(/-\d+$/, "")].map(function (name) {
+        return all.filter(function (e) {
+          return (e.plugin + "-" + e.args.id).toLowerCase() === name;
+        })[0];
+      }).filter(Boolean)[0] || null;
     }
 
     function entryOf(path) {
@@ -185,6 +186,7 @@
       if (entry && entry.call) {
         taken[path] = entry.id;
       }
+      problem = "";
       ctx.edit("symbol", function (w) {
         placeText(w, ctx.device.newTitle, path);
         w.symbol = path;
@@ -210,7 +212,7 @@
         told.push(fn);
       },
       take: function (ctx, entry, after) {
-        var isLast = pick();
+        var isLast = ctx.turns.next("symbol");
         if (!entry.call) {
           use(ctx, entry, entry.path, after);
           return;
@@ -225,13 +227,10 @@
         }));
       },
       takeFile: function (ctx, after, done) {
-        var isLast = pick();
         fromFile(ctx, {
           field: "symbol", dialog: "__pickPicture", call: "importPicture", args: { kind: "symbol" }, lead: W.shows.noFile, done: done,
           use: function (path) {
-            if (isLast()) {
-              use(ctx, null, path, after);
-            }
+            use(ctx, null, path, after);
           }
         });
       }
@@ -240,12 +239,20 @@
 
   function fromFile(ctx, o) {
     ctx.edit(o.field, function () {});
+    var isFree = ctx.turns.now(o.field);
     ctx.wait(o.field, ctx.api.call(o.dialog).then(function (res) {
       var path = res && typeof res.path === "string" ? res.path : "";
-      return !path ? "" : ctx.api.call(o.call, Object.assign({ path: path }, o.args)).then(function (got) {
-        o.use(pathIn(got));
+      if (!path || !isFree()) {
+        return "";
+      }
+      var isLast = ctx.turns.next(o.field);
+      return ctx.api.call(o.call, Object.assign({ path: path }, o.args)).then(function (got) {
+        var taken = pathIn(got);
+        if (isLast()) {
+          o.use(taken);
+        }
       }, function (err) {
-        return o.says || ctx.api.plainError(o.lead, err);
+        return !isLast() ? "" : o.says || ctx.api.plainError(o.lead, err);
       });
     }, function (err) {
       return ctx.api.plainError(W.shows.noDialog, err);

@@ -51,6 +51,7 @@
     b.setAttribute("data-key", "pop:step:" + step);
     if (numbered) {
       b.appendChild(build("span", "bpop-number")).textContent = String(step);
+      b.setAttribute("aria-label", step + " " + STEPS[step].name);
     }
     b.appendChild(build("span", "")).textContent = STEPS[step].name;
     b.addEventListener("click", function () {
@@ -128,6 +129,40 @@
       e.preventDefault();
       all[e.shiftKey ? all.length - 1 : 0].focus();
     }
+  }
+
+  function oneThing(dialog) {
+    var pressed = null;
+    function thing(e) {
+      return e.target.closest("button, input, select, textarea, [role='option']") || e.target;
+    }
+    ["mousedown", "click"].forEach(function (type) {
+      dialog.addEventListener(type, function (e) {
+        if (e.detail < 2) {
+          pressed = thing(e);
+        } else if (thing(e) !== pressed) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }, true);
+    });
+  }
+
+  function turns() {
+    var last = {};
+    function now(field) {
+      var mine = last[field];
+      return function () {
+        return last[field] === mine;
+      };
+    }
+    return {
+      now: now,
+      next: function (field) {
+        last[field] = {};
+        return now(field);
+      }
+    };
   }
 
   function problems() {
@@ -219,7 +254,7 @@
       step: function () {
         return p.step;
       },
-      edit: act.edit, wait: p.answers.wait, errors: p.problems.ask, deeper: act.deeper, up: act.up, say: act.say, button: button,
+      edit: act.edit, wait: p.answers.wait, turns: turns(), errors: p.problems.ask, deeper: act.deeper, up: act.up, say: act.say, button: button,
       preview: function () {
         return latest(button());
       },
@@ -241,7 +276,7 @@
     var p = {
       place: { page: o.place.page, position: o.place.position }, isNew: !button, work: Work.begin(button, o.place, api.device),
       opened: store.opened(o.place.page, o.place.position), problems: problems(), answers: answers(api, failed),
-      step: 0, far: 0, parts: [], level: null, busy: false, sealed: false, other: null, said: "", text: ""
+      step: 0, far: 0, parts: [], level: null, busy: false, sealed: false, over: false, other: null, said: "", text: ""
     };
     var first = Work.finish(p.work);
     var ui = frame(o.steps, p.isNew, { step: go, cancel: close, back: back, next: next, save: save });
@@ -252,6 +287,7 @@
     if (loupe) {
       ui.side.appendChild(loupe.node);
     }
+    oneThing(ui.dialog);
     ui.dialog.addEventListener("keydown", onKey);
     ui.dialog.addEventListener("cancel", function (e) {
       e.preventDefault();
@@ -296,7 +332,8 @@
       ui.save.hidden = !last;
       ui.next.disabled = !!p.level;
       ui.save.disabled = p.isNew && !Work.showsSomething(p.work);
-      ui.cancel.disabled = ui.back.disabled = p.busy;
+      ui.cancel.disabled = p.busy && p.sealed;
+      ui.back.disabled = p.busy;
       ui.top.inert = ui.mid.inert = p.busy;
       F.setText(ui.save, p.busy ? W.popup.saving : W.popup.save);
       if (p.busy) {
@@ -376,7 +413,7 @@
       fn(p.work);
       Work.tidy(p.work);
       p.said = p.text = "";
-      p.problems.drop(field);
+      [].concat(field).forEach(p.problems.drop);
       refresh();
     }
 
@@ -428,13 +465,21 @@
       }
     }
 
+    function goBack() {
+      return (p.level ? [p.level.part] : p.parts).some(function (part) {
+        return !!part.back && part.back();
+      });
+    }
+
     function onKey(e) {
       if (e.defaultPrevented) {
         return;
       }
       if (e.key === "Escape") {
         e.preventDefault();
-        if (!p.busy && !F.closeTip() && !(loupe && loupe.closeFirst())) {
+        if (p.busy && !p.sealed) {
+          close();
+        } else if (!p.busy && !F.closeTip() && !(loupe && loupe.closeFirst()) && !goBack()) {
           (p.level ? up : close)();
         }
       } else if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "s") {
@@ -442,7 +487,7 @@
         if (!ui.save.hidden) {
           save();
         }
-      } else if (e.key === "Enter" && (e.repeat || e.target.matches("input:not([type='range'])"))) {
+      } else if (e.key === "Enter" && (e.repeat || e.target.matches("input:not([type='range']), textarea"))) {
         e.preventDefault();
         if (!e.repeat) {
           (p.level ? up : ui.next.hidden ? save : next)();
@@ -464,7 +509,16 @@
       draw();
       ui.save.focus();
       p.answers.all(true).then(function (fine) {
-        p.sealed = fine;
+        if (!p.over) {
+          send(fine);
+        }
+      });
+    }
+
+    function send(fine) {
+      p.sealed = fine;
+      draw();
+      Promise.resolve().then(function () {
         return fine ? store.saveButton(p.place.page, p.place.position, Work.finish(p.work), p.opened) : null;
       }).then(answer, function (err) {
         answer({ ok: false, kind: "error", errors: [], text: api.plainError(W.page.notSaved, err) });
@@ -498,7 +552,7 @@
     }
 
     function close() {
-      p.sealed = true;
+      p.sealed = p.over = true;
       unfollow();
       F.closeTip();
       endParts();

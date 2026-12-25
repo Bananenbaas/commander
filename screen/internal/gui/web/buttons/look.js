@@ -142,8 +142,7 @@
     sizes.node.setAttribute("role", "group");
     sizes.node.setAttribute("aria-label", words.size);
     sizes.node.querySelectorAll("button").forEach(function (b, i) {
-      b.title = words[SIZES[i]];
-      b.setAttribute("aria-label", words[SIZES[i]]);
+      F.named(b, words[SIZES[i]]);
     });
     box.appendChild(sizes.node);
     box.appendChild(fonts.node);
@@ -153,6 +152,7 @@
       if (id !== (work.titleSize || "medium")) {
         ctx.edit("titleSize", function (w) {
           w.titleSize = id === "medium" ? "" : id;
+          window.CommanderButtonSteps.follow(ctx, w);
         });
       }
     }
@@ -160,11 +160,14 @@
     function setFont(font) {
       ctx.edit("font", function (w) {
         w.font = font;
+        window.CommanderButtonSteps.follow(ctx, w);
       });
     }
 
     function pickFont(font) {
       if (font !== MORE) {
+        ctx.turns.next("font");
+        busy = false;
         setFont(font);
         return;
       }

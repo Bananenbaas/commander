@@ -11,7 +11,7 @@ import (
 
 func init() {
 	comparedTests = append(comparedTests,
-		TestRecordingInsideThePopup, TestKeysThatEndTheRecording, TestKeyFromTheList, TestRecordingThatIsLeft, TestRecordKeys, TestEndOfRecordKeys,
+		TestRecordingInsideThePopup, TestKeysThatEndTheRecording, TestKeyFromTheList, TestTimeInTheListOfKeys, TestRecordingThatIsLeft, TestRecordKeys, TestEndOfRecordKeys,
 		TestSkippedKeys, TestDialogDuringARecording, TestRecordingOnTheMousePage, TestLayoutOfARecording,
 	)
 }
@@ -186,6 +186,35 @@ func TestKeyFromTheList(t *testing.T) {
 	clicking(ofStep("keys", 0))(p)
 	p.js("testLayout.unlabeled()", &unlabeled)
 	same(t, "the fields without a visible label", unlabeled, []string{})
+}
+
+func TestTimeInTheListOfKeys(t *testing.T) {
+	p := stepsOpen(t, screen{}, object{"steps": []object{pressing("H")}})
+	clicking(addStep, addable("keys"))(p)
+	p.press("Tab", 0)
+	p.focus("after Tab", "pop:record:list")
+	p.forward(time.Minute)
+	same(t, "the box after a minute in the list", p.visible(recordBox), true)
+	p.press("ArrowDown", 0)
+	p.forward(11 * time.Second)
+	p.press("ArrowDown", 0)
+	p.press("Enter", 0)
+	p.forward(time.Second)
+	p.focus("after a key from the list", "pop:record:done")
+	p.forward(time.Minute)
+	same(t, "the box after a minute at Done", p.visible(recordBox), true)
+	p.press("Enter", 0)
+	same(t, "the steps", p.stepRows(), []string{"1 Press keys H |  | ", "2 Press keys Ctrl |  | up, down off, remove | chosen"})
+
+	clicking(ofStep("keys", 0))(p)
+	p.setFocus(recordList)
+	p.forward(time.Minute)
+	p.click(".brecord-text")
+	p.forward(9 * time.Second)
+	same(t, "the box 9 seconds after leaving the list", p.visible(recordBox), true)
+	p.forward(time.Second)
+	same(t, "the box after 10 seconds", p.visible(recordBox), false)
+	p.focus("after 10 seconds", "pop:keys:0")
 }
 
 func TestRecordingThatIsLeft(t *testing.T) {

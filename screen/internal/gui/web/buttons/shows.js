@@ -15,10 +15,11 @@
     var work = ctx.work;
     var node = ctx.api.el("div", "bshow");
     var kinds = F.tiles({ arrows: "move" });
-    var input = F.text({ key: "pop:text", onInput: type });
+    var input = F.text({ key: "pop:text", onInput: type, lines: /\n/.test(work.text) });
     var typed = F.row(words.textOnButton, input);
     var picked = "";
     var hosted = null;
+    var ended = false;
     kinds.node.classList.add("bkinds");
     kinds.node.setAttribute("role", "group");
     kinds.node.setAttribute("aria-label", words.heading);
@@ -38,8 +39,8 @@
     }
 
     function type(text) {
-      ctx.edit("title", function (w) {
-        w.show = "text";
+      ctx.edit(["title", "picture"], function (w) {
+        w.show = w.wants = "text";
         w.text = text;
         w.by.text = "user";
       });
@@ -48,17 +49,31 @@
     function pick(kind) {
       var has = kind === "text" || (kind === "plugin" ? work.value.id : work.picture.path);
       picked = has ? "" : kind;
-      if (has) {
-        ctx.edit(KINDS[kind].field, function (w) {
-          w.show = kind;
-        });
-      } else {
-        refresh();
-      }
-      if (hosted && hosted.part.begin && !has) {
-        hosted.part.begin();
-      } else {
+      ctx.edit([KINDS[kind].field, "picture"], function (w) {
+        w.wants = kind;
+        w.show = has ? kind : w.show;
+      });
+      if (!hosted || !hosted.part.begin || has) {
         focus();
+        return;
+      }
+      var chosen = hosted.part.begin();
+      if (chosen) {
+        chosen.then(function () {
+          goBack(kind);
+        });
+      }
+    }
+
+    function goBack(kind) {
+      if (ended || picked !== kind) {
+        return;
+      }
+      var held = node.contains(document.activeElement);
+      picked = "";
+      refresh();
+      if (held) {
+        kinds.node.querySelector("[data-choice=" + JSON.stringify(kind) + "]").focus();
       }
     }
 
@@ -106,7 +121,11 @@
 
     return {
       node: node, refresh: refresh, focus: focus,
+      back: function () {
+        return !!hosted && !!hosted.part.back && hosted.part.back();
+      },
       end: function () {
+        ended = true;
         if (hosted) {
           hosted.part.end();
         }

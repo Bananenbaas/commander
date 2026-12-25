@@ -14,7 +14,8 @@ func init() {
 	comparedTests = append(comparedTests,
 		TestStepRows, TestStepsComeBackUnchanged, TestFieldsOfTheSteps, TestTimeOfAWait, TestBrowseInAStep, TestBrowseThatFails, TestBrowseForAStepThatIsGone,
 		TestSaveWaitsForBrowse, TestOneStep, TestOrderOfTheSteps, TestRemoveAStep, TestStepWithTheFocus, TestStatusLightOfAButton,
-		TestWhenTheButtonRuns, TestHowLongToHold, TestExplanationOfAStep, TestTextFromTheFirstStep, TestTextThatFitsOnAButton,
+		TestWhenTheButtonRuns, TestHowLongToHold, TestHoldOfAReplacedStep, TestHoldInView, TestTabReachesTheArrows, TestQuotesInArguments, TestSaveWithoutAStep,
+		TestExplanationOfAStep, TestTextFromTheFirstStep, TestTextOfAnActionThatGoes, TestTextThatFitsOnAButton,
 		TestAddStep, TestStepsToAdd, TestPluginActionFromTheMenu, TestLinesOfTheSteps, TestLayoutOfTheSteps,
 	)
 }
@@ -374,15 +375,29 @@ func TestStepWithTheFocus(t *testing.T) {
 	near(t, "the height of the chosen step", p.side(stepRow+":nth-child(2)").Bottom-p.side(stepRow+":nth-child(2)").Top, high.Bottom-high.Top)
 	p.setFocus(ofStep("keys", 2))
 	p.press("Tab", 0)
-	p.focus("after Tab in the last step", "pop:remove:2")
+	p.focus("after Tab in the last step", "pop:up:2")
 	same(t, "the chosen step", chosen(), "[3]")
-	p.press("Tab", withShift)
-	p.press("Tab", withShift)
-	p.press("Tab", withShift)
-	p.focus("Shift+Tab reaches the arrow", "pop:up:2")
-	p.press("Tab", withShift)
-	p.focus("and the step before", "pop:keys:1")
+	p.press("Tab", 0)
+	p.focus("after another Tab", "pop:remove:2")
+	for range 4 {
+		p.press("Tab", withShift)
+	}
+	p.focus("Shift+Tab reaches the step before", "pop:keys:1")
 	same(t, "the chosen step then", chosen(), "[2]")
+}
+
+func TestTabReachesTheArrows(t *testing.T) {
+	p := stepsOpen(t, screen{}, threeSteps())
+	p.focus("at the start", "pop:keys:0")
+	round := []string{}
+	for range 12 {
+		p.press("Tab", 0)
+		round = append(round, strings.TrimPrefix(p.seen().Focus, "pop:"))
+	}
+	same(t, "Tab goes to", round, []string{"down:0", "remove:0", "help:1", "keys:1", "up:1", "down:1", "remove:1", "help:2", "keys:2", "up:2", "remove:2", "add"})
+	if arrows, number := p.side(stepRow+":nth-child(3) .larrows"), p.side(stepRow+":nth-child(3) .bsteprow-number"); arrows.Right > number.Left {
+		t.Errorf("the arrows end at %.0f, the number begins at %.0f", arrows.Right, number.Left)
+	}
 }
 
 func TestStatusLightOfAButton(t *testing.T) {
@@ -500,6 +515,111 @@ func TestHowLongToHold(t *testing.T) {
 	same(t, "the time after a move", says(), "5.0 s")
 }
 
+func TestHoldOfAReplacedStep(t *testing.T) {
+	refuel := object{"plugin": "gauges", "action": "refuel"}
+	held := func(more object) *page { return stepsOpen(t, screen{setup: gauges()}, more) }
+	says := func(p *page) string { return p.whenItRuns() + " / " + p.say(".bslide") }
+	const after = "When you press, After you hold now / 3.5 s"
+
+	t.Run("the same step again", func(t *testing.T) {
+		p := held(object{"confirmMs": 3500, "steps": []object{refuel}})
+		clicking(ofStep("remove", 0))(p)
+		same(t, "the choices without a step", p.whenItRuns(), "")
+		clicking(keyed("pop:line:gauges:refuel"))(p)
+		same(t, "with a step again", says(p), after)
+		clicking(atPress)(p)
+		same(t, "after When you press", says(p), "When you press now, After you hold / ")
+		clicking(atAfter)(p)
+		same(t, "after going back", says(p), after)
+		p.fromNow()
+		clicking(popupSave)(p)
+		same(t, "the time that is saved", p.sentButton()["confirmMs"], any(3500.0))
+	})
+	t.Run("only a status light", func(t *testing.T) {
+		p := held(object{"confirmMs": 3500, "state": "Radio", "steps": []object{refuel}})
+		p.fromNow()
+		clicking(ofStep("remove", 0), popupSave)(p)
+		same(t, "the time of only a status light", p.sentButton()["confirmMs"], any(0.0))
+	})
+	t.Run("While you hold", func(t *testing.T) {
+		p := held(object{"hold": true})
+		clicking(ofStep("remove", 0), addable("keys"))(p)
+		p.chord("KeyB")
+		same(t, "While you hold with other keys", p.whenItRuns(), "When you press, After you hold, While you hold now")
+		clicking(ofStep("remove", 0), addable("wait"))(p)
+		same(t, "While you hold with a wait", p.whenItRuns(), "When you press now, After you hold")
+	})
+}
+
+func TestHoldInView(t *testing.T) {
+	each(t, bothDevices, func(t *testing.T, c onDevice) {
+		p := open(t, screen{width: 900, height: 600})
+		p.next("deviceProfile", aProfile("b1", aButton(0, "Lights", object{"steps": []object{pressing("A"), pressing("B"), pressing("C")}}), aButton(1, "One", nil)))
+		if c.page == "kb7" {
+			p.wake()
+		} else {
+			p.visitTab(c.page, c.tab)
+		}
+		whole := func(what, selector string) {
+			t.Helper()
+			box, room := p.side(selector), p.side(".bpop-body")
+			if box.Top < room.Top || box.Bottom > room.Bottom {
+				t.Errorf("%s stands from %.0f to %.0f, what shows from %.0f to %.0f", what, box.Top, box.Bottom, room.Top, room.Bottom)
+			}
+		}
+		clicking(at(0), changeDoes, atAfter)(p)
+		whole("the slider after a click", ".bruns > .bfield:nth-child(2)")
+		clicking(atPress)(p)
+		p.setFocus(atPress)
+		p.press("ArrowRight", 0)
+		whole("the slider after an arrow", ".bruns > .bfield:nth-child(2)")
+		whole("the choice with the focus", atAfter)
+		clicking(popupCancel, at(1), changeDoes, atWhile)(p)
+		whole("the line of While you hold", ".bruns > .note")
+	})
+}
+
+func TestQuotesInArguments(t *testing.T) {
+	p := stepsOpen(t, screen{}, object{"steps": []object{{"run": "a.exe", "args": []string{`say "hi"`, "x", `"`, ""}}}})
+	same(t, "the arguments", p.value(ofStep("arguments", 0)), `"say ""hi""" x """" ""`)
+	p.setFocus(ofStep("arguments", 0))
+	p.press("Home", 0)
+	p.do("Input.insertText", object{"text": "y "})
+	p.forward(0)
+	p.fromNow()
+	clicking(popupSave)(p)
+	same(t, "the arguments that are saved", p.sentSteps(), `[{"args":["y","say \"hi\"","x","\"",""],"run":"a.exe"}]`)
+	same(t, "the arguments in the card", p.lines(secondCard)[0], `Start a program: a.exe y "say ""hi""" x """" ""`)
+}
+
+func TestSaveWithoutAStep(t *testing.T) {
+	each(t, map[string]struct {
+		c      onDevice
+		states []string
+		want   string
+	}{
+		"KB7":                       {bothDevices["KB7"], []string{"Radio"}, needsAStep},
+		"KB7 without status lights": {bothDevices["KB7"], []string{}, "Add at least one step."},
+		"DisplayPad":                {bothDevices["DisplayPad"], []string{}, "Add at least one step."},
+	}, func(t *testing.T, c struct {
+		c      onDevice
+		states []string
+		want   string
+	}) {
+		p := open(t, screen{})
+		p.next("deviceProfile", object{"change": object{"version": "n1", "states": c.states}})
+		if c.c.page == "kb7" {
+			p.wake()
+		} else {
+			p.visitTab(c.c.page, c.c.tab)
+		}
+		clicking(at(9))(p)
+		p.write(popupText, "Hello")
+		clicking(popupNext, popupNext, popupSave)(p)
+		same(t, "the foot", p.footSays(), c.want)
+	})
+}
+
 func TestExplanationOfAStep(t *testing.T) {
 	const words = "Waits this long before the next step."
 	p := stepsOpen(t, screen{}, everyStep())
@@ -523,6 +643,9 @@ func TestExplanationOfAStep(t *testing.T) {
 	same(t, "the explanation after a click", tip(), words)
 	var kinds []string
 	p.js(`Array.from(document.querySelectorAll('[data-key^="pop:help:"]')).map(function (n) { return n.dataset.key; })`, &kinds)
+	var names []string
+	p.js(`Array.from(document.querySelectorAll('[data-key^="pop:help:"]')).map(function (n) { return n.getAttribute("aria-label"); })`, &names)
+	same(t, "their names", names, []string{"About Press keys", "About Wait", "About Start a program", "About Open a website, file or folder", "About Switch game profile"})
 	same(t, "the steps with an explanation", kinds, []string{"pop:help:0", "pop:help:1", "pop:help:2", "pop:help:3", "pop:help:5"})
 }
 
@@ -548,6 +671,7 @@ func newStepsWith(t *testing.T, s screen, typed string) *page {
 		document.body.appendChild(said);
 		CommanderButtonStage.create = function (ctx) {
 			var made = create(ctx), refresh = made.refresh;
+			window.testCtx = ctx;
 			made.refresh = function () { said.textContent = ctx.button().title; refresh(); };
 			return made;
 		};
@@ -593,22 +717,42 @@ func TestTextFromTheFirstStep(t *testing.T) {
 	same(t, "the text of a status light", p.nowTitled(), "Light")
 }
 
+func TestTextOfAnActionThatGoes(t *testing.T) {
+	p := newStepsWith(t, screen{setup: withPlugins(thePlugin())}, "")
+	clicking(keyed("pop:group:sc:Ship"), keyed("pop:line:sc:ship_lights_toggle"))(p)
+	same(t, "the text of the action", p.nowTitled(), "Ship lights: toggle")
+	p.js(`testCtx.plugins = function () { return []; }, 0`, nil)
+	clicking(addStep, addable("wait"))(p)
+	same(t, "the text after another step", p.nowTitled(), "Ship lights: toggle")
+	p.setFocus(ofStep("time", 1))
+	p.forward(0)
+	clicking(ofStep("up", 1))(p)
+	same(t, "the text after another order", p.nowTitled(), "Ship lights: toggle")
+}
+
 func TestTextThatFitsOnAButton(t *testing.T) {
+	const fits = 18
 	p := open(t, screen{})
 	for step, want := range map[string]string{
 		`{ keys: ["LCtrl", "LShift", "F9"] }`:                                 "Ctrl+Shift+F9",
 		`{ keys: ["LCtrl", "LShift", "PageDown"] }`:                           "Page Down",
 		`{ run: "C:\\Games\\Microsoft Flight Simulator 2024.exe", args: [] }`: "Microsoft Flight",
-		`{ run: "C:\\Games\\AVeryLongNameWithoutSpaces.exe", args: [] }`:      "AVeryLongNameWithout",
+		`{ run: "C:\\Games\\AVeryLongNameWithoutSpaces.exe", args: [] }`:      "AVeryLongNameWitho",
 		`{ game: "Star Citizen" }`:                                            "Star Citizen",
 		`{ plugin: "gauges", action: "refuel" }`:                              "Refuel",
 		`{ plugin: "gone", action: "refuel" }`:                                "refuel",
+		`{ plugin: "gauges", action: "ship" }`:                                "Ship lights",
 	} {
 		var got string
-		p.js(`(function (work) {
-			CommanderButtonSteps.follow({ plugins: function () { return [{ id: "gauges", actions: [{ id: "refuel", name: "Refuel" }] }]; } }, work);
-			return work.text;
-		}({ by: { text: "step" }, text: "", steps: [`+step+`] }))`, &got)
+		p.js(`(function (work, measured) {
+			CommanderButtonSteps.follow({
+				plugins: function () { return [{ id: "gauges", actions: [{ id: "refuel", name: "Refuel" }, { id: "ship", name: "Ship lights: toggle" }] }]; },
+				api: { call: function (name, look) { return Promise.resolve({ title: look.title.slice(0, `+fmt.Sprint(fits)+`) }); } },
+				wait: function (field, promise) { measured = promise; },
+				edit: function (field, fn) { fn(work); }
+			}, work);
+			return measured.then(function () { return work.text; });
+		}({ by: { text: "step" }, text: "", titleSize: "", font: "", steps: [`+step+`] }))`, &got)
 		same(t, step, got, want)
 	}
 }
