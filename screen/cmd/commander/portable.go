@@ -3,6 +3,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -36,10 +37,10 @@ func builtIn(id string) bool {
 	return slices.ContainsFunc(modules, func(m module.Module) bool { return string(m.Info().ID) == id })
 }
 
-func takeOverSettings(exe, portable string, logf func(string, ...any), dirs ...string) {
+func takeOverSettings(exe, portable string, logf func(string, ...any), dirs ...string) error {
 	config := portableConfig(exe)
 	if config == "" || portable != "" {
-		return
+		return nil
 	}
 	for _, dir := range dirs {
 		if dir == "" || !sameFolder(dir, config) {
@@ -48,7 +49,7 @@ func takeOverSettings(exe, portable string, logf func(string, ...any), dirs ...s
 		folder, err := filepath.Abs(dir)
 		if err != nil {
 			logf("the settings in %s are not taken over: %v", portableHome(config), err)
-			return
+			return err
 		}
 		took, err := appdata.TakeOverPortable(portableHome(config), folder, builtIn, module.CheckName)
 		if err != nil {
@@ -56,19 +57,21 @@ func takeOverSettings(exe, portable string, logf func(string, ...any), dirs ...s
 		} else if took {
 			logf("the preferences in %s are taken over, without its updates and log settings; a plugin allowed only there asks again when it is switched on", portableHome(config))
 		}
-		return
+		return err
 	}
+	return nil
 }
 
-func takeOverAtSetup(sa setupArgs, exe, portable string, logf func(string, ...any)) {
+func takeOverAtSetup(sa setupArgs, exe, portable string, logf func(string, ...any)) error {
 	saved, err := appdata.LoadFolder()
 	if err != nil {
 		logf("setup: reading the settings: %v", err)
 	}
-	takeOverSettings(exe, portable, logf, sa.dir, saved)
+	err = takeOverSettings(exe, portable, logf, sa.dir, saved)
 	if sa.movedFrom != "" {
-		takeOverSettings(filepath.Join(sa.movedFrom, installedExe), "", logf, sa.dir, saved)
+		err = errors.Join(err, takeOverSettings(filepath.Join(sa.movedFrom, installedExe), "", logf, sa.dir, saved))
 	}
+	return err
 }
 
 func samePath(a, b string) bool {

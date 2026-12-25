@@ -127,6 +127,8 @@ const
   REPLACE_RIGHTS = $100D0040;
   DELETE_RIGHT = $10000;
 
+  LOST_PREFERENCES = 3;
+
 type
   TSHFileOpStruct = record
     Wnd: HWND;
@@ -177,7 +179,7 @@ var
   StartPage: TWizardPage;
   AutostartBox, UpdatesBox: TNewCheckBox;
   PreviousDir, PreviousUninstaller, UserSid, ToldAbout: String;
-  AppDirIsNew: Boolean;
+  AppDirIsNew, RightsUnknown: Boolean;
   { What the uninstaller deletes after the program is gone: the
     configuration folder ('' keeps it) and Commander's settings and logs. }
   ConfigToDelete, KeptFolder: String;
@@ -397,13 +399,17 @@ var
 begin
   Result := '';
   Code := GetNamedSecurityInfo(Dir, 1, OWNER_AND_DACL, 0, 0, 0, 0, Descriptor);
-  if Code <> 0 then begin
-    Log('Could not read the rights of ' + Dir + ': ' + SysErrorMessage(Code));
-    Exit;
+  if Code <> 0 then
+    Log('Could not read the rights of ' + Dir + ': ' + SysErrorMessage(Code))
+  else begin
+    if DescriptorToText(Descriptor, 1, OWNER_AND_DACL, Text, 0) then
+      Result := TakeText(Text)
+    else
+      Log('Could not read the rights of ' + Dir + ' as text');
+    LocalFree(Descriptor);
   end;
-  if DescriptorToText(Descriptor, 1, OWNER_AND_DACL, Text, 0) then
-    Result := TakeText(Text);
-  LocalFree(Descriptor);
+  if Result = '' then
+    RightsUnknown := True;
 end;
 
 function RightsMask(const Rights: String): Cardinal;
@@ -500,6 +506,7 @@ var
   D: String;
   Mask: Cardinal;
 begin
+  RightsUnknown := False;
   Result := OthersHave(FolderRights(Dir), CHANGE_RIGHTS, True);
   D := Dir;
   while not Result and (ExtractFileDir(D) <> D) do begin
@@ -509,6 +516,16 @@ begin
       Mask := Mask and not DELETE_RIGHT;
     Result := OthersHave(FolderRights(D), Mask, False);
   end;
+  if Result then
+    RightsUnknown := False
+  else
+    Result := RightsUnknown;
+end;
+
+procedure LogOthers(const Dir: String);
+begin
+  if not RightsUnknown then
+    Log('Other accounts on this PC can change files in ' + Dir);
 end;
 
 function CreateProtected(const Dir: String): Boolean;
@@ -550,7 +567,7 @@ begin
   if not RemoveDir(App) or not CreateProgramFolder(App) then
     Log('Could not protect ' + App);
   if OthersCanChange(App) then
-    Log('Other accounts on this PC can change files in ' + App);
+    LogOthers(App);
 end;
 
 function CanSaveIn(const Dir: String; var ByOthers: Boolean): Boolean;
@@ -603,8 +620,7 @@ end;
 function HasOtherCommander(const Dir: String): Boolean;
 begin
   Result := FileExists(AddBackslash(Dir) + 'commander.exe') and
-    not SameDir(Dir, PreviousDir) and
-    (not SameDir(Dir, KnownDir) or DirExists(AddBackslash(Dir) + 'config'));
+    not SameDir(Dir, PreviousDir);
 end;
 
 function HasFile(const Dir, Pattern: String): Boolean;
@@ -628,8 +644,12 @@ begin
     SameDir(Dir, ExpandConstant('{userdesktop}')) or
     SameDir(Dir, ExpandConstant('{userappdata}')) or
     SameDir(Dir, ExpandConstant('{localappdata}')) or
-    SameDir(Dir, ExpandConstant('{commonappdata}')) or
-    HasFile(Dir, 'LICENSE.txt') or
+    SameDir(Dir, ExpandConstant('{commonappdata}'));
+end;
+
+function HasOurNames(const Dir: String): Boolean;
+begin
+  Result := HasFile(Dir, 'LICENSE.txt') or
     HasFile(Dir, 'OFL-*.txt') or
     HasFile(Dir, 'THIRD-PARTY-NOTICES.txt');
 end;
@@ -639,10 +659,11 @@ begin
   Result := '';
   if HasOtherCommander(Dir) then
     Result := 'There''s already a commander.exe in ' + Dir + '. Choose another folder.'
+  else if (not SameDir(Dir, KnownDir) and UsedForOtherThings(Dir)) or
+    (not SameDir(Dir, PreviousDir) and HasOurNames(Dir)) then
+    Result := 'Commander needs a folder of its own, and ' + Dir + ' is used for other things. Choose another folder.'
   else if not SameDir(Dir, KnownDir) then begin
-    if UsedForOtherThings(Dir) then
-      Result := 'Commander needs a folder of its own, and ' + Dir + ' is used for other things. Choose another folder.'
-    else if InDir(Dir, DefaultFolder) then
+    if InDir(Dir, DefaultFolder) then
       Result := 'Commander keeps its settings in ' + DefaultFolder + '. Choose another folder for the program.'
     else if InDir(Dir, ExpandConstant('{userappdata}\Commander')) then
       Result := 'Commander keeps its settings in ' + ExpandConstant('{userappdata}\Commander') + '. Choose another folder for the program.'
@@ -789,14 +810,18 @@ begin
 end;
 
 function AcceptsOthers(const Dir: String): Boolean;
+var
+  Why: String;
 begin
   Result := True;
-  if SameDir(Dir, KnownDir) or SameDir(Dir, ToldAbout) then
+  LogOthers(Dir);
+  if SameDir(Dir, PreviousDir) or SameDir(Dir, ToldAbout) then
     Exit;
-  Log('Other accounts on this PC can change files in ' + Dir);
+  Why := 'People with another account on this PC can change files in ' + Dir + '. They could replace Commander with another program.';
+  if RightsUnknown then
+    Why := 'The Setup can''t check who can change files in ' + Dir + '. If people with another account on this PC can, they could replace Commander with another program.';
   if not WizardSilent then
-    Result := SuppressibleTaskDialogMsgBox('Use this folder for Commander?',
-      'People with another account on this PC can change files in ' + Dir + '. They could replace Commander with another program.',
+    Result := SuppressibleTaskDialogMsgBox('Use this folder for Commander?', Why,
       mbConfirmation, MB_OKCANCEL, ['Use this folder', 'Choose another folder'], 0, IDOK) = IDOK;
   if Result then
     ToldAbout := Dir;
@@ -845,11 +870,13 @@ begin
     Result := 'Commander is installed in ' + ExpandConstant('{app}') + '.';
 end;
 
-function FinishText(const Ready, OldStays: Boolean): String;
+function FinishText(const Ready, Kept, OldStays: Boolean): String;
 begin
   Result := 'Commander is now installed in ' + ExpandConstant('{app}') + '.';
   if not Ready then
     Result := Result + #13#10 + 'Could not save all your choices. Run the Setup again and set the configuration folder, Start with Windows and the update check once more.';
+  if not Kept then
+    Result := Result + #13#10 + 'Could not keep some of your settings, such as the theme and device names. Set them again in Commander.';
   if OldStays then
     Result := Result + #13#10 + 'The old program is still there: ' + PreviousExe + '. When the new one works, you can delete the old one.';
 end;
@@ -858,7 +885,7 @@ procedure CurStepChanged(CurStep: TSetupStep);
 var
   Params: String;
   Code: Integer;
-  Ready, OldStays: Boolean;
+  Ready, Kept, OldStays: Boolean;
   Kind: TMsgBoxType;
 begin
   if CurStep = ssInstall then
@@ -876,13 +903,14 @@ begin
     Log('commander.exe --setup did not start: ' + SysErrorMessage(Code))
   else if Code <> 0 then
     Log('commander.exe --setup ended with ' + IntToStr(Code) + '; Commander''s log says why');
-  Ready := Ready and (Code = 0);
+  Kept := not Ready or (Code <> LOST_PREFERENCES);
+  Ready := Ready and ((Code = 0) or not Kept);
   OldStays := False;
   if Moved then begin
-    if Ready then
+    if Ready and Kept then
       RemovePrevious(PreviousDir, PreviousUninstaller, ExpandConstant('{app}'))
     else
-      Log('The Commander in ' + PreviousDir + ' stays, as the new one is not set up');
+      Log('The Commander in ' + PreviousDir + ' stays, as the new one did not get all its settings');
     OldStays := FileExists(PreviousExe) and not SharesFiles(ExpandConstant('{app}'), PreviousDir);
     if OldStays then
       Log('The old program is still there: ' + PreviousExe);
@@ -890,8 +918,8 @@ begin
   Kind := mbInformation;
   if not Ready then
     Kind := mbError;
-  if (not Ready or OldStays) and not WizardSilent then
-    SuppressibleMsgBox(FinishText(Ready, OldStays), Kind, MB_OK, IDOK);
+  if (not Ready or not Kept or OldStays) and not WizardSilent then
+    SuppressibleMsgBox(FinishText(Ready, Kept, OldStays), Kind, MB_OK, IDOK);
 end;
 
 { SafeToDelete keeps the uninstaller from offering a folder that is more

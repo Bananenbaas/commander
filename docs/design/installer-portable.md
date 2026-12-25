@@ -199,11 +199,11 @@ disk; the README says it can be deleted.
   page in its turn refuses a folder that holds the program folder, unless the
   settings already name it.
 
-The folder Commander is installed in now, or the default on a first install,
-is only tried, with one exception: the default folder is refused when it holds
-the portable version (`commander.exe` with `config\` next to it). So a silent
-install without `/DIR` goes on as before unless that is there; one with
-a refused `/DIR` ends before anything is installed.
+The folder Commander is installed in now is only tried. On a first install the
+default folder is tried too, and refused when it has a `commander.exe` or one of
+the Setup's text files: the Setup didn't put them there, and would write over
+them. A silent install into a refused folder, with `/DIR` or without, ends before
+anything is installed.
 `DirExistsWarning=no`: a folder that is there is fine, and Inno's question
 about it would stop a silent install.
 
@@ -225,9 +225,10 @@ under this user's account. So:
   someone who can rename a folder above it can put another one in its place, of
   every folder above it. For a missing folder it makes the folder for the try
   above and reads what it got. A drive without rights, such as exFAT, counts as
-  open to everyone. When Windows doesn't tell the rights, the log says so and the
-  page asks nothing. The default folder and the one Commander is in now are not
-  asked about; a silent install only writes it to the log.
+  open to everyone. When Windows doesn't tell the rights of one of these folders,
+  the page asks the same question and says that it can't check them. The folder
+  Commander is in now is not asked about, as the user chose it before. For that
+  folder, and in a silent install, only the log says it.
 
 `CHANGE_RIGHTS` in the script are the rights to add a file or a folder, to delete
 and to take over the rights; `REPLACE_RIGHTS`, for the folders above, those to
@@ -266,7 +267,8 @@ nothing is taken over. The take-over runs at the
 start and before `--setup` saves the Setup's choices, so those win; after a
 move `--setup` also looks in the old program folder. When
 either file can't be read or the save fails, both stay as they were and the
-log says why.
+log says why. `--setup` then ends with 3 when the choices themselves are saved, and
+the Setup says that some settings were not kept.
 
 Other accounts may be able to write to that folder, or the file may come from
 someone else, so only these keys come over, and only with a value Commander
@@ -299,10 +301,13 @@ move that fails halfway leaves a Commander that works:
   touched;
 - `--setup` didn't start or failed: both programs stay. The entry and the
   shortcut name the new one;
+- `--setup` ended with 3: both stay, and the new one is set up. A second Setup
+  doesn't look in the old folder any more, so the message asks the user to set
+  those settings again;
 - `commander.exe` can't be removed from the old folder: both stay, and the new
   one is set up.
 
-In the last two cases the Setup says so when the new install is done, except in
+In the last three cases the Setup says so when the new install is done, except in
 a silent install, where only the log does. When `--setup` didn't start or failed,
 the same message says that the choices aren't all saved, also without a move. It
 tells the user to set them again, because a second Setup shows what is saved, not
@@ -501,6 +506,7 @@ name it, were added on 2026-12-25 and are proposals; the rest is approved.
 | Page 2, settings folder | Commander keeps its settings in {path}. Choose another folder for the program. |
 | Page 2, log folder | Commander keeps its logs in {path}. Choose another folder for the program. |
 | Page 2, other accounts can change files there | Use this folder for Commander? / People with another account on this PC can change files in {path}. They could replace Commander with another program. Buttons: Use this folder, Choose another folder |
+| Page 2, the rights can't be read | Use this folder for Commander? / The Setup can't check who can change files in {path}. If people with another account on this PC can, they could replace Commander with another program. Buttons: Use this folder, Choose another folder |
 | Page 3 heading | Configuration folder |
 | Page 3 subheading | Where Commander keeps your buttons, pictures and settings. |
 | Page 3 body | Commander uses this folder. If it does not exist, it is created. If you already use this folder, your settings are kept. Commander sorts files from an older version into new subfolders. It first puts a copy of them in a subfolder named backup. Your other files stay where they are. |
@@ -513,7 +519,8 @@ name it, were added on 2026-12-25 and are proposals; the rest is approved.
 | Page 5 body | Commander is installed in {app}. |
 | Page 5 body, another folder than before | Instead of the line above: Commander will be moved from {old path} to {app}. Your settings are kept. |
 | After the install, `--setup` failed | Commander is now installed in {app}. Could not save all your choices. Run the Setup again and set the configuration folder, Start with Windows and the update check once more. (The first sentence is on a line of its own. Button: OK) |
-| After a move, the old program is still there | Commander is now installed in {app}. The old program is still there: {old path}\commander.exe. When the new one works, you can delete the old one. (The first sentence is on a line of its own. When `--setup` failed too, its two sentences are on a line in between. Button: OK) |
+| After the install, preferences not taken over | Commander is now installed in {app}. Could not keep some of your settings, such as the theme and device names. Set them again in Commander. (The first sentence is on a line of its own. Button: OK) |
+| After a move, the old program is still there | Commander is now installed in {app}. The old program is still there: {old path}\commander.exe. When the new one works, you can delete the old one. (The first sentence is on a line of its own. When `--setup` failed or some settings were not kept, the two sentences about that are on a line in between. Button: OK) |
 | Page 7 heading | Commander is installed |
 | Page 7 checkbox | Start Commander now |
 | Buttons | Back, Next, Install, Finish, Cancel |
@@ -622,7 +629,7 @@ required, to buy a license. No conditions on the installers it builds.
   it takes `--check-updates on|off` (decision 2); both are optional. The
   folder must be a full path; it is created when missing. Off removes the
   Run value only when it names this program, so a bare exe's stays. The result goes to `commander.log`,
-  never to a message box, and the exit code is 1 when anything failed. The
+  never to a message box, and the exit code is 1 when a choice was not saved and 3 when only the preferences were not taken over. The
   installer logs a failure, tells the user (since 2026-12-25) and finishes.
 - **Apps list version.** After an update has started the new program,
   `installed_windows.go` writes the tag without its `v` to `DisplayVersion`

@@ -4,6 +4,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -196,8 +197,37 @@ func TestTakeOverAtSetupAfterAMove(t *testing.T) {
 		t.Fatal(err)
 	}
 	sa := setupArgs{dir: t.TempDir(), movedFrom: filepath.Dir(old) + string(filepath.Separator)}
-	takeOverAtSetup(sa, exeIn(t, false), "", t.Logf)
+	if err := takeOverAtSetup(sa, exeIn(t, false), "", t.Logf); err != nil {
+		t.Error(err)
+	}
 	if got, err := appdata.LoadTheme(); err != nil || got != "dark" {
 		t.Errorf("theme %q, %v; want dark", got, err)
+	}
+	if err := takeOverAtSetup(sa, exeIn(t, false), "", t.Logf); err != nil {
+		t.Errorf("with nothing left to take over: %v", err)
+	}
+	if err := os.WriteFile(file, []byte("theme = \n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := appdata.SaveFolder(config); err != nil {
+		t.Fatal(err)
+	}
+	if err := takeOverAtSetup(sa, exeIn(t, false), "", t.Logf); err == nil {
+		t.Error("settings that can't be read count as taken over")
+	}
+}
+
+func TestTheSetupHearsWhatFailed(t *testing.T) {
+	bad := errors.New("no")
+	for _, c := range []struct {
+		choices, preferences error
+		want                 int
+	}{{nil, nil, 0}, {bad, nil, 1}, {bad, bad, 1}, {nil, bad, setupLostPreferences}} {
+		if got := setupCode(c.choices, c.preferences); got != c.want {
+			t.Errorf("setupCode(%v, %v) = %d, want %d", c.choices, c.preferences, got, c.want)
+		}
+	}
+	if want := fmt.Sprintf("LOST_PREFERENCES = %d;", setupLostPreferences); !strings.Contains(installerFile(t, "commander.iss"), want) {
+		t.Errorf("commander.iss lacks %s", want)
 	}
 }

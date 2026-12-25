@@ -179,7 +179,7 @@ func setupMain(args []string, exe, portable string, installedErr error, sa *setu
 		logf("setup: unusable arguments: %q", args)
 		return 1
 	}
-	takeOverAtSetup(*sa, exe, portable, logf)
+	lost := takeOverAtSetup(*sa, exe, portable, logf)
 	err = runSetup(*sa, setupDeps{
 		exe:              exe,
 		saveFolder:       appdata.SaveFolder,
@@ -191,10 +191,10 @@ func setupMain(args []string, exe, portable string, installedErr error, sa *setu
 	})
 	if err != nil {
 		logf("setup not finished: %v", err)
-		return 1
+	} else {
+		logf("setup done")
 	}
-	logf("setup done")
-	return 0
+	return setupCode(err, lost)
 }
 
 func menu(sup *supervisor.Supervisor, kb7 func() (save, restore bool), kb7Name func() module.DeviceName, reloadModules func(), dir, exe string, logf func(string, ...any), openWindow func(), updates []tray.Item) []tray.Item {
