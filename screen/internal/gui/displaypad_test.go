@@ -15,7 +15,7 @@ var padTexts = []string{
 	`"Brightness"`,
 	`"The brightness of the 12 screens. This applies to all game profiles."`,
 	`"Lock screen picture"`,
-	`"Shown over all 12 screens while Windows is locked. Without a picture they are black. This applies to all game profiles."`,
+	`"Shown across all 12 screens while Windows is locked. Without a picture, the screens are black. This applies to all game profiles."`,
 	`"Choose picture"`,
 	`"Remove picture"`,
 	`"No picture chosen yet."`,
@@ -29,13 +29,13 @@ var padTexts = []string{
 var padNamed = []string{
 	`return names.inSentence(DEVICE);`,
 	// The banner joins these two; the sidebar's popover shows them apart.
-	`return ["Base Camp is running and controls " + n.inSentence(DEVICE) + ".", "Close Base Camp to use " + n.inSentence(DEVICE) + " here."];`,
+	`return ["Base Camp is controlling " + n.inSentence(DEVICE) + ".", "Close Base Camp to use " + n.inSentence(DEVICE) + " in Commander."];`,
 	// The loop marks the pictures failed only when the DisplayPad did not
 	// answer: the window's one sentence for that (noAnswerText) is the reason.
 	`return "Could not send the pictures to " + the() + ". " + noAnswer(DEVICE);`,
 	// Approved 2026-12-02: a game profile without buttons of its own; desk
 	// is the default profile's name.
-	`return "This profile has no buttons yet. " + names.atStart(DEVICE) + " shows " + desk + "'s buttons while it's active.";`,
+	`return "This profile has no buttons yet. Until you add one, " + names.inSentence(DEVICE) + " shows " + desk + "'s buttons.";`,
 }
 
 // TestPadServiceNotice keeps the DisplayPad's page on the notice every
@@ -234,8 +234,8 @@ func TestDisplayPadSaysOnlyApprovedTexts(t *testing.T) {
 	// the sidebar and the game profiles.
 	for _, s := range []string{
 		"Buttons", "Screen", "Choosing", "Picture: ", "Could not use this file", "Could not save",
-		"Could not save: ", "Commander did not say why",
-		"Desktop", "Game profile", "Game profiles", " %", " now",
+		"Could not save: ", "The reason is unknown",
+		"Desktop", "Game profile", "Game profiles", " %",
 		// What joins the banner's two sentences.
 		" ",
 		// Not shown: how the page tells an error line by its start, and

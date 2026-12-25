@@ -1348,7 +1348,7 @@
         clearSetting(i, name);
       });
       add(head, el("span", "label-caps", settingLabel(name)), raw, rm);
-      var note = el("p", "note", "This effect does not have this setting.");
+      var note = el("p", "note", "This effect doesn't use this setting.");
       add(box, head, note);
       return {
         name: name,
@@ -1359,16 +1359,16 @@
       };
     }
 
-    // Where the layer shows, as in the simple view: "Pick keys on the
+    // Where the layer shows, as in the simple view: "Select keys on the
     // picture", and under it the keys, or Everywhere. A layer on picked
     // keys goes back to everywhere with one click.
     function makeWhere(i, spec) {
       var key = settingKey(i + 1, "keys");
       var needs = !!(spec && spec.needsKeys);
       var box = el("div", "lfld");
-      var lab = el("span", "label-caps", "Where it shows");
+      var lab = el("span", "label-caps", "Where it lights up");
       var row = el("div", "row");
-      var pick = smallBtn("Pick keys on the picture");
+      var pick = smallBtn("Select keys on the picture");
       var every = smallBtn("Everywhere");
       add(row, pick, every);
       every.addEventListener("click", function () {
@@ -1392,7 +1392,7 @@
       var caps = el("div", "bcaps");
       var none = el("span", "muted", needs ? "No keys yet" : "Everywhere");
       add(shownRow, caps, none);
-      var note = el("p", "note", "This effect lights only the keys picked on the picture.");
+      var note = el("p", "note", "This effect only lights the keys you select on the picture.");
       note.hidden = !needs;
       var err = errLine();
       add(box, lab, row, shownRow, note, err);
@@ -1537,7 +1537,7 @@
       // The effect's own description is the heading's tooltip; a line
       // says when Commander does not know the effect.
       detailHead.title = spec ? str(spec.help) : "";
-      var helpText = !spec && effs.length > 0 ? "Commander does not know this effect." : "";
+      var helpText = !spec && effs.length > 0 ? "Commander doesn't recognize this effect." : "";
       setText(detailHelp, helpText);
       detailHelp.hidden = !helpText;
       var known = drawUnknown(selected, layer, spec);

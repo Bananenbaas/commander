@@ -78,7 +78,7 @@
       api.call("duplicateGameProfile", { id: id }).then(function (res) {
         running = null;
         if (!res || !res.ok || typeof res.id !== "string") {
-          fail(id, name, res && res.error || "Commander did not say why");
+          fail(id, name, res && res.error || "The reason is unknown");
         } else if (stays()) {
           page.copied(res);
         } else {

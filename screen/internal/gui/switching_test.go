@@ -12,13 +12,13 @@ import (
 var switchingTexts = map[string][]string{
 	"app.js": {
 		"Switching game profiles",
-		"Follow the profile of",
+		"Device to follow",
 		"None",
 		// The explanation names no device since the KB7 can be switched
 		// off, and another line stands in its place while Commander has no
 		// device to offer (docs/design/device-modules.md, 2026-12-05).
-		"When you change the profile on that device itself, Commander switches to the game profile that uses it, and the other devices follow.",
-		"None of the devices that are switched on has profiles of its own.",
+		"When you change the profile on the device you choose here, Commander switches your other devices to the same game profile.",
+		"None of the devices turned on in Commander has its own profiles.",
 	},
 	"buttons.js": {
 		"Switch game profile",

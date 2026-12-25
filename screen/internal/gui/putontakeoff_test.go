@@ -19,8 +19,8 @@ func TestPlaceTexts(t *testing.T) {
 		`return n + " of " + max + " profiles in use";`,
 		`return "Take off " + names.inSentence(id);`,
 		`return "Put on " + names.inSentence(id);`,
-		`return names.atStart(id) + " holds " + max + " profiles and all " + max + " are in use. Take another game profile off " + names.inSentence(id) + " first.";`,
-		`return "Take " + name + " off " + names.inSentence(id) + "? Its settings for " + names.inSentence(id) + " are kept in Commander. " + names.atStart(id) + " shows " + def + " while " + name + " is active.";`,
+		`return "All " + max + " profiles on " + names.inSentence(id) + " are in use. Take another game profile off " + names.inSentence(id) + " first.";`,
+		`return "Take " + name + " off " + names.inSentence(id) + "? Commander keeps its settings for " + names.inSentence(id) + ". While " + name + " is active, " + names.inSentence(id) + " shows " + def + ".";`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("games.js lacks %s", want)

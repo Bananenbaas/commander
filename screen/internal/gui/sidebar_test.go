@@ -165,7 +165,7 @@ func TestSidebarMarkRule(t *testing.T) {
 		t.Error("moduleMark asks whether the device is held before whether it is connected")
 	}
 	for _, text := range []string{
-		"Base Camp is running and controls ",
+		"Base Camp is controlling ",
 		"Close Base Camp to use ",
 	} {
 		if got := literals(t, "displaypad.js", text); got != 1 {
@@ -177,7 +177,7 @@ func TestSidebarMarkRule(t *testing.T) {
 	}
 	pad := strings.ReplaceAll(page(t, "displaypad.js"), "\r\n", "\n")
 	for _, want := range []string{
-		`return ["Base Camp is running and controls " + n.inSentence(DEVICE) + ".", "Close Base Camp to use " + n.inSentence(DEVICE) + " here."];`,
+		`return ["Base Camp is controlling " + n.inSentence(DEVICE) + ".", "Close Base Camp to use " + n.inSentence(DEVICE) + " in Commander."];`,
 		`return baseCampLines(names).join(" ");`,
 		"window.CommanderHeld[DEVICE] = baseCampLines;",
 	} {

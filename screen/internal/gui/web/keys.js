@@ -141,7 +141,7 @@
   function recordDown(rec, code, t) {
     var name = KEY_CODES[code];
     if (!name) {
-      var what = code || "a key without a name";
+      var what = code || "an unnamed key";
       if (rec.skipped.indexOf(what) < 0) {
         rec.skipped.push(what);
       }

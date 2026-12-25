@@ -391,14 +391,14 @@
       out.push({ control: "base", message: "A wave needs at least 2 colors." });
     }
     if (s.highlight && keysOf(s.highlight, names || {}).length === 0) {
-      out.push({ control: "highlight", message: "Pick at least one key on the picture." });
+      out.push({ control: "highlight", message: "Select at least one key on the picture." });
     }
     s.states.forEach(function (st, i) {
       if (!st.name.trim()) {
         out.push({ control: "state:" + i, message: "Give the status light a name." });
       }
       if (keysOf(st, names || {}).length === 0) {
-        out.push({ control: "state:" + i, message: "Pick at least one key on the picture." });
+        out.push({ control: "state:" + i, message: "Select at least one key on the picture." });
       }
     });
     return out;
@@ -416,14 +416,14 @@
     if (res.change === "apply" && !rest) {
       lines.push("Saving to " + devNames.inSentence("kb7"));
     } else if (res.change === "reload") {
-      lines.push("Commander shows the new lighting now.");
+      lines.push("Your changes are in effect now.");
     }
     var backups = Array.isArray(res.backups) ? res.backups : [];
     if (backups.length > 0) {
-      lines.push("Commander doesn't keep comments, so it copied your original file to " + backups.join(", ") + " first.");
+      lines.push("Commander doesn't keep comments in the files it saves. " + (backups.length > 1 ? "Your originals are in " : "Your original is in ") + backups.join(", ") + ".");
     }
     if (res.migrated) {
-      lines.push("Programs that switch profiles are now game profiles in the sidebar.");
+      lines.push("Each program that was linked to a profile now has its own game profile in the sidebar.");
     }
     return lines;
   }
@@ -708,13 +708,13 @@
     add(sitSeg, sitUse, sitStored);
     var pickNote = el("p", "note lhint lpickhint", "Select keys on the picture to add or remove them.");
     pickNote.hidden = true;
-    var noSimple = el("p", "note lhint", "This lighting does not fit the simple view.");
+    var noSimple = el("p", "note lhint", "The simple view can't show this lighting.");
     noSimple.hidden = true;
     var viewSeg = el("div", "seg lviewseg");
     var simpleBtn = segBtn("Simple view", function () {
       backToSimple();
     });
-    var advancedBtn = segBtn("Advanced", function () {
+    var advancedBtn = segBtn("Advanced view", function () {
       enterAdvanced();
     });
     add(viewSeg, simpleBtn, advancedBtn);
@@ -993,7 +993,7 @@
       });
     });
     var hlErr = errLine();
-    add(hlCtl, field("Where it shows", "", hl.node), field("Color", "", hlColor), hlErr);
+    add(hlCtl, field("Where it lights up", "", hl.node), field("Color", "", hlColor), hlErr);
 
     add(ownCard.node, baseCtl, rippleCtl, hlCtl);
 
@@ -1058,11 +1058,11 @@
     add(simpleBox, partsCard.node, effectCard.node, ownCard.node, statesCard.node, stateCard);
 
     // What the keyboard shows when Commander is not running.
-    var storedCard = card("lshows", "Shows");
+    var storedCard = card("lshows", "Lighting");
     var storedSeg = el("div", "seg");
     storedSeg.setAttribute("role", "group");
-    storedSeg.setAttribute("aria-label", "Commander closed");
-    var stillBtn = segBtn("A still of this lighting", function () {
+    storedSeg.setAttribute("aria-label", "Lighting when Commander is closed");
+    var stillBtn = segBtn("This lighting without animation", function () {
       edit("stored", function (d) {
         d.stored.mode = "still";
       });
@@ -1209,7 +1209,7 @@
     // picked, as key caps.
     function makeKeysRow(control) {
       var row = el("div", "row lkeys");
-      var pickBtn = smallBtn("Pick keys on the picture");
+      var pickBtn = smallBtn("Select keys on the picture");
       pickBtn.addEventListener("click", function () {
         if (ed.picking === control) {
           stopPicking();
@@ -1246,7 +1246,7 @@
       var body = el("span", "lstate-text");
       var name = el("span", "lstate-name");
       var caps = el("span", "bcaps");
-      var noKey = el("span", "lstate-none", "None: only a screen button switches it on or off");
+      var noKey = el("span", "lstate-none", "None. Only a screen button can turn it on or off.");
       add(body, name, caps, noKey);
       add(b, dot, body);
       li.appendChild(b);
@@ -1300,7 +1300,7 @@
 
       var toggleRow = el("div", "row");
       var toggleCaps = el("div", "bcaps");
-      var noKey = el("span", "muted", "None: only a screen button switches it on or off");
+      var noKey = el("span", "muted", "None. Only a screen button can turn it on or off.");
       var recordBtn = smallBtn("Record key");
       recordBtn.addEventListener("click", function () {
         if (rec && rec.target === i) {
@@ -1317,7 +1317,7 @@
         });
       });
       add(toggleRow, toggleCaps, noKey, recordBtn, clearBtn);
-      var recText = el("p", "note", "Press the key or keys that switch this status light on or off.");
+      var recText = el("p", "note", "Press the key or keys that should turn this status light on and off.");
       recText.hidden = true;
       recText.setAttribute("aria-live", "polite");
 
@@ -1329,7 +1329,7 @@
       });
       var err = errLine();
       add(li, field("Name", nameId, nameRow), field("Key", "", toggleRow, recText),
-        field("Where it shows", "", keys.node), field("Color", "", color), err);
+        field("Where it lights up", "", keys.node), field("Color", "", color), err);
 
       return {
         node: li, name: name,
@@ -1903,7 +1903,7 @@
       var lines = [];
       var cls = "bbar-text";
       if (ed.changed) {
-        lines.push("This profile's lighting was changed outside Commander since you opened it. Save to replace that change, or Discard to load it.");
+        lines.push("This profile's lighting was changed outside Commander since you opened it. Select Save to keep your version, or Discard to load the outside changes.");
         cls += " warm";
       } else if (!dirty) {
         lines = ed.notes.slice();
@@ -2114,7 +2114,7 @@
       [keepBright.box, keepBright.text, brightHelp].forEach(function (n) {
         n.title = devNames.atStart("kb7") + " has a brightness of its own, which you change with Fn+Up and Fn+Down. With this checked, Commander leaves that brightness as it is. With it unchecked, you set the brightness here, for this profile.";
       });
-      setText(notSetText, "Commander does not control this profile's lighting; " + devNames.inSentence("kb7") + " shows its own.");
+      setText(notSetText, "Commander doesn't control this profile's lighting, so " + devNames.inSentence("kb7") + " uses its own.");
       var ready = !!(ed.saved && ed.draft);
       setText(problem, ed.loadError);
       problem.hidden = !ed.loadError;
@@ -2538,7 +2538,7 @@
             errorsByControl(res.errors, sent.kind === "simple" ? sent.simple : null));
           return false;
         }
-        ed.barError = api.plainError("Could not save", str(res.error) || "Commander did not say why");
+        ed.barError = api.plainError("Could not save", str(res.error) || "The reason is unknown");
         draw();
         return false;
       }, function (err) {

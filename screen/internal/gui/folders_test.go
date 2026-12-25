@@ -24,7 +24,7 @@ func TestFolderChangeTexts(t *testing.T) {
 		"Could not restart Commander.",
 		"Commander keeps using the old folder.",
 		"New log entries go to the folder you choose. The old log stays where it is.",
-		"Something unexpected went wrong. Commander's log has the details.",
+		"Something unexpected happened. Commander's log has the details.",
 	} {
 		if has[want] != 1 {
 			t.Errorf("app.js says %q %d times, want once", want, has[want])

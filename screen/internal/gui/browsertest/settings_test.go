@@ -11,8 +11,8 @@ import (
 )
 
 const (
-	pluginQuestion = "Switch on the plugin \"%\"? / It is a program that runs on this PC with your rights, started by Commander. Only switch on plugins you trust. / Switch on / Cancel"
-	offQuestion    = "Switch off the KB7? / Commander stops using it, and it shows its stored lighting. / Switch off / Cancel"
+	pluginQuestion = "Turn on the plugin \"%\"? / Commander will run this program with the same access to this PC that you have. Only turn on plugins you trust. / Turn on / Cancel"
+	offQuestion    = "Turn off the KB7 in Commander? / Commander stops using it, and the KB7 goes back to the lighting stored on it. / Turn off / Cancel"
 )
 
 func asksFor(plugin string) string { return strings.Replace(pluginQuestion, "%", plugin, 1) }
@@ -114,7 +114,7 @@ var folderReasons = map[string]string{
 	"same":          "This is already Commander's configuration folder.",
 	"inUse":         "Another program has one of Commander's files open.",
 	"restart":       "Windows didn't let Commander start again.",
-	"no such thing": "Something unexpected went wrong. Commander's log has the details.",
+	"no such thing": "Something unexpected happened. Commander's log has the details.",
 }
 
 func TestEveryFolderReason(t *testing.T) {

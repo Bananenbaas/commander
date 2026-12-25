@@ -10,8 +10,8 @@ import (
 var boardTexts = []string{
 	"Lighting", "Effect", "One color", "Color cycle", "Breathing", "Off", "Not set by Commander",
 	"Color", "Speed", "Slow", "Fast", "Brightness", " %",
-	"RGB Fusion is running and controls ", "Close RGB Fusion to use ", " here.",
-	"Saved to ", "Could not save", "Commander did not say why",
+	"RGB Fusion is controlling ", "Close RGB Fusion to use ", " in Commander.",
+	"Saved to ", "Could not save", "The reason is unknown",
 }
 
 func TestMotherboardSaysOnlyApprovedTexts(t *testing.T) {
@@ -35,7 +35,7 @@ func TestMotherboardSaysOnlyApprovedTexts(t *testing.T) {
 		}
 	}
 	onceIn(t, "motherboard.js",
-		`return ["RGB Fusion is running and controls " + n.inSentence(DEVICE) + ".", "Close RGB Fusion to use " + n.inSentence(DEVICE) + " here."];`,
+		`return ["RGB Fusion is controlling " + n.inSentence(DEVICE) + ".", "Close RGB Fusion to use " + n.inSentence(DEVICE) + " in Commander."];`,
 		`window.CommanderHeld[DEVICE] = fusionLines;`,
 		`"Saved to " + names.inSentence(DEVICE) + "." : api.savedLater(DEVICE)`,
 	)

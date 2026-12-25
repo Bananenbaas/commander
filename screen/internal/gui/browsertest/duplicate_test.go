@@ -229,8 +229,8 @@ func TestDeletedFilesSayWhereTheyWent(t *testing.T) {
 		want  string
 	}{
 		"files kept":   {false, nil, deleted},
-		"one file":     {true, []string{"backup/changed/profiles-a.toml"}, deleted + " / Its file was moved to backup/changed/profiles-a.toml, so it can be restored."},
-		"several":      {true, nil, deleted + " / Its files were moved to backup/changed, so they can be restored."},
+		"one file":     {true, []string{"backup/changed/profiles-a.toml"}, deleted + " / Its file is now in backup/changed/profiles-a.toml, in case you want it back."},
+		"several":      {true, nil, deleted + " / Its files are now in backup/changed, in case you want them back."},
 		"none to move": {true, []string{}, deleted},
 	}, func(t *testing.T, c struct {
 		files bool

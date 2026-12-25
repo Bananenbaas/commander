@@ -15,7 +15,7 @@ import (
 
 // reloadAdvice is what to do when Commander can't use the KB7 because of an
 // error, as the notification says it (failedAdvice in cmd/commander).
-const reloadAdvice = "Fix the configuration, then choose Reload configuration."
+const reloadAdvice = "Fix the error, then right-click Commander's icon in the system tray and select Reload configuration."
 
 // TestKB7ProblemNotice keeps the notice on the KB7's page while the KB7's
 // row in the sidebar has the warning triangle: in the form of the notice
@@ -208,7 +208,7 @@ func TestTextsForARefusedDevice(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	src := "var app = { state: null };\n"
 	for _, name := range []string{
-		"str", "capitalFirst", "keyboard", "device", "moduleOf", "naming", "deviceName", "deviceInSentence", "devicePossessive",
+		"str", "capitalFirst", "keyboard", "device", "moduleOf", "naming", "deviceName", "deviceInSentence", "deviceAtStart", "devicePossessive",
 		"refusedLines", "unanswered", "refusedAdvice", "replugHelp", "saveFailAdvice", "againAdvice", "owedLine", "savedLaterText",
 	} {
 		src += sidebarFunc(t, js, name)
@@ -232,13 +232,13 @@ console.log(JSON.stringify([{}, { refused: ["One.", "Two."] }, { refused: ["One.
 		t.Fatalf("%s (%v)", out, err)
 	}
 	const (
-		owed  = "Not sent to the KB7 yet. It goes there when the KB7 responds again."
-		later = "Saved. It goes to the KB7 when it is connected."
+		owed  = "The KB7 doesn't have your changes yet. It will get them when it responds again."
+		later = "Saved. The KB7 will get your changes when you connect it."
 		help  = "Close the menu on the KB7's screen. If that doesn't help, unplug the KB7 and plug it back in."
 	)
 	for i, want := range [][]string{
 		{owed, later, help, help},
-		{"Not sent to the KB7 yet.", "Saved.", "", ""},
+		{"The KB7 doesn't have your changes yet.", "Saved.", "", ""},
 		{owed, "Saved.", "Two.", "Two."},
 		{owed, later, help, help},
 	} {

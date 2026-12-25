@@ -848,7 +848,7 @@
   }
 
   function saveFailText(id, why) {
-    return saveFailLead(id) + ". " + why + " Your changes are kept in Commander and go to " + deviceInSentence(id) + " when it responds again.";
+    return saveFailLead(id) + ". " + why + " Your changes are saved in Commander. " + deviceAtStart(id) + " will get them when it responds again.";
   }
 
   function unsupportedText(why) {
@@ -861,16 +861,16 @@
 
   function owedLine(id) {
     if (refusedLines(id).length && !unanswered(id)) {
-      return "Not sent to " + deviceInSentence(id) + " yet.";
+      return deviceAtStart(id) + " doesn't have your changes yet.";
     }
-    return "Not sent to " + deviceInSentence(id) + " yet. It goes there when " + deviceInSentence(id) + " responds again.";
+    return deviceAtStart(id) + " doesn't have your changes yet. It will get them when it responds again.";
   }
 
   function savedLaterText(id) {
     if (refusedLines(id).length) {
       return "Saved.";
     }
-    return "Saved. It goes to " + deviceInSentence(id) + " when it is connected.";
+    return "Saved. " + deviceAtStart(id) + " will get your changes when you connect it.";
   }
 
   var TRY_AGAIN = "Try again";
@@ -908,8 +908,8 @@
   }
 
   var WORK_IDLE = "One moment";
-  var WORK_NOTE = "Keep the keyboard plugged in. This closes by itself when it is done.";
-  var WORK_NOTE_MOUSE = "Keep the mouse switched on. This closes by itself when it is done.";
+  var WORK_NOTE = "Keep the keyboard plugged in. This closes when it's done.";
+  var WORK_NOTE_MOUSE = "Keep the mouse turned on. This closes when it's done.";
   // The line at the top of every page while Commander does not respond,
   // and what follows it when the device of the work is known.
   var WORK_SILENT = "Commander isn't responding.";
@@ -1617,8 +1617,8 @@
 
   // The lines of the sidebar's Devices while it lists none, as approved in
   // docs/design/device-modules.md.
-  var NO_DEVICES_ON = "No devices switched on. Switch one on in Settings.";
-  var NO_DEVICES_FOUND = "No devices connected yet. A device shows here once it is connected.";
+  var NO_DEVICES_ON = "No devices are turned on in Commander. Turn one on in Settings.";
+  var NO_DEVICES_FOUND = "No devices connected yet. Devices show up here when you connect them.";
 
   // The device marks. One rule for every device, decided from the state's
   // fields and never from its words:
@@ -2568,8 +2568,8 @@
     if (names.length === 0) {
       return "You have unsaved changes.";
     }
-    var list = names.length === 1 ? names[0] :
-      names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
+    var list = names.length < 3 ? names.join(" and ") :
+      names.slice(0, -1).join(", ") + ", and " + names[names.length - 1];
     return "You have unsaved changes in " + list + ".";
   }
 
@@ -2615,7 +2615,7 @@
   // The line after a save made while Commander is not using the KB7: the
   // files are written, the keyboard is left alone.
   function restSavedText() {
-    return "Saved. It goes to " + deviceInSentence("kb7") + " when you restore your Commander settings.";
+    return "Saved. " + deviceAtStart("kb7") + " will get your changes when you restore your Commander settings.";
   }
   var restSaved = el("p", "note restsaved");
   restSaved.setAttribute("aria-live", "polite");
@@ -2819,7 +2819,7 @@
     var asking = !!app.leaving && dirty;
     saveBar.hidden = !dirty;
     saveBar.classList.toggle("asking", asking);
-    var text = unsavedText() + (asking ? " Save or discard them to go on." : "");
+    var text = unsavedText() + (asking ? " Save or discard them to continue." : "");
     if (saveBarText.textContent !== text) {
       saveBarText.textContent = text;
     }
@@ -2910,7 +2910,7 @@
   }
   var NOTICE_WHY = {
     found: "Other software changed it, or it was reset.",
-    unfinished: "Commander's last change to it did not finish."
+    unfinished: "Commander's last change to it didn't finish."
   };
 
   function noticeLine(by) {
@@ -2991,7 +2991,7 @@
         }, SETTLE_MS);
         noticeState();
       } else {
-        noticeFail(name, lead, (res && res.error) || "Commander did not say why");
+        noticeFail(name, lead, (res && res.error) || "The reason is unknown");
       }
       render();
     }, function (err) {
@@ -3073,7 +3073,7 @@
           render();
         }, SETTLE_MS);
       } else {
-        app.owedError = plainError(lead, (res && res.error) || "Commander did not say why");
+        app.owedError = plainError(lead, (res && res.error) || "The reason is unknown");
       }
       render();
     }, function (err) {
@@ -3171,7 +3171,7 @@
   // onNow follows the name of the KB7 profile that is on the KB7 now, in
   // its chip's hover text and for a screen reader.
   function onNow() {
-    return ", on " + deviceInSentence("kb7") + " now";
+    return ", active on " + deviceInSentence("kb7");
   }
 
   // The problem notice
@@ -3190,7 +3190,7 @@
   // RELOAD_ADVICE is what to do when Commander can't use the KB7 because
   // of an error, as the notification says it (failedAdvice in
   // cmd/commander).
-  var RELOAD_ADVICE = "Fix the configuration, then choose Reload configuration.";
+  var RELOAD_ADVICE = "Fix the error, then right-click Commander's icon in the system tray and select Reload configuration.";
 
   // kb7Problem is what the KB7's page says while the KB7's row has the
   // triangle (kb7Mark), as sentences; none while the row has a dot or a
@@ -3352,7 +3352,7 @@
               profileMade(res.newProfile);
               return;
             }
-            app.makeError = plainError("Could not add a profile", (res && res.error) || "Commander did not say why");
+            app.makeError = plainError("Could not add a profile", (res && res.error) || "The reason is unknown");
             render();
           }, function (err) {
             app.making = false;
@@ -3482,7 +3482,7 @@
       }
     } else if (str(st.loadError)) {
       panel = el("div", "tabpanel");
-      panel.appendChild(el("p", "note error", "Could not show the " + what + ". Commander could not read the configuration folder."));
+      panel.appendChild(el("p", "note error", "Could not show the " + what + ". Commander can't read the configuration folder."));
       panel.appendChild(el("p", "note error", st.loadError));
     } else if (!shownEditor || app.kb7Profile < 0) {
       panel = el("div", "tabpanel", "There are no profiles to show.");
@@ -3862,8 +3862,8 @@
   var BATTERY_HEADING = "System tray";
   var BATTERY_LABEL = "Battery";
   var BATTERY_SHOW = "Show it as";
-  var BATTERY_MAIN_NOTE = "Commander's icon turns into a battery. When something is wrong, the helmet comes back with its warning. Point at it for the exact level.";
-  var BATTERY_OWN_NOTE = "Shows a battery icon next to Commander's icon. Windows puts a new icon behind the arrow at first: drag it to the taskbar once. Point at it for the exact level.";
+  var BATTERY_MAIN_NOTE = "Commander's icon turns into a battery. If something is wrong, Commander's helmet icon comes back with a warning. Point to the icon to see the exact level.";
+  var BATTERY_OWN_NOTE = "Shows a battery icon next to Commander's icon. Windows hides new icons behind the arrow at first, so drag it onto the taskbar once. Point to it to see the exact level.";
 
   // batterySection is the block "System tray" with its setting
   // "Battery": Off
@@ -3947,10 +3947,10 @@
 
   // The texts of "Switching game profiles", as approved in
   // docs/design/switching-game-profiles.md.
-  var FOLLOW_EXPLAINED = "When you change the profile on that device itself, Commander switches to the game profile that uses it, and the other devices follow.";
+  var FOLLOW_EXPLAINED = "When you change the profile on the device you choose here, Commander switches your other devices to the same game profile.";
   // In its place while Commander has no device to offer, so that None is
   // the one choice.
-  var FOLLOW_NO_DEVICE = "None of the devices that are switched on has profiles of its own.";
+  var FOLLOW_NO_DEVICE = "None of the devices turned on in Commander has its own profiles.";
 
   // switchingSection is the choice of the device whose own profile changes
   // switch the game profile: none (as before) or one of the devices
@@ -3964,10 +3964,10 @@
     sec.appendChild(el("h2", "", "Switching game profiles"));
     var card = el("div", "card");
     var f = el("div", "field");
-    f.appendChild(el("p", "label-caps", "Follow the profile of"));
+    f.appendChild(el("p", "label-caps", "Device to follow"));
     var seg = el("div", "seg");
     seg.setAttribute("role", "group");
-    seg.setAttribute("aria-label", "Follow the profile of");
+    seg.setAttribute("aria-label", "Device to follow");
     if (app.busy.follow) {
       seg.setAttribute("aria-busy", "true");
     }
@@ -4008,17 +4008,17 @@
   }
 
   // The texts of the Plugins section, as approved in docs/design/plugins.md.
-  var NO_PLUGINS = "No plugins found. A plugin is a folder in plugins\\ in the configuration folder.";
+  var NO_PLUGINS = "No plugins found. Each plugin has its own folder inside the plugins folder of your configuration folder.";
 
   // The question before a plugin is switched on: its first sentence is the
   // dialog's title, the two after it its body, with PLUGIN_CHANGED before
   // them when the user allowed other files of the plugin before.
   function pluginQuestion(name) {
-    return "Switch on the plugin \"" + name + "\"?";
+    return "Turn on the plugin \"" + name + "\"?";
   }
 
-  var PLUGIN_CHANGED = "The plugin's files changed since you switched it on.";
-  var PLUGIN_QUESTION_MORE = "It is a program that runs on this PC with your rights, started by Commander. Only switch on plugins you trust.";
+  var PLUGIN_CHANGED = "The plugin's files changed since you turned it on.";
+  var PLUGIN_QUESTION_MORE = "Commander will run this program with the same access to this PC that you have. Only turn on plugins you trust.";
 
   // pluginAskDlg is the dialog over the window that asks the question, made
   // the first time it is needed; the tiles stay as they are.
@@ -4059,7 +4059,7 @@
       });
     }
     pluginAskKey = str(back.getAttribute("data-key"));
-    pluginAskDlg.open(pluginQuestion(name), "Switch on", back, function () {
+    pluginAskDlg.open(pluginQuestion(name), "Turn on", back, function () {
       setPlugin(id, true, str(question.files));
     }, [question.changed === true ? PLUGIN_CHANGED : "", PLUGIN_QUESTION_MORE]);
   }
@@ -4285,7 +4285,7 @@
     inUse: "Another program has one of Commander's files open.",
     restart: "Windows didn't let Commander start again."
   };
-  var FOLDER_UNEXPECTED = "Something unexpected went wrong. Commander's log has the details.";
+  var FOLDER_UNEXPECTED = "Something unexpected happened. Commander's log has the details.";
   var LOG_FOLDER_NOTE = "New log entries go to the folder you choose. The old log stays where it is.";
 
   var folderAskDlg = null;
@@ -4435,9 +4435,9 @@
   // The texts of the log settings in the Files card, as approved for "Log
   // detail" and "Maximum log size".
   var LOG_DETAIL = "Log detail";
-  var LOG_DETAIL_NOTE = "Detailed also writes what was saved and what was sent to each device. Choose it when something goes wrong, so the log shows what happened.";
+  var LOG_DETAIL_NOTE = "Detailed also records what was saved and what was sent to each device. Choose it when you're looking for the cause of a problem.";
   var LOG_LIMIT = "Maximum log size";
-  var LOG_LIMIT_NOTE = "When the logs reach this size, Commander deletes the oldest part.";
+  var LOG_LIMIT_NOTE = "When the logs reach this size, Commander deletes the oldest entries.";
   var LOG_NO_LIMIT = "No limit";
   var LOG_USED_LESS = "Less than 1 MB used for logs";
 
@@ -4603,21 +4603,24 @@
     return grid;
   }
 
-  var DEVICES_NOTE = "Commander only looks for the devices switched on here. A device switched off is not used and does not appear anywhere else in the window.";
+  var DEVICES_NOTE = "Commander only looks for the devices you turn on here. If you turn a device off here, you won't see it anywhere else in this window.";
 
   // switchedOffLine is the line under the switch of a device module that
   // is off, naming the device as the sidebar does: "the G703", "My board".
   function switchedOffLine(id) {
-    return "Switched off. Commander does not look for " + deviceInSentence(id) + ".";
+    return "Turned off. Commander doesn't look for " + deviceInSentence(id) + ".";
   }
 
   // The question before the KB7 is switched off, as approved in
   // docs/design/device-modules.md. The other devices have none. Its first
   // sentence is the dialog's title, the one after it its body.
   function kb7OffQuestion() {
-    return "Switch off " + deviceInSentence("kb7") + "?";
+    return "Turn off " + deviceInSentence("kb7") + " in Commander?";
   }
-  var KB7_OFF_QUESTION_MORE = "Commander stops using it, and it shows its stored lighting.";
+
+  function offQuestionMore(id) {
+    return "Commander stops using it, and " + deviceInSentence(id) + " goes back to the lighting stored on it.";
+  }
 
   // deviceAskDlg is the dialog over the window that asks the question, made
   // the first time it is needed; the section stays as it is.
@@ -4639,14 +4642,14 @@
       });
     }
     deviceAskKey = str(back.getAttribute("data-key"));
-    deviceAskDlg.open(kb7OffQuestion(), "Switch off", back, function () {
+    deviceAskDlg.open(kb7OffQuestion(), "Turn off", back, function () {
       setDevice(m, false);
-    }, KB7_OFF_QUESTION_MORE);
+    }, offQuestionMore(m.id));
   }
 
   // followDeviceAsk keeps the question in step with the page after a
   // redraw, as the box under the switch was: it goes once the KB7's switch
-  // is not in the page or reads Off, and Switch off waits while the switch
+  // is not in the page or reads Off, and Turn off waits while the switch
   // is busy.
   function followDeviceAsk() {
     if (!deviceAskDlg || !deviceAskDlg.isOpen()) {
@@ -4671,7 +4674,7 @@
       if (res && res.ok === false) {
         setNote(key, str(res.error), true);
       }
-      // What the battery setting and "Follow the profile of" offer comes
+      // What the battery setting and "Device to follow" offer comes
       // from the devices that are switched on.
       loadSettings("settings");
     });
@@ -4776,7 +4779,7 @@
 
     var dev = u && u.current === "dev";
     if (dev) {
-      card.appendChild(el("p", "", "This is a development build; it does not look for updates."));
+      card.appendChild(el("p", "", "This is a development build, so it doesn't check for updates."));
     }
     if (!dev) {
       card.appendChild(button("checkUpdate", "bsmall", "Check now", "Checking", function () {

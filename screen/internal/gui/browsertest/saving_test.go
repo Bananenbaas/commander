@@ -13,7 +13,7 @@ const (
 	saveDiscard = `[data-key="save:discard"]`
 	saveKeep    = `[data-key="save:keep"]`
 	unsavedGame = "You have unsaved changes in Game profile. / Save / Discard"
-	leavingGame = "You have unsaved changes in Game profile. Save or discard them to go on. / Save / Discard / Keep editing"
+	leavingGame = "You have unsaved changes in Game profile. Save or discard them to continue. / Save / Discard / Keep editing"
 	savingGame  = "You have unsaved changes in Game profile. / Saving / Discard"
 	brightness  = `input[aria-label="Brightness"]`
 )
@@ -217,7 +217,7 @@ func TestAnotherRowWhileItSaves(t *testing.T) {
 	p.forward(time.Second)
 	got := p.seen()
 	same(t, "the page during the save", got.Page, aGame)
-	same(t, "the bar after the click", got.Bar, "You have unsaved changes in Game profile. Save or discard them to go on. / Saving / Discard / Keep editing")
+	same(t, "the bar after the click", got.Bar, "You have unsaved changes in Game profile. Save or discard them to continue. / Saving / Discard / Keep editing")
 	p.release("saveGameProfile", 1)
 	p.forward(time.Second)
 	same(t, "the page after the save", p.seen().Page, aGame)
@@ -296,7 +296,7 @@ func TestCtrlS(t *testing.T) {
 		"with a question open": {func(p *page) {
 			p.click(".gacts .danger")
 			p.forward(time.Second)
-		}, saves, "Delete Space Trader? It's removed from Commander and from every device. / Also delete its files from the disk / If you leave this off, its files stay on the disk, and you can load the game profile again from New. / Delete / Keep"},
+		}, saves, "Delete Space Trader? It's removed from Commander and from every device. / Also delete its files / If you don't, its files stay on this PC and you can restore the game profile from New. / Delete / Keep"},
 	}, func(t *testing.T, c struct {
 		before      func(*page)
 		asked, says string

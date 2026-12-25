@@ -53,9 +53,9 @@
   var RECORD = "Record";
   var STOP = "Stop";
   var PRESS = "Press the key or combination";
-  var CHORD = "Choose one key, with Ctrl, Shift, Alt or Win if you like.";
+  var CHORD = "Choose one key. You can combine it with Ctrl, Shift, Alt, or Win.";
   function noStore() {
-    return "This key can't be stored in " + the() + ".";
+    return The() + " can't store this key.";
   }
   var OTHER = "Set outside Commander";
   var DPI_LEVELS = "DPI levels";
@@ -82,11 +82,11 @@
   var IN_USE = "Mouse in use";
   var STILL = "Mouse idle";
   function stillNote() {
-    return "When " + the() + " is idle, it switches to the lighting under " + STILL + ". When you move it, the lighting under " + IN_USE + " comes back. " + The() + " keeps the times itself, so they also work without Commander.";
+    return "When " + the() + " is idle, it uses the lighting under " + STILL + ". When you move it, the lighting under " + IN_USE + " comes back. " + The() + " stores both times, so they work without Commander.";
   }
   var STILL_KINDS = [
     { kind: "dimmed", label: "Dimmed" },
-    { kind: "own", label: "Separate lighting" },
+    { kind: "own", label: "Different lighting" },
     { kind: "off", label: EFFECTS[0].label } // Off
   ];
   // The two times the mouse keeps for lying still, as approved in
@@ -95,8 +95,8 @@
   // off. Only these four were tried on a mouse; a time the mouse holds
   // that is not among them is offered beside them, said by idleLine. The
   // two choices stand under the heading of the lighting while lying still.
-  var IDLE_DIM = "Dim the lighting after";
-  var IDLE_OFF = "Switch the lighting off after another";
+  var IDLE_DIM = "Use idle lighting after";
+  var IDLE_OFF = "Turn the lighting off after another";
   var IDLE_TIMES = [
     { seconds: 60, label: "1 minute" },
     { seconds: 120, label: "2 minutes" },
@@ -110,38 +110,38 @@
   // One color first, Off last.
   var TILE_ORDER = ["color", "cycle", "breathing", "off"];
   function dynamicLighting() {
-    return "While Windows Dynamic Lighting is on, it controls the lighting of " + the() + " instead. It is in the Windows settings under Personalization.";
+    return "If Dynamic Lighting is on in Windows, it controls " + names.possessive(DEVICE) + " lighting instead. To turn it off, go to Windows Settings > Personalization > Dynamic Lighting.";
   }
   var CYCLE_SLOW = 20; // seconds per color cycle at the slow end of the slider
   var CYCLE_FAST = 1;
   var BREATH_SLOW = 10; // seconds per breath at the slow end of the slider
   var BREATH_FAST = 1;
   function savedText() {
-    return "Saved to " + the() + ". It works without Commander, on any PC.";
+    return "Saved to " + the() + ". Your settings work on any PC, even without Commander.";
   }
 
   function ghubText() {
-    return "G HUB is running and controls " + the() + ". Close G HUB to use " + the() + " here.";
+    return "G HUB is controlling " + the() + ". Close G HUB to use " + the() + " in Commander.";
   }
 
   function notFound() {
-    return names.bare(DEVICE) + " not connected. Switch it on, or plug in its receiver.";
+    return names.bare(DEVICE) + " not connected. Turn it on, or plug in its receiver.";
   }
 
   function unreadable() {
-    return "Could not read the profile in " + the() + ". Restore the default settings to use it here.";
+    return "Could not read the profile stored on " + the() + ". Restore the default settings to use " + the() + " in Commander.";
   }
 
   function changedText() {
-    return The() + " was changed outside Commander since you opened it. Its current settings are shown.";
+    return The() + " was changed outside Commander since you opened this page. You now see its current settings.";
   }
 
   function readBack() {
-    return "Could not save. " + The() + " did not accept the changes. Nothing has been changed.";
+    return "Could not save. " + The() + " didn't accept the changes. Nothing has been changed.";
   }
 
   function noDefaults() {
-    return "Commander saves the default settings the first time it saves to " + the() + ".";
+    return "Commander saves the default settings right before its first change to " + the() + ".";
   }
 
   // The files of the default settings could not be written, so the first
@@ -165,7 +165,7 @@
   }
 
   function defaultsText() {
-    return "Default settings: " + the() + " as it was before using Commander.";
+    return "Default settings: how " + the() + " was before you used Commander.";
   }
   var RESTORE = "Restore default settings";
   // The question before restoring: its first sentence is the dialog's
@@ -173,7 +173,7 @@
   function askText() {
     return "Restore the default settings of " + the() + "?";
   }
-  var ASK_MORE = "The buttons, lighting and pointer settings go back to how they were before using Commander.";
+  var ASK_MORE = "The buttons, lighting, and pointer settings go back to how they were before you used Commander.";
   function restoredText() {
     return The() + " has been restored to its default settings.";
   }
@@ -1864,7 +1864,7 @@
         pg.running = "";
         res = res && typeof res === "object" ? res : {};
         if (res.ok === false) {
-          pg.loadError = api.plainError(leadRead(), str(res.error) || "Commander did not say why");
+          pg.loadError = api.plainError(leadRead(), str(res.error) || "The reason is unknown");
         } else {
           pg.loadError = "";
           // A change made while the mouse was read stays.
@@ -1906,7 +1906,7 @@
       // that reached the mouse (notLoaded) has nothing left to keep.
       var drop = code === "changed" || code === "notFound" || code === "ghub" || code === "notLoaded" || lead === LEAD_RESTORE;
       take(res.mouse, !drop);
-      var line = code ? refusalLine(code, res.error, lead) : api.plainError(lead, str(res.error) || "Commander did not say why");
+      var line = code ? refusalLine(code, res.error, lead) : api.plainError(lead, str(res.error) || "The reason is unknown");
       // What the page shows says it already.
       if (((code === "notFound" || code === "firmware") && !found()) || (code === "ghub" && ghub())) {
         line = "";

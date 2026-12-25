@@ -14,13 +14,13 @@ import (
 var pluginTexts = map[string][]string{
 	"app.js": {
 		"Plugins",
-		`No plugins found. A plugin is a folder in plugins\ in the configuration folder.`,
+		`No plugins found. Each plugin has its own folder inside the plugins folder of your configuration folder.`,
 		"On", "Off",
-		`Switch on the plugin "`,
+		`Turn on the plugin "`,
 		`"?`,
-		"The plugin's files changed since you switched it on.",
-		`It is a program that runs on this PC with your rights, started by Commander. Only switch on plugins you trust.`,
-		"Switch on",
+		"The plugin's files changed since you turned it on.",
+		`Commander will run this program with the same access to this PC that you have. Only turn on plugins you trust.`,
+		"Turn on",
 	},
 	"games.js": {"Cancel"},
 	"buttons.js": {
@@ -89,7 +89,7 @@ func TestPluginTileSaysTheStatus(t *testing.T) {
 	if strings.Contains(app, plugin.StatusChanged) {
 		t.Errorf("app.js holds its own copy of %q", plugin.StatusChanged)
 	}
-	if plugin.StatusChanged != "Off. The plugin's files changed since you switched it on. Switch it on again if you trust the new files." {
+	if plugin.StatusChanged != "Off. The plugin's files changed since you turned it on. Turn it on again if you trust the new files." {
 		t.Errorf("the tile of a plugin whose files changed says %q", plugin.StatusChanged)
 	}
 }
@@ -136,14 +136,14 @@ func TestPluginsReachTheEditors(t *testing.T) {
 // the ask dialog over the window (the work dialog's look), not a block in
 // the plugin's tile: its first sentence is the title, the two after it the
 // body that describes the dialog, after a sentence that says the files
-// changed when they did. The switch stays off until Switch on, and
+// changed when they did. The switch stays off until Turn on, and
 // the focus goes back to the switch when the dialog closes.
 func TestPluginQuestionDialog(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
-		"return \"Switch on the plugin \\\"\" + name + \"\\\"?\";",
+		"return \"Turn on the plugin \\\"\" + name + \"\\\"?\";",
 		"pluginAskDlg = window.CommanderGames.askDialog(el);",
-		"pluginAskDlg.open(pluginQuestion(name), \"Switch on\", back, function () {\n      setPlugin(id, true, str(question.files));\n    }, [question.changed === true ? PLUGIN_CHANGED : \"\", PLUGIN_QUESTION_MORE]);",
+		"pluginAskDlg.open(pluginQuestion(name), \"Turn on\", back, function () {\n      setPlugin(id, true, str(question.files));\n    }, [question.changed === true ? PLUGIN_CHANGED : \"\", PLUGIN_QUESTION_MORE]);",
 		`sw.setAttribute("aria-checked", p.on ? "true" : "false");`,
 		"if (pluginAskDlg && pluginAskDlg.isOpen()) {\n      pluginAsks.push({ id: id, question: question });\n      return;\n    }",
 		"while (pluginAsks.length > 0 && !pluginAskDlg.isOpen()) {",

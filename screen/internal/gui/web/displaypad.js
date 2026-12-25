@@ -30,7 +30,7 @@
   // sidebar's popover (app.js) shows them as they are, through
   // window.CommanderHeld, by the device's id.
   function baseCampLines(n) {
-    return ["Base Camp is running and controls " + n.inSentence(DEVICE) + ".", "Close Base Camp to use " + n.inSentence(DEVICE) + " here."];
+    return ["Base Camp is controlling " + n.inSentence(DEVICE) + ".", "Close Base Camp to use " + n.inSentence(DEVICE) + " in Commander."];
   }
   window.CommanderHeld = window.CommanderHeld || {};
   window.CommanderHeld[DEVICE] = baseCampLines;
@@ -44,12 +44,12 @@
   var BRIGHTNESS = "Brightness";
   var BRIGHTNESS_NOTE = "The brightness of the 12 screens. This applies to all game profiles.";
   var LOCK = "Lock screen picture";
-  var LOCK_NOTE = "Shown over all 12 screens while Windows is locked. Without a picture they are black. This applies to all game profiles.";
+  var LOCK_NOTE = "Shown across all 12 screens while Windows is locked. Without a picture, the screens are black. This applies to all game profiles.";
   var NO_PICTURE = "No picture chosen yet.";
   // noneOwn is the line of a game profile without buttons of its own; desk
   // is the default profile's name.
   function noneOwn(desk) {
-    return "This profile has no buttons yet. " + names.atStart(DEVICE) + " shows " + desk + "'s buttons while it's active.";
+    return "This profile has no buttons yet. Until you add one, " + names.inSentence(DEVICE) + " shows " + desk + "'s buttons.";
   }
   var TABS = [
     { id: "buttons", label: "Buttons" },
@@ -194,9 +194,8 @@
           // Once connected, the DisplayPad shows it: no line for that.
           res.connected = res.connected || !!pad().connected;
           var lines = res.connected ? [] : [api.savedLater(DEVICE)];
-          // The KB7's lines about a backup, without its other lines.
-          var more = api.buttons.logic.saveNotes({ change: "none", backups: res.backups, migrated: false }, true).slice(1);
-          return lines.concat(more);
+          var kept = res.backups && res.backups.length ? [window.CommanderButtonWords.page.filesKept(res.backups)] : [];
+          return lines.concat(kept);
         },
         line: function (res, profile) {
           // A game profile without buttons of its own shows the default
@@ -635,7 +634,7 @@
         n.title = g.name;
         c.appendChild(n);
         if (above && pad().connected && g.id === api.active()) {
-          var now = ", on " + the() + " now";
+          var now = ", active on " + the();
           c.classList.add("live");
           n.title = g.name + now;
           c.appendChild(el("span", "sr-only", now));
@@ -833,7 +832,7 @@
         pg.saving = null;
         res = res && typeof res === "object" ? res : {};
         if (!res.ok) {
-          pg.note = api.plainError("Could not save", str(res.error) || "Commander did not say why");
+          pg.note = api.plainError("Could not save", str(res.error) || "The reason is unknown");
           draw();
           return false;
         }

@@ -29,7 +29,7 @@ func TestLightPartsAreShared(t *testing.T) {
 func TestDevicePagesShareTheirNotices(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
-		`return "Saved. It goes to " + deviceInSentence(id) + " when it is connected.";`,
+		`return "Saved. " + deviceAtStart(id) + " will get your changes when you connect it.";`,
 		"return deviceName(id) + NOT_CONNECTED;",
 		`return notConnectedText(id) + ".";`,
 		"savedLater: savedLaterText, folderBanner: folderBanner, problemNotice: problemNotice, refusedNotice: refusedNotice,",

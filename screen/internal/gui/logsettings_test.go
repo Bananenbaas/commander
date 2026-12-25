@@ -12,10 +12,10 @@ import (
 var logTexts = []string{
 	"Log detail",
 	"Normal", "Detailed",
-	"Detailed also writes what was saved and what was sent to each device. Choose it when something goes wrong, so the log shows what happened.",
+	"Detailed also records what was saved and what was sent to each device. Choose it when you're looking for the cause of a problem.",
 	"Maximum log size",
 	" MB",
-	"When the logs reach this size, Commander deletes the oldest part.",
+	"When the logs reach this size, Commander deletes the oldest entries.",
 	"No limit",
 	" MB used for logs",
 	"Less than 1 MB used for logs",

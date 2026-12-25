@@ -299,7 +299,7 @@ func TestDefaultsPageCalls(t *testing.T) {
 		"Other software changed it, or it was reset.",
 		"Restore Commander settings",
 		`return "Keep " + deviceInSentence("kb7") + " as it is";`,
-		`return "Saved. It goes to " + deviceInSentence("kb7") + " when you restore your Commander settings.";`,
+		`return "Saved. " + deviceAtStart("kb7") + " will get your changes when you restore your Commander settings.";`,
 		`{ id: "advanced", label: "Advanced" }`,
 		`"Could not load the Advanced tab."`,
 	} {
@@ -321,7 +321,7 @@ func TestNoticeSaysWhyItIsUp(t *testing.T) {
 	for _, want := range []string{
 		`return deviceAtStart("kb7") + " no longer has your Commander settings.";`,
 		`found: "Other software changed it, or it was reset."`,
-		`unfinished: "Commander's last change to it did not finish."`,
+		`unfinished: "Commander's last change to it didn't finish."`,
 		"noticeLine(str(kb.changedBy))",
 	} {
 		if !strings.Contains(app, want) {
@@ -403,28 +403,28 @@ func TestDefaultsPageTexts(t *testing.T) {
 		// its start.
 		`return names.inSentence(DEVICE);`,
 		`return names.atStart(DEVICE);`,
-		`setText(intro, "Default settings: " + the() + " as it was before using Commander.");`,
+		`setText(intro, "Default settings: how " + the() + " was before you used Commander.");`,
 		`parts.push("Saved " + date);`,
 		`return start ? "Factory settings" : "factory settings";`,
-		`return (start ? The() : the()) + " as Commander found it";`,
-		`return "Commander did not see " + the() + " before it changed it. The default settings are the factory settings.";`,
-		`return "Commander saves the default settings the first time it saves to " + the() + ".";`,
+		`return (start ? "The" : "the") + " settings Commander found on " + the();`,
+		`return "Commander has no copy of " + names.possessive(DEVICE) + " settings from before its first change, so the factory settings are the default settings.";`,
+		`return "Commander saves the default settings right before its first change to " + the() + ".";`,
 		`return "Commander has saved the default settings of " + the() + ".";`,
 		"Reading the default settings",
 		"Restore default settings",
 		`setText(toHint, "Commander stops using " + the() + " until you restore your Commander settings.");`,
 		`return "Restore the default settings of " + the() + "?";`,
-		`return "The buttons, names and stored lighting go back to how they were before using Commander. Pictures and backgrounds stay as they are. Commander then stops using " + the() + " until you restore your Commander settings.";`,
+		`return "The buttons, names, and stored lighting go back to how they were before you used Commander. Pictures and backgrounds stay as they are. Commander then stops using " + the() + " until you restore your Commander settings.";`,
 		`askOver(askRestore(), askRestoreMore(), "Restore default settings", toBtn, function () {`,
 		`return The() + " is on its default settings. Commander is not using it.";`,
 		`return "Commander is not using " + the() + ".";`,
 		"Restore Commander settings",
-		`setText(onHint, "Restores your buttons, names, lighting and pictures on " + the() + ".");`,
-		"Pictures and backgrounds are not part of the default settings.",
+		`setText(onHint, "Restores your buttons, names, lighting, and pictures on " + the() + ".");`,
+		"Pictures and backgrounds aren't part of the default settings.",
 		// The link says what it does; the question names the KB7.
 		`btn("Save as default settings", "linkbtn", function () {`,
-		`return "Save " + the() + " as it is now as its default settings?";`,
-		`"The default settings saved before are kept in the configuration folder."`,
+		`return "Save " + names.possessive(DEVICE) + " current settings as its default settings?";`,
+		`"Your previous default settings are kept in the configuration folder."`,
 		`"Save as default settings", saveBtn, function () {`,
 		`return The() + " has your Commander settings now.";`,
 		"Could not restore the default settings",
@@ -780,12 +780,12 @@ func TestFactoryResetOnTheDefaultsPage(t *testing.T) {
 	js := page(t, "defaults.js")
 	for _, want := range []string{
 		`section("Factory reset")`,
-		`setText(resetIntro, "Erases everything on " + the() + " and restores its factory settings: buttons, names, lighting effects, pictures and backgrounds.");`,
+		`setText(resetIntro, "Erases everything on " + the() + " and restores its factory settings: buttons, names, lighting effects, pictures, and backgrounds.");`,
 		`return "Factory reset " + the();`,
 		`btn("", "bsmall danger", function () {`,
 		`setText(resetBtn, resetButton());`,
 		`return "Factory reset " + the() + "?";`,
-		`return "Everything stored on " + the() + " is erased, including what other software put on it. This can't be undone. Commander then stops using " + the() + " until you restore your Commander settings.";`,
+		`return "This erases everything stored on " + the() + ", including what other software put on it. This can't be undone. Commander then stops using " + the() + " until you restore your Commander settings.";`,
 		`askOver(askReset(), askResetMore(), resetButton(), resetBtn, function () {`,
 		`return The() + " is on factory settings. Commander is not using it.";`,
 		`request("factoryReset", "Could not factory reset " + the(), { confirmed: true });`,
@@ -870,7 +870,7 @@ func TestFactoryResetDialog(t *testing.T) {
 func TestDefaultsPageKeepsItsOtherTexts(t *testing.T) {
 	js := page(t, "defaults.js")
 	for _, want := range []string{
-		`el("p", "pline", "Pictures and backgrounds are not part of the default settings.")`,
+		`el("p", "pline", "Pictures and backgrounds aren't part of the default settings.")`,
 		`btn("Save as default settings", "linkbtn", function () {`,
 		`return kind === "asis" ? notInUse() : onDefaults();`,
 	} {
@@ -940,7 +940,7 @@ func TestWorkDialogTexts(t *testing.T) {
 		`return "Working on " + deviceInSentence(id);`,
 		`var title = workTitleText(mouse ? app.mouseWork : "kb7");`,
 		`var WORK_IDLE = "One moment";`,
-		`var WORK_NOTE = "Keep the keyboard plugged in. This closes by itself when it is done.";`,
+		`var WORK_NOTE = "Keep the keyboard plugged in. This closes when it's done.";`,
 		`var WORK_SILENT = "Commander isn't responding.";`,
 		`return id ? WORK_SILENT + " It was working on " + deviceInSentence(id) + "." : WORK_SILENT;`,
 		// The line with the bar is the one Commander sends, unchanged.
@@ -950,7 +950,7 @@ func TestWorkDialogTexts(t *testing.T) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
-	for _, text := range []string{"Working on ", "One moment", "Keep the keyboard plugged in. This closes by itself when it is done.", "Commander isn't responding.", " It was working on "} {
+	for _, text := range []string{"Working on ", "One moment", "Keep the keyboard plugged in. This closes when it's done.", "Commander isn't responding.", " It was working on "} {
 		if got := strings.Count(app, text); got != 1 {
 			t.Errorf("app.js has %q %d times, want 1", text, got)
 		}
@@ -1145,7 +1145,7 @@ func TestTabBarHelper(t *testing.T) {
 func TestWorkDialogKnowsTheMouse(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
-		`var WORK_NOTE_MOUSE = "Keep the mouse switched on. This closes by itself when it is done.";`,
+		`var WORK_NOTE_MOUSE = "Keep the mouse turned on. This closes when it's done.";`,
 		"return (working() || reloading() || mouseWorking()) && !work.gaveUp && !app.lost;",
 		"function setMouseWork(on, id) {",
 	} {
@@ -1153,7 +1153,7 @@ func TestWorkDialogKnowsTheMouse(t *testing.T) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
-	for _, text := range []string{"Keep the mouse switched on. This closes by itself when it is done."} {
+	for _, text := range []string{"Keep the mouse turned on. This closes when it's done."} {
 		if got := strings.Count(app, text); got != 1 {
 			t.Errorf("app.js has %q %d times, want 1", text, got)
 		}
@@ -1247,7 +1247,7 @@ func TestMousePageTexts(t *testing.T) {
 		"Mouse button", "Key", "DPI function", "Nothing",
 		"DPI up", "DPI down", "Cycle DPI",
 		"Record", "Stop", "Press the key or combination",
-		"Choose one key, with Ctrl, Shift, Alt or Win if you like.",
+		"Choose one key. You can combine it with Ctrl, Shift, Alt, or Win.",
 		"Set outside Commander",
 		"DPI levels", "Default DPI", "Report rate",
 		"Restore default settings",
@@ -1261,25 +1261,25 @@ func TestMousePageTexts(t *testing.T) {
 	onceIn(t, "mouse.js",
 		"return names.inSentence(DEVICE);",
 		"return names.atStart(DEVICE);",
-		`return "This key can't be stored in " + the() + ".";`,
-		`return "Saved to " + the() + ". It works without Commander, on any PC.";`,
-		`return "G HUB is running and controls " + the() + ". Close G HUB to use " + the() + " here.";`,
-		`return names.bare(DEVICE) + " not connected. Switch it on, or plug in its receiver.";`,
-		`return "Default settings: " + the() + " as it was before using Commander.";`,
+		`return The() + " can't store this key.";`,
+		`return "Saved to " + the() + ". Your settings work on any PC, even without Commander.";`,
+		`return "G HUB is controlling " + the() + ". Close G HUB to use " + the() + " in Commander.";`,
+		`return names.bare(DEVICE) + " not connected. Turn it on, or plug in its receiver.";`,
+		`return "Default settings: how " + the() + " was before you used Commander.";`,
 	)
 }
 
 // TestMousePageOtherTexts keeps the sentences of the G703's page for what
 // goes wrong and for the default settings.
 func TestMousePageOtherTexts(t *testing.T) {
-	if got := literals(t, "mouse.js", "The buttons, lighting and pointer settings go back to how they were before using Commander."); got != 1 {
+	if got := literals(t, "mouse.js", "The buttons, lighting, and pointer settings go back to how they were before you used Commander."); got != 1 {
 		t.Errorf("mouse.js has the question's body %d times, want 1", got)
 	}
 	onceIn(t, "mouse.js",
-		`return "Could not read the profile in " + the() + ". Restore the default settings to use it here.";`,
-		`return The() + " was changed outside Commander since you opened it. Its current settings are shown.";`,
-		`return "Could not save. " + The() + " did not accept the changes. Nothing has been changed.";`,
-		`return "Commander saves the default settings the first time it saves to " + the() + ".";`,
+		`return "Could not read the profile stored on " + the() + ". Restore the default settings to use " + the() + " in Commander.";`,
+		`return The() + " was changed outside Commander since you opened this page. You now see its current settings.";`,
+		`return "Could not save. " + The() + " didn't accept the changes. Nothing has been changed.";`,
+		`return "Commander saves the default settings right before its first change to " + the() + ".";`,
 		// The causes Commander names for a save or a restore that failed
 		// (control.mouseRefusals and restoreRefusals say the same).
 		`return "Could not save. Commander can't store " + names.possessive(DEVICE) + " default settings. Nothing has been changed.";`,
@@ -1322,7 +1322,7 @@ func TestMouseRestoreDialog(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
 	for _, want := range []string{
 		`return "Restore the default settings of " + the() + "?";`,
-		`var ASK_MORE = "The buttons, lighting and pointer settings go back to how they were before using Commander.";`,
+		`var ASK_MORE = "The buttons, lighting, and pointer settings go back to how they were before you used Commander.";`,
 		"if (!off) {\n          askRestore(go);\n        }",
 		"askDlg = window.CommanderGames.askDialog(el);",
 		"askDlg.node.addEventListener(\"close\", function () {\n          focusKey(\"mp:restore\");\n        });",
@@ -1404,7 +1404,7 @@ func TestMouseLightingTab(t *testing.T) {
 			t.Errorf("mouse.js has the text %q %d times, want 1", text, got)
 		}
 	}
-	onceIn(t, "mouse.js", `return "While Windows Dynamic Lighting is on, it controls the lighting of " + the() + " instead. It is in the Windows settings under Personalization.";`)
+	onceIn(t, "mouse.js", `return "If Dynamic Lighting is on in Windows, it controls " + names.possessive(DEVICE) + " lighting instead. To turn it off, go to Windows Settings > Personalization > Dynamic Lighting.";`)
 	// "One cycle every 8 seconds", "One cycle every second", "One breath
 	// every 4 seconds", "One breath every second" and "80 %".
 	for _, want := range []string{`"One cycle every " + s + " seconds"`, `"One breath every " + s + " seconds"`, `n + " %"`} {
@@ -1424,23 +1424,23 @@ func TestMouseLightingTab(t *testing.T) {
 // TestMouseLightingWhileStill keeps the two parts of the G703's Lighting tab
 // as approved in docs/design/g703-lighting.md ("The lighting right after a
 // save, and while lying still"): Mouse in use over the zones, then Mouse
-// idle with its explanation, the choices Dimmed, Separate lighting and
+// idle with its explanation, the choices Dimmed, Different lighting and
 // Off, Dimmed with a brightness of 1 to 100, and a lighting of its own with
 // the zones of the first part and "Same as the logo".
 func TestMouseLightingWhileStill(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
 	for _, text := range []string{
 		"Mouse in use", "Mouse idle",
-		"Dimmed", "Separate lighting",
+		"Dimmed", "Different lighting",
 	} {
 		if got := literals(t, "mouse.js", text); got != 1 {
 			t.Errorf("mouse.js has the text %q %d times, want 1", text, got)
 		}
 	}
-	onceIn(t, "mouse.js", `return "When " + the() + " is idle, it switches to the lighting under " + STILL + ". When you move it, the lighting under " + IN_USE + " comes back. " + The() + " keeps the times itself, so they also work without Commander.";`)
+	onceIn(t, "mouse.js", `return "When " + the() + " is idle, it uses the lighting under " + STILL + ". When you move it, the lighting under " + IN_USE + " comes back. " + The() + " stores both times, so they work without Commander.";`)
 	for _, want := range []string{
 		`{ kind: "dimmed", label: "Dimmed" }`,
-		`{ kind: "own", label: "Separate lighting" }`,
+		`{ kind: "own", label: "Different lighting" }`,
 		`{ kind: "off", label: EFFECTS[0].label }`,
 		`slider("mp:still:dim", lab.id, 1, 100, st.brightness,`,
 		`return sameLighting(a.lighting, b.lighting) && sameStill(a.still, b.still);`,
@@ -1471,8 +1471,8 @@ func TestMouseLightingWhileStill(t *testing.T) {
 func TestMouseIdleTimes(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
 	for _, text := range []string{
-		"Dim the lighting after",
-		"Switch the lighting off after another",
+		"Use idle lighting after",
+		"Turn the lighting off after another",
 		"1 minute", "2 minutes", "5 minutes", "10 minutes",
 	} {
 		if got := literals(t, "mouse.js", text); got != 1 {
@@ -1645,7 +1645,7 @@ func TestBreathingSpeedText(t *testing.T) {
 func TestStatusLightIsSwitched(t *testing.T) {
 	for file, want := range map[string]string{
 		"buttons.js":  `el("label", "", "Switch status light on or off")`,
-		"lighting.js": `el("p", "note", "Press the key or keys that switch this status light on or off.")`,
+		"lighting.js": `el("p", "note", "Press the key or keys that should turn this status light on and off.")`,
 	} {
 		js := page(t, file)
 		if !strings.Contains(js, want) {
@@ -1659,7 +1659,7 @@ func TestStatusLightIsSwitched(t *testing.T) {
 	if strings.Contains(js, "only a screen button flips it") {
 		t.Error("lighting.js still says a screen button flips a status light")
 	}
-	if got := strings.Count(js, "None: only a screen button switches it on or off"); got != 2 {
+	if got := strings.Count(js, "None. Only a screen button can turn it on or off."); got != 2 {
 		t.Errorf("lighting.js has the no-key line %d times, want 2", got)
 	}
 }
@@ -1969,7 +1969,7 @@ func TestLightingStageAndDock(t *testing.T) {
 		`segBtn("Commander running", function () {`,
 		`segBtn("Commander closed", function () {`,
 		`card("lparts", "Lighting")`,
-		`card("lshows", "Shows")`,
+		`card("lshows", "Lighting")`,
 		`n === 1 ? "1 color" : n + " colors"`,
 		`s.states.length > 3 ? s.states.length + " status lights" : stNames.join(", ")`,
 		`hlAll ? "Everywhere" : (hlKeys.length === 0 ? "No keys yet" : "")`,

@@ -31,11 +31,11 @@
   }
 
   function noneText() {
-    return "Commander saves the default settings the first time it saves to " + the() + ".";
+    return "Commander saves the default settings right before its first change to " + the() + ".";
   }
 
   function builtinText() {
-    return "Commander did not see " + the() + " before it changed it. The default settings are the factory settings.";
+    return "Commander has no copy of " + names.possessive(DEVICE) + " settings from before its first change, so the factory settings are the default settings.";
   }
 
   // A question in the dialog over the window has its first sentence as the
@@ -45,14 +45,14 @@
   }
 
   function askRestoreMore() {
-    return "The buttons, names and stored lighting go back to how they were before using Commander. Pictures and backgrounds stay as they are. Commander then stops using " + the() + " until you restore your Commander settings.";
+    return "The buttons, names, and stored lighting go back to how they were before you used Commander. Pictures and backgrounds stay as they are. Commander then stops using " + the() + " until you restore your Commander settings.";
   }
 
   function askSave() {
-    return "Save " + the() + " as it is now as its default settings?";
+    return "Save " + names.possessive(DEVICE) + " current settings as its default settings?";
   }
 
-  var ASK_SAVE_MORE = "The default settings saved before are kept in the configuration folder.";
+  var ASK_SAVE_MORE = "Your previous default settings are kept in the configuration folder.";
 
   function hasProfiles() {
     return The() + " has your Commander settings now.";
@@ -67,7 +67,7 @@
   }
 
   function askResetMore() {
-    return "Everything stored on " + the() + " is erased, including what other software put on it. This can't be undone. Commander then stops using " + the() + " until you restore your Commander settings.";
+    return "This erases everything stored on " + the() + ", including what other software put on it. This can't be undone. Commander then stops using " + the() + " until you restore your Commander settings.";
   }
 
   // The line while Commander leaves the keyboard alone: after the defaults
@@ -111,7 +111,7 @@
       return start ? "Factory settings" : "factory settings";
     }
     if (kind === "found") {
-      return (start ? The() : the()) + " as Commander found it";
+      return (start ? "The" : "the") + " settings Commander found on " + the();
     }
     return "";
   }
@@ -286,7 +286,7 @@
     failure.hidden = true;
 
     var foot = el("div", "sfoot");
-    var pictures = el("p", "pline", "Pictures and backgrounds are not part of the default settings.");
+    var pictures = el("p", "pline", "Pictures and backgrounds aren't part of the default settings.");
     var saveBtn = btn("Save as default settings", "linkbtn", function () {
       askOver(askSave(), saveMore(), "Save as default settings", saveBtn, function () {
         request("saveDefaultsAgain", "Could not save the default settings");
@@ -401,10 +401,10 @@
       var atRest = flag("rest");
       var off = blocked();
       // The lines and buttons that name the KB7, by the name it has now.
-      setText(intro, "Default settings: " + the() + " as it was before using Commander.");
+      setText(intro, "Default settings: how " + the() + " was before you used Commander.");
       setText(toHint, "Commander stops using " + the() + " until you restore your Commander settings.");
-      setText(onHint, "Restores your buttons, names, lighting and pictures on " + the() + ".");
-      setText(resetIntro, "Erases everything on " + the() + " and restores its factory settings: buttons, names, lighting effects, pictures and backgrounds.");
+      setText(onHint, "Restores your buttons, names, lighting, and pictures on " + the() + ".");
+      setText(resetIntro, "Erases everything on " + the() + " and restores its factory settings: buttons, names, lighting effects, pictures, and backgrounds.");
       setText(resetBtn, resetButton());
       setText(problem, sd.loadError);
       setText(status, sd.info ? savedLine(sd.info) : (sd.loadError ? "" : "Reading the default settings"));
@@ -464,7 +464,7 @@
         if (res.ok === false) {
           // Commander has no defaults to tell about.
           sd.info = null;
-          sd.loadError = api.sentences("Could not read the default settings", str(res.error) || "Commander did not say why");
+          sd.loadError = api.sentences("Could not read the default settings", str(res.error) || "The reason is unknown");
         } else {
           sd.info = res;
           sd.loadError = "";
@@ -595,7 +595,7 @@
           sd.staleError = m && m.error !== sd.shown ? m.error : null;
           waitFor(m);
         } else {
-          sd.error = api.sentences(lead, str(res.error) || "Commander did not say why");
+          sd.error = api.sentences(lead, str(res.error) || "The reason is unknown");
         }
         done();
       }, function (err) {

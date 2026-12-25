@@ -32,11 +32,11 @@
   }
 
   function writeFailed() {
-    return "Saved. It goes to " + the() + " when you unplug " + the() + " and plug it back in.";
+    return "Saved. " + names.atStart("kb7") + " will get your changes when you unplug it and plug it back in.";
   }
 
   function hintText() {
-    return names.atStart("kb7") + " turns its screen off when it has not been touched for this long. This applies to all game profiles.";
+    return names.possessiveAtStart("kb7") + " screen turns off when you haven't touched it for this long. This applies to all game profiles.";
   }
 
   function str(v) {
@@ -231,7 +231,7 @@
         ed.saving = null;
         res = res && typeof res === "object" ? res : {};
         if (!res.ok) {
-          ed.error = api.plainError("Could not save", str(res.error) || "Commander did not say why");
+          ed.error = api.plainError("Could not save", str(res.error) || "The reason is unknown");
           draw();
           return false;
         }
