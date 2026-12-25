@@ -21,7 +21,7 @@ var productLiterals = map[string]bool{
 	"DisplayPad":                          true,
 	"G703":                                true,
 	"Commander can't use the DisplayPad.": true,
-	"This service also talks to the DisplayPad, so its buttons and pictures may not work. Turning it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.":                                true,
+	"This service also talks to the DisplayPad, so its buttons and pictures may not work. Turning it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.":                            true,
 	"This service comes with G HUB and can keep the G703's lighting off. Turning it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it to control Logitech devices from Windows Dynamic Lighting. Select the ? to read more.": true,
 }
 

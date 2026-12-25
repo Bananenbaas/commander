@@ -112,7 +112,6 @@
     var asked = 0;
     var warned = false;
     var watch = new ResizeObserver(size);
-    var bar = null;
 
     function size() {
       var now = node.closest(".main");
@@ -121,14 +120,10 @@
       }
       if (view !== now) {
         view = now;
-        bar = view.querySelector(".savebar");
         watch.disconnect();
-        [view, node].concat(bar || []).forEach(function (n) {
-          watch.observe(n);
-        });
+        watch.observe(view);
+        watch.observe(node);
       }
-      var covered = bar && view.contains(bar) && bar.offsetHeight ? view.getBoundingClientRect().bottom - bar.getBoundingClientRect().top : 0;
-      node.style.setProperty("--under", "calc(" + covered + "px + var(--s4))");
       S.apply(node, S.measure({
         columns: device.columns, rows: device.rows, ratio: device.ratio, pages: device.pages.length,
         room: node.clientWidth, height: view.clientHeight,

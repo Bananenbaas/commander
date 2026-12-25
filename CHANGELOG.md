@@ -127,6 +127,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   can't check for new plugins, or can't send saved changes to your devices yet.
 - Buttons, Record keys: when a question or a message opens while you record
   keys, the keys you press now go to it instead of into the recording.
+- With the keyboard: while you have unsaved changes, a control you go to with Tab
+  no longer hides behind the bar with Save and Discard. The page scrolls it into
+  view.
 - With the keyboard: every "?" now takes the focus and shows its explanation then,
   also on a game profile's page, beside "Use the brightness set on the KB7", and in
   the notice about a device maker's service. Esc closes the explanation.

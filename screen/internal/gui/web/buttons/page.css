@@ -54,7 +54,6 @@
   :root:not([data-theme]) :is(.bpage, .bmap) { --frame: var(--focus); }
 }
 
-.bpage :is(button, .note) { scroll-margin-bottom: var(--under); }
 
 .bset {
   display: grid;

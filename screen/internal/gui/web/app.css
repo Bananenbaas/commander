@@ -1280,54 +1280,8 @@ h1 {
 
 .restsaved { margin-top: var(--s3); }
 
-/* The save bar: the one place to save or drop changes, in view at the
-   bottom of every page while something is unsaved. It is a card like the
-   others, as wide as the page's content, and floats above the window's
-   edge at the distance the sidebar keeps. */
-
-.savebar {
-  --savebar-off: calc(var(--s3) - var(--page));
-  position: sticky;
-  bottom: var(--savebar-off);
-  z-index: 5;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  /* Pushed to the bottom of the page when the page is shorter than the
-     window, so the bar is always in the same place. */
-  margin: auto 0 var(--savebar-off);
-  padding: var(--s3) var(--card-pad);
-  border: 1px solid var(--accent);
-  border-radius: var(--r-card);
-  background: var(--bg-raised);
-  box-shadow: 0 0 0 var(--s3) var(--bg);
-}
-
 .main { display: flex; flex-direction: column; }
 .main > * { flex: 0 0 auto; }
-.main > .savebar { margin-top: auto; }
-
-/* Room between the page and the save bar, on every page: the last block
-   shown before the bar ends above the band of the page's color around the
-   bar, so its last line can scroll clear of it. */
-.main > :not([hidden]):not(.savebar):has(~ .savebar:not([hidden])):not(:has(~ :not([hidden]):not(.savebar))) { margin-bottom: var(--s4); }
-
-.savebar[hidden] { display: none; }
-.savebar.asking { background: color-mix(in srgb, var(--accent) 18%, var(--bg-raised)); }
-
-.savebar-text {
-  flex: 1 1 260px;
-  margin: 0;
-  color: var(--text);
-  overflow-wrap: anywhere;
-}
-
-.savebar-acts {
-  display: flex;
-  gap: var(--s2);
-}
 
 /* The line over a page about what changed outside Commander, and what a
    save did. */

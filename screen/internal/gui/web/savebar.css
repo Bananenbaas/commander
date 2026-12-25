@@ -1,0 +1,41 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+.savebar {
+  --savebar-off: calc(var(--s3) - var(--page));
+  position: sticky;
+  bottom: var(--savebar-off);
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: auto 0 var(--savebar-off);
+  padding: var(--s3) var(--card-pad);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-card);
+  background: var(--bg-raised);
+  box-shadow: 0 0 0 var(--s3) var(--bg);
+}
+
+.main > .savebar { margin-top: auto; }
+
+.main > :not([hidden]):not(.savebar):has(~ .savebar:not([hidden])):not(:has(~ :not([hidden]):not(.savebar))) { margin-bottom: var(--s4); }
+
+.savebar[hidden] { display: none; }
+.savebar.asking { background: color-mix(in srgb, var(--accent) 18%, var(--bg-raised)); }
+
+.savebar-text {
+  flex: 1 1 260px;
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.savebar-acts {
+  display: flex;
+  gap: var(--s2);
+}
+
+.main :is(a, button, input, select, textarea, [tabindex], .note, .mpproblem, .banner) { scroll-margin-bottom: var(--under, 0px); }
+.main .savebar button { scroll-margin-bottom: 0; }

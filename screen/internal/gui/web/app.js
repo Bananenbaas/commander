@@ -2603,6 +2603,7 @@
   }
   saveBar.appendChild(saveBarText);
   saveBar.appendChild(saveBarActs);
+  var measureBar = window.CommanderSaveBar.keepRoom(main, saveBar);
   var barFrom = null;
   var barFromKey = "";
   saveBar.addEventListener("focusin", function (e) {
@@ -2776,23 +2777,14 @@
 
   // showErrorLine scrolls the first error line of the page that did not save,
   // or without one the notice that says why it can't be used now,
-  // into view, clear of the save bar: the line keeps a margin below it as high
-  // as the part of the window the bar and the band of the page's color around
-  // it cover, measured now, as the bar's height follows its text and the
-  // theme's font. It holds for every page with a save bar, as they all save
-  // through it.
+  // into view, clear of the save bar (savebar.js). It holds for every page
+  // with a save bar, as they all save through it.
   function showErrorLine(within) {
     var line = firstShownError(within) || shownNotice(within);
     if (!line || !line.scrollIntoView) {
       return;
     }
-    var cover = 0;
-    if (!saveBar.hidden) {
-      var view = window.innerHeight || document.documentElement.clientHeight;
-      var band = (getComputedStyle(saveBar).boxShadow.match(/-?[\d.]+px/g) || [])[3];
-      cover = Math.max(0, Math.ceil(view - saveBar.getBoundingClientRect().top + (parseFloat(band) || 0)));
-    }
-    line.style.scrollMarginBottom = cover + "px";
+    measureBar();
     line.scrollIntoView({ block: "nearest" });
   }
 
