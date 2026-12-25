@@ -228,6 +228,13 @@ typed error or a sentinel, and the layer above words it (`errors.Is` and
   - "The plugin's program quit before it finished starting."
   - "The plugin is made for another version of Commander."
   - "The plugin's program sent a message Commander can't read."
+  - "Commander can't read the plugin's files."
+- Turning a plugin on or off, under its switch: "Could not turn on the plugin.
+  Commander can't read the plugin's files.", or with the reason about Commander's
+  settings from the first point.
+- A plugin that was on, but that Commander may not run here, such as after a move
+  from a portable Commander: "Off. Commander needs your permission to run this
+  plugin. Turn it on again if you trust it."
 
 After a save that left the KB7 in upload mode, the error says what
 happened and no more: "Could not save to the KB7. Commander was interrupted while
@@ -493,7 +500,9 @@ line of its own.
   G703 in Commander."
 - The hollow ring, with a gray edge: the device isn't connected. "KB7 not
   connected.", and only where users can do more than plug it in: "Turn it on, or plug
-  in its receiver."
+  in its receiver." The G703's page then shows nothing else, unless it has unsaved
+  changes: those stay on the page under the notice, also after a Save that failed
+  because the mouse was gone.
 
 A device whose firmware Commander doesn't support (2026-12-24) has these
 sentences on its page, in the sidebar's popover and, for the KB7, in the one
@@ -609,6 +618,14 @@ outside Commander in the meantime." When Commander no longer has that game profi
 "A game profile on the DisplayPad was removed or changed outside Commander in the
 meantime."
 
+When another game profile took its place on the device, nothing was changed outside
+Commander, and Save puts the changes in that other one. The Buttons and Lighting pages
+then say: "Deep Dive took the place of Space Trader on the KB7. Select Save to put your
+changes in Deep Dive, or Discard to keep it as it is." Without a name for it:
+"Another game profile took the place of Space Trader on the KB7. Select Save to put
+your changes in that game profile, or Discard to keep it as it is." The popup of a
+button has the first sentence only. Both come from `web/buttons/words.js`.
+
 ### A button (2026-12-25)
 
 - The three steps of the popup have one form: "What this button shows", "How this
@@ -637,7 +654,12 @@ for one device only stands with that device's page.
 - The lines under the cards are one sentence each: what a save did, what was
   left out or shortened on the way to another device or game profile, and the hint
   about dragging. Each says why and what happened: "The text didn't fit on the
-  button, so it was shortened to "Distance left to"."
+  button, so it was shortened to "Distance left to"." Each shortened text has its own
+  line. When more buttons get the same one, it says how many: "The text didn't fit on 2
+  buttons, so it was shortened to "Distance left to"."
+- A game profile that can't be read is named: "Could not read Space Trader.", and with
+  its device when it isn't the one on the page: "Could not read Desktop on the
+  DisplayPad." The reason follows.
 
 ### A device page
 

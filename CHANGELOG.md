@@ -156,10 +156,16 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - A new or duplicated game profile no longer becomes the default profile by itself,
   which could happen if your settings named a default profile that was gone.
 - KB7: when another game profile takes the place of the one you're changing,
-  Commander now asks before it saves. Before, your changes could end up in the
-  other game profile without a word.
+  Commander now asks before it saves, and names the two game profiles. Before, your
+  changes could end up in the other one without a word, or Commander said that the
+  profile was changed outside Commander.
+- Buttons: when Commander can't read a game profile, it now says which one.
+- KB7: when Commander is interrupted while sending a picture, the message now says so
+  in plain words. Before, it showed technical terms.
 - G703: the page now shows right away that the mouse isn't connected anymore. When
   you go to another tab, recording a key stops.
+- G703: when the mouse disconnects while you have unsaved changes, the page now says
+  so and keeps your changes. Before, Save said it first, and your changes were lost.
 - Settings: when you change two settings right after each other, both now stay
   as you set them.
 - Commander now says so when it can't open the help page or its page on GitHub,
@@ -180,6 +186,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   to where it was. After you add a profile with +, it goes to that profile.
 - Plugins: a plugin that you turn off and right back on no longer loses its
   values and actions.
+- Plugins: when Commander can't read the files of a plugin you turn on, it now says
+  so. Before, it showed a technical message.
+- Plugins: when a plugin that was on is off because Commander needs your permission
+  again, Settings now says so. Before, only the log did.
 - KB7: when Commander quits right after you chose another profile on the
   keyboard, the lighting that stays is now that profile's.
 - KB7: Commander now waits 0.6 seconds after sending the list of programs with
@@ -192,6 +202,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   profile it follows, and the names of your devices and which ones are turned on
   from `config\commander`. For your safety it doesn't copy the rest: check your update
   and log settings, and turn on your plugins again.
+- Device test: when a device disconnects, the test now says to connect it to the same
+  USB port again. It doesn't find the device on another one.
 - The Setup now tells you when it couldn't save your configuration folder, Start
   with Windows, or the update check. Until now, only a log said so.
 

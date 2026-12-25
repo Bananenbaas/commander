@@ -277,8 +277,13 @@
     return !!was && !!now && was !== now;
   }
 
+  function replaced(was, now) {
+    var isSameName = !!now.name && now.name === was.name;
+    return isOther(was.file, now.file) && !isSameName && { was: was.name || "", now: now.name || "" };
+  }
+
   window.CommanderButtonDraft = {
-    isOther: isOther,
+    isOther: isOther, replaced: replaced,
     hasPlace: hasPlace, copy: copy, find: find, samePlace: samePlace, without: without, newButton: newButton, sorted: sorted, same: same, look: look, lookKey: lookKey,
     alike: alike, sameButton: sameButton, rebase: rebase, clash: clash, swap: swap, holdingOff: holdingOff, pageChecks: pageChecks, stepKind: stepKind, splitArgs: splitArgs, joinArgs: joinArgs, paints: allPaints
   };

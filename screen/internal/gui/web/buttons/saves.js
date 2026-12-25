@@ -28,15 +28,17 @@
       return api.call("deviceProfile", { device: side.device, profile: side.profile }).then(function (res) {
         res = answered(res);
         if (!Array.isArray(res.buttons)) {
-          return { problem: api.plainError(words.notRead, words.noReason) };
+          return { problem: api.plainError(words.notRead(s.called(side)), words.noReason) };
         }
+        s.giveName(res, side);
+        var taken = D.replaced(side, res);
         var clash = D.isOther(side.file, res.file) || D.clash(side.base, side.buttons, res.buttons);
         Object.assign(side, {
-          file: res.file, version: res.version, states: res.states || [], buttons: D.rebase(side.base, side.buttons, res.buttons), base: res.buttons, clashed: side.clashed || clash
+          file: res.file, name: res.name, version: res.version, states: res.states || [], buttons: D.rebase(side.base, side.buttons, res.buttons), base: res.buttons, clashed: taken || side.clashed || clash
         });
         return { clash: clash };
       }, function (err) {
-        return { problem: api.plainError(words.notRead, err) };
+        return { problem: api.plainError(words.notRead(s.called(side)), err) };
       });
     }
 
@@ -225,7 +227,7 @@
 
     function keep(from, button) {
       if (from.shows === s.shows && s.saved) {
-        s.outside = s.outside || D.isOther(from.file, s.saved.file) || !D.alike(stored(from), from.was);
+        s.outside = D.replaced(from, s.saved) || s.outside || D.isOther(from.file, s.saved.file) || !D.alike(stored(from), from.was);
         s.draft = D.without(s.draft, from).concat(D.copy(button));
         s.edit();
       }
@@ -233,7 +235,7 @@
 
     function open(page, position) {
       s.opened = {
-        page: page, position: position, file: s.saved ? s.saved.file : "", shows: s.shows, clashes: s.clashes, was: D.copy(stored({ page: page, position: position }))
+        page: page, position: position, file: s.saved ? s.saved.file : "", name: s.saved ? s.saved.name : "", shows: s.shows, clashes: s.clashes, was: D.copy(stored({ page: page, position: position }))
       };
       return s.opened;
     }
@@ -282,10 +284,12 @@
     }
 
     function clashed(at, from, text) {
+      var taken = !!s.saved && D.replaced(from, s.saved);
       from.was = D.copy(stored(at));
       from.file = s.saved ? s.saved.file : from.file;
+      from.name = s.saved ? s.saved.name : from.name;
       from.clashes = s.clashes;
-      return answer("changed", text || words.changedOutside);
+      return answer("changed", text || s.saysOwn(taken || s.outside));
     }
 
     function isChanged(at, button, from) {
@@ -344,7 +348,7 @@
           return answer("gone");
         }
         if (got[1].clash) {
-          s.outside = s.outside || isChanged(at, button, from);
+          s.outside = !!s.saved && D.replaced(from, s.saved) || s.outside || isChanged(at, button, from);
           return clashed(at, from, [problem].concat(s.changedOutside()).filter(Boolean).join(" "));
         }
         if (problem) {

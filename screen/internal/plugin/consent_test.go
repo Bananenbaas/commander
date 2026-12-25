@@ -4,6 +4,7 @@ package plugin
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"os/exec"
@@ -91,7 +92,7 @@ func TestAnOldYesCountsForNothing(t *testing.T) {
 	store := &memStore{recs: map[string]string{"other": "sha256-v1:aa"}}
 	m, lg := start(t, dir, Options{Consent: store})
 	notRunning(t, m)
-	if in := info(m, "fake"); in.On || in.Asked || in.Status != StatusOff {
+	if in := info(m, "fake"); in.On || in.Asked || in.Status != StatusAsks {
 		t.Fatalf("info %+v", in)
 	}
 	if store.get("fake") != "" {
@@ -110,7 +111,7 @@ func TestCopiedYesCountsForNothing(t *testing.T) {
 	store := &memStore{}
 	m, lg := start(t, dir, Options{Consent: store})
 	notRunning(t, m)
-	if in := info(m, "fake"); in.On || in.Asked || in.Status != StatusOff {
+	if in := info(m, "fake"); in.On || in.Asked || in.Status != StatusAsks {
 		t.Fatalf("info %+v", in)
 	}
 	if err := setOn(m, true, false); !errors.Is(err, errAsked) {
@@ -502,17 +503,62 @@ func TestOtherOffCausesSayOff(t *testing.T) {
 			t.Errorf("status %q", in.Status)
 		}
 	})
-	t.Run("another user or PC", func(t *testing.T) {
-		dir := fakeDir(t, "normal", true)
-		m, lg := start(t, dir, Options{Consent: &memStore{ignored: []string{"fake"}}})
-		if lg.count("were given by another Windows user") != 1 {
-			t.Errorf("log:\n%s", lg)
+}
+
+func TestAPluginThatWasOnAsksForPermission(t *testing.T) {
+	for name, store := range map[string]*memStore{
+		"moved from a portable Commander": {},
+		"another user or PC":              {ignored: []string{"fake"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := fakeDir(t, "normal", true)
+			m, lg := start(t, dir, Options{Consent: store})
+			if want := len(store.ignored); lg.count("were given by another Windows user") != want {
+				t.Errorf("log:\n%s", lg)
+			}
+			notRunning(t, m)
+			if in := info(m, "fake"); in.On || in.Status != StatusAsks {
+				t.Errorf("info %+v", in)
+			}
+			m.Refresh()
+			if in := info(m, "fake"); in.Status != StatusAsks {
+				t.Errorf("after a refresh %q", in.Status)
+			}
+			if err := setOn(m, true, true); err != nil {
+				t.Fatal(err)
+			}
+			waitFor(t, "the start", lg, func() bool { return info(m, "fake").Status == StatusRunning })
+			if err := setOn(m, false, false); err != nil {
+				t.Fatal(err)
+			}
+			if in := info(m, "fake"); in.Status != StatusOff {
+				t.Errorf("turned off by the user: %q", in.Status)
+			}
+		})
+	}
+}
+
+func TestFilesThatCannotBeRead(t *testing.T) {
+	dir := fakeDir(t, "normal", false)
+	m, lg := start(t, dir, Options{Consent: &memStore{}})
+	if err := os.RemoveAll(pluginDir(dir)); err != nil {
+		t.Fatal(err)
+	}
+	if q, err := m.SetOn("fake", true, ""); q != nil || !errors.Is(err, ErrFiles) {
+		t.Errorf("question %+v, error %v, want ErrFiles", q, err)
+	}
+	if lg.count("plugin fake: not switched on, as its files cannot be fingerprinted") != 1 {
+		t.Errorf("log:\n%s", lg)
+	}
+	for err, want := range map[error]string{
+		fmt.Errorf("open extra.dll: %w", os.ErrPermission): StatusFiles,
+		fmt.Errorf("extra.dll: %w", ErrPluginLink):         "",
+		ErrPluginTooBig: "",
+	} {
+		if got := filesCause(err); got != want {
+			t.Errorf("%v: %q, want %q", err, got, want)
 		}
-		notRunning(t, m)
-		if in := info(m, "fake"); in.On || in.Status != StatusOff {
-			t.Errorf("info %+v", in)
-		}
-	})
+	}
 }
 
 func TestSwitchOnStoresRecord(t *testing.T) {

@@ -17,7 +17,7 @@ func init() {
 
 const (
 	padElsewhere = "Desktop on the DisplayPad was changed outside Commander in the meantime."
-	notReadLine  = "Could not read this profile. Something broke."
+	notReadLine  = "Could not read Desktop on the DisplayPad. Something broke."
 )
 
 func padWith(version string, buttons ...object) object {
@@ -49,7 +49,7 @@ func changedElsewhere() map[string]elsewhere {
 			[]object{{}, {"error": "deviceProfile: something broke"}, {}, {}}, []string{own + " and " + first}, []string{own + " and " + first}, notReadLine,
 		},
 		"and the answer has no buttons": {
-			[]object{{}, {"change": object{"buttons": nil}}, {}, {}}, []string{own + " and " + first}, []string{own + " and " + first}, "Could not read this profile. The reason is unknown.",
+			[]object{{}, {"change": object{"buttons": nil}}, {}, {}}, []string{own + " and " + first}, []string{own + " and " + first}, "Could not read Desktop on the DisplayPad. The reason is unknown.",
 		},
 	}
 }
@@ -122,7 +122,7 @@ func TestChangeInAnotherProfileDuringASaveOfThePopup(t *testing.T) {
 	cases["at the same place, and this profile can't be read"] = elsewhere{
 		[]object{{"error": "deviceProfile: something broke"}, padWith("b2", aButton(5, "Siren", nil))},
 		[]string{"kb7 1 b1: 1:1 Horn, 1:2 Map and displaypad desktop b1: 1:0 Power, 1:5 Lights"},
-		[]string{"kb7 1 b1: 1:1 Horn, 1:2 Map and displaypad desktop b2: 1:0 Boost, 1:5 Lights"}, notReadLine + " " + padElsewhere,
+		[]string{"kb7 1 b1: 1:1 Horn, 1:2 Map and displaypad desktop b2: 1:0 Boost, 1:5 Lights"}, "Could not read Space Trader. Something broke. " + padElsewhere,
 	}
 	each(t, cases, func(t *testing.T, c elsewhere) {
 		p := movedToThePad(t)

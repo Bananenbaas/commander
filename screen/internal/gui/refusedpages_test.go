@@ -149,7 +149,7 @@ pg.info = { found: false }; say();
 		t.Errorf("%q, want %q", got, want)
 	}
 	js := strings.ReplaceAll(page(t, "mouse.js"), "\r\n", "\n")
-	if fn := fnBody(t, js, "mouse.js", "refresh", ""); !strings.Contains(fn, "if (writing() || unsaved()) {") {
+	if fn := fnBody(t, js, "mouse.js", "refresh", ""); !strings.Contains(fn, "if (writing()) {\n        return;\n      }\n      if (unsaved()) {\n        setAway(!isConnected(api.state()));\n        return;\n      }\n      load();") {
 		t.Errorf("refresh reads over unsaved changes:\n%s", fn)
 	}
 }

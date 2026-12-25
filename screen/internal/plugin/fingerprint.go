@@ -26,7 +26,23 @@ const (
 var (
 	ErrPluginLink   = errors.New("plugin folder holds a link or special file")
 	ErrPluginTooBig = errors.New("plugin folder is too big")
+	ErrFiles        = errors.New("the plugin's files cannot be read")
 )
+
+func filesCause(err error) string {
+	if errors.Is(err, ErrPluginLink) || errors.Is(err, ErrPluginTooBig) {
+		return ""
+	}
+	return StatusFiles
+}
+
+func filesError(id string, err error) error {
+	err = fmt.Errorf("fingerprinting plugin %s: %w", id, err)
+	if filesCause(err) == "" {
+		return err
+	}
+	return fmt.Errorf("%w: %w", ErrFiles, err)
+}
 
 var (
 	limitBytes int64 = MaxPluginBytes

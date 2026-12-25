@@ -34,7 +34,10 @@ const (
 	StatusQuit        = "Could not start. The plugin's program quit before it finished starting."
 	StatusProtocol    = "Could not start. The plugin is made for another version of Commander."
 	StatusUnreadable  = "Could not start. The plugin's program sent a message Commander can't read."
+	FilesReason       = "Commander can't read the plugin's files."
+	StatusFiles       = "Could not start. " + FilesReason
 	StatusChanged     = "Off. The plugin's files changed since you turned it on. Turn it on again if you trust the new files."
+	StatusAsks        = "Off. Commander needs your permission to run this plugin. Turn it on again if you trust it."
 )
 
 const (
@@ -102,6 +105,7 @@ type Manager struct {
 	plugins      map[string]*plug
 	entries      map[string]Entry
 	allowed      map[string]string
+	asks         bool
 	filesChanged map[string]bool
 	closed       bool
 	valuesAt     time.Time
@@ -204,13 +208,13 @@ func (m *Manager) Start() {
 		m.logf("plugins: %s/%s cannot be read, so every plugin stays off: %v", Folder, SettingsFile, err)
 		entries = map[string]Entry{}
 	}
-	allowed := map[string]string{}
+	allowed, asks := map[string]string{}, false
 	if m.o.Consent == nil {
 		m.logf("plugins: there is no place to keep consents, so no plugin runs")
 	} else if got, ignored, err := m.o.Consent.Load(); err != nil {
 		m.logf("plugins: the consents cannot be read, so no plugin runs (switched on: %s): %v", idList(onIDs(entries)), err)
 	} else {
-		allowed = got
+		allowed, asks = got, true
 		if len(ignored) > 0 {
 			m.logf("plugins: the consents of %s were given by another Windows user, on another PC or were changed since; those plugins ask again", idList(ignored))
 		}
@@ -218,7 +222,7 @@ func (m *Manager) Start() {
 	}
 	m.mu.Lock()
 	m.entries = entries
-	m.allowed = allowed
+	m.allowed, m.asks = allowed, asks
 	m.mu.Unlock()
 	m.loadConfirms()
 	m.Refresh()
@@ -299,6 +303,8 @@ func (m *Manager) Refresh() {
 			m.plugins[man.ID] = p
 			if m.onLocked(man.ID) {
 				start = append(start, p)
+			} else if m.entries[man.ID].On && m.asks {
+				p.status = StatusAsks
 			}
 			continue
 		}
@@ -424,7 +430,7 @@ func (m *Manager) SetOn(id string, on bool, yes string) (*Question, error) {
 		switch {
 		case err != nil:
 			m.logf("plugin %s: not switched on, as its files cannot be fingerprinted: %v", id, err)
-			return nil, fmt.Errorf("fingerprinting plugin %s: %w", id, err)
+			return nil, filesError(id, err)
 		case fp == allowed:
 		case fp == yes:
 			u, err := m.allow(id, fp)
@@ -478,7 +484,7 @@ func (m *Manager) SetOn(id string, on bool, yes string) (*Question, error) {
 	if !on {
 		p.status = StatusOff
 		m.logf("plugin %s: switched off", id)
-	} else if p.status == StatusChanged {
+	} else if p.status == StatusChanged || p.status == StatusAsks {
 		p.status = StatusOff
 	}
 	m.mu.Unlock()
@@ -607,7 +613,7 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final, cause string) {
 	}
 	if err != nil {
 		m.logf("plugin %s: not started, as its files cannot be fingerprinted: %v", man.ID, err)
-		return false, "", ""
+		return false, "", filesCause(err)
 	}
 	if want == "" {
 		m.logf("plugin %s: not started, as it was not allowed", man.ID)

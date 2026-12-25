@@ -129,8 +129,19 @@ var buttonStates = []buttonCase{
 	)},
 	{"changed outside Commander", "", func(p *page) {
 		p.deleteAt(5)
-		p.next("deviceProfile", aProfile("o1", aButton(0, "Siren", nil)))
+		p.next("deviceProfile", aProfile("o1", aButton(0, "Siren", nil), aButton(5, "Radar", nil)))
 		p.wake()
+	}},
+	{"another game profile took the place", "kb7", func(p *page) {
+		p.deleteAt(5)
+		theirs := aProfile("o1", aButton(0, "Siren", nil), aButton(5, "Radar", nil))
+		theirs["change"].(object)["file"] = "devices/kb7/profiles/copy.toml"
+		theirs["change"].(object)["name"] = "The Complete Anniversary Edition With All Expansions"
+		p.next("deviceProfile", theirs)
+		p.wake()
+		if !strings.Contains(p.say(".bnote"), " took the place of ") {
+			p.t.Error("the line isn't there")
+		}
 	}},
 	{"step 1, new", "", clicking(at(8))},
 	{"step 1, text", "", aNewButton()},

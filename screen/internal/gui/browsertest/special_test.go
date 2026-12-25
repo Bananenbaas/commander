@@ -116,6 +116,11 @@ var noticeCases = []special{
 
 var deviceCases = []special{
 	{name: "G703 not connected", state: "nothing connected", changes: []string{"mouse away"}, page: "g703", also: "#main .pline"},
+	{name: "G703 not connected, unsaved changes", page: "g703", tab: "g703:pointer", do: func(p *page) {
+		clicking(keyed("mp:default:2"))(p)
+		p.become("nothing connected")
+		p.forward(time.Second)
+	}, also: "#main .pline"},
 	{name: "G703 firmware not supported", state: "firmware", changes: []string{"mouse away"}, page: "g703"},
 	{name: "G703 controlled by G HUB", changes: []string{"G HUB"}, page: "g703"},
 	{name: "G703 not readable", changes: []string{"mouse not readable"}, page: "g703"},

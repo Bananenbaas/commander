@@ -9,7 +9,7 @@ import (
 )
 
 func init() {
-	comparedTests = append(comparedTests, TestAnotherGameProfileTookThePlace, TestAnotherGameProfileTookThePlaceOfAnOpenButton)
+	comparedTests = append(comparedTests, TestAnotherGameProfileTookThePlace, TestAnotherGameProfileTookThePlaceOfAnOpenButton, TestAnotherGameProfileTookThePlaceOfTheLighting)
 }
 
 func threeInEach(t *testing.T) *page {
@@ -25,9 +25,17 @@ func (p *page) showsInTheStore(profile int) {
 	p.forward(time.Second)
 }
 
+const (
+	placeTaken   = "Deep Dive took the place of Space Trader on the KB7."
+	placeAdvice  = " Select Save to put your changes in Deep Dive, or Discard to keep it as it is."
+	someoneTook  = "Another game profile took the place of Space Trader on the KB7."
+	someonesPart = " Select Save to put your changes in that game profile, or Discard to keep it as it is."
+)
+
 func inItsPlace() object {
 	answer := outside(-1, "")
 	answer["change"].(object)["file"] = "devices/kb7/profiles/copy.toml"
+	answer["change"].(object)["name"] = "Deep Dive"
 	return answer
 }
 
@@ -60,6 +68,38 @@ func TestAnotherGameProfileTookThePlace(t *testing.T) {
 		p.fromNow()
 		c.do(p)
 		same(t, "the saves", p.saves(), c.saves)
+		same(t, "the lines", p.say(".bnote"), placeTaken+placeAdvice+" / "+dragHint)
+	})
+	t.Run("the same game profile in another file", func(t *testing.T) {
+		p := threeInEach(t)
+		p.deleteAt(1)
+		moved := inItsPlace()
+		moved["change"].(object)["name"] = "Space Trader"
+		p.next("deviceProfile", moved)
+		p.wake()
+		same(t, "the lines", p.say(".bnote"), outsideLine+" / "+dragHint)
+	})
+	t.Run("without a name", func(t *testing.T) {
+		p := threeInEach(t)
+		p.deleteAt(1)
+		nameless := inItsPlace()
+		nameless["change"].(object)["name"] = ""
+		p.next("deviceProfile", nameless)
+		p.wake()
+		same(t, "the lines", p.say(".bnote"), someoneTook+someonesPart+" / "+dragHint)
+	})
+	t.Run("changed again after that", func(t *testing.T) {
+		p := threeInEach(t)
+		p.deleteAt(1)
+		p.next("deviceProfile", theirs)
+		p.wake()
+		clicking(saveDiscard)(p)
+		again := inItsPlace()
+		again["change"].(object)["version"] = "b3"
+		again["change"].(object)["buttons"] = []object{aButton(0, "Lights", nil), aButton(1, "Siren", nil)}
+		p.deleteAt(1)
+		p.next("deviceProfile", again)
+		p.wake()
 		same(t, "the lines", p.say(".bnote"), outsideLine+" / "+dragHint)
 	})
 	t.Run("without changes of this page", func(t *testing.T) {
@@ -80,7 +120,43 @@ func TestAnotherGameProfileTookThePlace(t *testing.T) {
 		p.js("void testStores.kb7.save()", nil)
 		p.forward(time.Second)
 		same(t, "the saves", p.saves(), []string{"kb7 1 b1: 1:0 Lights, 1:2 Map"})
-		same(t, "the lines", p.say(".bnote"), "Space Trader on the KB7 was changed outside Commander in the meantime. Select Save to keep your version, or Discard to load the outside changes. / "+dragHint)
+		same(t, "the lines", p.say(".bnote"), placeTaken+placeAdvice+" / "+dragHint)
+	})
+}
+
+func TestAnotherGameProfileTookThePlaceOfTheLighting(t *testing.T) {
+	const outsideLight = "This profile's lighting was changed outside Commander since you opened it. Select Save to keep your version, or Discard to load the outside changes."
+	theirs := func(version, file, name string) object {
+		return object{"change": object{"version": version, "file": "devices/kb7/profiles/" + file + ".toml", "name": name}}
+	}
+	seen := func(p *page) { p.wake() }
+	each(t, map[string]struct {
+		answer object
+		do     func(*page)
+		says   string
+	}{
+		"while the page stays open": {theirs("l7", "copy", "Deep Dive"), seen, placeTaken + placeAdvice},
+		"seen by the save": {theirs("l7", "copy", "Deep Dive"), func(p *page) {
+			p.next("saveDeviceLight", object{"file": "save.changed"})
+			clicking(saveButton)(p)
+		}, placeTaken + placeAdvice},
+		"without a name":           {theirs("l7", "copy", ""), seen, someoneTook + someonesPart},
+		"the same game profile":    {theirs("l7", "profile-2", "Space Trader"), seen, outsideLight},
+		"in another file, renamed": {theirs("l7", "copy", "Space Trader"), seen, outsideLight},
+	}, func(t *testing.T, c struct {
+		answer object
+		do     func(*page)
+		says   string
+	}) {
+		p := open(t, screen{})
+		p.visitTab("kb7", "lighting")
+		p.setFocus(brightness)
+		p.press("Home", 0)
+		p.forward(time.Second)
+		p.next("deviceLight", c.answer)
+		c.do(p)
+		p.forward(time.Second)
+		same(t, "the line", p.say(".bbar-text.warm"), c.says)
 	})
 }
 
@@ -109,7 +185,7 @@ func TestAnotherGameProfileTookThePlaceOfAnOpenButton(t *testing.T) {
 		clicking(popupSave)(p)
 		same(t, "the saves", p.saves(), c.saves)
 		p.popupOpen("after the save", true)
-		same(t, "the line in the foot", p.footSays(), outsideInPopup)
+		same(t, "the line in the foot", p.footSays(), placeTaken)
 		p.fromNow()
 		clicking(popupSave)(p)
 		same(t, "the next saves", p.saves(), []string{"kb7 1 b2: 1:0 LightsX, 1:1 Horn, 1:2 Map"})

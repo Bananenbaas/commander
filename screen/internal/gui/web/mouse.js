@@ -210,6 +210,12 @@
     return v === undefined || v === null ? null : JSON.parse(JSON.stringify(v));
   }
 
+  function isConnected(state) {
+    return (state && state.devices || []).some(function (d) {
+      return d.id === DEVICE && d.connected;
+    });
+  }
+
   // leadLine is the line under the heading: the battery joins it when
   // Commander knows it, in Commander's words for the level (Go's
   // battery.LevelText).
@@ -660,7 +666,8 @@
       button: -1,
       sit: "use",
       zone: 0,
-      stage: null // the stage on the page now, so it can be let go
+      stage: null, // the stage on the page now, so it can be let go
+      away: false
     };
 
     // The notice about Logitech's service that can leave the lamps off,
@@ -728,6 +735,17 @@
 
     function found() {
       return !!(pg.info && pg.info.found) && !unsupported();
+    }
+
+    function setAway(away) {
+      if (away) {
+        stopRecording();
+      }
+      if (pg.away !== away) {
+        pg.away = away;
+        draw();
+        tell();
+      }
     }
 
     function ghub() {
@@ -1691,7 +1709,7 @@
       sec.appendChild(card);
 
       var has = !!(pg.info && pg.info.defaults && pg.info.defaults.exists);
-      var off = !has || ghub() || !found() || writing();
+      var off = !has || ghub() || !found() || pg.away || writing();
       var row = el("div", "row sact");
       var go = btn("btn", RESTORE, "mp:restore", function () {
         if (!off) {
@@ -1781,7 +1799,9 @@
           pg.tab = TABS[0].id;
         }
         kids.push(api.tabBar(DEVICE, tabs, pg.tab, selectTab));
-        if (ghub() || !p) {
+        if (pg.away) {
+          kids.push(api.awayNotice(DEVICE, FIND_IT));
+        } else if (ghub() || !p) {
           kids.push(api.problemNotice(DEVICE, [ghub() ? ghubText() : unreadable()]));
           kids[kids.length - 1].setAttribute("role", "alert");
         }
@@ -1827,7 +1847,7 @@
       if (!askDlg || !askDlg.isOpen()) {
         return;
       }
-      if (!pg.info || !found() || ghub() || pg.tab !== advanced.id) {
+      if (!pg.info || !found() || pg.away || ghub() || pg.tab !== advanced.id) {
         askDlg.close();
         return;
       }
@@ -1842,6 +1862,11 @@
       if (!info || typeof info !== "object") {
         return;
       }
+      if (keep && isDirty() && !info.found) {
+        setAway(true);
+        return;
+      }
+      pg.away = false;
       pg.info = info;
       if (!keep || !profile()) {
         pg.draft = copy(profile());
@@ -1890,7 +1915,11 @@
       if (notice) {
         notice.load();
       }
-      if (writing() || unsaved()) {
+      if (writing()) {
+        return;
+      }
+      if (unsaved()) {
+        setAway(!isConnected(api.state()));
         return;
       }
       load();
@@ -1905,11 +1934,11 @@
       // A refusal that wrote nothing keeps the draft, unless the mouse is
       // not what the draft was made from or cannot be changed now. A save
       // that reached the mouse (notLoaded) has nothing left to keep.
-      var drop = code === "changed" || code === "notFound" || code === "ghub" || code === "notLoaded" || lead === LEAD_RESTORE;
+      var drop = code === "changed" || code === "ghub" || code === "notLoaded" || lead === LEAD_RESTORE;
       take(res.mouse, !drop);
       var line = code ? refusalLine(code, res.error, lead) : api.plainError(lead, str(res.error) || "The reason is unknown");
       // What the page shows says it already.
-      if (((code === "notFound" || code === "firmware") && !found()) || (code === "ghub" && ghub())) {
+      if (((code === "notFound" || code === "firmware") && (pg.away || !found())) || (code === "ghub" && ghub())) {
         line = "";
       }
       pg.error = line;
@@ -2007,6 +2036,9 @@
       pg.recError = {};
       follow();
       changed();
+      if (pg.away) {
+        load();
+      }
     }
 
     draw();
@@ -2015,7 +2047,7 @@
       id: DEVICE,
       node: node,
       lead: function () {
-        return leadLine(found() ? pg.info : null);
+        return leadLine(found() && !pg.away ? pg.info : null);
       },
       draw: draw,
       refresh: refresh,

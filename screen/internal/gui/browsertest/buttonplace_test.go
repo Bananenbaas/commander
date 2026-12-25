@@ -347,7 +347,7 @@ func TestTargetThatDoesNotLoad(t *testing.T) {
 	clicking(moveButton)(p)
 	p.next("deviceProfile", object{"error": "deviceProfile: the file is used by another program"})
 	p.pick(targetDevice, 1)
-	same(t, "the line", p.goalLine(), "Could not read this profile. The file is used by another program.")
+	same(t, "the line", p.goalLine(), "Could not read Desktop. The file is used by another program.")
 	var open int
 	p.js(`document.querySelectorAll("dialog.bmap .bplace:not(:disabled)").length`, &open)
 	same(t, "the places that can be chosen", open, 0)
@@ -555,7 +555,7 @@ func TestPlacementThatFails(t *testing.T) {
 		says string
 	}{
 		"a place taken meanwhile": {copyButton, object{"file": "placeButton.taken"}, "Could not copy the button. That spot already has a button."},
-		"a call that breaks":      {moveButton, object{"error": "placeButton: something broke"}, "Could not read this profile. Something broke."},
+		"a call that breaks":      {moveButton, object{"error": "placeButton: something broke"}, "Could not read Desktop on the DisplayPad. Something broke."},
 	}, func(t *testing.T, c struct {
 		how  string
 		plan object

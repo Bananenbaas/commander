@@ -110,6 +110,18 @@
     "focus: nav:g703",
     "also: G703 not connected. / Turn it on, or plug in its receiver."
   ],
+  "G703 not connected, unsaved changes": [
+    "page: g703 g703:pointer",
+    "status: dot, KB7 not connected",
+    "mark displaypad: off: DisplayPad not connected",
+    "mark g703: off: G703 not connected",
+    "mark kb7: off: KB7 not connected",
+    "mark motherboard: off: X570 AORUS MASTER not connected",
+    "notice: G703 not connected. / Turn it on, or plug in its receiver.",
+    "save bar: You have unsaved changes in Sensitivity. / Save / Discard",
+    "focus: mp:default:2",
+    "also: G703 not connected. / Turn it on, or plug in its receiver."
+  ],
   "G703 not readable": [
     "page: g703 g703:buttons",
     "status: dot ok, Running · Space Trader",
@@ -351,7 +363,7 @@
     "mark kb7: alert: KB7 error / Reading C:\\Example\\Commander\\devices\\kb7\\profiles\\deep-dive.toml: line 12: expected value but found \"]\" instead",
     "notice: Could not read the configuration folder / reading C:\\Example\\Commander\\devices\\kb7\\profiles\\deep-dive.toml: line 12: expected value but found \"]\" instead",
     "notice: Mountain's Base Camp service (BaseCampService) is running. / ?",
-    "error: Could not read this profile. Reading C:\\Example\\Commander\\devices\\kb7\\profiles\\deep-dive.toml: line 12: expected value but found \"]\" instead.",
+    "error: Could not read Desktop. Reading C:\\Example\\Commander\\devices\\kb7\\profiles\\deep-dive.toml: line 12: expected value but found \"]\" instead.",
     "focus: nav:displaypad"
   ],
   "folder does not load, KB7": [

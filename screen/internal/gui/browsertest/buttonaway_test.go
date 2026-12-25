@@ -26,7 +26,7 @@ const (
 	padClosing  = "You have unsaved changes in Buttons. Save or discard them to continue. / Save / Discard / Keep editing"
 	afterChange = "Cancel / Save"
 	kb7Locked   = "deviceProfile: the file is used by another program"
-	notReadable = "Could not read this profile. The file is used by another program."
+	notReadable = "Could not read Space Trader. The file is used by another program."
 )
 
 type closingOn struct{ page, tab, asks, saved, typed string }
@@ -464,7 +464,7 @@ func TestThePageGoesAwayWithThePopupOpen(t *testing.T) {
 		"the KB7's profile is deleted": {"kb7", "buttons", func(p *page) {
 			p.next("deviceProfile", object{"error": kb7Locked})
 			p.withoutSpaceTrader()
-		}, []string{notReadable}, "kb7", kb7Waits, "tab:buttons"},
+		}, []string{"Could not read this profile. The file is used by another program."}, "kb7", kb7Waits, "tab:buttons"},
 		"the KB7's profile can't be read": {"kb7", "buttons", func(p *page) {
 			p.next("deviceProfile", object{"error": kb7Locked})
 			p.wake()

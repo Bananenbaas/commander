@@ -11,6 +11,7 @@ func init() {
 	comparedTests = append(comparedTests,
 		TestExplanationFollowsTheSizeOfTheWindow, TestExplanationStaysClosedThroughARedraw, TestMixerKeepsItsRows,
 		TestRecordingEndsOnAnotherTab, TestMouseThatGoesAwayWhileItIsRead, TestMouseThatGoesAway,
+		TestMouseThatGoesAwayWithUnsavedChanges,
 	)
 }
 
@@ -129,4 +130,68 @@ func TestMouseThatGoesAway(t *testing.T) {
 	p.forward(time.Second)
 	same(t, "the page", p.say("#main .pline"), "G703 not connected. / Turn it on, or plug in its receiver.")
 	same(t, "the tabs", p.visible(keyed("tab:g703:buttons")), false)
+}
+
+func TestMouseThatGoesAwayWithUnsavedChanges(t *testing.T) {
+	const (
+		notice = "G703 not connected. / Turn it on, or plug in its receiver."
+		chosen = `[data-key="mp:default:2"]`
+	)
+	away := changes(t, "mouse away")["mouse"]
+	notConnected := object{"change": object{"ok": false, "refused": "notFound", "error": "", "mouse": away}}
+	start := func(t *testing.T) (*page, string) {
+		p := open(t, screen{})
+		p.visitTab("g703", "g703:pointer")
+		p.click(chosen)
+		p.forward(time.Second)
+		bar := p.seen().Bar
+		p.become("nothing connected")
+		p.forward(time.Second)
+		same(t, "the page", p.say("#main .pline"), notice)
+		same(t, "the changes", p.state(chosen), "true")
+		same(t, "what is unsaved", p.seen().Bar, bar)
+		return p, bar
+	}
+	each(t, map[string]func(t *testing.T){
+		"Save while it is away": func(t *testing.T) {
+			p, bar := start(t)
+			p.next("saveMouse", notConnected)
+			p.click(saveButton)
+			p.forward(time.Second)
+			same(t, "the page after Save", p.say("#main .pline"), notice)
+			same(t, "the changes after Save", p.state(chosen), "true")
+			same(t, "what is unsaved after Save", p.seen().Bar, bar)
+			same(t, "the errors after Save", p.seen().Errors, []string{})
+			p.become(calm)
+			p.forward(time.Second)
+			same(t, "the notice once the mouse is back", p.visible("#main .pline"), false)
+			same(t, "the changes once the mouse is back", p.state(chosen), "true")
+			p.click(saveButton)
+			p.forward(time.Second)
+			same(t, "the calls that save", len(p.asked("saveMouse")), 2)
+			same(t, "what is unsaved in the end", p.seen().Bar, "")
+		},
+		"Discard while it is away": func(t *testing.T) {
+			p, _ := start(t)
+			p.next("mouse", object{"change": away})
+			p.click(saveDiscard)
+			p.forward(time.Second)
+			same(t, "the page after Discard", p.say("#main .pline"), notice)
+			same(t, "the tabs after Discard", p.visible(keyed("tab:g703:pointer")), false)
+			same(t, "what is unsaved after Discard", p.seen().Bar, "")
+		},
+		"Save finds out": func(t *testing.T) {
+			p := open(t, screen{})
+			p.visitTab("g703", "g703:pointer")
+			p.click(chosen)
+			p.forward(time.Second)
+			bar := p.seen().Bar
+			p.next("saveMouse", notConnected)
+			p.click(saveButton)
+			p.forward(time.Second)
+			same(t, "the page", p.say("#main .pline"), notice)
+			same(t, "the changes", p.state(chosen), "true")
+			same(t, "what is unsaved", p.seen().Bar, bar)
+		},
+	}, func(t *testing.T, run func(t *testing.T)) { run(t) })
 }

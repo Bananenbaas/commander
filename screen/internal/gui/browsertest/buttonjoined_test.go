@@ -10,7 +10,7 @@ import (
 
 func init() {
 	comparedTests = append(comparedTests,
-		TestShortenedTextOfOneOfTwoPlacements, TestShortenedTextAfterASave, TestShortenedTextOfADangerousButton, TestCopyOfALongTextThatIsRefused, TestSaveThatStoppedHalfway, TestHarmlessActionThatHasToBeHeld,
+		TestShortenedTextOfOneOfTwoPlacements, TestTheSameTextShortenedOnMoreButtons, TestShortenedTextAfterASave, TestShortenedTextOfADangerousButton, TestCopyOfALongTextThatIsRefused, TestSaveThatStoppedHalfway, TestHarmlessActionThatHasToBeHeld,
 		TestLayoutOfAShortenedText,
 	)
 }
@@ -49,6 +49,44 @@ func TestShortenedTextOfOneOfTwoPlacements(t *testing.T) {
 		same(t, "the number of placements", len(p.asked("placeButton")), 2)
 		same(t, "the lines", p.say(".bnote"), c.says)
 		same(t, "the errors", p.seen().Errors, c.errors)
+	})
+}
+
+func TestTheSameTextShortenedOnMoreButtons(t *testing.T) {
+	onMore := func(n int, left string) string {
+		return fmt.Sprintf("The text didn't fit on %d buttons, so it was shortened to \"%s\".", n, left)
+	}
+	each(t, map[string]struct {
+		from []string
+		says string
+	}{
+		"two of one button":               {[]string{at(0), at(0)}, onMore(2, "Lights")},
+		"three of one button":             {[]string{at(0), at(0), at(0)}, onMore(3, "Lights")},
+		"two, and another button between": {[]string{at(0), at(1), at(0)}, onMore(2, "Lights") + " / " + shortenedTo("Horn")},
+	}, func(t *testing.T, c struct {
+		from []string
+		says string
+	}) {
+		p := open(t, screen{})
+		p.next("placeButton", object{"wait": true, "change": object{"titleCut": true}})
+		for range c.from[1:] {
+			p.next("placeButton", object{"change": object{"titleCut": true}})
+		}
+		for i, from := range c.from {
+			p.dragWith(withCtrl, from, keyed(fmt.Sprint("profile:", []int{0, 2, 0}[i])), still)
+		}
+		p.release("placeButton", 1)
+		p.forward(time.Second)
+		same(t, "the lines", p.say(".bnote"), c.says+" / "+dragHint)
+	})
+	t.Run("once more after another change", func(t *testing.T) {
+		p := open(t, screen{})
+		for range 2 {
+			p.next("placeButton", object{"change": object{"titleCut": true}})
+			p.dragWith(withCtrl, at(0), keyed("profile:0"), still)
+			same(t, "the lines", p.say(".bnote"), shortenedTo("Lights")+" / "+dragHint)
+			clicking(keyed("profile:1"))(p)
+		}
 	})
 }
 

@@ -499,7 +499,9 @@ func TestApprovedTexts(t *testing.T) {
 		StatusQuit:              "Could not start. The plugin's program quit before it finished starting.",
 		StatusProtocol:          "Could not start. The plugin is made for another version of Commander.",
 		StatusUnreadable:        "Could not start. The plugin's program sent a message Commander can't read.",
+		StatusFiles:             "Could not start. Commander can't read the plugin's files.",
 		StatusChanged:           "Off. The plugin's files changed since you turned it on. Turn it on again if you trust the new files.",
+		StatusAsks:              "Off. Commander needs your permission to run this plugin. Turn it on again if you trust it.",
 		OffText("Star Citizen"): "Star Citizen is off.",
 		NoValue:                 "-",
 	} {

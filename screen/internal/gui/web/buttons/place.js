@@ -234,7 +234,7 @@
       }
       function failed(err) {
         if (!late()) {
-          a.error = api.plainError(W.page.notRead, err);
+          a.error = api.plainError(W.page.notRead(byId(byId(targets(), a.device).profiles, a.profile).name), err);
           draw();
         }
       }
