@@ -963,7 +963,7 @@ h1 {
 
 .tab[aria-selected="true"] {
   color: var(--text);
-  border-bottom-color: var(--accent);
+  border-bottom-color: var(--link);
 }
 
 /* The marks after a tab's name, in the line of the text: the dot of a
@@ -1097,7 +1097,7 @@ h1 {
 
 .toggle[aria-checked="true"] .track {
   background: var(--accent);
-  border-color: var(--accent);
+  border-color: var(--link-on-glow);
 }
 
 .toggle[aria-checked="true"] .knob {
@@ -1169,12 +1169,12 @@ h1 {
   white-space: nowrap;
 }
 
-/* The primary button: the accent fill, its edge in the fill's color, and
-   darker under the pointer. */
+/* The primary button: the accent fill, an edge that reaches 3:1 in both
+   themes, and darker under the pointer. */
 .btn.primary {
   --fill-rest: var(--accent);
-  --edge-rest: var(--fill);
-  --edge-hover: var(--fill);
+  --edge-rest: var(--link-on-glow);
+  --edge-hover: color-mix(in srgb, var(--link-on-glow), var(--layer) var(--step-hover));
   --ink-rest: var(--accent-ink);
   --ink-hover: var(--accent-ink);
   --layer: var(--accent-ink);
@@ -1329,7 +1329,7 @@ h1[tabindex="-1"]:focus-visible { outline: none; }
   background: var(--bg-raised);
 }
 
-.bbar.dirty { border-color: var(--accent); }
+.bbar.dirty { border-color: var(--link); }
 
 .bbar-text {
   flex: 1 1 260px;
@@ -2512,7 +2512,7 @@ div.lpart-name { cursor: default; }
 .mpic .mp-well { fill: none; stroke: var(--bg-raised); stroke-linecap: round; }
 .mpic .mp-edge { fill: none; stroke: var(--mp-ink); stroke-linecap: round; stroke-linejoin: round; }
 .mpic .mp-in { fill: none; stroke: var(--bg-raised); stroke-linecap: round; stroke-linejoin: round; }
-.mpic .mp-ring { fill: none; stroke: var(--accent); stroke-linecap: round; stroke-linejoin: round; }
+.mpic .mp-ring { fill: none; stroke: var(--link); stroke-linecap: round; stroke-linejoin: round; }
 .mpic .mp-hit { fill: transparent; stroke: transparent; cursor: pointer; }
 
 /* The lines from a part to its summary, in the page's units. */
@@ -2523,8 +2523,8 @@ div.lpart-name { cursor: default; }
 }
 
 .mpic .mp-dot { fill: var(--text-muted); }
-.mpic .mp-line.on { stroke: var(--accent); stroke-width: 1.5; }
-.mpic .mp-dot.on { fill: var(--accent); }
+.mpic .mp-line.on { stroke: var(--link); stroke-width: 1.5; }
+.mpic .mp-dot.on { fill: var(--link); }
 
 /* What a button does: the choice above what the choice needs. */
 .mpbody {

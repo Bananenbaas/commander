@@ -82,6 +82,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - KB7 and DisplayPad: "Hide button settings" and "Show button settings" are gone.
   The settings of a button now open in a dialog, so they no longer take up room on
   the page.
+- Light theme: the selected tab, switches that are on, Save, and the bar for unsaved
+  changes have a darker blue edge, so they stand out better.
 - When Commander can't check for updates because there's no connection, it now says
   that it can't reach GitHub. Before, it showed a technical message.
 - KB7: on the Buttons tab, the page numbers are now under the buttons. The number
