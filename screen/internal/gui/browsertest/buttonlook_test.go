@@ -216,6 +216,18 @@ func TestMoreIcons(t *testing.T) {
 	p.savedAs(`"symbol":""`)
 }
 
+func TestSecondIconFromAFile(t *testing.T) {
+	p := open(t, screen{})
+	p.lookOf(0)
+	for _, name := range []string{"rocket", "planet"} {
+		clicking(moreIcons)(p)
+		p.next("__pickPicture", object{"change": object{"path": `C:\Pictures\` + name + ".png"}})
+		p.next("importPicture", object{"change": object{"path": "media/symbols/" + name + ".png"}})
+		clicking(iconFile)(p)
+		same(t, "the icons after "+name, p.tilesOf("Icon"), "None, "+name+" now, Microphone, Folder, Play, Chat, Camera, More icons...")
+	}
+	p.savedAs(`"symbol":"media/symbols/planet.png"`)
+}
 func TestIconFromAFile(t *testing.T) {
 	const mine = "None, my icon now, " + allIcons
 	picked := object{"change": object{"path": `C:\Pictures\My Icon.png`}}

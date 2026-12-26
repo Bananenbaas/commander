@@ -50,7 +50,7 @@
 
     function has(list, entry) {
       return list.some(function (e) {
-        return e.id === entry.id;
+        return e.id === entry.id && e.path === entry.path;
       });
     }
 
