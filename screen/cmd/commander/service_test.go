@@ -4,12 +4,14 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"reflect"
 	"regexp"
 	"strings"
 	"testing"
 
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/winsvc"
 )
 
@@ -34,7 +36,7 @@ func (f *fakeServices) Off(name string) error {
 	return f.fail
 }
 
-func (f *fakeServices) On(name string) error {
+func (f *fakeServices) On(name string, mode winsvc.Start) error {
 	f.calls = append(f.calls, "on "+name)
 	return f.fail
 }
@@ -75,6 +77,11 @@ func TestServiceRunRefusesEverythingElse(t *testing.T) {
 		{"--service", "off", ""},
 		{"--service", "off", "Spooler"},
 		{"--service", "on", "WinDefend"},
+		{"--service", "on", lampService, "disabled"},
+		{"--service", "on", lampService, ""},
+		{"--service", "on", lampService, "MANUAL"},
+		{"--service", "off", padService, "manual"},
+		{"--service", "on", fusionApp, "manual"},
 		{"--service", "off", "LOGI_LAMPARRAY_SERVICE"},
 		{"--service", "off", lampService + " "},
 		{"--service", "off", "Logitech LampArray Service"},
@@ -294,5 +301,125 @@ func TestOnlyTheWindowCallSwitches(t *testing.T) {
 	}
 	if want := []string{"window_windows.go: switchService("}; !reflect.DeepEqual(found, want) {
 		t.Errorf("the switch is used in %q, want %q", found, want)
+	}
+}
+
+func TestServiceModeAcrossRuns(t *testing.T) {
+	for _, mode := range []winsvc.Start{winsvc.StartAuto, winsvc.StartManual, winsvc.StartDelayed} {
+		t.Run(fmt.Sprint(mode), func(t *testing.T) {
+			appdata.SetPortable(t.TempDir())
+			defer appdata.SetPortable("")
+			st := winsvc.State{Installed: true, Running: true, Start: mode}
+			read := func(string) (winsvc.State, error) { return st, nil }
+			denied := true
+			change := func(sa serviceArgs) error {
+				if !sa.on {
+					if got, err := appdata.ServiceStart(sa.name); err != nil || got == "" {
+						t.Fatalf("before Off: %q, %v", got, err)
+					}
+					st.Start = winsvc.StartManual
+					return nil
+				}
+				if sa.startMode() != mode {
+					t.Fatalf("restoring %v, want %v", sa.startMode(), mode)
+				}
+				if denied {
+					return winsvc.ErrRefused
+				}
+				return nil
+			}
+			for _, on := range []bool{false, false, true, true} {
+				err := switchWithSettings(padService, on, read, change)
+				if on && denied {
+					if !errors.Is(err, winsvc.ErrRefused) {
+						t.Fatal(err)
+					}
+					denied = false
+				} else if err != nil {
+					t.Fatal(err)
+				}
+			}
+			if got, err := appdata.ServiceStart(padService); err != nil || got != "" {
+				t.Fatalf("after On: %q, %v", got, err)
+			}
+		})
+	}
+}
+
+func TestPartialExit(t *testing.T) {
+	for _, e := range []winsvc.SwitchError{
+		{Step: winsvc.StepStop, Errno: 1061, Manual: true},
+		{Step: winsvc.StepStopWait, Timeout: true, Manual: true},
+		{Step: winsvc.StepStopWait, Timeout: true, Also: &winsvc.SwitchError{Step: winsvc.StepSetStart, Errno: 5}},
+		{Step: winsvc.StepStop, Errno: 1053, Also: &winsvc.SwitchError{Step: winsvc.StepSetStart, Errno: 5}},
+		{Step: winsvc.StepSetStart, Errno: 5, Also: &winsvc.SwitchError{Step: winsvc.StepStart, Errno: 1053}},
+	} {
+		err := exitError(encodeFailure(&e))
+		if !reflect.DeepEqual(err, &e) {
+			t.Errorf("%v became %v", e, err)
+		}
+	}
+}
+
+func TestServiceModeArguments(t *testing.T) {
+	for _, mode := range []string{"manual", "delayed"} {
+		want := serviceArgs{name: lampService, on: true, mode: mode}
+		if got, err := parseService(serviceCommand(want)); err != nil || got != want {
+			t.Fatal(got, err)
+		}
+	}
+}
+
+func TestIndependentStartupTypes(t *testing.T) {
+	appdata.SetPortable(t.TempDir())
+	defer appdata.SetPortable("")
+	read := func(name string) (winsvc.State, error) {
+		mode := winsvc.StartManual
+		if name == lampService {
+			mode = winsvc.StartDisabled
+		}
+		return winsvc.State{Installed: true, Start: mode}, nil
+	}
+	if err := switchWithSettings(lampService, false, read, func(serviceArgs) error { t.Fatal("disabled"); return nil }); err == nil {
+		t.Fatal("disabled accepted")
+	}
+	if err := appdata.SaveServiceStart(lampService, "manual"); err != nil {
+		t.Fatal(err)
+	}
+	if err := switchWithSettings(padService, true, read, func(sa serviceArgs) error {
+		if sa.startMode() != winsvc.StartAuto {
+			t.Fatalf("default: %+v", sa)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := appdata.ServiceStart(lampService); err != nil || got != "manual" {
+		t.Fatalf("other service: %q, %v", got, err)
+	}
+}
+
+func TestServiceStartBeforePermission(t *testing.T) {
+	appdata.SetPortable(t.TempDir())
+	defer appdata.SetPortable("")
+	read := func(string) (winsvc.State, error) {
+		return winsvc.State{Installed: true, Running: true, Start: winsvc.StartDelayed}, nil
+	}
+	fail := winsvc.ErrRefused
+	switchOff := func() error {
+		return switchWithSettings(lampService, false, read, func(sa serviceArgs) error { return fail })
+	}
+	if err := switchOff(); !errors.Is(err, winsvc.ErrRefused) {
+		t.Fatal(err)
+	}
+	if got, err := appdata.ServiceStart(lampService); err != nil || got != "" {
+		t.Fatal(got, err)
+	}
+	fail = &winsvc.SwitchError{Step: winsvc.StepStop, Errno: 1053, Manual: true}
+	if err := switchOff(); err != fail {
+		t.Fatal(err)
+	}
+	if got, err := appdata.ServiceStart(lampService); err != nil || got != "delayed" {
+		t.Fatal(got, err)
 	}
 }

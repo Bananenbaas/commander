@@ -57,7 +57,7 @@ func TestServiceCard(t *testing.T) {
 	inOrder(t, "service.js", js, []string{
 		"      card: card,\n",
 		"      installed: function () {\n        return which() !== \"\";\n",
-		"      running: function () {\n        var c = CASES[which()];\n        return !!c && !c.on;\n",
+		"      running: function () {\n        var c = CASES[which()];\n        return !!c && c.on === false && c !== CASES.automatic;\n",
 		"      busy: function () {\n        return sv.switching || sv.busy;\n",
 	})
 }

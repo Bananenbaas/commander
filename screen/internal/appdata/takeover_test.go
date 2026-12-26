@@ -78,6 +78,7 @@ func hostileSettings(t *testing.T) settings {
 		PluginConsentTakenOver: true,
 		PluginConfirm:          map[string][]string{"weather": {"theirs"}, "evil": {"act"}},
 		FolderLeftovers:        map[string]map[string]string{"c:/users": {"a": "b"}},
+		ServiceStarts:          map[string]string{"example": "manual"},
 		UpdateNew:              `C:\elsewhere\file.new`,
 		UpdateOld:              `C:\elsewhere\file.old`,
 	}
@@ -176,6 +177,7 @@ func TestTakeOverPortableKeepsTheCurrentSettings(t *testing.T) {
 		PluginConsentTakenOver: true,
 		PluginConfirm:          map[string][]string{"weather": {"storm"}},
 		FolderLeftovers:        map[string]map[string]string{"d:/old": {"a": "b"}},
+		ServiceStarts:          map[string]string{"example": "auto"},
 		UpdateNew:              `C:\Example\Commander\commander.exe.new`,
 		UpdateOld:              `C:\Example\Commander\commander.exe.old`,
 	}

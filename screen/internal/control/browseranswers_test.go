@@ -99,10 +99,9 @@ func openService(t *testing.T) *Service {
 
 func servicesOf(t *testing.T, refused error) *Service {
 	s := openService(t)
-	s.d.ServiceState = func(string) (winsvc.State, error) {
-		return winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}, nil
-	}
-	s.d.SwitchService = func(string, bool) error { return refused }
+	f := &fakeServices{state: winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}, fail: refused}
+	s.d.ServiceState = f.read
+	s.d.SwitchService = f.change
 	return s
 }
 

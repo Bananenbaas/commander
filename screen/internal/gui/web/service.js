@@ -33,6 +33,10 @@
   // Any other failure, and a service that does not respond on a device
   // whose entry has no sentence for that:
   var OTHER_OFF = "{phrase} wasn't turned off and is still running.";
+  var STILL_RUNNING = "{phrase} is still running, but it won't start with Windows. Restart the PC to stop it.";
+  var UNREADABLE = "Commander couldn't check whether {phrase} is running.";
+  var AUTOMATIC = "{phrase} has stopped, but it still starts with Windows.";
+  var STILL_STARTS = "It still starts with Windows.";
   var OTHER_ON = "{phrase} wasn't turned on and is still off.";
 
   // DEVICES, by the device's id in the calls:
@@ -57,9 +61,9 @@
       help: {
         running: "This service also talks to the DisplayPad, so its buttons and pictures may not work. Turning it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.",
         taken: "Turning this service off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.",
-        off: "You only need this service for Base Camp. Turning it back on makes it start with Windows again. Windows asks for permission. Select the ? to read more."
+        off: "You only need this service for Base Camp. When you turn it back on, it starts with Windows again if it did before. Windows asks for permission. Select the ? to read more."
       },
-      stuck: "Mountain's Base Camp service isn't responding. Restart the PC, or end BaseCamp.Service.exe in Task Manager."
+      stuck: ""
     },
     g703: {
       product: "G703",
@@ -67,7 +71,7 @@
       taken: "",
       help: {
         running: "This service comes with G HUB and can keep the G703's lighting off. Turning it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it to control Logitech devices from Windows Dynamic Lighting. Select the ? to read more.",
-        off: "You only need this service to control Logitech devices from Windows Dynamic Lighting. Turning it back on makes it start with Windows again. Windows asks for permission. Select the ? to read more."
+        off: "You only need this service to control Logitech devices from Windows Dynamic Lighting. When you turn it back on, it starts with Windows again if it did before. Windows asks for permission. Select the ? to read more."
       },
       stuck: ""
     },
@@ -95,6 +99,8 @@
     running: { cls: "card mpservice", line: RUNNING, help: "running", button: SWITCH_OFF, key: "off", on: false },
     taken: { cls: "card mpservice mpservicewarn", line: RUNNING, taken: true, help: "taken", button: SWITCH_OFF, key: "off", on: false },
     starts: { cls: "card mpservice", starts: true, help: "running", button: SWITCH_OFF, key: "off", on: false },
+    unreadable: { cls: "card mpservice", line: UNREADABLE, help: "running" },
+    automatic: { cls: "card mpservice", line: AUTOMATIC, help: "running", button: SWITCH_OFF, key: "off", on: false },
     off: { cls: "card mpservice", line: IS_OFF, help: "off", button: SWITCH_ON, key: "on", on: true }
   };
 
@@ -111,7 +117,7 @@
   // stateOf takes the state of the service from an answer; anything the
   // notice does not know shows nothing.
   function stateOf(v) {
-    return v === "running" || v === "starts" || v === "off" ? v : "none";
+    return v === "unreadable" || v === "automatic" || v === "running" || v === "starts" || v === "off" ? v : "none";
   }
 
   // sentences puts text into the line as its sentences, each a span that
@@ -137,6 +143,7 @@
     var device = opts.device;
     var dev = DEVICES[device];
     var sv = {
+      manual: false,
       state: "none", // the service as Commander read it: "running", "starts", "off" or "none"
       name: "", // its name as Windows shows it
       busy: false, // Commander does not switch it now
@@ -192,6 +199,14 @@
       if (f.kind === "refused") {
         return own(f, "refusedOff", f.on ? REFUSED_ON : REFUSED_OFF);
       }
+      if (!f.on && dev.help.off) {
+        if (f.kind === "notResponding" && sv.manual) {
+          return phrased(STILL_RUNNING);
+        }
+        if (!sv.manual && (f.kind === "notResponding" || f.kind === "manualFailed")) {
+          return phrased(OTHER_OFF) + " " + STILL_STARTS;
+        }
+      }
       if (f.kind === "notResponding" && dev.stuck) {
         return named(dev.stuck);
       }
@@ -207,6 +222,9 @@
       }
       if (sv.state === "running") {
         return dev.taken && typeof opts.taken === "function" && opts.taken() ? "taken" : "running";
+      }
+      if (dev.help.off && (sv.state === "unreadable" || sv.state === "automatic")) {
+        return sv.state;
       }
       if (sv.state === "starts") {
         return dev.starts ? "starts" : "";
@@ -271,7 +289,7 @@
     // with busy.
     function switchButton(c) {
       var b = el("button", "bsmall bicon bpower");
-      if (!c.on) {
+      if (!c.on && c !== CASES.automatic) {
         b.classList.add("lit");
       }
       b.type = "button";
@@ -298,7 +316,7 @@
         return null;
       }
       var c = CASES[which()];
-      return c && !c.on ? boxOf(c) : null;
+      return c && c.on === false ? boxOf(c) : null;
     }
 
     function card() {
@@ -317,7 +335,7 @@
     // that failed shows as its line in red, in place of the sentence, for as
     // long as the case stays.
     function boxOf(c) {
-      var failed = sv.helpError || (c.starts ? dev.starts : sv.failed && sv.failed.on === c.on ? failedLine(sv.failed) : "");
+      var failed = sv.helpError || (c.starts ? dev.starts : sv.failed ? failedLine(sv.failed) : "");
       var box = el("div", c.cls);
       var line = el("p", failed ? "pline error" : "pline");
       sentences(el, line, failed || named(phrased(own(c, "running", c.line))), "");
@@ -327,7 +345,9 @@
       line.setAttribute("role", "status");
       var row = el("div", "row");
       row.appendChild(helpButton(named(dev.help[c.help])));
-      row.appendChild(switchButton(c));
+      if (c.button) {
+        row.appendChild(switchButton(c));
+      }
       box.appendChild(line);
       box.appendChild(row);
       return box;
@@ -351,7 +371,13 @@
       }
     }
 
-    function take(state) {
+    function take(state, manual, failure) {
+      if (failure !== undefined) {
+        sv.failed = failure;
+      } else if (sv.manual !== !!manual) {
+        sv.failed = null;
+      }
+      sv.manual = !!manual;
       if (stateOf(state) !== sv.state) {
         sv.helpError = "";
       }
@@ -374,11 +400,11 @@
           return;
         }
         res = res && typeof res === "object" && res.ok ? res : {};
-        var before = sv.state + "|" + sv.name + "|" + sv.busy;
-        take(res.state);
+        var before = sv.state + "|" + sv.manual + "|" + sv.name + "|" + sv.busy;
+        take(res.state, res.manual);
         sv.name = str(res.service);
         takeBusy(res);
-        if (sv.state + "|" + sv.name + "|" + sv.busy !== before) {
+        if (sv.state + "|" + sv.manual + "|" + sv.name + "|" + sv.busy !== before) {
           redraw();
         }
       }, function () {
@@ -410,10 +436,8 @@
         sv.switching = false;
         sv.held = "";
         takeBusy(res);
-        sv.failed = res.ok || (res.busy && !res.failure) ? null : { on: on, kind: str(res.failure) };
-        if (typeof res.state === "string") {
-          take(res.state);
-        }
+        var failure = res.ok || (res.busy && !res.failure) ? null : { on: on, kind: str(res.failure) };
+        take(typeof res.state === "string" ? res.state : sv.state, res.manual, failure);
         redraw();
         if (typeof res.state !== "string") {
           load();
@@ -441,7 +465,7 @@
       },
       running: function () {
         var c = CASES[which()];
-        return !!c && !c.on;
+        return !!c && c.on === false && c !== CASES.automatic;
       },
       busy: function () {
         return sv.switching || sv.busy;

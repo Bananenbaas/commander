@@ -50,7 +50,7 @@ func (s handle) status() (uint32, error) {
 	return st.CurrentState, nil
 }
 
-func (s handle) startType() (uint32, error) {
+func (s handle) startType() (Start, error) {
 	buf := make([]uint64, 128)
 	for {
 		var need uint32
@@ -58,7 +58,23 @@ func (s handle) startType() (uint32, error) {
 		cfg := (*windows.QUERY_SERVICE_CONFIG)(unsafe.Pointer(&buf[0]))
 		err := windows.QueryServiceConfig(s.h, cfg, size, &need)
 		if err == nil {
-			return cfg.StartType, nil
+			switch cfg.StartType {
+			case windows.SERVICE_AUTO_START:
+				var delayed, size uint32
+				err := windows.QueryServiceConfig2(s.h, windows.SERVICE_CONFIG_DELAYED_AUTO_START_INFO, (*byte)(unsafe.Pointer(&delayed)), 4, &size)
+				if err != nil {
+					return StartOther, err
+				}
+				if delayed != 0 {
+					return StartDelayed, nil
+				}
+				return StartAuto, nil
+			case windows.SERVICE_DEMAND_START:
+				return StartManual, nil
+			case windows.SERVICE_DISABLED:
+				return StartDisabled, nil
+			}
+			return StartOther, nil
 		}
 		if !errors.Is(err, windows.ERROR_INSUFFICIENT_BUFFER) || need <= size {
 			return 0, err
@@ -67,8 +83,23 @@ func (s handle) startType() (uint32, error) {
 	}
 }
 
-func (s handle) setStart(start uint32) error {
-	return windows.ChangeServiceConfig(s.h, windows.SERVICE_NO_CHANGE, start, windows.SERVICE_NO_CHANGE, nil, nil, nil, nil, nil, nil, nil)
+func (s handle) setStart(mode Start) error {
+	start := uint32(windows.SERVICE_AUTO_START)
+	if !mode.CanRestore() {
+		return windows.ERROR_INVALID_PARAMETER
+	}
+	if mode == StartManual {
+		start = windows.SERVICE_DEMAND_START
+	}
+	err := windows.ChangeServiceConfig(s.h, windows.SERVICE_NO_CHANGE, start, windows.SERVICE_NO_CHANGE, nil, nil, nil, nil, nil, nil, nil)
+	if err != nil || mode == StartManual {
+		return err
+	}
+	var delayed uint32
+	if mode == StartDelayed {
+		delayed = 1
+	}
+	return windows.ChangeServiceConfig2(s.h, windows.SERVICE_CONFIG_DELAYED_AUTO_START_INFO, (*byte)(unsafe.Pointer(&delayed)))
 }
 
 func (s handle) stop() error {
@@ -102,14 +133,7 @@ func (scm) State(name string) (State, error) {
 	if err != nil {
 		return State{}, fmt.Errorf("winsvc: the configuration of %s: %w", name, err)
 	}
-	switch start {
-	case windows.SERVICE_AUTO_START:
-		st.Start = StartAuto
-	case windows.SERVICE_DEMAND_START:
-		st.Start = StartManual
-	case windows.SERVICE_DISABLED:
-		st.Start = StartDisabled
-	}
+	st.Start = start
 	return st, nil
 }
 
@@ -143,11 +167,11 @@ func (scm) Off(name string) error {
 	return switchOff(h, realClock)
 }
 
-func (scm) On(name string) error {
+func (scm) On(name string, mode Start) error {
 	h, done, err := openForSwitch(name)
 	if err != nil {
 		return err
 	}
 	defer done()
-	return switchOn(h, realClock)
+	return switchOn(h, realClock, mode)
 }

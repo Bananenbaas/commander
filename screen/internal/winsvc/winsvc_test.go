@@ -27,7 +27,7 @@ func (f *fakeBackend) Off(name string) error {
 	return nil
 }
 
-func (f *fakeBackend) On(name string) error {
+func (f *fakeBackend) On(name string, mode Start) error {
 	f.calls = append(f.calls, "on "+name)
 	return nil
 }
@@ -128,7 +128,7 @@ func TestUnknownNamesNeverReachTheBackend(t *testing.T) {
 		if err := c.Off(name); !errors.Is(err, ErrUnknown) {
 			t.Errorf("Off(%q): %v, want ErrUnknown", name, err)
 		}
-		if err := c.On(name); !errors.Is(err, ErrUnknown) {
+		if err := c.On(name, StartAuto); !errors.Is(err, ErrUnknown) {
 			t.Errorf("On(%q): %v, want ErrUnknown", name, err)
 		}
 		if len(f.calls) != 0 {
@@ -148,7 +148,7 @@ func TestKnownNamesReachTheBackend(t *testing.T) {
 		if err := c.Off(name); err != nil {
 			t.Fatal(err)
 		}
-		if err := c.On(name); err != nil {
+		if err := c.On(name, StartAuto); err != nil {
 			t.Fatal(err)
 		}
 		want := []string{"state " + name, "off " + name, "on " + name}

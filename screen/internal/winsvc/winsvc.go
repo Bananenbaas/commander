@@ -60,7 +60,12 @@ const (
 	StartAuto
 	StartManual
 	StartDisabled
+	StartDelayed
 )
+
+func (s Start) CanRestore() bool {
+	return s == StartAuto || s == StartManual || s == StartDelayed
+}
 
 type State struct {
 	Installed bool
@@ -168,6 +173,8 @@ type SwitchError struct {
 	Timeout bool
 	Pending bool
 	Err     error
+	Manual  bool
+	Also    *SwitchError
 }
 
 func (e *SwitchError) Error() string {
@@ -188,7 +195,14 @@ func (e *SwitchError) Error() string {
 	default:
 		why = "failed"
 	}
-	return e.Step.String() + ": " + why
+	line := e.Step.String() + ": " + why
+	if e.Manual {
+		return line + ", startup set to Manual"
+	}
+	if e.Also != nil {
+		return line + ", " + e.Also.Error()
+	}
+	return line
 }
 
 func (e *SwitchError) Unwrap() error { return e.Err }
@@ -204,7 +218,7 @@ func (e *SwitchError) WindowOpen() bool {
 type Backend interface {
 	State(name string) (State, error)
 	Off(name string) error
-	On(name string) error
+	On(name string, mode Start) error
 }
 
 type Control struct {
@@ -239,12 +253,15 @@ func (c Control) Off(name string) error {
 	return c.backend().Off(name)
 }
 
-func (c Control) On(name string) error {
+func (c Control) On(name string, mode Start) error {
 	if err := check(name); err != nil {
 		return err
 	}
 	if s, _ := Lookup(name); s.Program {
 		return fmt.Errorf("%w: %q", ErrOnlyOff, name)
 	}
-	return c.backend().On(name)
+	if !mode.CanRestore() {
+		return errors.New("invalid service startup type")
+	}
+	return c.backend().On(name, mode)
 }

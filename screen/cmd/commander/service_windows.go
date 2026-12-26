@@ -105,9 +105,11 @@ func switchService(exe, name string, on bool) error {
 	if _, ok := winsvc.Lookup(name); !ok {
 		return fmt.Errorf("%w: %q", winsvc.ErrUnknown, name)
 	}
-	code, err := runElevated(exe, serviceCommand(serviceArgs{on: on, name: name}))
-	if err != nil {
-		return err
-	}
-	return exitError(code)
+	return switchWithSettings(name, on, winsvc.Control{}.State, func(sa serviceArgs) error {
+		code, err := runElevated(exe, serviceCommand(sa))
+		if err != nil {
+			return err
+		}
+		return exitError(code)
+	})
 }
