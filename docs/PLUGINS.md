@@ -275,6 +275,8 @@ This hello uses all of them. Your plugin writes it on one line:
   your order within their group. An entry without a group stands above the
   first heading. Two groups are the same only when their names are exactly
   the same.
+- More icons, where users choose another icon for a button, shows your icons in the
+  same groups.
 - Entries with the same `set` in the same `group` share one line, at the
   place of the first one. Give each choice once. The second entry with the
   same choice gets a line of its own.

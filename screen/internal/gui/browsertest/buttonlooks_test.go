@@ -40,7 +40,7 @@ func (p *page) sizeShown() string {
 
 func newOn(t *testing.T, c onDevice, theme string, words string) *page {
 	t.Helper()
-	p := open(t, screen{theme: theme, width: 1150, height: 950, setup: withPlugins(thePlugin(), smallPlugin())})
+	p := open(t, screen{theme: theme, width: 1150, height: 950, setup: withPlugins(thePlugin())})
 	p.js(keepWork, nil)
 	p.visitTab(c.page, c.tab)
 	clicking(at(c.free))(p)

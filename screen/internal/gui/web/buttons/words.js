@@ -222,6 +222,7 @@
     search: "Search",
     clear: "Clear search",
     all: "All groups",
+    ownIcons: "Standard icons",
     values: "What you'd see now",
     presses: "When you press it",
     toChoose: "You choose",

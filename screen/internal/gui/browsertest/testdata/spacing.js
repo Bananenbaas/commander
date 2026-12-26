@@ -8,7 +8,7 @@
   var BESIDE = 8;
   var BETWEEN = [
     { of: ".bpop-body:has(> .bflips:not([hidden])) > *, .bflips:not([hidden]) ~ .bstyle > .bfield", is: ROWS },
-    { of: ".bcard, .bpop-body:not(:has(> .bflips:not([hidden]))) > *, .bcolor > .bfield, .bglyphs > .bfield, .bshow > *, .bdoes > :not(.note, .bwarned)", is: GROUPS },
+    { of: ".bcard, .bpop-body:not(:has(> .bflips:not([hidden]))) > *, .bcolor > .bfield, .bshow > *, .bdoes > :not(.note, .bwarned)", is: GROUPS },
     { of: ".bsteprow, .bvalue > *, .bruns > *, .brecord > *, .bsteprow-set.wide > :not(.note), .bpick > *, .bmap-form > .bfield", is: ROWS },
     { of: ".bplace, .chip, .btile, .btn, .bline, .bstyle .seg, .bfont > *, .bsteprow-set:not(.wide) > :not(.note), .bwords-pair > *, .bpop-foot > *", is: BESIDE }
   ];

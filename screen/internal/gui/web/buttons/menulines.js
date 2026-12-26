@@ -139,7 +139,8 @@
       return [M.build("p", "note", [(examples ? W.menu.notRunning : W.menu.off)(set.name, set.why)])];
     }
 
-    function opening(own, sets, plugins) {
+    function opening(own, sets, plugins, isOpen) {
+      var folding = sets.filter(function (set) { return set.groups.length > 0; }).length;
       var items = [];
       var sections = [];
       var said = "";
@@ -148,16 +149,19 @@
         sections.push(M.section({ title: W.menu.own, quiet: true }, [M.columns(M.nodesOf(items))]));
       }
       sets.forEach(function (set) {
-        var loose = set.groups[0] && !set.groups[0].name ? plain(set.groups[0].lines) : [];
+        var has = set.groups.some(function (group) { return group.lines.some(isChosen); });
+        var fold = set.groups.length ? M.fold(set.plugin, set.name, isOpen(set.plugin, folding === 1 || has)) : null;
+        var shown = fold && !fold.isOpen ? [] : set.groups;
+        var loose = shown[0] && !shown[0].name ? plain(shown[0].lines) : [];
         var rows = lines(loose, { running: set.running });
-        var groups = set.groups.filter(function (group) { return !!group.name; }).map(function (group) {
+        var groups = shown.filter(function (group) { return !!group.name; }).map(function (group) {
           return groupItem(set, group, group.lines.some(isChosen));
         });
         var heads = loose.length ? headsOf(loose, set.running) : { says: "" };
         var says = JSON.stringify(heads);
-        items = items.concat(rows, groups);
-        sections.push(M.section(Object.assign({ title: set.name, quiet: true }, says === said ? { says: "" } : heads),
-          noteOf(set).concat(M.nodesOf(rows), groups.length ? [M.columns(M.nodesOf(groups))] : [])));
+        items = items.concat(fold || [], rows, groups);
+        sections.push(M.section(Object.assign({ title: set.name, fold: fold, quiet: true }, says === said ? { says: "" } : heads),
+          (fold && !fold.isOpen ? [] : noteOf(set)).concat(M.nodesOf(rows), groups.length ? [M.columns(M.nodesOf(groups))] : [])));
         said = heads.says ? says : said;
       });
       return { items: items, sections: sections, other: sections.length ? [] : [M.build("p", "bfind-nothing", [!plugins.length ? W.menu.noPlugins : isAll && o.canShow ? W.menu.noValues : W.menu.noActions])] };

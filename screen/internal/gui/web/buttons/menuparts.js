@@ -42,13 +42,23 @@
     return n;
   }
 
+  function fold(key, title, isOpen) {
+    var n = build("button", "bfind-fold", [sign(isOpen ? "open" : "more", ""), build("span", "bfind-title bfind-cut", [title])]);
+    n.type = "button";
+    n.tabIndex = -1;
+    n.id = newId();
+    n.setAttribute("data-key", "pop:fold:" + key);
+    n.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    return { node: n, fold: key, isOpen: isOpen };
+  }
+
   function section(head, kids) {
-    var title = write(build("span", "bfind-title bfind-cut"), head.title, head.words);
+    var title = head.fold ? head.fold.node : write(build("span", "bfind-title bfind-cut"), head.title, head.words);
     var by = head.by ? [write(build("span", "bfind-by bfind-cut"), head.by, head.words)] : [];
     var says = [head.says || ""].concat(head.presses === undefined ? [] : head.presses).map(function (text) {
       return build("span", "bfind-says bfind-cut", [text]);
     });
-    title.id = newId();
+    title.id = title.id || newId();
     var n = build("div", "bfind-section", [
       build("div", "bfind-head" + (head.quiet ? " quiet" : "") + (says.length > 1 ? " three" : ""), [build("span", "bfind-who", [title].concat(by))].concat(says))
     ].concat(kids));
@@ -129,6 +139,6 @@
   }
 
   window.CommanderMenuParts = {
-    build: build, sign: sign, write: write, option: option, section: section, columns: columns, group: group, frame: frame, notFound: notFound, showWhole: showWhole, nodesOf: nodesOf
+    build: build, sign: sign, write: write, option: option, fold: fold, section: section, columns: columns, group: group, frame: frame, notFound: notFound, showWhole: showWhole, nodesOf: nodesOf
   };
 })();

@@ -393,11 +393,9 @@ func TestKeysInTheQuestionOfThePopup(t *testing.T) {
 
 	p.write(popupText, "X")
 	clicking(lookStep, moreIcons)(p)
-	p.pointAway()
-	p.setFocus(iconFile)
 	p.closeWindow()
 	keying("Escape")(p)
-	p.focus("one level deeper after Escape", "pop:icon:file")
+	p.focus("one level deeper after Escape", "pop:search")
 	keying("Escape")(p)
 	p.focus("in the step after another Escape", "pop:icons")
 }

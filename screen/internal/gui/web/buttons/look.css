@@ -16,10 +16,8 @@
   grid-auto-rows: minmax(36px, auto);
 }
 
-.bglyphs .btiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-
 .bpop-body:has(> .bflips:not([hidden])),
-.bflips:not([hidden]) ~ .bstyle:not(.bcolor, .bglyphs) { gap: var(--s3); }
+.bflips:not([hidden]) ~ .bstyle:not(.bcolor) { gap: var(--s3); }
 
 .bflips {
   display: flex;
@@ -45,9 +43,6 @@
   min-height: 24px;
   padding-block: 0;
 }
-
-.bglyphs .btiles { grid-auto-rows: 64px; }
-.bglyphs > .baction { align-self: flex-start; }
 
 .bglyph {
   flex: none;

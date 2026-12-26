@@ -251,6 +251,7 @@ func TestFieldsOfTheStepsLineUp(t *testing.T) {
 func TestColumnsOfTheMenu(t *testing.T) {
 	p := onThePad(t, screen{setup: withPlugins(thePlugin(), with(smallPlugin(), "actions", []object{}))}, nil)
 	clicking(at(8), kindPlugin)(p)
+	p.unfold("sc", "music")
 	for _, size := range []struct{ width, height int }{{1150, 950}, {900, 600}} {
 		p.resize(size.width, size.height)
 		var at []float64
@@ -274,8 +275,10 @@ func TestPluginNamedAsABuiltIn(t *testing.T) {
 	p := open(t, screen{setup: withPlugins(append(list, thePlugin())...)})
 	p.lookOf(0)
 	clicking(moreIcons)(p)
-	for _, name := range names {
-		same(t, "the icons of "+name, p.tilesOf("Plugin "+name), "Odd one, Even one")
+	p.unfold(append(names, "sc")...)
+	shown := p.iconsShown()
+	for i, name := range names {
+		same(t, "the icons of "+name, shown[i+1], "Plugin "+name+": Odd one, Even one")
 	}
-	same(t, "the icons of the plugin after them", strings.HasPrefix(p.tilesOf("SC Link (unofficial)"), "Speed, "), true)
+	same(t, "the groups of the plugin after them", strings.HasPrefix(shown[4], "SC Link (unofficial): Flight 8, "), true)
 }

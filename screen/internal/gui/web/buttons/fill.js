@@ -4,7 +4,6 @@
 (function () {
   var Offers = window.CommanderOffers;
   var Work = window.CommanderButtonWork;
-  var S = window.CommanderButtonSteps;
 
   function ownSteps(work) {
     return work.steps.length > 1 || work.steps.some(function (step) {

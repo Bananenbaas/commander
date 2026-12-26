@@ -66,7 +66,7 @@ func ejectAtOnce() object { return with(runsAction("eject"), "confirmOff", offFo
 
 func onDanger(t *testing.T, c onDevice, more object) *page {
 	t.Helper()
-	setup := withPlugins(riskyPlugin(), smallPlugin())
+	setup := withPlugins(riskyPlugin())
 	setup["deviceProfile."+c.page] = aProfile("v1", aButton(0, "Lights", more))["change"]
 	p := open(t, screen{width: 1150, height: 950, setup: setup})
 	p.js(keepWork, nil)

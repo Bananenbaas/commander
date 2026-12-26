@@ -4,6 +4,7 @@
 (function () {
   var M = window.CommanderMenuParts;
   var SAME_ROW = 4;
+  var FAR = 10000;
 
   function create(o) {
     var ui = M.frame(o.label, function () {
@@ -13,10 +14,16 @@
     var open = null;
     var items = [];
     var active = -1;
+    var folds = Object.create(null);
+
+    function isOpen(key, byItself) {
+      folds[key] = folds[key] === undefined ? byItself : folds[key];
+      return folds[key];
+    }
 
     function draw() {
       var text = ui.input.value.trim();
-      var now = o.paint(text, open);
+      var now = o.paint(text, open, isOpen);
       open = now.open || null;
       items = now.items;
       ui.box.replaceChildren.apply(ui.box, now.sections);
@@ -85,8 +92,20 @@
       draw();
     }
 
+    function turn(item) {
+      var held = item.node.contains(document.activeElement);
+      folds[item.fold] = !item.isOpen;
+      mark(items.indexOf(item), isByKeys() ? "keys" : "mouse");
+      redraw();
+      if (held) {
+        items[active].node.focus();
+      }
+    }
+
     function pick(item) {
-      if (item.open) {
+      if (item.fold !== undefined) {
+        turn(item);
+      } else if (item.open) {
         show(item.open);
       } else {
         o.onPick(item);
@@ -99,6 +118,25 @@
         var r = item.node.getBoundingClientRect();
         return Math.abs(r.top - from.top) < SAME_ROW && (key === "ArrowRight" ? r.left > from.left : r.left < from.left);
       });
+    }
+
+    function toward(key) {
+      var from = items[active].node.getBoundingClientRect();
+      if (key === "ArrowLeft" || key === "ArrowRight") {
+        return active + (key === "ArrowRight" ? 1 : -1);
+      }
+      var by = key === "ArrowDown" ? 1 : -1;
+      function far(at) {
+        var r = items[at].node.getBoundingClientRect();
+        return (r.top - from.top) * by * FAR + Math.abs(r.left + r.width / 2 - from.left - from.width / 2);
+      }
+      return items.map(function (item, at) {
+        return at;
+      }).filter(function (at) {
+        return (items[at].node.getBoundingClientRect().top - from.top) * by > SAME_ROW;
+      }).sort(function (a, b) {
+        return far(a) - far(b);
+      })[0];
     }
 
     function move(at) {
@@ -118,6 +156,7 @@
     function handle(e) {
       var empty = !ui.input.value;
       var isSideways = /^Arrow(Left|Right)$/.test(e.key);
+      var item = items[active];
       if (e.key === "Escape") {
         return back();
       }
@@ -125,9 +164,13 @@
         return false;
       }
       if (e.key === "Enter") {
-        if (!e.repeat && items[active]) {
-          pick(items[active]);
+        if (!e.repeat && item) {
+          pick(item);
         }
+      } else if (e.key === " " && empty && item && item.fold !== undefined && isByKeys()) {
+        turn(item);
+      } else if (item && item.tile && (/^Arrow(Up|Down)$/.test(e.key) || isSideways && (empty || isByKeys()))) {
+        move(toward(e.key));
       } else if (e.key === "ArrowDown") {
         move((active + 1) % items.length);
       } else if (e.key === "ArrowUp") {
@@ -143,7 +186,7 @@
     }
 
     function itemAt(e) {
-      var node = e.target.closest(".bfind-option");
+      var node = e.target.closest(".bfind-option, .bfind-fold");
       return node ? items.findIndex(function (item) { return item.node === node; }) : -1;
     }
 
@@ -154,7 +197,7 @@
     });
     ui.all.addEventListener("click", home);
     ui.list.addEventListener("mousedown", function (e) {
-      if (!e.target.closest("button")) {
+      if (!e.target.closest("button:not(.bfind-fold)")) {
         e.preventDefault();
         ui.input.focus({ preventScroll: true });
       }

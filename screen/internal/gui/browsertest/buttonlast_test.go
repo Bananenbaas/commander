@@ -268,7 +268,7 @@ func (p *page) slowDoubleClick(selector string) {
 func TestDoubleClickInTheMenu(t *testing.T) {
 	alongside(t)
 	menu := func(t *testing.T, more object) *page {
-		return stepsOpen(t, screen{width: 1150, height: 950, setup: withPlugins(thePlugin(), smallPlugin())}, more)
+		return stepsOpen(t, screen{width: 1150, height: 950, setup: withPlugins(thePlugin())}, more)
 	}
 	for _, group := range []string{"Systems", "Emotes", "Flight"} {
 		t.Run(group, func(t *testing.T) {

@@ -35,7 +35,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - When you close the window with unsaved changes, Commander now asks whether to
   save or discard them. Before, the window closed and the changes were lost.
 - Buttons: Commander now has 14 icons you can put on a button. You can still use
-  an icon from a file.
+  an icon from a file. More icons has a search field and shows the icons in groups. If you
+  have more than one plugin, select a plugin's name to show or hide its groups, also in
+  the list of what your plugins offer.
 - Buttons: Copy to... and Move to... now let you choose the page and the spot in
   a picture of the device. Before, the button always went to the first empty
   spot.

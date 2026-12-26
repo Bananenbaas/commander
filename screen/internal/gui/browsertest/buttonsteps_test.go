@@ -815,6 +815,7 @@ func TestAddStep(t *testing.T) {
 func TestPluginActionFromTheMenu(t *testing.T) {
 	plan := screen{setup: withPlugins(thePlugin(), smallPlugin())}
 	p := newStepsWith(t, plan, "")
+	p.unfold("sc", "music")
 	same(t, "the headings", p.heads(), "Commander / SC Link (unofficial) / Music | What it can do")
 	clicking(keyed("pop:group:sc:Ship"), keyed("pop:line:sc:ship_lights_toggle"))(p)
 	p.focus("after an action", "pop:action:0")
@@ -825,7 +826,7 @@ func TestPluginActionFromTheMenu(t *testing.T) {
 	p.press("Enter", 0)
 	p.focus("after an action found by its choice", "pop:action:1")
 	same(t, "the steps", p.stepRows(), []string{"1 Plugin action | Action, Option | ", "2 Plugin action | Action, Option | up, down off, remove | chosen"})
-	clicking(addStep, keyed("pop:line:music:play"))(p)
+	clicking(addStep, foldOf("music"), keyed("pop:line:music:play"))(p)
 	p.fromNow()
 	clicking(popupSave)(p)
 	p.popupOpen("after Save", false)

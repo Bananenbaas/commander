@@ -16,7 +16,7 @@ const holdsAgain = "Holding is back on, because the button moved."
 func twoAtOnce(t *testing.T, c onDevice) *page {
 	t.Helper()
 	horn := with(runsAction("eject"), "confirmOff", offFor(5, "eject"))
-	setup := withPlugins(riskyPlugin(), smallPlugin())
+	setup := withPlugins(riskyPlugin())
 	setup["deviceProfile."+c.page] = aProfile("v1", aButton(0, "Lights", ejectAtOnce()), aButton(5, "Horn", horn))["change"]
 	p := open(t, screen{width: 1150, height: 950, setup: setup, before: keepStores})
 	p.visitTab(c.page, c.tab)

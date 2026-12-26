@@ -34,7 +34,7 @@ func scGroup(id string) string { return keyed("pop:group:sc:" + id) }
 func onThePad(t *testing.T, s screen, more object) *page {
 	t.Helper()
 	if s.setup == nil {
-		s.setup = withPlugins(thePlugin(), smallPlugin())
+		s.setup = withPlugins(thePlugin())
 	}
 	if s.width == 0 {
 		s.width, s.height = 1150, 950
@@ -169,9 +169,10 @@ func TestAnotherValue(t *testing.T) {
 	p.focus("after another value", "pop:value")
 	same(t, "the button", p.inWork(chosenAs), `["sc","hydrogen_fuel","Hydrogen fuel\n{value}"]`)
 	same(t, "the field", p.field(valueField), "Hydrogen fuel / 68%")
+	p.pluginsBecome(thePlugin(), smallPlugin())
 	clicking(valueField)(p)
 	p.fromNow()
-	clicking(keyed("pop:line:music:track"))(p)
+	clicking(foldOf("music"), keyed("pop:line:music:track"))(p)
 	same(t, "a value of another plugin", p.inWork(chosenAs), `["music","track","Track\n{value}"]`)
 	same(t, "the calls that save", p.savesAsked(), "")
 }
@@ -648,7 +649,7 @@ func TestPluginChangesWhileThePopupIsOpen(t *testing.T) {
 func TestActionInItsRow(t *testing.T) {
 	each(t, bothDevices, func(t *testing.T, c onDevice) {
 		action, does := ofStep("action", 0), ofStep("choice", 0)
-		p := open(t, screen{width: 1150, height: 950, setup: withPlugins(thePlugin(), smallPlugin())})
+		p := open(t, screen{width: 1150, height: 950, setup: withPlugins(thePlugin())})
 		p.js(keepWork, nil)
 		p.next("deviceProfile", aProfile("a1", aButton(0, "Lights", object{"steps": []object{{"plugin": "sc", "action": "ship_lights_off"}}})))
 		if c.page == "kb7" {

@@ -63,7 +63,7 @@ func (p *page) ended(when string, c onDevice) {
 
 func TestWholeButton(t *testing.T) {
 	each(t, bothDevices, func(t *testing.T, c onDevice) {
-		p := open(t, screen{width: 1150, height: 950, setup: withPlugins(thePlugin(), smallPlugin())})
+		p := open(t, screen{width: 1150, height: 950, setup: withPlugins(thePlugin())})
 		p.visitTab(c.page, c.tab)
 		p.fromNow()
 		clicking(at(c.free))(p)
@@ -92,7 +92,7 @@ func TestWholeButton(t *testing.T) {
 
 func TestWholeButtonByKeyboard(t *testing.T) {
 	each(t, bothDevices, func(t *testing.T, c onDevice) {
-		p := open(t, screen{width: 1150, height: 950, setup: withPlugins(thePlugin(), smallPlugin())})
+		p := open(t, screen{width: 1150, height: 950, setup: withPlugins(thePlugin())})
 		p.tabTo("nav:" + c.page)
 		p.press("Enter", 0)
 		p.forward(time.Second)
@@ -183,7 +183,7 @@ func TestChangeAWholeButton(t *testing.T) {
 	each(t, bothDevices, func(t *testing.T, c onDevice) {
 		p := open(t, screen{width: 1150, height: 950, setup: withPlugins(thePlugin())})
 		p.visitTab(c.page, c.tab)
-		clicking(at(0), changeShows, lookStep, moreIcons, fromAll("music"), anyPaint)(p)
+		clicking(at(0), changeShows, lookStep, moreIcons, standardIcons, fromAll("music"), anyPaint)(p)
 		p.retype(keyed("pop:code"), "12ab90")
 		p.fromNow()
 		clicking(popupSave)(p)

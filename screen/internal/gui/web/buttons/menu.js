@@ -97,13 +97,13 @@
       }));
     }
 
-    function draw(text, open) {
+    function draw(text, open, isOpen) {
       failures.forEach(function (_, kind) {
         if (kind.startsWith("icons")) {
           failures.delete(kind);
         }
       });
-      return text ? paint.results(everyLine(), sets, text) : opened(open) || paint.opening(own, sets, plugins || []);
+      return text ? paint.results(everyLine(), sets, text) : opened(open) || paint.opening(own, sets, plugins || [], isOpen);
     }
 
     function saysOf(item) {
@@ -115,6 +115,9 @@
 
     function update(items) {
       items.forEach(function (item) {
+        if (item.fold !== undefined) {
+          return;
+        }
         if (item.value) {
           var says = saysOf(item);
           if (item.said !== says.text) {

@@ -710,6 +710,13 @@ when Space Trader is back.
   button looks", for every button that isn't a picture. The rows under them are "Icon",
   "Icon size", "Icon color", "Text color", and "Font". A row with nothing to act on is
   hidden, and its choice comes back with it. The card names the color "Icon color" too.
+- "More icons..." opens the same kind of list as Plugin: a search field and groups. First
+  come "Standard icons" and "From a file" under "Commander", then the groups of each
+  plugin. The name of the icon under the pointer or the arrow keys stands at the bottom
+  of the popup.
+- In every list with plugins, a plugin's name is a heading that folds and unfolds, with a
+  small arrow before it. With one plugin it is open. With more, only the one with the
+  chosen thing is open. Searching also looks in what is folded.
 - When the text is off, the card has the line "Text" with "None" and no line "Font".
   Under "Text on the button" stands "The text is off. You can turn it on under How this
   button looks."

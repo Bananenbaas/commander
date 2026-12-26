@@ -112,7 +112,7 @@
       held: kept.confirmMs, paused: "", wants: "", off: D.copy(D.holdingOff(kept)), forced: null,
       only: onlyOf(kept), symbolWas: kept.symbol,
       by: { text: kept.title ? "kept" : "", name: kept.plugin ? "kept" : "", symbol: kept.symbol ? "kept" : "", steps: by(steps.length) },
-      isSized: false, isSmaller: false, came: null, partners: [], brought: null, own: device.newTitle,
+      isSized: false, isSmaller: false, came: null, brought: null, own: device.newTitle,
       kept: kept
     };
   }
