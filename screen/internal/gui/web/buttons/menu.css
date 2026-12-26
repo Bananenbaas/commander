@@ -108,6 +108,12 @@
   gap: var(--s4);
 }
 
+.bfind-who:has(+ .bfind-says:empty),
+.bfind-name:has(+ .bfind-value:empty) { grid-column: 1 / -1; }
+
+.bfind-says:empty,
+.bfind-value:empty { display: none; }
+
 .bfind-head {
   position: sticky;
   top: 0;

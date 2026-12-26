@@ -320,6 +320,7 @@
       var steps = D.copy(p.work.steps);
       fn(p.work);
       Work.tidy(p.work);
+      window.CommanderButtonSteps.followText(ctx, p.work);
       if (!D.alike(steps, p.work.steps) || fields.some(function (one) { return RUNS.indexOf(one) >= 0; })) {
         window.CommanderDanger.settle(p.work, ctx.plugins());
       }

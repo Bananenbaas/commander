@@ -15,7 +15,7 @@
     var work = ctx.work;
     var node = ctx.api.el("div", "bshow");
     var kinds = F.tiles({ arrows: "move" });
-    var input = F.text({ key: "pop:text", onInput: type, lines: /\n/.test(work.text) });
+    var input = F.text({ key: "pop:text", onInput: type, lines: /\n/.test(work.text) || work.by.text === "step" });
     var typed = F.row(words.textOnButton, input);
     var picked = "";
     var hosted = null;
@@ -43,6 +43,7 @@
         w.show = w.wants = "text";
         w.text = text;
         w.by.text = "user";
+        w.isSmaller = false;
       });
     }
 
@@ -54,7 +55,6 @@
         w.show = has ? kind : w.show;
         if (kind === "text" && w.value.name && (w.by.text === "value" || !w.text.trim())) {
           w.by.text = "value";
-          window.CommanderButtonSteps.follow(ctx, w);
         }
       });
       if (!hosted || !hosted.part.begin || has) {

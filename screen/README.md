@@ -847,7 +847,7 @@ Three things you may have to change by hand:
 #### Going back to an earlier version of Commander
 
 **To v0.3.0-beta.3.** v0.3.0-beta.3 reads the same folders, so you can start it
-with your settings as they are. Two things to know:
+with your settings as they are. Three things to know:
 
 - If you turned off holding for a button with a dangerous plugin action, turn it
   back on first: select the button, select Change under What this button does, and
@@ -857,6 +857,11 @@ with your settings as they are. Two things to know:
   loads no KB7 settings at all.
 - A button that shows a plugin's value under its name has a small box between the
   two in v0.3.0-beta.3.
+- A new button with a plugin action can have its text on two lines, such as "Landing
+  gear" and "Deploy". v0.3.0-beta.3 puts both on one line, with a small box in
+  between. If that's too long, the DisplayPad's button goes black. On the KB7,
+  v0.3.0-beta.3 then can't update any button. Give such buttons a short text on one
+  line before you go back.
 
 **To a version that kept its files in the old places**, such as `games/` and
 `kb7/`. Such a version can't read the new folders. Do this in the order given:
