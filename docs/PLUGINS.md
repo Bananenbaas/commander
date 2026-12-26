@@ -195,6 +195,8 @@ at once, and the values and signals it no longer offers are forgotten.
 - A value with neither `text` nor `picture` is ignored with a line in the
   log, and the old value stays.
 - A value whose id is not in the hello is ignored.
+- **New:** send `symbol` with `text` to
+  [change the icon with the value](#changing-the-icon-with-the-value).
 - **New:** a value can carry the number behind the text, see
   [Sending the number behind a value](#sending-the-number-behind-a-value).
 
@@ -310,7 +312,7 @@ graph:
   Don't send 0 for unknown.
 - `NaN` and `Infinity` aren't JSON. A line that has one stops your plugin.
 
-No device draws a gauge yet. Buttons show the text.
+No device draws a gauge yet. Commander uses the text or picture you send.
 
 ### Following what is in view
 
@@ -355,6 +357,29 @@ needed:
   while the plugin runs counts from the next start.
 - On a button, Commander uses a copy in `media/`, so the button keeps its icon
   when your plugin is gone.
+
+### Changing the icon with the value
+
+```json
+{"value": {"id": "gear", "text": "Down", "symbol": "gear_down"}}
+```
+
+- Send `symbol` with `text`. A `picture` fills the button and takes precedence
+  over both fields.
+- Use the id of any icon in `symbols/`, even one you leave out of the hello.
+  For `gear_down`, ship `symbols/gear_down.png`, white on transparent.
+  The [usual icon limits](#adding-icons) apply.
+- Also ship `symbols/<value id>.png` (`symbols/gear.png` here). The button needs
+  an icon from your plugin first. Users who pick their own icon or remove
+  the icon keep that choice.
+- Commander draws the icon in the button's color or the value's `color`,
+  with the same frame, position and title.
+- Send `symbol` each time you want it. The button shows its saved icon if
+  you leave it out, before the first value, and while the plugin is off or
+  stopped. If an icon is missing or unreadable, Commander logs it once per
+  plugin and icon and shows the new text with the saved icon.
+
+Earlier versions skip `symbol` and show the text.
 
 ### Protecting a dangerous action
 

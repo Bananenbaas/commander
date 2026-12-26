@@ -25,6 +25,7 @@ type signalIn struct {
 
 type Value struct {
 	Text    string
+	Symbol  string
 	Picture string
 	Color   *color.NRGBA
 	Scale
@@ -39,6 +40,7 @@ type Scale struct {
 
 type Live struct {
 	Text    string `json:"text"`
+	Symbol  string `json:"symbol,omitempty"`
 	Picture bool   `json:"picture,omitempty"`
 	Color   string `json:"color,omitempty"`
 	Scale

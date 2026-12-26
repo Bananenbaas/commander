@@ -114,6 +114,30 @@ func solidPNG(t *testing.T, path string, c color.NRGBA, mod time.Time) {
 	}
 }
 
+func TestOnlyTheValueSymbolChanges(t *testing.T) {
+	settleAtOnce(t)
+	dir := t.TempDir()
+	up, down := filepath.Join(dir, "up.png"), filepath.Join(dir, "down.png")
+	old := time.Now().Add(-time.Hour)
+	solidPNG(t, up, color.NRGBA{A: 255}, old)
+	solidPNG(t, down, color.NRGBA{A: 128}, old)
+	symbol := up
+	p := showKeys(t, func(b layout.Button) layout.Button {
+		b.Title, b.Symbol = "Gear", symbol
+		return b
+	}, pluginButton(4))
+	for _, step := range []struct {
+		path string
+		sent int
+	}{{up, 0}, {down, 1}, {down, 0}, {up, 1}} {
+		symbol = step.path
+		p.gapOver()
+		if got := p.refreshed(); len(got) != step.sent || len(got) == 1 && !reflect.DeepEqual(got[0], keyCommand(4)) {
+			t.Errorf("with %q: % x sent, want %d keys", symbol, got, step.sent)
+		}
+	}
+}
+
 func TestOneChangedValueDrawsOneKey(t *testing.T) {
 	var titles [Keys]string
 	drawn := onDraw(t, nil)

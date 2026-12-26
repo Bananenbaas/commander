@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/color"
 	"image/png"
 	"net"
 	"os"
@@ -35,6 +36,7 @@ type fakePlugins struct {
 	live      map[string]map[string]plugin.Live
 	more      []plugin.Info
 	cuts      bool
+	symbol    string
 	fail      error
 }
 
@@ -102,6 +104,9 @@ func (f *fakePlugins) SetOn(id string, on bool, yes string) (*plugin.Question, e
 func (f *fakePlugins) Fill(b layout.Button) layout.Button {
 	if b.Shows != nil {
 		b.Title = "74"
+		if f.symbol != "" {
+			b.Symbol = f.symbol
+		}
 	}
 	return b
 }
@@ -431,6 +436,17 @@ func TestAPluginWithoutItsListsStillSaysWhatHasToBeHeld(t *testing.T) {
 	}
 }
 
+func TestTheWindowSeesOnlyTheValueSymbolChange(t *testing.T) {
+	s, p := pluginService(t)
+	for _, id := range []string{"gear_down", "gear_up"} {
+		p.live["sc"]["shields"] = plugin.Live{Text: "Gear", Symbol: id}
+		got := call(t, s, "plugins", `{"values":"sc"}`)["values"].(map[string]any)["shields"]
+		if !reflect.DeepEqual(got, map[string]any{"text": "Gear", "symbol": id}) {
+			t.Errorf("with %q: %v", id, got)
+		}
+	}
+}
+
 func TestAnIconOfAPluginOnAButton(t *testing.T) {
 	s, p := pluginService(t)
 	m := call(t, s, "importPicture", `{"plugin":"sc","id":"gear","kind":"symbol"}`)
@@ -441,6 +457,10 @@ func TestAnIconOfAPluginOnAButton(t *testing.T) {
 	icon, _ := p.Icon("sc", "gear", plugin.IconSymbol)
 	if err != nil || !bytes.Equal(data, icon.Data) {
 		t.Errorf("the copy: %v", err)
+	}
+	putSymbol(t, s.d.Dir, "sc-gear.png", pngFile(t, 12, 12))
+	if path := call(t, s, "importPicture", `{"plugin":"sc","id":"gear","kind":"symbol"}`)["path"]; path != "media/symbols/sc-gear-2.png" {
+		t.Errorf("second copy: %v", path)
 	}
 	for _, args := range []string{`{"plugin":"sc","id":"eject","kind":"symbol"}`, `{"plugin":"sc","id":"gear","kind":"lock"}`} {
 		if _, err := s.Handle(context.Background(), "importPicture", json.RawMessage(args)); err == nil || !strings.Contains(err.Error(), "The icon can't be read. Choose another one.") {
@@ -475,6 +495,22 @@ func TestPluginsInTheState(t *testing.T) {
 	p.SetOn("sc", true, "v2")
 	s.PluginsChanged()
 	waitState(t, s, `"status":"Running"`)
+}
+
+func TestRenderButtonUsesTheFilledSymbol(t *testing.T) {
+	s, p := pluginService(t)
+	own := putSymbol(t, s.d.Dir, "sc-shields.png", pngFile(t, 12, 12))
+	changed := putSymbol(t, s.d.Dir, "down.png", pngOf(t, 12, 12, color.NRGBA{A: 255}))
+	button := `{"page":1,"position":0,"title":"","color":"#ff0000","steps":[],"plugin":"sc","pluginValue":"shields","pluginText":"{value}","symbol":"` + own + `"}`
+	for _, size := range []string{"", `"large":true,`} {
+		args := `{"device":"displaypad",` + size + `"button":` + button + `}`
+		p.symbol = ""
+		before := call(t, s, "renderButton", args)["png"]
+		p.symbol = filepath.Join(s.d.Dir, filepath.FromSlash(changed))
+		if got := call(t, s, "renderButton", args)["png"]; got == before {
+			t.Errorf("the preview with %q kept the old icon", size)
+		}
+	}
 }
 
 func TestRenderButtonShowsThePluginValue(t *testing.T) {

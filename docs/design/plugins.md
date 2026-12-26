@@ -14,9 +14,9 @@ Citizen plugin is made in its own session after this design.
 
 ## What a plugin can do (decided)
 
-1. Fill and work buttons: give values, text or a picture for buttons of the
-   KB7 and the DisplayPad, and be told when such a button is pressed, so it
-   can act (for instance start an action in the game).
+1. Send text with an optional icon or a picture for a DisplayPad button.
+   When the button is pressed, the plugin can act (for instance start an
+   action in the game).
 2. Drive the lighting: switch named signals on and off that lighting layers
    follow, as a key or a screen button switches them today. Commander stays
    the only one that talks to a device.
@@ -65,7 +65,9 @@ Plugin to Commander:
 - `{"hello": {"protocol": 1, "values": [{"id": "shields", "name": "Shields"}], "actions": [{"id": "gear", "name": "Landing gear"}], "signals": [{"id": "shields_low", "name": "Shields low"}]}}`
   once at start: what it offers, with names as the user sees them.
 - `{"value": {"id": "shields", "text": "74", "color": "#ff3030"}}` or with
-  `"picture": "<path to a PNG>"` in place of the text; `color` optional.
+  `"picture": "<path to a PNG>"` in place of the text. With text, send an
+  optional icon id in `symbol`. Both forms can carry `color` and a number with
+  `unit`, `min` and `max`.
 - `{"signal": {"id": "shields_low", "on": true}}`.
 - `{"log": "text"}` for Commander's log.
 
@@ -84,7 +86,8 @@ keeps the plugin, the value, and a text with `{value}` in it (default
 `{value}`). On the Buttons page a menu with search offers the values, and the
 text is what stands before and after the value. Commander draws it with the
 button's color (or the plugin's color when it gives one), title place, size
-and font. A plugin picture replaces the drawn picture. Without an answer from
+and font. A value's `symbol` can replace any icon from that plugin on the
+button. A plugin picture takes the whole button. Without an answer from
 the plugin the button shows its text with `{value}` as `-`.
 
 A new step "Plugin action": the plugin and one of its actions.
@@ -160,6 +163,13 @@ fake plugin program that the tests start).
   step. `plugin.Manager.Fill` turns it into what is drawn: the text with
   the value (or `-`), "<plugin name> is off." while the plugin is off or
   not found, the plugin's color, or its picture in place of the drawing.
+  With text, `symbol` names a PNG in the plugin's `symbols/` folder. Its id
+  can be absent from the hello. Commander checks it once per run with the
+  same limits as the menu icons. A missing or unreadable symbol leaves the
+  button's saved icon in place, as does leaving the field out. Commander
+  recognizes a copy by its lowercase name `<plugin>-<id>.png`, including
+  the numbered copies starting at `-2.png`. An icon change alone updates
+  the DisplayPad and the window through the value and `plugin.Live`.
   A text that does not fit at the button's title size is drawn small,
   then cut (`picture.TitleFits`).
 - **No plugin values on the KB7 (decided on 2026-12-02).**

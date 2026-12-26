@@ -36,7 +36,7 @@ func (m *Manager) value(p *plug, body json.RawMessage) {
 		return
 	}
 	r := reader{m: m, p: p, kind: kindValue, id: id, f: f}
-	r.onlyKnows("id", "text", "picture", "color", "number", "unit", "min", "max")
+	r.onlyKnows("id", "text", "symbol", "picture", "color", "number", "unit", "min", "max")
 	var nv Value
 	r.color(&nv)
 	switch {
@@ -49,6 +49,7 @@ func (m *Manager) value(p *plug, body json.RawMessage) {
 		nv.Picture = path
 	case text != nil:
 		nv.Text = cleanText(*text, maxText)
+		nv.Symbol = r.symbol(dir)
 	default:
 		m.logOnce(p, "value empty "+name, fmt.Sprintf("value %q has neither text nor picture; ignored", name))
 		return
@@ -146,7 +147,7 @@ func (m *Manager) Values(id string) map[string]Live {
 		return out
 	}
 	for v, now := range p.values {
-		l := Live{Text: now.Text, Picture: now.Picture != "", Scale: now.Scale}
+		l := Live{Text: now.Text, Symbol: now.Symbol, Picture: now.Picture != "", Scale: now.Scale}
 		if c := now.Color; c != nil {
 			l.Color = fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B)
 		}

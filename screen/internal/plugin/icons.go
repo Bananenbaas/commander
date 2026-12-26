@@ -9,6 +9,8 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
@@ -38,7 +40,10 @@ type Icon struct {
 	Image image.Image
 }
 
-type iconSet struct{ symbols, pictures map[string]bool }
+type iconSet struct {
+	symbols, pictures map[string]bool
+	usableSymbols     map[string]bool
+}
 
 func (s *iconSet) mark(h *helloIn) {
 	for _, list := range [][]Named{h.Values, h.Actions, h.Signals} {
@@ -53,7 +58,11 @@ func (s *iconSet) mark(h *helloIn) {
 
 func (m *Manager) iconsOf(p *plug) *iconSet {
 	if p.icons == nil {
-		p.icons = &iconSet{symbols: m.iconsIn(p, symbolsFolder), pictures: m.iconsIn(p, picturesFolder)}
+		p.icons = &iconSet{
+			symbols:       m.iconsIn(p, symbolsFolder),
+			pictures:      m.iconsIn(p, picturesFolder),
+			usableSymbols: map[string]bool{},
+		}
 	}
 	return p.icons
 }
@@ -95,6 +104,54 @@ func (m *Manager) iconsIn(p *plug, folder string) map[string]bool {
 	return found
 }
 
+func pluginSymbol(path, plugin string) bool {
+	stem, png := strings.CutSuffix(strings.ToLower(filepath.Base(path)), ".png")
+	id, matches := strings.CutPrefix(stem, strings.ToLower(plugin)+"-")
+	if !png || !matches {
+		return false
+	}
+	if action.ValidID(id) {
+		return true
+	}
+	at := strings.LastIndexByte(id, '-')
+	if at < 0 {
+		return false
+	}
+	n, err := strconv.Atoi(id[at+1:])
+	return err == nil && n >= 2 && action.ValidID(id[:at])
+}
+
+func (r reader) symbol(dir string) string {
+	if !r.f.given("symbol") {
+		return ""
+	}
+	var id string
+	if r.f.into("symbol", &id) != nil {
+		r.skip("symbol", errNotText.Error())
+		return ""
+	}
+	if !action.ValidID(id) {
+		r.m.badIcon(r.p, symbolsFolder+"/"+short(id)+".png", "has an invalid id")
+		return ""
+	}
+	name := symbolsFolder + "/" + id + ".png"
+	icons := r.m.iconsOf(r.p)
+	if !icons.symbols[id] {
+		r.m.badIcon(r.p, name, "cannot be read")
+		return ""
+	}
+	ok, checked := icons.usableSymbols[id]
+	if !checked {
+		_, err := r.m.loadIcon(r.p, dir, name)
+		ok = err == nil
+		icons.usableSymbols[id] = ok
+	}
+	if !ok {
+		return ""
+	}
+	return id
+}
+
 func (m *Manager) badIcon(p *plug, name, why string) {
 	m.logOnce(p, "icon "+name, fmt.Sprintf("%s %s; the icon is left out", name, why))
 }
@@ -115,7 +172,10 @@ func (m *Manager) Icon(plugin, id, kind string) (Icon, error) {
 	if kind == IconPicture {
 		folder = picturesFolder
 	}
-	name := folder + "/" + id + ".png"
+	return m.loadIcon(p, dir, folder+"/"+id+".png")
+}
+
+func (m *Manager) loadIcon(p *plug, dir, name string) (Icon, error) {
 	data, err := readIcon(dir, name)
 	if err != nil {
 		m.badIcon(p, name, "cannot be read")

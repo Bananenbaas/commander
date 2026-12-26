@@ -3,6 +3,7 @@
 package plugin
 
 import (
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -18,7 +19,7 @@ func (m *Manager) Fill(b layout.Button) layout.Button {
 	if b.Shows == nil {
 		return b
 	}
-	name, v, on, has := m.shown(*b.Shows)
+	name, dir, v, on, has := m.shown(*b.Shows)
 	text := OffText(name)
 	if on {
 		text = saying(b.Shows.Text, v, has)
@@ -30,6 +31,9 @@ func (m *Manager) Fill(b layout.Button) layout.Button {
 		b.Picture, b.Symbol, b.Title = v.Picture, "", ""
 		return b
 	}
+	if v.Symbol != "" && pluginSymbol(b.Symbol, b.Shows.Plugin) {
+		b.Symbol = filepath.Join(dir, symbolsFolder, v.Symbol+".png")
+	}
 	b.Picture, b.Title = "", text
 	b.Title, b.TitleSize = picture.FitTitle(b.Style(nil))
 	return b
@@ -39,7 +43,7 @@ func (m *Manager) Cuts(b layout.Button) bool {
 	if b.Shows == nil {
 		return false
 	}
-	_, v, _, has := m.shown(*b.Shows)
+	_, _, v, _, has := m.shown(*b.Shows)
 	if v.Picture != "" {
 		return false
 	}
@@ -48,17 +52,17 @@ func (m *Manager) Cuts(b layout.Button) bool {
 	return !slices.Equal(strings.Fields(drawn), strings.Fields(b.Title))
 }
 
-func (m *Manager) shown(sv layout.PluginValue) (name string, v Value, on, has bool) {
+func (m *Manager) shown(sv layout.PluginValue) (name, dir string, v Value, on, has bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	p := m.plugins[sv.Plugin]
 	if p == nil {
-		return sv.Plugin, v, false, false
+		return sv.Plugin, "", v, false, false
 	}
 	if on = m.onLocked(sv.Plugin); on {
 		v, has = p.values[sv.Value]
 	}
-	return p.man.Name, v, on, has
+	return p.man.Name, p.man.Dir, v, on, has
 }
 
 func saying(text string, v Value, has bool) string {

@@ -5,6 +5,7 @@ package plugin
 import (
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -81,11 +82,13 @@ func TestTheLargestValuesOfAPluginFitInALineToTheWindow(t *testing.T) {
 	for i := range maxOffers {
 		ids = append(ids, fmt.Sprintf("%0*d", action.MaxIDLen, i))
 	}
+	symbol := strings.Repeat("s", action.MaxIDLen)
+	putFile(t, filepath.Join(p.man.Dir, "symbols", symbol+".png"), iconPNG(t, 8, 8))
 	handled(t, m, p, `{"hello":{"protocol":1,"values":[{"id":"`+strings.Join(ids, `"},{"id":"`)+`"}]}}`)
 	n := -1.2345678901234567e-7
 	for _, id := range ids {
-		handled(t, m, p, fmt.Sprintf(`{"value":{"id":%q,"text":%q,"color":"#ff3030","number":%v,"unit":%q,"min":%v,"max":1.2345678901234567e-7}}`,
-			id, strings.Repeat("<", maxText), n, strings.Repeat("<", maxUnit), n))
+		handled(t, m, p, fmt.Sprintf(`{"value":{"id":%q,"text":%q,"symbol":%q,"color":"#ff3030","number":%v,"unit":%q,"min":%v,"max":1.2345678901234567e-7}}`,
+			id, strings.Repeat("<", maxText), symbol, n, strings.Repeat("<", maxUnit), n))
 	}
 	b, err := json.Marshal(m.Values("lim"))
 	if err != nil || len(m.Values("lim")) != maxOffers || len(b) > bridge.MaxLine*3/4 {
