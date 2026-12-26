@@ -59,7 +59,7 @@ func TestFindEventNodesNone(t *testing.T) {
 
 func TestReadNodeDropsRepeats(t *testing.T) {
 	out := make(chan Event, 8)
-	readNode(bytes.NewReader(slices.Concat(event(1, 17, 1), event(1, 17, 2), event(1, 17, 2), event(1, 17, 0))), out)
+	readNode(bytes.NewReader(slices.Concat(event(1, 17, 1), event(1, 17, 2), event(1, 17, 2), event(1, 17, 0))), out, nil)
 	close(out)
 	var downs []bool
 	for e := range out {
@@ -77,7 +77,7 @@ func TestReadNodeNeverWaitsForItsReader(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		readNode(bytes.NewReader(slices.Concat(event(1, 17, 1), event(1, 17, 0))), make(chan Event, 1))
+		readNode(bytes.NewReader(slices.Concat(event(1, 17, 1), event(1, 17, 0))), make(chan Event, 1), nil)
 	}()
 	select {
 	case <-done:

@@ -6,6 +6,6 @@ package keys
 
 import "context"
 
-func Listen(ctx context.Context) (<-chan Event, error) {
+func Listen(ctx context.Context, seen func(Event)) (<-chan Event, error) {
 	return nil, ErrUnsupported
 }

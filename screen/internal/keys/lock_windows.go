@@ -2,6 +2,8 @@
 
 package keys
 
+import "time"
+
 const (
 	vkCapital = 0x14
 	vkNumLock = 0x90
@@ -11,10 +13,12 @@ const (
 var procGetAsyncKeyState = user32.NewProc("GetAsyncKeyState")
 
 func LockHeld() bool {
-	for _, vk := range [...]uintptr{vkScroll, vkNumLock, vkCapital} {
-		if r, _, _ := procGetAsyncKeyState.Call(vk); r&0x8000 != 0 {
-			return true
-		}
-	}
-	return false
+	return keyDown(vkScroll) || keyDown(vkNumLock) || keyDown(vkCapital)
 }
+
+func keyDown(vk uint16) bool {
+	r, _, _ := procGetAsyncKeyState.Call(uintptr(vk))
+	return r&0x8000 != 0
+}
+
+func SystemHeld(logf func(string, ...any)) *Held { return NewHeld(logf, time.Now, keyDown) }

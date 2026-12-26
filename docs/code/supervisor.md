@@ -17,4 +17,6 @@ The loop
 
 - `stopLoop`: closing the keyboard doesn't change its profile, so the next loop takes the last one as active, unless the keyboard never confirmed the switch to it. It also passes on which game profile was on that place, and the loop decides whether the keyboard stays there (see `run.md`).
 - `runLoop`: passes `LockHeld` without lighting too, because the mixer page waits for it.
+- `watchHeld`: runs as long as `Serve`, so it also sees a held key during a save. The key reader stops with the loop, and the log then says that Commander isn't reading the KB7's keys. `usesKB7` turns it off while Commander doesn't use the KB7.
+- `notedKeyboard`: tells `keys.Held` about the profile switches for its log lines. It leaves out the mixer list and the lighting, because they come so often that they would hide the switch.
 - `openAudio`: gives a plain nil on an error. A nil `*audio.Windows` in the `run.Audio` interface would not equal nil.

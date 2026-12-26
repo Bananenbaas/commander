@@ -660,7 +660,7 @@ func doKeytest(c command, stdout io.Writer) error {
 	defer stop()
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(c.seconds)*time.Second)
 	defer cancel()
-	ch, err := keys.Listen(ctx)
+	ch, err := keys.Listen(ctx, nil)
 	if errors.Is(err, keys.ErrUnsupported) {
 		return errors.New("key input is not available on this system")
 	}

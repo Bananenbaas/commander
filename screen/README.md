@@ -1358,7 +1358,12 @@ counted. A held key's repeats count as one press. On Linux the keyboard's
 `/dev/input/event*` node is read (see the optional udev rule above); that
 reader has not been run on a keyboard yet. Without
 key input the ripple and the key-toggled status lights do nothing. Key presses are used
-in memory for the lighting and never written to disk or to the log.
+in memory for the lighting and never written to disk or to the log, with one
+exception. On Windows, the log says when a Windows key stays down for 10 seconds,
+or a Ctrl, Alt, or Shift key for 2 minutes, and when Windows is locked while a
+Windows key has been down for 2 seconds or longer. This helps to find a key that
+got stuck. For that, Commander asks Windows once a second whether one of these
+eight keys is down, on any keyboard. It does this only while the KB7 is on in Commander.
 
 `kb7screen keytest` checks the key reader: it prints each key pressed on the
 KB7 for the given time (20 seconds by default) and saves nothing.

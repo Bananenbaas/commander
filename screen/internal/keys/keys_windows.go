@@ -101,6 +101,7 @@ type rawKeyboard struct {
 
 type listener struct {
 	out      chan Event
+	seen     func(Event)
 	isKB7Dev map[uintptr]bool
 }
 
@@ -110,8 +111,8 @@ var (
 	wndProc  uintptr
 )
 
-func Listen(ctx context.Context) (<-chan Event, error) {
-	l := &listener{out: make(chan Event, chanSize), isKB7Dev: map[uintptr]bool{}}
+func Listen(ctx context.Context, seen func(Event)) (<-chan Event, error) {
+	l := &listener{out: make(chan Event, chanSize), seen: seen, isKB7Dev: map[uintptr]bool{}}
 	if !active.CompareAndSwap(nil, l) {
 		return nil, errors.New("the key reader is already running")
 	}
@@ -221,10 +222,7 @@ func (l *listener) handle(hRawInput uintptr) {
 	if !ok {
 		return
 	}
-	select {
-	case l.out <- Event{Key: key, Down: down, At: time.Now()}:
-	default:
-	}
+	deliver(l.out, l.seen, Event{Key: key, Down: down, At: time.Now()})
 }
 
 func (l *listener) isKB7Handle(h uintptr) bool {

@@ -76,6 +76,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The log: when the KB7 doesn't answer a lighting command in time, the log now
   also shows the last 40 things Commander did with the keyboard before that, at
   most once each time the keyboard connects.
+- The log: when a Windows, Ctrl, Alt, or Shift key stays down unusually long, the
+  log now says so. It never mentions any other key.
 - After an update from v0.2.0-beta.3 or older, your plugins are off. Turn
   each one on again in Settings: Commander asks once whether you trust it.
   The earlier approval was in the configuration folder, where other programs
