@@ -119,3 +119,30 @@ func TestANameInAFontThatIsGone(t *testing.T) {
 		t.Error("a font that is gone is taken")
 	}
 }
+
+func TestLongChoicesOfASetStayApart(t *testing.T) {
+	for _, choices := range [][]string{
+		{"Switch the auxiliary hydraulic pump on", "Switch the auxiliary hydraulic pump off"},
+		{"Increase the pressure of the auxiliary hydraulic pump", "Decrease the pressure of the auxiliary hydraulic pump"},
+	} {
+		for place, at := range bothPlaces {
+			for _, size := range allSizes {
+				for _, font := range Fonts() {
+					seen := map[string]string{}
+					for _, choice := range choices {
+						got := fitName(t, Style{Title: "Hydraulics\n" + choice, TitleAt: at, TitleSize: size, Font: font}).Title
+						if other := seen[got]; other != "" {
+							t.Errorf("%q and %q %s at %q in %q both became %q", choice, other, place, size, font, got)
+						}
+						seen[got] = choice
+						words, left := strings.Fields(choice), strings.Fields(got)
+						over, isPlain := left[0], font == DefaultFont
+						if left[len(left)-1] != words[len(words)-1] || over != "Hydraulics" && (isPlain || over != words[0]) {
+							t.Errorf("%q %s at %q in %q became %q", choice, place, size, font, got)
+						}
+					}
+				}
+			}
+		}
+	}
+}

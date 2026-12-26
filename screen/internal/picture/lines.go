@@ -163,10 +163,14 @@ func FitName(s Style) (title, size string, err error) {
 			return s.Title, s.TitleSize, err
 		}
 	}
-	if strings.Contains(s.Title, "\n") {
-		title, err = CutTitle(s)
-		return title, s.TitleSize, err
+	w, err := wordingOf(s)
+	if err != nil {
+		return s.Title, s.TitleSize, err
 	}
+	if w.name != "" {
+		return w.choice(), s.TitleSize, nil
+	}
+	s.Title = w.text
 	var all []wording
 	for _, size := range sizes {
 		w, err := wordingOf(Style{Title: "-\n-", TitleAt: s.TitleAt, TitleSize: size, Font: s.Font})
@@ -229,12 +233,28 @@ func (w wording) ends(name string) string {
 			start, words = start+" "+words[0], words[1:]
 		}
 	}
+	return start + "\n" + w.lastWords("", words)
+}
+
+func (w wording) choice() string {
+	words := strings.Fields(w.text)
+	start := words[0] + " "
+	switch {
+	case w.isShort(w.text, w.sizes[1]) || len(words) == 1:
+		return w.cutName() + "\n" + w.cut(w.text, w.sizes[1])
+	case w.isShort(start+words[len(words)-1], w.sizes[1]):
+		return w.cutName() + "\n" + w.lastWords(start, words[1:])
+	}
+	return w.ends(w.text)
+}
+
+func (w wording) lastWords(start string, words []string) string {
 	last := len(words) - 1
 	end := w.cut(words[last], w.sizes[1])
-	for i := last - 1; i >= 0 && w.isShort(words[i]+" "+end, w.sizes[1]); i-- {
+	for i := last - 1; i >= 0 && w.isShort(start+words[i]+" "+end, w.sizes[1]); i-- {
 		end = words[i] + " " + end
 	}
-	return start + "\n" + end
+	return start + end
 }
 
 func fitting(face font.Face, text string, wide int) (most int) {
