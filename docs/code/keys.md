@@ -28,18 +28,22 @@ stores anything, and `TestHeldKeepsNothingOfOtherKeys` checks that.
   `longOther` is 2 minutes, because games use Shift, Ctrl, and Alt to run, crouch,
   and look around. `longShortcut` is 2 s, for a Windows key that was down when
   Windows was locked.
-- A new press reported by the KB7 starts the count again, so a key that is tapped
-  at every look doesn't count as held. Another keyboard has no such reports.
-- Windows also says "up" on the lock screen and while the window in front belongs
-  to a program with higher rights. The line about the release can therefore come
-  too early.
+- A new KB7 press restarts the count. For each of the eight keys, `Held` also
+  remembers the last press from any source. A repeat from the same device counts
+  once until it reports a release or Windows says the key is up. A zero device handle means a program. Only the
+  USB vendor and product numbers identify another keyboard in the log.
+- `Look` skips the key check while the program in front has a higher integrity
+  level than Commander or denies access to its process or token. The count
+  continues. The log mentions this if it happened during the hold or in the
+  minute before it began. It keeps no window title or program name.
 - `upFor`: the notice that Windows is locked comes after the key already looks
   released. So the end of a hold waits 3 s, and `Locked` can still see it. The time
   in the line is the time until the first look that found the key up.
-- `Locked` forgets what the KB7 reported, because a release on the lock screen
+- `Locked` forgets reports from all sources, because a release on the lock screen
   doesn't reach Commander.
 - After more than `upFor` without a look, for example because the PC slept, the
   count starts again without a line.
-- `deliver` calls `seen` before it writes to the channel. The channel drops events
-  when it is full, and `Held` must not miss a release.
+- `deliver` sends only KB7 events to the channel. It calls `seen` first so a
+  full channel can't hide a release. On Windows, `seen` also gets the eight
+  keys from other keyboards and programs.
 - `SystemHeld` gives nil outside Windows, and a nil `Held` does nothing.

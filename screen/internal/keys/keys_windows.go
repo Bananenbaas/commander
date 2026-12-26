@@ -100,9 +100,9 @@ type rawKeyboard struct {
 }
 
 type listener struct {
-	out      chan Event
-	seen     func(Event)
-	isKB7Dev map[uintptr]bool
+	out     chan Event
+	seen    func(Event)
+	sources map[uintptr]source
 }
 
 var (
@@ -112,7 +112,7 @@ var (
 )
 
 func Listen(ctx context.Context, seen func(Event)) (<-chan Event, error) {
-	l := &listener{out: make(chan Event, chanSize), seen: seen, isKB7Dev: map[uintptr]bool{}}
+	l := &listener{out: make(chan Event, chanSize), seen: seen, sources: map[uintptr]source{}}
 	if !active.CompareAndSwap(nil, l) {
 		return nil, errors.New("the key reader is already running")
 	}
@@ -214,7 +214,7 @@ func (l *listener) handle(hRawInput uintptr) {
 		return
 	}
 	hdr := (*rawInputHeader)(unsafe.Pointer(&buf[0]))
-	if hdr.typ != rimTypeKeyboard || hdr.device == 0 || !l.isKB7Handle(hdr.device) {
+	if hdr.typ != rimTypeKeyboard {
 		return
 	}
 	kb := (*rawKeyboard)(unsafe.Add(unsafe.Pointer(&buf[0]), hdrSize))
@@ -222,24 +222,27 @@ func (l *listener) handle(hRawInput uintptr) {
 	if !ok {
 		return
 	}
-	deliver(l.out, l.seen, Event{Key: key, Down: down, At: time.Now()})
+	deliver(l.out, l.seen, Event{Key: key, Down: down, At: time.Now(), from: l.source(hdr.device)})
 }
 
-func (l *listener) isKB7Handle(h uintptr) bool {
-	if v, ok := l.isKB7Dev[h]; ok {
+func (l *listener) source(h uintptr) source {
+	if h == 0 {
+		return sourceOf(0, "")
+	}
+	if v, ok := l.sources[h]; ok {
 		return v
 	}
 	var n uint32
 	procGetRawInputDeviceInfo.Call(h, ridiDeviceName, 0, uintptr(unsafe.Pointer(&n)))
 	if n == 0 {
-		return false
+		return sourceOf(h, "")
 	}
 	buf := make([]uint16, n)
 	r, _, _ := procGetRawInputDeviceInfo.Call(h, ridiDeviceName, uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&n)))
 	if int32(r) <= 0 {
-		return false
+		return sourceOf(h, "")
 	}
-	v := isKB7(windows.UTF16ToString(buf))
-	l.isKB7Dev[h] = v
+	v := sourceOf(h, windows.UTF16ToString(buf))
+	l.sources[h] = v
 	return v
 }

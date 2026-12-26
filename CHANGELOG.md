@@ -92,7 +92,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   also shows the last 40 things Commander did with the keyboard before that, at
   most once each time the keyboard connects.
 - The log: when a Windows, Ctrl, Alt, or Shift key stays down unusually long, the
-  log now says so. It never mentions any other key.
+  log now says whether the last press came from the KB7, another keyboard, or
+  a program. It also says when Commander may have missed keys while a program
+  run as administrator was in front. It never mentions any other key.
 - After an update from v0.2.0-beta.3 or older, your plugins are off. Turn
   each one on again in Settings: Commander asks once whether you trust it.
   The earlier approval was in the configuration folder, where other programs

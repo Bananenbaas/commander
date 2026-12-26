@@ -37,12 +37,20 @@ var heldKeys = [...]struct {
 
 type hold struct {
 	since, last, up time.Time
+	higherAt        time.Time
 	logged          bool
 }
 
-type kb7Report struct {
-	pressed, released time.Time
-	down              bool
+type report struct {
+	pressed              map[source]time.Time
+	last                 source
+	at, up               time.Time
+	kb7Press, kb7Release time.Time
+}
+
+func (r report) isDown(from source) bool {
+	_, ok := r.pressed[from]
+	return ok
 }
 
 type work struct {
@@ -51,20 +59,22 @@ type work struct {
 }
 
 type Held struct {
-	logf func(string, ...any)
-	now  func() time.Time
-	down func(vk uint16) bool
+	logf   func(string, ...any)
+	now    func() time.Time
+	down   func(vk uint16) bool
+	higher func() bool
 
-	mu      sync.Mutex
-	holds   [len(heldKeys)]hold
-	reports [len(heldKeys)]kb7Report
-	reading time.Time
-	looked  time.Time
-	worked  *work
+	mu       sync.Mutex
+	holds    [len(heldKeys)]hold
+	reports  [len(heldKeys)]report
+	reading  time.Time
+	looked   time.Time
+	higherAt time.Time
+	worked   *work
 }
 
-func NewHeld(logf func(string, ...any), now func() time.Time, down func(vk uint16) bool) *Held {
-	return &Held{logf: logf, now: now, down: down}
+func NewHeld(logf func(string, ...any), now func() time.Time, down func(vk uint16) bool, higher func() bool) *Held {
+	return &Held{logf: logf, now: now, down: down, higher: higher}
 }
 
 func (h *Held) Reading(on bool) {
@@ -80,24 +90,45 @@ func (h *Held) Reading(on bool) {
 	clear(h.reports[:])
 }
 
+func heldIndex(key action.Key) int {
+	for i, k := range heldKeys {
+		if k.key == key {
+			return i
+		}
+	}
+	return -1
+}
+
 func (h *Held) Key(ev Event) {
 	if h == nil {
 		return
 	}
-	for i, k := range heldKeys {
-		if k.key != ev.Key {
-			continue
-		}
-		h.mu.Lock()
-		defer h.mu.Unlock()
-		r := &h.reports[i]
-		switch {
-		case ev.Down && !r.down:
-			r.pressed, r.down = ev.At, true
-		case !ev.Down:
-			r.released, r.down = ev.At, false
-		}
+	i := heldIndex(ev.Key)
+	if i < 0 {
 		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	r := &h.reports[i]
+	if ev.Down {
+		if p, isDown := r.pressed[ev.from]; isDown && !r.up.After(p) {
+			return
+		}
+		if r.pressed == nil {
+			r.pressed = map[source]time.Time{}
+		}
+		r.pressed[ev.from] = ev.At
+		r.last, r.at = ev.from, ev.At
+	} else {
+		delete(r.pressed, ev.from)
+	}
+	if ev.from != kb7 {
+		return
+	}
+	if ev.Down {
+		r.kb7Press = ev.At
+	} else {
+		r.kb7Release = ev.At
 	}
 }
 
@@ -126,7 +157,7 @@ func (h *Held) Locked(on bool) {
 	if on && now.Sub(h.looked) <= upFor {
 		for i, k := range heldKeys {
 			o, r := h.holds[i], h.reports[i]
-			letGo := !r.down && !r.released.Before(o.last)
+			letGo := !r.isDown(kb7) && !r.kb7Release.Before(o.last)
 			if k.long == longWindows && !letGo && o.last.Sub(o.since) >= longShortcut {
 				h.logf("Windows was locked while the %s key had been down for %v according to Windows; %s", k.name, span(o.last, o.since), h.known(i, now))
 			}
@@ -149,9 +180,14 @@ func (h *Held) Look() {
 		clear(h.holds[:])
 	}
 	h.looked = now
+	if h.higher() {
+		h.higherAt = now
+		return
+	}
 	for i, k := range heldKeys {
 		o := &h.holds[i]
 		if !h.down(k.vk) {
+			h.reports[i].up = now
 			h.lookUp(i, now)
 			continue
 		}
@@ -161,7 +197,7 @@ func (h *Held) Look() {
 		if o.since.IsZero() {
 			o.since = now
 		}
-		if p := h.reports[i].pressed; !o.logged && !p.IsZero() && !p.Before(before) {
+		if p := h.reports[i].kb7Press; !o.logged && !p.IsZero() && !p.Before(before) {
 			o.since = p
 		}
 		o.last = now
@@ -179,6 +215,7 @@ func (h *Held) lookUp(i int, now time.Time) {
 	}
 	if o.up.IsZero() {
 		o.up = now
+		o.higherAt = h.higherAt
 	}
 	if now.Sub(o.up) >= upFor {
 		h.end(i, now)
@@ -198,12 +235,34 @@ func (h *Held) known(i int, now time.Time) string {
 	switch {
 	case h.reading.IsZero():
 		s = "Commander isn't reading the KB7's keys"
-	case r.down:
-		s = fmt.Sprintf("the KB7 reported the press %v ago and no release since", span(now, r.pressed))
-	case !r.released.IsZero():
-		s = fmt.Sprintf("the KB7 reported the release %v ago", span(now, r.released))
+	case r.isDown(kb7):
+		s = fmt.Sprintf("the KB7 reported the press %v ago and no release since", span(now, r.kb7Press))
+	case !r.kb7Release.IsZero():
+		s = fmt.Sprintf("the KB7 reported the release %v ago", span(now, r.kb7Release))
 	default:
 		s = fmt.Sprintf("the KB7 hasn't reported this key in the last %v", span(now, h.reading))
+	}
+	switch {
+	case r.at.IsZero():
+		s += "; Commander saw no press of it"
+	case r.last != kb7 || !r.isDown(kb7) || h.reading.IsZero():
+		from := r.last.String()
+		if r.last == program {
+			from += ","
+		}
+		s += fmt.Sprintf("; the last press came from %s %v ago", from, span(now, r.at))
+	}
+	o := h.holds[i]
+	higherAt := h.higherAt
+	if !o.up.IsZero() {
+		higherAt = o.higherAt
+	}
+	if !higherAt.IsZero() && o.since.Sub(higherAt) <= time.Minute {
+		when := "is in front now"
+		if !higherAt.Equal(h.looked) {
+			when = fmt.Sprintf("was in front until %v ago", span(now, higherAt))
+		}
+		s += "; a program run as administrator " + when + ", so Commander may have missed keys"
 	}
 	w := h.worked
 	if w == nil {
@@ -242,6 +301,12 @@ func (h *Held) Watch(ctx context.Context, every time.Duration, on func() bool) {
 }
 
 func deliver(out chan<- Event, seen func(Event), ev Event) {
+	if ev.from != kb7 {
+		if seen != nil && heldIndex(ev.Key) >= 0 {
+			seen(ev)
+		}
+		return
+	}
 	if seen != nil {
 		seen(ev)
 	}

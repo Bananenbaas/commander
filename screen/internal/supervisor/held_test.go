@@ -36,7 +36,7 @@ func newHeldFake(logf func(string, ...any)) *heldFake {
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		return c.down && vk == testLWin
-	})
+	}, func() bool { return false })
 	return c
 }
 
@@ -72,7 +72,7 @@ func TestHeldKeyIsLoggedDuringASave(t *testing.T) {
 	serve(t, s)
 	s.Apply()
 	eventually(t, "a second start", func() bool { return f.nStarts() == 2 })
-	if n := f.logged("the left Windows key has been down for 10s according to Windows; Commander isn't reading the KB7's keys; last on the KB7: save to the KB7, started 10s ago and not finished"); n != 1 {
+	if n := f.logged("the left Windows key has been down for 10s according to Windows; Commander isn't reading the KB7's keys; Commander saw no press of it; last on the KB7: save to the KB7, started 10s ago and not finished"); n != 1 {
 		t.Fatalf("%d lines about the held key, want 1: %q", n, f.logs)
 	}
 }

@@ -20,12 +20,13 @@ const (
 )
 
 type heldRig struct {
-	t     *testing.T
-	h     *Held
-	now   time.Time
-	down  map[uint16]bool
-	asked map[uint16]bool
-	lines []string
+	t      *testing.T
+	h      *Held
+	now    time.Time
+	down   map[uint16]bool
+	asked  map[uint16]bool
+	higher bool
+	lines  []string
 }
 
 func newHeldRig(t *testing.T) *heldRig {
@@ -34,6 +35,7 @@ func newHeldRig(t *testing.T) *heldRig {
 		func(f string, a ...any) { r.lines = append(r.lines, fmt.Sprintf(f, a...)) },
 		func() time.Time { return r.now },
 		func(vk uint16) bool { r.asked[vk] = true; return r.down[vk] },
+		func() bool { return r.higher },
 	)
 	r.h.Reading(true)
 	r.h.Look()
@@ -80,7 +82,7 @@ func TestHeldWindowsKeyIsLoggedOnceAndOnRelease(t *testing.T) {
 	r.pass(500 * time.Millisecond)
 	r.release(action.LWin, testLWin)
 	r.pass(10 * time.Second)
-	r.want("the left Windows key is up again according to Windows, after 40.5s; the KB7 reported the release 4s ago")
+	r.want("the left Windows key is up again according to Windows, after 40.5s; the KB7 reported the release 4s ago; the last press came from the KB7 43.5s ago")
 }
 
 func TestHeldKeyReleasedInTimeIsNotLogged(t *testing.T) {
@@ -107,7 +109,7 @@ func TestHeldTellsALostRelease(t *testing.T) {
 	r.pass(200 * time.Millisecond)
 	r.kb7(action.LWin, false)
 	r.pass(20 * time.Second)
-	r.want("the left Windows key has been down for 10.2s according to Windows; the KB7 reported the release 10s ago")
+	r.want("the left Windows key has been down for 10.2s according to Windows; the KB7 reported the release 10s ago; the last press came from the KB7 10.2s ago")
 }
 
 func TestHeldWithoutAReportOfTheKB7(t *testing.T) {
@@ -115,14 +117,14 @@ func TestHeldWithoutAReportOfTheKB7(t *testing.T) {
 	r.pass(20 * time.Second)
 	r.down[testRCtrl] = true
 	r.pass(2*time.Minute + time.Second)
-	r.want("the right Ctrl key has been down for 2m0s according to Windows; the KB7 hasn't reported this key in the last 2m21s")
+	r.want("the right Ctrl key has been down for 2m0s according to Windows; the KB7 hasn't reported this key in the last 2m21s; Commander saw no press of it")
 
 	r = newHeldRig(t)
 	r.kb7(action.LWin, true)
 	r.h.Reading(false)
 	r.down[testLWin] = true
 	r.pass(11 * time.Second)
-	r.want("the left Windows key has been down for 10s according to Windows; Commander isn't reading the KB7's keys")
+	r.want("the left Windows key has been down for 10s according to Windows; Commander isn't reading the KB7's keys; Commander saw no press of it")
 }
 
 func TestHeldCountsEveryPressOnItsOwn(t *testing.T) {
@@ -204,7 +206,7 @@ func TestWindowsLockedWhileTheWindowsKeyIsHeld(t *testing.T) {
 	r.down[testLWin] = false
 	r.pass(time.Second)
 	r.h.Locked(true)
-	r.want("Windows was locked while the left Windows key had been down for 4.2s according to Windows; the KB7 reported the release 5s ago")
+	r.want("Windows was locked while the left Windows key had been down for 4.2s according to Windows; the KB7 reported the release 5s ago; the last press came from the KB7 5.2s ago")
 	r.h.Locked(false)
 	r.pass(time.Minute)
 	r.want()
@@ -250,7 +252,7 @@ func TestTheLockForgetsWhatTheKB7Reported(t *testing.T) {
 	r.pass(5 * time.Second)
 	r.down[testLWin] = true
 	r.pass(11 * time.Second)
-	r.want("the left Windows key has been down for 10s according to Windows; the KB7 hasn't reported this key in the last 16s")
+	r.want("the left Windows key has been down for 10s according to Windows; the KB7 hasn't reported this key in the last 16s; Commander saw no press of it")
 }
 
 func TestHeldStartsOverAfterAPause(t *testing.T) {
@@ -275,11 +277,13 @@ func TestHeldKeepsNothingOfOtherKeys(t *testing.T) {
 			continue
 		}
 		others++
-		r.kb7(k, true)
-		r.kb7(k, false)
-		r.kb7(k, true)
-		if after := fmt.Sprintf("%+v", r.h); after != before {
-			t.Fatalf("key %#x left something behind:\n%s\nbefore:\n%s", k, after, before)
+		for _, from := range []source{{}, sourceOf(1, "VID_2DC8&PID_5204"), sourceOf(2, ""), sourceOf(0, "")} {
+			for _, down := range []bool{true, false, true} {
+				r.h.Key(Event{Key: k, Down: down, At: r.now, from: from})
+				if after := fmt.Sprintf("%+v", r.h); after != before {
+					t.Fatalf("key %#x from %v left something behind:\n%s\nbefore:\n%s", k, from, after, before)
+				}
+			}
 		}
 	}
 	if others != 0x1000-len(allowed) {
@@ -344,7 +348,7 @@ func TestHeldWatchLooksOnlyWhenAsked(t *testing.T) {
 		default:
 		}
 		return false
-	})
+	}, func() bool { return false })
 	over := make(chan struct{})
 	go func() {
 		defer close(over)
