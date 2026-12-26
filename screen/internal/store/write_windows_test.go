@@ -84,6 +84,29 @@ func TestReplaceWhenAFileChangesWhileWaiting(t *testing.T) {
 	sameTree(t, "after the change", snapshot(t, dir), map[string]string{"settings.toml": "newer"})
 }
 
+func TestRewriteWhenItsNewFilesAreFreeAgain(t *testing.T) {
+	dir := legacyFolder(t, nil)
+	held, waits := []error{windows.ERROR_SHARING_VIOLATION, windows.ERROR_ACCESS_DENIED}, 0
+	newSaveWriter = func(d string) *writer {
+		w := newWriter(d)
+		w.rename = func(from, to string) error {
+			if from == w.abs(stagedProfiles) && len(held) > 0 {
+				err := held[0]
+				held = held[1:]
+				return &os.LinkError{Op: "rename", Old: from, New: to, Err: err}
+			}
+			return os.Rename(from, to)
+		}
+		w.wait = func(time.Duration) { waits++ }
+		return w
+	}
+	t.Cleanup(func() { newSaveWriter = newWriter })
+	rewriteNow(t, dir, 0)
+	if waits != 2 || len(held) != 0 {
+		t.Errorf("%d waits, %d errors left", waits, len(held))
+	}
+}
+
 func TestReplaceWithAFileOpenOnWindows(t *testing.T) {
 	dir := t.TempDir()
 	mustPut(t, dir, "settings.toml", "old")

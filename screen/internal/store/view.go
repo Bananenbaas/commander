@@ -258,7 +258,7 @@ func (r *rewrite) commit(abs string, res *Result) error {
 		if err := os.MkdirAll(filepath.Dir(w.abs(layout.KB7ProfilesFolder)), 0o755); err != nil {
 			return err
 		}
-		if err := w.rename(w.abs(stagedProfiles), w.abs(layout.KB7ProfilesFolder)); err != nil {
+		if err := w.renameTemp(w.abs(stagedProfiles), w.abs(layout.KB7ProfilesFolder), layout.KB7ProfilesFolder, nil); err != nil {
 			return err
 		}
 		res.Written = true
