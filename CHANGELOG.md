@@ -162,6 +162,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Buttons: when Commander can't read a game profile, it now says which one.
 - Buttons: when the icon or picture of a button can't be used, Commander now says why
   in plain words. Before, it showed a technical message.
+- Buttons: the frame of the selected button now goes around the button. Before, it
+  covered the edge of the button's picture.
 - When Commander can't save because another program keeps the file open, Windows
   protects the file, or the drive is full, it now says so in plain words. Before, it
   showed a technical message.

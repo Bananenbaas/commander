@@ -95,18 +95,24 @@ func (p *page) layout(t *testing.T, name string) {
 
 var notInAName = regexp.MustCompile(`[^A-Za-z0-9]+`)
 
-func (p *page) picture(t *testing.T, name string) {
-	t.Helper()
+func (p *page) capture() []byte {
+	p.t.Helper()
 	var shot struct {
 		Data string `json:"data"`
 	}
 	if err := p.pipe.call(p.session, "Page.captureScreenshot", object{"format": "png"}, &shot); err != nil {
-		t.Fatal(err)
+		p.t.Fatal(err)
 	}
 	data, err := base64.StdEncoding.DecodeString(shot.Data)
 	if err != nil {
-		t.Fatal(err)
+		p.t.Fatal(err)
 	}
+	return data
+}
+
+func (p *page) picture(t *testing.T, name string) {
+	t.Helper()
+	data := p.capture()
 	if err := os.MkdirAll(*pictures, 0o755); err != nil {
 		t.Fatal(err)
 	}

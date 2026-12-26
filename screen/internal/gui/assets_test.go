@@ -1809,7 +1809,7 @@ func TestOneSetOfStateRules(t *testing.T) {
 	}
 	// A picture on a button place is never faded or tinted; the place
 	// shows a line inside its edge instead.
-	if !strings.Contains(css, ".bplace:not(.empty):is(:hover, :active, [aria-pressed=\"true\"])::after {\n  box-shadow: inset 0 0 0 1px var(--bg-raised);\n}") {
+	if !strings.Contains(css, ".bplace:not(.empty, [aria-pressed=\"true\"], .here):is(:hover, :active)::after {\n  content: \"\";\n  position: absolute;\n  inset: 0;\n  box-shadow: inset 0 0 0 1px var(--bg-raised);") {
 		t.Error("app.css lacks the line inside the edge of a place with a picture")
 	}
 	if regexp.MustCompile(`\.bplace[^{]*img[^{]*\{[^}]*(opacity|filter)`).MatchString(css) {
@@ -1821,7 +1821,7 @@ func TestOneSetOfStateRules(t *testing.T) {
 // (an edge closed along the diagonal, drawn by borders and gradients, never
 // a clip-path, with the focus ring in its shape) on every element that has
 // one, and the selected edge as one 2px edge in the link color on the
-// chips, the effect tiles, the key states and the button places.
+// chips, the effect tiles and the key states.
 func TestCutCornerEdgeAndSelectedEdge(t *testing.T) {
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
 	for _, want := range []string{
@@ -1830,8 +1830,8 @@ func TestCutCornerEdgeAndSelectedEdge(t *testing.T) {
 		"  border-image: linear-gradient(315deg,",
 		".chip:focus-visible,\n.btn:focus-visible {\n  outline: none;\n  --ring: var(--focus);\n}",
 		".chip[aria-pressed=\"true\"] {\n  --fill-rest: var(--accent);\n  --edge-rest: var(--link-on-glow);",
-		".ltile.on::after,\n.lstate-item.on::after,\n.lpart.on::after,\n.bplace[aria-pressed=\"true\"]:not(.drop)::after {",
-		".lstate-item.on.flagged::after,\n.lpart.on.flagged::after,\n.bplace[aria-pressed=\"true\"].flagged::after { border-color: var(--bad); }",
+		".ltile.on::after,\n.lstate-item.on::after,\n.lpart.on::after {",
+		".lstate-item.on.flagged::after,\n.lpart.on.flagged::after { border-color: var(--bad); }",
 		// Windows high contrast keeps the edge, the diagonal, the selected
 		// edge and the focus ring, in the system's colors.
 		"@media (forced-colors: active) {\n  .chip,\n  .btn,\n  .bcap,\n  .work { --edge: CanvasText !important; }",
@@ -1844,7 +1844,7 @@ func TestCutCornerEdgeAndSelectedEdge(t *testing.T) {
 		}
 	}
 	if n := strings.Count(css, "  border: 2px solid var(--link-on-glow);"); n != 1 {
-		t.Errorf("app.css draws %d selected edges of 2px in the link color, want 1 (one rule for tiles, key states, lighting parts and button places)", n)
+		t.Errorf("app.css draws %d selected edges of 2px in the link color, want 1 (one rule for tiles, key states and lighting parts)", n)
 	}
 	// The old accent outline of a selected place is gone, also on an
 	// empty place or one with an error.

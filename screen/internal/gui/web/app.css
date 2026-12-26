@@ -785,7 +785,8 @@ h1 {
      accent fill toward the ink on it. The edge and the text turn to the
      text color; a selected, an error or a solid fill keeps its edge.
    - Selected: one 2px edge in the link color (the chips' --edge-n 2, the
-     others' ::after) over the selected fill.
+     others' ::after) over the selected fill. A button place has a frame
+     around it instead, so nothing covers its picture.
    - Disabled: the rest look, faded, with no hover or press. A selected
      control that cannot be changed keeps its full selected look.
    The boxes that are not cut-corner elements draw --fill and --edge with
@@ -825,14 +826,13 @@ h1 {
 
 :is(.chip, .btn, .ltile, .lpart-name):disabled { cursor: default; }
 
-/* Selected, on a tile, a key state, a lighting part and a button place:
-   the accent tint, and one 2px edge in the link color over the border,
-   in the same corner, so it is one band and not two lines that meet. With
-   an error the edge is the error color. */
+/* Selected, on a tile, a key state and a lighting part: the accent tint,
+   and one 2px edge in the link color over the border, in the same corner,
+   so it is one band and not two lines that meet. With an error the edge is
+   the error color. */
 .ltile.on,
 .lstate-item.on,
-.lpart.on,
-.bplace[aria-pressed="true"] {
+.lpart.on {
   --fill-rest: color-mix(in srgb, var(--bg-sunk) 88%, var(--accent));
   --edge-rest: transparent;
   --edge-hover: transparent;
@@ -845,8 +845,7 @@ h1 {
 
 .ltile.on::after,
 .lstate-item.on::after,
-.lpart.on::after,
-.bplace[aria-pressed="true"]:not(.drop)::after {
+.lpart.on::after {
   content: "";
   position: absolute;
   inset: -1px;
@@ -856,8 +855,7 @@ h1 {
 }
 
 .lstate-item.on.flagged::after,
-.lpart.on.flagged::after,
-.bplace[aria-pressed="true"].flagged::after { border-color: var(--bad); }
+.lpart.on.flagged::after { border-color: var(--bad); }
 
 /* Profile chips */
 
@@ -1339,10 +1337,10 @@ h1[tabindex="-1"]:focus-visible { outline: none; }
   --ink-rest: var(--text);
   border: 1px solid var(--edge);
   background: var(--fill);
-  /* The picture is clipped at the border's outer line, not inside it, so
-     the selected edge (::after, over the border) is not cut away. */
+  outline-offset: 1px;
+  /* The clip leaves room for the frame around the selected place. */
   overflow: clip;
-  overflow-clip-margin: 1px;
+  overflow-clip-margin: 5px;
 }
 
 .bplace img {
@@ -1377,23 +1375,33 @@ h1[tabindex="-1"]:focus-visible { outline: none; }
 .bplace.broken .bmark { inset: auto; font: 600 34px var(--display); color: var(--bad); }
 
 /* A place with a picture: the picture is never tinted or faded. Where the
-   other controls change their fill (hover, pressed, selected), it shows a
-   1px line in the card's color inside its edge, so the edge stands apart
-   from a dark picture on the light theme. A selected place keeps that
-   line under the pointer and changes no further. */
-.bplace:not(.empty, [aria-pressed="true"]):is(:hover, :active)::after {
+   other controls change their fill (hover, pressed), it shows a 1px line in
+   the card's color inside its edge, so the edge stands apart from a dark
+   picture on the light theme. */
+.bplace:not(.empty, [aria-pressed="true"], .here):is(:hover, :active)::after {
   content: "";
   position: absolute;
   inset: 0;
+  box-shadow: inset 0 0 0 1px var(--bg-raised);
   pointer-events: none;
 }
 
-.bplace:not(.empty):is(:hover, :active, [aria-pressed="true"])::after {
-  box-shadow: inset 0 0 0 1px var(--bg-raised);
+.bplace:is([aria-pressed="true"], .here) {
+  --edge-rest: transparent;
+  --edge-hover: transparent;
+  background-clip: padding-box;
+  outline-offset: 5px;
 }
 
-/* With an error the edge is the error color in every state; the selected
-   edge then is too (above). */
+.bplace:is([aria-pressed="true"], .here):not(.drop)::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border: 3px solid var(--frame);
+  pointer-events: none;
+}
+
+/* With an error the edge is the error color in every state. */
 .bplace.flagged {
   --edge-rest: var(--bad);
   --edge-hover: var(--bad);
@@ -1403,13 +1411,14 @@ h1[tabindex="-1"]:focus-visible { outline: none; }
 
 /* A place a button is dragged over: the glow as its fill, and a dashed
    2px edge in the link color, which reaches 3:1 on the page in both
-   themes. */
+   themes. The selected place shows this in place of its frame. */
 .bplace.drop {
   --fill-rest: var(--glow);
   --edge-rest: var(--link-on-glow);
   --edge-hover: var(--link-on-glow);
   border-width: 2px;
   border-style: dashed;
+  outline-offset: 1px;
 }
 
 /* A game profile's tab that takes a button dragged from the grid: the

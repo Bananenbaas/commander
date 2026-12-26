@@ -419,7 +419,7 @@ func TestPlacesByKeyboard(t *testing.T) {
 	p.focus("after Enter on a place", "place:9")
 	var ring string
 	p.js("getComputedStyle(document.querySelector("+text(t, at(9))+")).outlineOffset", &ring)
-	same(t, "the ring of the keyboard focus around a place a button landed on", ring, "1px")
+	same(t, "the ring of the keyboard focus around a place a button landed on", ring, "5px")
 }
 
 func TestDialogOfPlacesCloses(t *testing.T) {
