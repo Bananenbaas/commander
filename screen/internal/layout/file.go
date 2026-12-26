@@ -53,7 +53,7 @@ type FileButton struct {
 	ConfirmOff  []string `toml:"confirm_off,omitempty"`
 	Plugin      string   `toml:"plugin,omitempty"`
 	PluginValue string   `toml:"plugin_value,omitempty"`
-	PluginText  string   `toml:"plugin_text,omitempty"`
+	PluginText  *string  `toml:"plugin_text,omitempty"`
 }
 
 type GameFile struct {

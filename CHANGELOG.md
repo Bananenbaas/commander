@@ -8,6 +8,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 - A DisplayPad button's icon can now change with a plugin value, for example to show the landing gear going up or down.
+- DisplayPad: to show a plugin value with only an icon, turn off Show the value as text
+  when you change the button. v0.3.0-beta.3 shows the value on such a button again.
 - KB7 and DisplayPad: the Buttons tab has a new design. It shows your buttons, and
   what the selected button shows and does. To set up a button, select an empty
   spot or Change. A dialog with a preview then takes you through the settings

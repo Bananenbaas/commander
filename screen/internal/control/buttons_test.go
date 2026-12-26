@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"image"
 	"image/png"
 	"math"
@@ -377,7 +378,7 @@ func TestButtonRoundTrip(t *testing.T) {
 
 func TestPluginButtonRoundTrip(t *testing.T) {
 	fb := layout.FileButton{
-		Page: 1, Position: 2, Plugin: "sc", PluginValue: "shields", PluginText: "S {value}",
+		Page: 1, Position: 2, Plugin: "sc", PluginValue: "shields", PluginText: new("S {value}"),
 		Action: []string{"plugin sc gear"},
 	}
 	b, err := fromFile(fb)
@@ -394,6 +395,56 @@ func TestPluginButtonRoundTrip(t *testing.T) {
 	back, err := toFile(b)
 	if err != nil || !reflect.DeepEqual(back, fb) {
 		t.Errorf("toFile: %+v, %v\nwant %+v", back, err, fb)
+	}
+}
+
+func TestPluginTextInTheWindow(t *testing.T) {
+	for name, c := range map[string]struct {
+		plugin string
+		file   *string
+		window string
+		back   *string
+	}{
+		"no text":          {"sc", new(""), "", new("")},
+		"a text":           {"sc", new("Gear {value}"), "Gear {value}", new("Gear {value}")},
+		"nothing is said":  {"sc", nil, "{value}", new("{value}")},
+		"without a plugin": {"", nil, "", nil},
+	} {
+		fb := layout.FileButton{Page: 1, Plugin: c.plugin, PluginText: c.file}
+		if c.plugin != "" {
+			fb.PluginValue = "gear"
+		}
+		b, err := fromFile(fb)
+		if err != nil || b.PluginText != c.window {
+			t.Errorf("%s: the window has %q, %v, want %q", name, b.PluginText, err, c.window)
+		}
+		back, err := toFile(b)
+		if err != nil || !reflect.DeepEqual(back.PluginText, c.back) {
+			t.Errorf("%s: saved as %+v, %v", name, back, err)
+		}
+	}
+}
+
+func TestSavingAValueWithoutItsText(t *testing.T) {
+	s, _ := padService(t)
+	seen := call(t, s, "deviceProfile", `{"device":"displaypad","profile":"desktop"}`)
+	button := func(position int, text string) string {
+		return fmt.Sprintf(`{"page":1,"position":%d,"title":"","color":"#FF0000","steps":[],"plugin":"sc","pluginValue":"gear","pluginText":%q}`, position, text)
+	}
+	saved := call(t, s, "saveDeviceProfile", fmt.Sprintf(`{"device":"displaypad","profile":"desktop","version":%q,"buttons":[%s,%s]}`, seen["version"], button(0, ""), button(1, "{value}")))
+	if saved["ok"] != true {
+		t.Fatalf("saved: %v", saved)
+	}
+	data, err := os.ReadFile(filepath.Join(s.d.Dir, "devices", "displaypad", "profiles", "desktop.toml"))
+	if err != nil || strings.Count(string(data), "plugin_text = \"\"\n") != 1 || strings.Count(string(data), "plugin_text = \"{value}\"\n") != 1 {
+		t.Fatalf("the file: %v\n%s", err, data)
+	}
+	again := call(t, s, "deviceProfile", `{"device":"displaypad","profile":"desktop"}`)["buttons"].([]any)
+	if got := again[0].(map[string]any)["pluginText"]; got != "" {
+		t.Errorf("opened again with %q", got)
+	}
+	if got := again[1].(map[string]any)["pluginText"]; got != "{value}" {
+		t.Errorf("the other one opened again with %q", got)
 	}
 }
 

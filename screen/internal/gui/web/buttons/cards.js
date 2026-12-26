@@ -124,12 +124,13 @@
       var first = button.plugin ?
         line(W.shows.plugin, [words(nameIn(plugin(button.plugin).values, button.pluginValue))]) :
         line(W.shows.text, [words(button.title)]);
-      return [
-        first,
+      var isIconOnly = button.plugin && !button.pluginText;
+      return [first].concat(
+        isIconOnly ? line(W.shows.text, [words("")]) : [],
         iconLine(button),
         colorLine(button),
-        line(W.looks.font, [words(button.font ? plainName(button.font) : W.looks.fonts[0])])
-      ];
+        isIconOnly ? [] : line(W.looks.font, [words(button.font ? plainName(button.font) : W.looks.fonts[0])])
+      );
     }
 
     function lineOfStep(step, number) {

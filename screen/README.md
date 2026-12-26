@@ -847,7 +847,7 @@ Three things you may have to change by hand:
 #### Going back to an earlier version of Commander
 
 **To v0.3.0-beta.3.** v0.3.0-beta.3 reads the same folders, so you can start it
-with your settings as they are. Three things to know:
+with your settings as they are. Four things to know:
 
 - If you turned off holding for a button with a dangerous plugin action, turn it
   back on first: select the button, select Change under What this button does, and
@@ -857,6 +857,9 @@ with your settings as they are. Three things to know:
   loads no KB7 settings at all.
 - A button that shows a plugin's value under its name has a small box between the
   two in v0.3.0-beta.3.
+- A button on which you turned off Show the value as text shows the value again in
+  v0.3.0-beta.3. If you save that game profile's buttons there, the text stays when you
+  return to this version. Turn the switch off again then.
 - A new button with a plugin action can have its text on two lines, such as "Landing
   gear" and "Deploy". v0.3.0-beta.3 puts both on one line, with a small box in
   between. If that's too long, the DisplayPad's button goes black. On the KB7,

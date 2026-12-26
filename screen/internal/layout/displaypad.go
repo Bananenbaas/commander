@@ -72,7 +72,7 @@ type PadButton struct {
 	ConfirmOff  []string `toml:"confirm_off,omitempty"`
 	Plugin      string   `toml:"plugin,omitempty"`
 	PluginValue string   `toml:"plugin_value,omitempty"`
-	PluginText  string   `toml:"plugin_text,omitempty"`
+	PluginText  *string  `toml:"plugin_text,omitempty"`
 }
 
 func (f *PadFile) Encode() ([]byte, error) { return encode(f) }

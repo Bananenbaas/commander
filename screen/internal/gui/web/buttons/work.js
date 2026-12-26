@@ -67,7 +67,7 @@
 
   function textOf(value, kept) {
     var text = joinText(value);
-    return text === joinText(splitText(kept.pluginText)) && kept.plugin ? kept.pluginText : text;
+    return text === joinText(splitText(kept.pluginText)) && kept.pluginText ? kept.pluginText : text || MARK;
   }
 
   function overOf(button) {
@@ -89,7 +89,7 @@
     return {
       show: button ? showOf(kept) : "",
       text: kept.title, titleX: kept.titleX, titleY: kept.titleY, titleSize: kept.titleSize, font: kept.font, color: kept.color, symbol: kept.symbol,
-      value: value,
+      value: value, asText: !kept.plugin || !!kept.pluginText,
       picture: { path: kept.picture, zoom: kept.pictureZoom, x: kept.pictureX, y: kept.pictureY }, over: overOf(kept),
       steps: steps,
       when: kept.hold ? "while" : kept.confirmMs > 0 ? "after" : "press", confirmMs: kept.confirmMs,
@@ -116,6 +116,10 @@
     return work.show === "picture" ? work.over === "text" : (work.show || "text") === "text";
   }
 
+  function hasWords(work) {
+    return work.show !== "plugin" || work.asText;
+  }
+
   function sizeOf(work) {
     return work.isSmaller && showsText(work) ? "small" : work.titleSize;
   }
@@ -127,6 +131,7 @@
     var picture = show === "picture";
     var value = picture ? work.over === "plugin" : show === "plugin";
     var state = light(work);
+    var says = picture || work.asText ? textOf(work.value, kept) : "";
     var out = Object.assign(D.copy(kept), {
       title: showsText(work) ? work.text : asBefore ? kept.title : "",
       titleX: work.titleX, titleY: work.titleY, titleSize: sizeOf(work), font: work.font, color: work.color,
@@ -135,7 +140,7 @@
       pictureZoom: picture ? work.picture.zoom : null, pictureX: picture ? work.picture.x : null, pictureY: picture ? work.picture.y : null,
       plugin: value ? work.value.plugin : asBefore ? kept.plugin : "",
       pluginValue: value ? work.value.id : asBefore ? kept.pluginValue : "",
-      pluginText: value ? textOf(work.value, kept) : asBefore ? kept.pluginText : "",
+      pluginText: value ? says : asBefore ? kept.pluginText : "",
       steps: D.copy(actions(work)), state: state ? state.state : "",
       hold: work.when === "while", confirmMs: work.when === "after" ? work.confirmMs : 0
     });
@@ -171,10 +176,10 @@
     if (work.show === "picture") {
       return !!work.picture.path;
     }
-    return work.show === "plugin" ? !!work.value.id : !!(work.text.trim() || work.symbol);
+    return !!(work.show === "plugin" ? work.value.id && (work.asText || work.symbol) : work.text.trim() || work.symbol);
   }
 
   window.CommanderButtonWork = {
-    begin: begin, finish: finish, tidy: tidy, showsSomething: showsSomething, setSymbol: setSymbol, sizeOf: sizeOf, roomFor: roomFor, shortName: shortName
+    begin: begin, finish: finish, tidy: tidy, showsSomething: showsSomething, hasWords: hasWords, setSymbol: setSymbol, sizeOf: sizeOf, roomFor: roomFor, shortName: shortName
   };
 })();

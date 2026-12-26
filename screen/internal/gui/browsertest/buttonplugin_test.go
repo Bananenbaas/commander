@@ -455,7 +455,7 @@ func TestNameAndTextAfter(t *testing.T) {
 		"a line between":        {"Fuel\n{value}", "Tank", "", "Tank\n{value}"},
 		"a space between":       {"Fuel {value} left", "Tank", "in it", "Tank {value} in it"},
 		"more between":          {"Fuel:  {value}%", "Tank:", "%%", "Tank:  {value}%%"},
-		"nothing yet":           {"", "Tank", "left", "Tank\n{value} left"},
+		"nothing yet":           {"{value}", "Tank", "left", "Tank\n{value} left"},
 		"only a text after":     {"{value} %", "", "left", "{value} left"},
 		"the value on its line": {"{value}\nleft", "Tank", "right", "Tank\n{value}\nright"},
 	}, func(t *testing.T, c struct{ says, name, after, want string }) {
@@ -534,7 +534,7 @@ func TestWholeTextOfAValue(t *testing.T) {
 	p := onThePad(t, screen{}, aValue("sc", "hydrogen_fuel", "{value} of {value}"))
 	clicking(at(0), changeShows, lookStep)(p)
 	p.focus("in step 2", "pop:whole")
-	same(t, "the fields", p.say(".bwords"), "Text with the plugin's value / "+hint)
+	same(t, "the fields", p.say(".bwords"), "Show the value as text / Text with the plugin's value / "+hint)
 	same(t, "the hint for a screen reader", p.attribute(valueWhole, "aria-describedby") != "", true)
 	same(t, "the text", p.value(valueWhole), "{value} of {value}")
 	p.retype(valueWhole, "{value} or {value}")
@@ -795,6 +795,7 @@ func TestLayoutOfPluginValues(t *testing.T) {
 		"value gone":      {[]object{smallPlugin()}, speed, clicking(changeShows)},
 		"value long":      {[]object{longOne}, aValue("long", "a", "x\n{value}"), clicking(changeShows)},
 		"looks":           {all, speed, clicking(changeShows, lookStep)},
+		"looks no text":   {all, iconOnly(speedIcon), clicking(changeShows, lookStep)},
 		"looks whole":     {all, aValue("sc", "speed", "{value} of {value}"), clicking(changeShows, lookStep)},
 		"action":          {all, action("sc", "ship_lights_off"), clicking(changeDoes)},
 		"action long":     {[]object{longOne}, action("long", idOf(long+" Toggle")), clicking(changeDoes)},

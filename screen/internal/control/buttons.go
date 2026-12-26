@@ -119,13 +119,30 @@ func toStep(s stepJSON) (string, error) {
 	return action.FormatStep(st)
 }
 
+func textToFile(b buttonJSON) *string {
+	if b.Plugin == "" && b.PluginText == "" {
+		return nil
+	}
+	return &b.PluginText
+}
+
+func textFromFile(fb layout.FileButton) string {
+	if fb.PluginText != nil {
+		return *fb.PluginText
+	}
+	if fb.Plugin == "" {
+		return ""
+	}
+	return layout.ValueMark
+}
+
 func toFile(b buttonJSON) (layout.FileButton, error) {
 	fb := layout.FileButton{
 		Page: b.Page, Position: b.Position, Title: b.Title,
 		TitleX: b.TitleX, TitleY: b.TitleY, TitleSize: b.TitleSize, Font: b.Font, Label: b.Label,
 		Color: b.Color, Symbol: b.Symbol, Picture: b.Picture, State: b.State,
 		PictureZoom: b.PictureZoom, PictureX: b.PictureX, PictureY: b.PictureY,
-		Plugin: b.Plugin, PluginValue: b.PluginValue, PluginText: b.PluginText,
+		Plugin: b.Plugin, PluginValue: b.PluginValue, PluginText: textToFile(b),
 	}
 	for i, s := range b.Steps {
 		text, err := toStep(s)
@@ -151,7 +168,7 @@ func fromFile(fb layout.FileButton) (buttonJSON, error) {
 		Color: strings.ToUpper(fb.Color), Symbol: fb.Symbol, Picture: fb.Picture,
 		PictureZoom: fb.PictureZoom, PictureX: fb.PictureX, PictureY: fb.PictureY,
 		Steps: []stepJSON{}, Hold: fb.Mode == "hold", State: fb.State,
-		Plugin: fb.Plugin, PluginValue: fb.PluginValue, PluginText: fb.PluginText,
+		Plugin: fb.Plugin, PluginValue: fb.PluginValue, PluginText: textFromFile(fb),
 	}
 	for i, text := range fb.Action {
 		st, err := action.ParseStep(text)

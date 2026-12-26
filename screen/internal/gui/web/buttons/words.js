@@ -119,6 +119,7 @@
     drag: "Drag the text to move it.",
     keys: "Use the arrow keys to move the text.",
     moveBack: "Reset position",
+    asText: "Show the value as text",
     name: "Text before the value",
     after: "Text after the value",
     whole: "Text with the plugin's value",

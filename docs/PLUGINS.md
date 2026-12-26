@@ -385,6 +385,9 @@ needed:
   stopped. If an icon is missing or unreadable, Commander logs it once per
   plugin and icon and shows the new text with the saved icon.
 
+- Keep sending `text`. For each button, users can turn off **Show the value as text**
+  to see only the icon. Draw your icons so that each state is clear without words.
+
 Earlier versions skip `symbol` and show the text.
 
 ### Protecting a dangerous action
@@ -469,6 +472,11 @@ a name, drawn smaller above the value; a line that does not fit is cut, the name
 after a whole word, and the other one stays whole. Until the plugin has sent the value, `{value}`
 is drawn as `-`; while the plugin is off the button says "<plugin> is
 off.". Such a button needs no step: a press only tells the plugin.
+
+**New:** when the user turns off **Show the value as text**, the button shows only its
+icon and frame, also while the plugin is off. The value still sets the color and the
+icon, and a picture you send still fills the button. The button's file then has
+`plugin_text = ""`. Without that line the text is `{value}`.
 
 A key's picture is sent again only when it changed, at most 4 times a
 second per key (a key's picture takes about 15 ms).

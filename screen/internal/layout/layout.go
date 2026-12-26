@@ -132,9 +132,9 @@ type rawButton struct {
 	Confirm     string   `toml:"confirm"`
 	ConfirmOff  []string `toml:"confirm_off"`
 
-	Plugin      string `toml:"plugin"`
-	PluginValue string `toml:"plugin_value"`
-	PluginText  string `toml:"plugin_text"`
+	Plugin      string  `toml:"plugin"`
+	PluginValue string  `toml:"plugin_value"`
+	PluginText  *string `toml:"plugin_text"`
 }
 
 func rawOf(b FileButton) rawButton {
@@ -149,8 +149,10 @@ func rawOf(b FileButton) rawButton {
 	}
 }
 
+func saysNothing(rb rawButton) bool { return rb.PluginText == nil || *rb.PluginText == "" }
+
 func pluginValue(rb rawButton) (*PluginValue, error) {
-	if rb.Plugin == "" && rb.PluginValue == "" && rb.PluginText == "" {
+	if rb.Plugin == "" && rb.PluginValue == "" && saysNothing(rb) {
 		return nil, nil
 	}
 	if !action.ValidID(rb.Plugin) {
@@ -159,9 +161,9 @@ func pluginValue(rb rawButton) (*PluginValue, error) {
 	if !action.ValidID(rb.PluginValue) {
 		return nil, fieldErr("plugin", fmt.Errorf("plugin_value %q: a value id is letters, digits, - and _", rb.PluginValue))
 	}
-	text := rb.PluginText
-	if text == "" {
-		text = ValueMark
+	text := ValueMark
+	if rb.PluginText != nil {
+		text = *rb.PluginText
 	}
 	if n := len([]rune(text)); n > maxPluginText {
 		return nil, fieldErr("plugin", fmt.Errorf("plugin_text must be at most %d characters, got %d", maxPluginText, n))
@@ -538,7 +540,7 @@ func buildButton(dir string, rb rawButton, preview, values bool) (Button, error)
 	if err := titleLook(dir, rb, &b); err != nil {
 		return b, err
 	}
-	if !values && (rb.Plugin != "" || rb.PluginValue != "" || rb.PluginText != "") {
+	if !values && (rb.Plugin != "" || rb.PluginValue != "" || !saysNothing(rb)) {
 		return b, fieldErr("plugin", errKB7Value)
 	}
 	shows, err := pluginValue(rb)

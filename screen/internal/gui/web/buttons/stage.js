@@ -24,7 +24,7 @@
       if (work.show === "picture") {
         return frame() ? "picture" : "";
       }
-      return (work.show === "plugin" ? work.value.id : work.text.trim()) ? "text" : "";
+      return (work.show === "plugin" ? work.value.id && work.asText : work.text.trim()) ? "text" : "";
     }
 
     function stands(kind) {

@@ -13,7 +13,7 @@ import (
 
 func TestPluginValueRoundTrip(t *testing.T) {
 	f := &PadFile{Buttons: []PadButton{
-		{Position: 0, Plugin: "star-citizen", PluginValue: "shields", PluginText: "{value} %"},
+		{Position: 0, Plugin: "star-citizen", PluginValue: "shields", PluginText: new("{value} %")},
 		{Position: 1, Plugin: "star-citizen", PluginValue: "quantum", Action: []string{"plugin star-citizen gear"}},
 		{Position: 2, Title: "C", Action: []string{"C"}},
 	}}
@@ -57,11 +57,46 @@ func TestPluginValueRoundTrip(t *testing.T) {
 	}
 }
 
+func TestAValueWithoutItsText(t *testing.T) {
+	const button = "[[button]]\nposition = 3\nplugin = \"sc\"\nplugin_value = \"gear\"\n"
+	for name, c := range map[string]struct {
+		line string
+		want PluginValue
+	}{
+		"no text":         {"plugin_text = \"\"\n", PluginValue{Plugin: "sc", Value: "gear"}},
+		"nothing is said": {"", PluginValue{Plugin: "sc", Value: "gear", Text: ValueMark}},
+	} {
+		dir := padFolder(t, map[string]string{"devices/displaypad/profiles/desktop.toml": button + c.line})
+		pad, err := LoadPad(dir, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := pad.Buttons[PadDesktopFile][0].Shows; got == nil || *got != c.want {
+			t.Errorf("%s: shows %+v, want %+v", name, got, c.want)
+		}
+		f, err := DecodePadFile([]byte(button + c.line))
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := (&PadFile{Buttons: []PadButton{PadButtonOf(f.Buttons[0].File())}}).Encode()
+		if err != nil || string(data) != Header+"\n"+button+c.line {
+			t.Errorf("%s: saved as\n%s\n%v", name, data, err)
+		}
+	}
+	empty := FileButton{Page: 1, Position: 0, PluginText: new(""), Action: []string{"C"}}
+	if got, err := PreviewButton(t.TempDir(), empty); err != nil || got.Shows != nil {
+		t.Errorf("an empty text without a plugin: %+v, %v", got.Shows, err)
+	}
+	if err := CheckButton(t.TempDir(), empty, nil); err != nil {
+		t.Errorf("an empty text without a plugin on the KB7: %v", err)
+	}
+}
+
 func TestKB7RefusesPluginValues(t *testing.T) {
 	for _, b := range []FileButton{
 		{Page: 1, Position: 0, Plugin: "sc", PluginValue: "shields"},
 		{Page: 1, Position: 0, Plugin: "sc", PluginValue: "shields", Action: []string{"C"}},
-		{Page: 2, Position: 4, PluginText: "{value} %", Action: []string{"C"}},
+		{Page: 2, Position: 4, PluginText: new("{value} %"), Action: []string{"C"}},
 		{Page: 1, Position: 0, Plugin: "../sc"},
 	} {
 		err := CheckButton(t.TempDir(), b, nil)
@@ -96,7 +131,7 @@ func TestPluginValueRefused(t *testing.T) {
 		{PadButton{Position: 0, Plugin: "../sc", PluginValue: "shields"}, "named by its folder"},
 		{PadButton{Position: 0, Plugin: "sc"}, "plugin_value"},
 		{PadButton{Position: 0, Plugin: "sc", PluginValue: "a b"}, "plugin_value"},
-		{PadButton{Position: 0, Plugin: "sc", PluginValue: "v", PluginText: strings.Repeat("x", 65)}, "at most 64"},
+		{PadButton{Position: 0, Plugin: "sc", PluginValue: "v", PluginText: new(strings.Repeat("x", 65))}, "at most 64"},
 	} {
 		err := CheckPadButton(t.TempDir(), c.b)
 		var fe *FieldError
@@ -107,7 +142,7 @@ func TestPluginValueRefused(t *testing.T) {
 }
 
 func TestPadButtonKeepsPluginValue(t *testing.T) {
-	pb := PadButton{Position: 3, Plugin: "sc", PluginValue: "v", PluginText: "Q {value}"}
+	pb := PadButton{Position: 3, Plugin: "sc", PluginValue: "v", PluginText: new("Q {value}")}
 	if back := PadButtonOf(pb.File()); !reflect.DeepEqual(back, pb) {
 		t.Fatalf("got %+v", back)
 	}

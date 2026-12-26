@@ -57,7 +57,8 @@ func buttonsNamed(long, onPad bool) []object {
 		aButton(5, called("Gone", long), runsAction("horn")),
 	}
 	if onPad {
-		out = append(out, aButton(6, "", aValue("sc", "speed", "Speed\n{value}")), aButton(7, "", with(aValue("sc", "speed", "{value} of {value}"), "steps", []object{})))
+		out = append(out, aButton(6, "", aValue("sc", "speed", "Speed\n{value}")), aButton(7, "", with(aValue("sc", "speed", "{value} of {value}"), "steps", []object{})),
+			aButton(9, "", with(aValue("sc", "speed", ""), "symbol", "media/symbols/"+file("Lamp")+".png")))
 	}
 	return out
 }
@@ -123,6 +124,7 @@ var buttonStates = []buttonCase{
 	{"a button with every step", "", clicking(at(4))},
 	{"a button with holding off", "", clicking(at(3))},
 	{"a value on a button", "displaypad", clicking(at(6))},
+	{"a value without its text", "displaypad", clicking(at(9))},
 	{"a problem after a save", "", refusedButton(
 		object{"page": 1, "position": 0, "field": "symbol", "step": -1, "message": "The symbol is gone."},
 		object{"page": 1, "position": 0, "field": "action", "step": 0, "message": "Add the keys for this step."},
@@ -159,6 +161,7 @@ var buttonStates = []buttonCase{
 	}},
 	{"step 2, picture", "", clicking(at(1), changeShows, lookStep)},
 	{"step 2, value", "displaypad", clicking(at(6), changeShows, lookStep)},
+	{"step 2, value without its text", "displaypad", clicking(at(9), changeShows, lookStep)},
 	{"step 2, two values", "displaypad", clicking(at(7), changeShows, lookStep)},
 	{"step 2, no more letters fit", "displaypad", func(p *page) {
 		clicking(at(6), changeShows, lookStep)(p)

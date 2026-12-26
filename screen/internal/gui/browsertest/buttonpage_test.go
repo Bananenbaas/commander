@@ -285,7 +285,7 @@ func TestButtonCardsOfRareButtons(t *testing.T) {
 			[]string{"Text: X", "Icon: rocket", "Color: Red", "Font: Example"}, []string{"Open a website: www.example.invalid", onPress},
 		},
 		"a plugin that is gone": {
-			object{"plugin": "gone", "pluginValue": "speed", "steps": step(object{"plugin": "gone", "action": "fire"})},
+			object{"plugin": "gone", "pluginValue": "speed", "pluginText": "{value}", "steps": step(object{"plugin": "gone", "action": "fire"})},
 			[]string{"Plugin: speed", "Icon: None", "Color: Blue", plainFont}, []string{"Plugin action: fire", onPress},
 		},
 		"no steps": {

@@ -172,6 +172,14 @@ fake plugin program that the tests start).
   the DisplayPad and the window through the value and `plugin.Live`.
   A text that does not fit at the button's title size is drawn small,
   then cut (`picture.TitleFits`).
+- **A value without its text (2026-12-26).** The switch "Show the value as text" in
+  step 2 of the popup is on unless the user turns it off. Off, `plugin_text` is an
+  empty text in the file; a missing one still means `{value}`. No earlier version
+  wrote an empty one: it left the line out. `Fill` then draws no text, also not
+  "<plugin name> is off.", and keeps the value's color, symbol and picture. The window
+  always gets the text itself: `control` turns a missing one into `{value}`. As with
+  any new button that has no text, a new button with the switch off needs an icon
+  before it can be saved. v0.3.0-beta.3 shows the value on such a button again.
 - **No plugin values on the KB7 (decided on 2026-12-02).**
   As first built, a changed value reached the KB7 through
   `supervisor.Redraw`, the Apply that a save of a picture uses (`run`

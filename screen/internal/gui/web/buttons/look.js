@@ -247,7 +247,7 @@
 
     function shown() {
       var isPicture = ctx.work.show === "picture";
-      return (isPicture ? [] : [icons, colors]).concat(!isPicture || ctx.work.over ? font : []);
+      return (isPicture ? [] : [icons, colors]).concat((isPicture ? ctx.work.over : window.CommanderButtonWork.hasWords(ctx.work)) ? font : []);
     }
 
     return {

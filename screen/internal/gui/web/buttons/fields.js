@@ -310,10 +310,22 @@
     return b;
   }
 
-
+  function flip(o) {
+    var b = button(o.key, "toggle");
+    b.setAttribute("role", "switch");
+    b.appendChild(put(el("span", "track"), [el("span", "knob")]));
+    b.appendChild(el("span", "", o.text));
+    b.addEventListener("click", o.onFlip);
+    return {
+      node: b,
+      set: function (on) {
+        b.setAttribute("aria-checked", on ? "true" : "false");
+      }
+    };
+  }
 
   window.CommanderFields = {
-    rove: rove, pages: pages, row: row, text: text, list: list, slider: slider, choice: choice, tile: tile, tiles: tiles, small: small,
+    rove: rove, pages: pages, row: row, text: text, list: list, slider: slider, choice: choice, tile: tile, tiles: tiles, small: small, flip: flip,
     help: T.help, named: T.named, closeTip: T.close, setValue: setValue, setText: setText
   };
   window.CommanderButtonParts = {};

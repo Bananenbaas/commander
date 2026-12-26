@@ -72,6 +72,36 @@ func TestSymbolWithAText(t *testing.T) {
 	}
 }
 
+func TestAValueWithoutItsText(t *testing.T) {
+	m, p, _ := helloPlug(t)
+	down := filepath.Join(p.man.Dir, "symbols", "gear_down.png")
+	putFile(t, down, iconPNG(t, 12, 12))
+	putFile(t, filepath.Join(p.man.Dir, "all.png"), iconPNG(t, 12, 12))
+	handled(t, m, p, helloWithIcons)
+	b := gearButton()
+	b.Shows.Text = ""
+	shows := func(when, symbol, picture string) {
+		t.Helper()
+		if got := m.Fill(b); got.Title != "" || got.Symbol != symbol || got.Picture != picture {
+			t.Errorf("%s: %q, %q, %q, want no text, %q, %q", when, got.Title, got.Symbol, got.Picture, symbol, picture)
+		}
+		if m.Cuts(b) {
+			t.Errorf("%s: something doesn't fit", when)
+		}
+	}
+	shows("before a value", b.Symbol, "")
+	handled(t, m, p, `{"value":{"id":"gear","text":"`+strings.Repeat("Down ", 12)+`","symbol":"gear_down"}}`)
+	shows("with an icon", down, "")
+	handled(t, m, p, `{"value":{"id":"gear","text":"Up"}}`)
+	shows("without an icon", b.Symbol, "")
+	handled(t, m, p, `{"value":{"id":"gear","picture":"all.png"}}`)
+	shows("with a picture", "", filepath.Join(p.man.Dir, "all.png"))
+	m.entries["lim"] = Entry{}
+	shows("off", b.Symbol, "")
+	b.Shows.Plugin = "gone"
+	shows("not found", b.Symbol, "")
+}
+
 func TestOnlyTheSymbolChanges(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		m, p, _ := helloPlug(t)

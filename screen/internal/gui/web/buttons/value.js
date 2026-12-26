@@ -298,7 +298,12 @@
     var pair = el("div", "bwords-pair", [F.row(words.name, name).node, F.row(words.after, after).node]);
     var one = F.row(words.whole, whole).node;
     var full = el("p", "note error");
-    var node = el("div", "bwords", [pair, one, full]);
+    var flip = F.flip({ key: "pop:as-text", text: words.asText, onFlip: function () {
+      ctx.edit("plugin", function (w) {
+        w.asText = !w.asText;
+      });
+    } });
+    var node = el("div", "bwords", [flip.node, pair, one, full]);
     var tried = "";
     var now = live(ctx, node, function () {});
     hint.textContent = words.wholeHelp;
@@ -318,7 +323,7 @@
     });
 
     function sayFull() {
-      F.setText(full, !tried && !(ctx.work.show === "plugin" && ctx.isCut()) ? "" : value.whole !== null ? W.shows.tooLong : words.tooLong);
+      F.setText(full, !ctx.work.asText || !tried && !(ctx.work.show === "plugin" && ctx.isCut()) ? "" : value.whole !== null ? W.shows.tooLong : words.tooLong);
     }
 
     function put(part) {
@@ -340,8 +345,9 @@
       refresh: function () {
         var isWhole = value.whole !== null;
         node.hidden = ctx.work.show !== "plugin" || !value.id;
-        pair.hidden = isWhole;
-        one.hidden = !isWhole;
+        flip.set(ctx.work.asText);
+        pair.hidden = isWhole || !ctx.work.asText;
+        one.hidden = !isWhole || !ctx.work.asText;
         if (isWhole) {
           write(whole, "whole");
         } else {
@@ -355,7 +361,7 @@
         now.ask();
       },
       focus: function () {
-        (value.whole !== null ? whole : name).focus();
+        (!ctx.work.asText ? flip.node : value.whole !== null ? whole : name).focus();
       },
       end: now.end
     };

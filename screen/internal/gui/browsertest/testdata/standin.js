@@ -389,7 +389,7 @@
     var values = file("plugins.values").values;
     var now = Object.prototype.hasOwnProperty.call(values, b.pluginValue) ? values[b.pluginValue] : { text: "-" };
     var value = now.text || "";
-    var says = b.picture || b.plugin && now.picture ? "" : b.plugin ? String(b.pluginText || "{value}").split("{value}").join(value) : String(b.title || "");
+    var says = b.picture || b.plugin && now.picture ? "" : b.plugin ? String(b.pluginText).split("{value}").join(value) : String(b.title || "");
     return says.split("\n").some(function (line) {
       return line.length > MOST_LETTERS;
     });

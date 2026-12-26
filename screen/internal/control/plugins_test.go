@@ -103,7 +103,7 @@ func (f *fakePlugins) SetOn(id string, on bool, yes string) (*plugin.Question, e
 
 func (f *fakePlugins) Fill(b layout.Button) layout.Button {
 	if b.Shows != nil {
-		b.Title = "74"
+		b.Title = strings.ReplaceAll(b.Shows.Text, layout.ValueMark, "74")
 		if f.symbol != "" {
 			b.Symbol = f.symbol
 		}
@@ -509,6 +509,27 @@ func TestRenderButtonUsesTheFilledSymbol(t *testing.T) {
 		p.symbol = filepath.Join(s.d.Dir, filepath.FromSlash(changed))
 		if got := call(t, s, "renderButton", args)["png"]; got == before {
 			t.Errorf("the preview with %q kept the old icon", size)
+		}
+	}
+}
+
+func TestAValueWithoutItsTextIsDrawnAsAnIcon(t *testing.T) {
+	s, _ := pluginService(t)
+	own := putSymbol(t, s.d.Dir, "sc-shields.png", pngFile(t, 12, 12))
+	for _, large := range []string{"false", "true"} {
+		drawn := func(more string) any {
+			t.Helper()
+			return call(t, s, "renderButton", `{"device":"displaypad","large":`+large+`,"button":{"page":1,"position":0,"color":"#ff0000","steps":[],"symbol":"`+own+`"`+more+`}}`)["png"]
+		}
+		plain := drawn(`,"title":""`)
+		if got := drawn(`,"title":"","plugin":"sc","pluginValue":"shields","pluginText":""`); got != plain {
+			t.Errorf("large %s: a value without its text isn't drawn as a button with only an icon", large)
+		}
+		if got := drawn(`,"title":"","titleX":0.5,"titleY":0.5,"titleSize":"large","plugin":"sc","pluginValue":"shields","pluginText":""`); got != plain {
+			t.Errorf("large %s: the place of the text moves the icon", large)
+		}
+		if got := drawn(`,"title":"","plugin":"sc","pluginValue":"shields","pluginText":"{value}"`); got == plain {
+			t.Errorf("large %s: a value with its text has no text", large)
 		}
 	}
 }

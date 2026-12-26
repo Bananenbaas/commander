@@ -312,6 +312,13 @@ func TestPlaceKeepsOnlyStatesTheTargetHas(t *testing.T) {
 			t.Errorf("to %s: plugin %q %q %q", to, b.Plugin, b.PluginValue, b.PluginText)
 		}
 	}
+	valued[0].PluginText = ""
+	for _, to := range []string{devicePad, "kb7"} {
+		got, err := place("copy", devicePad, 1, 0, valued, to, nil, nil, false, nil)
+		if b := got.target[0]; err != nil || b.Title != "" || b.PluginText != "" || (b.Plugin == "sc") != (to == devicePad) {
+			t.Errorf("a value without its text to %s: %+v, %v", to, b, err)
+		}
+	}
 	got, err := place("copy", "kb7", 1, 0, source, "kb7", nil, []string{"gear"}, true, nil)
 	if err != nil || len(got.target) != 2 || got.target[1].Position != 1 || !reflect.DeepEqual(got.source, got.target) {
 		t.Errorf("a copy within the profile: %+v, %v", got, err)

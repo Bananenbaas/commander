@@ -20,9 +20,9 @@ func (m *Manager) Fill(b layout.Button) layout.Button {
 		return b
 	}
 	name, dir, v, on, has := m.shown(*b.Shows)
-	text := OffText(name)
-	if on {
-		text = saying(b.Shows.Text, v, has)
+	text := saying(b.Shows.Text, v, has)
+	if !on && b.Shows.Text != "" {
+		text = OffText(name)
 	}
 	if has && v.Color != nil {
 		b.Color = *v.Color

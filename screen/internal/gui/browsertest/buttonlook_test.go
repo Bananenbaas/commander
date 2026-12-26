@@ -816,7 +816,7 @@ func TestLayoutOfTheLook(t *testing.T) {
 	}
 	buttons := aProfile("b1",
 		aButton(0, "Lights", object{"color": "#1B2540", "symbol": "media/symbols/rocket.png", "font": "media/fonts/A font with a really long name that never ends.ttf"}),
-		aButton(1, "Fuel", object{"plugin": "gauges", "pluginValue": "fuel", "symbol": "media/symbols/folder.png"}))
+		aButton(1, "Fuel", object{"plugin": "gauges", "pluginValue": "fuel", "pluginText": "{value}", "symbol": "media/symbols/folder.png"}))
 	for _, theme := range themes {
 		for device, tab := range map[string][2]string{"KB7": {"kb7", "buttons"}, "DisplayPad": {"displaypad", "displaypad:buttons"}} {
 			for name, do := range cases {
