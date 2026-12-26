@@ -176,8 +176,8 @@ func TestTakeOverPortableKeepsTheCurrentSettings(t *testing.T) {
 		PluginConsentTakenOver: true,
 		PluginConfirm:          map[string][]string{"weather": {"storm"}},
 		FolderLeftovers:        map[string]map[string]string{"d:/old": {"a": "b"}},
-		UpdateNew:              `D:\commander\commander.exe.new`,
-		UpdateOld:              `D:\commander\commander.exe.old`,
+		UpdateNew:              `C:\Example\Commander\commander.exe.new`,
+		UpdateOld:              `C:\Example\Commander\commander.exe.old`,
 	}
 	home, config, file := portableFile(t)
 
