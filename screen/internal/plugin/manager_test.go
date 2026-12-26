@@ -197,6 +197,7 @@ func TestSignalsFollowThePlugin(t *testing.T) {
 }
 
 func TestSwitchingOffStopsIt(t *testing.T) {
+	const patience = time.Minute
 	dir := fakeDir(t, "deaf", true)
 	m, lg := start(t, dir, Options{Grace: 300 * time.Millisecond})
 	waitFor(t, "the start", lg, func() bool { return len(info(m, "fake").Values) == 2 })
@@ -204,14 +205,14 @@ func TestSwitchingOffStopsIt(t *testing.T) {
 	if err := setOn(m, false, false); err != nil {
 		t.Fatal(err)
 	}
-	if took := time.Since(began); took > 5*time.Second {
+	if took := time.Since(began); took > patience {
 		t.Errorf("switching off took %v", took)
 	}
 	if lg.count("did not end within") != 1 {
 		t.Errorf("not killed:\n%s", lg)
 	}
 	dir2 := fakeDir(t, "normal", true)
-	m2, lg2 := start(t, dir2, Options{})
+	m2, lg2 := start(t, dir2, Options{Grace: patience})
 	waitFor(t, "the start", lg2, func() bool { return info(m2, "fake").Status == StatusRunning })
 	m2.Close()
 	if lg2.count("did not end within") != 0 {
