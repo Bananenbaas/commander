@@ -167,11 +167,16 @@
     });
     var row = F.row(words.font, box);
 
+    function sizeNow() {
+      return window.CommanderButtonWork.sizeOf(work) || "medium";
+    }
+
     function pickSize(id) {
-      if (id !== (work.titleSize || "medium")) {
+      if (id !== sizeNow()) {
         ctx.edit("titleSize", function (w) {
           w.titleSize = id === "medium" ? "" : id;
-          window.CommanderButtonSteps.follow(ctx, w);
+          w.isSized = true;
+          w.isSmaller = false;
         });
       }
     }
@@ -179,7 +184,6 @@
     function setFont(font) {
       ctx.edit("font", function (w) {
         w.font = font;
-        window.CommanderButtonSteps.follow(ctx, w);
       });
     }
 
@@ -225,7 +229,7 @@
     return {
       node: row.node, drawn: sayFont,
       refresh: function () {
-        sizes.set(work.titleSize || "medium");
+        sizes.set(sizeNow());
         draw();
         sayFont();
       }

@@ -43,6 +43,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   example while the plugin isn't running. When you choose a value, its name goes
   on the button too, and its icon if the plugin has one. Actions that belong
   together, such as the operator modes of a ship, share one line.
+- Buttons: a new button now gets its text from what it does, until you type your
+  own. For a plugin action with choices, the text shows both on two lines, such as
+  "Landing gear" with "Deploy" under it, so you can tell those buttons apart. A long
+  name gets smaller letters or two lines. Before you go back to v0.3.0-beta.3, read
+  [Going back to an earlier version of Commander](screen/README.md#going-back-to-an-earlier-version-of-commander).
 - Plugins: a plugin can mark an action as dangerous, such as ejecting from a
   ship. A button with that action runs only after you hold it for 1.5 seconds,
   so a single tap does nothing. You can set another time for that button, from 1

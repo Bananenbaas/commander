@@ -282,6 +282,12 @@ This hello uses all of them. Your plugin writes it on one line:
   wherever the entry stands alone, and earlier versions show nothing else.
 - Buttons store only the id, so you can change groups and sets later without
   breaking a button.
+- A new button takes its text from its first action. For a choice of a `set` that is
+  the set's name with the choice under it: "Operator mode", and "Guns" on the second
+  line. For the choice "Toggle" it is the set's name alone. The `name` of an
+  action without a set goes on one line. When it's too long, Commander draws it
+  smaller, then puts it on two lines, and then leaves words out in the middle. So
+  let the start and the end of a name tell your actions apart.
 - When a user picks a value, its name and its icon go on the button too. A
   button that does nothing yet also gets an action: the one with the same name in
   the same `group`, or the choice "Toggle" of the `set` with that name. Commander

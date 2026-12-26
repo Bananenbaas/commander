@@ -218,7 +218,7 @@
         w.steps.splice(at, 1);
         w.steps.splice(at + by, 0, step);
         w.by.steps = "user";
-        S.follow(ctx, w);
+        S.followIcon(ctx, w);
       });
       var row = rowOf(step);
       (by < 0 ? row.up : row.down).focus();
@@ -230,7 +230,7 @@
         w.steps.splice(at, 1);
         w.by.steps = "user";
         on.chosen = w.steps[Math.min(at, w.steps.length - 1)] || null;
-        S.follow(ctx, w);
+        S.followIcon(ctx, w);
       });
       if (on.chosen) {
         rowOf(on.chosen).remove.focus();

@@ -166,3 +166,22 @@ func TestFitTitleCall(t *testing.T) {
 		}
 	}
 }
+
+func TestFitTheNameOfAnAction(t *testing.T) {
+	s, _, _ := buttonDeps(t)
+	for args, want := range map[string]map[string]any{
+		`{"name":true,"title":"Refuel"}`:                                                        {"title": "Refuel", "titleSize": ""},
+		`{"name":true,"title":"Activate docking module 1"}`:                                     {"title": "Activate docking module 1", "titleSize": "small"},
+		`{"name":true,"title":"Activate docking module 1","titleSize":"medium"}`:                {"title": "Activate\ndocking module 1", "titleSize": "medium"},
+		`{"name":true,"title":"Cargo winch: lift or lower the load"}`:                           {"title": "Cargo winch\nlift or lower the load", "titleSize": ""},
+		`{"name":true,"title":"Cargo winch: lift or lower the load","titleX":0.5,"titleY":0.5}`: {"title": "Cargo winch\nlift or lower the load", "titleSize": "small"},
+		`{"title":"Activate docking module 1"}`:                                                 {"title": "Activate docking mod", "titleSize": ""},
+	} {
+		if got := call(t, s, "fitTitle", args); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: %q, want %q", args, got, want)
+		}
+	}
+	if _, err := s.Handle(context.Background(), "fitTitle", json.RawMessage(`{"name":true,"title":"A","font":"media/fonts/gone.ttf"}`)); err == nil || !strings.HasPrefix(err.Error(), "fitTitle: ") {
+		t.Errorf("a font that is gone: %v", err)
+	}
+}

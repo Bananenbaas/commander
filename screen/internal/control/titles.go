@@ -28,21 +28,35 @@ type titleJSON struct {
 	TitleY    *float64 `json:"titleY"`
 	TitleSize string   `json:"titleSize"`
 	Font      string   `json:"font"`
+	Name      bool     `json:"name"`
+}
+
+func (s *Service) styleOf(t titleJSON) (picture.Style, error) {
+	b, err := layout.PreviewButton(s.d.Dir, layout.FileButton{Page: 1, Title: t.Title, TitleX: t.TitleX, TitleY: t.TitleY, TitleSize: t.TitleSize, Font: t.Font})
+	return b.Style(nil), err
 }
 
 func (s *Service) cutTitle(t titleJSON) (string, error) {
-	b, err := layout.PreviewButton(s.d.Dir, layout.FileButton{Page: 1, Title: t.Title, TitleX: t.TitleX, TitleY: t.TitleY, TitleSize: t.TitleSize, Font: t.Font})
+	style, err := s.styleOf(t)
 	if err != nil {
 		return "", err
 	}
-	return picture.CutTitle(b.Style(nil))
+	return picture.CutTitle(style)
+}
+
+func (s *Service) fitName(t titleJSON) (title, size string, err error) {
+	style, err := s.styleOf(t)
+	if err != nil {
+		return "", "", err
+	}
+	return picture.FitName(style)
 }
 
 func (s *Service) titleThatFits(b buttonJSON) string {
 	if b.Picture != "" || b.Plugin != "" {
 		return b.Title
 	}
-	title, err := s.cutTitle(titleJSON{b.Title, b.TitleX, b.TitleY, b.TitleSize, b.Font})
+	title, err := s.cutTitle(titleJSON{Title: b.Title, TitleX: b.TitleX, TitleY: b.TitleY, TitleSize: b.TitleSize, Font: b.Font})
 	if err != nil || title == b.Title {
 		return b.Title
 	}

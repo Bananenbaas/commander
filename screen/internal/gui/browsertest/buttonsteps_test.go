@@ -736,14 +736,14 @@ func TestTextFromTheFirstStep(t *testing.T) {
 func TestTextOfAnActionThatGoes(t *testing.T) {
 	p := newStepsWith(t, screen{setup: withPlugins(thePlugin())}, "")
 	clicking(keyed("pop:group:sc:Ship"), keyed("pop:line:sc:ship_lights_toggle"))(p)
-	same(t, "the text of the action", p.nowTitled(), "Ship lights: toggle")
+	same(t, "the text of the action", p.nowTitled(), "Ship lights")
 	p.js(`testCtx.plugins = function () { return []; }, 0`, nil)
 	clicking(addStep, addable("wait"))(p)
-	same(t, "the text after another step", p.nowTitled(), "Ship lights: toggle")
+	same(t, "the text after another step", p.nowTitled(), "Ship lights")
 	p.setFocus(ofStep("time", 1))
 	p.forward(0)
 	clicking(ofStep("up", 1))(p)
-	same(t, "the text after another order", p.nowTitled(), "Ship lights: toggle")
+	same(t, "the text after another order", p.nowTitled(), "Ship lights")
 }
 
 func TestTextThatFitsOnAButton(t *testing.T) {
@@ -757,13 +757,13 @@ func TestTextThatFitsOnAButton(t *testing.T) {
 		`{ game: "Star Citizen" }`:                                            "Star Citizen",
 		`{ plugin: "gauges", action: "refuel" }`:                              "Refuel",
 		`{ plugin: "gone", action: "refuel" }`:                                "refuel",
-		`{ plugin: "gauges", action: "ship" }`:                                "Ship lights",
+		`{ plugin: "gauges", action: "ship" }`:                                "Ship lights\ntoggle",
 	} {
 		var got string
 		p.js(`(function (work, measured) {
-			CommanderButtonSteps.follow({
+			CommanderButtonSteps.followText({
 				plugins: function () { return [{ id: "gauges", actions: [{ id: "refuel", name: "Refuel" }, { id: "ship", name: "Ship lights: toggle" }] }]; },
-				api: { call: function (name, look) { return Promise.resolve({ title: look.title.slice(0, `+fmt.Sprint(fits)+`) }); } },
+				api: { call: function (name, look) { return Promise.resolve({ title: look.name ? look.title.replace(": ", "\n") : look.title.slice(0, `+fmt.Sprint(fits)+`) }); } },
 				wait: function (field, promise) { measured = promise; },
 				edit: function (field, fn) { fn(work); }
 			}, work);
@@ -818,7 +818,7 @@ func TestPluginActionFromTheMenu(t *testing.T) {
 	same(t, "the headings", p.heads(), "Commander / SC Link (unofficial) / Music | What it can do")
 	clicking(keyed("pop:group:sc:Ship"), keyed("pop:line:sc:ship_lights_toggle"))(p)
 	p.focus("after an action", "pop:action:0")
-	same(t, "the text of the button", p.nowTitled(), "Ship lights: toggle")
+	same(t, "the text of the button", p.nowTitled(), "Ship lights")
 	clicking(addStep)(p)
 	p.searchFor("ship lights off")
 	same(t, "what a search finds", p.offers(), []string{"Ship lights | Off now"})

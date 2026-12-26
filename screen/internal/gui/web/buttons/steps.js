@@ -64,7 +64,7 @@
 
   function nameOfAction(ctx, work, step) {
     var key = step.plugin + "\n" + step.action;
-    var name = window.CommanderButtonValue.nameOf(foundAction(ctx, step));
+    var name = window.CommanderOffers.titleOf(foundAction(ctx, step));
     work.names = work.names || {};
     if (name || !work.names[key]) {
       work.names[key] = name || step.action;
@@ -88,41 +88,75 @@
     return { open: W.onButton.open, game: step.game, state: W.onButton.light }[kind] || "";
   }
 
-  function fitted(ctx, work, whole, least) {
+  function take(work, fits) {
+    work.text = fits.text;
+    work.isSmaller = fits.isSmaller;
+  }
+
+  function measured(ctx, work, mine, onAnswer) {
     var by = work.by.text;
-    var text = short(whole, LONGEST_TEXT);
-    var look = { title: text, titleSize: work.titleSize, font: work.font };
-    if (work.fits && D.alike(work.fits.look, look)) {
-      return work.fits.text;
+    if (work.fits && D.alike(work.fits.look, mine.look)) {
+      return work.fits;
     }
-    var mine = { look: look, text: text };
     work.fits = mine;
-    ctx.wait("title", ctx.api.call("fitTitle", look).then(function (res) {
-      var fits = res && res.title;
-      if (!fits || fits === text) {
-        return;
+    ctx.wait("title", ctx.api.call("fitTitle", mine.look).then(function (res) {
+      if (res && res.title) {
+        onAnswer(res);
       }
-      mine.text = least || short(text, fits.length);
-      if (work.fits === mine && work.by.text === by) {
+      if (work.fits === mine && work.by.text === by && (work.text !== mine.text || work.isSmaller !== mine.isSmaller)) {
         ctx.edit("title", function (w) {
-          w.text = mine.text;
+          take(w, mine);
         });
       }
     }, function () {}));
-    return text;
+    return mine;
   }
 
-  function follow(ctx, work) {
-    var first = work.steps.filter(function (step) {
+  function cutText(ctx, work, whole, least) {
+    var text = short(whole, LONGEST_TEXT);
+    var mine = { look: { title: text, titleSize: work.titleSize, font: work.font }, text: text, isSmaller: false };
+    return measured(ctx, work, mine, function (fits) {
+      mine.text = fits.title === text ? text : least || short(text, fits.title.length);
+    });
+  }
+
+  function wholeName(ctx, work, name) {
+    var at = work.titleX === null ? null : 0.5;
+    var look = { title: name, titleSize: work.titleSize || (work.isSized ? "medium" : ""), font: work.font, titleX: at, titleY: at, name: true };
+    var last = work.fits && work.fits.look.title === name ? work.fits : { text: name, isSmaller: false };
+    var mine = { look: look, text: last.text, isSmaller: last.isSmaller };
+    return measured(ctx, work, mine, function (fits) {
+      mine.text = fits.title;
+      mine.isSmaller = !look.titleSize && fits.titleSize === "small";
+    });
+  }
+
+  function firstNamed(ctx, work) {
+    return work.steps.filter(function (step) {
       return !!textOf(ctx, work, step);
     })[0];
-    if (work.by.text === "value") {
-      work.text = fitted(ctx, work, work.value.name, "");
-    } else if (work.by.text === "step") {
-      work.text = first ? fitted(ctx, work, textOf(ctx, work, first), kindOf(first) === "keys" ? K.capLabel(first.keys[first.keys.length - 1]) : "") : "";
+  }
+
+  function followStep(ctx, work, step) {
+    var kind = step ? kindOf(step) : "";
+    var text = step ? textOf(ctx, work, step) : "";
+    if (!step) {
+      return { text: "", isSmaller: false };
     }
+    return kind === "plugin" ? wholeName(ctx, work, text) : cutText(ctx, work, text, kind === "keys" ? K.capLabel(step.keys[step.keys.length - 1]) : "");
+  }
+
+  function followText(ctx, work) {
+    if (work.by.text === "value") {
+      take(work, cutText(ctx, work, work.value.name, ""));
+    } else if (work.by.text === "step") {
+      take(work, followStep(ctx, work, firstNamed(ctx, work)));
+    }
+  }
+
+  function followIcon(ctx, work) {
     if (work.by.symbol === "step") {
-      bringIcon(ctx, work, first);
+      bringIcon(ctx, work, firstNamed(ctx, work));
     }
   }
 
@@ -143,7 +177,7 @@
       var light = work.steps.filter(isLight);
       work.steps = acting(work.steps).concat(steps, light);
       work.by.steps = "user";
-      follow(ctx, work);
+      followIcon(ctx, work);
     });
   }
 
@@ -152,7 +186,7 @@
       ctx.edit(isLight(step) ? "state" : "action", function (work) {
         fn(step, work);
         work.by.steps = "user";
-        follow(ctx, work);
+        followIcon(ctx, work);
       });
     }
   }
@@ -486,5 +520,5 @@
     };
   }
 
-  window.CommanderButtonSteps = { row: row, own: own, fresh: fresh, put: put, change: change, follow: follow, acting: acting, kindOf: kindOf };
+  window.CommanderButtonSteps = { row: row, own: own, fresh: fresh, put: put, change: change, followText: followText, followIcon: followIcon, acting: acting, kindOf: kindOf };
 })();
