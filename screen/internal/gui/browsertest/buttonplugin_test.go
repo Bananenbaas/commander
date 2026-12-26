@@ -577,7 +577,7 @@ func TestValueNow(t *testing.T) {
 	clicking(popupCancel)(p)
 	p.fromNow()
 	p.forward(5 * time.Second)
-	same(t, "the calls after it closed", len(p.askedFor("values")), 0)
+	same(t, "the calls after it closed, for the page", len(p.askedFor("values")), 5)
 }
 
 func TestValueOfAPluginThatIsOff(t *testing.T) {

@@ -30,7 +30,14 @@
     n.hidden = !text;
   }
 
-  function errorsOf(list, drawn) {
+  function showPicture(img, src) {
+    img.hidden = !src;
+    if (src && img.getAttribute("src") !== src) {
+      img.src = src;
+    }
+  }
+
+  function errorsOf(list, notDrawn) {
     function said(at) {
       return list.filter(function (e) {
         return (DOES.indexOf(e.field) >= 0) === at;
@@ -38,7 +45,7 @@
         return e.message;
       });
     }
-    return { shows: (drawn.error ? [drawn.error] : []).concat(said(false)), does: said(true) };
+    return { shows: (notDrawn ? [notDrawn] : []).concat(said(false)), does: said(true) };
   }
 
   function show(line) {
@@ -150,6 +157,8 @@
     var asked = 0;
     var news = newLines(store, lines, isFree);
     var watch = new ResizeObserver(size);
+    var notDrawn = "";
+    var followValues = window.CommanderLiveValues.follow({ api: api, pictures: pictures, shown: withAValue, changed: drawNews });
 
     function size() {
       var now = node.closest(".main");
@@ -246,6 +255,12 @@
       return !popup.isOpen() && node.getClientRects().length > 0 && !node.querySelector(".dragging");
     }
 
+    function withAValue() {
+      return document.visibilityState !== "visible" || set.hidden || !isFree() ? [] : store.list().filter(function (button) {
+        return button.page === grid.page() && !!button.plugin;
+      });
+    }
+
     function deleteChosen() {
       store.remove({ page: grid.page(), position: grid.position() });
       grid.focus();
@@ -283,6 +298,22 @@
       });
     }
 
+    function drawPictures() {
+      var button = chosen();
+      var drawn = button ? pictures.large(button) : { src: "", error: "" };
+      grid.draw();
+      showPicture(picture, drawn.src);
+      return drawn.error;
+    }
+
+    function drawNews() {
+      if (set.hidden || drawPictures() !== notDrawn) {
+        draw();
+      } else {
+        goals.refresh();
+      }
+    }
+
     function draw() {
       sizeSoon();
       tellDirty();
@@ -296,20 +327,15 @@
         return;
       }
       var button = chosen();
-      var drawn = button ? pictures.large(button) : { src: "", error: "" };
-      var src = drawn.src;
-      grid.draw();
+      followValues();
+      notDrawn = drawPictures();
       if (pages) {
         pages.draw();
       }
       large.classList.toggle("none", !button);
       actions.hidden = !button;
-      picture.hidden = !src;
-      if (src && picture.getAttribute("src") !== src) {
-        picture.src = src;
-      }
       goals.refresh();
-      cards.draw(button, errorsOf(store.errorsAt(grid.page(), grid.position()), drawn));
+      cards.draw(button, errorsOf(store.errorsAt(grid.page(), grid.position()), notDrawn));
     }
 
     store.onChange(function (fresh) {
@@ -331,7 +357,7 @@
       }
     });
     node.addEventListener("dragend", news.look);
-    pictures.onDrawn(draw);
+    pictures.onDrawn(drawNews);
     grid.onChoose(draw);
     grid.onOpen(change);
     grid.onFailed(placingFailed);

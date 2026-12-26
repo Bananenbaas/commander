@@ -10,6 +10,7 @@
     var D = window.CommanderButtonDraft;
     var drawn = {};
     var asked = {};
+    var followed = {};
     var frames = {};
     var used = { large: [], small: [] };
     var round = 0;
@@ -30,7 +31,14 @@
         var old = keys.shift();
         delete drawn[old];
         delete asked[old];
+        delete followed[old];
       }
+    }
+
+    function forget(button) {
+      ["", "large "].forEach(function (size) {
+        delete asked[size + D.lookKey(button)];
+      });
     }
 
     function ask(button, key, large) {
@@ -92,10 +100,17 @@
       frame: function (path) {
         return frames[path] || null;
       },
+      follow: function (button, state) {
+        var key = D.lookKey(button);
+        var isStale = followed[key] ? followed[key] !== state : !!asked[key];
+        followed[key] = state;
+        if (isStale) {
+          forget(button);
+        }
+        return isStale;
+      },
       fresh: function (button) {
-        ["", "large "].forEach(function (size) {
-          delete asked[size + D.lookKey(button)];
-        });
+        forget(button);
         tell();
       },
       again: function () {

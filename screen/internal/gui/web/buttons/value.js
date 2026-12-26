@@ -8,7 +8,7 @@
   var Offers = window.CommanderOffers;
   var Work = window.CommanderButtonWork;
   var D = window.CommanderButtonDraft;
-  var LOOK_EVERY = 1000;
+  var Live = window.CommanderLiveValues;
 
   function el(tag, cls, kids) {
     var n = document.createElement(tag);
@@ -88,7 +88,7 @@
 
   function live(ctx, node, draw) {
     var data = Offers.answers(ctx, look, tell);
-    var timer = window.setInterval(tick, LOOK_EVERY);
+    var timer = window.setInterval(tick, Live.LOOK_EVERY);
     var asked = "";
     var last = "";
     var said = "";
@@ -113,8 +113,7 @@
       if (!c) {
         return;
       }
-      var found = Offers.find(ctx.plugins(), "values", c.plugin, c.id);
-      var now = JSON.stringify([c, found.running, found.name, found.running && valueOf(c)]);
+      var now = Live.stateOf(ctx.plugins(), data, c.plugin, c.id).key;
       if (now !== last) {
         last = now;
         ctx.pictures.fresh(ctx.button());
@@ -127,7 +126,7 @@
       var found = c && Offers.find(ctx.plugins(), "values", c.plugin, c.id);
       if (found && found.running) {
         asked = c.plugin;
-        data.askValues([{ plugin: c.plugin, name: found.name, running: true, groups: [found.line] }]);
+        Live.ask(data, c.plugin, found);
       }
     }
 

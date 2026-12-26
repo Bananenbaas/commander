@@ -657,6 +657,12 @@
     return copy({ id: m.id, result: result });
   }
 
+  function isSilent() {
+    return held.concat(plans.alive || []).some(function (one) {
+      return one.wait || one.call === "alive" && !one.isExtra;
+    });
+  }
+
   function onCall(text) {
     var m = JSON.parse(text);
     setTimeout(function () {
@@ -671,6 +677,10 @@
     var go = function () {
       send(early || answerTo(m, plan));
     };
+    if (isSilent() && (m.call === "alive" && !plan.wait || m.call === "plugins" && m.args && m.args.values)) {
+      held.push({ call: "alive", go: go, isExtra: true });
+      return;
+    }
     if (plan.wait) {
       held.push({ call: m.call, go: go });
       return;
@@ -705,7 +715,9 @@
       waiting.forEach(function (h) {
         h.go();
       });
-      return waiting.length;
+      return waiting.filter(function (h) {
+        return !h.isExtra;
+      }).length;
     },
     emit: emit
   };

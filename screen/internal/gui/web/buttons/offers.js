@@ -178,6 +178,9 @@
     }
 
     return {
+      has: function (plugin) {
+        return values.has(plugin);
+      },
       value: function (line) {
         var of = values.get(line.plugin);
         return of && Object.prototype.hasOwnProperty.call(of, line.id) ? of[line.id] : null;
