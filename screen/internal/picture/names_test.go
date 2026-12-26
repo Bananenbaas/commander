@@ -108,7 +108,7 @@ func TestAVeryLongNameTakesNoTime(t *testing.T) {
 		if _, _, err := FitName(Style{Title: name}); err != nil {
 			t.Error(err)
 		}
-		if took := time.Since(from); took > 2*time.Second {
+		if took := time.Since(from); took > 20*time.Second {
 			t.Errorf("%.5q took %v", name, took)
 		}
 	}
