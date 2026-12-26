@@ -5,3 +5,5 @@
 package keys
 
 func LockHeld() bool { return false }
+
+func SystemHeld(logf func(string, ...any)) *Held { return nil }

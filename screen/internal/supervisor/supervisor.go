@@ -258,6 +258,7 @@ type Supervisor struct {
 	audio     run.Audio
 	trace     *device.Trace
 	judge     *device.Judge
+	held      *keys.Held
 	served    atomic.Bool
 	locks     heldLocks
 
@@ -392,6 +393,7 @@ func New(dir string, o Options) (*Supervisor, error) {
 		if o.Switch != nil {
 			exec.Game = o.Switch.SwitchTo
 		}
+		s.held = keys.SystemHeld(s.logf)
 		s.loop = s.runLoop(exec, o.Signals, o.Switch)
 	}
 	s.locks = locks
@@ -876,6 +878,7 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 		}
 	}()
 	defer s.endQueue()
+	defer s.watchHeld(ctx)()
 	defer func() {
 		s.stopLoop()
 		s.update(func(st *State) bool {
@@ -1228,7 +1231,9 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 	s.applyDone = ch
 	go func() {
 		defer panics.Log()
+		done := s.held.Doing(o.String())
 		summary, err := s.apply(apply.WithProgress(ctx, s.progress), cfg, full)
+		done()
 		ch <- applyResult{op: o, cfg: cfg, summary: summary, err: err}
 	}()
 }
@@ -1325,7 +1330,9 @@ func (s *Supervisor) startDefaults(ctx context.Context, o op) {
 	s.applyDone = ch
 	go func() {
 		defer panics.Log()
+		done := s.held.Doing(o.String())
 		summary, began, err := s.work(apply.WithProgress(ctx, s.progress), job, doubt)
+		done()
 		ch <- applyResult{op: o, cfg: cfg, prev: prev, summary: summary, began: began, err: err}
 	}()
 }
@@ -1447,7 +1454,7 @@ func (s *Supervisor) runLoop(exec *action.Executor, signals func() map[string]bo
 				if err != nil {
 					return nil, err
 				}
-				return kb, nil
+				return notedKeyboard{kb, s.held}, nil
 			},
 			Running:  procs.Running,
 			Exec:     exec,
@@ -1472,12 +1479,15 @@ func (s *Supervisor) runLoop(exec *action.Executor, signals func() map[string]bo
 		if len(stacks) > 0 {
 			deps.Light = light.NewEngine(stacks, time.Now())
 			keyCtx, endKeys := context.WithCancel(ctx)
-			ch, err := keys.Listen(keyCtx)
+			s.held.Reading(true)
+			ch, err := keys.Listen(keyCtx, s.held.Key)
 			if err != nil {
 				endKeys()
+				s.held.Reading(false)
 				deps.Logf("ripple and key toggles are off: %v", err)
 			} else {
 				deps.Keys = ch
+				defer s.held.Reading(false)
 				defer stopKeys(endKeys, ch, s.logf)
 			}
 		}

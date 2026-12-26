@@ -63,7 +63,7 @@ func sysfsValue(path string) string {
 	return strings.ToLower(strings.TrimSpace(string(b)))
 }
 
-func Listen(ctx context.Context) (<-chan Event, error) {
+func Listen(ctx context.Context, seen func(Event)) (<-chan Event, error) {
 	paths, err := findEventNodes(inputClass, devInput)
 	if err != nil {
 		return nil, err
@@ -99,7 +99,7 @@ func Listen(ctx context.Context) (<-chan Event, error) {
 			defer panics.Log()
 			defer wg.Done()
 			defer f.Close()
-			readNode(f, out)
+			readNode(f, out, seen)
 		}(f)
 	}
 	done := make(chan struct{})
@@ -122,7 +122,7 @@ func Listen(ctx context.Context) (<-chan Event, error) {
 	return out, nil
 }
 
-func readNode(r io.Reader, out chan<- Event) {
+func readNode(r io.Reader, out chan<- Event, seen func(Event)) {
 	buf := make([]byte, evdevSize*readEvents)
 	for {
 		n, err := r.Read(buf)
@@ -135,10 +135,7 @@ func readNode(r io.Reader, out chan<- Event) {
 			if !ok {
 				continue
 			}
-			select {
-			case out <- Event{Key: key, Down: value == 1, At: time.Now()}:
-			default:
-			}
+			deliver(out, seen, Event{Key: key, Down: value == 1, At: time.Now()})
 		}
 		if err != nil {
 			return
