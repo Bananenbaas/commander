@@ -133,7 +133,7 @@ func TestSmallViewGrows(t *testing.T) {
 	by := func(key string) func(*page) {
 		return func(p *page) { p.setFocus(smallView); p.press(key, 0) }
 	}
-	ways := map[string]func(*page){"the pointer": func(p *page) { p.hover(inView) }, "Enter": by("Enter"), "Space": by(" ")}
+	ways := map[string]func(*page){"a click": func(p *page) { p.click(inView) }, "Enter": by("Enter"), "Space": by(" ")}
 	each(t, map[string]struct{ page, tab string }{
 		"KB7":        {"kb7", "buttons"},
 		"DisplayPad": {"displaypad", "displaypad:buttons"},
@@ -192,38 +192,96 @@ func TestSmallViewByKeyboard(t *testing.T) {
 	p.grows("without the focus", false)
 	p.click(smallView)
 	p.focus("after a click with the mouse", "pop:kind:text")
+	p.grows("after a click with the mouse", true)
+}
+
+func (p *page) atField() bool {
+	p.t.Helper()
+	var reached bool
+	p.js(`(function (n) {
+		var r = n.getBoundingClientRect();
+		return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === n;
+	}(document.querySelector('`+popupText+`')))`, &reached)
+	return reached
+}
+
+func (p *page) typed() string {
+	p.t.Helper()
+	var is string
+	p.js(`(function (n) { return document.activeElement === n ? n.value.slice(n.selectionStart, n.selectionEnd) : "elsewhere"; }(document.querySelector('`+popupText+`')))`, &is)
+	return is
+}
+
+func (p *page) cursor() string {
+	p.t.Helper()
+	var out string
+	p.js(`getComputedStyle(document.querySelector('`+inView+`')).cursor`, &out)
+	return out
 }
 
 func TestSmallViewUnderThePointer(t *testing.T) {
-	p := open(t, screen{})
-	clicking(at(0), changeShows)(p)
-	p.hover(inView)
-	p.grows("under the pointer", true)
-	p.press("Escape", 0)
-	p.grows("after Escape under the pointer", false)
-	p.popupOpen("after Escape under the pointer", true)
-	p.pointAway()
-	p.hover(inView)
-	p.grows("under the pointer again", true)
-	p.pointAway()
-	p.grows("without the pointer", false)
+	each(t, map[string]struct{ page, tab string }{
+		"KB7":        {"kb7", "buttons"},
+		"DisplayPad": {"displaypad", "displaypad:buttons"},
+	}, func(t *testing.T, c struct{ page, tab string }) {
+		for _, size := range []struct{ width, height int }{{1150, 950}, {900, 600}} {
+			p := open(t, screen{width: size.width, height: size.height})
+			p.visitTab(c.page, c.tab)
+			where := fmt.Sprint(" at ", size.width)
+			clicking(at(0), changeShows)(p)
+			p.pointAway()
+			p.write(popupText, "Hello")
+			p.js(`document.querySelector('`+popupText+`').setSelectionRange(1, 4)`, nil)
+			picked := p.typed()
+			same(t, "the letters picked"+where, len(picked), 3)
 
-	under := p.middle(inView)
-	clicking(popupCancel)(p)
-	p.setFocus(changeShows)
-	p.mouse("Moved", under, 0)
-	p.forward(0)
-	p.press("Enter", 0)
-	p.forward(time.Second)
-	p.drawn()
-	p.popupOpen("over the pointer", true)
-	p.grows("when the popup opens under a still pointer", false)
-	under.X += 2
-	p.mouse("Moved", under, 0)
-	p.forward(0)
-	p.grows("once the pointer moves", true)
+			p.hover(inView)
+			p.forward(time.Second)
+			p.grows("under a resting pointer"+where, false)
+			same(t, "the text field is in reach under it"+where, p.atField(), true)
+			same(t, "the cursor on the small view"+where, p.cursor(), "zoom-in")
+
+			p.click(inView)
+			p.drawn()
+			p.grows("after a click"+where, true)
+			same(t, "what is selected in the text field after a click"+where, p.typed(), picked)
+			same(t, "the cursor on the large view"+where, p.cursor(), "zoom-out")
+			p.click(inView)
+			p.grows("after a second click"+where, false)
+			p.hover(smallView)
+			p.grows("with the pointer still there"+where, false)
+
+			p.click(inView)
+			p.pointAway()
+			p.grows("after the pointer left"+where, false)
+			same(t, "what is selected in the text field after the pointer left"+where, p.typed(), picked)
+			p.hover(inView)
+			p.grows("after the pointer came back"+where, false)
+
+			p.click(inView)
+			p.press("Escape", 0)
+			p.grows("after Escape"+where, false)
+			p.popupOpen("after Escape"+where, true)
+			same(t, "what is selected in the text field after Escape"+where, p.typed(), picked)
+
+			p.pointAway()
+			p.setFocus(smallView)
+			p.press("Enter", 0)
+			p.mouse("Moved", point{X: 600, Y: 4}, 0)
+			p.forward(0)
+			p.grows("opened by the keyboard, the pointer elsewhere"+where, true)
+			p.hover(inView)
+			p.grows("then under the pointer"+where, true)
+			p.pointAway()
+			p.grows("then left by the pointer"+where, false)
+
+			p.press(" ", 0)
+			p.grows("after the space bar"+where, true)
+			p.setFocus(popupText)
+			p.grows("without the focus"+where, false)
+		}
+	})
 }
-
 func TestSmallViewStillness(t *testing.T) {
 	p := open(t, screen{})
 	clicking(at(0), changeShows)(p)

@@ -24,8 +24,6 @@
     var node = el("button", "bloupe");
     var view = el("span", "bloupe-view");
     var open = false;
-    var under = false;
-    var shut = false;
     node.type = "button";
     node.setAttribute("data-key", "pop:device");
     node.setAttribute("aria-label", ctx.words.picture.larger);
@@ -45,37 +43,21 @@
     node.addEventListener("mousedown", function (e) {
       e.preventDefault();
     });
-    node.addEventListener("click", function (e) {
-      if (!e.detail) {
-        open = !isLarge();
-        shut = !open;
-        grow();
-      }
+    node.addEventListener("click", function () {
+      grow(!open);
     });
-    node.addEventListener("blur", function () {
-      open = false;
-      grow();
-    });
-    view.addEventListener("mousemove", function (e) {
-      if (!under && (e.movementX || e.movementY)) {
-        under = true;
-        shut = false;
-        grow();
-      }
-    });
-    view.addEventListener("mouseleave", function () {
-      under = false;
-      grow();
-    });
-    grow();
+    node.addEventListener("blur", shrink);
+    view.addEventListener("mouseleave", shrink);
+    grow(false);
 
-    function isLarge() {
-      return open || under && !shut;
+    function shrink() {
+      grow(false);
     }
 
-    function grow() {
-      node.classList.toggle("large", isLarge());
-      node.setAttribute("aria-expanded", isLarge() ? "true" : "false");
+    function grow(large) {
+      open = large;
+      node.classList.toggle("large", open);
+      node.setAttribute("aria-expanded", open ? "true" : "false");
     }
 
     function measure() {
@@ -124,12 +106,10 @@
         draw();
       },
       closeFirst: function () {
-        if (!isLarge()) {
+        if (!open) {
           return false;
         }
-        open = false;
-        shut = true;
-        grow();
+        shrink();
         return true;
       }
     };
