@@ -54,10 +54,11 @@
       return s.queued.concat(s.placing || []);
     };
     s.follow = function (before, after) {
-      var o = s.opened;
-      if (o && D.alike(D.find(before, o.page, o.position), o.was)) {
-        o.was = D.copy(D.find(after, o.page, o.position));
-      }
+      (s.opened ? s.opened.places : []).forEach(function (at) {
+        if (D.alike(D.find(before, at.page, at.position), at.was)) {
+          at.was = D.copy(D.find(after, at.page, at.position));
+        }
+      });
       s.sending().concat(s.grabbed || []).forEach(function (one) {
         if (D.sameButton(D.find(before, one.page, one.position), one.was)) {
           one.was = D.copy(D.find(after, one.page, one.position));
@@ -526,7 +527,7 @@
       save: saves.save,
       opened: saves.open,
       isStill: saves.isStill,
-      saveButton: saves.saveButton,
+      saveButtons: saves.saveButtons,
       keep: saves.keep,
       discard: function () {
         s.placing = s.held = null;

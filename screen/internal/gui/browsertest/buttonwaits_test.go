@@ -23,7 +23,8 @@ func init() {
 
 const (
 	deleteButton = `[data-key="button:delete"]`
-	dragHint     = "Drag a button to another spot, or onto a game profile to move it there. Hold Ctrl to copy."
+	dragHint     = selectHint + " / " + dragOnly
+	dragOnly     = "Drag a button to another spot, or onto a game profile to move it there. Hold Ctrl to copy."
 	kb7Waits     = "You have unsaved changes in Buttons. / Save / Discard"
 	padWaits     = "You have unsaved changes in Buttons. / Save / Discard"
 	firstPage    = "Lights Horn Map Radio Camera Reset Chat - - - - -"

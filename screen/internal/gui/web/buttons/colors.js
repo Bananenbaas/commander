@@ -116,7 +116,8 @@
     input.addEventListener("blur", writeCode);
 
     function now() {
-      return (ctx.work[field] || window.CommanderButtonDraft.paints()[0].value).toUpperCase();
+      var color = ctx.read(field);
+      return color === window.CommanderMixed.ID ? ctx.mixed(field)[0] : color;
     }
 
     function setColor(color) {

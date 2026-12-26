@@ -75,6 +75,9 @@
     text: "Text",
     plugin: "Plugin",
     picture: "Picture",
+    either: function (kinds) {
+      return kinds.map(function (kind, i) { return i ? kind.toLowerCase() : kind; }).join(kinds.length > 2 ? ", " : " or ").replace(/, (?=[^,]*$)/, ", or ");
+    },
     textOnButton: "Text on the button",
     choosePicture: "Choose picture",
     choosing: "Choosing",
@@ -136,6 +139,25 @@
     fromPlugin: "From the plugin",
     paints: { blue: "Blue", orange: "Orange", green: "Green", red: "Red", purple: "Purple", yellow: "Yellow", white: "White", dark: "Dark" },
     fonts: ["Barlow Condensed SemiBold", "Orbitron", "Rajdhani SemiBold", "Share Tech Mono"]
+  };
+
+  var several = {
+    how: "Hold Ctrl or Shift while you click to select several buttons.",
+    back: "Press Esc to select only one button.",
+    selected: function (n) { return n + " buttons selected"; },
+    shows: "What these buttons show",
+    does: "What these buttons do",
+    look: function (n) { return "How these " + n + " buttons look"; },
+    mixed: "Mixed",
+    steps: "Steps",
+    selectOne: "Select one button to change this.",
+    keepOwn: "Each button keeps its own text, icon, and steps.",
+    onlyPictures: "Buttons that show only a picture have no color or font to change.",
+    keepText: function (names) {
+      return names.length > 1 ? names.length + " buttons keep their text, because they have nothing else to show." :
+        names.length ? names[0] + " keeps its text, because it has nothing else to show." : "";
+    },
+    problem: function (name, message) { return name + ": " + message; }
   };
 
   var steps = {
@@ -285,7 +307,7 @@
   };
 
   window.CommanderButtonWords = {
-    page: page, shows: shows, picture: picture, looks: looks, steps: steps, runs: runs, recording: recording,
+    page: page, shows: shows, picture: picture, looks: looks, several: several, steps: steps, runs: runs, recording: recording,
     checks: checks, popup: popup, menu: menu, place: place, danger: danger
   };
 })();

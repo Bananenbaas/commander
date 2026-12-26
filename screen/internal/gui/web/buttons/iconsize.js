@@ -19,12 +19,21 @@
     return work.frame && work.asText && work.titleColor === window.CommanderButtonDraft.white();
   }
 
+  function sizeOf(work) {
+    var room = roomOf(work);
+    var isOwn = work.symbolSize === null;
+    return {
+      isOwn: isOwn, most: room.most,
+      size: !isOwn ? Math.min(work.symbolSize, room.most) : isAsBefore(work) ? ROOM["frame and text"].own : room.own
+    };
+  }
+
   function create(ctx) {
     var F = ctx.fields;
     var words = ctx.words.looks;
-    var work = ctx.work;
+    var Mixed = window.CommanderMixed;
     var slide = F.slider({ key: "pop:icon-size", min: LEAST, max: 100, step: 1, onInput: put, say: function (size) {
-      return size + "%";
+      return ctx.read("symbolSize") === Mixed.ID ? "" : size + "%";
     } });
     var input = slide.node.querySelector("input");
     var reset = F.small({ key: "pop:icon-size:reset", text: words.ownSize, onClick: function () {
@@ -32,6 +41,10 @@
       input.focus();
     } });
     var row = F.row(words.iconSize, slide.node);
+    var mixed = Mixed.lead(ctx, { field: "symbolSize", key: "pop:icon-size", put: function (first) {
+      mixed.node.remove();
+      slide.node.prepend.apply(slide.node, first);
+    } });
     slide.node.appendChild(reset);
     window.CommanderCrop.holdRedraws(input);
 
@@ -44,16 +57,21 @@
     return {
       node: row.node,
       refresh: function () {
-        var room = roomOf(work);
-        var isOwn = work.symbolSize === null;
-        var size = !isOwn ? Math.min(work.symbolSize, room.most) : isAsBefore(work) ? ROOM["frame and text"].own : room.own;
-        input.max = String(room.most);
-        slide.set(size, Math.min(LEAST, size));
-        reset.hidden = isOwn;
+        var is = ctx.iconSize();
+        var isMixed = ctx.read("symbolSize") === Mixed.ID;
+        mixed.refresh();
+        input.max = String(is.most);
+        slide.set(is.size, Math.min(LEAST, is.size));
+        slide.node.classList.toggle("is-mixed", isMixed);
+        mixed.node.setAttribute("aria-pressed", isMixed ? "true" : "false");
+        if (isMixed) {
+          input.setAttribute("aria-valuetext", ctx.words.several.mixed);
+        }
+        reset.hidden = is.isOwn;
         row.say(ctx.errors("symbolSize"));
       }
     };
   }
 
-  window.CommanderIconSize = { create: create };
+  window.CommanderIconSize = { create: create, sizeOf: sizeOf };
 })();

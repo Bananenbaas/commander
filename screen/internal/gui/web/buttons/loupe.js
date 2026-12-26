@@ -35,7 +35,7 @@
       var picture = el("img");
       picture.alt = "";
       picture.draggable = false;
-      place.classList.toggle("here", position === ctx.place.position);
+      place.classList.toggle("here", !!ctx.at(position));
       place.appendChild(picture);
       view.appendChild(place);
       return { position: position, node: place, picture: picture };
@@ -85,9 +85,9 @@
     function draw() {
       var list = ctx.list();
       places.forEach(function (p) {
-        var here = p.position === ctx.place.position;
-        var button = here ? ctx.button() : D.find(list, ctx.place.page, p.position);
-        var drawn = here ? ctx.preview() : button ? ctx.pictures.get(button) : { src: "" };
+        var here = ctx.at(p.position);
+        var button = here ? here.button : D.find(list, ctx.place.page, p.position);
+        var drawn = here ? here.drawn : button ? ctx.pictures.get(button) : { src: "" };
         p.node.classList.toggle("empty", !button);
         if (!drawn) {
           return;

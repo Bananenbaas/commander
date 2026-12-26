@@ -6,14 +6,7 @@
   var D = window.CommanderButtonDraft;
   var F = window.CommanderFields;
   var P = window.CommanderButtonParts;
-  var Work = window.CommanderButtonWork;
   var Frame = window.CommanderButtonPopupFrame;
-  var STEPS = {
-    1: { name: W.shows.heading, parts: ["shows"] },
-    2: { name: W.looks.heading, parts: ["flips", "words", "crop", "look"] },
-    3: { name: W.steps.heading, parts: ["does"] }
-  };
-  var RUNS = ["action", "state", "mode", "confirm"];
   var STEP_OF = { title: 1, plugin: 1, picture: 1, symbol: 2, symbolSize: 2, color: 2, titleColor: 2, font: 2, action: 3, mode: 3, confirm: 3, state: 3 };
 
   function turns() {
@@ -33,10 +26,10 @@
     };
   }
 
-  function names() {
+  function names(steps) {
     var out = {};
-    Object.keys(STEPS).forEach(function (step) {
-      out[step] = STEPS[step].name;
+    Object.keys(steps).forEach(function (step) {
+      out[step] = steps[step].name;
     });
     return out;
   }
@@ -88,7 +81,7 @@
     };
   }
 
-  function makeContext(p, api, store, pictures, saving, act) {
+  function makeContext(p, what, api, store, pictures, saving, act) {
     var device = api.device;
     function listed(name) {
       return function () {
@@ -96,38 +89,25 @@
         return Array.isArray(list) ? list : [];
       };
     }
-    var latest = pictures.latest();
-    function button() {
-      return Work.finish(p.work);
-    }
-    return {
-      api: api, device: device, words: W, fields: F, pictures: pictures, work: p.work, isNew: p.isNew, place: p.place,
+    return Object.assign({
+      api: api, device: device, words: W, fields: F, pictures: pictures, work: what.work, place: p.places[0],
       step: function () {
         return p.step;
       },
-      edit: act.edit, wait: saving.wait, turns: turns(), errors: p.problems.ask, deeper: act.deeper, up: act.up, say: act.say, button: button,
-      preview: function () {
-        return latest(button());
-      },
-      isCut: function () {
-        var drawn = latest(button());
-        return !!drawn && !!drawn.cut;
-      },
+      edit: act.edit, wait: saving.wait, turns: turns(), errors: p.problems.ask, deeper: act.deeper, up: act.up, say: act.say,
       list: function () {
-        return D.sorted(store.list().filter(function (b) {
-          return b.page !== p.place.page || b.position !== p.place.position;
-        }).concat(button()));
+        return D.sorted(p.places.reduce(D.without, store.list()).concat(what.finish()));
       },
       states: function () {
         var saved = store.saved();
         return saved && Array.isArray(saved.states) ? saved.states : [];
       },
       plugins: listed("plugins"), games: listed("games")
-    };
+    }, what.context);
   }
 
-  function fillSide(ctx, ui) {
-    var stage = window.CommanderButtonStage.create(ctx);
+  function fillSide(what, ctx, ui) {
+    var stage = what.stage(ctx);
     var loupe = window.CommanderButtonLoupe.create(ctx);
     ui.side.appendChild(stage.node);
     ui.side.appendChild(loupe.node);
@@ -187,22 +167,21 @@
   }
 
   function run(o, api, store, pictures, on) {
-    var button = store.at(o.place.page, o.place.position);
+    var what = (o.places.length > 1 ? window.CommanderButtonSeveral : window.CommanderButtonOne).create(o.places, api, store, pictures);
     var p = {
-      place: { page: o.place.page, position: o.place.position }, isNew: !button, work: Work.begin(button, o.place, api.device),
-      opened: store.opened(o.place.page, o.place.position), problems: problems(),
+      places: o.places, isNew: what.isNew, opened: store.opened(o.places), problems: problems(),
       step: 0, far: 0, parts: [], level: null, bar: null, from: null, other: null, said: "", text: ""
     };
-    var first = Work.finish(p.work);
+    var first = what.finish();
     var saving = window.CommanderButtonPopupSave.create(api, {
       failed: failed, changed: on.changed, drawn: draw, answered: answer,
       send: function (begins) {
-        return store.saveButton(p.place.page, p.place.position, Work.finish(p.work), p.opened, begins, { waits: isFree, took: answerLate });
+        return store.saveButtons(what.finish(), p.opened, begins, { waits: isFree, took: answerLate });
       }
     });
-    var ui = Frame.make(o.steps, names(), p.isNew, { step: go, cancel: close, back: back, next: next, save: save });
-    var ctx = makeContext(p, api, store, pictures, saving, { edit: edit, deeper: deeper, up: up, say: say });
-    var side = fillSide(ctx, ui);
+    var ui = Frame.make(o.steps, names(what.steps), p.isNew, { step: go, cancel: close, back: back, next: next, save: save });
+    var ctx = makeContext(p, what, api, store, pictures, saving, { edit: edit, deeper: deeper, up: up, say: say });
+    var side = fillSide(what, ctx, ui);
     Frame.oneThing(ui.dialog);
     ui.dialog.addEventListener("keydown", keysOf(p, ui, saving, side, { close: close, up: up, next: next, save: save, keepEditing: api.keepEditing }));
     ui.dialog.addEventListener("focusin", function (e) {
@@ -238,17 +217,13 @@
       });
     }
 
-    function isEmptied() {
-      return !p.work.asText && !Work.showsSomething(p.work);
-    }
-
     function draw() {
       var last = !p.isNew || p.step === o.steps[o.steps.length - 1];
-      var text = [p.text].concat(p.problems.notAsked(), isEmptied() ? W.looks.nothingLeft : []).filter(Boolean).join(" ");
+      var text = [p.text].concat(p.problems.notAsked(), what.nothing()).filter(Boolean).join(" ");
       Frame.draw(ui, {
-        name: STEPS[p.step].name, step: p.step, far: p.isNew ? p.far : 0, said: p.said || text, wrong: !p.said && !!text,
+        name: what.steps[p.step].name, step: p.step, far: p.isNew ? p.far : 0, said: p.said || text, wrong: !p.said && !!text,
         first: !p.isNew || p.step === o.steps[0], last: last, deeper: !!p.level, question: !!p.level && !!p.level.part.asks,
-        nothing: isEmptied() || p.isNew && !Work.showsSomething(p.work) || p.parts.some(function (part) { return !!part.isOpen && part.isOpen(); }),
+        nothing: what.isEmpty() || p.parts.some(function (part) { return !!part.isOpen && part.isOpen(); }),
         busy: saving.busy(), sealed: saving.sealed(), asks: !!p.bar
       });
     }
@@ -283,7 +258,7 @@
       p.step = step;
       p.far = Math.max(p.far, step);
       p.said = "";
-      p.parts = STEPS[step].parts.filter(function (name) {
+      p.parts = what.steps[step].parts.filter(function (name) {
         return !!P[name];
       }).map(function (name) {
         return P[name].create(ctx);
@@ -321,13 +296,7 @@
         return;
       }
       var fields = [].concat(field);
-      var steps = D.copy(p.work.steps);
-      fn(p.work);
-      Work.tidy(p.work);
-      window.CommanderButtonSteps.followText(ctx, p.work);
-      if (!D.alike(steps, p.work.steps) || fields.some(function (one) { return RUNS.indexOf(one) >= 0; })) {
-        window.CommanderDanger.settle(p.work, ctx.plugins());
-      }
+      what.edit(fields, fn, ctx);
       p.said = p.text = "";
       fields.forEach(p.problems.drop);
       refresh();
@@ -405,7 +374,7 @@
     }
 
     function answerLate(res, sent) {
-      if (isFree() && res.ok && !D.alike(Work.finish(p.work), sent)) {
+      if (isFree() && res.ok && !D.alike(what.finish(), sent)) {
         p.text = "";
         draw();
       } else if (isFree()) {
@@ -423,9 +392,10 @@
       }
       saving.finish(false);
       if (res) {
-        p.text = res.text;
+        var found = what.problems(res.errors);
+        p.text = [res.text, found.text].filter(Boolean).join(" ");
         p.other = res.other || null;
-        p.problems.set(res.errors);
+        p.problems.set(found.errors);
       }
       var step = p.problems.goTo(o.steps, p.step);
       if (step !== p.step) {
@@ -443,7 +413,7 @@
 
     function saveNow() {
       if (ui.save.disabled) {
-        go(isEmptied() ? 2 : o.steps[0]);
+        go(what.nothing() ? 2 : o.steps[0]);
         return Promise.resolve(false);
       }
       return saving.result(save);
@@ -476,11 +446,11 @@
     }
 
     function away() {
-      var button = Work.finish(p.work);
+      var buttons = what.finish();
       o.back = "";
       close(false);
-      if (!D.alike(button, first)) {
-        store.keep(p.opened, button);
+      if (!D.alike(buttons, first)) {
+        store.keep(p.opened, buttons);
       }
     }
 
@@ -502,9 +472,9 @@
     }
 
     return {
-      drawn: drawn, ask: ask, focus: focus, save: saveNow, stopWaiting: saving.stopWaiting, away: away, leave: close, saving: saving.busy,
+      drawn: drawn, values: what.values, ask: ask, focus: focus, save: saveNow, stopWaiting: saving.stopWaiting, away: away, leave: close, saving: saving.busy,
       changed: function () {
-        return saving.waiting() || !D.alike(Work.finish(p.work), first);
+        return saving.waiting() || !D.alike(what.finish(), first);
       }
     };
   }
@@ -556,7 +526,7 @@
         return !!now;
       },
       changed: changed, saving: when("saving", false), stopWaiting: when("stopWaiting", false),
-      save: when("save", Promise.resolve(true)), ask: when("ask"), focus: when("focus"), away: when("away"), leave: when("leave")
+      save: when("save", Promise.resolve(true)), values: when("values", []), drawn: when("drawn"), ask: when("ask"), focus: when("focus"), away: when("away"), leave: when("leave")
     };
   }
 

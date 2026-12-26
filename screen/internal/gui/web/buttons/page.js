@@ -54,6 +54,43 @@
     }
   }
 
+  function largeView(el, pictures) {
+    var node = el("div", "blarge");
+    var picture = el("img");
+    var together = window.CommanderButtonTogether.create(el);
+    node.setAttribute("aria-hidden", "true");
+    picture.alt = "";
+    node.appendChild(picture);
+    node.appendChild(together.node);
+    return {
+      node: node,
+      draw: function (buttons) {
+        var many = buttons.length > 1;
+        var drawn = buttons.length === 1 ? pictures.large(buttons[0]) : { src: "", error: "" };
+        node.classList.toggle("none", !buttons.length);
+        showPicture(picture, drawn.src);
+        together.node.hidden = !many;
+        together.draw(many ? buttons.map(function (button) {
+          return pictures.get(button);
+        }) : []);
+        return drawn.error;
+      }
+    };
+  }
+
+  function followKeys(node, isFree, grid) {
+    document.addEventListener("keydown", function (e) {
+      var isAll = e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "a";
+      var isBack = e.key === "Escape" && grid.places().length > 1;
+      if (e.defaultPrevented || !isAll && !isBack || !isFree() || document.querySelector("dialog[open]") ||
+        e.target !== document.body && !node.contains(e.target)) {
+        return;
+      }
+      e.preventDefault();
+      grid[isAll ? "every" : "back"]();
+    });
+  }
+
   function newLines(store, lines, isFree) {
     var left = "";
     var isLeftNew = false;
@@ -88,15 +125,55 @@
     };
   }
 
+  function actionsOf(el, words, place, remove) {
+    var node = el("div", "bactions");
+    [["copy", words.copyTo], ["move", words.moveTo]].forEach(function (how) {
+      var button = window.CommanderFields.small({ key: "button:" + how[0], text: how[1], onClick: function () {
+        place(how[0]);
+      } });
+      button.setAttribute("aria-haspopup", "dialog");
+      node.appendChild(button);
+    });
+    node.appendChild(window.CommanderFields.small({ key: "button:delete", text: words.remove, sign: "bin", danger: true, onClick: remove }));
+    return node;
+  }
+
+  function selectionOf(store, grid) {
+    function places() {
+      return grid.places().map(function (position) {
+        return { page: grid.page(), position: position };
+      });
+    }
+
+    function buttons() {
+      return places().map(function (at) {
+        return store.at(at.page, at.position);
+      }).filter(Boolean);
+    }
+
+    return {
+      places: places, buttons: buttons,
+      areStill: function (was) {
+        var now = buttons();
+        return now.length === was.length && now.every(function (button, i) {
+          return window.CommanderButtonDraft.sameButton(button, was[i]);
+        });
+      }
+    };
+  }
+
   function create(api) {
     var el = api.el;
     var device = api.device;
     var words = window.CommanderButtonWords.page;
+    var several = window.CommanderButtonWords.several;
     var S = window.CommanderButtonSizes;
     var D = window.CommanderButtonDraft;
     var store = window.CommanderButtonStore.create(api);
     var pictures = window.CommanderButtonPictures.create(api);
     var grid = window.CommanderButtonGrid.create(api, store, pictures);
+    var selection = selectionOf(store, grid);
+    var chosen = selection.buttons;
     var cards = window.CommanderButtonCards.create(api);
     var popup = window.CommanderButtonPopup.create(api, store, pictures);
     var goals = window.CommanderButtonPlace.create(api, store, pictures, { grid: grid, goTo: goTo, failed: placingFailed });
@@ -105,41 +182,34 @@
     var problem = el("p", "note error");
     var set = el("div", "bset");
     var board = el("div", "bboard");
-    var large = el("div", "blarge");
-    var picture = el("img");
+    var large = largeView(el, pictures);
+    var selected = el("p", "note bselected");
     var picked = el("div", "bpicked");
-    var actions = el("div", "bactions");
+    var actions = actionsOf(el, words, function (how) {
+      whenPlaced(function () {
+        goals.open(how);
+      });
+    }, deleteChosen);
     var notes = el("div", "bnote");
     var lines = {
       outside: el("p", "note error warm"), error: el("p", "note error"), saved: el("p", "note bsaid"),
-      device: el("p", "note"), hint: el("p", "note")
+      device: el("p", "note"), select: el("p", "note"), hint: el("p", "note")
     };
     var count = el("span", "bcount");
     var pages = pageRow(el, device, words, grid, turnTo);
-    large.setAttribute("aria-hidden", "true");
-    picture.alt = "";
-    large.appendChild(picture);
+    selected.setAttribute("role", "status");
     board.appendChild(grid.node);
     if (pages) {
       board.appendChild(pages.node);
     }
-    [["copy", words.copyTo], ["move", words.moveTo]].forEach(function (how) {
-      var button = window.CommanderFields.small({ key: "button:" + how[0], text: how[1], onClick: function () {
-        whenPlaced(function () {
-          goals.open(how[0]);
-        });
-      } });
-      button.setAttribute("aria-haspopup", "dialog");
-      actions.appendChild(button);
-    });
-    actions.appendChild(window.CommanderFields.small({ key: "button:delete", text: words.remove, sign: "bin", danger: true, onClick: deleteChosen }));
-    large.addEventListener("click", function () {
-      if (chosen()) {
+    large.node.addEventListener("click", function () {
+      if (chosen().length) {
         change(1);
       }
     });
-    picked.appendChild(large);
-    picked.appendChild(actions);
+    [large.node, actions, selected].forEach(function (n) {
+      picked.appendChild(n);
+    });
     [board, picked, cards.node].forEach(function (n) {
       set.appendChild(n);
     });
@@ -158,7 +228,10 @@
     var news = newLines(store, lines, isFree);
     var watch = new ResizeObserver(size);
     var notDrawn = "";
-    var followValues = window.CommanderLiveValues.follow({ api: api, pictures: pictures, shown: withAValue, changed: drawNews });
+    var followValues = window.CommanderLiveValues.follow({ api: api, pictures: pictures, shown: withAValue, changed: function () {
+      drawNews();
+      popup.drawn();
+    } });
 
     function size() {
       var now = node.closest(".main");
@@ -189,19 +262,15 @@
       }
     }
 
-    function chosen() {
-      return store.at(grid.page(), grid.position());
-    }
-
     function change(step, back) {
       whenPlaced(function () {
         open(step, back);
-      }, { page: grid.page(), position: grid.position() });
+      }, selection.places());
     }
 
-    function whenPlaced(then, at) {
-      var placed = store.placed(at);
-      var button = chosen();
+    function whenPlaced(then, all) {
+      var placed = (all || [null]).map(store.placed).filter(Boolean)[0];
+      var buttons = chosen();
       var profile = store.profile();
       asked += 1;
       var mine = asked;
@@ -210,14 +279,14 @@
         return;
       }
       placed.then(function (went) {
-        if (mine === asked && node.getClientRects().length && (went || store.profile() === profile) && D.sameButton(button, chosen())) {
-          whenPlaced(then, at);
+        if (mine === asked && node.getClientRects().length && (went || store.profile() === profile) && selection.areStill(buttons)) {
+          whenPlaced(then, all);
         }
       });
     }
 
     function stepsFrom(step) {
-      var button = chosen();
+      var button = chosen()[0];
       if (!button || step === 1 && !button.steps.length && !button.state) {
         return [1, 2, 3];
       }
@@ -225,10 +294,13 @@
     }
 
     function open(step, back) {
-      popup.open({
-        steps: stepsFrom(step), step: step, place: { page: grid.page(), position: grid.position() },
-        back: back || "place:" + grid.position(), onClose: closed
-      });
+      var all = selection.places();
+      var buttons = chosen();
+      if (buttons.length < 2 || buttons.some(D.hasLook)) {
+        popup.open({
+          steps: all.length > 1 ? [2] : stepsFrom(step), step: all.length > 1 ? 2 : step, places: all, back: back || "place:" + grid.here(), onClose: closed
+        });
+      }
     }
 
     function closed(problemAt) {
@@ -256,7 +328,7 @@
     }
 
     function withAValue() {
-      return document.visibilityState !== "visible" || set.hidden || !isFree() ? [] : store.list().filter(function (button) {
+      return document.visibilityState !== "visible" || set.hidden ? [] : !isFree() ? popup.values() : store.list().filter(function (button) {
         return button.page === grid.page() && !!button.plugin;
       });
     }
@@ -278,7 +350,8 @@
       say(lines.error, store.error());
       say(lines.saved, shown ? store.notes().join("\n") : "");
       say(lines.device, shown && device.line ? device.line(saved, store.profile()) : "");
-      say(lines.hint, shown ? words.dragging : "");
+      say(lines.select, !shown ? "" : grid.places().length > 1 ? several.back : several.how);
+      say(lines.hint, shown && grid.places().length < 2 ? words.dragging : "");
     }
 
     function tellDirty() {
@@ -299,11 +372,8 @@
     }
 
     function drawPictures() {
-      var button = chosen();
-      var drawn = button ? pictures.large(button) : { src: "", error: "" };
       grid.draw();
-      showPicture(picture, drawn.src);
-      return drawn.error;
+      return large.draw(chosen());
     }
 
     function drawNews() {
@@ -326,16 +396,17 @@
       if (set.hidden) {
         return;
       }
-      var button = chosen();
+      var buttons = chosen();
+      var many = buttons.length > 1;
       followValues();
       notDrawn = drawPictures();
       if (pages) {
         pages.draw();
       }
-      large.classList.toggle("none", !button);
-      actions.hidden = !button;
+      actions.hidden = buttons.length !== 1;
+      window.CommanderFields.setText(selected, many ? several.selected(buttons.length) : "");
       goals.refresh();
-      cards.draw(button, errorsOf(store.errorsAt(grid.page(), grid.position()), notDrawn));
+      cards.draw(buttons, errorsOf(many ? [] : store.errorsAt(grid.page(), grid.position()), notDrawn));
     }
 
     store.onChange(function (fresh) {
@@ -356,6 +427,7 @@
         e.preventDefault();
       }
     });
+    followKeys(node, isFree, grid);
     node.addEventListener("dragend", news.look);
     pictures.onDrawn(drawNews);
     grid.onChoose(draw);
@@ -406,6 +478,9 @@
       stopRecording: function () {
         goals.close();
         popup.away();
+        if (grid.places().length > 1) {
+          grid.back();
+        }
       }
     };
   }

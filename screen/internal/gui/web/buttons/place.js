@@ -119,7 +119,7 @@
   function run(o, api, store, pictures, ended) {
     var own = store.profile();
     var was = D.copy(store.at(o.from.page, o.from.position));
-    var opened = store.opened(o.from.page, o.from.position);
+    var opened = store.opened([o.from]);
     var reading = window.CommanderCommon.newest();
     var drawers = {};
     var a = { device: api.device.id, profile: own, page: o.from.page, turned: false, target: null, error: "", over: false };

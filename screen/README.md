@@ -200,7 +200,10 @@ is one (see "The G703" below) and Commander's own pages. The top of the window s
   highlighted. The Buttons tab shows the profile's buttons and edits them:
   title (dragged to its place on the preview, its size and its font), look
   (color, symbol or your own picture), steps (press keys, wait,
-  start a program, open a website, file, or folder) and options. The Lighting
+  start a program, open a website, file, or folder) and options. Hold Ctrl or
+  Shift while you click to select several buttons, or press Ctrl+A for all buttons
+  on the page. You can then change their text, frame, icon size, colors, and font
+  together, and Save puts all of them in the file at once. The Lighting
   tab edits the profile's lighting (below). The Mixer and Advanced
   tabs are described below.
 - **G703**: the Logitech G703 LIGHTSPEED mouse, with the tabs Buttons,

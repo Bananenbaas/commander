@@ -85,14 +85,14 @@
         var large = get(button, true) || {};
         return { src: large.src || small.src || "", error: small.error || "" };
       },
-      latest: function () {
+      latest: function (isSmall) {
         var asked = null;
         var shown = null;
         return function (button) {
-          var before = asked && get(asked, true);
+          var before = asked && get(asked, !isSmall);
           if (!asked || before) {
             asked = button;
-            shown = get(asked, true) || before || shown;
+            shown = get(asked, !isSmall) || before || shown;
           }
           return shown;
         };
