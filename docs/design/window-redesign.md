@@ -1043,9 +1043,11 @@ the row's name. Measured from the pixels of renderings: the dot 8.4 dark and 4.9
 on its row, 6.6 and 4.0 under the pointer, 6.6 and 5.3 on the glow of the page shown;
 halfway a pulse 5.9 and 5.6, 4.6 and 4.6, 4.6 and 6.1.
 
-The name of the Plugins tab in Settings has the same dot, above its last letter. It takes
-no room, so no tab moves, and it stays 1 px clear of the letter and of the ring of the
-focus. It pulses the first time Settings shows it, not on every visit. Against the page it
+The Plugins tab in Settings has the same dot after its name, 8 px wide, 6 px behind the
+name and level with the middle of the small letters. It stands in the line, as the warning
+triangle of a tab does, so the tabs after it move by its room while it shows, and the line
+under the selected tab and the ring of the focus take it in. With the triangle too, the
+order is name, dot, triangle, 6 px apart. It pulses the first time Settings shows it, not on every visit. Against the page it
 has 9.2 dark and 4.5 light, halfway a pulse 6.5 and 5.2.
 
 Measured on renderings in both themes at 900 x 760 and 1600 x 760: every

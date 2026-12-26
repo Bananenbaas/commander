@@ -966,8 +966,10 @@ h1 {
   border-bottom-color: var(--accent);
 }
 
-/* A tab whose cards hold an error: the sidebar's warning triangle after
-   its name, in the line of the text. */
+/* The marks after a tab's name, in the line of the text: the dot of a
+   plugin that is off, and the sidebar's warning triangle of a tab whose
+   cards hold an error. */
+.tab .nav-mark.tab-dot,
 .tab .nav-mark.tab-mark {
   position: static;
   display: inline-flex;
@@ -976,17 +978,13 @@ h1 {
 }
 
 .tab .nav-mark.tab-dot {
-  position: relative;
-  left: auto;
-  top: auto;
-  display: inline;
+  width: 8px;
+  height: 8px;
+  vertical-align: middle;
 }
 
-.tab-dot svg {
-  position: absolute;
-  right: -1px;
-  top: -1px;
-}
+.tab .nav-mark.tab-dot,
+.tab .tab-dot + .tab-mark { margin-left: 6px; }
 
 /* The focus ring stands outside the label, so it never cuts a letter; the
    gap between tabs keeps it clear of the next one. */

@@ -13,7 +13,7 @@ func init() {
 	comparedTests = append(comparedTests,
 		TestDotAtSettings, TestDotAtSettingsHasTheFormOfTheOneAtUpdates, TestDotAtSettingsPulses, TestDotAtSettingsKeepsStillWithReducedMotion, TestContrastOfTheDotAtSettings,
 		TestDotGoesOnceTheLineWasSeen, TestDotOfTwoPlugins, TestDotGoesWhenThePluginIsTurnedOn, TestDotStaysWhenSeenIsNotSaved, TestDotStaysWhileTheWindowIsHidden,
-		TestDotAtThePluginsTab, TestDotAtThePluginsTabMovesNothing, TestDotAtThePluginsTabPulsesOnce, TestDotAtThePluginsTabGoesWithTheOther, TestContrastOfTheDotAtThePluginsTab,
+		TestDotAtThePluginsTab, TestDotAtThePluginsTabStandsInTheLine, TestDotAtThePluginsTabStandsBeforeTheMark, TestDotAtThePluginsTabPulsesOnce, TestDotAtThePluginsTabGoesWithTheOther, TestContrastOfTheDotAtThePluginsTab,
 		TestLayoutOfThePluginThatIsOff, TestLayoutOfTheDotAtThePluginsTab)
 }
 
@@ -335,28 +335,86 @@ func (p *page) tabPlaces() (out []struct{ X, Y, Width, Height float64 }) {
 	return out
 }
 
-func TestDotAtThePluginsTabMovesNothing(t *testing.T) {
+type box struct{ Left, Right, Top, Bottom float64 }
+
+type tabLine struct {
+	Name, Dot, Mark, Tab box
+	Circle               box
+	Middle               float64
+}
+
+func (p *page) tabLine() (out tabLine) {
+	p.t.Helper()
+	p.js(`(function (tab) {
+		function box(r) { return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; }
+		function of(s) { var n = tab.querySelector(s); return box(n ? n.getBoundingClientRect() : { left: 0, right: 0, top: 0, bottom: 0 }); }
+		var r = document.createRange();
+		r.selectNodeContents(tab.firstChild);
+		var probe = document.createElement("span"), pen = document.createElement("canvas").getContext("2d");
+		probe.style.display = "inline-block";
+		tab.appendChild(probe);
+		var baseline = probe.getBoundingClientRect().bottom;
+		probe.remove();
+		pen.font = getComputedStyle(tab).font;
+		return { name: box(r.getBoundingClientRect()), dot: of(".tab-dot"), mark: of(".tab-mark"), circle: of(".offer-dot"),
+			tab: box(tab.getBoundingClientRect()), middle: baseline - pen.measureText("x").actualBoundingBoxAscent / 2 };
+	}(document.querySelector(`+text(p.t, pluginsTab)+`)))`, &out)
+	return out
+}
+
+func within(t *testing.T, what string, got, want, slack float64) {
+	t.Helper()
+	if got-want > slack || want-got > slack {
+		t.Errorf("%s is %.2f px, want %.2f", what, got, want)
+	}
+}
+
+func TestDotAtThePluginsTabStandsInTheLine(t *testing.T) {
 	for _, size := range []struct{ width, height int }{{1150, 950}, {900, 600}} {
 		p := open(t, screen{width: size.width, height: size.height, setup: withPlugins(smallPlugin())})
 		p.visitTab("settings", "")
 		before := p.tabPlaces()
 		p.pluginsNow(offPlugin("sc", "SC Link (unofficial)", "v2"))
 		p.atPluginsTab("with a plugin that is off", true)
-		same(t, "the tabs with the dot", p.tabPlaces(), before)
-		var dot struct{ Size, Below, Past, Room float64 }
-		p.js(`(function (tab) {
-			var d = tab.querySelector(".offer-dot").getBoundingClientRect(), r = document.createRange(), all = tab.getBoundingClientRect();
-			r.selectNodeContents(tab.firstChild);
-			var name = r.getBoundingClientRect();
-			return { size: d.width, below: d.top - all.top, past: d.right - name.right, room: name.right - d.left };
-		}(document.querySelector(`+text(t, pluginsTab)+`)))`, &dot)
-		if row := p.dotOf("settings"); dot.Size-row.Size > 0.05 || row.Size-dot.Size > 0.05 {
-			t.Errorf("the dot is %v px, at Settings %v px", dot.Size, row.Size)
-		}
-		if dot.Below < 0 || dot.Past > 1 || dot.Room <= 0 {
-			t.Errorf("the dot is at %+v, want it at the corner of the name and inside the ring of the focus", dot)
+		at := p.tabLine()
+		within(t, "the middle of the dot", (at.Circle.Top+at.Circle.Bottom)/2, at.Middle, 1)
+		within(t, "the space after the name", at.Dot.Left-at.Name.Right, 6, 0.1)
+		within(t, "the width of the dot's place", at.Dot.Right-at.Dot.Left, 8, 0.1)
+		within(t, "the width of the dot", at.Circle.Right-at.Circle.Left, 7.2, 0.1)
+		within(t, "the end of the tab", at.Tab.Right, at.Dot.Right, 0.1)
+		after := p.tabPlaces()
+		plugins := 3
+		for i := range before {
+			want := before[i]
+			if i == plugins {
+				want.Width += 14
+			}
+			if i > plugins {
+				want.X += 14
+			}
+			within(t, fmt.Sprintf("the left of tab %d", i), after[i].X, want.X, 0.1)
+			within(t, fmt.Sprintf("the width of tab %d", i), after[i].Width, want.Width, 0.1)
+			within(t, fmt.Sprintf("the top of tab %d", i), after[i].Y, want.Y, 0.1)
+			within(t, fmt.Sprintf("the height of tab %d", i), after[i].Height, want.Height, 0.1)
 		}
 	}
+}
+
+func TestDotAtThePluginsTabStandsBeforeTheMark(t *testing.T) {
+	p := open(t, screen{setup: withPlugins(offPlugin("sc", "SC Link (unofficial)", "v2"))})
+	p.next("pluginSeen", object{"wait": true})
+	p.next("setPlugin", object{"error": "setPlugin: the drive is full"})
+	p.visitTab("settings", "Settings:plugins")
+	clicking(keyed("plugin:sc"))(p)
+	at := p.tabLine()
+	within(t, "the space between the name and the dot", at.Dot.Left-at.Name.Right, 6, 0.1)
+	within(t, "the space between the dot and the triangle", at.Mark.Left-at.Dot.Right, 6, 0.1)
+	within(t, "the end of the tab", at.Tab.Right, at.Mark.Right, 0.1)
+	p.release("pluginSeen", 1)
+	p.forward(time.Second)
+	alone := p.tabLine()
+	within(t, "the dot once the line was seen", alone.Circle.Right-alone.Circle.Left, 0, 0.1)
+	within(t, "the space before a triangle without the dot", alone.Mark.Left-alone.Name.Right, 4, 0.1)
 }
 
 func TestDotAtThePluginsTabPulsesOnce(t *testing.T) {
@@ -435,6 +493,7 @@ func TestLayoutOfTheDotAtThePluginsTab(t *testing.T) {
 			t.Run(fmt.Sprintf("%s %d", theme, size.width), func(t *testing.T) {
 				p := open(t, screen{width: size.width, height: size.height, theme: theme, setup: withPlugins(offPlugin("sc", "SC Link (unofficial)", "v2"), smallPlugin())})
 				p.next("pluginSeen", object{"wait": true})
+				p.next("setPlugin", object{"error": "setPlugin: the drive is full"})
 				p.visitTab("settings", "")
 				p.pointAway()
 				shown := func(what string) { p.layout(t, fmt.Sprintf("plugins tab %s %s %d", what, theme, size.width)) }
@@ -449,6 +508,10 @@ func TestLayoutOfTheDotAtThePluginsTab(t *testing.T) {
 				shown("selected and focused")
 				p.js("document.activeElement.blur(), 0", nil)
 				shown("selected")
+				clicking(keyed("plugin:sc"))(p)
+				p.js("document.activeElement.blur(), 0", nil)
+				p.pointAway()
+				shown("with the mark of a problem")
 			})
 		}
 	}

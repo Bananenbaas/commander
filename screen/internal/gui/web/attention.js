@@ -41,12 +41,11 @@
         still("tab");
         return item;
       }
-      pluginOff(item, item.firstChild, item.firstChild.querySelector("svg"), "settings");
+      pluginOff(item, item.firstChild, item.firstChild.querySelector("svg"), dot(), "settings");
       return item;
     }
 
-    function pluginOff(control, slot, svg, row) {
-      var mark = dot();
+    function pluginOff(control, slot, svg, mark, row) {
       mark.classList.add("sign");
       svg.appendChild(mark);
       pulse(slot, row, PLUGIN_OFF);
@@ -59,11 +58,11 @@
         return;
       }
       var slot = o.el("span", "nav-mark tab-dot");
-      var svg = o.svgEl("svg", { viewBox: "10.4 -0.1 6 6", width: "6", height: "6", focusable: "false" });
+      var svg = o.svgEl("svg", { viewBox: "0 0 8 8", width: "8", height: "8", focusable: "false" });
       slot.setAttribute("aria-hidden", "true");
       slot.appendChild(svg);
       tab.insertBefore(slot, tab.firstChild.nextSibling);
-      pluginOff(tab, slot, svg, "tab");
+      pluginOff(tab, slot, svg, o.svgEl("circle", { "class": "offer-dot", cx: "4", cy: "4", r: "3.6" }), "tab");
     }
 
     function isInView(note) {
