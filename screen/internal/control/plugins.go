@@ -114,6 +114,10 @@ type pluginsOut struct {
 	Hold    holdOut       `json:"hold"`
 }
 
+type valuesOut struct {
+	Values map[string]plugin.Live `json:"values"`
+}
+
 type iconsArgs struct {
 	Plugin string   `json:"plugin"`
 	Kind   string   `json:"kind"`
@@ -135,7 +139,7 @@ func (s *Service) pluginsCall(args json.RawMessage) (any, error) {
 		return s.pluginIcons(*a.Icons)
 	}
 	if a.Values != nil {
-		return map[string]any{"values": s.pluginValues(*a.Values)}, nil
+		return valuesOut{Values: s.pluginValues(*a.Values)}, nil
 	}
 	if s.d.Plugins != nil && (a.Refresh == nil || *a.Refresh) {
 		s.d.Plugins.Refresh()

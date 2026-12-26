@@ -12,6 +12,8 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
 )
 
+const quickValues = 100 * time.Millisecond
+
 var savingCalls = map[string]bool{
 	"saveSettings": true, "saveDeviceProfile": true, "saveDisplayPad": true, "saveMotherboard": true,
 	"placeButton": true, "saveDeviceProfiles": true, "importPicture": true, "importFont": true, "useSymbol": true,
@@ -77,6 +79,9 @@ func (s *Service) logCall(call string, took time.Duration, out any, err error) {
 		return
 	}
 	if !appdata.Detailed() {
+		return
+	}
+	if _, isValues := out.(valuesOut); isValues && took < quickValues {
 		return
 	}
 	result := "ok"

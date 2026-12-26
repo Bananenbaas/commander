@@ -830,7 +830,9 @@ that registers nothing writes nothing. A detailed line:
 At Detailed every call of the window through `control`'s `Handle` writes
 its name, how long it took and its result (`window: alive took 0 ms:
 ok`); a call that fails writes its whole error at every level
-(`window: <call> failed after 3 ms: <error>`).
+(`window: <call> failed after 3 ms: <error>`). The `plugins` call for a
+plugin's values, which the Buttons page makes once a second, writes a line
+only when it fails or takes 100 ms or longer (`quickValues`).
 
 Tests that set the level set it back to Normal and register `nil` in a
 `t.Cleanup`, as the level is one for the whole process.

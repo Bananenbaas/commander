@@ -8,8 +8,10 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
+	"github.com/Bananenbaas/commander/screen/internal/plugin"
 )
 
 func TestDetailedSaveLines(t *testing.T) {
@@ -79,6 +81,50 @@ func TestPanickedCallIsNotLoggedAsOk(t *testing.T) {
 	for _, l := range detailed {
 		if strings.Contains(l, ": ok") || strings.Contains(l, "took") || strings.Contains(l, ": done") {
 			t.Errorf("a panicked call is logged as finished: %q", l)
+		}
+	}
+}
+
+type slowPlugins struct{ *fakePlugins }
+
+func (p slowPlugins) Values(id string) map[string]plugin.Live {
+	time.Sleep(quickValues)
+	return p.fakePlugins.Values(id)
+}
+
+func TestQuickValuesOfPluginsAreNotLogged(t *testing.T) {
+	var normal, detailed []string
+	appdata.SetDetailLog(func(f string, a ...any) { detailed = append(detailed, fmt.Sprintf(f, a...)) })
+	t.Cleanup(func() { appdata.SetDetailLog(nil); appdata.SetLogDetail(appdata.LogNormal) })
+	appdata.SetLogDetail(appdata.LogDetailed)
+	quick := newFakePlugins()
+	for _, c := range []struct {
+		name, args string
+		plugins    Plugins
+		normal     string
+		detailed   string
+	}{
+		{"quick values", `{"values":"sc"}`, quick, "", ""},
+		{"slow values", `{"values":"sc"}`, slowPlugins{quick}, "", "window: plugins took "},
+		{"values that fail", `{"values":5}`, quick, "window: plugins failed after ", ""},
+		{"icons", `{"icons":{"plugin":"sc","kind":"symbol","ids":["gear"]}}`, quick, "", "window: plugins took "},
+		{"the list", `{"refresh":false}`, quick, "", "window: plugins took "},
+	} {
+		d := (&fake{}).deps(writeFolder(t))
+		d.Logf = func(f string, a ...any) { normal = append(normal, fmt.Sprintf(f, a...)) }
+		d.Plugins = c.plugins
+		s := newService(t, d)
+		normal, detailed = nil, nil
+		if _, err := s.Handle(context.Background(), "plugins", json.RawMessage(c.args)); (err != nil) != (c.normal != "") {
+			t.Errorf("%s: %v", c.name, err)
+		}
+		for _, log := range []struct {
+			lines []string
+			want  string
+		}{{normal, c.normal}, {detailed, c.detailed}} {
+			if log.want == "" && len(log.lines) != 0 || log.want != "" && (len(log.lines) != 1 || !strings.HasPrefix(log.lines[0], log.want)) {
+				t.Errorf("%s: the lines are %q, want %q", c.name, log.lines, log.want)
+			}
 		}
 	}
 }
