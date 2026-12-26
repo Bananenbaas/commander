@@ -591,7 +591,9 @@ func TestValueOfAPluginThatIsOff(t *testing.T) {
 		"off":                       {[]object{switchedOff(thePlugin())}, aValue("sc", "speed", "Speed\n{value}"), "Speed", off},
 		"off since the start":       {[]object{unread}, aValue("sc", "speed", "Speed\n{value}"), "speed", off},
 		"stopped":                   {[]object{with(thePlugin(), "status", "Stopped")}, aValue("sc", "speed", "Speed\n{value}"), "Speed", "SC Link (unofficial) isn't running. See why in Settings, under Plugins."},
-		"off, as its files changed": {[]object{with(thePlugin(), "status", "Off. The plugin's files changed.")}, aValue("sc", "speed", "Speed\n{value}"), "Speed", off},
+		"off, as its files changed": {[]object{turnedOff(thePlugin(), "changed", "v2")}, aValue("sc", "speed", "Speed\n{value}"), "Speed", "SC Link (unofficial)" + changedSays},
+		"off, as it was seen":       {[]object{turnedOff(unread, "changed", "")}, aValue("sc", "speed", "Speed\n{value}"), "speed", "SC Link (unofficial)" + changedSays},
+		"off, as it asks again":     {[]object{turnedOff(thePlugin(), "asks", "v2")}, aValue("sc", "speed", "Speed\n{value}"), "Speed", "SC Link (unofficial)" + asksSays},
 		"gone":                      {[]object{smallPlugin()}, aValue("sc", "speed", "Speed\n{value}"), "speed", `Commander can't find the plugin "sc". Put its folder back, or choose another value.`},
 		"the value is not there":    {[]object{thePlugin()}, aValue("sc", "warp", "Warp\n{value}"), "warp", "SC Link (unofficial) doesn't offer this value. Choose another one."},
 		"no plugins at all":         {[]object{}, aValue("sc", "speed", ""), "speed", `Commander can't find the plugin "sc". Put its folder back, or choose another value.`},
@@ -696,6 +698,10 @@ func TestActionOfAPluginThatIsOff(t *testing.T) {
 	clicking(at(0), changeDoes)(p)
 	same(t, "the actions", []string{p.field(ofStep("action", 0)), p.field(ofStep("action", 1)), p.field(ofStep("action", 2))}, []string{"Ship lights", "horn", "shuffle"})
 	same(t, "the notes", p.namesIn(".bsteprow .note"), []string{"SC Link (unofficial) isn't running. Turn it on in Settings, under Plugins.", gone, "Music doesn't offer this action. Choose another one."})
+	p.pluginsBecome(turnedOff(thePlugin(), "changed", "v2"), smallPlugin())
+	same(t, "the note once its files changed", p.namesIn(".bsteprow .note")[0], "SC Link (unofficial) is off because its files changed. If you trust the new files, turn it on again in Settings, under Plugins.")
+	p.pluginsBecome(turnedOff(thePlugin(), "asks", "v2"), smallPlugin())
+	same(t, "the note when it asks again", p.namesIn(".bsteprow .note")[0], "SC Link (unofficial) is off because Commander needs your permission to run it. If you trust it, turn it on again in Settings, under Plugins.")
 	p.pluginsBecome(thePlugin(), smallPlugin())
 	same(t, "the notes when it runs", len(p.namesIn(".bsteprow .note")), 2)
 	p.fromNow()

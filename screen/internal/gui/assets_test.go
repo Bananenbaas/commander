@@ -147,7 +147,7 @@ var pageFiles = []string{
 	"mouse.js",
 	"motherboard.js",
 	"rename.css",
-	"rename.js", "closing.js", "notices.js", "savebar.js", "savebar.css", "tips.js", "tips.css",
+	"rename.js", "closing.js", "notices.js", "attention.js", "savebar.js", "savebar.css", "tips.js", "tips.css",
 	"buttons/page.css",
 	"buttons/popup.css",
 	"buttons/loupe.css",
@@ -192,7 +192,7 @@ var pageFiles = []string{
 }
 
 // textPages are the pages written by hand, checked for their content.
-var textPages = []string{"index.html", "app.css", "dock.css", "rename.css", "app.js", "calls.js", "pagesave.js", "common.js", "keys.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "duplicate.js", "kept.js", "games.js", "mixer.js", "screen.js", "defaults.js", "mousepic.js", "lightparts.js", "mouse.js", "motherboard.js", "rename.js", "closing.js", "notices.js", "savebar.js", "savebar.css", "tips.js", "tips.css", "buttons/page.css", "buttons/popup.css", "buttons/loupe.css", "buttons/look.css", "buttons/picture.css", "buttons/does.css", "buttons/menu.css", "buttons/words.js", "buttons/draft.js", "buttons/crop.js", "buttons/work.js", "buttons/saves.js", "buttons/store.js", "buttons/drawn.js", "buttons/signs.js", "buttons/fields.js", "buttons/sizes.js", "buttons/grid.js", "buttons/cards.js", "buttons/offers.js", "buttons/search.js", "buttons/menu.js", "buttons/danger.js", "buttons/value.js", "buttons/shows.js", "buttons/picture.js", "buttons/stage.js", "buttons/icons.js", "buttons/colors.js", "buttons/look.js", "buttons/loupe.js", "buttons/record.js", "buttons/steps.js", "buttons/does.js", "buttons/place.js", "buttons/popupframe.js", "buttons/popupsave.js", "buttons/popup.js", "buttons/page.js", "kb7buttons.js"}
+var textPages = []string{"index.html", "app.css", "dock.css", "rename.css", "app.js", "calls.js", "pagesave.js", "common.js", "keys.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "duplicate.js", "kept.js", "games.js", "mixer.js", "screen.js", "defaults.js", "mousepic.js", "lightparts.js", "mouse.js", "motherboard.js", "rename.js", "closing.js", "notices.js", "attention.js", "savebar.js", "savebar.css", "tips.js", "tips.css", "buttons/page.css", "buttons/popup.css", "buttons/loupe.css", "buttons/look.css", "buttons/picture.css", "buttons/does.css", "buttons/menu.css", "buttons/words.js", "buttons/draft.js", "buttons/crop.js", "buttons/work.js", "buttons/saves.js", "buttons/store.js", "buttons/drawn.js", "buttons/signs.js", "buttons/fields.js", "buttons/sizes.js", "buttons/grid.js", "buttons/cards.js", "buttons/offers.js", "buttons/search.js", "buttons/menu.js", "buttons/danger.js", "buttons/value.js", "buttons/shows.js", "buttons/picture.js", "buttons/stage.js", "buttons/icons.js", "buttons/colors.js", "buttons/look.js", "buttons/loupe.js", "buttons/record.js", "buttons/steps.js", "buttons/does.js", "buttons/place.js", "buttons/popupframe.js", "buttons/popupsave.js", "buttons/popup.js", "buttons/page.js", "kb7buttons.js"}
 
 func page(t *testing.T, name string) string {
 	t.Helper()

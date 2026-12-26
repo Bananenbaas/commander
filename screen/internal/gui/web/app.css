@@ -445,6 +445,19 @@ button[aria-disabled="true"] { cursor: default; }
 .nav-mark .offer-dot { fill: var(--warm); }
 .nav-item[aria-current="page"] .nav-mark .offer-dot { fill: var(--warm-on-glow); }
 
+.nav-mark .offer-dot.sign {
+  --a0: var(--warm);
+  --a1: var(--bad);
+  color: var(--a0);
+  fill: currentColor;
+}
+
+.nav-item[aria-current="page"] .nav-mark .offer-dot.sign {
+  --a0: var(--warm-on-glow);
+  --a1: var(--bad-on-glow);
+  fill: currentColor;
+}
+
 .nav-mark svg { display: block; }
 
 /* The device marks: a filled dot while the device works, a hollow ring of

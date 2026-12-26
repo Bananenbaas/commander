@@ -101,6 +101,10 @@ plugins are turned on; it allows nothing by itself:
 on = true
 ```
 
+When Commander turned the plugin off itself and the user has seen that in Settings,
+`seen` holds the fingerprint of the files it was about. It only keeps the orange dot at
+Settings away.
+
 Versions up to v0.2.0-beta.3 kept the yes in this file as `asked = true`.
 Commander takes `asked` out of the file at its next start and allows nothing
 because of it, also after an update from such a version: anyone who can write

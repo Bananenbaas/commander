@@ -197,6 +197,17 @@ fake plugin program that the tests start).
   under it, and the question shows under the plugin with Switch on and
   Cancel, the focus on Cancel. Opening Settings has Commander look for
   plugins again.
+- **A plugin that Commander turned off itself (2026-12-26)**, because its files changed
+  or because it needs a new yes, puts the dot of Updates on the icon of Settings. It
+  pulses three times when it appears, as the warning triangle does, and stays still with
+  reduced motion. It goes when the plugin is turned on, or once the status under its name
+  in Settings was in view in full. Seen counts for those files only: the window sends
+  back the fingerprint it got (`pluginSeen`), and `plugins/settings.toml` keeps it
+  (`seen`), so the dot stays away after a restart and comes back when the files change
+  again. Turning the plugin on or off removes it. Commander reads the files again when
+  the window opens and on every visit of Settings. When `pluginSeen` fails, the window
+  says nothing: the dot stays and the log has the reason. A button's settings also say
+  why the plugin is off; the sentences are in `docs/UI-TEXT.md`, Errors.
 - **After v0.3.0-beta.3** the messages got optional fields for a menu, the number
   behind a value, icons by id, the list of what is in view and dangerous actions
   that a button has to be held for. They are in `docs/PLUGINS.md`, "New in the

@@ -19,7 +19,7 @@ var savingCalls = map[string]bool{
 	"loadGameProfile": true, "duplicateGameProfile": true, "newProfile": true, "saveScreen": true,
 	"restoreDefaults": true, "putProfilesBack": true, "keepAsIs": true, "saveDefaultsAgain": true,
 	"factoryReset": true, "saveToKB7": true, "saveMouse": true, "restoreMouseDefaults": true,
-	"switchService": true, "setDevice": true, "renameDevice": true, "setPlugin": true,
+	"switchService": true, "setDevice": true, "renameDevice": true, "setPlugin": true, "pluginSeen": true,
 }
 
 var shownValues = map[string]bool{

@@ -538,7 +538,7 @@ func TestSidebarIcons(t *testing.T) {
 	nav := sidebarFunc(t, js, "renderNav")
 	for _, want := range []string{
 		`kids.push(iconRow(navItem("new", "New", ""), plusMark()));`,
-		`kids.push(iconRow(navItem("settings", "Settings", ""), gearMark()));`,
+		`kids.push(attention.settingsRow(iconRow(navItem("settings", "Settings", ""), gearMark())));`,
 		`kids.push(iconRow(navItem("updates", "Updates", ""), updatesMark(updateOffered())));`,
 		`kids.push(iconRow(helpItem(), helpMark()));`,
 	} {
@@ -552,7 +552,7 @@ func TestSidebarIcons(t *testing.T) {
 	if !strings.Contains(sidebarFunc(t, js, "iconRow"), "item.firstChild.appendChild(icon);") {
 		t.Error("iconRow does not put the icon in the row's column")
 	}
-	if !strings.Contains(sidebarFunc(t, js, "updatesMark"), `svgEl("circle", { "class": "offer-dot",`) {
+	if !strings.Contains(sidebarFunc(t, js, "updatesMark"), "s.appendChild(attention.dot());") {
 		t.Error("updatesMark has no dot for an update on offer")
 	}
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
@@ -746,16 +746,26 @@ func TestSidebarMarkLook(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	row := sidebarFunc(t, js, "deviceRow")
 	for _, want := range []string{
-		"if (!seen || seen.label !== mark.lines[0]) {",
-		`slot.style.setProperty("--pulse-at", "-" + gone + "ms");`,
+		"attention.pulse(slot, page, mark.lines[0]);",
+		"attention.still(page);",
 	} {
 		if !strings.Contains(row, want) {
 			t.Errorf("deviceRow lacks %s", want)
 		}
 	}
+	attention := page(t, "attention.js")
+	for _, want := range []string{
+		`return o.svgEl("circle", { "class": "offer-dot", cx: "13.4", cy: "2.9", r: "2.9" });`,
+		"if (!from || from.label !== label) {",
+		`slot.style.setProperty("--pulse-at", "-" + gone + "ms");`,
+	} {
+		if !strings.Contains(attention, want) {
+			t.Errorf("attention.js lacks %s", want)
+		}
+	}
 	for _, bad := range []string{"setTimeout", "setInterval", "requestAnimationFrame"} {
-		if strings.Contains(row, bad) {
-			t.Errorf("deviceRow times the pulse with %s", bad)
+		if strings.Contains(row, bad) || strings.Contains(attention, bad) {
+			t.Errorf("the pulse is timed with %s", bad)
 		}
 	}
 }

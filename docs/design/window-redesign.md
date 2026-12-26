@@ -1035,6 +1035,14 @@ included. While an update is on offer, a dot in `--warm`
 corner; it does not move, as motion is kept for a problem, and the words
 for it are the foot's "update available".
 
+Since 2026-12-26 the gear has the same dot while a plugin is off because Commander
+turned it off (`web/attention.js`, which draws both dots and times every pulse). That one
+is a problem, so it pulses when it appears, in the triangle's form: from `--warm` to
+`--bad` and back, 1.6 s, three times. A screen reader hears "plugin turned off" after
+the row's name. Measured from the pixels of renderings: the dot 8.4 dark and 4.9 light
+on its row, 6.6 and 4.0 under the pointer, 6.6 and 5.3 on the glow of the page shown;
+halfway a pulse 5.9 and 5.6, 4.6 and 4.6, 4.6 and 6.1.
+
 Measured on renderings in both themes at 900 x 760 and 1600 x 760: every
 icon centered on x 43, every name at x 61. Contrast of the icons against
 the row 7.4 dark and 7.8 light, against the glow of the page shown 5.4

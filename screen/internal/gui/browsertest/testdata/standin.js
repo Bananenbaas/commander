@@ -449,9 +449,25 @@
       p.on = a.on;
       p.asked = p.asked || a.on;
       p.status = a.on ? "Running" : "Off";
+      delete p.off;
+      delete p.unseen;
       changedState();
     }
     return filled("setPlugin", ask ? { plugins: state.plugins } : { plugins: state.plugins, question: null });
+  }
+
+  function pluginSeen(a) {
+    var p = find(state.plugins, "id", a.id);
+    if (p.unseen === a.files) {
+      delete p.unseen;
+      changedState();
+    }
+    return null;
+  }
+
+  function pluginsAre(list) {
+    state.plugins = copy(list);
+    emit("state", stateNow());
   }
 
   function setModule(id, changes) {
@@ -549,6 +565,7 @@
     openLog: nothing,
     openProject: nothing,
     placeButton: placeButton,
+    pluginSeen: pluginSeen,
     plugins: plugins,
     putProfilesBack: done,
     renameDevice: rename,
@@ -674,6 +691,7 @@
   window.standIn = {
     calls: calls,
     become: become,
+    pluginsAre: pluginsAre,
     next: function (call, plan) {
       (plans[call] = plans[call] || []).push(plan);
     },

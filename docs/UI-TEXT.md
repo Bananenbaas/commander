@@ -255,6 +255,19 @@ typed error or a sentinel, and the layer above words it (`errors.Is` and
 - A plugin that was on, but that Commander may not run here, such as after a move
   from a portable Commander: "Off. Commander needs your permission to run this
   plugin. Turn it on again if you trust it."
+- A plugin that isn't running, in the settings of a button that uses it (2026-12-26),
+  with the plugin's name. One function in `web/buttons/words.js` makes the sentence:
+  - its files changed: "SC Link (unofficial) is off because its files changed. If you
+    trust the new files, turn it on again in Settings, under Plugins."
+  - Commander needs a new yes: "SC Link (unofficial) is off because Commander needs your
+    permission to run it. If you trust it, turn it on again in Settings, under Plugins."
+  - you turned it off: "SC Link (unofficial) isn't running. Turn it on in Settings,
+    under Plugins."
+  - it stopped or could not start: "SC Link (unofficial) isn't running. See why in
+    Settings, under Plugins."
+
+  In the last two, the menu of values says "isn't running, so these are examples." when
+  it shows examples.
 
 After a save that left the KB7 in upload mode, the error says what
 happened and no more: "Could not save to the KB7. Commander was interrupted while
@@ -387,6 +400,15 @@ A green dot has no word. The word is picked with the mark from the same
 fields, never from the popover's words; the popover stays as it is. The
 name keeps its room: the word takes what the name leaves and is cut with
 "…" first. A screen reader hears the state once, as without the words.
+
+### The orange dot at Settings and Updates (2026-12-26)
+
+The dot on the icon of Updates means that an update is on offer. The words for it are
+"update available" at the sidebar's foot. The same dot on the icon of Settings means that
+Commander turned a plugin off itself: its files changed, or Commander needs your
+permission again. A screen reader hears "plugin turned off" after "Settings". The dot has
+no other words: the plugin's line in Settings says why.
+
 ### Facts that the window and the system tray both tell (2026-12-13)
 
 Each is one sentence from one function (see "Notices and one form"), with

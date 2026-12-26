@@ -78,8 +78,9 @@
     return !!plugin.on && plugin.status === RUNNING;
   }
 
-  function hasStopped(plugin) {
-    return !!plugin.on && !isRunning(plugin) && !String(plugin.status).startsWith(OFF);
+  function whyOff(plugin) {
+    var hasStopped = !!plugin.on && !isRunning(plugin) && !String(plugin.status).startsWith(OFF);
+    return plugin.off || (hasStopped ? "stopped" : "");
   }
 
   function entryOf(plugins, id) {
@@ -90,7 +91,7 @@
 
   function find(plugins, what, id, line) {
     var plugin = entryOf(plugins, id);
-    var out = { plugin: plugin, name: plugin && plugin.name || id, running: !!plugin && isRunning(plugin), stopped: !!plugin && hasStopped(plugin), line: null, choice: null };
+    var out = { plugin: plugin, name: plugin && plugin.name || id, running: !!plugin && isRunning(plugin), why: plugin ? whyOff(plugin) : "", line: null, choice: null };
     [].concat.apply([], plugin ? groupsOf(plugin, listOf(plugin[what])).map(function (group) {
       return group.lines;
     }) : []).some(function (one) {
@@ -139,7 +140,7 @@
   function sets(plugins, what) {
     return listOf(plugins).map(function (plugin) {
       return {
-        plugin: plugin.id, name: plugin.name || plugin.id, running: isRunning(plugin), stopped: hasStopped(plugin),
+        plugin: plugin.id, name: plugin.name || plugin.id, running: isRunning(plugin), why: whyOff(plugin),
         groups: groupsOf(plugin, listOf(plugin[what]))
       };
     }).filter(function (set) {

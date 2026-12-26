@@ -98,6 +98,8 @@ type Info struct {
 	Actions []Named  `json:"actions"`
 	Signals []Named  `json:"signals"`
 	Held    []string `json:"held,omitempty"`
+	Off     string   `json:"off,omitempty"`
+	Unseen  string   `json:"unseen,omitempty"`
 }
 
 type Manager struct {
@@ -119,6 +121,7 @@ type Manager struct {
 type plug struct {
 	man        Manifest
 	status     string
+	files      string
 	lastLog    string
 	offers     *helloIn
 	icons      *iconSet
@@ -269,7 +272,7 @@ func (m *Manager) scrub(entries map[string]Entry, allowed map[string]string) map
 	var ask []string
 	for id, e := range entries {
 		had = had || e.Asked
-		out[id] = Entry{On: e.On}
+		out[id] = Entry{On: e.On, Seen: e.Seen}
 		if e.On && e.Asked && allowed[id] == "" {
 			ask = append(ask, id)
 		}
@@ -323,6 +326,7 @@ func (m *Manager) Refresh() {
 		m.startLocked(p)
 	}
 	m.mu.Unlock()
+	m.readFilesOfOff()
 	m.changed()
 }
 
@@ -363,6 +367,7 @@ func (m *Manager) List() []Info {
 			ID: p.man.ID, Name: p.man.Name, On: m.onLocked(p.man.ID), Asked: m.allowedLocked(p.man.ID),
 			Status: p.status, Log: p.lastLog,
 			Values: []Named{}, Actions: []Named{}, Signals: []Named{}, Held: m.heldLocked(p.man.ID),
+			Off: whyOff(p.status), Unseen: m.unseenLocked(p),
 		}
 		if p.offers != nil {
 			in.Values = append(in.Values, p.offers.Values...)
@@ -628,6 +633,7 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final, cause string) {
 			delete(m.allowed, man.ID)
 			m.filesChanged[man.ID] = true
 		}
+		p.files = fp
 		m.mu.Unlock()
 		return false, StatusChanged, ""
 	}

@@ -21,6 +21,7 @@ type Plugins interface {
 	List() []plugin.Info
 	Refresh()
 	SetOn(id string, on bool, yes string) (*plugin.Question, error)
+	Seen(id, files string) error
 	Fill(b layout.Button) layout.Button
 	Cuts(b layout.Button) bool
 	Values(id string) map[string]plugin.Live
@@ -147,6 +148,23 @@ func (s *Service) pluginsCall(args json.RawMessage) (any, error) {
 			MostMs:  action.MaxHold.Milliseconds(),
 		},
 	}, nil
+}
+
+func (s *Service) pluginSeen(args json.RawMessage) (any, error) {
+	if s.d.Plugins == nil {
+		return nil, errors.New("pluginSeen: Commander has no plugins")
+	}
+	var a struct {
+		ID    string `json:"id"`
+		Files string `json:"files"`
+	}
+	if err := json.Unmarshal(args, &a); err != nil {
+		return nil, fmt.Errorf("pluginSeen: bad arguments: %w", err)
+	}
+	if err := s.d.Plugins.Seen(a.ID, a.Files); err != nil {
+		return nil, fmt.Errorf("pluginSeen: %w", err)
+	}
+	return nil, nil
 }
 
 func (s *Service) pluginValues(id string) map[string]plugin.Live {

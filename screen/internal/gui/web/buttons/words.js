@@ -10,8 +10,13 @@
     return names.length < 3 ? names.join(" and ") : names.slice(0, -1).join(", ") + ", and " + names[names.length - 1];
   }
 
-  function inSettings(hasStopped) {
-    return (hasStopped ? "See why" : "Turn it on") + " in Settings, under Plugins.";
+  var TURNED_OFF = {
+    changed: " is off because its files changed. If you trust the new files, turn it on again in Settings, under Plugins.",
+    asks: " is off because Commander needs your permission to run it. If you trust it, turn it on again in Settings, under Plugins."
+  };
+
+  function notRunning(plugin, why, more) {
+    return plugin + (TURNED_OFF[why] || " isn't running" + more + ". " + (why === "stopped" ? "See why" : "Turn it on") + " in Settings, under Plugins.");
   }
 
   function count(n) {
@@ -214,8 +219,8 @@
     example: "Example",
     noValue: "Nothing right now",
     notFound: function (words) { return "Nothing found for " + quoted(words) + "."; },
-    notRunning: function (plugin, hasStopped) { return plugin + " isn't running, so these are examples. " + inSettings(hasStopped); },
-    off: function (plugin, hasStopped) { return plugin + " isn't running. " + inSettings(hasStopped); },
+    notRunning: function (plugin, why) { return notRunning(plugin, why, ", so these are examples"); },
+    off: function (plugin, why) { return notRunning(plugin, why, ""); },
     noPlugin: {
       values: function (id) { return "Commander can't find the plugin " + quoted(id) + ". Put its folder back, or choose another value."; },
       actions: function (id) { return "Commander can't find the plugin " + quoted(id) + ". Put its folder back, or choose another action."; }

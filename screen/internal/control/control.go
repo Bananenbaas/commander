@@ -1149,6 +1149,8 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		return s.pluginsCall(args)
 	case "setPlugin":
 		return s.setPlugin(args)
+	case "pluginSeen":
+		return s.pluginSeen(args)
 	case "openFolder":
 		if err := s.d.Open(s.d.Dir); err != nil {
 			return nil, fmt.Errorf("openFolder: %w", err)

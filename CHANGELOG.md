@@ -51,6 +51,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   settings of a device once you do that for one of its buttons. Before you go back
   to that version, read
   [Going back to an earlier version of Commander](screen/README.md#going-back-to-an-earlier-version-of-commander).
+- Plugins: when a plugin's files change, Commander turns the plugin off until you
+  turn it on again. An orange dot at Settings in the sidebar now tells you, until
+  you've seen the plugin there. The settings of a button that uses the plugin now
+  also say why it's off.
 - For people who write plugins: a plugin can now group its values and actions,
   give examples, bring its own icons, send the number behind a value, and ask
   which of its values are in view. Commander doesn't show the numbers yet. The

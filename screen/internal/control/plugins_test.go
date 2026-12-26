@@ -151,6 +151,56 @@ func TestPluginCalls(t *testing.T) {
 	}
 }
 
+func (f *fakePlugins) Seen(id, files string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if id != "sc" {
+		return plugin.ErrUnknown
+	}
+	if f.fail != nil {
+		return f.fail
+	}
+	if files == f.info.Unseen {
+		f.info.Unseen = ""
+	}
+	return nil
+}
+
+func TestTheWindowSaysThatAPluginThatIsOffWasSeen(t *testing.T) {
+	s, p := pluginService(t)
+	p.info.Status, p.info.Off, p.info.Unseen = plugin.StatusChanged, plugin.OffChanged, "v2"
+	one := func(m map[string]any) map[string]any { return m["plugins"].([]any)[0].(map[string]any) }
+	for _, name := range []string{"state", "plugins"} {
+		if got := one(call(t, s, name, "")); got["off"] != "changed" || got["unseen"] != "v2" {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+	p.refreshes = 0
+	refused := func(s *Service, args string) error {
+		_, err := s.Handle(context.Background(), "pluginSeen", json.RawMessage(args))
+		return err
+	}
+	if err := refused(s, `{"id":"sc","files":"v2"}`); err != nil {
+		t.Fatal(err)
+	}
+	if got := one(call(t, s, "plugins", `{"refresh":false}`)); got["off"] != "changed" || got["unseen"] != nil || p.refreshes != 0 {
+		t.Errorf("after it was seen %v, %d refreshes", got, p.refreshes)
+	}
+	if err := refused(s, `{"id":"nope","files":"v2"}`); !errors.Is(err, plugin.ErrUnknown) {
+		t.Errorf("unknown: %v", err)
+	}
+	if err := refused(s, `[]`); err == nil {
+		t.Error("bad arguments")
+	}
+	if err := refused(newService(t, (&fake{}).deps(writeFolder(t))), `{"id":"sc","files":"v2"}`); err == nil {
+		t.Error("without plugins")
+	}
+	p.fail = errors.New("the drive is full")
+	if err := refused(s, `{"id":"sc","files":"v2"}`); err == nil || !strings.Contains(err.Error(), "the drive is full") {
+		t.Errorf("a save that fails: %v", err)
+	}
+}
+
 func TestAPluginThatCannotBeTurnedOnSaysWhy(t *testing.T) {
 	for _, c := range []struct {
 		err  error

@@ -1812,11 +1812,7 @@
     return s;
   }
 
-  // Since when each device shows its triangle, by the state it names: the
-  // pulses run from then, so a redraw of the sidebar goes on where they are
-  // instead of starting them again.
-  var PULSE_MS = 3 * 1600;
-  var alertSince = {};
+  var attention = window.CommanderAttention.create({ call: call, el: el, svgEl: svgEl, main: main, plugins: plugins });
 
   // deviceRow is a device's row: one button with its mark and its name.
   // The mark is part of the row, as every row's column is: clicking it is
@@ -1834,7 +1830,7 @@
       item.appendChild(word);
     }
     if (mark.kind === "ok") {
-      delete alertSince[page];
+      attention.still(page);
       slot.appendChild(el("span", "pip"));
       slot.classList.add("ok");
       item.appendChild(el("span", "sr-only", " " + CONNECTED));
@@ -1843,17 +1839,9 @@
     slot.classList.add(mark.kind);
     if (mark.kind === "alert") {
       slot.appendChild(triangleMark(page));
-      var seen = alertSince[page];
-      if (!seen || seen.label !== mark.lines[0]) {
-        seen = alertSince[page] = { label: mark.lines[0], at: Date.now() };
-      }
-      var gone = Date.now() - seen.at;
-      if (gone < PULSE_MS) {
-        slot.classList.add("pulse");
-        slot.style.setProperty("--pulse-at", "-" + gone + "ms");
-      }
+      attention.pulse(slot, page, mark.lines[0]);
     } else {
-      delete alertSince[page];
+      attention.still(page);
       slot.appendChild(el("span", "pip ring"));
     }
     var said = el("span", "sr-only", spoken(name, mark.lines[0]));
@@ -2124,7 +2112,7 @@
     });
 
     kids.push(el("h2", "", "Commander"));
-    kids.push(iconRow(navItem("settings", "Settings", ""), gearMark()));
+    kids.push(attention.settingsRow(iconRow(navItem("settings", "Settings", ""), gearMark())));
     kids.push(iconRow(navItem("updates", "Updates", ""), updatesMark(updateOffered())));
     kids.push(iconRow(helpItem(), helpMark()));
     kids.push(noteLine("openHelp"));
@@ -2218,7 +2206,7 @@
       ["path", { d: "M2.25 10.5v2.25a.75.75 0 0 0 .75.75h10a.75.75 0 0 0 .75-.75V10.5" }]
     ]);
     if (offer) {
-      s.appendChild(svgEl("circle", { "class": "offer-dot", cx: "13.4", cy: "2.9", r: "2.9" }));
+      s.appendChild(attention.dot());
     }
     return s;
   }
@@ -4970,6 +4958,7 @@
     renderMain();
     syncNotes();
     renderNav();
+    attention.look();
     watchHeight();
     if (app.kb7Added && document.querySelector('[data-key="' + app.kb7Added + '"]')) {
       key = app.kb7Added;

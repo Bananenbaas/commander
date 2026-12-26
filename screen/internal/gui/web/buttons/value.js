@@ -78,7 +78,7 @@
         F.setText(name, known[key]);
         F.setText(now, value || "");
         now.hidden = !value;
-        F.setText(note, problem || (found.running ? "" : W.menu.off(found.name, found.stopped)));
+        F.setText(note, problem || (found.running ? "" : W.menu.off(found.name, found.why)));
         note.hidden = !note.textContent;
         note.classList.toggle("error", !!problem);
         return found;

@@ -420,6 +420,16 @@ func TestMenuOfPluginsThatDoNotRun(t *testing.T) {
 	same(t, "the notes of plugins that stopped", p.namesIn(".bfind .note:not(.error)"), []string{
 		"SC Link (unofficial) isn't running, so these are examples. See why in Settings, under Plugins.", "Clock isn't running. See why in Settings, under Plugins.",
 	})
+
+	byItself := []object{turnedOff(thePlugin(), "changed", "v2"), turnedOff(aPlugin("clock", "Clock", []object{}, []object{}), "asks", "v2")}
+	p = openMenus(t, screen{}, byItself...)
+	p.valuesMenu()
+	says := []string{"SC Link (unofficial)" + changedSays, "Clock" + asksSays}
+	same(t, "the notes of plugins that Commander turned off", p.namesIn(".bfind .note:not(.error)"), says)
+	clicking(popupCancel)(p)
+	p.visitTab("kb7", "buttons")
+	p.actionsMenu(ownSteps)
+	same(t, "the notes at the actions of plugins that Commander turned off", p.namesIn(".bfind .note:not(.error)"), says)
 }
 
 func TestMenuWithoutAnything(t *testing.T) {
