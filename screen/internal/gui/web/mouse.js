@@ -1871,7 +1871,7 @@
         return;
       }
       pg.away = false;
-      pg.info = info;
+      pg.info = keep && isDirty() && !info.profile ? Object.assign({}, info, { profile: pg.info.profile }) : info;
       if (!keep || !profile()) {
         pg.draft = copy(profile());
         pg.view = {};
@@ -1912,7 +1912,7 @@
     }
 
     // refresh reads the service again, and the mouse unless a save or a restore
-    // runs, or the draft has changes and the last reading went well.
+    // runs, or the draft has changes and the last reading lets them be saved.
     function refresh() {
       if (notice) {
         notice.load();
@@ -1923,7 +1923,7 @@
       if (unsaved()) {
         setAway(!isConnected(api.state()));
       }
-      if (!unsaved() || pg.loadError) {
+      if (!unsaved() || pg.loadError || ghub()) {
         load();
       }
     }

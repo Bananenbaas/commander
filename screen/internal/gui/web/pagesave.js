@@ -5,6 +5,8 @@
   var LEAD = "Could not save";
 
   function create(api, from, page) {
+    var outside = 0;
+
     function say(why) {
       page.say(api.plainError(LEAD, why));
       page.draw();
@@ -12,6 +14,7 @@
     }
 
     function send(name, args, took) {
+      var seen = outside;
       var turn = page.turn ? page.turn() : 0;
       function isStill() {
         return !page.turn || page.turn() === turn;
@@ -19,6 +22,9 @@
       function again() {
         page.ended(false);
         page.draw();
+        if (outside !== seen) {
+          return false;
+        }
         return isStill() && page.dirty() ? page.save() : isStill();
       }
       function end(late, then) {
@@ -33,7 +39,9 @@
         waits: page.dirty, again: again,
         took: function (res, late) {
           return end(late, function () {
-            return took(res && typeof res === "object" ? res : {}, late);
+            res = res && typeof res === "object" ? res : {};
+            outside += late && (res.changed || res.refused === "changed") ? 1 : 0;
+            return took(res, late);
           });
         },
         failed: function (err, late) {

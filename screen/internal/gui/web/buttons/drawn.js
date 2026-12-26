@@ -34,11 +34,11 @@
     }
 
     function ask(button, key, large) {
-      var mine = round;
+      var mine = { round: round };
       asked[key] = mine;
       running += 1;
       function done(entry) {
-        if (mine === round) {
+        if (mine.round === round) {
           running -= 1;
         }
         if (asked[key] === mine) {
@@ -63,7 +63,7 @@
 
     function get(button, large) {
       var key = (large ? "large " : "") + D.lookKey(button);
-      if (asked[key] !== round && running < AT_ONCE) {
+      if ((!asked[key] || asked[key].round !== round) && running < AT_ONCE) {
         ask(button, key, large);
       }
       use(large ? "large" : "small", key);

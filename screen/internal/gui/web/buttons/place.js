@@ -397,7 +397,13 @@
       }
     }
 
-    return { refresh: refresh, close: close };
+    function retry() {
+      Object.keys(drawers).forEach(function (id) {
+        drawers[id].retry();
+      });
+    }
+
+    return { refresh: refresh, retry: retry, close: close };
   }
 
   function sender(api, store, view) {
@@ -451,6 +457,11 @@
       refresh: function () {
         if (now) {
           now.refresh();
+        }
+      },
+      retry: function () {
+        if (now) {
+          now.retry();
         }
       },
       close: function () {

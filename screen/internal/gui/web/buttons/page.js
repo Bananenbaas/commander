@@ -360,6 +360,7 @@
       },
       refresh: function () {
         pictures.retry();
+        goals.retry();
         store.refresh();
       },
       dirty: store.dirty,

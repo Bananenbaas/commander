@@ -346,6 +346,9 @@ func refusal(err error, saved string, buttons []layout.FileButton) error {
 }
 
 func otherFile(err error) error {
+	if fileInUse(err) {
+		return err
+	}
 	msg := err.Error()
 	return fmt.Errorf("%s has an error, fix it first: %s", fileNamed(msg), msg)
 }

@@ -1377,17 +1377,13 @@
       }
     }
 
-    // refresh reads the game profile again when nothing is being edited,
-    // so a change made outside Commander shows.
+    // refresh reads the game profile again, so a change made outside
+    // Commander shows.
     function refresh() {
       if (ed.id === null || ed.saving || ed.deleting || ed.changed) {
         return;
       }
-      if (isDirty()) {
-        outside();
-        return;
-      }
-      load();
+      outside();
     }
 
     // outside looks whether the file was changed outside Commander while

@@ -170,13 +170,15 @@
         said = sending.failed(err);
         return s.fail(said);
       }
-      var sent = sending.send(sides, waiting.length > 0, { waits: s.waits, again: sendWaiting, took: took, failed: failed });
+      var sent = sending.send(sides, waiting.length > 0, { waits: s.waits, again: sendWaiting(s.outsideText()), took: took, failed: failed });
       s.changed();
       return sent;
     }
 
-    function sendWaiting() {
-      return s.waits() ? send(false) : true;
+    function sendWaiting(seen) {
+      return function () {
+        return s.waits() ? s.outsideText() === seen && send(false) : true;
+      };
     }
 
     function done(res, sides) {

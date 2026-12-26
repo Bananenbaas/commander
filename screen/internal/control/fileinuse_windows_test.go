@@ -13,13 +13,13 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func keepOpen(t *testing.T, path string) {
+func keepOpen(t *testing.T, path string, share uint32) {
 	t.Helper()
 	name, err := windows.UTF16PtrFromString(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := windows.CreateFile(name, windows.GENERIC_READ, windows.FILE_SHARE_READ, nil, windows.OPEN_EXISTING, 0, 0)
+	h, err := windows.CreateFile(name, windows.GENERIC_READ, share, nil, windows.OPEN_EXISTING, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,16 +49,18 @@ func TestSaveWhileAnotherProgramHasTheFileOpen(t *testing.T) {
 		"the DisplayPad's buttons": {pad, "saveDeviceProfile", "{%s}"},
 		"more than one file":       {kb7, "saveDeviceProfiles", `{"sides":[{%s}]}`},
 	} {
-		t.Run(name, func(t *testing.T) {
-			s := c.service(t)
-			was := call(t, s, "deviceProfile", "{"+c.side.args+"}")
-			path := filepath.Join(s.d.Dir, filepath.FromSlash(was["file"].(string)))
-			keepOpen(t, path)
-			res := call(t, s, c.call, fmt.Sprintf(c.args, c.side.args+`,"version":"`+was["version"].(string)+`","buttons":[]`))
-			if want := "Another program is using " + path + "."; res["ok"] != false || res["error"] != want {
-				t.Errorf("answer %v, want %s", res, want)
-			}
-		})
+		for reads, share := range map[string]uint32{"that lets others read it": windows.FILE_SHARE_READ, "that lets no one else in": 0} {
+			t.Run(name+" in a program "+reads, func(t *testing.T) {
+				s := c.service(t)
+				was := call(t, s, "deviceProfile", "{"+c.side.args+"}")
+				path := filepath.Join(s.d.Dir, filepath.FromSlash(was["file"].(string)))
+				keepOpen(t, path, share)
+				res := call(t, s, c.call, fmt.Sprintf(c.args, c.side.args+`,"version":"`+was["version"].(string)+`","buttons":[]`))
+				if want := "Another program is using " + path + "."; res["ok"] != false || res["error"] != want {
+					t.Errorf("answer %v, want %s", res, want)
+				}
+			})
+		}
 	}
 }
 
