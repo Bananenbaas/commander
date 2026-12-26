@@ -57,6 +57,29 @@ that could correct a wrong one.
   before the waiting events are read could be of the wrong profile, and nothing
   would correct it.
 
+## Which place the keyboard shows
+
+`place` in `place.go` is the only code that answers this, with the reason. The
+first that applies wins:
+
+1. `byHand`: the game profile switched to by hand.
+2. `byProgram`: the game profile of the program that was started last.
+3. `kept`: the place the keyboard is on after a restart of the loop, unless it
+   lost its game profile.
+4. `byDefault`: the default profile.
+
+A game profile that isn't on the KB7 gives the default profile's place. A new way
+to choose a game profile sets the `gameswitch.Switch`, or gets a reason here.
+
+- `Resume.Game`: the game profile that was on `Profile` before the restart,
+  empty when there was none. `lost` looks it up in the new configuration by its
+  file and then by its name, so a deleted, moved, or taken off game profile is
+  one case. A place that never had one can't lose it.
+- `l.expected` is the place without `kept`. `follow` switches only when that
+  changes, which leaves a place chosen on the keyboard alone.
+- `apply.finalProfile` only decides where the keyboard waits until the loop
+  starts again, and where `kb7screen apply` leaves it.
+
 ## Which profile the first connect takes
 
 - `Resume.Active`: the keyboard is known to be on `Profile`. `Resume.Known`: it

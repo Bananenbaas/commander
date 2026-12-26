@@ -24,6 +24,13 @@ The order of the writes and the reads between them were measured. They are in
 - `avoidForeign` refuses before any picture is sent, but the first pass may have
   written by then: it gives removed positions their originals back.
 
+- `Ledger.Light` is called before the write, so a write that fails half way
+  still counts for a place that is freed later. `Unlight` comes after a write
+  that worked.
+- `freeLighting` reads the snapshot only when a place is freed, so any other
+  Apply does no extra reads. A snapshot that can't be read is a note, because
+  an error would make every later save fail as well.
+
 ## Progress
 
 - `newTally` counts beforehand what `send` and `write` will do. It assigns slots

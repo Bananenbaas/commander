@@ -229,6 +229,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - KB7, Lighting: the Effect card of a Highlight keys or Status light layer, or of a
   Wave layer on keys you selected, no longer scrolls at the usual size of the window. A "?" now explains that the effect only
   lights the keys you select.
+- KB7: when you delete the game profile the keyboard is on, or take it off the KB7,
+  the keyboard now switches to the game profile Commander shows. Before, it stayed
+  on the profile that was left empty, such as DEFAULT 04.
+- KB7: when you delete a game profile or take it off the KB7, its place now gets its
+  default lighting back too. Before, it got back only its buttons and name, and kept
+  the old lighting. This works for game profiles that were on the KB7 when you last
+  saved to it with this version.
 
 ## [0.3.0-beta.3] - 2026-12-25
 

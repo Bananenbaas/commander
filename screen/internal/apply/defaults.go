@@ -118,17 +118,12 @@ func WriteDefaults(ctx context.Context, kb Keyboard, s *defaults.Snapshot, l *le
 		if err := stopped(ctx); err != nil {
 			return rep, err
 		}
-		have, err := readStored(sess, byte(p))
+		sent, err := writeDefaultLighting(sess, s.Lights[p])
+		rep.Began = rep.Began || sent
 		if err != nil {
 			return rep, err
 		}
-		if bytes.Equal(have.Bytes(), s.Lights[p].Bytes()) {
-			continue
-		}
-		rep.Began = true
-		if err := writeStored(sess, s.Lights[p]); err != nil {
-			return rep, err
-		}
+		l.Unlight(byte(p))
 	}
 	if err := stopped(ctx); err != nil {
 		return rep, err

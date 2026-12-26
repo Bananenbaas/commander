@@ -45,6 +45,7 @@ type Ledger struct {
 	slots     map[byte]*slotState
 	originals map[Owner]Original
 	named     map[byte]bool
+	lit       map[byte]bool
 	blocked   map[byte]bool
 }
 
@@ -57,9 +58,22 @@ func (l *Ledger) Name(p byte) {
 
 func (l *Ledger) Unname(p byte) { delete(l.named, p) }
 
-func (l *Ledger) Named() []byte {
-	out := make([]byte, 0, len(l.named))
-	for p := range l.named {
+func (l *Ledger) Named() []byte { return sortedPlaces(l.named) }
+
+func (l *Ledger) Light(p byte) {
+	if l.lit == nil {
+		l.lit = map[byte]bool{}
+	}
+	l.lit[p] = true
+}
+
+func (l *Ledger) Unlight(p byte) { delete(l.lit, p) }
+
+func (l *Ledger) Lit() []byte { return sortedPlaces(l.lit) }
+
+func sortedPlaces(m map[byte]bool) []byte {
+	out := make([]byte, 0, len(m))
+	for p := range m {
 		out = append(out, p)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
@@ -81,6 +95,9 @@ func (l *Ledger) Clone() *Ledger {
 	}
 	for p := range l.named {
 		c.Name(p)
+	}
+	for p := range l.lit {
+		c.Light(p)
 	}
 	for n := range l.blocked {
 		if c.blocked == nil {
@@ -180,7 +197,7 @@ func (l *Ledger) ReleaseProfile(profile int) {
 
 func (l *Ledger) ReleaseAll() {
 	l.release(func(Owner) bool { return true })
-	l.named = nil
+	l.named, l.lit = nil, nil
 }
 
 func (l *Ledger) release(gone func(Owner) bool) {
@@ -265,7 +282,7 @@ func (l *Ledger) Untouched() bool {
 			return false
 		}
 	}
-	return len(l.originals) == 0 && len(l.named) == 0
+	return len(l.originals) == 0 && len(l.named) == 0 && len(l.lit) == 0
 }
 
 type fileSlot struct {
@@ -284,6 +301,7 @@ type fileFormat struct {
 	Slots     []fileSlot     `json:"slots"`
 	Originals []fileOriginal `json:"originals"`
 	Named     []int          `json:"named,omitempty"`
+	Lit       []int          `json:"lit,omitempty"`
 }
 
 func Load(path string) (*Ledger, error) {
@@ -327,6 +345,12 @@ func Load(path string) (*Ledger, error) {
 		}
 		l.Name(byte(p))
 	}
+	for _, p := range f.Lit {
+		if p < 0 || p > maxProfile {
+			return nil, fmt.Errorf("ledger: %s: lit profile %d out of range", path, p)
+		}
+		l.Light(byte(p))
+	}
 	return l, nil
 }
 
@@ -355,6 +379,9 @@ func (l *Ledger) Save(path string) error {
 	}
 	for _, p := range l.Named() {
 		f.Named = append(f.Named, int(p))
+	}
+	for _, p := range l.Lit() {
+		f.Lit = append(f.Lit, int(p))
 	}
 	data, err := json.MarshalIndent(f, "", "  ")
 	if err != nil {

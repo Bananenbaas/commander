@@ -226,20 +226,23 @@ func ApplyOn(ctx context.Context, kb Keyboard, cfg *layout.Config, l *ledger.Led
 			return rep, err
 		}
 	}
-	if len(lit(cfg)) > 0 || hasNames(cfg, l) {
+	if hasStored(cfg, l) {
 		ReportProgress(ctx, Progress{Stage: StageStored})
 	}
 	for _, p := range lit(cfg) {
 		if err := stopped(ctx); err != nil {
 			return rep, err
 		}
-		written, err := storeLighting(s, p)
+		written, err := storeLighting(s, l, p)
 		if err != nil {
 			return rep, err
 		}
 		if written {
 			rep.Lighting = append(rep.Lighting, p.Number)
 		}
+	}
+	if err := freeLighting(ctx, s, cfg, l, &rep); err != nil {
+		return rep, err
 	}
 	if err := stopped(ctx); err != nil {
 		return rep, err
@@ -260,44 +263,6 @@ func ApplyOn(ctx context.Context, kb Keyboard, cfg *layout.Config, l *ledger.Led
 	return rep, s.switchTo(finalProfile(cfg, running))
 }
 
-func hasNames(cfg *layout.Config, l *ledger.Ledger) bool {
-	for _, p := range cfg.Profiles {
-		if p.Name != "" {
-			return true
-		}
-	}
-	return len(freed(cfg, l)) > 0
-}
-
-func FactoryName(p byte) string { return fmt.Sprintf("DEFAULT %02d", int(p)+1) }
-
-func used(cfg *layout.Config) map[byte]bool {
-	out := map[byte]bool{}
-	for _, p := range cfg.Profiles {
-		out[p.Number] = true
-	}
-	if cfg.Desktop != nil && cfg.Desktop.KB7 != nil {
-		out[*cfg.Desktop.KB7] = true
-	}
-	for _, g := range cfg.Games {
-		if g.KB7 != nil {
-			out[*g.KB7] = true
-		}
-	}
-	return out
-}
-
-func freed(cfg *layout.Config, l *ledger.Ledger) []byte {
-	in := used(cfg)
-	var out []byte
-	for _, p := range l.Named() {
-		if !in[p] {
-			out = append(out, p)
-		}
-	}
-	return out
-}
-
 func rename(kb Keyboard, cfg *layout.Config, l *ledger.Ledger, rep *Report) error {
 	type want struct {
 		p    byte
@@ -311,7 +276,7 @@ func rename(kb Keyboard, cfg *layout.Config, l *ledger.Ledger, rep *Report) erro
 			l.Unname(p.Number)
 		}
 	}
-	gone := freed(cfg, l)
+	gone := freed(cfg, l.Named())
 	for _, p := range gone {
 		wants = append(wants, want{p, FactoryName(p)})
 	}
@@ -385,11 +350,12 @@ func writeStored(s *session, t *proto.Table11) error {
 	return nil
 }
 
-func storeLighting(s *session, p layout.Profile) (bool, error) {
+func storeLighting(s *session, l *ledger.Ledger, p layout.Profile) (bool, error) {
 	t, err := readStored(s, p.Number)
 	if err != nil {
 		return false, err
 	}
+	l.Light(p.Number)
 	have := t.Colors()
 	colors, brightness := have, t.Brightness()
 	sl := p.StoredLight

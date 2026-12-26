@@ -275,8 +275,7 @@ type Supervisor struct {
 
 	compared atomic.Bool
 
-	resume     *run.Resume
-	resumeName string
+	resume *run.Resume
 
 	restWhy string
 
@@ -292,7 +291,6 @@ type Supervisor struct {
 	triedAt time.Time
 
 	applyFrom, applyOn int
-	applyNames         []apply.Rename
 
 	loadFailed bool
 	loadMark   string
@@ -1022,7 +1020,7 @@ func (s *Supervisor) switchOff() {
 	s.stopLoop()
 	s.off = true
 	s.loadFailed = false
-	s.resume, s.resumeName = nil, ""
+	s.resume = nil
 	s.compared.Store(false)
 	s.update(func(*State) bool { s.lastRun = noStatus; return false })
 	s.set(State{Phase: Off, Run: noStatus})
@@ -1139,9 +1137,6 @@ func (s *Supervisor) start(ctx context.Context, cfg *layout.Config, errMsg strin
 	s.update(func(*State) bool { s.lastRun = noStatus; return false })
 	resume := s.resume
 	s.resume = nil
-	if resume != nil {
-		s.logf("keeping %s", profileName(resume.Profile, s.resumeName))
-	}
 	lctx, cancel := context.WithCancel(ctx)
 	cur := &loopRun{cfg: cfg, cancel: cancel, done: make(chan error, 1)}
 	s.cur = cur
@@ -1156,22 +1151,15 @@ func (s *Supervisor) stopLoop() {
 	if err := <-s.cur.done; err != nil {
 		s.logf("the loop ended with an error: %v", err)
 	}
+	cfg := s.cur.cfg
 	s.cur = nil
 	s.resume = nil
 	s.update(func(*State) bool {
 		if r := s.lastRun; r.Profile >= 0 && r.Waiting == "" {
-			s.resume = &run.Resume{Profile: byte(r.Profile), Active: !r.Unconfirmed}
-			s.resumeName = r.Name
+			s.resume = &run.Resume{Profile: byte(r.Profile), Active: !r.Unconfirmed, Game: gameswitch.OnKB7(cfg, byte(r.Profile))}
 		}
 		return false
 	})
-}
-
-func profileName(p byte, name string) string {
-	if name != "" {
-		return fmt.Sprintf("profile %d (%s)", p, name)
-	}
-	return fmt.Sprintf("profile %d", p)
 }
 
 func (s *Supervisor) loopEnded(ctx context.Context, err error) {
@@ -1223,7 +1211,7 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 		s.retries = 0
 	}
 	full := o == opPutProfilesBack || s.changed()
-	s.applyFrom, s.applyOn, s.applyNames = apply.NoProfile, apply.NoProfile, nil
+	s.applyFrom, s.applyOn = apply.NoProfile, apply.NoProfile
 	if s.resume != nil {
 		if s.resume.Active {
 			s.applyFrom = int(s.resume.Profile)
@@ -1249,11 +1237,6 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 	s.applyDone = nil
 	if s.resume != nil && s.applyOn >= 0 {
 		s.resume.Known, s.resume.On = true, byte(s.applyOn)
-	}
-	for _, n := range s.applyNames {
-		if s.resume != nil && n.Profile == s.resume.Profile {
-			s.resumeName = n.Name
-		}
 	}
 	errMsg, unplug, unsupported, why := "", false, false, ""
 	if r.summary != "" {
@@ -1535,7 +1518,7 @@ func (s *Supervisor) applyButtons(ctx context.Context, cfg *layout.Config, full 
 		s.logf("%s", saved)
 	}
 	rep, err := apply.ApplyOn(ctx, kb, cfg, l, full, access.ProgramRunning, save, s.applyFrom)
-	s.applyOn, s.applyNames = rep.On, rep.Renamed
+	s.applyOn = rep.On
 	err = access.SaveAfter(err, save, access.ErrApplyStopped)
 	for _, p := range rep.Lighting {
 		s.logf("stored lighting written: profile %d", p)

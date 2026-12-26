@@ -241,10 +241,21 @@ func UsingKB7(cfg *layout.Config, n byte) (p Pick, ok bool) {
 	if cfg.DesktopProfile() == n {
 		return Pick{Desktop: true, By: ByKB7}, true
 	}
+	if p = OnKB7(cfg, n); p == (Pick{}) {
+		return p, false
+	}
+	p.By = ByKB7
+	return p, true
+}
+
+func OnKB7(cfg *layout.Config, n byte) Pick {
+	if d := cfg.Desktop; d != nil && cfg.DesktopProfile() == n {
+		return Pick{Name: DesktopName(d), File: d.File}
+	}
 	for _, g := range cfg.Games {
 		if g.KB7 != nil && *g.KB7 == n {
-			return Pick{Name: g.Name, File: g.File, By: ByKB7}, true
+			return Pick{Name: g.Name, File: g.File}
 		}
 	}
-	return Pick{}, false
+	return Pick{}
 }
