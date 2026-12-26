@@ -130,6 +130,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   can't. Before, only Save did.
 
 ### Fixed
+- Motherboard: the part called PCIe slots is now called PCIe lights, because the
+  slots themselves don't light up. The colors you set for it stay.
 - You can now restore a deleted former default game profile that had no name.
 - KB7, G703, and motherboard: the cards on the Lighting tab now fit the space
   beside the sidebar. Before, with a wide sidebar, a heading could run over the

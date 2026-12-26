@@ -141,7 +141,7 @@
       },
       {
         "id": "pcie",
-        "label": "PCIe slots",
+        "label": "PCIe lights",
         "effect": "cycle",
         "color": "#FFFFFF",
         "brightness": 100,

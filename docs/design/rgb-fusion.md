@@ -296,7 +296,7 @@ already.
 |---|---|
 | Name in the sidebar and heading | the board's name, or the one the user gave it |
 | Line under the heading | Gigabyte X570 AORUS MASTER · motherboard |
-| Zones | Fans and strips (D_LED1, D_LED2) / I/O cover / PCIe slots / Fans and strips (LED_C1, LED_C2) |
+| Zones | Fans and strips (D_LED1, D_LED2) / I/O cover / PCIe lights / Fans and strips (LED_C1, LED_C2) |
 | A zone that was never set | Not set by Commander |
 | After a save | Saved to the X570 AORUS MASTER. |
 | RGB Fusion running | RGB Fusion is running and controls the X570 AORUS MASTER. |

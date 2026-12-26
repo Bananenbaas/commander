@@ -800,7 +800,7 @@ The motherboard's page has one tab, Lighting (approved 2026-12-24):
 | Gigabyte X570 AORUS MASTER · motherboard (the line under the heading) |
 | Fans and strips (D_LED1, D_LED2) |
 | I/O cover |
-| PCIe slots |
+| PCIe lights |
 | Fans and strips (LED_C1, LED_C2) |
 | Not set by Commander (a part that was never set) |
 | Saved to the X570 AORUS MASTER. |

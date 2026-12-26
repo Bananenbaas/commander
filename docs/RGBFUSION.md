@@ -50,7 +50,7 @@ Measured 2026-12-24, each zone red, green, blue and off:
 |---|---|---|
 | `CC 25` | `20` | the digital headers D_LED1 and D_LED2: all our fans, a strip and the ring of the pump |
 | `CC 26` | `40` | the I/O cover |
-| `CC 23` | `08` | the PCIe slots |
+| `CC 23` | `08` | the light on the audio cover, beside the PCIe slots; the slots themselves have no light. Commander calls it "PCIe lights" |
 | `CC 24` | `10` | the headers LED_C1 and LED_C2; nothing is connected to them here, so nothing was seen |
 
 The two digital headers share one register, and so do the two others: they
@@ -125,9 +125,9 @@ chosen. Percent goes to the byte in a straight line, rounded: 100 is `5a`, 1 is
 | One color | not seen yet with any other value than `5a`. It uses the same byte; to be looked at in a test build |
 
 Different effects on different zones under one `CC 28` work: One color on the
-digital headers, Breathing on the I/O cover and Color cycle on the PCIe slots,
+digital headers, Breathing on the I/O cover and Color cycle on the PCIe lights,
 seen on 2026-12-24. The speeds and the brightness on the I/O
-cover, the PCIe slots and the headers LED_C1 and LED_C2 weren't looked at.
+cover, the PCIe lights and the headers LED_C1 and LED_C2 weren't looked at.
 
 ## What we saw
 

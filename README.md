@@ -24,7 +24,7 @@ hardware, often with the help of people who own it.
 | **Turtle Beach Command Series KB7** (keyboard with a touchscreen) | Your own buttons, pictures, and actions on all three screen pages; layered RGB lighting that reacts to keys; the volume mixer page; profile names; the screen timeout; default settings and a factory reset | Swarm II |
 | **Logitech G703 LIGHTSPEED** (mouse, on its receiver or its cable) | What each button does (a mouse button, a key with modifiers, a DPI function), DPI levels, report rate, the lighting of the logo and scroll wheel, battery; stored in the mouse itself, so it works without Commander | G HUB |
 | **Mountain DisplayPad** (twelve keys, each with a screen) | Twelve buttons per game profile with pictures and actions, brightness, a picture while the PC is locked | Base Camp |
-| **Gigabyte X570 AORUS MASTER** (motherboard) | The lighting for the I/O cover (the cover over the ports at the back), the PCIe slots, and the fans and light strips on its RGB headers: one color, a color cycle, breathing, or off | RGB Fusion |
+| **Gigabyte X570 AORUS MASTER** (motherboard) | The lighting for the I/O cover (the cover over the ports at the back), the lights beside the PCIe slots, and the fans and light strips on its RGB headers: one color, a color cycle, breathing, or off | RGB Fusion |
 
 Windows only for the devices above. The command-line tool `kb7screen` also
 builds for Linux, but it hasn't been tested with a keyboard there.

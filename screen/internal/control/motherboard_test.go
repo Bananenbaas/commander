@@ -155,7 +155,7 @@ func TestMotherboardStateAtFirstUse(t *testing.T) {
 			t.Errorf("a zone never set: %v", m)
 		}
 	}
-	if !slices.Equal(labels, []string{"Fans and strips (D_LED1, D_LED2)", "I/O cover", "PCIe slots", "Fans and strips (LED_C1, LED_C2)"}) {
+	if !slices.Equal(labels, []string{"Fans and strips (D_LED1, D_LED2)", "I/O cover", "PCIe lights", "Fans and strips (LED_C1, LED_C2)"}) {
 		t.Errorf("labels %q", labels)
 	}
 	adjusts := p["adjusts"].(map[string]any)
