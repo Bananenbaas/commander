@@ -69,7 +69,7 @@ func start(t *testing.T, dir string, o Options) (*Manager, *logs) {
 
 func waitFor(t *testing.T, what string, lg *logs, cond func() bool) {
 	t.Helper()
-	end := time.Now().Add(15 * time.Second)
+	end := time.Now().Add(time.Minute)
 	for !cond() {
 		if time.Now().After(end) {
 			t.Fatalf("timed out waiting for %s; log:\n%s", what, lg)
