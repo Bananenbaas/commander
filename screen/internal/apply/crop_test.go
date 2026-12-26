@@ -50,12 +50,18 @@ func TestUncroppedButtonPicturesUnchanged(t *testing.T) {
 				img.SetNRGBA(x, y, color.NRGBA{uint8(x * 255 / (c.w - 1)), uint8(y * 255 / (c.h - 1)), uint8((x + y) % 256), a})
 			}
 		}
-		got, err := RenderButton(layout.Button{Picture: cropPNG(t, img)})
+		b := layout.Button{Picture: cropPNG(t, img)}
+		got, err := RenderButton(b)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if h := fmt.Sprintf("%x", sha256.Sum256(got.Pix)); h != c.want {
 			t.Errorf("%d x %d: %s, want %s", c.w, c.h, h, c.want)
+		}
+		b.NoFrame, b.HideTitle, b.SymbolSize, b.TitleColor = true, true, 85, color.NRGBA{R: 255, A: 255}
+		again, err := RenderButton(b)
+		if err != nil || sha256.Sum256(again.Pix) != sha256.Sum256(got.Pix) {
+			t.Errorf("picture changed with the button settings: %v", err)
 		}
 	}
 }

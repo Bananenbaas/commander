@@ -164,13 +164,29 @@ func drawSymbol(big *image.RGBA, s Style, box image.Rectangle) {
 		tint.Pix[i+3] = uint8(a)
 	}
 	if s.NoFrame {
-		for i := range 16 {
-			angle := float64(i) * math.Pi / 8
-			shift := image.Pt(int(math.Round(2*ss*math.Cos(angle))), int(math.Round(2*ss*math.Sin(angle))))
-			draw.DrawMask(big, box.Add(shift), image.Black, image.Point{}, tint, image.Point{}, draw.Over)
-		}
+		draw.Draw(big, box, tint, image.Point{}, draw.Src)
+		outlineSymbol(big, box, tint)
+		return
 	}
 	draw.Draw(big, box, tint, image.Point{}, draw.Over)
+}
+
+func outlineSymbol(dst *image.RGBA, box image.Rectangle, tint *image.RGBA) {
+	for i := range 16 {
+		angle := float64(i) * math.Pi / 8
+		shift := image.Pt(int(math.Round(2*ss*math.Cos(angle))), int(math.Round(2*ss*math.Sin(angle))))
+		at := box.Add(shift)
+		area := at.Intersect(dst.Bounds())
+		for y := area.Min.Y; y < area.Max.Y; y++ {
+			from := tint.PixOffset(area.Min.X-at.Min.X, y-at.Min.Y)
+			to := dst.PixOffset(area.Min.X, y)
+			src := tint.Pix[from : from+area.Dx()*4]
+			row := dst.Pix[to : to+len(src)]
+			for x := 3; x < len(src); x += 4 {
+				row[x] = max(row[x], src[x])
+			}
+		}
+	}
 }
 
 func premul(c color.NRGBA) color.RGBA {

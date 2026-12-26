@@ -695,9 +695,8 @@ when Space Trader is back.
 - A dangerous action asks before one press runs it: "Turn off holding for this
   button?" with the button "Turn off holding".
 - "Text before the value" and "Text after the value" stand around a plugin's value.
-- The switch "Show the value as text" stands above them. When it's off, the button
-  shows only its icon and frame, and the popup hides what sets the text. The card then
-  has the line "Text" with "None" and no line "Font".
+- Turning off the text hides the text fields, text color, and font. Turning it
+  back on restores the saved text, including the words around a plugin value.
 
 ### The Buttons page (2026-12-25)
 

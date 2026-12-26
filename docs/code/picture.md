@@ -5,6 +5,36 @@
 - `ErrBadFont`, `ErrFileTooLarge` and `ErrTooLarge`: users read these texts as they are.
 - `IsOpenError`: the system's error for a file that can't be opened already names the path, so callers don't put the file's name in front of it.
 
+## Button appearance
+
+The KB7 and DisplayPad use the same drawing. `placementOf` chooses the frame,
+icon box, and room for the title before the renderer draws any pixels.
+Title fitting uses `HasSymbol` when the icon file has yet to load.
+
+| What the icon shares the button with | Automatic size | Largest size |
+|---|---|---|
+| Frame and text | 60% | 70% |
+| Frame | 70% | 80% |
+| Text | 70% | 75% |
+| Neither | 90% | 100% |
+
+The percentages use the 142 px width. With the frame and text, automatic
+size uses the original 94 by 84 px box to keep existing pictures identical.
+The same box and frame apply to a button with all four defaults, even if
+the title is empty. An explicit size uses a square box. Clamp it at draw
+time so the saved size takes effect again when the button has more room.
+
+Without a frame the icon has a black outline two pixels wide. Each pixel
+takes the greatest alpha of the icon and the shifted masks. Only the icon
+contributes color. This keeps a dimmed icon at 40% opacity where the masks
+overlap. For text, the outline is black at a relative luminance of 0.18 or
+higher and white below that. White is the default text color.
+
+Without a frame the title can use more room. With an icon it starts below
+the icon. On its own it starts in the middle and can wrap to two lines.
+Hiding the title leaves the saved text and its position available for later.
+An uploaded picture goes straight to the crop code on both devices.
+
 ## Titles
 
 - `builtins` is in the order in which the Buttons page lists the fonts.
