@@ -11,7 +11,7 @@ import (
 func init() {
 	comparedTests = append(comparedTests,
 		TestValueWithoutItsText, TestTextOfASavedValueGoesAndComesBack, TestValueWithoutTextAndIcon, TestOnlyAValueHasTheSwitch, TestSwitchOfTheTextByKeyboard,
-		TestSwitchOfTheTextForAScreenReader, TestIconThatChangesWithAValueWithoutItsText, TestValueWithoutItsTextGoesPlaces,
+		TestSwitchOfTheTextForAScreenReader, TestIconThatChangesWithAValueWithoutItsText, TestIconOfAValueThatIsNotKnown, TestValueWithoutItsTextGoesPlaces,
 	)
 }
 
@@ -210,6 +210,26 @@ func TestIconThatChangesWithAValueWithoutItsText(t *testing.T) {
 	p.fromNow()
 	p.forward(2 * time.Second)
 	same(t, "the preview of the same icon", p.drawnLarge(), 0)
+}
+
+func TestIconOfAValueThatIsNotKnown(t *testing.T) {
+	p := onThePad(t, screen{}, iconOnly(speedIcon))
+	clicking(at(0), changeShows, lookStep)(p)
+	p.forward(2 * time.Second)
+	for _, c := range []struct{ says, now string }{
+		{"an empty text", `values.speed = { text: "" }`},
+		{"a text", `values.speed = { text: "9 m/s" }`},
+		{"no value", `values = {}`},
+		{"an icon alone", `values = { speed: { text: "", symbol: "fast" } }`},
+	} {
+		p.js(`testAnswers["plugins.values"].`+c.now+`, 0`, nil)
+		p.fromNow()
+		p.forward(time.Second + ms(10))
+		same(t, "the preview after "+c.says, p.drawnLarge(), 1)
+	}
+	p.fromNow()
+	p.pluginsBecome(switchedOff(thePlugin()))
+	same(t, "the preview when the plugin goes off", p.drawnLarge(), 1)
 }
 
 func TestValueWithoutItsTextGoesPlaces(t *testing.T) {

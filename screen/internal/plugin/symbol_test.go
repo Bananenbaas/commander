@@ -102,6 +102,55 @@ func TestAValueWithoutItsText(t *testing.T) {
 	shows("not found", b.Symbol, "")
 }
 
+func TestIconWhileTheStateIsNotKnown(t *testing.T) {
+	m, p, _ := helloPlug(t)
+	putFile(t, filepath.Join(p.man.Dir, "symbols", "gear_down.png"), iconPNG(t, 12, 12))
+	putFile(t, filepath.Join(p.man.Dir, "all.png"), iconPNG(t, 12, 12))
+	handled(t, m, p, helloWithIcons)
+	b := gearButton()
+	dims := func(when string, want bool) {
+		t.Helper()
+		for _, text := range []string{"Gear {value}", "{value}", ""} {
+			b.Shows.Text = text
+			if got := m.Fill(b); got.Dim != want {
+				t.Errorf("%s, with the text %q: dimmed %v", when, text, got.Dim)
+			}
+		}
+	}
+	dims("before a value", true)
+	handled(t, m, p, `{"value":{"id":"gear","text":"Down","symbol":"gear_down"}}`)
+	dims("a text and a symbol", false)
+	handled(t, m, p, `{"value":{"id":"gear","text":""}}`)
+	dims("an empty text", true)
+	handled(t, m, p, `{"value":{"id":"gear","text":"","symbol":"gear_down"}}`)
+	dims("only a symbol", false)
+	handled(t, m, p, `{"value":{"id":"gear","text":" ","color":"#ff3030","number":1}}`)
+	dims("a color and a number without a text", true)
+	b.Symbol = "media/symbols/lim-gear-2.png"
+	dims("a second copy of the icon", true)
+	for _, own := range []string{"", "media/symbols/mine.png", "media/symbols/other-gear.png"} {
+		b.Symbol = own
+		dims("with the icon "+own, false)
+	}
+	b = gearButton()
+	handled(t, m, p, `{"value":{"id":"gear","text":"Down"}}`)
+	dims("a text", false)
+	handled(t, m, p, `{"value":{"id":"gear","picture":"all.png"}}`)
+	dims("a picture", false)
+	handled(t, m, p, `{"value":{"id":"gear","text":"Down"}}`)
+	m.entries["lim"] = Entry{}
+	dims("off", true)
+	m.entries["lim"] = Entry{On: true}
+	m.clear(p)
+	dims("stopped", true)
+	b.Shows.Plugin, b.Symbol = "gone", "media/symbols/gone-gear.png"
+	dims("not found", true)
+	b.Shows.Text = ""
+	if plain := (layout.Button{Symbol: b.Symbol}); m.Fill(plain).Dim {
+		t.Error("a button without a value is dimmed")
+	}
+}
+
 func TestOnlyTheSymbolChanges(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		m, p, _ := helloPlug(t)

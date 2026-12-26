@@ -25,6 +25,7 @@ var ErrTitleTooLong = errors.New("picture: title does not fit on the button")
 type Style struct {
 	Color     color.NRGBA
 	Symbol    image.Image
+	Dim       bool
 	Title     string
 	TitleAt   Place
 	TitleSize string
@@ -61,6 +62,8 @@ const (
 	bandTop   = 114
 	bandBot   = 146
 	outlineR  = 2
+
+	dimPercent = 40
 )
 
 func loadFont() (*opentype.Font, error) {
@@ -131,8 +134,12 @@ func drawBig(s Style) (*image.RGBA, error) {
 		box := image.Rect(24*ss, 15*ss, 118*ss, 99*ss)
 		sym := fitInto(s.Symbol, box.Dx(), box.Dy())
 		tint := image.NewRGBA(sym.Bounds())
+		opacity := uint32(s.Color.A)
+		if s.Dim {
+			opacity = opacity * dimPercent / 100
+		}
 		for i := 0; i < len(sym.Pix); i += 4 {
-			a := uint32(sym.Pix[i+3]) * uint32(s.Color.A) / 255
+			a := uint32(sym.Pix[i+3]) * opacity / 255
 			tint.Pix[i] = uint8(uint32(s.Color.R) * a / 255)
 			tint.Pix[i+1] = uint8(uint32(s.Color.G) * a / 255)
 			tint.Pix[i+2] = uint8(uint32(s.Color.B) * a / 255)

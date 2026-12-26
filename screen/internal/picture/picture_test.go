@@ -129,6 +129,43 @@ func TestRender(t *testing.T) {
 	}
 }
 
+func TestADimIcon(t *testing.T) {
+	box := image.Rect(24, 15, 118, 99)
+	for name, render := range map[string]func(Style) (*image.NRGBA, error){"small": Render, "large": RenderLarge} {
+		s := Style{Color: color.NRGBA{200, 100, 50, 255}, Title: "Power", Symbol: solid(50, 50, color.NRGBA{255, 255, 255, 255})}
+		full, err := render(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.Dim = true
+		dim, err := render(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		times := full.Bounds().Dx() / W
+		for y := range full.Bounds().Dy() {
+			for x := range full.Bounds().Dx() {
+				if at := image.Pt(x/times, y/times); !at.In(box) && full.NRGBAAt(x, y) != dim.NRGBAAt(x, y) {
+					t.Fatalf("%s: outside the icon %v became %v at %v", name, full.NRGBAAt(x, y), dim.NRGBAAt(x, y), at)
+				}
+			}
+		}
+		onBlack := func(img *image.NRGBA) [3]int {
+			c := img.NRGBAAt(71*times, 57*times)
+			return [3]int{int(c.R) * int(c.A) / 255, int(c.G) * int(c.A) / 255, int(c.B) * int(c.A) / 255}
+		}
+		if got := onBlack(full); got != [3]int{200, 100, 50} {
+			t.Errorf("%s: the icon is %v", name, got)
+		}
+		for i, want := range [3]int{80, 40, 20} {
+			if got := onBlack(dim); max(got[i]-want, want-got[i]) > 1 {
+				t.Errorf("%s: the dim icon is %v, want 80, 40, 20", name, got)
+				break
+			}
+		}
+	}
+}
+
 func TestRenderLargeIsTheSameDrawing(t *testing.T) {
 	s := Style{Color: color.NRGBA{0, 200, 80, 255}, Title: "Power", TitleAt: Place{X: 0.4, Y: 0.6, Set: true}, Symbol: solid(50, 30, color.NRGBA{255, 255, 255, 255})}
 	small, err := Render(s)

@@ -138,6 +138,27 @@ func TestOnlyTheValueSymbolChanges(t *testing.T) {
 	}
 }
 
+func TestOnlyTheStrengthOfTheIconChanges(t *testing.T) {
+	settleAtOnce(t)
+	path := filepath.Join(t.TempDir(), "gear.png")
+	solidPNG(t, path, color.NRGBA{A: 255}, time.Now().Add(-time.Hour))
+	dim := false
+	p := showKeys(t, func(b layout.Button) layout.Button {
+		b.Symbol, b.Dim = path, dim
+		return b
+	}, pluginButton(4))
+	for _, step := range []struct {
+		dim  bool
+		sent int
+	}{{false, 0}, {true, 1}, {true, 0}, {false, 1}} {
+		dim = step.dim
+		p.gapOver()
+		if got := p.refreshed(); len(got) != step.sent || len(got) == 1 && !reflect.DeepEqual(got[0], keyCommand(4)) {
+			t.Errorf("dimmed %v: % x sent, want %d keys", dim, got, step.sent)
+		}
+	}
+}
+
 func TestOneChangedValueDrawsOneKey(t *testing.T) {
 	var titles [Keys]string
 	drawn := onDraw(t, nil)

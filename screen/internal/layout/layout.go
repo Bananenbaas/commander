@@ -40,6 +40,7 @@ type Button struct {
 	TitleSize      string
 	Font           string
 	Symbol         string
+	Dim            bool
 	Picture        string
 	Crop           picture.Crop
 	Color          color.NRGBA
@@ -63,7 +64,7 @@ const maxPluginText = 64
 
 func (b Button) Style(sym image.Image) picture.Style {
 	return picture.Style{
-		Color: b.Color, Symbol: sym, Title: b.Title,
+		Color: b.Color, Symbol: sym, Dim: b.Dim, Title: b.Title,
 		TitleAt: b.TitleAt, TitleSize: b.TitleSize, Font: b.Font,
 	}
 }

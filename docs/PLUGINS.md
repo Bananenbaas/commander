@@ -385,6 +385,10 @@ needed:
   stopped. If an icon is missing or unreadable, Commander logs it once per
   plugin and icon and shows the new text with the saved icon.
 
+- When you don't know the state, send an empty `text` without `symbol`. The button
+  then shows its saved icon dimmed, as it does before the first value and while the
+  plugin is off or stopped. The next text or symbol brings back the full strength.
+  Commander never dims an icon that isn't from your plugin.
 - Keep sending `text`. For each button, users can turn off **Show the value as text**
   to see only the icon. Draw your icons so that each state is clear without words.
 

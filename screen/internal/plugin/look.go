@@ -31,7 +31,9 @@ func (m *Manager) Fill(b layout.Button) layout.Button {
 		b.Picture, b.Symbol, b.Title = v.Picture, "", ""
 		return b
 	}
-	if v.Symbol != "" && pluginSymbol(b.Symbol, b.Shows.Plugin) {
+	if own := pluginSymbol(b.Symbol, b.Shows.Plugin); own && v.Symbol == "" {
+		b.Dim = v.Text == ""
+	} else if own {
 		b.Symbol = filepath.Join(dir, symbolsFolder, v.Symbol+".png")
 	}
 	b.Picture, b.Title = "", text

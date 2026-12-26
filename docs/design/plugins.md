@@ -180,6 +180,14 @@ fake plugin program that the tests start).
   always gets the text itself: `control` turns a missing one into `{value}`. As with
   any new button that has no text, a new button with the switch off needs an icon
   before it can be saved. v0.3.0-beta.3 shows the value on such a button again.
+- **A dimmed icon while the state isn't known (2026-12-26).** A plugin's fixed icon is
+  often the same drawing as its icon for "on", so without a value a button with only an
+  icon looked as if it was on. `Fill` sets `Dim` when the button's icon comes from the
+  plugin and there is no value, or one with an empty text and no symbol. Only the icon
+  is dimmed, to 40% of its strength (`dimPercent` in `picture`); the frame and the text
+  stay as they are. At the real size of a key, blue and red icons were hard to make
+  out at 33%, and a white one still looked on at 50%. Icons a user chose elsewhere,
+  buttons without a value and pictures are never dimmed.
 - **No plugin values on the KB7 (decided on 2026-12-02).**
   As first built, a changed value reached the KB7 through
   `supervisor.Redraw`, the Apply that a save of a picture uses (`run`
