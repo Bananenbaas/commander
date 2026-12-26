@@ -35,7 +35,7 @@
 }
 
 .bpop-step[aria-current="step"] {
-  border-bottom-color: var(--accent);
+  border-bottom-color: var(--link);
   color: var(--text);
 }
 

@@ -7,9 +7,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
-- DisplayPad: when what a button does fails, for example because a program isn't
-  found or a plugin is off, the button now shows an orange warning sign for 2
-  seconds. The reason is in the log.
+- DisplayPad: when a button can't do what you set, for example because a program isn't
+  found or a plugin is off, it now shows an orange warning sign for 2 seconds. The log
+  has the reason.
 - A DisplayPad button's icon can now change with a plugin value, for example to show the landing gear going up or down.
 - DisplayPad: a plugin's icon on a button is now dimmed while the plugin has nothing to
   report, for example when the game isn't running or the plugin is off.
@@ -83,8 +83,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 - DisplayPad: the text on buttons is much larger, and the frame fills the button with
-  the icon and text inside it. Your existing buttons change too, except those whose
-  text you moved. They stay as they were.
+  the icon and text inside it. Your existing buttons change too, except buttons
+  whose text you moved.
 - Both log levels now show recent KB7 commands and answer times when the keyboard misses a lighting answer or Commander reports a stuck key.
 - Many texts in the window, the system tray, the Setup, and the device test are
   clearer. The same thing now has the same name everywhere: you turn a device, a
