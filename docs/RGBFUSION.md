@@ -89,6 +89,7 @@ Fusion sends the same nine packets when it starts (64). That is why the same
 effects worked without a reset of our own on 2026-12-24: RGB Fusion had run.
 
 - `CC 34` was never sent and isn't needed.
+- No pause is needed after the reset: `CC 32 00` followed `CC 28 ff` after 3 ms.
 - The reset turns every zone dark until a new effect is applied to it.
 - Not known: which register holds the orange. One color `FF2100` on `CC 20`,
   `CC 21`, and `CC 22` with `CC 28 07` didn't bring it back. Only the full reset is

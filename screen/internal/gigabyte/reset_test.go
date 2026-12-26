@@ -3,11 +3,14 @@
 package gigabyte
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/device"
 )
 
 const (
@@ -340,4 +343,180 @@ func TestABadLookIsRefusedBeforeTheReset(t *testing.T) {
 	b.start()
 	b.want(1, silent)
 	b.wantLast("cc 60")
+}
+
+func TestAStopLetsAResetFinish(t *testing.T) {
+	whole := afterReset("cc 32", fansCycling, "cc 28 20")
+	for _, c := range []struct{ at, fail, sent int }{
+		{1, 0, 1}, {2, 0, 1}, {3, 0, 13}, {7, 0, 13}, {11, 0, 13}, {12, 0, 13}, {13, 0, 13}, {14, 0, 13}, {5, 6, 6},
+	} {
+		d := &hanging{Fake: &Fake{Answer: ExampleAnswer()}, at: c.at, in: make(chan struct{}), free: make(chan struct{})}
+		if c.fail > 0 {
+			d.SetErr, d.FailSet = errors.New("gone"), c.fail
+		}
+		o := NewOwner(Deps{
+			Open:    func() (Device, error) { return d, nil },
+			Present: func() (bool, error) { return true, nil },
+			Load:    func() ([]ZoneLook, error) { return []ZoneLook{moving(t, "d_led", EffectCycle)}, nil },
+			Running: func([]string) (map[string]bool, error) { return nil, nil },
+		})
+		ctx, cancel := context.WithCancel(context.Background())
+		ended := make(chan error, 1)
+		go func() { ended <- o.Run(ctx) }()
+		<-d.in
+		cancel()
+		close(d.free)
+		if err := <-ended; err != nil {
+			t.Error(err)
+		}
+		if len(d.Sent) != c.sent || !d.Closed {
+			t.Errorf("stopped at call %d: %d reports sent, want %d; closed %v", c.at, len(d.Sent), c.sent, d.Closed)
+			continue
+		}
+		wantSent(t, d.Fake, whole[:c.sent]...)
+	}
+}
+
+func TestAStopWhileTheHeadersSettleStillLightsTheBoard(t *testing.T) {
+	b := newBench(t, moving(t, "d_led", EffectCycle))
+	stopped := false
+	b.o.stopped = func() bool { return stopped }
+	b.o.sleep = func(time.Duration) { stopped = true }
+	b.o.step(b.now, events{started: true})
+	b.wantLast(afterReset("cc 32", fansCycling, "cc 28 20")...)
+}
+
+func TestAListThatCannotBeReadIsNoReturn(t *testing.T) {
+	for name, listErr := range map[string]error{"refused": refusedBoard(), "failed": errors.New("no list")} {
+		b := newBench(t, moving(t, "d_led", EffectCycle))
+		b.start()
+		for range 3 {
+			b.listErr = listErr
+			b.event(events{changed: true})
+			b.run(5 * time.Second)
+			b.listErr = nil
+			b.event(events{changed: true})
+			b.run(5 * time.Second)
+		}
+		for i, d := range b.devices[1:] {
+			if len(d.Sent) != 4 {
+				t.Errorf("%s: send %d has %d packets, want 4", name, i+2, len(d.Sent))
+			}
+		}
+	}
+}
+
+func TestAControllerGoneBeforeTheListWasRefusedNeedsAReset(t *testing.T) {
+	b := newBench(t, moving(t, "d_led", EffectCycle))
+	b.start()
+	b.absent = true
+	b.event(events{changed: true})
+	b.run(5 * time.Second)
+	b.absent, b.listErr = false, refusedBoard()
+	b.event(events{changed: true})
+	b.run(5 * time.Second)
+	b.listErr = nil
+	b.event(events{changed: true})
+	b.want(2, inUse)
+	b.wantLast(afterReset("cc 32", fansCycling, "cc 28 20")...)
+}
+
+func TestAControllerThatCannotBeOpenedIsNotAlwaysGone(t *testing.T) {
+	refused := Layout.Refuse("no lighting part", []device.HIDCollection{{Interface: -1, Number: 1}})
+	for _, c := range []struct {
+		err  error
+		sent int
+	}{{ErrNotFound, 13}, {refused, 4}, {errors.New("in use"), 4}} {
+		b := newBench(t, moving(t, "d_led", EffectCycle))
+		b.start()
+		b.openErr = c.err
+		b.save()
+		b.openErr = nil
+		b.run(10 * time.Second)
+		b.want(2, inUse)
+		if n := len(b.devices[1].Sent); n != c.sent {
+			t.Errorf("%v: %d packets, want %d", c.err, n, c.sent)
+		}
+	}
+}
+
+func TestOnlyRGBFusionSeenSinceThenDropsTheReset(t *testing.T) {
+	reset := afterReset("cc 32", fansCycling, "cc 28 20")
+	cycle := moving(t, "d_led", EffectCycle)
+
+	t.Run("closed before the resume, not noticed yet", func(t *testing.T) {
+		b := newBench(t, cycle)
+		b.fusion = true
+		b.start()
+		b.run(10 * time.Second)
+		b.fusion = false
+		b.event(events{resumed: true})
+		b.run(10 * time.Second)
+		b.want(1, inUse)
+		b.wantLast(reset...)
+	})
+	t.Run("window closed before the resume, not noticed yet", func(t *testing.T) {
+		b := newBench(t, cycle)
+		b.fusion = true
+		b.start()
+		b.run(10 * time.Second)
+		b.fusion, b.hidden = false, true
+		b.event(events{resumed: true})
+		b.run(10 * time.Second)
+		b.want(1, inUse)
+		b.wantLast(reset...)
+	})
+	t.Run("in the background, and a window check that fails", func(t *testing.T) {
+		b := newBench(t, cycle)
+		b.hidden = true
+		b.start()
+		b.run(10 * time.Second)
+		b.winErr = errors.New("no windows")
+		b.event(events{resumed: true})
+		b.run(10 * time.Second)
+		b.winErr = nil
+		b.run(10 * time.Second)
+		b.want(2, inUse)
+		b.wantLast(reset...)
+	})
+	t.Run("started while the window check fails", func(t *testing.T) {
+		b := newBench(t, one(t, "d_led", red))
+		b.start()
+		b.winErr, b.hidden = errors.New("no windows"), true
+		b.run(10 * time.Second)
+		b.winErr = nil
+		b.run(10 * time.Second)
+		b.looks = []ZoneLook{cycle}
+		b.save()
+		b.wantLast("cc 60", "cc 32", fansCycling, "cc 28 20")
+	})
+	t.Run("seen only while the controller was gone", func(t *testing.T) {
+		b := newBench(t, cycle)
+		b.start()
+		b.absent = true
+		b.event(events{changed: true})
+		b.run(40 * time.Second)
+		b.fusion = true
+		b.run(3 * time.Second)
+		b.fusion = false
+		b.run(5 * time.Second)
+		b.absent = false
+		b.event(events{changed: true})
+		b.want(2, inUse)
+		b.wantLast(reset...)
+	})
+	t.Run("still open when the controller comes back", func(t *testing.T) {
+		b := newBench(t, cycle)
+		b.start()
+		b.absent = true
+		b.event(events{changed: true})
+		b.fusion = true
+		b.run(10 * time.Second)
+		b.absent = false
+		b.event(events{changed: true})
+		b.run(10 * time.Second)
+		b.closeFusion()
+		b.want(2, inUse)
+		b.wantLast("cc 60", "cc 32", fansCycling, "cc 28 20")
+	})
 }
