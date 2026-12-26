@@ -26,6 +26,10 @@ var serviceShared = []string{
 	"You didn't allow the change at the Windows prompt, so the service is still off.",
 	"{phrase} wasn't turned off and is still running.",
 	"{phrase} wasn't turned on and is still off.",
+	"{phrase} is still running, but it won't start with Windows. Restart the PC to stop it.",
+	"{phrase} has stopped, but it still starts with Windows.",
+	"It still starts with Windows.",
+	"Commander couldn't check whether {phrase} is running.",
 }
 
 // serviceDevice is a device's entry in the table of service.js: its texts
@@ -41,11 +45,11 @@ var serviceDevices = map[string]serviceDevice{
 		product: "DisplayPad",
 		phrase:  "Mountain's Base Camp service",
 		taken:   "Commander can't use the DisplayPad.",
-		stuck:   "Mountain's Base Camp service isn't responding. Restart the PC, or end BaseCamp.Service.exe in Task Manager.",
+
 		help: map[string]string{
 			"running": "This service also talks to the DisplayPad, so its buttons and pictures may not work. Turning it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.",
 			"taken":   "Turning this service off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.",
-			"off":     "You only need this service for Base Camp. Turning it back on makes it start with Windows again. Windows asks for permission. Select the ? to read more.",
+			"off":     "You only need this service for Base Camp. When you turn it back on, it starts with Windows again if it did before. Windows asks for permission. Select the ? to read more.",
 		},
 	},
 	"g703": {
@@ -53,7 +57,7 @@ var serviceDevices = map[string]serviceDevice{
 		phrase:  "Logitech's LampArray service",
 		help: map[string]string{
 			"running": "This service comes with G HUB and can keep the G703's lighting off. Turning it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it to control Logitech devices from Windows Dynamic Lighting. Select the ? to read more.",
-			"off":     "You only need this service to control Logitech devices from Windows Dynamic Lighting. Turning it back on makes it start with Windows again. Windows asks for permission. Select the ? to read more.",
+			"off":     "You only need this service to control Logitech devices from Windows Dynamic Lighting. When you turn it back on, it starts with Windows again if it did before. Windows asks for permission. Select the ? to read more.",
 		},
 	},
 	"motherboard": {
@@ -235,11 +239,11 @@ func TestServiceNoticeForm(t *testing.T) {
 		`if (typeof opts.shown === "function" && !opts.shown()) {`,
 		`return null;`,
 		`var c = CASES[which()];`,
-		`return c && !c.on ? boxOf(c) : null;`,
+		`return c && c.on === false ? boxOf(c) : null;`,
 	})
 	box := fnBody(t, js, "service.js", "boxOf", "c")
 	order := []string{
-		`var failed = sv.helpError || (c.starts ? dev.starts : sv.failed && sv.failed.on === c.on ? failedLine(sv.failed) : "");`,
+		`var failed = sv.helpError || (c.starts ? dev.starts : sv.failed ? failedLine(sv.failed) : "");`,
 		`var box = el("div", c.cls);`,
 		`var line = el("p", failed ? "pline error" : "pline");`,
 		`sentences(el, line, failed || named(phrased(own(c, "running", c.line))), "");`,
@@ -371,7 +375,7 @@ func TestServiceNoticeCalls(t *testing.T) {
 		`takeBusy(res);`,
 		// A switch Commander did not make because the service was not ready
 		// leaves no line.
-		`sv.failed = res.ok || (res.busy && !res.failure) ? null : { on: on, kind: str(res.failure) };`,
+		`var failure = res.ok || (res.busy && !res.failure) ? null : { on: on, kind: str(res.failure) };`,
 	})
 	inOrder(t, "takeBusy", fnBody(t, js, "service.js", "takeBusy", "res"), []string{
 		`sv.busy = !!res.busy;`,
@@ -420,5 +424,53 @@ func inOrder(t *testing.T, what, body string, want []string) {
 			return
 		}
 		at += i + len(w)
+	}
+}
+
+func TestServiceSwitchResults(t *testing.T) {
+	for _, device := range []string{"displaypad", "g703"} {
+		var got []string
+		runPage(t, `
+ var lines = [];
+ var service = CommanderService.create({el: el, call: function(){return Promise.resolve(answer);}}, {device:"`+device+`"});
+ async function show(res, click) {
+   answer = Object.assign({ok:true,service:"Example"},res);
+   if (click) {
+     find(service.card(),function(n){return n.className.includes("bpower");}).on.click();
+   } else { service.load(); }
+   await tick();
+   var box = service.card();
+   lines.push(box ? find(box,function(n){return n.tag==="p";}).textContent : "");
+ }
+ await show({state:"running"});
+ await show({state:"running",manual:true,ok:false,failure:"notResponding"},true);
+ await show({state:"running",manual:true});
+ await show({state:"running"});
+ await show({state:"running",ok:false,failure:"notResponding"},true);
+ await show({state:"running",ok:false,failure:"manualFailed"},true);
+ await show({state:"running",ok:false,failure:"other"},true);
+ await show({state:"automatic",ok:false,failure:"other"},true);
+ await show({state:"off"});
+ await show({state:"off",ok:false,failure:"notResponding"},true);
+ await show({state:"running",ok:false,failure:"notResponding",manual:true},true);
+ await show({state:"off"});
+ await show({state:"unreadable",ok:false,failure:"other"},true);
+ await show({state:"off"});
+ return lines;`, &got)
+		phrase := serviceDevices[device].phrase
+		running := phrase + " (Example) is running."
+		partial := phrase + " is still running, but it won't start with Windows. Restart the PC to stop it."
+		off := phrase + " (Example) is turned off."
+		still := phrase + " wasn't turned off and is still running."
+		auto := still + " It still starts with Windows."
+		want := []string{
+			running, partial, partial, running, auto, auto, still,
+			phrase + " has stopped, but it still starts with Windows.", off,
+			phrase + " wasn't turned on and is still off.", running, off,
+			"Commander couldn't check whether " + phrase + " is running.", off,
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: %q, want %q", device, got, want)
+		}
 	}
 }

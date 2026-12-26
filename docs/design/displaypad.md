@@ -206,9 +206,16 @@ The rules of the G703's Logitech LampArray Service hold unchanged
    (`commander.exe --service off BaseCampService` or `--service on
    BaseCampService`), which shows Windows' permission prompt and changes
    nothing but that service. A prompt that is refused changes nothing.
-4. Switching off stops the service and sets its start to manual, so it no
-   longer starts with Windows. Switching back on sets its start to
-   automatic and starts it.
+4. Before switching off, Commander saves the startup type for this service
+   in its settings and keeps it through retries. It asks Windows to stop
+   the service first. After a stop, Windows error 1061 or 1053 on the stop,
+   or a wait that runs out, it sets the startup type to Manual. If that
+   fails after a completed stop, Commander tries to start the service again
+   if it was running. The exit code carries both failures if two steps fail.
+   Switching back on starts the service and restores Automatic, Automatic
+   (Delayed Start), or Manual. Only On accepts an extra argument, `delayed`
+   or `manual`. Commander uses Automatic without a saved value and clears
+   the saved value after a successful On. It leaves Disabled services alone.
 5. A switch of this service sends no device anything. Once no program of
    Base Camp runs, the DisplayPad's loop takes the DisplayPad back by
    itself, as after Base Camp was closed.
@@ -223,10 +230,11 @@ The rules of the G703's Logitech LampArray Service hold unchanged
 - The notice shows on top of every tab of the DisplayPad's page (Buttons,
   Screen), above the tab's own content. It is the notice every device
   shares (`web/service.js`, see "One notice for every device" below): one
-  card, one line of text in one size, then the "?" and the switch. It has
-  three cases: the service runs, the service has taken the DisplayPad (an
-  orange border), or the service is switched off (not running and the
-  start manual). In any other state nothing shows.
+  card, one line of text in one size, then the "?" and the switch. While the service runs,
+  an orange border shows when it has taken the DisplayPad. The card also
+  shows a stopped service set to Manual or one that still starts with Windows.
+  If Commander can't read the service, the card shows that and leaves out
+  the switch.
 - The page says nothing else about the service. What the case means and
   what the switch does is on the "?", on hover. A switch that worked shows
   as the next case and leaves no line. A switch that failed shows as one
@@ -259,15 +267,15 @@ The rules of the G703's Logitech LampArray Service hold unchanged
 - The service is switched off: Mountain's Base Camp service ({service}) is
   switched off.
 - The "?" while it runs: This service also talks to the DisplayPad, so
-  buttons and pictures can fail. Switching it off stops it and keeps it
+  buttons and pictures can fail. Turning it off stops it and keeps it
   from starting with Windows. Windows asks for permission. You only need
   it for Base Camp. Select the ? to read more.
-- The "?" while it has taken the DisplayPad: Switching this service off
+- The "?" while it has taken the DisplayPad: Turning this service off
   stops it and keeps it from starting with Windows. Windows asks for
   permission. You only need it for Base Camp. Select the ? to read more.
 - The "?" while it is switched off: You only need this service for Base
-  Camp. Switching it back on makes it start with Windows again. Windows
-  asks for permission. Select the ? to read more.
+  Camp. When you turn it back on, it starts with Windows again if it
+  did before. Windows asks for permission. Select the ? to read more.
 - Buttons: Switch the service off, Switch the service back on. They are the
   title and the accessible name of the power button (see below).
 - Name of the "?" button: About this service.
@@ -275,8 +283,14 @@ The rules of the G703's Logitech LampArray Service hold unchanged
   the Windows prompt, so the service is still running.
 - Switching on refused at Windows' prompt: You didn't allow the change at
   the Windows prompt, so the service is still off.
-- The service does not respond: Mountain's Base Camp service isn't
-  responding. Restart the PC, or end BaseCamp.Service.exe in Task Manager.
+- After a failed Off with Manual confirmed: Mountain's Base Camp service
+  is still running, but it won't start with Windows. Restart the PC to stop it.
+- When the service won't stop and Manual fails, the usual failure sentence
+  continues with "It still starts with Windows."
+- Stopped with Automatic: Mountain's Base Camp service has stopped, but it
+  still starts with Windows.
+- If the read fails: Commander couldn't check whether Mountain's Base Camp
+  service is running.
 - Switching off failed otherwise: Mountain's Base Camp service wasn't
   switched off and is still running.
 - Switching on failed otherwise: Mountain's Base Camp service wasn't
@@ -311,8 +325,8 @@ Its table `DEVICES` has one entry per device: the device's product name
 (which the name the user gave it replaces), how the texts name the
 service, the second sentence of the case "taken" (only for a device where
 Commander measures that its vendor's software has it; today the DisplayPad,
-from `pad().baseCamp`), the "?" texts per case, and the sentence for a
-service that does not respond (none for the G703). The sentence forms are
+from `pad().baseCamp`), the "?" texts per case, and any wording specific
+to a program. The sentence forms are
 shared: "{phrase} ({service}) is running.", "{phrase} ({service}) is
 switched off.", the two sentences of a refused prompt and the two of any
 other failure. A device added to Commander adds its entry and gets the
@@ -358,8 +372,13 @@ about Base Camp also showed above the notice for some seconds.
   for it. `winsvc` reads whether the service is starting or stopping
   (`State.Pending`: Windows' START_PENDING, STOP_PENDING, PAUSE_PENDING
   and CONTINUE_PENDING) and sends such a service nothing. Switching off
-  returns once the service reports that it stopped (at most 20 s);
-  switching on returns once it reports that it runs (at most 20 s). A
+  waits up to 20 s for the service to stop after Windows accepts the request.
+  A stop that fails with 1061 or 1053 or runs out of time still allows a
+  change to Manual in the same run with administrator rights. The exit
+  code records whether that worked. Commander's window checks the startup
+  type again before it suggests a restart. It clears that advice as soon
+  as the service stops or starts with Windows again.
+  Switching on returns once it reports that it runs (at most 20 s). A
   start that does not reach running is a failure of its own step.
 - After a switch that may have sent the service a control, whether it
   worked or failed, Commander leaves the service alone for a settle time
@@ -399,7 +418,8 @@ about Base Camp also showed above the notice for some seconds.
   (ERROR_SERVICE_CANNOT_ACCEPT_CTRL)`. The `switchService` answer has
   `failure`: `refused` (the user did not allow the prompt),
   `notResponding` (Windows error 1061 or 1053, or the service did not
-  report in time) or `other`, and the notice shows the sentence for it.
+  report in time), `manualFailed` (the stop and the change to Manual both
+  failed) or `other`, and the notice shows the sentence for it.
 
 ### Not tried
 

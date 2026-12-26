@@ -14,10 +14,12 @@ import (
 )
 
 const (
-	serviceRunning = "running"
-	serviceOff     = "off"
-	serviceStarts  = "starts"
-	serviceNone    = "none"
+	serviceRunning    = "running"
+	serviceOff        = "off"
+	serviceAutomatic  = "automatic"
+	serviceUnreadable = "unreadable"
+	serviceStarts     = "starts"
+	serviceNone       = "none"
 )
 
 const (
@@ -64,22 +66,27 @@ func serviceOf(call string, args json.RawMessage) (winsvc.Service, error) {
 	return svc, nil
 }
 
-func (s *Service) serviceState(svc winsvc.Service) (state string, pending bool) {
+func (s *Service) serviceState(svc winsvc.Service) (state string, pending bool, manual bool) {
 	st, err := s.d.ServiceState(svc.Name)
 	if err != nil {
 		s.logf("service %s: %v", svc.Name, err)
-		return serviceNone, false
+		if !svc.Program {
+			return serviceUnreadable, false, false
+		}
+		return serviceNone, false, false
 	}
 	if svc.Program && s.stillStarts(svc.Name, st, false) {
-		return serviceStarts, false
+		return serviceStarts, false, false
 	}
 	switch {
 	case st.Installed && st.Running:
-		return serviceRunning, st.Pending
+		return serviceRunning, st.Pending, !svc.Program && st.Start == winsvc.StartManual
 	case st.SwitchedOff():
-		return serviceOff, false
+		return serviceOff, false, false
+	case !svc.Program && st.Installed && (st.Start == winsvc.StartAuto || st.Start == winsvc.StartDelayed):
+		return serviceAutomatic, false, false
 	}
-	return serviceNone, false
+	return serviceNone, false, false
 }
 
 func (s *Service) stillStarts(name string, st winsvc.State, switched bool) bool {
@@ -106,7 +113,10 @@ func (s *Service) serviceWait(name string) (busy bool, left time.Duration) {
 }
 
 func (s *Service) serviceAnswer(svc winsvc.Service, out map[string]any) map[string]any {
-	state, pending := s.serviceState(svc)
+	state, pending, manual := s.serviceState(svc)
+	if manual {
+		out["manual"] = true
+	}
 	busy, left := s.serviceWait(svc.Name)
 	if pending && !busy {
 		busy = true
@@ -148,6 +158,12 @@ func failureOf(err error) string {
 	}
 	var se *winsvc.SwitchError
 	if errors.As(err, &se) && se.NotResponding() {
+		if se.Also != nil && (se.Step == winsvc.StepStop || se.Step == winsvc.StepStopWait) {
+			return "manualFailed"
+		}
+		if se.Step == winsvc.StepSetStart || se.Step == winsvc.StepStopWait && !se.Timeout {
+			return failOther
+		}
 		return failNotResponding
 	}
 	return failOther
@@ -202,7 +218,7 @@ func (s *Service) switchService(args json.RawMessage) (any, error) {
 func (s *Service) runSwitch(svc winsvc.Service, on bool, word string) map[string]any {
 	s.serviceMu.Lock()
 	defer s.serviceMu.Unlock()
-	state, pending := s.serviceState(svc)
+	state, pending, _ := s.serviceState(svc)
 	if pending {
 		if svc.Program {
 			s.logf("%s not switched off: its window is open", svc.Name)
@@ -214,7 +230,14 @@ func (s *Service) runSwitch(svc winsvc.Service, on bool, word string) map[string
 	if svc.Program {
 		return s.endProgram(svc, state == serviceStarts)
 	}
-	if err := s.d.SwitchService(svc.Name, on); err != nil {
+	err := s.d.SwitchService(svc.Name, on)
+	if err == nil && !on {
+		actual, _, _ := s.serviceState(svc)
+		if actual != serviceOff {
+			err = fmt.Errorf("service state after Off: %s", actual)
+		}
+	}
+	if err != nil {
 		s.logf("service %s not switched %s: %v", svc.Name, word, err)
 		if d := settleAfter(err); d > 0 {
 			s.settle(svc.Name, d)

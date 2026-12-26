@@ -164,11 +164,11 @@ func TestRGBFusionStillStartsWithWindows(t *testing.T) {
 	says("its window was open", "none")
 }
 
-func TestAServiceThatStillStartsSaysNothing(t *testing.T) {
+func TestAStoppedAutomaticServiceIsShown(t *testing.T) {
 	f := &fakeServices{state: fusionRuns}
 	s, _ := serviceService(t, f)
 	s.d.SwitchService = func(string, bool) error { f.state = fusionLeft; return errors.New("failed") }
-	if got := call(t, s, "switchService", `{"device":"displaypad","on":false}`); got["state"] != "none" {
+	if got := call(t, s, "switchService", `{"device":"displaypad","on":false}`); got["state"] != "automatic" {
 		t.Errorf("answer %v", got)
 	}
 }

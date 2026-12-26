@@ -82,6 +82,7 @@ func TestServiceFailureKinds(t *testing.T) {
 	}{
 		{winsvc.ErrRefused, "refused"},
 		{&winsvc.SwitchError{Step: winsvc.StepStop, Errno: 1061}, "notResponding"},
+		{&winsvc.SwitchError{Step: winsvc.StepStop, Errno: 1061, Also: &winsvc.SwitchError{Step: winsvc.StepSetStart, Errno: 5}}, "manualFailed"},
 		{&winsvc.SwitchError{Step: winsvc.StepStart, Errno: 1053}, "notResponding"},
 		{&winsvc.SwitchError{Step: winsvc.StepStopWait, Timeout: true}, "notResponding"},
 		{&winsvc.SwitchError{Step: winsvc.StepStartWait, Timeout: true}, "notResponding"},
@@ -216,12 +217,19 @@ func TestServiceNotSwitchedWhilePending(t *testing.T) {
 		f := &fakeServices{state: st}
 		s, _ := serviceService(t, f)
 		got := call(t, s, "service", `{"device":"displaypad"}`)
-		if want := map[string]any{"ok": true, "device": "displaypad", "service": "BaseCampService", "state": "running", "busy": true, "busyMs": 0.0}; !reflect.DeepEqual(got, want) {
+		want := map[string]any{"ok": true, "device": "displaypad", "service": "BaseCampService", "state": "running", "busy": true, "busyMs": 0.0}
+		if st.Start == winsvc.StartManual {
+			want["manual"] = true
+		}
+		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%+v: %v, want %v", st, got, want)
 		}
 		for _, on := range []string{"true", "false"} {
 			got := call(t, s, "switchService", `{"device":"displaypad","on":`+on+`}`)
-			if want := map[string]any{"ok": false, "state": "running", "busy": true, "busyMs": 0.0}; !reflect.DeepEqual(got, want) {
+			delete(want, "device")
+			delete(want, "service")
+			want["ok"] = false
+			if !reflect.DeepEqual(got, want) {
 				t.Errorf("%+v on %s: %v, want %v", st, on, got, want)
 			}
 		}
@@ -278,15 +286,18 @@ func TestServiceStates(t *testing.T) {
 		{winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}, nil, "running"},
 		{winsvc.State{Installed: true, Running: true, Start: winsvc.StartManual}, nil, "running"},
 		{winsvc.State{Installed: true, Start: winsvc.StartManual}, nil, "off"},
-		{winsvc.State{Installed: true, Start: winsvc.StartAuto}, nil, "none"},
+		{winsvc.State{Installed: true, Start: winsvc.StartAuto}, nil, "automatic"},
 		{winsvc.State{Installed: true, Start: winsvc.StartDisabled}, nil, "none"},
 		{winsvc.State{}, nil, "none"},
-		{winsvc.State{Installed: true, Running: true}, errors.New("no access"), "none"},
+		{winsvc.State{Installed: true, Running: true}, errors.New("no access"), "unreadable"},
 	} {
 		f := &fakeServices{state: c.st, stateErr: c.err}
 		s, fm := serviceService(t, f)
 		got := call(t, s, "service", `{"device":"g703"}`)
 		want := map[string]any{"ok": true, "device": "g703", "service": "Logitech LampArray Service", "state": c.want, "busy": false, "busyMs": 0.0}
+		if c.st.Running && c.st.Start == winsvc.StartManual {
+			want["manual"] = true
+		}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%+v: %v, want %v", c.st, got, want)
 		}
@@ -479,15 +490,18 @@ func TestPadServiceStates(t *testing.T) {
 		{winsvc.State{Installed: true, Running: true, Start: winsvc.StartAuto}, nil, "running"},
 		{winsvc.State{Installed: true, Running: true, Start: winsvc.StartManual}, nil, "running"},
 		{winsvc.State{Installed: true, Start: winsvc.StartManual}, nil, "off"},
-		{winsvc.State{Installed: true, Start: winsvc.StartAuto}, nil, "none"},
+		{winsvc.State{Installed: true, Start: winsvc.StartAuto}, nil, "automatic"},
 		{winsvc.State{Installed: true, Start: winsvc.StartDisabled}, nil, "none"},
 		{winsvc.State{}, nil, "none"},
-		{winsvc.State{Installed: true, Running: true}, errors.New("no access"), "none"},
+		{winsvc.State{Installed: true, Running: true}, errors.New("no access"), "unreadable"},
 	} {
 		f := &fakeServices{state: c.st, stateErr: c.err}
 		s, fm := serviceService(t, f)
 		got := call(t, s, "service", `{"device":"displaypad"}`)
 		want := map[string]any{"ok": true, "device": "displaypad", "service": "BaseCampService", "state": c.want, "busy": false, "busyMs": 0.0}
+		if c.st.Running && c.st.Start == winsvc.StartManual {
+			want["manual"] = true
+		}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%+v: %v, want %v", c.st, got, want)
 		}
@@ -630,5 +644,37 @@ func TestTwoServicesAreSwitchedOneAfterTheOther(t *testing.T) {
 	both.Wait()
 	if switched.Load() != 2 || most.Load() != 1 {
 		t.Errorf("%d switches, %d at once, want 2 and 1", switched.Load(), most.Load())
+	}
+}
+
+func TestPartialOffLeavesTheLampsAlone(t *testing.T) {
+	f := &fakeServices{state: winsvc.State{Installed: true, Running: true, Start: winsvc.StartManual}, fail: &winsvc.SwitchError{Step: winsvc.StepStop, Errno: 1061, Manual: true}}
+	s, fm := serviceService(t, f)
+	got := call(t, s, "switchService", `{"device":"g703","on":false}`)
+	if got["ok"] != false || got["manual"] != true || got["busy"] != true || len(fm.Requests()) != 0 {
+		t.Fatal(got)
+	}
+	f.state.Running = false
+	if got := call(t, s, "service", `{"device":"g703"}`); got["state"] != "off" {
+		t.Fatal(got)
+	}
+}
+
+func TestIncompleteOff(t *testing.T) {
+	for _, test := range []struct {
+		mode winsvc.Start
+		fail error
+	}{
+		{winsvc.StartAuto, nil},
+		{winsvc.StartAuto, &winsvc.SwitchError{Step: winsvc.StepStop, Errno: 1061, Also: &winsvc.SwitchError{Step: winsvc.StepSetStart, Errno: 5}}},
+		{winsvc.StartManual, &winsvc.SwitchError{Step: winsvc.StepStopWait, Timeout: true, Manual: true}},
+	} {
+		f := &fakeServices{state: winsvc.State{Installed: true, Running: true, Start: test.mode}}
+		s, fm := serviceService(t, f)
+		s.d.SwitchService = func(string, bool) error { return test.fail }
+		got := call(t, s, "switchService", `{"device":"g703","on":false}`)
+		if got["ok"] != false || got["state"] != "running" || len(fm.Requests()) != 0 {
+			t.Fatal(got)
+		}
 	}
 }

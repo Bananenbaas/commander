@@ -35,17 +35,17 @@ service only to control Logitech devices from Windows Dynamic Lighting.
 
 ### The buttons
 
-- **Turn the service off** stops the service. It no longer starts with
-  Windows. Commander then lets the G703 control its own lighting again.
-- **Turn the service back on** starts the service. It starts with Windows
-  again.
+- **Turn the service off** asks Windows to stop the service and sets its startup type to Manual. Once the service stops and Commander sets it to Manual, Commander lets the G703 control its own lighting again.
+- **Turn the service back on** starts the service and restores its previous startup type. If Commander has no saved startup type, it uses Automatic.
+
+If the service is still running but Commander set it to Manual, restart the PC to stop it. If it still starts with Windows, try turning it off again.
 
 ### By hand
 
 1. Open `services.msc`.
 2. Look for **Logitech LampArray Service** and open it.
-3. To turn it off: set its startup type to Manual and stop it. To turn
-   it back on: set its startup type to Automatic and start it.
+3. To turn it off, set its startup type to Manual and stop it. To turn
+   it back on, restore its previous startup type and start it.
 
 ### Questions
 
@@ -76,17 +76,17 @@ only to use Base Camp.
 
 ### The buttons
 
-- **Turn the service off** stops the service. It no longer starts with
-  Windows.
-- **Turn the service back on** starts the service. It starts with Windows
-  again.
+- **Turn the service off** asks Windows to stop the service and sets its startup type to Manual.
+- **Turn the service back on** starts the service and restores its previous startup type. If Commander has no saved startup type, it uses Automatic.
+
+If the service is still running but Commander set it to Manual, restart the PC to stop it. If it still starts with Windows, try turning it off again.
 
 ### By hand
 
 1. Open `services.msc`.
 2. Look for **BaseCampService** and open it.
-3. To turn it off: set its startup type to Manual and stop it. To turn
-   it back on: set its startup type to Automatic and start it.
+3. To turn it off, set its startup type to Manual and stop it. To turn
+   it back on, restore its previous startup type and start it.
 
 ### Questions
 

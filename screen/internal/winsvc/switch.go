@@ -27,11 +27,6 @@ func pendingState(s uint32) bool {
 }
 
 const (
-	startTypeAuto   = 2
-	startTypeManual = 3
-)
-
-const (
 	stopWait  = 20 * time.Second
 	startWait = 20 * time.Second
 	pollEvery = 250 * time.Millisecond
@@ -39,8 +34,8 @@ const (
 
 type opened interface {
 	status() (uint32, error)
-	startType() (uint32, error)
-	setStart(startType uint32) error
+	startType() (Start, error)
+	setStart(startType Start) error
 	stop() error
 	start() error
 }
@@ -74,35 +69,65 @@ func switchOff(h opened, c clock) error {
 	if pendingState(st) {
 		return &SwitchError{Step: StepStatus, Pending: true}
 	}
+	if _, err := currentStart(h); err != nil {
+		return err
+	}
 	ran := st != stateStopped
 	if ran {
-		if err := h.stop(); err != nil && errnoOf(err) != errServiceNotActive {
-			return failed(StepStop, err)
-		}
-		for end := c.now().Add(stopWait); ; {
-			st, err := h.status()
-			if err != nil {
-				return failed(StepStopWait, err)
+		if stop := stopAndWait(h, c); stop != nil {
+			if stop.Step == StepStop && stop.NotResponding() || stop.Step == StepStopWait && stop.Timeout {
+				if err := h.setStart(StartManual); err != nil {
+					stop.Also = failed(StepSetStart, err)
+				} else {
+					stop.Manual = true
+				}
 			}
-			if st == stateStopped {
-				break
-			}
-			if c.now().After(end) {
-				return &SwitchError{Step: StepStopWait, Timeout: true}
-			}
-			c.sleep(pollEvery)
+			return stop
 		}
 	}
-	if err := h.setStart(startTypeManual); err != nil {
+	if err := h.setStart(StartManual); err != nil {
+		result := failed(StepSetStart, err)
 		if ran {
-			h.start()
+			if err := h.start(); err != nil {
+				result.Also = failed(StepStart, err)
+			}
 		}
-		return failed(StepSetStart, err)
+		return result
 	}
 	return nil
 }
 
-func switchOn(h opened, c clock) error {
+func currentStart(h opened) (Start, error) {
+	mode, err := h.startType()
+	if err != nil {
+		return StartOther, failed(StepStatus, err)
+	}
+	if !mode.CanRestore() {
+		return StartOther, failed(StepStatus, errors.New("unsupported service startup type"))
+	}
+	return mode, nil
+}
+
+func stopAndWait(h opened, c clock) *SwitchError {
+	if err := h.stop(); err != nil && errnoOf(err) != errServiceNotActive {
+		return failed(StepStop, err)
+	}
+	for end := c.now().Add(stopWait); ; {
+		st, err := h.status()
+		if err != nil {
+			return failed(StepStopWait, err)
+		}
+		if st == stateStopped {
+			return nil
+		}
+		if c.now().After(end) {
+			return &SwitchError{Step: StepStopWait, Timeout: true}
+		}
+		c.sleep(pollEvery)
+	}
+}
+
+func switchOn(h opened, c clock, mode Start) error {
 	st, err := h.status()
 	if err != nil {
 		return failed(StepStatus, err)
@@ -110,11 +135,11 @@ func switchOn(h opened, c clock) error {
 	if pendingState(st) {
 		return &SwitchError{Step: StepStatus, Pending: true}
 	}
-	was, err := h.startType()
+	was, err := currentStart(h)
 	if err != nil {
-		return failed(StepStatus, err)
+		return err
 	}
-	if err := h.setStart(startTypeAuto); err != nil {
+	if err := h.setStart(mode); err != nil {
 		return failed(StepSetStart, err)
 	}
 	if st == stateRunning || st == statePaused {

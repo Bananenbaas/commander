@@ -131,6 +131,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   can't. Before, only Save did.
 
 ### Fixed
+- Turning off Mountain's Base Camp service or Logitech's LampArray service now keeps
+  it from starting with Windows even when it doesn't stop right away. Before, it ran
+  again after a restart.
 - Commander could send one last lighting update while a lock key was held, which could make the KB7 stop responding.
 - Motherboard: the part called PCIe slots is now called PCIe lights, because the
   slots themselves don't light up. The colors you set for it stay.

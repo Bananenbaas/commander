@@ -88,6 +88,7 @@ type settings struct {
 	PluginConfirm          map[string][]string          `toml:"plugin_confirm,omitempty"`
 	FolderLeftovers        map[string]map[string]string `toml:"folder_leftovers,omitempty"`
 	UpdateNew              string                       `toml:"update_new,omitempty"`
+	ServiceStarts          map[string]string            `toml:"service_starts,omitempty"`
 	UpdateOld              string                       `toml:"update_old,omitempty"`
 }
 
@@ -305,4 +306,22 @@ func save(s settings) error {
 		return fmt.Errorf("writing %s: %w", path, err)
 	}
 	return nil
+}
+
+func ServiceStart(name string) (string, error) {
+	s, _, err := load()
+	return s.ServiceStarts[name], err
+}
+
+func SaveServiceStart(name, mode string) error {
+	return update(func(s *settings) {
+		if mode == "" {
+			delete(s.ServiceStarts, name)
+			return
+		}
+		if s.ServiceStarts == nil {
+			s.ServiceStarts = make(map[string]string)
+		}
+		s.ServiceStarts[name] = mode
+	})
 }

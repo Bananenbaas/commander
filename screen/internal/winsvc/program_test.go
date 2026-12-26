@@ -193,24 +193,24 @@ func TestStarts(t *testing.T) {
 	const folder = `C:\Program Files (x86)\GIGABYTE\RGBFusion`
 	const path = folder + `\RunLed.exe`
 	for command, want := range map[string]bool{
-		path:                     true,
-		` ` + path + ` `:         true,
-		`"` + path + `"`:         true,
-		`"` + path + `" -logon`:  true,
-		path + ` -logon`:         true,
+		path:                    true,
+		` ` + path + ` `:        true,
+		`"` + path + `"`:        true,
+		`"` + path + `" -logon`: true,
+		path + ` -logon`:        true,
 		`c:\program files (x86)\gigabyte\rgbfusion\RUNLED.EXE`: true,
 
-		``:                        false,
-		`"`:                       false,
-		`RunLed.exe`:              false,
-		`"` + path:                false,
-		`"` + path + `"x`:         false,
-		path + `.exe`:             false,
-		path + `\x`:               false,
-		folder + `\SelLed.exe`:    false,
-		folder + `2\RunLed.exe`:   false,
-		`C:\Users\me\RunLed.exe`:  false,
-		`cmd /c "` + path + `"`:   false,
+		``:                       false,
+		`"`:                      false,
+		`RunLed.exe`:             false,
+		`"` + path:               false,
+		`"` + path + `"x`:        false,
+		path + `.exe`:            false,
+		path + `\x`:              false,
+		folder + `\SelLed.exe`:   false,
+		folder + `2\RunLed.exe`:  false,
+		`C:\Users\me\RunLed.exe`: false,
+		`cmd /c "` + path + `"`:  false,
 		`%ProgramFiles(x86)%\GIGABYTE\RGBFusion\RunLed.exe`: false,
 	} {
 		if got := starts(command, path); got != want {
@@ -247,7 +247,7 @@ func TestProgramFailuresSayWhy(t *testing.T) {
 func TestAProgramIsOnlySwitchedOff(t *testing.T) {
 	f := &fakeBackend{}
 	c := Control{Backend: f}
-	if err := c.On("RGBFusion.exe"); !errors.Is(err, ErrOnlyOff) {
+	if err := c.On("RGBFusion.exe", StartAuto); !errors.Is(err, ErrOnlyOff) {
 		t.Errorf("On: %v", err)
 	}
 	if err := c.Off("RGBFusion.exe"); err != nil {
