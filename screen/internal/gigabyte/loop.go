@@ -63,6 +63,22 @@ type events struct {
 	looks   []chan Outcome
 }
 
+type place int
+
+const (
+	placeUnknown place = iota
+	placeHere
+	placeGone
+)
+
+type fusionState int
+
+const (
+	fusionEnded fusionState = iota
+	fusionHidden
+	fusionInUse
+)
+
 type Owner struct {
 	d       Deps
 	wait    time.Duration
@@ -75,11 +91,12 @@ type Owner struct {
 	pending events
 
 	owed      bool
+	resetOwed bool
 	sent      []ZoneLook
-	present   bool
+	place     place
 	failed    bool
 	held      bool
-	hidden    bool
+	seen      fusionState
 	clearAt   time.Time
 	pollAt    time.Time
 	settleAt  time.Time
@@ -212,6 +229,9 @@ func (o *Owner) step(now time.Time, ev events) time.Time {
 	if ev.started || ev.resumed || saving {
 		o.owe(now)
 	}
+	if ev.started || ev.resumed {
+		o.resetOwed = true
+	}
 	if ev.reload && o.differs() {
 		o.owe(now)
 	}
@@ -223,7 +243,7 @@ func (o *Owner) step(now time.Time, ev events) time.Time {
 		o.refusal = o.judge.See(nil)
 	}
 	o.find(now, ev)
-	if o.owed && o.present && !o.held && !now.Before(o.retryAt) {
+	if o.owed && o.present() && !o.held && !now.Before(o.retryAt) {
 		o.try(now)
 	}
 	o.report()
@@ -238,7 +258,7 @@ func (o *Owner) next() time.Time {
 	if !o.settleAt.IsZero() && o.settleAt.Before(next) {
 		next = o.settleAt
 	}
-	if (!o.present || o.owed && !o.held) && o.retryAt.Before(next) {
+	if (!o.present() || o.owed && !o.held) && o.retryAt.Before(next) {
 		next = o.retryAt
 	}
 	return next
@@ -293,11 +313,8 @@ func (o *Owner) look() (held, known bool) {
 		o.logOnce(&o.windows, fmt.Sprintf("motherboard: looking for the window of RGB Fusion, which counts as in use until that works: %v", unseen))
 	} else {
 		o.windows = ""
+		o.saw(held, hidden)
 	}
-	if hidden && !o.hidden {
-		o.d.Logf("motherboard: RGB Fusion is running without a window, which doesn't count as in use")
-	}
-	o.hidden = hidden
 	if held {
 		o.clearAt = time.Time{}
 		if !o.held {
@@ -306,6 +323,34 @@ func (o *Owner) look() (held, known bool) {
 		}
 	}
 	return held, true
+}
+
+func (o *Owner) saw(held, hidden bool) {
+	before := o.seen
+	o.seen = fusionEnded
+	switch {
+	case held:
+		o.seen = fusionInUse
+	case hidden:
+		o.seen = fusionHidden
+	}
+	if hidden && before != fusionHidden {
+		o.d.Logf("motherboard: RGB Fusion is running without a window, which doesn't count as in use")
+	}
+	if o.place != placeGone && (held || hidden && before == fusionEnded) {
+		o.resetOwed = false
+	}
+}
+
+func (o *Owner) present() bool { return o.place == placeHere }
+
+func (o *Owner) missing(refused bool) {
+	if refused {
+		o.place = placeUnknown
+		return
+	}
+	o.place = placeGone
+	o.resetOwed = true
 }
 
 func (o *Owner) watch(now time.Time, saving bool) {
@@ -350,10 +395,10 @@ func (o *Owner) find(now time.Time, ev events) {
 			o.again = true
 		}
 	}
-	if !list && (o.present || now.Before(o.retryAt)) {
+	if !list && (o.present() || now.Before(o.retryAt)) {
 		return
 	}
-	was := o.present
+	was := o.present()
 	is, err := o.d.Present()
 	if !o.held {
 		o.refusal = o.judge.See(err)
@@ -364,15 +409,15 @@ func (o *Owner) find(now time.Time, ev events) {
 	}
 	if err != nil {
 		o.logOnce(&o.listError, fmt.Sprintf("motherboard: looking for the lighting controller: %v", err))
-		if !o.present {
+		if !o.present() {
 			o.later(now)
 		}
 		return
 	}
 	o.listError = ""
-	o.present = is
 	switch {
 	case !is:
+		o.missing(refused != nil)
 		if was && refused == nil {
 			o.d.Logf("motherboard: the lighting controller is gone")
 			o.tries = 0
@@ -384,6 +429,7 @@ func (o *Owner) find(now time.Time, ev events) {
 			o.later(now)
 		}
 	case !was:
+		o.place = placeHere
 		o.owe(now)
 	case o.owed && (ev.changed || settled):
 		o.retryAt = now
@@ -427,7 +473,8 @@ func (o *Owner) try(now time.Time) {
 			o.failed = true
 		}
 		if errors.Is(err, ErrNotFound) {
-			o.present = false
+			var refused *device.LayoutError
+			o.missing(errors.As(err, &refused))
 		}
 		o.logOnce(&o.trouble, fmt.Sprintf("motherboard: lighting not sent: %v", err))
 		o.later(now)
@@ -454,7 +501,8 @@ func (o *Owner) send() (looks []ZoneLook, err error) {
 	if err != nil {
 		return nil, err
 	}
-	b := New(untilStopped{Device: d, stopped: o.stopped}, nil)
+	gate := &untilStopped{Device: d, stopped: o.stopped}
+	b := New(gate, nil)
 	b.sleep = o.sleep
 	defer func() {
 		if cerr := b.Close(); cerr != nil {
@@ -467,7 +515,14 @@ func (o *Owner) send() (looks []ZoneLook, err error) {
 	if err := o.clear(); err != nil {
 		return nil, err
 	}
-	if err := b.Show(looks); err != nil {
+	if o.resetOwed && slices.ContainsFunc(looks, ZoneLook.moves) {
+		gate.stopped = func() bool { return false }
+		if err := b.ShowAfterReset(looks); err != nil {
+			return nil, err
+		}
+		o.resetOwed = false
+		o.d.Logf("motherboard: lighting sent after a reset of the controller")
+	} else if err := b.Show(looks); err != nil {
 		return nil, err
 	}
 	return looks, o.clear()
@@ -488,7 +543,7 @@ func (o *Owner) clear() error {
 }
 
 func (o *Owner) status() Status {
-	return Status{Present: o.present, Connected: o.present && !o.failed && !o.held, Held: o.held, Refusal: o.refusal}
+	return Status{Present: o.present(), Connected: o.present() && !o.failed && !o.held, Held: o.held, Refusal: o.refusal}
 }
 
 func (o *Owner) report() {

@@ -51,6 +51,10 @@ func Adjusts(e Effect) Adjust {
 	return Adjust{}
 }
 
+func (l ZoneLook) moves() bool {
+	return l.Look.Effect == EffectCycle || l.Look.Effect == EffectBreathing
+}
+
 func (l Look) packetFor(z Zone) (packet, error) {
 	if l.Brightness < 1 || l.Brightness > MaxBrightness {
 		return packet{}, fmt.Errorf("gigabyte: a brightness of %d", l.Brightness)

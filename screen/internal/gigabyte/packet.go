@@ -17,6 +17,8 @@ const (
 	effectCycle     byte = 4
 )
 
+const registers = 8
+
 const fullBrightness byte = 0x5a
 
 const (
@@ -85,6 +87,15 @@ func effectPacket(z Zone, effect byte, c Color, brightness, speed int) packet {
 	p[offColor], p[offColor+1], p[offColor+2] = c.B, c.G, c.R
 	copy(p[offTiming:], timingsOf(effect)[speed-1].bytes())
 	return p
+}
+
+func resetPackets() [registers + 1]packet {
+	var out [registers + 1]packet
+	for i := range registers {
+		out[i] = packet{ReportID, cmdEffect + byte(i)}
+	}
+	out[registers] = packet{ReportID, cmdApply, 0xff}
+	return out
 }
 
 func applyPacket(zones []Zone) packet {

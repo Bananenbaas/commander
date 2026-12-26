@@ -20,6 +20,13 @@ func check(p []byte) error {
 	return fmt.Errorf("%w: command %02x", ErrRefused, p[1])
 }
 
+func checkNext(p packet, resetSent int) (next int, err error) {
+	if reset := resetPackets(); p == reset[resetSent] {
+		return (resetSent + 1) % len(reset), nil
+	}
+	return 0, check(p[:])
+}
+
 func allowed(p []byte) bool {
 	if len(p) != PacketLen || p[0] != 0xcc {
 		return false
