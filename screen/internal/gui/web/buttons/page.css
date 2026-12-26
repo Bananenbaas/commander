@@ -230,7 +230,7 @@
 .beside > .bset > .bcards {
   grid-area: 2 / 2 / 3 / 4;
   align-self: stretch;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: var(--card) minmax(0, 1fr);
 }
 
 .stack > .bset > .bcards { grid-template-columns: minmax(0, 1fr); }

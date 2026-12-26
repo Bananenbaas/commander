@@ -18,6 +18,7 @@
     var kinds = F.tiles({ arrows: "move" });
     var input = F.text({ key: "pop:text", onInput: type, lines: /\n/.test(work.text) || work.by.text === "step" });
     var typed = F.row(words.textOnButton, input);
+    var off = ctx.api.el("p", "note", words.textOff);
     var picked = "";
     var hosted = null;
     var ended = false;
@@ -27,6 +28,7 @@
     kinds.put(Object.keys(KINDS).filter(isOffered).map(function (kind) {
       return F.tile({ key: "pop:kind:" + kind, id: kind, name: words[kind], sign: KINDS[kind].sign, words: true, onPick: pick });
     }));
+    typed.node.insertBefore(off, typed.node.lastElementChild);
     node.appendChild(kinds.node);
     node.appendChild(typed.node);
 
@@ -116,6 +118,7 @@
     }
 
     function sayText() {
+      off.hidden = work.asText;
       typed.say(ctx.errors("title") || (work.show !== "plugin" && work.show !== "picture" && ctx.isCut() ? words.tooLong : ""));
     }
 

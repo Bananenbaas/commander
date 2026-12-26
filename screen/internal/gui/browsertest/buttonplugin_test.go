@@ -533,7 +533,7 @@ func TestWholeTextOfAValue(t *testing.T) {
 	p := onThePad(t, screen{}, aValue("sc", "hydrogen_fuel", "{value} of {value}"))
 	clicking(at(0), changeShows, lookStep)(p)
 	p.focus("in step 2", "pop:whole")
-	same(t, "the fields", p.say(".bwords"), "Show the value as text / Text with the plugin's value / "+hint)
+	same(t, "the fields", p.say(".bwords"), "Text with the plugin's value / "+hint)
 	same(t, "the hint for a screen reader", p.attribute(valueWhole, "aria-describedby") != "", true)
 	same(t, "the text", p.value(valueWhole), "{value} of {value}")
 	p.retype(valueWhole, "{value} or {value}")
@@ -595,8 +595,8 @@ func TestValueOfAPluginThatIsOff(t *testing.T) {
 		"off, as it asks again":     {[]object{turnedOff(thePlugin(), "asks", "v2")}, aValue("sc", "speed", "Speed\n{value}"), "Speed", "SC Link (unofficial)" + asksSays},
 		"gone":                      {[]object{smallPlugin()}, aValue("sc", "speed", "Speed\n{value}"), "speed", `Commander can't find the plugin "sc". Put its folder back, or choose another value.`},
 		"the value is not there":    {[]object{thePlugin()}, aValue("sc", "warp", "Warp\n{value}"), "warp", "SC Link (unofficial) doesn't offer this value. Choose another one."},
-		"no plugins at all":         {[]object{}, aValue("sc", "speed", ""), "speed", `Commander can't find the plugin "sc". Put its folder back, or choose another value.`},
-		"nothing is wrong with it":  {[]object{thePlugin()}, aValue("sc", "speed", ""), "Speed / 141 m/s", ""},
+		"no plugins at all":         {[]object{}, aValue("sc", "speed", "{value}"), "speed", `Commander can't find the plugin "sc". Put its folder back, or choose another value.`},
+		"nothing is wrong with it":  {[]object{thePlugin()}, aValue("sc", "speed", "{value}"), "Speed / 141 m/s", ""},
 	}, func(t *testing.T, c struct {
 		plugins      []object
 		value        object

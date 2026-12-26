@@ -26,16 +26,10 @@
     } });
     var only = F.row(W.shows.textOnButton, said);
     var full = el("p", "note error");
-    var flip = F.flip({ key: "pop:as-text", text: words.asText, onFlip: function () {
-      ctx.edit("plugin", function (w) {
-        w.asText = !w.asText;
-      });
-    } });
     var node = el("div", "bwords");
     var tried = "";
-    var now = window.CommanderButtonValue.live(ctx, node, function () {});
     pair.append(F.row(words.name, name).node, F.row(words.after, after).node);
-    node.append(only.node, flip.node, pair, one, full);
+    node.append(only.node, pair, one, full);
     hint.textContent = words.wholeHelp;
     hint.id = whole.id + "-hint";
     whole.setAttribute("aria-describedby", hint.id);
@@ -53,7 +47,7 @@
     });
 
     function sayFull() {
-      F.setText(full, !work.asText || !tried && !(work.show === "plugin" && ctx.isCut()) ? "" : value.whole !== null ? W.shows.tooLong : words.tooLong);
+      F.setText(full, !tried && !ctx.isCut() ? "" : value.whole !== null ? W.shows.tooLong : words.tooLong);
     }
 
     function put(part) {
@@ -74,19 +68,19 @@
       node: node, drawn: sayFull,
       refresh: function () {
         var isWhole = value.whole !== null;
-        only.node.hidden = work.show === "plugin" || Work.kindOf(work) !== "plugin";
-        node.hidden = Work.kindOf(work) !== "plugin";
-        [flip.node, pair, one].forEach(function (n) {
-          n.hidden = !only.node.hidden;
-        });
-        F.setValue(said, work.text);
-        only.say(ctx.errors("title"));
-        if (node.hidden || !only.node.hidden) {
+        var isValue = work.show === "plugin";
+        node.hidden = !work.asText || Work.kindOf(work) !== "plugin";
+        only.node.hidden = isValue;
+        pair.hidden = !isValue || isWhole;
+        one.hidden = !isValue || !isWhole;
+        if (node.hidden) {
           return;
         }
-        flip.set(work.asText);
-        pair.hidden = isWhole || !work.asText;
-        one.hidden = !isWhole || !work.asText;
+        if (!isValue) {
+          F.setValue(said, work.text);
+          only.say(ctx.errors("title"));
+          return;
+        }
         if (isWhole) {
           write(whole, "whole");
         } else {
@@ -97,12 +91,11 @@
           tried = "";
         }
         sayFull();
-        now.ask();
       },
       focus: function () {
-        (!only.node.hidden ? said : !work.asText ? flip.node : value.whole !== null ? whole : name).focus();
+        (!only.node.hidden ? said : value.whole !== null ? whole : name).focus();
       },
-      end: now.end
+      end: function () {}
     };
   }
 

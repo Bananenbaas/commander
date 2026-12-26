@@ -322,7 +322,6 @@
 .bwords[hidden],
 .bwords-pair[hidden] { display: none; }
 
-.bwords > .toggle { justify-self: start; }
 .bwords > .note:empty { position: absolute; }
 
 .bwords textarea.binput {

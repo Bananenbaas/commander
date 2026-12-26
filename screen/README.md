@@ -855,11 +855,11 @@ with your settings as they are. Four things to know:
   leaves in the button's file. If a DisplayPad button's file has that line, it
   loads none of your DisplayPad game profiles. If a KB7 button's file has it, it
   loads no KB7 settings at all.
+- The same goes for a button on which you turned off Show the text or Show the frame,
+  or changed Icon size or Text color. Turn both switches back on, select Reset size, and
+  choose White as the text color first.
 - A button that shows a plugin's value under its name has a small box between the
   two in v0.3.0-beta.3.
-- A button on which you turned off Show the value as text shows the value again in
-  v0.3.0-beta.3. If you save that game profile's buttons there, the text stays when you
-  return to this version. Turn the switch off again then.
 - A new button with a plugin action can have its text on two lines, such as "Landing
   gear" and "Deploy". v0.3.0-beta.3 puts both on one line, with a small box in
   between. If that's too long, the DisplayPad's button goes black. On the KB7,
@@ -931,6 +931,10 @@ the title only.
 | `title` | drawn into the picture in a condensed font, 23 px, set smaller (down to 17 px) when it is long. A title that still does not fit is refused, never cut. With `\n` in it, such as `"Speed\n163 m/s"`, the first line is a name, drawn smaller above the rest. In the band at the bottom both lines are set smaller, so that they fit under the frame |
 | `title_x`, `title_y` | where the title's center is, as a fraction of the picture's width and height, 0 to 1; both or neither. Without them the title is in the band at the bottom. A title placed near an edge is moved in until all of it, with its outline, is in the picture |
 | `title_size` | `small` (17 px down to 13 px), `medium` (the default, 23 px down to 17 px) or `large` (30 px down to 17 px) |
+| `title_color` | color of the title, as `#RRGGBB`. White without this key |
+| `hide_title` | `true` draws the button without its title or its plugin value as text |
+| `frame` | `false` draws the button without its frame. Without a title too, the symbol is larger |
+| `symbol_size` | the size of the symbol, 10 to 100 percent of the width of the picture. What is drawn stops at 70 with a frame and a title, 80 with only a frame, 75 with only a title. Without this key Commander chooses the size. Versions up to v0.3.0-beta.3 don't load a file with this key or the three above |
 | `font` | the title's font: `Barlow Condensed SemiBold` (the default), `Orbitron`, `Rajdhani SemiBold` or `Share Tech Mono`, all built in, or a `.ttf` or `.otf` file relative to the folder, such as `media/fonts/my-font.ttf` |
 | `color` | color of the frame and the symbol |
 | `symbol` | PNG drawn inside the frame in the button's color |

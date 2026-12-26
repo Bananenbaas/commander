@@ -175,7 +175,7 @@
     }
 
     function hasName() {
-      return !!was.title.trim() || !!was.pluginText.split("{value}").slice(0, -1).join("").trim();
+      return !was.hideTitle && (!!was.title.trim() || !!was.pluginText.split("{value}").slice(0, -1).join("").trim());
     }
 
     function isStillThere() {

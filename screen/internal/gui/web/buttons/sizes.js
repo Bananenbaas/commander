@@ -13,6 +13,8 @@
   var ACTIONS_MOST = 132;
   var PAGES = 48;
   var TWO_CARDS = 250;
+  var WHOLE_LINES = 304;
+  var SECOND_CARD = 236;
   var ONE_CARD = 340;
   var CARD_HEIGHT = 228;
   var UNDER_TALL = 112;
@@ -48,6 +50,10 @@
 
     function cardW(k) {
       return Math.floor((of.room - gridW(k) - 2 * GROUP) / 2);
+    }
+
+    function firstCard(k) {
+      return Math.max(cardW(k), Math.min(WHOLE_LINES, 2 * cardW(k) - SECOND_CARD));
     }
 
     function largest(width, most) {
@@ -88,7 +94,7 @@
         k += 1;
       }
       if (cardW(k) >= TWO_CARDS) {
-        return sizes(k, { beside: true, card: cardW(k) });
+        return sizes(k, { beside: true, card: firstCard(k) });
       }
       return of.room - gridW(k) - GROUP >= ONE_CARD ? sizes(k, { beside: true }) : null;
     }
@@ -102,7 +108,7 @@
   }
 
   function apply(node, sizes) {
-    [["--k", sizes.k], ["--kh", sizes.kh], ["--p", sizes.previewW], ["--ph", sizes.previewH], ["--gw", sizes.gridW], ["--rest", sizes.rest], ["--aw", sizes.actions]].forEach(function (v) {
+    [["--k", sizes.k], ["--kh", sizes.kh], ["--p", sizes.previewW], ["--ph", sizes.previewH], ["--gw", sizes.gridW], ["--rest", sizes.rest], ["--aw", sizes.actions], ["--card", sizes.card]].forEach(function (v) {
       node.style.setProperty(v[0], v[1] + "px");
     });
     node.classList.toggle("beside", sizes.beside);

@@ -10,8 +10,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - A DisplayPad button's icon can now change with a plugin value, for example to show the landing gear going up or down.
 - DisplayPad: a plugin's icon on a button is now dimmed while the plugin has nothing to
   report, for example when the game isn't running or the plugin is off.
-- DisplayPad: to show a plugin value with only an icon, turn off Show the value as text
-  when you change the button. v0.3.0-beta.3 shows the value on such a button again.
+- Buttons: you can now turn the text and the frame of a button on or off, choose the
+  size of its icon, and give the text a color of its own. What you leave out gives the
+  icon more room. Before you go back to v0.3.0-beta.3, read
+  [Going back to an earlier version of Commander](screen/README.md#going-back-to-an-earlier-version-of-commander).
 - KB7 and DisplayPad: the Buttons tab has a new design. It shows your buttons, and
   what the selected button shows and does. To set up a button, select an empty
   spot or Change. A dialog with a preview then takes you through the settings

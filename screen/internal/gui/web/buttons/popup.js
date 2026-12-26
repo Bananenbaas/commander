@@ -10,11 +10,11 @@
   var Frame = window.CommanderButtonPopupFrame;
   var STEPS = {
     1: { name: W.shows.heading, parts: ["shows"] },
-    2: { name: W.looks.heading, parts: ["words", "look", "crop"] },
+    2: { name: W.looks.heading, parts: ["flips", "words", "crop", "look"] },
     3: { name: W.steps.heading, parts: ["does"] }
   };
   var RUNS = ["action", "state", "mode", "confirm"];
-  var STEP_OF = { title: 1, plugin: 1, picture: 1, symbol: 2, color: 2, font: 2, action: 3, mode: 3, confirm: 3, state: 3 };
+  var STEP_OF = { title: 1, plugin: 1, picture: 1, symbol: 2, symbolSize: 2, color: 2, titleColor: 2, font: 2, action: 3, mode: 3, confirm: 3, state: 3 };
 
   function turns() {
     var last = {};
@@ -238,13 +238,17 @@
       });
     }
 
+    function isEmptied() {
+      return !p.work.asText && !Work.showsSomething(p.work);
+    }
+
     function draw() {
       var last = !p.isNew || p.step === o.steps[o.steps.length - 1];
-      var text = [p.text].concat(p.problems.notAsked()).filter(Boolean).join(" ");
+      var text = [p.text].concat(p.problems.notAsked(), isEmptied() ? W.looks.nothingLeft : []).filter(Boolean).join(" ");
       Frame.draw(ui, {
         name: STEPS[p.step].name, step: p.step, far: p.isNew ? p.far : 0, said: p.said || text, wrong: !p.said && !!text,
         first: !p.isNew || p.step === o.steps[0], last: last, deeper: !!p.level, question: !!p.level && !!p.level.part.asks,
-        nothing: p.isNew && !Work.showsSomething(p.work) || p.parts.some(function (part) { return !!part.isOpen && part.isOpen(); }),
+        nothing: isEmptied() || p.isNew && !Work.showsSomething(p.work) || p.parts.some(function (part) { return !!part.isOpen && part.isOpen(); }),
         busy: saving.busy(), sealed: saving.sealed(), asks: !!p.bar
       });
     }
@@ -439,7 +443,7 @@
 
     function saveNow() {
       if (ui.save.disabled) {
-        go(o.steps[0]);
+        go(isEmptied() ? 2 : o.steps[0]);
         return Promise.resolve(false);
       }
       return saving.result(save);

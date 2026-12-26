@@ -393,8 +393,8 @@ needed:
   then shows its saved icon dimmed, as it does before the first value and while the
   plugin is off or stopped. The next text or symbol brings back the full strength.
   Commander never dims an icon that isn't from your plugin.
-- Keep sending `text`. For each button, users can turn off **Show the value as text**
-  to see only the icon. Draw your icons so that each state is clear without words.
+- Keep sending `text`. For each button, users can turn off **Show the text** to see
+  only the icon. Draw your icons so that each state is clear without words.
 
 Earlier versions skip `symbol` and show the text.
 
@@ -481,10 +481,11 @@ after a whole word, and the other one stays whole. Until the plugin has sent the
 is drawn as `-`; while the plugin is off the button says "<plugin> is
 off.". Such a button needs no step: a press only tells the plugin.
 
-**New:** when the user turns off **Show the value as text**, the button shows only its
-icon and frame, also while the plugin is off. The value still sets the color and the
-icon, and a picture you send still fills the button. The button's file then has
-`plugin_text = ""`. Without that line the text is `{value}`.
+**New:** when the user turns off **Show the text**, the button shows only its icon and
+frame, also while the plugin is off. The value still sets the color and the icon, and a
+picture you send still fills the button. The button's file then has
+`hide_title = true`, and an empty `plugin_text` counts as that too. Without a
+`plugin_text` the text is `{value}`.
 
 A key's picture is sent again only when it changed, at most 4 times a
 second per key (a key's picture takes about 15 ms).

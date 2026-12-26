@@ -10,7 +10,7 @@ import (
 
 func init() {
 	comparedTests = append(comparedTests,
-		TestValueWithoutItsText, TestTextOfASavedValueGoesAndComesBack, TestValueWithoutTextAndIcon, TestOnlyAValueHasTheSwitch, TestSwitchOfTheTextByKeyboard,
+		TestValueWithoutItsText, TestTextOfASavedValueGoesAndComesBack, TestValueWithoutTextAndIcon, TestEveryTextHasTheSwitch, TestSwitchOfTheTextByKeyboard,
 		TestSwitchOfTheTextForAScreenReader, TestIconThatChangesWithAValueWithoutItsText, TestIconOfAValueThatIsNotKnown, TestValueWithoutItsTextGoesPlaces,
 	)
 }
@@ -38,7 +38,7 @@ func (p *page) partsOfTheText() []bool {
 }
 
 func iconOnly(symbol string) object {
-	return with(aValue("sc", "speed", ""), "symbol", symbol)
+	return with(with(aValue("sc", "speed", "{value}"), "symbol", symbol), "hideTitle", true)
 }
 
 func TestValueWithoutItsText(t *testing.T) {
@@ -48,58 +48,59 @@ func TestValueWithoutItsText(t *testing.T) {
 	p.valueOf("Flight", "speed")
 	clicking(popupNext)(p)
 	p.focus("in step 2", "pop:name")
-	same(t, "the switch at first", p.textSwitch(), "Show the value as text: true")
+	same(t, "the switch at first", p.textSwitch(), "Show the text: true")
 	same(t, "what the text has at first", p.partsOfTheText(), all)
 	p.retype(valueName, "Velocity")
 	p.retype(valueAfter, "now")
 	clicking(textSize("large"))(p)
 	p.fromNow()
 	clicking(valueSwitch)(p)
-	same(t, "the switch", p.textSwitch(), "Show the value as text: false")
+	same(t, "the switch", p.textSwitch(), "Show the text: false")
 	p.focus("after a click", "pop:as-text")
+	same(t, "the text is kept", p.inWork("[b.pluginText, b.hideTitle]"), `["Velocity\n{value} now",true]`)
 	same(t, "what the text has", p.partsOfTheText(), none)
 	same(t, "the icon and the color stay", []bool{p.visible(icon("none")), p.visible(paint("red"))}, []bool{true, true})
-	same(t, "the button", p.inWork(drawnAs), `["","media/symbols/sc-speed.png",null]`)
-	if got := p.lastDrawn(); !strings.Contains(got, `"pluginText":""`) || !strings.Contains(got, `"large":true`) {
+	same(t, "the button", p.inWork(`[b.symbol, b.titleX]`), `["media/symbols/sc-speed.png",null]`)
+	if got := p.lastDrawn(); !strings.Contains(got, `"hideTitle":true`) || !strings.Contains(got, `"large":true`) {
 		t.Errorf("the preview is drawn as %s", got)
 	}
 	clicking(popupNext, popupBack)(p)
-	p.focus("back in step 2", "pop:as-text")
+	p.focus("back in step 2", "pop:icon:sc/speed")
 	clicking(valueSwitch)(p)
 	same(t, "what the text has again", p.partsOfTheText(), all)
 	same(t, "what was typed is there again", []string{p.value(valueName), p.value(valueAfter), p.inWork(`[b.pluginText, b.titleSize]`)}, []string{"Velocity", "now", `["Velocity\n{value} now","large"]`})
 	clicking(valueSwitch, popupBack)(p)
 	p.valueOf("Flight", "heading")
-	same(t, "after another value", p.inWork(drawnAs), `["","media/symbols/sc-heading.png",null]`)
+	same(t, "after another value", p.inWork("[b.pluginText, b.hideTitle, b.symbol]"), `["Velocity\n{value} now",true,"media/symbols/sc-heading.png"]`)
 	clicking(popupNext, popupNext)(p)
 	same(t, "the foot", p.foot(), "Cancel, Back, Save blue")
 	p.fromNow()
 	clicking(popupSave)(p)
 	p.popupOpen("after Save", false)
-	p.savedButton(8, object{"title": "", "plugin": "sc", "pluginValue": "heading", "pluginText": "", "symbol": "media/symbols/sc-heading.png"})
-	same(t, "what it shows", p.lines(firstCard), []string{"Plugin: Heading", "Text: None", "Icon: Heading", "Color: Blue"})
+	p.savedButton(8, object{"title": "", "plugin": "sc", "pluginValue": "heading", "pluginText": "Velocity\n{value} now", "hideTitle": true, "symbol": "media/symbols/sc-heading.png"})
+	same(t, "what it shows", p.lines(firstCard), []string{"Plugin: Heading", "Text: None", "Icon: Heading", "Icon color: Blue"})
 }
 
 func TestTextOfASavedValueGoesAndComesBack(t *testing.T) {
 	p := onThePad(t, screen{}, with(aValue("sc", "speed", "Speed {value} now"), "symbol", speedIcon))
-	same(t, "what it shows with its text", p.lines(firstCard), []string{"Plugin: Speed", "Icon: Speed", "Color: Blue", plainFont})
+	same(t, "what it shows with its text", p.lines(firstCard), []string{"Plugin: Speed", "Icon: Speed", "Icon color: Blue", plainFont})
 	clicking(at(0), changeShows, lookStep)(p)
-	same(t, "the switch of a button from before", p.textSwitch(), "Show the value as text: true")
+	same(t, "the switch of a button from before", p.textSwitch(), "Show the text: true")
 	before := p.inWork("b")
 	clicking(valueSwitch, valueSwitch)(p)
 	same(t, "the button after off and on", p.inWork("b"), before)
 	p.fromNow()
 	clicking(valueSwitch, popupSave)(p)
-	p.savedButton(0, object{"pluginValue": "speed", "pluginText": "", "symbol": speedIcon})
-	same(t, "what it shows without its text", p.lines(firstCard), []string{"Plugin: Speed", "Text: None", "Icon: Speed", "Color: Blue"})
+	p.savedButton(0, object{"pluginValue": "speed", "pluginText": "Speed {value} now", "hideTitle": true, "symbol": speedIcon})
+	same(t, "what it shows without its text", p.lines(firstCard), []string{"Plugin: Speed", "Text: None", "Icon: Speed", "Icon color: Blue"})
 	p.wake()
 	clicking(at(0), changeShows, lookStep)(p)
-	p.focus("in step 2, opened again", "pop:as-text")
-	same(t, "the switch, opened again", p.textSwitch(), "Show the value as text: false")
+	p.focus("in step 2, opened again", "pop:icon:sc/speed")
+	same(t, "the switch, opened again", p.textSwitch(), "Show the text: false")
 	p.fromNow()
 	clicking(valueSwitch, popupSave)(p)
-	p.savedButton(0, object{"pluginText": "{value}"})
-	same(t, "what it shows with its text again", p.lines(firstCard), []string{"Plugin: Speed", "Icon: Speed", "Color: Blue", plainFont})
+	p.savedButton(0, object{"pluginText": "Speed {value} now", "hideTitle": false})
+	same(t, "what it shows with its text again", p.lines(firstCard), []string{"Plugin: Speed", "Icon: Speed", "Icon color: Blue", plainFont})
 }
 
 func TestValueWithoutTextAndIcon(t *testing.T) {
@@ -121,22 +122,22 @@ func TestValueWithoutTextAndIcon(t *testing.T) {
 	same(t, "a button from before without its icon", p.foot(), "Cancel, Save blue")
 	p = onThePad(t, screen{}, iconOnly(speedIcon))
 	clicking(at(0), changeShows, lookStep, icon("none"))(p)
-	same(t, "a value from before without its icon", p.foot(), "Cancel, Save blue")
+	same(t, "a value from before without its icon", p.foot(), "Cancel, Save blue off")
 }
 
-func TestOnlyAValueHasTheSwitch(t *testing.T) {
+func TestEveryTextHasTheSwitch(t *testing.T) {
 	p := onThePad(t, screen{}, nil)
 	clicking(at(8))(p)
 	p.write(popupText, "Hello")
 	clicking(popupNext)(p)
-	same(t, "with a text", p.textSwitch(), "no switch")
+	same(t, "with a text", p.textSwitch(), "Show the text: true")
 	clicking(popupBack)(p)
 	p.picks("a.png")
 	clicking(kindPicture, popupNext)(p)
 	same(t, "with a picture", p.textSwitch(), "no switch")
 	p = open(t, screen{setup: withPlugins(thePlugin())})
 	clicking(at(0), changeShows, lookStep)(p)
-	same(t, "on the KB7", p.textSwitch(), "no switch")
+	same(t, "on the KB7", p.textSwitch(), "Show the text: true")
 }
 
 func TestSwitchOfTheTextByKeyboard(t *testing.T) {
@@ -144,16 +145,19 @@ func TestSwitchOfTheTextByKeyboard(t *testing.T) {
 	clicking(at(0), changeShows, lookStep)(p)
 	p.setFocus(valueName)
 	p.press("Tab", withShift)
-	p.focus("before the text", "pop:as-text")
+	p.focus("before the text", "pop:frame")
+	p.press("Tab", withShift)
+	p.focus("before the frame", "pop:as-text")
 	is, words := p.side(valueSwitch), p.side(valueSwitch+" > span:last-child")
 	near(t, "the end of the switch after its words", is.Right-words.Right, 0)
 	p.press(" ", 0)
-	same(t, "after Space", p.textSwitch(), "Show the value as text: false")
+	same(t, "after Space", p.textSwitch(), "Show the text: false")
 	p.press("Enter", 0)
-	same(t, "after Enter", p.textSwitch(), "Show the value as text: true")
+	same(t, "after Enter", p.textSwitch(), "Show the text: true")
 	p.press("Enter", 0)
 	p.popupOpen("after Enter", true)
 	p.focus("after Enter", "pop:as-text")
+	p.press("Tab", 0)
 	p.press("Tab", 0)
 	if now := p.seen().Focus; !strings.HasPrefix(now, "pop:icon:") {
 		t.Errorf("the focus after Tab is at %q, want the icons", now)
@@ -161,7 +165,7 @@ func TestSwitchOfTheTextByKeyboard(t *testing.T) {
 	p.fromNow()
 	p.press("s", withCtrl)
 	p.forward(time.Second)
-	p.savedButton(0, object{"pluginText": ""})
+	p.savedButton(0, object{"pluginText": "Speed\n{value}", "hideTitle": true})
 }
 
 func TestSwitchOfTheTextForAScreenReader(t *testing.T) {
@@ -191,7 +195,7 @@ func TestSwitchOfTheTextForAScreenReader(t *testing.T) {
 			}
 		}
 	}
-	same(t, "the switches", found, []string{`Show the value as text "false"`})
+	same(t, "the switches", found, []string{`Show the text "false"`, `Show the frame "true"`})
 }
 
 func TestIconThatChangesWithAValueWithoutItsText(t *testing.T) {
@@ -203,7 +207,7 @@ func TestIconThatChangesWithAValueWithoutItsText(t *testing.T) {
 		p.fromNow()
 		p.forward(time.Second + ms(10))
 		same(t, "the preview with the icon "+symbol, p.drawnLarge(), 1)
-		if got := p.lastDrawn(); !strings.Contains(got, `"pluginText":""`) {
+		if got := p.lastDrawn(); !strings.Contains(got, `"hideTitle":true`) {
 			t.Errorf("the preview is drawn as %s", got)
 		}
 	}
@@ -261,7 +265,7 @@ func TestValueWithoutItsTextGoesPlaces(t *testing.T) {
 			if b["plugin"] != "sc" {
 				continue
 			}
-			same(t, "what is saved", []any{b["plugin"], b["pluginValue"], b["pluginText"], b["symbol"]}, []any{"sc", "speed", "", speedIcon})
+			same(t, "what is saved", []any{b["plugin"], b["pluginValue"], b["hideTitle"], b["symbol"]}, []any{"sc", "speed", true, speedIcon})
 			found = append(found, int(b["position"].(float64)))
 		}
 		same(t, "where it is", found, c.at)

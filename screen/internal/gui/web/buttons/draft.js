@@ -4,6 +4,7 @@
 (function () {
   var W = window.CommanderButtonWords;
   var paints = null;
+  var whiteText = "";
 
   function hasPlace(device, page, position) {
     return position >= 0 && position < device.columns * device.rows && device.pages.indexOf(page) >= 0 &&
@@ -32,14 +33,22 @@
     });
   }
 
+  function valueOf(id) {
+    return getComputedStyle(document.documentElement).getPropertyValue("--paint-" + id).trim().toUpperCase();
+  }
+
   function allPaints() {
     if (!paints) {
-      var root = getComputedStyle(document.documentElement);
       paints = Object.keys(W.looks.paints).map(function (id) {
-        return { id: id, name: W.looks.paints[id], value: root.getPropertyValue("--paint-" + id).trim().toUpperCase() };
+        return { id: id, name: W.looks.paints[id], value: valueOf(id) };
       });
     }
     return paints;
+  }
+
+  function white() {
+    whiteText = whiteText || valueOf("text");
+    return whiteText;
   }
 
   function newButton(device, page, position) {
@@ -50,7 +59,8 @@
       label: "", color: allPaints()[0].value,
       symbol: "", picture: "", pictureZoom: null, pictureX: null, pictureY: null,
       steps: [], hold: false, confirmMs: 0, state: "",
-      plugin: "", pluginValue: "", pluginText: ""
+      plugin: "", pluginValue: "", pluginText: "",
+      frame: true, hideTitle: false, symbolSize: null, titleColor: white()
     };
   }
 
@@ -185,7 +195,7 @@
   function look(button) {
     var out = {};
     ["title", "titleX", "titleY", "titleSize", "font", "label", "color", "symbol", "picture", "pictureZoom", "pictureX",
-      "pictureY", "plugin", "pluginValue", "pluginText"].forEach(function (key) {
+      "pictureY", "plugin", "pluginValue", "pluginText", "frame", "hideTitle", "symbolSize", "titleColor"].forEach(function (key) {
       out[key] = button[key];
     });
     return out;
@@ -283,7 +293,7 @@
   }
 
   window.CommanderButtonDraft = {
-    isOther: isOther, replaced: replaced,
+    white: white, isOther: isOther, replaced: replaced,
     hasPlace: hasPlace, copy: copy, find: find, samePlace: samePlace, without: without, newButton: newButton, sorted: sorted, same: same, look: look, lookKey: lookKey,
     alike: alike, sameButton: sameButton, rebase: rebase, clash: clash, swap: swap, holdingOff: holdingOff, pageChecks: pageChecks, stepKind: stepKind, splitArgs: splitArgs, joinArgs: joinArgs, paints: allPaints
   };

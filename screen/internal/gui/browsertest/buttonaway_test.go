@@ -393,6 +393,7 @@ func TestKeysInTheQuestionOfThePopup(t *testing.T) {
 
 	p.write(popupText, "X")
 	clicking(lookStep, moreIcons)(p)
+	p.pointAway()
 	p.setFocus(iconFile)
 	p.closeWindow()
 	keying("Escape")(p)

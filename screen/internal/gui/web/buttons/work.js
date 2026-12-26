@@ -65,9 +65,14 @@
     }
   }
 
-  function textOf(value, kept) {
-    var text = joinText(value);
-    return text === joinText(splitText(kept.pluginText)) && kept.pluginText ? kept.pluginText : text || MARK;
+  function isHidden(button) {
+    return !!button.hideTitle || !!button.plugin && !button.pluginText;
+  }
+
+  function textOf(work) {
+    var text = joinText(work.value);
+    var was = work.kept.pluginText;
+    return text === joinText(splitText(was)) && (was || !work.asText) ? was : text || MARK;
   }
 
   function overOf(button) {
@@ -99,7 +104,8 @@
     return {
       show: button ? showOf(kept) : "",
       text: kept.title, titleX: kept.titleX, titleY: kept.titleY, titleSize: kept.titleSize, font: kept.font, color: kept.color, symbol: kept.symbol,
-      value: value, asText: !kept.plugin || !!kept.pluginText,
+      value: value, asText: !isHidden(kept), frame: kept.frame !== false, titleColor: kept.titleColor || D.white(),
+      symbolSize: typeof kept.symbolSize === "number" ? kept.symbolSize : null,
       picture: { path: kept.picture, zoom: kept.pictureZoom, x: kept.pictureX, y: kept.pictureY }, over: overOf(kept),
       steps: steps,
       when: kept.hold ? "while" : kept.confirmMs > 0 ? "after" : "press", confirmMs: kept.confirmMs,
@@ -128,7 +134,7 @@
   }
 
   function hasWords(work) {
-    return work.show !== "plugin" || work.asText;
+    return work.asText && (work.show === "plugin" ? !!work.value.id : !!work.text.trim());
   }
 
   function sizeOf(work) {
@@ -142,7 +148,6 @@
     var picture = show === "picture";
     var value = picture ? work.over === "plugin" : show === "plugin";
     var state = light(work);
-    var says = picture || work.asText ? textOf(work.value, kept) : "";
     var out = Object.assign(D.copy(kept), {
       title: showsText(work) ? work.text : asBefore ? kept.title : "",
       titleX: work.titleX, titleY: work.titleY, titleSize: sizeOf(work), font: work.font, color: work.color,
@@ -151,7 +156,8 @@
       pictureZoom: picture ? work.picture.zoom : null, pictureX: picture ? work.picture.x : null, pictureY: picture ? work.picture.y : null,
       plugin: value ? work.value.plugin : asBefore ? kept.plugin : "",
       pluginValue: value ? work.value.id : asBefore ? kept.pluginValue : "",
-      pluginText: value ? says : asBefore ? kept.pluginText : "",
+      pluginText: value ? textOf(work) : asBefore ? kept.pluginText : "",
+      frame: work.frame, hideTitle: !work.asText, symbolSize: work.symbolSize, titleColor: work.titleColor,
       steps: D.copy(actions(work)), state: state ? state.state : "",
       hold: work.when === "while", confirmMs: work.when === "after" ? work.confirmMs : 0
     });
@@ -187,7 +193,7 @@
     if (work.show === "picture") {
       return !!work.picture.path;
     }
-    return !!(work.show === "plugin" ? work.value.id && (work.asText || work.symbol) : work.text.trim() || work.symbol);
+    return hasWords(work) || !!work.symbol && (work.show !== "plugin" || !!work.value.id);
   }
 
   window.CommanderButtonWork = {

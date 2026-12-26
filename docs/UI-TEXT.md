@@ -706,9 +706,15 @@ when Space Trader is back.
   still runs your own step. You can change it under What this button does." ("... your
   own steps. You can change them under What this button does.")
 - "Text before the value" and "Text after the value" stand around a plugin's value.
-- The switch "Show the value as text" stands above them. When it's off, the button
-  shows only its icon and frame, and the popup hides what sets the text. The card then
-  has the line "Text" with "None" and no line "Font".
+- The switches "Show the text" and "Show the frame" stand above everything in "How this
+  button looks", for every button that isn't a picture. The rows under them are "Icon",
+  "Icon size", "Icon color", "Text color", and "Font". A row with nothing to act on is
+  hidden, and its choice comes back with it. The card names the color "Icon color" too.
+- When the text is off, the card has the line "Text" with "None" and no line "Font".
+  Under "Text on the button" stands "The text is off. You can turn it on under How this
+  button looks."
+- When the text is off and there is no icon, the bottom of the popup says "This button
+  would be empty. Turn on the text, or choose an icon.", and Save is off.
 
 ### The Buttons page (2026-12-25)
 

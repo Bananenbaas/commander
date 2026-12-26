@@ -11,21 +11,42 @@
 
 .bstyle > .bfield { flex: none; }
 
-.bstyle:not(.bglyphs) > .bfield:has(> .btiles) {
-  flex: 1 1 auto;
-  grid-template-rows: auto minmax(0, 1fr);
-}
-
 .bstyle .btiles {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  grid-auto-rows: minmax(36px, 1fr);
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  grid-auto-rows: minmax(36px, auto);
 }
 
-.narrow .bstyle .btiles { grid-auto-rows: minmax(32px, 1fr); }
-.narrow .bstyle .btile { min-height: 32px; }
+.bglyphs .btiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 
-.bglyphs .btiles,
-.narrow .bglyphs .btiles { grid-auto-rows: 64px; }
+.bpop-body:has(> .bflips:not([hidden])),
+.bflips:not([hidden]) ~ .bstyle:not(.bcolor, .bglyphs) { gap: var(--s3); }
+
+.bflips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s5);
+}
+
+.bflips[hidden],
+.bflips > [hidden] { display: none; }
+
+.bflips > .toggle {
+  min-height: 24px;
+  padding-block: 0;
+}
+
+.bflips > .baction { margin-left: auto; }
+.bstyle:not(.bcolor) .bslide { min-height: 24px; }
+.bslide > .baction { margin-left: var(--s2); }
+
+:is(.bflips, .bslide) > .baction {
+  flex: none;
+  min-height: 24px;
+  padding-block: 0;
+}
+
+.bglyphs .btiles { grid-auto-rows: 64px; }
 .bglyphs > .baction { align-self: flex-start; }
 
 .bglyph {
@@ -55,11 +76,15 @@
   --cut: 11px;
   grid-column: span 3;
   min-height: 0;
+  padding: 0 var(--s2);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .bpaint-tile > .bpaint {
   position: absolute;
-  inset: 8px;
+  inset: 6px;
   width: auto;
   height: auto;
   border-radius: var(--r-ctl);

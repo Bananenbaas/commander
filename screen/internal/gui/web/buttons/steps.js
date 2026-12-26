@@ -112,9 +112,13 @@
     return mine;
   }
 
+  function beside(work) {
+    return work.frame ? {} : { frame: false, symbol: work.symbol };
+  }
+
   function cutText(ctx, work, whole, least) {
     var text = short(whole, LONGEST_TEXT);
-    var mine = { look: { title: text, titleSize: work.titleSize, font: work.font }, text: text, isSmaller: false };
+    var mine = { look: Object.assign({ title: text, titleSize: work.titleSize, font: work.font }, beside(work)), text: text, isSmaller: false };
     return measured(ctx, work, mine, function (fits) {
       mine.text = fits.title === text ? text : least || short(text, fits.title.length);
     });
@@ -123,6 +127,7 @@
   function wholeName(ctx, work, name) {
     var at = work.titleX === null ? null : 0.5;
     var look = { title: name, titleSize: work.titleSize || (work.isSized ? "medium" : ""), font: work.font, titleX: at, titleY: at, name: true };
+    Object.assign(look, beside(work));
     var last = work.fits && work.fits.look.title === name ? work.fits : { text: name, isSmaller: false };
     var mine = { look: look, text: last.text, isSmaller: last.isSmaller };
     return measured(ctx, work, mine, function (fits) {

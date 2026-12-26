@@ -196,6 +196,7 @@ func TestMoreIcons(t *testing.T) {
 	p := open(t, screen{})
 	p.lookOf(0)
 	clicking(moreIcons)(p)
+	p.pointAway()
 	same(t, "all icons", p.tilesOf("Icon"), "None now, "+allIcons)
 	p.focus("in all icons", "pop:all:none")
 	var twice []string
@@ -400,7 +401,7 @@ func TestNamesOfTheTiles(t *testing.T) {
 	p.focus("in the step", "pop:icon:none")
 	same(t, "the name at None", p.nameShown(), "")
 	for _, c := range []struct{ key, name string }{
-		{"ArrowRight", "Microphone"}, {"ArrowRight", "Folder"}, {"Tab", "Blue"}, {"ArrowRight", "Orange"}, {"ArrowLeft", "Blue"}, {"ArrowLeft", "Any color"}, {"Tab", "Medium"}, {"ArrowRight", "Large"}, {"Tab", ""},
+		{"ArrowRight", "Microphone"}, {"ArrowRight", "Folder"}, {"Tab", "Blue"}, {"ArrowRight", "Orange"}, {"ArrowLeft", "Blue"}, {"ArrowLeft", "Any color"}, {"Tab", "White"}, {"Tab", "Medium"}, {"ArrowRight", "Large"}, {"Tab", ""},
 	} {
 		p.press(c.key, 0)
 		same(t, "the name after "+c.key+" at "+p.seen().Focus, p.nameShown(), c.name)
@@ -555,16 +556,16 @@ func TestBrokenIconInTheCard(t *testing.T) {
 func TestColorsOfAButton(t *testing.T) {
 	p := open(t, screen{})
 	p.lookOf(6)
-	same(t, "the colors of a button without one", p.tilesOf("Color"), "Blue now, Orange, Green, Red, Purple, Yellow, White, Dark, Any color")
+	same(t, "the colors of a button without one", p.tilesOf("Icon color"), "Blue now, Orange, Green, Red, Purple, Yellow, White, Dark, Any color")
 	var values []string
-	p.js(`Array.from(document.querySelectorAll(".bpaint-tile:not(.bpaint-any) .bpaint")).map(function (n) { return n.style.getPropertyValue("--paint"); })`, &values)
+	p.js(`Array.from(document.querySelectorAll('[data-key^="pop:color:"]:not(.bpaint-any) .bpaint')).map(function (n) { return n.style.getPropertyValue("--paint"); })`, &values)
 	same(t, "their values", strings.Join(values, " "), "#00AAFF #FF9A3D #3DDC84 #FF4D6D #B388FF #FFD23F #E8EDF7 #10172A")
 	p.savedAs(`"title":"Chat","titleX":null,"titleY":null,"titleSize":"",` + plainLook + `"font":"","label":"","color":""`)
 	p.lookOf(6)
 	clicking(paint("green"))(p)
-	same(t, "the colors after a click", p.tilesOf("Color"), "Blue, Orange, Green now, Red, Purple, Yellow, White, Dark, Any color")
+	same(t, "the colors after a click", p.tilesOf("Icon color"), "Blue, Orange, Green now, Red, Purple, Yellow, White, Dark, Any color")
 	p.savedAs(`"color":"#3DDC84"`)
-	same(t, "the color in the card", p.lines(firstCard)[2], "Color: Green")
+	same(t, "the color in the card", p.lines(firstCard)[2], "Icon color: Green")
 }
 
 func TestAnyColor(t *testing.T) {
@@ -613,15 +614,15 @@ func TestAnyColor(t *testing.T) {
 	p.press("Escape", 0)
 	p.popupOpen("after Escape", true)
 	p.focus("after Escape", "pop:color:any")
-	same(t, "the colors", p.tilesOf("Color"), "Blue, Orange, Green, Red, Purple, Yellow, White, Dark, Any color now")
+	same(t, "the colors", p.tilesOf("Icon color"), "Blue, Orange, Green, Red, Purple, Yellow, White, Dark, Any color now")
 	p.savedAs(`"color":"#FF0000"`)
-	same(t, "the color in the card", p.lines(firstCard)[2], "Color: #FF0000")
+	same(t, "the color in the card", p.lines(firstCard)[2], "Icon color: #FF0000")
 }
 
 func TestColorOnlyInTheFile(t *testing.T) {
 	p := open(t, oneButton(object{"color": "#00AAFF80"}))
 	p.lookOf(0)
-	same(t, "the colors", p.tilesOf("Color"), "Blue, Orange, Green, Red, Purple, Yellow, White, Dark, Any color now")
+	same(t, "the colors", p.tilesOf("Icon color"), "Blue, Orange, Green, Red, Purple, Yellow, White, Dark, Any color now")
 	clicking(anyPaint)(p)
 	same(t, "the code", p.value(keyed("pop:code")), "#00AAFF80")
 	p.press("Tab", withShift)
@@ -745,7 +746,7 @@ func TestFontFromAFile(t *testing.T) {
 func TestLookOfAPicture(t *testing.T) {
 	p := open(t, oneButton(object{"picture": "media/pictures/sky.png"}))
 	p.lookOf(0)
-	same(t, "the rows", []string{p.tilesOf("Icon"), p.tilesOf("Color"), fmt.Sprint(p.visible(fontList))}, []string{"no row", "no row", "false"})
+	same(t, "the rows", []string{p.tilesOf("Icon"), p.tilesOf("Icon color"), fmt.Sprint(p.visible(fontList))}, []string{"no row", "no row", "false"})
 }
 
 func TestLinesOfTheLook(t *testing.T) {
@@ -754,20 +755,22 @@ func TestLinesOfTheLook(t *testing.T) {
 	box := p.side(".bpop-body")
 	left, right := p.side(".bpop-stage").Right+16, p.side(popupSave).Right
 	icons, colors := p.side(icon("none")), p.side(paint("blue"))
-	near(t, "the top of the first label, as the preview", p.side(".bstyle .label-caps").Top, p.side(".bpop-stage").Top)
+	near(t, "the top of the switches, as the preview", p.side(valueSwitch).Top, p.side(".bpop-stage").Top)
 	for what, at := range map[string]side{"the icons": icons, "the colors": colors, "the sizes": p.side(`[aria-label="Text size"]`)} {
 		near(t, "the left edge of "+what, at.Left, left)
 	}
-	for what, at := range map[string]side{"the icons": p.side(icon("chat")), "More icons...": p.side(moreIcons), "the colors": p.side(paint("purple")), "any color": p.side(anyPaint), "the fonts": p.side(fontList)} {
+	for what, at := range map[string]side{"More icons...": p.side(moreIcons), "any color": p.side(anyPaint), "any text color": p.side(anyInk), "the fonts": p.side(fontList)} {
 		near(t, "the right edge of "+what, at.Right, right)
 	}
 	near(t, "the width of an icon, as a color", icons.Right-icons.Left, colors.Right-colors.Left)
 	near(t, "the height of an icon, as a color", icons.Bottom-icons.Top, colors.Bottom-colors.Top)
 	near(t, "between two icons", p.side(icon("mic")).Left-icons.Right, 8)
-	near(t, "between two rows of icons", p.side(icon("cam")).Top-icons.Bottom, 8)
-	near(t, "the bottom of the fonts", p.side(fontList).Bottom, box.Bottom-20)
-	if h := icons.Bottom - icons.Top; h < 60 {
-		t.Errorf("an icon is %.0f px high", h)
+	near(t, "all icons on one line", p.side(moreIcons).Top, icons.Top)
+	near(t, "the height of an icon", icons.Bottom-icons.Top, 36)
+	near(t, "between the switches and the icons", p.side(".bstyle .label-caps").Top-p.side(valueSwitch).Bottom, 12)
+	near(t, "between the colors and the colors of the text", p.side(ink("blue")).Top-colors.Bottom, 36)
+	if bottom := p.side(fontList).Bottom; bottom > box.Bottom-20 {
+		t.Errorf("the fonts end at %.0f, want at most %.0f", bottom, box.Bottom-20)
 	}
 	clicking(moreIcons)(p)
 	near(t, "the right edge of all icons", p.side(fromAll("chat")).Right, right)
@@ -779,14 +782,14 @@ func TestLookByKeyboard(t *testing.T) {
 	p := open(t, screen{})
 	p.lookOf(0)
 	round := []string{}
-	for range 5 {
+	for range 6 {
 		p.press("Tab", 0)
 		round = append(round, p.seen().Focus)
 	}
-	same(t, "Tab goes to", round, []string{"pop:color:blue", "pop:size:medium", "pop:font", "pop:cancel", "pop:save"})
+	same(t, "Tab goes to", round, []string{"pop:color:blue", "pop:text-color:white", "pop:size:medium", "pop:font", "pop:cancel", "pop:save"})
 	p.setFocus(icon("none"))
 	for _, step := range []struct{ key, to string }{
-		{"ArrowRight", "pop:icon:mic"}, {"ArrowDown", "pop:icon:cog"}, {"ArrowRight", "pop:icons"}, {"ArrowRight", "pop:icon:none"},
+		{"ArrowRight", "pop:icon:mic"}, {"ArrowDown", "pop:icon:folder"}, {"ArrowUp", "pop:icon:mic"}, {"ArrowLeft", "pop:icon:none"}, {"ArrowLeft", "pop:icons"}, {"ArrowRight", "pop:icon:none"},
 	} {
 		p.press(step.key, 0)
 		p.focus("after "+step.key, step.to)
@@ -799,9 +802,9 @@ func TestLookByKeyboard(t *testing.T) {
 	p.focus("after the space bar", "pop:icon:mic")
 	p.setFocus(paint("blue"))
 	p.press("ArrowDown", 0)
-	p.focus("a row lower in the colors", "pop:color:yellow")
+	p.focus("the next color", "pop:color:orange")
 	p.press("Enter", 0)
-	same(t, "Enter picks", strings.Contains(p.tilesOf("Color"), "Yellow now"), true)
+	same(t, "Enter picks", strings.Contains(p.tilesOf("Icon color"), "Orange now"), true)
 }
 
 func TestLookInAContrastTheme(t *testing.T) {

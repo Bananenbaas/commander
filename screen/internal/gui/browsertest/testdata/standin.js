@@ -375,7 +375,7 @@
     g.arc(w / 2, h * 0.4, w * 0.2, 0, Math.PI * 2);
     g.stroke();
     g.textAlign = "center";
-    var lines = String(b.title || "").toUpperCase().split("\n");
+    var lines = String(b.hideTitle ? "" : b.title || "").toUpperCase().split("\n");
     if (lines.length > 1 && lines[0] && lines[1]) {
       g.font = "600 " + Math.round(w * 0.1) + "px 'Barlow Condensed', sans-serif";
       g.fillText(lines.shift(), w / 2, h * 0.74);
@@ -386,6 +386,9 @@
   }
 
   function isTooLong(b) {
+    if (b.hideTitle) {
+      return false;
+    }
     var values = file("plugins.values").values;
     var now = Object.prototype.hasOwnProperty.call(values, b.pluginValue) ? values[b.pluginValue] : { text: "-" };
     var value = now.text || "";

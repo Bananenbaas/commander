@@ -80,7 +80,7 @@
     ];
   }
 
-  function create(ctx) {
+  function create(ctx, field) {
     var F = ctx.fields;
     var words = ctx.words.looks;
     var node = ctx.api.el("div", "bstyle bcolor");
@@ -116,12 +116,12 @@
     input.addEventListener("blur", writeCode);
 
     function now() {
-      return (ctx.work.color || window.CommanderButtonDraft.paints()[0].value).toUpperCase();
+      return (ctx.work[field] || window.CommanderButtonDraft.paints()[0].value).toUpperCase();
     }
 
     function setColor(color) {
-      ctx.edit("color", function (w) {
-        w.color = color;
+      ctx.edit(field, function (w) {
+        w[field] = color;
       });
     }
 
@@ -145,7 +145,7 @@
         if (document.activeElement !== input) {
           writeCode();
         }
-        code.say(ctx.errors("color"));
+        code.say(ctx.errors(field));
       },
       focus: function () {
         input.focus();

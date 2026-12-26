@@ -77,25 +77,25 @@
     };
   }
 
-  function colorRow(ctx) {
+  function colorRow(ctx, o) {
     var F = ctx.fields;
-    var words = ctx.words.looks;
     var C = window.CommanderColors;
-    var paints = window.CommanderButtonDraft.paints();
     var tiles = F.tiles({ arrows: "move" });
-    var row = F.row(words.color, tiles.node);
-    var chips = paints.map(function () {
+    var row = F.row(o.label, tiles.node);
+    var chips = o.paints.map(function () {
       return chipOf();
     });
     var own = chipOf();
-    var any = F.tile({ key: "pop:color:any", id: "any", name: words.anyColor, node: own, sign: "drop", onPick: function () {
-      ctx.deeper("color", P.color.create, "pop:color:any");
+    var any = F.tile({ key: o.key + ":any", id: "any", name: ctx.words.looks.anyColor, node: own, sign: "drop", onPick: function () {
+      ctx.deeper("color", function (level) {
+        return P.color.create(level, o.field);
+      }, o.key + ":any");
     } });
     any.classList.add("bpaint-tile", "bpaint-any");
-    tiles.put(paints.map(function (paint, i) {
-      var tile = F.tile({ key: "pop:color:" + paint.id, id: paint.id, name: paint.name, node: chips[i], onPick: function () {
-        ctx.edit("color", function (w) {
-          w.color = paint.value;
+    tiles.put(o.paints.map(function (paint, i) {
+      var tile = F.tile({ key: o.key + ":" + paint.id, id: paint.id, name: paint.name, node: chips[i], onPick: function () {
+        ctx.edit(o.field, function (w) {
+          w[o.field] = paint.value;
         });
       } });
       tile.classList.add("bpaint-tile");
@@ -109,23 +109,29 @@
     return {
       node: row.node,
       refresh: function () {
-        var color = (ctx.work.color || paints[0].value).toUpperCase();
-        var chosen = paints.filter(function (p) {
+        var color = (ctx.work[o.field] || o.paints[0].value).toUpperCase();
+        var chosen = o.paints.filter(function (p) {
           return p.value === color;
         })[0];
         chips.forEach(function (chip, i) {
-          C.paint(chip, paints[i].value, true);
+          C.paint(chip, o.paints[i].value, true);
         });
         own.hidden = !!chosen;
         if (!chosen) {
           C.paint(own, color, true);
         }
         tiles.set(chosen ? chosen.id : "any");
-        row.say(ctx.errors("color"));
+        row.say(ctx.errors(o.field));
       }
     };
   }
 
+  function inks() {
+    var D = window.CommanderButtonDraft;
+    return D.paints().map(function (paint) {
+      return paint.id === "white" ? Object.assign({}, paint, { value: D.white() }) : paint;
+    });
+  }
   function fontRow(ctx) {
     var F = ctx.fields;
     var words = ctx.words.looks;
@@ -237,23 +243,30 @@
 
   function create(ctx) {
     var node = ctx.api.el("div", "bstyle");
+    var words = ctx.words.looks;
+    var work = ctx.work;
     var icons = iconRow(ctx);
-    var colors = colorRow(ctx);
+    var size = window.CommanderIconSize.create(ctx);
+    var colors = colorRow(ctx, { label: words.color, key: "pop:color", field: "color", paints: window.CommanderButtonDraft.paints() });
+    var ink = colorRow(ctx, { label: words.textColor, key: "pop:text-color", field: "titleColor", paints: inks() });
     var font = fontRow(ctx);
-    [icons, colors, font].forEach(function (row) {
+    var all = [icons, size, colors, ink, font];
+    all.forEach(function (row) {
       node.appendChild(row.node);
     });
 
     function shown() {
-      var isPicture = ctx.work.show === "picture";
-      return (isPicture ? [] : [icons, colors]).concat((isPicture ? ctx.work.over : window.CommanderButtonWork.hasWords(ctx.work)) ? font : []);
+      if (work.show === "picture") {
+        return work.over ? [font] : [];
+      }
+      return [icons].concat(work.symbol ? size : [], work.symbol || work.frame ? colors : [], window.CommanderButtonWork.hasWords(work) ? [ink, font] : []);
     }
 
     return {
       node: node, drawn: font.drawn,
       refresh: function () {
         var rows = shown();
-        [icons, colors, font].forEach(function (row) {
+        all.forEach(function (row) {
           row.node.hidden = rows.indexOf(row) < 0;
         });
         rows.forEach(function (row) {
