@@ -53,6 +53,7 @@ type Board struct {
 	sleep      func(time.Duration)
 	identified bool
 	headersOn  bool
+	resetSent  int
 }
 
 func New(d Device, note func(Exchange)) *Board {
@@ -86,7 +87,11 @@ func (b *Board) ReadInfo() (Info, error) {
 	return info, nil
 }
 
-func (b *Board) Show(looks []ZoneLook) error {
+func (b *Board) Show(looks []ZoneLook) error { return b.show(looks, false) }
+
+func (b *Board) ShowAfterReset(looks []ZoneLook) error { return b.show(looks, true) }
+
+func (b *Board) show(looks []ZoneLook, reset bool) error {
 	if !b.identified {
 		return ErrNotIdentified
 	}
@@ -105,6 +110,14 @@ func (b *Board) Show(looks []ZoneLook) error {
 		}
 		zones[i], packets[i] = l.Zone, p
 	}
+	if reset {
+		b.headersOn = false
+		for _, p := range resetPackets() {
+			if err := b.send(p); err != nil {
+				return err
+			}
+		}
+	}
 	if !b.headersOn && slices.ContainsFunc(zones, func(z Zone) bool { return z.strip }) {
 		if err := b.send(headersPacket()); err != nil {
 			return err
@@ -119,15 +132,19 @@ func (b *Board) Show(looks []ZoneLook) error {
 	}
 	return b.send(applyPacket(zones))
 }
+
 func (b *Board) send(p packet) error {
-	if err := check(p[:]); err != nil {
+	next, err := checkNext(p, b.resetSent)
+	b.resetSent = 0
+	if err != nil {
 		return err
 	}
 	report := p
-	err := b.d.SetFeature(report[:])
+	err = b.d.SetFeature(report[:])
 	b.note(Exchange{Err: err, data: p})
 	if err != nil {
 		return fmt.Errorf("gigabyte: send command %02x: %w", p[1], err)
 	}
+	b.resetSent = next
 	return nil
 }

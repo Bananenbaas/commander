@@ -93,7 +93,9 @@ Still to measure:
 2. Whether the colors survive sleep.
 3. Whether RGB Fusion still sends anything while it runs without a window, and
    how long its programs run after Windows starts.
-4. Whether RGB Fusion is without a window for 2 s or more while it starts, for
+4. Whether the time between the reset and the first effect matters: Commander
+   leaves no pause after the reset.
+5. Whether RGB Fusion is without a window for 2 s or more while it starts, for
    example between a start window and its main window. Commander would then
    take it for closed and send. The log shows it as "RGB Fusion has closed".
 
@@ -144,10 +146,34 @@ Nothing is sent until the user saves. After that the saved zones are sent:
 - when the controller comes back, and after resume from sleep;
 - when RGB Fusion's window has closed.
 
-A send is `CC 60` (who are you), `CC 32` when a digital header is among the
+A send is `CC 60` (who are you), the reset below when it is needed, `CC 32` when a digital header is among the
 zones, one effect per saved zone and one `CC 28` with only their bits. The
 controller is opened for it and closed after. With nothing saved the controller
 is never opened, and a zone that was never set is never sent.
+
+### The reset before a moving effect
+
+After a full power off, Color cycle and Breathing leave the lights in the
+controller's own orange until it had a full reset (measured on 2026-12-26, see
+"The reset" in `docs/RGBFUSION.md`). So Commander sends that reset itself:
+
+- It is owed after each start of Commander, each resume from sleep, and each
+  return of the controller. Turning the device on in Settings counts as a start.
+- It goes out right before the saved zones, in the same send, as soon as one of
+  them has Color cycle or Breathing. One color and Off don't need it, so the first
+  save of a moving effect can be the one that carries it.
+- Then it is done, so other saves don't make the lights flicker. If a packet
+  fails before the last `CC 28`, it stays owed, and the next try sends the reset
+  and all saved zones again.
+- When RGB Fusion ran since then, the reset is no longer owed, because RGB Fusion
+  sends it when it starts. This counts when RGB Fusion is in use, and when
+  Commander first sees it run without a window. An RGB Fusion that was already
+  running without a window before a resume, or before the controller came back,
+  doesn't count.
+
+**The reset turns every zone dark, also a zone that was never set in Commander.**
+Commander doesn't write a look to that zone, so it stays dark until it is set in
+Commander or in RGB Fusion. The page doesn't say this.
 
 ## When RGB Fusion runs
 
@@ -300,7 +326,7 @@ already.
   back, after resume and when RGB Fusion has closed.
 - RGB Fusion is in use only while its window is open, minimized included, and
   while its two logon programs run (see "When RGB Fusion runs").
-- Nothing is ever saved on the board: no `CC 5E`, no calibration, no reset.
+- Nothing is ever saved on the board: no `CC 5E` and no calibration.
 - The product's name comes from the board itself, as Windows gives it, and the
   user can rename the device like any other.
 - The zones stand in one table per board, so a next board with the same
@@ -311,6 +337,14 @@ already.
 - The brightness goes to the controller by its own brightness byte for every
   effect, never by a darker color: for Breathing the two didn't look the same,
   and Color cycle has no color to darken.
+
+## Decisions (2026-12-26)
+
+- Commander sends the full reset itself before a moving effect, at most once after
+  each start, resume, and return of the controller. Before, it sent no reset at
+  all.
+- Only the reset that was measured is sent, whole and in order.
+- A zone that was never set in Commander goes dark with it, and isn't given a look.
 
 ## As built
 
@@ -323,6 +357,9 @@ already.
 - A send looks for RGB Fusion before the controller is opened, before the first
   zone and after the last one. Seen in the last look, the send counts as not
   done and is made again once RGB Fusion has closed.
+- `Owner.resetOwed` remembers that the reset is still owed. `Board.ShowAfterReset`
+  sends it and the zones, and `checkNext` in `allow.go` takes its nine packets only
+  in order. The log has a line for each reset.
 - Once the module is stopped, no packet goes out anymore, also not the rest of
   a send in progress on a controller that answers late.
 - `Status` tells three things apart: the controller is in Windows' list, it is

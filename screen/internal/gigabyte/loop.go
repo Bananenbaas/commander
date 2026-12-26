@@ -75,6 +75,7 @@ type Owner struct {
 	pending events
 
 	owed      bool
+	resetOwed bool
 	sent      []ZoneLook
 	present   bool
 	failed    bool
@@ -212,6 +213,9 @@ func (o *Owner) step(now time.Time, ev events) time.Time {
 	if ev.started || ev.resumed || saving {
 		o.owe(now)
 	}
+	if ev.started || ev.resumed {
+		o.resetOwed = true
+	}
 	if ev.reload && o.differs() {
 		o.owe(now)
 	}
@@ -223,6 +227,9 @@ func (o *Owner) step(now time.Time, ev events) time.Time {
 		o.refusal = o.judge.See(nil)
 	}
 	o.find(now, ev)
+	if o.held {
+		o.resetOwed = false
+	}
 	if o.owed && o.present && !o.held && !now.Before(o.retryAt) {
 		o.try(now)
 	}
@@ -296,6 +303,9 @@ func (o *Owner) look() (held, known bool) {
 	}
 	if hidden && !o.hidden {
 		o.d.Logf("motherboard: RGB Fusion is running without a window, which doesn't count as in use")
+	}
+	if held || hidden && !o.hidden {
+		o.resetOwed = false
 	}
 	o.hidden = hidden
 	if held {
@@ -384,6 +394,9 @@ func (o *Owner) find(now time.Time, ev events) {
 			o.later(now)
 		}
 	case !was:
+		if !ev.started {
+			o.resetOwed = true
+		}
 		o.owe(now)
 	case o.owed && (ev.changed || settled):
 		o.retryAt = now
@@ -467,7 +480,13 @@ func (o *Owner) send() (looks []ZoneLook, err error) {
 	if err := o.clear(); err != nil {
 		return nil, err
 	}
-	if err := b.Show(looks); err != nil {
+	if o.resetOwed && slices.ContainsFunc(looks, ZoneLook.moves) {
+		if err := b.ShowAfterReset(looks); err != nil {
+			return nil, err
+		}
+		o.resetOwed = false
+		o.d.Logf("motherboard: lighting sent after a reset of the controller")
+	} else if err := b.Show(looks); err != nil {
 		return nil, err
 	}
 	return looks, o.clear()

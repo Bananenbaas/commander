@@ -165,6 +165,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - When Commander can't save because another program keeps the file open, Windows
   protects the file, or the drive is full, it now says so in plain words. Before, it
   showed a technical message.
+- Motherboard: Color cycle and Breathing now work after the PC has been without
+  power, also when you don't start RGB Fusion first. Before, the lights on D_LED1 and
+  D_LED2 stayed orange. Commander now clears the lighting of the whole board
+  before it sends one of these effects for the first time after it starts, after sleep, or
+  after the lighting controller was gone. If RGB Fusion has run since then,
+  Commander doesn't clear anything. Parts you never set in Commander go dark when it
+  clears the board, until you set them in Commander or RGB Fusion.
 - Motherboard: when a save fails, the page now says why. Before, it could say that the
   reason is unknown.
 - When an update can't be installed, Commander now says why in plain words. Before, it

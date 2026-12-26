@@ -34,7 +34,7 @@ controller's vendor collection.
 |---|---|---|
 | `CC 60` then GET | information; the answer holds `IT8297BX-GBX` from byte 12. Its first byte is `00` on our controller, not `CC`; both are taken | **confirmed** (64, 65; measured 2026-12-24) |
 | `CC 20`..`CC 27` | effect of one zone: byte 2 the zone bit, byte 11 the effect (`01` static), byte 12 the brightness (`5a` is 100 percent, see "Brightness"), bytes 14..16 the color as blue, green, red | **confirmed** (64, 65: `FF2100` sent as `00 21 ff`, blue as `ff 00 00`); layout as OpenRGB's `PktEffect` |
-| `CC 20`..`CC 27` all zero, then `CC 28 ff` | the zones cleared before new effects are written | observed |
+| `CC 20`..`CC 27` all zero, then `CC 28 ff` | the full reset: every register cleared, before new effects are written. See "The reset" | **confirmed** (64, 2026-12-02; measured 2026-12-26) |
 | `CC 28 ff` | apply | **confirmed**; OpenRGB: fast apply |
 | `CC 28 nn` | apply only the zones whose bits are in `nn`; the other zones keep what they show | **confirmed** (measured 2026-12-24) |
 | `CC 32 nn` | OpenRGB: the built-in effect of a digital header on or off | observed; `CC 32 00` sent once before the first effect of a digital header, and 50 ms waited, works (measured 2026-12-24) |
@@ -70,6 +70,32 @@ Measured 2026-12-24 on all four zones at once, at speed 3 and with byte 12 at
 
 The controller runs Breathing and Color cycle by itself, with no program
 running.
+
+### The reset
+
+Measured 2026-12-26 on the digital headers, after a full power off and with RGB
+Fusion never started since. The answer to `CC 60` was byte for byte the one of
+2026-12-24.
+
+| Sent, in this order | What the lights did |
+|---|---|
+| One color on `CC 25` | the color showed |
+| `CC 32 00`, Color cycle on `CC 25`, `CC 28 20` | they stayed in the controller's own orange; Breathing did the same |
+| `CC 20` to `CC 27` with only zeros, `CC 28 ff`, then the three packets of the row above | they changed color |
+| A save in Commander: all set zones, without the reset | they kept changing color |
+
+So the moving effects need the full reset, once after the power was off. RGB
+Fusion sends the same nine packets when it starts (64). That is why the same
+effects worked without a reset of our own on 2026-12-24: RGB Fusion had run.
+
+- `CC 34` was never sent and isn't needed.
+- The reset turns every zone dark until a new effect is applied to it.
+- Not known: which register holds the orange. One color `FF2100` on `CC 20`,
+  `CC 21`, and `CC 22` with `CC 28 07` didn't bring it back. Only the full reset is
+  proven, so a shorter one is never sent.
+- Not seen: Breathing after the reset, the other zones after a power off,
+  whether sleep brings the orange back, and whether `SelLed.exe` and
+  `SelLedV2.exe` send the reset too.
 
 ### Speed
 
@@ -134,7 +160,10 @@ byte before it is sent. It is a closed table:
 - an effect above on one of the four zones above, with its register and zone
   bit together, byte 12 from `01` to `5a`, one of the effect's five timings as a
   whole, and any color for One color and Breathing;
-- `CC 28` with only the bits of those zones.
+- `CC 28` with only the bits of those zones;
+- the full reset: `CC 20` to `CC 27` with only zeros, in that order, and `CC 28 ff`
+  directly after those eight. Any other packet in between, or one that fails,
+  ends it, and `CC 28 ff` is then refused.
 
 Nothing else passes: no rise of one speed with the fall of another, no color in
 a Color cycle, no brightness `00` or above `5a`. The table of boards
@@ -162,4 +191,4 @@ motherboard's page: see "Switching RGB Fusion off" in
 
 Anything outside "What Commander sends", in particular `CC 5E` (flash),
 `CC 33` (calibration, which OpenRGB writes to flash), `CC 34`, an effect of
-only zeros (the clear), and the reset commands OpenRGB names for other chips.
+only zeros or `CC 28 ff` outside the full reset, and the reset commands OpenRGB names for other chips.
