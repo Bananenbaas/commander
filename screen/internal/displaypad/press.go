@@ -17,6 +17,11 @@ type pending struct {
 	done  bool
 }
 
+type heldKey struct {
+	chord action.Chord
+	press action.Press
+}
+
 func (l *loop) press(k int) {
 	if l.locked || len(l.d.Locks) > 0 {
 		return
@@ -31,15 +36,16 @@ func (l *loop) press(k int) {
 	case b.Mode == layout.Hold:
 		c, ok := b.Action[0].(action.Chord)
 		if _, held := l.held[k]; ok && !held {
-			l.held[k] = c
-			l.d.Steps.HoldDown(c, where(k))
+			h := heldKey{c, l.reported(k, b.Press())}
+			l.held[k] = h
+			l.d.Steps.HoldDown(h.chord, h.press, where(k))
 		}
 	default:
 		if need := l.d.Steps.HoldFor(b.Action, b.Press()); need > 0 {
 			l.confirm = &pending{key: k, b: *b, since: time.Now(), need: need}
 			return
 		}
-		l.d.Steps.Tap(b.Action, b.Press(), where(k))
+		l.d.Steps.Tap(b.Action, l.reported(k, b.Press()), where(k))
 	}
 }
 
@@ -55,9 +61,9 @@ func (l *loop) release(k int) {
 			l.tell(b, k, false)
 		}
 	}
-	if c, ok := l.held[k]; ok {
+	if h, ok := l.held[k]; ok {
 		delete(l.held, k)
-		l.d.Steps.HoldUp(c, where(k))
+		l.d.Steps.HoldUp(h.chord, h.press, where(k))
 	}
 }
 
@@ -90,7 +96,7 @@ func (l *loop) confirmDue() (time.Duration, bool) {
 		return 0, true
 	}
 	c.done = true
-	press := c.b.Press()
+	press := l.reported(c.key, c.b.Press())
 	press.Held = time.Since(c.since)
 	l.d.Steps.Tap(c.b.Action, press, where(c.key))
 	return l.confirmDue()

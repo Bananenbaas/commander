@@ -23,7 +23,7 @@ type ejectPlugin struct {
 
 func (e *ejectPlugin) Danger(p action.Plugin) (bool, error) { return p == eject, nil }
 
-func (e *ejectPlugin) Action(p action.Plugin, confirmed bool) error {
+func (e *ejectPlugin) Action(p action.Plugin, confirmed bool, _ func(error)) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.done = append(e.done, p.Action)

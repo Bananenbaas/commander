@@ -4,6 +4,9 @@
 
 - `Executor.Plugins` and `Executor.Game` run under the lock that `Tap` holds, so
   they must not wait for the plugin to act or the devices to follow.
+- `Press.Report` can be called twice: with the result of the steps, and with
+  an error when the plugin says that its action failed, which can also come
+  first. It is called from different goroutines and must not wait.
 
 ## Dangerous actions
 

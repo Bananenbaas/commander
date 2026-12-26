@@ -55,8 +55,8 @@ type pluginsOf struct{ c *commanderRun }
 
 func (p pluginsOf) Danger(a action.Plugin) (bool, error) { return p.c.plugins.Danger(a) }
 
-func (p pluginsOf) Action(a action.Plugin, confirmed bool) error {
-	return p.c.plugins.Action(a, confirmed)
+func (p pluginsOf) Action(a action.Plugin, confirmed bool, report func(error)) error {
+	return p.c.plugins.Action(a, confirmed, report)
 }
 
 func (c *commanderRun) startSupervisor() (code int, ended bool) {

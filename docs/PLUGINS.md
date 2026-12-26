@@ -206,6 +206,9 @@ at once, and the values and signals it no longer offers are forgotten.
 {"signal": {"id": "shields_low", "on": true}}
 ```
 
+**failed**: **New:** an action you got didn't work, see
+[Reporting that an action failed](#reporting-that-an-action-failed).
+
 **log**: a line for Commander's log, cut at 200 characters. The last one
 shows in Settings under the plugin.
 
@@ -447,6 +450,26 @@ confirm_off = ["plugin star-citizen eject"]
   duplicated game profile, the button has to be held again.
 - Leave `confirm_off` out of buttons you share. v0.3.0-beta.3 and earlier don't
   load a file that has it.
+
+### Reporting that an action failed
+
+```json
+{"failed": {"id": "eject", "reason": "You aren't in a ship."}}
+```
+
+Send it as soon as you know that an action you got didn't work, and send nothing
+when it worked.
+
+- `id` is the action's id. `reason` is optional, at most 200 characters, and only
+  goes to Commander's log.
+- The DisplayPad key whose press last ran the action then shows a warning sign for
+  2 seconds. The KB7 shows nothing.
+- It counts once for each press, and only within 10 seconds after Commander sent the
+  action. After that Commander ignores it, with one line in the log.
+- Without this message, Commander takes it that the action worked.
+
+Earlier versions log the message once as unknown and ignore it, so you don't have to
+check the version.
 
 ### Staying within the limits
 

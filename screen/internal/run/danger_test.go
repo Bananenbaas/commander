@@ -37,7 +37,7 @@ func (d *dangerPlugins) Danger(p action.Plugin) (bool, error) {
 	return p == eject && !d.harm, d.off
 }
 
-func (d *dangerPlugins) Action(p action.Plugin, confirmed bool) error {
+func (d *dangerPlugins) Action(p action.Plugin, confirmed bool, _ func(error)) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.off != nil {

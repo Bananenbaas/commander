@@ -130,6 +130,7 @@ type plug struct {
 	view       viewSent
 	values     map[string]Value
 	signals    map[string]bool
+	ran        map[string]ranAction
 	run        *runner
 	latest     *runner
 	out        chan []byte
@@ -600,7 +601,7 @@ func (m *Manager) supervise(p *plug, r *runner) {
 func (m *Manager) clear(p *plug) {
 	m.mu.Lock()
 	had := len(p.values) > 0 || len(p.signals) > 0
-	p.values, p.signals, p.out = map[string]Value{}, map[string]bool{}, nil
+	p.values, p.signals, p.ran, p.out = map[string]Value{}, map[string]bool{}, nil, nil
 	m.mu.Unlock()
 	if had {
 		m.changed()
@@ -930,6 +931,8 @@ func (m *Manager) handle(p *plug, ln []byte) (hello bool, bad string) {
 		m.value(p, body)
 	case "signal":
 		m.signal(p, body)
+	case "failed":
+		m.failed(p, body)
 	case "log":
 		m.log(p, body)
 	default:

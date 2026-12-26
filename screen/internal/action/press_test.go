@@ -28,7 +28,7 @@ func (f *fakePlugins) Danger(p Plugin) (bool, error) {
 	return slices.Contains(f.dangerous, p), f.down
 }
 
-func (f *fakePlugins) Action(p Plugin, confirmed bool) error {
+func (f *fakePlugins) Action(p Plugin, confirmed bool, _ func(error)) error {
 	if f.down != nil {
 		return f.down
 	}

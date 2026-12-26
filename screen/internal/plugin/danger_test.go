@@ -137,7 +137,7 @@ func TestAnActionGoesOutOnlyWhenItMay(t *testing.T) {
 	m, p, _ := helloPlug(t)
 	p.out = make(chan []byte, 8)
 	for _, id := range []string{"gear", "eject"} {
-		if err := m.Action(of(id), true); !errors.Is(err, errNoHello) {
+		if err := m.Action(of(id), true, nil); !errors.Is(err, errNoHello) {
 			t.Errorf("%s before the hello: %v", id, err)
 		}
 	}
@@ -150,7 +150,7 @@ func TestAnActionGoesOutOnlyWhenItMay(t *testing.T) {
 		{"gear", false, nil}, {"gear", true, nil}, {"eject", true, nil},
 		{"eject", false, errNotConfirmed}, {"nothing", true, errNotOffered},
 	} {
-		if err := m.Action(of(tt.id), tt.confirmed); !errors.Is(err, tt.want) || (tt.want == nil) != (err == nil) {
+		if err := m.Action(of(tt.id), tt.confirmed, nil); !errors.Is(err, tt.want) || (tt.want == nil) != (err == nil) {
 			t.Errorf("%+v: %v", tt, err)
 		}
 	}
@@ -211,7 +211,7 @@ func TestOnlySoManyDangerousActionsAreRemembered(t *testing.T) {
 	wantDanger(t, m, "one of the first", "a0_0", true, errNotOffered)
 	handled(t, m, p, `{"hello":{"protocol":1,"actions":[{"id":"a2_99"}]}}`)
 	wantDanger(t, m, "one that was not kept, after a hello without confirm", "a2_99", true, nil)
-	if err := m.Action(of("a2_99"), false); !errors.Is(err, errNotConfirmed) {
+	if err := m.Action(of("a2_99"), false, nil); !errors.Is(err, errNotConfirmed) {
 		t.Errorf("one tap: %v, want %v", err, errNotConfirmed)
 	}
 	if kept.saves != 3 {
@@ -237,7 +237,7 @@ func TestAListOfActionsThatComesTwiceLosesNoDanger(t *testing.T) {
 		m, p, _ := helloPlug(t)
 		handled(t, m, p, `{"hello":{"protocol":1,`+lists+`}}`)
 		wantDanger(t, m, name, "eject", true, nil)
-		if err := m.Action(of("eject"), false); !errors.Is(err, errNotConfirmed) {
+		if err := m.Action(of("eject"), false, nil); !errors.Is(err, errNotConfirmed) {
 			t.Errorf("%s: one tap: %v, want %v", name, err, errNotConfirmed)
 		}
 	}
@@ -261,7 +261,7 @@ func TestAPluginWithoutEndToItsDangerousActionsHasToBeHeld(t *testing.T) {
 	wantDanger(t, m, "past the limit", "gear", true, nil)
 	hello(1000, each, "")
 	wantDanger(t, m, "one past the limit, without confirm", "a1000_499", true, nil)
-	if err := m.Action(of("a1000_499"), false); !errors.Is(err, errNotConfirmed) {
+	if err := m.Action(of("a1000_499"), false, nil); !errors.Is(err, errNotConfirmed) {
 		t.Errorf("one tap: %v, want %v", err, errNotConfirmed)
 	}
 	for _, a := range info(m, "lim").Actions {
@@ -298,7 +298,7 @@ func TestAMessageThatIsRefusedLosesNoDanger(t *testing.T) {
 		}
 		handled(t, m, p, `{"hello":`+harmless+`}`)
 		wantDanger(t, m, name+", then a harmless hello", "eject", true, nil)
-		if err := m.Action(of("eject"), false); !errors.Is(err, errNotConfirmed) {
+		if err := m.Action(of("eject"), false, nil); !errors.Is(err, errNotConfirmed) {
 			t.Errorf("%s: one tap: %v, want %v", name, err, errNotConfirmed)
 		}
 		if n := lg.count("ignored"); n != 1 {
@@ -384,7 +384,7 @@ func TestAPluginWithMoreDangerThanIsKeptHasToBeHeld(t *testing.T) {
 		handled(t, m, p, helloWithDanger)
 		handled(t, m, p, `{"hello":{"protocol":1,"actions":[{"id":"gear"}]}}`)
 		wantDanger(t, m, name, "gear", true, nil)
-		if err := m.Action(of("gear"), false); !errors.Is(err, errNotConfirmed) {
+		if err := m.Action(of("gear"), false, nil); !errors.Is(err, errNotConfirmed) {
 			t.Errorf("%s: one tap: %v, want %v", name, err, errNotConfirmed)
 		}
 		if a := info(m, "lim").Actions; !a[0].Confirm {

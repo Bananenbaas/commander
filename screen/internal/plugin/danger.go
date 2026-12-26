@@ -18,11 +18,18 @@ const maxConfirms = 256
 const maxDangers = 10 * maxOffers
 
 var (
-	errNoHello      = errors.New("the plugin has not said yet what it offers")
-	errNotOffered   = errors.New("the plugin does not offer this action")
-	errNotReading   = errors.New("the plugin does not read what Commander sends")
-	errNotConfirmed = errors.New("a dangerous action that was not confirmed")
+	errNoHello    = errors.New("the plugin has not said yet what it offers")
+	errNotOffered = errors.New("the plugin does not offer this action")
+	errNotReading = errors.New("the plugin does not read what Commander sends")
 )
+
+type notConfirmed struct{}
+
+var errNotConfirmed = notConfirmed{}
+
+func (notConfirmed) Error() string { return "a dangerous action that was not confirmed" }
+
+func (notConfirmed) Is(target error) bool { return target == action.ErrNotHeld }
 
 type ConfirmStore interface {
 	LoadConfirms() (map[string][]string, error)
@@ -238,7 +245,7 @@ func (m *Manager) Danger(a action.Plugin) (dangerous bool, notNow error) {
 	return m.dangerLocked(a)
 }
 
-func (m *Manager) Action(a action.Plugin, confirmed bool) error {
+func (m *Manager) Action(a action.Plugin, confirmed bool, report func(error)) error {
 	m.mu.Lock()
 	dangerous, notNow := m.dangerLocked(a)
 	if notNow == nil && dangerous && !confirmed {
@@ -250,6 +257,9 @@ func (m *Manager) Action(a action.Plugin, confirmed bool) error {
 	}
 	p := m.plugins[a.Plugin]
 	full := !p.sendLocked(actionOut(a.Action))
+	if !full {
+		p.ranLocked(a.Action, m.o.Now(), report)
+	}
 	m.mu.Unlock()
 	if full {
 		m.logFull(p)

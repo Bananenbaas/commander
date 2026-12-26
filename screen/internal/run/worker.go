@@ -111,6 +111,9 @@ func (w *worker) do(o op) {
 	if err != nil {
 		w.logf("%s: %v", o.what, err)
 	}
+	if o.press.Report != nil {
+		o.press.Report(err)
+	}
 }
 
 func (w *worker) stop(timeout time.Duration) bool {

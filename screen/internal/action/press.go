@@ -24,7 +24,7 @@ var (
 
 type Plugins interface {
 	Danger(p Plugin) (dangerous bool, notNow error)
-	Action(p Plugin, confirmed bool) error
+	Action(p Plugin, confirmed bool, report func(error)) error
 }
 
 type Press struct {
@@ -32,6 +32,7 @@ type Press struct {
 	Off     []Plugin
 	Held    time.Duration
 	Waited  time.Duration
+	Report  func(error)
 }
 
 func (p Press) switchedOff(a Plugin) bool {
