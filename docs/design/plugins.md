@@ -198,8 +198,9 @@ fake plugin program that the tests start).
   Cancel, the focus on Cancel. Opening Settings has Commander look for
   plugins again.
 - **A plugin that Commander turned off itself (2026-12-26)**, because its files changed
-  or because it needs a new yes, puts the dot of Updates on the icon of Settings. It
-  pulses three times when it appears, as the warning triangle does, and stays still with
+  or because it needs a new yes, puts the dot of Updates on the icon of Settings and
+  on the name of the Plugins tab, both by the same rule. Settings still opens on the tab
+  used last. The dot pulses three times when it appears, as the warning triangle does, and stays still with
   reduced motion. It goes when the plugin is turned on, or once the status under its name
   in Settings was in view in full. Seen counts for those files only: the window sends
   back the fingerprint it got (`pluginSeen`), and `plugins/settings.toml` keeps it

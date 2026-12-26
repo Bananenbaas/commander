@@ -13,7 +13,8 @@ func init() {
 	comparedTests = append(comparedTests,
 		TestDotAtSettings, TestDotAtSettingsHasTheFormOfTheOneAtUpdates, TestDotAtSettingsPulses, TestDotAtSettingsKeepsStillWithReducedMotion, TestContrastOfTheDotAtSettings,
 		TestDotGoesOnceTheLineWasSeen, TestDotOfTwoPlugins, TestDotGoesWhenThePluginIsTurnedOn, TestDotStaysWhenSeenIsNotSaved, TestDotStaysWhileTheWindowIsHidden,
-		TestLayoutOfThePluginThatIsOff)
+		TestDotAtThePluginsTab, TestDotAtThePluginsTabMovesNothing, TestDotAtThePluginsTabPulsesOnce, TestDotAtThePluginsTabGoesWithTheOther, TestContrastOfTheDotAtThePluginsTab,
+		TestLayoutOfThePluginThatIsOff, TestLayoutOfTheDotAtThePluginsTab)
 }
 
 const (
@@ -73,11 +74,13 @@ func seenCall(id, files string) string {
 	return `pluginSeen {"id":"` + id + `","files":"` + files + `"}`
 }
 
-func TestDotAtSettings(t *testing.T) {
-	each(t, map[string]struct {
-		plugins []object
-		want    bool
-	}{
+type dotCase struct {
+	plugins []object
+	want    bool
+}
+
+func dotCases() map[string]dotCase {
+	return map[string]dotCase{
 		"no plugins":                 {[]object{}, false},
 		"every plugin runs":          {[]object{thePlugin(), smallPlugin()}, false},
 		"turned off by the user":     {[]object{switchedOff(thePlugin())}, false},
@@ -87,10 +90,11 @@ func TestDotAtSettings(t *testing.T) {
 		"seen before the start":      {[]object{turnedOff(thePlugin(), "changed", ""), turnedOff(smallPlugin(), "asks", "")}, false},
 		"the first of two was seen":  {[]object{turnedOff(thePlugin(), "changed", ""), turnedOff(smallPlugin(), "changed", "v2")}, true},
 		"two that were not seen yet": {[]object{turnedOff(thePlugin(), "changed", "v2"), turnedOff(smallPlugin(), "changed", "v2")}, true},
-	}, func(t *testing.T, c struct {
-		plugins []object
-		want    bool
-	}) {
+	}
+}
+
+func TestDotAtSettings(t *testing.T) {
+	each(t, dotCases(), func(t *testing.T, c dotCase) {
 		p := open(t, screen{setup: withPlugins(c.plugins...)})
 		p.atSettings("at the start", c.want)
 		p.become("away")
@@ -134,8 +138,8 @@ func (p *page) motion(kind string) {
 func (p *page) pulses() string {
 	p.t.Helper()
 	var out []string
-	p.js(`Array.from(document.querySelectorAll("#nav .offer-dot")).map(function (n) {
-		return n.closest(".nav-item").getAttribute("data-key") + ":" + n.getAnimations().map(function (a) {
+	p.js(`Array.from(document.querySelectorAll("#nav .offer-dot, .tab .offer-dot")).map(function (n) {
+		return n.closest("[data-key]").getAttribute("data-key") + ":" + n.getAnimations().map(function (a) {
 			var at = a.effect.getTiming();
 			return " " + a.animationName + " " + at.iterations + " x " + at.duration + " from " + at.delay;
 		}).join("");
@@ -291,6 +295,163 @@ func TestDotStaysWhileTheWindowIsHidden(t *testing.T) {
 	p.js(`window.testHidden = false, document.dispatchEvent(new Event("visibilitychange")), 0`, nil)
 	p.forward(time.Second)
 	p.atSettings("once the window shows", false)
+}
+
+func (p *page) atPluginsTab(when string, dot bool) {
+	p.t.Helper()
+	var got string
+	p.js(`(function (n) { return n.textContent + ", " + n.querySelectorAll(".offer-dot").length; }(document.querySelector(`+text(p.t, pluginsTab)+`)))`, &got)
+	want := "Plugins, 0"
+	if dot {
+		want = "Plugins plugin turned off, 1"
+	}
+	same(p.t, "the tab Plugins "+when, got, want)
+	var others int
+	p.js(`document.querySelectorAll('.tab:not([data-key="tab:Settings:plugins"]) .offer-dot').length`, &others)
+	same(p.t, "the dots at other tabs "+when, others, 0)
+}
+
+func TestDotAtThePluginsTab(t *testing.T) {
+	each(t, dotCases(), func(t *testing.T, c dotCase) {
+		p := open(t, screen{setup: withPlugins(c.plugins...)})
+		p.visitTab("settings", "")
+		p.atPluginsTab("when Settings opens", c.want)
+		same(t, "the tab that shows", p.seen().Tab, "Settings:general")
+		p.become("away")
+		p.atPluginsTab("after another state", c.want)
+		p.visitTab("g703", "")
+		var dots int
+		p.js(`document.querySelectorAll(".tab .offer-dot").length`, &dots)
+		same(t, "the dots at the tabs of a device", dots, 0)
+	})
+}
+
+func (p *page) tabPlaces() (out []struct{ X, Y, Width, Height float64 }) {
+	p.t.Helper()
+	p.js(`Array.from(document.querySelectorAll(".tab")).map(function (n) {
+		var r = n.getBoundingClientRect();
+		return { x: r.left, y: r.top, width: r.width, height: r.height };
+	})`, &out)
+	return out
+}
+
+func TestDotAtThePluginsTabMovesNothing(t *testing.T) {
+	for _, size := range []struct{ width, height int }{{1150, 950}, {900, 600}} {
+		p := open(t, screen{width: size.width, height: size.height, setup: withPlugins(smallPlugin())})
+		p.visitTab("settings", "")
+		before := p.tabPlaces()
+		p.pluginsNow(offPlugin("sc", "SC Link (unofficial)", "v2"))
+		p.atPluginsTab("with a plugin that is off", true)
+		same(t, "the tabs with the dot", p.tabPlaces(), before)
+		var dot struct{ Size, Below, Past, Room float64 }
+		p.js(`(function (tab) {
+			var d = tab.querySelector(".offer-dot").getBoundingClientRect(), r = document.createRange(), all = tab.getBoundingClientRect();
+			r.selectNodeContents(tab.firstChild);
+			var name = r.getBoundingClientRect();
+			return { size: d.width, below: d.top - all.top, past: d.right - name.right, room: name.right - d.left };
+		}(document.querySelector(`+text(t, pluginsTab)+`)))`, &dot)
+		if row := p.dotOf("settings"); dot.Size-row.Size > 0.05 || row.Size-dot.Size > 0.05 {
+			t.Errorf("the dot is %v px, at Settings %v px", dot.Size, row.Size)
+		}
+		if dot.Below < 0 || dot.Past > 1 || dot.Room <= 0 {
+			t.Errorf("the dot is at %+v, want it at the corner of the name and inside the ring of the focus", dot)
+		}
+	}
+}
+
+func TestDotAtThePluginsTabPulsesOnce(t *testing.T) {
+	const alone = "nav:settings:, nav:updates:"
+	p := open(t, screen{setup: withPlugins(offPlugin("sc", "SC Link (unofficial)", "v2"))})
+	p.motion("no-preference")
+	p.forward(5 * time.Second)
+	p.become("away")
+	same(t, "before Settings opens", p.pulses(), alone)
+	p.click(settingsRow)
+	p.forward(ms(500))
+	p.become(calm)
+	same(t, "in Settings", p.pulses(), alone+", tab:Settings:plugins: mark-pulse 3 x 1600 from -500")
+	p.forward(5 * time.Second)
+	p.become("away")
+	same(t, "after three pulses", p.pulses(), alone+", tab:Settings:plugins:")
+	p.visitTab("updates", "")
+	p.visitTab("settings", "")
+	same(t, "on the next visit", p.pulses(), alone+", tab:Settings:plugins:")
+	p.pluginsNow(thePlugin())
+	p.pluginsNow(offPlugin("sc", "SC Link (unofficial)", "v3"))
+	same(t, "when it comes back", p.pulses(), "nav:settings: mark-pulse 3 x 1600 from 0, nav:updates:, tab:Settings:plugins: mark-pulse 3 x 1600 from 0")
+	p.motion("reduce")
+	same(t, "with reduced motion", p.pulses(), alone+", tab:Settings:plugins:")
+}
+
+func TestDotAtThePluginsTabGoesWithTheOther(t *testing.T) {
+	p := open(t, screen{setup: withPlugins(offPlugin("sc", "SC Link (unofficial)", "v2"))})
+	p.next("pluginSeen", object{"wait": true})
+	p.visitTab("settings", "Settings:plugins")
+	p.atPluginsTab("before the answer", true)
+	p.atSettings("before the answer", true)
+	p.release("pluginSeen", 1)
+	p.forward(time.Second)
+	p.atPluginsTab("once the line was seen", false)
+	p.atSettings("once the line was seen", false)
+	p.focus("after that", "tab:Settings:plugins")
+	p.pluginsNow(offPlugin("sc", "SC Link (unofficial)", ""))
+	p.atPluginsTab("while it stays off", false)
+	p.next("setPlugin", object{"error": "setPlugin: the drive is full"})
+	p.next("pluginSeen", object{"wait": true})
+	p.pluginsNow(offPlugin("sc", "SC Link (unofficial)", "v3"))
+	clicking(keyed("plugin:sc"))(p)
+	var after string
+	p.js(`Array.from(document.querySelector(`+text(t, pluginsTab)+`).children).map(function (n) { return n.className.replace("nav-mark ", ""); }).join(", ")`, &after)
+	same(t, "the dot stays at the name beside the mark of a problem", after, "tab-dot pulse, alert tab-mark, sr-only, sr-only")
+}
+
+func TestContrastOfTheDotAtThePluginsTab(t *testing.T) {
+	for _, theme := range themes {
+		p := open(t, screen{theme: theme, setup: withPlugins(offPlugin("sc", "SC Link (unofficial)", "v2"))})
+		p.visitTab("settings", "")
+		for _, when := range []string{"reduce", "no-preference"} {
+			p.motion(when)
+			p.js(`document.querySelector(".tab .offer-dot").getAnimations().forEach(function (a) { a.pause(); a.currentTime = 800; }), 0`, nil)
+			p.drawn()
+			var at struct{ Dot, Page point }
+			p.js(`(function (n) {
+				var d = n.getBoundingClientRect();
+				return { dot: { x: d.left + d.width / 2, y: d.top + d.height / 2 }, page: { x: d.right + 6, y: d.top } };
+			}(document.querySelector(".tab .offer-dot")))`, &at)
+			a, b := p.luminance(at.Dot), p.luminance(at.Page)
+			if is := (max(a, b) + 0.05) / (min(a, b) + 0.05); is < 3 {
+				t.Errorf("%s, motion %s: %.2f, want 3", theme, when, is)
+			} else {
+				t.Logf("%s, motion %s: %.2f", theme, when, is)
+			}
+		}
+	}
+}
+
+func TestLayoutOfTheDotAtThePluginsTab(t *testing.T) {
+	alongside(t)
+	for _, theme := range themes {
+		for _, size := range []struct{ width, height int }{{1150, 950}, {900, 600}} {
+			t.Run(fmt.Sprintf("%s %d", theme, size.width), func(t *testing.T) {
+				p := open(t, screen{width: size.width, height: size.height, theme: theme, setup: withPlugins(offPlugin("sc", "SC Link (unofficial)", "v2"), smallPlugin())})
+				p.next("pluginSeen", object{"wait": true})
+				p.visitTab("settings", "")
+				p.pointAway()
+				shown := func(what string) { p.layout(t, fmt.Sprintf("plugins tab %s %s %d", what, theme, size.width)) }
+				shown("resting")
+				p.hover(pluginsTab)
+				shown("hovered")
+				p.pointAway()
+				p.setFocus(`[data-key="tab:Settings:games"]`)
+				p.press("ArrowRight", 0)
+				p.forward(time.Second)
+				p.focus("after the arrow key", "tab:Settings:plugins")
+				shown("selected and focused")
+				p.js("document.activeElement.blur(), 0", nil)
+				shown("selected")
+			})
+		}
+	}
 }
 
 func TestLayoutOfThePluginThatIsOff(t *testing.T) {

@@ -38,14 +38,32 @@
     function settingsRow(item) {
       if (!unseen().length) {
         still("settings");
+        still("tab");
         return item;
       }
+      pluginOff(item, item.firstChild, item.firstChild.querySelector("svg"), "settings");
+      return item;
+    }
+
+    function pluginOff(control, slot, svg, row) {
       var mark = dot();
       mark.classList.add("sign");
-      item.firstChild.querySelector("svg").appendChild(mark);
-      pulse(item.firstChild, "settings", PLUGIN_OFF);
-      item.appendChild(o.el("span", "sr-only", " " + PLUGIN_OFF));
-      return item;
+      svg.appendChild(mark);
+      pulse(slot, row, PLUGIN_OFF);
+      control.appendChild(o.el("span", "sr-only", " " + PLUGIN_OFF));
+    }
+
+    function pluginsTab(tabs) {
+      var tab = tabs.querySelector('[data-key="tab:Settings:plugins"]');
+      if (!tab || !unseen().length) {
+        return;
+      }
+      var slot = o.el("span", "nav-mark tab-dot");
+      var svg = o.svgEl("svg", { viewBox: "10.4 -0.1 6 6", width: "6", height: "6", focusable: "false" });
+      slot.setAttribute("aria-hidden", "true");
+      slot.appendChild(svg);
+      tab.insertBefore(slot, tab.firstChild.nextSibling);
+      pluginOff(tab, slot, svg, "tab");
     }
 
     function isInView(note) {
@@ -70,7 +88,7 @@
     window.addEventListener("resize", look);
     document.addEventListener("visibilitychange", look);
 
-    return { dot: dot, pulse: pulse, still: still, settingsRow: settingsRow, look: look };
+    return { dot: dot, pulse: pulse, still: still, settingsRow: settingsRow, pluginsTab: pluginsTab, look: look };
   }
 
   window.CommanderAttention = { create: create };

@@ -1043,6 +1043,11 @@ the row's name. Measured from the pixels of renderings: the dot 8.4 dark and 4.9
 on its row, 6.6 and 4.0 under the pointer, 6.6 and 5.3 on the glow of the page shown;
 halfway a pulse 5.9 and 5.6, 4.6 and 4.6, 4.6 and 6.1.
 
+The name of the Plugins tab in Settings has the same dot, above its last letter. It takes
+no room, so no tab moves, and it stays 1 px clear of the letter and of the ring of the
+focus. It pulses the first time Settings shows it, not on every visit. Against the page it
+has 9.2 dark and 4.5 light, halfway a pulse 6.5 and 5.2.
+
 Measured on renderings in both themes at 900 x 760 and 1600 x 760: every
 icon centered on x 43, every name at x 61. Contrast of the icons against
 the row 7.4 dark and 7.8 light, against the glow of the page shown 5.4

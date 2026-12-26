@@ -975,6 +975,19 @@ h1 {
   vertical-align: -2px;
 }
 
+.tab .nav-mark.tab-dot {
+  position: relative;
+  left: auto;
+  top: auto;
+  display: inline;
+}
+
+.tab-dot svg {
+  position: absolute;
+  right: -1px;
+  top: -1px;
+}
+
 /* The focus ring stands outside the label, so it never cuts a letter; the
    gap between tabs keeps it clear of the next one. */
 .tab:focus-visible { outline-offset: 2px; }

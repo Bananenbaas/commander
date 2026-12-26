@@ -406,8 +406,9 @@ name keeps its room: the word takes what the name leaves and is cut with
 The dot on the icon of Updates means that an update is on offer. The words for it are
 "update available" at the sidebar's foot. The same dot on the icon of Settings means that
 Commander turned a plugin off itself: its files changed, or Commander needs your
-permission again. A screen reader hears "plugin turned off" after "Settings". The dot has
-no other words: the plugin's line in Settings says why.
+permission again. The name of the Plugins tab in Settings has it too, as Settings opens on
+another tab. A screen reader hears "plugin turned off" after "Settings" and after
+"Plugins". The dot has no other words: the plugin's line in Settings says why.
 
 ### Facts that the window and the system tray both tell (2026-12-13)
 

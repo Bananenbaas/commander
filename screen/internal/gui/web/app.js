@@ -4247,6 +4247,7 @@
       app.settingsTab = id;
       render();
     }));
+    attention.pluginsTab(out[out.length - 1]);
     var panel = settingsGrid(blocks[app.settingsTab]);
     panel.classList.add("tabpanel");
     panel.id = "tabpanel-Settings";
