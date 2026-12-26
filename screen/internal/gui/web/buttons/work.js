@@ -95,7 +95,7 @@
       when: kept.hold ? "while" : kept.confirmMs > 0 ? "after" : "press", confirmMs: kept.confirmMs,
       held: kept.confirmMs, paused: "", wants: "", off: D.copy(D.holdingOff(kept)), forced: null,
       by: { text: by(kept.title), name: kept.plugin ? "kept" : "", symbol: kept.symbol ? "kept" : "", steps: by(steps.length) },
-      came: null, partners: [], brought: null, own: device.newTitle,
+      isSized: false, isSmaller: false, came: null, partners: [], brought: null, own: device.newTitle,
       kept: kept
     };
   }
@@ -112,17 +112,24 @@
     })[0];
   }
 
+  function showsText(work) {
+    return work.show === "picture" ? work.over === "text" : (work.show || "text") === "text";
+  }
+
+  function sizeOf(work) {
+    return work.isSmaller && showsText(work) ? "small" : work.titleSize;
+  }
+
   function finish(work) {
     var kept = work.kept;
     var show = work.show || "text";
     var asBefore = show === showOf(kept) && work.over === overOf(kept);
     var picture = show === "picture";
-    var text = picture ? work.over === "text" : show === "text";
     var value = picture ? work.over === "plugin" : show === "plugin";
     var state = light(work);
     var out = Object.assign(D.copy(kept), {
-      title: text ? work.text : asBefore ? kept.title : "",
-      titleX: work.titleX, titleY: work.titleY, titleSize: work.titleSize, font: work.font, color: work.color,
+      title: showsText(work) ? work.text : asBefore ? kept.title : "",
+      titleX: work.titleX, titleY: work.titleY, titleSize: sizeOf(work), font: work.font, color: work.color,
       symbol: !picture ? work.symbol : asBefore ? kept.symbol : "",
       picture: picture ? work.picture.path : "",
       pictureZoom: picture ? work.picture.zoom : null, pictureX: picture ? work.picture.x : null, pictureY: picture ? work.picture.y : null,
@@ -168,6 +175,6 @@
   }
 
   window.CommanderButtonWork = {
-    begin: begin, finish: finish, tidy: tidy, showsSomething: showsSomething, setSymbol: setSymbol, roomFor: roomFor, shortName: shortName
+    begin: begin, finish: finish, tidy: tidy, showsSomething: showsSomething, setSymbol: setSymbol, sizeOf: sizeOf, roomFor: roomFor, shortName: shortName
   };
 })();

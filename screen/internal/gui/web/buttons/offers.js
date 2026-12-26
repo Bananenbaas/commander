@@ -112,6 +112,15 @@
     return (found.choice || found.line || { name: line }).name;
   }
 
+  function isSwitch(choice) {
+    return choice.choice.toLowerCase() === SWITCHES;
+  }
+
+  function titleOf(found) {
+    var line = found.line;
+    return !line ? "" : line.name + (found.choice && !isSwitch(found.choice) ? "\n" + found.choice.choice : "");
+  }
+
   function partner(plugins, line) {
     var plugin = entryOf(plugins, line.plugin);
     var same = [].concat.apply([], plugin ? groupsOf(plugin, listOf(plugin.actions)).filter(function (group) {
@@ -121,9 +130,7 @@
     }) : []).filter(function (one) {
       return one.name === line.name;
     })[0];
-    var choice = same && same.choices.filter(function (one) {
-      return one.choice.toLowerCase() === SWITCHES;
-    })[0];
+    var choice = same && same.choices.filter(isSwitch)[0];
     if (!same || same.choices.length && !choice || (choice || same).confirm) {
       return null;
     }
@@ -221,5 +228,5 @@
     };
   }
 
-  window.CommanderOffers = { sets: sets, answers: answers, find: find, nameOf: nameOf, partner: partner, iconOf: iconFor };
+  window.CommanderOffers = { sets: sets, answers: answers, find: find, nameOf: nameOf, titleOf: titleOf, partner: partner, iconOf: iconFor };
 })();

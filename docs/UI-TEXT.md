@@ -711,6 +711,14 @@ for one device only stands with that device's page.
   saves the button, **Cancel** drops what was changed, and **Back** goes back.
 - A problem with a field stands under that field, any other at the bottom of the
   popup.
+- A new button gets its text from its first step until the user types one. A plugin's
+  action with choices gives the action's name with the choice under it:
+  "Gravity compensation", and "On" on the second line. The choice "Toggle" gives
+  the name alone; "Toggle all" says more than that, so it stays. This goes for every
+  such action, also when all of it fits on one line, so that the buttons of one
+  action look alike. The name of an action without choices gets the small text
+  size when it's too long, then two lines, and only then loses words in the middle.
+  The text of a button that is there already never changes by itself.
 - The lines under the cards are one sentence each: what a save did, what was
   left out or shortened on the way to another device or game profile, and the hint
   about dragging. Each says why and what happened: "The text didn't fit on the

@@ -139,7 +139,8 @@ func (s *Service) useSymbol(args json.RawMessage) (any, error) {
 }
 
 type titleAnswer struct {
-	Title string `json:"title"`
+	Title     string `json:"title"`
+	TitleSize string `json:"titleSize"`
 }
 
 func (s *Service) fitTitle(args json.RawMessage) (any, error) {
@@ -147,9 +148,15 @@ func (s *Service) fitTitle(args json.RawMessage) (any, error) {
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("fitTitle: bad arguments: %w", err)
 	}
-	title, err := s.cutTitle(a)
+	out := titleAnswer{TitleSize: a.TitleSize}
+	var err error
+	if a.Name {
+		out.Title, out.TitleSize, err = s.fitName(a)
+	} else {
+		out.Title, err = s.cutTitle(a)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("fitTitle: %w", err)
 	}
-	return titleAnswer{title}, nil
+	return out, nil
 }

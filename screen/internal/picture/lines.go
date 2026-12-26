@@ -153,6 +153,90 @@ func CutTitle(s Style) (string, error) {
 	return w.cut(w.text, w.sizes[1]), nil
 }
 
+func FitName(s Style) (title, size string, err error) {
+	sizes := []string{s.TitleSize}
+	if s.TitleSize == "" {
+		sizes = append(sizes, SizeSmall)
+	}
+	for _, s.TitleSize = range sizes {
+		if ok, err := TitleFits(s); ok || err != nil {
+			return s.Title, s.TitleSize, err
+		}
+	}
+	if strings.Contains(s.Title, "\n") {
+		title, err = CutTitle(s)
+		return title, s.TitleSize, err
+	}
+	var all []wording
+	for _, size := range sizes {
+		w, err := wordingOf(Style{Title: "-\n-", TitleAt: s.TitleAt, TitleSize: size, Font: s.Font})
+		if err != nil {
+			return s.Title, s.TitleSize, err
+		}
+		all = append(all, w)
+	}
+	for _, split := range []func(wording, string) string{wording.atItsBreak, wording.halves} {
+		for i, w := range all {
+			if title = split(w, s.Title); title != "" {
+				return title, sizes[i], nil
+			}
+		}
+	}
+	return all[len(all)-1].ends(s.Title), s.TitleSize, nil
+}
+
+const nameEnd = ": "
+
+func (w wording) isShort(text string, px int) bool { return w.cut(text, px) == text }
+
+func (w wording) isBoth(start, end string) bool {
+	return w.isShort(start, w.over[1]) && w.isShort(end, w.sizes[1])
+}
+
+func (w wording) atItsBreak(name string) string {
+	if start, end, ok := strings.Cut(name, nameEnd); ok && w.isBoth(start, end) {
+		return start + "\n" + end
+	}
+	if start, end, ok := strings.Cut(name, " ("); ok && w.isBoth(start, "("+end) {
+		return start + "\n(" + end
+	}
+	return ""
+}
+
+func (w wording) halves(name string) string {
+	words, best, least := strings.Fields(name), "", 0
+	for i := 1; i < len(words); i++ {
+		start, end := strings.Join(words[:i], " "), strings.Join(words[i:], " ")
+		if !w.isShort(start, w.over[1]) {
+			break
+		}
+		if off := max(len(start)-len(end), len(end)-len(start)); w.isShort(end, w.sizes[1]) && (best == "" || off < least) {
+			best, least = start+"\n"+end, off
+		}
+	}
+	return best
+}
+
+func (w wording) ends(name string) string {
+	start, rest, ok := strings.Cut(name, nameEnd)
+	words := strings.Fields(rest)
+	if !ok || len(words) == 0 || !w.isShort(start, w.over[1]) {
+		if words = strings.Fields(name); len(words) < 2 {
+			return w.cut(strings.TrimSpace(name), w.sizes[1])
+		}
+		start, words = w.cut(words[0], w.over[1]), words[1:]
+		for len(words) > 1 && w.isShort(start+" "+words[0], w.over[1]) {
+			start, words = start+" "+words[0], words[1:]
+		}
+	}
+	last := len(words) - 1
+	end := w.cut(words[last], w.sizes[1])
+	for i := last - 1; i >= 0 && w.isShort(words[i]+" "+end, w.sizes[1]); i-- {
+		end = words[i] + " " + end
+	}
+	return start + "\n" + end
+}
+
 func fitting(face font.Face, text string, wide int) (most int) {
 	at, end, before := int64(0), int64(fixed.I(wide*ss)), rune(-1)
 	for i := 0; i < len(text) && at <= 4*end; {
