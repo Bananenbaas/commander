@@ -1788,7 +1788,7 @@ func TestOneSetOfStateRules(t *testing.T) {
 		":is(button.chip, .btn, .ltile, .lstate-item, .bplace):not(:disabled, [aria-disabled=\"true\"], [aria-busy=\"true\"]):active,",
 		".lpart:has(> button.lpart-name:not(:disabled):hover) {",
 		"  --layer: var(--accent);\n  --step-hover: var(--step-hover-on);\n  --step-press: var(--step-press-on);",
-		".btn.primary {\n  --fill-rest: var(--accent);\n  --edge-rest: var(--fill);\n  --edge-hover: var(--fill);\n  --ink-rest: var(--accent-ink);\n  --ink-hover: var(--accent-ink);\n  --layer: var(--accent-ink);\n}",
+		".btn.primary {\n  --fill-rest: var(--accent);\n  --edge-rest: var(--link-on-glow);\n  --edge-hover: color-mix(in srgb, var(--link-on-glow), var(--layer) var(--step-hover));\n  --ink-rest: var(--accent-ink);\n  --ink-hover: var(--accent-ink);\n  --layer: var(--accent-ink);\n}",
 	} {
 		if !strings.Contains(css, want) {
 			t.Errorf("app.css lacks %s", want)
