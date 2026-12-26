@@ -59,7 +59,7 @@ has a word for.
 |---|---|---|
 | **turn on**, **turn off** | a device, a service, a setting, a plugin, a status light, holding. Where turning off a device could sound like its own power switch, the text says "in Commander" | switch on, switch off |
 | **switch** | only going from one game profile to another | |
-| **select** | something you see on the screen: a button, a key on the picture, Save | click (except "right-click"), pick |
+| **select** | something you see on the screen: a button, a key on the picture, Save | click (except "right-click", and with a key you hold: "Hold Ctrl or Shift while you click"), pick |
 | **choose** | something from a list, a menu, or a file dialog | pick |
 | **spot** | where a button sits on a page: "an empty spot", and "Row 1, column 2" for a screen reader | place |
 
@@ -740,6 +740,18 @@ for one device only stands with that device's page.
   saves the button, **Cancel** drops what was changed, and **Back** goes back.
 - A problem with a field stands under that field, any other at the bottom of the
   popup.
+- With several buttons selected, the same page and popup speak of "these buttons", and
+  the popup says how many: "How these 3 buttons look". A value that isn't the same
+  for all of them reads **Mixed**, never "various" or "multiple". In the popup, Mixed is
+  the first choice, and it means that each button keeps its own.
+- The first line of the card names what the buttons show: "Text", or "Text or plugin"
+  and "Text, plugin, or picture" when they don't show the same kind.
+- What can't be changed for several says what to do, in the place of Change: "Select
+  one button to change this." A button that would be empty without its text keeps it:
+  "Discord keeps its text, because it has nothing else to show."
+- A problem with one of several buttons starts with the name of that button: "Gear: This
+  text doesn't fit on the button. Shorten it."
+- "3 buttons selected" stands beside the picture, also for a screen reader.
 - A new button gets its text from its first step until the user types one. A plugin's
   action with choices gives the action's name with the choice under it:
   "Gravity compensation", and "On" on the second line. The choice "Toggle" gives
@@ -749,8 +761,8 @@ for one device only stands with that device's page.
   size when it's too long, then two lines, and only then loses words in the middle.
   The text of a button that is there already never changes by itself.
 - The lines under the cards are one sentence each: what a save did, what was
-  left out or shortened on the way to another device or game profile, and the hint
-  about dragging. Each says why and what happened: "The text didn't fit on the
+  left out or shortened on the way to another device or game profile, and the hints
+  about selecting and dragging. Each says why and what happened: "The text didn't fit on the
   button, so it was shortened to "Distance left to"." Each shortened text has its own
   line. When more buttons get the same one, it says how many: "The text didn't
 fit on 2 buttons, so it was shortened to "Distance left to" on each of them."

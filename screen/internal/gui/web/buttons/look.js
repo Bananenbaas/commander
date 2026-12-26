@@ -6,6 +6,7 @@
   var SHOWN = 6;
   var SIZES = ["small", "medium", "large"];
   var MORE = ":more";
+  var Mixed = window.CommanderMixed;
 
   function iconRow(ctx) {
     var Icons = window.CommanderButtonIcons;
@@ -92,7 +93,9 @@
       }, o.key + ":any");
     } });
     any.classList.add("bpaint-tile", "bpaint-any");
-    tiles.put(o.paints.map(function (paint, i) {
+    var stripes = ctx.api.el("span", "bstripes");
+    var mixed = Mixed.lead(ctx, { field: o.field, key: o.key, node: stripes, put: put });
+    var choices = o.paints.map(function (paint, i) {
       var tile = F.tile({ key: o.key + ":" + paint.id, id: paint.id, name: paint.name, node: chips[i], onPick: function () {
         ctx.edit(o.field, function (w) {
           w[o.field] = paint.value;
@@ -100,7 +103,21 @@
       } });
       tile.classList.add("bpaint-tile");
       return tile;
-    }).concat(any));
+    }).concat(any);
+    put([]);
+
+    function put(first) {
+      tiles.put(first.concat(choices));
+      row.node.classList.toggle("bhas-mixed", first.length > 0);
+    }
+
+    function drawStripes() {
+      stripes.replaceChildren.apply(stripes, (ctx.mixed(o.field) || []).map(function (color) {
+        var stripe = ctx.api.el("i");
+        C.paint(stripe, color, true);
+        return stripe;
+      }));
+    }
 
     function chipOf() {
       return ctx.api.el("span", "bpaint");
@@ -109,18 +126,21 @@
     return {
       node: row.node,
       refresh: function () {
-        var color = (ctx.work[o.field] || o.paints[0].value).toUpperCase();
+        var color = ctx.read(o.field);
+        var isMixed = color === Mixed.ID;
+        mixed.refresh();
+        drawStripes();
         var chosen = o.paints.filter(function (p) {
           return p.value === color;
         })[0];
         chips.forEach(function (chip, i) {
           C.paint(chip, o.paints[i].value, true);
         });
-        own.hidden = !!chosen;
-        if (!chosen) {
+        own.hidden = !!chosen || isMixed;
+        if (!own.hidden) {
           C.paint(own, color, true);
         }
-        tiles.set(chosen ? chosen.id : "any");
+        tiles.set(isMixed ? Mixed.ID : chosen ? chosen.id : "any");
         row.say(ctx.errors(o.field));
       }
     };
@@ -132,23 +152,28 @@
       return paint.id === "white" ? Object.assign({}, paint, { value: D.white() }) : paint;
     });
   }
+
   function fontRow(ctx) {
     var F = ctx.fields;
     var words = ctx.words.looks;
-    var work = ctx.work;
     var plainName = window.CommanderButtonCards.plainName;
     var sizes = F.choice({ key: "pop:size", onPick: pickSize, options: SIZES.map(function (id) {
       return { id: id, name: "A" };
     }) });
     var fonts = F.list({ key: "pop:font", onPick: pickFont });
     var box = ctx.api.el("div", "bfont");
-    var files = [work.kept.font];
+    var files = ctx.fonts();
     var busy = false;
     sizes.node.setAttribute("role", "group");
     sizes.node.setAttribute("aria-label", words.size);
     sizes.node.querySelectorAll("button").forEach(function (b, i) {
       F.named(b, words[SIZES[i]]);
     });
+    var choices = Array.from(sizes.node.children);
+    var mixed = Mixed.lead(ctx, { field: "titleSize", key: "pop:size", put: function (first) {
+      sizes.put(first.concat(choices));
+    } });
+    mixed.node.classList.remove("btile");
     box.appendChild(sizes.node);
     box.appendChild(fonts.node);
     var browsing = false;
@@ -172,12 +197,8 @@
     });
     var row = F.row(words.font, box);
 
-    function sizeNow() {
-      return window.CommanderButtonWork.sizeOf(work) || "medium";
-    }
-
     function pickSize(id) {
-      if (id !== sizeNow()) {
+      if (id !== ctx.read("titleSize")) {
         ctx.edit("titleSize", function (w) {
           w.titleSize = id === "medium" ? "" : id;
           w.isSized = true;
@@ -188,7 +209,7 @@
 
     function setFont(font) {
       ctx.edit("font", function (w) {
-        w.font = font;
+        w.font = font === Mixed.ID ? undefined : font;
       });
     }
 
@@ -215,26 +236,28 @@
     }
 
     function draw() {
-      if (files.indexOf(work.font) < 0) {
-        files.push(work.font);
+      var now = ctx.read("font");
+      if (now !== Mixed.ID && files.indexOf(now) < 0) {
+        files.push(now);
       }
-      fonts.set(words.fonts.map(function (name, i) {
+      fonts.set((ctx.mixed("font") ? [{ id: Mixed.ID, name: ctx.words.several.mixed }] : []).concat(words.fonts.map(function (name, i) {
         return { id: i ? name : "", name: name };
-      }).concat(files.filter(function (font) {
+      }), files.filter(function (font) {
         return font && words.fonts.indexOf(font) < 0;
       }).map(function (font) {
         return { id: font, name: plainName(font) };
-      }), { id: MORE, name: words.moreFonts }), work.font === words.fonts[0] ? "" : work.font);
+      }), { id: MORE, name: words.moreFonts }), now);
     }
 
     function sayFont() {
-      row.say(ctx.errors("font") || (work.show !== "plugin" && ctx.isCut() ? ctx.words.shows.tooLong : ""));
+      row.say(ctx.errors("font") || (ctx.isTextCut() ? ctx.words.shows.tooLong : ""));
     }
 
     return {
       node: row.node, drawn: sayFont,
       refresh: function () {
-        sizes.set(sizeNow());
+        mixed.refresh();
+        sizes.set(ctx.read("titleSize"));
         draw();
         sayFont();
       }
@@ -281,4 +304,5 @@
   }
 
   P.look = { create: create };
+  window.CommanderLookRows = { color: colorRow, font: fontRow, inks: inks };
 })();

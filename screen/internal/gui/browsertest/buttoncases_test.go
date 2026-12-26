@@ -217,6 +217,23 @@ var buttonStates = []buttonCase{
 		clicking(popupSave)(p)
 	}},
 	{"the question at closing", "", func(p *page) { changedButton(p); p.closeWindow() }},
+	{"several selected", "", selecting(0, 3, 4)},
+	{"every button selected", "", func(p *page) { clicking(at(0))(p); p.press("a", withCtrl) }},
+	{"how several look", "", func(p *page) { selecting(0, 2, 5)(p); clicking(changeShows)(p) }},
+	{"how several look, with the text off", "", func(p *page) {
+		selecting(0, 1, 2, 5)(p)
+		clicking(changeShows, valueSwitch, paint("orange"))(p)
+	}},
+	{"how several look, mixed", "displaypad", func(p *page) {
+		selecting(0, 6, 7, 9)(p)
+		clicking(changeShows, ink("green"))(p)
+	}},
+	{"a save of several that is refused", "", func(p *page) {
+		selecting(0, 2)(p)
+		clicking(changeShows, paint("orange"))(p)
+		p.next("saveDeviceProfile", refusedFor(1, 0, "title", "This text doesn't fit on the button. Shorten it."))
+		clicking(popupSave)(p)
+	}},
 	{"copy to", "", clicking(at(0), copyButton)},
 	{"move to", "", clicking(at(0), moveButton)},
 	{"copy a value to the KB7", "displaypad", func(p *page) { clicking(at(6))(p); p.toTheKB7(copyButton) }},

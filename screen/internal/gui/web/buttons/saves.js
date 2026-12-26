@@ -212,6 +212,20 @@
     return save;
   }
 
+  function withoutAll(list, places) {
+    return places.reduce(function (left, at) {
+      return D.without(left, at);
+    }, list);
+  }
+
+  function isAtOneOf(places) {
+    return function (at) {
+      return places.some(function (place) {
+        return D.samePlace(place, at);
+      });
+    };
+  }
+
   function buttonSaver(sending, s, load) {
     function answer(kind, text, errors) {
       return { ok: !kind, kind: kind, errors: errors || [], text: text || "" };
@@ -228,55 +242,59 @@
       }) : then();
     }
 
-    function saveButton(page, position, button, opened, begins, whenLate) {
-      var at = { page: page, position: position };
-      var mine = Object.assign(D.copy(button), at);
-      var from = opened || open(page, position);
-      var bad = sending.checks([mine]);
+    function saveButtons(buttons, from, begins, whenLate) {
+      var mine = D.copy(buttons);
+      var bad = sending.checks(mine);
       if (bad.length) {
         return Promise.resolve(answer("fields", "", bad));
       }
       return Promise.resolve(whenFree(function () {
-        return !begins || begins() ? sending.hold(Promise.resolve(send(at, mine, from, false, whenLate)), true) : answer("gone");
+        return !begins || begins() ? sending.hold(Promise.resolve(send(mine, from, false, whenLate)), true) : answer("gone");
       }));
     }
 
-    function keep(from, button) {
+    function keep(from, buttons) {
       if (from.shows === s.shows && s.saved) {
-        s.outside = D.replaced(from, s.saved) || s.outside || D.isOther(from.file, s.saved.file) || !D.alike(stored(from), from.was);
-        s.draft = D.without(s.draft, from).concat(D.copy(button));
+        s.outside = D.replaced(from, s.saved) || s.outside || !isStill(from) || D.isOther(from.file, s.saved.file);
+        s.draft = withoutAll(s.draft, buttons).concat(D.copy(buttons));
         s.edit();
       }
     }
 
-    function open(page, position) {
+    function open(places) {
       s.opened = {
-        page: page, position: position, file: s.saved ? s.saved.file : "", name: s.saved ? s.saved.name : "", shows: s.shows, clashes: s.clashes, was: D.copy(stored({ page: page, position: position }))
+        file: s.saved ? s.saved.file : "", name: s.saved ? s.saved.name : "", shows: s.shows, clashes: s.clashes,
+        places: places.map(function (at) {
+          return { page: at.page, position: at.position, was: D.copy(stored(at)) };
+        })
       };
       return s.opened;
     }
 
     function isStill(from) {
-      return from.shows === s.shows && D.alike(stored(from), from.was);
+      return from.shows === s.shows && from.places.every(function (at) {
+        return D.alike(stored(at), at.was);
+      });
     }
 
-    function send(at, button, from, again, whenLate) {
+    function send(buttons, from, again, whenLate) {
       if (from.shows !== s.shows) {
         return answer("gone");
       }
       if (!s.saved) {
         return answer("error", s.problem || sending.failed(words.noReason));
       }
-      var now = stored(at);
-      var alone = D.alike(now, D.find(s.draft, at.page, at.position));
-      if (isChanged(at, button, from) || !alone && s.outside && s.clashes !== from.clashes) {
-        return clashed(at, from);
+      var alone = buttons.every(function (button) {
+        return D.alike(stored(button), D.find(s.draft, button.page, button.position));
+      });
+      if (isChanged(buttons, from) || !alone && s.outside && s.clashes !== from.clashes) {
+        return clashed(from);
       }
       var waiting = alone ? [] : s.others.concat(s.held || []);
-      var list = D.sorted(D.without(alone ? s.saved.buttons : s.draft, at).concat(button));
+      var list = D.sorted(withoutAll(alone ? s.saved.buttons : s.draft, buttons).concat(buttons));
       var bad = alone ? [] : sending.checks(list);
       if (bad.length) {
-        return refuse(at, bad);
+        return refuse(buttons, bad);
       }
       var sides = sending.sides(list, waiting);
       var outside = alone && s.outside;
@@ -287,16 +305,16 @@
           s.savedOne = true;
           sending.savedElsewhere(sides, res);
           s.outside = outside;
-          lookAtHolding(at, button);
+          lookAtHolding(buttons);
           return answer("");
         }
-        return res.changed ? readAgain(at, button, from, true, !alone, whenLate) : took(res, false);
+        return res.changed ? readAgain(buttons, from, true, !alone, whenLate) : took(res, false);
       }
       function took(res, late) {
         res = answered(res);
         if (late && from.shows === s.shows) {
           return Promise.resolve(tookLate(res)).then(function (now) {
-            whenLate.took(now, button);
+            whenLate.took(now, buttons);
           });
         }
         if (from.shows !== s.shows) {
@@ -306,57 +324,56 @@
           return answer("gone");
         }
         if (res.ok) {
-          return done(res, at, button, list, alone);
+          return done(res, buttons, list, alone);
         }
         if (res.changed) {
-          return readAgain(at, button, from, again, !alone, whenLate);
+          return readAgain(buttons, from, again, !alone, whenLate);
         }
-        return errorsIn(res).length && (!waiting.length || res.side === 0) ? refuse(at, errorsIn(res)) : answer("error", sending.refused(res));
+        return errorsIn(res).length && (!waiting.length || res.side === 0) ? refuse(buttons, errorsIn(res)) : answer("error", sending.refused(res));
       }
       function failed(err, late) {
         var now = from.shows === s.shows ? answer("error", sending.failed(err)) : answer("gone");
-        return late ? whenLate.took(now, button) : now;
+        return late ? whenLate.took(now, buttons) : now;
       }
       return sending.send(sides, waiting.length > 0, { waits: whenLate.waits, took: took, failed: failed, again: function () {
-        return send(at, button, from, false, whenLate);
+        return send(buttons, from, false, whenLate);
       } });
     }
 
-    function clashed(at, from, text) {
+    function clashed(from, text) {
       var taken = !!s.saved && D.replaced(from, s.saved);
-      from.was = D.copy(stored(at));
+      from.places.forEach(function (at) {
+        at.was = D.copy(stored(at));
+      });
       from.file = s.saved ? s.saved.file : from.file;
       from.name = s.saved ? s.saved.name : from.name;
       from.clashes = s.clashes;
       return answer("changed", text || s.saysOwn(taken || s.outside));
     }
 
-    function isChanged(at, button, from) {
-      return !!s.saved && D.isOther(from.file, s.saved.file) || !D.alike(stored(at), from.was) && !D.alike(stored(at), button);
+    function isChanged(buttons, from) {
+      return !!s.saved && D.isOther(from.file, s.saved.file) || from.places.some(function (at) {
+        return !D.alike(stored(at), at.was) && !D.alike(stored(at), D.find(buttons, at.page, at.position));
+      });
     }
 
-    function refuse(at, list) {
+    function refuse(buttons, list) {
+      var isHere = isAtOneOf(buttons);
       var elsewhere = list.filter(function (e) {
-        return !D.samePlace(e, at);
+        return !isHere(e);
       });
       if (elsewhere.length) {
-        s.faults = D.without(s.faults, at).filter(function (e) {
-          return !elsewhere.some(function (other) {
-            return D.samePlace(e, other);
-          });
-        }).concat(elsewhere);
+        s.faults = withoutAll(s.faults, buttons.concat(elsewhere)).concat(elsewhere);
         s.changed();
       }
-      return Object.assign(answer("fields", elsewhere.length ? words.needsAFix : "", list.filter(function (e) {
-        return D.samePlace(e, at);
-      })), { other: elsewhere[0] || null });
+      return Object.assign(answer("fields", elsewhere.length ? words.needsAFix : "", list.filter(isHere)), { other: elsewhere[0] || null });
     }
 
-    function done(res, at, button, list, alone) {
+    function done(res, buttons, list, alone) {
       s.saved.version = versionOf(res, 0);
       s.saved.buttons = D.copy(list);
-      s.draft = alone ? D.without(s.draft, at).concat(D.copy(button)) : D.copy(list);
-      s.faults = alone ? D.without(s.faults, at) : [];
+      s.draft = alone ? withoutAll(s.draft, buttons).concat(D.copy(buttons)) : D.copy(list);
+      s.faults = alone ? withoutAll(s.faults, buttons) : [];
       if (!alone) {
         s.others = [];
         s.held = null;
@@ -366,44 +383,49 @@
       s.savedAs = res;
       s.savedOne = true;
       s.changed();
-      lookAtHolding(at, button);
+      lookAtHolding(buttons);
       return answer("");
     }
 
-    function lookAtHolding(at, button) {
+    function lookAtHolding(buttons) {
       var mine = s.shows;
       load().then(function (read) {
-        if (read && mine === s.shows && D.holdingOff(button).length && !D.holdingOff(stored(at) || {}).length) {
-          s.faults = D.without(s.faults, at).concat({ page: at.page, position: at.position, field: "confirm", step: -1, message: window.CommanderButtonWords.danger.notOff });
+        var held = !read || mine !== s.shows ? [] : buttons.filter(function (button) {
+          return D.holdingOff(button).length && !D.holdingOff(stored(button) || {}).length;
+        });
+        if (held.length) {
+          s.faults = withoutAll(s.faults, held).concat(held.map(function (at) {
+            return { page: at.page, position: at.position, field: "confirm", step: -1, message: window.CommanderButtonWords.danger.notOff };
+          }));
           s.changed();
         }
       });
     }
 
-    function readAgain(at, button, from, again, all, whenLate) {
+    function readAgain(buttons, from, again, all, whenLate) {
       return Promise.all([load(true), all ? sending.readOthers() : {}]).then(function (got) {
         var problem = !got[0] && s.problem || got[1].problem;
         if (from.shows !== s.shows) {
           return answer("gone");
         }
         if (got[1].clash) {
-          s.outside = !!s.saved && D.replaced(from, s.saved) || s.outside || isChanged(at, button, from);
-          return clashed(at, from, [problem].concat(s.changedOutside()).filter(Boolean).join(" "));
+          s.outside = !!s.saved && D.replaced(from, s.saved) || s.outside || isChanged(buttons, from);
+          return clashed(from, [problem].concat(s.changedOutside()).filter(Boolean).join(" "));
         }
         if (problem) {
           return answer("error", problem);
         }
-        return !got[0] || again || all && s.outside ? clashed(at, from) : send(at, button, from, true, whenLate);
+        return !got[0] || again || all && s.outside ? clashed(from) : send(buttons, from, true, whenLate);
       });
     }
 
-    return { open: open, isStill: isStill, saveButton: saveButton, keep: keep };
+    return { open: open, isStill: isStill, saveButtons: saveButtons, keep: keep };
   }
 
   function create(api, device, s, load) {
     var sending = sender(api, device, s, load);
     var one = buttonSaver(sending, s, load);
-    return { save: saver(sending, s, load), open: one.open, isStill: one.isStill, saveButton: one.saveButton, keep: one.keep };
+    return { save: saver(sending, s, load), open: one.open, isStill: one.isStill, saveButtons: one.saveButtons, keep: one.keep };
   }
 
   window.CommanderButtonSaves = { create: create };

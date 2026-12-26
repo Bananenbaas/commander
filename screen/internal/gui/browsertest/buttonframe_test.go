@@ -32,10 +32,10 @@ func (p *page) around(selector string) string {
 	var colors map[string]string
 	p.js(`(function (n) {
 		var s = getComputedStyle(n);
-		return { "#": s.getPropertyValue("--frame"), "*": s.getPropertyValue("--focus"), "r": s.getPropertyValue("--bad"), ".": s.getPropertyValue(n.closest("dialog") ? "--bg-raised" : "--bg") };
+		return { "#": s.getPropertyValue("--frame"), "k": s.getPropertyValue("--keyboard") || s.getPropertyValue("--focus"), "*": s.getPropertyValue("--focus"), "r": s.getPropertyValue("--bad"), ".": s.getPropertyValue(n.closest("dialog") ? "--bg-raised" : "--bg") };
 	}(document.querySelector(`+text(p.t, selector)+`)))`, &colors)
 	names := map[color.RGBA]string{}
-	for _, name := range []string{"*", "r", ".", "#"} {
+	for _, name := range []string{"k", "*", "r", ".", "#"} {
 		c := color.RGBA{A: 255}
 		if _, err := fmt.Sscanf(strings.TrimSpace(colors[name]), "#%02x%02x%02x", &c.R, &c.G, &c.B); err != nil {
 			p.t.Fatalf("the color of %q is %q: %v", name, colors[name], err)
@@ -78,7 +78,7 @@ func inTheme(theme, want string) string {
 	if theme == "light" {
 		return strings.ReplaceAll(want, "*", "#")
 	}
-	return want
+	return strings.ReplaceAll(want, "k", "*")
 }
 
 var frameSizes = []struct{ width, height int }{{1150, 950}, {900, 600}}
@@ -156,7 +156,7 @@ func TestLinesAroundAButtonStayApart(t *testing.T) {
 	}
 	cases := map[string]func(*page, string){
 		"chosen with the focus":        after(1, framedFocused, func(p *page) { p.setFocus(at(0)); p.press("ArrowRight", 0) }),
-		"the focus alone":              after(2, "-.**.....", func(p *page) { p.press("Tab", 0); p.setFocus(at(2)) }),
+		"the focus alone":              after(2, "-.kk.....", func(p *page) { p.press("Tab", 0); p.setFocus(at(2)) }),
 		"the focus beside the chosen":  after(0, framedBeside, func(p *page) { p.press("Tab", 0); p.setFocus(at(1)) }),
 		"flagged":                      after(2, "r........", func(p *page) { flag(p); clicking(at(0))(p) }),
 		"flagged and chosen":           after(2, "r.###....", func(p *page) { flag(p); clicking(at(2))(p) }),

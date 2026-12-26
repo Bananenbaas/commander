@@ -319,7 +319,7 @@
     return {
       node: b,
       set: function (on) {
-        b.setAttribute("aria-checked", on ? "true" : "false");
+        b.setAttribute("aria-checked", on === "mixed" ? on : on ? "true" : "false");
       }
     };
   }

@@ -56,12 +56,20 @@
     var D = window.CommanderButtonDraft;
     var node = el("div", "bplaces");
     var page = device.pages[0];
-    var chosen = 0;
+    var picked = window.CommanderButtonSelection.create(function (position) {
+      return !!store.at(page, position);
+    });
     var told = [];
     var opens = function () {};
     var failed = function () {};
     var landed = null;
     node.setAttribute("role", "group");
+    node.addEventListener("keydown", function () {
+      node.classList.add("keyed");
+    });
+    node.addEventListener("pointerdown", function () {
+      node.classList.remove("keyed");
+    });
     var all = places(device).map(function (at) {
       return makePlace(at);
     });
@@ -76,13 +84,14 @@
       flag.appendChild(window.CommanderSigns.sign("warning"));
       button.appendChild(flag);
       button.addEventListener("click", function (e) {
-        choose(page, at.position);
-        if (!e.detail || !store.at(page, at.position)) {
-          opens(1);
+        if (e.detail) {
+          press(e, at.position);
+        } else {
+          open(at.position);
         }
       });
       button.addEventListener("keydown", function (e) {
-        onArrow(e, at);
+        onKey(e, at);
       });
       makeDraggable(button, at.position);
       return Object.assign(tile, { at: at, flag: flag });
@@ -101,18 +110,27 @@
       });
       takeDrops(button, function (e, from) {
         if (D.samePlace(from, { page: page, position: position })) {
-          return "";
+          return "click";
         }
         return !e.ctrlKey ? "move" : store.at(page, position) ? "" : "copy";
-      }, function (how, from) {
+      }, function (how, from, e) {
         var to = { page: page, position: position };
-        if (how === "copy") {
+        if (how === "click") {
+          press(e, position);
+        } else if (how === "copy") {
+          onlyThis(from.position);
           store.copy(from, to);
-          return;
+        } else {
+          picked.moved(from.position, position);
+          store.move(from, to);
         }
-        chosen = chosen === from.position ? position : chosen === position ? from.position : chosen;
-        store.move(from, to);
       });
+    }
+
+    function onlyThis(position) {
+      if (picked.places().length > 1) {
+        choose(page, position);
+      }
     }
 
     function takeDrops(n, takes, drop) {
@@ -122,10 +140,10 @@
       }
       n.addEventListener("dragover", function (e) {
         var effect = how(e);
-        n.classList.toggle("drop", !!effect);
+        n.classList.toggle("drop", !!effect && effect !== "click");
         if (effect) {
           e.preventDefault();
-          e.dataTransfer.dropEffect = effect;
+          e.dataTransfer.dropEffect = effect !== "click" ? effect : e.ctrlKey ? "copy" : "move";
         }
       });
       n.addEventListener("dragleave", function () {
@@ -133,11 +151,11 @@
       });
       n.addEventListener("drop", function (e) {
         var effect = how(e);
-        var from = effect ? store.drop(effect) : null;
+        var from = effect === "click" ? store.letGo() : effect ? store.drop(effect) : null;
         n.classList.remove("drop");
         e.preventDefault();
         if (from) {
-          drop(effect, from);
+          drop(effect, from, e);
         } else if (effect) {
           failed();
         }
@@ -148,6 +166,7 @@
       takeDrops(n, function (e) {
         return profile === store.profile() ? "" : e.ctrlKey ? "copy" : "move";
       }, function (how, from) {
+        onlyThis(from.position);
         store.place(how, from, device.id, profile, null).then(function (went) {
           if (!went && store.error()) {
             failed();
@@ -170,7 +189,36 @@
       all.forEach(drawPlace);
     }
 
-    function onArrow(e, at) {
+    function press(e, position) {
+      if (e.shiftKey) {
+        picked.range(position, e.ctrlKey);
+      } else if (e.ctrlKey) {
+        picked.toggle(position);
+      } else {
+        picked.one(position);
+      }
+      tell();
+      if (!e.shiftKey && !e.ctrlKey && !store.at(page, position)) {
+        opens(1);
+      }
+    }
+
+    function open(position) {
+      if (position !== picked.here()) {
+        choose(page, position);
+      }
+      opens(1);
+    }
+
+    function onKey(e, at) {
+      if (e.key === " " && e.ctrlKey) {
+        e.preventDefault();
+        if (!e.repeat) {
+          picked.toggle(at.position);
+          tell();
+        }
+        return;
+      }
       var by = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key];
       if (!by) {
         return;
@@ -180,20 +228,32 @@
         return p.at.row === at.row + by[0] && p.at.column === at.column + by[1] && D.hasPlace(device, page, p.at.position);
       })[0];
       if (next) {
-        choose(page, next.at.position);
+        if (e.shiftKey) {
+          picked.range(next.at.position, e.ctrlKey);
+        } else if (e.ctrlKey) {
+          picked.go(next.at.position);
+        } else {
+          picked.one(next.at.position);
+        }
+        tell();
         next.node.focus();
       }
     }
 
     function choose(onPage, position) {
       page = onPage;
-      chosen = position;
+      picked.one(position);
+      tell();
+    }
+
+    function tell() {
       told.forEach(function (fn) {
         fn();
       });
     }
 
     function drawPlace(p) {
+      var chosen = picked.places();
       var position = p.at.position;
       var shown = D.hasPlace(device, page, position);
       var button = shown ? store.at(page, position) : null;
@@ -206,8 +266,8 @@
       p.node.classList.toggle("landed", !!landed && landed.page === page && landed.position === position);
       p.node.classList.toggle("flagged", faults.length > 0);
       p.flag.hidden = !faults.length || !!error;
-      p.node.setAttribute("aria-pressed", position === chosen ? "true" : "false");
-      p.node.tabIndex = position === chosen ? 0 : -1;
+      p.node.setAttribute("aria-pressed", chosen.indexOf(position) >= 0 ? "true" : "false");
+      p.node.tabIndex = position === picked.here() ? 0 : -1;
     }
 
     return {
@@ -216,11 +276,27 @@
         return page;
       },
       position: function () {
-        return chosen;
+        return picked.places()[0];
       },
+      places: picked.places,
+      here: picked.here,
       choose: choose,
+      every: function () {
+        picked.every(all.map(function (p) {
+          return p.at.position;
+        }));
+        tell();
+      },
+      back: function () {
+        var isInside = node.contains(document.activeElement);
+        picked.back();
+        tell();
+        if (isInside) {
+          all[picked.here()].node.focus();
+        }
+      },
       focus: function () {
-        all[chosen].node.focus();
+        all[picked.here()].node.focus();
       },
       land: land,
       dropOn: dropOn,
