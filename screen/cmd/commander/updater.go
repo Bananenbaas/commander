@@ -40,7 +40,7 @@ const (
 	checkFailTitle = "Could not check for updates"
 	installFailed  = "Could not install the update"
 	busyText       = "An update check or install is already running."
-	noGitHubText   = "Commander can't reach GitHub."
+	noGitHubText   = "Commander can't reach GitHub. Check your internet connection, then try again."
 	driveFullText  = "The drive is full."
 )
 

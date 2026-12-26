@@ -124,9 +124,9 @@ func TestABrokenLockPictureIsExplainedInPlainWords(t *testing.T) {
 		}
 	}
 	for name, why := range map[string]string{
-		"broken.png": "The picture can't be read.",
+		"broken.png": "The picture can't be read. Choose another one.",
 		"huge.png":   "That file is larger than 20 MB.",
-		"gone.png":   "gone.png is missing.",
+		"gone.png":   "gone.png is missing. Put the file back or choose another one.",
 	} {
 		_, err := s.Handle(t.Context(), "renderLockPicture", []byte(`{"picture":"media/pictures/`+name+`"}`))
 		if err == nil || err.Error() != "renderLockPicture: "+why {

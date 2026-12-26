@@ -224,10 +224,10 @@ func TestCheckWithoutAConnection(t *testing.T) {
 	cause := fmt.Errorf("fetching the release list: %w", &net.OpError{Op: "dial", Net: "tcp", Err: &net.DNSError{Err: "no such host", Name: "api.github.com"}})
 	u, f := newTestUpdater(t, "v0.1.0-beta.1", nil, cause)
 	u.check(context.Background(), true)
-	if n := f.notified(); len(n) != 1 || n[0].title != "Could not check for updates" || n[0].text != "Commander can't reach GitHub." {
+	if n := f.notified(); len(n) != 1 || n[0].title != "Could not check for updates" || n[0].text != "Commander can't reach GitHub. Check your internet connection, then try again." {
 		t.Errorf("a check without a connection notified %v", n)
 	}
-	if err := u.windowCheck(context.Background()); !errors.Is(err, cause) || err.Error() != "Commander can't reach GitHub." {
+	if err := u.windowCheck(context.Background()); !errors.Is(err, cause) || err.Error() != "Commander can't reach GitHub. Check your internet connection, then try again." {
 		t.Errorf("a check without a connection answered the window %v", err)
 	}
 	if !strings.Contains(strings.Join(f.logs, "\n"), "no such host") {
@@ -413,7 +413,7 @@ func TestInstallSaysTheCauseInPlainWords(t *testing.T) {
 		cases["a file in use"] = struct {
 			err  error
 			want string
-		}{at(errSharingViolation), "Another program is using " + newFile + "."}
+		}{at(errSharingViolation), "Another program is using " + newFile + ". Close that program, then try again."}
 		cases["a full drive"] = struct {
 			err  error
 			want string
@@ -451,6 +451,20 @@ func TestInstallWithAFileInTheWay(t *testing.T) {
 	_, err := u.install(context.Background(), beta2())
 	if n := f.notified(); err == nil || err.Error() != want || len(n) != 1 || n[0].text != want {
 		t.Errorf("install = %v, notified %v, want %q", err, n, want)
+	}
+}
+
+func TestReasonOfAFileLeftByAnUpdate(t *testing.T) {
+	const old = `C:\Games\commander.exe.old`
+	remove := func(err error) error { return &fs.PathError{Op: "remove", Path: old, Err: err} }
+	if got, want := leftoverReason(remove(fs.ErrPermission)), "A file from an earlier update is in the way. Windows won't let Commander open "+old+"."; got != want {
+		t.Errorf("protected: %q, want %q", got, want)
+	}
+	if runtime.GOOS != "windows" {
+		return
+	}
+	if got, want := leftoverReason(remove(errSharingViolation)), "Another program is using "+old+", a file left over from an earlier update. Close that program, then try again."; got != want {
+		t.Errorf("in use: %q, want %q", got, want)
 	}
 }
 

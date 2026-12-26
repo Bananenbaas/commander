@@ -44,7 +44,7 @@
     changedElsewhere: function (profile, device) { return profile + " on " + device + " was changed outside Commander in the meantime."; },
     goneElsewhere: function (device) { return "A game profile on " + device + " was removed or changed outside Commander in the meantime."; },
     tookPlace: function (now, was, device) {
-      return (now || "Another game profile") + " replaced " + (was || "this profile") + " on " + device + ".";
+      return (now || "Another game profile") + " took " + (was || "this profile") + "'s place on " + device + ".";
     },
     saveOrDiscardThere: function (now, whose) {
       return "Select Save to put your " + (whose ? whose + " " : "") + "changes in " + (now || "that game profile") + ", or Discard to throw them away.";
@@ -58,7 +58,7 @@
     },
     programsMoved: "Each program that was linked to a profile now has its own game profile in the sidebar.",
     labelLeft: function (device, whose) { return device + " can't show " + whose + " small label under this button, so the label was left out."; },
-    textCut: function (text, count) { return (count > 1 ? "On " + count + " buttons, the text didn't fit" : "The text didn't fit on the button") + ", so it was shortened to " + quoted(text.replace(/\s+/g, " ")) + "."; },
+    textCut: function (text, count) { return "The text didn't fit on " + (count > 1 ? count + " buttons" : "the button") + ", so it was shortened to " + quoted(text.replace(/\s+/g, " ")) + (count > 1 ? " on each of them." : "."); },
     lightLeft: function (where, light) { return (where || "That game profile") + " doesn't have the status light " + quoted(light) + ", so that step was left out."; },
     holdsAgain: "Holding is back on, because the button moved."
   };

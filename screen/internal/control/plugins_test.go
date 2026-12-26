@@ -393,7 +393,7 @@ func TestAnIconOfAPluginOnAButton(t *testing.T) {
 		t.Errorf("the copy: %v", err)
 	}
 	for _, args := range []string{`{"plugin":"sc","id":"eject","kind":"symbol"}`, `{"plugin":"sc","id":"gear","kind":"lock"}`} {
-		if _, err := s.Handle(context.Background(), "importPicture", json.RawMessage(args)); err == nil || !strings.Contains(err.Error(), "That icon can't be read.") {
+		if _, err := s.Handle(context.Background(), "importPicture", json.RawMessage(args)); err == nil || !strings.Contains(err.Error(), "The icon can't be read. Choose another one.") {
 			t.Errorf("%s: %v", args, err)
 		}
 	}

@@ -12,14 +12,14 @@ import (
 )
 
 var (
-	errBadIcon    = errors.New("That icon can't be read.")
-	errBadPicture = errors.New("The picture can't be read.")
+	errBadIcon    = errors.New("The icon can't be read. Choose another one.")
+	errBadPicture = errors.New("The picture can't be read. Choose another one.")
 )
 
 func (s *Service) unreadable(field, rel string, err error) error {
 	var gone *layout.MissingFile
 	if errors.As(err, &gone) {
-		return errors.New(path.Base(filepath.ToSlash(gone.Rel)) + " is missing.")
+		return errors.New(path.Base(filepath.ToSlash(gone.Rel)) + " is missing. Put the file back or choose another one.")
 	}
 	for _, known := range []error{picture.ErrBadFont, picture.ErrFileTooLarge, picture.ErrTooLarge} {
 		if errors.Is(err, known) {

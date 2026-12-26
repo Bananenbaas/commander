@@ -118,7 +118,7 @@ func whyNotWritten(err error) string {
 	case !errors.As(err, &pe):
 		return ""
 	case isAny(err, inUse):
-		return "Another program is using " + pe.Path + "."
+		return "Another program is using " + pe.Path + ". Close that program, then try again."
 	case errors.Is(err, fs.ErrPermission):
 		return "Windows won't let Commander open " + pe.Path + "."
 	}

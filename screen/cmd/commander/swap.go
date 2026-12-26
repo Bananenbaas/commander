@@ -84,9 +84,17 @@ func removeFile(path string) error {
 	return nil
 }
 
+func leftoverReason(err error) string {
+	var pe *fs.PathError
+	if errors.As(err, &pe) && inUse(pe.Err) {
+		return "Another program is using " + pe.Path + ", a file left over from an earlier update. " + closeIt
+	}
+	return "A file from an earlier update is in the way. " + updateReason(err)
+}
+
 func (f updateFiles) reserve(exe string) (newFile, oldFile string, failed *installError) {
 	inTheWay := func(err error) *installError {
-		return &installError{text: "A file from an earlier update is in the way. " + updateReason(err), err: err}
+		return &installError{text: leftoverReason(err), err: err}
 	}
 	wasNew, wasOld, err := f.load()
 	if err != nil {

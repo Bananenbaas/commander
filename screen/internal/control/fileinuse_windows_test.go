@@ -56,7 +56,7 @@ func TestSaveWhileAnotherProgramHasTheFileOpen(t *testing.T) {
 				path := filepath.Join(s.d.Dir, filepath.FromSlash(was["file"].(string)))
 				keepOpen(t, path, share)
 				res := call(t, s, c.call, fmt.Sprintf(c.args, c.side.args+`,"version":"`+was["version"].(string)+`","buttons":[]`))
-				if want := "Another program is using " + path + "."; res["ok"] != false || res["error"] != want {
+				if want := "Another program is using " + path + ". Close that program, then try again."; res["ok"] != false || res["error"] != want {
 					t.Errorf("answer %v, want %s", res, want)
 				}
 			})

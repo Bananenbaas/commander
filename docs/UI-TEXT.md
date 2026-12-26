@@ -211,13 +211,16 @@ typed error or a sentinel, and the layer above words it (`errors.Is` and
   "Could not open the help page.", "Could not open Commander's page on
   GitHub.", and in Settings "Could not check for new plugins."
 - A button whose icon or picture can't be used, in the card "What this button
-  shows" and in the popup: "Could not draw this button. That icon can't be
-  read.", "... The picture can't be read.", "... star.png is missing.", or the
+  shows" and in the popup: "Could not draw this button. The icon can't be
+  read. Choose another one.", "... The picture can't be read. Choose another one.",
+  "... star.png is missing. Put the file back or choose another one.", or the
   sentence about a file that is too large. The lock screen picture on the DisplayPad's
-  Screen tab has the same reasons: "Could not use this file. The picture can't be read."
+  Screen tab has the same reasons: "Could not use this file. The picture can't be
+  read. Choose another one."
 - A save on a page of the KB7, the DisplayPad, or a game profile, when another program
   keeps the file open: "Could not save. Another program is using
-  C:\Games\Commander\devices\kb7\profiles\desktop.toml.", as in a message box (below).
+  C:\Games\Commander\devices\kb7\profiles\desktop.toml. Close that program, then try
+  again.", as in a message box (below).
   When Windows protects the file, the reason is "Windows won't let Commander open
   C:\Games\Commander\devices\kb7\profiles\desktop.toml.", and when there is no room
   "The drive is full." Any other cause keeps its own text.
@@ -225,13 +228,14 @@ typed error or a sentinel, and the layer above words it (`errors.Is` and
   them: "Could not send the changes to your devices yet. Commander tries
   again within a minute."
 - A check for updates without a connection: "Could not check for updates.
-  Commander can't reach GitHub."
+  Commander can't reach GitHub. Check your internet connection, then try again."
 - An update that can't be installed, in the notification and on the Updates page:
   "Could not install the update." with the reason about GitHub, "The drive is full.",
   a sentence about the file as in a message box (below), or "The reason is in the
-  log." A file from an earlier update that can't be removed is named first: "A file
-  from an earlier update is in the way. Another program is using
-  C:\Games\Commander\commander.exe.old."
+  log." A file from an earlier update that another program has open: "Another program is
+  using C:\Games\Commander\commander.exe.old, a file left over from an earlier update.
+  Close that program, then try again." When it can't be removed for another reason:
+  "A file from an earlier update is in the way." with that reason.
 - A failure that came without a reason: "Could not save. The reason is
   unknown."
 - A plugin, in Settings, after "Could not start.":
@@ -264,7 +268,8 @@ reason as a sentence, never the raw error (2026-12-13):
 
 - a file or folder that does not exist: "C:\Games\Commander is missing."
 - one Windows refuses: "Windows won't let Commander open C:\Games\Commander."
-- one another program has open: "Another program is using C:\Games\Commander."
+- one another program has open: "Another program is using C:\Games\Commander. Close
+  that program, then try again."
 - any other cause: "The reason is in the log.", and the error goes to the
   log. Only when the log itself could not be opened does the box keep the
   error.
@@ -501,6 +506,8 @@ and so does an error about something it couldn't read. Unsaved changes stay.
 When a save gets its answer only then, the page takes it as if it came in time:
 "Could not save. Commander isn't responding." goes when the save went through, or
 makes room for the real reason. What was changed after that save still counts as unsaved.
+When Save was selected again before that answer, and the answer says that something
+was changed outside Commander, the page shows that first and saves nothing yet.
 
 ### Notices (a card on a device page, a system tray notification)
 
@@ -642,11 +649,11 @@ more while a save had no answer yet.
 
 When another game profile took its place on the device, nothing was changed outside
 Commander, and Save puts the changes in that other one. The Buttons page then says:
-"Deep Dive replaced Space Trader on the KB7. Select Save to put your changes in Deep
+"Deep Dive took Space Trader's place on the KB7. Select Save to put your changes in Deep
 Dive, or Discard to throw them away." When Space Trader isn't the one on the
 page, the second sentence says whose changes: "Select Save to put your Space Trader
 changes in Deep Dive, or Discard to throw them away." Without a name for the other one:
-"Another game profile replaced Space Trader on the KB7. Select Save to put your changes
+"Another game profile took Space Trader's place on the KB7. Select Save to put your changes
 in that game profile, or Discard to throw them away." The popup of a button has the
 first sentence only. Both come from `web/buttons/words.js`. The Lighting page saves the
 lighting as a whole, so its second sentence says what goes: "Select Save to replace all
@@ -684,8 +691,8 @@ for one device only stands with that device's page.
   left out or shortened on the way to another device or game profile, and the hint
   about dragging. Each says why and what happened: "The text didn't fit on the
   button, so it was shortened to "Distance left to"." Each shortened text has its own
-  line. When more buttons get the same one, it says how many: "On 2 buttons, the text
-  didn't fit, so it was shortened to "Distance left to"."
+  line. When more buttons get the same one, it says how many: "The text didn't
+fit on 2 buttons, so it was shortened to "Distance left to" on each of them."
 - A game profile that can't be read is named: "Could not read the game profile Space
   Trader.", and with its device when it isn't the one on the page: "Could not read the
   game profile Desktop on the DisplayPad." The reason follows.

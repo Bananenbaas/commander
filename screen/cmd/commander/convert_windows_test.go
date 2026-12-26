@@ -39,7 +39,7 @@ func TestErrorBoxTextWhenTheConversionFails(t *testing.T) {
 		}
 		got := text(dir)
 		windows.CloseHandle(h)
-		if want := lead + " Another program is using " + path + "."; got != want {
+		if want := lead + " Another program is using " + path + ". Close that program, then try again."; got != want {
 			t.Errorf("%q, want %q", got, want)
 		}
 		if after := readTree(t, dir); !reflect.DeepEqual(after, before) {

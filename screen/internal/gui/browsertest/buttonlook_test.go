@@ -468,13 +468,13 @@ func TestNameOfTheIconInTheCard(t *testing.T) {
 
 func TestBrokenIconInTheCard(t *testing.T) {
 	const path = "media/symbols/broken.png"
-	const reason = "That icon can't be read."
+	const reason = "The icon can't be read. Choose another one."
 	each(t, map[string]struct {
 		draw object
 		want string
 	}{
-		"only the icon fails": {nil, "Could not use this file. That icon can't be read."},
-		"drawing fails too":   {object{"error": "renderButton: " + reason}, "Could not draw this button. That icon can't be read."},
+		"only the icon fails": {nil, "Could not use this file. The icon can't be read. Choose another one."},
+		"drawing fails too":   {object{"error": "renderButton: " + reason}, "Could not draw this button. The icon can't be read. Choose another one."},
 	}, func(t *testing.T, c struct {
 		draw object
 		want string

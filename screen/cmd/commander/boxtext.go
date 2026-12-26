@@ -14,7 +14,10 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/sentence"
 )
 
-const logReason = "The reason is in the log."
+const (
+	logReason = "The reason is in the log."
+	closeIt   = "Close that program, then try again."
+)
 
 var boxLogOK atomic.Bool
 
@@ -44,7 +47,7 @@ func plainReason(err error) string {
 	case errors.Is(pe.Err, fs.ErrPermission):
 		return "Windows won't let Commander open " + pe.Path + "."
 	case inUse(pe.Err):
-		return "Another program is using " + pe.Path + "."
+		return "Another program is using " + pe.Path + ". " + closeIt
 	}
 	return ""
 }

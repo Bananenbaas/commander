@@ -41,7 +41,7 @@ func TestErrorBoxTextNamesThePath(t *testing.T) {
 		for _, errno := range []error{errSharingViolation, errLockViolation} {
 			used := &fs.PathError{Op: "open", Path: `C:\cfg\commander.log`, Err: errno}
 			if got, want := errorBoxText("Can't open C:\\cfg\\commander.log.", used),
-				`Can't open C:\cfg\commander.log. Another program is using C:\cfg\commander.log.`; got != want {
+				`Can't open C:\cfg\commander.log. Another program is using C:\cfg\commander.log. Close that program, then try again.`; got != want {
 				t.Errorf("in use (%v): %q, want %q", errno, got, want)
 			}
 		}

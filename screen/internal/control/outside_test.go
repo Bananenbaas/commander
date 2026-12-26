@@ -137,9 +137,9 @@ func TestABrokenSymbolIsExplainedWhereTheButtonIsDrawn(t *testing.T) {
 	putSymbol(t, dir, "broken.png", []byte("no picture"))
 	putSymbol(t, dir, "huge.png", bytes.Repeat([]byte{0}, picture.MaxFileSize+1))
 	for path, why := range map[string]string{
-		"media/symbols/broken.png": "That icon can't be read.",
+		"media/symbols/broken.png": "The icon can't be read. Choose another one.",
 		"media/symbols/huge.png":   "That file is larger than 20 MB.",
-		"media/symbols/gone.png":   "gone.png is missing.",
+		"media/symbols/gone.png":   "gone.png is missing. Put the file back or choose another one.",
 	} {
 		m := call(t, s, "symbols", js(t, map[string]any{"used": []string{path}}))
 		if m["files"].(map[string]any)[path] != nil {
@@ -162,8 +162,8 @@ func TestABrokenPictureIsExplainedWhereTheButtonIsDrawn(t *testing.T) {
 		t.Fatal(err)
 	}
 	for path, why := range map[string]string{
-		"broken.png":              "The picture can't be read.",
-		"media/pictures/gone.png": "gone.png is missing.",
+		"broken.png":              "The picture can't be read. Choose another one.",
+		"media/pictures/gone.png": "gone.png is missing. Put the file back or choose another one.",
 	} {
 		checkDrawingFails(t, s, map[string]any{"page": 1, "position": 0, "picture": path}, why)
 	}

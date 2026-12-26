@@ -139,7 +139,7 @@ var buttonStates = []buttonCase{
 		theirs["change"].(object)["name"] = "The Complete Anniversary Edition With All Expansions"
 		p.next("deviceProfile", theirs)
 		p.wake()
-		if !strings.Contains(p.say(".bnote"), " replaced ") {
+		if !strings.Contains(p.say(".bnote"), "s place on the KB7.") {
 			p.t.Error("the line isn't there")
 		}
 	}},
