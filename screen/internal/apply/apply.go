@@ -63,6 +63,7 @@ type Report struct {
 	Notes             []string
 	Began             bool
 	On                int
+	Chosen            int
 }
 
 const NoProfile = noProfile
@@ -80,6 +81,7 @@ const (
 type session struct {
 	kb       Keyboard
 	active   int
+	chosen   int
 	switched bool
 }
 
@@ -87,7 +89,7 @@ func newSession(kb Keyboard, active int) *session {
 	if active < 0 || active > maxProfile {
 		active = noProfile
 	}
-	return &session{kb: kb, active: active}
+	return &session{kb: kb, active: active, chosen: noProfile}
 }
 
 func (s *session) switchTo(p byte) error {
@@ -98,10 +100,13 @@ func (s *session) switchTo(p byte) error {
 }
 
 func (s *session) switchBare(p byte) error {
-	if s.active == int(p) {
+	if was := s.active; was != noProfile {
 		s.follow()
-		if s.active == int(p) {
+		if s.active == int(p) && was == int(p) {
 			return nil
+		}
+		if s.active == int(p) {
+			return readAfterEvent(s.kb, p)
 		}
 	}
 	known := s.active != noProfile
@@ -130,7 +135,7 @@ func (s *session) follow() {
 		ev, err := s.kb.NextEvent(eventWait)
 		if errors.Is(err, device.ErrTimeout) {
 			if p, ok := s.kb.SeenProfile(); ok {
-				s.active = int(p)
+				s.saw(p)
 			}
 			return
 		}
@@ -139,10 +144,16 @@ func (s *session) follow() {
 			return
 		}
 		if c, ok := ev.(proto.ProfileChanged); ok {
-			s.active = int(c.Profile)
+			s.saw(c.Profile)
 		}
 	}
 	s.active = noProfile
+}
+
+func (s *session) saw(p byte) {
+	if s.active != int(p) {
+		s.active, s.chosen = int(p), int(p)
+	}
 }
 
 type job struct {
@@ -166,7 +177,7 @@ func Apply(ctx context.Context, kb Keyboard, cfg *layout.Config, l *ledger.Ledge
 }
 
 func ApplyOn(ctx context.Context, kb Keyboard, cfg *layout.Config, l *ledger.Ledger, full bool, running func(name string) bool, save func() error, active int) (rep Report, err error) {
-	rep.On = NoProfile
+	rep.On, rep.Chosen = NoProfile, NoProfile
 	jobs, err := renderAll(cfg)
 	if err != nil {
 		return rep, err
@@ -185,7 +196,7 @@ func ApplyOn(ctx context.Context, kb Keyboard, cfg *layout.Config, l *ledger.Led
 		return rep, err
 	}
 	s := newSession(kb, active)
-	defer func() { rep.On = s.active }()
+	defer func() { rep.On, rep.Chosen = s.active, s.chosen }()
 	read := map[byte]tables{}
 	for _, p := range profiles {
 		if err := stopped(ctx); err != nil {
@@ -226,20 +237,23 @@ func ApplyOn(ctx context.Context, kb Keyboard, cfg *layout.Config, l *ledger.Led
 			return rep, err
 		}
 	}
-	if len(lit(cfg)) > 0 || hasNames(cfg, l) {
+	if hasStored(cfg, l) {
 		ReportProgress(ctx, Progress{Stage: StageStored})
 	}
 	for _, p := range lit(cfg) {
 		if err := stopped(ctx); err != nil {
 			return rep, err
 		}
-		written, err := storeLighting(s, p)
+		written, err := storeLighting(s, l, p, save)
 		if err != nil {
 			return rep, err
 		}
 		if written {
 			rep.Lighting = append(rep.Lighting, p.Number)
 		}
+	}
+	if err := freeLighting(ctx, s, cfg, l, &rep); err != nil {
+		return rep, err
 	}
 	if err := stopped(ctx); err != nil {
 		return rep, err
@@ -260,44 +274,6 @@ func ApplyOn(ctx context.Context, kb Keyboard, cfg *layout.Config, l *ledger.Led
 	return rep, s.switchTo(finalProfile(cfg, running))
 }
 
-func hasNames(cfg *layout.Config, l *ledger.Ledger) bool {
-	for _, p := range cfg.Profiles {
-		if p.Name != "" {
-			return true
-		}
-	}
-	return len(freed(cfg, l)) > 0
-}
-
-func FactoryName(p byte) string { return fmt.Sprintf("DEFAULT %02d", int(p)+1) }
-
-func used(cfg *layout.Config) map[byte]bool {
-	out := map[byte]bool{}
-	for _, p := range cfg.Profiles {
-		out[p.Number] = true
-	}
-	if cfg.Desktop != nil && cfg.Desktop.KB7 != nil {
-		out[*cfg.Desktop.KB7] = true
-	}
-	for _, g := range cfg.Games {
-		if g.KB7 != nil {
-			out[*g.KB7] = true
-		}
-	}
-	return out
-}
-
-func freed(cfg *layout.Config, l *ledger.Ledger) []byte {
-	in := used(cfg)
-	var out []byte
-	for _, p := range l.Named() {
-		if !in[p] {
-			out = append(out, p)
-		}
-	}
-	return out
-}
-
 func rename(kb Keyboard, cfg *layout.Config, l *ledger.Ledger, rep *Report) error {
 	type want struct {
 		p    byte
@@ -311,7 +287,7 @@ func rename(kb Keyboard, cfg *layout.Config, l *ledger.Ledger, rep *Report) erro
 			l.Unname(p.Number)
 		}
 	}
-	gone := freed(cfg, l)
+	gone := freed(cfg, l.Named())
 	for _, p := range gone {
 		wants = append(wants, want{p, FactoryName(p)})
 	}
@@ -374,10 +350,13 @@ func readStored(s *session, p byte) (*proto.Table11, error) {
 	return t, nil
 }
 
-func writeStored(s *session, t *proto.Table11) error {
+func writeStored(s *session, t *proto.Table11, before func() error) error {
 	p := t.Profile()
 	if err := s.switchBare(p); err != nil {
 		return profileErr(p, fmt.Errorf("stored lighting: %w", err))
+	}
+	if err := before(); err != nil {
+		return err
 	}
 	if err := s.kb.WriteLightsTable(t); err != nil {
 		return profileErr(p, fmt.Errorf("stored lighting: %w", err))
@@ -385,11 +364,12 @@ func writeStored(s *session, t *proto.Table11) error {
 	return nil
 }
 
-func storeLighting(s *session, p layout.Profile) (bool, error) {
+func storeLighting(s *session, l *ledger.Ledger, p layout.Profile, save func() error) (bool, error) {
 	t, err := readStored(s, p.Number)
 	if err != nil {
 		return false, err
 	}
+	note := func() error { return noteLit(l, p.Number, save) }
 	have := t.Colors()
 	colors, brightness := have, t.Brightness()
 	sl := p.StoredLight
@@ -406,13 +386,16 @@ func storeLighting(s *session, p layout.Profile) (bool, error) {
 		brightness = sl.Brightness
 	}
 	if *colors == *have && brightness == t.Brightness() {
+		if colors != have {
+			return false, note()
+		}
 		return false, nil
 	}
 	t.SetColors(colors)
 	if err := t.SetBrightness(brightness); err != nil {
 		return false, profileErr(p.Number, err)
 	}
-	if err := writeStored(s, t); err != nil {
+	if err := writeStored(s, t, note); err != nil {
 		return false, err
 	}
 	return true, nil

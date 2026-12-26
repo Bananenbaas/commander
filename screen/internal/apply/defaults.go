@@ -67,7 +67,7 @@ func hasSnapshot(dir string) bool {
 }
 
 func WriteDefaults(ctx context.Context, kb Keyboard, s *defaults.Snapshot, l *ledger.Ledger, save func() error, active int) (rep Report, err error) {
-	rep.On = NoProfile
+	rep.On, rep.Chosen = NoProfile, NoProfile
 	if err := s.Check(); err != nil {
 		return rep, err
 	}
@@ -118,17 +118,12 @@ func WriteDefaults(ctx context.Context, kb Keyboard, s *defaults.Snapshot, l *le
 		if err := stopped(ctx); err != nil {
 			return rep, err
 		}
-		have, err := readStored(sess, byte(p))
+		sent, err := writeDefaultLighting(sess, s.Lights[p])
+		rep.Began = rep.Began || sent
 		if err != nil {
 			return rep, err
 		}
-		if bytes.Equal(have.Bytes(), s.Lights[p].Bytes()) {
-			continue
-		}
-		rep.Began = true
-		if err := writeStored(sess, s.Lights[p]); err != nil {
-			return rep, err
-		}
+		l.Unlight(byte(p))
 	}
 	if err := stopped(ctx); err != nil {
 		return rep, err
@@ -191,7 +186,7 @@ func writeScreen(kb screenKeyboard, want *proto.Table0d) (sent bool, err error) 
 }
 
 func RestoreDefaults(ctx context.Context, kb Keyboard, l *ledger.Ledger, save func() error, dir string, info defaults.Info, doubt bool, active int) (Report, error) {
-	rep := Report{On: NoProfile}
+	rep := Report{On: NoProfile, Chosen: NoProfile}
 	s, have, err := defaults.Resolve(dir, !l.Untouched())
 	if errors.Is(err, defaults.ErrNone) {
 		if _, err := EnsureDefaults(kb, l, dir, info); err != nil {

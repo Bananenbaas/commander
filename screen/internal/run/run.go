@@ -92,13 +92,6 @@ func (noTrace) Recent(string) {}
 func (noTrace) Mark(string)   {}
 func (noTrace) Answered()     {}
 
-type Resume struct {
-	Profile byte
-	Active  bool
-	Known   bool
-	On      byte
-}
-
 const (
 	defaultPoll = 2 * time.Second
 	readTimeout = 100 * time.Millisecond
@@ -200,6 +193,7 @@ func Run(ctx context.Context, cfg *layout.Config, d Deps) error {
 	var unwatch func()
 	l.switched, unwatch = d.Switch.Watch()
 	defer unwatch()
+	l.leadChosen()
 	l.w = startWorker(d.Exec, l.logf)
 	defer l.stop()
 	l.report(Status{Profile: -1, Waiting: "keyboard"})
@@ -557,19 +551,8 @@ func anyOf(running map[string]bool, names []string) bool {
 }
 
 func (l *loop) expect() byte {
-	p, _ := l.program()
+	p, _ := l.place(nil)
 	return p
-}
-
-func (l *loop) program() (byte, bool) {
-	if g, ok := l.picked(); ok {
-		if g == nil || g.KB7 == nil {
-			return l.cfg.DesktopProfile(), true
-		}
-		return *g.KB7, true
-	}
-	p, g := l.cfg.Choose(l.order)
-	return p, g != nil
 }
 
 func (l *loop) picked() (*layout.Game, bool) {
@@ -606,12 +589,10 @@ func (l *loop) lead(p byte) {
 }
 
 func (l *loop) connect(ctx context.Context) {
-	want, byProgram := l.program()
-	target, how := want, switchFresh
-	if r := l.resume; r != nil {
-		if !byProgram || want == r.Profile {
-			target = r.Profile
-		}
+	want, r := l.expect(), l.resume
+	target, why := l.place(r)
+	how := switchFresh
+	if r != nil {
 		on, known := r.On, r.Known
 		if r.Active {
 			on, known = r.Profile, true
@@ -655,6 +636,7 @@ func (l *loop) connect(ctx context.Context) {
 	l.mix.after, l.mix.owed = l.now().Add(quiet), false
 	l.startHealth()
 	l.readNames()
+	l.sayPlace(r, target, why)
 	if !l.switchTo(ctx, target, how) {
 		return
 	}

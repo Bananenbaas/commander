@@ -1414,7 +1414,9 @@ buttons on.
 
 `apply` writes the stored lighting only when it differs from what the keyboard
 holds, and prints `stored lighting written: profile N` when it does. A profile
-with neither `[light]` nor `[stored_light]` is left alone. Not yet checked on
+with neither `[light]` nor `[stored_light]` is left alone. When nothing uses a
+profile anymore whose stored lighting `apply` managed, `apply` gives it its
+default lighting back. Not yet checked on
 the keyboard: the table is written as Swarm II writes it, but whether the
 keyboard keeps it after it is unplugged has not been tried.
 

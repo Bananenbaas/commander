@@ -25,6 +25,7 @@ type Pick struct {
 	Desktop bool
 	Name    string
 	File    string
+	Program string
 	By      string
 }
 
@@ -143,7 +144,7 @@ func (s *Switch) Pin(p Pick, g *layout.Game) {
 	case g == nil:
 		now.Desktop = true
 	case g.File != "":
-		now.File = g.File
+		now.File, now.Program = g.File, g.Program
 	default:
 		return
 	}
@@ -188,6 +189,12 @@ func Find(p Pick, games []layout.Game, desktop *layout.Game) (*layout.Game, bool
 				return &games[i], true
 			}
 		}
+		for i := range games {
+			if p.Program != "" && strings.EqualFold(games[i].Program, p.Program) {
+				return &games[i], true
+			}
+		}
+		return nil, false
 	}
 	if strings.EqualFold(p.Name, DesktopName(desktop)) {
 		return nil, true
@@ -241,10 +248,32 @@ func UsingKB7(cfg *layout.Config, n byte) (p Pick, ok bool) {
 	if cfg.DesktopProfile() == n {
 		return Pick{Desktop: true, By: ByKB7}, true
 	}
+	if p = OnKB7(cfg, n); p == (Pick{}) {
+		return p, false
+	}
+	p.By = ByKB7
+	return p, true
+}
+
+func OnKB7(cfg *layout.Config, n byte) Pick {
+	if d := cfg.Desktop; d != nil && cfg.DesktopProfile() == n {
+		return Pick{Name: DesktopName(d), File: d.File}
+	}
 	for _, g := range cfg.Games {
 		if g.KB7 != nil && *g.KB7 == n {
-			return Pick{Name: g.Name, File: g.File, By: ByKB7}, true
+			return pickOf(g)
 		}
 	}
-	return Pick{}, false
+	return Pick{}
+}
+
+func pickOf(g layout.Game) Pick { return Pick{Name: g.Name, File: g.File, Program: g.Program} }
+
+func Active(cfg *layout.Config, name string) Pick {
+	for _, g := range cfg.Games {
+		if g.Name == name {
+			return pickOf(g)
+		}
+	}
+	return Pick{}
 }

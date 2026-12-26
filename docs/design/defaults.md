@@ -389,7 +389,7 @@ The snapshot:
   `defaults/` alone (it can hold only the two markers) is not one.
 - The defaults are saved only from a keyboard Commander never wrote to:
   there is no snapshot and the ledger is untouched (no position, no slot with
-  a known picture, no original). "The ledger holds no position" is not
+  a known picture, no original, no name or lighting it manages). "The ledger holds no position" is not
   enough: after `kb7screen restore` on every profile, or once every button
   was removed, the names and stored lighting Commander wrote are still on
   the keyboard. Such a folder gets the built-in factory defaults.

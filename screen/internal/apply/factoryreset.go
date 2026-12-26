@@ -19,7 +19,7 @@ func FactoryReset(ctx context.Context, kb Keyboard, l *ledger.Ledger, save func(
 }
 
 func factoryReset(ctx context.Context, kb Keyboard, l *ledger.Ledger, save func() error, wait func(time.Duration)) (Report, error) {
-	rep := Report{On: NoProfile}
+	rep := Report{On: NoProfile, Chosen: NoProfile}
 	if err := stopped(ctx); err != nil {
 		return rep, err
 	}

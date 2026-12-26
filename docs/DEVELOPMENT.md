@@ -971,7 +971,8 @@ Tests that set the level set it back to Normal and register `nil` in a
   `restore` on every profile, or once every button was removed, the ledger
   holds no position while the names and stored lighting Commander wrote are
   still on the keyboard. Whether the defaults may be saved is asked with
-  `ledger.Untouched` (no position, no known picture, no original), and
+  `ledger.Untouched` (no position, no known picture, no original, no name or
+  lighting it manages), and
   `defaults.Resolve` is fed `!Untouched()`. `Positions` is only for the
   comparison at the first connect: no positions, no buttons to compare.
 - **The factory files are table reads, not captures.** The sixteen files in

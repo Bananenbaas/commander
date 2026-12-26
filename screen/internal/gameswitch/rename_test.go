@@ -13,12 +13,16 @@ func TestFindByFile(t *testing.T) {
 	games := []layout.Game{
 		{Name: "Star Citizen", File: "cfg/profiles/sc.toml"},
 		{Name: "Star Citizens", File: "cfg/profiles/other.toml"},
+		{Name: "DayZ", File: "cfg/profiles/dayz.toml", Program: "DayZ.exe"},
 	}
 	if g, ok := Find(Pick{Name: "Star Citizens", File: "cfg/profiles/SC.toml"}, games, desktop); !ok || g == nil || g.Name != "Star Citizen" {
 		t.Errorf("by file: %+v %v", g, ok)
 	}
-	if g, ok := Find(Pick{Name: "Star Citizens", File: "cfg/profiles/gone.toml"}, games, desktop); !ok || g == nil || g.Name != "Star Citizens" {
-		t.Errorf("by name: %+v %v", g, ok)
+	if g, ok := Find(Pick{Name: "Star Citizens", File: "cfg/profiles/gone.toml"}, games, desktop); ok {
+		t.Errorf("a deleted game profile gives another one with its old name: %+v", g)
+	}
+	if g, ok := Find(Pick{Name: "dayz.exe", File: "cfg/dayz.toml", Program: "dayz.exe"}, games, desktop); !ok || g == nil || g.Name != "DayZ" {
+		t.Errorf("by program: %+v %v", g, ok)
 	}
 	if g, ok := Find(Pick{Name: "Old", File: "cfg/profiles/desktop.toml"}, games, desktop); !ok || g != nil {
 		t.Errorf("the default profile's file: %+v %v", g, ok)

@@ -279,7 +279,7 @@ short name (its layout was called StarCitizen too), DayZ got
   without regard to case.
 - A game profile switched to by hand (chosen on the KB7 or by a step) stays
   the active one when it is renamed: once found, the switch holds the game
-  profile's file, and is looked up by it first. Before, the loops looked
+  profile's file and program, and is looked up by those. Before, the loops looked
   for the old name after the save, logged that no game profile had it, and
   every device but the KB7 fell back to the default profile. The log line
   that names the profile the KB7 stays on after an Apply now gives the
@@ -527,7 +527,23 @@ profile", also on the default profile's page. The page of New has none.
   every place of a ledger without the list, as before. Restoring the
   defaults, keeping the keyboard as it is and a factory reset empty the
   list. The buttons of a freed place get their originals back through the
-  ledger, as before; its stored lighting is not written.
+  ledger, as before.
+- **Its lighting.** The same Apply gives a freed place its default lighting:
+  the lighting table of that place from the snapshot in the defaults folder,
+  or the factory one when there is no snapshot, as Restore default settings
+  does. The ledger lists under `lit` every place whose stored lighting Apply
+  wrote, or found on the keyboard with the colors it would write. A place stays in it when its game profile loses its lighting, as
+  the keyboard still holds what Commander wrote. A place given to another
+  game profile before the Apply gets that one's lighting, or keeps what it
+  has when that one has none. A write that failed is tried again by the next
+  Apply. A place that was never in the list keeps its lighting, and so does
+  every place of an older ledger until an Apply has listed it.
+- **The keyboard on a freed place.** When the place the keyboard is on loses
+  its game profile (deleted, taken off, or moved to another place), the
+  keyboard goes to the place of the game profile Commander shows. It does so
+  too when a game started or ended during the save. Any other save leaves the
+  keyboard where it is, also on a place that was chosen during the save or has
+  no game profile. The rule is in `../code/run.md`.
 - **New.** The page of New shows the row as the game profile will be
   saved: text 6 with the count when a place is free (it is put on the
   lowest), text 7 when none is. It has no button, as "Make a profile" gives
