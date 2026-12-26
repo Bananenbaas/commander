@@ -6,9 +6,9 @@
   var PLUGIN_OFF = "plugin turned off";
 
   function create(o) {
-    var since = {};
-    var told = {};
-    var seenHere = {};
+    var since = Object.create(null);
+    var told = Object.create(null);
+    var seenHere = Object.create(null);
 
     function dot() {
       return o.svgEl("circle", { "class": "offer-dot", cx: "13.4", cy: "2.9", r: "2.9" });
@@ -40,7 +40,7 @@
     // the tabs don't move under the pointer.
     function dotted() {
       if (!o.atPlugins()) {
-        seenHere = {};
+        seenHere = Object.create(null);
       }
       o.plugins().forEach(function (p) {
         if (!p.off || p.on) {

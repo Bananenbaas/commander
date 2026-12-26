@@ -81,15 +81,16 @@ type dotCase struct {
 
 func dotCases() map[string]dotCase {
 	return map[string]dotCase{
-		"no plugins":                 {[]object{}, false},
-		"every plugin runs":          {[]object{thePlugin(), smallPlugin()}, false},
-		"turned off by the user":     {[]object{switchedOff(thePlugin())}, false},
-		"stopped":                    {[]object{with(thePlugin(), "status", "Stopped")}, false},
-		"its files changed":          {[]object{turnedOff(thePlugin(), "changed", "v2")}, true},
-		"it needs a new yes":         {[]object{turnedOff(thePlugin(), "asks", "v1")}, true},
-		"seen before the start":      {[]object{turnedOff(thePlugin(), "changed", ""), turnedOff(smallPlugin(), "asks", "")}, false},
-		"the first of two was seen":  {[]object{turnedOff(thePlugin(), "changed", ""), turnedOff(smallPlugin(), "changed", "v2")}, true},
-		"two that were not seen yet": {[]object{turnedOff(thePlugin(), "changed", "v2"), turnedOff(smallPlugin(), "changed", "v2")}, true},
+		"no plugins":                    {[]object{}, false},
+		"every plugin runs":             {[]object{thePlugin(), smallPlugin()}, false},
+		"turned off by the user":        {[]object{switchedOff(thePlugin())}, false},
+		"stopped":                       {[]object{with(thePlugin(), "status", "Stopped")}, false},
+		"named as a part of JavaScript": {[]object{aPlugin("constructor", "One", []object{}, []object{}), aPlugin("toString", "Two", []object{}, []object{})}, false},
+		"its files changed":             {[]object{turnedOff(thePlugin(), "changed", "v2")}, true},
+		"it needs a new yes":            {[]object{turnedOff(thePlugin(), "asks", "v1")}, true},
+		"seen before the start":         {[]object{turnedOff(thePlugin(), "changed", ""), turnedOff(smallPlugin(), "asks", "")}, false},
+		"the first of two was seen":     {[]object{turnedOff(thePlugin(), "changed", ""), turnedOff(smallPlugin(), "changed", "v2")}, true},
+		"two that were not seen yet":    {[]object{turnedOff(thePlugin(), "changed", "v2"), turnedOff(smallPlugin(), "changed", "v2")}, true},
 	}
 }
 
