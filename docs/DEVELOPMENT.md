@@ -803,6 +803,28 @@ writes the last 40 entries (`Trace.Recent`), at most once per connection. It
 sends nothing to the keyboard and does not count as the writing of the whole
 trace, so a failure after it still writes that.
 
+The same trace keeps 10,240 entries in a second ring. At 30 lighting sets
+and 30 other calls per second, it covers more than two minutes and 30 seconds.
+It keeps command names, times and errors, including both attempts when a
+feature read is retried. Each lighting set has a number. When all six banks
+answer with their own numbers on time, one entry holds the set number, start,
+duration and slowest answer. The log combines consecutive healthy sets on
+one line. Other sets keep each write and each answer with its time (bank,
+`32 ff`, other or none), including late answers read away afterward.
+Times are relative to the dump. A duration after a call gives the time from
+its start to its end. Profile changes and redraws keep only the event name.
+The history never includes key values, touch positions, or packet or picture
+contents.
+
+At both Normal and Detailed, the first missed lighting answer and the first
+miss after a minute without a miss write this history, at most once every
+10 minutes across connections. When `Held` logs a long hold or a Windows key
+down when Windows locked, the supervisor also writes the history from
+15 seconds before the press through the report, as far back as the ring goes.
+Each history takes at most 300 lines, including the header and end. Longer
+histories show the lines around the press or miss and count the omitted lines.
+The limit on misses applies only to misses.
+
 **Detailed lines.** The setting Log detail (Normal or Detailed) is read
 through `appdata`: `appdata.Detailed()` says whether it is Detailed, and
 `appdata.Detailf(format, args...)` writes one line to Commander's log only

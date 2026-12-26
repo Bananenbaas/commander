@@ -22,6 +22,9 @@ func (s *Supervisor) watchHeld(ctx context.Context) (stop func()) {
 	if s.held == nil {
 		return func() {}
 	}
+	s.held.OnHold(func(press time.Time) {
+		s.trace.History(press.Add(-15 * time.Second))
+	})
 	ctx, stop = context.WithCancel(ctx)
 	if err := watchLocks(ctx, s.held.Locked); err != nil {
 		s.logf("the log can't show whether the Windows key was down when Windows locked: %v", err)

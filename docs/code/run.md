@@ -33,6 +33,13 @@ that profile, and stays. So when the active profile has no lighting, `run`
 sends one last set with that profile's stored colors, and nothing follows it
 that could correct a wrong one.
 
+- Every set, including the last one, waits while a lock key is down and for
+  `lockWait` (250 ms) after release. A set already started finishes. On stop,
+  reload, apply, or handoff to Swarm II, `rest` allows 500 ms from entry for
+  the key and the delay together. This gives a quick tap 250 ms to end and
+  keeps a held key from delaying shutdown indefinitely. If time runs out,
+  the KB7 keeps the colors it shows.
+
 - `resting`: this last set is still to be sent. It is due in the loop like any
   other set and never waits inside a step, because buttons, profile switches
   and volume slides must still be read during the wait after a mixer list.

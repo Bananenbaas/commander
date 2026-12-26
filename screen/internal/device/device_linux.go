@@ -207,6 +207,10 @@ func (d *linuxDevice) SetFeature(b []byte) error {
 }
 
 func (d *linuxDevice) GetFeature(id byte, n int) ([]byte, error) {
+	return d.readFeature(id, n, nil)
+}
+
+func (d *linuxDevice) readFeature(id byte, n int, trace *Trace) ([]byte, error) {
 	if err := checkFeatureLen(n, maxIoctlLen); err != nil {
 		return nil, err
 	}
@@ -214,12 +218,12 @@ func (d *linuxDevice) GetFeature(id byte, n int) ([]byte, error) {
 		return nil, err
 	}
 	defer d.ioMu.Unlock()
-	return readFeature(id, n, maxIoctlLen, func(buf []byte) error {
+	return readFeature(id, n, maxIoctlLen, trace.featureReads(id, func(buf []byte) error {
 		if _, err := ioctl(d.ctrl, hidioc(hidiocGFeature, len(buf)), buf); err != nil {
 			return ioErr(fmt.Sprintf("get feature report 0x%02x", id), err)
 		}
 		return nil
-	})
+	}))
 }
 
 func (d *linuxDevice) WriteStream(f [64]byte) error {

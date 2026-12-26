@@ -381,6 +381,10 @@ func (d *winDevice) SetFeature(b []byte) error {
 }
 
 func (d *winDevice) GetFeature(id byte, n int) ([]byte, error) {
+	return d.readFeature(id, n, nil)
+}
+
+func (d *winDevice) readFeature(id byte, n int, trace *Trace) ([]byte, error) {
 	if err := checkFeatureLen(n, d.featureLen); err != nil {
 		return nil, err
 	}
@@ -388,12 +392,12 @@ func (d *winDevice) GetFeature(id byte, n int) ([]byte, error) {
 		return nil, err
 	}
 	defer d.ioMu.Unlock()
-	return readFeature(id, n, d.featureLen, func(buf []byte) error {
+	return readFeature(id, n, d.featureLen, trace.featureReads(id, func(buf []byte) error {
 		if err := d.getFeature(d.feature, buf); err != nil {
 			return ioErr(fmt.Sprintf("get feature report 0x%02x", id), err, false)
 		}
 		return nil
-	})
+	}))
 }
 
 func (d *winDevice) WriteStream(f [64]byte) error {

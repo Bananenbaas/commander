@@ -64,6 +64,7 @@ type Held struct {
 	down   func(vk uint16) bool
 	higher func() bool
 
+	history  func(time.Time)
 	mu       sync.Mutex
 	holds    [len(heldKeys)]hold
 	reports  [len(heldKeys)]report
@@ -75,6 +76,12 @@ type Held struct {
 
 func NewHeld(logf func(string, ...any), now func() time.Time, down func(vk uint16) bool, higher func() bool) *Held {
 	return &Held{logf: logf, now: now, down: down, higher: higher}
+}
+
+func (h *Held) OnHold(history func(time.Time)) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.history = history
 }
 
 func (h *Held) Reading(on bool) {
@@ -147,12 +154,23 @@ func (h *Held) Doing(what string) (done func()) {
 	}
 }
 
+func (h *Held) unlockAndReport(presses []time.Time) {
+	history := h.history
+	h.mu.Unlock()
+	if history != nil {
+		for _, press := range presses {
+			history(press)
+		}
+	}
+}
+
 func (h *Held) Locked(on bool) {
 	if h == nil {
 		return
 	}
+	var presses []time.Time
 	h.mu.Lock()
-	defer h.mu.Unlock()
+	defer func() { h.unlockAndReport(presses) }()
 	now := h.now()
 	if on && now.Sub(h.looked) <= upFor {
 		for i, k := range heldKeys {
@@ -160,6 +178,7 @@ func (h *Held) Locked(on bool) {
 			letGo := !r.isDown(kb7) && !r.kb7Release.Before(o.last)
 			if k.long == longWindows && !letGo && o.last.Sub(o.since) >= longShortcut {
 				h.logf("Windows was locked while the %s key had been down for %v according to Windows; %s", k.name, span(o.last, o.since), h.known(i, now))
+				presses = append(presses, o.since)
 			}
 		}
 	}
@@ -173,8 +192,9 @@ func (h *Held) Look() {
 	if h == nil {
 		return
 	}
+	var presses []time.Time
 	h.mu.Lock()
-	defer h.mu.Unlock()
+	defer func() { h.unlockAndReport(presses) }()
 	now, before := h.now(), h.looked
 	if now.Sub(before) > upFor {
 		clear(h.holds[:])
@@ -204,6 +224,7 @@ func (h *Held) Look() {
 		if !o.logged && now.Sub(o.since) >= k.long {
 			o.logged = true
 			h.logf("the %s key has been down for %v according to Windows; %s", k.name, span(now, o.since), h.known(i, now))
+			presses = append(presses, o.since)
 		}
 	}
 }

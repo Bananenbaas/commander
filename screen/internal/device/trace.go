@@ -112,6 +112,8 @@ type Trace struct {
 	fullAt    time.Time
 	fullDone  bool
 	sinceDone bool
+
+	history history
 }
 
 func NewTrace(logf func(string, ...any)) *Trace {
@@ -127,6 +129,7 @@ func (t *Trace) Wrap(d Device, label string) Device {
 	}
 	now := t.now()
 	t.mu.Lock()
+	t.history.bank, t.history.drain = 0, false
 	t.opened = now
 	t.mark(now, "opened ("+label+")")
 	t.mu.Unlock()
@@ -276,7 +279,14 @@ func (t *Trace) record(kind traceKind, head [3]byte, nhead uint8, n int, start t
 	default:
 		result = resultFailed
 	}
+	var failure string
+	if result == resultFailed {
+		failure = oneLine(err.Error())
+	}
 	t.mu.Lock()
+	if kind != kindGet {
+		t.history.record(kind, head, start, d, result, failure)
+	}
 	if result != resultFailed && (kind == kindWrite || kind == kindRead || kind == kindInput) {
 		if e := t.alike(kind, head, nhead, n, result, start); e != nil && (d <= slowFactor*e.dmax || d <= slowMin) {
 			e.count++
@@ -292,9 +302,7 @@ func (t *Trace) record(kind traceKind, head [3]byte, nhead uint8, n int, start t
 	e := t.add()
 	*e = traceEntry{kind: kind, result: result, nhead: nhead, head: head, n: n, count: 1, seq: e.seq,
 		first: start, last: start, slowAt: start, dmin: d, dmax: d}
-	if result == resultFailed {
-		e.text = oneLine(err.Error())
-	}
+	e.text = failure
 	var lines []string
 	if kind == kindSet || kind == kindGet {
 		switch {
@@ -444,7 +452,16 @@ func (x *traced) SetFeature(b []byte) error {
 
 func (x *traced) GetFeature(id byte, n int) ([]byte, error) {
 	start := x.t.now()
-	r, err := x.d.GetFeature(id, n)
+	var r []byte
+	var err error
+	if d, ok := x.d.(interface {
+		readFeature(byte, int, *Trace) ([]byte, error)
+	}); ok {
+		r, err = d.readFeature(id, n, x.t)
+	} else {
+		r, err = x.d.GetFeature(id, n)
+		x.t.featureRead(id, start, err)
+	}
 	x.t.record(kindGet, [3]byte{id}, 1, n, start, err)
 	return r, err
 }

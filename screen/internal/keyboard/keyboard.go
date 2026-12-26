@@ -445,6 +445,14 @@ const (
 )
 
 func (k *KB) StreamLights(p *proto.LightPayload) error {
+	trace, _ := k.d.(interface {
+		LightDeadline()
+		LightDrain()
+		LightEnd()
+	})
+	if trace != nil {
+		defer trace.LightEnd()
+	}
 	var missed error
 	answered := 0
 	for i, f := range proto.LightFrames(p) {
@@ -461,6 +469,8 @@ func (k *KB) StreamLights(p *proto.LightPayload) error {
 			err := error(device.ErrTimeout)
 			if remaining := deadline.Sub(k.now()); remaining > 0 {
 				fr, err = k.d.ReadStream(remaining)
+			} else if trace != nil {
+				trace.LightDeadline()
 			}
 			if errors.Is(err, device.ErrTimeout) {
 				if missed == nil {
@@ -479,6 +489,9 @@ func (k *KB) StreamLights(p *proto.LightPayload) error {
 	}
 	if missed == nil {
 		return nil
+	}
+	if trace != nil {
+		trace.LightDrain()
 	}
 	for i := 0; i < maxDrain; i++ {
 		if _, err := k.d.ReadStream(drainTimeout); err != nil {

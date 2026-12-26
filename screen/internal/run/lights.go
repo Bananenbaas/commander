@@ -21,6 +21,8 @@ const quiet = 2500 * time.Millisecond
 
 const lockWait = 250 * time.Millisecond
 
+const restLimit = 2 * lockWait
+
 const restRead = time.Millisecond
 
 const silentDump = 2
@@ -32,9 +34,10 @@ func (l *loop) locked() bool {
 	now := l.now()
 	if !l.lockHeld() {
 		if l.lockOn {
-			held := now.Sub(l.lockFrom).Milliseconds()
-			l.trace.Mark(fmt.Sprintf("lock key released after %dms", held))
-			appdata.Detailf("a lock key was held for %dms: no lighting was sent meanwhile", held)
+			l.lightUntil = now.Add(lockWait)
+			held := now.Sub(l.lockFrom)
+			l.trace.LightingPause(false, held)
+			appdata.Detailf("a lock key was held for %dms: no lighting was sent meanwhile", held.Milliseconds())
 		}
 		l.lockOn = false
 		return now.Before(l.lockUntil)
@@ -44,7 +47,7 @@ func (l *loop) locked() bool {
 		return true
 	}
 	l.lockOn, l.lockFrom = true, now
-	l.trace.Mark("lock key held: lighting paused")
+	l.trace.LightingPause(true, 0)
 	l.lockPauses++
 	if !l.lockLogged {
 		l.lockLogged = true
@@ -55,6 +58,10 @@ func (l *loop) locked() bool {
 		l.lockSince, l.lockPauses = now, 0
 	}
 	return true
+}
+
+func (l *loop) lightingPaused() bool {
+	return l.locked() || !l.lightUntil.IsZero() && l.now().Before(l.lightUntil)
 }
 
 func (l *loop) lightTime(at time.Time) time.Time {
@@ -202,7 +209,7 @@ func (l *loop) frame(ctx context.Context) {
 		return
 	}
 	every := time.Second / time.Duration(l.eng.FPS())
-	if l.locked() {
+	if l.lightingPaused() {
 		now := l.now()
 		if l.pausedAt.IsZero() {
 			l.pausedAt = now
@@ -264,6 +271,7 @@ func (l *loop) stream(p *proto.LightPayload) (silent bool, err error) {
 	} else {
 		l.silentSets = 0
 	}
+	l.trace.Missed()
 	l.ackMissed++
 	if !l.ackLogged {
 		l.ackLogged = true
@@ -281,15 +289,33 @@ func (l *loop) rest() error {
 	if l.eng == nil || l.kb == nil || !l.streamed {
 		return nil
 	}
-	if err := l.settle(); err != nil {
-		return err
-	}
-	if _, ok := l.stored[l.active]; !ok {
-		if err := l.readLights(); err != nil {
-			return fmt.Errorf("reading the stored lighting of profile %d: %w", l.active, err)
+	deadline := l.now().Add(restLimit)
+	for {
+		if err := l.settle(); err != nil {
+			return err
+		}
+		if _, ok := l.stored[l.active]; !ok {
+			if err := l.readLights(); err != nil {
+				return fmt.Errorf("reading the stored lighting of profile %d: %w", l.active, err)
+			}
+		}
+		if !l.lightingPaused() {
+			return l.sendRest()
+		}
+		if !l.waitForRelease(deadline) {
+			return nil
 		}
 	}
-	return l.sendRest()
+}
+
+func (l *loop) waitForRelease(deadline time.Time) bool {
+	for l.now().Before(deadline) {
+		time.Sleep(min(10*time.Millisecond, deadline.Sub(l.now())))
+		if !l.lightingPaused() {
+			return true
+		}
+	}
+	return false
 }
 
 func (l *loop) settle() error {

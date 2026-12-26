@@ -1375,6 +1375,10 @@ last press came from the KB7, another keyboard, or a program. It says when
 Commander may have missed keys because a program run as administrator was
 in front.
 
+When Commander reports a stuck key or a Windows key held when Windows locked,
+it also logs recent KB7 commands and their timing. That history leaves out
+key names, touch positions, and the contents of reports and pictures.
+
 `kb7screen keytest` checks the key reader: it prints each key pressed on the
 KB7 for the given time (20 seconds by default) and saves nothing.
 

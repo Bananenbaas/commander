@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
@@ -163,10 +164,12 @@ type traceLog struct {
 	answered int
 }
 
-func (t *traceLog) Dump(reason string)   { t.h.logf("trace dump: %s", reason) }
-func (t *traceLog) Recent(reason string) { t.h.logf("trace recent: %s", reason) }
-func (t *traceLog) Mark(text string)     { t.marks = append(t.marks, text) }
-func (t *traceLog) Answered()            { t.answered++ }
+func (t *traceLog) Dump(reason string)                { t.h.logf("trace dump: %s", reason) }
+func (t *traceLog) LightingPause(bool, time.Duration) {}
+func (t *traceLog) Missed()                           {}
+func (t *traceLog) Recent(reason string)              { t.h.logf("trace recent: %s", reason) }
+func (t *traceLog) Mark(text string)                  { t.marks = append(t.marks, text) }
+func (t *traceLog) Answered()                         { t.answered++ }
 
 func tracedRun(h *harness) *traceLog {
 	tr := &traceLog{h: h}

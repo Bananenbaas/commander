@@ -73,6 +73,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   lists all its actions keeps working without a change.
 
 ### Changed
+- Both log levels now show recent KB7 commands and answer times when the keyboard misses a lighting answer or Commander reports a stuck key.
 - Many texts in the window, the system tray, the Setup, and the device test are
   clearer. The same thing now has the same name everywhere: you turn a device, a
   service, or a plugin on and off, for example. Some names in the window changed, such as "Restore a
@@ -130,6 +131,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   can't. Before, only Save did.
 
 ### Fixed
+- Commander could send one last lighting update while a lock key was held, which could make the KB7 stop responding.
 - Motherboard: the part called PCIe slots is now called PCIe lights, because the
   slots themselves don't light up. The colors you set for it stay.
 - You can now restore a deleted former default game profile that had no name.

@@ -62,6 +62,24 @@ func fakeLocks(t *testing.T) *func(bool) {
 	return &on
 }
 
+func TestHeldReportsKeyboardHistory(t *testing.T) {
+	on := fakeLocks(t)
+	f := newFake()
+	s, _ := newSupervisor(t, f)
+	defer s.Close()
+	c := newHeldFake(f.logf)
+	c.at = time.Now()
+	s.held = c.h
+	s.watchHeld(context.Background())()
+	d := s.trace.Wrap(&device.Fake{}, "run")
+	d.WriteStream([64]byte{0xa1, 1})
+	c.hold(10 * time.Second)
+	(*on)(true)
+	if n := f.logged("history: held key"); n != 2 || f.logged("set 1 bank 1") != 2 {
+		t.Errorf("want history for the hold and lock, got %q", f.logs)
+	}
+}
+
 func TestHeldKeyIsLoggedDuringASave(t *testing.T) {
 	fakeLocks(t)
 	f := newFake()

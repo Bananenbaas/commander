@@ -80,6 +80,8 @@ type Deps struct {
 
 type Trace interface {
 	Dump(reason string)
+	Missed()
+	LightingPause(held bool, duration time.Duration)
 	Recent(reason string)
 	Mark(text string)
 	Answered()
@@ -87,10 +89,12 @@ type Trace interface {
 
 type noTrace struct{}
 
-func (noTrace) Dump(string)   {}
-func (noTrace) Recent(string) {}
-func (noTrace) Mark(string)   {}
-func (noTrace) Answered()     {}
+func (noTrace) Dump(string)                       {}
+func (noTrace) LightingPause(bool, time.Duration) {}
+func (noTrace) Missed()                           {}
+func (noTrace) Recent(string)                     {}
+func (noTrace) Mark(string)                       {}
+func (noTrace) Answered()                         {}
 
 const (
 	defaultPoll = 2 * time.Second
@@ -166,6 +170,7 @@ type loop struct {
 	silentSets int
 	lockOn     bool
 	lockUntil  time.Time
+	lightUntil time.Time
 	lockLogged bool
 	lockPauses int
 	lockSince  time.Time

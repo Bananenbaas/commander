@@ -72,6 +72,28 @@ func (r *heldRig) want(lines ...string) {
 	r.lines = nil
 }
 
+func TestHistoryGetsOnlyThePressTime(t *testing.T) {
+	for _, key := range heldKeys {
+		t.Run(key.name, func(t *testing.T) {
+			r := newHeldRig(t)
+			var got []time.Time
+			r.h.OnHold(func(press time.Time) {
+				r.h.Reading(false)
+				got = append(got, press)
+			})
+			r.pass(500 * time.Millisecond)
+			press := r.now
+			r.press(key.key, key.vk)
+			r.pass(key.long + 2*time.Second)
+			r.release(key.key, key.vk)
+			r.pass(5 * time.Second)
+			if !slices.Equal(got, []time.Time{press}) {
+				t.Errorf("history for %v, want just %v", got, press)
+			}
+		})
+	}
+}
+
 func TestHeldWindowsKeyIsLoggedOnceAndOnRelease(t *testing.T) {
 	r := newHeldRig(t)
 	r.press(action.LWin, testLWin)
