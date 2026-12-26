@@ -57,7 +57,10 @@
   border-radius: 2px;
 }
 
-.bloupe.large > .bloupe-view { transform: translateX(var(--tx)) scale(var(--z)); }
+.bloupe.large > .bloupe-view {
+  transform: translateX(var(--tx)) scale(var(--z));
+  cursor: zoom-out;
+}
 
 .bloupe.large > .bloupe-view::before {
   opacity: 1;
