@@ -5,6 +5,7 @@ package plugin
 import (
 	"fmt"
 	"image/color"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -200,5 +201,73 @@ func TestUnreadableValueSymbols(t *testing.T) {
 	}
 	if lg.count("is not a field") != 0 || lg.count("cannot be read as a PNG") != 1 || lg.count("invalid id") != 2 {
 		t.Errorf("logged %q", problems(lg))
+	}
+}
+
+func TestASymbolThatCanBeReadLater(t *testing.T) {
+	const down = `{"value":{"id":"gear","text":"Down","symbol":"gear_down"}}`
+	for name, c := range map[string]struct {
+		before, between func(file string)
+		is              bool
+	}{
+		"a file that was away": {
+			func(file string) { os.Remove(file) },
+			func(file string) { putFile(t, file, iconPNG(t, 12, 12)) }, true,
+		},
+		"a file that was no icon": {
+			func(file string) { putFile(t, file, []byte("not a picture")) },
+			func(file string) { putFile(t, file, iconPNG(t, 12, 12)) }, false,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m, p, lg := helloPlug(t)
+			file := filepath.Join(p.man.Dir, "symbols", "gear_down.png")
+			putFile(t, file, iconPNG(t, 12, 12))
+			handled(t, m, p, helloWithIcons)
+			c.before(file)
+			b := gearButton()
+			for range 3 {
+				handled(t, m, p, down)
+				if got := m.Fill(b); got.Symbol != b.Symbol || got.Title != "Gear Down" {
+					t.Errorf("before: %+v", got)
+				}
+			}
+			c.between(file)
+			handled(t, m, p, down)
+			if got := m.Fill(b); (got.Symbol == file) != c.is {
+				t.Errorf("afterward: %q", got.Symbol)
+			}
+			if n := lg.count("gear_down.png"); n != 1 {
+				t.Errorf("%d log lines, want one: %q", n, problems(lg))
+			}
+		})
+	}
+}
+
+func TestSymbolsOfAFolderThatCanBeReadLater(t *testing.T) {
+	m, p, _ := helloPlug(t)
+	dir := p.man.Dir
+	p.man.Dir = filepath.Join(dir, "later")
+	handled(t, m, p, helloWithIcons)
+	file := filepath.Join(p.man.Dir, "symbols", "gear_down.png")
+	putFile(t, file, iconPNG(t, 12, 12))
+	handled(t, m, p, `{"value":{"id":"gear","text":"Down","symbol":"gear_down"}}`)
+	if got := m.Fill(gearButton()); got.Symbol != file {
+		t.Errorf("%q", got.Symbol)
+	}
+}
+
+func TestAnotherPictureIsAnotherValue(t *testing.T) {
+	m, p, _ := helloPlug(t)
+	handled(t, m, p, helloWithIcons)
+	seen := map[string]string{}
+	for _, name := range []string{"a.png", "b.png"} {
+		putFile(t, filepath.Join(p.man.Dir, name), iconPNG(t, 12, 12))
+		handled(t, m, p, `{"value":{"id":"gear","picture":"`+name+`"}}`)
+		is := liveValue(t, m, "gear")
+		if other := seen[is]; other != "" || !strings.Contains(is, `"picture":true`) {
+			t.Errorf("%s is %s, as %q", name, is, other)
+		}
+		seen[is] = name
 	}
 }

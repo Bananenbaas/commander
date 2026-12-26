@@ -42,6 +42,7 @@ type Live struct {
 	Text    string `json:"text"`
 	Symbol  string `json:"symbol,omitempty"`
 	Picture bool   `json:"picture,omitempty"`
+	Drawing uint32 `json:"drawing,omitempty"`
 	Color   string `json:"color,omitempty"`
 	Scale
 }

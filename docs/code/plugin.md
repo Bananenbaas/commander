@@ -29,7 +29,7 @@
 
 ## Icons
 
-- `iconSet` is read once per run. The files can't change during a run without the plugin being asked about again, and a flood of hellos then doesn't read the folder each time.
+- `iconSet` is read once per run. The files can't change during a run without the plugin being asked about again, and a flood of hellos then doesn't read the folder each time. A failure to open or read isn't kept: a program can hold a file for a moment, so the next value that names the icon tries again. A file that was read and is no usable icon stays refused for the run.
 - `os.Root` opens the icons, so a link that is put in place between the check and the opening can't lead out either.
 - A broken PNG is found only when it is asked for: `iconsIn` looks only at the size of the file, so a start doesn't decode hundreds of icons.
 

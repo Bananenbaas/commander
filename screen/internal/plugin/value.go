@@ -5,6 +5,7 @@ package plugin
 import (
 	"encoding/json"
 	"fmt"
+	"hash/crc32"
 	"math"
 	"reflect"
 	"time"
@@ -148,6 +149,9 @@ func (m *Manager) Values(id string) map[string]Live {
 	}
 	for v, now := range p.values {
 		l := Live{Text: now.Text, Symbol: now.Symbol, Picture: now.Picture != "", Scale: now.Scale}
+		if l.Picture {
+			l.Drawing = crc32.ChecksumIEEE([]byte(now.Picture))
+		}
 		if c := now.Color; c != nil {
 			l.Color = fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B)
 		}

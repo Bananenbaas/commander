@@ -33,6 +33,8 @@ const (
 var (
 	ErrNoIcon  = errors.New("the plugin has no such icon")
 	ErrBadIcon = errors.New("the icon can't be used")
+
+	errUnreadIcon = fmt.Errorf("%w: its file can't be read", ErrBadIcon)
 )
 
 type Icon struct {
@@ -57,30 +59,32 @@ func (s *iconSet) mark(h *helloIn) {
 }
 
 func (m *Manager) iconsOf(p *plug) *iconSet {
-	if p.icons == nil {
-		p.icons = &iconSet{
-			symbols:       m.iconsIn(p, symbolsFolder),
-			pictures:      m.iconsIn(p, picturesFolder),
-			usableSymbols: map[string]bool{},
-		}
+	if p.icons != nil {
+		return p.icons
 	}
-	return p.icons
+	symbols, hasSymbols := m.iconsIn(p, symbolsFolder)
+	pictures, hasPictures := m.iconsIn(p, picturesFolder)
+	icons := &iconSet{symbols: symbols, pictures: pictures, usableSymbols: map[string]bool{}}
+	if hasSymbols && hasPictures {
+		p.icons = icons
+	}
+	return icons
 }
 
-func (m *Manager) iconsIn(p *plug, folder string) map[string]bool {
-	found := map[string]bool{}
+func (m *Manager) iconsIn(p *plug, folder string) (found map[string]bool, isRead bool) {
+	found = map[string]bool{}
 	root, err := os.OpenRoot(p.man.Dir)
 	if err != nil {
-		return found
+		return found, false
 	}
 	defer root.Close()
 	dir, err := root.Open(folder)
 	if errors.Is(err, fs.ErrNotExist) {
-		return found
+		return found, true
 	}
 	if err != nil {
 		m.logOnce(p, "icons "+folder, fmt.Sprintf("its folder %s cannot be read; its icons are left out: %v", folder, err))
-		return found
+		return found, false
 	}
 	defer dir.Close()
 	entries, _ := dir.ReadDir(MaxPluginFiles)
@@ -94,6 +98,7 @@ func (m *Manager) iconsIn(p *plug, folder string) map[string]bool {
 		switch {
 		case err != nil:
 			m.badIcon(p, name, "cannot be read")
+			found[id] = false
 		case !fi.Mode().IsRegular():
 		case fi.Size() > maxIconSize:
 			m.badIcon(p, name, "is larger than 1 MiB")
@@ -101,7 +106,7 @@ func (m *Manager) iconsIn(p *plug, folder string) map[string]bool {
 			found[id] = true
 		}
 	}
-	return found
+	return found, true
 }
 
 func pluginSymbol(path, plugin string) bool {
@@ -136,7 +141,7 @@ func (r reader) symbol(dir string) string {
 	}
 	name := symbolsFolder + "/" + id + ".png"
 	icons := r.m.iconsOf(r.p)
-	if !icons.symbols[id] {
+	if _, isThere := icons.symbols[id]; !isThere {
 		r.m.badIcon(r.p, name, "cannot be read")
 		return ""
 	}
@@ -144,7 +149,9 @@ func (r reader) symbol(dir string) string {
 	if !checked {
 		_, err := r.m.loadIcon(r.p, dir, name)
 		ok = err == nil
-		icons.usableSymbols[id] = ok
+		if !errors.Is(err, errUnreadIcon) {
+			icons.usableSymbols[id] = ok
+		}
 	}
 	if !ok {
 		return ""
@@ -179,7 +186,7 @@ func (m *Manager) loadIcon(p *plug, dir, name string) (Icon, error) {
 	data, err := readIcon(dir, name)
 	if err != nil {
 		m.badIcon(p, name, "cannot be read")
-		return Icon{}, ErrBadIcon
+		return Icon{}, errUnreadIcon
 	}
 	if len(data) > maxIconSize {
 		m.badIcon(p, name, "is larger than 1 MiB")
