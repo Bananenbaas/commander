@@ -53,8 +53,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   [Going back to an earlier version of Commander](screen/README.md#going-back-to-an-earlier-version-of-commander).
 - Plugins: when a plugin's files change, Commander turns the plugin off until you
   turn it on again. An orange dot at Settings in the sidebar, and at the Plugins tab
-  there, now tells you, until you've seen the plugin on that tab. The settings of a button that uses the plugin now
-  also say why it's off.
+  there, now tells you. It goes when you leave that tab after you've seen the
+  plugin there, or when you turn the plugin on. The settings of a button that uses
+  the plugin now also say why it's off.
 - For people who write plugins: a plugin can now group its values and actions,
   give examples, bring its own icons, send the number behind a value, and ask
   which of its values are in view. Commander doesn't show the numbers yet. The

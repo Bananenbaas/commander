@@ -1047,7 +1047,9 @@ The Plugins tab in Settings has the same dot after its name, 8 px wide, 6 px beh
 name and level with the middle of the small letters. It stands in the line, as the warning
 triangle of a tab does, so the tabs after it move by its room while it shows, and the line
 under the selected tab and the ring of the focus take it in. With the triangle too, the
-order is name, dot, triangle, 6 px apart. It pulses the first time Settings shows it, not on every visit. Against the page it
+order is name, dot, triangle, 6 px apart. Both dots stay while the Plugins tab is open,
+even once the plugin's line was seen, and go when the tab is left; turning the plugin on
+takes them away at once. It pulses the first time Settings shows it, not on every visit. Against the page it
 has 9.2 dark and 4.5 light, halfway a pulse 6.5 and 5.2.
 
 Measured on renderings in both themes at 900 x 760 and 1600 x 760: every

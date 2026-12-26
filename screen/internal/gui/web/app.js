@@ -1812,7 +1812,8 @@
     return s;
   }
 
-  var attention = window.CommanderAttention.create({ call: call, el: el, svgEl: svgEl, main: main, plugins: plugins });
+  var attention = window.CommanderAttention.create({ call: call, el: el, svgEl: svgEl, main: main, plugins: plugins,
+    atPlugins: function () { return app.page === "settings" && app.settingsTab === "plugins"; } });
 
   // deviceRow is a device's row: one button with its mark and its name.
   // The mark is part of the row, as every row's column is: clicking it is

@@ -8,6 +8,7 @@
   function create(o) {
     var since = {};
     var told = {};
+    var seenHere = {};
 
     function dot() {
       return o.svgEl("circle", { "class": "offer-dot", cx: "13.4", cy: "2.9", r: "2.9" });
@@ -35,8 +36,24 @@
       });
     }
 
+    // A plugin seen on the open tab keeps the dots until that tab is left, so
+    // the tabs don't move under the pointer.
+    function dotted() {
+      if (!o.atPlugins()) {
+        seenHere = {};
+      }
+      o.plugins().forEach(function (p) {
+        if (!p.off || p.on) {
+          delete seenHere[p.id];
+        }
+      });
+      return o.plugins().some(function (p) {
+        return !!p.unseen || !!seenHere[p.id];
+      });
+    }
+
     function settingsRow(item) {
-      if (!unseen().length) {
+      if (!dotted()) {
         still("settings");
         still("tab");
         return item;
@@ -54,7 +71,7 @@
 
     function pluginsTab(tabs) {
       var tab = tabs.querySelector('[data-key="tab:Settings:plugins"]');
-      if (!tab || !unseen().length) {
+      if (!tab || !dotted()) {
         return;
       }
       var slot = o.el("span", "nav-mark tab-dot");
@@ -78,6 +95,7 @@
           delete told[p.id];
         } else if (told[p.id] !== p.unseen && isInView(note)) {
           told[p.id] = p.unseen;
+          seenHere[p.id] = true;
           o.call("pluginSeen", { id: p.id, files: p.unseen }).catch(function () {});
         }
       });

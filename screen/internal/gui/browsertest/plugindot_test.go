@@ -13,7 +13,7 @@ func init() {
 	comparedTests = append(comparedTests,
 		TestDotAtSettings, TestDotAtSettingsHasTheFormOfTheOneAtUpdates, TestDotAtSettingsPulses, TestDotAtSettingsKeepsStillWithReducedMotion, TestContrastOfTheDotAtSettings,
 		TestDotGoesOnceTheLineWasSeen, TestDotOfTwoPlugins, TestDotGoesWhenThePluginIsTurnedOn, TestDotStaysWhenSeenIsNotSaved, TestDotStaysWhileTheWindowIsHidden,
-		TestDotAtThePluginsTab, TestDotAtThePluginsTabStandsInTheLine, TestDotAtThePluginsTabStandsBeforeTheMark, TestDotAtThePluginsTabPulsesOnce, TestDotAtThePluginsTabGoesWithTheOther, TestContrastOfTheDotAtThePluginsTab,
+		TestDotAtThePluginsTab, TestDotAtThePluginsTabStandsInTheLine, TestDotAtThePluginsTabStandsBeforeTheMark, TestDotStaysWhileThePluginsTabIsOpen, TestDotWhenTheFilesChangeWhileThePluginsTabIsOpen, TestDotAtThePluginsTabPulsesOnce, TestDotAtThePluginsTabGoesWithTheOther, TestContrastOfTheDotAtThePluginsTab,
 		TestLayoutOfThePluginThatIsOff, TestLayoutOfTheDotAtThePluginsTab)
 }
 
@@ -220,19 +220,57 @@ func TestDotGoesOnceTheLineWasSeen(t *testing.T) {
 		p.atSettings("on another tab of Settings", true)
 		same(t, "the calls on another tab", p.asked("pluginSeen"), []string{})
 		clicking(pluginsTab)(p)
-		p.atSettings("once the line was seen", false)
+		p.atSettings("once the line was seen, on its tab", true)
 		same(t, "the calls", p.asked("pluginSeen"), []string{seenCall("sc", "v2")})
 		p.focus("after that", "tab:Settings:plugins")
-		p.visitTab("settings", "")
 		p.visitTab("updates", "")
 		p.atSettings("on another page", false)
 		p.fromNow()
 		p.pluginsNow(smallPlugin(), turnedOff(thePlugin(), off, "v3"))
 		p.atSettings("when the files changed again", true)
 		p.visitTab("settings", "")
-		p.atSettings("when that was seen", false)
+		p.atSettings("when that was seen, on its tab", true)
 		same(t, "the calls after that", p.asked("pluginSeen"), []string{seenCall("sc", "v3")})
+		p.visitTab("updates", "")
+		p.atSettings("after leaving the tab again", false)
 	})
+}
+
+func TestDotStaysWhileThePluginsTabIsOpen(t *testing.T) {
+	each(t, map[string]string{"to another tab": `[data-key="tab:Settings:general"]`, "to another page": keyed("nav:updates")}, func(t *testing.T, away string) {
+		p := open(t, screen{setup: withPlugins(offPlugin("sc", "SC Link (unofficial)", "v2"), smallPlugin())})
+		p.visitTab("settings", "")
+		before := p.tabPlaces()
+		p.next("pluginSeen", object{"wait": true})
+		clicking(pluginsTab)(p)
+		p.release("pluginSeen", 1)
+		p.forward(time.Second)
+		p.pluginsNow(offPlugin("sc", "SC Link (unofficial)", ""), smallPlugin())
+		p.atPluginsTab("once Commander saved it", true)
+		p.atSettings("once Commander saved it", true)
+		same(t, "the tabs once Commander saved it", p.tabPlaces(), before)
+		clicking(away)(p)
+		p.atSettings("after leaving", false)
+		p.visitTab("settings", "")
+		clicking(pluginsTab)(p)
+		p.atPluginsTab("when it is opened again", false)
+		p.atSettings("when it is opened again", false)
+	})
+}
+
+func TestDotWhenTheFilesChangeWhileThePluginsTabIsOpen(t *testing.T) {
+	p := open(t, screen{setup: withPlugins(offPlugin("sc", "SC Link (unofficial)", "v2"))})
+	p.visitTab("settings", "Settings:plugins")
+	p.pluginsNow(offPlugin("sc", "SC Link (unofficial)", "v3"))
+	p.atPluginsTab("with new files", true)
+	p.atSettings("with new files", true)
+	p.pluginsNow(offPlugin("sc", "SC Link (unofficial)", ""))
+	p.atPluginsTab("once those were saved too", true)
+	p.pluginsNow(thePlugin())
+	p.atPluginsTab("once it is on", false)
+	p.atSettings("once it is on", false)
+	p.pluginsNow(offPlugin("sc", "SC Link (unofficial)", ""))
+	p.atPluginsTab("turned off again, with nothing new", false)
 }
 
 func TestDotOfTwoPlugins(t *testing.T) {
@@ -248,8 +286,10 @@ func TestDotOfTwoPlugins(t *testing.T) {
 	p.js(`document.getElementById("main").scrollTop = 1e6`, nil)
 	p.drawn()
 	p.forward(time.Second)
-	p.atSettings("with the second line in view", false)
+	p.atSettings("with the second line in view", true)
 	same(t, "the calls after scrolling", p.asked("pluginSeen"), []string{seenCall("first", "v2"), seenCall("last", "v2")})
+	p.visitTab("updates", "")
+	p.atSettings("after leaving with both seen", false)
 }
 
 func TestDotGoesWhenThePluginIsTurnedOn(t *testing.T) {
@@ -277,8 +317,10 @@ func TestDotStaysWhenSeenIsNotSaved(t *testing.T) {
 	same(t, "the calls", p.asked("pluginSeen"), []string{seenCall("sc", "v2")})
 	p.visitTab("updates", "")
 	p.visitTab("settings", "")
-	p.atSettings("after the next visit", false)
+	p.atSettings("on the next visit of the tab", true)
 	same(t, "the calls after the next visit", p.asked("pluginSeen"), []string{seenCall("sc", "v2"), seenCall("sc", "v2")})
+	p.visitTab("updates", "")
+	p.atSettings("after leaving once it was saved", false)
 }
 
 func TestDotStaysWhileTheWindowIsHidden(t *testing.T) {
@@ -294,7 +336,10 @@ func TestDotStaysWhileTheWindowIsHidden(t *testing.T) {
 	same(t, "the calls", p.asked("pluginSeen"), []string{})
 	p.js(`window.testHidden = false, document.dispatchEvent(new Event("visibilitychange")), 0`, nil)
 	p.forward(time.Second)
-	p.atSettings("once the window shows", false)
+	p.atSettings("once the window shows", true)
+	same(t, "the calls once it shows", p.asked("pluginSeen"), []string{seenCall("sc", "v2")})
+	p.visitTab("updates", "")
+	p.atSettings("after leaving the tab", false)
 }
 
 func (p *page) atPluginsTab(when string, dot bool) {
@@ -412,8 +457,9 @@ func TestDotAtThePluginsTabStandsBeforeTheMark(t *testing.T) {
 	within(t, "the end of the tab", at.Tab.Right, at.Mark.Right, 0.1)
 	p.release("pluginSeen", 1)
 	p.forward(time.Second)
+	clicking(`[data-key="tab:Settings:general"]`)(p)
 	alone := p.tabLine()
-	within(t, "the dot once the line was seen", alone.Circle.Right-alone.Circle.Left, 0, 0.1)
+	within(t, "the dot once the tab was left", alone.Circle.Right-alone.Circle.Left, 0, 0.1)
 	within(t, "the space before a triangle without the dot", alone.Mark.Left-alone.Name.Right, 4, 0.1)
 }
 
@@ -449,9 +495,13 @@ func TestDotAtThePluginsTabGoesWithTheOther(t *testing.T) {
 	p.atSettings("before the answer", true)
 	p.release("pluginSeen", 1)
 	p.forward(time.Second)
-	p.atPluginsTab("once the line was seen", false)
-	p.atSettings("once the line was seen", false)
+	p.atPluginsTab("once the line was seen, on its tab", true)
+	p.atSettings("once the line was seen, on its tab", true)
 	p.focus("after that", "tab:Settings:plugins")
+	clicking(`[data-key="tab:Settings:general"]`)(p)
+	p.atPluginsTab("on another tab", false)
+	p.atSettings("on another tab", false)
+	clicking(pluginsTab)(p)
 	p.pluginsNow(offPlugin("sc", "SC Link (unofficial)", ""))
 	p.atPluginsTab("while it stays off", false)
 	p.next("setPlugin", object{"error": "setPlugin: the drive is full"})

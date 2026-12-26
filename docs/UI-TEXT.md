@@ -408,7 +408,8 @@ The dot on the icon of Updates means that an update is on offer. The words for i
 Commander turned a plugin off itself: its files changed, or Commander needs your
 permission again. The name of the Plugins tab in Settings has it too, as Settings opens on
 another tab. A screen reader hears "plugin turned off" after "Settings" and after
-"Plugins". The dot has no other words: the plugin's line in Settings says why.
+"Plugins". The dot has no other words: the plugin's line in Settings says why. Both dots
+stay while the Plugins tab is open, and go when you leave it after that line was in view.
 
 ### Facts that the window and the system tray both tell (2026-12-13)
 
