@@ -509,7 +509,8 @@
 
     var ed = {
       profile: -1,
-      saved: null, // the deviceLight answer the draft started from
+      saved: null, // the last deviceLight answer
+      opened: null,
       base: null, // the draft of what is saved
       draft: null,
       loadError: "",
@@ -533,6 +534,13 @@
 
     var reading = window.CommanderCommon.newest();
     var words = window.CommanderButtonWords.page;
+    var saves = window.CommanderPageSave.create(api, "lighting", {
+      dirty: isDirty, save: save,
+      turn: function () { return ed.gen; },
+      ended: function () { ed.saving = null; },
+      say: function (text) { ed.barError = text; },
+      draw: draw
+    });
     var info = null; // the lightingInfo answer
     var infoError = "";
     var infoAsked = false;
@@ -2339,7 +2347,11 @@
         // changed outside Commander and the draft follows it.
         var stay = !!ed.draft && ed.draft.kind === "light" && (wasDirty || !fresh);
         ed.loadError = "";
-        ed.taken = wasDirty && window.CommanderButtonDraft.replaced(ed.saved, res) || ed.taken;
+        if (!wasDirty) {
+          openedAs(res);
+        }
+        ed.taken = window.CommanderButtonDraft.replaced(ed.opened, res);
+        ed.changed = !!ed.opened.version && ed.opened.version !== res.version;
         ed.saved = res;
         ed.base = fromSaved(res);
         if (stay) {
@@ -2415,35 +2427,19 @@
     }
 
     // refresh reads the lighting again when nothing is being edited, so a
-    // change made outside Commander shows.
-    // outside looks whether the file was changed outside Commander while
-    // the user has unsaved edits here: the edits stay, and the bar says
-    // so. Save then replaces that change, Discard loads it.
-    function outside() {
-      var was = ed.saved ? ed.saved.version : "";
-      var p = load();
-      if (p && p.then) {
-        p.then(function (read) {
-          if (read && ed.saved && was && ed.saved.version !== was && isDirty() && !ed.saving) {
-            ed.changed = true;
-            draw();
-          }
-        });
-      }
-    }
-
+    // change made outside Commander shows. Unsaved edits stay, and the bar
+    // says so: Save then replaces that change, Discard loads it.
     function refresh() {
       if (!info) {
         loadInfo();
       }
-      if (ed.profile < 0 || ed.saving || ed.changed) {
-        return;
+      if (ed.profile >= 0 && !ed.saving) {
+        load();
       }
-      if (isDirty()) {
-        outside();
-        return;
-      }
-      load();
+    }
+
+    function openedAs(file) {
+      ed.opened = { file: file.file, name: file.name, version: file.version };
     }
 
     function discard() {
@@ -2454,6 +2450,7 @@
       ed.draft = copy(ed.base);
       ed.picking = "";
       adv.reset();
+      openedAs(ed.saved);
       ed.changed = false;
       ed.taken = null;
       ed.errors = {};
@@ -2497,7 +2494,6 @@
         showErrors(by);
         return Promise.resolve(false);
       }
-      var gen = ed.gen;
       var sent = copy(ed.draft);
       var args = lightPayload(sent, names);
       args.device = "kb7";
@@ -2512,17 +2508,17 @@
         }
       }
       ed.barError = "";
-      ed.saving = api.call("saveDeviceLight", args).then(function (res) {
-        ed.saving = null;
-        if (gen !== ed.gen) {
-          return false;
-        }
-        res = res && typeof res === "object" ? res : {};
+      ed.saving = saves.send("saveDeviceLight", args, function (res, late) {
         if (res.ok) {
+          if (late && !isDirty()) {
+            ed.draft = copy(sent);
+          }
+          ed.barError = "";
           ed.errors = {};
           ed.changed = false;
           ed.taken = null;
           ed.saved.version = str(res.version);
+          openedAs(ed.saved);
           ed.base = copy(sent);
           ed.notes = saveNotes(res, atRest());
           // The lighting as written. Until it is read, the views stay as
@@ -2545,16 +2541,7 @@
             errorsByControl(res.errors, sent.kind === "simple" ? sent.simple : null));
           return false;
         }
-        ed.barError = api.plainError("Could not save", str(res.error) || "The reason is unknown");
-        draw();
-        return false;
-      }, function (err) {
-        ed.saving = null;
-        if (gen === ed.gen) {
-          ed.barError = api.plainError("Could not save", err);
-          draw();
-        }
-        return false;
+        return saves.refused(res);
       });
       draw();
       return ed.saving;

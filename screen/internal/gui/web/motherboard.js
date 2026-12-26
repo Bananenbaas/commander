@@ -37,6 +37,13 @@
     var kit = window.CommanderLightParts.create(el);
     var pg = { zone: "", drafts: {}, saving: null, heldBy: null, note: "", waits: false, connected: false, error: "", dirty: false, drawn: "", wasHeld: false };
 
+    var saves = window.CommanderPageSave.create(api, DEVICE, {
+      dirty: isDirty, save: save,
+      ended: function () { pg.saving = null; },
+      say: function (text) { pg.error = text; },
+      draw: draw
+    });
+
     var node = el("div", "dpage");
     var status = el("p", "note");
     status.setAttribute("aria-live", "polite");
@@ -367,21 +374,35 @@
       pg.wasHeld = now;
     }
 
-    function saveEnded(res) {
-      pg.saving = null;
+    function keepSaved(list) {
+      board().zones = saved().map(function (z) {
+        var draft = pg.drafts[z.id] || {};
+        var sent = list.filter(function (s) {
+          return s.id === z.id;
+        })[0] || {};
+        FIELDS.forEach(function (f) {
+          if (f in sent && draft[f] === sent[f]) {
+            delete draft[f];
+          }
+        });
+        return Object.assign({}, z, sent);
+      });
+    }
+
+    function saveEnded(res, list) {
       var ok = res.ok === true;
+      pg.error = "";
       if (ok) {
-        board().zones = zones();
-        pg.drafts = {};
+        keepSaved(list);
       }
       if (res.held || res.refused === "held") {
         pg.heldBy = state().motherboard;
         api.readState();
       } else if (ok) {
         pg.waits = !res.sent;
-        pg.note = res.sent ? "Saved to " + names.inSentence(DEVICE) + "." : api.savedLater(DEVICE);
+        pg.note = isDirty() ? "" : res.sent ? "Saved to " + names.inSentence(DEVICE) + "." : api.savedLater(DEVICE);
       } else {
-        pg.error = api.plainError("Could not save", str(res.error) || "The reason is unknown");
+        return saves.refused(res);
       }
       draw();
       return ok;
@@ -400,10 +421,8 @@
       }
       pg.note = "";
       pg.error = "";
-      pg.saving = api.call("saveMotherboard", { zones: list }).then(function (res) {
-        return saveEnded(res || {});
-      }, function (err) {
-        return saveEnded({ ok: false, error: err });
+      pg.saving = saves.send("saveMotherboard", { zones: list }, function (res) {
+        return saveEnded(res, list);
       });
       draw();
       return pg.saving;

@@ -84,7 +84,7 @@ func TestDefaultProfileTexts(t *testing.T) {
 		`}, defaultQuestionMore(deskName()));`,
 		`return id !== "" && id !== "desktop" && !!res && typeof res.kb7 === "number";`,
 		`defaultBtn.hidden = !canBeDefault(ed.saved, ed.id) || typeof ed.draft.kb7 !== "number";`,
-		`api.call("setDefaultProfile", { id: ed.id, version: str(ed.saved.version) })`,
+		`defaults.send("setDefaultProfile", { id: ed.id, version: str(ed.saved.version) }, `,
 		`api.onSaved(oldId, "desktop");`,
 		// The rows that fall back to the default profile name it.
 		`var def = namedDesktop("Desktop", deskName());`,

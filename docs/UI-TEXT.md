@@ -213,10 +213,14 @@ typed error or a sentinel, and the layer above words it (`errors.Is` and
 - A button whose icon or picture can't be used, in the card "What this button
   shows" and in the popup: "Could not draw this button. That icon can't be
   read.", "... The picture can't be read.", "... star.png is missing.", or the
-  sentence about a file that is too large.
+  sentence about a file that is too large. The lock screen picture on the DisplayPad's
+  Screen tab has the same reasons: "Could not use this file. The picture can't be read."
 - A save on a page of the KB7, the DisplayPad, or a game profile, when another program
   keeps the file open: "Could not save. Another program is using
   C:\Games\Commander\devices\kb7\profiles\desktop.toml.", as in a message box (below).
+  When Windows protects the file, the reason is "Windows won't let Commander open
+  C:\Games\Commander\devices\kb7\profiles\desktop.toml.", and when there is no room
+  "The drive is full." Any other cause keeps its own text.
 - The end of a save, when the files are saved and Commander still has to send
   them: "Could not send the changes to your devices yet. Commander tries
   again within a minute."
@@ -494,6 +498,9 @@ same sentence as its reason: "Could not duplicate. Commander isn't responding."
 
 When Commander responds again, the window reads the page again, so the line goes
 and so does an error about something it couldn't read. Unsaved changes stay.
+When a save gets its answer only then, the page takes it as if it came in time:
+"Could not save. Commander isn't responding." goes when the save went through, or
+makes room for the real reason. What was changed after that save still counts as unsaved.
 
 ### Notices (a card on a device page, a system tray notification)
 
@@ -629,7 +636,9 @@ the outside changes." When a save also changes another game profile, and that is
 one that changed, the first sentence names it: "Desktop on the DisplayPad was changed
 outside Commander in the meantime." When Commander no longer has that game profile:
 "A game profile on the DisplayPad was removed or changed outside Commander in the
-meantime."
+meantime." The G703's page normally shows the mouse's new settings right away ("You now see
+its current settings."). It has the second sentence of the other pages when you changed
+more while a save had no answer yet.
 
 When another game profile took its place on the device, nothing was changed outside
 Commander, and Save puts the changes in that other one. The Buttons page then says:
@@ -642,7 +651,9 @@ in that game profile, or Discard to throw them away." The popup of a button has 
 first sentence only. Both come from `web/buttons/words.js`. The Lighting page saves the
 lighting as a whole, so its second sentence says what goes: "Select Save to replace all
 lighting in Deep Dive with the lighting shown here, or Discard to throw your changes
-away." ("... all lighting in that game profile ..." without a name.)
+away." ("... all lighting in that game profile ..." without a name.) The line always names
+the game profile that has the place now, also after yet another one took it, and it goes
+when Space Trader is back.
 
 ### A button (2026-12-25)
 

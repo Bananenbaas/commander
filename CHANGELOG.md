@@ -140,7 +140,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   profile was changed.
 - DisplayPad: a change of the brightness no longer undoes a new lock screen
   picture, and the other way around. When Commander can't show the lock screen
-  picture, the Screen tab now says so.
+  picture, the Screen tab now says why.
 - When Commander can't restore a deleted game profile, the page now says why.
 - When a new game profile can't be saved because another one just took its place on
   the KB7, you can now select Save again, and it gets a free place.
@@ -162,8 +162,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Buttons: when Commander can't read a game profile, it now says which one.
 - Buttons: when the icon or picture of a button can't be used, Commander now says why
   in plain words. Before, it showed a technical message.
-- When Commander can't save because another program keeps the file open, it now says
-  so and names the file. Before, it showed a technical message.
+- When Commander can't save because another program keeps the file open, Windows
+  protects the file, or the drive is full, it now says so in plain words. Before, it
+  showed a technical message.
+- Motherboard: when a save fails, the page now says why. Before, it could say that the
+  reason is unknown.
 - When an update can't be installed, Commander now says why in plain words. Before, it
   showed a technical message.
 - KB7: when Commander is interrupted while sending a picture, the message now says so
@@ -223,8 +226,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   black, so it looked filled.
 - KB7, Lighting: the Length of a wave with three colors is no longer cut off, also
   while the bar with Save and Discard shows.
-- KB7, Lighting: the Effect card of a Highlight keys or Status light layer no longer
-  scrolls at the usual size of the window. A "?" now explains that the effect only
+- KB7, Lighting: the Effect card of a Highlight keys or Status light layer, or of a
+  Wave layer on keys you selected, no longer scrolls at the usual size of the window. A "?" now explains that the effect only
   lights the keys you select.
 
 ## [0.3.0-beta.3] - 2026-12-25

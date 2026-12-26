@@ -90,11 +90,11 @@ function make() {
     savedLater: function () { return ""; },
     plainError: function (a, b) { return a + b; },
     onDirtyChange: function () {},
+    save: function (from, name, args, on) {
+      saves.push(args.zones);
+      return Promise.resolve({ ok: true, sent: true }).then(on.took);
+    },
     call: function (name, args) {
-      if (name === "saveMotherboard") {
-        saves.push(args.zones);
-        return Promise.resolve({ ok: true, sent: true });
-      }
       return Promise.resolve(Object.assign({ ok: true, service: "RGBFusion.exe" }, answer));
     }
   });
@@ -136,7 +136,7 @@ func runPage(t *testing.T, script string, out any) {
 		t.Skip("node is not installed")
 	}
 	src := pageStand
-	for _, name := range []string{"buttons/crop.js", "lightparts.js", "service.js", "motherboard.js"} {
+	for _, name := range []string{"pagesave.js", "buttons/crop.js", "lightparts.js", "service.js", "motherboard.js"} {
 		src += page(t, name) + "\n"
 	}
 	src += "(async function () {\n" + script + "\n})().then(function (got) { console.log(JSON.stringify(got)); }, function (err) { console.error(err); process.exit(1); });\n"

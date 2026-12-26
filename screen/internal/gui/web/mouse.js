@@ -137,6 +137,10 @@
     return The() + " was changed outside Commander since you opened this page. You now see its current settings.";
   }
 
+  function changedMeanwhile() {
+    return The() + " was changed outside Commander since you opened this page. " + window.CommanderButtonWords.page.saveOrDiscard;
+  }
+
   function readBack() {
     return "Could not save. " + The() + " didn't accept the changes. Nothing has been changed.";
   }
@@ -1896,16 +1900,14 @@
           // A change made while the mouse was read stays.
           take(res, isDirty());
         }
-        draw();
-        tell();
+        drawAndTell();
       }, function (err) {
         if (gen !== pg.gen) {
           return;
         }
         pg.running = "";
         pg.loadError = api.plainError(leadRead(), err);
-        draw();
-        tell();
+        drawAndTell();
       });
     }
 
@@ -1928,21 +1930,38 @@
 
     // Saving and restoring
 
+    var saves = window.CommanderPageSave.create(api, "mouse", {
+      dirty: isDirty, save: save, ended: workEnded, draw: drawAndTell,
+      say: function (text) { pg.error = text; }
+    });
+
+    function workEnded(late) {
+      if (!late) {
+        api.setWork(false);
+        pg.running = "";
+      }
+    }
+
+    function drawAndTell() {
+      draw();
+      tell();
+    }
+
     // refused takes the answer of a save or a restore that did not go
     // through: the answer's reading of the mouse, and the line to show.
-    function refused(res, lead) {
+    function refused(res, lead, isEdited) {
       var code = str(res.refused);
       // A refusal that wrote nothing keeps the draft, unless the mouse is
       // not what the draft was made from or cannot be changed now. A save
       // that reached the mouse (notLoaded) has nothing left to keep.
       var drop = code === "changed" || code === "ghub" || code === "notLoaded" || lead === LEAD_RESTORE;
-      take(res.mouse, !drop);
+      take(res.mouse, !drop || isEdited);
       var line = code ? refusalLine(code, res.error, lead) : api.plainError(lead, str(res.error) || "The reason is unknown");
       // What the page shows says it already.
       if (((code === "notFound" || code === "firmware") && (pg.away || !found())) || (code === "ghub" && ghub())) {
         line = "";
       }
-      pg.error = line;
+      pg.error = code === "changed" && isEdited ? changedMeanwhile() : line;
     }
 
     function save() {
@@ -1963,33 +1982,23 @@
       pg.error = "";
       draw();
       api.setWork(true, DEVICE);
-      return api.call("saveMouse", { device: "g703", profile: copy(pg.draft) }).then(function (res) {
-        api.setWork(false);
-        pg.running = "";
-        res = res && typeof res === "object" ? res : {};
-        var ok = !!res.ok;
-        if (ok && res.mouse) {
-          take(res.mouse, false);
-          pg.note = saved;
-        } else if (ok) {
+      var sent = copy(pg.draft);
+      return saves.send("saveMouse", { device: "g703", profile: sent }, function (res, late) {
+        var isEdited = late && isDirty() && !sameProfile(pg.draft, sent);
+        if (res.ok) {
           // Saved, but Commander could not read the mouse afterward: what
           // was saved is what it holds, and it is read again.
-          pg.info.profile = copy(pg.draft);
-          pg.note = saved;
-          Promise.resolve().then(load);
+          take(res.mouse || Object.assign({}, pg.info, { profile: sent }), isEdited);
+          pg.error = "";
+          pg.note = isEdited ? "" : saved;
+          if (!res.mouse) {
+            Promise.resolve().then(load);
+          }
         } else {
-          refused(res, LEAD_SAVE);
+          refused(res, LEAD_SAVE, isEdited);
         }
-        draw();
-        tell();
-        return ok;
-      }, function (err) {
-        api.setWork(false);
-        pg.running = "";
-        pg.error = api.plainError(LEAD_SAVE, err);
-        draw();
-        tell();
-        return false;
+        drawAndTell();
+        return !!res.ok;
       });
     }
 
@@ -2005,10 +2014,8 @@
       draw();
       api.setWork(true, DEVICE);
       var end = function () {
-        api.setWork(false);
-        pg.running = "";
-        draw();
-        tell();
+        workEnded(false);
+        drawAndTell();
         focusKey("mp:restore");
       };
       api.call("restoreMouseDefaults", { device: "g703" }).then(function (res) {

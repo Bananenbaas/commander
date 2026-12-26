@@ -55,12 +55,12 @@ func TestScreenTabIsWired(t *testing.T) {
 		}
 	}
 	js := page(t, "screen.js")
-	if !strings.Contains(js, `api.call("saveScreen", { minutes: sent })`) {
+	if !strings.Contains(js, `saves.send("saveScreen", { minutes: sent }, `) {
 		t.Error("screen.js does not save through saveScreen")
 	}
 	// Its state comes with the state Commander sends: no call reads the
 	// keyboard or the folder for it.
-	if got := strings.Count(js, "api.call("); got != 1 {
+	if got := strings.Count(js, "api.call(") + strings.Count(js, "saves.send("); got != 1 {
 		t.Errorf("screen.js makes %d calls, want only the save", got)
 	}
 	html := page(t, "index.html")

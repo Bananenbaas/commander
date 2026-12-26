@@ -172,6 +172,35 @@ func TestAnotherGameProfileTookThePlaceOfTheLighting(t *testing.T) {
 		}
 		same(t, "the line after Save", p.say(".bbar-text.warm"), "")
 	})
+	edited := func(t *testing.T) *page {
+		p := open(t, screen{})
+		p.visitTab("kb7", "lighting")
+		p.setFocus(brightness)
+		p.press("Home", 0)
+		p.forward(time.Second)
+		p.next("deviceLight", theirs("l7", "copy", "Deep Dive"))
+		p.wake()
+		same(t, "the line about the second", p.say(".bbar-text.warm"), placeTaken+allLight)
+		return p
+	}
+	t.Run("and then a third one", func(t *testing.T) {
+		p := edited(t)
+		p.next("deviceLight", theirs("l8", "music", "Music"))
+		p.wake()
+		same(t, "the line", p.say(".bbar-text.warm"), strings.ReplaceAll(placeTaken+allLight, "Deep Dive", "Music"))
+		p.fromNow()
+		clicking(saveButton)(p)
+		if sent := p.asked("saveDeviceLight"); len(sent) != 1 || !strings.Contains(sent[0], `"version":"l8"`) {
+			t.Errorf("Save sent %q", sent)
+		}
+	})
+	t.Run("and then the first one is back", func(t *testing.T) {
+		p := edited(t)
+		p.wake()
+		same(t, "the line", p.say(".bbar-text.warm"), "")
+		same(t, "the brightness", p.value(brightness), "0")
+		p.bar("with the first one back", "You have unsaved changes in Lighting. / Save / Discard")
+	})
 }
 
 func TestAnotherGameProfileTookThePlaceOfAnOpenButton(t *testing.T) {

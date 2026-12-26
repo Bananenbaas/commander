@@ -11,7 +11,7 @@ var boardTexts = []string{
 	"Lighting", "Effect", "One color", "Color cycle", "Breathing", "Off", "Not set by Commander",
 	"Color", "Speed", "Slow", "Fast", "Brightness",
 	"RGB Fusion is controlling ", "Close RGB Fusion to use ", " in Commander.",
-	"Saved to ", "Could not save", "The reason is unknown",
+	"Saved to ",
 }
 
 func TestMotherboardSaysOnlyApprovedTexts(t *testing.T) {
@@ -39,6 +39,7 @@ func TestMotherboardSaysOnlyApprovedTexts(t *testing.T) {
 		`window.CommanderHeld[DEVICE] = fusionLines;`,
 		`"Saved to " + names.inSentence(DEVICE) + "." : api.savedLater(DEVICE)`,
 	)
+	onceIn(t, "pagesave.js", `var LEAD = "Could not save";`, `res.error || "The reason is unknown"`)
 }
 
 func TestMotherboardPageHoldsNoBoard(t *testing.T) {
@@ -60,7 +61,7 @@ func TestMotherboardPageIsWired(t *testing.T) {
 	for _, want := range []string{
 		`var DEVICE = "motherboard";`,
 		"window.CommanderPages[DEVICE] = { create: create };",
-		`api.call("saveMotherboard", { zones: list })`,
+		`saves.send("saveMotherboard", { zones: list }, `,
 		"return !!board().held || (!!pg.heldBy && pg.heldBy === state().motherboard);",
 		"return held() || !!pg.saving;",
 		"if (can.speed) {",
@@ -71,14 +72,14 @@ func TestMotherboardPageIsWired(t *testing.T) {
 			t.Errorf("motherboard.js lacks %s", want)
 		}
 	}
-	if n := strings.Count(js, "api.call("); n != 1 {
+	if n := strings.Count(js, "api.call(") + strings.Count(js, "saves.send("); n != 1 {
 		t.Errorf("motherboard.js makes %d calls, want 1: only a save reaches Commander", n)
 	}
 	inOrder(t, "save", fnBody(t, js, "motherboard.js", "save", ""), []string{
 		"var list = changed();",
 		"if (held()) {",
 		"return Promise.resolve(false);",
-		"pg.saving = api.call(",
+		"pg.saving = saves.send(",
 	})
 	inOrder(t, "parts", fnBody(t, js, "motherboard.js", "parts", ""), []string{
 		"var refusal = held() ? null : api.refusedNotice(DEVICE);",

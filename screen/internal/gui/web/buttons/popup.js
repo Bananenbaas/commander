@@ -197,7 +197,7 @@
     var saving = window.CommanderButtonPopupSave.create(api, {
       failed: failed, changed: on.changed, drawn: draw, answered: answer,
       send: function (begins) {
-        return store.saveButton(p.place.page, p.place.position, Work.finish(p.work), p.opened, begins);
+        return store.saveButton(p.place.page, p.place.position, Work.finish(p.work), p.opened, begins, { waits: isFree, took: answerLate });
       }
     });
     var ui = Frame.make(o.steps, names(), p.isNew, { step: go, cancel: close, back: back, next: next, save: save });
@@ -393,6 +393,19 @@
       p.problems.set([]);
       saving.start();
       ui.save.focus();
+    }
+
+    function isFree() {
+      return !saving.busy() && !saving.sealed();
+    }
+
+    function answerLate(res, sent) {
+      if (isFree() && res.ok && !D.alike(Work.finish(p.work), sent)) {
+        p.text = "";
+        draw();
+      } else if (isFree()) {
+        answer(res);
+      }
     }
 
     function answer(res) {

@@ -240,7 +240,7 @@ func TestDisplayPadUsesTheButtonsPage(t *testing.T) {
 		"api.buttons.create({",
 		`var SHAPE = { id: DEVICE, columns: 6, rows: 2, ratio: 1, pages: [1], missing: [], can: { value: true } };`,
 		`kind: "lock"`,
-		`api.call("saveDisplayPad", sent)`,
+		`saves.send("saveDisplayPad", sent, `,
 		"window.CommanderPages[DEVICE] = { create: create };",
 	} {
 		if !strings.Contains(js, want) {

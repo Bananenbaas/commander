@@ -60,8 +60,8 @@
       sides: function (own, waiting) {
         return (own ? [{ device: device.id, profile: s.profile, version: s.saved.version, buttons: own }] : []).concat(waiting).map(sideOf);
       },
-      send: function (sides, several) {
-        return several ? api.call("saveDeviceProfiles", { sides: sides }) : api.call("saveDeviceProfile", sides[0]);
+      send: function (sides, several, on) {
+        return several ? api.save("buttons", "saveDeviceProfiles", { sides: sides }, on) : api.save("buttons", "saveDeviceProfile", sides[0], on);
       },
       hold: function (going, one) {
         s.savingOne = one;
@@ -142,9 +142,16 @@
       var sides = sending.sides(own ? s.draft : null, waiting);
       s.error = "";
       s.faults = [];
-      var sent = sending.send(sides, waiting.length > 0).then(function (res) {
+      var said = "";
+      function took(res, late) {
         res = answered(res);
-        if (res.ok && mine !== s.shows) {
+        s.error = late && s.error === said ? "" : s.error;
+        if (res.ok && (late || mine !== s.shows)) {
+          if (late && mine === s.shows) {
+            s.savedAs = res;
+            s.savedOne = false;
+          }
+          s.draft = late && own && mine === s.shows && !s.edited() ? D.copy(sides[0].buttons) : s.draft;
           sending.savedElsewhere(sides, res);
           return true;
         }
@@ -152,17 +159,24 @@
           return done(res, sides);
         }
         if (res.changed) {
-          return readAgain(again);
+          return readAgain(again || late);
         }
         if (mine === s.shows && errorsIn(res).length && own && (!waiting.length || res.side === 0)) {
           return refuse(errorsIn(res));
         }
         return s.fail(sending.refused(res));
-      }, function (err) {
-        return s.fail(sending.failed(err));
-      });
+      }
+      function failed(err) {
+        said = sending.failed(err);
+        return s.fail(said);
+      }
+      var sent = sending.send(sides, waiting.length > 0, { waits: s.waits, again: sendWaiting, took: took, failed: failed });
       s.changed();
       return sent;
+    }
+
+    function sendWaiting() {
+      return s.waits() ? send(false) : true;
     }
 
     function done(res, sides) {
@@ -212,7 +226,7 @@
       }) : then();
     }
 
-    function saveButton(page, position, button, opened, begins) {
+    function saveButton(page, position, button, opened, begins, whenLate) {
       var at = { page: page, position: position };
       var mine = Object.assign(D.copy(button), at);
       var from = opened || open(page, position);
@@ -221,7 +235,7 @@
         return Promise.resolve(answer("fields", "", bad));
       }
       return Promise.resolve(whenFree(function () {
-        return !begins || begins() ? sending.hold(Promise.resolve(send(at, mine, from, false)), true) : answer("gone");
+        return !begins || begins() ? sending.hold(Promise.resolve(send(at, mine, from, false, whenLate)), true) : answer("gone");
       }));
     }
 
@@ -244,7 +258,7 @@
       return from.shows === s.shows && D.alike(stored(from), from.was);
     }
 
-    function send(at, button, from, again) {
+    function send(at, button, from, again, whenLate) {
       if (from.shows !== s.shows) {
         return answer("gone");
       }
@@ -263,8 +277,26 @@
         return refuse(at, bad);
       }
       var sides = sending.sides(list, waiting);
-      return sending.send(sides, waiting.length > 0).then(function (res) {
+      var outside = alone && s.outside;
+      function tookLate(res) {
+        if (res.ok) {
+          s.draft = D.rebase(s.saved.buttons, s.draft, list);
+          s.savedAs = res;
+          s.savedOne = true;
+          sending.savedElsewhere(sides, res);
+          s.outside = outside;
+          lookAtHolding(at, button);
+          return answer("");
+        }
+        return res.changed ? readAgain(at, button, from, true, !alone, whenLate) : took(res, false);
+      }
+      function took(res, late) {
         res = answered(res);
+        if (late && from.shows === s.shows) {
+          return Promise.resolve(tookLate(res)).then(function (now) {
+            whenLate.took(now, button);
+          });
+        }
         if (from.shows !== s.shows) {
           if (res.ok) {
             sending.savedElsewhere(sides, res);
@@ -275,12 +307,17 @@
           return done(res, at, button, list, alone);
         }
         if (res.changed) {
-          return readAgain(at, button, from, again, !alone);
+          return readAgain(at, button, from, again, !alone, whenLate);
         }
         return errorsIn(res).length && (!waiting.length || res.side === 0) ? refuse(at, errorsIn(res)) : answer("error", sending.refused(res));
-      }, function (err) {
-        return from.shows === s.shows ? answer("error", sending.failed(err)) : answer("gone");
-      });
+      }
+      function failed(err, late) {
+        var now = from.shows === s.shows ? answer("error", sending.failed(err)) : answer("gone");
+        return late ? whenLate.took(now, button) : now;
+      }
+      return sending.send(sides, waiting.length > 0, { waits: whenLate.waits, took: took, failed: failed, again: function () {
+        return send(at, button, from, false, whenLate);
+      } });
     }
 
     function clashed(at, from, text) {
@@ -341,7 +378,7 @@
       });
     }
 
-    function readAgain(at, button, from, again, all) {
+    function readAgain(at, button, from, again, all, whenLate) {
       return Promise.all([load(true), all ? sending.readOthers() : {}]).then(function (got) {
         var problem = !got[0] && s.problem || got[1].problem;
         if (from.shows !== s.shows) {
@@ -354,7 +391,7 @@
         if (problem) {
           return answer("error", problem);
         }
-        return !got[0] || again || all && s.outside ? clashed(at, from) : send(at, button, from, true);
+        return !got[0] || again || all && s.outside ? clashed(at, from) : send(at, button, from, true, whenLate);
       });
     }
 

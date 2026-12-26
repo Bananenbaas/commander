@@ -9,7 +9,7 @@ import (
 )
 
 func init() {
-	comparedTests = append(comparedTests, TestEverySettingOfWaveShows, TestSaveBarTakesNothingFromTheCards, TestLengthOfWaveWhileItIsDragged)
+	comparedTests = append(comparedTests, TestEverySettingOfWaveShows, TestEffectCardOfAWaveOnSelectedKeys, TestSaveBarTakesNothingFromTheCards, TestLengthOfWaveWhileItIsDragged)
 }
 
 const lengthOfWave = ".ldetail .lfld:last-child .brange"
@@ -57,6 +57,30 @@ func TestEverySettingOfWaveShows(t *testing.T) {
 				same(t, "the picture after the save", p.sizeOf(".lcanvas"), picture)
 			})
 		}
+	}
+}
+
+func TestEffectCardOfAWaveOnSelectedKeys(t *testing.T) {
+	onKeys := object{"deviceLight": object{"light": object{"fps": 0, "layers": []object{{
+		"effect": "wave", "enabled": true, "keys": []string{"W", "A", "S", "D"}, "leds": []int{30, 43, 44, 45},
+		"settings": object{"colors": []string{"#00AAFF", "#7A3DFF", "#FF3D9A"}},
+	}}}}}
+	alongside(t)
+	for _, theme := range themes {
+		t.Run(theme, func(t *testing.T) {
+			t.Parallel()
+			p := open(t, screen{theme: theme, width: 1150, height: 950, setup: onKeys})
+			p.visitTab("kb7", "lighting")
+			clicking(advancedView, layer(1)+" .lpart-name")(p)
+			same(t, "the keys", p.say(".leffect .lkeys"), "W / A / S / D")
+			same(t, "how far the Effect card scrolls", p.scrollsBy(".leffect"), 0.0)
+			p.nudge(".lbright .brange")
+			p.forward(time.Second)
+			same(t, "how far the Effect card scrolls while the save bar shows", p.scrollsBy(".leffect"), 0.0)
+			if *pictures != "" {
+				p.picture(t, "effect-"+theme)
+			}
+		})
 	}
 }
 

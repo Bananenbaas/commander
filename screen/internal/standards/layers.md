@@ -32,7 +32,7 @@ Core and device never use each other. They meet in `cmd/commander`, through
 The scripts of the window, in `gui/web`. A page is one or more scripts; it uses
 no other page. A script in a folder is named with it: `components/card.js`.
 
-- **Script base** (uses nothing): calls.js, common.js, keys.js
+- **Script base** (uses nothing): calls.js, common.js, keys.js, pagesave.js
 - **Components** (uses Script base): buttons/words.js, buttons/draft.js, buttons/crop.js, buttons/work.js, buttons/saves.js, buttons/store.js, buttons/drawn.js, buttons/signs.js, buttons/fields.js, buttons/sizes.js, buttons/grid.js, buttons/cards.js, buttons/offers.js, buttons/search.js, buttons/menu.js, buttons/danger.js, buttons/value.js, buttons/shows.js, buttons/picture.js, buttons/stage.js, buttons/icons.js, buttons/colors.js, buttons/look.js, buttons/loupe.js, buttons/record.js, buttons/steps.js, buttons/does.js, buttons/place.js, buttons/popupframe.js, buttons/popupsave.js, buttons/popup.js, buttons/page.js, closing.js, lightparts.js, mousepic.js, notices.js, rename.js, savebar.js, service.js, tips.js
 - **Pages** (uses Script base, Components):
   - **KB7**: defaults.js, kb7buttons.js, lightadv.js, lighting.js, mixer.js, screen.js

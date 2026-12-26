@@ -71,6 +71,12 @@
       error: "",
       wasDirty: false
     };
+    var saves = window.CommanderPageSave.create(api, "screen", {
+      dirty: isDirty, save: save,
+      ended: function () { ed.saving = null; },
+      say: function (text) { ed.error = text; },
+      draw: draw
+    });
 
     function state() {
       var st = typeof api.state === "function" ? api.state() : null;
@@ -227,17 +233,14 @@
       }
       var sent = ed.draft;
       ed.error = "";
-      ed.saving = api.call("saveScreen", { minutes: sent }).then(function (res) {
-        ed.saving = null;
-        res = res && typeof res === "object" ? res : {};
+      ed.saving = saves.send("saveScreen", { minutes: sent }, function (res) {
         if (!res.ok) {
-          ed.error = api.plainError("Could not save", str(res.error) || "The reason is unknown");
-          draw();
-          return false;
+          return saves.refused(res);
         }
         var kb = keyboard();
+        ed.error = "";
         ed.saved = sent;
-        ed.touched = ed.draft !== sent;
+        ed.touched = ed.touched && ed.draft !== sent;
         ed.wait = sent;
         // A failure the state shows now is that of the connect before the
         // save, which the reload ends.
@@ -245,11 +248,6 @@
         ed.goneSince = kb.connected ? 0 : Date.now() - GONE_MS;
         draw();
         return true;
-      }, function (err) {
-        ed.saving = null;
-        ed.error = api.plainError("Could not save", err);
-        draw();
-        return false;
       });
       draw();
       return ed.saving;

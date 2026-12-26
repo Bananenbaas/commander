@@ -646,6 +646,7 @@
       notes: [], // lines after a save or a delete
       barError: "",
       fieldErrors: {}, // a refusal of the last save per field: name, shortName, program
+      discards: 0,
       changed: false, // the file changed outside Commander since it was read
       gen: 0, // counts shows, so an overtaken answer is ignored
       wasDirty: false,
@@ -657,6 +658,18 @@
     };
 
     var reading = window.CommanderCommon.newest();
+    var ofTheShown = {
+      turn: function () { return ed.gen; },
+      say: function (text) { ed.barError = text; },
+      draw: draw
+    };
+    var saves = window.CommanderPageSave.create(api, "games", Object.assign({
+      dirty: isDirty, save: save, ended: function () { ed.saving = null; }
+    }, ofTheShown));
+    var defaults = window.CommanderPageSave.create(api, "games", Object.assign({
+      dirty: function () { return !ed.desktop; }, save: doDefault,
+      ended: function () { ed.making = false; }
+    }, ofTheShown));
 
     // Nodes, made once and kept: a redraw only changes them, so a field
     // being typed in keeps its focus and text.
@@ -1399,6 +1412,7 @@
       }
       ed.draft = draftOf(ed.saved);
       ed.changed = false;
+      ed.discards += 1;
       changed();
     }
 
@@ -1410,7 +1424,6 @@
       if (!ed.saved || !ed.draft || ed.deleting) {
         return Promise.resolve(false);
       }
-      var gen = ed.gen;
       var oldId = ed.id;
       var before = copy(ed.draft);
       var sent = tidy(ed.draft);
@@ -1420,15 +1433,17 @@
       ed.barError = "";
       ed.fieldErrors = {};
       ed.deleteNote = "";
-      ed.saving = api.call("saveGameProfile", {
+      var discards = ed.discards;
+      ed.saving = saves.send("saveGameProfile", {
         id: ed.id, version: str(ed.saved.version), name: sent.name, shortName: sent.shortName, program: sent.program, kb7: sent.kb7
-      }).then(function (res) {
-        ed.saving = null;
-        if (gen !== ed.gen) {
+      }, function (res, late) {
+        if (late && oldId === "" && discards !== ed.discards) {
           return false;
         }
-        res = res && typeof res === "object" ? res : {};
         if (res.ok) {
+          var follows = same(ed.draft, before) || late && !isDirty();
+          ed.barError = "";
+          ed.fieldErrors = {};
           ed.changed = false;
           if (!ed.desktop && str(res.id)) {
             ed.id = res.id;
@@ -1439,7 +1454,7 @@
           ed.saved.shortName = sent.shortName;
           ed.saved.program = sent.program;
           ed.saved.kb7 = sent.kb7;
-          if (same(ed.draft, before)) {
+          if (follows) {
             ed.draft = copy(sent);
           }
           ed.notes = saveNotes(res);
@@ -1467,16 +1482,7 @@
           draw();
           return false;
         }
-        ed.barError = api.plainError("Could not save", str(res.error) || "The reason is unknown");
-        draw();
-        return false;
-      }, function (err) {
-        ed.saving = null;
-        if (gen === ed.gen) {
-          ed.barError = api.plainError("Could not save", err);
-          draw();
-        }
-        return false;
+        return saves.refused(res);
       });
       draw();
       return ed.saving;
@@ -1542,15 +1548,10 @@
           return null;
         }
         var oldId = ed.id;
-        return api.call("setDefaultProfile", { id: ed.id, version: str(ed.saved.version) }).then(function (res) {
-          ed.making = false;
-          if (gen !== ed.gen) {
-            draw();
-            return;
-          }
-          res = res && typeof res === "object" ? res : {};
+        return defaults.send("setDefaultProfile", { id: ed.id, version: str(ed.saved.version) }, function (res) {
           if (res.ok) {
             var typed = isDirty();
+            ed.barError = "";
             if (typed) {
               ed.id = "desktop";
               ed.desktop = true;
@@ -1564,20 +1565,13 @@
             if (typed) {
               load();
             }
-            return;
+            return true;
           }
-          ed.barError = api.plainError("Could not save", str(res.error) || "The reason is unknown");
           if (res.changed) {
             load();
           }
-          draw();
+          return defaults.refused(res);
         });
-      }).then(null, function (err) {
-        ed.making = false;
-        if (gen === ed.gen) {
-          ed.barError = api.plainError("Could not save", err);
-        }
-        draw();
       });
     }
 

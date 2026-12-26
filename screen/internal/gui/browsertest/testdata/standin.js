@@ -200,7 +200,7 @@
     shortNames[a.id === "desktop" ? a.id : g.id] = a.shortName;
     placeKB7();
     changedState();
-    return saved("saveGameProfile", { id: a.id === "desktop" ? "profiles/desktop.toml" : g.id });
+    return saved("saveGameProfile", { id: a.id === "desktop" ? "profiles/desktop.toml" : g.id, version: "g" + (saves + 1) });
   }
 
   function makeDefault(id) {

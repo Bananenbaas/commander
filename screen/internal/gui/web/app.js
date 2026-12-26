@@ -714,17 +714,25 @@
     app.busy[key] = true;
     delete app.notes[key];
     render();
-    var ended = call(name, args).then(function (result) {
+    function took(result) {
       app.busy[key] = false;
+      delete app.notes[key];
       done(result);
       render();
       return true;
-    }, function (err) {
+    }
+    function failed(err) {
       app.busy[key] = false;
       setNote(key, plainError(leads[key] || "Something went wrong", err), true);
       render();
       return false;
-    });
+    }
+    function again() {
+      app.busy[key] = false;
+      return run(key, name, args, done);
+    }
+    var ended = leads[key] !== "Could not save" ? call(name, args).then(took, failed) :
+      calls.save(key, name, args, { waits: function () { return true; }, again: again, took: took, failed: failed });
     app.busy[key] = ended;
     return ended;
   }
@@ -3651,7 +3659,7 @@
   // pageApi is what a device module's page gets from the window.
   function pageApi() {
     return {
-      call: call, readState: readState, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
+      call: call, save: calls.save, readState: readState, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
       tabBar: tabBar, advancedTab: advancedTab, whenSaved: whenSaved, buttons: window.CommanderButtonPage,
       names: NAMES, noAnswer: noAnswerText,
       savedLater: savedLaterText, folderBanner: folderBanner, problemNotice: notices.problem, refusedNotice: refusedNotice, awayNotice: awayNotice,
@@ -5006,7 +5014,7 @@
   applyTheme();
   if (kb7Buttons) {
     editor = kb7Buttons.create({
-      call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
+      call: call, save: calls.save, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
       atRest: atRest, targets: buttonTargets, plugins: plugins, games: gameProfileNames, names: NAMES, onPopup: closing.onPopup, keepEditing: keepEditing,
       savedNow: function () {
         app.savedAtRest = atRest();
@@ -5032,13 +5040,13 @@
   }
   if (window.CommanderLighting) {
     lighting = window.CommanderLighting.create({
-      call: call, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
+      call: call, save: calls.save, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
       atRest: atRest, plugins: plugins, names: NAMES
     });
   }
   if (window.CommanderGames) {
     game = window.CommanderGames.create({
-      call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
+      call: call, save: calls.save, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
       onSaved: gameSaved, onCopied: gameCopied, onCopyFailed: copyFailed, onDeleted: gameDeleted, openProfile: openProfile,
       whenSaved: whenSaved, listed: listed, names: NAMES,
       // Desktop's name as the sidebar shows it, for its page's heading.
@@ -5052,7 +5060,7 @@
   }
   if (window.CommanderScreen) {
     screenEd = window.CommanderScreen.create({
-      call: call, el: el, plainError: plainError, onDirtyChange: onDirtyChange, names: NAMES, savedLater: savedLaterText,
+      call: call, save: calls.save, el: el, plainError: plainError, onDirtyChange: onDirtyChange, names: NAMES, savedLater: savedLaterText,
       state: function () {
         return app.state;
       }
@@ -5060,7 +5068,7 @@
   }
   if (window.CommanderMouse) {
     mousePg = window.CommanderMouse.create({
-      call: call, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
+      call: call, save: calls.save, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
       tabBar: tabBar, advancedTab: advancedTab, setWork: setMouseWork, keys: window.CommanderKeys,
       names: NAMES, problemNotice: notices.problem, refusedNotice: refusedNotice, awayNotice: awayNotice,
       state: function () {

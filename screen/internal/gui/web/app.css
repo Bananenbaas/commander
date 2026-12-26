@@ -2106,7 +2106,7 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .lwhere { margin-top: var(--s3); }
 .lwhere-head { display: flex; align-items: center; margin-bottom: var(--s1); }
 .lwhere-head > .label-caps { margin: 0; }
-.lwhere .lkeys { margin-top: var(--s2); min-height: 24px; }
+.lwhere .lkeys { margin-top: var(--s1); min-height: 24px; }
 
 /* A setting with a slider has its exact value beside its label. */
 .lfld-head {

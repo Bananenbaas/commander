@@ -121,6 +121,12 @@
       error: "",
       wasDirty: "false false"
     };
+    var saves = window.CommanderPageSave.create(api, DEVICE, {
+      dirty: screenDirty, save: saveScreen,
+      ended: function () { pg.saving = null; },
+      say: function (text) { pg.note = text; },
+      draw: draw
+    });
 
     function state() {
       var st = typeof api.state === "function" ? api.state() : null;
@@ -189,7 +195,7 @@
     // The Buttons tab: the shared page with the DisplayPad's one page of
     // twelve places, two rows of six.
     var buttons = api.buttons.create({
-      call: api.call, el: el, plainError: api.plainError, names: api.names,
+      call: api.call, save: api.save, el: el, plainError: api.plainError, names: api.names,
       onDirtyChange: function () {
         dirtyChanged();
       },
@@ -826,13 +832,9 @@
       var before = fromState();
       pg.note = "";
       pg.waits = false;
-      pg.saving = api.call("saveDisplayPad", sent).then(function (res) {
-        pg.saving = null;
-        res = res && typeof res === "object" ? res : {};
+      pg.saving = saves.send("saveDisplayPad", sent, function (res) {
         if (!res.ok) {
-          pg.note = api.plainError("Could not save", str(res.error) || "The reason is unknown");
-          draw();
-          return false;
+          return saves.refused(res);
         }
         pg.stored = { before: before, now: Object.assign({}, pg.stored && pg.stored.now, sent) };
         pg.draft = unsaved();
@@ -840,11 +842,6 @@
         pg.note = res.connected ? "" : api.savedLater(DEVICE);
         draw();
         return true;
-      }, function (err) {
-        pg.saving = null;
-        pg.note = api.plainError("Could not save", err);
-        draw();
-        return false;
       });
       return pg.saving;
     }
