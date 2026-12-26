@@ -60,7 +60,7 @@
       symbol: "", picture: "", pictureZoom: null, pictureX: null, pictureY: null,
       steps: [], hold: false, confirmMs: 0, state: "",
       plugin: "", pluginValue: "", pluginText: "",
-      frame: true, hideTitle: false, symbolSize: null, titleColor: white()
+      frame: true, hideTitle: false, symbolSize: null, titleColor: white(), titleOnKey: false
     };
   }
 
@@ -195,7 +195,7 @@
   function look(button) {
     var out = {};
     ["title", "titleX", "titleY", "titleSize", "font", "label", "color", "symbol", "picture", "pictureZoom", "pictureX",
-      "pictureY", "plugin", "pluginValue", "pluginText", "frame", "hideTitle", "symbolSize", "titleColor"].forEach(function (key) {
+      "pictureY", "plugin", "pluginValue", "pluginText", "frame", "hideTitle", "symbolSize", "titleColor", "titleOnKey"].forEach(function (key) {
       out[key] = button[key];
     });
     return out;

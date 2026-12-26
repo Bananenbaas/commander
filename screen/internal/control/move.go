@@ -177,7 +177,7 @@ func place(mode, from string, page, position int, source []buttonJSON, to string
 		if b.Plugin != "" && b.Title == "" {
 			b.Title = nameBeforeValue(b.PluginText)
 		}
-		b.Plugin, b.PluginValue, b.PluginText = "", "", ""
+		b.Plugin, b.PluginValue, b.PluginText, b.TitleOnKey = "", "", "", false
 	}
 	if len(b.Steps) == 0 && b.State == "" && b.Plugin == "" {
 		return placed{}, errNoStep{mode}

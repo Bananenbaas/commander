@@ -22,9 +22,16 @@
     return work.symbol ? null : device.newTitle;
   }
 
+  function isAt(work, at) {
+    return !!at && work.titleX === at.x && work.titleY === at.y;
+  }
+
   function isMoved(work, device) {
-    var at = device.newTitle;
-    return hasPlace(work) && !(at && work.titleX === at.x && work.titleY === at.y);
+    return hasPlace(work) && !isAt(work, ownPlace(work, device));
+  }
+
+  function fillsKey(work, device) {
+    return !!device.frame && (!isMoved(work, device) || work.titleOnKey || !work.asText && isAt(work, device.newTitle));
   }
 
   function fraction(v) {
@@ -37,8 +44,7 @@
       return { w: WIDE, h: HIGH, x: 0, y: 0, pw: WIDE, ph: HIGH };
     }
     var inner = frame.side - 2 * frame.margin;
-    var wide = Math.floor((WIDE * inner + HIGH / 2) / HIGH);
-    return { w: frame.side, h: frame.side, x: frame.margin + Math.floor((inner - wide) / 2), y: frame.margin, pw: wide, ph: inner };
+    return { w: frame.side, h: frame.side, x: frame.margin, y: frame.margin, pw: inner, ph: inner };
   }
 
   function validFrame(f) {
@@ -79,8 +85,8 @@
     };
   }
 
-  function titleMove(from, dx, dy) {
-    return { x: fraction(from.x + dx / WIDE), y: fraction(from.y + dy / HIGH) };
+  function titleMove(from, dx, dy, box) {
+    return { x: fraction(from.x + dx / box.pw), y: fraction(from.y + dy / box.ph) };
   }
 
   function zoomOfStep(f, step) {
@@ -126,8 +132,8 @@
   }
 
   window.CommanderCrop = {
-    WIDE: WIDE, HIGH: HIGH, ZOOM_STEPS: ZOOM_STEPS,
-    titlePlace: titlePlace, titleMove: titleMove, ownPlace: ownPlace, isMoved: isMoved, fraction: fraction, pictureBox: pictureBox,
+    ZOOM_STEPS: ZOOM_STEPS,
+    titlePlace: titlePlace, titleMove: titleMove, ownPlace: ownPlace, isMoved: isMoved, fillsKey: fillsKey, fraction: fraction, pictureBox: pictureBox,
     validFrame: validFrame, cropZoom: cropZoom, cropCenter: cropCenter, cropMove: cropMove, zoomOfStep: zoomOfStep, stepOfZoom: stepOfZoom, fillZoom: fillZoom, zoomText: zoomText,
     dragSignal: dragSignal, untilLetGo: untilLetGo, holdRedraws: holdRedraws
   };

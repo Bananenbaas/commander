@@ -38,7 +38,7 @@ func (device Shape) bounds() image.Rectangle {
 
 func (s Style) OnPad() Style {
 	at := s.TitleAt
-	if !at.Set || at.X == 0.5 && at.Y == 0.5 && (!s.HasSymbol && s.Symbol == nil || s.HideTitle) {
+	if !at.Set || s.TitleOnKey || at.X == 0.5 && at.Y == 0.5 && (!s.HasSymbol && s.Symbol == nil || s.HideTitle) {
 		s.Shape = DisplayPad
 	}
 	return s
@@ -126,6 +126,9 @@ func keyPlacement(s Style, size string, icon, words bool) placement {
 	p := placement{room: image.Rect(4, 4, 72, 72), wide: 62, sizes: [2]int{26, 12}, over: [2]int{16, 10}}
 	if !s.NoFrame {
 		p.frame = DisplayPad.bounds()
+	}
+	if s.TitleOnKey {
+		p.at = s.TitleAt
 	}
 	own, limit, y := 70, 73, 38
 	name, _ := splitTitle(s.Title)

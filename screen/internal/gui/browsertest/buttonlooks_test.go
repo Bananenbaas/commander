@@ -82,20 +82,23 @@ func TestTextAndFrameOffAndOn(t *testing.T) {
 }
 
 func TestIconSizeByItself(t *testing.T) {
-	p := newOn(t, bothDevices["DisplayPad"], "", "Hello")
-	clicking(icon("mic"))(p)
-	for _, c := range []struct{ says, click, want string }{
-		{"with a frame and a text", "", "60% of 30 to 70"},
-		{"with only a frame", valueSwitch, "70% of 30 to 80"},
-		{"with neither", frameSwitch, "90% of 30 to 100"},
-		{"with only a text", valueSwitch, "70% of 30 to 75"},
-	} {
-		if c.click != "" {
-			clicking(c.click)(p)
+	sizes := map[string][]string{
+		"KB7":        {"60% of 30 to 70", "70% of 30 to 80", "90% of 30 to 100", "70% of 30 to 75"},
+		"DisplayPad": {"50% of 30 to 54", "70% of 30 to 73", "90% of 30 to 100", "48% of 30 to 55"},
+	}
+	for device, want := range sizes {
+		p := newOn(t, bothDevices[device], "", "Hello")
+		clicking(icon("mic"))(p)
+		for i, c := range []struct{ says, click string }{
+			{device + " with a frame and a text", ""}, {device + " with only a frame", valueSwitch}, {device + " with neither", frameSwitch}, {device + " with only a text", valueSwitch},
+		} {
+			if c.click != "" {
+				clicking(c.click)(p)
+			}
+			same(t, "the size "+c.says, p.sizeShown(), want[i])
+			same(t, "Reset size "+c.says, p.visible(resetSize), false)
+			same(t, "the button "+c.says, p.inWork("b.symbolSize"), "null")
 		}
-		same(t, "the size "+c.says, p.sizeShown(), c.want)
-		same(t, "Reset size "+c.says, p.visible(resetSize), false)
-		same(t, "the button "+c.says, p.inWork("b.symbolSize"), "null")
 	}
 }
 
@@ -106,7 +109,7 @@ func TestIconSizeOfTheUser(t *testing.T) {
 	p.press("End", 0)
 	same(t, "the largest", p.sizeShown()+p.inWork("b.symbolSize"), "100% / Reset size of 30 to 100100")
 	clicking(valueSwitch)(p)
-	same(t, "beside a text", p.sizeShown(), "75% / Reset size of 30 to 75")
+	same(t, "beside a text", p.sizeShown(), "55% / Reset size of 30 to 55")
 	same(t, "what the user chose stays", p.inWork("b.symbolSize"), "100")
 	clicking(valueSwitch)(p)
 	same(t, "without the text again", p.sizeShown(), "100% / Reset size of 30 to 100")
@@ -128,7 +131,7 @@ func TestIconSizeOfTheUser(t *testing.T) {
 
 	p = onThePad(t, screen{}, object{"symbol": "media/symbols/mic.png", "symbolSize": 12})
 	p.lookOf(0)
-	same(t, "a smaller size from a file", p.sizeShown(), "12% / Reset size of 12 to 70")
+	same(t, "a smaller size from a file", p.sizeShown(), "12% / Reset size of 12 to 54")
 }
 
 func TestColorOfTheText(t *testing.T) {
@@ -296,8 +299,8 @@ func TestDraggingWithoutAFrame(t *testing.T) {
 		more object
 		want string
 	}{
-		"with a frame":                  {object{}, `[0.5,0.879]`},
-		"without a frame":               {object{"frame": false, "symbol": "media/symbols/mic.png"}, `[0.5,0.838]`},
+		"with a frame":                  {object{}, `[0.5,0.5]`},
+		"without a frame":               {object{"frame": false, "symbol": "media/symbols/mic.png"}, `[0.5,0.78]`},
 		"without a frame and an icon":   {object{"frame": false}, `[0.5,0.5]`},
 		"without a frame, moved before": {object{"frame": false, "titleX": 0.3, "titleY": 0.4}, `[0.3,0.4]`},
 	}, func(t *testing.T, c struct {

@@ -5,6 +5,7 @@ package control
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"reflect"
 	"strings"
 	"testing"
@@ -185,6 +186,53 @@ func TestATitleLosesLettersOnlyInSight(t *testing.T) {
 				t.Errorf("%s, %s: %q, cut %v; want %q, %v", name, mode, got, cut, w.want, w.cut)
 			}
 		}
+	}
+}
+
+func TestPreviewSaysWhereTheTextStands(t *testing.T) {
+	s, _, _ := twoProfiles(t)
+	ask := func(device string, more map[string]any) any {
+		b := map[string]any{"page": 1, "position": 0, "title": "Gear"}
+		for key, v := range more {
+			b[key] = v
+		}
+		return call(t, s, "renderButton", js(t, map[string]any{"device": device, "large": true, "button": b}))["text"]
+	}
+	for name, c := range map[string]struct {
+		device string
+		more   map[string]any
+		want   any
+	}{
+		"in its own place": {devicePad, nil, map[string]any{"x": 0.5, "y": 0.5}},
+		"moved on the key": {devicePad, map[string]any{"titleX": 0.4, "titleY": 0.6, "titleOnKey": true}, map[string]any{"x": 0.4, "y": 0.6}},
+		"cut to fit":       {devicePad, map[string]any{"title": strings.Repeat("Long words ", 5)}, map[string]any{"x": 0.5, "y": 0.44}},
+		"hidden":           {devicePad, map[string]any{"hideTitle": true}, nil},
+		"on the KB7":       {deviceKB7, nil, nil},
+	} {
+		got := ask(c.device, c.more)
+		at, ok := got.(map[string]any)
+		want, is := c.want.(map[string]any)
+		if ok != is || ok && (math.Abs(at["x"].(float64)-want["x"].(float64)) > 0.02 || math.Abs(at["y"].(float64)-want["y"].(float64)) > 0.02) {
+			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
+	}
+}
+
+func TestTextMovedOnAKeyIsMeasuredThere(t *testing.T) {
+	s, _, _ := twoProfiles(t)
+	const title = "Countermeasures"
+	fits := func(onKey bool) any {
+		return call(t, s, "fitTitle", js(t, map[string]any{"device": devicePad, "title": title, "symbol": "x.png", "titleX": 0.4, "titleY": 0.4, "titleOnKey": onKey}))["title"]
+	}
+	if got := fits(false); got != title {
+		t.Errorf("the earlier drawing leaves %q", got)
+	}
+	if got := fits(true); got == title {
+		t.Error("on the key it fits as a whole")
+	}
+	button := map[string]any{"title": title, "titleX": 0.4, "titleY": 0.4, "titleOnKey": true}
+	if got, cut := movedTitle(t, s, "move", map[string]any{"device": devicePad, "profile": "profiles/sc.toml"}, button); got == title || cut != true {
+		t.Errorf("moved to another game profile it is %q, cut %v", got, cut)
 	}
 }
 

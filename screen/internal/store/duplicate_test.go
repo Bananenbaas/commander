@@ -49,6 +49,9 @@ confirm_off = ["plugin star-citizen eject"]
 
 [[button]]
 position = 5
+title_x = 0.3
+title_y = 0.4
+title_on_key = true
 hide_title = true
 plugin = "star-citizen"
 plugin_value = "gear"

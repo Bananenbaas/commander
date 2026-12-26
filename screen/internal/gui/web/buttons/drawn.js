@@ -63,7 +63,7 @@
         if (button.picture && res.picture) {
           frames[button.picture] = res.picture;
         }
-        done({ src: res.png, cut: res.cut === true });
+        done({ src: res.png, cut: res.cut === true, text: !button.titleOnKey && res.text || null });
       }, function (err) {
         done({ error: api.plainError(words.notDrawn, err) });
       });

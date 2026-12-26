@@ -57,6 +57,7 @@ type buttonJSON struct {
 	HideTitle   bool       `json:"hideTitle"`
 	SymbolSize  *int       `json:"symbolSize"`
 	TitleColor  *string    `json:"titleColor"`
+	TitleOnKey  bool       `json:"titleOnKey"`
 	Page        int        `json:"page"`
 	Position    int        `json:"position"`
 	Title       string     `json:"title"`
@@ -143,7 +144,7 @@ func textFromFile(fb layout.FileButton) string {
 func toFile(b buttonJSON) (layout.FileButton, error) {
 	fb := layout.FileButton{
 		Page: b.Page, Position: b.Position, Title: b.Title,
-		TitleX: b.TitleX, TitleY: b.TitleY, TitleSize: b.TitleSize, Font: b.Font, Label: b.Label,
+		TitleX: b.TitleX, TitleY: b.TitleY, TitleOnKey: b.TitleOnKey, TitleSize: b.TitleSize, Font: b.Font, Label: b.Label,
 		Frame: b.Frame, HideTitle: b.HideTitle, SymbolSize: b.SymbolSize, TitleColor: b.TitleColor,
 		Color: b.Color, Symbol: b.Symbol, Picture: b.Picture, State: b.State,
 		PictureZoom: b.PictureZoom, PictureX: b.PictureX, PictureY: b.PictureY,
@@ -173,7 +174,7 @@ func fromFile(fb layout.FileButton) (buttonJSON, error) {
 	b := buttonJSON{
 		Frame: new(fb.Frame == nil || *fb.Frame), HideTitle: fb.HideTitle, SymbolSize: fb.SymbolSize, TitleColor: new("#FFFFFF"),
 		Page: fb.Page, Position: fb.Position, Title: fb.Title,
-		TitleX: fb.TitleX, TitleY: fb.TitleY, TitleSize: fb.TitleSize, Font: fb.Font, Label: fb.Label,
+		TitleX: fb.TitleX, TitleY: fb.TitleY, TitleOnKey: fb.TitleOnKey, TitleSize: fb.TitleSize, Font: fb.Font, Label: fb.Label,
 		Color: strings.ToUpper(fb.Color), Symbol: fb.Symbol, Picture: fb.Picture,
 		PictureZoom: fb.PictureZoom, PictureX: fb.PictureX, PictureY: fb.PictureY,
 		Steps: []stepJSON{}, Hold: fb.Mode == "hold", State: fb.State,

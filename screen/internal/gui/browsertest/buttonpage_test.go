@@ -59,7 +59,7 @@ func (p *page) label(selector string) string {
 
 func aButton(position int, title string, more object) object {
 	b := object{
-		"page": 1, "position": position, "title": title, "titleX": nil, "titleY": nil, "titleSize": "", "font": "", "label": "", "color": "",
+		"page": 1, "position": position, "title": title, "titleX": nil, "titleY": nil, "titleOnKey": false, "titleSize": "", "font": "", "label": "", "color": "",
 		"symbol": "", "picture": "", "pictureZoom": nil, "pictureX": nil, "pictureY": nil, "steps": []object{{"keys": []string{"A"}}},
 		"hold": false, "confirmMs": 0, "state": "", "plugin": "", "pluginValue": "", "pluginText": "",
 		"frame": true, "hideTitle": false, "symbolSize": nil, "titleColor": "#FFFFFF",

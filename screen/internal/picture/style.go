@@ -34,6 +34,7 @@ type Style struct {
 	Dim        bool
 	Title      string
 	TitleAt    Place
+	TitleOnKey bool
 	TitleSize  string
 	Font       string
 }
@@ -212,7 +213,7 @@ func drawTitle(dst *image.RGBA, s Style) error {
 	}
 
 	r := outlineR * ss
-	if s.Shape == DisplayPad && !s.NoFrame {
+	if s.Shape == DisplayPad && !s.NoFrame && !(s.TitleOnKey && s.TitleAt.Set) {
 		fill, _ := titleInk(s.TitleColor)
 		draw.DrawMask(dst, dst.Bounds(), image.NewUniform(fill), image.Point{}, mask, image.Point{}, draw.Over)
 		return nil
@@ -252,7 +253,10 @@ func drawTitle(dst *image.RGBA, s Style) error {
 }
 
 func keepInside(pos, lo, hi, limit fixed.Int26_6) fixed.Int26_6 {
-	pad := fixed.I(outlineR * ss)
+	return keepClear(pos, lo, hi, limit, fixed.I(outlineR*ss))
+}
+
+func keepClear(pos, lo, hi, limit, pad fixed.Int26_6) fixed.Int26_6 {
 	if hi-lo+2*pad >= limit {
 		return (limit-(hi-lo))/2 - lo
 	}

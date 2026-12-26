@@ -58,6 +58,19 @@ func drawKey(b *layout.Button, times int, render func(picture.Style) (*image.NRG
 	return onBlack(insetCrop(img, picture.Crop{}, times), side, side), nil
 }
 
+func TextPlace(b *layout.Button) (picture.Place, bool) {
+	if b.Picture != "" {
+		return picture.Place{}, false
+	}
+	style := b.Style(nil).OnPad()
+	at, ok := picture.TextPlace(style)
+	if ok && style.Shape != picture.DisplayPad {
+		wide := (picture.W*Inner + picture.H/2) / picture.H
+		at.X = (float64((Inner-wide)/2) + at.X*float64(wide)) / Inner
+	}
+	return at, ok
+}
+
 type fileStamp struct {
 	size, modified int64
 	changed        int64

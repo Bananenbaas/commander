@@ -9,14 +9,23 @@
     "text": { own: 70, most: 75 },
     "nothing else": { own: 90, most: 100 }
   };
+  var KEY_ROOM = {
+    "frame and text": { own: 50, most: 54 },
+    "frame and name and value": { own: 34, most: 36 },
+    "frame": { own: 70, most: 73 },
+    "text": { own: 48, most: 55 },
+    "name and value": { own: 35, most: 38 },
+    "nothing else": { own: 90, most: 100 }
+  };
 
-  function roomOf(work) {
-    var beside = [work.frame ? "frame" : "", window.CommanderButtonWork.hasWords(work) ? "text" : ""].filter(Boolean).join(" and ");
-    return ROOM[beside || "nothing else"];
+  function roomOf(work, onKey) {
+    var Work = window.CommanderButtonWork;
+    var words = !Work.hasWords(work) ? "" : onKey && Work.hasName(work) ? "name and value" : "text";
+    return (onKey ? KEY_ROOM : ROOM)[[work.frame ? "frame" : "", words].filter(Boolean).join(" and ") || "nothing else"];
   }
 
-  function isAsBefore(work) {
-    return work.frame && work.asText && work.titleColor === window.CommanderButtonDraft.white();
+  function isAsBefore(work, onKey) {
+    return !onKey && work.frame && work.asText && work.titleColor === window.CommanderButtonDraft.white();
   }
 
   function create(ctx) {
@@ -44,9 +53,10 @@
     return {
       node: row.node,
       refresh: function () {
-        var room = roomOf(work);
+        var onKey = window.CommanderCrop.fillsKey(work, ctx.device);
+        var room = roomOf(work, onKey);
         var isOwn = work.symbolSize === null;
-        var size = !isOwn ? Math.min(work.symbolSize, room.most) : isAsBefore(work) ? ROOM["frame and text"].own : room.own;
+        var size = !isOwn ? Math.min(work.symbolSize, room.most) : isAsBefore(work, onKey) ? ROOM["frame and text"].own : room.own;
         input.max = String(room.most);
         slide.set(size, Math.min(LEAST, size));
         reset.hidden = isOwn;

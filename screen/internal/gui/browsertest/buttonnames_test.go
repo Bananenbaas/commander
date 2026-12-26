@@ -79,9 +79,9 @@ func TestTextOfAnActionWithAChoice(t *testing.T) {
 
 func TestTextOfALongAction(t *testing.T) {
 	each(t, bothDevices, func(t *testing.T, c onDevice) {
-		at05 := map[string]string{"kb7": "null", "displaypad": "0.5"}[c.page]
+		onPad := map[string]string{"displaypad": `,"device":"displaypad","symbol":"","symbolSize":null`}[c.page]
 		asks := func(title, size string) []string {
-			return []string{fmt.Sprintf(`fitTitle {"title":%s,"titleSize":"%s","font":"","titleX":%s,"titleY":%s,"name":true}`, text(t, title), size, at05, at05)}
+			return []string{fmt.Sprintf(`fitTitle {"title":%s,"titleSize":"%s","font":"","titleX":null,"titleY":null,"name":true%s}`, text(t, title), size, onPad)}
 		}
 		p := inTheHangar(t, c, nil)
 		clicking(at(c.free), popupNext, popupNext)(p)
@@ -196,7 +196,7 @@ func TestSizeOfTheTextOfAnAction(t *testing.T) {
 }
 
 func TestTextOfAnActionBesideAnIcon(t *testing.T) {
-	const middle, band = `"titleX":0.5,"titleY":0.5`, `"titleX":null,"titleY":null`
+	const alone, below = `"symbol":""`, `"symbol":"media/symbols/mic.png"`
 	p := inTheHangar(t, bothDevices["DisplayPad"], nil)
 	clicking(at(8), popupNext, popupNext)(p)
 	last := func(when, want string) {
@@ -209,12 +209,12 @@ func TestTextOfAnActionBesideAnIcon(t *testing.T) {
 	p.fromNow()
 	p.next("fitTitle", object{"change": object{"titleSize": "small"}})
 	clicking(hangarLine("cargo_winch_toggle"))(p)
-	last("in the middle", middle)
+	last("in the middle", alone)
 	clicking(popupBack, icon("mic"))(p)
-	last("under an icon", band)
+	last("under an icon", below)
 	same(t, "the text under an icon", p.inWork(inDocking), `["Cargo winch",""]`)
 	clicking(icon("none"))(p)
-	last("in the middle again", middle)
+	last("in the middle again", alone)
 	p.setFocus(keyed("pop:stage"))
 	p.press("ArrowUp", 0)
 	same(t, "what is asked when it moves within the button", p.asked("fitTitle"), []string{})

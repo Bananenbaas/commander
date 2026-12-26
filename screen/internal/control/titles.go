@@ -32,6 +32,7 @@ type titleJSON struct {
 	Title      string   `json:"title"`
 	TitleX     *float64 `json:"titleX"`
 	TitleY     *float64 `json:"titleY"`
+	TitleOnKey bool     `json:"titleOnKey"`
 	TitleSize  string   `json:"titleSize"`
 	Font       string   `json:"font"`
 	Name       bool     `json:"name"`
@@ -39,7 +40,7 @@ type titleJSON struct {
 
 func (s *Service) styleOf(t titleJSON) (picture.Style, error) {
 	fb := layout.FileButton{
-		Page: 1, Title: t.Title, TitleX: t.TitleX, TitleY: t.TitleY, TitleSize: t.TitleSize, Font: t.Font,
+		Page: 1, Title: t.Title, TitleX: t.TitleX, TitleY: t.TitleY, TitleOnKey: t.TitleOnKey, TitleSize: t.TitleSize, Font: t.Font,
 		Frame: t.Frame, HideTitle: t.HideTitle, SymbolSize: t.SymbolSize, TitleColor: t.TitleColor,
 	}
 	b, err := layout.PreviewButton(s.d.Dir, fb)
@@ -72,7 +73,7 @@ func (s *Service) titleThatFits(b buttonJSON, device string) string {
 		return b.Title
 	}
 	title, err := s.cutTitle(titleJSON{
-		Device: device, Title: b.Title, TitleX: b.TitleX, TitleY: b.TitleY, TitleSize: b.TitleSize, Font: b.Font,
+		Device: device, Title: b.Title, TitleX: b.TitleX, TitleY: b.TitleY, TitleOnKey: b.TitleOnKey, TitleSize: b.TitleSize, Font: b.Font,
 		Frame: b.Frame, Symbol: b.Symbol, SymbolSize: b.SymbolSize, TitleColor: b.TitleColor,
 	})
 	if err != nil || title == b.Title {

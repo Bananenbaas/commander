@@ -28,11 +28,15 @@
     }
 
     function stands(kind) {
-      return kind === "picture" ? { x: work.picture.x, y: work.picture.y } : { x: work.titleX, y: work.titleY };
+      return kind === "picture" ? { x: work.picture.x, y: work.picture.y } : { x: work.titleX, y: work.titleY, onKey: work.titleOnKey };
+    }
+
+    function textAt(drawn) {
+      return ctx.device.frame && !work.titleOnKey ? drawn && drawn.text || null : C.titlePlace(work);
     }
 
     function from(kind) {
-      return kind === "picture" ? C.cropCenter(frame(), work.picture.zoom, work.picture.x, work.picture.y) : C.titlePlace(work);
+      return kind === "picture" ? C.cropCenter(frame(), work.picture.zoom, work.picture.x, work.picture.y) : textAt(ctx.pictures.get(ctx.button(), true)) || textAt(ctx.preview());
     }
 
     function put(kind, at) {
@@ -43,12 +47,13 @@
         } else {
           w.titleX = at.x;
           w.titleY = at.y;
+          w.titleOnKey = at.onKey === undefined ? !!ctx.device.frame && C.isMoved(w, ctx.device) : at.onKey;
         }
       });
     }
 
     function move(kind, start, dx, dy) {
-      put(kind, kind === "picture" ? C.cropMove(frame(), work.picture.zoom, start, dx, dy) : C.titleMove(start, dx, dy));
+      put(kind, kind === "picture" ? C.cropMove(frame(), work.picture.zoom, start, dx, dy) : C.titleMove(start, dx, dy, box));
     }
 
     function follow(e) {
@@ -60,11 +65,7 @@
       drag.moves = true;
       var kx = box.w / node.clientWidth;
       var ky = box.h / node.clientHeight;
-      if (drag.kind === "picture") {
-        move(drag.kind, drag.from, dx * kx, dy * ky);
-      } else {
-        move(drag.kind, drag.from, dx * kx * C.WIDE / box.pw, dy * ky * C.HIGH / box.ph);
-      }
+      move(drag.kind, drag.from, dx * kx, dy * ky);
     }
 
     function stop() {
@@ -78,13 +79,14 @@
 
     node.addEventListener("pointerdown", function (e) {
       var kind = node.classList.contains("movable") ? what() : "";
-      if (e.button !== 0 || drag || !kind) {
+      var start = kind ? from(kind) : null;
+      if (e.button !== 0 || drag || !start) {
         return;
       }
       e.preventDefault();
       node.focus({ preventScroll: true });
       node.setPointerCapture(e.pointerId);
-      drag = { kind: kind, x: e.clientX, y: e.clientY, from: from(kind), was: stands(kind), moves: false };
+      drag = { kind: kind, x: e.clientX, y: e.clientY, from: start, was: stands(kind), moves: false };
       node.classList.add("dragging");
       C.dragSignal(true);
       document.addEventListener("pointermove", follow, true);
@@ -102,11 +104,14 @@
       } else if (by && kind && !drag && !e.ctrlKey && !e.altKey && !e.metaKey) {
         e.preventDefault();
         var step = e.shiftKey ? FAST : 1;
-        move(kind, from(kind), by[0] * step, by[1] * step);
+        var start = from(kind);
+        if (start) {
+          move(kind, start, by[0] * step, by[1] * step);
+        }
       }
     });
 
-    return { what: what };
+    return { what: what, textAt: textAt };
   }
 
   function create(ctx) {
@@ -142,7 +147,7 @@
       hint.hidden = !kind;
       F.setText(drag, says.drag);
       F.setText(keys, says.keys);
-      hint.classList.toggle("above", kind === "text" && C.titlePlace(ctx.work).y > 0.5);
+      hint.classList.toggle("above", kind === "text" && (moves.textAt(ctx.preview()) || C.titlePlace(ctx.work)).y > 0.5);
       node.classList.toggle("movable", !!kind);
       if (kind) {
         node.tabIndex = 0;

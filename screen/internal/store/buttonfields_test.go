@@ -12,7 +12,7 @@ import (
 
 func TestButtonFieldsAfterDuplicateAndConversion(t *testing.T) {
 	b := layout.FileButton{
-		Page: 2, Position: 3, Title: "Gear", TitleX: new(0.3), TitleY: new(0.7),
+		Page: 2, Position: 3, Title: "Gear", TitleX: new(0.3), TitleY: new(0.7), TitleOnKey: true,
 		TitleSize: "large", Font: "Orbitron", Frame: new(false), HideTitle: true, SymbolSize: new(85),
 		TitleColor: new("#FF9A3C"), Color: "#123456", Label: "G",
 		Picture: "down.png", PictureZoom: new(2.5), PictureX: new(0.4), PictureY: new(0.6),
@@ -31,7 +31,7 @@ func TestButtonFieldsAfterDuplicateAndConversion(t *testing.T) {
 	if !ok || err != nil || !reflect.DeepEqual(back.Buttons, p.Buttons) {
 		t.Fatalf("portable DisplayPad settings: %s, %v", buttons, err)
 	}
-	b.Plugin, b.PluginValue, b.PluginText = "", "", nil
+	b.Plugin, b.PluginValue, b.PluginText, b.TitleOnKey = "", "", nil, false
 	b.Picture, b.PictureZoom, b.PictureX, b.PictureY = "", nil, nil, nil
 	b.Symbol, b.Mode, b.Action, b.State = "gear.png", "hold", []string{"E"}, "gear"
 	b.Confirm, b.ConfirmOff = "", nil

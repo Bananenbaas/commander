@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"math"
 	"os"
 	"path/filepath"
 
@@ -249,8 +250,14 @@ func (s *Service) renderPadButton(b layout.Button, large bool) (map[string]any, 
 	if err != nil {
 		return nil, err
 	}
-	return pngAnswer(img)
+	out, err := pngAnswer(img)
+	if at, ok := displaypad.TextPlace(&b); err == nil && large && ok {
+		out["text"] = map[string]float64{"x": thousandths(at.X), "y": thousandths(at.Y)}
+	}
+	return out, err
 }
+
+func thousandths(v float64) float64 { return math.Round(v*1000) / 1000 }
 
 const maxPNG = bridge.MaxLine - 4<<10
 

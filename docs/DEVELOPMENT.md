@@ -965,6 +965,10 @@ Tests that set the level set it back to Normal and register `nil` in a
   100 or `null` for automatic), and `titleColor` (default `"#FFFFFF"`).
   The corresponding optional TOML keys are `frame`, `hide_title`,
   `symbol_size`, and `title_color`. The two file formats omit defaults.
+  `titleOnKey` (`title_on_key`) is for the DisplayPad only: the text was moved on
+  the key as it is drawn now. `layout.CheckButton` refuses it on the KB7, and a
+  button that moves there loses it. The window's icon sizes for both devices
+  (`buttons/iconsize.js`) are checked by `TestIconSizesInTheWindow`.
   `layout.Button.Style` carries these choices into the drawing and the
   DisplayPad's comparison of keys. The KB7 compares the rendered pictures.
   See [picture](code/picture.md) for sizing and title placement.

@@ -847,7 +847,7 @@ Three things you may have to change by hand:
 #### Going back to an earlier version of Commander
 
 **To v0.3.0-beta.3.** v0.3.0-beta.3 reads the same folders, so you can start it
-with your settings as they are. Four things to know:
+with your settings as they are. Five things to know:
 
 - If you turned off holding for a button with a dangerous plugin action, turn it
   back on first: select the button, select Change under What this button does, and
@@ -858,6 +858,9 @@ with your settings as they are. Four things to know:
 - The same goes for a button on which you turned off Show the text or Show the frame,
   or changed Icon size or Text color. Turn both switches back on, select Reset size, and
   choose White as the text color first.
+- Also do this for a DisplayPad button whose text you moved: select Reset position first.
+  v0.3.0-beta.3 can't read `title_on_key`, and then it loads none of your DisplayPad
+  game profiles.
 - A button that shows a plugin's value under its name has a small box between the
   two in v0.3.0-beta.3.
 - A new button with a plugin action can have its text on two lines, such as "Landing
@@ -936,6 +939,7 @@ and enlarge its frame.
 | `position` | 0 to 11, row by row from the top left; page 3 has positions 0 to 10 only. Two buttons of one file cannot share a page and position |
 | `title` | drawn into the picture in a condensed font, 23 px, set smaller (down to 17 px) when it is long. A title that still does not fit is refused, never cut. With `\n` in it, such as `"Speed\n163 m/s"`, the first line is a name, drawn smaller above the rest. In the band at the bottom both lines are set smaller, so that they fit under the frame |
 | `title_x`, `title_y` | where the title's center is, as a fraction of the picture's width and height, 0 to 1. Set both or neither. The default is below the icon or frame. Text alone without a frame starts in the middle. Commander moves text near an edge inward to keep its outline on the button |
+| `title_on_key` | only for a DisplayPad button, and only with `title_x` and `title_y`: with `true` they are a fraction of the 76 x 76 pixels that the key's rim leaves visible. The window sets it when you move the text. A button with a place but without this key keeps the smaller drawing of earlier versions until you move its text again or select Reset position |
 | `title_size` | `small` (17 px down to 13 px), `medium` (the default, 23 px down to 17 px) or `large` (30 px down to 17 px) |
 | `font` | the title's font: `Barlow Condensed SemiBold` (the default), `Orbitron`, `Rajdhani SemiBold` or `Share Tech Mono`, all built in, or a `.ttf` or `.otf` file relative to the folder, such as `media/fonts/my-font.ttf` |
 | `frame` | `true` by default. Set to `false` to remove the frame and its dark background. Text alone then sits in the middle unless you move it |

@@ -47,6 +47,7 @@
     if (own && path && work.titleX === own.x && work.titleY === own.y) {
       work.lowered = true;
       work.titleX = work.titleY = null;
+      work.titleOnKey = false;
     } else if (own && !path && work.lowered && work.titleX === null && work.titleY === null) {
       work.lowered = false;
       work.titleX = own.x;
@@ -103,7 +104,7 @@
     var value = Object.assign({ plugin: kept.plugin, id: kept.pluginValue }, splitText(kept.pluginText));
     return {
       show: button ? showOf(kept) : "",
-      text: kept.title, titleX: kept.titleX, titleY: kept.titleY, titleSize: kept.titleSize, font: kept.font, color: kept.color, symbol: kept.symbol,
+      text: kept.title, titleX: kept.titleX, titleY: kept.titleY, titleOnKey: !!kept.titleOnKey, titleSize: kept.titleSize, font: kept.font, color: kept.color, symbol: kept.symbol,
       value: value, asText: !isHidden(kept), frame: kept.frame !== false, titleColor: kept.titleColor || D.white(),
       symbolSize: typeof kept.symbolSize === "number" ? kept.symbolSize : null,
       picture: { path: kept.picture, zoom: kept.pictureZoom, x: kept.pictureX, y: kept.pictureY }, over: overOf(kept),
@@ -137,6 +138,12 @@
     return work.asText && (work.show === "plugin" ? !!work.value.id : !!work.text.trim());
   }
 
+  function hasName(work) {
+    return hasWords(work) && (work.show === "plugin" ? textOf(work) : work.text).split("\n").filter(function (line) {
+      return !!line.trim();
+    }).length > 1;
+  }
+
   function sizeOf(work) {
     return work.isSmaller && showsText(work) ? "small" : work.titleSize;
   }
@@ -150,7 +157,7 @@
     var state = light(work);
     var out = Object.assign(D.copy(kept), {
       title: showsText(work) ? work.text : asBefore ? kept.title : "",
-      titleX: work.titleX, titleY: work.titleY, titleSize: sizeOf(work), font: work.font, color: work.color,
+      titleX: work.titleX, titleY: work.titleY, titleOnKey: work.titleOnKey, titleSize: sizeOf(work), font: work.font, color: work.color,
       symbol: !picture ? work.symbol : asBefore ? kept.symbol : "",
       picture: picture ? work.picture.path : "",
       pictureZoom: picture ? work.picture.zoom : null, pictureX: picture ? work.picture.x : null, pictureY: picture ? work.picture.y : null,
@@ -197,6 +204,6 @@
   }
 
   window.CommanderButtonWork = {
-    kindOf: kindOf, begin: begin, finish: finish, tidy: tidy, showsSomething: showsSomething, hasWords: hasWords, setSymbol: setSymbol, sizeOf: sizeOf, roomFor: roomFor, shortName: shortName
+    kindOf: kindOf, begin: begin, finish: finish, tidy: tidy, showsSomething: showsSomething, hasWords: hasWords, hasName: hasName, setSymbol: setSymbol, sizeOf: sizeOf, roomFor: roomFor, shortName: shortName
   };
 })();
