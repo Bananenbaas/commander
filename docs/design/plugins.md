@@ -172,14 +172,13 @@ fake plugin program that the tests start).
   the DisplayPad and the window through the value and `plugin.Live`.
   A text that does not fit at the button's title size is drawn small,
   then cut (`picture.TitleFits`).
-- **A value without its text (2026-12-26).** The switch "Show the value as text" in
-  step 2 of the popup is on unless the user turns it off. Off, `plugin_text` is an
-  empty text in the file; a missing one still means `{value}`. No earlier version
-  wrote an empty one: it left the line out. `Fill` then draws no text, also not
-  "<plugin name> is off.", and keeps the value's color, symbol and picture. The window
-  always gets the text itself: `control` turns a missing one into `{value}`. As with
-  any new button that has no text, a new button with the switch off needs an icon
-  before it can be saved. v0.3.0-beta.3 shows the value on such a button again.
+- **Hiding a value.** `hide_title = true` hides the whole text, including the
+  message when the plugin is off. `Fill` still uses the color, symbol, and
+  picture from the plugin. `Cuts` skips hidden text. The button keeps its
+  `plugin_text` template. A missing template means `{value}`. A test version
+  saved an empty template to hide the value. On the next save Commander
+  writes `hide_title = true` and restores the default template by omitting
+  `plugin_text`.
 - **A dimmed icon while the state isn't known (2026-12-26).** A plugin's fixed icon is
   often the same drawing as its icon for "on", so without a value a button with only an
   icon looked as if it was on. `Fill` sets `Dim` when the button's icon comes from the

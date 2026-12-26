@@ -3,6 +3,7 @@
 package displaypad
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"image"
 	"image/color"
@@ -43,9 +44,16 @@ func drawKey(b *layout.Button, times int, render func(picture.Style) (*image.NRG
 		}
 		sym = s
 	}
-	img, err := render(b.Style(sym))
+	style := b.Style(sym).OnPad()
+	img, err := render(style)
 	if err != nil {
 		return nil, err
+	}
+	if style.Shape == picture.DisplayPad {
+		out := onBlack(nil, side, side)
+		margin := Margin * times
+		draw.Draw(out, img.Bounds().Add(image.Pt(margin, margin)), img, image.Point{}, draw.Over)
+		return out, nil
 	}
 	return onBlack(insetCrop(img, picture.Crop{}, times), side, side), nil
 }
@@ -57,6 +65,27 @@ type fileStamp struct {
 }
 
 var settledAfter = 2 * time.Second
+
+func (l *loop) draw(k int, b *layout.Button, look keyLook, settled bool) drawing {
+	if b != nil && b.Picture == "" && !b.HideTitle && b.Title != "" && b.Shows == nil {
+		style := b.Style(nil).OnPad()
+		if style.Shape == picture.DisplayPad {
+			copy := *b
+			copy.Title, copy.TitleSize = picture.FitTitle(style)
+			b = &copy
+		}
+	}
+	img, err := keyPicture(b)
+	if err != nil {
+		l.logOnce(&l.picMsg[k], fmt.Sprintf("DisplayPad position %d: the picture cannot be drawn, the key goes black: %v", k, err))
+		img = nil
+	} else {
+		l.picMsg[k] = ""
+	}
+	data := keyData(img)
+	l.drawn[k] = drawing{look: look, reusable: settled && err == nil, data: data, sum: sha256.Sum256(data)}
+	return l.drawn[k]
+}
 
 func stampOf(path string) (stamp fileStamp, settled bool) {
 	fi, err := os.Stat(path)
@@ -104,7 +133,7 @@ func lookOf(b *layout.Button) (look keyLook, settled bool) {
 
 const Margin = 13
 
-const Inner = Side - 2*Margin
+const Inner = picture.KeySide
 
 func insetCrop(img image.Image, c picture.Crop, times int) *image.NRGBA {
 	margin, inner := Margin*times, Inner*times

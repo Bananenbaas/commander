@@ -519,7 +519,7 @@
     "name": "renderButton",
     "args": "{\"device\":\"displaypad\",\"button\":{\"page\":1,\"position\":0,\"title\":\"Gear\",\"label\":\"\",\"color\":\"#FF0000\",\"symbol\":\"\",\"picture\":\"\",\"steps\":[{\"keys\":[\"N\"]}],\"hold\":false,\"confirmMs\":0,\"state\":\"\"}}",
     "answer": {
-      "png": "png sha256 c711980288d583c6c086709aee773ea1581a81c7a433287b03323b2fc4efb739"
+      "png": "png sha256 6f4188c78bdd7a9c00129f4457254e6b1463875ad8b4a3e0c382df2615ff255f"
     }
   },
   {

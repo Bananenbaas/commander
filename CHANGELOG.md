@@ -78,6 +78,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   lists all its actions keeps working without a change.
 
 ### Changed
+- DisplayPad: the text on buttons is much larger, and the frame fills the button with
+  the icon and text inside it. Your existing buttons change too, except those whose
+  text you moved. They stay as they were.
 - Both log levels now show recent KB7 commands and answer times when the keyboard misses a lighting answer or Commander reports a stuck key.
 - Many texts in the window, the system tray, the Setup, and the device test are
   clearer. The same thing now has the same name everywhere: you turn a device, a

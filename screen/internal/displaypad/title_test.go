@@ -12,13 +12,13 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
 
-func TestKeyPictureUnchanged(t *testing.T) {
+func TestNativeKeyPicture(t *testing.T) {
 	img, err := KeyPicture(&layout.Button{Title: "Quantum Jump", Color: color.NRGBA{0x00, 0xAA, 0xFF, 0xFF}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256(img.Pix)
-	if got, want := hex.EncodeToString(sum[:]), "faee0220c36da1886aa9590190fff4fca1ce7eceda649f5c34b624a9ba4e0906"; got != want {
+	if got, want := hex.EncodeToString(sum[:]), "99380deb4d78def9156da08b2e827f29a84ef8eb2a49ef30f8fa4726059fe27b"; got != want {
 		t.Errorf("pixels changed: %s", got)
 	}
 }

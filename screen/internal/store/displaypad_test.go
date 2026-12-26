@@ -51,7 +51,7 @@ func TestSavePadButtons(t *testing.T) {
 
 func TestATitleThatDoesNotFitOnTheDisplayPad(t *testing.T) {
 	const rel = "devices/displaypad/profiles/sc.toml"
-	long, at := strings.Repeat("W", 40), 0.5
+	long, at := strings.Repeat("W", 40), 0.4
 	button := func(position int, title string) layout.PadButton {
 		return layout.PadButton{Position: position, Title: title, Action: []string{"N"}}
 	}
@@ -87,7 +87,7 @@ func TestATitleThatDoesNotFitOnTheDisplayPad(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := save(dir, PadButtonsVersion(f), []layout.PadButton{button(0, "Gear"), button(5, long), button(6, placed.Title), value}); err != nil {
+		if err := save(dir, PadButtonsVersion(f), []layout.PadButton{button(0, "Gear"), button(5, long), button(6, "Speed\n163 m/s"), value}); err != nil {
 			t.Errorf("%s: beside a title the file already had: %v", how, err)
 		}
 

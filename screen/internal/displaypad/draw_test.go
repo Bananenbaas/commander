@@ -3,11 +3,13 @@
 package displaypad
 
 import (
+	"bytes"
 	"image"
 	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/Bananenbaas/commander/screen/internal/layout"
@@ -181,5 +183,47 @@ func TestRedrawForEachButtonChoice(t *testing.T) {
 	after, _ := lookOf(&edited)
 	if before != after {
 		t.Error("redrew a picture")
+	}
+	for _, render := range []func(*layout.Button) (*image.NRGBA, error){KeyPicture, LargeKeyPicture} {
+		want, err := render(&original)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := render(&edited)
+		if err != nil || !bytes.Equal(got.Pix, want.Pix) {
+			t.Errorf("picture changed at %v: %v", want.Bounds(), err)
+		}
+	}
+}
+
+func TestEachChoiceSendsOneKeyOnce(t *testing.T) {
+	settleAtOnce(t)
+	key := pluginButton(4)
+	key.Color = red
+	key.Title = "Gear"
+	key.Symbol = writePNG(t, t.TempDir(), "gear.png", 16, 16)
+	draws := onDraw(t, nil)
+	p := showKeys(t, func(b layout.Button) layout.Button {
+		if b.Shows != nil {
+			return key
+		}
+		return b
+	}, key)
+	for _, change := range []func(){
+		func() { key.NoFrame = true },
+		func() { key.SymbolSize = 50 },
+		func() { key.TitleColor = red },
+		func() { key.HideTitle = true },
+	} {
+		change()
+		*draws = 0
+		p.gapOver()
+		if got := p.refreshed(); *draws != 1 || !reflect.DeepEqual(got, [][]byte{keyCommand(4)}) {
+			t.Fatalf("changed key: % x", got)
+		}
+		p.gapOver()
+		if got := p.refreshed(); *draws != 1 || len(got) != 0 {
+			t.Fatalf("same key: % x", got)
+		}
 	}
 }

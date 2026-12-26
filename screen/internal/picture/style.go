@@ -23,6 +23,7 @@ func FontLicense() string { return fontLicense }
 var ErrTitleTooLong = errors.New("picture: title does not fit on the button")
 
 type Style struct {
+	Shape      Shape
 	NoFrame    bool
 	HideTitle  bool
 	SymbolSize int
@@ -96,7 +97,8 @@ func RenderLarge(s Style) (*image.NRGBA, error) {
 }
 
 func drawBig(s Style) (*image.RGBA, error) {
-	big := image.NewRGBA(image.Rect(0, 0, W*ss, H*ss))
+	bounds := s.Shape.bounds()
+	big := image.NewRGBA(image.Rect(0, 0, bounds.Dx()*ss, bounds.Dy()*ss))
 	p := placementOf(s)
 	if !p.frame.Empty() {
 		drawFrame(big, p.frame, s.Color)
@@ -115,8 +117,11 @@ func drawBig(s Style) (*image.RGBA, error) {
 func drawFrame(big *image.RGBA, box image.Rectangle, ink color.NRGBA) {
 	scale := float64(box.Dx()) / 118
 	left, top, right, bottom := float64(box.Min.X), float64(box.Min.Y), float64(box.Max.X), float64(box.Max.Y)
-	cut := right + bottom - 20*scale
-	line := 4 * scale
+	corner, line := 20*scale, 4*scale
+	if box.Dx() == KeySide {
+		corner, line, scale = 15, 3, 0.75
+	}
+	cut := right + bottom - corner
 	inset := line * math.Sqrt2
 
 	inFrame := func(x, y float64) bool {
@@ -135,9 +140,9 @@ func drawFrame(big *image.RGBA, box image.Rectangle, ink color.NRGBA) {
 
 	black82 := color.RGBA{0, 0, 0, uint8(math.Round(0.82 * 255))}
 	col := premul(ink)
-	for py := 0; py < H*ss; py++ {
+	for py := 0; py < big.Rect.Max.Y; py++ {
 		y := (float64(py) + 0.5) / ss
-		for px := 0; px < W*ss; px++ {
+		for px := 0; px < big.Rect.Max.X; px++ {
 			x := (float64(px) + 0.5) / ss
 			switch {
 			case inInner(x, y):
@@ -164,13 +169,29 @@ func drawSymbol(big *image.RGBA, s Style, box image.Rectangle) {
 		tint.Pix[i+3] = uint8(a)
 	}
 	if s.NoFrame {
-		for i := range 16 {
-			angle := float64(i) * math.Pi / 8
-			shift := image.Pt(int(math.Round(2*ss*math.Cos(angle))), int(math.Round(2*ss*math.Sin(angle))))
-			draw.DrawMask(big, box.Add(shift), image.Black, image.Point{}, tint, image.Point{}, draw.Over)
-		}
+		draw.Draw(big, box, tint, image.Point{}, draw.Src)
+		outlineSymbol(big, box, tint)
+		return
 	}
 	draw.Draw(big, box, tint, image.Point{}, draw.Over)
+}
+
+func outlineSymbol(dst *image.RGBA, box image.Rectangle, tint *image.RGBA) {
+	for i := range 16 {
+		angle := float64(i) * math.Pi / 8
+		shift := image.Pt(int(math.Round(2*ss*math.Cos(angle))), int(math.Round(2*ss*math.Sin(angle))))
+		at := box.Add(shift)
+		area := at.Intersect(dst.Bounds())
+		for y := area.Min.Y; y < area.Max.Y; y++ {
+			from := tint.PixOffset(area.Min.X-at.Min.X, y-at.Min.Y)
+			to := dst.PixOffset(area.Min.X, y)
+			src := tint.Pix[from : from+area.Dx()*4]
+			row := dst.Pix[to : to+len(src)]
+			for x := 3; x < len(src); x += 4 {
+				row[x] = max(row[x], src[x])
+			}
+		}
+	}
 }
 
 func premul(c color.NRGBA) color.RGBA {
@@ -191,6 +212,11 @@ func drawTitle(dst *image.RGBA, s Style) error {
 	}
 
 	r := outlineR * ss
+	if s.Shape == DisplayPad && !s.NoFrame {
+		fill, _ := titleInk(s.TitleColor)
+		draw.DrawMask(dst, dst.Bounds(), image.NewUniform(fill), image.Point{}, mask, image.Point{}, draw.Over)
+		return nil
+	}
 	var offs []image.Point
 	for dy := -r; dy <= r; dy++ {
 		for dx := -r; dx <= r; dx++ {
@@ -258,10 +284,10 @@ func scaleAlpha(a *image.Alpha, f float64) *image.Alpha {
 }
 
 func downsample(big *image.RGBA) *image.NRGBA {
-	out := image.NewNRGBA(image.Rect(0, 0, W, H))
+	out := image.NewNRGBA(image.Rect(0, 0, big.Rect.Dx()/ss, big.Rect.Dy()/ss))
 	const n = ss * ss
-	for y := 0; y < H; y++ {
-		for x := 0; x < W; x++ {
+	for y := 0; y < out.Rect.Dy(); y++ {
+		for x := 0; x < out.Rect.Dx(); x++ {
 			var r, g, b, a uint32
 			for j := 0; j < ss; j++ {
 				row := big.Pix[(y*ss+j)*big.Stride+x*ss*4:]

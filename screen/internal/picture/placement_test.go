@@ -3,6 +3,7 @@
 package picture
 
 import (
+	"bytes"
 	"image"
 	"image/color"
 	"testing"
@@ -28,6 +29,30 @@ func TestButtonPlacement(t *testing.T) {
 		got := placementOf(s)
 		if got.frame != c.frame || got.symbol.Dy() != c.side || got.symbol.Min.Y != c.center*ss-c.side/2 || got.symbol.Min.X+got.symbol.Dx()/2 != W*ss/2 {
 			t.Errorf("%+v: %+v", c, got)
+		}
+	}
+}
+
+func TestSymbolSizeStopsAtTheLimit(t *testing.T) {
+	for _, c := range []struct {
+		free, hidden bool
+		limit        int
+	}{{false, false, 70}, {false, true, 80}, {true, false, 75}, {true, true, 100}} {
+		s := Style{
+			NoFrame: c.free, HideTitle: c.hidden, Title: "Gear",
+			Symbol: solid(24, 24, color.NRGBA{A: 255}), Color: color.NRGBA{R: 255, A: 255},
+		}
+		pixels := func(size int) []byte {
+			s.SymbolSize = size
+			img, err := Render(s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return img.Pix
+		}
+		at := pixels(c.limit)
+		if bytes.Equal(at, pixels(c.limit-1)) || !bytes.Equal(at, pixels(100)) {
+			t.Errorf("frame %v, hidden %v: expected a limit of %d", !c.free, c.hidden, c.limit)
 		}
 	}
 }

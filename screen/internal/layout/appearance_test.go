@@ -3,9 +3,12 @@
 package layout
 
 import (
+	"image"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
 
 func TestButtonFieldCopies(t *testing.T) {
@@ -34,12 +37,19 @@ func TestButtonFieldCopies(t *testing.T) {
 			t.Fatalf("give %s a test value", v.Type().Field(i).Name)
 		}
 	}
-	got := PadButtonOf(b).File()
+	pad := PadButtonOf(b)
+	if reflect.TypeOf(pad).NumField() != v.NumField()-2 {
+		t.Fatal("check the DisplayPad fields against FileButton without Page and State")
+	}
+	got := pad.File()
 	got.State = b.State
 	if !reflect.DeepEqual(got, b) {
 		t.Errorf("after the DisplayPad: %+v, want %+v", got, b)
 	}
 	raw := reflect.ValueOf(rawOf(b))
+	if raw.NumField() != v.NumField() {
+		t.Fatal("check rawButton against FileButton")
+	}
 	for i := range v.NumField() {
 		name := v.Type().Field(i).Name
 		got := raw.FieldByName(name)
@@ -48,6 +58,87 @@ func TestButtonFieldCopies(t *testing.T) {
 		}
 		if !got.IsValid() || !reflect.DeepEqual(got.Interface(), v.Field(i).Interface()) {
 			t.Errorf("rawOf lost %s", name)
+		}
+	}
+	checkButtonFiles(t, b, pad)
+	copy := HoldingAgain([]FileButton{b})
+	b.ConfirmOff = nil
+	if !reflect.DeepEqual(copy, []FileButton{b}) {
+		t.Errorf("duplicate: %+v, want %+v", copy, b)
+	}
+}
+
+func checkButtonFiles(t *testing.T, b FileButton, pad PadButton) {
+	t.Helper()
+	f := File{Profile: 1, Buttons: []FileButton{b}}
+	data, err := f.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := DecodeFile(data)
+	if err != nil || !reflect.DeepEqual(back, &f) {
+		t.Fatalf("portable settings: %s, %v", data, err)
+	}
+	data, err = ProfileOf(back).Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile, err := DecodeProfileFile(data)
+	if err != nil || !reflect.DeepEqual(profile.At(1), &f) {
+		t.Fatalf("KB7 profile: %s, %v", data, err)
+	}
+	data, err = (PadFile{Buttons: []PadButton{pad}}).Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := DecodePadFile(data)
+	if err != nil || !reflect.DeepEqual(p.Buttons, []PadButton{pad}) {
+		t.Fatalf("DisplayPad profile: %s, %v", data, err)
+	}
+}
+
+func TestLoadedButtonFields(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "gear.png", "gear")
+	b := FileButton{
+		Page: 2, Position: 3, Title: "Gear", Label: "G", TitleX: new(0.3), TitleY: new(0.7),
+		TitleSize: "large", Font: "Orbitron", Frame: new(false), HideTitle: true, SymbolSize: new(85),
+		TitleColor: new("#FF9A3C"), Color: "#123456", Symbol: "gear.png", State: "gear",
+		Action: []string{"plugin sc eject"}, Confirm: "hold 500ms", ConfirmOff: []string{"plugin sc eject"},
+		Plugin: "sc", PluginValue: "gear", PluginText: new("Gear {value}"),
+	}
+	icon, err := buildButton(dir, rawOf(b), false, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	icon.Dim = true
+	b.Picture, b.Symbol = b.Symbol, ""
+	b.PictureZoom, b.PictureX, b.PictureY = new(2.5), new(0.4), new(0.6)
+	b.Mode, b.Confirm, b.ConfirmOff, b.Action = "hold", "", nil, []string{"A"}
+	photo, err := buildButton(dir, rawOf(b), false, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, other := reflect.ValueOf(icon), reflect.ValueOf(photo)
+	for i := range v.NumField() {
+		if v.Field(i).IsZero() && other.Field(i).IsZero() {
+			t.Errorf("no value reached Button.%s", v.Type().Field(i).Name)
+		}
+	}
+	style := reflect.ValueOf(icon.Style(image.White))
+	for i := range style.NumField() {
+		name := style.Type().Field(i).Name
+		want := v.FieldByName(name)
+		switch name {
+		case "Shape":
+			want = reflect.ValueOf(picture.Keyboard)
+		case "Symbol":
+			want = reflect.ValueOf(image.White)
+		case "HasSymbol":
+			want = reflect.ValueOf(true)
+		}
+		if !want.IsValid() || !reflect.DeepEqual(style.Field(i).Interface(), want.Interface()) {
+			t.Errorf("Button.Style lost %s", name)
 		}
 	}
 }

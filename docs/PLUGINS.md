@@ -483,17 +483,20 @@ after a whole word, and the other one stays whole. Until the plugin has sent the
 is drawn as `-`; while the plugin is off the button says "<plugin> is
 off.". Such a button needs no step: a press only tells the plugin.
 
-**New:** when the user turns off **Show the text**, the button shows only its icon and
-frame, also while the plugin is off. The value still sets the color and the icon, and a
-picture you send still fills the button. The button's file then has
-`hide_title = true`, and an empty `plugin_text` counts as that too. Without a
-`plugin_text` the text is `{value}`.
+When the user turns off **Show the text**, the value's text is hidden. To show only an icon, choose an icon and set `hide_title = true` and
+`frame = false` on the button. The value can still change its icon and color.
+A picture you send still fills the key. Hiding text also hides the message
+when the plugin is off. The button keeps its `plugin_text` template for when
+you show the text again. The default is `{value}`. Commander reads an empty
+`plugin_text` from test versions as hidden text and saves `hide_title = true`
+with the default template the next time you save the buttons.
 
 A key's picture is sent again only when it changed, at most 4 times a
-second per key (a key's picture takes about 15 ms).
+second per key.
 
 The files of `devices\displaypad\profiles\` keep this per button as `plugin`,
-`plugin_value` and `plugin_text`.
+`plugin_value` and `plugin_text`. The same button can use `frame`, `hide_title`,
+`symbol_size`, and `title_color` from the [button settings](../screen/README.md).
 
 The KB7 shows no plugin values for now. The KB7 takes a picture only
 through the same work as a save of a picture, which stops its lighting

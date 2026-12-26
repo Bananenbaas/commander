@@ -23,6 +23,7 @@ func errorAt(page, position int, fe *layout.FieldError) buttonErrorOut {
 }
 
 type titleJSON struct {
+	Device     string   `json:"device"`
 	Frame      *bool    `json:"frame"`
 	HideTitle  bool     `json:"hideTitle"`
 	SymbolSize *int     `json:"symbolSize"`
@@ -43,7 +44,11 @@ func (s *Service) styleOf(t titleJSON) (picture.Style, error) {
 	}
 	b, err := layout.PreviewButton(s.d.Dir, fb)
 	b.Symbol = t.Symbol
-	return b.Style(nil), err
+	style := b.Style(nil)
+	if t.Device == devicePad {
+		style = style.OnPad()
+	}
+	return style, err
 }
 
 func (s *Service) cutTitle(t titleJSON) (string, error) {
@@ -62,12 +67,12 @@ func (s *Service) fitName(t titleJSON) (title, size string, err error) {
 	return picture.FitName(style)
 }
 
-func (s *Service) titleThatFits(b buttonJSON) string {
+func (s *Service) titleThatFits(b buttonJSON, device string) string {
 	if b.Picture != "" || b.Plugin != "" || b.HideTitle {
 		return b.Title
 	}
 	title, err := s.cutTitle(titleJSON{
-		Title: b.Title, TitleX: b.TitleX, TitleY: b.TitleY, TitleSize: b.TitleSize, Font: b.Font,
+		Device: device, Title: b.Title, TitleX: b.TitleX, TitleY: b.TitleY, TitleSize: b.TitleSize, Font: b.Font,
 		Frame: b.Frame, Symbol: b.Symbol, SymbolSize: b.SymbolSize, TitleColor: b.TitleColor,
 	})
 	if err != nil || title == b.Title {
@@ -79,11 +84,15 @@ func (s *Service) titleThatFits(b buttonJSON) string {
 	return strings.TrimSpace(title)
 }
 
-func cutToFit(b *layout.Button) bool {
+func cutToFit(b *layout.Button, onPad bool) bool {
 	if b.Picture != "" || b.HideTitle {
 		return false
 	}
-	title, err := picture.CutTitle(b.Style(nil))
+	style := b.Style(nil)
+	if onPad {
+		style = style.OnPad()
+	}
+	title, err := picture.CutTitle(style)
 	if err != nil || title == b.Title {
 		return false
 	}

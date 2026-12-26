@@ -722,6 +722,8 @@ when Space Trader is back.
   button looks."
 - When the text is off and there is no icon, the bottom of the popup says "This button
   would be empty. Turn on the text, or choose an icon.", and Save is off.
+- Turning off the text hides the text fields, text color, and font. Turning it
+  back on restores the saved text, including the words around a plugin value.
 
 ### The Buttons page (2026-12-25)
 

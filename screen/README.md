@@ -921,23 +921,29 @@ the keyboard, and leaves the name alone without it. A file in
 `devices/kb7/profiles/` has neither: the game profile says which profile and which
 name.
 Each button needs `page`, `position` and at least
-one step in `action`, unless it has a `state` (see Lighting). Buttons without `symbol` or `picture` get the frame and
-the title only.
+one step in `action`, unless it has a `state` (see Lighting).
+
+On both devices, a button with its own `picture` keeps the four appearance
+settings below for when you remove the picture. While the picture is in
+place Commander draws just the picture with the crop you chose. With all
+four keys omitted, existing buttons keep their original layout, even an
+icon with an empty title. Set `hide_title = true` to center that icon
+and enlarge its frame.
 
 | Key | Meaning |
 |---|---|
 | `page` | the page of the button screen, 1 to 3 |
 | `position` | 0 to 11, row by row from the top left; page 3 has positions 0 to 10 only. Two buttons of one file cannot share a page and position |
 | `title` | drawn into the picture in a condensed font, 23 px, set smaller (down to 17 px) when it is long. A title that still does not fit is refused, never cut. With `\n` in it, such as `"Speed\n163 m/s"`, the first line is a name, drawn smaller above the rest. In the band at the bottom both lines are set smaller, so that they fit under the frame |
-| `title_x`, `title_y` | where the title's center is, as a fraction of the picture's width and height, 0 to 1; both or neither. Without them the title is in the band at the bottom. A title placed near an edge is moved in until all of it, with its outline, is in the picture |
+| `title_x`, `title_y` | where the title's center is, as a fraction of the picture's width and height, 0 to 1. Set both or neither. The default is below the icon or frame. Text alone without a frame starts in the middle. Commander moves text near an edge inward to keep its outline on the button |
 | `title_size` | `small` (17 px down to 13 px), `medium` (the default, 23 px down to 17 px) or `large` (30 px down to 17 px) |
-| `title_color` | color of the title, as `#RRGGBB`. White without this key |
-| `hide_title` | `true` draws the button without its title or its plugin value as text |
-| `frame` | `false` draws the button without its frame. Without a title too, the symbol is larger |
-| `symbol_size` | the size of the symbol, 10 to 100 percent of the width of the picture. What is drawn stops at 70 with a frame and a title, 80 with only a frame, 75 with only a title. Without this key Commander chooses the size. Versions up to v0.3.0-beta.3 don't load a file with this key or the three above |
 | `font` | the title's font: `Barlow Condensed SemiBold` (the default), `Orbitron`, `Rajdhani SemiBold` or `Share Tech Mono`, all built in, or a `.ttf` or `.otf` file relative to the folder, such as `media/fonts/my-font.ttf` |
+| `frame` | `true` by default. Set to `false` to remove the frame and its dark background. Text alone then sits in the middle unless you move it |
+| `hide_title` | `false` by default. Set to `true` to hide the title or a DisplayPad plugin value. Commander keeps the text so you can show it again |
+| `symbol_size` | icon size as a whole percent of the button width, 10 to 100. With a frame and text the default is 60 and the limit is 70. With only a frame they are 70 and 80, with only text 70 and 75, and with neither 90 and 100. A DisplayPad button that shows text has a smaller icon and lower limits. Commander saves your choice and draws larger sizes at the current limit |
+| `title_color` | text color as `"#RRGGBB"`, white by default. Commander chooses a black or white outline for contrast |
 | `color` | color of the frame and the symbol |
-| `symbol` | PNG drawn inside the frame in the button's color |
+| `symbol` | PNG drawn in the button's color |
 | `picture` | own PNG of at most 4096 by 4096 pixels, fitted into 142 x 148 pixels keeping its transparency. Cannot be combined with `symbol` |
 | `picture_zoom` | how far the picture is zoomed in: 1 is Fit (the whole picture, as without the key), larger values zoom in, up to 64 in the file. What is drawn stops at 4 times Fill, the zoom at which the picture just covers the button. Only with `picture` |
 | `picture_x`, `picture_y` | the point of the picture shown at the center of the button, as a fraction of the picture's width and height, 0 to 1; both or neither, only with `picture`. Without them the center. The picture is kept covering the button: it shows no empty edge that Fit would not show |

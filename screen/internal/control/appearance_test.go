@@ -52,20 +52,25 @@ func TestDraftAppearance(t *testing.T) {
 	}
 }
 
-func TestButtonFieldsReachTheWindow(t *testing.T) {
-	b := layout.FileButton{
+func filledFileButton() layout.FileButton {
+	return layout.FileButton{
 		Page: 2, Position: 6, Title: "Gear", TitleX: new(0.5), TitleY: new(0.2), TitleSize: "large", Font: "Orbitron",
 		Frame: new(false), HideTitle: true, SymbolSize: new(95), TitleColor: new("#FF9A3C"),
 		Label: "E", Color: "#AABBCC", Symbol: "g.png", Picture: "p.png", PictureZoom: new(2.5), PictureX: new(0.4), PictureY: new(0.5),
 		Action: []string{"plugin sc eject"}, Mode: "hold", State: "gear", ConfirmOff: []string{"plugin sc eject"},
 		Plugin: "sc", PluginValue: "gear", PluginText: new("Gear {value}"),
 	}
-	v := reflect.ValueOf(b)
-	for i := range v.NumField() {
-		if v.Type().Field(i).Name != "Confirm" && v.Field(i).IsZero() {
-			t.Fatalf("give %s a test value", v.Type().Field(i).Name)
-		}
-	}
+}
+
+func TestButtonFieldsReachTheWindow(t *testing.T) {
+	b := filledFileButton()
+	checkWindowCopy(t, b)
+	b.Mode, b.ConfirmOff, b.Confirm = "", nil, "hold 500ms"
+	checkWindowCopy(t, b)
+}
+
+func checkWindowCopy(t *testing.T, b layout.FileButton) {
+	t.Helper()
 	draft, err := fromFile(b)
 	if err != nil {
 		t.Fatal(err)
@@ -74,9 +79,83 @@ func TestButtonFieldsReachTheWindow(t *testing.T) {
 	if err := json.Unmarshal([]byte(js(t, draft)), &again); err != nil {
 		t.Fatal(err)
 	}
+	for _, v := range []reflect.Value{reflect.ValueOf(b), reflect.ValueOf(again)} {
+		for i := range v.NumField() {
+			name := v.Type().Field(i).Name
+			switch name {
+			case "Confirm", "ConfirmMs":
+				if b.Confirm == "" {
+					continue
+				}
+			case "Mode", "Hold", "ConfirmOff":
+				if b.Confirm != "" {
+					continue
+				}
+			}
+			if v.Field(i).IsZero() {
+				t.Fatalf("give %s.%s a test value", v.Type(), name)
+			}
+		}
+	}
 	back, err := toFile(again)
 	if err != nil || !reflect.DeepEqual(b, back) {
 		t.Errorf("after the window: %+v, %v, want %+v", back, err, b)
+	}
+}
+
+func TestCopyAndMoveThroughBothDevices(t *testing.T) {
+	b := filledFileButton()
+	b.Page, b.Position = 1, 3
+	b.Symbol, b.Mode, b.Confirm = "", "", "hold 500ms"
+	for _, mode := range []string{"copy", "move"} {
+		want := b
+		want.State = ""
+		for _, path := range [][2]string{{devicePad, "kb7"}, {"kb7", devicePad}} {
+			draft, err := fromFile(want)
+			if err != nil {
+				t.Fatal(err)
+			}
+			source := []buttonJSON{draft}
+			before := js(t, source)
+			m, err := place(mode, path[0], 1, 3, source, path[1], nil, nil, false, &[2]int{1, 3})
+			if err != nil || len(m.target) != 1 {
+				t.Fatalf("%s to %s: %+v, %v", mode, path[1], m, err)
+			}
+			if mode == "move" && len(m.source) != 0 || mode == "copy" && js(t, m.source) != before {
+				t.Fatalf("%s left %+v", mode, m.source)
+			}
+			got, err := toFile(m.target[0])
+			if err != nil {
+				t.Fatal(err)
+			}
+			want.ConfirmOff = nil
+			if path[1] == devicePad {
+				want.Label = ""
+				data, err := (layout.PadFile{Buttons: []layout.PadButton{layout.PadButtonOf(got)}}).Encode()
+				if err != nil {
+					t.Fatal(err)
+				}
+				pad, err := layout.DecodePadFile(data)
+				if err != nil || !reflect.DeepEqual(pad.Buttons, []layout.PadButton{layout.PadButtonOf(want)}) {
+					t.Fatalf("%s to DisplayPad: %s, %v", mode, data, err)
+				}
+				if !reflect.DeepEqual(pad.Buttons[0].File(), want) {
+					t.Fatalf("%s changed the saved button: %+v", mode, pad.Buttons[0])
+				}
+				want = pad.Buttons[0].File()
+				continue
+			}
+			want.Plugin, want.PluginValue, want.PluginText = "", "", nil
+			data, err := (layout.ProfileFile{Buttons: []layout.FileButton{got}}).Encode()
+			if err != nil {
+				t.Fatal(err)
+			}
+			saved, err := layout.DecodeProfileFile(data)
+			if err != nil || !reflect.DeepEqual(saved.Buttons, []layout.FileButton{want}) {
+				t.Fatalf("%s to %s: %+v, %v, want %+v", mode, path[1], got, err, want)
+			}
+			want = saved.Buttons[0]
+		}
 	}
 }
 

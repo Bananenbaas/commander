@@ -960,6 +960,14 @@ Tests that set the level set it back to Normal and register `nil` in a
   DisplayPad's loop draws its keys itself, at most 4 times a second per
   key (`displaypad.KeyGap`); `layout.LoadPad` and `layout.CheckPadButton`
   take the three fields.
+- **Button appearance on both devices.** The window sends `frame` (default
+  `true`), `hideTitle` (default `false`), `symbolSize` (an integer from 10 to
+  100 or `null` for automatic), and `titleColor` (default `"#FFFFFF"`).
+  The corresponding optional TOML keys are `frame`, `hide_title`,
+  `symbol_size`, and `title_color`. The two file formats omit defaults.
+  `layout.Button.Style` carries these choices into the drawing and the
+  DisplayPad's comparison of keys. The KB7 compares the rendered pictures.
+  See [picture](code/picture.md) for sizing and title placement.
 - **An own picture without a crop goes through `picture.FitInto`.**
   `picture.CropInto` returns FitInto's result unchanged at a zoom of 1 or
   less, so pictures saved before `picture_zoom` existed keep their pixels
