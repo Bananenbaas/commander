@@ -108,11 +108,13 @@
   gap: var(--s4);
 }
 
-.bfind-who:has(+ .bfind-says:empty),
-.bfind-name:has(+ .bfind-value:empty) { grid-column: 1 / -1; }
+.three { grid-template-columns: minmax(0, 6fr) minmax(0, 4fr) minmax(0, 5fr); }
 
-.bfind-says:empty,
-.bfind-value:empty { display: none; }
+:not(.three) > .bfind-who:has(+ .bfind-says:empty),
+:not(.three) > .bfind-name:has(+ .bfind-value:empty) { grid-column: 1 / -1; }
+
+:not(.three) > .bfind-says:empty,
+:not(.three) > .bfind-value:empty { display: none; }
 
 .bfind-head {
   position: sticky;
@@ -260,6 +262,7 @@
 }
 
 .bvalue > .note { margin: 0; }
+.bwords > .bfield[hidden] { display: none; }
 
 .bfield .boffer > .binput {
   display: flex;

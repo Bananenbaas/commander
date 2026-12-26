@@ -245,12 +245,6 @@
     };
   }
 
-  function isOf(path, plugin, id) {
-    var stem = stemOf(path);
-    var name = (plugin + "-" + id).toLowerCase();
-    return stem === name || stem.replace(/-\d+$/, "") === name;
-  }
-
   function bring(ctx, work, by, icon) {
     var last = work.brought;
     if (work.by.symbol === "user" || work.by.symbol === "kept" || last && last.of === icon.of && work.by.symbol === by) {
@@ -442,6 +436,6 @@
     };
   }
 
-  window.CommanderButtonIcons = { create: create, picture: picture, row: row, none: none, fromFile: fromFile, bring: bring, isOf: isOf };
+  window.CommanderButtonIcons = { create: create, picture: picture, row: row, none: none, fromFile: fromFile, bring: bring };
   P.icons = { create: createPart };
 })();

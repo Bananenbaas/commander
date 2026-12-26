@@ -106,7 +106,7 @@ func TestWhatAButtonIsWorkedOnAs(t *testing.T) {
 		`begin({ steps: [{ keys: ["A"] }], state: "Radio" }).steps`:                                                                              `[{"keys":["A"]},{"state":"Radio"}]`,
 		`[begin({ hold: true }).when, begin({ confirmMs: 1250 }).when, begin({}).when]`:                                                          `["while","after","press"]`,
 		`begin({ confirmMs: 1250 }).confirmMs`:                                                                                                   `1250`,
-		`begin({ symbol: "a.png" }).by`:                                                                                                          `{"text":"user","name":"","symbol":"kept","steps":"user"}`,
+		`begin({ symbol: "a.png" }).by`:                                                                                                          `{"text":"kept","name":"","symbol":"kept","steps":"user"}`,
 		`begin(Object.assign({}, gauge, { title: "", steps: [] })).by`:                                                                           `{"text":"","name":"kept","symbol":"","steps":""}`,
 		`[W.showsSomething(W.begin(null, at, d)), W.showsSomething(begin({})), W.showsSomething(begin({ title: " " }))]`:                         `[false,true,false]`,
 		`[W.showsSomething(begin({ title: "", symbol: "a.png" })), W.showsSomething(begin(gauge)), W.showsSomething(begin(image))]`:              `[true,true,true]`,

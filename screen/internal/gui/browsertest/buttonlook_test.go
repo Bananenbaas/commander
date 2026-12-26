@@ -11,7 +11,7 @@ import (
 
 func init() {
 	comparedTests = append(comparedTests,
-		TestIconsOfAButton, TestTextMakesRoomForAnIcon, TestIconOutsideTheRow, TestPictureOfTheChosenIcon, TestMoreIcons, TestIconFromAFile, TestIconsOfAPlugin, TestManyIconsOfAPlugin,
+		TestIconsOfAButton, TestTextMakesRoomForAnIcon, TestIconOutsideTheRow, TestPictureOfTheChosenIcon, TestMoreIcons, TestIconFromAFile, TestSecondIconFromAFile, TestIconsOfAPlugin, TestManyIconsOfAPlugin,
 		TestIconsThatFail, TestLineOfAFailureGoes, TestIconWithANumber, TestLastIconWins, TestNameOfTheIconInTheCard, TestBrokenIconInTheCard, TestNamesOfTheTiles, TestNamesWhileItScrolls, TestColorsOfAButton, TestAnyColor, TestColorOnlyInTheFile,
 		TestSizeAndFont, TestArrowsOnTheClosedFontList, TestMoreFontsInTheOpenList, TestFontFromAFile, TestLookOfAPicture, TestLinesOfTheLook, TestLookByKeyboard, TestLookInAContrastTheme, TestLayoutOfTheLook,
 	)
@@ -24,6 +24,7 @@ const (
 	anyPaint  = `[data-key="pop:color:any"]`
 	fontList  = `[data-key="pop:font"]`
 	sixIcons  = "Microphone, Folder, Play, Chat, Camera, Settings"
+	plainLook = `"frame":true,"hideTitle":false,"symbolSize":null,"titleColor":"#FFFFFF",`
 	allIcons  = sixIcons + ", Sound, Headphones, Website, Game, Star, Lock, Power, Music"
 )
 
@@ -558,7 +559,7 @@ func TestColorsOfAButton(t *testing.T) {
 	var values []string
 	p.js(`Array.from(document.querySelectorAll(".bpaint-tile:not(.bpaint-any) .bpaint")).map(function (n) { return n.style.getPropertyValue("--paint"); })`, &values)
 	same(t, "their values", strings.Join(values, " "), "#00AAFF #FF9A3D #3DDC84 #FF4D6D #B388FF #FFD23F #E8EDF7 #10172A")
-	p.savedAs(`"title":"Chat","titleX":null,"titleY":null,"titleSize":"","font":"","label":"","color":""`)
+	p.savedAs(`"title":"Chat","titleX":null,"titleY":null,"titleSize":"",` + plainLook + `"font":"","label":"","color":""`)
 	p.lookOf(6)
 	clicking(paint("green"))(p)
 	same(t, "the colors after a click", p.tilesOf("Color"), "Blue, Orange, Green now, Red, Purple, Yellow, White, Dark, Any color")
@@ -653,14 +654,14 @@ func TestSizeAndFont(t *testing.T) {
 	p.focus("after two arrows", "pop:size:large")
 	p.setFocus(fontList)
 	p.press("ArrowDown", 0)
-	p.savedAs(`"titleSize":"large","font":"Orbitron"`)
+	p.savedAs(`"titleSize":"large",` + plainLook + `"font":"Orbitron"`)
 	same(t, "the font in the card", p.lines(firstCard)[3], "Font: Orbitron")
 	p.lookOf(0)
 	same(t, "the font in a new popup", p.value(fontList), "Orbitron")
 	clicking(textSize("medium"))(p)
 	p.setFocus(fontList)
 	p.press("Home", 0)
-	p.savedAs(`"titleSize":"","font":""`)
+	p.savedAs(`"titleSize":"",` + plainLook + `"font":""`)
 }
 
 func TestArrowsOnTheClosedFontList(t *testing.T) {

@@ -58,10 +58,10 @@
   function bringAlong(work) {
     var on = work.show === "plugin";
     if (work.by.steps === "value") {
-      work.steps = on ? work.came.steps : [];
+      work.steps = on ? work.came.steps : work.came.was;
     }
-    if (work.by.symbol === "step" || work.by.symbol === "value") {
-      setSymbol(work, on || work.by.symbol === "step" ? work.brought.path : "");
+    if (["step", "line", "value"].indexOf(work.by.symbol) >= 0) {
+      setSymbol(work, on || work.by.symbol !== "value" ? work.brought.path : work.symbolWas);
     }
   }
 
@@ -76,6 +76,16 @@
 
   function showOf(button) {
     return button.picture ? "picture" : button.plugin ? "plugin" : "text";
+  }
+
+  function onlyOf(button) {
+    var step = button.steps.length === 1 && !button.state && !button.plugin && !button.picture ? button.steps[0] : null;
+    return step && typeof step.plugin === "string" ? { plugin: step.plugin, action: step.action, text: "", isOn: true } : null;
+  }
+
+  function kindOf(work) {
+    var show = work.show || "text";
+    return show === "text" && work.only && work.only.isOn ? "plugin" : show;
   }
 
   function by(what) {
@@ -94,7 +104,8 @@
       steps: steps,
       when: kept.hold ? "while" : kept.confirmMs > 0 ? "after" : "press", confirmMs: kept.confirmMs,
       held: kept.confirmMs, paused: "", wants: "", off: D.copy(D.holdingOff(kept)), forced: null,
-      by: { text: by(kept.title), name: kept.plugin ? "kept" : "", symbol: kept.symbol ? "kept" : "", steps: by(steps.length) },
+      only: onlyOf(kept), symbolWas: kept.symbol,
+      by: { text: kept.title ? "kept" : "", name: kept.plugin ? "kept" : "", symbol: kept.symbol ? "kept" : "", steps: by(steps.length) },
       isSized: false, isSmaller: false, came: null, partners: [], brought: null, own: device.newTitle,
       kept: kept
     };
@@ -180,6 +191,6 @@
   }
 
   window.CommanderButtonWork = {
-    begin: begin, finish: finish, tidy: tidy, showsSomething: showsSomething, hasWords: hasWords, setSymbol: setSymbol, sizeOf: sizeOf, roomFor: roomFor, shortName: shortName
+    kindOf: kindOf, begin: begin, finish: finish, tidy: tidy, showsSomething: showsSomething, hasWords: hasWords, setSymbol: setSymbol, sizeOf: sizeOf, roomFor: roomFor, shortName: shortName
   };
 })();

@@ -11,7 +11,7 @@ import (
 
 func init() {
 	comparedTests = append(comparedTests,
-		TestTextThatDoesNotFit, TestSaveOfATextThatDoesNotFit, TestTextThatDoesNotFitInItsFont, TestValueTextThatIsCut, TestPluginWithoutAValue, TestActionOfAnotherValueStays,
+		TestTextThatDoesNotFit, TestSaveOfATextThatDoesNotFit, TestTextThatDoesNotFitInItsFont, TestValueTextThatIsCut, TestPluginWithoutAValue, TestActionGoesWithItsValue,
 		TestYesOfAnActionThatWentAway, TestNoSaveAtTheQuestion, TestFieldsOfTheStepsLineUp, TestColumnsOfTheMenu, TestPluginNamedAsABuiltIn,
 	)
 }
@@ -145,27 +145,23 @@ func TestPluginWithoutAValue(t *testing.T) {
 	})
 }
 
-func TestActionOfAnotherValueStays(t *testing.T) {
-	const (
-		toggles = `[{"action":"ship_lights_toggle","plugin":"sc"}]`
-		stays   = "Pressing this button still runs Ship lights: toggle. You can change that under What this button does."
-	)
+func TestActionGoesWithItsValue(t *testing.T) {
 	lights := with(aValue("sc", "ship_lights", "Ship lights\n{value}"), "steps", runsAction("ship_lights_toggle")["steps"])
 	p := onThePad(t, screen{}, lights)
 	clicking(at(0), changeShows)(p)
-	same(t, "the line at first", p.alsoRuns(), "")
+	same(t, "the line at first", p.pressSays(), lightsRun)
 	p.valueOf("Ship", "doors")
-	same(t, "the steps", p.inWork("b.steps"), toggles)
-	same(t, "the line with another value", p.alsoRuns(), stays)
+	same(t, "the steps", p.inWork("b.steps"), `[{"plugin":"sc","action":"doors_toggle"}]`)
+	same(t, "the line with another value", p.pressSays(), "Pressing this button runs Doors: toggle.")
 	p.valueOf("Flight", "speed")
-	same(t, "the line with a third value", p.alsoRuns(), stays)
+	same(t, "the line with a third value", p.pressSays(), doesNothing)
 	p.valueOf("Ship", "ship_lights")
-	same(t, "the line with the first value again", p.alsoRuns(), "")
+	same(t, "the line with the first value again", p.pressSays(), lightsRun)
 
 	p = onThePad(t, screen{}, with(lights, "steps", []object{pressing("A")}))
 	clicking(at(0), changeShows)(p)
 	p.valueOf("Ship", "doors")
-	same(t, "the line at a button that presses keys", p.alsoRuns(), "")
+	same(t, "the line at a button that presses keys", p.pressSays(), ownStepStays)
 }
 
 func TestYesOfAnActionThatWentAway(t *testing.T) {
@@ -253,7 +249,7 @@ func TestFieldsOfTheStepsLineUp(t *testing.T) {
 }
 
 func TestColumnsOfTheMenu(t *testing.T) {
-	p := onThePad(t, screen{}, nil)
+	p := onThePad(t, screen{setup: withPlugins(thePlugin(), with(smallPlugin(), "actions", []object{}))}, nil)
 	clicking(at(8), kindPlugin)(p)
 	for _, size := range []struct{ width, height int }{{1150, 950}, {900, 600}} {
 		p.resize(size.width, size.height)
@@ -261,7 +257,7 @@ func TestColumnsOfTheMenu(t *testing.T) {
 		p.js(`(function () {
 			var text = document.createRange();
 			function left(n) { text.selectNodeContents(n); return text.getBoundingClientRect().left; }
-			var groups = Array.from(document.querySelectorAll(".bfind-columns .bfind-group > .bfind-cut")).map(left);
+			var groups = Array.from(document.querySelectorAll(".bfind-columns .bfind-group > .bfind-cut:first-child")).map(left);
 			return [Math.max.apply(null, groups), left(document.querySelector(".bfind-line .bfind-value")), left(document.querySelectorAll(".bfind-says")[1])];
 		}())`, &at)
 		near(t, fmt.Sprint("at ", size.width, ", the values under the second column of groups"), at[1], at[0])

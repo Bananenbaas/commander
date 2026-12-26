@@ -694,6 +694,17 @@ when Space Trader is back.
   you hold it".
 - A dangerous action asks before one press runs it: "Turn off holding for this
   button?" with the button "Turn off holding".
+- Under Plugin, one list has everything the plugins offer. The columns "What you'd see
+  now" and "When you press it" say what a line does. The second one names the choice,
+  such as "Toggle", or says "You choose", "Runs right away", or "Runs after you hold the
+  button". A column that no line needs is left out.
+- "You choose" opens the choices under "Choose what happens when you press the button."
+  The last one is "Nothing", unless the button would show nothing either.
+- The field with the choice is "From the plugin". One line under it always says what a
+  press does: "Pressing this button runs Landing gear: toggle.", "Holding this button
+  for 1.5 s runs Eject.", "Pressing this button does nothing.", or "Pressing this button
+  still runs your own step. You can change it under What this button does." ("... your
+  own steps. You can change them under What this button does.")
 - "Text before the value" and "Text after the value" stand around a plugin's value.
 - The switch "Show the value as text" stands above them. When it's off, the button
   shows only its icon and frame, and the popup hides what sets the text. The card then

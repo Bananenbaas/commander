@@ -43,13 +43,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
   type, and the preview shows how much of it fits. When you copy or move a button
   and its text has to be shortened to fit, a line under the cards shows the
   shortened text. You can select Discard to undo the change.
-- Plugins: you now choose values and actions from a menu with a search field,
-  sorted into the plugin's own groups. Each value shows what you'd see on the button now, or an
-  example while the plugin isn't running. When you choose a value, its name goes
-  on the button too, and its icon if the plugin has one. Actions that belong
-  together, such as the operator modes of a ship, share one line.
+- Plugins: a button's dialog now has one list of everything a plugin offers, with a
+  search field and the plugin's own groups. Each line says what you'd see on the
+  button now, or an example while the plugin isn't running, and what a press does. One
+  choice fills in the icon, the text, and the action together. Actions that belong
+  together, such as the operator modes of a ship, share one line. The KB7 can't show
+  plugin values, so its list has only what does something.
 - Buttons: a new button now gets its text from what it does, until you type your
-  own. For a plugin action with choices, the text shows both on two lines, such as
+  own. It also gets the icon of its first plugin action, unless you chose one yourself. For a plugin action with choices, the text shows both on two lines, such as
   "Landing gear" with "Deploy" under it, so you can tell those buttons apart. A long
   name gets smaller letters or two lines. Before you go back to v0.3.0-beta.3, read
   [Going back to an earlier version of Commander](screen/README.md#going-back-to-an-earlier-version-of-commander).

@@ -183,12 +183,12 @@ const (
 			return function (ctx) {
 				window.testCtx = ctx;
 				return CommanderButtonParts.menu.create(ctx, Object.assign({ chosen: testChosen, own: [], onPick: function (line, choice) {
-					testPicked.push(line.name + (choice ? "/" + choice.choice + "/" + choice.id : "/" + line.id));
+					testPicked.push(line.name + (typeof choice === "string" ? "/" + (choice || line.id) : choice ? "/" + choice.choice + "/" + choice.id : "/" + line.id));
 				} }, o));
 			};
 		};
 		CommanderButtonParts.value = { create: function (ctx) {
-			var part = testMenu({ what: "values" })(ctx);
+			var part = testMenu({ what: "all", canShow: true })(ctx);
 			part.node.classList.add("bfill");
 			return part;
 		} };
@@ -263,14 +263,16 @@ func (p *page) searchFor(words string) {
 	p.forward(0)
 }
 
+var musicLines = []string{"Track | Night Drive", "Volume | 35%", "Shuffle | Nothing right now", "Play | Runs right away", "Pause | Runs right away", "Repeat | You choose"}
+
 func TestMenuOpensWithTheGroups(t *testing.T) {
 	p := openMenus(t, screen{}, thePlugin(), smallPlugin())
 	p.valuesMenu()
 	p.focus("in the menu", "pop:search")
-	same(t, "the headings", p.heads(), "SC Link (unofficial) / Music | What you'd see now")
+	same(t, "the headings", p.heads(), "SC Link (unofficial) / Music | What you'd see now | When you press it")
 	got := p.offers()
-	same(t, "the first groups", got[:3], []string{"Flight | 8", "Shields, hull, and fuel | 11", "Quantum travel | 6"})
-	same(t, "the lines without a group", got[len(got)-3:], []string{"Track | Night Drive", "Volume | 35%", "Shuffle | Nothing right now"})
+	same(t, "the first groups", got[:3], []string{"Flight | 13", "Shields, hull, and fuel | 11", "Quantum travel | 6"})
+	same(t, "the lines without a group", got[len(got)-6:], musicLines)
 	var unlabeled []string
 	p.js("testLayout.unlabeled()", &unlabeled)
 	same(t, "the fields without a label", unlabeled, []string{})
@@ -278,19 +280,19 @@ func TestMenuOpensWithTheGroups(t *testing.T) {
 	same(t, "what Enter picks when nothing is marked", p.picked(), "")
 	p.popupOpen("after Enter", true)
 	clicking(keyed("pop:group:sc:Flight"))(p)
-	same(t, "the headings in a group", p.heads(), "Flight | SC Link (unofficial) | What you'd see now")
+	same(t, "the headings in a group", p.heads(), "Flight | SC Link (unofficial) | What you'd see now | When you press it")
 	same(t, "the lines of a group", p.offers()[:3], []string{"Speed | 141 m/s now", "Speed, or time left in quantum | 141 m/s", "Altitude above ground | 2.1 km"})
 	p.focus("in a group", "pop:search")
 	clicking(menuAll)(p)
-	same(t, "the first group after All groups", p.offers()[0], "Flight | 8 now")
+	same(t, "the first group after All groups", p.offers()[0], "Flight | 13 now")
 	p.focus("after All groups", "pop:search")
 }
 
 func TestMenuOfOnePlugin(t *testing.T) {
 	p := openMenus(t, screen{}, smallPlugin())
 	p.valuesMenu()
-	same(t, "the headings", p.heads(), "Music | What you'd see now")
-	same(t, "the lines", p.offers(), []string{"Track | Night Drive", "Volume | 35%", "Shuffle | Nothing right now"})
+	same(t, "the headings", p.heads(), "Music | What you'd see now | When you press it")
+	same(t, "the lines", p.offers(), musicLines)
 	clicking(keyed("pop:line:music:volume"))(p)
 	same(t, "what was picked", p.picked(), "Volume/volume")
 }
@@ -350,14 +352,14 @@ func TestMenuSearch(t *testing.T) {
 	p.searchFor("aligning")
 	same(t, "a line found by its example", p.offers(), []string{"Quantum drive status | Example: Aligning now"})
 	p.searchFor("music")
-	same(t, "the lines of a plugin", p.offers(), []string{"Track | Night Drive now", "Volume | 35%", "Shuffle | Nothing right now"})
+	same(t, "the lines of a plugin", p.offers(), append([]string{"Track | Night Drive now"}, musicLines[1:]...))
 	p.searchFor("zebra")
 	same(t, "nothing found", p.say(".bfind-list"), "Nothing found for \"zebra\". / Clear search")
 	p.press("Enter", 0)
 	p.press("ArrowDown", 0)
 	same(t, "what was picked", p.picked(), "")
 	clicking(menuClear)(p)
-	same(t, "the groups after Clear search", p.offers()[0], "Flight | 8")
+	same(t, "the groups after Clear search", p.offers()[0], "Flight | 13")
 	p.focus("after Clear search", "pop:search")
 	same(t, "the search after Clear search", p.value(menuSearch), "")
 	clicking(popupCancel)(p)
@@ -378,7 +380,7 @@ func TestMenuSearch(t *testing.T) {
 
 func TestMenuShowsWhatIsChosen(t *testing.T) {
 	p := openMenus(t, screen{}, thePlugin())
-	p.js(`testChosen = { plugin: "sc", id: "ship_lights_off" }`, nil)
+	p.js(`testChosen = { plugin: "sc", id: "", action: "ship_lights_off" }`, nil)
 	p.actionsMenu("[]")
 	var chosen []string
 	for _, one := range p.offers() {
@@ -401,7 +403,7 @@ func TestMenuOfPluginsThatDoNotRun(t *testing.T) {
 	same(t, "the notes", p.namesIn(".bfind .note:not(.error)"), []string{off, "Clock isn't running. Turn it on in Settings, under Plugins."})
 	clicking(keyed("pop:group:sc:Flight"))(p)
 	same(t, "the note in a group", p.namesIn(".bfind .note:not(.error)"), []string{off})
-	same(t, "the headings", p.heads(), "Flight | SC Link (unofficial) | Example")
+	same(t, "the headings", p.heads(), "Flight | SC Link (unofficial) | Example | When you press it")
 	same(t, "the examples", p.offers()[:2], []string{"Speed | 163 m/s now", "Speed, or time left in quantum | 163 m/s, QT 1:24"})
 	p.searchFor("fuel")
 	same(t, "the headings of what was found", p.heads(), "Shields, hull, and fuel | SC Link (unofficial) | Example")
@@ -684,7 +686,7 @@ func TestMenuWhenThePluginsChange(t *testing.T) {
 	}(JSON.parse(JSON.stringify(testCtx.plugins()[0]))))`, nil)
 	p.forward(time.Second)
 	same(t, "the lines after it stopped", p.offers()[:3], []string{"Speed | 163 m/s", "Altitude above ground | 850 m now", "Altitude above sea level | 12.4 km"})
-	same(t, "the headings after it stopped", p.heads(), "Flight | Example")
+	same(t, "the headings after it stopped", p.heads(), "Flight | Example | When you press it")
 	p.focus("after it stopped", "pop:search")
 	p.searchFor("spe")
 	p.js(`testCtx.plugins = function () { return []; }`, nil)

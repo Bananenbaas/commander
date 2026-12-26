@@ -81,8 +81,10 @@
     noFile: "Could not use this file",
     noDialog: "Could not open the file dialog",
     tooLong: "This text doesn't fit on the button. Shorten it.",
-    alsoRuns: function (action) { return "Pressing this button also runs " + action + "."; },
-    stillRuns: function (action) { return "Pressing this button still runs " + action + ". You can change that under What this button does."; }
+    runs: function (action) { return "Pressing this button runs " + action + "."; },
+    holds: function (action, ms) { return "Holding this button for " + count(ms / 1000) + " s runs " + action + "."; },
+    runsNothing: "Pressing this button does nothing.",
+    keeps: function (n) { return "Pressing this button still runs your own " + (n > 1 ? "steps" : "step") + ". You can change " + (n > 1 ? "them" : "it") + " under What this button does."; }
   };
 
   var picture = {
@@ -125,7 +127,7 @@
     whole: "Text with the plugin's value",
     wholeHelp: "{value} is replaced by the plugin's value.",
     tooLong: "This text doesn't fit on the button. Shorten the text before or after the value.",
-    fromPlugin: "Plugin value",
+    fromPlugin: "From the plugin",
     paints: { blue: "Blue", orange: "Orange", green: "Green", red: "Red", purple: "Purple", yellow: "Yellow", white: "White", dark: "Dark" },
     fonts: ["Barlow Condensed SemiBold", "Orbitron", "Rajdhani SemiBold", "Share Tech Mono"]
   };
@@ -215,6 +217,9 @@
     clear: "Clear search",
     all: "All groups",
     values: "What you'd see now",
+    presses: "When you press it",
+    toChoose: "You choose",
+    ask: "Choose what happens when you press the button.",
     actions: "What it can do",
     runs: "How it runs",
     example: "Example",

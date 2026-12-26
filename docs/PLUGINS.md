@@ -290,10 +290,14 @@ This hello uses all of them. Your plugin writes it on one line:
   action without a set goes on one line. When it's too long, Commander draws it
   smaller, then puts it on two lines, and then leaves words out in the middle. So
   let the start and the end of a name tell your actions apart.
-- When a user picks a value, its name and its icon go on the button too. A
-  button that does nothing yet also gets an action: the one with the same name in
-  the same `group`, or the choice "Toggle" of the `set` with that name. Commander
-  tells the user which one. It never adds an action that has `confirm`.
+- When a user puts a plugin action on a new button, the button takes that action's
+  icon too, unless the user chose an icon or None.
+- Under Plugin, a value and an action share one line when they have the same name in
+  the same `group`. For actions with a `set`, the name of the set counts. Choosing
+  that line puts the value, its name, its icon, and the action on the button. Of a
+  set, the button gets the choice "Toggle", or one that starts with that word, such as
+  "Toggle all". For a set without it, the user chooses. An action that has `confirm`
+  still has to be held. Values have a line each there, also those with a `set`.
 
 ### Sending the number behind a value
 

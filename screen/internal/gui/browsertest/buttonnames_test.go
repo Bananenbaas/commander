@@ -188,7 +188,7 @@ func TestSizeOfTheTextOfAnAction(t *testing.T) {
 		clicking(at(c.free), popupNext, popupNext)(p)
 		p.next("fitTitle", small)
 		clicking(hangarLine("activate_docking_module_1"), popupBack, popupBack)(p)
-		if p.visible(kindPlugin) {
+		if c.page == "displaypad" {
 			clicking(kindPlugin, hangarLine("cargo"))(p)
 			same(t, "the size of a value that takes its place", p.inWork("b.titleSize"), `""`)
 		}

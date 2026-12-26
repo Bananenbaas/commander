@@ -3,6 +3,7 @@
 
 (function () {
   var P = window.CommanderButtonParts;
+  var kindOf = window.CommanderButtonWork.kindOf;
   var KINDS = {
     text: { part: "", field: "title", sign: "text" },
     plugin: { part: "value", field: "plugin", sign: "plugin" },
@@ -30,12 +31,12 @@
     node.appendChild(typed.node);
 
     function isOffered(kind) {
-      var now = work.kept.picture ? "picture" : work.kept.plugin ? "plugin" : "text";
-      return kind === "text" || kind === now || !!P[KINDS[kind].part] && (kind !== "plugin" || ctx.device.can.value);
+      var now = work.kept.picture ? "picture" : work.kept.plugin || work.only ? "plugin" : "text";
+      return kind === "text" || kind === now || !!P[KINDS[kind].part] && (kind !== "plugin" || ctx.device.can.value || window.CommanderOffers.sets(ctx.plugins(), "actions").length > 0);
     }
 
     function shown() {
-      return picked || work.show || "text";
+      return picked || kindOf(work);
     }
 
     function type(text) {
@@ -48,12 +49,15 @@
     }
 
     function pick(kind) {
-      var has = kind === "text" || (kind === "plugin" ? work.value.id : work.picture.path);
+      var has = kind === "text" || (kind === "plugin" ? work.value.id || work.only : work.picture.path);
       picked = has ? "" : kind;
       ctx.edit([KINDS[kind].field, "picture"], function (w) {
         w.wants = kind;
-        w.show = has ? kind : w.show;
-        if (kind === "text" && w.value.name && (w.by.text === "value" || !w.text.trim())) {
+        w.show = !has ? w.show : kind === "plugin" && w.only ? "text" : kind;
+        if (has && w.only) {
+          w.only.isOn = kind === "plugin";
+        }
+        if (kind === "text" && !w.only && w.value.name && (w.by.text === "value" || !w.text.trim())) {
           w.by.text = "value";
         }
       });
@@ -98,7 +102,7 @@
     }
 
     function refresh() {
-      if (picked && picked === work.show) {
+      if (picked && picked === kindOf(work)) {
         picked = "";
       }
       var kind = shown();
