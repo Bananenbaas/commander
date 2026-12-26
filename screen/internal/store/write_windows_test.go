@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"os/exec"
 	"testing"
 	"time"
 
@@ -122,6 +123,23 @@ func TestReplaceNamesTheFileAnotherProgramKeepsOpen(t *testing.T) {
 				t.Errorf("error %v", err)
 			}
 		})
+	}
+}
+
+func TestReplaceNamesTheFolderWindowsProtects(t *testing.T) {
+	dir := t.TempDir()
+	mustPut(t, dir, "settings.toml", "old")
+	deny := func(args ...string) {
+		if out, err := exec.Command("icacls", append([]string{dir}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("icacls %v: %v\n%s", args, err, out)
+		}
+	}
+	deny("/deny", "*S-1-1-0:(WD)")
+	t.Cleanup(func() { deny("/remove:d", "*S-1-1-0") })
+	err := newWriter(dir).put("settings.toml", []byte("new"))
+	var pe *fs.PathError
+	if !errors.As(err, &pe) || pe.Path != dir || !errors.Is(err, fs.ErrPermission) {
+		t.Errorf("error %v, want one that names %s", err, dir)
 	}
 }
 

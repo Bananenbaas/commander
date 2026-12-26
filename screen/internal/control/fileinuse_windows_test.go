@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -61,11 +62,47 @@ func TestSaveWhileAnotherProgramHasTheFileOpen(t *testing.T) {
 	}
 }
 
+func TestSaveOverAFileThatIsReadOnly(t *testing.T) {
+	s, dir, _ := buttonDeps(t)
+	was := call(t, s, "deviceProfile", `{"device":"kb7","profile":0}`)
+	path := filepath.Join(dir, filepath.FromSlash(was["file"].(string)))
+	if err := os.Chmod(path, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(path, 0o644) })
+	res := call(t, s, "saveDeviceProfile", `{"device":"kb7","profile":0,"version":"`+was["version"].(string)+`","buttons":[]}`)
+	if want := "Windows won't let Commander open " + path + "."; res["ok"] != false || res["error"] != want {
+		t.Errorf("answer %v, want %s", res, want)
+	}
+}
+
+func TestWhyASaveFailedInPlainWords(t *testing.T) {
+	s, _, _ := buttonDeps(t)
+	at := func(err error) error { return &fs.PathError{Op: "write", Path: `C:\cfg\a.toml`, Err: err} }
+	for name, c := range map[string]struct {
+		err  error
+		want string
+	}{
+		"the drive is full":            {at(windows.ERROR_DISK_FULL), "The drive is full."},
+		"the full drive of a handle":   {fmt.Errorf("save: %w", at(windows.ERROR_HANDLE_DISK_FULL)), "The drive is full."},
+		"a full drive while it copies": {errors.Join(at(windows.ERROR_DISK_FULL), nil), "The drive is full."},
+		"a file that Windows protects": {at(windows.ERROR_ACCESS_DENIED), `Windows won't let Commander open C:\cfg\a.toml.`},
+		"another cause":                {at(windows.ERROR_CRC), at(windows.ERROR_CRC).Error()},
+		"a refusal that names no file": {windows.ERROR_ACCESS_DENIED, windows.ERROR_ACCESS_DENIED.Error()},
+	} {
+		if got := s.storeErrorText(c.err); got != c.want {
+			t.Errorf("%s: got %q, want %q", name, got, c.want)
+		}
+	}
+}
+
 func TestASaveThatIsPartlyDoneSaysSo(t *testing.T) {
 	s, _, _ := buttonDeps(t)
-	held := &fs.PathError{Op: "rename", Path: `C:\cfg\a.toml`, Err: windows.ERROR_SHARING_VIOLATION}
-	err := errors.Join(held, fmt.Errorf("could not put b.toml back: %w", held))
-	if got := s.storeErrorText(err); got != err.Error() {
-		t.Errorf("got %q, want %q", got, err)
+	for _, cause := range []error{windows.ERROR_SHARING_VIOLATION, windows.ERROR_DISK_FULL, windows.ERROR_ACCESS_DENIED} {
+		held := &fs.PathError{Op: "rename", Path: `C:\cfg\a.toml`, Err: cause}
+		err := errors.Join(held, fmt.Errorf("could not put b.toml back: %w", held))
+		if got := s.storeErrorText(err); got != err.Error() {
+			t.Errorf("got %q, want %q", got, err)
+		}
 	}
 }

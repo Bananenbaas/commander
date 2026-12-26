@@ -100,18 +100,29 @@ func (s *Service) storeErrorText(err error) string {
 	case errors.As(err, &pe):
 		return fmt.Sprintf("%s can hold %d different pictures. This would make %d.", s.kb7Naming().AtStart(), pe.Max, pe.Want)
 	}
-	if path := fileInUse(err); path != "" {
-		return "Another program is using " + path + "."
+	if why := whyNotWritten(err); why != "" {
+		return why
 	}
 	return err.Error()
 }
 
-func fileInUse(err error) string {
-	var pe *fs.PathError
-	if _, several := err.(interface{ Unwrap() []error }); several || !isAny(err, inUse) || !errors.As(err, &pe) {
+func whyNotWritten(err error) string {
+	if all, ok := err.(interface{ Unwrap() []error }); ok && len(all.Unwrap()) > 1 {
 		return ""
 	}
-	return pe.Path
+	if isAny(err, diskFull) {
+		return "The drive is full."
+	}
+	var pe *fs.PathError
+	switch {
+	case !errors.As(err, &pe):
+		return ""
+	case isAny(err, inUse):
+		return "Another program is using " + pe.Path + "."
+	case errors.Is(err, fs.ErrPermission):
+		return "Windows won't let Commander open " + pe.Path + "."
+	}
+	return ""
 }
 
 func (s *Service) kb7Busy() bool {

@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/Bananenbaas/commander/screen/internal/layout"
+	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
 
 func cropPicture(t *testing.T, dir, rel string) {
@@ -107,6 +108,29 @@ func TestRenderLockPicture(t *testing.T) {
 	} {
 		if _, err := s.Handle(t.Context(), "renderLockPicture", []byte(bad)); err == nil {
 			t.Errorf("%s was drawn", bad)
+		}
+	}
+}
+
+func TestABrokenLockPictureIsExplainedInPlainWords(t *testing.T) {
+	s, _ := padService(t)
+	dir := filepath.Join(s.d.Dir, "media", "pictures")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string][]byte{"broken.png": []byte("no picture"), "huge.png": make([]byte, picture.MaxFileSize+1)} {
+		if err := os.WriteFile(filepath.Join(dir, name), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, why := range map[string]string{
+		"broken.png": "The picture can't be read.",
+		"huge.png":   "That file is larger than 20 MB.",
+		"gone.png":   "gone.png is missing.",
+	} {
+		_, err := s.Handle(t.Context(), "renderLockPicture", []byte(`{"picture":"media/pictures/`+name+`"}`))
+		if err == nil || err.Error() != "renderLockPicture: "+why {
+			t.Errorf("%s: %v, want %s", name, err, why)
 		}
 	}
 }

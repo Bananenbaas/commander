@@ -288,15 +288,18 @@ func (s *Service) renderLockPicture(args json.RawMessage) (any, error) {
 	}
 	path := folder.Find(s.d.Dir, a.Picture)
 	img, err := displaypad.LockPicture(path, crop)
+	if errors.Is(err, os.ErrNotExist) {
+		err = &layout.MissingFile{What: "picture", Rel: a.Picture}
+	}
 	if err != nil {
-		return nil, fmt.Errorf("renderLockPicture: the picture can't be read: %w", err)
+		return nil, fmt.Errorf("renderLockPicture: %w", s.unreadable("picture", a.Picture, err))
 	}
 	out, err := pngAnswer(img)
 	if err != nil {
 		return nil, fmt.Errorf("renderLockPicture: %w", err)
 	}
 	if out["picture"], err = frameOf(path, displaypad.PanelW, displaypad.PanelH); err != nil {
-		return nil, fmt.Errorf("renderLockPicture: the picture can't be read: %w", err)
+		return nil, fmt.Errorf("renderLockPicture: %w", s.unreadable("picture", a.Picture, err))
 	}
 	return out, nil
 }

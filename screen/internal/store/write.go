@@ -144,6 +144,9 @@ func (w *writer) replace(rel string, data []byte, at time.Time, had *content) er
 		return err
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(target), "."+filepath.Base(target)+".tmp-*")
+	if errors.Is(err, os.ErrPermission) {
+		return &os.PathError{Op: "write", Path: filepath.Dir(target), Err: os.ErrPermission}
+	}
 	if err != nil {
 		return err
 	}
