@@ -278,7 +278,7 @@ func (s *Service) placeButton(args json.RawMessage) (any, error) {
 	titleCut := false
 	if !same {
 		arrived := &got.target[len(got.target)-1]
-		title := s.titleThatFits(*arrived)
+		title := s.titleThatFits(*arrived, a.To.Device)
 		titleCut = title != arrived.Title
 		arrived.Title = title
 	}

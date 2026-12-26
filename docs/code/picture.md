@@ -7,9 +7,12 @@
 
 ## Button appearance
 
-The KB7 and DisplayPad use the same drawing. `placementOf` chooses the frame,
+The KB7 and DisplayPad use the same renderer. `Style.Shape` says for which device
+it draws, and `placementOf` chooses the frame,
 icon box, and room for the title before the renderer draws any pixels.
 Title fitting uses `HasSymbol` when the icon file has yet to load.
+
+On the KB7:
 
 | What the icon shares the button with | Automatic size | Largest size |
 |---|---|---|
@@ -34,6 +37,27 @@ Without a frame the title can use more room. With an icon it starts below
 the icon. On its own it starts in the middle and can wrap to two lines.
 Hiding the title leaves the saved text and its position available for later.
 An uploaded picture goes straight to the crop code on both devices.
+
+### A DisplayPad key
+
+A key is drawn on the 76 by 76 pixels that its rim leaves visible, not shrunk from
+the KB7's button. The frame fills that square, and the icon and text stand inside it.
+Percentages count from the 76 px width:
+
+| What the icon shares the key with | Automatic size | Largest size |
+|---|---|---|
+| Frame and one text | 50% | 54% |
+| Frame, name, and value | 34% | 36% |
+| Frame | 70% | 73% |
+| One text | 48% | 55% |
+| Name and value | 35% | 38% |
+| Neither | 90% | 100% |
+
+`Style.OnPad` keeps the KB7's shape for a button whose text was moved by hand,
+because its place was chosen on that drawing. The middle of a button without a visible
+icon doesn't count as moved: every new button without an icon gets that place.
+`lineRooms` gives each line its part of the key, and `keyLine` takes the largest
+letters that stay clear of the frame and its cut corner.
 
 ## Titles
 

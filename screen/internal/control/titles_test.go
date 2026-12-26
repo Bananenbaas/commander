@@ -105,7 +105,7 @@ func TestStatusLightLeftBehind(t *testing.T) {
 
 func TestTitleTooLongOnBothDevices(t *testing.T) {
 	s, _, _ := twoProfiles(t)
-	button := []any{map[string]any{"page": 1, "position": 4, "title": "Toggle landing gear lights", "steps": []any{map[string]any{"keys": []any{"N"}}}}}
+	button := []any{map[string]any{"page": 1, "position": 4, "title": "Toggle landing gear lights and indicators", "steps": []any{map[string]any{"keys": []any{"N"}}}}}
 	want := []any{map[string]any{"page": 1.0, "position": 4.0, "field": "title", "step": -1.0, "message": tooLong}}
 	for device, profile := range map[string]any{"kb7": 2, devicePad: "desktop"} {
 		side := call(t, s, "deviceProfile", js(t, map[string]any{"device": device, "profile": profile}))
@@ -124,15 +124,15 @@ func TestLargePictureOfATextThatDoesNotFit(t *testing.T) {
 		ask := func(title string, large bool) string {
 			return js(t, map[string]any{"device": device, "large": large, "button": map[string]any{"page": 1, "position": 0, "title": title, "color": "#00AAFF"}})
 		}
-		fits := call(t, s, "fitTitle", `{"title":"Toggle landing gear lights"}`)["title"].(string)
-		m := call(t, s, "renderButton", ask("Toggle landing gear lights", true))
+		fits := call(t, s, "fitTitle", js(t, map[string]any{"device": device, "title": "Toggle landing gear lights and indicators"}))["title"].(string)
+		m := call(t, s, "renderButton", ask("Toggle landing gear lights and indicators", true))
 		if m["cut"] != true || m["png"] != call(t, s, "renderButton", ask(fits, true))["png"] {
 			t.Errorf("%s: a text that is too long isn't drawn as far as it fits: cut %v", device, m["cut"])
 		}
 		if m := call(t, s, "renderButton", ask("Gear", true)); m["cut"] != nil {
 			t.Errorf("%s: a text that fits counts as cut", device)
 		}
-		_, err := s.Handle(context.Background(), "renderButton", json.RawMessage(ask("Toggle landing gear lights", false)))
+		_, err := s.Handle(context.Background(), "renderButton", json.RawMessage(ask("Toggle landing gear lights and indicators", false)))
 		if err == nil || err.Error() != "renderButton: this text doesn't fit on the button" {
 			t.Errorf("%s: the small picture: %v", device, err)
 		}
@@ -175,7 +175,7 @@ func TestATitleLosesLettersOnlyInSight(t *testing.T) {
 		"under a value":             {pad, map[string]any{"title": long, "plugin": "clock", "pluginValue": "time"}, long, false},
 		"under a picture":           {pad, map[string]any{"title": long, "picture": "media/pictures/x.png"}, long, false},
 		"a text that fits":          {pad, map[string]any{"title": "Gear"}, "Gear", false},
-		"a text that doesn't fit":   {pad, map[string]any{"title": long}, "Long words Long", true},
+		"a text that doesn't fit":   {pad, map[string]any{"title": long}, "Long words", true},
 		"no longer under a value":   {keyboard, map[string]any{"title": long, "plugin": "clock", "pluginValue": "time"}, "Long words Long", true},
 		"the name before a value":   {keyboard, map[string]any{"plugin": "clock", "pluginValue": "time", "pluginText": "Incoming missile warning\n{value}"}, "Incoming missile", true},
 		"a short name before value": {keyboard, map[string]any{"plugin": "clock", "pluginValue": "time", "pluginText": "Speed\n{value}"}, "Speed", false},
@@ -195,11 +195,11 @@ func TestATitleAtAPlaceIsMeasuredThere(t *testing.T) {
 		_, err := s.Handle(t.Context(), "renderButton", []byte(js(t, map[string]any{"device": devicePad, "button": map[string]any{"page": 1, "position": 0, "title": title, "titleX": x, "titleY": x}})))
 		return err == nil
 	}
-	if !draws(title, nil) || draws(title, 0.5) {
-		t.Fatal("the title has to fit in its usual place only")
+	if draws(title, nil) || draws(title, 0.5) {
+		t.Fatal("a long value overflows the square at both default positions")
 	}
 	for name, got := range map[string]string{
-		"fitTitle": call(t, s, "fitTitle", js(t, map[string]any{"title": title, "titleX": 0.5, "titleY": 0.5}))["title"].(string),
+		"fitTitle": call(t, s, "fitTitle", js(t, map[string]any{"device": devicePad, "title": title, "titleX": 0.5, "titleY": 0.5}))["title"].(string),
 		"a move": func() string {
 			got, _ := movedTitle(t, s, "move", map[string]any{"device": devicePad, "profile": "profiles/sc.toml"}, map[string]any{"title": title, "titleX": 0.5, "titleY": 0.5})
 			return got
@@ -209,7 +209,7 @@ func TestATitleAtAPlaceIsMeasuredThere(t *testing.T) {
 			t.Errorf("%s leaves %q, which can't be drawn there", name, got)
 		}
 	}
-	if got := call(t, s, "fitTitle", js(t, map[string]any{"title": title}))["title"]; got != title {
+	if got := call(t, s, "fitTitle", js(t, map[string]any{"device": devicePad, "title": title}))["title"]; got == title || !draws(got.(string), nil) {
 		t.Errorf("in its usual place %q is left", got)
 	}
 }

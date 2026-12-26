@@ -141,7 +141,7 @@ func withPadButtons(dir string, f *layout.PadFile, buttons []layout.PadButton) (
 		if err != nil {
 			continue
 		}
-		if ok, err := picture.TitleFits(built.Style(nil)); err == nil && !ok {
+		if ok, err := picture.TitleFits(built.Style(nil).OnPad()); err == nil && !ok {
 			return nil, &ButtonError{Page: 1, Position: b.Position, Err: &layout.FieldError{Field: "title", Step: -1, Err: picture.ErrTitleTooLong}}
 		}
 	}

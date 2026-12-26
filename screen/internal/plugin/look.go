@@ -40,7 +40,7 @@ func (m *Manager) Fill(b layout.Button) layout.Button {
 		text = ""
 	}
 	b.Picture, b.Title = "", text
-	b.Title, b.TitleSize = picture.FitTitle(b.Style(nil))
+	b.Title, b.TitleSize = picture.FitTitle(b.Style(nil).OnPad())
 	return b
 }
 
@@ -53,7 +53,7 @@ func (m *Manager) Cuts(b layout.Button) bool {
 		return false
 	}
 	b.Title = saying(b.Shows.Text, v, has)
-	drawn, _ := picture.FitTitle(b.Style(nil))
+	drawn, _ := picture.FitTitle(b.Style(nil).OnPad())
 	return !slices.Equal(strings.Fields(drawn), strings.Fields(b.Title))
 }
 

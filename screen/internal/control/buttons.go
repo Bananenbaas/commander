@@ -384,7 +384,8 @@ func (s *Service) renderButton(args json.RawMessage) (any, error) {
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("renderButton: bad arguments: %w", err)
 	}
-	if a.Device == devicePad {
+	onPad := a.Device == devicePad
+	if onPad {
 		a.Button.Page = 1
 	}
 	fb, err := toFile(a.Button)
@@ -402,13 +403,13 @@ func (s *Service) renderButton(args json.RawMessage) (any, error) {
 		}
 		return nil, fmt.Errorf("renderButton: %w", err)
 	}
-	onPad, cut := a.Device == devicePad, false
+	cut := false
 	if onPad && s.d.Plugins != nil {
 		cut = a.Large && s.d.Plugins.Cuts(b)
 		b = s.d.Plugins.Fill(b)
 	}
 	if a.Large {
-		cut = cutToFit(&b) || cut
+		cut = cutToFit(&b, onPad) || cut
 	}
 	field, wide, high := "symbol", picture.W, picture.H
 	if b.Picture != "" {

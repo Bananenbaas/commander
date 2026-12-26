@@ -5,7 +5,6 @@ package displaypad
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"slices"
@@ -591,19 +590,6 @@ func (l *loop) filledButton(file string, k int) *layout.Button {
 		b = &filled
 	}
 	return b
-}
-
-func (l *loop) draw(k int, b *layout.Button, look keyLook, settled bool) drawing {
-	img, err := keyPicture(b)
-	if err != nil {
-		l.logOnce(&l.picMsg[k], fmt.Sprintf("DisplayPad position %d: the picture cannot be drawn, the key goes black: %v", k, err))
-		img = nil
-	} else {
-		l.picMsg[k] = ""
-	}
-	data := keyData(img)
-	l.drawn[k] = drawing{look: look, reusable: settled && err == nil, data: data, sum: sha256.Sum256(data)}
-	return l.drawn[k]
 }
 
 func (l *loop) sendKey(k int, data []byte, sum [32]byte) bool {

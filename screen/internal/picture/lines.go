@@ -63,6 +63,9 @@ func wordingOf(s Style) (wording, error) {
 	}
 	w := wording{font: f, placement: placementOf(s)}
 	w.name, w.text = splitTitle(s.Title)
+	if s.Shape == DisplayPad {
+		return w, nil
+	}
 	if w.name == "" {
 		w.wide = titleMaxW
 	}
@@ -105,6 +108,9 @@ func TitleFits(s Style) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	if s.Shape == DisplayPad {
+		return w.keyFits()
+	}
 	name, err := w.fits(w.name, w.over[1])
 	if err != nil {
 		return false, err
@@ -114,6 +120,9 @@ func TitleFits(s Style) (bool, error) {
 }
 
 func FitTitle(s Style) (title, size string) {
+	if s.Shape == DisplayPad {
+		return fitKeyTitle(s)
+	}
 	if ok, err := TitleFits(s); ok || err != nil {
 		return s.Title, s.TitleSize
 	}
@@ -143,6 +152,9 @@ func CutTitle(s Style) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if s.Shape == DisplayPad {
+		return w.keyCut(), nil
+	}
 	if w.name != "" {
 		return w.cutName() + "\n" + w.cut(w.text, w.sizes[1]), nil
 	}
@@ -162,6 +174,9 @@ func FitName(s Style) (title, size string, err error) {
 	w, err := wordingOf(s)
 	if err != nil {
 		return s.Title, s.TitleSize, err
+	}
+	if s.Shape == DisplayPad {
+		return w.keyName(s), s.TitleSize, nil
 	}
 	if w.name != "" {
 		return w.choice(), s.TitleSize, nil
@@ -300,6 +315,8 @@ func titleLines(s Style) ([]titleLine, error) {
 		return nil, err
 	case w.text == "":
 		return nil, nil
+	case s.Shape == DisplayPad:
+		return w.keyLines()
 	case w.name == "":
 		return w.oneLine(s)
 	case w.middle:

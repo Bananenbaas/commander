@@ -7,6 +7,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
 
 func TestButtonFieldCopies(t *testing.T) {
@@ -128,6 +130,8 @@ func TestLoadedButtonFields(t *testing.T) {
 		name := style.Type().Field(i).Name
 		want := v.FieldByName(name)
 		switch name {
+		case "Shape":
+			want = reflect.ValueOf(picture.Keyboard)
 		case "Symbol":
 			want = reflect.ValueOf(image.White)
 		case "HasSymbol":
