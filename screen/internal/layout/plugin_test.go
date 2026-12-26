@@ -63,13 +63,16 @@ func TestAValueWithoutItsText(t *testing.T) {
 		line string
 		want PluginValue
 	}{
-		"no text":         {"plugin_text = \"\"\n", PluginValue{Plugin: "sc", Value: "gear"}},
+		"no text":         {"plugin_text = \"\"\n", PluginValue{Plugin: "sc", Value: "gear", Text: ValueMark}},
 		"nothing is said": {"", PluginValue{Plugin: "sc", Value: "gear", Text: ValueMark}},
 	} {
 		dir := padFolder(t, map[string]string{"devices/displaypad/profiles/desktop.toml": button + c.line})
 		pad, err := LoadPad(dir, nil)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if pad.Buttons[PadDesktopFile][0].HideTitle != (c.line != "") {
+			t.Errorf("%s: wrong visibility", name)
 		}
 		if got := pad.Buttons[PadDesktopFile][0].Shows; got == nil || *got != c.want {
 			t.Errorf("%s: shows %+v, want %+v", name, got, c.want)
@@ -79,7 +82,11 @@ func TestAValueWithoutItsText(t *testing.T) {
 			t.Fatal(err)
 		}
 		data, err := (&PadFile{Buttons: []PadButton{PadButtonOf(f.Buttons[0].File())}}).Encode()
-		if err != nil || string(data) != Header+"\n"+button+c.line {
+		wantFile := button
+		if c.line != "" {
+			wantFile = strings.Replace(button, "plugin =", "hide_title = true\nplugin =", 1)
+		}
+		if err != nil || string(data) != Header+"\n"+wantFile {
 			t.Errorf("%s: saved as\n%s\n%v", name, data, err)
 		}
 	}

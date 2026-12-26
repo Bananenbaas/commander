@@ -6,8 +6,7 @@
   var F = window.CommanderFields;
   var P = window.CommanderButtonParts;
   var Offers = window.CommanderOffers;
-  var Work = window.CommanderButtonWork;
-  var D = window.CommanderButtonDraft;
+  var Fill = window.CommanderButtonFill;
   var Live = window.CommanderLiveValues;
 
   function el(tag, cls, kids) {
@@ -17,14 +16,6 @@
       n.appendChild(k);
     });
     return n;
-  }
-
-  function chosenIn(work) {
-    return { plugin: work.value.plugin, id: work.value.id };
-  }
-
-  function nameOf(found) {
-    return !found.line ? "" : found.choice ? found.choice.name : found.line.name;
   }
 
   function problemOf(what, plugin, found) {
@@ -58,7 +49,7 @@
     function open() {
       ctx.deeper(o.what, function (level) {
         return P.menu.create(level, {
-          what: o.what, chosen: o.chosen(), own: [],
+          what: o.what, canShow: ctx.device.can.value, chosen: o.chosen(), own: [],
           onPick: function (line, choice) {
             o.onPick(line, choice);
             ctx.up();
@@ -71,10 +62,10 @@
       node: row.node, button: button, say: row.say,
       draw: function (value) {
         var c = o.chosen();
-        var found = Offers.find(ctx.plugins(), o.what, c.plugin, c.id);
-        var key = c.plugin + "\n" + c.id;
-        var problem = problemOf(o.what, c.plugin, found);
-        known[key] = (o.nameOf || nameOf)(found) || known[key] || c.id;
+        var found = o.find(ctx.plugins(), c);
+        var key = c.plugin + "\n" + c.id + "\n" + c.action;
+        var problem = problemOf(c.id ? "values" : "actions", c.plugin, found);
+        known[key] = found.line ? found.line.name : known[key] || c.id || c.action;
         F.setText(name, known[key]);
         F.setText(now, value || "");
         now.hidden = !value;
@@ -94,7 +85,7 @@
     var said = "";
 
     function shown() {
-      return ctx.work.show === "plugin" && ctx.work.value.id ? chosenIn(ctx.work) : null;
+      return ctx.work.show === "plugin" && ctx.work.value.id ? { plugin: ctx.work.value.plugin, id: ctx.work.value.id } : null;
     }
 
     function valueOf(c) {
@@ -110,10 +101,7 @@
 
     function look() {
       var c = shown();
-      if (!c) {
-        return;
-      }
-      var now = Live.stateOf(ctx.plugins(), data, c.plugin, c.id).key;
+      var now = c ? Live.stateOf(ctx.plugins(), data, c.plugin, c.id).key : last;
       if (now !== last) {
         last = now;
         ctx.pictures.fresh(ctx.button());
@@ -159,69 +147,17 @@
     };
   }
 
-  function takesItsOwn(w, plugins) {
-    var was = Offers.find(plugins, "values", w.value.plugin, w.value.id);
-    var name = nameOf(was);
-    if (w.by.name === "kept" && w.value.whole === null && name && w.value.name === Work.shortName(w.value, name)) {
-      w.by.name = "value";
-    }
-    if (w.by.symbol === "kept" && window.CommanderButtonIcons.isOf(w.symbol, w.value.plugin, w.value.id)) {
-      w.by.symbol = "value";
-      w.lowered = w.titleX === null && w.titleY === null;
-    }
-  }
-
-  function partnerNow(w, plugins) {
-    var line = Offers.find(plugins, "values", w.value.plugin, w.value.id).line;
-    return line ? Offers.partner(plugins, line) : null;
-  }
-
-  function leftBehind(w, plugins) {
-    var now = partnerNow(w, plugins);
-    return w.steps.filter(function (step) {
-      return w.partners.some(function (one) {
-        return D.alike(one, step);
-      }) && !D.alike(now, step);
-    })[0];
-  }
-
-  function choose(ctx, line, choice) {
-    ctx.edit(["plugin", "symbol"], function (w) {
-      var plugins = ctx.plugins();
-      if (w.value.id) {
-        takesItsOwn(w, plugins);
-        w.partners = w.partners.concat(partnerNow(w, plugins) || []);
-      }
-      w.value.plugin = line.plugin;
-      w.value.id = (choice || line).id;
-      if (w.by.name === "" || w.by.name === "value") {
-        w.value.name = Work.shortName(w.value, choice ? choice.name : line.name);
-        w.by.name = "value";
-      }
-      w.show = w.wants = "plugin";
-      if (w.by.text === "value") {
-        w.text = w.by.text = "";
-      }
-      if (!w.steps.length || w.by.steps === "value") {
-        var step = Offers.partner(plugins, line);
-        w.came = { steps: step ? [step] : [], name: line.name };
-        w.by.steps = "value";
-      }
-      window.CommanderButtonIcons.bring(ctx, w, "value", Offers.iconOf(line, choice));
-    });
-  }
-
   function create(ctx) {
     var node = el("div", "bvalue");
     var runs = el("p", "note");
     var menu = null;
     var one = field(ctx, {
-      what: "values", key: "pop:value", label: W.looks.fromPlugin,
+      what: "all", key: "pop:value", label: W.looks.fromPlugin, find: Offers.findChosen,
       chosen: function () {
-        return chosenIn(ctx.work);
+        return Fill.chosenIn(ctx.work);
       },
-      onPick: function (line, choice) {
-        choose(ctx, line, choice);
+      onPick: function (line, action) {
+        Fill.choose(ctx, line, action);
       }
     });
     var now = live(ctx, node, draw);
@@ -233,9 +169,9 @@
         menu = null;
       } else if (!menu && isNeeded) {
         menu = P.menu.create(ctx, {
-          what: "values", chosen: null, own: [],
-          onPick: function (line, choice) {
-            choose(ctx, line, choice);
+          what: "all", canShow: ctx.device.can.value, chosen: null, own: [],
+          onPick: function (line, action) {
+            Fill.choose(ctx, line, action);
             one.button.focus();
           }
         });
@@ -251,18 +187,30 @@
       if (menu) {
         return;
       }
-      var came = ctx.work.by.steps === "value";
-      var step = came ? ctx.work.steps[0] : leftBehind(ctx.work, ctx.plugins());
       one.draw(now.text());
       one.say(ctx.errors("plugin"));
-      F.setText(runs, step ? W.shows[came ? "alsoRuns" : "stillRuns"](Offers.nameOf(ctx.plugins(), "actions", step.plugin, step.action)) : "");
-      runs.hidden = !step;
+      F.setText(runs, pressSays());
+      runs.hidden = !runs.textContent;
+    }
+
+    function pressSays() {
+      var step = Fill.onlyStep(ctx.work);
+      if (!step) {
+        return ctx.work.steps.length ? W.shows.keeps(ctx.work.steps.length) : W.shows.runsNothing;
+      }
+      var found = Offers.find(ctx.plugins(), "actions", step.plugin, step.action);
+      var is = window.CommanderDanger.now(ctx.plugins(), ctx.work);
+      if (!found.line) {
+        return "";
+      }
+      var name = (found.choice || found.line).name;
+      return is.when === "after" ? W.shows.holds(name, is.confirmMs) : W.shows.runs(name);
     }
 
     return {
       node: node,
       refresh: function () {
-        showMenu(!ctx.work.value.id);
+        showMenu(!ctx.work.value.id && !ctx.work.only);
         if (menu) {
           menu.refresh();
         } else {
@@ -287,86 +235,6 @@
     };
   }
 
-  function createWords(ctx) {
-    var words = W.looks;
-    var value = ctx.work.value;
-    var name = F.text({ key: "pop:name", onInput: put("name") });
-    var after = F.text({ key: "pop:after", onInput: put("after") });
-    var whole = F.text({ key: "pop:whole", onInput: put("whole"), lines: /\n/.test(value.whole || "") });
-    var hint = el("p", "note");
-    var pair = el("div", "bwords-pair", [F.row(words.name, name).node, F.row(words.after, after).node]);
-    var one = F.row(words.whole, whole).node;
-    var full = el("p", "note error");
-    var flip = F.flip({ key: "pop:as-text", text: words.asText, onFlip: function () {
-      ctx.edit("plugin", function (w) {
-        w.asText = !w.asText;
-      });
-    } });
-    var node = el("div", "bwords", [flip.node, pair, one, full]);
-    var tried = "";
-    var now = live(ctx, node, function () {});
-    hint.textContent = words.wholeHelp;
-    hint.id = whole.id + "-hint";
-    whole.setAttribute("aria-describedby", hint.id);
-    one.insertBefore(hint, one.lastElementChild);
-    full.setAttribute("role", "status");
-    [["name", name], ["after", after], ["whole", whole]].forEach(function (one) {
-      var input = one[1];
-      input.addEventListener("beforeinput", function (e) {
-        var more = (e.data || "").length - (input.selectionEnd - input.selectionStart);
-        if (more > 0 && input.value.length + more > input.maxLength) {
-          tried = one[0];
-          sayFull();
-        }
-      });
-    });
-
-    function sayFull() {
-      F.setText(full, !ctx.work.asText || !tried && !(ctx.work.show === "plugin" && ctx.isCut()) ? "" : value.whole !== null ? W.shows.tooLong : words.tooLong);
-    }
-
-    function put(part) {
-      return function (text) {
-        ctx.edit("plugin", function (w) {
-          w.value[part] = text;
-          w.by.name = "user";
-        });
-      };
-    }
-
-    function write(input, part) {
-      F.setValue(input, value[part]);
-      input.maxLength = Math.max(value[part].length, Work.roomFor(value, part));
-    }
-
-    return {
-      node: node, drawn: sayFull,
-      refresh: function () {
-        var isWhole = value.whole !== null;
-        node.hidden = ctx.work.show !== "plugin" || !value.id;
-        flip.set(ctx.work.asText);
-        pair.hidden = isWhole || !ctx.work.asText;
-        one.hidden = !isWhole || !ctx.work.asText;
-        if (isWhole) {
-          write(whole, "whole");
-        } else {
-          write(name, "name");
-          write(after, "after");
-        }
-        if (tried && value[tried].length < Work.roomFor(value, tried)) {
-          tried = "";
-        }
-        sayFull();
-        now.ask();
-      },
-      focus: function () {
-        (!ctx.work.asText ? flip.node : value.whole !== null ? whole : name).focus();
-      },
-      end: now.end
-    };
-  }
-
-  window.CommanderButtonValue = { field: field, nameOf: nameOf };
+  window.CommanderButtonValue = { field: field, live: live };
   P.value = { create: create };
-  P.words = { create: createWords };
 })();

@@ -66,7 +66,7 @@ func ejectAtOnce() object { return with(runsAction("eject"), "confirmOff", offFo
 
 func onDanger(t *testing.T, c onDevice, more object) *page {
 	t.Helper()
-	setup := withPlugins(riskyPlugin(), smallPlugin())
+	setup := withPlugins(riskyPlugin())
 	setup["deviceProfile."+c.page] = aProfile("v1", aButton(0, "Lights", more))["change"]
 	p := open(t, screen{width: 1150, height: 950, setup: setup})
 	p.js(keepWork, nil)
@@ -451,7 +451,7 @@ func TestDangerousButtonThatOnlyChangesItsText(t *testing.T) {
 		"nothing to be held for": with(runsAction("wave"), "confirmMs", 500),
 	}, func(t *testing.T, button object) {
 		p := onDanger(t, bothDevices["DisplayPad"], button)
-		clicking(at(0), changeShows)(p)
+		clicking(at(0), changeShows, kindText)(p)
 		p.write(popupText, "X")
 		p.fromNow()
 		clicking(popupSave)(p)
@@ -542,7 +542,8 @@ func TestHoldingOffThatFails(t *testing.T) {
 		clicking(changeDoes)(p)
 		same(t, "when it runs", p.runsNow(), heldFor+"1.5 s")
 		clicking(popupCancel)(p)
-		p.lightsX()
+		clicking(changeShows, lookStep)(p)
+		p.write(onlyText, "X")
 		clicking(popupSave)(p)
 		same(t, "the line after the next save", p.say(secondCard+" .error")+p.flagged(), "")
 	})

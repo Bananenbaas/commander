@@ -108,11 +108,13 @@
   gap: var(--s4);
 }
 
-.bfind-who:has(+ .bfind-says:empty),
-.bfind-name:has(+ .bfind-value:empty) { grid-column: 1 / -1; }
+.three { grid-template-columns: minmax(0, 6fr) minmax(0, 4fr) minmax(0, 5fr); }
 
-.bfind-says:empty,
-.bfind-value:empty { display: none; }
+:not(.three) > .bfind-who:has(+ .bfind-says:empty),
+:not(.three) > .bfind-name:has(+ .bfind-value:empty) { grid-column: 1 / -1; }
+
+:not(.three) > .bfind-says:empty,
+:not(.three) > .bfind-value:empty { display: none; }
 
 .bfind-head {
   position: sticky;
@@ -124,6 +126,8 @@
   font-size: var(--t-note);
   line-height: 20px;
 }
+
+.bfind-head:has(.bfind-fold) { padding: calc(var(--s4) - 2px) var(--s1) var(--s2); }
 
 .bfind-section + .bfind-section > .bfind-head:not(.quiet) { padding-top: 10px; }
 
@@ -145,6 +149,49 @@
   color: var(--text-muted);
   font-weight: 400;
 }
+
+.bfind-fold {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  min-height: 24px;
+  padding: 0 var(--s2) 0 var(--s1);
+  border-radius: var(--r-ctl);
+  color: var(--text-muted);
+}
+
+.bfind-fold > .bsign {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.5;
+}
+
+.quiet .bfind-fold:hover,
+.quiet .bfind-fold:hover > .bfind-title,
+.quiet .bfind-fold.on,
+.quiet .bfind-fold.on > .bfind-title { color: var(--text); }
+
+.bfind-fold.on {
+  background: var(--glow);
+  box-shadow: inset 0 0 0 1px var(--link-on-glow);
+}
+
+.bicons .btiles {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-rows: 64px;
+  padding: 0 var(--s1);
+}
+
+.bicons .btile {
+  padding: 0;
+  scroll-margin-top: 54px;
+}
+
+.bicons .btile[aria-selected="true"],
+.bicons .btile.on[aria-selected="true"] { box-shadow: inset 0 0 0 2px var(--text); }
+.bicons .btile.on { box-shadow: inset 0 0 0 2px var(--link-on-glow); }
 
 .bfind-cut {
   min-width: 0;
@@ -260,6 +307,7 @@
 }
 
 .bvalue > .note { margin: 0; }
+.bwords > .bfield[hidden] { display: none; }
 
 .bfield .boffer > .binput {
   display: flex;
@@ -319,7 +367,6 @@
 .bwords[hidden],
 .bwords-pair[hidden] { display: none; }
 
-.bwords > .toggle { justify-self: start; }
 .bwords > .note:empty { position: absolute; }
 
 .bwords textarea.binput {
@@ -338,6 +385,7 @@
 }
 
 @media (forced-colors: active) {
+  .bfind-fold.on,
   .bfind-option.on {
     outline: 2px solid Highlight;
     outline-offset: -2px;

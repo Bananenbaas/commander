@@ -121,22 +121,70 @@
     return !line ? "" : line.name + (found.choice && !isSwitch(found.choice) ? "\n" + found.choice.choice : "");
   }
 
-  function partner(plugins, line) {
-    var plugin = entryOf(plugins, line.plugin);
-    var same = [].concat.apply([], plugin ? groupsOf(plugin, listOf(plugin.actions)).filter(function (group) {
-      return group.name === line.group;
-    }).map(function (group) {
-      return group.lines;
-    }) : []).filter(function (one) {
-      return one.name === line.name;
-    })[0];
-    var choice = same && same.choices.filter(isSwitch)[0];
-    if (!same || same.choices.length && !choice || (choice || same).confirm) {
-      return null;
-    }
-    return { plugin: line.plugin, action: (choice || same).id };
+  function alone(entry) {
+    return Object.assign({}, entry, { set: "", choice: "" });
   }
 
+  function together(plugin, canShow) {
+    var out = canShow ? groupsOf(plugin, listOf(plugin.values).map(alone)) : [];
+    out.forEach(function (group) {
+      group.lines.forEach(function (line) {
+        Object.assign(line, { shows: true, does: null });
+      });
+    });
+    groupsOf(plugin, listOf(plugin.actions)).forEach(function (group) {
+      var there = out.filter(function (one) {
+        return one.name === group.name;
+      })[0];
+      if (!there) {
+        there = { name: group.name, lines: [] };
+        out[group.name ? "push" : "unshift"](there);
+      }
+      group.lines.forEach(function (does) {
+        var same = there.lines.filter(function (line) {
+          return line.shows && !line.does && line.name === does.name;
+        })[0];
+        if (same) {
+          Object.assign(same, { does: does, choices: does.choices, confirm: does.confirm });
+        } else {
+          there.lines.push(Object.assign({}, does, { shows: false, does: does }));
+        }
+      });
+    });
+    return out;
+  }
+
+  function pressOf(line) {
+    if (!line.does || !line.does.choices.length) {
+      return line.does;
+    }
+    return line.does.choices.filter(isSwitch)[0] || line.does.choices.filter(function (choice) {
+      return choice.choice.toLowerCase().startsWith(SWITCHES + " ");
+    })[0] || null;
+  }
+
+  function doesIt(line, action) {
+    return !!line.does && !!action && (line.does.id === action || line.does.choices.some(function (one) {
+      return one.id === action;
+    }));
+  }
+
+  function isIt(line, chosen) {
+    return line.plugin === chosen.plugin && (chosen.id ? line.shows && line.id === chosen.id : doesIt(line, chosen.action));
+  }
+
+  function findChosen(plugins, chosen) {
+    var plugin = entryOf(plugins, chosen.plugin);
+    var lines = plugin ? together(plugin, !!chosen.id).map(function (group) {
+      return group.lines;
+    }) : [];
+    return {
+      plugin: plugin, name: plugin && plugin.name || chosen.plugin, running: !!plugin && isRunning(plugin), why: plugin ? whyOff(plugin) : "", choice: null,
+      line: [].concat.apply([], lines).filter(function (line) {
+        return isIt(line, chosen);
+      })[0] || null
+    };
+  }
   function iconFor(line, choice) {
     var from = [choice, line].filter(function (one) {
       return !!one && one.icon === "symbol";
@@ -144,11 +192,11 @@
     return { plugin: line.plugin, source: line.source, of: line.plugin + "/" + (choice || line).id, id: from ? from.id : "" };
   }
 
-  function sets(plugins, what) {
+  function sets(plugins, what, canShow) {
     return listOf(plugins).map(function (plugin) {
       return {
         plugin: plugin.id, name: plugin.name || plugin.id, running: isRunning(plugin), why: whyOff(plugin),
-        groups: groupsOf(plugin, listOf(plugin[what]))
+        groups: what === "all" ? together(plugin, canShow) : groupsOf(plugin, listOf(plugin[what]))
       };
     }).filter(function (set) {
       return set.groups.length > 0 || !set.running;
@@ -231,5 +279,7 @@
     };
   }
 
-  window.CommanderOffers = { sets: sets, answers: answers, find: find, nameOf: nameOf, titleOf: titleOf, partner: partner, iconOf: iconFor };
+  window.CommanderOffers = {
+    sets: sets, answers: answers, find: find, findChosen: findChosen, nameOf: nameOf, titleOf: titleOf, pressOf: pressOf, isIt: isIt, iconOf: iconFor
+  };
 })();

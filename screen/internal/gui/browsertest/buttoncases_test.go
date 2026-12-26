@@ -169,6 +169,8 @@ var buttonStates = []buttonCase{
 		p.forward(time.Second)
 	}},
 	{"all icons", "", aNewButton(popupNext, moreIcons)},
+	{"all icons, a group", "", aNewButton(popupNext, moreIcons, `[data-key^="pop:group:commander"]`)},
+	{"all icons of a plugin", "", aNewButton(popupNext, moreIcons, foldOf("sc"))},
 	{"any color", "", aNewButton(popupNext, anyPaint)},
 	{"the name of an icon", "", func(p *page) {
 		aNewButton(popupNext)(p)
@@ -177,7 +179,7 @@ var buttonStates = []buttonCase{
 	}},
 	{"step 3, new", "", aNewButton(popupNext, popupNext)},
 	{"step 3, three steps", "", func(p *page) {
-		aNewButton(popupNext, popupNext, ofGroup("Flight"), scLine("autoland"), addStep, addable("wait"), addStep, addable("keys"))(p)
+		aNewButton(popupNext, popupNext, foldOf("sc"), ofGroup("Flight"), scLine("autoland"), addStep, addable("wait"), addStep, addable("keys"))(p)
 		p.chord("ControlLeft", "ShiftLeft", "F9")
 		clicking(atAfter)(p)
 	}},
@@ -192,10 +194,10 @@ var buttonStates = []buttonCase{
 		p.chord("KeyB")
 	}},
 	{"the menu", "", clicking(at(0), changeDoes, addStep)},
-	{"a group in the menu", "", clicking(at(0), changeDoes, addStep, ofGroup("Ship"))},
+	{"a group in the menu", "", clicking(at(0), changeDoes, addStep, foldOf("sc"), ofGroup("Ship"))},
 	{"the menu, searching", "", searching("lights off", at(0), changeDoes, addStep)},
 	{"the menu, nothing found", "", searching("zebra", at(0), changeDoes, addStep)},
-	{"dangerous actions in the menu", "", clicking(at(0), changeDoes, addStep, ofGroup("Danger zone"))},
+	{"dangerous actions in the menu", "", clicking(at(0), changeDoes, addStep, foldOf("sc"), ofGroup("Danger zone"))},
 	{"two dangerous steps", "", clicking(at(2), changeDoes)},
 	{"the question before holding goes off", "", clicking(at(2), changeDoes, atPress)},
 	{"holding is off", "", clicking(at(3), changeDoes)},

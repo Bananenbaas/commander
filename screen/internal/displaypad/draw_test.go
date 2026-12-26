@@ -158,3 +158,28 @@ func TestKeyPictureKeepsClearOfTheRim(t *testing.T) {
 		}
 	}
 }
+func TestRedrawForEachButtonChoice(t *testing.T) {
+	original := layout.Button{Title: "Gear", Color: red}
+	for _, change := range []func(*layout.Button){
+		func(b *layout.Button) { b.NoFrame = true },
+		func(b *layout.Button) { b.HideTitle = true },
+		func(b *layout.Button) { b.SymbolSize = 50 },
+		func(b *layout.Button) { b.TitleColor = red },
+	} {
+		edited := original
+		change(&edited)
+		before, _ := lookOf(&original)
+		after, _ := lookOf(&edited)
+		if before == after {
+			t.Errorf("same look: %+v", edited)
+		}
+	}
+	original.Picture = writePNG(t, t.TempDir(), "gear.png", 16, 16)
+	edited := original
+	edited.NoFrame, edited.HideTitle, edited.SymbolSize, edited.TitleColor = true, true, 30, red
+	before, _ := lookOf(&original)
+	after, _ := lookOf(&edited)
+	if before != after {
+		t.Error("redrew a picture")
+	}
+}

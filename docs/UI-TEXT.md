@@ -694,10 +694,34 @@ when Space Trader is back.
   you hold it".
 - A dangerous action asks before one press runs it: "Turn off holding for this
   button?" with the button "Turn off holding".
+- Under Plugin, one list has everything the plugins offer. The columns "What you'd see
+  now" and "When you press it" say what a line does. The second one names the choice,
+  such as "Toggle", or says "You choose", "Runs right away", or "Runs after you hold the
+  button". A column that no line needs is left out.
+- "You choose" opens the choices under "Choose what happens when you press the button."
+  The last one is "Nothing", unless the button would show nothing either.
+- The field with the choice is "From the plugin". One line under it always says what a
+  press does: "Pressing this button runs Landing gear: toggle.", "Holding this button
+  for 1.5 s runs Eject.", "Pressing this button does nothing.", or "Pressing this button
+  still runs your own step. You can change it under What this button does." ("... your
+  own steps. You can change them under What this button does.")
 - "Text before the value" and "Text after the value" stand around a plugin's value.
-- The switch "Show the value as text" stands above them. When it's off, the button
-  shows only its icon and frame, and the popup hides what sets the text. The card then
-  has the line "Text" with "None" and no line "Font".
+- The switches "Show the text" and "Show the frame" stand above everything in "How this
+  button looks", for every button that isn't a picture. The rows under them are "Icon",
+  "Icon size", "Icon color", "Text color", and "Font". A row with nothing to act on is
+  hidden, and its choice comes back with it. The card names the color "Icon color" too.
+- "More icons..." opens the same kind of list as Plugin: a search field and groups. First
+  come "Standard icons" and "From a file" under "Commander", then the groups of each
+  plugin. The name of the icon under the pointer or the arrow keys stands at the bottom
+  of the popup.
+- In every list with plugins, a plugin's name is a heading that folds and unfolds, with a
+  small arrow before it. With one plugin it is open. With more, only the one with the
+  chosen thing is open. Searching also looks in what is folded.
+- When the text is off, the card has the line "Text" with "None" and no line "Font".
+  Under "Text on the button" stands "The text is off. You can turn it on under How this
+  button looks."
+- When the text is off and there is no icon, the bottom of the popup says "This button
+  would be empty. Turn on the text, or choose an icon.", and Save is off.
 
 ### The Buttons page (2026-12-25)
 

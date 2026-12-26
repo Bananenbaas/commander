@@ -36,13 +36,16 @@ func (m *Manager) Fill(b layout.Button) layout.Button {
 	} else if own {
 		b.Symbol = filepath.Join(dir, symbolsFolder, v.Symbol+".png")
 	}
+	if b.HideTitle {
+		text = ""
+	}
 	b.Picture, b.Title = "", text
 	b.Title, b.TitleSize = picture.FitTitle(b.Style(nil))
 	return b
 }
 
 func (m *Manager) Cuts(b layout.Button) bool {
-	if b.Shows == nil {
+	if b.Shows == nil || b.HideTitle {
 		return false
 	}
 	_, _, v, _, has := m.shown(*b.Shows)

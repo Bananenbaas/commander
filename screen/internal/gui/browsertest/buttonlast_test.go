@@ -196,17 +196,17 @@ func TestTileAfterTheFileDialog(t *testing.T) {
 			clicking(changeShows)(p)
 		}
 		clicking(kindPicture)(p)
-		same(t, "the tiles after Cancel", p.tiles(), "Text now, Picture")
+		same(t, "the tiles after Cancel", p.tiles(), "Text now, Plugin, Picture")
 		same(t, "the text after Cancel", p.value(popupText), c.name)
 		same(t, "the text field shows", p.visible(popupText), true)
 		p.focus("after Cancel", "pop:kind:picture")
 		p.picks("a.png")
 		p.press("Enter", 0)
 		p.forward(time.Second)
-		same(t, "the tiles after a picture", p.tiles(), "Text, Picture now")
+		same(t, "the tiles after a picture", p.tiles(), "Text, Plugin, Picture now")
 		p.focus("after a picture", "pop:picture")
 		clicking(choosePicture)(p)
-		same(t, "the tiles after Cancel with a picture", p.tiles(), "Text, Picture now")
+		same(t, "the tiles after Cancel with a picture", p.tiles(), "Text, Plugin, Picture now")
 		p.focus("after Cancel with a picture", "pop:picture")
 	})
 	t.Run("a picture that fails", func(t *testing.T) {
@@ -215,7 +215,7 @@ func TestTileAfterTheFileDialog(t *testing.T) {
 		p.picks("a.png")
 		p.next("importPicture", object{"error": "importPicture: this is not a PNG picture"})
 		clicking(kindPicture)(p)
-		same(t, "the tiles", p.tiles(), "Text now, Picture")
+		same(t, "the tiles", p.tiles(), "Text now, Plugin, Picture")
 		same(t, "the foot", p.footSays(), "Could not use this file. This is not a PNG picture.")
 		p.write(popupText, "X")
 		p.forward(time.Second)
@@ -268,7 +268,7 @@ func (p *page) slowDoubleClick(selector string) {
 func TestDoubleClickInTheMenu(t *testing.T) {
 	alongside(t)
 	menu := func(t *testing.T, more object) *page {
-		return stepsOpen(t, screen{width: 1150, height: 950, setup: withPlugins(thePlugin(), smallPlugin())}, more)
+		return stepsOpen(t, screen{width: 1150, height: 950, setup: withPlugins(thePlugin())}, more)
 	}
 	for _, group := range []string{"Systems", "Emotes", "Flight"} {
 		t.Run(group, func(t *testing.T) {
@@ -303,7 +303,7 @@ func TestDoubleClickThatOpensSomething(t *testing.T) {
 		p.fromNow()
 		p.slowDoubleClick(at(place))
 		p.popupOpen(fmt.Sprint("at place ", place), true)
-		same(t, "the tiles", p.tiles(), "Text now, Picture")
+		same(t, "the tiles", p.tiles(), "Text now, Plugin, Picture")
 		p.focus("in the popup", "pop:text")
 		same(t, "the file dialogs", p.asked("__pickPicture"), []string{})
 		clicking(popupCancel)(p)

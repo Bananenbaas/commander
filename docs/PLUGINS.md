@@ -275,6 +275,8 @@ This hello uses all of them. Your plugin writes it on one line:
   your order within their group. An entry without a group stands above the
   first heading. Two groups are the same only when their names are exactly
   the same.
+- More icons, where users choose another icon for a button, shows your icons in the
+  same groups.
 - Entries with the same `set` in the same `group` share one line, at the
   place of the first one. Give each choice once. The second entry with the
   same choice gets a line of its own.
@@ -290,10 +292,14 @@ This hello uses all of them. Your plugin writes it on one line:
   action without a set goes on one line. When it's too long, Commander draws it
   smaller, then puts it on two lines, and then leaves words out in the middle. So
   let the start and the end of a name tell your actions apart.
-- When a user picks a value, its name and its icon go on the button too. A
-  button that does nothing yet also gets an action: the one with the same name in
-  the same `group`, or the choice "Toggle" of the `set` with that name. Commander
-  tells the user which one. It never adds an action that has `confirm`.
+- When a user puts a plugin action on a new button, the button takes that action's
+  icon too, unless the user chose an icon or None.
+- Under Plugin, a value and an action share one line when they have the same name in
+  the same `group`. For actions with a `set`, the name of the set counts. Choosing
+  that line puts the value, its name, its icon, and the action on the button. Of a
+  set, the button gets the choice "Toggle", or one that starts with that word, such as
+  "Toggle all". For a set without it, the user chooses. An action that has `confirm`
+  still has to be held. Values have a line each there, also those with a `set`.
 
 ### Sending the number behind a value
 
@@ -389,8 +395,8 @@ needed:
   then shows its saved icon dimmed, as it does before the first value and while the
   plugin is off or stopped. The next text or symbol brings back the full strength.
   Commander never dims an icon that isn't from your plugin.
-- Keep sending `text`. For each button, users can turn off **Show the value as text**
-  to see only the icon. Draw your icons so that each state is clear without words.
+- Keep sending `text`. For each button, users can turn off **Show the text** to see
+  only the icon. Draw your icons so that each state is clear without words.
 
 Earlier versions skip `symbol` and show the text.
 
@@ -477,10 +483,11 @@ after a whole word, and the other one stays whole. Until the plugin has sent the
 is drawn as `-`; while the plugin is off the button says "<plugin> is
 off.". Such a button needs no step: a press only tells the plugin.
 
-**New:** when the user turns off **Show the value as text**, the button shows only its
-icon and frame, also while the plugin is off. The value still sets the color and the
-icon, and a picture you send still fills the button. The button's file then has
-`plugin_text = ""`. Without that line the text is `{value}`.
+**New:** when the user turns off **Show the text**, the button shows only its icon and
+frame, also while the plugin is off. The value still sets the color and the icon, and a
+picture you send still fills the button. The button's file then has
+`hide_title = true`, and an empty `plugin_text` counts as that too. Without a
+`plugin_text` the text is `{value}`.
 
 A key's picture is sent again only when it changed, at most 4 times a
 second per key (a key's picture takes about 15 ms).

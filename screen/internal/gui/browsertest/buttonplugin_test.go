@@ -12,7 +12,7 @@ import (
 func init() {
 	comparedTests = append(comparedTests,
 		TestValueOnAButton, TestValueByKeyboard, TestAnotherValue, TestNoValuesOnTheKB7, TestWhatTheUserChoseStays, TestNameOfASavedValue, TestIconOfAValue, TestIconOfAValueThatFails, TestLastIconWithAValue,
-		TestActionOfAValue, TestActionsThatDoNotComeAlong, TestBackToATextOrAPicture, TestTextWithoutAStep, TestNameAndTextAfter, TestLongestTextOfAValue, TestNoMoreLettersFit, TestWholeTextOfAValue,
+		TestActionOfAValue, TestActionsThatComeAlong, TestBackToATextOrAPicture, TestTextWithoutAStep, TestNameAndTextAfter, TestLongestTextOfAValue, TestNoMoreLettersFit, TestWholeTextOfAValue,
 		TestValueNow, TestValueOfAPluginThatIsOff, TestPluginChangesWhileThePopupIsOpen,
 		TestActionInItsRow, TestActionOfAPluginThatIsOff, TestFirstActionBringsItsIcon, TestPluginFieldsForAScreenReader, TestPluginFieldsInAContrastTheme, TestLayoutOfPluginValues,
 	)
@@ -34,7 +34,7 @@ func scGroup(id string) string { return keyed("pop:group:sc:" + id) }
 func onThePad(t *testing.T, s screen, more object) *page {
 	t.Helper()
 	if s.setup == nil {
-		s.setup = withPlugins(thePlugin(), smallPlugin())
+		s.setup = withPlugins(thePlugin())
 	}
 	if s.width == 0 {
 		s.width, s.height = 1150, 950
@@ -97,7 +97,7 @@ func TestValueOnAButton(t *testing.T) {
 	clicking(kindPlugin)(p)
 	same(t, "the kinds after Plugin", p.tiles(), "Text, Plugin now, Picture")
 	p.focus("in the menu", "pop:search")
-	same(t, "the first group", p.offers()[0], "Flight | 8")
+	same(t, "the first group", p.offers()[0], "Flight | 13")
 	same(t, "the button before a value is chosen", p.inWork(chosenAs), `["","",""]`)
 	p.fromNow()
 	clicking(scGroup("Flight"), scLine("speed"))(p)
@@ -107,7 +107,7 @@ func TestValueOnAButton(t *testing.T) {
 	}
 	same(t, "the menu after the choice", p.visible(menuSearch), false)
 	same(t, "the field", p.field(valueField), "Speed / 141 m/s")
-	same(t, "the label", p.say(".bvalue"), "Plugin value / Speed / 141 m/s")
+	same(t, "the label", p.say(".bvalue"), "From the plugin / Speed / 141 m/s / "+doesNothing)
 	p.focus("after the choice", "pop:value")
 	same(t, "the kinds after the choice", p.tiles(), "Text, Plugin now, Picture")
 	clicking(popupNext)(p)
@@ -157,7 +157,7 @@ func TestAnotherValue(t *testing.T) {
 	clicking(at(8), kindPlugin)(p)
 	p.valueOf("Flight", "speed")
 	clicking(valueField)(p)
-	same(t, "the groups", p.offers()[0], "Flight | 8 chosen")
+	same(t, "the groups", p.offers()[0], "Flight | 13 chosen")
 	same(t, "the foot one level deeper", p.foot(), "Cancel, Back, Next blue off")
 	clicking(scGroup("Flight"))(p)
 	same(t, "the chosen line", p.offers()[0], "Speed | 141 m/s chosen now")
@@ -169,9 +169,10 @@ func TestAnotherValue(t *testing.T) {
 	p.focus("after another value", "pop:value")
 	same(t, "the button", p.inWork(chosenAs), `["sc","hydrogen_fuel","Hydrogen fuel\n{value}"]`)
 	same(t, "the field", p.field(valueField), "Hydrogen fuel / 68%")
+	p.pluginsBecome(thePlugin(), smallPlugin())
 	clicking(valueField)(p)
 	p.fromNow()
-	clicking(keyed("pop:line:music:track"))(p)
+	clicking(foldOf("music"), keyed("pop:line:music:track"))(p)
 	same(t, "a value of another plugin", p.inWork(chosenAs), `["music","track","Track\n{value}"]`)
 	same(t, "the calls that save", p.savesAsked(), "")
 }
@@ -179,7 +180,7 @@ func TestAnotherValue(t *testing.T) {
 func TestNoValuesOnTheKB7(t *testing.T) {
 	p := open(t, screen{setup: withPlugins(thePlugin())})
 	clicking(at(8))(p)
-	same(t, "the kinds", p.tiles(), "Text now, Picture")
+	same(t, "the kinds", p.tiles(), "Text now, Plugin, Picture")
 	p.write(popupText, "Hello")
 	clicking(popupNext)(p)
 	p.focus("in step 2", "pop:icon:none")
@@ -214,7 +215,7 @@ func TestNameOfASavedValue(t *testing.T) {
 		"its own name and icon":    {"Speed\n{value}", "media/symbols/sc-speed.png", `["Hull\n{value}","media/symbols/sc-hull.png",null]`},
 		"its own name on one line": {"Speed: {value}", "", `["Speed: {value}","media/symbols/sc-hull.png",null]`},
 		"its own name with a text": {"Speed {value} now", "", `["Hull {value} now","media/symbols/sc-hull.png",null]`},
-		"another name and icon":    {"Fast\n{value}", "media/symbols/mic.png", `["Fast\n{value}","media/symbols/mic.png",null]`},
+		"another name and icon":    {"Fast\n{value}", "media/symbols/mic.png", `["Fast\n{value}","media/symbols/sc-hull.png",null]`},
 		"without a name":           {"", "", `["","media/symbols/sc-hull.png",null]`},
 		"two values":               {"{value} of {value}", "", `["{value} of {value}","media/symbols/sc-hull.png",null]`},
 	}, func(t *testing.T, c struct{ says, icon, want string }) {
@@ -313,12 +314,7 @@ func TestLastIconWithAValue(t *testing.T) {
 	})
 }
 
-const lightsRun = "Pressing this button also runs Ship lights: toggle."
-
-func (p *page) alsoRuns() string {
-	p.t.Helper()
-	return strings.Join(p.namesIn(".bvalue > .note"), " / ")
-}
+const lightsRun = "Pressing this button runs Ship lights: toggle."
 
 func TestActionOfAValue(t *testing.T) {
 	const toggles = `[{"plugin":"sc","action":"ship_lights_toggle"}]`
@@ -326,25 +322,25 @@ func TestActionOfAValue(t *testing.T) {
 	clicking(at(8), kindPlugin)(p)
 	p.valueOf("Ship", "ship_lights")
 	same(t, "the steps", p.inWork("b.steps"), toggles)
-	same(t, "the line that says so", p.alsoRuns(), lightsRun)
+	same(t, "the line that says so", p.pressSays(), lightsRun)
 	clicking(popupNext, popupNext)(p)
 	same(t, "the step", p.stepRows(), []string{"Plugin action | Action, Option | remove"})
 	same(t, "the line in step 3", p.namesIn(".bdoes > .note"), []string{"Added because you chose Ship lights."})
 	clicking(popupBack, popupBack)(p)
 	p.valueOf("Flight", "speed")
 	same(t, "the steps with another value", p.inWork("b.steps"), `[]`)
-	same(t, "the line with another value", p.alsoRuns(), "")
+	same(t, "the line with another value", p.pressSays(), doesNothing)
 	p.valueOf("Ship", "doors")
 	same(t, "the steps with a third value", p.inWork("b.steps"), `[{"plugin":"sc","action":"doors_toggle"}]`)
 	clicking(popupNext, popupNext, addStep, addable("wait"))(p)
 	same(t, "the line after another step", p.namesIn(".bdoes > .note"), []string{})
 	clicking(popupBack, popupBack)(p)
-	same(t, "the line in step 1 after that", p.alsoRuns(), "")
+	same(t, "the line in step 1 after that", p.pressSays(), ownStepsStay)
 	p.valueOf("Ship", "ship_lights")
 	same(t, "the steps the user has made stay", p.inWork("b.steps"), `[{"plugin":"sc","action":"doors_toggle"},{"waitMs":100}]`)
 }
 
-func TestActionsThatDoNotComeAlong(t *testing.T) {
+func TestActionsThatComeAlong(t *testing.T) {
 	value := func(name, group string) object { return object{"id": idOf(name), "name": name, "group": group} }
 	danger := func(o object) object { return with(o, "confirm", true) }
 	set := func(name, group, choice string) object {
@@ -357,16 +353,20 @@ func TestActionsThatDoNotComeAlong(t *testing.T) {
 	}
 	p := onThePad(t, screen{setup: withPlugins(aPlugin("sc", "Game", values, actions))}, nil)
 	clicking(at(8), kindPlugin)(p)
-	for _, c := range []struct{ value, want string }{
-		{"horn", `[{"plugin":"sc","action":"sound"}]`}, {"eject", `[]`}, {"lamp", `[{"plugin":"sc","action":"lamptoggle"}]`}, {"mode", `[]`}, {"map", `[]`}, {"siren", `[]`},
+	for _, c := range []struct{ value, choice, want string }{
+		{"horn", "", `[[{"plugin":"sc","action":"sound"}],0]`}, {"eject", "", `[[{"plugin":"sc","action":"eject"}],1500]`}, {"lamp", "", `[[{"plugin":"sc","action":"lamptoggle"}],0]`},
+		{"mode", "modeguns", `[[{"plugin":"sc","action":"modeguns"}],0]`}, {"map", "", `[[],0]`}, {"siren", "", `[[{"plugin":"sc","action":"sirentoggle"}],1500]`},
 	} {
 		p.valueOf("Ship", c.value)
-		same(t, "the steps with "+c.value, p.inWork("b.steps"), c.want)
+		if c.choice != "" {
+			clicking(choiceOf(c.choice))(p)
+		}
+		same(t, "the steps with "+c.value, p.inWork("[b.steps, b.confirmMs]"), c.want)
 	}
 	clicking(popupCancel, at(0), changeShows, kindPlugin)(p)
 	p.valueOf("Ship", "horn")
 	same(t, "a button that has a step", p.inWork("b.steps"), `[{"keys":["U"]}]`)
-	same(t, "nothing says that it runs", p.alsoRuns(), "")
+	same(t, "the line at a button that has a step", p.pressSays(), ownStepStays)
 }
 
 func TestBackToATextOrAPicture(t *testing.T) {
@@ -384,7 +384,7 @@ func TestBackToATextOrAPicture(t *testing.T) {
 		clicking(kindPlugin)(p)
 		p.focus("back at the value", "pop:value")
 		same(t, "the value is still there", p.inWork(chosenAs), `["sc","ship_lights","Ship lights\n{value}"]`)
-		same(t, "its action is there again", p.alsoRuns(), lightsRun)
+		same(t, "its action is there again", p.pressSays(), lightsRun)
 		p.valueOf("Flight", "speed")
 		clicking(kindText)(p)
 		same(t, "the button after a value with an icon", p.inWork("b"), before)
@@ -534,7 +534,7 @@ func TestWholeTextOfAValue(t *testing.T) {
 	p := onThePad(t, screen{}, aValue("sc", "hydrogen_fuel", "{value} of {value}"))
 	clicking(at(0), changeShows, lookStep)(p)
 	p.focus("in step 2", "pop:whole")
-	same(t, "the fields", p.say(".bwords"), "Show the value as text / Text with the plugin's value / "+hint)
+	same(t, "the fields", p.say(".bwords"), "Text with the plugin's value / "+hint)
 	same(t, "the hint for a screen reader", p.attribute(valueWhole, "aria-describedby") != "", true)
 	same(t, "the text", p.value(valueWhole), "{value} of {value}")
 	p.retype(valueWhole, "{value} or {value}")
@@ -596,8 +596,8 @@ func TestValueOfAPluginThatIsOff(t *testing.T) {
 		"off, as it asks again":     {[]object{turnedOff(thePlugin(), "asks", "v2")}, aValue("sc", "speed", "Speed\n{value}"), "Speed", "SC Link (unofficial)" + asksSays},
 		"gone":                      {[]object{smallPlugin()}, aValue("sc", "speed", "Speed\n{value}"), "speed", `Commander can't find the plugin "sc". Put its folder back, or choose another value.`},
 		"the value is not there":    {[]object{thePlugin()}, aValue("sc", "warp", "Warp\n{value}"), "warp", "SC Link (unofficial) doesn't offer this value. Choose another one."},
-		"no plugins at all":         {[]object{}, aValue("sc", "speed", ""), "speed", `Commander can't find the plugin "sc". Put its folder back, or choose another value.`},
-		"nothing is wrong with it":  {[]object{thePlugin()}, aValue("sc", "speed", ""), "Speed / 141 m/s", ""},
+		"no plugins at all":         {[]object{}, aValue("sc", "speed", "{value}"), "speed", `Commander can't find the plugin "sc". Put its folder back, or choose another value.`},
+		"nothing is wrong with it":  {[]object{thePlugin()}, aValue("sc", "speed", "{value}"), "Speed / 141 m/s", ""},
 	}, func(t *testing.T, c struct {
 		plugins      []object
 		value        object
@@ -629,17 +629,17 @@ func TestPluginChangesWhileThePopupIsOpen(t *testing.T) {
 	p.setFocus(valueField)
 	p.pluginsBecome(fewer)
 	same(t, "a value that is gone keeps its name", p.field(valueField), "Speed")
-	same(t, "the note", strings.Join(p.namesIn(".bvalue .note"), " / "), "SC Link (unofficial) doesn't offer this value. Choose another one.")
+	same(t, "the note", p.namesIn(".bvalue .note"), []string{"SC Link (unofficial) doesn't offer this value. Choose another one.", ownStepStays})
 	p.focus("after the change", "pop:value")
 	clicking(valueField)(p)
-	same(t, "what the menu offers", p.offers()[0], "Flight | 1")
+	same(t, "what the menu offers", p.offers()[0], "Flight | 6")
 	p.fromNow()
 	p.press("Escape", 0)
 	p.pluginsBecome(switchedOff(thePlugin()))
-	same(t, "the note of a plugin that went off", strings.Join(p.namesIn(".bvalue .note"), " / "), "SC Link (unofficial) isn't running. Turn it on in Settings, under Plugins.")
+	same(t, "the note of a plugin that went off", p.namesIn(".bvalue .note"), []string{"SC Link (unofficial) isn't running. Turn it on in Settings, under Plugins.", ownStepStays})
 	same(t, "the preview is drawn again", p.drawnLarge(), 1)
 	p.pluginsBecome(thePlugin())
-	same(t, "the note when it runs again", strings.Join(p.namesIn(".bvalue .note"), " / "), "")
+	same(t, "the note when it runs again", p.namesIn(".bvalue .note"), []string{ownStepStays})
 	same(t, "the field when it runs again", p.field(valueField), "Speed / 141 m/s")
 	p.fromNow()
 	clicking(popupSave)(p)
@@ -649,7 +649,7 @@ func TestPluginChangesWhileThePopupIsOpen(t *testing.T) {
 func TestActionInItsRow(t *testing.T) {
 	each(t, bothDevices, func(t *testing.T, c onDevice) {
 		action, does := ofStep("action", 0), ofStep("choice", 0)
-		p := open(t, screen{width: 1150, height: 950, setup: withPlugins(thePlugin(), smallPlugin())})
+		p := open(t, screen{width: 1150, height: 950, setup: withPlugins(thePlugin())})
 		p.js(keepWork, nil)
 		p.next("deviceProfile", aProfile("a1", aButton(0, "Lights", object{"steps": []object{{"plugin": "sc", "action": "ship_lights_off"}}})))
 		if c.page == "kb7" {
@@ -730,7 +730,7 @@ func TestFirstActionBringsItsIcon(t *testing.T) {
 	clicking(popupCancel, at(8))(p)
 	p.write(popupText, "Hello")
 	clicking(popupNext, popupNext, scGroup("Ship"), scLine("ship_lights_toggle"))(p)
-	same(t, "a button with a text", p.inWork(with), `["Hello","",0.5]`)
+	same(t, "a button with a text", p.inWork(with), `["Hello","media/symbols/sc-ship_lights_toggle.png",null]`)
 }
 
 func TestPluginFieldsForAScreenReader(t *testing.T) {
@@ -755,7 +755,7 @@ func TestPluginFieldsForAScreenReader(t *testing.T) {
 		return strings.Join(out, " | ")
 	}
 	clicking(at(0), changeShows)(p)
-	if got := names(); !strings.Contains(got, "Plugin value Speed 141 m/s") {
+	if got := names(); !strings.Contains(got, "From the plugin Speed 141 m/s") {
 		t.Errorf("the buttons are %s", got)
 	}
 	clicking(popupCancel, changeDoes)(p)

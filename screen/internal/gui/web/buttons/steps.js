@@ -112,9 +112,13 @@
     return mine;
   }
 
+  function beside(work) {
+    return work.frame ? {} : { frame: false, symbol: work.symbol };
+  }
+
   function cutText(ctx, work, whole, least) {
     var text = short(whole, LONGEST_TEXT);
-    var mine = { look: { title: text, titleSize: work.titleSize, font: work.font }, text: text, isSmaller: false };
+    var mine = { look: Object.assign({ title: text, titleSize: work.titleSize, font: work.font }, beside(work)), text: text, isSmaller: false };
     return measured(ctx, work, mine, function (fits) {
       mine.text = fits.title === text ? text : least || short(text, fits.title.length);
     });
@@ -123,6 +127,7 @@
   function wholeName(ctx, work, name) {
     var at = work.titleX === null ? null : 0.5;
     var look = { title: name, titleSize: work.titleSize || (work.isSized ? "medium" : ""), font: work.font, titleX: at, titleY: at, name: true };
+    Object.assign(look, beside(work));
     var last = work.fits && work.fits.look.title === name ? work.fits : { text: name, isSmaller: false };
     var mine = { look: look, text: last.text, isSmaller: last.isSmaller };
     return measured(ctx, work, mine, function (fits) {
@@ -151,19 +156,29 @@
       take(work, cutText(ctx, work, work.value.name, ""));
     } else if (work.by.text === "step") {
       take(work, followStep(ctx, work, firstNamed(ctx, work)));
+    } else if (work.by.text === "line") {
+      take(work, wholeName(ctx, work, work.only.text));
     }
   }
 
   function followIcon(ctx, work) {
     if (work.by.symbol === "step") {
-      bringIcon(ctx, work, firstNamed(ctx, work));
+      bringIcon(ctx, work, work.steps.filter(isAction)[0], "step");
     }
   }
 
-  function bringIcon(ctx, work, step) {
-    var found = step && kindOf(step) === "plugin" ? foundAction(ctx, step) : null;
-    window.CommanderButtonIcons.bring(ctx, work, "step", found && found.line ? window.CommanderOffers.iconOf(found.line, found.choice) :
+  function isAction(step) {
+    return kindOf(step) === "plugin";
+  }
+
+  function bringIcon(ctx, work, step, by) {
+    var found = step ? foundAction(ctx, step) : null;
+    window.CommanderButtonIcons.bring(ctx, work, by, found && found.line ? window.CommanderOffers.iconOf(found.line, found.choice) :
       { of: found ? step.plugin + "/" + step.action : "", id: "" });
+  }
+
+  function takesAnIcon(ctx, work, steps) {
+    return ctx.isNew && work.show !== "picture" && !work.symbol && steps.some(isAction) && !work.steps.some(isAction);
   }
 
   function put(ctx, steps) {
@@ -171,7 +186,10 @@
       var isBlank = (!work.show || work.show === "text") && !work.text.trim() && !work.symbol;
       if (!work.steps.length && isBlank) {
         work.show = "text";
-        work.by.text = work.by.symbol = "step";
+        work.by.text = "step";
+      }
+      if (work.by.symbol !== "user" && (!work.steps.length && isBlank || takesAnIcon(ctx, work, steps))) {
+        work.by.symbol = "step";
         work.brought = { of: "", path: "" };
       }
       var light = work.steps.filter(isLight);
@@ -364,11 +382,11 @@
     plugin: function (ctx, step) {
       var action = window.CommanderButtonValue.field(ctx, {
         what: "actions", key: "", label: W.action,
-        nameOf: function (found) {
-          return found.line ? found.line.name : "";
+        find: function (plugins, chosen) {
+          return window.CommanderOffers.find(plugins, "actions", chosen.plugin, chosen.action);
         },
         chosen: function () {
-          return { plugin: step.plugin, id: step.action };
+          return { plugin: step.plugin, id: "", action: step.action };
         },
         onPick: function (line, one) {
           change(ctx, step, function () {
@@ -520,5 +538,5 @@
     };
   }
 
-  window.CommanderButtonSteps = { row: row, own: own, fresh: fresh, put: put, change: change, followText: followText, followIcon: followIcon, acting: acting, kindOf: kindOf };
+  window.CommanderButtonSteps = { row: row, own: own, fresh: fresh, put: put, change: change, followText: followText, followIcon: followIcon, bringIcon: bringIcon, acting: acting, kindOf: kindOf };
 })();

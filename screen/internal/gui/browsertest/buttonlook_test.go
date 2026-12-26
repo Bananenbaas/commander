@@ -11,7 +11,7 @@ import (
 
 func init() {
 	comparedTests = append(comparedTests,
-		TestIconsOfAButton, TestTextMakesRoomForAnIcon, TestIconOutsideTheRow, TestPictureOfTheChosenIcon, TestMoreIcons, TestIconFromAFile, TestIconsOfAPlugin, TestManyIconsOfAPlugin,
+		TestIconsOfAButton, TestTextMakesRoomForAnIcon, TestIconOutsideTheRow, TestPictureOfTheChosenIcon, TestMoreIcons, TestIconFromAFile, TestSecondIconFromAFile, TestIconsOfAPlugin, TestManyIconsOfAPlugin,
 		TestIconsThatFail, TestLineOfAFailureGoes, TestIconWithANumber, TestLastIconWins, TestNameOfTheIconInTheCard, TestBrokenIconInTheCard, TestNamesOfTheTiles, TestNamesWhileItScrolls, TestColorsOfAButton, TestAnyColor, TestColorOnlyInTheFile,
 		TestSizeAndFont, TestArrowsOnTheClosedFontList, TestMoreFontsInTheOpenList, TestFontFromAFile, TestLookOfAPicture, TestLinesOfTheLook, TestLookByKeyboard, TestLookInAContrastTheme, TestLayoutOfTheLook,
 	)
@@ -24,6 +24,7 @@ const (
 	anyPaint  = `[data-key="pop:color:any"]`
 	fontList  = `[data-key="pop:font"]`
 	sixIcons  = "Microphone, Folder, Play, Chat, Camera, Settings"
+	plainLook = `"frame":true,"hideTitle":false,"symbolSize":null,"titleColor":"#FFFFFF",`
 	allIcons  = sixIcons + ", Sound, Headphones, Website, Game, Star, Lock, Power, Music"
 )
 
@@ -195,8 +196,8 @@ func TestMoreIcons(t *testing.T) {
 	p := open(t, screen{})
 	p.lookOf(0)
 	clicking(moreIcons)(p)
-	same(t, "all icons", p.tilesOf("Icon"), "None now, "+allIcons)
-	p.focus("in all icons", "pop:all:none")
+	p.focus("in all icons", "pop:search")
+	same(t, "Commander's icons", p.iconsShown()[0], "Commander: Standard icons 14, From a file")
 	var twice []string
 	p.js(`(function (all) { return all.filter(function (k, i) { return all.indexOf(k) !== i; }); }(Array.from(document.querySelectorAll("[data-key]")).map(function (n) { return n.dataset.key; })))`, &twice)
 	same(t, "keys that are in the page twice", twice, []string{})
@@ -206,13 +207,12 @@ func TestMoreIcons(t *testing.T) {
 	same(t, "the icons after Escape", p.tilesOf("Icon"), "None now, "+sixIcons+", More icons...")
 
 	p.press("Enter", 0)
-	clicking(fromAll("music"))(p)
+	clicking(standardIcons, fromAll("music"))(p)
 	same(t, "the icons after one was chosen", p.tilesOf("Icon"), "None, Music now, Microphone, Folder, Play, Chat, Camera, More icons...")
 	p.focus("after one was chosen", "pop:icon:music")
 	clicking(moreIcons)(p)
-	p.focus("in all icons with one chosen", "pop:all:music")
-	clicking(fromAll("none"))(p)
-	p.focus("after None", "pop:icon:none")
+	same(t, "Commander's icons with one chosen", p.iconsShown()[0], "Commander: Standard icons 14 chosen, From a file")
+	clicking(popupBack, icon("none"))(p)
 	p.savedAs(`"symbol":""`)
 }
 
@@ -229,40 +229,36 @@ func TestSecondIconFromAFile(t *testing.T) {
 	p.savedAs(`"symbol":"media/symbols/planet.png"`)
 }
 func TestIconFromAFile(t *testing.T) {
-	const mine = "None, my icon now, " + allIcons
+	const files = "Commander: Standard icons 14, "
 	picked := object{"change": object{"path": `C:\Pictures\My Icon.png`}}
 	taken := object{"change": object{"path": "media/symbols/my icon.png"}}
 	p := open(t, screen{})
 	p.lookOf(0)
 	clicking(moreIcons)(p)
-	var first string
-	p.js(`document.querySelector(".bpop-body > :not([hidden]) button").textContent`, &first)
-	same(t, "the first line", first, "From a file")
-
 	p.fromNow()
 	clicking(iconFile)(p)
 	same(t, "the calls after Cancel in the file dialog", p.asked("__pickPicture", "importPicture"), []string{"__pickPicture"})
-	same(t, "the icons after Cancel", p.tilesOf("Icon"), "None now, "+allIcons)
-	same(t, "the errors after Cancel", p.shownErrors(), []string{})
+	same(t, "the icons after Cancel", p.iconsShown()[0], files+"From a file now")
+	same(t, "the errors after Cancel", p.namesIn(".bfind .error"), []string{})
 
 	p.next("__pickPicture", object{"wait": true})
 	clicking(iconFile)(p)
-	same(t, "the button while the dialog is open", p.say(iconFile), "Choosing")
+	same(t, "the line while the dialog is open", p.say(iconFile), "Choosing")
 	p.fromNow()
 	clicking(iconFile)(p)
 	same(t, "a click while the dialog is open", p.asked("__pickPicture"), []string{})
 	p.release("__pickPicture", 1)
 	p.forward(time.Second)
-	same(t, "the button after the dialog", p.say(iconFile), "From a file")
+	same(t, "the line after the dialog", p.say(iconFile), "From a file")
 
 	p.next("__pickPicture", picked)
 	p.next("importPicture", object{"error": "importPicture: That file isn't a PNG picture."})
 	clicking(iconFile)(p)
-	same(t, "the line under the icons", p.shownErrors(), []string{"Could not use this file. That file isn't a PNG picture."})
+	same(t, "the line over the icons", p.namesIn(".bfind .error"), []string{"Could not use this file. That file isn't a PNG picture."})
 	same(t, "the foot", p.footSays(), "")
 	p.next("__pickPicture", object{"error": "__pickPicture: no dialog"})
 	clicking(iconFile)(p)
-	same(t, "the line without a dialog", p.shownErrors(), []string{"Could not open the file dialog. No dialog."})
+	same(t, "the line without a dialog", p.namesIn(".bfind .error"), []string{"Could not open the file dialog. No dialog."})
 
 	p.next("__pickPicture", picked)
 	p.next("importPicture", taken)
@@ -276,7 +272,7 @@ func TestIconFromAFile(t *testing.T) {
 	p.js(`/^url\("data:image/.test(document.querySelector('`+icon("own")+` .bglyph').style.getPropertyValue("--icon"))`, &shown)
 	same(t, "its picture shows", shown, true)
 	clicking(moreIcons)(p)
-	same(t, "all icons with one from a file", p.tilesOf("Icon"), mine)
+	same(t, "More icons with one from a file", p.iconsShown()[0], files+"From a file chosen")
 	p.press("Escape", 0)
 	p.savedAs(`"symbol":"media/symbols/my icon.png"`)
 }
@@ -295,9 +291,8 @@ func TestIconsOfAPlugin(t *testing.T) {
 	same(t, "the call", p.asked("importPicture"), []string{`importPicture {"plugin":"gauges","id":"fuel","kind":"symbol"}`})
 	same(t, "the icons after a click", p.tilesOf("Icon"), "None, Fuel now, Refuel, Microphone, Folder, Play, Chat, More icons...")
 	clicking(moreIcons)(p)
-	same(t, "Commander's icons", p.tilesOf("Icon"), "None, "+allIcons)
-	same(t, "the plugin's icons", p.tilesOf("Gauges"), "Speed, Fuel now, Refuel, Low fuel")
-	p.focus("in all icons", "pop:all:gauges/fuel")
+	same(t, "the plugin's icons", p.iconsShown()[1], "Gauges: Speed, Fuel chosen, Refuel, Low fuel")
+	p.focus("in all icons", "pop:search")
 	clicking(popupBack)(p)
 	p.savedAs(`"symbol":"media/symbols/gauges-fuel.png"`)
 	same(t, "the icon in the card", p.lines(firstCard)[1], "Icon: Fuel")
@@ -315,20 +310,33 @@ func TestManyIconsOfAPlugin(t *testing.T) {
 	p.fromNow()
 	clicking(moreIcons)(p)
 	p.forward(time.Second)
-	asked := p.asked("plugins")
-	same(t, "the calls", len(asked), 3)
-	for _, one := range asked {
-		if n := strings.Count(one, `"`) - strings.Count(`{"icons":{"plugin":"gauges","kind":"symbol","ids":[]}}`, `"`); n > 40 {
-			t.Errorf("one call asks for more than 20 icons: %s", one)
+	most := func() (all int) {
+		t.Helper()
+		for _, one := range p.asked("plugins") {
+			n := (strings.Count(one, `"`) - strings.Count(`{"icons":{"plugin":"gauges","kind":"symbol","ids":[]}}`, `"`)) / 2
+			if n > 20 {
+				t.Errorf("one call asks for more than 20 icons: %s", one)
+			}
+			all += n
 		}
+		return all
 	}
-	same(t, "the icons", strings.Count(p.tilesOf("Gauges"), ", ")+1, 49)
+	if all := most(); all == 0 || all >= 49 {
+		t.Errorf("%d icons were asked for, want only those in view of 49", all)
+	}
+	same(t, "the icons", strings.Count(p.iconsShown()[1], ", ")+1, 49)
+	p.js(`(function (n) { n.scrollTop = n.scrollHeight; }(document.querySelector(".bfind-list")))`, nil)
+	p.drawn()
+	p.forward(time.Second)
 	var without int
-	p.js(`Array.from(document.querySelectorAll('[data-key^="pop:all:gauges/"] .bglyph')).filter(function (n) { return !n.style.getPropertyValue("--icon"); }).length`, &without)
-	same(t, "the icons without a picture", without, 0)
+	p.js(`(function (room) { return Array.from(document.querySelectorAll('[data-key^="pop:all:gauges/"]')).filter(function (n) {
+		return n.getBoundingClientRect().bottom > room.top && !n.firstElementChild.style.getPropertyValue("--icon");
+	}).length; }(document.querySelector(".bfind-list").getBoundingClientRect()))`, &without)
+	same(t, "the icons in view without a picture", without, 0)
+	most()
 	var scrolls []string
 	p.js(`Array.from(document.querySelectorAll("dialog.bpop, dialog.bpop *")).filter(function (n) { return n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY); }).map(function (n) { return n.className; })`, &scrolls)
-	same(t, "what scrolls", scrolls, []string{"bpop-body"})
+	same(t, "what scrolls", scrolls, []string{"bfind-list"})
 }
 
 func TestIconsThatFail(t *testing.T) {
@@ -370,10 +378,10 @@ func TestIconWithANumber(t *testing.T) {
 	alongside(t)
 	setup := gauges(object{"id": "engine", "name": "Engine", "symbol": true}, object{"id": "engine-2", "name": "Engine two", "symbol": true})
 	for file, want := range map[string]string{
-		"gauges-engine":     "Engine now, Engine two",
-		"gauges-engine-2":   "Engine, Engine two now",
-		"gauges-engine-3":   "Engine now, Engine two",
-		"gauges-engine-2-2": "Engine, Engine two now",
+		"gauges-engine":     "Engine chosen, Engine two",
+		"gauges-engine-2":   "Engine, Engine two chosen",
+		"gauges-engine-3":   "Engine chosen, Engine two",
+		"gauges-engine-2-2": "Engine, Engine two chosen",
 	} {
 		t.Run(file, func(t *testing.T) {
 			s := oneButton(object{"symbol": "media/symbols/" + file + ".png"})
@@ -381,7 +389,7 @@ func TestIconWithANumber(t *testing.T) {
 			p := open(t, s)
 			p.lookOf(0)
 			clicking(moreIcons)(p)
-			if got := p.tilesOf("Gauges"); !strings.Contains(got, want) || strings.Count(got, " now") != 1 {
+			if got := p.iconsShown()[1]; !strings.Contains(got, want) || strings.Count(got, " chosen") != 1 {
 				t.Errorf("%q, want %q in it", got, want)
 			}
 		})
@@ -399,7 +407,7 @@ func TestNamesOfTheTiles(t *testing.T) {
 	p.focus("in the step", "pop:icon:none")
 	same(t, "the name at None", p.nameShown(), "")
 	for _, c := range []struct{ key, name string }{
-		{"ArrowRight", "Microphone"}, {"ArrowRight", "Folder"}, {"Tab", "Blue"}, {"ArrowRight", "Orange"}, {"ArrowLeft", "Blue"}, {"ArrowLeft", "Any color"}, {"Tab", "Medium"}, {"ArrowRight", "Large"}, {"Tab", ""},
+		{"ArrowRight", "Microphone"}, {"ArrowRight", "Folder"}, {"Tab", "Blue"}, {"ArrowRight", "Orange"}, {"ArrowLeft", "Blue"}, {"ArrowLeft", "Any color"}, {"Tab", "White"}, {"Tab", "Medium"}, {"ArrowRight", "Large"}, {"Tab", ""},
 	} {
 		p.press(c.key, 0)
 		same(t, "the name after "+c.key+" at "+p.seen().Focus, p.nameShown(), c.name)
@@ -437,21 +445,19 @@ func TestNamesWhileItScrolls(t *testing.T) {
 	p.setFocus(moreIcons)
 	p.press("Enter", 0)
 	p.forward(time.Second)
-	p.setFocus(fromAll("gauges/speed"))
+	for range 4 {
+		p.press("ArrowDown", 0)
+	}
+	same(t, "the name of the first icon", p.footSays(), "Speed")
 	for i, want := range []string{"Value 3", "Value 8", "Value 13", "Value 18", "Value 23"} {
 		p.press("ArrowDown", 0)
 		p.drawn()
 		p.forward(0)
-		same(t, fmt.Sprint("the name after ", i+1, " rows"), p.nameShown(), want)
-		tile, name, room := p.side(`dialog.bpop .btile:focus`), p.side(".btip"), p.side(popup)
-		if tile.Top-name.Bottom > 9 || name.Top-tile.Bottom > 9 || name.Bottom > room.Bottom+40 {
-			t.Errorf("the name stands at %+v, its tile at %+v", name, tile)
+		same(t, fmt.Sprint("the name after ", i+1, " rows"), p.footSays(), want)
+		if tile, room := p.side(".bicons .btile.on"), p.side(".bfind-list"); tile.Top < room.Top-0.5 || tile.Bottom > room.Bottom+0.5 {
+			t.Errorf("the icon stands from %.0f to %.0f, what shows from %.0f to %.0f", tile.Top, tile.Bottom, room.Top, room.Bottom)
 		}
 	}
-	p.js(`document.querySelector(".bpop-body").scrollTop = 0`, nil)
-	p.drawn()
-	p.forward(0)
-	same(t, "the name of a tile that scrolled away", p.nameShown(), "")
 }
 
 func TestLastIconWins(t *testing.T) {
@@ -478,7 +484,7 @@ func TestLastIconWins(t *testing.T) {
 	same(t, "the icon in the card", p.lines(firstCard)[1], "Icon: Play")
 
 	p.lookOf(0)
-	clicking(moreIcons)(p)
+	clicking(moreIcons, standardIcons)(p)
 	p.next("useSymbol", object{"wait": true})
 	clicking(fromAll("star"), popupBack, anyPaint)(p)
 	p.release("useSymbol", 1)
@@ -554,16 +560,16 @@ func TestBrokenIconInTheCard(t *testing.T) {
 func TestColorsOfAButton(t *testing.T) {
 	p := open(t, screen{})
 	p.lookOf(6)
-	same(t, "the colors of a button without one", p.tilesOf("Color"), "Blue now, Orange, Green, Red, Purple, Yellow, White, Dark, Any color")
+	same(t, "the colors of a button without one", p.tilesOf("Icon color"), "Blue now, Orange, Green, Red, Purple, Yellow, White, Dark, Any color")
 	var values []string
-	p.js(`Array.from(document.querySelectorAll(".bpaint-tile:not(.bpaint-any) .bpaint")).map(function (n) { return n.style.getPropertyValue("--paint"); })`, &values)
+	p.js(`Array.from(document.querySelectorAll('[data-key^="pop:color:"]:not(.bpaint-any) .bpaint')).map(function (n) { return n.style.getPropertyValue("--paint"); })`, &values)
 	same(t, "their values", strings.Join(values, " "), "#00AAFF #FF9A3D #3DDC84 #FF4D6D #B388FF #FFD23F #E8EDF7 #10172A")
-	p.savedAs(`"title":"Chat","titleX":null,"titleY":null,"titleSize":"","font":"","label":"","color":""`)
+	p.savedAs(`"title":"Chat","titleX":null,"titleY":null,"titleSize":"",` + plainLook + `"font":"","label":"","color":""`)
 	p.lookOf(6)
 	clicking(paint("green"))(p)
-	same(t, "the colors after a click", p.tilesOf("Color"), "Blue, Orange, Green now, Red, Purple, Yellow, White, Dark, Any color")
+	same(t, "the colors after a click", p.tilesOf("Icon color"), "Blue, Orange, Green now, Red, Purple, Yellow, White, Dark, Any color")
 	p.savedAs(`"color":"#3DDC84"`)
-	same(t, "the color in the card", p.lines(firstCard)[2], "Color: Green")
+	same(t, "the color in the card", p.lines(firstCard)[2], "Icon color: Green")
 }
 
 func TestAnyColor(t *testing.T) {
@@ -612,15 +618,15 @@ func TestAnyColor(t *testing.T) {
 	p.press("Escape", 0)
 	p.popupOpen("after Escape", true)
 	p.focus("after Escape", "pop:color:any")
-	same(t, "the colors", p.tilesOf("Color"), "Blue, Orange, Green, Red, Purple, Yellow, White, Dark, Any color now")
+	same(t, "the colors", p.tilesOf("Icon color"), "Blue, Orange, Green, Red, Purple, Yellow, White, Dark, Any color now")
 	p.savedAs(`"color":"#FF0000"`)
-	same(t, "the color in the card", p.lines(firstCard)[2], "Color: #FF0000")
+	same(t, "the color in the card", p.lines(firstCard)[2], "Icon color: #FF0000")
 }
 
 func TestColorOnlyInTheFile(t *testing.T) {
 	p := open(t, oneButton(object{"color": "#00AAFF80"}))
 	p.lookOf(0)
-	same(t, "the colors", p.tilesOf("Color"), "Blue, Orange, Green, Red, Purple, Yellow, White, Dark, Any color now")
+	same(t, "the colors", p.tilesOf("Icon color"), "Blue, Orange, Green, Red, Purple, Yellow, White, Dark, Any color now")
 	clicking(anyPaint)(p)
 	same(t, "the code", p.value(keyed("pop:code")), "#00AAFF80")
 	p.press("Tab", withShift)
@@ -653,14 +659,14 @@ func TestSizeAndFont(t *testing.T) {
 	p.focus("after two arrows", "pop:size:large")
 	p.setFocus(fontList)
 	p.press("ArrowDown", 0)
-	p.savedAs(`"titleSize":"large","font":"Orbitron"`)
+	p.savedAs(`"titleSize":"large",` + plainLook + `"font":"Orbitron"`)
 	same(t, "the font in the card", p.lines(firstCard)[3], "Font: Orbitron")
 	p.lookOf(0)
 	same(t, "the font in a new popup", p.value(fontList), "Orbitron")
 	clicking(textSize("medium"))(p)
 	p.setFocus(fontList)
 	p.press("Home", 0)
-	p.savedAs(`"titleSize":"","font":""`)
+	p.savedAs(`"titleSize":"",` + plainLook + `"font":""`)
 }
 
 func TestArrowsOnTheClosedFontList(t *testing.T) {
@@ -744,7 +750,7 @@ func TestFontFromAFile(t *testing.T) {
 func TestLookOfAPicture(t *testing.T) {
 	p := open(t, oneButton(object{"picture": "media/pictures/sky.png"}))
 	p.lookOf(0)
-	same(t, "the rows", []string{p.tilesOf("Icon"), p.tilesOf("Color"), fmt.Sprint(p.visible(fontList))}, []string{"no row", "no row", "false"})
+	same(t, "the rows", []string{p.tilesOf("Icon"), p.tilesOf("Icon color"), fmt.Sprint(p.visible(fontList))}, []string{"no row", "no row", "false"})
 }
 
 func TestLinesOfTheLook(t *testing.T) {
@@ -753,23 +759,25 @@ func TestLinesOfTheLook(t *testing.T) {
 	box := p.side(".bpop-body")
 	left, right := p.side(".bpop-stage").Right+16, p.side(popupSave).Right
 	icons, colors := p.side(icon("none")), p.side(paint("blue"))
-	near(t, "the top of the first label, as the preview", p.side(".bstyle .label-caps").Top, p.side(".bpop-stage").Top)
+	near(t, "the top of the switches, as the preview", p.side(valueSwitch).Top, p.side(".bpop-stage").Top)
 	for what, at := range map[string]side{"the icons": icons, "the colors": colors, "the sizes": p.side(`[aria-label="Text size"]`)} {
 		near(t, "the left edge of "+what, at.Left, left)
 	}
-	for what, at := range map[string]side{"the icons": p.side(icon("chat")), "More icons...": p.side(moreIcons), "the colors": p.side(paint("purple")), "any color": p.side(anyPaint), "the fonts": p.side(fontList)} {
+	for what, at := range map[string]side{"More icons...": p.side(moreIcons), "any color": p.side(anyPaint), "any text color": p.side(anyInk), "the fonts": p.side(fontList)} {
 		near(t, "the right edge of "+what, at.Right, right)
 	}
 	near(t, "the width of an icon, as a color", icons.Right-icons.Left, colors.Right-colors.Left)
 	near(t, "the height of an icon, as a color", icons.Bottom-icons.Top, colors.Bottom-colors.Top)
 	near(t, "between two icons", p.side(icon("mic")).Left-icons.Right, 8)
-	near(t, "between two rows of icons", p.side(icon("cam")).Top-icons.Bottom, 8)
-	near(t, "the bottom of the fonts", p.side(fontList).Bottom, box.Bottom-20)
-	if h := icons.Bottom - icons.Top; h < 60 {
-		t.Errorf("an icon is %.0f px high", h)
+	near(t, "all icons on one line", p.side(moreIcons).Top, icons.Top)
+	near(t, "the height of an icon", icons.Bottom-icons.Top, 36)
+	near(t, "between the switches and the icons", p.side(".bstyle .label-caps").Top-p.side(valueSwitch).Bottom, 12)
+	near(t, "between the colors and the colors of the text", p.side(ink("blue")).Top-colors.Bottom, 36)
+	if bottom := p.side(fontList).Bottom; bottom > box.Bottom-20 {
+		t.Errorf("the fonts end at %.0f, want at most %.0f", bottom, box.Bottom-20)
 	}
 	clicking(moreIcons)(p)
-	near(t, "the right edge of all icons", p.side(fromAll("chat")).Right, right)
+	near(t, "the right edge of the search", p.side(menuSearch).Right, right)
 	clicking(popupBack, anyPaint)(p)
 	near(t, "the right edge of the code", p.side(keyed("pop:code")).Right, right)
 }
@@ -778,14 +786,14 @@ func TestLookByKeyboard(t *testing.T) {
 	p := open(t, screen{})
 	p.lookOf(0)
 	round := []string{}
-	for range 5 {
+	for range 6 {
 		p.press("Tab", 0)
 		round = append(round, p.seen().Focus)
 	}
-	same(t, "Tab goes to", round, []string{"pop:color:blue", "pop:size:medium", "pop:font", "pop:cancel", "pop:save"})
+	same(t, "Tab goes to", round, []string{"pop:color:blue", "pop:text-color:white", "pop:size:medium", "pop:font", "pop:cancel", "pop:save"})
 	p.setFocus(icon("none"))
 	for _, step := range []struct{ key, to string }{
-		{"ArrowRight", "pop:icon:mic"}, {"ArrowDown", "pop:icon:cog"}, {"ArrowRight", "pop:icons"}, {"ArrowRight", "pop:icon:none"},
+		{"ArrowRight", "pop:icon:mic"}, {"ArrowDown", "pop:icon:folder"}, {"ArrowUp", "pop:icon:mic"}, {"ArrowLeft", "pop:icon:none"}, {"ArrowLeft", "pop:icons"}, {"ArrowRight", "pop:icon:none"},
 	} {
 		p.press(step.key, 0)
 		p.focus("after "+step.key, step.to)
@@ -798,9 +806,9 @@ func TestLookByKeyboard(t *testing.T) {
 	p.focus("after the space bar", "pop:icon:mic")
 	p.setFocus(paint("blue"))
 	p.press("ArrowDown", 0)
-	p.focus("a row lower in the colors", "pop:color:yellow")
+	p.focus("the next color", "pop:color:orange")
 	p.press("Enter", 0)
-	same(t, "Enter picks", strings.Contains(p.tilesOf("Color"), "Yellow now"), true)
+	same(t, "Enter picks", strings.Contains(p.tilesOf("Icon color"), "Orange now"), true)
 }
 
 func TestLookInAContrastTheme(t *testing.T) {

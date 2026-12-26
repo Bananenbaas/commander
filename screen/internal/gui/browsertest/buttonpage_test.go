@@ -62,6 +62,7 @@ func aButton(position int, title string, more object) object {
 		"page": 1, "position": position, "title": title, "titleX": nil, "titleY": nil, "titleSize": "", "font": "", "label": "", "color": "",
 		"symbol": "", "picture": "", "pictureZoom": nil, "pictureX": nil, "pictureY": nil, "steps": []object{{"keys": []string{"A"}}},
 		"hold": false, "confirmMs": 0, "state": "", "plugin": "", "pluginValue": "", "pluginText": "",
+		"frame": true, "hideTitle": false, "symbolSize": nil, "titleColor": "#FFFFFF",
 	}
 	for key, v := range more {
 		b[key] = v
@@ -78,7 +79,7 @@ func TestButtonPageShowsTheChosenButton(t *testing.T) {
 	same(t, "the places on page 1", p.places(), 12)
 	p.click(keyed("place:5"))
 	p.forward(time.Second)
-	same(t, "what it shows", p.lines(firstCard), []string{"Text: Reset", "Icon: None", "Color: #FF5C5C", plainFont})
+	same(t, "what it shows", p.lines(firstCard), []string{"Text: Reset", "Icon: None", "Icon color: #FF5C5C", plainFont})
 	same(t, "what it does", p.lines(secondCard), []string{"Press keys: Alt Y", "When to run: After you hold it for 1.5 s"})
 	p.choose(keyed("place:8"))
 	same(t, "what an empty place shows", p.say(firstCard), "What this button shows / Nothing / Change")
@@ -227,7 +228,7 @@ func TestButtonCards(t *testing.T) {
 		shows, does []string
 	}
 	written := func(name, color string) []string {
-		return []string{"Text: " + name, "Icon: None", "Color: " + color, plainFont}
+		return []string{"Text: " + name, "Icon: None", "Icon color: " + color, plainFont}
 	}
 	each(t, map[string]struct {
 		page, tab string
@@ -247,7 +248,7 @@ func TestButtonCards(t *testing.T) {
 			{"", "0", written("Power", "#FF5C5C"), []string{"Press keys: U", onPress}},
 			{"", "1", written("Shields", "Blue"), []string{"Press keys: O", onPress}},
 			{"", "2", written("Engines", "Green"), []string{"Press keys: I", onPress}},
-			{"", "3", []string{"Plugin: Fuel", "Icon: None", "Color: Orange", plainFont}, []string{"Plugin action: Refuel", onPress}},
+			{"", "3", []string{"Plugin: Fuel", "Icon: None", "Icon color: Orange", plainFont}, []string{"Plugin action: Refuel", onPress}},
 			{"", "4", written("Chat", "#7A3DFF"), []string{"1 Start a program: chat.exe --minimized", "2 Open a website: https://example.invalid/chat", onPress}},
 			{"", "6", written("Map", "Blue"), []string{"Press keys: F2", onPress}},
 			{"", "11", written("Desktop", "#7A3DFF"), []string{"Switch game profile: Desktop", onPress}},
@@ -282,31 +283,31 @@ func TestButtonCardsOfRareButtons(t *testing.T) {
 		},
 		"an icon and a font of its own": {
 			object{"symbol": "media/symbols/rocket.png", "font": "media/fonts/Example.ttf", "color": "#ff4d6d", "steps": step(object{"open": "www.example.invalid"})},
-			[]string{"Text: X", "Icon: rocket", "Color: Red", "Font: Example"}, []string{"Open a website: www.example.invalid", onPress},
+			[]string{"Text: X", "Icon: rocket", "Icon color: Red", "Font: Example"}, []string{"Open a website: www.example.invalid", onPress},
 		},
 		"a plugin that is gone": {
 			object{"plugin": "gone", "pluginValue": "speed", "pluginText": "{value}", "steps": step(object{"plugin": "gone", "action": "fire"})},
-			[]string{"Plugin: speed", "Icon: None", "Color: Blue", plainFont}, []string{"Plugin action: fire", onPress},
+			[]string{"Plugin: speed", "Icon: None", "Icon color: Blue", plainFont}, []string{"Plugin action: fire", onPress},
 		},
 		"no steps": {
 			object{"title": "", "steps": []object{}},
-			[]string{"Text: None", "Icon: None", "Color: Blue", plainFont}, nil,
+			[]string{"Text: None", "Icon: None", "Icon color: Blue", plainFont}, nil,
 		},
 		"only a status light": {
 			object{"steps": []object{}, "state": "Radio"},
-			[]string{"Text: X", "Icon: None", "Color: Blue", plainFont}, []string{"Turn a status light on or off: Radio", onPress},
+			[]string{"Text: X", "Icon: None", "Icon color: Blue", plainFont}, []string{"Turn a status light on or off: Radio", onPress},
 		},
 		"a step without a form": {
 			object{"steps": step(object{}), "confirmMs": 1250},
-			[]string{"Text: X", "Icon: None", "Color: Blue", plainFont}, []string{"A step Commander can't show", "When to run: After you hold it for 1.25 s"},
+			[]string{"Text: X", "Icon: None", "Icon color: Blue", plainFont}, []string{"A step Commander can't show", "When to run: After you hold it for 1.25 s"},
 		},
 		"arguments": {
 			object{"steps": step(object{"run": "a.exe", "args": []string{"two words", "x"}}), "confirmMs": 2000},
-			[]string{"Text: X", "Icon: None", "Color: Blue", plainFont}, []string{`Start a program: a.exe "two words" x`, "When to run: After you hold it for 2 s"},
+			[]string{"Text: X", "Icon: None", "Icon color: Blue", plainFont}, []string{`Start a program: a.exe "two words" x`, "When to run: After you hold it for 2 s"},
 		},
 		"nothing to open": {
 			object{"steps": step(object{"open": ""})},
-			[]string{"Text: X", "Icon: None", "Color: Blue", plainFont}, []string{"Open a website, file, or folder: None", onPress},
+			[]string{"Text: X", "Icon: None", "Icon color: Blue", plainFont}, []string{"Open a website, file, or folder: None", onPress},
 		},
 	}, func(t *testing.T, c struct {
 		more        object

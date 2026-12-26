@@ -102,7 +102,6 @@
       zoom(C.fillZoom(frame()));
     } });
     var reset = F.small({ key: "pop:reset", text: words.reset, onClick: toStart });
-    var back = F.small({ key: "pop:moveback", text: ctx.words.looks.moveBack, onClick: moveBack });
     var off = ctx.pictures.onDrawn(refresh);
     [fit, fill, reset].forEach(function (b) {
       acts.appendChild(b);
@@ -111,7 +110,6 @@
     content.appendChild(acts);
     var row = F.row(words.zoom, content);
     node.appendChild(row.node);
-    node.appendChild(back);
     C.holdRedraws(input);
 
     function frame() {
@@ -140,32 +138,15 @@
       input.focus();
     }
 
-    function moveBack() {
-      var at = C.ownPlace(work, ctx.device);
-      ctx.edit("title", function (w) {
-        w.titleX = at ? at.x : null;
-        w.titleY = at ? at.y : null;
-        w.lowered = !at && !!ctx.device.newTitle;
-      });
-      node.closest("dialog").querySelector("[data-key='pop:stage']").focus();
-    }
-
     function refresh() {
-      var isPicture = work.show === "picture";
       var f = frame();
-      var hid = back.hidden;
-      row.node.hidden = !isPicture;
-      back.hidden = isPicture || !C.isMoved(work, ctx.device);
+      node.hidden = work.show !== "picture";
       [input, fit, fill].forEach(function (n) {
         n.disabled = !f;
       });
       reset.hidden = work.picture.zoom === null && work.picture.x === null && work.picture.y === null;
       slider.set(f ? C.stepOfZoom(f, work.picture.zoom) : 0);
-      if (hid && !back.hidden) {
-        back.scrollIntoView({ block: "nearest" });
-      }
     }
-    back.hidden = false;
 
     return {
       node: node, refresh: refresh, end: off,

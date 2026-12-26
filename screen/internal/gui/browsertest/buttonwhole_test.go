@@ -63,7 +63,7 @@ func (p *page) ended(when string, c onDevice) {
 
 func TestWholeButton(t *testing.T) {
 	each(t, bothDevices, func(t *testing.T, c onDevice) {
-		p := open(t, screen{width: 1150, height: 950, setup: withPlugins(thePlugin(), smallPlugin())})
+		p := open(t, screen{width: 1150, height: 950, setup: withPlugins(thePlugin())})
 		p.visitTab(c.page, c.tab)
 		p.fromNow()
 		clicking(at(c.free))(p)
@@ -85,14 +85,14 @@ func TestWholeButton(t *testing.T) {
 			"title": "Hello", "titleX": nil, "titleY": nil, "titleSize": "large", "symbol": "media/symbols/mic.png", "color": "#FF9A3D", "picture": "", "plugin": "", "hold": false, "confirmMs": 1000, "state": "",
 			"steps": []object{{"plugin": "sc", "action": "autoland"}, {"keys": []string{"LCtrl", "LShift", "F9"}}, {"waitMs": 100}},
 		})
-		same(t, "what it shows", p.lines(firstCard), []string{"Text: Hello", "Icon: Microphone", "Color: Orange", "Font: Barlow Condensed SemiBold"})
+		same(t, "what it shows", p.lines(firstCard), []string{"Text: Hello", "Icon: Microphone", "Icon color: Orange", "Font: Barlow Condensed SemiBold"})
 		same(t, "what it does", p.lines(secondCard), []string{"1 Plugin action: Autoland", "2 Press keys: Ctrl Shift F9", "3 Wait: 100 ms", "When to run: After you hold it for 1 s"})
 	})
 }
 
 func TestWholeButtonByKeyboard(t *testing.T) {
 	each(t, bothDevices, func(t *testing.T, c onDevice) {
-		p := open(t, screen{width: 1150, height: 950, setup: withPlugins(thePlugin(), smallPlugin())})
+		p := open(t, screen{width: 1150, height: 950, setup: withPlugins(thePlugin())})
 		p.tabTo("nav:" + c.page)
 		p.press("Enter", 0)
 		p.forward(time.Second)
@@ -111,11 +111,15 @@ func TestWholeButtonByKeyboard(t *testing.T) {
 		p.press(" ", 0)
 		p.forward(time.Second)
 		p.press("Tab", 0)
-		p.focus("after the icons", "pop:color:blue")
+		p.focus("after the icons", "pop:icon-size")
+		p.press("Tab", 0)
+		p.focus("after the size", "pop:color:blue")
 		p.press("ArrowRight", 0)
 		p.press("Enter", 0)
 		p.press("Tab", 0)
-		p.focus("after the colors", "pop:size:medium")
+		p.focus("after the colors", "pop:text-color:white")
+		p.press("Tab", 0)
+		p.focus("after the colors of the text", "pop:size:medium")
 		p.press("ArrowRight", 0)
 		p.tabTo("pop:stage")
 		p.press("ArrowUp", withShift)
@@ -179,7 +183,7 @@ func TestChangeAWholeButton(t *testing.T) {
 	each(t, bothDevices, func(t *testing.T, c onDevice) {
 		p := open(t, screen{width: 1150, height: 950, setup: withPlugins(thePlugin())})
 		p.visitTab(c.page, c.tab)
-		clicking(at(0), changeShows, lookStep, moreIcons, fromAll("music"), anyPaint)(p)
+		clicking(at(0), changeShows, lookStep, moreIcons, standardIcons, fromAll("music"), anyPaint)(p)
 		p.retype(keyed("pop:code"), "12ab90")
 		p.fromNow()
 		clicking(popupSave)(p)
@@ -212,7 +216,7 @@ func TestTabAfterTheArrows(t *testing.T) {
 	p.press("ArrowRight", 0)
 	p.resize(1150, 950)
 	p.press("Tab", 0)
-	p.focus("Tab goes on after the popup was drawn again", "pop:size:medium")
+	p.focus("Tab goes on after the popup was drawn again", "pop:text-color:white")
 }
 
 func TestTextOfAnIconThatGoes(t *testing.T) {

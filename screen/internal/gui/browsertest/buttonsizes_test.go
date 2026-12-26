@@ -34,7 +34,7 @@ func TestButtonSizes(t *testing.T) {
 		room, height  int
 		want          buttonSizes
 	}{
-		{3, 4, 1.042, 3, 850, 950, buttonSizes{85, 89, true, false, false, 273, 179, 186, 271}},
+		{3, 4, 1.042, 3, 850, 950, buttonSizes{85, 89, true, false, false, 304, 179, 186, 271}},
 		{3, 4, 1.042, 3, 600, 600, buttonSizes{54, 56, true, true, false, 0, 115, 120, 178}},
 		{3, 4, 1.042, 3, 1100, 1284, buttonSizes{106, 110, true, false, false, 367, 219, 228, 334}},
 		{6, 2, 1, 1, 850, 950, buttonSizes{85, 85, false, false, false, 0, 178, 178, 550}},

@@ -5,6 +5,8 @@
   var WIDE = 142;
   var HIGH = 148;
   var BAND = { x: 0.5, y: 130 / 148 };
+  var UNDER_THE_ICON = { x: 0.5, y: 124 / 148 };
+  var MIDDLE = { x: 0.5, y: 0.5 };
   var ZOOM_STEPS = 1000;
 
   function hasPlace(at) {
@@ -12,7 +14,8 @@
   }
 
   function titlePlace(at) {
-    return hasPlace(at) ? { x: at.titleX, y: at.titleY } : { x: BAND.x, y: BAND.y };
+    var own = at.frame !== false ? BAND : at.symbol ? UNDER_THE_ICON : MIDDLE;
+    return hasPlace(at) ? { x: at.titleX, y: at.titleY } : { x: own.x, y: own.y };
   }
 
   function ownPlace(work, device) {

@@ -121,14 +121,14 @@
       if (button.picture) {
         return [line(W.shows.picture, [words(plainName(button.picture))])];
       }
+      var isIconOnly = button.hideTitle || button.plugin && !button.pluginText;
       var first = button.plugin ?
         line(W.shows.plugin, [words(nameIn(plugin(button.plugin).values, button.pluginValue))]) :
-        line(W.shows.text, [words(button.title)]);
-      var isIconOnly = button.plugin && !button.pluginText;
+        line(W.shows.text, [words(isIconOnly ? "" : button.title)]);
       return [first].concat(
-        isIconOnly ? line(W.shows.text, [words("")]) : [],
+        isIconOnly && button.plugin ? line(W.shows.text, [words("")]) : [],
         iconLine(button),
-        colorLine(button),
+        button.symbol || button.frame !== false ? colorLine(button) : [],
         isIconOnly ? [] : line(W.looks.font, [words(button.font ? plainName(button.font) : W.looks.fonts[0])])
       );
     }

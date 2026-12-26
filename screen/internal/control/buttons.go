@@ -53,6 +53,10 @@ func (s stepJSON) MarshalJSON() ([]byte, error) {
 }
 
 type buttonJSON struct {
+	Frame       *bool      `json:"frame"`
+	HideTitle   bool       `json:"hideTitle"`
+	SymbolSize  *int       `json:"symbolSize"`
+	TitleColor  *string    `json:"titleColor"`
 	Page        int        `json:"page"`
 	Position    int        `json:"position"`
 	Title       string     `json:"title"`
@@ -140,10 +144,13 @@ func toFile(b buttonJSON) (layout.FileButton, error) {
 	fb := layout.FileButton{
 		Page: b.Page, Position: b.Position, Title: b.Title,
 		TitleX: b.TitleX, TitleY: b.TitleY, TitleSize: b.TitleSize, Font: b.Font, Label: b.Label,
+		Frame: b.Frame, HideTitle: b.HideTitle, SymbolSize: b.SymbolSize, TitleColor: b.TitleColor,
 		Color: b.Color, Symbol: b.Symbol, Picture: b.Picture, State: b.State,
 		PictureZoom: b.PictureZoom, PictureX: b.PictureX, PictureY: b.PictureY,
 		Plugin: b.Plugin, PluginValue: b.PluginValue, PluginText: textToFile(b),
 	}
+
+	fb = fb.ForSave()
 	for i, s := range b.Steps {
 		text, err := toStep(s)
 		if err != nil {
@@ -162,13 +169,18 @@ func toFile(b buttonJSON) (layout.FileButton, error) {
 }
 
 func fromFile(fb layout.FileButton) (buttonJSON, error) {
+	fb = fb.ForSave()
 	b := buttonJSON{
+		Frame: new(fb.Frame == nil || *fb.Frame), HideTitle: fb.HideTitle, SymbolSize: fb.SymbolSize, TitleColor: new("#FFFFFF"),
 		Page: fb.Page, Position: fb.Position, Title: fb.Title,
 		TitleX: fb.TitleX, TitleY: fb.TitleY, TitleSize: fb.TitleSize, Font: fb.Font, Label: fb.Label,
 		Color: strings.ToUpper(fb.Color), Symbol: fb.Symbol, Picture: fb.Picture,
 		PictureZoom: fb.PictureZoom, PictureX: fb.PictureX, PictureY: fb.PictureY,
 		Steps: []stepJSON{}, Hold: fb.Mode == "hold", State: fb.State,
 		Plugin: fb.Plugin, PluginValue: fb.PluginValue, PluginText: textFromFile(fb),
+	}
+	if fb.TitleColor != nil {
+		b.TitleColor = new(strings.ToUpper(*fb.TitleColor))
 	}
 	for i, text := range fb.Action {
 		st, err := action.ParseStep(text)

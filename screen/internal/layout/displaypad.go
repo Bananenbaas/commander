@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -58,6 +59,10 @@ type PadButton struct {
 	TitleX      *float64 `toml:"title_x,omitempty"`
 	TitleY      *float64 `toml:"title_y,omitempty"`
 	TitleSize   string   `toml:"title_size,omitempty"`
+	Frame       *bool    `toml:"frame,omitempty"`
+	HideTitle   bool     `toml:"hide_title,omitempty"`
+	SymbolSize  *int     `toml:"symbol_size,omitempty"`
+	TitleColor  *string  `toml:"title_color,omitempty"`
 	Font        string   `toml:"font,omitempty"`
 	Label       string   `toml:"label,omitempty"`
 	Color       string   `toml:"color,omitempty"`
@@ -75,7 +80,13 @@ type PadButton struct {
 	PluginText  *string  `toml:"plugin_text,omitempty"`
 }
 
-func (f *PadFile) Encode() ([]byte, error) { return encode(f) }
+func (f PadFile) Encode() ([]byte, error) {
+	f.Buttons = slices.Clone(f.Buttons)
+	for i, b := range f.Buttons {
+		f.Buttons[i] = PadButtonOf(b.File().ForSave())
+	}
+	return encode(f)
+}
 
 func DecodePadFile(data []byte) (*PadFile, error) {
 	var f PadFile
@@ -89,6 +100,7 @@ func (b PadButton) File() FileButton {
 	return FileButton{
 		Page: 1, Position: b.Position, Title: b.Title,
 		TitleX: b.TitleX, TitleY: b.TitleY, TitleSize: b.TitleSize, Font: b.Font,
+		Frame: b.Frame, HideTitle: b.HideTitle, SymbolSize: b.SymbolSize, TitleColor: b.TitleColor,
 		Label: b.Label, Color: b.Color,
 		Symbol: b.Symbol, Picture: b.Picture, Action: b.Action, Mode: b.Mode, Confirm: b.Confirm, ConfirmOff: b.ConfirmOff,
 		PictureZoom: b.PictureZoom, PictureX: b.PictureX, PictureY: b.PictureY,
@@ -100,6 +112,7 @@ func PadButtonOf(b FileButton) PadButton {
 	return PadButton{
 		Position: b.Position, Title: b.Title,
 		TitleX: b.TitleX, TitleY: b.TitleY, TitleSize: b.TitleSize, Font: b.Font,
+		Frame: b.Frame, HideTitle: b.HideTitle, SymbolSize: b.SymbolSize, TitleColor: b.TitleColor,
 		Label: b.Label, Color: b.Color,
 		Symbol: b.Symbol, Picture: b.Picture, Action: b.Action, Mode: b.Mode, Confirm: b.Confirm, ConfirmOff: b.ConfirmOff,
 		PictureZoom: b.PictureZoom, PictureX: b.PictureX, PictureY: b.PictureY,

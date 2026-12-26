@@ -23,13 +23,18 @@ func FontLicense() string { return fontLicense }
 var ErrTitleTooLong = errors.New("picture: title does not fit on the button")
 
 type Style struct {
-	Color     color.NRGBA
-	Symbol    image.Image
-	Dim       bool
-	Title     string
-	TitleAt   Place
-	TitleSize string
-	Font      string
+	NoFrame    bool
+	HideTitle  bool
+	SymbolSize int
+	TitleColor color.NRGBA
+	HasSymbol  bool
+	Color      color.NRGBA
+	Symbol     image.Image
+	Dim        bool
+	Title      string
+	TitleAt    Place
+	TitleSize  string
+	Font       string
 }
 
 type Place struct {
@@ -42,12 +47,6 @@ const (
 	SizeMedium = "medium"
 	SizeLarge  = "large"
 )
-
-var titleSizes = map[string][2]int{
-	SizeSmall:  {17, 13},
-	SizeMedium: {maxTitle, minTitle},
-	SizeLarge:  {30, minTitle},
-}
 
 func ValidSize(s string) bool {
 	_, ok := titleSizes[s]
@@ -98,25 +97,44 @@ func RenderLarge(s Style) (*image.NRGBA, error) {
 
 func drawBig(s Style) (*image.RGBA, error) {
 	big := image.NewRGBA(image.Rect(0, 0, W*ss, H*ss))
-	const k = 130 + 111 - 20
-	inset := 4 * math.Sqrt2
+	p := placementOf(s)
+	if !p.frame.Empty() {
+		drawFrame(big, p.frame, s.Color)
+	}
+	if s.Symbol != nil {
+		drawSymbol(big, s, p.symbol)
+	}
+	if !s.HideTitle && s.Title != "" {
+		if err := drawTitle(big, s); err != nil {
+			return nil, err
+		}
+	}
+	return big, nil
+}
+
+func drawFrame(big *image.RGBA, box image.Rectangle, ink color.NRGBA) {
+	scale := float64(box.Dx()) / 118
+	left, top, right, bottom := float64(box.Min.X), float64(box.Min.Y), float64(box.Max.X), float64(box.Max.Y)
+	cut := right + bottom - 20*scale
+	line := 4 * scale
+	inset := line * math.Sqrt2
 
 	inFrame := func(x, y float64) bool {
-		return x >= 12 && x <= 130 && y >= 3 && y <= 111 && x+y <= k
+		return x >= left && x <= right && y >= top && y <= bottom && x+y <= cut
 	}
 	inInner := func(x, y float64) bool {
-		return x >= 16 && x <= 126 && y >= 7 && y <= 107 && x+y <= k-inset
+		return x >= left+line && x <= right-line && y >= top+line && y <= bottom-line && x+y <= cut-inset
 	}
 	inAccent := func(x, y float64) bool {
-		if x > 130 || y > 111 {
+		if x > right || y > bottom {
 			return false
 		}
-		d := x + y - k
+		d := (x + y - cut) / scale
 		return (d >= 5 && d <= 9) || (d >= 13 && d <= 17)
 	}
 
 	black82 := color.RGBA{0, 0, 0, uint8(math.Round(0.82 * 255))}
-	col := premul(s.Color)
+	col := premul(ink)
 	for py := 0; py < H*ss; py++ {
 		y := (float64(py) + 0.5) / ss
 		for px := 0; px < W*ss; px++ {
@@ -129,31 +147,30 @@ func drawBig(s Style) (*image.RGBA, error) {
 			}
 		}
 	}
+}
 
-	if s.Symbol != nil {
-		box := image.Rect(24*ss, 15*ss, 118*ss, 99*ss)
-		sym := fitInto(s.Symbol, box.Dx(), box.Dy())
-		tint := image.NewRGBA(sym.Bounds())
-		opacity := uint32(s.Color.A)
-		if s.Dim {
-			opacity = opacity * dimPercent / 100
-		}
-		for i := 0; i < len(sym.Pix); i += 4 {
-			a := uint32(sym.Pix[i+3]) * opacity / 255
-			tint.Pix[i] = uint8(uint32(s.Color.R) * a / 255)
-			tint.Pix[i+1] = uint8(uint32(s.Color.G) * a / 255)
-			tint.Pix[i+2] = uint8(uint32(s.Color.B) * a / 255)
-			tint.Pix[i+3] = uint8(a)
-		}
-		draw.Draw(big, box, tint, image.Point{}, draw.Over)
+func drawSymbol(big *image.RGBA, s Style, box image.Rectangle) {
+	sym := fitInto(s.Symbol, box.Dx(), box.Dy())
+	tint := image.NewRGBA(sym.Bounds())
+	opacity := uint32(s.Color.A)
+	if s.Dim {
+		opacity = opacity * dimPercent / 100
 	}
-
-	if s.Title != "" {
-		if err := drawTitle(big, s); err != nil {
-			return nil, err
+	for i := 0; i < len(sym.Pix); i += 4 {
+		a := uint32(sym.Pix[i+3]) * opacity / 255
+		tint.Pix[i] = uint8(uint32(s.Color.R) * a / 255)
+		tint.Pix[i+1] = uint8(uint32(s.Color.G) * a / 255)
+		tint.Pix[i+2] = uint8(uint32(s.Color.B) * a / 255)
+		tint.Pix[i+3] = uint8(a)
+	}
+	if s.NoFrame {
+		for i := range 16 {
+			angle := float64(i) * math.Pi / 8
+			shift := image.Pt(int(math.Round(2*ss*math.Cos(angle))), int(math.Round(2*ss*math.Sin(angle))))
+			draw.DrawMask(big, box.Add(shift), image.Black, image.Point{}, tint, image.Point{}, draw.Over)
 		}
 	}
-	return big, nil
+	draw.Draw(big, box, tint, image.Point{}, draw.Over)
 }
 
 func premul(c color.NRGBA) color.RGBA {
@@ -201,9 +218,10 @@ func drawTitle(dst *image.RGBA, s Style) error {
 			}
 		}
 	}
-	draw.DrawMask(dst, dst.Bounds(), image.NewUniform(color.RGBA{0, 0, 0, 255}), image.Point{},
+	fill, outline := titleInk(s.TitleColor)
+	draw.DrawMask(dst, dst.Bounds(), image.NewUniform(outline), image.Point{},
 		scaleAlpha(out, 0.9), image.Point{}, draw.Over)
-	draw.DrawMask(dst, dst.Bounds(), image.White, image.Point{}, mask, image.Point{}, draw.Over)
+	draw.DrawMask(dst, dst.Bounds(), image.NewUniform(fill), image.Point{}, mask, image.Point{}, draw.Over)
 	return nil
 }
 

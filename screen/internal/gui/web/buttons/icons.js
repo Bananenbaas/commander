@@ -3,7 +3,6 @@
 
 (function () {
   var W = window.CommanderButtonWords;
-  var P = window.CommanderButtonParts;
   var AT_ONCE = 20;
   var own = [];
 
@@ -143,7 +142,7 @@
             return isNew;
           }).map(function (e) {
             var id = p.id + "/" + e.id;
-            return { id: id, name: e.name || e.id, png: pngs.of(id), plugin: p.id, call: "importPicture", args: { plugin: p.id, id: e.id, kind: "symbol" } };
+            return { id: id, name: e.name || e.id, group: e.group || "", png: pngs.of(id), plugin: p.id, call: "importPicture", args: { plugin: p.id, id: e.id, kind: "symbol" } };
           }).filter(function (e) {
             return e.png !== null;
           })
@@ -194,6 +193,9 @@
       picture: function (path) {
         return files[path] || "";
       },
+      pictureOf: function (entry) {
+        return entry.plugin ? pngs.of(entry.id) || "" : entry.png;
+      },
       errorOf: function (path) {
         return errors[path] || "";
       },
@@ -243,12 +245,6 @@
     return function () {
       work.by.symbol = was;
     };
-  }
-
-  function isOf(path, plugin, id) {
-    var stem = stemOf(path);
-    var name = (plugin + "-" + id).toLowerCase();
-    return stem === name || stem.replace(/-\d+$/, "") === name;
   }
 
   function bring(ctx, work, by, icon) {
@@ -362,86 +358,5 @@
     return { id: "none", name: W.shows.none, png: "", path: "" };
   }
 
-  function createPart(ctx, source, left) {
-    var words = ctx.words.looks;
-    var node = ctx.api.el("div", "bstyle bglyphs");
-    var file = ctx.fields.small({ key: "pop:icon:file", text: words.fromFile, onClick: fromAFile });
-    var main = row(ctx, words.icon, "pop:all:", pick);
-    var groups = Object.create(null);
-    var busy = false;
-    var ended = false;
-    var said = "";
-    node.appendChild(file);
-    node.appendChild(main.node);
-    source.onNews(function () {
-      if (!ended) {
-        draw();
-      }
-    });
-
-    function leave() {
-      if (!ended && !node.closest("[inert]")) {
-        ctx.up();
-        left();
-      }
-    }
-
-    function pick(entry) {
-      source.take(ctx, entry, leave);
-    }
-
-    function fromAFile() {
-      if (busy) {
-        return;
-      }
-      busy = true;
-      drawFile();
-      source.takeFile(ctx, leave, function () {
-        busy = false;
-        drawFile();
-      });
-    }
-
-    function drawFile() {
-      ctx.fields.setText(file.firstElementChild, busy ? ctx.words.shows.choosing : words.fromFile);
-      file.setAttribute("aria-disabled", busy ? "true" : "false");
-    }
-
-    function draw() {
-      var path = ctx.work.symbol;
-      var chosen = path ? source.entryOf(path) : none();
-      source.load(path);
-      main.draw([none()].concat(chosen.id === "own" ? chosen : [], source.commanders()), chosen.id);
-      source.plugins().forEach(function (p) {
-        if (!groups[p.id]) {
-          groups[p.id] = row(ctx, p.name, "pop:all:", pick);
-          node.appendChild(groups[p.id].node);
-        }
-        source.want(p.entries);
-        groups[p.id].draw(p.entries, chosen.id);
-      });
-      main.say(said || source.problem());
-    }
-
-    return {
-      node: node,
-      refresh: function () {
-        said = ctx.errors("symbol");
-        draw();
-      },
-      focus: function () {
-        [main].concat(Object.keys(groups).map(function (id) {
-          return groups[id];
-        })).some(function (r) {
-          return r.focus();
-        });
-      },
-      end: function () {
-        ended = true;
-      }
-    };
-  }
-
-  window.CommanderButtonIcons = { create: create, picture: picture, row: row, none: none, fromFile: fromFile, bring: bring, isOf: isOf };
-  P.icons = { create: createPart };
+  window.CommanderButtonIcons = { setPicture: setPicture, create: create, picture: picture, row: row, none: none, fromFile: fromFile, bring: bring };
 })();
