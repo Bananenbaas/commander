@@ -15,6 +15,7 @@
 - `SetOn` hashes the files without holding `Manager.mu`, because a large plugin takes a moment. After that it checks that the plugin is still the same one.
 - `Info.Unseen` is the fingerprint of the files of a plugin that Commander turned off, until `Entry.Seen` is the same. `Seen` ignores any other fingerprint, so an answer about files that changed in the meantime hides nothing. Files that can't be read count as `noFiles`, but only when nothing was seen before: a file that another program has open for a moment then doesn't bring the dot back.
 - `readFilesOfOff` reads those files in `Refresh`, because no run does it for a plugin that is off.
+- `plug.ran` keeps the last press that ran each action, of every device. A press on a device that shows nothing has no `report`, and still takes the place of an earlier one on the DisplayPad.
 
 ## Reading messages
 

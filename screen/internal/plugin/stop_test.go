@@ -69,7 +69,7 @@ func TestAnActionThatCannotReachThePluginIsAnError(t *testing.T) {
 	m, lg := start(t, fakeDir(t, "closedin", true), Options{Grace: 300 * time.Millisecond})
 	waitFor(t, "the value", lg, func() bool { return m.Fill(button("{value}")).Title == "74" })
 	m.Press("fake", "shields", "displaypad/Desktop/0", true)
-	waitFor(t, "the refusal", lg, func() bool { return errors.Is(m.Action(gearOfFake, false), errNotReading) })
+	waitFor(t, "the refusal", lg, func() bool { return errors.Is(m.Action(gearOfFake, false, nil), errNotReading) })
 	if got := m.Fill(button("{value}")).Title; got != "74" {
 		t.Errorf("a plugin that only sends lost its value: %q", got)
 	}

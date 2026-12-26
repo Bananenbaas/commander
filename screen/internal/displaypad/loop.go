@@ -30,8 +30,8 @@ type Status struct {
 type Runner interface {
 	HoldFor(steps []action.Step, p action.Press) time.Duration
 	Tap(steps []action.Step, p action.Press, what string)
-	HoldDown(c action.Chord, what string)
-	HoldUp(c action.Chord, what string)
+	HoldDown(c action.Chord, p action.Press, what string)
+	HoldUp(c action.Chord, p action.Press, what string)
 }
 
 type Setup struct {
@@ -103,7 +103,7 @@ type loop struct {
 	redrawAt time.Time
 	bright   int
 	down     [Keys]bool
-	held     map[int]action.Chord
+	held     map[int]heldKey
 	confirm  *pending
 	due      *pending
 	switched <-chan struct{}
@@ -121,6 +121,11 @@ type loop struct {
 	inView []layout.PluginValue
 
 	refusal device.Refusal
+
+	presses uint64
+	results outcomes
+	signs   [Keys]sign
+	signsOf string
 }
 
 func Run(ctx context.Context, d Deps) error {
@@ -132,7 +137,7 @@ func Run(ctx context.Context, d Deps) error {
 	case d.Steps == nil:
 		return errors.New("displaypad: no step runner")
 	}
-	l := &loop{d: d, logf: d.Logf, running: d.Running, bright: -1, held: map[int]action.Chord{}}
+	l := &loop{d: d, logf: d.Logf, running: d.Running, bright: -1, held: map[int]heldKey{}, results: outcomes{wake: make(chan struct{}, 1)}}
 	if l.logf == nil {
 		l.logf = func(string, ...any) {}
 	}
@@ -196,9 +201,7 @@ func Run(ctx context.Context, d Deps) error {
 func (l *loop) report() {
 	s := Status{Connected: l.ready, BaseCamp: l.paused, PicturesFailed: l.failed, Refusal: l.refusal}
 	if l.ready {
-		if g := l.game(); g != nil {
-			s.Game = g.Name
-		}
+		s.Game = l.gameName()
 	}
 	if l.started && s == l.last {
 		return
@@ -247,6 +250,8 @@ func (l *loop) events() {
 		case <-values:
 			values = nil
 			l.refresh()
+		case <-l.results.wake:
+			l.showResults()
 		case <-l.switched:
 			l.switchedBy()
 		case locked, ok := <-l.d.Locks:
@@ -310,15 +315,23 @@ func (l *loop) game() *layout.Game {
 	return nil
 }
 
+func (l *loop) gameName() string {
+	if g := l.game(); g != nil {
+		return g.Name
+	}
+	return ""
+}
+
 func (l *loop) file() string { return l.setup.Pad.ShownFile(l.game(), l.setup.Desktop) }
 
-func (l *loop) buttonAt(k int) *layout.Button {
-	file := l.shown
-	if file == "" {
-		file = l.file()
+func (l *loop) page() string {
+	if l.shown == "" {
+		return l.file()
 	}
-	return l.buttonIn(file, k)
+	return l.shown
 }
+
+func (l *loop) buttonAt(k int) *layout.Button { return l.setup.button(l.page(), k) }
 
 func (l *loop) poll() {
 	var programs []string
@@ -373,10 +386,14 @@ func (l *loop) follow() {
 	if l.t == nil || !l.ready || l.locked {
 		return
 	}
-	if file := l.file(); file != l.shown {
+	switch file := l.file(); {
+	case file != l.shown:
 		l.releaseHeld()
 		l.logf("DisplayPad: showing the buttons of %s", file)
 		l.sendKeys(file, true)
+	case l.gameName() != l.signsOf:
+		l.dropSigns()
+		l.refresh()
 	}
 }
 
@@ -441,8 +458,8 @@ func (l *loop) releaseHeld() {
 	if len(l.held) == 0 {
 		return
 	}
-	for k, c := range l.held {
-		l.d.Steps.HoldUp(c, where(k))
+	for k, h := range l.held {
+		l.d.Steps.HoldUp(h.chord, h.press, where(k))
 		delete(l.held, k)
 	}
 }
@@ -559,6 +576,9 @@ func (l *loop) brightness() bool {
 }
 
 func (l *loop) sendKeys(file string, all bool) {
+	if file != l.shown {
+		l.dropSigns()
+	}
 	l.shown = ""
 	l.redrawAt = time.Time{}
 	for k := 0; k < Keys; k++ {
@@ -579,12 +599,12 @@ func (l *loop) sendKeys(file string, all bool) {
 func (l *loop) keyImage(file string, k int) ([]byte, [32]byte) {
 	b := l.filledButton(file, k)
 	look, settled := lookOf(b)
-	d := l.draw(k, b, look, settled)
+	d := l.signed(k, l.draw(k, b, look, settled))
 	return d.data, d.sum
 }
 
 func (l *loop) filledButton(file string, k int) *layout.Button {
-	b := l.buttonIn(file, k)
+	b := l.setup.button(file, k)
 	if b != nil && l.d.Look != nil {
 		filled := l.d.Look(*b)
 		b = &filled
@@ -624,13 +644,12 @@ func (l *loop) refresh() {
 		if drew {
 			d = l.draw(k, b, look, settled)
 		}
+		d = l.signed(k, d)
 		if l.have[k] && l.sent[k] == d.sum {
 			continue
 		}
 		if next := l.sentAt[k].Add(KeyGap); time.Now().Before(next) {
-			if l.redrawAt.IsZero() || next.Before(l.redrawAt) {
-				l.redrawAt = next
-			}
+			l.redrawBy(next)
 			continue
 		}
 		if !l.sendKey(k, d.data, d.sum) {
@@ -638,15 +657,6 @@ func (l *loop) refresh() {
 			return
 		}
 	}
-}
-
-func (l *loop) buttonIn(file string, k int) *layout.Button {
-	for _, b := range l.setup.Pad.Buttons[file] {
-		if b.Position == k {
-			return &b
-		}
-	}
-	return nil
 }
 
 func (l *loop) black() error { return l.image(panelCommand(), panelData(nil)) }
@@ -702,10 +712,11 @@ func (l *loop) lock(locked bool) {
 }
 
 func (l *loop) reloaded() {
-	lock, crop := l.setup.Pad.LockPicture, l.setup.Pad.LockCrop
+	before, lock, crop := l.setup, l.setup.Pad.LockPicture, l.setup.Pad.LockCrop
 	if !l.load() {
 		return
 	}
+	l.dropSignsOfChanged(before)
 	l.report()
 	if l.t == nil || !l.ready {
 		return

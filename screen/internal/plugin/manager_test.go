@@ -159,15 +159,15 @@ func TestPressAndAction(t *testing.T) {
 	waitFor(t, "the press", lg, func() bool { return lg.count("got pressed shields kb7/Desktop/1.0") == 1 })
 	m.Press("fake", "shields", "displaypad/Desktop/4", false)
 	waitFor(t, "the release", lg, func() bool { return lg.count("got released shields displaypad/Desktop/4") == 1 })
-	if err := m.Action(action.Plugin{Plugin: "fake", Action: "gear"}, false); err != nil {
+	if err := m.Action(action.Plugin{Plugin: "fake", Action: "gear"}, false, nil); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the action", lg, func() bool { return info(m, "fake").Log == "got action gear" })
-	if err := m.Action(action.Plugin{Plugin: "fake", Action: "set"}, false); err != nil {
+	if err := m.Action(action.Plugin{Plugin: "fake", Action: "set"}, false, nil); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "the new value", lg, func() bool { return m.Fill(button("{value}")).Title == "50" })
-	if err := m.Action(action.Plugin{Plugin: "other", Action: "gear"}, false); !errors.Is(err, ErrUnknown) {
+	if err := m.Action(action.Plugin{Plugin: "other", Action: "gear"}, false, nil); !errors.Is(err, ErrUnknown) {
 		t.Errorf("unknown plugin: %v", err)
 	}
 }
@@ -897,7 +897,7 @@ func TestMessagesAPluginDoesNotReadAreDropped(t *testing.T) {
 		for range 5 {
 			m.Press("lim", "v", "displaypad/Desktop/0", true)
 		}
-		if err := m.Action(of("gear"), false); !errors.Is(err, errNotReading) {
+		if err := m.Action(of("gear"), false, nil); !errors.Is(err, errNotReading) {
 			t.Errorf("action with a full queue: %v", err)
 		}
 	}()
@@ -910,7 +910,7 @@ func TestMessagesAPluginDoesNotReadAreDropped(t *testing.T) {
 		t.Errorf("%d lines about it, want 1:\n%s", n, lg)
 	}
 	p.out = nil
-	if err := m.Action(of("gear"), false); !errors.Is(err, ErrNotOn) {
+	if err := m.Action(of("gear"), false, nil); !errors.Is(err, ErrNotOn) {
 		t.Errorf("action of a plugin that does not run: %v", err)
 	}
 }

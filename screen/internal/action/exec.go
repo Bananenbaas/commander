@@ -65,7 +65,7 @@ func (e *Executor) Tap(steps []Step, p Press) error {
 			if e.Plugins == nil {
 				err = errNoPlugins
 			} else {
-				err = e.Plugins.Action(s, p.confirms(s))
+				err = e.Plugins.Action(s, p.confirms(s), p.Report)
 			}
 		case SwitchGame:
 			if e.Game == nil {

@@ -25,12 +25,12 @@ func (s *Steps) Tap(steps []action.Step, p action.Press, what string) {
 	s.w.add(op{kind: opTap, steps: steps, press: p, what: what})
 }
 
-func (s *Steps) HoldDown(c action.Chord, what string) {
-	s.w.add(op{kind: opHoldDown, chord: c, what: what})
+func (s *Steps) HoldDown(c action.Chord, p action.Press, what string) {
+	s.w.add(op{kind: opHoldDown, chord: c, press: p, what: what})
 }
 
-func (s *Steps) HoldUp(c action.Chord, what string) {
-	s.w.add(op{kind: opHoldUp, chord: c, what: what})
+func (s *Steps) HoldUp(c action.Chord, p action.Press, what string) {
+	s.w.add(op{kind: opHoldUp, chord: c, press: p, what: what})
 }
 
 func (s *Steps) Release(what string) {
