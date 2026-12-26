@@ -236,6 +236,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   default lighting back too. Before, it got back only its buttons and name, and kept
   the old lighting. This works for game profiles that were on the KB7 when you last
   saved to it with this version.
+- KB7: when a game ends while Commander saves to the KB7, the keyboard now goes back to
+  your default profile. Before, it stayed on the game's profile.
+- KB7: a profile you choose on the keyboard now stays when you save, also when you
+  choose it during the save. Before, the keyboard could go back to another profile.
+- When you delete a game profile that you renamed, Commander no longer switches to
+  another game profile that has its old name.
 
 ## [0.3.0-beta.3] - 2026-12-25
 

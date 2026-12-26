@@ -155,7 +155,7 @@ func TestUsingKB7(t *testing.T) {
 	}
 	for n, want := range map[byte]Pick{
 		0: {Desktop: true, By: ByKB7},
-		1: {Name: "Star Citizen", By: ByKB7},
+		1: {Name: "Star Citizen", Program: "sc.exe", By: ByKB7},
 	} {
 		if p, ok := UsingKB7(cfg, n); !ok || p != want {
 			t.Errorf("profile %d: %+v %v, want %+v", n, p, ok, want)

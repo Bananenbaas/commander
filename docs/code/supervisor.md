@@ -3,7 +3,7 @@
 Who may touch what
 
 - `Supervisor`: `cur`, `applyDone`, `off`, `resume`, `restWhy`, `reloadAt`, `retries`, `triedAt` and the fields for `reloadWhenFixed` belong to the goroutine of `Serve`. `state`, `reported`, `lastRun` and `progressAt` are guarded by `smu`; `queue` and `over` by `qmu`.
-- `applyOn`: written by the goroutine that does the work, and read by `Serve` only after the result of that work has arrived.
+- `applyOn` and `applyChosen`: written by the goroutine that does the work, and read by `Serve` only after the result of that work has arrived.
 - `markChanged` and `markOwed`: call them only from the function given to `update`.
 - `set`: replaces the whole `State`. A field that must outlive the phase, such as `Rest`, `Changed` or `Owed`, has to be copied there.
 

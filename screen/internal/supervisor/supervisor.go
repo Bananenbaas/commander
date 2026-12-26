@@ -290,7 +290,7 @@ type Supervisor struct {
 	retries int
 	triedAt time.Time
 
-	applyFrom, applyOn int
+	applyFrom, applyOn, applyChosen int
 
 	loadFailed bool
 	loadMark   string
@@ -1156,7 +1156,7 @@ func (s *Supervisor) stopLoop() {
 	s.resume = nil
 	s.update(func(*State) bool {
 		if r := s.lastRun; r.Profile >= 0 && r.Waiting == "" {
-			s.resume = &run.Resume{Profile: byte(r.Profile), Active: !r.Unconfirmed, Game: gameswitch.OnKB7(cfg, byte(r.Profile))}
+			s.resume = run.ResumeOf(cfg, r)
 		}
 		return false
 	})
@@ -1211,7 +1211,7 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 		s.retries = 0
 	}
 	full := o == opPutProfilesBack || s.changed()
-	s.applyFrom, s.applyOn = apply.NoProfile, apply.NoProfile
+	s.applyFrom, s.applyOn, s.applyChosen = apply.NoProfile, apply.NoProfile, apply.NoProfile
 	if s.resume != nil {
 		if s.resume.Active {
 			s.applyFrom = int(s.resume.Profile)
@@ -1237,6 +1237,9 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 	s.applyDone = nil
 	if s.resume != nil && s.applyOn >= 0 {
 		s.resume.Known, s.resume.On = true, byte(s.applyOn)
+	}
+	if s.resume != nil && s.applyChosen >= 0 {
+		s.resume.Choose(r.cfg, byte(s.applyChosen))
 	}
 	errMsg, unplug, unsupported, why := "", false, false, ""
 	if r.summary != "" {
@@ -1518,7 +1521,7 @@ func (s *Supervisor) applyButtons(ctx context.Context, cfg *layout.Config, full 
 		s.logf("%s", saved)
 	}
 	rep, err := apply.ApplyOn(ctx, kb, cfg, l, full, access.ProgramRunning, save, s.applyFrom)
-	s.applyOn = rep.On
+	s.applyOn, s.applyChosen = rep.On, rep.Chosen
 	err = access.SaveAfter(err, save, access.ErrApplyStopped)
 	for _, p := range rep.Lighting {
 		s.logf("stored lighting written: profile %d", p)

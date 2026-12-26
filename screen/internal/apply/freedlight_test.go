@@ -262,3 +262,102 @@ func TestRestoredDefaultsForgetTheLitPlaces(t *testing.T) {
 	}
 	r.holds(3, mine)
 }
+
+func TestLightingNeverWrittenIsNotTakenForCommanders(t *testing.T) {
+	bright := namedProf(3, "Copy", btn(4, "Copy"))
+	bright.StoredLight = &layout.StoredLight{Brightness: 12}
+	for _, c := range []struct {
+		name string
+		p    layout.Profile
+		fail bool
+	}{
+		{"a brightness the keyboard has already", bright, false},
+		{"the switch before the write failed", litProf(t, 3, "Copy"), true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := newFreedRig(t)
+			mine := stored11(t, 3)
+			if err := mine.SetBrightness(12); err != nil {
+				t.Fatal(err)
+			}
+			mine.SetColors(new(proto.LightPayload))
+			r.f.b11[3] = mine
+			if c.fail {
+				r.apply(r.desk(), namedProf(3, "Copy", btn(4, "Copy")))
+				c.p.Buttons = []layout.Button{btn(4, "Copy")}
+				r.f.switchErr = func(p byte) error {
+					if p == 3 {
+						return errors.New("not confirmed")
+					}
+					return nil
+				}
+			}
+			if _, _, err := r.try(r.desk(), c.p); (err != nil) != c.fail {
+				t.Fatalf("err = %v", err)
+			}
+			r.f.switchErr = nil
+			r.apply(r.desk())
+			r.holds(3, mine)
+		})
+	}
+}
+
+func TestFreedPlaceChosenDuringTheApply(t *testing.T) {
+	r := newFreedRig(t)
+	p3 := namedProf(3, "Copy")
+	p3.Light = greenStack(t)
+	r.apply(r.desk(), p3)
+	r.f.hook = func(c string) {
+		if c == "read11 3" {
+			r.f.hook = nil
+			r.f.userSwitch(3)
+		}
+	}
+	cfg := cfgOf(r.desk())
+	cfg.Dir = r.dir
+	if _, err := ApplyOn(context.Background(), r.f, cfg, r.l, false, nothingRuns, nil, 0); err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+	r.holds(3, stored11(t, 3))
+}
+
+func TestLitPlaceIsSavedBeforeTheWrite(t *testing.T) {
+	r := newFreedRig(t)
+	cfg := cfgOf(r.desk(), litProf(t, 3, "Copy"))
+	cfg.Dir = r.dir
+	saved := ""
+	r.f.hook = func(c string) {
+		if c == "write11 3" {
+			l, err := ledger.Load(r.path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			saved = string(l.Lit())
+		}
+	}
+	save := func() error { return r.l.Save(r.path) }
+	if _, err := Apply(context.Background(), r.f, cfg, r.l, false, nothingRuns, save); err != nil {
+		t.Fatal(err)
+	}
+	if saved != "\x03" {
+		t.Errorf("the saved ledger lists %q when the lighting is written, want place 3", saved)
+	}
+}
+
+func TestLitPlaceThatCannotBeSavedIsNotWritten(t *testing.T) {
+	r := newFreedRig(t)
+	cfg := cfgOf(r.desk(), litProf(t, 3, "Copy"))
+	cfg.Dir = r.dir
+	save := func() error {
+		if len(r.l.Lit()) > 0 {
+			return errors.New("disk full")
+		}
+		return nil
+	}
+	if _, err := Apply(context.Background(), r.f, cfg, r.l, false, nothingRuns, save); err == nil || !strings.Contains(err.Error(), "disk full") {
+		t.Fatalf("err = %v, want the failed save", err)
+	}
+	if calls := lightCalls(r.f, 0); slices.Contains(calls, "write11 3") || len(r.l.Lit()) != 0 {
+		t.Errorf("calls %v, lit %v, want no write and no note", calls, r.l.Lit())
+	}
+}

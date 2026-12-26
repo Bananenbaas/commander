@@ -16,18 +16,57 @@ const (
 	kept
 )
 
+type Resume struct {
+	Profile byte
+	Active  bool
+	Known   bool
+	On      byte
+	Chosen  bool
+	Game    gameswitch.Pick
+	Was     gameswitch.Pick
+}
+
+func ResumeOf(cfg *layout.Config, st Status) *Resume {
+	r := &Resume{Profile: byte(st.Profile), Active: !st.Unconfirmed, Was: gameswitch.Active(cfg, st.Game)}
+	r.Game = gameswitch.OnKB7(cfg, r.Profile)
+	if g, _ := gameswitch.Find(r.Was, cfg.Games, cfg.Desktop); g != nil && placeOf(cfg, g) == r.Profile {
+		r.Game = r.Was
+	}
+	return r
+}
+
+func (r *Resume) Choose(cfg *layout.Config, p byte) {
+	r.Profile, r.Chosen, r.Game = p, true, gameswitch.OnKB7(cfg, p)
+}
+
+func (l *loop) leadChosen() {
+	if r := l.resume; r != nil && r.Chosen {
+		l.lead(r.Profile)
+	}
+}
+
 func (l *loop) place(r *Resume) (byte, reason) {
+	p, why := l.asked()
+	if r != nil && !r.lost(l.cfg) && r.wanted(l.cfg) == p {
+		return r.Profile, kept
+	}
+	return p, why
+}
+
+func (l *loop) asked() (byte, reason) {
 	if g, ok := l.picked(); ok {
 		return placeOf(l.cfg, g), byHand
 	}
 	p, g := l.cfg.Choose(l.order)
-	switch {
-	case g != nil:
+	if g != nil {
 		return p, byProgram
-	case r != nil && !r.lost(l.cfg):
-		return r.Profile, kept
 	}
 	return p, byDefault
+}
+
+func (r *Resume) wanted(cfg *layout.Config) byte {
+	g, _ := gameswitch.Find(r.Was, cfg.Games, cfg.Desktop)
+	return placeOf(cfg, g)
 }
 
 func placeOf(cfg *layout.Config, g *layout.Game) byte {

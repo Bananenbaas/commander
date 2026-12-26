@@ -8,8 +8,10 @@ The order of the writes and the reads between them were measured. They are in
 
 - The keyboard can't be asked which profile is active, it only reports changes.
   So `session` reads the waiting input and asks `SeenProfile` before it leaves a
-  switch out. A change made between the caller's last look and the opening of
-  the keyboard stays unseen.
+  switch out or sends one, as a switch to the active profile isn't confirmed. A
+  change made between the caller's last look and the opening of the keyboard
+  stays unseen. `Report.Chosen` is the last profile chosen on the keyboard
+  meanwhile; `Report.On` is where the keyboard ended.
 - `readStored`: that the button and type tables of an inactive profile read
   right was measured, for the lighting table (`0x11`) it wasn't. That is why it
   switches and reads again when the first read fails.
@@ -24,9 +26,11 @@ The order of the writes and the reads between them were measured. They are in
 - `avoidForeign` refuses before any picture is sent, but the first pass may have
   written by then: it gives removed positions their originals back.
 
-- `Ledger.Light` is called before the write, so a write that fails half way
-  still counts for a place that is freed later. `Unlight` comes after a write
-  that worked.
+- `noteLit` runs after the switch and right before the write, and saves the
+  ledger. So a place is listed only when Commander writes its lighting, and a
+  crash after the write doesn't lose it. Colors that are on the keyboard already
+  are listed too, for a ledger from before the list. A brightness that is there
+  already isn't, because the colors may be the user's own.
 - `freeLighting` reads the snapshot only when a place is freed, so any other
   Apply does no extra reads. A snapshot that can't be read is a note, because
   an error would make every later save fail as well.

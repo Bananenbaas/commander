@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
@@ -51,6 +52,18 @@ func hasStored(cfg *layout.Config, l *ledger.Ledger) bool {
 	return len(lit(cfg)) > 0 || len(freed(cfg, l.Named())) > 0 || len(freed(cfg, l.Lit())) > 0
 }
 
+func noteLit(l *ledger.Ledger, p byte, save func() error) error {
+	if slices.Contains(l.Lit(), p) {
+		return nil
+	}
+	l.Light(p)
+	if err := saveLedger(save); err != nil {
+		l.Unlight(p)
+		return err
+	}
+	return nil
+}
+
 func freeLighting(ctx context.Context, s *session, cfg *layout.Config, l *ledger.Ledger, rep *Report) error {
 	gone := freed(cfg, l.Lit())
 	if len(gone) == 0 {
@@ -87,5 +100,5 @@ func writeDefaultLighting(s *session, want *proto.Table11) (sent bool, err error
 	if bytes.Equal(have.Bytes(), want.Bytes()) {
 		return false, nil
 	}
-	return true, writeStored(s, want)
+	return true, writeStored(s, want, func() error { return nil })
 }

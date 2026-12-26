@@ -62,19 +62,33 @@ that could correct a wrong one.
 `place` in `place.go` is the only code that answers this, with the reason. The
 first that applies wins:
 
-1. `byHand`: the game profile switched to by hand.
-2. `byProgram`: the game profile of the program that was started last.
-3. `kept`: the place the keyboard is on after a restart of the loop, unless it
-   lost its game profile.
+1. `kept`: after a restart of the loop, the place the keyboard is on.
+2. `byHand`: the game profile switched to by hand.
+3. `byProgram`: the game profile of the program that was started last.
 4. `byDefault`: the default profile.
+
+`kept` is what `follow` does while the loop runs: the keyboard moves only when
+what Commander asks for changes. It ends in two cases:
+
+- The place lost its game profile (`lost`). `Resume.Game` is the game profile the
+  keyboard showed there, empty when there was none. It is the active one when the
+  keyboard was on its place, so a game profile that is put on the KB7 while the
+  default profile's place stands in for it takes the keyboard along.
+- Commander asks for another place than the game profile that was active before
+  (`Resume.Was`, empty for the default profile) has now. This is how a game that
+  started or ended during a save is seen. Both places come from the new
+  configuration, so a change of the configuration alone doesn't count here.
 
 A game profile that isn't on the KB7 gives the default profile's place. A new way
 to choose a game profile sets the `gameswitch.Switch`, or gets a reason here.
 
-- `Resume.Game`: the game profile that was on `Profile` before the restart,
-  empty when there was none. `lost` looks it up in the new configuration by its
-  file and then by its name, so a deleted, moved, or taken off game profile is
-  one case. A place that never had one can't lose it.
+- `Resume.Chosen`: the place was chosen on the keyboard during the save.
+  `leadChosen` handles it as `read` handles a choice, before the first poll, so a
+  game that started or ended meanwhile still ends it.
+- `gameswitch.Find` looks for the file, then for the program, because the first
+  save of an older folder changes both the file and the name. It uses the name
+  only for a switch without a file: another game profile may have the old name of
+  a deleted one.
 - `l.expected` is the place without `kept`. `follow` switches only when that
   changes, which leaves a place chosen on the keyboard alone.
 - `apply.finalProfile` only decides where the keyboard waits until the loop

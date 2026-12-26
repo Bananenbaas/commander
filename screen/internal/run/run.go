@@ -92,14 +92,6 @@ func (noTrace) Recent(string) {}
 func (noTrace) Mark(string)   {}
 func (noTrace) Answered()     {}
 
-type Resume struct {
-	Profile byte
-	Active  bool
-	Known   bool
-	On      byte
-	Game    gameswitch.Pick
-}
-
 const (
 	defaultPoll = 2 * time.Second
 	readTimeout = 100 * time.Millisecond
@@ -201,6 +193,7 @@ func Run(ctx context.Context, cfg *layout.Config, d Deps) error {
 	var unwatch func()
 	l.switched, unwatch = d.Switch.Watch()
 	defer unwatch()
+	l.leadChosen()
 	l.w = startWorker(d.Exec, l.logf)
 	defer l.stop()
 	l.report(Status{Profile: -1, Waiting: "keyboard"})

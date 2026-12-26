@@ -58,7 +58,7 @@ func TestKB7LeadsTheGameProfile(t *testing.T) {
 		h.onPoll[2] = h.cancel
 		h.run(testConfig())
 		h.want("poll", "open", "notify", "fresh 0", "down B", "up B", "poll", "poll", "close")
-		h.wantPick(gameswitch.Pick{Name: game, By: gameswitch.ByKB7}, true)
+		h.wantPick(gameswitch.Pick{Name: game, Program: game, By: gameswitch.ByKB7}, true)
 		if st := h.shown(); st.Profile != 2 || st.Game != game {
 			t.Errorf("status %+v, want profile 2 and the game profile %s", st, game)
 		}
@@ -223,7 +223,7 @@ func TestSwitchGameStepFollowsARename(t *testing.T) {
 		h.scripts = [][]item{tap(9)}
 		h.onPoll[2] = h.cancel
 		h.run(cfg)
-		h.wantPick(gameswitch.Pick{Name: game, File: file, By: gameswitch.ByButton}, true)
+		h.wantPick(gameswitch.Pick{Name: game, File: file, Program: game, By: gameswitch.ByButton}, true)
 		renamed := []layout.Game{{Name: "Renamed", Program: game, File: file}}
 		if g, ok := gameswitch.Find(mustPick(t, h.sw), renamed, nil); !ok || g.Name != "Renamed" {
 			t.Errorf("Find after the rename = %+v %v", g, ok)
