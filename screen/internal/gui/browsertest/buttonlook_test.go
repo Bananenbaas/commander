@@ -11,7 +11,7 @@ import (
 
 func init() {
 	comparedTests = append(comparedTests,
-		TestIconsOfAButton, TestTextMakesRoomForAnIcon, TestIconOutsideTheRow, TestMoreIcons, TestIconFromAFile, TestIconsOfAPlugin, TestManyIconsOfAPlugin,
+		TestIconsOfAButton, TestTextMakesRoomForAnIcon, TestIconOutsideTheRow, TestPictureOfTheChosenIcon, TestMoreIcons, TestIconFromAFile, TestIconsOfAPlugin, TestManyIconsOfAPlugin,
 		TestIconsThatFail, TestLineOfAFailureGoes, TestIconWithANumber, TestLastIconWins, TestNameOfTheIconInTheCard, TestBrokenIconInTheCard, TestNamesOfTheTiles, TestNamesWhileItScrolls, TestColorsOfAButton, TestAnyColor, TestColorOnlyInTheFile,
 		TestSizeAndFont, TestArrowsOnTheClosedFontList, TestMoreFontsInTheOpenList, TestFontFromAFile, TestLookOfAPicture, TestLinesOfTheLook, TestLookByKeyboard, TestLookInAContrastTheme, TestLayoutOfTheLook,
 	)
@@ -139,6 +139,56 @@ func TestIconOutsideTheRow(t *testing.T) {
 	p.focus("in the step", "pop:icon:star")
 	clicking(icon("play"))(p)
 	same(t, "the icons after a click stay where they are", p.tilesOf("Icon"), "None, Star, Microphone, Folder, Play now, Chat, Camera, More icons...")
+}
+
+func TestPictureOfTheChosenIcon(t *testing.T) {
+	setupOf := func(more object) object {
+		setup := gauges()
+		for key, value := range more {
+			setup["state"].(object)["plugins"].([]object)[0][key] = value
+		}
+		return setup
+	}
+	each(t, map[string]struct {
+		setup   object
+		answer  object
+		id      string
+		choices string
+	}{
+		"running":       {gauges(), nil, "gauges/fuel", "None, Fuel now, Refuel, "},
+		"off":           {setupOf(object{"on": false, "status": "Off"}), nil, "gauges/fuel", "None, Fuel now, Refuel, "},
+		"stopped":       {setupOf(object{"status": "Stopped"}), nil, "gauges/fuel", "None, Fuel now, Refuel, "},
+		"removed":       {object{"state": object{"plugins": []object{}}}, nil, "own", "None, gauges-fuel now, Microphone, "},
+		"can't be read": {gauges(), object{"change": object{"icons": object{"fuel": nil}}}, "own", "None, gauges-fuel now, Refuel, "},
+		"no answer":     {gauges(), object{"error": "plugins: no answer"}, "own", "None, gauges-fuel now, Microphone, "},
+	}, func(t *testing.T, c struct {
+		setup   object
+		answer  object
+		id      string
+		choices string
+	}) {
+		s := oneButton(object{"symbol": "media/symbols/gauges-fuel.png", "steps": []object{{"plugin": "gauges", "action": "refuel"}}})
+		s.setup = c.setup
+		p := open(t, s)
+		if c.answer != nil {
+			p.next("plugins", c.answer)
+		}
+		p.lookOf(0)
+		p.forward(time.Second)
+		if got := p.tilesOf("Icon"); !strings.HasPrefix(got, c.choices) {
+			t.Errorf("the icons are %q, want %q first", got, c.choices)
+		}
+		without := func(when string) {
+			t.Helper()
+			var keys []string
+			p.js(`Array.from(document.querySelectorAll('[data-key^="pop:icon:"] .bglyph')).filter(function (n) { return !/^url\("data:image/.test(n.style.getPropertyValue("--icon")); }).map(function (n) { return n.closest("[data-key]").dataset.key; })`, &keys)
+			same(t, "the icons without a picture "+when, keys, []string{})
+		}
+		without("at first")
+		clicking(icon("mic"))(p)
+		same(t, "the earlier icon is still there", p.visible(icon(c.id)), true)
+		without("after another choice")
+	})
 }
 
 func TestMoreIcons(t *testing.T) {

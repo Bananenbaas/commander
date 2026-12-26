@@ -57,14 +57,13 @@
     function draw() {
       source.load(work.symbol);
       var chosen = work.symbol ? source.entryOf(work.symbol) : Icons.none();
-      var offers = offered();
-      var rest = offers.concat(source.commanders());
+      var rest = offered().concat(source.commanders());
       var list = firstOf((front ? [source.entryOf(front)] : []).concat(rest));
       if (work.symbol && !has(list, chosen)) {
         front = work.symbol;
         list = firstOf([chosen].concat(rest));
       }
-      source.want(offers);
+      source.want(list);
       icons.draw([Icons.none()].concat(list), chosen.id, more);
       icons.say(said || source.problem());
     }
