@@ -42,6 +42,9 @@ func (r *Resume) Choose(cfg *layout.Config, p byte) {
 func (l *loop) leadChosen() {
 	if r := l.resume; r != nil && r.Chosen {
 		l.lead(r.Profile)
+		if pick, ok := l.sw.Get(); ok {
+			r.Was = pick
+		}
 	}
 }
 

@@ -3,6 +3,8 @@
 package gameswitch
 
 import (
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 
@@ -35,6 +37,7 @@ type Switch struct {
 	pick    Pick
 	has     bool
 	seen    map[string]bool
+	order   []string
 	watches []chan struct{}
 }
 
@@ -115,6 +118,26 @@ func (s *Switch) Seen(programs []string, running map[string]bool) bool {
 	return true
 }
 
+func (s *Switch) Order(prev []string, running map[string]bool, games []layout.Game) []string {
+	if s == nil {
+		return layout.StartOrder(prev, running, games)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	known, runs := map[string]bool{}, map[string]bool{}
+	maps.Copy(runs, running)
+	for _, g := range games {
+		known[g.Program] = true
+	}
+	for _, p := range s.order {
+		if !known[p] {
+			runs[p] = true
+		}
+	}
+	s.order = layout.StartOrder(s.order, runs, games)
+	return slices.DeleteFunc(slices.Clone(s.order), func(p string) bool { return !known[p] })
+}
+
 func (s *Switch) Watch() (<-chan struct{}, func()) {
 	if s == nil {
 		return nil, func() {}
@@ -136,7 +159,7 @@ func (s *Switch) Watch() (<-chan struct{}, func()) {
 }
 
 func (s *Switch) Pin(p Pick, g *layout.Game) {
-	if s == nil || p.Desktop || p.File != "" {
+	if s == nil || p.Desktop || g == nil && p.File != "" {
 		return
 	}
 	now := p

@@ -84,11 +84,17 @@ to choose a game profile sets the `gameswitch.Switch`, or gets a reason here.
 
 - `Resume.Chosen`: the place was chosen on the keyboard during the save.
   `leadChosen` handles it as `read` handles a choice, before the first poll, so a
-  game that started or ended meanwhile still ends it.
+  game that started or ended meanwhile still ends it. The choice then takes the
+  place of `Was`, or the keyboard would stay on it after its end.
+- The order in which the games started is in the `gameswitch.Switch` (`Order`),
+  because it must outlive this loop, and the DisplayPad must choose the same game.
+  A loop whose configuration doesn't have a program leaves its place in the order
+  alone. Two games that start between two polls count as started together.
 - `gameswitch.Find` looks for the file, then for the program, because the first
   save of an older folder changes both the file and the name. It uses the name
   only for a switch without a file: another game profile may have the old name of
-  a deleted one.
+  a deleted one. `Pin` refreshes the file and the program of a switch each time
+  it is found.
 - `l.expected` is the place without `kept`. `follow` switches only when that
   changes, which leaves a place chosen on the keyboard alone.
 - `apply.finalProfile` only decides where the keyboard waits until the loop

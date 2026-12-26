@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -89,6 +90,8 @@ type placeCase struct {
 	name    string
 	lead    string
 	running string
+	started string
+	later   string
 	first   byte
 	ends    bool
 	during  byte
@@ -121,7 +124,11 @@ func (c placeCase) run(t *testing.T, change func(*Supervisor)) {
 			Running: func(names []string) (map[string]bool, error) {
 				mu.Lock()
 				defer mu.Unlock()
-				return map[string]bool{running: true}, nil
+				out := map[string]bool{}
+				for _, p := range strings.Fields(running) {
+					out[p] = true
+				}
+				return out, nil
 			},
 			Exec: &action.Executor{}, Poll: testPoll, Logf: f.logf, Status: status, Resume: resume, Switch: sw,
 		})
@@ -135,14 +142,20 @@ func (c placeCase) run(t *testing.T, change func(*Supervisor)) {
 		if c.during != 0 {
 			s.applyOn, s.applyChosen = int(c.during), int(c.during)
 		}
-		if c.ends {
+		if c.ends || c.later != "" {
 			mu.Lock()
-			running = ""
+			running = c.later
 			mu.Unlock()
 		}
 	}
 	serve(t, s)
 	eventually(t, "the first loop", func() bool { return f.logged("keyboard ready on") == 1 })
+	if c.started != "" {
+		mu.Lock()
+		running += " " + c.started + ".exe"
+		mu.Unlock()
+		eventually(t, "the game started last", func() bool { return f.last().Run.Game == c.started })
+	}
 	for _, p := range []byte{c.first, c.chosen} {
 		if p == 0 && p != c.chosen {
 			continue
@@ -208,6 +221,10 @@ func TestTheKeyboardAfterAnApplyMeanwhile(t *testing.T) {
 		{name: "a place without a game profile chosen before", lead: kb7, first: 1, chosen: 4, after: same, want: 4, game: "SC"},
 		{name: "the active game profile put on the KB7", lead: none, running: "SC.exe", chosen: 0,
 			before: placesConfig(0, gameOn("SC", -1)), after: same, want: 1, game: "SC"},
+		{name: "two games, the last one goes on", lead: none, running: "SC.exe", started: "Copy", chosen: 3, after: same, want: 3, game: "Copy"},
+		{name: "two games, the last one ended", lead: none, running: "SC.exe", started: "Copy", later: "SC.exe", chosen: 3, after: same, want: 1, game: "SC"},
+		{name: "a second game started", lead: none, running: "SC.exe", later: "SC.exe Copy.exe", chosen: 1, after: same, want: 3, game: "Copy"},
+		{name: "a game profile chosen, then the game started", lead: kb7, first: 3, chosen: 1, during: 3, later: "SC.exe", after: same, want: 1, game: "SC"},
 		{name: "the default profile chosen before", lead: none, running: "SC.exe", first: 3, chosen: 0, after: same, want: 0, game: "SC"},
 	} {
 		t.Run(c.name, func(t *testing.T) { c.run(t, (*Supervisor).Apply) })

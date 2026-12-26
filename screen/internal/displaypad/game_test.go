@@ -3,11 +3,17 @@
 package displaypad
 
 import (
+	"context"
+	"maps"
+	"sync"
 	"testing"
+	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
+	"github.com/Bananenbaas/commander/screen/internal/run"
 )
 
 func (h *harness) game(what, name string) {
@@ -103,4 +109,50 @@ func TestNoGameWhileNotInUse(t *testing.T) {
 	h.locks <- true
 	h.setRunning(dayZOn3.Program, true)
 	h.game("the game started while Windows is locked", "DayZ")
+}
+
+func TestTheDisplayPadHasTheOrderTheKB7Saw(t *testing.T) {
+	sw := gameswitch.New(gameswitch.LeadNone)
+	cfg := &layout.Config{Games: []layout.Game{scOn2, dayZOn3}}
+	ctx, cancel := context.WithCancel(context.Background())
+	running := map[string]bool{scOn2.Program: true}
+	games := make(chan string, 8)
+	done := make(chan error, 1)
+	var mu sync.Mutex
+	go func() {
+		done <- run.Run(ctx, cfg, run.Deps{
+			Open: func() (run.Keyboard, error) { return &fakeKB7{events: make(chan any)}, nil },
+			Running: func([]string) (map[string]bool, error) {
+				mu.Lock()
+				defer mu.Unlock()
+				return maps.Clone(running), nil
+			},
+			Exec: &action.Executor{}, Poll: 20 * time.Millisecond, Switch: sw,
+			Status: func(s run.Status) {
+				if s.Waiting == "" {
+					games <- s.Game
+				}
+			},
+		})
+	}()
+	for _, g := range []layout.Game{scOn2, dayZOn3} {
+		mu.Lock()
+		running[g.Program] = true
+		mu.Unlock()
+		if got := <-games; got != g.Name {
+			t.Fatalf("the KB7 has %q, want %q", got, g.Name)
+		}
+	}
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	h := start(t, switchSetup(), func(h *harness) {
+		h.sw = sw
+		h.running[scOn2.Program], h.running[dayZOn3.Program] = true, true
+	})
+	h.until("the DisplayPad connected", func() bool { return h.status().Connected })
+	if got := h.status().Game; got != "DayZ" {
+		t.Errorf("the DisplayPad has %q, want DayZ, the game the KB7 saw start last", got)
+	}
 }

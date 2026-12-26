@@ -69,3 +69,17 @@ func TestPinIsNotSignalled(t *testing.T) {
 		t.Error("the watchers were told of a switch to the same game profile")
 	}
 }
+
+func TestPinTakesTheNewProgram(t *testing.T) {
+	s := New(LeadNone)
+	s.Set(Pick{Name: "A", File: "cfg/profiles/a.toml", Program: "old.exe", By: ByKB7})
+	p, _ := s.Get()
+	s.Pin(p, &layout.Game{Name: "A", File: "cfg/profiles/a.toml", Program: "new.exe"})
+	p, _ = s.Get()
+	if want := (Pick{Name: "A", File: "cfg/profiles/a.toml", Program: "new.exe", By: ByKB7}); p != want {
+		t.Errorf("pinned %+v, want %+v", p, want)
+	}
+	if g, ok := Find(p, []layout.Game{{Name: "A copy", File: "cfg/profiles/a-copy.toml", Program: "old.exe"}}, nil); ok {
+		t.Errorf("the deleted game profile gives %+v", g)
+	}
+}

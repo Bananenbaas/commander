@@ -335,7 +335,7 @@ func (l *loop) poll() {
 		return
 	}
 	l.runMsg = ""
-	l.order = layout.StartOrder(l.order, running, l.setup.Games)
+	l.order = l.d.Switch.Order(l.order, running, l.setup.Games)
 	if l.d.Switch.Seen(programs, running) {
 		l.ownEnd = true
 	}

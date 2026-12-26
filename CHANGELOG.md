@@ -247,8 +247,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   your default profile. Before, it stayed on the game's profile.
 - KB7: a profile you choose on the keyboard now stays when you save, also when you
   choose it during the save. Before, the keyboard could go back to another profile.
-- When you delete a game profile that you renamed, Commander no longer switches to
-  another game profile that has its old name.
+- When you delete a game profile that you renamed or gave another program, Commander no
+  longer switches to another game profile that has its old name or program.
+- KB7: when two games run and you save, the keyboard now stays on the game you started
+  last. Before, it could switch to the other one.
 
 ## [0.3.0-beta.3] - 2026-12-25
 

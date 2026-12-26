@@ -473,7 +473,7 @@ func (l *loop) poll(ctx context.Context) {
 	if ctx.Err() != nil {
 		return
 	}
-	l.order = layout.StartOrder(l.order, running, l.cfg.Games)
+	l.order = l.sw.Order(l.order, running, l.cfg.Games)
 	if l.sw.Seen(l.programs, running) {
 		l.ownEnd = true
 		l.logf("a game started or ended: the game profile switched to by hand no longer holds")

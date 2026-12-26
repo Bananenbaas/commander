@@ -3,6 +3,7 @@
 package gameswitch
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/Bananenbaas/commander/screen/internal/layout"
@@ -165,5 +166,39 @@ func TestUsingKB7(t *testing.T) {
 		if p, ok := UsingKB7(cfg, n); ok {
 			t.Errorf("profile %d: %+v, want none", n, p)
 		}
+	}
+}
+
+func TestOrderIsSharedAndOutlivesALoop(t *testing.T) {
+	a, b := layout.Game{Name: "A", Program: "a.exe"}, layout.Game{Name: "B", Program: "b.exe"}
+	both := []layout.Game{a, b}
+	runs := func(ps ...string) map[string]bool {
+		m := map[string]bool{"a.exe": false, "b.exe": false}
+		for _, p := range ps {
+			m[p] = true
+		}
+		return m
+	}
+	s := New(LeadNone)
+	for _, c := range []struct {
+		what    string
+		running map[string]bool
+		games   []layout.Game
+		want    []string
+	}{
+		{"A runs", runs("a.exe"), both, []string{"a.exe"}},
+		{"B started", runs("a.exe", "b.exe"), both, []string{"b.exe", "a.exe"}},
+		{"a loop that does not know B yet", map[string]bool{"a.exe": true}, []layout.Game{a}, []string{"a.exe"}},
+		{"both known again", runs("a.exe", "b.exe"), both, []string{"b.exe", "a.exe"}},
+		{"B ended", runs("a.exe"), both, []string{"a.exe"}},
+		{"nothing runs", runs(), both, nil},
+	} {
+		if got := s.Order(nil, c.running, c.games); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %q, want %q", c.what, got, c.want)
+		}
+	}
+	var none *Switch
+	if got := none.Order([]string{"b.exe"}, runs("a.exe", "b.exe"), both); !slices.Equal(got, []string{"a.exe", "b.exe"}) {
+		t.Errorf("without a Switch: %q", got)
 	}
 }

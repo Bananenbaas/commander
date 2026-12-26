@@ -1437,6 +1437,9 @@ func oneLine(err error) string {
 }
 
 func (s *Supervisor) runLoop(exec *action.Executor, signals func() map[string]bool, sw *gameswitch.Switch) func(context.Context, *layout.Config, *run.Resume, func(run.Status)) error {
+	if sw == nil {
+		sw = gameswitch.New(gameswitch.LeadNone)
+	}
 	return func(ctx context.Context, cfg *layout.Config, resume *run.Resume, status func(run.Status)) error {
 		deps := run.Deps{
 			Open: func() (run.Keyboard, error) {

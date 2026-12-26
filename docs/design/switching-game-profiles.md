@@ -62,6 +62,9 @@ loops, the setting's storage, and the tests.
   checks the running programs itself before it follows, so no device shows
   Desktop for a moment before the game that started. A program seen for the
   first time, such as that of a game profile added since, ends nothing.
+- The Switch also keeps the order in which the games started, for both loops.
+  So a save, which starts the KB7's loop anew, doesn't change which game is
+  the last one, and the KB7 and the DisplayPad go by the same order.
 - The setting is kept with Commander's other settings, as `follow = "none"`
   or `follow = "kb7"` in `%APPDATA%\Commander\settings.toml`; without the
   key it is None. A change in Settings takes effect at once.
