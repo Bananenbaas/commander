@@ -521,7 +521,7 @@ func TestAValueWithoutItsTextIsDrawnAsAnIcon(t *testing.T) {
 			t.Helper()
 			return call(t, s, "renderButton", `{"device":"displaypad","large":`+large+`,"button":{"page":1,"position":0,"color":"#ff0000","steps":[],"symbol":"`+own+`"`+more+`}}`)["png"]
 		}
-		plain := drawn(`,"title":""`)
+		plain := drawn(`,"title":"","hideTitle":true`)
 		if got := drawn(`,"title":"","plugin":"sc","pluginValue":"shields","pluginText":""`); got != plain {
 			t.Errorf("large %s: a value without its text isn't drawn as a button with only an icon", large)
 		}

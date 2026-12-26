@@ -303,6 +303,8 @@
           "color": "",
           "confirmMs": 0,
           "font": "",
+          "frame": true,
+          "hideTitle": false,
           "hold": false,
           "label": "",
           "page": 1,
@@ -323,7 +325,9 @@
             }
           ],
           "symbol": "",
+          "symbolSize": null,
           "title": "Browser",
+          "titleColor": "#FFFFFF",
           "titleSize": "",
           "titleX": null,
           "titleY": null
@@ -332,6 +336,8 @@
           "color": "",
           "confirmMs": 0,
           "font": "",
+          "frame": true,
+          "hideTitle": false,
           "hold": false,
           "label": "",
           "page": 1,
@@ -352,7 +358,9 @@
             }
           ],
           "symbol": "",
+          "symbolSize": null,
           "title": "Two",
+          "titleColor": "#FFFFFF",
           "titleSize": "",
           "titleX": null,
           "titleY": null
@@ -523,7 +531,7 @@
   },
   {
     "name": "placeButton",
-    "args": "{\"mode\":\"copy\",\"device\":\"kb7\",\"profile\":0,\"page\":1,\"position\":0,\"source\":[{\"color\":\"\",\"confirmMs\":0,\"font\":\"\",\"hold\":false,\"label\":\"\",\"page\":1,\"picture\":\"\",\"pictureX\":null,\"pictureY\":null,\"pictureZoom\":null,\"plugin\":\"\",\"pluginText\":\"\",\"pluginValue\":\"\",\"position\":0,\"state\":\"\",\"steps\":[{\"keys\":[\"A\"]}],\"symbol\":\"\",\"title\":\"Browser\",\"titleSize\":\"\",\"titleX\":null,\"titleY\":null},{\"color\":\"\",\"confirmMs\":0,\"font\":\"\",\"hold\":false,\"label\":\"\",\"page\":1,\"picture\":\"\",\"pictureX\":null,\"pictureY\":null,\"pictureZoom\":null,\"plugin\":\"\",\"pluginText\":\"\",\"pluginValue\":\"\",\"position\":1,\"state\":\"\",\"steps\":[{\"keys\":[\"B\"]}],\"symbol\":\"\",\"title\":\"Two\",\"titleSize\":\"\",\"titleX\":null,\"titleY\":null}],\"to\":{\"device\":\"displaypad\",\"profile\":\"desktop\"}}",
+    "args": "{\"mode\":\"copy\",\"device\":\"kb7\",\"profile\":0,\"page\":1,\"position\":0,\"source\":[{\"color\":\"\",\"confirmMs\":0,\"font\":\"\",\"frame\":true,\"hideTitle\":false,\"hold\":false,\"label\":\"\",\"page\":1,\"picture\":\"\",\"pictureX\":null,\"pictureY\":null,\"pictureZoom\":null,\"plugin\":\"\",\"pluginText\":\"\",\"pluginValue\":\"\",\"position\":0,\"state\":\"\",\"steps\":[{\"keys\":[\"A\"]}],\"symbol\":\"\",\"symbolSize\":null,\"title\":\"Browser\",\"titleColor\":\"#FFFFFF\",\"titleSize\":\"\",\"titleX\":null,\"titleY\":null},{\"color\":\"\",\"confirmMs\":0,\"font\":\"\",\"frame\":true,\"hideTitle\":false,\"hold\":false,\"label\":\"\",\"page\":1,\"picture\":\"\",\"pictureX\":null,\"pictureY\":null,\"pictureZoom\":null,\"plugin\":\"\",\"pluginText\":\"\",\"pluginValue\":\"\",\"position\":1,\"state\":\"\",\"steps\":[{\"keys\":[\"B\"]}],\"symbol\":\"\",\"symbolSize\":null,\"title\":\"Two\",\"titleColor\":\"#FFFFFF\",\"titleSize\":\"\",\"titleX\":null,\"titleY\":null}],\"to\":{\"device\":\"displaypad\",\"profile\":\"desktop\"}}",
     "answer": {
       "file": "devices/displaypad/profiles/desktop.toml",
       "labelDropped": false,
@@ -536,6 +544,8 @@
           "color": "",
           "confirmMs": 0,
           "font": "",
+          "frame": true,
+          "hideTitle": false,
           "hold": false,
           "label": "",
           "page": 1,
@@ -556,7 +566,9 @@
             }
           ],
           "symbol": "",
+          "symbolSize": null,
           "title": "Browser",
+          "titleColor": "#FFFFFF",
           "titleSize": "",
           "titleX": null,
           "titleY": null
@@ -565,6 +577,8 @@
           "color": "",
           "confirmMs": 0,
           "font": "",
+          "frame": true,
+          "hideTitle": false,
           "hold": false,
           "label": "",
           "page": 1,
@@ -585,7 +599,9 @@
             }
           ],
           "symbol": "",
+          "symbolSize": null,
           "title": "Two",
+          "titleColor": "#FFFFFF",
           "titleSize": "",
           "titleX": null,
           "titleY": null
@@ -597,6 +613,8 @@
           "color": "",
           "confirmMs": 0,
           "font": "",
+          "frame": true,
+          "hideTitle": false,
           "hold": false,
           "label": "",
           "page": 1,
@@ -617,7 +635,9 @@
             }
           ],
           "symbol": "",
+          "symbolSize": null,
           "title": "Browser",
+          "titleColor": "#FFFFFF",
           "titleSize": "",
           "titleX": null,
           "titleY": null
@@ -891,7 +911,7 @@
   },
   {
     "name": "placeButton",
-    "args": "{\"mode\":\"copy\",\"device\":\"kb7\",\"profile\":0,\"page\":1,\"position\":0,\"source\":[{\"color\":\"\",\"confirmMs\":0,\"font\":\"\",\"hold\":false,\"label\":\"\",\"page\":1,\"picture\":\"\",\"pictureX\":null,\"pictureY\":null,\"pictureZoom\":null,\"plugin\":\"\",\"pluginText\":\"\",\"pluginValue\":\"\",\"position\":0,\"state\":\"\",\"steps\":[{\"keys\":[\"A\"]}],\"symbol\":\"\",\"title\":\"Browser\",\"titleSize\":\"\",\"titleX\":null,\"titleY\":null},{\"color\":\"\",\"confirmMs\":0,\"font\":\"\",\"hold\":false,\"label\":\"\",\"page\":1,\"picture\":\"\",\"pictureX\":null,\"pictureY\":null,\"pictureZoom\":null,\"plugin\":\"\",\"pluginText\":\"\",\"pluginValue\":\"\",\"position\":1,\"state\":\"\",\"steps\":[{\"keys\":[\"B\"]}],\"symbol\":\"\",\"title\":\"Two\",\"titleSize\":\"\",\"titleX\":null,\"titleY\":null}],\"to\":{\"device\":\"displaypad\",\"profile\":\"desktop\"}}",
+    "args": "{\"mode\":\"copy\",\"device\":\"kb7\",\"profile\":0,\"page\":1,\"position\":0,\"source\":[{\"color\":\"\",\"confirmMs\":0,\"font\":\"\",\"frame\":true,\"hideTitle\":false,\"hold\":false,\"label\":\"\",\"page\":1,\"picture\":\"\",\"pictureX\":null,\"pictureY\":null,\"pictureZoom\":null,\"plugin\":\"\",\"pluginText\":\"\",\"pluginValue\":\"\",\"position\":0,\"state\":\"\",\"steps\":[{\"keys\":[\"A\"]}],\"symbol\":\"\",\"symbolSize\":null,\"title\":\"Browser\",\"titleColor\":\"#FFFFFF\",\"titleSize\":\"\",\"titleX\":null,\"titleY\":null},{\"color\":\"\",\"confirmMs\":0,\"font\":\"\",\"frame\":true,\"hideTitle\":false,\"hold\":false,\"label\":\"\",\"page\":1,\"picture\":\"\",\"pictureX\":null,\"pictureY\":null,\"pictureZoom\":null,\"plugin\":\"\",\"pluginText\":\"\",\"pluginValue\":\"\",\"position\":1,\"state\":\"\",\"steps\":[{\"keys\":[\"B\"]}],\"symbol\":\"\",\"symbolSize\":null,\"title\":\"Two\",\"titleColor\":\"#FFFFFF\",\"titleSize\":\"\",\"titleX\":null,\"titleY\":null}],\"to\":{\"device\":\"displaypad\",\"profile\":\"desktop\"}}",
     "error": "placeButton: the DisplayPad is not available"
   }
 ]

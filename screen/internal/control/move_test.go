@@ -214,6 +214,7 @@ func TestPlaceAtAChosenPlace(t *testing.T) {
 	before := snapshotDir(t, s.d.Dir)
 	source := profileCall(t, s)["buttons"].([]any)
 	first := source[0].(map[string]any)
+	first["frame"], first["hideTitle"], first["symbolSize"], first["titleColor"] = false, true, 85, "#FF9A3C"
 	first["label"], first["state"] = "WEB", "gear"
 	ask := func(mode, device string, profile any, at map[string]any) string {
 		to := map[string]any{"device": device, "profile": profile}
@@ -242,6 +243,9 @@ func TestPlaceAtAChosenPlace(t *testing.T) {
 		}
 		target := m["target"].([]any)
 		b := target[len(target)-1].(map[string]any)
+		if b["frame"] != false || b["hideTitle"] != true || b["symbolSize"] != float64(85) || b["titleColor"] != "#FF9A3C" {
+			t.Errorf("%s to %s lost a drawing choice: %v", w.mode, w.device, b)
+		}
 		if b["title"] != "Browser" || b["page"] != float64(w.page) || b["position"] != float64(w.position) || b["state"] != "" {
 			t.Errorf("%s to %s %v: %v", w.mode, w.device, w.profile, b)
 		}

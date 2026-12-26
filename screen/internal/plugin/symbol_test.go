@@ -80,7 +80,8 @@ func TestAValueWithoutItsText(t *testing.T) {
 	putFile(t, filepath.Join(p.man.Dir, "all.png"), iconPNG(t, 12, 12))
 	handled(t, m, p, helloWithIcons)
 	b := gearButton()
-	b.Shows.Text = ""
+	b.HideTitle = true
+	b.Shows.Text = "Gear {value}"
 	shows := func(when, symbol, picture string) {
 		t.Helper()
 		if got := m.Fill(b); got.Title != "" || got.Symbol != symbol || got.Picture != picture {

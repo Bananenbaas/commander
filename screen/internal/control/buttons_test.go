@@ -405,7 +405,7 @@ func TestPluginTextInTheWindow(t *testing.T) {
 		window string
 		back   *string
 	}{
-		"no text":          {"sc", new(""), "", new("")},
+		"no text":          {"sc", new(""), "{value}", nil},
 		"a text":           {"sc", new("Gear {value}"), "Gear {value}", new("Gear {value}")},
 		"nothing is said":  {"sc", nil, "{value}", new("{value}")},
 		"without a plugin": {"", nil, "", nil},
@@ -415,7 +415,7 @@ func TestPluginTextInTheWindow(t *testing.T) {
 			fb.PluginValue = "gear"
 		}
 		b, err := fromFile(fb)
-		if err != nil || b.PluginText != c.window {
+		if err != nil || b.PluginText != c.window || b.HideTitle != (name == "no text") {
 			t.Errorf("%s: the window has %q, %v, want %q", name, b.PluginText, err, c.window)
 		}
 		back, err := toFile(b)
@@ -436,12 +436,12 @@ func TestSavingAValueWithoutItsText(t *testing.T) {
 		t.Fatalf("saved: %v", saved)
 	}
 	data, err := os.ReadFile(filepath.Join(s.d.Dir, "devices", "displaypad", "profiles", "desktop.toml"))
-	if err != nil || strings.Count(string(data), "plugin_text = \"\"\n") != 1 || strings.Count(string(data), "plugin_text = \"{value}\"\n") != 1 {
+	if err != nil || strings.Count(string(data), "hide_title = true\n") != 1 || strings.Contains(string(data), "plugin_text = \"\"") || strings.Count(string(data), "plugin_text = \"{value}\"\n") != 1 {
 		t.Fatalf("the file: %v\n%s", err, data)
 	}
 	again := call(t, s, "deviceProfile", `{"device":"displaypad","profile":"desktop"}`)["buttons"].([]any)
-	if got := again[0].(map[string]any)["pluginText"]; got != "" {
-		t.Errorf("opened again with %q", got)
+	if got := again[0].(map[string]any); got["pluginText"] != "{value}" || got["hideTitle"] != true {
+		t.Errorf("opened again with %v", got)
 	}
 	if got := again[1].(map[string]any)["pluginText"]; got != "{value}" {
 		t.Errorf("the other one opened again with %q", got)

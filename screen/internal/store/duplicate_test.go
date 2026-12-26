@@ -29,6 +29,10 @@ color = "#405060"
 page = 1
 position = 0
 title = "Eject"
+frame = false
+hide_title = true
+symbol_size = 85
+title_color = "#FF9A3C"
 action = ["plugin star-citizen eject"]
 confirm = "hold 2s"
 confirm_off = ["plugin star-citizen eject"]
@@ -36,14 +40,18 @@ confirm_off = ["plugin star-citizen eject"]
 	copiedPad = `[[button]]
 position = 4
 title = "Eject"
+frame = false
+hide_title = true
+symbol_size = 85
+title_color = "#FF9A3C"
 action = ["plugin star-citizen eject"]
 confirm_off = ["plugin star-citizen eject"]
 
 [[button]]
 position = 5
+hide_title = true
 plugin = "star-citizen"
 plugin_value = "gear"
-plugin_text = ""
 `
 	starCitizen = "profiles/sc.toml"
 	theCopy     = "profiles/star-citizen-copy.toml"

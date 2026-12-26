@@ -23,16 +23,26 @@ func errorAt(page, position int, fe *layout.FieldError) buttonErrorOut {
 }
 
 type titleJSON struct {
-	Title     string   `json:"title"`
-	TitleX    *float64 `json:"titleX"`
-	TitleY    *float64 `json:"titleY"`
-	TitleSize string   `json:"titleSize"`
-	Font      string   `json:"font"`
-	Name      bool     `json:"name"`
+	Frame      *bool    `json:"frame"`
+	HideTitle  bool     `json:"hideTitle"`
+	SymbolSize *int     `json:"symbolSize"`
+	TitleColor *string  `json:"titleColor"`
+	Symbol     string   `json:"symbol"`
+	Title      string   `json:"title"`
+	TitleX     *float64 `json:"titleX"`
+	TitleY     *float64 `json:"titleY"`
+	TitleSize  string   `json:"titleSize"`
+	Font       string   `json:"font"`
+	Name       bool     `json:"name"`
 }
 
 func (s *Service) styleOf(t titleJSON) (picture.Style, error) {
-	b, err := layout.PreviewButton(s.d.Dir, layout.FileButton{Page: 1, Title: t.Title, TitleX: t.TitleX, TitleY: t.TitleY, TitleSize: t.TitleSize, Font: t.Font})
+	fb := layout.FileButton{
+		Page: 1, Title: t.Title, TitleX: t.TitleX, TitleY: t.TitleY, TitleSize: t.TitleSize, Font: t.Font,
+		Frame: t.Frame, HideTitle: t.HideTitle, SymbolSize: t.SymbolSize, TitleColor: t.TitleColor,
+	}
+	b, err := layout.PreviewButton(s.d.Dir, fb)
+	b.Symbol = t.Symbol
 	return b.Style(nil), err
 }
 
@@ -53,10 +63,13 @@ func (s *Service) fitName(t titleJSON) (title, size string, err error) {
 }
 
 func (s *Service) titleThatFits(b buttonJSON) string {
-	if b.Picture != "" || b.Plugin != "" {
+	if b.Picture != "" || b.Plugin != "" || b.HideTitle {
 		return b.Title
 	}
-	title, err := s.cutTitle(titleJSON{Title: b.Title, TitleX: b.TitleX, TitleY: b.TitleY, TitleSize: b.TitleSize, Font: b.Font})
+	title, err := s.cutTitle(titleJSON{
+		Title: b.Title, TitleX: b.TitleX, TitleY: b.TitleY, TitleSize: b.TitleSize, Font: b.Font,
+		Frame: b.Frame, Symbol: b.Symbol, SymbolSize: b.SymbolSize, TitleColor: b.TitleColor,
+	})
 	if err != nil || title == b.Title {
 		return b.Title
 	}
@@ -67,7 +80,7 @@ func (s *Service) titleThatFits(b buttonJSON) string {
 }
 
 func cutToFit(b *layout.Button) bool {
-	if b.Picture != "" {
+	if b.Picture != "" || b.HideTitle {
 		return false
 	}
 	title, err := picture.CutTitle(b.Style(nil))

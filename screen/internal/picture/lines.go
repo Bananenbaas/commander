@@ -15,16 +15,8 @@ import (
 )
 
 const (
-	framedMaxW = 106
-	twoTop     = 111
-	tallest    = "\u00c9g"
+	tallest = "\u00c9g"
 )
-
-var nameSizes = map[string][2]int{
-	SizeSmall:  {12, 11},
-	SizeMedium: {16, 12},
-	SizeLarge:  {21, 12},
-}
 
 type titleLine struct {
 	face font.Face
@@ -33,10 +25,9 @@ type titleLine struct {
 }
 
 type wording struct {
-	font        *opentype.Font
-	name, text  string
-	sizes, over [2]int
-	wide        int
+	font       *opentype.Font
+	name, text string
+	placement
 }
 
 func splitTitle(title string) (name, text string) {
@@ -63,18 +54,20 @@ func wordingOf(s Style) (wording, error) {
 	if size == "" {
 		size = SizeMedium
 	}
-	sizes, ok := titleSizes[size]
-	if !ok {
+	if !ValidSize(size) {
 		return wording{}, fmt.Errorf("picture: unknown title size %q", s.TitleSize)
 	}
 	f, err := LoadFont(s.Font)
 	if err != nil {
 		return wording{}, err
 	}
-	w := wording{font: f, sizes: sizes, over: nameSizes[size], wide: titleMaxW}
+	w := wording{font: f, placement: placementOf(s)}
 	w.name, w.text = splitTitle(s.Title)
-	if w.name != "" && s.TitleAt.Set {
-		w.wide = framedMaxW
+	if w.name == "" {
+		w.wide = titleMaxW
+	}
+	if w.middle {
+		w.wrap()
 	}
 	return w, nil
 }
@@ -105,7 +98,7 @@ func (w wording) face(text string, most, least int) (font.Face, int, error) {
 }
 
 func TitleFits(s Style) (bool, error) {
-	if s.Title == "" {
+	if s.HideTitle || s.Title == "" {
 		return true, nil
 	}
 	w, err := wordingOf(s)
@@ -130,7 +123,10 @@ func FitTitle(s Style) (title, size string) {
 	}
 	if ok, err := w.fits(w.text, w.sizes[1]); err != nil || !ok {
 		s.TitleSize = SizeSmall
-		w.sizes, w.over = titleSizes[SizeSmall], nameSizes[SizeSmall]
+		w.placement = placementOf(s)
+		if w.name == "" {
+			w.wide = titleMaxW
+		}
 	}
 	text := w.cut(w.text, w.sizes[1])
 	if w.name == "" {
@@ -173,7 +169,9 @@ func FitName(s Style) (title, size string, err error) {
 	s.Title = w.text
 	var all []wording
 	for _, size := range sizes {
-		w, err := wordingOf(Style{Title: "-\n-", TitleAt: s.TitleAt, TitleSize: size, Font: s.Font})
+		trial := s
+		trial.Title, trial.TitleSize = "-\n-", size
+		w, err := wordingOf(trial)
 		if err != nil {
 			return s.Title, s.TitleSize, err
 		}
@@ -304,6 +302,8 @@ func titleLines(s Style) ([]titleLine, error) {
 		return nil, nil
 	case w.name == "":
 		return w.oneLine(s)
+	case w.middle:
+		return w.centered()
 	}
 	return w.twoLines(s)
 }
@@ -321,14 +321,14 @@ func (w wording) oneLine(s Style) ([]titleLine, error) {
 		return nil, err
 	}
 	wide := font.MeasureString(face, w.text)
-	centerY := fixed.I((bandTop + bandBot) * ss / 2)
+	centerY := fixed.I(w.titleY * ss)
 	x := (fixed.I(W*ss) - wide) / 2
-	if s.TitleAt.Set {
-		x = alongside(s.TitleAt.X, W) - wide/2
-		centerY = alongside(s.TitleAt.Y, H)
+	if w.at.Set {
+		x = alongside(w.at.X, W) - wide/2
+		centerY = alongside(w.at.Y, H)
 	}
 	y := centerY + capHeight(face)/2
-	if s.TitleAt.Set || (s.TitleSize != "" && s.TitleSize != SizeMedium) || (s.Font != "" && s.Font != DefaultFont) {
+	if s.NoFrame || w.at.Set || (s.TitleSize != "" && s.TitleSize != SizeMedium) || (s.Font != "" && s.Font != DefaultFont) {
 		ink, _ := font.BoundString(face, w.text)
 		x = keepInside(x, ink.Min.X, ink.Max.X, fixed.I(W*ss))
 		y = keepInside(y, ink.Min.Y, ink.Max.Y, fixed.I(H*ss))
@@ -370,7 +370,7 @@ func (w wording) slots(most int) (twoSlots, error) {
 func (w wording) twoLines(s Style) ([]titleLine, error) {
 	const outline = 2 * outlineR
 	t, err := w.slots(w.sizes[0])
-	for px := w.sizes[0] - 1; err == nil && !s.TitleAt.Set && px >= w.sizes[1] && t.above+t.caps()+t.deep > fixed.I((H-twoTop-outline)*ss); px-- {
+	for px := w.sizes[0] - 1; err == nil && !w.at.Set && px >= w.sizes[1] && t.above+t.caps()+t.deep > fixed.I((H-w.twoTop-outline)*ss); px-- {
 		t, err = w.slots(px)
 	}
 	if err != nil {
@@ -386,10 +386,10 @@ func (w wording) twoLines(s Style) ([]titleLine, error) {
 	}
 
 	x := fixed.I(W*ss) / 2
-	y := fixed.I((twoTop+H)*ss)/2 + (t.above-t.caps()-t.deep)/2
-	if s.TitleAt.Set {
-		x = alongside(s.TitleAt.X, W)
-		y = alongside(s.TitleAt.Y, H) - t.caps()/2
+	y := fixed.I((w.twoTop+H)*ss)/2 + (t.above-t.caps()-t.deep)/2
+	if w.at.Set {
+		x = alongside(w.at.X, W)
+		y = alongside(w.at.Y, H) - t.caps()/2
 	}
 	lines := []titleLine{
 		{name, w.name, 0, (t.name + capHeight(name)) / 2},

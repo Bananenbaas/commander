@@ -5,6 +5,7 @@ package layout
 import (
 	"bytes"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/BurntSushi/toml"
@@ -38,6 +39,10 @@ type FileButton struct {
 	TitleX      *float64 `toml:"title_x,omitempty"`
 	TitleY      *float64 `toml:"title_y,omitempty"`
 	TitleSize   string   `toml:"title_size,omitempty"`
+	Frame       *bool    `toml:"frame,omitempty"`
+	HideTitle   bool     `toml:"hide_title,omitempty"`
+	SymbolSize  *int     `toml:"symbol_size,omitempty"`
+	TitleColor  *string  `toml:"title_color,omitempty"`
 	Font        string   `toml:"font,omitempty"`
 	Label       string   `toml:"label,omitempty"`
 	Color       string   `toml:"color,omitempty"`
@@ -70,7 +75,10 @@ type ProfileFile struct {
 	Buttons     []FileButton `toml:"button,omitempty"`
 }
 
-func (p *ProfileFile) Encode() ([]byte, error) { return encode(p) }
+func (p ProfileFile) Encode() ([]byte, error) {
+	p.Buttons = savedButtons(p.Buttons)
+	return encode(p)
+}
 
 func DecodeProfileFile(data []byte) (*ProfileFile, error) {
 	var p ProfileFile
@@ -124,9 +132,20 @@ func decodeStrict(data []byte, v any) error {
 	return nil
 }
 
-func (f *File) Encode() ([]byte, error) { return encode(f) }
+func (f File) Encode() ([]byte, error) {
+	f.Buttons = savedButtons(f.Buttons)
+	return encode(f)
+}
 
 func (g *GameFile) Encode() ([]byte, error) { return encode(g) }
+
+func savedButtons(buttons []FileButton) []FileButton {
+	saved := slices.Clone(buttons)
+	for i, b := range buttons {
+		saved[i] = b.ForSave()
+	}
+	return saved
+}
 
 func encode(v any) ([]byte, error) {
 	var buf bytes.Buffer
