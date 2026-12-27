@@ -322,7 +322,62 @@
     }).join("\n");
   }
 
+  function arrived(button, device, page, position, states, same) {
+    var placed = Object.assign({}, button, { page: page, position: position });
+    delete placed.confirmOff;
+    var light = placed.state && states.indexOf(placed.state) < 0 && !same ? placed.state : "";
+    placed.state = light ? "" : placed.state;
+    if (device !== "displaypad" && placed.plugin) {
+      placed.title = placed.title || placed.pluginText.split("{value}")[0].trim();
+      placed.plugin = placed.pluginValue = placed.pluginText = "";
+    }
+    var fits = same || placed.picture ? placed.title : shortened(placed.title || "");
+    var isCut = fits !== (placed.title || "");
+    placed.title = isCut ? fits : placed.title;
+    return { button: placed, light: light, isCut: isCut };
+  }
+
+  function placeGroup(a) {
+    var shape = window.CommanderButtonPlace.shapes[a.to.device];
+    var target = a.target || buttonsOf(a.to);
+    var goesWith = a.group.map(function (at) {
+      return find(a.source.filter(function (b) { return b.page === at.page; }), "position", at.position);
+    });
+    var group = goesWith.filter(function (b) {
+      return shape.can.value || !b.plugin || b.steps.length;
+    });
+    var list = target.buttons.filter(function (b) {
+      return !a.replace || b.page !== a.to.page || b.position !== a.to.positions[0];
+    });
+    var page = a.to.page;
+    var spots = a.to.positions;
+    shape.pages.forEach(function (n) {
+      var free = window.CommanderButtonLanding.empty(shape, n, list);
+      if (!spots && free.length >= group.length) {
+        page = n;
+        var goal = free.indexOf(group[0].position) < 0 ? free[0] : group[0].position;
+        spots = window.CommanderButtonLanding.landing(shape, n, list, group, { columns: a.to.columns, position: group[0].position }, goal, false).spots;
+      }
+    });
+    if (!spots) {
+      var room = shape.pages.reduce(function (sum, n) { return sum + window.CommanderButtonLanding.empty(shape, n, list).length; }, 0);
+      return { ok: false, why: room ? "room" : "full", room: room };
+    }
+    var arrivals = group.map(function (button, i) {
+      var here = arrived(button, a.to.device, page, spots[i], target.states, false);
+      list = list.concat(here.button);
+      return { page: page, position: spots[i], labelDropped: a.device !== a.to.device && !!button.label, lightDropped: here.light, titleCut: here.isCut };
+    });
+    return {
+      ok: true, source: a.mode === "move" ? a.source.filter(function (b) { return group.indexOf(b) < 0; }) : a.source, target: list,
+      file: target.file || "", version: target.version, states: target.states, page: page, position: spots[0], arrivals: arrivals, skipped: goesWith.length - group.length
+    };
+  }
+
   function placeButton(a) {
+    if (a.group) {
+      return placeGroup(a);
+    }
     var same = a.device === a.to.device && a.profile === a.to.profile;
     var target = same ? { version: "", buttons: a.source, states: [] } : a.target || buttonsOf(a.to);
     var chosen = typeof a.to.page === "number";
@@ -340,20 +395,13 @@
     var button = a.source.filter(function (b) {
       return b.page === a.page && b.position === a.position;
     })[0];
-    var placed = Object.assign({}, button, { page: page, position: free });
-    delete placed.confirmOff;
-    var light = placed.state && target.states.indexOf(placed.state) < 0 && !same ? placed.state : "";
-    placed.state = light ? "" : placed.state;
-    if (a.to.device !== "displaypad" && placed.plugin) {
-      placed.title = placed.title || placed.pluginText.split("{value}")[0].trim();
-      placed.plugin = placed.pluginValue = placed.pluginText = "";
-    }
+    var here = arrived(button, a.to.device, page, free, target.states, same);
+    var placed = here.button;
+    var light = here.light;
+    var isCut = here.isCut;
     if (!placed.steps.length && !placed.state && !placed.plugin) {
       return filled("placeButton.taken", { error: "Could not " + a.mode + " the button. Add at least one step first." });
     }
-    var fits = same || placed.picture ? placed.title : shortened(placed.title || "");
-    var isCut = fits !== (placed.title || "");
-    placed.title = isCut ? fits : placed.title;
     var list = target.buttons.concat([placed]);
     return filled("placeButton", {
       source: same ? list : a.mode === "move" ? without(a.source, button) : a.source,

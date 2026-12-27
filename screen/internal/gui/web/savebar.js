@@ -50,5 +50,54 @@
     return measure;
   }
 
-  window.CommanderSaveBar = { keepRoom: keepRoom };
+  var refresh = function () {};
+
+  function buttons(el, row) {
+    return function (key, cls, label, onClick) {
+      var b = el("button", cls, label);
+      b.type = "button";
+      b.setAttribute("data-key", key);
+      b.addEventListener("click", onClick);
+      row.appendChild(b);
+      return b;
+    };
+  }
+
+  function actions(editors, undo, dirty, asking, saving) {
+    var active = editors.filter(function (e) {
+      return !!e.ed.buttonBar;
+    }).map(function (e) {
+      return e.ed.buttonBar();
+    }).find(function (one) {
+      return one.node.getClientRects().length > 0;
+    });
+    undo.action = !asking && active && active.undo;
+    undo.hidden = !dirty || !undo.action;
+    return !saving && !asking && active || {};
+  }
+
+  function busy(buttons, saving) {
+    buttons.forEach(function (b) {
+      if (saving) {
+        b.setAttribute("aria-disabled", "true");
+      } else {
+        b.removeAttribute("aria-disabled");
+      }
+    });
+    if (saving) {
+      buttons[0].setAttribute("aria-busy", "true");
+    } else {
+      buttons[0].removeAttribute("aria-busy");
+    }
+  }
+
+  window.CommanderSaveBar = {
+    keepRoom: keepRoom, buttons: buttons, actions: actions, busy: busy,
+    onRefresh: function (fn) {
+      refresh = fn;
+    },
+    refresh: function () {
+      Promise.resolve().then(refresh);
+    }
+  };
 })();

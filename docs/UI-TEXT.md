@@ -752,6 +752,31 @@ for one device only stands with that device's page.
 - A problem with one of several buttons starts with the name of that button: "Gear: This
   text doesn't fit on the button. Shorten it."
 - "3 buttons selected" stands beside the picture, also for a screen reader.
+- The line under the cards says "Drag one of these buttons to move both. Hold Ctrl
+  while you drag to copy them." With three or more it says "move all 3".
+- The menu of a spot offers Copy, Paste, Copy to..., Move to..., Delete, and Select
+  all. Undo stands beside Save and Discard in the save bar.
+- When the buttons don't fit, the bar says why. For example, "Could not paste 3
+  buttons. This page has only 2 empty spots." A failed copy can also say "Could
+  not copy the button. The spot you chose is taken." For a game profile: "Could not
+  move 3 buttons. All spots in that game profile are taken.", "... Desktop has no page
+  with enough empty spots.", or "... Desktop has only 2 empty spots."
+- After several buttons went to another page, game profile, or device, the bar says
+  where: "Moved 3 buttons to Desktop, page 1." On another device: "Copied 3 buttons to
+  Desktop on the DisplayPad." The page number stands there only when the device has
+  more than one. After Delete: "Deleted 3 buttons."
+- The dialog for several buttons has the heading "Copy 3 buttons to" or "Move 3 buttons
+  to". Its line says "Choose an empty spot. The preview shows the result.", or "Choose
+  a spot. ..." where they can swap. When they don't fit: "This page has only 2 empty
+  spots. Choose another page or game profile." or "These buttons don't fit anywhere else
+  on this page. Choose another page or game profile."
+- What several buttons lose is said once: "The KB7 can't show plugin values, so those
+  buttons show only their name and icon." A button that only shows a value stays behind,
+  and the others go: "One button without steps stays where it is." Afterward: "The KB7
+  can't show plugin values, so one button without steps stayed where it was."
+- Any other button without a step stops all of them: "Could not move 3 buttons. Gear has
+  no steps. Add at least one first." When one changed before its turn: "Could not move 3
+  buttons. One of them changed in the meantime."
 - A new button gets its text from its first step until the user types one. A plugin's
   action with choices gives the action's name with the choice under it:
   "Gravity compensation", and "On" on the second line. The choice "Toggle" gives

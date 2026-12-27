@@ -22,6 +22,7 @@
 
 .main > :not([hidden]):not(.savebar):has(~ .savebar:not([hidden])):not(:has(~ :not([hidden]):not(.savebar))) { margin-bottom: var(--s4); }
 
+.savebar-acts > [hidden],
 .savebar[hidden] { display: none; }
 .savebar.asking { background: color-mix(in srgb, var(--accent) 18%, var(--bg-raised)); }
 
@@ -34,6 +35,7 @@
 
 .savebar-acts {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--s2);
 }
 

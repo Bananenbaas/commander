@@ -125,9 +125,9 @@ func TestSelectSeveralButtons(t *testing.T) {
 			{"Ctrl+A", key("a", withCtrl), "0 1 2 4 6", 2},
 			{"an arrow key", key("ArrowLeft", 0), "1", 1},
 			{"Ctrl+A again", key("a", withCtrl), "0 1 2 4 6", 1},
-			{"Delete", key("Delete", 0), "0 1 2 4 6", 1},
-			{"Esc again", key("Escape", 0), "1", 1},
-			{"Esc with one", key("Escape", 0), "1", 1},
+			{"Delete", key("Delete", 0), "0", 0},
+			{"Esc again", key("Escape", 0), "0", 0},
+			{"Esc with one", key("Escape", 0), "0", 0},
 		},
 		"Esc on an empty place": {
 			{"a click", clicking(at(1)), "1", 1},
@@ -256,33 +256,47 @@ func TestRingOfTheKeyboard(t *testing.T) {
 	})
 }
 
+type groupDrop struct {
+	to             int
+	marked, titles string
+}
+
+func onBoth(d groupDrop) map[string]groupDrop {
+	return map[string]groupDrop{"KB7": d, "DisplayPad": d}
+}
+
 func TestDragWithSeveralSelected(t *testing.T) {
 	each(t, map[string]struct {
 		modifiers, from int
-		to              string
-		marked, titles  string
+		lands           map[string]groupDrop
 	}{
-		"a selected one to an empty place":     {0, 1, at(3), "3", "Gear - Hail Boost Lamp - Map - - - - -"},
-		"a selected one onto another":          {0, 1, at(2), "2", "Gear Hail Boost - Lamp - Map - - - - -"},
-		"one that isn't selected":              {0, 4, at(5), "5", "Gear Boost Hail - - Lamp Map - - - - -"},
-		"a copy of a selected one":             {withCtrl, 1, at(3), "1", "Gear Boost Hail Boost Lamp - Map - - - - -"},
-		"a copy onto a button changes nothing": {withCtrl, 1, at(6), "0 1 2", "Gear Boost Hail - Lamp - Map - - - - -"},
+		"a selected one to an empty spot": {0, 1, map[string]groupDrop{
+			"KB7":        {3, "3 4 5", "- Lamp - Gear Boost Hail Map - - - - -"},
+			"DisplayPad": {3, "2 3 4", "Lamp - Gear Boost Hail - Map - - - - -"},
+		}},
+		"stops at the right edge": {0, 1, map[string]groupDrop{
+			"KB7":        {2, "0 1 2", "Gear Boost Hail - Lamp - Map - - - - -"},
+			"DisplayPad": {5, "3 4 5", "- Lamp - Gear Boost Hail Map - - - - -"},
+		}},
+		"one outside the group":    {0, 4, onBoth(groupDrop{5, "5", "Gear Boost Hail - - Lamp Map - - - - -"})},
+		"a copy fills empty spots": {withCtrl, 1, onBoth(groupDrop{3, "3 5 7", "Gear Boost Hail Gear Lamp Boost Map Hail - - - -"})},
+		"a copy onto a taken spot": {withCtrl, 1, onBoth(groupDrop{6, "0 1 2", "Gear Boost Hail - Lamp - Map - - - - -"})},
 	}, func(t *testing.T, c struct {
 		modifiers, from int
-		to              string
-		marked, titles  string
+		lands           map[string]groupDrop
 	}) {
-		for _, on := range bothDevices {
+		for name, on := range bothDevices {
 			p := onSeveral(t, on, screen{})
 			selecting(0, 1, 2)(p)
-			p.dragWith(c.modifiers, at(c.from), c.to, still)
+			want := c.lands[name]
+			p.dragWith(c.modifiers, at(c.from), at(want.to), still)
 			p.forward(time.Second)
-			same(t, on.page+": the buttons", p.titlesShown(), c.titles)
-			same(t, on.page+": the selected places", p.marked(), c.marked)
+			same(t, name+": the buttons", p.titlesShown(), want.titles)
+			same(t, name+": the selected places", p.marked(), want.marked)
 		}
 	})
 	p := onSeveral(t, bothDevices["KB7"], screen{})
-	selecting(0, 1, 2)(p)
+	selecting(0, 2, 4)(p)
 	p.dragWith(0, at(1), keyed("profile:0"), still)
 	p.forward(time.Second)
 	same(t, "the buttons of the game profile it went to", p.titlesShown(), "Gear Boost Hail Boost Lamp - Map - - - - -")
@@ -328,10 +342,11 @@ func TestPageOfSeveralButtons(t *testing.T) {
 
 		selecting(0, 1, 2)(p)
 		same(t, "the line", p.say(selectedSay), "3 buttons selected")
-		same(t, "the lines with three", p.say(".bnote"), escHint)
-		for _, key := range []string{deleteButton, copyButton, moveButton, changeDoes} {
-			same(t, key+" with three", p.visible(key), false)
+		same(t, "the lines with three", p.say(".bnote"), escHint+" / Drag one of these buttons to move all 3. Hold Ctrl while you drag to copy them.")
+		for _, key := range []string{copyButton, moveButton, deleteButton} {
+			same(t, key+" with three", p.visible(key), true)
 		}
+		same(t, "Change of what they do", p.visible(changeDoes), false)
 		var pictures []bool
 		p.js(`Array.from(document.querySelectorAll(`+text(t, largeMany+" > img")+`)).map(function (n) { return testPage.shows(n) && /^data:image/.test(n.src); })`, &pictures)
 		same(t, "the pictures in the large one", pictures, []bool{true, true, true})

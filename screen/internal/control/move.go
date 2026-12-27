@@ -62,11 +62,15 @@ func (e errNoPlace) Error() string {
 	return moveFullText
 }
 
-func pickPlace(mode, device string, buttons []buttonJSON, want *[2]int) ([2]int, error) {
-	places := kb7Places()
+func placesOf(device string) [][2]int {
 	if device == devicePad {
-		places = padPlaces()
+		return padPlaces()
 	}
+	return kb7Places()
+}
+
+func pickPlace(mode, device string, buttons []buttonJSON, want *[2]int) ([2]int, error) {
+	places := placesOf(device)
 	if want != nil && !slices.Contains(places, *want) {
 		return [2]int{}, fmt.Errorf("there is no place at page %d position %d", want[0], want[1])
 	}
@@ -103,8 +107,12 @@ type errOutside struct {
 }
 
 func (e errOutside) Error() string {
+	return "Could not " + e.mode + " the button. " + e.reason()
+}
+
+func (e errOutside) reason() string {
 	why := e.err.Error()
-	return "Could not " + e.mode + " the button. " + strings.ToUpper(why[:1]) + why[1:] + "."
+	return strings.ToUpper(why[:1]) + why[1:] + "."
 }
 
 func checkFilesIn(mode string, b buttonJSON, target []buttonJSON) error {
@@ -203,12 +211,16 @@ type placeArgs struct {
 	Profile  json.RawMessage `json:"profile"`
 	Page     int             `json:"page"`
 	Position int             `json:"position"`
+	Group    []buttonPlace   `json:"group"`
+	Replace  bool            `json:"replace"`
 	Source   []buttonJSON    `json:"source"`
 	To       struct {
-		Device   string          `json:"device"`
-		Profile  json.RawMessage `json:"profile"`
-		Page     *int            `json:"page"`
-		Position *int            `json:"position"`
+		Device    string          `json:"device"`
+		Profile   json.RawMessage `json:"profile"`
+		Page      *int            `json:"page"`
+		Position  *int            `json:"position"`
+		Positions []int           `json:"positions"`
+		Columns   int             `json:"columns"`
 	} `json:"to"`
 	Target *struct {
 		Version string       `json:"version"`
@@ -230,16 +242,20 @@ func (s *Service) placeButton(args json.RawMessage) (any, error) {
 			return nil, fmt.Errorf("placeButton: %s is not available", s.kb7Naming().InSentence())
 		}
 	}
-	if (a.To.Page == nil) != (a.To.Position == nil) {
+	if a.Group == nil && (a.To.Page == nil) != (a.To.Position == nil) {
 		return nil, errors.New("placeButton: bad arguments: page and position go together")
 	}
 	var want *[2]int
-	if a.To.Page != nil {
+	if a.Group == nil && a.To.Page != nil {
 		want = &[2]int{*a.To.Page, *a.To.Position}
 	}
 	same := a.Device == a.To.Device && string(a.Profile) == string(a.To.Profile)
+	if same && a.Group != nil {
+		return nil, errors.New("placeButton: several buttons stay within their game profile by the window's own work")
+	}
 	file, version, states := "", "", []string{}
 	var target []buttonJSON
+	pad := a.To.Device == devicePad
 	switch {
 	case a.Target != nil:
 		version, target = a.Target.Version, a.Target.Buttons
@@ -247,7 +263,7 @@ func (s *Service) placeButton(args json.RawMessage) (any, error) {
 			states = a.Target.States
 		}
 	case same:
-	case a.To.Device == devicePad:
+	case pad:
 		out, err := s.padCall("placeButton", profileArgs(devicePad, a.To.Profile), s.padProfile)
 		if err != nil {
 			return nil, err
@@ -265,28 +281,38 @@ func (s *Service) placeButton(args json.RawMessage) (any, error) {
 	if target == nil {
 		target = []buttonJSON{}
 	}
+	if a.Group != nil {
+		out, err := s.placeGroup(a, target, states, pad)
+		if err != nil {
+			return placementError(err)
+		}
+		out["file"], out["version"], out["states"] = file, version, states
+		return out, nil
+	}
 	got, err := place(a.Mode, a.Device, a.Page, a.Position, a.Source, a.To.Device, target, states, same, want)
-	var full errNoPlace
-	var noStep errNoStep
-	var outside errOutside
-	if errors.As(err, &full) || errors.As(err, &noStep) || errors.As(err, &outside) {
-		return map[string]any{"ok": false, "error": err.Error()}, nil
-	}
 	if err != nil {
-		return nil, fmt.Errorf("placeButton: %w", err)
+		return placementError(err)
 	}
-	titleCut := false
-	if !same {
-		arrived := &got.target[len(got.target)-1]
-		title := s.titleThatFits(*arrived, a.To.Device)
-		titleCut = title != arrived.Title
-		arrived.Title = title
-	}
+	titleCut := !same && s.shortenTitle(&got.target[len(got.target)-1], a.To.Device)
 	return map[string]any{
 		"ok": true, "source": got.source, "target": got.target,
 		"file": file, "version": version, "states": states, "labelDropped": got.labelDropped, "lightDropped": got.lightDropped, "titleCut": titleCut,
 		"page": got.page, "position": got.position,
 	}, nil
+}
+
+func placementError(err error) (any, error) {
+	var full errNoPlace
+	var noStep errNoStep
+	var outside errOutside
+	var refused groupRefused
+	if errors.As(err, &refused) {
+		return refused.answer(), nil
+	}
+	if errors.As(err, &full) || errors.As(err, &noStep) || errors.As(err, &outside) {
+		return map[string]any{"ok": false, "error": err.Error()}, nil
+	}
+	return nil, fmt.Errorf("placeButton: %w", err)
 }
 
 func profileArgs(device string, profile json.RawMessage) json.RawMessage {

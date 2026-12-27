@@ -56,6 +56,7 @@
     var D = window.CommanderButtonDraft;
     var node = el("div", "bplaces");
     var page = device.pages[0];
+    var menu = function () {};
     var picked = window.CommanderButtonSelection.create(function (position) {
       return !!store.at(page, position);
     });
@@ -70,6 +71,10 @@
     node.addEventListener("pointerdown", function () {
       node.classList.remove("keyed");
     });
+    var drag = window.CommanderButtonDrag.create(el, node, store, picked, {
+      page: function () { return page; },
+      press: press, tell: tell, takeDrops: takeDrops, land: land
+    });
     var all = places(device).map(function (at) {
       return makePlace(at);
     });
@@ -83,6 +88,18 @@
       var flag = el("span", "bflag");
       flag.appendChild(window.CommanderSigns.sign("warning"));
       button.appendChild(flag);
+      button.setAttribute("aria-haspopup", "menu");
+      button.addEventListener("contextmenu", function (e) {
+        e.preventDefault();
+        if (picked.places().indexOf(at.position) < 0) {
+          picked.one(at.position);
+        } else {
+          picked.go(at.position);
+        }
+        tell();
+        button.focus();
+        menu(button, e);
+      });
       button.addEventListener("click", function (e) {
         if (e.detail) {
           press(e, at.position);
@@ -93,38 +110,8 @@
       button.addEventListener("keydown", function (e) {
         onKey(e, at);
       });
-      makeDraggable(button, at.position);
+      drag.attach(button, at.position);
       return Object.assign(tile, { at: at, flag: flag });
-    }
-
-    function makeDraggable(button, position) {
-      button.addEventListener("dragstart", function (e) {
-        store.grab({ page: page, position: position });
-        e.dataTransfer.effectAllowed = "copyMove";
-        e.dataTransfer.setData("text/plain", String(position));
-        button.classList.add("dragging");
-      });
-      button.addEventListener("dragend", function () {
-        store.letGo();
-        button.classList.remove("dragging");
-      });
-      takeDrops(button, function (e, from) {
-        if (D.samePlace(from, { page: page, position: position })) {
-          return "click";
-        }
-        return !e.ctrlKey ? "move" : store.at(page, position) ? "" : "copy";
-      }, function (how, from, e) {
-        var to = { page: page, position: position };
-        if (how === "click") {
-          press(e, position);
-        } else if (how === "copy") {
-          onlyThis(from.position);
-          store.copy(from, to);
-        } else {
-          picked.moved(from.position, position);
-          store.move(from, to);
-        }
-      });
     }
 
     function onlyThis(position) {
@@ -140,7 +127,9 @@
       }
       n.addEventListener("dragover", function (e) {
         var effect = how(e);
-        n.classList.toggle("drop", !!effect && effect !== "click");
+        if (!node.contains(n)) {
+          n.classList.toggle("drop", !!effect);
+        }
         if (effect) {
           e.preventDefault();
           e.dataTransfer.dropEffect = effect !== "click" ? effect : e.ctrlKey ? "copy" : "move";
@@ -166,7 +155,9 @@
       takeDrops(n, function (e) {
         return profile === store.profile() ? "" : e.ctrlKey ? "copy" : "move";
       }, function (how, from) {
-        onlyThis(from.position);
+        if (from.group.length < 2) {
+          onlyThis(from.position);
+        }
         store.place(how, from, device.id, profile, null).then(function (went) {
           if (!went && store.error()) {
             failed();
@@ -180,7 +171,7 @@
         clearTimeout(landed.timer);
       }
       landed = {
-        page: at.page, position: at.position,
+        page: at.page, positions: at.positions || [at.position],
         timer: setTimeout(function () {
           landed = null;
           all.forEach(drawPlace);
@@ -263,7 +254,7 @@
       }));
       p.node.hidden = !shown;
       p.node.draggable = !!button;
-      p.node.classList.toggle("landed", !!landed && landed.page === page && landed.position === position);
+      p.node.classList.toggle("landed", !!landed && landed.page === page && landed.positions.indexOf(position) >= 0);
       p.node.classList.toggle("flagged", faults.length > 0);
       p.flag.hidden = !faults.length || !!error;
       p.node.setAttribute("aria-pressed", chosen.indexOf(position) >= 0 ? "true" : "false");
@@ -280,7 +271,14 @@
       },
       places: picked.places,
       here: picked.here,
+      onMenu: function (fn) {
+        menu = fn;
+      },
       choose: choose,
+      group: function (positions, at) {
+        picked.group(positions, at);
+        tell();
+      },
       every: function () {
         picked.every(all.map(function (p) {
           return p.at.position;

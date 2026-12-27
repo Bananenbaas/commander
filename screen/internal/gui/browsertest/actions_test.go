@@ -171,6 +171,7 @@ func (p *page) drag(selector string, by float64, end func()) {
 
 var keyCodes = map[string]int{
 	"Tab": 9, "Enter": 13, "Escape": 27, " ": 32, "End": 35, "Home": 36, "ArrowLeft": 37, "ArrowUp": 38, "ArrowRight": 39, "ArrowDown": 40, "s": 83,
+	"Delete": 46, "c": 67, "v": 86, "z": 90, "ContextMenu": 93, "F10": 121,
 }
 
 const (

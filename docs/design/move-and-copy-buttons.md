@@ -9,10 +9,52 @@ or copy one to another place, another game profile, or the other device
 (the KB7's screen buttons and the DisplayPad's buttons), instead of making it
 again.
 
+## On the Buttons page
+
+The grid uses the page's device description. The rules for a drop and its
+preview are in `buttons/landing.js`. A group moves as far as the grid edge.
+A button in its way takes the spot that opens up behind it, following the
+move back through the group. Hold Ctrl to copy to empty spots.
+
+Copy keeps a snapshot in the window. Paste works on another page, game
+profile, or device. Outside the game profile the buttons came from it goes
+through `placeButton`, as Copy to... does, so the same things are left out
+and checked. One copy can replace one selected button.
+Several copies go to empty spots. The page tries their shape first, then
+fills empty spots from the chosen spot, going back to the start as needed.
+When the group doesn't fit, the save bar gives the reason.
+
+Undo in the save bar or Ctrl+Z on the grid takes back one move, copy,
+paste, or deletion at a time. Save and Discard end that history.
+A move or copy to another page of the same game profile is one such change.
+One to another game profile or device isn't: only Discard takes that back.
+
+### Several buttons to another page, game profile, or device
+
+- `placeButton` takes a list, `group`, with the page and position of each
+  button (`internal/control/movegroup.go`). Either all are placed or none. The
+  answer has one `why` (`full`, `room`, `taken`, `step`, or `file`), and
+  `buttons/words.js` makes the sentence. Every rule for one button holds for
+  each of them.
+- A button that only shows a plugin value has no step. It stays where it is
+  when the other device can't show values, and the others go. The answer
+  counts them in `skipped`.
+- The window sends the chosen spots. For a drop on a game profile it sends none:
+  the buttons then go to the first page with enough empty spots, in their own
+  arrangement where that fits, else to the empty spots from there on.
+- The rules of the dialog are in `buttons/goals.js`, for one button and for
+  several. For several the grid shows the result at the spot under the pointer
+  or the keyboard, before the choice. It isn't drawn again between pressing and
+  letting go of the mouse button, or the click would get lost.
+- What waits for Go's answer, or for a save, is in `buttons/sending.js`.
+- While several buttons are dragged, the pointer carries the picture of the one
+  that was grabbed, the edges of up to two more, and the number.
+
 ## Goals
 
-1. **Within a page:** drag a button to another place. On a place that holds
-   a button, the two change places.
+1. **Within a page:** drag a selected button to move the selection together.
+   A button outside the selection moves by itself. A right-click or the Menu
+   key opens the actions for that spot.
 2. **To another game profile of the same device:** drag a button onto a game
    profile's chip above the tabs; it moves to the first free place of that
    game profile (on the KB7: the first free place on page 1, then 2, then

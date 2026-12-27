@@ -2603,14 +2603,12 @@
   var saveBarText = el("p", "savebar-text");
   saveBarText.setAttribute("aria-live", "polite");
   var saveBarActs = el("div", "savebar-acts");
-  function barButton(key, cls, label, onClick) {
-    var b = el("button", cls, label);
-    b.type = "button";
-    b.setAttribute("data-key", key);
-    b.addEventListener("click", onClick);
-    saveBarActs.appendChild(b);
-    return b;
-  }
+  var barButton = window.CommanderSaveBar.buttons(el, saveBarActs);
+  var undoBtn = barButton("save:undo", "btn", window.CommanderButtonWords.page.undo, function () {
+    if (!app.savingAll && !undoBtn.hidden && undoBtn.action) {
+      undoBtn.action();
+    }
+  });
   var saveAllBtn = barButton("save:all", "btn primary", "Save", saveAll);
   var discardAllBtn = barButton("save:discard", "btn", "Discard", discardAll);
   var keepBtn = barButton("save:keep", "btn", "Keep editing", keepEditing);
@@ -2623,6 +2621,16 @@
   saveBar.appendChild(saveBarText);
   saveBar.appendChild(saveBarActs);
   var measureBar = window.CommanderSaveBar.keepRoom(main, saveBar);
+  window.CommanderSaveBar.onRefresh(function () {
+    var focused = document.activeElement;
+    drawSaveBar();
+    keepBarFocus(focused);
+  });
+  function keepBarFocus(focused) {
+    if (saveBar.contains(focused) && !focusable(focused)) {
+      focusBack(barFrom, barFromKey);
+    }
+  }
   var barFrom = null;
   var barFromKey = "";
   saveBar.addEventListener("focusin", function (e) {
@@ -2829,31 +2837,22 @@
     var dirty = dirtyEditors().length > 0;
     closing.tell(false);
     var asking = !!app.leaving && dirty;
-    saveBar.hidden = !dirty;
+    var state = window.CommanderSaveBar.actions(editors(), undoBtn, dirty, asking, app.savingAll);
+    saveBar.hidden = !dirty && !state.says;
     saveBar.classList.toggle("asking", asking);
-    var text = unsavedText() + (asking ? " Save or discard them to continue." : "");
+    var text = state.says || unsavedText() + (asking ? " Save or discard them to continue." : "");
     if (saveBarText.textContent !== text) {
       saveBarText.textContent = text;
     }
-    if (asking) {
+    if (asking || state.says) {
       saveBarText.setAttribute("role", "alert");
     } else {
       saveBarText.removeAttribute("role");
     }
+    saveAllBtn.hidden = discardAllBtn.hidden = !dirty;
     keepBtn.hidden = !asking;
     saveAllBtn.textContent = app.savingAll ? "Saving" : "Save";
-    [saveAllBtn, discardAllBtn, keepBtn].forEach(function (b) {
-      if (app.savingAll) {
-        b.setAttribute("aria-disabled", "true");
-      } else {
-        b.removeAttribute("aria-disabled");
-      }
-    });
-    if (app.savingAll) {
-      saveAllBtn.setAttribute("aria-busy", "true");
-    } else {
-      saveAllBtn.removeAttribute("aria-busy");
-    }
+    window.CommanderSaveBar.busy([saveAllBtn, discardAllBtn, keepBtn, undoBtn], app.savingAll);
   }
 
   // shownProfile is the KB7 profile for the Buttons tab: one just made or
@@ -4846,9 +4845,9 @@
     if (!asks) {
       out.push(saveBar);
     }
-    drawSaveBar();
     var top = main.scrollTop;
     window.CommanderCommon.replaceKeeping(main, out);
+    drawSaveBar();
     main.scrollTop = top;
     // Keys are recorded only while their tab is shown.
     kb7Editors().forEach(function (e) {
@@ -4976,9 +4975,7 @@
         again.focus({ preventScroll: true });
       }
     }
-    if (saveBar.contains(focused) && !focusable(focused)) {
-      focusBack(barFrom, barFromKey);
-    }
+    keepBarFocus(focused);
   }
 
   // Start

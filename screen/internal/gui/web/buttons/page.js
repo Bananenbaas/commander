@@ -23,6 +23,12 @@
     };
   }
 
+  function fill(node, inside) {
+    inside.forEach(function (n) {
+      node.appendChild(n);
+    });
+  }
+
   function say(n, text) {
     if (n.textContent !== text) {
       n.textContent = text;
@@ -79,11 +85,16 @@
   }
 
   function followKeys(node, isFree, grid) {
+    node.addEventListener("keydown", function (e) {
+      if (e.repeat && e.key === "Enter") {
+        e.preventDefault();
+      }
+    });
     document.addEventListener("keydown", function (e) {
       var isAll = e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "a";
       var isBack = e.key === "Escape" && grid.places().length > 1;
       if (e.defaultPrevented || !isAll && !isBack || !isFree() || document.querySelector("dialog[open]") ||
-        e.target !== document.body && !node.contains(e.target)) {
+        e.target !== document.body && !node.contains(e.target) || e.target.closest("input, textarea, select, [contenteditable]")) {
         return;
       }
       e.preventDefault();
@@ -135,7 +146,12 @@
       node.appendChild(button);
     });
     node.appendChild(window.CommanderFields.small({ key: "button:delete", text: words.remove, sign: "bin", danger: true, onClick: remove }));
-    return node;
+    return {
+      node: node,
+      draw: function (count) {
+        node.hidden = !count;
+      }
+    };
   }
 
   function selectionOf(store, grid) {
@@ -162,6 +178,45 @@
     };
   }
 
+  function arrivalsOf(store, grid) {
+    var waiting = null;
+    return {
+      wait: function (at) {
+        waiting = at && at.positions.length > 1 && grid.page() === at.page ? at : null;
+      },
+      look: function () {
+        var at = waiting;
+        var said = store.said();
+        if (at && store.saved()) {
+          waiting = null;
+          grid.group(at.positions, at.position);
+          store.say(said);
+        }
+      }
+    };
+  }
+
+  function dirtyNotice(api, store) {
+    var wasDirty = false;
+    var lastBar = "false ";
+    function tellDirty() {
+      var dirty = store.dirty();
+      var bar = [store.canUndo(), store.said()].join(" ");
+      if (bar !== lastBar) {
+        lastBar = bar;
+        window.CommanderSaveBar.refresh();
+      }
+      if (dirty !== wasDirty) {
+        wasDirty = dirty;
+        if (api.onDirtyChange) {
+          api.onDirtyChange(dirty);
+        }
+      }
+    }
+
+    return tellDirty;
+  }
+
   function create(api) {
     var el = api.el;
     var device = api.device;
@@ -185,11 +240,9 @@
     var large = largeView(el, pictures);
     var selected = el("p", "note bselected");
     var picked = el("div", "bpicked");
-    var actions = actionsOf(el, words, function (how) {
-      whenPlaced(function () {
-        goals.open(how);
-      });
-    }, deleteChosen);
+    var beside = el("div", "bpicked-side");
+    var commands = window.CommanderButtonCommands.create(grid, store, selection, isFree, sendTo);
+    var actions = actionsOf(el, words, sendTo, commands.remove);
     var notes = el("div", "bnote");
     var lines = {
       outside: el("p", "note error warm"), error: el("p", "note error"), saved: el("p", "note bsaid"),
@@ -198,6 +251,7 @@
     var count = el("span", "bcount");
     var pages = pageRow(el, device, words, grid, turnTo);
     selected.setAttribute("role", "status");
+    selected.setAttribute("aria-atomic", "true");
     board.appendChild(grid.node);
     if (pages) {
       board.appendChild(pages.node);
@@ -207,24 +261,20 @@
         change(1);
       }
     });
-    [large.node, actions, selected].forEach(function (n) {
-      picked.appendChild(n);
-    });
-    [board, picked, cards.node].forEach(function (n) {
-      set.appendChild(n);
-    });
+    fill(beside, [actions.node, selected]);
+    fill(picked, [large.node, beside]);
+    fill(set, [board, picked, cards.node]);
     notes.setAttribute("aria-live", "polite");
     Object.keys(lines).forEach(function (name) {
       notes.appendChild(lines[name]);
     });
-    [problem, set, notes].forEach(function (n) {
-      node.appendChild(n);
-    });
+    fill(node, [problem, set, notes]);
     node.style.setProperty("--columns", String(device.columns));
     var view = null;
     var waits = false;
-    var wasDirty = false;
+    var tellDirty = dirtyNotice(api, store);
     var asked = 0;
+    var arrivals = arrivalsOf(store, grid);
     var news = newLines(store, lines, isFree);
     var watch = new ResizeObserver(size);
     var notDrawn = "";
@@ -266,6 +316,12 @@
       whenPlaced(function () {
         open(step, back);
       }, selection.places());
+    }
+
+    function sendTo(how) {
+      whenPlaced(function () {
+        goals.open(how);
+      });
     }
 
     function whenPlaced(then, all) {
@@ -333,11 +389,6 @@
       });
     }
 
-    function deleteChosen() {
-      store.remove({ page: grid.page(), position: grid.position() });
-      grid.focus();
-    }
-
     function turnTo(page) {
       if (page !== grid.page()) {
         grid.choose(page, 0);
@@ -351,17 +402,7 @@
       say(lines.saved, shown ? store.notes().join("\n") : "");
       say(lines.device, shown && device.line ? device.line(saved, store.profile()) : "");
       say(lines.select, !shown ? "" : grid.places().length > 1 ? several.back : several.how);
-      say(lines.hint, shown && grid.places().length < 2 ? words.dragging : "");
-    }
-
-    function tellDirty() {
-      var dirty = store.dirty();
-      if (dirty !== wasDirty) {
-        wasDirty = dirty;
-        if (api.onDirtyChange) {
-          api.onDirtyChange(dirty);
-        }
-      }
+      say(lines.hint, !shown ? "" : grid.places().length > 1 ? several.drag(grid.places().length) : words.dragging);
     }
 
     function saveWaiting() {
@@ -403,13 +444,14 @@
       if (pages) {
         pages.draw();
       }
-      actions.hidden = buttons.length !== 1;
+      actions.draw(buttons.length);
       window.CommanderFields.setText(selected, many ? several.selected(buttons.length) : "");
       goals.refresh();
       cards.draw(buttons, errorsOf(many ? [] : store.errorsAt(grid.page(), grid.position()), notDrawn));
     }
 
     store.onChange(function (fresh) {
+      commands.close();
       if (store.problem()) {
         goals.close();
         if (!popup.saving()) {
@@ -420,17 +462,18 @@
         pictures.again();
         cards.again();
       }
+      arrivals.look();
       draw();
-    });
-    node.addEventListener("keydown", function (e) {
-      if (e.repeat && e.key === "Enter") {
-        e.preventDefault();
-      }
     });
     followKeys(node, isFree, grid);
     node.addEventListener("dragend", news.look);
     pictures.onDrawn(drawNews);
-    grid.onChoose(draw);
+    grid.onChoose(function () {
+      commands.close();
+      arrivals.wait(null);
+      store.say("");
+      draw();
+    });
     grid.onOpen(change);
     grid.onFailed(placingFailed);
     cards.onChange(change);
@@ -438,6 +481,8 @@
       if (turn) {
         grid.choose(at.page, at.position);
       }
+      arrivals.wait(at);
+      arrivals.look();
       grid.land(at);
     });
     draw();
@@ -462,6 +507,9 @@
         store.refresh();
       },
       dirty: store.dirty,
+      buttonBar: function () {
+        return { node: node, undo: store.canUndo() ? commands.undo : null, says: store.said() };
+      },
       save: function () {
         return popup.changed() ? popup.save().then(function (ok) {
           return ok && saveWaiting();
@@ -474,8 +522,12 @@
       dropOn: function (n, profile) {
         grid.dropOn(n, profile);
       },
-      putAway: goals.close,
+      putAway: function () {
+        commands.close();
+        goals.close();
+      },
       stopRecording: function () {
+        commands.close();
         goals.close();
         popup.away();
         if (grid.places().length > 1) {

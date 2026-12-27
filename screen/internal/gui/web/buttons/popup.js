@@ -434,7 +434,7 @@
 
     function focus() {
       if (p.bar) {
-        p.bar.querySelector("button").focus();
+        p.bar.querySelector("button:not([hidden])").focus();
         return;
       }
       if (ui.dialog.contains(p.from)) {

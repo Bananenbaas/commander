@@ -37,17 +37,27 @@
 
 .bpage {
   --keyboard: var(--focus);
+  --carried: var(--text);
+  --behind-it: var(--text-muted);
   container-type: inline-size;
   max-width: 1100px;
   color: var(--text);
 }
 
 :root[data-theme="light"] :is(.bpage, .bmap) { --frame: var(--focus); }
-:root[data-theme="light"] .bpage { --keyboard: var(--text); }
+:root[data-theme="light"] .bpage {
+  --keyboard: var(--text);
+  --carried: var(--bg-raised);
+  --behind-it: var(--bg-raised);
+}
 
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) :is(.bpage, .bmap) { --frame: var(--focus); }
-  :root:not([data-theme]) .bpage { --keyboard: var(--text); }
+  :root:not([data-theme]) .bpage {
+    --keyboard: var(--text);
+    --carried: var(--bg-raised);
+    --behind-it: var(--bg-raised);
+  }
 }
 
 
@@ -99,6 +109,75 @@
 .bplaces .bplace.landed { outline: 2px solid var(--focus); }
 
 .bplaces .bplace.drop:not(.empty) { outline: 2px dashed var(--focus); }
+.bplaces.keyed .bplace.drop:focus { outline-style: dashed; }
+
+.bplaces .bplace.dragging { opacity: 1; }
+.bplaces .bplace.dragging > *,
+.bplaces .bplace.dragging::after { opacity: 0.5; }
+.bplaces:has(.dragging) .bplace.landed { animation: none; }
+
+.bcarry {
+  position: fixed;
+  top: 0;
+  left: -120px;
+  padding: 10px 14px 8px 0;
+  pointer-events: none;
+}
+
+.bcarry-stack {
+  position: relative;
+  width: var(--wide);
+  aspect-ratio: var(--ratio);
+}
+
+.bcarry-face,
+.bcarry-edge {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--carried);
+  background: var(--button-back);
+}
+
+.bcarry-edge {
+  border-color: var(--behind-it);
+  transform: translate(calc(var(--behind) * 4px), calc(var(--behind) * 4px));
+}
+
+.bcarry-face > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.bcarry-name {
+  position: absolute;
+  inset: 0;
+  padding: 0 var(--s1);
+  overflow: hidden;
+  background: var(--bg-raised);
+  color: var(--text);
+  font-size: var(--t-note);
+  line-height: 60px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bdrag-count {
+  position: absolute;
+  top: -10px;
+  right: -14px;
+  box-sizing: border-box;
+  min-width: 24px;
+  padding: 0 6px;
+  border-radius: var(--r-ctl);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: var(--t-body);
+  font-weight: 600;
+  line-height: 24px;
+  text-align: center;
+}
 
 @media (prefers-reduced-motion: no-preference) {
   .bplaces .bplace.landed { animation: bplace-landed 1.2s ease-out forwards; }
@@ -194,7 +273,61 @@
   min-width: 0;
 }
 
-.bactions[hidden] { display: none; }
+.bspot-menu {
+  position: fixed;
+  z-index: 20;
+  min-width: min(100%, 190px);
+  max-width: calc(100vw - var(--s4));
+  max-height: calc(100vh - var(--s4));
+  overflow: auto;
+  padding: var(--s1);
+  border: 1px solid var(--text-muted);
+  border-radius: var(--r-tile);
+  background: var(--bg-raised);
+  color: var(--text);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--bg-sunk) 70%, transparent);
+}
+
+.bspot-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 var(--s3);
+  gap: var(--s5);
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+.bspot-menu button:enabled:hover { background: var(--glow); }
+.bspot-menu button:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+  background: var(--glow);
+}
+
+.bspot-menu button:disabled,
+.bspot-menu kbd { color: var(--text-muted); }
+.bspot-menu button:focus kbd,
+.bspot-menu button:enabled:hover kbd { color: var(--text); }
+.bspot-menu kbd { font: var(--t-note) var(--sans); }
+
+.bactions[hidden],
+.bactions > [hidden] { display: none; }
+
+.bpicked-side {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: var(--s3) var(--card-gap);
+  min-width: 0;
+}
 
 .baction {
   --cut: 8px;
@@ -404,6 +537,8 @@
 .bmap-lost:empty { position: absolute; }
 .bmap-lost:not(:empty) + .bmap-line { margin-top: var(--s3); }
 .bmap-line { margin: var(--card-gap) 0 var(--s3); }
+.bmap-line:has(+ .bmap-lost:not(:empty)) { margin-bottom: var(--s1); }
+.bmap-line + .bmap-lost { margin: 0 0 var(--s3); }
 .bmap-line.error { color: var(--bad-text); }
 .bmap > .row { margin-top: var(--card-gap); }
 
@@ -412,4 +547,11 @@
   cursor: default;
 }
 
-.bmap .bplace.here { opacity: 1; }
+.bmap .bplace:is(.here, .lands),
+.bmap .swaps > .bplace { opacity: 1; }
+
+.bmap .bplace.lands {
+  --edge-rest: var(--frame);
+  --edge-hover: var(--frame);
+  border-width: 3px;
+}
