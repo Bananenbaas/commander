@@ -10,6 +10,8 @@ Commander is one open-source program for your gaming devices. It replaces
 the software each maker ships with them. Buttons, pictures, lighting, and game
 profiles, in one window, on Windows.
 
+Website: [commander.work](https://commander.work). getcommander.app takes you there too.
+
 > The hardware belongs to you, so the software should too. No accounts, no
 > telemetry, and no row of programs in the system tray.
 
