@@ -6,6 +6,17 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- A privacy statement on the project site, for the site and for Commander.
+
+### Changed
+- The project site has a new design and a shorter front page. What works on
+  each device, and how to help add one, now have their own pages. The front
+  page has a keyboard you can type on, with lighting layers to switch on and
+  off.
+- The project site counts a visit only after you say yes. It doesn't ask when
+  your browser asks sites not to track you.
+
 ## [0.3.0-beta.3] - 2026-12-25
 
 ### Highlights

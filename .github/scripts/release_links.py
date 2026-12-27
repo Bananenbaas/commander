@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Point the download buttons of the project site at the newest release.
 
-Usage: python3 release_links.py <releases.json> <index.html>
+Usage: python3 release_links.py <releases.json> <page.html>...
 
 releases.json is the answer of GET /repos/{owner}/{repo}/releases, newest
-first, pre-releases included. index.html is changed in place: a link with
+first, pre-releases included. Each page is changed in place: a link with
 data-asset="<key>" right before its href gets the URL of the newest
 release's matching file, and the text between <!-- release:begin --> and
 <!-- release:end --> names that version. When the list is empty or cannot
@@ -88,7 +88,9 @@ def apply(page, releases):
     def link(match):
         key = match[1]
         if key not in found:
-            warnings.append(f"{release['tag_name']} has no file for '{key}'; it links to the releases page.")
+            warning = f"{release['tag_name']} has no file for '{key}'; it links to the releases page."
+            if warning not in warnings:
+                warnings.append(warning)
             return match[0]
         return f'data-asset="{key}" href="{html.escape(found[key])}"'
 
@@ -98,11 +100,9 @@ def apply(page, releases):
 
 
 def main(argv):
-    if len(argv) != 3:
+    if len(argv) < 3:
         print(__doc__.strip().splitlines()[2], file=sys.stderr)
         return 2
-    with open(argv[2], encoding="utf-8") as f:
-        page = f.read()
     try:
         with open(argv[1], encoding="utf-8") as f:
             releases = json.load(f)
@@ -111,11 +111,16 @@ def main(argv):
     except (OSError, ValueError) as err:
         print(f"::warning::Could not read the releases ({err}); the downloads link to the releases page.")
         return 0
-    page, warnings = apply(page, releases)
-    for warning in warnings:
+    seen = []
+    for path in argv[2:]:
+        with open(path, encoding="utf-8") as f:
+            page = f.read()
+        page, warnings = apply(page, releases)
+        seen += [w for w in warnings if w not in seen]
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(page)
+    for warning in seen:
         print(f"::warning::{warning}")
-    with open(argv[2], "w", encoding="utf-8") as f:
-        f.write(page)
     release = newest(releases)
     if release is not None:
         print(f"Downloads point at {release['tag_name']}.")

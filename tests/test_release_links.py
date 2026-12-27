@@ -6,6 +6,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPT = os.path.join(ROOT, ".github", "scripts", "release_links.py")
 PAGE = os.path.join(ROOT, "site", "index.html")
+DEVICE_PAGE = os.path.join(ROOT, "site", "add-your-device", "index.html")
 
 spec = importlib.util.spec_from_file_location("release_links", SCRIPT)
 release_links = importlib.util.module_from_spec(spec)
@@ -38,10 +39,12 @@ class ReleaseLinksTest(unittest.TestCase):
     def setUp(self):
         with open(PAGE, encoding="utf-8") as f:
             self.page = f.read()
+        with open(DEVICE_PAGE, encoding="utf-8") as f:
+            self.page += f.read()  # the button for the device test is there
 
     def test_page_has_the_three_buttons_and_the_line(self):
         keys = [m[1] for m in release_links.LINK.finditer(self.page)]
-        self.assertEqual(sorted(keys), sorted(release_links.ASSETS))
+        self.assertEqual(set(keys), set(release_links.ASSETS))
         self.assertEqual(len(release_links.LINE.findall(self.page)), 1)
 
     def test_newest_prerelease_is_linked(self):

@@ -1,0 +1,34 @@
+[
+  {
+    "id": "kb7-buttons",
+    "picture": "kb7-buttons",
+    "tab": "KB7 buttons",
+    "title": "Your own touchscreen",
+    "text": "Up to twelve buttons on each of the KB7's three pages, with a title, color and symbol, or a picture of your own. A tap can press keys, wait, start a program, open a file, ask a plugin or switch the game profile.",
+    "alt": "The KB7's Buttons tab. Page 1 of the touchscreen holds buttons such as Landing gear, Quantum, Mining, Eject, Doors and Night vision. The selected button, Mining, has a title, font, look and color, and runs seven steps when tapped: press keys, wait, start a program, open a file, a plugin action and switch game profile."
+  },
+  {
+    "id": "kb7-lighting",
+    "picture": "kb7-lighting",
+    "tab": "KB7 lighting",
+    "title": "Lighting in layers",
+    "text": "The layers from the top of this page, as you set them in Commander: drag them into order, pick the keys, and choose colors, speed and direction.",
+    "alt": "Commander's window on the KB7's Lighting tab, in the advanced view. A drawing of the keyboard shows every key lit in a wave of blue, purple and pink, with W, A, S and D in orange. Below it are the layers, top first: Status light, Highlight keys, Ripple and Wave, and the settings of the wave: three colors, speed, direction and length."
+  },
+  {
+    "id": "g703-lighting",
+    "picture": "g703-lighting",
+    "tab": "G703 lighting",
+    "title": "Logo and scroll wheel",
+    "text": "An effect for each lamp, and how long the mouse lies still before its lighting dims and goes off. The mouse keeps it all, so it also works without Commander.",
+    "alt": "The G703's Lighting tab. A drawing of the mouse shows the logo in one color at 100 percent and the scroll wheel breathing at 80 percent. Below are the effects, the color and brightness, and the idle times: dim after 1 minute, off after another 4 minutes."
+  },
+  {
+    "id": "displaypad-buttons",
+    "picture": "displaypad-buttons",
+    "tab": "DisplayPad buttons",
+    "title": "Twelve screens per game",
+    "text": "A picture and an action on each of the DisplayPad's twelve keys, for every game profile. Drag a button to another key, or onto another profile to move it there.",
+    "alt": "The DisplayPad's Buttons tab for the Star Citizen profile: twelve keys with screens, such as Power, Shields, Weapons, Engines, Quantum and Eject, the selected button Power enlarged, and its title, look and the keys a tap presses."
+  }
+]

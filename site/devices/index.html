@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Devices that work with Commander</title>
+<meta name="description" content="What Commander does on the Turtle Beach KB7, Logitech G703 LIGHTSPEED, Mountain DisplayPad and Gigabyte X570 AORUS MASTER, and what to know before you start.">
+<link rel="canonical" href="https://commander.work/devices/">
+<link rel="icon" type="image/png" href="/img/helmet-256.png">
+<meta name="theme-color" content="#070a14" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f3f6fc" media="(prefers-color-scheme: light)">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Devices that work with Commander">
+<meta property="og:description" content="What Commander does on the Turtle Beach KB7, Logitech G703 LIGHTSPEED, Mountain DisplayPad and Gigabyte X570 AORUS MASTER, and what to know before you start.">
+<meta property="og:url" content="https://commander.work/devices/">
+<meta property="og:image" content="https://commander.work/img/kb7-lighting.png">
+<link rel="preload" href="/fonts/barlow-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
+<script src="/shots.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="brand" href="/">
+    <img src="/img/helmet-256.png" alt="" width="36" height="36">
+    <span>Commander</span>
+  </a>
+  <nav aria-label="Main">
+    <a href="/devices/" aria-current="page">Devices</a>
+    <a href="/add-your-device/">Add your device</a>
+    <a href="https://github.com/Bananenbaas/commander" rel="noopener noreferrer">GitHub</a>
+  </nav>
+  <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch theme" hidden>
+    <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+    <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg>
+  </button>
+</header>
+
+<main id="main">
+
+<div class="page-head">
+  <h1>Devices</h1>
+  <p class="lead">
+    What works today on each device, and what to know before you start. All
+    four work on Windows only. The command line for the KB7 also builds for
+    Linux, but has not been run on a keyboard there.
+  </p>
+  <nav class="jump" aria-label="Devices">
+    <a href="#kb7">KB7</a>
+    <a href="#g703">G703</a>
+    <a href="#displaypad">DisplayPad</a>
+    <a href="#x570">X570 AORUS MASTER</a>
+    <a href="#all">Every device</a>
+  </nav>
+</div>
+
+<section id="kb7" class="device" aria-labelledby="kb7-h">
+  <div class="device-pic">
+    <!-- shot:kb7-buttons:begin -->
+    <a class="shot-zoom" href="/img/kb7-buttons.png">
+      <img class="shot-dark" src="/img/kb7-buttons.png" alt="The KB7&#x27;s Buttons tab. Page 1 of the touchscreen holds buttons such as Landing gear, Quantum, Mining, Eject, Doors and Night vision. The selected button, Mining, has a title, font, look and color, and runs seven steps when tapped: press keys, wait, start a program, open a file, a plugin action and switch game profile." width="2800" height="2120" loading="lazy">
+      <img class="shot-light" src="/img/kb7-buttons-light.png" alt="The KB7&#x27;s Buttons tab. Page 1 of the touchscreen holds buttons such as Landing gear, Quantum, Mining, Eject, Doors and Night vision. The selected button, Mining, has a title, font, look and color, and runs seven steps when tapped: press keys, wait, start a program, open a file, a plugin action and switch game profile." width="2800" height="2120" loading="lazy">
+      <span class="zoom-hint" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Enlarge</span>
+    </a>
+    <!-- shot:kb7-buttons:end -->
+  </div>
+  <div class="device-text">
+    <h2 id="kb7-h">Turtle Beach KB7</h2>
+    <ul class="does">
+      <li>Your own buttons, pictures and actions on the three pages of the touchscreen</li>
+      <li>Lighting in layers that react to keys</li>
+      <li>The volume mixer page</li>
+      <li>Profile names and the screen timeout</li>
+      <li>Default settings, and a factory reset when you ask for it</li>
+    </ul>
+    <h3>Good to know</h3>
+    <p>The KB7 holds 15 different button pictures at a time, shared by all its profiles.</p>
+    <p>Pictures and backgrounds can't be read from a KB7, so they are not in the backup Commander makes before its first change.</p>
+  </div>
+</section>
+
+<section id="g703" class="device" aria-labelledby="g703-h">
+  <div class="device-pic">
+    <!-- shot:g703-lighting:begin -->
+    <a class="shot-zoom" href="/img/g703-lighting.png">
+      <img class="shot-dark" src="/img/g703-lighting.png" alt="The G703&#x27;s Lighting tab. A drawing of the mouse shows the logo in one color at 100 percent and the scroll wheel breathing at 80 percent. Below are the effects, the color and brightness, and the idle times: dim after 1 minute, off after another 4 minutes." width="2800" height="2120" loading="lazy">
+      <img class="shot-light" src="/img/g703-lighting-light.png" alt="The G703&#x27;s Lighting tab. A drawing of the mouse shows the logo in one color at 100 percent and the scroll wheel breathing at 80 percent. Below are the effects, the color and brightness, and the idle times: dim after 1 minute, off after another 4 minutes." width="2800" height="2120" loading="lazy">
+      <span class="zoom-hint" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Enlarge</span>
+    </a>
+    <!-- shot:g703-lighting:end -->
+  </div>
+  <div class="device-text">
+    <h2 id="g703-h">Logitech G703 LIGHTSPEED</h2>
+    <ul class="does">
+      <li>What Wheel click, Back, Forward and the DPI button do</li>
+      <li>The DPI levels and the report rate</li>
+      <li>The lighting of the logo and the scroll wheel</li>
+      <li>How long the mouse lies still before its lighting dims and goes off</li>
+    </ul>
+    <h3>Good to know</h3>
+    <p>Everything is stored in the mouse, so it works without Commander.</p>
+    <p>
+      G HUB comes with the Logitech LampArray Service. When that keeps the
+      lighting off, Commander says so and can switch the service off after
+      Windows asks you. It never does that by itself.
+    </p>
+    <p>
+      After a long sleep, the logo and scroll wheel can wake with each other's
+      colors. That ends when the mouse has lain still for a minute and is
+      touched.
+    </p>
+  </div>
+</section>
+
+<section id="displaypad" class="device" aria-labelledby="displaypad-h">
+  <div class="device-pic">
+    <!-- shot:displaypad-buttons:begin -->
+    <a class="shot-zoom" href="/img/displaypad-buttons.png">
+      <img class="shot-dark" src="/img/displaypad-buttons.png" alt="The DisplayPad&#x27;s Buttons tab for the Star Citizen profile: twelve keys with screens, such as Power, Shields, Weapons, Engines, Quantum and Eject, the selected button Power enlarged, and its title, look and the keys a tap presses." width="2800" height="2120" loading="lazy">
+      <img class="shot-light" src="/img/displaypad-buttons-light.png" alt="The DisplayPad&#x27;s Buttons tab for the Star Citizen profile: twelve keys with screens, such as Power, Shields, Weapons, Engines, Quantum and Eject, the selected button Power enlarged, and its title, look and the keys a tap presses." width="2800" height="2120" loading="lazy">
+      <span class="zoom-hint" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Enlarge</span>
+    </a>
+    <!-- shot:displaypad-buttons:end -->
+  </div>
+  <div class="device-text">
+    <h2 id="displaypad-h">Mountain DisplayPad</h2>
+    <ul class="does">
+      <li>Twelve buttons per game profile, with pictures and actions</li>
+      <li>Live values from plugins</li>
+      <li>The brightness</li>
+      <li>A picture of your own while Windows is locked</li>
+    </ul>
+    <h3>Good to know</h3>
+    <p>
+      While Mountain's Base Camp service runs, Commander can't use the
+      DisplayPad, even when Base Camp itself is closed. Commander says so and
+      can switch the service off after Windows asks you. It never does that by
+      itself.
+    </p>
+  </div>
+</section>
+
+<section id="x570" class="device" aria-labelledby="x570-h">
+  <div class="device-pic">
+    <span class="frame purple"><img src="/img/x570.svg" alt="A simple drawing of a motherboard, not to scale. The cover over the ports, the PCIe slots and the headers at the edge are drawn in color." width="330" height="400" loading="lazy"></span>
+  </div>
+  <div class="device-text">
+    <h2 id="x570-h">Gigabyte X570 AORUS MASTER</h2>
+    <ul class="does">
+      <li>The lighting of the I/O cover, over the ports at the back</li>
+      <li>The lighting of the PCIe slots</li>
+      <li>Fans and light strips plugged into the RGB headers</li>
+      <li>For each part: one color, a color cycle, breathing or off, with brightness and speed</li>
+    </ul>
+    <h3>Good to know</h3>
+    <p>The motherboard forgets its colors when it loses power. Commander sets them again when it starts.</p>
+    <p>
+      Close Gigabyte's RGB Fusion window before you change the lighting. RGB
+      Fusion can keep running in the background.
+    </p>
+    <p>Other motherboards are not supported yet.</p>
+  </div>
+</section>
+
+<section id="all" class="all" aria-labelledby="all-h">
+  <h2 id="all-h">For every device</h2>
+  <dl class="points">
+    <div>
+      <dt>One tray icon</dt>
+      <dd>Commander starts with Windows and shows in its icon when a device needs attention. It can also show the G703's battery there.</dd>
+    </div>
+    <div>
+      <dt>Only what you use</dt>
+      <dd>In Settings, you choose which devices Commander uses.</dd>
+    </div>
+    <div>
+      <dt>Pictures on buttons</dt>
+      <dd>Built-in or your own fonts, a colored frame and symbol, or your own picture. Move and copy buttons between game profiles and devices.</dd>
+    </div>
+    <div>
+      <dt>Updates after asking</dt>
+      <dd>Commander updates itself from the releases on GitHub, once you say yes.</dd>
+    </div>
+    <div>
+      <dt>Plugins are off</dt>
+      <dd>Each plugin stays off until you switch it on, and Commander ships none of its own.</dd>
+    </div>
+    <div>
+      <dt>The maker's software</dt>
+      <dd>Keep it installed for firmware updates, but closed. <a href="https://github.com/Bananenbaas/commander/blob/main/docs/VENDOR-SOFTWARE.md" rel="noopener noreferrer">How to close it, per maker</a></dd>
+    </div>
+  </dl>
+</section>
+
+</main>
+
+<footer>
+  <div class="foot-top">
+    <p class="foot-brand">Commander</p>
+    <nav aria-label="Footer">
+      <a href="/devices/">Devices</a>
+      <a href="/add-your-device/">Add your device</a>
+      <a href="https://github.com/Bananenbaas/commander/blob/main/screen/README.md" rel="noopener noreferrer">Manual</a>
+      <a href="https://github.com/Bananenbaas/commander/issues" rel="noopener noreferrer">Report a problem</a>
+      <a href="https://github.com/Bananenbaas/commander/blob/main/LICENSE" rel="noopener noreferrer">License (GPL-2.0-or-later)</a>
+      <a href="/privacy/">Privacy</a>
+      <!-- analytics:begin --><!-- analytics:end -->
+    </nav>
+  </div>
+  <div class="legal">
+    <p>
+      Commander is an independent open-source project and is not affiliated
+      with other products or companies named Commander.
+      This project is not affiliated with or endorsed by Turtle Beach, Logitech,
+      Mountain, Razer, Gigabyte, Elgato, NZXT, Microsoft, Cloud Imperium or
+      Frontier Developments.
+    </p>
+    <p>
+      "Turtle Beach", "Swarm II" and "KB7"; "Logitech", "G703", "LIGHTSPEED"
+      and "G HUB"; "Mountain", "DisplayPad" and "Base Camp"; "Razer" and
+      "Synapse"; "Gigabyte" and "RGB Fusion"; "Elgato" and "Stream Deck";
+      "NZXT" and "Kraken"; "Microsoft" and "Windows"; "Star Citizen"; "Elite
+      Dangerous" are trademarks of their respective owners. Games are named as
+      examples of what Commander can be used with. Text is set in Barlow, under
+      the <a href="/fonts/OFL.txt">SIL Open Font License</a>.
+    </p>
+  </div>
+</footer>
+</body>
+</html>
