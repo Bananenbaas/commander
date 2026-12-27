@@ -112,13 +112,21 @@
     return mine;
   }
 
-  function beside(work) {
-    return work.frame ? {} : { frame: false, symbol: work.symbol };
+  function beside(ctx, work) {
+    var look = work.frame ? {} : { frame: false, symbol: work.symbol };
+    if (!ctx.device.frame) {
+      return look;
+    }
+    var isPlaced = !window.CommanderCrop.fillsKey(work, ctx.device);
+    return Object.assign(look, {
+      device: ctx.device.id, symbol: work.symbol, symbolSize: work.symbol ? work.symbolSize : null,
+      titleX: isPlaced ? work.titleX : null, titleY: isPlaced ? work.titleY : null
+    });
   }
 
   function cutText(ctx, work, whole, least) {
     var text = short(whole, LONGEST_TEXT);
-    var mine = { look: Object.assign({ title: text, titleSize: work.titleSize, font: work.font }, beside(work)), text: text, isSmaller: false };
+    var mine = { look: Object.assign({ title: text, titleSize: work.titleSize, font: work.font }, beside(ctx, work)), text: text, isSmaller: false };
     return measured(ctx, work, mine, function (fits) {
       mine.text = fits.title === text ? text : least || short(text, fits.title.length);
     });
@@ -127,7 +135,7 @@
   function wholeName(ctx, work, name) {
     var at = work.titleX === null ? null : 0.5;
     var look = { title: name, titleSize: work.titleSize || (work.isSized ? "medium" : ""), font: work.font, titleX: at, titleY: at, name: true };
-    Object.assign(look, beside(work));
+    Object.assign(look, beside(ctx, work));
     var last = work.fits && work.fits.look.title === name ? work.fits : { text: name, isSmaller: false };
     var mine = { look: look, text: last.text, isSmaller: last.isSmaller };
     return measured(ctx, work, mine, function (fits) {

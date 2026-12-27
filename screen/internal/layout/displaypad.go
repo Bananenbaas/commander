@@ -58,6 +58,7 @@ type PadButton struct {
 	Title       string   `toml:"title,omitempty"`
 	TitleX      *float64 `toml:"title_x,omitempty"`
 	TitleY      *float64 `toml:"title_y,omitempty"`
+	TitleOnKey  bool     `toml:"title_on_key,omitempty"`
 	TitleSize   string   `toml:"title_size,omitempty"`
 	Frame       *bool    `toml:"frame,omitempty"`
 	HideTitle   bool     `toml:"hide_title,omitempty"`
@@ -99,7 +100,7 @@ func DecodePadFile(data []byte) (*PadFile, error) {
 func (b PadButton) File() FileButton {
 	return FileButton{
 		Page: 1, Position: b.Position, Title: b.Title,
-		TitleX: b.TitleX, TitleY: b.TitleY, TitleSize: b.TitleSize, Font: b.Font,
+		TitleX: b.TitleX, TitleY: b.TitleY, TitleOnKey: b.TitleOnKey, TitleSize: b.TitleSize, Font: b.Font,
 		Frame: b.Frame, HideTitle: b.HideTitle, SymbolSize: b.SymbolSize, TitleColor: b.TitleColor,
 		Label: b.Label, Color: b.Color,
 		Symbol: b.Symbol, Picture: b.Picture, Action: b.Action, Mode: b.Mode, Confirm: b.Confirm, ConfirmOff: b.ConfirmOff,
@@ -111,7 +112,7 @@ func (b PadButton) File() FileButton {
 func PadButtonOf(b FileButton) PadButton {
 	return PadButton{
 		Position: b.Position, Title: b.Title,
-		TitleX: b.TitleX, TitleY: b.TitleY, TitleSize: b.TitleSize, Font: b.Font,
+		TitleX: b.TitleX, TitleY: b.TitleY, TitleOnKey: b.TitleOnKey, TitleSize: b.TitleSize, Font: b.Font,
 		Frame: b.Frame, HideTitle: b.HideTitle, SymbolSize: b.SymbolSize, TitleColor: b.TitleColor,
 		Label: b.Label, Color: b.Color,
 		Symbol: b.Symbol, Picture: b.Picture, Action: b.Action, Mode: b.Mode, Confirm: b.Confirm, ConfirmOff: b.ConfirmOff,

@@ -54,7 +54,12 @@ Percentages count from the 76 px width:
 | Neither | 90% | 100% |
 
 `Style.OnPad` keeps the KB7's shape for a button whose text was moved by hand,
-because its place was chosen on that drawing. The middle of a button without a visible
+because its place was chosen on that drawing. `TitleOnKey` says that the place was
+chosen on the key, so such a button has the key's shape. `moveTo` then shifts the lines
+of the unmoved text as one block and keeps their sizes. The block's middle follows from
+the letter sizes and the parts of the key, not from the letters themselves, so a name
+stays where it is while the value under it changes. `TextPlace` gives the middle of the
+text as drawn. The window starts a drag there. The middle of a button without a visible
 icon doesn't count as moved: every new button without an icon gets that place.
 `lineRooms` gives each line its part of the key, and `keyLine` takes the largest
 letters that stay clear of the frame and its cut corner.

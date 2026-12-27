@@ -762,6 +762,7 @@ func TestTextThatFitsOnAButton(t *testing.T) {
 		var got string
 		p.js(`(function (work, measured) {
 			CommanderButtonSteps.followText({
+				device: { id: "kb7", frame: null },
 				plugins: function () { return [{ id: "gauges", actions: [{ id: "refuel", name: "Refuel" }, { id: "ship", name: "Ship lights: toggle" }] }]; },
 				api: { call: function (name, look) { return Promise.resolve({ title: look.name ? look.title.replace(": ", "\n") : look.title.slice(0, `+fmt.Sprint(fits)+`) }); } },
 				wait: function (field, promise) { measured = promise; },

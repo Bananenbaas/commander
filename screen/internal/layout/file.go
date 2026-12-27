@@ -38,6 +38,7 @@ type FileButton struct {
 	Title       string   `toml:"title,omitempty"`
 	TitleX      *float64 `toml:"title_x,omitempty"`
 	TitleY      *float64 `toml:"title_y,omitempty"`
+	TitleOnKey  bool     `toml:"title_on_key,omitempty"`
 	TitleSize   string   `toml:"title_size,omitempty"`
 	Frame       *bool    `toml:"frame,omitempty"`
 	HideTitle   bool     `toml:"hide_title,omitempty"`

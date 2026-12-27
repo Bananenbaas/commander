@@ -578,6 +578,9 @@
       if (a.large && isTooLong(a.button)) {
         out.cut = true;
       }
+      if (a.large && a.device === "displaypad" && !a.button.picture) {
+        out.text = typeof a.button.titleX === "number" ? { x: a.button.titleX, y: a.button.titleY } : { x: 0.5, y: a.button.symbol ? 0.78 : 0.5 };
+      }
       return out;
     },
     renderLockPicture: function () { return filled("renderLockPicture", { png: drawn({ title: "Lock" }, 800, 240) }); },

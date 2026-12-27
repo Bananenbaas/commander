@@ -22,6 +22,7 @@ type rawButton struct {
 	Title       string   `toml:"title"`
 	TitleX      *float64 `toml:"title_x"`
 	TitleY      *float64 `toml:"title_y"`
+	TitleOnKey  bool     `toml:"title_on_key"`
 	TitleSize   string   `toml:"title_size"`
 	Frame       *bool    `toml:"frame"`
 	HideTitle   bool     `toml:"hide_title"`
@@ -50,7 +51,7 @@ func rawOf(b FileButton) rawButton {
 	page, pos := b.Page, b.Position
 	return rawButton{
 		Page: &page, Position: &pos, Title: b.Title,
-		TitleX: b.TitleX, TitleY: b.TitleY, TitleSize: b.TitleSize, Font: b.Font,
+		TitleX: b.TitleX, TitleY: b.TitleY, TitleOnKey: b.TitleOnKey, TitleSize: b.TitleSize, Font: b.Font,
 		Frame: b.Frame, HideTitle: b.HideTitle, SymbolSize: b.SymbolSize, TitleColor: b.TitleColor,
 		Label: b.Label, Color: b.Color, Symbol: b.Symbol, Picture: b.Picture,
 		PictureZoom: b.PictureZoom, PictureX: b.PictureX, PictureY: b.PictureY,
@@ -95,7 +96,10 @@ func titleLook(dir string, rb rawButton, b *Button) error {
 			}
 		}
 		b.TitleAt = picture.Place{X: *rb.TitleX, Y: *rb.TitleY, Set: true}
+	} else if rb.TitleOnKey {
+		return fieldErr("title", fmt.Errorf("title_on_key needs title_x and title_y"))
 	}
+	b.TitleOnKey = rb.TitleOnKey
 	if !picture.ValidSize(rb.TitleSize) {
 		return fieldErr("title", fmt.Errorf("title_size must be \"small\", \"medium\" or \"large\", got %q", rb.TitleSize))
 	}
@@ -213,6 +217,7 @@ func drawingChoices(rb rawButton, b *Button) error {
 }
 
 func (b FileButton) ForSave() FileButton {
+	b.TitleOnKey = b.TitleOnKey && b.TitleX != nil && b.TitleY != nil
 	if b.Frame != nil && *b.Frame {
 		b.Frame = nil
 	}

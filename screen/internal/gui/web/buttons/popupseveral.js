@@ -15,14 +15,6 @@
     titleColor: Work.hasWords, titleSize: Work.hasWords, font: Work.hasWords
   };
 
-  function sizeOf(work) {
-    return window.CommanderIconSize.sizeOf(work);
-  }
-
-  function read(work, field) {
-    return field === "symbolSize" ? sizeOf(work).size : window.CommanderButtonOne.read(work, field);
-  }
-
   function different(values) {
     return values.filter(function (value, i) {
       return values.indexOf(value) === i;
@@ -49,6 +41,14 @@
     var latest = was.map(function () {
       return pictures.latest(was.length > LARGE_MOST);
     });
+
+    function sizeOf(w) {
+      return window.CommanderIconSize.sizeOf(w, api.device);
+    }
+
+    function read(w, field) {
+      return field === "symbolSize" ? sizeOf(w).size : window.CommanderButtonOne.read(w, field);
+    }
 
     function set(w, field, value) {
       var is = value !== undefined && (field !== "asText" || USES.asText(w)) && (field === "symbolSize" ? w.symbolSize : read(w, field)) !== value;

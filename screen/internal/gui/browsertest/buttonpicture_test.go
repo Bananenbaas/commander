@@ -121,7 +121,7 @@ func TestCropNumbers(t *testing.T) {
 		"C.titlePlace({ titleX: null, titleY: null })":     `{"x":0.5,"y":0.8783783783783784}`,
 		"C.titlePlace({ titleX: 0.2, titleY: 0.3 })":       `{"x":0.2,"y":0.3}`,
 		"C.pictureBox(null)":                               `{"w":142,"h":148,"x":0,"y":0,"pw":142,"ph":148}`,
-		"C.pictureBox({ side: 102, margin: 13 })":          `{"w":102,"h":102,"x":14,"y":13,"pw":73,"ph":76}`,
+		"C.pictureBox({ side: 102, margin: 13 })":          `{"w":102,"h":102,"x":13,"y":13,"pw":76,"ph":76}`,
 		"[C.validFrame(wide), C.validFrame(null), C.validFrame({ w: 0, h: 1, spaceW: 1, spaceH: 1, fill: 1, max: 4 })]":                               `[true,false,false]`,
 		"[C.cropZoom(wide, null), C.cropZoom(wide, 0.5), C.cropZoom(wide, 3), C.cropZoom(wide, 20), C.cropZoom(null, 20)]":                            `[1,1,3,8.338028169014084,20]`,
 		"[C.cropCenter(wide, null, 0.1, 0.9), C.cropCenter(wide, 3, 0.1, 0.9), C.cropCenter(key, 4, null, null), C.cropCenter(key, 4, 0.2, 0.9)]":     `[{"x":0.5,"y":0.5},{"x":0.16666666666666666,"y":0.6525821596244131},{"x":0.5,"y":0.5},{"x":0.25,"y":0.875}]`,
@@ -420,7 +420,7 @@ func TestDragTheText(t *testing.T) {
 		same(t, "the button before a drag", p.visible(moveBack), false)
 		var wide float64
 		p.js(`document.querySelector('[data-key="pop:stage"]').clientWidth`, &wide)
-		p.dragBy(stage, wide/102*14.6, wide/102*7.6, still)
+		p.dragBy(stage, wide/102*15.2, wide/102*7.6, still)
 		p.spot("dragged", textAt, 0.7, 0.6)
 		clicking(moveBack)(p)
 		same(t, "the text put back", p.inWork(textAt), `[0.5,0.5]`)

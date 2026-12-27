@@ -31,6 +31,7 @@
       ctx.edit("title", function (w) {
         w.titleX = at ? at.x : null;
         w.titleY = at ? at.y : null;
+        w.titleOnKey = false;
         w.lowered = !at && !!ctx.device.newTitle;
       });
       node.closest("dialog").querySelector("[data-key='pop:stage']").focus();

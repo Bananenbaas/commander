@@ -316,7 +316,11 @@ func titleLines(s Style) ([]titleLine, error) {
 	case w.text == "":
 		return nil, nil
 	case s.Shape == DisplayPad:
-		return w.keyLines()
+		lines, err := w.keyLines()
+		if err == nil && w.at.Set {
+			w.moveTo(lines)
+		}
+		return lines, err
 	case w.name == "":
 		return w.oneLine(s)
 	case w.middle:

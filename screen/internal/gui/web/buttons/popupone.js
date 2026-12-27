@@ -66,7 +66,7 @@
           return [work.kept.font];
         },
         iconSize: function () {
-          return window.CommanderIconSize.sizeOf(work);
+          return window.CommanderIconSize.sizeOf(work, api.device);
         },
         isTextCut: function () {
           return work.show !== "plugin" && isCut();

@@ -160,13 +160,15 @@ func TestKeyPictureKeepsClearOfTheRim(t *testing.T) {
 		}
 	}
 }
+
 func TestRedrawForEachButtonChoice(t *testing.T) {
-	original := layout.Button{Title: "Gear", Color: red}
+	original := layout.Button{Title: "Gear", Color: red, TitleAt: picture.Place{X: 0.4, Y: 0.4, Set: true}}
 	for _, change := range []func(*layout.Button){
 		func(b *layout.Button) { b.NoFrame = true },
 		func(b *layout.Button) { b.HideTitle = true },
 		func(b *layout.Button) { b.SymbolSize = 50 },
 		func(b *layout.Button) { b.TitleColor = red },
+		func(b *layout.Button) { b.TitleOnKey = true },
 	} {
 		edited := original
 		change(&edited)

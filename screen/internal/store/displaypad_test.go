@@ -102,6 +102,32 @@ func TestATitleThatDoesNotFitOnTheDisplayPad(t *testing.T) {
 	}
 }
 
+func TestATextIsMeasuredAgainWhenItMovesOntoTheKey(t *testing.T) {
+	dir := folder(t, map[string]string{"devices/displaypad/profiles/sc.toml": "[[button]]\nposition = 1\ntitle = \"Countermeasures\"\ntitle_x = 0.4\ntitle_y = 0.4\naction = [\"N\"]\n"})
+	f, err := PadFile(dir, "sc.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	base, moved := PadButtonsVersion(f), f.Buttons[0]
+	moved.TitleX = new(0.5)
+	if _, err := SavePadButtons(dir, "sc.toml", base, []layout.PadButton{moved}); err != nil {
+		t.Fatalf("in the earlier drawing: %v", err)
+	}
+	moved.TitleOnKey = true
+	f.Buttons[0] = moved
+	f.Buttons[0].TitleOnKey = false
+	if _, err := SavePadButtons(dir, "sc.toml", PadButtonsVersion(f), []layout.PadButton{moved}); !errors.Is(err, picture.ErrTitleTooLong) {
+		t.Errorf("on the key: %v", err)
+	}
+	moved.Title = "Flares"
+	if _, err := SavePadButtons(dir, "sc.toml", PadButtonsVersion(f), []layout.PadButton{moved}); err != nil {
+		t.Errorf("a short text on the key: %v", err)
+	}
+	if f, err = PadFile(dir, "sc.toml"); err != nil || !f.Buttons[0].TitleOnKey {
+		t.Errorf("saved: %+v, %v", f, err)
+	}
+}
+
 func TestSavePadButtonsRefusesOtherNames(t *testing.T) {
 	for _, name := range []string{"", "../sc.toml", "a/b.toml", "sc.txt", `c:\x.toml`} {
 		if _, err := SavePadButtons(t.TempDir(), name, "", nil); err == nil {

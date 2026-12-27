@@ -101,7 +101,7 @@ func TestLoadedButtonFields(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, "gear.png", "gear")
 	b := FileButton{
-		Page: 2, Position: 3, Title: "Gear", Label: "G", TitleX: new(0.3), TitleY: new(0.7),
+		Page: 2, Position: 3, Title: "Gear", Label: "G", TitleX: new(0.3), TitleY: new(0.7), TitleOnKey: true,
 		TitleSize: "large", Font: "Orbitron", Frame: new(false), HideTitle: true, SymbolSize: new(85),
 		TitleColor: new("#FF9A3C"), Color: "#123456", Symbol: "gear.png", State: "gear",
 		Action: []string{"plugin sc eject"}, Confirm: "hold 500ms", ConfirmOff: []string{"plugin sc eject"},
@@ -165,6 +165,33 @@ title_color = "#FF9A3C"`
 		if !s.NoFrame || !s.HideTitle || s.SymbolSize != 100 || s.TitleColor.G != 154 || b.Title != "Gear" {
 			t.Errorf("pad %v: %+v", pad, s)
 		}
+	}
+}
+
+func TestPlaceOnTheKey(t *testing.T) {
+	const place = "title_x = 0.3\ntitle_y = 0.4\n"
+	b, err := readChoices(t, true, place+"title_on_key = true")
+	if err != nil || !b.Style(nil).TitleOnKey {
+		t.Errorf("on the DisplayPad: %+v, %v", b, err)
+	}
+	if b, err := readChoices(t, true, place); err != nil || b.TitleOnKey {
+		t.Errorf("without the key: %+v, %v", b, err)
+	}
+	for name, c := range map[string]struct {
+		pad         bool
+		lines, says string
+	}{
+		"without a place": {true, "title_on_key = true", "title_on_key needs title_x and title_y"},
+		"on the KB7":      {false, place + "title_on_key = true", "title_on_key is only for a DisplayPad button"},
+		"not a boolean":   {true, place + "title_on_key = 1", "title_on_key"},
+	} {
+		if _, err := readChoices(t, c.pad, c.lines); err == nil || !strings.Contains(err.Error(), c.says) {
+			t.Errorf("%s: %v, want %q", name, err, c.says)
+		}
+	}
+	saved, err := (PadFile{Buttons: []PadButton{{Title: "Gear", TitleOnKey: true}}}).Encode()
+	if err != nil || strings.Contains(string(saved), "title_on_key") {
+		t.Errorf("a button without a place is saved as %s, %v", saved, err)
 	}
 }
 

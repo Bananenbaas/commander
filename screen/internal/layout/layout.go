@@ -40,6 +40,7 @@ type Button struct {
 	SymbolSize     int
 	TitleColor     color.NRGBA
 	TitleAt        picture.Place
+	TitleOnKey     bool
 	TitleSize      string
 	Font           string
 	Symbol         string
@@ -69,7 +70,7 @@ func (b Button) Style(sym image.Image) picture.Style {
 	return picture.Style{
 		NoFrame: b.NoFrame, HideTitle: b.HideTitle, SymbolSize: b.SymbolSize, TitleColor: b.TitleColor,
 		HasSymbol: b.Symbol != "", Color: b.Color, Symbol: sym, Dim: b.Dim, Title: b.Title,
-		TitleAt: b.TitleAt, TitleSize: b.TitleSize, Font: b.Font,
+		TitleAt: b.TitleAt, TitleOnKey: b.TitleOnKey, TitleSize: b.TitleSize, Font: b.Font,
 	}
 }
 
@@ -454,7 +455,10 @@ func checkState(states []string, name string) error {
 	return fieldErr("state", fmt.Errorf("this profile's lighting has no status light called %q", name))
 }
 
-var errKB7Value = errors.New("a KB7 button can't show a plugin value")
+var (
+	errKB7Value = errors.New("a KB7 button can't show a plugin value")
+	errKB7Place = errors.New("title_on_key is only for a DisplayPad button")
+)
 
 func buildButton(dir string, rb rawButton, preview, values bool) (Button, error) {
 	b := Button{Page: *rb.Page, Position: *rb.Position, Title: rb.Title, Label: rb.Label, Color: defaultColor, State: rb.State}
@@ -487,6 +491,9 @@ func buildButton(dir string, rb rawButton, preview, values bool) (Button, error)
 	}
 	if err := titleLook(dir, rb, &b); err != nil {
 		return b, err
+	}
+	if !values && rb.TitleOnKey {
+		return b, fieldErr("title", errKB7Place)
 	}
 	if !values && (rb.Plugin != "" || rb.PluginValue != "" || !saysNothing(rb)) {
 		return b, fieldErr("plugin", errKB7Value)

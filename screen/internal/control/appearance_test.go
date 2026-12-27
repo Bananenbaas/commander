@@ -54,7 +54,7 @@ func TestDraftAppearance(t *testing.T) {
 
 func filledFileButton() layout.FileButton {
 	return layout.FileButton{
-		Page: 2, Position: 6, Title: "Gear", TitleX: new(0.5), TitleY: new(0.2), TitleSize: "large", Font: "Orbitron",
+		Page: 2, Position: 6, Title: "Gear", TitleX: new(0.5), TitleY: new(0.2), TitleOnKey: true, TitleSize: "large", Font: "Orbitron",
 		Frame: new(false), HideTitle: true, SymbolSize: new(95), TitleColor: new("#FF9A3C"),
 		Label: "E", Color: "#AABBCC", Symbol: "g.png", Picture: "p.png", PictureZoom: new(2.5), PictureX: new(0.4), PictureY: new(0.5),
 		Action: []string{"plugin sc eject"}, Mode: "hold", State: "gear", ConfirmOff: []string{"plugin sc eject"},
@@ -145,7 +145,7 @@ func TestCopyAndMoveThroughBothDevices(t *testing.T) {
 				want = pad.Buttons[0].File()
 				continue
 			}
-			want.Plugin, want.PluginValue, want.PluginText = "", "", nil
+			want.Plugin, want.PluginValue, want.PluginText, want.TitleOnKey = "", "", nil, false
 			data, err := (layout.ProfileFile{Buttons: []layout.FileButton{got}}).Encode()
 			if err != nil {
 				t.Fatal(err)
