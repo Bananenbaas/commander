@@ -189,3 +189,13 @@ func TestExplanationOfTheStatusWords(t *testing.T) {
 	p.forward(time.Second)
 	same(t, "the saves after a click on the switch", p.asked("saveSettings"), []string{`saveSettings {"sideStatusText":true}`})
 }
+
+func TestDotsInAContrastTheme(t *testing.T) {
+	p := open(t, screen{})
+	p.do("Emulation.setEmulatedMedia", object{"features": []object{{"name": "forced-colors", "value": "active"}}})
+	for _, dot := range []string{".nav-mark .pip:not(.ring)", ".runstate .dot"} {
+		var isFilled bool
+		p.js(`(function (n) { var s = getComputedStyle(n); return parseFloat(s.borderTopWidth) * 2 >= n.offsetHeight && s.borderTopColor === getComputedStyle(document.body).color; }(document.querySelector("`+dot+`")))`, &isFilled)
+		same(t, dot+" shows", isFilled, true)
+	}
+}

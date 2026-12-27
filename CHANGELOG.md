@@ -151,6 +151,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   can't. Before, only Save did.
 
 ### Fixed
+- Sidebar: in a Windows contrast theme, the dots that show whether a device works are now
+  visible.
 - When you rename a game profile while the KB7 or the DisplayPad is turned off, the
   buttons on that device that switch to the game profile now keep working. Before, they
   kept the old name and did nothing once you turned the device on again.
