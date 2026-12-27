@@ -122,7 +122,7 @@
     }
     var isPlaced = !window.CommanderCrop.fillsKey(work, ctx.device);
     return Object.assign(look, {
-      device: ctx.device.id, symbol: work.symbol, symbolSize: work.symbol ? work.symbolSize : null,
+      device: ctx.device.id, symbol: work.symbol, symbolSize: !work.symbol ? null : work.isLargest ? 100 : work.symbolSize,
       titleX: isPlaced ? work.titleX : null, titleY: isPlaced ? work.titleY : null
     });
   }

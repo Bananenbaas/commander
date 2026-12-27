@@ -150,6 +150,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   kept the old name and did nothing once you turned the device on again.
 - When a check for updates fails, Commander now tells you to check your internet
   connection or to try again later. Before, it could show a technical message.
+- KB7 and DisplayPad: when an icon has its largest size, it now stays at its largest
+  when you turn the text or the frame of the button on or off, or change the text.
+  Before, it kept the smaller size it had beside the text.
 - Turning off Mountain's Base Camp service or Logitech's LampArray service now keeps
   it from starting with Windows even when it doesn't stop right away. Before, it ran
   again after a restart.

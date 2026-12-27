@@ -970,7 +970,14 @@ Tests that set the level set it back to Normal and register `nil` in a
   `titleOnKey` (`title_on_key`) is for the DisplayPad only: the text was moved on
   the key as it is drawn now. `layout.CheckButton` refuses it on the KB7, and a
   button that moves there loses it. The window's icon sizes for both devices
-  (`buttons/iconsize.js`) are checked by `TestIconSizesInTheWindow`.
+  (`buttons/iconsize.js`) are checked by `TestIconSizesInTheWindow`. How large
+  an icon may be depends on the text and the frame. A chosen size at that limit
+  or above it goes along with the limit when a choice in the dialog changes it
+  (`goAlong`), for several buttons each with its own limit. A size below the
+  limit stays, and opening the dialog changes nothing. Beside an
+  icon at its limit, the text is measured for an icon of 100 (`isLargest`),
+  which the drawing limits. With the limit itself, every answer that puts the
+  text on another number of lines would ask for a new measurement.
   `layout.Button.Style` carries these choices into the drawing and the
   DisplayPad's comparison of keys. The KB7 compares the rendered pictures.
   See [picture](code/picture.md) for sizing and title placement.
