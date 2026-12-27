@@ -274,8 +274,8 @@ var barCases = []special{
 		p.become("not responding")
 		p.forward(time.Second)
 	}},
-	{name: "a mark explained", state: "nothing connected", page: "updates", do: func(p *page) { p.hover(keyed("nav:kb7") + " .nav-mark") }},
-	{name: "a long mark explained", state: "firmware", page: "updates", do: func(p *page) { p.hover(keyed("nav:displaypad") + " .nav-mark") }},
+	{name: "a mark explained", state: "nothing connected", page: "updates", do: func(p *page) { p.rest(keyed("nav:kb7") + " .nav-mark") }},
+	{name: "a long mark explained", state: "firmware", page: "updates", do: func(p *page) { p.rest(keyed("nav:displaypad") + " .nav-mark") }},
 }
 
 func (c special) open(t *testing.T, theme string, named bool) *page {

@@ -147,7 +147,7 @@ var pageFiles = []string{
 	"mouse.js",
 	"motherboard.js",
 	"rename.css",
-	"rename.js", "closing.js", "notices.js", "attention.js", "savebar.js", "savebar.css", "tips.js", "tips.css",
+	"rename.js", "closing.js", "notices.js", "rowtips.js", "attention.js", "savebar.js", "savebar.css", "tips.js", "tips.css",
 	"buttons/page.css",
 	"buttons/popup.css",
 	"buttons/loupe.css",
@@ -213,7 +213,7 @@ var pageFiles = []string{
 }
 
 // textPages are the pages written by hand, checked for their content.
-var textPages = []string{"index.html", "app.css", "dock.css", "rename.css", "app.js", "calls.js", "pagesave.js", "common.js", "keys.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "duplicate.js", "kept.js", "games.js", "mixer.js", "screen.js", "defaults.js", "mousepic.js", "lightparts.js", "mouse.js", "motherboard.js", "rename.js", "closing.js", "notices.js", "attention.js", "savebar.js", "savebar.css", "tips.js", "tips.css", "buttons/page.css", "buttons/popup.css", "buttons/loupe.css", "buttons/look.css", "buttons/picture.css", "buttons/does.css", "buttons/menu.css", "buttons/words.js", "buttons/draft.js", "buttons/crop.js", "buttons/work.js", "buttons/saves.js", "buttons/landing.js", "buttons/edits.js", "buttons/sending.js", "buttons/store.js", "buttons/drawn.js", "buttons/signs.js", "buttons/fields.js", "buttons/sizes.js", "buttons/selection.js", "buttons/drag.js", "buttons/grid.js", "buttons/together.js", "buttons/cardlines.js", "buttons/cards.js", "buttons/offers.js", "buttons/search.js", "buttons/menuparts.js", "buttons/menulines.js", "buttons/menulist.js", "buttons/menu.js", "buttons/danger.js", "buttons/live.js", "buttons/fill.js", "buttons/value.js", "buttons/valuewords.js", "buttons/shows.js", "buttons/picture.js", "buttons/flips.js", "buttons/stage.js", "buttons/icons.js", "buttons/iconmenu.js", "buttons/mixed.js", "buttons/colors.js", "buttons/iconsize.js", "buttons/look.js", "buttons/severallook.js", "buttons/loupe.js", "buttons/record.js", "buttons/steps.js", "buttons/does.js", "buttons/goals.js", "buttons/place.js", "buttons/popupframe.js", "buttons/popupsave.js", "buttons/popupone.js", "buttons/popupseveral.js", "buttons/popup.js", "buttons/spotmenu.js", "buttons/commands.js", "buttons/page.js", "kb7buttons.js"}
+var textPages = []string{"index.html", "app.css", "dock.css", "rename.css", "app.js", "calls.js", "pagesave.js", "common.js", "keys.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "duplicate.js", "kept.js", "games.js", "mixer.js", "screen.js", "defaults.js", "mousepic.js", "lightparts.js", "mouse.js", "motherboard.js", "rename.js", "closing.js", "notices.js", "rowtips.js", "attention.js", "savebar.js", "savebar.css", "tips.js", "tips.css", "buttons/page.css", "buttons/popup.css", "buttons/loupe.css", "buttons/look.css", "buttons/picture.css", "buttons/does.css", "buttons/menu.css", "buttons/words.js", "buttons/draft.js", "buttons/crop.js", "buttons/work.js", "buttons/saves.js", "buttons/landing.js", "buttons/edits.js", "buttons/sending.js", "buttons/store.js", "buttons/drawn.js", "buttons/signs.js", "buttons/fields.js", "buttons/sizes.js", "buttons/selection.js", "buttons/drag.js", "buttons/grid.js", "buttons/together.js", "buttons/cardlines.js", "buttons/cards.js", "buttons/offers.js", "buttons/search.js", "buttons/menuparts.js", "buttons/menulines.js", "buttons/menulist.js", "buttons/menu.js", "buttons/danger.js", "buttons/live.js", "buttons/fill.js", "buttons/value.js", "buttons/valuewords.js", "buttons/shows.js", "buttons/picture.js", "buttons/flips.js", "buttons/stage.js", "buttons/icons.js", "buttons/iconmenu.js", "buttons/mixed.js", "buttons/colors.js", "buttons/iconsize.js", "buttons/look.js", "buttons/severallook.js", "buttons/loupe.js", "buttons/record.js", "buttons/steps.js", "buttons/does.js", "buttons/goals.js", "buttons/place.js", "buttons/popupframe.js", "buttons/popupsave.js", "buttons/popupone.js", "buttons/popupseveral.js", "buttons/popup.js", "buttons/spotmenu.js", "buttons/commands.js", "buttons/page.js", "kb7buttons.js"}
 
 func page(t *testing.T, name string) string {
 	t.Helper()
@@ -635,8 +635,8 @@ func TestScrollBars(t *testing.T) {
 
 // TestSidebarRowsAreOneLine keeps every row of the sidebar on one line and
 // the sidebar's width its own: a name or a word that does not fit is cut
-// with an ellipsis (its title has it whole), and no text makes the sidebar
-// wider.
+// with an ellipsis, and no text makes the sidebar wider. What tells a cut
+// name whole is in TestNamesThatAreCut of the browser tests.
 func TestSidebarRowsAreOneLine(t *testing.T) {
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
 	side := regexp.MustCompile(`(?s)\n\.side \{.*?\}`).FindString(css)
@@ -658,7 +658,7 @@ func TestSidebarRowsAreOneLine(t *testing.T) {
 		}
 	}
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
-	for _, want := range []string{"l.title = label;", "s.title = sub;", "statusText.title = text;"} {
+	for _, want := range []string{"s.title = sub;", "statusText.title = text;"} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
 		}
@@ -1094,9 +1094,9 @@ func TestWorkDialogWhileReloading(t *testing.T) {
 func TestSidebarListsTheMouse(t *testing.T) {
 	app := page(t, "app.js")
 	for _, want := range []string{
-		`kids.push(deviceRow(str(d.id), deviceName(str(d.id)), moduleMark(d)));`,
+		`kids.push(deviceRow(str(d.id), deviceName(str(d.id)), moduleMark));`,
 		"app.state.devices",
-		`kids.push(deviceRow("kb7", deviceName("kb7"), kb7Mark()));`,
+		`kids.push(deviceRow("kb7", deviceName("kb7"), kb7Mark));`,
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
@@ -2165,9 +2165,7 @@ func TestProgressDoesNotReadThePagesAgain(t *testing.T) {
 		`if (k !== "progress" && k !== "status") {`,
 		"if (!readAll && before === withoutProgress(app.state)) {",
 		"renderTop();\n      drawNavStatus();\n      syncWork();\n      return;",
-		// The status in the popover of the KB7's row follows too.
-		"drawNavStatus();",
-		`var row = nav.querySelector('[data-key="nav:kb7"]');`,
+		"return k === \"battery\" ? undefined : v;",
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)

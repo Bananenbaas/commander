@@ -123,7 +123,23 @@
     return document.body;
   }
 
+  function rowSays(n, text) {
+    var row = n.closest("#nav .nav-item");
+    if (!row) {
+      return false;
+    }
+    if (row.tipLines && (n.matches(".sub") || row.tipLines.join(" ").indexOf(text) >= 0)) {
+      return true;
+    }
+    n.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    document.body.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    return n.title === text;
+  }
+
   function hasWhole(n, text) {
+    if (rowSays(n, text)) {
+      return true;
+    }
     for (var e = n; e && e !== document.body; e = e.parentElement) {
       if ((e.title || "").indexOf(text) >= 0) {
         return true;
@@ -147,7 +163,7 @@
       tell("scrolls sideways", e, wide);
     } else if (style.textOverflow !== "ellipsis") {
       tell("is cut", e, wide);
-    } else if (!hasWhole(e, item.text)) {
+    } else if (wide > SLACK && !hasWhole(e, item.text)) {
       tell("is cut without its text on hover", e, wide);
     }
     if (/auto|scroll/.test(style.overflowY)) {

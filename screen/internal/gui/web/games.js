@@ -294,7 +294,7 @@
   function deleteQuestion(name) {
     return "Delete " + name + "?";
   }
-  var DELETE_MORE = "It's removed from Commander and from every device.";
+  var DELETE_MORE = "This removes it from Commander and from every device.";
 
   var logic = {
     fileName: fileName,

@@ -28,3 +28,5 @@
   overflow-wrap: anywhere;
   pointer-events: none;
 }
+
+.btip.bstays { pointer-events: auto; }

@@ -302,8 +302,8 @@ Commander then puts the change on the keyboard. **Edit** beside it opens the KB7
 the game profile's place. The default profile is always on the KB7 and has
 no button there. **+ New** in the
 sidebar makes a game profile, and **Delete** on its page removes it. Delete
-asks first in a dialog over the page: "Delete Elite? It's removed from Commander and
-from every device.", with the box "Also delete its files" (never
+asks first in a dialog over the page: "Delete Elite? This removes it from Commander
+and from every device.", with the box "Also delete its files" (never
 ticked when the dialog opens) and under it "If you don't, its files stay on
 this PC and you can restore the game profile from New." **Keep** or Escape closes it. Without the box
 the game profile's file, its KB7 file and its DisplayPad file move to

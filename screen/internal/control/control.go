@@ -569,6 +569,7 @@ type deviceInfo struct {
 	Held       bool     `json:"held,omitempty"`
 	Refused    []string `json:"refused,omitempty"`
 	Unanswered bool     `json:"unanswered,omitempty"`
+	Battery    string   `json:"battery,omitempty"`
 }
 
 type moduleInfo struct {
@@ -701,6 +702,7 @@ func (s *Service) state(st supervisor.State) stateInfo {
 		bi := boardState(s.d.Dir, st, m)
 		out.Motherboard = &bi
 	}
+	s.addBatteries(out.Devices)
 	out.ActiveGame = activeGame(out.Keyboard, kb7, pad, padOn)
 	out.Modules = s.modules()
 	cfg, err := s.load()

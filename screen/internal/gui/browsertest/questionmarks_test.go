@@ -9,7 +9,7 @@ import (
 )
 
 func init() {
-	comparedTests = append(comparedTests, TestQuestionMarksOpenByKeyboard, TestQuestionMarkThatGoes)
+	comparedTests = append(comparedTests, TestQuestionMarksOpenByKeyboard, TestQuestionMarkThatGoes, TestPointerOnAnExplanation, TestExplanationUnderThePointerThroughARedraw, TestExplanationIsOutOfTheWay)
 }
 
 const questionMarks = `(function () {
@@ -56,6 +56,7 @@ func TestQuestionMarksOpenByKeyboard(t *testing.T) {
 		"kb7":        {"lighting": 1},
 		"displaypad": {"displaypad:buttons": 1, "displaypad:screen": 1, "displaypad:advanced": 1},
 		"g703":       {"g703:lighting": 1, "g703:advanced": 1},
+		"settings":   {"Settings:general": 1},
 	} {
 		for tab, want := range tabs {
 			p.visitTab(page, tab)
@@ -81,4 +82,103 @@ func TestQuestionMarkThatGoes(t *testing.T) {
 	p.js(`document.querySelector("#main [data-key='displaypad:service:help']").remove()`, nil)
 	p.forward(time.Second)
 	same(t, "the explanation of a mark that is gone", p.say(".btip"), "")
+}
+
+func TestPointerOnAnExplanation(t *testing.T) {
+	each(t, map[string]struct {
+		open func(*testing.T) *page
+		mark string
+	}{
+		"on a page": {func(t *testing.T) *page {
+			p := open(t, screen{})
+			p.visitTab("displaypad", "displaypad:advanced")
+			return p
+		}, serviceHelp},
+		"in a dialog": {func(t *testing.T) *page { return stepsOpen(t, screen{}, everyStep()) }, ofStep("help", 1)},
+	}, func(t *testing.T, c struct {
+		open func(*testing.T) *page
+		mark string
+	}) {
+		p := c.open(t)
+		is := func(when string, want bool) {
+			t.Helper()
+			if got := p.say(".btip") != ""; got != want {
+				t.Errorf("the explanation shows %s: %v, want %v", when, got, want)
+			}
+		}
+		p.hover(c.mark)
+		is("at once", true)
+		p.pointAway()
+		p.forward(ms(299))
+		is("299 ms after the pointer left", true)
+		p.forward(ms(1))
+		is("300 ms after the pointer left", false)
+
+		p.hover(c.mark)
+		p.pointAway()
+		p.forward(ms(200))
+		p.hover(".btip")
+		p.forward(time.Minute)
+		is("with the pointer on it", true)
+		p.click(".btip")
+		p.forward(time.Second)
+		is("after a click on it", true)
+		p.hover(c.mark)
+		p.forward(time.Second)
+		is("back on the mark", true)
+		p.hover(".btip")
+		p.pointAway()
+		p.forward(ms(300))
+		is("after the pointer left it", false)
+
+		p.hover(c.mark)
+		p.hover(".btip")
+		p.press("Escape", 0)
+		is("after Escape", false)
+		if c.mark != serviceHelp {
+			p.popupOpen("after Escape", true)
+		}
+		p.setFocus(c.mark)
+		p.forward(0)
+		is("with the focus", true)
+		p.press("Tab", 0)
+		is("without the focus", false)
+	})
+}
+
+func TestExplanationUnderThePointerThroughARedraw(t *testing.T) {
+	p := open(t, screen{})
+	p.visitTab("displaypad", "displaypad:advanced")
+	p.hover(serviceHelp)
+	says := p.say(".btip")
+	p.hover(".btip")
+	p.become("away")
+	p.forward(time.Second)
+	same(t, "the explanation after another state", p.say(".btip"), says)
+	p.pointAway()
+	p.forward(ms(300))
+	same(t, "the explanation after the pointer left", p.say(".btip"), "")
+	p.hover(serviceHelp)
+	p.hover(".btip")
+	p.js(`document.querySelector(`+text(t, serviceHelp)+`).remove()`, nil)
+	p.forward(0)
+	same(t, "the explanation of a mark that is gone", p.say(".btip"), "")
+}
+
+func TestExplanationIsOutOfTheWay(t *testing.T) {
+	p := open(t, screen{})
+	p.visitTab("settings", "Settings:general")
+	const mark = `[data-key="about:sideStatusText"]`
+	p.hover(mark)
+	tip, on := p.side(".btip"), p.side(mark)
+	if tip.Bottom > on.Top && tip.Top < on.Bottom {
+		t.Errorf("the explanation at %+v covers the row of its mark at %+v", tip, on)
+	}
+	under := point{X: (tip.Left + tip.Right) / 2, Y: (tip.Top + tip.Bottom) / 2}
+	p.pointAway()
+	p.forward(ms(300))
+	var left bool
+	if p.js(`!!document.querySelector(".btip") || !!document.elementFromPoint(`+text(t, under.X)+`, `+text(t, under.Y)+`).closest(".btip")`, &left); left {
+		t.Error("the explanation still lies there after it closed")
+	}
 }

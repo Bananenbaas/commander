@@ -367,12 +367,14 @@ One rule for every device:
 - **a hollow ring**: the device is not in use or not connected;
 - **a warning triangle**: something is wrong and the user must act.
 
-The dot says nothing more. A ring or a triangle explains itself while the
-pointer is over it or its row has the keyboard's focus, in a popover whose
-first line names the state in the
-status's words: "KB7 not responding", "KB7 error", "Waiting for Swarm II
-to close", "Stopped", "G703 not connected". Only where the user must do
-something more does a sentence follow: "Close the menu on the KB7's screen.
+Every device's row says its state in a popover, while the pointer is anywhere on the
+row or the row has the keyboard's focus. The first line names the state in the
+status's words: "KB7 connected", "KB7 not responding", "KB7 error", "Waiting for
+Swarm II to close", "Stopped", "G703 not connected". For a device that works, at most
+one line follows, and only when Commander knows it now: "Battery: 82%" or "Battery:
+82%, charging" for a device with a battery, or else "Game profile: Desktop" for a
+device with settings per game profile. For a ring or a triangle, a sentence
+follows only where the user must do something more: "Close the menu on the KB7's screen.
 If that doesn't help, unplug the KB7 and plug it back in." After "KB7
 error" follows the error Commander has, and when the error is one that
 unplugging solves (a save left the KB7 in upload mode), "Unplug the KB7 and
@@ -402,6 +404,22 @@ A green dot has no word. The word is picked with the mark from the same
 fields, never from the popover's words; the popover stays as it is. The
 name keeps its room: the word takes what the name leaves and is cut with
 "…" first. A screen reader hears the state once, as without the words.
+The "?" beside the switch says so: "Adds a word next to a device that needs
+attention or isn't in use. A device that works has only its green dot."
+
+The other rows of the sidebar use the same popover (`web/rowtips.js`, 2026-12-27), but
+only when it says more than the row's name:
+
+- the active game profile: "Star Citizen active";
+- Settings, while it has its orange dot: "Plugin turned off: Clock", or "Plugins turned
+  off: Clock, Gauges";
+- Updates, while an update is on offer: "Update available: v0.9.1";
+- Help: "Opens in your browser".
+
+The popover opens after 0.4 seconds under the pointer, and at once with the keyboard's
+focus or while another row's is open. It stays while the pointer is on it. Esc and a
+click on the row close it. A screen reader hears a line only when the row doesn't say
+it already. A row without a popover shows its name on hover when the name is cut.
 
 ### The orange dot at Settings and Updates (2026-12-26)
 
@@ -410,7 +428,8 @@ The dot on the icon of Updates means that an update is on offer. The words for i
 Commander turned a plugin off itself: its files changed, or Commander needs your
 permission again. The name of the Plugins tab in Settings has it too, as Settings opens on
 another tab. A screen reader hears "plugin turned off" after "Settings" and after
-"Plugins". The dot has no other words: the plugin's line in Settings says why. Both dots
+"Plugins". The popover of each row says what its dot means (see "The sidebar's devices"),
+and the plugin's line in Settings says why the plugin is off. Both dots
 stay while the Plugins tab is open, and go when you leave it after that line was in view.
 
 ### Facts that the window and the system tray both tell (2026-12-13)
@@ -591,8 +610,10 @@ Three forms, each with one job. A thing gets one of them, never two.
   profile while this program is running."
 - **A "?"** behind a word or a line says what it means, for whoever does
   not know yet. The page stays quiet until someone asks: the "?" is a button
-  whose explanation shows while the pointer is on it, while it has the keyboard's
-  focus, and after a click, and Esc closes it (`web/tips.js`, for every "?"). It
+  whose explanation shows while the pointer is on the "?" or on the explanation, while
+  the "?" has the keyboard's focus, and after a click. It closes 0.3 seconds after the
+  pointer leaves both, so the pointer can move from one to the other, and Esc closes it
+  at once (`web/tips.js`, for every "?"). It
   stands behind a step's name, behind a row of "What each device does", beside the
   checkbox "Use the brightness set on the KB7", behind "Where it lights up" of an
   effect that only lights the keys you select, and in a vendor service

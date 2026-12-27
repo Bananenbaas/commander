@@ -7,13 +7,26 @@
   var tip = null;
   var tipOf = null;
   var dismissed = null;
+  var linger = window.CommanderCommon.linger(close);
   var gone = new MutationObserver(function () {
-    if (tipOf && !tipOf.isConnected) {
+    if (!tipOf || tipOf.isConnected) {
+      return;
+    }
+    var again = isPointedAt() && keyOf(tipOf) ? document.querySelector(".bhelp [data-key=\"" + CSS.escape(keyOf(tipOf)) + "\"]") : null;
+    if (again) {
+      tipOf = again;
+      put();
+    } else {
       close();
     }
   });
 
+  function isPointedAt() {
+    return !!tip && tip.matches(".bstays:hover");
+  }
+
   function close() {
+    linger.stay();
     if (!tip) {
       return false;
     }
@@ -54,9 +67,9 @@
     return b.getAttribute("data-key");
   }
 
-  function focused(b, words) {
+  function focused(b, words, stays) {
     if (!dismissed || keyOf(b) !== dismissed) {
-      open(b, words);
+      open(b, words, stays);
     }
   }
 
@@ -69,12 +82,21 @@
     }
   }
 
-  function open(at, words) {
+  function open(at, words, stays) {
+    if (tipOf === at && tip.textContent === words) {
+      linger.stay();
+      return;
+    }
     var dialog = at.closest("dialog");
     var text = document.createElement("span");
     close();
     tip = document.createElement("div");
     tip.className = "btip";
+    if (stays) {
+      tip.classList.add("bstays");
+      tip.addEventListener("mouseenter", linger.stay);
+      tip.addEventListener("mouseleave", linger.leave);
+    }
     text.textContent = words;
     tip.appendChild(text);
     tipOf = at;
@@ -161,24 +183,27 @@
       if (words.textContent !== text) {
         words.textContent = text;
         if (tipOf === b) {
-          open(b, text);
+          open(b, text, true);
         }
       }
     }
 
     ["mouseenter"].concat(o.onClick ? [] : "click").forEach(function (type) {
       b.addEventListener(type, function () {
-        open(b, words.textContent);
+        open(b, words.textContent, true);
       });
     });
     b.addEventListener("focus", function () {
-      focused(b, words.textContent);
+      focused(b, words.textContent, true);
     });
     if (o.onClick) {
       b.addEventListener("click", o.onClick);
     }
-    ["mouseleave", "blur"].forEach(function (type) {
-      b.addEventListener(type, close);
+    b.addEventListener("mouseleave", linger.leave);
+    b.addEventListener("blur", function () {
+      if (!isPointedAt()) {
+        close();
+      }
     });
     b.addEventListener("keydown", escape);
     say(o.name, o.text || "");

@@ -52,10 +52,15 @@ func (c *commanderRun) makeService() {
 func (c *commanderRun) startModules() {
 	c.reg.Start(context.Background(), hostFor(c.dir, c.plugins, c.sw, c.logf, c.svc.SetModuleState, c.sup))
 	c.bat.setState(c.kb7Shown())
-	c.reader = &battery.Reader{Devices: c.reg.Batteries(), OnChange: c.bat.setLevels, Logf: c.logf}
+	c.reader = &battery.Reader{Devices: c.reg.Batteries(), OnChange: c.levelsRead, Logf: c.logf}
 	c.bat.setLevels(c.reader.States())
 	c.reg.OnSwitch(func() { c.reader.SetDevices(c.reg.Batteries()) })
 	c.reg.OnRename(c.bat.renamed)
+}
+
+func (c *commanderRun) levelsRead(levels []battery.State) {
+	c.bat.setLevels(levels)
+	c.svc.BatteryChanged()
 }
 
 func (c *commanderRun) kb7Shown() (supervisor.State, bool) {
