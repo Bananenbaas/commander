@@ -40,9 +40,7 @@
   }
 
   function showValue(work, line, overlay) {
-    if (!overlay) {
-      work.only = null;
-    }
+    work.only = null;
     work.value.plugin = line.plugin;
     work.value.id = line.id;
     if (work.by.name === "" || work.by.name === "value") {
@@ -50,6 +48,7 @@
       work.by.name = "value";
     }
     if (overlay) {
+      work.by.text = work.by.text === "line" ? "kept" : work.by.text;
       Work.putOver(work, "plugin");
       return;
     }
@@ -93,13 +92,24 @@
     work.by.steps = line.shows ? "value" : "user";
   }
 
+  function putOver(ctx, work, line) {
+    var press = Offers.pressOfValue(ctx.plugins(), line.plugin, line.id);
+    showValue(work, line, true);
+    if (work.by.steps === "value") {
+      work.came = { steps: press ? [{ plugin: line.plugin, action: press.id }] : [], name: line.name, was: work.came.was };
+    }
+    if (["", "value"].indexOf(work.by.symbol) >= 0) {
+      window.CommanderButtonIcons.bring(ctx, work, "value", Offers.iconOf(line, null));
+    }
+  }
+
   function choose(ctx, line, action, overlay) {
     ctx.edit(["plugin", "symbol", "title", "action"], function (work) {
+      letGo(work, ctx.plugins());
       if (overlay) {
-        showValue(work, line, true);
+        putOver(ctx, work, line);
         return;
       }
-      letGo(work, ctx.plugins());
       if (line.shows) {
         showValue(work, line);
       } else {
