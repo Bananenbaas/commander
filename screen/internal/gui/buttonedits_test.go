@@ -45,7 +45,7 @@ var saved = ed.checkpoint();
 var sent = D.copy(state.draft);
 ed.remove([here(0)]);
 state.saved = { buttons: sent };
-saved([{ device: "test", profile: 1, buttons: sent }]);
+saved.passed([{ device: "test", profile: 1, buttons: sent }]);
 ed.undo();
 out.push(names(), ed.canUndo());
 ed.remove([here(4)]);

@@ -110,7 +110,7 @@
           if (p.later) {
             late[id] = p.later;
           }
-          p.reject(new Error(why));
+          p.reject(Object.assign(new Error(why), { unanswered: !!p.later }));
         });
       }
     };

@@ -14,7 +14,7 @@ func init() {
 		TestUndoAfterSending, TestUndoOnTheSourcePage, TestUndoBringsBackWhatWasLeftOut, TestUndoOfThereAndBack, TestUndoWithALaterChangeThere, TestNoUndoOfASavedMove,
 		TestUndoAfterAnOutsideChange, TestUndoAfterAnOutsideChangeOfTheWaitingSide, TestUndoWhileAnotherIsPlaced, TestUndoOfAPasteFromElsewhere, TestUndoAfterDiscard, TestUndoOfChangesDuringASave,
 		TestUndoWithoutTheSourceProfile, TestUndoWhileAMoveWaits, TestLayoutOfUndoAfterSending,
-		TestUndoOfACopyWhileAnotherIsPlaced, TestNoUndoOfAMoveThatIsSavedLate,
+		TestUndoOfACopyWhileAnotherIsPlaced, TestNoUndoOfAMoveThatIsSavedLate, TestNoUndoWhileASaveIsUnanswered, TestUndoAfterALateRefusal, TestUndoAfterAnOutsideDelete,
 	)
 }
 
@@ -422,6 +422,165 @@ func TestNoUndoOfAMoveThatIsSavedLate(t *testing.T) {
 	p.gridKey("z")
 	same(t, "after Ctrl+Z", p.titlesShown(), after)
 	p.bar("in the end", kb7Waits)
+}
+
+func (p *page) triesToUndo() {
+	p.t.Helper()
+	if p.visible(barUndo) {
+		p.undoes()
+		return
+	}
+	p.setFocus(at(4))
+	p.gridKey("z")
+}
+
+func (p *page) triesToSave() string {
+	p.t.Helper()
+	p.fromNow()
+	if p.visible(saveButton) {
+		clicking(saveButton)(p)
+	}
+	return strings.Join(p.saves(), " | ")
+}
+
+func TestNoUndoWhileASaveIsUnanswered(t *testing.T) {
+	const both, one = "saveDeviceProfiles", "saveDeviceProfile"
+	bar := clicking(saveButton)
+	each(t, map[string]struct {
+		page  string
+		do    func(*page)
+		call  string
+		save  func(*page)
+		after string
+	}{
+		"a move": {"KB7", func(p *page) { p.sends("move", []int{0}, "displaypad", "desktop") }, both, bar, "- Boost Hail - Lamp - Map - - - - -"},
+		"a move after another change": {"KB7", func(p *page) {
+			p.deleteAt(6)
+			p.sends("move", []int{0}, "displaypad", "desktop")
+		}, both, bar, "- Boost Hail - Lamp - - - - - - -"},
+		"a copy": {"KB7", func(p *page) { p.sends("copy", []int{0}, "displaypad", "desktop") }, both, bar, theSeven},
+		"a move saved in the popup": {"KB7", func(p *page) {
+			p.sends("move", []int{0}, "displaypad", "desktop")
+			p.dragAndDrop(at(1), at(8), still)
+			clicking(at(8), changeShows)(p)
+			p.write(popupText, "X")
+		}, both, clicking(popupSave), "- - Hail - Lamp - Map - Boost - - -"},
+		"a delete": {"KB7", func(p *page) { p.deleteAt(1) }, one, bar, "Gear - Hail - Lamp - Map - - - - -"},
+		"a paste from another device": {"DisplayPad", func(p *page) {
+			p.visitTab("kb7", "buttons")
+			clicking(at(0))(p)
+			p.gridKey("c")
+			p.visitTab("displaypad", "displaypad:buttons")
+			clicking(at(8))(p)
+			p.press("Escape", 0)
+			p.forward(time.Second)
+			p.setFocus(at(8))
+			p.gridKey("v")
+		}, one, bar, "Gear Boost Hail - Lamp - Map - Lights - - -"},
+	}, func(t *testing.T, c struct {
+		page  string
+		do    func(*page)
+		call  string
+		save  func(*page)
+		after string
+	}) {
+		p := onSeveral(t, bothDevices[c.page], screen{before: keepStores})
+		c.do(p)
+		p.givesUpOn(c.call, c.save)
+		if p.visible(popupCancel) {
+			clicking(popupCancel)(p)
+		}
+		same(t, "Undo while the save is unanswered", p.visible(barUndo), false)
+		p.triesToUndo()
+		same(t, "the buttons while the save is unanswered", p.titlesShown(), c.after)
+		p.release(c.call, 1)
+		p.forward(time.Second)
+		same(t, "the buttons after the answer", p.titlesShown(), c.after)
+		if saves := p.triesToSave(); strings.Contains(saves, "Gear") && c.page == "KB7" && strings.HasPrefix(c.after, "-") {
+			t.Errorf("the button is saved on both sides: %q", saves)
+		}
+	})
+}
+
+func TestUndoAfterALateRefusal(t *testing.T) {
+	each(t, map[string]object{
+		"refused": {"file": "save.failed"},
+		"broken":  {"error": "saveDeviceProfiles: something broke"},
+	}, func(t *testing.T, answer object) {
+		p := onSeveral(t, bothDevices["KB7"], screen{before: keepStores})
+		p.sends("move", []int{0}, "displaypad", "desktop")
+		p.next("saveDeviceProfiles", with(answer, "wait", true))
+		p.next("alive", object{"wait": true})
+		clicking(saveButton)(p)
+		p.forward(time.Minute)
+		p.bar("while the save is unanswered", kb7Waits)
+		p.release("saveDeviceProfiles", 1)
+		p.forward(time.Second)
+		p.bar("after the refusal", undoWaits)
+		p.undoes()
+		same(t, "the buttons after Undo", p.titlesShown(), theSeven)
+
+		p.sends("move", []int{0}, "displaypad", "desktop")
+		p.next("saveDeviceProfiles", answer)
+		clicking(saveButton)(p)
+		p.bar("after a refusal in time", undoWaits)
+	})
+}
+
+func TestUndoAfterAnOutsideDelete(t *testing.T) {
+	without := func(position int) object {
+		var left []object
+		for _, b := range severalOf() {
+			if b["position"] != position {
+				left = append(left, b)
+			}
+		}
+		return aProfile("v2", left...)
+	}
+	each(t, map[string]struct {
+		device  string
+		profile any
+		back    func(*page)
+	}{
+		"the window stayed":           {"displaypad", "desktop", func(p *page) { p.wake() }},
+		"the window went and is back": {"kb7", 0, func(p *page) { p.showsKB7(1) }},
+	}, func(t *testing.T, c struct {
+		device  string
+		profile any
+		back    func(*page)
+	}) {
+		const gone = "Gear - Hail - Lamp - Map - - - - -"
+		p := onSeveral(t, bothDevices["KB7"], screen{before: keepStores})
+		p.deleteAt(1)
+		p.sends("copy", []int{0}, c.device, c.profile)
+		p.next("deviceProfile", without(1))
+		c.back(p)
+		same(t, "the buttons", p.titlesShown(), gone)
+		p.bar("with the copy", undoWaits)
+		var undone []bool
+		var titles string
+		p.js(`(function (s) { return [!!s.undo(), !!s.undo()]; }(testStores.kb7))`, &undone)
+		same(t, "what can be undone", undone, []bool{true, false})
+		if c.device != "kb7" {
+			p.js(`CommanderButtonDraft.sorted(testStores.kb7.list()).map(function (b) { return b.title; }).join(" ")`, &titles)
+			same(t, "the buttons after both", titles, "Gear Hail Lamp Map")
+		}
+		p.forward(time.Second)
+		p.bar("after both", "")
+	})
+	alongside(t)
+	t.Run("what a move needs stays", func(t *testing.T) {
+		p := onSeveral(t, bothDevices["KB7"], screen{before: keepStores})
+		p.dragWith(withCtrl, at(0), at(8), still)
+		p.sends("move", []int{8}, "displaypad", "desktop")
+		p.wake()
+		same(t, "the source is as it is in its file", p.titlesShown(), theSeven)
+		p.undoes()
+		same(t, "after one Undo", p.titlesShown(), "Gear Boost Hail - Lamp - Map - Gear - - -")
+		p.undoes()
+		same(t, "after both", p.titlesShown(), theSeven)
+		p.bar("after both", "")
+	})
 }
 
 func TestUndoOfAPasteFromElsewhere(t *testing.T) {

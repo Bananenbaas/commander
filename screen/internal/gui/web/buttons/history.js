@@ -41,6 +41,7 @@
     var steps = [];
     var serial = 0;
     var resting = [];
+    var sent = [];
 
     function own() {
       return { device: s.device, profile: s.profile };
@@ -71,9 +72,19 @@
       return step.sides.every(function (side) {
         var now = side.changes.length ? look(side) : null;
         return !side.changes.length || !!now && !D.isOther(side.file, now.file) && side.changes.every(function (spot) {
-          return D.alike(at(now.buttons, spot), spot.now) && (step.sides.length < 2 || D.alike(at(now.base, spot), spot.base));
-        });
+          return D.alike(at(now.buttons, spot), spot.now);
+        }) && (step.sides.length < 2 || isSavedAsBefore(side, now));
       });
+    }
+
+    function isSavedAsBefore(side, now) {
+      return side.changes.every(function (spot) {
+        return D.alike(at(now.base, spot), spot.base);
+      });
+    }
+
+    function isUnanswered(step) {
+      return sent.some(function (save) { return step.serial <= save.through; });
     }
 
     function waitsForLater(step) {
@@ -98,7 +109,7 @@
       var mine = steps.filter(concerns(own()));
       while (mine.length) {
         var step = mine.pop();
-        if (isWithoutASide(step)) {
+        if (isUnanswered(step) || isWithoutASide(step)) {
           return null;
         }
         if (isAlive(step)) {
@@ -162,28 +173,38 @@
         return among(step.sides, own());
       },
       checkpoint: function () {
-        var through = serial;
-        return function (sent) {
-          steps = steps.filter(function (step) { return step.serial > through; });
-          steps.forEach(function (step) {
-            step.sides.forEach(function (side) {
-              var saved = among(sent, side);
-              (saved ? side.changes : []).forEach(function (spot) {
-                spot.base = D.copy(at(saved.buttons, spot));
+        var save = { through: serial };
+        function end() {
+          sent = sent.filter(function (one) { return one !== save; });
+        }
+        sent.push(save);
+        return {
+          failed: end,
+          passed: function (sides) {
+            end();
+            steps = steps.filter(function (step) { return step.serial > save.through; });
+            steps.forEach(function (step) {
+              step.sides.forEach(function (side) {
+                var saved = among(sides, side);
+                (saved ? side.changes : []).forEach(function (spot) {
+                  spot.base = D.copy(at(saved.buttons, spot));
+                });
               });
             });
-          });
+          }
         };
       },
       rest: rest,
       reset: function () {
         var mine = steps.filter(concerns(own()));
-        if (mine.every(function (step) { return step.sides.length < 2; })) {
-          steps = steps.filter(function (step) { return mine.indexOf(step) < 0; });
-        }
+        var isKept = mine.some(function (step) { return step.sides.length > 1; });
+        steps = steps.filter(function (step) {
+          return mine.indexOf(step) < 0 || step.sides.length > 1 || isKept && isSavedAsBefore(step.sides[0], look(own()));
+        });
       },
       clear: function () {
         steps = [];
+        sent = [];
         resting = [];
       }
     };

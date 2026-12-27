@@ -149,10 +149,13 @@
       move: move, plan: plan, drop: drop, remove: remove, entry: entry,
       canUndo: history.canUndo, undo: undo, sent: history.sent, rest: history.rest, reset: history.reset,
       checkpoint: function () {
-        var passed = history.checkpoint();
-        return function (sent) {
-          passed(sent);
-          s.said = "";
+        var save = history.checkpoint();
+        return {
+          failed: save.failed,
+          passed: function (sides) {
+            save.passed(sides);
+            s.said = "";
+          }
         };
       },
       clear: function () {

@@ -165,9 +165,9 @@ func TestLateRefusalOfASave(t *testing.T) {
 		p.next("alive", object{"wait": true})
 		p.next("saveEnd", object{"wait": true})
 		p.next("alive", object{"wait": true})
+		bar := p.seen().Bar
 		clicking(saveButton)(p)
 		p.forward(time.Minute)
-		bar := p.seen().Bar
 		p.answersAll(c.call)
 		same(t, "the errors", p.seen().Errors, []string{"Could not save. Something broke."})
 		p.bar("after the refusal", bar)
