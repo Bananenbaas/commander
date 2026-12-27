@@ -637,7 +637,8 @@ Three forms, each with one job. A thing gets one of them, never two.
   at once (`web/tips.js`, for every "?"). It
   stands behind a step's name, behind a row of "What each device does", beside the
   checkbox "Use the brightness set on the KB7", behind "Where it lights up" of an
-  effect that only lights the keys you select, and in a vendor service
+  effect that only lights the keys you select, after "Not set by Commander" on the
+  motherboard's page, and in a vendor service
   notice (there a click opens the help page). A screen reader hears its name
   first: "About Press keys", "About KB7", "About this setting".
 
@@ -925,6 +926,8 @@ The motherboard's page has one tab, Lighting (approved 2026-12-24):
 | PCIe lights |
 | Fans and strips (LED_C1, LED_C2) |
 | Not set by Commander (a part that was never set) |
+| About I/O cover (the name of the "?" after it, with the part's name) |
+| This part can go dark when another part has a moving effect, such as Breathing or Color cycle. Give it an effect of its own to light it. (the "?") |
 | Saved to the X570 AORUS MASTER. |
 
 RGB Fusion keeps running after its window is closed, and it is a program, not

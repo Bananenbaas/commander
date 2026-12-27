@@ -218,7 +218,13 @@ under this user's account. So:
   one call, so nobody can put a file in it before. That also goes when the next
   page makes a configuration folder in it first (`MakeConfigFolder`). New files take the rights over,
   so updates, moves and the uninstaller work as anywhere else. The folders above
-  it get the rights Windows gives them.
+  it get the rights Windows gives them. The Setup makes the folder at the start
+  of the install (`PrepareProgramFolder` in `ssInstall`), before anything is
+  installed. That is the last step where `Abort` ends every kind of install,
+  silent or not. Inno then sees a folder that was there, so the Setup itself
+  notes the folders it made (`FoldersMade`, in the apps list entry). The
+  uninstaller removes those that are empty, and so does a Setup that stops
+  halfway.
 - **A folder that exists** keeps its rights.
 - **When another account can still change files there**, the page asks once whether
   to use the folder. Setup reads the real rights: of the folder itself and, as
@@ -229,6 +235,28 @@ under this user's account. So:
   the page asks the same question and says that it can't check them. The folder
   Commander is in now is not asked about, as the user chose it before. For that
   folder, and in a silent install, only the log says it.
+
+**Once more at Install.** The page makes a missing folder to try it and removes
+it again, so until the user selects Install another account can make a folder
+with that name and with rights of its own. Install therefore looks again
+(`ProblemBeforeInstall`). It stops when the folder was missing on the page and is
+there now, unless the page for the configuration folder made it. It also stops
+when the answer about other accounts is another one than on the page: no, yes, or
+can't check. The Ready page then stays open with a message, and the user can go
+back and choose again. When the folder can't be made any more, the message is
+the page's own one about a folder where Commander can't save files.
+
+- The folder of an installed Commander that is still there is not looked at
+  again: an update asks and says nothing new.
+- A silent install does the same check in `ssInstall`. When it stops, it shows
+  nothing, writes the reason in Setup's log and ends with exit code 3.
+  Commander's own updates don't run the Setup.
+- Making the folder fails when it is there, so nobody can get in between that
+  look and the install either. The Setup then shows the same messages, but
+  closes, because there is no way back from that step.
+- `PrepareToInstall` is not used. Inno adds "Setup cannot continue. Please click
+  Cancel to exit." to its message, and a silent install without
+  `/SUPPRESSMSGBOXES` waits there for a click.
 
 `CHANGE_RIGHTS` in the script are the rights to add a file or a folder, to delete
 and to take over the rights; `REPLACE_RIGHTS`, for the folders above, those to
@@ -509,6 +537,7 @@ name it, were added on 2026-12-25 and are proposals; the rest is approved.
 | Page 2, log folder | Commander keeps its logs in {path}. Choose another folder for the program. |
 | Page 2, other accounts can change files there | Use this folder for Commander? / People with another account on this PC can change files in {path}. They could replace Commander with another program. Buttons: Use this folder, Choose another folder |
 | Page 2, the rights can't be read | Use this folder for Commander? / The Setup can't check who can change files in {path}. If people with another account on this PC can, they could replace Commander with another program. Buttons: Use this folder, Choose another folder |
+| Ready page, the program folder isn't the same any more | The program folder changed since you chose it. Go back and choose it again. |
 | Page 3 heading | Configuration folder |
 | Page 3 subheading | Where Commander keeps your buttons, pictures and settings. |
 | Page 3 body | Commander uses this folder. If it does not exist, it is created. If you already use this folder, your settings are kept. Commander sorts files from an older version into new subfolders. It first puts a copy of them in a subfolder named backup. Your other files stay where they are. |
@@ -677,13 +706,13 @@ required, to buy a license. No conditions on the installers it builds.
 Still open:
 
 - The WebView2 check of "Privacy statement" above is not done.
-- The Setup with the page for the program folder (2026-12-25) is compiled with
-  Inno Setup 6.7.4 but has not run yet. Only its check of the folder ran, on
-  test folders, and later the functions that read and set the rights of a folder
-  and that remove the old program, the update files and the folders at uninstall.
-  The look of the page, the question about other accounts, a move to another
-  folder, a silent install, an install over an older one and the
-  uninstall need a desktop check.
+- On 2026-12-28 a copy of the Setup ran with another `AppId`, folders of its own and a
+  stand-in for `commander.exe`: a first install, the question about other
+  accounts, a folder that changed before Install, a move, an update, silent
+  installs, a cancel at the end and while files are copied, and the silent uninstall.
+  Another account was imitated with rights for all accounts. The Setup itself, a
+  drive of its own, a folder made by a real second account and the uninstaller's
+  questions still need a desktop check.
 - Compiling the script, installing Inno Setup on the runner, the zip, and
   the uninstaller's form and Recycle Bin are first seen when the workflow
   and the Setup run; then the desktop check of install, reinstall over a

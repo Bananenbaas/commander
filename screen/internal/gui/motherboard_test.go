@@ -8,7 +8,8 @@ import (
 )
 
 var boardTexts = []string{
-	"Lighting", "Effect", "One color", "Color cycle", "Breathing", "Off", "Not set by Commander",
+	"Lighting", "Effect", "One color", "Color cycle", "Breathing", "Off", "Not set by Commander", "About ",
+	"This part can go dark when another part has a moving effect, such as Breathing or Color cycle. Give it an effect of its own to light it.",
 	"Color", "Speed", "Slow", "Fast", "Brightness",
 	"RGB Fusion is controlling ", "Close RGB Fusion to use ", " in Commander.",
 	"Saved to ",

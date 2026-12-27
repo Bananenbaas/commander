@@ -573,7 +573,10 @@ failure on one of the two systems does not stop the other. A change goes to
   run before `--setup` writes there, or it would undo the Setup's choices.
   The Setup makes a program folder outside the user's profile with rights of its
   own and asks once about one that other accounts can change
-  (`installer-portable.md`, "Who can change the program"). In
+  (`installer-portable.md`, "Who can change the program"). It looks at the folder
+  once more at Install. What can stop an install belongs there or in `ssInstall`:
+  after that step `Abort` only shows an error, and a silent install ignores a
+  cancel. In
   `commander.iss`, pointers are 32 bits wide, as the Setup is a 32-bit program:
   the calls to Windows for those rights need a change when that ends.
   The portable settings can stand in a folder other accounts can write to, so that

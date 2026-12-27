@@ -93,9 +93,6 @@ UninstallAppRunningError=Commander is running. Quit it from its icon in the syst
 ConfirmUninstall=Uninstall Commander? This removes the program and its shortcut. Commander will no longer start with Windows.
 UninstalledAll=Commander has been uninstalled.
 
-[Dirs]
-Name: "{app}"; AfterInstall: ProtectProgramFolder
-
 [Files]
 ; The release's bare program, under the name the updater keeps.
 Source: "{#SourceDir}\commander-windows-amd64.exe"; DestDir: "{app}"; DestName: "commander.exe"; Flags: ignoreversion
@@ -128,6 +125,8 @@ const
   DELETE_RIGHT = $10000;
 
   LOST_PREFERENCES = 3;
+
+  FOLDER_CHANGED = 'The program folder changed since you chose it. Go back and choose it again.';
 
 type
   TSHFileOpStruct = record
@@ -180,6 +179,15 @@ var
   AutostartBox, UpdatesBox: TNewCheckBox;
   PreviousDir, PreviousUninstaller, UserSid, ToldAbout: String;
   AppDirIsNew, RightsUnknown: Boolean;
+  { The program folder as it was when the user chose it: missing or not, and
+    the answer of FolderAnswer. }
+  ChosenIsNew, MadeWithConfig: Boolean;
+  ChosenAnswer: Integer;
+  { The folders this run made for the program, and those of all runs, which
+    the uninstaller removes when they are empty. }
+  NewFolders: TStringList;
+  FoldersMade: String;
+  IsInstalled: Boolean;
   { What the uninstaller deletes after the program is gone: the
     configuration folder ('' keeps it) and Commander's settings and logs. }
   ConfigToDelete, KeptFolder: String;
@@ -552,31 +560,20 @@ end;
 
 function MakeConfigFolder(const Dir, App: String): Boolean;
 begin
-  if InDir(Dir, App) and not DirExists(App) and ForceDirectories(ExtractFileDir(App)) and not CreateProgramFolder(App) then
-    Log('Could not make ' + App);
+  if InDir(Dir, App) and not DirExists(App) and ForceDirectories(ExtractFileDir(App)) then begin
+    MadeWithConfig := CreateProgramFolder(App);
+    if not MadeWithConfig then
+      Log('Could not make ' + App);
+  end;
   Result := DirExists(Dir) or ForceDirectories(Dir);
 end;
 
-procedure ProtectProgramFolder;
-var
-  App: String;
-begin
-  App := ExpandConstant('{app}');
-  if not AppDirIsNew or InDir(App, ExpandConstant('{%USERPROFILE}')) then
-    Exit;
-  if not RemoveDir(App) or not CreateProgramFolder(App) then
-    Log('Could not protect ' + App);
-  if OthersCanChange(App) then
-    LogOthers(App);
-end;
-
-function CanSaveIn(const Dir: String; var ByOthers: Boolean): Boolean;
+function MakeFolders(const Dir: String; const Made: TStringList): Boolean;
 var
   Missing: TStringList;
-  D, Probe: String;
-  Made: Integer;
+  D: String;
+  I: Integer;
 begin
-  ByOthers := False;
   Missing := TStringList.Create;
   try
     D := Dir;
@@ -585,15 +582,42 @@ begin
       D := ExtractFileDir(D);
     end;
     Result := True;
-    Made := 0;
-    while Result and (Made < Missing.Count) do begin
-      if Made = Missing.Count - 1 then
-        Result := CreateProgramFolder(Missing[Made])
+    I := 0;
+    while Result and (I < Missing.Count) do begin
+      if I = Missing.Count - 1 then
+        Result := CreateProgramFolder(Missing[I])
       else
-        Result := CreateDir(Missing[Made]);
+        Result := CreateDir(Missing[I]);
       if Result then
-        Made := Made + 1;
+        Made.Add(Missing[I]);
+      I := I + 1;
     end;
+  finally
+    Missing.Free;
+  end;
+end;
+
+procedure RemoveFolders(const Made: TStringList);
+var
+  Last: Integer;
+begin
+  while Made.Count > 0 do begin
+    Last := Made.Count - 1;
+    if DirExists(Made[Last]) and not RemoveDir(Made[Last]) then
+      Log('Could not remove the folder ' + Made[Last] + ', which the Setup made');
+    Made.Delete(Last);
+  end;
+end;
+
+function CanSaveIn(const Dir: String; var ByOthers: Boolean): Boolean;
+var
+  Made: TStringList;
+  Probe: String;
+begin
+  ByOthers := False;
+  Made := TStringList.Create;
+  try
+    Result := MakeFolders(Dir, Made);
     if Result then begin
       Probe := GenerateUniqueName(Dir, '.tmp');
       Result := SaveStringToFile(Probe, 'Commander', False);
@@ -601,14 +625,89 @@ begin
         Result := False;
       ByOthers := OthersCanChange(Dir);
     end;
-    while Made > 0 do begin
-      Made := Made - 1;
-      if not RemoveDir(Missing[Made]) then
-        Log('Could not remove the folder ' + Missing[Made] + ' made to try it');
-    end;
+    RemoveFolders(Made);
   finally
-    Missing.Free;
+    Made.Free;
   end;
+end;
+
+function CantSave(const Dir: String): String;
+begin
+  Result := 'Commander can''t save files in ' + Dir + '. Choose another folder.';
+end;
+
+function FolderAnswer(const ByOthers: Boolean): Integer;
+begin
+  if not ByOthers then
+    Result := 0
+  else if RightsUnknown then
+    Result := 2
+  else
+    Result := 1;
+end;
+
+function FolderChanged(const App: String; const ByOthers: Boolean): Boolean;
+begin
+  Result := not SameDir(App, PreviousDir) and (FolderAnswer(ByOthers) <> ChosenAnswer);
+end;
+
+{ ProblemBeforeInstall looks at the program folder once more, as another
+  account can make or change it while the pages after it are open. }
+function ProblemBeforeInstall(const App: String): String;
+var
+  ByOthers: Boolean;
+begin
+  Result := '';
+  AppDirIsNew := not DirExists(App);
+  if SameDir(App, PreviousDir) and not AppDirIsNew and not ChosenIsNew then
+    Exit;
+  if not AppDirIsNew and ChosenIsNew and not MadeWithConfig then
+    Result := FOLDER_CHANGED
+  else if not CanSaveIn(App, ByOthers) then
+    Result := CantSave(App)
+  else if FolderChanged(App, ByOthers) then
+    Result := FOLDER_CHANGED;
+  if Result <> '' then
+    ToldAbout := '';
+end;
+
+{ MakeProgramFolder makes a new program folder outside the user's profile with
+  its rights in one call. When another account made it first, NewFolders stays
+  empty. }
+function MakeProgramFolder(const App: String): String;
+begin
+  Result := '';
+  if not AppDirIsNew or InDir(App, ExpandConstant('{%USERPROFILE}')) then
+    Exit;
+  if not MakeFolders(App, NewFolders) then
+    Result := CantSave(App)
+  else if (NewFolders.Count = 0) or FolderChanged(App, OthersCanChange(App)) then
+    Result := FOLDER_CHANGED
+  else if OthersCanChange(App) then
+    LogOthers(App);
+  if Result <> '' then
+    RemoveFolders(NewFolders);
+end;
+
+{ Abort ends the Setup in ssInstall, before anything is installed. Later it
+  only shows an error, and PrepareToInstall can't stop a silent install without
+  a box that waits. }
+procedure PrepareProgramFolder;
+var
+  App, Problem: String;
+begin
+  App := ExpandConstant('{app}');
+  Problem := '';
+  if WizardSilent then
+    Problem := ProblemBeforeInstall(App);
+  if Problem = '' then
+    Problem := MakeProgramFolder(App);
+  if Problem = '' then
+    Exit;
+  Log('Nothing is installed in ' + App + ': ' + Problem);
+  if not WizardSilent then
+    SuppressibleMsgBox(Problem, mbError, MB_OK, IDOK);
+  Abort;
 end;
 
 function NeedsAdmin(const Dir: String): Boolean;
@@ -672,7 +771,7 @@ begin
   end;
   ByOthers := False;
   if (Result = '') and (NeedsAdmin(Dir) or not CanSaveIn(Dir, ByOthers)) then
-    Result := 'Commander can''t save files in ' + Dir + '. Choose another folder.';
+    Result := CantSave(Dir);
 end;
 
 function Moved: Boolean;
@@ -757,6 +856,8 @@ begin
   PreviousDir := InstalledDir;
   PreviousUninstaller := InstalledUninstaller;
   UserSid := CurrentUserSid;
+  NewFolders := TStringList.Create;
+  FoldersMade := GetPreviousData('FoldersMade', '');
 
   FolderPage := CreateInputDirPage(wpSelectDir, 'Configuration folder',
     'Where Commander keeps your buttons, pictures, and settings.',
@@ -839,8 +940,21 @@ begin
     if Problem <> '' then begin
       SuppressibleMsgBox(Problem, mbError, MB_OK, IDOK);
       Result := False;
-    end else if ByOthers then
-      Result := AcceptsOthers(App);
+    end else begin
+      ChosenIsNew := not DirExists(App);
+      ChosenAnswer := FolderAnswer(ByOthers);
+      MadeWithConfig := False;
+      if ByOthers then
+        Result := AcceptsOthers(App);
+    end;
+  end;
+  if (CurPageID = wpReady) and not WizardSilent then begin
+    Problem := ProblemBeforeInstall(App);
+    if Problem <> '' then begin
+      Log('Not installing in ' + App + ': ' + Problem);
+      SuppressibleMsgBox(Problem, mbError, MB_OK, IDOK);
+      Result := False;
+    end;
   end;
   if CurPageID = FolderPage.ID then begin
     Dir := Trim(FolderPage.Values[0]);
@@ -889,9 +1003,10 @@ var
   Kind: TMsgBoxType;
 begin
   if CurStep = ssInstall then
-    AppDirIsNew := not DirExists(ExpandConstant('{app}'));
+    PrepareProgramFolder;
   if CurStep <> ssPostInstall then
     Exit;
+  IsInstalled := True;
   Params := '--setup ' + QuoteArg(Trim(FolderPage.Values[0])) +
     ' --start-with-windows ' + OnOff(AutostartBox.Checked) +
     ' --check-updates ' + OnOff(UpdatesBox.Checked);
@@ -920,6 +1035,30 @@ begin
     Kind := mbError;
   if (not Ready or not Kept or OldStays) and not WizardSilent then
     SuppressibleMsgBox(FinishText(Ready, Kept, OldStays), Kind, MB_OK, IDOK);
+end;
+
+procedure RegisterPreviousData(PreviousDataKey: Integer);
+var
+  Folders: TStringList;
+begin
+  Folders := TStringList.Create;
+  try
+    { Sorted, a folder comes before the ones in it. }
+    Folders.Sorted := True;
+    Folders.Duplicates := dupIgnore;
+    if not Moved then
+      Folders.CommaText := FoldersMade;
+    Folders.AddStrings(NewFolders);
+    SetPreviousData(PreviousDataKey, 'FoldersMade', Folders.CommaText);
+  finally
+    Folders.Free;
+  end;
+end;
+
+procedure DeinitializeSetup;
+begin
+  if (NewFolders <> nil) and not IsInstalled then
+    RemoveFolders(NewFolders);
 end;
 
 { SafeToDelete keeps the uninstaller from offering a folder that is more
@@ -1080,6 +1219,8 @@ begin
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Folders: TStringList;
 begin
   case CurUninstallStep of
     usUninstall:
@@ -1088,6 +1229,7 @@ begin
         if RunNames(ExpandConstant('{app}\commander.exe')) then
           RegDeleteValue(HKEY_CURRENT_USER, RunKey, RunValue);
         RemoveUpdateFiles(ExpandConstant('{app}'));
+        FoldersMade := GetPreviousData('FoldersMade', '');
         AskWhatToDelete;
       end;
     usPostUninstall:
@@ -1099,6 +1241,13 @@ begin
         if ConfigToDelete <> '' then begin
           Recycle(ConfigToDelete);
           RemoveDir(ExpandConstant('{app}'));
+        end;
+        Folders := TStringList.Create;
+        try
+          Folders.CommaText := FoldersMade;
+          RemoveFolders(Folders);
+        finally
+          Folders.Free;
         end;
       end;
   end;
