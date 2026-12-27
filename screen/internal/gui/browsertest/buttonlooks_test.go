@@ -110,7 +110,7 @@ func TestIconSizeOfTheUser(t *testing.T) {
 	same(t, "the largest", p.sizeShown()+p.inWork("b.symbolSize"), "100% / Reset size of 30 to 100100")
 	clicking(valueSwitch)(p)
 	same(t, "beside a text", p.sizeShown(), "55% / Reset size of 30 to 55")
-	same(t, "what the user chose stays", p.inWork("b.symbolSize"), "100")
+	same(t, "the size goes along with the largest", p.inWork("b.symbolSize"), "55")
 	clicking(valueSwitch)(p)
 	same(t, "without the text again", p.sizeShown(), "100% / Reset size of 30 to 100")
 	clicking(icon("none"))(p)

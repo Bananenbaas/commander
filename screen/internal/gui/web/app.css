@@ -477,6 +477,11 @@ button[aria-disabled="true"] { cursor: default; }
   border: 2px solid currentColor;
 }
 
+@media (forced-colors: active) {
+  .pip:not(.ring),
+  .dot { border: 5px solid CanvasText; }
+}
+
 .nav-mark.ok { color: var(--ok); }
 
 /* The triangle is in the warning color, on the row of the page shown in

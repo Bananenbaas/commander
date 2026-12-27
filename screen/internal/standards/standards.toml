@@ -375,14 +375,6 @@ date = "2026-12-24"
 
 [[exception]]
 rule = 3
-place = "internal/store/games.go"
-what = "function renameSteps"
-number = 150
-reason = "Longer than the limit from before the rule; it is split when its package is cleaned up"
-date = "2026-12-24"
-
-[[exception]]
-rule = 3
 place = "internal/store/kept.go"
 what = "function LoadKept"
 number = 200

@@ -81,13 +81,14 @@ func Decide(old, new *layout.Profile) Change {
 }
 
 type Result struct {
-	Version  string
-	Change   Change
-	Backups  []string
-	Moved    []string
-	Migrated bool
-	Written  bool
-	copied   map[string]bool
+	Version   string
+	Change    Change
+	Backups   []string
+	Moved     []string
+	LeftAlone []error
+	Migrated  bool
+	Written   bool
+	copied    map[string]bool
 }
 
 var ErrChanged = errors.New("the file was changed outside Commander")

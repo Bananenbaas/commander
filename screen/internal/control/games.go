@@ -259,6 +259,9 @@ func (s *Service) saveGameProfile(args json.RawMessage) (any, error) {
 		g.KB7 = &n
 	}
 	file, res, err := store.SaveGame(s.d.Dir, a.ID, a.Version, g)
+	for _, why := range res.LeftAlone {
+		s.logf("a file of a device that is off was left alone while a game profile was renamed: %v", why)
+	}
 	out := s.saveAnswer("saveGameProfile", gameChangedText, res, err, func(err error) map[string]any {
 		var fe *store.GameFieldError
 		if errors.As(err, &fe) {

@@ -42,8 +42,14 @@
       return pictures.latest(was.length > LARGE_MOST);
     });
 
+    var chosen = { shape: {}, most: 0 };
+
     function sizeOf(w) {
       return window.CommanderIconSize.sizeOf(w, api.device);
+    }
+
+    function mostOf(w) {
+      return sizeOf(w).most;
     }
 
     function read(w, field) {
@@ -65,11 +71,37 @@
       return is;
     }
 
-    function shaped(button) {
+    function shapedAs(button, shape) {
       var w = Work.begin(button, button, api.device);
-      var keeps = work.asText === false && !w.symbol;
-      var texts = set(w, "asText", keeps ? undefined : work.asText);
-      return { work: w, isOther: set(w, "frame", work.frame) || texts };
+      var keeps = shape.asText === false && !w.symbol;
+      var texts = set(w, "asText", keeps ? undefined : shape.asText);
+      return { work: w, isOther: set(w, "frame", shape.frame) || texts };
+    }
+
+    function shaped(button) {
+      var one = shapedAs(button, work);
+      var own = window.CommanderIconSize.goAlong(one.work.symbolSize, mostOf(shapedAs(button, {}).work), mostOf(one.work));
+      one.isOther = set(one.work, "symbolSize", own) || one.isOther;
+      return one;
+    }
+
+    function sizeFor(w) {
+      if (typeof work.symbolSize !== "number" || work.symbolSize < chosen.most) {
+        return work.symbolSize;
+      }
+      var isAsChosen = work.asText === chosen.shape.asText && work.frame === chosen.shape.frame;
+      var hasOtherRoom = !isAsChosen && (mostOf(w) !== mostOf(shapedAs(w.kept, chosen.shape).work) || leastMost() !== chosen.most);
+      return hasOtherRoom ? mostOf(w) : work.symbolSize;
+    }
+
+    function leastMost() {
+      return Math.min.apply(Math, users("symbolSize").map(mostOf));
+    }
+
+    function sized() {
+      return users("symbolSize").map(function (w) {
+        return work.symbolSize === undefined ? w : Object.assign({}, w, { symbolSize: sizeFor(w) });
+      });
     }
 
     function finish(button) {
@@ -77,7 +109,8 @@
         return D.copy(button);
       }
       var one = shaped(button);
-      ["symbolSize", "color", "titleColor", "titleSize", "font"].forEach(function (field) {
+      one.isOther = set(one.work, "symbolSize", sizeFor(one.work)) || one.isOther;
+      ["color", "titleColor", "titleSize", "font"].forEach(function (field) {
         one.isOther = set(one.work, field, work[field]) || one.isOther;
       });
       return one.isOther ? Work.finish(one.work) : D.copy(button);
@@ -108,10 +141,16 @@
       }));
     }
 
+    function sizes() {
+      return different(sized().map(function (w) {
+        return w.symbolSize;
+      }));
+    }
+
     function mixed(field) {
       var values = own(field);
-      if (values.length < 2 && field === "symbolSize" && work.symbolSize === null) {
-        values = byThemselves();
+      if (values.length < 2 && field === "symbolSize" && work.symbolSize !== undefined) {
+        values = work.symbolSize === null ? byThemselves() : sizes();
       }
       return values.length > 1 ? values : null;
     }
@@ -119,6 +158,9 @@
     function readAll(field) {
       if (field === "symbolSize" && work.symbolSize === null) {
         return byThemselves().length > 1 ? MIXED : null;
+      }
+      if (field === "symbolSize" && work.symbolSize !== undefined) {
+        return sizes().length > 1 ? MIXED : sizes()[0];
       }
       return work[field] !== undefined ? work[field] : mixed(field) ? MIXED : own(field)[0];
     }
@@ -158,9 +200,7 @@
           });
         },
         iconSize: function () {
-          var all = users("symbolSize").map(function (w) {
-            return sizeOf(Object.assign({}, w, work.symbolSize === undefined ? {} : { symbolSize: work.symbolSize }));
-          });
+          var all = sized().map(sizeOf);
           var most = Math.min.apply(Math, all.map(function (one) {
             return one.most;
           }));
@@ -183,6 +223,9 @@
       },
       edit: function (fields, fn) {
         fn(work);
+        if (fields.indexOf("symbolSize") >= 0) {
+          chosen = { shape: { asText: work.asText, frame: work.frame }, most: leastMost() };
+        }
       },
       problems: function (errors) {
         return { errors: [], text: different(errors.map(function (e) {

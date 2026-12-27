@@ -202,7 +202,7 @@ var settingsCases = []special{
 	{name: "development build", changes: []string{"development"}, page: "updates", also: "#main .section"},
 	{name: "up to date", changes: []string{"up to date"}, page: "updates", do: clicking(keyed("checkUpdate")), also: "#main .section"},
 	{name: "update not installed", page: "updates", do: refusing("installUpdate", "the download stopped", keyed("installUpdate"))},
-	{name: "updates not checked", page: "updates", do: refusing("checkUpdate", "GitHub did not answer", keyed("checkUpdate"))},
+	{name: "updates not checked", page: "updates", do: refusing("checkUpdate", "Try again later.", keyed("checkUpdate"))},
 	{name: "plugins not checked", page: "kb7", do: refusing("plugins", "busy", keyed("nav:settings"), keyed("tab:Settings:plugins"))},
 	{name: "help page not opened", page: "updates", do: refusing("openHelp", notFound, keyed("nav:help")), also: "#nav > .note"},
 	{name: "GitHub not opened", page: "updates", do: refusing("openProject", notFound, "#foot button"), also: ".side > .note"},
@@ -274,8 +274,8 @@ var barCases = []special{
 		p.become("not responding")
 		p.forward(time.Second)
 	}},
-	{name: "a mark explained", state: "nothing connected", page: "updates", do: func(p *page) { p.hover(keyed("nav:kb7") + " .nav-mark") }},
-	{name: "a long mark explained", state: "firmware", page: "updates", do: func(p *page) { p.hover(keyed("nav:displaypad") + " .nav-mark") }},
+	{name: "a mark explained", state: "nothing connected", page: "updates", do: func(p *page) { p.rest(keyed("nav:kb7") + " .nav-mark") }},
+	{name: "a long mark explained", state: "firmware", page: "updates", do: func(p *page) { p.rest(keyed("nav:displaypad") + " .nav-mark") }},
 }
 
 func (c special) open(t *testing.T, theme string, named bool) *page {

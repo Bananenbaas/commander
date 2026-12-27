@@ -38,6 +38,10 @@
     };
   }
 
+  function goAlong(size, was, most) {
+    return size === null || size < was || most === was ? size : most;
+  }
+
   function create(ctx) {
     var F = ctx.fields;
     var words = ctx.words.looks;
@@ -83,5 +87,5 @@
     };
   }
 
-  window.CommanderIconSize = { create: create, sizeOf: sizeOf };
+  window.CommanderIconSize = { create: create, sizeOf: sizeOf, goAlong: goAlong };
 })();

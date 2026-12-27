@@ -28,6 +28,17 @@
     var button = store.at(place.page, place.position);
     var work = Work.begin(button, place, api.device);
     var latest = pictures.latest();
+    var chosen = null;
+    chooseSize();
+
+    function iconSize() {
+      return window.CommanderIconSize.sizeOf(work, api.device);
+    }
+
+    function chooseSize() {
+      chosen = { size: work.symbolSize, most: iconSize().most };
+      work.isLargest = chosen.size !== null && chosen.size >= chosen.most;
+    }
 
     function now() {
       return Work.finish(work);
@@ -65,21 +76,24 @@
         fonts: function () {
           return [work.kept.font];
         },
-        iconSize: function () {
-          return window.CommanderIconSize.sizeOf(work, api.device);
-        },
+        iconSize: iconSize,
         isTextCut: function () {
           return !Work.usesValue(work) && isCut();
         }
       },
       edit: function (fields, fn, ctx) {
         var steps = D.copy(work.steps);
+        var size = work.symbolSize;
         fn(work);
         Work.tidy(work);
+        if (work.symbolSize !== size) {
+          chooseSize();
+        }
         window.CommanderButtonSteps.followText(ctx, work);
         if (!D.alike(steps, work.steps) || fields.some(function (one) { return RUNS.indexOf(one) >= 0; })) {
           window.CommanderDanger.settle(work, ctx.plugins());
         }
+        work.symbolSize = work.show === "picture" ? chosen.size : window.CommanderIconSize.goAlong(chosen.size, chosen.most, iconSize().most);
       },
       problems: function (errors) {
         return { errors: errors, text: "" };

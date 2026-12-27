@@ -26,7 +26,7 @@ var orderSteps = strings.Fields(`
 	reg.OnSwitch reg.OnRename plugins.Start newWindowServer windowOpen.Store tray.Run
 	win.stop reg.Stop close record.atReady reportReady win.ctl.open bat.attach reader.Run
 	tr.SetFailed tr.SetAlert tr.Balloon tr.BalloonAction svc.SetState
-	reader.Changed reg.DevicesChanged svc.DevicesChanged reg.Values svc.PluginsChanged
+	reader.Changed reg.DevicesChanged svc.DevicesChanged reg.Values svc.PluginsChanged svc.BatteryChanged
 	savedUpdateFiles.removeEnding scheduleChecks sup.Serve sessionEnd.Store sup.Stop
 	plugins.Close updCancel upd.waitSwap cancel upd.pendingRestart restart recover os.Exit`)
 
@@ -438,6 +438,10 @@ control.New
 upd.setOnOffer
 reg.Start
 bat.setState
+OnChange {
+	bat.setLevels
+	svc.BatteryChanged
+}
 bat.setLevels
 reg.OnSwitch
 reg.OnRename

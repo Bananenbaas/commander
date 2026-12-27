@@ -130,7 +130,7 @@ func TestTextIsMeasuredForAKey(t *testing.T) {
 	last("under an icon", `"device":"displaypad"`, `"symbol":"media/symbols/mic.png"`, `"symbolSize":null`)
 	p.setFocus(sizeSlider)
 	p.press("End", 0)
-	last("under a larger icon", `"symbolSize":54`)
+	last("under the largest icon", `"symbolSize":100`)
 	clicking(frameSwitch)(p)
 	last("without a frame", `"device":"displaypad"`, `"frame":false`, `"symbol":"media/symbols/mic.png"`)
 	p.setFocus(stage)

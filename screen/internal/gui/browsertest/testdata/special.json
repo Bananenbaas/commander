@@ -290,6 +290,7 @@
     "status: dot, KB7 not responding",
     "mark kb7: alert: KB7 not responding / Close the menu on the KB7's screen. / If that doesn't help, unplug the KB7 and plug it back in.",
     "notice: The KB7 isn't responding. / Close the menu on the KB7's screen. / If that doesn't help, unplug the KB7 and plug it back in.",
+    "popover: KB7 not responding / Close the menu on the KB7's screen. / If that doesn't help, unplug the KB7 and plug it back in.",
     "focus: nav:kb7"
   ],
   "a mark explained": [
@@ -526,7 +527,7 @@
   "question: delete a game profile": [
     "page: game:profiles/space-trader.toml",
     "status: dot ok, Running · Space Trader",
-    "dialog: Delete Space Trader? / It's removed from Commander and from every device. / Also delete its files / If you don't, its files stay on this PC and you can restore the game profile from New. / Delete / Keep",
+    "dialog: Delete Space Trader? / This removes it from Commander and from every device. / Also delete its files / If you don't, its files stay on this PC and you can restore the game profile from New. / Delete / Keep",
     "focus: button Keep"
   ],
   "question: factory reset": [
@@ -706,7 +707,7 @@
   "updates not checked": [
     "page: updates",
     "status: dot ok, Running · Space Trader",
-    "error: Could not check for updates. GitHub did not answer.",
+    "error: Could not check for updates. Try again later.",
     "focus: checkUpdate"
   ],
   "window opens on Settings": [

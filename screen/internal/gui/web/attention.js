@@ -36,9 +36,17 @@
       });
     }
 
+    function names(list) {
+      return "Plugin" + (list.length > 1 ? "s" : "") + " turned off: " + list.map(function (p) { return p.name || p.id; }).join(", ");
+    }
+
     // A plugin seen on the open tab keeps the dots until that tab is left, so
     // the tabs don't move under the pointer.
     function dotted() {
+      return withDot().length > 0;
+    }
+
+    function withDot() {
       if (!o.atPlugins()) {
         seenHere = Object.create(null);
       }
@@ -47,7 +55,7 @@
           delete seenHere[p.id];
         }
       });
-      return o.plugins().some(function (p) {
+      return o.plugins().filter(function (p) {
         return !!p.unseen || !!seenHere[p.id];
       });
     }
@@ -59,7 +67,7 @@
         return item;
       }
       pluginOff(item, item.firstChild, item.firstChild.querySelector("svg"), dot(), "settings");
-      return item;
+      return o.tell(item, [names(withDot())], true);
     }
 
     function pluginOff(control, slot, svg, mark, row) {

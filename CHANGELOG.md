@@ -83,6 +83,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   lists all its actions keeps working without a change.
 
 ### Changed
+- Sidebar: point anywhere on a device to see its state, also when it works. You also see
+  the battery of the G703, or the active game profile for the KB7 and the DisplayPad. The
+  active game profile, Settings, Updates, and Help show a line there when they have
+  something to say.
+- The explanation of a "?" now stays open while you point at it. Before, it closed as
+  soon as the pointer left the "?".
 - DisplayPad: the text on buttons is much larger, and the frame fills the button with
   the icon and text inside it. Your existing buttons change too, except buttons
   whose text you moved. Those change when you move the text again or select Reset
@@ -98,8 +104,6 @@ and the project uses [Semantic Versioning](https://semver.org/).
   the page.
 - Light theme: the selected tab, switches that are on, Save, and the bar for unsaved
   changes have a darker blue edge, so they stand out better.
-- When Commander can't check for updates because there's no connection, it now says
-  that it can't reach GitHub. Before, it showed a technical message.
 - KB7: on the Buttons tab, the page numbers are now under the buttons. The number
   of pictures in use is now in the line under the KB7's name.
 - Plugins: a button now stops at its Plugin action step when the action can't
@@ -147,6 +151,16 @@ and the project uses [Semantic Versioning](https://semver.org/).
   can't. Before, only Save did.
 
 ### Fixed
+- Sidebar: in a Windows contrast theme, the dots that show whether a device works are now
+  visible.
+- When you rename a game profile while the KB7 or the DisplayPad is turned off, the
+  buttons on that device that switch to the game profile now keep working. Before, they
+  kept the old name and did nothing once you turned the device on again.
+- When a check for updates fails, Commander now tells you to check your internet
+  connection or to try again later. Before, it could show a technical message.
+- KB7 and DisplayPad: when an icon has its largest size, it now stays at its largest
+  when you turn the text or the frame of the button on or off, or change the text.
+  Before, it kept the smaller size it had beside the text.
 - Turning off Mountain's Base Camp service or Logitech's LampArray service now keeps
   it from starting with Windows even when it doesn't stop right away. Before, it ran
   again after a restart.

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/Bananenbaas/commander/screen/internal/battery"
 	"github.com/Bananenbaas/commander/screen/internal/mouse"
 )
 
@@ -29,6 +30,19 @@ func (s *Service) batteryDevices() []BatteryDevice {
 		out[i].Name = s.deviceName(out[i].ID, out[i].Name)
 	}
 	return out
+}
+
+func (s *Service) BatteryChanged() { s.queueState() }
+
+func (s *Service) addBatteries(devices []deviceInfo) {
+	if s.d.BatteryLevel == nil {
+		return
+	}
+	for i, d := range devices {
+		if d.Connected {
+			devices[i].Battery = battery.LevelText(s.d.BatteryLevel(d.ID))
+		}
+	}
 }
 
 func (s *Service) batterySetting() (chosen string, devices []BatteryDevice, err error) {

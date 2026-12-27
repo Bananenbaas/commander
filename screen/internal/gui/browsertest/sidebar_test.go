@@ -11,11 +11,13 @@ const (
 	grip     = "#side-grip"
 	kb7Away  = "KB7 not connected"
 	padAway  = "DisplayPad not connected"
+	kb7Works = "KB7 connected / Game profile: Space Trader"
+	padWorks = "DisplayPad connected / Game profile: Space Trader"
 	longTip  = "KB7 not responding / Close the menu on the KB7's screen. / If that doesn't help, unplug the KB7 and plug it back in."
 	kb7Row   = `[data-key="nav:kb7"]`
 	kb7Mark  = kb7Row + " .nav-mark"
+	kb7Name  = kb7Row + " .label"
 	padMark  = `[data-key="nav:displaypad"] .nav-mark`
-	describe = `(document.querySelector('[data-key="nav:kb7"]').getAttribute("aria-describedby") || "")`
 )
 
 func (p *page) tip(when, want string) {
@@ -23,43 +25,69 @@ func (p *page) tip(when, want string) {
 	same(p.t, "the popover "+when, p.seen().Tip, want)
 }
 
+func (p *page) rest(selector string) {
+	p.t.Helper()
+	p.hover(selector)
+	p.forward(ms(400))
+}
+
 func TestPointerOnAMark(t *testing.T) {
 	p := open(t, screen{state: "nothing connected"})
 	p.hover(kb7Mark)
+	p.forward(ms(399))
+	p.tip("399 ms after the pointer came", "")
+	p.forward(ms(1))
 	p.tip("on the mark", kb7Away)
-	var described string
-	p.js(describe, &described)
-	same(t, "what describes the row", described, "nav-tip")
 	p.pointAway()
 	p.forward(ms(299))
 	p.tip("299 ms after the pointer left", kb7Away)
 	p.forward(ms(1))
 	p.tip("300 ms after the pointer left", "")
-	p.js(describe, &described)
-	same(t, "what describes the row in the end", described, "")
 
 	p.hover(kb7Mark)
+	p.forward(ms(200))
+	p.pointAway()
+	p.forward(time.Second)
+	p.tip("after the pointer only passed", "")
+
+	p.rest(kb7Mark)
 	p.pointAway()
 	p.forward(ms(200))
 	p.hover("#nav-tip")
 	p.forward(time.Minute)
 	p.tip("with the pointer on it", kb7Away)
 	p.hover(padMark)
+	p.forward(ms(0))
 	p.tip("on the next mark", padAway)
 	p.press("Escape", 0)
 	p.tip("after Escape", "")
+	p.become("away")
+	p.forward(time.Second)
+	p.tip("after Escape and a redraw", "")
+	p.pointAway()
+	p.rest(padMark)
+	p.tip("after going and coming back", padWorks)
 }
 
 func TestPointerOnARowAndADot(t *testing.T) {
 	p := open(t, screen{state: "away"})
-	p.hover(kb7Row + " .label")
-	p.tip("on the name", "")
+	p.rest(kb7Name)
+	p.tip("on the name", kb7Away)
 	p.hover(padMark)
-	p.tip("on a green dot", "")
+	p.forward(ms(0))
+	p.tip("on a green dot", padWorks)
 	p.click(keyed("nav:displaypad"))
-	p.click(kb7Row + " .label")
-	p.forward(time.Second)
 	p.tip("after a click on the row", "")
+	p.forward(time.Second)
+	p.tip("a second after a click on the row", "")
+	p.become(calm)
+	p.forward(time.Second)
+	p.tip("after a click and a redraw", "")
+	p.pointAway()
+	p.hover(kb7Name)
+	p.click(kb7Name)
+	p.forward(time.Second)
+	p.tip("after a click before it opened", "")
 	same(t, "the page", p.seen().Page, "kb7")
 }
 
@@ -85,26 +113,28 @@ func TestKeyboardOnARow(t *testing.T) {
 
 func TestPopoverThroughARedraw(t *testing.T) {
 	p := open(t, screen{state: "away"})
-	p.hover(kb7Mark)
+	p.rest(kb7Mark)
 	p.become("not responding")
 	p.forward(time.Minute)
 	p.tip("with the new state", longTip)
 	p.become(calm)
-	p.tip("once the KB7 works", "")
+	p.tip("once the KB7 works", kb7Works)
 	p.pointAway()
+	p.forward(time.Second)
 
 	p.setFocus(keyed("nav:new"))
 	p.press("Tab", 0)
+	p.tip("on a row with the focus", kb7Works)
 	p.become("away")
 	p.focus("after the redraw", "nav:kb7")
-	p.tip("on a row that had the focus before its mark came", "")
-	p.press("Tab", 0)
-	p.press("Tab", withShift)
-	p.tip("after going and coming back", kb7Away)
+	p.tip("on a row with the focus, after the redraw", kb7Away)
 	p.hover(padMark)
-	p.tip("with the pointer on a dot", kb7Away)
+	p.forward(ms(0))
+	p.tip("with the pointer on another row", padWorks)
+	p.pointAway()
+	p.forward(ms(300))
+	p.tip("on the row with the focus, once the pointer left", kb7Away)
 }
-
 func (p *page) width(when string, want int) {
 	p.t.Helper()
 	same(p.t, "the sidebar's width "+when, p.seen().Side, want)

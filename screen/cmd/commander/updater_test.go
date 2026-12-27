@@ -215,23 +215,42 @@ func TestCheckFails(t *testing.T) {
 	}
 	u.check(context.Background(), true)
 	n := f.notified()
-	if len(n) != 1 || n[0].text != "The reason is in the log." {
-		t.Errorf("failed manual check notified %v, want that the log has the reason", n)
+	if len(n) != 1 || n[0].title != checkFailTitle || n[0].text != "Try again later." {
+		t.Errorf("failed manual check notified %v, want to try again later", n)
 	}
 }
 
 func TestCheckWithoutAConnection(t *testing.T) {
-	cause := fmt.Errorf("fetching the release list: %w", &net.OpError{Op: "dial", Net: "tcp", Err: &net.DNSError{Err: "no such host", Name: "api.github.com"}})
+	cause := fmt.Errorf("fetching the release list: %w: %w", update.ErrNotConnected, &net.OpError{Op: "dial", Net: "tcp", Err: &net.DNSError{Err: "no such host", Name: "api.github.com"}})
 	u, f := newTestUpdater(t, "v0.1.0-beta.1", nil, cause)
 	u.check(context.Background(), true)
-	if n := f.notified(); len(n) != 1 || n[0].title != "Could not check for updates" || n[0].text != "Commander can't reach GitHub. Check your internet connection, then try again." {
+	if n := f.notified(); len(n) != 1 || n[0].title != "Could not check for updates" || n[0].text != "Check your internet connection and try again." {
 		t.Errorf("a check without a connection notified %v", n)
 	}
-	if err := u.windowCheck(context.Background()); !errors.Is(err, cause) || err.Error() != "Commander can't reach GitHub. Check your internet connection, then try again." {
+	if err := u.windowCheck(context.Background()); !errors.Is(err, cause) || err.Error() != "Check your internet connection and try again." {
 		t.Errorf("a check without a connection answered the window %v", err)
 	}
 	if !strings.Contains(strings.Join(f.logs, "\n"), "no such host") {
 		t.Errorf("the cause isn't in the log: %q", f.logs)
+	}
+}
+
+func TestCheckThatFailsWithAConnection(t *testing.T) {
+	for name, cause := range map[string]error{
+		"a slow answer":     fmt.Errorf("reading the release list: %w", context.DeadlineExceeded),
+		"a lost answer":     &net.OpError{Op: "read", Net: "tcp", Err: errors.New("connection reset")},
+		"a bad certificate": errors.New("tls: failed to verify certificate"),
+		"a file":            &fs.PathError{Op: "open", Path: "cert.pem", Err: fs.ErrPermission},
+	} {
+		t.Run(name, func(t *testing.T) {
+			u, f := newTestUpdater(t, "v0.1.0-beta.1", nil, cause)
+			if err := u.windowCheck(context.Background()); !errors.Is(err, cause) || err.Error() != "Try again later." {
+				t.Errorf("the window got %v", err)
+			}
+			if !strings.Contains(strings.Join(f.logs, "\n"), cause.Error()) {
+				t.Errorf("the cause isn't in the log: %q", f.logs)
+			}
+		})
 	}
 }
 
@@ -950,8 +969,8 @@ func TestWindowCheckAnswersInTheWindow(t *testing.T) {
 	}
 
 	u, f = newTestUpdater(t, "v0.1.0-beta.1", nil, errors.New("server answered 403 Forbidden"))
-	if err := u.windowCheck(context.Background()); err == nil || err.Error() != "The reason is in the log." {
-		t.Errorf("failed check: %v, want that the log has the reason", err)
+	if err := u.windowCheck(context.Background()); err == nil || err.Error() != "Try again later." {
+		t.Errorf("failed check: %v, want to try again later", err)
 	}
 	if n := f.notified(); len(n) != 0 {
 		t.Errorf("failed check notified %v, want nothing", n)
@@ -996,7 +1015,7 @@ func TestTrayCheckStillAnswersInABalloon(t *testing.T) {
 	}
 	u, f = newTestUpdater(t, "v0.1.0-beta.1", nil, errors.New("server answered 403 Forbidden"))
 	u.check(context.Background(), true)
-	if n := f.notified(); len(n) != 1 || n[0].title != checkFailTitle || n[0].text != "The reason is in the log." {
+	if n := f.notified(); len(n) != 1 || n[0].title != checkFailTitle || n[0].text != "Try again later." {
 		t.Errorf("failed check notified %v", n)
 	}
 }

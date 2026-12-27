@@ -2,6 +2,8 @@
 "use strict";
 
 (function () {
+  var LINGER_MS = 300;
+
   function newest() {
     var last = 0;
     return function () {
@@ -30,5 +32,25 @@
     });
   }
 
-  window.CommanderCommon = { newest: newest, replaceKeeping: replaceKeeping };
+  function linger(end) {
+    var timer = 0;
+
+    function stay() {
+      clearTimeout(timer);
+      timer = 0;
+    }
+
+    function leave() {
+      if (!timer) {
+        timer = setTimeout(function () {
+          timer = 0;
+          end();
+        }, LINGER_MS);
+      }
+    }
+
+    return { stay: stay, leave: leave };
+  }
+
+  window.CommanderCommon = { newest: newest, replaceKeeping: replaceKeeping, linger: linger };
 })();

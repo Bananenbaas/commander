@@ -261,7 +261,7 @@ func TestDisplayPadUsesTheButtonsPage(t *testing.T) {
 func TestSidebarListsTheDisplayPad(t *testing.T) {
 	app := page(t, "app.js")
 	for _, want := range []string{
-		`kids.push(deviceRow(str(d.id), deviceName(str(d.id)), moduleMark(d)));`,
+		`kids.push(deviceRow(str(d.id), deviceName(str(d.id)), moduleMark));`,
 		`} else if (moduleOf(page) && listed(page)) {`,
 		"modulePgs[id] = pages[id].create(pageApi());",
 		`label: m ? str(m.name) : id`,

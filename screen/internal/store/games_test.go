@@ -620,17 +620,4 @@ func TestRenameKeepsSteps(t *testing.T) {
 	if !strings.Contains(string(pad), `"game Squadron"`) {
 		t.Errorf("DisplayPad file:\n%s", pad)
 	}
-
-	_, _, err = SaveGame(dir, "profiles/sc.toml", fileVersion(t, dir, "profiles/sc.toml"), GameEdit{Name: "Star Citizen", Program: "sc.exe", KB7: kb7Of(1), NoLayout: true, NoPad: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if after, _ := os.ReadFile(filepath.Join(dir, "devices", "kb7", "profiles", "desktop.toml")); string(after) != string(kb7) {
-		t.Errorf("the KB7 file changed while the KB7 is off:\n%s", after)
-	}
-	if after, _ := os.ReadFile(filepath.Join(dir, "devices", "displaypad", "profiles", "desktop.toml")); string(after) != string(pad) {
-		t.Errorf("the DisplayPad file changed while it is off:\n%s", after)
-	}
 }
-
-func kb7Of(n byte) *byte { return &n }

@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Bananenbaas/commander/screen/internal/action"
 	paths "github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
@@ -130,9 +129,10 @@ func SaveGame(dir, id, base string, g GameEdit) (file string, r Result, err erro
 		}
 	}
 	writes = append(writes, Write{Rel: rel, Data: data, had: had(t.data)})
+	var leftAlone []error
 	if t.oldName != "" && t.oldName != name {
-		steps, err := renameSteps(v, t.oldName, name, !g.NoLayout && !v.cfg.Legacy, !g.NoPad)
-		if err != nil {
+		var steps []Write
+		if steps, leftAlone, err = renameSteps(v, t.oldName, name, g); err != nil {
 			return "", Result{}, err
 		}
 		writes = append(writes, steps...)
@@ -142,119 +142,18 @@ func SaveGame(dir, id, base string, g GameEdit) (file string, r Result, err erro
 	if err != nil {
 		return "", Result{}, gameRefusal(err, rel, v.cfg)
 	}
-	if _, err := layout.LoadPad(v.abs, all); err != nil {
-		return "", Result{}, otherFile(err)
+	if !g.NoPad {
+		if _, err := layout.LoadPad(v.abs, all); err != nil {
+			return "", Result{}, otherFile(err)
+		}
 	}
 
-	res := Result{Change: max(Reload, v.change(), changeOf(v.cfg, cfg, true))}
+	res := Result{Change: max(Reload, v.change(), changeOf(v.cfg, cfg, true)), LeftAlone: leftAlone}
 	if err := v.commit(writes, &res); err != nil {
 		return rel, res, err
 	}
 	res.Version = Version(data)
 	return rel, res, nil
-}
-
-func renameSteps(v *view, from, to string, kb7, pad bool) ([]Write, error) {
-	rename := func(steps []string) ([]string, bool) {
-		changed := false
-		out := append([]string(nil), steps...)
-		for i, s := range out {
-			st, err := action.ParseStep(s)
-			if err != nil {
-				continue
-			}
-			if sg, ok := st.(action.SwitchGame); ok && strings.EqualFold(sg.Name, from) {
-				if text, err := action.FormatStep(action.SwitchGame{Name: to}); err == nil {
-					out[i], changed = text, true
-				}
-			}
-		}
-		return out, changed
-	}
-	var writes []Write
-	files := func(folder string) ([]string, error) {
-		seen := map[string]bool{}
-		entries, err := os.ReadDir(filepath.Join(v.abs, filepath.FromSlash(folder)))
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return nil, err
-		}
-		for _, e := range entries {
-			if !e.IsDir() && strings.EqualFold(filepath.Ext(e.Name()), ".toml") {
-				seen[folder+"/"+e.Name()] = true
-			}
-		}
-		for rel, b := range v.files(nil) {
-			if strings.HasPrefix(rel, folder+"/") && !strings.Contains(strings.TrimPrefix(rel, folder+"/"), "/") {
-				seen[rel] = b != nil
-			}
-		}
-		var out []string
-		for rel, there := range seen {
-			if there {
-				out = append(out, rel)
-			}
-		}
-		return out, nil
-	}
-	if kb7 {
-		rels, err := files(layout.KB7ProfilesFolder)
-		if err != nil {
-			return nil, err
-		}
-		for _, rel := range rels {
-			data, err := v.read(rel)
-			if err != nil {
-				return nil, err
-			}
-			f, err := layout.DecodeProfileFile(data)
-			if err != nil {
-				return nil, otherFile(fmt.Errorf("%s: %w", rel, err))
-			}
-			changed := false
-			for i := range f.Buttons {
-				if out, ok := rename(f.Buttons[i].Action); ok {
-					f.Buttons[i].Action, changed = out, true
-				}
-			}
-			if changed {
-				out, err := f.Encode()
-				if err != nil {
-					return nil, err
-				}
-				writes = append(writes, Write{Rel: rel, Data: out, had: had(data)})
-			}
-		}
-	}
-	if pad {
-		rels, err := files(layout.PadProfilesFolder)
-		if err != nil {
-			return nil, err
-		}
-		for _, rel := range rels {
-			data, err := v.read(rel)
-			if err != nil {
-				return nil, err
-			}
-			f, err := layout.DecodePadFile(data)
-			if err != nil {
-				return nil, otherFile(fmt.Errorf("%s: %w", rel, err))
-			}
-			changed := false
-			for i := range f.Buttons {
-				if out, ok := rename(f.Buttons[i].Action); ok {
-					f.Buttons[i].Action, changed = out, true
-				}
-			}
-			if changed {
-				out, err := f.Encode()
-				if err != nil {
-					return nil, err
-				}
-				writes = append(writes, Write{Rel: rel, Data: out, had: had(data)})
-			}
-		}
-	}
-	return writes, nil
 }
 
 func isDefault(cfg *layout.Config, id string) bool {

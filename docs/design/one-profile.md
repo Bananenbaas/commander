@@ -167,7 +167,7 @@ the default profile, `{n}` and `{max}` numbers that the device's module gives.
 | 10 | Button in the row, not on the device | Put on the {device} |
 | 11 | Put on, with no place free | The {device} holds {max} profiles and all {max} are in use. Take another game profile off the {device} first. |
 | 12 | Question for 9 | Take {name} off the {device}? Its settings for the {device} are kept in Commander. The {device} shows {default} while {name} is active. |
-| 13 | Question for Delete | Delete {name}? It's removed from Commander and from every device. |
+| 13 | Question for Delete | Delete {name}? This removes it from Commander and from every device. |
 | 14 | Box in that question, not ticked | Also delete its files from the disk |
 | 15 | Under the box | If you leave this off, its files stay on the disk, and you can load the game profile again from New. |
 | 16 | New, second choice | Load a kept game profile |
@@ -275,8 +275,9 @@ short name (its layout was called StarCitizen too), DayZ got
   refuses a place another game profile has (see "One place for each
   profile").
 - A rename changes every "Switch game profile" step that names the old name,
-  in the KB7's and the DisplayPad's files. Steps are still matched by name,
-  without regard to case.
+  in the KB7's and the DisplayPad's files, also while the device is switched
+  off (since 2026-12-27). Steps are still matched by name, without regard to
+  case.
 - A game profile switched to by hand (chosen on the KB7 or by a step) stays
   the active one when it is renamed: once found, the switch holds the game
   profile's file and program, and is looked up by those. Before, the loops looked

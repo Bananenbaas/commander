@@ -11,10 +11,12 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"os"
 	"path"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -141,6 +143,18 @@ func (c *Client) get(ctx context.Context, addr, accept string, allowed func(stri
 	return resp, nil
 }
 
+func watchConnection(ctx context.Context) (context.Context, func() bool) {
+	var isConnected atomic.Bool
+	return httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
+		GotConn: func(httptrace.GotConnInfo) { isConnected.Store(true) },
+		ConnectDone: func(_, _ string, err error) {
+			if err == nil {
+				isConnected.Store(true)
+			}
+		},
+	}), isConnected.Load
+}
+
 func (c *Client) Releases(ctx context.Context) ([]Release, error) {
 	addr := c.ListURL
 	if addr == "" {
@@ -148,7 +162,11 @@ func (c *Client) Releases(ctx context.Context) ([]Release, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, listTimeout)
 	defer cancel()
+	ctx, isConnected := watchConnection(ctx)
 	resp, err := c.get(ctx, addr, "application/vnd.github+json", apiRedirectHost)
+	if err != nil && !isConnected() && !errors.Is(err, context.Canceled) {
+		return nil, fmt.Errorf("fetching the release list: %w: %w", ErrNotConnected, err)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("fetching the release list: %w", err)
 	}
@@ -159,6 +177,8 @@ func (c *Client) Releases(ctx context.Context) ([]Release, error) {
 	}
 	return rels, nil
 }
+
+var ErrNotConnected = errors.New("no connection")
 
 var ErrAssetAddress = errors.New("Commander didn't download this update, because its download link doesn't lead to Commander's releases on GitHub. Your current version keeps working. You can download the new version yourself from Commander's releases page on GitHub.")
 
