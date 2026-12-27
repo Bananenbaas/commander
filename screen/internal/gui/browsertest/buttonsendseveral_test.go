@@ -168,14 +168,14 @@ func TestSeveralValuesOnTheWayToTheKB7(t *testing.T) {
 	p.press("Home", 0)
 	p.forward(time.Second)
 	same(t, "the line", p.goalLine(), previewLine)
-	same(t, "what is left out", p.say(placeLost), "The KB7 can't show plugin values, so that button shows only its name and icon. One button without steps stays where it is.")
+	same(t, "what is left out", p.say(placeLost), "The KB7 can't show plugin values, so that button shows only its name and icon. One button only shows a plugin value, so it stays where it is.")
 	if places := p.goals(); !strings.Contains(places, " Speed ") {
 		t.Errorf("the preview doesn't show the name: %q", places)
 	}
 	clicking(goal(8))(p)
 	p.bar("after the choice", "Moved 2 buttons to Desktop on the KB7, page 1. / Undo / Save / Discard")
 	same(t, "what stays", p.titlesShown(), "- button without text - - Lamp - Map - - - - -")
-	same(t, "the line under the cards", p.say(".bsaid"), "The KB7 can't show plugin values, so one button without steps stayed where it was.")
+	same(t, "the line under the cards", p.say(".bsaid"), "The KB7 can't show plugin values, so one button that only shows a value stayed where it was.")
 	clicking(saveButton)(p)
 	p.bar("after the save", "")
 }

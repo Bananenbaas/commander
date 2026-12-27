@@ -234,7 +234,7 @@ func (u *updater) checkOutcome(ctx context.Context, by asker) error {
 	}
 	if manual || (by == askedAuto && !again) {
 		u.notify("Commander "+rel.Tag+" is available",
-			"To install it, click here or select Update to "+rel.Tag+" in the menu.",
+			"To install it, select this notification, or select Update to "+rel.Tag+" in the menu.",
 			func() { u.installOffer(ctx) })
 	}
 	return nil

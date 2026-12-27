@@ -26,7 +26,7 @@ var serviceShared = []string{
 	"You didn't allow the change at the Windows prompt, so the service is still off.",
 	"{phrase} wasn't turned off and is still running.",
 	"{phrase} wasn't turned on and is still off.",
-	"{phrase} is still running, but it won't start with Windows. Restart the PC to stop it.",
+	"{phrase} is still running. It won't start with Windows anymore. Restart the PC to stop it.",
 	"{phrase} has stopped, but it still starts with Windows.",
 	"It still starts with Windows.",
 	"Commander couldn't check whether {phrase} is running.",
@@ -47,7 +47,7 @@ var serviceDevices = map[string]serviceDevice{
 		taken:   "Commander can't use the DisplayPad.",
 
 		help: map[string]string{
-			"running": "This service also talks to the DisplayPad, so its buttons and pictures may not work. Turning it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.",
+			"running": "This service also talks to the DisplayPad, so the DisplayPad's buttons and pictures may not work. Turning it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.",
 			"taken":   "Turning this service off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.",
 			"off":     "You only need this service for Base Camp. When you turn it back on, it starts with Windows again if it did before. Windows asks for permission. Select the ? to read more.",
 		},
@@ -459,7 +459,7 @@ func TestServiceSwitchResults(t *testing.T) {
  return lines;`, &got)
 		phrase := serviceDevices[device].phrase
 		running := phrase + " (Example) is running."
-		partial := phrase + " is still running, but it won't start with Windows. Restart the PC to stop it."
+		partial := phrase + " is still running. It won't start with Windows anymore. Restart the PC to stop it."
 		off := phrase + " (Example) is turned off."
 		still := phrase + " wasn't turned off and is still running."
 		auto := still + " It still starts with Windows."

@@ -69,8 +69,8 @@ Base Camp opens very slowly and shows no devices.
 
 ### Why Commander mentions it
 
-The service also talks to the DisplayPad, so its buttons and pictures may
-not work while it runs. Commander counts the service as a part of Base Camp: while it
+The service also talks to the DisplayPad, so the DisplayPad's buttons and
+pictures may not work while it runs. Commander counts the service as a part of Base Camp: while it
 runs, Commander leaves the DisplayPad to Base Camp. You need the service
 only to use Base Camp.
 

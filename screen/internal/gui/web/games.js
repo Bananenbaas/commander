@@ -145,7 +145,7 @@
   }
 
   function takeOffMore(name, id, def) {
-    return "Commander keeps its settings for " + names.inSentence(id) + ". While " + name + " is active, " + names.inSentence(id) + " shows " + def + ".";
+    return "Commander keeps " + name + "'s " + names.bare(id) + " settings. While " + name + " is active, " + names.inSentence(id) + " shows " + def + ".";
   }
 
   // placesOf are the devices of the gameProfile answer that hold game
@@ -288,7 +288,7 @@
   // The texts of deleting, as approved in docs/design/one-profile.md
   // (texts 13 to 15).
   var DELETE_FILES = "Also delete its files";
-  var DELETE_FILES_HINT = "If you don't, its files stay on this PC and you can restore the game profile from New.";
+  var DELETE_FILES_HINT = "If you don't, its files stay on this PC, and you can restore the game profile under New.";
 
   // deleteQuestion is the question asked before name is deleted.
   function deleteQuestion(name) {

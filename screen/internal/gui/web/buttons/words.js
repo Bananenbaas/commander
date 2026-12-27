@@ -102,7 +102,9 @@
       return (how === "copy" ? "Copied " : "Moved ") + count + (count === 1 ? " button to " : " buttons to ") + where + (page ? ", page " + page : "") + ".";
     },
     deleted: function (count) { return "Deleted " + count + " buttons."; },
-    holdsAgain: "Holding is back on, because the button moved."
+    holdsAgain: function (count) {
+      return count > 1 ? "You have to hold these buttons again before they run, because they moved." : "You have to hold this button again before it runs, because it moved.";
+    }
   };
 
   var shows = {
@@ -336,11 +338,12 @@
     },
     stays: function (how, count) {
       var one = count === 1;
-      return (one ? "One button" : count + " buttons") + " without steps " + (how === "move" ? one ? "stays where it is." : "stay where they are." : one ? "is left out." : "are left out.");
+      return (one ? "One button only shows" : count + " buttons only show") + " a plugin value, so " +
+        (how === "move" ? one ? "it stays where it is." : "they stay where they are." : one ? "it's left out." : "they're left out.");
     },
     stayed: function (device, count, how) {
       var one = count === 1;
-      return device + " can't show plugin values, so " + (one ? "one button" : count + " buttons") + " without steps " +
+      return device + " can't show plugin values, so " + (one ? "one button that only shows" : count + " buttons that only show") + " a value " +
         (how === "move" ? one ? "stayed where it was." : "stayed where they were." : one ? "was left out." : "were left out.");
     },
     tight: function (room, profile, hasPages) { return emptySpots(hasPages ? "This page" : profile, room) + another(hasPages); },

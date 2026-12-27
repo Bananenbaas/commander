@@ -16,7 +16,7 @@ func TestDeleteDialogTexts(t *testing.T) {
 		`return "Delete " + name + "?";`,
 		`var DELETE_MORE = "This removes it from Commander and from every device.";`,
 		`var DELETE_FILES = "Also delete its files";`,
-		`var DELETE_FILES_HINT = "If you don't, its files stay on this PC and you can restore the game profile from New.";`,
+		`var DELETE_FILES_HINT = "If you don't, its files stay on this PC, and you can restore the game profile under New.";`,
 		`var delBtn = el("button", "btn danger", "Delete");`,
 		`var keepBtn = el("button", "btn", "Keep");`,
 		`delBtn.textContent = on ? "Deleting" : "Delete";`,

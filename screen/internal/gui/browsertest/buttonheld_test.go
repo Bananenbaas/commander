@@ -11,7 +11,10 @@ func init() {
 	comparedTests = append(comparedTests, TestHoldingAfterMovingThereAndBack, TestHoldingAfterDiscard, TestDangerousButtonMovedDuringASave)
 }
 
-const holdsAgain = "Holding is back on, because the button moved."
+const (
+	holdsAgain    = "You have to hold this button again before it runs, because it moved."
+	allHoldsAgain = "You have to hold these buttons again before they run, because they moved."
+)
 
 func twoAtOnce(t *testing.T, c onDevice) *page {
 	t.Helper()
@@ -126,6 +129,44 @@ func (p *page) sentAt(position int) object {
 		p.t.Fatalf("no button is saved at place %d", position)
 	}
 	return out
+}
+
+func TestHoldingAgainOnMoreButtons(t *testing.T) {
+	toDesktop := func(p *page, position int) {
+		p.js(`void testStores.kb7.place("move", { page: 1, position: `+text(p.t, position)+` }, "kb7", 0, null)`, nil)
+	}
+	each(t, map[string]struct {
+		on    onDevice
+		moves func(*page)
+		says  string
+	}{
+		"two that swap": {bothDevices["DisplayPad"], func(p *page) { p.dragAndDrop(at(5), at(0), still) }, allHoldsAgain},
+		"two that swap back": {bothDevices["DisplayPad"], func(p *page) {
+			p.dragAndDrop(at(5), at(0), still)
+			p.dragAndDrop(at(5), at(0), still)
+		}, allHoldsAgain},
+		"two at once, in the grid": {bothDevices["DisplayPad"], func(p *page) {
+			selecting(0, 5)(p)
+			p.dragAndDrop(at(0), at(6), still)
+		}, allHoldsAgain},
+		"two at once, to another game profile": {bothDevices["KB7"], func(p *page) { p.sends("move", []int{0, 5}, "kb7", 0) }, allHoldsAgain},
+		"one after the other": {bothDevices["KB7"], func(p *page) {
+			p.next("placeButton", object{"wait": true})
+			toDesktop(p, 0)
+			toDesktop(p, 5)
+			p.release("placeButton", 1)
+			p.forward(time.Second)
+		}, allHoldsAgain},
+		"one of two": {bothDevices["KB7"], func(p *page) { p.sends("move", []int{5}, "kb7", 0) }, holdsAgain},
+	}, func(t *testing.T, c struct {
+		on    onDevice
+		moves func(*page)
+		says  string
+	}) {
+		p := twoAtOnce(t, c.on)
+		c.moves(p)
+		same(t, "the lines", p.say(".bsaid"), c.says)
+	})
 }
 
 func TestHoldingAfterDiscard(t *testing.T) {

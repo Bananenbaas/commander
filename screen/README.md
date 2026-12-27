@@ -289,8 +289,8 @@ A game profile is on the KB7 at a place of its own, or not on it. Its KB7 row
 says which ("KB7 · Uses this profile's settings", or "KB7 · Uses Desktop's settings" with the
 default profile's name), how many of the KB7's places are in use ("3 of 5
 profiles in use"), and has **Take off the KB7** or **Put on the KB7**. Take
-off asks first ("Take Elite off the KB7? Commander keeps its settings for the
-KB7. While Elite is active, the KB7 shows Desktop.", **Take off the
+off asks first ("Take Elite off the KB7? Commander keeps Elite's KB7
+settings. While Elite is active, the KB7 shows Desktop.", **Take off the
 KB7** or **Cancel**); its KB7 file stays in `devices/kb7/profiles/`, and while the
 game profile is active the KB7 shows the default profile. Put on gives it a
 free place: the one it had while that is free, else the lowest free one, with
@@ -306,7 +306,7 @@ sidebar makes a game profile, and **Delete** on its page removes it. Delete
 asks first in a dialog over the page: "Delete Elite? This removes it from Commander
 and from every device.", with the box "Also delete its files" (never
 ticked when the dialog opens) and under it "If you don't, its files stay on
-this PC and you can restore the game profile from New." **Keep** or Escape closes it. Without the box
+this PC, and you can restore the game profile under New." **Keep** or Escape closes it. Without the box
 the game profile's file, its KB7 file and its DisplayPad file move to
 `backup/deleted/<name>/` in the configuration folder, which Commander does not load;
 with the box they go to `backup/changed/`, and the page says so. A device that is turned off keeps its file

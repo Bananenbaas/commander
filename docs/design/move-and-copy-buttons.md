@@ -125,8 +125,9 @@ menu items of the window use.
   step was left out." A full game profile answers the
   approved error and changes nothing.
 - A button whose holding was turned off has to be held again in its new place.
-  After a move, also within the page, the note says "Holding is back on, because the
-  button moved." Dragging it back doesn't bring the choice back.
+  After a move, also within the page, the note says "You have to hold this button again
+  before it runs, because it moved.", or for more than one "You have to hold these buttons
+  again before they run, because they moved." Dragging it back doesn't bring the choice back.
 - On the way to the KB7 a button leaves its plugin's value behind. The
   dialog says so before a place is chosen: "The KB7 can't show plugin values,
   so the button only shows the text before the value there.", or without such a

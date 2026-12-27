@@ -37,7 +37,7 @@
   }
 
   function create(api, device, s) {
-    var cuts = {};
+    var counts = {};
 
     s.lostText = function (job) {
       return place.changed(job.clip ? "paste" : job.mode, countOf(job));
@@ -196,19 +196,19 @@
       });
     }
 
-    function cutLine(title) {
-      var one = words.textCut(title, 1);
-      var before = cuts[one];
+    function counted(says, more) {
+      var one = says(1);
+      var before = counts[one];
       var lines = s.left.split("\n");
       var isShown = !!before && lines.indexOf(before.line) >= 0;
-      var count = isShown ? before.count + 1 : 1;
-      var line = words.textCut(title, count);
+      var count = isShown ? before.count + more : more;
+      var line = says(count);
       if (isShown) {
         s.left = lines.map(function (text) {
           return text === before.line ? line : text;
         }).join("\n");
       }
-      cuts[one] = { line: line, count: count };
+      counts[one] = { line: line, count: count };
       return line;
     }
 
@@ -225,15 +225,18 @@
       var labels = arrivals.filter(function (one) { return one.labelDropped; }).length;
       note(labels && words.labelLeft(name, api.names.possessive(from), labels));
       arrivals.forEach(function (one) {
-        note(one.titleCut && cutLine(D.find(res.target, one.page, one.position).title));
+        note(one.titleCut && counted(function (count) {
+          return words.textCut(D.find(res.target, one.page, one.position).title, count);
+        }, 1));
         note(one.lightDropped && words.lightLeft(to.device !== from ? name : "", one.lightDropped));
       });
       var values = job.clip && !device.can.value ? L.transferable(job.clip.buttons, device).filter(function (button) { return button.plugin; }) : [];
       note(values.length && (countOf(job) > 1 ? place.values(name, values.length) : place.withoutValue(name, L.hasName(values[0]))));
       note(res.skipped && place.stayed(name, res.skipped, job.clip ? "paste" : job.mode));
-      note(job.mode === "move" && job.items.some(function (one) {
+      var again = job.mode === "move" ? job.items.filter(function (one) {
         return D.holdingOff(one.was).length && !D.find(res.source, one.page, one.position);
-      }) && words.holdsAgain);
+      }).length : 0;
+      note(again && counted(words.holdsAgain, again));
     }
 
     function keepThere(res, to, other, arrivals) {

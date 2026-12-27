@@ -7,6 +7,36 @@ import (
 	"testing"
 )
 
+func TestLinesAboutButtonsThatStay(t *testing.T) {
+	got := pageSays(t, "buttons/words.js", "var window = {};\n"+page(t, "buttons/words.js"), nil, `
+var words = window.CommanderButtonWords;
+["move", "copy", "paste"].forEach(function (how) {
+	[1, 2].forEach(function (count) {
+		out.push(words.place.stays(how, count), words.place.stayed("The KB7", count, how));
+	});
+});
+out.push(words.page.holdsAgain(1), words.page.holdsAgain(2));
+`)
+	leftOut := []string{
+		"One button only shows a plugin value, so it's left out.",
+		"The KB7 can't show plugin values, so one button that only shows a value was left out.",
+		"2 buttons only show a plugin value, so they're left out.",
+		"The KB7 can't show plugin values, so 2 buttons that only show a value were left out.",
+	}
+	want := slices.Concat([]string{
+		"One button only shows a plugin value, so it stays where it is.",
+		"The KB7 can't show plugin values, so one button that only shows a value stayed where it was.",
+		"2 buttons only show a plugin value, so they stay where they are.",
+		"The KB7 can't show plugin values, so 2 buttons that only show a value stayed where they were.",
+	}, leftOut, leftOut, []string{
+		"You have to hold this button again before it runs, because it moved.",
+		"You have to hold these buttons again before they run, because they moved.",
+	})
+	if !slices.Equal(got, want) {
+		t.Errorf("the lines are %q, want %q", got, want)
+	}
+}
+
 func TestGoalsOfSeveralButtons(t *testing.T) {
 	setup := "var window = {};\n"
 	for _, script := range []string{"words", "draft", "landing", "goals"} {
@@ -71,8 +101,8 @@ list = list.slice(1);
 		"01345", "Speed@1 T0@0 T2@2 T3@3 | 0,1,3", "5,0,1", "Choose an empty spot. The preview shows the result.",
 		"The Three can't show plugin values, so that button shows only its name and icon.",
 		"", "This page has only 2 empty spots. Choose another page or game profile.", "DayZ has only 2 empty spots. Choose another game profile.", "T0@0 T1@1 T2@2 T4@4 | ",
-		"One button without steps stays where it is.", "3,4", "T0@0 T2@2 T3@1 | 0,1",
-		"One button without steps is left out.", "",
+		"One button only shows a plugin value, so it stays where it is.", "3,4", "T0@0 T2@2 T3@1 | 0,1",
+		"One button only shows a plugin value, so it's left out.", "",
 		"Could not move 3 buttons. T3 has no steps. Add at least one first.", "", "",
 		"The Three can't show plugin values, and these buttons do nothing when you press them. Add a step first.", "",
 		"These buttons don't fit anywhere else on this page. Choose another game profile.", "DayZ has no empty spots. Choose another game profile.",

@@ -293,7 +293,7 @@ func TestCtrlS(t *testing.T) {
 		"with a question open": {func(p *page) {
 			p.click(".gacts .danger")
 			p.forward(time.Second)
-		}, saves, "Delete Space Trader? / This removes it from Commander and from every device. / Also delete its files / If you don't, its files stay on this PC and you can restore the game profile from New. / Delete / Keep"},
+		}, saves, "Delete Space Trader? / This removes it from Commander and from every device. / Also delete its files / If you don't, its files stay on this PC, and you can restore the game profile under New. / Delete / Keep"},
 	}, func(t *testing.T, c struct {
 		before      func(*page)
 		asked, says string

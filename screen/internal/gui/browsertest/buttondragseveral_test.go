@@ -280,7 +280,7 @@ func TestPasteOfValuesOnTheKB7(t *testing.T) {
 	}
 	t.Run("with steps and without", func(t *testing.T) {
 		p := paste(t, 0, 1, 2)
-		same(t, "the lines", p.say(".bsaid"), "The KB7 can't show plugin values, so that button shows only its name and icon. / The KB7 can't show plugin values, so one button without steps was left out.")
+		same(t, "the lines", p.say(".bsaid"), "The KB7 can't show plugin values, so that button shows only its name and icon. / The KB7 can't show plugin values, so one button that only shows a value was left out.")
 		same(t, "the selected ones", len(strings.Fields(p.marked())), 2)
 	})
 	t.Run("one", func(t *testing.T) {

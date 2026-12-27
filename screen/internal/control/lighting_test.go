@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -363,6 +364,45 @@ func TestSaveDeviceLightErrors(t *testing.T) {
 		if _, err := s.Handle(t.Context(), "saveDeviceLight", json.RawMessage(args)); err == nil {
 			t.Errorf("%s: no error", args)
 		}
+	}
+}
+
+func TestSaveDeviceLightNamesTheButton(t *testing.T) {
+	const missing = " doesn't work with this lighting: this profile's lighting has no status light called \"caps\"."
+	for place, want := range map[[2]int]string{
+		{1, 0}:  "The button on page 1, row 1, column 1",
+		{1, 4}:  "The button on page 1, row 2, column 2",
+		{2, 5}:  "The button on page 2, row 2, column 3",
+		{3, 10}: "The button on page 3, row 4, column 2",
+	} {
+		at := fmt.Sprintf("page = %d\nposition = %d", place[0], place[1])
+		s, _, _ := lightDeps(t, strings.Replace(lightSimple, "page = 1\nposition = 0", at, 1))
+		m := lightCall(t, s)
+		simple := map[string]any{"base": "static", "colors": []string{"#FF0000"}}
+		out := call(t, s, "saveDeviceLight", jsonOf(t, map[string]any{"device": "kb7", "profile": 0, "version": m["version"], "simple": simple}))
+		if out["ok"] != false || out["error"] != want+missing {
+			t.Errorf("page %d, position %d: %v", place[0], place[1], out)
+		}
+	}
+}
+
+func TestSaveDeviceLightWithAPictureThatCannotBeRead(t *testing.T) {
+	s, dir, _ := lightDeps(t, lightAdvanced)
+	putSymbol(t, dir, "broken.png", []byte("no picture"))
+	file := filepath.Join(dir, deskRel)
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	withIcon := strings.Replace(string(data), "[[button]]", "[[button]]\nsymbol = \"media/symbols/broken.png\"", 1)
+	if err := os.WriteFile(file, []byte(withIcon), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m := lightCall(t, s)
+	simple := map[string]any{"base": "static", "colors": []string{"#FF0000"}}
+	out := call(t, s, "saveDeviceLight", jsonOf(t, map[string]any{"device": "kb7", "profile": 0, "version": m["version"], "simple": simple}))
+	if out["ok"] != false || out["error"] != "Fix the problem on one of your buttons first." {
+		t.Errorf("the answer is %v", out)
 	}
 }
 

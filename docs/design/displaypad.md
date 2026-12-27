@@ -267,8 +267,8 @@ The rules of the G703's Logitech LampArray Service hold unchanged
 - The service is switched off: Mountain's Base Camp service ({service}) is
   switched off.
 - The "?" while it runs: This service also talks to the DisplayPad, so
-  buttons and pictures can fail. Turning it off stops it and keeps it
-  from starting with Windows. Windows asks for permission. You only need
+  the DisplayPad's buttons and pictures may not work. Turning it off stops
+  it and keeps it from starting with Windows. Windows asks for permission. You only need
   it for Base Camp. Select the ? to read more.
 - The "?" while it has taken the DisplayPad: Turning this service off
   stops it and keeps it from starting with Windows. Windows asks for
@@ -284,7 +284,7 @@ The rules of the G703's Logitech LampArray Service hold unchanged
 - Switching on refused at Windows' prompt: You didn't allow the change at
   the Windows prompt, so the service is still off.
 - After a failed Off with Manual confirmed: Mountain's Base Camp service
-  is still running, but it won't start with Windows. Restart the PC to stop it.
+  is still running. It won't start with Windows anymore. Restart the PC to stop it.
 - When the service won't stop and Manual fails, the usual failure sentence
   continues with "It still starts with Windows."
 - Stopped with Automatic: Mountain's Base Camp service has stopped, but it

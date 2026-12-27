@@ -13,6 +13,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/light"
 	"github.com/Bananenbaas/commander/screen/internal/lightedit"
+	"github.com/Bananenbaas/commander/screen/internal/proto"
 	"github.com/Bananenbaas/commander/screen/internal/store"
 )
 
@@ -341,8 +342,13 @@ func (s *Service) saveDeviceLight(args json.RawMessage) (any, error) {
 		case errors.As(err, &le):
 			return map[string]any{"ok": false, "errors": []lightErrorJSON{{le.Layer, le.Setting, le.Err.Error()}}}
 		case errors.As(err, &be):
+			if be.Err.Field != "state" {
+				s.logf("control: saveDeviceLight: %v", be)
+				return map[string]any{"ok": false, "error": "Fix the problem on one of your buttons first."}
+			}
 			return map[string]any{"ok": false, "error": fmt.Sprintf(
-				"The button on page %d, position %d doesn't work with this lighting: %v.", be.Page, be.Position, be.Err)}
+				"The button on page %d, row %d, column %d doesn't work with this lighting: %v.",
+				be.Page, be.Position/proto.PageColumns+1, be.Position%proto.PageColumns+1, be.Err)}
 		}
 		return nil
 	}), nil

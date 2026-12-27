@@ -33,7 +33,7 @@
   // Any other failure, and a service that does not respond on a device
   // whose entry has no sentence for that:
   var OTHER_OFF = "{phrase} wasn't turned off and is still running.";
-  var STILL_RUNNING = "{phrase} is still running, but it won't start with Windows. Restart the PC to stop it.";
+  var STILL_RUNNING = "{phrase} is still running. It won't start with Windows anymore. Restart the PC to stop it.";
   var UNREADABLE = "Commander couldn't check whether {phrase} is running.";
   var AUTOMATIC = "{phrase} has stopped, but it still starts with Windows.";
   var STILL_STARTS = "It still starts with Windows.";
@@ -59,7 +59,7 @@
       phrase: "Mountain's Base Camp service",
       taken: "Commander can't use the DisplayPad.",
       help: {
-        running: "This service also talks to the DisplayPad, so its buttons and pictures may not work. Turning it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.",
+        running: "This service also talks to the DisplayPad, so the DisplayPad's buttons and pictures may not work. Turning it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.",
         taken: "Turning this service off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.",
         off: "You only need this service for Base Camp. When you turn it back on, it starts with Windows again if it did before. Windows asks for permission. Select the ? to read more."
       },

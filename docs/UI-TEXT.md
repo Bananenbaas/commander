@@ -224,6 +224,11 @@ typed error or a sentinel, and the layer above words it (`errors.Is` and
   When Windows protects the file, the reason is "Windows won't let Commander open
   C:\Games\Commander\devices\kb7\profiles\desktop.toml.", and when there is no room
   "The drive is full." Any other cause keeps its own text.
+- A save on the KB7's Lighting tab that a button doesn't work with. The button's spot is
+  the row and column, as everywhere in the window: "Could not save. The button on page 1,
+  row 2, column 2 doesn't work with this lighting: this profile's lighting has no status
+  light called "caps"." When a button has another problem, such as an icon that can't be
+  read: "Could not save. Fix the problem on one of your buttons first."
 - The end of a save, when the files are saved and Commander still has to send
   them: "Could not send the changes to your devices yet. Commander tries
   again within a minute."
@@ -231,6 +236,9 @@ typed error or a sentinel, and the layer above words it (`errors.Is` and
   Check your internet connection and try again." Any other cause, such as an error at
   GitHub: "Could not check for updates. Try again later." The notification has the first
   sentence as its title. The cause itself goes to the log.
+- An update that is there, in the notification: "Commander v0.3.0 is available" as its
+  title, then "To install it, select this notification, or select Update to v0.3.0 in the
+  menu."
 - An update that can't be installed, in the notification and on the Updates page:
   "Could not install the update." with the reason about GitHub, "The drive is full.",
   a sentence about the file as in a message box (below), or "The reason is in the
@@ -582,6 +590,12 @@ line of its own.
   changes: those stay on the page under the notice, also after a Save that failed
   because the mouse was gone.
 
+The vendor-service notice has the same sentences for every device, with the service's own
+name. When the service didn't stop: "Mountain's Base Camp service is still running. It
+won't start with Windows anymore. Restart the PC to stop it." The "?" says what the service
+does to the device, with the device named again: "This service also talks to the
+DisplayPad, so the DisplayPad's buttons and pictures may not work."
+
 A device whose firmware Commander doesn't support (2026-12-24) has these
 sentences on its page, in the sidebar's popover and, for the KB7, in the one
 notification per start of Commander, from `module.RefusalLines`:
@@ -660,7 +674,8 @@ that is copied has a button that reads "Duplicating".
 
 A device's row has the button "Take off the KB7" or "Put on the KB7". The line
 about Duplicate uses the same words, and so do the question ("Take Star Citizen off
-the KB7?") and the line while every place is in use: "All 5 profiles on the KB7 are
+the KB7?" with "Commander keeps Star Citizen's KB7 settings. While Star Citizen is
+active, the KB7 shows Desktop.") and the line while every place is in use: "All 5 profiles on the KB7 are
 in use. Take another game profile off the KB7 first."
 
 After a delete the default profile's page says "Space Trader was deleted." With
@@ -670,7 +685,8 @@ After a delete the default profile's page says "Space Trader was deleted." With
   case you want it back."
 - more than one: "Its files are now in backup/changed, in case you want them back."
 
-A game profile whose files stayed can come back from New, under "Restore a deleted
+Under the box "Also delete its files" it says: "If you don't, its files stay on this
+PC, and you can restore the game profile under New." There it is under "Restore a deleted
 game profile". A failure stands under the buttons: "Could not restore. The drive is
 full."
 
@@ -729,7 +745,10 @@ when Space Trader is back.
 - "When to run" has the choices "When you press it", "After you hold it", and "While
   you hold it".
 - A dangerous action asks before one press runs it: "Turn off holding for this
-  button?" with the button "Turn off holding".
+  button?" with the button "Turn off holding". After a move it has to be held again, and
+  the line under the cards says so: "You have to hold this button again before it runs,
+  because it moved.", or "You have to hold these buttons again before they run, because
+  they moved."
 - Under Plugin, one list has everything the plugins offer. The columns "What you'd see
   now" and "When you press it" say what a line does. The second one names the choice,
   such as "Toggle", or says "You choose", "Runs right away", or "Runs after you hold the
@@ -808,8 +827,12 @@ for one device only stands with that device's page.
   on this page. Choose another page or game profile."
 - What several buttons lose is said once: "The KB7 can't show plugin values, so those
   buttons show only their name and icon." A button that only shows a value stays behind,
-  and the others go: "One button without steps stays where it is." Afterward: "The KB7
-  can't show plugin values, so one button without steps stayed where it was."
+  and the others go: "One button only shows a plugin value, so it stays where it is.", or
+  "2 buttons only show a plugin value, so they stay where they are." For a copy:
+  "... so it's left out." or "... so they're left out." Afterward: "The KB7 can't show plugin
+  values, so one button that only shows a value stayed where it was.", or "... so 2 buttons
+  that only show a value stayed where they were." For a copy: "... was left out." or
+  "... were left out."
 - Any other button without a step stops all of them: "Could not move 3 buttons. Gear has
   no steps. Add at least one first." When one changed before its turn: "Could not move 3
   buttons. One of them changed in the meantime."

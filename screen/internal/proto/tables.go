@@ -30,6 +30,7 @@ const (
 const (
 	Pages         = 3
 	PagePositions = 12
+	PageColumns   = 3
 	typesPerPage  = PagePositions + 1
 )
 

@@ -21,7 +21,7 @@ func TestPlaceTexts(t *testing.T) {
 		`return "Put on " + names.inSentence(id);`,
 		`return "All " + max + " profiles on " + names.inSentence(id) + " are in use. Take another game profile off " + names.inSentence(id) + " first.";`,
 		`return "Take " + name + " off " + names.inSentence(id) + "?";`,
-		`return "Commander keeps its settings for " + names.inSentence(id) + ". While " + name + " is active, " + names.inSentence(id) + " shows " + def + ".";`,
+		`return "Commander keeps " + name + "'s " + names.bare(id) + " settings. While " + name + " is active, " + names.inSentence(id) + " shows " + def + ".";`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("games.js lacks %s", want)

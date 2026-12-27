@@ -77,7 +77,7 @@
 
     function moveAll(pairs) {
       var before = s.draft;
-      var again = false;
+      var again = 0;
       s.draft = s.draft.map(function (button) {
         var pair = pairs.find(function (p) {
           return D.samePlace(p.from, button);
@@ -88,8 +88,10 @@
         var copy = Object.assign(D.copy(button), { page: pair.to.page, position: pair.to.position });
         delete copy.confirmOff;
         var saved = D.find(s.saved.buttons, copy.page, copy.position);
-        if (D.holdingOff(button).length || saved && D.holdingOff(saved).length && D.sameButton(saved, copy)) {
-          again = true;
+        var there = D.find(before, copy.page, copy.position);
+        var isBack = saved && D.holdingOff(saved).length && D.sameButton(saved, copy) && !(there && D.holdingOff(there).length);
+        if (D.holdingOff(button).length || isBack) {
+          again += 1;
         }
         return copy;
       });
@@ -97,7 +99,7 @@
       entry(before, pairs.reduce(function (all, pair) {
         return without(all, [pair.from, pair.to]).concat(pair.from, D.samePlace(pair.from, pair.to) ? [] : pair.to);
       }, []), pairs);
-      s.leave(again ? [words.holdsAgain] : []);
+      s.leave(again ? [words.holdsAgain(again)] : []);
     }
 
     function move(from, to) {

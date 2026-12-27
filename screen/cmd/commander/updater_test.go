@@ -1010,7 +1010,8 @@ func TestTrayCheckStillAnswersInABalloon(t *testing.T) {
 	}
 	u, f = newTestUpdater(t, "v0.1.0-beta.1", []update.Release{beta2()}, nil)
 	u.check(context.Background(), true)
-	if n := f.notified(); len(n) != 1 || n[0].title != "Commander v0.1.0-beta.2 is available" || !n[0].action {
+	const how = "To install it, select this notification, or select Update to v0.1.0-beta.2 in the menu."
+	if n := f.notified(); len(n) != 1 || n[0].title != "Commander v0.1.0-beta.2 is available" || n[0].text != how || !n[0].action {
 		t.Errorf("update found notified %v", n)
 	}
 	u, f = newTestUpdater(t, "v0.1.0-beta.1", nil, errors.New("server answered 403 Forbidden"))
