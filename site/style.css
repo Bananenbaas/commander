@@ -207,7 +207,7 @@ main > .hero { padding-top: clamp(1.5rem, 3.5vw, 3rem); }
 .shots-track::-webkit-scrollbar { display: none; }
 .shot { flex: 0 0 100%; margin: 0; scroll-snap-align: start; }
 .shot-zoom { position: relative; display: block; border: 1px solid var(--line); background: var(--bg-raised); }
-.shot-zoom img { width: 100%; }
+.shot-zoom img { width: 100%; vertical-align: top; }
 .zoom-hint { position: absolute; right: 0.75rem; bottom: 0.75rem; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.35rem 0.7rem; background: var(--well); color: var(--well-text); font-size: 1rem; font-weight: 500; }
 .zoom-hint svg { width: 16px; height: 16px; }
 .shot-zoom:hover .zoom-hint { background: var(--accent); color: var(--accent-ink); }
