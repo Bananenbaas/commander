@@ -43,7 +43,7 @@
   }
 
   function setSymbol(work, path) {
-    var own = work.own;
+    var own = work.show === "picture" ? null : work.own;
     if (own && path && work.titleX === own.x && work.titleY === own.y) {
       work.lowered = true;
       work.titleX = work.titleY = null;

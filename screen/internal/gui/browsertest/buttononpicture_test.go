@@ -12,6 +12,8 @@ func init() {
 	comparedTests = append(comparedTests,
 		TestEmptyTextOnAPicture, TestListOfValuesForAPicture, TestHintBesideTheTextOnAPicture, TestKeysOnThePicture, TestTextThatWasOffOnAPicture, TestRoomForTheTextOnAPicture,
 		TestActionInPlaceOfAValueOnAPicture, TestFirstFieldOfTextOnAPicture,
+		TestDragWhatIsUnderThePointer, TestPictureAtFitWithText, TestArrowsWithTextOnAPicture, TestTextBeforeThePreviewArrives, TestTextBoxInThePreview, TestDragAValueOnAPicture,
+		TestHintUntilTheNextDrawing, TestTabToThePreviewUnderThePointer,
 	)
 }
 
@@ -98,12 +100,211 @@ func TestHintBesideTheTextOnAPicture(t *testing.T) {
 		}
 		return "bottom " + p.say(stageHint)
 	}
-	for where, more := range map[string]object{"top ": nil, "bottom ": {"titleX": 0.5, "titleY": 0.2}} {
+	for where, more := range map[string]object{"top ": {"pictureZoom": 3}, "bottom ": {"pictureZoom": 3, "titleX": 0.5, "titleY": 0.2}} {
 		p := openStage(t, false, textOnAPicture("Sky", more))
-		same(t, "the hint at the text", stands(p), where+dragText)
+		same(t, "beside the text in the second step", stands(p), where+dragPicture)
 		clicking(keyed("pop:step:1"))(p)
-		same(t, "the hint at the picture", stands(p), where+dragPicture)
+		same(t, "beside the text in the first step", stands(p), where+dragPicture)
 	}
+}
+
+func previewPoint(p *page, x, y float64) point {
+	p.t.Helper()
+	var at point
+	p.js(`(function (n) {
+		var r = n.getBoundingClientRect();
+		var b = CommanderCrop.pictureBox(testCtx.device.frame);
+		return {
+			x: r.left + n.clientLeft + n.clientWidth * (b.x + `+text(p.t, x)+` * b.pw) / b.w,
+			y: r.top + n.clientTop + n.clientHeight * (b.y + `+text(p.t, y)+` * b.ph) / b.h
+		};
+	}(document.querySelector(".bpop-stage")))`, &at)
+	return at
+}
+
+func checkPointer(p *page, at point, hint string, rim bool) {
+	p.t.Helper()
+	p.mouse("Moved", at, 0)
+	p.forward(0)
+	same(p.t, "drag hint", p.say(stageHint), hint)
+	same(p.t, "picture rim", p.visible(stageRim), rim)
+	var moves bool
+	p.js(`getComputedStyle(document.querySelector(".bpop-stage")).cursor === "move"`, &moves)
+	same(p.t, "move cursor", moves, hint != "")
+}
+
+func TestDragWhatIsUnderThePointer(t *testing.T) {
+	for _, pad := range []bool{false, true} {
+		for _, step := range []string{keyed("pop:step:1"), looksStep} {
+			p := openStage(t, pad, textOnAPicture("Sky", object{"pictureZoom": 3, "titleX": 0.5, "titleY": 0.72}))
+			clicking(step)(p)
+			title, sky := previewPoint(p, 0.5, 0.72), previewPoint(p, 0.5, 0.3)
+			for _, textFirst := range []bool{true, false} {
+				start, end, hint := sky, title, dragPicture
+				if textFirst {
+					start, end, hint = title, sky, dragText
+				}
+				checkPointer(p, start, hint, pad && !textFirst)
+				p.mouse("Pressed", start, 1)
+				p.mouse("Moved", end, 1)
+				p.forward(time.Second)
+				same(t, "hint while dragging", p.say(stageHint), hint)
+				same(t, "rim while dragging", p.visible(stageRim), pad && !textFirst)
+				if textFirst {
+					p.spot("text follows the pointer", textAt, 0.5, 0.3)
+					same(t, "picture stays", p.inWork(pictureAt), `[null,null]`)
+				} else {
+					p.spot("text stays", textAt, 0.5, 0.72)
+					same(t, "picture moves", p.inWork("w.picture.y < 0.5"), "true")
+				}
+				p.press("Escape", 0)
+				p.mouse("Released", end, 1)
+				p.forward(time.Second)
+				p.spot("text after Escape", textAt, 0.5, 0.72)
+				same(t, "picture after Escape", p.inWork(pictureAt), `[null,null]`)
+				p.popupOpen("after Escape", true)
+			}
+		}
+	}
+}
+
+func TestPictureAtFitWithText(t *testing.T) {
+	p := openStage(t, true, textOnAPicture("Sky", object{"titleX": 0.5, "titleY": 0.75}))
+	for _, step := range []string{looksStep, keyed("pop:step:1")} {
+		clicking(step)(p)
+		checkPointer(p, previewPoint(p, 0.5, 0.75), dragText, false)
+		checkPointer(p, p.middle(stage), "", false)
+		p.dragBy(stage, 24, 0, still)
+		same(t, "picture at Fit", p.inWork(pictureAt), `[null,null]`)
+		p.spot("text beside the pointer", textAt, 0.5, 0.75)
+		p.pointAway()
+		p.setFocus(stage)
+		p.press("ArrowLeft", 0)
+		same(t, "keys at Fit", p.say(stageHint), textKeys)
+		p.spot("text at Fit", textAt, 0.5-1.0/76, 0.75)
+		p.press("ArrowRight", 0)
+	}
+	clicking(pictureFill)(p)
+	checkPointer(p, p.middle(stage), dragPicture, true)
+	clicking(pictureFit)(p)
+	checkPointer(p, p.middle(stage), "", false)
+}
+
+func TestArrowsWithTextOnAPicture(t *testing.T) {
+	p := openStage(t, false, textOnAPicture("Sky", object{"pictureZoom": 3, "titleX": 0.5, "titleY": 0.5}))
+	clicking(keyed("pop:step:1"))(p)
+	checkPointer(p, p.middle(stage), dragText, false)
+	p.setFocus(stage)
+	p.press("ArrowRight", withShift)
+	same(t, "keys in step 1", p.say(stageHint), pictureKeys)
+	p.spot("picture in step 1", pictureAt, 0.477, 0.5)
+	p.spot("text in step 1", textAt, 0.5, 0.5)
+	clicking(looksStep)(p)
+	checkPointer(p, previewPoint(p, 0.1, 0.2), dragPicture, false)
+	p.setFocus(stage)
+	p.press("ArrowUp", withShift)
+	same(t, "keys in step 2", p.say(stageHint), textKeys)
+	p.spot("text in step 2", textAt, 0.5, 0.5-10.0/148)
+	p.spot("picture in step 2", pictureAt, 0.477, 0.5)
+	clicking(moveBack)(p)
+	same(t, "reset the text", p.inWork(textAt), `[null,null]`)
+	p.spot("picture after Reset position", pictureAt, 0.477, 0.5)
+	p.press("ArrowUp", 0)
+	before := p.inWork(textAt)
+	same(t, "text moved again", before != `[null,null]`, true)
+	clicking(keyed("pop:step:1"), pictureReset)(p)
+	same(t, "reset the picture", p.inWork(pictureAt), `[null,null]`)
+	same(t, "text after Reset picture", p.inWork(textAt), before)
+}
+
+func TestTextBeforeThePreviewArrives(t *testing.T) {
+	p := openStageWithDrawing(t, false, textOnAPicture("Sky", object{"pictureZoom": 3}), object{
+		"wait": true, "change": object{"text": object{"x": 0.26, "y": 0.25, "w": 0.2, "h": 0.16}},
+	})
+	clicking(keyed("pop:step:1"))(p)
+	low := previewPoint(p, 0.5, 0.84)
+	checkPointer(p, low, dragText, false)
+	p.mouse("Pressed", low, 1)
+	p.release("renderButton", 1)
+	p.forward(time.Second)
+	same(t, "still holding the text", p.say(stageHint), dragText)
+	p.mouse("Released", low, 1)
+	p.forward(time.Second)
+	checkPointer(p, low, dragPicture, false)
+	checkPointer(p, previewPoint(p, 0.26, 0.25), dragText, false)
+	same(t, "a press without moving", p.inWork(textAt), `[null,null]`)
+}
+
+func TestHintUntilTheNextDrawing(t *testing.T) {
+	p := openStageWithDrawing(t, false, textOnAPicture("Sky", object{"pictureZoom": 3, "titleX": 0.5, "titleY": 0.75}), object{
+		"change": object{"text": object{"x": 0.5, "y": 0.75, "w": 0.3, "h": 0.2}},
+	})
+	start, end := previewPoint(p, 0.5, 0.75), previewPoint(p, 0.5, 0.3)
+	checkPointer(p, start, dragText, false)
+	p.mouse("Pressed", start, 1)
+	p.next("renderButton", object{"wait": true, "change": object{"text": object{"x": 0.5, "y": 0.3, "w": 0.3, "h": 0.2}}})
+	p.mouse("Moved", end, 1)
+	p.forward(0)
+	p.mouse("Released", end, 1)
+	p.forward(0)
+	same(t, "the hint before the text is drawn again", p.say(stageHint), dragText)
+	checkPointer(p, start, dragPicture, false)
+	checkPointer(p, end, dragText, false)
+	p.release("renderButton", 1)
+	p.forward(time.Second)
+	same(t, "the hint after that", p.say(stageHint), dragText)
+}
+
+func TestTabToThePreviewUnderThePointer(t *testing.T) {
+	p := openStage(t, false, textOnAPicture("Sky", object{"pictureZoom": 3, "titleX": 0.5, "titleY": 0.75}))
+	checkPointer(p, previewPoint(p, 0.5, 0.2), dragPicture, false)
+	p.setFocus(looksStep)
+	p.press("Tab", 0)
+	p.focus("after Tab", "pop:stage")
+	same(t, "the hint after Tab", p.say(stageHint), textKeys)
+	checkPointer(p, previewPoint(p, 0.5, 0.25), dragPicture, false)
+}
+
+func TestTextBoxInThePreview(t *testing.T) {
+	for _, pad := range []bool{false, true} {
+		for _, box := range []object{
+			{"x": 0.28, "y": 0.25, "w": 0.42, "h": 0.3},
+			{"x": 0.28, "y": 0.25},
+		} {
+			p := openStageWithDrawing(t, pad, textOnAPicture("Sky", object{"pictureZoom": 3}), object{"change": object{"text": box}})
+			checkPointer(p, previewPoint(p, 0.28, 0.25), dragText, false)
+			if box["w"] != nil {
+				checkPointer(p, previewPoint(p, 0.48, 0.39), dragText, false)
+				checkPointer(p, previewPoint(p, 0.55, 0.25), dragPicture, pad)
+			}
+			checkPointer(p, previewPoint(p, 0.5, 0.81), dragPicture, pad)
+			if p.side(stageHint).Top < previewPoint(p, 0.28, 0.4).Y {
+				t.Error("the picture hint covers the text")
+			}
+		}
+	}
+	p := openStageWithDrawing(t, false, textOnAPicture("I", object{"pictureZoom": 3}), object{"change": object{"text": object{"x": 0.5, "y": 0.5, "w": 0.01, "h": 0.02}}})
+	p.resize(900, 600)
+	at := p.middle(stage)
+	at.X += 11
+	checkPointer(p, at, dragText, false)
+	at.X += 12
+	checkPointer(p, at, dragPicture, false)
+}
+
+func TestDragAValueOnAPicture(t *testing.T) {
+	p := onThePad(t, screen{}, textOnAPicture("", object{
+		"plugin": "sc", "pluginValue": "speed", "pluginText": "Speed\n{value}", "steps": []object{},
+		"pictureZoom": 3, "titleX": 0.5, "titleY": 0.5, "titleOnKey": true,
+	}))
+	p.next("renderButton", object{"change": object{"picture": keyFrame, "text": object{"x": 0.5, "y": 0.5, "w": 0.7, "h": 0.4}}})
+	clicking(at(0), changeShows)(p)
+	checkPointer(p, previewPoint(p, 0.82, 0.33), dragText, false)
+	p.dragBy(stage, 35, 0, still)
+	same(t, "value moved", p.inWork("w.titleX > 0.5"), "true")
+	same(t, "picture stayed", p.inWork(pictureAt), `[null,null]`)
+	clicking(looksStep)(p)
+	checkPointer(p, previewPoint(p, 0.15, 0.8), dragPicture, true)
 }
 
 func TestKeysOnThePicture(t *testing.T) {

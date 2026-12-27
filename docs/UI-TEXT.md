@@ -696,6 +696,8 @@ when Space Trader is back.
   can show values, "Plugin". Choose "Nothing" to show the picture alone. The popup
   keeps the text until Save. Use "Reset position" to put the text back at the bottom.
   "Plugin" opens the list of values first. A text that is left empty is saved as "Nothing".
+- On either tab, the preview says "Drag the text to move it." over text or a plugin
+  value and "Drag the picture to choose what shows." beside it when the picture can move.
 - "When to run" has the choices "When you press it", "After you hold it", and "While
   you hold it".
 - A dangerous action asks before one press runs it: "Turn off holding for this

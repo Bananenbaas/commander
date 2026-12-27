@@ -28,7 +28,8 @@
 }
 
 .bhint.above { inset: 0 0 auto; }
-.narrow .bhint {
+.narrow .bhint,
+.bhint.outside {
   inset: auto auto calc(100% + 5px) -1px;
   width: max-content;
   padding: 0;
@@ -36,9 +37,11 @@
   line-height: 16px;
 }
 
-.bpop-stage:is(:hover, :focus-visible):not(.dragging) > .bhint { visibility: visible; }
+.bpop-stage:is(:hover, :focus-visible):not(.dragging, .pointing) > .bhint,
+.bpop-stage.pointing.movable > .bhint { visibility: visible; }
 .bpop-stage:not(:focus-visible) > .bhint > .bhint-keys,
-.bpop-stage:focus-visible > .bhint > .bhint-drag { display: none; }
+.bpop-stage.pointing > .bhint > .bhint-keys,
+.bpop-stage:focus-visible:not(.pointing) > .bhint > .bhint-drag { display: none; }
 
 .bpick {
   display: flex;

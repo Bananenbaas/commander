@@ -9,13 +9,18 @@ import (
 
 const keyEdge = 3
 
-func TextPlace(s Style) (Place, bool) {
+type TextBox struct {
+	Place
+	W, H float64
+}
+
+func TextPlace(s Style) (TextBox, bool) {
 	if s.HideTitle {
-		return Place{}, false
+		return TextBox{}, false
 	}
 	lines, err := titleLines(s)
 	if err != nil || len(lines) == 0 {
-		return Place{}, false
+		return TextBox{}, false
 	}
 	defer func() {
 		for _, l := range lines {
@@ -29,7 +34,15 @@ func TextPlace(s Style) (Place, bool) {
 		y = middle + lines[0].y - own[0]
 	}
 	size := s.Shape.bounds().Size()
-	return Place{X: partOf(x, size.X), Y: partOf(y, size.Y), Set: true}, true
+	span := func(low, center, high fixed.Int26_6, whole int) float64 {
+		radius := max(center-low, high-center) + fixed.I(outlineR*ss+1)
+		return partOf(2*radius, whole)
+	}
+	return TextBox{
+		Place: Place{X: partOf(x, size.X), Y: partOf(y, size.Y), Set: true},
+		W:     span(ink.Min.X, x, ink.Max.X, size.X),
+		H:     span(ink.Min.Y, y, ink.Max.Y, size.Y),
+	}, true
 }
 
 func (p placement) moveTo(lines []titleLine) {

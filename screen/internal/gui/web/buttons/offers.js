@@ -166,6 +166,11 @@
     })[0] || null;
   }
 
+  function pressOfValue(plugins, plugin, id) {
+    var line = findChosen(plugins, { plugin: plugin, id: id, action: "" }).line;
+    return line ? pressOf(line) : null;
+  }
+
   function doesIt(line, action) {
     return !!line.does && !!action && (line.does.id === action || line.does.choices.some(function (one) {
       return one.id === action;
@@ -283,6 +288,6 @@
   }
 
   window.CommanderOffers = {
-    sets: sets, answers: answers, find: find, findChosen: findChosen, nameOf: nameOf, titleOf: titleOf, pressOf: pressOf, isIt: isIt, iconOf: iconFor
+    sets: sets, answers: answers, find: find, findChosen: findChosen, nameOf: nameOf, titleOf: titleOf, pressOf: pressOf, pressOfValue: pressOfValue, isIt: isIt, iconOf: iconFor
   };
 })();

@@ -116,7 +116,7 @@ func TestTextPlace(t *testing.T) {
 			t.Fatalf("%q has no place", s.Title)
 		}
 		moved := s
-		moved.TitleAt, moved.TitleOnKey = at, true
+		moved.TitleAt, moved.TitleOnKey = at.Place, true
 		before, after := linesInk(keyLinesOf(t, s)), linesInk(keyLinesOf(t, moved))
 		for _, off := range []fixed.Int26_6{before.Min.X - after.Min.X, before.Min.Y - after.Min.Y, before.Max.X - after.Max.X, before.Max.Y - after.Max.Y} {
 			if math.Abs(pixels(off)) > 3.5 || math.Abs(pixels(off)) > 0.1 && len(keyLinesOf(t, s)) == 1 {

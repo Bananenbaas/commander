@@ -121,8 +121,13 @@
       }
     }
 
+    function isOpen() {
+      var body = node.closest(".bpop-body");
+      return !!body && !body.hasAttribute("data-level");
+    }
+
     function tick() {
-      if (node.getClientRects().length) {
+      if (isOpen()) {
         look();
         ask();
       }

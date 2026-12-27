@@ -251,8 +251,10 @@ func (s *Service) renderPadButton(b layout.Button, large bool) (map[string]any, 
 		return nil, err
 	}
 	out, err := pngAnswer(img)
-	if at, ok := displaypad.TextPlace(&b); err == nil && large && ok {
-		out["text"] = map[string]float64{"x": thousandths(at.X), "y": thousandths(at.Y)}
+	if err == nil && large {
+		if at, ok := displaypad.TextPlace(&b); ok {
+			out["text"] = previewText(at)
+		}
 	}
 	return out, err
 }
