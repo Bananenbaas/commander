@@ -2838,13 +2838,13 @@
     closing.tell(false);
     var asking = !!app.leaving && dirty;
     var state = window.CommanderSaveBar.actions(editors(), undoBtn, dirty, asking, app.savingAll);
-    saveBar.hidden = !dirty && !state.error;
+    saveBar.hidden = !dirty && !state.says;
     saveBar.classList.toggle("asking", asking);
-    var text = state.error || unsavedText() + (asking ? " Save or discard them to continue." : "");
+    var text = state.says || unsavedText() + (asking ? " Save or discard them to continue." : "");
     if (saveBarText.textContent !== text) {
       saveBarText.textContent = text;
     }
-    if (asking || state.error) {
+    if (asking || state.says) {
       saveBarText.setAttribute("role", "alert");
     } else {
       saveBarText.removeAttribute("role");

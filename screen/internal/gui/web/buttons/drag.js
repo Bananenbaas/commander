@@ -2,10 +2,45 @@
 "use strict";
 
 (function () {
+  var WIDTH = 64;
+  var RIGHT = 14;
+  var DOWN = 2;
+
+  function picture(el, tile) {
+    var drawn = tile.querySelector("img");
+    if (drawn.hidden || !drawn.naturalWidth) {
+      return el("span", "bcarry-name", tile.querySelector(".bmark").textContent);
+    }
+    var canvas = el("canvas");
+    canvas.width = WIDTH * 2;
+    canvas.height = Math.round(canvas.width * tile.clientHeight / tile.clientWidth);
+    var scale = Math.min(canvas.width / drawn.naturalWidth, canvas.height / drawn.naturalHeight);
+    var width = drawn.naturalWidth * scale;
+    var height = drawn.naturalHeight * scale;
+    canvas.getContext("2d").drawImage(drawn, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+    return canvas;
+  }
+
+  function carry(el, tile, count) {
+    var node = el("div", "bcarry");
+    var stack = el("div", "bcarry-stack");
+    var face = el("div", "bcarry-face");
+    node.setAttribute("aria-hidden", "true");
+    stack.style.setProperty("--wide", WIDTH + "px");
+    stack.style.setProperty("--ratio", String(tile.clientWidth / tile.clientHeight));
+    for (var i = Math.min(2, count - 1); i > 0; i--) {
+      stack.appendChild(el("i", "bcarry-edge")).style.setProperty("--behind", String(i));
+    }
+    face.appendChild(picture(el, tile));
+    stack.appendChild(face);
+    stack.appendChild(el("span", "bdrag-count", String(count)));
+    node.appendChild(stack);
+    return node;
+  }
+
   function create(el, grid, store, picked, view) {
     var targets = [];
-    var count = el("span", "bdrag-count");
-    count.setAttribute("aria-hidden", "true");
+    var carried = null;
 
     function mark(positions) {
       targets.forEach(function (button, i) {
@@ -15,7 +50,10 @@
 
     function end() {
       store.letGo();
-      count.remove();
+      if (carried) {
+        carried.remove();
+        carried = null;
+      }
       mark([]);
       targets.forEach(function (button) {
         button.classList.remove("dragging");
@@ -30,14 +68,13 @@
       store.grab({ page: view.page(), position: position }, positions);
       e.dataTransfer.effectAllowed = "copyMove";
       e.dataTransfer.setData("text/plain", String(position));
+      if (positions.length > 1) {
+        carried = grid.appendChild(carry(el, targets[position], positions.length));
+        e.dataTransfer.setDragImage(carried, -RIGHT, -DOWN);
+      }
       positions.forEach(function (i) {
         targets[i].classList.add("dragging");
       });
-      if (positions.length > 1) {
-        count.textContent = String(positions.length);
-        grid.appendChild(count);
-        e.dataTransfer.setDragImage(count, -12, -12);
-      }
     }
 
     function source(from) {

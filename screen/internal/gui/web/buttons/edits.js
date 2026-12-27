@@ -123,7 +123,9 @@
         return copy;
       });
       relocate(pairs);
-      entry(before, pairs.map(function (pair) { return pair.from; }), pairs);
+      entry(before, pairs.reduce(function (all, pair) {
+        return without(all, [pair.from, pair.to]).concat(pair.from, D.samePlace(pair.from, pair.to) ? [] : pair.to);
+      }, []), pairs);
       s.leave(again ? [words.holdsAgain] : []);
     }
 
@@ -149,24 +151,24 @@
 
     function plan(mode, page, source, grab, target, replace) {
       var from = { columns: device.columns, position: grab, paste: mode === "paste", replace: replace };
-      return L.landing(device, page, s.draft, source, from, target, mode === "move");
+      return L.landing(device, page, s.draft, source, from, target, mode === "move" && source[0].page === page);
     }
 
     function drop(mode, page, source, grab, target, replace) {
       var result = plan(mode, page, source, grab, target, replace);
       if (!result.spots.length) {
-        s.roomError = words.noRoom(mode, source.length, result);
-        s.changed();
+        s.say(words.noRoom(mode, source.length, result));
         return false;
       }
-      if (mode === "move" && source.every(function (button, i) { return button.position === result.spots[i]; })) {
-        return result.spots;
-      }
+      var here = source[0].page;
+      var goals = source.map(function (button, i) {
+        return { from: button.position, to: result.spots[i] };
+      });
       if (mode !== "move") {
         copyAll(source, page, result.spots);
-      } else {
-        moveAll(L.moves(source, result.spots).map(function (pair) {
-          return { from: { page: page, position: pair.from }, to: { page: page, position: pair.to } };
+      } else if (here !== page || goals.some(function (goal) { return goal.from !== goal.to; })) {
+        moveAll((here === page ? L.moves(source, result.spots) : goals).map(function (pair) {
+          return { from: { page: here, position: pair.from }, to: { page: page, position: pair.to } };
         }));
       }
       return result.spots;
@@ -183,7 +185,7 @@
               return step.serial > through;
             }));
           });
-          s.roomError = "";
+          s.said = "";
         };
       },
       reset: function () {
@@ -191,7 +193,7 @@
       },
       clear: function () {
         history.clear();
-        s.roomError = "";
+        s.said = "";
       }
     };
   }

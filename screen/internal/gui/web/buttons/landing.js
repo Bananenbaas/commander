@@ -84,5 +84,28 @@
     return pairs;
   }
 
-  window.CommanderButtonLanding = { landing: landing, empty: empty, moves: moves };
+  function transferable(source, device) {
+    return source.filter(function (button) {
+      return device.can.value || !button.plugin || button.steps.length || button.state;
+    });
+  }
+
+  function textBefore(button) {
+    var at = button.pluginText.indexOf("{value}");
+    return at < 0 ? "" : button.pluginText.slice(0, at).trim();
+  }
+
+  function hasName(button) {
+    return !button.hideTitle && !!(button.title.trim() || textBefore(button));
+  }
+
+  function arrives(button, device) {
+    var copy = D.copy(button);
+    delete copy.confirmOff;
+    return device.can.value ? copy : Object.assign(copy, {
+      title: button.title || button.plugin && textBefore(button), titleOnKey: false, plugin: "", pluginValue: "", pluginText: ""
+    });
+  }
+
+  window.CommanderButtonLanding = { landing: landing, empty: empty, moves: moves, transferable: transferable, hasName: hasName, arrives: arrives };
 })();

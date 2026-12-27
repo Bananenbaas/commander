@@ -127,8 +127,13 @@ func TestDeleteStaysForSeveral(t *testing.T) {
 			three := p.side(deleteButton)
 			near(t, "the top of Delete", three.Top, one.Top)
 			near(t, "the left edge of Delete", three.Left, one.Left)
-			if line := p.side(selectedSay); line.Bottom > three.Top {
-				t.Errorf("the line ends at %.1f, under the top of Delete at %.1f", line.Bottom, three.Top)
+			copies := p.side(copyButton)
+			line, room := p.side(selectedSay), p.side(".bpicked")
+			if beside := line.Left >= copies.Right; !beside && line.Top < three.Bottom {
+				t.Errorf("the line at %.1f, %.1f stands over the buttons", line.Left, line.Top)
+			}
+			if line.Right > room.Right+0.5 {
+				t.Errorf("the line ends at %.1f, past %.1f", line.Right, room.Right)
 			}
 		}
 	})

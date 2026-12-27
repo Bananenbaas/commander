@@ -38,9 +38,9 @@
     document.addEventListener("click", look, true);
   }
 
-  function frame(el, mode, on) {
+  function frame(el, heading, on) {
     var ui = {
-      dialog: el("dialog", "work bmap"), head: el("h2", "work-title", W.place[mode]), form: el("div", "bmap-form"),
+      dialog: el("dialog", "work bmap"), head: el("h2", "work-title", heading), form: el("div", "bmap-form"),
       device: F.list({ key: "to:device", onPick: on.device }), profile: F.list({ key: "to:profile", onPick: on.profile }),
       lost: el("p", "bmap-lost"), line: el("p", "bmap-line"), row: el("div", "row"), cancel: el("button", "btn", W.popup.cancel), map: null
     };
@@ -81,6 +81,11 @@
           on.place(at.position, e.detail > 0);
         }
       });
+      ["mouseenter", "focus"].forEach(function (type) {
+        tile.node.addEventListener(type, function () {
+          on.over(at.position);
+        });
+      });
       map.appendChild(tile.node);
       return tile;
     });
@@ -116,14 +121,48 @@
     put("top", top + (high - ui.dialog.offsetHeight) / 2);
   }
 
+  function whilePressed(then) {
+    var is = false;
+    var late = false;
+    function release() {
+      is = false;
+      if (late) {
+        late = false;
+        setTimeout(then, 0);
+      }
+    }
+    ["pointerup", "pointercancel"].forEach(function (type) {
+      window.addEventListener(type, release, true);
+    });
+    return {
+      press: function () {
+        is = true;
+      },
+      waits: function () {
+        late = is;
+        return is;
+      },
+      end: function () {
+        ["pointerup", "pointercancel"].forEach(function (type) {
+          window.removeEventListener(type, release, true);
+        });
+      }
+    };
+  }
+
   function run(o, api, store, pictures, ended) {
     var own = store.profile();
-    var was = D.copy(store.at(o.from.page, o.from.position));
-    var opened = store.opened([o.from]);
+    var first = o.places[0];
+    var rules = window.CommanderButtonGoals.create(o, api, store);
     var reading = window.CommanderCommon.newest();
     var drawers = {};
-    var a = { device: api.device.id, profile: own, page: o.from.page, turned: false, target: null, error: "", over: false };
-    var ui = frame(api.el, o.mode, {
+    var a = { device: api.device.id, profile: own, page: first.page, turned: false, target: null, error: "", over: false, spot: null };
+    var pressed = whilePressed(function () {
+      if (!a.over) {
+        draw();
+      }
+    });
+    var ui = frame(api.el, rules.heading, {
       device: function (id) {
         go(JSON.parse(id), null);
       },
@@ -133,6 +172,9 @@
       cancel: close
     });
     var shown = null;
+    if (rules.previews) {
+      ui.dialog.insertBefore(ui.line, ui.lost);
+    }
     document.body.appendChild(ui.dialog);
     ui.dialog.addEventListener("keydown", onKey);
     ui.dialog.addEventListener("cancel", function (e) {
@@ -166,41 +208,18 @@
       return to && to.buttons;
     }
 
-    function atHome(page) {
-      return a.device === api.device.id && a.profile === own && page === o.from.page;
-    }
-
-    function losesValue() {
-      return !!store.at(o.from.page, o.from.position).plugin && !shapeOf(a.device).can.value;
-    }
-
-    function hasName() {
-      return !was.hideTitle && (!!was.title.trim() || !!was.pluginText.split("{value}").slice(0, -1).join("").trim());
-    }
-
-    function isStillThere() {
-      var button = store.profile() === own ? store.at(o.from.page, o.from.position) : null;
-      return !!button && (D.alike(button, was) || store.isStill(opened));
-    }
-
-    function needsStep() {
-      var button = store.at(o.from.page, o.from.position);
-      if (button.steps.length || button.plugin && !losesValue()) {
-        return "";
-      }
+    function goalsOn(page) {
       var to = target();
-      if (button.state && to && (to.states || []).indexOf(button.state) < 0) {
-        return W.place.noStep[o.mode];
-      }
-      return losesValue() && !button.state ? W.place.needsStep(api.names.atStart(a.device)) : "";
+      var profile = byId((byId(targets(), a.device) || { profiles: [] }).profiles, a.profile);
+      return {
+        shape: shapeOf(a.device), page: page, list: to ? to.buttons : null, states: to && to.states || [], isHome: a.device === api.device.id && a.profile === own,
+        name: api.names.atStart(a.device), profile: profile ? profile.name : "", over: a.spot
+      };
     }
 
     function takes(page, position) {
-      var list = buttons();
-      if (!list || a.error || needsStep() || !D.hasPlace(shapeOf(a.device), page, position) || atHome(page) && position === o.from.position) {
-        return false;
-      }
-      return !D.find(list, page, position) || o.mode === "move" && atHome(page);
+      var at = goalsOn(page);
+      return !!at.list && !a.error && D.hasPlace(at.shape, page, position) && rules.takes(at, position);
     }
 
     function withRoom() {
@@ -221,6 +240,7 @@
       if (device !== a.device) {
         a.page = shapeOf(device).pages[0];
       }
+      a.spot = null;
       a.device = device;
       a.profile = (byId(d.profiles, profile) || device === api.device.id && byId(d.profiles, own) || d.profiles[0]).id;
       a.turned = false;
@@ -265,17 +285,26 @@
 
     function turn(page) {
       a.page = page;
+      a.spot = null;
       a.turned = true;
       draw();
     }
 
+    function look(position) {
+      if (rules.previews && position !== a.spot && takes(a.page, position) && !pressed.waits()) {
+        a.spot = position;
+        drawPlaces();
+      }
+    }
+
     function choose(position, byMouse) {
       if (takes(a.page, position)) {
+        var goal = Object.assign({ device: a.device, profile: a.profile, page: a.page }, rules.goal(goalsOn(a.page), position));
         close();
         if (byMouse) {
           ignoreSecondClick();
         }
-        o.onPick({ device: a.device, profile: a.profile, page: a.page, position: position });
+        o.onPick(goal);
       }
     }
 
@@ -298,7 +327,7 @@
       if (shown && shown.shape === shape) {
         return;
       }
-      var next = board(api.el, shape, { page: turn, place: choose });
+      var next = board(api.el, shape, { page: turn, place: choose, over: look });
       if (shown) {
         shown.map.remove();
         if (shown.pages) {
@@ -310,46 +339,51 @@
       }
       ui.dialog.insertBefore(next.map, ui.row);
       ui.map = next.map;
+      next.map.addEventListener("pointerdown", pressed.press);
       shown = next;
     }
 
-    function drawPlaces(list) {
+    function drawPlaces() {
       var draws = drawer();
+      var shows = rules.shows(goalsOn(a.page));
+      shown.map.classList.toggle("swaps", shows.swaps);
       shown.tiles.forEach(function (tile) {
         var position = tile.at.position;
-        var button = list ? D.find(list, a.page, position) : null;
+        var button = D.find(shows.list, a.page, position);
         window.CommanderButtonGrid.drawTile(tile, tile.at, button, button ? draws.get(button) : null, []);
         tile.node.hidden = !D.hasPlace(shown.shape, a.page, position);
         tile.node.disabled = !takes(a.page, position);
-        tile.node.classList.toggle("here", atHome(a.page) && position === o.from.position);
+        tile.node.classList.toggle("here", shows.here.indexOf(position) >= 0);
+        tile.node.classList.toggle("lands", shows.lands.indexOf(position) >= 0);
       });
       shown.settle();
     }
 
-    function say(list) {
-      var full = !!list && !withRoom().length;
-      var name = api.names.atStart(a.device);
-      var error = a.error || needsStep() || (full ? W.place.full[o.mode] : "");
-      F.setText(ui.lost, losesValue() && !error ? W.place.withoutValue(name, hasName()) : "");
-      F.setText(ui.line, error || (o.mode === "move" && atHome(a.page) ? W.place.choose : W.place.chooseEmpty));
+    function say() {
+      var says = rules.says(goalsOn(a.page), !!buttons() && !withRoom().length);
+      var error = a.error || says.problem;
+      F.setText(ui.lost, error ? "" : says.lost);
+      F.setText(ui.line, error || says.line);
       ui.line.classList.toggle("error", !!error);
     }
 
     function draw() {
+      if (shown && pressed.waits()) {
+        return;
+      }
       var list = targets();
       var d = byId(list, a.device);
-      var mine = buttons();
       lay(shapeOf(a.device));
       ui.device.set(options(list), JSON.stringify(a.device));
       ui.profile.set(options(d ? d.profiles : []), JSON.stringify(a.profile));
       shown.show(a.page);
-      drawPlaces(mine);
-      say(mine);
+      drawPlaces();
+      say();
       stand(ui, shown.shape);
     }
 
     function refresh() {
-      if (!isStillThere()) {
+      if (store.profile() !== own || !rules.isStill()) {
         close();
         return;
       }
@@ -368,7 +402,7 @@
 
     function focusFirst() {
       var empty = ui.map.querySelector(".empty:not(:disabled)") || ui.map.querySelector(".bplace:not(:disabled)");
-      (o.mode === "move" && empty || ui.profile.node).focus();
+      (o.mode === "move" && !rules.previews && empty || ui.profile.node).focus();
     }
 
     function onKey(e) {
@@ -387,6 +421,7 @@
         return;
       }
       a.over = true;
+      pressed.end();
       unfollow();
       ui.dialog.close();
       ui.dialog.remove();
@@ -407,9 +442,31 @@
   }
 
   function sender(api, store, view) {
-    return function (mode, from, to) {
-      var own = to.device === api.device.id && to.profile === store.profile();
+    function isOwn(to) {
+      return to.device === api.device.id && to.profile === store.profile();
+    }
+
+    function inOwn(mode, places, to) {
+      var source = places.map(function (at) {
+        return store.at(at.page, at.position);
+      });
+      var spots = store.arrange(mode, to.page, source, source[0].position, to.position);
+      if (!spots) {
+        return;
+      }
+      view.goTo({ page: to.page, position: spots[0] });
+      view.grid.group(spots, spots[0]);
+      view.grid.land({ page: to.page, positions: spots });
+      view.grid.focus();
+      if (to.page !== places[0].page) {
+        store.say(W.page.sent(mode, spots.length, store.whereIs(to), to.page));
+      }
+    }
+
+    return function (mode, places, to) {
+      var own = isOwn(to);
       var back = document.activeElement;
+      var from = places[0];
       function arrived() {
         var now = document.activeElement;
         if (now !== back && now !== document.body) {
@@ -422,12 +479,17 @@
           view.grid.focus();
         }
       }
+      if (own && places.length > 1) {
+        inOwn(mode, places, to);
+        return;
+      }
       if (own && mode === "move") {
         store.move(from, to);
         arrived();
         return;
       }
-      store.place(mode, from, to.device, to.profile, { page: to.page, position: to.position }).then(function (went) {
+      var goal = places.length > 1 ? { page: to.page, positions: to.spots } : { page: to.page, position: to.position };
+      store.place(mode, places.length > 1 ? { group: places } : from, to.device, to.profile, goal).then(function (went) {
         return store.read().then(function () {
           if (went) {
             arrived();
@@ -444,12 +506,14 @@
     var send = sender(api, store, view);
     return {
       open: function (mode) {
-        var from = { page: view.grid.page(), position: view.grid.position() };
-        if (now || !store.at(from.page, from.position)) {
+        var places = view.grid.places().map(function (position) {
+          return { page: view.grid.page(), position: position };
+        });
+        if (now || !store.at(places[0].page, places[0].position)) {
           return;
         }
-        now = run({ mode: mode, from: from, back: "button:" + mode, onPick: function (to) {
-          send(mode, from, to);
+        now = run({ mode: mode, places: places, back: "button:" + mode, onPick: function (to) {
+          send(mode, places, to);
         } }, api, store, pictures, function () {
           now = null;
         });

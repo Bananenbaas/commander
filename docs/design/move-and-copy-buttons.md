@@ -16,15 +16,39 @@ preview are in `buttons/landing.js`. A group moves as far as the grid edge.
 A button in its way takes the spot that opens up behind it, following the
 move back through the group. Hold Ctrl to copy to empty spots.
 
-Copy keeps a snapshot in the window. Paste works on another page or game
-profile of the same device. One copy can replace one selected button.
+Copy keeps a snapshot in the window. Paste works on another page, game
+profile, or device. Outside the game profile the buttons came from it goes
+through `placeButton`, as Copy to... does, so the same things are left out
+and checked. One copy can replace one selected button.
 Several copies go to empty spots. The page tries their shape first, then
 fills empty spots from the chosen spot, going back to the start as needed.
 When the group doesn't fit, the save bar gives the reason.
 
 Undo in the save bar or Ctrl+Z on the grid takes back one move, copy,
 paste, or deletion at a time. Save and Discard end that history.
-The dialogs for Copy to... and Move to... take one button.
+A move or copy to another page of the same game profile is one such change.
+One to another game profile or device isn't: only Discard takes that back.
+
+### Several buttons to another page, game profile, or device
+
+- `placeButton` takes a list, `group`, with the page and position of each
+  button (`internal/control/movegroup.go`). Either all are placed or none. The
+  answer has one `why` (`full`, `room`, `taken`, `step`, or `file`), and
+  `buttons/words.js` makes the sentence. Every rule for one button holds for
+  each of them.
+- A button that only shows a plugin value has no step. It stays where it is
+  when the other device can't show values, and the others go. The answer
+  counts them in `skipped`.
+- The window sends the chosen spots. For a drop on a game profile it sends none:
+  the buttons then go to the first page with enough empty spots, in their own
+  arrangement where that fits, else to the empty spots from there on.
+- The rules of the dialog are in `buttons/goals.js`, for one button and for
+  several. For several the grid shows the result at the spot under the pointer
+  or the keyboard, before the choice. It isn't drawn again between pressing and
+  letting go of the mouse button, or the click would get lost.
+- What waits for Go's answer, or for a save, is in `buttons/sending.js`.
+- While several buttons are dragged, the pointer carries the picture of the one
+  that was grabbed, the edges of up to two more, and the number.
 
 ## Goals
 

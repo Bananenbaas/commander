@@ -23,6 +23,24 @@
     return String(Math.round(n * 100) / 100);
   }
 
+  var thatProfile = "That game profile";
+
+  function howMany(n) {
+    return n === 1 ? "the button" : n + " buttons";
+  }
+
+  function failed(how, n) {
+    return "Could not " + how + " " + howMany(n) + ". ";
+  }
+
+  function emptySpots(where, n) {
+    return where + " has " + (n ? "only " + n : "no") + " empty " + (n === 1 ? "spot." : "spots.");
+  }
+
+  function another(hasPages) {
+    return " Choose another " + (hasPages ? "page or " : "") + "game profile.";
+  }
+
   var page = {
     buttons: "Buttons",
     buttonsOn: function (n) { return "Buttons on page " + n; },
@@ -70,20 +88,20 @@
       return "Commander doesn't keep comments in the files it saves. " + (files.length > 1 ? "Your originals are in " : "Your original is in ") + files.join(", ") + ".";
     },
     programsMoved: "Each program that was linked to a profile now has its own game profile in the sidebar.",
-    labelLeft: function (device, whose) { return device + " can't show " + whose + " small label under this button, so the label was left out."; },
-    textCut: function (text, count) { return "The text didn't fit on " + (count > 1 ? count + " buttons" : "the button") + ", so it was shortened to " + quoted(text.replace(/\s+/g, " ")) + (count > 1 ? " on each of them." : "."); },
-    lightLeft: function (where, light) { return (where || "That game profile") + " doesn't have the status light " + quoted(light) + ", so that step was left out."; },
-    noRoom: function (how, count, result) {
-      var which = count === 1 ? "the button" : count + " buttons";
-      var start = (how === "paste" ? "Could not paste " : how === "move" ? "Could not move " : "Could not copy ") + which + ". ";
-      if (result.missing) {
-        return start + "These buttons don't fit there.";
-      }
-      if (result.taken) {
-        return start + "The spot you chose is taken.";
-      }
-      return start + "This page has " + (result.room ? "only " + result.room : "no") + " empty " + (result.room === 1 ? "spot." : "spots.");
+    labelLeft: function (device, whose, count) {
+      return device + " can't show " + whose + (count > 1 ? " small labels under these buttons, so the labels were left out." : " small label under this button, so the label was left out.");
     },
+    textCut: function (text, count) { return "The text didn't fit on " + (count > 1 ? count + " buttons" : "the button") + ", so it was shortened to " + quoted(text.replace(/\s+/g, " ")) + (count > 1 ? " on each of them." : "."); },
+    lightLeft: function (where, light) { return (where || thatProfile) + " doesn't have the status light " + quoted(light) + ", so that step was left out."; },
+    noRoom: function (how, count, result) {
+      return failed(how, count) + (result.missing ? "These buttons don't fit there." : result.taken ? "The spot you chose is taken." : emptySpots("This page", result.room));
+    },
+    thatProfile: thatProfile,
+    on: function (profile, device) { return profile + " on " + device; },
+    sent: function (how, count, where, page) {
+      return (how === "copy" ? "Copied " : "Moved ") + count + (count === 1 ? " button to " : " buttons to ") + where + (page ? ", page " + page : "") + ".";
+    },
+    deleted: function (count) { return "Deleted " + count + " buttons."; },
     holdsAgain: "Holding is back on, because the button moved."
   };
 
@@ -307,10 +325,35 @@
       copy: "Could not copy the button. Add at least one step first.",
       move: "Could not move the button. Add at least one step first."
     },
-    needsStep: function (device) { return device + " can't show plugin values, and this button does nothing when you press it. Add a step first."; },
-    changed: {
-      copy: "Could not copy the button. It changed in the meantime.",
-      move: "Could not move the button. It changed in the meantime."
+    needsStep: function (device, count) {
+      return device + " can't show plugin values, and " + (count > 1 ? "these buttons do nothing when you press them" : "this button does nothing when you press it") + ". Add a step first.";
+    },
+    changed: function (how, count) { return failed(how, count) + (count > 1 ? "One of them changed in the meantime." : "It changed in the meantime."); },
+    severalTo: function (how, count) { return (how === "move" ? "Move " : "Copy ") + count + " buttons to"; },
+    preview: function (swaps) { return "Choose " + (swaps ? "a" : "an empty") + " spot. The preview shows the result."; },
+    values: function (device, count) {
+      return device + " can't show plugin values, so " + (count > 1 ? "those buttons show only their name and icon." : "that button shows only its name and icon.");
+    },
+    stays: function (how, count) {
+      var one = count === 1;
+      return (one ? "One button" : count + " buttons") + " without steps " + (how === "move" ? one ? "stays where it is." : "stay where they are." : one ? "is left out." : "are left out.");
+    },
+    stayed: function (device, count, how) {
+      var one = count === 1;
+      return device + " can't show plugin values, so " + (one ? "one button" : count + " buttons") + " without steps " +
+        (how === "move" ? one ? "stayed where it was." : "stayed where they were." : one ? "was left out." : "were left out.");
+    },
+    tight: function (room, profile, hasPages) { return emptySpots(hasPages ? "This page" : profile, room) + another(hasPages); },
+    stuck: function (hasPages) { return "These buttons don't fit anywhere else on this page." + another(hasPages); },
+    refused: function (how, count, res, profile, hasPages) {
+      var name = profile || thatProfile;
+      return failed(how, count) + {
+        full: "All spots in that game profile are taken.",
+        room: hasPages ? name + " has no page with enough empty spots." : emptySpots(name, res.room),
+        taken: "The spot you chose is taken.",
+        step: count > 1 ? (res.name || "One of them") + " has no steps. Add at least one first." : "Add at least one step first.",
+        file: res.says
+      }[res.why];
     },
     full: {
       copy: "Could not copy the button. That game profile is full.",

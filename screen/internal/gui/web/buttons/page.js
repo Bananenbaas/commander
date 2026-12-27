@@ -23,6 +23,12 @@
     };
   }
 
+  function fill(node, inside) {
+    inside.forEach(function (n) {
+      node.appendChild(n);
+    });
+  }
+
   function say(n, text) {
     if (n.textContent !== text) {
       n.textContent = text;
@@ -144,9 +150,6 @@
       node: node,
       draw: function (count) {
         node.hidden = !count;
-        node.querySelectorAll("[aria-haspopup]").forEach(function (button) {
-          button.hidden = count > 1;
-        });
       }
     };
   }
@@ -175,12 +178,30 @@
     };
   }
 
+  function arrivalsOf(store, grid) {
+    var waiting = null;
+    return {
+      wait: function (at) {
+        waiting = at && at.positions.length > 1 && grid.page() === at.page ? at : null;
+      },
+      look: function () {
+        var at = waiting;
+        var said = store.said();
+        if (at && store.saved()) {
+          waiting = null;
+          grid.group(at.positions, at.position);
+          store.say(said);
+        }
+      }
+    };
+  }
+
   function dirtyNotice(api, store) {
     var wasDirty = false;
     var lastBar = "false ";
     function tellDirty() {
       var dirty = store.dirty();
-      var bar = [store.canUndo(), store.roomError()].join(" ");
+      var bar = [store.canUndo(), store.said()].join(" ");
       if (bar !== lastBar) {
         lastBar = bar;
         window.CommanderSaveBar.refresh();
@@ -219,6 +240,7 @@
     var large = largeView(el, pictures);
     var selected = el("p", "note bselected");
     var picked = el("div", "bpicked");
+    var beside = el("div", "bpicked-side");
     var commands = window.CommanderButtonCommands.create(grid, store, selection, isFree, sendTo);
     var actions = actionsOf(el, words, sendTo, commands.remove);
     var notes = el("div", "bnote");
@@ -239,24 +261,20 @@
         change(1);
       }
     });
-    [large.node, actions.node, selected].forEach(function (n) {
-      picked.appendChild(n);
-    });
-    [board, picked, cards.node].forEach(function (n) {
-      set.appendChild(n);
-    });
+    fill(beside, [actions.node, selected]);
+    fill(picked, [large.node, beside]);
+    fill(set, [board, picked, cards.node]);
     notes.setAttribute("aria-live", "polite");
     Object.keys(lines).forEach(function (name) {
       notes.appendChild(lines[name]);
     });
-    [problem, set, notes].forEach(function (n) {
-      node.appendChild(n);
-    });
+    fill(node, [problem, set, notes]);
     node.style.setProperty("--columns", String(device.columns));
     var view = null;
     var waits = false;
     var tellDirty = dirtyNotice(api, store);
     var asked = 0;
+    var arrivals = arrivalsOf(store, grid);
     var news = newLines(store, lines, isFree);
     var watch = new ResizeObserver(size);
     var notDrawn = "";
@@ -444,6 +462,7 @@
         pictures.again();
         cards.again();
       }
+      arrivals.look();
       draw();
     });
     followKeys(node, isFree, grid);
@@ -451,7 +470,8 @@
     pictures.onDrawn(drawNews);
     grid.onChoose(function () {
       commands.close();
-      store.clearRoomError();
+      arrivals.wait(null);
+      store.say("");
       draw();
     });
     grid.onOpen(change);
@@ -461,6 +481,8 @@
       if (turn) {
         grid.choose(at.page, at.position);
       }
+      arrivals.wait(at);
+      arrivals.look();
       grid.land(at);
     });
     draw();
@@ -486,7 +508,7 @@
       },
       dirty: store.dirty,
       buttonBar: function () {
-        return { node: node, undo: store.canUndo() ? commands.undo : null, error: store.roomError() };
+        return { node: node, undo: store.canUndo() ? commands.undo : null, says: store.said() };
       },
       save: function () {
         return popup.changed() ? popup.save().then(function (ok) {

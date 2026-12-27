@@ -37,17 +37,27 @@
 
 .bpage {
   --keyboard: var(--focus);
+  --carried: var(--text);
+  --behind-it: var(--text-muted);
   container-type: inline-size;
   max-width: 1100px;
   color: var(--text);
 }
 
 :root[data-theme="light"] :is(.bpage, .bmap) { --frame: var(--focus); }
-:root[data-theme="light"] .bpage { --keyboard: var(--text); }
+:root[data-theme="light"] .bpage {
+  --keyboard: var(--text);
+  --carried: var(--bg-raised);
+  --behind-it: var(--bg-raised);
+}
 
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) :is(.bpage, .bmap) { --frame: var(--focus); }
-  :root:not([data-theme]) .bpage { --keyboard: var(--text); }
+  :root:not([data-theme]) .bpage {
+    --keyboard: var(--text);
+    --carried: var(--bg-raised);
+    --behind-it: var(--bg-raised);
+  }
 }
 
 
@@ -106,12 +116,60 @@
 .bplaces .bplace.dragging::after { opacity: 0.5; }
 .bplaces:has(.dragging) .bplace.landed { animation: none; }
 
-.bdrag-count {
+.bcarry {
   position: fixed;
   top: 0;
-  left: -40px;
+  left: -120px;
+  padding: 10px 14px 8px 0;
+  pointer-events: none;
+}
+
+.bcarry-stack {
+  position: relative;
+  width: var(--wide);
+  aspect-ratio: var(--ratio);
+}
+
+.bcarry-face,
+.bcarry-edge {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--carried);
+  background: var(--button-back);
+}
+
+.bcarry-edge {
+  border-color: var(--behind-it);
+  transform: translate(calc(var(--behind) * 4px), calc(var(--behind) * 4px));
+}
+
+.bcarry-face > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.bcarry-name {
+  position: absolute;
+  inset: 0;
+  padding: 0 var(--s1);
+  overflow: hidden;
+  background: var(--bg-raised);
+  color: var(--text);
+  font-size: var(--t-note);
+  line-height: 60px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bdrag-count {
+  position: absolute;
+  top: -10px;
+  right: -14px;
+  box-sizing: border-box;
   min-width: 24px;
-  padding: 0 4px;
+  padding: 0 6px;
   border-radius: var(--r-ctl);
   background: var(--accent);
   color: var(--accent-ink);
@@ -119,7 +177,6 @@
   font-weight: 600;
   line-height: 24px;
   text-align: center;
-  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -263,15 +320,14 @@
 .bactions[hidden],
 .bactions > [hidden] { display: none; }
 
-.bpicked:has(.bselected:not(:empty)) {
-  display: grid;
-  grid-template: minmax(calc(60px + var(--s2)), auto) minmax(0, 1fr) / auto minmax(0, 1fr);
-  row-gap: var(--s2);
+.bpicked-side {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: var(--s3) var(--card-gap);
+  min-width: 0;
 }
-
-.bpicked:has(.bselected:not(:empty)) > .blarge { grid-row: 1 / 3; }
-.bpicked > .bselected:not(:empty) { grid-area: 1 / 2; }
-.bpicked:has(.bselected:not(:empty)) .bactions { grid-area: 2 / 2; justify-self: start; }
 
 .baction {
   --cut: 8px;
@@ -481,6 +537,8 @@
 .bmap-lost:empty { position: absolute; }
 .bmap-lost:not(:empty) + .bmap-line { margin-top: var(--s3); }
 .bmap-line { margin: var(--card-gap) 0 var(--s3); }
+.bmap-line:has(+ .bmap-lost:not(:empty)) { margin-bottom: var(--s1); }
+.bmap-line + .bmap-lost { margin: 0 0 var(--s3); }
 .bmap-line.error { color: var(--bad-text); }
 .bmap > .row { margin-top: var(--card-gap); }
 
@@ -489,4 +547,11 @@
   cursor: default;
 }
 
-.bmap .bplace.here { opacity: 1; }
+.bmap .bplace:is(.here, .lands),
+.bmap .swaps > .bplace { opacity: 1; }
+
+.bmap .bplace.lands {
+  --edge-rest: var(--frame);
+  --edge-hover: var(--frame);
+  border-width: 3px;
+}

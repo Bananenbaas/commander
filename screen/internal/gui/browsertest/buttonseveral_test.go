@@ -343,10 +343,10 @@ func TestPageOfSeveralButtons(t *testing.T) {
 		selecting(0, 1, 2)(p)
 		same(t, "the line", p.say(selectedSay), "3 buttons selected")
 		same(t, "the lines with three", p.say(".bnote"), escHint+" / Drag one of these buttons to move all 3. Hold Ctrl while you drag to copy them.")
-		same(t, "Delete with three", p.visible(deleteButton), true)
-		for _, key := range []string{copyButton, moveButton, changeDoes} {
-			same(t, key+" with three", p.visible(key), false)
+		for _, key := range []string{copyButton, moveButton, deleteButton} {
+			same(t, key+" with three", p.visible(key), true)
 		}
+		same(t, "Change of what they do", p.visible(changeDoes), false)
 		var pictures []bool
 		p.js(`Array.from(document.querySelectorAll(`+text(t, largeMany+" > img")+`)).map(function (n) { return testPage.shows(n) && /^data:image/.test(n.src); })`, &pictures)
 		same(t, "the pictures in the large one", pictures, []bool{true, true, true})

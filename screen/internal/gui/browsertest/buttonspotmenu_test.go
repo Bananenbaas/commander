@@ -28,11 +28,13 @@ func TestButtonMenuFromTheKeyboard(t *testing.T) {
 		selecting(0, 1, 2)(p)
 		p.press("F10", withShift)
 		p.forward(time.Second)
-		same(t, "the menu for three", p.spotActions(), []string{"Copy", "off Paste", "off Copy to...", "off Move to...", "Delete", "Select all"})
-		p.press("ArrowDown", 0)
+		same(t, "the menu for three", p.spotActions(), []string{"Copy", "off Paste", "Copy to...", "Move to...", "Delete", "Select all"})
+		for range 3 {
+			p.press("ArrowDown", 0)
+		}
 		p.press("Enter", 0)
 		p.forward(time.Second)
-		same(t, "Delete skips three disabled items", p.titlesShown(), "- - - - Lamp - Map - - - - -")
+		same(t, "the arrow keys skip Paste", p.titlesShown(), "- - - - Lamp - Map - - - - -")
 		p.focus("after Delete", "place:0")
 		p.press("z", withCtrl)
 		p.forward(time.Second)

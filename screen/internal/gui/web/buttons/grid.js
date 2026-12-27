@@ -153,9 +153,11 @@
 
     function dropOn(n, profile) {
       takeDrops(n, function (e) {
-        return store.grabbed().length > 1 || profile === store.profile() ? "" : e.ctrlKey ? "copy" : "move";
+        return profile === store.profile() ? "" : e.ctrlKey ? "copy" : "move";
       }, function (how, from) {
-        onlyThis(from.position);
+        if (from.group.length < 2) {
+          onlyThis(from.position);
+        }
         store.place(how, from, device.id, profile, null).then(function (went) {
           if (!went && store.error()) {
             failed();
