@@ -16,9 +16,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   report, for example when the game isn't running or the plugin is off.
 - Buttons: you can now turn the text and the frame of a button on or off, choose the
   size of its icon, and give the text a color of its own. What you leave out gives the
-  icon more room. Before you go back to v0.3.0-beta.3, read
-  [Going back to an earlier version of Commander](screen/README.md#going-back-to-an-earlier-version-of-commander).
-- Buttons: you can now select several buttons and change how they look together. Hold Ctrl or Shift while you click, or press Ctrl+A for all buttons on the page. Drag one of the selected buttons to move them together. Hold Ctrl to copy them. Right-click a spot to copy, paste, or delete buttons. Copy to... and Move to... send all selected buttons to another page, game profile, or device, and show where they land before you choose. You can also drag them onto a game profile, or paste them on another device. Undo takes back one change at a time before you save.
+  icon more room.
+- Buttons: you can now select several buttons (Ctrl or Shift with a click, or Ctrl+A)
+  to change, move, copy, or delete them together. You can also drag them onto a game
+  profile. Right-click a spot to copy, paste, or delete. Undo takes back one change at a
+  time before you save.
 - KB7 and DisplayPad: the Buttons tab has a new design. It shows your buttons, and
   what the selected button shows and does. To set up a button, select an empty
   spot or Change. A dialog with a preview then takes you through the settings
@@ -61,16 +63,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Buttons: a new button now gets its text from what it does, until you type your
   own. It also gets the icon of its first plugin action, unless you chose one yourself. For a plugin action with choices, the text shows both on two lines, such as
   "Landing gear" with "Deploy" under it, so you can tell those buttons apart. A long
-  name gets smaller letters or two lines. Before you go back to v0.3.0-beta.3, read
-  [Going back to an earlier version of Commander](screen/README.md#going-back-to-an-earlier-version-of-commander).
+  name gets smaller letters or two lines.
 - Plugins: a plugin can mark an action as dangerous, such as ejecting from a
   ship. A button with that action runs only after you hold it for 1.5 seconds,
   so a single tap does nothing. You can set another time for that button, from 1
   to 5 seconds. You can also turn off holding for it. Commander then tells you
-  what one press does, and asks if you're sure. v0.3.0-beta.3 can't read the
-  settings of a device once you do that for one of its buttons. Before you go back
-  to that version, read
-  [Going back to an earlier version of Commander](screen/README.md#going-back-to-an-earlier-version-of-commander).
+  what one press does, and asks if you're sure.
 - Plugins: when a plugin's files change, Commander turns the plugin off until you
   turn it on again. An orange dot at Settings in the sidebar, and at the Plugins tab
   there, now tells you. It goes when you leave that tab after you've seen the
@@ -83,6 +81,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
   lists all its actions keeps working without a change.
 
 ### Changed
+- Once a button uses some of the new settings, such as turning off its text or holding,
+  v0.3.0-beta.3 can't read the settings of that device. Before you go back to that
+  version, read
+  [Going back to an earlier version of Commander](screen/README.md#going-back-to-an-earlier-version-of-commander).
+- Buttons: Hold while pressed and Hold to confirm are now under When to run, as While
+  you hold it and After you hold it.
 - Sidebar: point anywhere on a device to see its state, also when it works. You also see
   the battery of the G703, or the active game profile for the KB7 and the DisplayPad.
   Settings, Updates, and Help show a line there when they have something to say.
@@ -96,7 +100,6 @@ and the project uses [Semantic Versioning](https://semver.org/).
   the icon and text inside it. Your existing buttons change too, except buttons
   whose text you moved. Those change when you move the text again or select Reset
   position.
-- Both log levels now show recent KB7 commands and answer times when the keyboard misses a lighting answer or Commander reports a stuck key.
 - Many texts in the window, the system tray, the Setup, and the device test are
   clearer. The same thing now has the same name everywhere: you turn a device, a
   service, or a plugin on and off, for example. Some names in the window changed, such as "Restore a
@@ -117,8 +120,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   most once each time the keyboard connects.
 - The log: when a Windows, Ctrl, Alt, or Shift key stays down unusually long, the
   log now says whether the last press came from the KB7, another keyboard, or
-  a program. It also says when Commander may have missed keys while a program
-  run as administrator was in front. It never mentions any other key.
+  a program, and what Commander did with the KB7 just before. It also says when
+  Commander may have missed keys while a program run as administrator was in front.
+  It never mentions any other key.
 - After an update from v0.2.0-beta.3 or older, your plugins are off. Turn
   each one on again in Settings: Commander asks once whether you trust it.
   The earlier approval was in the configuration folder, where other programs
@@ -161,9 +165,6 @@ and the project uses [Semantic Versioning](https://semver.org/).
   kept the old name and did nothing once you turned the device on again.
 - When a check for updates fails, Commander now tells you to check your internet
   connection or to try again later. Before, it could show a technical message.
-- KB7 and DisplayPad: when an icon has its largest size, it now stays at its largest
-  when you turn the text or the frame of the button on or off, or change the text.
-  Before, it kept the smaller size it had beside the text.
 - Turning off Mountain's Base Camp service or Logitech's LampArray service now keeps
   it from starting with Windows even when it doesn't stop right away. Before, it ran
   again after a restart.
@@ -194,9 +195,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   duplicate the wrong game profile.
 - Buttons: when you drag a button while an earlier one is still on its way to
   another game profile, the button you drag is now the one that moves.
-- Buttons: when a file was changed outside Commander and a button you moved was
-  moved there too, the button no longer shows up twice. Commander now says that the
-  profile was changed.
+- Buttons: when you and a change outside Commander both moved the same button, it no
+  longer shows up twice. Commander now says that the profile was changed.
 - DisplayPad: a change of the brightness no longer undoes a new lock screen
   picture, and the other way around. When Commander can't show the lock screen
   picture, the Screen tab now says why.
@@ -206,12 +206,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - When Commander stops responding while it saves, duplicates, restores, or deletes
   something, the window now says so and the button works again. Before, the button
   could keep saying "Saving" or "Duplicating".
-- A folder from v0.2.0-beta.3 or older: when Commander takes over the program a KB7
-  profile was linked to, your default profile and the DisplayPad buttons of that
-  game now stay as they are. If this stopped halfway before, what you changed in
-  between is kept too: new names, deleted game profiles, and the KB7 settings of a
-  copy. While it takes over an old folder, Commander never writes, moves, or deletes
-  files outside the configuration folder.
+- Updating from v0.2.0-beta.3 or older: your default profile, DisplayPad buttons, new
+  names, and deleted game profiles now stay as they are. Commander doesn't change files
+  outside the configuration folder while it does this.
 - A new or duplicated game profile no longer becomes the default profile by itself,
   which could happen if your settings named a default profile that was gone.
 - KB7: when another game profile takes the place of the one you're changing,
@@ -226,13 +223,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - When Commander can't save because another program keeps the file open, Windows
   protects the file, or the drive is full, it now says so in plain words. Before, it
   showed a technical message.
-- Motherboard: Color cycle and Breathing now work after the PC has been without
-  power, also when you don't start RGB Fusion first. Before, the lights on D_LED1 and
-  D_LED2 stayed orange. Commander now clears the lighting of the whole board
-  before it sends one of these effects for the first time after it starts, after sleep, or
-  after the lighting controller was gone. If RGB Fusion has run since then,
-  Commander doesn't clear anything. Parts you never set in Commander go dark when it
-  clears the board, until you set them in Commander or RGB Fusion.
+- Motherboard: Color cycle and Breathing now work after the PC has been without power,
+  without starting RGB Fusion first. Commander may clear the board's lighting first, so
+  parts you never set go dark until you set them.
 - Motherboard: when a save fails, the page now says why. Before, it could say that the
   reason is unknown.
 - When an update can't be installed, Commander now says why in plain words. Before, it
@@ -275,10 +268,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   time.
 - An installed Commander no longer runs as the portable version when your
   settings are in a folder named `config` next to the program. It copies your
-  settings for the theme, the sidebar, and the battery icon, the device whose
-  profile it follows, and the names of your devices and which ones are turned on
-  from `config\commander`. For your safety it doesn't copy the rest: check your update
-  and log settings, and turn on your plugins again.
+  settings for the theme, the sidebar, and the battery icon, your Device to follow
+  setting, and the names of your devices and which ones are turned on from
+  `config\commander`. For your safety it doesn't copy the rest: check your update and
+  log settings, and turn on your plugins again.
 - Device test: when a device disconnects, the test now says to plug it back into
   the same USB port. It doesn't find the device on another one.
 - The Setup now tells you when it couldn't save your configuration folder, Start
