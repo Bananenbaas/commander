@@ -17,5 +17,5 @@
 - `sign.settled`: results of presses up to this number no longer count for that key. A failure settles its own press, so each press has one sign. A press that works settles only the ones before it, because its plugin can still say that it failed.
 - `dropSigns` settles every press so far. `sendKeys` calls it whenever other buttons come or the keys were away (lock, unplugging, Base Camp), so a sign never comes back. `follow` calls it when another game profile shows the same buttons: `signsOf` is the game profile the signs belong to.
 - `withSign` works on the finished picture in `drawn`, so nothing is drawn again for it. `drawn` stays without the sign.
-- The 2 seconds start when the sign can be sent, which `KeyGap` can put off by 250 ms.
+- The 2 seconds start at release or when the sign can be sent, whichever comes later. `KeyGap` can delay it by 250 ms.
 - The shape in `sign.go` is the window's `triangleMark`, in the same 16 by 16 units. Change both together.

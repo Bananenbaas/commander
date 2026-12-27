@@ -238,15 +238,25 @@ func TestAPressThatIsNotConfirmedIsNoFailure(t *testing.T) {
 	}
 }
 
+func (f *failing) releaseWithSign(t *testing.T, b layout.Button) {
+	t.Helper()
+	f.wantKey(4, b, "plain", "plain failed")
+	released := time.Now()
+	f.pad.press()
+	time.Sleep(3 * time.Second)
+	got := f.wantKey(4, b, "plain", "plain failed", "plain")
+	if left := got[2].at.Sub(released); left < 2*time.Second || left > 2150*time.Millisecond {
+		t.Errorf("the sign stayed for %v after release, want 2 seconds", left)
+	}
+}
+
 func TestAConfirmedPressThatFails(t *testing.T) {
 	b := does(4, eject)
 	failingPad(t, onDesktop(b), nil, func(f *failing) {
 		f.dangerous = true
 		f.pad.press(4)
 		time.Sleep(5 * time.Second)
-		f.pad.press()
-		time.Sleep(time.Second)
-		wantFor(t, f.wantKey(4, b, "plain", "plain failed", "plain"), 1, 2*time.Second)
+		f.releaseWithSign(t, b)
 	})
 }
 
@@ -255,10 +265,8 @@ func TestAHeldKeyThatFailsHasOneSign(t *testing.T) {
 	b.Mode = layout.Hold
 	failingPad(t, onDesktop(b), nil, func(f *failing) {
 		f.pad.press(4)
-		time.Sleep(3 * time.Second)
-		f.pad.press()
-		time.Sleep(3 * time.Second)
-		wantFor(t, f.wantKey(4, b, "plain", "plain failed", "plain"), 1, 2*time.Second)
+		time.Sleep(5 * time.Second)
+		f.releaseWithSign(t, b)
 
 		f.set(false)
 		f.pad.press(4)
@@ -268,6 +276,30 @@ func TestAHeldKeyThatFailsHasOneSign(t *testing.T) {
 		time.Sleep(3 * time.Second)
 		f.wantKey(4, b, "plain", "plain failed", "plain", "plain failed", "plain")
 	})
+}
+
+func TestHoldingAgainDuringTheSign(t *testing.T) {
+	b := does(4, action.Run{Program: "gone.exe"})
+	b.Confirm = time.Second
+	for name, works := range map[string]bool{"works": true, "fails": false} {
+		t.Run(name, func(t *testing.T) {
+			failingPad(t, onDesktop(b), nil, func(f *failing) {
+				f.pad.press(4)
+				time.Sleep(1500 * time.Millisecond)
+				f.pad.press()
+				time.Sleep(1500 * time.Millisecond)
+				f.set(!works)
+				f.pad.press(4)
+				time.Sleep(5 * time.Second)
+				if works {
+					wantFor(t, f.wantKey(4, b, "plain", "plain failed", "plain"), 1, 3*time.Second)
+					f.pad.press()
+				} else {
+					f.releaseWithSign(t, b)
+				}
+			})
+		})
+	}
 }
 
 func TestASecondPressDuringTheSign(t *testing.T) {
@@ -297,6 +329,16 @@ func TestASecondPressDuringTheSign(t *testing.T) {
 func TestAPluginSaysLaterThatItFailed(t *testing.T) {
 	gear := action.Plugin{Plugin: "sc", Action: "gear"}
 	b := does(4, gear, action.Wait{D: 500 * time.Millisecond}, action.Run{Program: "a.exe"})
+	t.Run("after release", func(t *testing.T) {
+		failingPad(t, onDesktop(b), nil, func(f *failing) {
+			f.set(false)
+			f.tap(4)
+			time.Sleep(time.Second)
+			f.pluginFails(0)
+			time.Sleep(3 * time.Second)
+			wantFor(t, f.wantKey(4, b, "plain", "plain failed", "plain"), 1, 2*time.Second)
+		})
+	})
 	t.Run("while other steps still run", func(t *testing.T) {
 		failingPad(t, onDesktop(b), nil, func(f *failing) {
 			f.set(false)
@@ -358,6 +400,19 @@ func TestAValueChangesUnderTheSign(t *testing.T) {
 		f.values <- struct{}{}
 	}
 	plain := map[string]layout.Button{"74": shows("74"), "50": shows("50")}
+	t.Run("while held", func(t *testing.T) {
+		value = "74"
+		failingPad(t, onDesktop(b), prepare, func(f *failing) {
+			f.pad.press(4)
+			time.Sleep(3 * time.Second)
+			set(f, "50")
+			time.Sleep(time.Second)
+			f.wantPictures(4, plain, "74", "74 failed", "50 failed")
+			f.pad.press()
+			time.Sleep(3 * time.Second)
+			f.wantPictures(4, plain, "74", "74 failed", "50 failed", "50")
+		})
+	})
 	t.Run("during the sign", func(t *testing.T) {
 		value = "74"
 		failingPad(t, onDesktop(b), prepare, func(f *failing) {
@@ -405,21 +460,35 @@ func TestTheSignGoesForGood(t *testing.T) {
 			func(f *failing) { f.setRunning(procs.BaseCamp[0], false) }, nil,
 		},
 	} {
-		for name, b := range map[string]layout.Button{"during the sign": fast, "during the action": slow} {
+		for name, b := range map[string]layout.Button{"during the sign": fast, "while held": fast, "during the action": slow} {
 			t.Run(what+" "+name, func(t *testing.T) {
 				setup := setupWith(map[string][]layout.Button{"desktop.toml": {b}, "star-citizen.toml": {other}}, starCitizen)
 				failingPad(t, setup, nil, func(f *failing) {
-					f.tap(4)
+					if name == "while held" {
+						f.pad.press(4)
+					} else {
+						f.tap(4)
+					}
 					time.Sleep(300 * time.Millisecond)
 					c.away(f)
 					time.Sleep(300 * time.Millisecond)
 					c.back(f)
-					time.Sleep(4 * time.Second)
+					time.Sleep(time.Second)
+					if name == "while held" && what != "unplugging" {
+						f.pad.press()
+					}
+					time.Sleep(3 * time.Second)
 					want := []string{"plain"}
-					if name == "during the sign" {
+					if name != "during the action" {
 						want = append(want, "plain failed")
 					}
-					f.wantPictures(4, plain, append(append(want, c.between...), "plain")...)
+					want = append(append(want, c.between...), "plain")
+					f.wantPictures(4, plain, want...)
+					if name == "while held" && what == "unplugging" {
+						f.tap(4)
+						time.Sleep(3 * time.Second)
+						f.wantPictures(4, plain, append(want, "plain failed", "plain")...)
+					}
 				})
 			})
 		}
@@ -471,15 +540,24 @@ func TestASaveDuringTheSign(t *testing.T) {
 	}{
 		"of another button":     {[]layout.Button{b, tapButton(6, "c.exe")}, 2 * time.Second},
 		"of the button's steps": {[]layout.Button{sameLook, beside}, time.Second},
+		"while held":            {[]layout.Button{sameLook, beside}, time.Second},
 	} {
 		t.Run(name, func(t *testing.T) {
 			failingPad(t, onDesktop(b, beside), nil, func(f *failing) {
-				f.tap(4)
+				if name == "while held" {
+					f.pad.press(4)
+				} else {
+					f.tap(4)
+				}
 				time.Sleep(time.Second)
 				f.harness.mu.Lock()
 				f.setup = onDesktop(tt.saved...)
 				f.harness.mu.Unlock()
 				f.reload <- struct{}{}
+				if name == "while held" {
+					time.Sleep(time.Second)
+					f.pad.press()
+				}
 				time.Sleep(3 * time.Second)
 				wantFor(t, f.wantKey(4, b, "plain", "plain failed", "plain"), 1, tt.stood)
 			})

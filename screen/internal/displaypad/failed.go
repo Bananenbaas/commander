@@ -116,16 +116,29 @@ func (s *Setup) button(file string, k int) *layout.Button {
 	return nil
 }
 
+func (l *loop) nextRedraw() time.Time {
+	next := l.redrawAt
+	if l.shown == "" {
+		return time.Time{}
+	}
+	for k := range l.signs {
+		until := l.signs[k].until
+		if !l.down[k] && !until.IsZero() && (next.IsZero() || until.Before(next)) {
+			next = until
+		}
+	}
+	return next
+}
+
 func (l *loop) signed(k int, d drawing) drawing {
 	s := &l.signs[k]
 	if s.until.IsZero() {
 		return d
 	}
-	if !time.Now().Before(s.until) {
+	if !l.down[k] && !time.Now().Before(s.until) {
 		s.until = time.Time{}
 		return d
 	}
-	l.redrawBy(s.until)
 	d.data = withSign(d.data)
 	d.sum = sha256.Sum256(d.data)
 	return d

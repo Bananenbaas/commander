@@ -8,8 +8,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 - DisplayPad: when a button can't do what you set, for example because a program isn't
-  found or a plugin is off, it now shows an orange warning sign for 2 seconds. The log
-  has the reason.
+  found or a plugin is off, it now shows an orange warning sign until 2 seconds after
+  you let go. The log has the reason.
 - A DisplayPad button's icon can now change with a plugin value, for example to show the landing gear going up or down.
 - DisplayPad: a plugin's icon on a button is now dimmed while the plugin has nothing to
   report, for example when the game isn't running or the plugin is off.

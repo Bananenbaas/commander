@@ -50,6 +50,12 @@ func (l *loop) press(k int) {
 }
 
 func (l *loop) release(k int) {
+	s := &l.signs[k]
+	if !s.until.IsZero() {
+		if until := time.Now().Add(signTime); until.After(s.until) {
+			s.until = until
+		}
+	}
 	if l.confirm != nil && l.confirm.key == k {
 		l.confirm = nil
 	}

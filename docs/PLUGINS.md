@@ -398,7 +398,7 @@ needed:
   then shows its saved icon dimmed, as it does before the first value and while the
   plugin is off or stopped. The next text or symbol brings back the full strength.
   Commander never dims an icon that isn't from your plugin.
-- Keep sending `text`. For each button, users can turn off **Show the text** to see
+- Keep sending `text`. For each button, users can turn off **Show text** to see
   only the icon. Draw your icons so that each state is clear without words.
 
 Earlier versions skip `symbol` and show the text.
@@ -462,8 +462,8 @@ when it worked.
 
 - `id` is the action's id. `reason` is optional, at most 200 characters, and only
   goes to Commander's log.
-- The DisplayPad key whose press last ran the action then shows a warning sign for
-  2 seconds. The KB7 shows nothing.
+- The DisplayPad key that last ran the action shows a warning sign until 2 seconds
+  after you let go. If it appears later, it stays for 2 seconds. The KB7 shows nothing.
 - It counts once for each press, and only within 10 seconds after Commander sent the
   action. After that Commander ignores it, with one line in the log.
 - Without this message, Commander takes it that the action worked.
@@ -506,7 +506,7 @@ after a whole word, and the other one stays whole. Until the plugin has sent the
 is drawn as `-`; while the plugin is off the button says "<plugin> is
 off.". Such a button needs no step: a press only tells the plugin.
 
-When the user turns off **Show the text**, the value's text is hidden. To show only an icon, choose an icon and set `hide_title = true` and
+When the user turns off **Show text**, the value's text is hidden. To show only an icon, choose an icon and set `hide_title = true` and
 `frame = false` on the button. The value can still change its icon and color.
 A picture you send still fills the key. Hiding text also hides the message
 when the plugin is off. The button keeps its `plugin_text` template for when

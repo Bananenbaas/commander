@@ -185,8 +185,8 @@ func Run(ctx context.Context, d Deps) error {
 		if until, ok := l.confirmDue(); ok {
 			wait = min(wait, until)
 		}
-		if !l.redrawAt.IsZero() {
-			until := time.Until(l.redrawAt)
+		if at := l.nextRedraw(); !at.IsZero() {
+			until := time.Until(at)
 			if until <= 0 {
 				l.refresh()
 				continue
