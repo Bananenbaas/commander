@@ -72,7 +72,7 @@ func TestLookOfSeveralButtons(t *testing.T) {
 		p := lookOfSeveral(t, c, unlike(), 0, 1, 2)
 		same(t, "the heading", p.steps(), []string{"How these 3 buttons look now"})
 		same(t, "the name of the popup", p.label(popup), "How these 3 buttons look")
-		same(t, "the switches", p.switches(), []string{"Show the text / Mixed: mixed", "Show the frame / Mixed: mixed"})
+		same(t, "the switches", p.switches(), []string{"Show text / Mixed: mixed", "Show frame / Mixed: mixed"})
 		same(t, "the rows", p.rowsOfTheLook(), "Icon size, Icon color, Text color, Font")
 		same(t, "the sizes", p.tilesOf("Icon size"), "Mixed now, Reset size")
 		same(t, "Reset size", p.visible(resetSize), false)
@@ -198,7 +198,7 @@ func TestMixedGivesEachItsOwn(t *testing.T) {
 	clicking(valueSwitch, valueSwitch, frameSwitch, frameSwitch)(p)
 	clicking(mixedPaint, mixedInk, mixedText, mixedSize)(p)
 	p.js(`(function (n) { n.value = ":mixed"; n.dispatchEvent(new Event("change", { bubbles: true })); }(document.querySelector(`+text(t, fontList)+`))), 0`, nil)
-	same(t, "the switches", p.switches(), []string{"Show the text / Mixed: mixed", "Show the frame / Mixed: mixed"})
+	same(t, "the switches", p.switches(), []string{"Show text / Mixed: mixed", "Show frame / Mixed: mixed"})
 	p.fromNow()
 	clicking(popupSave)(p)
 	same(t, "what is saved", p.sent("color", "titleColor", "titleSize", "font", "symbolSize", "frame", "hideTitle"),
@@ -255,7 +255,7 @@ func TestPicturesStayAsTheyAre(t *testing.T) {
 	picture := aButton(4, "", object{"picture": "media/pictures/sky.png", "color": "#123456"})
 	p := lookOfSeveral(t, bothDevices["DisplayPad"], unlike(picture), 0, 2, 4)
 	same(t, "the lines at the end", p.say(".bpop-body > .bends"), keepsOwn+" / Buttons that show only a picture have no color or font to change.")
-	same(t, "the switches", p.switches(), []string{"Show the text: true", "Show the frame: true"})
+	same(t, "the switches", p.switches(), []string{"Show text: true", "Show frame: true"})
 	clicking(paint("yellow"), frameSwitch, popupSave)(p)
 	same(t, "what is saved", p.sent("color", "frame"), `0 "#FFD23F" false; 1 "#FF9A3D" false; 2 "#FFD23F" false; 4 "#123456" true; 6 "#3DDC84" true`)
 }

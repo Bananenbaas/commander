@@ -706,7 +706,7 @@ when Space Trader is back.
   still runs your own step. You can change it under What this button does." ("... your
   own steps. You can change them under What this button does.")
 - "Text before the value" and "Text after the value" stand around a plugin's value.
-- The switches "Show the text" and "Show the frame" stand above everything in "How this
+- The switches "Show text" and "Show frame" stand above everything in "How this
   button looks", for every button that isn't a picture. The rows under them are "Icon",
   "Icon size", "Icon color", "Text color", and "Font". A row with nothing to act on is
   hidden, and its choice comes back with it. The card names the color "Icon color" too.

@@ -858,7 +858,7 @@ with your settings as they are. Five things to know:
   leaves in the button's file. If a DisplayPad button's file has that line, it
   loads none of your DisplayPad game profiles. If a KB7 button's file has it, it
   loads no KB7 settings at all.
-- The same goes for a button on which you turned off Show the text or Show the frame,
+- The same goes for a button on which you turned off Show text or Show frame,
   or changed Icon size or Text color. Turn both switches back on, select Reset size, and
   choose White as the text color first.
 - Also do this for a DisplayPad button whose text you moved: select Reset position first.

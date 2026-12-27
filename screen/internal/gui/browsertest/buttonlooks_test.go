@@ -53,7 +53,7 @@ func newOn(t *testing.T, c onDevice, theme string, words string) *page {
 func TestTextAndFrameOffAndOn(t *testing.T) {
 	each(t, bothDevices, func(t *testing.T, c onDevice) {
 		p := newOn(t, c, "", "Hello")
-		same(t, "the switches", []string{p.textSwitch(), p.say(frameSwitch) + ": " + p.attribute(frameSwitch, "aria-checked")}, []string{"Show the text: true", "Show the frame: true"})
+		same(t, "the switches", []string{p.textSwitch(), p.say(frameSwitch) + ": " + p.attribute(frameSwitch, "aria-checked")}, []string{"Show text: true", "Show frame: true"})
 		near(t, "both switches on one line", p.side(frameSwitch).Top, p.side(valueSwitch).Top)
 		same(t, "the rows without an icon", p.rowsOfTheLook(), "Icon, Icon color, Text color, Font")
 		clicking(icon("mic"))(p)
