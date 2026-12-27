@@ -356,7 +356,8 @@ failure on one of the two systems does not stop the other. A change goes to
   before a moving effect, once after a start, a resume, or the return of the
   controller. Only a board in the table of
   `models.go` is opened, and the table never widens the check. Nothing is
-  sent before the first save, a zone that was never set is never sent, and
+  sent before the first save, a zone that was never set is never given a look
+  (the reset does turn it dark, see `docs/design/rgb-fusion.md`), and
   nothing is sent while RGB Fusion is in use: `RGBFusion.exe` with a visible
   window (`procs.Shown`), or one of its logon programs (`procs.RGBFusion`).
 - **Windows services**: Commander never switches a Windows service by
