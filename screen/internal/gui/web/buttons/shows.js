@@ -3,7 +3,8 @@
 
 (function () {
   var P = window.CommanderButtonParts;
-  var kindOf = window.CommanderButtonWork.kindOf;
+  var Work = window.CommanderButtonWork;
+  var kindOf = Work.kindOf;
   var KINDS = {
     text: { part: "", field: "title", sign: "text" },
     plugin: { part: "value", field: "plugin", sign: "plugin" },
@@ -20,10 +21,11 @@
     var typed = F.row(words.textOnButton, input);
     var off = ctx.api.el("p", "note", words.textOff);
     var picked = "";
+    var toldLine = "";
     var photo = null;
     var crop = null;
     var over = F.choice({
-      key: "pop:over", onPick: putOver,
+      key: "pop:over", arrows: "move", onPick: putOver,
       options: ["nothing", "text"].concat(ctx.device.can.value ? ["plugin"] : []).map(function (id) {
         return { id: id, name: words[id] };
       })
@@ -44,18 +46,26 @@
     node.appendChild(typed.node);
 
     function putOver(id) {
+      if (id === "plugin" && !work.value.id) {
+        chooseValue();
+        return;
+      }
       ctx.edit(["picture", "title", "plugin"], function (w) {
-        if (id !== "nothing") {
-          w.asText = true;
-          if (!w.over && w.own && w.titleX === w.own.x && w.titleY === w.own.y && !w.titleOnKey) {
-            w.titleX = w.titleY = null;
-          }
-        }
-        w.over = id === "nothing" ? "" : id;
+        Work.putOver(w, id === "nothing" ? "" : id);
       });
       if (id !== "nothing") {
         focus();
       }
+    }
+
+    function chooseValue() {
+      window.CommanderButtonValue.openList(ctx, { what: "all", valuesOnly: true, chosen: function () {
+        return null;
+      }, onPick: function (line) {
+        window.CommanderButtonFill.choose(ctx, line, null, true);
+        ctx.up();
+        focus();
+      } }, "pop:over:plugin");
     }
 
     function onPicture() {
@@ -92,6 +102,9 @@
       ctx.edit([KINDS[kind].field, "picture"], function (w) {
         w.wants = kind;
         w.show = !has ? w.show : kind === "plugin" && w.only ? "text" : kind;
+        if (kind === "picture" && w.over) {
+          w.asText = true;
+        }
         if (has && w.only) {
           w.only.isOn = kind === "plugin";
         }
@@ -175,8 +188,13 @@
     }
 
     function sayText() {
+      var line = ctx.errors("title") || (!Work.usesValue(work) && ctx.isCut() ? words.tooLong : "");
       off.hidden = work.asText;
-      typed.say(ctx.errors("title") || (!window.CommanderButtonWork.usesValue(work) && ctx.isCut() ? words.tooLong : ""));
+      typed.say(line);
+      if (line && line !== toldLine && document.activeElement === input) {
+        typed.node.scrollIntoView({ block: "nearest" });
+      }
+      toldLine = line;
     }
 
     function focus() {
@@ -201,7 +219,7 @@
         }
       },
       isOpen: function () {
-        return picked === "plugin" || onPicture() && work.over === "plugin" && !work.value.id;
+        return picked === "plugin";
       },
       back: function () {
         return !!hosted && !!hosted.part.back && hosted.part.back();

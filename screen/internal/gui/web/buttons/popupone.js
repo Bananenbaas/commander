@@ -88,8 +88,7 @@
         return isEmptied() ? W.looks.nothingLeft : "";
       },
       isEmpty: function () {
-        var missingValue = work.show === "picture" && work.over === "plugin" && !work.value.id;
-        return missingValue || isEmptied() || !button && !Work.showsSomething(work);
+        return isEmptied() || !button && !Work.showsSomething(work);
       },
       values: function () {
         return [];

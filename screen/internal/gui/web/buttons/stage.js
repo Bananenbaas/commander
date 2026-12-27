@@ -156,7 +156,7 @@
       hint.hidden = !kind;
       F.setText(drag, says.drag);
       F.setText(keys, says.keys);
-      hint.classList.toggle("above", kind === "text" && (moves.textAt(ctx.preview()) || C.titlePlace(ctx.work)).y > 0.5);
+      hint.classList.toggle("above", !!kind && window.CommanderButtonWork.hasWords(ctx.work) && (moves.textAt(ctx.preview()) || C.titlePlace(ctx.work)).y > 0.5);
       node.classList.toggle("movable", !!kind);
       if (kind) {
         node.tabIndex = 0;

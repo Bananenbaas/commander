@@ -125,6 +125,9 @@
 
     return {
       node: row.node,
+      focus: function () {
+        tiles.node.querySelector("[tabindex='0']").focus();
+      },
       refresh: function () {
         var color = ctx.read(o.field);
         var isMixed = color === Mixed.ID;
@@ -297,9 +300,7 @@
         });
       },
       focus: function () {
-        if (work.show !== "picture") {
-          icons.focus();
-        }
+        (work.show === "picture" ? ink : icons).focus();
       },
       end: function () {}
     };

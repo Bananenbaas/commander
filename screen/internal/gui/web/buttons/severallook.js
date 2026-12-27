@@ -60,10 +60,11 @@
     var node = ctx.api.el("div", "bstyle");
     var words = ctx.words.looks;
     var Rows = window.CommanderLookRows;
+    var ink = Rows.color(ctx, { label: words.textColor, key: "pop:text-color", field: "titleColor", paints: Rows.inks() });
     var rows = [
       ["symbolSize", window.CommanderIconSize.create(ctx)],
       ["color", Rows.color(ctx, { label: words.color, key: "pop:color", field: "color", paints: window.CommanderButtonDraft.paints() })],
-      ["titleColor", Rows.color(ctx, { label: words.textColor, key: "pop:text-color", field: "titleColor", paints: Rows.inks() })],
+      ["titleColor", ink],
       ["font", Rows.font(ctx)]
     ];
     rows.forEach(function (row) {
@@ -79,7 +80,7 @@
           }
         });
       },
-      focus: function () {},
+      focus: ink.focus,
       end: function () {}
     };
   }

@@ -267,14 +267,8 @@
 .bshow:has(> .bfill) { grid-template-rows: 64px minmax(0, 1fr); }
 .bpop-body > .bshow:has(> .bfill) { flex: 1 1 0; }
 
-.bshow:has(.bpick) {
-  grid-template-rows: minmax(64px, 1fr);
-  grid-auto-rows: auto;
-}
-
-.bshow:has(.bpick):has(> .bfill) {
-  grid-template-rows: 64px auto auto auto minmax(180px, 1fr);
-}
+.bshow > .bfield { scroll-margin: var(--card-pad); }
+.bshow:has(> .bcropped:not([hidden])) { grid-template-rows: 64px; }
 
 .bkinds {
   grid-auto-columns: minmax(0, 1fr);
@@ -294,13 +288,13 @@
   stroke-width: 1.4;
 }
 
-.bshow:has(> .bfill) .btile {
+.bshow:has(> .bfill, > .bcropped:not([hidden])) .btile {
   flex-direction: row;
   gap: var(--s2);
   font-size: var(--t-body);
 }
 
-.bshow:has(> .bfill) .btile > .bsign {
+.bshow:has(> .bfill, > .bcropped:not([hidden])) .btile > .bsign {
   width: 1.5em;
   height: 1.5em;
   stroke-width: 1.8;

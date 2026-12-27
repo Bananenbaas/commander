@@ -50,6 +50,7 @@
       work.by.name = "value";
     }
     if (overlay) {
+      Work.putOver(work, "plugin");
       return;
     }
     work.show = work.wants = "plugin";
@@ -62,6 +63,9 @@
     var isTyped = work.by.text === "user" && !!work.text.trim();
     work.only = { plugin: line.plugin, action: action, text: Offers.titleOf({ line: line, choice: byId(line.choices, action) }), isOn: true };
     work.value.plugin = work.value.id = "";
+    if (work.over === "plugin") {
+      work.over = "";
+    }
     if (work.by.name === "value") {
       work.value.name = work.by.name = "";
     }

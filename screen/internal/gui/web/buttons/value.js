@@ -25,6 +25,14 @@
     return found.running && !found.line ? W.menu.notOffered[what](found.name) : "";
   }
 
+  function openList(ctx, o, backKey) {
+    ctx.deeper(o.what, function (level) {
+      return P.menu.create(level, {
+        what: o.what, valuesOnly: o.valuesOnly, canShow: ctx.device.can.value, chosen: o.chosen(), own: [], onPick: o.onPick
+      });
+    }, backKey);
+  }
+
   function field(ctx, o) {
     var name = el("span", "boffer-name");
     var now = el("span", "boffer-now");
@@ -47,15 +55,10 @@
     });
 
     function open() {
-      ctx.deeper(o.what, function (level) {
-        return P.menu.create(level, {
-          what: o.what, valuesOnly: o.valuesOnly, canShow: ctx.device.can.value, chosen: o.chosen(), own: [],
-          onPick: function (line, choice) {
-            o.onPick(line, choice);
-            ctx.up();
-          }
-        });
-      }, button.getAttribute("data-key"));
+      openList(ctx, Object.assign({}, o, { onPick: function (line, choice) {
+        o.onPick(line, choice);
+        ctx.up();
+      } }), button.getAttribute("data-key"));
     }
 
     return {
@@ -172,9 +175,9 @@
         menu = null;
       } else if (!menu && isNeeded) {
         menu = P.menu.create(ctx, {
-          what: "all", valuesOnly: overlay, canShow: ctx.device.can.value, chosen: null, own: [],
+          what: "all", canShow: ctx.device.can.value, chosen: null, own: [],
           onPick: function (line, action) {
-            Fill.choose(ctx, line, action, overlay);
+            Fill.choose(ctx, line, action);
             one.button.focus();
           }
         });
@@ -213,7 +216,7 @@
     return {
       node: node,
       refresh: function () {
-        showMenu(!ctx.work.value.id && (!ctx.work.only || overlay));
+        showMenu(!ctx.work.value.id && !ctx.work.only);
         if (menu) {
           menu.refresh();
         } else {
@@ -238,6 +241,6 @@
     };
   }
 
-  window.CommanderButtonValue = { field: field, live: live };
+  window.CommanderButtonValue = { field: field, openList: openList, live: live };
   P.value = { create: create };
 })();

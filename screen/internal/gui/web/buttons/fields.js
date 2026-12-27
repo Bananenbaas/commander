@@ -264,7 +264,7 @@
   }
 
   function choice(o) {
-    var out = chooser(el("div", "seg"));
+    var out = chooser(el("div", "seg"), o.arrows);
     out.put(o.options.map(function (one) {
       var b = button(o.key + ":" + one.id, "", one.name);
       b.setAttribute("data-choice", one.id);

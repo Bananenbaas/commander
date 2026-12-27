@@ -139,10 +139,18 @@
   }
 
   function hasWords(work) {
-    if (work.show === "picture") {
-      return !!work.over && work.asText;
+    return work.asText && (usesValue(work) ? !!work.value.id : showsText(work) && !!work.text.trim());
+  }
+
+  function putOver(work, what) {
+    var own = work.own;
+    if (what) {
+      work.asText = true;
+      if (!work.over && own && work.titleX === own.x && work.titleY === own.y && !work.titleOnKey) {
+        work.titleX = work.titleY = null;
+      }
     }
-    return work.asText && (usesValue(work) ? !!work.value.id : !!work.text.trim());
+    work.over = what;
   }
 
   function hasName(work) {
@@ -180,7 +188,7 @@
     if (work.when === "press" && work.off.length) {
       out.confirmOff = { page: kept.page, position: kept.position, actions: D.copy(work.off) };
     }
-    return picture && work.over ? Object.assign(out, { pictureText: true }) : out;
+    return picture && (value || showsText(work) && work.text.trim()) ? Object.assign(out, { pictureText: true }) : out;
   }
 
   function tidy(work) {
@@ -211,6 +219,6 @@
   }
 
   window.CommanderButtonWork = {
-    kindOf: kindOf, usesValue: usesValue, begin: begin, finish: finish, tidy: tidy, showsSomething: showsSomething, hasWords: hasWords, hasName: hasName, setSymbol: setSymbol, sizeOf: sizeOf, roomFor: roomFor, shortName: shortName
+    kindOf: kindOf, usesValue: usesValue, begin: begin, finish: finish, tidy: tidy, showsSomething: showsSomething, hasWords: hasWords, hasName: hasName, putOver: putOver, setSymbol: setSymbol, sizeOf: sizeOf, roomFor: roomFor, shortName: shortName
   };
 })();
