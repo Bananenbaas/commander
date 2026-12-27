@@ -14,6 +14,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   each device, and how to help add one, now have their own pages. The front
   page has a keyboard you can type on, with lighting layers to switch on and
   off.
+- The pictures on the project site show the window as it is now. New are the
+  pictures of setting up a button and of the motherboard's lighting, and a
+  drawing that shows where the lights of the X570 AORUS MASTER are.
 - The project site counts a visit only after you say yes. It doesn't ask when
   your browser asks sites not to track you.
 

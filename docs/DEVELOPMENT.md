@@ -86,8 +86,9 @@ The carousel on the front page and the pictures on `devices/` come from one
 list, `site/shots.json`. No HTML has to be edited.
 
 1. Render the window's page with example data, 2800 px wide, in the dark and
-   the light theme. Nothing personal in it: no real names, paths or serial
-   numbers.
+   the light theme. Give all pictures the same height (1920 px now), so the
+   carousel doesn't jump. Nothing personal in it: no real names, paths or
+   serial numbers.
 2. Save them as `site/img/<picture>.png` (dark) and
    `site/img/<picture>-light.png` (light). Replacing a picture under the same
    name is enough when its text still fits.
@@ -104,9 +105,10 @@ To use a picture on another page, put
 entry with `"carousel": false` is used only that way.
 
 The line drawings of the devices are separate files: `site/img/kb7.svg`,
-`g703.svg`, `displaypad.svg` and `x570.svg`. `x570.svg` is a simple drawing of
-a motherboard, not the real layout; replace the file when Commander has its own
-drawing, and change its `width`, `height` and `alt` in the two pages that show it.
+`g703.svg`, `displaypad.svg` and `x570.svg`. `x570.svg` is a general ATX board,
+with the lit parts and the headers for fans and strips in color, where they are
+on the X570 AORUS MASTER. Only the front page shows it: change its `width` and
+`height` there when the file gets another size.
 
 ### What the workflow fills in
 
