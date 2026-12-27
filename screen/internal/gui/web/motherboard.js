@@ -11,6 +11,7 @@
     { effect: "off", label: "Off" }
   ];
   var NOT_SET = "Not set by Commander";
+  var NOT_SET_HELP = "This part can go dark when another part has a moving effect, such as Breathing or Color cycle. Give it an effect of its own to light it.";
   var FIELDS = ["effect", "color", "brightness", "speed"];
   var SPEEDS = 5;
 
@@ -29,6 +30,18 @@
       return e.effect === effect;
     })[0];
     return found ? found.label : NOT_SET;
+  }
+
+  function saysOf(z, kit) {
+    var name = effectName(z.effect);
+    var sum = [kit.words(name)];
+    if (z.effect && z.effect !== "off") {
+      sum.unshift(kit.dot(z.color, z.effect === "cycle"));
+    }
+    return {
+      sum: sum,
+      help: name === NOT_SET ? window.CommanderTips.help({ key: DEVICE + ":about:" + z.id, name: "About " + z.label, text: NOT_SET_HELP }).node : null
+    };
   }
 
   function create(api) {
@@ -143,21 +156,16 @@
       var box = kit.card("lparts", "Lighting");
       var list = el("div", "lpartlist");
       zones().forEach(function (z) {
-        var sum = [kit.words(effectName(z.effect))];
-        if (z.effect && z.effect !== "off") {
-          sum.unshift(kit.dot(z.color, z.effect === "cycle"));
-        }
-        list.appendChild(kit.part({
+        list.appendChild(kit.part(Object.assign(saysOf(z, kit), {
           key: DEVICE + ":zone:" + z.id,
           id: DEVICE + "-zone-" + z.id,
           title: z.label,
-          sum: sum,
           on: z.id === zone.id,
           onPick: function () {
             pg.zone = z.id;
             draw();
           }
-        }));
+        })));
       });
       box.appendChild(list);
       return box;

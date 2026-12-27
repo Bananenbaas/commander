@@ -91,8 +91,16 @@
         line.appendChild(n);
       });
       pick.appendChild(name);
-      pick.appendChild(line);
       row.appendChild(pick);
+      if (p.help) {
+        var asks = el("div", "lpart-asks");
+        asks.appendChild(line);
+        asks.appendChild(p.help);
+        row.appendChild(asks);
+        pick.title = line.textContent;
+      } else {
+        pick.appendChild(line);
+      }
       return row;
     }
 

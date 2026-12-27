@@ -13,6 +13,48 @@
   color: var(--text);
 }
 
+/* A part in a list whose words have a "?" after them. A button can't hold
+   another one, so the part's button has only the name, and the area to
+   select it and its focus ring are as large as the row. */
+.lpart:has(> .lpart-asks) {
+  position: relative;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding-bottom: var(--s1);
+}
+
+.lpart:has(> .lpart-asks) > .lpart-name { padding-bottom: 0; }
+
+.lpart:has(> .lpart-asks) > .lpart-name::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.lpart:has(> .lpart-asks) > .lpart-name:focus-visible { outline: none; }
+
+.lpart:has(> .lpart-asks) > .lpart-name:focus-visible::before {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .lpart:has(> .lpart-asks) > .lpart-name:focus-visible::before { outline-color: Highlight; }
+}
+
+.lpart-asks {
+  display: flex;
+  align-items: center;
+  padding-left: var(--s2);
+}
+
+.lpart-asks > .bhelp {
+  position: relative;
+  flex: none;
+}
+
 .btip {
   position: fixed;
   z-index: 60;

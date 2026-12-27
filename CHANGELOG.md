@@ -153,6 +153,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - When you copy or move a button to another game profile and its icon, picture, or
   font is outside the configuration folder, Commander now says right away that it
   can't. Before, only Save did.
+- Motherboard: a part that Commander hasn't set now has a "?" that says why it can go
+  dark and what to do.
 
 ### Fixed
 - Sidebar: in a Windows contrast theme, the dots that show whether a device works are now

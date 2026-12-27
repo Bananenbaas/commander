@@ -176,7 +176,8 @@ controller's own orange until it had a full reset (measured on 2026-12-26, see
 
 **The reset turns every zone dark, also a zone that was never set in Commander.**
 Commander doesn't write a look to that zone, so it stays dark until it is set in
-Commander or in RGB Fusion. The page doesn't say this.
+Commander or in RGB Fusion. The "?" after "Not set by Commander" on the page says
+that such a part can go dark, and what to do.
 
 ## When RGB Fusion runs
 
