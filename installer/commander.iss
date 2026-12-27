@@ -126,6 +126,9 @@ const
 
   LOST_PREFERENCES = 3;
 
+  { FILE_ATTRIBUTE_REPARSE_POINT }
+  LINK_ATTRIBUTE = $400;
+
   FOLDER_CHANGED = 'The program folder changed since you chose it. Go back and choose it again.';
 
 type
@@ -597,12 +600,41 @@ begin
   end;
 end;
 
+{ LinkIn is the first folder from Dir up to Top that is a link, '' when none
+  is. }
+function LinkIn(const Dir, Top: String): String;
+var
+  D: String;
+  Found: TFindRec;
+begin
+  Result := '';
+  D := Dir;
+  while (Result = '') and InDir(D, Top) do begin
+    if FindFirst(D, Found) then begin
+      if Found.Attributes and LINK_ATTRIBUTE <> 0 then
+        Result := D;
+      FindClose(Found);
+    end;
+    D := ExtractFileDir(D);
+  end;
+end;
+
+{ RemoveFolders removes the empty folders of one path, the first one the
+  topmost. The Setup made folders, so a link among them is the user's, and
+  RemoveDir would remove the link even when its target is full. }
 procedure RemoveFolders(const Made: TStringList);
 var
   Last: Integer;
+  Link: String;
 begin
   while Made.Count > 0 do begin
     Last := Made.Count - 1;
+    Link := LinkIn(Made[Last], Made[0]);
+    if Link <> '' then begin
+      Log('Kept ' + Made[Last] + ' and the folders above it, as ' + Link + ' is a link now');
+      Made.Clear;
+      Exit;
+    end;
     if DirExists(Made[Last]) and not RemoveDir(Made[Last]) then
       Log('Could not remove the folder ' + Made[Last] + ', which the Setup made');
     Made.Delete(Last);
