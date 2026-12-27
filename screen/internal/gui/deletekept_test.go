@@ -14,7 +14,7 @@ func TestDeleteDialogTexts(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "games.js"), "\r\n", "\n")
 	for _, want := range []string{
 		`return "Delete " + name + "?";`,
-		`var DELETE_MORE = "It's removed from Commander and from every device.";`,
+		`var DELETE_MORE = "This removes it from Commander and from every device.";`,
 		`var DELETE_FILES = "Also delete its files";`,
 		`var DELETE_FILES_HINT = "If you don't, its files stay on this PC and you can restore the game profile from New.";`,
 		`var delBtn = el("button", "btn danger", "Delete");`,

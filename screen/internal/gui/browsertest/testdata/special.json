@@ -526,7 +526,7 @@
   "question: delete a game profile": [
     "page: game:profiles/space-trader.toml",
     "status: dot ok, Running · Space Trader",
-    "dialog: Delete Space Trader? / It's removed from Commander and from every device. / Also delete its files / If you don't, its files stay on this PC and you can restore the game profile from New. / Delete / Keep",
+    "dialog: Delete Space Trader? / This removes it from Commander and from every device. / Also delete its files / If you don't, its files stay on this PC and you can restore the game profile from New. / Delete / Keep",
     "focus: button Keep"
   ],
   "question: factory reset": [
