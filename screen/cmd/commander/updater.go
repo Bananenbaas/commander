@@ -42,6 +42,8 @@ const (
 	busyText       = "An update check or install is already running."
 	noGitHubText   = "Commander can't reach GitHub. Check your internet connection, then try again."
 	driveFullText  = "The drive is full."
+	noInternetText = "Check your internet connection and try again."
+	tryLaterText   = "Try again later."
 )
 
 var errNotChecked = errors.New("it is not the file that was checked")
@@ -146,6 +148,13 @@ func updateReason(err error) string {
 	return logReason
 }
 
+func checkReason(err error) string {
+	if errors.Is(err, update.ErrNotConnected) {
+		return noInternetText
+	}
+	return tryLaterText
+}
+
 type asker int
 
 const (
@@ -188,7 +197,7 @@ func (u *updater) checkOutcome(ctx context.Context, by asker) error {
 	rels, err := u.releases(ctx)
 	if err != nil {
 		u.logf("update check failed: %v", err)
-		err = &installError{text: updateReason(err), err: err}
+		err = &installError{text: checkReason(err), err: err}
 		if manual {
 			u.notify(checkFailTitle, err.Error(), nil)
 		}
@@ -197,7 +206,7 @@ func (u *updater) checkOutcome(ctx context.Context, by asker) error {
 	rel, ok, err := update.Pick(u.current, rels)
 	if err != nil {
 		u.logf("update check failed: %v", err)
-		err = &installError{text: updateReason(err), err: err}
+		err = &installError{text: checkReason(err), err: err}
 		if manual {
 			u.notify(checkFailTitle, err.Error(), nil)
 		}

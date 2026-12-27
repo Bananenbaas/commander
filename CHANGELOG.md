@@ -98,8 +98,6 @@ and the project uses [Semantic Versioning](https://semver.org/).
   the page.
 - Light theme: the selected tab, switches that are on, Save, and the bar for unsaved
   changes have a darker blue edge, so they stand out better.
-- When Commander can't check for updates because there's no connection, it now says
-  that it can't reach GitHub. Before, it showed a technical message.
 - KB7: on the Buttons tab, the page numbers are now under the buttons. The number
   of pictures in use is now in the line under the KB7's name.
 - Plugins: a button now stops at its Plugin action step when the action can't
@@ -150,6 +148,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - When you rename a game profile while the KB7 or the DisplayPad is turned off, the
   buttons on that device that switch to the game profile now keep working. Before, they
   kept the old name and did nothing once you turned the device on again.
+- When a check for updates fails, Commander now tells you to check your internet
+  connection or to try again later. Before, it could show a technical message.
 - Turning off Mountain's Base Camp service or Logitech's LampArray service now keeps
   it from starting with Windows even when it doesn't stop right away. Before, it ran
   again after a restart.

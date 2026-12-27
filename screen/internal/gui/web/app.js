@@ -723,7 +723,7 @@
     }
     function failed(err) {
       app.busy[key] = false;
-      setNote(key, plainError(leads[key] || "Something went wrong", err), true);
+      setNote(key, key === "checkUpdate" && lostConnection(err.message) ? NOT_CHECKED : plainError(leads[key] || "Something went wrong", err), true);
       render();
       return false;
     }
@@ -1044,6 +1044,7 @@
   // lostConnection says whether the error of a call means that the
   // connection to Commander is gone, as the window process words it.
   var LOST = ["not connected", "bridge: connection closed", "context canceled", "io: read/write on closed pipe"];
+  var NOT_CHECKED = "Could not check for updates. Try again later.";
 
   function lostConnection(text) {
     return LOST.indexOf(text) >= 0;
@@ -4787,7 +4788,7 @@
       card.appendChild(noteLine("checkUpdate"));
     }
     if (app.updateError) {
-      card.appendChild(el("p", "note error", plainError("Could not check for updates", app.updateError)));
+      card.appendChild(el("p", "note error", NOT_CHECKED));
     }
 
     if (u && str(u.available)) {

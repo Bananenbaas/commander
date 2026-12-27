@@ -227,8 +227,10 @@ typed error or a sentinel, and the layer above words it (`errors.Is` and
 - The end of a save, when the files are saved and Commander still has to send
   them: "Could not send the changes to your devices yet. Commander tries
   again within a minute."
-- A check for updates without a connection: "Could not check for updates.
-  Commander can't reach GitHub. Check your internet connection, then try again."
+- A check for updates without an internet connection: "Could not check for updates.
+  Check your internet connection and try again." Any other cause, such as an error at
+  GitHub: "Could not check for updates. Try again later." The notification has the first
+  sentence as its title. The cause itself goes to the log.
 - An update that can't be installed, in the notification and on the Updates page:
   "Could not install the update." with the reason about GitHub, "The drive is full.",
   a sentence about the file as in a message box (below), or "The reason is in the

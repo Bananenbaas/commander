@@ -706,7 +706,7 @@
   "updates not checked": [
     "page: updates",
     "status: dot ok, Running · Space Trader",
-    "error: Could not check for updates. GitHub did not answer.",
+    "error: Could not check for updates. Try again later.",
     "focus: checkUpdate"
   ],
   "window opens on Settings": [
