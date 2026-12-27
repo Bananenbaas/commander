@@ -68,7 +68,7 @@ func (p *page) layout(t *testing.T, name string) {
 		Marked []any   `json:"marked"`
 	}
 	p.js("testLayout.faults()", &got)
-	if got.Items < 5 {
+	if got.Items < 4 {
 		t.Errorf("only %d texts and controls were measured", got.Items)
 	}
 	kind := " known"

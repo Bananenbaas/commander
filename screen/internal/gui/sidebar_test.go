@@ -199,7 +199,7 @@ func TestSidebarMarkRule(t *testing.T) {
 		"slot.appendChild(triangleMark(page));",
 		`slot.appendChild(el("span", mark.kind === "ok" ? "pip" : "pip ring"));`,
 		`item.appendChild(el("span", "sr-only", spoken(name, mark.lines[0])));`,
-		"return rowTips.tell(item, mark.lines, true);",
+		"return rowTips.tell(item, mark.lines, true, stateAlone(name, mark.lines[0]));",
 	} {
 		if !strings.Contains(row, want) {
 			t.Errorf("deviceRow lacks %s", want)
@@ -390,7 +390,7 @@ func TestSidebarPopover(t *testing.T) {
 // focus, and what does not fit is cut, with the whole text in its title.
 func TestSidebarFoot(t *testing.T) {
 	html := page(t, "index.html")
-	status := strings.Index(html, `<div class="runstate" role="status">`)
+	status := strings.Index(html, `<div class="runstate sr-only" role="status">`)
 	foot := strings.Index(html, `<div class="side-foot" id="foot"></div>`)
 	if status < 0 || foot < status || foot > strings.Index(html, "</aside>") {
 		t.Error("index.html has no foot under the status at the end of the sidebar")
@@ -492,7 +492,7 @@ func TestSidebarIcons(t *testing.T) {
 
 // TestSidebarActiveProfile keeps the mark of the active game profile: a bar
 // in the column of the marks, never a dot, with the word "active" for a
-// screen reader and in the row's popover, and no word beside the name.
+// screen reader, and no word beside the name.
 func TestSidebarActiveProfile(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	nav := sidebarFunc(t, js, "renderNav")
@@ -512,7 +512,6 @@ func TestSidebarActiveProfile(t *testing.T) {
 		`var item = navItem(page, name, "");`,
 		`item.firstChild.appendChild(el("span", "bar"));`,
 		`item.appendChild(el("span", "sr-only", " " + ACTIVE));`,
-		`rowTips.tell(item, [name + " " + ACTIVE], true);`,
 	} {
 		if !strings.Contains(row, want) {
 			t.Errorf("profileRow lacks %s", want)

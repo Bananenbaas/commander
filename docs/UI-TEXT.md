@@ -5,7 +5,7 @@ included. The program does not follow it everywhere yet; the texts that
 differ are listed and changed in a separate step.
 
 Every text a user reads goes by this page: the window, the system tray menu and
-its notifications, the status in the title bar and the tooltip, dialogs,
+its notifications, its tooltip, dialogs,
 and the output of `kb7screen`. The log is for finding faults and may be
 terser, but it uses the same names for the same things.
 
@@ -291,11 +291,14 @@ reason as a sentence, never the raw error (2026-12-13):
 
 The path is the one Windows names, as it is.
 
-### Status (title bar, system tray tooltip, the sidebar's popover)
+### Status (system tray tooltip, the sidebar)
 
-Short, sentence case, what the device is doing now: "Running · Desktop",
-"Saving to the KB7: 7 of 13 pictures", "KB7 on default settings", "KB7
-not connected".
+Short, sentence case, what the device is doing now: "Saving to the KB7: 7 of 13
+pictures", "KB7 on default settings", "KB7 not connected".
+
+The window has no line with the status. A screen reader hears each change of it at the
+foot of the sidebar, with the active game profile as "Running · Desktop". Only
+"Commander not responding" shows there, while Commander doesn't answer (2026-12-27).
 
 ### A device's name in a text (2026-12-12)
 
@@ -368,21 +371,23 @@ One rule for every device:
 - **a warning triangle**: something is wrong and the user must act.
 
 Every device's row says its state in a popover, while the pointer is anywhere on the
-row or the row has the keyboard's focus. The first line names the state in the
-status's words: "KB7 connected", "KB7 not responding", "KB7 error", "Waiting for
-Swarm II to close", "Stopped", "G703 not connected". For a device that works, at most
+row or the row has the keyboard's focus. The first line is the state in the
+status's words, without the name that stands beside it (2026-12-27): "Connected", "Not
+responding", "Error", "Not in use by Commander", "Waiting for Swarm II to close",
+"Stopped". While the name in the row is cut, the line has the name too: "Button box on
+the left side of my desk connected". A sentence that names the device stays whole:
+"Base Camp is controlling the DisplayPad." For a device that works, at most
 one line follows, and only when Commander knows it now: "Battery: 82%" or "Battery:
 82%, charging" for a device with a battery, or else "Game profile: Desktop" for a
 device with settings per game profile. For a ring or a triangle, a sentence
 follows only where the user must do something more: "Close the menu on the KB7's screen.
-If that doesn't help, unplug the KB7 and plug it back in." After "KB7
-error" follows the error Commander has, and when the error is one that
+If that doesn't help, unplug the KB7 and plug it back in." After
+"Error" follows the error Commander has, and when the error is one that
 unplugging solves (a save left the KB7 in upload mode), "Unplug the KB7 and
 plug it back in." follows that. The advice goes once the KB7 is in use again.
 
 A KB7 whose control interface stops responding is **not responding**, in
-every text: the title bar, the system tray tooltip and its notification, the
-popover.
+every text: the system tray tooltip and its notification, the popover.
 
 With "Show device status as text in the sidebar" on (Settings, General;
 off by default), a ring or a triangle also has a word after the name,
@@ -410,11 +415,13 @@ attention or isn't in use. A device that works has only its green dot."
 The other rows of the sidebar use the same popover (`web/rowtips.js`, 2026-12-27), but
 only when it says more than the row's name:
 
-- the active game profile: "Star Citizen active";
 - Settings, while it has its orange dot: "Plugin turned off: Clock", or "Plugins turned
   off: Clock, Gauges";
 - Updates, while an update is on offer: "Update available: v0.9.1";
 - Help: "Opens in your browser".
+
+A game profile's row has none. The blue bar marks the active one, and a screen reader
+hears "active" after its name.
 
 The popover opens after 0.4 seconds under the pointer, and at once with the keyboard's
 focus or while another row's is open. It stays while the pointer is on it. Esc and a
@@ -586,8 +593,8 @@ notification per start of Commander, from `module.RefusalLines`:
 - "Check for a Commander update."
 - "If there's no update, select Help to report the problem."
 
-The status is "KB7 not in use by Commander", the first line of the popover for
-every device ("DisplayPad not in use by Commander"). The page's notice takes
+The status is "KB7 not in use by Commander", and the first line of the popover is "Not
+in use by Commander" for every device. The page's notice takes
 the place of "not connected". What would go to the device once it is connected
 or responds again doesn't go there, so that sentence is left out: after a save
 "Saved." alone, and on the KB7's page "The KB7 doesn't have your changes yet."

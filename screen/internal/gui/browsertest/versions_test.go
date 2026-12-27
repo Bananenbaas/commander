@@ -40,11 +40,11 @@ func TestTwoVersionsAreCompared(t *testing.T) {
 	}{
 		"the same twice": {nil, nil},
 		"an edge and a label": {map[string]func(string) string{
-			"app.css":    appended("#dot { position: relative; left: 1px; }"),
+			"app.css":    appended(".foot-version { position: relative; left: 1px; }"),
 			"index.html": replaced(label, `aria-label="All pages"`),
 		}, []string{
 			"elements: aria-label of nav#nav was \"Pages\", is \"All pages\"",
-			"picture: span#dot",
+			"picture: span.foot-version in div#foot",
 		}},
 		"below the picture": {map[string]func(string) string{
 			"app.css": appended(".gacts { position: relative; left: 1px; }"),

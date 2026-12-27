@@ -58,12 +58,18 @@
       }
     }
 
+    function isCut(row) {
+      var label = row.querySelector(".label");
+      return label.scrollWidth > label.clientWidth;
+    }
+
     function show(row) {
       var was = rowOf(tipKey);
       if (was && was !== row) {
         was.removeAttribute("aria-describedby");
       }
-      tip.replaceChildren.apply(tip, row.tipLines.map(function (line, i) {
+      var lines = row.tipShort && !isCut(row) ? [row.tipShort].concat(row.tipLines.slice(1)) : row.tipLines;
+      tip.replaceChildren.apply(tip, lines.map(function (line, i) {
         var n = el(i ? "span" : "strong", "", line);
         n.id = "nav-tip-" + i;
         return n;
@@ -95,7 +101,7 @@
     function follow() {
       var row = rowOf(tipKey);
       if (row && !tip.hidden) {
-        place(row);
+        show(row);
       }
     }
 
@@ -158,15 +164,16 @@
     function tellWhole(row) {
       var label = row.querySelector(".label");
       var isSaid = !!row.tipLines && row.tipLines.join(" ").indexOf(label.textContent) >= 0;
-      if (!isSaid && label.scrollWidth > label.clientWidth) {
+      if (!isSaid && isCut(row)) {
         label.title = label.textContent;
       } else {
         label.removeAttribute("title");
       }
     }
 
-    function tell(row, lines, isFirstSaid) {
+    function tell(row, lines, isFirstSaid, short) {
       row.tipLines = lines;
+      row.tipShort = short;
       row.tipSaid = isFirstSaid;
       if (!tip.hidden && rowOf(tipKey) === row) {
         show(row);
@@ -266,6 +273,7 @@
     });
     nav.addEventListener("scroll", follow);
     window.addEventListener("resize", follow);
+    new ResizeObserver(follow).observe(nav);
 
     return { tell: tell, replaceRows: replaceRows };
   }

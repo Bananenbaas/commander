@@ -124,6 +124,14 @@
     emit("state", stateNow());
   }
 
+  function nameIs(id, name) {
+    var out = stateNow();
+    [out.devices, out.modules].forEach(function (list) {
+      Object.assign(find(list, "id", id), { name: name, renamed: true });
+    });
+    emit("state", out);
+  }
+
   function saved(name, more) {
     saves += 1;
     return filled(name || "save", Object.assign({ version: "s" + saves }, more));
@@ -762,6 +770,7 @@
     become: become,
     pluginsAre: pluginsAre,
     batteryIs: batteryIs,
+    nameIs: nameIs,
     next: function (call, plan) {
       (plans[call] = plans[call] || []).push(plan);
     },
