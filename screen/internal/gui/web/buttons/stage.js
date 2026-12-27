@@ -18,10 +18,13 @@
     }
 
     function what() {
+      if (ctx.step() === 1 && work.show === "picture" && work.over) {
+        return frame() ? "picture" : "";
+      }
       if (ctx.step() !== 2) {
         return "";
       }
-      if (work.show === "picture") {
+      if (work.show === "picture" && !work.over) {
         return frame() ? "picture" : "";
       }
       return window.CommanderButtonWork.hasWords(work) ? "text" : "";
@@ -32,6 +35,12 @@
     }
 
     function textAt(drawn) {
+      if (work.show === "picture") {
+        if (typeof work.titleX === "number") {
+          return C.titlePlace(work);
+        }
+        return drawn && drawn.text || (ctx.device.frame ? { x: 0.5, y: 0.8 } : C.titlePlace(work));
+      }
       return ctx.device.frame && !work.titleOnKey ? drawn && drawn.text || null : C.titlePlace(work);
     }
 

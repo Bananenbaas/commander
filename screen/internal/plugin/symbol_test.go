@@ -22,6 +22,31 @@ func gearButton() layout.Button {
 	return b
 }
 
+func TestValueOnAPicture(t *testing.T) {
+	m, p, _ := helloPlug(t)
+	putFile(t, filepath.Join(p.man.Dir, "all.png"), iconPNG(t, 12, 12))
+	handled(t, m, p, helloWithIcons)
+	b := gearButton()
+	b.Symbol, b.Picture, b.PictureText = "", "mine.png", true
+	b.Crop.Zoom = 2
+	check := func(title string) {
+		t.Helper()
+		got := m.Fill(b)
+		if got.Title != title || got.Picture != b.Picture || !got.PictureText || got.Crop != b.Crop {
+			t.Errorf("want %q on my picture, got %+v", title, got)
+		}
+	}
+	check("Gear -")
+	handled(t, m, p, `{"value":{"id":"gear","text":"Down"}}`)
+	check("Gear Down")
+	handled(t, m, p, `{"value":{"id":"gear","picture":"all.png"}}`)
+	if got := m.Fill(b); got.Picture != filepath.Join(p.man.Dir, "all.png") || got.PictureText || got.Crop.Zoom != 0 || got.Title != "" {
+		t.Errorf("plugin picture: %+v", got)
+	}
+	m.entries["lim"] = Entry{}
+	check(OffText(p.man.Name))
+}
+
 func TestSymbolWithAText(t *testing.T) {
 	m, p, lg := helloPlug(t)
 	down := filepath.Join(p.man.Dir, "symbols", "gear_down.png")

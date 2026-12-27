@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/draw"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -528,7 +529,15 @@ func renderButton(b layout.Button, times int, render func(picture.Style) (*image
 		if err != nil {
 			return nil, err
 		}
-		return picture.CropInto(src, picture.W*times, picture.H*times, b.Crop), nil
+		img := picture.CropInto(src, picture.W*times, picture.H*times, b.Crop)
+		if b.PictureText {
+			ink, err := render(b.Style(nil))
+			if err != nil {
+				return nil, err
+			}
+			draw.Draw(img, img.Bounds(), ink, image.Point{}, draw.Over)
+		}
+		return img, nil
 	}
 	var sym image.Image
 	if b.Symbol != "" {

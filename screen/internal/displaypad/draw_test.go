@@ -198,6 +198,25 @@ func TestRedrawForEachButtonChoice(t *testing.T) {
 	}
 }
 
+func TestTextChangesOnAPicture(t *testing.T) {
+	b := layout.Button{Picture: writePNG(t, t.TempDir(), "gear.png", 16, 16), Title: "42", PictureText: true}
+	at, ok := TextPlace(&b)
+	if !ok || at.Y <= 0.5 {
+		t.Fatalf("text at %+v, %v", at, ok)
+	}
+	first, _ := lookOf(&b)
+	b.Title = "41"
+	next, _ := lookOf(&b)
+	if first == next {
+		t.Error("value change skipped")
+	}
+	b.PictureText = false
+	plain, _ := lookOf(&b)
+	if next == plain {
+		t.Error("text removal skipped")
+	}
+}
+
 func TestEachChoiceSendsOneKeyOnce(t *testing.T) {
 	settleAtOnce(t)
 	key := pluginButton(4)

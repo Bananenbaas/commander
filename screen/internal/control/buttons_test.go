@@ -333,6 +333,25 @@ func TestImportPictureCall(t *testing.T) {
 	}
 }
 
+func TestPictureTextJSON(t *testing.T) {
+	var b buttonJSON
+	if err := json.Unmarshal([]byte(`{"page":1,"picture":"p.png","pictureText":true}`), &b); err != nil {
+		t.Fatal(err)
+	}
+	f, err := toFile(b)
+	if err != nil || !f.PictureText {
+		t.Fatalf("file %+v, %v", f, err)
+	}
+	back, err := fromFile(layout.PadButtonOf(f).File())
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(back)
+	if err != nil || !strings.Contains(string(data), `"pictureText":true`) {
+		t.Fatalf("%s, %v", data, err)
+	}
+}
+
 func TestButtonRoundTrip(t *testing.T) {
 	fb := layout.FileButton{
 		Page: 2, Position: 5, Title: "T", Label: "L", Color: "#00AAFF80", Symbol: "media/symbols/s.png",

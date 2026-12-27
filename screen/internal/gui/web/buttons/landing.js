@@ -102,9 +102,14 @@
   function arrives(button, device) {
     var copy = D.copy(button);
     delete copy.confirmOff;
-    return device.can.value ? copy : Object.assign(copy, {
-      title: button.title || button.plugin && textBefore(button), titleOnKey: false, plugin: "", pluginValue: "", pluginText: ""
-    });
+    if (device.can.value) {
+      return copy;
+    }
+    copy.title = button.title || button.plugin && textBefore(button);
+    if (button.plugin && !copy.title) {
+      delete copy.pictureText;
+    }
+    return Object.assign(copy, { titleOnKey: false, plugin: "", pluginValue: "", pluginText: "" });
   }
 
   window.CommanderButtonLanding = { landing: landing, empty: empty, moves: moves, transferable: transferable, hasName: hasName, arrives: arrives };

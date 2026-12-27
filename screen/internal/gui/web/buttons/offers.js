@@ -125,13 +125,16 @@
     return Object.assign({}, entry, { set: "", choice: "" });
   }
 
-  function together(plugin, canShow) {
+  function together(plugin, canShow, valuesOnly) {
     var out = canShow ? groupsOf(plugin, listOf(plugin.values).map(alone)) : [];
     out.forEach(function (group) {
       group.lines.forEach(function (line) {
         Object.assign(line, { shows: true, does: null });
       });
     });
+    if (valuesOnly) {
+      return out;
+    }
     groupsOf(plugin, listOf(plugin.actions)).forEach(function (group) {
       var there = out.filter(function (one) {
         return one.name === group.name;
@@ -192,11 +195,11 @@
     return { plugin: line.plugin, source: line.source, of: line.plugin + "/" + (choice || line).id, id: from ? from.id : "" };
   }
 
-  function sets(plugins, what, canShow) {
+  function sets(plugins, what, canShow, valuesOnly) {
     return listOf(plugins).map(function (plugin) {
       return {
         plugin: plugin.id, name: plugin.name || plugin.id, running: isRunning(plugin), why: whyOff(plugin),
-        groups: what === "all" ? together(plugin, canShow) : groupsOf(plugin, listOf(plugin[what]))
+        groups: what === "all" ? together(plugin, canShow, valuesOnly) : groupsOf(plugin, listOf(plugin[what]))
       };
     }).filter(function (set) {
       return set.groups.length > 0 || !set.running;

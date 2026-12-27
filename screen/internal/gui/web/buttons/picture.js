@@ -140,7 +140,7 @@
 
     function refresh() {
       var f = frame();
-      node.hidden = work.show !== "picture";
+      node.hidden = work.show !== "picture" || (ctx.step() === 1 ? !work.over : !!work.over);
       [input, fit, fill].forEach(function (n) {
         n.disabled = !f;
       });
@@ -151,7 +151,7 @@
     return {
       node: node, refresh: refresh, end: off,
       focus: function () {
-        if (work.show === "picture") {
+        if (!node.hidden) {
           input.focus();
         }
       }

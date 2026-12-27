@@ -38,7 +38,7 @@ func (device Shape) bounds() image.Rectangle {
 
 func (s Style) OnPad() Style {
 	at := s.TitleAt
-	if !at.Set || s.TitleOnKey || at.X == 0.5 && at.Y == 0.5 && (!s.HasSymbol && s.Symbol == nil || s.HideTitle) {
+	if s.PictureText || !at.Set || s.TitleOnKey || at.X == 0.5 && at.Y == 0.5 && (!s.HasSymbol && s.Symbol == nil || s.HideTitle) {
 		s.Shape = DisplayPad
 	}
 	return s
@@ -62,7 +62,7 @@ func placementOf(s Style) placement {
 		sizes: titleSizes[size], over: nameSizes[size],
 	}
 	icon := s.Symbol != nil || s.HasSymbol
-	if s.NoFrame && !icon && p.at.X == 0.5 && p.at.Y == 0.5 {
+	if s.NoFrame && !s.PictureText && !icon && p.at.X == 0.5 && p.at.Y == 0.5 {
 		p.at = Place{}
 	}
 	if p.at.Set && !s.NoFrame {
@@ -87,7 +87,7 @@ func placementOf(s Style) placement {
 		own, limit, y = 90, 100, H/2
 	}
 	if s.NoFrame {
-		p.titleY, p.twoTop, p.middle = 124, 105, !icon
+		p.titleY, p.twoTop, p.middle = 124, 105, !icon && !s.PictureText
 		free, center := 32, 44
 		switch size {
 		case SizeSmall:
@@ -127,7 +127,9 @@ func keyPlacement(s Style, size string, icon, words bool) placement {
 	if !s.NoFrame {
 		p.frame = DisplayPad.bounds()
 	}
-	if s.TitleOnKey {
+	if s.PictureText && !s.TitleAt.Set {
+		p.at = Place{X: 0.5, Y: 1, Set: true}
+	} else if s.TitleOnKey || s.PictureText {
 		p.at = s.TitleAt
 	}
 	own, limit, y := 70, 73, 38

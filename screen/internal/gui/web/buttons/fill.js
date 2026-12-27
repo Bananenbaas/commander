@@ -39,13 +39,18 @@
     }
   }
 
-  function showValue(work, line) {
-    work.only = null;
+  function showValue(work, line, overlay) {
+    if (!overlay) {
+      work.only = null;
+    }
     work.value.plugin = line.plugin;
     work.value.id = line.id;
     if (work.by.name === "" || work.by.name === "value") {
       work.value.name = Work.shortName(work.value, line.name);
       work.by.name = "value";
+    }
+    if (overlay) {
+      return;
     }
     work.show = work.wants = "plugin";
     if (["value", "step", "line"].indexOf(work.by.text) >= 0) {
@@ -84,8 +89,12 @@
     work.by.steps = line.shows ? "value" : "user";
   }
 
-  function choose(ctx, line, action) {
+  function choose(ctx, line, action, overlay) {
     ctx.edit(["plugin", "symbol", "title", "action"], function (work) {
+      if (overlay) {
+        showValue(work, line, true);
+        return;
+      }
       letGo(work, ctx.plugins());
       if (line.shows) {
         showValue(work, line);

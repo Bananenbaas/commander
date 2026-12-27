@@ -423,6 +423,24 @@ func snapshotDir(t *testing.T, dir string) map[string]string {
 	return m
 }
 
+func TestTransferNameOnAPicture(t *testing.T) {
+	for _, mode := range []string{"copy", "move"} {
+		b := buttonJSON{Page: 1, Picture: "media/pictures/sky.png", PictureText: true, Plugin: "flight", PluginValue: "speed", PluginText: "Speed\n{value}", Steps: []stepJSON{{Keys: []string{"A"}}}}
+		got, err := place(mode, devicePad, 1, 0, []buttonJSON{b}, deviceKB7, nil, nil, false, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if target := got.target[0]; target.Picture != b.Picture || !target.PictureText || target.Title != "Speed" || target.Plugin != "" || target.PluginValue != "" || target.PluginText != "" {
+			t.Fatalf("%s: %+v", mode, target)
+		}
+		b.PluginText = "{value}"
+		got, err = place(mode, devicePad, 1, 0, []buttonJSON{b}, deviceKB7, nil, nil, false, nil)
+		if err != nil || got.target[0].PictureText || got.target[0].Title != "" {
+			t.Fatalf("no name: %+v, %v", got, err)
+		}
+	}
+}
+
 func TestPluginValueOnTheWayToTheKB7(t *testing.T) {
 	s, c, _ := twoProfiles(t)
 	value := func(title, says string, steps ...any) map[string]any {

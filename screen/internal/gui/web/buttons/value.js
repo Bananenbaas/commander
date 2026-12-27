@@ -49,7 +49,7 @@
     function open() {
       ctx.deeper(o.what, function (level) {
         return P.menu.create(level, {
-          what: o.what, canShow: ctx.device.can.value, chosen: o.chosen(), own: [],
+          what: o.what, valuesOnly: o.valuesOnly, canShow: ctx.device.can.value, chosen: o.chosen(), own: [],
           onPick: function (line, choice) {
             o.onPick(line, choice);
             ctx.up();
@@ -85,7 +85,7 @@
     var said = "";
 
     function shown() {
-      return ctx.work.show === "plugin" && ctx.work.value.id ? { plugin: ctx.work.value.plugin, id: ctx.work.value.id } : null;
+      return window.CommanderButtonWork.usesValue(ctx.work) && ctx.work.value.id ? { plugin: ctx.work.value.plugin, id: ctx.work.value.id } : null;
     }
 
     function valueOf(c) {
@@ -147,17 +147,20 @@
     };
   }
 
-  function create(ctx) {
+  function create(ctx, overlay) {
     var node = el("div", "bvalue");
     var runs = el("p", "note");
     var menu = null;
     var one = field(ctx, {
-      what: "all", key: "pop:value", label: W.looks.fromPlugin, find: Offers.findChosen,
+      what: "all", valuesOnly: overlay, key: "pop:value", label: W.looks.fromPlugin, find: Offers.findChosen,
       chosen: function () {
+        if (overlay) {
+          return { plugin: ctx.work.value.plugin, id: ctx.work.value.id, action: "" };
+        }
         return Fill.chosenIn(ctx.work);
       },
       onPick: function (line, action) {
-        Fill.choose(ctx, line, action);
+        Fill.choose(ctx, line, action, overlay);
       }
     });
     var now = live(ctx, node, draw);
@@ -169,9 +172,9 @@
         menu = null;
       } else if (!menu && isNeeded) {
         menu = P.menu.create(ctx, {
-          what: "all", canShow: ctx.device.can.value, chosen: null, own: [],
+          what: "all", valuesOnly: overlay, canShow: ctx.device.can.value, chosen: null, own: [],
           onPick: function (line, action) {
-            Fill.choose(ctx, line, action);
+            Fill.choose(ctx, line, action, overlay);
             one.button.focus();
           }
         });
@@ -210,7 +213,7 @@
     return {
       node: node,
       refresh: function () {
-        showMenu(!ctx.work.value.id && !ctx.work.only);
+        showMenu(!ctx.work.value.id && (!ctx.work.only || overlay));
         if (menu) {
           menu.refresh();
         } else {

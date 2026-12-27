@@ -69,7 +69,7 @@
           return window.CommanderIconSize.sizeOf(work, api.device);
         },
         isTextCut: function () {
-          return work.show !== "plugin" && isCut();
+          return !Work.usesValue(work) && isCut();
         }
       },
       edit: function (fields, fn, ctx) {
@@ -88,7 +88,8 @@
         return isEmptied() ? W.looks.nothingLeft : "";
       },
       isEmpty: function () {
-        return isEmptied() || !button && !Work.showsSomething(work);
+        var missingValue = work.show === "picture" && work.over === "plugin" && !work.value.id;
+        return missingValue || isEmptied() || !button && !Work.showsSomething(work);
       },
       values: function () {
         return [];

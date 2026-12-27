@@ -69,6 +69,7 @@ type buttonJSON struct {
 	Color       string     `json:"color"`
 	Symbol      string     `json:"symbol"`
 	Picture     string     `json:"picture"`
+	PictureText bool       `json:"pictureText,omitempty"`
 	PictureZoom *float64   `json:"pictureZoom"`
 	PictureX    *float64   `json:"pictureX"`
 	PictureY    *float64   `json:"pictureY"`
@@ -147,7 +148,7 @@ func toFile(b buttonJSON) (layout.FileButton, error) {
 		TitleX: b.TitleX, TitleY: b.TitleY, TitleOnKey: b.TitleOnKey, TitleSize: b.TitleSize, Font: b.Font, Label: b.Label,
 		Frame: b.Frame, HideTitle: b.HideTitle, SymbolSize: b.SymbolSize, TitleColor: b.TitleColor,
 		Color: b.Color, Symbol: b.Symbol, Picture: b.Picture, State: b.State,
-		PictureZoom: b.PictureZoom, PictureX: b.PictureX, PictureY: b.PictureY,
+		PictureText: b.PictureText, PictureZoom: b.PictureZoom, PictureX: b.PictureX, PictureY: b.PictureY,
 		Plugin: b.Plugin, PluginValue: b.PluginValue, PluginText: textToFile(b),
 	}
 
@@ -176,7 +177,7 @@ func fromFile(fb layout.FileButton) (buttonJSON, error) {
 		Page: fb.Page, Position: fb.Position, Title: fb.Title,
 		TitleX: fb.TitleX, TitleY: fb.TitleY, TitleOnKey: fb.TitleOnKey, TitleSize: fb.TitleSize, Font: fb.Font, Label: fb.Label,
 		Color: strings.ToUpper(fb.Color), Symbol: fb.Symbol, Picture: fb.Picture,
-		PictureZoom: fb.PictureZoom, PictureX: fb.PictureX, PictureY: fb.PictureY,
+		PictureText: fb.PictureText, PictureZoom: fb.PictureZoom, PictureX: fb.PictureX, PictureY: fb.PictureY,
 		Steps: []stepJSON{}, Hold: fb.Mode == "hold", State: fb.State,
 		Plugin: fb.Plugin, PluginValue: fb.PluginValue, PluginText: textFromFile(fb),
 	}
@@ -405,6 +406,7 @@ func (s *Service) renderButton(args json.RawMessage) (any, error) {
 		return nil, fmt.Errorf("renderButton: %w", err)
 	}
 	cut := false
+	ownPicture := b.Picture
 	if onPad && s.d.Plugins != nil {
 		cut = a.Large && s.d.Plugins.Cuts(b)
 		b = s.d.Plugins.Fill(b)
@@ -429,9 +431,12 @@ func (s *Service) renderButton(args json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, fmt.Errorf("renderButton: %w", s.unreadable(field, a.Button.Symbol+a.Button.Picture, err))
 	}
-	if b.Picture != "" {
-		if out["picture"], err = frameOf(b.Picture, wide, high); err != nil {
-			return nil, fmt.Errorf("renderButton: %w", s.unreadable(field, b.Picture, err))
+	if !a.Button.PictureText {
+		ownPicture = b.Picture
+	}
+	if ownPicture != "" {
+		if out["picture"], err = frameOf(ownPicture, wide, high); err != nil {
+			return nil, fmt.Errorf("renderButton: %w", s.unreadable(field, ownPicture, err))
 		}
 	}
 	if cut {
@@ -452,7 +457,13 @@ func (s *Service) drawButton(b layout.Button, onPad, large bool) (map[string]any
 	if err != nil {
 		return nil, err
 	}
-	return pngAnswer(img)
+	out, err := pngAnswer(img)
+	if err == nil && large && b.PictureText {
+		if at, ok := picture.TextPlace(b.Style(nil)); ok {
+			out["text"] = map[string]float64{"x": thousandths(at.X), "y": thousandths(at.Y)}
+		}
+	}
+	return out, err
 }
 
 func (s *Service) importPicture(args json.RawMessage) (any, error) {

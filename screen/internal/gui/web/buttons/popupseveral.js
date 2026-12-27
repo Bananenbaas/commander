@@ -50,7 +50,14 @@
       return field === "symbolSize" ? sizeOf(w).size : window.CommanderButtonOne.read(w, field);
     }
 
+    function uses(w, field) {
+      return w.show === "picture" ? ["titleColor", "titleSize", "font"].indexOf(field) >= 0 : USES[field](w);
+    }
+
     function set(w, field, value) {
+      if (w.show === "picture" && !uses(w, field)) {
+        return false;
+      }
       var is = value !== undefined && (field !== "asText" || USES.asText(w)) && (field === "symbolSize" ? w.symbolSize : read(w, field)) !== value;
       if (is) {
         w[field] = field === "titleSize" && value === "medium" ? "" : value;
@@ -84,7 +91,9 @@
       var isShape = field === "asText" || field === "frame";
       return was.filter(D.hasLook).map(function (button) {
         return isShape ? Work.begin(button, button, api.device) : shaped(button).work;
-      }).filter(USES[field]);
+      }).filter(function (w) {
+        return uses(w, field);
+      });
     }
 
     function own(field) {
@@ -144,8 +153,8 @@
           return users(field).length > 0;
         },
         fonts: function () {
-          return was.map(function (button) {
-            return button.font;
+          return users("font").map(function (w) {
+            return w.font;
           });
         },
         iconSize: function () {
@@ -167,7 +176,7 @@
         },
         keepText: function () {
           return work.asText !== false ? [] : was.filter(function (button) {
-            return D.hasLook(button) && !button.symbol;
+            return !button.picture && !button.symbol;
           }).map(nameOf);
         },
         hasPictures: !was.every(D.hasLook)

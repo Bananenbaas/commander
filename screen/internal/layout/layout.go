@@ -46,6 +46,7 @@ type Button struct {
 	Symbol         string
 	Dim            bool
 	Picture        string
+	PictureText    bool
 	Crop           picture.Crop
 	Color          color.NRGBA
 	Mode           Mode
@@ -68,7 +69,7 @@ const maxPluginText = 64
 
 func (b Button) Style(sym image.Image) picture.Style {
 	return picture.Style{
-		NoFrame: b.NoFrame, HideTitle: b.HideTitle, SymbolSize: b.SymbolSize, TitleColor: b.TitleColor,
+		PictureText: b.PictureText, NoFrame: b.NoFrame || b.PictureText, HideTitle: b.HideTitle, SymbolSize: b.SymbolSize, TitleColor: b.TitleColor,
 		HasSymbol: b.Symbol != "", Color: b.Color, Symbol: sym, Dim: b.Dim, Title: b.Title,
 		TitleAt: b.TitleAt, TitleOnKey: b.TitleOnKey, TitleSize: b.TitleSize, Font: b.Font,
 	}
@@ -503,6 +504,10 @@ func buildButton(dir string, rb rawButton, preview, values bool) (Button, error)
 		return b, err
 	}
 	b.Shows = shows
+	if rb.PictureText && rb.Picture == "" {
+		return b, fieldErr("picture", errors.New("picture_text needs a picture"))
+	}
+	b.PictureText = rb.PictureText
 	if rb.Symbol != "" && rb.Picture != "" {
 		return b, fieldErr("picture", fmt.Errorf("symbol and picture can't both be set"))
 	}

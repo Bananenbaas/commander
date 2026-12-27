@@ -850,8 +850,11 @@ Three things you may have to change by hand:
 #### Going back to an earlier version of Commander
 
 **To v0.3.0-beta.3.** v0.3.0-beta.3 reads the same folders, so you can start it
-with your settings as they are. Five things to know:
+with your settings as they are. Six things to know:
 
+- If you put text or a plugin value on a picture, choose Nothing under On the
+  picture and save first. v0.3.0-beta.3 can't read `picture_text`. A file with
+  that key keeps it from loading any game profiles for that device.
 - If you turned off holding for a button with a dangerous plugin action, turn it
   back on first: select the button, select Change under What this button does, and
   choose After you hold it. v0.3.0-beta.3 can't read `confirm_off`, the line this
@@ -930,8 +933,9 @@ Each button needs `page`, `position` and at least
 one step in `action`, unless it has a `state` (see Lighting).
 
 On both devices, a button with its own `picture` keeps the four appearance
-settings below for when you remove the picture. While the picture is in
-place Commander draws just the picture with the crop you chose. With all
+settings below for when you remove the picture. By default Commander draws
+just the picture with the crop you chose. With `picture_text = true` it also
+draws the text in the color, size, and font you chose. With all
 four keys omitted, existing buttons keep their original layout, even an
 icon with an empty title. Set `hide_title = true` to center that icon
 and enlarge its frame.
@@ -952,6 +956,7 @@ and enlarge its frame.
 | `color` | color of the frame and the symbol |
 | `symbol` | PNG drawn in the button's color |
 | `picture` | own PNG of at most 4096 by 4096 pixels, fitted into 142 x 148 pixels keeping its transparency. Cannot be combined with `symbol` |
+| `picture_text` | With `true`, draw the title or a supported plugin value over your picture. The text starts at the bottom with an outline. Only with `picture`. Omit this key for the picture alone. |
 | `picture_zoom` | how far the picture is zoomed in: 1 is Fit (the whole picture, as without the key), larger values zoom in, up to 64 in the file. What is drawn stops at 4 times Fill, the zoom at which the picture just covers the button. Only with `picture` |
 | `picture_x`, `picture_y` | the point of the picture shown at the center of the button, as a fraction of the picture's width and height, 0 to 1; both or neither, only with `picture`. Without them the center. The picture is kept covering the button: it shows no empty edge that Fit would not show |
 | `label` | optional firmware label, at most 11 printable ASCII characters. Empty by default |

@@ -23,20 +23,21 @@ func FontLicense() string { return fontLicense }
 var ErrTitleTooLong = errors.New("picture: title does not fit on the button")
 
 type Style struct {
-	Shape      Shape
-	NoFrame    bool
-	HideTitle  bool
-	SymbolSize int
-	TitleColor color.NRGBA
-	HasSymbol  bool
-	Color      color.NRGBA
-	Symbol     image.Image
-	Dim        bool
-	Title      string
-	TitleAt    Place
-	TitleOnKey bool
-	TitleSize  string
-	Font       string
+	Shape       Shape
+	NoFrame     bool
+	HideTitle   bool
+	SymbolSize  int
+	TitleColor  color.NRGBA
+	HasSymbol   bool
+	Color       color.NRGBA
+	Symbol      image.Image
+	Dim         bool
+	Title       string
+	TitleAt     Place
+	PictureText bool
+	TitleOnKey  bool
+	TitleSize   string
+	Font        string
 }
 
 type Place struct {

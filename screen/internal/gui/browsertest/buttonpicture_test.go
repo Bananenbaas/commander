@@ -12,7 +12,7 @@ import (
 
 func init() {
 	comparedTests = append(comparedTests,
-		TestCropNumbers, TestChooseAPicture, TestPictureThatIsNotChosen, TestAnotherChoiceWhileAPictureLoads, TestPictureAndTextUntilSave, TestZoomOfAPicture,
+		TestTextOverAPicture, TestValueOverAPicture, TestCropNumbers, TestChooseAPicture, TestPictureThatIsNotChosen, TestAnotherChoiceWhileAPictureLoads, TestPictureAndTextUntilSave, TestZoomOfAPicture,
 		TestDragThePicture, TestDragTheText, TestWhereThePreviewIsDragged, TestStateDuringADragOnThePreview, TestEndOfADragOnThePreview, TestHintOnThePreview, TestNameOfALongFile, TestRimOnThePreview,
 		TestPreviewFollowsADrag, TestDrawnPicturesInOneGo, TestPictureInAContrastTheme, TestLayoutOfThePicture,
 	)
@@ -111,6 +111,45 @@ func aPicture(more object) object {
 		out[key] = v
 	}
 	return out
+}
+
+func TestTextOverAPicture(t *testing.T) {
+	for _, pad := range []bool{false, true} {
+		p := openStage(t, pad, aPicture(nil))
+		clicking(keyed("pop:step:1"))(p)
+		same(t, "value offered", p.visible(keyed("pop:over:plugin")), pad)
+		p.next("renderButton", object{"change": object{"text": object{"x": 0.5, "y": 0.8}}})
+		clicking(keyed("pop:over:text"))(p)
+		p.write(popupText, "Sky")
+		clicking(keyed("pop:over:nothing"))(p)
+		same(t, "picture alone", p.inWork("[!!b.pictureText,b.title]"), `[false,""]`)
+		clicking(keyed("pop:over:text"))(p)
+		same(t, "text kept", p.value(popupText), "Sky")
+		same(t, "picture in preview", strings.Contains(p.lastDrawn(), `"pictureText":true`), true)
+		clicking(looksStep)(p)
+		same(t, "look", p.rowsOfTheLook(), "Text color, Font")
+		same(t, "frame", p.visible(frameSwitch), false)
+		p.setFocus(stage)
+		p.press("ArrowUp", 0)
+		same(t, "move the text", p.inWork("typeof b.titleY"), `"number"`)
+		clicking(moveBack)(p)
+		same(t, "reset", p.inWork("[b.titleX,b.titleY]"), "[null,null]")
+		clicking(popupSave)(p)
+		if !pad {
+			same(t, "saved", p.sent("pictureText", "title"), `0 true "Sky"`)
+		}
+	}
+}
+
+func TestValueOverAPicture(t *testing.T) {
+	p := onThePad(t, screen{}, aPicture(nil))
+	clicking(at(0), changeShows, keyed("pop:over:plugin"))(p)
+	p.valueOf("Flight", "speed")
+	same(t, "the value", p.inWork(chosenAs), `["sc","speed","Speed\n{value}"]`)
+	same(t, "picture and value", p.inWork("[b.picture,b.pictureText,b.symbol]"), text(t, []any{aPicture(nil)["picture"], true, ""}))
+	clicking(looksStep)(p)
+	same(t, "the name", p.value(valueName), "Speed")
+	same(t, "appearance", p.rowsOfTheLook(), "Text before the value, Text after the value, Text color, Font")
 }
 
 func TestCropNumbers(t *testing.T) {

@@ -506,6 +506,11 @@ after a whole word, and the other one stays whole. Until the plugin has sent the
 is drawn as `-`; while the plugin is off the button says "<plugin> is
 off.". Such a button needs no step: a press only tells the plugin.
 
+With **Picture** and **Plugin** under **On the picture**, Commander draws the
+name and value over the user's picture. The picture stays while the value is
+missing or the plugin is off. A picture you send replaces the entire drawing
+until you send a value without a picture.
+
 When the user turns off **Show text**, the value's text is hidden. To show only an icon, choose an icon and set `hide_title = true` and
 `frame = false` on the button. The value can still change its icon and color.
 A picture you send still fills the key. Hiding text also hides the message

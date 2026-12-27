@@ -35,6 +35,20 @@ func steps(t *testing.T, ss ...string) []action.Step {
 	return out
 }
 
+func TestChangedTextOnAPicture(t *testing.T) {
+	b := layout.Button{Picture: "image.png", Title: "Map", PictureText: true}
+	was := &layout.Profile{Buttons: []layout.Button{b}}
+	b.Title = "Radar"
+	now := &layout.Profile{Buttons: []layout.Button{b}}
+	if Decide(was, now) != Apply {
+		t.Error("missed the new text")
+	}
+	was.Buttons[0].PictureText, now.Buttons[0].PictureText = false, false
+	if Decide(was, now) != NoChange {
+		t.Error("redrew a picture alone")
+	}
+}
+
 func TestDecide(t *testing.T) {
 	red := color.NRGBA{R: 0xFF, A: 0xFF}
 	base := func() *layout.Profile {
@@ -66,6 +80,7 @@ func TestDecide(t *testing.T) {
 		{"title place", func(p *layout.Profile) { p.Buttons[0].TitleAt = picture.Place{X: 0.5, Y: 0.5, Set: true} }, Apply},
 		{"title size", func(p *layout.Profile) { p.Buttons[0].TitleSize = "large" }, Apply},
 		{"font", func(p *layout.Profile) { p.Buttons[0].Font = "Orbitron" }, Apply},
+		{"picture text", func(p *layout.Profile) { p.Buttons[2].PictureText = true }, Apply},
 		{"picture zoom", func(p *layout.Profile) { p.Buttons[2].Crop.Zoom = 2 }, Apply},
 		{"picture place", func(p *layout.Profile) { p.Buttons[2].Crop.At = picture.Place{X: 0, Y: 1, Set: true} }, Apply},
 		{"plugin value", func(p *layout.Profile) {

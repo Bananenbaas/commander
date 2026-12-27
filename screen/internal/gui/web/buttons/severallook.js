@@ -38,15 +38,19 @@
     return {
       node: node,
       refresh: function () {
+        node.hidden = !ctx.uses("frame");
         all.forEach(function (one) {
           one.refresh();
         });
         F.setText(keeps, ctx.words.several.keepText(ctx.keepText()));
       },
       focus: function () {
-        all.filter(function (one) {
+        var first = all.filter(function (one) {
           return !one.node.hidden;
-        })[0].node.focus();
+        })[0];
+        if (first) {
+          first.node.focus();
+        }
       },
       end: function () {}
     };

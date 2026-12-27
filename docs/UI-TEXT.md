@@ -690,6 +690,9 @@ when Space Trader is back.
 
 - The three steps of the popup have one form: "What this button shows", "How this
   button looks", "What this button does".
+- Under Picture, "On the picture" offers "Nothing", "Text", and, where the device
+  can show values, "Plugin". Choose "Nothing" to show the picture alone. The popup
+  keeps the text until Save. Use "Reset position" to put the text back at the bottom.
 - "When to run" has the choices "When you press it", "After you hold it", and "While
   you hold it".
 - A dangerous action asks before one press runs it: "Turn off holding for this

@@ -69,6 +69,7 @@ type PadButton struct {
 	Color       string   `toml:"color,omitempty"`
 	Symbol      string   `toml:"symbol,omitempty"`
 	Picture     string   `toml:"picture,omitempty"`
+	PictureText bool     `toml:"picture_text,omitempty"`
 	PictureZoom *float64 `toml:"picture_zoom,omitempty"`
 	PictureX    *float64 `toml:"picture_x,omitempty"`
 	PictureY    *float64 `toml:"picture_y,omitempty"`
@@ -104,7 +105,7 @@ func (b PadButton) File() FileButton {
 		Frame: b.Frame, HideTitle: b.HideTitle, SymbolSize: b.SymbolSize, TitleColor: b.TitleColor,
 		Label: b.Label, Color: b.Color,
 		Symbol: b.Symbol, Picture: b.Picture, Action: b.Action, Mode: b.Mode, Confirm: b.Confirm, ConfirmOff: b.ConfirmOff,
-		PictureZoom: b.PictureZoom, PictureX: b.PictureX, PictureY: b.PictureY,
+		PictureText: b.PictureText, PictureZoom: b.PictureZoom, PictureX: b.PictureX, PictureY: b.PictureY,
 		Plugin: b.Plugin, PluginValue: b.PluginValue, PluginText: b.PluginText,
 	}
 }
@@ -116,7 +117,7 @@ func PadButtonOf(b FileButton) PadButton {
 		Frame: b.Frame, HideTitle: b.HideTitle, SymbolSize: b.SymbolSize, TitleColor: b.TitleColor,
 		Label: b.Label, Color: b.Color,
 		Symbol: b.Symbol, Picture: b.Picture, Action: b.Action, Mode: b.Mode, Confirm: b.Confirm, ConfirmOff: b.ConfirmOff,
-		PictureZoom: b.PictureZoom, PictureX: b.PictureX, PictureY: b.PictureY,
+		PictureText: b.PictureText, PictureZoom: b.PictureZoom, PictureX: b.PictureX, PictureY: b.PictureY,
 		Plugin: b.Plugin, PluginValue: b.PluginValue, PluginText: b.PluginText,
 	}
 }

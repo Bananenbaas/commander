@@ -134,12 +134,19 @@
     return work.show === "picture" ? work.over === "text" : (work.show || "text") === "text";
   }
 
+  function usesValue(work) {
+    return work.show === "picture" ? work.over === "plugin" : work.show === "plugin";
+  }
+
   function hasWords(work) {
-    return work.asText && (work.show === "plugin" ? !!work.value.id : !!work.text.trim());
+    if (work.show === "picture") {
+      return !!work.over && work.asText;
+    }
+    return work.asText && (usesValue(work) ? !!work.value.id : !!work.text.trim());
   }
 
   function hasName(work) {
-    return hasWords(work) && (work.show === "plugin" ? textOf(work) : work.text).split("\n").filter(function (line) {
+    return hasWords(work) && (usesValue(work) ? textOf(work) : work.text).split("\n").filter(function (line) {
       return !!line.trim();
     }).length > 1;
   }
@@ -153,7 +160,7 @@
     var show = work.show || "text";
     var asBefore = show === showOf(kept) && work.over === overOf(kept);
     var picture = show === "picture";
-    var value = picture ? work.over === "plugin" : show === "plugin";
+    var value = usesValue(work);
     var state = light(work);
     var out = Object.assign(D.copy(kept), {
       title: showsText(work) ? work.text : asBefore ? kept.title : "",
@@ -204,6 +211,6 @@
   }
 
   window.CommanderButtonWork = {
-    kindOf: kindOf, begin: begin, finish: finish, tidy: tidy, showsSomething: showsSomething, hasWords: hasWords, hasName: hasName, setSymbol: setSymbol, sizeOf: sizeOf, roomFor: roomFor, shortName: shortName
+    kindOf: kindOf, usesValue: usesValue, begin: begin, finish: finish, tidy: tidy, showsSomething: showsSomething, hasWords: hasWords, hasName: hasName, setSymbol: setSymbol, sizeOf: sizeOf, roomFor: roomFor, shortName: shortName
   };
 })();

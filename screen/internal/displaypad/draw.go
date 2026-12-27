@@ -34,7 +34,15 @@ func drawKey(b *layout.Button, times int, render func(picture.Style) (*image.NRG
 		if err != nil {
 			return nil, err
 		}
-		return onBlack(insetCrop(src, b.Crop, times), side, side), nil
+		out := onBlack(insetCrop(src, b.Crop, times), side, side)
+		if b.PictureText {
+			ink, err := render(b.Style(nil).OnPad())
+			if err != nil {
+				return nil, err
+			}
+			drawInside(out, ink, times)
+		}
+		return out, nil
 	}
 	var sym image.Image
 	if b.Symbol != "" {
@@ -51,15 +59,19 @@ func drawKey(b *layout.Button, times int, render func(picture.Style) (*image.NRG
 	}
 	if style.Shape == picture.DisplayPad {
 		out := onBlack(nil, side, side)
-		margin := Margin * times
-		draw.Draw(out, img.Bounds().Add(image.Pt(margin, margin)), img, image.Point{}, draw.Over)
+		drawInside(out, img, times)
 		return out, nil
 	}
 	return onBlack(insetCrop(img, picture.Crop{}, times), side, side), nil
 }
 
+func drawInside(out, img *image.NRGBA, times int) {
+	margin := Margin * times
+	draw.Draw(out, img.Bounds().Add(image.Pt(margin, margin)), img, image.Point{}, draw.Over)
+}
+
 func TextPlace(b *layout.Button) (picture.Place, bool) {
-	if b.Picture != "" {
+	if b.Picture != "" && !b.PictureText {
 		return picture.Place{}, false
 	}
 	style := b.Style(nil).OnPad()
@@ -80,7 +92,7 @@ type fileStamp struct {
 var settledAfter = 2 * time.Second
 
 func (l *loop) draw(k int, b *layout.Button, look keyLook, settled bool) drawing {
-	if b != nil && b.Picture == "" && !b.HideTitle && b.Title != "" && b.Shows == nil {
+	if b != nil && (b.Picture == "" || b.PictureText) && !b.HideTitle && b.Title != "" && b.Shows == nil {
 		style := b.Style(nil).OnPad()
 		if style.Shape == picture.DisplayPad {
 			copy := *b
@@ -128,13 +140,17 @@ func lookOf(b *layout.Button) (look keyLook, settled bool) {
 	if b == nil {
 		return keyLook{}, true
 	}
+	look, settled = keyLook{button: true}, true
 	if b.Picture != "" {
-		look = keyLook{button: true, picture: b.Picture, crop: b.Crop}
+		look.picture, look.crop = b.Picture, b.Crop
 		look.pictureFile, settled = stampOf(b.Picture)
-		return look, settled
+		if !b.PictureText {
+			return look, settled
+		}
 	}
-	look, settled = keyLook{button: true, symbol: b.Symbol, style: b.Style(nil)}, true
+	look.style = b.Style(nil)
 	if b.Symbol != "" {
+		look.symbol = b.Symbol
 		look.symbolFile, settled = stampOf(b.Symbol)
 	}
 	if b.Font != "" && !picture.IsBuiltinFont(b.Font) {

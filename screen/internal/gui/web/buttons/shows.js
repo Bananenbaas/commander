@@ -20,6 +20,16 @@
     var typed = F.row(words.textOnButton, input);
     var off = ctx.api.el("p", "note", words.textOff);
     var picked = "";
+    var photo = null;
+    var crop = null;
+    var over = F.choice({
+      key: "pop:over", onPick: putOver,
+      options: ["nothing", "text"].concat(ctx.device.can.value ? ["plugin"] : []).map(function (id) {
+        return { id: id, name: words[id] };
+      })
+    });
+    var row = F.row(ctx.words.picture.on, over.node);
+    row.node.hidden = true;
     var hosted = null;
     var ended = false;
     kinds.node.classList.add("bkinds");
@@ -30,7 +40,31 @@
     }));
     typed.node.insertBefore(off, typed.node.lastElementChild);
     node.appendChild(kinds.node);
+    node.appendChild(row.node);
     node.appendChild(typed.node);
+
+    function putOver(id) {
+      ctx.edit(["picture", "title", "plugin"], function (w) {
+        if (id !== "nothing") {
+          w.asText = true;
+          if (!w.over && w.own && w.titleX === w.own.x && w.titleY === w.own.y && !w.titleOnKey) {
+            w.titleX = w.titleY = null;
+          }
+        }
+        w.over = id === "nothing" ? "" : id;
+      });
+      if (id !== "nothing") {
+        focus();
+      }
+    }
+
+    function onPicture() {
+      return shown() === "picture" && !!work.picture.path;
+    }
+
+    function content() {
+      return onPicture() ? work.over : shown();
+    }
 
     function isOffered(kind) {
       var now = work.kept.picture ? "picture" : work.kept.plugin || work.only ? "plugin" : "text";
@@ -43,7 +77,9 @@
 
     function type(text) {
       ctx.edit(["title", "picture"], function (w) {
-        w.show = w.wants = "text";
+        if (w.show !== "picture" || picked === "text") {
+          w.show = w.wants = "text";
+        }
         w.text = text;
         w.by.text = "user";
         w.isSmaller = false;
@@ -63,11 +99,12 @@
           w.by.text = "value";
         }
       });
-      if (!hosted || !hosted.part.begin || has) {
+      var part = kind === "picture" ? photo : hosted && hosted.part;
+      if (!part || !part.begin || has) {
         focus();
         return;
       }
-      var chosen = hosted.part.begin();
+      var chosen = part.begin();
       if (chosen) {
         chosen.then(function () {
           goBack(kind);
@@ -88,14 +125,15 @@
     }
 
     function host(kind) {
-      if (hosted && hosted.kind !== kind) {
+      var overlay = kind === "picture";
+      var make = overlay ? work.over === "plugin" && P.value : P[KINDS[kind].part];
+      if (hosted && (hosted.kind !== kind || !make)) {
         hosted.part.end();
         hosted.part.node.remove();
         hosted = null;
       }
-      var make = P[KINDS[kind].part];
       if (!hosted && make) {
-        hosted = { kind: kind, part: make.create(ctx) };
+        hosted = { kind: kind, part: make.create(ctx, overlay) };
         node.appendChild(hosted.part.node);
       }
       if (hosted) {
@@ -109,8 +147,27 @@
       }
       var kind = shown();
       kinds.set(kind);
-      typed.node.hidden = kind !== "text";
-      if (kind === "text") {
+      if (photo && kind !== "picture") {
+        crop.end();
+        crop.node.remove();
+        photo.end();
+        photo.node.remove();
+        photo = null;
+      }
+      if (!photo && kind === "picture") {
+        photo = P.picture.create(ctx);
+        node.insertBefore(photo.node, row.node);
+        crop = P.crop.create(ctx);
+        node.insertBefore(crop.node, row.node);
+      }
+      if (photo) {
+        photo.refresh();
+        crop.refresh();
+      }
+      row.node.hidden = !onPicture();
+      over.set(work.over || "nothing");
+      typed.node.hidden = content() !== "text";
+      if (!typed.node.hidden) {
         F.setValue(input, work.text);
         sayText();
       }
@@ -119,15 +176,17 @@
 
     function sayText() {
       off.hidden = work.asText;
-      typed.say(ctx.errors("title") || (work.show !== "plugin" && work.show !== "picture" && ctx.isCut() ? words.tooLong : ""));
+      typed.say(ctx.errors("title") || (!window.CommanderButtonWork.usesValue(work) && ctx.isCut() ? words.tooLong : ""));
     }
 
     function focus() {
-      if (shown() === "text") {
+      if (content() === "text") {
         input.focus();
         input.select();
       } else if (hosted) {
         hosted.part.focus();
+      } else if (photo) {
+        photo.focus();
       }
       if (!node.contains(document.activeElement)) {
         kinds.node.querySelector("[tabindex='0']").focus();
@@ -137,18 +196,22 @@
     return {
       node: node, refresh: refresh, focus: focus,
       drawn: function () {
-        if (shown() === "text") {
+        if (content() === "text") {
           sayText();
         }
       },
       isOpen: function () {
-        return picked === "plugin";
+        return picked === "plugin" || onPicture() && work.over === "plugin" && !work.value.id;
       },
       back: function () {
         return !!hosted && !!hosted.part.back && hosted.part.back();
       },
       end: function () {
         ended = true;
+        if (photo) {
+          crop.end();
+          photo.end();
+        }
         if (hosted) {
           hosted.part.end();
         }

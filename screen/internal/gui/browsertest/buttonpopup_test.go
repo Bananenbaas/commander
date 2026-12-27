@@ -392,7 +392,7 @@ func TestProblemsInThePopup(t *testing.T) {
 	p.lightsX()
 	clicking(keyed("pop:step:2"), popupSave)(p)
 	same(t, "the step with the problem", p.steps()[0], "What this button shows now")
-	same(t, "the line under the text", p.say(popup+" .bfield .error"), "The text is too long.")
+	same(t, "the line under the text", p.say(popup+" .bfield:not([hidden]) .error"), "The text is too long.")
 	same(t, "the line in the foot", p.footSays(), "")
 	var invalid string
 	p.js(`(function (n) { return n.getAttribute("aria-invalid") + " " + document.getElementById(n.getAttribute("aria-describedby")).textContent; }(document.querySelector('[data-key="pop:text"]')))`, &invalid)
@@ -400,7 +400,7 @@ func TestProblemsInThePopup(t *testing.T) {
 	p.focus("after the problem", "pop:text")
 	p.write(popupText, "Y")
 	p.forward(time.Second)
-	same(t, "the line under the text after a change", p.say(popup+" .bfield .error"), "")
+	same(t, "the line under the text after a change", p.say(popup+" .bfield:not([hidden]) .error"), "")
 
 	p.next("saveDeviceProfile", problem(0, "action", "The key is unknown."))
 	clicking(popupSave)(p)

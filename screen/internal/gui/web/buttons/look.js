@@ -280,7 +280,7 @@
 
     function shown() {
       if (work.show === "picture") {
-        return work.over ? [font] : [];
+        return work.over ? [ink, font] : [];
       }
       return [icons].concat(work.symbol ? size : [], work.symbol || work.frame ? colors : [], window.CommanderButtonWork.hasWords(work) ? [ink, font] : []);
     }
@@ -297,7 +297,9 @@
         });
       },
       focus: function () {
-        icons.focus();
+        if (work.show !== "picture") {
+          icons.focus();
+        }
       },
       end: function () {}
     };

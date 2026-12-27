@@ -68,8 +68,8 @@
       node: node, drawn: sayFull,
       refresh: function () {
         var isWhole = value.whole !== null;
-        var isValue = work.show === "plugin";
-        node.hidden = !work.asText || Work.kindOf(work) !== "plugin";
+        var isValue = Work.usesValue(work);
+        node.hidden = !work.asText || (!isValue && Work.kindOf(work) !== "plugin");
         only.node.hidden = isValue;
         pair.hidden = !isValue || isWhole;
         one.hidden = !isValue || !isWhole;

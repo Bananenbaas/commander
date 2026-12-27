@@ -13,7 +13,7 @@ import (
 func init() {
 	comparedTests = append(comparedTests,
 		TestLookOfSeveralButtons, TestSwitchesOfSeveral, TestSeveralKeepTheirText, TestSeveralAreSavedInOneCall, TestMixedGivesEachItsOwn, TestRowsOfSeveral, TestIconSizeOfSeveral,
-		TestPicturesStayAsTheyAre, TestFontOfSeveral, TestAnyColorForSeveral, TestCancelOfSeveral, TestSeveralChangedOutside, TestSaveOfSeveralFails, TestSeveralWhenTheWindowCloses,
+		TestPicturesStayAsTheyAre, TestSeveralPicturesWithText, TestFontOfSeveral, TestAnyColorForSeveral, TestCancelOfSeveral, TestSeveralChangedOutside, TestSaveOfSeveralFails, TestSeveralWhenTheWindowCloses,
 		TestSeveralStayWhenThePageGoes, TestSeveralKeepHowTheyRun, TestValuesOfSeveral, TestPreviewOfSeveral, TestSeveralByKeyboard,
 	)
 }
@@ -258,6 +258,20 @@ func TestPicturesStayAsTheyAre(t *testing.T) {
 	same(t, "the switches", p.switches(), []string{"Show text: true", "Show frame: true"})
 	clicking(paint("yellow"), frameSwitch, popupSave)(p)
 	same(t, "what is saved", p.sent("color", "frame"), `0 "#FFD23F" false; 1 "#FF9A3D" false; 2 "#FFD23F" false; 4 "#123456" true; 6 "#3DDC84" true`)
+}
+
+func TestSeveralPicturesWithText(t *testing.T) {
+	each(t, bothDevices, func(t *testing.T, c onDevice) {
+		p := lookOfSeveral(t, c, []object{
+			aButton(0, "Gear", aPicture(object{"title": "Gear", "pictureText": true})),
+			aButton(1, "Map", aPicture(object{"title": "Map", "pictureText": true})),
+			aButton(2, "", aPicture(nil)),
+		}, 0, 1, 2)
+		same(t, "rows", p.rowsOfTheLook(), "Text color, Font")
+		same(t, "switches", len(p.switches()), 0)
+		clicking(textSize("large"), keyed("pop:text-color:red"), popupSave)(p)
+		same(t, "text sizes", p.sent("titleSize"), `0 "large"; 1 "large"; 2 ""`)
+	})
 }
 
 func TestFontOfSeveral(t *testing.T) {

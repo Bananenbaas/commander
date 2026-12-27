@@ -40,10 +40,12 @@
     return {
       node: node,
       refresh: function () {
-        node.hidden = work.show === "picture";
+        var picture = work.show === "picture";
+        texts.node.hidden = frame.node.hidden = picture;
         texts.set(work.asText);
         frame.set(work.frame);
         back.hidden = !Work.hasWords(work) || !C.isMoved(work, ctx.device);
+        node.hidden = picture && back.hidden;
         now.ask();
       },
       focus: function () {},

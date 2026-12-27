@@ -28,6 +28,9 @@ func (m *Manager) Fill(b layout.Button) layout.Button {
 		b.Color = *v.Color
 	}
 	if has && v.Picture != "" {
+		if b.PictureText {
+			b.PictureText, b.Crop = false, picture.Crop{}
+		}
 		b.Picture, b.Symbol, b.Title = v.Picture, "", ""
 		return b
 	}
@@ -39,7 +42,10 @@ func (m *Manager) Fill(b layout.Button) layout.Button {
 	if b.HideTitle {
 		text = ""
 	}
-	b.Picture, b.Title = "", text
+	if !b.PictureText {
+		b.Picture = ""
+	}
+	b.Title = text
 	b.Title, b.TitleSize = picture.FitTitle(b.Style(nil).OnPad())
 	return b
 }

@@ -15,7 +15,7 @@ func TestCropFieldsRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, "p.png", "a picture")
 	f := &File{Profile: 0, Buttons: []FileButton{
-		{Page: 1, Position: 0, Picture: "p.png", PictureZoom: fptr(2.5), PictureX: fptr(0.25), PictureY: fptr(1), Action: []string{"A"}},
+		{Page: 1, Position: 0, Picture: "p.png", PictureText: true, PictureZoom: fptr(2.5), PictureX: fptr(0.25), PictureY: fptr(1), Action: []string{"A"}},
 		{Page: 1, Position: 1, Picture: "p.png", PictureZoom: fptr(3), Action: []string{"B"}},
 		{Page: 1, Position: 2, Picture: "p.png", Action: []string{"C"}},
 	}}
@@ -24,6 +24,9 @@ func TestCropFieldsRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(data)
+	if strings.Count(text, "picture_text = true\n") != 1 || strings.Count(text, "picture_text") != 1 {
+		t.Fatal(text)
+	}
 	for _, want := range []string{"picture_zoom = 2.5\n", "picture_x = 0.25\n", "picture_y = 1.0\n", "picture_zoom = 3.0\n"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("encoded file lacks %q:\n%s", want, text)
@@ -51,6 +54,9 @@ func TestCropFieldsRoundTrip(t *testing.T) {
 		{},
 	}
 	for i, w := range want {
+		if bs[i].PictureText != (i == 0) {
+			t.Fatalf("button %d: picture text %v", i, bs[i].PictureText)
+		}
 		if bs[i].Crop != w {
 			t.Errorf("button %d: crop %+v, want %+v", i, bs[i].Crop, w)
 		}
@@ -72,6 +78,9 @@ func TestCropFieldsRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if !pad.Buttons["desktop.toml"][0].PictureText {
+		t.Fatal("lost picture text")
+	}
 	if got := pad.Buttons["desktop.toml"][0].Crop; got != want[0] {
 		t.Errorf("DisplayPad button crop %+v, want %+v", got, want[0])
 	}
@@ -82,7 +91,9 @@ func TestCropFieldsRefused(t *testing.T) {
 	write(t, dir, "p.png", "a picture")
 	pic := "picture = \"p.png\"\n"
 	cases := []struct{ extra, want string }{
+		{"picture_text = true\n", "picture_text needs a picture"},
 		{pic + "picture_zoom = 0.5\n", "picture_zoom must be 1 to 64, got 0.5"},
+		{"picture_text = true\n", "picture_text needs a picture"},
 		{pic + "picture_zoom = 0\n", "picture_zoom must be 1 to 64, got 0"},
 		{pic + "picture_zoom = 64.5\n", "picture_zoom must be 1 to 64, got 64.5"},
 		{pic + "picture_zoom = nan\n", "picture_zoom must be 1 to 64"},

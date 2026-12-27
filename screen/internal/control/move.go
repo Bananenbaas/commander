@@ -184,6 +184,9 @@ func place(mode, from string, page, position int, source []buttonJSON, to string
 	if to != devicePad {
 		if b.Plugin != "" && b.Title == "" {
 			b.Title = nameBeforeValue(b.PluginText)
+			if b.Title == "" {
+				b.PictureText = false
+			}
 		}
 		b.Plugin, b.PluginValue, b.PluginText, b.TitleOnKey = "", "", "", false
 	}

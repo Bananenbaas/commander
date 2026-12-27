@@ -113,6 +113,9 @@
   }
 
   function beside(ctx, work) {
+    if (work.show === "picture" && work.over) {
+      return { device: ctx.device.id, pictureText: true, titleX: work.titleX, titleY: work.titleY, titleOnKey: work.titleOnKey };
+    }
     var look = work.frame ? {} : { frame: false, symbol: work.symbol };
     if (!ctx.device.frame) {
       return look;

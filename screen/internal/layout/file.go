@@ -49,6 +49,7 @@ type FileButton struct {
 	Color       string   `toml:"color,omitempty"`
 	Symbol      string   `toml:"symbol,omitempty"`
 	Picture     string   `toml:"picture,omitempty"`
+	PictureText bool     `toml:"picture_text,omitempty"`
 	PictureZoom *float64 `toml:"picture_zoom,omitempty"`
 	PictureX    *float64 `toml:"picture_x,omitempty"`
 	PictureY    *float64 `toml:"picture_y,omitempty"`

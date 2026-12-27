@@ -67,10 +67,10 @@ func Decide(old, new *layout.Profile) Change {
 		if !ok {
 			return Apply
 		}
-		if o.Label != b.Label || o.Picture != b.Picture || o.Crop != b.Crop {
+		if o.Label != b.Label || o.Picture != b.Picture || o.PictureText != b.PictureText || o.Crop != b.Crop {
 			return Apply
 		}
-		if o.Picture == "" && (o.Style(nil) != b.Style(nil) || o.Symbol != b.Symbol || !reflect.DeepEqual(o.Shows, b.Shows)) {
+		if (o.Picture == "" || o.PictureText) && (o.Style(nil) != b.Style(nil) || o.Symbol != b.Symbol || !reflect.DeepEqual(o.Shows, b.Shows)) {
 			return Apply
 		}
 		if o.Mode != b.Mode || o.State != b.State || o.Confirm != b.Confirm || !reflect.DeepEqual(o.ConfirmOff, b.ConfirmOff) || !reflect.DeepEqual(o.Action, b.Action) {

@@ -23,19 +23,20 @@ func errorAt(page, position int, fe *layout.FieldError) buttonErrorOut {
 }
 
 type titleJSON struct {
-	Device     string   `json:"device"`
-	Frame      *bool    `json:"frame"`
-	HideTitle  bool     `json:"hideTitle"`
-	SymbolSize *int     `json:"symbolSize"`
-	TitleColor *string  `json:"titleColor"`
-	Symbol     string   `json:"symbol"`
-	Title      string   `json:"title"`
-	TitleX     *float64 `json:"titleX"`
-	TitleY     *float64 `json:"titleY"`
-	TitleOnKey bool     `json:"titleOnKey"`
-	TitleSize  string   `json:"titleSize"`
-	Font       string   `json:"font"`
-	Name       bool     `json:"name"`
+	PictureText bool     `json:"pictureText"`
+	Device      string   `json:"device"`
+	Frame       *bool    `json:"frame"`
+	HideTitle   bool     `json:"hideTitle"`
+	SymbolSize  *int     `json:"symbolSize"`
+	TitleColor  *string  `json:"titleColor"`
+	Symbol      string   `json:"symbol"`
+	Title       string   `json:"title"`
+	TitleX      *float64 `json:"titleX"`
+	TitleY      *float64 `json:"titleY"`
+	TitleOnKey  bool     `json:"titleOnKey"`
+	TitleSize   string   `json:"titleSize"`
+	Font        string   `json:"font"`
+	Name        bool     `json:"name"`
 }
 
 func (s *Service) styleOf(t titleJSON) (picture.Style, error) {
@@ -45,6 +46,7 @@ func (s *Service) styleOf(t titleJSON) (picture.Style, error) {
 	}
 	b, err := layout.PreviewButton(s.d.Dir, fb)
 	b.Symbol = t.Symbol
+	b.PictureText = t.PictureText
 	style := b.Style(nil)
 	if t.Device == devicePad {
 		style = style.OnPad()
@@ -69,11 +71,11 @@ func (s *Service) fitName(t titleJSON) (title, size string, err error) {
 }
 
 func (s *Service) titleThatFits(b buttonJSON, device string) string {
-	if b.Picture != "" || b.Plugin != "" || b.HideTitle {
+	if b.Picture != "" && !b.PictureText || b.Plugin != "" || b.HideTitle {
 		return b.Title
 	}
 	title, err := s.cutTitle(titleJSON{
-		Device: device, Title: b.Title, TitleX: b.TitleX, TitleY: b.TitleY, TitleOnKey: b.TitleOnKey, TitleSize: b.TitleSize, Font: b.Font,
+		PictureText: b.PictureText, Device: device, Title: b.Title, TitleX: b.TitleX, TitleY: b.TitleY, TitleOnKey: b.TitleOnKey, TitleSize: b.TitleSize, Font: b.Font,
 		Frame: b.Frame, Symbol: b.Symbol, SymbolSize: b.SymbolSize, TitleColor: b.TitleColor,
 	})
 	if err != nil || title == b.Title {
@@ -86,7 +88,7 @@ func (s *Service) titleThatFits(b buttonJSON, device string) string {
 }
 
 func cutToFit(b *layout.Button, onPad bool) bool {
-	if b.Picture != "" || b.HideTitle {
+	if b.Picture != "" && !b.PictureText || b.HideTitle {
 		return false
 	}
 	style := b.Style(nil)

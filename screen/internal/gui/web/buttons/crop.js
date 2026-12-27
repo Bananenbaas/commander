@@ -14,12 +14,12 @@
   }
 
   function titlePlace(at) {
-    var own = at.frame !== false ? BAND : at.symbol ? UNDER_THE_ICON : MIDDLE;
+    var own = at.show === "picture" ? UNDER_THE_ICON : at.frame !== false ? BAND : at.symbol ? UNDER_THE_ICON : MIDDLE;
     return hasPlace(at) ? { x: at.titleX, y: at.titleY } : { x: own.x, y: own.y };
   }
 
   function ownPlace(work, device) {
-    return work.symbol ? null : device.newTitle;
+    return work.show === "picture" || work.symbol ? null : device.newTitle;
   }
 
   function isAt(work, at) {

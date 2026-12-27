@@ -184,7 +184,7 @@
         return false;
       }
       plugins = now;
-      var next = Offers.sets(now, o.what, o.canShow);
+      var next = Offers.sets(now, o.what, o.canShow, o.valuesOnly);
       if (timer && JSON.stringify(next) === JSON.stringify(sets)) {
         return false;
       }

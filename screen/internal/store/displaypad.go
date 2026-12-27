@@ -79,16 +79,16 @@ func SavePadButtons(dir, name, base string, buttons []layout.PadButton) (Result,
 }
 
 type padTitle struct {
-	text, size, font            string
-	placed, onKey, free, symbol bool
+	text, size, font                         string
+	placed, onKey, free, symbol, pictureText bool
 }
 
 func padTitleOf(b layout.PadButton) (title padTitle, shown bool) {
 	title = padTitle{
-		text: b.Title, size: b.TitleSize, font: b.Font, placed: b.TitleX != nil, onKey: b.TitleOnKey,
+		pictureText: b.PictureText, text: b.Title, size: b.TitleSize, font: b.Font, placed: b.TitleX != nil, onKey: b.TitleOnKey,
 		free: b.Frame != nil && !*b.Frame, symbol: b.Symbol != "",
 	}
-	return title, b.Picture == "" && b.Plugin == "" && !b.HideTitle
+	return title, (b.Picture == "" || b.PictureText) && b.Plugin == "" && !b.HideTitle
 }
 
 func checkPadButtons(dir string, had []layout.FileButton, buttons []layout.PadButton) error {

@@ -182,7 +182,7 @@
   }
 
   function hasLook(button) {
-    return !button.picture;
+    return !button.picture || !!button.pictureText;
   }
 
   function look(button) {
@@ -191,6 +191,9 @@
       "pictureY", "plugin", "pluginValue", "pluginText", "frame", "hideTitle", "symbolSize", "titleColor", "titleOnKey"].forEach(function (key) {
       out[key] = button[key];
     });
+    if (button.pictureText) {
+      out.pictureText = true;
+    }
     return out;
   }
 

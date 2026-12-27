@@ -107,7 +107,15 @@
     function factsOf(button) {
       var isIconOnly = button.hideTitle || button.plugin && !button.pluginText;
       var what = [whatFact(button, isIconOnly)];
-      return button.picture ? what : what.concat(
+      if (button.picture) {
+        if (button.pictureText) {
+          var name = button.plugin ? nameIn(plugin(button.plugin).values, button.pluginValue) : button.title;
+          what.push(fact("text", W.picture.on, button.plugin ? button.plugin + "/" + button.pluginValue : button.title, name));
+          what.push(fact("font", W.looks.font, button.font, button.font ? plainName(button.font) : W.looks.fonts[0]));
+        }
+        return what;
+      }
+      return what.concat(
         isIconOnly && button.plugin ? fact("text", W.shows.text, "", "") : [],
         iconFact(button),
         button.symbol || button.frame !== false ? colorFact(button) : [],

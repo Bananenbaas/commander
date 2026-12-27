@@ -33,6 +33,7 @@ type rawButton struct {
 	Color       string   `toml:"color"`
 	Symbol      string   `toml:"symbol"`
 	Picture     string   `toml:"picture"`
+	PictureText bool     `toml:"picture_text"`
 	PictureZoom *float64 `toml:"picture_zoom"`
 	PictureX    *float64 `toml:"picture_x"`
 	PictureY    *float64 `toml:"picture_y"`
@@ -54,7 +55,7 @@ func rawOf(b FileButton) rawButton {
 		TitleX: b.TitleX, TitleY: b.TitleY, TitleOnKey: b.TitleOnKey, TitleSize: b.TitleSize, Font: b.Font,
 		Frame: b.Frame, HideTitle: b.HideTitle, SymbolSize: b.SymbolSize, TitleColor: b.TitleColor,
 		Label: b.Label, Color: b.Color, Symbol: b.Symbol, Picture: b.Picture,
-		PictureZoom: b.PictureZoom, PictureX: b.PictureX, PictureY: b.PictureY,
+		PictureText: b.PictureText, PictureZoom: b.PictureZoom, PictureX: b.PictureX, PictureY: b.PictureY,
 		Action: b.Action, Mode: b.Mode, State: b.State, Confirm: b.Confirm, ConfirmOff: b.ConfirmOff,
 		Plugin: b.Plugin, PluginValue: b.PluginValue, PluginText: b.PluginText,
 	}

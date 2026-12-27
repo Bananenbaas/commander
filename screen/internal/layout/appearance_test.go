@@ -112,7 +112,7 @@ func TestLoadedButtonFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	icon.Dim = true
-	b.Picture, b.Symbol = b.Symbol, ""
+	b.Picture, b.Symbol, b.PictureText = b.Symbol, "", true
 	b.PictureZoom, b.PictureX, b.PictureY = new(2.5), new(0.4), new(0.6)
 	b.Mode, b.Confirm, b.ConfirmOff, b.Action = "hold", "", nil, []string{"A"}
 	photo, err := buildButton(dir, rawOf(b), false, true)
@@ -219,6 +219,19 @@ func TestOmitButtonDefaults(t *testing.T) {
 		t.Errorf("%s: %v", data, err)
 	}
 }
+
+func TestPictureButtonBytes(t *testing.T) {
+	const saved = "[[button]]\npage = 1\nposition = 0\ntitle = \"Lights\"\npicture = \"sky.png\"\naction = [\"A\"]\n"
+	f, err := DecodeProfileFile([]byte(Header + "\n" + saved))
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := f.Encode()
+	if err != nil || string(data) != Header+"\n"+saved {
+		t.Fatalf("%s, %v", data, err)
+	}
+}
+
 func TestButtonChoicesWaitWithAPicture(t *testing.T) {
 	b := FileButton{Page: 1, Position: 0, Picture: "g.png", Frame: new(false), HideTitle: true, SymbolSize: new(85), TitleColor: new("#FF9A3C")}
 	p := ProfileFile{Buttons: []FileButton{b}}
