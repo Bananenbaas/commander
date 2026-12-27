@@ -25,11 +25,11 @@ func TestDragSeveralOntoAProfile(t *testing.T) {
 	}
 	each(t, map[string]drag{
 		"move on the KB7": {"KB7", 0, "profile:0", "Gear Boost Hail Gear Lamp Boost Map Hail - - - -", "3 5 7",
-			"Moved 3 buttons to Desktop, page 1. / Save / Discard", "kb7 1 v1: 1:4 Lamp, 1:6 Map"},
+			"Moved 3 buttons to Desktop, page 1. / Undo / Save / Discard", "kb7 1 v1: 1:4 Lamp, 1:6 Map"},
 		"copy on the KB7": {"KB7", withCtrl, "profile:0", "Gear Boost Hail Gear Lamp Boost Map Hail - - - -", "3 5 7",
-			"Copied 3 buttons to Desktop, page 1. / Save / Discard", ""},
+			"Copied 3 buttons to Desktop, page 1. / Undo / Save / Discard", ""},
 		"move on the DisplayPad": {"DisplayPad", 0, "displaypad:game:desktop", "Gear Boost Hail Gear Lamp Boost Map Hail - - - -", "3 5 7",
-			"Moved 3 buttons to Desktop. / Save / Discard", "displaypad profiles/space-trader.toml v1: 1:4 Lamp, 1:6 Map"},
+			"Moved 3 buttons to Desktop. / Undo / Save / Discard", "displaypad profiles/space-trader.toml v1: 1:4 Lamp, 1:6 Map"},
 	}, func(t *testing.T, c drag) {
 		p := onSeveral(t, bothDevices[c.on], screen{})
 		selecting(0, 1, 2)(p)
@@ -133,7 +133,7 @@ func TestSeveralWaitForASave(t *testing.T) {
 	p.release("saveDeviceProfile", 1)
 	p.forward(time.Second)
 	same(t, "the calls after the save", len(p.asked("placeButton")), 1)
-	p.bar("after the save", "Moved 3 buttons to Desktop, page 1. / Save / Discard")
+	p.bar("after the save", "Moved 3 buttons to Desktop, page 1. / Undo / Save / Discard")
 }
 
 func TestOneOfSeveralIsSentElsewhere(t *testing.T) {

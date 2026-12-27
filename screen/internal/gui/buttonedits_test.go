@@ -9,7 +9,7 @@ import (
 
 func TestUndoOnTheButtonDraft(t *testing.T) {
 	setup := "var window = {};\n"
-	for _, script := range []string{"words", "draft", "landing", "edits"} {
+	for _, script := range []string{"words", "draft", "landing", "history", "edits"} {
 		setup += page(t, "buttons/"+script+".js")
 	}
 	got := pageSays(t, "buttons/edits.js", setup, nil, `
@@ -19,7 +19,7 @@ var a = { page: 1, position: 0, title: "A", steps: [], confirmOff: { page: 1, po
 var b = { page: 1, position: 1, title: "B", steps: [] };
 var c = { page: 1, position: 2, title: "C", steps: [] };
 var state = {
-	profile: 1, saved: { buttons: [a, b, c] }, draft: D.copy([a, b, c]), faults: [],
+	device: "test", profile: 1, others: [], queued: [], saved: { buttons: [a, b, c] }, draft: D.copy([a, b, c]), faults: [],
 	edit: function () {}, leave: function () {}, changed: function () {}, sending: function () { return []; }, say: function (text) { state.said = text; }
 };
 var ed = window.CommanderButtonEdits.create(device, state);
@@ -42,8 +42,10 @@ out.push(names());
 ed.drop("copy", 1, [a], 0, 4);
 out.push(names(), !!here(4).confirmOff);
 var saved = ed.checkpoint();
+var sent = D.copy(state.draft);
 ed.remove([here(0)]);
-saved();
+state.saved = { buttons: sent };
+saved([{ device: "test", profile: 1, buttons: sent }]);
 ed.undo();
 out.push(names(), ed.canUndo());
 ed.remove([here(4)]);
@@ -62,7 +64,7 @@ out.push(ed.canUndo(), names());
 
 func TestMoveToAnotherPageOnTheButtonDraft(t *testing.T) {
 	setup := "var window = {};\n"
-	for _, script := range []string{"words", "draft", "landing", "edits"} {
+	for _, script := range []string{"words", "draft", "landing", "history", "edits"} {
 		setup += page(t, "buttons/"+script+".js")
 	}
 	got := pageSays(t, "buttons/edits.js", setup, nil, `
@@ -71,7 +73,7 @@ var device = { columns: 3, rows: 2, pages: [1, 2], missing: [{ page: 2, position
 function button(page, position, title) { return { page: page, position: position, title: title, steps: [] }; }
 var all = [button(1, 0, "A"), button(1, 1, "B"), button(1, 4, "C"), button(2, 0, "D")];
 var state = {
-	profile: 1, saved: { buttons: all }, draft: D.copy(all), faults: [button(1, 1, "fault")],
+	device: "test", profile: 1, others: [], queued: [], saved: { buttons: all }, draft: D.copy(all), faults: [button(1, 1, "fault")],
 	edit: function () {}, leave: function () {}, changed: function () {}, sending: function () { return []; }, say: function (text) { state.said = text; }
 };
 var ed = window.CommanderButtonEdits.create(device, state);

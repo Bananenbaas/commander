@@ -43,8 +43,8 @@ func (p *page) profileUp() {
 
 func TestCopySeveralToAnotherProfile(t *testing.T) {
 	each(t, map[string]struct{ how, heading, own, bar string }{
-		"copy": {copyButton, "Copy 3 buttons to", "", "Copied 3 buttons to Desktop, page 1. / Save / Discard"},
-		"move": {moveButton, "Move 3 buttons to", " and kb7 1 v1: 1:4 Lamp, 1:6 Map", "Moved 3 buttons to Desktop, page 1. / Save / Discard"},
+		"copy": {copyButton, "Copy 3 buttons to", "", "Copied 3 buttons to Desktop, page 1. / Undo / Save / Discard"},
+		"move": {moveButton, "Move 3 buttons to", " and kb7 1 v1: 1:4 Lamp, 1:6 Map", "Moved 3 buttons to Desktop, page 1. / Undo / Save / Discard"},
 	}, func(t *testing.T, c struct{ how, heading, own, bar string }) {
 		p := onSeveral(t, bothDevices["KB7"], screen{})
 		p.sendingSeveral(c.how, 0, 1, 2)
@@ -131,7 +131,7 @@ func TestMoveSeveralToTheDisplayPad(t *testing.T) {
 	same(t, "the preview", p.goals(), "(Power) (Shields) (Engines) (Fuel) (Chat) - (Map) Gear Boost Hail - (Desktop)")
 	clicking(goal(7))(p)
 	same(t, "the buttons that stay", p.titlesShown(), "- - - - Lamp - Map - - - - -")
-	p.bar("after the choice", "Moved 3 buttons to Desktop on the DisplayPad. / Save / Discard")
+	p.bar("after the choice", "Moved 3 buttons to Desktop on the DisplayPad. / Undo / Save / Discard")
 	same(t, "what was left out", p.say(".bsaid"), "The DisplayPad can't show the KB7's small labels under these buttons, so the labels were left out. / The DisplayPad doesn't have the status light \"Radio\", so that step was left out.")
 	clicking(saveButton)(p)
 	p.bar("after the save", "")
@@ -173,7 +173,7 @@ func TestSeveralValuesOnTheWayToTheKB7(t *testing.T) {
 		t.Errorf("the preview doesn't show the name: %q", places)
 	}
 	clicking(goal(8))(p)
-	p.bar("after the choice", "Moved 2 buttons to Desktop on the KB7, page 1. / Save / Discard")
+	p.bar("after the choice", "Moved 2 buttons to Desktop on the KB7, page 1. / Undo / Save / Discard")
 	same(t, "what stays", p.titlesShown(), "- button without text - - Lamp - Map - - - - -")
 	same(t, "the line under the cards", p.say(".bsaid"), "The KB7 can't show plugin values, so one button without steps stayed where it was.")
 	clicking(saveButton)(p)

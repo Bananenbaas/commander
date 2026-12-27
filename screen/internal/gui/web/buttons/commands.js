@@ -25,6 +25,18 @@
         grid.choose(at.page, at.position);
         grid.focus();
       }
+      if (at && at.turned) {
+        Promise.resolve().then(focusOnceRead);
+      }
+    }
+
+    function focusOnceRead() {
+      var held = document.activeElement;
+      store.read().then(function () {
+        if ([held, document.body].indexOf(document.activeElement) >= 0) {
+          grid.focus();
+        }
+      });
     }
 
     var words = window.CommanderButtonWords.page;

@@ -165,12 +165,13 @@
     function ask(job, own) {
       var sent = D.copy(s.draft);
       var other = own ? null : otherSide(job.to);
+      var there = other && other.buttons;
       return api.call("placeButton", asCall(job, sent, targetIn(own, other, sent))).then(function (res) {
         if (s.placing !== job) {
           return false;
         }
         var still = job.items.every(isStill);
-        if (still && !D.same(s.draft, sent)) {
+        if (still && (!D.same(s.draft, sent) || other && otherSide(job.to).buttons !== there)) {
           return ask(job, own);
         }
         s.placing = null;
@@ -248,19 +249,24 @@
     function put(res, job, other) {
       var to = job.to;
       var arrivals = res.arrivals || [res];
-      var was = { draft: s.draft, error: s.error, left: s.left };
+      var was = { draft: s.draft, there: other && other.buttons, error: s.error, left: s.left };
+      var step = null;
       s.draft = other ? res.source : res.target;
       if (other) {
         keepThere(res, to, other, arrivals);
         s.faults = s.faults.filter(function (fault) {
           return D.find(res.source, fault.page, fault.position);
         });
+        step = s.edits.sent(was.draft, job.items, other, was.there || other.base, arrivals);
         s.edit();
       } else {
         s.faults = arrivals.reduce(D.without, s.faults);
         s.edits.entry(was.draft, arrivals);
       }
       var turn = !!other && to.device === device.id && !s.queued.length && !s.grabbed && !!api.onPlaced && !!api.onPlaced(to.profile);
+      if (step) {
+        step.turned = turn;
+      }
       s.left = was.left;
       noteLeftOut(res, job, arrivals);
       if (was.error || s.left) {

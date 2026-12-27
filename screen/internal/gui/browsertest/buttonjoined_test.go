@@ -98,7 +98,7 @@ func TestShortenedTextAfterASave(t *testing.T) {
 		p.wake()
 		same(t, "the lines once it is read again", p.say(".bnote"), shortenedTo("Lights")+" / "+dragHint)
 		same(t, "the errors", p.seen().Errors, []string{})
-		p.bar("before the save", kb7Waits)
+		p.bar("before the save", undoWaits)
 		clicking(saveButton)(p)
 		p.bar("after the save", "")
 	})

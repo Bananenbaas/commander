@@ -201,7 +201,7 @@ func TestDragOntoAProfile(t *testing.T) {
 		same(t, "the profile", pressed, "profile:0")
 		same(t, "the chosen button", p.chosen(), "Row 3, column 2: Lights")
 		same(t, "the place that is marked", p.landed(), "place:7")
-		p.bar("after the drag", kb7Waits)
+		p.bar("after the drag", undoWaits)
 		clicking(saveButton)(p)
 		same(t, "the saves", p.saves(), []string{c.sent})
 		p.bar("after the save", "")
@@ -226,7 +226,7 @@ func TestDragOntoAFullProfile(t *testing.T) {
 func TestStateWhileAButtonIsDragged(t *testing.T) {
 	each(t, map[string]struct{ page, tab, to, bar string }{
 		"to an empty place": {"kb7", "buttons", "place:8", undoWaits},
-		"onto a profile":    {"kb7", "buttons", "profile:0", kb7Waits},
+		"onto a profile":    {"kb7", "buttons", "profile:0", undoWaits},
 		"on the DisplayPad": {"displaypad", "displaypad:buttons", "place:1", undoWaits},
 	}, func(t *testing.T, c struct{ page, tab, to, bar string }) {
 		p := open(t, screen{})
@@ -584,7 +584,7 @@ func TestPlacedOnAnotherDevice(t *testing.T) {
 	}
 	same(t, "the buttons", p.titlesShown(), firstPage)
 	same(t, "the lines", p.say(".bnote"), left+" / "+dragHint)
-	p.bar("after the copy", kb7Waits)
+	p.bar("after the copy", undoWaits)
 	p.put("copy", 1, "displaypad", "desktop")
 	same(t, "the lines after the next copy", p.say(".bnote"), dragHint)
 	p.fromNow()

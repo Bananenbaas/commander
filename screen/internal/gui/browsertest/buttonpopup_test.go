@@ -595,7 +595,7 @@ func TestPopupSaveAfterAPlacement(t *testing.T) {
 	p.forward(time.Second)
 	same(t, "the saves after that", p.saves(), []string{lightsSaved})
 	p.popupOpen("after that", false)
-	p.bar("after that", kb7Waits)
+	p.bar("after that", undoWaits)
 }
 
 func TestOldAnswersInThePopup(t *testing.T) {

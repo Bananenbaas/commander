@@ -149,7 +149,7 @@
         res = answered(res);
         s.error = late && s.error === said ? "" : s.error;
         if (res.ok) {
-          savedThrough();
+          savedThrough(sides);
         }
         if (res.ok && (late || mine !== s.shows)) {
           if (late && mine === s.shows) {
@@ -303,8 +303,10 @@
       }
       var sides = sending.sides(list, waiting);
       var outside = alone && s.outside;
+      var savedThrough = alone ? function () {} : s.edits.checkpoint();
       function tookLate(res) {
         if (res.ok) {
+          savedThrough(sides);
           s.draft = D.rebase(s.saved.buttons, s.draft, list);
           s.savedAs = res;
           s.savedOne = true;
@@ -324,6 +326,7 @@
         }
         if (from.shows !== s.shows) {
           if (res.ok) {
+            savedThrough(sides);
             sending.savedElsewhere(sides, res);
           }
           return answer("gone");

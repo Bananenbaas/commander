@@ -81,7 +81,11 @@ func TestChangeInAnotherProfileDuringASave(t *testing.T) {
 			same(t, "the errors", p.seen().Errors, []string{})
 			return
 		}
-		p.bar("after the save", kb7Waits)
+		bar := kb7Waits
+		if strings.HasPrefix(c.says, "Could not read") {
+			bar = undoWaits
+		}
+		p.bar("after the save", bar)
 		if said := p.say(".bnote"); !strings.HasPrefix(said, c.says) {
 			t.Errorf("the lines are %q, want %q", said, c.says)
 		}

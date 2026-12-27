@@ -56,7 +56,7 @@ func TestClosingTheWindowWhileAButtonIsPlaced(t *testing.T) {
 		same(t, "the saves", strings.Join(p.saves(), " | "), c.saved)
 		p.closed("after the answer", c.closes)
 		if !c.closes {
-			p.bar("after Keep editing", kb7Waits)
+			p.bar("after Keep editing", undoWaits)
 		}
 	})
 }

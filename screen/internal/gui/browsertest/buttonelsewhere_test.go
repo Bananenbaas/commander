@@ -54,7 +54,7 @@ func TestDragOntoAProfileOfTheDisplayPad(t *testing.T) {
 		same(t, "the profile shown", p.shownProfile(), deepDive)
 		same(t, "the chosen button", strings.HasSuffix(p.chosen(), ": Power"), true)
 		same(t, "the place that is marked", p.landed(), "place:5")
-		p.bar("after the drag", padWaits)
+		p.bar("after the drag", undoWaits)
 		clicking(saveButton)(p)
 		saves := p.saves()
 		if len(saves) != 1 || strings.Contains(saves[0], "space-trader") != (c.keys == 0) || !strings.Contains(saves[0], "displaypad profiles/deep-dive.toml") {
@@ -74,7 +74,7 @@ func TestDragOntoAProfileWithOtherChanges(t *testing.T) {
 	p.dragAndDrop(at(0), keyed("profile:0"), still)
 	same(t, "the profile shown", p.shownProfile(), "profile:1")
 	same(t, "the buttons", p.titlesShown(), "- Horn Map Radio Camera Reset Chat - - - - -")
-	p.bar("after the drag", "You have unsaved changes in Buttons and Lighting. / Save / Discard")
+	p.bar("after the drag", "You have unsaved changes in Buttons and Lighting. / Undo / Save / Discard")
 	p.fromNow()
 	clicking(saveButton)(p)
 	same(t, "the calls", p.savesAsked(), "saveBegin saveDeviceProfiles saveDeviceLight saveEnd")

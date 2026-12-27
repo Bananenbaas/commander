@@ -17,7 +17,7 @@
     var told = [];
     var landing = [];
     var s = {
-      profile: -1, shows: 0, saved: null, draft: [], others: [], held: null, placing: null, queued: [], grabbed: null, saving: null,
+      device: device.id, profile: -1, shows: 0, saved: null, draft: [], others: [], held: null, placing: null, queued: [], grabbed: null, saving: null,
       savedAs: null, savedOne: false, savingOne: false, outside: false, clashes: 0, opened: null, problem: "", error: "", left: "", said: "", faults: []
     };
 
@@ -67,6 +67,13 @@
       });
     };
     s.nameOf = nameOf;
+    s.isThere = function (side) {
+      return api.targets().some(function (d) {
+        return d.id === side.device && d.profiles.some(function (p) {
+          return p.id === side.profile;
+        });
+      });
+    };
     s.whereIs = function (side) {
       var name = nameOf(side) || words.thatProfile;
       return side.device === device.id ? name : words.on(name, api.names.inSentence(side.device));
@@ -207,11 +214,14 @@
       }
       var keep = s.others.concat(s.held || []);
       var gone = s.placing || s.queued[0];
+      var left = s.saved && {
+        device: device.id, profile: s.profile, file: s.saved.file, name: s.saved.name, version: s.saved.version, states: s.saved.states || [],
+        buttons: s.draft, base: s.saved.buttons, clashed: s.outside
+      };
       if (s.edited()) {
-        keep.push({
-          device: device.id, profile: s.profile, file: s.saved.file, name: s.saved.name, version: s.saved.version, states: s.saved.states || [],
-          buttons: s.draft, base: s.saved.buttons, clashed: s.outside
-        });
+        keep.push(left);
+      } else if (left) {
+        s.edits.rest(left);
       }
       reading();
       latest = Promise.resolve(false);
@@ -247,7 +257,9 @@
     var device = api.device;
     var s = makeState(api, device);
     var read = reader(api, device, s);
-    var edits = window.CommanderButtonEdits.create(device, s);
+    var edits = window.CommanderButtonEdits.create(device, s, function (profile) {
+      return !!api.onPlaced && !!api.onPlaced(profile);
+    });
     s.edits = edits;
     var sending = window.CommanderButtonSending.create(api, device, s);
     var saves = window.CommanderButtonSaves.create(api, device, s, read.load);

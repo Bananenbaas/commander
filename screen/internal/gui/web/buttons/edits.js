@@ -6,70 +6,41 @@
   var L = window.CommanderButtonLanding;
   var words = window.CommanderButtonWords.page;
 
-  function create(device, s) {
-    var history = new Map();
-    var serial = 0;
-
-    function stack() {
-      if (!history.has(s.profile)) {
-        history.set(s.profile, []);
-      }
-      return history.get(s.profile);
-    }
+  function create(device, s, turnTo) {
+    var history = window.CommanderButtonHistory.create(s);
 
     function key(spot) {
       return { page: spot.page, position: spot.position };
     }
 
-    function at(list, spot) {
-      return D.find(list, spot.page, spot.position);
-    }
-
     function entry(before, spots, pairs) {
-      var changes = spots.filter(function (spot) {
-        return !D.alike(at(before, spot), at(s.draft, spot));
-      }).map(function (spot) {
-        return { page: spot.page, position: spot.position, was: at(before, spot), now: at(s.draft, spot) };
-      });
-      if (changes.length) {
-        serial += 1;
-        stack().push({ serial: serial, changes: D.copy(changes), pairs: (pairs || []).map(function (pair) {
-          return { from: key(pair.from), to: key(pair.to) };
-        }) });
-      }
+      history.entry(before, spots, (pairs || []).map(function (pair) {
+        return { from: key(pair.from), to: key(pair.to) };
+      }));
       s.edit();
     }
 
-    function last() {
-      var list = stack();
-      while (list.length) {
-        var step = list[list.length - 1];
-        if (step.changes.every(function (spot) {
-          return D.alike(at(s.draft, spot), spot.now);
-        })) {
-          return step;
-        }
-        list.pop();
-      }
-      return null;
-    }
-
-    function canUndo() {
-      return !!s.saved && !s.saving && !!last();
+    function goesBack(step) {
+      var from = step.sides[0];
+      return step.turned && from.profile !== s.profile && s.isThere(from) && !s.placing && !s.queued.length && !s.grabbed && turnTo(from.profile);
     }
 
     function undo() {
-      if (!canUndo()) {
+      var step = history.take();
+      if (!step) {
         return null;
       }
-      var step = stack().pop();
-      var buttons = step.changes.map(function (spot) { return spot.was; }).filter(Boolean);
-      s.draft = without(s.draft, step.changes).concat(buttons);
       relocate(step.pairs.map(function (pair) {
         return { from: pair.to, to: pair.from };
       }));
+      s.faults = s.faults.filter(function (fault) {
+        return D.find(s.draft, fault.page, fault.position);
+      });
       s.edit();
-      return buttons[0] || step.changes[0];
+      var turned = goesBack(step);
+      var side = turned ? step.sides[0] : history.shown(step);
+      var first = side.changes.filter(function (spot) { return spot.was; })[0] || side.changes[0] || side.at;
+      return { page: first.page, position: first.position, turned: turned };
     }
 
     function without(list, spots) {
@@ -176,20 +147,13 @@
 
     return {
       move: move, plan: plan, drop: drop, remove: remove, entry: entry,
-      canUndo: canUndo, undo: undo,
+      canUndo: history.canUndo, undo: undo, sent: history.sent, rest: history.rest, reset: history.reset,
       checkpoint: function () {
-        var through = serial;
-        return function () {
-          history.forEach(function (list, profile) {
-            history.set(profile, list.filter(function (step) {
-              return step.serial > through;
-            }));
-          });
+        var passed = history.checkpoint();
+        return function (sent) {
+          passed(sent);
           s.said = "";
         };
-      },
-      reset: function () {
-        history.delete(s.profile);
       },
       clear: function () {
         history.clear();

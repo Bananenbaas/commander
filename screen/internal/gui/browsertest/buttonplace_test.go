@@ -217,7 +217,7 @@ func TestCopyToAnotherProfile(t *testing.T) {
 		same(t, "the page shown", p.label(".bplaces"), "Buttons on page 2")
 		same(t, "the chosen button", p.chosen(), "Row 2, column 2: Lights")
 		p.focus("after the choice", "place:4")
-		p.bar("after the choice", kb7Waits)
+		p.bar("after the choice", undoWaits)
 		p.fromNow()
 		clicking(saveButton)(p)
 		same(t, "the saves", p.saves(), []string{"kb7 0 b1: 1:0 Lights, 1:1 Horn, 1:2 Map, 1:3 Radio, 1:4 Camera, 1:5 Reset, 1:6 Chat, 2:0 Notes, 2:1 Record, 2:4 Lights" + c.own})
@@ -242,7 +242,7 @@ func TestMoveToTheDisplayPad(t *testing.T) {
 		same(t, "the profile shown", p.shownProfile(), "profile:1")
 		same(t, "the buttons", p.titlesShown(), c.buttons)
 		p.focus("after the choice", c.focus)
-		p.bar("after the choice", kb7Waits)
+		p.bar("after the choice", undoWaits)
 		p.fromNow()
 		clicking(saveButton)(p)
 		same(t, "the saves", p.saves(), []string{c.own + "displaypad desktop b1: 1:0 Power, 1:1 Shields, 1:2 Engines, 1:3 Fuel, 1:4 Chat, 1:6 Map, 1:8 Lights, 1:11 Desktop"})
@@ -512,7 +512,7 @@ func TestPlaceDuringASave(t *testing.T) {
 	p.release("saveDeviceProfile", 1)
 	p.forward(time.Second)
 	p.placedOnce("copy", `{"device":"displaypad","profile":"desktop","page":1,"position":5}`)
-	p.bar("after the save", kb7Waits)
+	p.bar("after the save", undoWaits)
 }
 
 func TestCtrlSInTheDialogOfPlaces(t *testing.T) {
