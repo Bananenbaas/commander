@@ -80,6 +80,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   which of its values are in view. Commander doesn't show the numbers yet. The
   [plugin guide](docs/PLUGINS.md) describes the new messages. A plugin that
   lists all its actions keeps working without a change.
+- A privacy statement on the project site, for the site and for Commander.
 
 ### Changed
 - Once a button uses some of the new settings, such as turning off its text or holding,
@@ -159,6 +160,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
   can't. Before, only Save did.
 - Motherboard: a part that Commander hasn't set now has a "?" that says why it can go
   dark and what to do.
+- The project site has a new design and a shorter front page. What works on each device,
+  and how to help add one, now have their own pages. The front page has a keyboard you
+  can type on, with lighting layers to turn on and off.
+- The pictures on the project site show the window as it is now. New are the pictures of
+  setting up a button and of the motherboard's lighting, and a drawing that shows where
+  the lights of the X570 AORUS MASTER are.
+- The project site counts a visit only after you say yes. It doesn't ask when your browser
+  asks sites not to track you.
 
 ### Fixed
 - Sidebar: in a Windows contrast theme, the dots that show whether a device works are now

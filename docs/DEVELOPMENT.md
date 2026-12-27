@@ -16,7 +16,7 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 | `kb7tools/analysis.py` | `Capture` (inventory, filtering), hexdump, summary, diff |
 | `kb7tools/cli.py` | `kb7cap summary \| dump \| diff` |
 | `tests/synth.py` | Builds synthetic captures (fake VID:PID 1234:5678) |
-| `site/` | The project site, plain HTML and CSS without a build step, plus `theme.js` for the light/dark switch and `tour.js` for the pictures of the window at the top (tabs, arrows and the large view in a `<dialog>`; without it the row of pictures still scrolls and a click opens the picture file); `.github/workflows/pages.yml` publishes it to GitHub Pages at commander.work (getcommander.app and its www address are forwarded there by a Cloudflare redirect rule), on a push to `main` that touches it and after every successful Release run. Before publishing, `.github/scripts/release_links.py` (tested in `tests/test_release_links.py`) points the buttons with `data-asset` at the files of the newest release, pre-releases included, and fills in the version between `<!-- release:begin -->` and `<!-- release:end -->`; when that fails, the buttons keep their link to the releases page. Then `.github/scripts/umami_tag.py` (tested in `tests/test_umami_tag.py`) adds the Umami visit counter, but only when the repository variable `UMAMI_SCRIPT_URL` is set: a `<script>` before `</head>` with `UMAMI_WEBSITE_ID`, `data-domains="commander.work"`, `data-exclude-search`, `data-exclude-hash` and `data-do-not-track` (attributes of the v3 tracker, `src/tracker/index.ts`), plus `data-host-url` from `UMAMI_HOST_URL` when that is set; the script's origin in the CSP's `script-src`, the origin it sends to in `connect-src`; and a line between `<!-- analytics:begin -->` and `<!-- analytics:end -->` in the footer. A value that is not valid leaves the page as it is, with a warning. In `site/img/`, `kb7-lighting`, `kb7-buttons`, `g703-lighting` and `displaypad-buttons` are pictures of Commander's window, each a `.png` for the dark theme and a `-light.png` for the light one, rendered from the window's pages with example data at 2800 px wide; the lighting pictures are output of `kb7screen light-preview` |
+| `site/` | The project site, plain HTML and CSS: the front page, `devices/`, `add-your-device/` and `privacy/`. `theme.js` is the light/dark switch, `lights.js` the simulated keyboard, `shots.js` the carousel and its large view, `stats.js` the question before a visit is counted. `.github/workflows/pages.yml` publishes it; see [The project site](#the-project-site) |
 | `screen/` | `kb7screen`, the Go program that puts own buttons on the touchscreen; usage in `screen/README.md` |
 | `screen/cmd/kb7screen/` | Its command line: `check`, `read`, `preview`, `light-preview`, `apply`, `restore`, `defaults`, `factory-reset`, `run`, `keytest` |
 | `screen/internal/` | `proto` (frames), `device` (HID on Windows and Linux; on Windows it also opens the HID++ collections of a Logitech receiver, or of the G703 on its cable, the command and data collections of the DisplayPad (`OpenPair`, overlapped I/O so a write never waits for the read), finds the collections of every device with one `Layout` each (a collection doesn't count when the device itself reports other ids than those of the layout; a connected device that lists others is a `LayoutError`, which still counts as not found, so nothing is written to it) and decides with one `Judge` when users are told (the same list for 10 s, in looks at most 5 s apart), and lists every HID collection with what Windows keeps of it, for the device test, which also opens one collection for feature reports with `OpenFeature`, for its Razer and Stream Deck reads, and one for output and input reports with `OpenInOut`, for its Kraken reads), `keyboard` (one frame at a time, no retries), `picture`, `layout`, `ledger`, `apply`, `action` (keystrokes, programs), `procs` (also the names of the G HUB and Base Camp processes, and of Elgato's Stream Deck software; `Shown` says which programs have a visible top-level window, `Here` which processes of a name run in this session, `HasWindow` whether one process has such a window), `run` (also `run.Steps`, the step runner the DisplayPad shares) |
@@ -78,6 +78,64 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 | `docs/CAPTURE-GUIDE.md` | How captures are made and named |
 | `docs/test-images/` | PNGs with known pixel values, for upload captures |
 | `captures/` | Local raw captures, git-ignored (they contain keystrokes) |
+
+## The project site
+
+`.github/workflows/pages.yml` publishes `site/` to GitHub Pages, on a push to
+`main` that touches it and after every successful Release run. The site is at
+commander.work; getcommander.app and its www address are forwarded there by a Cloudflare
+redirect rule. The header and
+footer are repeated in each page: change them in all four.
+
+### Pictures of the window: do this when a release changes the window
+
+The carousel on the front page and the pictures on `devices/` come from one
+list, `site/shots.json`. No HTML has to be edited.
+
+1. Render the window's page with example data, 2800 px wide, in the dark and
+   the light theme. Give all pictures the same height (1920 px now), so the
+   carousel doesn't jump. Nothing personal in it: no real names, paths or
+   serial numbers.
+2. Save them as `site/img/<picture>.png` (dark) and
+   `site/img/<picture>-light.png` (light). Replacing a picture under the same
+   name is enough when its text still fits.
+3. For a new screen, add an entry to `site/shots.json`. The order of the
+   entries is the order of the carousel; `.github/scripts/shots.py` explains
+   the fields. Check `title`, `text` and `alt` of a changed screen too.
+4. Run `python3 .github/scripts/shots.py site`. It fills in the pages, reads
+   the sizes from the files, and names what is wrong.
+5. Run `python3 -m unittest tests.test_shots`. It fails when a picture is
+   missing or a page does not match the list.
+
+To use a picture on another page, put
+`<!-- shot:ID:begin --><!-- shot:ID:end -->` there and run the script. An
+entry with `"carousel": false` is used only that way.
+
+The line drawings of the devices are separate files: `site/img/kb7.svg`,
+`g703.svg`, `displaypad.svg` and `x570.svg`. `x570.svg` is a general ATX board,
+with the lit parts and the headers for fans and strips in color, where they are
+on the X570 AORUS MASTER. Only the front page shows it: change its `width` and
+`height` there when the file gets another size.
+
+### What the workflow fills in
+
+- `shots.py`, as above, so a published page always follows `shots.json`
+  (`tests/test_shots.py`).
+- `release_links.py` points the links with `data-asset` at the files of the
+  newest release, pre-releases included, and fills in the version between
+  `<!-- release:begin -->` and `<!-- release:end -->`. When that fails, the
+  links keep pointing at the releases page (`tests/test_release_links.py`).
+- `umami_tag.py` adds `stats.js` with the counter's address, only when the
+  repository variables `UMAMI_SCRIPT_URL` and `UMAMI_WEBSITE_ID` are set
+  (`UMAMI_HOST_URL` is optional). It also adds the counter's origin to the
+  Content-Security-Policy and a "Visit statistics" button to the footer. A
+  value that is not valid leaves the page as it is, with a warning
+  (`tests/test_umami_tag.py`).
+
+`stats.js` loads the Umami script only after a yes that was really stored.
+With Do Not Track or Global Privacy Control it doesn't ask and doesn't count.
+`site/privacy/index.html` describes what is stored: change it, and its date,
+together with anything that changes what the site or Commander sends or keeps.
 
 ## Conventions
 

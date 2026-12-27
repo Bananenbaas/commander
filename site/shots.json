@@ -1,0 +1,50 @@
+[
+  {
+    "id": "kb7-buttons",
+    "picture": "kb7-buttons",
+    "tab": "KB7 buttons",
+    "title": "Your own touchscreen",
+    "text": "Put your own buttons on the KB7's three pages, up to twelve on a page. Give each one text, an icon and a color, or a picture of your own. One press can run several steps: press keys, wait, start a program or switch the game profile.",
+    "alt": "The KB7's Buttons tab for the Star Citizen profile. Page 1 of the touchscreen has ten buttons with a colored icon and frame: Landing gear, Lights, Quantum, Mining, Scan, Cargo, Doors, Night vision, Eject and Voice. Mining is selected and shown larger. Below it are what the button shows, with its text, icon, color and font, and what it does in four steps: press M, wait 300 milliseconds, press Alt and 1, and turn the Mining status light on or off."
+  },
+  {
+    "id": "kb7-lighting",
+    "picture": "kb7-lighting",
+    "tab": "KB7 lighting",
+    "title": "Lighting in layers",
+    "text": "The layers from the top of this page, as you set them in Commander: drag them into order, pick the keys, and choose colors, speed and direction.",
+    "alt": "Commander's window on the KB7's Lighting tab, in the advanced view. A drawing of the keyboard shows every key lit in a wave of blue, purple and pink, with W, A, S and D in orange. Below it are the layers, top first: Status light, Highlight keys, Ripple and Wave, and the settings of the wave: three colors, speed, direction and length."
+  },
+  {
+    "id": "g703-lighting",
+    "picture": "g703-lighting",
+    "tab": "G703 lighting",
+    "title": "Logo and scroll wheel",
+    "text": "Give the logo and the scroll wheel an effect each. Choose when the mouse changes to its idle lighting, and when that goes off. The mouse stores it all, so it also works without Commander.",
+    "alt": "The G703's Lighting tab. A drawing of the mouse shows the logo in blue at 100 percent and the scroll wheel breathing in orange at 80 percent. Below are the effects, the color and brightness of the logo, and the idle times: idle lighting after 1 minute, and off after another 4 minutes."
+  },
+  {
+    "id": "displaypad-buttons",
+    "picture": "displaypad-buttons",
+    "tab": "DisplayPad buttons",
+    "title": "Twelve screens per game",
+    "text": "Put an icon, text or a picture of your own on each of the DisplayPad's twelve keys, and choose what a press does. Every game profile has its own twelve. Drag a button to another key, or onto another profile to move it there.",
+    "alt": "The DisplayPad's Buttons tab for the Star Citizen profile, with all twelve keys in use. Power, Shields, Guns and Engines have an icon above large letters. Gear, Lights, Scan and Eject have a frame as well. Two keys have only an icon, one has only the text Desktop, and one has a picture of a planet with a ring. Shields is selected and shown larger. Below are what it shows, with its text, icon, color and font, and the key it presses, O."
+  },
+  {
+    "id": "button-setup",
+    "picture": "button-setup",
+    "tab": "Button setup",
+    "title": "A new button in three steps",
+    "text": "Choose what the button shows, how it looks and what it does. The preview changes with every choice, and the small picture below it shows the button among the others.",
+    "alt": "The dialog for a new button on the DisplayPad, at the second of its three steps: What this button shows, How this button looks and What this button does. A large preview shows an orange speech bubble in an orange frame, with the text Chat in large letters. Beside it are switches for the text and the frame, and choices for the icon, its size and color, the text color and the font. Under the preview, the new button is the last of the DisplayPad's twelve."
+  },
+  {
+    "id": "x570-lighting",
+    "picture": "x570-lighting",
+    "tab": "X570 lighting",
+    "title": "Lighting inside your PC",
+    "text": "Set the lighting of the Gigabyte X570 AORUS MASTER, and of the fans and light strips plugged into it. Each part has its own effect: one color, a color cycle, breathing or off.",
+    "alt": "The Lighting tab of the X570 AORUS MASTER motherboard. A list has its four parts: the fans and strips on D_LED1 and D_LED2 are breathing, the I/O cover and the PCIe lights each have one color, and the fans and strips on LED_C1 and LED_C2 go through a color cycle. The first part is selected. Beside the list are the effects, and its blue color, its speed and its brightness of 90 percent."
+  }
+]

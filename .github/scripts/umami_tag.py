@@ -1,17 +1,22 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Add the Umami visit counter to the project site, when it is configured.
 
-Usage: python3 umami_tag.py <index.html>
+Usage: python3 umami_tag.py <page.html>...
 
 Reads UMAMI_SCRIPT_URL, UMAMI_WEBSITE_ID and the optional UMAMI_HOST_URL
 from the environment (repository variables in the Pages workflow).
-index.html is changed in place:
+Each page is changed in place:
 
-- a <script> tag for the counter goes right before </head>;
-- the page's Content-Security-Policy allows the script's origin in
+- a <script> tag for the site's own stats.js goes right before </head>, with
+  the counter's address and website ID. stats.js asks the visitor first and
+  loads the counter only after a yes;
+- the page's Content-Security-Policy allows the counter's origin in
   script-src, and the origin it sends visits to in connect-src;
-- the text between <!-- analytics:begin --> and <!-- analytics:end -->
-  becomes a line in the footer that says the site counts visits.
+- between <!-- analytics:begin --> and <!-- analytics:end --> in the footer
+  comes a button that opens the question again.
+
+What is stored is described in site/privacy/index.html: change that page
+along with anything here or in stats.js that changes it.
 
 When UMAMI_SCRIPT_URL is empty the page is left exactly as it is. When a
 value is not valid the page is left as it is too, with a warning, so a
@@ -30,14 +35,7 @@ UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 CSP = re.compile(r'(<meta http-equiv="Content-Security-Policy" content=")([^"]*)(">)')
 NOTE = re.compile(r"(<!-- analytics:begin -->).*?(<!-- analytics:end -->)", re.S)
 
-FOOTER = (
-    "\n  <p>\n"
-    "    This site counts visits with a self-hosted copy of\n"
-    '    <a href="https://umami.is/" rel="noopener noreferrer">Umami</a>.\n'
-    "    It sets no cookies, and it does not count you when your browser asks\n"
-    "    sites not to track you.\n"
-    "  </p>\n  "
-)
+FOOTER = '<button type="button" class="link-btn" data-statistics hidden>Visit statistics</button>'
 
 
 def origin(url):
@@ -89,16 +87,13 @@ def apply(page, script_url, website_id, host_url=""):
         return page, ["The page has no single CSP, </head> or analytics note; the site counts no visits."]
 
     attrs = [
-        f'src="{html.escape(script_url)}"',
+        f'data-src="{html.escape(script_url)}"',
         f'data-website-id="{website_id}"',
         f'data-domains="{DOMAIN}"',
-        'data-exclude-search="true"',
-        'data-exclude-hash="true"',
-        'data-do-not-track="true"',
     ]
     if host_url:
         attrs.append(f'data-host-url="{html.escape(host_url)}"')
-    tag = f'<script defer {" ".join(attrs)}></script>\n'
+    tag = f'<script defer src="/stats.js" {" ".join(attrs)}></script>\n'
 
     def csp(match):
         policy = add_source(match[2], "script-src", script_origin)
@@ -112,21 +107,24 @@ def apply(page, script_url, website_id, host_url=""):
 
 
 def main(argv):
-    if len(argv) != 2:
+    if len(argv) < 2:
         print(__doc__.strip().splitlines()[2], file=sys.stderr)
         return 2
-    with open(argv[1], encoding="utf-8") as f:
-        page = f.read()
-    page, warnings = apply(page, os.environ.get("UMAMI_SCRIPT_URL"),
-                           os.environ.get("UMAMI_WEBSITE_ID"), os.environ.get("UMAMI_HOST_URL"))
-    for warning in warnings:
+    seen = []
+    for path in argv[1:]:
+        with open(path, encoding="utf-8") as f:
+            page = f.read()
+        page, warnings = apply(page, os.environ.get("UMAMI_SCRIPT_URL"),
+                               os.environ.get("UMAMI_WEBSITE_ID"), os.environ.get("UMAMI_HOST_URL"))
+        seen += [f"{path}: {warning}" for warning in warnings]
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(page)
+    for warning in seen:
         print(f"::warning::{warning}")
-    with open(argv[1], "w", encoding="utf-8") as f:
-        f.write(page)
     if not (os.environ.get("UMAMI_SCRIPT_URL") or "").strip():
         print("UMAMI_SCRIPT_URL is not set; the site counts no visits.")
-    elif not warnings:
-        print("The site counts visits with Umami.")
+    elif not seen:
+        print("The site counts visits with Umami, after a yes.")
     return 0
 
 

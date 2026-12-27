@@ -274,6 +274,9 @@ builds every download of this release from the public source code.
 
 Commander doesn't send anything else unless you ask it to.
 
+The [privacy statement](https://commander.work/privacy/) covers Commander and
+the project site.
+
 ## Legal
 
 Commander is an independent open-source project and is not affiliated with

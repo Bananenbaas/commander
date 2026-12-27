@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Add your device to Commander</title>
+<meta name="description" content="Help Commander support your keyboard, mouse, button pad, cooler or motherboard: run the device test and share its report on GitHub.">
+<link rel="canonical" href="https://commander.work/add-your-device/">
+<link rel="icon" type="image/png" href="/img/helmet-256.png">
+<meta name="theme-color" content="#070a14" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f3f6fc" media="(prefers-color-scheme: light)">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Add your device to Commander">
+<meta property="og:description" content="Help Commander support your keyboard, mouse, button pad, cooler or motherboard: run the device test and share its report on GitHub.">
+<meta property="og:url" content="https://commander.work/add-your-device/">
+<meta property="og:image" content="https://commander.work/img/kb7-lighting.png">
+<link rel="preload" href="/fonts/barlow-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="brand" href="/">
+    <img src="/img/helmet-256.png" alt="" width="36" height="36">
+    <span>Commander</span>
+  </a>
+  <nav aria-label="Main">
+    <a href="/devices/">Devices</a>
+    <a href="/add-your-device/" aria-current="page">Add your device</a>
+    <a href="https://github.com/Bananenbaas/commander" rel="noopener noreferrer">GitHub</a>
+  </nav>
+  <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch theme" hidden>
+    <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+    <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg>
+  </button>
+</header>
+
+<main id="main">
+
+<div class="page-head">
+  <h1>Add your device</h1>
+  <p class="lead">
+    Nothing gets added without data from a real device. If you own one that
+    Commander doesn't support yet, a report from the device test helps most.
+  </p>
+</div>
+
+<section class="steps-section" aria-labelledby="steps-h">
+  <h2 id="steps-h">Share a report</h2>
+  <ol class="steps">
+    <li>
+      <h3>Run the device test</h3>
+      <p>It is one program, without an install. Choose your devices and answer its questions.</p>
+      <p class="actions"><a class="btn primary" data-asset="devicetest" href="https://github.com/Bananenbaas/commander/releases" rel="noopener noreferrer">Download the device test</a></p>
+    </li>
+    <li>
+      <h3>Read the report</h3>
+      <p>It is saved as a text file next to the program. It holds no serial numbers, and the program sends nothing anywhere by itself.</p>
+    </li>
+    <li>
+      <h3>Add it to an issue</h3>
+      <p>Open a new issue on GitHub and attach the file. Issues are public, and you need a GitHub account.</p>
+      <p class="actions"><a class="btn" href="https://github.com/Bananenbaas/commander/issues/new/choose" rel="noopener noreferrer">Open a new issue</a></p>
+    </li>
+  </ol>
+</section>
+
+<section class="split" aria-labelledby="test-h">
+  <h2 id="test-h">What the test does to your device</h2>
+  <div class="prose">
+    <p>
+      The test first reads a device. On some devices it then changes the
+      colors, one part at a time, and asks what you see. On an Elgato Stream
+      Deck XL it tries the brightness and two key pictures.
+    </p>
+    <p>
+      It never sends a command that saves colors on a device, or one that
+      changes a fan or a pump.
+    </p>
+    <p>
+      <strong>We haven't tried most of these commands on a real device
+      ourselves.</strong> They come from OpenRGB, OpenRazer and Elgato's own
+      documentation.
+    </p>
+  </div>
+</section>
+
+<section class="split" aria-labelledby="wanted-h">
+  <h2 id="wanted-h">Reports we can use now</h2>
+  <div class="prose">
+    <ul>
+      <li>Razer keyboards and mice</li>
+      <li>The Elgato Stream Deck XL</li>
+      <li>NZXT Kraken Elite and Kraken 2023 coolers</li>
+      <li>The lighting of other motherboards</li>
+    </ul>
+    <p>The device test already reads the first three. None of these works with Commander today.</p>
+  </div>
+</section>
+
+<section class="split" aria-labelledby="rules-h">
+  <h2 id="rules-h">Safety rules for every device</h2>
+  <div class="prose">
+    <h3>No guessing</h3>
+    <p>
+      Commander only sends commands that were measured on that device, or taken
+      from a named open-source project and checked on the device. The device
+      test is the exception: it also tries commands for devices we don't have.
+    </p>
+    <h3>No firmware, no surprise resets</h3>
+    <p>
+      Firmware update and bootloader commands are never implemented. A factory
+      reset is sent only when you ask for it and confirm it.
+    </p>
+    <h3>No taking programs apart</h3>
+    <p>
+      Protocols come from watching the USB traffic of hardware we own and from
+      open-source projects, named where they are used. The makers' programs,
+      firmware and assets are not analyzed, decompiled or included.
+    </p>
+    <h3>A backup first</h3>
+    <p>
+      Before Commander first changes a device that stores settings, it saves
+      those settings, so you can restore them. The pictures and backgrounds on
+      a KB7 can't be read, so they aren't saved.
+    </p>
+    <h3>One program at a time</h3>
+    <p>
+      Commander doesn't change anything on a device while its maker's software
+      runs. The motherboard is an exception: only RGB Fusion's window has to be
+      closed.
+    </p>
+  </div>
+</section>
+
+<section class="split" aria-labelledby="code-h">
+  <h2 id="code-h">Want to go further?</h2>
+  <div class="prose">
+    <p>
+      The <a href="https://github.com/Bananenbaas/commander/tree/main/docs" rel="noopener noreferrer">protocol notes</a> of every device
+      and the capture toolkit are in the repository. Start with the
+      <a href="https://github.com/Bananenbaas/commander/blob/main/CONTRIBUTING.md" rel="noopener noreferrer">contributing guide</a>.
+    </p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="foot-top">
+    <p class="foot-brand">Commander</p>
+    <nav aria-label="Footer">
+      <a href="/devices/">Devices</a>
+      <a href="/add-your-device/">Add your device</a>
+      <a href="https://github.com/Bananenbaas/commander/blob/main/screen/README.md" rel="noopener noreferrer">Manual</a>
+      <a href="https://github.com/Bananenbaas/commander/issues" rel="noopener noreferrer">Report a problem</a>
+      <a href="https://github.com/Bananenbaas/commander/blob/main/LICENSE" rel="noopener noreferrer">License (GPL-2.0-or-later)</a>
+      <a href="/privacy/">Privacy</a>
+      <!-- analytics:begin --><!-- analytics:end -->
+    </nav>
+  </div>
+  <div class="legal">
+    <p>
+      Commander is an independent open-source project and is not affiliated
+      with other products or companies named Commander.
+      This project is not affiliated with or endorsed by Turtle Beach, Logitech,
+      Mountain, Razer, Gigabyte, Elgato, NZXT, Microsoft, Cloud Imperium or
+      Frontier Developments.
+    </p>
+    <p>
+      "Turtle Beach", "Swarm II" and "KB7"; "Logitech", "G703", "LIGHTSPEED"
+      and "G HUB"; "Mountain", "DisplayPad" and "Base Camp"; "Razer" and
+      "Synapse"; "Gigabyte" and "RGB Fusion"; "Elgato" and "Stream Deck";
+      "NZXT" and "Kraken"; "Microsoft" and "Windows"; "Star Citizen"; "Elite
+      Dangerous" are trademarks of their respective owners. Games are named as
+      examples of what Commander can be used with. Text is set in Barlow, under
+      the <a href="/fonts/OFL.txt">SIL Open Font License</a>.
+    </p>
+  </div>
+</footer>
+</body>
+</html>
