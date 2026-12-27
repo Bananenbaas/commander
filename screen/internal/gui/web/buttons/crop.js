@@ -85,6 +85,15 @@
     };
   }
 
+  function canCrop(f, zoom) {
+    if (!validFrame(f)) {
+      return false;
+    }
+    var center = { x: 0.5, y: 0.5 };
+    var edge = cropMove(f, zoom, center, f.spaceW, f.spaceH);
+    return edge.x !== center.x || edge.y !== center.y;
+  }
+
   function titleMove(from, dx, dy, box) {
     return { x: fraction(from.x + dx / box.pw), y: fraction(from.y + dy / box.ph) };
   }
@@ -134,7 +143,8 @@
   window.CommanderCrop = {
     ZOOM_STEPS: ZOOM_STEPS,
     titlePlace: titlePlace, titleMove: titleMove, ownPlace: ownPlace, isMoved: isMoved, fillsKey: fillsKey, fraction: fraction, pictureBox: pictureBox,
-    validFrame: validFrame, cropZoom: cropZoom, cropCenter: cropCenter, cropMove: cropMove, zoomOfStep: zoomOfStep, stepOfZoom: stepOfZoom, fillZoom: fillZoom, zoomText: zoomText,
+    validFrame: validFrame, cropZoom: cropZoom, cropCenter: cropCenter, cropMove: cropMove, canCrop: canCrop,
+    zoomOfStep: zoomOfStep, stepOfZoom: stepOfZoom, fillZoom: fillZoom, zoomText: zoomText,
     dragSignal: dragSignal, untilLetGo: untilLetGo, holdRedraws: holdRedraws
   };
 })();

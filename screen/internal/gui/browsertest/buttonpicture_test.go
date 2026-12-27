@@ -91,14 +91,25 @@ func (p *page) dragBy(selector string, x, y float64, during func()) {
 
 func openStage(t *testing.T, onPad bool, more object) *page {
 	t.Helper()
+	return openStageWithDrawing(t, onPad, more, nil)
+}
+
+func openStageWithDrawing(t *testing.T, onPad bool, more, answer object) *page {
+	t.Helper()
 	p := open(t, screen{width: 1150, height: 950})
 	p.js(keepWork, nil)
 	p.next("deviceProfile", aProfile("p1", aButton(0, "Lights", more)))
+	frame := wideFrame
 	if onPad {
-		p.next("renderButton", object{"change": object{"picture": keyFrame}})
+		frame = keyFrame
+	}
+	p.next("renderButton", object{"change": object{"picture": frame}})
+	if answer != nil {
+		p.next("renderButton", answer)
+	}
+	if onPad {
 		p.visitTab("displaypad", "displaypad:buttons")
 	} else {
-		p.next("renderButton", object{"change": object{"picture": wideFrame}})
 		p.wake()
 	}
 	clicking(at(0), changeShows, looksStep)(p)

@@ -70,15 +70,16 @@ func drawInside(out, img *image.NRGBA, times int) {
 	draw.Draw(out, img.Bounds().Add(image.Pt(margin, margin)), img, image.Point{}, draw.Over)
 }
 
-func TextPlace(b *layout.Button) (picture.Place, bool) {
+func TextPlace(b *layout.Button) (picture.TextBox, bool) {
 	if b.Picture != "" && !b.PictureText {
-		return picture.Place{}, false
+		return picture.TextBox{}, false
 	}
 	style := b.Style(nil).OnPad()
 	at, ok := picture.TextPlace(style)
 	if ok && style.Shape != picture.DisplayPad {
 		wide := (picture.W*Inner + picture.H/2) / picture.H
 		at.X = (float64((Inner-wide)/2) + at.X*float64(wide)) / Inner
+		at.W *= float64(wide) / Inner
 	}
 	return at, ok
 }

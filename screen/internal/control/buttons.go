@@ -460,10 +460,17 @@ func (s *Service) drawButton(b layout.Button, onPad, large bool) (map[string]any
 	out, err := pngAnswer(img)
 	if err == nil && large && b.PictureText {
 		if at, ok := picture.TextPlace(b.Style(nil)); ok {
-			out["text"] = map[string]float64{"x": thousandths(at.X), "y": thousandths(at.Y)}
+			out["text"] = previewText(at)
 		}
 	}
 	return out, err
+}
+
+func previewText(at picture.TextBox) map[string]float64 {
+	return map[string]float64{
+		"x": thousandths(at.X), "y": thousandths(at.Y),
+		"w": thousandths(at.W), "h": thousandths(at.H),
+	}
 }
 
 func (s *Service) importPicture(args json.RawMessage) (any, error) {

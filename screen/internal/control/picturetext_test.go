@@ -4,12 +4,14 @@ package control
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/Bananenbaas/commander/screen/internal/apply"
@@ -17,6 +19,76 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/picture"
 )
+
+func TestPreviewMeasuresTheValueOnAPicture(t *testing.T) {
+	s, _ := pluginService(t)
+	const path = "media/pictures/sky.png"
+	cropPicture(t, s.d.Dir, path)
+	preview := func(b map[string]any) map[string]any {
+		b["page"], b["picture"], b["pictureText"] = 1, path, true
+		return call(t, s, "renderButton", js(t, map[string]any{"device": devicePad, "large": true, "button": b}))
+	}
+	got := preview(map[string]any{"plugin": "sc", "pluginValue": "shields", "pluginText": "Gear\n{value}"})
+	want := preview(map[string]any{"title": "Gear\n74"})
+	if got["png"] != want["png"] || !reflect.DeepEqual(got["text"], want["text"]) {
+		t.Errorf("value at %v, want %v", got["text"], want["text"])
+	}
+}
+
+func TestPreviewTextBoxOnAPicture(t *testing.T) {
+	s, _ := padService(t)
+	const path = "media/pictures/sky.png"
+	cropPicture(t, s.d.Dir, path)
+	for _, device := range []string{deviceKB7, devicePad} {
+		for _, title := range []string{"Sky", "Gear\n42"} {
+			for _, moved := range []bool{false, true} {
+				t.Run(fmt.Sprintf("%s/%s/moved=%t", device, title, moved), func(t *testing.T) {
+					b := map[string]any{"page": 1, "picture": path, "pictureText": true, "title": title}
+					if moved {
+						b["titleX"], b["titleY"] = 0.32, 0.25
+						b["titleOnKey"] = device == devicePad
+					}
+					render := func() map[string]any {
+						return call(t, s, "renderButton", js(t, map[string]any{"device": device, "large": true, "button": b}))
+					}
+					out := render()
+					at, ok := out["text"].(map[string]any)
+					if !ok || at["w"] == nil || at["h"] == nil {
+						t.Fatalf("missing text box: %v", out["text"])
+					}
+					b = map[string]any{"page": 1, "picture": path}
+					plain := render()
+					if plain["text"] != nil {
+						t.Fatalf("picture alone has text at %v", plain["text"])
+					}
+					img, background := decodeDataURL(t, out["png"]), decodeDataURL(t, plain["png"])
+					var ink image.Rectangle
+					for y := range img.Bounds().Dy() {
+						for x := range img.Bounds().Dx() {
+							if img.At(x, y) != background.At(x, y) {
+								ink = ink.Union(image.Rect(x, y, x+1, y+1))
+							}
+						}
+					}
+					area := img.Bounds()
+					if device == devicePad {
+						area = area.Inset(displaypad.Margin * picture.Large)
+					}
+					check := func(center, size string, start, length, low, high int) {
+						mid := float64(start) + at[center].(float64)*float64(length)
+						half := at[size].(float64) * float64(length) / 2
+						before, after := float64(low)-(mid-half), (mid+half)-float64(high)
+						if ink.Empty() || min(before, after) < 0 || max(before, after) > 4*picture.Large {
+							t.Errorf("%s: text box %v, ink %v in %v, spare pixels %.2f and %.2f", center, at, ink, area, before, after)
+						}
+					}
+					check("x", "w", area.Min.X, area.Dx(), ink.Min.X, ink.Max.X)
+					check("y", "h", area.Min.Y, area.Dy(), ink.Min.Y, ink.Max.Y)
+				})
+			}
+		}
+	}
+}
 
 func TestPictureButtonWithoutText(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 9, 16))
