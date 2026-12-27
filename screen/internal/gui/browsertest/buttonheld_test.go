@@ -8,7 +8,7 @@ import (
 )
 
 func init() {
-	comparedTests = append(comparedTests, TestHoldingAfterMovingThereAndBack, TestHoldingAfterDiscard, TestDangerousButtonMovedDuringASave)
+	comparedTests = append(comparedTests, TestHoldingAfterMovingThereAndBack, TestHoldingAfterDiscard, TestDangerousButtonMovedDuringASave, TestHoldingAgainOnMoreButtons)
 }
 
 const (
