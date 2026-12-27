@@ -147,6 +147,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
   can't. Before, only Save did.
 
 ### Fixed
+- When you rename a game profile while the KB7 or the DisplayPad is turned off, the
+  buttons on that device that switch to the game profile now keep working. Before, they
+  kept the old name and did nothing once you turned the device on again.
 - Turning off Mountain's Base Camp service or Logitech's LampArray service now keeps
   it from starting with Windows even when it doesn't stop right away. Before, it ran
   again after a restart.

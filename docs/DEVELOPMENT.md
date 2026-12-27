@@ -406,8 +406,10 @@ failure on one of the two systems does not stop the other. A change goes to
   entry, no game profile row, no button target, its calls refused (the
   previews `renderButton` and `renderLockPicture` excepted, which only
   draw). Its
-  files are kept as they are and never written; a duplicate of a game profile
-  only adds the copy's own files. A module's id never
+  files are kept as they are and never written, with two exceptions: a
+  duplicate of a game profile adds the copy's own files, and a rename of a game
+  profile changes the "Switch game profile" steps that name it. Both change
+  only files on the PC, and nothing is sent to the device. A module's id never
   changes: it is the key in `[devices]`, the page id and the folder. The
   protocol package's own check stays in front of every write (for the
   DisplayPad `displaypad.Allowed`); a model table never widens it. A
