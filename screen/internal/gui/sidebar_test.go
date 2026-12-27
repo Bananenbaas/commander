@@ -21,6 +21,9 @@ var sidebarTexts = []string{
 	" not connected",
 	" not in use by Commander",
 	"connected",
+	"Game profile: ",
+	"Battery: ",
+	"Update available: ",
 }
 
 // replugLines are the two lines of advice for a KB7 that does not respond,
@@ -90,10 +93,10 @@ func TestSidebarMarkRule(t *testing.T) {
 		// Commander's advice from the state (control.UnplugTextFor).
 		"var unplug = str(kb.unplug);",
 		"if (st.failed || unplug) {",
-		`var lines = reason ? [deviceName("kb7") + ERROR, reason] : [deviceName("kb7") + ERROR];`,
+		`var lines = [deviceName("kb7") + ERROR].concat(reason || []);`,
 		`return { kind: "alert", lines: unplug ? lines.concat([unplug]) : lines, word: WORD.error };`,
 		`if (st.phase === "applying" || st.reloading) {`,
-		`return { kind: "ok" };`,
+		`return { kind: "ok", lines: [status] };`,
 		"if (kb.rest) {",
 		`return { kind: "off", lines: [status], word: WORD.notInUse };`,
 		`if (st.phase === "running") {`,
@@ -106,7 +109,7 @@ func TestSidebarMarkRule(t *testing.T) {
 		"if (str(kb.waiting)) {",
 		`return { kind: "alert", lines: [status], word: WORD.waiting };`,
 		"if (kb.connected) {",
-		`return { kind: "ok" };`,
+		`return { kind: "ok", lines: workingLines("kb7", true) };`,
 		`if (st.phase === "stopped") {`,
 		`return { kind: "off", lines: [status], word: WORD.stopped };`,
 		`if (st.phase === "resting") {`,
@@ -139,7 +142,7 @@ func TestSidebarMarkRule(t *testing.T) {
 		}
 	}
 	mod := sidebarFunc(t, js, "moduleMark")
-	for _, want := range []string{"if (d.connected) {", `return { kind: "off", lines: [notConnectedText(str(d.id))], word: WORD.notConnected };`} {
+	for _, want := range []string{"if (d.connected) {", `return { kind: "ok", lines: workingLines(str(d.id), moduleOf(str(d.id)).buttons) };`, `return { kind: "off", lines: [notConnectedText(str(d.id))], word: WORD.notConnected };`} {
 		if !strings.Contains(mod, want) {
 			t.Errorf("moduleMark lacks %s", want)
 		}
@@ -192,17 +195,11 @@ func TestSidebarMarkRule(t *testing.T) {
 	for _, want := range []string{
 		`var item = navItem(page, name, "");`,
 		"var slot = item.firstChild;",
-		// The dot.
-		`slot.appendChild(el("span", "pip"));`,
-		`item.appendChild(el("span", "sr-only", " " + CONNECTED));`,
-		// A ring or a triangle: in the same column of the same button.
 		"slot.classList.add(mark.kind);",
 		"slot.appendChild(triangleMark(page));",
-		`slot.appendChild(el("span", "pip ring"));`,
-		`var said = el("span", "sr-only", spoken(name, mark.lines[0]));`,
-		"item.appendChild(said);",
-		"markTip(item, slot, said, name, mark.lines);",
-		"return item;",
+		`slot.appendChild(el("span", mark.kind === "ok" ? "pip" : "pip ring"));`,
+		`item.appendChild(el("span", "sr-only", spoken(name, mark.lines[0])));`,
+		"return rowTips.tell(item, mark.lines, true);",
 	} {
 		if !strings.Contains(row, want) {
 			t.Errorf("deviceRow lacks %s", want)
@@ -265,7 +262,7 @@ func TestSidebarStatusWords(t *testing.T) {
 	for _, want := range []string{
 		`card.appendChild(toggle("startWithWindows", "Start with Windows", !!s.startWithWindows, "startWithWindows"));`,
 		`card.appendChild(toggle("checkUpdates", "Check for updates automatically", !!s.checkUpdates, "checkUpdates"));`,
-		`card.appendChild(toggle("sideStatusText", "Show device status as text in the sidebar", !!s.sideStatusText, "sideStatusText"));`,
+		`card.appendChild(toggle("sideStatusText", "Show device status as text in the sidebar", !!s.sideStatusText, "sideStatusText", STATUS_WORDS_HELP));`,
 		"general.appendChild(card);",
 	} {
 		i := strings.Index(set[at:], want)
@@ -314,7 +311,7 @@ func TestSidebarStatusWords(t *testing.T) {
 			t.Errorf("no state gives the word %q", w.word)
 		}
 	}
-	if n, m := strings.Count(marks, "return {"), len(pair.FindAllString(marks, -1)); n-m != strings.Count(marks, `return { kind: "ok" };`) {
+	if n, m := strings.Count(marks, "return {"), len(pair.FindAllString(marks, -1)); n-m != strings.Count(marks, `return { kind: "ok", lines: `) {
 		t.Errorf("%d marks, %d with a word: every ring and triangle needs one, a dot none", n, m)
 	}
 	if strings.Count(js, "WORD.") != len(pair.FindAllString(marks, -1)) {
@@ -329,12 +326,9 @@ func TestSidebarStatusWords(t *testing.T) {
 		`var item = navItem(page, name, "");`,
 		"if (mark.word && showWords()) {",
 		`var word = el("span", "sub", mark.word);`,
-		"word.title = mark.word;",
 		`word.setAttribute("aria-hidden", "true");`,
 		"item.appendChild(word);",
-		`if (mark.kind === "ok") {`,
-		`item.appendChild(el("span", "sr-only", " " + CONNECTED));`,
-		`var said = el("span", "sr-only", spoken(name, mark.lines[0]));`,
+		`item.appendChild(el("span", "sr-only", spoken(name, mark.lines[0])));`,
 	} {
 		i := strings.Index(row[at:], want)
 		if i < 0 {
@@ -342,7 +336,7 @@ func TestSidebarStatusWords(t *testing.T) {
 		}
 		at += i + len(want)
 	}
-	if strings.Contains(js, "tipSaid.textContent = mark.word") || strings.Contains(sidebarFunc(t, js, "spoken"), "word") {
+	if strings.Contains(sidebarFunc(t, js, "spoken"), "word") {
 		t.Error("the spoken state takes the word")
 	}
 
@@ -359,99 +353,24 @@ func TestSidebarStatusWords(t *testing.T) {
 	}
 }
 
-// TestSidebarPopover keeps the one popover of the sidebar's marks: an
-// element of its own in the body, a tooltip that describes the row it is
-// open for while it shows. It opens when the row gets the keyboard's focus
-// and when the pointer is over the mark, never because of a click; it
-// closes on Escape, when the row loses the focus and when the pointer
-// leaves the mark, and only for its own row. It stands beside the sidebar
-// and never over it.
 func TestSidebarPopover(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
-	if n := strings.Count(js, `el("div", "nav-tip")`); n != 1 {
-		t.Errorf("app.js makes %d popovers, want one", n)
+	tips := page(t, "rowtips.js")
+	if n := strings.Count(tips, `el("div", "nav-tip")`); n != 1 {
+		t.Errorf("rowtips.js makes %d popovers, want one", n)
 	}
-	for _, want := range []string{
-		`tip.setAttribute("role", "tooltip");`,
-		"document.body.appendChild(tip);",
-		`row.setAttribute("aria-describedby", tip.id);`,
-		`row.removeAttribute("aria-describedby");`,
-		`var kids = [el("strong", "", lines[0])];`,
-		"var left = side.right + 12;",
-		"var top = Math.max(8, Math.min(mid - h / 2, window.innerHeight - h - 8));",
-	} {
-		if !strings.Contains(js, want) {
-			t.Errorf("app.js lacks %s", want)
-		}
+	if n := strings.Count(js, "window.CommanderRowTips.create("); n != 1 {
+		t.Errorf("app.js makes the popover %d times, want once", n)
 	}
-	mt := sidebarFunc(t, js, "markTip")
-	for _, want := range []string{
-		// Keyboard focus opens it; the redraw's refocus keeps what was.
-		"if (refocusKey === key) {",
-		"kbKey = row.matches(\":focus-visible\") ? key : \"\";",
-		// A real blur ends the keyboard's popover and its dismissal; the
-		// redraw's is none.
-		"if (redrawing || !row.isConnected) {\n        return;\n      }\n      if (kbKey === key) {\n        kbKey = \"\";\n      }\n      if (dismissed === key) {\n        dismissed = \"\";\n      }",
-		`if (e.key === "Escape" && !tip.hidden) {`,
-		"dismissTip();",
-		// The pointer over the mark opens it; leaving closes only its own.
-		"slot.addEventListener(\"mouseenter\", function () {\n      keepOpen();\n      hoverKey = key;\n      syncTip();",
-		"slot.addEventListener(\"mouseleave\", function () {\n      if (hoverKey === key) {\n        closeLater();",
-	} {
-		if !strings.Contains(mt, want) {
-			t.Errorf("markTip lacks %s", want)
-		}
+	if !strings.Contains(tips, `tip.setAttribute("role", "tooltip");`) {
+		t.Error("the popover is no tooltip for a screen reader")
 	}
-	// Who has the popover is remembered, not read again from the focus: the
-	// pointer's row first, else the keyboard's while it has the focus and
-	// was not dismissed. A redraw refreshes it and never cancels a close.
-	sync := sidebarFunc(t, js, "syncTip")
-	for _, want := range []string{
-		"if (hoverKey) {",
-		"var k = kbKey && kbKey !== dismissed ? rowOf(kbKey) : null;",
-		"if (k && k.tipLines && document.activeElement === k) {",
-	} {
-		if !strings.Contains(sync, want) {
-			t.Errorf("syncTip lacks %s", want)
-		}
+	if !strings.Contains(sidebarFunc(t, js, "renderNav"), "rowTips.replaceRows(kids);") {
+		t.Error("renderNav makes the sidebar anew without telling the popover")
 	}
-	for _, fn := range []string{"syncTip", "showTip", "hideTip", "placeTip", "replaceNav"} {
-		body := sidebarFunc(t, js, fn)
-		for _, bad := range []string{"clearTimeout", "keepOpen", ":focus-visible"} {
-			if strings.Contains(body, bad) {
-				t.Errorf("%s has %s", fn, bad)
-			}
-		}
-	}
-	if !strings.Contains(sidebarFunc(t, js, "renderNav"), "replaceNav(kids);") {
-		t.Error("renderNav does not make the sidebar through replaceNav")
-	}
-	// Escape dismisses the keyboard's row only when the popover it closed was
-	// that row's, and the dismissal ends once that row has no focus (also
-	// when it became a dot or went away), except while a redraw gives the
-	// focus back.
-	dis := sidebarFunc(t, js, "dismissTip")
-	if !strings.Contains(dis, "if (kbKey && tipKey === kbKey) {") || !strings.Contains(dis, "dismissed = kbKey;") || !strings.Contains(dis, "hoverKey = \"\";") {
-		t.Errorf("dismissTip %q does not dismiss only the keyboard's own popover", dis)
-	}
-	if !strings.Contains(sync, "if (dismissed && refocusKey !== dismissed && document.activeElement !== rowOf(dismissed)) {\n      dismissed = \"\";") {
-		t.Error("syncTip keeps a dismissal for a row without the focus")
-	}
-	if !strings.Contains(sidebarFunc(t, js, "replaceNav"), "          kbKey = \"\";\n        }\n        syncTip();") {
-		t.Error("replaceNav does not settle the popover once the focus is back")
-	}
-	// The state follows the name without the name again.
 	sp := sidebarFunc(t, js, "spoken")
 	if !strings.Contains(sp, "if (line.indexOf(name + \" \") === 0) {\n      return \" \" + line.slice(name.length + 1);") {
 		t.Errorf("spoken %q repeats the device's name", sp)
-	}
-	if !strings.Contains(sidebarFunc(t, js, "drawNavStatus"), "row.tipSaid.textContent = spoken(row.tipName, mark.lines[0]);") {
-		t.Error("drawNavStatus does not say the state as the row does")
-	}
-	for _, bad := range []string{`"click"`, `"mousedown"`, `"pointerdown"`} {
-		if strings.Contains(mt, bad) {
-			t.Errorf("markTip opens the popover on %s", bad)
-		}
 	}
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
 	tip := regexp.MustCompile(`(?s)\n\.nav-tip \{.*?\}`).FindString(css)
@@ -539,7 +458,7 @@ func TestSidebarIcons(t *testing.T) {
 	for _, want := range []string{
 		`kids.push(iconRow(navItem("new", "New", ""), plusMark()));`,
 		`kids.push(attention.settingsRow(iconRow(navItem("settings", "Settings", ""), gearMark())));`,
-		`kids.push(iconRow(navItem("updates", "Updates", ""), updatesMark(updateOffered())));`,
+		`kids.push(updatesRow(iconRow(navItem("updates", "Updates", ""), updatesMark(updateOffered()))));`,
 		`kids.push(iconRow(helpItem(), helpMark()));`,
 	} {
 		if !strings.Contains(nav, want) {
@@ -573,7 +492,7 @@ func TestSidebarIcons(t *testing.T) {
 
 // TestSidebarActiveProfile keeps the mark of the active game profile: a bar
 // in the column of the marks, never a dot, with the word "active" for a
-// screen reader and as the bar's title, and no word beside the name.
+// screen reader and in the row's popover, and no word beside the name.
 func TestSidebarActiveProfile(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	nav := sidebarFunc(t, js, "renderNav")
@@ -591,9 +510,9 @@ func TestSidebarActiveProfile(t *testing.T) {
 	row := sidebarFunc(t, js, "profileRow")
 	for _, want := range []string{
 		`var item = navItem(page, name, "");`,
-		"slot.title = ACTIVE;",
-		`slot.appendChild(el("span", "bar"));`,
+		`item.firstChild.appendChild(el("span", "bar"));`,
 		`item.appendChild(el("span", "sr-only", " " + ACTIVE));`,
+		`rowTips.tell(item, [name + " " + ACTIVE], true);`,
 	} {
 		if !strings.Contains(row, want) {
 			t.Errorf("profileRow lacks %s", want)

@@ -31,7 +31,8 @@
       "known": true,
       "connected": true,
       "status": "connected",
-      "tone": "ok"
+      "tone": "ok",
+      "battery": "82%"
     },
     {
       "id": "displaypad",

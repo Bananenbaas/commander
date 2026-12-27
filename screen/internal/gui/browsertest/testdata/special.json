@@ -290,6 +290,7 @@
     "status: dot, KB7 not responding",
     "mark kb7: alert: KB7 not responding / Close the menu on the KB7's screen. / If that doesn't help, unplug the KB7 and plug it back in.",
     "notice: The KB7 isn't responding. / Close the menu on the KB7's screen. / If that doesn't help, unplug the KB7 and plug it back in.",
+    "popover: KB7 not responding / Close the menu on the KB7's screen. / If that doesn't help, unplug the KB7 and plug it back in.",
     "focus: nav:kb7"
   ],
   "a mark explained": [

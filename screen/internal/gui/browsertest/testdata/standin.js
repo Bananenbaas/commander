@@ -119,6 +119,11 @@
     emit("state", stateNow());
   }
 
+  function batteryIs(id, level) {
+    find(state.devices, "id", id).battery = level;
+    emit("state", stateNow());
+  }
+
   function saved(name, more) {
     saves += 1;
     return filled(name || "save", Object.assign({ version: "s" + saves }, more));
@@ -756,6 +761,7 @@
     calls: calls,
     become: become,
     pluginsAre: pluginsAre,
+    batteryIs: batteryIs,
     next: function (call, plan) {
       (plans[call] = plans[call] || []).push(plan);
     },

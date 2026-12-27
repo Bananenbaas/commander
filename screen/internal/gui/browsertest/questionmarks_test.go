@@ -56,6 +56,7 @@ func TestQuestionMarksOpenByKeyboard(t *testing.T) {
 		"kb7":        {"lighting": 1},
 		"displaypad": {"displaypad:buttons": 1, "displaypad:screen": 1, "displaypad:advanced": 1},
 		"g703":       {"g703:lighting": 1, "g703:advanced": 1},
+		"settings":   {"Settings:general": 1},
 	} {
 		for tab, want := range tabs {
 			p.visitTab(page, tab)

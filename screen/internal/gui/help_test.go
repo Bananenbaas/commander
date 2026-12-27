@@ -23,9 +23,9 @@ func TestHelpRow(t *testing.T) {
 	for _, want := range []string{
 		`kids.push(el("h2", "", "Commander"));`,
 		`kids.push(attention.settingsRow(iconRow(navItem("settings", "Settings", ""), gearMark())));`,
-		`kids.push(iconRow(navItem("updates", "Updates", ""), updatesMark(updateOffered())));`,
+		`kids.push(updatesRow(iconRow(navItem("updates", "Updates", ""), updatesMark(updateOffered()))));`,
 		`kids.push(iconRow(helpItem(), helpMark()));`,
-		`replaceNav(kids);`,
+		`rowTips.replaceRows(kids);`,
 		`renderFoot();`,
 	} {
 		i := strings.Index(nav[at:], want)
@@ -43,6 +43,7 @@ func TestHelpRow(t *testing.T) {
 		`b.type = "button";`,
 		`b.setAttribute("data-key", "nav:help");`,
 		`b.appendChild(el("span", "label", "Help"));`,
+		`rowTips.tell(b, ["Opens in your browser"]);`,
 		`run("openHelp", "openHelp", undefined, function () {});`,
 	} {
 		if !strings.Contains(fn, want) {

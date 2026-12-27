@@ -97,7 +97,7 @@ func TestKB7ProblemSentences(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	var src strings.Builder
 	src.WriteString("var app = { state: null };\n")
-	for _, name := range []string{"WORD", "ERROR", "NOT_RESPONDING", "NOT_IN_USE", "RELOAD_ADVICE"} {
+	for _, name := range []string{"WORD", "ERROR", "NOT_RESPONDING", "NOT_IN_USE", "CONNECTED", "PROFILE_LINE", "BATTERY_LINE", "RELOAD_ADVICE"} {
 		v := regexp.MustCompile(`(?s)\n  var ` + name + ` = (\{.*?\n  \}|[^\n]*);\n`).FindString(js)
 		if v == "" {
 			t.Fatalf("app.js has no var %s", name)
@@ -107,7 +107,7 @@ func TestKB7ProblemSentences(t *testing.T) {
 	for _, name := range []string{
 		"str", "capital", "startsWithGivenName", "capitalFirst", "oneSentence", "keyboard", "device", "moduleOf",
 		"naming", "deviceName", "deviceInSentence", "deviceAtStart", "devicePossessive",
-		"noAnswerText", "replugHelp", "refusedLines", "unanswered", "refusedMark", "kb7Mark", "kb7Problem",
+		"noAnswerText", "replugHelp", "refusedLines", "unanswered", "refusedMark", "follower", "workingLines", "kb7Mark", "kb7Problem",
 	} {
 		src.WriteString(sidebarFunc(t, js, name))
 	}

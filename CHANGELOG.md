@@ -83,6 +83,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   lists all its actions keeps working without a change.
 
 ### Changed
+- Sidebar: point anywhere on a device to see its state, also when it works. You also see
+  the battery of the G703, or the active game profile for the KB7 and the DisplayPad. The
+  active game profile, Settings, Updates, and Help show a line there when they have
+  something to say.
 - DisplayPad: the text on buttons is much larger, and the frame fills the button with
   the icon and text inside it. Your existing buttons change too, except buttons
   whose text you moved. Those change when you move the text again or select Reset
