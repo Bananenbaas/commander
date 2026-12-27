@@ -233,7 +233,7 @@ func TestLateAnswerForTheButtonInThePopup(t *testing.T) {
 		p.release("saveDeviceProfile", 1)
 		p.forward(time.Second)
 		same(t, "the errors", p.seen().Errors, []string{})
-		p.bar("after the answer", kb7Waits)
+		p.bar("after the answer", undoWaits)
 		if titles := p.titlesShown(); !strings.HasPrefix(titles, "LightsX - Map ") {
 			t.Errorf("the buttons are %s", titles)
 		}

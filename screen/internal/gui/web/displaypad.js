@@ -894,6 +894,7 @@
     return {
       node: node,
       popup: buttons.popup,
+      buttonBar: buttons.buttonBar,
       lead: function () {
         return LEAD;
       },

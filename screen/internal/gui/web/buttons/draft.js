@@ -176,23 +176,6 @@
     return found;
   }
 
-  function swap(list, from, to) {
-    var out = copy(list);
-    var button = find(out, from.page, from.position);
-    var other = find(out, to.page, to.position);
-    if (button) {
-      if (other) {
-        other.page = from.page;
-        other.position = from.position;
-        delete other.confirmOff;
-      }
-      button.page = to.page;
-      button.position = to.position;
-      delete button.confirmOff;
-    }
-    return out;
-  }
-
   function holdingOff(button) {
     var off = button.confirmOff;
     return off && samePlace(off, button) && !button.confirmMs && Array.isArray(off.actions) ? off.actions : [];
@@ -305,6 +288,6 @@
   window.CommanderButtonDraft = {
     white: white, isOther: isOther, replaced: replaced,
     hasPlace: hasPlace, copy: copy, find: find, samePlace: samePlace, without: without, newButton: newButton, sorted: sorted, same: same, hasLook: hasLook, look: look, lookKey: lookKey,
-    alike: alike, areAlike: areAlike, sameButton: sameButton, rebase: rebase, clash: clash, swap: swap, holdingOff: holdingOff, pageChecks: pageChecks, stepKind: stepKind, splitArgs: splitArgs, joinArgs: joinArgs, paints: allPaints
+    alike: alike, areAlike: areAlike, sameButton: sameButton, rebase: rebase, clash: clash, holdingOff: holdingOff, pageChecks: pageChecks, stepKind: stepKind, splitArgs: splitArgs, joinArgs: joinArgs, paints: allPaints
   };
 })();

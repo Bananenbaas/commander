@@ -88,6 +88,7 @@
       }).concat(changed.map(function (one) { return one.says; }), changed.length ? words.saveOrDiscard : []).join(" ");
     };
     s.edit = function () {
+      s.roomError = "";
       s.savedAs = null;
       s.error = s.left = "";
       s.changed();
@@ -156,6 +157,9 @@
       s.held = null;
       s.saved = res;
       s.problem = "";
+      if (!s.edited()) {
+        s.edits.reset();
+      }
       s.changed(fresh);
     }
 
@@ -210,6 +214,7 @@
       s.faults = [];
       s.queued = [];
       s.outside = false;
+      s.roomError = "";
       s.problem = s.left = "";
       s.error = gone ? lost[gone.mode] : "";
       s.changed();
@@ -229,52 +234,6 @@
 
   function placer(api, device, s) {
     var cuts = {};
-    function move(from, to) {
-      if (!D.find(s.draft, from.page, from.position) || !D.hasPlace(device, to.page, to.position)) {
-        return;
-      }
-      var before = s.draft;
-      s.draft = D.swap(s.draft, from, to);
-      s.faults.concat(s.sending()).forEach(function (one) {
-        var went = D.samePlace(one, from) ? to : D.samePlace(one, to) ? from : one;
-        Object.assign(one, { page: went.page, position: went.position });
-      });
-      s.edit();
-      s.leave(holdsAgain(before, from, to) || holdsAgain(before, to, from) ? [words.holdsAgain] : []);
-      s.land(to, false);
-    }
-
-    function holdsAgain(before, from, to) {
-      var now = D.find(s.draft, to.page, to.position);
-      return !!now && [D.find(before, from.page, from.position), D.find(s.saved.buttons, to.page, to.position)].some(function (was) {
-        return !!was && D.holdingOff(was).length > 0 && D.sameButton(was, now);
-      });
-    }
-
-    function copy(from, to) {
-      var button = D.find(s.draft, from.page, from.position);
-      if (!button || !D.hasPlace(device, to.page, to.position) || D.find(s.draft, to.page, to.position)) {
-        return false;
-      }
-      button = Object.assign(D.copy(button), { page: to.page, position: to.position });
-      delete button.confirmOff;
-      s.draft = s.draft.concat(button);
-      s.edit();
-      s.land(to, false);
-      return true;
-    }
-
-    function remove(at) {
-      s.draft = D.without(s.draft, at);
-      s.faults = D.without(s.faults, at);
-      s.sending().forEach(function (one) {
-        if (D.samePlace(one, at)) {
-          one.page = one.position = -1;
-        }
-      });
-      s.edit();
-    }
-
     function isNotAMoveOf(at) {
       return function (one) {
         return one.mode !== "move" || !D.samePlace(one, at);
@@ -395,6 +354,7 @@
       var where = other && to.device !== device.id;
       var error = s.error;
       var left = s.left;
+      var before = s.draft;
       s.draft = other ? res.source : res.target;
       if (other && !other.buttons) {
         Object.assign(other, { device: to.device, profile: to.profile, file: res.file, name: s.nameOf(to), version: res.version, states: res.states || [], base: D.without(res.target, res) });
@@ -406,7 +366,11 @@
       if (mode === "move") {
         s.faults = D.without(s.faults, at);
       }
-      s.edit();
+      if (other) {
+        s.edit();
+      } else {
+        s.edits.entry(before, [res]);
+      }
       var turn = !!other && to.device === device.id && !s.queued.length && !s.grabbed && !!api.onPlaced && !!api.onPlaced(to.profile);
       s.left = left;
       [
@@ -426,8 +390,13 @@
       }
     }
 
-    function grab(at) {
-      s.grabbed = { page: at.page, position: at.position, shows: s.shows, was: D.copy(D.find(s.draft, at.page, at.position)) };
+    function grab(at, positions) {
+      s.grabbed = positions.map(function (position) {
+        return { page: at.page, position: position, was: D.copy(D.find(s.draft, at.page, position)) };
+      });
+      s.grabbed.position = at.position;
+      s.grabbed.page = at.page;
+      s.grabbed.shows = s.shows;
     }
 
     function letGo() {
@@ -438,20 +407,23 @@
 
     function drop(mode) {
       var at = letGo();
-      if (at.shows === s.shows && isStill(at)) {
-        return { page: at.page, position: at.position };
+      if (at.shows === s.shows && at.every(isStill)) {
+        return { page: at.page, position: at.position, group: at };
       }
       lose(lost[mode]);
       return null;
     }
 
-    return { move: move, copy: copy, remove: remove, place: place, grab: grab, letGo: letGo, drop: drop };
+    return { place: place, grab: grab, letGo: letGo, drop: drop };
   }
 
   function create(api) {
     var device = api.device;
     var s = makeState(api, device);
     var read = reader(api, device, s);
+    var edits = window.CommanderButtonEdits.create(device, s);
+    s.edits = edits;
+    s.roomError = "";
     var places = placer(api, device, s);
     var saves = window.CommanderButtonSaves.create(api, device, s, read.load);
 
@@ -503,9 +475,21 @@
       firstError: function () {
         return s.faults[0] || null;
       },
-      move: places.move,
-      copy: places.copy,
-      remove: places.remove,
+      move: edits.move,
+      plan: edits.plan,
+      arrange: edits.drop,
+      remove: edits.remove,
+      canUndo: edits.canUndo,
+      undo: edits.undo,
+      roomError: function () {
+        return s.roomError;
+      },
+      clearRoomError: function () {
+        if (s.roomError) {
+          s.roomError = "";
+          s.changed();
+        }
+      },
       place: places.place,
       grab: places.grab,
       grabbed: function () {
@@ -530,6 +514,7 @@
       saveButtons: saves.saveButtons,
       keep: saves.keep,
       discard: function () {
+        edits.clear();
         s.placing = s.held = null;
         s.others = [];
         s.queued = [];

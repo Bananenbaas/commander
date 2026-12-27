@@ -151,7 +151,7 @@ func TestClosingTheWindowWithThePopupUnchanged(t *testing.T) {
 		p.press("Tab", 0)
 		p.press("Tab", 0)
 		keying("Enter")(p)
-		p.bar("after Keep editing", kb7Waits)
+		p.bar("after Keep editing", undoWaits)
 		p.focus("after Keep editing", "change:shows")
 		p.closed("after Keep editing", false)
 	})

@@ -524,7 +524,7 @@ func TestPopupSaveWithWaitingChanges(t *testing.T) {
 		clicking(popupSave)(p)
 		same(t, "the saves", p.saves(), []string{lightsSaved})
 		p.popupOpen("after the save", false)
-		p.bar("after the save", kb7Waits)
+		p.bar("after the save", undoWaits)
 		same(t, "the buttons", p.titlesShown(), "LightsX - Map Radio Camera Reset Chat - - - - -")
 		same(t, "the lines after the save", p.say(".bnote"), "Saved. / Saving to the KB7 / "+dragHint)
 		p.fromNow()
@@ -565,7 +565,7 @@ func TestPopupSaveWithWaitingChanges(t *testing.T) {
 		same(t, "the line in the foot", p.footSays(), "Could not save. The drive is full.")
 		clicking(popupCancel)(p)
 		same(t, "the buttons after Cancel", p.titlesShown(), "- Horn Map Radio Camera Reset Chat - Lights - - -")
-		p.bar("after Cancel", kb7Waits)
+		p.bar("after Cancel", undoWaits)
 	})
 	t.Run("and another one has a problem", func(t *testing.T) {
 		p := open(t, screen{plans: map[string]object{"deviceProfile": aProfile("b1", aButton(0, "Lights", nil), aButton(1, "Horn", object{"steps": []object{}}))}})

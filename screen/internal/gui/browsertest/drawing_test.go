@@ -66,8 +66,8 @@ func TestStateDuringADragOfASlider(t *testing.T) {
 
 func TestStateDuringADragOfAButton(t *testing.T) {
 	each(t, map[string]struct{ page, tab, to, bar string }{
-		"to an empty place": {"kb7", "buttons", at(8), kb7Waits},
-		"on the DisplayPad": {"displaypad", "displaypad:buttons", at(1), padWaits},
+		"to an empty place": {"kb7", "buttons", at(8), undoWaits},
+		"on the DisplayPad": {"displaypad", "displaypad:buttons", at(1), undoWaits},
 	}, func(t *testing.T, c struct{ page, tab, to, bar string }) {
 		p := open(t, screen{})
 		p.visitTab(c.page, c.tab)

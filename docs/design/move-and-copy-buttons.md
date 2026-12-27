@@ -9,10 +9,28 @@ or copy one to another place, another game profile, or the other device
 (the KB7's screen buttons and the DisplayPad's buttons), instead of making it
 again.
 
+## On the Buttons page
+
+The grid uses the page's device description. The rules for a drop and its
+preview are in `buttons/landing.js`. A group moves as far as the grid edge.
+A button in its way takes the spot that opens up behind it, following the
+move back through the group. Hold Ctrl to copy to empty spots.
+
+Copy keeps a snapshot in the window. Paste works on another page or game
+profile of the same device. One copy can replace one selected button.
+Several copies go to empty spots. The page tries their shape first, then
+fills empty spots from the chosen spot, going back to the start as needed.
+When the group doesn't fit, the save bar gives the reason.
+
+Undo in the save bar or Ctrl+Z on the grid takes back one move, copy,
+paste, or deletion at a time. Save and Discard end that history.
+The dialogs for Copy to... and Move to... take one button.
+
 ## Goals
 
-1. **Within a page:** drag a button to another place. On a place that holds
-   a button, the two change places.
+1. **Within a page:** drag a selected button to move the selection together.
+   A button outside the selection moves by itself. A right-click or the Menu
+   key opens the actions for that spot.
 2. **To another game profile of the same device:** drag a button onto a game
    profile's chip above the tabs; it moves to the first free place of that
    game profile (on the KB7: the first free place on page 1, then 2, then

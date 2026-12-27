@@ -26,6 +26,7 @@ const (
 	dragHint     = selectHint + " / " + dragOnly
 	dragOnly     = "Drag a button to another spot, or onto a game profile to move it there. Hold Ctrl to copy."
 	kb7Waits     = "You have unsaved changes in Buttons. / Save / Discard"
+	undoWaits    = "You have unsaved changes in Buttons. / Undo / Save / Discard"
 	padWaits     = "You have unsaved changes in Buttons. / Save / Discard"
 	firstPage    = "Lights Horn Map Radio Camera Reset Chat - - - - -"
 	otherButtons = "1:2 Map, 1:3 Radio, 1:4 Camera, 1:5 Reset, 1:6 Chat, 2:0 Notes, 2:1 Record"
@@ -126,11 +127,11 @@ func TestDragInTheGrid(t *testing.T) {
 		from, to            int
 		after, still, waits string
 	}{
-		"the chosen button onto another": {"kb7", "buttons", "place:0", 0, 1, "Horn Lights Map Radio Camera Reset Chat - - - - -", "Row 1, column 2: Lights", kb7Waits},
-		"onto the chosen button":         {"kb7", "buttons", "place:1", 0, 1, "Horn Lights Map Radio Camera Reset Chat - - - - -", "Row 1, column 1: Horn", kb7Waits},
-		"another button is chosen":       {"kb7", "buttons", "place:4", 0, 1, "Horn Lights Map Radio Camera Reset Chat - - - - -", "Row 2, column 2: Camera", kb7Waits},
-		"onto an empty place":            {"kb7", "buttons", "place:0", 0, 8, "- Horn Map Radio Camera Reset Chat - Lights - - -", "Row 3, column 3: Lights", kb7Waits},
-		"on the DisplayPad":              {"displaypad", "displaypad:buttons", "place:0", 0, 1, "Shields Power Engines Fuel Chat - Map - - - - Desktop", "Row 1, column 2: Power", padWaits},
+		"the chosen button onto another": {"kb7", "buttons", "place:0", 0, 1, "Horn Lights Map Radio Camera Reset Chat - - - - -", "Row 1, column 2: Lights", undoWaits},
+		"onto the chosen button":         {"kb7", "buttons", "place:1", 0, 1, "Horn Lights Map Radio Camera Reset Chat - - - - -", "Row 1, column 1: Horn", undoWaits},
+		"another button is chosen":       {"kb7", "buttons", "place:4", 0, 1, "Horn Lights Map Radio Camera Reset Chat - - - - -", "Row 2, column 2: Camera", undoWaits},
+		"onto an empty place":            {"kb7", "buttons", "place:0", 0, 8, "- Horn Map Radio Camera Reset Chat - Lights - - -", "Row 3, column 3: Lights", undoWaits},
+		"on the DisplayPad":              {"displaypad", "displaypad:buttons", "place:0", 0, 1, "Shields Power Engines Fuel Chat - Map - - - - Desktop", "Row 1, column 2: Power", undoWaits},
 	}, func(t *testing.T, c struct {
 		page, tab, chosen   string
 		from, to            int
@@ -158,12 +159,12 @@ func TestCtrlDragInTheGrid(t *testing.T) {
 	p.dragWith(withCtrl, at(0), at(1), still)
 	same(t, "the buttons after a drop on a taken place", p.titlesShown(), firstPage)
 	same(t, "the place that is marked after that", p.landed(), "")
-	p.bar("after that", "")
+	p.bar("after that", "Could not copy the button. The spot you chose is taken.")
 	p.dragWith(withCtrl, at(0), at(8), still)
 	same(t, "the buttons after a drop on an empty place", p.titlesShown(), "Lights Horn Map Radio Camera Reset Chat - Lights - - -")
 	same(t, "the chosen button", p.chosen(), "Row 1, column 1: Lights")
 	same(t, "the place that is marked", p.landed(), "place:8")
-	p.bar("after the copy", kb7Waits)
+	p.bar("after the copy", undoWaits)
 	clicking(at(8))(p)
 	same(t, "what the copy does", p.lines(secondCard), []string{"Press keys: L", onPress})
 	p.deleteAt(0)
@@ -224,9 +225,9 @@ func TestDragOntoAFullProfile(t *testing.T) {
 
 func TestStateWhileAButtonIsDragged(t *testing.T) {
 	each(t, map[string]struct{ page, tab, to, bar string }{
-		"to an empty place": {"kb7", "buttons", "place:8", kb7Waits},
+		"to an empty place": {"kb7", "buttons", "place:8", undoWaits},
 		"onto a profile":    {"kb7", "buttons", "profile:0", kb7Waits},
-		"on the DisplayPad": {"displaypad", "displaypad:buttons", "place:1", padWaits},
+		"on the DisplayPad": {"displaypad", "displaypad:buttons", "place:1", undoWaits},
 	}, func(t *testing.T, c struct{ page, tab, to, bar string }) {
 		p := open(t, screen{})
 		p.visitTab(c.page, c.tab)
@@ -254,7 +255,7 @@ func TestDeleteWaits(t *testing.T) {
 	same(t, "the chosen place", p.chosen(), "Row 1, column 2: empty")
 	same(t, "what it shows", p.say(firstCard), "What this button shows / Nothing / Change")
 	same(t, "the calls", p.asked(append(everySave, "placeButton")...), []string{})
-	p.bar("after Delete", kb7Waits)
+	p.bar("after Delete", undoWaits)
 	var offered bool
 	if p.js(`testPage.shows(document.querySelector('[data-key="button:delete"]'))`, &offered); offered {
 		t.Error("an empty place offers Delete")
@@ -342,7 +343,7 @@ func TestSaveOfWaitingChangesFails(t *testing.T) {
 		p.next("saveDeviceProfile", c.plan)
 		clicking(saveButton)(p)
 		same(t, "the errors", p.seen().Errors, []string{c.says})
-		p.bar("after the failed save", kb7Waits)
+		p.bar("after the failed save", undoWaits)
 		same(t, "the buttons", p.titlesShown(), "Lights - Map Radio Camera Reset Chat - - - - -")
 		if line, bar := p.side(".bnote .error"), p.side(".savebar"); line.Bottom > bar.Top {
 			t.Errorf("the error ends at %.0f, behind the bar at %.0f", line.Bottom, bar.Top)
@@ -404,7 +405,7 @@ func TestChangedOutsideAtAnotherPlace(t *testing.T) {
 	p.wake()
 	same(t, "the buttons", p.titlesShown(), "Lights - Chart - - - - - - - - -")
 	same(t, "the lines", p.say(".bnote"), dragHint)
-	p.bar("after the outside change", kb7Waits)
+	p.bar("after the outside change", undoWaits)
 	p.fromNow()
 	clicking(saveButton)(p)
 	same(t, "the saves", p.saves(), []string{"kb7 1 b2: 1:0 Lights, 1:2 Chart"})
@@ -467,7 +468,7 @@ func TestSaveMeetsAnOutsideChange(t *testing.T) {
 			p.bar("after the save", "")
 			return
 		}
-		p.bar("after the save", kb7Waits)
+		p.bar("after the save", undoWaits)
 		if said := p.say(".bnote"); !strings.HasPrefix(said, c.said) {
 			t.Errorf("the lines are %q", said)
 		}
@@ -507,7 +508,7 @@ func TestChangeDuringASaveOfButtons(t *testing.T) {
 	p.forward(time.Second)
 	same(t, "the buttons", p.titlesShown(), "- - Map - - - - - - - - -")
 	same(t, "the lines", p.say(".bnote"), dragHint)
-	p.bar("after the save", kb7Waits)
+	p.bar("after the save", undoWaits)
 	p.fromNow()
 	clicking(saveButton)(p)
 	same(t, "the next save", p.saves(), []string{"kb7 1 s1: 1:2 Map"})
@@ -603,10 +604,10 @@ func TestDraftOfWaitingChanges(t *testing.T) {
 		`names(D.rebase([a, b], [a, b], [x(a, "Tidy")]))`:                                          `["1:0 Tidy"]`,
 		`[D.clash([a, b], [a], [x(a, "T"), b]), D.clash([a, b], [a], [a, x(b, "T")])]`:             `[false,true]`,
 		`[D.clash([a, b], [a], [a]), D.clash([a], [a, b], [a, x(b, "T")]), D.clash([a], [a], [])]`: `[false,true,false]`,
-		`names(D.swap([a, b, c], { page: 1, position: 0 }, { page: 1, position: 1 }))`:             `["1:0 B","1:1 A","2:0 C"]`,
-		`names(D.swap([a, b, c], { page: 1, position: 0 }, { page: 2, position: 5 }))`:             `["1:1 B","2:0 C","2:5 A"]`,
-		`names(D.swap([a], { page: 1, position: 3 }, { page: 1, position: 0 }))`:                   `["1:0 A"]`,
-		`(D.swap([a, b], { page: 1, position: 0 }, { page: 1, position: 1 }), names([a, b]))`:      `["1:0 A","1:1 B"]`,
+		`names(moved([a, b, c], { page: 1, position: 0 }, { page: 1, position: 1 }))`:              `["1:0 B","1:1 A","2:0 C"]`,
+		`names(moved([a, b, c], { page: 1, position: 0 }, { page: 2, position: 5 }))`:              `["1:1 B","2:0 C","2:5 A"]`,
+		`names(moved([a], { page: 1, position: 3 }, { page: 1, position: 0 }))`:                    `["1:0 A"]`,
+		`(moved([a, b], { page: 1, position: 0 }, { page: 1, position: 1 }), names([a, b]))`:       `["1:0 A","1:1 B"]`,
 		`checks([], "")`:      `[[-1,"Add a step or choose a status light."]]`,
 		`checks([], "Radio")`: `[]`,
 		`D.pageChecks([x(a, "", { steps: [] })], true)[0].message`:                                         `"Add at least one step."`,
@@ -625,6 +626,12 @@ func TestDraftOfWaitingChanges(t *testing.T) {
 			};
 			var a = make(1, 0, "A"), b = make(1, 1, "B"), c = make(2, 0, "C");
 			var names = function (list) { return D.sorted(list).map(function (n) { return n.page + ":" + n.position + " " + n.title; }); };
+			var nothing = function () {};
+			var moved = function (list, from, to) {
+				var draft = { profile: 1, saved: { buttons: list }, draft: list, faults: [], sending: function () { return []; }, edit: nothing, leave: nothing, land: nothing };
+				window.CommanderButtonEdits.create({ columns: 3, rows: 4, pages: [1, 2], missing: [] }, draft).move(from, to);
+				return draft.draft;
+			};
 			var checks = function (steps, state) {
 				return D.pageChecks([x(a, "", { steps: steps, state: state })]).map(function (e) { return [e.step, e.message]; });
 			};

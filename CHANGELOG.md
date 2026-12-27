@@ -17,7 +17,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   size of its icon, and give the text a color of its own. What you leave out gives the
   icon more room. Before you go back to v0.3.0-beta.3, read
   [Going back to an earlier version of Commander](screen/README.md#going-back-to-an-earlier-version-of-commander).
-- Buttons: you can now select several buttons and change how they look together. Hold Ctrl or Shift while you click, or press Ctrl+A for all buttons on the page.
+- Buttons: you can now select several buttons and change how they look together. Hold Ctrl or Shift while you click, or press Ctrl+A for all buttons on the page. Drag one of the selected buttons to move them together. Hold Ctrl to copy them. Right-click a spot to copy, paste, or delete buttons. Undo takes back one change at a time before you save.
 - KB7 and DisplayPad: the Buttons tab has a new design. It shows your buttons, and
   what the selected button shows and does. To set up a button, select an empty
   spot or Change. A dialog with a preview then takes you through the settings

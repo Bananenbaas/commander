@@ -45,7 +45,7 @@ func (p *page) value(selector string) string {
 func (p *page) editTwoTabs() {
 	p.t.Helper()
 	p.deleteAt(1)
-	p.bar("after a button changed", kb7Waits)
+	p.bar("after a button changed", undoWaits)
 	p.click(keyed("tab:lighting"))
 	p.forward(time.Second)
 	p.setFocus(brightness)
@@ -86,7 +86,7 @@ func TestFirstOfTwoTabsFails(t *testing.T) {
 	got := p.seen()
 	same(t, "the calls", p.savesAsked(), "saveBegin saveDeviceProfile saveEnd")
 	same(t, "the tab", got.Tab, "buttons")
-	same(t, "the bar", got.Bar, "You have unsaved changes in Buttons and Lighting. / Save / Discard")
+	same(t, "the bar", got.Bar, "You have unsaved changes in Buttons and Lighting. / Undo / Save / Discard")
 	same(t, "the errors", got.Errors, []string{"Could not save. Something broke."})
 }
 

@@ -39,6 +39,10 @@
 
     return {
       one: one, places: places,
+      group: function (positions, at) {
+        start = at;
+        take(positions, at);
+      },
       here: function () {
         return here;
       },

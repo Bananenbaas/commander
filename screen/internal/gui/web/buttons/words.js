@@ -37,6 +37,14 @@
     copyTo: "Copy to...",
     moveTo: "Move to...",
     remove: "Delete",
+    undo: "Undo",
+    copy: "Copy",
+    paste: "Paste",
+    selectAll: "Select all",
+    copyKeys: "Ctrl+C",
+    pasteKeys: "Ctrl+V",
+    delKey: "Del",
+    allKeys: "Ctrl+A",
     notRead: function (profile, device) {
       return "Could not read " + (profile ? "the game profile " + profile : device ? "a game profile" : "this profile") + (device ? " on " + device : "");
     },
@@ -65,6 +73,17 @@
     labelLeft: function (device, whose) { return device + " can't show " + whose + " small label under this button, so the label was left out."; },
     textCut: function (text, count) { return "The text didn't fit on " + (count > 1 ? count + " buttons" : "the button") + ", so it was shortened to " + quoted(text.replace(/\s+/g, " ")) + (count > 1 ? " on each of them." : "."); },
     lightLeft: function (where, light) { return (where || "That game profile") + " doesn't have the status light " + quoted(light) + ", so that step was left out."; },
+    noRoom: function (how, count, result) {
+      var which = count === 1 ? "the button" : count + " buttons";
+      var start = (how === "paste" ? "Could not paste " : how === "move" ? "Could not move " : "Could not copy ") + which + ". ";
+      if (result.missing) {
+        return start + "These buttons don't fit there.";
+      }
+      if (result.taken) {
+        return start + "The spot you chose is taken.";
+      }
+      return start + "This page has " + (result.room ? "only " + result.room : "no") + " empty " + (result.room === 1 ? "spot." : "spots.");
+    },
     holdsAgain: "Holding is back on, because the button moved."
   };
 
@@ -143,6 +162,9 @@
 
   var several = {
     how: "Hold Ctrl or Shift while you click to select several buttons.",
+    drag: function (n) {
+      return "Drag one of these buttons to move " + (n === 2 ? "both" : "all " + n) + ". Hold Ctrl while you drag to copy them.";
+    },
     back: "Press Esc to select only one button.",
     selected: function (n) { return n + " buttons selected"; },
     shows: "What these buttons show",

@@ -752,6 +752,13 @@ for one device only stands with that device's page.
 - A problem with one of several buttons starts with the name of that button: "Gear: This
   text doesn't fit on the button. Shorten it."
 - "3 buttons selected" stands beside the picture, also for a screen reader.
+- The line under the cards says "Drag one of these buttons to move both. Hold Ctrl
+  while you drag to copy them." With three or more it says "move all 3".
+- The menu of a spot offers Copy, Paste, Copy to..., Move to..., Delete, and Select
+  all. Undo stands beside Save and Discard in the save bar.
+- When the buttons don't fit, the bar says why. For example, "Could not paste 3
+  buttons. This page has only 2 empty spots." A failed copy can also say "Could
+  not copy the button. The spot you chose is taken."
 - A new button gets its text from its first step until the user types one. A plugin's
   action with choices gives the action's name with the choice under it:
   "Gravity compensation", and "On" on the second line. The choice "Toggle" gives

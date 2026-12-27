@@ -148,7 +148,7 @@ func TestMoveToAChosenPlace(t *testing.T) {
 		same(t, "the chosen button", p.chosen(), c.chosen)
 		same(t, "the place that is marked", p.landed(), c.focus)
 		p.focus("after the choice", c.focus)
-		p.bar("after the choice", kb7Waits)
+		p.bar("after the choice", undoWaits)
 		same(t, "the calls", p.asked(append(everySave, "placeButton")...), []string{})
 		clicking(saveDiscard, keyed("bpage:1"))(p)
 		same(t, "the buttons after Discard", p.titlesShown(), firstPage)
@@ -193,7 +193,7 @@ func TestCopyToAChosenPlace(t *testing.T) {
 		same(t, "the buttons", p.titlesShown(), c.buttons)
 		same(t, "the chosen button", p.chosen(), c.chosen)
 		p.focus("after the choice", c.focus)
-		p.bar("after the choice", kb7Waits)
+		p.bar("after the choice", undoWaits)
 		same(t, "the calls that save", p.savesAsked(), "")
 	})
 }
@@ -257,7 +257,7 @@ func TestPlaceInTheDisplayPadsOwnProfile(t *testing.T) {
 	clicking(copyButton, goal(9))(p)
 	p.placedOnce("copy", `{"device":"displaypad","profile":"profiles/space-trader.toml","page":1,"position":9}`)
 	same(t, "the chosen button", p.chosen(), "Row 2, column 4: Power")
-	p.bar("after the choice", padWaits)
+	p.bar("after the choice", undoWaits)
 }
 
 func fullKB7(free ...string) object {
@@ -529,7 +529,7 @@ func TestCtrlSInTheDialogOfPlaces(t *testing.T) {
 	same(t, "the places after Ctrl+S", p.goals(), "[Lights] - Map Radio Camera Reset Chat - - - - -")
 	clicking(goal(1))(p)
 	same(t, "the buttons", p.titlesShown(), "- Lights Map Radio Camera Reset Chat - - - - -")
-	p.bar("after the choice", kb7Waits)
+	p.bar("after the choice", undoWaits)
 }
 
 func TestWorkOverTheDialogOfPlaces(t *testing.T) {

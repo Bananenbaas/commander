@@ -152,7 +152,7 @@ func TestCopyOfALongTextThatIsRefused(t *testing.T) {
 		p.fromNow()
 		clicking(popupSave)(p)
 		same(t, "the saves", p.saves(), []string{"kb7 1 b1: 1:0 LightsX, 1:1 Horn, 1:2 Map"})
-		p.bar("after the save", kb7Waits)
+		p.bar("after the save", undoWaits)
 	})
 }
 

@@ -68,6 +68,7 @@
         s.saving = going.finally(function () {
           s.saving = null;
           s.savingOne = false;
+          s.changed();
         });
         return s.saving;
       },
@@ -139,6 +140,7 @@
         return Promise.resolve(refuse(bad));
       }
       var mine = s.shows;
+      var savedThrough = s.edits.checkpoint();
       var sides = sending.sides(own ? s.draft : null, waiting);
       s.error = "";
       s.faults = [];
@@ -146,6 +148,9 @@
       function took(res, late) {
         res = answered(res);
         s.error = late && s.error === said ? "" : s.error;
+        if (res.ok) {
+          savedThrough();
+        }
         if (res.ok && (late || mine !== s.shows)) {
           if (late && mine === s.shows) {
             s.savedAs = res;
@@ -375,6 +380,7 @@
       s.draft = alone ? withoutAll(s.draft, buttons).concat(D.copy(buttons)) : D.copy(list);
       s.faults = alone ? withoutAll(s.faults, buttons) : [];
       if (!alone) {
+        s.edits.clear();
         s.others = [];
         s.held = null;
         s.outside = false;

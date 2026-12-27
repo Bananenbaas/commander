@@ -317,7 +317,7 @@ func TestHoldingOffOnAnotherPlace(t *testing.T) {
 		p := open(t)
 		p.dragAndDrop(at(0), at(3), still)
 		p.dragAndDrop(at(3), at(0), still)
-		p.bar("back at its place", padWaits)
+		p.bar("back at its place", undoWaits)
 		same(t, "the card back at its place", card(p), runsHeld)
 	})
 	t.Run("copied", func(t *testing.T) {

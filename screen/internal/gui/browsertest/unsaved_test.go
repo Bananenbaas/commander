@@ -24,7 +24,7 @@ func TestSaveBarNamesWhatIsOnTheScreen(t *testing.T) {
 		p.click(keyed("tab:displaypad:buttons"))
 		p.forward(time.Second)
 		p.deleteAt(1)
-		p.bar("after a button too", start+"Buttons and Screen"+end)
+		p.bar("after a button too", start+"Buttons and Screen. / Undo / Save / Discard")
 	})
 	t.Run("three tabs of the G703", func(t *testing.T) {
 		p := open(t, screen{width: 1150, height: 950})
