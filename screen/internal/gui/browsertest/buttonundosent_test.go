@@ -15,6 +15,7 @@ func init() {
 		TestUndoAfterAnOutsideChange, TestUndoAfterAnOutsideChangeOfTheWaitingSide, TestUndoWhileAnotherIsPlaced, TestUndoOfAPasteFromElsewhere, TestUndoAfterDiscard, TestUndoOfChangesDuringASave,
 		TestUndoWithoutTheSourceProfile, TestUndoWhileAMoveWaits, TestLayoutOfUndoAfterSending,
 		TestUndoOfACopyWhileAnotherIsPlaced, TestNoUndoOfAMoveThatIsSavedLate, TestNoUndoWhileASaveIsUnanswered, TestUndoAfterALateRefusal, TestUndoAfterAnOutsideDelete,
+		TestDraftAtALateAnswer, TestBroughtBackBeforeTheLateAnswer, TestUndoAfterARefusalThatIsNotShown,
 	)
 }
 
@@ -405,12 +406,12 @@ func TestUndoOfACopyWhileAnotherIsPlaced(t *testing.T) {
 }
 
 func TestNoUndoOfAMoveThatIsSavedLate(t *testing.T) {
-	const after = "- - Hail - Lamp - Map - Boost - - -"
+	const after = "- - Hail - Lamp - Map - BoostX - - -"
 	p := onSeveral(t, bothDevices["KB7"], screen{before: keepStores})
 	p.sends("move", []int{0}, "displaypad", "desktop")
 	p.dragAndDrop(at(1), at(8), still)
 	clicking(at(8), changeShows)(p)
-	p.write(popupText, "BoostX")
+	p.write(popupText, "X")
 	p.givesUpOn("saveDeviceProfiles", clicking(popupSave))
 	clicking(popupCancel)(p)
 	p.deleteAt(6)
@@ -421,7 +422,7 @@ func TestNoUndoOfAMoveThatIsSavedLate(t *testing.T) {
 	p.setFocus(at(8))
 	p.gridKey("z")
 	same(t, "after Ctrl+Z", p.titlesShown(), after)
-	p.bar("in the end", kb7Waits)
+	p.bar("in the end", "")
 }
 
 func (p *page) triesToUndo() {
@@ -447,25 +448,26 @@ func TestNoUndoWhileASaveIsUnanswered(t *testing.T) {
 	const both, one = "saveDeviceProfiles", "saveDeviceProfile"
 	bar := clicking(saveButton)
 	each(t, map[string]struct {
-		page  string
-		do    func(*page)
-		call  string
-		save  func(*page)
-		after string
+		page     string
+		do       func(*page)
+		call     string
+		save     func(*page)
+		after    string
+		answered string
 	}{
-		"a move": {"KB7", func(p *page) { p.sends("move", []int{0}, "displaypad", "desktop") }, both, bar, "- Boost Hail - Lamp - Map - - - - -"},
+		"a move": {"KB7", func(p *page) { p.sends("move", []int{0}, "displaypad", "desktop") }, both, bar, "- Boost Hail - Lamp - Map - - - - -", ""},
 		"a move after another change": {"KB7", func(p *page) {
 			p.deleteAt(6)
 			p.sends("move", []int{0}, "displaypad", "desktop")
-		}, both, bar, "- Boost Hail - Lamp - - - - - - -"},
-		"a copy": {"KB7", func(p *page) { p.sends("copy", []int{0}, "displaypad", "desktop") }, both, bar, theSeven},
+		}, both, bar, "- Boost Hail - Lamp - - - - - - -", ""},
+		"a copy": {"KB7", func(p *page) { p.sends("copy", []int{0}, "displaypad", "desktop") }, both, bar, theSeven, ""},
 		"a move saved in the popup": {"KB7", func(p *page) {
 			p.sends("move", []int{0}, "displaypad", "desktop")
 			p.dragAndDrop(at(1), at(8), still)
 			clicking(at(8), changeShows)(p)
 			p.write(popupText, "X")
-		}, both, clicking(popupSave), "- - Hail - Lamp - Map - Boost - - -"},
-		"a delete": {"KB7", func(p *page) { p.deleteAt(1) }, one, bar, "Gear - Hail - Lamp - Map - - - - -"},
+		}, both, clicking(popupSave), "- - Hail - Lamp - Map - Boost - - -", "- - Hail - Lamp - Map - BoostX - - -"},
+		"a delete": {"KB7", func(p *page) { p.deleteAt(1) }, one, bar, "Gear - Hail - Lamp - Map - - - - -", ""},
 		"a paste from another device": {"DisplayPad", func(p *page) {
 			p.visitTab("kb7", "buttons")
 			clicking(at(0))(p)
@@ -476,13 +478,14 @@ func TestNoUndoWhileASaveIsUnanswered(t *testing.T) {
 			p.forward(time.Second)
 			p.setFocus(at(8))
 			p.gridKey("v")
-		}, one, bar, "Gear Boost Hail - Lamp - Map - Lights - - -"},
+		}, one, bar, "Gear Boost Hail - Lamp - Map - Lights - - -", ""},
 	}, func(t *testing.T, c struct {
-		page  string
-		do    func(*page)
-		call  string
-		save  func(*page)
-		after string
+		page     string
+		do       func(*page)
+		call     string
+		save     func(*page)
+		after    string
+		answered string
 	}) {
 		p := onSeveral(t, bothDevices[c.page], screen{before: keepStores})
 		c.do(p)
@@ -495,6 +498,9 @@ func TestNoUndoWhileASaveIsUnanswered(t *testing.T) {
 		same(t, "the buttons while the save is unanswered", p.titlesShown(), c.after)
 		p.release(c.call, 1)
 		p.forward(time.Second)
+		if c.answered != "" {
+			c.after = c.answered
+		}
 		same(t, "the buttons after the answer", p.titlesShown(), c.after)
 		if saves := p.triesToSave(); strings.Contains(saves, "Gear") && c.page == "KB7" && strings.HasPrefix(c.after, "-") {
 			t.Errorf("the button is saved on both sides: %q", saves)
@@ -524,6 +530,136 @@ func TestUndoAfterALateRefusal(t *testing.T) {
 		p.next("saveDeviceProfiles", answer)
 		clicking(saveButton)(p)
 		p.bar("after a refusal in time", undoWaits)
+	})
+}
+
+func moved(p *page) { p.dragAndDrop(at(1), at(8), still) }
+
+func movedBack(p *page) { p.dragAndDrop(at(8), at(1), still) }
+
+func movedAndTyped(p *page) {
+	moved(p)
+	clicking(at(8), changeShows)(p)
+	p.write(popupText, "X")
+}
+
+func (p *page) savesInTheDialog() {
+	p.t.Helper()
+	clicking(popupSave)(p)
+	p.forward(time.Minute)
+	clicking(popupCancel)(p)
+}
+
+func TestDraftAtALateAnswer(t *testing.T) {
+	inTheBar := func(p *page) { moved(p); p.givesUpOn("saveDeviceProfile", clicking(saveButton)) }
+	inTheDialog := func(p *page) {
+		movedAndTyped(p)
+		p.givesUpOn("saveDeviceProfile", clicking(popupSave))
+		clicking(popupCancel)(p)
+	}
+	each(t, map[string]struct {
+		save, then func(*page)
+		after, bar string
+	}{
+		"moved back":                                  {inTheBar, movedBack, theSeven, undoWaits},
+		"moved back, saved in the dialog":             {inTheDialog, movedBack, theSeven, undoWaits},
+		"nothing changed":                             {inTheBar, func(*page) {}, "Gear - Hail - Lamp - Map - Boost - - -", ""},
+		"nothing changed, saved in the dialog":        {inTheDialog, func(*page) {}, "Gear - Hail - Lamp - Map - BoostX - - -", ""},
+		"Discard":                                     {inTheBar, clicking(saveDiscard), "Gear - Hail - Lamp - Map - Boost - - -", ""},
+		"Discard, saved in the dialog":                {inTheDialog, clicking(saveDiscard), "Gear - Hail - Lamp - Map - BoostX - - -", ""},
+		"a change after Discard":                      {inTheBar, func(p *page) { clicking(saveDiscard)(p); p.deleteAt(6) }, "Gear - Hail - Lamp - - - Boost - - -", undoWaits},
+		"a change after Discard, saved in the dialog": {inTheDialog, func(p *page) { clicking(saveDiscard)(p); p.deleteAt(6) }, "Gear - Hail - Lamp - - - BoostX - - -", undoWaits},
+		"another change":                              {inTheBar, func(p *page) { p.deleteAt(6) }, "Gear - Hail - Lamp - - - Boost - - -", undoWaits},
+		"after an ordinary save in the dialog": {func(p *page) {
+			movedAndTyped(p)
+			clicking(popupSave)(p)
+			p.deleteAt(6)
+			p.bar("after the change that follows", undoWaits)
+			p.givesUpOn("saveDeviceProfile", clicking(saveButton))
+		}, func(*page) {}, "Gear - Hail - Lamp - - - BoostX - - -", ""},
+		"another change, saved in the dialog": {inTheDialog, func(p *page) { p.deleteAt(6) }, "Gear - Hail - Lamp - - - BoostX - - -", undoWaits},
+	}, func(t *testing.T, c struct {
+		save, then func(*page)
+		after, bar string
+	}) {
+		p := onSeveral(t, bothDevices["KB7"], screen{before: keepStores})
+		c.save(p)
+		c.then(p)
+		p.release("saveDeviceProfile", 1)
+		p.forward(time.Second)
+		same(t, "the buttons after the answer", p.titlesShown(), c.after)
+		p.bar("after the answer", c.bar)
+		same(t, "the errors", p.seen().Errors, []string{})
+		if c.bar == "" {
+			return
+		}
+		p.triesToSave()
+		same(t, "the buttons after the next save", p.titlesShown(), c.after)
+		p.bar("after the next save", "")
+	})
+}
+
+func TestBroughtBackBeforeTheLateAnswer(t *testing.T) {
+	each(t, map[string]object{"saved": {}, "refused": {"file": "save.failed"}}, func(t *testing.T, answer object) {
+		p := onSeveral(t, bothDevices["KB7"], screen{before: keepStores})
+		p.dragAndDrop(at(0), keyed("profile:0"), still)
+		p.next("saveDeviceProfiles", with(answer, "wait", true))
+		p.next("alive", object{"wait": true})
+		clicking(saveButton)(p)
+		p.forward(time.Minute)
+		p.dragAndDrop(at(3), keyed("profile:1"), still)
+		same(t, "the profile", p.shownProfile(), "profile:1")
+		same(t, "the buttons before the answer", p.titlesShown(), theSeven)
+		p.release("saveDeviceProfiles", 1)
+		p.forward(time.Second)
+		same(t, "the buttons after the answer", p.titlesShown(), theSeven)
+		if len(answer) > 0 {
+			p.bar("after the refusal", "")
+			return
+		}
+		saves := p.triesToSave()
+		const own = "1:0 Gear, 1:1 Boost, 1:2 Hail, 1:4 Lamp, 1:6 Map"
+		if strings.Count(saves, own) != 2 || strings.Count(saves, "Gear") != 2 {
+			t.Errorf("each profile has to have its own again: %q", saves)
+		}
+		p.bar("after the next save", "")
+	})
+}
+
+func TestUndoAfterARefusalThatIsNotShown(t *testing.T) {
+	begin := func(t *testing.T) *page {
+		p := onSeveral(t, bothDevices["KB7"], screen{before: keepStores})
+		p.next("saveDeviceProfile", object{"wait": true, "file": "save.failed"})
+		p.next("alive", object{"wait": true})
+		return p
+	}
+	alongside(t)
+	t.Run("moved back", func(t *testing.T) {
+		p := begin(t)
+		moved(p)
+		clicking(saveButton)(p)
+		p.forward(time.Minute)
+		movedBack(p)
+		p.bar("with nothing left to save", "")
+		p.release("saveDeviceProfile", 1)
+		p.forward(time.Second)
+		p.setFocus(at(0))
+		p.gridKey("z")
+		same(t, "after one Ctrl+Z", p.titlesShown(), "Gear - Hail - Lamp - Map - Boost - - -")
+		p.bar("after one Ctrl+Z", undoWaits)
+		p.undoes()
+		same(t, "after both", p.titlesShown(), theSeven)
+	})
+	t.Run("saved in the dialog", func(t *testing.T) {
+		p := begin(t)
+		movedAndTyped(p)
+		p.savesInTheDialog()
+		p.bar("before the answer", kb7Waits)
+		p.release("saveDeviceProfile", 1)
+		p.forward(time.Second)
+		p.bar("after the answer", undoWaits)
+		p.undoes()
+		same(t, "after Undo", p.titlesShown(), theSeven)
 	})
 }
 

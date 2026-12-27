@@ -218,7 +218,7 @@
         device: device.id, profile: s.profile, file: s.saved.file, name: s.saved.name, version: s.saved.version, states: s.saved.states || [],
         buttons: s.draft, base: s.saved.buttons, clashed: s.outside
       };
-      if (s.edited()) {
+      if (s.edited() || left && s.edits.isSent(left)) {
         keep.push(left);
       } else if (left) {
         s.edits.rest(left);

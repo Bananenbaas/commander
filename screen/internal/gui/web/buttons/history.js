@@ -87,6 +87,10 @@
       return sent.some(function (save) { return step.serial <= save.through; });
     }
 
+    function isSent(side) {
+      return sent.some(function (save) { return !!save.draft && !!among(save.sides, side); });
+    }
+
     function waitsForLater(step) {
       return steps.some(function (later) {
         return later.serial > step.serial && touches(later, step) && (isAlive(later) || waitsForLater(later));
@@ -141,7 +145,7 @@
       }
       var one = among(s.others, side) || Object.assign({}, among(resting, side));
       one.buttons = buttons;
-      if (D.same(buttons, one.base)) {
+      if (D.same(buttons, one.base) && !isSent(one)) {
         s.others = s.others.filter(function (other) { return other !== one; });
         rest(one);
       } else if (s.others.indexOf(one) < 0) {
@@ -172,14 +176,23 @@
       shown: function (step) {
         return among(step.sides, own());
       },
-      checkpoint: function () {
-        var save = { through: serial };
+      isSent: isSent,
+      checkpoint: function (sides) {
+        var save = { through: serial, sides: sides, draft: s.draft };
         function end() {
           sent = sent.filter(function (one) { return one !== save; });
         }
         sent.push(save);
         return {
-          failed: end,
+          draft: function () {
+            return save.draft || s.saved.buttons;
+          },
+          failed: function () {
+            end();
+            var same = s.others.filter(function (one) { return D.same(one.buttons, one.base) && !isSent(one); });
+            s.others = s.others.filter(function (one) { return same.indexOf(one) < 0; });
+            same.forEach(rest);
+          },
           passed: function (sides) {
             end();
             steps = steps.filter(function (step) { return step.serial > save.through; });
@@ -204,7 +217,7 @@
       },
       clear: function () {
         steps = [];
-        sent = [];
+        sent.forEach(function (save) { save.draft = null; });
         resting = [];
       }
     };

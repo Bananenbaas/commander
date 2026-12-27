@@ -140,8 +140,8 @@
         return Promise.resolve(refuse(bad));
       }
       var mine = s.shows;
-      var steps = s.edits.checkpoint();
       var sides = sending.sides(own ? s.draft : null, waiting);
+      var steps = s.edits.checkpoint(sides);
       s.error = "";
       s.faults = [];
       var said = "";
@@ -158,7 +158,7 @@
             s.savedAs = res;
             s.savedOne = false;
           }
-          s.draft = late && own && mine === s.shows && !s.edited() ? D.copy(sides[0].buttons) : s.draft;
+          s.draft = late && own && mine === s.shows ? D.rebase(steps.draft(), s.draft, sides[0].buttons) : s.draft;
           sending.savedElsewhere(sides, res);
           return true;
         }
@@ -180,8 +180,12 @@
         said = sending.failed(err);
         return s.fail(said);
       }
+      function release() {
+        steps.failed();
+        s.changed();
+      }
       var sendAgain = sendWaiting(s.outsideText());
-      var sent = sending.send(sides, waiting.length > 0, { waits: s.waits, took: took, failed: failed, again: function () {
+      var sent = sending.send(sides, waiting.length > 0, { waits: s.waits, took: took, failed: failed, dropped: release, again: function () {
         steps.failed();
         return sendAgain();
       } });
@@ -312,11 +316,10 @@
       }
       var sides = sending.sides(list, waiting);
       var outside = alone && s.outside;
-      var steps = alone ? { passed: function () {}, failed: function () {} } : s.edits.checkpoint();
+      var steps = alone ? { draft: function () { return s.saved.buttons; }, passed: function () {}, failed: function () {} } : s.edits.checkpoint(sides);
       function tookLate(res) {
         if (res.ok) {
-          steps.passed(sides);
-          s.draft = D.rebase(s.saved.buttons, s.draft, list);
+          s.draft = D.rebase(steps.draft(), s.draft, list);
           s.savedAs = res;
           s.savedOne = true;
           sending.savedElsewhere(sides, res);
@@ -328,7 +331,9 @@
       }
       function took(res, late) {
         res = answered(res);
-        if (!res.ok) {
+        if (res.ok) {
+          steps.passed(sides);
+        } else {
           steps.failed();
         }
         if (late && from.shows === s.shows) {
@@ -338,7 +343,6 @@
         }
         if (from.shows !== s.shows) {
           if (res.ok) {
-            steps.passed(sides);
             sending.savedElsewhere(sides, res);
           }
           return answer("gone");
@@ -358,7 +362,11 @@
         var now = from.shows === s.shows ? answer("error", sending.failed(err)) : answer("gone");
         return late ? whenLate.took(now, buttons) : now;
       }
-      return sending.send(sides, waiting.length > 0, { waits: whenLate.waits, took: took, failed: failed, again: function () {
+      function release() {
+        steps.failed();
+        s.changed();
+      }
+      return sending.send(sides, waiting.length > 0, { waits: whenLate.waits, took: took, failed: failed, dropped: release, again: function () {
         steps.failed();
         return send(buttons, from, false, whenLate);
       } });

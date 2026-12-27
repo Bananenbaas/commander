@@ -149,11 +149,11 @@
 
     return {
       move: move, plan: plan, drop: drop, remove: remove, entry: entry,
-      canUndo: history.canUndo, undo: undo, sent: history.sent, rest: history.rest, reset: history.reset,
-      checkpoint: function () {
-        var save = history.checkpoint();
+      canUndo: history.canUndo, undo: undo, sent: history.sent, rest: history.rest, isSent: history.isSent, reset: history.reset,
+      checkpoint: function (sides) {
+        var save = history.checkpoint(sides);
         return {
-          failed: save.failed,
+          draft: save.draft, failed: save.failed,
           passed: function (sides) {
             save.passed(sides);
             s.said = "";
