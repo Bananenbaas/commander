@@ -304,6 +304,23 @@ func TestInstallerRemovesTheFoldersItMade(t *testing.T) {
 	}
 }
 
+func TestInstallerKeepsALinkInPlaceOfAFolderItMade(t *testing.T) {
+	iss := installerFile(t, "commander.iss")
+	remove := iss[strings.Index(iss, "procedure RemoveFolders("):]
+	remove = remove[:strings.Index(remove, "\nend;")]
+	look := strings.Index(remove, "Link := LinkIn(Made[Last], Made[0]);\n    if Link <> '' then begin\n      Log(")
+	stop := strings.Index(remove, "      Made.Clear;\n      Exit;")
+	if removes := strings.Index(remove, "RemoveDir("); look < 0 || stop < look || removes < stop {
+		t.Error("RemoveFolders removes a link that took the place of a folder the Setup made")
+	}
+	link := scriptPart(t, "LinkIn")
+	for _, want := range []string{"LINK_ATTRIBUTE = $400;", "while (Result = '') and InDir(D, Top) do begin", "if Found.Attributes and LINK_ATTRIBUTE <> 0 then", "D := ExtractFileDir(D);"} {
+		if !strings.Contains(link, want) && !strings.Contains(iss[:strings.Index(iss, "\ntype\n")], want) {
+			t.Errorf("LinkIn lacks %s", want)
+		}
+	}
+}
+
 func TestInstallerTexts(t *testing.T) {
 	before := oneLine(installerFile(t, "before-install.txt"))
 	want := privacyStatement + " Commander is free software under the GPL 2.0 or later. The license is in LICENSE.txt next to the program."

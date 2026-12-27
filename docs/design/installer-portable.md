@@ -224,7 +224,10 @@ under this user's account. So:
   silent or not. Inno then sees a folder that was there, so the Setup itself
   notes the folders it made (`FoldersMade`, in the apps list entry). The
   uninstaller removes those that are empty, and so does a Setup that stops
-  halfway.
+  halfway. When a link has taken the place of one of them, for example because
+  the user moved the folder, the link and the folders above it stay (`LinkIn`):
+  Windows would remove the link itself, also when its target has files, and
+  Inno's RedirectionGuard doesn't prevent that.
 - **A folder that exists** keeps its rights.
 - **When another account can still change files there**, the page asks once whether
   to use the folder. Setup reads the real rights: of the folder itself and, as
