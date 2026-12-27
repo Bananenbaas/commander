@@ -192,9 +192,10 @@ one window exists at a time: opening it again brings the open one to the
 front. Closing the window changes nothing for Commander or the keyboard, and
 quitting Commander closes it.
 
-The sidebar lists the desktop profile and your game profiles (the one
-that is active is marked), the KB7 (connected or not), the G703 when there
-is one (see "The G703" below) and Commander's own pages. The top of the window shows the profile the keyboard is on. Today the window shows and does these:
+The sidebar lists the desktop profile and your game profiles (a blue bar
+marks the one that is active), the KB7 (connected or not), the G703 when there
+is one (see "The G703" below) and Commander's own pages. Point at a device to see its
+state, and for the KB7 and the DisplayPad also the active game profile. Today the window shows and does these:
 
 - **KB7**: the profiles on the keyboard as chips; the one it is on is
   highlighted. The Buttons tab shows the profile's buttons and edits them:

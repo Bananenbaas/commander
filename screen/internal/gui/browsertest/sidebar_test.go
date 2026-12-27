@@ -8,16 +8,14 @@ import (
 )
 
 const (
-	grip     = "#side-grip"
-	kb7Away  = "KB7 not connected"
-	padAway  = "DisplayPad not connected"
-	kb7Works = "KB7 connected / Game profile: Space Trader"
-	padWorks = "DisplayPad connected / Game profile: Space Trader"
-	longTip  = "KB7 not responding / Close the menu on the KB7's screen. / If that doesn't help, unplug the KB7 and plug it back in."
-	kb7Row   = `[data-key="nav:kb7"]`
-	kb7Mark  = kb7Row + " .nav-mark"
-	kb7Name  = kb7Row + " .label"
-	padMark  = `[data-key="nav:displaypad"] .nav-mark`
+	grip    = "#side-grip"
+	kb7Away = "Not connected"
+	works   = "Connected / Game profile: Space Trader"
+	longTip = "Not responding / Close the menu on the KB7's screen. / If that doesn't help, unplug the KB7 and plug it back in."
+	kb7Row  = `[data-key="nav:kb7"]`
+	kb7Mark = kb7Row + " .nav-mark"
+	kb7Name = kb7Row + " .label"
+	padMark = `[data-key="nav:displaypad"] .nav-mark`
 )
 
 func (p *page) tip(when, want string) {
@@ -56,9 +54,9 @@ func TestPointerOnAMark(t *testing.T) {
 	p.hover("#nav-tip")
 	p.forward(time.Minute)
 	p.tip("with the pointer on it", kb7Away)
-	p.hover(padMark)
+	p.hover(keyed("nav:help"))
 	p.forward(ms(0))
-	p.tip("on the next mark", padAway)
+	p.tip("on another row", "Opens in your browser")
 	p.press("Escape", 0)
 	p.tip("after Escape", "")
 	p.become("away")
@@ -66,7 +64,7 @@ func TestPointerOnAMark(t *testing.T) {
 	p.tip("after Escape and a redraw", "")
 	p.pointAway()
 	p.rest(padMark)
-	p.tip("after going and coming back", padWorks)
+	p.tip("after going and coming back", works)
 }
 
 func TestPointerOnARowAndADot(t *testing.T) {
@@ -75,7 +73,7 @@ func TestPointerOnARowAndADot(t *testing.T) {
 	p.tip("on the name", kb7Away)
 	p.hover(padMark)
 	p.forward(ms(0))
-	p.tip("on a green dot", padWorks)
+	p.tip("on a green dot", works)
 	p.click(keyed("nav:displaypad"))
 	p.tip("after a click on the row", "")
 	p.forward(time.Second)
@@ -118,19 +116,19 @@ func TestPopoverThroughARedraw(t *testing.T) {
 	p.forward(time.Minute)
 	p.tip("with the new state", longTip)
 	p.become(calm)
-	p.tip("once the KB7 works", kb7Works)
+	p.tip("once the KB7 works", works)
 	p.pointAway()
 	p.forward(time.Second)
 
 	p.setFocus(keyed("nav:new"))
 	p.press("Tab", 0)
-	p.tip("on a row with the focus", kb7Works)
+	p.tip("on a row with the focus", works)
 	p.become("away")
 	p.focus("after the redraw", "nav:kb7")
 	p.tip("on a row with the focus, after the redraw", kb7Away)
 	p.hover(padMark)
 	p.forward(ms(0))
-	p.tip("with the pointer on another row", padWorks)
+	p.tip("with the pointer on another row", works)
 	p.pointAway()
 	p.forward(ms(300))
 	p.tip("on the row with the focus, once the pointer left", kb7Away)

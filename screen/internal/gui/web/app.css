@@ -311,10 +311,16 @@ button[aria-disabled="true"] { cursor: default; }
   color: var(--text-muted);
 }
 
+.runstate.sr-only + .side-foot {
+  min-height: calc(32px + var(--s2));
+  margin-top: var(--s2);
+  padding-top: var(--s2);
+  border-top: 1px solid var(--line);
+}
+
 .foot-link {
   position: absolute;
   left: 6px;
-  top: calc(50% - 12px);
   width: 24px;
   height: 24px;
   display: flex;
@@ -480,6 +486,8 @@ button[aria-disabled="true"] { cursor: default; }
 @media (forced-colors: active) {
   .pip:not(.ring),
   .dot { border: 5px solid CanvasText; }
+
+  .nav-mark .bar { border-left: 3px solid CanvasText; }
 }
 
 .nav-mark.ok { color: var(--ok); }

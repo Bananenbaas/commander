@@ -19,6 +19,7 @@ type seen struct {
 	Tab      string            `json:"tab"`
 	Focus    string            `json:"focus"`
 	Status   string            `json:"status"`
+	Foot     string            `json:"foot"`
 	Dot      string            `json:"dot"`
 	Marks    map[string]string `json:"marks"`
 	Dialogs  []string          `json:"dialogs"`

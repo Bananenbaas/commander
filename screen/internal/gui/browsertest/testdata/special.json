@@ -282,7 +282,7 @@
     "mark g703: alert: G703 not in use by Commander / The G703 is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
     "mark kb7: alert: KB7 not in use by Commander / The KB7 is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
     "mark motherboard: alert: X570 AORUS MASTER not in use by Commander / The X570 AORUS MASTER is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
-    "popover: DisplayPad not in use by Commander / The DisplayPad is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
+    "popover: Not in use by Commander / The DisplayPad is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem.",
     "focus: nav:updates"
   ],
   "a mark comes on the row with the keyboard": [
@@ -290,7 +290,7 @@
     "status: dot, KB7 not responding",
     "mark kb7: alert: KB7 not responding / Close the menu on the KB7's screen. / If that doesn't help, unplug the KB7 and plug it back in.",
     "notice: The KB7 isn't responding. / Close the menu on the KB7's screen. / If that doesn't help, unplug the KB7 and plug it back in.",
-    "popover: KB7 not responding / Close the menu on the KB7's screen. / If that doesn't help, unplug the KB7 and plug it back in.",
+    "popover: Not responding / Close the menu on the KB7's screen. / If that doesn't help, unplug the KB7 and plug it back in.",
     "focus: nav:kb7"
   ],
   "a mark explained": [
@@ -300,7 +300,7 @@
     "mark g703: off: G703 not connected",
     "mark kb7: off: KB7 not connected",
     "mark motherboard: off: X570 AORUS MASTER not connected",
-    "popover: KB7 not connected",
+    "popover: Not connected",
     "focus: nav:updates"
   ],
   "another row clicked while it saves": [

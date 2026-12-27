@@ -9,7 +9,7 @@ import (
 )
 
 func init() {
-	comparedTests = append(comparedTests, TestWhatEveryRowSays, TestBatteryThatChanges, TestPluginsThatAreOff, TestNamesThatAreCut, TestStateIsHeardOnce, TestPointerThatDragsOverARow, TestPointerThatLeavesTheWindow, TestExplanationOfTheStatusWords, TestDotsInAContrastTheme)
+	comparedTests = append(comparedTests, TestWhatEveryRowSays, TestBatteryThatChanges, TestPluginsThatAreOff, TestNamesThatAreCut, TestNameInThePopover, TestPopoverFollowsTheRoomOfTheName, TestStateIsHeardOnce, TestPointerThatDragsOverARow, TestPointerThatLeavesTheWindow, TestExplanationOfTheStatusWords, TestDotsInAContrastTheme)
 }
 
 func TestWhatEveryRowSays(t *testing.T) {
@@ -18,16 +18,16 @@ func TestWhatEveryRowSays(t *testing.T) {
 		row  string
 		says string
 	}{
-		"KB7":                         {row: "kb7", says: kb7Works},
-		"G703":                        {row: "g703", says: "G703 connected / Battery: 82%"},
-		"G703, charging":              {s: screen{setup: batteryOf("82%, charging")}, row: "g703", says: "G703 connected / Battery: 82%, charging"},
-		"G703, battery unknown":       {s: screen{setup: batteryOf("")}, row: "g703", says: "G703 connected"},
-		"G703, not connected":         {s: screen{state: "nothing connected"}, row: "g703", says: "G703 not connected"},
-		"DisplayPad":                  {row: "displaypad", says: padWorks},
-		"DisplayPad alone":            {s: screen{state: "without KB7"}, row: "displaypad", says: padWorks},
-		"motherboard":                 {row: "motherboard", says: "X570 AORUS MASTER connected"},
-		"active game profile":         {row: "game:profiles/space-trader.toml", says: "Space Trader active"},
-		"active default profile":      {s: screen{setup: object{"state": object{"activeGame": object{"device": "kb7", "name": ""}}}}, row: "desktop", says: "Desktop active"},
+		"KB7":                         {row: "kb7", says: works},
+		"G703":                        {row: "g703", says: "Connected / Battery: 82%"},
+		"G703, charging":              {s: screen{setup: batteryOf("82%, charging")}, row: "g703", says: "Connected / Battery: 82%, charging"},
+		"G703, battery unknown":       {s: screen{setup: batteryOf("")}, row: "g703", says: "Connected"},
+		"G703, not connected":         {s: screen{state: "nothing connected"}, row: "g703", says: "Not connected"},
+		"DisplayPad":                  {row: "displaypad", says: works},
+		"DisplayPad alone":            {s: screen{state: "without KB7"}, row: "displaypad", says: works},
+		"motherboard":                 {row: "motherboard", says: "Connected"},
+		"active game profile":         {row: "game:profiles/space-trader.toml"},
+		"active default profile":      {s: screen{setup: object{"state": object{"activeGame": object{"device": "kb7", "name": ""}}}}, row: "desktop"},
 		"another game profile":        {row: "game:profiles/deep-dive.toml"},
 		"default profile, not active": {row: "desktop"},
 		"New":                         {row: "new"},
@@ -64,10 +64,10 @@ func TestBatteryThatChanges(t *testing.T) {
 	p.js(`document.querySelector("#main h1").kept = true, 0`, nil)
 	p.js(`standIn.batteryIs("g703", "81%")`, nil)
 	p.forward(0)
-	p.tip("after the battery changed", "G703 connected / Battery: 81%")
+	p.tip("after the battery changed", "Connected / Battery: 81%")
 	p.js(`standIn.batteryIs("g703", "")`, nil)
 	p.forward(0)
-	p.tip("once the battery is unknown", "G703 connected")
+	p.tip("once the battery is unknown", "Connected")
 	var kept bool
 	if p.js(`document.querySelector("#main h1").kept === true`, &kept); !kept {
 		t.Error("the page is drawn again for a battery")
@@ -113,6 +113,60 @@ func TestNamesThatAreCut(t *testing.T) {
 	same(t, "the word beside a name", p.hoverText("kb7"), "")
 	p.become("stopped")
 	same(t, "a name that is cut and not in its popover", p.hoverText("kb7"), "Keyboard with a touchscreen left")
+}
+
+func TestNameInThePopover(t *testing.T) {
+	narrow := object{"settings": object{"sideWidth": 180, "sideStatusText": true}}
+	base := object{"state": object{
+		"devices": []object{{"id": "displaypad", "name": "Base", "renamed": true}},
+		"modules": []object{{"id": "displaypad", "name": "Base", "renamed": true}},
+	}}
+	each(t, map[string]struct {
+		s    screen
+		row  string
+		says string
+	}{
+		"cut":                        {screen{named: true}, "kb7", "Keyboard with a touchscreen left connected / Game profile: Space Trader"},
+		"cut, not connected":         {screen{named: true, state: "away"}, "kb7", "Keyboard with a touchscreen left not connected"},
+		"fits beside a word":         {screen{state: "nothing connected", setup: changes(t, "status words")}, "motherboard", "Not connected"},
+		"cut beside a word":          {screen{state: "nothing connected", setup: narrow}, "motherboard", "X570 AORUS MASTER not connected"},
+		"error":                      {screen{state: "error"}, "kb7", "Error / Opening the sound of this PC failed"},
+		"on default settings":        {screen{state: "rest"}, "kb7", "On default settings"},
+		"not in use":                 {screen{state: "rest as is"}, "kb7", "Not in use by Commander"},
+		"stopped":                    {screen{state: "stopped"}, "kb7", "Stopped"},
+		"another program":            {screen{state: "swarm"}, "kb7", "Waiting for Swarm II to close"},
+		"another program, whole":     {screen{state: "taken"}, "displaypad", "Base Camp is controlling the DisplayPad. / Close Base Camp to use the DisplayPad in Commander."},
+		"named as the other program": {screen{state: "taken", setup: base}, "displaypad", "Base Camp is controlling Base. / Close Base Camp to use Base in Commander."},
+		"firmware that is not known": {screen{state: "firmware"}, "motherboard", "Not in use by Commander / The X570 AORUS MASTER is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem."},
+	}, func(t *testing.T, c struct {
+		s    screen
+		row  string
+		says string
+	}) {
+		p := open(t, c.s)
+		p.rest(keyed("nav:" + c.row))
+		p.tip("under the pointer", c.says)
+	})
+}
+
+func TestPopoverFollowsTheRoomOfTheName(t *testing.T) {
+	const cut = "Keyboard with a touchscreen left connected / Game profile: Space Trader"
+	p := open(t, screen{named: true})
+	p.setFocus(grip)
+	p.rest(kb7Row)
+	p.tip("in a narrow sidebar", cut)
+	p.press("End", 0)
+	p.drawn()
+	p.tip("in a wide sidebar", works)
+	p.press("Home", 0)
+	p.drawn()
+	p.tip("in the narrowest sidebar", cut)
+	p.js(`standIn.nameIs("kb7", "Board")`, nil)
+	p.forward(0)
+	p.tip("with a short name", works)
+	p.js(`standIn.nameIs("kb7", "Board with a name that is long")`, nil)
+	p.forward(0)
+	p.tip("with a long name", "Board with a name that is long connected / Game profile: Space Trader")
 }
 
 func (p *page) hears(row string) (out string) {
@@ -163,7 +217,7 @@ func TestPointerThatDragsOverARow(t *testing.T) {
 func TestPointerThatLeavesTheWindow(t *testing.T) {
 	p := open(t, screen{})
 	p.rest(kb7Name)
-	p.tip("on the row", kb7Works)
+	p.tip("on the row", works)
 	p.js(`document.documentElement.dispatchEvent(new MouseEvent("mouseleave")), 0`, nil)
 	p.forward(ms(300))
 	p.tip("once the pointer left the window", "")
@@ -193,9 +247,10 @@ func TestExplanationOfTheStatusWords(t *testing.T) {
 func TestDotsInAContrastTheme(t *testing.T) {
 	p := open(t, screen{})
 	p.do("Emulation.setEmulatedMedia", object{"features": []object{{"name": "forced-colors", "value": "active"}}})
-	for _, dot := range []string{".nav-mark .pip:not(.ring)", ".runstate .dot"} {
+	p.silence()
+	for _, dot := range []string{".nav-mark .pip:not(.ring)", ".nav-mark .bar", ".runstate .dot"} {
 		var isFilled bool
-		p.js(`(function (n) { var s = getComputedStyle(n); return parseFloat(s.borderTopWidth) * 2 >= n.offsetHeight && s.borderTopColor === getComputedStyle(document.body).color; }(document.querySelector("`+dot+`")))`, &isFilled)
+		p.js(`(function (n) { var s = getComputedStyle(n); return parseFloat(s.borderLeftWidth) * 2 >= n.offsetWidth && s.borderLeftColor === getComputedStyle(document.body).color; }(document.querySelector("`+dot+`")))`, &isFilled)
 		same(t, dot+" shows", isFilled, true)
 	}
 }

@@ -2192,7 +2192,7 @@ func TestTitleBarStatusIsNotSelectable(t *testing.T) {
 	if n := strings.Count(css, "user-select:"); n != 1 {
 		t.Errorf("app.css sets user-select %d times, want once, on .runstate", n)
 	}
-	if !strings.Contains(page(t, "index.html"), `<div class="runstate" role="status">`) {
+	if !strings.Contains(page(t, "index.html"), `<div class="runstate sr-only" role="status">`) {
 		t.Error("index.html has no title bar status of class runstate")
 	}
 }

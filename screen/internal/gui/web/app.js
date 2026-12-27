@@ -1513,7 +1513,8 @@
 
   // Top strip
 
-  // NO_COMMANDER is the sidebar's status while Commander does not answer.
+  // NO_COMMANDER is the sidebar's status while Commander does not answer, and
+  // the only one that shows: a screen reader hears the others.
   var NO_COMMANDER = "Commander not responding";
 
   function renderTop() {
@@ -1565,6 +1566,7 @@
       statusText.textContent = text;
       statusText.title = text;
     }
+    statusText.parentNode.classList.toggle("sr-only", text !== NO_COMMANDER);
   }
 
   // Sidebar
@@ -1662,8 +1664,8 @@
   //
   // The row says no words of its own, unless Settings has the status words
   // on (WORD below). Every device's row opens the sidebar's one popover
-  // (rowtips.js), whose first line names the device and its state:
-  // "KB7 connected", "My board error", "Desk mouse not connected".
+  // (rowtips.js), whose first line is the state: "Connected", "Error". While
+  // the name in the row is cut it has the name too: "My board error".
   var NOT_RESPONDING = " not responding";
   var ERROR = " error";
   var NOT_CONNECTED = " not connected";
@@ -1853,7 +1855,12 @@
     }
     item.appendChild(el("span", "sr-only", spoken(name, mark.lines[0])));
     item.markOf = markOf;
-    return rowTips.tell(item, mark.lines, true);
+    return rowTips.tell(item, mark.lines, true, stateAlone(name, mark.lines[0]));
+  }
+
+  function stateAlone(name, line) {
+    var state = spoken(name, line).slice(1);
+    return state !== line && /^\p{Ll}/u.test(state) ? capitalFirst(state) : "";
   }
 
   // spoken is what follows the row's name for a screen reader: the state,
@@ -1910,7 +1917,7 @@
         return;
       }
       row.querySelector(".sr-only").textContent = spoken(deviceName(id), lines[0]);
-      rowTips.tell(row, lines, true);
+      rowTips.tell(row, lines, true, stateAlone(deviceName(id), lines[0]));
     });
   }
 
@@ -1920,7 +1927,7 @@
 
   // The game profile that is active: a bar in the column of the marks, a
   // shape of its own so the dot keeps its one meaning. The word "active"
-  // follows the name for a screen reader, and in the row's popover.
+  // follows the name for a screen reader.
   var ACTIVE = "active";
 
   function profileRow(page, name, isActive) {
@@ -1928,7 +1935,6 @@
     if (isActive) {
       item.firstChild.appendChild(el("span", "bar"));
       item.appendChild(el("span", "sr-only", " " + ACTIVE));
-      rowTips.tell(item, [name + " " + ACTIVE], true);
     }
     return item;
   }

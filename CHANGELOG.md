@@ -84,9 +84,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 - Sidebar: point anywhere on a device to see its state, also when it works. You also see
-  the battery of the G703, or the active game profile for the KB7 and the DisplayPad. The
-  active game profile, Settings, Updates, and Help show a line there when they have
-  something to say.
+  the battery of the G703, or the active game profile for the KB7 and the DisplayPad.
+  Settings, Updates, and Help show a line there when they have something to say.
+- Sidebar: the line at the bottom with the active game profile, such as "Running ·
+  Desktop", is gone. The blue bar in the list of game profiles already shows it, now
+  also in a contrast theme. When Commander doesn't respond, the sidebar still says so
+  there.
 - The explanation of a "?" now stays open while you point at it. Before, it closed as
   soon as the pointer left the "?".
 - DisplayPad: the text on buttons is much larger, and the frame fills the button with
