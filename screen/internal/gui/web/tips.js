@@ -7,6 +7,7 @@
   var tip = null;
   var tipOf = null;
   var dismissed = null;
+  var isPointed = false;
   var linger = window.CommanderCommon.linger(close);
   var gone = new MutationObserver(function () {
     if (!tipOf || tipOf.isConnected) {
@@ -22,7 +23,7 @@
   });
 
   function isPointedAt() {
-    return !!tip && tip.matches(".bstays:hover");
+    return !!tip && isPointed;
   }
 
   function close() {
@@ -90,12 +91,19 @@
     var dialog = at.closest("dialog");
     var text = document.createElement("span");
     close();
+    isPointed = false;
     tip = document.createElement("div");
     tip.className = "btip";
     if (stays) {
       tip.classList.add("bstays");
       tip.addEventListener("mouseenter", linger.stay);
-      tip.addEventListener("mouseleave", linger.leave);
+      tip.addEventListener("mousemove", function () {
+        isPointed = true;
+      });
+      tip.addEventListener("mouseleave", function () {
+        isPointed = false;
+        linger.leave();
+      });
     }
     text.textContent = words;
     tip.appendChild(text);

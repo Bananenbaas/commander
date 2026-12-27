@@ -9,7 +9,7 @@ import (
 )
 
 func init() {
-	comparedTests = append(comparedTests, TestWhatEveryRowSays, TestBatteryThatChanges, TestPluginsThatAreOff, TestNamesThatAreCut, TestStateIsHeardOnce, TestPointerThatDragsOverARow, TestPointerThatLeavesTheWindow, TestExplanationOfTheStatusWords)
+	comparedTests = append(comparedTests, TestWhatEveryRowSays, TestBatteryThatChanges, TestPluginsThatAreOff, TestNamesThatAreCut, TestStateIsHeardOnce, TestPointerThatDragsOverARow, TestPointerThatLeavesTheWindow, TestExplanationOfTheStatusWords, TestDotsInAContrastTheme)
 }
 
 func TestWhatEveryRowSays(t *testing.T) {

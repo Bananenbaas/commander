@@ -134,7 +134,7 @@ func TestDeleteAProfileWithOtherChangesWaiting(t *testing.T) {
 		p := open(t, screen{})
 		p.addProfile()
 		change(p)
-		p.bar("before the delete", kb7Waits)
+		p.bar("before the delete", undoWaits)
 		p.fromNow()
 		clicking(keyed("nav:game:profiles/profile-4.toml"))(p)
 		same(t, "the page while the changes wait", p.seen().Page, "kb7")
