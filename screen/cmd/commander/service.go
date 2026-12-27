@@ -157,7 +157,7 @@ func runService(args []string, c winsvc.Control) int {
 
 const (
 	stopPair    = 0x30000000
-	waitPair    = 0x40000000
+	waitPair    = 0x60000000
 	restartPair = 0x50000000
 	pairShift   = 14
 	pairMask    = 1<<pairShift - 1
