@@ -1571,7 +1571,7 @@
   // Every row has one column before its name for a mark, so every name in
   // the sidebar starts on the same left edge. The devices put their mark in
   // it and "+ New" its plus; the other rows leave it empty. A row is one
-  // line: a name that does not fit is cut, and its title has it whole.
+  // line: a name that does not fit is cut, and shows whole on hover.
 
   // markSlot is a row's place in that column.
   function markSlot() {
@@ -1696,9 +1696,8 @@
     return { kind: "alert", lines: [deviceName(id) + NOT_IN_USE].concat(lines), word: WORD.notInUse };
   }
 
-  // kb7Mark is the KB7's mark from the state: its kind and, for a ring or a
-  // triangle, the popover's lines, the first of which names the state, and
-  // the row's status word.
+  // kb7Mark is the KB7's mark from the state: its kind, the popover's lines,
+  // the first of which names the state, and the row's status word.
   function kb7Mark() {
     var st = app.state || {};
     var kb = keyboard();
@@ -1920,7 +1919,7 @@
 
   // The game profile that is active: a bar in the column of the marks, a
   // shape of its own so the dot keeps its one meaning. The word "active"
-  // follows the name for a screen reader, and is the bar's title on hover.
+  // follows the name for a screen reader, and in the row's popover.
   var ACTIVE = "active";
 
   function profileRow(page, name, isActive) {

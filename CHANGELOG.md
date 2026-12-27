@@ -87,6 +87,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   the battery of the G703, or the active game profile for the KB7 and the DisplayPad. The
   active game profile, Settings, Updates, and Help show a line there when they have
   something to say.
+- The explanation of a "?" now stays open while you point at it. Before, it closed as
+  soon as the pointer left the "?".
 - DisplayPad: the text on buttons is much larger, and the frame fills the button with
   the icon and text inside it. Your existing buttons change too, except buttons
   whose text you moved. Those change when you move the text again or select Reset

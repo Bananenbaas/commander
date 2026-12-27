@@ -608,8 +608,10 @@ Three forms, each with one job. A thing gets one of them, never two.
   profile while this program is running."
 - **A "?"** behind a word or a line says what it means, for whoever does
   not know yet. The page stays quiet until someone asks: the "?" is a button
-  whose explanation shows while the pointer is on it, while it has the keyboard's
-  focus, and after a click, and Esc closes it (`web/tips.js`, for every "?"). It
+  whose explanation shows while the pointer is on the "?" or on the explanation, while
+  the "?" has the keyboard's focus, and after a click. It closes 0.3 seconds after the
+  pointer leaves both, so the pointer can move from one to the other, and Esc closes it
+  at once (`web/tips.js`, for every "?"). It
   stands behind a step's name, behind a row of "What each device does", beside the
   checkbox "Use the brightness set on the KB7", behind "Where it lights up" of an
   effect that only lights the keys you select, and in a vendor service
