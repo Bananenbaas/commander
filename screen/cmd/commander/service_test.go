@@ -239,7 +239,7 @@ func TestExitCodeCarriesTheFailure(t *testing.T) {
 	if got, want := exitError(2).Error(), "the run with administrator rights ended with code 0x00000002"; got != want {
 		t.Errorf("a plain 2 reads as %q, want %q", got, want)
 	}
-	for _, code := range []uint32{serviceFailed, serviceBadArgs, 2, 3, 259, 0xC0000005, 0x10000000, 0x100F0000, 0x20030425, 0x14030425, 0x90030425} {
+	for _, code := range []uint32{serviceFailed, serviceBadArgs, 2, 3, 259, 0xC0000005, 0x10000000, 0x100F0000, 0x20030425, 0x14030425, 0x90030425, 0x40010004, 0x40000015} {
 		err := exitError(code)
 		var se *winsvc.SwitchError
 		if err == nil || errors.As(err, &se) {
