@@ -30,7 +30,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   removes the program from the old folder and keeps your settings. If the Setup
   makes a new folder outside your user folder, other accounts on the PC can't
   change files in it. If they can change files in the folder you choose, the
-  Setup tells you.
+  Setup tells you. If the folder changes before you select Install, the Setup asks
+  you to choose it again.
 - Every game profile's page, including the default profile's, now has Duplicate.
   The copy has the settings of every device in it: the buttons, pictures, and
   lighting of the KB7 and the buttons of the DisplayPad. Before,

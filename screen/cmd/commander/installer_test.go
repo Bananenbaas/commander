@@ -73,7 +73,7 @@ func TestInstallerScript(t *testing.T) {
 		"'Use this folder for Commander?'",
 		"'People with another account on this PC can change files in ' + Dir + '. They could replace Commander with another program.'",
 		"['Use this folder', 'Choose another folder']",
-		`Name: "{app}"; AfterInstall: ProtectProgramFolder`,
+		"FOLDER_CHANGED = 'The program folder changed since you chose it. Go back and choose it again.';",
 		"'Configuration folder'",
 		"'Where Commander keeps your buttons, pictures, and settings.'",
 		"'If this folder doesn''t exist, the Setup creates it. If it already has your Commander settings, they''re kept. '",
@@ -215,6 +215,92 @@ func TestInstallerSaysWhenItCannotReadTheRights(t *testing.T) {
 		if !strings.Contains(others, want) {
 			t.Errorf("OthersCanChange lacks %s", want)
 		}
+	}
+}
+
+func TestInstallerLooksAtTheProgramFolderOnceMore(t *testing.T) {
+	before := scriptPart(t, "ProblemBeforeInstall")
+	for _, want := range []string{
+		"AppDirIsNew := not DirExists(App);",
+		"not AppDirIsNew and ChosenIsNew and not MadeWithConfig then\n    Result := FOLDER_CHANGED",
+		"not CanSaveIn(App, ByOthers) then\n    Result := CantSave(App)",
+		"FolderChanged(App, ByOthers) then\n    Result := FOLDER_CHANGED",
+		"ToldAbout := '';",
+	} {
+		if !strings.Contains(before, want) {
+			t.Errorf("ProblemBeforeInstall lacks %s", want)
+		}
+	}
+	if changed := scriptPart(t, "FolderChanged"); !strings.Contains(changed, "not SameDir(App, PreviousDir) and (FolderAnswer(ByOthers) <> ChosenAnswer)") {
+		t.Error("an update over the Commander that is there can be stopped by a difference nobody was asked about")
+	}
+	next := scriptPart(t, "NextButtonClick")
+	if !strings.Contains(next, "if (CurPageID = wpReady) and not WizardSilent then begin\n    Problem := ProblemBeforeInstall(App);") {
+		t.Error("Install on the last page doesn't look at the program folder")
+	}
+	for _, want := range []string{"ChosenIsNew := not DirExists(App);", "ChosenAnswer := FolderAnswer(ByOthers);", "MadeWithConfig := False;"} {
+		if !strings.Contains(next, want) {
+			t.Errorf("the page for the program folder doesn't remember %s", want)
+		}
+	}
+}
+
+func TestInstallerMakesTheProgramFolderBeforeItInstalls(t *testing.T) {
+	iss := installerFile(t, "commander.iss")
+	if strings.Contains(iss, "AfterInstall:") {
+		t.Error("the program folder gets its rights when the Setup can't stop any more")
+	}
+	step := iss[strings.Index(iss, "procedure CurStepChanged("):]
+	step = step[:strings.Index(step, "\nend;")]
+	if !strings.Contains(step, "if CurStep = ssInstall then\n    PrepareProgramFolder;") {
+		t.Error("the program folder isn't made in ssInstall, the last step Abort can end")
+	}
+	at := strings.Index(iss, "procedure PrepareProgramFolder;")
+	if at < 0 {
+		t.Fatal("commander.iss has no PrepareProgramFolder")
+	}
+	prepare := iss[at:]
+	prepare = prepare[:strings.Index(prepare, "\nend;")]
+	last := -1
+	for _, want := range []string{
+		"if WizardSilent then\n    Problem := ProblemBeforeInstall(App);",
+		"Problem := MakeProgramFolder(App);",
+		"Log(",
+		"if not WizardSilent then\n    SuppressibleMsgBox(Problem, mbError, MB_OK, IDOK);",
+		"Abort;",
+	} {
+		found := strings.Index(prepare, want)
+		if found <= last {
+			t.Errorf("PrepareProgramFolder lacks %s, or has it too early", want)
+		}
+		last = found
+	}
+	made := scriptPart(t, "MakeProgramFolder")
+	for _, want := range []string{
+		"not MakeFolders(App, NewFolders) then\n    Result := CantSave(App)",
+		"(NewFolders.Count = 0) or FolderChanged(App, OthersCanChange(App)) then\n    Result := FOLDER_CHANGED",
+		"RemoveFolders(NewFolders)",
+	} {
+		if !strings.Contains(made, want) {
+			t.Errorf("MakeProgramFolder lacks %s", want)
+		}
+	}
+}
+
+func TestInstallerRemovesTheFoldersItMade(t *testing.T) {
+	iss := installerFile(t, "commander.iss")
+	for _, want := range []string{
+		"procedure DeinitializeSetup;\nbegin\n  if (NewFolders <> nil) and not IsInstalled then\n    RemoveFolders(NewFolders);",
+		"SetPreviousData(PreviousDataKey, 'FoldersMade', ",
+		"FoldersMade := GetPreviousData('FoldersMade', '');",
+	} {
+		if !strings.Contains(iss, want) {
+			t.Errorf("commander.iss lacks %s", want)
+		}
+	}
+	uninstall := iss[strings.Index(iss, "procedure CurUninstallStepChanged("):]
+	if !strings.Contains(uninstall, "RemoveFolders(Folders);") {
+		t.Error("the uninstaller leaves the folders the Setup made")
 	}
 }
 
