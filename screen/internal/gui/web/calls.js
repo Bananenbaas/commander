@@ -77,7 +77,7 @@
       function end(tell) {
         return function (answer) {
           var counts = !!answer && answer.ok === true || on.waits();
-          Promise.resolve(counts ? tell(answer, true) : null).then(goOn, goOn);
+          Promise.resolve(counts ? tell(answer, true) : on.dropped && on.dropped()).then(goOn, goOn);
         };
       }
       return { from: from, name: name, waiting: waiting, resolve: end(on.took), reject: end(on.failed) };

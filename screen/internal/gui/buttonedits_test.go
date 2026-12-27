@@ -41,7 +41,7 @@ ed.undo();
 out.push(names());
 ed.drop("copy", 1, [a], 0, 4);
 out.push(names(), !!here(4).confirmOff);
-var saved = ed.checkpoint();
+var saved = ed.checkpoint([]);
 var sent = D.copy(state.draft);
 ed.remove([here(0)]);
 state.saved = { buttons: sent };
