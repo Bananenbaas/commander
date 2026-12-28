@@ -918,6 +918,14 @@ G HUB to use the G703 in Commander."
 
 The motherboard's page has one tab, Lighting (approved 2026-12-24):
 
+Each part has a card. It uses the effect names and summaries from the
+G703's Lighting tab. The color dot goes before the effect. Speed and
+brightness appear on their own lines when the effect has those settings.
+For example, Breathing at speed 2 and full brightness shows "One breath
+every 2.6 seconds" and "100%". At speed 5 it says "One breath every
+second". Color cycle at speed 3 says "One cycle every 8.4 seconds".
+Off stands alone. The "?" follows "Not set by Commander".
+
 | Text |
 |---|
 | Gigabyte X570 AORUS MASTER · motherboard (the line under the heading) |

@@ -48,6 +48,7 @@ func TestMotherboardAfterARefusedSaveAndTheSameState(t *testing.T) {
 func TestStateDuringADragOfASlider(t *testing.T) {
 	p := open(t, screen{})
 	p.visitTab("motherboard", "")
+	p.drawn()
 	p.drag(`[data-key="motherboard:brightness"]`, -30, func() {
 		p.become("away")
 		p.forward(time.Second)

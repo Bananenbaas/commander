@@ -99,12 +99,21 @@ Still to measure:
 
 ## The page
 
-A page per device as the others, in the sidebar under the board's name, with
-one tab: Lighting. Three cards side by side: the zones, each with its look in
-one line; the effect of the chosen zone (One color, Color cycle, Breathing,
-Off); and that effect's own settings (color, speed, brightness). A zone that
-was never set says "Not set by Commander". Save and Discard as on the other
-pages. There is no Advanced tab: the controller can't be read, so there are no
+The motherboard has one tab, Lighting. The top card shows the board with
+a card for each part beside it. Select a card or click its light on the
+drawing. The card and its line take the accent color. Both connectors
+of a pair select the same part. The keyboard and screen reader use the
+cards. Below the drawing, Effect and the settings for the selected effect
+stand side by side where they fit.
+
+Each card shows the name, effect, color mark, speed in words and brightness
+as on the G703. Off and a part that says "Not set by Commander" are dark.
+The latter keeps its "?". The picture shows the draft, including changes
+to other parts. Breathing and Color cycle use the five timings of each
+effect. Reduced motion keeps the preview still.
+
+Save and Discard as on the other pages.
+There is no Advanced tab: the controller can't be read, so there are no
 default settings to save or restore, and the notice about RGB Fusion stands on
 the Lighting tab. Once the page has more tabs, the card of that notice goes on an
 Advanced tab as well, as on the other devices.
@@ -395,8 +404,11 @@ already.
   state when it is opened and when RGB Fusion's window has closed. The state
   `starts` is a program that ended but still starts with Windows after a switch
   off (`stillStarts` in `internal/control/service.go`).
-- `web/motherboard.js`: the page. It holds no board: the product's line, the
-  zones and what can be adjusted come with the state. An effect without a
-  setting has no card of its own, and the Effect card takes its place: Off, and
-  a zone that was never set. A save sends the zones that were changed; the
-  others stay as the file has them.
+- `web/motherboard.js` gets the parts and their names from the state.
+  `web/boardmodel.js` holds the ATX coordinates and connector routes for
+  the X570 AORUS MASTER. The product from the module and all the zone
+  IDs must match. A different layout or too little room for a drawing
+  gives the cards in the order sent by Commander. `web/boardpic.js` draws
+  the board with the stage from `web/mousepic.js`. The two cards below
+  share the width. Effect takes it all when there are no settings for
+  the selected part. Save sends only the changes.

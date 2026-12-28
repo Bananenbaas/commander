@@ -75,17 +75,48 @@
       return n;
     }
 
+    function sign(kind) {
+      var box = el("span", "ldots");
+      if (window.CommanderMousePic) {
+        box.appendChild(window.CommanderMousePic.icon(kind));
+      }
+      return box;
+    }
+
+    function sumLine(mark, text) {
+      var row = el("span", "mprow");
+      row.appendChild(mark);
+      row.appendChild(words(text));
+      return row;
+    }
+
+    function lamp(z, name, speed, brightness) {
+      var list = el("span", "mplist");
+      list.appendChild(sumLine(dot(z.color, z.effect === "cycle"), name));
+      if (speed) {
+        list.appendChild(sumLine(sign("speed"), speed));
+      }
+      if (brightness) {
+        list.appendChild(sumLine(sign("brightness"), brightness));
+      }
+      return [list];
+    }
+
     function part(p) {
       var row = el("div", "lpart" + (p.on ? " on" : "") + (p.cls ? " " + p.cls : ""));
       var pick = el(p.onPick ? "button" : "div", "lpart-name");
       if (p.onPick) {
         pick.type = "button";
+        pick.disabled = !!p.off;
         pick.setAttribute("data-key", p.key);
         pick.setAttribute("aria-pressed", p.on ? "true" : "false");
         pick.addEventListener("click", p.onPick);
       }
       var name = el("span", "lpart-title", p.title);
       name.id = p.id;
+      if (p.clip) {
+        name.title = p.title;
+      }
       var line = el("span", "lpart-sum");
       p.sum.forEach(function (n) {
         line.appendChild(n);
@@ -97,7 +128,11 @@
         asks.appendChild(line);
         asks.appendChild(p.help);
         row.appendChild(asks);
-        pick.title = line.textContent;
+        pick.title = p.clip ? p.title + "\n" + line.textContent : line.textContent;
+        if (p.clip) {
+          line.id = p.id + "-sum";
+          pick.setAttribute("aria-describedby", line.id);
+        }
       } else {
         pick.appendChild(line);
       }
@@ -120,7 +155,7 @@
       return b;
     }
 
-    return { card: card, field: field, slider: slider, dot: dot, words: words, part: part, tile: tile };
+    return { lamp: lamp, card: card, field: field, slider: slider, dot: dot, words: words, part: part, tile: tile };
   }
 
   window.CommanderLightParts = { create: create };

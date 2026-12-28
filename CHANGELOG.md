@@ -7,6 +7,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Motherboard: select a light on the drawing of the X570 AORUS MASTER or its card to change its effect.
 - Buttons: put text or a plugin value on your own picture and drag the text into place.
 - DisplayPad: when a button can't do what you set, for example because a program isn't
   found or a plugin is off, it now shows an orange warning sign until 2 seconds after
