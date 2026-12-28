@@ -87,8 +87,48 @@
       return sent.some(function (save) { return step.serial <= save.through; });
     }
 
-    function isSent(side) {
-      return sent.some(function (save) { return !!save.draft && !!among(save.sides, side); });
+    function pending(side) {
+      return sent.find(function (save) {
+        return save.draft && among(save.sides, side);
+      });
+    }
+
+    function updateBases(sides, through) {
+      steps.forEach(function (step) {
+        if (step.serial <= through) {
+          return;
+        }
+        step.sides.forEach(function (side) {
+          var saved = among(sides, side);
+          (saved ? side.changes : []).forEach(function (spot) {
+            spot.base = D.copy(at(saved.buttons, spot));
+          });
+        });
+      });
+    }
+
+    function draftOf(save, side, base) {
+      if (!save.draft) {
+        return base;
+      }
+      return isSameSide(side, save.shown) ? save.draft : side.buttons;
+    }
+
+    function pendingRead(res, base) {
+      var save = pending(own());
+      var side = save && among(save.sides, own());
+      if (!side) {
+        return null;
+      }
+      var draft = draftOf(save, side, base.buttons);
+      var matches = !D.isOther(base.file, res.file) && D.same(side.buttons, res.buttons);
+      if (matches) {
+        updateBases([side], save.through);
+        if (isSameSide(side, save.shown)) {
+          save.draft = side.buttons;
+        }
+      }
+      return { draft: draft, buttons: side.buttons, matches: matches };
     }
 
     function waitsForLater(step) {
@@ -145,7 +185,7 @@
       }
       var one = among(s.others, side) || Object.assign({}, among(resting, side));
       one.buttons = buttons;
-      if (D.same(buttons, one.base) && !isSent(one)) {
+      if (D.same(buttons, one.base) && !pending(one)) {
         s.others = s.others.filter(function (other) { return other !== one; });
         rest(one);
       } else if (s.others.indexOf(one) < 0) {
@@ -176,34 +216,28 @@
       shown: function (step) {
         return among(step.sides, own());
       },
-      isSent: isSent,
+      pending: pending, pendingRead: pendingRead,
       checkpoint: function (sides) {
-        var save = { through: serial, sides: sides, draft: s.draft };
+        var save = { through: serial, sides: sides, shown: own(), draft: s.draft };
         function end() {
           sent = sent.filter(function (one) { return one !== save; });
         }
         sent.push(save);
         return {
-          draft: function () {
-            return save.draft || s.saved.buttons;
+          merge: function (side, base, buttons) {
+            var was = draftOf(save, side, base);
+            return was === side.buttons ? buttons : D.rebase(was, buttons, side.buttons);
           },
           failed: function () {
             end();
-            var same = s.others.filter(function (one) { return D.same(one.buttons, one.base) && !isSent(one); });
+            var same = s.others.filter(function (one) { return D.same(one.buttons, one.base) && !pending(one); });
             s.others = s.others.filter(function (one) { return same.indexOf(one) < 0; });
             same.forEach(rest);
           },
           passed: function (sides) {
             end();
             steps = steps.filter(function (step) { return step.serial > save.through; });
-            steps.forEach(function (step) {
-              step.sides.forEach(function (side) {
-                var saved = among(sides, side);
-                (saved ? side.changes : []).forEach(function (spot) {
-                  spot.base = D.copy(at(saved.buttons, spot));
-                });
-              });
-            });
+            updateBases(sides, save.through);
           }
         };
       },

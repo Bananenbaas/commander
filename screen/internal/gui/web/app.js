@@ -152,7 +152,7 @@
     // found or lost it, or says something else about its firmware.
     var mouseIs = !!(device("g703") && device("g703").connected);
     var refusedNow = refusedLines("g703").join(" ") !== refusedWas;
-    if (mousePg && refusedNow) {
+    if (mousePg && mousePg.node.isConnected && refusedNow) {
       mousePg.draw();
     }
     if (mousePg && app.page === "g703" && (readAll || refusedNow || mouseWas !== mouseIs)) {
@@ -3386,6 +3386,9 @@
       out.push(rename.row("g703"));
     }
     out = rename.beside(out);
+    if (!mousePg.node.isConnected) {
+      mousePg.draw();
+    }
     out.push(mousePg.node);
     return out;
   }

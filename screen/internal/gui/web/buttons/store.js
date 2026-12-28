@@ -158,25 +158,46 @@
     var reading = window.CommanderCommon.newest();
     var latest = Promise.resolve(false);
 
+    function merge(base, buttons, res, pending) {
+      var now = res.buttons;
+      if (pending && pending.matches) {
+        return { buttons: D.rebase(pending.draft, buttons, now), clash: false };
+      }
+      var clash = D.clash(base, buttons, now);
+      var draft = D.rebase(base, buttons, now);
+      if (pending && !D.same(base, now)) {
+        clash = clash || D.clash(base, pending.buttons, now) || D.clash(pending.draft, buttons, now);
+        draft = D.rebase(pending.draft, buttons, draft);
+      }
+      return { buttons: draft, clash: clash };
+    }
+
     function take(res) {
       var fresh = !s.saved || s.saved.version !== res.version;
       s.giveName(res, { device: device.id, profile: s.profile });
-      if (!s.saved) {
-        s.outside = !!s.held && (D.replaced(s.held, res) || s.held.clashed || D.isOther(s.held.file, res.file) || D.clash(s.held.base, s.held.buttons, res.buttons));
-        s.draft = s.held ? D.rebase(s.held.base, s.held.buttons, res.buttons) : D.copy(res.buttons);
+      var before = s.saved || s.held;
+      var pending = before && s.edits.pendingRead(res, before);
+      if (!before) {
+        s.draft = D.copy(res.buttons);
       } else {
+        var base = s.saved ? s.saved.buttons : s.held.base;
+        var buttons = s.saved ? s.draft : s.held.buttons;
+        var read = merge(base, buttons, res, pending);
         if (!fresh) {
-          s.follow(s.saved.buttons, res.buttons);
-        } else if (s.edited() && D.isOther(s.saved.file, res.file) || D.clash(s.saved.buttons, s.draft, res.buttons)) {
-          s.outside = D.replaced(s.saved, res) || s.outside || true;
+          s.follow(base, res.buttons);
+        } else if (read.clash || (s.held || s.edited() || pending) && D.isOther(before.file, res.file)) {
+          s.outside = D.replaced(before, res) || s.outside || true;
           s.clashes += 1;
         }
-        s.draft = D.rebase(s.saved.buttons, s.draft, res.buttons);
+        if (s.held) {
+          s.outside = s.outside || s.held.clashed;
+        }
+        s.draft = read.buttons;
       }
       s.held = null;
       s.saved = res;
       s.problem = "";
-      if (!s.edited()) {
+      if (!s.edited() && !pending) {
         s.edits.reset();
       }
       s.changed(fresh);
@@ -218,7 +239,7 @@
         device: device.id, profile: s.profile, file: s.saved.file, name: s.saved.name, version: s.saved.version, states: s.saved.states || [],
         buttons: s.draft, base: s.saved.buttons, clashed: s.outside
       };
-      if (s.edited() || left && s.edits.isSent(left)) {
+      if (s.edited() || left && s.edits.pending(left)) {
         keep.push(left);
       } else if (left) {
         s.edits.rest(left);
