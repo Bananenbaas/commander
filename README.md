@@ -276,6 +276,8 @@ Settings turns the KB7 check on or off; until you choose, it follows the other
 one. Each check runs once a day; the KB7 check tries again after an hour when it
 fails. The requests contain only Commander's name,
 and for GitHub its version. Commander doesn't send usage data or crash reports.
+Commander fetches the plugin list only when you select Check now under Plugins
+on the Updates page or choose to update a plugin.
 GitHub Actions builds every download of this release from the public source code.
 
 Commander doesn't send anything else unless you ask it to.

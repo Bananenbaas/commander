@@ -71,7 +71,7 @@ func (r *Release) valid() bool {
 	}
 	for i, s := range r.Changes {
 		line := []rune(strings.Map(func(c rune) rune {
-			if unicode.IsControl(c) || c == '\u2028' || c == '\u2029' {
+			if unicode.IsControl(c) || unicode.Is(unicode.Cf, c) || c == '\u2028' || c == '\u2029' {
 				return -1
 			}
 			return c

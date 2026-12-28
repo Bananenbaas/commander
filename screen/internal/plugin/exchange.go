@@ -51,7 +51,11 @@ func (m *Manager) replacePlugin(ctx context.Context, id, version string, restore
 	if id == "" {
 		return ErrUnknown
 	}
-	return m.operate(ctx, id, func(ctx context.Context) error {
+	action := "update"
+	if restore {
+		action = "restore"
+	}
+	return m.operate(ctx, id, action, func(ctx context.Context) error {
 		s := m.updateStore()
 		if !restore {
 			if err := m.refreshList(ctx); err != nil {
@@ -74,11 +78,12 @@ func (m *Manager) replacePlugin(ctx context.Context, id, version string, restore
 			return errors.New(failedUpdate + "The update was canceled.")
 		}
 		var dir string
+		var same func() error
 		var err error
 		if restore {
 			dir, err = s.Restore(id)
 		} else {
-			dir, err = s.Download(ctx, id, version, e)
+			dir, same, err = s.Download(ctx, id, version, e)
 		}
 		defer func() {
 			if err := s.Clean(); err != nil {
@@ -90,7 +95,7 @@ func (m *Manager) replacePlugin(ctx context.Context, id, version string, restore
 			return errors.New(failedUpdate + "Commander couldn't get a checked copy of the plugin.")
 		}
 		r := &replacement{manager: m, old: p, restore: restore, version: version}
-		if err := r.validate(dir); err != nil {
+		if err := r.validate(dir, same); err != nil {
 			m.logf("plugin %s: checking the new files: %v", id, err)
 			return errors.New(failedUpdate + "The plugin's files didn't pass the checks.")
 		}
@@ -101,7 +106,7 @@ func (m *Manager) replacePlugin(ctx context.Context, id, version string, restore
 	})
 }
 
-func (r *replacement) validate(dir string) error {
+func (r *replacement) validate(dir string, same func() error) error {
 	id := r.old.man.ID
 	fp, err := Fingerprint(dir)
 	if err != nil {
@@ -114,6 +119,14 @@ func (r *replacement) validate(dir string) error {
 	version := pluginupdate.Installed(dir, id)
 	if !r.restore && version != r.version {
 		return errors.New("wrong plugin release record")
+	}
+	if same != nil {
+		if err := same(); err != nil {
+			return err
+		}
+		if again, err := Fingerprint(dir); err != nil || again != fp {
+			return errors.Join(err, errors.New("the files changed while they were checked"))
+		}
 	}
 	r.after = fp
 	r.version = version

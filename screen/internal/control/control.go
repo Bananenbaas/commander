@@ -590,27 +590,28 @@ type moduleInfo struct {
 }
 
 type stateInfo struct {
-	Version     string          `json:"version"`
-	Phase       string          `json:"phase"`
-	Status      string          `json:"status"`
-	Failed      bool            `json:"failed"`
-	Error       string          `json:"error"`
-	ErrorFrom   string          `json:"errorFrom"`
-	Progress    *progressInfo   `json:"progress,omitempty"`
-	Reloading   bool            `json:"reloading,omitempty"`
-	Keyboard    keyboardInfo    `json:"keyboard"`
-	Devices     []deviceInfo    `json:"devices"`
-	Folder      string          `json:"folder"`
-	LoadError   string          `json:"loadError"`
-	Profiles    []profileInfo   `json:"profiles"`
-	Games       []gameInfo      `json:"games"`
-	Desktop     desktopInfo     `json:"desktop"`
-	KB7         kb7Info         `json:"kb7"`
-	DisplayPad  *padInfo        `json:"displaypad,omitempty"`
-	Motherboard *boardInfo      `json:"motherboard,omitempty"`
-	Modules     []moduleInfo    `json:"modules,omitempty"`
-	Plugins     []plugin.Info   `json:"plugins"`
-	ActiveGame  *activeGameInfo `json:"activeGame"`
+	Version       string          `json:"version"`
+	Phase         string          `json:"phase"`
+	Status        string          `json:"status"`
+	Failed        bool            `json:"failed"`
+	Error         string          `json:"error"`
+	ErrorFrom     string          `json:"errorFrom"`
+	Progress      *progressInfo   `json:"progress,omitempty"`
+	Reloading     bool            `json:"reloading,omitempty"`
+	Keyboard      keyboardInfo    `json:"keyboard"`
+	Devices       []deviceInfo    `json:"devices"`
+	Folder        string          `json:"folder"`
+	LoadError     string          `json:"loadError"`
+	Profiles      []profileInfo   `json:"profiles"`
+	Games         []gameInfo      `json:"games"`
+	Desktop       desktopInfo     `json:"desktop"`
+	KB7           kb7Info         `json:"kb7"`
+	DisplayPad    *padInfo        `json:"displaypad,omitempty"`
+	Motherboard   *boardInfo      `json:"motherboard,omitempty"`
+	Modules       []moduleInfo    `json:"modules,omitempty"`
+	Plugins       []plugin.Info   `json:"plugins"`
+	PluginUpdates *plugin.Updates `json:"pluginUpdates,omitempty"`
+	ActiveGame    *activeGameInfo `json:"activeGame"`
 }
 
 func (s *Service) load() (*layout.Config, error) {
@@ -641,14 +642,15 @@ func profileNameOf(cfg *layout.Config, n byte) string {
 func (s *Service) state(st supervisor.State) stateInfo {
 	kb7 := s.kb7Listed(st)
 	out := stateInfo{
-		Version:  s.d.Version,
-		Keyboard: keyboardInfo{Profile: -1},
-		Devices:  []deviceInfo{},
-		Folder:   s.d.Dir,
-		Profiles: []profileInfo{},
-		Games:    []gameInfo{},
-		Desktop:  desktopInfo{Name: "Desktop"},
-		Plugins:  s.pluginList(),
+		Version:       s.d.Version,
+		Keyboard:      keyboardInfo{Profile: -1},
+		Devices:       []deviceInfo{},
+		Folder:        s.d.Dir,
+		Profiles:      []profileInfo{},
+		Games:         []gameInfo{},
+		Desktop:       desktopInfo{Name: "Desktop"},
+		Plugins:       s.pluginList(),
+		PluginUpdates: s.pluginUpdates(),
 	}
 	if kb7 {
 		if s.d.DeviceUpdates != nil {

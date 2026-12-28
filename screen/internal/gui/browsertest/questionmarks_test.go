@@ -68,6 +68,9 @@ func TestQuestionMarksOpenByKeyboard(t *testing.T) {
 		p.selectLayer(n)
 		same(t, fmt.Sprint("the question marks with layer ", n), p.checkQuestionMarks(t, fmt.Sprint("layer ", n)), want)
 	}
+	p = open(t, screen{width: 1150, height: 950, setup: pluginUpdateSetup(true)})
+	p.visitTab("settings", "Settings:plugins")
+	same(t, "one explanation per plugin", p.checkQuestionMarks(t, "plugins"), 2)
 }
 
 func TestQuestionMarkThatGoes(t *testing.T) {

@@ -94,6 +94,10 @@
     send({ event: event, data: data });
   }
 
+  function updateList() {
+    return copy(state.pluginUpdates || { checked: "", plugins: {} });
+  }
+
   function stateNow() {
     var out = copy(state);
     merge(out, now);
@@ -599,6 +603,10 @@
       settings.logPath = a.dir + "\\commander.log";
       return settings;
     },
+    checkPluginUpdates: updateList,
+    updatePlugin: updateList,
+    restorePlugin: updateList,
+    pluginIcons: updateList,
     checkUpdate: function () { return file("update"); },
     checkDeviceUpdate: function () { return { firmware: "1.41" }; },
     hideDeviceUpdate: function () { return { firmware: deviceUpdate.firmware }; },
@@ -803,6 +811,10 @@
       return waiting.filter(function (h) {
         return !h.isExtra;
       }).length;
+    },
+    pluginUpdates: function (data) {
+      state.pluginUpdates = data;
+      emit("state", stateNow());
     },
     deviceUpdate: function (n) {
       deviceUpdate = n;

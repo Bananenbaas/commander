@@ -35,10 +35,8 @@
 
   function page(n, ui) {
     var el = ui.el;
-    var sec = el("section", "section");
     var card = el("div", "card device-update");
     var name = "Turtle Beach KB7" + (n.firmware ? ", firmware " + n.firmware : "");
-    card.appendChild(el("p", "version", name));
     var key = "checkDeviceUpdate";
     var check = ui.button(key, "bsmall", "Check now", "Checking", function () {
       if (n.checking) {
@@ -56,7 +54,8 @@
       check.setAttribute("aria-busy", "true");
       check.setAttribute("aria-disabled", "true");
     }
-    card.appendChild(check);
+    ui.heading(card, "Devices", check);
+    card.appendChild(el("p", "version", name));
     if ((n.checking || n.date) && ui.notes[key] && !ui.notes[key].error) {
       delete ui.notes[key];
     }
@@ -64,8 +63,7 @@
     if (n.date) {
       card.appendChild(offer(n, ui));
     }
-    sec.appendChild(card);
-    return sec;
+    return card;
   }
 
   function offerName(state, listed) {
@@ -78,7 +76,7 @@
       ui.take = function (result) {
         state.kb7.update = result;
       };
-      out.push(page(state.kb7.update || {}, ui));
+      out.push(ui.section(page(state.kb7.update || {}, ui)));
     }
   }
 

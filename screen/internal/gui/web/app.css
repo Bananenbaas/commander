@@ -630,6 +630,7 @@ h1 {
 
 /* The card's heading. */
 .section > h2,
+.update-head > h2,
 .lsec > h2,
 .lsec-head > h2,
 .llist > h2,
@@ -1654,9 +1655,7 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .field.plugin > .row > .plugin-name {
   flex: 0 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .field.plugin > .row:has(> .plugin-name) > .toggle { flex: none; }
 .plugin-log { overflow-wrap: anywhere; }
@@ -2197,10 +2196,17 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
   color: var(--text);
 }
 
-.version {
-  font: 600 var(--t-head)/1.2 var(--sans);
-  margin: 0 0 var(--s3);
-}
+.update-head { justify-content: space-between; margin-bottom: var(--s3); }
+
+.update-head > h2 { margin: 0; }
+.update-card { overflow-wrap: anywhere; }
+.update-card .version { font-weight: 600; margin: 0; }
+.plugin-update + .plugin-update { border-top: 1px solid var(--line); padding-top: var(--s4); }
+.plugin-update + .plugin-update, .plugin-update .restore { margin-top: var(--s4); }
+.plugin-update .release, .plugin-update .icons { margin: var(--s3) 0 var(--s2); }
+.plugin-update ul { margin: 0 0 var(--s3); padding-left: 1.2em; }
+.plugin-update .bsmall { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.field.plugin .lkeep { gap: var(--s1); }
 
 .offer {
   margin-top: var(--s4);

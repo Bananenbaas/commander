@@ -140,3 +140,20 @@ func TestCheckedBody(t *testing.T) {
 		}
 	}
 }
+
+func TestTheListAsItIsWritten(t *testing.T) {
+	if ListURL != "https://raw.githubusercontent.com/Bananenbaas/commander-plugins/main/plugins.json" {
+		t.Fatal(ListURL)
+	}
+	const list = `[{"id":"star-citizen","name":"SC Link","repo":"https://github.com/Bananenbaas/commander-plugin-star-citizen","description":"Live.","releases":[
+		{"version":"v1.1.0","min_commander":"v0.3.0-beta.3","date":"2026-12-28","zip":"star-citizen-1.1.0.zip","size":12345678,
+		"sha256":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","changes":["One \u202etxt.exe line."]}]}]`
+	entries, err := Parse([]byte(list), t.Logf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, needs := entries["star-citizen"].Choose("v1.0.0", "v0.4.0-beta.1")
+	if needs || got.Version != "v1.1.0" || got.Size != 12345678 || len(got.Changes) != 1 || got.Changes[0] != "One txt.exe line." {
+		t.Fatal(got, needs)
+	}
+}

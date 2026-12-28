@@ -22,13 +22,18 @@ const backupConsent = "updates/previous/"
 const unfinished = "An earlier update couldn't be finished. Restart Commander to try again."
 
 type updateState struct {
-	gate    sync.RWMutex
-	blocked bool
-	broken  string
-	cancel  context.CancelFunc
-	busy    string
-	catalog pluginupdate.Catalog
-	problem map[string]string
+	gate     sync.RWMutex
+	blocked  bool
+	broken   string
+	cancel   context.CancelFunc
+	busy     string
+	catalog  pluginupdate.Catalog
+	progress map[string]updateProgress
+}
+
+type updateProgress struct {
+	action  string
+	message string
 }
 
 type releaseInfo struct {
@@ -47,13 +52,16 @@ type UpdateInfo struct {
 	Previous       string   `json:"previous"`
 	UpdatedFrom    string   `json:"updatedFrom"`
 	NewIcons       bool     `json:"newIcons"`
+	Action         string   `json:"action,omitempty"`
 	Busy           bool     `json:"busy"`
 	Error          string   `json:"error"`
 }
 
 type Updates struct {
-	Checked string                `json:"checked"`
-	Plugins map[string]UpdateInfo `json:"plugins"`
+	Checking   bool                  `json:"checking,omitempty"`
+	CheckError string                `json:"checkError,omitempty"`
+	Checked    string                `json:"checked"`
+	Plugins    map[string]UpdateInfo `json:"plugins"`
 }
 
 func (m *Manager) updateStore() pluginupdate.Store {
@@ -88,9 +96,9 @@ func (m *Manager) recoverUpdates() bool {
 	} else if cached.Stamp != "" {
 		m.logf("plugins: the saved list doesn't match the last check for this user")
 	}
-	m.updates.problem = map[string]string{}
+	m.updates.progress = map[string]updateProgress{}
 	if id != "" && err != nil {
-		m.updates.problem[id] = unfinished
+		m.updates.progress[id] = updateProgress{message: unfinished}
 	}
 	return true
 }
@@ -115,14 +123,18 @@ func (m *Manager) offerLocked(p *plug) UpdateInfo {
 	return UpdateInfo{
 		Listed: listed, Installed: p.release.installed, Available: r.Version, Date: r.Date, Changes: append([]string{}, r.Changes...),
 		NeedsCommander: needs, Previous: p.release.previous, UpdatedFrom: h.From, NewIcons: h.Changed,
-		Busy: m.updates.busy == id, Error: m.updates.problem[id],
+		Action: m.updates.progress[id].action, Busy: m.updates.busy == id, Error: m.updates.progress[id].message,
 	}
 }
 
 func (m *Manager) PluginUpdates() Updates {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	out := Updates{Plugins: map[string]UpdateInfo{}}
+	out := Updates{
+		Checking:   m.updates.cancel != nil && m.updates.busy == "",
+		CheckError: m.updates.progress[""].message,
+		Plugins:    map[string]UpdateInfo{},
+	}
 	if at := m.updates.catalog.Checked; !at.IsZero() {
 		out.Checked = at.UTC().Format(time.RFC3339Nano)
 	}
@@ -159,20 +171,24 @@ func (m *Manager) waitForUpdate() {
 	m.updates.gate.Unlock()
 }
 
-func (m *Manager) operate(ctx context.Context, id string, work func(context.Context) error) error {
+func (m *Manager) operate(ctx context.Context, id, action string, work func(context.Context) error) error {
 	if !m.updates.gate.TryLock() {
 		return errBusy
 	}
 	defer m.updates.gate.Unlock()
 	m.mu.Lock()
-	if m.closed || m.updates.blocked || (id != "" && m.plugins[id] == nil) {
+	if m.updates.blocked {
+		m.mu.Unlock()
+		return errors.New(unfinished)
+	}
+	if m.closed || (id != "" && m.plugins[id] == nil) {
 		m.mu.Unlock()
 		return errors.New(failedUpdate + "The plugin isn't available.")
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	m.updates.cancel = cancel
 	m.updates.busy = id
-	delete(m.updates.problem, id)
+	m.updates.progress[id] = updateProgress{action: action}
 	m.mu.Unlock()
 	defer cancel()
 	m.changed()
@@ -180,8 +196,10 @@ func (m *Manager) operate(ctx context.Context, id string, work func(context.Cont
 	m.mu.Lock()
 	m.updates.cancel = nil
 	m.updates.busy = ""
-	if err != nil && id != "" {
-		m.updates.problem[id] = err.Error()
+	if err == nil {
+		delete(m.updates.progress, id)
+	} else {
+		m.updates.progress[id] = updateProgress{action: action, message: err.Error()}
 	}
 	m.mu.Unlock()
 	m.changed()
@@ -189,7 +207,7 @@ func (m *Manager) operate(ctx context.Context, id string, work func(context.Cont
 }
 
 func (m *Manager) CheckPluginUpdates(ctx context.Context) error {
-	return m.operate(ctx, "", func(ctx context.Context) error {
+	return m.operate(ctx, "", "check", func(ctx context.Context) error {
 		return m.refreshList(ctx)
 	})
 }
@@ -209,7 +227,11 @@ func (m *Manager) refreshList(ctx context.Context) error {
 	}
 	m.mu.Lock()
 	m.updates.catalog = catalog
-	clear(m.updates.problem)
+	for id := range m.updates.progress {
+		if id != m.updates.busy {
+			delete(m.updates.progress, id)
+		}
+	}
 	m.mu.Unlock()
 	m.logf("plugins: checked %d listed plugins", len(catalog.Entries))
 	return nil
@@ -219,7 +241,11 @@ func (m *Manager) PluginIcons(id string, use bool) error {
 	if id == "" {
 		return ErrUnknown
 	}
-	return m.operate(context.Background(), id, func(context.Context) error {
+	action := "keep"
+	if use {
+		action = "use"
+	}
+	return m.operate(context.Background(), id, action, func(context.Context) error {
 		if err := m.updateStore().ChooseIcons(id, use); err != nil {
 			m.logf("plugin %s: saving the icon choice: %v", id, err)
 			return errors.New(failedUpdate + "Commander couldn't save the icon choice.")

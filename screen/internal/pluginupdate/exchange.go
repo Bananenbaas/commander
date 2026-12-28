@@ -92,7 +92,7 @@ func (s Store) Begin(id string, restore bool, from string) (*Exchange, error) {
 	if from == "" {
 		from = "unknown"
 	}
-	if err := s.stageIcons(id, from, s.path(live), s.path(incoming)); err != nil {
+	if err := s.stageIcons(id, from, !restore, s.path(live), s.path(incoming)); err != nil {
 		return nil, err
 	}
 	if err := x.record(); err != nil {
@@ -187,6 +187,13 @@ func (x *Exchange) Undo() error {
 		if err != nil {
 			return err
 		}
+		moved, err := x.store.present(m.to)
+		if err != nil {
+			return err
+		}
+		if exists && moved {
+			return fmt.Errorf("both %s and %s are there", m.from, m.to)
+		}
 		if !exists {
 			if err := x.store.move(m.to, m.from); err != nil {
 				return err
@@ -212,7 +219,13 @@ func (x *Exchange) Commit() error {
 
 func (s Store) Recover(approved func(string) bool) (string, error) {
 	var x Exchange
-	if err := s.read("plugin-update.json", &x); err != nil {
+	err := s.read("plugin-update.json", &x)
+	for tries := 0; tries < moveTries && err != nil && !errors.Is(err, fs.ErrNotExist); tries++ {
+		time.Sleep(moveWait)
+		x = Exchange{}
+		err = s.read("plugin-update.json", &x)
+	}
+	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			if cleanErr := s.Clean(); cleanErr != nil {
 				s.Logf("plugin exchange: cleaning up after restart: %v", cleanErr)

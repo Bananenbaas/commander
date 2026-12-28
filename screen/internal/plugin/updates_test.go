@@ -277,12 +277,15 @@ func TestSecondUpdateAndClose(t *testing.T) {
 	if err := m.RestorePlugin(t.Context(), "fake"); !errors.Is(err, errBusy) {
 		t.Fatal(err)
 	}
-	if !m.PluginUpdates().Plugins["fake"].Busy {
+	if info := m.PluginUpdates().Plugins["fake"]; !info.Busy || info.Action != "update" {
 		t.Fatal("expected busy")
 	}
 	m.Close()
 	if err := <-done; err == nil {
 		t.Fatal("installed on close")
+	}
+	if info := m.PluginUpdates().Plugins["fake"]; info.Busy || info.Error == "" || info.Action != "update" {
+		t.Fatal(info)
 	}
 	dataKept(t, m)
 }

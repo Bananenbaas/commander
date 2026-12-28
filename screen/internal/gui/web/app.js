@@ -1928,9 +1928,13 @@
     return window.CommanderDeviceUpdates.offerName(app.state, listed);
   }
 
+  function pluginOffers() {
+    return window.CommanderPluginUpdates.offers(app.state, plugins());
+  }
+
   function updatesRow(item) {
     var versions = [updateOffered() ? str(app.update.available) : "", deviceOffer()];
-    var lines = versions.filter(Boolean).map(function (v) { return "Update available: " + v; });
+    var lines = versions.concat(pluginOffers()).filter(Boolean).map(function (v) { return "Update available: " + v; });
     return lines.length ? rowTips.tell(item, lines) : item;
   }
 
@@ -1996,7 +2000,7 @@
       ["path", { d: "M4.75 6.75 8 10l3.25-3.25" }],
       ["path", { d: "M2.25 10.5v2.25a.75.75 0 0 0 .75.75h10a.75.75 0 0 0 .75-.75V10.5" }]
     ]);
-    if (offer || deviceOffer()) {
+    if (offer || deviceOffer() || pluginOffers().length) {
       s.appendChild(attention.dot());
     }
     return s;
@@ -3917,7 +3921,7 @@
       row.appendChild(pname);
       row.appendChild(sw);
       f.appendChild(row);
-      f.appendChild(el("p", "note", str(p.status)));
+      window.CommanderPluginUpdates.status(f, p, app.state.pluginUpdates, el);
       if (str(p.log)) {
         f.appendChild(el("p", "note muted plugin-log", p.log));
       }
@@ -4565,51 +4569,12 @@
   }
 
   function updatesPage() {
-    var st = app.state || {};
-    var u = app.update;
-    var version = (u && str(u.current)) || str(st.version);
-    var out = head("Updates");
-    var sec = el("section", "section");
-    var card = el("div", "card");
-    card.appendChild(el("p", "version", "Commander " + version));
-    if (u && str(u.updated)) {
-      card.appendChild(el("p", "", str(u.updated)));
-    }
-
-    var dev = u && u.current === "dev";
-    if (dev) {
-      card.appendChild(el("p", "", "This is a development build, so it doesn't check for updates."));
-    }
-    if (!dev) {
-      card.appendChild(button("checkUpdate", "bsmall", "Check now", "Checking", function () {
-        run("checkUpdate", "checkUpdate", undefined, function (result) {
-          setUpdate(result);
-          if (!(result && str(result.available)) && !(result && result.current === "dev")) {
-            setNote("checkUpdate", "Commander is up to date.", false);
-          }
-        });
-      }));
-      card.appendChild(noteLine("checkUpdate"));
-    }
-    if (app.updateError) {
-      card.appendChild(el("p", "note error", NOT_CHECKED));
-    }
-
-    if (u && str(u.available)) {
-      var offer = el("div", "offer");
-      offer.appendChild(el("p", "", "Commander " + u.available + " is available"));
-      offer.appendChild(button("installUpdate", "btn primary", "Update", "Updating", function () {
-        run("installUpdate", "installUpdate", undefined, setUpdate);
-      }));
-      offer.appendChild(noteLine("installUpdate"));
-      card.appendChild(offer);
-    }
-    sec.appendChild(card);
-    out.push(sec);
-    window.CommanderDeviceUpdates.append(out, app.state, listed, {
-      el: el, button: button, run: run, noteLine: noteLine, setNote: setNote, notes: app.notes
+    return window.CommanderUpdates.page(app, {
+      el: el, str: str, head: head, button: button, run: run, noteLine: noteLine, setNote: setNote, notes: app.notes,
+      listed: listed, plugins: plugins, setUpdate: setUpdate, notChecked: NOT_CHECKED, call: call, render: render,
+      current: function () { return app.state.pluginUpdates; },
+      receive: function (result) { app.state.pluginUpdates = result; }
     });
-    return out;
   }
 
   function renderMain() {
@@ -4778,6 +4743,11 @@
       if (!again && key.indexOf("notice:") === 0) {
         // The notice went away with the choice: the focus goes to the tabs.
         again = document.getElementById("tab-" + app.tab);
+      }
+      if (!again && key.startsWith("pluginUpdate:")) {
+        var id = CSS.escape(key.split(":")[2]);
+        again = document.querySelector('[data-key="pluginUpdate:restore:' + id + '"]') ||
+          document.querySelector('[data-key="checkPluginUpdates"]');
       }
       if (again) {
         again.focus({ preventScroll: true });

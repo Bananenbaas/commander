@@ -19,13 +19,15 @@ func TestDeviceUpdateCard(t *testing.T) {
 	p.visitTab("updates", "")
 	p.js(`standIn.deviceUpdate({firmware:"1.41",date:"November 26, 2026",changes:["<b>Fixed</b>","New"]})`, nil)
 	p.forward(time.Second)
-	for _, line := range []string{"Turtle Beach KB7, firmware 1.41", "An update for the KB7 is available", "From Turtle Beach, November 26, 2026", "Install it with Swarm II.", "Hide this update"} {
+	for _, line := range []string{"Devices", "Turtle Beach KB7, firmware 1.41", "An update for the KB7 is available", "From Turtle Beach, November 26, 2026", "Install it with Swarm II.", "Hide this update"} {
 		if !strings.Contains(updateText(p), line) {
 			t.Fatal(line, updateText(p))
 		}
 	}
 	var ok bool
-	p.js(`document.querySelectorAll(".device-update ul li").length === 2 &&
+	p.js(`document.querySelector(".device-update h2").textContent === "Devices" &&
+ document.querySelector(".device-update .update-head button").textContent === "Check now" &&
+ document.querySelectorAll(".device-update ul li").length === 2 &&
  document.querySelector(".device-update li").textContent === "<b>Fixed</b>" &&
  !document.querySelector(".device-update li b, .foot-update") &&
  !!document.querySelector('[data-key="nav:updates"] .offer-dot')`, &ok)
@@ -45,6 +47,10 @@ func TestDeviceUpdateCard(t *testing.T) {
 }
 
 func TestDeviceCheckAnswers(t *testing.T) {
+	off := open(t, screen{state: "all off"})
+	off.visitTab("updates", "")
+	same(t, "without a KB7", off.say(".device-update"), "")
+
 	p := open(t, screen{})
 	p.visitTab("updates", "")
 	p.next("checkDeviceUpdate", object{"wait": true})

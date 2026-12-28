@@ -66,7 +66,7 @@ func TestBadArchives(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if err := Unpack(src, filepath.Join(dir, "dst"), "p"); err == nil {
+			if err := Unpack(whole(t, src), filepath.Join(dir, "dst"), "p"); err == nil {
 				t.Fatal("extracted unsafe archive")
 			}
 		})
@@ -101,12 +101,60 @@ func TestTheEmptyDataFolder(t *testing.T) {
 		if err := errors.Join(z.Close(), f.Close()); err != nil {
 			t.Fatal(err)
 		}
-		err = Unpack(src, dst, "p")
+		err = Unpack(whole(t, src), dst, "p")
 		if (err == nil) != c.fine {
 			t.Errorf("%q: %v", c.names, err)
 		}
 		if _, err := os.Lstat(filepath.Join(dst, "p", "data")); !os.IsNotExist(err) {
 			t.Errorf("%q: made the data folder: %v", c.names, err)
+		}
+	}
+}
+
+func whole(t *testing.T, name string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func TestFilesChangedAfterUnpacking(t *testing.T) {
+	src := filepath.Join(t.TempDir(), "p.zip")
+	f, err := os.Create(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	z := zip.NewWriter(f)
+	for _, name := range []string{"p/data/", "p/a", "p/d/b"} {
+		entry, err := z.Create(name)
+		if err == nil && !strings.HasSuffix(name, "/") {
+			_, err = entry.Write([]byte(name))
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := errors.Join(z.Close(), f.Close()); err != nil {
+		t.Fatal(err)
+	}
+	data := whole(t, src)
+	for name, change := range map[string]func(string) error{
+		"nothing": func(string) error { return nil },
+		"content": func(dir string) error { return os.WriteFile(filepath.Join(dir, "a"), []byte("p/x"), 0600) },
+		"more":    func(dir string) error { return os.WriteFile(filepath.Join(dir, "c"), nil, 0600) },
+		"less":    func(dir string) error { return os.Remove(filepath.Join(dir, "d", "b")) },
+	} {
+		dst := filepath.Join(t.TempDir(), "dst")
+		if err := Unpack(data, dst, "p"); err != nil {
+			t.Fatal(err)
+		}
+		if err := change(filepath.Join(dst, "p")); err != nil {
+			t.Fatal(err)
+		}
+		if err := sameFiles(data, dst, "p"); (err == nil) != (name == "nothing") {
+			t.Errorf("%s: %v", name, err)
 		}
 	}
 }

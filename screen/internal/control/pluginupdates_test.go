@@ -13,6 +13,26 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
 )
 
+func TestPluginCheckEvents(t *testing.T) {
+	dir := t.TempDir()
+	var svc *Service
+	source := func(ctx context.Context, url string) (io.ReadCloser, error) {
+		waitState(t, svc, `"checking":true`)
+		return nil, context.Canceled
+	}
+	m := plugin.New(plugin.Options{Dir: dir, UpdateSource: source, OnChange: func() { svc.PluginsChanged() }})
+	d := (&fake{}).deps(dir)
+	d.Plugins = m
+	svc = newService(t, d)
+	m.Start()
+	t.Cleanup(m.Close)
+	svc.SetState(running)
+	if err := m.CheckPluginUpdates(t.Context()); err == nil {
+		t.Fatal("the check succeeded")
+	}
+	waitState(t, svc, `"checkError":"Could not check for plugin updates. Try again later."`)
+}
+
 func TestPluginUpdateCalls(t *testing.T) {
 	dir := writeFolder(t)
 	folder := filepath.Join(dir, plugin.Folder, "clock")
@@ -32,7 +52,8 @@ func TestPluginUpdateCalls(t *testing.T) {
 	d.Plugins = m
 	svc := newService(t, d)
 	first := call(t, svc, "pluginUpdates", "")
-	if first["checked"] != "" {
+	initial := call(t, svc, "state", "")["pluginUpdates"].(map[string]any)
+	if first["checked"] != "" || initial["checked"] != "" {
 		t.Fatal(first)
 	}
 	checked := call(t, svc, "checkPluginUpdates", "")
@@ -40,7 +61,11 @@ func TestPluginUpdateCalls(t *testing.T) {
 	if checked["checked"] == "" || game["listed"] != true || game["installed"] != "v1.0.0" || game["available"] != "" {
 		t.Fatal(checked)
 	}
-	state := call(t, svc, "state", "")["plugins"].([]any)[0].(map[string]any)
+	snapshot := call(t, svc, "state", "")
+	if snapshot["pluginUpdates"].(map[string]any)["checked"] != checked["checked"] {
+		t.Fatal(snapshot["pluginUpdates"])
+	}
+	state := snapshot["plugins"].([]any)[0].(map[string]any)
 	if state["listed"] != true || state["installed"] != "v1.0.0" {
 		t.Fatal(state)
 	}

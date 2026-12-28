@@ -80,7 +80,10 @@ func (s *Service) PluginsChanged() {
 	if s.d.Plugins == nil {
 		return
 	}
-	mark, err := json.Marshal(s.d.Plugins.List())
+	mark, err := json.Marshal(struct {
+		List    []plugin.Info
+		Updates *plugin.Updates
+	}{s.d.Plugins.List(), s.pluginUpdates()})
 	if err != nil {
 		return
 	}

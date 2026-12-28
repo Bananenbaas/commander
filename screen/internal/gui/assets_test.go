@@ -1716,14 +1716,14 @@ func TestSettingsTabShowsItsProblem(t *testing.T) {
 }
 
 // TestAskDialogFocusNameAndBackdrop keeps the question dialog's focus ring
-// after a mouse click opened it, a plugin's name cut with an ellipsis and
+// after a mouse click opened it, a plugin's name wrapped and
 // whole on hover, and a click on the backdrop that is Cancel.
 func TestAskDialogFocusNameAndBackdrop(t *testing.T) {
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
 	for _, want := range []string{
 		".gdialog .btn:focus {\n  outline: none;\n  --ring: var(--focus);\n}",
 		".field.plugin > .row:has(> .plugin-name) { flex-wrap: nowrap; }",
-		".field.plugin > .row > .plugin-name {\n  flex: 0 1 auto;\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}",
+		".field.plugin > .row > .plugin-name {\n  flex: 0 1 auto;\n  min-width: 0;\n  overflow-wrap: anywhere;\n}",
 		".field.plugin > .row:has(> .plugin-name) > .toggle { flex: none; }",
 	} {
 		if !strings.Contains(css, want) {

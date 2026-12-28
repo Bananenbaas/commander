@@ -3,6 +3,7 @@
 package pluginupdate
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -172,7 +173,7 @@ func TestIconChoices(t *testing.T) {
 			t.Fatal("no icon change")
 		}
 		if v == "b" {
-			expectFile(t, filepath.Join(s.IconDir("game", name, live), name), "b")
+			expectFile(t, filepath.Join(s.IconDir("game", name, live), name), "a")
 			if err = s.ChooseIcons("game", false); err != nil {
 				t.Fatal(err)
 			}
@@ -185,4 +186,56 @@ func TestIconChoices(t *testing.T) {
 		t.Fatal(err)
 	}
 	expectFile(t, filepath.Join(s.IconDir("game", name, live), name), "c")
+}
+
+func TestIconsAtGoingBack(t *testing.T) {
+	s, x := staged(t, false)
+	if err := x.Undo(); err != nil {
+		t.Fatal(err)
+	}
+	name := "symbols/gear.png"
+	live := s.path("plugins/game")
+	put(t, filepath.Join(live, name), "new")
+	put(t, filepath.Join(s.Previous("game"), name), "old")
+	if _, err := s.prepare("game"); err != nil {
+		t.Fatal(err)
+	}
+	x, err := s.Begin("game", true, "v1.1.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(x.Apply(), x.Commit()); err != nil {
+		t.Fatal(err)
+	}
+	if s.History("game").Changed {
+		t.Fatal("asks about icons at going back")
+	}
+	expectFile(t, filepath.Join(s.IconDir("game", name, live), name), "old")
+}
+
+func TestUndoStopsWhenBothFoldersAreThere(t *testing.T) {
+	s, x := staged(t, true)
+	x.Step = 1
+	if err := x.record(); err != nil {
+		t.Fatal(err)
+	}
+	m := x.moves()[0]
+	if err := s.move(m.from, m.to); err != nil {
+		t.Fatal(err)
+	}
+	put(t, s.path("plugins/game/stray"), "other")
+	if id, err := s.Recover(func(string) bool { return false }); err == nil || id != "game" {
+		t.Fatal(id, err)
+	}
+	expectFile(t, s.path(m.to+"/data/save"), "mine")
+	if err := s.Clean(); err == nil {
+		t.Fatal("cleaned up an unfinished exchange")
+	}
+	if err := os.RemoveAll(s.path("plugins/game")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Recover(func(string) bool { return false }); err != nil {
+		t.Fatal(err)
+	}
+	expectFile(t, s.path("plugins/game/data/save"), "mine")
 }

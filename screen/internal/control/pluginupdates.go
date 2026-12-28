@@ -18,6 +18,14 @@ type pluginUpdater interface {
 	PluginIcons(string, bool) error
 }
 
+func (s *Service) pluginUpdates() *plugin.Updates {
+	if u, ok := s.d.Plugins.(pluginUpdater); ok {
+		updates := u.PluginUpdates()
+		return &updates
+	}
+	return nil
+}
+
 func (s *Service) pluginUpdate(ctx context.Context, call string, args json.RawMessage) (any, error) {
 	u, ok := s.d.Plugins.(pluginUpdater)
 	if !ok {

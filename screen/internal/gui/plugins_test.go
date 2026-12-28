@@ -73,11 +73,12 @@ func TestPluginTexts(t *testing.T) {
 // text of package plugin, which the window does not hold a copy of.
 func TestPluginTileSaysTheStatus(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
-	if !strings.Contains(app, `f.appendChild(el("p", "note", str(p.status)));`) {
-		t.Error("app.js does not show the plugin's status in a note as it is")
+	updates := page(t, "pluginupdates.js")
+	if !strings.Contains(app, `CommanderPluginUpdates.status(f, p, app.state.pluginUpdates, el)`) || !strings.Contains(updates, `field.appendChild(el("p", "note", words));`) {
+		t.Error("the plugin tile does not show its status in a note")
 	}
-	if n := strings.Count(app, "p.status"); n != 1 {
-		t.Errorf("app.js reads p.status %d times, want once: as it is, in the note", n)
+	if n := strings.Count(updates, "p.status"); n != 1 {
+		t.Errorf("pluginupdates.js reads p.status %d times, want once: as it is, in the note", n)
 	}
 	if strings.Contains(app, plugin.StatusChanged) {
 		t.Errorf("app.js holds its own copy of %q", plugin.StatusChanged)

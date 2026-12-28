@@ -337,8 +337,9 @@
     "page: updates",
     "status: dot ok, Running · Space Trader",
     "focus: nav:updates",
-    "also: Commander dev / This is a development build, so it doesn't check for updates.",
-    "also: Turtle Beach KB7 / Check now"
+    "also: Commander / Version dev / This is a development build, so it doesn't check for updates.",
+    "also: Devices / Check now / Turtle Beach KB7",
+    "also: Plugins / Check now"
   ],
   "device switched off": [
     "page: settings Settings:devices",
@@ -691,8 +692,9 @@
     "page: updates",
     "status: dot ok, Running · Space Trader",
     "focus: checkUpdate",
-    "also: Commander v0.9.0 / Check now / Commander is up to date.",
-    "also: Turtle Beach KB7 / Check now"
+    "also: Commander / Check now / Version 0.9.0 / Commander is up to date.",
+    "also: Devices / Check now / Turtle Beach KB7",
+    "also: Plugins / Check now"
   ],
   "update not installed": [
     "page: updates",
@@ -704,8 +706,9 @@
     "page: updates",
     "status: dot ok, Running · Space Trader",
     "focus: nav:updates",
-    "also: Commander v0.9.0 / Commander updated to v0.9.0 / Check now",
-    "also: Turtle Beach KB7 / Check now"
+    "also: Commander / Check now / Version 0.9.0 / Commander updated to v0.9.0",
+    "also: Devices / Check now / Turtle Beach KB7",
+    "also: Plugins / Check now"
   ],
   "updates not checked": [
     "page: updates",

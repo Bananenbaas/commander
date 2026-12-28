@@ -4,7 +4,9 @@ package pluginupdate
 
 import (
 	"archive/zip"
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -36,7 +38,7 @@ func validName(s string) bool {
 	return !(len([]rune(base)) == 4 && (strings.HasPrefix(base, "COM") || strings.HasPrefix(base, "LPT")) && strings.ContainsRune("0123456789¹²³", []rune(base)[3]))
 }
 
-func (s Store) Download(ctx context.Context, id, version string, e Entry) (string, error) {
+func (s Store) Download(ctx context.Context, id, version string, e Entry) (dir string, same func() error, err error) {
 	var release Release
 	for _, r := range e.Releases {
 		if r.Version == version {
@@ -45,33 +47,28 @@ func (s Store) Download(ctx context.Context, id, version string, e Entry) (strin
 		}
 	}
 	if !release.valid() || !repository.MatchString(e.Repo) {
-		return "", errors.New("invalid plugin release")
+		return "", nil, errors.New("invalid plugin release")
 	}
-	dir, err := s.prepare(id)
+	base, err := s.prepare(id)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
-	dst := filepath.Join(dir, "download.zip")
-	f, err := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-	if err != nil {
-		return "", err
-	}
+	var got bytes.Buffer
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 	s.Logf("plugin %s: downloading %s", id, version)
-	err = s.fetch(ctx, f, e.Repo, release)
-	closeErr := f.Close()
-	if err != nil || closeErr != nil {
-		return "", errors.Join(err, closeErr)
+	if err := s.fetch(ctx, &got, e.Repo, release); err != nil {
+		return "", nil, err
 	}
 	s.Logf("plugin %s: checked size and checksum, unpacking", id)
-	if err := Unpack(dst, filepath.Join(dir, "incoming"), id); err != nil {
-		return "", err
+	dst := filepath.Join(base, "incoming")
+	if err := Unpack(got.Bytes(), dst, id); err != nil {
+		return "", nil, err
 	}
-	return filepath.Join(dir, "incoming", id), nil
+	return filepath.Join(dst, id), func() error { return sameFiles(got.Bytes(), dst, id) }, nil
 }
 
-func (s Store) fetch(ctx context.Context, f *os.File, repo string, r Release) error {
+func (s Store) fetch(ctx context.Context, f io.Writer, repo string, r Release) error {
 	body, err := s.Source(ctx, repo+"/releases/download/"+r.Version+"/"+r.Zip)
 	if err != nil {
 		return err
@@ -115,12 +112,11 @@ func (seen names) accept(name, id string) bool {
 	return true
 }
 
-func Unpack(src, dst, id string) error {
-	z, err := zip.OpenReader(src)
+func Unpack(data []byte, dst, id string) error {
+	z, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
 		return err
 	}
-	defer z.Close()
 	if len(z.File) == 0 || len(z.File) > maxFiles*2 {
 		return errors.New("invalid zip entry count")
 	}
@@ -189,6 +185,62 @@ func extract(root *os.Root, file *zip.File) error {
 	}
 	if uint64(n) != file.UncompressedSize64 {
 		return errors.New("wrong unpacked size")
+	}
+	return nil
+}
+
+func sameFiles(data []byte, dst, id string) error {
+	z, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(dst)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	left := 0
+	for _, file := range z.File {
+		if file.Mode().IsDir() {
+			continue
+		}
+		left++
+		if err := sameFile(root, file); err != nil {
+			return fmt.Errorf("%s: %w", file.Name, err)
+		}
+	}
+	err = fs.WalkDir(root.FS(), id, func(name string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			left--
+		}
+		return err
+	})
+	if err == nil && left != 0 {
+		err = errors.New("the unpacked folder has other files than the zip")
+	}
+	return err
+}
+
+func sameFile(root *os.Root, file *zip.File) error {
+	src, err := file.Open()
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	want, got := sha256.New(), sha256.New()
+	if _, err := io.Copy(want, io.LimitReader(src, maxUnpacked)); err != nil {
+		return err
+	}
+	f, err := root.Open(file.Name)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	if _, err := io.Copy(got, io.LimitReader(f, maxUnpacked)); err != nil {
+		return err
+	}
+	if !bytes.Equal(want.Sum(nil), got.Sum(nil)) {
+		return errors.New("differs from the zip")
 	}
 	return nil
 }

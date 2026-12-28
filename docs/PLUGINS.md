@@ -592,8 +592,8 @@ When you click Update, Commander checks the download's size and SHA-256,
 unpacks it and checks the files before stopping the plugin. It moves your
 `data` folder into the new version and keeps the previous version in
 `backup/plugins/<id>/`. You can switch back and forth. Your data goes
-with you. If an icon changed, you can keep the earlier icons or use the
-new ones. New ids use their own icons.
+with you. If an icon changed, your buttons keep the earlier icons until you
+choose to use the new ones. New ids use their own icons.
 
 If the installed files match the ones you approved, your permission
 carries over. A plugin that was off stays off. If the files changed since

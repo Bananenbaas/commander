@@ -44,7 +44,7 @@ func (s Store) ChooseIcons(id string, use bool) error {
 }
 
 func (s Store) IconDir(id, name, dir string) string {
-	if !s.History(id).Keep {
+	if h := s.History(id); !h.Keep && !h.Changed {
 		return dir
 	}
 	base := preferences + id
@@ -79,7 +79,7 @@ func icon(dir, name string) []byte {
 	return b
 }
 
-func (s Store) stageIcons(id, from, old, next string) error {
+func (s Store) stageIcons(id, from string, ask bool, old, next string) error {
 	h := History{From: from, Keep: s.History(id).Keep}
 	dst := s.path(work + "/icons")
 	if err := os.Mkdir(dst, 0700); err != nil {
@@ -110,7 +110,7 @@ func (s Store) stageIcons(id, from, old, next string) error {
 			if before == nil || after == nil || s.IconOK != nil && (!s.IconOK(before) || !s.IconOK(after)) {
 				continue
 			}
-			if !bytes.Equal(before, after) {
+			if ask && !bytes.Equal(before, after) {
 				h.Changed = true
 			}
 			if err := os.WriteFile(filepath.Join(dst, name), before, 0600); err != nil {
