@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -198,6 +199,10 @@ func stopBrowsers() error {
 func mustHaveBrowser(ci string) bool { return ci != "" && ci != "false" && ci != "0" }
 
 func TestMain(m *testing.M) {
+	if runtime.GOOS != "windows" {
+		fmt.Println("the window's pages are only checked on Windows")
+		return
+	}
 	os.Exit(func() int {
 		defer stopBrowsers()
 		code := m.Run()

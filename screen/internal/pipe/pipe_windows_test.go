@@ -318,9 +318,12 @@ func TestOnlyTheUserMayOpenThePipe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rights := sd.String()
-	if strings.Count(rights, "(") != 1 || !strings.Contains(rights, "(A;") || !strings.Contains(rights, ";;;"+currentUser(t).String()+")") {
-		t.Fatalf("the pipe's rights are %s; want one entry, for the user", rights)
+	want, err := windows.SecurityDescriptorFromString("D:P(A;;FA;;;" + currentUser(t).String() + ")")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rights := sd.String(); rights != want.String() {
+		t.Fatalf("the pipe's rights are %s; want one entry, for the user: %s", rights, want)
 	}
 }
 

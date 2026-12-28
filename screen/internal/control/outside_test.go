@@ -88,7 +88,7 @@ func TestSymbolsInTheirUsualPlacesKeepWorking(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, form := range forms {
-			if form == "Symbols/then.png" && filepath.Separator == '/' {
+			if filepath.Separator == '/' && (form == "Symbols/then.png" || strings.Contains(form, `\`)) {
 				continue
 			}
 			if m := call(t, s, "symbols", js(t, map[string]any{"used": []string{form}})); m["files"].(map[string]any)[form] == nil {

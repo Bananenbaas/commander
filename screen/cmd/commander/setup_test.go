@@ -174,7 +174,7 @@ func TestRunSetupInAnotherFolderThanBefore(t *testing.T) {
 	on, off := true, false
 
 	r := fakeRun{exe: oldExe, dir: dir, set: true}
-	if err := runSetup(setupArgs{dir: dir, autostart: &off, movedFrom: old + `\`}, r.deps(t, exe)); err != nil {
+	if err := runSetup(setupArgs{dir: dir, autostart: &off, movedFrom: old + string(filepath.Separator)}, r.deps(t, exe)); err != nil {
 		t.Fatal(err)
 	}
 	if r.set {

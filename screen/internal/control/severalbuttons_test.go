@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -66,6 +67,9 @@ func TestSeveralButtonsInOneCall(t *testing.T) {
 	} {
 		for device, profile := range map[string]any{"kb7": 2, devicePad: "desktop"} {
 			t.Run(how+", "+device, func(t *testing.T) {
+				if how == "the file can't be written" && runtime.GOOS != "windows" {
+					t.Skip("a file that is read only can be replaced here")
+				}
 				s, _, _ := twoProfiles(t)
 				side := threeOn(t, s, device, profile)
 				c.meanwhile(t, filepath.Join(s.d.Dir, filepath.FromSlash(side["file"].(string))))
