@@ -6,6 +6,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.0-beta.1] - 2026-12-28
+
+### Highlights
+- The Buttons tab of the KB7 and the DisplayPad has a new design: select an empty spot, and a dialog with a preview helps you set up the button step by step.
+- You can select several buttons to change, move, copy, or delete them together, also to another game profile or device, and Undo takes it back until you save.
+- Buttons can look the way you want: 14 icons to choose from, with or without text or a frame, your own text color, and text on your own picture. Letters on the DisplayPad are much larger.
+- The motherboard page has a drawing of the X570 AORUS MASTER that shows where each light is. Color cycle and Breathing now also work after the PC has been without power.
+- Point at a device in the sidebar to see how it is doing, with the battery of the G703. The marks there now also show in a Windows contrast theme.
+
 ### Added
 - Motherboard: select a light on the drawing of the X570 AORUS MASTER or its card to change its effect.
 - Buttons: put text or a plugin value on your own picture and drag the text into place.
