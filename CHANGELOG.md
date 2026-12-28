@@ -164,8 +164,6 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ### Fixed
 - Motherboard: when RGB Fusion takes control while you use the keyboard, focus now
   moves to the Lighting tab if the control you were using becomes unavailable.
-- G703: Commander now stops watching the size of the mouse drawing when you leave
-  the page.
 - Sidebar: in a Windows contrast theme, the dots that show whether a device works are now
   visible.
 - When you rename a game profile while the KB7 or the DisplayPad is turned off, the
