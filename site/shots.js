@@ -17,6 +17,8 @@
     var arrows = box.querySelector('.shots-arrows');
     var current = 0;
     var frame = 0;
+    var target = -1;
+    var timer = 0;
     var calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
     function mark(i) {
@@ -32,11 +34,40 @@
       var list = tabs[i].parentNode;
       list.scrollLeft = tabs[i].offsetLeft - list.offsetLeft - 16;
     }
+    function leftOf(i) {
+      return slides[i].offsetLeft - track.offsetLeft;
+    }
+    function shown() {
+      return Math.max(0, Math.min(slides.length - 1, Math.round(track.scrollLeft / track.clientWidth)));
+    }
+    function arrive() {
+      if (target < 0) {
+        return;
+      }
+      if (Math.abs(track.scrollLeft - leftOf(target)) >= 2) {
+        track.scrollTo({ left: leftOf(target), behavior: 'instant' });
+      }
+      target = -1;
+      if (shown() !== current) {
+        mark(shown());
+      }
+    }
+    function wait() {
+      clearTimeout(timer);
+      timer = setTimeout(arrive, 200);
+    }
     function go(i) {
       i = (i + slides.length) % slides.length;
-      track.scrollTo({ left: slides[i].offsetLeft - track.offsetLeft, behavior: calm.matches ? 'auto' : 'smooth' });
+      target = i;
+      track.scrollTo({ left: leftOf(i), behavior: calm.matches ? 'auto' : 'smooth' });
       mark(i);
+      wait();
     }
+    ['pointerdown', 'touchstart', 'wheel'].forEach(function (type) {
+      track.addEventListener(type, function () {
+        target = -1;
+      }, { passive: true });
+    });
 
     tabs.forEach(function (tab, i) {
       tab.addEventListener('click', function (e) {
@@ -45,6 +76,10 @@
       });
     });
     track.addEventListener('scroll', function () {
+      if (target >= 0) {
+        wait();
+        return;
+      }
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(function () {
         var i = Math.round(track.scrollLeft / track.clientWidth);
@@ -54,7 +89,7 @@
       });
     });
     window.addEventListener('resize', function () {
-      track.scrollTo({ left: slides[current].offsetLeft - track.offsetLeft });
+      track.scrollTo({ left: leftOf(current) });
     });
     if (arrows && slides.length > 1) {
       arrows.hidden = false;
