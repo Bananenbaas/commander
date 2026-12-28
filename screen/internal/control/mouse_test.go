@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -183,12 +184,13 @@ func TestMouseCallCarriesBatteryAndChoices(t *testing.T) {
 
 func TestMouseBatteryText(t *testing.T) {
 	s, fm, _ := mouseService(t)
-	level := battery.Level{Percent: 95, Charging: true}
+	var level atomic.Pointer[battery.Level]
+	level.Store(&battery.Level{Percent: 95, Charging: true})
 	s.d.BatteryLevel = func(id string) battery.Level {
 		if id != mouse.ID {
 			t.Errorf("BatteryLevel(%q), want %q", id, mouse.ID)
 		}
-		return level
+		return *level.Load()
 	}
 	if m := call(t, s, "mouse", `{"device":"g703"}`); m["batteryText"] != "100%" || m["battery"] != float64(100) {
 		t.Errorf("battery %v, batteryText %v, want 100 and 100%%", m["battery"], m["batteryText"])
@@ -198,12 +200,12 @@ func TestMouseBatteryText(t *testing.T) {
 		t.Errorf("charging: battery %v, batteryText %v, want null and 95%%, charging", m["battery"], m["batteryText"])
 	}
 	for _, l := range []battery.Level{{Percent: 95}, battery.Unknown, {Percent: -1, Charging: true}} {
-		level = l
+		level.Store(&l)
 		if m := call(t, s, "mouse", `{"device":"g703"}`); m["batteryText"] != "" {
 			t.Errorf("reader %+v: batteryText %q, want none", l, m["batteryText"])
 		}
 	}
-	level = battery.Level{Percent: 95, Charging: true}
+	level.Store(&battery.Level{Percent: 95, Charging: true})
 	fm.Off = true
 	if m := call(t, s, "mouse", `{"device":"g703"}`); m["batteryText"] != "" {
 		t.Errorf("not found: batteryText %q, want none", m["batteryText"])
