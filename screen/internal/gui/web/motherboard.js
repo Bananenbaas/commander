@@ -107,12 +107,37 @@
     return { node: box, drawing: drawing };
   }
 
+  function refocus(node, key, selected) {
+    if (key) {
+      var again = node.querySelector('[data-key="' + key + '"]');
+      if (again && again.disabled) {
+        again = node.querySelector('[data-key="' + DEVICE + ":zone:" + selected().id + '"]');
+      }
+      if (again ? again.disabled : key.indexOf(DEVICE + ":service:") === 0) {
+        again = node.querySelector('[role="tab"][aria-selected="true"]');
+      }
+      if (again) {
+        again.focus({ preventScroll: true });
+      }
+    }
+  }
+
+  function showStatus(status, pg) {
+    var line = pg.error || pg.note;
+    if (status.textContent !== line) {
+      status.textContent = line;
+    }
+    status.classList.toggle("error", !!pg.error);
+    status.hidden = !line;
+  }
+
   function create(api) {
     var el = api.el;
     var names = api.names;
     var kit = window.CommanderLightParts.create(el);
     var drawing = null;
     var isWide = true;
+    var visible = true;
     var pg = { zone: "", drafts: {}, saving: null, heldBy: null, note: "", waits: false, connected: false, error: "", dirty: false, drawn: "", wasHeld: false };
 
     var saves = window.CommanderPageSave.create(api, DEVICE, {
@@ -391,34 +416,24 @@
       return refusal ? refusal.textContent : "";
     }
 
-    function redraw() {
-      var focused = document.activeElement;
-      var key = focused && node.contains(focused) ? focused.getAttribute("data-key") : null;
+    function stopDrawing() {
       if (drawing) {
         isWide = drawing.isWide();
         drawing.stop();
         drawing = null;
       }
+    }
+
+    function redraw() {
+      var focused = document.activeElement;
+      var key = focused && node.contains(focused) ? focused.getAttribute("data-key") : null;
+      stopDrawing();
       node.replaceChildren.apply(node, parts());
       if (drawing) {
         drawing.layout();
       }
-      var line = pg.error || pg.note;
-      if (status.textContent !== line) {
-        status.textContent = line;
-      }
-      status.classList.toggle("error", !!pg.error);
-      status.hidden = !line;
-      var again = key ? node.querySelector('[data-key="' + key + '"]') : null;
-      if (!again && key && key.indexOf(DEVICE + ":service:") === 0) {
-        again = node.querySelector('[role="tab"][aria-selected="true"]');
-      }
-      if (again && again.disabled) {
-        again = node.querySelector('[data-key="' + DEVICE + ":zone:" + selected().id + '"]');
-      }
-      if (again) {
-        again.focus({ preventScroll: true });
-      }
+      showStatus(status, pg);
+      refocus(node, key, selected);
     }
 
     function renewNote() {
@@ -437,7 +452,7 @@
         product(), zones(), pg.zone, held(), locked(), !!board().connected, str(board().loadError), board().adjusts,
         names.bare(DEVICE), names.inSentence(DEVICE), pg.note, pg.error, refusalText()
       ]);
-      if (now !== pg.drawn) {
+      if (visible && now !== pg.drawn) {
         pg.drawn = now;
         redraw();
       }
@@ -449,6 +464,7 @@
     }
 
     function readNotice() {
+      visible = true;
       var now = held();
       if (!now && pg.wasHeld) {
         notice.forget();
@@ -543,7 +559,11 @@
       },
       save: save,
       discard: discard,
-      stopRecording: function () {}
+      stopRecording: function () {
+        visible = false;
+        pg.drawn = "";
+        stopDrawing();
+      }
     };
   }
 

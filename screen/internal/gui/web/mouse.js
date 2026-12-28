@@ -691,6 +691,7 @@
 
     // The nodes that stay, so what they say is announced once.
     var node = el("div", "mpedit");
+    var visible = false;
 
     var status = el("p", "note");
     status.setAttribute("aria-live", "polite");
@@ -1748,9 +1749,20 @@
       draw();
     }
 
+    function stopDrawing() {
+      if (pg.stage) {
+        pg.stage.dispose();
+        pg.stage = null;
+      }
+    }
+
     // draw makes the page anew from what is known. The control that had
     // the focus has it again afterward.
     function draw() {
+      if (!visible) {
+        return;
+      }
+      stopDrawing();
       if (unsupported()) {
         if (pg.rec >= 0) {
           stopRecording();
@@ -1794,11 +1806,6 @@
         panel.setAttribute("role", "tabpanel");
         panel.setAttribute("aria-labelledby", "tab-" + DEVICE + "-" + pg.tab);
         var parts = [];
-        // The stage drawn before goes; the tab makes its own.
-        if (pg.stage) {
-          pg.stage.dispose();
-          pg.stage = null;
-        }
         if (pg.tab === advanced.id) {
           parts = [advanced.node()];
         } else if (pg.draft) {
@@ -2029,15 +2036,16 @@
       }
     }
 
-    draw();
-
     return {
       id: DEVICE,
       node: node,
       lead: function () {
         return leadLine(found() && !pg.away ? pg.info : null);
       },
-      draw: draw,
+      draw: function () {
+        visible = true;
+        draw();
+      },
       refresh: refresh,
       dirty: isDirty, changedTabs: changedTabs,
       save: save,
@@ -2049,6 +2057,8 @@
         if (askDlg) {
           askDlg.close();
         }
+        visible = false;
+        stopDrawing();
       }
     };
   }

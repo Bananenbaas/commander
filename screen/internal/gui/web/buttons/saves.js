@@ -42,11 +42,16 @@
       });
     }
 
-    function shownAgain(sides, res) {
+    function shownAgain(sides, res, steps) {
+      var here = sides.find(s.isShown);
+      if (s.saved) {
+        s.draft = steps.merge(here, s.saved.buttons, s.draft);
+      }
       took(sides, res);
       s.outside = false;
       sides.forEach(function (side, i) {
         if (s.held && s.isShown(side)) {
+          s.held.buttons = steps.merge(side, s.held.base, s.held.buttons);
           Object.assign(s.held, { version: versionOf(res, i), base: side.buttons, clashed: false });
         }
       });
@@ -78,18 +83,19 @@
         });
       },
       took: took,
-      savedElsewhere: function (sides, res) {
+      savedElsewhere: function (sides, res, steps) {
         s.others = s.others.filter(function (other) {
           return !sides.some(function (side, i) {
             var is = side.device === other.device && side.profile === other.profile;
             if (is) {
+              other.buttons = steps.merge(side, other.base, other.buttons);
               Object.assign(other, { version: versionOf(res, i), base: side.buttons, clashed: false });
             }
             return is && D.same(side.buttons, other.buttons);
           });
         });
         if (sides.some(s.isShown)) {
-          shownAgain(sides, res);
+          shownAgain(sides, res, steps);
         }
         s.changed();
       },
@@ -158,8 +164,7 @@
             s.savedAs = res;
             s.savedOne = false;
           }
-          s.draft = late && own && mine === s.shows ? D.rebase(steps.draft(), s.draft, sides[0].buttons) : s.draft;
-          sending.savedElsewhere(sides, res);
+          sending.savedElsewhere(sides, res, steps);
           return true;
         }
         if (res.ok) {
@@ -316,13 +321,17 @@
       }
       var sides = sending.sides(list, waiting);
       var outside = alone && s.outside;
-      var steps = alone ? { draft: function () { return s.saved.buttons; }, passed: function () {}, failed: function () {} } : s.edits.checkpoint(sides);
+      var steps = alone ? {
+        merge: function (side, base, draft) {
+          return D.rebase(base, draft, side.buttons);
+        },
+        passed: function () {}, failed: function () {}
+      } : s.edits.checkpoint(sides);
       function tookLate(res) {
         if (res.ok) {
-          s.draft = D.rebase(steps.draft(), s.draft, list);
           s.savedAs = res;
           s.savedOne = true;
-          sending.savedElsewhere(sides, res);
+          sending.savedElsewhere(sides, res, steps);
           s.outside = outside;
           lookAtHolding(buttons);
           return answer("");
@@ -343,7 +352,7 @@
         }
         if (from.shows !== s.shows) {
           if (res.ok) {
-            sending.savedElsewhere(sides, res);
+            sending.savedElsewhere(sides, res, steps);
           }
           return answer("gone");
         }
