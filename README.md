@@ -31,6 +31,8 @@ hardware, often with the help of people who own it.
 Windows only for the devices above. The command-line tool `kb7screen` also
 builds for Linux, but it hasn't been tested with a keyboard there.
 
+The KB7 has been tested with firmware 1.39 and 1.41.
+
 ## What it does
 
 - **Game profiles.** Each game gets a profile: when it starts, the KB7

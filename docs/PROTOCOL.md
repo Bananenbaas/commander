@@ -21,14 +21,15 @@ Every entry names the capture(s) it is based on.
 | Field | Value | Status |
 |---|---|---|
 | VID:PID | `10f5:5038` (Turtle Beach) | observed (`00-descriptors`) |
-| bcdDevice | `0x0139` | observed (`00-descriptors`) |
+| bcdDevice | `0x0139`; `0x0141` after the update to firmware 1.41 | observed (`00-descriptors`; `0x0141` read from Windows) |
 | bcdUSB | `0x0200`, full/high speed, not SuperSpeed | observed (`00-descriptors`) |
 | Device class | `0x00`, composite, class per interface | observed (`00-descriptors`) |
 | bMaxPacketSize0 | 64 | observed (`00-descriptors`) |
 | USB interfaces | 4, all HID (class `0x03`) | observed (`00-descriptors`) |
 | Configurations | 1; `bMaxPower` 250 → 500 mA, `bmAttributes` `0xa0` (bus powered, remote wakeup) | observed (`00-descriptors`) |
 | Integrated hub | `10f5:503d`, bcdDevice `0x1720`, class `0x09`, the passthrough port, a sibling device on the same bus | observed (`00-descriptors`) |
-| Firmware version | 1.39, `bcdDevice` `0x0139` matches the version Swarm II reports | observed (`00-descriptors`) |
+| Firmware version | 1.39 and 1.41; `bcdDevice` (`0x0139`, `0x0141`) matches the version Swarm II reports. The captures are from 1.39 | observed (`00-descriptors`; 1.41 in Swarm II and Windows) |
+| Update from 1.39 to 1.41 | The buttons, their pictures and the profiles stay on the keyboard. The report sizes of all interfaces stay the same, except the feature report of interface 1 | observed (compared before and after the update, no capture) |
 | String descriptors | indices present (`iManufacturer` 1, `iProduct` 2, `iSerialNumber` 3, `iConfiguration` 4, `iInterface` 5). Windows fetches only index 5 (22 bytes, language 0x0409) during enumeration; 1, 2 and 3 were never requested, so the manufacturer, product and serial strings are still unseen | partly observed (`01-plug-in-1`) |
 | Swarm II version used | none | unknown |
 | Physical connection | the supplied **USB-A** connectors, on an AMD xHCI root hub, behind the keyboard's own hub. The keyboard also has a single **USB-C** port, so far untested | observed (`00-descriptors`, `01-plug-in-1`, `-2`, `00-idle-1`) |
@@ -87,7 +88,7 @@ From the report descriptors fetched during enumeration in `01-plug-in-1`.
 | IF | Report ID | Usage page | Direction / size | Status |
 |---|---|---|---|---|
 | 0 | `0x00` | `0xff90` vendor | in 64 B, out 64 B, feature 64 B | observed (`01-plug-in-1`) |
-| 1 | `0x00` | `0xff00` vendor | in 64 B, out 64 B; on release `0x0141` also feature 64 B, not used | observed (`01-plug-in-1`; release `0x0141`: device test report in issue #30) |
+| 1 | `0x00` | `0xff00` vendor | in 64 B, out 64 B; on release `0x0141` also feature 64 B, not used | observed (`01-plug-in-1`; release `0x0141`: device test report in issue #30, and read from Windows after an update to 1.41) |
 | 2 | `0x01` | `0x000c` consumer | in 3 B | observed (`01-plug-in-1`) |
 | 2 | `0x02` | `0x0001` generic desktop | in 1 B | observed (`01-plug-in-1`) |
 | 2 | `0x03` | `0xff01` vendor | in 7 B | observed (`01-plug-in-1`) |

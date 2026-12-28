@@ -6,6 +6,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- KB7: Commander has now been tested with firmware 1.41 too, after an update from 1.39.
+  The buttons and pictures stayed on the keyboard.
+
 ## [0.4.0-beta.1] - 2026-12-28
 
 ### Highlights
