@@ -3,13 +3,12 @@
 package browsertest
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/url"
 	"os"
-	"path"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -44,11 +43,7 @@ type page struct {
 	errors []string
 }
 
-var (
-	pagesAtOnce = make(chan struct{}, max(pagesInABrowser, runtime.NumCPU()*3/4))
-	withAPage   sync.Map
-	besides     sync.Map
-)
+var besides sync.Map
 
 func alongside(t testing.TB) {
 	test, ok := t.(*testing.T)
@@ -60,26 +55,11 @@ func alongside(t testing.TB) {
 	}
 }
 
-func waitForRoom(t testing.TB) {
-	for name := t.Name(); name != "."; name = path.Dir(name) {
-		if _, has := withAPage.Load(name); has {
-			return
-		}
-	}
-	pagesAtOnce <- struct{}{}
-	withAPage.Store(t.Name(), true)
-	t.Cleanup(func() {
-		withAPage.Delete(t.Name())
-		<-pagesAtOnce
-	})
-}
-
 func openPage(t testing.TB, s screen) *page {
 	t.Helper()
 	if !s.alone {
 		alongside(t)
 	}
-	waitForRoom(t)
 	b := browserWithRoom(t)
 	p := &page{t: t, pipe: b.pipe, loaded: make(chan struct{}, 1), dragged: make(chan json.RawMessage, 1), track: trackOf(t)}
 	var made struct {
@@ -94,16 +74,20 @@ func openPage(t testing.TB, s screen) *page {
 		}
 	}
 	onBrowser("Target.createBrowserContext", object{})
-	t.Cleanup(func() { b.call("", "Target.disposeBrowserContext", object{"browserContextId": made.Context}, nil) })
+	t.Cleanup(func() {
+		if err := b.call("", "Target.disposeBrowserContext", object{"browserContextId": made.Context}, nil); err != nil {
+			t.Error(err)
+		}
+	})
 	onBrowser("Target.createTarget", object{"url": "about:blank", "browserContextId": made.Context, "width": s.width, "height": s.height})
 	onBrowser("Target.attachToTarget", object{"targetId": made.Target, "flatten": true})
 	p.session = made.Session
 	b.listen(p.session, p.heard)
 	t.Cleanup(func() {
+		defer b.listen(p.session, nil)
+		defer p.noErrors(t)
 		p.forward(0)
 		p.endTrack()
-		p.noErrors(t)
-		b.listen(p.session, nil)
 	})
 
 	for _, domain := range []string{"Page", "Runtime", "Log", "Inspector"} {
@@ -123,13 +107,20 @@ func openPage(t testing.TB, s screen) *page {
 	p.do("Page.navigate", object{"url": gui.AppOrigin + "/"})
 	select {
 	case <-p.loaded:
-	case <-b.ended:
-		t.Fatal("the browser ended while the window loaded")
+	case <-b.life.Done():
+		t.Fatalf("loading the window: %v", context.Cause(b.life))
 	case <-time.After(answerTime):
-		t.Fatal("the window did not load")
+		p.unresponsive("Page.loadEventFired")
 	}
 	p.forward(time.Second)
 	return p
+}
+
+func (p *page) unresponsive(event string) {
+	p.t.Helper()
+	err := fmt.Errorf("no %s in %v for session %q", event, answerTime, p.session)
+	p.pipe.fail(p.session, err)
+	p.t.Fatal(err)
 }
 
 func standIn(t testing.TB, s screen) string {
@@ -255,7 +246,11 @@ func (p *page) heard(m message) {
 	case "Fetch.requestPaused":
 		go p.serve(e.RequestID, e.Request.URL)
 	case "Input.dragIntercepted":
-		p.dragged <- e.Data
+		select {
+		case p.dragged <- e.Data:
+		default:
+			p.note("another drag was intercepted before the first was handled")
+		}
 	case "Page.loadEventFired":
 		select {
 		case p.loaded <- struct{}{}:

@@ -6,9 +6,20 @@ package plugin
 
 import (
 	"os"
+	"path/filepath"
 	"syscall"
 	"testing"
 )
+
+func watchChildren(t *testing.T, dir string, lg *logs) func() {
+	t.Helper()
+	return func() {
+		waitFor(t, "both children to leave", lg, func() bool {
+			files, err := filepath.Glob(filepath.Join(dir, "*.done"))
+			return err == nil && len(files) == 2
+		})
+	}
+}
 
 func TestNoWindowsRefusals(t *testing.T) {
 	for _, errno := range []syscall.Errno{syscall.EACCES, syscall.EPERM, syscall.ENOEXEC} {

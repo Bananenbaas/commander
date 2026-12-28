@@ -3,6 +3,7 @@
 package browsertest
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
 	"time"
@@ -103,8 +104,10 @@ func (p *page) dragWith(modifiers int, from, to string, during func()) {
 	var data json.RawMessage
 	select {
 	case data = <-p.dragged:
+	case <-p.pipe.life.Done():
+		p.t.Fatalf("starting the drag: %v", context.Cause(p.pipe.life))
 	case <-time.After(answerTime):
-		p.t.Fatal("no drag began")
+		p.unresponsive("Input.dragIntercepted")
 	}
 	send := func(kind string) {
 		p.do("Input.dispatchDragEvent", object{"type": kind, "x": end.X, "y": end.Y, "data": data, "modifiers": modifiers})

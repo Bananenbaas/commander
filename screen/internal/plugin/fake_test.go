@@ -93,20 +93,30 @@ func fakePlugin(args []string) int {
 			time.Sleep(time.Hour)
 		}
 	case "leaveschild":
+		if err := os.MkdirAll(DataFolder, 0o755); err != nil {
+			return 1
+		}
 		child := exec.Command(os.Args[0], "child")
 		child.Stderr = os.Stderr
 		if err := child.Start(); err != nil {
 			return 1
 		}
+		if err := os.WriteFile(filepath.Join(DataFolder, fmt.Sprint(child.Process.Pid)), nil, 0o600); err != nil {
+			return 1
+		}
 		return 0
 	case "child":
-		for range 1000 {
-			if _, err := os.Stat(ManifestFile); err != nil {
+		for end := time.Now().Add(time.Minute); time.Now().Before(end); {
+			if _, err := os.Stat(ManifestFile); os.IsNotExist(err) {
+				name := filepath.Join(DataFolder, fmt.Sprint(os.Getpid()))
+				if os.Rename(name, name+".done") != nil {
+					return 1
+				}
 				return 0
 			}
 			time.Sleep(10 * time.Millisecond)
 		}
-		return 0
+		return 1
 	case "leaveserr":
 		say(out, hello)
 		out.Flush()

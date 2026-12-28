@@ -4,10 +4,12 @@ package browsertest
 
 import (
 	"errors"
+	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -40,12 +42,13 @@ var browserFlags = []string{
 
 type browser struct {
 	*pipe
-	process *process
-	network *watch
-	strayed error
-	folder  string
-	ends    []*os.File
-	once    sync.Once
+	process   *process
+	network   *watch
+	strayed   error
+	folder    string
+	ends      []*os.File
+	once      sync.Once
+	pagesOpen int
 }
 
 func startBrowser(exe string) (*browser, error) {
@@ -103,6 +106,9 @@ func (b *browser) said() string {
 
 func (b *browser) stop() {
 	b.once.Do(func() {
+		if b.pipe != nil {
+			b.end(errors.New("the browser stopped"))
+		}
 		if b.network != nil {
 			b.strayed = b.network.end()
 		}
@@ -121,77 +127,100 @@ func (b *browser) stop() {
 const pagesInABrowser = 4
 
 var shared struct {
-	once    sync.Once
-	browser *browser
-	err     error
-
-	mu    sync.Mutex
-	more  []*browser
-	pages map[*browser]int
+	mu       sync.Mutex
+	browsers []*browser
+	starting chan struct{}
 }
 
 var errNoBrowser = errors.New("the window's pages are not checked: Microsoft Edge is not installed")
 
 func theBrowser(t testing.TB) *browser {
 	t.Helper()
-	shared.once.Do(func() {
-		exe, err := browserPath()
-		if err != nil {
-			shared.err = errNoBrowser
-			return
-		}
-		shared.browser, shared.err = startBrowser(exe)
-	})
-	if missing := errors.Is(shared.err, errNoBrowser); missing && !mustHaveBrowser(os.Getenv("CI")) {
-		t.Skip(shared.err)
-	}
-	if shared.err != nil {
-		t.Fatal(shared.err)
-	}
-	return shared.browser
+	return acquireBrowser(t, false)
 }
 
 func browserWithRoom(t testing.TB) *browser {
 	t.Helper()
-	b := theBrowser(t)
-	shared.mu.Lock()
-	defer shared.mu.Unlock()
-	if shared.pages == nil {
-		shared.pages = map[*browser]int{}
-	}
-	for _, one := range shared.more {
-		if shared.pages[one] < shared.pages[b] {
-			b = one
+	return acquireBrowser(t, true)
+}
+
+func acquireBrowser(t testing.TB, page bool) *browser {
+	t.Helper()
+	deadline := time.After(answerTime)
+	for {
+		shared.mu.Lock()
+		b := leastBusy()
+		if b != nil && (!page || b.pagesOpen < pagesInABrowser) {
+			if page {
+				b.pagesOpen++
+				t.Cleanup(func() {
+					shared.mu.Lock()
+					defer shared.mu.Unlock()
+					b.pagesOpen--
+				})
+			}
+			shared.mu.Unlock()
+			return b
+		}
+		starting := shared.starting
+		if starting == nil {
+			shared.starting = make(chan struct{})
+			shared.mu.Unlock()
+			addBrowser(t)
+			continue
+		}
+		shared.mu.Unlock()
+		select {
+		case <-starting:
+		case <-deadline:
+			t.Fatalf("no browser available after %v", answerTime)
 		}
 	}
-	if shared.pages[b] >= pagesInABrowser {
-		exe, err := browserPath()
-		if err == nil {
-			b, err = startBrowser(exe)
+}
+
+func leastBusy() *browser {
+	var best *browser
+	for _, b := range shared.browsers {
+		if b.life.Err() == nil && (best == nil || b.pagesOpen < best.pagesOpen) {
+			best = b
 		}
-		if err != nil {
-			t.Fatal(err)
-		}
-		shared.more = append(shared.more, b)
 	}
-	shared.pages[b]++
-	t.Cleanup(func() {
+	return best
+}
+
+func addBrowser(t testing.TB) {
+	t.Helper()
+	defer func() {
 		shared.mu.Lock()
 		defer shared.mu.Unlock()
-		shared.pages[b]--
-	})
-	return b
+		close(shared.starting)
+		shared.starting = nil
+	}()
+	exe, err := browserPath()
+	if err != nil {
+		if !mustHaveBrowser(os.Getenv("CI")) {
+			t.Skip(errNoBrowser)
+		}
+		t.Fatal(errNoBrowser)
+	}
+	b, err := startBrowser(exe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shared.mu.Lock()
+	shared.browsers = append(shared.browsers, b)
+	shared.mu.Unlock()
+	go func() {
+		<-b.life.Done()
+		b.stop()
+	}()
 }
 
 func stopBrowsers() error {
-	shared.mu.Lock()
-	defer shared.mu.Unlock()
 	var strayed []error
-	for _, b := range append([]*browser{shared.browser}, shared.more...) {
-		if b != nil {
-			b.stop()
-			strayed = append(strayed, b.strayed)
-		}
+	for _, b := range shared.browsers {
+		b.stop()
+		strayed = append(strayed, b.strayed)
 	}
 	return errors.Join(strayed...)
 }
@@ -203,10 +232,18 @@ func TestMain(m *testing.M) {
 		fmt.Println("the window's pages are only checked on Windows")
 		return
 	}
+	flag.Parse()
+	parallel := flag.Lookup("test.parallel")
+	limit := max(pagesInABrowser, runtime.NumCPU()*3/4)
+	if n, err := strconv.Atoi(parallel.Value.String()); err == nil && n > limit {
+		if err := parallel.Value.Set(strconv.Itoa(limit)); err != nil {
+			panic(err)
+		}
+	}
 	os.Exit(func() int {
 		defer stopBrowsers()
 		code := m.Run()
-		if shared.browser != nil {
+		if len(shared.browsers) > 0 {
 			if err := stopBrowsers(); err != nil {
 				fmt.Println("FAIL:", err)
 				return max(code, 1)
