@@ -156,10 +156,11 @@ func (c placeCase) run(t *testing.T, change func(*Supervisor)) {
 		mu.Unlock()
 		eventually(t, "the game started last", func() bool { return f.last().Run.Game == c.started })
 	}
-	for _, p := range []byte{c.first, c.chosen} {
-		if p == 0 && p != c.chosen {
-			continue
-		}
+	choices := []byte{c.chosen}
+	if c.first != 0 {
+		choices = []byte{c.first, c.chosen}
+	}
+	for _, p := range choices {
 		kb.events <- proto.ProfileChanged{Profile: p}
 		eventually(t, "the choice on the keyboard", func() bool { return f.logged(fmt.Sprintf("profile %d is active", p)) == 1 })
 	}

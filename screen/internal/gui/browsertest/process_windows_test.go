@@ -31,12 +31,7 @@ type process struct {
 	cmd     *exec.Cmd
 	job     windows.Handle
 	listing sync.Mutex
-	list    jobList
-}
-
-type jobList struct {
-	assigned, listed uint32
-	pids             [256]uintptr
+	list    []uintptr
 }
 
 var jobLimits = windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION{
@@ -124,11 +119,25 @@ func (p *process) stop() {
 func (p *process) members() ([]int, error) {
 	p.listing.Lock()
 	defer p.listing.Unlock()
-	if err := windows.QueryInformationJobObject(p.job, windows.JobObjectBasicProcessIdList, uintptr(unsafe.Pointer(&p.list)), uint32(unsafe.Sizeof(p.list)), nil); err != nil {
-		return nil, fmt.Errorf("listing the browser's processes: %w", err)
+	if p.list == nil {
+		p.list = make([]uintptr, 256)
 	}
+	for {
+		size := uint32(len(p.list)) * uint32(unsafe.Sizeof(p.list[0]))
+		err := windows.QueryInformationJobObject(p.job, windows.JobObjectBasicProcessIdList, uintptr(unsafe.Pointer(&p.list[0])), size, nil)
+		if errors.Is(err, windows.ERROR_MORE_DATA) && len(p.list) < 1<<16 {
+			p.list = make([]uintptr, 2*len(p.list))
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("listing the browser's processes: %w", err)
+		}
+		break
+	}
+	listed := *(*uint32)(unsafe.Add(unsafe.Pointer(&p.list[0]), 4))
+	first := 8 / int(unsafe.Sizeof(p.list[0]))
 	var out []int
-	for _, pid := range p.list.pids[:p.list.listed] {
+	for _, pid := range p.list[first : first+int(listed)] {
 		out = append(out, int(pid))
 	}
 	return out, nil
