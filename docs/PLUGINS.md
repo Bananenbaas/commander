@@ -581,26 +581,46 @@ input.
 
 ## Updating a plugin
 
-What the user does:
+When you check for updates, Commander reads the
+[plugin list](https://raw.githubusercontent.com/Bananenbaas/commander-plugins/main/plugins.json).
+It offers the newest listed release that works with your version of
+Commander and is newer than the one you have. If Commander can't tell
+which version you have, it offers the newest compatible release.
+You can still use and update an unlisted plugin by hand.
 
-1. Turn the plugin off in Settings, so its program ends.
-2. Replace the files in the plugin's folder, but leave its `data` folder
-   alone: that is where the plugin keeps its own files.
-3. Turn the plugin on. Its files are no longer the files the user said
-   yes to, so Commander asks at once: "Turn on the plugin "<name>"? The
-   plugin's files changed since you turned it on. Commander will run this
-   program with the same access to this PC that you have. Only turn on
-   plugins you trust."
+When you click Update, Commander checks the download's size and SHA-256,
+unpacks it and checks the files before stopping the plugin. It moves your
+`data` folder into the new version and keeps the previous version in
+`backup/plugins/<id>/`. You can switch back and forth. Your data goes
+with you. If an icon changed, you can keep the earlier icons or use the
+new ones. New ids use their own icons.
 
-The plugin starts only after the yes. That yes is for the files that were
-there when the question came: when they are replaced before the answer,
-Commander asks again.
+If the installed files match the ones you approved, your permission
+carries over. A plugin that was off stays off. If the files changed since
+you approved them, Commander asks again when you turn the plugin on.
+The same question comes up after a manual replacement. If an update
+starts and fails to say hello within 20 seconds, Commander puts the
+previous version back and starts it again.
 
 What the maker does:
 
+- Put `plugin-release.json` next to `plugin.toml`. Use the folder's id
+  and the exact release tag. Commander ignores extra fields in the JSON.
+  Leave the keys in `plugin.toml` as they are. Released versions of
+  Commander reject unknown keys.
+
+  ```json
+  {"id":"star-citizen","version":"v1.1.0"}
+  ```
+
+- Zip one top folder named after the id, with both files and the program
+  inside. Publish the zip as an asset of that tag. The list records the
+  file name, byte count, SHA-256, date, minimum Commander version and
+  changes for that release.
+
 - Keep the folder's name and the ids of values, actions and signals. The
   user's buttons, steps and status lights refer to the plugin by them.
-- Leave `data` out of the files of an update, and have the new version
+- Leave files in `data` out of an update; an empty `data` folder in the zip is fine. Have the new version
   read what an older version wrote there.
 
 ## An example

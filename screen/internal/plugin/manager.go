@@ -21,6 +21,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/action"
 
 	"github.com/Bananenbaas/commander/screen/internal/panics"
+	"github.com/Bananenbaas/commander/screen/internal/pluginupdate"
 )
 
 const (
@@ -76,6 +77,7 @@ type ConsentStore interface {
 
 type Options struct {
 	Dir                        string
+	UpdateSource               pluginupdate.Source
 	Version                    string
 	Consent                    ConsentStore
 	Confirms                   ConfirmStore
@@ -88,22 +90,25 @@ type Options struct {
 }
 
 type Info struct {
-	ID      string   `json:"id"`
-	Name    string   `json:"name"`
-	On      bool     `json:"on"`
-	Asked   bool     `json:"asked"`
-	Status  string   `json:"status"`
-	Log     string   `json:"log"`
-	Values  []Named  `json:"values"`
-	Actions []Named  `json:"actions"`
-	Signals []Named  `json:"signals"`
-	Held    []string `json:"held,omitempty"`
-	Off     string   `json:"off,omitempty"`
-	Unseen  string   `json:"unseen,omitempty"`
+	ID        string   `json:"id"`
+	Listed    bool     `json:"listed"`
+	Installed string   `json:"installed"`
+	Name      string   `json:"name"`
+	On        bool     `json:"on"`
+	Asked     bool     `json:"asked"`
+	Status    string   `json:"status"`
+	Log       string   `json:"log"`
+	Values    []Named  `json:"values"`
+	Actions   []Named  `json:"actions"`
+	Signals   []Named  `json:"signals"`
+	Held      []string `json:"held,omitempty"`
+	Off       string   `json:"off,omitempty"`
+	Unseen    string   `json:"unseen,omitempty"`
 }
 
 type Manager struct {
-	o Options
+	o       Options
+	updates updateState
 
 	mu           sync.Mutex
 	plugins      map[string]*plug
@@ -120,6 +125,7 @@ type Manager struct {
 
 type plug struct {
 	man        Manifest
+	release    releaseInfo
 	status     string
 	files      string
 	lastLog    string
@@ -162,8 +168,9 @@ func (w *rateWindow) take(now time.Time) (keep bool, flush int) {
 }
 
 type runner struct {
-	stop chan struct{}
-	done chan struct{}
+	stop  chan struct{}
+	done  chan struct{}
+	hello chan bool
 }
 
 func alive(r *runner) bool {
@@ -230,6 +237,9 @@ func (m *Manager) Start() {
 	m.entries = entries
 	m.allowed, m.asks = allowed, asks
 	m.mu.Unlock()
+	if !m.recoverUpdates() {
+		return
+	}
 	m.loadConfirms()
 	m.Refresh()
 }
@@ -290,7 +300,15 @@ func (m *Manager) scrub(entries map[string]Entry, allowed map[string]string) map
 }
 
 func (m *Manager) Refresh() {
+	if !m.updates.gate.TryRLock() {
+		return
+	}
+	defer m.updates.gate.RUnlock()
 	found, err := Find(m.o.Dir)
+	releases := make(map[string]releaseInfo, len(found))
+	for _, man := range found {
+		releases[man.ID] = m.releaseInfo(man.ID)
+	}
 	if err != nil {
 		m.logf("plugins: %v", err)
 	}
@@ -303,9 +321,11 @@ func (m *Manager) Refresh() {
 	var start []*plug
 	for _, man := range found {
 		seen[man.ID] = true
+		info := releases[man.ID]
 		p := m.plugins[man.ID]
 		if p == nil {
 			p = &plug{man: man, status: StatusOff, values: map[string]Value{}, signals: map[string]bool{}, logged: map[string]bool{}}
+			p.release = info
 			m.plugins[man.ID] = p
 			if m.onLocked(man.ID) {
 				start = append(start, p)
@@ -314,6 +334,7 @@ func (m *Manager) Refresh() {
 			}
 			continue
 		}
+		p.release = info
 		if !alive(p.latest) {
 			p.man = man
 		}
@@ -343,28 +364,14 @@ func (m *Manager) Reopen() {
 	m.changed()
 }
 
-func (m *Manager) Close() {
-	m.mu.Lock()
-	m.closed = true
-	var runs []*runner
-	for _, p := range m.plugins {
-		p.stopLocked()
-		if alive(p.latest) {
-			runs = append(runs, p.latest)
-		}
-	}
-	m.mu.Unlock()
-	for _, r := range runs {
-		<-r.done
-	}
-}
-
 func (m *Manager) List() []Info {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	out := make([]Info, 0, len(m.plugins))
 	for _, p := range m.plugins {
+		_, listed := m.updates.catalog.Entries[p.man.ID]
 		in := Info{
+			Listed: listed, Installed: p.release.installed,
 			ID: p.man.ID, Name: p.man.Name, On: m.onLocked(p.man.ID), Asked: m.allowedLocked(p.man.ID),
 			Status: p.status, Log: p.lastLog,
 			Values: []Named{}, Actions: []Named{}, Signals: []Named{}, Held: m.heldLocked(p.man.ID),
@@ -383,7 +390,9 @@ func (m *Manager) List() []Info {
 
 func (m *Manager) allowedLocked(id string) bool { return m.allowed[id] != "" }
 
-func (m *Manager) onLocked(id string) bool { return m.entries[id].On && m.allowedLocked(id) }
+func (m *Manager) onLocked(id string) bool {
+	return m.entries[id].On && m.allowedLocked(id) && id != m.updates.broken
+}
 
 func (m *Manager) allow(id, fp string) (undo func(), err error) {
 	if m.o.Consent == nil {
@@ -423,6 +432,10 @@ type Question struct {
 }
 
 func (m *Manager) SetOn(id string, on bool, yes string) (*Question, error) {
+	if !m.updates.gate.TryRLock() {
+		return nil, errBusy
+	}
+	defer m.updates.gate.RUnlock()
 	m.mu.Lock()
 	p := m.plugins[id]
 	if p == nil || m.closed {
@@ -519,7 +532,7 @@ func (p *plug) stopLocked() {
 }
 
 func (m *Manager) startLocked(p *plug) {
-	r := &runner{stop: make(chan struct{}), done: make(chan struct{})}
+	r := &runner{stop: make(chan struct{}), done: make(chan struct{}), hello: make(chan bool, 1)}
 	p.run, p.latest = r, r
 	p.lastLog = ""
 	go func() { defer panics.Log(); m.supervise(p, r) }()
@@ -545,6 +558,9 @@ func (m *Manager) supervise(p *plug, r *runner) {
 	cause := ""
 	for {
 		ran, final, why := m.once(p, r)
+		if !ran {
+			r.notify(false)
+		}
 		if ran {
 			everRan = true
 		}
@@ -727,6 +743,9 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final, cause string) {
 				return hello, "", cause
 			}
 			got, bad := m.handle(p, ln)
+			if got && !hello {
+				r.notify(true)
+			}
 			hello = hello || got
 			if bad != "" {
 				m.logf("plugin %s: %s; stopping it", man.ID, bad)

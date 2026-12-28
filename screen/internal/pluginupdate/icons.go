@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package pluginupdate
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/Bananenbaas/commander/screen/internal/action"
+)
+
+type History struct {
+	From    string
+	Changed bool
+	Keep    bool
+}
+
+func (s Store) History(id string) History {
+	var h History
+	if action.ValidID(id) {
+		s.read("plugin-icons/"+id+"/choice.json", &h)
+	}
+	return h
+}
+
+func (s Store) ChooseIcons(id string, use bool) error {
+	h := s.History(id)
+	if !h.Changed && !h.Keep {
+		return errors.New("no icon choice")
+	}
+	h.Keep = !use
+	h.Changed = false
+	b, err := json.Marshal(h)
+	if err != nil {
+		return err
+	}
+	return s.write("plugin-icons/"+id+"/choice.json", b)
+}
+
+func (s Store) IconDir(id, name, dir string) string {
+	if !s.History(id).Keep {
+		return dir
+	}
+	base := preferences + id
+	if s.safe(base+"/"+name) != nil {
+		return dir
+	}
+	if st, err := os.Lstat(s.path(base + "/" + name)); err == nil && st.Mode().IsRegular() {
+		return s.path(base)
+	}
+	return dir
+}
+
+func icon(dir, name string) []byte {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil
+	}
+	defer root.Close()
+	st, err := root.Lstat(name)
+	if err != nil || !st.Mode().IsRegular() || st.Size() > 1<<20 {
+		return nil
+	}
+	f, err := root.Open(name)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, 1<<20+1))
+	if err != nil || len(b) > 1<<20 {
+		return nil
+	}
+	return b
+}
+
+func (s Store) stageIcons(id, from, old, next string) error {
+	h := History{From: from, Keep: s.History(id).Keep}
+	dst := s.path(work + "/icons")
+	if err := os.Mkdir(dst, 0700); err != nil {
+		return err
+	}
+	for _, folder := range []string{"symbols", "pictures"} {
+		if err := os.Mkdir(filepath.Join(dst, folder), 0700); err != nil {
+			return err
+		}
+		if err := s.safe("plugins/" + id + "/" + folder); err != nil {
+			return err
+		}
+		entries, err := os.ReadDir(filepath.Join(old, folder))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		for _, entry := range entries {
+			key, png := strings.CutSuffix(entry.Name(), ".png")
+			if !png || !action.ValidID(key) {
+				continue
+			}
+			name := folder + "/" + entry.Name()
+			before := icon(s.IconDir(id, name, old), name)
+			after := icon(next, name)
+			if before == nil || after == nil || s.IconOK != nil && (!s.IconOK(before) || !s.IconOK(after)) {
+				continue
+			}
+			if !bytes.Equal(before, after) {
+				h.Changed = true
+			}
+			if err := os.WriteFile(filepath.Join(dst, name), before, 0600); err != nil {
+				return err
+			}
+		}
+	}
+	b, err := json.Marshal(h)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dst, "choice.json"), b, 0600)
+}

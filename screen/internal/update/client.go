@@ -235,6 +235,28 @@ func (c *Client) fetchSums(ctx context.Context, addr string) ([]byte, error) {
 	return b, nil
 }
 
+func (c *Client) PluginSource(ctx context.Context, addr string) (io.ReadCloser, error) {
+	allowed := func(host string) bool {
+		return host == "github.com" || strings.HasSuffix(host, ".githubusercontent.com")
+	}
+	u, err := url.Parse(addr)
+	if err != nil || u.Scheme != "https" || u.User != nil || !allowed(u.Hostname()) || u.Port() != "" && u.Port() != "443" {
+		return nil, errors.New("invalid plugin download address")
+	}
+	resp, err := c.get(ctx, addr, "", allowed)
+	if err != nil {
+		return nil, err
+	}
+	return resp.Body, nil
+}
+
+func CopyChecked(src io.Reader, w io.Writer, want [32]byte, size int64) error {
+	if size <= 0 || size > MaxSize {
+		return errors.New("invalid download size")
+	}
+	return copyChecked(src, w, want, size, "plugin zip")
+}
+
 func (c *Client) fetchExe(ctx context.Context, addr string, w io.Writer, want [32]byte) error {
 	ctx, cancel := context.WithTimeout(ctx, downloadTimeout)
 	defer cancel()
@@ -243,16 +265,27 @@ func (c *Client) fetchExe(ctx context.Context, addr string, w io.Writer, want [3
 		return fmt.Errorf("downloading %s: %w", ExeAsset, err)
 	}
 	defer resp.Body.Close()
+	return copyChecked(resp.Body, w, want, -1, ExeAsset)
+}
+
+func copyChecked(src io.Reader, w io.Writer, want [32]byte, size int64, asset string) error {
+	limit := int64(MaxSize)
+	if size >= 0 {
+		limit = size
+	}
 	h := sha256.New()
-	n, err := io.Copy(io.MultiWriter(w, h), io.LimitReader(resp.Body, MaxSize+1))
+	n, err := io.Copy(io.MultiWriter(w, h), io.LimitReader(src, limit+1))
 	if err != nil {
-		return fmt.Errorf("downloading %s: %w", ExeAsset, err)
+		return fmt.Errorf("downloading %s: %w", asset, err)
+	}
+	if size >= 0 && n != size {
+		return fmt.Errorf("downloading %s: got %d bytes, expected %d", asset, n, size)
 	}
 	if n > MaxSize {
 		return fmt.Errorf("downloading %s: larger than %d bytes", ExeAsset, int64(MaxSize))
 	}
 	if subtle.ConstantTimeCompare(h.Sum(nil), want[:]) != 1 {
-		return fmt.Errorf("checksum of %s does not match %s", ExeAsset, SumsAsset)
+		return fmt.Errorf("checksum of %s does not match %s", asset, SumsAsset)
 	}
 	return nil
 }

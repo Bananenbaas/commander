@@ -217,6 +217,8 @@
   "plugins": [
     {
       "id": "clock",
+      "listed": false,
+      "installed": "",
       "name": "Clock",
       "on": false,
       "asked": false,
@@ -228,6 +230,8 @@
     },
     {
       "id": "gauges",
+      "listed": false,
+      "installed": "",
       "name": "Gauges",
       "on": true,
       "asked": true,

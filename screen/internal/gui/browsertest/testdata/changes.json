@@ -16,8 +16,8 @@
 "services off": {"service": {"state": "off"}},
 "files changed": {"setPlugin": {"question": {"changed": true}}},
 "two plugins to ask about": {"state": {"plugins": [
-  {"id": "clock", "name": "Clock", "on": false, "asked": false, "status": "Off", "log": "", "values": [], "actions": [], "signals": []},
-  {"id": "weather", "name": "Weather", "on": false, "asked": false, "status": "Off", "log": "", "values": [], "actions": [], "signals": []}
+  {"id": "clock", "listed": false, "installed": "", "name": "Clock", "on": false, "asked": false, "status": "Off", "log": "", "values": [], "actions": [], "signals": []},
+  {"id": "weather", "listed": false, "installed": "", "name": "Weather", "on": false, "asked": false, "status": "Off", "log": "", "values": [], "actions": [], "signals": []}
 ]}},
 "no plugins": {"state": {"plugins": []}},
 "long program name": {"state": {"games": [

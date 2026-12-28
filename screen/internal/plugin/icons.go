@@ -182,7 +182,16 @@ func (m *Manager) Icon(plugin, id, kind string) (Icon, error) {
 	return m.loadIcon(p, dir, folder+"/"+id+".png")
 }
 
+func usableIcon(data []byte) bool {
+	if len(data) > maxIconSize {
+		return false
+	}
+	_, err := picture.DecodePNGWithin(data, maxIconSide)
+	return err == nil
+}
+
 func (m *Manager) loadIcon(p *plug, dir, name string) (Icon, error) {
+	dir = m.updateStore().IconDir(filepath.Base(dir), name, dir)
 	data, err := readIcon(dir, name)
 	if err != nil {
 		m.badIcon(p, name, "cannot be read")
