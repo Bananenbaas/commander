@@ -20,8 +20,8 @@ func refusedKB7(release uint16) error {
 
 var (
 	lookingFor = Status{Profile: -1, Waiting: "keyboard"}
-	newer      = Status{Profile: -1, Waiting: WaitFirmware, Refusal: device.Refusal{Kind: device.Firmware, Version: "1.42"}}
-	hidden     = Status{Profile: -1, Waiting: WaitIncomplete, Refusal: device.Refusal{Kind: device.Incomplete}}
+	newer      = Status{Profile: -1, Waiting: WaitFirmware, USBRelease: 0x0142, Refusal: device.Refusal{Kind: device.Firmware, Version: "1.42"}}
+	hidden     = Status{Profile: -1, Waiting: WaitIncomplete, USBRelease: 0x0141, Refusal: device.Refusal{Kind: device.Incomplete}}
 )
 
 func TestRefusedKeyboardIsToldAfterTenSeconds(t *testing.T) {

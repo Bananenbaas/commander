@@ -6,6 +6,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Updates can show what's new for the KB7 and tell you when Turtle Beach has an update. You install it yourself with Swarm II.
+
 ### Changed
 - KB7: Commander has now been tested with firmware 1.41 too, after an update from 1.39.
   The buttons and pictures stayed on the keyboard.

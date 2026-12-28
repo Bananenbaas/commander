@@ -55,6 +55,8 @@ type KB struct {
 	hasSeen bool
 }
 
+func (k *KB) USBRelease() uint16 { return device.USBRelease(k.d) }
+
 func New(d device.Device) *KB { return newKB(d, time.Now, time.Sleep) }
 
 func newKB(d device.Device, now func() time.Time, sleep func(time.Duration)) *KB {

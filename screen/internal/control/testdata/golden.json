@@ -276,6 +276,7 @@
       "batteryDevices": [],
       "batteryOwnIcon": false,
       "batteryTray": "",
+      "checkDeviceUpdates": false,
       "checkUpdates": false,
       "folder": "$DIR",
       "follow": "none",

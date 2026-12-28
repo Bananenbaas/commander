@@ -125,6 +125,9 @@ func toggleCheckUpdates(ctx context.Context, u *updater, logf func(string, ...an
 		logf("Check for updates not changed: %v", err)
 	} else {
 		err = setCheckUpdates(!on, func() { u.check(ctx, false) }, logf)
+		if err == nil && u.deviceSettingsChanged != nil {
+			u.deviceSettingsChanged()
+		}
 	}
 	if err != nil {
 		messageBox(errorBoxText("Could not change Check for updates automatically.", err), windows.MB_ICONWARNING)

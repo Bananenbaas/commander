@@ -59,16 +59,17 @@ func (e *installError) Error() string { return e.text }
 func (e *installError) Unwrap() error { return e.err }
 
 type updater struct {
-	releases func(context.Context) ([]update.Release, error)
-	download func(context.Context, update.Release, string) ([sha256.Size]byte, error)
-	confirm  func(text string) bool
-	notify   func(title, text string, onClick func())
-	logf     func(string, ...any)
-	start    func(exe string, args []string) error
-	launch   func(exe string, args []string) (*newCommander, error)
-	stop     func()
-	appsList func(tag string) (ok bool, err error)
-	files    updateFiles
+	deviceSettingsChanged func()
+	releases              func(context.Context) ([]update.Release, error)
+	download              func(context.Context, update.Release, string) ([sha256.Size]byte, error)
+	confirm               func(text string) bool
+	notify                func(title, text string, onClick func())
+	logf                  func(string, ...any)
+	start                 func(exe string, args []string) error
+	launch                func(exe string, args []string) (*newCommander, error)
+	stop                  func()
+	appsList              func(tag string) (ok bool, err error)
+	files                 updateFiles
 
 	current, exe, dir string
 

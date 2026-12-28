@@ -71,6 +71,8 @@
   merge(state, situation("running"));
   now = situation(window.testState);
   var settings = file("settings");
+  var deviceUpdate;
+  var deviceChosen = false;
   var mouse = file("mouse");
   var kept = file("keptGameProfiles").profiles.map(function (k) {
     return { id: k.id, name: k.name, game: { id: "profiles/" + k.id + ".toml", name: k.name, program: "", kb7: null, file: pathOf(k.id) } };
@@ -95,6 +97,9 @@
   function stateNow() {
     var out = copy(state);
     merge(out, now);
+    if (deviceUpdate) {
+      out.kb7.update = copy(deviceUpdate);
+    }
     out.devices = out.devices.filter(function (d) {
       return find(out.modules, "id", d.id).on;
     });
@@ -595,6 +600,8 @@
       return settings;
     },
     checkUpdate: function () { return file("update"); },
+    checkDeviceUpdate: function () { return { firmware: "1.41" }; },
+    hideDeviceUpdate: function () { return { firmware: deviceUpdate.firmware }; },
     defaults: function () { return file("defaults"); },
     deleteGameProfile: function (a) { return deleteGame(find(state.games, "id", a.id), a.files); },
     deviceLight: lightOf,
@@ -675,6 +682,10 @@
     },
     saveSettings: function (a) {
       settings = Object.assign({}, settings, a);
+      deviceChosen = deviceChosen || a.checkDeviceUpdates !== undefined;
+      if (!deviceChosen) {
+        settings.checkDeviceUpdates = settings.checkUpdates;
+      }
       return settings;
     },
     saveToKB7: done,
@@ -742,7 +753,12 @@
     var plan = (plans[m.call] || []).shift() || {};
     var early = plan.early ? answerTo(m, plan) : null;
     var go = function () {
-      send(early || answerTo(m, plan));
+      var answer = early || answerTo(m, plan);
+      if (answer.result && (m.call === "checkDeviceUpdate" || m.call === "hideDeviceUpdate")) {
+        deviceUpdate = answer.result;
+        changedState();
+      }
+      send(answer);
     };
     if (isSilent() && (m.call === "alive" && !plan.wait || m.call === "plugins" && m.args && m.args.values)) {
       held.push({ call: "alive", go: go, isExtra: true });
@@ -787,6 +803,10 @@
       return waiting.filter(function (h) {
         return !h.isExtra;
       }).length;
+    },
+    deviceUpdate: function (n) {
+      deviceUpdate = n;
+      emit("state", stateNow());
     },
     emit: emit
   };

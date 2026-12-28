@@ -18,6 +18,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/bridge"
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/device"
+	"github.com/Bananenbaas/commander/screen/internal/deviceupdate"
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/gigabyte"
@@ -49,6 +50,8 @@ const HelpURL = "https://github.com/Bananenbaas/commander/issues/new/choose"
 const ProjectURL = "https://github.com/Bananenbaas/commander"
 
 type Deps struct {
+	DeviceUpdates   *deviceupdate.Checker
+	Stopping        context.Context
 	Version         string
 	Updated         bool
 	Dir             string
@@ -323,6 +326,9 @@ func (s *Service) SetState(st supervisor.State) {
 	s.noteSaved(st)
 	s.pending, s.hasPending = st, true
 	s.mu.Unlock()
+	if s.d.DeviceUpdates != nil {
+		s.d.DeviceUpdates.Seen(st.Run.USBRelease)
+	}
 	s.work.setKB7(kb7Work(st))
 	select {
 	case s.wake <- struct{}{}:
@@ -523,9 +529,10 @@ type keyboardInfo struct {
 }
 
 type kb7Info struct {
-	ScreenOffAfter int `json:"screenOffAfter"`
-	Places         int `json:"places"`
-	InUse          int `json:"inUse"`
+	Update         *deviceupdate.Notice `json:"update,omitempty"`
+	ScreenOffAfter int                  `json:"screenOffAfter"`
+	Places         int                  `json:"places"`
+	InUse          int                  `json:"inUse"`
 }
 
 type profileInfo struct {
@@ -644,6 +651,10 @@ func (s *Service) state(st supervisor.State) stateInfo {
 		Plugins:  s.pluginList(),
 	}
 	if kb7 {
+		if s.d.DeviceUpdates != nil {
+			n := s.d.DeviceUpdates.Status()
+			out.KB7.Update = &n
+		}
 		out.Phase = st.Phase.String()
 		name := s.kb7Naming()
 		out.Status = StatusTextFor(st, name)
@@ -737,30 +748,6 @@ func (s *Service) state(st supervisor.State) stateInfo {
 	return out
 }
 
-type settingsInfo struct {
-	StartWithWindows bool            `json:"startWithWindows"`
-	CheckUpdates     bool            `json:"checkUpdates"`
-	Theme            string          `json:"theme"`
-	Follow           string          `json:"follow"`
-	FollowDevices    []followDevice  `json:"followDevices"`
-	Folder           string          `json:"folder"`
-	LogPath          string          `json:"logPath"`
-	Portable         bool            `json:"portable"`
-	BatteryTray      string          `json:"batteryTray"`
-	BatteryDevices   []BatteryDevice `json:"batteryDevices"`
-	BatteryOwnIcon   bool            `json:"batteryOwnIcon"`
-	LogDetail        string          `json:"logDetail"`
-	LogLimitMB       int             `json:"logLimitMB"`
-	LogNoLimit       bool            `json:"logNoLimit"`
-	LogUsedMB        int             `json:"logUsedMB"`
-	SideWidth        int             `json:"sideWidth"`
-	SideWidthMin     int             `json:"sideWidthMin"`
-	SideWidthMax     int             `json:"sideWidthMax"`
-	SideWidthDefault int             `json:"sideWidthDefault"`
-	SideStatusText   bool            `json:"sideStatusText"`
-	LogError         string          `json:"logError,omitempty"`
-}
-
 func LogFailedText(err error) string { return "The log can't be written: " + err.Error() }
 
 type updateInfo struct {
@@ -783,6 +770,14 @@ func (s *Service) settings() (settingsInfo, error) {
 	if err != nil {
 		return settingsInfo{}, fmt.Errorf("settings: %w", err)
 	}
+	devicesOn := upd
+	if c := s.d.DeviceUpdates; c != nil {
+		devicesOn, err = c.Enabled()
+		if err != nil {
+			return settingsInfo{}, fmt.Errorf("settings: %w", err)
+		}
+	}
+
 	theme, err := s.d.Theme()
 	if err != nil {
 		return settingsInfo{}, fmt.Errorf("settings: %w", err)
@@ -845,7 +840,7 @@ func (s *Service) settings() (settingsInfo, error) {
 	if s.d.LogErr != nil {
 		logError = LogFailedText(s.d.LogErr)
 	}
-	return settingsInfo{LogError: logError, StartWithWindows: auto, CheckUpdates: upd, Theme: theme, Follow: s.followed(follow), FollowDevices: s.followDevices(), Folder: s.d.Dir, LogPath: s.currentLogPath(),
+	return settingsInfo{LogError: logError, StartWithWindows: auto, CheckUpdates: upd, CheckDeviceUpdates: devicesOn, Theme: theme, Follow: s.followed(follow), FollowDevices: s.followDevices(), Folder: s.d.Dir, LogPath: s.currentLogPath(),
 		Portable: s.d.Portable, BatteryTray: battery, BatteryDevices: devices, BatteryOwnIcon: own,
 		LogDetail: detail, LogLimitMB: limit, LogNoLimit: none, LogUsedMB: used,
 		SideWidth: side, SideWidthMin: appdata.MinSideWidth, SideWidthMax: appdata.MaxSideWidth, SideWidthDefault: appdata.DefaultSideWidth,
@@ -928,19 +923,7 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 	case "settings":
 		return s.settings()
 	case "saveSettings":
-		var a struct {
-			StartWithWindows *bool   `json:"startWithWindows"`
-			CheckUpdates     *bool   `json:"checkUpdates"`
-			Theme            *string `json:"theme"`
-			BatteryTray      *string `json:"batteryTray"`
-			BatteryOwnIcon   *bool   `json:"batteryOwnIcon"`
-			Follow           *string `json:"follow"`
-			LogDetail        *string `json:"logDetail"`
-			LogLimitMB       *int    `json:"logLimitMB"`
-			LogNoLimit       *bool   `json:"logNoLimit"`
-			SideWidth        *int    `json:"sideWidth"`
-			SideStatusText   *bool   `json:"sideStatusText"`
-		}
+		var a settingsChanges
 		if !noArgs(args) {
 			if err := json.Unmarshal(args, &a); err != nil {
 				return nil, fmt.Errorf("saveSettings: bad arguments: %w", err)
@@ -986,10 +969,16 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 				return nil, fmt.Errorf("saveSettings: %w", err)
 			}
 		}
+		if err := s.setDeviceChecks(a.CheckDeviceUpdates); err != nil {
+			return nil, fmt.Errorf("saveSettings: %w", err)
+		}
 		if a.CheckUpdates != nil {
 			if err := s.d.SetCheckUpdates(*a.CheckUpdates); err != nil {
 				return nil, fmt.Errorf("saveSettings: %w", err)
 			}
+		}
+		if c := s.d.DeviceUpdates; c != nil && (a.CheckDeviceUpdates != nil || a.CheckUpdates != nil) {
+			c.Wake()
 		}
 		if a.Theme != nil {
 			if err := s.d.SetTheme(*a.Theme); err != nil {
@@ -1037,6 +1026,8 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 			}
 		}
 		return s.settings()
+	case "checkDeviceUpdate", "hideDeviceUpdate":
+		return s.deviceUpdate(ctx, call, args)
 	case "update":
 		return s.update(), nil
 	case "checkUpdate":

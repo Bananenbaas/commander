@@ -25,6 +25,13 @@ var (
 
 func NoAnswer(err error) bool { return errors.Is(err, ErrTimeout) || osNoAnswer(err) }
 
+func USBRelease(d Device) uint16 {
+	if r, ok := d.(interface{ USBRelease() uint16 }); ok {
+		return r.USBRelease()
+	}
+	return 0
+}
+
 type Device interface {
 	SetFeature(b []byte) error
 	GetFeature(id byte, n int) ([]byte, error)

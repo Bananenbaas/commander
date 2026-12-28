@@ -432,6 +432,8 @@ func (e *traceEntry) format(now time.Time) string {
 	return b.String()
 }
 
+func (x *traced) USBRelease() uint16 { return USBRelease(x.d) }
+
 type traced struct {
 	d     Device
 	t     *Trace

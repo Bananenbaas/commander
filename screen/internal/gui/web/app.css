@@ -2210,6 +2210,9 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 
 .offer p { margin: 0 0 var(--s3); }
 .offer .note { margin: var(--s1) 0 0; }
+.device-offer p.note:not(:empty) { margin: 0 0 var(--s2); }
+.device-offer ul { margin: 0 0 var(--s3); padding-left: 1.2em; overflow-wrap: anywhere; }
+.device-offer .bsmall { margin-top: var(--s3); }
 
 /* Game profile pages */
 

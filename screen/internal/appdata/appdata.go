@@ -11,6 +11,8 @@ import (
 	"sync"
 
 	"github.com/BurntSushi/toml"
+
+	"github.com/Bananenbaas/commander/screen/internal/deviceupdate"
 )
 
 const appName = "Commander"
@@ -70,6 +72,8 @@ func settingsPath() (string, error) {
 }
 
 type settings struct {
+	CheckDeviceUpdates     *bool                        `toml:"check_device_updates,omitempty"`
+	DeviceHistory          *deviceupdate.History        `toml:"device_updates,omitempty"`
 	Folder                 string                       `toml:"folder,omitempty"`
 	CheckUpdates           bool                         `toml:"check_updates"`
 	Theme                  string                       `toml:"theme"`

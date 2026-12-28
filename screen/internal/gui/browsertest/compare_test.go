@@ -79,6 +79,7 @@ var comparedTests = []func(*testing.T){
 }
 
 var notCompared = []string{
+	"TestDeviceUpdateCard", "TestDeviceCheckAnswers", "TestDeviceCheckSetting", "TestDeviceUpdateAlongsideCommander",
 	"TestBoardDrawing", "TestBoardCardsWithoutTheDrawing", "TestBoardLightingWhileHeld", "TestBoardBesideItsCards", "TestBoardWithLongNames", "TestBoardWithoutMotion",
 	"TestPageWithOnlyItsTitleShowsNothing", "TestLayoutFaultsAreSeen", "TestFaintColorsAndUnevenSpacesAreSeen", "TestErrorsInTheConsoleAreSeen",
 	"TestTheClockIsTheTestsOwn", "TestSpecialCasesAreOnRecord", "TestSmallViewStillness",

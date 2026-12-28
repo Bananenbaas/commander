@@ -38,6 +38,7 @@ type Keyboard interface {
 }
 
 type Status struct {
+	USBRelease   uint16
 	Profile      int
 	Name         string
 	Game         string
@@ -186,8 +187,9 @@ type loop struct {
 	health health
 	scr    screen
 
-	judge   *device.Judge
-	refusal device.Refusal
+	judge          *device.Judge
+	refusal        device.Refusal
+	refusedRelease uint16
 }
 
 func Run(ctx context.Context, cfg *layout.Config, d Deps) error {
@@ -356,7 +358,11 @@ func (l *loop) ready() {
 		l.report(Status{Profile: -1, Waiting: WaitReplug})
 		return
 	}
-	l.report(Status{Profile: int(l.active), Name: l.nameOf(l.active), Game: l.game(), Unconfirmed: l.assumed})
+	var release uint16
+	if k, ok := l.kb.(interface{ USBRelease() uint16 }); ok {
+		release = k.USBRelease()
+	}
+	l.report(Status{USBRelease: release, Profile: int(l.active), Name: l.nameOf(l.active), Game: l.game(), Unconfirmed: l.assumed})
 }
 
 func (l *loop) game() string {
@@ -382,7 +388,7 @@ func (l *loop) waiting() {
 		l.report(Status{Profile: -1, Waiting: WaitReplug})
 		return
 	}
-	st := Status{Profile: -1, Waiting: "keyboard", Refusal: l.refusal}
+	st := Status{Profile: -1, Waiting: "keyboard", Refusal: l.refusal, USBRelease: l.refusedRelease}
 	switch l.refusal.Kind {
 	case device.Firmware:
 		st.Waiting = WaitFirmware
@@ -611,6 +617,11 @@ func (l *loop) connect(ctx context.Context) {
 	}
 	kb, err := l.open()
 	l.refusal = l.judge.See(err)
+	l.refusedRelease = 0
+	var layoutErr *device.LayoutError
+	if l.refusal.Kind != device.NotRefused && errors.As(err, &layoutErr) {
+		l.refusedRelease = layoutErr.Release
+	}
 	if err != nil {
 		msg := fmt.Sprintf("opening the keyboard: %v", err)
 		if errors.Is(err, device.ErrNotFound) {

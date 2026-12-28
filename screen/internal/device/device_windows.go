@@ -84,9 +84,14 @@ func Open() (Device, error) {
 		}
 		hs[r] = h
 	}
-	return newWinDevice(hs[roleStream], hs[roleFeature], cs[idx[roleFeature]].FeatureLen,
+	d, err := newWinDevice(hs[roleStream], hs[roleFeature], cs[idx[roleFeature]].FeatureLen,
 		inputCollection{hs[roleNotify], cs[idx[roleNotify]].InputLen},
 		inputCollection{hs[roleTouch], cs[idx[roleTouch]].InputLen})
+	if err != nil {
+		return nil, err
+	}
+	d.usbRelease = cs[idx[roleFeature]].Release
+	return d, nil
 }
 
 func hidPaths() ([]string, error) {
@@ -251,7 +256,10 @@ type inputCollection struct {
 	size int
 }
 
+func (d *winDevice) USBRelease() uint16 { return d.usbRelease }
+
 type winDevice struct {
+	usbRelease      uint16
 	stream, feature windows.Handle
 	featureLen      int
 	inputs          []inputCollection

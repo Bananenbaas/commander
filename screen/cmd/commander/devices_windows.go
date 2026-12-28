@@ -43,6 +43,10 @@ func (c *commanderRun) followLead() {
 
 func (c *commanderRun) makeService() {
 	deps := controlDeps(c.updCtx, c.exe, c.dir, c.upd, c.sup, c.served, c.reg, c.plugins, c.sw, c.bat, c.logf)
+	c.deviceUpdates = newDeviceUpdates(c)
+	c.upd.deviceSettingsChanged = c.deviceUpdates.Wake
+	deps.DeviceUpdates = c.deviceUpdates
+	deps.Stopping = c.updCtx
 	deps.Updated = c.parsed.updatedFrom != ""
 	deps.LogErr = c.logErr
 	c.svc = control.New(deps)
@@ -54,7 +58,10 @@ func (c *commanderRun) startModules() {
 	c.bat.setState(c.kb7Shown())
 	c.reader = &battery.Reader{Devices: c.reg.Batteries(), OnChange: c.levelsRead, Logf: c.logf}
 	c.bat.setLevels(c.reader.States())
-	c.reg.OnSwitch(func() { c.reader.SetDevices(c.reg.Batteries()) })
+	c.reg.OnSwitch(func() {
+		c.reader.SetDevices(c.reg.Batteries())
+		c.deviceUpdates.Wake()
+	})
 	c.reg.OnRename(c.bat.renamed)
 }
 

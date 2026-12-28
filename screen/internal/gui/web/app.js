@@ -660,6 +660,8 @@
   var leads = {
     startWithWindows: "Could not save",
     checkUpdates: "Could not save",
+    checkDeviceUpdates: "Could not save",
+    hideDeviceUpdate: "Could not hide this update",
     sideStatusText: "Could not save",
     theme: "Could not save",
     batteryTray: "Could not save",
@@ -723,7 +725,8 @@
     }
     function failed(err) {
       app.busy[key] = false;
-      setNote(key, key === "checkUpdate" && lostConnection(err.message) ? NOT_CHECKED : plainError(leads[key] || "Something went wrong", err), true);
+      var message = key === "checkUpdate" && lostConnection(err.message) ? NOT_CHECKED : plainError(leads[key] || "Something went wrong", err);
+      setNote(key, key === "checkDeviceUpdate" ? window.CommanderDeviceUpdates.failed : message, true);
       render();
       return false;
     }
@@ -1921,8 +1924,14 @@
     });
   }
 
+  function deviceOffer() {
+    return window.CommanderDeviceUpdates.offerName(app.state, listed);
+  }
+
   function updatesRow(item) {
-    return updateOffered() ? rowTips.tell(item, ["Update available: " + str(app.update.available)]) : item;
+    var versions = [updateOffered() ? str(app.update.available) : "", deviceOffer()];
+    var lines = versions.filter(Boolean).map(function (v) { return "Update available: " + v; });
+    return lines.length ? rowTips.tell(item, lines) : item;
   }
 
   // The game profile that is active: a bar in the column of the marks, a
@@ -1987,7 +1996,7 @@
       ["path", { d: "M4.75 6.75 8 10l3.25-3.25" }],
       ["path", { d: "M2.25 10.5v2.25a.75.75 0 0 0 .75.75h10a.75.75 0 0 0 .75-.75V10.5" }]
     ]);
-    if (offer) {
+    if (offer || deviceOffer()) {
       s.appendChild(attention.dot());
     }
     return s;
@@ -3937,6 +3946,7 @@
     var card = el("div", "card");
     card.appendChild(toggle("startWithWindows", "Start with Windows", !!s.startWithWindows, "startWithWindows"));
     card.appendChild(toggle("checkUpdates", "Check for updates automatically", !!s.checkUpdates, "checkUpdates"));
+    card.appendChild(window.CommanderDeviceUpdates.setting(s, toggle));
     card.appendChild(toggle("sideStatusText", "Show device status as text in the sidebar", !!s.sideStatusText, "sideStatusText", STATUS_WORDS_HELP));
     general.appendChild(card);
 
@@ -4596,6 +4606,9 @@
     }
     sec.appendChild(card);
     out.push(sec);
+    window.CommanderDeviceUpdates.append(out, app.state, listed, {
+      el: el, button: button, run: run, noteLine: noteLine, setNote: setNote, notes: app.notes
+    });
     return out;
   }
 

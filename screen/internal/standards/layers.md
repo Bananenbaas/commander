@@ -10,7 +10,7 @@ What breaks this today is listed in `standards.toml`.
 A package may use the packages of its own line, and those of the layers after
 "uses".
 
-- **Base** (uses nothing): action, appdata, audio, autostart, battery, bridge, device, folder, gui, icon, icon/gen, panics, pcinfo, picture, pipe, procs, runlock, sentence, session, startenv, symbols, tray, update, winsvc
+- **Base** (uses nothing): action, appdata, audio, autostart, battery, bridge, device, deviceupdate, folder, gui, icon, icon/gen, panics, pcinfo, picture, pipe, procs, runlock, sentence, session, startenv, symbols, tray, update, winsvc
 - **Shared** (uses Base): gameswitch, layout, light, lightedit, module, plugin
 - **Device** (uses Base, Shared):
   - **KB7**: access, apply, defaults, keyboard, keys, ledger, proto, request, run, supervisor, modules/kb7
@@ -35,7 +35,7 @@ no other page. A script in a folder is named with it: `components/card.js`.
 - **Script base** (uses nothing): calls.js, common.js, keys.js, pagesave.js
 - **Components** (uses Script base): buttons/words.js, buttons/draft.js, buttons/crop.js, buttons/work.js, buttons/saves.js, buttons/landing.js, buttons/history.js, buttons/edits.js, buttons/sending.js, buttons/store.js, buttons/drawn.js, buttons/signs.js, buttons/fields.js, buttons/sizes.js, buttons/selection.js, buttons/drag.js, buttons/grid.js, buttons/together.js, buttons/cardlines.js, buttons/cards.js, buttons/offers.js, buttons/search.js, buttons/menuparts.js, buttons/menulines.js, buttons/menulist.js, buttons/menu.js, buttons/danger.js, buttons/live.js, buttons/fill.js, buttons/value.js, buttons/valuewords.js, buttons/shows.js, buttons/picture.js, buttons/flips.js, buttons/stage.js, buttons/icons.js, buttons/iconmenu.js, buttons/mixed.js, buttons/colors.js, buttons/iconsize.js, buttons/look.js, buttons/severallook.js, buttons/loupe.js, buttons/record.js, buttons/steps.js, buttons/does.js, buttons/goals.js, buttons/place.js, buttons/popupframe.js, buttons/popupsave.js, buttons/popupone.js, buttons/popupseveral.js, buttons/popup.js, buttons/spotmenu.js, buttons/commands.js, buttons/page.js, attention.js, closing.js, boardpic.js, lightparts.js, mousepic.js, notices.js, rename.js, rowtips.js, savebar.js, service.js, tips.js
 - **Pages** (uses Script base, Components):
-  - **KB7**: defaults.js, kb7buttons.js, lightadv.js, lighting.js, mixer.js, screen.js
+  - **KB7**: deviceupdates.js, defaults.js, kb7buttons.js, lightadv.js, lighting.js, mixer.js, screen.js
   - **G703**: mouse.js
   - **DisplayPad**: displaypad.js
   - **Motherboard**: boardmodel.js, motherboard.js

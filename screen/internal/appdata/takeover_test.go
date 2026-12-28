@@ -15,6 +15,8 @@ import (
 	"testing"
 
 	"github.com/BurntSushi/toml"
+
+	"github.com/Bananenbaas/commander/screen/internal/deviceupdate"
 )
 
 func takeOverPortable(home, folder string) (bool, error) {
@@ -70,7 +72,9 @@ func mustTakeOver(t *testing.T, home, config string) settings {
 func hostileSettings(t *testing.T) settings {
 	t.Helper()
 	s := settings{
-		Folder: `\\elsewhere\share`, CheckUpdates: true, Theme: "dark", BatteryTray: "g703", BatteryOwnIcon: true,
+		CheckDeviceUpdates: new(true),
+		DeviceHistory:      &deviceupdate.History{Checked: 1},
+		Folder:             `\\elsewhere\share`, CheckUpdates: true, Theme: "dark", BatteryTray: "g703", BatteryOwnIcon: true,
 		Follow: "kb7", LogDetail: LogDetailed, LogLimitMB: MaxLogLimitMB, LogNoLimit: true, LogFolder: `\\elsewhere\logs`,
 		SideWidth: 300, SideStatusText: true,
 		Devices:                &devicesTable{Off: []string{"displaypad"}, Names: map[string]string{"kb7": "Board"}},

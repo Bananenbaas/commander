@@ -21,6 +21,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/autostart"
 	"github.com/Bananenbaas/commander/screen/internal/battery"
 	"github.com/Bananenbaas/commander/screen/internal/control"
+	"github.com/Bananenbaas/commander/screen/internal/deviceupdate"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
@@ -38,14 +39,15 @@ func main() {
 }
 
 type commanderRun struct {
-	args     []string
-	exe      string
-	exeErr   error
-	parsed   startArgs
-	parseErr error
-	logErr   error
-	logf     func(string, ...any)
-	dir      string
+	deviceUpdates *deviceupdate.Checker
+	args          []string
+	exe           string
+	exeErr        error
+	parsed        startArgs
+	parseErr      error
+	logErr        error
+	logf          func(string, ...any)
+	dir           string
 
 	tr         *tray.Tray
 	prev       supervisor.State
