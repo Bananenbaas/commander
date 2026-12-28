@@ -45,6 +45,6 @@
     "tab": "X570 lighting",
     "title": "Lighting inside your PC",
     "text": "Set the lighting of the Gigabyte X570 AORUS MASTER, and of the fans and light strips plugged into it. Each part has its own effect: one color, a color cycle, breathing or off.",
-    "alt": "The Lighting tab of the X570 AORUS MASTER motherboard. A list has its four parts: the fans and strips on D_LED1 and D_LED2 are breathing, the I/O cover and the PCIe lights each have one color, and the fans and strips on LED_C1 and LED_C2 go through a color cycle. The first part is selected. Beside the list are the effects, and its blue color, its speed and its brightness of 90 percent."
+    "alt": "The Lighting tab of the X570 AORUS MASTER motherboard. A drawing of the board shows where its lights and connectors are, with a line from each to a card. The I/O cover and the PCIe lights each have one color, the fans and strips on D_LED1 and D_LED2 are breathing, and those on LED_C1 and LED_C2 go through a color cycle. The breathing part is selected. Below are the effects, and its blue color, its speed and its brightness of 90 percent."
   }
 ]
