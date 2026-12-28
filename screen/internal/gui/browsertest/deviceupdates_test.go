@@ -63,6 +63,13 @@ func TestDeviceCheckAnswers(t *testing.T) {
 	if !strings.Contains(updateText(p), "There are no new updates for the KB7.") {
 		t.Fatal(updateText(p))
 	}
+	for _, state := range []string{`{firmware:"1.41",checking:true}`, `{firmware:"1.41"}`} {
+		p.js("standIn.deviceUpdate("+state+")", nil)
+		p.forward(time.Second)
+		if !strings.Contains(updateText(p), "There are no new updates for the KB7.") {
+			t.Fatal("a late state took the answer away: ", updateText(p))
+		}
+	}
 	p.next("checkDeviceUpdate", object{"error": "offline"})
 	clicking(keyed("checkDeviceUpdate"))(p)
 	if got := updateText(p); !strings.Contains(got, "Could not check for KB7 updates. Try again later.") || strings.Contains(got, "no new updates") {

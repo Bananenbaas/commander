@@ -72,6 +72,8 @@ func TestPluginUpdateOffers(t *testing.T) {
  document.querySelectorAll(".plugin-update ul li").length === 2 &&
  document.querySelector(".plugin-update li").textContent === "<b>Fixed</b>" &&
  !document.querySelector(".plugin-update b") && !!document.querySelector(".plugin-update .btn.primary")`)
+	p.pluginOffers(object{"listed": true, "installed": "v1.1.0"}, object{"listed": true})
+	p.pluginWords("SC Link (unofficial) is up to date.", "There are no new updates for Desk lamp.")
 	p.pluginOffers(pluginOffer(), object{"listed": true, "available": "v2.0.0"})
 	same(t, "by name and unknown version", p.say(".plugin-update .version"), "Desk lamp")
 	p.setFocus(row)

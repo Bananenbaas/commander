@@ -94,7 +94,7 @@ func TestSwitchingReachesThePages(t *testing.T) {
 	// The Settings section is the one card of the tab Game profiles, after
 	// Devices and before Plugins.
 	app := page(t, "app.js")
-	dev, sw, plugins := strings.Index(app, "devices: [devicesSection()],"), strings.Index(app, "games: [switchingSection(s)],"), strings.Index(app, "plugins: [pluginsSection()],")
+	dev, sw, plugins := strings.Index(app, "devices: [devicesSection()],"), strings.Index(app, "games: [switchingSection(s)],"), strings.Index(app, "plugins: [pluginsSection(), window.CommanderPluginUpdates.get(pluginControls())],")
 	if !(0 <= dev && dev < sw && sw < plugins) {
 		t.Errorf("app.js does not put Switching game profiles on its tab between Devices and Plugins")
 	}

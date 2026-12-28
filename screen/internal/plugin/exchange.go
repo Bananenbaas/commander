@@ -40,25 +40,29 @@ func (m *Manager) UpdatePlugin(ctx context.Context, id, version string) error {
 	if version == "" {
 		return errors.New(failedUpdate + "Choose the version on offer.")
 	}
-	return m.replacePlugin(ctx, id, version, false)
+	return m.replacePlugin(ctx, id, version, "update")
 }
 
 func (m *Manager) RestorePlugin(ctx context.Context, id string) error {
-	return m.replacePlugin(ctx, id, "", true)
+	return m.replacePlugin(ctx, id, "", "restore")
 }
 
-func (m *Manager) replacePlugin(ctx context.Context, id, version string, restore bool) error {
+func (m *Manager) replacePlugin(ctx context.Context, id, version, action string) error {
 	if id == "" {
 		return ErrUnknown
 	}
-	action := "update"
-	if restore {
-		action = "restore"
-	}
+	restore := action == "restore"
+	install := action == "install"
 	return m.operate(ctx, id, action, func(ctx context.Context) error {
 		s := m.updateStore()
+		if install && s.Vacant(id) != nil {
+			return errors.New("The plugin folder is already there or can't be checked.")
+		}
 		if !restore {
 			if err := m.refreshList(ctx); err != nil {
+				if install {
+					return errors.New("Commander can't read the list of plugins.")
+				}
 				return errors.New(failedUpdate + "Commander can't read the list of plugins. Try again later.")
 			}
 		}
@@ -66,9 +70,12 @@ func (m *Manager) replacePlugin(ctx context.Context, id, version string, restore
 		p := m.plugins[id]
 		e, listed := m.updates.catalog.Entries[id]
 		m.mu.Unlock()
+		if !install && !s.Exists(Folder+"/"+id) {
+			return errors.New(failedUpdate + "The plugin folder is missing.")
+		}
 		installed := s.Version(id)
 		offer, _ := e.Choose(installed, m.o.Version)
-		if !restore && (!listed || offer.Version != version) {
+		if !restore && (!listed || version == "" || offer.Version != version) {
 			return errors.New(failedUpdate + "That version isn't on offer anymore.")
 		}
 		if restore && !s.HasPrevious(id) {
@@ -95,19 +102,21 @@ func (m *Manager) replacePlugin(ctx context.Context, id, version string, restore
 			return errors.New(failedUpdate + "Commander couldn't get a checked copy of the plugin.")
 		}
 		r := &replacement{manager: m, old: p, restore: restore, version: version}
-		if err := r.validate(dir, same); err != nil {
+		if err := r.validate(id, dir, same); err != nil {
 			m.logf("plugin %s: checking the new files: %v", id, err)
 			return errors.New(failedUpdate + "The plugin's files didn't pass the checks.")
 		}
 		if ctx.Err() != nil {
 			return errors.New(failedUpdate + "The update was canceled.")
 		}
+		if install {
+			return r.install(ctx, s, id)
+		}
 		return r.exchange(ctx, s, installed)
 	})
 }
 
-func (r *replacement) validate(dir string, same func() error) error {
-	id := r.old.man.ID
+func (r *replacement) validate(id, dir string, same func() error) error {
 	fp, err := Fingerprint(dir)
 	if err != nil {
 		return err
@@ -230,18 +239,11 @@ func rollbackMessage(now, old string) error {
 func (r *replacement) activate(ctx context.Context) error {
 	m := r.manager
 	id := r.old.man.ID
-	fp, err := Fingerprint(r.old.man.Dir)
+	p, err := r.checkedPlugin(id)
 	if err != nil {
 		return err
 	}
-	if fp != r.after {
-		return errors.New("plugin changed during the exchange")
-	}
-	man := readManifest(filepath.Dir(r.old.man.Dir), id)
-	if man.Err != "" {
-		return errors.New(man.Err)
-	}
-	p := &plug{man: man, status: StatusOff, values: map[string]Value{}, signals: map[string]bool{}, logged: map[string]bool{}, release: m.releaseInfo(id), files: fp}
+	fp := p.files
 	r.next = p
 	consent := ""
 	if r.before == r.allowed && (!r.restore || r.after == r.previous) {

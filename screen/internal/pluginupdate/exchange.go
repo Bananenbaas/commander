@@ -17,6 +17,9 @@ import (
 
 type Exchange struct {
 	ID      string
+	Install bool
+	Remove  bool
+	Removed bool
 	Restore bool
 	Older   bool
 	Icons   bool
@@ -37,6 +40,9 @@ func (x *Exchange) moves() []move {
 	prev := previous + x.ID
 	incoming := work + "/incoming/" + x.ID
 	icons := preferences + x.ID
+	if x.Install || x.Remove {
+		return x.membershipMoves(live, incoming)
+	}
 	var out []move
 	if x.Restore {
 		incoming = prev
@@ -167,7 +173,7 @@ func (x *Exchange) Apply() error {
 }
 
 func (x *Exchange) Undo() error {
-	if x.Step == len(x.moves()) && x.Data == "" && x.store.Exists(folder.Plugins+"/"+x.ID) {
+	if !x.Install && !x.Remove && x.Step == len(x.moves()) && x.Data == "" && x.store.Exists(folder.Plugins+"/"+x.ID) {
 		name, err := dataName(x.store.path(folder.Plugins + "/" + x.ID))
 		if err != nil {
 			return err
@@ -239,6 +245,22 @@ func (s Store) Recover(approved func(string) bool) (string, error) {
 		return "", fmt.Errorf("invalid plugin exchange journal")
 	}
 	s.Logf("plugin %s: recovering after step %d", x.ID, x.Step)
+	if x.Install || x.Remove {
+		if x.Install && x.Remove || x.Restore {
+			return "", fs.ErrInvalid
+		}
+		if x.Step == len(x.moves()) {
+			last := x.moves()[x.Step-1]
+			exists, err := s.present(last.from)
+			if err != nil {
+				return x.ID, err
+			}
+			if !exists && s.Exists(last.to) {
+				return x.ID, x.Finish()
+			}
+		}
+		return x.ID, x.Undo()
+	}
 	if x.Step == len(x.moves()) && s.Exists(previous+x.ID) && s.Exists(preferences+x.ID) && !s.Exists(work+"/icons") && approved(x.ID) {
 		return x.ID, x.Commit()
 	}

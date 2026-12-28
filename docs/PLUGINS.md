@@ -24,6 +24,25 @@ hello and lists every action in it. Commander no longer sends an action
 that isn't in the hello. The new parts are together in
 [New in the next version](#new-in-the-next-version).
 
+## Installing and removing a plugin
+
+In Settings, open Plugins and select Check now under Get plugins. Select
+Install to get the newest version that works with your Commander. Commander
+checks the list again before downloading and checks the package as it does
+for an update. The plugin starts off. Turn it on and approve its files to
+use it. Commander asks again even if you approved a copy of it before.
+
+You can also put a plugin's folder in `plugins/` yourself. Each folder
+name must be unique, even when you ignore uppercase and lowercase.
+
+Select Remove and confirm to stop a plugin and move its whole folder to
+`backup/removed-plugins/<id>/` in the configuration folder. The copy
+replaces an earlier one. If the new copy lacks a `data` folder, Commander
+keeps the earlier one. Install brings the saved `data` folder back.
+For an unlisted plugin, move the saved plugin folder back into `plugins/`
+yourself. Commander forgets your permission, the previous version, and
+your icon choice. Your buttons, steps, and status lights keep their settings.
+
 ## On disk
 
 A plugin is a folder in `plugins/` of the configuration folder:

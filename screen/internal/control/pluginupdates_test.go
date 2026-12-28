@@ -79,3 +79,30 @@ func TestPluginUpdateCalls(t *testing.T) {
 		}
 	}
 }
+
+func TestCallsForNewAndRemovedPlugins(t *testing.T) {
+	dir := writeFolder(t)
+	path := filepath.Join(dir, plugin.Folder, "local")
+	if err := os.MkdirAll(path, 0700); err != nil {
+		t.Fatal(err)
+	}
+	source := func(context.Context, string) (io.ReadCloser, error) {
+		return io.NopCloser(strings.NewReader("[]")), nil
+	}
+	m := plugin.New(plugin.Options{Dir: dir, Version: "v0.3.0", UpdateSource: source})
+	m.Start()
+	t.Cleanup(m.Close)
+	d := (&fake{}).deps(dir)
+	d.Plugins = m
+	svc := newService(t, d)
+	svc.SetState(running)
+	result := call(t, svc, "removePlugin", `{"id":"local"}`)
+	if len(result["installed"].([]any)) != 0 || len(result["available"].([]any)) != 0 {
+		t.Fatal(result)
+	}
+	for name, prefix := range map[string]string{"installPlugin": "Could not install. ", "removePlugin": "Could not remove. "} {
+		if _, err := svc.Handle(t.Context(), name, []byte(`{"id":"local","version":"v1.0.0"}`)); err == nil || !strings.HasPrefix(err.Error(), prefix) {
+			t.Fatal(name, err)
+		}
+	}
+}

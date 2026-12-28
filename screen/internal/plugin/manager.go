@@ -283,7 +283,7 @@ func (m *Manager) scrub(entries map[string]Entry, allowed map[string]string) map
 	var ask []string
 	for id, e := range entries {
 		had = had || e.Asked
-		out[id] = Entry{On: e.On, Seen: e.Seen}
+		out[id] = Entry{On: e.On, Seen: e.Seen, New: e.New}
 		if e.On && e.Asked && allowed[id] == "" {
 			ask = append(ask, id)
 		}

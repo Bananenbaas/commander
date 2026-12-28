@@ -605,6 +605,8 @@
     },
     checkPluginUpdates: updateList,
     updatePlugin: updateList,
+    installPlugin: updateList,
+    removePlugin: updateList,
     restorePlugin: updateList,
     pluginIcons: updateList,
     checkUpdate: function () { return file("update"); },

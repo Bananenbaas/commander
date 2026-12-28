@@ -17,6 +17,7 @@ const SettingsFile = "settings.toml"
 const settingsHeader = "# Saved by Commander: which plugins are on. Switch them in Settings.\n"
 
 type Entry struct {
+	New   bool   `toml:"new,omitempty"`
 	On    bool   `toml:"on"`
 	Asked bool   `toml:"asked,omitempty"`
 	Seen  string `toml:"seen,omitempty"`

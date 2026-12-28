@@ -51,8 +51,9 @@ type Catalog struct {
 }
 
 type Entry struct {
-	Repo     string
-	Releases []Release
+	Name, Description string
+	Repo              string
+	Releases          []Release
 }
 
 var repository = regexp.MustCompile(`^https://github\.com/[a-zA-Z0-9][a-zA-Z0-9-]*/[a-zA-Z0-9_.-]+$`)
@@ -70,15 +71,19 @@ func (r *Release) valid() bool {
 		r.Changes = r.Changes[:12]
 	}
 	for i, s := range r.Changes {
-		line := []rune(strings.Map(func(c rune) rune {
-			if unicode.IsControl(c) || unicode.Is(unicode.Cf, c) || c == '\u2028' || c == '\u2029' {
-				return -1
-			}
-			return c
-		}, s))
-		r.Changes[i] = string(line[:min(len(line), 240)])
+		r.Changes[i] = displayText(s, 240)
 	}
 	return true
+}
+
+func displayText(s string, limit int) string {
+	line := []rune(strings.Map(func(c rune) rune {
+		if unicode.IsControl(c) || unicode.Is(unicode.Cf, c) || c == '\u2028' || c == '\u2029' {
+			return -1
+		}
+		return c
+	}, s))
+	return string(line[:min(len(line), limit)])
 }
 
 func Parse(data []byte, logf func(string, ...any)) (map[string]Entry, error) {
@@ -93,7 +98,10 @@ func Parse(data []byte, logf func(string, ...any)) (map[string]Entry, error) {
 			logf("plugin list: skipping invalid plugin at position %d", i+1)
 			continue
 		}
-		e := Entry{Repo: p.Repo}
+		e := Entry{Repo: p.Repo, Name: displayText(p.Name, 64), Description: displayText(p.Description, 200)}
+		if strings.TrimSpace(e.Name) == "" {
+			e.Name = p.ID
+		}
 		seen := map[string]bool{}
 		for j, b := range p.Releases {
 			var r Release

@@ -1140,7 +1140,7 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		return s.setDevice(args)
 	case "renameDevice":
 		return s.renameDevice(args)
-	case "pluginUpdates", "checkPluginUpdates", "updatePlugin", "restorePlugin", "pluginIcons":
+	case "pluginUpdates", "checkPluginUpdates", "updatePlugin", "installPlugin", "removePlugin", "restorePlugin", "pluginIcons":
 		return s.pluginUpdate(ctx, call, args)
 	case "plugins":
 		return s.pluginsCall(args)

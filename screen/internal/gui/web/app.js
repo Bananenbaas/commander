@@ -3809,7 +3809,7 @@
   }
 
   // The texts of the Plugins section, as approved in docs/design/plugins.md.
-  var NO_PLUGINS = "No plugins found. Each plugin has its own folder inside the plugins folder of your configuration folder.";
+  var NO_PLUGINS = "No plugins yet. Get one below, or put a plugin's folder in the plugins folder of your configuration folder.";
 
   // The question before a plugin is switched on: its first sentence is the
   // dialog's title, the two after it its body, with PLUGIN_CHANGED before
@@ -3881,9 +3881,24 @@
     });
   }
 
+  function pluginControls() {
+    return {
+      el: el, button: button, call: call, render: render, ask: window.CommanderGames.askDialog,
+      locked: window.CommanderPluginUpdates.locked(app.state.pluginUpdates || {}),
+      current: function () { return app.state.pluginUpdates; },
+      receive: function (result) {
+        app.state.pluginUpdates = result;
+        if (Array.isArray(result.installed)) {
+          app.state.plugins = result.installed;
+        }
+      }
+    };
+  }
+
   // pluginsSection is each plugin found with its switch, its status and its
   // last log line.
   function pluginsSection() {
+    var ui = pluginControls();
     var sec = el("section", "section cols");
     sec.appendChild(el("h2", "", "Plugins"));
     var card = el("div", "card");
@@ -3895,6 +3910,8 @@
       var key = "plugin:" + p.id;
       var name = str(p.name) || p.id;
       var f = el("div", "field plugin");
+      f.setAttribute("role", "group");
+      f.setAttribute("aria-label", name);
       var row = el("div", "row");
       var sw = el("button", "toggle");
       sw.type = "button";
@@ -3904,6 +3921,8 @@
       sw.setAttribute("aria-label", name);
       if (app.busy[key]) {
         sw.setAttribute("aria-busy", "true");
+      }
+      if (app.busy[key] || ui.locked) {
         sw.setAttribute("aria-disabled", "true");
       }
       var track = el("span", "track");
@@ -3911,7 +3930,7 @@
       sw.appendChild(track);
       sw.appendChild(el("span", "", p.on ? "On" : "Off"));
       sw.addEventListener("click", function () {
-        if (app.busy[key]) {
+        if (app.busy[key] || ui.locked) {
           return;
         }
         setPlugin(p.id, !p.on, "");
@@ -3926,6 +3945,7 @@
         f.appendChild(el("p", "note muted plugin-log", p.log));
       }
       f.appendChild(noteLine(key));
+      window.CommanderPluginUpdates.remove(f, p, ui);
       card.appendChild(f);
     });
     sec.appendChild(card);
@@ -4033,7 +4053,7 @@
       general: [general, look, batterySection(s)],
       devices: [devicesSection()],
       games: [switchingSection(s)],
-      plugins: [pluginsSection()],
+      plugins: [pluginsSection(), window.CommanderPluginUpdates.get(pluginControls())],
       files: [files]
     };
     var shown = SETTINGS_TABS.filter(function (t) {
@@ -4725,6 +4745,8 @@
     // Keep the focus on the same control across a redraw.
     var focused = document.activeElement;
     var key = focused && focused.getAttribute ? focused.getAttribute("data-key") : null;
+    var removeIndex = key && key.startsWith("removePlugin:") ?
+      Array.from(document.querySelectorAll('[data-key^="removePlugin:"]')).indexOf(focused) : -1;
     if (key !== "profile:new") {
       app.kb7Added = "";
     }
@@ -4744,13 +4766,20 @@
         // The notice went away with the choice: the focus goes to the tabs.
         again = document.getElementById("tab-" + app.tab);
       }
+      if (!again && key.startsWith("installPlugin:")) {
+        again = document.querySelector('[data-key="plugin:' + CSS.escape(key.split(":")[1]) + '"]');
+      }
+      if (!again && removeIndex >= 0) {
+        again = document.querySelectorAll('[data-key^="removePlugin:"]')[removeIndex] ||
+          document.querySelector('.get-plugins [data-key="checkPluginUpdates"]');
+      }
       if (!again && key.startsWith("pluginUpdate:")) {
         var id = CSS.escape(key.split(":")[2]);
         again = document.querySelector('[data-key="pluginUpdate:restore:' + id + '"]') ||
           document.querySelector('[data-key="checkPluginUpdates"]');
       }
       if (again) {
-        again.focus({ preventScroll: true });
+        again.focus({ preventScroll: !/^(installPlugin|removePlugin):/.test(key) || key === again.getAttribute("data-key") });
       }
     }
     keepBarFocus(focused);

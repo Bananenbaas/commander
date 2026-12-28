@@ -157,3 +157,19 @@ func TestTheListAsItIsWritten(t *testing.T) {
 		t.Fatal(got, needs)
 	}
 }
+
+func TestAvailableText(t *testing.T) {
+	raw := []map[string]string{{
+		"id": "item", "name": "\u2066\n" + strings.Repeat("界", 66),
+		"description": "A\t\u202e" + strings.Repeat("B", 222),
+		"repo":        "https://github.com/org/item",
+	}}
+	b, err := json.Marshal(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, err := Parse(b, t.Logf)
+	if err != nil || list["item"].Name != strings.Repeat("界", 64) || list["item"].Description != "A"+strings.Repeat("B", 199) {
+		t.Fatal(list, err)
+	}
+}

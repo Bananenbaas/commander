@@ -56,7 +56,7 @@
     }
     ui.heading(card, "Devices", check);
     card.appendChild(el("p", "version", name));
-    if ((n.checking || n.date) && ui.notes[key] && !ui.notes[key].error) {
+    if (n.date && ui.notes[key] && !ui.notes[key].error) {
       delete ui.notes[key];
     }
     card.appendChild(ui.noteLine(key));

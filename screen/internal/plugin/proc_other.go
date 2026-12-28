@@ -14,3 +14,5 @@ func hide(*exec.Cmd) {}
 func refusedToRun(error) bool { return false }
 
 func OpenHeld(path string) (*os.File, error) { return os.Open(path) }
+
+func checkMove(string) error { return nil }

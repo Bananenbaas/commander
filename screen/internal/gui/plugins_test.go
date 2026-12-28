@@ -14,7 +14,7 @@ import (
 var pluginTexts = map[string][]string{
 	"app.js": {
 		"Plugins",
-		`No plugins found. Each plugin has its own folder inside the plugins folder of your configuration folder.`,
+		`No plugins yet. Get one below, or put a plugin's folder in the plugins folder of your configuration folder.`,
 		"On", "Off",
 		`Turn on the plugin "`,
 		`"?`,

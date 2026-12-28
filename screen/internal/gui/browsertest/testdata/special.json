@@ -484,7 +484,8 @@
     "page: settings Settings:plugins",
     "status: dot ok, Running · Space Trader",
     "focus: tab:Settings:plugins",
-    "also: Plugins / No plugins found. Each plugin has its own folder inside the plugins folder of your configuration folder."
+    "also: Plugins / No plugins yet. Get one below, or put a plugin's folder in the plugins folder of your configuration folder.",
+    "also: Get plugins / Check now / Select Check now to see the plugins on the Commander plugins page."
   ],
   "nothing kept": [
     "page: new",

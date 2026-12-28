@@ -24,11 +24,13 @@ const previous = "backup/plugins/"
 const preferences = "backup/plugin-icons/"
 
 type Store struct {
-	Dir    string
-	Source Source
-	Now    func() time.Time
-	Logf   func(string, ...any)
-	IconOK func([]byte) bool
+	Forget    func(string, bool) error
+	CheckMove func(string) error
+	Dir       string
+	Source    Source
+	Now       func() time.Time
+	Logf      func(string, ...any)
+	IconOK    func([]byte) bool
 }
 
 func New(dir, version string, now func() time.Time, logf func(string, ...any)) Store {
@@ -186,7 +188,7 @@ func (s Store) Clean() error {
 }
 
 func (s Store) prepare(id string) (string, error) {
-	if !action.ValidID(id) || !validName(id) || !s.Exists(folder.Plugins+"/"+id) {
+	if !action.ValidID(id) || !validName(id) {
 		return "", fs.ErrInvalid
 	}
 	if err := s.Clean(); err != nil {
@@ -202,7 +204,7 @@ func (s Store) prepare(id string) (string, error) {
 }
 
 func (s Store) Restore(id string) (string, error) {
-	if !s.HasPrevious(id) {
+	if !s.HasPrevious(id) || !s.Exists(folder.Plugins+"/"+id) {
 		return "", fs.ErrNotExist
 	}
 	if _, err := s.prepare(id); err != nil {

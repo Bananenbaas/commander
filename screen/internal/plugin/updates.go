@@ -5,7 +5,10 @@ package plugin
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
+	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -42,7 +45,18 @@ type releaseInfo struct {
 	history   pluginupdate.History
 }
 
+type AvailablePlugin struct {
+	ID             string `json:"id"`
+	Name           string `json:"name"`
+	Description    string `json:"description"`
+	Version        string `json:"version"`
+	NeedsCommander bool   `json:"needsCommander"`
+	Busy           bool   `json:"busy"`
+	Error          string `json:"error"`
+}
+
 type UpdateInfo struct {
+	Fresh          bool     `json:"fresh,omitempty"`
 	Listed         bool     `json:"listed"`
 	Installed      string   `json:"installed"`
 	Available      string   `json:"available"`
@@ -58,6 +72,7 @@ type UpdateInfo struct {
 }
 
 type Updates struct {
+	Available  []AvailablePlugin     `json:"available"`
 	Checking   bool                  `json:"checking,omitempty"`
 	CheckError string                `json:"checkError,omitempty"`
 	Checked    string                `json:"checked"`
@@ -67,6 +82,8 @@ type Updates struct {
 func (m *Manager) updateStore() pluginupdate.Store {
 	s := pluginupdate.New(m.o.Dir, m.o.Version, m.o.Now, m.o.Logf)
 	s.IconOK = usableIcon
+	s.Forget = m.forgetPlugin
+	s.CheckMove = checkMove
 	if m.o.UpdateSource != nil {
 		s.Source = m.o.UpdateSource
 	}
@@ -121,7 +138,7 @@ func (m *Manager) offerLocked(p *plug) UpdateInfo {
 	r, needs := e.Choose(p.release.installed, m.o.Version)
 	h := p.release.history
 	return UpdateInfo{
-		Listed: listed, Installed: p.release.installed, Available: r.Version, Date: r.Date, Changes: append([]string{}, r.Changes...),
+		Fresh: m.entries[id].New, Listed: listed, Installed: p.release.installed, Available: r.Version, Date: r.Date, Changes: append([]string{}, r.Changes...),
 		NeedsCommander: needs, Previous: p.release.previous, UpdatedFrom: h.From, NewIcons: h.Changed,
 		Action: m.updates.progress[id].action, Busy: m.updates.busy == id, Error: m.updates.progress[id].message,
 	}
@@ -131,6 +148,7 @@ func (m *Manager) PluginUpdates() Updates {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	out := Updates{
+		Available:  []AvailablePlugin{},
 		Checking:   m.updates.cancel != nil && m.updates.busy == "",
 		CheckError: m.updates.progress[""].message,
 		Plugins:    map[string]UpdateInfo{},
@@ -141,6 +159,28 @@ func (m *Manager) PluginUpdates() Updates {
 	for id, p := range m.plugins {
 		out.Plugins[id] = m.offerLocked(p)
 	}
+	have := make(map[string]bool, len(m.plugins))
+	for id := range m.plugins {
+		have[strings.ToLower(id)] = true
+	}
+	for id, e := range m.updates.catalog.Entries {
+		if have[strings.ToLower(id)] || len(e.Releases) == 0 {
+			continue
+		}
+		r, needs := e.Choose("", m.o.Version)
+		out.Available = append(out.Available, AvailablePlugin{
+			ID: id, Name: e.Name, Description: e.Description, Version: r.Version,
+			NeedsCommander: needs, Busy: m.updates.busy == id, Error: m.updates.progress[id].message,
+		})
+	}
+	sort.Slice(out.Available, func(i, j int) bool {
+		a, b := out.Available[i], out.Available[j]
+		left, right := strings.ToLower(a.Name), strings.ToLower(b.Name)
+		if left == right {
+			return a.ID < b.ID
+		}
+		return left < right
+	})
 	return out
 }
 
@@ -173,17 +213,18 @@ func (m *Manager) waitForUpdate() {
 
 func (m *Manager) operate(ctx context.Context, id, action string, work func(context.Context) error) error {
 	if !m.updates.gate.TryLock() {
-		return errBusy
+		return operationError(action, errBusy)
 	}
 	defer m.updates.gate.Unlock()
 	m.mu.Lock()
 	if m.updates.blocked {
 		m.mu.Unlock()
-		return errors.New(unfinished)
+		return operationError(action, errors.New(unfinished))
 	}
-	if m.closed || (id != "" && m.plugins[id] == nil) {
+	missing := m.plugins[id] == nil
+	if m.closed || id != "" && missing != (action == "install") {
 		m.mu.Unlock()
-		return errors.New(failedUpdate + "The plugin isn't available.")
+		return operationError(action, errors.New("The plugin isn't available."))
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	m.updates.cancel = cancel
@@ -192,7 +233,7 @@ func (m *Manager) operate(ctx context.Context, id, action string, work func(cont
 	m.mu.Unlock()
 	defer cancel()
 	m.changed()
-	err := work(ctx)
+	err := operationError(action, work(ctx))
 	m.mu.Lock()
 	m.updates.cancel = nil
 	m.updates.busy = ""
@@ -204,6 +245,16 @@ func (m *Manager) operate(ctx context.Context, id, action string, work func(cont
 	m.mu.Unlock()
 	m.changed()
 	return err
+}
+
+func operationError(action string, err error) error {
+	if err == nil || action != "install" && action != "remove" {
+		return err
+	}
+	if errors.Is(err, errBusy) {
+		return fmt.Errorf("Could not %s. Another plugin action is in progress.", action)
+	}
+	return fmt.Errorf("Could not %s. %s", action, strings.TrimPrefix(err.Error(), failedUpdate))
 }
 
 func (m *Manager) CheckPluginUpdates(ctx context.Context) error {
@@ -228,7 +279,7 @@ func (m *Manager) refreshList(ctx context.Context) error {
 	m.mu.Lock()
 	m.updates.catalog = catalog
 	for id := range m.updates.progress {
-		if id != m.updates.busy {
+		if id != m.updates.busy && (id == "" || m.updates.progress[id].action != "remove") {
 			delete(m.updates.progress, id)
 		}
 	}

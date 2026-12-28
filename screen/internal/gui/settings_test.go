@@ -75,7 +75,7 @@ func TestSettingsTabs(t *testing.T) {
       general: [general, look, batterySection(s)],
       devices: [devicesSection()],
       games: [switchingSection(s)],
-      plugins: [pluginsSection()],
+      plugins: [pluginsSection(), window.CommanderPluginUpdates.get(pluginControls())],
       files: [files]
     };
 `

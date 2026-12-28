@@ -4,7 +4,9 @@ package plugin
 
 import (
 	"os"
+	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 
 	"golang.org/x/sys/windows"
@@ -60,4 +62,23 @@ func TestWindowsRefusals(t *testing.T) {
 			t.Errorf("%d: %q, want %q", errno, got, want)
 		}
 	}
+}
+
+func TestRemovalWhileAFileIsHeld(t *testing.T) {
+	m, store := fakeUpdate(t, true, true, "normal")
+	waitFor(t, "running", &logs{}, func() bool { return info(m, "fake").Status == StatusRunning })
+	save := filepath.Join(pluginDir(m.o.Dir), DataFolder, "save")
+	f, err := OpenHeld(save)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	before := store.get("fake")
+	if err := m.RemovePlugin(t.Context(), "fake"); err == nil || !strings.HasPrefix(err.Error(), "Could not remove. ") {
+		t.Fatal(err)
+	}
+	if store.get("fake") != before || !info(m, "fake").On || read(t, save) != "mine" {
+		t.Fatal("the locked plugin changed")
+	}
+	waitFor(t, "running again", &logs{}, func() bool { return info(m, "fake").Status == StatusRunning })
 }

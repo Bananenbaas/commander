@@ -114,9 +114,10 @@ itself: Commander draws the pictures, sets the lighting, and sends everything.
 A plugin is a folder in `plugins\` of the configuration folder with a
 `plugin.toml` that names its program. Commander starts it without a window
 and talks to it over its standard input and output, one JSON object per
-line. The protocol is in [`docs/PLUGINS.md`](docs/PLUGINS.md). Find plugins and
-how to install them on the
+line. The protocol is in [`docs/PLUGINS.md`](docs/PLUGINS.md). In Settings, open Plugins and
+select Check now under Get plugins. Select Install on a plugin from the
 [Commander plugins](https://github.com/Bananenbaas/commander-plugins) page.
+You can also put a plugin's folder in `plugins\` yourself.
 
 Every plugin is off until you turn it on yourself in Settings. A plugin has the
 same access to your PC that you have, so only turn on plugins you trust.
@@ -276,8 +277,8 @@ Settings turns the KB7 check on or off; until you choose, it follows the other
 one. Each check runs once a day; the KB7 check tries again after an hour when it
 fails. The requests contain only Commander's name,
 and for GitHub its version. Commander doesn't send usage data or crash reports.
-Commander fetches the plugin list only when you select Check now under Plugins
-on the Updates page or choose to update a plugin.
+Commander fetches the plugin list only when you select Check now for plugins
+in Settings or on Updates, or select Install or Update for a plugin.
 GitHub Actions builds every download of this release from the public source code.
 
 Commander doesn't send anything else unless you ask it to.

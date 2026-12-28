@@ -1658,7 +1658,10 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
   overflow-wrap: anywhere;
 }
 .field.plugin > .row:has(> .plugin-name) > .toggle { flex: none; }
-.plugin-log { overflow-wrap: anywhere; }
+.plugin-log, .field.plugin { overflow-wrap: anywhere; }
+.field.plugin > .bsmall { margin-top: var(--s3); }
+.get-plugins .update-head { grid-column: 1 / -1; }
+.field.plugin .bsmall[aria-busy="true"], .get-plugins .bsmall[aria-busy="true"] { opacity: 1; }
 
 /* Settings: the panel of the tab that shows, its cards in rows over the
    page's width, up to 1100 px, in the order of the tab. Two short cards
