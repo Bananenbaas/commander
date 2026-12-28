@@ -12,7 +12,7 @@ import (
 const (
 	notSetText = "This part can go dark when another part has a moving effect, such as Breathing or Color cycle. Give it an effect of its own to light it."
 
-	boardRows = `Array.from(document.querySelectorAll("#main .lpartlist > .lpart")).map(function (row) {
+	boardRows = `Array.from(document.querySelectorAll("#main .mbstage .lpart")).map(function (row) {
 	var marks = Array.from(row.querySelectorAll(".bhelp > button"));
 	return {
 		title: row.querySelector(".lpart-title").textContent,
@@ -34,18 +34,21 @@ type boardRow struct {
 	Inside      int
 }
 
-func boardWithPartsNotSet(t *testing.T, s screen) *page {
+func boardZones(t *testing.T) []object {
 	t.Helper()
 	var state struct{ Motherboard struct{ Zones []object } }
 	if err := json.Unmarshal([]byte(read(t, "testdata/answers/state.json")), &state); err != nil {
 		t.Fatal(err)
 	}
-	zones := state.Motherboard.Zones
+	return state.Motherboard.Zones
+}
+
+func boardWithPartsNotSet(t *testing.T, s screen) *page {
+	t.Helper()
+	zones := boardZones(t)
 	zones[1]["effect"], zones[len(zones)-1]["effect"] = "", ""
 	s.setup = object{"state": object{"motherboard": object{"zones": zones}}}
-	p := open(t, s)
-	p.visitTab("motherboard", "")
-	return p
+	return boardPage(t, s)
 }
 
 func (p *page) ringOf(pseudo string) (ring string) {
@@ -59,9 +62,9 @@ func TestQuestionMarkAtAPartThatIsNotSet(t *testing.T) {
 	var rows []boardRow
 	p.js(boardRows, &rows)
 	var order []string
-	for i, r := range rows {
+	for _, r := range rows {
 		want := []string{}
-		if i == 1 || i == len(rows)-1 {
+		if r.Keys[0] == "motherboard:zone:io_cover" || r.Keys[0] == "motherboard:zone:led_c" {
 			same(t, "the summary of "+r.Title, r.Sum, "Not set by Commander")
 			want = []string{"About " + r.Title + ": " + notSetText}
 		}
@@ -88,7 +91,7 @@ func TestQuestionMarkDoesNotSelectItsPart(t *testing.T) {
 	p := boardWithPartsNotSet(t, screen{})
 	var rows []boardRow
 	p.js(boardRows, &rows)
-	pick, mark := keyed(rows[1].Keys[0]), keyed(rows[1].Keys[1])
+	pick, mark := keyed(rows[0].Keys[0]), keyed(rows[0].Keys[1])
 	isOn := func() (on string) {
 		p.js(`document.querySelector(`+text(t, pick)+`).getAttribute("aria-pressed")`, &on)
 		return on
@@ -100,14 +103,15 @@ func TestQuestionMarkDoesNotSelectItsPart(t *testing.T) {
 	p.forward(ms(300))
 	p.click(pick)
 	same(t, "the part after a click on it", isOn(), "true")
-	p.click(keyed(rows[0].Keys[0]))
+	p.click(keyed(rows[1].Keys[0]))
+	p.drawn()
 	words := p.atItsMiddle("#main .lpart:has(.bhelp) .lpart-text")
 	p.mouse("Pressed", words, 1)
 	p.mouse("Released", words, 1)
 	same(t, "the part after a click on its words", isOn(), "true")
 	p.click(keyed("motherboard:effect:color"))
 	p.js(boardRows, &rows)
-	same(t, "the ? after the part got an effect", rows[1].Marks, []string{})
+	same(t, "the ? after the part got an effect", rows[0].Marks, []string{})
 }
 
 func TestQuestionMarkStandsBesideNotSet(t *testing.T) {
@@ -131,8 +135,10 @@ func TestQuestionMarkStandsBesideNotSet(t *testing.T) {
 				if gap := mark.Left - words.Right; gap < 4 || gap > 12 {
 					t.Errorf("%d wide: the ? stands %.0f px after its words", size.width, gap)
 				}
-				with, without := p.side("#main .lpart:has(.bhelp)"), p.side("#main .lpart:not(:has(.bhelp))")
-				near(t, "the height of a part with a ?", with.Bottom-with.Top, without.Bottom-without.Top)
+				card := p.side(row)
+				if mark.Right > card.Right || mark.Bottom > card.Bottom {
+					t.Error("the question mark stands outside its card")
+				}
 				name := fmt.Sprintf("motherboard not set %s %d", theme, size.width)
 				p.layout(t, name)
 				p.setFocus(row + ".bstep-q")

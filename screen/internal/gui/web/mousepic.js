@@ -431,6 +431,24 @@
     });
   }
 
+  function traceD(pts) {
+    var way = pts.filter(function (p, i) {
+      return !i || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) > 0.5;
+    });
+    return way.map(function (p, i) {
+      var a = way[i - 1];
+      var b = way[i + 1];
+      if (!a || !b) {
+        return (a ? "L" : "M") + f1(p[0]) + " " + f1(p[1]);
+      }
+      return [a, b].map(function (q) {
+        var len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        var c = Math.min(6, len / 2) / len;
+        return "L" + f1(p[0] + (q[0] - p[0]) * c) + " " + f1(p[1] + (q[1] - p[1]) * c);
+      }).join("");
+    }).join("");
+  }
+
   // stage makes the stage of a mouse's page: the drawing in the middle,
   // each part's summary on its side at the part's height, and a line from
   // the part to its summary. opts: items [{key, node}] (a summary per part;
@@ -444,8 +462,10 @@
     var svg = node("svg", { "class": "mpic", "aria-hidden": "true", focusable: "false" });
     box.appendChild(svg);
     var pic = node("g", {}, svg);
-    var sh = draw(pic, model, opts);
-    var lines = node("g", {}, svg);
+    var view = opts.view || VIEW;
+    var edges = opts.edges || [MID - OUTLINE.w / 2, MID + OUTLINE.w / 2];
+    var sh = (opts.draw || draw)(pic, model, opts);
+    var lines = node("g", { "pointer-events": "none" }, svg);
 
     var items = (opts.items || []).filter(function (it) {
       return !!sh[it.key];
@@ -470,17 +490,18 @@
         return;
       }
       var pad = 6;
-      var s = (H - 2 * pad) / VIEW.h;
-      var tx = W / 2 - (VIEW.x + VIEW.w / 2) * s;
-      var ty = pad - VIEW.y * s;
-      pic.setAttribute("transform", "translate(" + f1(tx) + " " + f1(ty) + ") scale(" + (Math.round(s * 10000) / 10000) + ")");
-      // The run of a line beside the drawing, the room between that and a
-      // summary, and the room at the stage's edge.
       var run = 14;
       var gap = 18;
-      var edge = 14;
-      var busL = tx + (MID - OUTLINE.w / 2) * s - run;
-      var busR = tx + (MID + OUTLINE.w / 2) * s + run;
+      var edge = opts.edge || 14;
+      var s = (H - 2 * pad) / view.h;
+      if (opts.label) {
+        s = Math.min(s, Math.max(0.7, (W - 2 * (run + gap + edge + opts.label)) / (edges[1] - edges[0])));
+      }
+      var tx = W / 2 - (edges[0] + edges[1]) / 2 * s;
+      var ty = (H - view.h * s) / 2 - view.y * s;
+      pic.setAttribute("transform", "translate(" + f1(tx) + " " + f1(ty) + ") scale(" + (Math.round(s * 10000) / 10000) + ")");
+      var busL = tx + edges[0] * s - run;
+      var busR = tx + edges[1] * s + run;
       var width = Math.max(96, Math.min(300, busL - gap - edge));
       items.forEach(function (it) {
         var w = width + "px";
@@ -495,7 +516,8 @@
         }).map(function (it) {
           return {
             it: it, h: it.node.offsetHeight,
-            ax: tx + it.part.start[0] * s, ay: ty + it.part.start[1] * s
+            ax: it.part.start && tx + it.part.start[0] * s,
+            ay: ty + (it.part.start ? it.part.start[1] : it.part.y) * s
           };
         });
         place(list, pad, H - pad, 8);
@@ -512,8 +534,21 @@
           var ly = o.top + o.h / 2;
           var bus = dir < 0 ? busL : busR;
           var lx = dir < 0 ? busL - gap : busR + gap;
+          if (o.it.part.lines) {
+            o.it.part.lines.forEach(function (n) {
+              var pts = n.pts.map(function (p) {
+                return [tx + p[0] * s, ty + p[1] * s];
+              });
+              var dots = n.both ? [pts[0], pts[pts.length - 1]] : [pts[0]];
+              if (n.open) {
+                pts.push([bus, pts[pts.length - 1][1]], [bus, ly], [lx, ly]);
+              }
+              paths.push({ key: o.it.key, dots: dots, d: traceD(pts) });
+            });
+            return;
+          }
           paths.push({
-            key: o.it.key, x: o.ax, y: o.ay,
+            key: o.it.key, dots: [[o.ax, o.ay]],
             d: "M" + f1(o.ax) + " " + f1(o.ay) + "H" + f1(bus) + "L" + f1(lx) + " " + f1(ly)
           });
         });
@@ -529,7 +564,9 @@
       paths.forEach(function (p) {
         var on = p.key === opts.selected;
         node("path", { d: p.d, "class": "mp-line" + (on ? " on" : "") }, lines);
-        node("circle", { cx: f1(p.x), cy: f1(p.y), r: "2.5", "class": "mp-dot" + (on ? " on" : "") }, lines);
+        p.dots.forEach(function (c) {
+          node("circle", { cx: f1(c[0]), cy: f1(c[1]), r: "2.5", "class": "mp-dot" + (on ? " on" : "") }, lines);
+        });
       });
     }
 
@@ -560,6 +597,7 @@
   }
 
   window.CommanderMousePic = {
+    node: node,
     MODELS: MODELS,
     CYCLE: CYCLE,
     cycleLook: cycleLook,

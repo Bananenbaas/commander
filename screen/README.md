@@ -209,6 +209,10 @@ state, and for the KB7 and the DisplayPad also the active game profile. Today th
   tabs are described below.
 - **G703**: the Logitech G703 LIGHTSPEED mouse, with the tabs Buttons,
   Sensitivity and Advanced (below).
+- **Motherboard**: on the Gigabyte X570 AORUS MASTER, select a light on the
+  drawing or its card to change its effect. Both connectors of a pair share
+  one setting. If the drawing does not fit, select a card. Save applies the
+  changes to the board.
 - **Desktop and each game**: a game profile page, edited and saved like the
   others (below).
 - **Settings**: Start with Windows, Check for updates automatically, the theme

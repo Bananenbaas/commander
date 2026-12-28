@@ -1268,28 +1268,8 @@
       }
       // A list, one line each with its sign in front: the effect with its
       // color, the speed with a gauge, the brightness with a bulb.
-      var list = el("span", "mplist");
-      list.appendChild(sumLine(dot(z.color, z.effect === "cycle"), name));
-      if (speedEnds(z.effect)) {
-        list.appendChild(sumLine(sign("speed"), speedLine(z.effect, z.periodMs)));
-      }
-      list.appendChild(sumLine(sign("brightness"), brightnessLine(l.level)));
-      return [list];
-    }
-
-    function sign(kind) {
-      var box = el("span", "ldots");
-      if (PIC) {
-        box.appendChild(PIC.icon(kind));
-      }
-      return box;
-    }
-
-    function sumLine(mark, text) {
-      var row = el("span", "mprow");
-      row.appendChild(mark);
-      row.appendChild(kit.words(text));
-      return row;
+      var speed = speedEnds(z.effect) ? speedLine(z.effect, z.periodMs) : "";
+      return kit.lamp(z, name, speed, brightnessLine(l.level));
     }
 
     // effectCard is the Effect card of zone i of a part: "Same as the logo"

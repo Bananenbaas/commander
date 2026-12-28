@@ -14,6 +14,25 @@
   var NOT_SET_HELP = "This part can go dark when another part has a moving effect, such as Breathing or Color cycle. Give it an effect of its own to light it.";
   var FIELDS = ["effect", "color", "brightness", "speed"];
   var SPEEDS = 5;
+  var BREATHS = [3400, 2600, 1800, 1400, 1000];
+  var CYCLES = [32200, 14000, 8400, 5600, 2800];
+
+  function periodOf(effect, speed) {
+    var step = Math.min(SPEEDS, Math.max(1, Number(speed) || 1)) - 1;
+    return (effect === "cycle" ? CYCLES : BREATHS)[step];
+  }
+
+  function speedLine(effect, speed) {
+    var seconds = periodOf(effect, speed) / 1000;
+    if (seconds === 1) {
+      return "One breath every second";
+    }
+    return (effect === "cycle" ? "One cycle every " : "One breath every ") + seconds + " seconds";
+  }
+
+  function percent(value) {
+    return value + "%";
+  }
 
   function fusionLines(n) {
     return ["RGB Fusion is controlling " + n.inSentence(DEVICE) + ".", "Close RGB Fusion to use " + n.inSentence(DEVICE) + " in Commander."];
@@ -32,11 +51,11 @@
     return found ? found.label : NOT_SET;
   }
 
-  function saysOf(z, kit) {
+  function saysOf(z, kit, can) {
     var name = effectName(z.effect);
     var sum = [kit.words(name)];
-    if (z.effect && z.effect !== "off") {
-      sum.unshift(kit.dot(z.color, z.effect === "cycle"));
+    if (name !== NOT_SET && z.effect !== "off") {
+      sum = kit.lamp(z, name, can.speed && speedLine(z.effect, z.speed), can.brightness && percent(z.brightness));
     }
     return {
       sum: sum,
@@ -44,10 +63,56 @@
     };
   }
 
+  function zoneCard(el, kit, opts) {
+    function part(z) {
+      var can = opts.adjusts(z.effect);
+      return kit.part(Object.assign(saysOf(z, kit, can), {
+        key: DEVICE + ":zone:" + z.id,
+        id: DEVICE + "-zone-" + z.id,
+        title: z.label,
+        on: z.id === opts.selected,
+        clip: true,
+        off: opts.locked,
+        onPick: function () {
+          opts.onPick(z.id);
+        }
+      }));
+    }
+
+    var box = el("div", "lstage mpstagecard mbstage");
+    var list = el("div", "lpartlist");
+    var lit = Object.create(null);
+    var items = opts.zones.map(function (z) {
+      var card = part(z);
+      list.appendChild(card);
+      if (z.effect && z.effect !== "off" && effectName(z.effect) !== NOT_SET) {
+        lit[z.id] = {
+          effect: z.effect, color: z.color, level: z.brightness,
+          period: periodOf(z.effect, z.speed), hold: 200
+        };
+      }
+      return { key: z.id, node: card };
+    });
+    box.appendChild(list);
+    var ids = opts.zones.map(function (z) {
+      return z.id;
+    });
+    var model = window.CommanderBoardModel && window.CommanderBoardModel.drawing(opts.product, ids);
+    var drawing = null;
+    if (model) {
+      drawing = window.CommanderBoardPic.observe(box, model, {
+        wide: opts.wide, items: items, lit: lit, selected: opts.selected, locked: opts.locked, onPick: opts.onPick
+      });
+    }
+    return { node: box, drawing: drawing };
+  }
+
   function create(api) {
     var el = api.el;
     var names = api.names;
     var kit = window.CommanderLightParts.create(el);
+    var drawing = null;
+    var isWide = true;
     var pg = { zone: "", drafts: {}, saving: null, heldBy: null, note: "", waits: false, connected: false, error: "", dirty: false, drawn: "", wasHeld: false };
 
     var saves = window.CommanderPageSave.create(api, DEVICE, {
@@ -152,23 +217,22 @@
       draw();
     }
 
-    function zoneCard(zone) {
-      var box = kit.card("lparts", "Lighting");
-      var list = el("div", "lpartlist");
-      zones().forEach(function (z) {
-        list.appendChild(kit.part(Object.assign(saysOf(z, kit), {
-          key: DEVICE + ":zone:" + z.id,
-          id: DEVICE + "-zone-" + z.id,
-          title: z.label,
-          on: z.id === zone.id,
-          onPick: function () {
-            pg.zone = z.id;
-            draw();
-          }
-        })));
+    function moduleInfo() {
+      return (state().modules || []).find(function (m) {
+        return m.id === DEVICE;
       });
-      box.appendChild(list);
-      return box;
+    }
+
+    function product() {
+      var own = moduleInfo();
+      return own ? str(own.product) : "";
+    }
+
+    function choose(id) {
+      if (!locked()) {
+        pg.zone = id;
+        draw();
+      }
     }
 
     function effectCard(zone) {
@@ -230,7 +294,9 @@
     }
 
     function speedField(zone) {
-      var made = range("speed", 1, SPEEDS, zone, String);
+      var made = range("speed", 1, SPEEDS, zone, function (v) {
+        return speedLine(zone.effect, v);
+      });
       var row = el("div", "row lrange-row");
       row.appendChild(el("span", "muted", "Slow"));
       row.appendChild(made.input);
@@ -239,9 +305,7 @@
     }
 
     function brightnessField(zone) {
-      var made = range("brightness", 1, 100, zone, function (v) {
-        return v + "%";
-      });
+      var made = range("brightness", 1, 100, zone, percent);
       var row = el("div", "row lrange-row");
       row.appendChild(made.input);
       row.appendChild(made.value);
@@ -273,10 +337,9 @@
     }
 
     function dock(zone) {
-      var box = el("div", "ldock leven");
+      var box = el("div", "ldock leven mbdock");
       var effect = effectCard(zone);
       var own = ownCard(zone);
-      box.appendChild(zoneCard(zone));
       box.appendChild(effect);
       if (own) {
         box.appendChild(own);
@@ -310,6 +373,12 @@
       }
       var zone = selected();
       if (zone) {
+        var stage = zoneCard(el, kit, {
+          wide: isWide, zones: zones(), product: product(), adjusts: adjusts,
+          selected: zone.id, locked: locked(), onPick: choose
+        });
+        drawing = stage.drawing;
+        panel.appendChild(stage.node);
         panel.appendChild(dock(zone));
       }
       panel.appendChild(status);
@@ -325,7 +394,15 @@
     function redraw() {
       var focused = document.activeElement;
       var key = focused && node.contains(focused) ? focused.getAttribute("data-key") : null;
+      if (drawing) {
+        isWide = drawing.isWide();
+        drawing.stop();
+        drawing = null;
+      }
       node.replaceChildren.apply(node, parts());
+      if (drawing) {
+        drawing.layout();
+      }
       var line = pg.error || pg.note;
       if (status.textContent !== line) {
         status.textContent = line;
@@ -357,7 +434,7 @@
     function draw() {
       renewNote();
       var now = JSON.stringify([
-        zones(), pg.zone, held(), locked(), !!board().connected, str(board().loadError), board().adjusts,
+        product(), zones(), pg.zone, held(), locked(), !!board().connected, str(board().loadError), board().adjusts,
         names.bare(DEVICE), names.inSentence(DEVICE), pg.note, pg.error, refusalText()
       ]);
       if (now !== pg.drawn) {
@@ -448,9 +525,7 @@
     return {
       node: node,
       lead: function () {
-        var own = (state().modules || []).filter(function (m) {
-          return m.id === DEVICE;
-        })[0];
+        var own = moduleInfo();
         return own ? str(own.lead) : "";
       },
       draw: function () {
