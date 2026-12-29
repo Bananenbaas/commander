@@ -15,6 +15,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Updates can show what's new for the KB7 and tell you when Turtle Beach has an update. You install it yourself with Swarm II.
 
 ### Changed
+- The device test starts the report with a short summary for each device.
+  It checks the Stream Deck key twice and keeps the full key reports.
+  It records the colors you see on each Gigabyte IT5711 zone.
+  It asks which channels or lighting headers you use and skips empty ones.
+  The Razer BlackWidow V4 gets only the key lighting test.
 - The log: when one of the keys F13 to F24, often used for push to talk, stays down for
   more than a minute, or Windows still sees it down after it was released, the log says so.
   Apart from these, it only notes a Windows, Ctrl, Alt, or Shift key that stays down.

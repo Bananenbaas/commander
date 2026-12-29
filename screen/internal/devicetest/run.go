@@ -53,7 +53,7 @@ type System struct {
 	List       func() ([]device.HIDCollection, error)
 	Open       func(device.HIDCollection, Use) (Handle, error)
 	Programs   func() ([]string, error)
-	Report     func(name string) (io.WriteCloser, error)
+	Report     func(name string) (ReportFile, error)
 	OpenURL    func(address string) error
 	ShowReport func(name string) error
 	Now        func() time.Time
@@ -65,14 +65,16 @@ type System struct {
 }
 
 type runner struct {
-	ctx   context.Context
-	sys   System
-	rep   *report
-	name  string
-	jobs  []*job
-	done  int
-	used  int
-	ended bool
+	ctx    context.Context
+	sys    System
+	rep    *report
+	name   string
+	jobs   []*job
+	done   int
+	used   int
+	ended  bool
+	inputs map[string]int
+	times  map[int][]string
 
 	watching *watching
 	owed     *Watch
@@ -192,6 +194,7 @@ func (r *runner) leftOut(j *job) (out bool, err error) {
 		err = r.startAgain(w, true)
 	}
 	j.over = true
+	j.reason = "the test stopped to protect the cooler"
 	r.both(fmt.Sprintf(textDeviceSkipped, j.name))
 	return true, err
 }
@@ -328,12 +331,15 @@ func (r *runner) one(j *job, final bool) (aside bool, err error) {
 		}
 		r.note("Left out.")
 	case errors.Is(err, errTrouble):
+		j.reason = "the test stopped to protect the cooler"
 		if err := r.startAgain(j.dev.Watch, true); err != nil {
 			return false, err
 		}
 	case errors.Is(err, errGivenUp):
+		j.reason = "the device refused two commands in a row"
 		r.both(fmt.Sprintf(textGivenUp, j.name, j.whatOf(max(j.next-1, 0))))
 	case errors.Is(err, errUnknown):
+		j.reason = "the answer was unexpected"
 		r.both(fmt.Sprintf(textUnknown, j.name))
 		r.note("Cause: %s", r.outside(err.Error()))
 	default:
@@ -359,6 +365,7 @@ func (r *runner) test(j *job, final bool) error {
 			return err
 		}
 		if !again {
+			j.reason = "you chose to skip this device"
 			return errAside
 		}
 		if unset {
@@ -438,7 +445,21 @@ func (r *runner) pass(j *job) error {
 	if err := r.connect(j); err != nil {
 		return err
 	}
+	j.reason = ""
+	if j.dev.Channels > 0 && !j.selected {
+		if err := r.connections(j); err != nil {
+			return err
+		}
+	}
 	for ; j.next < len(j.dev.Zones); r.advance(j) {
+		if j.dev.AskStrips && j.dev.Zones[j.next].Strip && !j.selected {
+			if err := r.strips(j); err != nil {
+				return err
+			}
+		}
+		if j.skipped(j.next) {
+			continue
+		}
 		err := r.zone(j)
 		var refused *DeviceError
 		if errors.As(err, &refused) {
@@ -590,6 +611,11 @@ func (r *runner) present(j *job) bool {
 
 func (r *runner) zone(j *job) error {
 	z := j.dev.Zones[j.next]
+	delete(j.brief, j.next)
+	j.results[j.next] = textNotTested
+	if z.EachColor {
+		return r.zoneColors(j, z)
+	}
 	if z.Guide != nil {
 		return r.guided(j, z)
 	}
@@ -666,88 +692,14 @@ func (r *runner) total() int {
 	n := r.done
 	for _, j := range r.jobs {
 		if !j.over && !r.lost[j.dev.Watch] {
-			n += stepsOf(j.dev.Zones[j.next:])
+			for i := j.next; i < len(j.dev.Zones); i++ {
+				if !j.skipped(i) {
+					n += len(j.dev.Zones[i].Shows)
+				}
+			}
 		}
 	}
 	return n
-}
-
-func (r *runner) guided(j *job, z Zone) error {
-	line := fmt.Sprintf(textStepOf, r.step(0), r.total(), z.Name)
-	r.say("")
-	r.note("")
-	r.note("%s %s", r.clock(), line)
-	if err := r.wait(line + " " + textGoOn); err != nil {
-		return err
-	}
-	if z.Guide.Note != "" {
-		r.note("%s", z.Guide.Note)
-	}
-	if err := r.show(j, z.Shows[0]); err != nil {
-		return err
-	}
-	var results []string
-	if z.Guide.Listen != nil {
-		result, err := r.listen(j, *z.Guide.Listen)
-		if err != nil {
-			return err
-		}
-		results = append(results, result)
-	}
-	for _, q := range z.Guide.Asks {
-		a, err := r.question(q)
-		if err != nil {
-			return err
-		}
-		results = append(results, q.Name+a.Result)
-		if a.Last {
-			break
-		}
-	}
-	j.results[j.next] = strings.Join(results, "; ")
-	return nil
-}
-
-func (r *runner) listen(j *job, l Listen) (string, error) {
-	r.say(l.Prompt)
-	b, err := j.gate.hear(l)
-	if err != nil {
-		return "", err
-	}
-	if b == nil {
-		r.say(l.Nothing)
-		r.note("%s %s", r.clock(), l.Nothing)
-		return textNothingHeard, nil
-	}
-	told := l.Result(b)
-	r.say(told.Screen)
-	r.note("%s", told.Report)
-	return told.Result, nil
-}
-
-func (r *runner) question(q Question) (Answer, error) {
-	r.note("%s Question: %s", r.clock(), q.Text)
-	shown := r.sys.Now()
-	for {
-		r.say(q.Prompt)
-		l, err := r.line(shown, q.Dry)
-		if err != nil {
-			return Answer{}, err
-		}
-		a := q.Read(l)
-		if a.Result == "" {
-			continue
-		}
-		if a.Words {
-			words, err := r.words(textDescribe)
-			if err != nil {
-				return Answer{}, err
-			}
-			a.Result += ": " + words
-		}
-		r.note("%s Answer: %s", r.clock(), a.Result)
-		return a, nil
-	}
 }
 
 func (r *runner) showZone(j *job, z Zone) error {
@@ -784,8 +736,14 @@ func (r *runner) shows(j *job, z Zone) (again bool, err error) {
 			return false, r.dark(j, z)
 		}
 	}
-	if z.NoQuestion {
-		j.results[j.next] = textNotAsked
+	if z.AllZones {
+		r.note("%s Question: %s", r.clock(), textAllLights)
+		words, err := r.words(textAllLights)
+		if err != nil {
+			return false, err
+		}
+		j.results[j.next] = words
+		r.note("%s Answer: %s", r.clock(), words)
 		return false, nil
 	}
 	result, again, err := r.ask(z)
@@ -901,7 +859,6 @@ func (r *runner) ask(z Zone) (result string, again bool, err error) {
 			continue
 		}
 		result = answers[rest[0]-'1']
-		where := z.Where && result != textAnswerSome && result != textAnswerNone
 		more := map[string]string{textAnswerOther: textWhichColors, textAnswerSome: textWhichLights, textAnswerElse: textDescribe}[result]
 		if more != "" {
 			words, err := r.words(more)
@@ -909,13 +866,6 @@ func (r *runner) ask(z Zone) (result string, again bool, err error) {
 				return "", false, err
 			}
 			result += ": " + words
-		}
-		if where {
-			place, err := r.words(textWhere)
-			if err != nil {
-				return "", false, err
-			}
-			result += fmt.Sprintf(textPlace, place)
 		}
 		if photo {
 			result += " (photo taken)"
@@ -1034,7 +984,7 @@ func (r *runner) finish(err error) int {
 		r.both(textFailed)
 		r.note("Cause: %s", r.outside(err.Error()))
 	}
-	r.summary()
+	r.detailsByStep()
 	if r.sys.Dry {
 		if err != nil {
 			return 1
@@ -1043,7 +993,10 @@ func (r *runner) finish(err error) int {
 	}
 	if r.rep.err == nil {
 		r.note("")
-		r.note("%s", textEnd)
+		r.prependSummary()
+		if r.rep.err == nil {
+			r.note("%s", textEnd)
+		}
 	}
 	r.rep.close()
 	r.say("")
@@ -1056,18 +1009,18 @@ func (r *runner) finish(err error) int {
 		r.offerPage()
 	}
 	r.waitToClose()
-	if err != nil {
+	if err != nil || r.rep.err != nil {
 		return 1
 	}
 	return 0
 }
 
-func (r *runner) summary() {
+func (r *runner) detailsByStep() {
 	if len(r.jobs) == 0 {
 		return
 	}
 	r.note("")
-	r.note("Summary")
+	r.note("Results by step")
 	for _, j := range r.jobs {
 		if !j.color {
 			result := textNotRead
@@ -1079,10 +1032,7 @@ func (r *runner) summary() {
 		}
 		r.note("%s:", j.label())
 		for i, z := range j.dev.Zones {
-			result := j.results[i]
-			if result == textNotTested && j.shown[i] {
-				result = textNotFinished
-			}
+			result := j.result(i)
 			r.note("  %s: %s", z.Name, result)
 		}
 	}
@@ -1255,7 +1205,20 @@ func (r *runner) exchange(e exchange) {
 		r.say(e.dry(what))
 		return
 	}
-	line := fmt.Sprintf("%s %s %s report", r.clock(), what, e.kind)
+	at := r.clock()
+	line := fmt.Sprintf("%s %s %s report", at, what, e.kind)
+	if e.keyReport {
+		id, seen := r.inputs[string(e.data)]
+		if !seen {
+			id = len(r.inputs) + 1
+			r.inputs[string(e.data)] = id
+		}
+		r.times[id] = append(r.times[id], at)
+		if seen {
+			return
+		}
+		line = fmt.Sprintf("%s Input report %d, %s %s report", at, id, what, e.kind)
+	}
 	if len(e.data) > 0 {
 		line += " " + e.hex()
 	}

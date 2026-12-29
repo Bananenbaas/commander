@@ -67,7 +67,8 @@ func streamDeckDevices() []Device {
 		Never:   deckNever(),
 		Example: deckExample(),
 	}
-	d.Zones[0].Guide.Listen = deckListen()
+	d.Zones[0].Guide.Listen = deckListen(textDeckPress, textDeckBefore)
+	d.Zones[3].Guide.Listen = deckListen(textDeckAgain, textDeckListenAgain)
 	for _, id := range streamdeck.Reads {
 		d.Reads = append(d.Reads, Read{
 			Name:    streamdeck.ReadName(id),
@@ -117,7 +118,7 @@ func deckUpload(name string, key byte, picture []byte, asks ...Question) Zone {
 	return z
 }
 
-func deckListen() *Listen {
+func deckListen(prompt, stage string) *Listen {
 	example := make([]byte, streamdeck.KeyReportLen)
 	example[0], example[2], example[4] = 0x01, streamdeck.KeyCount, 0x01
 	pressed := func(report []byte) []int {
@@ -128,9 +129,15 @@ func deckListen() *Listen {
 		Answer:  Packet{Kind: device.InputReport, Bytes: []byte{0x01, 0x00}},
 		Wait:    20 * time.Second,
 		Shown:   streamdeck.KeyReportLen,
-		Prompt:  textDeckPress,
+		Prompt:  prompt,
+		Stage:   stage,
 		Nothing: textDeckNoPress,
-		Heard:   func(report []byte) bool { return len(pressed(report)) > 0 },
+		Release: textDeckRelease,
+		Valid: func(report []byte) bool {
+			return len(report) >= streamdeck.KeyReportLen && report[2] == streamdeck.KeyCount && report[3] == 0
+		},
+		Extra: func(report []byte) bool { return !zero(report[streamdeck.KeyReportLen:]) },
+		Heard: func(report []byte) bool { return len(pressed(report)) > 0 },
 		Result: func(report []byte) Told {
 			keys := pressed(report)
 			places := make([]string, len(keys))

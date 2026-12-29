@@ -41,11 +41,28 @@ var razerServices = []Program{
 	{Name: "Razer Central Service", Exact: []string{"razercentralservice"}},
 }
 
-func razerDevices() []Device { return []Device{razerBasilisk(), razerBlackWidow()} }
+type stripStatus int
+
+const (
+	askStrips stripStatus = iota
+	noStrips
+	hasStrips
+)
+
+const blackWidowProduct = 0x0287
+
+var razerStrips = map[uint16]stripStatus{
+	0x0099:            hasStrips,
+	blackWidowProduct: noStrips,
+}
+
+func razerDevices() []Device {
+	return []Device{razerBasilisk(), razerBlackWidow()}
+}
 
 func razerBasilisk() Device {
 	const strip, wheel, logo byte = 0x00, 0x01, 0x04
-	return Device{
+	d := Device{
 		Name: textBasilisk, Vendor: razerVendor, Product: 0x0099,
 		Match: func(c device.HIDCollection) bool {
 			return c.Interface == 3 && c.UsagePage == 0x0c && c.Usage == 0x01
@@ -67,18 +84,24 @@ func razerBasilisk() Device {
 		Zones: []Zone{
 			razerZonePart(textLogo, 0, 1, logo),
 			razerZonePart(textScrollWheel, 1, 1, wheel),
-			razerZonePart(textLightStrip, 2, 9, strip),
+			stripZone(razerZonePart(textLightStrip, 2, 9, strip)),
 		},
 		WayBack: fmt.Sprintf(textRazerBack, textMouse),
 		Never:   razerNever(),
 		Example: razerExample(0x0099),
 	}
+	setStrips(&d, razerStrips[d.Product])
+	return d
 }
 
 func razerBlackWidow() Device {
+	return keyboardParts(razerStrips[blackWidowProduct])
+}
+
+func keyboardParts(strips stripStatus) Device {
 	const backlight byte = 0x05
-	return Device{
-		Name: textBlackWidow, Vendor: razerVendor, Product: 0x0287,
+	d := Device{
+		Name: textBlackWidow, Vendor: razerVendor, Product: blackWidowProduct,
 		Match: func(c device.HIDCollection) bool {
 			older, newer := c.UsagePage == 0x01 && c.Usage == 0x00, c.UsagePage == 0x0c && c.Usage == 0x01
 			return c.Interface == 3 && c.FeatureLen == razerLen && (older || newer)
@@ -102,12 +125,27 @@ func razerBlackWidow() Device {
 		},
 		Zones: []Zone{
 			razerRowsPart(textKeys, 0, keyboardKeyRows-1, 0, keyboardColumns, backlight),
-			razerRowsPart(textLeftStrip, keyboardStripRow, keyboardStripRow, 0, keyboardStripLEDs, backlight),
-			razerRowsPart(textRightStrip, keyboardStripRow, keyboardStripRow, keyboardStripLEDs, keyboardStripLEDs, backlight),
+			stripZone(razerRowsPart(textLeftStrip, keyboardStripRow, keyboardStripRow, 0, keyboardStripLEDs, backlight)),
+			stripZone(razerRowsPart(textRightStrip, keyboardStripRow, keyboardStripRow, keyboardStripLEDs, keyboardStripLEDs, backlight)),
 		},
 		WayBack: fmt.Sprintf(textRazerBack, textKeyboard),
 		Never:   slices.Concat(razerKeyboardNever(), razerNever()),
-		Example: razerExample(0x0287),
+		Example: razerExample(blackWidowProduct),
+	}
+	setStrips(&d, strips)
+	return d
+}
+
+func stripZone(z Zone) Zone {
+	z.Strip = true
+	return z
+}
+
+func setStrips(d *Device, status stripStatus) {
+	if status == noStrips {
+		d.Zones = slices.DeleteFunc(d.Zones, func(z Zone) bool { return z.Strip })
+	} else if status == askStrips {
+		d.AskStrips = true
 	}
 }
 

@@ -174,7 +174,7 @@ func TestAReceiverIsNamedAfterItsMouse(t *testing.T) {
 	}
 	const mouse = "G703 LIGHTSPEED Wireless Gaming Mouse w/ HERO"
 	wants(t, "screen", b.out.String(), "1. Logitech receiver (046d:c539): read only\n", "Reading the Logitech receiver.", "The report now has the information from the "+mouse+".\n")
-	wants(t, "report", b.report.String(), "Device Logitech receiver (046d:c539), ", "\nWindows calls it: USB Receiver\n", "\nSummary\n"+mouse+" (046d:c539): read only\n")
+	wants(t, "report", b.report.String(), "Device Logitech receiver (046d:c539), ", "\nWindows calls it: USB Receiver\n", "\nResults by step\n"+mouse+" (046d:c539): read only\n")
 	if len(b.urls) != 1 || !strings.Contains(b.urls[0], "Device%20test%3A%20G703%20LIGHTSPEED") {
 		t.Errorf("page %q", b.urls)
 	}

@@ -35,14 +35,15 @@ func (e *DeviceError) Error() string { return e.What + ": " + e.Err.Error() }
 func (e *DeviceError) Unwrap() error { return e.Err }
 
 type exchange struct {
-	read   bool
-	kind   device.ReportKind
-	data   []byte
-	mask   []Span
-	shown  int
-	others int
-	facts  []string
-	err    error
+	read      bool
+	kind      device.ReportKind
+	data      []byte
+	mask      []Span
+	shown     int
+	others    int
+	keyReport bool
+	facts     []string
+	err       error
 }
 
 type hooks struct {
@@ -291,8 +292,15 @@ func (g *gate) hear(l Listen) ([]byte, error) {
 			g.hooks.note(exchange{read: true, kind: l.Answer.Kind, err: err})
 			return nil, &DeviceError{What: "listen", Err: err}
 		}
-		g.hooks.note(exchange{read: true, kind: l.Answer.Kind, data: bytes.Clone(b[:min(len(b), l.Shown)])})
-		if bytes.HasPrefix(b, l.Answer.Bytes) && l.Heard(b) {
+		if !bytes.HasPrefix(b, l.Answer.Bytes) || !l.Valid(b) {
+			continue
+		}
+		e := exchange{read: true, kind: l.Answer.Kind, data: bytes.Clone(b), keyReport: true}
+		if l.Extra(b) {
+			e.facts = []string{textDeckExtra}
+		}
+		g.hooks.note(e)
+		if l.Heard(b) {
 			return b, nil
 		}
 	}
