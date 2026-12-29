@@ -17,6 +17,15 @@
 - `readFilesOfOff` reads those files in `Refresh`, because no run does it for a plugin that is off.
 - `plug.ran` keeps the last press that ran each action, of every device. A press on a device that shows nothing has no `report`, and still takes the place of an earlier one on the DisplayPad.
 
+## Installing, updating, and removing
+
+- `updates.one` lets one action run at a time, and `updates.gate` keeps the plugins folder to itself. `alone` takes the gate only for the time that files move or a plugin stops and starts, the wait for its hello included. A download doesn't hold it. `replacement.look` therefore runs twice: before the download, and again once the gate is taken.
+- `control` gives these actions and the check Commander's own context, because the one of a call ends with its window. `Close` cancels them.
+- `UpdateInfo.Files` compares the fingerprint in the update history with the last one Commander made for another reason (`plug.files`). It never reads the files for this. So it is empty for a plugin that is off until it is turned on, and a change by hand shows only at the next start or switch.
+- `History.Before` is the fingerprint of the version in `backup/plugins`, but only when Commander installed that one too. Without it, going back to files that someone else put there would count as installed by Commander. A history without `Files` or `Back` is of an earlier version.
+- A backup folder that can't be used (`updates.noBackup`) refuses only what moves folders, until the next start. An unfinished exchange (`updates.broken`) holds its own plugin and refuses every action. `Refresh` keeps that plugin in the list, also when its folder is somewhere halfway.
+- `Exchange` is also the journal, so its fields keep their names, and a new field must mean "as before" when it is missing.
+
 ## Reading messages
 
 - `fields` reads every field on its own. With a struct, one example of the wrong type would lose the whole hello.

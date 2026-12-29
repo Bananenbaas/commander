@@ -4,9 +4,10 @@ package pluginupdate
 
 import (
 	"archive/zip"
-	"encoding/binary"
+	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -56,15 +57,8 @@ func TestBadArchives(t *testing.T) {
 				t.Fatal(err)
 			}
 			if name == "p/large" {
-				b, err := os.ReadFile(src)
-				if err != nil {
-					t.Fatal(err)
-				}
-				offset := strings.Index(string(b), "PK\x01\x02")
-				binary.LittleEndian.PutUint32(b[offset+24:], maxUnpacked+1)
-				if err := os.WriteFile(src, b, 0600); err != nil {
-					t.Fatal(err)
-				}
+				limitUnpacked = 0
+				defer func() { limitUnpacked = maxUnpacked }()
 			}
 			if err := Unpack(whole(t, src), filepath.Join(dir, "dst"), "p"); err == nil {
 				t.Fatal("extracted unsafe archive")
@@ -156,5 +150,66 @@ func TestFilesChangedAfterUnpacking(t *testing.T) {
 		if err := sameFiles(data, dst, "p"); (err == nil) != (name == "nothing") {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+func zipOf(t *testing.T, files map[string]string) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	z := zip.NewWriter(&b)
+	for name, content := range files {
+		w, err := z.Create(name)
+		if err == nil {
+			_, err = io.WriteString(w, content)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := z.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+func TestUnpackedSizeLimit(t *testing.T) {
+	limitUnpacked = 10
+	t.Cleanup(func() { limitUnpacked = maxUnpacked })
+	for _, c := range []struct {
+		name  string
+		files map[string]string
+		fine  bool
+	}{
+		{"at the limit", map[string]string{"p/a": "12345", "p/b": "12345"}, true},
+		{"one file over it", map[string]string{"p/a": "12345678901"}, false},
+		{"together over it", map[string]string{"p/a": "123456", "p/b": "12345"}, false},
+	} {
+		if err := Unpack(zipOf(t, c.files), filepath.Join(t.TempDir(), "dst"), "p"); (err == nil) != c.fine {
+			t.Errorf("%s: %v", c.name, err)
+		}
+	}
+}
+
+func TestUnpackedFilesReachTheDisk(t *testing.T) {
+	synced := map[string]bool{}
+	fail := false
+	syncFile = func(f *os.File) error {
+		synced[filepath.Base(f.Name())] = true
+		if fail {
+			return errors.New("the drive is gone")
+		}
+		return f.Sync()
+	}
+	t.Cleanup(func() { syncFile = (*os.File).Sync })
+	data := zipOf(t, map[string]string{"p/a": "1", "p/d/b": "2"})
+	if err := Unpack(data, filepath.Join(t.TempDir(), "dst"), "p"); err != nil {
+		t.Fatal(err)
+	}
+	if !synced["a"] || !synced["b"] || len(synced) != 2 {
+		t.Error(synced)
+	}
+	fail = true
+	if err := Unpack(data, filepath.Join(t.TempDir(), "dst"), "p"); err == nil {
+		t.Error("went on with files that may not be on the disk")
 	}
 }

@@ -150,7 +150,7 @@ var pageFiles = []string{
 	"motherboard.js",
 	"everestpic.js",
 	"everest.js",
-	"rename.css",
+	"rename.css", "pluginupdates.css",
 	"rename.js", "closing.js", "notices.js", "rowtips.js", "attention.js", "savebar.js", "savebar.css", "tips.js", "tips.css",
 	"buttons/page.css",
 	"buttons/popup.css",
@@ -218,7 +218,7 @@ var pageFiles = []string{
 }
 
 // textPages are the pages written by hand, checked for their content.
-var textPages = []string{"index.html", "app.css", "dock.css", "rename.css", "app.js", "calls.js", "pagesave.js", "common.js", "keys.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "duplicate.js", "kept.js", "games.js", "mixer.js", "screen.js", "defaults.js", "mousepic.js", "boardmodel.js", "boardpic.js", "lightparts.js", "mouse.js", "motherboard.js", "everestpic.js", "everest.js", "rename.js", "closing.js", "notices.js", "rowtips.js", "attention.js", "savebar.js", "savebar.css", "tips.js", "tips.css", "buttons/page.css", "buttons/popup.css", "buttons/loupe.css", "buttons/look.css", "buttons/picture.css", "buttons/does.css", "buttons/menu.css", "buttons/words.js", "buttons/draft.js", "buttons/crop.js", "buttons/work.js", "buttons/saves.js", "buttons/landing.js", "buttons/history.js", "buttons/edits.js", "buttons/sending.js", "buttons/store.js", "buttons/drawn.js", "buttons/signs.js", "buttons/fields.js", "buttons/sizes.js", "buttons/selection.js", "buttons/drag.js", "buttons/grid.js", "buttons/together.js", "buttons/cardlines.js", "buttons/cards.js", "buttons/offers.js", "buttons/search.js", "buttons/menuparts.js", "buttons/menulines.js", "buttons/menulist.js", "buttons/menu.js", "buttons/danger.js", "buttons/live.js", "buttons/fill.js", "buttons/value.js", "buttons/valuewords.js", "buttons/shows.js", "buttons/picture.js", "buttons/flips.js", "buttons/stage.js", "buttons/icons.js", "buttons/iconmenu.js", "buttons/mixed.js", "buttons/colors.js", "buttons/iconsize.js", "buttons/look.js", "buttons/severallook.js", "buttons/loupe.js", "buttons/record.js", "buttons/steps.js", "buttons/does.js", "buttons/goals.js", "buttons/place.js", "buttons/popupframe.js", "buttons/popupsave.js", "buttons/popupone.js", "buttons/popupseveral.js", "buttons/popup.js", "buttons/spotmenu.js", "buttons/commands.js", "buttons/page.js", "kb7buttons.js"}
+var textPages = []string{"index.html", "app.css", "dock.css", "rename.css", "pluginupdates.css", "app.js", "calls.js", "pagesave.js", "common.js", "keys.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "duplicate.js", "kept.js", "games.js", "mixer.js", "screen.js", "defaults.js", "mousepic.js", "boardmodel.js", "boardpic.js", "lightparts.js", "mouse.js", "motherboard.js", "everestpic.js", "everest.js", "rename.js", "closing.js", "notices.js", "rowtips.js", "attention.js", "savebar.js", "savebar.css", "tips.js", "tips.css", "buttons/page.css", "buttons/popup.css", "buttons/loupe.css", "buttons/look.css", "buttons/picture.css", "buttons/does.css", "buttons/menu.css", "buttons/words.js", "buttons/draft.js", "buttons/crop.js", "buttons/work.js", "buttons/saves.js", "buttons/landing.js", "buttons/history.js", "buttons/edits.js", "buttons/sending.js", "buttons/store.js", "buttons/drawn.js", "buttons/signs.js", "buttons/fields.js", "buttons/sizes.js", "buttons/selection.js", "buttons/drag.js", "buttons/grid.js", "buttons/together.js", "buttons/cardlines.js", "buttons/cards.js", "buttons/offers.js", "buttons/search.js", "buttons/menuparts.js", "buttons/menulines.js", "buttons/menulist.js", "buttons/menu.js", "buttons/danger.js", "buttons/live.js", "buttons/fill.js", "buttons/value.js", "buttons/valuewords.js", "buttons/shows.js", "buttons/picture.js", "buttons/flips.js", "buttons/stage.js", "buttons/icons.js", "buttons/iconmenu.js", "buttons/mixed.js", "buttons/colors.js", "buttons/iconsize.js", "buttons/look.js", "buttons/severallook.js", "buttons/loupe.js", "buttons/record.js", "buttons/steps.js", "buttons/does.js", "buttons/goals.js", "buttons/place.js", "buttons/popupframe.js", "buttons/popupsave.js", "buttons/popupone.js", "buttons/popupseveral.js", "buttons/popup.js", "buttons/spotmenu.js", "buttons/commands.js", "buttons/page.js", "kb7buttons.js"}
 
 func page(t *testing.T, name string) string {
 	t.Helper()
@@ -559,33 +559,34 @@ func TestSaveLinesKnowTheRest(t *testing.T) {
 
 func TestPagesHaveSPDX(t *testing.T) {
 	want := map[string]string{
-		"index.html":     "<!-- SPDX-License-Identifier: GPL-2.0-or-later -->",
-		"app.css":        "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"dock.css":       "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"app.js":         "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"calls.js":       "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"common.js":      "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"keys.js":        "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"service.js":     "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"displaypad.js":  "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"lightadv.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"lighting.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"games.js":       "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"duplicate.js":   "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"kept.js":        "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"mixer.js":       "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"screen.js":      "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"defaults.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"mousepic.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"boardmodel.js":  "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"boardpic.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"mouse.js":       "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"lightparts.js":  "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"motherboard.js": "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"everestpic.js":  "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"everest.js":     "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"rename.css":     "/* SPDX-License-Identifier: GPL-2.0-or-later */",
-		"rename.js":      "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"index.html":        "<!-- SPDX-License-Identifier: GPL-2.0-or-later -->",
+		"app.css":           "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"dock.css":          "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"app.js":            "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"calls.js":          "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"common.js":         "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"keys.js":           "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"service.js":        "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"displaypad.js":     "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"lightadv.js":       "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"lighting.js":       "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"games.js":          "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"duplicate.js":      "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"kept.js":           "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"mixer.js":          "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"screen.js":         "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"defaults.js":       "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"mousepic.js":       "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"boardmodel.js":     "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"boardpic.js":       "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"mouse.js":          "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"lightparts.js":     "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"motherboard.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"everestpic.js":     "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"everest.js":        "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"rename.css":        "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"pluginupdates.css": "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"rename.js":         "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 	}
 	for name, line := range want {
 		first, _, _ := strings.Cut(page(t, name), "\n")

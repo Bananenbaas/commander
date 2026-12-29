@@ -25,6 +25,9 @@ import (
 const maxUnpacked = 256 << 20
 const maxFiles = 2000
 
+var limitUnpacked int64 = maxUnpacked
+var syncFile = (*os.File).Sync
+
 func validName(s string) bool {
 	if s == "" || s == "." || s == ".." || !utf8.ValidString(s) || strings.ContainsAny(s, "<>:\"/\\|?*") || strings.HasSuffix(s, ".") || strings.HasSuffix(s, " ") || strings.IndexFunc(s, unicode.IsControl) >= 0 {
 		return false
@@ -130,7 +133,7 @@ func Unpack(data []byte, dst, id string) error {
 	defer root.Close()
 	seen := names{}
 	explicit := map[string]bool{}
-	remaining := int64(maxUnpacked)
+	remaining := limitUnpacked
 	files := 0
 	for _, file := range z.File {
 		name := strings.TrimSuffix(file.Name, "/")
@@ -177,6 +180,9 @@ func extract(root *os.Root, file *zip.File) error {
 		return err
 	}
 	n, err := io.Copy(dst, io.LimitReader(src, int64(file.UncompressedSize64)+1))
+	if err == nil {
+		err = syncFile(dst)
+	}
 	if closeErr := dst.Close(); closeErr != nil {
 		return closeErr
 	}

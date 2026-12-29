@@ -23,6 +23,8 @@ const journal = "backup/plugin-update.json"
 const previous = "backup/plugins/"
 const preferences = "backup/plugin-icons/"
 
+var errUnsafe = errors.New("Commander doesn't use it")
+
 type Store struct {
 	Forget    func(string, bool) error
 	CheckMove func(string) error
@@ -61,7 +63,7 @@ func (s Store) safe(name string) error {
 			return err
 		}
 		if info.Mode()&os.ModeSymlink != 0 || (path != name && !info.IsDir()) {
-			return fmt.Errorf("unsafe path %q", path)
+			return fmt.Errorf("%s is a link or not a folder: %w", path, errUnsafe)
 		}
 	}
 	return nil

@@ -21,7 +21,7 @@ func pluginUpdateSetup(checked bool) object {
 		"lamp": object{},
 	}}
 	if checked {
-		data["checked"] = "2026-12-28T15:00:00Z"
+		data["checked"], data["checkedNow"] = "2026-12-28T15:00:00Z", true
 		data["plugins"].(object)["sc"] = pluginOffer()
 	}
 	setup["state"].(object)["pluginUpdates"] = data
@@ -29,12 +29,12 @@ func pluginUpdateSetup(checked bool) object {
 }
 
 func pluginOffer() object {
-	return object{"listed": true, "installed": "v1.0.0", "available": "v1.1.0", "changes": []string{"<b>Fixed</b>", "New"}}
+	return object{"listed": true, "files": "ours", "installed": "v1.0.0", "available": "v1.1.0", "changes": []string{"<b>Fixed</b>", "New"}}
 }
 
 func (p *page) pluginOffers(sc, lamp object) {
 	p.t.Helper()
-	data := object{"checked": "2026-12-28T15:00:00Z", "plugins": object{"sc": sc, "lamp": lamp}}
+	data := object{"checked": "2026-12-28T15:00:00Z", "checkedNow": true, "plugins": object{"sc": sc, "lamp": lamp}}
 	p.js("standIn.pluginUpdates("+text(p.t, data)+")", nil)
 	p.forward(time.Second)
 }
@@ -107,7 +107,7 @@ func TestCheckPluginList(t *testing.T) {
 	p.next("checkPluginUpdates", object{"error": "offline"})
 	clicking(key)(p)
 	p.pluginWords("Could not check for plugin updates. Try again later.")
-	p.next("checkPluginUpdates", object{"wait": true, "change": object{"checked": "today", "plugins": object{
+	p.next("checkPluginUpdates", object{"wait": true, "change": object{"checked": "today", "checkedNow": true, "plugins": object{
 		"sc":   object{"listed": true, "installed": "v1.0.0"},
 		"lamp": object{"listed": true, "needsCommander": true},
 	}}})

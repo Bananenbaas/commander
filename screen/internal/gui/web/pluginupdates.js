@@ -8,6 +8,22 @@
   var removeDialog = null;
   var removeKey = "";
   var getCheckError = "Could not check for plugins. Try again later.";
+  var notChecked = "Select Check now to look for a newer version.";
+  var wentBack = "You went back from {version} to this one.";
+  var LISTINGS = {
+    ours: {
+      label: "On the Commander plugins page",
+      help: "We looked at this plugin, and we approve each new version before Commander offers it."
+    },
+    other: {
+      label: "Not installed by Commander",
+      help: "This plugin has the same name as one on the Commander plugins page, but Commander didn't install its files. They may not be the ones we looked at."
+    },
+    unlisted: {
+      label: "Not on the Commander plugins page",
+      help: "Commander can't update this plugin. To update it, replace its files yourself. Commander then asks again whether you trust it."
+    }
+  };
 
   function version(v) {
     return v && v !== "unknown" ? v.replace(/^v/, "") : "";
@@ -30,15 +46,13 @@
     if (!updates || !updates.checked) {
       return;
     }
-    var listed = info ? info.listed : p.listed;
+    var listing = LISTINGS[(info ? info.listed : p.listed) ? info && info.files : "unlisted"];
+    if (!listing) {
+      return;
+    }
     var line = el("div", "note lkeep");
-    var label = (listed ? "On" : "Not on") + " the Commander plugins page";
-    var help = window.CommanderTips.help({
-      key: "pluginListing:" + p.id, name: label,
-      text: listed ? "We looked at this plugin, and we approve each new version before Commander offers it." :
-        "Commander can't update this plugin. To update it, replace its files yourself. Commander then asks again whether you trust it."
-    });
-    var name = el("span", "", label);
+    var help = window.CommanderTips.help({ key: "pluginListing:" + p.id, name: listing.label, text: listing.help });
+    var name = el("span", "", listing.label);
     name.setAttribute("aria-describedby", help.id);
     line.appendChild(name);
     line.appendChild(help.node);
@@ -51,7 +65,7 @@
       var info = data.plugins && data.plugins[p.id];
       return { id: p.id, name: p.name || p.id, info: info || p };
     }).filter(function (p) {
-      return p.info.listed || p.info.previous;
+      return p.info.listed || p.info.previous || p.info.wentBack;
     }).sort(function (a, b) {
       return a.name.localeCompare(b.name);
     });
@@ -117,11 +131,14 @@
     if (key === check && ui.get && message) {
       message = getCheckError;
     }
+    var name = (ui.get ? "get:" : "") + "pluginError:" + key;
     if (message) {
-      var line = ui.el("p", "note error", message);
-      line.setAttribute("role", "alert");
-      box.appendChild(line);
+      ui.setNote(name, message, true);
+    } else {
+      delete ui.notes[name];
     }
+    box.appendChild(ui.noteLine(name));
+    return !!message;
   }
 
   function details(box, p, ui) {
@@ -136,7 +153,7 @@
       row.appendChild(control(ui, key, kind === "update", label, working, n.busy && action === kind, function () {
         perform(ui, key, call, args, kind);
       }));
-      error(box, ui, key, action === kind ? problem : "");
+      error(row.classList.contains("row") ? box : row, ui, key, action === kind ? problem : "");
       if (action === kind) {
         problem = "";
       }
@@ -144,12 +161,15 @@
 
     var title = el("p", "version", installed(p.name, n.installed));
     title.id = "plugin-version-" + p.id;
+    title.tabIndex = -1;
+    title.setAttribute("data-key", prefix + "title:" + p.id);
     box.setAttribute("role", "group");
     box.setAttribute("aria-labelledby", title.id);
     box.appendChild(title);
     if (n.updatedFrom) {
       var from = version(n.updatedFrom);
-      box.appendChild(el("p", "note", from ? "Updated from version " + from + "." : "Updated from the previous version."));
+      from = from ? "version " + from : "the previous version";
+      box.appendChild(el("p", "note", n.wentBack ? wentBack.replace("{version}", from) : "Updated from " + from + "."));
     }
     if (n.needsCommander) {
       box.appendChild(el("p", "note", "A newer version needs a newer Commander. Update Commander first."));
@@ -181,9 +201,7 @@
       box.appendChild(restore);
       add(restore, "restore", back ? "Go back to version " + back : "Go back to the previous version", "Going back", "restorePlugin", { id: p.id });
     }
-    if (problem) {
-      error(box, ui, "", problem);
-    }
+    error(box, ui, "other:" + p.id, problem);
   }
 
   function locked(data) {
@@ -221,9 +239,7 @@
     });
     b.classList.add("danger");
     field.appendChild(b);
-    if (!busy && pending !== key) {
-      error(field, ui, key, info.action === "remove" ? info.error : "");
-    }
+    error(field, ui, key, !busy && pending !== key && info.action === "remove" ? info.error : "");
   }
 
   function availableTile(ui, p) {
@@ -246,9 +262,7 @@
         perform(ui, key, "installPlugin", { id: p.id, version: p.version }, "install");
       }));
     }
-    if (!p.busy && pending !== key) {
-      error(tile, ui, key, p.error);
-    }
+    error(tile, ui, key, !p.busy && pending !== key ? p.error : "");
     return tile;
   }
 
@@ -264,13 +278,11 @@
     }));
     card.appendChild(head);
     var list = data.available || [];
-    if (!data.checking && pending !== check) {
-      error(card, ui, check, data.checkError);
-    }
-    if (!card.querySelector(".error") && !list.length) {
-      var text = data.checked ? "You have all plugins from the Commander plugins page." :
+    var failed = error(card, ui, check, !data.checking && pending !== check ? data.checkError : "");
+    if (!failed && !list.length) {
+      var text = data.checkedNow ? "You have all plugins from the Commander plugins page." :
         "Select Check now to see the plugins on the Commander plugins page.";
-      card.appendChild(ui.el("p", "note", text));
+      card.insertBefore(ui.el("p", "note", text), card.lastChild);
     }
     list.forEach(function (p) {
       card.appendChild(availableTile(ui, p));
@@ -283,7 +295,6 @@
     var plugins = ui.plugins();
     var list = entries(state, plugins);
     var data = state.pluginUpdates || {};
-    ui.checked = data.checked && !data.checkError && !(failure && failure.key === check && failure.data === ui.current());
     if (!list.length && (!plugins.length || data.checked)) {
       return;
     }
@@ -293,7 +304,11 @@
       perform(ui, check, check);
     });
     ui.heading(card, "Plugins", button);
-    error(card, ui, check, data.checkError);
+    var failed = error(card, ui, check, data.checkError);
+    ui.checked = data.checkedNow && !failed;
+    if (!data.checkedNow && !failed && !offers(state, plugins).length) {
+      card.appendChild(ui.el("p", "note", notChecked));
+    }
     list.forEach(function (p) {
       var box = ui.el("div", "plugin-update");
       details(box, p, ui);

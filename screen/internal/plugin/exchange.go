@@ -14,17 +14,22 @@ import (
 )
 
 type replacement struct {
-	manager  *Manager
-	old      *plug
-	next     *plug
-	version  string
-	before   string
-	after    string
-	allowed  string
-	on       bool
-	restore  bool
-	changed  bool
-	previous string
+	manager   *Manager
+	store     pluginupdate.Store
+	entry     pluginupdate.Entry
+	id        string
+	install   bool
+	restore   bool
+	installed string
+	old       *plug
+	next      *plug
+	version   string
+	before    string
+	after     string
+	allowed   string
+	on        bool
+	changed   bool
+	previous  string
 }
 
 func (r *runner) notify(ok bool) {
@@ -51,69 +56,112 @@ func (m *Manager) replacePlugin(ctx context.Context, id, version, action string)
 	if id == "" {
 		return ErrUnknown
 	}
-	restore := action == "restore"
-	install := action == "install"
+	r := &replacement{manager: m, store: m.updateStore(), id: id, version: version, install: action == "install", restore: action == "restore"}
 	return m.operate(ctx, id, action, func(ctx context.Context) error {
-		s := m.updateStore()
-		if install && s.Vacant(id) != nil {
-			return errors.New("The plugin folder is already there or can't be checked.")
+		if err := r.look(); err != nil {
+			return err
 		}
-		if !restore {
-			if err := m.refreshList(ctx); err != nil {
-				if install {
-					return errors.New("Commander can't read the list of plugins.")
-				}
-				return errors.New(failedUpdate + "Commander can't read the list of plugins. Try again later.")
+		if !r.restore {
+			if err := r.choose(ctx); err != nil {
+				return err
 			}
 		}
-		m.mu.Lock()
-		p := m.plugins[id]
-		e, listed := m.updates.catalog.Entries[id]
-		m.mu.Unlock()
-		if !install && !s.Exists(Folder+"/"+id) {
-			return errors.New(failedUpdate + "The plugin folder is missing.")
-		}
-		installed := s.Version(id)
-		offer, _ := e.Choose(installed, m.o.Version)
-		if !restore && (!listed || version == "" || offer.Version != version) {
-			return errors.New(failedUpdate + "That version isn't on offer anymore.")
-		}
-		if restore && !s.HasPrevious(id) {
-			return errors.New(failedUpdate + "There's no previous version.")
-		}
-		if err := ctx.Err(); err != nil {
-			return errors.New(failedUpdate + "The update was canceled.")
-		}
-		var dir string
-		var same func() error
-		var err error
-		if restore {
-			dir, err = s.Restore(id)
-		} else {
-			dir, same, err = s.Download(ctx, id, version, e)
-		}
 		defer func() {
-			if err := s.Clean(); err != nil {
+			if err := r.store.Clean(); err != nil {
 				m.logf("plugin %s: cleanup: %v", id, err)
 			}
 		}()
-		if err != nil {
-			m.logf("plugin %s: preparing the update: %v", id, err)
-			return errors.New(failedUpdate + "Commander couldn't get a checked copy of the plugin.")
+		if err := r.prepare(ctx); err != nil {
+			return err
 		}
-		r := &replacement{manager: m, old: p, restore: restore, version: version}
-		if err := r.validate(id, dir, same); err != nil {
-			m.logf("plugin %s: checking the new files: %v", id, err)
-			return errors.New(failedUpdate + "The plugin's files didn't pass the checks.")
-		}
-		if ctx.Err() != nil {
-			return errors.New(failedUpdate + "The update was canceled.")
-		}
-		if install {
-			return r.install(ctx, s, id)
-		}
-		return r.exchange(ctx, s, installed)
+		before := r.installed
+		return m.alone(func() error {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if err := r.look(); err != nil {
+				return err
+			}
+			if r.installed != before {
+				m.logf("plugin %s: version %q is there now, not %q", id, r.installed, before)
+				return errors.New(failedUpdate + "Commander couldn't finish checking the installed plugin.")
+			}
+			if r.install {
+				return r.add(ctx)
+			}
+			return r.exchange(ctx)
+		})
 	})
+}
+
+func (r *replacement) look() error {
+	m := r.manager
+	m.mu.Lock()
+	r.old = m.plugins[r.id]
+	m.mu.Unlock()
+	if r.install {
+		if r.old != nil || r.store.Vacant(r.id) != nil {
+			return errors.New("The plugin folder is already there or can't be checked.")
+		}
+		return nil
+	}
+	if r.old == nil || !r.store.Exists(Folder+"/"+r.id) {
+		return errors.New(failedUpdate + "The plugin folder is missing.")
+	}
+	if r.restore {
+		info := m.releaseInfo(r.id)
+		m.mu.Lock()
+		offer, _ := m.updates.catalog.Entries[r.id].Choose(info.installed, m.o.Version)
+		m.mu.Unlock()
+		if !info.goesBack(offer.Version) {
+			return errors.New(failedUpdate + "There's no previous version.")
+		}
+	}
+	r.installed = r.store.Version(r.id)
+	return nil
+}
+
+func (r *replacement) choose(ctx context.Context) error {
+	m := r.manager
+	if err := m.refreshList(ctx); err != nil {
+		if r.install {
+			return errors.New("Commander can't read the list of plugins.")
+		}
+		return errors.New(failedUpdate + "Commander can't read the list of plugins. Try again later.")
+	}
+	m.mu.Lock()
+	e, listed := m.updates.catalog.Entries[r.id]
+	m.mu.Unlock()
+	offer, _ := e.Choose(r.installed, m.o.Version)
+	if pluginupdate.Newer(offer.Version, r.version) {
+		return errNewer
+	}
+	if !listed || r.version == "" || offer.Version != r.version {
+		return errors.New(failedUpdate + notOnOffer)
+	}
+	r.entry = e
+	return ctx.Err()
+}
+
+func (r *replacement) prepare(ctx context.Context) error {
+	m := r.manager
+	var dir string
+	var same func() error
+	var err error
+	if r.restore {
+		dir, err = r.store.Restore(r.id)
+	} else {
+		dir, same, err = r.store.Download(ctx, r.id, r.version, r.entry)
+	}
+	if err != nil {
+		m.logf("plugin %s: preparing the update: %v", r.id, err)
+		return errors.New(failedUpdate + "Commander couldn't get a checked copy of the plugin.")
+	}
+	if err := r.validate(r.id, dir, same); err != nil {
+		m.logf("plugin %s: checking the new files: %v", r.id, err)
+		return errors.New(failedUpdate + "The plugin's files didn't pass the checks.")
+	}
+	return nil
 }
 
 func (r *replacement) validate(id, dir string, same func() error) error {
@@ -153,9 +201,8 @@ func (m *Manager) stopAndWait(p *plug) {
 	}
 }
 
-func (r *replacement) exchange(ctx context.Context, s pluginupdate.Store, installed string) error {
-	m := r.manager
-	id := r.old.man.ID
+func (r *replacement) exchange(ctx context.Context) error {
+	m, s, id, installed := r.manager, r.store, r.id, r.installed
 	m.mu.Lock()
 	r.allowed = m.allowed[id]
 	r.changed = m.filesChanged[id]
@@ -171,7 +218,7 @@ func (r *replacement) exchange(ctx context.Context, s pluginupdate.Store, instal
 		return errors.New(failedUpdate + "Commander couldn't finish checking the installed plugin.")
 	}
 	r.before = fp
-	x, err := s.Begin(id, r.restore, installed)
+	x, err := s.Begin(id, r.restore, installed, pluginupdate.Files{Was: r.before, Now: r.after})
 	if err != nil {
 		m.logf("plugin %s: preparing the exchange: %v", id, err)
 		r.restartOld()
@@ -201,8 +248,7 @@ func (r *replacement) exchange(ctx context.Context, s pluginupdate.Store, instal
 		}
 	}
 	if undoErr := x.Undo(); undoErr != nil {
-		m.logf("plugin %s: undo failed: %v", id, undoErr)
-		return errors.New(failedUpdate + "Commander couldn't put the previous version back.")
+		return m.holdUnfinished(id, undoErr)
 	}
 	r.restartOld()
 	if errors.Is(err, errNoHello) {
@@ -258,8 +304,8 @@ func (r *replacement) activate(ctx context.Context) error {
 	m.plugins[id] = p
 	m.mu.Unlock()
 	if r.on && consent != "" {
-		if !m.trial(ctx, p) {
-			return errNoHello
+		if err := m.trial(ctx, p); err != nil {
+			return err
 		}
 	}
 	return r.persist(consent)
@@ -295,7 +341,7 @@ func (r *replacement) persist(consent string) error {
 	return nil
 }
 
-func (m *Manager) trial(ctx context.Context, p *plug) bool {
+func (m *Manager) trial(ctx context.Context, p *plug) error {
 	m.logf("plugin %s: waiting for hello", p.man.ID)
 	m.mu.Lock()
 	m.startLocked(p)
@@ -303,12 +349,13 @@ func (m *Manager) trial(ctx context.Context, p *plug) bool {
 	m.mu.Unlock()
 	select {
 	case ok := <-run.hello:
-		return ok
+		if ok {
+			return nil
+		}
 	case <-run.done:
-		return false
 	case <-ctx.Done():
-		return false
-	case <-time.After(20 * time.Second):
-		return false
+		return ctx.Err()
+	case <-time.After(m.o.HelloWait):
 	}
+	return errNoHello
 }

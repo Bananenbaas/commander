@@ -4,6 +4,8 @@ package pluginupdate
 
 import (
 	"os"
+	"os/exec"
+	"runtime"
 	"testing"
 )
 
@@ -22,7 +24,11 @@ func stagedMembership(t *testing.T, install bool) (Store, *Exchange) {
 	} else {
 		put(t, s.path("plugins/game/version"), "live")
 	}
-	x, err := s.BeginMembership("game", install)
+	begin := s.BeginRemoval
+	if install {
+		begin = func(id string) (*Exchange, error) { return s.BeginInstall(id, "print") }
+	}
+	x, err := begin("game")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +75,7 @@ func TestRestartDuringInstallAndRemoval(t *testing.T) {
 					if !install {
 						expectFile(t, s.path("plugins/game/version"), "live")
 					}
-				} else if s.HasPrevious("game") || s.Exists(preferences+"game") {
+				} else if s.HasPrevious("game") || s.Exists(preferences+"game") != install || s.History("game") != (History{Files: map[bool]string{true: "print"}[install]}) {
 					t.Fatal("previous version or icon choice survived")
 				}
 				if done && install {
@@ -93,11 +99,20 @@ func TestPluginFolderIgnoringCase(t *testing.T) {
 		t.Fatal("allowed a second copy")
 	}
 	expectFile(t, s.path("plugins/Game/other"), "untouched")
-	if err := os.Symlink(s.path("plugins/Game"), s.path("plugins/link")); err != nil {
-		t.Skip(err)
-	}
-	if _, err := s.BeginMembership("link", false); err == nil {
+	linkFolder(t, s.path("plugins/Game"), s.path("plugins/link"))
+	if _, err := s.BeginRemoval("link"); err == nil {
 		t.Fatal("accepted a link")
 	}
 	expectFile(t, s.path("plugins/Game/other"), "untouched")
+}
+
+func linkFolder(t *testing.T, target, path string) {
+	t.Helper()
+	err := os.Symlink(target, path)
+	if err != nil && runtime.GOOS == "windows" {
+		err = exec.Command("cmd", "/c", "mklink", "/J", path, target).Run()
+	}
+	if err != nil {
+		t.Skipf("NOT TESTED: this account can't make a link to a folder: %v", err)
+	}
 }

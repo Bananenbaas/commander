@@ -117,6 +117,12 @@ func Parse(data []byte, logf func(string, ...any)) (map[string]Entry, error) {
 	return entries, nil
 }
 
+func Newer(a, b string) bool {
+	x, err := update.ParseVersion(a)
+	y, otherErr := update.ParseVersion(b)
+	return err == nil && otherErr == nil && x.Compare(y) > 0
+}
+
 func (e Entry) Choose(installed, commander string) (Release, bool) {
 	old, _ := update.ParseVersion(installed)
 	current, err := update.ParseVersion(commander)
@@ -188,7 +194,7 @@ func (s Store) catalog(data []byte, at time.Time, save bool) (Catalog, error) {
 			return Catalog{}, err
 		}
 		if err = s.write("list.json", b); err != nil {
-			return Catalog{}, err
+			s.Logf("plugin list: not saved, so Commander has it only until it ends: %v", err)
 		}
 	}
 	return Catalog{Checked: at, Entries: entries, Stamp: fmt.Sprintf("%x", sha256.Sum256(data))}, nil

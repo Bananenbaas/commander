@@ -19,6 +19,22 @@ type History struct {
 	From    string
 	Changed bool
 	Keep    bool
+	Back    bool
+	Files   string
+	Before  string
+}
+
+type Files struct{ Was, Now string }
+
+func (h History) next(from string, restore bool, files Files) History {
+	n := History{From: from, Keep: h.Keep, Back: restore}
+	if h.Files == files.Was {
+		n.Before = h.Files
+	}
+	if !restore || h.Before == files.Now {
+		n.Files = files.Now
+	}
+	return n
 }
 
 func (s Store) History(id string) History {
@@ -79,8 +95,7 @@ func icon(dir, name string) []byte {
 	return b
 }
 
-func (s Store) stageIcons(id, from string, ask bool, old, next string) error {
-	h := History{From: from, Keep: s.History(id).Keep}
+func (s Store) stageIcons(id string, h History, old, next string) error {
 	dst := s.path(work + "/icons")
 	if err := os.Mkdir(dst, 0700); err != nil {
 		return err
@@ -110,7 +125,7 @@ func (s Store) stageIcons(id, from string, ask bool, old, next string) error {
 			if before == nil || after == nil || s.IconOK != nil && (!s.IconOK(before) || !s.IconOK(after)) {
 				continue
 			}
-			if ask && !bytes.Equal(before, after) {
+			if !h.Back && !bytes.Equal(before, after) {
 				h.Changed = true
 			}
 			if err := os.WriteFile(filepath.Join(dst, name), before, 0600); err != nil {
@@ -118,6 +133,10 @@ func (s Store) stageIcons(id, from string, ask bool, old, next string) error {
 			}
 		}
 	}
+	return writeHistory(dst, h)
+}
+
+func writeHistory(dst string, h History) error {
 	b, err := json.Marshal(h)
 	if err != nil {
 		return err

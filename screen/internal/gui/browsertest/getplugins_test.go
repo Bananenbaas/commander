@@ -38,7 +38,7 @@ func TestGetPluginsCheck(t *testing.T) {
 	p.next("checkPluginUpdates", object{"error": "offline"})
 	clicking(key)(p)
 	same(t, "failure", p.say(".get-plugins .error"), "Could not check for plugins. Try again later.")
-	p.next("checkPluginUpdates", object{"wait": true, "change": object{"checked": "today", "available": []object{}}})
+	p.next("checkPluginUpdates", object{"wait": true, "change": object{"checked": "today", "checkedNow": true, "available": []object{}}})
 	p.setFocus(key)
 	p.press("Enter", 0)
 	p.forward(time.Second)
@@ -156,7 +156,7 @@ func TestPluginFolderErrors(t *testing.T) {
 			p.click(dialogGo)
 		}
 		p.forward(time.Second)
-		same(t, "one error", strings.Count(p.say("#main"), a.text), 1)
+		p.pluginFact("one error", `Array.from(document.querySelectorAll("#main .note.error")).filter(n => n.textContent === `+text(t, a.text)+`).length === 1`)
 		same(t, "under its button", p.say(".plugin:has("+key+") .note.error"), a.text)
 	}
 }

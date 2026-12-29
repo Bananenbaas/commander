@@ -51,10 +51,16 @@ func (m *Manager) readFilesOfOff() {
 			m.logOnce(p, "files of a plugin that is off", fmt.Sprintf("its files cannot be fingerprinted: %v", err))
 			continue
 		}
-		m.mu.Lock()
-		p.files = files
-		m.mu.Unlock()
+		m.sawFiles(p, files)
 	}
+}
+
+func (m *Manager) sawFiles(p *plug, files string) (changed bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	changed = p.files != files
+	p.files = files
+	return changed
 }
 
 func (m *Manager) Seen(id, files string) error {

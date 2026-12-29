@@ -49,6 +49,9 @@ func fakePlugin(args []string) int {
 		return 1
 	case "quit":
 		return 0
+	case "waits":
+		io.Copy(io.Discard, os.Stdin)
+		return 0
 	case "oldproto":
 		say(out, map[string]any{"hello": map[string]any{"protocol": 99}})
 		out.Flush()

@@ -25,7 +25,7 @@ func packaged(t *testing.T, version, mode string) []byte {
 	var b bytes.Buffer
 	writer := zip.NewWriter(&b)
 	add := func(name string, src io.Reader) {
-		h := &zip.FileHeader{Name: "fake/" + name, Method: zip.Deflate}
+		h := &zip.FileHeader{Name: "fake/" + name, Method: zip.Store}
 		h.SetMode(0755)
 		f, err := writer.CreateHeader(h)
 		if err != nil {
@@ -97,6 +97,38 @@ func fakeUpdate(t *testing.T, on, consent bool, mode string) (*Manager, *memStor
 	return m, db
 }
 
+func offerVersion(t *testing.T, m *Manager, versions ...string) {
+	t.Helper()
+	archives := map[string][]byte{}
+	var releases []pluginupdate.Release
+	for _, version := range versions {
+		archives[version] = packaged(t, version, "normal")
+		releases = append(releases, pluginupdate.Release{Version: version, Minimum: "v0.1.0", Zip: "game.zip", Date: "2026-12-29", Changes: []string{"New in " + version},
+			SHA256: fmt.Sprintf("%x", sha256.Sum256(archives[version])), Size: int64(len(archives[version]))})
+	}
+	data, err := json.Marshal([]any{map[string]any{"id": "fake", "name": "Game", "repo": "https://github.com/org/game", "releases": releases}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.o.UpdateSource = func(_ context.Context, url string) (io.ReadCloser, error) {
+		for version, archive := range archives {
+			if strings.Contains(url, "/"+version+"/") {
+				return io.NopCloser(bytes.NewReader(archive)), nil
+			}
+		}
+		return io.NopCloser(bytes.NewReader(data)), nil
+	}
+}
+
+func waitUntil(t *testing.T, ok func() bool) {
+	t.Helper()
+	for end := time.Now().Add(20 * time.Second); !ok(); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("waited too long")
+		}
+	}
+}
+
 func dataKept(t *testing.T, m *Manager) {
 	t.Helper()
 	if got := read(t, filepath.Join(pluginDir(m.o.Dir), DataFolder, "save")); got != "mine" {
@@ -112,9 +144,9 @@ func TestUpdateAndRestoreTwice(t *testing.T) {
 	if err := m.UpdatePlugin(t.Context(), "fake", "v1.2.0"); err == nil {
 		t.Fatal("installed another release")
 	}
-	for i, v := range []string{"v1.1.0", "v1.0.0", "v1.1.0"} {
+	for i, v := range []string{"v1.1.0", "v1.0.0", "v1.1.0", "v1.0.0"} {
 		var err error
-		if i == 0 {
+		if i%2 == 0 {
 			err = m.UpdatePlugin(t.Context(), "fake", v)
 		} else {
 			err = m.RestorePlugin(t.Context(), "fake")
@@ -123,7 +155,7 @@ func TestUpdateAndRestoreTwice(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := m.PluginUpdates().Plugins["fake"]
-		if got.Installed != v || got.Previous == "" || !info(m, "fake").On || store.get("fake") != fingerprintOf(t, m.o.Dir) {
+		if got.Installed != v || (got.Previous == "") != (i%2 == 1) || !info(m, "fake").On || store.get("fake") != fingerprintOf(t, m.o.Dir) {
 			t.Fatal(got)
 		}
 		dataKept(t, m)
@@ -274,7 +306,7 @@ func TestSecondUpdateAndClose(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("no download")
 	}
-	if err := m.RestorePlugin(t.Context(), "fake"); !errors.Is(err, errBusy) {
+	if err := m.RestorePlugin(t.Context(), "fake"); !errors.Is(err, ErrBusy) {
 		t.Fatal(err)
 	}
 	if info := m.PluginUpdates().Plugins["fake"]; !info.Busy || info.Action != "update" {

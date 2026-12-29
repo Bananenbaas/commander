@@ -48,6 +48,7 @@ const (
 	Window      = 5 * time.Minute
 	Restarts    = 3
 	Grace       = 2 * time.Second
+	HelloWait   = 20 * time.Second
 )
 
 const exitNotice = 100 * time.Millisecond
@@ -85,6 +86,7 @@ type Options struct {
 	OnChange                   func()
 	OnValues                   func()
 	RestartWait, Window, Grace time.Duration
+	HelloWait                  time.Duration
 	Restarts                   int
 	Now                        func() time.Time
 }
@@ -150,25 +152,6 @@ type plug struct {
 	errLim     rateWindow
 }
 
-type rateWindow struct {
-	start   time.Time
-	count   int
-	dropped int
-}
-
-func (w *rateWindow) take(now time.Time) (keep bool, flush int) {
-	if w.start.IsZero() || now.Sub(w.start) >= logWindow {
-		flush = w.dropped
-		w.start, w.count, w.dropped = now, 0, 0
-	}
-	if w.count < logMax {
-		w.count++
-		return true, flush
-	}
-	w.dropped++
-	return false, flush
-}
-
 type runner struct {
 	stop  chan struct{}
 	done  chan struct{}
@@ -202,6 +185,9 @@ func New(o Options) *Manager {
 	}
 	if o.Grace <= 0 {
 		o.Grace = Grace
+	}
+	if o.HelloWait <= 0 {
+		o.HelloWait = HelloWait
 	}
 	if o.Restarts <= 0 {
 		o.Restarts = Restarts
@@ -239,9 +225,7 @@ func (m *Manager) Start() {
 	m.entries, m.settingsErr = entries, err
 	m.allowed, m.asks = allowed, asks
 	m.mu.Unlock()
-	if !m.recoverUpdates() {
-		return
-	}
+	m.recoverUpdates()
 	m.loadConfirms()
 	m.Refresh()
 }
@@ -342,7 +326,7 @@ func (m *Manager) Refresh() {
 		}
 	}
 	for id, p := range m.plugins {
-		if !seen[id] && !alive(p.latest) {
+		if !seen[id] && !alive(p.latest) && id != m.updates.broken {
 			delete(m.plugins, id)
 		}
 	}
@@ -439,7 +423,7 @@ type Question struct {
 
 func (m *Manager) SetOn(id string, on bool, yes string) (*Question, error) {
 	if !m.updates.gate.TryRLock() {
-		return nil, errBusy
+		return nil, ErrBusy
 	}
 	defer m.updates.gate.RUnlock()
 	m.mu.Lock()
@@ -458,6 +442,9 @@ func (m *Manager) SetOn(id string, on bool, yes string) (*Question, error) {
 	undo := func() {}
 	if on {
 		fp, err := Fingerprint(dir)
+		if err == nil && m.sawFiles(p, fp) {
+			defer m.changed()
+		}
 		switch {
 		case err != nil:
 			m.logf("plugin %s: not switched on, as its files cannot be fingerprinted: %v", id, err)
@@ -649,6 +636,7 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final, cause string) {
 		m.logf("plugin %s: not started, as its files cannot be fingerprinted: %v", man.ID, err)
 		return false, "", filesCause(err)
 	}
+	m.sawFiles(p, fp)
 	if want == "" {
 		m.logf("plugin %s: not started, as it was not allowed", man.ID)
 		return false, StatusOff, ""
@@ -660,7 +648,6 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final, cause string) {
 			delete(m.allowed, man.ID)
 			m.filesChanged[man.ID] = true
 		}
-		p.files = fp
 		m.mu.Unlock()
 		return false, StatusChanged, ""
 	}

@@ -45,3 +45,26 @@ func TestPluginSourceOnlyFollowsAllowedRedirects(t *testing.T) {
 		}
 	}
 }
+
+func TestPluginSourceStopsAfterTooManyRedirects(t *testing.T) {
+	for _, hops := range []int{maxRedirects, maxRedirects + 1} {
+		requests := 0
+		get := pluginRedirect(func(req *http.Request) (*http.Response, error) {
+			requests++
+			resp := &http.Response{Request: req, Header: make(http.Header), StatusCode: 200, Body: io.NopCloser(strings.NewReader("zip"))}
+			if requests <= hops {
+				resp.StatusCode = 302
+				resp.Header.Set("Location", "https://objects.githubusercontent.com/asset")
+			}
+			return resp, nil
+		})
+		c := Client{HTTP: &http.Client{Transport: get}}
+		body, err := c.PluginSource(t.Context(), "https://github.com/org/repo/releases/download/v1.0.0/game.zip")
+		if err == nil {
+			body.Close()
+		}
+		if (err == nil) != (hops == maxRedirects) || requests != maxRedirects+1 {
+			t.Errorf("%d redirects: %d calls, error %v", hops, requests, err)
+		}
+	}
+}
