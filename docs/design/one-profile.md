@@ -534,10 +534,11 @@ profile", also on the default profile's page. The page of New has none.
   the lighting table of that place from the snapshot in the defaults folder,
   or the factory one when there is no snapshot, as Restore default settings
   does. The ledger lists under `lit` every place whose stored lighting Apply
-  wrote, or found on the keyboard with the colors it would write. A place stays in it when its game profile loses its lighting, as
-  the keyboard still holds what Commander wrote. A place given to another
-  game profile before the Apply gets that one's lighting, or keeps what it
-  has when that one has none. A write that failed is tried again by the next
+  wrote, or found on the keyboard with the colors it would write. A place whose game
+  profile has no lighting of its own gets its default lighting too: also when
+  that game profile was moved there, so it never shows the lighting of the one
+  before it. A place given to another game profile before the Apply gets that
+  one's lighting. A write that failed is tried again by the next
   Apply. A place that was never in the list keeps its lighting, and so does
   every place of an older ledger until an Apply has listed it.
 - **The keyboard on a freed place.** When the game profile the keyboard is on

@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/Bananenbaas/commander/screen/internal/apply"
+	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/ledger"
 	"github.com/Bananenbaas/commander/screen/internal/store"
@@ -115,6 +116,36 @@ func TestAMoveOntoAFreePlaceWritesOnlyTheTwoPlaces(t *testing.T) {
 		if !bytes.Equal(apply.FakeProfile(m.kb, p), was) {
 			t.Errorf("profile %d on the keyboard changed", p+1)
 		}
+	}
+	if again := m.apply(); len(again) != 0 {
+		t.Errorf("the next Apply wrote %q", again)
+	}
+}
+
+func TestAProfileWithoutLightingDoesNotTakeOverThatOfAnother(t *testing.T) {
+	m := movedFolder(t)
+	plain := "name = \"Plain\"\nprogram = \"plain.exe\"\norder = 3\n[devices]\nkb7 = 3\n"
+	for rel, data := range map[string]string{"profiles/plain.toml": plain, "devices/kb7/profiles/plain.toml": "[[button]]\npage = 1\nposition = 0\ntitle = \"Plain\"\naction = [\"P\"]\n"} {
+		if err := os.WriteFile(filepath.Join(m.dir, filepath.FromSlash(rel)), []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m.apply()
+	own := bytes.Clone(apply.FakeLights(m.kb, 3))
+
+	writes := m.move(map[string]byte{"profiles/sc.toml": 3, "profiles/plain.toml": 1})
+	if !slices.Contains(writes, "write11 1") || !slices.Contains(writes, "write11 3") {
+		t.Errorf("written %q, want the lighting of both places", writes)
+	}
+	d, _, err := defaults.Resolve(m.dir, !m.l.Untouched())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(apply.FakeLights(m.kb, 1), d.Lights[1].Bytes()) {
+		t.Error("the place of the profile without lighting doesn't have its default lighting")
+	}
+	if bytes.Equal(apply.FakeLights(m.kb, 3), own) {
+		t.Error("the profile with lighting didn't bring it along")
 	}
 	if again := m.apply(); len(again) != 0 {
 		t.Errorf("the next Apply wrote %q", again)

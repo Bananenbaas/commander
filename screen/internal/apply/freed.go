@@ -43,13 +43,19 @@ func freed(cfg *layout.Config, places []byte) []byte {
 	return out
 }
 
+func unlit(cfg *layout.Config, places []byte) []byte {
+	return slices.DeleteFunc(slices.Clone(places), func(p byte) bool {
+		return slices.ContainsFunc(lit(cfg), func(one layout.Profile) bool { return one.Number == p })
+	})
+}
+
 func hasStored(cfg *layout.Config, l *ledger.Ledger) bool {
 	for _, p := range cfg.Profiles {
 		if p.Name != "" {
 			return true
 		}
 	}
-	return len(lit(cfg)) > 0 || len(freed(cfg, l.Named())) > 0 || len(freed(cfg, l.Lit())) > 0
+	return len(lit(cfg)) > 0 || len(freed(cfg, l.Named())) > 0 || len(unlit(cfg, l.Lit())) > 0
 }
 
 func noteLit(l *ledger.Ledger, p byte, save func() error) error {
@@ -65,7 +71,7 @@ func noteLit(l *ledger.Ledger, p byte, save func() error) error {
 }
 
 func freeLighting(ctx context.Context, s *session, cfg *layout.Config, l *ledger.Ledger, rep *Report) error {
-	gone := freed(cfg, l.Lit())
+	gone := unlit(cfg, l.Lit())
 	if len(gone) == 0 {
 		return nil
 	}

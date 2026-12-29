@@ -46,6 +46,8 @@ func FakeProfile(kb Keyboard, p byte) []byte {
 	return append(out, f.b11[p].Bytes()...)
 }
 
+func FakeLights(kb Keyboard, p byte) []byte { return kb.(*fakeKB).b11[p].Bytes() }
+
 func FakeShown(kb Keyboard, p byte) []byte {
 	f := kb.(*fakeKB)
 	var out []byte

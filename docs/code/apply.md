@@ -31,7 +31,7 @@ The order of the writes and the reads between them were measured. They are in
   crash after the write doesn't lose it. Colors that are on the keyboard already
   are listed too, for a ledger from before the list. A brightness that is there
   already isn't, because the colors may be the user's own.
-- `freeLighting` reads the snapshot only when a place is freed, so any other
+- `freeLighting` reads the snapshot only when a listed place has no lighting to show, so any other
   Apply does no extra reads. A snapshot that can't be read is a note, because
   an error would make every later save fail as well.
 
