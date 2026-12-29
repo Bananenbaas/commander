@@ -44,6 +44,7 @@ func lianLiDevices() []Device {
 		},
 		OtherName: textOtherHub,
 		Programs:  lianLiPrograms,
+		Channels:  lianLiChannels,
 		WayBack:   textLianLiBack,
 		Watch:     lianLiWatch,
 		Never:     lianLiNever(),

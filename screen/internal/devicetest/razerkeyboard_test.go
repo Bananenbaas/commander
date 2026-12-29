@@ -155,22 +155,46 @@ func TestTheTypedKeyboardPacketsHaveTheirHashes(t *testing.T) {
 
 func TestTheBlackWidow(t *testing.T) {
 	b := keyboardBench(t)
-	b.press("1", "").press(zoneKeys...).press(zoneKeys...).press(zoneKeys...).press("n", "")
+	b.press("1", "").press(zoneKeys...).press("n", "")
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}
 	if b.opened != 1 || b.fakes[0].c.Path != "the colors" {
 		t.Errorf("opened %d times, %q", b.opened, b.fakes[0].c.Path)
 	}
-	wantSent(t, b.fakes[0].Sent, 91, slices.Concat(keyboardReadPackets(), slices.Concat(keyboardSteps()...))...)
+	wantSent(t, b.fakes[0].Sent, 91, slices.Concat(keyboardReadPackets(), slices.Concat(keyboardSteps()[:4]...))...)
 	if n := b.fakes[0].Reads; n != 5 {
 		t.Errorf("%d answers read, want those of the 5 reads only", n)
 	}
 	wants(t, "screen", b.out.String(), "1. Razer BlackWidow V4 (1532:0287): colors", "unplug the keyboard and plug it in again")
 	wants(t, "report", b.report.String(),
-		" Step 1 of 12: the key lighting turns red.\n", " Step 5 of 12: the left light strip turns red.\n", " Step 12 of 12: the right light strip turns off.\n",
+		" Step 1 of 4: the key lighting turns red.\n", " Step 4 of 4: the key lighting turns off.\n",
 		"Version 1.3\n", "Device mode 03 00\n", "Keyboard layout 01\n", "Polling rate 4000 Hz\n", "Stored brightness of LED 05: 255 of 255\n",
 		"interface 3, usage page 0001 usage 0000, input 0, output 0, feature 91 bytes\n")
+}
+
+func TestKeyboardStrips(t *testing.T) {
+	b := keyboardBench(t)
+	b.press("1", "").press(zoneKeys...).press("n", "")
+	b.run()
+	if strings.Contains(b.out.String(), "light strip") {
+		t.Error("asked about strips on the BlackWidow V4")
+	}
+	for _, line := range slices.Concat(keyboardSteps()[4:7], keyboardSteps()[8:11]) {
+		refuses(t, b.sys.Devices[0], device.FeatureReport, line[6])
+	}
+	for answer, count := range map[string]int{"y": 3, "n": 1, "stop": 1} {
+		b = keyboardBench(t)
+		b.sys.Devices[0] = keyboardParts(askStrips)
+		b.press("1", "").press(zoneKeys...).press(answer)
+		for range count - 1 {
+			b.press(zoneKeys...)
+		}
+		b.press("n", "")
+		b.run()
+		wants(t, "screen", b.out.String(), "Does your keyboard have light strips on the sides?")
+		wantSent(t, b.fakes[0].Sent, 91, slices.Concat(keyboardReadPackets(), slices.Concat(keyboardSteps()[:4*count]...))...)
+	}
 }
 
 func TestTheBlackWidowsTwoFirmwares(t *testing.T) {
@@ -271,11 +295,11 @@ func TestADarkKeyboardNamesItsStoredBrightness(t *testing.T) {
 		setup(f)
 		f.reads[4].Example = filled(t, 91, "00 02 1f 00 00 00 03 0f 84 01 05 00")
 	}
-	b.press("1", "", "n", "n", "n", "n", "")
+	b.press("1", "", "n", "n", "")
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}
 	s := keyboardSteps()
-	wantSent(t, b.fakes[0].Sent, 91, slices.Concat(keyboardReadPackets(), s[0], s[3], s[4], s[7], s[8], s[11])...)
+	wantSent(t, b.fakes[0].Sent, 91, slices.Concat(keyboardReadPackets(), s[0], s[3])...)
 	wants(t, "report", b.report.String(), "  the key lighting: "+textNoneTyped+" (stored brightness of LED 05: 0 of 255)\n")
 }

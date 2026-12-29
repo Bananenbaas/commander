@@ -8,6 +8,165 @@ where they differ. The reads are in `screen/internal/deviceread`, tested
 against fakes only. `0x1004` function 0 is left out: neither libratbag nor
 Solaar sends it, so that it only reads is not established.
 
+## What you see on each device
+
+These changes take precedence over the earlier descriptions below. They
+use the same devices, reads, and commands. The test can skip steps or
+listen a second time. It keeps the same checks before every write and the
+same way back after a stop.
+
+- **Stream Deck.** Try the same key before any picture and after the
+  first picture, even if it didn't show up. Both times the test clears
+  old input first. It waits up to 20 seconds or 64 input reports. It
+  stops listening as soon as it sees a press. If all the key bytes are
+  zero, the test records a release and keeps listening. A release alone
+  tells us what reached the test. The clock marks each try and each
+  answer to the millisecond.
+- **Input in the report.** This applies only to the key reports in those
+  two steps. The Stream Deck XL is the only model with those steps so far.
+  The reads that come before them still get only feature reports. The
+  test keeps the complete input with the expected key header and key count.
+  It includes the bytes after the keys and points out any nonzero value.
+  The first copy of each distinct report gets a number. The same bytes get
+  the same number on both tries. The file gives counts and times per try.
+  The usual count of zeros at the end includes every last byte.
+- **Gigabyte IT5711.** The first light test asks what lit up when the test
+  tried all zones at once. For each of the 11 zones, answer while each
+  color is on. The test tries red, green, and blue in that order. If
+  nothing lit up at red, the test turns that zone off and moves on.
+  Otherwise it keeps all 3 answers, even when a later color was missing.
+  A swap describes the colors seen. The test never changes the stored
+  order on the board.
+- **Connections.** Choose the connected channels before the lights change.
+  The Lian Li hub has 4. The NZXT controllers have 3 or 6. The ASRock
+  board has 4 headers to choose from. Its built-in lights get their own
+  steps. A blank answer or an out-of-range number repeats the question.
+  `?` and `I don't know` try every channel that the existing device checks
+  allow. The checks for empty channels and missing parts still apply.
+  The choice lasts through a retry. Only a part the test touched can get
+  its old setting back.
+- **Razer.** The BlackWidow V4 (`1532:0287`) gets just the key lighting
+  steps. Its list of allowed packets leaves out the two strips. The
+  Basilisk V3 still gets its strip step. A missing entry for a model with
+  strip steps gives one yes or no question before the first strip.
+- **Report.** The test saves each line as it goes. After the last device
+  or a stop, it puts a short summary of each device at the top and the
+  results by step after the details. A part that stayed dark and an empty
+  connector get different answers. Only the listed answers to the new
+  choices go into the report. The descriptions of lights go through the
+  same checks for names and device paths as the other answers.
+
+### New and changed questions and messages
+
+Type `stop` and press Enter at any question to end the test.
+These are the words on the screen. The report uses the same questions.
+
+**Stream Deck**
+
+- Press the top-left key of the Stream Deck. Hold it for 2 seconds, then let go.
+- Press the top-left key again. Hold it for 2 seconds, then let go.
+- No key report came in within 20 seconds.
+- Only a release came in.
+
+**Gigabyte**
+
+- What lit up when all zones were on at once? Type a few words or type none. Then press Enter.
+- What color do you see on zone 4? Watch for 2 seconds before you answer.
+- Type 1 for red, 2 for green, 3 for blue, 4 for another color, or 5 for nothing. Then press Enter.
+
+The color question names the zone. The usual question about the location
+follows blue for a zone that lit up.
+
+**Lian Li, NZXT, and ASRock**
+
+- Which channels have something connected? Choose from 1 to 4.
+- Which channels have something connected? Choose from 1 to 3.
+- Which channels have something connected? Choose from 1 to 6.
+- Which headers have lights connected?
+  1  RGB LED header 1
+  2  RGB LED header 2
+  3  Addressable header 1
+  4  Addressable header 2
+- Type the numbers with spaces between them. You can also type all or none. If you don't know, type ? to try all of them. Then press Enter.
+
+**Razer**
+
+- Does your keyboard have light strips on the sides?
+- Does your mouse have a light strip?
+- Type y for yes or n for no, and press Enter.
+
+The strip questions are for a model whose strips are unknown.
+The test already knows the answer for both Razer models with color steps.
+
+### Report wording
+
+The report starts with **Summary**. Each device has its name and IDs.
+**Results by step** is the heading for the longer list at the end.
+The clock times below come from the fakes.
+
+#### A run with five fake devices
+
+```text
+Summary
+Razer BlackWidow V4 (1532:0287)
+  the key lighting: the colors were right
+Elgato Stream Deck XL (0fd9:006c)
+  First try: only a release.
+  Keys got darker: yes
+  Keys got bright again: yes
+  Red picture: row 1, column 1; upright: yes. After the first picture: key 1.
+  Green picture: row 4, column 8; upright: yes.
+  Logo came back: yes
+NZXT RGB Controller (1e71:2012)
+  channel 1: the colors were right
+  channel 2: nothing connected
+  channel 3: nothing connected
+Lian Li UNI FAN SL controller (0cf2:a100)
+  channel 1: the colors were right
+  channel 2: the colors were right
+  channel 3: nothing connected
+  channel 4: nothing connected
+Gigabyte lighting controller (048d:5711)
+  All zones at once: one light near the memory
+  zone 4: green, red, blue (red and green were swapped); place: near the memory
+  Zones that stayed dark: 1, 2, 3, 5, 6, 7, 8, 9, 10, 11.
+
+15:04:33.288 Input report 1, read input report 01 00 20 + 509 x 00
+Input report 1 came in 4 times at 15:04:33.288, 15:04:33.438, 15:04:33.588, 15:04:33.738.
+15:04:53.138 Only a release came in.
+15:05:16.138 Input report 2, read input report 01 00 20 00 01 + 507 x 00
+15:05:16.138 Seen: key 1 (row 1, column 1)
+15:07:04.268 zone 4: takes its colors as green, red, blue; place: near the memory
+```
+
+#### Other possible lines
+
+```text
+Before the pictures: Press the top-left key of the Stream Deck. Hold it for 2 seconds, then let go.
+After the first picture: Press the top-left key again. Hold it for 2 seconds, then let go.
+One or more bytes after the keys were nonzero.
+No key report came in within 20 seconds.
+First try: no key report.
+Red picture: no picture. After the first picture: only a release.
+Input report 1
+zone 4: blue, green, red (red and blue were swapped)
+zone 4: red, blue, green (green and blue were swapped)
+The test only read information about this device.
+Lights skipped: the test only knows version 1.8 of this controller
+All zones at once: nothing lit up
+channel 1: nothing lit up. Second try: the colors were right
+the left light strip: no light strips
+Skipped because the test stopped to protect the cooler: channel 3.
+Skipped because the device refused two commands in a row: zone 11.
+Skipped because the answer was unexpected: the key lighting.
+Skipped because you chose to skip this device: zone 11.
+Skipped because the test ended early: zone 11.
+```
+
+The test lists the colors in the order you saw them. It also names
+each pair that changed places. A device with only reads says so.
+An interrupted run keeps the answers already given.
+
 ## One program (2026-12-24)
 
 `commander-devicetest.exe` replaces the device test that only read and the

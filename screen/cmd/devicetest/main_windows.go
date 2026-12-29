@@ -49,8 +49,8 @@ func realSystem() (devicetest.System, error) {
 		WindowsLighting: windowsLighting,
 		Access:          deviceread.WindowsAccess(),
 
-		Report: func(name string) (io.WriteCloser, error) {
-			f, err := os.OpenFile(filepath.Join(dir, name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		Report: func(name string) (devicetest.ReportFile, error) {
+			f, err := os.OpenFile(filepath.Join(dir, name), os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o644)
 			if err != nil {
 				return nil, err
 			}
@@ -63,6 +63,21 @@ func realSystem() (devicetest.System, error) {
 
 type savedFile struct {
 	*os.File
+}
+
+func (f savedFile) Prepend(summary []byte) error {
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+	body, err := io.ReadAll(f)
+	if err != nil {
+		return err
+	}
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+	_, err = f.Write(append(summary, body...))
+	return err
 }
 
 func (f savedFile) Write(b []byte) (int, error) {

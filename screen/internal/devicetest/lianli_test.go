@@ -43,7 +43,7 @@ func TestTheUNIFANHub(t *testing.T) {
 	b := hubBench(t, "LianLi-UNI FAN-SL-v1.8")
 	waited := time.Duration(0)
 	b.sys.Sleep = func(d time.Duration) { waited += d }
-	b.press("1", "").press(slices.Concat(zoneKeys, zoneKeys, zoneKeys, zoneKeys)...).press("", "n", "")
+	b.press("1", "", "?").press(slices.Concat(zoneKeys, zoneKeys, zoneKeys, zoneKeys)...).press("", "n", "")
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}
@@ -108,7 +108,7 @@ func TestTheVersionBelongsToOneHub(t *testing.T) {
 		if len(jobs) != 1 || !jobs[0].color || jobs[0].path != "the hub's colors" {
 			t.Fatalf("%q: %d jobs, the first goes to %q", id, len(jobs), jobs[0].path)
 		}
-		b.press("1", "", "").then(key2{after: 3 * time.Second, do: func() {
+		b.press("1", "", "?", "").then(key2{after: 3 * time.Second, do: func() {
 			b.cs = append(hubCollections("LianLi-UNI FAN-SL-v1.7"), older(id)...)
 			b.cs[2].Name, b.cs[3].Name = "LianLi-UNI FAN-SL-v1.8", "LianLi-UNI FAN-SL-v1.8"
 			b.fakes[0].OnSend = func([]byte) error { return fmt.Errorf("not connected") }
@@ -122,7 +122,7 @@ func TestTheVersionBelongsToOneHub(t *testing.T) {
 
 func TestAHubOfAnotherVersionInTheSamePlace(t *testing.T) {
 	b := hubBench(t, "LianLi-UNI FAN-SL-v1.8")
-	b.press("1", "", "").then(key2{after: 3 * time.Second, do: func() {
+	b.press("1", "", "?", "").then(key2{after: 3 * time.Second, do: func() {
 		b.cs = hubCollections("LianLi-UNI FAN-SL-v1.7")
 		b.fakes[0].OnSend = func([]byte) error { return fmt.Errorf("not connected") }
 	}}).press("stop", "n", "")
@@ -180,7 +180,7 @@ func TestLConnectIsAskedForRightAfterTheHub(t *testing.T) {
 
 	b = newBench(t, deviceOf(t, 0x0cf2, 0xa100), theDevice(t, 0x5711))
 	b.running = []string{"L-Connect 3.exe"}
-	b.press("1 2", "").then(key2{after: 3 * time.Second, do: func() { b.running = nil }}).press("n", "n", "n", "n").then(start(b)).press(slices.Repeat([]string{"n"}, 12)...).press("n", "")
+	b.press("1 2", "").then(key2{after: 3 * time.Second, do: func() { b.running = nil }}).press("?", "n", "n", "n", "n").then(start(b)).press(slices.Repeat([]string{"n"}, 12)...).press("n", "")
 	if code := b.run(); code != 0 {
 		t.Errorf("code %d\n%s", code, b.out.String())
 	}
@@ -199,7 +199,7 @@ func TestLConnectIsAskedForRightAfterTheHub(t *testing.T) {
 	}
 
 	b = hubBench(t, "LianLi-UNI FAN-SL-v1.8")
-	b.press("1", "", "n", "n", "n", "n", "", "n", "")
+	b.press("1", "", "?", "n", "n", "n", "n", "", "n", "")
 	if code := b.run(); code != 0 {
 		t.Errorf("code %d", code)
 	}
@@ -207,4 +207,25 @@ func TestLConnectIsAskedForRightAfterTheHub(t *testing.T) {
 	if strings.Contains(b.out.String(), textLConnectAgain) {
 		t.Error("says again about a program that never ran")
 	}
+}
+
+func TestAChannelQuestionCanStopBeforeAnyColor(t *testing.T) {
+	for _, a := range []string{"stop", "none"} {
+		b := hubBench(t, "LianLi-UNI FAN-SL-v1.8")
+		b.press("1", "", a, "n", "")
+		b.run()
+		if len(b.sent()) != 0 {
+			t.Fatal(b.sent())
+		}
+	}
+}
+
+func TestOnlyConnectedChannelsGetColors(t *testing.T) {
+	b := hubBench(t, "LianLi-UNI FAN-SL-v1.8")
+	b.press("1", "", "1 5", "1 2 2").press(zoneKeys...).press("n", "", "n", "")
+	if b.run() != 0 {
+		t.Fatal(b.out.String())
+	}
+	wantSent(t, b.fakes[0].Sent, 353, slices.Concat(hubPackets()[:10], hubPackets()[14:16])...)
+	wants(t, "report", b.report.String(), "channel 1: The right colors", "channel 2: "+textNoneTyped, "channel 3: nothing connected", "channel 4: nothing connected")
 }

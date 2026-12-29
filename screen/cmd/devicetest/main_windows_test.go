@@ -46,6 +46,28 @@ func TestTheReportNeverReplacesAFile(t *testing.T) {
 	}
 }
 
+func TestSummaryBeforeTheSavedLines(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "report")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	w := savedFile{f}
+	if _, err := w.Write([]byte("details\n")); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Prepend([]byte("summary\n")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Write([]byte("end\n")); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(f.Name())
+	if err != nil || string(b) != "summary\ndetails\nend\n" {
+		t.Errorf("%s, %v", b, err)
+	}
+}
+
 func TestPersonalNames(t *testing.T) {
 	t.Setenv("USERNAME", "jane")
 	t.Setenv("COMPUTERNAME", "JANE-PC")

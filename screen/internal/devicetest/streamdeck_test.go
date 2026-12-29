@@ -58,7 +58,7 @@ func deckBench(t *testing.T) *bench {
 	b := newBench(t, deviceOf(t, 0x0fd9, 0x006c))
 	b.cs = deckCollections(3, 4, 5, 6, 7, 8, 0x0a)
 	b.setup = func(f *Fake) {
-		f.Queue = [][]byte{deckKeys(), deckKeys(0)}
+		f.Queue = [][]byte{deckKeys(), deckKeys(0), deckKeys(0)}
 		deckAnswer(f, 5, append([]byte{5, 12, 0xd1, 0xd2, 0xd3, 0xd4}, "1.01.000"...))
 		deckAnswer(f, 8, []byte{8, 4, 8, 96, 0, 96, 0, 0, 4, 0x58, 2, 0x18, 1})
 		deckAnswer(f, 0x0a, []byte{0x0a, 4, 0x58, 2})
@@ -124,14 +124,14 @@ func TestTheStreamDeck(t *testing.T) {
 	if got := deckSent(t, b.fakes[0]); got != "dim full one thirty-two logo" {
 		t.Errorf("sent %q", got)
 	}
-	if n := b.fakes[0].Reads; n != 5+2 {
-		t.Errorf("%d reports read, want 5 answers and 2 key reports", n)
+	if n := b.fakes[0].Reads; n != 5+3 {
+		t.Errorf("%d reports read, want 5 answers and 3 key reports", n)
 	}
 	wants(t, "screen", b.out.String(),
 		"1. Elgato Stream Deck XL (0fd9:006c): "+textDeckDoes,
 		"Up to 6 steps, about 2 minutes.", textDeckIntro,
 		"Step 1 of 6: the test waits for a key press and sends nothing. Press Enter to continue, or type stop and press Enter.\n",
-		"Press the top-left key of the Stream Deck.\n", "Seen: key 1.\n",
+		"Press the top-left key of the Stream Deck. Hold it for 2 seconds, then let go.\n", "Seen: key 1.\n",
 		"Step 2 of 6: the brightness goes to 30%. Press Enter to continue, or type stop and press Enter.\n",
 		"Did the keys get darker?\nType y for yes, n for no, or o for something else, and press Enter.\n",
 		"Step 3 of 6: the brightness goes to 100%.", "Are the keys bright again?\n",
@@ -146,14 +146,14 @@ func TestTheStreamDeck(t *testing.T) {
 	wants(t, "report", b.report.String(),
 		"read feature report 05 0c d1 d2 d3 d4 31 2e 30 31 2e 30 30 30 + 18 x 00\nfirmware (05): 1.01.000\n",
 		"layout (08): 4 rows, 8 columns, keys 96 x 96 pixels\n", "sleep after (0a): 600 s\n",
-		"read input report 01 00 20 00 01 + 31 x 00\n", "Seen: key 1 (row 1, column 1)\n",
+		"read input report 01 00 20 00 01 + 507 x 00\n", "Seen: key 1 (row 1, column 1)\n",
 		"sent feature report 03 08 1e + 29 x 00\n", "sent feature report 03 02 + 30 x 00\n",
 		"sent output report 02 07 00 00 f8 03 00 00 + 1016 more bytes\n", "96 x 96 pixels", "turned 180 degrees before sending, for key index 31.\n",
 		" Question: Did the keys get darker?\n", " Answer: y\n", " Answer: row 4, column 8\n",
-		"Summary\nElgato Stream Deck XL (0fd9:006c):\n"+
+		"Results by step\nElgato Stream Deck XL (0fd9:006c):\n"+
 			"  the test waits for a key press and sends nothing: key 1\n"+
 			"  the brightness goes to 30%: y\n  the brightness goes to 100%: y\n"+
-			"  the top-left key shows a red picture with the number 1: row 1, column 1; upright: y\n"+
+			"  the top-left key shows a red picture with the number 1: row 1, column 1; upright: y; key 1\n"+
 			"  the bottom-right key shows a green picture with the number 32: row 4, column 8; upright: y\n"+
 			"  the Stream Deck shows its logo again: y\n")
 	if strings.Contains(b.report.String(), "ff d8") {
@@ -188,11 +188,11 @@ func TestAnswersAboutTheStreamDeck(t *testing.T) {
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}
-	wants(t, "screen", b.out.String(), "No key press was seen in 20 seconds.\n")
+	wants(t, "screen", b.out.String(), "No key report came in within 20 seconds.\n")
 	wants(t, "report", b.report.String(),
-		" No key press was seen in 20 seconds.\n", "sends nothing: no key press seen\n",
+		" No key report came in within 20 seconds.\n", "sends nothing: no key report\n",
 		"  the brightness goes to 30%: something else: only the top row\n  the brightness goes to 100%: n\n",
-		"  the top-left key shows a red picture with the number 1: none\n",
+		"  the top-left key shows a red picture with the number 1: none; no key report\n",
 		"  the bottom-right key shows a green picture with the number 32: row 1, column 8; upright: something else: it is mirrored\n",
 		"  the Stream Deck shows its logo again: n\n")
 }
@@ -271,7 +271,7 @@ func TestAStreamDeckThatIsNotAsDocumented(t *testing.T) {
 	b := deckBench(t)
 	b.cs = deckCollections(3, 5)
 	b.press("1", "").press(deckHappy...).press("n", "")
-	if code := b.run(); code != 0 || b.fakes[0].Reads != 1+2 {
+	if code := b.run(); code != 0 || b.fakes[0].Reads != 1+3 {
 		t.Errorf("code %d, %d reports read", code, b.fakes[0].Reads)
 	}
 	wants(t, "report", b.report.String(), "Read: layout (08)\n"+textNotOfferedRead+"\n")
@@ -403,4 +403,46 @@ func TestAnswersFromBeforeAReopenDoNotCount(t *testing.T) {
 		t.Errorf("sent %q after the reads failed, want only the way back", got)
 	}
 	wants(t, "screen", b.out.String(), "The Elgato Stream Deck XL didn't answer as expected")
+}
+
+func TestTwoDeckPresses(t *testing.T) {
+	b := deckBench(t)
+	getTime := b.sys.Now
+	var count int
+	b.sys.Now = func() time.Time {
+		if len(b.fakes) > 0 && count != b.fakes[0].Reads {
+			count = b.fakes[0].Reads
+			b.now = b.now.Add(150 * time.Millisecond)
+		}
+		return getTime()
+	}
+	tail := deckKeys()
+	tail[511] = 0xab
+	b.setup = func(f *Fake) {
+		f.Queue = [][]byte{deckKeys(), tail, deckKeys(), tail, {1, 3, 32, 0, 1}}
+	}
+	b.press("1", "").press(deckHappy[:7]...).then(key2{text: "y", after: 3 * time.Second, do: func() {
+		b.fakes[0].Queue = [][]byte{deckKeys(0)}
+	}}).press(deckHappy[8:]...).press("n", "")
+	if b.run() != 0 {
+		t.Fatal(b.out.String())
+	}
+	s := b.report.String()
+	wants(t, "report", s, "01 00 20 + 509 x 00", "2 times at", "00 ab", "One or more bytes after the keys were nonzero.", "Only a release came in.", "Seen: key 1", "Input report 2 came in 2 times", "Press the top-left key again.")
+	top, _, _ := strings.Cut(s, "Chosen:")
+	wants(t, "summary", top, "First try: only a release.", "After the first picture: key 1.")
+	var first, second string
+	for line := range strings.SplitSeq(s, "\n") {
+		if strings.HasPrefix(line, "Input report 1 came in 2 times at ") {
+			first, second, _ = strings.Cut(strings.TrimPrefix(line, "Input report 1 came in 2 times at "), ", ")
+		}
+	}
+	a, errA := time.Parse(clockForm, first)
+	c, errC := time.Parse(clockForm, strings.TrimSuffix(second, "."))
+	if errA != nil || errC != nil || c.Sub(a) != 300*time.Millisecond {
+		t.Errorf("times %q %q", first, second)
+	}
+	if strings.Count(s, "read input report") != 3 || strings.Count(s, "Input report 1 came in 2 times") != 1 || strings.Contains(s, "01 03 20") || strings.Count(b.out.String(), "Hold it for 2 seconds, then let go.") != 2 {
+		t.Error(s)
+	}
 }

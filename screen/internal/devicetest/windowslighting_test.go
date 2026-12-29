@@ -65,7 +65,7 @@ func TestDynamicLightingPausesTheDevice(t *testing.T) {
 	b.cs = append(b.cs, lampArray(0x5711))
 	b.lighting = WindowsLighting{All: TurnedOn}
 	b.press("1", "", "").then(key2{after: time.Second, do: func() { b.lighting = WindowsLighting{All: TurnedOff, This: TurnedOff} }})
-	b.press("").then(key2{after: 3 * time.Second, do: func() { b.lighting.This = TurnedOn }})
+	b.press("", "").then(key2{text: "one light", after: 3 * time.Second, do: func() { b.lighting.This = TurnedOn }})
 	b.then(key2{after: time.Second, do: func() { b.lighting.This = TurnedOff }}).press("n", "stop", "n", "")
 	b.run()
 	if b.opened != 2 {

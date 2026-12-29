@@ -67,13 +67,25 @@ func asrockZones(set map[int]string) []string {
 	return out
 }
 
+func TestEmptyHeadersLeaveTheBoardLights(t *testing.T) {
+	b := asrockBench(t, "", "", "", asrockZones(nil)...)
+	b.press("1", "", "none", "n", "n", "n", "n", "n", "")
+	b.run()
+	for _, p := range b.fakes[0].Sent {
+		if p[1] == 0x10 && p[3] < 4 {
+			t.Errorf("sent a setting to an empty header: %x", p)
+		}
+	}
+	wants(t, "report", b.report.String(), "RGB LED header 1: nothing connected", "addressable header 2: nothing connected", "the chipset: "+textNoneTyped)
+}
+
 func TestTheASRockBoard(t *testing.T) {
 	b := asrockBench(t, "00 00 00 00 00 01 1e 32 1e 08 0c 05 1e", "00 00 00 00 00 20", "00 00 00 00 00 35", asrockZones(map[int]string{
 		2: "00 00 00 00 02 0e 00 00 00 40",
 		4: "00 00 00 00 04 02 11 22 33 e0",
 		5: "00 00 00 00 05 03 44 55 66 80 77",
 	})...)
-	b.press("1", "").press(zoneKeys...).press(zoneKeys...).press(zoneKeys...).press(zoneKeys...).press("n", "")
+	b.press("1", "", "?").press(zoneKeys...).press(zoneKeys...).press(zoneKeys...).press(zoneKeys...).press("n", "")
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}
@@ -106,7 +118,7 @@ func TestASRockPartsThatCannotBePutBack(t *testing.T) {
 		"the save command": "00 00 00 00 12 02 11 22 33 e0",
 	} {
 		b := asrockBench(t, "00 00 00 00 00 01 01 1e 1e 1e 1e 1e 1e", "00", "00 00 00 00 00 03", asrockZones(map[int]string{0: before})...)
-		b.press("1", "").press(zoneKeys...).press("", "stop", "n", "")
+		b.press("1", "", "?").press(zoneKeys...).press("", "stop", "n", "")
 		b.run()
 		wantSent(t, b.fakes[0].Sent, 65, slices.Concat(asrockReads(), asrockColors(0, false), asrockColors(1, false)[:2], []string{"00 10 00 01 01 0a 0b 0c 00 ff"})...)
 		wants(t, name, b.report.String(), fmt.Sprintf(textNotPutBack, "RGB LED header 1"))
@@ -115,7 +127,7 @@ func TestASRockPartsThatCannotBePutBack(t *testing.T) {
 
 func TestASRockWithoutTheBoardsLists(t *testing.T) {
 	b := asrockBench(t, "", "", "", asrockZones(nil)...)
-	b.press("1", "").press("n", "n", "n", "n", "n", "n", "n", "n", "n", "")
+	b.press("1", "", "?").press("n", "n", "n", "n", "n", "n", "n", "n", "n", "")
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}
@@ -142,7 +154,7 @@ func TestTheOldLightingIsTheFirstAnswer(t *testing.T) {
 			f.reads[4].Example = filled(t, 65, "00 00 00 00 01 01 00 ff 00 00")
 		}
 	}
-	b.press("1", "", "").then(key2{after: 3 * time.Second, do: func() { b.running = []string{"AsrPolychromeRGB.exe"} }})
+	b.press("1", "", "?", "").then(key2{after: 3 * time.Second, do: func() { b.running = []string{"AsrPolychromeRGB.exe"} }})
 	b.then(key2{after: time.Second, do: func() { b.running = nil }}).press("n", "n", "stop", "n", "")
 	b.run()
 	if b.opened != 2 {
@@ -155,7 +167,7 @@ func TestTheOldLightingIsTheFirstAnswer(t *testing.T) {
 
 func TestTheOldLightingComesBackAfterAPause(t *testing.T) {
 	b := asrockBench(t, "00 00 00 00 00 01 1e 1e 1e 1e 1e 1e 1e", "00", "00 00 00 00 00 01", asrockZones(nil)...)
-	b.press("1", "", "").then(key2{after: 3 * time.Second, do: func() { b.running = []string{"AsrPolychromeRGB.exe"} }})
+	b.press("1", "", "?", "").then(key2{after: 3 * time.Second, do: func() { b.running = []string{"AsrPolychromeRGB.exe"} }})
 	b.then(key2{after: time.Second, do: func() { b.running = nil }, text: "stop"}).press("n", "")
 	b.run()
 	if b.opened != 2 {
@@ -164,7 +176,7 @@ func TestTheOldLightingComesBackAfterAPause(t *testing.T) {
 	wantSent(t, b.fakes[1].Sent, 65, "00 10 00 00 01 0a 0b 0c 00 ff")
 
 	b = asrockBench(t, "00 00 00 00 00 01 1e 1e 1e 1e 1e 1e 1e", "00", "00 00 00 00 00 01", asrockZones(nil)...)
-	b.press("1", "", "").then(key2{after: 3 * time.Second, do: func() { b.running = []string{"AsrPolychromeRGB.exe"} }}).press("stop", "n", "")
+	b.press("1", "", "?", "").then(key2{after: 3 * time.Second, do: func() { b.running = []string{"AsrPolychromeRGB.exe"} }}).press("stop", "n", "")
 	b.run()
 	if b.opened != 1 {
 		t.Errorf("opened %d times while Polychrome ran", b.opened)
@@ -218,7 +230,7 @@ func TestASRockPacketsThatAreNeverSent(t *testing.T) {
 
 func TestTheScreenSaysThatASilentBoardTakesTime(t *testing.T) {
 	b := asrockBench(t, "00 00 00 00 00 01 1e 1e 1e 1e 1e 1e 1e", "00", "00 00 00 00 00 01", asrockZones(nil)...)
-	b.press("1", "", "n", "n", "")
+	b.press("1", "", "?", "n", "n", "")
 	b.run()
 	wants(t, "screen", b.out.String(), "Next: the ASRock lighting controller.\nReading the ASRock lighting controller. Don't unplug it. This can take up to 11 seconds.\n", "\nThe test skips RGB LED header 2: the motherboard doesn't have it.\n")
 

@@ -162,7 +162,7 @@ func TestANameThatLooksLikeAByteLeavesTheAnswersWhole(t *testing.T) {
 
 func TestTwoRazerDevicesInARow(t *testing.T) {
 	b := newBench(t, deviceOf(t, 0x1532, 0x0099), deviceOf(t, 0x1532, 0x0287))
-	b.press("all", "").press("n", "n", "n", "").press("n", "n", "n").press("n", "")
+	b.press("all", "").press("n", "").press("n", "n", "n").press("n", "")
 	if code := b.run(); code != 0 {
 		t.Errorf("code %d\n%s", code, b.out.String())
 	}
@@ -181,7 +181,7 @@ func TestShortDevicesGoFirstAndCAMStaysClosedBriefly(t *testing.T) {
 	for _, j := range jobsFrom(devs, cs, nil) {
 		got = append(got, j.ids)
 	}
-	want := []string{"0fd9:006c", "1532:0099", "1532:0287", "048d:8297", "0cf2:a100", "26ce:01a2", "1e71:201f", "1e71:2012", "048d:5711"}
+	want := []string{"1532:0287", "0fd9:006c", "1532:0099", "048d:8297", "0cf2:a100", "26ce:01a2", "1e71:201f", "1e71:2012", "048d:5711"}
 	if !slices.Equal(got, want) {
 		t.Errorf("%q", got)
 	}

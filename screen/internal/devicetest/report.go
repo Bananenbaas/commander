@@ -21,8 +21,13 @@ const wordsMax = 300
 
 var errNotSaved = errors.New("devicetest: the report couldn't be saved")
 
+type ReportFile interface {
+	io.WriteCloser
+	Prepend(summary []byte) error
+}
+
 type report struct {
-	w     io.WriteCloser
+	w     ReportFile
 	err   error
 	cause error
 }
@@ -126,4 +131,140 @@ func collectionLines(c device.HIDCollection) []string {
 		out = append(out, l)
 	}
 	return out
+}
+
+func (j *job) remember(s string) {
+	if j.brief == nil {
+		j.brief = make(map[int]string)
+	}
+	j.brief[j.next] = s
+}
+
+func (j *job) result(i int) string {
+	s := j.results[i]
+	if s == textNotTested && j.shown[i] {
+		return textNotFinished
+	}
+	return s
+}
+
+func (r *runner) prependSummary() {
+	if len(r.jobs) == 0 || r.rep.w == nil {
+		return
+	}
+	var b strings.Builder
+	b.WriteString("Summary\n")
+	for _, j := range r.jobs {
+		fmt.Fprintf(&b, "%s\n", j.label())
+		for _, line := range j.highlights() {
+			fmt.Fprintf(&b, "  %s\n", line)
+		}
+	}
+	b.WriteString("\n")
+	r.rep.failed(r.rep.w.Prepend([]byte(testtool.Scrub(b.String()))))
+}
+
+func (j *job) highlights() []string {
+	if !j.color {
+		if !j.read {
+			return []string{textNotRead}
+		}
+		if j.why != "" {
+			return []string{"Lights skipped: " + j.why}
+		}
+		return []string{"The test only read information about this device."}
+	}
+	var lines, dark, skipped []string
+	for i, z := range j.dev.Zones {
+		s := j.result(i)
+		switch {
+		case s == textNotTested:
+			skipped = append(skipped, z.Name)
+		case z.EachColor && s == textDarkZone:
+			dark = append(dark, strings.TrimPrefix(z.Name, "zone "))
+		case j.brief[i] != "":
+			lines = append(lines, j.brief[i])
+		case z.AllZones:
+			if s == textNoneTyped || strings.EqualFold(s, "none") {
+				s = textDarkZone
+			}
+			lines = append(lines, "All zones at once: "+s)
+		case z.Guide != nil:
+			lines = append(lines, z.Name+": "+s)
+		default:
+			lines = append(lines, z.Name+": "+shortColor(s))
+		}
+	}
+	if len(dark) > 0 {
+		lines = append(lines, "Zones that stayed dark: "+strings.Join(dark, ", ")+".")
+	}
+	if len(skipped) > 0 {
+		why := j.reason
+		if why == "" {
+			why = "the test ended early"
+		}
+		lines = append(lines, fmt.Sprintf(textSkipped, why, strings.Join(skipped, ", ")))
+	}
+	return lines
+}
+
+func shortColor(s string) string {
+	if before, after, ok := strings.Cut(s, "; "+fmt.Sprintf(textSecondForm, "")); ok {
+		return shortColor(before) + ". Second try: " + shortColor(after)
+	}
+	s = strings.TrimPrefix(s, fmt.Sprintf(textSecondForm, ""))
+	switch {
+	case strings.HasPrefix(s, fmt.Sprintf(textAnswerRight, "")):
+		return textColorsRight
+	case strings.HasPrefix(s, textAnswerNone):
+		return textDarkZone
+	case strings.HasPrefix(s, textAnswerOther+": "):
+		return strings.TrimPrefix(s, textAnswerOther+": ")
+	case s == textNothingThere:
+		return textEmptyChannel
+	default:
+		return s
+	}
+}
+
+func deckBrief(name string, answers []string) string {
+	if len(answers) == 0 {
+		return textNotFinished
+	}
+	first := answers[0]
+	switch name {
+	case textDeckListens:
+		return fmt.Sprintf(textDeckTry, first)
+	case textDeckOne, textDeckLast:
+		picture := textDeckRed
+		if name == textDeckLast {
+			picture = textDeckGreen
+		}
+		if first == textDeckNone {
+			picture += ": " + textDeckBlank + "."
+		} else if len(answers) >= 2 {
+			picture += ": " + first + "; " + textDeckTurned + deckAnswerWord(strings.TrimPrefix(answers[1], textDeckTurned)) + "."
+		}
+		if name == textDeckOne && len(answers) > 1 {
+			picture += fmt.Sprintf(textDeckWith, answers[len(answers)-1])
+		}
+		return picture
+	default:
+		question := map[string]string{
+			textDeckDim:   textDeckDimmed,
+			textDeckFull:  textDeckLit,
+			textDeckReset: textDeckLogoSeen,
+		}[name]
+		return question + ": " + deckAnswerWord(first)
+	}
+}
+
+func deckAnswerWord(answer string) string {
+	switch answer {
+	case "y":
+		return textYes
+	case "n":
+		return textNo
+	}
+	return answer
 }

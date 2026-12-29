@@ -25,8 +25,9 @@ func asrockDevices() []Device {
 		Name: textASRock, Vendor: 0x26ce, Product: 0x01a2,
 		Programs: []Program{{Name: "ASRock Polychrome", Prefixes: []string{"asrpolychrome", "asrrgbled"}}},
 		Reads:    []Read{asrockCounts(), asrockOrder(), asrockExist()},
-		WayBack:  textASRockBack,
-		Never:    asrockNever(),
+		Channels: 4, Headers: true,
+		WayBack: textASRockBack,
+		Never:   asrockNever(),
 		Example: device.HIDCollection{
 			Vendor: 0x26ce, Product: 0x01a2, Interface: -1, Number: -1, UsagePage: 0xff00, Usage: 1, InputLen: asrockLen, OutputLen: asrockLen,
 			Caps: []device.HIDCap{

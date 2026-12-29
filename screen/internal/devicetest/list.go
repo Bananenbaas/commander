@@ -13,29 +13,33 @@ import (
 )
 
 type job struct {
-	dev     Device
-	color   bool
-	name    string
-	ids     string
-	why     string
-	group   []device.HIDCollection
-	path    string
-	gate    *gate
-	next    int
-	refused int
-	started bool
-	changed bool
-	back    bool
-	over    bool
-	looked  bool
-	read    bool
-	second  bool
-	works   bool
-	answers Answers
-	before  *before
-	touched []bool
-	shown   []bool
-	results []string
+	dev      Device
+	color    bool
+	name     string
+	ids      string
+	why      string
+	group    []device.HIDCollection
+	path     string
+	gate     *gate
+	next     int
+	refused  int
+	started  bool
+	changed  bool
+	back     bool
+	over     bool
+	looked   bool
+	read     bool
+	second   bool
+	works    bool
+	answers  Answers
+	before   *before
+	touched  []bool
+	shown    []bool
+	results  []string
+	selected bool
+	reason   string
+	brief    map[int]string
+	keys     map[string]int
 }
 
 func (j *job) label() string {
@@ -189,4 +193,81 @@ func pick(s string, n int) []int {
 		}
 	}
 	return picked
+}
+
+func (j *job) skipped(i int) bool {
+	return j.results[i] == textEmptyChannel || j.results[i] == textNoStrips
+}
+
+func (r *runner) strips(j *job) error {
+	title := textHasStrips
+	if j.dev.Zones[j.next].Name == textLightStrip {
+		title = textHasStrip
+	}
+	q := Question{
+		Text: title, Prompt: title + "\n" + textYesNo, Dry: "y",
+		Read: func(line string) Answer {
+			switch strings.ToLower(line) {
+			case "y", "yes":
+				return Answer{Result: textYes}
+			case "n", "no":
+				return Answer{Result: textNo}
+			}
+			return Answer{}
+		},
+	}
+	a, err := r.question(q)
+	if err != nil {
+		return err
+	}
+	j.selected = true
+	if a.Result == textNo {
+		for i, z := range j.dev.Zones {
+			if z.Strip {
+				j.results[i] = textNoStrips
+			}
+		}
+	}
+	return nil
+}
+
+func (r *runner) connections(j *job) error {
+	n := j.dev.Channels
+	title := fmt.Sprintf(textChannels, n)
+	if j.dev.Headers {
+		title = textHeaders
+	}
+	var chosen []int
+	q := Question{
+		Text: title, Prompt: title + "\n" + textConnections, Dry: "all",
+		Read: func(line string) Answer {
+			switch strings.ToLower(line) {
+			case "?", "i don't know", "i dont know", "unknown":
+				chosen = pick("all", n)
+				return Answer{Result: "all (unknown)"}
+			case "none":
+				return Answer{Result: "none"}
+			}
+			chosen = pick(line, n)
+			if len(chosen) == 0 {
+				return Answer{}
+			}
+			var values []string
+			for _, i := range chosen {
+				values = append(values, fmt.Sprint(i+1))
+			}
+			return Answer{Result: strings.Join(values, " ")}
+		},
+	}
+	if _, err := r.question(q); err != nil {
+		return err
+	}
+	j.selected = true
+	for i := range n {
+		if !slices.Contains(chosen, i) {
+			j.results[i] = textEmptyChannel
+			r.note("%s: %s", j.dev.Zones[i].Name, textEmptyChannel)
+		}
+	}
+	return nil
 }

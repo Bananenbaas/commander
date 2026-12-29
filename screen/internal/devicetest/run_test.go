@@ -86,7 +86,7 @@ func newBench(t *testing.T, devs ...Device) *bench {
 			}
 			return nil, errors.New("no such device")
 		},
-		Report:     func(name string) (io.WriteCloser, error) { b.name = name; return b.report, nil },
+		Report:     func(name string) (ReportFile, error) { b.name = name; return b.report, nil },
 		OpenURL:    func(a string) error { b.urls = append(b.urls, a); return nil },
 		ShowReport: func(string) error { return nil },
 		Now:        func() time.Time { return b.now },
@@ -207,6 +207,21 @@ func equal(t *testing.T, got []string, want ...[]string) {
 	}
 }
 
+func TestSummaryComesBeforeTheReads(t *testing.T) {
+	b := newBench(t, featureDevice(), outputDevice(2, 0xe0, 353))
+	b.press("all", "", "n", "").press(zoneKeys...).press("", "", "", "", "2", "green red blue").press("stop", "n", "")
+	b.run()
+	s := b.report.String()
+	top, _, found := strings.Cut(s, "Chosen:")
+	if !found || !strings.HasPrefix(s, "Summary\n") {
+		t.Fatalf("missing summary before the details: %s", s)
+	}
+	wants(t, "first lines", top, "Test Hub (1234:0002)", "Channel 1: nothing lit up", "Test Board (1234:0001)", "Header 1: the colors were right", "Header 2: green red blue", "Header 3: started, but not finished")
+	if strings.Contains(top, "report cc") || !strings.HasSuffix(s, textEnd+"\n") {
+		t.Fatal(s)
+	}
+}
+
 func TestAFullRun(t *testing.T) {
 	b := newBench(t, featureDevice(), outputDevice(2, 0xe0, 353))
 	b.press("all", "").press("", "", "", "", "5", "\t", "only half a ring").press("")
@@ -240,7 +255,7 @@ func TestAFullRun(t *testing.T) {
 		"read input report 21 03 xx xx xx xx xx xx xx xx 02 + 342 x 00\n",
 		"sent output report e0 11 + 351 x 00\n",
 		featureDevice().WayBack, textDone,
-		"Summary\nTest Hub (1234:0002):\n  Channel 1: Something else: only half a ring\n",
+		"Results by step\nTest Hub (1234:0002):\n  Channel 1: Something else: only half a ring\n",
 		"Test Board (1234:0001):\n  Header 1: The right colors: red, green, blue, off\n  Header 2: Other colors: ")
 	wants(t, "screen", b.out.String(), "2. Test Board (1234:0001): colors", "Up to 16 steps, about 4 minutes.", textNextDevice, featureDevice().WayBack, b.name, textShown, textClose,
 		"If you see a red light, or any light changed, press Enter.")
@@ -660,7 +675,7 @@ func TestTwoOfTheSameDevice(t *testing.T) {
 
 func TestAReportThatCannotBeSaved(t *testing.T) {
 	b := newBench(t, featureDevice())
-	b.sys.Report = func(string) (io.WriteCloser, error) { return nil, errors.New("read only") }
+	b.sys.Report = func(string) (ReportFile, error) { return nil, errors.New("read only") }
 	b.press("")
 	if code := Run(context.Background(), b.sys); code != 1 || b.opened != 0 {
 		t.Errorf("code %d, opened %d times", code, b.opened)
@@ -761,7 +776,7 @@ func TestTheDryRunShowsEveryPacket(t *testing.T) {
 	devs := testDevices()
 	var out bytes.Buffer
 	sys := DrySystem(devs, &out)
-	sys.Report = func(string) (io.WriteCloser, error) {
+	sys.Report = func(string) (ReportFile, error) {
 		t.Error("the dry run makes a report")
 		return nil, errors.New("no")
 	}

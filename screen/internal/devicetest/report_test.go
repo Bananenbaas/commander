@@ -29,6 +29,13 @@ func (r *reportFile) Write(p []byte) (int, error) {
 	return r.Buffer.Write(p)
 }
 
+func (r *reportFile) Prepend(summary []byte) error {
+	body := bytes.Clone(r.Bytes())
+	r.Reset()
+	_, err := r.Write(append(summary, body...))
+	return err
+}
+
 func (r *reportFile) Close() error {
 	r.closed = true
 	return nil

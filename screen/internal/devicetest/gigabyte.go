@@ -4,6 +4,7 @@ package devicetest
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -81,10 +82,10 @@ func it5711() Device {
 	all := func(color string, red byte) Show {
 		return gigabyteShow(color, 0x20, 0xff, 0x07, it5711Bright, gigabyte.Color{R: red})
 	}
-	d.Zones = []Zone{{Name: textEveryZone, NoQuestion: true, Shows: []Show{all(Red, 0xff), all(Off, 0)}}}
+	d.Zones = []Zone{{Name: textEveryZone, AllZones: true, Shows: []Show{all(Red, 0xff), all(Off, 0)}}}
 	for n := range it5711Zones {
 		z := gigabyteZone(fmt.Sprintf(textZoneNumber, n+1), n, it5711Bright)
-		z.Where = true
+		z.EachColor = true
 		d.Zones = append(d.Zones, z)
 	}
 	return d
@@ -198,4 +199,76 @@ func gigabyteNever() []Forbidden {
 	}
 	never("applies no zone", 0x28, 0, 0)
 	return out
+}
+
+func colorQuestion(name, expected string) Question {
+	colors := []string{Red, Green, Blue, textAnotherColor, textNoLight}
+	q := fmt.Sprintf(textShownColor, name)
+	return Question{
+		Wait:   lookFor,
+		Text:   q,
+		Prompt: q + "\n" + textColorList,
+		Dry:    fmt.Sprint(slices.Index(colors, expected) + 1),
+		Read: func(typed string) Answer {
+			if slices.Contains(colors, strings.ToLower(typed)) {
+				return Answer{Result: strings.ToLower(typed)}
+			}
+			if strings.EqualFold(typed, "n") {
+				typed = "5"
+			}
+			if len(typed) != 1 || typed[0] < '1' || typed[0] > '5' {
+				return Answer{}
+			}
+			return Answer{Result: colors[typed[0]-'1']}
+		},
+	}
+}
+
+func (r *runner) zoneColors(j *job, z Zone) error {
+	var colors []string
+	for k, s := range z.Shows {
+		line := fmt.Sprintf(textStep, r.step(k), r.total(), z.Name, s.Color)
+		r.say("")
+		r.note("")
+		r.say(line)
+		r.note("%s %s", r.clock(), line)
+		if err := r.show(j, s); err != nil {
+			return err
+		}
+		if s.Color == Off {
+			if _, err := r.look(""); err != nil {
+				return err
+			}
+			break
+		}
+		a, err := r.question(colorQuestion(z.Name, s.Color))
+		if err != nil {
+			return err
+		}
+		if k == 0 && a.Result == textNoLight {
+			j.results[j.next] = textDarkZone
+			return r.dark(j, z)
+		}
+		colors = append(colors, a.Result)
+	}
+	r.note("%s Question: %s", r.clock(), textWhere)
+	place, err := r.words(textWhere)
+	if err != nil {
+		return err
+	}
+	order := strings.Join(colors, ", ")
+	j.results[j.next] = fmt.Sprintf(textColorOrder, order) + fmt.Sprintf(textPlace, place)
+	switch order {
+	case textRGBOrder:
+		order = textColorsRight
+	case "green, red, blue":
+		order += " (red and green were swapped)"
+	case "blue, green, red":
+		order += " (red and blue were swapped)"
+	case "red, blue, green":
+		order += " (green and blue were swapped)"
+	}
+	j.remember(z.Name + ": " + order + fmt.Sprintf(textPlace, place))
+	r.note("%s %s: %s", r.clock(), z.Name, j.results[j.next])
+	return nil
 }

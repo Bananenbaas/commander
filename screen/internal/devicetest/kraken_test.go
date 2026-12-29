@@ -146,7 +146,7 @@ func TestACoolerThatAppearsIsReadBeforeTheNextColor(t *testing.T) {
 		colors := c.colorsNeedAReading(t)
 		all := c.cs
 		c.cs = all[:1]
-		c.press("1", "").then(key2{after: 3 * time.Second, do: func() { c.cs = all }}).press("", "", "stop", "n", "")
+		c.press("1", "", "?").then(key2{after: 3 * time.Second, do: func() { c.cs = all }}).press("", "", "stop", "n", "")
 		c.run()
 		if *colors != want {
 			t.Errorf("%04x: %d color packets, want %d", product, *colors, want)
@@ -183,7 +183,7 @@ func TestTwoCoolersOfTheSameKind(t *testing.T) {
 			if !first {
 				slices.Reverse(c.cs)
 			}
-			c.press("1", "").press("n", "n", "n", "n")
+			c.press("1", "", "?").press("n", "n", "n", "n")
 			c.startCAM(3*time.Second).press("n", "")
 			if code := c.run(); code != 0 {
 				t.Errorf("%s: code %d", name, code)
@@ -208,6 +208,7 @@ func TestACoolerWhoseReportsCannotBeReadStopsTheColors(t *testing.T) {
 			c.press("1", "")
 			if late {
 				want = 3
+				c.press("?")
 				c.then(key2{after: 3 * time.Second, do: func() { c.cs = append(c.cs, cooler) }})
 			} else {
 				c.cs = append(c.cs, cooler)
@@ -247,8 +248,8 @@ func TestNoColorAfterASlowReportWithoutANewReading(t *testing.T) {
 			times--
 			return tt.takes
 		}}
-		c.sys.Report = func(string) (io.WriteCloser, error) { return slow, nil }
-		c.press("1", "").press("", "", "", "stop", "n", "")
+		c.sys.Report = func(string) (ReportFile, error) { return slow, nil }
+		c.press("1", "", "?").press("", "", "", "stop", "n", "")
 		c.run()
 		if *colors != tt.colors {
 			t.Errorf("%s: %d color packets, want %d", name, *colors, tt.colors)
@@ -269,8 +270,8 @@ func TestAPumpThatStopsBetweenTwoPacketsEndsTheColors(t *testing.T) {
 		c.answer = pumpStopped
 		return 30 * time.Second
 	}}
-	c.sys.Report = func(string) (io.WriteCloser, error) { return slow, nil }
-	c.press("1", "")
+	c.sys.Report = func(string) (ReportFile, error) { return slow, nil }
+	c.press("1", "", "?")
 	c.startCAM(3*time.Second).press("n", "")
 	c.run()
 	if *colors != 1 {
@@ -292,7 +293,7 @@ func (c *cooled) whileReading(stall string, do func()) {
 		}
 		return 0
 	}}
-	c.sys.Report = func(string) (io.WriteCloser, error) { return slow, nil }
+	c.sys.Report = func(string) (ReportFile, error) { return slow, nil }
 }
 
 func TestNoColorAfterAPumpReadingThatCannotBeSaved(t *testing.T) {
@@ -300,7 +301,7 @@ func TestNoColorAfterAPumpReadingThatCannotBeSaved(t *testing.T) {
 		c := pumpBench(t, 0x300c, 64, bothNZXT(t)[0])
 		colors := c.colorsNeedAReading(t)
 		c.whileReading(stall, func() { c.report.failAt = 1 })
-		c.press("1", "").press("", "", "", "stop", "n", "")
+		c.press("1", "", "?").press("", "", "", "stop", "n", "")
 		c.run()
 		if *colors != want {
 			t.Errorf("%s: %d color packets, want %d", stall, *colors, want)
@@ -326,7 +327,7 @@ func TestWhatStartsDuringAPumpReadingStopsTheColor(t *testing.T) {
 			c.lighting.This = TurnedOff
 			colors := c.colorsNeedAReading(t)
 			c.whileReading(stall, func() { tt.start(c) })
-			c.press("1", "").press("", "", "", "stop", "n", "")
+			c.press("1", "", "?").press("", "", "", "stop", "n", "")
 			c.run()
 			if *colors != want {
 				t.Errorf("%s, %s: %d color packets, want %d", name, stall, *colors, want)
@@ -351,7 +352,7 @@ func TestASlowLookForProgramsNeedsANewReading(t *testing.T) {
 			}
 			return c.running, nil
 		}
-		c.press("1", "").press("", "", "", "stop", "n", "")
+		c.press("1", "", "?").press("", "", "", "stop", "n", "")
 		c.run()
 		if *colors != tt.colors {
 			t.Errorf("%s: %d color packets, want %d", name, *colors, tt.colors)
@@ -365,7 +366,7 @@ func TestASlowLookForProgramsNeedsANewReading(t *testing.T) {
 func TestAKrakenThatIsGoneEndsTheColors(t *testing.T) {
 	c := pumpBench(t, 0x300c, 64, bothNZXT(t)...)
 	colors := c.colorsNeedAReading(t)
-	c.press("1 2", "", "").then(key2{after: 3 * time.Second, do: func() { c.cs = c.cs[:2] }})
+	c.press("1 2", "", "?", "").then(key2{after: 3 * time.Second, do: func() { c.cs = c.cs[:2] }})
 	c.startCAM(3*time.Second).press("n", "")
 	if code := c.run(); code != 0 {
 		t.Errorf("code %d\n%s", code, c.out.String())
@@ -382,7 +383,7 @@ func TestAKrakenThatIsGoneWhileCAMStarts(t *testing.T) {
 		c := pumpBench(t, 0x300c, 64, bothNZXT(t)[0])
 		colors := c.colorsNeedAReading(t)
 		all := c.cs
-		c.press("1", "", "").then(key2{after: 3 * time.Second, do: func() { c.running, c.cs = []string{"NZXT CAM.exe"}, all[:1] }})
+		c.press("1", "", "?", "").then(key2{after: 3 * time.Second, do: func() { c.running, c.cs = []string{"NZXT CAM.exe"}, all[:1] }})
 		c.then(key2{after: time.Minute}).then(key2{after: 3 * time.Second, do: func() {
 			if strings.Contains(c.out.String(), textKrakenSilent) {
 				t.Error("the pump counts as not read while CAM runs")
@@ -410,7 +411,7 @@ func TestAKrakenThatIsGoneWhileCAMStarts(t *testing.T) {
 	}
 
 	c := pumpBench(t, 0x300c, 64, bothNZXT(t)[0])
-	c.press("1", "").press("n", "n", "n", "n")
+	c.press("1", "", "?").press("n", "n", "n", "n")
 	c.then(key2{after: time.Minute, text: "x", do: func() { c.running, c.cs = []string{"NZXT CAM.exe"}, c.cs[:1] }})
 	c.then(key2{after: time.Minute}).press("n", "")
 	if code := c.run(); code != 0 {
@@ -472,7 +473,7 @@ func TestCAMThatStaysClosedIsAskedForAgainWhenTheNZXTPartEnds(t *testing.T) {
 			c.press("1").then(key2{after: 3 * time.Second, do: func() { fails = true }})
 		}},
 		"a cooler that appears while the test asks for CAM": {0, 0, func(c *cooled) {
-			c.press("1", "").press("n", "n", "n", "n")
+			c.press("1", "", "?").press("n", "n", "n", "n")
 			c.then(key2{text: "x", after: 3 * time.Second, do: func() {
 				c.cs = append(c.cs, device.HIDCollection{Path: "the cooler", Vendor: nzxtVendor, Product: 0x3008})
 			}})
@@ -496,10 +497,11 @@ func TestThePumpIsReadWhileCAMIsClosed(t *testing.T) {
 		c := pumpBench(t, kraken, length, bothNZXT(t)...)
 		c.running = []string{"NZXT CAM.exe"}
 		c.press("1 2", "", "").then(key2{after: 12 * time.Second, do: func() { c.running = nil }})
+		c.press("?")
 		for range 6 {
 			c.press(zoneKeys...)
 		}
-		c.press("")
+		c.press("", "?")
 		c.then(key2{after: 21 * time.Second}).press("", "", "", "1")
 		c.press(zoneKeys...).press(zoneKeys...)
 		c.then(key2{after: 3 * time.Second, do: func() { c.running = []string{"NZXT CAM.exe"} }}).press("n", "")
@@ -548,7 +550,7 @@ func TestATroubledPumpEndsTheNZXTPart(t *testing.T) {
 		"no reading": {pumpNothing, "no reading"},
 	} {
 		c := pumpBench(t, 0x300c, 64, append(bothNZXT(t), deviceOf(t, 0x1532, 0x0099))...)
-		c.press("1 2 3", "").press("n", "n", "n", "").press("").then(key2{after: 3 * time.Second, do: func() { c.answer = tt.answer }})
+		c.press("1 2 3", "").press("n", "n", "n", "").press("?", "").then(key2{after: 3 * time.Second, do: func() { c.answer = tt.answer }})
 		c.startCAM(time.Hour).press("n", "")
 		if code := c.run(); code != 0 {
 			t.Fatalf("%s: code %d\n%s", name, code, c.out.String())
@@ -574,7 +576,7 @@ func TestATroubledPumpEndsTheNZXTPart(t *testing.T) {
 
 func TestTroubleBetweenTwoDevicesAndAtTheEnd(t *testing.T) {
 	c := pumpBench(t, 0x300c, 64, bothNZXT(t)...)
-	c.press("1 2", "").press("n", "n", "n", "n", "n", "n")
+	c.press("1 2", "", "?").press("n", "n", "n", "n", "n", "n")
 	c.then(key2{text: "n", after: 3 * time.Second, do: func() { c.answer = pumpStopped }})
 	c.startCAM(time.Hour).press("n", "")
 	if code := c.run(); code != 0 {
@@ -586,7 +588,7 @@ func TestTroubleBetweenTwoDevicesAndAtTheEnd(t *testing.T) {
 	wants(t, "screen", c.out.String(), textKrakenAlarm+"\n\n"+textKrakenUrgent+"\n"+textNext+"\nThe test skips the NZXT RGB Controller.\n")
 
 	c = pumpBench(t, 0x300c, 64, bothNZXT(t)[0])
-	c.press("1", "").press("n", "n", "n")
+	c.press("1", "", "?").press("n", "n", "n")
 	c.then(key2{text: "n", after: 3 * time.Second, do: func() { c.answer = pumpStopped }})
 	c.startCAM(time.Hour).press("n", "")
 	if code := c.run(); code != 0 {
@@ -599,7 +601,7 @@ func TestTroubleBetweenTwoDevicesAndAtTheEnd(t *testing.T) {
 
 func TestASmallRiseIsFine(t *testing.T) {
 	c := pumpBench(t, 0x300c, 64, bothNZXT(t)[0])
-	c.press("1", "", "").then(key2{after: 3 * time.Second, do: func() { c.answer = pumpWarmer }})
+	c.press("1", "", "?", "").then(key2{after: 3 * time.Second, do: func() { c.answer = pumpWarmer }})
 	c.then(key2{after: time.Minute}).press("", "1").press(zoneKeys...).press(zoneKeys...)
 	c.startCAM(3*time.Second).press("n", "")
 	if code := c.run(); code != 0 {
@@ -644,7 +646,7 @@ func TestWithoutAPumpReadingNoNZXTDeviceIsOpened(t *testing.T) {
 func TestOneMissedAnswerIsAskedForAgain(t *testing.T) {
 	c := pumpBench(t, 0x300c, 64, bothNZXT(t)[0])
 	c.silent = 1
-	c.press("1", "").press(zoneKeys...).press(zoneKeys...).press(zoneKeys...)
+	c.press("1", "", "?").press(zoneKeys...).press(zoneKeys...).press(zoneKeys...)
 	c.startCAM(3*time.Second).press("n", "")
 	if code := c.run(); code != 0 {
 		t.Errorf("code %d", code)
@@ -654,8 +656,8 @@ func TestOneMissedAnswerIsAskedForAgain(t *testing.T) {
 
 func TestWithoutAKrakenOnlyCAMIsAskedFor(t *testing.T) {
 	c := pumpBench(t, 0x3012, 0, bothNZXT(t)...)
-	c.press("1 2", "").press("n", "n", "n", "n", "n", "n", "n", "")
-	c.press("n", "n", "n", "n", "", "n", "")
+	c.press("1 2", "", "?").press("n", "n", "n", "n", "n", "n", "n", "")
+	c.press("?", "n", "n", "n", "n", "", "n", "")
 	if code := c.run(); code != 0 {
 		t.Errorf("code %d\n%s", code, c.out.String())
 	}
@@ -667,7 +669,7 @@ func TestWithoutAKrakenOnlyCAMIsAskedFor(t *testing.T) {
 func TestCAMThatStartsTakesThePumpBack(t *testing.T) {
 	c := pumpBench(t, 0x300c, 64, bothNZXT(t)[0])
 	reads := 0
-	c.press("1", "", "").then(key2{after: 3 * time.Second, do: func() { c.running = []string{"NZXT CAM.exe"} }})
+	c.press("1", "", "?", "").then(key2{after: 3 * time.Second, do: func() { c.running = []string{"NZXT CAM.exe"} }})
 	c.then(key2{after: time.Second, do: func() { reads = c.coolerReads(t) }})
 	c.then(key2{after: time.Minute, do: func() {
 		if n := c.coolerReads(t); n != reads {
@@ -780,7 +782,7 @@ func TestAnotherNZXTCoolerMeansNoNZXTColors(t *testing.T) {
 func TestCAMThatStaysClosedIsAskedForAgain(t *testing.T) {
 	next := slices.Repeat([]string{"n"}, 12)
 	c := pumpBench(t, 0x300c, 64, bothNZXT(t)[0], theDevice(t, 0x5711))
-	c.press("1 2", "").press("n", "n", "n", "n", "", "").press(next...).press("n", "")
+	c.press("1 2", "", "?").press("n", "n", "n", "n", "", "").press(next...).press("n", "")
 	if code := c.run(); code != 0 {
 		t.Errorf("code %d\n%s", code, c.out.String())
 	}
@@ -791,7 +793,7 @@ func TestCAMThatStaysClosedIsAskedForAgain(t *testing.T) {
 	}
 
 	c = pumpBench(t, 0x300c, 64, bothNZXT(t)[0], theDevice(t, 0x5711))
-	c.press("1 2", "").press("n", "n", "n", "n", "")
+	c.press("1 2", "", "?").press("n", "n", "n", "n", "")
 	c.startCAM(3*time.Second).press(next...).press("n", "")
 	c.run()
 	if n := strings.Count(c.out.String(), textKrakenAgain); n != 1 {
@@ -801,7 +803,7 @@ func TestCAMThatStaysClosedIsAskedForAgain(t *testing.T) {
 
 func TestTheTestOnlyPromisesToAskForCAMWhenItWill(t *testing.T) {
 	c := pumpBench(t, 0x300c, 64, bothNZXT(t)...)
-	c.press("1 2", "").press("n", "n", "n", "n", "n", "n", "n", "").press("n", "n", "n", "n")
+	c.press("1 2", "", "?").press("n", "n", "n", "n", "n", "n", "n", "").press("?", "n", "n", "n", "n")
 	c.startCAM(3*time.Second).press("n", "")
 	c.run()
 	out := c.out.String()

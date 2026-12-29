@@ -54,15 +54,16 @@ type Show struct {
 }
 
 type Zone struct {
-	Name       string
-	Shows      []Show
-	Second     []Show
-	NoQuestion bool
-	Where      bool
-	Fit        func(shows []Show, a Answers) Fitted
-	Explain    func(a Answers) string
-	Before     string
-	Guide      *Guide
+	Name      string
+	Shows     []Show
+	Second    []Show
+	AllZones  bool
+	EachColor bool
+	Strip     bool
+	Fit       func(shows []Show, a Answers) Fitted
+	Explain   func(a Answers) string
+	Before    string
+	Guide     *Guide
 }
 
 type Guide struct {
@@ -73,10 +74,14 @@ type Guide struct {
 
 type Listen struct {
 	Answer  Packet
+	Stage   string
 	Wait    time.Duration
 	Shown   int
 	Prompt  string
 	Nothing string
+	Release string
+	Valid   func(report []byte) bool
+	Extra   func(report []byte) bool
 	Heard   func(report []byte) bool
 	Result  func(report []byte) Told
 	Example []byte
@@ -87,6 +92,7 @@ type Told struct {
 }
 
 type Question struct {
+	Wait   time.Duration
 	Text   string
 	Prompt string
 	Name   string
@@ -132,6 +138,9 @@ type Device struct {
 	Intro           string
 	Start           []Packet
 	Zones           []Zone
+	Channels        int
+	Headers         bool
+	AskStrips       bool
 	Restore         []Packet
 	Back            func(shown []bool) []Packet
 	PutBack         string
