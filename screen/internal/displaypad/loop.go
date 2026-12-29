@@ -298,21 +298,7 @@ func (l *loop) switchedBy() {
 }
 
 func (l *loop) game() *layout.Game {
-	if p, ok := l.d.Switch.Get(); ok {
-		if g, found := gameswitch.Find(p, l.setup.Games, l.setup.Desktop); found {
-			l.d.Switch.Pin(p, g)
-			return g
-		}
-	}
-	if len(l.order) == 0 {
-		return nil
-	}
-	for i := range l.setup.Games {
-		if l.setup.Games[i].Program == l.order[0] {
-			return &l.setup.Games[i]
-		}
-	}
-	return nil
+	return l.d.Switch.Current(l.setup.Games, l.setup.Desktop, l.order)
 }
 
 func (l *loop) gameName() string {

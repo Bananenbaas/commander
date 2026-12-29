@@ -7,6 +7,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Mountain Everest Max: lighting effects per game profile. No per-key colors, display keys, or dock settings yet.
 - In Settings, under Plugins, you can install and remove plugins. Commander keeps their data.
 - On Updates, you can check Commander, devices and plugins separately, update listed plugins and go back to the previous version.
 - Updates can show what's new for the KB7 and tell you when Turtle Beach has an update. You install it yourself with Swarm II.

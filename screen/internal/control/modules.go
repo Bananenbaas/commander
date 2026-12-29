@@ -86,8 +86,14 @@ func (s *Service) deviceNaming(id, product string) module.DeviceName {
 func (s *Service) modules() []moduleInfo {
 	var out []moduleInfo
 	for _, in := range s.d.Modules.Modules() {
+		lead := in.Lead
+		if _, ok := s.d.Modules.Instance(in.ID).(everestInstance); ok && s.d.Modules.On(in.ID) {
+			s.mu.Lock()
+			lead = everestLead(lead, s.everest)
+			s.mu.Unlock()
+		}
 		out = append(out, moduleInfo{
-			ID: string(in.ID), Name: s.d.Modules.Name(in.ID), Product: in.Name, Lead: in.Lead,
+			ID: string(in.ID), Name: s.d.Modules.Name(in.ID), Product: in.Name, Lead: lead,
 			On: s.d.Modules.On(in.ID), Renamed: s.d.Modules.Renamed(in.ID),
 			Buttons: in.ID == devicePad,
 		})
@@ -206,6 +212,8 @@ func (s *Service) queueState() {
 
 func (s *Service) SetModuleState(id module.ID, state any) {
 	switch st := state.(type) {
+	case module.EverestStatus:
+		s.setEverest(id, st)
 	case displaypad.Status:
 		if id == devicePad {
 			s.SetPad(st)

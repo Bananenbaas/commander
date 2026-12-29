@@ -16,6 +16,7 @@ A package may use the packages of its own line, and those of the layers after
   - **KB7**: access, apply, defaults, keyboard, keys, ledger, proto, request, run, supervisor, modules/kb7
   - **G703**: g703, hidpp, mouse, mouse/mousetest, modules/logitech
   - **DisplayPad**: displaypad, modules/displaypad
+  - **Everest**: everest, modules/everest
   - **Motherboard**: gigabyte, modules/gigabyte
   - **Test programs**: deviceread, devicetest, streamdeck, testtool
 - **Core** (uses Base, Shared): control, store
@@ -49,5 +50,5 @@ A group above with the name of a device is that device's own code. A new device
 is one id here, one group of packages and one page, and the group has the id as
 its name.
 
-- **Device ids**: kb7, g703, displaypad, motherboard
+- **Device ids**: kb7, g703, displaypad, everest, motherboard
 - **May name every device**: folder, winsvc, cmd/commander/modules.go, cmd/devicetest, cmd/g703, cmd/kb7screen

@@ -24,8 +24,11 @@ const (
 	KB7         Device = "kb7"
 	G703        Device = "g703"
 	DisplayPad  Device = "displaypad"
+	Everest     Device = "everest"
 	Motherboard Device = "motherboard"
 )
+
+var EverestProfiles = Everest.Profiles()
 
 func (d Device) Dir() string      { return "devices/" + string(d) }
 func (d Device) Settings() string { return d.Dir() + "/settings.toml" }

@@ -537,7 +537,7 @@ func takenFiles(abs string, taken map[string]bool) error {
 	if err := takenByDefault(abs, taken); err != nil {
 		return err
 	}
-	folders := []string{paths.Profiles, layout.KB7ProfilesFolder, layout.CopiesFolder, layout.PadProfilesFolder}
+	folders := []string{paths.Profiles, layout.KB7ProfilesFolder, layout.CopiesFolder, layout.PadProfilesFolder, layout.EverestProfilesFolder}
 	if fileThere(abs, stagedReady) {
 		folders = append(folders, stagedGames)
 	}

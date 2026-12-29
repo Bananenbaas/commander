@@ -6,12 +6,13 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/modules/displaypad"
+	"github.com/Bananenbaas/commander/screen/internal/modules/everest"
 	"github.com/Bananenbaas/commander/screen/internal/modules/gigabyte"
 	"github.com/Bananenbaas/commander/screen/internal/modules/kb7"
 	"github.com/Bananenbaas/commander/screen/internal/modules/logitech"
 )
 
-var modules = []module.Module{kb7.Module{}, logitech.Module{}, displaypad.Module{}, gigabyte.Module{}}
+var modules = []module.Module{kb7.Module{}, logitech.Module{}, displaypad.Module{}, everest.Module{}, gigabyte.Module{}}
 
 func kb7On(reg *module.Registry) bool { return reg.On(kb7.ID) }
 

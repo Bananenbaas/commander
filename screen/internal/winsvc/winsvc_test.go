@@ -49,7 +49,7 @@ func TestTheTable(t *testing.T) {
 			t.Fatalf("the table was changed through Known: %s is gone", name)
 		}
 	}
-	for device, name := range map[string]string{"g703": "logi_lamparray_service", "displaypad": "BaseCampService", "motherboard": "RGBFusion.exe"} {
+	for device, name := range map[string]string{"g703": "logi_lamparray_service", "displaypad": "BaseCampService", "everest": "BaseCampService", "motherboard": "RGBFusion.exe"} {
 		if s, ok := ForDevice(device); !ok || s.Name != name {
 			t.Fatalf("ForDevice(%s) = %+v, %v", device, s, ok)
 		}

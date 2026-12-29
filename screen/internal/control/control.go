@@ -156,8 +156,10 @@ type Service struct {
 	pad     displaypad.Status
 	padSeen bool
 
-	board     gigabyte.Status
-	boardSeen bool
+	board       gigabyte.Status
+	boardSeen   bool
+	everest     module.EverestStatus
+	everestSeen bool
 
 	kb7Seen bool
 
@@ -607,6 +609,7 @@ type stateInfo struct {
 	Desktop       desktopInfo     `json:"desktop"`
 	KB7           kb7Info         `json:"kb7"`
 	DisplayPad    *padInfo        `json:"displaypad,omitempty"`
+	Everest       *everestInfo    `json:"everest,omitempty"`
 	Motherboard   *boardInfo      `json:"motherboard,omitempty"`
 	Modules       []moduleInfo    `json:"modules,omitempty"`
 	Plugins       []plugin.Info   `json:"plugins"`
@@ -620,23 +623,6 @@ func (s *Service) load() (*layout.Config, error) {
 		return cfg, err
 	}
 	return store.Load(s.d.Dir)
-}
-
-func profileNameOf(cfg *layout.Config, n byte) string {
-	if cfg.DesktopProfile() == n {
-		return gameswitch.DesktopName(cfg.Desktop)
-	}
-	for _, g := range cfg.Games {
-		if g.KB7 != nil && *g.KB7 == n {
-			return g.Name
-		}
-	}
-	for _, p := range cfg.Profiles {
-		if p.Number == n {
-			return p.Name
-		}
-	}
-	return ""
 }
 
 func (s *Service) state(st supervisor.State) stateInfo {
@@ -707,6 +693,8 @@ func (s *Service) state(st supervisor.State) stateInfo {
 		out.DisplayPad = &pi
 		pad = ps
 	}
+	out.ActiveGame = activeGame(out.Keyboard, kb7, pad, padOn)
+	s.addEverest(&out)
 	if _, m, ok := s.boardOwner(); ok {
 		s.mu.Lock()
 		st, seen := s.board, s.boardSeen
@@ -716,13 +704,13 @@ func (s *Service) state(st supervisor.State) stateInfo {
 		out.Motherboard = &bi
 	}
 	s.addBatteries(out.Devices)
-	out.ActiveGame = activeGame(out.Keyboard, kb7, pad, padOn)
 	out.Modules = s.modules()
 	cfg, err := s.load()
 	if err != nil {
 		out.LoadError = err.Error()
 		return out
 	}
+	s.everestProfiles(&out, cfg)
 	if kb7 {
 		for _, p := range cfg.Profiles {
 			out.Profiles = append(out.Profiles, profileInfo{
@@ -1054,6 +1042,8 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		return s.saveDeviceProfile(args)
 	case "saveDisplayPad":
 		return s.padCall(call, args, s.saveDisplayPad)
+	case "saveEverest":
+		return s.saveEverest(ctx, args)
 	case "saveMotherboard":
 		return s.saveMotherboard(ctx, args)
 	case "renderLockPicture":

@@ -19,9 +19,10 @@ import (
 )
 
 type DeleteOpts struct {
-	Files    bool
-	NoLayout bool
-	NoPad    bool
+	Files     bool
+	NoLayout  bool
+	NoPad     bool
+	NoEverest bool
 }
 
 type Kept struct {
@@ -30,7 +31,7 @@ type Kept struct {
 }
 
 type gameFiles struct {
-	game, kb7, pad string
+	game, kb7, pad, everest string
 }
 
 func filesOf(v *view, rel string, g *layout.Game, o DeleteOpts) (gameFiles, error) {
@@ -41,6 +42,16 @@ func filesOf(v *view, rel string, g *layout.Game, o DeleteOpts) (gameFiles, erro
 			f.kb7 = kb7rel
 		} else if !errors.Is(err, fs.ErrNotExist) {
 			return f, err
+		}
+	}
+	if !o.NoEverest {
+		rel := layout.EverestFileOf(g)
+		if rel != layout.EverestFileOf(v.cfg.Desktop) {
+			if _, err := v.read(rel); err == nil {
+				f.everest = rel
+			} else if !errors.Is(err, fs.ErrNotExist) {
+				return f, err
+			}
 		}
 	}
 	if !o.NoPad {
@@ -65,7 +76,7 @@ func removeGame(abs string, f gameFiles, o DeleteOpts, res *Result) error {
 	if !o.Files {
 		return keepFiles(w, f, res)
 	}
-	for _, rel := range []string{f.game, f.kb7, f.pad} {
+	for _, rel := range []string{f.game, f.kb7, f.pad, f.everest} {
 		if rel == "" {
 			continue
 		}
@@ -82,7 +93,7 @@ func keepFiles(w *writer, f gameFiles, res *Result) error {
 		return err
 	}
 	into := layout.KeptFolder + "/" + id + "/"
-	for _, rel := range []string{f.kb7, f.pad} {
+	for _, rel := range []string{f.kb7, f.pad, f.everest} {
 		if rel == "" {
 			continue
 		}
@@ -103,7 +114,7 @@ func keepFiles(w *writer, f gameFiles, res *Result) error {
 	}
 	res.Written = true
 	appdata.Detailf("configuration folder: moved %s to %s", f.game, into+f.game)
-	for _, rel := range []string{f.kb7, f.pad} {
+	for _, rel := range []string{f.kb7, f.pad, f.everest} {
 		if rel == "" {
 			continue
 		}
@@ -240,6 +251,8 @@ func LoadKept(dir, id string, noLayout bool) (file string, r Result, err error) 
 	from := layout.KeptFolder + "/" + id + "/"
 	keptKB7 := layout.KB7FileOf(&layout.Game{File: filepath.Join(v.abs, filepath.FromSlash(keptRel))})
 	hasKB7 := fileThere(v.abs, from+keptKB7)
+	keptLight := layout.EverestFileOf(&layout.Game{File: keptRel})
+	hasLight := fileThere(v.abs, from+keptLight)
 	keptPad := ""
 	if entries, err := os.ReadDir(filepath.Join(v.abs, filepath.FromSlash(from+layout.PadProfilesFolder))); err == nil {
 		for _, e := range entries {
@@ -265,6 +278,9 @@ func LoadKept(dir, id string, noLayout bool) (file string, r Result, err error) 
 			return false
 		}
 		if hasKB7 && there(layout.KB7ProfilesFolder+"/"+strings.ToLower(s)+".toml") {
+			return false
+		}
+		if hasLight && there(layout.EverestProfilesFolder+"/"+strings.ToLower(s)+".toml") {
 			return false
 		}
 		return keptPad == "" || !there(layout.PadProfilesFolder+"/"+strings.ToLower(s)+".toml")
@@ -325,6 +341,16 @@ func LoadKept(dir, id string, noLayout bool) (file string, r Result, err error) 
 		} else if err != nil {
 			return "", Result{}, err
 		}
+	}
+	if hasLight {
+		b, err := os.ReadFile(filepath.Join(v.abs, filepath.FromSlash(from+keptLight)))
+		if err != nil {
+			return "", Result{}, err
+		}
+		if _, err := layout.DecodeEverestFile(b); err != nil {
+			return "", Result{}, otherFile(err)
+		}
+		writes = append(writes, Write{Rel: layout.EverestFileOf(game), Data: b})
 	}
 	var padWrite []Write
 	if keptPad != "" {

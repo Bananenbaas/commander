@@ -11,11 +11,29 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/access"
 	"github.com/Bananenbaas/commander/screen/internal/displaypad"
 	"github.com/Bananenbaas/commander/screen/internal/folder"
+	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/store"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
+
+func profileNameOf(cfg *layout.Config, n byte) string {
+	if cfg.DesktopProfile() == n {
+		return gameswitch.DesktopName(cfg.Desktop)
+	}
+	for _, g := range cfg.Games {
+		if g.KB7 != nil && *g.KB7 == n {
+			return g.Name
+		}
+	}
+	for _, p := range cfg.Profiles {
+		if p.Number == n {
+			return p.Name
+		}
+	}
+	return ""
+}
 
 func kb7Files(dir string) bool {
 	for _, name := range []string{access.LedgerName, folder.KB7.Dir()} {

@@ -120,6 +120,15 @@ func (v *view) deviceCopies(from, to *layout.Game) ([]Write, error) {
 	if data != nil {
 		writes = append(writes, Write{Rel: rel, Data: data, had: had(nil)})
 	}
+	light, err := v.read(layout.EverestFileOf(from))
+	if err == nil {
+		if _, err := layout.DecodeEverestFile(light); err != nil {
+			return nil, otherFile(err)
+		}
+		writes = append(writes, Write{Rel: layout.EverestFileOf(to), Data: light, had: had(nil)})
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
 	pad, err := PadFile(v.abs, layout.PadFileOf(from))
 	if err != nil {
 		return nil, otherFile(err)

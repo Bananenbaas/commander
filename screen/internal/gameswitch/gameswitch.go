@@ -230,6 +230,24 @@ func Find(p Pick, games []layout.Game, desktop *layout.Game) (*layout.Game, bool
 	return nil, false
 }
 
+func (s *Switch) Current(games []layout.Game, desktop *layout.Game, order []string) *layout.Game {
+	if p, ok := s.Get(); ok {
+		if g, found := Find(p, games, desktop); found {
+			s.Pin(p, g)
+			return g
+		}
+	}
+	if len(order) == 0 {
+		return nil
+	}
+	for i := range games {
+		if games[i].Program == order[0] {
+			return &games[i]
+		}
+	}
+	return nil
+}
+
 func Why(s *Switch, games []layout.Game, desktop *layout.Game, order []string, before string, was []string) string {
 	if p, ok := s.Get(); ok {
 		if _, found := Find(p, games, desktop); found {

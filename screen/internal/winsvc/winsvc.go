@@ -46,7 +46,8 @@ func Lookup(name string) (Service, bool) {
 
 func ForDevice(device string) (Service, bool) {
 	for _, s := range known {
-		if s.Device == device {
+		if s.Device == device || device == "everest" && s.Device == "displaypad" {
+			s.Device = device
 			return s, true
 		}
 	}
