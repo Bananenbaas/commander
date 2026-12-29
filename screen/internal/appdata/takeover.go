@@ -16,6 +16,7 @@ import (
 	"github.com/BurntSushi/toml"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
+	"github.com/Bananenbaas/commander/screen/internal/listorder"
 )
 
 const (
@@ -39,6 +40,7 @@ type portablePreferences struct {
 	Follow         *string      `toml:"follow"`
 	SideWidth      *int         `toml:"side_width"`
 	SideStatusText *bool        `toml:"side_status_text"`
+	ProfileOrder   []string     `toml:"profile_order"`
 	Devices        devicesTable `toml:"devices"`
 
 	PluginConfirm map[string][]string `toml:"plugin_confirm"`
@@ -107,10 +109,13 @@ func (p portablePreferences) applyTo(s *settings, known func(id string) bool, ch
 	if p.SideStatusText != nil {
 		s.SideStatusText = *p.SideStatusText
 	}
+	if len(p.ProfileOrder) > 0 {
+		s.ProfileOrder = listorder.Placed(nil, p.ProfileOrder, nil)
+	}
 	s.PluginConfirm = withConfirms(s.PluginConfirm, p.PluginConfirm)
 	var d devicesTable
 	if s.Devices != nil {
-		d = devicesTable{Off: slices.Clone(s.Devices.Off), Names: maps.Clone(s.Devices.Names)}
+		d = devicesTable{Off: slices.Clone(s.Devices.Off), Names: maps.Clone(s.Devices.Names), Order: slices.Clone(s.Devices.Order)}
 	}
 	for _, id := range p.Devices.Off {
 		if known(id) && !slices.Contains(d.Off, id) {
@@ -127,7 +132,11 @@ func (p portablePreferences) applyTo(s *settings, known func(id string) bool, ch
 		}
 		d.Names[id] = name
 	}
-	if len(d.Off) > 0 || len(d.Names) > 0 {
+	order := slices.DeleteFunc(slices.Clone(p.Devices.Order), func(id string) bool { return !known(id) })
+	if len(order) > 0 {
+		d.Order = listorder.Placed(nil, order, nil)
+	}
+	if len(d.Off) > 0 || len(d.Names) > 0 || len(d.Order) > 0 {
 		s.Devices = &d
 	}
 }

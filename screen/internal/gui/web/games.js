@@ -807,10 +807,10 @@
     // in use, and the button that puts it on or takes it off. Made once per
     // device and kept, so the focus stays on its button.
     var devSec = section("What each device does");
-    var placeRows = el("div", "gplaces");
-    devSec.card.appendChild(placeRows);
+    var devRows = el("div", "gdevices");
+    devRows.dataset.order = "devices";
+    devSec.card.appendChild(devRows);
     var placeNodes = {}; // by device id
-    var placeShape = null;
 
     function placeRow(id) {
       if (placeNodes[id]) {
@@ -818,6 +818,7 @@
       }
       var r = { p: null };
       r.node = el("div", "gplace");
+      r.node.dataset.place = id;
       r.row = el("div", "row gdevice");
       r.row.setAttribute("role", "group");
       r.name = el("span", "gdevice-name");
@@ -872,8 +873,7 @@
 
     // The other devices: plain rows in the same style, the device's
     // name and then what it does.
-    var otherRows = el("div", "gdevices");
-    devSec.card.appendChild(otherRows);
+    var otherRows = [];
     var otherShape = null;
 
     var endLine = el("p", "gline");
@@ -1026,7 +1026,7 @@
       // The default profile is on every device, and a new game profile is
       // put on as "Make a profile" says: neither has a choice here.
       var choose = !ed.desktop && ed.id !== "";
-      var nodes = list.map(function (p) {
+      return list.map(function (p) {
         var r = placeRow(p.id);
         r.p = p;
         var n = placeOf(ed.draft, p.id);
@@ -1054,15 +1054,6 @@
         setText(r.full, choose && !on && ed.fullAt === p.id ? fullLine(p.id, p.max) : "");
         return r.node;
       });
-      var shape = list.map(function (p) {
-        return p.id;
-      }).join(" ");
-      if (shape !== placeShape) {
-        placeShape = shape;
-        placeRows.replaceChildren.apply(placeRows, nodes);
-      }
-      placeRows.hidden = list.length === 0;
-      return list.length;
     }
 
     // putOn puts the game profile on device p in the draft: on the place it
@@ -1110,13 +1101,14 @@
       var rows = deviceRows(ed.saved, ed.desktop, listed).map(function (row) {
         return { id: row.id, name: names.bare(row.id), text: rowText(row, def), help: rowHelp(row, def) };
       });
-      devSec.node.hidden = holders === 0 && rows.length === 0;
+      devSec.node.hidden = holders.length === 0 && rows.length === 0;
       var shape = JSON.stringify(rows);
       if (shape !== otherShape) {
         otherShape = shape;
-        otherRows.replaceChildren.apply(otherRows, rows.map(function (r) {
+        otherRows = rows.map(function (r) {
           // The line is the device's name, then the dot and what it says.
           var row = el("div", "row gdevice");
+          row.dataset.place = r.id;
           row.appendChild(el("span", "gdevice-name", r.name));
           var what = el("span", "gdevice-what", r.text.slice(r.name.length + 1));
           row.appendChild(what);
@@ -1124,8 +1116,12 @@
             row.appendChild(window.CommanderTips.help({ key: "gp:about:" + r.id, name: aboutRow(r.id), text: r.help }).node);
           }
           return row;
-        }));
+        });
       }
+      var order = typeof api.devices === "function" ? api.devices() : [];
+      window.CommanderCommon.replaceKeeping(devRows, holders.concat(otherRows).sort(function (a, b) {
+        return order.indexOf(a.dataset.place) - order.indexOf(b.dataset.place);
+      }));
     }
 
     function drawBar() {

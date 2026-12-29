@@ -275,7 +275,7 @@
     window.addEventListener("resize", follow);
     new ResizeObserver(follow).observe(nav);
 
-    return { tell: tell, replaceRows: replaceRows };
+    return { tell: tell, replaceRows: replaceRows, quiet: putAway };
   }
 
   window.CommanderRowTips = { create: create };

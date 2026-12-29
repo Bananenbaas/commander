@@ -43,7 +43,7 @@
         hint.textContent = action.keys;
         hint.setAttribute("aria-hidden", "true");
         button.appendChild(hint);
-        button.setAttribute("aria-keyshortcuts", action.keys.replace("Ctrl", "Control").replace(/^Del$/, "Delete"));
+        button.setAttribute("aria-keyshortcuts", action.keys.replace("Ctrl", "Control").replace(/^Del$/, "Delete").replace("\u2191", "ArrowUp").replace("\u2193", "ArrowDown"));
       }
       button.addEventListener("click", function () {
         back();
@@ -53,14 +53,14 @@
       return button;
     }
 
-    function show(tile, event, actions) {
+    function show(tile, event, actions, name) {
       close();
       origin = tile;
       origin.setAttribute("aria-expanded", "true");
       menu = document.createElement("div");
       menu.className = "bspot-menu";
       menu.setAttribute("role", "menu");
-      menu.setAttribute("aria-label", tile.getAttribute("aria-label"));
+      menu.setAttribute("aria-label", name || tile.getAttribute("aria-label"));
       menu.tabIndex = -1;
       var enabled = actions.map(item).filter(function (b) { return !b.disabled; });
       document.body.appendChild(menu);
@@ -89,7 +89,14 @@
       window.addEventListener("resize", close);
     }
 
-    return { show: show, close: close };
+    function follow(tile) {
+      if (menu && tile && tile !== origin) {
+        origin = tile;
+        origin.setAttribute("aria-expanded", "true");
+      }
+    }
+
+    return { show: show, close: close, follow: follow };
   }
 
   window.CommanderButtonSpotMenu = { create: create };

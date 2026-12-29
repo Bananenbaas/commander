@@ -9,12 +9,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ### Added
 - Mountain Everest Max: lighting effects per game profile. No per-key colors or display keys yet.
 - Mountain Everest Max: a Media dock tab for the dock's menus, their color, the clock, the screensaver, and turning the screen off. Once you save it, Commander also keeps the dock's clock right and sends it the PC's CPU, GPU, disk, internet, memory, and volume values.
+- You can choose the order of your devices and game profiles in the sidebar: drag a row, right-click it, or press Alt with the up or down arrow. The rest of Commander lists them in the same order.
 - In Settings, under General, you can turn on automatic plugin updates. Commander waits until your game ends and tells you when it updates a plugin.
 - In Settings, under Plugins, you can install and remove plugins. Commander keeps their data.
 - On Updates, you can check Commander, devices and plugins separately, update listed plugins and go back to the previous version.
 - Updates can show what's new for the KB7 and tell you when Turtle Beach has an update. You install it yourself with Swarm II.
 
 ### Changed
+- On a game profile's page, What each device does lists the devices in the order of the sidebar.
 - The log: when one of the keys F13 to F24, often used for push to talk, stays down for
   more than a minute, or Windows still sees it down after it was released, the log says so.
   Apart from these, it only notes a Windows, Ctrl, Alt, or Shift key that stays down.

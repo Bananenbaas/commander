@@ -498,7 +498,7 @@ func TestSidebarActiveProfile(t *testing.T) {
 	nav := sidebarFunc(t, js, "renderNav")
 	for _, want := range []string{
 		`kids.push(profileRow("desktop", str(desk.name) || "Desktop", onDesktop));`,
-		`kids.push(profileRow("game:" + str(g.id), gameName(g), i === active));`,
+		`return profileRow("game:" + str(g.id), gameName(g), i === active);`,
 	} {
 		if !strings.Contains(nav, want) {
 			t.Errorf("renderNav lacks %s", want)
@@ -559,7 +559,7 @@ func TestSidebarWidth(t *testing.T) {
 			t.Errorf(".side-grip %q can be seen: %s", grip, bad)
 		}
 	}
-	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	js := strings.ReplaceAll(strings.ReplaceAll(page(t, "sidewidth.js"), "\r\n", "\n"), "\n  ", "\n")
 	for _, want := range []string{
 		`var SIDE_GRIP_NAME = "Sidebar width";`,
 		`sideGrip.setAttribute("aria-label", SIDE_GRIP_NAME);`,
@@ -571,16 +571,15 @@ func TestSidebarWidth(t *testing.T) {
 		`sideGrip.addEventListener("pointerup", endDrag);`,
 		`sideGrip.addEventListener("dblclick", function () {`,
 		`call("saveSettings", { sideWidth: sideW.shown })`,
-		"sideFromSettings(result);",
 	} {
 		if !strings.Contains(js, want) {
-			t.Errorf("app.js lacks %s", want)
+			t.Errorf("sidewidth.js lacks %s", want)
 		}
 	}
 	move := regexp.MustCompile(`(?s)sideGrip\.addEventListener\("pointermove", function \(e\) \{.*?\n    \}\);`).FindString(js)
 	keys := regexp.MustCompile(`(?s)sideGrip\.addEventListener\("keydown", function \(e\) \{.*?\n    \}\);`).FindString(js)
 	if move == "" || keys == "" {
-		t.Fatal("app.js has no pointer move or key handler for the separator")
+		t.Fatal("sidewidth.js has no pointer move or key handler for the separator")
 	}
 	for _, h := range []string{move, keys} {
 		if strings.Contains(h, "saveSide") || strings.Contains(h, "saveSettings") {
@@ -596,7 +595,7 @@ func TestSidebarWidth(t *testing.T) {
 	}
 	// The width the page starts from is start.css's, there before any call.
 	if !strings.Contains(js, `var startSide = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--side-w"), 10);`) {
-		t.Error("app.js does not start from the width start.css sets")
+		t.Error("sidewidth.js does not start from the width start.css sets")
 	}
 	// During a drag the document selects no text and has the resize cursor,
 	// until the drag ends.
@@ -607,13 +606,13 @@ func TestSidebarWidth(t *testing.T) {
 		"sideW.dragging = false;\n      dragStyle(false);\n      saveSide();",
 	} {
 		if !strings.Contains(js, want) {
-			t.Errorf("app.js lacks %s", want)
+			t.Errorf("sidewidth.js lacks %s", want)
 		}
 	}
 	// Escape ends a drag at the width it started from, without a save.
 	esc := regexp.MustCompile(`(?s)window\.addEventListener\("keydown", function \(e\) \{\n      if \(!sideW\.dragging \|\| e\.key !== "Escape"\) \{.*?\n    \}, true\);`).FindString(js)
 	if esc == "" || !strings.Contains(esc, "sideW.want = dragWant;") || !strings.Contains(esc, "dragStyle(false);") {
-		t.Errorf("app.js has no Escape that puts the drag's start back: %q", esc)
+		t.Errorf("sidewidth.js has no Escape that puts the drag's start back: %q", esc)
 	}
 	if strings.Contains(esc, "saveSide") || strings.Contains(esc, "saveSettings") {
 		t.Errorf("Escape saves the width: %q", esc)
@@ -630,12 +629,15 @@ func TestSidebarWidth(t *testing.T) {
 		t.Errorf("the separator saves on blur without a key having changed the width: %q", blur)
 	}
 	if !strings.Contains(js, `sideGrip.addEventListener("focus", function () {`+"\n      sideW.keyed = false;") {
-		t.Error("app.js does not clear the key mark when the separator gets the focus")
+		t.Error("sidewidth.js does not clear the key mark when the separator gets the focus")
 	}
 	for _, want := range []string{"if (sideW.shown === sideW.saved && !sideW.failed) {", "sideW.failed = true;"} {
 		if !strings.Contains(js, want) {
-			t.Errorf("app.js lacks %s", want)
+			t.Errorf("sidewidth.js lacks %s", want)
 		}
+	}
+	if !strings.Contains(page(t, "app.js"), "sideWidth.take(result);") {
+		t.Error("app.js does not pass the settings on to the separator")
 	}
 }
 

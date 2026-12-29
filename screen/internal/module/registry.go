@@ -23,6 +23,7 @@ const MaxName = 32
 type Settings struct {
 	Off   []string
 	Names map[string]string
+	Order []string
 }
 
 var ErrUnknown = errors.New("no such device module")
@@ -46,6 +47,8 @@ type Registry struct {
 	paused  bool
 	watch   func()
 	renamed func()
+
+	reordered func()
 }
 
 func NewRegistry(mods []Module, set Settings, save func(Settings) error) (*Registry, error) {
@@ -74,18 +77,11 @@ func NewRegistry(mods []Module, set Settings, save func(Settings) error) (*Regis
 	for _, m := range r.mods {
 		r.info = append(r.info, m.Info())
 	}
-	r.set = Settings{Off: slices.Clone(set.Off), Names: maps.Clone(set.Names)}
+	r.set = Settings{Off: slices.Clone(set.Off), Names: maps.Clone(set.Names), Order: slices.Clone(set.Order)}
 	if r.set.Names == nil {
 		r.set.Names = map[string]string{}
 	}
 	return r, nil
-}
-
-func (r *Registry) Modules() []Info {
-	if r == nil {
-		return nil
-	}
-	return slices.Clone(r.info)
 }
 
 func (r *Registry) Known(id ID) bool {
@@ -179,7 +175,7 @@ func (r *Registry) SetOn(id ID, on bool, wait time.Duration) error {
 	r.smu.Lock()
 	defer r.smu.Unlock()
 	r.mu.Lock()
-	set := Settings{Off: slices.DeleteFunc(slices.Clone(r.set.Off), func(s string) bool { return s == string(id) }), Names: r.set.Names}
+	set := Settings{Off: slices.DeleteFunc(slices.Clone(r.set.Off), func(s string) bool { return s == string(id) }), Names: r.set.Names, Order: r.set.Order}
 	if !on {
 		set.Off = append(set.Off, string(id))
 	}
@@ -230,8 +226,8 @@ func (r *Registry) Instance(id ID) Instance {
 
 func (r *Registry) Batteries() []battery.Device {
 	var out []battery.Device
-	for _, inst := range r.instances() {
-		if b, ok := inst.(Battery); ok {
+	for _, in := range r.Modules() {
+		if b, ok := r.Instance(in.ID).(Battery); ok {
 			out = append(out, b.BatteryDevice())
 		}
 	}
@@ -278,7 +274,7 @@ func (r *Registry) rename(id ID, name string) (bool, error) {
 	r.smu.Lock()
 	defer r.smu.Unlock()
 	r.mu.Lock()
-	set := Settings{Off: r.set.Off, Names: maps.Clone(r.set.Names)}
+	set := Settings{Off: r.set.Off, Names: maps.Clone(r.set.Names), Order: r.set.Order}
 	r.mu.Unlock()
 	was := set.Names[string(id)]
 	if name == "" {

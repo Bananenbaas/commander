@@ -131,7 +131,7 @@
     var before = app.state ? withoutProgress(app.state) : "";
     var mouseWas = !!(device("g703") && device("g703").connected);
     var refusedWas = refusedLines("g703").join(" ");
-    app.state = state;
+    app.state = rowOrder.hold(state);
     receivePlugins(state.plugins);
     app.stateError = "";
     noticeState();
@@ -308,11 +308,19 @@
     });
   }
 
-  // profiles are the KB7 profiles by slot, as the keyboard has them.
   function profiles() {
     var list = app.state && Array.isArray(app.state.profiles) ? app.state.profiles : [];
+    function place(p) {
+      return p.number === ((app.state.desktop || {}).kb7) ? -1 : games().indexOf(gameAt(p.number)) + 1 || games().length + 1;
+    }
     return list.slice().sort(function (a, b) {
-      return a.number - b.number;
+      return place(a) - place(b) || a.number - b.number;
+    });
+  }
+
+  function gameAt(number) {
+    return games().find(function (g) {
+      return g.kb7 === number;
     });
   }
 
@@ -368,14 +376,12 @@
     return null;
   }
 
-  // moduleDevices are the devices of the sidebar that are modules and
-  // listed, in the state's order: the G703, then the DisplayPad. The KB7 is
-  // a module too, but its item and its page are made by hand, so it is not
-  // among them.
-  function moduleDevices() {
+  function shownDevices() {
     var list = app.state && Array.isArray(app.state.devices) ? app.state.devices : [];
-    return list.filter(function (d) {
-      return d && str(d.id) !== "kb7" && moduleOf(str(d.id)) && listed(str(d.id));
+    return list.map(function (d) {
+      return str(d && d.id);
+    }).filter(function (id) {
+      return (id === "kb7" || moduleOf(id)) && listed(id);
     });
   }
 
@@ -387,8 +393,7 @@
     if (listed("kb7")) {
       return "kb7";
     }
-    var list = moduleDevices();
-    return list.length > 0 ? str(list[0].id) : "settings";
+    return shownDevices()[0] || "settings";
   }
 
   // everyDeviceOff: Commander has device modules and each is switched off.
@@ -470,24 +475,14 @@
   // row above the grid names them, and Desktop and the game profiles of
   // each device module with buttons that the sidebar lists.
   function buttonTargets() {
-    var st = app.state || {};
-    var out = [];
-    if (listed("kb7") && !str(st.loadError) && profiles().length > 0) {
-      out.push({
-        id: "kb7", name: deviceName("kb7"), profiles: profiles().map(function (p) {
-          return { id: p.number, name: profileLabel(p.number) };
-        })
-      });
-    }
-    moduleDevices().forEach(function (d) {
-      if (!moduleOf(str(d.id)).buttons) {
-        return;
-      }
-      out.push({
-        id: str(d.id), name: deviceName(str(d.id)), profiles: deviceProfiles()
-      });
+    var onKB7 = str((app.state || {}).loadError) ? [] : profiles().map(function (p) {
+      return { id: p.number, name: profileLabel(p.number) };
     });
-    return out;
+    return shownDevices().filter(function (id) {
+      return id === "kb7" ? onKB7.length > 0 : moduleOf(id).buttons;
+    }).map(function (id) {
+      return { id: id, name: deviceName(id), profiles: id === "kb7" ? onKB7 : deviceProfiles() };
+    });
   }
 
   // follower is what the state says of the active game profile: the device
@@ -1842,6 +1837,14 @@
 
   var rowTips = window.CommanderRowTips.create(nav, el);
 
+  var rowOrder = window.CommanderRowOrder.create({ nav: nav, el: el, call: call, plainError: plainError, quiet: rowTips.quiet, redraw: renderNav,
+    state: function () { return app.state; },
+    note: function (list, text) {
+      setNote("order:" + list, text, !!text);
+      syncNotes();
+    }
+  });
+
   var attention = window.CommanderAttention.create({ call: call, el: el, svgEl: svgEl, main: main, plugins: plugins, tell: rowTips.tell,
     atPlugins: function () { return app.page === "settings" && app.settingsTab === "plugins"; } });
 
@@ -1896,24 +1899,21 @@
     var active = activeGame();
     var onDesktop = !!follower() && active < 0;
     kids.push(profileRow("desktop", str(desk.name) || "Desktop", onDesktop));
-    games().forEach(function (g, i) {
-      kids.push(profileRow("game:" + str(g.id), gameName(g), i === active));
-    });
+    kids = kids.concat(rowOrder.movable("profiles", games().map(function (g, i) {
+      return profileRow("game:" + str(g.id), gameName(g), i === active);
+    })));
     kids.push(iconRow(navItem("new", "New", ""), plusMark()));
+    kids.push(noteLine("order:profiles"));
 
     kids.push(el("h2", "", "Devices"));
-    var others = moduleDevices();
-    // The KB7 only while it is switched on and Commander knows it.
-    if (listed("kb7")) {
-      kids.push(deviceRow("kb7", deviceName("kb7"), kb7Mark));
-    } else if (app.state && others.length === 0) {
+    var devices = shownDevices();
+    if (app.state && devices.length === 0) {
       kids.push(el("p", "nav-note", everyDeviceOff() ? NO_DEVICES_ON : NO_DEVICES_FOUND));
     }
-    // The device modules that are on, the G703 first: their name comes
-    // with the state.
-    others.forEach(function (d) {
-      kids.push(deviceRow(str(d.id), deviceName(str(d.id)), moduleMark));
-    });
+    kids = kids.concat(rowOrder.movable("devices", devices.map(function (id) {
+      return deviceRow(id, deviceName(id), id === "kb7" ? kb7Mark : moduleMark);
+    })));
+    kids.push(noteLine("order:devices"));
 
     kids.push(el("h2", "", "Commander"));
     kids.push(attention.settingsRow(iconRow(navItem("settings", "Settings", ""), gearMark())));
@@ -1921,6 +1921,7 @@
     kids.push(iconRow(helpItem(), helpMark()));
     kids.push(noteLine("openHelp"));
     rowTips.replaceRows(kids);
+    rowOrder.drawn();
     renderFoot();
   }
 
@@ -2062,174 +2063,7 @@
     foot.after(noteLine("openProject"));
   }
 
-  // The sidebar's width, as the side panes of VS Code and Explorer: its
-  // right edge is a separator that the pointer drags and the arrow keys
-  // move (Home and End: the limits), and a double click puts the default
-  // back. Commander keeps the width (saveSettings), saved when the drag or
-  // the key is let go, never on every pixel. The limits come with the
-  // settings; the window also keeps PAGE_ROOM for the page, so the width
-  // shown can be less than the width kept. The width kept is there before
-  // the first paint: the window serves it as start.css, which sets --side-w
-  // on the root, and the page starts from that.
-  var SIDE_GRIP_NAME = "Sidebar width";
-  var sideGrip = document.getElementById("side-grip");
-  if (sideGrip) {
-    sideGrip.setAttribute("aria-label", SIDE_GRIP_NAME);
-  }
-  var sideW = { want: 232, def: 232, min: 180, max: 480, shown: 232, saved: 232, dragging: false, failed: false, keyed: false };
-  var SIDE_STEP = 8;
-  var PAGE_ROOM = 600;
-  var startSide = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--side-w"), 10);
-  if (isFinite(startSide) && startSide > 0) {
-    sideW.want = sideW.saved = sideW.shown = startSide;
-  }
-
-  function sideMax() {
-    return Math.max(sideW.min, Math.min(sideW.max, window.innerWidth - PAGE_ROOM));
-  }
-
-  function clampSide(w) {
-    return Math.round(Math.min(Math.max(w, sideW.min), sideMax()));
-  }
-
-  // showSide shows want, held to the limits and the window.
-  function showSide() {
-    sideW.shown = clampSide(sideW.want);
-    document.documentElement.style.setProperty("--side-w", sideW.shown + "px");
-    if (sideGrip) {
-      sideGrip.setAttribute("aria-valuemin", String(sideW.min));
-      sideGrip.setAttribute("aria-valuemax", String(sideMax()));
-      sideGrip.setAttribute("aria-valuenow", String(sideW.shown));
-    }
-  }
-
-  // sideFromSettings takes the width Commander keeps, unless a drag runs.
-  function sideFromSettings(s) {
-    if (!s || typeof s.sideWidth !== "number" || sideW.dragging) {
-      return;
-    }
-    if (typeof s.sideWidthMin === "number" && typeof s.sideWidthMax === "number" && s.sideWidthMin <= s.sideWidthMax) {
-      sideW.min = s.sideWidthMin;
-      sideW.max = s.sideWidthMax;
-    }
-    if (typeof s.sideWidthDefault === "number") {
-      sideW.def = s.sideWidthDefault;
-    }
-    sideW.want = sideW.saved = s.sideWidth;
-    showSide();
-  }
-
-  // saveSide keeps the width shown, when it changed. A save that fails
-  // leaves the width as it is for this window and is tried again at the
-  // next release, also of the same width: the window has no words for it.
-  function saveSide() {
-    sideW.want = sideW.shown;
-    sideW.keyed = false;
-    if (sideW.shown === sideW.saved && !sideW.failed) {
-      return;
-    }
-    sideW.saved = sideW.shown;
-    sideW.failed = false;
-    call("saveSettings", { sideWidth: sideW.shown }).then(function (result) {
-      setSettings(result);
-    }, function () {
-      sideW.failed = true;
-    });
-  }
-
-  // While a drag runs the whole document has the resize cursor and selects
-  // no text; dragStyle(false) gives both back.
-  function dragStyle(on) {
-    var s = document.documentElement.style;
-    s.cursor = on ? "col-resize" : "";
-    s.userSelect = on ? "none" : "";
-  }
-
-  if (sideGrip) {
-    var dragFrom = 0;
-    var dragWidth = 0;
-    var dragWant = 0;
-    sideGrip.addEventListener("pointerdown", function (e) {
-      if (e.button !== 0) {
-        return;
-      }
-      e.preventDefault();
-      sideGrip.setPointerCapture(e.pointerId);
-      sideW.dragging = true;
-      dragStyle(true);
-      dragFrom = e.clientX;
-      dragWidth = sideW.shown;
-      dragWant = sideW.want;
-    });
-    sideGrip.addEventListener("pointermove", function (e) {
-      if (!sideW.dragging) {
-        return;
-      }
-      sideW.want = dragWidth + e.clientX - dragFrom;
-      showSide();
-    });
-    var endDrag = function () {
-      if (!sideW.dragging) {
-        return;
-      }
-      sideW.dragging = false;
-      dragStyle(false);
-      saveSide();
-    };
-    sideGrip.addEventListener("pointerup", endDrag);
-    sideGrip.addEventListener("pointercancel", endDrag);
-    sideGrip.addEventListener("lostpointercapture", endDrag);
-    // Escape during a drag puts back the width it started from and saves
-    // nothing, as in VS Code.
-    window.addEventListener("keydown", function (e) {
-      if (!sideW.dragging || e.key !== "Escape") {
-        return;
-      }
-      e.preventDefault();
-      e.stopPropagation();
-      sideW.dragging = false;
-      dragStyle(false);
-      sideW.want = dragWant;
-      sideW.keyed = false;
-      showSide();
-    }, true);
-    sideGrip.addEventListener("dblclick", function () {
-      sideW.want = sideW.def;
-      showSide();
-      saveSide();
-    });
-    sideGrip.addEventListener("keydown", function (e) {
-      if (e.ctrlKey || e.altKey || e.metaKey) {
-        return;
-      }
-      var to = { ArrowLeft: sideW.shown - SIDE_STEP, ArrowRight: sideW.shown + SIDE_STEP, Home: sideW.min, End: sideMax() }[e.key];
-      if (to === undefined) {
-        return;
-      }
-      e.preventDefault();
-      sideW.keyed = true;
-      sideW.want = to;
-      showSide();
-    });
-    sideGrip.addEventListener("keyup", function (e) {
-      if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "Home" || e.key === "End") {
-        saveSide();
-      }
-    });
-    // A width the keys changed is kept also when the focus leaves first. A
-    // focus that only passes by keeps nothing: in a narrow window the width
-    // shown is below the width kept, and saving it would lose the kept one.
-    sideGrip.addEventListener("focus", function () {
-      sideW.keyed = false;
-    });
-    sideGrip.addEventListener("blur", function () {
-      if (!sideW.dragging && sideW.keyed) {
-        saveSide();
-      }
-    });
-    window.addEventListener("resize", showSide);
-    showSide();
-  }
+  var sideWidth = window.CommanderSideWidth.create(call, setSettings);
 
   function renderFoot() {
     if (!foot) {
@@ -3094,12 +2928,14 @@
       });
     }
     var chips = el("div", "chips");
+    chips.dataset.order = "profiles";
     var kb = keyboard();
     profiles().forEach(function (p) {
       var live = kb.connected && p.number === kb.profile;
       var c = el("button", "chip" + (live ? " live" : ""));
       c.type = "button";
       c.setAttribute("data-key", "profile:" + p.number);
+      c.dataset.place = str((gameAt(p.number) || {}).id);
       c.setAttribute("aria-pressed", p.number === app.kb7Profile ? "true" : "false");
       var name = str(p.name) || "Profile " + (p.number + 1);
       var n = el("span", "name", name);
@@ -3603,7 +3439,7 @@
       app.settings = result;
       app.settingsError = "";
       applyTheme();
-      sideFromSettings(result);
+      sideWidth.take(result);
     }
   }
 
@@ -3697,6 +3533,7 @@
     var seg = el("div", "seg names");
     seg.setAttribute("role", "group");
     seg.setAttribute("aria-label", BATTERY_LABEL);
+    seg.dataset.order = "devices";
     if (app.busy.batteryTray) {
       seg.setAttribute("aria-busy", "true");
     }
@@ -3712,6 +3549,7 @@
       }
       b.type = "button";
       b.setAttribute("data-key", "batteryTray:" + (o[0] || "off"));
+      b.dataset.place = o[0];
       b.setAttribute("aria-pressed", chosen === o[0] ? "true" : "false");
       if (app.busy.batteryTray) {
         b.setAttribute("aria-disabled", "true");
@@ -3781,6 +3619,7 @@
     var seg = el("div", "seg");
     seg.setAttribute("role", "group");
     seg.setAttribute("aria-label", "Device to follow");
+    seg.dataset.order = "devices";
     if (app.busy.follow) {
       seg.setAttribute("aria-busy", "true");
     }
@@ -3792,6 +3631,7 @@
       var b = el("button", "", o[1]);
       b.type = "button";
       b.setAttribute("data-key", "follow:" + o[0]);
+      b.dataset.place = o[0];
       b.setAttribute("aria-pressed", follow === o[0] ? "true" : "false");
       if (app.busy.follow) {
         b.setAttribute("aria-disabled", "true");
@@ -4544,10 +4384,12 @@
     sec.appendChild(el("h2", "", "Devices"));
     var card = el("div", "card");
     card.appendChild(el("p", "note", DEVICES_NOTE));
+    card.dataset.order = "devices";
     list.forEach(function (m) {
       var key = "device:" + m.id;
       var name = deviceName(m.id);
       var f = el("div", "field plugin");
+      f.dataset.place = m.id;
       var row = el("div", "row");
       var sw = el("button", "toggle");
       sw.type = "button";
@@ -4869,7 +4711,7 @@
     game = window.CommanderGames.create({
       call: call, save: calls.save, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
       onSaved: gameSaved, onCopied: gameCopied, onCopyFailed: copyFailed, onDeleted: gameDeleted, openProfile: openProfile,
-      whenSaved: whenSaved, listed: listed, names: NAMES,
+      whenSaved: whenSaved, listed: listed, names: NAMES, devices: shownDevices,
       // Desktop's name as the sidebar shows it, for its page's heading.
       desktopName: function () {
         return gameProfileNames()[0];

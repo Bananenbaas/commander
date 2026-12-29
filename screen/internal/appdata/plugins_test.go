@@ -193,7 +193,7 @@ func TestPluginConsentRemoveHandTyped(t *testing.T) {
 	if theme, err := LoadTheme(); err != nil || theme != "dark" {
 		t.Fatalf("LoadTheme = %q, %v", theme, err)
 	}
-	if off, _, err := LoadDevices(); err != nil || !reflect.DeepEqual(off, []string{"g703"}) {
+	if off, _, _, err := LoadDevices(); err != nil || !reflect.DeepEqual(off, []string{"g703"}) {
 		t.Fatalf("LoadDevices = %v, %v", off, err)
 	}
 }
@@ -210,7 +210,7 @@ func TestPluginConsentKeepsOtherSettings(t *testing.T) {
 		SaveLogDetail(LogDetailed),
 		SaveLogLimit(MinLogLimitMB + 1),
 		SaveLogNoLimit(true),
-		SaveDevices([]string{"displaypad"}, map[string]string{"g703": "Mouse"}),
+		SaveDevices([]string{"displaypad"}, map[string]string{"g703": "Mouse"}, nil),
 	} {
 		if err != nil {
 			t.Fatal(err)
@@ -237,13 +237,13 @@ func TestPluginConsentKeepsOtherSettings(t *testing.T) {
 	if theme, err := LoadTheme(); err != nil || theme != "dark" {
 		t.Fatalf("LoadTheme = %q, %v", theme, err)
 	}
-	if off, names, err := LoadDevices(); err != nil || !reflect.DeepEqual(off, []string{"displaypad"}) || names["g703"] != "Mouse" {
+	if off, names, _, err := LoadDevices(); err != nil || !reflect.DeepEqual(off, []string{"displaypad"}) || names["g703"] != "Mouse" {
 		t.Fatalf("LoadDevices = %v, %v, %v", off, names, err)
 	}
 	if err := SaveTheme("light"); err != nil {
 		t.Fatal(err)
 	}
-	if err := SaveDevices(nil, nil); err != nil {
+	if err := SaveDevices(nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if allowed, ignored := loadConsents(t); ignored != 0 || allowed["weather"] != "sha256-v1:aa" {
@@ -358,7 +358,7 @@ func TestPluginConsentOldShape(t *testing.T) {
 	if err := SaveTheme("dark"); err != nil {
 		t.Fatal(err)
 	}
-	if err := SaveDevices([]string{"displaypad"}, nil); err != nil {
+	if err := SaveDevices([]string{"displaypad"}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := SavePluginConsent("weather", "sha256-v1:aa"); err != nil {
@@ -408,7 +408,7 @@ func TestConcurrentSaves(t *testing.T) {
 			func() error { return SaveLogDetail(LogDetailed) },
 			func() error { return SaveLogLimit(MinLogLimitMB + 3) },
 			func() error { return SaveLogNoLimit(true) },
-			func() error { return SaveDevices([]string{"displaypad"}, nil) },
+			func() error { return SaveDevices([]string{"displaypad"}, nil, nil) },
 		}
 		want := map[string]string{}
 		for i := range consents {

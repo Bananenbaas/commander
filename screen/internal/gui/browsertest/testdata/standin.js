@@ -557,6 +557,23 @@
     return filled("setDevice", { modules: state.modules });
   }
 
+  function inOrder(list, ids) {
+    var moved = ids.map(function (id) { return find(list, "id", id); }).filter(Boolean);
+    return list.map(function (e) { return ids.indexOf(e.id) < 0 ? e : moved.shift(); });
+  }
+
+  function saveOrder(a) {
+    if (a.list === "profiles") {
+      state.games = inOrder(state.games, a.ids);
+    } else {
+      state.devices = inOrder(state.devices, a.ids);
+      state.modules = inOrder(state.modules, a.ids);
+      allDevices = inOrder(allDevices, a.ids);
+    }
+    changedState();
+    return file("ok");
+  }
+
   function rename(a) {
     var m = find(state.modules, "id", a.id);
     var name = String(a.name).trim() || m.product;
@@ -700,6 +717,7 @@
       Object.assign(mouse.profile, a.profile);
       return filled("saveMouse", { mouse: mouse });
     },
+    saveOrder: saveOrder,
     saveScreen: function (a) {
       state.kb7.screenOffAfter = a.minutes;
       state.keyboard.screenOff = a.minutes;

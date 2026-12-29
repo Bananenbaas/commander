@@ -77,8 +77,8 @@ func hostileSettings(t *testing.T) settings {
 		DeviceHistory:      &deviceupdate.History{Checked: 1},
 		Folder:             `\\elsewhere\share`, CheckUpdates: true, Theme: "dark", BatteryTray: "g703", BatteryOwnIcon: true,
 		Follow: "kb7", LogDetail: LogDetailed, LogLimitMB: MaxLogLimitMB, LogNoLimit: true, LogFolder: `\\elsewhere\logs`,
-		SideWidth: 300, SideStatusText: true,
-		Devices:                &devicesTable{Off: []string{"displaypad"}, Names: map[string]string{"kb7": "Board"}},
+		SideWidth: 300, SideStatusText: true, ProfileOrder: []string{"profiles/b.toml", "profiles/a.toml"},
+		Devices:                &devicesTable{Off: []string{"displaypad"}, Names: map[string]string{"kb7": "Board"}, Order: []string{"g703", "kb7"}},
 		PluginConsent:          map[string]pluginConsent{"evil": {Fingerprint: "fp", Seal: fakeSeal("theirs:", "evil", "fp")}},
 		PluginConsentTakenOver: true,
 		PluginConfirm:          map[string][]string{"weather": {"theirs"}, "evil": {"act"}},
@@ -103,8 +103,8 @@ func TestTakeOverPortableTakesOnlyPreferences(t *testing.T) {
 	got := mustTakeOver(t, home, config)
 	want := settings{
 		Folder: config, Theme: "dark", BatteryTray: "g703", BatteryOwnIcon: true, Follow: "kb7",
-		SideWidth: 300, SideStatusText: true,
-		Devices:                &devicesTable{Off: []string{"displaypad"}, Names: map[string]string{"kb7": "Board"}},
+		SideWidth: 300, SideStatusText: true, ProfileOrder: []string{"profiles/b.toml", "profiles/a.toml"},
+		Devices:                &devicesTable{Off: []string{"displaypad"}, Names: map[string]string{"kb7": "Board"}, Order: []string{"g703", "kb7"}},
 		PluginConsentTakenOver: true,
 		PluginConfirm:          map[string][]string{"weather": {"theirs"}, "evil": {"act"}},
 	}
@@ -176,8 +176,8 @@ func TestTakeOverPortableKeepsTheCurrentSettings(t *testing.T) {
 	current := settings{
 		Folder: `D:\config`, CheckUpdates: true, Theme: "light", BatteryTray: "kb7", BatteryOwnIcon: true,
 		Follow: "kb7", LogDetail: LogNormal, LogLimitMB: MinLogLimitMB, LogFolder: `D:\logs`,
-		SideWidth: 250, SideStatusText: true,
-		Devices:                &devicesTable{Off: []string{"kb7", "later"}, Names: map[string]string{"g703": "Mouse", "kb7": "Keys"}},
+		SideWidth: 250, SideStatusText: true, ProfileOrder: []string{"profiles/own.toml"},
+		Devices:                &devicesTable{Off: []string{"kb7", "later"}, Names: map[string]string{"g703": "Mouse", "kb7": "Keys"}, Order: []string{"kb7"}},
 		PluginConsent:          map[string]pluginConsent{"weather": {Fingerprint: "fp", Seal: fakeSeal("mine:", "weather", "fp")}},
 		PluginConsentTakenOver: true,
 		PluginConfirm:          map[string][]string{"weather": {"storm"}},
@@ -198,8 +198,8 @@ func TestTakeOverPortableKeepsTheCurrentSettings(t *testing.T) {
 
 	putSettings(t, path, current)
 	putSettings(t, file, hostileSettings(t))
-	want.Theme, want.BatteryTray, want.SideWidth = "dark", "g703", 300
-	want.Devices = &devicesTable{Off: []string{"kb7", "later", "displaypad"}, Names: map[string]string{"g703": "Mouse", "kb7": "Board"}}
+	want.Theme, want.BatteryTray, want.SideWidth, want.ProfileOrder = "dark", "g703", 300, []string{"profiles/b.toml", "profiles/a.toml"}
+	want.Devices = &devicesTable{Off: []string{"kb7", "later", "displaypad"}, Names: map[string]string{"g703": "Mouse", "kb7": "Board"}, Order: []string{"g703", "kb7"}}
 	want.PluginConfirm = map[string][]string{"weather": {"storm", "theirs"}, "evil": {"act"}}
 	if got := mustTakeOver(t, home, config); !reflect.DeepEqual(got, want) {
 		t.Errorf("a hostile file:\n%+v, want\n%+v", got, want)

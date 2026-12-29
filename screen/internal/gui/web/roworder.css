@@ -1,0 +1,38 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+.nav-item > .lgrip { display: none; }
+
+.nav-item:is(:hover, :focus-visible, [aria-expanded="true"], .dragging, .nav-carry) > .lgrip { display: block; }
+.nav.carrying .nav-item:not(.dragging) > .lgrip { display: none; }
+
+.nav-item:is(:hover, :focus-visible, [aria-expanded="true"], .dragging, .nav-carry) > .sub:has(~ .lgrip) { display: none; }
+.nav.carrying .nav-item:not(.dragging) > .sub:has(~ .lgrip) { display: block; }
+
+.nav.carrying,
+.nav.carrying .nav-item,
+.nav.carrying .lgrip { cursor: grabbing; }
+
+.nav-item.dragging { opacity: 0.4; }
+
+.nav-item.drop {
+  outline: 2px dashed var(--focus);
+  outline-offset: -2px;
+  background: var(--glow);
+}
+
+.nav-carry {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--bg-raised) 88%, var(--text));
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--bg-sunk) 70%, transparent);
+}
+
+@media (forced-colors: active) {
+  .nav-item > .lgrip {
+    forced-color-adjust: none;
+    background-image: radial-gradient(circle, ButtonText 1.2px, transparent 1.6px);
+  }
+
+  .nav-carry { outline: 1px solid ButtonText; }
+}

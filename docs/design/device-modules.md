@@ -538,9 +538,10 @@ Added texts, approved:
   anything stops or starts; a switch that cannot be saved changes nothing.
   After the stop on quit nothing starts. A module whose `Start` fails is
   logged and stays on.
-- **Settings.** `[devices]` in `settings.toml` has `off` and `names`
-  (written by `appdata.SaveDevices` only); a table with neither is taken
-  out. Unknown ids are kept in both. A portable Commander keeps the table
+- **Settings.** `[devices]` in `settings.toml` has `off`, `names`, and,
+  since 2026-12-29, `order`, the order the user chose for the sidebar
+  (written by `appdata.SaveDevices` only); a table with none of them is taken
+  out. Unknown ids are kept in all three. A portable Commander keeps the table
   in its own settings, in `config\commander`, as it keeps the others.
 - **The DisplayPad's module** (`internal/modules/displaypad`, `Order` 30)
   is `cmd/commander/pad_windows.go` moved: the same loop, step runner, lock

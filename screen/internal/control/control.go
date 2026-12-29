@@ -82,6 +82,9 @@ type Deps struct {
 	SideWidth    func() (int, error)
 	SetSideWidth func(int) error
 
+	ProfileOrder    func() ([]string, error)
+	SetProfileOrder func([]string) error
+
 	SideStatusText    func() (bool, error)
 	SetSideStatusText func(bool) error
 
@@ -184,6 +187,8 @@ type Service struct {
 	mixErr string
 
 	work *workList
+
+	profiles profileOrder
 }
 
 func New(d Deps) *Service {
@@ -205,6 +210,7 @@ func New(d Deps) *Service {
 		now:        time.Now,
 	}
 	s.work = newWorkList(s.push)
+	s.readProfileOrder()
 	panics.Go(s.worker)
 	mark := folderMark(d.Dir)
 	tick := time.NewTicker(watchEvery)
@@ -697,6 +703,7 @@ func (s *Service) state(st supervisor.State) stateInfo {
 		bi := boardState(s.d.Dir, st, m)
 		out.Motherboard = &bi
 	}
+	out.Devices = s.devicesInOrder(out.Devices)
 	s.addBatteries(out.Devices)
 	out.Modules = s.modules()
 	cfg, disk, err := s.configs()
@@ -725,6 +732,7 @@ func (s *Service) state(st supervisor.State) stateInfo {
 		}
 		out.Games = append(out.Games, gi)
 	}
+	out.Games = s.gamesInOrder(out.Games)
 	out.Desktop.KB7 = int(cfg.DesktopProfile())
 	if cfg.Desktop != nil && cfg.Desktop.Name != "" {
 		out.Desktop.Name = cfg.Desktop.Name
@@ -1136,6 +1144,8 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		return s.setDevice(args)
 	case "renameDevice":
 		return s.renameDevice(args)
+	case "saveOrder":
+		return s.saveOrder(args)
 	case "pluginUpdates", "checkPluginUpdates", "updatePlugin", "installPlugin", "removePlugin", "restorePlugin", "pluginIcons":
 		return s.pluginUpdate(call, args)
 	case "plugins":

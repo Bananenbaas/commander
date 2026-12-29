@@ -416,6 +416,8 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 		},
 		SideWidth:         appdata.LoadSideWidth,
 		SetSideWidth:      appdata.SaveSideWidth,
+		ProfileOrder:      appdata.LoadProfileOrder,
+		SetProfileOrder:   appdata.SaveProfileOrder,
 		SideStatusText:    appdata.LoadSideStatusText,
 		SetSideStatusText: appdata.SaveSideStatusText,
 		CheckNow: func(context.Context) error {

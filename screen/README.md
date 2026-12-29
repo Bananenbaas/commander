@@ -195,7 +195,12 @@ quitting Commander closes it.
 The sidebar lists the desktop profile and your game profiles (a blue bar
 marks the one that is active), the KB7 (connected or not), the G703 when there
 is one (see "The G703" below) and Commander's own pages. Point at a device to see its
-state, and for the KB7 and the DisplayPad also the active game profile. Today the window shows and does these:
+state, and for the KB7 and the DisplayPad also the active game profile. To change the
+order of the devices or of the game profiles, drag a row to its new place, right-click it for
+**Move up** and **Move down**, or press Alt with the up or down arrow. The default profile
+stays first and **New** last. The order is saved at once, and every list of devices or
+game profiles in the window follows it. It changes nothing on a device, and not which game
+profile becomes active. Today the window shows and does these:
 
 - **KB7**: the profiles on the keyboard as chips; the one it is on is
   highlighted. The Buttons tab shows the profile's buttons and edits them:
@@ -321,7 +326,7 @@ KB7 profile when that is free, else the lowest free one, else it is not on
 the KB7; a name or a program another game profile has now is refused as a
 save refuses it ("There's already a game profile called Elite."). The
 sidebar lists the game profiles in the order they were made, the default
-profile first. The default profile, Desktop until another is chosen, is the
+profile first, until you put them in another order. The default profile, Desktop until another is chosen, is the
 profile shown when no game runs ("When the linked program closes, Commander switches
 back to Desktop.", with the default profile's name): it always has a KB7 profile, has no program
 and cannot be deleted. Its page has **Name** like every game profile, so it
@@ -694,8 +699,8 @@ of the game profile that keeps the KB7 profile, when it has none yet. A layout
 that no game profile used becomes a game profile without a program, on the same
 KB7 profile.
 
-When game profiles share a KB7 profile, the first one in the sidebar keeps it and
-the others leave the KB7. Each keeps its own copy of the layout, and **Put on the
+When game profiles share a KB7 profile, the default profile keeps it, or else the one
+with the lowest `order` in its file, and the others leave the KB7. Each keeps its own copy of the layout, and **Put on the
 KB7** on its page brings it back. Commander doesn't move them to a free KB7
 profile by itself, because the keyboard may hold something of your own there.
 **Put on the KB7** uses the lowest KB7 profile that no game profile is on, and
@@ -1051,7 +1056,8 @@ The rules:
 - `order` is optional: a whole number from 0 that places the game among the
   others, lower first, and by file name among games with the same order. A
   file without it counts as 0. Commander's window gives each new game the
-  next number, so the games stay in the order they were made.
+  next number, so the games stay in the order they were made. The order chosen in
+  the window's sidebar is kept apart from this, in Commander's own settings.
 - Names are unique, upper and lower case counting as the same, across all
   game files and the Desktop game. A program may be named in only one game
   file. The program of a layout's `switch_when_running` may not be the name

@@ -56,21 +56,22 @@ func TestKB7ShowsOnlyWhileListed(t *testing.T) {
 	for _, want := range []string{
 		// The sidebar: the KB7's row, inside the condition,
 		// and a line while it lists no device at all.
-		"    if (listed(\"kb7\")) {\n      kids.push(deviceRow(\"kb7\", deviceName(\"kb7\"), kb7Mark));",
-		"    } else if (app.state && others.length === 0) {\n      kids.push(el(\"p\", \"nav-note\", everyDeviceOff() ? NO_DEVICES_ON : NO_DEVICES_FOUND));",
+		`return deviceRow(id, deviceName(id), id === "kb7" ? kb7Mark : moduleMark);`,
+		"    if (app.state && devices.length === 0) {\n      kids.push(el(\"p\", \"nav-note\", everyDeviceOff() ? NO_DEVICES_ON : NO_DEVICES_FOUND));",
 		// Every device off is read from the modules, not from an empty
 		// sidebar.
 		"var list = app.state && Array.isArray(app.state.modules) ? app.state.modules : [];\n    return list.length > 0 && list.every(function (m) {\n      return !(m && m.on);",
 		// The KB7 is a module now, and still not drawn as one.
-		`return d && str(d.id) !== "kb7" && moduleOf(str(d.id)) && listed(str(d.id));`,
+		`return (id === "kb7" || moduleOf(id)) && listed(id);`,
 		// Its page, and the page the window falls back to.
 		"} else if (page === \"kb7\" && listed(\"kb7\")) {\n      out = kb7Page();",
 		// Settings as the page fallen back to opens on the tab Devices.
 		"app.page = homePage();\n      if (app.page === \"settings\") {",
 		"app.settingsTab = \"devices\";\n      }\n      renderMain();\n      return;",
-		"if (listed(\"kb7\")) {\n      return \"kb7\";\n    }\n    var list = moduleDevices();\n    return list.length > 0 ? str(list[0].id) : \"settings\";",
+		"if (listed(\"kb7\")) {\n      return \"kb7\";\n    }\n    return shownDevices()[0] || \"settings\";",
 		// The button targets.
-		`if (listed("kb7") && !str(st.loadError) && profiles().length > 0) {`,
+		"var onKB7 = str((app.state || {}).loadError) ? [] : profiles().map(",
+		"return shownDevices().filter(function (id) {\n      return id === \"kb7\" ? onKB7.length > 0 : moduleOf(id).buttons;",
 		// The status at the top: the game profile alone.
 		"} else if (!listed(\"kb7\")) {",
 		`text = str(act.name) || str((st.desktop || {}).name) || "Desktop";`,
@@ -92,8 +93,7 @@ func TestKB7ShowsOnlyWhileListed(t *testing.T) {
 	for _, want := range []string{
 		// Without the KB7 in the window Commander answers no places, so the
 		// page has no row for it.
-		"placeRows.hidden = list.length === 0;",
-		"devSec.node.hidden = holders === 0 && rows.length === 0;",
+		"devSec.node.hidden = holders.length === 0 && rows.length === 0;",
 		// The KB7 profile a game profile names goes back as it came.
 		"id: ed.id, version: str(ed.saved.version), name: sent.name, shortName: sent.shortName, program: sent.program, kb7: sent.kb7",
 		`kb7: res && typeof res.kb7 === "number" ? res.kb7 : null`,

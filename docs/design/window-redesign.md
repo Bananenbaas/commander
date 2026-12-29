@@ -1106,6 +1106,39 @@ and selects no text. Ctrl, Alt or Meta with a key leave the width alone.
 A save that fails leaves the width as it is for that window and is tried
 again at the next release, also of the same width.
 
+### The sidebar, step 6: the order of its rows (2026-12-29)
+
+The rows under Devices can be put in another order, and so can the rows under
+Game profiles. The default profile stays first and New last; a row never leaves
+its group, and a group with one row to move has no grip and no menu.
+
+- A row under the pointer, or with the keyboard's focus, shows the grip of the
+  lighting's layers (`.lgrip`) at its right end. Only then does it take room.
+- A drag starts after 5 px, so a click still opens the page. The row is dimmed,
+  a copy of it (`.nav-carry`) follows the pointer, and the row whose place it
+  takes has the dashed outline of the layers, in `--focus` so that it reaches 3:1
+  in the light theme too. Within 28 px of the list's top or bottom the list
+  scrolls. Escape, another window, and letting go outside the group change
+  nothing. Touch doesn't drag: it scrolls.
+- A right click, the menu key, and Shift+F10 open the menu of the Buttons page
+  (`web/buttons/spotmenu.js`) with Move up and Move down. Alt with the arrows does
+  the same without it. The focus stays on the row, and a screen reader hears its
+  new place.
+- The window shows the new order at once and saves it with `saveOrder`, one call
+  at a time; what is moved meanwhile goes in one next call. The page that is open is
+  not drawn again: a list in it that has `data-order` gets its children, each with
+  its `data-place`, in the new order. When a save fails, the order that was saved
+  last comes back, with a line under the group. The sidebar's width has no such line,
+  because a width that is not saved still shows as the user set it.
+- A state that comes during a save keeps the order that is being saved. During a drag,
+  redraws wait, as they do for the previews.
+
+Commander keeps the order in `settings.toml`: `order` in `[devices]`, and
+`profile_order` with the ids of the game profiles, which are their files. `control`
+puts the lists of the state in that order; nothing else in Commander reads it.
+A device or profile without a place comes after the others. The place of one that is
+gone is kept, for when it comes back.
+
 ## Left open
 
 - From step 7: the Take off question is the dialog's heading and takes

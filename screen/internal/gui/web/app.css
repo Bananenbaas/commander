@@ -201,7 +201,7 @@ button[aria-disabled="true"] { cursor: default; }
 }
 
 .side {
-  /* The width the user dragged (--side-w, set by app.js), else 232 px. */
+  /* The width the user dragged (--side-w, set by sidewidth.js), else 232 px. */
   flex: 0 0 var(--side-w, 232px);
   /* Its width is its own: no text in it makes it wider. */
   min-width: 0;
@@ -282,7 +282,7 @@ button[aria-disabled="true"] { cursor: default; }
    Explorer: an invisible strip over the edge shows the resize cursor, and
    its focus outline shows the keyboard's focus. The edge itself looks as
    it does without it. While it is dragged the strip holds the pointer, so
-   the cursor stays; the press selects no text (app.js). */
+   the cursor stays; the press selects no text (sidewidth.js). */
 .side-grip {
   position: absolute;
   top: 0;
@@ -2247,9 +2247,7 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .gdevice > .bhelp { flex: 0 0 auto; margin-right: auto; }
 .gdevice .bstep-q { margin-left: 0; }
 
-.gdevice + .gdevice,
-.gplace + .gplace,
-.gplaces:not([hidden]) + .gdevices { margin-top: var(--s3); }
+.gdevices > * + * { margin-top: var(--s3); }
 
 .gcount {
   font-size: var(--t-note);

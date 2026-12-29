@@ -27,7 +27,8 @@ rather than a fixed rule.
 ## Rules
 
 - When several game profiles use the same KB7 profile, the leading device
-  picks the one that is listed first in the sidebar.
+  picks the one with the lowest `order` in its file, whatever order the user
+  gave the sidebar.
 - A switch made by the leading device or by a button holds until a game
   starts or ends, or another switch is made.
 - The KB7 is not sent a switch it made itself.
@@ -73,7 +74,7 @@ loops, the setting's storage, and the tests.
   choice; Commander's own switches take their notification while they wait
   for it, and a late one for the active profile is not a choice. The game
   profile that uses that profile is Desktop when Desktop's profile is it,
-  else the first game profile in the sidebar's order. The KB7 is sent
+  else the first game profile by the `order` in the files. The KB7 is sent
   nothing for it. A profile no game profile uses leaves the game profile
   as it is, and the KB7 on the chosen profile until a game starts or ends.
 - The step "Switch game profile" is `game <name>` in a layout file, with

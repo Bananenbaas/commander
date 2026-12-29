@@ -53,10 +53,12 @@
   }
 
   function profileChips(chips, el, device, profiles, selected, active, name, pick, dropOn) {
+    chips.dataset.order = "profiles";
     var kids = profiles.map(function (g) {
       var c = el("button", "chip");
       c.type = "button";
       c.setAttribute("data-key", device + ":game:" + g.id);
+      c.dataset.place = g.id;
       c.setAttribute("aria-pressed", g.id === selected ? "true" : "false");
       var n = el("span", "name", g.name);
       n.title = g.name;

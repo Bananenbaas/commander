@@ -88,6 +88,7 @@ type settings struct {
 	LogFolder              string                       `toml:"log_folder,omitempty"`
 	SideWidth              int                          `toml:"side_width,omitempty"`
 	SideStatusText         bool                         `toml:"side_status_text,omitempty"`
+	ProfileOrder           []string                     `toml:"profile_order,omitempty"`
 	Devices                *devicesTable                `toml:"devices,omitempty"`
 	PluginConsent          map[string]pluginConsent     `toml:"plugin_consent,omitempty"`
 	PluginConsentTakenOver bool                         `toml:"plugin_consent_taken_over,omitempty"`

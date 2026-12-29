@@ -65,6 +65,7 @@ func (c *commanderRun) startModules() {
 		c.deviceUpdates.Wake()
 	})
 	c.reg.OnRename(c.bat.renamed)
+	c.reg.OnOrder(func() { c.reader.SetDevices(c.reg.Batteries()) })
 }
 
 func (c *commanderRun) levelsRead(levels []battery.State) {

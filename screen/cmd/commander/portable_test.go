@@ -164,15 +164,18 @@ func TestTakeOverSettingsChecksDevices(t *testing.T) {
 		t.Fatal(err)
 	}
 	long := strings.Repeat("x", module.MaxName+1)
-	text := "battery_tray = \"g703\"\n[devices]\noff = [\"evil\", \"motherboard\"]\n" +
+	text := "battery_tray = \"g703\"\n[devices]\noff = [\"evil\", \"motherboard\"]\norder = [\"evil\", \"g703\", \"kb7\", \"g703\"]\n" +
 		"names = { evil = \"Evil\", kb7 = \"" + long + "\", g703 = \"a\\nb\", displaypad = \" Pad \" }\n"
 	if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	takeOverSettings(exe, "", t.Logf, config)
-	off, names, err := appdata.LoadDevices()
+	off, names, order, err := appdata.LoadDevices()
 	if err != nil || !slices.Equal(off, []string{"motherboard"}) || !maps.Equal(names, map[string]string{"displaypad": "Pad"}) {
 		t.Errorf("devices off %q, names %q, %v", off, names, err)
+	}
+	if !slices.Equal(order, []string{"g703", "kb7"}) {
+		t.Errorf("order %q", order)
 	}
 	if got, err := appdata.LoadBatteryTray(); err != nil || got != "g703" {
 		t.Errorf("battery %q, %v; want g703", got, err)

@@ -237,7 +237,7 @@ the window.
 - The rewrite:
   - runs the older migration (layouts to game profiles) first when the
     folder still needs it;
-  - gives each slot to the first game profile on it in the sidebar's order,
+  - gives each slot to the first game profile on it by the `order` in the files,
     Desktop first; that game profile gets the layout as its file;
   - gives a game profile a short name when the layout's name differs from
     the game profile's name (case counts) and it has no short name yet;

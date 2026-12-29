@@ -51,12 +51,18 @@ func TestRegistryKeepsTheSettings(t *testing.T) {
 	if err := r.Rename("displaypad", "Stream pad"); err != nil {
 		t.Fatal(err)
 	}
+	if err := r.Reorder([]string{"everest", "kb7", "g703", "displaypad"}); err != nil {
+		t.Fatal(err)
+	}
 	r, err = newRegistry(module.PC{}, t.Logf)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if r.On("displaypad") || r.Name("displaypad") != "Stream pad" {
 		t.Fatalf("read back: on %v, name %q", r.On("displaypad"), r.Name("displaypad"))
+	}
+	if first := r.Modules()[0].ID; first != "everest" {
+		t.Errorf("read back: %q is the first", first)
 	}
 }
 

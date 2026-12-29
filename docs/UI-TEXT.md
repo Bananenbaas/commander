@@ -436,6 +436,14 @@ focus or while another row's is open. It stays while the pointer is on it. Esc a
 click on the row close it. A screen reader hears a line only when the row doesn't say
 it already. A row without a popover shows its name on hover when the name is cut.
 
+### The order of the sidebar's rows (2026-12-29)
+
+- The menu of a row: "Move up" and "Move down", with "Alt+↑" and "Alt+↓".
+- After a move a screen reader hears the row and its new place: "Everest Max, 2 of 5".
+  Desktop counts as the first game profile.
+- When the order isn't saved, under the rows: "Could not save the order. Commander can't
+  save its settings."
+
 ### The orange dot at Settings and Updates (2026-12-26)
 
 The dot on the icon of Updates means that an update is on offer. The words for it are

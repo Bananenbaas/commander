@@ -28,12 +28,12 @@ func kb7Naming(reg *module.Registry) func() module.DeviceName {
 func kb7ProductName() module.DeviceName { return module.DeviceName{Name: kb7.Name} }
 
 func newRegistry(pc module.PC, logf func(string, ...any)) (*module.Registry, error) {
-	off, names, err := appdata.LoadDevices()
+	off, names, order, err := appdata.LoadDevices()
 	if err != nil {
 		logf("every device is switched on: %v", err)
 	}
-	return module.NewRegistry(module.For(modules, pc), module.Settings{Off: off, Names: names}, func(s module.Settings) error {
-		if err := appdata.SaveDevices(s.Off, s.Names); err != nil {
+	return module.NewRegistry(module.For(modules, pc), module.Settings{Off: off, Names: names, Order: order}, func(s module.Settings) error {
+		if err := appdata.SaveDevices(s.Off, s.Names, s.Order); err != nil {
 			logf("the devices were not saved: %v", err)
 			return err
 		}
