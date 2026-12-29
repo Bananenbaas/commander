@@ -16,6 +16,9 @@ import (
 )
 
 type History struct {
+	Failed  string
+	Failure string
+	Skipped string
 	From    string
 	Changed bool
 	Keep    bool
@@ -27,7 +30,10 @@ type History struct {
 type Files struct{ Was, Now string }
 
 func (h History) next(from string, restore bool, files Files) History {
-	n := History{From: from, Keep: h.Keep, Back: restore}
+	n := History{From: from, Keep: h.Keep, Back: restore, Skipped: h.Skipped, Failed: h.Failed, Failure: h.Failure}
+	if restore && from != "unknown" && (n.Skipped == "" || Newer(from, n.Skipped)) {
+		n.Skipped = from
+	}
 	if h.Files == files.Was {
 		n.Before = h.Files
 	}
@@ -45,6 +51,25 @@ func (s Store) History(id string) History {
 	return h
 }
 
+func (s Store) RecordFailure(id, version, message string) error {
+	if !action.ValidID(id) {
+		return fs.ErrInvalid
+	}
+	dir := preferences + id
+	if err := s.safe(dir); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(s.path(dir), 0700); err != nil {
+		return err
+	}
+	h := s.History(id)
+	if h.Failed != "" && Newer(h.Failed, version) {
+		return nil
+	}
+	h.Failed, h.Failure = version, message
+	return s.saveChoice(id, h)
+}
+
 func (s Store) ChooseIcons(id string, use bool) error {
 	h := s.History(id)
 	if !h.Changed && !h.Keep {
@@ -52,6 +77,10 @@ func (s Store) ChooseIcons(id string, use bool) error {
 	}
 	h.Keep = !use
 	h.Changed = false
+	return s.saveChoice(id, h)
+}
+
+func (s Store) saveChoice(id string, h History) error {
 	b, err := json.Marshal(h)
 	if err != nil {
 		return err

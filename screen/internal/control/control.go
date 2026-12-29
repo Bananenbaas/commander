@@ -50,6 +50,8 @@ const HelpURL = "https://github.com/Bananenbaas/commander/issues/new/choose"
 const ProjectURL = "https://github.com/Bananenbaas/commander"
 
 type Deps struct {
+	AutoPlugins     func() (bool, error)
+	SetAutoPlugins  func(bool) error
 	DeviceUpdates   *deviceupdate.Checker
 	Stopping        context.Context
 	Version         string
@@ -760,6 +762,13 @@ func (s *Service) settings() (settingsInfo, error) {
 	if err != nil {
 		return settingsInfo{}, fmt.Errorf("settings: %w", err)
 	}
+	autoPlugins := false
+	if s.d.AutoPlugins != nil {
+		autoPlugins, err = s.d.AutoPlugins()
+		if err != nil {
+			return settingsInfo{}, fmt.Errorf("settings: %w", err)
+		}
+	}
 	devicesOn := upd
 	if c := s.d.DeviceUpdates; c != nil {
 		devicesOn, err = c.Enabled()
@@ -830,7 +839,7 @@ func (s *Service) settings() (settingsInfo, error) {
 	if s.d.LogErr != nil {
 		logError = LogFailedText(s.d.LogErr)
 	}
-	return settingsInfo{LogError: logError, StartWithWindows: auto, CheckUpdates: upd, CheckDeviceUpdates: devicesOn, Theme: theme, Follow: s.followed(follow), FollowDevices: s.followDevices(), Folder: s.d.Dir, LogPath: s.currentLogPath(),
+	return settingsInfo{LogError: logError, StartWithWindows: auto, CheckUpdates: upd, CheckDeviceUpdates: devicesOn, AutoPlugins: autoPlugins, Theme: theme, Follow: s.followed(follow), FollowDevices: s.followDevices(), Folder: s.d.Dir, LogPath: s.currentLogPath(),
 		Portable: s.d.Portable, BatteryTray: battery, BatteryDevices: devices, BatteryOwnIcon: own,
 		LogDetail: detail, LogLimitMB: limit, LogNoLimit: none, LogUsedMB: used,
 		SideWidth: side, SideWidthMin: appdata.MinSideWidth, SideWidthMax: appdata.MaxSideWidth, SideWidthDefault: appdata.DefaultSideWidth,
@@ -958,6 +967,9 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 			if err := s.d.SetAutostart(*a.StartWithWindows); err != nil {
 				return nil, fmt.Errorf("saveSettings: %w", err)
 			}
+		}
+		if err := s.setAutoPlugins(a.AutoPlugins); err != nil {
+			return nil, fmt.Errorf("saveSettings: %w", err)
 		}
 		if err := s.setDeviceChecks(a.CheckDeviceUpdates); err != nil {
 			return nil, fmt.Errorf("saveSettings: %w", err)

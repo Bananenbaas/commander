@@ -484,19 +484,19 @@ func (m *Manager) SetOn(id string, on bool, yes string) (*Question, error) {
 		undo()
 		return nil, ErrUnknown
 	}
-	e := m.entries[id]
-	next := map[string]Entry{}
-	for k, v := range m.entries {
-		next[k] = v
+	next, err := m.settingsLocked()
+	if err != nil {
+		m.mu.Unlock()
+		undo()
+		return nil, fmt.Errorf("reading %s/%s: %w", Folder, SettingsFile, err)
 	}
-	ne := Entry{On: on, Asked: e.Asked}
-	next[id] = ne
+	next[id] = Entry{On: on, Asked: next[id].Asked}
 	if err := SaveSettings(m.o.Dir, next); err != nil {
 		m.mu.Unlock()
 		undo()
 		return nil, fmt.Errorf("saving %s/%s: %w", Folder, SettingsFile, err)
 	}
-	m.entries = next
+	m.entries, m.settingsErr = next, nil
 	p.stopLocked()
 	wait := p.latest
 	if !on {
@@ -680,13 +680,14 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final, cause string) {
 		m.logf("plugin %s: %v", man.ID, err)
 		return false, "", ""
 	}
-	err = cmd.Start()
+	finish, err := startProcess(cmd)
 	release(held)
 	held = nil
 	if err != nil {
 		m.logf("plugin %s: could not start %s: %v", man.ID, man.Program, err)
 		return false, "", startCause(err)
 	}
+	defer finish()
 	m.logf("plugin %s: started %s", man.ID, man.Program)
 	out := make(chan []byte, outQueue)
 	out <- helloOut(m.o.Version)

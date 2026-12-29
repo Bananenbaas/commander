@@ -2,6 +2,7 @@
   "startWithWindows": true,
   "checkUpdates": true,
   "checkDeviceUpdates": true,
+  "autoPlugins": false,
   "theme": "dark",
   "follow": "kb7",
   "followDevices": [{"id": "kb7", "name": "KB7"}],

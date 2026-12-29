@@ -4,7 +4,6 @@ package plugin
 
 import (
 	"fmt"
-	"maps"
 )
 
 const (
@@ -74,7 +73,11 @@ func (m *Manager) Seen(id, files string) error {
 		m.mu.Unlock()
 		return nil
 	}
-	next := maps.Clone(m.entries)
+	next, err := m.settingsLocked()
+	if err != nil {
+		m.mu.Unlock()
+		return fmt.Errorf("reading %s/%s: %w", Folder, SettingsFile, err)
+	}
 	e := next[id]
 	e.Seen = files
 	next[id] = e
@@ -82,7 +85,7 @@ func (m *Manager) Seen(id, files string) error {
 		m.mu.Unlock()
 		return fmt.Errorf("saving %s/%s: %w", Folder, SettingsFile, err)
 	}
-	m.entries = next
+	m.entries, m.settingsErr = next, nil
 	m.mu.Unlock()
 	m.changed()
 	return nil

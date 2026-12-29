@@ -126,6 +126,11 @@ Commander doesn't come with any plugins yet. The KB7 can't show plugin values fo
 now. Every new picture has to be written to the keyboard, and that's still being
 tested while gaming.
 
+In Settings, under General, you can turn on **Update plugins automatically**.
+Commander then updates approved plugins from the Commander plugins page
+while you're between games. On Updates, you can go back to the previous
+version and choose whether to use new icons on your buttons.
+
 ## The device test
 
 Commander only supports devices it has been tested with. To help add your device,
@@ -278,8 +283,10 @@ Settings turns the KB7 check on or off; until you choose, it follows the other
 one. Each check runs once a day; the KB7 check tries again after an hour when it
 fails. The requests contain only Commander's name,
 and for GitHub its version. Commander doesn't send usage data or crash reports.
-Commander fetches the plugin list only when you select Check now for plugins
+Commander fetches the plugin list when you select Check now for plugins
 in Settings or on Updates, or select Install or Update for a plugin.
+If you turn on automatic plugin updates, Commander also checks the list
+daily and again before each download. The setting is off at first.
 GitHub Actions builds every download of this release from the public source code.
 
 Commander doesn't send anything else unless you ask it to.

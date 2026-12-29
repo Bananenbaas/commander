@@ -43,6 +43,7 @@ type updateState struct {
 	fresh    bool
 	cancel   context.CancelFunc
 	busy     string
+	pending  pluginupdate.Archive
 	catalog  pluginupdate.Catalog
 	progress map[string]updateProgress
 }
@@ -192,10 +193,14 @@ func (m *Manager) offerLocked(p *plug) UpdateInfo {
 	if p.release.goesBack(r.Version) {
 		previous = p.release.previous
 	}
+	step := m.updates.progress[id]
+	if step.action == "" && h.Failed != "" && h.Failed == r.Version {
+		step = updateProgress{action: "update", message: h.Failure}
+	}
 	return UpdateInfo{
 		Fresh: m.entries[id].New && id != m.updates.broken, Listed: listed, Installed: p.release.installed, Available: r.Version, Date: r.Date, Changes: append([]string{}, r.Changes...),
 		NeedsCommander: needs, Previous: previous, UpdatedFrom: h.From, WentBack: p.release.wentBack(), Files: p.release.filesFrom(p.files), NewIcons: h.Changed,
-		Action: m.updates.progress[id].action, Busy: m.updates.busy == id, Error: m.updates.progress[id].message,
+		Action: step.action, Busy: m.updates.busy == id, Error: step.message,
 	}
 }
 
@@ -328,6 +333,7 @@ func (m *Manager) operate(ctx context.Context, id, action string, work func(cont
 	defer cancel()
 	m.changed()
 	err := work(ctx)
+	quiet := errors.Is(err, errIneligible) || errors.Is(err, ErrDeferred)
 	if err != nil && ctx.Err() != nil && action != "check" && !errors.Is(err, errUnfinished) {
 		err = errCanceled(action)
 	}
@@ -336,7 +342,7 @@ func (m *Manager) operate(ctx context.Context, id, action string, work func(cont
 	m.mu.Lock()
 	m.updates.cancel = nil
 	m.updates.busy = ""
-	if err == nil {
+	if err == nil || quiet {
 		delete(m.updates.progress, id)
 	} else {
 		step.message = err.Error()

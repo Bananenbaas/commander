@@ -167,7 +167,11 @@ the bottom row).
 
 When the plugin is turned off, or Commander ends, Commander closes the
 plugin's standard input. The plugin then has 2 s to end by itself; after
-that it is killed.
+that it is killed. On Windows, when the plugin stops, Commander also ends
+any programs it started, including their child processes. This happens
+before Commander moves the plugin's folder for an update or removal. To open
+a program that stays, such as a browser or a game, start it with the Windows
+flag `CREATE_BREAKAWAY_FROM_JOB`, and don't let it use the plugin's folder.
 
 ### The plugin to Commander
 
@@ -615,7 +619,23 @@ installed by Commander". You can still update it. After a start, Commander
 says nothing about a plugin it installed until it has read the plugin's
 files, which happens when the plugin starts or when you turn it on.
 
-When you click Update, Commander checks the download's size and SHA-256,
+In Settings, under General, **Update plugins automatically** starts off.
+When you turn it on, Commander checks a minute after startup and once a day
+after that. If the check fails, it tries again after an hour. Commander
+updates listed plugins one at a time. Each plugin must be on, its files
+must match what you approved, and its new version must work with your
+version of Commander. If you changed the files of a plugin Commander
+installed, you can still select Update yourself.
+
+A game is running if a program named in any game profile is running.
+Commander waits while a game runs or while it can't check. It checks again
+before downloading and before stopping the plugin. If a game starts during
+the download, Commander waits until it ends and checks the offer again.
+When a version fails its checks or doesn't start, or when you go back,
+Commander waits for a newer version. You can still select Update yourself.
+
+For both kinds of updates, Commander reads the list again before downloading.
+Commander checks the download's size and SHA-256,
 unpacks it and checks the files before stopping the plugin. It moves your
 `data` folder into the new version and keeps the previous version in
 `backup/plugins/<id>/`. You can go back to that version. To get the newer
@@ -630,6 +650,9 @@ you approved them, Commander asks again when you turn the plugin on.
 The same question comes up after a manual replacement. If an update
 starts and fails to say hello within 20 seconds, Commander puts the
 previous version back and starts it again.
+
+Windows shows a notification for each automatic update. On Updates, you
+can see the previous version, choose the icons, or read why the update failed.
 
 What the maker does:
 

@@ -72,6 +72,7 @@ func mustTakeOver(t *testing.T, home, config string) settings {
 func hostileSettings(t *testing.T) settings {
 	t.Helper()
 	s := settings{
+		AutoPlugins: true, NextPluginUpdate: 1,
 		CheckDeviceUpdates: new(true),
 		DeviceHistory:      &deviceupdate.History{Checked: 1},
 		Folder:             `\\elsewhere\share`, CheckUpdates: true, Theme: "dark", BatteryTray: "g703", BatteryOwnIcon: true,

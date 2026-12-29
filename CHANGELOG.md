@@ -7,6 +7,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- In Settings, under General, you can turn on automatic plugin updates. Commander waits until your game ends and tells you when it updates a plugin.
 - Mountain Everest Max: lighting effects per game profile. No per-key colors, display keys, or dock settings yet.
 - In Settings, under Plugins, you can install and remove plugins. Commander keeps their data.
 - On Updates, you can check Commander, devices and plugins separately, update listed plugins and go back to the previous version.
@@ -15,6 +16,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ### Changed
 - KB7: Commander has now been tested with firmware 1.41 too, after an update from 1.39.
   The buttons and pictures stayed on the keyboard.
+
+### Fixed
+- Turning a plugin on or off after Commander couldn't read its settings could erase other plugins' switches.
+- On Windows, programs started by a plugin now end with it, so they can release its files before an update or removal.
 
 ## [0.4.0-beta.1] - 2026-12-28
 

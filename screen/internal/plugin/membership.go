@@ -29,16 +29,19 @@ func (r *replacement) checkedPlugin(id string) (*plug, error) {
 	return &plug{man: man, status: StatusOff, values: map[string]Value{}, signals: map[string]bool{}, logged: map[string]bool{}, release: m.releaseInfo(id), files: fp}, nil
 }
 
+func (m *Manager) settingsLocked() (map[string]Entry, error) {
+	if m.settingsErr != nil {
+		return LoadSettings(m.o.Dir)
+	}
+	return maps.Clone(m.entries), nil
+}
+
 func (m *Manager) forgetPlugin(id string, install bool) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	next := maps.Clone(m.entries)
-	if m.settingsErr != nil {
-		var err error
-		next, err = LoadSettings(m.o.Dir)
-		if err != nil {
-			return err
-		}
+	next, err := m.settingsLocked()
+	if err != nil {
+		return err
 	}
 	delete(next, id)
 	if install {

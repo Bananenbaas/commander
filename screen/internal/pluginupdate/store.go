@@ -26,6 +26,7 @@ const preferences = "backup/plugin-icons/"
 var errUnsafe = errors.New("Commander doesn't use it")
 
 type Store struct {
+	Archive   *Archive
 	Forget    func(string, bool) error
 	CheckMove func(string) error
 	Dir       string

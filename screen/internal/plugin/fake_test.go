@@ -95,19 +95,25 @@ func fakePlugin(args []string) int {
 		for {
 			time.Sleep(time.Hour)
 		}
-	case "leaveschild":
+	case "leaveschild", "withchild", "opensprogram":
 		if err := os.MkdirAll(DataFolder, 0o755); err != nil {
 			return 1
 		}
 		child := exec.Command(os.Args[0], "child")
 		child.Stderr = os.Stderr
+		if mode == "opensprogram" {
+			child.Stderr = nil
+			ownProgram(child)
+		}
 		if err := child.Start(); err != nil {
 			return 1
 		}
 		if err := os.WriteFile(filepath.Join(DataFolder, fmt.Sprint(child.Process.Pid)), nil, 0o600); err != nil {
 			return 1
 		}
-		return 0
+		if mode == "leaveschild" {
+			return 0
+		}
 	case "child":
 		for end := time.Now().Add(time.Minute); time.Now().Before(end); {
 			if _, err := os.Stat(ManifestFile); os.IsNotExist(err) {

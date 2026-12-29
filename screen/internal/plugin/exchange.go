@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"path/filepath"
 	"strings"
 	"time"
@@ -14,22 +15,26 @@ import (
 )
 
 type replacement struct {
-	manager   *Manager
-	store     pluginupdate.Store
-	entry     pluginupdate.Entry
-	id        string
-	install   bool
-	restore   bool
-	installed string
-	old       *plug
-	next      *plug
-	version   string
-	before    string
-	after     string
-	allowed   string
-	on        bool
-	changed   bool
-	previous  string
+	manager    *Manager
+	store      pluginupdate.Store
+	entry      pluginupdate.Entry
+	id         string
+	install    bool
+	restore    bool
+	installed  string
+	old        *plug
+	next       *plug
+	version    string
+	before     string
+	after      string
+	allowed    string
+	on         bool
+	changed    bool
+	previous   string
+	original   *plug
+	runAtCheck *runner
+	ready      func() bool
+	rejected   bool
 }
 
 func (r *runner) notify(ok bool) {
@@ -57,7 +62,36 @@ func (m *Manager) replacePlugin(ctx context.Context, id, version, action string)
 		return ErrUnknown
 	}
 	r := &replacement{manager: m, store: m.updateStore(), id: id, version: version, install: action == "install", restore: action == "restore"}
-	return m.operate(ctx, id, action, func(ctx context.Context) error {
+	return r.run(ctx, action)
+}
+
+func (r *replacement) run(ctx context.Context, action string) error {
+	m, id := r.manager, r.id
+	return m.operate(ctx, id, action, func(ctx context.Context) (result error) {
+		if r.ready != nil {
+			if err := r.permitted(ctx); err != nil {
+				return err
+			}
+			r.store.Archive = &m.updates.pending
+			source := r.store.Source
+			r.store.Source = func(ctx context.Context, url string) (io.ReadCloser, error) {
+				if err := r.permitted(ctx); err != nil {
+					return nil, err
+				}
+				return source(ctx, url)
+			}
+			defer func() {
+				if ctx.Err() != nil && result != nil && !errors.Is(result, ErrDeferred) && !errors.Is(result, errUnfinished) {
+					result = ErrDeferred
+				}
+				if ctx.Err() != nil || !errors.Is(result, ErrDeferred) {
+					m.updates.pending = pluginupdate.Archive{}
+				}
+			}()
+		}
+		if action == "update" {
+			defer func() { r.rememberFailure(ctx, result) }()
+		}
 		if err := r.look(); err != nil {
 			return err
 		}
@@ -139,6 +173,9 @@ func (r *replacement) choose(ctx context.Context) error {
 	if !listed || r.version == "" || offer.Version != r.version {
 		return errors.New(failedUpdate + notOnOffer)
 	}
+	if r.ready != nil && !sameOffer(r.entry, e, r.version) {
+		return ErrDeferred
+	}
 	r.entry = e
 	return ctx.Err()
 }
@@ -154,10 +191,15 @@ func (r *replacement) prepare(ctx context.Context) error {
 		dir, same, err = r.store.Download(ctx, r.id, r.version, r.entry)
 	}
 	if err != nil {
+		if errors.Is(err, ErrDeferred) || errors.Is(err, errIneligible) {
+			return err
+		}
+		r.rejected = errors.Is(err, pluginupdate.ErrRejected)
 		m.logf("plugin %s: preparing the update: %v", r.id, err)
 		return errors.New(failedUpdate + "Commander couldn't get a checked copy of the plugin.")
 	}
 	if err := r.validate(r.id, dir, same); err != nil {
+		r.rejected = true
 		m.logf("plugin %s: checking the new files: %v", r.id, err)
 		return errors.New(failedUpdate + "The plugin's files didn't pass the checks.")
 	}
@@ -210,9 +252,14 @@ func (r *replacement) exchange(ctx context.Context) error {
 	r.on = m.onLocked(id)
 	m.mu.Unlock()
 	m.logf("plugin %s: stopping for the exchange", id)
+	if r.ready != nil {
+		if err := r.permitted(ctx); err != nil {
+			return err
+		}
+	}
 	m.stopAndWait(r.old)
 	fp, err := Fingerprint(r.old.man.Dir)
-	if err != nil || ctx.Err() != nil || s.Version(id) != installed {
+	if err != nil || ctx.Err() != nil || s.Version(id) != installed || r.ready != nil && fp != r.allowed {
 		m.logf("plugin %s: checking the old files: %v, %v", id, err, ctx.Err())
 		r.restartOld()
 		return errors.New(failedUpdate + "Commander couldn't finish checking the installed plugin.")
@@ -252,7 +299,12 @@ func (r *replacement) exchange(ctx context.Context) error {
 	}
 	r.restartOld()
 	if errors.Is(err, errNoHello) {
-		return rollbackMessage(r.version, installed)
+		r.rejected = true
+		message := rollbackMessage(r.version, installed)
+		if r.ready != nil {
+			return fmt.Errorf("%s%w", failedUpdate, message)
+		}
+		return message
 	}
 	return errors.New(failedUpdate + "Commander couldn't switch the plugin's files.")
 }
@@ -287,6 +339,7 @@ func (r *replacement) activate(ctx context.Context) error {
 	id := r.old.man.ID
 	p, err := r.checkedPlugin(id)
 	if err != nil {
+		r.rejected = true
 		return err
 	}
 	fp := p.files

@@ -2,7 +2,20 @@
 
 package control
 
+import "errors"
+
+func (s *Service) setAutoPlugins(on *bool) error {
+	if on == nil {
+		return nil
+	}
+	if s.d.SetAutoPlugins == nil {
+		return errors.New("automatic plugin updates are unavailable")
+	}
+	return s.d.SetAutoPlugins(*on)
+}
+
 type settingsInfo struct {
+	AutoPlugins        bool            `json:"autoPlugins"`
 	CheckDeviceUpdates bool            `json:"checkDeviceUpdates"`
 	StartWithWindows   bool            `json:"startWithWindows"`
 	CheckUpdates       bool            `json:"checkUpdates"`
@@ -28,6 +41,7 @@ type settingsInfo struct {
 }
 
 type settingsChanges struct {
+	AutoPlugins        *bool   `json:"autoPlugins"`
 	StartWithWindows   *bool   `json:"startWithWindows"`
 	CheckUpdates       *bool   `json:"checkUpdates"`
 	CheckDeviceUpdates *bool   `json:"checkDeviceUpdates"`

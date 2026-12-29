@@ -72,6 +72,8 @@ func settingsPath() (string, error) {
 }
 
 type settings struct {
+	AutoPlugins            bool                         `toml:"auto_plugins,omitempty"`
+	NextPluginUpdate       int64                        `toml:"next_plugin_update,omitempty"`
 	CheckDeviceUpdates     *bool                        `toml:"check_device_updates,omitempty"`
 	DeviceHistory          *deviceupdate.History        `toml:"device_updates,omitempty"`
 	Folder                 string                       `toml:"folder,omitempty"`

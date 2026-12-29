@@ -666,6 +666,7 @@
     startWithWindows: "Could not save",
     checkUpdates: "Could not save",
     checkDeviceUpdates: "Could not save",
+    autoPlugins: "Could not save",
     hideDeviceUpdate: "Could not hide this update",
     sideStatusText: "Could not save",
     theme: "Could not save",
@@ -3995,6 +3996,8 @@
     card.appendChild(toggle("startWithWindows", "Start with Windows", !!s.startWithWindows, "startWithWindows"));
     card.appendChild(toggle("checkUpdates", "Check for updates automatically", !!s.checkUpdates, "checkUpdates"));
     card.appendChild(window.CommanderDeviceUpdates.setting(s, toggle));
+    card.appendChild(toggle("autoPlugins", "Update plugins automatically", !!s.autoPlugins, "autoPlugins",
+      "Installs new versions of plugins on the Commander plugins page, but never while a game is running. You can always go back to the previous version."));
     card.appendChild(toggle("sideStatusText", "Show device status as text in the sidebar", !!s.sideStatusText, "sideStatusText", STATUS_WORDS_HELP));
     general.appendChild(card);
 

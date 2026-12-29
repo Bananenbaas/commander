@@ -273,6 +273,7 @@
   {
     "name": "settings",
     "answer": {
+      "autoPlugins": false,
       "batteryDevices": [],
       "batteryOwnIcon": false,
       "batteryTray": "",
