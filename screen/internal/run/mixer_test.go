@@ -384,10 +384,10 @@ func TestMixerRedrawSendsLevelsAgain(t *testing.T) {
 	test(t, func(h *harness) {
 		newAudio(h, 50, prog("a", "Steam", 42))
 		h.scripts = [][]item{{idleFor(3500 * time.Millisecond), event(proto.Redraw{View: 0x20})}}
-		h.onPoll[2] = h.cancel
+		h.onPoll[3] = h.cancel
 		h.run(testConfig())
 		h.want(logOf(startLog, []string{
-			"list SystemVolume|Steam", "programs 1-2: 42 0", "programs 3-4: 0 0", "system 50",
+			"list SystemVolume|Steam", "programs 1-2: 42 0", "programs 3-4: 0 0", "system 50", "poll",
 			"programs 1-2: 42 0", "programs 3-4: 0 0", "system 50",
 			"poll", "close",
 		})...)
@@ -542,6 +542,15 @@ func TestASwitchOnTheKeyboardWritesNoListAndHoldsNoLighting(t *testing.T) {
 		}
 		if set := h.setAfter(back + 1); set > back+3*frameGap {
 			t.Errorf("the lighting went on %v after the switch, want at most %v", set-back, 3*frameGap)
+		}
+		var levels []time.Duration
+		for _, at := range h.mixAt {
+			if at > back-time.Second {
+				levels = append(levels, at)
+			}
+		}
+		if len(levels) != 6 || levels[0] < back-time.Second+busyGap || levels[3] < back+busyGap || levels[5] > back+busyGap+3*frameGap {
+			t.Errorf("volumes at %v, want three %v after each switch, the last at %v", levels, busyGap, back)
 		}
 		h.wantLogged(0, "acknowledgement")
 	})

@@ -541,6 +541,8 @@ exactly:
 |---|---|
 | `a3 00 01 00 00 0d` introduces a system-volume frame; the level sits at offsets 6 **and** 10 | **confirmed** (`09-volume-50-1`, replayed in `11-replay-volume-07-1`) |
 | The level is a plain percentage, 0-100 decimal, not a 0-255 scale | **confirmed** (`09-volume-50-1`, replayed in `11-replay-volume-07-1`) |
+| After a profile switch Swarm II sends the mute state and the levels again, but not the list (`0x28`): the first frame 0.44 to 0.61 s after the switch, the rest about 50 ms apart | observed (`08-profile-switch-desktop-sc-1`, five switches) |
+| Levels sent right after a switch are ignored: the system volume then showed 0% on the KB7's screen, with Windows at 94% | observed on the screen, no capture |
 | `a3` frames are change-driven, not periodic | observed (`00-idle-1` has none, `09-volume-50-1` has nine) |
 | Why the level is repeated at two offsets, two channels, or current and target | unknown |
 

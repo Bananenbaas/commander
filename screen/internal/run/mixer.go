@@ -263,4 +263,7 @@ func (l *loop) mixRedraw() {
 	}
 	m.sys, m.levels = nil, nil
 	m.dirty = true
+	if drawn := l.now().Add(mixSettle); drawn.After(m.after) {
+		m.after = drawn
+	}
 }
