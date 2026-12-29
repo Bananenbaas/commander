@@ -22,18 +22,17 @@ func TestMeasured(t *testing.T) {
 	}{
 		{"", "", "", 0, "1114"},
 		{"color", "", "", 0, "142c0000ff4b00ffff123456"},
-		{"breathing", "one", "", 1, "142c0100004b00ffff123456"},
-		{"breathing", "two", "", 5, "142c0100044b10ffff123456abcdef"},
+		{"breathing", "one", "", 5, "142c0100004b00ffff123456"},
+		{"breathing", "two", "", 1, "142c0100044b10ffff123456abcdef"},
 		{"breathing", "rainbow", "", 3, "142c0100024b02ffff"},
-		{"reactive", "", "", 5, "142c0300054b00ffff123456000000000000abcdef"},
-		{"matrix", "", "", 5, "142c0900144b00ffff123456000000000000abcdef"},
-		{"yeti", "", "", 5, "142c06000a4b00ffff123456000000000000abcdef"},
-		{"wave", "one", "left", 1, "142c0400064b0000000164123456ff"},
-		{"wave", "two", "down", 5, "142c04000a4b000602041912345632abcdef4b12345664abcdef"},
-		{"wave", "rainbow", "up", 3, "142c0400084b02040200ff000000ff"},
-		{"tornado", "rainbow", "counterclockwise", 3, "142c0700074b020a0200ff000000ff"},
-		{"tornado", "one", "clockwise", 5, "142c0700084b0009000164123456ff"},
-		{"tornado", "two", "clockwise", 2, "142c0700064b000902041912345632abcdef4b12345664abcdef"},
+		{"reactive", "", "", 1, "142c0300054b00ffff123456000000000000abcdef"},
+		{"matrix", "", "", 1, "142c0900144b00ffff123456000000000000abcdef"},
+		{"yeti", "", "", 1, "142c06000a4b00ffff123456000000000000abcdef"},
+		{"wave", "one", "right", 5, "142c0400064b0000000164123456ff"},
+		{"wave", "two", "up", 1, "142c04000a4b000602041912345632abcdef4b12345664abcdef"},
+		{"wave", "rainbow", "left", 3, "142c0400084b02040200ff000000ff"},
+		{"tornado", "rainbow", "counterclockwise", 5, "142c0700064b020a0200ff000000ff"},
+		{"tornado", "one", "clockwise", 3, "142c0700084b0009000164123456ff"},
 		{"off", "", "", 0, "142c0c00ff4bffffff"},
 	} {
 		got := stateCommand()
@@ -111,7 +110,7 @@ func TestAllSettings(t *testing.T) {
 }
 
 func TestRefused(t *testing.T) {
-	for _, prefix := range [][]byte{{0x13}, {0x14, 0}, {0x11, 0x80}, {0x11, 0x14, 0, 1}, {0xaa, 0x55}, {0x14, 0x2c, 2}, {0x14, 0x2c, 0, 0, 255, 101, 0, 255, 255}, {0x14, 0x2c, 4, 0, 7, 50, 2, 1, 2, 0, 255, 0, 0, 0, 255}} {
+	for _, prefix := range [][]byte{{0x13}, {0x14, 0}, {0x11, 0x80}, {0x11, 0x14, 0, 1}, {0xaa, 0x55}, {0x14, 0x2c, 2}, {0x14, 0x2c, 0, 0, 255, 101, 0, 255, 255}, {0x14, 0x2c, 4, 0, 7, 50, 2, 1, 2, 0, 255, 0, 0, 0, 255}, {0x14, 0x2c, 7, 0, 8, 50, 0, 9, 2, 4, 25, 0, 0, 0, 50, 0, 0, 0, 75, 0, 0, 0, 100}} {
 		r := make([]byte, 64)
 		copy(r, prefix)
 		if Allowed(r) {

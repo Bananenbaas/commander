@@ -69,10 +69,11 @@ Base Camp opens very slowly and shows no devices.
 
 ### Why Commander mentions it
 
-The service also talks to the DisplayPad, so the DisplayPad's buttons and
-pictures may not work while it runs. Commander counts the service as a part of Base Camp: while it
-runs, Commander leaves the DisplayPad to Base Camp. You need the service
-only to use Base Camp.
+The service also talks to the DisplayPad and the Everest Max. While it runs,
+the DisplayPad's buttons and pictures and the Everest Max's lighting may not
+work the way you set them in Commander. Commander counts the service as part
+of Base Camp and leaves both devices to it. You only need the service for
+Base Camp.
 
 ### The buttons
 
@@ -99,13 +100,13 @@ finds nothing.
 The service isn't running. Turn it back on, then start Base Camp.
 
 **Can I use Base Camp and Commander at the same time?**
-Not for the DisplayPad. While any part of Base Camp runs (such as Base Camp
-itself, its service or Makalu Monitor), Commander closes the DisplayPad and sends it
-nothing. While the service runs, the DisplayPad's page in Commander says
-"Commander can't use the DisplayPad." next to the service's name.
-Commander's other devices are not affected. Once no part of Base Camp runs
-any more, its service included, Commander takes the DisplayPad back by
-itself.
+The DisplayPad and the Everest Max can each work with one program at a time.
+While any part of Base Camp runs (such as Base Camp itself, its service or
+Makalu Monitor), Commander closes both devices and sends them nothing.
+While the service runs, each page says "Commander can't use the DisplayPad."
+or "Commander can't use the Everest Max." next to the service's name.
+Once all parts of Base Camp have stopped, Commander takes both devices back
+by itself.
 
 **I use Base Camp only now and then.**
 Leave the service turned off. When you need Base Camp, start the service

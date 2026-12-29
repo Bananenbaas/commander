@@ -40,6 +40,7 @@ no other page. A script in a folder is named with it: `components/card.js`.
   - **KB7**: deviceupdates.js, defaults.js, kb7buttons.js, lightadv.js, lighting.js, mixer.js, screen.js
   - **G703**: mouse.js
   - **DisplayPad**: displaypad.js
+  - **Everest**: everestpic.js, everest.js
   - **Motherboard**: boardmodel.js, motherboard.js
   - **Game profiles**: duplicate.js, games.js, kept.js
 - **Shell** (uses everything): updates.js, app.js

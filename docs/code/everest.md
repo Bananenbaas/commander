@@ -41,6 +41,5 @@ direction = "left"
 brightness = 75
 ```
 
-Speed steps 1 through 5 start at the lowest measured byte. The Tornado
-steps are 06, 06, 07, 08 and 08. Brightness defaults to 75. Off always
+Speed step 1 is the slowest and has the highest byte. Brightness defaults to 75. Off always
 uses the captured value of 75.

@@ -458,6 +458,13 @@
     return str(g.name) || str(g.program) || "Game profile";
   }
 
+  function deviceProfiles() {
+    var desk = (app.state || {}).desktop || {};
+    return [{ id: "desktop", name: str(desk.name) || "Desktop" }].concat(games().map(function (g) {
+      return { id: str(g.id), name: gameName(g) };
+    }));
+  }
+
   // buttonTargets are the devices a button can be copied or moved to, with
   // their game profiles, for the button editors: the KB7's profiles as its
   // row above the grid names them, and Desktop and the game profiles of
@@ -472,15 +479,12 @@
         })
       });
     }
-    var desk = st.desktop || {};
     moduleDevices().forEach(function (d) {
       if (!moduleOf(str(d.id)).buttons) {
         return;
       }
       out.push({
-        id: str(d.id), name: deviceName(str(d.id)), profiles: [{ id: "desktop", name: str(desk.name) || "Desktop" }].concat(games().map(function (g) {
-          return { id: str(g.id), name: gameName(g) };
-        }))
+        id: str(d.id), name: deviceName(str(d.id)), profiles: deviceProfiles()
       });
     });
     return out;
@@ -3459,7 +3463,7 @@
         return app.state;
       },
       active: activeGameId, onPopup: closing.onPopup, keepEditing: keepEditing,
-      targets: buttonTargets,
+      profiles: deviceProfiles, targets: buttonTargets,
       plugins: plugins,
       games: gameProfileNames
     };

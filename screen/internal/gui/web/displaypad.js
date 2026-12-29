@@ -637,13 +637,7 @@
 
     // games are Desktop and the game profiles, as the sidebar lists them.
     function games() {
-      var st = state();
-      var desk = st.desktop || {};
-      var out = [{ id: "desktop", name: str(desk.name) || "Desktop" }];
-      (Array.isArray(st.games) ? st.games : []).forEach(function (g) {
-        out.push({ id: str(g.id), name: str(g.name) || str(g.program) || "Game profile" });
-      });
-      return out;
+      return api.profiles();
     }
 
     function pickGame(id) {
@@ -663,33 +657,11 @@
         }) ? want : "desktop";
       }
       buttons.show(pg.game);
-      var kids = list.map(function (g) {
-        var c = el("button", "chip");
-        c.type = "button";
-        c.setAttribute("data-key", "displaypad:game:" + g.id);
-        c.setAttribute("aria-pressed", g.id === pg.game ? "true" : "false");
-        var n = el("span", "name", g.name);
-        n.title = g.name;
-        c.appendChild(n);
-        if (pad().connected && g.id === api.active()) {
-          var now = ", active on " + the();
-          c.classList.add("live");
-          n.title = g.name + now;
-          c.appendChild(el("span", "sr-only", now));
-        }
-        // A button dragged from the grid onto the chip moves there.
-        buttons.dropOn(c, g.id);
-        c.addEventListener("click", function () {
-          if (g.id === pg.game) {
-            return;
-          }
-          api.whenSaved(function () {
-            pickGame(g.id);
-          });
+      window.CommanderCommon.profileChips(chips, el, DEVICE, list, pg.game, pad().connected && api.active(), the(), function (id) {
+        api.whenSaved(function () {
+          pickGame(id);
         });
-        return c;
-      });
-      chips.replaceChildren.apply(chips, kids);
+      }, buttons.dropOn);
     }
 
     function drawScreen() {

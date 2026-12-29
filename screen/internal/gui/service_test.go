@@ -52,6 +52,14 @@ var serviceDevices = map[string]serviceDevice{
 			"off":     "You only need this service for Base Camp. When you turn it back on, it starts with Windows again if it did before. Windows asks for permission. Select the ? to read more.",
 		},
 	},
+	"everest": {
+		product: "Everest Max",
+		phrase:  "Mountain's Base Camp service",
+		taken:   "Commander can't use the Everest Max.",
+		help: map[string]string{
+			"running": "This service also talks to the Everest Max, so its lighting may not work the way you set it here. Turning it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.",
+		},
+	},
 	"g703": {
 		product: "G703",
 		phrase:  "Logitech's LampArray service",
@@ -80,6 +88,12 @@ var serviceDevices = map[string]serviceDevice{
 // with the name the table of internal/winsvc gives the service.
 var serviceSentences = map[string][]string{
 	"displaypad": {
+		"Mountain's Base Camp service (BaseCampService) is running.",
+		"Mountain's Base Camp service (BaseCampService) is turned off.",
+		"Mountain's Base Camp service wasn't turned off and is still running.",
+		"Mountain's Base Camp service wasn't turned on and is still off.",
+	},
+	"everest": {
 		"Mountain's Base Camp service (BaseCampService) is running.",
 		"Mountain's Base Camp service (BaseCampService) is turned off.",
 		"Mountain's Base Camp service wasn't turned off and is still running.",
@@ -191,6 +205,9 @@ func TestServiceNoticeTable(t *testing.T) {
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
 		t.Errorf("service.js has entries for %v, the table of winsvc has %v", got, want)
+	}
+	if strings.Contains(js, "function baseCampLighting(device) {") && strings.Contains(page(t, "everest.js"), "window.CommanderService.baseCampLighting(DEVICE);") {
+		got = append(got, "everest")
 	}
 	for device := range serviceDevices {
 		if !slices.Contains(got, device) {

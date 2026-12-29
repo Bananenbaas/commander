@@ -51,6 +51,8 @@
           var entry = find(into[key], "id", part.id);
           if (entry) {
             merge(entry, part);
+          } else if (part.isNew) {
+            into[key].push(copy(part));
           }
         });
       } else if (v && typeof v === "object" && !Array.isArray(v) && into[key] && typeof into[key] === "object") {
@@ -583,8 +585,14 @@
     return file("saveMotherboard");
   }
 
+  function saveEverest(a) {
+    state.everest.profiles[a.profile] = a.lighting;
+    changedState();
+    return file("saveMotherboard");
+  }
+
   function serviceOf(a) {
-    var names = { g703: "Logitech LampArray Service", displaypad: "BaseCampService", motherboard: "RGBFusion.exe" };
+    var names = { g703: "Logitech LampArray Service", displaypad: "BaseCampService", everest: "BaseCampService", motherboard: "RGBFusion.exe" };
     return filled("service", { device: a.device, service: names[a.device], state: services[a.device] || (a.device === "motherboard" ? "none" : file("service").state) });
   }
 
@@ -678,6 +686,7 @@
     },
     saveDisplayPad: saveDisplayPad,
     saveEnd: done,
+    saveEverest: saveEverest,
     saveGameProfile: saveGameProfile,
     saveMotherboard: saveMotherboard,
     saveMouse: function (a) {
@@ -794,6 +803,7 @@
   window.standIn = {
     calls: calls,
     become: become,
+    state: stateNow,
     pluginsAre: pluginsAre,
     batteryIs: batteryIs,
     nameIs: nameIs,

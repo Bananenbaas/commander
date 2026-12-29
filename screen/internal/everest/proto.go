@@ -23,12 +23,12 @@ type effect struct {
 
 var effects = map[string]effect{
 	"color":     {code: 0},
-	"breathing": {1, [5]byte{0, 1, 2, 3, 4}, nil},
-	"reactive":  {3, [5]byte{0, 1, 3, 4, 5}, nil},
-	"wave":      {4, [5]byte{6, 7, 8, 9, 10}, map[string]byte{"left": 0, "right": 2, "up": 4, "down": 6}},
-	"yeti":      {6, [5]byte{0, 3, 5, 8, 10}, nil},
-	"tornado":   {7, [5]byte{6, 6, 7, 8, 8}, map[string]byte{"clockwise": 9, "counterclockwise": 10}},
-	"matrix":    {9, [5]byte{0, 5, 10, 15, 20}, nil},
+	"breathing": {1, [5]byte{4, 3, 2, 1, 0}, nil},
+	"reactive":  {3, [5]byte{5, 4, 3, 1, 0}, nil},
+	"wave":      {4, [5]byte{10, 9, 8, 7, 6}, map[string]byte{"right": 0, "down": 2, "left": 4, "up": 6}},
+	"yeti":      {6, [5]byte{10, 8, 5, 3, 0}, nil},
+	"tornado":   {7, [5]byte{10, 9, 8, 7, 6}, map[string]byte{"clockwise": 9, "counterclockwise": 10}},
+	"matrix":    {9, [5]byte{20, 15, 10, 5, 0}, nil},
 	"off":       {code: 12},
 }
 
@@ -131,7 +131,7 @@ func movingAllowed(r []byte) bool {
 		if r[4] < 6 || r[4] > 10 || !slices.Contains([]byte{0, 2, 4, 6}, r[7]) {
 			return false
 		}
-	} else if r[4] < 6 || r[4] > 8 || r[7] != 9 && r[7] != 10 {
+	} else if r[4] < 6 || r[4] > 10 || r[7] != 9 && r[7] != 10 {
 		return false
 	}
 	switch {
@@ -139,7 +139,7 @@ func movingAllowed(r []byte) bool {
 		return r[10] == 0xff && zero(r[11:14]) && r[14] == 0xff && zero(r[15:])
 	case r[6] == 0 && r[8] == 0 && r[9] == 1:
 		return r[10] == 100 && r[14] == 0xff && zero(r[15:])
-	case r[6] == 0 && r[8] == 2 && r[9] == 4:
+	case r[2] == 4 && r[6] == 0 && r[8] == 2 && r[9] == 4:
 		return r[10] == 25 && r[14] == 50 && r[18] == 75 && r[22] == 100 &&
 			bytes.Equal(r[11:14], r[19:22]) && bytes.Equal(r[15:18], r[23:26]) && zero(r[26:])
 	}

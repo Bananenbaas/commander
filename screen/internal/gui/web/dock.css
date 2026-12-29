@@ -195,11 +195,14 @@
 
 .mbstage .mpic .mp-line:not(.on) { stroke: var(--text-muted); }
 .mbstage .mp-line, .mbstage .mp-dot { pointer-events: none; }
-.mbdock { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.mbdock > .lsec.lwide { grid-column: 1 / -1; }
+.mbdock,
+.evdock { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mbdock > .lsec.lwide,
+.evdock > .lsec.lwide { grid-column: 1 / -1; }
 
 @container dock (width < 32em) {
-  .mbdock { grid-template-columns: minmax(0, 1fr); }
+  .mbdock,
+  .evdock { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (forced-colors: active) {
@@ -216,4 +219,46 @@
   .mbstage .lpart.on::after { border-color: Highlight; }
   .mbstage .lpart-name:focus-visible,
   .mbstage .lpart-name:focus-visible::before { outline-color: Highlight; }
+}
+
+.evpanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--card-gap);
+  overflow-wrap: anywhere;
+}
+
+.dpage > .evpanel > .mpservice,
+.evpanel > .note { margin: 0; }
+
+.evpanel > * { flex-shrink: 0; }
+.evpanel .evboard { padding: var(--s3); }
+
+.evboard svg {
+  display: block;
+  width: 100%;
+  height: min(330px, 42cqw);
+}
+
+.evpanel .seg { max-width: 100%; }
+.evpanel .seg button { min-width: 0; overflow-wrap: anywhere; }
+.evpanel .lbright, .evpanel .brange { min-width: 0; }
+.evpanel .ltiles + .note { margin: var(--s3) 0 0; }
+.evpanel .lremove { padding-top: var(--s3); }
+
+@container dock (width < 44em) {
+  .evdock { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (forced-colors: active) {
+  .evboard svg {
+    forced-color-adjust: none;
+    --text-muted: CanvasText;
+    --bg-sunk: Canvas;
+    --bg-raised: Canvas;
+    --line: GrayText;
+  }
+
+  .evpanel .ltile[aria-pressed="true"] { outline: 2px solid Highlight; }
+  .evpanel .ltile:focus-visible { outline: 2px solid CanvasText; }
 }

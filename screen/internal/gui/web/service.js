@@ -53,15 +53,18 @@
   //             the device's vendor has a program instead
   //   starts    the line when that program ended but still starts with
   //             Windows after a switch off, or none
+  var BASE_CAMP = "Mountain's Base Camp service";
+  var BASE_CAMP_TAKEN = "Turning this service off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.";
+  var BASE_CAMP_OFF = "You only need this service for Base Camp. When you turn it back on, it starts with Windows again if it did before. Windows asks for permission. Select the ? to read more.";
   var DEVICES = {
     displaypad: {
       product: "DisplayPad",
-      phrase: "Mountain's Base Camp service",
+      phrase: BASE_CAMP,
       taken: "Commander can't use the DisplayPad.",
       help: {
         running: "This service also talks to the DisplayPad, so the DisplayPad's buttons and pictures may not work. Turning it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.",
-        taken: "Turning this service off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.",
-        off: "You only need this service for Base Camp. When you turn it back on, it starts with Windows again if it did before. Windows asks for permission. Select the ? to read more."
+        taken: BASE_CAMP_TAKEN,
+        off: BASE_CAMP_OFF
       },
       stuck: ""
     },
@@ -473,5 +476,19 @@
     };
   }
 
-  window.CommanderService = { create: create };
+  function baseCampLighting(device) {
+    DEVICES[device] = {
+      product: "Everest Max",
+      phrase: BASE_CAMP,
+      taken: "Commander can't use the Everest Max.",
+      help: {
+        running: "This service also talks to the Everest Max, so its lighting may not work the way you set it here. Turning it off stops it and keeps it from starting with Windows. Windows asks for permission. You only need it for Base Camp. Select the ? to read more.",
+        taken: BASE_CAMP_TAKEN,
+        off: BASE_CAMP_OFF
+      },
+      stuck: ""
+    };
+  }
+
+  window.CommanderService = { create: create, baseCampLighting: baseCampLighting };
 })();

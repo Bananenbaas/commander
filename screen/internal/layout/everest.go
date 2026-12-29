@@ -43,7 +43,7 @@ func EverestEffects() map[string]EverestAdjust {
 	return map[string]EverestAdjust{
 		"color":     {Colors: 1, Brightness: true},
 		"wave":      {kinds, 2, true, []string{"left", "right", "up", "down"}, true},
-		"tornado":   {kinds, 2, true, []string{"clockwise", "counterclockwise"}, true},
+		"tornado":   {[]string{"one", "rainbow"}, 1, true, []string{"clockwise", "counterclockwise"}, true},
 		"breathing": {Kinds: kinds, Colors: 2, Speed: true, Brightness: true},
 		"reactive":  {Colors: 2, Speed: true, Brightness: true},
 		"matrix":    {Colors: 2, Speed: true, Brightness: true},

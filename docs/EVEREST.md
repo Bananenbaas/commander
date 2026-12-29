@@ -39,7 +39,7 @@ answers mean the keyboard is not responding. Lighting writes are at least
 | Reactive | 03 | 00 to 05 |
 | Wave | 04 | 06 to 0a |
 | Yeti | 06 | 00 to 0a |
-| Tornado | 07 | 06 to 08 |
+| Tornado | 07 | 06 to 0a |
 | Matrix | 09 | 00 to 14 |
 | Off | 0c | ff |
 
@@ -64,8 +64,20 @@ A and B below each stand for three color bytes.
 | Two | 00 02 04 | 19 A 32 B 4b A 64 B |
 
 The last `ff` was seen after one point and was absent after four.
-The order of directions and which speed is slow are still to be checked
-on the keyboard. The provisional mapping is in `screen/internal/everest/proto.go`.
+Two colors are for Wave only.
+
+Wave moves to the right with DD `00`, down with `02`, to the left with
+`04` and up with `06`. Tornado turns clockwise with `09`.
+
+A low speed value is fast. The keyboard's own color reports gave the time
+for one turn: Wave 0.54 s at `06`, 0.89 s at `08`, 1.35 s at `09` and
+2.7 s at `0a`; Tornado 0.54 s at `06` and 0.94 s at `08`. Base Camp sent
+Tornado only `06` and `08`; OpenRGB uses the same five values as for Wave.
+The steps are in `screen/internal/everest/proto.go`.
+
+The lighting command works by itself: without `14 00` before it and
+without `13 55` after it. After a replug the keyboard shows the lighting
+stored in it.
 
 ## Commands Commander refuses
 

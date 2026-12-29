@@ -52,5 +52,33 @@
     return { stay: stay, leave: leave };
   }
 
-  window.CommanderCommon = { newest: newest, replaceKeeping: replaceKeeping, linger: linger };
+  function profileChips(chips, el, device, profiles, selected, active, name, pick, dropOn) {
+    var kids = profiles.map(function (g) {
+      var c = el("button", "chip");
+      c.type = "button";
+      c.setAttribute("data-key", device + ":game:" + g.id);
+      c.setAttribute("aria-pressed", g.id === selected ? "true" : "false");
+      var n = el("span", "name", g.name);
+      n.title = g.name;
+      c.appendChild(n);
+      if (g.id === active) {
+        var now = ", active on " + name;
+        c.classList.add("live");
+        n.title = g.name + now;
+        c.appendChild(el("span", "sr-only", now));
+      }
+      if (dropOn) {
+        dropOn(c, g.id);
+      }
+      c.addEventListener("click", function () {
+        if (g.id !== selected) {
+          pick(g.id);
+        }
+      });
+      return c;
+    });
+    chips.replaceChildren.apply(chips, kids);
+  }
+
+  window.CommanderCommon = { profileChips: profileChips, newest: newest, replaceKeeping: replaceKeeping, linger: linger };
 })();
