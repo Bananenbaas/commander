@@ -37,6 +37,9 @@ func everestSetup(changes object) object {
 			"reactive":  fixed, "matrix": fixed, "yeti": fixed,
 			"off": object{"kinds": nil, "colors": 0, "speed": false, "directions": nil, "brightness": false},
 		},
+		"dockSettings": dockSettings(nil),
+		"dockChoices": object{"clocks": []string{"digital", "analog"}, "minSeconds": 5, "maxSeconds": 3600,
+			"shows": []string{"clock", "stopwatch", "timer", "volume", "brightness", "cpu", "gpu", "disk", "internet", "memory", "picture"}},
 	}
 	for key, value := range changes {
 		data[key] = value
@@ -109,9 +112,9 @@ func TestEverestWithoutLighting(t *testing.T) {
 		line    string
 		slider  bool
 	}{
-		"nothing set":         {nil, "profiles/music.toml", "Commander hasn't set the lighting. Choose an effect to start.", false},
-		"the default":         {nil, "desktop", "Commander hasn't set the lighting. Choose an effect to start.", false},
-		"the default has one": {object{"effect": "color", "color": "#00AAFF", "brightness": 40}, "profiles/music.toml", "This profile uses the lighting of Desktop. Choose an effect to give it its own.", false},
+		"nothing set":         {nil, "profiles/music.toml", "You haven't set any lighting here yet. Choose an effect to start.", false},
+		"the default":         {nil, "desktop", "You haven't set any lighting here yet. Choose an effect to start.", false},
+		"the default has one": {object{"effect": "color", "color": "#00AAFF", "brightness": 40}, "profiles/music.toml", "This profile uses Desktop's lighting. Choose an effect to give it its own.", false},
 	}, func(t *testing.T, c struct {
 		desktop any
 		profile string
@@ -227,7 +230,7 @@ func TestEverestSaves(t *testing.T) {
 	p.click(saveButton)
 	p.forward(time.Second)
 	same(t, "the removal", p.asked("saveEverest"), []string{`saveEverest {"profile":"profiles/space-trader.toml","lighting":null}`})
-	same(t, "nothing set", p.say("#main .evdock .note"), "Commander hasn't set the lighting. Choose an effect to start.")
+	same(t, "nothing set", p.say("#main .evdock .note"), "You haven't set any lighting here yet. Choose an effect to start.")
 }
 
 func TestEverestLighting(t *testing.T) {

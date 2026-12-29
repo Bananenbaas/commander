@@ -3,7 +3,11 @@
 
 (function () {
   var DEVICE = "everest";
-  var TABS = [{ id: "lighting", label: "Lighting" }];
+  var TABS = [{ id: "lighting", label: "Lighting" }, { id: "dock", label: "Media dock" }];
+  var SAYS = {
+    nothing: "You haven't set any lighting here yet. Choose an effect to start.",
+    fallback: function (name) { return "This profile uses " + name + "'s lighting. Choose an effect to give it its own."; }
+  };
   var EFFECTS = {
     color: "One color", wave: "Wave", tornado: "Tornado", breathing: "Breathing",
     reactive: "Reactive", matrix: "Matrix", yeti: "Yeti", off: "Off"
@@ -211,21 +215,30 @@
     var chips = el("div", "chips above");
     chips.setAttribute("role", "group");
     chips.setAttribute("aria-label", "Game profiles");
-    var tabs = api.tabBar(DEVICE, TABS, "lighting", function () {});
     var panel = el("div", "tabpanel mppanel evpanel");
     panel.id = "tabpanel-everest";
     panel.setAttribute("role", "tabpanel");
-    panel.setAttribute("aria-labelledby", "tab-everest-lighting");
     var status = el("p", "note");
     status.setAttribute("aria-live", "polite");
     var controls = controlsFor(el, kit, { locked: locked, edit: edit, preview: preview });
     var pg = {
-      game: "", draft: null, dirty: false, saving: null, turn: 0, heldBy: null,
+      tab: "", game: "", draft: null, dirty: "", saving: null, turn: 0, heldBy: null,
       error: "", note: "", waits: false, connected: false, drawn: "", visible: true
     };
 
+    var tabs = null;
+    var dock = window.CommanderEverestDock.create({
+      api: api, kit: kit, board: board, draw: draw, held: held,
+      locked: function () { return held() || !!board().loadError || !!state().loadError; },
+      taken: function () {
+        pg.heldBy = state().everest;
+        api.readState();
+      }
+    });
+    openTab("lighting");
+
     var saves = window.CommanderPageSave.create(api, DEVICE, {
-      dirty: isDirty, save: save, draw: draw,
+      dirty: lightDirty, save: saveLight, draw: draw,
       turn: function () { return pg.turn; },
       ended: function () { pg.saving = null; },
       say: function (text) { pg.error = text; }
@@ -275,7 +288,25 @@
       return pg.draft ? lighting(pg.draft, adjusts(pg.draft.effect)) : stored(pg.game);
     }
 
+    function openTab(id) {
+      pg.tab = id;
+      tabs = api.tabBar(DEVICE, TABS, id, function (to) {
+        pg.tab = to;
+        draw();
+      });
+    }
+
+    function changedTabs() {
+      return TABS.filter(function (t) {
+        return t.id === "dock" ? dock.dirty() : lightDirty();
+      }).map(function (t) { return t.label; });
+    }
+
     function isDirty() {
+      return changedTabs().length > 0;
+    }
+
+    function lightDirty() {
       if (!pg.draft) {
         return false;
       }
@@ -324,10 +355,10 @@
     }
 
     function changed() {
-      var dirty = isDirty();
+      var dirty = changedTabs().join();
       if (pg.dirty !== dirty) {
         pg.dirty = dirty;
-        api.onDirtyChange(dirty);
+        api.onDirtyChange(!!dirty);
       }
     }
 
@@ -349,21 +380,22 @@
 
     function parts() {
       var kids = messages(api, notice, board(), held());
+      if (pg.tab === "dock") {
+        return kids.concat(dock.parts());
+      }
       var light = own();
       var fallback = pg.game !== "desktop" && stored("desktop");
       kids.push(stage(light || fallback));
-      var dock = el("div", "ldock leven evdock");
-      var card = controls.effects(light, fallback ?
-        "This profile uses the lighting of " + api.profiles()[0].name + ". Choose an effect to give it its own." :
-        "Commander hasn't set the lighting. Choose an effect to start.");
+      var cards = el("div", "ldock leven evdock");
+      var card = controls.effects(light, fallback ? SAYS.fallback(api.profiles()[0].name) : SAYS.nothing);
       var can = light && adjusts(light.effect);
-      dock.appendChild(card);
+      cards.appendChild(card);
       if (can && (can.colors || can.speed || can.directions)) {
-        dock.appendChild(controls.settings(light, can));
+        cards.appendChild(controls.settings(light, can));
       } else {
         card.classList.add("lwide");
       }
-      kids.push(dock, status);
+      kids.push(cards, status);
       return kids;
     }
 
@@ -377,7 +409,11 @@
       }
       window.CommanderCommon.profileChips(chips, el, DEVICE, list, pg.game, board().connected && board().active,
         names.inSentence(DEVICE), profile);
-      kids.push(chips, tabs, panel);
+      if (pg.tab === "lighting") {
+        kids.push(chips);
+      }
+      kids.push(tabs, panel);
+      panel.setAttribute("aria-labelledby", "tab-everest-" + pg.tab);
       window.CommanderCommon.replaceKeeping(node, kids);
       var line = pg.error || pg.note;
       status.classList.toggle("error", !!pg.error);
@@ -408,7 +444,7 @@
         pg.note = api.savedLater(DEVICE);
       }
       pg.connected = !!board().connected;
-      var now = JSON.stringify([board(), pg.game, own(), list, locked(), names.bare(DEVICE), state().loadError, pg.error, pg.note]);
+      var now = JSON.stringify([board(), pg.game, own(), list, locked(), names.bare(DEVICE), state().loadError, pg.error, pg.note, pg.tab, dock.key()]);
       if (pg.visible && now !== pg.drawn) {
         pg.drawn = now;
         redraw(list);
@@ -434,11 +470,26 @@
     }
 
     function save() {
+      return saveLight().then(function (ok) {
+        return ok ? dock.save().then(function (done) { return done ? "" : "dock"; }) : "lighting";
+      }).then(function (failed) {
+        if (failed && failed !== pg.tab) {
+          openTab(failed);
+          draw();
+        }
+        if (failed === "dock") {
+          dock.focusWrong();
+        }
+        return !failed;
+      });
+    }
+
+    function saveLight() {
       if (pg.saving) {
         return pg.saving;
       }
-      if (!isDirty() || locked()) {
-        return Promise.resolve(!isDirty());
+      if (!lightDirty() || locked()) {
+        return Promise.resolve(!lightDirty());
       }
       var args = { profile: pg.game, lighting: own() };
       pg.note = "";
@@ -455,6 +506,7 @@
       pg.draft = null;
       pg.note = "";
       pg.error = "";
+      dock.discard();
       draw();
     }
 
@@ -478,7 +530,7 @@
         draw();
       },
       refresh: refresh, dirty: isDirty, save: save, discard: discard,
-      changedTabs: function () { return [TABS[0].label]; },
+      changedTabs: changedTabs,
       stopRecording: function () {
         pg.visible = false;
         pg.drawn = "";

@@ -17,6 +17,25 @@ The reports are in [EVEREST.md](../EVEREST.md).
   Without either file, the loop only checks the parts. It compares reports
   with the last acknowledged lighting and forgets that report after a
   disconnect, a resume or a change of parts.
+- The port keeps the last state answer it read. `dockAllowed` compares the media
+  dock's settings with that answer, and every write uses the answer up, so settings
+  go out only right after a state query and no other byte can change.
+- `dockDue` asks for the settings to be compared with the dock: after a save, at a
+  connection, and when the dock is attached. `dockTried` stops a second write until
+  the next save, a resume, or a dock or keyboard that was really gone. A keyboard
+  that only missed an answer is opened again without another write.
+- Without a `[dock]` table the loop sends the dock nothing. With one it sends the
+  time at a connection, when the dock is attached, after a save, once an hour, and
+  when Windows' local time jumps by more than two seconds. That covers the clock,
+  the time zone, and daylight saving time. `pcinfo.LocalTime` asks Windows, because
+  Go reads the time zone only once.
+- PC values go out right after a state answer, only for what the dial has open or
+  the screensaver is set to. A value that can't be read is left out. The first value
+  of a load comes a second later, as it needs two measurements.
+- `saveEverestDock` accepts `settings` and answers as `saveEverest` does. `sent` is
+  set only when a state query after the write shows the saved settings.
+- `dockSettings` in the state holds the saved settings with `saved` true, else what
+  the dock said last, else the defaults. `dockChoices` holds what can be chosen.
 - `saveEverest` accepts a game profile ID and lighting or null. A save uses
   the store's lock, file check, backup and replacement. The loop reads the
   saved settings again before it answers. A successful save has `sent` set
@@ -43,3 +62,29 @@ brightness = 75
 
 Speed step 1 is the slowest and has the highest byte. Brightness defaults to 75. Off always
 uses the captured value of 75.
+
+## devices/everest/settings.toml
+
+```toml
+[dock]
+clock = "digital"
+menu_color = "#F0CC20"
+screensaver = true
+screensaver_after = 30
+screensaver_shows = "clock"
+screen_off = false
+screen_off_after = 30
+
+[dock.menus]
+clock = true
+profile = true
+lighting = true
+volume = true
+brightness = true
+pc_info = true
+```
+
+Every key is needed, at least one menu is on, and times are 5 to 3600 seconds.
+`screensaver_shows` can also be `stopwatch`, `timer`, `volume`, `brightness`, `cpu`,
+`gpu`, `disk`, `internet`, `memory`, `picture`, or `apm`. The window offers `apm` only
+while it is set.

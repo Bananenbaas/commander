@@ -15,7 +15,7 @@ import (
 const quickValues = 100 * time.Millisecond
 
 var savingCalls = map[string]bool{
-	"saveSettings": true, "saveDeviceProfile": true, "saveDisplayPad": true, "saveMotherboard": true, "saveEverest": true,
+	"saveSettings": true, "saveDeviceProfile": true, "saveDisplayPad": true, "saveMotherboard": true, "saveEverest": true, "saveEverestDock": true,
 	"placeButton": true, "saveDeviceProfiles": true, "importPicture": true, "importFont": true, "useSymbol": true,
 	"saveDeviceLight": true, "saveGameProfile": true, "deleteGameProfile": true, "setDefaultProfile": true,
 	"loadGameProfile": true, "duplicateGameProfile": true, "newProfile": true, "saveScreen": true,

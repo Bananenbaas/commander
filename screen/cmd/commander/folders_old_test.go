@@ -102,6 +102,7 @@ func TestHasSettings(t *testing.T) {
 		"a file named as the copy":    {map[string]string{"backup/changed/before-conversion": "x"}, false},
 		"only the KB7's settings":     {map[string]string{"devices/kb7/settings.toml": "x"}, true},
 		"only DisplayPad settings":    {map[string]string{"devices/displaypad/settings.toml": "x"}, true},
+		"only Everest settings":       {map[string]string{"devices/everest/settings.toml": "x"}, true},
 		"only motherboard settings":   {map[string]string{"devices/motherboard/settings.toml": "x"}, true},
 		"a folder in their place":     {map[string]string{"devices/motherboard/settings.toml/x": "x"}, false},
 		"other files of a device":     {map[string]string{"devices/motherboard/notes.txt": "x"}, false},
@@ -287,7 +288,7 @@ func TestAConvertedFolderKeepsCountingAsSettings(t *testing.T) {
 }
 
 func TestAFolderWithOnlyADevicesSettingsAndBack(t *testing.T) {
-	for _, rel := range []string{"devices/kb7/settings.toml", "devices/displaypad/settings.toml", "devices/motherboard/settings.toml"} {
+	for _, rel := range []string{"devices/kb7/settings.toml", "devices/displaypad/settings.toml", "devices/everest/settings.toml", "devices/motherboard/settings.toml"} {
 		a, b := t.TempDir(), t.TempDir()
 		writeTree(t, a, map[string]string{rel: "a = 1\n"})
 		f := &changeFake{}

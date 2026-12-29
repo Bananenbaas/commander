@@ -13,6 +13,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/module"
+	"github.com/Bananenbaas/commander/screen/internal/pcinfo"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
 )
 
@@ -26,6 +27,8 @@ type Deps struct {
 	Report  func(any)
 	Changes func() Request
 	Logf    func(string, ...any)
+	PC      PC
+	Local   func() time.Time
 }
 
 type loop struct {
@@ -39,6 +42,7 @@ type loop struct {
 	sent                              []byte
 	nextLight, partsAt, askAt, openAt time.Time
 	source                            string
+	dockState
 }
 
 func newLoop(d Deps) *loop {
@@ -51,10 +55,17 @@ func newLoop(d Deps) *loop {
 	if d.Report == nil {
 		d.Report = func(any) {}
 	}
-	return &loop{d: d, judge: device.Judge{Logf: d.Logf}}
+	if d.Local == nil {
+		d.Local = pcinfo.LocalTime
+	}
+	if d.PC == nil {
+		d.PC = &windowsPC{logf: d.Logf}
+	}
+	return &loop{d: d, judge: device.Judge{Logf: d.Logf}, dockState: dockState{volume: -1}}
 }
 
 func (l *loop) load() {
+	l.loadDock()
 	l.lights = map[string]*layout.EverestLighting{}
 	cfg, err := layout.Load(l.d.Dir)
 	if err != nil {
@@ -144,6 +155,9 @@ func (l *loop) tick(ctx context.Context) bool {
 	free := l.poll()
 	light := l.selected()
 	if !free {
+		if l.status.Held {
+			l.dockTried = false
+		}
 		l.drop()
 		l.openAt = time.Time{}
 		return false
@@ -155,25 +169,50 @@ func (l *loop) tick(ctx context.Context) bool {
 		l.failed(err)
 		return false
 	}
+	sent, err := l.relight(ctx, light)
+	if err == nil {
+		err = l.syncDock(ctx)
+	}
+	if err != nil {
+		l.failed(err)
+	}
+	return sent
+}
+
+func (l *loop) relight(ctx context.Context, light *layout.EverestLighting) (bool, error) {
 	if light == nil {
 		l.sent = nil
-		return false
+		return false, nil
 	}
 	r := lightingCommand(*light)
 	if bytes.Equal(r, l.sent) {
-		return false
+		return false, nil
 	}
-	if err := l.light(ctx, r); err != nil {
-		l.failed(err)
-		return false
-	}
-	return true
+	err := l.light(ctx, r)
+	return err == nil, err
 }
 
 type Request struct {
-	Resumed, Changed, Reload bool
-	File                     string
-	Reply                    chan Result
+	Resumed, Changed, Reload, Dock bool
+	File                           string
+	Reply                          chan Result
+}
+
+func (l *loop) take(req Request) {
+	if req.Resumed {
+		l.drop()
+		l.dockTried = false
+	}
+	if req.File != "" || req.Resumed || req.Reload || req.Dock {
+		l.load()
+	}
+	if req.Changed || req.Resumed || req.File != "" || req.Dock {
+		l.openAt = time.Time{}
+	}
+	if req.Dock {
+		l.dockDue, l.dockTried, l.clockDue = true, false, true
+		l.askAt = time.Time{}
+	}
 }
 
 type Result struct {
@@ -187,6 +226,7 @@ func Run(ctx context.Context, d Deps, requests <-chan Request) error {
 	}
 	l := newLoop(d)
 	defer l.drop()
+	defer l.d.PC.Close()
 	switched, unwatch := d.Switch.Watch()
 	defer unwatch()
 	var last module.EverestStatus
@@ -197,23 +237,21 @@ func Run(ctx context.Context, d Deps, requests <-chan Request) error {
 			req.Resumed = req.Resumed || changes.Resumed
 			req.Changed = req.Changed || changes.Changed
 			req.Reload = req.Reload || changes.Reload
+			req.Dock = req.Dock || changes.Dock
 		}
-		if req.Resumed {
-			l.drop()
-		}
-		if req.File != "" || req.Resumed || req.Reload {
-			l.load()
-		}
-		if req.Changed || req.Resumed || req.File != "" {
-			l.openAt = time.Time{}
-		}
+		l.take(req)
 		sent := l.tick(ctx)
+		if req.File == "" {
+			sent = l.inSync()
+		} else {
+			sent = sent && req.File == l.source
+		}
 		if last != l.status {
 			last = l.status
 			l.d.Report(last)
 		}
 		if req.Reply != nil {
-			req.Reply <- Result{Sent: sent && req.File == l.source, Status: l.status}
+			req.Reply <- Result{Sent: sent, Status: l.status}
 		}
 		req = l.wait(ctx, requests, switched)
 	}

@@ -72,6 +72,7 @@ func (i *instance) signal(r keyboard.Request) {
 	i.pending.Reload = i.pending.Reload || r.Reload
 	i.pending.Resumed = i.pending.Resumed || r.Resumed
 	i.pending.Changed = i.pending.Changed || r.Changed
+	i.pending.Dock = i.pending.Dock || r.Dock
 	select {
 	case i.requests <- keyboard.Request{}:
 	default:
@@ -89,16 +90,25 @@ func (i *instance) changes() keyboard.Request {
 func (i *instance) Held() (bool, error) { return keyboard.Held(i.host.Running) }
 
 func (i *instance) Send(ctx context.Context, file string) (bool, module.EverestStatus, error) {
+	return i.send(ctx, keyboard.Request{File: file}, keyboard.Request{Reload: true})
+}
+
+func (i *instance) SendDock(ctx context.Context) (bool, module.EverestStatus, error) {
+	return i.send(ctx, keyboard.Request{Dock: true}, keyboard.Request{Dock: true})
+}
+
+func (i *instance) send(ctx context.Context, r, later keyboard.Request) (bool, module.EverestStatus, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	reply := make(chan keyboard.Result, 1)
+	r.Reply = reply
 	stopped := errors.New("everest: the loop stopped")
 	select {
-	case i.requests <- keyboard.Request{File: file, Reply: reply}:
+	case i.requests <- r:
 	case <-i.done:
 		return false, module.EverestStatus{}, stopped
 	case <-ctx.Done():
-		i.Reload()
+		i.signal(later)
 		return false, module.EverestStatus{}, ctx.Err()
 	}
 	select {

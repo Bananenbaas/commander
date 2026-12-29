@@ -28,7 +28,11 @@ const (
 	Motherboard Device = "motherboard"
 )
 
-var EverestProfiles = Everest.Profiles()
+var (
+	EverestFolder   = Everest.Dir()
+	EverestSettings = Everest.Settings()
+	EverestProfiles = Everest.Profiles()
+)
 
 func (d Device) Dir() string      { return "devices/" + string(d) }
 func (d Device) Settings() string { return d.Dir() + "/settings.toml" }

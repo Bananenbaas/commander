@@ -59,7 +59,7 @@ func (f *fake) Close() error { f.closed = true; return nil }
 
 func TestTransport(t *testing.T) {
 	f := &fake{}
-	p := port{f}
+	p := port{io: f}
 	if err := p.write([]byte{0x13}); err == nil || len(f.writes) > 0 {
 		t.Fatal("unsafe write")
 	}

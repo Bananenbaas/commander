@@ -22,6 +22,7 @@ import (
 type everestInstance interface {
 	Held() (bool, error)
 	Send(context.Context, string) (bool, module.EverestStatus, error)
+	SendDock(context.Context) (bool, module.EverestStatus, error)
 }
 
 type everestInfo struct {
@@ -35,6 +36,8 @@ type everestInfo struct {
 	Profiles   map[string]*layout.EverestLighting `json:"profiles"`
 	Adjusts    map[string]layout.EverestAdjust    `json:"adjusts"`
 	LoadError  string                             `json:"loadError"`
+	Dial       everestDockInfo                    `json:"dockSettings"`
+	Choices    everestDockChoices                 `json:"dockChoices"`
 	game       string
 }
 
@@ -109,7 +112,9 @@ func (s *Service) addEverest(out *stateInfo) {
 		Active: desktopID, game: st.Game,
 		Profiles: map[string]*layout.EverestLighting{},
 		Adjusts:  layout.EverestEffects(),
+		Choices:  dockChoices(),
 	}
+	s.everestDock(out.Everest, st)
 }
 
 func (s *Service) everestProfiles(out *stateInfo, cfg *layout.Config) {
@@ -171,19 +176,26 @@ func (s *Service) saveEverest(ctx context.Context, args json.RawMessage) (any, e
 	if err != nil {
 		return nil, fmt.Errorf("saveEverest: %w", err)
 	}
+	return s.keepEverest(ctx, "saveEverest", inst, func() error {
+		_, err := store.SaveEverest(s.d.Dir, a.Profile, light)
+		return err
+	}, func() (bool, module.EverestStatus, error) { return inst.Send(ctx, file) })
+}
+
+func (s *Service) keepEverest(ctx context.Context, name string, inst everestInstance, save func() error, send func() (bool, module.EverestStatus, error)) (any, error) {
 	held, err := inst.Held()
 	if err != nil {
-		s.logf("control: saveEverest: %v", err)
+		s.logf("control: %s: %v", name, err)
 		return map[string]any{"ok": false, "error": reasonInLogText}, nil
 	}
 	if held {
 		if _, _, err := inst.Send(ctx, ""); err != nil {
-			s.logf("control: saveEverest: %v", err)
+			s.logf("control: %s: %v", name, err)
 		}
 		return map[string]any{"ok": false, "refused": "held"}, nil
 	}
-	if _, err := store.SaveEverest(s.d.Dir, a.Profile, light); err != nil {
-		s.logf("control: saveEverest: %v", err)
+	if err := save(); err != nil {
+		s.logf("control: %s: %v", name, err)
 		text := reasonInLogText
 		var damaged *store.DamagedError
 		if errors.As(err, &damaged) {
@@ -191,9 +203,9 @@ func (s *Service) saveEverest(ctx context.Context, args json.RawMessage) (any, e
 		}
 		return map[string]any{"ok": false, "error": text}, nil
 	}
-	sent, st, err := inst.Send(ctx, file)
+	sent, st, err := send()
 	if err != nil {
-		s.logf("control: saveEverest: saved: %v", err)
+		s.logf("control: %s: saved: %v", name, err)
 		s.mu.Lock()
 		st = s.everest
 		s.mu.Unlock()

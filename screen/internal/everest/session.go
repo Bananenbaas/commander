@@ -44,6 +44,9 @@ func (l *loop) ask(ctx context.Context, r []byte) error {
 		return err
 	}
 	end := time.Now().Add(answerWait)
+	if r[0] == 0x11 && r[3] != 0 {
+		end = time.Now().Add(settingsWait)
+	}
 	for ctx.Err() == nil {
 		wait := time.Until(end)
 		if wait <= 0 {
@@ -58,10 +61,12 @@ func (l *loop) ask(ctx context.Context, r []byte) error {
 			continue
 		}
 		if r[0] == 0x11 {
-			if b[3] != 0 {
+			if b[3] != r[3] {
 				continue
 			}
-			l.status.Dock, l.status.Numpad = sideName(b[4]), sideName(b[20])
+			if b[3] == 0 {
+				l.seen(bytes.Clone(b))
+			}
 			return nil
 		}
 		if bytes.Equal(b[:4], r[:4]) {
@@ -105,12 +110,16 @@ func (l *loop) drop() {
 	}
 	l.status.Connected = false
 	l.status.Dock, l.status.Numpad = "", ""
-	l.sent = nil
+	l.sent, l.state = nil, nil
+	l.volume = -1
 	l.partsAt = time.Time{}
 }
 
 func (l *loop) failed(err error) {
 	l.drop()
+	if !errors.Is(err, device.ErrTimeout) && !errors.Is(err, errDock) {
+		l.dockTried = false
+	}
 	l.status.Unanswered = device.NoAnswer(err)
 	l.openAt = time.Now().Add(2 * time.Second)
 	if !errors.Is(err, ErrNotFound) && !errors.Is(err, errHeld) && !errors.Is(err, context.Canceled) {
@@ -125,9 +134,10 @@ func (l *loop) connect(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		l.port = &port{t}
+		l.port = &port{io: t}
 		l.askAt = time.Time{}
 	}
+	l.asked = false
 	now := time.Now()
 	change := !l.partsAt.IsZero() && !now.Before(l.partsAt)
 	if change || !now.Before(l.askAt) {
@@ -139,7 +149,8 @@ func (l *loop) connect(ctx context.Context) error {
 		if err := l.ask(ctx, stateCommand()); err != nil {
 			return err
 		}
-		l.askAt = time.Now().Add(checkEvery)
+		l.asked = true
+		l.askAt = time.Now().Add(l.stateEvery())
 		if change || before.Dock != l.status.Dock || before.Numpad != l.status.Numpad {
 			l.sent = nil
 		}

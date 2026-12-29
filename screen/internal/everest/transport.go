@@ -3,6 +3,7 @@
 package everest
 
 import (
+	"bytes"
 	"errors"
 	"time"
 
@@ -49,24 +50,32 @@ type Transport interface {
 	Close() error
 }
 
-type port struct{ io Transport }
+type port struct {
+	io     Transport
+	answer []byte
+}
 
-func (p port) write(r []byte) error {
+func (p *port) write(r []byte) error {
 	var report [reportLen + 1]byte
 	if len(r) != reportLen {
 		return errors.New("everest: wrong length")
 	}
 	copy(report[1:], r)
-	if !Allowed(report[1:]) {
+	answer := p.answer
+	p.answer = nil
+	if !Allowed(report[1:]) && !dockAllowed(report[1:], answer) {
 		return errors.New("everest: refused report")
 	}
 	return p.io.Write(report[:])
 }
 
-func (p port) read(wait time.Duration) ([]byte, error) {
+func (p *port) read(wait time.Duration) ([]byte, error) {
 	b, err := p.io.Read(wait)
 	if err != nil || len(b) != reportLen+1 || b[0] != 0 {
 		return nil, err
+	}
+	if bytes.Equal(b[1:5], stateCommand()[:4]) {
+		p.answer = bytes.Clone(b[1:])
 	}
 	return b[1:], nil
 }

@@ -591,6 +591,12 @@
     return file("saveMotherboard");
   }
 
+  function saveEverestDock(a) {
+    state.everest.dockSettings = Object.assign({ saved: true }, a.settings);
+    changedState();
+    return file("saveMotherboard");
+  }
+
   function serviceOf(a) {
     var names = { g703: "Logitech LampArray Service", displaypad: "BaseCampService", everest: "BaseCampService", motherboard: "RGBFusion.exe" };
     return filled("service", { device: a.device, service: names[a.device], state: services[a.device] || (a.device === "motherboard" ? "none" : file("service").state) });
@@ -687,6 +693,7 @@
     saveDisplayPad: saveDisplayPad,
     saveEnd: done,
     saveEverest: saveEverest,
+    saveEverestDock: saveEverestDock,
     saveGameProfile: saveGameProfile,
     saveMotherboard: saveMotherboard,
     saveMouse: function (a) {

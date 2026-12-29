@@ -117,6 +117,12 @@ func (f *fakeEngine) sessions() (Session, []Session, error) {
 		[]Session{{ID: "7", Name: "player", Level: f.program["7"]}}, nil
 }
 
+func (f *fakeEngine) systemLevel() (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.level, nil
+}
+
 func (f *fakeEngine) setSystem(level int) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -195,6 +201,9 @@ func TestChangesFromCallbacks(t *testing.T) {
 	}
 	if sys.Level != 55 || len(progs) != 1 || progs[0].Level != 12 {
 		t.Errorf("Sessions = %+v %+v", sys, progs)
+	}
+	if level, err := w.SystemLevel(); err != nil || level != 55 {
+		t.Errorf("SystemLevel = %d, %v", level, err)
 	}
 }
 

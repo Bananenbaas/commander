@@ -23,6 +23,7 @@ var ErrNoDevice = errors.New("no default audio output device")
 
 type engine interface {
 	sessions() (system Session, programs []Session, err error)
+	systemLevel() (int, error)
 	setSystem(level int) error
 	setProgram(id string, level int) error
 	devices() int
@@ -110,6 +111,15 @@ func (w *Windows) Sessions() (system Session, programs []Session, err error) {
 		return err
 	})
 	return system, programs, err
+}
+
+func (w *Windows) SystemLevel() (level int, err error) {
+	err = w.do(func(e engine) error {
+		var err error
+		level, err = e.systemLevel()
+		return err
+	})
+	return level, err
 }
 
 func (w *Windows) SetSystemLevel(level int) error {

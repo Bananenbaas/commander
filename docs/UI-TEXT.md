@@ -890,6 +890,18 @@ added later:
 - The tab and the card come from one piece of code for every device
   (`advancedTab` in `web/app.js`, `card` in `web/service.js`).
 
+The Everest Max's Media dock tab (2026-12-29). Its settings belong to the dock, so the row
+of game profiles isn't there. The texts stand in `web/everestdock.js`:
+
+- "The media dock isn't attached. It will get your changes when you attach it." After a
+  save "Saved." stands alone then.
+- under the menus, while only one is on: "Volume is the only menu that's on. Turn on
+  another menu first."
+- under a time: "Enter a time of 5 to 3600 seconds."
+
+The Lighting tab says "You haven't set any lighting here yet. Choose an effect to
+start.", or "This profile uses Desktop's lighting. Choose an effect to give it its own."
+
 The Defaults card of every device has the same sentences with the
 device's name in them:
 

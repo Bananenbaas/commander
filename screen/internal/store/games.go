@@ -472,6 +472,8 @@ func commitOne(w *writer, wr Write, res *Result) error {
 		lossless = padSettingsLossless
 	case wr.Rel == layout.MotherboardSettingsFile:
 		lossless = motherboardLossless
+	case wr.Rel == layout.EverestSettingsFile:
+		lossless = everestSettingsLossless
 	case strings.HasPrefix(wr.Rel, layout.EverestProfilesFolder+"/"):
 		lossless = everestLossless
 	case strings.HasPrefix(wr.Rel, layout.PadProfilesFolder+"/"):

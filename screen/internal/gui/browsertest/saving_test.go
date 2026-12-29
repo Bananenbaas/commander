@@ -18,7 +18,7 @@ const (
 	brightness  = `input[aria-label="Brightness"]`
 )
 
-var everySave = []string{"saveBegin", "saveDeviceProfile", "saveDeviceProfiles", "saveDeviceLight", "saveGameProfile", "saveScreen", "saveMouse", "saveDisplayPad", "saveMotherboard", "saveEverest", "saveEnd"}
+var everySave = []string{"saveBegin", "saveDeviceProfile", "saveDeviceProfiles", "saveDeviceLight", "saveGameProfile", "saveScreen", "saveMouse", "saveDisplayPad", "saveMotherboard", "saveEverest", "saveEverestDock", "saveEnd"}
 
 func (p *page) savesAsked() string {
 	p.t.Helper()

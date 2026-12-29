@@ -88,7 +88,7 @@ func Allowed(r []byte) bool {
 	if len(r) != reportLen {
 		return false
 	}
-	if bytes.Equal(r, stateCommand()) {
+	if bytes.Equal(r, stateCommand()) || pcAllowed(r) {
 		return true
 	}
 	if r[0] != 0x14 || r[1] != 0x2c || r[3] != 0 || r[5] > 100 {

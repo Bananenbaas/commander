@@ -246,6 +246,92 @@
 .evpanel .ltiles + .note { margin: var(--s3) 0 0; }
 .evpanel .lremove { padding-top: var(--s3); }
 
+.evdials {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s4) 56px;
+}
+
+.evpanel .evdials { padding: var(--s4); }
+
+.evdial {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s2);
+  width: min(100%, 230px);
+}
+
+.evdial svg {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border: 2px solid var(--text-muted);
+  border-radius: 50%;
+  background: var(--button-back);
+  fill: none;
+  stroke: var(--paint-text);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.evdial { --evquiet: color-mix(in srgb, var(--paint-white) 62%, var(--button-back)); }
+.evdial .evdim { stroke: var(--evquiet); }
+
+.evdial text {
+  fill: var(--paint-text);
+  stroke: none;
+  font-family: var(--sans);
+  font-weight: 600;
+  text-anchor: middle;
+}
+
+.evdial .evquiet { fill: var(--evquiet); font-weight: 400; }
+.evdial circle { stroke: none; }
+
+.evicon {
+  flex: none;
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.evmenus { display: grid; gap: var(--s1); }
+
+.evmenurow {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.evmenuname { flex: 1 1 0; min-width: 0; }
+.evmenurow > .toggle > :last-child { min-width: 2em; }
+.evmenus + .note { margin-top: var(--s2); }
+.evmenus ~ .lfld { margin-top: var(--s3); }
+
+.evtimed,
+.evafter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+}
+
+.lfld .binput.evseconds { flex: 0 1 auto; width: min(100%, 72px); }
+
+.evpanel .toggle:disabled,
+.evpanel .toggle[aria-disabled="true"],
+.evpanel .lcolor:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.evpanel .toggle:is(:disabled, [aria-disabled="true"]):hover .track { border-color: var(--text-muted); }
+.evpanel .toggle:is(:disabled, [aria-disabled="true"])[aria-checked="true"]:hover .track { border-color: var(--link-on-glow); }
+
 @container dock (width < 44em) {
   .evdock { grid-template-columns: minmax(0, 1fr); }
 }
@@ -258,6 +344,9 @@
     --bg-raised: Canvas;
     --line: GrayText;
   }
+
+  .evdial svg { forced-color-adjust: none; }
+  .evicon { stroke: CanvasText; }
 
   .evpanel .ltile[aria-pressed="true"] { outline: 2px solid Highlight; }
   .evpanel .ltile:focus-visible { outline: 2px solid CanvasText; }

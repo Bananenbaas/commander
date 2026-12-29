@@ -31,6 +31,7 @@ var fixedSettingsFiles = []string{
 	mainSettingsFile,
 	filepath.FromSlash(layout.KB7SettingsFile),
 	filepath.FromSlash(layout.PadSettingsFile),
+	filepath.FromSlash(layout.EverestSettingsFile),
 	filepath.FromSlash(layout.MotherboardSettingsFile),
 }
 

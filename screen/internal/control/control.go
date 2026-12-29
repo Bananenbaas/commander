@@ -1044,6 +1044,8 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		return s.padCall(call, args, s.saveDisplayPad)
 	case "saveEverest":
 		return s.saveEverest(ctx, args)
+	case "saveEverestDock":
+		return s.saveEverestDock(ctx, args)
 	case "saveMotherboard":
 		return s.saveMotherboard(ctx, args)
 	case "renderLockPicture":

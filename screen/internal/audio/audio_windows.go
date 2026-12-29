@@ -234,13 +234,25 @@ func (d *winDevice) close() {
 	d.dev = nil
 }
 
-func (e *winEngine) sessions() (Session, []Session, error) {
+func (e *winEngine) current() (Session, error) {
 	if err := e.ready(); err != nil {
-		return Session{}, nil, err
+		return Session{}, err
 	}
 	system, err := e.system()
 	if err != nil {
 		e.dropDefault()
+	}
+	return system, err
+}
+
+func (e *winEngine) systemLevel() (int, error) {
+	system, err := e.current()
+	return system.Level, err
+}
+
+func (e *winEngine) sessions() (Session, []Session, error) {
+	system, err := e.current()
+	if err != nil {
 		return Session{}, nil, err
 	}
 	raw, lost := e.devs.read(e.logf)
