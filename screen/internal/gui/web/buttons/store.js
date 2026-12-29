@@ -285,8 +285,24 @@
     var sending = window.CommanderButtonSending.create(api, device, s);
     var saves = window.CommanderButtonSaves.create(api, device, s, read.load);
 
+    function renumber(to, copied) {
+      var sides = s.others.concat(s.held || [], copied, edits.sides(), s.queued.concat(s.placing || []).flatMap(function (job) {
+        return [job.to].concat(job.clip || []);
+      }));
+      sides.forEach(function (side, i) {
+        if (side.device === device.id && sides.indexOf(side) === i) {
+          side.profile = to(side.profile);
+        }
+      });
+      s.profile = to(s.profile);
+      s.changed();
+      if (known(s.profile) && !s.saving) {
+        read.load();
+      }
+    }
+
     return {
-      show: read.show,
+      show: read.show, renumber: renumber,
       refresh: function () {
         if (known(s.profile) && !s.saving && !(s.outside && s.waits())) {
           read.load();

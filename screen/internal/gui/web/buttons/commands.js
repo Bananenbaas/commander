@@ -124,7 +124,12 @@
       }
     });
 
-    return { remove: deleteChosen, undo: undo, close: menu.close };
+    return {
+      remove: deleteChosen, undo: undo, close: menu.close,
+      renumber: function (to) {
+        store.renumber(to, [clip]);
+      }
+    };
   }
 
   window.CommanderButtonCommands = { create: create };

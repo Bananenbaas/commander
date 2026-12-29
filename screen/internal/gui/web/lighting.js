@@ -2438,6 +2438,11 @@
       }
     }
 
+    function renumber(to) {
+      ed.profile = to(ed.profile);
+      refresh();
+    }
+
     function openedAs(file) {
       ed.opened = { file: file.file, name: file.name, version: file.version };
     }
@@ -2568,6 +2573,7 @@
     return {
       node: node,
       show: show,
+      renumber: renumber,
       refresh: refresh,
       dirty: isDirty,
       save: save,

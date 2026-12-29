@@ -1,0 +1,51 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+.chips.places {
+  position: relative;
+  align-items: center;
+  max-width: 1100px;
+}
+
+.places-group { display: contents; }
+
+.places-side {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--s2);
+  max-width: 100%;
+  margin-left: auto;
+}
+
+.places-side[hidden] { display: none; }
+.places-side > .bsmall { min-width: 0; }
+
+.chip > .place { flex: 0 0 auto; }
+.chip > .place + * { margin-left: var(--s3); }
+
+.places .chip.dragging { opacity: 0.4; }
+
+.chip.nav-carry { filter: drop-shadow(0 6px 10px color-mix(in srgb, var(--bg-sunk) 70%, transparent)); }
+
+.places.carrying,
+.places.carrying .chip,
+.chip.nav-carry { cursor: grabbing; }
+
+.places .chip.drop[aria-pressed="true"] {
+  --dot: var(--ok);
+  --ink-rest: var(--text);
+  --ink-hover: var(--text);
+}
+
+.pcard {
+  max-width: var(--measure);
+  margin-top: var(--s4);
+  overflow-wrap: anywhere;
+}
+
+.pcard > .field { margin: var(--s4) 0 0; }
+.pcard .binput { flex: 0 1 300px; min-width: 0; }
+
+@media (forced-colors: active) {
+  .places .chip.drop { --edge: Highlight !important; }
+}

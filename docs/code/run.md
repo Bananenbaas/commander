@@ -69,7 +69,8 @@ that could correct a wrong one.
 `place` in `place.go` is the only code that answers this, with the reason. The
 first that applies wins:
 
-1. `kept`: after a restart of the loop, the place the keyboard is on.
+1. `kept`: after a restart of the loop, the place the keyboard is on, or the one its game
+   profile moved to.
 2. `byHand`: the game profile switched to by hand.
 3. `byProgram`: the game profile of the program that was started last.
 4. `byDefault`: the default profile.
@@ -77,7 +78,9 @@ first that applies wins:
 `kept` is what `follow` does while the loop runs: the keyboard moves only when
 what Commander asks for changes. It ends in two cases:
 
-- The place lost its game profile (`lost`). `Resume.Game` is the game profile the
+- The place lost its game profile (`lost`): it was deleted or taken off the KB7. A game
+  profile that moved to another place on the KB7 takes the keyboard along (`now`), also
+  when it isn't the active one. `Resume.Game` is the game profile the
   keyboard showed there, empty when there was none. It is the active one when the
   keyboard was on its place, so a game profile that is put on the KB7 while the
   default profile's place stands in for it takes the keyboard along.

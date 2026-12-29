@@ -54,7 +54,10 @@ type situation struct {
 }
 
 func onKB7(change func(*supervisor.State)) situation {
-	st := supervisor.State{Phase: supervisor.Running, Run: run.Status{Profile: 1, Name: "Space Trader", Game: "Space Trader", ScreenOff: 5}}
+	st := supervisor.State{Phase: supervisor.Running, Run: run.Status{
+		Profile: 1, Name: "Space Trader", Game: "Space Trader", ScreenOff: 5,
+		Names: [5]string{"Desktop", "Space Trader", "Deep Dive", "DEFAULT 04", "DEFAULT 05"},
+	}}
 	if change != nil {
 		change(&st)
 	}

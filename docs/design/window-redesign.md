@@ -1136,6 +1136,8 @@ its group, and a group with one row to move has no grip and no menu.
 Commander keeps the order in `settings.toml`: `order` in `[devices]`, and
 `profile_order` with the ids of the game profiles, which are their files. `control`
 puts the lists of the state in that order; nothing else in Commander reads it.
+The page of a device that keeps game profiles itself shows the device's own order (see
+`one-profile.md`, "The places on the device's page").
 A device or profile without a place comes after the others. The place of one that is
 gone is kept, for when it comes back.
 

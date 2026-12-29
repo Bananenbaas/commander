@@ -10,7 +10,13 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
-func NewProfile(dir string) (newSlot byte, r Result, err error) {
+func NewProfile(dir string) (newSlot byte, r Result, err error) { return newProfile(dir, nil) }
+
+func NewProfileOn(dir string, place byte) (newSlot byte, r Result, err error) {
+	return newProfile(dir, &place)
+}
+
+func newProfile(dir string, place *byte) (newSlot byte, r Result, err error) {
 	saveMu.Lock()
 	defer saveMu.Unlock()
 	v, err := openView(dir, viewOpts{rewrite: true, pin: true})
@@ -23,7 +29,7 @@ func NewProfile(dir string) (newSlot byte, r Result, err error) {
 	}
 	for n := byte(0); n <= 4; n++ {
 		g := owner(v.cfg, n)
-		if g == nil || profileOf(v.cfg, n) != nil {
+		if g == nil || profileOf(v.cfg, n) != nil || place != nil && *place != n {
 			continue
 		}
 		writes := []Write{{Rel: layout.KB7FileOf(g), Data: data, had: had(nil)}}
@@ -37,14 +43,14 @@ func NewProfile(dir string) (newSlot byte, r Result, err error) {
 		res.Version = Version(data)
 		return n, res, nil
 	}
-	free, ok := v.freeSlot()
-	if !ok {
-		return 0, Result{}, ErrProfilesFull
+	free, err := v.placeFor(place)
+	if err != nil {
+		return 0, Result{}, err
 	}
 	if data, err = v.defaultKB7(data); err != nil {
 		return 0, Result{}, err
 	}
-	return v.newProfileGame(fmt.Sprintf("Profile %d", free+1), data)
+	return v.newProfileGame(free, fmt.Sprintf("Profile %d", free+1), data)
 }
 
 func (v *view) defaultKB7(none []byte) ([]byte, error) {
@@ -58,20 +64,37 @@ func (v *view) defaultKB7(none []byte) ([]byte, error) {
 	return none, nil
 }
 
+func (v *view) placeFor(place *byte) (byte, error) {
+	if place != nil && *place > 4 {
+		return 0, fmt.Errorf("store: there is no profile %d", *place)
+	}
+	if place != nil && !v.isFree(*place) {
+		return 0, ErrPlaceTaken
+	}
+	if place != nil {
+		return *place, nil
+	}
+	free, ok := v.freeSlot()
+	if !ok {
+		return 0, ErrProfilesFull
+	}
+	return free, nil
+}
+
+func (v *view) isFree(n byte) bool {
+	return owner(v.cfg, n) == nil && (v.cfg.Desktop != nil || v.cfg.DesktopProfile() != n)
+}
+
 func (v *view) freeSlot() (byte, bool) {
 	for n := byte(0); n <= 4; n++ {
-		if owner(v.cfg, n) == nil && (v.cfg.Desktop != nil || v.cfg.DesktopProfile() != n) {
+		if v.isFree(n) {
 			return n, true
 		}
 	}
 	return 0, false
 }
 
-func (v *view) newProfileGame(name string, data []byte) (byte, Result, error) {
-	free, ok := v.freeSlot()
-	if !ok {
-		return 0, Result{}, ErrProfilesFull
-	}
+func (v *view) newProfileGame(free byte, name string, data []byte) (byte, Result, error) {
 	next, err := v.nextGame(name)
 	if err != nil {
 		return 0, Result{}, err
@@ -100,6 +123,8 @@ func (v *view) newProfileGame(name string, data []byte) (byte, Result, error) {
 const fiveProfiles = "All 5 profiles on the KB7 are in use."
 
 var ErrProfilesFull = errors.New(fiveProfiles)
+
+var ErrPlaceTaken = errors.New("Another game profile uses this profile now.")
 
 type PicturesError struct {
 	Max, Want int

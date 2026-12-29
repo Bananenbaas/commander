@@ -16,7 +16,7 @@ func (p *page) profileRow() []string {
 	var out []string
 	p.js(`(function (tabs) {
 		return Array.from(document.querySelectorAll('#main .chip:not(.bpages .chip)')).filter(testPage.shows).map(function (c) {
-			var above = c.getBoundingClientRect().bottom < tabs.getBoundingClientRect().top;
+			var above = !tabs || c.getBoundingClientRect().bottom < tabs.getBoundingClientRect().top;
 			return testPage.say(c) + (c.classList.contains("live") ? " now" : "") + (c.getAttribute("aria-pressed") === "true" ? " shown" : "") + (above ? "" : " under the tabs");
 		});
 	}(document.querySelector('#main [role="tablist"]')))`, &out)
@@ -25,7 +25,7 @@ func (p *page) profileRow() []string {
 
 func TestProfileRowOnEveryTab(t *testing.T) {
 	rows := map[string]string{
-		"kb7":         "Desktop, Space Trader now shown, Deep Dive, +",
+		"kb7":         "1 / Desktop, 2 / Space Trader now shown, 3 / Deep Dive, 4 / +, 5 / +",
 		"displaypad":  "Desktop, Space Trader now shown, Deep Dive, Music",
 		"g703":        "",
 		"motherboard": "",
@@ -115,9 +115,10 @@ func TestFocusAfterANewKB7Profile(t *testing.T) {
 	p.visitTab("kb7", "mixer")
 	for _, made := range []string{"profile:3", "profile:4"} {
 		p.next("newProfile", object{"wait": true})
-		p.setFocus(keyed("profile:new"))
+		clicking(keyed(made))(p)
+		p.setFocus(useIt)
 		p.press("Enter", 0)
-		p.focus("while it is added", "profile:new")
+		p.focus("while it is added", "profile:use")
 		p.press("Enter", 0)
 		p.release("newProfile", 1)
 		p.forward(time.Second)
@@ -128,16 +129,17 @@ func TestFocusAfterANewKB7Profile(t *testing.T) {
 	p = open(t, screen{})
 	p.visitTab("kb7", "mixer")
 	p.next("newProfile", object{"error": "newProfile: the drive is full"})
-	p.setFocus(keyed("profile:new"))
+	clicking(chip(4))(p)
+	p.setFocus(useIt)
 	p.press("Enter", 0)
 	p.forward(time.Second)
-	p.focus("after it failed", "profile:new")
+	p.focus("after it failed", "profile:use")
 	p.next("newProfile", object{"wait": true})
 	p.press("Enter", 0)
-	p.setFocus(keyed("tab:mixer"))
+	p.setFocus(keyed("nav:help"))
 	p.release("newProfile", 1)
 	p.forward(time.Second)
-	p.focus("on what was chosen meanwhile", "tab:mixer")
+	p.focus("on what was chosen meanwhile", "nav:help")
 }
 
 func TestProfileChosenOnAnotherTab(t *testing.T) {

@@ -61,7 +61,7 @@ func TestSaveBarNamesWhatIsOnTheScreen(t *testing.T) {
 
 func (p *page) addProfile() {
 	p.t.Helper()
-	p.click(keyed("profile:new"))
+	clicking(chip(4), useIt)(p)
 	p.forward(time.Second)
 	same(p.t, "the new profile", p.say(`.chip[aria-pressed="true"] .name`), "Profile 4")
 }
@@ -308,7 +308,7 @@ func TestLightingEditedWhileAProfileIsMade(t *testing.T) {
 	const waits = "You have unsaved changes in Lighting. / Save / Discard"
 	p := open(t, screen{})
 	p.next("newProfile", object{"wait": true})
-	clicking(keyed("profile:new"), keyed("tab:lighting"))(p)
+	clicking(chip(4), useIt, chip(2), keyed("tab:lighting"))(p)
 	p.setFocus(brightness)
 	p.press("Home", 0)
 	p.forward(time.Second)

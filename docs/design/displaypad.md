@@ -112,8 +112,8 @@ again after 5 s; nothing else is sent to it meanwhile.
 
 Since 2026-12-25 the game profiles stand above the tabs on every tab, with a dot
 at the active one while the DisplayPad is connected, as on the KB7's page. The
-KB7 alone has **+** and the count of its places. A button can be dragged onto a
-game profile in the row, as before.
+KB7 alone has numbered places and the count of them (`one-profile.md`). A button can
+be dragged onto a game profile in the row, as before.
 
 Everything else (the Buttons page, its steps and errors, Save, Cancel) uses
 the texts the KB7's Buttons tab has.

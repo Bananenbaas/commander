@@ -28,8 +28,9 @@ func TestKB7ProblemNotice(t *testing.T) {
 	}
 	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	inOrder(t, "kb7Page", sidebarFunc(t, js, "kb7Page"), []string{
-		"out.push(bar);",
 		`var problem = stateNotice("kb7", kb7Problem(), kb.waiting === "keyboard" && !kb.rest);`,
+		"return out.concat(problem || [], places.card());",
+		"out.push(bar);",
 		"out.push(problem);",
 		"var panel;",
 	})

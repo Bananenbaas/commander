@@ -450,7 +450,6 @@ func TestOrderOnEveryPage(t *testing.T) {
 	same(t, "Settings after a redraw", p.namesShown(devices), "G703, KB7, DisplayPad, Everest Max, X570 AORUS MASTER")
 
 	for i, at := range []struct{ page, with, without string }{
-		{"kb7", "Desktop, Deep Dive, Space Trader", "Desktop, Space Trader, Deep Dive"},
 		{"displaypad", "Desktop, Deep Dive, Space Trader, Music", "Desktop, Space Trader, Deep Dive, Music"},
 		{"everest", "Desktop, Deep Dive, Space Trader, Music", "Desktop, Space Trader, Deep Dive, Music"},
 	} {
@@ -464,10 +463,11 @@ func TestOrderOnEveryPage(t *testing.T) {
 		same(t, "the row of "+at.page+" after a redraw", p.namesShown(chips), want[1-i%2])
 	}
 	p.visitTab("kb7", "")
-	if last := p.namesShown("#main .chip:not(.bpages .chip):last-child"); last != "+" {
-		t.Errorf("the row of the KB7 ends with %q", last)
-	}
-	same(t, "the first place on the KB7", p.asked("saveGameProfile", "saveDeviceProfile"), []string{})
+	move(deepRow)
+	p.forward(time.Second)
+	p.become(calm)
+	same(t, "the row of the KB7, which has an order of its own", p.namesShown(chips), "Desktop, Space Trader, Deep Dive")
+	same(t, "the saves", p.asked("saveGameProfile", "saveDeviceProfile", "saveProfilePlaces"), []string{})
 
 	p.visitTab("game:profiles/music.toml", "")
 	same(t, "what each device does", p.namesShown(does), "G703, KB7, DisplayPad")
@@ -485,7 +485,7 @@ func TestOrderOnEveryPage(t *testing.T) {
 	p.click(".bspot-menu button:nth-child(3)")
 	p.forward(time.Second)
 	same(t, "the devices of Copy to...", p.options("dialog[open] select", 0), "DisplayPad, KB7")
-	same(t, "the profiles of Copy to...", p.options("dialog[open] select", 1), "Desktop, Deep Dive, Space Trader")
+	same(t, "the profiles of Copy to...", p.options("dialog[open] select", 1), "Desktop, Space Trader, Deep Dive")
 }
 
 func (p *page) options(selector string, i int) string {

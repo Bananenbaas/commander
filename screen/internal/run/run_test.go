@@ -2078,7 +2078,7 @@ func TestProfileNames(t *testing.T) {
 			h.wantLogged(1, "keyboard ready on profile 0 (DESKTOP)")
 			h.mu.Lock()
 			defer h.mu.Unlock()
-			if !slices.Contains(h.statuses, Status{Profile: 0, Name: "DESKTOP"}) {
+			if !slices.Contains(h.statuses, Status{Profile: 0, Name: "DESKTOP", Names: [5]string{"DESKTOP", "SC", "DEFAULT 03", "DEFAULT 04", "DEFAULT 05"}}) {
 				t.Errorf("statuses %+v lack profile 0 named DESKTOP", h.statuses)
 			}
 		})
@@ -2091,7 +2091,7 @@ func TestProfileNames(t *testing.T) {
 			h.wantLogged(1, "keyboard ready on profile 0 ([2JDESKTOP)")
 			h.mu.Lock()
 			defer h.mu.Unlock()
-			if !slices.Contains(h.statuses, Status{Profile: 0, Name: "[2JDESKTOP"}) {
+			if !slices.Contains(h.statuses, Status{Profile: 0, Name: "[2JDESKTOP", Names: [5]string{"[2JDESKTOP", "SC", "", "DEFAULT 04", "DEFAULT 05"}}) {
 				t.Errorf("statuses %+v lack profile 0 named [2JDESKTOP", h.statuses)
 			}
 		})

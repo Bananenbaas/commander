@@ -23,6 +23,7 @@
     settingsTab: "general", // the tab of the Settings page that shows
     kb7Profile: -1, // the KB7 profile the Buttons tab shows
     kb7Want: -1, // a profile just made, shown before the state lists it
+    kb7Free: -1,
     kb7Added: "",
     copyFailed: null,
     leaving: null, // what to do once the unsaved-changes question is answered
@@ -132,6 +133,7 @@
     var mouseWas = !!(device("g703") && device("g703").connected);
     var refusedWas = refusedLines("g703").join(" ");
     app.state = rowOrder.hold(state);
+    places.arrived();
     receivePlugins(state.plugins);
     app.stateError = "";
     noticeState();
@@ -310,17 +312,8 @@
 
   function profiles() {
     var list = app.state && Array.isArray(app.state.profiles) ? app.state.profiles : [];
-    function place(p) {
-      return p.number === ((app.state.desktop || {}).kb7) ? -1 : games().indexOf(gameAt(p.number)) + 1 || games().length + 1;
-    }
     return list.slice().sort(function (a, b) {
-      return place(a) - place(b) || a.number - b.number;
-    });
-  }
-
-  function gameAt(number) {
-    return games().find(function (g) {
-      return g.kb7 === number;
+      return a.number - b.number;
     });
   }
 
@@ -1811,7 +1804,8 @@
     note: function (list, text) {
       setNote("order:" + list, text, !!text);
       syncNotes();
-    }
+    },
+    settled: function () { places.offer(); }
   });
 
   var attention = window.CommanderAttention.create({ call: call, el: el, svgEl: svgEl, main: main, plugins: plugins, tell: rowTips.tell,
@@ -2054,6 +2048,39 @@
   }
 
   var kb7Buttons = window.CommanderKB7Buttons;
+  var places = window.CommanderPlaces.create({
+    device: kb7Buttons.places(call), el: el, call: call, save: calls.save, plainError: plainError, names: NAMES,
+    onDirtyChange: onDirtyChange, whenSaved: whenSaved, render: render, readState: readState, games: deviceProfiles, added: profileMade,
+    state: function () { return app.state; },
+    isSaving: function () { return !!app.savingAll; },
+    active: function () { return keyboard().connected ? keyboard().profile : -1; },
+    shown: function () { return { place: app.kb7Free < 0 ? app.kb7Profile : app.kb7Free, isFree: app.kb7Free >= 0 }; },
+    show: function (n, isFree) {
+      if (isFree) {
+        app.kb7Free = n;
+      } else {
+        showProfile(n);
+      }
+      render();
+    },
+    takeDrops: function (chip, n) {
+      if (editor) {
+        editor.dropOn(chip, n);
+      }
+    },
+    moved: function (was, now) {
+      var to = function (n) {
+        var at = was[n] ? now.indexOf(was[n]) : -1;
+        return at < 0 ? n : at;
+      };
+      app.kb7Want = -1;
+      app.kb7Profile = to(app.kb7Profile);
+      app.kb7Free = to(app.kb7Free);
+      kb7Editors().forEach(function (e) {
+        e.ed.renumber(to);
+      });
+    }
+  });
 
   // The Buttons and Lighting tabs: one editor each for the window's life.
   // Its node is put back in the page on every redraw, never rebuilt, so a
@@ -2099,6 +2126,7 @@
     if (screenEd) {
       out.push({ ed: screenEd, tab: "screen", panel: screenPanel, label: "Screen" });
     }
+    out.push({ ed: places, tab: "", panel: null, page: places.page, label: places.label() });
     if (game) {
       out.push({ ed: game, tab: "", panel: null, label: game.name() });
     }
@@ -2179,19 +2207,24 @@
 
   // unsavedText names what has changes as the screen shows it, so Discard
   // says what it drops: the tabs of the page shown, else the page.
-  function unsavedText() {
-    var names = dirtyEditors().reduce(function (all, e) {
+  function unsavedText(asks) {
+    var more = asks ? " Save or discard them to continue." : "";
+    var dirty = dirtyEditors();
+    var names = dirty.reduce(function (all, e) {
       var tabs = e.ed.changedTabs && e.page === app.page ? e.ed.changedTabs() : [];
       return all.concat(tabs.length ? tabs : e.label);
     }, []).filter(function (name, i, all) {
       return all.indexOf(name) === i;
     });
+    dirty.forEach(function (e) {
+      more += e.ed.more ? " " + e.ed.more() : "";
+    });
     if (names.length === 0) {
-      return "You have unsaved changes.";
+      return "You have unsaved changes." + more;
     }
     var list = names.length < 3 ? names.join(" and ") :
       names.slice(0, -1).join(", ") + ", and " + names[names.length - 1];
-    return "You have unsaved changes in " + list + ".";
+    return "You have unsaved changes in " + list + "." + more;
   }
 
   // The save bar is the one place where changes are saved or dropped, for
@@ -2327,7 +2360,7 @@
     var quiet = function () {};
     // Only what the KB7 tabs save goes on the keyboard.
     var forKeyboard = list.some(function (e) {
-      return !!e.tab;
+      return !!e.tab || e.ed === places;
     });
     app.savingAll = true;
     app.afterSave = app.leaving;
@@ -2355,7 +2388,7 @@
     }).then(function () {
       return call("saveEnd", {}).then(quiet, function () {
         unsent = begun && !app.lost && failed !== list[0] && list.some(function (e) {
-          return !!e.tab || e.ed === game;
+          return !!e.tab || e.ed === places || e.ed === game;
         });
       });
     }).then(function () {
@@ -2442,7 +2475,7 @@
     var state = window.CommanderSaveBar.actions(editors(), undoBtn, dirty, asking, app.savingAll);
     saveBar.hidden = !dirty && !state.says;
     saveBar.classList.toggle("asking", asking);
-    var text = state.says || unsavedText() + (asking ? " Save or discard them to continue." : "");
+    var text = state.says || unsavedText(asking);
     if (saveBarText.textContent !== text) {
       saveBarText.textContent = text;
     }
@@ -2781,12 +2814,6 @@
     return true;
   }
 
-  // onNow follows the name of the KB7 profile that is on the KB7 now, in
-  // its chip's hover text and for a screen reader.
-  function onNow() {
-    return ", active on " + deviceInSentence("kb7");
-  }
-
   // The problem notice
   //
   // While a device's row in the sidebar shows the warning triangle, the
@@ -2889,96 +2916,21 @@
         e.ed.show(app.kb7Profile);
       });
     }
-    var chips = el("div", "chips");
-    chips.dataset.order = "profiles";
     var kb = keyboard();
-    profiles().forEach(function (p) {
-      var live = kb.connected && p.number === kb.profile;
-      var c = el("button", "chip" + (live ? " live" : ""));
-      c.type = "button";
-      c.setAttribute("data-key", "profile:" + p.number);
-      c.dataset.place = str((gameAt(p.number) || {}).id);
-      c.setAttribute("aria-pressed", p.number === app.kb7Profile ? "true" : "false");
-      var name = str(p.name) || "Profile " + (p.number + 1);
-      var n = el("span", "name", name);
-      n.title = live ? name + onNow() : name;
-      c.appendChild(n);
-      if (live) {
-        c.appendChild(el("span", "sr-only", onNow()));
+    if (profiles().length > 0 && !str(st.loadError)) {
+      var landed = app.kb7Free < 0 ? -1 : places.lands(app.kb7Free);
+      if (landed >= 0) {
+        showProfile(landed);
       }
-      // A button dragged from the grid onto the chip moves there.
-      if (editor) {
-        editor.dropOn(c, p.number);
-      }
-      c.addEventListener("click", function () {
-        if (p.number === app.kb7Profile) {
-          return;
-        }
-        whenSaved(function () {
-          app.kb7Want = -1;
-          app.kb7Profile = p.number;
-          kb7Editors().forEach(function (e) {
-            e.ed.show(p.number);
-          });
-          render();
-        });
-      });
-      chips.appendChild(c);
-    });
-    // The game profiles on the KB7 and how many of its places are in use
-    // (text 8 of docs/design/one-profile.md), as Commander counts them.
-    var places = st.kb7 && typeof st.kb7.places === "number" ? st.kb7.places : 0;
-    var inUse = st.kb7 && typeof st.kb7.inUse === "number" ? st.kb7.inUse : 0;
-    var gamesLogic = window.CommanderGames && window.CommanderGames.logic;
-    if (profiles().length > 0 && (inUse < places || app.making) && !str(st.loadError)) {
-      var plus = el("button", "chip", app.making ? "Adding" : "+");
-      plus.type = "button";
-      if (app.making) {
-        plus.setAttribute("aria-disabled", "true");
-      }
-      plus.setAttribute("data-key", "profile:new");
-      plus.setAttribute("aria-label", "Add a profile");
-      plus.title = "Add a profile";
-      plus.addEventListener("click", function () {
-        if (app.making) {
-          return;
-        }
-        whenSaved(function () {
-          var shown = app.kb7Profile;
-          app.making = true;
-          app.makeError = "";
-          render();
-          call("newProfile", {}).then(function (res) {
-            app.making = false;
-            if (res && res.ok) {
-              profileMade(res.newProfile, app.kb7Profile === shown);
-              return;
-            }
-            app.makeError = plainError("Could not add a profile", (res && res.error) || "The reason is unknown");
-            render();
-          }, function (err) {
-            app.making = false;
-            app.makeError = plainError("Could not add a profile", err);
-            render();
-          });
-        });
-      });
-      chips.appendChild(plus);
-    }
-    if (app.makeError) {
-      out.push(el("p", "note error", app.makeError));
-    }
-    if (chips.childNodes.length > 0) {
-      chips.setAttribute("role", "group");
-      chips.setAttribute("aria-label", "Profiles on " + deviceInSentence("kb7"));
-      out.push(chips);
-      if (places > 0 && gamesLogic) {
-        kb7Buttons.sayCounts(out[0].querySelector(".lead") || out[1], gamesLogic.inUseLine(inUse, places), editor, el);
-      }
+      out = out.concat(places.draw());
+      kb7Buttons.sayCounts(out[0].querySelector(".lead") || out[1], window.CommanderGames.logic.inUseLine(st.kb7.inUse, st.kb7.places), editor, el);
     } else if (!str(st.loadError)) {
       out.push(el("p", "lead", "There are no profiles in the configuration folder yet."));
     }
-
+    var problem = stateNotice("kb7", kb7Problem(), kb.waiting === "keyboard" && !kb.rest);
+    if (app.kb7Free >= 0 && !str(st.loadError)) {
+      return out.concat(problem || [], places.card());
+    }
     var bar = el("div", "tabs");
     bar.setAttribute("role", "tablist");
     bar.setAttribute("aria-label", deviceName("kb7"));
@@ -3034,7 +2986,6 @@
     });
     out.push(bar);
     // What the KB7's row in the sidebar warns about, on top of every tab.
-    var problem = stateNotice("kb7", kb7Problem(), kb.waiting === "keyboard" && !kb.rest);
     if (problem) {
       out.push(problem);
     }
@@ -3331,7 +3282,7 @@
     whenSaved(function () {
       app.page = "kb7";
       app.tab = "buttons";
-      app.kb7Want = -1;
+      app.kb7Want = app.kb7Free = -1;
       app.kb7Profile = n;
       main.scrollTop = 0;
       render();
@@ -3354,15 +3305,20 @@
     render();
   }
 
+  function showProfile(n) {
+    app.kb7Want = app.kb7Free = -1;
+    app.kb7Profile = n;
+    kb7Editors().forEach(function (e) {
+      e.ed.show(n);
+    });
+  }
+
   // profileMade shows the KB7 profile just made, on the tab that is open.
   function profileMade(n, stayed) {
     app.kb7Added = "profile:" + n;
     if (stayed && dirtyEditors().length === 0) {
+      showProfile(n);
       app.kb7Want = n;
-      app.kb7Profile = n;
-      kb7Editors().forEach(function (e) {
-        e.ed.show(n);
-      });
     }
     render();
   }
@@ -4575,7 +4531,7 @@
     var key = focused && focused.getAttribute ? focused.getAttribute("data-key") : null;
     var removeIndex = key && key.startsWith("removePlugin:") ?
       Array.from(document.querySelectorAll('[data-key^="removePlugin:"]')).indexOf(focused) : -1;
-    if (key !== "profile:new") {
+    if (key !== "profile:use") {
       app.kb7Added = "";
     }
     renderTop();
@@ -4610,6 +4566,7 @@
       }
     }
     keepBarFocus(focused);
+    places.hold(main);
   }
 
   // Start
@@ -4650,11 +4607,7 @@
         if (dirtyEditors().some(function (e) { return e.ed !== editor; })) {
           return false;
         }
-        app.kb7Want = -1;
-        app.kb7Profile = p;
-        kb7Editors().forEach(function (e) {
-          e.ed.show(p);
-        });
+        showProfile(p);
         render();
         return true;
       }

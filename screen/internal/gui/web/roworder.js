@@ -10,8 +10,10 @@
     devices: { parts: ["devices", "modules"], key: "nav:", above: 0 },
     profiles: { parts: ["games"], key: "nav:game:", above: 1 }
   };
-  var MOVE_UP = "Move up";
-  var MOVE_DOWN = "Move down";
+  var UP_AND_DOWN = [
+    { key: "ArrowUp", by: -1, text: "Move up", keys: "Alt+\u2191" },
+    { key: "ArrowDown", by: 1, text: "Move down", keys: "Alt+\u2193" }
+  ];
   var NOT_SAVED = "Could not save the order";
 
   function idOf(item) {
@@ -52,6 +54,7 @@
     function show(list, ids) {
       put(o.state(), list, ids);
       settle(o.state(), list);
+      o.settled();
     }
 
     function send(list) {
@@ -120,7 +123,8 @@
     }, 0);
   }
 
-  function drags(nav, rows, o) {
+  function drags(nav, o) {
+    var rows = o.rows;
     var drag = null;
     var isSpent = false;
     var timer = 0;
@@ -128,7 +132,7 @@
     function mark() {
       var at = drag && drag.copy ? drag.at : null;
       nav.classList.toggle("carrying", !!at);
-      nav.querySelectorAll(".nav-item").forEach(function (row) {
+      nav.querySelectorAll(o.item).forEach(function (row) {
         var id = at && row.place && row.place.list === at.list ? row.place.id : null;
         row.classList.toggle("dragging", id !== null && id === at.id);
         row.classList.toggle("drop", id !== null && id === drag.target);
@@ -187,10 +191,13 @@
       clearInterval(timer);
       was.copy.remove();
       mark();
-      if (takes && was.target !== null) {
-        o.drop(was.at, was.target);
+      try {
+        if (takes && was.target !== null) {
+          o.drop(was.at, was.target);
+        }
+      } finally {
+        window.CommanderCrop.dragSignal(false);
       }
-      window.CommanderCrop.dragSignal(false);
     }
 
     function cancel() {
@@ -241,8 +248,8 @@
     }
 
     nav.addEventListener("pointerdown", function (e) {
-      var row = e.target.closest(".nav-item");
-      if (!row || !row.place || e.button !== 0 || e.pointerType === "touch" || drag) {
+      var row = e.target.closest(o.item);
+      if (!row || !canMove(row, o) || e.button !== 0 || e.pointerType === "touch" || drag) {
         return;
       }
       drag = { at: row.place, pointer: e.pointerId, fromX: e.clientX, fromY: e.clientY, x: e.clientX, y: e.clientY, copy: null, target: null };
@@ -255,15 +262,93 @@
     };
   }
 
+  function canMove(row, o) {
+    return !!row.place && !row.place.isFixed && (!o.isHeld || !o.isHeld());
+  }
+
+  function moves(box, o) {
+    var menuAt = null;
+    var drag = drags(box, o);
+    var menu = window.CommanderButtonSpotMenu.create({ focus: function () {
+      var row = rowAt(menuAt) || box.querySelector('[aria-pressed="true"], [aria-current="page"]') || box.querySelector(o.item);
+      if (row && document.activeElement !== row) {
+        row.focus();
+      }
+    } });
+
+    function rowAt(at) {
+      return o.rows(at.list).find(function (row) { return row.place.id === at.id; }) || null;
+    }
+
+    function step(at, by) {
+      var to = o.goal(at, by);
+      if (to !== null) {
+        o.drop(at, to);
+      }
+    }
+
+    function open(row, e) {
+      var at = row.place;
+      menuAt = at;
+      o.quiet(row.getAttribute("data-key"));
+      menu.show(row, e, o.steps.map(function (one) {
+        return { text: one.text, keys: one.keys, enabled: o.goal(at, one.by) !== null, run: function () { step(at, one.by); } };
+      }), o.nameOf(row));
+    }
+
+    box.addEventListener("contextmenu", function (e) {
+      var row = e.target.closest(o.item);
+      if (row && canMove(row, o)) {
+        e.preventDefault();
+        if (!drag.runs()) {
+          row.focus();
+          open(row, e);
+        }
+      }
+    });
+    box.addEventListener("keydown", function (e) {
+      var row = e.target;
+      if (!canMove(row, o) || e.defaultPrevented || e.ctrlKey || e.metaKey || drag.runs()) {
+        return;
+      }
+      var one = e.altKey && !e.shiftKey ? o.steps.find(function (s) { return s.key === e.key; }) : null;
+      var opens = !e.altKey && (e.key === "ContextMenu" || e.shiftKey && e.key === "F10");
+      if (one || opens) {
+        e.preventDefault();
+      }
+      if (one) {
+        step(row.place, one.by);
+      } else if (opens && !e.repeat) {
+        open(row);
+      }
+    });
+
+    return {
+      drawn: function () {
+        if (menuAt) {
+          menu.follow(rowAt(menuAt));
+        }
+        drag.mark();
+      }
+    };
+  }
+
+  function movable(row, place, steps) {
+    row.place = place;
+    row.setAttribute("aria-haspopup", "menu");
+    row.setAttribute("aria-keyshortcuts", steps.map(function (one) { return "Alt+" + one.key; }).join(" "));
+  }
+
   function create(o) {
     var nav = o.nav;
     var said = o.el("div", "order-said sr-only");
-    var menuKey = "";
     var saves = saver(o, redraw);
-    var menu = window.CommanderButtonSpotMenu.create({ focus: function () {
-      focusRow(menuKey, true);
-    } });
-    var drag = drags(nav, rows, { quiet: o.quiet, drop: move });
+    var handles = moves(nav, {
+      item: ".nav-item", steps: UP_AND_DOWN, rows: rows, quiet: o.quiet, drop: move, goal: goal,
+      nameOf: function (row) {
+        return row.querySelector(".label").textContent;
+      }
+    });
 
     said.setAttribute("role", "status");
     nav.after(said);
@@ -318,49 +403,12 @@
       said.textContent = row.querySelector(".label").textContent + ", " + (to + above + 1) + " of " + (now.length + above);
     }
 
-    function step(at, by) {
-      var list = ids(at.list);
-      move(at, list[list.indexOf(at.id) + by]);
-    }
-
-    function open(row, e) {
-      var at = row.place;
+    function goal(at, by) {
       var list = ids(at.list);
       var i = list.indexOf(at.id);
-      menuKey = row.getAttribute("data-key");
-      o.quiet(menuKey);
-      menu.show(row, e, [
-        { text: MOVE_UP, keys: "Alt+\u2191", enabled: i > 0, run: function () { step(at, -1); } },
-        { text: MOVE_DOWN, keys: "Alt+\u2193", enabled: i >= 0 && i < list.length - 1, run: function () { step(at, 1); } }
-      ], row.querySelector(".label").textContent);
+      var to = i < 0 ? undefined : list[i + by];
+      return to === undefined ? null : to;
     }
-
-    nav.addEventListener("contextmenu", function (e) {
-      var row = e.target.closest(".nav-item");
-      if (row && row.place) {
-        e.preventDefault();
-        if (!drag.runs()) {
-          row.focus();
-          open(row, e);
-        }
-      }
-    });
-    nav.addEventListener("keydown", function (e) {
-      var row = e.target;
-      if (!row.place || e.defaultPrevented || e.ctrlKey || e.metaKey || drag.runs()) {
-        return;
-      }
-      var by = e.altKey && !e.shiftKey ? { ArrowUp: -1, ArrowDown: 1 }[e.key] : 0;
-      var opens = !e.altKey && (e.key === "ContextMenu" || e.shiftKey && e.key === "F10");
-      if (by || opens) {
-        e.preventDefault();
-      }
-      if (by) {
-        step(row.place, by);
-      } else if (opens && !e.repeat) {
-        open(row);
-      }
-    });
 
     return {
       movable: function (list, all) {
@@ -371,19 +419,14 @@
           var grip = o.el("span", "lgrip");
           grip.setAttribute("aria-hidden", "true");
           row.appendChild(grip);
-          row.place = { list: list, id: row.getAttribute("data-key").slice(LISTS[list].key.length) };
-          row.setAttribute("aria-haspopup", "menu");
-          row.setAttribute("aria-keyshortcuts", "Alt+ArrowUp Alt+ArrowDown");
+          movable(row, { list: list, id: row.getAttribute("data-key").slice(LISTS[list].key.length) }, UP_AND_DOWN);
         });
         return all;
       },
-      drawn: function () {
-        menu.follow(rowOf(menuKey));
-        drag.mark();
-      },
+      drawn: handles.drawn,
       hold: saves.hold
     };
   }
 
-  window.CommanderRowOrder = { create: create };
+  window.CommanderRowOrder = { create: create, moves: moves, movable: movable };
 })();

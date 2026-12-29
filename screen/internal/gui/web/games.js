@@ -179,7 +179,7 @@
 
   // freePlace is the place a game profile is put on: the one it has saved
   // (back) while that is free, else the lowest free one; null when every
-  // place is in use. The user never chooses a place.
+  // place is in use. The page of the device is where a place is chosen.
   function freePlace(p, back) {
     var taken = {};
     p.taken.forEach(function (n) {

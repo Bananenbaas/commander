@@ -420,6 +420,33 @@ it already. A row without a popover shows its name on hover when the name is cut
 - When the order isn't saved, under the rows: "Could not save the order. Commander can't
   save its settings."
 
+### The places on a device's page (2026-12-29)
+
+The texts stand in `web/places.js`, for every device that keeps game profiles.
+
+- A free place, as the heading of its card: "Profile 4 isn't in use by Commander"
+- Under it: "On the KB7 it's called DEFAULT 04. Commander doesn't change it until you put
+  a game profile here." Only the second sentence stands there when the name isn't known.
+- The field "Game profile" with "New game profile" as its first choice, and the button "Use
+  profile 4". While it is added the button reads "Adding". When that fails: "Could not add a
+  profile. ..." for a new one and "Could not save. ..." for one that was there.
+- A game profile with a place but without its KB7 file has the same card, with that game
+  profile as the only choice.
+- The menu of a profile: "Move left" and "Move right", with "Alt+←" and "Alt+→".
+- After a move a screen reader hears the profile and its place: "Deep Dive, 4 of 5". The
+  place itself is "Profile 4, not in use" or "Profile 3, Deep Dive". The first also shows on
+  hover.
+- The bar for unsaved changes: "You have unsaved changes in the order of the profiles on
+  the KB7. Saving writes the buttons and lighting of Elite Dangerous to the KB7 again."
+  With more: "of Elite Dangerous and Star Citizen", "of Elite Dangerous, Star Citizen, and
+  Desktop". Beside other changes: "You have unsaved changes in Buttons and the order of the
+  profiles on the KB7. Saving writes ..."
+- When the places changed meanwhile: "The profiles on the KB7 were changed outside Commander
+  since you moved them. Select Save to keep your order, or Discard to load the outside
+  changes."
+- The button "Use the sidebar's order", with the "?": "The sidebar has these profiles in
+  a different order." A screen reader calls the "?" "About this order".
+
 ### The orange dot at Settings and Updates (2026-12-26)
 
 The dot on the icon of Updates means that an update is on offer. The words for it are
@@ -848,8 +875,9 @@ what users rarely need. This is the standard for every device, also for one
 added later:
 
 - A device with settings per game profile has the row of game profiles above
-  its tabs, on every tab, with a dot on the active one. The KB7 also has **+**
-  and the count of its places. The G703 and the motherboard have no settings per
+  its tabs, on every tab, with a dot on the active one. A device that keeps the
+  profiles itself, the KB7 today, has a number for each of its places there, "+" on a
+  free one, and the count of its places. The G703 and the motherboard have no settings per
   game profile, so they have no row.
 - The heading, the line under it, Rename, the row and the tabs stand in the same
   place and look the same on every tab of a device, in a window of any width. They

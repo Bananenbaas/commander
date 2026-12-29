@@ -103,6 +103,7 @@
   function stateNow() {
     var out = copy(state);
     merge(out, now);
+    out.keyboard.names = now.keyboard && now.keyboard.names;
     if (deviceUpdate) {
       out.kb7.update = copy(deviceUpdate);
     }
@@ -282,8 +283,45 @@
     return saved("saveGameProfile", { id: g.id });
   }
 
-  function addProfile() {
-    var free = freePlace();
+  function moveRead(all, to, numbered) {
+    var out = {};
+    Object.keys(all).forEach(function (key) {
+      var n = Number(key.split(" ").pop());
+      if (numbered(key) && to[n] !== undefined) {
+        all[key].profile = to[n];
+        out[key.replace(/\d+$/, to[n])] = all[key];
+      } else if (!numbered(key) || !Object.keys(to).some(function (from) { return to[from] === n; })) {
+        out[key] = all[key];
+      }
+    });
+    return out;
+  }
+
+  function moveProfiles(a) {
+    if (a.version !== state.kb7.placesVersion) {
+      return file("save.changed");
+    }
+    var to = {};
+    a.places.map(function (p) {
+      return { place: p.place, one: p.id === "desktop" ? state.desktop : find(state.games, "id", p.id) };
+    }).forEach(function (p) {
+      to[p.one.kb7] = p.place;
+      p.one.kb7 = p.place;
+    });
+    drafts = moveRead(drafts, to, function (key) { return key.indexOf("kb7 ") === 0; });
+    lights = moveRead(lights, to, function () { return true; });
+    var on = stateNow().keyboard.profile;
+    now = copy(now);
+    now.keyboard = Object.assign({}, now.keyboard, { profile: to[on] === undefined ? on : to[on] });
+    placeKB7();
+    var out = saved();
+    state.kb7.placesVersion = out.version;
+    changedState();
+    return out;
+  }
+
+  function addProfile(a) {
+    var free = a && typeof a.place === "number" ? a.place : freePlace();
     var name = "Profile " + (free + 1);
     state.games.push({ id: "profiles/profile-" + (free + 1) + ".toml", name: name, program: "", kb7: free, file: pathOf(name) });
     placeKB7();
@@ -718,6 +756,7 @@
       return filled("saveMouse", { mouse: mouse });
     },
     saveOrder: saveOrder,
+    saveProfilePlaces: moveProfiles,
     saveScreen: function (a) {
       state.kb7.screenOffAfter = a.minutes;
       state.keyboard.screenOff = a.minutes;
@@ -832,6 +871,13 @@
     pluginsAre: pluginsAre,
     batteryIs: batteryIs,
     nameIs: nameIs,
+    setPlaces: function (s) {
+      state.games = copy(s.games);
+      state.profiles = copy(s.profiles);
+      state.desktop = copy(s.desktop);
+      state.kb7.placesVersion = s.kb7.placesVersion;
+      changedState();
+    },
     next: function (call, plan) {
       (plans[call] = plans[call] || []).push(plan);
     },

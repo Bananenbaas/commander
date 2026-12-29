@@ -501,6 +501,7 @@
           draw();
         }
       },
+      renumber: commands.renumber,
       refresh: function () {
         pictures.retry();
         goals.retry();

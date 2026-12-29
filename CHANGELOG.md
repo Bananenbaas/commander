@@ -9,7 +9,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ### Added
 - Mountain Everest Max: lighting effects per game profile. No per-key colors or display keys yet.
 - Mountain Everest Max: a Media dock tab for the dock's menus, their color, the clock, the screensaver, and turning the screen off. Once you save it, Commander also keeps the dock's clock right and sends it the PC's CPU, GPU, disk, internet, memory, and volume values.
-- You can choose the order of your devices and game profiles in the sidebar: drag a row, right-click it, or press Alt with the up or down arrow. The rest of Commander lists them in the same order.
+- You can choose the order of your devices and game profiles in the sidebar: drag a row, right-click it, or press Alt with the up or down arrow. The rest of Commander lists them in the same order, except the KB7's page, which shows the order on the KB7 itself.
+- KB7: its page shows all five profiles in the KB7's own order, with their numbers. Drag a profile to another place, right-click it, or press Alt with the left or right arrow. Nothing changes on the KB7 until you select Save.
+- KB7: select a free profile to put a game profile on it, a new one or one you already have.
+- KB7: when the sidebar has another order, Use the sidebar's order puts the profiles on the KB7 in that order.
 - In Settings, under General, you can turn on automatic plugin updates. Commander waits until your game ends and tells you when it updates a plugin.
 - In Settings, under Plugins, you can install and remove plugins. Commander keeps their data.
 - On Updates, you can check Commander, devices and plugins separately, update listed plugins and go back to the previous version.

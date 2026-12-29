@@ -187,6 +187,8 @@ var (
 )
 
 type rewrite struct {
+	moving   bool
+	moved    []Write
 	pre      []Write
 	migrated bool
 	games    []Write
@@ -203,7 +205,10 @@ func (r *rewrite) changesGames() bool { return len(r.pre) > 0 || len(r.games) > 
 
 func (r *rewrite) files() map[string][]byte {
 	m := map[string][]byte{}
-	for _, ws := range [][]Write{r.pre, r.games, r.kb7} {
+	if r.moving {
+		m[layout.MovingFile] = nil
+	}
+	for _, ws := range [][]Write{r.moved, r.pre, r.games, r.kb7} {
 		for _, w := range ws {
 			m[w.Rel] = w.Data
 		}
@@ -215,6 +220,9 @@ func (r *rewrite) files() map[string][]byte {
 }
 
 func (r *rewrite) commit(abs string, res *Result) error {
+	if err := r.finishMoving(abs, res); err != nil {
+		return err
+	}
 	w := newSaveWriter(abs)
 	if err := commitAll(abs, r.pre, res); err != nil {
 		return err
@@ -302,6 +310,9 @@ func moveInto(w *writer, rel string, list *[]string, res *Result) error {
 
 func planRewrite(abs string, disk *layout.Config, o viewOpts) (*rewrite, error) {
 	r := &rewrite{whole: o.rewrite}
+	if err := r.readMoving(abs, disk); err != nil {
+		return nil, err
+	}
 	migrate := false
 	for _, p := range disk.Profiles {
 		migrate = migrate || p.SwitchWhenRunning != ""
@@ -330,7 +341,7 @@ func planRewrite(abs string, disk *layout.Config, o viewOpts) (*rewrite, error) 
 		r.pre = []Write{{Rel: desktopRel, Data: data}}
 	}
 	if !o.rewrite {
-		if len(r.pre) == 0 {
+		if len(r.pre) == 0 && !r.moving {
 			return nil, nil
 		}
 		return r, nil
@@ -345,7 +356,7 @@ func planRewrite(abs string, disk *layout.Config, o viewOpts) (*rewrite, error) 
 				r.roots = append(r.roots, n)
 			}
 		}
-		if len(r.pre) == 0 && len(r.roots) == 0 {
+		if len(r.pre) == 0 && len(r.roots) == 0 && !r.moving {
 			if _, err := os.Stat(filepath.Join(abs, filepath.FromSlash(layout.RewriteFolder))); err != nil {
 				return nil, nil
 			}

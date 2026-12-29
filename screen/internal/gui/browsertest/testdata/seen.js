@@ -18,7 +18,8 @@
     }
     var out = [];
     (function walk(e) {
-      if (!shows(e) || e.matches("select, option, svg")) {
+      var isBare = getComputedStyle(e).display === "contents";
+      if (!isBare && !shows(e) || e.matches("select, option, svg")) {
         return;
       }
       if (ownText(e)) {

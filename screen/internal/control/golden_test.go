@@ -23,7 +23,7 @@ var updateGolden = flag.Bool("update-golden", false, "write testdata/golden.json
 
 const goldenFile = "testdata/golden.json"
 
-var goldenAdded = map[string]bool{"status": true, "tone": true, "modules": true, "followDevices": true, "activeGame": true}
+var goldenAdded = map[string]bool{"status": true, "tone": true, "modules": true, "followDevices": true, "activeGame": true, "placesVersion": true}
 
 type goldenStep struct {
 	Name   string `json:"name"`

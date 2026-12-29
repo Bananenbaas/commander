@@ -50,8 +50,10 @@ func (l *loop) leadChosen() {
 
 func (l *loop) place(r *Resume) (byte, reason) {
 	p, why := l.asked()
-	if r != nil && !r.lost(l.cfg) && r.wanted(l.cfg) == p {
-		return r.Profile, kept
+	if r != nil && r.wanted(l.cfg) == p {
+		if at, ok := r.now(l.cfg); ok {
+			return at, kept
+		}
 	}
 	return p, why
 }
@@ -79,16 +81,25 @@ func placeOf(cfg *layout.Config, g *layout.Game) byte {
 	return *g.KB7
 }
 
-func (r *Resume) lost(cfg *layout.Config) bool {
+func (r *Resume) now(cfg *layout.Config) (byte, bool) {
 	if r.Game == (gameswitch.Pick{}) {
-		return false
+		return r.Profile, true
 	}
 	g, ok := gameswitch.Find(r.Game, cfg.Games, cfg.Desktop)
-	return !ok || placeOf(cfg, g) != r.Profile
+	at := placeOf(cfg, g)
+	isOff := g != nil && g.KB7 == nil
+	return at, ok && (at == r.Profile || !isOff)
+}
+
+func (r *Resume) lost(cfg *layout.Config) bool {
+	_, ok := r.now(cfg)
+	return !ok
 }
 
 func (l *loop) sayPlace(r *Resume, p byte, why reason) {
 	switch {
+	case why == kept && p != r.Profile:
+		l.logf("the game profile of %s moved: switching to %s", l.prof(r.Profile), l.prof(p))
 	case why == kept:
 		l.logf("keeping %s", l.prof(p))
 	case r != nil && p != r.Profile && r.lost(l.cfg):

@@ -21,6 +21,9 @@
   position: fixed;
   z-index: 60;
   pointer-events: none;
+}
+
+.nav-item.nav-carry {
   background: color-mix(in srgb, var(--bg-raised) 88%, var(--text));
   box-shadow: 0 8px 24px color-mix(in srgb, var(--bg-sunk) 70%, transparent);
 }
@@ -31,5 +34,5 @@
     background-image: radial-gradient(circle, ButtonText 1.2px, transparent 1.6px);
   }
 
-  .nav-carry { outline: 1px solid ButtonText; }
+  .nav-item.nav-carry { outline: 1px solid ButtonText; }
 }

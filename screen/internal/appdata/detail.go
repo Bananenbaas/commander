@@ -34,9 +34,12 @@ func Detailed() bool {
 }
 
 func Detailf(format string, args ...any) {
-	if !detail.on.Load() {
-		return
+	if detail.on.Load() {
+		Notef(format, args...)
 	}
+}
+
+func Notef(format string, args ...any) {
 	if p := detail.logf.Load(); p != nil {
 		(*p)(format, args...)
 	}

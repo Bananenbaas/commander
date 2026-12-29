@@ -341,7 +341,7 @@ game profile.") and then opens the default profile's page; unsaved changes on th
 page are saved first; a game profile that is not on the KB7 has no such
 button. A new game profile goes on the KB7 when a place is free, with a copy
 of the default profile's KB7 settings, and its page shows it so before it is
-saved; with no place free it is not on the KB7. The KB7 page's **+** does the
+saved; with no place free it is not on the KB7. A free place on the KB7's page does the
 same. When
 `profiles/desktop.toml` does not exist yet, the Desktop page shows the profile
 Commander uses now, and the first game profile or Desktop save, game profile delete or
@@ -365,10 +365,13 @@ keyboard's mixer page shows, and asks Commander every second while it is open.
 Nothing is set from the window. Without Windows audio, or when Commander is not
 running, it says "The volume mixer is not available right now."
 
-The KB7 page lists the game profiles on the KB7 by name, with the count in the
-line above them ("3 of 5 profiles in use"). **+** after them adds a profile in the
-lowest free place, a copy of the default profile's (not shown when all five
-are in use).
+The KB7 page shows the five profiles of the KB7 in the keyboard's own order, each with
+its number, and the count in the line above them ("3 of 5 profiles in use"). A free
+one has "+". Select it to put a game profile there: a new one, which is a copy of the
+default profile's, or one that isn't on the KB7. Drag a profile to give it another
+place, right-click it, or press Alt with the left or right arrow; on a place in use
+the two change places. **Use the sidebar's order**, at the end of the row while the
+two orders differ, puts them in the order of the sidebar. All of it waits for Save.
 
 **The Advanced tab** is the way back to the KB7 as it was before using
 Commander. It opens with "Default settings: what Restore default settings puts
@@ -1038,7 +1041,7 @@ The rules:
   "Desktop". `program` is matched like `switch_when_running`: upper or lower
   case, with or without `.exe`. A game without `program` is only switched to
   by hand, with the KB7's profile key or a "Switch game profile" step; the
-  window makes such games with Duplicate and with **+** on the KB7's page. Unknown
+  window makes such games with Duplicate and on a free place of the KB7's page. Unknown
   top-level keys are refused.
 - `short_name` is optional: the name the KB7 shows, 1 to 19 printable ASCII
   characters. Without it the KB7 shows `name`, made to fit. Its screen cuts

@@ -216,6 +216,9 @@
       shown: function (step) {
         return among(step.sides, own());
       },
+      sides: function () {
+        return steps.concat(sent).flatMap(function (one) { return one.sides; }).concat(resting, sent.map(function (save) { return save.shown; }));
+      },
       pending: pending, pendingRead: pendingRead,
       checkpoint: function (sides) {
         var save = { through: serial, sides: sides, shown: own(), draft: s.draft };

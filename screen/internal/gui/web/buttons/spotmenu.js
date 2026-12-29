@@ -43,7 +43,7 @@
         hint.textContent = action.keys;
         hint.setAttribute("aria-hidden", "true");
         button.appendChild(hint);
-        button.setAttribute("aria-keyshortcuts", action.keys.replace("Ctrl", "Control").replace(/^Del$/, "Delete").replace("\u2191", "ArrowUp").replace("\u2193", "ArrowDown"));
+        button.setAttribute("aria-keyshortcuts", action.keys.replace("Ctrl", "Control").replace(/^Del$/, "Delete").replace("\u2191", "ArrowUp").replace("\u2193", "ArrowDown").replace("\u2190", "ArrowLeft").replace("\u2192", "ArrowRight"));
       }
       button.addEventListener("click", function () {
         back();
@@ -90,7 +90,9 @@
     }
 
     function follow(tile) {
-      if (menu && tile && tile !== origin) {
+      if (menu && !tile) {
+        back();
+      } else if (menu && tile !== origin) {
         origin = tile;
         origin.setAttribute("aria-expanded", "true");
       }

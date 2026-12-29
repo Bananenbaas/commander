@@ -111,8 +111,8 @@ function editors() {
   ];
 }
 `
-	for _, name := range []string{"dirtyEditors", "unsavedText", "discardAll"} {
-		setup += fnBody(t, app, "app.js", name, "")
+	for name, args := range map[string]string{"dirtyEditors": "", "unsavedText": "asks", "discardAll": ""} {
+		setup += fnBody(t, app, "app.js", name, args)
 	}
 	got := pageSays(t, "mouse.js", setup, []string{"unsupported", "found", "profile", "unsaved", "isDirty", "discard"}, `
 function say() { out.push(unsavedText(), others + " " + JSON.stringify(pg.draft)); }

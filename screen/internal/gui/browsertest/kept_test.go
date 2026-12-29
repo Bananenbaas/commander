@@ -215,10 +215,10 @@ func TestAnotherProfileWhileOneIsAdded(t *testing.T) {
 	const shown = `.chip[aria-pressed="true"] .name`
 	p := open(t, screen{})
 	p.next("newProfile", object{"wait": true})
-	clicking(keyed("profile:new"), keyed("profile:0"))(p)
+	clicking(chip(4), useIt, chip(1))(p)
 	p.release("newProfile", 1)
 	p.forward(time.Second)
 	same(t, "the profile", p.say(shown), "Desktop")
-	clicking(keyed("profile:new"))(p)
+	clicking(chip(5), useIt)(p)
 	same(t, "the next one that is added", p.say(shown), "Profile 5")
 }

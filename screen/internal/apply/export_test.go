@@ -12,6 +12,8 @@ import (
 
 func NewFake(t *testing.T) Keyboard { return newFake(t) }
 
+func FakeCalls(kb Keyboard) []string { return kb.(*fakeKB).calls }
+
 func FakeNames(kb Keyboard) [5]string { return names(kb.(*fakeKB)) }
 
 func FakeOwn(kb Keyboard, p byte, name string, c color.NRGBA) {

@@ -106,7 +106,8 @@
   "kb7": {
     "screenOffAfter": 5,
     "places": 5,
-    "inUse": 3
+    "inUse": 3,
+    "placesVersion": "p0"
   },
   "displaypad": {
     "connected": true,

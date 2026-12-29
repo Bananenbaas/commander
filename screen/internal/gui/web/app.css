@@ -772,6 +772,13 @@ h1 {
 
   .chip[aria-pressed="true"] { --edge: Highlight !important; }
 
+  .chip.live {
+    --dot: ButtonText !important;
+    --fill: ButtonFace !important;
+    color: ButtonText !important;
+    forced-color-adjust: none;
+  }
+
   .chip:focus-visible,
   .btn:focus-visible,
   .gdialog .btn:focus { --ring: Highlight !important; }

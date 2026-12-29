@@ -87,8 +87,13 @@ func putOnKB7(devices map[string]any, place *byte) {
 	}
 }
 
+func kb7In(devices map[string]any) (place any, is bool) {
+	place, is = devices["kb7"]
+	return place, is
+}
+
 func isOnKB7(devices map[string]any) bool {
-	_, is := devices["kb7"]
+	_, is := kb7In(devices)
 	return is
 }
 

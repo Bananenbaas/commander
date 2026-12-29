@@ -127,6 +127,7 @@ func loadGames(dir string, profiles []Profile, files map[string][]byte) (games [
 		desktop bool
 	}
 	var all []loaded
+	byFile := map[string]*Game{}
 	desktopLabel := ""
 	for _, fn := range names {
 		label := paths.Profiles + "/" + fn
@@ -139,6 +140,7 @@ func loadGames(dir string, profiles []Profile, files map[string][]byte) (games [
 		if err != nil {
 			return nil, nil, err
 		}
+		byFile[label] = g
 		if isDesktop {
 			if desktopLabel != "" {
 				return nil, nil, fmt.Errorf("%s and %s are both the desktop game; keep one", desktopLabel, label)
@@ -146,6 +148,9 @@ func loadGames(dir string, profiles []Profile, files map[string][]byte) (games [
 			desktopLabel = label
 		}
 		all = append(all, loaded{label: label, fn: fn, g: g, desktop: isDesktop})
+	}
+	if err := finishMoving(dir, files, byFile); err != nil {
+		return nil, nil, err
 	}
 	def := -1
 	if choice != "" {

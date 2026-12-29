@@ -41,6 +41,7 @@ type Status struct {
 	USBRelease   uint16
 	Profile      int
 	Name         string
+	Names        [5]string
 	Game         string
 	Waiting      string
 	Refusal      device.Refusal
@@ -362,7 +363,7 @@ func (l *loop) ready() {
 	if k, ok := l.kb.(interface{ USBRelease() uint16 }); ok {
 		release = k.USBRelease()
 	}
-	l.report(Status{USBRelease: release, Profile: int(l.active), Name: l.nameOf(l.active), Game: l.game(), Unconfirmed: l.assumed})
+	l.report(Status{USBRelease: release, Profile: int(l.active), Name: l.nameOf(l.active), Names: l.profNames, Game: l.game(), Unconfirmed: l.assumed})
 }
 
 func (l *loop) game() string {

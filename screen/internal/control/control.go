@@ -533,6 +533,8 @@ type keyboardInfo struct {
 	SavedCount   int    `json:"savedCount,omitempty"`
 	ScreenOff    int    `json:"screenOff"`
 	ScreenFailed string `json:"screenFailed"`
+
+	Names []string `json:"names,omitempty"`
 }
 
 type kb7Info struct {
@@ -540,6 +542,7 @@ type kb7Info struct {
 	ScreenOffAfter int                  `json:"screenOffAfter"`
 	Places         int                  `json:"places"`
 	InUse          int                  `json:"inUse"`
+	PlacesVersion  string               `json:"placesVersion"`
 }
 
 type profileInfo struct {
@@ -665,7 +668,7 @@ func (s *Service) state(st supervisor.State) stateInfo {
 		}
 		out.ErrorFrom = s.errorFrom(st)
 		if out.Keyboard.Connected {
-			out.Keyboard.ScreenOff, out.Keyboard.ScreenFailed = st.Run.ScreenOff, st.Run.ScreenFailed
+			out.Keyboard.ScreenOff, out.Keyboard.ScreenFailed, out.Keyboard.Names = st.Run.ScreenOff, st.Run.ScreenFailed, namesOn(st.Run)
 		}
 		entry := deviceInfo{ID: deviceKB7, Name: name.Name, Renamed: name.Given, Known: true, Connected: out.Keyboard.Connected}
 		if kb7Refused(st) {
@@ -719,7 +722,7 @@ func (s *Service) state(st supervisor.State) stateInfo {
 		sort.SliceStable(out.Profiles, func(i, j int) bool { return out.Profiles[i].Number < out.Profiles[j].Number })
 		out.KB7.ScreenOffAfter = cfg.KB7.ScreenOffAfter
 		p := s.kb7PlacesOf(cfg, nil)
-		out.KB7.Places, out.KB7.InUse = p.Max, len(p.Taken)
+		out.KB7.Places, out.KB7.InUse, out.KB7.PlacesVersion = p.Max, len(p.Taken), store.PlacesVersion(cfg)
 	}
 	for _, g := range cfg.Games {
 		gi := gameInfo{ID: gameID(cfg, g), Name: g.Name, Program: g.Program, File: g.File}
@@ -1087,7 +1090,9 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 	case "mixer":
 		return s.mixer(), nil
 	case "newProfile":
-		return s.newProfile()
+		return s.newProfile(args)
+	case "saveProfilePlaces":
+		return s.saveProfilePlaces(args)
 	case "saveScreen":
 		return s.saveScreen(args)
 	case "defaults":

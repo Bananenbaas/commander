@@ -485,8 +485,9 @@ profile", also on the default profile's page. The page of New has none.
   "G703 · (don't switch)" until the G703 is measured.
 - **Put on.** The game profile gets the place it has saved while that is
   free, so Take off and Put on before Save change nothing, and otherwise
-  the lowest free place; the user never chooses a number. With every place
-  in use the row shows text 11 under it and nothing else changes; the text
+  the lowest free place. The game profile's page has no choice of a number;
+  that is on the device's own page (see "The places on the device's page"). With every
+  place in use the row shows text 11 under it and nothing else changes; the text
   goes with the next change of the page. A place another game profile has
   is refused by the store as before, should the window's view be old.
 - **Take off** asks text 12 in a dialog over the page in the delete
@@ -539,9 +540,10 @@ profile", also on the default profile's page. The page of New has none.
   has when that one has none. A write that failed is tried again by the next
   Apply. A place that was never in the list keeps its lighting, and so does
   every place of an older ledger until an Apply has listed it.
-- **The keyboard on a freed place.** When the place the keyboard is on loses
-  its game profile (deleted, taken off, or moved to another place), the
-  keyboard goes to the place of the game profile Commander shows. It does so
+- **The keyboard on a freed place.** When the game profile the keyboard is on
+  moves to another place, the keyboard goes along with it. When that game
+  profile is deleted or taken off, the keyboard goes to the place of the game
+  profile Commander shows. It does so
   too when a game started or ended during the save. Any other save leaves the
   keyboard where it is, also on a place that was chosen during the save or has
   no game profile. The rule is in `../code/run.md`.
@@ -549,11 +551,73 @@ profile", also on the default profile's page. The page of New has none.
   saved: text 6 with the count when a place is free (it is put on the
   lowest), text 7 when none is. It has no button, as "Make a profile" gives
   no choice; once saved, its own page has the button.
-- **The KB7's page** lists the game profiles on the KB7 as before, without
-  the place number on the chips, with text 8 under them (the state's
+- **The KB7's page** has text 8 in the line under its heading (the state's
   `kb7.places` and `kb7.inUse`). The Profile tab lost the card "Profile"
   with "Slot 3 of 5" and "Used by: ..." or "No game profile uses this
   profile.": every KB7 profile is one game profile's, named on its chip.
-  With all five in use **+** is not shown. The whole tab went on 2026-12-25
-  (see "Duplicate").
+  The whole tab went on 2026-12-25 (see "Duplicate"). Since 2026-12-29 the
+  chips are the places, with their numbers.
+
+### The places on the device's page (2026-12-29)
+
+A device that keeps game profiles has them in an order of its own: the KB7's
+profile key and its screen step through them in that order. The sidebar's
+order is Commander's and never causes a write to a device. So the device's
+page shows the device's order and is the place to change it. The row is
+`web/places.js`; it knows a device by its id, its number of places and the
+functions its page gives (`places` in `web/kb7buttons.js`), so another device
+with stored profiles gets the same row.
+
+- **The row** has every place from the first to the last, with its number
+  before the name. A place without a game profile has its number and "+". The
+  chip of **+** alone is gone. The dot stands on the profile that is active on
+  the device.
+- **A free place** shows one card in place of the tabs: what the place is called
+  on the device, which game profile to put there, and the button. New
+  makes a game profile as **+** did (`newProfile` with `place`). One that
+  was there is saved with this place, as Put on does. The name comes from the
+  names the KB7's loop read when it connected (the state's `keyboard.names`);
+  nothing is read for it. Without that the first sentence is left out.
+- **A game profile without its KB7 file** has the same card, with itself as the
+  only choice. The button makes the file (`newProfile` with `place`). Selecting
+  a place never writes anything.
+- **Moving.** A chip is dragged, or moved with its menu or with Alt and the left
+  or right arrow, as a row in the sidebar is (`moves` in `web/roworder.js`). Onto
+  a place in use the two change places. A free place can't be moved, and
+  doesn't take a button from the grid.
+- **Saving.** Moves wait for Save. The bar names the profiles that stand elsewhere
+  than on the device, and moving them back leaves nothing to save. While
+  something else is unsaved too, the order is the last in the bar's list, and it
+  is saved last. `saveProfilePlaces` sends the profiles that moved with the
+  version of the places (`store.PlacesVersion`, in the state as
+  `kb7.placesVersion`). Another version means that something changed the places
+  meanwhile: nothing is saved, and the line above the row says so. Save then keeps the
+  user's order; a game profile that came gets its own place or a free one. While
+  the configuration folder can't be read, the moves stay and the bar names the
+  profiles as they were called before.
+- **During that save** nothing on the page can be changed: all but the row and
+  the tabs is inert (`hold`). That ends with the save, also when the answer
+  stays away. Should the answer still come, the Buttons and Lighting editors
+  go along with their profile to its new place, with what was changed in the
+  meantime (`renumber`).
+- **All or none.** `store.MoveProfiles` writes one game file per profile that
+  moved. With more than one it first writes `devices/kb7/moving.toml`, which
+  names each file with its old and its new place, and removes it at the end.
+  Loading reads the new places from it, so a crash in between leaves every
+  profile on its new place and never two on one. The next save finishes the
+  game files. A write that fails puts the old files back and removes the record.
+  When an old file can't be put back, the record stays, so the move counts as
+  saved and the next save finishes it. The record counts only while the game
+  files show a move that is half done; `../code/store.md` has the rule. Any
+  other record changes nothing and blocks nothing, and the next save removes it.
+- **On the keyboard** the Apply writes the places that changed and no other, and
+  sends no picture again. A place that became free gets its own name, lighting
+  and buttons back in the same way as after Take off (see "A freed place"). The
+  keyboard goes along with the profile it is on (`../code/run.md`).
+- **The sidebar's order.** While the profiles on the device stand in another
+  order than in the sidebar, the row has the button "Use the sidebar's order" at
+  its right end, under Rename, with a "?" after it. It puts them in that order on
+  the places that are in use, as one move that waits for Save. In a narrow
+  window the button and its "?" go to the right end of the profiles' last line, or to
+  a line of their own when that one has no room.
 

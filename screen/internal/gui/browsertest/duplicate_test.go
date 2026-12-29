@@ -21,7 +21,7 @@ const (
 func (p *page) fillKB7() {
 	p.t.Helper()
 	p.visitTab("kb7", "buttons")
-	clicking(keyed("profile:new"), keyed("profile:new"))(p)
+	clicking(chip(4), useIt, chip(5), useIt)(p)
 }
 
 func (p *page) acts() string {
@@ -286,9 +286,9 @@ func TestElsewhereWhileItDuplicates(t *testing.T) {
 
 func TestNewKB7ProfileStaysOnTheTab(t *testing.T) {
 	p := open(t, screen{})
-	for _, tab := range []string{"mixer", "buttons"} {
+	for i, tab := range []string{"mixer", "buttons"} {
 		p.visitTab("kb7", tab)
-		clicking(keyed("profile:new"))(p)
+		clicking(chip(4+i), useIt)(p)
 		same(t, "the tab after "+tab, p.seen().Tab, tab)
 	}
 	same(t, "the profile", p.say(`.chip[aria-pressed="true"] .name`), "Profile 5")
