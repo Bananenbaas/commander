@@ -303,7 +303,7 @@ the Setup says that some settings were not kept.
 
 Other accounts may be able to write to that folder, or the file may come from
 someone else, so only these keys come over, and only with a value Commander
-would save itself: `theme`, `side_width`, `side_status_text`, `battery_tray`,
+would save itself: `theme`, `side_width`, `battery_tray`,
 `battery_own_icon`, `follow`, `profile_order`, and in `[devices]` the names, the devices
 switched off, and their order, of devices Commander knows. A device that is off in `%APPDATA%`
 stays off. A key that is missing keeps what `%APPDATA%` has. One more key only

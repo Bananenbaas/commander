@@ -2,7 +2,6 @@
 "portable": {"settings": {"portable": true}},
 "log not written": {"settings": {"logError": "The log can't be written: access is denied"}},
 "no log limit": {"settings": {"logNoLimit": true, "logUsedMB": 0}},
-"status words": {"settings": {"sideStatusText": true}},
 "battery off": {"settings": {"batteryTray": ""}},
 "own battery icon": {"settings": {"batteryOwnIcon": true}},
 "nothing to choose": {"settings": {"followDevices": [], "batteryDevices": [], "batteryTray": "", "follow": "none"}},

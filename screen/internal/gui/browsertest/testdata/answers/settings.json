@@ -19,6 +19,5 @@
   "sideWidth": 232,
   "sideWidthMin": 180,
   "sideWidthMax": 480,
-  "sideWidthDefault": 232,
-  "sideStatusText": false
+  "sideWidthDefault": 232
 }

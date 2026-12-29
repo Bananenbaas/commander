@@ -206,7 +206,6 @@ var settingsCases = []special{
 	{name: "plugins not checked", page: "kb7", do: refusing("plugins", "busy", keyed("nav:settings"), keyed("tab:Settings:plugins"))},
 	{name: "help page not opened", page: "updates", do: refusing("openHelp", notFound, keyed("nav:help")), also: "#nav > .note"},
 	{name: "GitHub not opened", page: "updates", do: refusing("openProject", notFound, "#foot button"), also: ".side > .note"},
-	{name: "status words", state: "firmware", changes: []string{"status words"}, page: "updates"},
 }
 
 var barCases = []special{

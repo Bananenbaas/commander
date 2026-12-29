@@ -369,8 +369,7 @@ which product the device is.
 
 ### The sidebar's devices (2026-12-09)
 
-A device's row has its name and a mark before it, and no words beside it
-unless the status words are on (below).
+A device's row has its name and a mark before it, and no words beside it.
 One rule for every device:
 
 - **a green dot**: the device works (for the KB7 also while Commander
@@ -396,29 +395,6 @@ plug it back in." follows that. The advice goes once the KB7 is in use again.
 
 A KB7 whose control interface stops responding is **not responding**, in
 every text: the system tray tooltip and its notification, the popover.
-
-With "Show device status as text in the sidebar" on (Settings, General;
-off by default), a ring or a triangle also has a word after the name,
-muted, from this fixed list and no other, for every device:
-
-- triangle: **not responding** (the KB7 waits to be plugged in again),
-  **error** (the KB7 failed), **waiting** (another program has the
-  device: "Waiting for Swarm II to close", "Waiting for" a program, a
-  device module that another program holds, such as the DisplayPad while
-  Base Camp runs);
-- ring: **not connected**, **not in use** (the KB7 on default settings,
-  on factory settings, or not in use by Commander), **starting**,
-  **stopped**.
-
-**Not in use** also stands beside a triangle, for a device whose firmware
-Commander doesn't support (2026-12-24).
-
-A green dot has no word. The word is picked with the mark from the same
-fields, never from the popover's words; the popover stays as it is. The
-name keeps its room: the word takes what the name leaves and is cut with
-"…" first. A screen reader hears the state once, as without the words.
-The "?" beside the switch says so: "Adds a word next to a device that needs
-attention or isn't in use. A device that works has only its green dot."
 
 The other rows of the sidebar use the same popover (`web/rowtips.js`, 2026-12-27), but
 only when it says more than the row's name:
@@ -1042,7 +1018,6 @@ the tooltips alike.
 - The sidebar has a minimum width, its edge can be dragged and the width is
   remembered. Content never sets the width. Text that does not fit is cut
   with "…" and shown in full on hover.
-- A status word in a row comes from one fixed list.
 - Before designing a control or a layout rule, look at how common
   applications (Explorer, Discord, VS Code) solve it and use that.
 

@@ -668,15 +668,6 @@
     "problem on tab: Settings:general: Could not save. The drive is full.",
     "focus: startWithWindows"
   ],
-  "status words": [
-    "page: updates",
-    "status: dot, KB7 not in use by Commander",
-    "mark displaypad: alert: DisplayPad not in use by Commander / The DisplayPad is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem. (not in use)",
-    "mark g703: alert: G703 not in use by Commander / The G703 is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem. (not in use)",
-    "mark kb7: alert: KB7 not in use by Commander / The KB7 is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem. (not in use)",
-    "mark motherboard: alert: X570 AORUS MASTER not in use by Commander / The X570 AORUS MASTER is connected, but Commander doesn't support its firmware (version 9.9.9) yet. / Check for a Commander update. / If there's no update, select Help to report the problem. (not in use)",
-    "focus: nav:updates"
-  ],
   "unsaved changes": [
     "page: game:profiles/space-trader.toml",
     "status: dot ok, Running · Space Trader",

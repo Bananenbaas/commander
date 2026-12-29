@@ -31,7 +31,7 @@ func TestEverySettingThatFails(t *testing.T) {
 	each(t, map[string]struct{ tab, key, call, says string }{
 		"Start with Windows": {"general", "startWithWindows", "saveSettings", notSaved},
 		"updates":            {"general", "checkUpdates", "saveSettings", notSaved},
-		"status words":       {"general", "sideStatusText", "saveSettings", notSaved},
+		"plugin updates":     {"general", "autoPlugins", "saveSettings", notSaved},
 		"theme":              {"general", "theme:light", "saveSettings", notSaved},
 		"battery":            {"general", "batteryTray:off", "saveSettings", notSaved},
 		"battery icon":       {"general", "batteryOwnIcon:own", "saveSettings", notSaved},

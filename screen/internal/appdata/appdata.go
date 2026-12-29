@@ -87,7 +87,6 @@ type settings struct {
 	LogNoLimit             bool                         `toml:"log_no_limit,omitempty"`
 	LogFolder              string                       `toml:"log_folder,omitempty"`
 	SideWidth              int                          `toml:"side_width,omitempty"`
-	SideStatusText         bool                         `toml:"side_status_text,omitempty"`
 	ProfileOrder           []string                     `toml:"profile_order,omitempty"`
 	Devices                *devicesTable                `toml:"devices,omitempty"`
 	PluginConsent          map[string]pluginConsent     `toml:"plugin_consent,omitempty"`
@@ -235,18 +234,6 @@ func LoadSideWidth() (int, error) {
 
 func SaveSideWidth(w int) error {
 	return update(func(s *settings) { s.SideWidth = ClampSideWidth(w) })
-}
-
-func LoadSideStatusText() (bool, error) {
-	s, _, err := load()
-	if err != nil {
-		return false, err
-	}
-	return s.SideStatusText, nil
-}
-
-func SaveSideStatusText(on bool) error {
-	return update(func(s *settings) { s.SideStatusText = on })
 }
 
 func LoadBatteryOwnIcon() (bool, error) {

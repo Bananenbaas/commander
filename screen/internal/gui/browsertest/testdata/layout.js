@@ -128,7 +128,7 @@
     if (!row) {
       return false;
     }
-    if (row.tipLines && (n.matches(".sub") || row.tipLines.join(" ").indexOf(text) >= 0)) {
+    if (row.tipLines && row.tipLines.join(" ").indexOf(text) >= 0) {
       return true;
     }
     n.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));

@@ -39,7 +39,6 @@ type portablePreferences struct {
 	BatteryOwnIcon *bool        `toml:"battery_own_icon"`
 	Follow         *string      `toml:"follow"`
 	SideWidth      *int         `toml:"side_width"`
-	SideStatusText *bool        `toml:"side_status_text"`
 	ProfileOrder   []string     `toml:"profile_order"`
 	Devices        devicesTable `toml:"devices"`
 
@@ -105,9 +104,6 @@ func (p portablePreferences) applyTo(s *settings, known func(id string) bool, ch
 	}
 	if p.SideWidth != nil && *p.SideWidth != 0 {
 		s.SideWidth = ClampSideWidth(*p.SideWidth)
-	}
-	if p.SideStatusText != nil {
-		s.SideStatusText = *p.SideStatusText
 	}
 	if len(p.ProfileOrder) > 0 {
 		s.ProfileOrder = listorder.Placed(nil, p.ProfileOrder, nil)

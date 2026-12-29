@@ -136,7 +136,7 @@ func TestLayoutOfEveryPageAndTab(t *testing.T) {
 	alongside(t)
 	for _, theme := range themes {
 		t.Run(theme, func(t *testing.T) {
-			p := open(t, screen{theme: theme, named: true, setup: changes(t, "status words")})
+			p := open(t, screen{theme: theme, named: true})
 			for _, at := range window {
 				p.run(at.page, func(t *testing.T) {
 					p.visitTab(at.page, "")

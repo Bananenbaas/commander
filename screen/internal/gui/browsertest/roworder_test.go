@@ -13,7 +13,7 @@ func init() {
 	notCompared = append(notCompared,
 		"TestRowsMovedByDragging", "TestDragOfARowThatChangesNothing", "TestDragOfARowInALongList", "TestStateDuringADragOfARow",
 		"TestRowsMovedWithTheKeyboard", "TestMenuOfARow", "TestOrderThatIsNotSaved", "TestOrderChangedQuickly", "TestOlderStateDuringASaveOfTheOrder",
-		"TestOrderWithUnsavedChanges", "TestOrderOnEveryPage", "TestOneRowDoesNotMove", "TestLayoutOfMovingARow", "TestMovingARowInAContrastTheme", "TestGripTakesOnlyTheRoomItNeeds", "TestGripTakesTheRoomOfTheStatusWord")
+		"TestOrderWithUnsavedChanges", "TestOrderOnEveryPage", "TestOneRowDoesNotMove", "TestLayoutOfMovingARow", "TestMovingARowInAContrastTheme", "TestGripTakesOnlyTheRoomItNeeds")
 }
 
 const (
@@ -538,7 +538,7 @@ func TestLayoutOfMovingARow(t *testing.T) {
 	for _, theme := range themes {
 		for _, width := range []int{180, 232, 480} {
 			setup := everestSetup(nil)
-			setup["settings"] = object{"sideWidth": width, "sideStatusText": width == 232}
+			setup["settings"] = object{"sideWidth": width}
 			cases[fmt.Sprintf("%s %d", theme, width)] = screen{theme: theme, width: 1440, height: 900, named: true, setup: setup}
 		}
 	}
@@ -575,33 +575,6 @@ func TestLayoutOfMovingARow(t *testing.T) {
 		p.press("ArrowUp", withAlt)
 		p.forward(time.Second)
 		p.layout(t, t.Name()+" not saved")
-	})
-}
-
-func TestGripTakesTheRoomOfTheStatusWord(t *testing.T) {
-	setup := everestSetup(object{"connected": false})
-	setup["settings"] = object{"sideStatusText": true}
-	p := rowsPage(t, screen{setup: setup})
-	whole := func(when, row string) {
-		var cut bool
-		p.js(`(function (n) { return n.scrollWidth > n.clientWidth; }(document.querySelector('`+row+` .label')))`, &cut)
-		same(t, "the name of "+row+" is cut "+when, cut, false)
-	}
-	for _, id := range []string{"kb7", "g703", "displaypad", "everest", "motherboard"} {
-		row := keyed("nav:" + id)
-		p.pointAway()
-		whole("without the pointer", row)
-		same(t, "a grip without the pointer", p.visible(row+" .lgrip"), false)
-		p.hover(row)
-		whole("under the pointer", row)
-		same(t, "a grip under the pointer", p.visible(row+" .lgrip"), true)
-		same(t, "a status word under the pointer", p.visible(row+" .sub"), false)
-	}
-	p.pointAway()
-	same(t, "a status word after the pointer left", p.visible(keyed("nav:everest")+" .sub"), true)
-	p.dragRow(keyed("nav:g703"), p.middle(keyed("nav:everest")), func() {
-		same(t, "a status word on the target", p.visible(keyed("nav:everest")+" .sub"), true)
-		same(t, "a status word on the row that moves", p.visible(keyed("nav:g703")+" .sub"), false)
 	})
 }
 

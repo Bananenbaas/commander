@@ -49,8 +49,7 @@
       if (!kind) {
         return;
       }
-      var word = row.querySelector(".sub");
-      out[row.dataset.key.slice(4)] = kind + (kind !== "ok" && row.tipLines ? ": " + row.tipLines.join(" / ") : "") + (word ? " (" + word.textContent + ")" : "");
+      out[row.dataset.key.slice(4)] = kind + (kind !== "ok" && row.tipLines ? ": " + row.tipLines.join(" / ") : "");
     });
     return out;
   }

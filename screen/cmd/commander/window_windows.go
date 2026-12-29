@@ -414,12 +414,10 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 			logf("Follow the profile of: %s", device)
 			return nil
 		},
-		SideWidth:         appdata.LoadSideWidth,
-		SetSideWidth:      appdata.SaveSideWidth,
-		ProfileOrder:      appdata.LoadProfileOrder,
-		SetProfileOrder:   appdata.SaveProfileOrder,
-		SideStatusText:    appdata.LoadSideStatusText,
-		SetSideStatusText: appdata.SaveSideStatusText,
+		SideWidth:       appdata.LoadSideWidth,
+		SetSideWidth:    appdata.SaveSideWidth,
+		ProfileOrder:    appdata.LoadProfileOrder,
+		SetProfileOrder: appdata.SaveProfileOrder,
 		CheckNow: func(context.Context) error {
 			logf("Check now chosen in the window")
 			return u.windowCheck(ctx)

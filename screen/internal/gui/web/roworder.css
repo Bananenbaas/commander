@@ -5,9 +5,6 @@
 .nav-item:is(:hover, :focus-visible, [aria-expanded="true"], .dragging, .nav-carry) > .lgrip { display: block; }
 .nav.carrying .nav-item:not(.dragging) > .lgrip { display: none; }
 
-.nav-item:is(:hover, :focus-visible, [aria-expanded="true"], .dragging, .nav-carry) > .sub:has(~ .lgrip) { display: none; }
-.nav.carrying .nav-item:not(.dragging) > .sub:has(~ .lgrip) { display: block; }
-
 .nav.carrying,
 .nav.carrying .nav-item,
 .nav.carrying .lgrip { cursor: grabbing; }

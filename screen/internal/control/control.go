@@ -85,9 +85,6 @@ type Deps struct {
 	ProfileOrder    func() ([]string, error)
 	SetProfileOrder func([]string) error
 
-	SideStatusText    func() (bool, error)
-	SetSideStatusText func(bool) error
-
 	Mixer   func() (system audio.Session, programs []audio.Session, ok bool, err error)
 	Running func() ([]procs.Proc, error)
 
@@ -829,12 +826,6 @@ func (s *Service) settings() (settingsInfo, error) {
 		}
 		side = appdata.ClampSideWidth(side)
 	}
-	words := false
-	if s.d.SideStatusText != nil {
-		if words, err = s.d.SideStatusText(); err != nil {
-			return settingsInfo{}, fmt.Errorf("settings: %w", err)
-		}
-	}
 	logError := ""
 	if s.d.LogErr != nil {
 		logError = LogFailedText(s.d.LogErr)
@@ -842,8 +833,7 @@ func (s *Service) settings() (settingsInfo, error) {
 	return settingsInfo{LogError: logError, StartWithWindows: auto, CheckUpdates: upd, CheckDeviceUpdates: devicesOn, AutoPlugins: autoPlugins, Theme: theme, Follow: s.followed(follow), FollowDevices: s.followDevices(), Folder: s.d.Dir, LogPath: s.currentLogPath(),
 		Portable: s.d.Portable, BatteryTray: battery, BatteryDevices: devices, BatteryOwnIcon: own,
 		LogDetail: detail, LogLimitMB: limit, LogNoLimit: none, LogUsedMB: used,
-		SideWidth: side, SideWidthMin: appdata.MinSideWidth, SideWidthMax: appdata.MaxSideWidth, SideWidthDefault: appdata.DefaultSideWidth,
-		SideStatusText: words}, nil
+		SideWidth: side, SideWidthMin: appdata.MinSideWidth, SideWidthMax: appdata.MaxSideWidth, SideWidthDefault: appdata.DefaultSideWidth}, nil
 }
 
 func validLogDetail(l string) bool { return l == appdata.LogNormal || l == appdata.LogDetailed }
@@ -960,9 +950,6 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		if a.SideWidth != nil && s.d.SetSideWidth == nil {
 			return nil, fmt.Errorf("saveSettings: the sidebar's width is not available")
 		}
-		if a.SideStatusText != nil && s.d.SetSideStatusText == nil {
-			return nil, fmt.Errorf("saveSettings: the sidebar's status words are not available")
-		}
 		if a.StartWithWindows != nil {
 			if err := s.d.SetAutostart(*a.StartWithWindows); err != nil {
 				return nil, fmt.Errorf("saveSettings: %w", err)
@@ -1019,11 +1006,6 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		}
 		if a.SideWidth != nil {
 			if err := s.d.SetSideWidth(appdata.ClampSideWidth(*a.SideWidth)); err != nil {
-				return nil, fmt.Errorf("saveSettings: %w", err)
-			}
-		}
-		if a.SideStatusText != nil {
-			if err := s.d.SetSideStatusText(*a.SideStatusText); err != nil {
 				return nil, fmt.Errorf("saveSettings: %w", err)
 			}
 		}

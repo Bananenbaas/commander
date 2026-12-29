@@ -97,8 +97,8 @@ func TestKB7ProblemSentences(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	var src strings.Builder
 	src.WriteString("var app = { state: null };\n")
-	for _, name := range []string{"WORD", "ERROR", "NOT_RESPONDING", "NOT_IN_USE", "CONNECTED", "PROFILE_LINE", "BATTERY_LINE", "RELOAD_ADVICE"} {
-		v := regexp.MustCompile(`(?s)\n  var ` + name + ` = (\{.*?\n  \}|[^\n]*);\n`).FindString(js)
+	for _, name := range []string{"ERROR", "NOT_RESPONDING", "NOT_IN_USE", "CONNECTED", "PROFILE_LINE", "BATTERY_LINE", "RELOAD_ADVICE"} {
+		v := regexp.MustCompile(`(?s)\n  var ` + name + ` = [^\n]*;\n`).FindString(js)
 		if v == "" {
 			t.Fatalf("app.js has no var %s", name)
 		}

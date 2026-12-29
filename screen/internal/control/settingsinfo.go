@@ -36,7 +36,6 @@ type settingsInfo struct {
 	SideWidthMin       int             `json:"sideWidthMin"`
 	SideWidthMax       int             `json:"sideWidthMax"`
 	SideWidthDefault   int             `json:"sideWidthDefault"`
-	SideStatusText     bool            `json:"sideStatusText"`
 	LogError           string          `json:"logError,omitempty"`
 }
 
@@ -53,5 +52,4 @@ type settingsChanges struct {
 	LogLimitMB         *int    `json:"logLimitMB"`
 	LogNoLimit         *bool   `json:"logNoLimit"`
 	SideWidth          *int    `json:"sideWidth"`
-	SideStatusText     *bool   `json:"sideStatusText"`
 }

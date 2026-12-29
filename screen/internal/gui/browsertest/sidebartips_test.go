@@ -9,7 +9,7 @@ import (
 )
 
 func init() {
-	comparedTests = append(comparedTests, TestWhatEveryRowSays, TestBatteryThatChanges, TestPluginsThatAreOff, TestNamesThatAreCut, TestNameInThePopover, TestPopoverFollowsTheRoomOfTheName, TestStateIsHeardOnce, TestPointerThatDragsOverARow, TestPointerThatLeavesTheWindow, TestExplanationOfTheStatusWords, TestDotsInAContrastTheme)
+	comparedTests = append(comparedTests, TestWhatEveryRowSays, TestBatteryThatChanges, TestPluginsThatAreOff, TestNamesThatAreCut, TestNameInThePopover, TestPopoverFollowsTheRoomOfTheName, TestStateIsHeardOnce, TestPointerThatDragsOverARow, TestPointerThatLeavesTheWindow, TestExplanationOfASetting, TestDotsInAContrastTheme)
 }
 
 func TestWhatEveryRowSays(t *testing.T) {
@@ -100,7 +100,7 @@ func TestNamesThatAreCut(t *testing.T) {
 		{"id": "profiles/short.toml", "name": "Short", "program": "", "kb7": nil, "file": ""},
 	}
 	p := open(t, screen{named: true, state: "running", setup: object{
-		"settings": object{"sideWidth": 180, "sideStatusText": true},
+		"settings": object{"sideWidth": 180},
 		"state":    object{"games": games, "activeGame": object{"device": "kb7", "name": ""}},
 	}})
 	same(t, "a name that is cut", p.hoverText("game:profiles/long.toml"), long)
@@ -110,13 +110,13 @@ func TestNamesThatAreCut(t *testing.T) {
 		same(t, "the row "+row+" with a popover", p.hoverText(row), "")
 	}
 	p.become("nothing connected")
-	same(t, "the word beside a name", p.hoverText("kb7"), "")
+	same(t, "a name that is cut and in its popover", p.hoverText("kb7"), "")
 	p.become("stopped")
 	same(t, "a name that is cut and not in its popover", p.hoverText("kb7"), "Keyboard with a touchscreen left")
 }
 
 func TestNameInThePopover(t *testing.T) {
-	narrow := object{"settings": object{"sideWidth": 180, "sideStatusText": true}}
+	narrow := object{"settings": object{"sideWidth": 180}}
 	base := object{"state": object{
 		"devices": []object{{"id": "displaypad", "name": "Base", "renamed": true}},
 		"modules": []object{{"id": "displaypad", "name": "Base", "renamed": true}},
@@ -128,8 +128,8 @@ func TestNameInThePopover(t *testing.T) {
 	}{
 		"cut":                        {screen{named: true}, "kb7", "Keyboard with a touchscreen left connected / Game profile: Space Trader"},
 		"cut, not connected":         {screen{named: true, state: "away"}, "kb7", "Keyboard with a touchscreen left not connected"},
-		"fits beside a word":         {screen{state: "nothing connected", setup: changes(t, "status words")}, "motherboard", "Not connected"},
-		"cut beside a word":          {screen{state: "nothing connected", setup: narrow}, "motherboard", "X570 AORUS MASTER not connected"},
+		"fits, not connected":        {screen{state: "nothing connected"}, "motherboard", "Not connected"},
+		"cut in a narrow sidebar":    {screen{state: "nothing connected", setup: narrow}, "motherboard", "X570 AORUS MASTER not connected"},
 		"error":                      {screen{state: "error"}, "kb7", "Error / Opening the sound of this PC failed"},
 		"on default settings":        {screen{state: "rest"}, "kb7", "On default settings"},
 		"not in use":                 {screen{state: "rest as is"}, "kb7", "Not in use by Commander"},
@@ -223,14 +223,14 @@ func TestPointerThatLeavesTheWindow(t *testing.T) {
 	p.tip("once the pointer left the window", "")
 }
 
-func TestExplanationOfTheStatusWords(t *testing.T) {
-	const words = "Adds a word next to a device that needs attention or isn't in use. A device that works has only its green dot."
-	const mark = `[data-key="about:sideStatusText"]`
+func TestExplanationOfASetting(t *testing.T) {
+	const words = "Installs new versions of plugins on the Commander plugins page, but never while a game is running. You can always go back to the previous version."
+	const mark = `[data-key="about:autoPlugins"]`
 	p := open(t, screen{})
 	p.visitTab("settings", "Settings:general")
-	p.setFocus(keyed("sideStatusText"))
+	p.setFocus(keyed("autoPlugins"))
 	p.press("Tab", 0)
-	p.focus("after the switch", "about:sideStatusText")
+	p.focus("after the switch", "about:autoPlugins")
 	same(t, "the explanation", p.say(".btip"), words)
 	var name string
 	p.js(`document.querySelector('`+mark+`').getAttribute("aria-label")`, &name)
@@ -239,9 +239,9 @@ func TestExplanationOfTheStatusWords(t *testing.T) {
 	p.click(mark)
 	p.forward(time.Second)
 	same(t, "the saves after a click on the mark", p.asked("saveSettings"), []string{})
-	p.click(keyed("sideStatusText"))
+	p.click(keyed("autoPlugins"))
 	p.forward(time.Second)
-	same(t, "the saves after a click on the switch", p.asked("saveSettings"), []string{`saveSettings {"sideStatusText":true}`})
+	same(t, "the saves after a click on the switch", p.asked("saveSettings"), []string{`saveSettings {"autoPlugins":true}`})
 }
 
 func TestDotsInAContrastTheme(t *testing.T) {

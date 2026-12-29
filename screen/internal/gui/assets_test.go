@@ -663,7 +663,7 @@ func TestSidebarRowsAreOneLine(t *testing.T) {
 	if strings.Contains(item, "flex-wrap: wrap;") {
 		t.Errorf(".nav-item %q still wraps", item)
 	}
-	for _, rule := range []string{`\.nav-item \.label`, `\.nav-item \.sub`, `\.runstate #status`} {
+	for _, rule := range []string{`\.nav-item \.label`, `\.runstate #status`} {
 		r := regexp.MustCompile(`(?s)\n` + rule + ` \{.*?\}`).FindString(css)
 		for _, want := range []string{"overflow: hidden;", "text-overflow: ellipsis;", "white-space: nowrap;"} {
 			if !strings.Contains(r, want) {
@@ -672,10 +672,8 @@ func TestSidebarRowsAreOneLine(t *testing.T) {
 		}
 	}
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
-	for _, want := range []string{"s.title = sub;", "statusText.title = text;"} {
-		if !strings.Contains(app, want) {
-			t.Errorf("app.js lacks %s", want)
-		}
+	if !strings.Contains(app, "statusText.title = text;") {
+		t.Error("app.js lacks statusText.title = text;")
 	}
 }
 

@@ -23,6 +23,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - KB7: Commander has now been tested with firmware 1.41 too, after an update from 1.39.
   The buttons and pictures stayed on the keyboard.
 
+### Removed
+- In Settings, under General, Show device status as text in the sidebar. Point at a device in the sidebar to see how it is doing.
+
 ### Fixed
 - Turning a plugin on or off after Commander couldn't read its settings could erase other plugins' switches.
 - On Windows, programs started by a plugin now end with it, so they can release its files before an update or removal.

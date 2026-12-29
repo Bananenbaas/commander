@@ -663,7 +663,6 @@
     checkDeviceUpdates: "Could not save",
     autoPlugins: "Could not save",
     hideDeviceUpdate: "Could not hide this update",
-    sideStatusText: "Could not save",
     theme: "Could not save",
     batteryTray: "Could not save",
     follow: "Could not save",
@@ -1593,7 +1592,7 @@
     return m;
   }
 
-  function navItem(page, label, sub) {
+  function navItem(page, label) {
     var b = el("button", "nav-item");
     b.type = "button";
     b.setAttribute("data-key", "nav:" + page);
@@ -1602,11 +1601,6 @@
     }
     b.appendChild(markSlot());
     b.appendChild(el("span", "label", label));
-    if (sub) {
-      var s = el("span", "sub", sub);
-      s.title = sub;
-      b.appendChild(s);
-    }
     b.addEventListener("click", function () {
       if (app.page === page) {
         return;
@@ -1672,9 +1666,9 @@
   //   "alert"  a warning triangle: something is wrong and the user must
   //            act. It pulses three times when its state appears.
   //
-  // The row says no words of its own, unless Settings has the status words
-  // on (WORD below). Every device's row opens the sidebar's one popover
-  // (rowtips.js), whose first line is the state: "Connected", "Error". While
+  // The row says no words of its own. Every device's row opens the sidebar's
+  // one popover (rowtips.js), whose first line is the state: "Connected",
+  // "Error". While
   // the name in the row is cut it has the name too: "My board error".
   var NOT_RESPONDING = " not responding";
   var ERROR = " error";
@@ -1684,33 +1678,19 @@
   var PROFILE_LINE = "Game profile: ";
   var BATTERY_LINE = "Battery: ";
 
-  // The status words a device's row shows after its name while Settings
-  // has "Show device status as text in the sidebar" on: one fixed list for
-  // every device, each picked with the mark from the same fields. A green
-  // dot has no word.
-  var WORD = {
-    notResponding: "not responding",
-    error: "error",
-    waiting: "waiting",
-    notConnected: "not connected",
-    notInUse: "not in use",
-    starting: "starting",
-    stopped: "stopped"
-  };
-
   function refusedMark(id) {
     var lines = refusedLines(id);
     if (!lines.length) {
       return null;
     }
     if (unanswered(id)) {
-      return { kind: "alert", lines: [deviceName(id) + NOT_RESPONDING].concat(lines.slice(1)), word: WORD.notResponding };
+      return { kind: "alert", lines: [deviceName(id) + NOT_RESPONDING].concat(lines.slice(1)) };
     }
-    return { kind: "alert", lines: [deviceName(id) + NOT_IN_USE].concat(lines), word: WORD.notInUse };
+    return { kind: "alert", lines: [deviceName(id) + NOT_IN_USE].concat(lines) };
   }
 
-  // kb7Mark is the KB7's mark from the state: its kind, the popover's lines,
-  // the first of which names the state, and the row's status word.
+  // kb7Mark is the KB7's mark from the state: its kind and the popover's lines,
+  // the first of which names the state.
   function kb7Mark() {
     var st = app.state || {};
     var kb = keyboard();
@@ -1721,14 +1701,14 @@
     if (st.failed || unplug) {
       var reason = capital(str(st.error));
       var lines = [deviceName("kb7") + ERROR].concat(reason || []);
-      return { kind: "alert", lines: unplug ? lines.concat([unplug]) : lines, word: WORD.error };
+      return { kind: "alert", lines: unplug ? lines.concat([unplug]) : lines };
     }
     if (st.phase === "applying" || st.reloading) {
       return { kind: "ok", lines: [status] };
     }
     if (kb.rest) {
       // On default settings, on factory settings, not in use by Commander.
-      return { kind: "off", lines: [status], word: WORD.notInUse };
+      return { kind: "off", lines: [status] };
     }
     if (st.phase === "running") {
       var refused = refusedMark("kb7");
@@ -1736,27 +1716,21 @@
         return refused;
       }
       if (kb.waiting === "replug") {
-        return { kind: "alert", lines: [deviceName("kb7") + NOT_RESPONDING].concat(replugHelp("kb7")), word: WORD.notResponding };
+        return { kind: "alert", lines: [deviceName("kb7") + NOT_RESPONDING].concat(replugHelp("kb7")) };
       }
       if (kb.waiting === "keyboard") {
-        return { kind: "off", lines: [status], word: WORD.notConnected };
+        return { kind: "off", lines: [status] };
       }
       if (str(kb.waiting)) {
         // Another program has the KB7: Swarm II, or the one named.
-        return { kind: "alert", lines: [status], word: WORD.waiting };
+        return { kind: "alert", lines: [status] };
       }
       if (kb.connected) {
         return { kind: "ok", lines: workingLines("kb7", true) };
       }
     }
     // Stopped; a rest Commander has not yet named; else Starting.
-    if (st.phase === "stopped") {
-      return { kind: "off", lines: [status], word: WORD.stopped };
-    }
-    if (st.phase === "resting") {
-      return { kind: "off", lines: [status], word: WORD.notInUse };
-    }
-    return { kind: "off", lines: [status], word: WORD.starting };
+    return { kind: "off", lines: [status] };
   }
 
   function workingLines(id, hasGameProfiles) {
@@ -1785,18 +1759,13 @@
       held = held(NAMES);
     }
     if (held && held.length) {
-      return { kind: "alert", lines: held, word: WORD.waiting };
+      return { kind: "alert", lines: held };
     }
     var refused = refusedMark(str(d.id));
     if (refused) {
       return refused;
     }
-    return { kind: "off", lines: [notConnectedText(str(d.id))], word: WORD.notConnected };
-  }
-
-  // showWords: Settings has "Show device status as text in the sidebar" on.
-  function showWords() {
-    return !!(app.settings && app.settings.sideStatusText === true);
+    return { kind: "off", lines: [notConnectedText(str(d.id))] };
   }
 
   var SVG_NS = "http://www.w3.org/2000/svg";
@@ -1851,18 +1820,11 @@
   // deviceRow is a device's row: one button with its mark and its name.
   // The mark is part of the row, as every row's column is: clicking it is
   // clicking the row. The state's words follow the name for a screen
-  // reader. With the status words on, the mark's word follows the name,
-  // muted and hidden from a screen reader, which hears the state once, as
-  // without the words.
+  // reader.
   function deviceRow(page, name, markOf) {
-    var item = navItem(page, name, "");
+    var item = navItem(page, name);
     var mark = markOf(page);
     var slot = item.firstChild;
-    if (mark.word && showWords()) {
-      var word = el("span", "sub", mark.word);
-      word.setAttribute("aria-hidden", "true");
-      item.appendChild(word);
-    }
     slot.classList.add(mark.kind);
     if (mark.kind === "alert") {
       slot.appendChild(triangleMark(page));
@@ -1902,7 +1864,7 @@
     kids = kids.concat(rowOrder.movable("profiles", games().map(function (g, i) {
       return profileRow("game:" + str(g.id), gameName(g), i === active);
     })));
-    kids.push(iconRow(navItem("new", "New", ""), plusMark()));
+    kids.push(iconRow(navItem("new", "New"), plusMark()));
     kids.push(noteLine("order:profiles"));
 
     kids.push(el("h2", "", "Devices"));
@@ -1916,8 +1878,8 @@
     kids.push(noteLine("order:devices"));
 
     kids.push(el("h2", "", "Commander"));
-    kids.push(attention.settingsRow(iconRow(navItem("settings", "Settings", ""), gearMark())));
-    kids.push(updatesRow(iconRow(navItem("updates", "Updates", ""), updatesMark(updateOffered()))));
+    kids.push(attention.settingsRow(iconRow(navItem("settings", "Settings"), gearMark())));
+    kids.push(updatesRow(iconRow(navItem("updates", "Updates"), updatesMark(updateOffered()))));
     kids.push(iconRow(helpItem(), helpMark()));
     kids.push(noteLine("openHelp"));
     rowTips.replaceRows(kids);
@@ -1957,7 +1919,7 @@
   var ACTIVE = "active";
 
   function profileRow(page, name, isActive) {
-    var item = navItem(page, name, "");
+    var item = navItem(page, name);
     if (isActive) {
       item.firstChild.appendChild(el("span", "bar"));
       item.appendChild(el("span", "sr-only", " " + ACTIVE));
@@ -3506,8 +3468,6 @@
     return row;
   }
 
-  var STATUS_WORDS_HELP = "Adds a word next to a device that needs attention or isn't in use. A device that works has only its green dot.";
-
   var BATTERY_HEADING = "System tray";
   var BATTERY_LABEL = "Battery";
   var BATTERY_SHOW = "Show it as";
@@ -3838,7 +3798,6 @@
     card.appendChild(window.CommanderDeviceUpdates.setting(s, toggle));
     card.appendChild(toggle("autoPlugins", "Update plugins automatically", !!s.autoPlugins, "autoPlugins",
       "Installs new versions of plugins on the Commander plugins page, but never while a game is running. You can always go back to the previous version."));
-    card.appendChild(toggle("sideStatusText", "Show device status as text in the sidebar", !!s.sideStatusText, "sideStatusText", STATUS_WORDS_HELP));
     general.appendChild(card);
 
     var look = el("section", "section half");
