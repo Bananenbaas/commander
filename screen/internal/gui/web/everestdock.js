@@ -9,7 +9,8 @@
     away: ["The media dock isn't attached.", "It will get your changes when you attach it."],
     last: function (menu) { return menu + " is the only menu that's on. Turn on another menu first."; },
     seconds: function (min, max) { return "Enter a time of " + min + " to " + max + " seconds."; },
-    saved: "Saved."
+    saved: "Saved.",
+    whole: "These settings are for the media dock itself. This applies to all game profiles."
   };
   var MENUS = [
     { id: "clock", name: "Clock" }, { id: "profile", name: "Profile" }, { id: "lighting", name: "Lighting mode" },
@@ -232,6 +233,7 @@
     var screen = screenCard(el, o.kit, page);
     var dock = el("div", "ldock leven evdock");
     var away = awayNotice(el);
+    var whole = el("p", "note", SAYS.whole);
     var status = el("p", "note");
     status.setAttribute("aria-live", "polite");
     dock.append(menus.node, screen.node);
@@ -348,7 +350,7 @@
       status.classList.toggle("error", !!ed.error);
       status.hidden = !line;
       F.setText(status, line);
-      return (b.connected && b.dock === "none" && !o.held() ? [away] : []).concat(pictures.node, dock, status);
+      return (b.connected && b.dock === "none" && !o.held() ? [away] : []).concat(whole, pictures.node, dock, status);
     }
 
     function saveEnded(res, settings) {

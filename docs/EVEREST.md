@@ -107,23 +107,30 @@ To write, send the answer just read with byte 3 = `01` and only bytes 5 and 7 to
 changed. The keyboard repeats the report with byte 3 = `01`, in up to about 800 ms.
 Base Camp sent byte 20 as `00` in some writes and as `02` in others, both with the
 number pad detached, and always sent byte 6 as `00`, also while a menu was open.
-Commander sends both back as read (not checked). The dock probably stores the
-settings (not checked), so Commander writes them once for a save, and once for a
-connection or when the dock is attached, only when the dock differs.
+Commander sends both back as read. On the dock this worked, also with a menu open:
+a new menu color was there at once, everything else stayed, and the color was
+still there after a replug. So the dock stores the settings. Commander writes
+them once for a save, and once for a connection or when the dock is attached,
+only when the dock differs.
+
+The screensaver doesn't start while a value of PC Info is open. From the main
+menu it does.
 
 ## The media dock's clock and values
 
 - Clock: `11 84 00 01 00 00 MM DD hh mm ss AA BB`, each a plain number. AA BB went
   from `00 00` to `01 00`, `01 01`, and `00 01` while the clock was changed in
   Base Camp, and `00 01` was analog. So AA and BB can be two settings of their own.
-  Commander sends `01 00` for digital, which is not checked, and `00 01` for analog.
+  Commander sends `01 00` for digital, which shows the time and the date, and
+  `00 01` for analog. The dock shows a new form the next time its clock opens.
 - PC values: `11 81 KK 00 VV`, once a second while the dock shows them. KK is 00 CPU,
   01 GPU, 02 disk, 03 internet, 04 memory. VV is a percentage. Base Camp sent only 00
   and 01 for disk and 00 for internet, so their unit is not checked. Commander sends
   how busy the disks are, and the share of the fastest connection's speed in use.
 - Volume: `11 83 00 00 VV` in percent. Base Camp sent it once, when the dock opened
   its volume. Commander sends it then and when it changes.
-- Our capture has no answers to these three, so Commander waits for none. Base Camp
+- The keyboard repeats a clock report after 64 to 85 ms and a PC value after 2 ms.
+  Commander doesn't wait for it. A CPU value of 50 percent showed at once. Base Camp
   sent `11 80 00 00 01` and an empty `11 84` before a clock, and an empty `11 81`
   around the first values. Commander sends neither.
 

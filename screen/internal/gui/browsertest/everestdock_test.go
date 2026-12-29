@@ -13,12 +13,12 @@ import (
 const (
 	dockUnsaved = "You have unsaved changes in Media dock. / Save / Discard"
 	dockAway    = "The media dock isn't attached. / It will get your changes when you attach it."
-	dockNote    = "#main .evpanel > .note"
+	dockNote    = "#main .evpanel > .note[aria-live]"
 )
 
 func init() {
 	notCompared = append(notCompared, "TestEverestDock", "TestEverestDockPictures", "TestEverestDockLastMenu", "TestEverestDockSeconds",
-		"TestEverestDockFirstSave", "TestEverestDockSaves", "TestEverestDockNotices", "TestEverestDockLayout")
+		"TestEverestDockFirstSave", "TestEverestDockSaves", "TestEverestDockNotices", "TestEverestDockLayout", "TestEverestDockKeepsTheProfiles")
 }
 
 func dockSettings(changes object) object {
@@ -69,7 +69,7 @@ func (p *page) dials() []string {
 func TestEverestDock(t *testing.T) {
 	p := dockPage(t, screen{}, nil, nil)
 	same(t, "the tabs", p.namesIn("#main .tabs .tab"), []string{"Lighting", "Media dock"})
-	p.pluginFact("no profiles", `!document.querySelector("#main .chips")`)
+	same(t, "the note", strings.Count(p.say("#main .evpanel"), "These settings are for the media dock itself. "+allProfiles), 1)
 	same(t, "the cards", p.namesIn("#main .evdock h2"), []string{"Menu", "Clock and screen"})
 	same(t, "the menus", p.namesIn("#main .evmenus .evmenuname"), []string{"Clock", "Profile", "Lighting mode", "Volume", "Brightness", "PC Info"})
 	var choices []string
@@ -91,7 +91,7 @@ func TestEverestDock(t *testing.T) {
 	same(t, "said", p.say(dockNote), "Saved to the Everest Max.")
 	p.click(keyed("tab:everest:lighting"))
 	p.forward(time.Second)
-	p.pluginFact("the profiles", `!!document.querySelector("#main .chips") && !document.querySelector("#main .evdial")`)
+	p.pluginFact("the profiles", `!document.querySelector("#main .evdial")`)
 }
 
 func TestEverestDockPictures(t *testing.T) {
@@ -278,5 +278,24 @@ func TestEverestDockLayout(t *testing.T) {
 				p.noFaintColors(theme)
 			})
 		}
+	}
+}
+
+func TestEverestDockKeepsTheProfiles(t *testing.T) {
+	for _, width := range []int{900, 1440} {
+		p := everestPage(t, screen{width: width, height: 1000})
+		row, was := p.profileRow(), p.heading()
+		same(t, "the row on Lighting", strings.Join(row, ", "), "Desktop, Space Trader now shown, Deep Dive, Music")
+		p.visitTab("everest", "everest:dock")
+		same(t, "the row on Media dock", p.profileRow(), row)
+		for what, now := range p.heading() {
+			same(t, what+" on Media dock", now, was[what])
+		}
+		p.click(keyed("everest:game:profiles/music.toml"))
+		p.forward(time.Second)
+		same(t, "the tab after another profile", p.seen().Tab, "everest:dock")
+		p.visitTab("everest", "everest:lighting")
+		same(t, "the profile on Lighting", p.attribute(keyed("everest:game:profiles/music.toml"), "aria-pressed"), "true")
+		p.notShown("the note on Lighting", allProfiles)
 	}
 }

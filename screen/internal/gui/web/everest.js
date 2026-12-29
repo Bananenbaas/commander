@@ -409,10 +409,7 @@
       }
       window.CommanderCommon.profileChips(chips, el, DEVICE, list, pg.game, board().connected && board().active,
         names.inSentence(DEVICE), profile);
-      if (pg.tab === "lighting") {
-        kids.push(chips);
-      }
-      kids.push(tabs, panel);
+      kids.push(chips, tabs, panel);
       panel.setAttribute("aria-labelledby", "tab-everest-" + pg.tab);
       window.CommanderCommon.replaceKeeping(node, kids);
       var line = pg.error || pg.note;
