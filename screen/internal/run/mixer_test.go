@@ -143,8 +143,8 @@ func TestMixerSendsListAndLevels(t *testing.T) {
 			"list SystemVolume|Steam|Opera", "programs 1-2: 42 100", "programs 3-4: 0 0", "system 50",
 			"poll", "poll", "close",
 		})...)
-		if a.reads != 2 {
-			h.t.Errorf("%d reads of the sessions, want 2: one for the list, one for the levels", a.reads)
+		if a.reads != 4 {
+			h.t.Errorf("%d reads of the sessions, want 4: one for the list, one for each frame with levels", a.reads)
 		}
 	})
 }
@@ -170,10 +170,30 @@ func TestMixerLevelsWaitAfterList(t *testing.T) {
 				t.Errorf("list %d at %v, want %v", i, at[0], list)
 			}
 			for j, f := range at[1:] {
-				if f != list+600*time.Millisecond {
-					t.Errorf("list %d: frame %d at %v, want %v", i, j, f, list+600*time.Millisecond)
+				if want := list + busyGap + time.Duration(j)*50*time.Millisecond; f != want {
+					t.Errorf("list %d: frame %d at %v, want %v", i, j, f, want)
 				}
 			}
+		}
+	})
+}
+
+func TestNoTwoLevelFramesWithoutAPause(t *testing.T) {
+	test(t, func(h *harness) {
+		a := newAudio(h, 50, prog("a", "Steam", 42), prog("b", "Opera", 100), prog("c", "Grover", 80))
+		h.scripts = [][]item{{idleFor(4500 * time.Millisecond), event(proto.ProfileChanged{Profile: 2}), event(proto.Redraw{View: 0x20})}}
+		h.onPoll[4] = func() {
+			a.change(func(a *fakeAudio) { a.progs[0].Level, a.progs[2].Level, a.sys.Level = 10, 20, 30 })
+		}
+		h.onPoll[6] = h.cancel
+		h.run(testConfig())
+		for i := 1; i < len(h.mixAt); i++ {
+			if gap := h.mixAt[i] - h.mixAt[i-1]; gap < 50*time.Millisecond {
+				t.Errorf("frames %d and %d are %v apart, want at least 50ms", i-1, i, gap)
+			}
+		}
+		if len(h.mixAt) != 10 {
+			t.Errorf("%d writes at %v, want 10: the list and three times three levels", len(h.mixAt), h.mixAt)
 		}
 	})
 }
@@ -318,8 +338,8 @@ func TestMixerAudioErrorLoggedOnce(t *testing.T) {
 			"poll", "close",
 		})...)
 		h.wantLogged(1, "no output device")
-		if a.reads != 4 {
-			h.t.Errorf("%d reads, want 4: one at the start, one per change and one for the levels after the list", a.reads)
+		if a.reads != 6 {
+			h.t.Errorf("%d reads, want 6: one at the start, one per change and one for each frame with levels after the list", a.reads)
 		}
 	})
 }

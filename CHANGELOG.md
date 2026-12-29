@@ -36,6 +36,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 - KB7: the lighting comes back sooner after you switch profiles. Commander no longer sends the list of programs for the volume mixer again at every switch.
+- KB7: the volume mixer on its screen shows the right system volume and the right volume of every program. The system volume could stay at 0, and the third and fourth program at 50.
 - Turning a plugin on or off after Commander couldn't read its settings could erase other plugins' switches.
 - On Windows, programs started by a plugin now end with it, so they can release its files before an update or removal.
 

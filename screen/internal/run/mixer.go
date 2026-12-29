@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/audio"
 	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/keyboard"
@@ -35,6 +36,8 @@ const mixBackoff = 5 * time.Second
 
 const mixSettle = 600 * time.Millisecond
 
+const levelGap = 50 * time.Millisecond
+
 const (
 	mixRead = iota
 	mixSet
@@ -53,15 +56,21 @@ type mixer struct {
 	reads   int
 	shown   []string
 	list    []string
-	sys     *[64]byte
+	sent    [3]*[64]byte
+	isNews  bool
 	muted   bool
 	levels  []int
 	logged  [mixKinds]bool
 }
 
+func (m *mixer) forget() {
+	m.sent, m.levels, m.isNews = [3]*[64]byte{}, nil, true
+}
+
 func (l *loop) resetMixer() {
 	m := &l.mix
-	m.list, m.sys, m.levels = nil, nil, nil
+	m.list = nil
+	m.forget()
 	m.dirty = m.audio != nil
 }
 
@@ -111,7 +120,8 @@ func (l *loop) mixStep(ctx context.Context) {
 	m.logged[mixRead] = false
 	progs = l.pickPrograms(progs)
 	if err := l.sendMixer(mk, sys, progs); err != nil {
-		m.list, m.sys, m.levels = nil, nil, nil
+		m.list = nil
+		m.forget()
 		if errors.Is(err, keyboard.ErrStreamStalled) || errors.Is(err, device.ErrDisconnected) || errors.Is(err, device.ErrClosed) {
 			l.logf("writing the mixer page: %v; opening the keyboard again", err)
 			l.drop(ctx)
@@ -185,7 +195,8 @@ func (l *loop) sendMixer(mk mixerKeyboard, sys Session, progs []Session) error {
 		if err != nil {
 			return err
 		}
-		m.list, m.sys, m.levels = nil, nil, nil
+		m.list = nil
+		m.forget()
 		err = mk.WriteMixerList(b)
 		m.settled, m.owed = l.now().Add(mixSettle), true
 		if err != nil {
@@ -196,31 +207,29 @@ func (l *loop) sendMixer(mk mixerKeyboard, sys Session, progs []Session) error {
 		return nil
 	}
 	m.shown = ids
-	frames := proto.ProgramLevelFrames(levels)
-	var old [][64]byte
-	if m.levels != nil {
-		old = proto.ProgramLevelFrames(m.levels)
+	m.levels, m.muted = levels, sys.Muted
+	frames := append(proto.ProgramLevelFrames(levels), proto.SystemLevelFrame(sys.Level, sys.Muted))
+	i := slices.IndexFunc(frames, func(f [64]byte) bool { return !m.has(f) })
+	if i < 0 {
+		return nil
 	}
-	for i, f := range frames {
-		if old != nil && old[i] == f {
-			continue
-		}
-		if err := mk.SendFrame(f); err != nil {
-			m.levels = nil
-			return err
-		}
+	if err := mk.SendFrame(frames[i]); err != nil {
+		return err
 	}
-	m.levels = levels
-	f := proto.SystemLevelFrame(sys.Level, sys.Muted)
-	if m.sys == nil || *m.sys != f {
-		if err := mk.SendFrame(f); err != nil {
-			return err
-		}
-		m.sys, m.muted = &f, sys.Muted
+	m.sent[i] = &frames[i]
+	m.after = l.now().Add(levelGap)
+	if slices.ContainsFunc(frames, func(f [64]byte) bool { return !m.has(f) }) {
+		m.dirty = true
+	} else if m.isNews {
+		m.isNews = false
+		appdata.Detailf("KB7: sent the volumes for the mixer: system %d%%, programs %v", sys.Level, levels)
 	}
 	return nil
 }
 
+func (m *mixer) has(f [64]byte) bool {
+	return slices.ContainsFunc(m.sent[:], func(was *[64]byte) bool { return was != nil && *was == f })
+}
 func (l *loop) systemSlide(ev proto.SystemSlide) {
 	m := &l.mix
 	if _, ok := l.mixerKB(); !ok {
@@ -232,9 +241,9 @@ func (l *loop) systemSlide(ev proto.SystemSlide) {
 		return
 	}
 	m.logged[mixSet] = false
-	if m.sys != nil {
+	if m.sent[2] != nil {
 		f := proto.SystemLevelFrame(v, m.muted)
-		m.sys = &f
+		m.sent[2] = &f
 	}
 }
 
@@ -251,6 +260,9 @@ func (l *loop) programSlide(ev proto.ProgramSlide) {
 	m.logged[mixSet] = false
 	if ev.Row <= len(m.levels) {
 		m.levels[ev.Row-1] = v
+		if at := (ev.Row - 1) / 2; m.sent[at] != nil {
+			m.sent[at] = &proto.ProgramLevelFrames(m.levels)[at]
+		}
 	}
 }
 
@@ -261,7 +273,7 @@ func (l *loop) mixRedraw() {
 	if m.audio == nil {
 		return
 	}
-	m.sys, m.levels = nil, nil
+	m.forget()
 	m.dirty = true
 	if drawn := l.now().Add(mixSettle); drawn.After(m.after) {
 		m.after = drawn
