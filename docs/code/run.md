@@ -49,6 +49,10 @@ that could correct a wrong one.
 - `lightsFirst`: a new mixer list waits for the last set, and for one set after
   every list (`mixer.owed`). Each list holds the lighting back for `mixSettle`,
   so names that keep changing would otherwise keep the lighting away.
+- `activate` sends the levels again after a profile switch, but not the mixer
+  list: the KB7 keeps one list for all profiles, and Swarm II doesn't send it
+  then either. A list after every switch kept the lighting away for 750 ms.
+  Only a connect (`resetMixer`) and other names write it.
 - `settle` is the same wait when `run` stops or leaves the keyboard to Swarm
   II. The loop no longer runs then, so it reads the events itself and follows
   only the profile and the brightness. Touches are dropped, as the actions have

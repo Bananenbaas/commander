@@ -637,6 +637,7 @@ func (l *loop) connect(ctx context.Context) {
 	}
 	l.openMsg = ""
 	l.kb = kb
+	l.resetMixer()
 	l.stored, l.levels = map[byte]*proto.LightPayload{}, map[byte]int{}
 	if !l.release(ctx) {
 		return

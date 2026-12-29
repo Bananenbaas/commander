@@ -376,7 +376,7 @@ func TestMixerAgainAfterSwitchAndReconnect(t *testing.T) {
 		h.run(testConfig())
 		sent := []string{"list SystemVolume|Steam", "programs 1-2: 42 0", "programs 3-4: 0 0", "system 50"}
 		h.want(logOf(startLog, sent, []string{"close", "poll", "open", "notify", "fresh 0", "poll"}, sent,
-			[]string{"poll", "switch 2"}, sent, []string{"poll", "poll", "close"})...)
+			[]string{"poll", "switch 2"}, sent[1:], []string{"poll", "poll", "close"})...)
 	})
 }
 
@@ -492,7 +492,7 @@ func TestLightingWaitsAfterTheMixerList(t *testing.T) {
 				a.change(func(a *fakeAudio) { a.progs = append(a.progs, prog("b", "Opera", 100)) })
 			}
 		}},
-		{"to a game and back", 3, func(h *harness, a *fakeAudio) {
+		{"to a game and back", 1, func(h *harness, a *fakeAudio) {
 			h.onPoll[3] = func() { h.running[game] = true }
 			h.onPoll[5] = func() { h.running[game] = false }
 		}},
@@ -522,6 +522,29 @@ func TestLightingWaitsAfterTheMixerList(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestASwitchOnTheKeyboardWritesNoListAndHoldsNoLighting(t *testing.T) {
+	test(t, func(h *harness) {
+		newAudio(h, 50, prog("a", "Steam", 42))
+		cfg := litConfig(t)
+		h.lit(cfg)
+		h.busyAfterAList()
+		var back time.Duration
+		h.onPoll[4] = func() {
+			h.push(event(proto.ProfileChanged{Profile: 2}), idleFor(time.Second), event(proto.ProfileChanged{Profile: 0}))
+			back = time.Since(h.start) + time.Second
+		}
+		h.onPoll[7] = h.cancel
+		h.run(cfg)
+		if len(h.listAt) != 1 {
+			t.Errorf("mixer lists at %v, want only the one of the start", h.listAt)
+		}
+		if set := h.setAfter(back + 1); set > back+3*frameGap {
+			t.Errorf("the lighting went on %v after the switch, want at most %v", set-back, 3*frameGap)
+		}
+		h.wantLogged(0, "acknowledgement")
+	})
 }
 
 func TestLastLightingWaitsAfterTheMixerList(t *testing.T) {

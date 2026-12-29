@@ -35,6 +35,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - In Settings, under General, Show device status as text in the sidebar. Point at a device in the sidebar to see how it is doing.
 
 ### Fixed
+- KB7: the lighting comes back sooner after you switch profiles. Commander no longer sends the list of programs for the volume mixer again at every switch.
 - Turning a plugin on or off after Commander couldn't read its settings could erase other plugins' switches.
 - On Windows, programs started by a plugin now end with it, so they can release its files before an update or removal.
 

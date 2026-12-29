@@ -393,7 +393,7 @@ func (l *loop) readLights() error {
 }
 
 func (l *loop) activate(ctx context.Context) bool {
-	l.resetMixer()
+	l.mixRedraw()
 	if l.eng == nil {
 		return true
 	}
