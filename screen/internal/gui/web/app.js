@@ -132,6 +132,7 @@
     var mouseWas = !!(device("g703") && device("g703").connected);
     var refusedWas = refusedLines("g703").join(" ");
     app.state = state;
+    receivePlugins(state.plugins);
     app.stateError = "";
     noticeState();
     owedState();
@@ -717,6 +718,9 @@
     delete app.notes[key];
     render();
     function took(result) {
+      if (name === "setPlugin" && app.busy[key] !== ended) {
+        return false;
+      }
       app.busy[key] = false;
       delete app.notes[key];
       done(result);
@@ -724,6 +728,9 @@
       return true;
     }
     function failed(err) {
+      if (name === "setPlugin" && app.busy[key] !== ended) {
+        return false;
+      }
       app.busy[key] = false;
       var message = key === "checkUpdate" && lostConnection(err.message) ? NOT_CHECKED : plainError(leads[key] || "Something went wrong", err);
       setNote(key, key === "checkDeviceUpdate" ? window.CommanderDeviceUpdates.failed : message, true);
@@ -1614,7 +1621,7 @@
           // Commander looks for plugins again: a folder added since shows.
           run("plugins", "plugins", undefined, function (res) {
             if (res && Array.isArray(res.plugins) && app.state) {
-              app.state.plugins = res.plugins;
+              receivePlugins(res.plugins);
             }
           });
         } else if (page === "updates") {
@@ -3865,6 +3872,17 @@
     }, [question.changed === true ? PLUGIN_CHANGED : "", PLUGIN_QUESTION_MORE]);
   }
 
+  function receivePlugins(list) {
+    app.state.plugins = Array.isArray(list) ? list : [];
+    Object.keys(leads).forEach(function (key) {
+      if (key.startsWith("plugin:") && !app.state.plugins.some(function (p) { return p && "plugin:" + p.id === key; })) {
+        delete app.notes[key];
+        delete app.busy[key];
+        delete leads[key];
+      }
+    });
+  }
+
   // setPlugin switches the plugin on or off; files is the files of the
   // question the user answered just now, "" without an answer. Commander
   // answers with a question when it has no yes for the plugin's files.
@@ -3873,7 +3891,7 @@
     leads[key] = on ? "Could not turn on the plugin" : "Could not turn off the plugin";
     run(key, "setPlugin", { id: id, on: on, files: files }, function (res) {
       if (res && Array.isArray(res.plugins) && app.state) {
-        app.state.plugins = res.plugins;
+        receivePlugins(res.plugins);
       }
       if (res && res.question) {
         askPlugin(id, res.question);
@@ -3889,7 +3907,7 @@
       receive: function (result) {
         app.state.pluginUpdates = result;
         if (Array.isArray(result.installed)) {
-          app.state.plugins = result.installed;
+          receivePlugins(result.installed);
         }
       }
     };
@@ -3922,7 +3940,7 @@
       if (app.busy[key]) {
         sw.setAttribute("aria-busy", "true");
       }
-      if (app.busy[key] || ui.locked) {
+      if (p.unfinished || app.busy[key] || ui.locked) {
         sw.setAttribute("aria-disabled", "true");
       }
       var track = el("span", "track");
@@ -3930,7 +3948,7 @@
       sw.appendChild(track);
       sw.appendChild(el("span", "", p.on ? "On" : "Off"));
       sw.addEventListener("click", function () {
-        if (app.busy[key] || ui.locked) {
+        if (p.unfinished || app.busy[key] || ui.locked) {
           return;
         }
         setPlugin(p.id, !p.on, "");

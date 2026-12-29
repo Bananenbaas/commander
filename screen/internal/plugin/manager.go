@@ -90,20 +90,21 @@ type Options struct {
 }
 
 type Info struct {
-	ID        string   `json:"id"`
-	Listed    bool     `json:"listed"`
-	Installed string   `json:"installed"`
-	Name      string   `json:"name"`
-	On        bool     `json:"on"`
-	Asked     bool     `json:"asked"`
-	Status    string   `json:"status"`
-	Log       string   `json:"log"`
-	Values    []Named  `json:"values"`
-	Actions   []Named  `json:"actions"`
-	Signals   []Named  `json:"signals"`
-	Held      []string `json:"held,omitempty"`
-	Off       string   `json:"off,omitempty"`
-	Unseen    string   `json:"unseen,omitempty"`
+	ID         string   `json:"id"`
+	Listed     bool     `json:"listed"`
+	Installed  string   `json:"installed"`
+	Name       string   `json:"name"`
+	On         bool     `json:"on"`
+	Asked      bool     `json:"asked"`
+	Status     string   `json:"status"`
+	Unfinished bool     `json:"unfinished,omitempty"`
+	Log        string   `json:"log"`
+	Values     []Named  `json:"values"`
+	Actions    []Named  `json:"actions"`
+	Signals    []Named  `json:"signals"`
+	Held       []string `json:"held,omitempty"`
+	Off        string   `json:"off,omitempty"`
+	Unseen     string   `json:"unseen,omitempty"`
 }
 
 type Manager struct {
@@ -113,6 +114,7 @@ type Manager struct {
 	mu           sync.Mutex
 	plugins      map[string]*plug
 	entries      map[string]Entry
+	settingsErr  error
 	allowed      map[string]string
 	asks         bool
 	filesChanged map[string]bool
@@ -234,7 +236,7 @@ func (m *Manager) Start() {
 		entries = m.scrub(entries, allowed)
 	}
 	m.mu.Lock()
-	m.entries = entries
+	m.entries, m.settingsErr = entries, err
 	m.allowed, m.asks = allowed, asks
 	m.mu.Unlock()
 	if !m.recoverUpdates() {
@@ -377,6 +379,10 @@ func (m *Manager) List() []Info {
 			Values: []Named{}, Actions: []Named{}, Signals: []Named{}, Held: m.heldLocked(p.man.ID),
 			Off: whyOff(p.status), Unseen: m.unseenLocked(p),
 		}
+		if p.man.ID == m.updates.broken {
+			in.Unfinished = true
+			in.Status = unfinished
+		}
 		if p.offers != nil {
 			in.Values = append(in.Values, p.offers.Values...)
 			in.Actions = append(in.Actions, p.offers.Actions...)
@@ -441,6 +447,10 @@ func (m *Manager) SetOn(id string, on bool, yes string) (*Question, error) {
 	if p == nil || m.closed {
 		m.mu.Unlock()
 		return nil, ErrUnknown
+	}
+	if id == m.updates.broken {
+		m.mu.Unlock()
+		return nil, errors.New(unfinished)
 	}
 	allowed, dir := m.allowed[id], p.man.Dir
 	changed := allowed != "" || m.filesChanged[id]

@@ -33,6 +33,13 @@ func (m *Manager) forgetPlugin(id string, install bool) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	next := maps.Clone(m.entries)
+	if m.settingsErr != nil {
+		var err error
+		next, err = LoadSettings(m.o.Dir)
+		if err != nil {
+			return err
+		}
+	}
 	delete(next, id)
 	if install {
 		next[id] = Entry{New: true}
@@ -47,7 +54,7 @@ func (m *Manager) forgetPlugin(id string, install bool) error {
 	if err := SaveSettings(m.o.Dir, next); err != nil {
 		return err
 	}
-	m.entries = next
+	m.entries, m.settingsErr = next, nil
 	delete(m.allowed, id)
 	delete(m.allowed, backupConsent+id)
 	delete(m.filesChanged, id)
@@ -74,12 +81,12 @@ func (r *replacement) install(ctx context.Context, s pluginupdate.Store, id stri
 		return m.undoMembership(x, err)
 	}
 	if err = x.Finish(); err != nil {
-		return m.unfinishedMembership(id, err)
+		err = m.unfinishedMembership(id, err)
 	}
 	m.mu.Lock()
 	m.plugins[id] = p
 	m.mu.Unlock()
-	return nil
+	return err
 }
 
 func (m *Manager) RemovePlugin(ctx context.Context, id string) error {

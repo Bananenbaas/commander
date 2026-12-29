@@ -212,3 +212,116 @@ func TestAvailableByName(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestRecoveryReadsSettingsAgain(t *testing.T) {
+	for _, retry := range []bool{false, true} {
+		dir := fakeDir(t, "normal", false)
+		s := New(Options{Dir: dir}).updateStore()
+		x, err := s.BeginMembership("fake", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := x.Apply(); err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(dir, Folder, SettingsFile)
+		if err := os.WriteFile(path, []byte("["), 0600); err != nil {
+			t.Fatal(err)
+		}
+		other := Entry{On: true, Seen: "files"}
+		m := New(Options{Dir: dir, Consent: &memStore{}, Logf: func(format string, args ...any) {
+			if retry && strings.Contains(format, "cannot be read") {
+				if err := SaveSettings(dir, map[string]Entry{"fake": {}, "other": other}); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}})
+		m.Start()
+		m.Close()
+		journal := filepath.Join(dir, "backup", "plugin-update.json")
+		if !retry {
+			if read(t, path) != "[" || m.updates.broken != "fake" {
+				t.Error("overwrote unreadable settings or released the plugin")
+			}
+			if _, err := os.Stat(journal); err != nil {
+				t.Error(err)
+			}
+			continue
+		}
+		got, err := LoadSettings(dir)
+		if err != nil || len(got) != 1 || got["other"] != other {
+			t.Errorf("after retry: %v, %v", got, err)
+		}
+		if _, err := os.Stat(journal); !errors.Is(err, os.ErrNotExist) {
+			t.Error("journal after retry", err)
+		}
+	}
+}
+
+func TestUnfinishedRemovalStopsTheSwitch(t *testing.T) {
+	dir := fakeDir(t, "normal", true)
+	m, lg := start(t, dir, Options{})
+	waitFor(t, "running", lg, func() bool { return info(m, "fake").Status == StatusRunning })
+	path := filepath.Join(dir, Folder, SettingsFile)
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, 0700); err != nil {
+		t.Fatal(err)
+	}
+	err := m.RemovePlugin(t.Context(), "fake")
+	in := info(m, "fake")
+	if err == nil || in.On || !in.Unfinished || in.Status != unfinished || m.PluginUpdates().Plugins["fake"].Error != err.Error() {
+		t.Errorf("after removal: %+v, %v", in, err)
+	}
+	if _, err := m.SetOn("fake", true, ""); err == nil || err.Error() != unfinished {
+		t.Errorf("switch: %v", err)
+	}
+}
+
+func TestWithdrawnInstallError(t *testing.T) {
+	m, _ := fakeUpdate(t, false, false, "normal")
+	if err := m.RemovePlugin(t.Context(), "fake"); err != nil {
+		t.Fatal(err)
+	}
+	source := m.o.UpdateSource
+	for _, list := range []string{"[]", `[{"id":"fake","name":"Game","repo":"https://github.com/org/game"}]`} {
+		m.o.UpdateSource = func(context.Context, string) (io.ReadCloser, error) {
+			return io.NopCloser(strings.NewReader(list)), nil
+		}
+		err := m.InstallPlugin(t.Context(), "fake", "v1.1.0")
+		got := m.PluginUpdates().Available
+		if err == nil || len(got) != 1 || got[0].Name != "Game" || got[0].Error != err.Error() || got[0].Version != "" {
+			t.Fatalf("withdrawn: %v, %v", got, err)
+		}
+		m.o.UpdateSource = source
+		if err := m.CheckPluginUpdates(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if got := m.PluginUpdates().Available; len(got) != 1 || got[0].Error != "" {
+			t.Fatal(got)
+		}
+	}
+}
+
+func TestUnfinishedInstallStopsTheSwitch(t *testing.T) {
+	m, _ := fakeUpdate(t, false, false, "normal")
+	if err := m.RemovePlugin(t.Context(), "fake"); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(m.o.Dir, Folder, SettingsFile)
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, 0700); err != nil {
+		t.Fatal(err)
+	}
+	err := m.InstallPlugin(t.Context(), "fake", "v1.1.0")
+	in := info(m, "fake")
+	if err == nil || in.On || !in.Unfinished || in.Status != unfinished {
+		t.Fatalf("after installation: %+v, %v", in, err)
+	}
+	if _, err := m.SetOn("fake", true, ""); err == nil || err.Error() != unfinished {
+		t.Errorf("switch: %v", err)
+	}
+}

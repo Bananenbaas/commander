@@ -36,6 +36,7 @@ type updateState struct {
 
 type updateProgress struct {
 	action  string
+	name    string
 	message string
 }
 
@@ -138,7 +139,7 @@ func (m *Manager) offerLocked(p *plug) UpdateInfo {
 	r, needs := e.Choose(p.release.installed, m.o.Version)
 	h := p.release.history
 	return UpdateInfo{
-		Fresh: m.entries[id].New, Listed: listed, Installed: p.release.installed, Available: r.Version, Date: r.Date, Changes: append([]string{}, r.Changes...),
+		Fresh: m.entries[id].New && id != m.updates.broken, Listed: listed, Installed: p.release.installed, Available: r.Version, Date: r.Date, Changes: append([]string{}, r.Changes...),
 		NeedsCommander: needs, Previous: p.release.previous, UpdatedFrom: h.From, NewIcons: h.Changed,
 		Action: m.updates.progress[id].action, Busy: m.updates.busy == id, Error: m.updates.progress[id].message,
 	}
@@ -172,6 +173,14 @@ func (m *Manager) PluginUpdates() Updates {
 			ID: id, Name: e.Name, Description: e.Description, Version: r.Version,
 			NeedsCommander: needs, Busy: m.updates.busy == id, Error: m.updates.progress[id].message,
 		})
+	}
+	for id, step := range m.updates.progress {
+		if step.action != "install" || step.message == "" || have[strings.ToLower(id)] {
+			continue
+		}
+		if len(m.updates.catalog.Entries[id].Releases) == 0 {
+			out.Available = append(out.Available, AvailablePlugin{ID: id, Name: step.name, Error: step.message})
+		}
 	}
 	sort.Slice(out.Available, func(i, j int) bool {
 		a, b := out.Available[i], out.Available[j]
@@ -229,7 +238,18 @@ func (m *Manager) operate(ctx context.Context, id, action string, work func(cont
 	ctx, cancel := context.WithCancel(ctx)
 	m.updates.cancel = cancel
 	m.updates.busy = id
-	m.updates.progress[id] = updateProgress{action: action}
+	if action == "check" {
+		for key, step := range m.updates.progress {
+			if step.action == "install" {
+				delete(m.updates.progress, key)
+			}
+		}
+	}
+	step := updateProgress{action: action}
+	if action == "install" {
+		step.name = m.updates.catalog.Entries[id].Name
+	}
+	m.updates.progress[id] = step
 	m.mu.Unlock()
 	defer cancel()
 	m.changed()
@@ -240,7 +260,8 @@ func (m *Manager) operate(ctx context.Context, id, action string, work func(cont
 	if err == nil {
 		delete(m.updates.progress, id)
 	} else {
-		m.updates.progress[id] = updateProgress{action: action, message: err.Error()}
+		step.message = err.Error()
+		m.updates.progress[id] = step
 	}
 	m.mu.Unlock()
 	m.changed()
@@ -278,8 +299,8 @@ func (m *Manager) refreshList(ctx context.Context) error {
 	}
 	m.mu.Lock()
 	m.updates.catalog = catalog
-	for id := range m.updates.progress {
-		if id != m.updates.busy && (id == "" || m.updates.progress[id].action != "remove") {
+	for id, step := range m.updates.progress {
+		if id != m.updates.busy && step.action != "remove" && step.action != "install" {
 			delete(m.updates.progress, id)
 		}
 	}

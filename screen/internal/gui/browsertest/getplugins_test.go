@@ -174,3 +174,63 @@ func TestLaterPluginAnswers(t *testing.T) {
 	same(t, "the next tile", p.say(keyed("installPlugin:different")), "Install")
 	p.pluginFact("late error ignored", `!document.querySelector(".get-plugins .error")`)
 }
+
+func TestUnfinishedPluginSwitch(t *testing.T) {
+	setup := getSetup(true)
+	first := setup["state"].(object)["plugins"].([]object)[0]
+	first["unfinished"] = true
+	first["on"] = false
+	first["status"] = "An earlier update couldn't be finished. Restart Commander to try again."
+	p := open(t, screen{setup: setup})
+	p.visitTab("settings", "Settings:plugins")
+	key := keyed("plugin:sc")
+	same(t, "held", p.attribute(key, "aria-disabled"), "true")
+	p.click(key)
+	p.forward(time.Second)
+	p.pluginFact("no switch call", `!standIn.calls.some(c => c.call === "setPlugin")`)
+}
+
+func TestWithdrawnInstallInSettings(t *testing.T) {
+	p := open(t, screen{setup: getSetup(true)})
+	p.visitTab("settings", "Settings:plugins")
+	message := "Could not install. That version isn't on offer anymore."
+	p.next("installPlugin", object{"wait": true, "error": message})
+	p.click(keyed("installPlugin:weather"))
+	data := object{"checked": "later", "plugins": object{}, "available": []object{{"id": "weather", "name": "Weather", "error": message}}}
+	p.js("standIn.pluginUpdates("+text(t, data)+")", nil)
+	p.release("installPlugin", 1)
+	p.forward(time.Second)
+	same(t, "error", p.say(".get-plugins .note.error"), message)
+	p.pluginFact("name without install", `document.querySelector(".get-plugins .plugin-name").textContent === "Weather" && !document.querySelector('[data-key="installPlugin:weather"]')`)
+}
+
+func TestSwitchErrorsAfterRemoval(t *testing.T) {
+	setup := getSetup(true)
+	list := setup["state"].(object)["plugins"].([]object)
+	p := open(t, screen{setup: setup})
+	p.visitTab("settings", "Settings:plugins")
+	key := keyed("plugin:sc")
+	for _, late := range []bool{false, true} {
+		p.next("setPlugin", object{"error": "setPlugin: the drive is full", "wait": late})
+		p.click(key)
+		p.forward(time.Second)
+		if !late && !strings.Contains(p.say(".plugin:has("+key+") .error"), "drive is full") {
+			t.Fatal("missing switch error")
+		}
+		p.pluginsNow(list[1])
+		p.pluginsNow(list...)
+		if late {
+			p.release("setPlugin", 1)
+			p.forward(time.Second)
+		}
+		p.pluginFact("new copy without a switch error", `!document.querySelector('.plugin:has([data-key="plugin:sc"]) .error')`)
+	}
+	p.next("setPlugin", object{"wait": true, "early": true})
+	p.click(key)
+	p.forward(time.Second)
+	p.pluginsNow(list[1])
+	p.pluginsNow(list...)
+	p.release("setPlugin", 1)
+	p.forward(time.Second)
+	same(t, "late success ignored", p.state(key), "true")
+}
