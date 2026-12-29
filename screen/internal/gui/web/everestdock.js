@@ -262,7 +262,7 @@
     }
 
     function isDirty() {
-      return Object.keys(ed.typed).length > 0 || !!ed.draft && !same(ed.draft, base());
+      return Object.keys(ed.typed).length > 0 || !!ed.draft && ((o.board().dockSettings || {}).saved === false || !same(ed.draft, base()));
     }
 
     function edit(change) {

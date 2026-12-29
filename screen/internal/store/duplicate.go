@@ -15,10 +15,15 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
 
-func DuplicateGame(dir, id string, noLayout bool) (file string, r Result, err error) {
+type CopyOpts struct {
+	NoLayout  bool
+	NoEverest bool
+}
+
+func DuplicateGame(dir, id string, o CopyOpts) (file string, r Result, err error) {
 	saveMu.Lock()
 	defer saveMu.Unlock()
-	v, err := openView(dir, viewOpts{rewrite: !noLayout, pin: true})
+	v, err := openView(dir, viewOpts{rewrite: !o.NoLayout, pin: true})
 	if err != nil {
 		return "", Result{}, err
 	}
@@ -46,11 +51,11 @@ func DuplicateGame(dir, id string, noLayout bool) (file string, r Result, err er
 		gf.Devices = map[string]any{}
 	}
 	to := &layout.Game{File: filepath.Join(v.abs, filepath.FromSlash(next.rel))}
-	if free, ok := v.freeSlot(); ok && from.KB7 != nil && !noLayout {
+	if free, ok := v.freeSlot(); ok && from.KB7 != nil && !o.NoLayout {
 		to.KB7 = &free
 	}
 	putOnKB7(gf.Devices, to.KB7)
-	writes, err := v.deviceCopies(from, to)
+	writes, err := v.deviceCopies(from, to, o)
 	if err != nil {
 		return "", Result{}, err
 	}
@@ -94,7 +99,7 @@ func shortCopy(short, ending string) string {
 	return short + ending
 }
 
-func (v *view) deviceCopies(from, to *layout.Game) ([]Write, error) {
+func (v *view) deviceCopies(from, to *layout.Game, o CopyOpts) ([]Write, error) {
 	var writes []Write
 	rewritten, rel := v, layout.KB7FileOf(to)
 	if v.cfg.Legacy {
@@ -120,14 +125,16 @@ func (v *view) deviceCopies(from, to *layout.Game) ([]Write, error) {
 	if data != nil {
 		writes = append(writes, Write{Rel: rel, Data: data, had: had(nil)})
 	}
-	light, err := v.read(layout.EverestFileOf(from))
-	if err == nil {
-		if _, err := layout.DecodeEverestFile(light); err != nil {
-			return nil, otherFile(err)
+	if !o.NoEverest {
+		light, err := v.read(layout.EverestFileOf(from))
+		if err == nil {
+			if _, err := layout.DecodeEverestFile(light); err != nil {
+				return nil, otherFile(err)
+			}
+			writes = append(writes, Write{Rel: layout.EverestFileOf(to), Data: light, had: had(nil)})
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return nil, err
 		}
-		writes = append(writes, Write{Rel: layout.EverestFileOf(to), Data: light, had: had(nil)})
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		return nil, err
 	}
 	pad, err := PadFile(v.abs, layout.PadFileOf(from))
 	if err != nil {

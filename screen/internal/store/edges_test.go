@@ -19,7 +19,7 @@ func stoppedAtReady(t *testing.T, extra map[string]string) string {
 	for stop := 1; stop < 40; stop++ {
 		dir := legacyFolder(t, extra)
 		failed := failWrites(t, stop)
-		_, _, err := DuplicateGame(dir, starCitizen, false)
+		_, _, err := DuplicateGame(dir, starCitizen, CopyOpts{})
 		failed()
 		if err != nil && fileThere(dir, stagedReady) && mustLoad(t, dir).Legacy {
 			return dir
@@ -122,7 +122,7 @@ func TestDuplicateKeepsAFileThatCameMeanwhile(t *testing.T) {
 	for _, rel := range []string{theCopy, "devices/kb7/profiles/star-citizen-copy.toml", "devices/displaypad/profiles/star-citizen-copy.toml"} {
 		dir := wholeFolder(t, nil)
 		meanwhile(t, 0, func() { mustPut(t, dir, rel, "# mine\n") })
-		if _, res, err := DuplicateGame(dir, starCitizen, false); !errors.Is(err, ErrChanged) || res.Written {
+		if _, res, err := DuplicateGame(dir, starCitizen, CopyOpts{}); !errors.Is(err, ErrChanged) || res.Written {
 			t.Errorf("%s: %+v, %v, want ErrChanged", rel, res, err)
 		}
 		if got := textOf(t, dir, rel); got != "# mine\n" {
@@ -178,7 +178,7 @@ func TestANewFileKeepsOneThatCameMeanwhile(t *testing.T) {
 func TestANewGameProfileIsNotTheDefaultByItself(t *testing.T) {
 	stale := map[string]string{"settings.toml": "default = \"" + theCopy + "\"\n"}
 	for name, make := range map[string]func(dir string) (string, Result, error){
-		"a copy": func(dir string) (string, Result, error) { return DuplicateGame(dir, starCitizen, false) },
+		"a copy": func(dir string) (string, Result, error) { return DuplicateGame(dir, starCitizen, CopyOpts{}) },
 		"a new one": func(dir string) (string, Result, error) {
 			return SaveGame(dir, "", "", GameEdit{Name: "Star Citizen copy", Program: "copy.exe", KB7: kb7(2)})
 		},

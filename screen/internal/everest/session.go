@@ -16,6 +16,7 @@ const (
 	lightingGap = 100 * time.Millisecond
 	readStep    = 50 * time.Millisecond
 	checkEvery  = 5 * time.Second
+	lookEvery   = 10 * time.Second
 )
 
 func sideName(n byte) string {
@@ -64,7 +65,7 @@ func (l *loop) ask(ctx context.Context, r []byte) error {
 			if b[3] != r[3] {
 				continue
 			}
-			if b[3] == 0 {
+			if b[3] == 0 && l.partsAt.IsZero() {
 				l.seen(bytes.Clone(b))
 			}
 			return nil
@@ -117,11 +118,15 @@ func (l *loop) drop() {
 
 func (l *loop) failed(err error) {
 	l.drop()
-	if !errors.Is(err, device.ErrTimeout) && !errors.Is(err, errDock) {
+	if l.status.Held || l.absent {
 		l.dockTried = false
 	}
 	l.status.Unanswered = device.NoAnswer(err)
-	l.openAt = time.Now().Add(2 * time.Second)
+	delay := 2 * time.Second
+	if l.absent {
+		delay = lookEvery
+	}
+	l.openAt = time.Now().Add(delay)
 	if !errors.Is(err, ErrNotFound) && !errors.Is(err, errHeld) && !errors.Is(err, context.Canceled) {
 		l.d.Logf("Everest Max: %v", err)
 	}
@@ -130,6 +135,7 @@ func (l *loop) failed(err error) {
 func (l *loop) connect(ctx context.Context) error {
 	if l.port == nil {
 		t, err := l.d.Open()
+		l.absent = errors.Is(err, ErrNotFound)
 		l.status.Refusal = l.judge.See(err)
 		if err != nil {
 			return err
@@ -139,7 +145,11 @@ func (l *loop) connect(ctx context.Context) error {
 	}
 	l.asked = false
 	now := time.Now()
-	change := !l.partsAt.IsZero() && !now.Before(l.partsAt)
+	change := !l.partsAt.IsZero()
+	if change && now.Before(l.partsAt) {
+		l.askAt = l.partsAt
+		return nil
+	}
 	if change || !now.Before(l.askAt) {
 		l.partsAt = time.Time{}
 		before := l.status

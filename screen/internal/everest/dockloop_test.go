@@ -300,8 +300,20 @@ func TestADockThatIgnoresTheSettings(t *testing.T) {
 	d.second()
 	d.f.readErr = nil
 	d.second()
+	if d.f.settings() != 1 {
+		t.Fatalf("%d writes after a read error", d.f.settings())
+	}
+	d.failed(ErrNotFound)
+	d.second()
+	if d.f.settings() != 1 {
+		t.Fatal("sent again after an error on an open connection")
+	}
+	d.held = true
+	d.second()
+	d.held = false
+	d.second()
 	if d.f.settings() != 2 {
-		t.Fatalf("%d writes after the connection was lost", d.f.settings())
+		t.Fatalf("%d writes after Base Camp closed", d.f.settings())
 	}
 }
 
@@ -342,6 +354,59 @@ func TestNothingForTheDockWhileBaseCampRuns(t *testing.T) {
 	d.second()
 	if len(d.f.writes) != n {
 		t.Fatalf("%x", d.f.writes[n:])
+	}
+}
+
+func TestBaseCampBetweenDockCommands(t *testing.T) {
+	for _, n := range []int{2, 3} {
+		d := newDockLoop(t, savedDock())
+		d.d.Running = func([]string) (map[string]bool, error) {
+			return map[string]bool{procs.BaseCamp[0]: len(d.f.writes) >= n}, nil
+		}
+		d.d.Logf = func(format string, args ...any) { t.Errorf(format, args...) }
+		d.second()
+		if len(d.f.writes) != n || !d.status.Held || d.status.Connected {
+			t.Errorf("held after %d reports: wrote %d, held %v", n, len(d.f.writes), d.status.Held)
+		}
+	}
+}
+
+func TestPartsChangeDuringTheFirstAnswer(t *testing.T) {
+	d := newDockLoop(t, savedDock())
+	change := make([]byte, reportLen)
+	change[0], change[40] = 1, 128
+	d.f.queue = [][]byte{change}
+	d.lights = map[string]*layout.EverestLighting{"desktop.toml": {Effect: "off", Brightness: 75}}
+	d.second()
+	if len(d.f.writes) != 1 || d.status.DockRead {
+		t.Fatalf("%d writes, read %v", len(d.f.writes), d.status.DockRead)
+	}
+	d.partsAt = time.Now()
+	d.tick(context.Background())
+	if d.f.settings() != 1 || !d.inSync() {
+		t.Fatalf("%d writes after the parts settled", d.f.settings())
+	}
+}
+
+func TestPartsChangeBeforeSettings(t *testing.T) {
+	d := newDockLoop(t, savedDock())
+	change := make([]byte, reportLen)
+	change[0], change[40] = 1, 128
+	d.f.queue = [][]byte{bytes.Clone(d.f.state), change}
+	d.second()
+	if d.f.settings() != 0 || !d.dockDue || d.partsAt.IsZero() {
+		t.Fatalf("%d writes, due %v, parts %v", d.f.settings(), d.dockDue, d.partsAt)
+	}
+	d.partsAt = time.Now().Add(time.Second)
+	d.askAt = time.Time{}
+	d.tick(context.Background())
+	if d.f.settings() != 0 || len(d.f.writes) != 2 {
+		t.Fatal("sent before the parts settled")
+	}
+	d.partsAt = time.Now()
+	d.tick(context.Background())
+	if d.f.settings() != 1 || !d.inSync() {
+		t.Fatalf("%d writes after the parts settled", d.f.settings())
 	}
 }
 

@@ -60,6 +60,18 @@ func TestNewProfileWithEveryPlaceInUse(t *testing.T) {
 	}
 }
 
+func TestDuplicateWithEverestOff(t *testing.T) {
+	dir := filesFolder(t, map[string]string{
+		"profiles/sc.toml":                 "name = 'Star Citizen'\n",
+		"devices/everest/profiles/sc.toml": "[lighting",
+	})
+	s, _ := countingDeps(t, dir)
+	got := call(t, s, "duplicateGameProfile", `{"id":"profiles/sc.toml"}`)
+	if got["ok"] != true {
+		t.Fatal(got)
+	}
+}
+
 func TestDuplicateGameProfile(t *testing.T) {
 	dir := usedFolder(t)
 	s, c := countingDeps(t, dir)

@@ -50,7 +50,7 @@ func TestButtonFieldsAfterDuplicateAndConversion(t *testing.T) {
 		padDir + "sc.toml": string(buttons),
 		"gear.png":         "symbol", "down.png": "picture",
 	})
-	_, _, err = DuplicateGame(dir, starCitizen, false)
+	_, _, err = DuplicateGame(dir, starCitizen, CopyOpts{})
 	if err != nil {
 		t.Fatal(err)
 	}

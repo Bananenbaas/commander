@@ -618,11 +618,17 @@ type stateInfo struct {
 }
 
 func (s *Service) load() (*layout.Config, error) {
-	cfg, err := s.d.Load(s.d.Dir)
-	if err != nil || !cfg.Legacy || !s.kb7Open() {
-		return cfg, err
+	cfg, _, err := s.configs()
+	return cfg, err
+}
+
+func (s *Service) configs() (*layout.Config, *layout.Config, error) {
+	disk, err := s.d.Load(s.d.Dir)
+	if err != nil || !disk.Legacy || !s.kb7Open() {
+		return disk, disk, err
 	}
-	return store.Load(s.d.Dir)
+	cfg, err := store.Load(s.d.Dir)
+	return cfg, disk, err
 }
 
 func (s *Service) state(st supervisor.State) stateInfo {
@@ -705,12 +711,12 @@ func (s *Service) state(st supervisor.State) stateInfo {
 	}
 	s.addBatteries(out.Devices)
 	out.Modules = s.modules()
-	cfg, err := s.load()
+	cfg, disk, err := s.configs()
 	if err != nil {
 		out.LoadError = err.Error()
 		return out
 	}
-	s.everestProfiles(&out, cfg)
+	s.everestProfiles(&out, cfg, disk)
 	if kb7 {
 		for _, p := range cfg.Profiles {
 			out.Profiles = append(out.Profiles, profileInfo{

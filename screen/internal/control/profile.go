@@ -18,7 +18,8 @@ func (s *Service) duplicateGameProfile(args json.RawMessage) (any, error) {
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("duplicateGameProfile: bad arguments: %w", err)
 	}
-	file, res, err := store.DuplicateGame(s.d.Dir, a.ID, !s.kb7Open())
+	opts := store.CopyOpts{NoLayout: !s.kb7Open(), NoEverest: !s.everestOn()}
+	file, res, err := store.DuplicateGame(s.d.Dir, a.ID, opts)
 	out := s.saveAnswer("duplicateGameProfile", gameChangedText, res, err, noRefusals)
 	if out["ok"] == true {
 		out["id"] = file

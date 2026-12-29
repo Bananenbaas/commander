@@ -73,7 +73,9 @@ func Migration(cfg *layout.Config, files map[string]*layout.File) ([]Write, erro
 		writes = append(writes, Write{Rel: rel, Data: data})
 
 		slug := stemOf(p.File)
-		if slugs[slug] || !fileThere(cfg.Dir, layout.PadProfilesFolder+"/"+slug+".toml") {
+		hasDevice := fileThere(cfg.Dir, layout.PadProfilesFolder+"/"+slug+".toml") ||
+			fileThere(cfg.Dir, layout.EverestProfilesFolder+"/"+slug+".toml")
+		if slugs[slug] || !hasDevice {
 			slug = unique(programSlug(p.SwitchWhenRunning), "-", taken)
 		}
 		slugs[slug] = true

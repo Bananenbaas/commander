@@ -6,6 +6,7 @@ import (
 	"context"
 	"slices"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/device"
@@ -56,6 +57,20 @@ func (f *fake) Read(wait time.Duration) ([]byte, error) {
 	return r, nil
 }
 func (f *fake) Close() error { f.closed = true; return nil }
+
+func TestWaitWithAPastDeadline(t *testing.T) {
+	l := loop{port: &port{io: &fake{}}, askAt: time.Now().Add(-time.Second)}
+	requests := make(chan Request, 1)
+	requests <- Request{Dock: true}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if l.wait(ctx, requests, nil).Dock {
+		t.Fatal("took a save after cancellation")
+	}
+	if !l.wait(context.Background(), requests, nil).Dock {
+		t.Fatal("skipped a waiting save")
+	}
+}
 
 func TestTransport(t *testing.T) {
 	f := &fake{}
@@ -121,6 +136,79 @@ func TestPeriodicStateAndReconnect(t *testing.T) {
 	f.misses = 1
 	if !l.tick(ctx) || len(f.when) != 4 {
 		t.Fatal(f.when)
+	}
+}
+
+func TestLooksPerMinuteWithoutAKeyboard(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		looks, opens := 0, 0
+		l := newLoop(Deps{
+			Running: func([]string) (map[string]bool, error) {
+				looks++
+				return nil, nil
+			},
+			Open: func() (Transport, error) {
+				opens++
+				return nil, ErrNotFound
+			},
+		})
+		l.cfg = &layout.Config{}
+		ctx := context.Background()
+		end := time.Now().Add(time.Minute)
+		for time.Now().Before(end) {
+			l.tick(ctx)
+			l.wait(ctx, nil, nil)
+		}
+		t.Logf("%d program checks, %d open attempts", looks, opens)
+		if looks != 6 || opens != 6 {
+			t.Fatal("expected one check and one attempt every ten seconds")
+		}
+	})
+}
+
+func TestStillAwayWhileHeld(t *testing.T) {
+	d := newDockLoop(t, nil)
+	d.gone = true
+	d.second()
+	d.held = true
+	d.tick(context.Background())
+	d.openAt = time.Now()
+	d.tick(context.Background())
+	if !d.status.Held || time.Until(d.openAt) < 9*time.Second {
+		t.Fatalf("held %v, next check in %v", d.status.Held, time.Until(d.openAt))
+	}
+}
+
+func TestWakeWhileAway(t *testing.T) {
+	d := newDockLoop(t, nil)
+	d.d.Dir = t.TempDir()
+	d.gone = true
+	for _, req := range []Request{{Changed: true}, {Resumed: true}, {Reload: true}, {File: "desktop.toml"}, {Dock: true}} {
+		d.second()
+		d.take(req)
+		if !d.openAt.IsZero() {
+			t.Errorf("%+v left a delay", req)
+		}
+	}
+	d.second()
+	d.cfg.Games = []layout.Game{{Name: "Moon", Program: "moon.exe", File: "moon.toml"}}
+	d.d.Switch = gameswitch.New(gameswitch.LeadNone)
+	d.d.Switch.Set(gameswitch.Pick{Name: "Moon"})
+	d.held = true
+	d.tick(context.Background())
+	if d.status.Game != "Moon" || d.status.Held || d.status.Connected {
+		t.Fatal(d.status)
+	}
+	d.openAt = time.Now()
+	d.tick(context.Background())
+	if !d.status.Held || d.status.Connected || d.status.Unanswered {
+		t.Fatal(d.status)
+	}
+	d.held, d.gone = false, false
+	d.take(Request{Changed: true})
+	d.tick(context.Background())
+	if d.status.Held || !d.status.Connected || d.status.Game != "Moon" {
+		t.Fatal(d.status)
 	}
 }
 

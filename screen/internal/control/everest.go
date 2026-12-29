@@ -117,13 +117,24 @@ func (s *Service) addEverest(out *stateInfo) {
 	s.everestDock(out.Everest, st)
 }
 
-func (s *Service) everestProfiles(out *stateInfo, cfg *layout.Config) {
+func everestFile(g *layout.Game, disk *layout.Config) string {
+	if disk.Legacy && g != nil && g.Program != "" {
+		for i := range disk.Games {
+			if disk.Games[i].Program == g.Program {
+				return layout.PadFileOf(&disk.Games[i])
+			}
+		}
+	}
+	return layout.PadFileOf(g)
+}
+
+func (s *Service) everestProfiles(out *stateInfo, cfg, disk *layout.Config) {
 	p := out.Everest
 	if p == nil {
 		return
 	}
 	read := func(id string, g *layout.Game) {
-		light, err := layout.LoadEverest(s.d.Dir, layout.PadFileOf(g))
+		light, err := layout.LoadEverest(s.d.Dir, everestFile(g, disk))
 		if err != nil && p.LoadError == "" {
 			p.LoadError = err.Error()
 		}
@@ -132,7 +143,7 @@ func (s *Service) everestProfiles(out *stateInfo, cfg *layout.Config) {
 	read(desktopID, cfg.Desktop)
 	for i, g := range cfg.Games {
 		id := gameID(cfg, g)
-		if g.Name == p.game {
+		if g.Name == p.game || disk.Legacy && g.Program != "" && g.Program == p.game {
 			p.Active = id
 		}
 		read(id, &cfg.Games[i])
@@ -172,12 +183,12 @@ func (s *Service) saveEverest(ctx context.Context, args json.RawMessage) (any, e
 			return nil, fmt.Errorf("saveEverest: %w", err)
 		}
 	}
-	file, err := s.padFileOf(a.Profile)
+	file, err := s.deviceFileOf(a.Profile, everestFile)
 	if err != nil {
 		return nil, fmt.Errorf("saveEverest: %w", err)
 	}
 	return s.keepEverest(ctx, "saveEverest", inst, func() error {
-		_, err := store.SaveEverest(s.d.Dir, a.Profile, light)
+		_, err := store.SaveEverest(s.d.Dir, file, light)
 		return err
 	}, func() (bool, module.EverestStatus, error) { return inst.Send(ctx, file) })
 }

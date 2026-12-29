@@ -6,23 +6,24 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
+	"path/filepath"
 
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
-func SaveEverest(dir, id string, l *layout.EverestLighting) (Result, error) {
+func SaveEverest(dir, name string, l *layout.EverestLighting) (Result, error) {
 	saveMu.Lock()
 	defer saveMu.Unlock()
-	v, err := openView(dir, viewOpts{})
+	rel, err := profileRel(layout.EverestProfilesFolder, name)
 	if err != nil {
 		return Result{}, err
 	}
-	g := v.gameWith(id)
-	if g == nil && !isDefault(v.cfg, id) {
-		return Result{}, fmt.Errorf("unknown game profile %q", id)
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return Result{}, err
 	}
-	rel := layout.EverestFileOf(g)
-	old, err := v.read(rel)
+	old, err := os.ReadFile(filepath.Join(abs, filepath.FromSlash(rel)))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return Result{}, err
 	}
@@ -47,7 +48,7 @@ func SaveEverest(dir, id string, l *layout.EverestLighting) (Result, error) {
 		return Result{}, nil
 	}
 	res := Result{Change: Reload}
-	err = commit(v.abs, []Write{{Rel: rel, Data: data, had: had(old)}}, &res)
+	err = commit(abs, []Write{{Rel: rel, Data: data, had: had(old)}}, &res)
 	return res, err
 }
 

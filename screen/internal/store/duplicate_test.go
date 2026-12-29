@@ -75,7 +75,7 @@ func wholeFolder(t *testing.T, extra map[string]string) string {
 
 func duplicated(t *testing.T, dir, id string, noLayout bool) (string, Result) {
 	t.Helper()
-	file, res, err := DuplicateGame(dir, id, noLayout)
+	file, res, err := DuplicateGame(dir, id, CopyOpts{NoLayout: noLayout})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -343,7 +343,7 @@ func TestDuplicateOfAGameProfileThatIsGone(t *testing.T) {
 	dir := wholeFolder(t, nil)
 	before := snapshot(t, dir)
 	for _, id := range []string{"profiles/gone.toml", "layout:gone.exe", ""} {
-		if _, _, err := DuplicateGame(dir, id, false); !errors.Is(err, ErrChanged) {
+		if _, _, err := DuplicateGame(dir, id, CopyOpts{}); !errors.Is(err, ErrChanged) {
 			t.Errorf("%q: %v, want ErrChanged", id, err)
 		}
 	}
@@ -369,7 +369,7 @@ func TestDuplicateThatStopsLeavesNothingBehind(t *testing.T) {
 			for stop := 1; ; stop++ {
 				dir := folder(t)
 				failed := failWrites(t, stop)
-				_, res, err := DuplicateGame(dir, starCitizen, name == "with the KB7 off")
+				_, res, err := DuplicateGame(dir, starCitizen, CopyOpts{NoLayout: name == "with the KB7 off"})
 				stopped := failed()
 				if stopped != errors.Is(err, errStopped) || !stopped && err != nil {
 					t.Fatalf("stop %d: err = %v", stop, err)
@@ -402,7 +402,7 @@ func TestDuplicateTwiceAtOnce(t *testing.T) {
 		both.Add(1)
 		go func() {
 			defer both.Done()
-			files[i], _, _ = DuplicateGame(dir, starCitizen, false)
+			files[i], _, _ = DuplicateGame(dir, starCitizen, CopyOpts{})
 		}()
 	}
 	both.Wait()

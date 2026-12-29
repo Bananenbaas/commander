@@ -64,20 +64,23 @@ func (l *loop) stateEvery() time.Duration {
 }
 
 func (l *loop) inSync() bool {
-	return l.dock != nil && attached(l.state) && dockMatches(l.state, *l.dock) && !l.clockDue
+	return l.partsAt.IsZero() && l.dock != nil && attached(l.state) && dockMatches(l.state, *l.dock) && !l.clockDue
 }
 
 func (l *loop) syncDock(ctx context.Context) error {
 	if l.dock == nil {
 		l.dockDue = false
 	}
-	if l.dock == nil || !attached(l.state) {
+	if l.dock == nil || !attached(l.state) || !l.partsAt.IsZero() {
 		return nil
 	}
 	if l.dockDue && !l.dockTried && !dockMatches(l.state, *l.dock) {
 		if err := l.writeDock(ctx); err != nil {
 			return err
 		}
+	}
+	if !l.partsAt.IsZero() {
+		return nil
 	}
 	l.dockDue = false
 	reports := l.values()
@@ -109,17 +112,23 @@ func (l *loop) writeDock(ctx context.Context) error {
 	if err := l.ask(ctx, stateCommand()); err != nil {
 		return err
 	}
-	if !attached(l.state) || dockMatches(l.state, *l.dock) {
+	if !l.partsAt.IsZero() || !attached(l.state) || dockMatches(l.state, *l.dock) {
 		return nil
+	}
+	if !l.free() {
+		return errHeld
 	}
 	l.dockTried = true
 	if err := l.ask(ctx, dockCommand(l.state, *l.dock)); err != nil {
 		return fmt.Errorf("%w: %w", errDock, err)
 	}
+	if !l.free() {
+		return errHeld
+	}
 	if err := l.ask(ctx, stateCommand()); err != nil {
 		return fmt.Errorf("%w: %w", errDock, err)
 	}
-	if !dockMatches(l.state, *l.dock) {
+	if l.partsAt.IsZero() && !dockMatches(l.state, *l.dock) {
 		l.d.Logf("Everest Max: the media dock answered, but kept its own settings")
 	}
 	return nil

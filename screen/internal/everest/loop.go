@@ -42,6 +42,7 @@ type loop struct {
 	sent                              []byte
 	nextLight, partsAt, askAt, openAt time.Time
 	source                            string
+	absent                            bool
 	dockState
 }
 
@@ -152,6 +153,10 @@ func baseCamp(list map[string]bool) bool {
 }
 
 func (l *loop) tick(ctx context.Context) bool {
+	if l.port == nil && time.Now().Before(l.openAt) {
+		l.selected()
+		return false
+	}
 	free := l.poll()
 	light := l.selected()
 	if !free {
@@ -160,13 +165,16 @@ func (l *loop) tick(ctx context.Context) bool {
 		}
 		l.drop()
 		l.openAt = time.Time{}
-		return false
-	}
-	if l.port == nil && time.Now().Before(l.openAt) {
+		if l.absent {
+			l.openAt = time.Now().Add(lookEvery)
+		}
 		return false
 	}
 	if err := l.connect(ctx); err != nil {
 		l.failed(err)
+		return false
+	}
+	if !l.partsAt.IsZero() {
 		return false
 	}
 	sent, err := l.relight(ctx, light)
@@ -203,10 +211,11 @@ func (l *loop) take(req Request) {
 		l.drop()
 		l.dockTried = false
 	}
-	if req.File != "" || req.Resumed || req.Reload || req.Dock {
+	reload := req.File != "" || req.Resumed || req.Reload || req.Dock
+	if reload {
 		l.load()
 	}
-	if req.Changed || req.Resumed || req.File != "" || req.Dock {
+	if req.Changed || reload {
 		l.openAt = time.Time{}
 	}
 	if req.Dock {
@@ -260,16 +269,14 @@ func Run(ctx context.Context, d Deps, requests <-chan Request) error {
 
 func (l *loop) wait(ctx context.Context, requests <-chan Request, switched <-chan struct{}) Request {
 	next := time.Now().Add(time.Second)
-	if l.port != nil && l.askAt.Before(next) {
+	if l.port == nil && !l.openAt.IsZero() {
+		next = l.openAt
+	} else if l.port != nil && l.askAt.Before(next) {
 		next = l.askAt
 	}
 	for ctx.Err() == nil {
 		if !l.partsAt.IsZero() && l.partsAt.Before(next) {
 			next = l.partsAt
-		}
-		wait := time.Until(next)
-		if wait <= 0 {
-			break
 		}
 		select {
 		case <-ctx.Done():
@@ -279,6 +286,10 @@ func (l *loop) wait(ctx context.Context, requests <-chan Request, switched <-cha
 		case <-switched:
 			return Request{}
 		default:
+		}
+		wait := time.Until(next)
+		if wait <= 0 {
+			break
 		}
 		if l.port == nil {
 			select {

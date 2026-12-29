@@ -87,7 +87,11 @@ func padState(dir string, st displaypad.Status) padInfo {
 }
 
 func (s *Service) padFileOf(id string) (string, error) {
-	cfg, err := s.load()
+	return s.deviceFileOf(id, func(g *layout.Game, _ *layout.Config) string { return layout.PadFileOf(g) })
+}
+
+func (s *Service) deviceFileOf(id string, name func(*layout.Game, *layout.Config) string) (string, error) {
+	cfg, disk, err := s.configs()
 	if err != nil {
 		if id == desktopID || id == desktopRel {
 			return layout.PadDesktopFile, nil
@@ -95,11 +99,11 @@ func (s *Service) padFileOf(id string) (string, error) {
 		return "", err
 	}
 	if isDefault(cfg, id) {
-		return layout.PadFileOf(cfg.Desktop), nil
+		return name(cfg.Desktop, disk), nil
 	}
 	for i, g := range cfg.Games {
 		if gameID(cfg, g) == id {
-			return layout.PadFileOf(&cfg.Games[i]), nil
+			return name(&cfg.Games[i], disk), nil
 		}
 	}
 	return "", fmt.Errorf("unknown game profile %q", id)

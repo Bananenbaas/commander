@@ -15,10 +15,14 @@ import (
 )
 
 func padRel(name string) (string, error) {
+	return profileRel(layout.PadProfilesFolder, name)
+}
+
+func profileRel(folder, name string) (string, error) {
 	if name == "" || name != filepath.Base(name) || strings.ContainsAny(name, `/\:`) || !strings.EqualFold(filepath.Ext(name), ".toml") {
-		return "", fmt.Errorf("%q is not a file of %s/", name, layout.PadProfilesFolder)
+		return "", fmt.Errorf("%q is not a file of %s/", name, folder)
 	}
-	return layout.PadProfilesFolder + "/" + strings.ToLower(name), nil
+	return folder + "/" + strings.ToLower(name), nil
 }
 
 func PadFile(dir, name string) (*layout.PadFile, error) {

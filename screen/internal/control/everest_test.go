@@ -40,11 +40,11 @@ func (f *fakeMax) Read(d time.Duration) ([]byte, error) {
 }
 func (f *fakeMax) Close() error { return nil }
 
-func TestEverestLighting(t *testing.T) {
-	d := (&fake{}).deps(writeFolder(t))
+func everestService(t *testing.T, dir, program string, held *atomic.Bool) (*Service, *module.Registry, *fakeMax) {
+	t.Helper()
+	d := (&fake{}).deps(dir)
 	d.IsFolder = func(string) bool { return false }
 	f := &fakeMax{}
-	var held atomic.Bool
 	reg, err := module.NewRegistry(module.For([]module.Module{mountain.Module{Open: func() (everest.Transport, error) { return f, nil }}}, module.PC{}), module.Settings{}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -55,11 +55,40 @@ func TestEverestLighting(t *testing.T) {
 	reg.Start(context.Background(), func(in module.Info) module.Host {
 		return module.Host{
 			Dir: d.Dir, Logf: t.Logf,
-			Report:  func(v any) { s.SetModuleState(in.ID, v) },
-			Running: func([]string) (map[string]bool, error) { return map[string]bool{procs.BaseCamp[0]: held.Load()}, nil },
+			Report: func(v any) { s.SetModuleState(in.ID, v) },
+			Running: func([]string) (map[string]bool, error) {
+				return map[string]bool{procs.BaseCamp[0]: held.Load(), program: program != ""}, nil
+			},
 		}
 	})
 	t.Cleanup(func() { reg.Stop(5 * time.Second) })
+	return s, reg, f
+}
+
+func TestEverestLegacyGame(t *testing.T) {
+	dir := filesFolder(t, map[string]string{
+		"kb7-0.toml": "profile = 0\n",
+		"kb7-1.toml": "profile = 1\nswitch_when_running = 'Elite.exe'\n",
+	})
+	s, _, f := everestService(t, dir, "Elite.exe", &atomic.Bool{})
+	state := call(t, s, "state", "")
+	id := state["games"].([]any)[0].(map[string]any)["id"].(string)
+	args := argsOf(t, map[string]any{"profile": id, "lighting": map[string]any{"effect": "off"}})
+	got := call(t, s, "saveEverest", args)
+	if got["ok"] != true || got["sent"] != true || f.lights.Load() != 1 {
+		t.Fatalf("%s: %v, %d reports", id, got, f.lights.Load())
+	}
+	state = call(t, s, "state", "")
+	id = state["games"].([]any)[0].(map[string]any)["id"].(string)
+	page := state["everest"].(map[string]any)
+	if page["active"] != id || page["profiles"].(map[string]any)[id] == nil {
+		t.Fatalf("game %s, active %v, profiles %v", id, page["active"], page["profiles"])
+	}
+}
+
+func TestEverestLighting(t *testing.T) {
+	var held atomic.Bool
+	s, reg, f := everestService(t, writeFolder(t), "", &held)
 	var page map[string]any
 	for end := time.Now().Add(3 * time.Second); time.Now().Before(end); time.Sleep(time.Millisecond * 10) {
 		page, _ = call(t, s, "state", "")["everest"].(map[string]any)

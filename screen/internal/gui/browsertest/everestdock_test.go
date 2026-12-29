@@ -18,7 +18,7 @@ const (
 
 func init() {
 	notCompared = append(notCompared, "TestEverestDock", "TestEverestDockPictures", "TestEverestDockLastMenu", "TestEverestDockSeconds",
-		"TestEverestDockSaves", "TestEverestDockNotices", "TestEverestDockLayout")
+		"TestEverestDockFirstSave", "TestEverestDockSaves", "TestEverestDockNotices", "TestEverestDockLayout")
 }
 
 func dockSettings(changes object) object {
@@ -164,7 +164,7 @@ func TestEverestDockSeconds(t *testing.T) {
 	p.dockClick("screensaver", "screensaver")
 	same(t, "the number from before", p.value(field), "30")
 	same(t, "no error", p.seen().Errors, []string{})
-	p.bar("as it was", "")
+	p.bar("back to the dock's time", dockUnsaved)
 	p.retype(field, "3600")
 	p.forward(time.Second)
 	p.press("Tab", 0)
@@ -172,6 +172,24 @@ func TestEverestDockSeconds(t *testing.T) {
 	p.forward(time.Second)
 	p.bar("saved", "")
 	same(t, "right", p.value(field), "3600")
+}
+
+func TestEverestDockFirstSave(t *testing.T) {
+	p := dockPage(t, screen{}, nil, nil)
+	p.dockClick("clock:analog", "clock:digital")
+	p.bar("back to the dock's clock", dockUnsaved)
+	p.click(saveDiscard)
+	p.forward(time.Second)
+	p.bar("discarded", "")
+	p.dockClick("menu:volume", "menu:volume")
+	p.bar("back to the dock's menus", dockUnsaved)
+	p.fromNow()
+	p.click(saveButton)
+	p.forward(time.Second)
+	same(t, "first save", len(p.asked("saveEverestDock")), 1)
+	p.bar("saved", "")
+	p.dockClick("clock:analog", "clock:digital")
+	p.bar("back to the saved clock", "")
 }
 
 func TestEverestDockSaves(t *testing.T) {
