@@ -499,22 +499,8 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 	if !d.Portable {
 		d.ChangeFolder = func(to string) error {
 			c := folderChange{cur: dir, save: appdata.SaveFolder, left: folderLeftovers, rm: fileRemover, logf: logf}
-			err := u.restartIn(to, c.prepare, handover{
-				mark: func() (func() error, error) { return markSwitch(switchMark) },
-				pause: func() error {
-					if !reg.Pause(module.StopWait) {
-						logf("a device did not stop in time for the new Commander")
-					}
-					plugins.Close()
-					return sup.GiveBackLocks()
-				},
-				resume: func() error {
-					err := takeLocksWithin(sup.TakeLocksAgain, lockWait)
-					reg.Resume()
-					plugins.Reopen()
-					return err
-				},
-			})
+			err := u.restartIn(to, c.prepare, handoverOf(reg, sup, plugins,
+				func() (func() error, error) { return markSwitch(switchMark) }))
 			if err != nil {
 				logf("the configuration folder stays %s, not %s: %v", dir, to, err)
 			}

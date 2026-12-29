@@ -3,6 +3,9 @@
 package action
 
 import (
+	"context"
+	"errors"
+	"slices"
 	"sync"
 	"time"
 )
@@ -17,6 +20,8 @@ type Launcher interface {
 	Open(target string) error
 }
 
+var ErrStopped = errors.New("stopped before its last step")
+
 const (
 	tapHold     = 40 * time.Millisecond
 	stepSpacing = 20 * time.Millisecond
@@ -25,131 +30,185 @@ const (
 type Executor struct {
 	In      Injector
 	L       Launcher
-	Sleep   func(time.Duration)
+	Sleep   func(context.Context, time.Duration)
 	Plugins Plugins
 	Game    func(name string) error
 
+	macro sync.Mutex
+
 	mu   sync.Mutex
-	held []Key
+	down []downKey
 }
 
-func (e *Executor) sleep(d time.Duration) {
+type downKey struct {
+	key     Key
+	buttons int
+	macro   bool
+}
+
+type holder int
+
+const (
+	byButton holder = iota
+	byMacro
+)
+
+func (e *Executor) sleep(ctx context.Context, d time.Duration) {
 	if e.Sleep != nil {
-		e.Sleep(d)
+		e.Sleep(ctx, d)
 		return
 	}
-	time.Sleep(d)
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-t.C:
+	case <-ctx.Done():
+	}
 }
 
-func (e *Executor) Tap(steps []Step, p Press) error {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+func (e *Executor) Tap(ctx context.Context, steps []Step, p Press) error {
+	e.macro.Lock()
+	defer e.macro.Unlock()
+	if ctx.Err() != nil {
+		return ErrStopped
+	}
 	if err := e.mayRun(steps, p); err != nil {
 		return err
 	}
 	for i, s := range steps {
 		if i > 0 {
-			e.sleep(stepSpacing)
+			e.sleep(ctx, stepSpacing)
 		}
-		var err error
-		switch s := s.(type) {
-		case Chord:
-			err = e.tapChord(s)
-		case Wait:
-			e.sleep(s.D)
-		case Run:
-			err = e.L.Run(s.Program, s.Args)
-		case Open:
-			err = e.L.Open(s.Target)
-		case Plugin:
-			if e.Plugins == nil {
-				err = errNoPlugins
-			} else {
-				err = e.Plugins.Action(s, p.confirms(s), p.Report)
-			}
-		case SwitchGame:
-			if e.Game == nil {
-				err = errNoGames
-			} else {
-				err = e.Game(s.Name)
-			}
+		if ctx.Err() != nil {
+			return ErrStopped
 		}
-		if err != nil {
+		if err := e.step(ctx, s, p); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (e *Executor) tapChord(c Chord) error {
-	pressed, err := e.press(c.Keys)
-	if err == nil {
-		e.sleep(tapHold)
+func (e *Executor) step(ctx context.Context, s Step, p Press) error {
+	switch s := s.(type) {
+	case Chord:
+		return e.tapChord(ctx, s)
+	case Wait:
+		e.sleep(ctx, s.D)
+	case Run:
+		return e.L.Run(s.Program, s.Args)
+	case Open:
+		return e.L.Open(s.Target)
+	case Plugin:
+		if e.Plugins == nil {
+			return errNoPlugins
+		}
+		return e.Plugins.Action(s, p.confirms(s), p.Report)
+	case SwitchGame:
+		if e.Game == nil {
+			return errNoGames
+		}
+		return e.Game(s.Name)
 	}
-	if rerr := e.release(pressed); err == nil {
+	return nil
+}
+
+func (e *Executor) tapChord(ctx context.Context, c Chord) error {
+	pressed, err := e.press(c.Keys, byMacro)
+	if err == nil {
+		e.sleep(ctx, tapHold)
+	}
+	if rerr := e.release(pressed, byMacro); err == nil {
 		err = rerr
 	}
 	return err
 }
 
-func (e *Executor) press(keys []Key) ([]Key, error) {
-	var pressed []Key
-	for _, k := range keys {
-		if err := e.In.Down(k); err != nil {
-			return pressed, err
-		}
-		pressed = append(pressed, k)
-	}
-	return pressed, nil
+func (e *Executor) HoldDown(c Chord) error {
+	_, err := e.press(c.Keys, byButton)
+	return err
 }
 
-func (e *Executor) release(keys []Key) error {
+func (e *Executor) HoldUp(c Chord) error { return e.release(c.Keys, byButton) }
+
+func (e *Executor) ReleaseAll() error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
 	var first error
-	for i := len(keys) - 1; i >= 0; i-- {
-		if err := e.In.Up(keys[i]); err != nil && first == nil {
+	for i := len(e.down) - 1; i >= 0; i-- {
+		e.down[i].buttons = 0
+		if err := e.upUnlessHeld(e.down[i].key); err != nil && first == nil {
 			first = err
 		}
 	}
 	return first
 }
 
-func (e *Executor) HoldDown(c Chord) error {
+func (e *Executor) press(keys []Key, by holder) ([]Key, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	pressed, err := e.press(c.Keys)
-	e.held = append(e.held, pressed...)
-	return err
+	var pressed []Key
+	for _, k := range keys {
+		if err := e.In.Down(k); err != nil {
+			return pressed, err
+		}
+		e.take(k, by)
+		pressed = append(pressed, k)
+	}
+	return pressed, nil
 }
 
-func (e *Executor) HoldUp(c Chord) error {
+func (e *Executor) release(keys []Key, by holder) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	var first error
-	for i := len(c.Keys) - 1; i >= 0; i-- {
-		if err := e.In.Up(c.Keys[i]); err != nil {
-			if first == nil {
-				first = err
-			}
-			continue
+	for _, k := range slices.Backward(keys) {
+		e.leave(k, by)
+		if err := e.upUnlessHeld(k); err != nil && first == nil {
+			first = err
 		}
-		e.forget(c.Keys[i])
 	}
 	return first
 }
 
-func (e *Executor) forget(k Key) {
-	for i, h := range e.held {
-		if h == k {
-			e.held = append(e.held[:i], e.held[i+1:]...)
-			return
-		}
+func (e *Executor) find(k Key) int {
+	return slices.IndexFunc(e.down, func(d downKey) bool { return d.key == k })
+}
+
+func (e *Executor) take(k Key, by holder) {
+	i := e.find(k)
+	if i < 0 {
+		i = len(e.down)
+		e.down = append(e.down, downKey{key: k})
+	}
+	if by == byMacro {
+		e.down[i].macro = true
+	} else {
+		e.down[i].buttons++
 	}
 }
 
-func (e *Executor) ReleaseAll() error {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	keys := e.held
-	e.held = nil
-	return e.release(keys)
+func (e *Executor) leave(k Key, by holder) {
+	i := e.find(k)
+	switch {
+	case i < 0:
+	case by == byMacro:
+		e.down[i].macro = false
+	case e.down[i].buttons > 0:
+		e.down[i].buttons--
+	}
+}
+
+func (e *Executor) upUnlessHeld(k Key) error {
+	i := e.find(k)
+	if i >= 0 && (e.down[i].macro || e.down[i].buttons > 0) {
+		return nil
+	}
+	if err := e.In.Up(k); err != nil {
+		return err
+	}
+	if i >= 0 {
+		e.down = slices.Delete(e.down, i, i+1)
+	}
+	return nil
 }

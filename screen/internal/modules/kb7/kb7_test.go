@@ -154,6 +154,26 @@ func TestStopGivesUpWaiting(t *testing.T) {
 	}
 }
 
+func TestStoppingAgainAsksNothingTwice(t *testing.T) {
+	kb := &fakeKeyboard{answer: make(chan struct{})}
+	inst, err := Module{}.Start(context.Background(), module.Host{Keyboard: kb})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if inst.Stop(0) {
+			t.Fatal("Stop says the keyboard was let go, without an answer")
+		}
+	}
+	close(kb.answer)
+	if !inst.Stop(time.Minute) {
+		t.Fatal("Stop doesn't see the answer that came late")
+	}
+	if on, off := kb.counts(); on != 1 || off != 1 {
+		t.Fatalf("%d switches on and %d off, want 1 and 1: a second one could undo a later switch on", on, off)
+	}
+}
+
 func TestWithoutASupervisor(t *testing.T) {
 	inst, err := Module{}.Start(context.Background(), module.Host{})
 	if err != nil {

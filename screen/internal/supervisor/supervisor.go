@@ -153,6 +153,7 @@ type Options struct {
 	Off       bool
 	Naming    func() module.DeviceName
 	Reloaded  func()
+	KeepLocks bool
 }
 
 const defaultPoll = 2 * time.Second
@@ -260,6 +261,7 @@ type Supervisor struct {
 	judge     *device.Judge
 	held      *keys.Held
 	served    atomic.Bool
+	end       ending
 	locks     heldLocks
 
 	qmu   sync.Mutex
@@ -351,6 +353,7 @@ func New(dir string, o Options) (*Supervisor, error) {
 		markOf:    layout.FolderMark,
 		reloaded:  o.Reloaded,
 		settle:    settleTime,
+		end:       ending{asked: make(chan struct{}), wait: loopEndWait, keep: o.KeepLocks},
 	}
 	s.reported = s.state
 	s.trace = device.NewTrace(s.logf)
@@ -389,7 +392,7 @@ func New(dir string, o Options) (*Supervisor, error) {
 			locks := release
 			release = func() error { return errors.Join(cl.Close(), locks()) }
 		}
-		exec := &action.Executor{In: inj, L: action.NewLauncher(), Sleep: time.Sleep, Plugins: o.Plugins}
+		exec := &action.Executor{In: inj, L: action.NewLauncher(), Plugins: o.Plugins}
 		if o.Switch != nil {
 			exec.Game = o.Switch.SwitchTo
 		}
@@ -401,7 +404,7 @@ func New(dir string, o Options) (*Supervisor, error) {
 	var releaseErr error
 	s.release = func() error {
 		once.Do(func() {
-			releaseErr = errors.Join(release(), s.locks.giveBack())
+			releaseErr = release()
 		})
 		return releaseErr
 	}
@@ -485,7 +488,9 @@ func (s *Supervisor) pushResult(o op) error {
 }
 
 func (s *Supervisor) giveBack() error {
-	s.switchOff()
+	if !s.switchOff() {
+		return errLoopRuns
+	}
 	if s.locks.user == nil && s.locks.dir == nil {
 		return nil
 	}
@@ -505,14 +510,6 @@ func (s *Supervisor) takeBack() error {
 	}
 	s.logf("the locks are taken again")
 	return nil
-}
-
-func (s *Supervisor) Close() error {
-	if !s.served.CompareAndSwap(false, true) {
-		return nil
-	}
-	s.endQueue()
-	return s.release()
 }
 
 func (s *Supervisor) Dir() string { return s.dir }
@@ -538,6 +535,9 @@ func (s *Supervisor) SwitchOff() <-chan struct{} { return s.pushWait(opSwitchOff
 func (s *Supervisor) SwitchOn() <-chan struct{} { return s.pushWait(opSwitchOn) }
 
 func (s *Supervisor) push(o op) {
+	if o == opStop {
+		s.askEnd()
+	}
 	s.qmu.Lock()
 	s.queue = append(s.queue, queued{op: o})
 	s.qmu.Unlock()
@@ -873,13 +873,15 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 		return errors.New("supervisor: Serve called twice or after Close")
 	}
 	defer func() {
-		if rerr := s.release(); rerr != nil && err == nil {
-			err = fmt.Errorf("giving back the locks: %w", rerr)
+		if lerr := s.letGo(); lerr != nil && err == nil {
+			err = lerr
 		}
 	}()
 	defer s.endQueue()
 	defer s.watchHeld(ctx)()
+	defer context.AfterFunc(ctx, func() { defer panics.Log(); s.askEnd() })()
 	defer func() {
+		s.askEnd()
 		s.stopLoop()
 		s.update(func(st *State) bool {
 			st.Phase, st.Run, st.Reloading = Stopped, noStatus, false
@@ -964,7 +966,7 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 
 func (s *Supervisor) runQueue(ctx context.Context) bool {
 	for s.applyDone == nil {
-		if ctx.Err() != nil {
+		if ctx.Err() != nil || s.end.stuck {
 			return true
 		}
 		q, ok := s.pop()
@@ -1015,18 +1017,21 @@ func (s *Supervisor) carryOut(ctx context.Context, o op) {
 	}
 }
 
-func (s *Supervisor) switchOff() {
+func (s *Supervisor) switchOff() bool {
 	if s.off {
-		return
+		return true
 	}
 	s.logf("switching off the KB7")
-	s.stopLoop()
+	if !s.stopLoop() {
+		return false
+	}
 	s.off = true
 	s.loadFailed = false
 	s.resume = nil
 	s.compared.Store(false)
 	s.update(func(*State) bool { s.lastRun = noStatus; return false })
 	s.set(State{Phase: Off, Run: noStatus})
+	return true
 }
 
 func (s *Supervisor) switchOn(ctx context.Context) {
@@ -1113,7 +1118,9 @@ func (s *Supervisor) reload(ctx context.Context) {
 		s.logf("reloading the configuration")
 	}
 	away := s.current().Reloading
-	s.stopLoop()
+	if !s.stopLoop() {
+		return
+	}
 	away = away || s.resume != nil
 	if away {
 		s.reloadAt = s.now()
@@ -1144,25 +1151,6 @@ func (s *Supervisor) start(ctx context.Context, cfg *layout.Config, errMsg strin
 	cur := &loopRun{cfg: cfg, cancel: cancel, done: make(chan error, 1)}
 	s.cur = cur
 	go func() { defer panics.Log(); cur.done <- s.loop(lctx, cfg, resume, s.status) }()
-}
-
-func (s *Supervisor) stopLoop() {
-	if s.cur == nil {
-		return
-	}
-	s.cur.cancel()
-	if err := <-s.cur.done; err != nil {
-		s.logf("the loop ended with an error: %v", err)
-	}
-	cfg := s.cur.cfg
-	s.cur = nil
-	s.resume = nil
-	s.update(func(*State) bool {
-		if r := s.lastRun; r.Profile >= 0 && r.Waiting == "" {
-			s.resume = run.ResumeOf(cfg, r)
-		}
-		return false
-	})
 }
 
 func (s *Supervisor) loopEnded(ctx context.Context, err error) {
@@ -1208,7 +1196,9 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 		s.restWhy = ""
 		s.update(func(st *State) bool { st.Rest, st.RestKind = false, ""; return false })
 	}
-	s.stopLoop()
+	if !s.stopLoop() {
+		return
+	}
 	s.triedAt = s.now()
 	if o != opRetry {
 		s.retries = 0
@@ -1314,7 +1304,9 @@ func (s *Supervisor) startDefaults(ctx context.Context, o op) {
 	if s.cur != nil {
 		cfg = s.cur.cfg
 	}
-	s.stopLoop()
+	if !s.stopLoop() {
+		return
+	}
 	prev := s.current()
 	s.applyFrom, s.applyOn = apply.NoProfile, apply.NoProfile
 	if (job == WriteBack || job == Reset) && s.resume != nil {

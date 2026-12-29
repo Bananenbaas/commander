@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/mouse"
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
 )
 
@@ -54,7 +56,7 @@ func (m Module) Start(_ context.Context, h module.Host) (module.Instance, error)
 	if running == nil {
 		running = procs.Running
 	}
-	i := &instance{}
+	i := &instance{idle: make(chan struct{})}
 	i.owner = &mouse.Owner{
 		Dir: h.Dir, Version: h.Version, Running: running, Logf: h.Logf,
 		Open: func() (*hidpp.Device, error) {
@@ -80,6 +82,8 @@ func (m Module) Start(_ context.Context, h module.Host) (module.Instance, error)
 type instance struct {
 	owner   *mouse.Owner
 	stopped atomic.Bool
+	ask     sync.Once
+	idle    chan struct{}
 	report  atomic.Pointer[func(battery.Level)]
 }
 
@@ -87,9 +91,22 @@ func (i *instance) Mouse() *mouse.Owner { return i.owner }
 
 func (i *instance) Reload() {}
 
-func (i *instance) Stop(time.Duration) bool {
-	i.stopped.Store(true)
-	return true
+func (i *instance) Stop(wait time.Duration) bool {
+	i.ask.Do(func() {
+		i.stopped.Store(true)
+		panics.Go(func() {
+			i.owner.WaitIdle()
+			close(i.idle)
+		})
+	})
+	t := time.NewTimer(wait)
+	defer t.Stop()
+	select {
+	case <-i.idle:
+		return true
+	case <-t.C:
+		return false
+	}
 }
 
 func (i *instance) BatteryDevice() battery.Device {

@@ -148,3 +148,31 @@ func TestTheVerdictIsReported(t *testing.T) {
 		t.Errorf("reported %+v", got)
 	}
 }
+
+func TestStopWaitsForWorkOnTheMouse(t *testing.T) {
+	busy, gate, worked := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	m := Module{Open: func() (*hidpp.Device, error) {
+		close(busy)
+		<-gate
+		return nil, hidpp.ErrNotFound
+	}}
+	inst, err := m.Start(context.Background(), testHost(t)(module.Info{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		defer close(worked)
+		inst.(interface{ Mouse() *mouse.Owner }).Mouse().Check()
+	}()
+	<-busy
+	if inst.Stop(0) {
+		t.Error("Stop says that it stopped while the mouse is still in use")
+	}
+	close(gate)
+	<-worked
+	for range 2 {
+		if !inst.Stop(time.Minute) {
+			t.Error("Stop again doesn't see that the work ended")
+		}
+	}
+}

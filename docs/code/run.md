@@ -18,6 +18,15 @@ lighting stream is in [`../PROTOCOL.md`](../PROTOCOL.md).
   hand. That loop saw a game start or end that this one hasn't seen yet, and
   without the poll the KB7 would switch twice.
 
+- `worker` has two queues, each with a goroutine: `macros` for the steps of a tap,
+  and `holds` for keys that go down, come up, or are all let go. So a button that
+  is let go never waits for a macro. The order within a queue stays, and there is
+  no order between the two. `release` waits only for `holds`: a profile switch
+  doesn't end a macro, and doesn't wait for one either.
+- `worker.stop` ends the macro that runs and drops the ones that wait, and lets
+  every held key go last. A press that comes after it is dropped, or its key would
+  stay down. Only a step that can't be interrupted, such as a program that Windows
+  is slow to start, can make it take until its limit.
 - `Steps` is the one runner of every device with buttons. `op.at` is the moment
   the button came in, which `Executor.Tap` needs to drop a dangerous button that
   waited too long. The check is there and in `plugin.Manager.Action`, so an
@@ -65,9 +74,9 @@ that could correct a wrong one.
   read or reported since the connect, so a switch back to a known profile sends
   nothing extra to the keyboard.
   It also reads what is waiting when no wait is left: stopping can wait seconds
-  for a button's steps, and a profile chosen in that time would get the colors of
-  the one before it. That ends after `confirmRead`, so a keyboard that keeps
-  sending doesn't hold up the stop.
+  for a button's step that can't be interrupted, and a profile chosen in that time
+  would get the colors of the one before it. That ends after `confirmRead`, so a
+  keyboard that keeps sending doesn't hold up the stop.
 - `frame` has no such limit. While Fn is held the keyboard sends hundreds of
   reports a second, so the last set can wait until it is let go. A set sent
   before the waiting events are read could be of the wrong profile, and nothing

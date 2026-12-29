@@ -63,6 +63,7 @@ func (c *commanderRun) startModules() {
 	c.reg.OnSwitch(func() {
 		c.reader.SetDevices(c.reg.Batteries())
 		c.deviceUpdates.Wake()
+		c.svc.ModulesChanged()
 	})
 	c.reg.OnRename(c.bat.renamed)
 	c.reg.OnOrder(func() { c.reader.SetDevices(c.reg.Batteries()) })

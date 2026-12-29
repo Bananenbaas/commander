@@ -3,8 +3,10 @@
 package run
 
 import (
+	"context"
 	"fmt"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -35,23 +37,35 @@ func (s *stepsLog) list() []string {
 	return append([]string(nil), s.done...)
 }
 
+func (s *stepsLog) keys() (keys, rest []string) {
+	for _, e := range s.list() {
+		if strings.HasPrefix(e, "down ") || strings.HasPrefix(e, "up ") {
+			keys = append(keys, e)
+		} else {
+			rest = append(rest, e)
+		}
+	}
+	return keys, rest
+}
+
 func TestStepsRunInOrder(t *testing.T) {
 	l := &stepsLog{}
-	s := StartSteps(&action.Executor{In: l, L: l, Sleep: func(time.Duration) {}}, nil)
+	s := StartSteps(&action.Executor{In: l, L: l, Sleep: func(context.Context, time.Duration) {}}, nil)
 	a, b := action.Key(4), action.Key(5)
 	s.Tap([]action.Step{action.Run{Program: "x.exe"}, action.Open{Target: "https://example.org"}}, action.Press{}, "first")
 	s.HoldDown(action.Chord{Keys: []action.Key{a, b}}, action.Press{}, "held")
 	s.HoldUp(action.Chord{Keys: []action.Key{a, b}}, action.Press{}, "held")
 	s.HoldDown(action.Chord{Keys: []action.Key{a}}, action.Press{}, "still held")
 	s.Release("the end")
-	want := []string{"run x.exe", "open https://example.org", "down 4", "down 5", "up 5", "up 4", "down 4", "up 4"}
-	for end := time.Now().Add(5 * time.Second); len(l.list()) < len(want) && time.Now().Before(end); {
+	want := []string{"down 4", "down 5", "up 5", "up 4", "down 4", "up 4"}
+	wantRest := []string{"run x.exe", "open https://example.org"}
+	for end := time.Now().Add(5 * time.Second); len(l.list()) < len(want)+len(wantRest) && time.Now().Before(end); {
 		time.Sleep(5 * time.Millisecond)
 	}
 	if !s.Stop(5 * time.Second) {
 		t.Fatal("the runner did not stop")
 	}
-	if got := l.list(); !reflect.DeepEqual(got, want) {
-		t.Fatalf("steps = %q, want %q", got, want)
+	if got, rest := l.keys(); !reflect.DeepEqual(got, want) || !reflect.DeepEqual(rest, wantRest) {
+		t.Fatalf("steps = %q and %q, want %q and %q", got, rest, want, wantRest)
 	}
 }

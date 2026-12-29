@@ -6,7 +6,6 @@ package main
 
 import (
 	"errors"
-	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
@@ -29,7 +28,7 @@ func hostFor(dir string, plugins *plugin.Manager, sw *gameswitch.Switch, logf fu
 					logf("%s: buttons cannot press keys: %v", in.Name, err)
 					inj = noKeys{}
 				}
-				return run.StartSteps(&action.Executor{In: inj, L: action.NewLauncher(), Sleep: time.Sleep, Plugins: plugins, Game: sw.SwitchTo}, logf)
+				return run.StartSteps(&action.Executor{In: inj, L: action.NewLauncher(), Plugins: plugins, Game: sw.SwitchTo}, logf)
 			},
 			Plugins: module.Plugins{
 				Fill:  plugins.Fill,

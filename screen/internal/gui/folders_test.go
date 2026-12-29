@@ -43,6 +43,8 @@ func TestFolderReasonTexts(t *testing.T) {
 		"same":    "This is already Commander's configuration folder.",
 		"inUse":   "Another program has one of Commander's files open.",
 		"restart": "Windows didn't let Commander start again.",
+
+		"notStopped": "Commander couldn't stop using one of your devices.",
 	} {
 		if want := "    " + code + ": \"" + sentence + "\""; !strings.Contains(app, want) {
 			t.Errorf("app.js does not map %s to %q", code, sentence)
@@ -50,7 +52,7 @@ func TestFolderReasonTexts(t *testing.T) {
 	}
 	for _, want := range []string{
 		"var reason = Object.prototype.hasOwnProperty.call(FOLDER_REASONS, code) ? FOLDER_REASONS[code] : FOLDER_UNEXPECTED;",
-		`failEnd([code === "restart" ? RESTART_FAIL : lead, reason, OLD_FOLDER], retry);`,
+		`failEnd([code === "restart" || code === "notStopped" ? RESTART_FAIL : lead, reason, OLD_FOLDER], retry);`,
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)

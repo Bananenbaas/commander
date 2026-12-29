@@ -354,6 +354,11 @@ func (o *Owner) fresh(c *conn, ghub bool) Reading {
 	return r
 }
 
+func (o *Owner) WaitIdle() {
+	o.mu.Lock()
+	o.mu.Unlock()
+}
+
 func (o *Owner) Check() bool {
 	o.mu.Lock()
 	defer o.mu.Unlock()

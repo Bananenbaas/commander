@@ -115,6 +115,7 @@ var folderReasons = map[string]string{
 	"same":          "This is already Commander's configuration folder.",
 	"inUse":         "Another program has one of Commander's files open.",
 	"restart":       "Windows didn't let Commander start again.",
+	"notStopped":    "Commander couldn't stop using one of your devices.",
 	"no such thing": "Something unexpected happened. Commander's log has the details.",
 }
 
@@ -127,7 +128,7 @@ func TestEveryFolderReason(t *testing.T) {
 		p.visitTab("settings", "Settings:files")
 		for _, code := range slices.Sorted(maps.Keys(folderReasons)) {
 			lead, reason := c.lead, folderReasons[code]
-			if code == "restart" {
+			if code == "restart" || code == "notStopped" {
 				lead = "Could not restart Commander."
 			}
 			p.next(c.call, object{"error": c.call + ": " + code})

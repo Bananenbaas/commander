@@ -1182,11 +1182,11 @@ func TestCancelDropsWaitingActions(t *testing.T) {
 		h.onPoll[1] = h.cancel
 		h.run(testConfig())
 		h.want("poll", "open", "notify", "fresh 0", "down A", "up A",
-			"poll", "down B", "up B", "close")
+			"poll", "close")
 	})
 }
 
-func TestCancelDoesNotWaitForever(t *testing.T) {
+func TestCancelEndsAWaitingAction(t *testing.T) {
 	test(t, func(h *harness) {
 		cfg := &layout.Config{Profiles: []layout.Profile{{Number: 0, Buttons: []layout.Button{
 			tapButton(3, chord(action.A), action.Wait{D: 60 * time.Second}, chord(action.B)),
@@ -1194,13 +1194,13 @@ func TestCancelDoesNotWaitForever(t *testing.T) {
 		h.scripts = [][]item{{touch(3, true)}}
 		h.onPoll[1] = h.cancel
 		h.run(cfg)
-		if d := time.Since(h.start); d > 10*time.Second {
+		if d := time.Since(h.start); d > 3*time.Second {
 			h.t.Errorf("Run returned after %v", d)
 		}
-		h.want("poll", "open", "notify", "fresh 0", "down A", "up A", "poll", "close")
-		h.wantLogged(1, "still running")
+		h.wantLogged(0, "still running")
+		h.wantLogged(1, "profile 0 page 1 position 3", action.ErrStopped.Error())
 		time.Sleep(time.Minute)
-		h.want("poll", "open", "notify", "fresh 0", "down A", "up A", "poll", "close", "down B", "up B")
+		h.want("poll", "open", "notify", "fresh 0", "down A", "up A", "poll", "close")
 	})
 }
 

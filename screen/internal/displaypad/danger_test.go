@@ -49,7 +49,7 @@ func TestADangerousKeyOfTheDisplayPad(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			p := &ejectPlugin{}
-			steps := run.StartSteps(&action.Executor{Sleep: time.Sleep, Plugins: p}, t.Logf)
+			steps := run.StartSteps(&action.Executor{Plugins: p}, t.Logf)
 			defer steps.Stop(time.Second)
 			b := tapButton(2, "")
 			b.Action, b.ConfirmOff = []action.Step{eject}, tt.off

@@ -556,6 +556,9 @@ Reasons (never the error text of Windows):
 - a file in use: "Another program has one of Commander's files open."
 - the new Commander did not start (with "Could not restart Commander."):
   "Windows didn't let Commander start again."
+- a device that didn't stop within 5 seconds, so the new Commander wasn't
+  started (with "Could not restart Commander."): "Commander couldn't stop using
+  one of your devices."
 - anything else: "Something unexpected happened. Commander's log has the
   details." The error itself goes to commander.log.
 ### The sign of life (2026-12-13)

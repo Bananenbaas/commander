@@ -71,6 +71,8 @@ func (c *commanderRun) startSupervisor() (code int, ended bool) {
 		Naming:   kb7Naming(c.reg),
 		Reloaded: c.reg.ReloadAll,
 		OnState:  c.onState,
+
+		KeepLocks: true,
 	}
 	c.sup, err = startUnlessSwitching(c.parsed.restarted, c.switching, func() (*supervisor.Supervisor, error) {
 		return newWithRetry(context.Background(), func() (*supervisor.Supervisor, error) {

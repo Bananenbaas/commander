@@ -70,9 +70,13 @@ func (c *commanderRun) waitForEnd() {
 	}
 }
 
+func (c *commanderRun) stopDevices() {
+	freeAfterStop(c.reg.Stop(module.StopWait), c.sup.FreeLocks, c.logf)
+}
+
 func (c *commanderRun) stop() int {
 	c.win.stop()
-	c.reg.Stop(module.StopWait)
+	c.stopDevices()
 	c.plugins.Close()
 	c.updCancel()
 	c.upd.waitSwap()

@@ -2,8 +2,24 @@
 
 ## Steps
 
-- `Executor.Plugins` and `Executor.Game` run under the lock that `Tap` holds, so
-  they must not wait for the plugin to act or the devices to follow.
+- `Executor.macro` keeps macros one after the other and is held for a whole
+  `Tap`. `Executor.mu` guards only which keys are down, and is never held during
+  a wait. So `HoldDown`, `HoldUp` and `ReleaseAll` don't wait for a macro.
+- `Executor.Plugins` and `Executor.Game` hold up the macros after this one, and a
+  stop can't interrupt them. So they must not wait for the plugin to act or the
+  devices to follow.
+- A key can be held by a button and pressed by a macro at the same time, or be
+  held by two buttons. It goes up when the last of them lets go: the others only
+  give up their part. Every press still sends its own down, as a keyboard repeats
+  a key that is held.
+- `ReleaseAll` ends the part of every button. A key that a macro has down at that
+  moment stays with the macro, which lets it go within `tapHold` (40 ms). Cutting
+  it short could make a game miss the key.
+- A key whose up failed stays in `Executor.down` with nobody holding it, so the
+  next `ReleaseAll` tries again.
+- The context of `Tap` ends a wait at once, and no later step runs: the result is
+  `ErrStopped`. What the macro has down goes up first. A `Sleep` for a test gets
+  the same context.
 - `Press.Report` can be called twice: with the result of the steps, and with
   an error when the plugin says that its action failed, which can also come
   first. It is called from different goroutines and must not wait.

@@ -82,7 +82,7 @@ func failingPad(t *testing.T, setup *Setup, prepare func(h *harness), test func(
 	t.Helper()
 	synctest.Test(t, func(t *testing.T) {
 		b := &breakable{broken: true}
-		steps := run.StartSteps(&action.Executor{In: b, L: b, Sleep: time.Sleep, Plugins: b, Game: b.game}, t.Logf)
+		steps := run.StartSteps(&action.Executor{In: b, L: b, Plugins: b, Game: b.game}, t.Logf)
 		t.Cleanup(func() { steps.Stop(time.Minute) })
 		h := start(t, setup, func(h *harness) {
 			h.steps = steps
@@ -591,7 +591,7 @@ func TestTheStepsNeverWaitForTheLoop(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p := showKeys(t, nil, does(4, action.Run{Program: "gone.exe"}))
 		b := &breakable{broken: true}
-		steps := run.StartSteps(&action.Executor{L: b, Sleep: time.Sleep}, t.Logf)
+		steps := run.StartSteps(&action.Executor{L: b}, t.Logf)
 		p.d.Steps = steps
 		for range 1000 {
 			p.press(4)

@@ -198,6 +198,8 @@ func (s *Service) productOf(id module.ID) string {
 	return string(id)
 }
 
+func (s *Service) ModulesChanged() { s.queueState() }
+
 func (s *Service) queueState() {
 	s.mu.Lock()
 	if !s.closed {

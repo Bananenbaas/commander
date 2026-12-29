@@ -3,6 +3,7 @@
 package action
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"strings"
@@ -46,18 +47,18 @@ func TestParseGameStep(t *testing.T) {
 func TestTapGameStep(t *testing.T) {
 	r := &recorder{}
 	var got []string
-	e := &Executor{In: r, L: r, Sleep: func(time.Duration) {}, Game: func(name string) error {
+	e := &Executor{In: r, L: r, Sleep: func(context.Context, time.Duration) {}, Game: func(name string) error {
 		got = append(got, name)
 		return nil
 	}}
-	if err := e.Tap([]Step{SwitchGame{"Star Citizen"}, SwitchGame{"Desktop"}}, Press{}); err != nil {
+	if err := e.Tap(context.Background(), []Step{SwitchGame{"Star Citizen"}, SwitchGame{"Desktop"}}, Press{}); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(got, []string{"Star Citizen", "Desktop"}) {
 		t.Fatalf("got %v", got)
 	}
-	none := &Executor{In: r, L: r, Sleep: func(time.Duration) {}}
-	if err := none.Tap([]Step{SwitchGame{"Desktop"}}, Press{}); !errors.Is(err, errNoGames) {
+	none := &Executor{In: r, L: r, Sleep: func(context.Context, time.Duration) {}}
+	if err := none.Tap(context.Background(), []Step{SwitchGame{"Desktop"}}, Press{}); !errors.Is(err, errNoGames) {
 		t.Fatalf("without game profiles: %v", err)
 	}
 }

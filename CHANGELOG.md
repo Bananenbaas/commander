@@ -35,6 +35,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - In Settings, under General, Show device status as text in the sidebar. Point at a device in the sidebar to see how it is doing.
 
 ### Fixed
+- KB7 and DisplayPad: a button you hold, for example for push to talk, now lets go of its key right away. It could stay down until the steps of another button were done.
+- KB7: the profile now switches right away while the steps of a button are still running.
+- When you quit Commander or turn a device off, a button that is waiting between two steps now stops there. It could still press keys afterward.
+- When you turned a device off and on again while Commander was still busy with it, Commander could use it twice at the same time. It now waits for the first to stop.
+- When you change the configuration folder and a device doesn't stop in time, Commander now keeps using the old folder and tells you. Before, two Commanders could use the device at the same time.
+- Quitting and restarting take less long when a device doesn't respond, and Commander no longer keeps running when the KB7 doesn't stop.
 - KB7: the lighting comes back sooner after you switch profiles. Commander no longer sends the list of programs for the volume mixer again at every switch.
 - KB7: the volume mixer on its screen shows the right system volume and the right volume of every program. The system volume could stay at 0, and the third and fourth program at 50.
 - Turning a plugin on or off after Commander couldn't read its settings could erase other plugins' switches.

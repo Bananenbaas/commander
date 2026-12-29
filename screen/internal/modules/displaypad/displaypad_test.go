@@ -7,6 +7,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
@@ -38,7 +39,7 @@ func testHost(t *testing.T, r *reports) func(module.Info) module.Host {
 			Dir:      t.TempDir(),
 			Logf:     t.Logf,
 			Running:  func([]string) (map[string]bool, error) { return map[string]bool{}, nil },
-			NewSteps: func() *run.Steps { return run.StartSteps(&action.Executor{Sleep: time.Sleep}, t.Logf) },
+			NewSteps: func() *run.Steps { return run.StartSteps(&action.Executor{}, t.Logf) },
 			Report:   r.add,
 		}
 	}
@@ -132,4 +133,46 @@ func TestReloadAndValuesDoNotWait(t *testing.T) {
 	if len(i.reload) != 1 || len(i.values) != 1 {
 		t.Errorf("%d reloads and %d values wait, want 1 each", len(i.reload), len(i.values))
 	}
+}
+
+type stuckPC struct{ gate chan struct{} }
+
+func (s stuckPC) Down(action.Key) error      { return nil }
+func (s stuckPC) Up(action.Key) error        { return nil }
+func (s stuckPC) Run(string, []string) error { <-s.gate; return nil }
+func (s stuckPC) Open(string) error          { return nil }
+
+func TestStopHasOneDeadline(t *testing.T) {
+	dir := t.TempDir()
+	synctest.Test(t, func(t *testing.T) {
+		pc := stuckPC{gate: make(chan struct{})}
+		rep := &reports{}
+		m := Module{Open: func() (pad.Transport, error) { <-pc.gate; return nil, pad.ErrNotFound }}
+		inst, err := m.Start(context.Background(), module.Host{
+			Dir: dir, Logf: t.Logf, Report: rep.add,
+			Running:  func([]string) (map[string]bool, error) { return map[string]bool{}, nil },
+			NewSteps: func() *run.Steps { return run.StartSteps(&action.Executor{In: pc, L: pc}, t.Logf) },
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		inst.(*instance).steps.Tap([]action.Step{action.Run{Program: "slow"}}, action.Press{}, "a button")
+		synctest.Wait()
+		began := time.Now()
+		if inst.Stop(5 * time.Second) {
+			t.Error("Stop says that it stopped while its loop and a step still run")
+		}
+		if d := time.Since(began); d != 5*time.Second {
+			t.Errorf("Stop took %v, want the 5s it was given", d)
+		}
+		close(pc.gate)
+		for range 2 {
+			if !inst.Stop(5 * time.Second) {
+				t.Error("Stop again doesn't see that everything ended")
+			}
+		}
+		if st, ok := rep.last().(pad.Status); !ok || st != (pad.Status{}) {
+			t.Errorf("the last report is %#v, want a DisplayPad not in use", rep.last())
+		}
+	})
 }

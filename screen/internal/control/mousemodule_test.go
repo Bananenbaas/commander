@@ -40,7 +40,7 @@ func runningModules(t *testing.T, dir string, fm *hidpp.FakeMouse, off ...string
 		return module.Host{
 			Dir: dir, Version: "test", Logf: func(string, ...any) {},
 			Running:  func([]string) (map[string]bool, error) { return map[string]bool{}, nil },
-			NewSteps: func() *run.Steps { return run.StartSteps(&action.Executor{Sleep: time.Sleep}, func(string, ...any) {}) },
+			NewSteps: func() *run.Steps { return run.StartSteps(&action.Executor{}, func(string, ...any) {}) },
 		}
 	})
 	t.Cleanup(func() { reg.Stop(5 * time.Second) })

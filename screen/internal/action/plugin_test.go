@@ -3,6 +3,7 @@
 package action
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"strings"
@@ -54,13 +55,13 @@ func TestValidID(t *testing.T) {
 
 func TestTapPluginStep(t *testing.T) {
 	r := &recorder{}
-	e := &Executor{In: r, L: r, Sleep: func(time.Duration) {}, Plugins: &fakePlugins{log: r}}
-	if err := e.Tap([]Step{Plugin{"sc", "gear"}, Plugin{"sc", "lights"}}, Press{}); err != nil {
+	e := &Executor{In: r, L: r, Sleep: func(context.Context, time.Duration) {}, Plugins: &fakePlugins{log: r}}
+	if err := e.Tap(context.Background(), []Step{Plugin{"sc", "gear"}, Plugin{"sc", "lights"}}, Press{}); err != nil {
 		t.Fatal(err)
 	}
 	check(t, r, "action gear", "action lights")
-	none := &Executor{In: r, L: r, Sleep: func(time.Duration) {}}
-	if err := none.Tap([]Step{Plugin{"sc", "gear"}}, Press{}); !errors.Is(err, errNoPlugins) {
+	none := &Executor{In: r, L: r, Sleep: func(context.Context, time.Duration) {}}
+	if err := none.Tap(context.Background(), []Step{Plugin{"sc", "gear"}}, Press{}); !errors.Is(err, errNoPlugins) {
 		t.Fatalf("without plugins: %v", err)
 	}
 }

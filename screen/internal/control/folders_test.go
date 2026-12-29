@@ -143,6 +143,7 @@ func TestFolderReasons(t *testing.T) {
 		{ErrInsideFolder, ReasonInside},
 		{ErrSameFolder, ReasonSame},
 		{fmt.Errorf("%w: %w", ErrRestart, path(fs.ErrNotExist)), ReasonRestart},
+		{fmt.Errorf("%w: %w", ErrRestart, ErrNotStopped), ReasonNotStopped},
 		{fmt.Errorf("%w: %v", ErrRollback, path(fs.ErrPermission)), ReasonUnexpected},
 		{errors.New("something else"), ReasonUnexpected},
 		{nil, ReasonUnexpected},

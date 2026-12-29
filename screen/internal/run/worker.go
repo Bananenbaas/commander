@@ -3,6 +3,7 @@
 package run
 
 import (
+	"context"
 	"sync"
 	"time"
 
@@ -29,9 +30,8 @@ type op struct {
 	done  chan struct{}
 }
 
-type worker struct {
-	exec *action.Executor
-	logf func(string, ...any)
+type lane struct {
+	do func(op)
 
 	mu     sync.Mutex
 	queue  []op
@@ -41,55 +41,103 @@ type worker struct {
 	exited chan struct{}
 }
 
-func startWorker(e *action.Executor, logf func(string, ...any)) *worker {
-	w := &worker{exec: e, logf: logf, wake: make(chan struct{}, 1), exited: make(chan struct{})}
-	panics.Go(w.run)
-	return w
+func startLane(do func(op)) *lane {
+	n := &lane{do: do, wake: make(chan struct{}, 1), exited: make(chan struct{})}
+	panics.Go(n.run)
+	return n
 }
 
-func (w *worker) add(o op) {
+func (n *lane) add(o op) {
 	o.at = time.Now()
-	w.mu.Lock()
-	w.queue = append(w.queue, o)
-	w.mu.Unlock()
-	w.signal()
+	n.mu.Lock()
+	closed := n.closed
+	if !closed {
+		n.queue = append(n.queue, o)
+	}
+	n.mu.Unlock()
+	if closed {
+		o.over()
+		return
+	}
+	n.signal()
 }
 
-func (w *worker) signal() {
+func (n *lane) close(last ...op) {
+	n.mu.Lock()
+	if !n.closed {
+		n.queue, n.closed = last, true
+	}
+	n.mu.Unlock()
+	n.signal()
+}
+
+func (n *lane) signal() {
 	select {
-	case w.wake <- struct{}{}:
+	case n.wake <- struct{}{}:
 	default:
 	}
 }
 
-func (w *worker) next() (op, bool) {
+func (n *lane) next() (op, bool) {
 	for {
-		w.mu.Lock()
-		if len(w.queue) > 0 {
-			o := w.queue[0]
-			w.queue[0] = op{}
-			w.queue = w.queue[1:]
-			w.mu.Unlock()
+		n.mu.Lock()
+		if len(n.queue) > 0 {
+			o := n.queue[0]
+			n.queue[0] = op{}
+			n.queue = n.queue[1:]
+			n.mu.Unlock()
 			return o, true
 		}
-		closed := w.closed
-		w.mu.Unlock()
+		closed := n.closed
+		n.mu.Unlock()
 		if closed {
 			return op{}, false
 		}
-		<-w.wake
+		<-n.wake
 	}
 }
 
-func (w *worker) run() {
-	defer close(w.exited)
+func (n *lane) run() {
+	defer close(n.exited)
 	for {
-		o, ok := w.next()
+		o, ok := n.next()
 		if !ok {
 			return
 		}
-		w.do(o)
+		n.do(o)
+		o.over()
 	}
+}
+
+func (o op) over() {
+	if o.done != nil {
+		close(o.done)
+	}
+}
+
+type worker struct {
+	exec *action.Executor
+	logf func(string, ...any)
+	ctx  context.Context
+	end  context.CancelFunc
+
+	macros *lane
+	holds  *lane
+}
+
+func startWorker(e *action.Executor, logf func(string, ...any)) *worker {
+	w := &worker{exec: e, logf: logf}
+	w.ctx, w.end = context.WithCancel(context.Background())
+	w.macros, w.holds = startLane(w.do), startLane(w.do)
+	return w
+}
+
+func (w *worker) add(o op) {
+	if o.kind == opTap {
+		w.macros.add(o)
+		return
+	}
+	w.holds.add(o)
 }
 
 func (w *worker) do(o op) {
@@ -97,16 +145,13 @@ func (w *worker) do(o op) {
 	switch o.kind {
 	case opTap:
 		o.press.Waited = time.Since(o.at)
-		err = w.exec.Tap(o.steps, o.press)
+		err = w.exec.Tap(w.ctx, o.steps, o.press)
 	case opHoldDown:
 		err = w.exec.HoldDown(o.chord)
 	case opHoldUp:
 		err = w.exec.HoldUp(o.chord)
 	case opRelease:
 		err = w.exec.ReleaseAll()
-		if o.done != nil {
-			close(o.done)
-		}
 	}
 	if err != nil {
 		w.logf("%s: %v", o.what, err)
@@ -117,17 +162,17 @@ func (w *worker) do(o op) {
 }
 
 func (w *worker) stop(timeout time.Duration) bool {
-	w.mu.Lock()
-	w.queue = []op{{kind: opRelease, what: "releasing the held keys"}}
-	w.closed = true
-	w.mu.Unlock()
-	w.signal()
+	w.end()
+	w.macros.close()
+	w.holds.close(op{kind: opRelease, what: "releasing the held keys"})
 	t := time.NewTimer(timeout)
 	defer t.Stop()
-	select {
-	case <-w.exited:
-		return true
-	case <-t.C:
-		return false
+	for _, n := range []*lane{w.holds, w.macros} {
+		select {
+		case <-n.exited:
+		case <-t.C:
+			return false
+		}
 	}
+	return true
 }

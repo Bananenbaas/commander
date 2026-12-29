@@ -152,7 +152,7 @@ func both(t *testing.T, h *harness, sw *gameswitch.Switch) *fakeKB7 {
 				}
 				return out, nil
 			},
-			Exec:   &action.Executor{Sleep: func(time.Duration) {}, Game: sw.SwitchTo},
+			Exec:   &action.Executor{Sleep: func(context.Context, time.Duration) {}, Game: sw.SwitchTo},
 			Poll:   20 * time.Millisecond,
 			Logf:   t.Logf,
 			Switch: sw,
@@ -215,7 +215,7 @@ func TestDisplayPadFollowsTheKB7(t *testing.T) {
 
 func TestSwitchGameStepAllDevicesFollow(t *testing.T) {
 	sw := gameswitch.New(gameswitch.LeadKB7)
-	steps := run.StartSteps(&action.Executor{Sleep: func(time.Duration) {}, Game: sw.SwitchTo}, t.Logf)
+	steps := run.StartSteps(&action.Executor{Sleep: func(context.Context, time.Duration) {}, Game: sw.SwitchTo}, t.Logf)
 	t.Cleanup(func() { steps.Stop(time.Second) })
 	h := start(t, switchSetup(), func(h *harness) { h.sw, h.steps = sw, steps })
 	h.until("twelve pictures", func() bool { return keysSent(h.pad.writes()) == Keys })

@@ -5,8 +5,10 @@ The start and the stop (`order_test.go` keeps their order)
 - `commanderRun`: only `Serve` calls `onState`, and its calls never overlap, so `prev` needs no lock. `tr` and `svc` must be set before `Serve` starts.
 - `onState`: a panic there is logged and the update dropped. It can run on the loop's goroutine, where ending the process would skip the clean stop.
 - `crash`: is for the goroutine of `Serve`, which has stopped the loop and given back the locks before a panic gets there.
-- `showTray`: when the tray can't be shown, `sup.Close` comes before `reg.Stop`. The supervisor never served, and the KB7's module would wait for an answer to its switch.
-- `stop`: the new Commander after an update starts only once the locks are free and the icon is gone.
+- `showTray`: when the tray can't be shown, `sup.End` comes before `reg.Stop`. The supervisor never served, and the KB7's module would wait for an answer to its switch.
+- `stopDevices`: gives back the locks only when every device has stopped. Otherwise they stay until Windows closes them with the process, so another Commander can't use a device beside this one.
+- `stop`: the new Commander after an update starts only once the icon is gone. It waits up to `lockWait` for the locks, which are free by then unless a device didn't stop.
+- `handoverOf`: when a device doesn't stop, the plugins and the locks are left alone. Taking the locks again would wait for the supervisor, which can be waiting for the KB7.
 - `portableHome`: isn't the configuration folder itself, because `settings.toml` there is the folder's own file, which names the default profile.
 
 The tray

@@ -956,7 +956,7 @@ func (l *loop) confirmDue(ctx context.Context) (time.Duration, bool) {
 func (l *loop) stop() {
 	l.confirm = nil
 	if !l.w.stop(stopTimeout) {
-		l.logf("an action is still running; stopping without waiting for it, keys it holds may stay pressed")
+		l.logf("an action is still running; stopping without waiting for it")
 	}
 	if l.kb == nil {
 		return

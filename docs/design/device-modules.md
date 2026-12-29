@@ -530,12 +530,14 @@ Added texts, approved:
   hand, built since) and `Report`, which hands the core the module's state
   (the DisplayPad's `displaypad.Status`, the G703's `mouse.Verdict`) in place
   of `Changed`. `Host` has
-  no `Notify` or `ReloadAll` yet. `module.StopWait` (5 s) is the wait per
-  part on a stop, as before.
+  no `Notify` or `ReloadAll` yet. `module.StopWait` (5 s) is the wait on a
+  stop, since 2026-12-30 for all modules together.
 - **The registry** (`module.NewRegistry`) checks ids and names, sorts by
-  `Order`, starts the modules that are on, and serializes switching and
-  stopping so a module never runs twice. A switch is saved before
+  `Order`, starts the modules that are on, and makes sure that a module never
+  runs twice. A switch is saved before
   anything stops or starts; a switch that cannot be saved changes nothing.
+  Since 2026-12-30 a module that didn't stop in time isn't started again
+  before it has, and all modules stop at once instead of one after the other.
   After the stop on quit nothing starts. A module whose `Start` fails is
   logged and stays on.
 - **Settings.** `[devices]` in `settings.toml` has `off`, `names`, and,
@@ -615,7 +617,8 @@ Added texts, approved:
   loop, so the mouse is still opened only for a window call or a read of
   its battery. `Stop` marks the instance: from then on its owner opens
   nothing, also for work that still holds it; a write that runs is not cut
-  short. Its switch's line is the approved "Logitech G703 LIGHTSPEED ·
+  short. Since 2026-12-30 `Stop` waits for that write. Its
+  switch's line is the approved "Logitech G703 LIGHTSPEED ·
   wireless mouse". No text was added in this phase.
 - **`internal/module`** gained the `Battery` capability
   (`BatteryDevice() battery.Device`), `Registry.Instance`,

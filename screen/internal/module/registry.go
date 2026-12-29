@@ -36,23 +36,25 @@ type Registry struct {
 	save func(Settings) error
 
 	smu sync.Mutex
+	wmu sync.Mutex
 
-	mu      sync.Mutex
-	set     Settings
-	running map[ID]Instance
-	ctx     context.Context
-	host    func(Info) Host
-	started bool
-	stopped bool
-	paused  bool
-	watch   func()
-	renamed func()
+	mu       sync.Mutex
+	set      Settings
+	running  map[ID]live
+	stopping map[ID]*ending
+	ctx      context.Context
+	host     func(Info) Host
+	started  bool
+	stopped  bool
+	paused   bool
+	watch    func()
+	renamed  func()
 
 	reordered func()
 }
 
 func NewRegistry(mods []Module, set Settings, save func(Settings) error) (*Registry, error) {
-	r := &Registry{save: save, running: map[ID]Instance{}}
+	r := &Registry{save: save, running: map[ID]live{}, stopping: map[ID]*ending{}}
 	seen := map[ID]bool{}
 	for _, m := range mods {
 		in := m.Info()
@@ -142,11 +144,7 @@ func (r *Registry) Start(ctx context.Context, host func(Info) Host) {
 	}
 	r.started, r.ctx, r.host = true, ctx, host
 	r.mu.Unlock()
-	for _, m := range r.mods {
-		if r.On(m.Info().ID) {
-			r.start(m)
-		}
-	}
+	r.startAllDue()
 }
 
 func (r *Registry) start(m Module) {
@@ -155,23 +153,36 @@ func (r *Registry) start(m Module) {
 	ctx, host := r.ctx, r.host
 	r.mu.Unlock()
 	h := host(in)
+	logf := h.Logf
+	if logf == nil {
+		logf = func(string, ...any) {}
+	}
 	inst, err := m.Start(ctx, h)
 	if err != nil {
-		if h.Logf != nil {
-			h.Logf("%s: not started: %v", in.Name, err)
-		}
+		logf("%s: not started: %v", in.Name, err)
 		return
 	}
 	r.mu.Lock()
-	r.running[in.ID] = inst
+	r.running[in.ID] = live{inst, in.Name, logf}
 	r.mu.Unlock()
 }
 
 func (r *Registry) SetOn(id ID, on bool, wait time.Duration) error {
-	m, ok := r.module(id)
-	if !ok {
+	if !r.Known(id) {
 		return fmt.Errorf("%w: %q", ErrUnknown, id)
 	}
+	e, err := r.setOn(id, on, wait)
+	if err != nil {
+		return err
+	}
+	if e != nil {
+		r.settled([]*ending{e}, wait)
+	}
+	r.switched()
+	return nil
+}
+
+func (r *Registry) setOn(id ID, on bool, wait time.Duration) (*ending, error) {
 	r.smu.Lock()
 	defer r.smu.Unlock()
 	r.mu.Lock()
@@ -181,26 +192,13 @@ func (r *Registry) SetOn(id ID, on bool, wait time.Duration) error {
 	}
 	r.mu.Unlock()
 	if err := r.write(set); err != nil {
-		return err
+		return nil, err
 	}
-	r.mu.Lock()
-	inst := r.running[id]
-	delete(r.running, id)
-	live := r.started && !r.stopped && !r.paused
-	r.mu.Unlock()
-	if inst != nil {
-		inst.Stop(wait)
+	e := r.halt(id, wait)
+	if e == nil {
+		r.startDue(id)
 	}
-	if on && live {
-		r.start(m)
-	}
-	r.mu.Lock()
-	watch := r.watch
-	r.mu.Unlock()
-	if watch != nil {
-		watch()
-	}
-	return nil
+	return e, nil
 }
 
 func (r *Registry) OnSwitch(fn func()) {
@@ -221,7 +219,7 @@ func (r *Registry) Instance(id ID) Instance {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.running[id]
+	return r.running[id].inst
 }
 
 func (r *Registry) Batteries() []battery.Device {
@@ -308,8 +306,8 @@ func (r *Registry) instances() []Instance {
 	defer r.mu.Unlock()
 	var out []Instance
 	for _, m := range r.mods {
-		if inst := r.running[m.Info().ID]; inst != nil {
-			out = append(out, inst)
+		if s, ok := r.running[m.Info().ID]; ok {
+			out = append(out, s.inst)
 		}
 	}
 	return out
@@ -320,7 +318,7 @@ func (r *Registry) Reload(id ID) {
 		return
 	}
 	r.mu.Lock()
-	inst := r.running[id]
+	inst := r.running[id].inst
 	r.mu.Unlock()
 	if inst != nil {
 		inst.Reload()
@@ -338,69 +336,5 @@ func (r *Registry) Values() {
 		if v, ok := inst.(Values); ok {
 			v.Values()
 		}
-	}
-}
-
-func (r *Registry) Stop(wait time.Duration) bool {
-	if r == nil {
-		return true
-	}
-	r.smu.Lock()
-	defer r.smu.Unlock()
-	list := r.instances()
-	r.mu.Lock()
-	r.stopped = true
-	r.running = map[ID]Instance{}
-	r.mu.Unlock()
-	all := true
-	for _, inst := range list {
-		if !inst.Stop(wait) {
-			all = false
-		}
-	}
-	return all
-}
-
-func (r *Registry) Pause(wait time.Duration) bool {
-	r.smu.Lock()
-	list := r.instances()
-	r.mu.Lock()
-	r.paused = true
-	r.running = map[ID]Instance{}
-	r.mu.Unlock()
-	all := true
-	for _, inst := range list {
-		if !inst.Stop(wait) {
-			all = false
-		}
-	}
-	r.smu.Unlock()
-	r.switched()
-	return all
-}
-
-func (r *Registry) Resume() {
-	r.smu.Lock()
-	r.mu.Lock()
-	live := r.paused && r.started && !r.stopped
-	r.paused = false
-	r.mu.Unlock()
-	if live {
-		for _, m := range r.mods {
-			if r.On(m.Info().ID) {
-				r.start(m)
-			}
-		}
-	}
-	r.smu.Unlock()
-	r.switched()
-}
-
-func (r *Registry) switched() {
-	r.mu.Lock()
-	watch := r.watch
-	r.mu.Unlock()
-	if watch != nil {
-		watch()
 	}
 }

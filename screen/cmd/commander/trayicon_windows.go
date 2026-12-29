@@ -70,8 +70,10 @@ func (c *commanderRun) showTray() (code int, ended bool) {
 	})
 	if err != nil {
 		c.win.stop()
-		c.sup.Close()
-		c.reg.Stop(module.StopWait)
+		if err := c.sup.End(); err != nil {
+			c.logf("ending the KB7's part: %v", err)
+		}
+		c.stopDevices()
 		c.logf("cannot show the tray icon: %v", err)
 		messageBox(errorBoxText("Commander can't show its icon in the system tray.", err), windows.MB_ICONWARNING)
 		return 1, true

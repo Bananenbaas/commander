@@ -3888,7 +3888,8 @@
     inside: "This folder is inside Commander's current configuration folder.",
     same: "This is already Commander's configuration folder.",
     inUse: "Another program has one of Commander's files open.",
-    restart: "Windows didn't let Commander start again."
+    restart: "Windows didn't let Commander start again.",
+    notStopped: "Commander couldn't stop using one of your devices."
   };
   var FOLDER_UNEXPECTED = "Something unexpected happened. Commander's log has the details.";
   var LOG_FOLDER_NOTE = "New log entries go to the folder you choose. The old log stays where it is.";
@@ -3939,7 +3940,7 @@
   function folderFail(lead, err, retry) {
     var code = plainText(err);
     var reason = Object.prototype.hasOwnProperty.call(FOLDER_REASONS, code) ? FOLDER_REASONS[code] : FOLDER_UNEXPECTED;
-    failEnd([code === "restart" ? RESTART_FAIL : lead, reason, OLD_FOLDER], retry);
+    failEnd([code === "restart" || code === "notStopped" ? RESTART_FAIL : lead, reason, OLD_FOLDER], retry);
   }
 
   function changeFolder() {

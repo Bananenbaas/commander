@@ -14,6 +14,7 @@ var (
 	ErrSameFolder   = errors.New("this is the configuration folder in use")
 	ErrInsideFolder = errors.New("this folder is inside the configuration folder in use")
 	ErrRestart      = errors.New("the new Commander did not start")
+	ErrNotStopped   = errors.New("a device did not stop in time")
 	ErrRollback     = errors.New("the old folder was not put back in full")
 )
 
@@ -26,6 +27,7 @@ const (
 	ReasonSame       = "same"
 	ReasonInUse      = "inUse"
 	ReasonRestart    = "restart"
+	ReasonNotStopped = "notStopped"
 	ReasonUnexpected = "unexpected"
 )
 
@@ -33,6 +35,8 @@ func FolderReason(err error) string {
 	switch {
 	case errors.Is(err, ErrRollback):
 		return ReasonUnexpected
+	case errors.Is(err, ErrNotStopped):
+		return ReasonNotStopped
 	case errors.Is(err, ErrRestart):
 		return ReasonRestart
 	case errors.Is(err, ErrSameFolder):

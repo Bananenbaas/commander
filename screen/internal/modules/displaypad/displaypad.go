@@ -50,7 +50,7 @@ func (m Module) Start(ctx context.Context, h module.Host) (module.Instance, erro
 	ctx, cancel := context.WithCancel(ctx)
 	i := &instance{
 		reload: make(chan struct{}, 1), values: make(chan struct{}, 1), locks: make(chan bool, 16),
-		cancel: cancel, done: make(chan struct{}), logf: logf, report: h.Report,
+		cancel: cancel, done: make(chan struct{}), report: h.Report,
 	}
 	if h.WatchLocks != nil {
 		if err := h.WatchLocks(ctx, func(locked bool) {
@@ -116,7 +116,6 @@ type instance struct {
 	cancel         context.CancelFunc
 	done           chan struct{}
 	steps          *run.Steps
-	logf           func(string, ...any)
 	report         func(any)
 }
 
@@ -142,15 +141,16 @@ func (i *instance) Values() {
 
 func (i *instance) Stop(wait time.Duration) bool {
 	i.cancel()
+	asked := time.Now()
+	t := time.NewTimer(wait)
+	defer t.Stop()
 	ok := true
 	select {
 	case <-i.done:
-	case <-time.After(wait):
-		i.logf("DisplayPad: the loop did not stop within %v", wait)
+	case <-t.C:
 		ok = false
 	}
-	if !i.steps.Stop(wait) {
-		i.logf("DisplayPad: a button's step is still running; keys it holds may stay pressed")
+	if !i.steps.Stop(max(0, wait-time.Since(asked))) {
 		ok = false
 	}
 	if ok {

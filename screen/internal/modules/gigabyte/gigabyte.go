@@ -73,7 +73,7 @@ func (m Module) Start(ctx context.Context, h module.Host) (module.Instance, erro
 		report = func(any) {}
 	}
 	ctx, cancel := context.WithCancel(ctx)
-	i := &instance{model: m.Model, cancel: cancel, done: make(chan struct{}), logf: logf, report: report}
+	i := &instance{model: m.Model, cancel: cancel, done: make(chan struct{}), report: report}
 	i.owner = board.NewOwner(board.Deps{
 		Open:    open,
 		Present: present,
@@ -146,7 +146,6 @@ type instance struct {
 	model  board.Model
 	cancel context.CancelFunc
 	done   chan struct{}
-	logf   func(string, ...any)
 	report func(any)
 }
 
@@ -165,7 +164,6 @@ func (i *instance) Stop(wait time.Duration) bool {
 	select {
 	case <-i.done:
 	case <-t.C:
-		i.logf("motherboard: the loop did not stop within %v", wait)
 		return false
 	}
 	i.report(board.Status{})

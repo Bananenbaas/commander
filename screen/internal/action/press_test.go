@@ -3,6 +3,7 @@
 package action
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"slices"
@@ -40,7 +41,7 @@ func (f *fakePlugins) Action(p Plugin, confirmed bool, _ func(error)) error {
 func dangerExec() (*Executor, *recorder, *fakePlugins) {
 	r := &recorder{}
 	f := &fakePlugins{dangerous: []Plugin{eject, destruct}, log: r}
-	return &Executor{In: r, L: r, Sleep: func(time.Duration) {}, Plugins: f}, r, f
+	return &Executor{In: r, L: r, Sleep: func(context.Context, time.Duration) {}, Plugins: f}, r, f
 }
 
 func TestHowLongAButtonIsHeld(t *testing.T) {
@@ -99,7 +100,7 @@ func TestADangerousButtonRunsOnlyWhenHeld(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			e, r, f := dangerExec()
 			f.down = tt.down
-			err := e.Tap(all, tt.press)
+			err := e.Tap(context.Background(), all, tt.press)
 			if !errors.Is(err, tt.want) || (tt.want == nil) != (err == nil) {
 				t.Fatalf("err = %v, want %v", err, tt.want)
 			}
@@ -118,7 +119,7 @@ func TestADangerousButtonRunsOnlyWhenHeld(t *testing.T) {
 func TestAHarmlessButtonRunsAsToday(t *testing.T) {
 	steps := []Step{Run{Program: "before"}, gear, Run{Program: "after"}}
 	e, r, f := dangerExec()
-	if err := e.Tap(steps, Press{Waited: time.Minute}); err != nil {
+	if err := e.Tap(context.Background(), steps, Press{Waited: time.Minute}); err != nil {
 		t.Fatal(err)
 	}
 	check(t, r, "run before []", "action gear", "run after []")
@@ -127,7 +128,7 @@ func TestAHarmlessButtonRunsAsToday(t *testing.T) {
 	}
 	e, r, f = dangerExec()
 	f.down = errOff
-	if err := e.Tap(steps, Press{}); !errors.Is(err, errOff) {
+	if err := e.Tap(context.Background(), steps, Press{}); !errors.Is(err, errOff) {
 		t.Fatalf("with the plugin off: %v", err)
 	}
 	check(t, r, "run before []")
@@ -137,7 +138,7 @@ func TestAnActionKnownOnlyByItsButton(t *testing.T) {
 	e, r, f := dangerExec()
 	f.down = errOff
 	steps := []Step{Run{Program: "before"}, gear}
-	if err := e.Tap(steps, Press{Off: []Plugin{gear}}); !errors.Is(err, errOff) {
+	if err := e.Tap(context.Background(), steps, Press{Off: []Plugin{gear}}); !errors.Is(err, errOff) {
 		t.Fatalf("err = %v", err)
 	}
 	check(t, r)

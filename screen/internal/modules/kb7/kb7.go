@@ -4,6 +4,7 @@ package kb7
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/device"
@@ -46,6 +47,8 @@ func (Module) Start(_ context.Context, h module.Host) (module.Instance, error) {
 
 type instance struct {
 	keyboard module.Switcher
+	ask      sync.Once
+	off      <-chan struct{}
 }
 
 func (*instance) Reload() {}
@@ -54,11 +57,11 @@ func (i *instance) Stop(wait time.Duration) bool {
 	if i.keyboard == nil {
 		return true
 	}
-	done := i.keyboard.SwitchOff()
+	i.ask.Do(func() { i.off = i.keyboard.SwitchOff() })
 	t := time.NewTimer(wait)
 	defer t.Stop()
 	select {
-	case <-done:
+	case <-i.off:
 		return true
 	case <-t.C:
 		return false

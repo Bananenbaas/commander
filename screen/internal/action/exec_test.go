@@ -3,6 +3,7 @@
 package action
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"reflect"
@@ -45,7 +46,7 @@ func (r *recorder) Open(target string) error {
 }
 
 func newExec(r *recorder) *Executor {
-	return &Executor{In: r, L: r, Sleep: func(d time.Duration) {
+	return &Executor{In: r, L: r, Sleep: func(_ context.Context, d time.Duration) {
 		r.log = append(r.log, "sleep "+d.String())
 	}}
 }
@@ -62,7 +63,7 @@ func check(t *testing.T, r *recorder, want ...string) {
 
 func TestTapChord(t *testing.T) {
 	r := &recorder{}
-	if err := newExec(r).Tap([]Step{Chord{Keys: []Key{LAlt, N}}}, Press{}); err != nil {
+	if err := newExec(r).Tap(context.Background(), []Step{Chord{Keys: []Key{LAlt, N}}}, Press{}); err != nil {
 		t.Fatal(err)
 	}
 	check(t, r, "down 0xe2", "down 0x11", "sleep 40ms", "up 0x11", "up 0xe2")
@@ -70,7 +71,7 @@ func TestTapChord(t *testing.T) {
 
 func TestTapTwoStepsSleepBetween(t *testing.T) {
 	r := &recorder{}
-	err := newExec(r).Tap([]Step{Chord{Keys: []Key{A}}, Chord{Keys: []Key{B}}}, Press{})
+	err := newExec(r).Tap(context.Background(), []Step{Chord{Keys: []Key{A}}, Chord{Keys: []Key{B}}}, Press{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +81,7 @@ func TestTapTwoStepsSleepBetween(t *testing.T) {
 
 func TestTapWaitRunOpen(t *testing.T) {
 	r := &recorder{}
-	err := newExec(r).Tap([]Step{
+	err := newExec(r).Tap(context.Background(), []Step{
 		Wait{D: 600 * time.Millisecond},
 		Run{Program: "prog", Args: []string{"a b"}},
 		Open{Target: "https://example.org"},
@@ -94,7 +95,7 @@ func TestTapWaitRunOpen(t *testing.T) {
 
 func TestTapInjectorErrorReleasesPressed(t *testing.T) {
 	r := &recorder{failing: true, failDn: N}
-	err := newExec(r).Tap([]Step{Chord{Keys: []Key{LCtrl, LAlt, N}}, Chord{Keys: []Key{A}}}, Press{})
+	err := newExec(r).Tap(context.Background(), []Step{Chord{Keys: []Key{LCtrl, LAlt, N}}, Chord{Keys: []Key{A}}}, Press{})
 	if err == nil {
 		t.Fatal("expected an error")
 	}
@@ -153,23 +154,51 @@ func TestHoldUpFailedUpStaysHeld(t *testing.T) {
 	check(t, r, "up 0x4")
 }
 
-func TestTapHoldsTheLockWhileItWaits(t *testing.T) {
+func TestAButtonHeldBetweenTheStepsOfATap(t *testing.T) {
 	r := &recorder{}
 	e := newExec(r)
-	waits := 0
-	e.Sleep = func(time.Duration) {
-		waits++
-		if e.mu.TryLock() {
-			e.mu.Unlock()
-			t.Error("another call could come between the steps of a tap")
+	c := Chord{Keys: []Key{B}}
+	e.Sleep = func(_ context.Context, d time.Duration) {
+		if d != time.Second {
+			return
+		}
+		if err := errors.Join(e.HoldDown(c), e.HoldUp(c), e.HoldDown(c), e.ReleaseAll()); err != nil {
+			t.Error(err)
 		}
 	}
-	if err := e.Tap([]Step{Chord{Keys: []Key{A}}, Wait{D: time.Second}}, Press{}); err != nil {
+	if err := e.Tap(context.Background(), []Step{Chord{Keys: []Key{A}}, Wait{D: time.Second}, Chord{Keys: []Key{A}}}, Press{}); err != nil {
 		t.Fatal(err)
 	}
-	if waits != 3 {
-		t.Errorf("%d waits, want 3", waits)
+	check(t, r, "down 0x4", "up 0x4", "down 0x5", "up 0x5", "down 0x5", "up 0x5", "down 0x4", "up 0x4")
+}
+
+func TestAStoppedTapRunsNoLaterStep(t *testing.T) {
+	r := &recorder{}
+	e := newExec(r)
+	ctx, stop := context.WithCancel(context.Background())
+	e.Sleep = func(context.Context, time.Duration) { stop() }
+	steps := []Step{Chord{Keys: []Key{LCtrl, A}}, Run{Program: "later"}}
+	for range 2 {
+		if err := e.Tap(ctx, steps, Press{}); !errors.Is(err, ErrStopped) {
+			t.Errorf("a stopped tap gave %v", err)
+		}
 	}
+	check(t, r, "down 0xe0", "down 0x4", "up 0x4", "up 0xe0")
+}
+
+func TestAKeyOfAMacroThatStayedDownIsLetGoLater(t *testing.T) {
+	r := &recorder{upFails: true, failUp: A}
+	e := newExec(r)
+	if err := e.Tap(context.Background(), []Step{Chord{Keys: []Key{A}}}, Press{}); err == nil {
+		t.Error("the failed release was not reported")
+	}
+	r.log, r.upFails = nil, false
+	for range 2 {
+		if err := e.ReleaseAll(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check(t, r, "up 0x4")
 }
 
 func TestReleaseGoesOnAfterAFailedUp(t *testing.T) {

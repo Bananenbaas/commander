@@ -53,7 +53,7 @@ func TestEveryPressReportsHowItWent(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				pc := &brokenPC{tt.err}
-				s := StartSteps(&action.Executor{In: pc, L: pc, Sleep: time.Sleep, Plugins: pc}, nil)
+				s := StartSteps(&action.Executor{In: pc, L: pc, Plugins: pc}, nil)
 				got := make(chan error, 8)
 				tt.do(s, action.Press{Report: func(err error) { got <- err }})
 				time.Sleep(time.Second)
