@@ -10,9 +10,9 @@
 
 ## A key that stays down
 
-`Held` writes a line to the log when a Windows, Ctrl, Alt, or Shift key stays
-down unusually long, to find the cause of a key that got stuck. Only the eight
-keys in `heldKeys` may ever be in it. `Key` drops every other key before it
+`Held` writes a line to the log when a Windows, Ctrl, Alt, or Shift key, or one of
+F13 to F24, stays down unusually long, to find the cause of a key that got stuck.
+Only the keys in `heldKeys` may ever be in it. `Key` drops every other key before it
 stores anything, and `TestHeldKeepsNothingOfOtherKeys` checks that.
 
 - What Windows says decides whether a key is down (`Look`, once a second). What
@@ -28,7 +28,12 @@ stores anything, and `TestHeldKeepsNothingOfOtherKeys` checks that.
   `longOther` is 2 minutes, because games use Shift, Ctrl, and Alt to run, crouch,
   and look around. `longShortcut` is 2 s, for a Windows key that was down when
   Windows was locked.
-- A new KB7 press restarts the count. For each of the eight keys, `Held` also
+- F13 to F24 are often push to talk on a mouse or a small keypad. `longFunction` is a
+  minute. When every device that pressed the key reported its release and Windows
+  still says down after `upFor`, the line comes at once. It names the device of the
+  last press, not the KB7, and doesn't ask for the KB7's history. No line while a
+  program acts as if the key is still down means that Windows saw the release.
+- A new KB7 press restarts the count. For each of these keys, `Held` also
   remembers the last press from any source. A repeat from the same device counts
   once until it reports a release or Windows says the key is up. A zero device handle means a program. Only the
   USB vendor and product numbers identify another keyboard in the log.

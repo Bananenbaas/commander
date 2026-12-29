@@ -15,6 +15,7 @@ const (
 	longWindows  = 10 * time.Second
 	longOther    = 2 * time.Minute
 	longShortcut = 2 * time.Second
+	longFunction = time.Minute
 	upFor        = 3 * time.Second
 	roundTo      = 100 * time.Millisecond
 )
@@ -24,15 +25,29 @@ var heldKeys = [...]struct {
 	vk   uint16
 	name string
 	long time.Duration
+
+	function bool
 }{
-	{action.LWin, 0x5B, "left Windows", longWindows},
-	{action.RWin, 0x5C, "right Windows", longWindows},
-	{action.LCtrl, 0xA2, "left Ctrl", longOther},
-	{action.RCtrl, 0xA3, "right Ctrl", longOther},
-	{action.LAlt, 0xA4, "left Alt", longOther},
-	{action.RAlt, 0xA5, "right Alt", longOther},
-	{action.LShift, 0xA0, "left Shift", longOther},
-	{action.RShift, 0xA1, "right Shift", longOther},
+	{action.LWin, 0x5B, "left Windows", longWindows, false},
+	{action.RWin, 0x5C, "right Windows", longWindows, false},
+	{action.LCtrl, 0xA2, "left Ctrl", longOther, false},
+	{action.RCtrl, 0xA3, "right Ctrl", longOther, false},
+	{action.LAlt, 0xA4, "left Alt", longOther, false},
+	{action.RAlt, 0xA5, "right Alt", longOther, false},
+	{action.LShift, 0xA0, "left Shift", longOther, false},
+	{action.RShift, 0xA1, "right Shift", longOther, false},
+	{action.F13, 0x7C, "F13", longFunction, true},
+	{action.F14, 0x7D, "F14", longFunction, true},
+	{action.F15, 0x7E, "F15", longFunction, true},
+	{action.F16, 0x7F, "F16", longFunction, true},
+	{action.F17, 0x80, "F17", longFunction, true},
+	{action.F18, 0x81, "F18", longFunction, true},
+	{action.F19, 0x82, "F19", longFunction, true},
+	{action.F20, 0x83, "F20", longFunction, true},
+	{action.F21, 0x84, "F21", longFunction, true},
+	{action.F22, 0x85, "F22", longFunction, true},
+	{action.F23, 0x86, "F23", longFunction, true},
+	{action.F24, 0x87, "F24", longFunction, true},
 }
 
 type hold struct {
@@ -44,13 +59,17 @@ type hold struct {
 type report struct {
 	pressed              map[source]time.Time
 	last                 source
-	at, up               time.Time
+	at, up, release      time.Time
 	kb7Press, kb7Release time.Time
 }
 
 func (r report) isDown(from source) bool {
 	_, ok := r.pressed[from]
 	return ok
+}
+
+func (r report) missed(now time.Time) bool {
+	return !r.release.IsZero() && len(r.pressed) == 0 && now.Sub(r.release) >= upFor
 }
 
 type work struct {
@@ -125,9 +144,12 @@ func (h *Held) Key(ev Event) {
 			r.pressed = map[source]time.Time{}
 		}
 		r.pressed[ev.from] = ev.At
-		r.last, r.at = ev.from, ev.At
+		r.last, r.at, r.release = ev.from, ev.At, time.Time{}
 	} else {
 		delete(r.pressed, ev.from)
+		if ev.from == r.last {
+			r.release = ev.At
+		}
 	}
 	if ev.from != kb7 {
 		return
@@ -221,10 +243,12 @@ func (h *Held) Look() {
 			o.since = p
 		}
 		o.last = now
-		if !o.logged && now.Sub(o.since) >= k.long {
+		if !o.logged && (now.Sub(o.since) >= k.long || k.function && h.reports[i].missed(now)) {
 			o.logged = true
 			h.logf("the %s key has been down for %v according to Windows; %s", k.name, span(now, o.since), h.known(i, now))
-			presses = append(presses, o.since)
+			if !k.function {
+				presses = append(presses, o.since)
+			}
 		}
 	}
 }
@@ -250,8 +274,23 @@ func (h *Held) end(i int, now time.Time) {
 	h.holds[i] = hold{}
 }
 
+func (h *Held) reported(r report, now time.Time) string {
+	switch {
+	case h.reading.IsZero():
+		return "Commander isn't reading keys"
+	case r.at.IsZero():
+		return "Commander saw no press of it"
+	case r.isDown(r.last):
+		return fmt.Sprintf("%s reported the press %v ago and no release since", r.last, span(now, r.at))
+	}
+	return fmt.Sprintf("%s reported the release %v ago", r.last, span(now, r.release))
+}
+
 func (h *Held) known(i int, now time.Time) string {
 	r := h.reports[i]
+	if heldKeys[i].function {
+		return h.reported(r, now) + h.inFront(i, now)
+	}
 	var s string
 	switch {
 	case h.reading.IsZero():
@@ -273,18 +312,7 @@ func (h *Held) known(i int, now time.Time) string {
 		}
 		s += fmt.Sprintf("; the last press came from %s %v ago", from, span(now, r.at))
 	}
-	o := h.holds[i]
-	higherAt := h.higherAt
-	if !o.up.IsZero() {
-		higherAt = o.higherAt
-	}
-	if !higherAt.IsZero() && o.since.Sub(higherAt) <= time.Minute {
-		when := "is in front now"
-		if !higherAt.Equal(h.looked) {
-			when = fmt.Sprintf("was in front until %v ago", span(now, higherAt))
-		}
-		s += "; a program run as administrator " + when + ", so Commander may have missed keys"
-	}
+	s += h.inFront(i, now)
 	w := h.worked
 	if w == nil {
 		return s
@@ -297,6 +325,22 @@ func (h *Held) known(i int, now time.Time) string {
 		return s + fmt.Sprintf(", %v ago", span(now, w.end))
 	}
 	return s + fmt.Sprintf(", finished %v ago after %v", span(now, w.end), span(w.end, w.start))
+}
+
+func (h *Held) inFront(i int, now time.Time) string {
+	o := h.holds[i]
+	higherAt := h.higherAt
+	if !o.up.IsZero() {
+		higherAt = o.higherAt
+	}
+	if higherAt.IsZero() || o.since.Sub(higherAt) > time.Minute {
+		return ""
+	}
+	when := "is in front now"
+	if !higherAt.Equal(h.looked) {
+		when = fmt.Sprintf("was in front until %v ago", span(now, higherAt))
+	}
+	return "; a program run as administrator " + when + ", so Commander may have missed keys"
 }
 
 func span(to, from time.Time) time.Duration {

@@ -87,6 +87,12 @@ func TestHistoryGetsOnlyThePressTime(t *testing.T) {
 			r.pass(key.long + 2*time.Second)
 			r.release(key.key, key.vk)
 			r.pass(5 * time.Second)
+			if key.function {
+				if len(got) != 0 {
+					t.Errorf("history of the KB7 for %s: %v", key.name, got)
+				}
+				return
+			}
 			if !slices.Equal(got, []time.Time{press}) {
 				t.Errorf("history for %v, want just %v", got, press)
 			}
@@ -292,6 +298,9 @@ func TestHeldStartsOverAfterAPause(t *testing.T) {
 func TestHeldKeepsNothingOfOtherKeys(t *testing.T) {
 	r := newHeldRig(t)
 	allowed := []action.Key{action.LWin, action.RWin, action.LCtrl, action.RCtrl, action.LAlt, action.RAlt, action.LShift, action.RShift}
+	for k := action.F13; k <= action.F24; k++ {
+		allowed = append(allowed, k)
+	}
 	before := fmt.Sprintf("%+v", r.h)
 	others := 0
 	for k := range action.Key(0x1000) {
@@ -315,7 +324,7 @@ func TestHeldKeepsNothingOfOtherKeys(t *testing.T) {
 	r.want()
 }
 
-func TestHeldAsksWindowsForEightKeysOnly(t *testing.T) {
+func TestHeldAsksWindowsForItsOwnKeysOnly(t *testing.T) {
 	r := newHeldRig(t)
 	r.pass(time.Minute)
 	var asked []int
@@ -323,7 +332,7 @@ func TestHeldAsksWindowsForEightKeysOnly(t *testing.T) {
 		asked = append(asked, int(vk))
 	}
 	slices.Sort(asked)
-	if want := []int{0x5B, 0x5C, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5}; !slices.Equal(asked, want) {
+	if want := []int{0x5B, 0x5C, 0x7C, 0x7D, 0x7E, 0x7F, 0x80, 0x81, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5}; !slices.Equal(asked, want) {
 		t.Fatalf("asked for %#x, want %#x", asked, want)
 	}
 }
@@ -396,4 +405,61 @@ func TestDeliverReachesTheWatcherWithAFullChannel(t *testing.T) {
 		t.Fatalf("seen %v, %d in the channel", seen, len(out))
 	}
 	deliver(out, nil, Event{Key: action.LWin})
+}
+
+func (r *heldRig) mouse(k action.Key, down bool) {
+	r.h.Key(Event{Key: k, Down: down, At: r.now, from: sourceOf(7, `\\?\HID#VID_046D&PID_C539&MI_01#a`)})
+}
+
+func TestFunctionKeyThatStaysDown(t *testing.T) {
+	r := newHeldRig(t)
+	r.pass(500 * time.Millisecond)
+	r.mouse(action.F13, true)
+	r.down[0x7C] = true
+	r.pass(59 * time.Second)
+	r.want()
+	r.pass(2 * time.Second)
+	r.want("the F13 key has been down for 1m0s according to Windows; another keyboard (USB 046d:c539) reported the press 1m1s ago and no release since")
+	r.mouse(action.F13, false)
+	r.down[0x7C] = false
+	r.pass(4 * time.Second)
+	r.want("the F13 key is up again according to Windows, after 1m1s; another keyboard (USB 046d:c539) reported the release 4s ago")
+}
+
+func TestFunctionKeyWhoseReleaseWindowsMissed(t *testing.T) {
+	r := newHeldRig(t)
+	r.mouse(action.F13, true)
+	r.down[0x7C] = true
+	r.pass(5 * time.Second)
+	r.mouse(action.F13, false)
+	r.pass(2 * time.Second)
+	r.want()
+	r.pass(time.Second)
+	r.want("the F13 key has been down for 7s according to Windows; another keyboard (USB 046d:c539) reported the release 3s ago")
+	r.pass(time.Minute)
+	r.want()
+}
+
+func TestFunctionKeyPressedAgain(t *testing.T) {
+	r := newHeldRig(t)
+	for range 20 {
+		r.mouse(action.F13, true)
+		r.down[0x7C] = true
+		r.pass(9 * time.Second)
+		r.mouse(action.F13, false)
+		r.down[0x7C] = false
+		r.pass(time.Second)
+	}
+	r.want()
+}
+
+func TestFunctionKeyWithoutAReport(t *testing.T) {
+	r := newHeldRig(t)
+	r.down[0x87] = true
+	r.pass(61 * time.Second)
+	r.want("the F24 key has been down for 1m0s according to Windows; Commander saw no press of it")
+	r.h.Reading(false)
+	r.down[0x87] = false
+	r.pass(4 * time.Second)
+	r.want("the F24 key is up again according to Windows, after 1m1s; Commander isn't reading keys")
 }

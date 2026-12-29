@@ -15,6 +15,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Updates can show what's new for the KB7 and tell you when Turtle Beach has an update. You install it yourself with Swarm II.
 
 ### Changed
+- The log: when one of the keys F13 to F24, often used for push to talk, stays down for
+  more than a minute, or Windows still sees it down after it was released, the log says so.
+  Apart from these, it only notes a Windows, Ctrl, Alt, or Shift key that stays down.
 - KB7: Commander has now been tested with firmware 1.41 too, after an update from 1.39.
   The buttons and pictures stayed on the keyboard.
 
