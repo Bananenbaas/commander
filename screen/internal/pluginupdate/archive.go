@@ -25,6 +25,9 @@ import (
 const maxUnpacked = 256 << 20
 const maxFiles = 2000
 
+var limitUnpacked int64 = maxUnpacked
+var syncFile = (*os.File).Sync
+
 func validName(s string) bool {
 	if s == "" || s == "." || s == ".." || !utf8.ValidString(s) || strings.ContainsAny(s, "<>:\"/\\|?*") || strings.HasSuffix(s, ".") || strings.HasSuffix(s, " ") || strings.IndexFunc(s, unicode.IsControl) >= 0 {
 		return false
@@ -37,6 +40,13 @@ func validName(s string) bool {
 	}
 	return !(len([]rune(base)) == 4 && (strings.HasPrefix(base, "COM") || strings.HasPrefix(base, "LPT")) && strings.ContainsRune("0123456789¹²³", []rune(base)[3]))
 }
+
+type Archive struct {
+	sum  string
+	data []byte
+}
+
+var ErrRejected = errors.New("invalid plugin package")
 
 func (s Store) Download(ctx context.Context, id, version string, e Entry) (dir string, same func() error, err error) {
 	var release Release
@@ -56,22 +66,38 @@ func (s Store) Download(ctx context.Context, id, version string, e Entry) (dir s
 	var got bytes.Buffer
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
-	s.Logf("plugin %s: downloading %s", id, version)
 	if err := s.fetch(ctx, &got, e.Repo, release); err != nil {
+		if errors.Is(err, update.ErrInvalidDownload) {
+			return "", nil, errors.Join(ErrRejected, err)
+		}
 		return "", nil, err
+	}
+	if s.Archive != nil {
+		*s.Archive = Archive{sum: release.SHA256, data: got.Bytes()}
 	}
 	s.Logf("plugin %s: checked size and checksum, unpacking", id)
 	dst := filepath.Join(base, "incoming")
 	if err := Unpack(got.Bytes(), dst, id); err != nil {
-		return "", nil, err
+		return "", nil, errors.Join(ErrRejected, err)
 	}
 	return filepath.Join(dst, id), func() error { return sameFiles(got.Bytes(), dst, id) }, nil
 }
 
 func (s Store) fetch(ctx context.Context, f io.Writer, repo string, r Release) error {
-	body, err := s.Source(ctx, repo+"/releases/download/"+r.Version+"/"+r.Zip)
-	if err != nil {
+	if err := ctx.Err(); err != nil {
 		return err
+	}
+	var body io.ReadCloser
+	if s.Archive != nil && s.Archive.sum == r.SHA256 && int64(len(s.Archive.data)) == r.Size {
+		body = io.NopCloser(bytes.NewReader(s.Archive.data))
+		*s.Archive = Archive{}
+	} else {
+		s.Logf("plugins: downloading %s", r.Version)
+		var err error
+		body, err = s.Source(ctx, repo+"/releases/download/"+r.Version+"/"+r.Zip)
+		if err != nil {
+			return err
+		}
 	}
 	defer body.Close()
 	sum, err := hex.DecodeString(r.SHA256)
@@ -130,7 +156,7 @@ func Unpack(data []byte, dst, id string) error {
 	defer root.Close()
 	seen := names{}
 	explicit := map[string]bool{}
-	remaining := int64(maxUnpacked)
+	remaining := limitUnpacked
 	files := 0
 	for _, file := range z.File {
 		name := strings.TrimSuffix(file.Name, "/")
@@ -177,6 +203,9 @@ func extract(root *os.Root, file *zip.File) error {
 		return err
 	}
 	n, err := io.Copy(dst, io.LimitReader(src, int64(file.UncompressedSize64)+1))
+	if err == nil {
+		err = syncFile(dst)
+	}
 	if closeErr := dst.Close(); closeErr != nil {
 		return closeErr
 	}

@@ -241,5 +241,8 @@ func pluginReason(err error) string {
 	if errors.Is(err, plugin.ErrFiles) {
 		return plugin.FilesReason(err)
 	}
+	if errors.Is(err, plugin.ErrBusy) {
+		return plugin.ErrBusy.Error()
+	}
 	return settingsReason(err)
 }

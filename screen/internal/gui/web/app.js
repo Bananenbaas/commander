@@ -666,6 +666,7 @@
     startWithWindows: "Could not save",
     checkUpdates: "Could not save",
     checkDeviceUpdates: "Could not save",
+    autoPlugins: "Could not save",
     hideDeviceUpdate: "Could not hide this update",
     sideStatusText: "Could not save",
     theme: "Could not save",
@@ -3906,7 +3907,9 @@
   function pluginControls() {
     return {
       el: el, button: button, call: call, render: render, ask: window.CommanderGames.askDialog,
+      noteLine: noteLine, setNote: setNote, notes: app.notes,
       locked: window.CommanderPluginUpdates.locked(app.state.pluginUpdates || {}),
+      holding: !!(app.state.pluginUpdates || {}).holding,
       current: function () { return app.state.pluginUpdates; },
       receive: function (result) {
         app.state.pluginUpdates = result;
@@ -3944,7 +3947,7 @@
       if (app.busy[key]) {
         sw.setAttribute("aria-busy", "true");
       }
-      if (p.unfinished || app.busy[key] || ui.locked) {
+      if (p.unfinished || app.busy[key] || ui.holding) {
         sw.setAttribute("aria-disabled", "true");
       }
       var track = el("span", "track");
@@ -3952,7 +3955,7 @@
       sw.appendChild(track);
       sw.appendChild(el("span", "", p.on ? "On" : "Off"));
       sw.addEventListener("click", function () {
-        if (p.unfinished || app.busy[key] || ui.locked) {
+        if (p.unfinished || app.busy[key] || ui.holding) {
           return;
         }
         setPlugin(p.id, !p.on, "");
@@ -3993,6 +3996,8 @@
     card.appendChild(toggle("startWithWindows", "Start with Windows", !!s.startWithWindows, "startWithWindows"));
     card.appendChild(toggle("checkUpdates", "Check for updates automatically", !!s.checkUpdates, "checkUpdates"));
     card.appendChild(window.CommanderDeviceUpdates.setting(s, toggle));
+    card.appendChild(toggle("autoPlugins", "Update plugins automatically", !!s.autoPlugins, "autoPlugins",
+      "Installs new versions of plugins on the Commander plugins page, but never while a game is running. You can always go back to the previous version."));
     card.appendChild(toggle("sideStatusText", "Show device status as text in the sidebar", !!s.sideStatusText, "sideStatusText", STATUS_WORDS_HELP));
     general.appendChild(card);
 
@@ -4796,8 +4801,7 @@
           document.querySelector('.get-plugins [data-key="checkPluginUpdates"]');
       }
       if (!again && key.startsWith("pluginUpdate:")) {
-        var id = CSS.escape(key.split(":")[2]);
-        again = document.querySelector('[data-key="pluginUpdate:restore:' + id + '"]') ||
+        again = document.getElementById("plugin-version-" + key.split(":")[2]) ||
           document.querySelector('[data-key="checkPluginUpdates"]');
       }
       if (again) {

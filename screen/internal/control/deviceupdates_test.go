@@ -4,6 +4,7 @@ package control
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/Bananenbaas/commander/screen/internal/deviceupdate"
@@ -74,5 +75,19 @@ func TestNoDeviceCheckWithoutAKeyboard(t *testing.T) {
 	}
 	if m := call(t, s, "state", "")["kb7"].(map[string]any); m["update"] != nil {
 		t.Fatal(m)
+	}
+}
+
+func TestAutomaticPluginSetting(t *testing.T) {
+	d := (&fake{theme: "dark"}).deps(writeFolder(t))
+	var on bool
+	d.AutoPlugins = func() (bool, error) { return on, nil }
+	d.SetAutoPlugins = func(value bool) error { on = value; return nil }
+	s := newService(t, d)
+	for _, want := range []bool{true, false} {
+		got := call(t, s, "saveSettings", fmt.Sprintf(`{"autoPlugins":%t}`, want))
+		if on != want || got["autoPlugins"] != want || got["theme"] != "dark" {
+			t.Fatal(got)
+		}
 	}
 }

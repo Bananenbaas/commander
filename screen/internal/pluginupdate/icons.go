@@ -16,9 +16,31 @@ import (
 )
 
 type History struct {
+	Failed  string
+	Failure string
+	Skipped string
 	From    string
 	Changed bool
 	Keep    bool
+	Back    bool
+	Files   string
+	Before  string
+}
+
+type Files struct{ Was, Now string }
+
+func (h History) next(from string, restore bool, files Files) History {
+	n := History{From: from, Keep: h.Keep, Back: restore, Skipped: h.Skipped, Failed: h.Failed, Failure: h.Failure}
+	if restore && from != "unknown" && (n.Skipped == "" || Newer(from, n.Skipped)) {
+		n.Skipped = from
+	}
+	if h.Files == files.Was {
+		n.Before = h.Files
+	}
+	if !restore || h.Before == files.Now {
+		n.Files = files.Now
+	}
+	return n
 }
 
 func (s Store) History(id string) History {
@@ -29,6 +51,25 @@ func (s Store) History(id string) History {
 	return h
 }
 
+func (s Store) RecordFailure(id, version, message string) error {
+	if !action.ValidID(id) {
+		return fs.ErrInvalid
+	}
+	dir := preferences + id
+	if err := s.safe(dir); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(s.path(dir), 0700); err != nil {
+		return err
+	}
+	h := s.History(id)
+	if h.Failed != "" && Newer(h.Failed, version) {
+		return nil
+	}
+	h.Failed, h.Failure = version, message
+	return s.saveChoice(id, h)
+}
+
 func (s Store) ChooseIcons(id string, use bool) error {
 	h := s.History(id)
 	if !h.Changed && !h.Keep {
@@ -36,6 +77,10 @@ func (s Store) ChooseIcons(id string, use bool) error {
 	}
 	h.Keep = !use
 	h.Changed = false
+	return s.saveChoice(id, h)
+}
+
+func (s Store) saveChoice(id string, h History) error {
 	b, err := json.Marshal(h)
 	if err != nil {
 		return err
@@ -79,8 +124,7 @@ func icon(dir, name string) []byte {
 	return b
 }
 
-func (s Store) stageIcons(id, from string, ask bool, old, next string) error {
-	h := History{From: from, Keep: s.History(id).Keep}
+func (s Store) stageIcons(id string, h History, old, next string) error {
 	dst := s.path(work + "/icons")
 	if err := os.Mkdir(dst, 0700); err != nil {
 		return err
@@ -110,7 +154,7 @@ func (s Store) stageIcons(id, from string, ask bool, old, next string) error {
 			if before == nil || after == nil || s.IconOK != nil && (!s.IconOK(before) || !s.IconOK(after)) {
 				continue
 			}
-			if ask && !bytes.Equal(before, after) {
+			if !h.Back && !bytes.Equal(before, after) {
 				h.Changed = true
 			}
 			if err := os.WriteFile(filepath.Join(dst, name), before, 0600); err != nil {
@@ -118,6 +162,10 @@ func (s Store) stageIcons(id, from string, ask bool, old, next string) error {
 			}
 		}
 	}
+	return writeHistory(dst, h)
+}
+
+func writeHistory(dst string, h History) error {
 	b, err := json.Marshal(h)
 	if err != nil {
 		return err

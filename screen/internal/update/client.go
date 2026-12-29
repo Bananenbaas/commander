@@ -250,6 +250,8 @@ func (c *Client) PluginSource(ctx context.Context, addr string) (io.ReadCloser, 
 	return resp.Body, nil
 }
 
+var ErrInvalidDownload = errors.New("invalid download")
+
 func CopyChecked(src io.Reader, w io.Writer, want [32]byte, size int64) error {
 	if size <= 0 || size > MaxSize {
 		return errors.New("invalid download size")
@@ -279,13 +281,13 @@ func copyChecked(src io.Reader, w io.Writer, want [32]byte, size int64, asset st
 		return fmt.Errorf("downloading %s: %w", asset, err)
 	}
 	if size >= 0 && n != size {
-		return fmt.Errorf("downloading %s: got %d bytes, expected %d", asset, n, size)
+		return fmt.Errorf("downloading %s: got %d bytes, expected %d: %w", asset, n, size, ErrInvalidDownload)
 	}
 	if n > MaxSize {
 		return fmt.Errorf("downloading %s: larger than %d bytes", ExeAsset, int64(MaxSize))
 	}
 	if subtle.ConstantTimeCompare(h.Sum(nil), want[:]) != 1 {
-		return fmt.Errorf("checksum of %s does not match %s", asset, SumsAsset)
+		return fmt.Errorf("checksum of %s does not match %s: %w", asset, SumsAsset, ErrInvalidDownload)
 	}
 	return nil
 }

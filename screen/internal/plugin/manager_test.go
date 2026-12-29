@@ -914,3 +914,24 @@ func TestMessagesAPluginDoesNotReadAreDropped(t *testing.T) {
 		t.Errorf("action of a plugin that does not run: %v", err)
 	}
 }
+
+func TestSwitchAfterUnreadableSettings(t *testing.T) {
+	dir := fakeDir(t, "normal", false)
+	path := filepath.Join(dir, Folder, SettingsFile)
+	if err := os.WriteFile(path, []byte("["), 0600); err != nil {
+		t.Fatal(err)
+	}
+	m, _ := start(t, dir, Options{})
+	if _, err := m.SetOn("fake", false, ""); err == nil || settingsText(t, dir) != "[" {
+		t.Fatal("overwrote unreadable settings")
+	}
+	if err := SaveSettings(dir, map[string]Entry{"other": {On: true}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.SetOn("fake", false, ""); err != nil {
+		t.Fatal(err)
+	}
+	if entries, err := LoadSettings(dir); err != nil || !entries["other"].On {
+		t.Fatal(entries, err)
+	}
+}

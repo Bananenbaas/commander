@@ -101,6 +101,10 @@ func (c *commanderRun) trayIsUp() {
 		defer panics.Log()
 		c.deviceUpdates.Schedule(c.updCtx, firstCheck, c.deviceInUse)
 	}()
+	go func() {
+		defer panics.Log()
+		c.pluginUpdates.Run(c.updCtx, firstCheck)
+	}()
 }
 
 func (c *commanderRun) onState(st supervisor.State) {

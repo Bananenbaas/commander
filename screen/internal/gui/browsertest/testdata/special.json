@@ -339,7 +339,7 @@
     "focus: nav:updates",
     "also: Commander / Version dev / This is a development build, so it doesn't check for updates.",
     "also: Devices / Check now / Turtle Beach KB7",
-    "also: Plugins / Check now"
+    "also: Plugins / Check now / Select Check now to look for a newer version."
   ],
   "device switched off": [
     "page: settings Settings:devices",
@@ -695,7 +695,7 @@
     "focus: checkUpdate",
     "also: Commander / Check now / Version 0.9.0 / Commander is up to date.",
     "also: Devices / Check now / Turtle Beach KB7",
-    "also: Plugins / Check now"
+    "also: Plugins / Check now / Select Check now to look for a newer version."
   ],
   "update not installed": [
     "page: updates",
@@ -709,7 +709,7 @@
     "focus: nav:updates",
     "also: Commander / Check now / Version 0.9.0 / Commander updated to v0.9.0",
     "also: Devices / Check now / Turtle Beach KB7",
-    "also: Plugins / Check now"
+    "also: Plugins / Check now / Select Check now to look for a newer version."
   ],
   "updates not checked": [
     "page: updates",

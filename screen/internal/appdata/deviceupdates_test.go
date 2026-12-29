@@ -43,3 +43,29 @@ func TestDeviceChecksInheritUntilChosen(t *testing.T) {
 	}
 	want(false)
 }
+
+func TestPluginUpdatesStartOff(t *testing.T) {
+	dir, _ := setDirs(t)
+	writeSettings(t, dir, "check_updates = true\ncheck_device_updates = true\n")
+	if on, next, err := LoadPluginUpdates(); err != nil || on || next != 0 {
+		t.Fatal(on, next, err)
+	}
+	if err := SavePluginUpdates(true); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveNextPluginUpdate(123); err != nil {
+		t.Fatal(err)
+	}
+	if on, next, err := LoadPluginUpdates(); err != nil || !on || next != 123 {
+		t.Fatal(on, next, err)
+	}
+	if err := SavePluginUpdates(false); err != nil {
+		t.Fatal(err)
+	}
+	if on, _, err := LoadPluginUpdates(); err != nil || on {
+		t.Fatal(on, err)
+	}
+	if on, err := LoadCheckDeviceUpdates(); err != nil || !on {
+		t.Fatal(on, err)
+	}
+}

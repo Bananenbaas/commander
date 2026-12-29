@@ -24,6 +24,9 @@ type Exchange struct {
 	Older   bool
 	Icons   bool
 	Data    string
+	Empty   string
+	Aside   string
+	Record  bool
 	Step    int
 	store   Store
 }
@@ -60,7 +63,7 @@ func (x *Exchange) moves() []move {
 	return append(out, move{work + "/icons", icons})
 }
 
-func (s Store) Begin(id string, restore bool, from string) (*Exchange, error) {
+func (s Store) Begin(id string, restore bool, from string, files Files) (*Exchange, error) {
 	if !action.ValidID(id) || !validName(id) {
 		return nil, fs.ErrInvalid
 	}
@@ -98,7 +101,7 @@ func (s Store) Begin(id string, restore bool, from string) (*Exchange, error) {
 	if from == "" {
 		from = "unknown"
 	}
-	if err := s.stageIcons(id, from, !restore, s.path(live), s.path(incoming)); err != nil {
+	if err := s.stageIcons(id, s.History(id).next(from, restore, files), s.path(live), s.path(incoming)); err != nil {
 		return nil, err
 	}
 	if err := x.record(); err != nil {
@@ -223,10 +226,22 @@ func (x *Exchange) Commit() error {
 	return nil
 }
 
+func (x *Exchange) valid() bool {
+	for _, name := range []string{x.Data, x.Empty} {
+		if name != "" && !strings.EqualFold(name, "data") {
+			return false
+		}
+	}
+	if x.Aside != "" && (!strings.HasPrefix(x.Aside, x.ID+".") || !validName(x.Aside)) {
+		return false
+	}
+	return action.ValidID(x.ID) && validName(x.ID) && x.Step >= 0 && x.Step <= len(x.moves())
+}
+
 func (s Store) Recover(approved func(string) bool) (string, error) {
 	var x Exchange
 	err := s.read("plugin-update.json", &x)
-	for tries := 0; tries < moveTries && err != nil && !errors.Is(err, fs.ErrNotExist); tries++ {
+	for tries := 0; tries < moveTries && err != nil && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, errUnsafe); tries++ {
 		time.Sleep(moveWait)
 		x = Exchange{}
 		err = s.read("plugin-update.json", &x)
@@ -241,7 +256,7 @@ func (s Store) Recover(approved func(string) bool) (string, error) {
 		return "", err
 	}
 	x.store = s
-	if !action.ValidID(x.ID) || !validName(x.ID) || (x.Data != "" && !strings.EqualFold(x.Data, "data")) || x.Step < 0 || x.Step > len(x.moves()) {
+	if !x.valid() {
 		return "", fmt.Errorf("invalid plugin exchange journal")
 	}
 	s.Logf("plugin %s: recovering after step %d", x.ID, x.Step)

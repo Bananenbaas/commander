@@ -214,6 +214,7 @@ func TestAPluginThatCannotBeTurnedOnSaysWhy(t *testing.T) {
 		{fmt.Errorf("%w: fingerprinting plugin sc: open extra.dll: in use", plugin.ErrFiles), "Commander can't read the plugin's files."},
 		{fmt.Errorf("saving the consent of plugin sc: %w", &appdata.SettingsError{Err: os.ErrPermission}), "Commander can't save its settings."},
 		{fmt.Errorf("fingerprinting plugin sc: a.lnk: %w", plugin.ErrPluginLink), "The reason is in the log."},
+		{plugin.ErrBusy, "Commander is still working on another plugin. Try again when it's done."},
 	} {
 		s, p := pluginService(t)
 		var lines []string

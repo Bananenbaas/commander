@@ -165,7 +165,7 @@ func TestInstallAndRemoveShareTheGate(t *testing.T) {
 	if a := m.PluginUpdates().Available; len(a) != 1 || !a[0].Busy {
 		t.Fatal(a)
 	}
-	if err := m.UpdatePlugin(t.Context(), "fake", "v1.1.0"); !errors.Is(err, errBusy) {
+	if err := m.UpdatePlugin(t.Context(), "fake", "v1.1.0"); !errors.Is(err, ErrBusy) {
 		t.Fatal(err)
 	}
 	if err := m.RemovePlugin(t.Context(), "fake"); err == nil {
@@ -180,11 +180,7 @@ func TestInstallAndRemoveShareTheGate(t *testing.T) {
 func TestRemovalWithALink(t *testing.T) {
 	m, db := fakeUpdate(t, false, true, "normal")
 	before := db.get("fake")
-	target := t.TempDir()
-	path := filepath.Join(pluginDir(m.o.Dir), "elsewhere")
-	if err := os.Symlink(target, path); err != nil {
-		t.Skip(err)
-	}
+	linkFolder(t, t.TempDir(), filepath.Join(pluginDir(m.o.Dir), "elsewhere"))
 	err := m.RemovePlugin(t.Context(), "fake")
 	state := m.PluginUpdates().Plugins["fake"]
 	if err == nil || state.Error != err.Error() || state.Busy || state.Action != "remove" || db.get("fake") != before {
@@ -217,7 +213,7 @@ func TestRecoveryReadsSettingsAgain(t *testing.T) {
 	for _, retry := range []bool{false, true} {
 		dir := fakeDir(t, "normal", false)
 		s := New(Options{Dir: dir}).updateStore()
-		x, err := s.BeginMembership("fake", false)
+		x, err := s.BeginRemoval("fake")
 		if err != nil {
 			t.Fatal(err)
 		}

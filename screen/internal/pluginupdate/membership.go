@@ -4,6 +4,7 @@ package pluginupdate
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -47,10 +48,18 @@ func (x *Exchange) membershipMoves(live, incoming string) []move {
 		if x.Data != "" {
 			steps = append(steps, move{saved + "/" + x.Data, incoming + "/" + x.Data})
 		}
+		if x.Record {
+			steps = append(steps, move{work + "/icons", preferences + x.ID})
+		}
 		return append(steps, move{incoming, live})
 	}
-	if x.Removed {
+	if x.Aside != "" {
+		steps = append(steps, move{saved, removed + x.Aside})
+	} else if x.Removed {
 		steps = append(steps, move{saved, work + "/removed"})
+		if x.Empty != "" {
+			steps = append(steps, move{live + "/" + x.Empty, work + "/empty"})
+		}
 		if x.Data != "" {
 			steps = append(steps, move{work + "/removed/" + x.Data, live + "/" + x.Data})
 		}
@@ -58,7 +67,30 @@ func (x *Exchange) membershipMoves(live, incoming string) []move {
 	return append(steps, move{live, saved})
 }
 
-func (s Store) BeginMembership(id string, install bool) (*Exchange, error) {
+func (s Store) BeginInstall(id, files string) (*Exchange, error) {
+	return s.beginMembership(id, true, files)
+}
+
+func (s Store) BeginRemoval(id string) (*Exchange, error) {
+	return s.beginMembership(id, false, "")
+}
+
+func (x *Exchange) recordFiles(files string) error {
+	s := x.store
+	if err := s.safe(preferences + x.ID); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(s.path(preferences), 0700); err != nil {
+		return err
+	}
+	if err := os.Mkdir(s.path(work+"/icons"), 0700); err != nil {
+		return err
+	}
+	x.Record = true
+	return writeHistory(s.path(work+"/icons"), History{Files: files})
+}
+
+func (s Store) beginMembership(id string, install bool, files string) (*Exchange, error) {
 	if !action.ValidID(id) || !validName(id) {
 		return nil, fs.ErrInvalid
 	}
@@ -97,6 +129,11 @@ func (s Store) BeginMembership(id string, install bool) (*Exchange, error) {
 	}
 	if err := x.checkFolders(live); err != nil {
 		return nil, err
+	}
+	if install {
+		if err := x.recordFiles(files); err != nil {
+			return nil, err
+		}
 	}
 	if err := x.record(); err != nil {
 		return nil, err
@@ -139,12 +176,58 @@ func (x *Exchange) checkFolders(live string) error {
 	if err := s.safe(live); err != nil {
 		return err
 	}
-	if d, err := dataName(s.path(live)); err != nil {
+	if err := x.keepData(live); err != nil {
 		return err
-	} else if d != "" {
-		x.Data = ""
 	}
 	return s.movable(live)
+}
+
+func (x *Exchange) keepData(live string) error {
+	s := x.store
+	name, err := dataName(s.path(live))
+	if err != nil || name == "" || x.Data == "" {
+		return err
+	}
+	used, err := s.hasFiles(live + "/" + name)
+	if err != nil {
+		return err
+	}
+	older, err := s.hasFiles(removed + x.ID + "/" + x.Data)
+	if err != nil {
+		return err
+	}
+	if older && !used {
+		x.Empty = name
+		return nil
+	}
+	x.Data = ""
+	if older {
+		x.Aside, err = s.freeName(x.ID)
+	}
+	return err
+}
+
+func (s Store) hasFiles(name string) (bool, error) {
+	found := false
+	err := filepath.WalkDir(s.path(name), func(_ string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			found = true
+			return fs.SkipAll
+		}
+		return err
+	})
+	return found, err
+}
+
+func (s Store) freeName(id string) (string, error) {
+	for n := 2; ; n++ {
+		name := fmt.Sprintf("%s.%d", id, n)
+		if _, err := os.Lstat(s.path(removed + name)); errors.Is(err, fs.ErrNotExist) {
+			return name, nil
+		} else if err != nil {
+			return "", err
+		}
+	}
 }
 
 func (s Store) movable(name string) error {

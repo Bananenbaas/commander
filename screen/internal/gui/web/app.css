@@ -2204,11 +2204,6 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .update-head > h2 { margin: 0; }
 .update-card { overflow-wrap: anywhere; }
 .update-card .version { font-weight: 600; margin: 0; }
-.plugin-update + .plugin-update { border-top: 1px solid var(--line); padding-top: var(--s4); }
-.plugin-update + .plugin-update, .plugin-update .restore { margin-top: var(--s4); }
-.plugin-update .release, .plugin-update .icons { margin: var(--s3) 0 var(--s2); }
-.plugin-update ul { margin: 0 0 var(--s3); padding-left: 1.2em; }
-.plugin-update .bsmall { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .field.plugin .lkeep { gap: var(--s1); }
 
 .offer {

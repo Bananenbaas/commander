@@ -40,7 +40,7 @@ func staged(t *testing.T, restore bool) (Store, *Exchange) {
 	if !restore {
 		put(t, s.path(work+"/incoming/game/version"), "new")
 	}
-	x, err := s.Begin("game", restore, "v1.0.0")
+	x, err := s.Begin("game", restore, "v1.0.0", Files{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestRollbackWithFirstSave(t *testing.T) {
 		t.Fatal(err)
 	}
 	put(t, s.path(work+"/incoming/game/release"), "second")
-	x, err := s.Begin("game", false, "")
+	x, err := s.Begin("game", false, "", Files{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func TestIconChoices(t *testing.T) {
 		}
 		put(t, s.path(work+"/incoming/game/"+name), v)
 		put(t, s.path(work+"/incoming/game/symbols/"+v+".png"), v)
-		x, err := s.Begin("game", false, "v1.0.0")
+		x, err := s.Begin("game", false, "v1.0.0", Files{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -200,7 +200,7 @@ func TestIconsAtGoingBack(t *testing.T) {
 	if _, err := s.prepare("game"); err != nil {
 		t.Fatal(err)
 	}
-	x, err := s.Begin("game", true, "v1.1.0")
+	x, err := s.Begin("game", true, "v1.1.0", Files{})
 	if err != nil {
 		t.Fatal(err)
 	}

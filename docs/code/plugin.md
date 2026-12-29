@@ -12,10 +12,24 @@
 - `plug.run` is the run that counts and is nil as soon as it has to stop. `plug.latest` is also set while that run is still stopping, which can take `Grace` and a moment more. Until it is done its goroutine reads `plug.man` without the lock, so only change `man`, or start another run, when `latest` isn't alive.
 - `wait` has one deadline for the end of the error output and of the program together, from the moment the input is closed. A program that quit can leave another one behind that holds the error output open until the deadline. `exitNotice` is there to see then that the plugin itself had ended, so it isn't logged as killed.
 - A plugin that closes its input can go on sending values, so `plug.deaf` stops only its actions.
+- On Windows, `startProcess` starts the plugin suspended, assigns it to a job with kill on close, and resumes its first thread. The usual wait gives the plugin time to close. Before the run returns, `endJob` ends the remaining processes and waits for them to exit.
+- After a settings read error, `settingsLocked` reads the file again before a switch, a dismissal, an install, or a removal can save it.
 - `SetOn` hashes the files without holding `Manager.mu`, because a large plugin takes a moment. After that it checks that the plugin is still the same one.
 - `Info.Unseen` is the fingerprint of the files of a plugin that Commander turned off, until `Entry.Seen` is the same. `Seen` ignores any other fingerprint, so an answer about files that changed in the meantime hides nothing. Files that can't be read count as `noFiles`, but only when nothing was seen before: a file that another program has open for a moment then doesn't bring the dot back.
 - `readFilesOfOff` reads those files in `Refresh`, because no run does it for a plugin that is off.
 - `plug.ran` keeps the last press that ran each action, of every device. A press on a device that shows nothing has no `report`, and still takes the place of an earlier one on the DisplayPad.
+
+## Installing, updating, and removing
+
+- `updates.one` lets one action run at a time, and `updates.gate` keeps the plugins folder to itself. `alone` takes the gate only for the time that files move or a plugin stops and starts, the wait for its hello included. A download doesn't hold it. `replacement.look` therefore runs twice: before the download, and again once the gate is taken.
+- `control` gives these actions and the check Commander's own context, because the one of a call ends with its window. `Close` cancels them.
+- `UpdateInfo.Files` compares the fingerprint in the update history with the last one Commander made for another reason (`plug.files`). It never reads the files for this. So it is empty for a plugin that is off until it is turned on, and a change by hand shows only at the next start or switch.
+- `History.Before` is the fingerprint of the version in `backup/plugins`, but only when Commander installed that one too. Without it, going back to files that someone else put there would count as installed by Commander. A history without `Files` or `Back` is of an earlier version.
+- A backup folder that can't be used (`updates.noBackup`) refuses only what moves folders, until the next start. An unfinished exchange (`updates.broken`) holds its own plugin and refuses every action. `Refresh` keeps that plugin in the list, also when its folder is somewhere halfway.
+- `Schedule` reads the opt-in setting and the next check time in milliseconds. Failed checks retry after an hour. A game or an unknown process list postpones the check by a minute. Turning the setting off cancels the active check.
+- `AutoUpdate` uses the same replacement as Update. It compares the offer with the fresh list and rechecks the fingerprint and the game profiles before the download and again under the gate. If a game starts during the download, the checked archive stays in memory for the retry. Its size and checksum must still match. The unpacked files go through the same checks again.
+- `History.Failed` and `History.Skipped` record the highest failed release and the highest one the user went back from. Only automatic updates consult those limits. `History.Failure` supplies the error on Updates when the matching release is still offered.
+- `Exchange` is also the journal, so its fields keep their names, and a new field must mean "as before" when it is missing.
 
 ## Reading messages
 

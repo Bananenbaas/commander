@@ -28,11 +28,19 @@ func (s *Service) pluginUpdates() *plugin.Updates {
 	return nil
 }
 
-func (s *Service) pluginUpdate(ctx context.Context, call string, args json.RawMessage) (any, error) {
+func (s *Service) ownContext() context.Context {
+	if s.d.Stopping != nil {
+		return s.d.Stopping
+	}
+	return context.Background()
+}
+
+func (s *Service) pluginUpdate(call string, args json.RawMessage) (any, error) {
 	u, ok := s.d.Plugins.(pluginUpdater)
 	if !ok {
 		return nil, errors.New("Plugin updates aren't available.")
 	}
+	ctx := s.ownContext()
 	var err error
 	switch call {
 	case "pluginUpdates":

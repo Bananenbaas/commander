@@ -6,6 +6,7 @@ package plugin
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"syscall"
 	"testing"
@@ -29,3 +30,5 @@ func TestNoWindowsRefusals(t *testing.T) {
 		}
 	}
 }
+
+func ownProgram(*exec.Cmd) {}

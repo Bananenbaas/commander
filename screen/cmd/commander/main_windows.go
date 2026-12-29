@@ -40,6 +40,7 @@ func main() {
 
 type commanderRun struct {
 	deviceUpdates *deviceupdate.Checker
+	pluginUpdates *plugin.Schedule
 	args          []string
 	exe           string
 	exeErr        error

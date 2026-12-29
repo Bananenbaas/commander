@@ -46,6 +46,8 @@ func (c *commanderRun) makeService() {
 	c.deviceUpdates = newDeviceUpdates(c)
 	c.upd.deviceSettingsChanged = c.deviceUpdates.Wake
 	deps.DeviceUpdates = c.deviceUpdates
+	c.pluginUpdates = newPluginUpdates(c)
+	c.pluginSettings(&deps)
 	deps.Stopping = c.updCtx
 	deps.Updated = c.parsed.updatedFrom != ""
 	deps.LogErr = c.logErr

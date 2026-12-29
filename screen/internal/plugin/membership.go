@@ -29,16 +29,19 @@ func (r *replacement) checkedPlugin(id string) (*plug, error) {
 	return &plug{man: man, status: StatusOff, values: map[string]Value{}, signals: map[string]bool{}, logged: map[string]bool{}, release: m.releaseInfo(id), files: fp}, nil
 }
 
+func (m *Manager) settingsLocked() (map[string]Entry, error) {
+	if m.settingsErr != nil {
+		return LoadSettings(m.o.Dir)
+	}
+	return maps.Clone(m.entries), nil
+}
+
 func (m *Manager) forgetPlugin(id string, install bool) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	next := maps.Clone(m.entries)
-	if m.settingsErr != nil {
-		var err error
-		next, err = LoadSettings(m.o.Dir)
-		if err != nil {
-			return err
-		}
+	next, err := m.settingsLocked()
+	if err != nil {
+		return err
 	}
 	delete(next, id)
 	if install {
@@ -62,9 +65,9 @@ func (m *Manager) forgetPlugin(id string, install bool) error {
 	return nil
 }
 
-func (r *replacement) install(ctx context.Context, s pluginupdate.Store, id string) error {
-	m := r.manager
-	x, err := s.BeginMembership(id, true)
+func (r *replacement) add(ctx context.Context) error {
+	m, id := r.manager, r.id
+	x, err := r.store.BeginInstall(id, r.after)
 	if err != nil {
 		m.logf("plugin %s: preparing installation: %v", id, err)
 		return errors.New("Commander couldn't prepare the plugin folder.")
@@ -81,7 +84,7 @@ func (r *replacement) install(ctx context.Context, s pluginupdate.Store, id stri
 		return m.undoMembership(x, err)
 	}
 	if err = x.Finish(); err != nil {
-		err = m.unfinishedMembership(id, err)
+		err = m.holdUnfinished(id, err)
 	}
 	m.mu.Lock()
 	m.plugins[id] = p
@@ -94,29 +97,36 @@ func (m *Manager) RemovePlugin(ctx context.Context, id string) error {
 		return ErrUnknown
 	}
 	return m.operate(ctx, id, "remove", func(ctx context.Context) error {
-		m.mu.Lock()
-		p := m.plugins[id]
-		on := m.onLocked(id)
-		m.mu.Unlock()
-		m.stopAndWait(p)
-		err := m.moveToBackup(ctx, id)
-		m.mu.Lock()
-		defer m.mu.Unlock()
-		if err == nil {
-			delete(m.plugins, id)
-		} else if on && !m.closed && m.onLocked(id) {
-			m.startLocked(p)
-		}
-		return err
+		return m.alone(func() error { return m.remove(ctx, id) })
 	})
 }
 
+func (m *Manager) remove(ctx context.Context, id string) error {
+	m.mu.Lock()
+	p := m.plugins[id]
+	on := m.onLocked(id)
+	m.mu.Unlock()
+	if p == nil {
+		return errors.New("The plugin isn't available.")
+	}
+	m.stopAndWait(p)
+	err := m.moveToBackup(ctx, id)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err == nil {
+		delete(m.plugins, id)
+	} else if on && !m.closed && m.onLocked(id) {
+		m.startLocked(p)
+	}
+	return err
+}
+
 func (m *Manager) moveToBackup(ctx context.Context, id string) error {
-	if ctx.Err() != nil {
-		return errors.New("The removal was canceled.")
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	s := m.updateStore()
-	x, err := s.BeginMembership(id, false)
+	x, err := s.BeginRemoval(id)
 	if err != nil {
 		m.logf("plugin %s: preparing removal: %v", id, err)
 		return errors.New("Commander can't move the plugin folder because it's linked or in use.")
@@ -125,7 +135,7 @@ func (m *Manager) moveToBackup(ctx context.Context, id string) error {
 		return m.undoMembership(x, err)
 	}
 	if err := x.Finish(); err != nil {
-		return m.unfinishedMembership(id, err)
+		return m.holdUnfinished(id, err)
 	}
 	return nil
 }
@@ -133,16 +143,16 @@ func (m *Manager) moveToBackup(ctx context.Context, id string) error {
 func (m *Manager) undoMembership(x *pluginupdate.Exchange, cause error) error {
 	m.logf("plugin %s: undoing the exchange: %v", x.ID, cause)
 	if err := x.Undo(); err != nil {
-		return m.unfinishedMembership(x.ID, err)
+		return m.holdUnfinished(x.ID, err)
 	}
 	return errors.New("Commander couldn't move the plugin folder.")
 }
 
-func (m *Manager) unfinishedMembership(id string, err error) error {
+func (m *Manager) holdUnfinished(id string, err error) error {
 	m.logf("plugin %s: unfinished exchange: %v", id, err)
 	m.mu.Lock()
 	m.updates.blocked = true
 	m.updates.broken = id
 	m.mu.Unlock()
-	return errors.New(unfinished)
+	return errUnfinished
 }

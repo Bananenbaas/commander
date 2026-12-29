@@ -37,8 +37,10 @@ name must be unique, even when you ignore uppercase and lowercase.
 
 Select Remove and confirm to stop a plugin and move its whole folder to
 `backup/removed-plugins/<id>/` in the configuration folder. The copy
-replaces an earlier one. If the new copy lacks a `data` folder, Commander
-keeps the earlier one. Install brings the saved `data` folder back.
+replaces an earlier one. If the new copy has no files in its `data` folder,
+Commander keeps the earlier `data` folder. If both have files in `data`,
+the earlier copy moves to `backup/removed-plugins/<id>.2/`, or the next
+free number. Install brings the saved `data` folder of `<id>/` back.
 For an unlisted plugin, move the saved plugin folder back into `plugins/`
 yourself. Commander forgets your permission, the previous version, and
 your icon choice. Your buttons, steps, and status lights keep their settings.
@@ -165,7 +167,11 @@ the bottom row).
 
 When the plugin is turned off, or Commander ends, Commander closes the
 plugin's standard input. The plugin then has 2 s to end by itself; after
-that it is killed.
+that it is killed. On Windows, when the plugin stops, Commander also ends
+any programs it started, including their child processes. This happens
+before Commander moves the plugin's folder for an update or removal. To open
+a program that stays, such as a browser or a game, start it with the Windows
+flag `CREATE_BREAKAWAY_FROM_JOB`, and don't let it use the plugin's folder.
 
 ### The plugin to Commander
 
@@ -607,11 +613,35 @@ Commander and is newer than the one you have. If Commander can't tell
 which version you have, it offers the newest compatible release.
 You can still use and update an unlisted plugin by hand.
 
-When you click Update, Commander checks the download's size and SHA-256,
+In Settings, a listed plugin has "On the Commander plugins page" only if
+its files are exactly the ones Commander installed. Otherwise it has "Not
+installed by Commander". You can still update it. After a start, Commander
+says nothing about a plugin it installed until it has read the plugin's
+files, which happens when the plugin starts or when you turn it on.
+
+In Settings, under General, **Update plugins automatically** starts off.
+When you turn it on, Commander checks a minute after startup and once a day
+after that. If the check fails, it tries again after an hour. Commander
+updates listed plugins one at a time. Each plugin must be on, its files
+must match what you approved, and its new version must work with your
+version of Commander. If you changed the files of a plugin Commander
+installed, you can still select Update yourself.
+
+A game is running if a program named in any game profile is running.
+Commander waits while a game runs or while it can't check. It checks again
+before downloading and before stopping the plugin. If a game starts during
+the download, Commander waits until it ends and checks the offer again.
+When a version fails its checks or doesn't start, or when you go back,
+Commander waits for a newer version. You can still select Update yourself.
+
+For both kinds of updates, Commander reads the list again before downloading.
+Commander checks the download's size and SHA-256,
 unpacks it and checks the files before stopping the plugin. It moves your
 `data` folder into the new version and keeps the previous version in
-`backup/plugins/<id>/`. You can switch back and forth. Your data goes
-with you. If an icon changed, your buttons keep the earlier icons until you
+`backup/plugins/<id>/`. You can go back to that version. To get the newer
+one again, update again. Your data goes with you both ways. While Commander
+downloads, you can turn plugins on and off. While it replaces the files,
+you can't. If an icon changed, your buttons keep the earlier icons until you
 choose to use the new ones. New ids use their own icons.
 
 If the installed files match the ones you approved, your permission
@@ -620,6 +650,9 @@ you approved them, Commander asks again when you turn the plugin on.
 The same question comes up after a manual replacement. If an update
 starts and fails to say hello within 20 seconds, Commander puts the
 previous version back and starts it again.
+
+Windows shows a notification for each automatic update. On Updates, you
+can see the previous version, choose the icons, or read why the update failed.
 
 What the maker does:
 

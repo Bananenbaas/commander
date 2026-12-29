@@ -9,7 +9,7 @@ import (
 )
 
 func init() {
-	notCompared = append(notCompared, "TestPluginUpdateOffers", "TestCheckPluginList", "TestPluginUpdateChoices",
+	notCompared = append(notCompared, "TestAutomaticPluginSetting", "TestAutomaticPluginCards", "TestPluginUpdateOffers", "TestCheckPluginList", "TestPluginUpdateChoices",
 		"TestPluginUpdateInProgress", "TestPluginActionErrors", "TestPluginListing", "TestPluginUpdateLayout")
 }
 
@@ -21,7 +21,7 @@ func pluginUpdateSetup(checked bool) object {
 		"lamp": object{},
 	}}
 	if checked {
-		data["checked"] = "2026-12-28T15:00:00Z"
+		data["checked"], data["checkedNow"] = "2026-12-28T15:00:00Z", true
 		data["plugins"].(object)["sc"] = pluginOffer()
 	}
 	setup["state"].(object)["pluginUpdates"] = data
@@ -29,12 +29,12 @@ func pluginUpdateSetup(checked bool) object {
 }
 
 func pluginOffer() object {
-	return object{"listed": true, "installed": "v1.0.0", "available": "v1.1.0", "changes": []string{"<b>Fixed</b>", "New"}}
+	return object{"listed": true, "files": "ours", "installed": "v1.0.0", "available": "v1.1.0", "changes": []string{"<b>Fixed</b>", "New"}}
 }
 
 func (p *page) pluginOffers(sc, lamp object) {
 	p.t.Helper()
-	data := object{"checked": "2026-12-28T15:00:00Z", "plugins": object{"sc": sc, "lamp": lamp}}
+	data := object{"checked": "2026-12-28T15:00:00Z", "checkedNow": true, "plugins": object{"sc": sc, "lamp": lamp}}
 	p.js("standIn.pluginUpdates("+text(p.t, data)+")", nil)
 	p.forward(time.Second)
 }
@@ -107,7 +107,7 @@ func TestCheckPluginList(t *testing.T) {
 	p.next("checkPluginUpdates", object{"error": "offline"})
 	clicking(key)(p)
 	p.pluginWords("Could not check for plugin updates. Try again later.")
-	p.next("checkPluginUpdates", object{"wait": true, "change": object{"checked": "today", "plugins": object{
+	p.next("checkPluginUpdates", object{"wait": true, "change": object{"checked": "today", "checkedNow": true, "plugins": object{
 		"sc":   object{"listed": true, "installed": "v1.0.0"},
 		"lamp": object{"listed": true, "needsCommander": true},
 	}}})
@@ -226,4 +226,37 @@ func TestPluginUpdateLayout(t *testing.T) {
 			p.noFaintColors(theme)
 		})
 	}
+}
+
+func TestAutomaticPluginSetting(t *testing.T) {
+	p := open(t, screen{})
+	p.visitTab("settings", "Settings:general")
+	key := keyed("autoPlugins")
+	same(t, "off at first", p.state(key), "false")
+	clicking(key)(p)
+	same(t, "enabled", p.state(key), "true")
+	p.setFocus(key)
+	p.press("Tab", 0)
+	p.focus("help by the switch", "about:autoPlugins")
+	same(t, "help", p.say(".btip"), "Installs new versions of plugins on the Commander plugins page, but never while a game is running. You can always go back to the previous version.")
+	same(t, "device checks", p.state(keyed("checkDeviceUpdates")), "true")
+	p.visitTab("updates", "")
+	p.visitTab("settings", "Settings:general")
+	same(t, "saved", p.state(key), "true")
+	clicking(key)(p)
+	same(t, "disabled", p.state(key), "false")
+}
+
+func TestAutomaticPluginCards(t *testing.T) {
+	p := open(t, screen{setup: pluginUpdateSetup(true)})
+	p.visitTab("updates", "")
+	failed := pluginOffer()
+	failed["error"] = "Could not update. Version 1.1.0 didn't start, so Commander put version 1.0.0 back."
+	failed["action"] = "update"
+	p.pluginOffers(failed, object{})
+	p.pluginWords(failed["error"].(string))
+	p.pluginFact("Update stays available", `!document.querySelector(".plugin-update .btn.primary").disabled`)
+	p.pluginOffers(object{"listed": true, "installed": "v1.1.0", "previous": "v1.0.0", "updatedFrom": "v1.0.0", "newIcons": true}, object{})
+	p.pluginWords("Updated from version 1.0.0.", "Use new icons", "Keep my icons", "Go back to version 1.0.0")
+	p.pluginFact("failure cleared", `!document.querySelector(".plugin-update .error")`)
 }
