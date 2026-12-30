@@ -31,7 +31,7 @@ pub struct Bench {
     pub not_windows: bool,
     pub copy_unchecked: bool,
     pub full_after: Option<usize>,
-    pub slow_report: bool,
+    pub slow_report: Duration,
     pub sent_by_then: Shared<Vec<usize>>,
     pub screen_breaks_at: Option<&'static str>,
     pub patience: Duration,
@@ -50,7 +50,7 @@ struct Screen {
 struct Memory {
     report: Shared<String>,
     left: Option<usize>,
-    slow: bool,
+    slow: Duration,
     device: Pretend,
     sent_by_then: Shared<Vec<usize>>,
 }
@@ -74,7 +74,7 @@ impl Bench {
             not_windows: false,
             copy_unchecked: false,
             full_after: None,
-            slow_report: false,
+            slow_report: Duration::ZERO,
             sent_by_then: Shared::default(),
             screen_breaks_at: None,
             patience: Duration::from_secs(20),
@@ -188,8 +188,8 @@ impl Paper for Memory {
             Some(left) => *left -= 1,
             None => {}
         }
-        if self.slow && text.contains(" sent feature report ") {
-            std::thread::park_timeout(Duration::from_millis(15));
+        if !self.slow.is_zero() && text.contains(" sent feature report ") {
+            std::thread::park_timeout(self.slow);
             let sent = self.device.sent().len();
             self.sent_by_then.lock().expect("a list").push(sent);
         }

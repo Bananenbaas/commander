@@ -140,7 +140,9 @@ pub fn other_shape(name: &str) -> String {
 }
 
 pub fn hangs(name: &str, seconds: u64) -> String {
-    format!("The {name} hasn't answered for {seconds} seconds. Unplug it, and the test will go on.")
+    format!(
+        "The {name} hasn't answered for {seconds} seconds, so the test won't send anything more. Unplug it. If nothing happens then, you can close this window. The report is saved up to this point."
+    )
 }
 
 pub fn turn_off(name: &str) -> String {

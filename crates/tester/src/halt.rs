@@ -21,6 +21,14 @@ impl From<End> for Halt {
     }
 }
 
+pub(crate) fn too_late(job: &mut Job) -> Halt {
+    job.reason = Some("the device didn't answer in time");
+    Halt::Over {
+        text: text::unknown(&job.name),
+        cause: "no answer in time".into(),
+    }
+}
+
 fn pause(text: String, cause: String) -> Halt {
     Halt::Pause { text, cause }
 }

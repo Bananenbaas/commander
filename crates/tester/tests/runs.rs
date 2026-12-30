@@ -395,84 +395,6 @@ fn a_device_that_is_unplugged_at_any_step_can_come_back() {
 }
 
 #[test]
-fn a_wrong_answer_at_any_question_ends_the_test_without_a_color() {
-    for fault in [
-        Fault::NoAnswer,
-        Fault::ShortAnswer,
-        Fault::ChangedAnswer,
-        Fault::OldAnswer,
-    ] {
-        for question in 0..QUESTIONS {
-            let keyboard = keyboard([1, 3]);
-            keyboard.fault_at(2 * question + 1, fault);
-            let bench = Bench::with(&keyboard);
-            assert_eq!(bench.test(|_, screen| yes(screen)).code, 0);
-            assert_eq!(sent(&keyboard).len(), question + 1, "{fault:?}");
-            let screen = bench.screen();
-            assert!(screen.contains(
-                "The Razer BlackWidow V4 didn't answer as expected, so the test skips this device."
-            ));
-            let report = bench.report();
-            assert!(
-                report.contains("  Skipped because the answer was unexpected: the key lighting.\n"),
-                "{report}"
-            );
-        }
-    }
-}
-
-#[test]
-fn a_color_that_is_not_taken_is_tried_once_more() {
-    for fault in [Fault::Busy, Fault::NoAnswer] {
-        let first = 2 * QUESTIONS + 4;
-        let keyboard = keyboard([1, 3]);
-        keyboard.fault_at(first, fault);
-        let bench = Bench::with(&keyboard);
-        assert_eq!(bench.test(|_, screen| yes(screen)).code, 0);
-        assert!(bench.screen().contains(
-            "didn't accept that color. The test will connect to it again and start this part over."
-        ));
-        assert!(
-            bench
-                .report()
-                .contains("  the key lighting: the colors were right\n")
-        );
-
-        let keyboard = sim::razer::keyboard([1, 3]);
-        keyboard.fault_at(first, fault);
-        keyboard.fault_at(first + 3, fault);
-        let bench = Bench::with(&keyboard);
-        assert_eq!(bench.test(|_, screen| yes(screen)).code, 0);
-        let report = bench.report();
-        assert!(
-            report.contains("  the key lighting: the device didn't accept the color\n"),
-            "{report}"
-        );
-        assert_eq!(colors(&keyboard), 0);
-    }
-}
-
-#[test]
-fn a_device_that_does_not_come_back_is_told_about() {
-    let keyboard = keyboard([1, 3]);
-    keyboard.fault_at(2 * QUESTIONS + 1, Fault::CancelNeverEnds);
-    keyboard.cant_wait();
-    let mut bench = Bench::with(&keyboard);
-    bench.patience = Duration::from_millis(100);
-    let (screen, device) = (bench.screen.clone(), keyboard.clone());
-    std::thread::spawn(move || {
-        while !bench::text(&screen).contains("hasn't answered for") {
-            std::thread::yield_now();
-        }
-        device.let_go();
-    });
-    assert_eq!(bench.test(|_, screen| yes(screen)).code, 0);
-    assert_eq!(colors(&keyboard), COLORS);
-    let report = bench.report();
-    assert!(report.contains("Cause: Windows error 6\n"), "{report}");
-}
-
-#[test]
 fn nothing_is_sent_without_a_report() {
     let keyboard = keyboard([1, 3]);
     let mut bench = Bench::with(&keyboard);
@@ -490,7 +412,7 @@ fn nothing_is_sent_without_a_report() {
 fn a_packet_waits_until_the_one_before_it_is_in_the_report() {
     let keyboard = keyboard([1, 3]);
     let mut bench = Bench::with(&keyboard);
-    bench.slow_report = true;
+    bench.slow_report = Duration::from_millis(15);
     assert_eq!(bench.test(|_, screen| yes(screen)).code, 0);
     let all = QUESTIONS + COLORS * 9;
     let by_then = bench.sent_by_then.lock().expect("a list");

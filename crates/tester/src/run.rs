@@ -10,7 +10,7 @@ use family_razer::{Exchange, May, News, Session, descriptions};
 use hid::{Devices, Failure, Lease, NotAlone, Program, ReadOnly, ReadWrite, Stop};
 
 use crate::clock::Moment;
-use crate::halt::{Halt, not_opened, while_coloring, while_reading};
+use crate::halt::{Halt, not_opened, too_late, while_coloring, while_reading};
 use crate::job::Job;
 use crate::plan::{self, SHADES, Way};
 use crate::programs::{SERVICES, USES_THE_LIGHTS};
@@ -409,32 +409,36 @@ impl Run<'_> {
         &mut self,
         job: &mut Job,
         work: impl FnOnce() -> T + Send,
-    ) -> Result<T, End> {
+    ) -> Result<T, Halt> {
         let done = thread::scope(|scope| {
             let worker = scope.spawn(work);
-            let (start, mut hangs) = (Instant::now(), false);
+            let mut quiet_since = Instant::now();
             while !worker.is_finished() {
                 match self.told.recv_timeout(TICK) {
                     Ok((news, saved)) => {
                         self.heard(job, &news);
                         let _went_on = saved.send(());
+                        quiet_since = Instant::now();
                     }
                     Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => {}
                 }
-                if !hangs && start.elapsed() >= self.patience {
-                    hangs = true;
+                if quiet_since.elapsed() >= self.patience && !self.stop.gave_up() {
+                    self.stop.give_up();
+                    let cant_wait = self.stop.cant_wait();
                     let seconds = self.patience.as_secs();
                     self.talk.both(&text::hangs(&job.name, seconds));
-                    if let Some(why) = self.stop.cant_wait() {
+                    if let Some(why) = cant_wait {
                         self.talk.note(&format!("Cause: {}", notes::failure(why)));
                     }
                 }
             }
             worker.join()
         });
-
         self.talk.still_good()?;
-        done.map_err(|_| End::Failed("a fault in the program".into()))
+        if self.stop.gave_up() {
+            return Err(too_late(job));
+        }
+        done.map_err(|_| End::Failed("a fault in the program".into()).into())
     }
 
     fn note_at_a_time(&mut self, text: &str) {

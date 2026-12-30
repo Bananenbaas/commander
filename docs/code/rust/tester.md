@@ -45,8 +45,11 @@ that the device stores can't be tried at all.
 - **A color isn't taken:** it connects once more and starts the part over. The
   second time it skips the part, and after two parts in a row the device.
 - **A wrong answer:** nothing more is sent to the device.
-- **No answer at all:** a transfer can't be taken back, so it asks to unplug the
-  device after 10 seconds.
+- **No answer at all:** a transfer can't be taken back. After 10 seconds it asks to
+  unplug the device, and nothing more is sent to it, also when an answer comes
+  after all. If unplugging doesn't end the transfer either, the program can't end
+  by itself. The text says that the window can be closed. The report has everything
+  up to the packet that got no answer.
 - **The report can't be saved:** nothing more is sent.
 
 ## The report
