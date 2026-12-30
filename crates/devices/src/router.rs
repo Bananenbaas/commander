@@ -1,91 +1,169 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::ControlFlow::{self, Break, Continue};
 use std::sync::Arc;
-use std::sync::mpsc::{Receiver, Sender, SyncSender, channel, sync_channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, SyncSender, channel, sync_channel};
 use std::time::{Duration, Instant};
 
 use hid::Devices;
+use model::UsbId;
 use wire::{
-    Alive, Answer, Call, Code, Count, Event, Fail, Fault, Hello, Level, Log, Message, Nothing,
-    Order, Pace, Refused, Report, State, Status, Subject, Thread, Unit, Units, Use, Welcome,
-    limits,
+    Alive, Answer, Call, Code, Count, Event, Fail, Hello, Level, Log, Message, Nothing, Order,
+    Pace, Press, Refused, Report, State, Status, Subject, Thread, Unit, Units, Use, WITHIN,
+    Welcome, limits,
 };
 
 use crate::alone::{NotAlone, claim};
+use crate::desk::{Asked, Desk};
 use crate::echo::echo;
+use crate::maker::{Maker, Plugged};
 use crate::outbox::Outbox;
 use crate::program::{Ended, Program, fault};
 use crate::threads::{caught, start};
+use crate::worker::{Done, Worker};
+use crate::writes::Writes;
 
-const FAMILIES: &[&str] = &["razer"];
 const ASKED: usize = 16;
+const ASLEEP: Duration = Duration::from_secs(10);
+const GOODBYE: Duration = Duration::from_millis(800);
 
 pub enum Incoming {
     Line(Result<Message, Refused>, Instant),
     TooLong,
     Claimed(Result<Devices, NotAlone>),
-    Device(Use, Report),
-    Fault(Thread, Option<Use>, String),
+    Listed(Result<Vec<UsbId>, String>),
+    Press(Use, Press),
+    Done(u64, Done),
+    Over(u64),
+    Broke(u64, String),
+    Fault(Thread, String),
     End(Ended),
 }
 
-enum Stage {
+pub(crate) enum Stage {
     Waiting,
-    Starting(Count, Level),
-    Ready(Level, #[allow(dead_code)] Option<Devices>),
+    Starting(Count),
+    Ready,
+    Ending {
+        with: Ended,
+        call: Option<Count>,
+        due: Instant,
+    },
+}
+
+pub(crate) struct Place {
+    pub usb: UsbId,
+    pub plugged: Arc<dyn Plugged>,
+    pub desk: Option<Desk>,
 }
 
 pub struct Router {
-    program: Program,
-    to_self: SyncSender<Incoming>,
+    pub(crate) program: Program,
+    pub(crate) to_self: SyncSender<Incoming>,
+    pub(crate) stage: Stage,
+    pub(crate) level: Level,
+    pub(crate) devices: Option<Devices>,
+    pub(crate) makers: Vec<Arc<dyn Maker>>,
+    pub(crate) units: Units,
+    pub(crate) places: BTreeMap<Unit, Place>,
+    pub(crate) orphans: Vec<Worker>,
+    pub(crate) workers: u64,
+    pub(crate) calls: BTreeMap<Count, Option<Unit>>,
+    pub(crate) listing: Option<Vec<Asked>>,
+    pub(crate) list_again: Option<Vec<Asked>>,
+    pub(crate) lost: BTreeMap<UsbId, Instant>,
+    pub(crate) sleeping: Vec<Asked>,
+    pub(crate) asleep: bool,
+    pub(crate) turned_at: Instant,
+    pub(crate) woke_at: Option<Instant>,
     out: Outbox,
-    stage: Stage,
+    writes: Writes,
     logs: Pace,
     left_out: usize,
-    units: Units,
-    said: BTreeMap<Unit, Said>,
+    crowded: BTreeSet<Unit>,
     echo: Option<SyncSender<()>>,
     claiming: Option<Sender<()>>,
 }
 
-#[derive(Default)]
-struct Said {
-    status: Option<(Count, Status)>,
-    crowded: bool,
-}
-
-type Next = ControlFlow<Ended>;
+pub(crate) type Next = ControlFlow<Ended>;
 
 impl Router {
-    pub fn new(program: Program, to_self: SyncSender<Incoming>, out: Outbox) -> Self {
+    pub fn new(
+        program: Program,
+        to_self: SyncSender<Incoming>,
+        out: Outbox,
+        writes: Writes,
+    ) -> Self {
+        let now = (program.clock)();
         Self {
             program,
             to_self,
-            out,
             stage: Stage::Waiting,
+            level: Level::Error,
+            devices: None,
+            makers: Vec::new(),
+            units: Units::new(),
+            places: BTreeMap::new(),
+            orphans: Vec::new(),
+            workers: 0,
+            calls: BTreeMap::new(),
+            listing: None,
+            list_again: None,
+            lost: BTreeMap::new(),
+            sleeping: Vec::new(),
+            asleep: false,
+            turned_at: now,
+            woke_at: None,
+            out,
+            writes,
             logs: Pace::new(limits::LOGS),
             left_out: 0,
-            units: Units::new(),
-            said: BTreeMap::new(),
+            crowded: BTreeSet::new(),
             echo: None,
             claiming: None,
         }
     }
 
     pub fn run(mut self, inbox: &Receiver<Incoming>) -> Ended {
-        for incoming in inbox {
-            if let Break(ended) = self.step(incoming) {
+        loop {
+            let next = match inbox.recv_timeout(self.rest()) {
+                Ok(incoming) => self.step(incoming),
+                Err(RecvTimeoutError::Timeout) => Continue(()),
+                Err(RecvTimeoutError::Disconnected) => Break(Ended::Closed),
+            };
+            let next = if next.is_continue() {
+                self.turn()
+            } else {
+                next
+            };
+            if let Break(ended) = next {
                 return ended;
             }
         }
-        Ended::Closed
+    }
+
+    fn rest(&self) -> Duration {
+        let works = |place: &Place| {
+            let desk = place.desk.as_ref();
+            let worker = desk.and_then(|desk| desk.worker.as_ref());
+            worker.is_some_and(|worker| !worker.is_idle())
+        };
+        let waits = !self.calls.is_empty() || matches!(self.stage, Stage::Ending { .. });
+        if waits || self.places.values().any(works) {
+            self.program.tick / 10
+        } else {
+            self.program.tick
+        }
+    }
+
+    pub(crate) fn now(&self) -> Instant {
+        (self.program.clock)()
     }
 
     fn step(&mut self, incoming: Incoming) -> Next {
         match incoming {
-            Incoming::Line(Ok(Message::Call(call)), at) => self.call(&call, at),
+            Incoming::Line(Ok(Message::Call(call)), at) => self.call(call, at),
             Incoming::Line(Ok(Message::Answer(answer)), _) => self.answered(&answer),
             Incoming::Line(Ok(Message::Event(_)), _) => Continue(()),
             Incoming::Line(Err(wrong), _) if wrong.is_error => {
@@ -94,52 +172,146 @@ impl Router {
             Incoming::Line(Err(wrong), _) => self.fail(wrong.id, wrong.fail),
             Incoming::TooLong => self.too_long(limits::LINE),
             Incoming::Claimed(claimed) => self.claimed(claimed),
-            Incoming::Device(of, report) => self.report(of, report),
-            Incoming::Fault(thread, of, why) => self.fault(thread, of, why),
+            Incoming::Listed(listed) => self.listed(listed),
+            Incoming::Press(of, press) => self.press(of, press),
+            Incoming::Done(number, done) => self.did(number, done),
+            Incoming::Over(number) => self.is_over(number),
+            Incoming::Broke(number, why) => self.broke(number, &why),
+            Incoming::Fault(thread, why) => {
+                self.send(&fault(thread, &why))?;
+                Break(Ended::Failed(why))
+            }
             Incoming::End(Ended::TooLong) => {
                 self.too_long(limits::END)?;
-                Break(Ended::TooLong)
+                self.end(Ended::TooLong, None, GOODBYE)
             }
-            Incoming::End(ended) => Break(ended),
+            Incoming::End(ended) => self.end(ended, None, GOODBYE),
         }
     }
 
-    fn call(&mut self, call: &Call, at: Instant) -> Next {
-        if let Order::Stop(_) = call.order {
-            if let Stage::Starting(hello, _) = self.stage {
-                self.fail(Some(hello), Fail::new(Code::Stopping, "a stop came first"))?;
-            }
-            self.answer(Answer::to(Some(call.id), &Nothing {}))?;
-            return Break(Ended::Stopped);
+    fn turn(&mut self) -> Next {
+        let now = self.now();
+        let slept = now.saturating_duration_since(self.turned_at) >= ASLEEP;
+        self.turned_at = now;
+        if slept && matches!(self.stage, Stage::Ready) {
+            self.log(Level::Info, "the PC was asleep, or this program was")?;
+            self.wakes(now)?;
         }
-        let waited = (self.program.clock)().saturating_duration_since(at);
-        if waited >= Duration::from_millis(call.within.get().into()) {
+        self.lists_again(now)?;
+        self.minds_the_calls(now)?;
+        let units: Vec<Unit> = self.places.keys().copied().collect();
+        for unit in units {
+            self.turns(unit, now)?;
+        }
+        self.sleeps(now)?;
+        self.ends(now)
+    }
+
+    fn turns(&mut self, unit: Unit, now: Instant) -> Next {
+        self.starts_a_worker(unit, now)?;
+        let writes = &self.writes;
+        let desk = self.places.get_mut(&unit);
+        if let Some(desk) = desk.and_then(|place| place.desk.as_mut()) {
+            desk.turn(now, writes);
+        }
+        self.sends(unit)
+    }
+
+    fn ends(&mut self, now: Instant) -> Next {
+        let Stage::Ending { due, .. } = &self.stage else {
+            return Continue(());
+        };
+        let late = now >= *due;
+        let mut workers = self.places.values().filter_map(|place| {
+            let desk = place.desk.as_ref()?;
+            desk.worker.as_ref()
+        });
+        let writes = workers.clone().any(Worker::saves);
+        let works = workers.next().is_some() || !self.orphans.is_empty();
+        let works = works || self.listing.is_some();
+        if writes || works && !late {
+            return Continue(());
+        }
+        let left: Vec<Count> = self.calls.keys().copied().collect();
+        for id in left {
+            self.fail(Some(id), Fail::new(Code::Stopping, "the program ends"))?;
+        }
+        let stage = std::mem::replace(&mut self.stage, Stage::Waiting);
+        let Stage::Ending { with, call, .. } = stage else {
+            return Continue(());
+        };
+        if let Some(id) = call {
+            self.answer(Answer::to(Some(id), &Nothing {}))?;
+        }
+        Break(with)
+    }
+
+    fn end(&mut self, with: Ended, call: Option<Count>, within: Duration) -> Next {
+        if let Stage::Starting(hello) = self.stage {
+            self.fail(Some(hello), Fail::new(Code::Stopping, "a stop came first"))?;
+        }
+        if let Stage::Ending { .. } = self.stage {
+            return match call {
+                Some(id) => self.answer(Answer::to(Some(id), &Nothing {})),
+                None => Continue(()),
+            };
+        }
+        let now = self.now();
+        let due = now + within;
+        self.stage = Stage::Ending { with, call, due };
+        self.claiming = None;
+        let units: Vec<Unit> = self.places.keys().copied().collect();
+        for unit in units {
+            let desk = self.places.get_mut(&unit);
+            if let Some(desk) = desk.and_then(|place| place.desk.as_mut()) {
+                desk.leave(now);
+            }
+            self.sends(unit)?;
+        }
+        Continue(())
+    }
+
+    fn call(&mut self, call: Call, at: Instant) -> Next {
+        let within = Duration::from_millis(call.within.get().into());
+        let part = within * 4 / 5;
+        if let Order::Stop(_) = call.order {
+            return self.end(Ended::Stopped, Some(call.id), part);
+        }
+        let waited = self.now().saturating_duration_since(at);
+        if waited >= within {
             let detail = format!("{} waited {} ms", call.order.name(), waited.as_millis());
             return self.fail(Some(call.id), Fail::new(Code::TooLate, &detail));
         }
-        if let Order::Hello(hello) = &call.order {
-            return if let Stage::Waiting = self.stage {
-                self.hello(call.id, hello)
-            } else {
-                self.not_allowed(call, "there was a hello already")
-            };
+        match (&self.stage, &call.order) {
+            (Stage::Waiting, Order::Hello(hello)) => self.hello(call.id, hello),
+            (_, Order::Hello(_)) => self.not_allowed(&call, "there was a hello already"),
+            (Stage::Waiting | Stage::Starting(_), _) => {
+                self.not_allowed(&call, "hello comes first")
+            }
+            (_, Order::Ping(_)) => self.ping(call.id),
+            (Stage::Ending { .. }, _) => {
+                self.fail(Some(call.id), Fail::new(Code::Stopping, "the program ends"))
+            }
+            (Stage::Ready, _) => {
+                let (id, due) = (call.id, at + part);
+                self.about_devices(call, Asked { id, due })
+            }
         }
-        if !matches!(self.stage, Stage::Ready(..)) {
-            return self.not_allowed(call, "hello comes first");
-        }
-        if let Order::Ping(_) = call.order {
-            return self.ping(call.id);
-        }
-        self.not_allowed(call, "this version has no devices")
     }
 
     fn hello(&mut self, id: Count, hello: &Hello) -> Next {
-        let unknown = |family: &&String| !FAMILIES.contains(&family.as_str());
-        if let Some(family) = hello.families.iter().find(unknown) {
-            let detail = format!("no family {family}");
-            return self.fail(Some(id), Fail::new(Code::BadArgs, &detail));
+        let known = |family: &String| self.program.makers.iter().find(|m| m.name() == family);
+        let mut makers = Vec::new();
+        for family in &hello.families {
+            let Some(maker) = known(family) else {
+                let detail = format!("no family {family}");
+                return self.fail(Some(id), Fail::new(Code::BadArgs, &detail));
+            };
+            makers.push(maker.clone());
         }
-        self.stage = Stage::Starting(id, hello.log);
+        self.makers = makers;
+        self.level = hello.log;
+        self.stage = Stage::Starting(id);
         let (alive, over) = channel();
         self.claiming = Some(alive);
         let (take, to) = (Arc::clone(&self.program.take), self.to_self.clone());
@@ -156,12 +328,15 @@ impl Router {
     }
 
     fn claimed(&mut self, claimed: Result<Devices, NotAlone>) -> Next {
-        let Stage::Starting(id, level) = self.stage else {
+        let Stage::Starting(id) = self.stage else {
             return Continue(());
         };
-        let (devices, without) = match claimed {
-            Ok(devices) => (Some(devices), None),
-            Err(NotAlone::NoDevices(why)) => (None, Some(why)),
+        let without = match claimed {
+            Ok(devices) => {
+                self.devices = Some(devices);
+                None
+            }
+            Err(NotAlone::NoDevices(why)) => Some(why),
             Err(NotAlone::OtherCopy) => {
                 self.stage = Stage::Waiting;
                 let fail = Fail::new(Code::OtherCopy, "another copy is running");
@@ -172,11 +347,12 @@ impl Router {
                 return self.fail(Some(id), Fail::new(Code::Failed, &why));
             }
         };
-        self.stage = Stage::Ready(level, devices);
+        self.stage = Stage::Ready;
+        let families = self.program.makers.iter();
         let welcome = Welcome {
             protocol: limits::PROTOCOL,
             version: self.program.version.into(),
-            families: FAMILIES.iter().map(ToString::to_string).collect(),
+            families: families.map(|maker| maker.name().into()).collect(),
         };
         self.answer(Answer::to(Some(id), &welcome))?;
         if let Some(why) = without {
@@ -185,7 +361,7 @@ impl Router {
         if self.program.echo {
             self.start_echo()
         } else {
-            Continue(())
+            self.lists(None)
         }
     }
 
@@ -194,9 +370,6 @@ impl Router {
             return Continue(());
         };
         let of = Use { unit, r#gen };
-        if let Err(code) = self.units.take(of) {
-            return Break(Ended::Failed(code.to_string()));
-        }
         let (ask, asked) = sync_channel(ASKED);
         self.echo = Some(ask);
         let (to, breaks) = (self.to_self.clone(), self.to_self.clone());
@@ -204,7 +377,7 @@ impl Router {
             "echo",
             move || echo(of, &asked, &to),
             move |why| {
-                let _ = breaks.send(Incoming::Fault(Thread::Device, Some(of), why));
+                let _ = breaks.send(Incoming::Fault(Thread::Device, why));
             },
         );
         started.map_or_else(|why| Break(Ended::Failed(why)), Continue)
@@ -216,9 +389,13 @@ impl Router {
         {
             self.log(Level::Warning, "a ping got no press")?;
         }
+        let now = self.now();
+        let desks = self.places.values().filter_map(|place| place.desk.as_ref());
+        let critical = desks.map(|desk| desk.critical(now)).max();
+        let critical = critical.unwrap_or_default().as_millis();
         let alive = Alive {
             units: self.units.count(),
-            critical_ms: 0,
+            critical_ms: u32::try_from(critical).unwrap_or(WITHIN).min(WITHIN),
         };
         self.answer(Answer::to(Some(id), &alive))
     }
@@ -232,44 +409,20 @@ impl Router {
         self.log(Level::Warning, &text)
     }
 
-    fn report(&mut self, of: Use, report: Report) -> Next {
-        if !self.units.has(of.unit) {
-            self.said.remove(&of.unit);
+    fn press(&mut self, of: Use, press: Press) -> Next {
+        let desk = self.places.get(&of.unit).and_then(|p| p.desk.as_ref());
+        let hears = desk.is_some_and(|desk| desk.of == of && desk.is_ready());
+        if !hears && self.echo.is_none() {
             return Continue(());
         }
-        let said = self.said.entry(of.unit).or_default();
-        let newest = said.status.as_ref().map(|(r#gen, _)| *r#gen);
-        if let Report::Press(_) = report {
-            let n = self.units.press(of.unit, (self.program.clock)());
-            let first = !std::mem::replace(&mut said.crowded, n.is_none());
-            return match n {
-                Some(n) => self.event(of, n, report),
-                None => self.left_out(of, first),
-            };
+        let now = self.now();
+        if let Some(n) = self.units.press(of.unit, now) {
+            self.crowded.remove(&of.unit);
+            return self.event(of, n, Report::Press(press));
         }
-        if let Report::Status(status) = &report
-            && newest <= Some(of.r#gen)
+        if self.crowded.insert(of.unit)
+            && let Some(n) = self.units.number(of.unit)
         {
-            said.status = Some((of.r#gen, status.clone()));
-        }
-        if let Report::Fault(_) = report
-            && newest == Some(of.r#gen)
-        {
-            said.status = None;
-        }
-        match self.units.number(of.unit) {
-            Some(n) => self.event(of, n, report),
-            None => Continue(()),
-        }
-    }
-
-    fn event(&self, of: Use, n: Count, report: Report) -> Next {
-        let subject = Subject::Use(of, n);
-        self.send(&Message::Event(Event { subject, report }))
-    }
-
-    fn left_out(&mut self, of: Use, first: bool) -> Next {
-        if first && let Some(n) = self.units.number(of.unit) {
             let status = self.status(of);
             self.event(of, n, Report::Status(status))?;
         }
@@ -278,29 +431,23 @@ impl Router {
     }
 
     fn status(&self, of: Use) -> Status {
-        let said = self.said.get(&of.unit).and_then(|said| said.status.clone());
-        let same = said.filter(|(r#gen, _)| *r#gen == of.r#gen);
-        same.map_or(
-            Status {
-                state: State::Opening,
-                reasons: Vec::new(),
-                rev: None,
-                firmware: None,
-                parts: Vec::new(),
-            },
-            |(_, status)| status,
-        )
-    }
-    fn fault(&mut self, thread: Thread, of: Option<Use>, why: String) -> Next {
-        if let Some(of) = of {
-            let detail = why.chars().take(300).collect();
-            return self.report(of, Report::Fault(Fault { thread, detail }));
-        }
-        self.send(&fault(thread, &why))?;
-        Break(Ended::Failed(why))
+        let desk = self.places.get(&of.unit).and_then(|p| p.desk.as_ref());
+        let said = desk.and_then(Desk::said);
+        said.unwrap_or(Status {
+            state: State::Opening,
+            reasons: Vec::new(),
+            rev: None,
+            firmware: None,
+            parts: Vec::new(),
+        })
     }
 
-    fn not_allowed(&mut self, call: &Call, why: &str) -> Next {
+    pub(crate) fn event(&mut self, of: Use, n: Count, report: Report) -> Next {
+        let subject = Subject::Use(of, n);
+        self.send(&Message::Event(Event { subject, report }))
+    }
+
+    pub(crate) fn not_allowed(&mut self, call: &Call, why: &str) -> Next {
         let detail = format!("{}: {why}", call.order.name());
         self.fail(Some(call.id), Fail::new(Code::NotAllowed, &detail))
     }
@@ -310,23 +457,25 @@ impl Router {
         self.fail(None, Fail::new(Code::BadArgs, &detail))
     }
 
-    fn answer(&self, answer: Answer) -> Next {
+    pub(crate) fn answer(&mut self, answer: Answer) -> Next {
+        let of = answer.id.and_then(|id| self.calls.remove(&id));
+        if let Some(Some(unit)) = of {
+            self.units.end(unit);
+        }
         self.send(&Message::Answer(answer))
     }
 
-    fn fail(&self, id: Option<Count>, fail: Fail) -> Next {
+    pub(crate) fn fail(&mut self, id: Option<Count>, fail: Fail) -> Next {
         let result = Err(fail);
         self.answer(Answer { id, result })
     }
 
-    fn log(&mut self, level: Level, text: &str) -> Next {
-        let Stage::Ready(wanted, _) = &self.stage else {
-            return Continue(());
-        };
-        if level > *wanted {
+    pub(crate) fn log(&mut self, level: Level, text: &str) -> Next {
+        if !matches!(self.stage, Stage::Ready | Stage::Ending { .. }) || level > self.level {
             return Continue(());
         }
-        if !self.logs.lets((self.program.clock)()) {
+        let now = self.now();
+        if !self.logs.lets(now) {
             self.left_out += 1;
             return Continue(());
         }
@@ -340,166 +489,10 @@ impl Router {
         }))
     }
 
-    fn send(&self, message: &Message) -> Next {
-        let sent = self.out.send(message);
-        sent.map_or_else(|why| Break(Ended::Failed(why)), Continue)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use std::sync::Mutex;
-
-    use wire::{Control, Number, Press};
-
-    use super::*;
-
-    fn without_devices() -> Program {
-        Program::new(|| Err(NotAlone::OtherCopy))
-    }
-
-    #[test]
-    fn a_panic_in_the_thread_of_a_device_is_a_fault_and_the_program_goes_on() {
-        let (to_self, _inbox) = sync_channel(1);
-        let (out, lines) = Outbox::new();
-        let mut router = Router::new(without_devices(), to_self, out);
-        let unit = router.units.add().unwrap();
-        let r#gen = Count::new(1).unwrap();
-        let of = Use { unit, r#gen };
-        let fault = || Incoming::Fault(Thread::Device, Some(of), "it broke".into());
-        for n in 1..=2 {
-            assert_eq!(router.step(fault()), Continue(()));
-            let line = String::from_utf8(lines.try_recv().unwrap()).unwrap();
-            let start = format!(r#"{{"event":"fault","unit":"u1","gen":1,"n":{n},"#);
-            assert!(line.starts_with(&start), "{line}");
+    pub(crate) fn send(&mut self, message: &Message) -> Next {
+        match self.out.send(message) {
+            Err(why) if !matches!(self.stage, Stage::Ending { .. }) => Break(Ended::Failed(why)),
+            Ok(()) | Err(_) => Continue(()),
         }
-        router.units.remove(unit);
-        assert_eq!(router.step(fault()), Continue(()));
-        assert!(lines.try_recv().is_err());
-    }
-
-    #[test]
-    fn what_a_device_that_is_gone_still_says_is_not_called_a_press_too_many() {
-        let (to_self, _inbox) = sync_channel(1);
-        let (out, lines) = Outbox::new();
-        let mut router = Router::new(without_devices(), to_self, out);
-        router.stage = Stage::Ready(Level::Debug, None);
-        let unit = router.units.add().unwrap();
-        let r#gen = Count::new(1).unwrap();
-        router.units.remove(unit);
-        let gone = Report::Gone(Nothing {});
-        let late = Incoming::Device(Use { unit, r#gen }, gone);
-        assert_eq!(router.step(late), Continue(()));
-        assert!(lines.try_recv().is_err());
-    }
-
-    struct Bench {
-        router: Router,
-        lines: Receiver<Vec<u8>>,
-        now: Arc<Mutex<Instant>>,
-        unit: Unit,
-    }
-
-    fn bench() -> Bench {
-        let (to_self, _inbox) = sync_channel(1);
-        let (out, lines) = Outbox::new();
-        let now = Arc::new(Mutex::new(Instant::now()));
-        let clock = Arc::clone(&now);
-        let program = without_devices().with_clock(move || *clock.lock().unwrap());
-        let mut router = Router::new(program, to_self, out);
-        let unit = router.units.add().unwrap();
-        Bench {
-            router,
-            lines,
-            now,
-            unit,
-        }
-    }
-
-    impl Bench {
-        fn says(&mut self, number: u64, report: Report) -> Vec<String> {
-            let r#gen = Count::new(number).unwrap();
-            let unit = self.unit;
-            let device = Incoming::Device(Use { unit, r#gen }, report);
-            assert_eq!(self.router.step(device), Continue(()));
-            let text = |line: Vec<u8>| String::from_utf8(line).unwrap().trim_end().to_string();
-            self.lines.try_iter().map(text).collect()
-        }
-
-        fn presses(&mut self, count: usize) {
-            for at in 0..count {
-                assert_eq!(self.says(1, press(at % 2 == 0)).len(), 1);
-            }
-        }
-
-        fn later(&self) {
-            *self.now.lock().unwrap() += Duration::from_secs(1);
-        }
-    }
-
-    fn press(down: bool) -> Report {
-        Report::Press(Press {
-            control: Control::Key,
-            index: 5,
-            down,
-            at: Number::new(1).unwrap(),
-        })
-    }
-
-    fn status(state: State, firmware: &str) -> Report {
-        Report::Status(Status {
-            state,
-            reasons: Vec::new(),
-            rev: Count::new(7),
-            firmware: Some(firmware.into()),
-            parts: Vec::new(),
-        })
-    }
-
-    fn status_line(r#gen: u64, n: u64, rest: &str) -> String {
-        format!(
-            r#"{{"event":"status","unit":"u1","gen":{gen},"n":{n},"data":{{"state":{rest},"parts":[]}}}}"#
-        )
-    }
-
-    const READY: &str = r#""ready","reasons":[],"rev":7,"firmware":"1.2""#;
-    const OPENING: &str = r#""opening","reasons":[]"#;
-
-    #[test]
-    fn a_press_too_many_is_followed_at_once_by_the_status_of_its_device() {
-        let mut bench = bench();
-        bench.says(1, status(State::Ready, "1.2"));
-        bench.presses(limits::PRESSES);
-        assert_eq!(bench.says(1, press(false)), [status_line(1, 203, READY)]);
-        assert!(bench.says(1, press(true)).is_empty());
-        assert!(bench.says(1, press(false)).is_empty());
-        bench.later();
-        let next = bench.says(1, press(true));
-        assert!(next[0].contains(r#""n":206"#), "{next:?}");
-        bench.presses(limits::PRESSES - 1);
-        assert_eq!(bench.says(1, press(false)), [status_line(1, 407, READY)]);
-    }
-
-    #[test]
-    fn a_press_too_many_of_a_device_without_a_status_says_that_it_opens() {
-        let mut bench = bench();
-        bench.presses(limits::PRESSES);
-        assert_eq!(bench.says(1, press(false)), [status_line(1, 202, OPENING)]);
-    }
-
-    #[test]
-    fn a_status_from_before_a_fault_or_of_another_use_is_not_said_again() {
-        let mut bench = bench();
-        bench.says(1, status(State::Ready, "1.2"));
-        let thread = Thread::Device;
-        let detail = String::new();
-        bench.says(1, Report::Fault(Fault { thread, detail }));
-        bench.presses(limits::PRESSES);
-        assert_eq!(bench.says(1, press(false)), [status_line(1, 204, OPENING)]);
-        bench.later();
-        bench.says(2, status(State::Ready, "1.2"));
-        bench.says(1, status(State::Closed, "1.1"));
-        bench.presses(limits::PRESSES);
-        assert_eq!(bench.says(2, press(false)), [status_line(2, 408, READY)]);
     }
 }

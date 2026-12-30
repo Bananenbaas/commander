@@ -9,14 +9,18 @@ use hid::Devices;
 use wire::{End, Event, Fault, Line, Lines, Message, Report, Side, Subject, Thread};
 
 use crate::alone::{NotAlone, Take};
+use crate::maker::Maker;
 use crate::outbox::{self, Outbox};
+use crate::razer::RazerMaker;
 use crate::router::{Incoming, Router};
 use crate::threads::{caught, start};
+use crate::writes::Writes;
 
 const WAITING: usize = 16;
 const LAST_WORDS: Duration = Duration::from_secs(1);
 
 const TICK: Duration = Duration::from_secs(1);
+const LONGEST_WRITE: Duration = Duration::from_secs(180);
 
 pub type Clock = dyn Fn() -> Instant + Send + Sync;
 
@@ -26,6 +30,7 @@ pub struct Program {
     pub(crate) clock: Arc<Clock>,
     pub(crate) tick: Duration,
     pub(crate) echo: bool,
+    pub(crate) makers: Vec<Arc<dyn Maker>>,
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -44,11 +49,17 @@ impl Program {
             clock: Arc::new(Instant::now),
             tick: TICK,
             echo: false,
+            makers: vec![Arc::new(RazerMaker)],
         }
     }
 
     pub fn with_echo(self) -> Self {
         Self { echo: true, ..self }
+    }
+
+    pub fn with_maker(mut self, maker: impl Maker + 'static) -> Self {
+        self.makers.push(Arc::new(maker));
+        self
     }
 
     pub fn with_tick(self, tick: Duration) -> Self {
@@ -89,7 +100,7 @@ pub fn run(
         "reader",
         move || read_all(input, &*clock, &lines_to),
         move |why| {
-            let _ = breaks.send(Incoming::Fault(Thread::Reader, None, why));
+            let _ = breaks.send(Incoming::Fault(Thread::Reader, why));
         },
     );
     if let Err(why) = writer.and(reader) {
@@ -97,12 +108,15 @@ pub fn run(
     }
 
     let last = out.clone();
-    let router = Router::new(program, to_router, out);
-    let ended = caught(move || router.run(&inbox)).unwrap_or_else(|why| {
+    let writes = Writes::default();
+    let begun = writes.clone();
+    let routing = move || Router::new(program, to_router, out, begun).run(&inbox);
+    let ended = caught(routing).unwrap_or_else(|why| {
         let _ = last.send(&fault(Thread::Router, &why));
         Ended::Failed(why)
     });
     drop(last);
+    writes.wait_for_the_end(LONGEST_WRITE);
     let _ = all_written.recv_timeout(LAST_WORDS);
     ended
 }

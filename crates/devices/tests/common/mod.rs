@@ -2,6 +2,9 @@
 
 #![allow(dead_code, clippy::unwrap_used, clippy::indexing_slicing)]
 
+pub mod bench;
+pub mod toy;
+
 use std::io::{PipeReader, PipeWriter, Write, pipe};
 use std::sync::mpsc::{Receiver, channel};
 use std::thread;
@@ -46,6 +49,10 @@ impl Go {
 
     pub fn hears(&self) -> Value {
         self.from.recv_timeout(LONG).unwrap()
+    }
+
+    pub fn hears_within(&self, wait: Duration) -> Option<Value> {
+        self.from.recv_timeout(wait).ok()
     }
 
     pub fn hears_nothing_more(&self) {
