@@ -13,13 +13,13 @@ import (
 // itself ("__theme", "__pickPicture", ...) do not count. A "work" event
 // brings the list of the work that runs.
 func TestAnyMessageIsASignOfLife(t *testing.T) {
-	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n") + inCreate(t, "work.js")
 	if !strings.Contains(page(t, "calls.js"), "pending[tell(name, args)] = { resolve: resolve, reject: reject, name: name };") {
 		t.Error("calls.js does not note the name of a call")
 	}
 	inOrder(t, "onMessage", fnBody(t, js, "app.js", "onMessage", "e"), []string{
 		"if (typeof m.event === \"string\") {",
-		"if (m.event === \"work\" && m.data && typeof m.data === \"object\") {\n        app.work = Array.isArray(m.data.work) ? m.data.work : [];\n      }",
+		"if (m.event === \"work\" && m.data && typeof m.data === \"object\") {\n        workDialog.takeWork(m);\n      }",
 		"heard();",
 		"if (m.event === \"state\"",
 		"if (lostConnection(m.error)) {",
@@ -27,21 +27,24 @@ func TestAnyMessageIsASignOfLife(t *testing.T) {
 		"p.reject(new Error(m.error));",
 		"answered(p.name);\n      p.resolve(m.result);",
 	})
-	if !strings.Contains(fnBody(t, js, "app.js", "answered", "name"), "if (str(name).indexOf(\"__\") !== 0) {\n      heard();\n    }") {
+	if !strings.Contains(fnBody(t, js, "work.js", "takeWork", "m"), "activity.work = Array.isArray(m.data.work) ? m.data.work : [];") {
+		t.Error("takeWork does not keep the work list")
+	}
+	if !strings.Contains(fnBody(t, js, "work.js", "answered", "name"), "if (str(name).indexOf(\"__\") !== 0) {\n      heard();\n    }") {
 		t.Error("answered does not leave out the window's own calls")
 	}
-	heard := fnBody(t, js, "app.js", "heard", "")
+	heard := fnBody(t, js, "work.js", "heard", "")
 	inOrder(t, "heard", heard, []string{
-		"app.lost = false;",
+		"activity.lost = false;",
 		`stopTimer("aliveTimer");`,
 		"work.aliveAt = 0;",
 		"if (waits()) {\n      watchSilence();\n    } else {\n      stopTimer(\"silentTimer\");\n    }",
 		"work.gaveUp = false;",
-		`app.workSilent = "";`,
+		`activity.workSilent = "";`,
 		"drawWorkSilent();",
-		"renderTop();",
+		"o.renderTop();",
 		"syncWork();",
-		"readState();",
+		"o.readState();",
 	})
 	for _, gone := range []string{"heardState", "Check the tray icon"} {
 		if strings.Contains(js, gone) {
@@ -57,7 +60,7 @@ func TestAnyMessageIsASignOfLife(t *testing.T) {
 // check again, and a window that shows again checks at once when the wait
 // ran out meanwhile.
 func TestSilenceAsksBeforeItSaysSo(t *testing.T) {
-	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n") + inCreate(t, "work.js")
 	for _, want := range []string{
 		"var WORK_SILENT_MS = 20000;",
 		"var WORK_ALIVE_MS = 5000;",
@@ -67,28 +70,28 @@ func TestSilenceAsksBeforeItSaysSo(t *testing.T) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
-	inOrder(t, "silenceOver", fnBody(t, js, "app.js", "silenceOver", ""), []string{
+	inOrder(t, "silenceOver", fnBody(t, js, "work.js", "silenceOver", ""), []string{
 		"var left = WORK_SILENT_MS - (Date.now() - work.waitFrom);",
 		"if (left > 0) {\n      waitSilence(left);\n      return;\n    }",
 		"checkAlive();",
 	})
-	inOrder(t, "checkAlive", fnBody(t, js, "app.js", "checkAlive", ""), []string{
+	inOrder(t, "checkAlive", fnBody(t, js, "work.js", "checkAlive", ""), []string{
 		"if (work.aliveAt) {\n      return;\n    }",
 		"work.aliveAt = Date.now();",
 		"work.aliveTimer = setTimeout(aliveOver, WORK_ALIVE_MS);",
 		`call("alive").then(null, function () {});`,
 	})
-	inOrder(t, "aliveOver", fnBody(t, js, "app.js", "aliveOver", ""), []string{
+	inOrder(t, "aliveOver", fnBody(t, js, "work.js", "aliveOver", ""), []string{
 		"var took = Date.now() - work.aliveAt;",
 		"if (took > WORK_ALIVE_MS + WORK_LATE_MS) {\n      checkAlive();\n      return;\n    }",
 		"work.gaveUp = true;",
-		"app.workSilent = workSilentText(workDevice());",
+		"activity.workSilent = workSilentText(workDevice());",
 		"drawWorkSilent();",
-		"renderTop();",
+		"o.renderTop();",
 		"calls.letGo(WORK_SILENT);",
 		"syncWork();",
 	})
-	inOrder(t, "wakeCheck", fnBody(t, js, "app.js", "wakeCheck", ""), []string{
+	inOrder(t, "wakeCheck", fnBody(t, js, "work.js", "wakeCheck", ""), []string{
 		"if (waits() && !work.gaveUp && !work.aliveAt && Date.now() - work.waitFrom >= WORK_SILENT_MS) {",
 		"checkAlive();",
 	})
@@ -100,13 +103,13 @@ func TestSilenceAsksBeforeItSaysSo(t *testing.T) {
 		t.Errorf("app.js gives up in %d places, want 1: aliveOver", got)
 	}
 	// The dialog's wait and check end with it.
-	inOrder(t, "hideWork", fnBody(t, js, "app.js", "hideWork", ""), []string{
+	inOrder(t, "hideWork", fnBody(t, js, "work.js", "hideWork", ""), []string{
 		`stopTimer("silentTimer");`,
 		`stopTimer("aliveTimer");`,
 		"work.aliveAt = 0;",
 	})
 	// While Commander is not responding the dialog lets go of the window.
-	if !strings.Contains(js, "return (working() || reloading() || mouseWorking()) && !work.gaveUp && !app.lost;") {
+	if !strings.Contains(js, "return (working() || reloading() || mouseWorking()) && !work.gaveUp && !activity.lost;") {
 		t.Error("the dialog does not let go while Commander is not responding")
 	}
 }
@@ -118,11 +121,11 @@ func TestSilenceAsksBeforeItSaysSo(t *testing.T) {
 // the status it has when the window cannot reach Commander at all, with the
 // red dot.
 func TestNotRespondingNamesTheWork(t *testing.T) {
-	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
-	inOrder(t, "workDevice", fnBody(t, js, "app.js", "workDevice", ""), []string{
-		"var list = Array.isArray(app.work) ? app.work : [];",
+	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n") + inCreate(t, "work.js")
+	inOrder(t, "workDevice", fnBody(t, js, "work.js", "workDevice", ""), []string{
+		"var list = Array.isArray(activity.work) ? activity.work : [];",
 		"if (id && (moduleOf(id) || device(id))) {\n        return id;\n      }",
-		"if (mouseWorking()) {\n      return app.mouseWork;\n    }",
+		"if (mouseWorking()) {\n      return activity.mouseWork;\n    }",
 		"if (working() || reloading()) {\n      return \"kb7\";\n    }",
 		`return "";`,
 	})
@@ -150,8 +153,8 @@ func TestNotRespondingNamesTheWork(t *testing.T) {
 // device the mouse page says its call is for, not a device written in
 // app.js; the KB7 otherwise.
 func TestWorkTitleNamesTheDeviceOfTheWork(t *testing.T) {
-	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
-	if !strings.Contains(fnBody(t, js, "app.js", "setMouseWork", "on, id"), `app.mouseWork = on ? str(id) : "";`) {
+	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n") + inCreate(t, "work.js")
+	if !strings.Contains(fnBody(t, js, "work.js", "setMouseWork", "on, id"), `activity.mouseWork = on ? str(id) : "";`) {
 		t.Error("setMouseWork does not keep the device of the call")
 	}
 	if strings.Contains(js, `mouse ? "g703"`) {

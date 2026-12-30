@@ -50,7 +50,7 @@ func TestSidebarMarkTexts(t *testing.T) {
 			t.Errorf("%s has the text %q %d times, want 1", home, text, got)
 		}
 	}
-	onceIn(t, "app.js", replugLines)
+	onceIn(t, "work.js", replugLines)
 	js := inCreate(t, "sidebar.js")
 	a := strings.Index(js, "  function deviceRow(")
 	b := strings.Index(js, "  function renderNav() {")

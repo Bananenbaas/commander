@@ -13,24 +13,30 @@ import (
 // changes; it goes on another page and with a new change, and a window that
 // opens shows none. The window words none of it itself.
 func TestSavedLineWiring(t *testing.T) {
-	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
-	for _, want := range []string{
-		"savedOff: -1,",
-		"var text = str(keyboard().saved);",
-		"return text && savedCount() !== app.savedOff ? text : \"\";",
-		"if (dirtyEditors().length === 0) {\n      text = app.savedAtRest ? restSavedText() : savedText();\n    }",
-		"if (app.savedOff < 0) {\n      app.savedOff = savedCount();\n    }",
-		"saveEnded();\n    savedState();",
-		"app.savedAtRest = false;\n      putSavedAway();\n      render();",
-		"app.savedAtRest = false;\n      putSavedAway();\n    }",
+	for name, wants := range map[string][]string{
+		"app.js": {
+			"saveEnded();\n    savedState();",
+			"savedLine.setAtRest(false);\n      putSavedAway();\n      render();",
+		},
+		"kb7saved.js": {
+			"savedOff: -1 // the state's savedCount",
+			"var text = str(keyboard().saved);",
+			"return text && savedCount() !== line.savedOff ? text : \"\";",
+			"if (dirtyEditors().length === 0) {\n        text = line.savedAtRest ? restSavedText() : savedText();\n      }",
+			"if (line.savedOff < 0) {\n        line.savedOff = savedCount();\n      }",
+		},
+		"unsaved.js": {"setAtRest(false);\n        putSavedAway();\n      }"},
 	} {
-		if !strings.Contains(app, want) {
-			t.Errorf("app.js lacks %s", want)
+		js := strings.ReplaceAll(page(t, name), "\r\n", "\n")
+		for _, want := range wants {
+			if !strings.Contains(js, want) {
+				t.Errorf("%s lacks %s", name, want)
+			}
 		}
-	}
-	for _, lit := range jsStrings(t, "app.js", app) {
-		if strings.HasPrefix(lit, "Saved to ") || strings.Contains(lit, " unchanged") {
-			t.Errorf("app.js words the outcome of a save itself: %q", lit)
+		for _, lit := range jsStrings(t, name, js) {
+			if strings.HasPrefix(lit, "Saved to ") || strings.Contains(lit, " unchanged") {
+				t.Errorf("%s words the outcome of a save itself: %q", name, lit)
+			}
 		}
 	}
 }
