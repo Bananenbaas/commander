@@ -13,6 +13,8 @@ pub struct Toy;
 pub enum Group {
     Look,
     Paint,
+    #[serde(skip)]
+    Keep,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -43,8 +45,12 @@ impl Family for Toy {
     fn only_reads(group: Group) -> bool {
         match group {
             Group::Look => true,
-            Group::Paint => false,
+            Group::Paint | Group::Keep => false,
         }
+    }
+
+    fn is_stored(group: Group) -> bool {
+        group == Group::Keep
     }
 
     fn rows_and_columns(variant: Variant) -> (u8, u8) {

@@ -4,13 +4,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use hid::{
-    Course, Failure, Lease, NotOpened, Opened, Pace, Packet, Port, ReadOnly, ReadWrite, SendError,
-    Stop,
+    Checks, Course, Failure, Lease, NotOpened, Opened, Pace, Packet, Port, ReadOnly, ReadWrite,
+    SendError, Stop,
 };
-use model::Zone;
+use model::{NotTried, Zone};
 
 use crate::packet::{self, Color};
-use crate::{NoChecks, Question, RazerGate, Reading, Variant, Wrong, checks, read, taken};
+use crate::{Group, NoChecks, Question, RazerGate, Reading, Variant, Wrong, checks, read, taken};
 
 const TRIES_WHEN_BUSY: usize = 5;
 const SHOWN_OF_A_WRONG_ANSWER: usize = 9;
@@ -42,6 +42,12 @@ pub enum Heard {
 pub enum NoSession {
     Model(NoChecks),
     Device(NotOpened),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoTry {
+    NoFirmware,
+    Model(NotTried),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -89,6 +95,15 @@ impl Look {
 impl Session<ReadOnly> {
     pub fn open(lease: &Lease, stop: &Stop, tell: Tell) -> Result<Self, NoSession> {
         let checks = checks(lease.usb()).map_err(NoSession::Model)?;
+        Self::with(checks, lease, stop, tell)
+    }
+
+    pub(crate) fn with(
+        checks: Checks<RazerGate, ReadOnly>,
+        lease: &Lease,
+        stop: &Stop,
+        tell: Tell,
+    ) -> Result<Self, NoSession> {
         let port = lease.open(checks, PACE, stop).map_err(NoSession::Device)?;
         Ok(Self {
             port,
@@ -111,6 +126,16 @@ impl Session<ReadOnly> {
                 tell: self.tell,
             }),
         }
+    }
+
+    pub fn try_out(self, group: Group) -> Result<Session<ReadWrite>, NoTry> {
+        self.known_firmware().ok_or(NoTry::NoFirmware)?;
+        Ok(Session {
+            port: self.port.try_out(group).map_err(NoTry::Model)?,
+            answers: self.answers,
+            over: self.over,
+            tell: self.tell,
+        })
     }
 }
 

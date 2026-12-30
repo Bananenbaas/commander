@@ -2,7 +2,7 @@
 
 use std::marker::PhantomData;
 
-use model::{Cell, Collection, Family, Model, Rights, UsbId};
+use model::{Cell, Collection, Family, Model, NotTried, Rights, UsbId};
 
 use crate::Packet;
 use crate::commands::{self, Effect};
@@ -92,13 +92,25 @@ impl<G: Gate> Checks<G, ReadOnly> {
         if rights.only_read() {
             return Unlocked::ReadOnly(self);
         }
-        Unlocked::ReadWrite(Checks {
+        Unlocked::ReadWrite(self.with(rights))
+    }
+
+    pub fn try_out(
+        self,
+        group: <G::Family as Family>::Group,
+    ) -> Result<Checks<G, ReadWrite>, NotTried> {
+        let rights = Rights::try_out(&self.model, group)?;
+        Ok(self.with(rights))
+    }
+
+    fn with(self, rights: Rights<G::Family>) -> Checks<G, ReadWrite> {
+        Checks {
             gate: self.gate,
             model: self.model,
             rights,
             usb: self.usb,
             mode: PhantomData,
-        })
+        }
     }
 }
 

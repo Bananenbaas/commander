@@ -5,7 +5,7 @@
 mod toy;
 
 use hid::{Checks, Kind, Packet, Refused, Unlocked};
-use model::{Support, UsbId};
+use model::{NotTried, Support, UsbId};
 
 use toy::{DEVICE, Group, Says, changing, firmware, model, packet, reading, show, yes};
 
@@ -119,5 +119,35 @@ fn a_model_without_changes_never_unlocks() {
         let checks = Checks::new(yes(Group::Look, &[]), model, DEVICE).unwrap();
         let unlocked = checks.unlock("1.3");
         assert!(matches!(unlocked, Unlocked::ReadOnly(_)), "{support:?}");
+    }
+}
+
+#[test]
+fn a_listed_model_that_is_tried_out_gets_one_group_and_nothing_else() {
+    for (asked, answer) in [
+        (Group::Paint, None),
+        (Group::Keep, Some(Refused::BeyondTheModel)),
+    ] {
+        let model = model(Support::Listed, &[Group::Look]);
+        let checks = Checks::new(yes(asked, &[0]), model, DEVICE).unwrap();
+        let checks = checks.try_out(Group::Paint).unwrap();
+        assert_eq!(checks.change(&show()).err(), answer);
+        assert_eq!(
+            checks.question(&show()).err(),
+            Some(Refused::ChangesSomething)
+        );
+    }
+}
+
+#[test]
+fn a_stored_group_and_a_model_with_a_report_are_not_tried_out() {
+    for (support, group, refused) in [
+        (Support::Listed, Group::Keep, NotTried::Stored),
+        (Support::Reported, Group::Paint, NotTried::NotListed),
+        (Support::Tested, Group::Paint, NotTried::NotListed),
+    ] {
+        let model = model(support, &[Group::Look]);
+        let checks = Checks::new(yes(group, &[0]), model, DEVICE).unwrap();
+        assert_eq!(checks.try_out(group).err(), Some(refused));
     }
 }

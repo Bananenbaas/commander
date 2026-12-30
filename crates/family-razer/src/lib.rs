@@ -12,7 +12,12 @@ mod session;
 mod variant;
 
 #[cfg(test)]
+#[path = "../tests/common/mod.rs"]
+mod common;
+#[cfg(test)]
 mod gate_tests;
+#[cfg(test)]
+mod session_tests;
 
 #[cfg(doctest)]
 #[doc = include_str!("../../../docs/code/rust/what-does-not-compile.md")]
@@ -22,5 +27,5 @@ pub use answer::{Reading, Wrong, read, taken};
 pub use family::{Group, Razer};
 pub use gate::RazerGate;
 pub use models::{NoChecks, checks, descriptions};
-pub use session::{Answered, Exchange, Heard, Look, May, NoSession, Session, Tell, Trouble};
+pub use session::{Answered, Exchange, Heard, Look, May, NoSession, NoTry, Session, Tell, Trouble};
 pub use variant::{Frame, Light, Question, QuestionList, Variant};

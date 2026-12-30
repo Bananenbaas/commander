@@ -13,6 +13,18 @@ const OPENS_A_DEVICE: &[&str] = &[
     "unsafe",
 ];
 
+const ONLY_THE_TESTER: &[&str] = &["try_out"];
+const HOLDS_IT_FOR_THE_TESTER: &[&str] = &[
+    "crates/tester/",
+    "crates/model/src/rights.rs",
+    "crates/model/tests/rights.rs",
+    "crates/hid/src/checks.rs",
+    "crates/hid/src/port.rs",
+    "crates/hid/tests/checks.rs",
+    "crates/family-razer/src/session.rs",
+    "crates/family-razer/src/session_tests.rs",
+];
+
 fn problems(path: &str, text: &str) -> Vec<String> {
     let mut found = Vec::new();
     let mut wrong = |what: &str| found.push(format!("{path} {what}"));
@@ -41,6 +53,13 @@ fn problems(path: &str, text: &str) -> Vec<String> {
     }
     if path.contains("/tests/") && text.contains("of_this_computer") {
         wrong("opens a real device in a test");
+    }
+    let may_try = HOLDS_IT_FOR_THE_TESTER
+        .iter()
+        .any(|start| path.starts_with(start));
+    let tries = ONLY_THE_TESTER.iter().filter(|_| !may_try);
+    for word in tries.filter(|word| text.contains(**word)) {
+        wrong(&format!("has {word}, which is only for the tester"));
     }
     let at_the_border = ["crates/hid/", "crates/sim/"];
     if text.contains("border") && !at_the_border.iter().any(|start| path.starts_with(start)) {
@@ -128,6 +147,19 @@ fn a_mistake_in_a_file_is_found() {
     assert!(!problems(lib, &border).is_empty());
     assert!(problems("crates/sim/src/lib.rs", &border).is_empty());
     assert!(!problems(gate, "impl Gate for X {}").is_empty());
+    let tries = format!("// {LICENSE}\n\nport.try_out(group);\n");
+    assert!(problems("crates/tester/src/a.rs", &tries).is_empty());
+    for path in [
+        lib,
+        gate,
+        "crates/devices/src/main.rs",
+        "crates/devices/src/session.rs",
+        "crates/devices/tests/a.rs",
+        "crates/hid/src/lease.rs",
+        "crates/family-x/src/models.rs",
+    ] {
+        assert_eq!(problems(path, &tries).len(), 1, "{path}");
+    }
     let long = format!("{good}{}", "let a = 1;\n".repeat(MOST_LINES));
     assert!(!problems(gate, &long).is_empty());
 }

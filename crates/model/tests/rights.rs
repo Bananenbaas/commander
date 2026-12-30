@@ -4,7 +4,7 @@
 
 mod toy;
 
-use model::{Cell, Model, Rights, Support};
+use model::{Cell, Model, NotTried, Rights, Support};
 use toy::{Group, Toy, reported};
 
 const LOGO: Cell = Cell { row: 0, column: 1 };
@@ -53,4 +53,43 @@ fn a_cell_outside_the_zones_gets_nothing() {
     let rights = rights(Support::Reported, Some("1.3"));
     assert!(!rights.allow(Group::Paint, &[NOWHERE]));
     assert!(!rights.allow(Group::Paint, &[LOGO, NOWHERE]));
+}
+
+fn tried(support: Support, group: Group) -> Result<Rights<Toy>, NotTried> {
+    let mut description = reported();
+    description.support = support;
+    if support == Support::Listed {
+        description.groups = vec![Group::Look];
+    }
+    Rights::try_out(&Model::new(description).unwrap(), group)
+}
+
+#[test]
+fn a_listed_model_that_is_tried_out_gets_one_group_and_its_reads() {
+    let rights = tried(Support::Listed, Group::Paint).unwrap();
+    assert_eq!(may(&rights), (true, true));
+    assert!(!rights.allow(Group::Keep, &[LOGO]));
+    assert!(!rights.allow(Group::Paint, &[NOWHERE]));
+}
+
+#[test]
+fn a_group_that_the_device_stores_is_never_tried_out() {
+    let refused = tried(Support::Listed, Group::Keep).err();
+    assert_eq!(refused, Some(NotTried::Stored));
+}
+
+#[test]
+fn a_group_that_only_reads_needs_no_try() {
+    let refused = tried(Support::Listed, Group::Look).err();
+    assert_eq!(refused, Some(NotTried::OnlyReads));
+}
+
+#[test]
+fn a_model_with_a_report_is_not_tried_out() {
+    for support in [Support::Reported, Support::Tested] {
+        for group in [Group::Look, Group::Paint, Group::Keep] {
+            let refused = tried(support, group).err();
+            assert_eq!(refused, Some(NotTried::NotListed), "{support:?}");
+        }
+    }
 }

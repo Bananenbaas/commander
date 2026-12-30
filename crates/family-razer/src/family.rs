@@ -28,6 +28,12 @@ impl model::Family for Razer {
         }
     }
 
+    fn is_stored(group: Group) -> bool {
+        match group {
+            Group::Information | Group::ColorFrame => false,
+        }
+    }
+
     fn rows_and_columns(variant: Variant) -> (u8, u8) {
         (variant.frame.rows(), variant.frame.columns())
     }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use model::Model;
+use model::{Family, Model, NotTried};
 
 use crate::border::{Course, Failure, Line};
 use crate::{Checks, Gate, Packet, ReadOnly, ReadWrite, Refused, Unlocked};
@@ -68,6 +68,19 @@ impl<G: Gate> Port<G, ReadOnly> {
             Unlocked::ReadOnly(checks) => Opened::ReadOnly(Port { checks, line }),
             Unlocked::ReadWrite(checks) => Opened::ReadWrite(Port { checks, line }),
         }
+    }
+}
+
+impl<G: Gate> Port<G, ReadOnly> {
+    pub fn try_out(
+        self,
+        group: <G::Family as Family>::Group,
+    ) -> Result<Port<G, ReadWrite>, NotTried> {
+        let checks = self.checks.try_out(group)?;
+        Ok(Port {
+            checks,
+            line: self.line,
+        })
     }
 }
 

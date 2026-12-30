@@ -17,6 +17,7 @@ pub struct Toy;
 pub enum Group {
     Look,
     Paint,
+    Keep,
 }
 
 impl Family for Toy {
@@ -28,6 +29,10 @@ impl Family for Toy {
 
     fn only_reads(group: Group) -> bool {
         group == Group::Look
+    }
+
+    fn is_stored(group: Group) -> bool {
+        group == Group::Keep
     }
 
     fn rows_and_columns((): ()) -> (u8, u8) {

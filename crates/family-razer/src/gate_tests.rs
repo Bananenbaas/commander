@@ -1,12 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-#[path = "../tests/common/mod.rs"]
-mod common;
-
-use common::{BASILISK, BLACKWIDOW, packets, printed, with_checksum};
 use hid::{Checks, Kind, Packet, ReadWrite, Refused, Unlocked};
 use model::{Collection, Description, Model, Shape, Software, Support, UsbId, Zone};
 
+use crate::common::{BASILISK, BLACKWIDOW, packets, printed, with_checksum};
 use crate::{Frame, Group, QuestionList, Razer, RazerGate, Variant};
 
 const KEYBOARD_ROW: &str = "00 00 1f 00 00 00 4a 0f 03 00 00";

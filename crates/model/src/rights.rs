@@ -8,6 +8,13 @@ pub struct Rights<F: Family> {
     zones: Vec<Zone>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotTried {
+    NotListed,
+    OnlyReads,
+    Stored,
+}
+
 impl<F: Family> Rights<F> {
     pub fn of(model: &Model<F>, firmware: Option<&str>) -> Self {
         let d = model.description();
@@ -21,6 +28,22 @@ impl<F: Family> Rights<F> {
             groups: groups.filter(|&g| changes || F::only_reads(g)).collect(),
             zones: d.zones.clone(),
         }
+    }
+
+    pub fn try_out(model: &Model<F>, group: F::Group) -> Result<Self, NotTried> {
+        let d = model.description();
+        if d.support != Support::Listed {
+            return Err(NotTried::NotListed);
+        }
+        if F::only_reads(group) {
+            return Err(NotTried::OnlyReads);
+        }
+        if F::is_stored(group) {
+            return Err(NotTried::Stored);
+        }
+        let mut rights = Self::of(model, None);
+        rights.groups.push(group);
+        Ok(rights)
     }
 
     pub fn allow(&self, group: F::Group, cells: &[Cell]) -> bool {
