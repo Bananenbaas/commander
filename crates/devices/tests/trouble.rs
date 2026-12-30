@@ -221,15 +221,16 @@ fn a_press_above_200_in_a_second_is_left_out_with_its_number() {
     go.say(HELLO.as_bytes());
     go.hears();
     let mut presses = 0;
-    for n in 1..=201 {
+    for n in 1..=200 {
         go.say(ping(n + 1).as_bytes());
         for _ in 0..2 {
-            let heard = go.hears();
-            presses += usize::from(heard["event"] == "press");
-            if heard["event"] == "log" {
-                assert_eq!(n, 201);
-            }
+            presses += usize::from(go.hears()["event"] == "press");
         }
     }
     assert_eq!(presses, 200);
+    go.say(ping(202).as_bytes());
+    let heard = [go.hears(), go.hears(), go.hears()];
+    let status = heard.iter().find(|line| line["event"] == "status");
+    assert_eq!(status.unwrap()["n"], 202);
+    assert!(heard.iter().any(|line| line["event"] == "log"));
 }

@@ -16,6 +16,12 @@ and stdout, see [`wire.md`](wire.md). Today it answers `hello`, `ping` and
   a `fault` with that device, and the program goes on. In the reader or the router
   it is a `fault` without a device, and the program ends with an error. After a
   panic in the writer nothing can be said anymore, so it only ends.
+- The router remembers the last status of each device, and sends it again after a press
+  that was left out. A device that said nothing yet, or whose thread failed, is
+  `opening`, so Go lets no press through until it says `ready` itself.
+- A line with an `error` that can't be read goes to the log and gets no answer.
+- **Before the first `save` works:** today `stop`, a closed input and a failure end the
+  program at once. That must first wait for a stored write, see `wire.md`.
 - At the end the writer gets 1 s for what still waits. A thread that hangs doesn't
   keep the program alive.
 
