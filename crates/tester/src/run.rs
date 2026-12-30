@@ -100,6 +100,7 @@ impl Run<'_> {
         self.talk.enter(text::START)?;
         let lease = devices.lease(job.usb);
         let lease = lease.map_err(|_| End::Failed("the device is taken".into()))?;
+        let lease = lease.without(USES_THE_LIGHTS);
         self.device(job, &devices, &lease)
     }
 
@@ -262,7 +263,6 @@ impl Run<'_> {
     }
 
     fn pass(&mut self, job: &mut Job, lease: &Lease) -> Result<(), Halt> {
-        self.hold_for_programs()?;
         let (tell, stop) = (self.tell.clone(), self.stop.clone());
         let tell = Arc::new(move |news| {
             let (saved, wait) = channel();
@@ -291,13 +291,6 @@ impl Run<'_> {
             job.result(&result);
         }
         Ok(())
-    }
-
-    fn hold_for_programs(&mut self) -> Result<(), Halt> {
-        self.free().map_err(|text| Halt::Pause {
-            cause: text.clone(),
-            text,
-        })
     }
 
     fn writing(
@@ -346,7 +339,6 @@ impl Run<'_> {
                 self.talk.enter_or("", &text::go_on(&step), lit_since)?;
                 self.talk.note("");
                 self.talk.note(&format!("{} {step}", Moment::now().clock()));
-                self.hold_for_programs()?;
                 self.talk.still_good()?;
                 let mut lit = false;
                 let shown = self.on_device(job, || {

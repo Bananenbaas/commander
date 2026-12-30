@@ -40,7 +40,9 @@ that the device stores can't be tried at all.
 
 ## When something goes wrong
 
-- **Another program or Dynamic Lighting has the device:** it lets the device go,
+- **Another program or Dynamic Lighting has the device:** it looks before each
+  packet, also halfway a color, with its own list of programs for lights beside
+  that of the maker. It lets the device go,
   says what to close, and waits. After Enter it connects again and starts the
   part over. It asks only for the firmware again.
 - **Unplugged:** the same, with the request to plug it in.

@@ -254,7 +254,8 @@ mod tests {
     fn an_enter_does_not_count_while_the_question_is_still_being_written() {
         let now = Instant::now();
         let lines = vec![("1", Duration::from_millis(20)), ("2", LATER)];
-        let asks: [fn(&mut Talk) -> Result<String, End>; 3] = [
+        type Asks = fn(&mut Talk) -> Result<String, End>;
+        let asks: [Asks; 3] = [
             |talk| talk.number("Which?", 3).map(|number| number.to_string()),
             |talk| talk.words("What?"),
             |talk| talk.answer("What?"),
