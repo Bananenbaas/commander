@@ -41,12 +41,16 @@ What the scripts of the window need you to know. Scripts without a section here 
 - The foot is made once, before the first answer, so a redraw keeps the focus on the mark. `renderFoot` changes only what is different.
 - What doesn't fit is cut, and shows whole on hover.
 
-## status.js- `renderTop` draws the status under the sidebar. Only a screen reader hears it, except for `NO_COMMANDER`, which shows. The page itself uses the same words while there is no state.
+## status.js
+
+- `renderTop` draws the status under the sidebar. Only a screen reader hears it, except for `NO_COMMANDER`, which shows. The page itself uses the same words while there is no state.
 - Without the KB7 in the window the status is the game profile that is active on the device that follows, and nothing while no device follows.
 - While Commander leaves the KB7 alone, the status is Commander's own line, without a green dot.
 - The text changes only when it is another one, so a redraw isn't announced.
 
-## tabs.js- `tabBar` makes the row of tabs of every page except the KB7's, which `app.js` draws. That row has other ids, and its panel is `tabpanel`. Here each tab controls the panel with the id `tabpanel-` and the name of the row.
+## tabs.js
+
+- `tabBar` makes the row of tabs of every page except the KB7's, which `app.js` draws. That row has other ids, and its panel is `tabpanel`. Here each tab controls the panel with the id `tabpanel-` and the name of the row.
 - The row has one tab stop. The arrow keys, Home, and End move between the tabs.
 - A tab with a problem has the warning triangle. Its words come twice: as the hover text of the triangle, which a screen reader skips, and as text for a screen reader only.
 - `advancedTab` leaves the tab out for a page without cards of its own while the vendor's service isn't installed.
@@ -84,7 +88,9 @@ What the scripts of the window need you to know. Scripts without a section here 
 - `loadUpdate` and `isUnread` work as `loadSettings` and `isUnread` in `settingsstate.js`, for the page Updates.
 - The error here is only that of the read. A check or an install that fails says so in the line of its button.
 
-## wording.js- Every text that names a device takes the name from here, by the device's id (`NAMES`, `api.names` on the pages). `docs/UI-TEXT.md` has the rule under "A device's name in a text". It is the same as `module.DeviceName` in Go.
+## wording.js
+
+- Every text that names a device takes the name from here, by the device's id (`NAMES`, `api.names` on the pages). `docs/UI-TEXT.md` has the rule under "A device's name in a text". It is the same as `module.DeviceName` in Go.
 - `naming` asks the modules first, because the answer to a rename brings those up to date at once. Then it asks the devices of the sidebar. A device in neither shows nowhere, so its id stands in.
 - `capital` leaves a line alone that starts with the whole name a user gave a device. "Key" does not count in a line that starts with "Keys".
 - `sentences` is `sentence.Join` in Go, and `oneSentence` is `sentence.One`. Change them together. In both, only a first word of lowercase letters gets a capital, so a path, a number, or a name with a capital in it stays as it is. `sentences` also leaves a given name alone; the reasons in Go never carry one.
