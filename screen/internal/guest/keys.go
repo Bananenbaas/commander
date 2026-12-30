@@ -18,6 +18,7 @@ type unitKeys struct {
 	gen   Count
 	n     Count
 	ready bool
+	left  bool
 	down  map[Key]bool
 }
 
@@ -43,7 +44,22 @@ func (h *holding) use(of Use) {
 	if len(u.down) > 0 {
 		h.letGo(of.Unit, u, "the device is taken again")
 	}
-	u.gen, u.ready = of.Gen, false
+	u.gen, u.ready, u.left = of.Gen, false, false
+}
+
+func (h *holding) knows(unit Unit) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.units[unit] != nil
+}
+
+func (h *holding) leave(of Use) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if u := h.units[of.Unit]; u != nil && u.gen == of.Gen {
+		h.letGo(of.Unit, u, "the device is let go")
+		u.left = true
+	}
 }
 
 func (h *holding) event(e Event) (ignored bool) {
@@ -58,6 +74,10 @@ func (h *holding) event(e Event) (ignored bool) {
 			h.logf("%s of %s, which isn't there", e.Name, e.Unit)
 			return true
 		}
+		if len(h.units) >= maxUnits {
+			h.logf("%s is left out: %d devices are there already", e.Unit, maxUnits)
+			return true
+		}
 		h.units[e.Unit] = &unitKeys{n: e.N, down: map[Key]bool{}}
 		return false
 	}
@@ -70,7 +90,7 @@ func (h *holding) event(e Event) (ignored bool) {
 	if !ignored {
 		switch data := e.Data.(type) {
 		case Status:
-			u.ready = data.State == StateReady
+			u.ready = data.State == StateReady && !u.left
 			if !u.ready {
 				why = "the device is " + string(data.State)
 			}

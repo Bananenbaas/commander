@@ -227,3 +227,35 @@ func TestTheFirstKeyThatGoesDownIsTold(t *testing.T) {
 		t.Error("told of the second key")
 	}
 }
+
+func TestADeviceThatIsLetGoGivesNoPressesAnymore(t *testing.T) {
+	h := ready(t)
+	h.says(t, pressLine("u4", 1, 3, 5, true))
+	h.take()
+	h.leave(Use{"u4", 1})
+	h.want(t, "let go", "release u4")
+	h.says(t, statusLine("u4", 1, 4, StateReady))
+	h.take()
+	h.says(t, pressLine("u4", 1, 5, 6, true))
+	h.want(t, "after it")
+	h.use(Use{"u4", 2})
+	h.says(t, statusLine("u4", 2, 6, StateReady))
+	h.says(t, pressLine("u4", 2, 7, 6, true))
+	h.want(t, "taken again", "u4 6 true")
+}
+
+func TestThereAreAtMost256Devices(t *testing.T) {
+	h := newHandled(t)
+	for n := range maxUnits {
+		if h.says(t, foundLine(Unit(fmt.Sprintf("u%d", n+1)), "a")) {
+			t.Fatalf("device %d is left out", n+1)
+		}
+	}
+	if !h.says(t, foundLine("u257", "a")) {
+		t.Error("one more is taken")
+	}
+	h.says(t, eventLine("gone", "u7", 0, 2, "{}"))
+	if h.says(t, foundLine("u258", "a")) {
+		t.Error("there is room again")
+	}
+}

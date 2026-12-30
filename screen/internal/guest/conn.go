@@ -102,16 +102,27 @@ func (c *conn) heard() time.Time {
 }
 
 func (c *conn) call(name callName, of Use, args any, wait time.Duration) (any, error) {
+	return c.send(name, of, args, wait)()
+}
+
+func (c *conn) send(name callName, of Use, args any, wait time.Duration) (await func() (any, error)) {
 	if wait == 0 {
 		wait = calls[name].within
 	}
 	due, stop := c.o.clock.Timer(wait)
-	defer stop()
 	id, w, err := c.ask(name, of, args, wait)
 	if err != nil {
-		return nil, err
+		stop()
+		return func() (any, error) { return nil, err }
 	}
-	err = errLate
+	return func() (any, error) {
+		defer stop()
+		return c.await(name, id, w, due)
+	}
+}
+
+func (c *conn) await(name callName, id Count, w *waiter, due <-chan time.Time) (any, error) {
+	err := errLate
 	select {
 	case a := <-w.answer:
 		return a.to(name)
