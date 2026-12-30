@@ -155,6 +155,12 @@ What the scripts of the window need you to know. Scripts without a section here 
 - `devicepic.js` draws a device that comes as data. `mouse` knows the parts `logo`, `wheel`, and `strip` by their id, and gives nothing when there is another one; the page then shows the cards alone. A keyboard is always full size, because the data doesn't say its size.
 - `observe` in `boardpic.js` switches between a drawing with the cards beside it and the cards alone. `opts.stage` gives another drawing than the motherboard's.
 
+## lightpage.js
+
+- The cards Effect and the effect's own on the page of a device with lighting per game profile, for the Everest Max and for every device that comes as data. The page gives its id, its effects with their names, and what happens after a change.
+- `has.remove` and `has.brightness` say which of the two stand in these cards. The other place is the strip under the drawing.
+- One color shows the color it brings back, also while the effect is Off, when the page keeps that color.
+
 ## sidebar.js
 
 - `renderNav` draws every row anew. `drawNavStatus` changes only the lines and the spoken state of the devices' rows, for a state in which nothing else changed.

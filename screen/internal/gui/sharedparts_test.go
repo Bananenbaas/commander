@@ -76,6 +76,21 @@ func saidOnlyIn(t *testing.T, home string, texts ...string) {
 	}
 }
 
+func TestLightingPagesShareTheirControls(t *testing.T) {
+	saidOnlyIn(t, "lightpage.js", "You haven't set any lighting here yet. Choose an effect to start.", "'s lighting. Choose an effect to give it its own.")
+	for _, name := range []string{"everest.js"} {
+		js := page(t, name)
+		if !strings.Contains(js, "window.CommanderLightPage.create(el, kit, {") {
+			t.Errorf("%s doesn't use the shared controls", name)
+		}
+		for _, own := range []string{`"lcolor"`, `"ltiles"`, `"Remove lighting"`, "kit.slider("} {
+			if strings.Contains(js, own) {
+				t.Errorf("%s makes %s itself", name, own)
+			}
+		}
+	}
+}
+
 func TestDevicePagesShareTheirNotices(t *testing.T) {
 	saidOnlyIn(t, "work.js", "will get your changes when you connect it.")
 	saidOnlyIn(t, "kb7saved.js", "will get your changes when you restore your Commander settings.")
