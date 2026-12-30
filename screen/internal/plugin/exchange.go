@@ -390,6 +390,9 @@ func (r *replacement) persist(consent string) error {
 		before = r.before
 	}
 	if before == "" && r.allowed == "" {
+		if r.changed {
+			return m.o.Consent.Save(id, "")
+		}
 		return nil
 	}
 	if err := m.o.Consent.Save(backupConsent+id, before); err != nil {

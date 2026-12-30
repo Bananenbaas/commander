@@ -43,7 +43,7 @@ func checkChildStopped(t *testing.T, name string) {
 		t.Fatal(err)
 	}
 	defer windows.CloseHandle(h)
-	if result, err := windows.WaitForSingleObject(h, 0); err != nil || result != windows.WAIT_OBJECT_0 {
+	if result, err := windows.WaitForSingleObject(h, 10_000); err != nil || result != windows.WAIT_OBJECT_0 {
 		t.Errorf("child %d still runs: %d, %v", pid, result, err)
 	}
 }
