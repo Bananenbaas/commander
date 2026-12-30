@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+use std::mem::ManuallyDrop;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crate::border::{Failure, Handle, Reports, Transfer, Waker, run};
+use crate::lease::Owner;
 use crate::{Kind, Packet, SendError, Stop};
 
 const MOST_OLD_INPUTS: usize = 64;
@@ -22,6 +24,7 @@ pub struct Pace {
 
 pub struct Line {
     handle: Option<Box<dyn Handle>>,
+    owner: Option<Arc<Owner>>,
     reports: Reports,
     pace: Pace,
     stop: Stop,
@@ -34,11 +37,16 @@ impl Line {
         stop.wakes(&waker);
         Self {
             handle: Some(handle),
+            owner: None,
             reports,
             pace,
             stop: stop.clone(),
             _waker: waker,
         }
+    }
+
+    pub(crate) fn keep_taken(&mut self, owner: &Arc<Owner>) {
+        self.owner = Some(owner.clone());
     }
 
     pub fn ask(&mut self, packet: &Packet, course: Course) -> Result<Vec<u8>, SendError> {
@@ -129,6 +137,10 @@ impl Line {
 
 impl Drop for Line {
     fn drop(&mut self) {
-        let _closed = self.handle.take().map(Handle::close);
+        let owner = ManuallyDrop::new(self.owner.take());
+        let closed = self.handle.take().map_or(Ok(()), Handle::close);
+        if closed.is_ok() {
+            drop(ManuallyDrop::into_inner(owner));
+        }
     }
 }

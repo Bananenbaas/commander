@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use std::sync::Arc;
-
-use crate::border::{Course, Failure, Line, Listed, System};
-use crate::find::find;
-use crate::line::Pace;
-use crate::{Checks, Gate, Packet, ReadOnly, ReadWrite, Refused, Stop, Unlocked};
+use crate::border::{Course, Failure, Line};
+use crate::{Checks, Gate, Packet, ReadOnly, ReadWrite, Refused, Unlocked};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NotOpened {
@@ -59,35 +55,11 @@ pub struct Series<'a, G: Gate> {
     changes: usize,
 }
 
-#[derive(Clone)]
-pub struct Devices {
-    system: Arc<dyn System>,
-}
-
-impl Devices {
-    pub(crate) fn on(system: Arc<dyn System>) -> Self {
-        Self { system }
-    }
-
-    pub fn list(&self) -> Result<Vec<Listed>, Failure> {
-        self.system.list()
-    }
-
-    pub fn open<G: Gate>(
-        &self,
-        checks: Checks<G, ReadOnly>,
-        pace: Pace,
-        stop: &Stop,
-    ) -> Result<Port<G, ReadOnly>, NotOpened> {
-        let listed = self.system.list().map_err(NotOpened::Failed)?;
-        let (place, reports) = find(&listed, checks.usb(), checks.collections())?;
-        let handle = self.system.open(place).map_err(NotOpened::Failed)?;
-        let line = Line::new(handle, reports.clone(), pace, stop);
-        Ok(Port { checks, line })
-    }
-}
-
 impl<G: Gate> Port<G, ReadOnly> {
+    pub(crate) fn new(checks: Checks<G, ReadOnly>, line: Line) -> Self {
+        Self { checks, line }
+    }
+
     pub fn unlock(self, firmware: &str) -> Opened<G> {
         let line = self.line;
         match self.checks.unlock(firmware) {

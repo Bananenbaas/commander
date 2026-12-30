@@ -37,7 +37,8 @@ fn mouse() -> Pretend {
 }
 
 fn open(devices: &Devices, gate: Says, stop: &Stop) -> Result<Port<Says, ReadOnly>, NotOpened> {
-    devices.open(reading(gate), pace(0), stop)
+    let lease = devices.lease(DEVICE).unwrap();
+    lease.open(reading(gate), pace(0), stop)
 }
 
 fn asking(mouse: &Pretend, stop: &Stop) -> Port<Says, ReadOnly> {
@@ -99,7 +100,8 @@ fn the_answer_is_not_taken_before_the_pause() {
     let mouse = mouse();
     let devices = Computer::with(std::slice::from_ref(&mouse));
     let checks = reading(yes(Group::Look, &[]));
-    let mut port = devices.open(checks, pace(80), &Stop::new()).unwrap();
+    let lease = devices.lease(DEVICE).unwrap();
+    let mut port = lease.open(checks, pace(80), &Stop::new()).unwrap();
     let start = Instant::now();
     port.ask(&firmware()).unwrap();
     assert!(start.elapsed() >= Duration::from_millis(80));
@@ -110,7 +112,8 @@ fn the_next_packet_waits_for_the_pause_too() {
     let mouse = mouse();
     let devices = Computer::with(std::slice::from_ref(&mouse));
     let checks = reading(yes(Group::Paint, &[0]));
-    let port = devices.open(checks, pace(80), &Stop::new()).unwrap();
+    let lease = devices.lease(DEVICE).unwrap();
+    let port = lease.open(checks, pace(80), &Stop::new()).unwrap();
     let Opened::ReadWrite(mut port) = port.unlock("1.3") else {
         panic!("still read only");
     };
@@ -195,7 +198,8 @@ fn a_stop_ends_the_pause_before_an_answer() {
         pause: LONG,
         within: LONG,
     };
-    let mut port = devices
+    let lease = devices.lease(DEVICE).unwrap();
+    let mut port = lease
         .open(reading(yes(Group::Look, &[])), long, &stop)
         .unwrap();
     let (tell, told) = channel();
