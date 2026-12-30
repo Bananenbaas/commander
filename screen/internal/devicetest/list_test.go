@@ -164,6 +164,18 @@ func TestTheNZXTCodeThatIsKnownHasItsName(t *testing.T) {
 	wants(t, "report", b.report.String(), "Connected: channel 1: 15 15 (15 is an F120 RGB Duo fan); channel 2: 13; channel 3: nothing\n")
 }
 
+func TestTwoOfTheSameDeviceEachHaveTheirReports(t *testing.T) {
+	b := newBench(t, outputDevice(2, 0xe0, 353))
+	second := b.cs[0]
+	second.Path = "second"
+	b.cs = append(b.cs, second)
+	b.press("all", "", "stop", "n", "")
+	b.run()
+	if n := strings.Count(b.report.String(), "input 353, output 353"); n != 4 {
+		t.Errorf("%d reports listed, want both for each of the two:\n%s", n, b.report.String())
+	}
+}
+
 func TestTheReportsOfAKrakenAreListedOnce(t *testing.T) {
 	for keys, want := range map[string]int{"all": 1, "1": 1} {
 		c := pumpBench(t, 0x3012, 512, bothNZXT(t)[0])

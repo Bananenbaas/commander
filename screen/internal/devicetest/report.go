@@ -105,14 +105,6 @@ func clean(s string) string {
 	return strings.TrimSpace(s)
 }
 
-func (r *runner) listOnce(c device.HIDCollection) []string {
-	if c.Path != "" && r.listed[c.Path] {
-		return nil
-	}
-	r.listed[c.Path] = true
-	return collectionLines(c)
-}
-
 func collectionLines(c device.HIDCollection) []string {
 	place := ""
 	if c.Interface >= 0 {

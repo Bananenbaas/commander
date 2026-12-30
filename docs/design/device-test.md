@@ -41,8 +41,8 @@ bytes. For any other format, model or length the whole profile memory is
 `xx`, because the place of the names isn't known. The memory where macros
 are isn't read, because the directory doesn't list it.
 
-A Bluetooth device can have a name somebody chose. Windows gives that name,
-and the report shows it.
+A Bluetooth device may have a name somebody chose. If Windows gives that
+name, the report shows it. Nobody has checked this on a Bluetooth device.
 
 ### The list of devices
 
@@ -619,7 +619,8 @@ This window is gone since 2026-12-24.
   ("HID Device", "HID-apparaat"), the list, the report and the issue title
   use the name of `known.go` (vendor and product ids we measured or saw in
   device test issues), else for a Razer product OpenRazer's name from
-  `razer_products.go`; a name from Windows always wins.
+  `razer_products.go`. A name from Windows wins, unless `SaysNothing` knows
+  it as one that tells nobody what the device is.
 
 ## Stream Deck and Kraken reads (2026-12-03)
 

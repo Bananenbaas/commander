@@ -304,7 +304,8 @@ func (r *runner) describe(j *job) {
 	}
 	r.note("What Windows lists for it (nothing is sent for this):")
 	for _, c := range j.group {
-		for _, l := range r.listOnce(c) {
+		r.listed[c.Path] = true
+		for _, l := range collectionLines(c) {
 			r.note("%s", l)
 		}
 	}
