@@ -40,6 +40,7 @@ pub struct Parts {
     pub input: Box<dyn Input>,
     pub stop: Stop,
     pub patience: Duration,
+    pub tick: Duration,
 }
 
 pub fn start(arguments: &[String], out: &mut dyn Write, real: impl FnOnce() -> Parts) -> u8 {

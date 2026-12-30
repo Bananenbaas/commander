@@ -10,6 +10,7 @@ use hid::{Devices, Failure, NotAlone, Stop, programs_of_this_computer};
 use tester::{OnDisk, Paper, Parts, Pc, Typed, start};
 
 const PATIENCE: Duration = Duration::from_secs(10);
+const TICK: Duration = Duration::from_millis(5);
 
 struct ThisComputer;
 
@@ -53,6 +54,7 @@ fn main() -> ExitCode {
             input: Box::new(input),
             stop,
             patience: PATIENCE,
+            tick: TICK,
         }
     })
     .into()

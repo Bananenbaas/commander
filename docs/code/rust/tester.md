@@ -24,8 +24,9 @@ Nobody has run it on a real device yet. The maintainer reads its texts, all in
 Typing `stop` works at every question. While something is being sent it works
 too: then the next packet stays out. An input that ends or fails is a stop as
 well, and so is a screen that takes no text. An Enter counts only when it came
-after its question was on the screen. Ctrl+C ends the program at once, and the
-report has no summary then.
+after its question was on the screen, also the one that closes the window. When that
+last question can't be shown, the program ends without it. Ctrl+C ends the program
+at once, and the report has no summary then.
 
 ## What a model gets
 
@@ -54,9 +55,11 @@ that the device stores can't be tried at all.
   device.
 - **No answer at all:** a transfer can't be taken back. After 10 seconds it asks to
   unplug the device, and nothing more is sent to it, also when an answer comes
-  after all. If unplugging doesn't end the transfer either, the program can't end
-  by itself. The text says that the window can be closed. The report has everything
-  up to the packet that got no answer.
+  after all. The time is looked at before a packet's answer is taken, so a late one
+  can't start it again. If unplugging doesn't end the transfer either, the program
+  can't end by itself. So the text says at once that the window can be closed,
+  whether the report is saved, and after a color how to get the old lighting back.
+  The report has everything up to the packet that got no answer.
 - **The report can't be saved:** nothing more is sent.
 
 ## The report
@@ -77,6 +80,9 @@ full or slow disk holds the test, and the report misses one packet at most.
   with spaces and without those marks is left out in part only.
 - How to send the report is told only when all of it was saved. A device that
   answered some of its questions is "partly read".
+- A packet that Windows refused at once is written as "tried to send", not "sent".
+- A part is "started, but not finished" from its first packet of a color that went
+  out.
 - It doesn't have the version of Windows, which the device test does write down.
 
 ## A dry run

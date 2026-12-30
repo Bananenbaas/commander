@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use std::io::Write;
+use std::io::{self, Write};
 use std::time::{Duration, Instant};
 
 use hid::Stop;
@@ -18,6 +18,17 @@ pub(crate) enum End {
     NotSaved,
     NothingToTest,
     Failed(String),
+}
+
+fn show(out: &mut dyn Write, text: &str) -> io::Result<()> {
+    writeln!(out, "{text}").and_then(|()| out.flush())
+}
+
+pub(crate) fn wait_to_close(out: &mut dyn Write, input: &mut dyn Input) {
+    if show(out, text::CLOSE).is_ok() {
+        let shown = Instant::now();
+        while input.next().is_some_and(|line| line.at < shown) {}
+    }
 }
 
 pub(crate) struct Talk<'a> {
@@ -48,8 +59,7 @@ impl<'a> Talk<'a> {
     }
 
     pub(crate) fn say(&mut self, text: &str) {
-        let shown = writeln!(self.out, "{text}").and_then(|()| self.out.flush());
-        if shown.is_err() {
+        if show(self.out, text).is_err() {
             self.closed = true;
             self.stop.stop();
         }
@@ -159,16 +169,13 @@ impl<'a> Talk<'a> {
 
     pub(crate) fn wait_to_close(&mut self) {
         if !self.closed {
-            self.say(text::CLOSE);
-            let _line = self.input.next();
+            wait_to_close(self.out, &mut *self.input);
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::io;
-
     use super::*;
     use crate::Paper;
 

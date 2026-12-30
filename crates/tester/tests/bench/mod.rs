@@ -35,6 +35,7 @@ pub struct Bench {
     pub sent_by_then: Shared<Vec<usize>>,
     pub screen_breaks_at: Option<&'static str>,
     pub patience: Duration,
+    pub tick: Duration,
 }
 
 pub struct Ended {
@@ -78,6 +79,7 @@ impl Bench {
             sent_by_then: Shared::default(),
             screen_breaks_at: None,
             patience: Duration::from_secs(20),
+            tick: Duration::from_millis(5),
         }
     }
 
@@ -111,6 +113,7 @@ impl Bench {
             input: Box::new(input),
             stop,
             patience: self.patience,
+            tick: self.tick,
         };
         let mut screen = Screen {
             shown: self.screen.clone(),

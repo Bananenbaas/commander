@@ -31,7 +31,7 @@ pub(crate) enum Read {
 
 #[derive(Clone, Default)]
 struct Part {
-    lit: bool,
+    started: bool,
     result: Option<String>,
 }
 
@@ -71,10 +71,9 @@ impl Job {
         (self.next * SHADES.len() + shade + 1, steps(&self.model))
     }
 
-    pub(crate) fn lights_up(&mut self) {
-        self.refused = 0;
+    pub(crate) fn starts(&mut self) {
         if let Some(part) = self.results.get_mut(self.next) {
-            part.lit = true;
+            part.started = true;
         }
     }
 
@@ -113,7 +112,7 @@ impl Job {
         if self.colors {
             let (tested, skipped): (Vec<_>, Vec<_>) = self
                 .parts()
-                .partition(|(_, part)| part.lit || part.result.is_some());
+                .partition(|(_, part)| part.started || part.result.is_some());
             let short = |(name, part): (&str, &Part)| format!("  {name}: {}", short(&part.words()));
             lines.extend(tested.into_iter().map(short));
             if !skipped.is_empty() {
@@ -135,7 +134,7 @@ impl Job {
 
 impl Part {
     fn words(&self) -> String {
-        match (&self.result, self.lit) {
+        match (&self.result, self.started) {
             (Some(result), _) => result.clone(),
             (None, true) => text::NOT_FINISHED.into(),
             (None, false) => text::NOT_TESTED.into(),

@@ -61,6 +61,7 @@ pub const ENDS_WITH: &str =
 pub const END: &str = "End of the report.";
 pub const BYTES: &str = "Bytes are written in hexadecimal. \"+ 62 x 00\" means there are 62 more zero bytes at the end of a packet. Times are in UTC.";
 pub const LISTS: &str = "What Windows lists for it (nothing is sent for this):";
+pub const SAVED_SO_FAR: &str = "The report is saved up to this point.";
 pub const TRIED: &str = "tried to send";
 pub const SEND: &str = "To send your report, open this address in your browser:";
 pub const ISSUES: &str = "https://github.com/Bananenbaas/commander/issues/new";
@@ -144,7 +145,7 @@ pub fn other_shape(name: &str) -> String {
 
 pub fn hangs(name: &str, seconds: u64) -> String {
     format!(
-        "The {name} hasn't answered for {seconds} seconds, so the test won't send anything more. Unplug it. If nothing happens then, you can close this window. The report is saved up to this point."
+        "The {name} hasn't answered for {seconds} seconds, so the test won't send anything more. Unplug it. If nothing happens then, you can close this window."
     )
 }
 

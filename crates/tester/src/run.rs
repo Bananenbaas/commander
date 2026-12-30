@@ -2,7 +2,7 @@
 
 use std::io::Write;
 use std::sync::Arc;
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -15,10 +15,9 @@ use crate::job::{Job, Read};
 use crate::plan::{self, SHADES, Way};
 use crate::programs::{SERVICES, USES_THE_LIGHTS};
 use crate::report::Report;
-use crate::screen::{End, Talk};
+use crate::screen::{End, Talk, wait_to_close};
 use crate::{Parts, Pc, notes, text};
 
-const TICK: Duration = Duration::from_millis(5);
 const MOST_REFUSED: usize = 2;
 const VERSION: &str = match option_env!("COMMANDER_VERSION") {
     Some(version) => version,
@@ -26,10 +25,12 @@ const VERSION: &str = match option_env!("COMMANDER_VERSION") {
 };
 
 struct Run<'a> {
+    name: String,
     talk: Talk<'a>,
     pc: Box<dyn Pc>,
     stop: Stop,
     patience: Duration,
+    tick: Duration,
     tell: Sender<(News, Sender<()>)>,
     told: Receiver<(News, Sender<()>)>,
 }
@@ -40,6 +41,7 @@ pub(crate) fn run(parts: Parts, out: &mut dyn Write) -> u8 {
         mut input,
         stop,
         patience,
+        tick,
     } = parts;
     let mut say = |text: &str| {
         let _written = writeln!(out, "{text}");
@@ -53,17 +55,18 @@ pub(crate) fn run(parts: Parts, out: &mut dyn Write) -> u8 {
     let name = format!("commander-tester-{}.txt", now.for_a_file());
     let Ok(paper) = pc.new_report(&name) else {
         say(text::NO_REPORT);
-        say(text::CLOSE);
-        let _line = input.next();
+        wait_to_close(out, &mut *input);
         return 1;
     };
     let report = Report::on(paper);
     let (tell, told) = channel();
     let mut run = Run {
+        name,
         talk: Talk::new(out, input, pc.personal_names(), &stop, report),
         pc,
         stop,
         patience,
+        tick,
         tell,
         told,
     };
@@ -74,7 +77,7 @@ pub(crate) fn run(parts: Parts, out: &mut dyn Write) -> u8 {
     run.talk.note(text::ENDS_WITH);
     let mut job = None;
     let end = run.all(&mut job);
-    run.finish(&name, job, end)
+    run.finish(job, end)
 }
 
 impl Run<'_> {
@@ -347,7 +350,7 @@ impl Run<'_> {
                     shown
                 });
                 if lit {
-                    job.lights_up();
+                    job.refused = 0;
                 }
                 shown?.map_err(|trouble| while_coloring(job, trouble))?;
                 let since = Instant::now();
@@ -421,22 +424,15 @@ impl Run<'_> {
             let worker = scope.spawn(work);
             let mut quiet_since = Instant::now();
             while !worker.is_finished() {
-                match self.told.recv_timeout(TICK) {
-                    Ok((news, saved)) => {
-                        self.heard(job, &news);
-                        let _went_on = saved.send(());
-                        quiet_since = Instant::now();
-                    }
-                    Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => {}
-                }
+                let news = self.told.recv_timeout(self.tick);
                 if quiet_since.elapsed() >= self.patience && !self.stop.gave_up() {
                     self.stop.give_up();
-                    let cant_wait = self.stop.cant_wait();
-                    let seconds = self.patience.as_secs();
-                    self.talk.both(&text::hangs(&job.name, seconds));
-                    if let Some(why) = cant_wait {
-                        self.talk.note(&format!("Cause: {}", notes::failure(why)));
-                    }
+                    self.hangs(job);
+                }
+                if let Ok((news, saved)) = news {
+                    self.heard(job, &news);
+                    let _went_on = saved.send(());
+                    quiet_since = Instant::now();
                 }
             }
             worker.join()
@@ -446,6 +442,24 @@ impl Run<'_> {
             return Err(too_late(job));
         }
         done.map_err(|_| End::Failed("a fault in the program".into()).into())
+    }
+
+    fn hangs(&mut self, job: &Job) {
+        let cant_wait = self.stop.cant_wait();
+        let hangs = text::hangs(&job.name, self.patience.as_secs());
+        self.talk.note(&hangs);
+        if let Some(why) = cant_wait {
+            self.talk.note(&format!("Cause: {}", notes::failure(why)));
+        }
+        let failed = self.talk.report().failed();
+        let saved = match failed {
+            Some(why) => text::cut_report(&self.name, &why.to_string()),
+            None => text::SAVED_SO_FAR.into(),
+        };
+        self.talk.say(&format!("{hangs} {saved}"));
+        if job.changed {
+            self.talk.say(&text::way_back(job.model.shape));
+        }
     }
 
     fn note_at_a_time(&mut self, text: &str) {
@@ -464,12 +478,16 @@ impl Run<'_> {
         if job.read == Read::NotYet && matches!(told.heard, Ok(Heard::Answer(_))) {
             job.read = Read::Partly;
         }
-        for line in notes::exchange(job.model.variant.questions, told) {
+        let list = job.model.variant.questions;
+        if told.went_out && notes::question(list, &told.packet).is_none() {
+            job.starts();
+        }
+        for line in notes::exchange(list, told) {
             self.talk.note(&line);
         }
     }
 
-    fn finish(mut self, name: &str, job: Option<Job>, end: Result<(), End>) -> u8 {
+    fn finish(mut self, job: Option<Job>, end: Result<(), End>) -> u8 {
         self.talk.say("");
         self.talk.note("");
         match &job {
@@ -500,8 +518,10 @@ impl Run<'_> {
         self.talk.say("");
         let failed = self.talk.report().failed();
         match failed {
-            Some(why) => self.talk.say(&text::cut_report(name, &why.to_string())),
-            None => self.talk.say(&text::saved(name)),
+            Some(why) => self
+                .talk
+                .say(&text::cut_report(&self.name, &why.to_string())),
+            None => self.talk.say(&text::saved(&self.name)),
         }
         if job.is_some() && failed.is_none() {
             self.talk.say(text::SEND);

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-#![allow(clippy::indexing_slicing)]
+#![allow(clippy::expect_used, clippy::indexing_slicing)]
 
 mod bench;
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use bench::{Bench, COLORS, QUESTIONS, colors, sent, yes};
 use hid::{Failure, Stop};
@@ -60,6 +60,116 @@ fn nothing_more_is_sent_to_a_device_that_answered_too_late() {
         assert_eq!(report.contains(NOTHING_CHANGED), !changed, "{step}");
         assert!(bench.is_let_go());
     }
+}
+
+#[test]
+fn an_answer_that_comes_after_the_deadline_lets_nothing_more_out() {
+    let keyboard = keyboard([1, 3]);
+    keyboard.answers(|question| {
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_millis(1100) {
+            std::thread::park_timeout(Duration::from_millis(100));
+        }
+        answered(question, [1, 3])
+    });
+    let mut bench = Bench::with(&keyboard);
+    bench.patience = Duration::from_millis(800);
+    bench.tick = Duration::from_millis(700);
+    assert_eq!(bench.test(|_, screen| yes(screen)).code, 0);
+    assert_eq!(sent(&keyboard).len(), 1);
+    assert_eq!(bench.screen().matches("hasn't answered for").count(), 1);
+    let report = bench.report();
+    assert!(report.contains("Version 1.3\n"), "{report}");
+    assert!(report.contains("Cause: no answer in time\n"));
+}
+
+fn hangs_at_a_color(full_after: Option<usize>) -> (Bench, String) {
+    let keyboard = keyboard([1, 3]);
+    keyboard.fault_at(2 * QUESTIONS + 1, Fault::CancelNeverEnds);
+    let mut bench = Bench::with(&keyboard);
+    bench.patience = Duration::from_millis(200);
+    bench.full_after = full_after;
+    let screen = bench.screen.clone();
+    let lets_go = std::thread::spawn(move || {
+        while !bench::text(&screen).contains("hasn't answered for") {
+            std::thread::yield_now();
+        }
+        let start = Instant::now();
+        let mut shown = String::new();
+        while !shown.contains(WAY_BACK) && start.elapsed() < Duration::from_secs(5) {
+            shown = bench::text(&screen);
+        }
+        keyboard.let_go();
+        shown
+    });
+    bench.test(|_, screen| yes(screen));
+    let shown = lets_go.join().expect("the warning");
+    (bench, shown)
+}
+
+#[test]
+fn a_color_that_hangs_tells_the_way_back_and_what_is_saved_at_once() {
+    const SAVED: &str = "The report is saved up to this point.";
+    let (bench, shown) = hangs_at_a_color(None);
+    assert!(shown.contains(WAY_BACK), "{shown}");
+    assert!(shown.contains(SAVED), "{shown}");
+    let report = bench.report();
+    let mut lines = report.lines();
+    let until_then = lines.position(|line| line.contains("hasn't answered for"));
+    let (_, shown) = hangs_at_a_color(until_then);
+    assert!(shown.contains(WAY_BACK), "{shown}");
+    assert!(!shown.contains(SAVED), "{shown}");
+    assert!(shown.contains("isn't complete. Cause: "), "{shown}");
+}
+
+#[test]
+fn a_part_is_started_from_its_first_color_packet() {
+    for row in [1, 4] {
+        let keyboard = keyboard([1, 3]);
+        let stop = Stop::new();
+        let (stops, mut rows) = (stop.clone(), 0);
+        keyboard.answers(move |question| {
+            rows += usize::from(question[8] < 0x80);
+            if rows == row {
+                stops.stop();
+            }
+            answered(question, [1, 3])
+        });
+        let bench = Bench::with(&keyboard);
+        bench.test_and_stop(|_, screen| yes(screen), stop);
+        assert_eq!(sent(&keyboard).len(), QUESTIONS + row);
+        let report = bench.report();
+        let started = "  the key lighting: started, but not finished\n";
+        assert_eq!(report.matches(started).count(), 2, "{report}");
+        assert!(!report.contains("Skipped because"), "{report}");
+    }
+}
+
+#[test]
+fn a_packet_that_was_refused_at_once_is_not_called_sent() {
+    for (step, tried) in [(0, 1), (1, 0), (2 * QUESTIONS + 1, 1)] {
+        let keyboard = keyboard([1, 3]);
+        keyboard.fault_at(step, Fault::Fails(Failure::Code(87)));
+        let bench = Bench::with(&keyboard);
+        bench.test(|_, screen| yes(screen));
+        let report = bench.report();
+        let count = |words| report.matches(words).count();
+        assert_eq!(count(" sent feature report "), sent(&keyboard).len());
+        assert_eq!(count(" tried to send feature report "), tried, "{report}");
+        assert_eq!(count(" (failed: Windows error 87)\n"), 1, "{report}");
+    }
+}
+
+#[test]
+fn a_part_without_a_color_packet_that_went_out_is_not_started() {
+    let keyboard = keyboard([1, 3]);
+    keyboard.fault_at(2 * QUESTIONS, Fault::Unplugged);
+    let bench = Bench::with(&keyboard);
+    bench.test(|_, screen| {
+        let gone = screen.contains("isn't connected anymore");
+        gone.then(|| "stop".into()).or_else(|| yes(screen))
+    });
+    assert!(bench.report().contains("  the key lighting: not tested\n"));
 }
 
 #[test]
