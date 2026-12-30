@@ -59,10 +59,6 @@ const (
 
 const replugAfter = 3
 
-type StepsRun struct{ Done <-chan struct{} }
-
-func (*StepsRun) Error() string { return "a button's step still runs" }
-
 type Deps struct {
 	Open     func() (Keyboard, error)
 	Running  func([]string) (map[string]bool, error)
@@ -197,7 +193,7 @@ type loop struct {
 	refusedRelease uint16
 }
 
-func Run(ctx context.Context, cfg *layout.Config, d Deps) (err error) {
+func Run(ctx context.Context, cfg *layout.Config, d Deps) error {
 	l, err := newLoop(cfg, d)
 	if err != nil {
 		return err
@@ -207,7 +203,7 @@ func Run(ctx context.Context, cfg *layout.Config, d Deps) (err error) {
 	defer unwatch()
 	l.leadChosen()
 	l.w = startWorker(ctx, d.Exec, l.logf)
-	defer func() { err = l.stop() }()
+	defer l.stop()
 	l.report(Status{Profile: -1, Waiting: "keyboard"})
 	next := l.now()
 	for ctx.Err() == nil {
@@ -957,18 +953,11 @@ func (l *loop) confirmDue(ctx context.Context) (time.Duration, bool) {
 	return 0, false
 }
 
-func (l *loop) stop() error {
+func (l *loop) stop() {
 	l.confirm = nil
-	var left error
 	if !l.w.stop(stopTimeout) {
 		l.logf("an action is still running; stopping without waiting for it")
-		left = &StepsRun{Done: l.w.gone()}
 	}
-	l.leave()
-	return left
-}
-
-func (l *loop) leave() {
 	if l.kb == nil {
 		return
 	}

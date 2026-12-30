@@ -17,13 +17,13 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/session"
 )
 
-func hostFor(dir string, plugins *plugin.Manager, sw *gameswitch.Switch, logf func(string, ...any), report func(module.ID, any), keyboard module.Switcher, keys *action.Keys) func(module.Info) module.Host {
+func hostFor(dir string, plugins *plugin.Manager, sw *gameswitch.Switch, logf func(string, ...any), report func(module.ID, any), keyboard module.Switcher, keys *action.Keys, starts action.Launcher) func(module.Info) module.Host {
 	return func(in module.Info) module.Host {
 		return module.Host{
 			Dir: dir, Version: version, Logf: logf,
 			Running: procs.Running,
 			NewSteps: func() *run.Steps {
-				return run.StartSteps(&action.Executor{Keys: keys, L: action.NewLauncher(), Plugins: plugins, Game: sw.SwitchTo}, logf)
+				return run.StartSteps(&action.Executor{Keys: keys, L: starts, Plugins: plugins, Game: sw.SwitchTo}, logf)
 			},
 			Plugins: module.Plugins{
 				Fill:  plugins.Fill,

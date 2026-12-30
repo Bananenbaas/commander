@@ -82,8 +82,9 @@ func failingPad(t *testing.T, setup *Setup, prepare func(h *harness), test func(
 	t.Helper()
 	synctest.Test(t, func(t *testing.T) {
 		b := &breakable{broken: true}
-		steps := run.StartSteps(&action.Executor{Keys: action.NewKeys(b), L: b, Plugins: b, Game: b.game}, t.Logf)
-		t.Cleanup(func() { steps.Stop(time.Minute) })
+		keys := action.NewKeys(b)
+		steps := run.StartSteps(&action.Executor{Keys: keys, L: b, Plugins: b, Game: b.game}, t.Logf)
+		t.Cleanup(func() { steps.Stop(time.Minute); keys.Close() })
 		h := start(t, setup, func(h *harness) {
 			h.steps = steps
 			if prepare != nil {

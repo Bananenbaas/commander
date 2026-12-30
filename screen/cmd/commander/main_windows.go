@@ -62,6 +62,7 @@ type commanderRun struct {
 	reader     *battery.Reader
 	sw         *gameswitch.Switch
 	keys       *action.Keys
+	starts     action.Launcher
 	win        *windowServer
 	windowOpen atomic.Pointer[func() bool]
 	sup        *supervisor.Supervisor

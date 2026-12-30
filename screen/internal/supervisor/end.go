@@ -10,13 +10,14 @@ import (
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/apply"
-	"github.com/Bananenbaas/commander/screen/internal/panics"
+	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 )
 
 const (
-	loopEndWait = 20 * time.Second
-	saveEndWait = 3 * time.Minute
+	loopEndWait  = 20 * time.Second
+	saveEndWait  = 3 * time.Minute
+	writeEndWait = 2 * time.Minute
 )
 
 var errStillRuns = errors.New("the KB7 is still in use")
@@ -26,13 +27,16 @@ type ending struct {
 	asked chan struct{}
 	wait  time.Duration
 	save  time.Duration
+	hard  time.Duration
+	moved func() time.Time
 	stuck bool
 	keep  bool
 
 	cancel context.CancelFunc
 	cut    bool
 	late   <-chan time.Time
-	steps  []<-chan struct{}
+	since  time.Time
+	whole  bool
 }
 
 func (s *Supervisor) askEnd() {
@@ -53,10 +57,7 @@ func (s *Supervisor) stopLoop() bool {
 		s.logf("the KB7's loop did not stop within %v; Commander ends without it", s.end.wait)
 		return false
 	}
-	var left *run.StepsRun
-	if errors.As(err, &left) {
-		s.end.steps = append(s.end.steps, left.Done)
-	} else if err != nil {
+	if err != nil {
 		s.logf("the loop ended with an error: %v", err)
 	}
 	cfg := s.cur.cfg
@@ -87,22 +88,28 @@ func (s *Supervisor) loopResult() (err error, ended bool) {
 	}
 }
 
-func (s *Supervisor) answer(q queued) {
-	if q.done == nil {
-		return
+func (s *Supervisor) expectBreak(o op) {
+	var err error
+	switch o {
+	case opApply, opRetry:
+		err = defaults.SetInterrupted(s.dir)
+	case opPutProfilesBack, opRestoreDefaults, opFactoryReset:
+		err = defaults.SetChanged(s.dir, defaults.ChangedUnfinished)
 	}
-	left := s.end.steps
-	if q.op != opSwitchOff || len(left) == 0 {
-		close(q.done)
-		return
+	if err != nil {
+		s.logf("work on the KB7 that is broken off could not be noted, so a restart forgets it: %v", err)
 	}
-	s.end.steps = nil
-	panics.Go(func() {
-		for _, done := range left {
-			<-done
-		}
-		close(q.done)
-	})
+}
+
+func (s *Supervisor) noBreak() {
+	st := s.current()
+	err := defaults.SetOwed(s.dir, st.Owed)
+	if st.Owed && s.end.whole {
+		err = defaults.SetInterrupted(s.dir)
+	}
+	if err := errors.Join(err, defaults.SetChanged(s.dir, st.ChangedBy)); err != nil {
+		s.logf("the state of the KB7 could not be noted, so a restart can write to it again: %v", err)
+	}
 }
 
 func (s *Supervisor) startWork(ctx context.Context) context.Context {
@@ -136,14 +143,24 @@ func (s *Supervisor) timeIsUp() {
 		s.cutWork()
 		return
 	}
+	now := time.Now()
+	last := s.end.since
+	if m := s.end.moved(); m.After(last) {
+		last = m
+	}
+	if left := min(last.Add(s.end.wait).Sub(now), s.end.since.Add(s.end.hard).Sub(now)); left > 0 {
+		s.end.late = time.After(left)
+		return
+	}
 	s.end.stuck = true
-	s.logf("the work on the KB7 did not stop within %v; Commander ends without it", s.end.wait)
+	s.logf("the work on the KB7 did not stop: the last write was %v ago, and it was asked to stop %v ago; Commander ends without it",
+		now.Sub(last).Round(time.Millisecond), now.Sub(s.end.since).Round(time.Millisecond))
 }
 
 func (s *Supervisor) cutWork() {
 	s.end.cancel()
-	s.end.cut = true
-	s.end.late = time.After(s.end.wait)
+	s.end.cut, s.end.since = true, time.Now()
+	s.end.late = time.After(min(s.end.wait, s.end.hard))
 }
 
 func (s *Supervisor) letGo() error {

@@ -29,13 +29,10 @@ lighting stream is in [`../PROTOCOL.md`](../PROTOCOL.md).
   itself is still busy. The DisplayPad's module calls `Steps.End` for that.
 - Every worker has an `Executor` of its own (`Fresh`), so a release that comes late from
   a loop that has ended can't let go of the buttons of the next one.
-- `StepsRun`: `Run` returns it when a step still runs after `stopTimeout`. The
-  keyboard is closed then, and a new loop can start. `Done` closes once the step has
-  ended, and only then the KB7 counts as turned off (see `supervisor.md`).
 - `worker.stop` ends the macro that runs and drops the ones that wait, and lets
   every held key go last. A press that comes after it is dropped, or its key would
-  stay down. Only a step that can't be interrupted, such as a program that Windows
-  is slow to start, can make it take until its limit.
+  stay down. A program that Windows is slow to start is left behind (see `action.md`),
+  so the stop waits for nothing but a key that Windows is slow to take.
 - `Steps` is the one runner of every device with buttons. `op.at` is the moment
   the button came in, which `Executor.Tap` needs to drop a dangerous button that
   waited too long. The check is there and in `plugin.Manager.Action`, so an
@@ -83,9 +80,9 @@ that could correct a wrong one.
   read or reported since the connect, so a switch back to a known profile sends
   nothing extra to the keyboard.
   It also reads what is waiting when no wait is left: stopping can wait seconds
-  for a button's step that can't be interrupted, and a profile chosen in that time
-  would get the colors of the one before it. That ends after `confirmRead`, so a
-  keyboard that keeps sending doesn't hold up the stop.
+  for a key that Windows is slow to take, and a profile chosen in that time would
+  get the colors of the one before it. That ends after `confirmRead`, so a keyboard
+  that keeps sending doesn't hold up the stop.
 - `frame` has no such limit. While Fn is held the keyboard sends hundreds of
   reports a second, so the last set can wait until it is let go. A set sent
   before the waiting events are read could be of the wrong profile, and nothing

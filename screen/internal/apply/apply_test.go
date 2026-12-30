@@ -1432,6 +1432,21 @@ func wantStopped(t *testing.T, err error) {
 	}
 }
 
+func TestNoPictureStartsAfterAStopDuringTheSwitch(t *testing.T) {
+	f := newFake(t)
+	l := &ledger.Ledger{}
+	cfg := cfgOf(prof(1, "sc.toml", "", btn(3, "One"), btn(4, "Two")))
+	rep, err := Apply(cancelAt(f, "fresh 1"), f, cfg, l, false, nothingRuns, f.save)
+	wantStopped(t, err)
+	checkCalls(t, f, 0, "notify, read29 1, read25 1, save, fresh 1")
+	sameOwners(t, "Uploaded", rep.Uploaded, nil)
+	f.hook = nil
+	rep = mustApply(t, f, cfg, l, false)
+	sameOwners(t, "Uploaded at the next save", rep.Uploaded, []ledger.Owner{own(1, 3), own(1, 4)})
+	shows(t, f, 1, 3, "One")
+	shows(t, f, 1, 4, "Two")
+}
+
 func TestStopAfterTheFirstPicture(t *testing.T) {
 	f := newFake(t)
 	l := &ledger.Ledger{}

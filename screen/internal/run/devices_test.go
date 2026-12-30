@@ -4,6 +4,8 @@ package run
 
 import (
 	"errors"
+	"fmt"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -100,27 +102,6 @@ func TestAButtonGivesBackOnlyWhatItPressed(t *testing.T) {
 	}
 }
 
-func TestAStuckStepOfAnEndedLoopHoldsUpNoNewOne(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		p := &timedPC{start: time.Now(), down: map[action.Key]bool{}, stuck: make(chan struct{})}
-		exec := &action.Executor{Keys: action.NewKeys(p), L: p}
-		old := StartSteps(exec, t.Logf)
-		old.tap(action.Run{Program: "slow"})
-		synctest.Wait()
-		if old.Stop(time.Second) {
-			t.Error("the old runner says it stopped")
-		}
-		next := StartSteps(exec, t.Logf)
-		next.tap(chord(action.A))
-		time.Sleep(time.Second)
-		p.want(t, "0s run slow", "1s down A", "1.04s up A")
-		close(p.stuck)
-		if !old.Stop(time.Minute) || !next.Stop(time.Minute) {
-			t.Error("a runner did not stop")
-		}
-	})
-}
-
 func TestAMacroEndsWithTheLoopThatIsBusy(t *testing.T) {
 	test(t, func(h *harness) {
 		h.scripts = [][]item{{touch(8, true)}}
@@ -136,7 +117,9 @@ func TestAMacroEndsWithTheLoopThatIsBusy(t *testing.T) {
 func TestAKeyThatDoesNotComeUpIsReported(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		pc := &brokenPC{}
-		s := StartSteps(&action.Executor{Keys: action.NewKeys(pc), L: pc}, t.Logf)
+		keys := action.NewKeys(pc)
+		defer keys.Close()
+		s := StartSteps(&action.Executor{Keys: keys, L: pc}, t.Logf)
 		s.holdAs("a", action.A)
 		pc.err = errGone
 		var got error
@@ -159,5 +142,138 @@ func TestALateReleaseOfAnEndedLoopLeavesTheNewOneAlone(t *testing.T) {
 		}
 		p.wantDown(t, "after the old loop let everything go", action.N)
 		next.Stop(time.Minute)
+	})
+}
+
+type deafPC struct {
+	*timedPC
+	refuses func(k action.Key, down bool) bool
+	tries   atomic.Int32
+}
+
+func (d *deafPC) Down(k action.Key) error {
+	if d.refuses(k, true) {
+		return errGone
+	}
+	return d.timedPC.Down(k)
+}
+
+func (d *deafPC) Up(k action.Key) error {
+	d.tries.Add(1)
+	if d.refuses(k, false) {
+		return errGone
+	}
+	return d.timedPC.Up(k)
+}
+
+func locked(t *testing.T, f func(p *deafPC, s *Steps, lock func(bool))) {
+	t.Helper()
+	synctest.Test(t, func(t *testing.T) {
+		var on atomic.Bool
+		p := &deafPC{timedPC: &timedPC{start: time.Now(), down: map[action.Key]bool{}}}
+		p.refuses = func(action.Key, bool) bool { return on.Load() }
+		keys := action.NewKeys(p)
+		s := StartSteps(&action.Executor{Keys: keys, L: p}, t.Logf)
+		f(p, s, on.Store)
+		s.Stop(time.Minute)
+		keys.Close()
+	})
+}
+
+func TestAKeyThatWindowsRefusesComesUpLater(t *testing.T) {
+	for name, do := range map[string]func(s *Steps, lock func(bool)){
+		"a button let go": func(s *Steps, lock func(bool)) {
+			s.holdAs("a", action.N)
+			lock(true)
+			s.letGoAs("a")
+		},
+		"a macro": func(s *Steps, lock func(bool)) {
+			s.tap(chord(action.N))
+			time.Sleep(10 * time.Millisecond)
+			lock(true)
+		},
+		"everything let go": func(s *Steps, lock func(bool)) {
+			s.holdAs("a", action.N)
+			lock(true)
+			s.Release("unplugged")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			locked(t, func(p *deafPC, s *Steps, lock func(bool)) {
+				do(s, lock)
+				time.Sleep(time.Hour)
+				p.wantDown(t, "while Windows refuses it", action.N)
+				if n := p.tries.Load(); n > 4000 {
+					t.Errorf("%d tries in an hour", n)
+				}
+				lock(false)
+				time.Sleep(2 * time.Second)
+				p.wantDown(t, "once Windows takes keys again")
+			})
+		})
+	}
+}
+
+func TestAKeyOfAFailedPressComesUpLater(t *testing.T) {
+	locked(t, func(p *deafPC, s *Steps, lock func(bool)) {
+		var refused atomic.Bool
+		refused.Store(true)
+		p.refuses = func(k action.Key, down bool) bool { return refused.Load() && (k == action.N || !down) }
+		s.holdAs("a", action.LCtrl, action.N)
+		p.wantDown(t, "after the press that failed", action.LCtrl)
+		refused.Store(false)
+		time.Sleep(2 * time.Second)
+		p.wantDown(t, "a moment later")
+	})
+}
+
+func TestAKeyThatIsHeldAgainIsNotTriedAgain(t *testing.T) {
+	locked(t, func(p *deafPC, s *Steps, lock func(bool)) {
+		s.holdAs("a", action.N)
+		lock(true)
+		s.letGoAs("a")
+		lock(false)
+		s.holdAs("b", action.N)
+		time.Sleep(time.Minute)
+		p.wantDown(t, "while another button holds it", action.N)
+		s.letGoAs("b")
+		p.wantDown(t, "in the end")
+	})
+}
+
+func TestAStartThatWindowsNeverAnswersIsLeftBehind(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := &timedPC{start: time.Now(), down: map[action.Key]bool{}, stuck: make(chan struct{})}
+		exec := &action.Executor{Keys: action.NewKeys(p), L: action.Limited(p)}
+		var got []error
+		for i := range action.MaxStarts + 3 {
+			s := StartSteps(exec, t.Logf)
+			s.Tap(macro(action.Run{Program: fmt.Sprint(i)}, chord(action.A)), action.Press{Report: func(err error) { got = append(got, err) }}, "a button")
+			synctest.Wait()
+			if !s.Stop(time.Second) {
+				t.Fatal("the runner waits for a start that Windows never answers")
+			}
+		}
+		if n := len(p.log); n != action.MaxStarts {
+			t.Errorf("%d starts wait for Windows, want at most %d", n, action.MaxStarts)
+		}
+		for i, err := range got {
+			if want := i >= action.MaxStarts; errors.Is(err, action.ErrStarts) != want || errors.Is(err, action.ErrStopped) == want {
+				t.Errorf("start %d reported %v", i, err)
+			}
+		}
+		close(p.stuck)
+		time.Sleep(time.Minute)
+		if len(got) != action.MaxStarts+3 || len(p.log) != action.MaxStarts {
+			t.Errorf("a late answer reported again or ran a later step: %d reports, %q", len(got), p.log)
+		}
+		p.stuck = nil
+		s := StartSteps(exec, t.Logf)
+		s.tap(action.Run{Program: "again"})
+		synctest.Wait()
+		if n := len(p.log); n != action.MaxStarts+1 {
+			t.Errorf("a start after Windows answered did not run: %q", p.log)
+		}
+		s.Stop(time.Minute)
 	})
 }

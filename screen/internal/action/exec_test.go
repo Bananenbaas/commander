@@ -138,6 +138,7 @@ func TestReleaseAllReleasesOnlyHeld(t *testing.T) {
 func TestHoldUpFailedUpStaysHeld(t *testing.T) {
 	r := &recorder{}
 	e := newExec(r)
+	defer e.Keys.Close()
 	c := Chord{Keys: []Key{LCtrl, A}}
 	_ = e.HoldDown("a", c)
 	r.log = nil
@@ -189,6 +190,7 @@ func TestAStoppedTapRunsNoLaterStep(t *testing.T) {
 func TestAKeyOfAMacroThatStayedDownIsLetGoLater(t *testing.T) {
 	r := &recorder{upFails: true, failUp: A}
 	e := newExec(r)
+	defer e.Keys.Close()
 	if err := e.Tap(context.Background(), []Step{Chord{Keys: []Key{A}}}, Press{}); err == nil {
 		t.Error("the failed release was not reported")
 	}
@@ -204,6 +206,7 @@ func TestAKeyOfAMacroThatStayedDownIsLetGoLater(t *testing.T) {
 func TestReleaseGoesOnAfterAFailedUp(t *testing.T) {
 	r := &recorder{upFails: true, failUp: B}
 	e := newExec(r)
+	defer e.Keys.Close()
 	_ = e.HoldDown("a", Chord{Keys: []Key{LShift, A, B}})
 	r.log = nil
 	if err := e.ReleaseAll(); err == nil {

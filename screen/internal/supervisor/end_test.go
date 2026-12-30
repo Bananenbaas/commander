@@ -5,14 +5,16 @@ package supervisor
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/apply"
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
-	"github.com/Bananenbaas/commander/screen/internal/run"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
 )
 
@@ -154,7 +156,7 @@ func TestTheLocksStayUntilTheyAreFreed(t *testing.T) {
 	})
 }
 
-func savingFor(t *testing.T, work func(ctx context.Context) error) (*Supervisor, *fake, string, <-chan error) {
+func savingFor(t *testing.T, work func(ctx context.Context) error, change ...func(*Supervisor)) (*Supervisor, *fake, string, <-chan error) {
 	t.Helper()
 	entered := make(chan struct{})
 	s, f, dir, let := hanging(t, func(o *Options) {
@@ -169,6 +171,9 @@ func savingFor(t *testing.T, work func(ctx context.Context) error) (*Supervisor,
 	})
 	let()
 	s.end.wait, s.end.save = 2*testPoll, 2*testPoll
+	for _, c := range change {
+		c(s)
+	}
 	done := serve(t, s)
 	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
 	s.Apply()
@@ -230,36 +235,122 @@ func TestASaveMayFinishWhenQuitting(t *testing.T) {
 	}
 }
 
-func TestTurningOffWaitsForStepsThatStillRun(t *testing.T) {
-	steps := make(chan struct{})
-	s, f, _, let := hanging(t, func(o *Options) {
-		loop := o.Loop
-		first := true
-		o.Loop = func(ctx context.Context, cfg *layout.Config, resume *run.Resume, status func(run.Status)) error {
-			was := first
-			first = false
-			if err := loop(ctx, cfg, resume, status); err != nil || !was {
-				return err
+func TestAWriteThatGoesOnMayFinishWhenQuitting(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var moved atomic.Int64
+		s, _, dir, done := savingFor(t, func(ctx context.Context) error {
+			<-ctx.Done()
+			for range 12 {
+				time.Sleep(testPoll)
+				moved.Store(time.Now().UnixNano())
 			}
-			return &run.StepsRun{Done: steps}
-		}
+			return apply.ErrStopped
+		}, func(s *Supervisor) {
+			s.end.hard = time.Minute
+			s.end.moved = func() time.Time { return time.Unix(0, moved.Load()) }
+		})
+		s.Stop()
+		waitServe(t, done)
+		wantLocks(t, "after the picture was finished", dir, false)
 	})
-	let()
-	serve(t, s)
-	eventually(t, "a start", func() bool { return f.nStarts() == 1 })
-	s.Reload()
-	eventually(t, "a reload that doesn't wait", func() bool { return f.nStarts() == 2 })
-	off := s.SwitchOff()
-	eventually(t, "Off", f.isOff)
-	time.Sleep(2 * testPoll)
-	select {
-	case <-off:
-		t.Error("the switch off was answered while a step still runs")
-	default:
+}
+
+func TestAWriteWithoutEndDoesNotHoldUpQuitting(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		gate := make(chan struct{})
+		defer close(gate)
+		s, _, dir, done := savingFor(t, func(context.Context) error { <-gate; return nil }, func(s *Supervisor) {
+			s.end.hard = 6 * testPoll
+			s.end.moved = time.Now
+		})
+		began := time.Now()
+		s.Stop()
+		select {
+		case err := <-done:
+			if !errors.Is(err, errStillRuns) {
+				t.Errorf("Serve = %v, want %v", err, errStillRuns)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("Serve waits without end for a write that goes on")
+		}
+		if d := time.Since(began); d < 8*testPoll {
+			t.Errorf("a write that goes on was given up after %v", d)
+		}
+		wantLocks(t, "with a write that still goes on", dir, true)
+	})
+}
+
+func TestWorkThatIsBrokenOffIsKnownAtTheNextStart(t *testing.T) {
+	for name, tt := range map[string]struct {
+		ask     func(*Supervisor)
+		changed bool
+	}{
+		"a save":                     {ask: (*Supervisor).Apply},
+		"restoring default settings": {(*Supervisor).RestoreDefaults, true},
+		"a factory reset":            {(*Supervisor).FactoryReset, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var owed, whole bool
+			var changed string
+			var dir string
+			entered, gate := make(chan struct{}), make(chan struct{})
+			look := func() {
+				owed, _ = defaults.Owed(dir)
+				whole, _ = defaults.Interrupted(dir)
+				changed, _ = defaults.Changed(dir)
+				close(entered)
+				<-gate
+			}
+			s, f, d, let := hanging(t, func(o *Options) {
+				o.Apply = func(context.Context, *layout.Config, bool) (string, error) { look(); return "", nil }
+				o.Defaults = func(context.Context, DefaultsJob, bool) (string, bool, error) { look(); return "", true, nil }
+			})
+			let()
+			dir = d
+			serve(t, s)
+			eventually(t, "a start", func() bool { return f.nStarts() == 1 })
+			tt.ask(s)
+			wait(t, "the work", entered)
+			if tt.changed != (changed == defaults.ChangedUnfinished) || tt.changed == owed || tt.changed == whole {
+				t.Errorf("before the first write: owed %v, interrupted %v, changed %q", owed, whole, changed)
+			}
+			close(gate)
+			wait(t, "the work done", s.SwitchOff())
+			owed, _ = defaults.Owed(dir)
+			changed, _ = defaults.Changed(dir)
+			if owed || changed != "" {
+				t.Errorf("after work that succeeded: owed %v, changed %q", owed, changed)
+			}
+		})
 	}
-	close(steps)
-	wait(t, "the switch off", off)
-	if n := f.logged("ended with an error"); n != 0 {
-		t.Errorf("%d lines call a step that still runs an error", n)
+}
+
+func TestASaveThatWasBrokenOffIsDoneAgainInFull(t *testing.T) {
+	dir := t.TempDir()
+	if err := defaults.SetInterrupted(dir); err != nil {
+		t.Fatal(err)
+	}
+	f, h := newFake(), newHandLoop()
+	o := f.options()
+	o.Loop = h.loop
+	s, err := New(dir, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	serve(t, s)
+	eventually(t, "a start", func() bool { return h.nStarts() == 1 })
+	f.set(func() { f.applyErr = errNoAnswer })
+	h.report(inUse)
+	eventually(t, "the save again", func() bool { return f.nApplies() == 1 && h.nStarts() == 2 })
+	if again, err := defaults.Interrupted(dir); err != nil || !again {
+		t.Errorf("after a try that failed: interrupted %v, %v", again, err)
+	}
+	f.set(func() { f.applyErr = nil })
+	s.Apply()
+	eventually(t, "the user's own save", func() bool { return f.nApplies() == 2 && h.nStarts() == 3 })
+	s.Apply()
+	eventually(t, "a later save", func() bool { return f.nApplies() == 3 && h.nStarts() == 4 })
+	if _, _, fulls := f.asked(); !slices.Equal(fulls, []bool{true, true, false}) {
+		t.Errorf("every picture again: %v, want until one save worked", fulls)
 	}
 }

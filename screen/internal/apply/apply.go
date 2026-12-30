@@ -681,6 +681,10 @@ func send(ctx context.Context, s *session, l *ledger.Ledger, p byte, jobs []job,
 		}
 		if up {
 			err = s.switchTo(p)
+			if stop = stopped(ctx); err == nil && stop != nil {
+				l.ForgetSlot(slot)
+				break
+			}
 			if err == nil {
 				count.picture()
 				if err = s.kb.Upload(slot, j.data); err != nil {

@@ -11,7 +11,7 @@ import (
 
 type linuxLauncher struct{}
 
-func NewLauncher() Launcher { return linuxLauncher{} }
+func NewLauncher() Launcher { return Limited(linuxLauncher{}) }
 
 func (linuxLauncher) Run(program string, args []string) error {
 	return start(exec.Command(program, args...))

@@ -193,14 +193,11 @@ func TestAStuckStepDoesNotHoldUpTheStop(t *testing.T) {
 		synctest.Wait()
 		s.tap(action.Run{Program: "slow"}, chord(action.B))
 		time.Sleep(time.Second)
-		if s.Stop(5 * time.Second) {
-			t.Error("the runner says it stopped while a step still runs")
+		if !s.Stop(time.Second) {
+			t.Error("the runner waits for a start that Windows doesn't answer")
 		}
 		p.wantDown(t, "after the stop")
 		close(p.stuck)
-		if !s.Stop(5 * time.Second) {
-			t.Error("the runner did not stop once the step was done")
-		}
 		time.Sleep(time.Minute)
 		p.want(t, "0s down N", "0s run slow", "1s up N")
 	})

@@ -25,11 +25,16 @@ The loop
   about 1 min (13 took 50 s), and the stored lighting and tables of five profiles, an
   estimated 1.5 min (two profiles took half a minute). After that its context ends, so it stops at the next safe point
   of `apply`, between two pictures or tables, and the rest is written at the next start
-  (`Owed`). A write is never cut off in the middle. Work that still runs `loopEndWait`
-  later is treated as a loop that hangs: `ending.stuck`.
-- `answer`: a switch off is answered only when no step of an ended loop still runs
-  (`run.StepsRun`). A reload or a save doesn't wait for one, or a program that Windows
-  is slow to start would hold up the KB7.
+  (`Owed`). A write that goes on may finish: Commander ends without it only when the KB7
+  took or answered nothing for `loopEndWait` (`device.Trace.Moved`), or after
+  `writeEndWait` (2 min). A picture takes 2.7 to 4 s, so that is enough for one that goes
+  30 times as slow. Then `ending.stuck` is set.
+- `expectBreak` notes on the disk, before the first write, that work was broken off, and
+  `noBreak` puts it right once the work has ended. So a next start knows it, also after a
+  crash or when Windows ended Commander: a save is done again (`defaults.Interrupted`),
+  and after restoring default settings or a factory reset the KB7 counts as changed. A
+  save that was broken off sends every picture again, because the ledger can say of the
+  picture that was being sent that the old one is still there.
 - `Options.KeepLocks`: `Serve` and `End` leave the locks, and `FreeLocks` gives them
   back. Commander does that after its other devices have stopped. Call it only when
   `Serve` or `End` has returned. `Close` gives them back in any case.

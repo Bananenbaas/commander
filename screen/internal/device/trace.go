@@ -105,6 +105,7 @@ type Trace struct {
 	opened  time.Time
 	lastSet time.Time
 	lastGet time.Time
+	moved   time.Time
 	ctlOK   bool
 
 	written   uint64
@@ -143,6 +144,15 @@ func (t *Trace) Open(label string, open func() (Device, error)) (Device, error) 
 		return nil, err
 	}
 	return t.Wrap(d, label), nil
+}
+
+func (t *Trace) Moved() time.Time {
+	if t == nil {
+		return time.Time{}
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.moved
 }
 
 func (t *Trace) Mark(text string) {
@@ -284,6 +294,9 @@ func (t *Trace) record(kind traceKind, head [3]byte, nhead uint8, n int, start t
 		failure = oneLine(err.Error())
 	}
 	t.mu.Lock()
+	if result == resultOK && kind != kindInput {
+		t.moved = now
+	}
 	if kind != kindGet {
 		t.history.record(kind, head, start, d, result, failure)
 	}

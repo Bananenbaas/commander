@@ -155,6 +155,7 @@ type Options struct {
 	Reloaded  func()
 	KeepLocks bool
 	Keys      *action.Keys
+	Starts    action.Launcher
 }
 
 const defaultPoll = 2 * time.Second
@@ -354,10 +355,11 @@ func New(dir string, o Options) (*Supervisor, error) {
 		markOf:    layout.FolderMark,
 		reloaded:  o.Reloaded,
 		settle:    settleTime,
-		end:       ending{asked: make(chan struct{}), wait: loopEndWait, save: saveEndWait, keep: o.KeepLocks},
+		end:       ending{asked: make(chan struct{}), wait: loopEndWait, save: saveEndWait, hard: writeEndWait, keep: o.KeepLocks},
 	}
 	s.reported = s.state
 	s.trace = device.NewTrace(s.logf)
+	s.end.moved = s.trace.Moved
 	s.judge = &device.Judge{Now: func() time.Time { return s.now() }, Logf: s.logf}
 	if s.load == nil {
 		s.load = layout.Load
@@ -386,6 +388,12 @@ func New(dir string, o Options) (*Supervisor, error) {
 				release = cl.Close
 			}
 			pressed = action.NewKeys(inj)
+			closing := release
+			release = func() error { pressed.Close(); return closing() }
+		}
+		starts := o.Starts
+		if starts == nil {
+			starts = action.NewLauncher()
 		}
 		if a, cl, err := openAudio(s.logf); err != nil {
 			if !errors.Is(err, audio.ErrUnsupported) {
@@ -396,7 +404,7 @@ func New(dir string, o Options) (*Supervisor, error) {
 			locks := release
 			release = func() error { return errors.Join(cl.Close(), locks()) }
 		}
-		exec := &action.Executor{Keys: pressed, L: action.NewLauncher(), Plugins: o.Plugins}
+		exec := &action.Executor{Keys: pressed, L: starts, Plugins: o.Plugins}
 		if o.Switch != nil {
 			exec.Game = o.Switch.SwitchTo
 		}
@@ -914,6 +922,9 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 		s.logf("the owed marker could not be read, so a save counts as owed: %v", err)
 		owed = true
 	}
+	if s.end.whole, err = defaults.Interrupted(s.dir); err != nil {
+		s.end.whole = true
+	}
 	if owed && kind != "" {
 		s.logf("the KB7 no longer waits for a save: Commander is not using the KB7")
 		if err := defaults.SetOwed(s.dir, false); err != nil {
@@ -997,7 +1008,9 @@ func (s *Supervisor) runQueue(ctx context.Context) bool {
 		default:
 			s.carryOut(ctx, q.op)
 		}
-		s.answer(q)
+		if q.done != nil {
+			close(q.done)
+		}
 	}
 	return false
 }
@@ -1213,7 +1226,7 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 	if o != opRetry {
 		s.retries = 0
 	}
-	full := o == opPutProfilesBack || s.changed()
+	full := o == opPutProfilesBack || s.changed() || s.end.whole
 	s.applyFrom, s.applyOn, s.applyChosen = apply.NoProfile, apply.NoProfile, apply.NoProfile
 	if s.resume != nil {
 		if s.resume.Active {
@@ -1229,6 +1242,7 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 	s.set(State{Phase: Applying, Run: noStatus})
 	ch := make(chan applyResult, 1)
 	s.applyDone = ch
+	s.expectBreak(o)
 	wctx := s.startWork(ctx)
 	go func() {
 		defer panics.Log()
@@ -1263,7 +1277,7 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 		s.logf("%s", errMsg)
 	}
 	if r.err == nil {
-		s.retries = 0
+		s.retries, s.end.whole = 0, false
 	}
 	s.update(func(st *State) bool {
 		st.Progress = apply.Progress{}
@@ -1282,6 +1296,7 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 		}
 		return false
 	})
+	s.noBreak()
 	if ctx.Err() != nil || s.stopNext() {
 		s.update(func(st *State) bool {
 			st.Err, st.ErrUnplug, st.Note = errMsg, unplug, r.summary
@@ -1332,6 +1347,7 @@ func (s *Supervisor) startDefaults(ctx context.Context, o op) {
 	s.set(State{Phase: Applying, Run: noStatus, Defaults: true})
 	ch := make(chan applyResult, 1)
 	s.applyDone = ch
+	s.expectBreak(o)
 	wctx := s.startWork(ctx)
 	go func() {
 		defer panics.Log()
@@ -1409,6 +1425,7 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 		}
 		return false
 	})
+	s.noBreak()
 	if ctx.Err() != nil || s.stopNext() {
 		s.update(func(st *State) bool {
 			st.Err, st.ErrUnplug, st.Note, st.Defaults = errMsg, unplug, r.summary, true

@@ -181,13 +181,3 @@ func (w *worker) stop(timeout time.Duration) bool {
 	}
 	return true
 }
-
-func (w *worker) gone() <-chan struct{} {
-	done := make(chan struct{})
-	panics.Go(func() {
-		<-w.holds.exited
-		<-w.macros.exited
-		close(done)
-	})
-	return done
-}

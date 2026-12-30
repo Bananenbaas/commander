@@ -88,9 +88,9 @@ func (e *Executor) step(ctx context.Context, s Step, p Press) error {
 	case Wait:
 		e.sleep(ctx, s.D)
 	case Run:
-		return e.L.Run(s.Program, s.Args)
+		return leaveBehind(ctx, func() error { return e.L.Run(s.Program, s.Args) })
 	case Open:
-		return e.L.Open(s.Target)
+		return leaveBehind(ctx, func() error { return e.L.Open(s.Target) })
 	case Plugin:
 		if e.Plugins == nil {
 			return errNoPlugins

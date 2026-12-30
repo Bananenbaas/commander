@@ -46,6 +46,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - When you change the configuration folder and a device doesn't stop in time, Commander now keeps using the old folder and tells you. Before, two Commanders could use the device at the same time.
 - When you change the configuration folder, that fails, and another Commander is using your devices by then, this Commander now leaves them alone. Quit it and start it again to use them.
 - Quitting and restarting take less long when a device doesn't respond, and Commander no longer keeps running when the KB7 doesn't stop. A save to the KB7 gets up to 3 minutes to finish. After that it stops between two pictures, and Commander saves the rest at the next start.
+- A save to the KB7 that is broken off, for example because Windows shuts down, is done again at the next start.
+- A button that starts a program or opens a website no longer keeps the KB7 or DisplayPad off when Windows doesn't answer.
+- A key that a button pressed no longer stays down when Windows refuses its release, for example while an administrator prompt is open. Commander tries again until the key is up.
 - A device that is slow to start no longer holds up the others, or quitting Commander.
 - KB7: the lighting comes back sooner after you switch profiles. Commander no longer sends the list of programs for the volume mixer again at every switch.
 - In a Windows contrast theme, you can now see whether a switch is on or off.

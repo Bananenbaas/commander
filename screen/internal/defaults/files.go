@@ -23,7 +23,10 @@ const (
 	owedFile    = "owed"
 )
 
-const owedWord = "save"
+const (
+	owedWord        = "save"
+	interruptedWord = "interrupted"
+)
 
 const (
 	RestDefaults = "defaults"
@@ -337,4 +340,13 @@ func SetOwed(config string, owed bool) error {
 		return setMarker(config, owedFile, "")
 	}
 	return setMarker(config, owedFile, owedWord)
+}
+
+func Interrupted(config string) (bool, error) {
+	word, ok, err := readMarker(config, owedFile)
+	return ok && word == interruptedWord, err
+}
+
+func SetInterrupted(config string) error {
+	return setMarker(config, owedFile, interruptedWord)
 }

@@ -5,13 +5,24 @@ package action
 import (
 	"slices"
 	"sync"
+	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
+)
+
+const (
+	firstTry = 100 * time.Millisecond
+	lastTry  = time.Second
 )
 
 type Keys struct {
 	in Injector
 
-	mu   sync.Mutex
-	down []downKey
+	mu     sync.Mutex
+	down   []downKey
+	trying bool
+	over   bool
+	end    chan struct{}
 }
 
 type downKey struct {
@@ -21,7 +32,7 @@ type downKey struct {
 
 type claim struct{ keys []Key }
 
-func NewKeys(in Injector) *Keys { return &Keys{in: in} }
+func NewKeys(in Injector) *Keys { return &Keys{in: in, end: make(chan struct{})} }
 
 func (k *Keys) press(keys []Key) (*claim, error) {
 	k.mu.Lock()
@@ -49,6 +60,10 @@ func (k *Keys) retry() error {
 	}
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	return k.upAll()
+}
+
+func (k *Keys) upAll() error {
 	var first error
 	for i := len(k.down) - 1; i >= 0; i-- {
 		first = firstOf(first, k.upUnlessHeld(i))
@@ -89,6 +104,7 @@ func (k *Keys) upUnlessHeld(i int) error {
 		return nil
 	}
 	if err := k.in.Up(k.down[i].key); err != nil {
+		k.tryLater()
 		return err
 	}
 	k.down = slices.Delete(k.down, i, i+1)
@@ -100,4 +116,39 @@ func firstOf(a, b error) error {
 		return a
 	}
 	return b
+}
+
+func (k *Keys) tryLater() {
+	if k.trying || k.over {
+		return
+	}
+	k.trying = true
+	panics.Go(k.keepTrying)
+}
+
+func (k *Keys) keepTrying() {
+	for pause := firstTry; ; pause = min(2*pause, lastTry) {
+		t := time.NewTimer(pause)
+		select {
+		case <-t.C:
+		case <-k.end:
+			t.Stop()
+		}
+		k.mu.Lock()
+		if err := k.upAll(); err == nil || k.over {
+			k.trying = false
+			k.mu.Unlock()
+			return
+		}
+		k.mu.Unlock()
+	}
+}
+
+func (k *Keys) Close() {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if !k.over {
+		k.over = true
+		close(k.end)
+	}
 }
