@@ -23,3 +23,10 @@ What the scripts of the window need you to know. Scripts without a section here 
 
 - `logLimitDraft` is the size chosen while the save before it still runs. It goes when that one has answered, so arrow keys pressed in a row end at the last value.
 - `LOG_MIN` and `LOG_MAX` are `MinLogLimitMB` and `MaxLogLimitMB` of `appdata`. Change them together.
+
+## settings/plugins.js
+
+- Commander answers `setPlugin` with a question when the user hasn't allowed the plugin's files yet. The yes goes back as `files`, the fingerprint of the files that the question was about. Without an answer `files` is empty.
+- `askPlugin` asks nothing when the plugin's switch isn't in the page, because the user left the tab.
+- The question dialog is made at the first question. A redraw while it is open replaces the switch, so the focus goes back to the switch with the same `data-key`. After that the next question that waits opens.
+- `pluginControls` is what `pluginupdates.js` needs to draw its part of a tile. It gets a new one for every card, because the script writes in it.

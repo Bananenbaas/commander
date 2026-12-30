@@ -68,7 +68,7 @@ func TestBatterySettingIsWired(t *testing.T) {
 		t.Error("app.js has no lead for the battery setting's errors")
 	}
 	page := regexp.MustCompile(`(?s)\n  function settingsPage\(\) \{\n.*?\n  \}\n`).FindString(app)
-	theme, battery, plugins := strings.Index(page, `noteLine("theme")`), strings.Index(page, `batterySection(s)`), strings.Index(page, `pluginsSection()`)
+	theme, battery, plugins := strings.Index(page, `noteLine("theme")`), strings.Index(page, `batterySection(s)`), strings.Index(page, `pluginCards.cards()`)
 	if theme < 0 || battery < theme || plugins < battery {
 		t.Errorf("Settings page order: theme %d, battery %d, plugins %d; want them in that order", theme, battery, plugins)
 	}

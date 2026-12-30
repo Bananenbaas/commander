@@ -12,7 +12,7 @@ import (
 // The texts of plugins, as approved in docs/design/plugins.md, by the page that shows them. The status texts
 // and "<plugin> is off." come from Commander (package plugin).
 var pluginTexts = map[string][]string{
-	"app.js": {
+	"settings/plugins.js": {
 		"Plugins",
 		`No plugins yet. Get one below, or put a plugin's folder in the plugins folder of your configuration folder.`,
 		"On", "Off",
@@ -53,6 +53,7 @@ func TestPluginTexts(t *testing.T) {
 	}
 	for _, part := range []struct{ file, from, to string }{
 		{"app.js", "// plugins are the plugins Commander found", "function settingsPage() {"},
+		{"settings/plugins.js", "(function () {", "window.CommanderSettingsPlugins ="},
 		{"lightadv.js", "// signalPicker lists the signals of the plugins", "window.CommanderLightAdvanced ="},
 	} {
 		src := page(t, part.file)
@@ -72,16 +73,16 @@ func TestPluginTexts(t *testing.T) {
 // gives in one note as it is, so a plugin whose files changed reads the
 // text of package plugin, which the window does not hold a copy of.
 func TestPluginTileSaysTheStatus(t *testing.T) {
-	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	app, js := page(t, "app.js"), page(t, "settings/plugins.js")
 	updates := page(t, "pluginupdates.js")
-	if !strings.Contains(app, `CommanderPluginUpdates.status(f, p, app.state.pluginUpdates, el)`) || !strings.Contains(updates, `field.appendChild(el("p", "note", words));`) {
+	if !strings.Contains(app, `pluginUpdates: window.CommanderPluginUpdates,`) || !strings.Contains(js, `api.pluginUpdates.status(f, p, api.state().pluginUpdates, el)`) || !strings.Contains(updates, `field.appendChild(el("p", "note", words));`) {
 		t.Error("the plugin tile does not show its status in a note")
 	}
 	if n := strings.Count(updates, "p.status"); n != 1 {
 		t.Errorf("pluginupdates.js reads p.status %d times, want once: as it is, in the note", n)
 	}
-	if strings.Contains(app, plugin.StatusChanged) {
-		t.Errorf("app.js holds its own copy of %q", plugin.StatusChanged)
+	if strings.Contains(app, plugin.StatusChanged) || strings.Contains(js, plugin.StatusChanged) {
+		t.Errorf("app.js or settings/plugins.js holds its own copy of %q", plugin.StatusChanged)
 	}
 	if plugin.StatusChanged != "Off. The plugin's files changed since you turned it on. Turn it on again if you trust the new files." {
 		t.Errorf("the tile of a plugin whose files changed says %q", plugin.StatusChanged)
@@ -99,10 +100,13 @@ func TestPluginsReachTheEditors(t *testing.T) {
 			"atRest: atRest, targets: buttonTargets, plugins: plugins",
 			"atRest: atRest, plugins: plugins, names: NAMES",
 			"plugins: plugins, names: NAMES\n",
-			`setPlugin(p.id, !p.on, "");`,
-			"if (res && res.question) {\n        askPlugin(id, res.question);\n      }",
-			"setPlugin(id, true, str(question.files));",
 			`run("plugins", "plugins", undefined, function (res) {`,
+			"plugins: plugins, receivePlugins: receivePlugins,",
+		},
+		"settings/plugins.js": {
+			`setPlugin(p.id, !p.on, "");`,
+			"if (res && res.question) {\n          askPlugin(id, res.question);\n        }",
+			"setPlugin(id, true, str(question.files));",
 		},
 		"displaypad.js": {"plugins: api.plugins,", "can: { value: true }"},
 		"kb7buttons.js": {"can: { value: false }"},
@@ -125,22 +129,26 @@ func TestPluginsReachTheEditors(t *testing.T) {
 // changed when they did. The switch stays off until Turn on, and
 // the focus goes back to the switch when the dialog closes.
 func TestPluginQuestionDialog(t *testing.T) {
-	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	js := inCreate(t, "settings/plugins.js")
 	for _, want := range []string{
 		"return \"Turn on the plugin \\\"\" + name + \"\\\"?\";",
-		"pluginAskDlg = window.CommanderGames.askDialog(el);",
+		"pluginAskDlg = api.askDialog(el);",
 		"pluginAskDlg.open(pluginQuestion(name), \"Turn on\", back, function () {\n      setPlugin(id, true, str(question.files));\n    }, [question.changed === true ? PLUGIN_CHANGED : \"\", PLUGIN_QUESTION_MORE]);",
 		`sw.setAttribute("aria-checked", p.on ? "true" : "false");`,
 		"if (pluginAskDlg && pluginAskDlg.isOpen()) {\n      pluginAsks.push({ id: id, question: question });\n      return;\n    }",
 		"while (pluginAsks.length > 0 && !pluginAskDlg.isOpen()) {",
 	} {
-		if !strings.Contains(app, want) {
-			t.Errorf("app.js lacks %s", want)
+		if !strings.Contains(js, want) {
+			t.Errorf("settings/plugins.js lacks %s", want)
 		}
 	}
+	app := page(t, "app.js")
+	if !strings.Contains(app, "askDialog: function (by) { return window.CommanderGames.askDialog(by); }") {
+		t.Error("app.js does not give Settings the ask dialog")
+	}
 	for _, gone := range []string{"pluginAsk:", "app.pluginAsk"} {
-		if strings.Contains(app, gone) {
-			t.Errorf("app.js still asks in the plugin's tile: %s", gone)
+		if strings.Contains(app, gone) || strings.Contains(js, gone) {
+			t.Errorf("the plugin's tile still asks: %s", gone)
 		}
 	}
 	games := strings.ReplaceAll(page(t, "games.js"), "\r\n", "\n")
@@ -166,14 +174,14 @@ func TestPluginQuestionDialog(t *testing.T) {
 // replaces the switch, so on close the focus goes to the switch with the
 // same data-key that is in the page then, and to nothing when there is none.
 func TestPluginQuestionFocusAfterRedraw(t *testing.T) {
-	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	js := inCreate(t, "settings/plugins.js")
 	for _, want := range []string{
 		`pluginAskKey = str(back.getAttribute("data-key"));`,
 		"pluginAskDlg.node.addEventListener(\"close\", function () {\n        var key = pluginAskKey;\n        pluginAskKey = \"\";",
 		"var now = key ? document.querySelector('[data-key=\"' + key.replace(/[\"\\\\]/g, \"\") + '\"]') : null;\n        if (now && document.activeElement !== now) {\n          now.focus();\n        }",
 	} {
-		if !strings.Contains(app, want) {
-			t.Errorf("app.js lacks %s", want)
+		if !strings.Contains(js, want) {
+			t.Errorf("settings/plugins.js lacks %s", want)
 		}
 	}
 }

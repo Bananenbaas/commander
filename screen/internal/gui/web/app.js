@@ -3522,63 +3522,6 @@
     });
   }
 
-  // The texts of the Plugins section, as approved in docs/design/plugins.md.
-  var NO_PLUGINS = "No plugins yet. Get one below, or put a plugin's folder in the plugins folder of your configuration folder.";
-
-  // The question before a plugin is switched on: its first sentence is the
-  // dialog's title, the two after it its body, with PLUGIN_CHANGED before
-  // them when the user allowed other files of the plugin before.
-  function pluginQuestion(name) {
-    return "Turn on the plugin \"" + name + "\"?";
-  }
-
-  var PLUGIN_CHANGED = "The plugin's files changed since you turned it on.";
-  var PLUGIN_QUESTION_MORE = "Commander will run this program with the same access to this PC that you have. Only turn on plugins you trust.";
-
-  // pluginAskDlg is the dialog over the window that asks the question, made
-  // the first time it is needed; the tiles stay as they are.
-  var pluginAskDlg = null;
-  // The data-key of the switch that opened it: a redraw while it is open
-  // replaces the switch, so the focus goes to the one in the page then.
-  var pluginAskKey = "";
-  var pluginAsks = [];
-
-  function askPlugin(id, question) {
-    if (pluginAskDlg && pluginAskDlg.isOpen()) {
-      pluginAsks.push({ id: id, question: question });
-      return;
-    }
-    var back = document.querySelector('[data-key="plugin:' + id + '"]');
-    if (!back) {
-      return;
-    }
-    var name = id;
-    plugins().forEach(function (p) {
-      if (p.id === id) {
-        name = str(p.name) || id;
-      }
-    });
-    if (!pluginAskDlg) {
-      pluginAskDlg = window.CommanderGames.askDialog(el);
-      pluginAskDlg.node.addEventListener("close", function () {
-        var key = pluginAskKey;
-        pluginAskKey = "";
-        var now = key ? document.querySelector('[data-key="' + key.replace(/["\\]/g, "") + '"]') : null;
-        if (now && document.activeElement !== now) {
-          now.focus();
-        }
-        while (pluginAsks.length > 0 && !pluginAskDlg.isOpen()) {
-          var next = pluginAsks.shift();
-          askPlugin(next.id, next.question);
-        }
-      });
-    }
-    pluginAskKey = str(back.getAttribute("data-key"));
-    pluginAskDlg.open(pluginQuestion(name), "Turn on", back, function () {
-      setPlugin(id, true, str(question.files));
-    }, [question.changed === true ? PLUGIN_CHANGED : "", PLUGIN_QUESTION_MORE]);
-  }
-
   function receivePlugins(list) {
     app.state.plugins = Array.isArray(list) ? list : [];
     requests.forget(function (key) {
@@ -3586,104 +3529,17 @@
     });
   }
 
-  // setPlugin switches the plugin on or off; files is the files of the
-  // question the user answered just now, "" without an answer. Commander
-  // answers with a question when it has no yes for the plugin's files.
-  function setPlugin(id, on, files) {
-    var key = "plugin:" + id;
-    requests.setLead(key, on ? "Could not turn on the plugin" : "Could not turn off the plugin");
-    run(key, "setPlugin", { id: id, on: on, files: files }, function (res) {
-      if (res && Array.isArray(res.plugins) && app.state) {
-        receivePlugins(res.plugins);
-      }
-      if (res && res.question) {
-        askPlugin(id, res.question);
-      }
-    });
-  }
-
-  function pluginControls() {
-    return {
-      el: el, button: button, call: call, render: render, ask: window.CommanderGames.askDialog,
-      noteLine: noteLine, setNote: setNote, notes: requests.notes,
-      locked: window.CommanderPluginUpdates.locked(app.state.pluginUpdates || {}),
-      holding: !!(app.state.pluginUpdates || {}).holding,
-      current: function () { return app.state.pluginUpdates; },
-      receive: function (result) {
-        app.state.pluginUpdates = result;
-        if (Array.isArray(result.installed)) {
-          receivePlugins(result.installed);
-        }
-      }
-    };
-  }
-
-  // pluginsSection is each plugin found with its switch, its status and its
-  // last log line.
-  function pluginsSection() {
-    var ui = pluginControls();
-    var sec = el("section", "section cols");
-    sec.appendChild(el("h2", "", "Plugins"));
-    var card = el("div", "card");
-    var list = plugins();
-    if (list.length === 0) {
-      card.appendChild(el("p", "note", NO_PLUGINS));
-    }
-    list.forEach(function (p) {
-      var key = "plugin:" + p.id;
-      var name = str(p.name) || p.id;
-      var f = el("div", "field plugin");
-      f.setAttribute("role", "group");
-      f.setAttribute("aria-label", name);
-      var row = el("div", "row");
-      var sw = el("button", "toggle");
-      sw.type = "button";
-      sw.setAttribute("role", "switch");
-      sw.setAttribute("data-key", key);
-      sw.setAttribute("aria-checked", p.on ? "true" : "false");
-      sw.setAttribute("aria-label", name);
-      if (requests.isBusy(key)) {
-        sw.setAttribute("aria-busy", "true");
-      }
-      if (p.unfinished || requests.isBusy(key) || ui.holding) {
-        sw.setAttribute("aria-disabled", "true");
-      }
-      var track = el("span", "track");
-      track.appendChild(el("span", "knob"));
-      sw.appendChild(track);
-      sw.appendChild(el("span", "", p.on ? "On" : "Off"));
-      sw.addEventListener("click", function () {
-        if (p.unfinished || requests.isBusy(key) || ui.holding) {
-          return;
-        }
-        setPlugin(p.id, !p.on, "");
-      });
-      var pname = el("span", "plugin-name", name);
-      pname.title = name;
-      row.appendChild(pname);
-      row.appendChild(sw);
-      f.appendChild(row);
-      window.CommanderPluginUpdates.status(f, p, app.state.pluginUpdates, el);
-      if (str(p.log)) {
-        f.appendChild(el("p", "note muted plugin-log", p.log));
-      }
-      f.appendChild(noteLine(key));
-      window.CommanderPluginUpdates.remove(f, p, ui);
-      card.appendChild(f);
-    });
-    sec.appendChild(card);
-    sec.appendChild(noteLine("plugins"));
-    return sec;
-  }
-
   var settingsApi = {
     el: el, str: str, call: call, render: render, requests: requests, plainError: plainError, plainText: plainText,
     setSettings: setSettings, saveSetting: saveSetting, failEnd: failEnd,
+    plugins: plugins, receivePlugins: receivePlugins, pluginUpdates: window.CommanderPluginUpdates,
+    state: function () { return app.state; },
     settings: function () { return app.settings; },
     askDialog: function (by) { return window.CommanderGames.askDialog(by); }
   };
   var folderFields = window.CommanderSettingsFolders.create(settingsApi);
   var logFields = window.CommanderSettingsLog.create(settingsApi);
+  var pluginCards = window.CommanderSettingsPlugins.create(settingsApi);
 
   function settingsPage() {
     var out = head("Settings");
@@ -3750,7 +3606,7 @@
       general: [general, look, batterySection(s)],
       devices: [devices, devices && sidebarDevices.section(el, toggle)],
       games: [switchingSection(s)],
-      plugins: [pluginsSection(), window.CommanderPluginUpdates.get(pluginControls())],
+      plugins: pluginCards.cards(),
       files: [files]
     };
     var shown = SETTINGS_TABS.filter(function (t) {
