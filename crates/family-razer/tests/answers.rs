@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-#![allow(clippy::expect_used, clippy::indexing_slicing)]
+#![allow(
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::wildcard_enum_match_arm
+)]
 
 mod common;
 
@@ -155,9 +159,46 @@ fn an_answer_to_another_question_is_wrong() {
         "00 02 ff 01 00 00 02 00 81 01 03",
         "00 02 ff 00 01 00 02 00 81 01 03",
         "00 03 ff 00 00 00 02 00 84 01 03",
+        "01 02 ff 00 00 00 02 00 81 01 03",
+        "00 02 ff 00 00 01 02 00 81 01 03",
     ] {
         let answer = keyboard(Question::Firmware, answer);
         assert_eq!(answer, Err(Wrong::AnotherQuestion));
+    }
+}
+
+#[test]
+fn a_firmware_needs_both_its_bytes_in_the_size_of_the_answer() {
+    for size in (0..=255u8).filter(|&size| size != 2) {
+        let answer = format!("00 02 ff 00 00 00 {size:02x} 00 81 01 03");
+        let answer = keyboard(Question::Firmware, &answer);
+        assert_eq!(answer, Err(Wrong::Size), "{size}");
+    }
+}
+
+#[test]
+fn two_questions_of_the_keyboard_have_an_answer_of_another_size() {
+    for (list, name) in [
+        (QuestionList::BasiliskV3, "mouse"),
+        (QuestionList::BlackWidowV4, "keyboard"),
+    ] {
+        for (question, sent) in questions(list) {
+            let asked = sent.bytes()[6];
+            let good: Vec<u8> = (0..=255)
+                .filter(|&size| {
+                    let mut answer = sent.bytes().to_vec();
+                    (answer[1], answer[6]) = (2, size);
+                    answer[89] ^= asked ^ size;
+                    read(question, &sent, &answer) != Err(Wrong::Size)
+                })
+                .collect();
+            let expected = match question {
+                Question::Mode => vec![1, 2],
+                Question::FinePollingRate => vec![2],
+                _ => vec![asked],
+            };
+            assert_eq!(good, expected, "{name} {question:?}");
+        }
     }
 }
 
@@ -197,18 +238,29 @@ fn an_answer_to_a_color_is_checked_the_same_way() {
 }
 
 #[test]
-fn a_no_of_the_device_itself_is_told_apart_from_a_broken_answer() {
-    for (wrong, says_no) in [
-        (Wrong::Failed, true),
-        (Wrong::TimedOut, true),
-        (Wrong::NotSupported, true),
-        (Wrong::Length, false),
-        (Wrong::Checksum, false),
-        (Wrong::AnotherQuestion, false),
-        (Wrong::Busy, false),
-        (Wrong::Status(0), false),
-    ] {
-        assert_eq!(wrong.is_a_no(), says_no, "{wrong:?}");
+fn each_question_names_the_no_that_may_be_passed_over() {
+    let every = [QuestionList::BasiliskV3, QuestionList::BlackWidowV4];
+    for (question, _) in every.into_iter().flat_map(questions) {
+        let passed: Vec<Wrong> = [
+            Wrong::Length,
+            Wrong::Size,
+            Wrong::Checksum,
+            Wrong::AnotherQuestion,
+            Wrong::Busy,
+            Wrong::Failed,
+            Wrong::TimedOut,
+            Wrong::NotSupported,
+            Wrong::Status(0),
+        ]
+        .into_iter()
+        .filter(|&no| question.may_end_in(no))
+        .collect();
+        let expected = match question {
+            Question::Firmware => vec![],
+            Question::Brightness(_) => vec![Wrong::Failed, Wrong::NotSupported],
+            _ => vec![Wrong::NotSupported],
+        };
+        assert_eq!(passed, expected, "{question:?}");
     }
 }
 

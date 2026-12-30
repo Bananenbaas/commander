@@ -2,6 +2,8 @@
 
 #![allow(dead_code, clippy::expect_used, clippy::indexing_slicing)]
 
+pub mod talk;
+
 use family_razer::packet::Color;
 use hid::{Kind, Packet};
 

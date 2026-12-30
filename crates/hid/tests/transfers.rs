@@ -126,6 +126,41 @@ fn a_wait_that_keeps_failing_changes_no_rule_and_can_be_seen() {
 }
 
 #[test]
+fn a_report_that_ends_after_somebody_gave_up_is_too_late() {
+    for step in [0, 1] {
+        let pretend = deck();
+        pretend.fault_at(step, Fault::CancelNeverEnds);
+        let stop = Stop::new();
+        let mut line = line(&pretend, SHORT, &stop);
+        let (tell, told) = channel();
+        thread::spawn(move || {
+            for _ in 0..2 {
+                tell.send(line.ask(&feature(), Course::MayStop)).unwrap();
+            }
+            tell.send(line.send(&feature(), Course::MayStop).map(|()| Vec::new()))
+        });
+        assert!(still_waits(&told));
+        stop.give_up();
+        assert!(stop.gave_up() && !stop.is_stopped());
+        assert!(still_waits(&told));
+        pretend.let_go();
+        for _ in 0..3 {
+            assert_eq!(told.recv_timeout(LONG), Ok(Err(SendError::TooLate)));
+        }
+        assert_eq!(pretend.steps(), step + 1);
+    }
+}
+
+#[test]
+fn a_stored_write_goes_on_after_somebody_gave_up() {
+    let pretend = deck();
+    let stop = Stop::new();
+    stop.give_up();
+    let mut line = line(&pretend, SHORT, &stop);
+    assert_eq!(line.send(&feature(), Course::ToTheEnd), Ok(()));
+}
+
+#[test]
 fn a_deadline_and_a_stop_count_when_every_wait_fails() {
     let pretend = deck();
     pretend.cant_wait();

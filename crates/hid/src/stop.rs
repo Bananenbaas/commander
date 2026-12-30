@@ -18,6 +18,7 @@ struct Inner {
 #[derive(Default)]
 struct State {
     stopped: bool,
+    gave_up: bool,
     cant_wait: Option<Failure>,
     wakers: Vec<Weak<Waker>>,
 }
@@ -41,6 +42,14 @@ impl Stop {
 
     pub fn is_stopped(&self) -> bool {
         self.state().stopped
+    }
+
+    pub fn give_up(&self) {
+        self.state().gave_up = true;
+    }
+
+    pub fn gave_up(&self) -> bool {
+        self.state().gave_up
     }
 
     pub fn cant_wait(&self) -> Option<Failure> {

@@ -42,16 +42,22 @@ What is known of the packets, with the sources, is in
 
 ## Answers
 
-- An answer has to have the length, the checksum, the transaction, the class, the
-  command and the packets left that belong to its question. For a brightness the
+- An answer has to have the length, the report number, the checksum, the
+  transaction, the protocol, the class, the command and the packets left that
+  belong to its question. For a brightness the
   number of the light counts too, or an old answer about the logo could pass for
   one about the wheel. The Go code looks only at the class, the command and the
   status. Every answer of both devices in the report of December 27, 2026 passes
   this check. No answer to a color has ever been seen.
-- The size byte isn't compared: the BlackWidow V4 gives another size for two of
-  its questions.
-- "Failed", "timed out" and "not supported" are answers of the device itself. The
-  Basilisk V3 said "failed" to the brightness of `00`.
+- An answer that was done also has to have the size of its question. Two questions
+  are known to differ, and `has_an_answer_of` names them: the device mode of the
+  BlackWidow V4 comes with size 1 instead of 2, and its polling rate with 2 instead
+  of 1. The firmware always needs size 2, as it is what unlocks the colors. The size
+  of an answer to a color isn't compared, as nobody has seen one. It unlocks nothing.
+- `may_end_in` says for each question which "no" of the device may be passed over:
+  "not supported" for all but the firmware, and "failed" for a brightness, as the
+  Basilisk V3 said to the one of `00`. Any other "no" ends the session, "timed out"
+  too.
 
 ## A session
 
@@ -80,9 +86,13 @@ What is known of the packets, with the sources, is in
   nobody can get a port that takes a single one.
 - A stop can cut a frame. The packet that shows the frame then stays out, and the
   session is over.
-- `Tell` hears of every packet and answer, after it went through. Of an answer to
-  something else it gets the first nine bytes only. The rest could be the serial
-  number that another program just asked for.
+- `Tell` hears of every packet that went out, with its time, once its transfer has
+  ended. The next packet goes out only after `Tell` has returned. A packet that a
+  stop or a program kept back isn't told. Before the first packet of a frame `Tell`
+  gets `MayChange`.
+- Only an answer that is good is told as a whole. Of any other one, busy and failed
+  included, `Tell` gets the first nine bytes. The rest could be the serial number
+  that another program just asked for.
 - `try_out` is for a model nobody tried. Only the tester may call it, see
   [`tester.md`](tester.md).
 

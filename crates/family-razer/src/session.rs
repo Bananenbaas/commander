@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use hid::{
     Checks, Course, Failure, Lease, NotOpened, Opened, Pace, Packet, Port, ReadOnly, ReadWrite,
@@ -21,11 +21,19 @@ const PACE: Pace = Pace {
     within: Duration::from_secs(1),
 };
 
-pub type Tell = Arc<dyn Fn(Exchange) + Send + Sync>;
+pub type Tell = Arc<dyn Fn(News) + Send + Sync>;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum News {
+    MayChange,
+    Exchange(Exchange),
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Exchange {
     pub packet: Packet,
+    pub sent_at: SystemTime,
+    pub ended_at: SystemTime,
     pub heard: Result<Heard, SendError>,
 }
 
@@ -219,7 +227,7 @@ impl<M> Session<M> {
                     self.answers.push((question, Ok(reading.clone())));
                     return Ok(Ok(reading));
                 }
-                Err(Trouble::Answer(no)) if no.is_a_no() => {
+                Err(Trouble::Answer(no)) if question.may_end_in(no) => {
                     self.answers.push((question, Err(no)));
                     return Ok(Err(no));
                 }
@@ -234,9 +242,14 @@ impl<M> Session<M> {
 
     fn ask_once(&mut self, question: Question, packet: &Packet) -> Result<Reading, Trouble> {
         let answer = self.port.ask(packet);
-        let answer = answer.inspect_err(|error| tell_error(&self.tell, packet, error))?;
+        let sent = Sent {
+            tell: &self.tell,
+            packet,
+            at: self.port.sent_at(),
+        };
+        let answer = answer.inspect_err(|error| sent.failed(error))?;
         let read = read(question, packet, answer.bytes());
-        tell_answer(&self.tell, packet, answer.bytes(), read.as_ref().err());
+        sent.answered(answer.bytes(), read.as_ref().err());
         read.map_err(Trouble::Answer)
     }
 }
@@ -250,18 +263,18 @@ impl Session<ReadWrite> {
         let sent = self
             .port
             .series("colors", Course::MayStop, |series| -> Result<(), Trouble> {
+                tell(News::MayChange);
                 for packet in &packets {
-                    if variant.answer_after_color {
-                        let answer = series.send_for_answer(packet);
-                        let answer = answer.inspect_err(|e| tell_error(tell, packet, e))?;
-                        accepted(tell, packet, answer.bytes())?;
+                    let done = if variant.answer_after_color {
+                        series.send_for_answer(packet).map(Some)
                     } else {
-                        let sent = series.send(packet);
-                        sent.inspect_err(|e| tell_error(tell, packet, e))?;
-                        tell(Exchange {
-                            packet: packet.clone(),
-                            heard: Ok(Heard::Nothing),
-                        });
+                        series.send(packet).map(|()| None)
+                    };
+                    let at = series.sent_at();
+                    let sent = Sent { tell, packet, at };
+                    match done.inspect_err(|error| sent.failed(error))? {
+                        Some(answer) => accepted(&sent, answer.bytes())?,
+                        None => sent.told(Ok(Heard::Nothing)),
                     }
                 }
                 Ok(())
@@ -286,9 +299,9 @@ pub fn packets_of(
     Ok(packet::paint(model.variant.frame, &named))
 }
 
-fn accepted(tell: &Tell, packet: &Packet, answer: &[u8]) -> Result<(), Trouble> {
-    let taken = taken(packet, answer);
-    tell_answer(tell, packet, answer, taken.as_ref().err());
+fn accepted(sent: &Sent, answer: &[u8]) -> Result<(), Trouble> {
+    let taken = taken(sent.packet, answer);
+    sent.answered(answer, taken.as_ref().err());
     match taken {
         Ok(()) | Err(Wrong::Busy) => Ok(()),
         Err(wrong) => Err(Trouble::Answer(wrong)),
@@ -300,36 +313,37 @@ fn is_busy(trouble: &Trouble) -> bool {
     *trouble == Trouble::Answer(Wrong::Busy) || *trouble == Trouble::Send(busy)
 }
 
-fn tell_error(tell: &Tell, packet: &Packet, error: &SendError) {
-    match error {
-        SendError::Refused(_)
-        | SendError::OtherLength
-        | SendError::WaitTooLong
-        | SendError::TooManyInputs
-        | SendError::InUse(_) => {}
-        SendError::Stopped | SendError::NoAnswer | SendError::CutShort | SendError::Failed(_) => {
-            tell(Exchange {
-                packet: packet.clone(),
-                heard: Err(error.clone()),
-            })
+struct Sent<'a> {
+    tell: &'a Tell,
+    packet: &'a Packet,
+    at: Option<SystemTime>,
+}
+
+impl Sent<'_> {
+    fn failed(&self, error: &SendError) {
+        self.told(Err(error.clone()));
+    }
+
+    fn answered(&self, answer: &[u8], wrong: Option<&Wrong>) {
+        let start = answer.iter().take(SHOWN_OF_A_WRONG_ANSWER);
+        self.told(Ok(match wrong {
+            Some(&why) => Heard::Wrong {
+                why,
+                start: start.copied().collect(),
+                length: answer.len(),
+            },
+            None => Heard::Answer(answer.to_vec()),
+        }));
+    }
+
+    fn told(&self, heard: Result<Heard, SendError>) {
+        if let Some(sent_at) = self.at {
+            (self.tell)(News::Exchange(Exchange {
+                packet: self.packet.clone(),
+                sent_at,
+                ended_at: SystemTime::now(),
+                heard,
+            }));
         }
     }
-}
-fn tell_answer(tell: &Tell, packet: &Packet, answer: &[u8], wrong: Option<&Wrong>) {
-    let heard = match wrong {
-        Some(&why @ (Wrong::Length | Wrong::Checksum | Wrong::AnotherQuestion)) => Heard::Wrong {
-            why,
-            start: answer
-                .iter()
-                .take(SHOWN_OF_A_WRONG_ANSWER)
-                .copied()
-                .collect(),
-            length: answer.len(),
-        },
-        Some(_) | None => Heard::Answer(answer.to_vec()),
-    };
-    tell(Exchange {
-        packet: packet.clone(),
-        heard: Ok(heard),
-    });
 }

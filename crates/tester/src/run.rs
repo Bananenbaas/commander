@@ -6,7 +6,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use family_razer::{Exchange, May, NoSession, Session, Trouble, descriptions};
+use family_razer::{Exchange, May, News, NoSession, Session, Trouble, descriptions};
 use hid::{
     Devices, Failure, InUse, Lease, NotAlone, NotOpened, Program, ReadOnly, ReadWrite, SendError,
     Stop,
@@ -80,8 +80,8 @@ struct Run<'a> {
     pc: Box<dyn Pc>,
     stop: Stop,
     patience: Duration,
-    tell: Sender<Exchange>,
-    told: Receiver<Exchange>,
+    tell: Sender<News>,
+    told: Receiver<News>,
 }
 
 impl From<End> for Halt {
@@ -312,8 +312,8 @@ impl Run<'_> {
     fn pass(&mut self, job: &mut Job, lease: &Lease) -> Result<(), Halt> {
         self.hold_for_programs()?;
         let (tell, stop) = (self.tell.clone(), self.stop.clone());
-        let tell = Arc::new(move |exchange| {
-            let _heard = tell.send(exchange);
+        let tell = Arc::new(move |news| {
+            let _heard = tell.send(news);
         });
         let opened = self.on_device(job, || Session::open(lease, &stop, tell))?;
         let mut session = opened.map_err(|why| not_opened(job, why))?;
@@ -458,13 +458,17 @@ impl Run<'_> {
         }
     }
 
-    fn on_device<T: Send>(&mut self, job: &Job, work: impl FnOnce() -> T + Send) -> Result<T, End> {
+    fn on_device<T: Send>(
+        &mut self,
+        job: &mut Job,
+        work: impl FnOnce() -> T + Send,
+    ) -> Result<T, End> {
         let done = thread::scope(|scope| {
             let worker = scope.spawn(work);
             let (start, mut hangs) = (Instant::now(), false);
             while !worker.is_finished() {
                 match self.told.recv_timeout(TICK) {
-                    Ok(told) => self.exchange(job, &told),
+                    Ok(told) => self.heard(job, &told),
                     Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => {}
                 }
                 if !hangs && start.elapsed() >= self.patience {
@@ -479,7 +483,7 @@ impl Run<'_> {
             worker.join()
         });
         while let Ok(told) = self.told.try_recv() {
-            self.exchange(job, &told);
+            self.heard(job, &told);
         }
         self.talk.still_good()?;
         done.map_err(|_| End::Failed("a fault in the program".into()))
@@ -490,10 +494,15 @@ impl Run<'_> {
         self.talk.note(&format!("{clock} {text}"));
     }
 
+    fn heard(&mut self, job: &mut Job, news: &News) {
+        match news {
+            News::MayChange => job.changed = true,
+            News::Exchange(told) => self.exchange(job, told),
+        }
+    }
+
     fn exchange(&mut self, job: &Job, told: &Exchange) {
-        let clock = Moment::now().clock();
-        let questions = job.model.variant.questions;
-        for line in notes::exchange(questions, &clock, told) {
+        for line in notes::exchange(job.model.variant.questions, told) {
             self.talk.note(&line);
         }
     }
@@ -601,7 +610,10 @@ fn common(job: &Job, trouble: Trouble) -> Result<Halt, String> {
             Ok(pause(text::gone(&job.name), "not connected".into()))
         }
         Trouble::Send(
-            why @ (SendError::Refused(_) | SendError::OtherLength | SendError::WaitTooLong),
+            why @ (SendError::Refused(_)
+            | SendError::OtherLength
+            | SendError::WaitTooLong
+            | SendError::TooLate),
         ) => Ok(End::Failed(notes::send_error(&why)).into()),
         Trouble::NoPart(part) => Ok(End::Failed(format!("no part {part}")).into()),
         Trouble::Send(why) => Err(notes::send_error(&why)),

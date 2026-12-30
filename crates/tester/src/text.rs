@@ -68,6 +68,7 @@ pub const NAME_LEFT_OUT: &str = "(name left out)";
 pub const PATH_LEFT_OUT: &str = "(device path left out)";
 pub const NOT_OFFERED: &str = "Dynamic Lighting in Windows: not offered by this device";
 pub const NOT_EXPECTED: &str = "Not the expected answer: ";
+pub const DEVICE_SAYS: &str = "The device says: ";
 
 pub fn row(number: usize, label: &str, kind: &str) -> String {
     format!("{number}. {label}: {kind}")
@@ -222,6 +223,10 @@ pub fn skipped(why: &str, parts: &str) -> String {
     format!("Skipped because {why}: {parts}.")
 }
 
+pub fn starts_with(length: usize, start: &str) -> String {
+    format!("has {length} bytes and starts with {start}.")
+}
+
 pub fn windows_lighting(all: Setting, this: Setting) -> String {
     let word = |setting| match setting {
         Setting::NotSet => "not set",
@@ -264,6 +269,7 @@ pub fn led(light: Light) -> String {
 pub fn wrong(wrong: Wrong) -> String {
     match wrong {
         Wrong::Length => "its length is wrong".into(),
+        Wrong::Size => "the size in it is wrong".into(),
         Wrong::Checksum => "its checksum is wrong".into(),
         Wrong::AnotherQuestion => "it belongs to another command".into(),
         Wrong::Busy => "busy".into(),

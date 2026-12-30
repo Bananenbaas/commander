@@ -10,6 +10,10 @@ use hid::{Devices, Failure, NotAlone, Stop};
 use sim::{Computer, Pretend};
 use tester::{Input, Line, Paper, Parts, Pc, start};
 
+pub const COLORS: usize = 4;
+pub const QUESTIONS: usize = 5;
+pub const FIRST_COLOR: usize = 2;
+
 const PRINTED: &str = include_str!("../../../family-razer/fixtures/packets.txt");
 const NAME: &str = "the only copy";
 const AFTER_A_LOOK: Duration = Duration::from_secs(5);
@@ -234,4 +238,11 @@ fn written_out(hex: &str) -> Vec<u8> {
 pub fn sent(device: &Pretend) -> Vec<Vec<u8>> {
     let sent = device.sent();
     sent.iter().map(|packet| packet.bytes().to_vec()).collect()
+}
+
+pub fn colors(device: &Pretend) -> usize {
+    sent(device)
+        .iter()
+        .filter(|p| p[7..9] == [0x0f, 0x02])
+        .count()
 }

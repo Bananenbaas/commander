@@ -4,6 +4,8 @@ use hid::Packet;
 
 use crate::Question;
 
+const SIZE_AT: usize = 6;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Reading {
     Firmware(String),
@@ -18,6 +20,7 @@ pub enum Reading {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Wrong {
     Length,
+    Size,
     Checksum,
     AnotherQuestion,
     Busy,
@@ -27,21 +30,46 @@ pub enum Wrong {
     Status(u8),
 }
 
-impl Wrong {
-    pub fn is_a_no(self) -> bool {
+impl Question {
+    pub fn may_end_in(self, no: Wrong) -> bool {
         match self {
-            Self::Failed | Self::TimedOut | Self::NotSupported => true,
-            Self::Length
-            | Self::Checksum
-            | Self::AnotherQuestion
-            | Self::Busy
-            | Self::Status(_) => false,
+            Self::Firmware => false,
+            Self::Mode
+            | Self::Layout
+            | Self::PollingRate
+            | Self::FinePollingRate
+            | Self::Dpi
+            | Self::DpiSteps => no == Wrong::NotSupported,
+            Self::Brightness(_) => no == Wrong::NotSupported || no == Wrong::Failed,
+        }
+    }
+
+    fn has_an_answer_of(self, size: u8, asked: Option<&u8>) -> bool {
+        match self {
+            Self::Mode => size == 0x01 || asked == Some(&size),
+            Self::FinePollingRate => size == 0x02,
+            Self::Firmware
+            | Self::Layout
+            | Self::PollingRate
+            | Self::Dpi
+            | Self::DpiSteps
+            | Self::Brightness(_) => asked == Some(&size),
         }
     }
 }
 
+struct Said<'a> {
+    status: u8,
+    size: u8,
+    arguments: &'a [u8; 80],
+}
+
 pub fn read(question: Question, sent: &Packet, answer: &[u8]) -> Result<Reading, Wrong> {
-    let (status, arguments) = belongs(sent, answer)?;
+    let Said {
+        status,
+        size,
+        arguments,
+    } = belongs(sent, answer)?;
     if let Question::Brightness(light) = question {
         let [stored, number, ..] = *arguments;
         if (stored, number) != (0x01, light.number()) {
@@ -49,26 +77,49 @@ pub fn read(question: Question, sent: &Packet, answer: &[u8]) -> Result<Reading,
         }
     }
     done(status)?;
+    if !question.has_an_answer_of(size, sent.bytes().get(SIZE_AT)) {
+        return Err(Wrong::Size);
+    }
     Ok(reading(question, arguments))
 }
 
 pub fn taken(sent: &Packet, answer: &[u8]) -> Result<(), Wrong> {
-    done(belongs(sent, answer)?.0)
+    done(belongs(sent, answer)?.status)
 }
 
-fn belongs<'a>(sent: &Packet, answer: &'a [u8]) -> Result<(u8, &'a [u8; 80]), Wrong> {
+fn belongs<'a>(sent: &Packet, answer: &'a [u8]) -> Result<Said<'a>, Wrong> {
     let answer: &[u8; 91] = answer.try_into().map_err(|_| Wrong::Length)?;
-    let [_, status, transaction, checked @ .., checksum, _] = answer;
+    let [number, status, transaction, checked @ .., checksum, _] = answer;
     if checked.iter().fold(0, |sum, b| sum ^ b) != *checksum {
         return Err(Wrong::Checksum);
     }
-    let [left_high, left_low, _, _, class, command, arguments @ ..] = checked;
-    let about = [transaction, left_high, left_low, class, command];
-    let asked = [2, 3, 4, 7, 8].map(|at| sent.bytes().get(at));
+    let [
+        left_high,
+        left_low,
+        protocol,
+        size,
+        class,
+        command,
+        arguments @ ..,
+    ] = checked;
+    let about = [
+        number,
+        transaction,
+        left_high,
+        left_low,
+        protocol,
+        class,
+        command,
+    ];
+    let asked = [0, 2, 3, 4, 5, 7, 8].map(|at| sent.bytes().get(at));
     if asked != about.map(Some) {
         return Err(Wrong::AnotherQuestion);
     }
-    Ok((*status, arguments))
+    Ok(Said {
+        status: *status,
+        size: *size,
+        arguments,
+    })
 }
 
 fn done(status: u8) -> Result<(), Wrong> {

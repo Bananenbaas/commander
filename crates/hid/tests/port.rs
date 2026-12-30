@@ -6,7 +6,7 @@ mod toy;
 
 use std::sync::mpsc::channel;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use hid::{
     Course, Devices, Failure, NotOpened, Opened, Pace, Port, ReadOnly, ReadWrite, Refused, Reports,
@@ -248,6 +248,30 @@ fn nothing_starts_after_a_stop() {
         })
     );
     assert_eq!(mouse.steps(), 0);
+}
+
+#[test]
+fn a_port_knows_when_its_last_packet_went_out() {
+    let mouse = mouse();
+    let stop = Stop::new();
+    let mut port = changing(&mouse, &stop);
+    assert_eq!(port.sent_at(), None);
+    let before = SystemTime::now();
+    port.send(&show()).unwrap();
+    let sent = port.sent_at().unwrap();
+    assert!(before <= sent && sent <= SystemTime::now());
+    assert!(port.send(&firmware()).is_err());
+    assert_eq!(port.sent_at(), None);
+    mouse.fault_at(1, Fault::NoAnswer);
+    let done = port.series("colors", Course::MayStop, |series| {
+        assert!(series.send(&show()).is_err());
+        assert!(series.sent_at().is_some_and(|at| at >= sent));
+        stop.stop();
+        let stopped = series.send(&show());
+        assert_eq!(series.sent_at(), None);
+        stopped
+    });
+    assert_eq!(done.map_err(|cut| cut.why), Err(SendError::Stopped));
 }
 
 #[test]

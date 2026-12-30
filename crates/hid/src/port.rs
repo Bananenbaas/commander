@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+use std::time::SystemTime;
+
 use model::{Family, Model, NotTried};
 
 use crate::border::{Course, Failure, Line};
@@ -25,6 +27,7 @@ pub enum SendError {
     WaitTooLong,
     TooManyInputs,
     Stopped,
+    TooLate,
     InUse(InUse),
     NoAnswer,
     CutShort,
@@ -105,12 +108,17 @@ impl<G: Gate, M> Port<G, M> {
         self.checks.model()
     }
 
+    pub fn sent_at(&self) -> Option<SystemTime> {
+        self.line.sent_at()
+    }
+
     pub fn ask(&mut self, packet: &Packet) -> Result<Answer, SendError> {
         self.free()?;
         self.ask_on(packet, Course::MayStop)
     }
 
-    fn free(&self) -> Result<(), SendError> {
+    fn free(&mut self) -> Result<(), SendError> {
+        self.line.nothing_sent();
         self.watch.free().map_err(SendError::InUse)
     }
 
@@ -157,7 +165,12 @@ impl<G: Gate> Port<G, ReadWrite> {
 }
 
 impl<G: Gate> Series<'_, G> {
+    pub fn sent_at(&self) -> Option<SystemTime> {
+        self.port.sent_at()
+    }
+
     fn free(&mut self) -> Result<(), SendError> {
+        self.port.line.nothing_sent();
         let looked = std::mem::take(&mut self.looked);
         match self.course {
             Course::MayStop if !looked => self.port.free(),

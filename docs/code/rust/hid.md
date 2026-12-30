@@ -135,6 +135,14 @@ the lease are kept. The thread itself can't say anything while it is in there, s
 `Stop::cant_wait` has the reason for whoever holds the same `Stop`. The tester
 writes it in its report.
 
+Whoever waits can also give up, with `Stop::give_up`. The transfer still goes on
+until the system ends it, but what comes then is `TooLate`, and nothing more goes
+out. That can't be taken back. A series `ToTheEnd` doesn't look at it.
+
+`sent_at` of a port is the time at which its last packet was given to the system. It
+is empty when a check, a program or a stop kept that packet back, so a report can
+tell the two apart.
+
 A question in an output report is answered by the first input report after it.
 Input reports from before the question are thrown away first. If more than 64 of
 them come, the question isn't sent, as an old one could pass for its answer.

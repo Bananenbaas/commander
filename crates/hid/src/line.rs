@@ -2,7 +2,7 @@
 
 use std::mem::ManuallyDrop;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use crate::border::{Failure, Handle, Reports, Transfer, Waker, run};
 use crate::lease::OnlyPort;
@@ -28,6 +28,7 @@ pub struct Line {
     reports: Reports,
     pace: Pace,
     stop: Stop,
+    sent_at: Option<SystemTime>,
     _waker: Arc<Waker>,
 }
 
@@ -41,12 +42,21 @@ impl Line {
             reports,
             pace,
             stop: stop.clone(),
+            sent_at: None,
             _waker: waker,
         }
     }
 
     pub(crate) fn keep_taken(&mut self, only: OnlyPort) {
         self.only = Some(only);
+    }
+
+    pub(crate) fn nothing_sent(&mut self) {
+        self.sent_at = None;
+    }
+
+    pub(crate) fn sent_at(&self) -> Option<SystemTime> {
+        self.sent_at
     }
 
     pub fn ask(&mut self, packet: &Packet, course: Course) -> Result<Vec<u8>, SendError> {
@@ -87,6 +97,7 @@ impl Line {
             Kind::Feature => Transfer::FeatureOut(bytes),
             Kind::Output => Transfer::Output(bytes),
         };
+        self.sent_at = Some(SystemTime::now());
         let gone_out = self.transfer(transfer, course)?;
         self.stop.pause(self.pace.pause, course);
         if gone_out.len() == packet.bytes().len() {
@@ -99,6 +110,13 @@ impl Line {
     pub(crate) fn go_on(&self, course: Course) -> Result<(), SendError> {
         if course == Course::MayStop && self.stop.is_stopped() {
             return Err(SendError::Stopped);
+        }
+        self.in_time(course)
+    }
+
+    fn in_time(&self, course: Course) -> Result<(), SendError> {
+        if course == Course::MayStop && self.stop.gave_up() {
+            return Err(SendError::TooLate);
         }
         Ok(())
     }
@@ -148,7 +166,8 @@ impl Line {
         let Some(handle) = &mut self.handle else {
             return Err(SendError::Failed(Failure::Gone));
         };
-        run(&mut **handle, transfer, until, course, &self.stop)
+        let moved = run(&mut **handle, transfer, until, course, &self.stop)?;
+        self.in_time(course).map(|()| moved)
     }
 }
 

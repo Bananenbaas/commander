@@ -65,7 +65,6 @@ impl Job {
     }
 
     pub(crate) fn lights_up(&mut self) {
-        self.changed = true;
         self.refused = 0;
         if let Some(part) = self.results.get_mut(self.next) {
             part.lit = true;

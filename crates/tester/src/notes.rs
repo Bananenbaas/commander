@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 use family_razer::packet::questions;
-use family_razer::{Exchange, Heard, Question, QuestionList, Reading, read, taken};
+use family_razer::{Exchange, Heard, Question, QuestionList, Reading, Wrong, read, taken};
 use hid::{Failure, Listed, Packet, SendError};
 
 use crate::bytes::hex;
+use crate::clock::Moment;
 use crate::text;
 
-pub(crate) fn exchange(list: QuestionList, clock: &str, told: &Exchange) -> Vec<String> {
+pub(crate) fn exchange(list: QuestionList, told: &Exchange) -> Vec<String> {
+    let [clock, ended] = [told.sent_at, told.ended_at].map(|time| Moment::at(time).clock());
     let packet = &told.packet;
     let mut asked = questions(list).into_iter();
     let question = asked.find(|(_, known)| known == packet).map(|(q, _)| q);
@@ -19,25 +21,36 @@ pub(crate) fn exchange(list: QuestionList, clock: &str, told: &Exchange) -> Vec<
         Ok(Heard::Nothing) => lines.push(sent),
         Ok(Heard::Answer(answer)) => {
             lines.push(sent);
-            lines.push(format!("{clock} read feature report {}", hex(answer)));
+            lines.push(format!("{ended} read feature report {}", hex(answer)));
             lines.push(fact(question, packet, answer));
         }
         Ok(Heard::Wrong { why, start, length }) => {
             let start: Vec<String> = start.iter().map(|byte| format!("{byte:02x}")).collect();
+            let rest = text::starts_with(*length, &start.join(" "));
+            let why_not = text::wrong(*why);
             lines.push(sent);
-            lines.push(format!(
-                "{}{}. It has {length} bytes and starts with {}.",
-                text::NOT_EXPECTED,
-                text::wrong(*why),
-                start.join(" ")
-            ));
+            if is_said(*why) {
+                lines.push(format!("{}{why_not}", text::DEVICE_SAYS));
+                lines.push(format!("The answer {rest}"));
+            } else {
+                lines.push(format!("{}{why_not}. It {rest}", text::NOT_EXPECTED));
+            }
         }
     }
     lines
 }
 
+fn is_said(wrong: Wrong) -> bool {
+    match wrong {
+        Wrong::Length | Wrong::Size | Wrong::Checksum | Wrong::AnotherQuestion => false,
+        Wrong::Busy | Wrong::Failed | Wrong::TimedOut | Wrong::NotSupported | Wrong::Status(_) => {
+            true
+        }
+    }
+}
+
 fn fact(question: Option<Question>, packet: &Packet, answer: &[u8]) -> String {
-    let says = |word: String| format!("The device says: {word}");
+    let says = |word: String| format!("{}{word}", text::DEVICE_SAYS);
     match question.map(|question| (question, read(question, packet, answer))) {
         Some((question, Ok(reading))) => self::reading(question, &reading),
         Some((_, Err(wrong))) => says(text::wrong(wrong)),
@@ -79,6 +92,7 @@ pub(crate) fn send_error(error: &SendError) -> String {
         SendError::WaitTooLong => "not sent, the wait is too long".into(),
         SendError::TooManyInputs => "not sent, the device keeps sending".into(),
         SendError::Stopped => "stopped".into(),
+        SendError::TooLate => "too late".into(),
         SendError::InUse(why) => format!("not sent, {why:?}"),
         SendError::NoAnswer => "no answer".into(),
         SendError::CutShort => "only part of it was sent".into(),
@@ -124,7 +138,8 @@ pub(crate) fn collection(one: &Listed) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use family_razer::Wrong;
+    use std::time::{Duration, UNIX_EPOCH};
+
     use hid::Reports;
     use sim::razer::answer;
 
@@ -135,7 +150,14 @@ mod tests {
     fn told(at: usize, heard: impl FnOnce(&[u8]) -> Result<Heard, SendError>) -> Vec<String> {
         let packet = questions(LIST).remove(at).1;
         let heard = heard(packet.bytes());
-        exchange(LIST, "11:05:03.007", &Exchange { packet, heard })
+        let sent_at = UNIX_EPOCH + Duration::from_millis(1_798_628_703_007);
+        let exchange = Exchange {
+            packet,
+            sent_at,
+            ended_at: sent_at + Duration::from_millis(12),
+            heard,
+        };
+        super::exchange(LIST, &exchange)
     }
 
     #[test]
@@ -145,10 +167,26 @@ mod tests {
         let sent = "11:05:03.007 sent feature report 00 00 ff 00 00 00 26 04 86 01 ";
         assert!(lines[1].starts_with(sent));
         assert!(lines[1].ends_with(" a5 + 1 x 00"));
-        let read = "11:05:03.007 read feature report 00 02 ff 00 00 00 26 04 86 01 02 05 ";
+        let read = "11:05:03.019 read feature report 00 02 ff 00 00 00 26 04 86 01 02 05 ";
         assert!(lines[2].starts_with(read));
         assert_eq!(lines[3], "DPI steps: 5, using step 2");
         assert_eq!(lines.len(), 4);
+    }
+
+    #[test]
+    fn a_no_of_the_device_is_told_with_the_start_of_its_answer() {
+        let no = Heard::Wrong {
+            why: Wrong::Failed,
+            start: vec![0, 3, 0xff],
+            length: 91,
+        };
+        let lines = told(0, |_| Ok(no));
+        assert!(lines[1].ends_with(" + 1 x 00"));
+        let said = [
+            "The device says: failed",
+            "The answer has 91 bytes and starts with 00 03 ff.",
+        ];
+        assert_eq!(lines[2..], said);
     }
 
     #[test]

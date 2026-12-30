@@ -8,56 +8,18 @@
 
 mod common;
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
 
+use common::talk::{RED, Told, devices, exchanges, is_sent, open, writing};
 use common::{BASILISK, BLACKWIDOW, packets, printed};
-use family_razer::packet::Color;
-use family_razer::{
-    Exchange, Heard, Look, May, NoChecks, NoSession, Question, Reading, Session, Trouble, Wrong,
-};
-use hid::{Devices, Failure, InUse, NotOpened, Packet, ReadOnly, ReadWrite, SendError, Stop};
+use family_razer::{Look, May, NoChecks, NoSession, Question, Reading, Session, Trouble, Wrong};
+use hid::{Failure, InUse, NotOpened, Packet, SendError, Stop};
 use model::UsbId;
 use sim::razer::{KEYBOARD, MOUSE, answer, answered, keyboard, mouse};
 use sim::{Computer, Fault, Pretend};
 
-const RED: Look = Look::One {
-    color: Color {
-        red: 255,
-        green: 0,
-        blue: 0,
-    },
-    brightness: 100,
-};
 const TRIES: usize = 5;
-
-type Told = Arc<Mutex<Vec<Exchange>>>;
-
-fn devices(pretend: &Pretend) -> Devices {
-    Computer::with(std::slice::from_ref(pretend))
-}
-
-fn open_with(pretend: &Pretend, usb: UsbId, stop: &Stop) -> (Session<ReadOnly>, Told) {
-    let told = Told::default();
-    let into = told.clone();
-    let tell = Arc::new(move |exchange| into.lock().expect("a list").push(exchange));
-    let lease = devices(pretend).lease(usb).expect("free");
-    let session = Session::open(&lease, stop, tell).expect("open");
-    (session, told)
-}
-
-fn open(pretend: &Pretend, usb: UsbId) -> Session<ReadOnly> {
-    open_with(pretend, usb, &Stop::new()).0
-}
-
-fn writing(pretend: &Pretend, stop: &Stop) -> (Session<ReadWrite>, Told) {
-    let (mut session, told) = open_with(pretend, KEYBOARD, stop);
-    session.firmware().expect("a firmware");
-    match session.unlock() {
-        May::Write(session) => (session, told),
-        May::Read(_) => panic!("still read only"),
-    }
-}
 
 fn gone() -> Trouble {
     Trouble::Send(SendError::Failed(Failure::Gone))
@@ -352,8 +314,8 @@ fn a_stop_never_leaves_a_frame_that_goes_on_later() {
         let keyboard = keyboard([1, 3]);
         let stop = Stop::new();
         let (stops, count) = (stop.clone(), AtomicUsize::new(0));
-        let tell = Arc::new(move |_| {
-            if count.fetch_add(1, Ordering::SeqCst) == packet + 1 {
+        let tell = Arc::new(move |news| {
+            if is_sent(&news) && count.fetch_add(1, Ordering::SeqCst) == packet + 1 {
                 stops.stop();
             }
         });
@@ -399,8 +361,8 @@ fn a_stop_halfway_a_color_leaves_the_rest_unsent() {
     let keyboard = keyboard([1, 3]);
     let stop = Stop::new();
     let (stops, count) = (stop.clone(), AtomicUsize::new(0));
-    let tell = Arc::new(move |_| {
-        if count.fetch_add(1, Ordering::SeqCst) == 4 {
+    let tell = Arc::new(move |news| {
+        if is_sent(&news) && count.fetch_add(1, Ordering::SeqCst) == 4 {
             stops.stop();
         }
     });
@@ -420,7 +382,7 @@ fn a_program_of_razer_that_starts_halfway_stops_the_next_step_only() {
     let computer = Computer::new(std::slice::from_ref(&keyboard));
     let told = Told::default();
     let into = told.clone();
-    let tell = Arc::new(move |exchange| into.lock().expect("a list").push(exchange));
+    let tell = Arc::new(move |news| into.lock().expect("a list").push(news));
     let lease = computer.devices().lease(KEYBOARD).expect("free");
     let mut session = Session::open(&lease, &Stop::new(), tell).expect("open");
     session.firmware().expect("a firmware");
@@ -445,8 +407,8 @@ fn a_program_of_razer_that_starts_halfway_a_frame_ends_the_session() {
         let keyboard = keyboard([1, 3]);
         let computer = Computer::new(std::slice::from_ref(&keyboard));
         let (starts, count) = (computer.clone(), AtomicUsize::new(0));
-        let tell = Arc::new(move |_| {
-            if count.fetch_add(1, Ordering::SeqCst) == packet {
+        let tell = Arc::new(move |news| {
+            if is_sent(&news) && count.fetch_add(1, Ordering::SeqCst) == packet {
                 starts.starts("RazerAppEngine.exe");
             }
         });
@@ -480,39 +442,63 @@ fn a_session_that_goes_lets_the_device_go() {
 }
 
 #[test]
-fn every_packet_and_answer_is_told() {
-    let keyboard = keyboard([1, 3]);
-    let (mut session, told) = writing(&keyboard, &Stop::new());
-    session.information().expect("answers");
-    session.show(&[("keys", RED)]).expect("red");
-    let told = told.lock().expect("a list");
-    let sent: Vec<Packet> = told.iter().map(|one| one.packet.clone()).collect();
-    assert_eq!(sent, keyboard.sent());
-    for one in &told[..5] {
-        let answer = answered(one.packet.bytes(), [1, 3]);
-        assert_eq!(one.heard, Ok(Heard::Answer(answer)));
+fn a_firmware_of_the_wrong_size_unlocks_nothing() {
+    for size in [0, 1, 3] {
+        let keyboard = keyboard([1, 3]);
+        keyboard.answers(move |question| {
+            let mut other = question.to_vec();
+            other[6] = size;
+            answer(&other, 2, &[1, 3])
+        });
+        let mut session = open(&keyboard, KEYBOARD);
+        let wrong = Err(Trouble::Answer(Wrong::Size));
+        assert_eq!(session.information(), wrong, "{size}");
+        assert!(matches!(session.unlock(), May::Read(_)));
+        assert_eq!(keyboard.sent().len(), 1);
     }
-    assert!(told[5..].iter().all(|one| one.heard == Ok(Heard::Nothing)));
 }
 
 #[test]
-fn what_another_program_asked_is_not_told_on() {
+fn a_device_that_says_it_timed_out_is_asked_nothing_more() {
+    for (status, why) in [(4, Wrong::TimedOut), (3, Wrong::Failed)] {
+        for at in 0..4 {
+            let keyboard = keyboard([1, 3]);
+            let mut asked = 0;
+            keyboard.answers(move |question| {
+                asked += 1;
+                if asked == at + 1 {
+                    return answer(question, status, &[]);
+                }
+                answered(question, [1, 3])
+            });
+            let mut session = open(&keyboard, KEYBOARD);
+            let ended = Err(Trouble::Answer(why));
+            assert_eq!(session.information(), ended, "{why:?} {at}");
+            assert_eq!(session.information(), ended);
+            assert_eq!(keyboard.sent().len(), at + 1);
+        }
+    }
+}
+
+#[test]
+fn an_answer_after_somebody_gave_up_ends_the_session() {
     let keyboard = keyboard([1, 3]);
-    let secret = b"PM1234H56789";
-    keyboard.answers(move |question| {
-        let mut serial = question.to_vec();
-        serial[8] = 0x82;
-        answer(&serial, 2, secret)
+    keyboard.fault_at(3, Fault::CancelNeverEnds);
+    let stop = Stop::new();
+    let (mut session, told) = writing(&keyboard, &stop);
+    let device = keyboard.clone();
+    let waits = std::thread::spawn(move || {
+        let late = Err(Trouble::Send(SendError::TooLate));
+        assert_eq!(session.information(), late);
+        assert_eq!(session.show(&[("keys", RED)]), late);
     });
-    let (mut session, told) = open_with(&keyboard, KEYBOARD, &Stop::new());
-    let wrong = Trouble::Answer(Wrong::AnotherQuestion);
-    assert_eq!(session.firmware(), Err(wrong));
-    let told = told.lock().expect("a list");
-    let start = vec![0, 2, 0xff, 0, 0, 0, 2, 0, 0x82];
-    let heard = Heard::Wrong {
-        why: Wrong::AnotherQuestion,
-        start,
-        length: 91,
-    };
-    assert_eq!(told[0].heard, Ok(heard));
+    while device.steps() < 4 {
+        std::thread::yield_now();
+    }
+    stop.give_up();
+    device.let_go();
+    waits.join().expect("no more packets");
+    assert_eq!(keyboard.sent().len(), 2);
+    let told = exchanges(&told);
+    assert_eq!(told[1].heard, Err(SendError::TooLate));
 }
