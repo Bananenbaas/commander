@@ -153,7 +153,7 @@ date = "2026-12-24"
 rule = 3
 place = "internal/gui/web/app.js"
 what = "lines"
-number = 1100
+number = 1050
 reason = "Not split yet; the window is split page by page, after the check in a real browser is there. Raised from 4050 to 4100: It came with the code of 0.3.0-beta.3"
 date = "2026-12-24"
 
@@ -705,7 +705,7 @@ date = "2026-12-24"
 rule = 4
 place = "internal/gui/web/app.js"
 what = "device g703"
-number = 15
+number = 2
 reason = "The window still knows the devices it was built for; it moves to the device's page in the split. Raised from 13 to 15: It came with the code of 0.3.0-beta.3"
 date = "2026-12-24"
 

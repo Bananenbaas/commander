@@ -98,8 +98,7 @@
 
   function takeState(state, readAll) {
     var before = stateNow() ? withoutProgress(stateNow()) : "";
-    var mouseWas = !!(device("g703") && device("g703").connected);
-    var refusedWas = refusedLines("g703").join(" ");
+    var mouseWas = mousePage.before();
     told.takeState(rowOrder.hold(state));
     places.arrived();
     receivePlugins(state.plugins);
@@ -119,16 +118,7 @@
     }
     render();
     refreshEditors();
-    // The mouse page reads the mouse again when Commander has just
-    // found or lost it, or says something else about its firmware.
-    var mouseIs = !!(device("g703") && device("g703").connected);
-    var refusedNow = refusedLines("g703").join(" ") !== refusedWas;
-    if (mousePg && mousePg.node.isConnected && refusedNow) {
-      mousePg.draw();
-    }
-    if (mousePg && app.page === "g703" && (readAll || refusedNow || mouseWas !== mouseIs)) {
-      mousePg.refresh();
-    }
+    mousePage.stateCame(mouseWas, readAll);
     var game = gamePages.editor();
     if (readAll && game && game.node.isConnected) {
       game.readLists();
@@ -366,10 +356,7 @@
       putSavedAway();
       render();
       refreshDefaults();
-      // The mouse page reads the mouse on every visit.
-      if (page === "g703" && mousePg) {
-        mousePg.refresh();
-      }
+      mousePage.visited(page);
     };
     whenSaved(go);
   }
@@ -511,12 +498,6 @@
   // The Advanced tab is no editor: it has nothing to save.
   var defaultsTab = null;
   var defaultsPanel = el("div", "tabpanel");
-  // The G703's page: its three tabs are one editor.
-  var mousePg = null;
-  // The pages of the device modules, by id, each made the first time it
-  // is shown: a module that is off never gets its page. Each page is one
-  // editor. The page scripts register in window.CommanderPages.
-  var modulePgs = {};
 
   // kb7Editors are the KB7 page's editors there are, with the tab each sits
   // in.
@@ -543,21 +524,14 @@
     if (game) {
       out.push({ ed: game, tab: "", panel: null, label: game.name(), isSent: true });
     }
-    if (mousePg) {
-      out.push({ ed: mousePg, tab: "", panel: null, page: mousePg.id, label: deviceName(mousePg.id) });
-    }
-    Object.keys(modulePgs).forEach(function (id) {
-      var m = moduleOf(id);
-      out.push({ ed: modulePgs[id], tab: "", panel: null, page: id, label: m ? str(m.name) : id });
-    });
-    return out;
+    return out.concat(mousePage.editors(), modulePages.editors());
   }
 
   // refreshEditors has the editors read their data again. The mouse page
   // reads the mouse itself, which takes a moment: it is not asked here.
   function refreshEditors() {
     editors().forEach(function (e) {
-      if (e.ed !== mousePg) {
+      if (e.ed !== mousePage.editor()) {
         e.ed.refresh();
       }
     });
@@ -813,26 +787,6 @@
     return out;
   }
 
-  // mousePage is the G703's page: its heading with the mouse's name and
-  // the line the page gives, Rename as on every device module's page, then
-  // the page.
-  function mousePage() {
-    var out = head(deviceName("g703"), mousePg ? mousePg.lead() : "");
-    if (!mousePg) {
-      out.push(el("p", "note error", "Could not load " + deviceInSentence("g703") + " page."));
-      return out;
-    }
-    if (moduleOf("g703")) {
-      out.push(rename.row("g703"));
-    }
-    out = rename.beside(out);
-    if (!mousePg.node.isConnected) {
-      mousePg.draw();
-    }
-    out.push(mousePg.node);
-    return out;
-  }
-
   var rename = window.CommanderRename.create({
     el: el, str: str, button: button, noteLine: noteLine, run: run, render: render, moduleOf: moduleOf,
     deviceName: deviceName,
@@ -840,16 +794,6 @@
     onModules: told.takeModules,
     onTyped: unsaved.onTyped
   });
-
-  // modulePg is the page of the device module with this id, made the
-  // first time it is asked for; null when no page script registered it.
-  function modulePg(id) {
-    var pages = window.CommanderPages || {};
-    if (!modulePgs[id] && pages.hasOwnProperty(id)) {
-      modulePgs[id] = pages[id].create(pageApi());
-    }
-    return modulePgs[id] || null;
-  }
 
   // pageApi is what a device module's page gets from the window.
   function pageApi() {
@@ -867,22 +811,22 @@
     };
   }
 
-  // modulePage is a device module's page: its heading with the device's
-  // name and the page's line, then the page.
-  function modulePage(id) {
-    var m = moduleOf(id);
-    var name = m ? str(m.name) : id;
-    var pg = modulePg(id);
-    if (!pg) {
-      return head(name);
+  var mousePage = window.CommanderMousePage.create({
+    el: el, head: head, rename: rename, device: device, moduleOf: moduleOf, refusedLines: refusedLines,
+    deviceName: deviceName, deviceInSentence: deviceInSentence,
+    page: function () { return app.page; },
+    api: {
+      call: call, save: calls.save, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
+      tabBar: tabBar, advancedTab: advancedTab, setWork: setMouseWork, keys: window.CommanderKeys,
+      names: NAMES, problemNotice: notices.problem, refusedNotice: refusedNotice, awayNotice: awayNotice,
+      state: stateNow
     }
-    var out = head(name, pg.lead());
-    out.push(rename.row(id));
-    out = rename.beside(out);
-    pg.draw();
-    out.push(pg.node);
-    return out;
-  }
+  });
+
+  var modulePages = window.CommanderModulePages.create({
+    str: str, head: head, rename: rename, moduleOf: moduleOf, api: pageApi,
+    pages: function () { return window.CommanderPages || {}; }
+  });
 
   var gamePages = window.CommanderGamePage.create({
     el: el, str: str, main: main, call: call, save: calls.save, render: render, plainError: plainError, names: NAMES,
@@ -971,9 +915,9 @@
     } else if (page === "kb7" && listed("kb7")) {
       out = kb7Page();
     } else if (page === "g703" && mouseListed()) {
-      out = mousePage();
+      out = mousePage.draw();
     } else if (moduleOf(page) && listed(page)) {
-      out = modulePage(page);
+      out = modulePages.draw(page);
     } else {
       // The page cannot show (its device is off or not known): the page
       // the window opens on, which always can.
@@ -1003,14 +947,7 @@
         e.ed.stopRecording();
       }
     });
-    if (mousePg && out.indexOf(mousePg.node) < 0) {
-      mousePg.stopRecording();
-    }
-    // A question in a dialog over the window goes with the page it asks
-    // about, as a box in that page did.
-    if (mousePg && !mousePg.node.isConnected) {
-      mousePg.leave();
-    }
+    mousePage.drawn(out);
     if (defaultsTab && !defaultsTab.node.isConnected) {
       defaultsTab.leave();
     }
@@ -1019,12 +956,7 @@
       game.leave();
     }
     settingsPage.drawn();
-    Object.keys(modulePgs).forEach(function (id) {
-      var pg = modulePgs[id];
-      if (out.indexOf(pg.node) < 0) {
-        pg.stopRecording();
-      }
-    });
+    modulePages.drawn(out);
     closing.askIn(asks ? unsaved.bar : null);
     pollMixer(out.indexOf(mixerPanel) >= 0);
   }
@@ -1185,14 +1117,7 @@
       state: stateNow
     });
   }
-  if (window.CommanderMouse) {
-    mousePg = window.CommanderMouse.create({
-      call: call, save: calls.save, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
-      tabBar: tabBar, advancedTab: advancedTab, setWork: setMouseWork, keys: window.CommanderKeys,
-      names: NAMES, problemNotice: notices.problem, refusedNotice: refusedNotice, awayNotice: awayNotice,
-      state: stateNow
-    });
-  }
+  mousePage.start();
   if (window.CommanderDefaults) {
     defaultsTab =window.CommanderDefaults.create({
       call: call, el: el, plainError: plainError, sentences: sentences, names: NAMES, capital: capital,
@@ -1214,9 +1139,7 @@
   window.addEventListener("focus", function () {
     if (app.started) {
       refreshEditors();
-      if (mousePg && app.page === "g703") {
-        mousePg.refresh();
-      }
+      mousePage.focused();
       refreshDefaults();
     }
   });

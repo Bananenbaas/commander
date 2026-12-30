@@ -91,6 +91,13 @@ What the scripts of the window need you to know. Scripts without a section here 
 - `idOf` keeps a page whose game profile isn't in the state while `games.js` still shows it.
 - `failedLine` tells of a copy that failed while another page was open. It goes when that page is left.
 
+## modulepages.js and mousepage.js
+
+- `modulepages.js` has the page of every device module: its heading, Rename, and the page that the device's own script registered. That page is made the first time it's opened, with what `pageApi` in `app.js` gives, and stays.
+- `mousepage.js` does the same for the G703, which isn't a page of a device module yet. The page is made when the window opens.
+- The G703 is read when its page opens, when the window gets the focus, and when Commander found or lost it or says something else about its firmware. Each read takes a moment, so another state doesn't start one. `before` keeps what `stateCame` compares with.
+- `drawn` ends a recording of keys on a page that no longer shows, and closes the question of the G703's page.
+
 ## sidebar.js
 
 - `renderNav` draws every row anew. `drawNavStatus` changes only the lines and the spoken state of the devices' rows, for a state in which nothing else changed.
