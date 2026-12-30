@@ -4,6 +4,8 @@
 
 mod common;
 
+use std::path::Path;
+
 use common::{BASILISK, BLACKWIDOW, packets, printed};
 use family_razer::packet::{Color, paint};
 use family_razer::{Group, NoChecks, RazerGate, checks, descriptions};
@@ -52,6 +54,18 @@ fn every_description_is_a_model_and_stands_there_once() {
             assert_ne!(description.id, other.id);
             assert!(!description.usb.iter().any(|id| other.usb.contains(id)));
         }
+    }
+}
+
+#[test]
+fn the_evidence_of_every_model_is_there() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    for description in descriptions() {
+        assert!(
+            root.join(&description.evidence).is_file(),
+            "{}",
+            description.id
+        );
     }
 }
 

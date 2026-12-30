@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+use crate::tree;
+
+const LICENSE: &str = "SPDX-License-Identifier: GPL-2.0-or-later";
+const MOST_LINES: usize = 600;
+const OPENS_A_DEVICE: &[&str] = &[
+    "std::fs",
+    "std::os",
+    "std::net",
+    "std::process",
+    "extern \"",
+];
+
+fn problems(path: &str, text: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut wrong = |what: &str| found.push(format!("{path} {what}"));
+    if !text.lines().next().is_some_and(|l| l.ends_with(LICENSE)) {
+        wrong("has no license line");
+    }
+    if text.contains(['\u{2013}', '\u{2014}']) {
+        wrong("has a long dash");
+    }
+    if !path.ends_with(".rs") {
+        return found;
+    }
+    if text.lines().skip(1).any(is_comment) {
+        wrong("has a comment");
+    }
+    if text.lines().filter(|l| !l.trim().is_empty()).count() > MOST_LINES {
+        wrong("is too long");
+    }
+    if path.starts_with("crates/standards/") {
+        return found;
+    }
+    for word in OPENS_A_DEVICE.iter().filter(|word| text.contains(**word)) {
+        wrong(&format!("has {word}"));
+    }
+    let family = path.starts_with("crates/family-");
+    let gate = family && path.ends_with("/src/gate.rs");
+    if gate && (text.contains("packet::") || text.contains("::packet")) {
+        wrong("uses the packets it has to check");
+    }
+    if text.contains(" Gate for ") && !gate && !path.contains("/tests/") {
+        wrong("makes a gate outside of a gate.rs");
+    }
+    found
+}
+
+fn is_comment(line: &str) -> bool {
+    let start = line.trim_start();
+    start.starts_with("//") || start.starts_with("/*") || line.contains(concat!(" /", "/ "))
+}
+
+#[test]
+fn every_file_keeps_to_the_rules() {
+    let found: Vec<String> = tree::files()
+        .iter()
+        .flat_map(|file| problems(&file.path, &file.text))
+        .collect();
+    assert_eq!(found, Vec::<String>::new());
+}
+
+#[test]
+fn a_mistake_in_a_file_is_found() {
+    let gate = "crates/family-x/src/gate.rs";
+    let good = format!("// {LICENSE}\n\nimpl Gate for X {{}}\n");
+    assert_eq!(problems(gate, &good), Vec::<String>::new());
+    let lib = "crates/family-x/src/lib.rs";
+    for (path, more) in [
+        (gate, "use crate::packet;"),
+        (gate, "let a = packet::paint();"),
+        (lib, ""),
+        (lib, "use std::fs;"),
+        (lib, "std::os::windows::fs::OpenOptionsExt"),
+        (lib, "    /\u{2f} why"),
+        (lib, "let a = 1; /\u{2f} why"),
+        (lib, "\u{2014}"),
+        ("crates/hid/src/lib.rs", ""),
+    ] {
+        assert!(
+            !problems(path, &format!("{good}{more}")).is_empty(),
+            "{more}"
+        );
+    }
+    assert!(!problems(gate, "impl Gate for X {}").is_empty());
+    let long = format!("{good}{}", "let a = 1;\n".repeat(MOST_LINES));
+    assert!(!problems(gate, &long).is_empty());
+}
