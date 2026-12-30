@@ -13,34 +13,45 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/proto"
 )
 
+type inSet struct{ set, bank int }
+
 type lateAnswer struct {
-	at        time.Time
-	bank, set int
+	at time.Time
+	of inSet
 }
 
 type lateBoard struct {
 	*device.Fake
-	late  map[[2]int]time.Duration
-	set   int
-	bank  int
-	queue []lateAnswer
-	read  map[[2]int]bool
-	early []string
+	late   map[inSet]time.Duration
+	never  map[inSet]bool
+	last   inSet
+	wrote  time.Time
+	queue  []lateAnswer
+	read   map[inSet]bool
+	early  []string
+	starts []time.Time
+}
+
+func newLateBoard(late map[inSet]time.Duration) *lateBoard {
+	return &lateBoard{Fake: &device.Fake{}, late: late, never: map[inSet]bool{}, read: map[inSet]bool{}}
 }
 
 func (b *lateBoard) WriteStream(f [64]byte) error {
-	last := [2]int{b.set, b.bank}
-	if b.bank != 0 && !b.read[last] && b.late[last] == 0 {
-		b.early = append(b.early, fmt.Sprintf("set %d bank %d", b.set, b.bank))
+	if b.last.bank != 0 && !b.read[b.last] && time.Since(b.wrote) < 100*time.Millisecond {
+		b.early = append(b.early, fmt.Sprintf("after set %d bank %d", b.last.set, b.last.bank))
 	}
-	if b.bank = int(f[1]); b.bank == 1 {
-		b.set++
+	b.last.bank, b.wrote = int(f[1]), time.Now()
+	if b.last.bank == 1 {
+		b.last.set++
+		b.starts = append(b.starts, b.wrote)
 	}
 	wait := 2 * time.Millisecond
-	if d := b.late[[2]int{b.set, b.bank}]; d > 0 {
+	if d := b.late[b.last]; d > 0 {
 		wait = d
 	}
-	b.queue = append(b.queue, lateAnswer{time.Now().Add(wait), b.bank, b.set})
+	if !b.never[b.last] {
+		b.queue = append(b.queue, lateAnswer{b.wrote.Add(wait), b.last})
+	}
 	return b.Fake.WriteStream(f)
 }
 
@@ -58,16 +69,24 @@ func (b *lateBoard) ReadStream(wait time.Duration) ([64]byte, error) {
 	a := b.queue[next]
 	b.queue = append(b.queue[:next], b.queue[next+1:]...)
 	time.Sleep(time.Until(a.at))
-	b.read[[2]int{a.set, a.bank}] = true
-	return lightAck(byte(a.bank)), nil
+	b.read[a.of] = true
+	return lightAck(byte(a.of.bank)), nil
+}
+
+func nextSet(k *KB) error {
+	time.Sleep(33 * time.Millisecond)
+	for !k.LightsReady() {
+		time.Sleep(33 * time.Millisecond)
+	}
+	return k.StreamLights(new(proto.LightPayload))
 }
 
 func TestStreamLightsDropsAnAnswerThatComesTooLate(t *testing.T) {
 	for bank := 1; bank <= 6; bank++ {
-		for _, late := range []time.Duration{101 * time.Millisecond, 135 * time.Millisecond, 200 * time.Millisecond, 310 * time.Millisecond} {
+		for _, late := range []time.Duration{101 * time.Millisecond, 135 * time.Millisecond, 145 * time.Millisecond, 146 * time.Millisecond, 147 * time.Millisecond, 200 * time.Millisecond, 310 * time.Millisecond, 390 * time.Millisecond} {
 			t.Run(fmt.Sprintf("bank %d after %v", bank, late), func(t *testing.T) {
 				synctest.Test(t, func(t *testing.T) {
-					b := &lateBoard{Fake: &device.Fake{}, late: map[[2]int]time.Duration{{1, bank}: late}, read: map[[2]int]bool{}}
+					b := newLateBoard(map[inSet]time.Duration{{1, bank}: late})
 					k := New(b)
 					start := time.Now()
 					err := k.StreamLights(new(proto.LightPayload))
@@ -85,17 +104,19 @@ func TestStreamLightsDropsAnAnswerThatComesTooLate(t *testing.T) {
 					if took := time.Since(start); took > 115*time.Millisecond {
 						t.Errorf("the set held the loop for %v", took)
 					}
-					for set := 2; set <= 12; set++ {
-						time.Sleep(33 * time.Millisecond)
-						if err := k.StreamLights(new(proto.LightPayload)); err != nil {
+					for set := 2; set <= 30; set++ {
+						if err := nextSet(k); err != nil {
 							t.Errorf("set %d: %v", set, err)
 						}
 					}
 					if len(b.early) > 0 {
 						t.Errorf("written on before their own answer: %v", b.early)
 					}
-					if n := len(b.Frames()); n != 72 {
-						t.Errorf("%d frames written, want 72", n)
+					if rest := b.starts[1].Sub(b.starts[0]); rest > max(late, 120*time.Millisecond)+100*time.Millisecond {
+						t.Errorf("the next set came %v after the one with the late answer", rest)
+					}
+					if n := len(b.Frames()); n != 180 {
+						t.Errorf("%d frames written, want 180", n)
 					}
 				})
 			})
@@ -103,31 +124,70 @@ func TestStreamLightsDropsAnAnswerThatComesTooLate(t *testing.T) {
 	}
 }
 
+func TestLateAnswerNextToTheOneOfALaterSet(t *testing.T) {
+	for late := 101 * time.Millisecond; late < 400*time.Millisecond; late += time.Millisecond {
+		synctest.Test(t, func(t *testing.T) {
+			b := newLateBoard(map[inSet]time.Duration{{1, 1}: late})
+			k := New(b)
+			k.StreamLights(new(proto.LightPayload))
+			for range 12 {
+				if err := nextSet(k); err != nil {
+					t.Errorf("late by %v: %v", late, err)
+				}
+			}
+			if len(b.early) > 0 {
+				t.Errorf("late by %v: written on before their own answer: %v", late, b.early)
+			}
+		})
+	}
+}
+
+func TestAnswerThatNeverComes(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		b := newLateBoard(nil)
+		b.never[inSet{1, 4}] = true
+		k := New(b)
+		k.StreamLights(new(proto.LightPayload))
+		for range 3 {
+			if err := nextSet(k); err != nil {
+				t.Error(err)
+			}
+		}
+		if rest := b.starts[1].Sub(b.starts[0]); rest < 400*time.Millisecond || rest > 450*time.Millisecond {
+			t.Errorf("the next set came after %v, want 0.4 s after the bank that wasn't answered", rest)
+		}
+		if rest := b.starts[2].Sub(b.starts[1]); rest > 50*time.Millisecond {
+			t.Errorf("the set after that came after %v", rest)
+		}
+	})
+}
+
 func TestAnswersOfASilentSetAreDroppedMuchLater(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		b := &lateBoard{Fake: &device.Fake{}, late: map[[2]int]time.Duration{}, read: map[[2]int]bool{}}
+		late := map[inSet]time.Duration{}
 		for bank := 1; bank <= 6; bank++ {
-			b.late[[2]int{1, bank}] = 900 * time.Millisecond
+			late[inSet{1, bank}] = 900 * time.Millisecond
 		}
+		b := newLateBoard(late)
 		k := New(b)
 		if err := k.StreamLights(new(proto.LightPayload)); !errors.Is(err, ErrStreamSilent) {
 			t.Fatalf("err = %v, want ErrStreamSilent", err)
 		}
 		time.Sleep(2500 * time.Millisecond)
 		for range 2 {
-			if err := k.StreamLights(new(proto.LightPayload)); err != nil {
+			if err := nextSet(k); err != nil {
 				t.Error(err)
 			}
 		}
-		if len(b.early) > 0 || !k.lateUntil.IsZero() {
-			t.Errorf("written on before their own answer: %v; late answers until %v", b.early, k.lateUntil)
+		if len(b.early) > 0 {
+			t.Errorf("written on before their own answer: %v", b.early)
 		}
 	})
 }
 
 func TestAnswersInTimeAreNotMissed(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		b := &lateBoard{Fake: &device.Fake{}, late: map[[2]int]time.Duration{{1, 2}: 39 * time.Millisecond, {1, 6}: 99 * time.Millisecond}, read: map[[2]int]bool{}}
+		b := newLateBoard(map[inSet]time.Duration{{1, 2}: 39 * time.Millisecond, {1, 6}: 99 * time.Millisecond})
 		if err := New(b).StreamLights(new(proto.LightPayload)); err != nil {
 			t.Fatal(err)
 		}

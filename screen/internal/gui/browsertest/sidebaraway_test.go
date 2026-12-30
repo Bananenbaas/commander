@@ -13,7 +13,7 @@ func init() {
 	notCompared = append(notCompared,
 		"TestOnlyConnectedDevicesInTheSidebar", "TestDevicesThatNeedAttentionStay", "TestSwitchForDevicesThatAreNotConnected", "TestOpenPageOfADeviceThatGoesAway",
 		"TestFocusOnARowThatGoes", "TestMenuOfARowThatGoes", "TestOrderWithDevicesThatDoNotShow", "TestPageTheWindowOpensOn", "TestOtherListsKeepEveryDevice",
-		"TestDevicesFoundAtTheStart", "TestLoopThatStartsAgain", "TestLayoutOfTheSidebarSwitch", "TestSwitchInAContrastTheme")
+		"TestDevicesFoundAtTheStart", "TestLoopThatStartsAgain", "TestLayoutOfTheSidebarSwitch", "TestSwitchInAContrastTheme", "TestDeviceThatFails")
 }
 
 const (
@@ -371,4 +371,52 @@ func TestSwitchInAContrastTheme(t *testing.T) {
 	if off.Knob < 3 || on.Knob < 3 || off.Edge < 3 || on.Edge < 3 || off.Left == on.Left {
 		t.Errorf("the switch is %+v when off and %+v when on", off, on)
 	}
+}
+
+func TestDeviceThatFails(t *testing.T) {
+	const reason = "The reason is in the log."
+	each(t, map[string]struct {
+		id, field, mark, notice string
+	}{
+		"motherboard":            {"motherboard", "failed", "alert: X570 AORUS MASTER error / " + reason, "Commander can't use the X570 AORUS MASTER. / " + reason},
+		"motherboard, no answer": {"motherboard", "unanswered", "alert: X570 AORUS MASTER not responding", "The X570 AORUS MASTER isn't responding."},
+		"DisplayPad":             {"displaypad", "failed", "alert: DisplayPad error / " + reason, "Commander can't use the DisplayPad. / " + reason},
+		"DisplayPad, no answer":  {"displaypad", "unanswered", "alert: DisplayPad not responding", "The DisplayPad isn't responding."},
+		"Everest Max":            {"everest", "failed", "alert: Everest Max error / " + reason, "Commander can't use the Everest Max. / " + reason},
+		"Everest Max, no answer": {"everest", "unanswered", "alert: Everest Max not responding", "The Everest Max isn't responding."},
+		"G703":                   {"g703", "failed", "alert: G703 error / " + reason, "Could not read the G703. Access is denied."},
+	}, func(t *testing.T, c struct{ id, field, mark, notice string }) {
+		p := rowsPage(t, screen{setup: onlyConnected()})
+		p.visitTab(c.id, "")
+		if c.id == "g703" {
+			p.next("mouse", object{"error": "mouse: access is denied"})
+		}
+		p.away(c.id)
+		away := p.seen().Notices
+		p.js(`(function (id, field) {
+			var s = standIn.state();
+			var d = s.devices.filter(function (d) { return d.id === id; })[0];
+			d.connected = false;
+			d[field] = true;
+			if (s[id]) { s[id].connected = false; }
+			standIn.emit("state", s);
+		}(`+text(t, c.id)+`, `+text(t, c.field)+`))`, nil)
+		p.forward(time.Second)
+		same(t, "the mark", p.seen().Marks[c.id], c.mark)
+		if c.id == "g703" {
+			same(t, "the page of the G703", strings.Join(p.seen().Errors, " / "), c.notice)
+		} else {
+			same(t, "the notices", p.seen().Notices, []string{c.notice})
+		}
+		if len(away) == 1 && away[0] == c.notice {
+			t.Error("a device that isn't connected has the same notice")
+		}
+		p.setFocus(keyed("nav:updates"))
+		p.press("Enter", 0)
+		p.forward(time.Second)
+		p.devicesNow("on another page", deviceRows)
+		p.pointAway()
+		p.rest(keyed("nav:" + c.id))
+		p.tip("of the row", map[string]string{"failed": "Error / " + reason, "unanswered": "Not responding"}[c.field])
+	})
 }

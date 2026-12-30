@@ -412,8 +412,7 @@
     }
 
     function refusalText() {
-      var refusal = api.refusedNotice(DEVICE);
-      return refusal ? refusal.textContent : "";
+      return (api.refusedNotice(DEVICE) || api.awayNotice(DEVICE)).textContent;
     }
 
     function stopDrawing() {

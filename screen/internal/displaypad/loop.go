@@ -385,10 +385,12 @@ func (l *loop) follow() {
 
 func (l *loop) connect() {
 	t, err := l.d.Open()
-	l.refusal = l.d.Judge.See(err)
+	l.weigh(err)
 	if err != nil {
 		if !errors.Is(err, ErrNotFound) {
 			l.logOnce(&l.openMsg, fmt.Sprintf("opening the DisplayPad: %v", err))
+		} else {
+			l.failed = false
 		}
 		l.report()
 		return
@@ -400,6 +402,7 @@ func (l *loop) connect() {
 	l.shown, l.bright = "", -1
 	if err := l.command(startCommand()); err != nil {
 		l.logf("the DisplayPad did not answer the start (%v); trying again in %v", err, l.d.Retry)
+		l.weigh(err)
 		l.drop()
 		l.retryAt = time.Now().Add(l.d.Retry)
 		return
@@ -417,11 +420,19 @@ func (l *loop) connect() {
 	l.sendKeys(l.file(), true)
 }
 
+func (l *loop) weigh(err error) {
+	if errors.Is(err, errNoAnswer) {
+		err = device.ErrTimeout
+	}
+	l.refusal = l.d.Judge.Weigh(err, ErrNotFound)
+}
+
 func (l *loop) fail(what string, err error) {
 	l.logf("DisplayPad: %s: %v", what, err)
 	if errors.Is(err, errNoAnswer) {
 		l.failed = true
 	}
+	l.weigh(err)
 	l.drop()
 	l.retryAt = time.Now().Add(l.d.Retry)
 }
@@ -730,6 +741,7 @@ func (l *loop) read(d time.Duration) bool {
 	}
 	if err != nil {
 		l.logf("DisplayPad: reading: %v", err)
+		l.weigh(err)
 		l.drop()
 		return true
 	}

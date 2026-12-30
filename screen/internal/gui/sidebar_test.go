@@ -24,6 +24,7 @@ var sidebarTexts = []string{
 	"Game profile: ",
 	"Battery: ",
 	"Update available: ",
+	"The reason is in the log.",
 }
 
 // replugLines are the two lines of advice for a KB7 that does not respond,

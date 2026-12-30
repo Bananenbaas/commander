@@ -27,6 +27,13 @@ const restRead = time.Millisecond
 
 const silentDump = 2
 
+const longSilence = 1800 * time.Millisecond
+
+type lateAnswers interface {
+	LightsReady() bool
+	LightsSilentFor() time.Duration
+}
+
 func (l *loop) locked() bool {
 	if l.lockHeld == nil {
 		return false
@@ -223,10 +230,16 @@ func (l *loop) frame(ctx context.Context) {
 	}
 	l.mix.owed = false
 	if l.resting() {
+		if !l.lightsReady(ctx, every) {
+			return
+		}
 		if err := l.sendRest(); err != nil {
 			l.logf("lighting the keyboard: %v; opening it again", err)
 			l.drop(ctx)
 		}
+		return
+	}
+	if !l.lightsReady(ctx, every) {
 		return
 	}
 	next := l.nextFrame.Add(every)
@@ -241,7 +254,7 @@ func (l *loop) frame(ctx context.Context) {
 			return
 		}
 		l.streamed, l.shown = true, l.active
-		if silent {
+		if silent && l.silentForLong() {
 			next = l.now().Add(quiet)
 		}
 	}
@@ -249,6 +262,22 @@ func (l *loop) frame(ctx context.Context) {
 		next = now.Add(every)
 	}
 	l.nextFrame = next
+}
+
+func (l *loop) lightsReady(ctx context.Context, every time.Duration) bool {
+	if l.silentSets > 0 && l.read(ctx, restRead) {
+		return false
+	}
+	if k, ok := l.kb.(lateAnswers); ok && !k.LightsReady() {
+		l.nextFrame = l.now().Add(every)
+		return false
+	}
+	return true
+}
+
+func (l *loop) silentForLong() bool {
+	k, ok := l.kb.(lateAnswers)
+	return !ok || k.LightsSilentFor() >= longSilence
 }
 
 func (l *loop) stream(p *proto.LightPayload) (silent bool, err error) {
@@ -300,6 +329,7 @@ func (l *loop) rest() error {
 			}
 		}
 		if !l.lightingPaused() {
+			l.waitForAnswers(deadline)
 			return l.sendRest()
 		}
 		if !l.waitForRelease(deadline) {
@@ -316,6 +346,13 @@ func (l *loop) waitForRelease(deadline time.Time) bool {
 		}
 	}
 	return false
+}
+
+func (l *loop) waitForAnswers(deadline time.Time) {
+	k, ok := l.kb.(lateAnswers)
+	for ok && !k.LightsReady() && l.now().Before(deadline) {
+		time.Sleep(min(10*time.Millisecond, deadline.Sub(l.now())))
+	}
 }
 
 func (l *loop) settle() error {

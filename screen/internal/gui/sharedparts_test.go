@@ -82,7 +82,8 @@ func TestDevicePagesShareTheirNotices(t *testing.T) {
 	for _, want := range []string{
 		`return "Saved. " + deviceAtStart(id) + " will get your changes when you connect it.";`,
 		"return deviceName(id) + NOT_CONNECTED;",
-		`return notices.away(id, [notConnectedText(id) + "."].concat(advice || []));`,
+		`return notices.problem(id, failedLines(id)) || notices.away(id, [notConnectedText(id) + "."].concat(advice || []));`,
+		`return d.failed ? ["Commander can't use " + deviceInSentence(id) + ".", IN_LOG] : [];`,
 		"savedLater: savedLaterText, folderBanner: folderBanner, problemNotice: notices.problem, refusedNotice: refusedNotice, awayNotice: awayNotice,",
 		"names: NAMES, problemNotice: notices.problem, refusedNotice: refusedNotice, awayNotice: awayNotice,",
 		"return notices.problem(id, refusedLines(id));",

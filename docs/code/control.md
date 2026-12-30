@@ -21,6 +21,12 @@
 - No call of the window takes a new symbol, picture or font outside the configuration folder: `layout.PreviewButton` and the saves in `store` refuse it, and `symbols` leaves it out of its answer. `layout` still loads a file with such a path, because a user can have written one by hand and one button must not stop a whole folder. A save lets it pass when the saved file already has it (see `store.md`), so `toPad` leaves such a button to `store`, without looking at the file. A link inside the folder counts as inside.
 - `pngAnswer` makes a picture smaller until it fits in a line of `bridge`. The large picture of a KB7 button that is all noise takes about 1.7 MB.
 
+## The G703
+
+- `mouseHere` is taken before every use of the mouse, and `noteMouse` gets it back with the
+  result. A result from before the G703 was turned off counts for nothing, because the mouse
+  can be gone by then. `checkMouse` then looks again.
+
 ## Locks
 
 - `Service.mu` is never held during a `Load` or a send. Hold it when you call `noteSaved` or `noteUnplug`, never when you call `mouseEntry`, `padEntry` or `boardEntry`: they look for the device's folder on the disk.

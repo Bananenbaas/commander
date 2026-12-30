@@ -401,6 +401,16 @@ Settings, under Devices, has the section "Sidebar" with one switch (2026-12-30):
 - while no device shows: "No devices connected yet. Devices show up here when you connect
   them."
 
+A device that is there but that Commander can't use needs attention, so it isn't "Not
+connected" (2026-12-30). When it doesn't answer, the popover says "Not responding" and its
+page "The DisplayPad isn't responding." For any other failure the popover says "Error" with
+"The reason is in the log.", and the page:
+
+- "Commander can't use the X570 AORUS MASTER." / "The reason is in the log."
+
+After a save "Saved." stands alone then. The G703's page keeps "Could not read the G703." with
+its reason.
+
 A KB7 whose control interface stops responding is **not responding**, in
 every text: the system tray tooltip and its notification, the popover.
 
