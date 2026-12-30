@@ -62,8 +62,8 @@ the log says why no devices can be found.
 - A look sends nothing. While a device is held it doesn't list all devices either. It
   looks only at the programs and the setting of Dynamic Lighting. A list is made
   again when those could not be read.
-- When the tries are used up, `resume` and a wake start them again. So does a list on
-  which the device looks different than before. A `devices_changed` without a difference
+- When the tries are used up, a wake starts them again, and so does a `resume` after a
+  `pause`. So does a list on which the device looks different than before. A `devices_changed` without a difference
   gives one more try, at least 30 s after the last one. So quick calls can't make a
   device that fails be asked more often.
 - When a second one with the same USB number is on the list, the open handle is closed. It
@@ -193,7 +193,10 @@ the number of seconds:
 COMMANDER_SEARCH=600 cargo test --offline --locked -p devices --lib -- --ignored --nocapture a_long_search
 ```
 
-It doesn't have the threads themselves, Windows, or `hands.rs`. The other tests do.
+It doesn't have the threads themselves, Windows, or `hands.rs`. The other tests do. It
+also leaves out one thing that only Commander could change: a PC that sleeps in the middle of
+a write. The time asleep counts there, so its time can be over before the first answer after
+the wake.
 
 ## The functions of Windows it uses
 

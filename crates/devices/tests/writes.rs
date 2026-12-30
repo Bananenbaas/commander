@@ -56,6 +56,7 @@ fn critical_ms_counts_the_running_write_and_each_that_waits() {
     let takes = u64::try_from(SAVE.as_millis()).unwrap();
     bench.toy.hangs_in("save");
     let ids: Vec<u64> = (1..=3).map(|rev| bench.save(U1, rev)).collect();
+    until("it writes", || bench.toy.did().last().unwrap() == "save 1");
     assert_eq!(critical(&mut bench), 3 * takes);
     bench.later(Duration::from_secs(5));
     assert_eq!(critical(&mut bench), 3 * takes - 5000);
@@ -148,6 +149,17 @@ fn a_write_that_was_begun_is_finished_when_the_program_fails() {
     assert_eq!(answer["result"], json!({"outcome": "stored"}));
     assert!(matches!(bench.go.ended(), Ended::Failed(_)));
     assert_eq!(bench.toy.did()[..2], ["open", "save 1"]);
+}
+
+#[test]
+fn a_thread_that_breaks_in_a_write_does_not_keep_a_program_that_fails() {
+    let (mut bench, save) = writing();
+    bench.toy.panics_in("save");
+    bench.breaks();
+    bench.wait_for("fault", |line| line["event"] == "fault");
+    bench.toy.goes_on();
+    assert_eq!(bench.answer(save)["result"], json!({"outcome": "unknown"}));
+    assert!(matches!(bench.go.ended(), Ended::Failed(_)));
 }
 
 #[test]

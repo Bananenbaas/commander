@@ -128,16 +128,17 @@ impl Hands {
     }
 
     fn happens(&mut self, what: Option<Incoming>) -> Option<Ended> {
+        if let Some(Incoming::Over(number, _)) = &what {
+            self.threads.remove(number);
+        }
         let now = (self.clock)();
-        match &what {
-            Some(Incoming::Claimed(Ok(devices))) => self.devices = Some(devices.clone()),
-            Some(Incoming::Done(number, _)) => {
-                if let Some(thread) = self.threads.get_mut(number) {
-                    thread.is_done();
-                }
-            }
-            Some(Incoming::Over(number, _)) => drop(self.threads.remove(number)),
-            Some(_) | None => {}
+        if let Some(Incoming::Claimed(Ok(devices))) = &what {
+            self.devices = Some(devices.clone());
+        }
+        if let Some(Incoming::Done(number, _)) = &what
+            && let Some(thread) = self.threads.get_mut(number)
+        {
+            thread.is_done();
         }
         let todo = self.router.happens(what, now);
         todo.into_iter().find_map(|one| self.does(one))

@@ -105,6 +105,7 @@ impl Go {
     }
 
     pub fn slept(&mut self, now: Instant) {
+        self.hears.clear();
         self.told = Some(now + Duration::from_secs(3));
         self.asks_at = Some(now);
     }
