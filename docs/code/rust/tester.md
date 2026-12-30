@@ -93,9 +93,3 @@ computer only for a real test, and a test of the dry run has parts that fail whe
 somebody asks for them.
 
 `COMMANDER_VERSION`, set during the build, is the version in the report.
-
-## Not tested as a whole
-
-No model here is `listed`. The way of a listed model is tested in two halves: the
-choice in `plan.rs`, and the session with a made-up model in
-`crates/family-razer/src/session_tests.rs`.

@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use common::bench::LISTS_APART;
-use common::{Go, TICK};
+use common::{Go, TICK, razer_toys};
 use devices::{Ended, Program};
 use serde_json::{Value, json};
 use sim::razer::keyboard;
@@ -55,6 +55,7 @@ impl Pc {
     fn program(&self) -> Program {
         let (devices, now) = (self.computer.devices(), self.now.clone());
         Program::new(move || Ok(devices.clone()))
+            .with_maker(razer_toys())
             .with_clock(move || *now.lock().unwrap())
             .with_tick(TICK)
     }

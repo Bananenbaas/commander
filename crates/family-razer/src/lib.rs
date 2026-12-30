@@ -27,7 +27,7 @@ pub struct WhatDoesNotCompile;
 pub use answer::{Reading, Wrong, read, taken};
 pub use family::{Group, Razer};
 pub use gate::RazerGate;
-pub use models::{NoChecks, checks, descriptions};
+pub use models::{Models, NoChecks, checks, descriptions};
 pub use session::{
     Answered, Exchange, Heard, Look, May, News, NoSession, NoTry, Session, Tell, Trouble,
     packets_of,

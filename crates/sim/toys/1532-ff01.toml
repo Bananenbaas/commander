@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+id = "razer-toy-mouse"
+maker = "Razer"
+name = "Toy Mouse"
+kind = "mouse"
+software = "razer-synapse"
+support = "reported"
+usb = ["1532:ff01"]
+firmware = ["1.2"]
+evidence = "nothing, as this device doesn't exist"
+groups = ["information", "color-frame"]
+
+[variant]
+questions = "basilisk-v3"
+frame = "1-row-of-11"
+answer_after_color = true
+
+[[collection]]
+interface = 3
+usages = ["000c:0001"]
+feature = 91
+numbered = false
+
+[[zone]]
+id = "logo"
+label = "Logo"
+rows = [0, 0]
+columns = [0, 0]
+
+[[zone]]
+id = "wheel"
+label = "Scroll wheel"
+rows = [0, 0]
+columns = [1, 1]
+
+[[zone]]
+id = "strip"
+label = "Light strip"
+rows = [0, 0]
+columns = [2, 10]

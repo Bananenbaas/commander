@@ -31,7 +31,7 @@ const HALFWAY: [(Happens, Ends, &str); 4] = [
     (
         |pc| pc.sets_lighting(None, Setting::On),
         |pc| pc.sets_lighting(None, Setting::Off),
-        "Dynamic Lighting in Windows is on for the Razer BlackWidow V4.",
+        "Dynamic Lighting in Windows is on for the Razer Toy Keyboard.",
     ),
 ];
 

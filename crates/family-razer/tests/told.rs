@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 use common::talk::{RED, devices, exchanges, is_sent, open_with, writing};
+use common::toys;
 use family_razer::{Heard, May, News, Session, Trouble, Wrong};
 use hid::{Packet, Stop};
 use sim::Computer;
@@ -40,7 +41,7 @@ fn a_no_of_the_device_is_told_with_its_first_bytes_only() {
 #[test]
 fn every_packet_and_answer_is_told() {
     let keyboard = keyboard([1, 3]);
-    let (mut session, told) = writing(&keyboard, &Stop::new());
+    let (mut session, told) = writing(&keyboard, KEYBOARD, &Stop::new());
     session.information().expect("answers");
     session.show(&[("keys", RED)]).expect("red");
     let told = exchanges(&told);
@@ -79,7 +80,7 @@ fn what_another_program_asked_is_not_told_on() {
 fn an_exchange_has_the_time_of_its_packet_and_of_its_end() {
     let keyboard = keyboard([1, 3]);
     let before = SystemTime::now();
-    let (mut session, told) = writing(&keyboard, &Stop::new());
+    let (mut session, told) = writing(&keyboard, KEYBOARD, &Stop::new());
     session.information().expect("answers");
     let mut last = before;
     for one in exchanges(&told) {
@@ -102,7 +103,7 @@ fn a_packet_that_a_stop_kept_back_is_not_told_as_sent() {
         }
     });
     let lease = devices(&keyboard).lease(KEYBOARD).expect("free");
-    let mut session = Session::open(&lease, &stop, tell).expect("open");
+    let mut session = Session::open(&toys(), &lease, &stop, tell).expect("open");
     session.firmware().expect("a firmware");
     let May::Write(mut session) = session.unlock() else {
         panic!("still read only");
@@ -123,7 +124,7 @@ fn a_change_is_told_before_its_first_packet_and_not_when_it_is_refused() {
         }
     });
     let lease = computer.devices().lease(KEYBOARD).expect("free");
-    let mut session = Session::open(&lease, &Stop::new(), tell).expect("open");
+    let mut session = Session::open(&toys(), &lease, &Stop::new(), tell).expect("open");
     session.firmware().expect("a firmware");
     let May::Write(mut session) = session.unlock() else {
         panic!("still read only");

@@ -74,7 +74,7 @@ fn a_long_gap_in_the_clock_is_a_wake() {
 
 #[test]
 fn each_device_in_use_sends_its_status_after_a_wake_also_when_it_can_do_nothing() {
-    let (wrong, paused) = (sim::razer::mouse(), keyboard([1, 3]));
+    let (wrong, paused) = (sim::razer::mouse([1, 2]), keyboard([1, 3]));
     wrong.answers(|question| sim::razer::answer(question, 5, &[]));
     let mut bench = Bench::new(&[wrong, paused]);
     bench.found();

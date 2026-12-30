@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{SyncSender, channel, sync_channel};
 use std::time::{Duration, Instant};
 
+use family_razer::Models;
 use hid::Devices;
 use wire::{End, Event, Fault, Line, Lines, Message, Report, Side, Subject, Thread};
 
@@ -48,7 +49,7 @@ impl Program {
             clock: Arc::new(Instant::now),
             tick: TICK,
             echo: false,
-            makers: vec![Arc::new(RazerMaker)],
+            makers: vec![Arc::new(RazerMaker::with(Models::built_in()))],
         }
     }
 
@@ -57,7 +58,12 @@ impl Program {
     }
 
     pub fn with_maker(mut self, maker: impl Maker + 'static) -> Self {
-        self.makers.push(Arc::new(maker));
+        let maker: Arc<dyn Maker> = Arc::new(maker);
+        let mut known = self.makers.iter_mut();
+        match known.find(|known| known.name() == maker.name()) {
+            Some(known) => *known = maker,
+            None => self.makers.push(maker),
+        }
         self
     }
 

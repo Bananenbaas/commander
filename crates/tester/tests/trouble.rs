@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use bench::{Bench, COLORS, QUESTIONS, colors, sent, yes};
 use hid::{Failure, Stop};
-use sim::razer::{answered, keyboard, mouse};
+use sim::razer::{answered, keyboard, read_only_mouse};
 use sim::{Fault, Pretend};
 
 const WAY_BACK: &str = "To get your old lighting back, unplug the keyboard and plug it in again";
@@ -45,10 +45,10 @@ fn nothing_more_is_sent_to_a_device_that_answered_too_late() {
         assert_eq!(sent(&keyboard).len(), packets, "{step}");
         let screen = bench.screen();
         for line in [
-            "The Razer BlackWidow V4 hasn't answered for 0 seconds, so the test won't send \
+            "The Razer Toy Keyboard hasn't answered for 0 seconds, so the test won't send \
              anything more. Unplug it. If nothing happens then, you can close this window. The \
              report is saved up to this point.\n",
-            "The Razer BlackWidow V4 didn't answer as expected, so the test skips this device.\n",
+            "The Razer Toy Keyboard didn't answer as expected, so the test skips this device.\n",
         ] {
             assert_eq!(screen.matches(line).count(), 1, "{step} {screen}");
         }
@@ -175,15 +175,15 @@ fn a_part_without_a_color_packet_that_went_out_is_not_started() {
 #[test]
 fn a_mouse_that_stops_answering_is_partly_read() {
     for (step, result) in [(1, "not read"), (3, "partly read"), (15, "partly read")] {
-        let mouse = mouse();
+        let mouse = read_only_mouse();
         mouse.fault_at(step, Fault::NoAnswer);
         let bench = Bench::with(&mouse);
         assert_eq!(bench.test(|_, screen| yes(screen)).code, 0);
         let report = bench.report();
-        let line = format!("Razer Basilisk V3 (1532:0099): {result}\n");
+        let line = format!("Razer Toy Read-Only Mouse (1532:ff03): {result}\n");
         assert!(report.contains(&line), "{step}");
         assert!(
-            report.contains(&format!("(1532:0099)\n  {result}\n")),
+            report.contains(&format!("(1532:ff03)\n  {result}\n")),
             "{step}"
         );
     }
@@ -212,7 +212,7 @@ fn a_color_that_is_not_taken_is_tried_once_more() {
         }
         let bench = Bench::with(&keyboard);
         assert_eq!(bench.test(|_, screen| yes(screen)).code, 0);
-        let again = "The Razer BlackWidow V4 didn't accept that color. The test will connect to \
+        let again = "The Razer Toy Keyboard didn't accept that color. The test will connect to \
                      it again and start this part over.\n";
         assert_eq!(bench.screen().matches(again).count(), 1);
         assert_eq!(
@@ -227,7 +227,7 @@ fn a_color_that_is_not_taken_is_tried_once_more() {
         assert!(
             bench
                 .screen()
-                .contains("The Razer BlackWidow V4 test is done.\n")
+                .contains("The Razer Toy Keyboard test is done.\n")
         );
     }
 }
@@ -247,7 +247,7 @@ fn a_color_that_could_not_be_sent_is_not_tried_again() {
             assert_eq!(bench.test(|_, screen| yes(screen)).code, 0);
             assert_eq!(keyboard.steps(), 2 * QUESTIONS + packet + 1, "{cause}");
             let line = format!(
-                "The test couldn't send that color to the Razer BlackWidow V4, so it skips this \
+                "The test couldn't send that color to the Razer Toy Keyboard, so it skips this \
                  part. Cause: {cause}\n"
             );
             assert_eq!(bench.screen().matches(&line).count(), 1, "{cause}");
@@ -332,7 +332,7 @@ fn a_wrong_answer_at_any_question_ends_the_test_without_a_color() {
             assert_eq!(sent(&keyboard).len(), question + 1, "{fault:?}");
             let screen = bench.screen();
             assert!(screen.contains(
-                "The Razer BlackWidow V4 didn't answer as expected, so the test skips this device."
+                "The Razer Toy Keyboard didn't answer as expected, so the test skips this device."
             ));
             let report = bench.report();
             assert!(

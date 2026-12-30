@@ -42,7 +42,7 @@ fn dynamic_lighting_holds_the_test_until_it_is_off() {
     let ended = bench.test(move |number, screen| {
         if number == FIRST_COLOR {
             assert!(
-                screen.contains("Dynamic Lighting in Windows is on for the Razer BlackWidow V4.")
+                screen.contains("Dynamic Lighting in Windows is on for the Razer Toy Keyboard.")
             );
             assert_eq!(device.steps(), 0);
         }
@@ -72,7 +72,7 @@ fn dynamic_lighting_that_is_not_set_holds_the_test_once() {
     });
     assert_eq!(ended.code, 0);
     let screen = bench.screen();
-    let line = "Dynamic Lighting in Windows may be on for the Razer BlackWidow V4.";
+    let line = "Dynamic Lighting in Windows may be on for the Razer Toy Keyboard.";
     assert_eq!(screen.matches(line).count(), 1);
     let looked = "The tester was asked to look in Windows Settings and went on.";
     assert!(bench.report().contains(looked));

@@ -9,7 +9,10 @@ use std::time::Duration;
 use bench::{
     Bench, COLORS, FIRST_COLOR, QUESTIONS, colors, packets_in, printed, sent, side_by_side, yes,
 };
-use sim::razer::{KEYBOARD, MOUSE, answer, answered, keyboard, mouse};
+use family_razer::Models;
+use sim::razer::{
+    KEYBOARD, MOUSE, answer, answered, keyboard, listed_toys, mouse, read_only_mouse,
+};
 use sim::{Computer, Fault, Pretend};
 
 fn answers(number: usize, screen: &str, special: &[(usize, &str)]) -> Option<String> {
@@ -31,7 +34,7 @@ fn a_keyboard_goes_through_its_four_colors() {
     assert_eq!(sent(&keyboard), expected.concat());
     let screen = bench.screen();
     for line in [
-        "1. Razer BlackWidow V4 (1532:0287): colors",
+        "1. Razer Toy Keyboard (1532:ff02): colors",
         "Up to 4 steps, about 2 minutes. Each step shows one color.",
         "Step 1 of 4: the key lighting turns red. Press Enter to continue, or type stop and press Enter.",
         "Step 4 of 4: the key lighting turns off. Press Enter to continue, or type stop and press Enter.",
@@ -115,13 +118,13 @@ fn an_input_that_closes_is_a_stop() {
 }
 
 #[test]
-fn a_mouse_is_only_read() {
-    let mouse = mouse();
+fn a_mouse_that_only_reads_gets_no_color() {
+    let mouse = read_only_mouse();
     let bench = Bench::with(&mouse);
     assert_eq!(bench.test(|_, screen| yes(screen)).code, 0);
     assert_eq!(sent(&mouse), printed("1532:0099", "read"));
     let screen = bench.screen();
-    assert!(screen.contains("1. Razer Basilisk V3 (1532:0099): read only"));
+    assert!(screen.contains("1. Razer Toy Read-Only Mouse (1532:ff03): read only"));
     assert!(screen.contains("The test didn't change anything on your devices."));
     let report = bench.report();
     assert!(report.contains("Version 1.2\n"));
@@ -131,13 +134,69 @@ fn a_mouse_is_only_read() {
 }
 
 #[test]
+fn a_mouse_goes_through_the_colors_of_each_part() {
+    let mouse = mouse([1, 2]);
+    let bench = Bench::with(&mouse);
+    assert_eq!(bench.test(|_, screen| yes(screen)).code, 0);
+    let expected = [printed("1532:0099", "read"), printed("1532:0099", "color")];
+    assert_eq!(sent(&mouse), expected.concat());
+    let (screen, report) = (bench.screen(), bench.report());
+    assert!(screen.contains("Up to 12 steps, about 3 minutes. Each step shows one color."));
+    for part in ["logo", "scroll wheel", "light strip"] {
+        let right = format!("  the {part}: the colors were right\n");
+        assert!(report.contains(&right), "{report}");
+    }
+    let back = packets_in(&report, " read feature report ");
+    assert_eq!(back.len(), expected.concat().len() - 1);
+    assert_eq!(report.matches("The device says: done\n").count(), 24);
+}
+
+#[test]
+fn a_mouse_with_another_firmware_is_only_read() {
+    let mouse = mouse([1, 3]);
+    let bench = Bench::with(&mouse);
+    assert_eq!(bench.test(|_, screen| yes(screen)).code, 0);
+    assert_eq!(sent(&mouse), printed("1532:0099", "read"));
+    assert!(
+        bench
+            .screen()
+            .contains("Yours has version 1.3, so no colors will change.")
+    );
+}
+
+#[test]
+fn a_listed_model_is_tried_with_colors_on_any_firmware() {
+    let listed = listed_toys();
+    let files: Vec<(&str, &str)> = listed.iter().map(|(name, text)| (*name, &**text)).collect();
+    let keyboard = keyboard([9, 9]);
+    let mut bench = Bench::with(&keyboard);
+    bench.models = Models::made_up(&files);
+    assert_eq!(bench.test(|_, screen| yes(screen)).code, 0);
+    let expected = [printed("1532:0287", "read"), printed("1532:0287", "color")];
+    assert_eq!(sent(&keyboard), expected.concat());
+    let never =
+        "Nobody has tried to change the colors of the Razer Toy Keyboard with this test yet.";
+    assert!(bench.screen().contains(never));
+}
+
+#[test]
+fn a_wrong_model_file_ends_the_test_before_a_device_is_opened() {
+    let keyboard = keyboard([1, 3]);
+    let mut bench = Bench::with(&keyboard);
+    bench.models = Models::made_up(&[("1532-ff01.toml", "")]);
+    assert_eq!(bench.test(|_, screen| yes(screen)).code, 1);
+    assert_eq!(keyboard.steps(), 0);
+    assert!(bench.report().contains("Cause: 1532-ff01.toml:\n"));
+}
+
+#[test]
 fn a_keyboard_with_another_firmware_is_only_read() {
     let keyboard = keyboard([1, 5]);
     let bench = Bench::with(&keyboard);
     assert_eq!(bench.test(|_, screen| yes(screen)).code, 0);
     assert_eq!(sent(&keyboard), printed("1532:0287", "read"));
     assert!(bench.screen().contains(
-        "The test only changes the Razer BlackWidow V4's colors if it has firmware version 1.3. \
+        "The test only changes the Razer Toy Keyboard's colors if it has firmware version 1.3. \
          Yours has version 1.5, so no colors will change."
     ));
 }
@@ -149,7 +208,7 @@ fn the_report_has_every_byte_and_ends_with_the_result() {
     bench.test(|_, screen| yes(screen));
     let report = bench.report();
     assert!(report.starts_with("Commander tester "), "{report}");
-    let end = "\n\nSummary\nRazer BlackWidow V4 (1532:0287)\n  the key lighting: the colors were \
+    let end = "\n\nSummary\nRazer Toy Keyboard (1532:ff02)\n  the key lighting: the colors were \
                right\n\nEnd of the report.\n";
     assert!(report.ends_with(end), "{report}");
     let out = packets_in(&report, " sent feature report ");
@@ -455,14 +514,14 @@ fn a_computer_without_a_known_device_ends_the_test() {
     for (computer, line) in [
         (
             Computer::new(&[]),
-            "This test doesn't work with any of your connected devices. It works with these: Razer Basilisk V3, Razer BlackWidow V4.",
+            "This test doesn't work with any of your connected devices. It works with these: Razer Toy Mouse, Razer Toy Keyboard, Razer Toy Read-Only Mouse.",
         ),
         (
             Computer::new(&[other]),
             "This test doesn't work with any of your connected devices.",
         ),
     ] {
-        let mut bench = Bench::with(&mouse());
+        let mut bench = Bench::with(&read_only_mouse());
         bench.computer = computer;
         assert_eq!(bench.test(|_, screen| yes(screen)).code, 1);
         assert!(bench.screen().contains(line));
@@ -471,7 +530,7 @@ fn a_computer_without_a_known_device_ends_the_test() {
 
 #[test]
 fn one_of_two_devices_is_chosen() {
-    let (mouse, keyboard) = (mouse(), keyboard([1, 3]));
+    let (mouse, keyboard) = (mouse([1, 2]), keyboard([1, 3]));
     let mut bench = Bench::with(&mouse);
     bench.computer = Computer::new(&[keyboard.clone(), mouse.clone()]);
     let ended = bench.test(say(&[(0, "x"), (1, "3"), (2, "0"), (3, "2")]));
@@ -491,7 +550,7 @@ fn two_of_the_same_device_hold_the_test() {
     let mut bench = Bench::with(&one);
     bench.computer = Computer::new(&[one.clone(), two.clone()]);
     let ended = bench.test(move |_, screen| {
-        if screen.contains("Two devices named Razer BlackWidow V4 are connected. Unplug one of them. Then press Enter.") {
+        if screen.contains("Two devices named Razer Toy Keyboard are connected. Unplug one of them. Then press Enter.") {
             two.unplug();
         }
         yes(screen)

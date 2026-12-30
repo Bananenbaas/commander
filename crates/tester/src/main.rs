@@ -6,6 +6,7 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::time::Duration;
 
+use family_razer::Models;
 use hid::{Devices, Failure, NotAlone, Stop, programs_of_this_computer};
 use tester::{OnDisk, Paper, Parts, Pc, Typed, start};
 
@@ -46,7 +47,7 @@ fn main() -> ExitCode {
         .skip(1)
         .map(|argument| argument.to_string_lossy().into_owned())
         .collect();
-    start(&arguments, &mut io::stdout(), || {
+    start(Models::built_in(), &arguments, &mut io::stdout(), || {
         let stop = Stop::new();
         let input = Typed::from(BufReader::new(io::stdin()), &stop);
         Parts {

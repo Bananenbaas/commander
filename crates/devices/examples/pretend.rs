@@ -5,8 +5,9 @@ use std::io::{self, BufRead, BufReader, Read};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use devices::{Ended, Program, run};
-use sim::razer::{answered, keyboard, mouse};
+use devices::{Ended, Program, RazerMaker, run};
+use family_razer::Models;
+use sim::razer::{TOYS, answered, keyboard, mouse, read_only_mouse};
 use sim::{Computer, Fault, Pretend};
 
 const SYNAPSE: &str = "RazerAppEngine.exe";
@@ -16,6 +17,7 @@ struct Stage {
     computer: Computer,
     keyboard: Pretend,
     mouse: Pretend,
+    read_only_mouse: Pretend,
     later: Arc<Mutex<Duration>>,
 }
 
@@ -36,15 +38,18 @@ fn shows_what_is_sent(device: &Pretend, name: &'static str, firmware: [u8; 2]) {
 
 impl Stage {
     fn new() -> Self {
-        let (keyboard, mouse) = (keyboard([1, 3]), mouse());
+        let (keyboard, mouse) = (keyboard([1, 3]), mouse([1, 2]));
+        let read_only_mouse = read_only_mouse();
         shows_what_is_sent(&keyboard, "keyboard", [1, 3]);
         shows_what_is_sent(&mouse, "mouse", [1, 2]);
-        keyboard.unplug();
-        mouse.unplug();
+        shows_what_is_sent(&read_only_mouse, "read_only_mouse", [1, 2]);
+        let all = [keyboard.clone(), mouse.clone(), read_only_mouse.clone()];
+        all.iter().for_each(Pretend::unplug);
         Self {
-            computer: Computer::new(&[keyboard.clone(), mouse.clone()]),
+            computer: Computer::new(&all),
             keyboard,
             mouse,
+            read_only_mouse,
             later: Arc::default(),
         }
     }
@@ -53,6 +58,7 @@ impl Stage {
         match name {
             "keyboard" => Ok(&self.keyboard),
             "mouse" => Ok(&self.mouse),
+            "read_only_mouse" => Ok(&self.read_only_mouse),
             _ => Err(format!("no device is called {name}")),
         }
     }
@@ -111,7 +117,9 @@ impl<R: BufRead> Read for Script<R> {
 fn main() -> Result<(), String> {
     let stage = Stage::new();
     let (devices, clock) = (stage.computer.devices(), stage.clone());
-    let mut program = Program::new(move || Ok(devices.clone())).with_clock(move || clock.now());
+    let mut program = Program::new(move || Ok(devices.clone()))
+        .with_maker(RazerMaker::with(Models::made_up(TOYS)))
+        .with_clock(move || clock.now());
     for argument in env::args().skip(1) {
         if argument == "--echo" {
             program = program.with_echo();

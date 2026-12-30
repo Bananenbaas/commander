@@ -11,7 +11,7 @@ use common::toy::{TOY, Toy};
 use common::{code, until};
 use hid::{Failure, Packet};
 use serde_json::{Value, json};
-use sim::razer::{KEYBOARD, MOUSE, keyboard, mouse};
+use sim::razer::{KEYBOARD, READ_ONLY_MOUSE, keyboard, mouse, read_only_mouse};
 use sim::{Fault, Pretend};
 
 const U1: (&str, u64) = ("u1", 1);
@@ -35,26 +35,41 @@ fn frames(keyboard: &Pretend) -> Vec<Vec<u8>> {
 
 #[test]
 fn each_device_with_a_model_is_found_with_its_parts() {
-    let mut bench = Bench::new(&[keyboard([1, 3]), mouse(), Toy::plug()]);
-    let mut found: Vec<Value> = (0..3).map(|_| bench.found()).collect();
+    let mut bench = Bench::new(&[
+        keyboard([1, 3]),
+        mouse([1, 2]),
+        read_only_mouse(),
+        Toy::plug(),
+    ]);
+    let mut found: Vec<Value> = (0..4).map(|_| bench.found()).collect();
     found.sort_by_key(|line| line["data"]["usb"].to_string());
     assert!(found.iter().all(|line| line["n"] == 1));
     assert_eq!(found[0]["data"]["key"], "toy");
+    let lighting = |zones: Value| {
+        json!([{"part": "lighting", "v": 1, "scope": "profile", "zones": zones,
+            "effects": [{"id": "color", "colors": 1, "brightness": true}, {"id": "off"}]}])
+    };
+    let three = json!([{"id": "logo", "label": "Logo"}, {"id": "wheel", "label": "Scroll wheel"},
+        {"id": "strip", "label": "Light strip"}]);
     assert_eq!(
         found[1]["data"],
-        json!({"key": "razer-basilisk-v3", "family": "razer", "name": "Basilisk V3",
-            "kind": "mouse", "usb": "1532:0099", "access": "read", "software": "razer-synapse",
-            "parts": []})
+        json!({"key": "razer-toy-mouse", "family": "razer", "name": "Toy Mouse",
+            "kind": "mouse", "usb": "1532:ff01", "access": "write", "software": "razer-synapse",
+            "parts": lighting(three)})
     );
     assert_eq!(
         found[2]["data"],
-        json!({"key": "razer-blackwidow-v4", "family": "razer", "name": "BlackWidow V4",
-            "kind": "keyboard", "usb": "1532:0287", "access": "write", "software": "razer-synapse",
-            "parts": [{"part": "lighting", "v": 1, "scope": "profile",
-                "zones": [{"id": "keys", "label": "Keys"}],
-                "effects": [{"id": "color", "colors": 1, "brightness": true}, {"id": "off"}]}]})
+        json!({"key": "razer-toy-keyboard", "family": "razer", "name": "Toy Keyboard",
+            "kind": "keyboard", "usb": "1532:ff02", "access": "write", "software": "razer-synapse",
+            "parts": lighting(json!([{"id": "keys", "label": "Keys"}]))})
     );
-    assert_eq!(bench.alive(), json!({"units": 3, "critical_ms": 0}));
+    assert_eq!(
+        found[3]["data"],
+        json!({"key": "razer-toy-read-only-mouse", "family": "razer",
+            "name": "Toy Read-Only Mouse", "kind": "mouse", "usb": "1532:ff03", "access": "read",
+            "software": "razer-synapse", "parts": []})
+    );
+    assert_eq!(bench.alive(), json!({"units": 4, "critical_ms": 0}));
 }
 
 #[test]
@@ -157,7 +172,7 @@ fn settings_that_do_not_fit_the_device_are_refused_and_change_nothing() {
 
 #[test]
 fn a_mouse_that_can_only_be_read_is_asked_once_per_connection() {
-    let mouse = mouse();
+    let mouse = read_only_mouse();
     let mut bench = Bench::new(std::slice::from_ref(&mouse));
     bench.found();
     bench.uses(U1);
@@ -180,12 +195,12 @@ fn a_mouse_that_can_only_be_read_is_asked_once_per_connection() {
     bench.uses(("u2", 3));
     bench.ready("u2", None);
     assert_eq!(mouse.sent().len(), 2);
-    assert!(!bench.is_free(MOUSE));
+    assert!(!bench.is_free(READ_ONLY_MOUSE));
 }
 
 #[test]
 fn a_wrong_answer_ends_the_questions_until_the_device_is_plugged_in_again() {
-    let mouse = mouse();
+    let mouse = read_only_mouse();
     mouse.answers(|question| sim::razer::answer(question, 5, &[]));
     let mut bench = Bench::new(std::slice::from_ref(&mouse));
     bench.found();
@@ -206,18 +221,54 @@ fn a_wrong_answer_ends_the_questions_until_the_device_is_plugged_in_again() {
 }
 
 #[test]
-fn a_keyboard_with_other_firmware_gets_no_color() {
-    let keyboard = keyboard([9, 9]);
-    let mut bench = Bench::new(std::slice::from_ref(&keyboard));
+fn a_device_that_gets_colors_is_refused_on_other_firmware_until_it_is_plugged_in_again() {
+    for (device, zone) in [(keyboard([9, 9]), "keys"), (mouse([9, 9]), "logo")] {
+        let mut bench = Bench::new(std::slice::from_ref(&device));
+        assert_eq!(bench.found()["data"]["access"], "write");
+        bench.uses(U1);
+        let refused = bench.state("u1", "refused");
+        assert_eq!(refused["data"]["firmware"], "9.9");
+        assert_eq!(refused["data"]["reasons"], json!([{"reason": "firmware"}]));
+        let zones = json!([{"id": zone, "effect": "off"}]);
+        let wanted = json!({"rev": 1, "parts": [{"part": "lighting", "zones": zones}]});
+        let id = bench.apply(U1, wanted);
+        assert_eq!(code(&bench.answer(id)), "refused");
+        let id = bench.tells("release", U1);
+        bench.answer(id);
+        bench.uses(("u1", 2));
+        bench.state("u1", "refused");
+        bench.later(Duration::from_secs(60));
+        assert_eq!(device.sent().len(), 1);
+        device.unplug();
+        bench.tells_all("devices_changed");
+        bench.gone("u1");
+        device.plug_in();
+        bench.tells_all("devices_changed");
+        bench.found();
+        bench.uses(("u2", 3));
+        bench.state("u2", "refused");
+        assert_eq!(device.sent().len(), 2);
+    }
+}
+
+#[test]
+fn the_parts_of_a_mouse_get_their_own_colors() {
+    let mouse = mouse([1, 2]);
+    let mut bench = Bench::new(std::slice::from_ref(&mouse));
     bench.found();
     bench.uses(U1);
-    let refused = bench.state("u1", "refused");
-    assert_eq!(refused["data"]["firmware"], "9.9");
-    assert_eq!(refused["data"]["reasons"], json!([{"reason": "firmware"}]));
-    let id = bench.apply(U1, colors(1));
-    assert_eq!(code(&bench.answer(id)), "refused");
-    bench.later(Duration::from_secs(60));
-    assert_eq!(keyboard.sent().len(), 1);
+    let zones = json!([{"id": "logo", "effect": "color", "colors": ["#ff8000"]},
+        {"id": "strip", "effect": "color", "colors": ["#010203"]}]);
+    bench.apply(
+        U1,
+        json!({"rev": 1, "parts": [{"part": "lighting", "zones": zones}]}),
+    );
+    bench.ready("u1", Some(1));
+    let sent = mouse.sent();
+    assert_eq!(sent.len(), 3);
+    assert_eq!(sent[1].bytes()[14..20], [0xff, 0x80, 0, 0, 0, 0]);
+    assert_eq!(sent[1].bytes()[20..47], [1, 2, 3].repeat(9));
+    assert_eq!(command(&sent[2]), [0x0f, 0x02]);
 }
 
 #[test]
@@ -319,7 +370,7 @@ fn a_device_that_is_lost_at_each_question_is_not_found_again_and_again() {
 #[test]
 fn another_place_in_the_list_is_not_another_device() {
     let keyboard = keyboard([1, 3]);
-    let before = mouse();
+    let before = mouse([1, 2]);
     before.unplug();
     let mut bench = Bench::lit(&[before.clone(), keyboard.clone()]);
     before.plug_in();

@@ -19,7 +19,9 @@ mod text;
 use std::io::{self, Write};
 use std::time::Duration;
 
+use family_razer::Models;
 use hid::{Devices, Failure, NotAlone, Stop};
+use model::WrongFile;
 
 pub use file::OnDisk;
 pub use input::{Input, Line, Typed};
@@ -43,10 +45,15 @@ pub struct Parts {
     pub tick: Duration,
 }
 
-pub fn start(arguments: &[String], out: &mut dyn Write, real: impl FnOnce() -> Parts) -> u8 {
+pub fn start(
+    models: Result<Models, WrongFile>,
+    arguments: &[String],
+    out: &mut dyn Write,
+    real: impl FnOnce() -> Parts,
+) -> u8 {
     match arguments {
-        [] => run::run(real(), out),
-        [only] if only == "--dry-run" => dry::run(out),
+        [] => run::run(models, real(), out),
+        [only] if only == "--dry-run" => dry::run(models, out),
         _ => {
             let _written = writeln!(out, "{}", text::USAGE);
             2

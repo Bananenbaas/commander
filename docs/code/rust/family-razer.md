@@ -24,15 +24,23 @@ What is known of the packets, with the sources, is in
 - It gives no room for an answer that is only a little different: the
   transaction, the size and every unused byte must be as in the Go code.
 - Colors are free. A lit cell counts for the model's rights, a black one doesn't.
-- `RazerGate` has no public constructor. `checks` puts it together with a model
-  from this crate, so nobody can hand it a model of their own.
+- `RazerGate` has no public constructor. `Models` puts it together with a model
+  from this crate, or with a made-up one that fits no real device. So nobody can hand
+  it a model of their own for a device that exists.
 
 ## Models
 
 - `models/` has a file per model, and `src/models.rs` the list that builds them
   in. They are read once, at the first question about a device. The evidence is in
   [`../../devices/razer/`](../../devices/razer/).
-- [`adding-a-model.md`](adding-a-model.md) says how to add one.
+- [`adding-a-model.md`](adding-a-model.md) says how to add one. Allowing colors on a model
+  touches its file, the list below and its page.
+- `Models::built_in` has those models, and `Models::made_up` takes others for a test.
+  Those can only have the numbers `1532:ff00` to `1532:ffff`. The toys in `crates/sim/toys/`
+  are such models: a mouse and a keyboard that get colors, and a mouse that only reads.
+- No test may count on what one real model may do. A test that needs a model with
+  colors, or one without, takes a toy. A test of all real models takes what it expects from
+  their files.
 - `MAY_BE_SENT_COLORS` in `src/may_change.rs` has every device that may be sent
   colors, with the firmware. It is compared each time a program reads the models.
   A model file that gives colors to another device or firmware stops all of them
