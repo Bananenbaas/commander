@@ -41,6 +41,9 @@ What is known of one device model, and what that model may be sent.
 | `Tested` | reads | its groups | its groups |
 
 - Every device starts read only, as its firmware is known only after it answered.
+- `try_out` gives a `Listed` model one group beside its reads. It refuses every
+  other model, a group that only reads, and a group for which `Family::is_stored`
+  says that the device keeps it. Only the tester may call it.
 - The firmware is compared as a whole text: `1.30` isn't `1.3`.
 - `Rights::allow` gets every cell that would light up. One cell outside the
   zones of the model refuses the whole packet. Dark cells aren't in the list: a

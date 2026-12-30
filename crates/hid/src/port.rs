@@ -81,9 +81,7 @@ impl<G: Gate> Port<G, ReadOnly> {
             }),
         }
     }
-}
 
-impl<G: Gate> Port<G, ReadOnly> {
     pub fn try_out(
         self,
         group: <G::Family as Family>::Group,

@@ -57,6 +57,30 @@ process ends.
 - Whoever starts a series says whether a stop may cut it. Nothing checks that a
   change that the device stores is sent `ToTheEnd`.
 
+## Who else has the device
+
+A port looks right before each question, each change and each series, and `open`
+looks before it opens anything. A family can't leave that out. `InUse` says what
+it found:
+
+- **The maker's program**, from the list in `programs.rs`. For Razer that is
+  `razersynapse`, `razersynapse3`, `rzsynapse` and `razerappengine`. Razer's two
+  services alone don't count.
+- **Dynamic Lighting in Windows**, for a device that has a collection for it
+  (usage page `0059`). What is set for the device goes before what is set for all.
+  "Not set" for both counts as on, with a name of its own.
+- A list or a setting that can't be read counts as in use.
+
+Within a series nobody looks again, as a series may have to go on to its end.
+
+On Windows this reads the names of the running programs and the value
+`AmbientLightingEnabled`, in `Software\Microsoft\Lighting` of the user and in the
+key of the device under it. Nothing is written.
+
+`take_not_set_as_off` is for the tester, after somebody looked in Windows
+Settings. It holds for that one lease. A PC without the page for Dynamic Lighting
+would otherwise never get past "not set".
+
 ## A transfer that doesn't end
 
 `transfer.rs` has the rule, the same for every operating system:
@@ -79,7 +103,8 @@ Input reports from before the question are thrown away first.
 ## The border
 
 `border.rs` says what an operating system must do: list the collections, open
-one, start a transfer, wait for it, cancel it, close, and hold a name. The rest
+one, start a transfer, wait for it, cancel it, close, hold a name, name the
+running programs, and read the setting of Dynamic Lighting. The rest
 of the crate knows nothing of Windows. `win/` is the side for Windows and
 `sim` a pretend one for tests. `border` is public because `sim` is another
 crate. Only `hid` and `sim` may use it, and `standards` checks that. The handle of
@@ -91,7 +116,8 @@ The unsafe code is in `win/` only:
   only when Windows no longer calls the transfer pending.
 - `hid.dll` and `cfgmgr32.dll` are loaded while the program runs, from the folder
   of Windows. That works the same with every linker. The other functions are in
-  `kernel32.dll`, which Windows never takes from another folder.
+  `kernel32.dll` and `advapi32.dll`, which Windows never takes from another
+  folder.
 - A collection that Windows keeps to itself is opened without the right to read or
   write. Feature reports still work then, as in the Go code.
 - No serial number or other text is asked of a device. A path prints as `<path>`.
@@ -106,7 +132,9 @@ On Linux everything answers `NotSupported`. A side for it has to:
   process;
 - run a feature report in a thread of its own or let `start` wait, as `hidraw` has
   no way to cancel it;
-- wake a waiting read at a stop.
+- wake a waiting read at a stop;
+- name the running programs. Until then every port says that it can't know who has
+  the device, and sends nothing.
 
 ## What nobody has measured
 
@@ -115,6 +143,9 @@ On Linux everything answers `NotSupported`. A side for it has to:
 - Windows is said to leave the report number out of its count when the reports
   have none. `What::moved` adds one for it. If that is wrong, an answer that is
   one byte short looks complete.
+- The list of programs and the setting of Dynamic Lighting were never read by this
+  code. The tests give it made-up ones, so that no test reads what runs on a
+  computer.
 - Whether a feature report can be canceled. Nothing depends on it.
 - Whether the list of collections equals that of Go. To see that, with Commander
   closed:

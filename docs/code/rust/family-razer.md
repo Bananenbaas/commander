@@ -39,12 +39,43 @@ What is known of the packets, with the sources, is in
 
 ## Answers
 
-- An answer is taken when its class, command and packets left are those of the
-  question and its status is done (`02`) or busy (`01`), as in the Go code. The
-  size byte isn't compared: the BlackWidow V4 gives another size for two of its
-  questions.
-- The Basilisk V3 said "failed" to the brightness of `00`. A session that stops
-  for good after a wrong answer must not take that as one.
+- An answer has to have the length, the checksum, the transaction, the class, the
+  command and the packets left that belong to its question. For a brightness the
+  number of the light counts too, or an old answer about the logo could pass for
+  one about the wheel. The Go code looks only at the class, the command and the
+  status. Every answer of both devices in the report of December 27, 2026 passes
+  this check. No answer to a color has ever been seen.
+- The size byte isn't compared: the BlackWidow V4 gives another size for two of
+  its questions.
+- "Failed", "timed out" and "not supported" are answers of the device itself. The
+  Basilisk V3 said "failed" to the brightness of `00`.
+
+## A session
+
+`Session` is one conversation over one port.
+
+1. `open` opens the device and sends nothing.
+2. `firmware` is the first question, whatever is asked first. A device that
+   doesn't answer it is asked nothing more.
+3. `unlock` uses the firmware that this session heard. Nobody can give it another
+   one.
+4. `information` asks the rest of the model's list, each question once.
+5. `show` gives each named part one color with a brightness, or off. Every other
+   part goes dark. There is no packet for brightness: the color itself gets
+   darker, as with the G703.
+6. Dropping the session lets the device go.
+
+- A busy device is asked again, five times at most. After a color, busy counts as
+  taken, as in the Go code.
+- After a wrong answer or a failure the session is over, for colors too. Whoever
+  wants to go on opens a new one. A program of Razer that runs doesn't end it:
+  that is asked again at the next step.
+- A stop can cut a frame. The packet that shows the frame then stays out.
+- `Tell` hears of every packet and answer, after it went through. Of an answer to
+  something else it gets the first nine bytes only. The rest could be the serial
+  number that another program just asked for.
+- `try_out` is for a model nobody tried. Only the tester may call it, see
+  [`tester.md`](tester.md).
 ## The packets of the Go code
 
 `fixtures/packets.txt` was printed by the Go code of commit 9846facf, from

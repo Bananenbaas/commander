@@ -13,6 +13,10 @@ The checks on the Rust code itself, as tests. No crate uses it.
   files are the ones to read twice.
 - `sim` may be used in tests only, so a pretend device can't end up in a program.
   A test may not ask for the devices of this computer.
+- `ONLY_THE_TESTER` has the calls that only the tester may make: `try_out` and
+  `take_not_set_as_off`. They are refused in every other file but the ones that
+  define and test them. In the tester only `main.rs` may ask for the devices of
+  this computer, and only `file.rs` may write a file.
 - Unsafe code and the comments that explain it are allowed in
   `crates/hid/src/win/` only. Every crate takes the lints of the workspace, which
   forbid unsafe code. `hid` has a copy of them that only denies it, so that one

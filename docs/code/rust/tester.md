@@ -1,0 +1,75 @@
+# tester
+
+`commander-tester` tries one connected model for somebody who has it. It is built
+from the same crates as the rest and sends through the same three checks. It is
+the only program that may try a model nobody tried.
+
+Nobody has run it on a real device yet. The maintainer reads its texts, all in
+`text.rs`, before anybody gets it.
+
+## What it does
+
+1. It waits until Commander, the device test and other programs for lights are
+   closed. Then it takes the name `Local\Commander-Devices`, so a second copy
+   waits too.
+2. It lists the connected devices that have a model here. The tester picks one.
+3. It says what it will read and which colors it will show, and waits for Enter.
+4. It reads the information.
+5. It shows red, green, blue and off on each part. It waits for Enter before each
+   of them and asks afterward what lit up.
+6. It writes how to get the old lighting back and where the report is.
+
+Typing `stop` works at every question. While something is being sent it works
+too: then the next packet stays out. Ctrl+C ends the program at once, and the
+report has no summary then.
+
+## What a model gets
+
+| Model | Gets |
+|---|---|
+| `listed` | its reads, and colors through `try_out` |
+| `reported` or `tested`, with `color-frame` | its reads, and colors if the firmware is the one of the model |
+| any other | its reads |
+
+So the Basilisk V3 is only read until its model file has `color-frame`. A group
+that the device stores can't be tried at all.
+
+## When something goes wrong
+
+- **Another program or Dynamic Lighting has the device:** it lets the device go,
+  says what to close, and waits. After Enter it connects again and starts the
+  part over. It asks only for the firmware again.
+- **Unplugged:** the same, with the request to plug it in.
+- **A color isn't taken:** it connects once more and starts the part over. The
+  second time it skips the part, and after two parts in a row the device.
+- **A wrong answer:** nothing more is sent to the device.
+- **No answer at all:** a transfer can't be taken back, so it asks to unplug the
+  device after 10 seconds.
+- **The report can't be saved:** nothing more is sent.
+
+## The report
+
+`commander-tester-<date>-<time>.txt`, beside the program, saved after every line.
+The summary goes on top at the end. Its lines have the form of the device test,
+with times in UTC.
+
+- It has no serial number, device path, user name or computer name. The program
+  never asks for a serial number. Of an answer to something else only the first
+  bytes are written. In what the tester types, the names of the user and the
+  computer and every path are left out.
+- It doesn't have the version of Windows, which the device test does write down.
+
+## A dry run
+
+`commander-tester --dry-run` prints every packet that a test would send, after
+the same checks. It opens nothing. `start` makes the parts that reach the real
+computer only for a real test, and a test of the dry run has parts that fail when
+somebody asks for them.
+
+`COMMANDER_VERSION`, set during the build, is the version in the report.
+
+## Not tested as a whole
+
+No model here is `listed`. The way of a listed model is tested in two halves: the
+choice in `plan.rs`, and the session with a made-up model in
+`crates/family-razer/src/session_tests.rs`.
