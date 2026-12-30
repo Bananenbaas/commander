@@ -123,6 +123,9 @@ const (
 	textMaybeOn   = "Dynamic Lighting in Windows may be on for the %s. Make sure it's off in Windows Settings > Personalization > Dynamic Lighting. Then press Enter. If Windows Settings doesn't have that page, just press Enter."
 	textCantCheck = "The test couldn't check whether Dynamic Lighting is on in Windows, so nothing is sent. Press Enter to try again."
 
+	textOnlyRead     = "The test only read information about this device."
+	textTriedAgain   = "The tester pressed Enter to try again."
+	textTesterSkips  = "The tester skipped the device."
 	textNoName       = "Device without a name"
 	textBrand        = "What are the brand and model of this device? Type them and press Enter. If you don't know, type ? and press Enter."
 	textNotChosen    = "Connected, but not chosen: %d"

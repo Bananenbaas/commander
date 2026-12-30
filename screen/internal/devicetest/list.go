@@ -29,6 +29,9 @@ type job struct {
 	over     bool
 	looked   bool
 	read     bool
+	unread   string
+	silent   bool
+	told     string
 	second   bool
 	works    bool
 	answers  Answers

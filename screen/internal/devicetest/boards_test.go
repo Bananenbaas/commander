@@ -461,7 +461,7 @@ func TestBoardSkipAndNewCollection(t *testing.T) {
 	b.running = []string{"MSI.CentralServer.exe"}
 	b.press("1", "", "s", "n", "")
 	b.run()
-	wants(t, "report", b.report.String(), "you chose to skip this device")
+	wants(t, "report", b.report.String(), "Skipped because MSI Center was running: MSI motherboard.")
 	if len(b.fakes) != 0 {
 		t.Error("read after skip")
 	}

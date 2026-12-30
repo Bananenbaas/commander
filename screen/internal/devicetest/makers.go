@@ -3,7 +3,6 @@
 package devicetest
 
 import (
-	"slices"
 	"strings"
 
 	"github.com/Bananenbaas/commander/screen/internal/gigabyte"
@@ -27,7 +26,6 @@ var (
 var makerPrograms = map[uint16][]Program{
 	0x046d: {
 		{Name: textGHUB, Exact: files(procs.GHub)},
-		{Name: "Logitech LampArray Service", Prefixes: []string{"logi_lamparray_service"}},
 		{Name: "Logitech Gaming Software", Exact: []string{"lcore"}},
 	},
 	0x1038:          {{Name: "SteelSeries GG", Prefixes: []string{"steelseriesgg", "steelseriesengine"}}},
@@ -41,7 +39,12 @@ var makerPrograms = map[uint16][]Program{
 	0x0db0:          msiPrograms,
 	gigabyte.Vendor: {gigabyteFusion, gigabyteCenter},
 	nzxtVendor:      nzxtPrograms,
-	razerVendor:     slices.Concat(razerPrograms, razerServices),
+	razerVendor:     razerPrograms,
+}
+
+var makerServices = map[uint16][]Program{
+	0x046d:      {{Name: "Logitech LampArray Service", Prefixes: []string{"logi_lamparray_service"}}},
+	razerVendor: razerServices,
 }
 
 func files(names []string) []string {

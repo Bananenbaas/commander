@@ -71,7 +71,7 @@ func (r *runner) alsoRunning(j *job) {
 		r.note("%s", r.outside((&BlockedError{Err: err}).Error()))
 		return
 	}
-	if found := programsIn(names, j.dev.Programs, j.dev.Background, makerPrograms[j.group[0].Vendor], generalPrograms); len(found) > 0 {
+	if found := programsIn(names, j.dev.Programs, j.dev.Background, makerPrograms[j.group[0].Vendor], makerServices[j.group[0].Vendor], generalPrograms); len(found) > 0 {
 		r.note(textAlsoRunning, strings.Join(found, ", "))
 	}
 }

@@ -194,7 +194,7 @@ func TestAPathInAnErrorStaysOutOfTheReport(t *testing.T) {
 	b.sys.Access.OpenHIDPP = func(uint16, uint16) (hidpp.Transport, error) { return nil, err }
 	b.sys.Access.OpenFeature = func(device.HIDCollection) (deviceread.FeatureTransport, error) { return nil, err }
 	b.sys.Access.OpenReports = func(device.HIDCollection) (deviceread.ReportTransport, error) { return nil, err }
-	b.press("all", "", "n", "")
+	b.press("all", "", "s", "s", "s", "s", "n", "")
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}

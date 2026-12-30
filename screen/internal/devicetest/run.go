@@ -358,95 +358,6 @@ func (r *runner) one(j *job, final bool) (aside bool, err error) {
 	return false, nil
 }
 
-func (r *runner) test(j *job, final bool) error {
-	for {
-		err := r.pass(j)
-		text := r.pauseText(j, err)
-		if text == "" {
-			return err
-		}
-		r.close(j)
-		r.note("%s Paused: %s", r.clock(), r.outside(err.Error()))
-		var blocked *BlockedError
-		unset := errors.As(err, &blocked) && blocked.Unset
-		again, err := r.pause(j, text, final)
-		if err != nil {
-			return err
-		}
-		if !again {
-			j.reason = "you chose to skip this device"
-			return errAside
-		}
-		if unset {
-			j.looked = true
-			r.note("%s", textLooked)
-			for _, l := range r.windowsLightingLines(j) {
-				r.note("%s", l)
-			}
-		}
-	}
-}
-
-func (r *runner) pauseText(j *job, err error) string {
-	var blocked *BlockedError
-	var open *openError
-	switch {
-	case errors.As(err, &blocked) && blocked.Windows && blocked.Err != nil:
-		return textCantCheck
-	case errors.As(err, &blocked) && blocked.Unset:
-		return fmt.Sprintf(textMaybeOn, j.name)
-	case errors.As(err, &blocked) && blocked.Windows:
-		return fmt.Sprintf(textTurnOff, j.name)
-	case errors.As(err, &blocked) && blocked.Err != nil:
-		return textUnchecked
-	case errors.As(err, &blocked):
-		others := slices.Clone(blocked.Programs)
-		var texts []string
-		for _, p := range j.dev.Programs {
-			if i := slices.Index(others, p.Name); i >= 0 && p.Hint != "" && slices.ContainsFunc(blocked.Files, p.is) {
-				others = slices.Delete(others, i, i+1)
-				texts = append(texts, p.Hint)
-			}
-		}
-		if len(others) > 0 {
-			them := "it"
-			if len(others) > 1 {
-				them = "them"
-			}
-			texts = slices.Insert(texts, 0, fmt.Sprintf(textRunning, strings.Join(others, ", "), them))
-		}
-		return strings.Join(texts, "\n")
-	case errors.Is(err, errGone):
-		return fmt.Sprintf(textGone, j.name)
-	case errors.As(err, &open):
-		return fmt.Sprintf(textNotOpened, j.name)
-	}
-	return ""
-}
-
-func (r *runner) pause(j *job, text string, final bool) (again bool, err error) {
-	skip := textSkip
-	if final {
-		skip = textSkipForGood
-	}
-	shown := r.sys.Now()
-	for {
-		r.say("")
-		r.say(text)
-		r.say(fmt.Sprintf(skip, j.name))
-		l, err := r.line(shown, "s")
-		if err != nil {
-			return false, err
-		}
-		switch strings.ToLower(l) {
-		case "":
-			return true, nil
-		case "s":
-			return false, nil
-		}
-	}
-}
-
 func (r *runner) pass(j *job) error {
 	if err := r.checkWatched(true); err != nil {
 		return err
@@ -1044,7 +955,7 @@ func (r *runner) detailsByStep() {
 	for _, j := range r.jobs {
 		if !j.color {
 			result := textNotRead
-			if j.read {
+			if j.read && j.unread == "" && !j.silent {
 				result = textReadOnly
 			}
 			r.note("%s: %s", j.label(), result)

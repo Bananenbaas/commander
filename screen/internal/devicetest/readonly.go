@@ -58,11 +58,18 @@ func (r *runner) readFirst(j *job) error {
 	if j.dev.ReadOnly {
 		return r.readBoard(j)
 	}
-	first := j.group[0]
 	own := slices.DeleteFunc(slices.Clone(j.group), func(c device.HIDCollection) bool {
 		return j.color && c.Path != j.path && j.dev.takes(c)
 	})
-	res := deviceread.Requests(r.noteLines(), deviceread.Device{Vendor: first.Vendor, Product: first.Product, Name: j.name, Collections: own}, r.sys.Access)
+	res, err := r.requests(j, own)
+	if err != nil {
+		return err
+	}
+	if j.unread != "" {
+		r.note(textSkipped, j.unread, j.name)
+		r.both(fmt.Sprintf(textDeviceSkipped, j.name))
+		return r.stopTyped()
+	}
 	r.throughReceiver(j, res.Name)
 	for _, l := range res.Summary {
 		r.note("%s", r.outside(l))
@@ -77,7 +84,7 @@ func (r *runner) readFirst(j *job) error {
 	if j.color && res.Silence != deviceread.NotSilent {
 		res.Silence = deviceread.SilentPlain
 	}
-	r.both(readResult(j.name, res))
+	r.told(j, res)
 	if r.rep.err != nil {
 		return r.rep.err
 	}
@@ -101,6 +108,19 @@ func (r *runner) readAhead(j *job) (answered bool, err error) {
 		return answered, nil
 	}
 	return answered, err
+}
+
+func (r *runner) told(j *job, res deviceread.Result) {
+	j.silent = res.Silence != deviceread.NotSilent
+	switch {
+	case j.silent:
+		j.told = fmt.Sprintf(textSilent, j.name)
+	case res.Asked:
+		j.told = textOnlyRead
+	default:
+		j.told = fmt.Sprintf(textReadDone, j.name)
+	}
+	r.both(readResult(j.name, res))
 }
 
 func readResult(name string, res deviceread.Result) string {

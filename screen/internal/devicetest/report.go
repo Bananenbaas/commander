@@ -177,10 +177,13 @@ func (j *job) highlights() []string {
 		if !j.read {
 			return []string{textNotRead}
 		}
+		if j.unread != "" {
+			return []string{fmt.Sprintf(textSkipped, j.unread, j.name)}
+		}
 		if j.why != "" {
 			return []string{"Lights skipped: " + j.why}
 		}
-		return []string{"The test only read information about this device."}
+		return []string{cmp.Or(j.told, textNotFinished)}
 	}
 	var lines, dark, skipped []string
 	for i, z := range j.dev.Zones {

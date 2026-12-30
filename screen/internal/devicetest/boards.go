@@ -84,7 +84,8 @@ func (r *runner) readBoard(j *job) error {
 	res := deviceread.Result{Asked: len(j.answers) > 0}
 	switch {
 	case errors.Is(err, errAside):
-		r.note(textSkipped, j.reason, j.name)
+		j.unread = j.reason
+		r.note(textSkipped, j.unread, j.name)
 	case errors.Is(err, errUnknown):
 		r.note("Cause: %s", r.outside(err.Error()))
 		res.Silence = deviceread.SilentPlain
@@ -93,7 +94,7 @@ func (r *runner) readBoard(j *job) error {
 	case !res.Asked:
 		res.Silence = deviceread.SilentPlain
 	}
-	r.both(readResult(j.name, res))
+	r.told(j, res)
 	if r.rep.err != nil {
 		return r.rep.err
 	}
