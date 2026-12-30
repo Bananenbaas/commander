@@ -52,6 +52,7 @@ type harness struct {
 	open  func() (Transport, error)
 	judge *device.Judge
 	poll  time.Duration
+	retry time.Duration
 }
 
 func start(t *testing.T, setup *Setup, prepare func(h *harness)) *harness {
@@ -60,6 +61,7 @@ func start(t *testing.T, setup *Setup, prepare func(h *harness)) *harness {
 		t: t, pad: newFakePad(), runner: &fakeRunner{},
 		reload: make(chan struct{}, 1), locks: make(chan bool, 4),
 		running: map[string]bool{}, setup: setup, done: make(chan struct{}),
+		retry: 60 * time.Millisecond,
 	}
 	if prepare != nil {
 		prepare(h)
@@ -107,7 +109,7 @@ func start(t *testing.T, setup *Setup, prepare func(h *harness)) *harness {
 		},
 		Logf:    logf,
 		Poll:    h.poll,
-		Retry:   60 * time.Millisecond,
+		Retry:   h.retry,
 		Answer:  patience,
 		Look:    h.look,
 		Values:  h.values,

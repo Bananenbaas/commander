@@ -146,7 +146,6 @@ func (l *loop) connect(ctx context.Context) error {
 	if l.port == nil {
 		t, err := l.d.Open()
 		l.absent = errors.Is(err, ErrNotFound)
-		l.weigh(err)
 		if err != nil {
 			return err
 		}
@@ -169,13 +168,13 @@ func (l *loop) connect(ctx context.Context) error {
 		if err := l.ask(ctx, stateCommand()); err != nil {
 			return err
 		}
+		l.weigh(nil)
 		l.asked = true
 		l.askAt = time.Now().Add(l.stateEvery())
 		if change || before.Dock != l.status.Dock || before.Numpad != l.status.Numpad {
 			l.sent = nil
 		}
 		l.status.Connected = true
-		l.status.Unanswered = false
 	}
 	return nil
 }

@@ -53,7 +53,16 @@ func TestNoAnswerOnTheCableOrReceiver(t *testing.T) {
 				}
 				return hidpp.New(f, index), nil
 			}
-			if _, err := o.Read(); !errors.Is(err, device.ErrTimeout) || o.Refusal().Kind != device.Silent {
+			if feature == 0 {
+				o.Running = func([]string) (map[string]bool, error) {
+					return map[string]bool{procs.GHub[0]: true}, nil
+				}
+				o.Battery()
+				if _, err := o.Read(); !errors.Is(err, device.ErrTimeout) || !o.Undecided() || o.Refusal().Kind != device.NotRefused {
+					t.Errorf("first ping on the cable: %v, %+v", err, o.Refusal())
+				}
+			}
+			if _, err := o.Read(); !errors.Is(err, device.ErrTimeout) || o.Undecided() || o.Refusal().Kind != device.Silent {
 				t.Errorf("on the cable: %v, %+v", err, o.Refusal())
 			}
 			index = hidpp.MouseIndex
@@ -61,6 +70,38 @@ func TestNoAnswerOnTheCableOrReceiver(t *testing.T) {
 				t.Errorf("on the receiver: found %v, %v, %+v", r.Found, err, o.Refusal())
 			}
 		})
+	}
+}
+
+func TestWiredPingSettlesOnTheSecondCheck(t *testing.T) {
+	fm := measured(t)
+	o := mousetest.Owner(t, fm)
+	var got []mouse.Verdict
+	o.OnVerdict = func(v mouse.Verdict) { got = append(got, v) }
+	o.Open = func() (*hidpp.Device, error) {
+		f := fm.Transport()
+		answer := f.Answer
+		f.Answer = func(req []byte) [][]byte {
+			req[1] = hidpp.MouseIndex
+			replies := answer(req)
+			for _, r := range replies {
+				r[1] = hidpp.WiredIndex
+			}
+			return replies
+		}
+		return hidpp.New(f, hidpp.WiredIndex), nil
+	}
+	fm.Silent = true
+	if o.Check() {
+		t.Fatal("first check found a mouse that did not answer")
+	}
+	fm.Silent = false
+	if !o.Check() {
+		t.Fatal("second check missed the mouse")
+	}
+	want := []mouse.Verdict{{Undecided: true}, {}}
+	if !slices.Equal(got, want) {
+		t.Errorf("reported %+v, want %+v", got, want)
 	}
 }
 

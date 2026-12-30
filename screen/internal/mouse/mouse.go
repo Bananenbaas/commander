@@ -147,24 +147,25 @@ func asMeasured(desc hidpp.Description) bool {
 }
 
 func (o *Owner) open() (*conn, error) {
+	was := o.verdict()
 	c, err := o.connect()
 	var refused *device.LayoutError
 	if errors.As(err, &refused) && o.ghubRunning() {
 		err = fmt.Errorf("%w: %v", ErrGHub, err)
 	}
-	o.see(err)
+	o.see(was, err)
 	return c, err
 }
 
-func (o *Owner) see(err error) {
+func (o *Owner) see(was Verdict, err error) {
 	if o.judge.Now == nil {
 		o.judge.Now, o.judge.Logf = o.now, o.logf
 	}
-	was := o.verdict()
 	if errors.Is(err, ErrGHub) {
-		err = nil
+		o.judge.See(nil)
+	} else {
+		o.judge.Weigh(err, ErrNotFound)
 	}
-	o.judge.Weigh(err, ErrNotFound)
 	v := o.verdict()
 	if v == was {
 		return
@@ -205,6 +206,7 @@ func (o *Owner) connect() (*conn, error) {
 	if err != nil {
 		return fail(err)
 	}
+	o.judge.Answered()
 	name, err := d.Name()
 	if err != nil && !errors.Is(err, hidpp.ErrNoFeature) {
 		return fail(err)

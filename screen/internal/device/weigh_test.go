@@ -18,7 +18,7 @@ func TestWeighTellsFailedFromGone(t *testing.T) {
 		"works":                {nil, NotRefused},
 		"not there":            {fmt.Errorf("opening: %w", absent), NotRefused},
 		"pulled out":           {fmt.Errorf("writing: %w", ErrDisconnected), NotRefused},
-		"no answer":            {fmt.Errorf("reading: %w", ErrTimeout), Silent},
+		"no answer":            {fmt.Errorf("reading: %w", ErrTimeout), NotRefused},
 		"another failure":      {errors.New("access is denied"), Failed},
 		"layout, just plugged": {(&Layout{Name: "Board", Absent: absent}).Refuse("a part is missing", nil), NotRefused},
 	} {
@@ -32,6 +32,28 @@ func TestWeighTellsFailedFromGone(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestWeighWaitsOnlyForTheFirstAnswer(t *testing.T) {
+	absent := errors.New("not there")
+	var j Judge
+	check := func(err error, want RefusalKind) {
+		t.Helper()
+		got := j.Weigh(err, absent)
+		if got.Kind != want || j.Refusal() != got {
+			t.Errorf("after %v: got %+v, stored %+v, want kind %d", err, got, j.Refusal(), want)
+		}
+	}
+	check(ErrTimeout, NotRefused)
+	check(ErrTimeout, Silent)
+	check(ErrTimeout, Silent)
+	check(nil, NotRefused)
+	check(ErrTimeout, Silent)
+	check(absent, NotRefused)
+	check(ErrTimeout, NotRefused)
+	check(ErrDisconnected, NotRefused)
+	check(ErrTimeout, NotRefused)
+	check(ErrTimeout, Silent)
 }
 
 func TestWeighAfterTheVerdictOnALayout(t *testing.T) {
