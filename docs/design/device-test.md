@@ -8,6 +8,103 @@ where they differ. The reads are in `screen/internal/deviceread`, tested
 against fakes only. `0x1004` function 0 is left out: neither libratbag nor
 Solaar sends it, so that it only reads is not established.
 
+## After the first reports (2026-12-31)
+
+Based on reports of the device test, December 30, 2026. This part goes
+before the parts below where they differ. The test sends the same packets as
+before.
+
+### What stays out of a report
+
+A report never has a serial number, a device path, the name of the user or
+the name of the PC. The table says what else each part writes and hides.
+
+| Part | In the report | Left out |
+|---|---|---|
+| Every device | The name Windows gives it, its USB numbers and release, and what Windows lists for it | The device path and Windows' own serial number |
+| The PC | Date, time, Windows version, motherboard model, the running programs from a fixed list, and how many devices weren't chosen | The names of the devices that weren't chosen, and any other program |
+| The tester | The answers as typed | The names of the user and the PC in them |
+| Logitech | Every answer to the reads. Of a profile: the report rate, the DPI steps, the colors, the lighting and the kind of each button | The names of the profiles, the keys and media keys on the buttons, where a macro is stored, and the checksum |
+| Razer | The answers to the reads, with the DPI, the polling rate, the keyboard layout and the brightness | All but the first bytes of an answer that belongs to another program |
+| Stream Deck XL | The firmware versions, the layout, the sleep time, and the presses the test asks for | The serial number isn't read |
+| Kraken | The bytes the summary uses. While the test watches the pump: the whole answer without bytes 2 to 13 | Every other byte |
+| NZXT controllers | The version and what is connected | Bytes 2 to 13, the chip number |
+| Gigabyte | The chip name, the version, the LED counts and the color order | Bytes 56 to 59, the chip number |
+| ASRock | The LED counts, the parts the board has and the setting of each part | Nothing else is in the answers |
+| ASUS | The firmware name and bytes 4 to 63 of the table | The other bytes |
+| MSI | The lighting settings | Nothing else is in the answer |
+| Lian Li | Nothing is read | |
+
+A Logitech mouse keeps the name of a profile at bytes 160 to 207. That was
+seen for memory model 1 with profile formats 2, 3 and 4 and sectors of 255
+bytes. For any other format, model or length the whole profile memory is
+`xx`, because the place of the names isn't known. The memory where macros
+are isn't read, because the directory doesn't list it.
+
+A Bluetooth device can have a name somebody chose. Windows gives that name,
+and the report shows it.
+
+### The list of devices
+
+- These aren't gaming devices and stay off the list: Logitech's and Corsair's
+  virtual keyboards, a Logitech device that only has a lamp collection, and
+  a device called "USB Audio" from a motherboard maker. The report says how
+  many there were.
+- `known.go` has names for four devices with a name that says nothing. The
+  report still shows the name Windows gives.
+- A device without a useful name gets a question about its brand and model.
+- Two devices with one name get a number.
+
+### Pauses
+
+- The report says what happened in each pause and which program was running
+  when a device was skipped. The summary says so too.
+- A device that is only read and can't be opened gets the same pause as one
+  with colors. The test reads it again after Enter.
+- To read a Kraken again, NZXT CAM has to be closed. The test asks to start
+  it again right after that read, before the next device.
+- The report names the running software of the maker for every brand it knows.
+
+### Steps, connectors and answers
+
+- The number of steps stays the same during the whole test. A part that is
+  skipped keeps its numbers, so the count jumps.
+- The question about headers lists only the headers the board says it has,
+  addressable header 3 included. That part can also be the board's audio
+  lighting, so it gets its colors even if nothing is connected.
+- An NZXT controller that said what is connected gets no question about its
+  channels.
+- Somebody who answered `?` gets asked about each part that stays dark:
+  "Is anything connected to channel 1?"
+- After the answer "Other colors", the test shows the colors again and asks
+  what the color is at each one.
+
+### The old lighting
+
+- On a Basilisk V3, starting Razer Synapse brought the old lighting back.
+  Nobody has tried unplugging it. The test now asks to unplug the device and
+  plug it in again, and what the lights did. After no, or something else, it
+  says to start Synapse.
+- After an ASRock board, the test asks if the old lighting is back.
+- Both answers are in the summary.
+
+### Answers of a device
+
+- An answer of a Razer device counts only with the right checksum,
+  transaction, protocol, command, size and LED number. A device that says
+  "failed" did answer.
+- Code 15 of an NZXT controller is an F120 RGB Duo fan. Source: OpenRGB,
+  `Controllers/NZXTHue2Controller`, GPL-2.0-or-later.
+- The ASUS counts are shown as they are in the table. Nobody knows yet if
+  the count of addressable headers includes the board's own lights.
+
+### Left for later
+
+- The effects of a zone in feature `8070`. That takes a function that isn't
+  on the list of reads.
+- Reads of Gigabyte boards, the Stream Deck MK.2 and Arctis headsets, and
+  reading an ASRock setting back after each color.
+
 ## ASUS and MSI motherboards (2026-12-30)
 
 These boards appear as **read only**. The test says what it reads before
@@ -49,7 +146,7 @@ Other input reports are skipped within the usual time and report limits.
 - The answer to `ec b0` starts with `ec 30`. The report includes all of
   bytes 4 through 63. Byte 6 counts the addressable headers. On the five
   motherboard products, byte 31 counts LEDs including RGB headers. Byte
-  33 counts RGB headers. A count above the LED count reads as zero.
+  33 counts RGB headers. Both are shown as they are.
   Only the addressable header count is known on older boards.
 
 The test checks for Armoury Crate and ASUS Aura, including LightingService
@@ -115,7 +212,7 @@ same way back after a stop.
   order on the board.
 - **Connections.** Choose the connected channels before the lights change.
   The Lian Li hub has 4. The NZXT controllers have 3 or 6. The ASRock
-  board has 4 headers to choose from. Its built-in lights get their own
+  board has up to 5 headers to choose from. Its built-in lights get their own
   steps. A blank answer or an out-of-range number repeats the question.
   `?` and `I don't know` try every channel that the existing device checks
   allow. The checks for empty channels and missing parts still apply.
@@ -163,6 +260,7 @@ follows blue for a zone that lit up.
   2  RGB LED header 2
   3  Addressable header 1
   4  Addressable header 2
+  5  Addressable header 3
 - Type the numbers with spaces between them. You can also type all or none. If you don't know, type ? to try all of them. Then press Enter.
 
 **Razer**
@@ -235,7 +333,7 @@ the left light strip: no light strips
 Skipped because the test stopped to protect the cooler: channel 3.
 Skipped because the device refused two commands in a row: zone 11.
 Skipped because the answer was unexpected: the key lighting.
-Skipped because you chose to skip this device: zone 11.
+Skipped because RGB Fusion was running: zone 11.
 Skipped because the test ended early: zone 11.
 ```
 

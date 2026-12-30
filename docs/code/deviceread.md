@@ -5,6 +5,10 @@ What each kind of device is sent, and what is never sent, is in
 
 ## Logitech
 
+- The raw answers of the profile memory go through `answerText`. It shows a
+  byte only when its place and meaning are known. `knownProfiles` has the
+  formats for which that is so. A new format needs a look at where its names
+  and keys are before it goes in there.
 - `allowlist` has no function 0 of feature `1004` (the capabilities): neither
   libratbag nor Solaar sends it, so nothing shows that it only reads.
 
@@ -25,6 +29,9 @@ What each kind of device is sent, and what is never sent, is in
   is what it uses when it doesn't know the profile.
 
 ## Names
+
+- `SaysNothing` tells which names of Windows get a name of `knownNames`, or a
+  question. `NoGamingDevice` tells what stays off the list.
 
 - `knownNames`: the ids of the KB7, the DisplayPad, the receiver and the G703
   were read from our own devices. The others come from reports of the device
