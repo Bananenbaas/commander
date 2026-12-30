@@ -113,7 +113,7 @@ impl<'a> Preparsed<'a> {
         let mut data = 0;
         // SAFETY: the file is open, and `data` lives through the call.
         let given = unsafe { (functions.preparsed)(file.raw(), &mut data) };
-        (given != 0).then_some(Self { functions, data })
+        (given != 0).then(|| Self { functions, data })
     }
 
     fn reports(&self) -> Option<Reports> {
@@ -180,6 +180,10 @@ impl Drop for Preparsed<'_> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use windows_sys::Win32::Foundation::HANDLE;
+
     use super::*;
 
     #[test]
@@ -230,6 +234,29 @@ mod tests {
             reports: None,
         });
         assert_eq!(found.first().map(|one| one.usb), Some(usb));
+    }
+
+    static FREED: AtomicUsize = AtomicUsize::new(0);
+
+    unsafe extern "system" fn gives_nothing(_: HANDLE, _: *mut PHIDP_PREPARSED_DATA) -> u8 {
+        0
+    }
+
+    unsafe extern "system" fn counts(_: PHIDP_PREPARSED_DATA) -> u8 {
+        FREED.fetch_add(1, Ordering::SeqCst);
+        1
+    }
+
+    #[test]
+    fn data_that_windows_did_not_give_is_not_freed() {
+        let functions = Functions {
+            preparsed: gives_nothing,
+            free: counts,
+            ..functions().unwrap().clone()
+        };
+        let no_device = Owned::event(true).unwrap();
+        assert!(Preparsed::of(&functions, &no_device).is_none());
+        assert_eq!(FREED.load(Ordering::SeqCst), 0);
     }
 
     #[test]

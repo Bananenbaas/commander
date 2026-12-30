@@ -19,7 +19,7 @@ unsafe impl Sync for Owned {}
 
 impl Owned {
     pub(super) fn new(handle: HANDLE) -> Option<Self> {
-        (!handle.is_null() && handle != INVALID_HANDLE_VALUE).then_some(Self(handle))
+        (!handle.is_null() && handle != INVALID_HANDLE_VALUE).then(|| Self(handle))
     }
 
     pub(super) fn event(manual: bool) -> Result<Self, Failure> {
@@ -68,4 +68,21 @@ pub(super) fn last_error() -> u32 {
 
 pub(super) fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use windows_sys::Win32::Foundation::SetLastError;
+
+    use super::*;
+
+    #[test]
+    fn a_handle_that_was_not_given_leaves_the_error_alone() {
+        for nothing in [ptr::null_mut(), INVALID_HANDLE_VALUE] {
+            // SAFETY: it only sets a number of this thread.
+            unsafe { SetLastError(5) };
+            assert!(Owned::new(nothing).is_none());
+            assert_eq!(last_error(), 5);
+        }
+    }
 }

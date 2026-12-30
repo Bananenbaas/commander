@@ -22,6 +22,7 @@ use crate::border::Failure;
 
 pub(super) const NAMES: [&str; 2] = ["hid.dll", "cfgmgr32.dll"];
 
+#[derive(Clone)]
 pub(super) struct Functions {
     pub attributes: HidD_GetAttributes,
     pub preparsed: HidD_GetPreparsedData,
