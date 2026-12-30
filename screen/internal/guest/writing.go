@@ -7,34 +7,50 @@ import (
 	"time"
 )
 
-const writingMost = maxWithin * time.Millisecond
+const (
+	writingMost   = maxWithin * time.Millisecond
+	oneMoreAnswer = 2 * time.Second
+)
 
 type writing struct {
-	told  time.Time
+	told  span
 	limit time.Time
 	by    Count
 	saves []saving
 }
 
 type saving struct {
-	id    Count
-	wait  time.Duration
-	until time.Time
+	id   Count
+	wait time.Duration
+	span
 }
 
-func (w *writing) until() time.Time {
-	end := w.told
+type span struct{ guess, most time.Time }
+
+func lasts(now time.Time, guess time.Duration) span {
+	return span{now.Add(min(max(guess, oneMoreAnswer), writingMost)), now.Add(writingMost)}
+}
+
+func (s span) until(answers bool) time.Time {
+	if answers {
+		return s.most
+	}
+	return s.guess
+}
+
+func (w *writing) until(answers bool) time.Time {
+	end := w.told.until(answers)
 	if !w.limit.IsZero() && end.After(w.limit) {
 		end = w.limit
 	}
 	for _, s := range w.saves {
-		end = later(end, s.until)
+		end = later(end, s.until(answers))
 	}
 	return end
 }
 
 func (w *writing) begins(save Count, now time.Time, wait time.Duration) {
-	w.saves = append(w.saves, saving{save, wait, now.Add(wait)})
+	w.saves = append(w.saves, saving{save, wait, lasts(now, wait)})
 }
 
 func (w *writing) isWritten(save Count, now time.Time) {
@@ -43,9 +59,9 @@ func (w *writing) isWritten(save Count, now time.Time) {
 		if s.id != save {
 			continue
 		}
-		s.until = now.Add(s.wait)
+		s.span = lasts(now, s.wait)
 		if !w.limit.IsZero() {
-			w.limit = later(w.limit, s.until)
+			w.limit = later(w.limit, s.most)
 		}
 	}
 }
@@ -55,18 +71,33 @@ func (w *writing) done(save Count) {
 }
 
 func (w *writing) said(ping Count, now time.Time, left time.Duration) {
-	end := now.Add(min(left, writingMost))
-	if ping <= w.by {
-		w.told = later(w.told, end)
+	var told span
+	if left > 0 {
+		told = lasts(now, left)
+	}
+	if ping < w.by {
+		w.told = span{later(w.told.guess, told.guess), later(w.told.most, told.most)}
 		return
 	}
-	w.by, w.told = ping, end
+	w.by, w.told = ping, told
 	w.saves = slices.DeleteFunc(w.saves, func(s saving) bool { return s.id < ping })
 }
 
 func (w *writing) noMore(now time.Time) {
 	if w.limit.IsZero() {
 		w.limit = now.Add(writingMost)
+	}
+}
+
+func (w *writing) oversleeps(slept time.Duration) {
+	times := []*time.Time{&w.told.guess, &w.told.most, &w.limit}
+	for i := range w.saves {
+		times = append(times, &w.saves[i].guess, &w.saves[i].most)
+	}
+	for _, at := range times {
+		if !at.IsZero() {
+			*at = at.Add(slept)
+		}
 	}
 }
 

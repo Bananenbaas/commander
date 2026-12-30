@@ -74,12 +74,27 @@ func newCore(o setup) *core {
 
 func (c *core) step(now time.Time, what happened) []deed {
 	c.now, c.deeds = later(c.now, now), c.deeds[:0]
+	slept := c.oversleeps()
 	c.handle(what)
-	if at := c.next().at; !at.Equal(c.wakes) {
+	at := c.next().at
+	if !at.IsZero() {
+		at = later(at, c.now)
+	}
+	if slept || !at.Equal(c.wakes) {
 		c.wakes = at
 		c.do(wakeAt{at})
 	}
 	return c.deeds
+}
+
+func (c *core) oversleeps() bool {
+	slept := c.now.Sub(c.wakes)
+	if c.run == nil || c.wakes.IsZero() || slept <= overslept {
+		return false
+	}
+	c.run.ping.late, c.run.ping.heard = 0, c.now
+	c.run.writes.oversleeps(slept)
+	return true
 }
 
 func (c *core) do(d deed) { c.deeds = append(c.deeds, d) }
@@ -119,9 +134,6 @@ func (c *core) next() job {
 func (c *core) handle(what happened) {
 	switch w := what.(type) {
 	case tick:
-		if !c.wakes.IsZero() && c.now.Sub(c.wakes) > overslept && c.run != nil {
-			c.run.ping.late, c.run.ping.heard = 0, c.now
-		}
 		for j := c.next(); j.do != nil && !j.at.After(c.now); j = c.next() {
 			j.do(c, j.arg)
 		}

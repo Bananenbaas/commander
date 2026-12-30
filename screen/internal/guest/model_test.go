@@ -24,6 +24,7 @@ type modelRust struct {
 	asked    Count
 	r        *rand.Rand
 	no       int
+	longer   int
 	run      inRun
 }
 
@@ -47,7 +48,7 @@ type modelWrite struct {
 	id    Count
 	of    Use
 	until time.Time
-	known bool
+	guess time.Time
 }
 
 func (m *modelRust) chance(percent int) bool { return m.r.IntN(100) < percent }
@@ -80,17 +81,32 @@ func (m *modelRust) hears(msg message, now time.Time) {
 		return
 	}
 	if c.name == "save" && !(m.chance(m.no)) {
-		took := time.Duration(m.r.Int64N(int64(c.within)+1)) * time.Millisecond
-		m.writes = append(m.writes, modelWrite{c.id, c.of, now.Add(took), false})
+		most := int64(c.within)
+		if m.chance(m.longer) {
+			most = maxWithin
+		}
+		took := m.r.Int64N(most + 1)
+		guess := took
+		if m.chance(m.longer) {
+			guess = m.r.Int64N(took + 1)
+		}
+		at := func(ms int64) time.Time { return now.Add(time.Duration(ms) * time.Millisecond) }
+		m.writes = append(m.writes, modelWrite{c.id, c.of, at(took), at(guess)})
 	}
 	m.calls = append(m.calls, modelCall{c, now})
 }
 
-func (m *modelRust) writing(now time.Time) (left time.Duration) {
+func (m *modelRust) writing(now time.Time) bool {
+	return slices.ContainsFunc(m.writes, func(w modelWrite) bool { return w.until.After(now) })
+}
+
+func (m *modelRust) saysLeft(now time.Time) (ms int64) {
 	for _, w := range m.writes {
-		left = max(left, w.until.Sub(now))
+		if w.until.After(now) {
+			ms = max(ms, w.guess.Sub(now).Milliseconds(), 1)
+		}
 	}
-	return left
+	return ms
 }
 
 func (m *modelRust) writeOf(id Count) *modelWrite {
@@ -107,7 +123,7 @@ func (m *modelRust) writesTo(of Use, now time.Time) bool {
 }
 
 func (m *modelRust) isOver(now time.Time) bool {
-	return !m.hung && (m.stopping || m.noInput) && m.writing(now) <= 0
+	return !m.hung && (m.stopping || m.noInput) && !m.writing(now)
 }
 
 func (m *modelRust) fails(id Count, code Code) { m.says(answer{id: id, fail: &Fail{Code: code}}) }
@@ -148,11 +164,7 @@ func (m *modelRust) answersTo(c modelCall, now time.Time) {
 	case "hello":
 		m.hello(c.id)
 	case "ping":
-		left := m.writing(now) + time.Millisecond - 1
-		if left < time.Millisecond {
-			left = 0
-		}
-		m.ok(c.id, fmt.Sprintf(`{"units":1,"critical_ms":%d}`, left.Milliseconds()))
+		m.ok(c.id, fmt.Sprintf(`{"units":1,"critical_ms":%d}`, m.saysLeft(now)))
 	case "stop":
 		m.stopping = true
 		m.ok(c.id, "{}")

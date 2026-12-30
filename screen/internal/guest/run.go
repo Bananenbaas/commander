@@ -73,6 +73,10 @@ func newRun(n runNo, now time.Time) *run {
 
 func (r *run) enters(s stage, now time.Time) { r.stage, r.since, r.due = s, now, time.Time{} }
 
+func (r *run) answers() bool { return r.broken == nil && r.ping.late < lateMost }
+
+func (r *run) until() time.Time { return r.writes.until(r.answers()) }
+
 func (r *run) talks() bool { return r.stage >= running && r.stage < ending && r.broken == nil }
 
 func (c *core) inRun(what happened) {
@@ -113,11 +117,11 @@ func (c *core) nextInRun(j *job) {
 	switch r.stage {
 	case running:
 		if r.ping.late >= lateMost {
-			j.offer(later(r.ping.heard.Add(silentMost), r.writes.until()), (*core).hangs, 0)
+			j.offer(later(r.ping.heard.Add(silentMost), r.until()), (*core).hangs, 0)
 		}
 		c.nextPing(j)
 	case freeing:
-		j.offer(later(r.since, r.writes.until()), (*core).releases, 0)
+		j.offer(later(r.since, r.until()), (*core).releases, 0)
 		c.nextPing(j)
 	case releasing:
 		if r.releasing() {
@@ -126,18 +130,18 @@ func (c *core) nextInRun(j *job) {
 			j.offer(r.since, (*core).quiets, 0)
 		}
 	case quieting:
-		j.offer(later(r.since, r.writes.until()), (*core).saysStop, 0)
+		j.offer(later(r.since, r.until()), (*core).saysStop, 0)
 		c.nextPing(j)
 	case saying:
 		if r.line.holdsTheEnd() {
-			j.offer(later(r.since, r.writes.until()), (*core).goesOn, 0)
+			j.offer(later(r.since, r.until()), (*core).goesOn, 0)
 		}
 		j.offer(r.due, (*core).stopIsOver, 0)
 	case ending:
 		if !r.watched {
 			j.offer(r.lastWords(), (*core).watches, 0)
 		}
-		j.offer(later(r.lastWords(), r.writes.until()), (*core).ends, 0)
+		j.offer(later(r.lastWords(), r.until()), (*core).ends, 0)
 		c.nextPing(j)
 	case ended:
 		j.offer(r.due, (*core).endsAgain, 0)
@@ -158,11 +162,12 @@ func (r *run) lastWords() time.Time {
 
 func (c *core) nextPing(j *job) {
 	r := c.run
-	if r.ping.id != 0 || r.broken != nil || r.stage != running && !r.writes.until().After(c.now) {
+	mayWrite := r.writes.until(true).After(c.now)
+	if r.ping.id != 0 || r.stage != running && !mayWrite {
 		return
 	}
 	every := pingEvery
-	if r.stage != running || c.keys.anyDown() {
+	if mayWrite || c.keys.anyDown() {
 		every = pingEveryHeld
 	}
 	j.offer(r.ping.asked.Add(every), (*core).pings, 0)
@@ -171,6 +176,9 @@ func (c *core) nextPing(j *job) {
 func (c *core) pings(int) {
 	r := c.run
 	r.ping.asked = c.now
+	if r.broken != nil || r.line.closing {
+		return
+	}
 	id, err := c.ask(ask{name: "ping", args: Nothing{}})
 	if err != nil {
 		c.pingIsLate()
@@ -319,7 +327,7 @@ func (c *core) endBegins(cause Cause) {
 }
 
 func (c *core) saysThatItWaits() {
-	if r := c.run; r.stage == ending && r.writes.until().After(c.now) {
+	if r := c.run; r.stage == ending && r.until().After(c.now) {
 		c.isSlow()
 	}
 }

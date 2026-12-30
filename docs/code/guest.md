@@ -63,7 +63,7 @@ The second one takes other seeds each time.
 - `Program.Stop` and `Instance.Stop` can be called again. True means that Windows says
   that the program has ended, or that the program closed the device. Stopping can take
   8 s: 5 s for the devices, 1 s for `stop`, 2 s for the end. A stored write that is
-  under way comes on top of that, see below. If Commander itself ends before
+  under way comes on top of that, up to 180 s, see below. If Commander itself ends before
   `Stop` says true, Windows ends the program with it, also in the middle of a write.
 - A `Stop` while Windows makes the process can't call that off. It says false when its wait
   is over, and the program is ended as soon as it is there. Before that, while the
@@ -108,34 +108,56 @@ press that shows the gap is passed on after the release.
 
 ## A stored write is never cut
 
-`run.writes` knows until when a write may take. Before that time Go doesn't send
-`stop`, doesn't close the input, and doesn't end the program.
+A `save` that was written to the pipe is over only when its answer came, or when the
+program says `critical_ms` 0 in the answer to a `ping` that was sent after it. As long as
+neither is so and the program answers, Go doesn't let go of the devices for a stop, doesn't
+send `stop`, doesn't close the input, and doesn't end the program. That lasts at most 180 s.
+How long a write takes is only a guess, of the caller and of the maker. So it counts only
+when the program doesn't answer anymore.
 
-| What Go knows | Until when |
-|---|---|
-| a `save` is being written to the pipe, and the pipe is blocked | the time it got, from the start of that write |
-| a `save` was written to the pipe | the time it got, from the end of that write, also when that is long after `Stop` |
-| a `save` that still waits in the queue | nothing: it isn't there for the program |
-| the answer to that `save` | over |
-| a `ping` that was sent after the `save` | what `critical_ms` says, also when it is less |
-| a `ping` from before the `save` | that `save` keeps its own time |
-| a late answer to a `ping` | counts too; an older one than the last only adds time |
-| any of these | at most 180 s from that moment |
-| what `critical_ms` says after the end began | at most until 180 s after that beginning, or until the own time of the last `save` |
+`run.writes` knows both times, and `run.answers` says which one counts:
 
+| What Go knows | The program answers: until | It doesn't: until |
+|---|---|---|
+| a `save` is being written to the pipe, and the pipe is blocked | 180 s after the start of that | the time that the `save` got, from the same moment |
+| a `save` was written to the pipe | 180 s after the end of that, also when that is long after `Stop` | the time that it got, from the same moment |
+| two of them | each has its own time, and the last one counts | the same |
+| a `save` that still waits in the queue | nothing: it isn't there for the program | the same |
+| the answer to a `save`, also an error or a late one | that `save` is over | the same |
+| an answer to a `save` that can't be read | nothing: the next `ping` tells | the same |
+| `critical_ms` is 0 | every `save` from before that `ping` is over | the same |
+| `critical_ms` is more than 0 | 180 s after that answer, and so does every `save` from before that `ping` | what it says, from that answer, also when a `save` got more |
+| a `ping` from before a `save` | says nothing about that `save` | the same |
+| an answer to a `ping` that comes late | counts too. When a later `ping` had its answer already, it only adds time | the same |
+| an error as the answer to a `ping` | it answers, and nothing is over | |
+| what `critical_ms` says after the end began | at most 180 s after that beginning, or after the last `save` was written | the same |
+| the PC slept | that time doesn't count, give or take a second | the same |
+
+- **It answers** until two pings in a row are late, or the connection breaks. Any answer to a
+  `ping`, also a late one, makes it answer again.
+- A guess is never less than 2 s. That is the time in which one more answer can come.
+- While a write may run, Go asks `ping` every second, also when nothing stops. When nothing
+  can be asked anymore, it still looks at the clock every second, or it wouldn't see that the
+  PC slept.
 - After `Stop` begins, no `save` is sent anymore, also not one that waits in the
-  queue: it gets `stopping` at once. Go then asks `ping` every second, and goes on as soon
-  as the write is over. That is after 180 s at the latest. Only a `save` that was still
-  stuck in a blocked pipe can take twice that: 180 s in the pipe, and 180 s for itself.
-- `stop` that waits behind another line is taken back when a late `ping` says that a write
-  goes on after all.
-- When the line to the program breaks, nothing can be asked anymore. Go lets go of the
-  keys at once, and waits for that time or for the program to end by itself.
-- When a blocked pipe lets a `save` through in the same moment in which its time is over,
-  that write can still be cut. Go can't see that the program has read it.
+  queue: it gets `stopping` at once. Go goes on as soon as the write is over. That is after
+  180 s at the latest. Only a `save` that was still stuck in a blocked pipe can take
+  twice that: 180 s in the pipe, and 180 s for itself.
+- A program that answers again after its guess was over can still be writing. What was done by
+  then isn't undone. A `release` goes on, because the program closes the device only after
+  the write. A `stop` that waits behind another line is taken back. After a `stop` that was
+  sent, or once the input is closed, nothing can be asked: then the program ends by itself
+  after its write, and Go ends it 180 s after the stop at the latest.
+- When the line to the program breaks, Go lets go of the keys at once, and waits for the
+  guess or for the program to end by itself.
 - A program that hangs is ended after 15 s of silence and 2 late pings, or when the
-  time of its write is over. From the second late ping on a `save` gets `busy`, or each
+  guess for its write is over. From the second late ping on a `save` gets `busy`, or each
   one would add its time. So a hang is found at most 180 s after the last `save`.
+
+**A write can still be cut** when it takes more than 180 s, and when it takes longer than the
+guess in a program that doesn't answer, or after the connection broke. The same goes for a
+`save` in a blocked pipe that gets through in the moment in which its time is over: Go can't
+see that the program has read it.
 
 ## Which file runs
 
@@ -164,9 +186,8 @@ check. So the folder must be one that only the user and administrators can write
 - After a stop was asked a device is only `stopping`, `still stopping` or `closed`,
   whatever its older statuses say.
 - One late `ping` never ends the program, also after hours of silence, because a PC
-  that wakes up looks just like that. When the timer goes off more than 5 s too late, the
-  PC slept, and the late pings and the silence count from then. For a stored write the
-  time asleep does count.
+  that wakes up looks just like that. When something happens more than 5 s after the timer
+  should have gone off, the PC slept, and the late pings and the silence count from then.
 - When 1,024 calls whose answer still matters have none, the program counts as hung. Go
   can't forget them: a late answer to `ping` can still protect a write, and one to
   `release` can close a device.

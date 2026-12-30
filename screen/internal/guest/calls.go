@@ -157,7 +157,7 @@ func (c *core) writes() {
 		return
 	}
 	o := l.queue[0]
-	if o.final && r.writes.until().After(c.now) {
+	if o.final && r.until().After(c.now) {
 		if !o.close {
 			c.takesStopBack(o.id)
 		}
@@ -334,13 +334,14 @@ func (c *core) concludes(a asked, got any, err error, m *answer) {
 	case "hello":
 		c.greeted(got, err)
 	case "ping":
+		if m != nil {
+			r.ping.late = 0
+		}
 		if a.id != r.ping.id {
 			break
 		}
 		if r.ping.id = 0; m == nil {
 			c.pingIsLate()
-		} else {
-			r.ping.late = 0
 		}
 	case "sleep", "wake":
 		if m != nil {

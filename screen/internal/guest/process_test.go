@@ -34,8 +34,11 @@ func TestMain(m *testing.M) {
 }
 
 func fakeProgram(mode string) int {
-	if mode == "busy" {
+	switch mode {
+	case "busy":
 		return busyProgram()
+	case "writing":
+		return writingProgram()
 	}
 	in := newLines(os.Stdin)
 	for {

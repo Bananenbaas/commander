@@ -9,6 +9,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -321,7 +322,10 @@ func TestTheEndTellsTheOneWhoKeepsToStop(t *testing.T) {
 		told = true
 		return ctx.Err()
 	}
-	keeping(t, keep, func(b *bench, r *fakeRun) { r.says(fmt.Sprintf(keepLine, 1)) })
+	keeping(t, keep, func(b *bench, r *fakeRun) {
+		r.says(fmt.Sprintf(keepLine, 1))
+		synctest.Wait()
+	})
 	if !told {
 		t.Error("nobody told it")
 	}

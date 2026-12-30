@@ -14,7 +14,7 @@ import (
 
 const slack = 60 * time.Millisecond
 
-type mood struct{ no, trouble, leaps, stuck, slowKeys, stops, saves int }
+type mood struct{ no, trouble, leaps, stuck, slowKeys, stops, saves, longer, room int }
 
 type world struct {
 	r    *rand.Rand
@@ -37,6 +37,9 @@ type world struct {
 	line      *writeLine
 	lineAt    time.Time
 	read      bool
+	pipe      []message
+	written   map[Count]time.Time
+	wrote     Count
 	pieces    []keepPiece
 	keys      []deed
 	keysIn    int
@@ -81,7 +84,7 @@ func newWorld(seed uint64) *world {
 	at := time.Unix(1_000_000, 0)
 	w := &world{
 		r: r, c: newCore(o), began: at, now: at, life: module.Stopped, asks: map[caller]*request{}, j: newJudge(),
-		mood:  mood{no: pick(0, 0, 3, 15), trouble: pick(0, 1, 3, 10), leaps: pick(0, 0, 0, 20), stuck: pick(0, 0, 30), slowKeys: pick(0, 50, 95), stops: pick(1, 5), saves: pick(0, 10, 40)},
+		mood:  mood{no: pick(0, 0, 3, 15), trouble: pick(0, 1, 3, 10), leaps: pick(0, 0, 0, 20), stuck: pick(0, 0, 30), slowKeys: pick(0, 50, 95), stops: pick(1, 5), saves: pick(0, 10, 40), longer: pick(0, 50), room: pick(0, 1, 4)},
 		trace: func(string, ...any) {},
 	}
 	if seed%50 == 0 {
@@ -94,8 +97,21 @@ func (w *world) chance(percent int) bool { return w.r.IntN(100) < percent }
 
 func (w *world) upTo(d time.Duration) time.Duration { return time.Duration(w.r.Int64N(int64(d) + 1)) }
 
+func (w *world) oversleeps() {
+	slept := w.now.Sub(w.wake)
+	if w.wake.IsZero() || slept <= overslept || w.c.run == nil {
+		return
+	}
+	w.trace("the PC slept, and Go sees %v of it", slept)
+	w.j.oversleeps(slept)
+	for id, at := range w.written {
+		w.written[id] = at.Add(slept)
+	}
+}
+
 func (w *world) feed(what happened) {
 	w.steps++
+	w.oversleeps()
 	w.trace("%12v  %T%+v", w.now.Sub(w.began), what, what)
 	w.judgeBefore(what)
 	deeds := w.c.step(w.now, what)
@@ -153,8 +169,9 @@ func (w *world) kills() {
 	}
 	p.killed = true
 	for _, write := range w.rust.writes {
-		if write.known && write.until.After(w.now) {
-			w.finds("a stored write is cut %v before its end", write.until.Sub(w.now))
+		at, written := w.written[write.id]
+		if written && write.until.After(w.now) && w.now.Before(at.Add(writingMost)) && w.answers() {
+			w.finds("a stored write is cut %v before its end, and the program answers", write.until.Sub(w.now))
 		}
 	}
 	if w.chance(w.mood.stuck) {
@@ -178,37 +195,39 @@ func (w *world) writerGoes() bool {
 	p, line := w.proc, w.line
 	if line == nil {
 		p.closing = false
-		w.rust.noInput = true
+		w.pipe = append(w.pipe, nil)
 		return true
 	}
 	fails := !p.alive || p.killed || p.inputGone
-	switch {
-	case !fails && w.rust.deaf:
-		return false
-	case !fails && !w.read:
-		w.read = true
-		w.rust.hears(line.m, w.now)
+	if !fails && !w.read {
+		if len(w.pipe) >= max(w.mood.room, 1) || w.mood.room == 0 && w.rust.deaf {
+			return false
+		}
+		w.read, w.pipe = true, append(w.pipe, line.m)
 		if w.chance(30) {
 			return true
 		}
-	}
-	for i := range w.rust.writes {
-		w.rust.writes[i].known = true
 	}
 	var err error
 	if fails && !w.read {
 		err = errors.New("nobody reads")
 	}
-	w.read, w.line = false, nil
-	for i := range w.j.saves {
-		if w.j.saves[i].id == line.id {
-			w.j.saves[i].written = w.now
-			if !w.j.limit.IsZero() {
-				w.j.limit = later(w.j.limit, w.now.Add(w.j.saves[i].wait))
-			}
-		}
-	}
+	w.read, w.line, w.wrote = false, nil, line.id
 	w.feed(lineWritten{inRun{w.runs}, err})
+	return true
+}
+
+func (w *world) programReads() bool {
+	if len(w.pipe) == 0 || w.rust == nil || w.rust.deaf || w.proc == nil || !w.proc.alive || w.proc.killed {
+		return false
+	}
+	m := w.pipe[0]
+	w.pipe = w.pipe[1:]
+	if m == nil {
+		w.rust.noInput = true
+		return true
+	}
+	w.rust.hears(m, w.now)
 	return true
 }
 
@@ -257,7 +276,8 @@ func (w *world) shellGoes() bool {
 			return true
 		}
 		p.started, p.alive = true, true
-		w.rust = &modelRust{r: w.r, no: w.mood.no, run: of}
+		w.pipe, w.written = nil, map[Count]time.Time{}
+		w.rust = &modelRust{r: w.r, no: w.mood.no, longer: w.mood.longer, run: of}
 		w.feed(startedUp{inRun: of})
 	case p.freeing:
 		w.proc, w.line, w.read = nil, nil, false
@@ -323,13 +343,7 @@ func (w *world) timePasses() {
 	case n < 6:
 		d = w.upTo(10 * time.Second)
 	case n == 9 && w.chance(w.mood.leaps):
-		d = w.upTo(9 * time.Hour)
-		w.leaped += d
-		w.now = w.now.Add(d)
-		if w.j.heard = max(w.j.heard, w.awake()); d > 2*overslept {
-			w.sleptAt = w.now
-		}
-		w.trace("the PC slept %v", d)
+		w.sleeps(2*overslept + w.upTo([]time.Duration{10 * time.Minute, 9 * time.Hour}[w.r.IntN(2)]))
 		return
 	}
 	if !w.wake.IsZero() {
@@ -338,6 +352,21 @@ func (w *world) timePasses() {
 	w.now = w.now.Add(d)
 	if w.isDue() && w.chance(70) {
 		w.feed(tick{})
+	}
+}
+
+func (w *world) sleeps(d time.Duration) {
+	w.trace("the PC sleeps %v", d)
+	w.leaped += d
+	w.now = w.now.Add(d)
+	w.sleptAt = w.now
+	w.j.heard, w.j.woke = max(w.j.heard, w.awake()), w.awake()
+	if w.rust == nil {
+		return
+	}
+	for i := range w.rust.writes {
+		write := &w.rust.writes[i]
+		write.until, write.guess = write.until.Add(d), write.guess.Add(d)
 	}
 }
 
@@ -380,7 +409,8 @@ func (w *world) callerActs() bool {
 		wait := w.someWait()
 		w.asksFor(func(who caller) happened { return letGoAsked{who, of.of, wait} }, wait)
 	case n < 52+w.mood.saves && some:
-		return call("save", Wanted{Rev: 1}, max(time.Millisecond, w.upTo(3*time.Minute)))
+		most := []time.Duration{3 * time.Minute, 3 * time.Minute, 3 * time.Second}[w.r.IntN(3)]
+		return call("save", Wanted{Rev: 1}, max(time.Millisecond, w.upTo(most)))
 	case n < 85 && some:
 		return call("read", Nothing{}, 5*time.Second)
 	case n < 90:
@@ -397,7 +427,7 @@ func (w *world) callerActs() bool {
 }
 
 func (w *world) savesNow() bool {
-	return w.life == module.Running && (len(w.j.saves) > 0 || w.j.protects().After(w.now))
+	return w.life == module.Running && w.j.protects(true).After(w.now)
 }
 
 func (w *world) starts(n int) bool {
@@ -476,7 +506,7 @@ func (w *world) moves() {
 			w.timePasses()
 			did = true
 		case n < 27:
-			did = w.writerGoes()
+			did = w.chance(50) && w.programReads() || w.writerGoes()
 		case n < 37:
 			did = w.rust != nil && w.proc != nil && w.proc.alive && w.rust.answersOne(w.now)
 		case n < 62:
@@ -504,7 +534,7 @@ func (w *world) atOnce() bool {
 		w.feed(tick{})
 		return true
 	}
-	if w.writerGoes() || w.lineGoes() || w.keysGo() {
+	if w.programReads() || w.writerGoes() || w.lineGoes() || w.keysGo() {
 		return true
 	}
 	alive := w.rust != nil && w.proc != nil && w.proc.alive

@@ -15,16 +15,25 @@ type wrong string
 
 func (w *world) finds(format string, args ...any) { panic(wrong(fmt.Sprintf(format, args...))) }
 
+const roomToAnswer = 2 * time.Second
+
 type judge struct {
 	units    map[Unit]*judgedUnit
 	asleep   bool
 	sleepNo  int
 	opens    map[Count]bool
-	pings    map[Count]bool
+	pings    map[Count]time.Duration
 	saves    []judgedSave
+	writes   bool
 	told     time.Time
+	toldAt   time.Time
 	by       Count
 	limit    time.Time
+	pingAt   time.Duration
+	answered time.Duration
+	saved    time.Duration
+	slow     time.Duration
+	woke     time.Duration
 	heard    time.Duration
 	heardAt  time.Time
 	broke    time.Duration
@@ -46,6 +55,7 @@ type judge struct {
 	expects  *Press
 	mustLet  Unit
 	letAll   bool
+	letting  bool
 }
 
 type judgedUnit struct {
@@ -62,18 +72,20 @@ type judgedSave struct {
 	wait    time.Duration
 	began   time.Time
 	written time.Time
+	isTold  bool
 }
 
 type judgedUse struct {
 	of       Use
 	run      runNo
 	stopping bool
+	letGo    bool
 	over     bool
 	last     State
 }
 
 func newJudge() judge {
-	return judge{units: map[Unit]*judgedUnit{}, opens: map[Count]bool{}, pings: map[Count]bool{}, bound: map[*Instance]*judgedUse{}}
+	return judge{units: map[Unit]*judgedUnit{}, opens: map[Count]bool{}, pings: map[Count]time.Duration{}, bound: map[*Instance]*judgedUse{}}
 }
 
 func (j *judge) newRun() {
@@ -82,8 +94,14 @@ func (j *judge) newRun() {
 	j.bound = bound
 }
 
-func (j *judge) protects() time.Time {
-	end := j.told
+func (j *judge) protects(answers bool) time.Time {
+	var end time.Time
+	switch {
+	case j.writes && answers:
+		end = j.toldAt.Add(writingMost)
+	case j.writes:
+		end = j.told
+	}
 	if !j.limit.IsZero() && end.After(j.limit) {
 		end = j.limit
 	}
@@ -92,9 +110,38 @@ func (j *judge) protects() time.Time {
 		if from.IsZero() {
 			from = s.began
 		}
-		end = later(end, from.Add(s.wait))
+		switch {
+		case answers:
+			end = later(end, from.Add(writingMost))
+		case !s.isTold:
+			end = later(end, from.Add(max(s.wait, roomToAnswer)))
+		}
 	}
 	return end
+}
+
+func (j *judge) isWritten(id Count, now time.Time, awake time.Duration) {
+	for i := range j.saves {
+		if j.saves[i].id != id {
+			continue
+		}
+		j.saves[i].written, j.saved = now, awake
+		if !j.limit.IsZero() {
+			j.limit = later(j.limit, now.Add(writingMost))
+		}
+	}
+}
+
+func (j *judge) oversleeps(slept time.Duration) {
+	times := []*time.Time{&j.told, &j.toldAt, &j.limit}
+	for i := range j.saves {
+		times = append(times, &j.saves[i].began, &j.saves[i].written)
+	}
+	for _, at := range times {
+		if !at.IsZero() {
+			*at = at.Add(slept)
+		}
+	}
 }
 
 func (j *judge) anyDown() bool {
@@ -108,16 +155,44 @@ func (j *judge) anyDown() bool {
 
 func (w *world) awake() time.Duration { return w.now.Sub(w.began) - w.leaped }
 
+func (w *world) answers() bool {
+	j, now := &w.j, w.awake()
+	switch {
+	case j.isBroken:
+		return false
+	case j.pinged >= j.woke && now-j.pinged < roomToAnswer:
+		return true
+	}
+	for _, at := range j.pings {
+		if now-at >= time.Second-slack {
+			return false
+		}
+	}
+	return now-j.slow > roomToAnswer
+}
+
+func (w *world) mayAnswer() bool {
+	j := &w.j
+	switch {
+	case j.isBroken:
+		return false
+	case w.c.run != nil && w.c.run.line.closing:
+		return true
+	}
+	return w.awake()-max(j.answered, j.saved, j.woke) <= 3*time.Second+5*slack
+}
+
 func (w *world) judgeBefore(what happened) {
 	j := &w.j
 	j.expects, j.mustLet, j.letAll = nil, "", false
 	if of, ok := what.(interface{ number() runNo }); ok && (of.number() != w.runs || w.c.run == nil) {
 		return
 	}
+	j.letting = w.c.run != nil && w.c.run.stage > freeing
 	switch e := what.(type) {
 	case startedUp:
 		j.newRun()
-		j.heard, j.heardAt, j.pinged = w.awake(), w.now, w.awake()
+		j.heard, j.heardAt, j.pinged, j.answered = w.awake(), w.now, w.awake(), w.awake()
 		if w.stopAsked {
 			j.stopped, j.stopAt, j.limit = true, w.awake(), w.now.Add(writingMost)
 		}
@@ -126,6 +201,8 @@ func (w *world) judgeBefore(what happened) {
 	case outputEnded:
 		w.judgeBroken()
 	case lineWritten:
+		w.written[w.wrote] = w.now
+		j.isWritten(w.wrote, w.now, w.awake())
 		j.blocked = j.blocked || w.now.Sub(w.lineAt) >= stopWait-slack
 		if e.err != nil {
 			w.judgeBroken()
@@ -148,7 +225,7 @@ func (w *world) judgeBefore(what happened) {
 		}
 		for _, u := range j.bound {
 			if u.of == e.of {
-				u.stopping = true
+				u.stopping, u.letGo = true, true
 			}
 		}
 	case callAsked:
@@ -190,7 +267,7 @@ func (w *world) judgeLine(e lineRead) {
 			j.asleep = false
 		}
 		j.saves = slices.DeleteFunc(j.saves, func(s judgedSave) bool { return s.id == m.id })
-		if j.pings[m.id] {
+		if _, isPing := j.pings[m.id]; isPing {
 			delete(j.pings, m.id)
 			w.judgePing(m)
 		}
@@ -203,6 +280,7 @@ func (w *world) judgeLine(e lineRead) {
 
 func (w *world) judgePing(m answer) {
 	j := &w.j
+	j.answered = w.awake()
 	if w.inTime(m.id) {
 		j.pinged = w.awake()
 	}
@@ -210,13 +288,21 @@ func (w *world) judgePing(m answer) {
 	if err != nil {
 		return
 	}
-	end := w.now.Add(time.Duration(got.(Alive).CriticalMS) * time.Millisecond)
-	if m.id < j.by {
-		j.told = later(j.told, end)
+	newest, left := m.id > j.by, time.Duration(got.(Alive).CriticalMS)*time.Millisecond
+	j.by = max(j.by, m.id)
+	if left == 0 {
+		j.writes = j.writes && !newest
+		j.saves = slices.DeleteFunc(j.saves, func(s judgedSave) bool { return s.id < m.id })
 		return
 	}
-	j.by, j.told = m.id, end
-	j.saves = slices.DeleteFunc(j.saves, func(s judgedSave) bool { return s.id < m.id })
+	end := w.now.Add(max(left, roomToAnswer))
+	if j.writes && !newest {
+		end = later(end, j.told)
+	}
+	j.writes, j.told, j.toldAt = true, end, w.now
+	for i := range j.saves {
+		j.saves[i].isTold = j.saves[i].isTold || newest && j.saves[i].id < m.id
+	}
 }
 
 func (w *world) judgeEvent(e Event) {
@@ -334,7 +420,7 @@ func (w *world) judgePress(d tellPress) {
 }
 
 func (w *world) judgeProtected(what string) {
-	if until := w.j.protects(); until.After(w.now) && w.proc.alive && !w.j.ended {
+	if until := w.j.protects(w.answers()); until.After(w.now) && w.proc.alive && !w.j.ended {
 		w.finds("%s %v before the time of a stored write is over", what, until.Sub(w.now))
 	}
 }
@@ -364,8 +450,11 @@ func (w *world) judgeWrite(d writeLine) {
 			w.finds("a save is written after the stop began")
 		}
 		j.saves = append(j.saves, judgedSave{id: m.id, wait: time.Duration(m.within) * time.Millisecond, began: w.now})
+		j.saved = w.awake()
 	case "ping":
-		j.pings[m.id] = true
+		j.pings[m.id], j.pingAt = w.awake(), w.awake()
+	case "release":
+		w.judgeRelease(m.of)
 	case "stop":
 		j.said = true
 		w.judgeProtected("stop is said")
@@ -380,6 +469,28 @@ func (w *world) judgeWrite(d writeLine) {
 		if m.name == "sleep" && w.keysOut < r.needs {
 			w.finds("sleep is written before the keys were let go")
 		}
+	}
+}
+
+func (w *world) judgeRelease(of Use) {
+	for _, u := range w.j.bound {
+		if u.of == of && u.letGo {
+			return
+		}
+	}
+	if !w.j.letting {
+		w.judgeProtected("every device is let go")
+	}
+}
+
+func (w *world) judgeAsking() {
+	j, now := &w.j, w.awake()
+	if w.line != nil || w.c.run != nil && len(w.c.run.line.queue) > 0 {
+		j.slow = now
+	}
+	quiet := now - max(j.pingAt, j.saved, j.slow, j.answered, j.woke)
+	if w.life == module.Running && !j.isBroken && !j.stopped && quiet > time.Second+3*slack && j.protects(true).After(w.now) {
+		w.finds("a write may run, and nobody asked for %v", quiet)
 	}
 }
 
@@ -507,7 +618,8 @@ func (w *world) judgeAfter() {
 			w.finds("a caller waits %v too long: %+v", now-r.due, r.what)
 		}
 	}
-	j.until = j.protects()
+	w.judgeAsking()
+	j.until = j.protects(w.mayAnswer())
 	j.hold = j.until.After(w.now)
 }
 
