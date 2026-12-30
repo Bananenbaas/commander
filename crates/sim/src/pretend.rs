@@ -1,0 +1,249 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+use std::collections::VecDeque;
+use std::fmt;
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+
+use hid::border::{Ended, Failure, Handle, Listed, Place, Reports, Transfer};
+use hid::{Kind, Packet};
+use model::UsbId;
+
+use crate::handle::Open;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fault {
+    Unplugged,
+    Busy,
+    ShortAnswer,
+    OldAnswer,
+    NoAnswer,
+    DoneWhenCanceled,
+    CancelNeverEnds,
+}
+
+#[derive(Clone)]
+pub struct Pretend(Arc<Shared>);
+
+pub(crate) struct Shared {
+    state: Mutex<State>,
+    pub(crate) changed: Condvar,
+}
+
+type Answers = Box<dyn FnMut(&[u8]) -> Vec<u8> + Send>;
+
+pub(crate) struct State {
+    usb: UsbId,
+    interface: u8,
+    reports: Reports,
+    answers: Answers,
+    faults: Vec<(usize, Fault)>,
+    steps: usize,
+    sent: Vec<Packet>,
+    answer: Vec<u8>,
+    answer_before: Vec<u8>,
+    inputs: VecDeque<Vec<u8>>,
+    gone: bool,
+    busy: bool,
+    pub(crate) let_go: bool,
+    pub(crate) slow_to_close: bool,
+    pub(crate) fails_to_close: bool,
+    pub(crate) open: usize,
+    pub(crate) cancels: usize,
+}
+
+pub(crate) enum Going {
+    Ended(Ended),
+    UntilCanceled(Ended),
+    UntilLetGo(Vec<u8>),
+    UntilInput,
+}
+
+impl Pretend {
+    pub fn new(usb: UsbId, interface: u8, reports: Reports) -> Self {
+        let state = State {
+            usb,
+            interface,
+            reports,
+            answers: Box::new(<[u8]>::to_vec),
+            faults: Vec::new(),
+            steps: 0,
+            sent: Vec::new(),
+            answer: Vec::new(),
+            answer_before: Vec::new(),
+            inputs: VecDeque::new(),
+            gone: false,
+            busy: false,
+            let_go: false,
+            slow_to_close: false,
+            fails_to_close: false,
+            open: 0,
+            cancels: 0,
+        };
+        Self(Arc::new(Shared {
+            state: Mutex::new(state),
+            changed: Condvar::new(),
+        }))
+    }
+
+    pub fn reports(&self) -> Reports {
+        self.0.state().reports.clone()
+    }
+
+    pub fn handle(&self) -> Result<Box<dyn Handle>, Failure> {
+        self.open()
+    }
+
+    pub fn answers(&self, answers: impl FnMut(&[u8]) -> Vec<u8> + Send + 'static) {
+        self.0.state().answers = Box::new(answers);
+    }
+
+    pub fn fault_at(&self, step: usize, fault: Fault) {
+        self.0.state().faults.push((step, fault));
+    }
+
+    pub fn says(&self, input: &[u8]) {
+        self.0.state().inputs.push_back(input.to_vec());
+        self.0.changed.notify_all();
+    }
+
+    pub fn unplug(&self) {
+        self.0.state().gone = true;
+        self.0.changed.notify_all();
+    }
+
+    pub fn plug_in(&self) {
+        self.0.state().gone = false;
+    }
+
+    pub fn busy_to_open(&self, busy: bool) {
+        self.0.state().busy = busy;
+    }
+
+    pub fn slow_to_close(&self) {
+        self.0.state().slow_to_close = true;
+    }
+
+    pub fn fails_to_close(&self) {
+        self.0.state().fails_to_close = true;
+    }
+
+    pub fn let_go(&self) {
+        self.0.state().let_go = true;
+        self.0.changed.notify_all();
+    }
+
+    pub fn sent(&self) -> Vec<Packet> {
+        self.0.state().sent.clone()
+    }
+
+    pub fn steps(&self) -> usize {
+        self.0.state().steps
+    }
+
+    pub fn cancels(&self) -> usize {
+        self.0.state().cancels
+    }
+
+    pub fn open_handles(&self) -> usize {
+        self.0.state().open
+    }
+
+    pub(crate) fn listed(&self, place: Place) -> Option<Listed> {
+        let state = self.0.state();
+        if state.gone {
+            return None;
+        }
+        let mut listed = Listed::new(place, state.usb, (Some(state.interface), None));
+        listed.reports = Some(state.reports.clone());
+        Some(listed)
+    }
+
+    pub(crate) fn open(&self) -> Result<Box<dyn Handle>, Failure> {
+        let mut state = self.0.state();
+        if state.gone {
+            return Err(Failure::Gone);
+        }
+        if state.busy {
+            return Err(Failure::Busy);
+        }
+        state.open += 1;
+        Ok(Box::new(Open::new(self.0.clone())))
+    }
+}
+
+impl fmt::Debug for Pretend {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Pretend").finish_non_exhaustive()
+    }
+}
+
+impl Shared {
+    pub(crate) fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+impl State {
+    pub(crate) fn begin(&mut self, transfer: Transfer) -> Result<Going, Failure> {
+        let step = self.steps;
+        self.steps += 1;
+        let fault = self.faults.iter().find(|(at, _)| *at == step);
+        let fault = fault.map(|&(_, fault)| fault);
+        self.gone |= fault == Some(Fault::Unplugged);
+        if self.gone {
+            return Err(Failure::Gone);
+        }
+        if fault == Some(Fault::Busy) {
+            return Err(Failure::Busy);
+        }
+        let feature = matches!(
+            transfer,
+            Transfer::FeatureOut(_) | Transfer::FeatureIn { .. }
+        );
+        let ended = self.goes(transfer, fault);
+        Ok(match (fault, ended) {
+            (Some(Fault::CancelNeverEnds), bytes) => Going::UntilLetGo(bytes.unwrap_or_default()),
+            (Some(Fault::NoAnswer), _) if feature => Going::Ended(Ended::Failed(Failure::NoAnswer)),
+            (Some(Fault::NoAnswer), _) => Going::UntilCanceled(Ended::Canceled),
+            (Some(Fault::DoneWhenCanceled), Some(bytes)) => {
+                Going::UntilCanceled(Ended::Done(bytes))
+            }
+            (_, Some(bytes)) => Going::Ended(Ended::Done(bytes)),
+            (_, None) => Going::UntilInput,
+        })
+    }
+
+    fn goes(&mut self, transfer: Transfer, fault: Option<Fault>) -> Option<Vec<u8>> {
+        let mut answer = match transfer {
+            Transfer::Output(bytes) => {
+                self.take(Kind::Output, &bytes);
+                bytes
+            }
+            Transfer::FeatureOut(bytes) => {
+                self.take(Kind::Feature, &bytes);
+                self.answer_before = std::mem::replace(&mut self.answer, (self.answers)(&bytes));
+                return Some(bytes);
+            }
+            Transfer::FeatureIn { .. } if fault == Some(Fault::OldAnswer) => {
+                self.answer_before.clone()
+            }
+            Transfer::FeatureIn { .. } => self.answer.clone(),
+            Transfer::Input { .. } => self.inputs.pop_front()?,
+        };
+        if fault == Some(Fault::ShortAnswer) {
+            answer.truncate(answer.len() / 2);
+        }
+        Some(answer)
+    }
+
+    fn take(&mut self, kind: Kind, bytes: &[u8]) {
+        self.sent.push(Packet::new(kind, bytes.to_vec()));
+    }
+
+    pub(crate) fn input(&mut self) -> Option<Ended> {
+        if self.gone {
+            return Some(Ended::Failed(Failure::Gone));
+        }
+        self.inputs.pop_front().map(Ended::Done)
+    }
+}

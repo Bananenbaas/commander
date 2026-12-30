@@ -2,7 +2,7 @@
 
 use std::marker::PhantomData;
 
-use model::{Cell, Family, Model, Rights, UsbId};
+use model::{Cell, Collection, Family, Model, Rights, UsbId};
 
 use crate::Packet;
 use crate::commands::{self, Effect};
@@ -103,6 +103,14 @@ impl<G: Gate> Checks<G, ReadOnly> {
 }
 
 impl<G: Gate, M> Checks<G, M> {
+    pub(crate) fn usb(&self) -> UsbId {
+        self.usb
+    }
+
+    pub(crate) fn collections(&self) -> &[Collection] {
+        &self.model.description().collections
+    }
+
     pub fn question(&self, packet: &Packet) -> Result<Cleared<G, Asking>, Refused> {
         match self.open(packet)? {
             Effect::Asks => self.clear(packet, Effect::Asks),

@@ -21,6 +21,8 @@ const ALLOWED: &[(&str, &str)] = &[
     ("toml_datetime", "1.1.3+spec-1.1.0"),
     ("toml_parser", "1.1.7+spec-1.1.0"),
     ("unicode-ident", "1.0.27"),
+    ("windows-link", "0.101.0"),
+    ("windows-sys", "0.101.0"),
     ("winnow", "1.0.5"),
     ("zmij", "1.0.23"),
 ];
@@ -32,6 +34,7 @@ const WITH_A_BUILD_SCRIPT: &[&str] = &[
     "serde_json",
     "zmij",
 ];
+const ONLY_FOR_WINDOWS: &[&str] = &["windows-link", "windows-sys"];
 const CRATES_IO: &str = "registry+https://github.com/rust-lang/crates.io-index";
 
 fn problems(lock: &str) -> Vec<String> {
@@ -94,6 +97,7 @@ fn only_the_allowed_crates_come_in() {
 fn only_the_allowed_crates_run_something_at_a_build() {
     let running: Vec<&str> = ALLOWED
         .iter()
+        .filter(|(name, _)| cfg!(windows) || !ONLY_FOR_WINDOWS.contains(name))
         .filter(|(name, version)| {
             let folder = source_of(name, version);
             let manifest = tree::text(&folder.join("Cargo.toml"));

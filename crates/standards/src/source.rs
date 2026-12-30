@@ -10,6 +10,7 @@ const OPENS_A_DEVICE: &[&str] = &[
     "std::net",
     "std::process",
     "extern \"",
+    "unsafe",
 ];
 
 const NAMED_TESTS: &[(&str, &str)] = &[
@@ -33,7 +34,8 @@ fn problems(path: &str, text: &str) -> Vec<String> {
     if !path.ends_with(".rs") {
         return found;
     }
-    if text.lines().skip(1).any(is_comment) {
+    let windows = path.starts_with("crates/hid/src/win/");
+    if has_a_comment(text, windows) {
         wrong("has a comment");
     }
     if text.lines().filter(|l| !l.trim().is_empty()).count() > MOST_LINES {
@@ -42,7 +44,8 @@ fn problems(path: &str, text: &str) -> Vec<String> {
     if path.starts_with("crates/standards/") {
         return found;
     }
-    for word in OPENS_A_DEVICE.iter().filter(|word| text.contains(**word)) {
+    let outside = OPENS_A_DEVICE.iter().filter(|_| !windows);
+    for word in outside.filter(|word| text.contains(**word)) {
         if !NAMED_TESTS.contains(&(path, *word)) {
             wrong(&format!("has {word}"));
         }
@@ -50,6 +53,13 @@ fn problems(path: &str, text: &str) -> Vec<String> {
     let writes = TO_STDOUT.iter().any(|word| text.contains(word));
     if writes && path.contains("/src/") && path != HAS_STDOUT {
         wrong("writes to stdout, where only messages may go");
+    }
+    if path.contains("/tests/") && text.contains("of_this_computer") {
+        wrong("opens a real device in a test");
+    }
+    let at_the_border = ["crates/hid/", "crates/sim/"];
+    if text.contains("border") && !at_the_border.iter().any(|start| path.starts_with(start)) {
+        wrong("goes around the port");
     }
     let family = path.starts_with("crates/family-");
     let gate = family && path.ends_with("/src/gate.rs");
@@ -60,6 +70,16 @@ fn problems(path: &str, text: &str) -> Vec<String> {
         wrong("makes a gate outside of a gate.rs");
     }
     found
+}
+
+fn has_a_comment(text: &str, safety_allowed: bool) -> bool {
+    let mut in_a_note = false;
+    text.lines().skip(1).any(|line| {
+        let start = line.trim_start();
+        let note = start.starts_with("// SAFETY: ") || in_a_note && start.starts_with("// ");
+        in_a_note = safety_allowed && note;
+        is_comment(line) && !in_a_note
+    })
 }
 
 fn is_comment(line: &str) -> bool {
@@ -129,6 +149,30 @@ fn a_mistake_in_a_file_is_found() {
             "{more}"
         );
     }
+    let windows = "crates/hid/src/win/a.rs";
+    let block = "// SAFETY: it is there,\n    /\u{2f} and it stays.\n    unsafe { go() }\n";
+    assert_eq!(
+        problems(windows, &format!("{good}{block}")),
+        ["crates/hid/src/win/a.rs makes a gate outside of a gate.rs"]
+    );
+    for more in [
+        "// why\n",
+        "let a = 1; /\u{2f} SAFETY: no",
+        "// SAFETY: a\nlet a = 1;\n// b",
+    ] {
+        let text = format!("// {LICENSE}\n\n{more}");
+        assert_eq!(problems(windows, &text).len(), 1, "{more}");
+    }
+    for path in [lib, "crates/hid/src/lib.rs", "crates/sim/src/lib.rs"] {
+        let text = format!("// {LICENSE}\n\nunsafe {{ go() }}\n");
+        assert_eq!(problems(path, &text).len(), 1, "{path}");
+    }
+    let real = format!("// {LICENSE}\n\nDevices::of_this_computer();\n");
+    assert!(!problems("crates/family-x/tests/a.rs", &real).is_empty());
+    assert!(problems("crates/hid/examples/a.rs", &real).is_empty());
+    let border = format!("// {LICENSE}\n\nuse hid::border;\n");
+    assert!(!problems(lib, &border).is_empty());
+    assert!(problems("crates/sim/src/lib.rs", &border).is_empty());
     assert!(!problems(gate, "impl Gate for X {}").is_empty());
     let long = format!("{good}{}", "let a = 1;\n".repeat(MOST_LINES));
     assert!(!problems(gate, &long).is_empty());

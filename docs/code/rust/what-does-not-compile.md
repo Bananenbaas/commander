@@ -138,6 +138,106 @@ fn swap(question: Cleared<RazerGate, Asking>) {
 }
 ```
 
+## A write around the port
+
+A port takes a packet, and checks it itself:
+
+```rust
+use family_razer::RazerGate;
+use hid::{Packet, Port, ReadWrite};
+
+fn change(port: &mut Port<RazerGate, ReadWrite>, packet: &Packet) {
+    let _ = port.send(packet);
+}
+```
+
+A port that only reads can't send, not alone and not in a series:
+
+```compile_fail,E0599
+use family_razer::RazerGate;
+use hid::{Packet, Port, ReadOnly};
+
+fn change(port: &mut Port<RazerGate, ReadOnly>, packet: &Packet) {
+    let _ = port.send(packet);
+}
+```
+
+```compile_fail,E0599
+use family_razer::RazerGate;
+use hid::{Course, Packet, Port, ReadOnly, SendError};
+
+fn change(port: &mut Port<RazerGate, ReadOnly>, packet: &Packet) {
+    let _ = port.series::<(), SendError>("colors", Course::MayStop, |s| s.send(packet));
+}
+```
+
+What lies under a port can't be reached:
+
+```compile_fail,E0616
+use family_razer::RazerGate;
+use hid::{Course, Packet, Port, ReadWrite};
+
+fn around(port: &mut Port<RazerGate, ReadWrite>, packet: &Packet) {
+    let _ = port.line.send(packet, Course::MayStop);
+}
+```
+
+Nor can the checks be taken out of it, or others put in:
+
+```compile_fail,E0616
+use family_razer::RazerGate;
+use hid::{Checks, Port, ReadWrite};
+
+fn swap(port: &mut Port<RazerGate, ReadWrite>, other: Checks<RazerGate, ReadWrite>) {
+    port.checks = other;
+}
+```
+
+Nor can the devices of the computer be opened without a lease:
+
+```compile_fail,E0616
+use hid::{Devices, Listed};
+
+fn around(devices: &Devices, listed: &Listed) {
+    let _ = devices.system.open(&listed.place);
+}
+```
+
+## Two owners of one device
+
+A lease can't be copied:
+
+```compile_fail,E0599
+use hid::Lease;
+
+fn copy(lease: Lease) -> Lease {
+    lease.clone()
+}
+```
+
+After it is given back it can't open anything:
+
+```compile_fail,E0382
+use family_razer::RazerGate;
+use hid::{Checks, Lease, Pace, ReadOnly, Stop};
+
+fn later(lease: Lease, checks: Checks<RazerGate, ReadOnly>, pace: Pace) {
+    drop(lease);
+    let _ = lease.open(checks, pace, &Stop::new());
+}
+```
+
+A port can't be copied either:
+
+```compile_fail,E0599
+use family_razer::RazerGate;
+use hid::{Port, ReadWrite};
+
+fn copy(port: Port<RazerGate, ReadWrite>) {
+    let _ = port.clone();
+}
+```
+
 ## Another gate or another model
 
 Nobody outside `family-razer` can make its gate, so nobody can put it together
