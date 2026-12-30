@@ -11,6 +11,17 @@ pub const MAY_USE: &[(&str, &[&str])] = &[
 ];
 
 const ONLY_IN_TESTS: &[&str] = &["sim"];
+const WITH_WINDOWS: &str = "hid";
+const FOR_WINDOWS: &[(&str, &str)] = &[
+    (
+        "[target.'cfg(windows)'.dependencies]",
+        "windows-sys.workspace = true",
+    ),
+    (
+        "[target.'cfg(windows)'.dev-dependencies]",
+        "windows-sys = { workspace = true, features = [\"Win32_System_Pipes\"] }",
+    ),
+];
 
 pub fn is_ours(name: &str) -> bool {
     MAY_USE.iter().any(|(known, _)| *known == name)
@@ -28,6 +39,10 @@ fn problems(name: &str, manifest: &str) -> Vec<String> {
             section = line;
         } else if section == "[lints]" {
             lints |= line == "workspace = true";
+        } else if name == WITH_WINDOWS && section == "[lints.rust]" {
+            lints |= line == "unsafe_code = \"deny\"";
+        } else if name == WITH_WINDOWS && FOR_WINDOWS.contains(&(section, line)) {
+            continue;
         } else if section.contains("dependencies") && !line.is_empty() {
             let used = line.strip_suffix(".workspace = true");
             let may = match section {
@@ -39,7 +54,9 @@ fn problems(name: &str, manifest: &str) -> Vec<String> {
                 found.push(format!("{name} may not use: {section} {line}"));
             }
         }
-        if section.starts_with("[dependencies.") || section.starts_with("[target") {
+        let for_windows =
+            name == WITH_WINDOWS && FOR_WINDOWS.iter().any(|(known, _)| *known == section);
+        if section.starts_with("[dependencies.") || section.starts_with("[target") && !for_windows {
             found.push(format!("{name} has {section}"));
         }
     }
@@ -69,6 +86,26 @@ fn the_workspace_forbids_unsafe_code() {
 }
 
 #[test]
+fn hid_has_the_same_lints_but_for_unsafe_code() {
+    let root = tree::root();
+    let workspace = tree::text(&root.join("Cargo.toml"));
+    let hid = tree::text(&root.join("crates/hid/Cargo.toml"));
+    assert_eq!(
+        section(&hid, "[lints.clippy]"),
+        section(&workspace, "[workspace.lints.clippy]")
+    );
+    assert_eq!(section(&hid, "[lints.rust]"), ["unsafe_code = \"deny\""]);
+}
+
+fn section<'a>(manifest: &'a str, name: &str) -> Vec<&'a str> {
+    let lines = manifest.lines().skip_while(|line| *line != name).skip(1);
+    lines
+        .take_while(|line| !line.starts_with('['))
+        .filter(|line| !line.is_empty())
+        .collect()
+}
+
+#[test]
 fn a_mistake_in_a_manifest_is_found() {
     let lints = "[lints]\nworkspace = true\n";
     let sim = "sim.workspace = true\n";
@@ -83,6 +120,14 @@ fn a_mistake_in_a_manifest_is_found() {
             format!("[dependencies]\nhid.workspace = true\n{lints}"),
         ),
         ("hid", format!("[dependencies]\nserde = \"1\"\n{lints}")),
+        (
+            "sim",
+            format!("[target.'cfg(windows)'.dependencies]\nwindows-sys.workspace = true\n{lints}"),
+        ),
+        (
+            "model",
+            "[lints.rust]\nunsafe_code = \"deny\"\n[lints.clippy]\n".into(),
+        ),
         ("family-razer", format!("[dependencies]\n{sim}{lints}")),
         (
             "family-razer",

@@ -18,6 +18,8 @@ const ALLOWED: &[(&str, &str)] = &[
     ("toml_datetime", "1.1.3+spec-1.1.0"),
     ("toml_parser", "1.1.7+spec-1.1.0"),
     ("unicode-ident", "1.0.27"),
+    ("windows-link", "0.101.0"),
+    ("windows-sys", "0.101.0"),
     ("winnow", "1.0.5"),
 ];
 const WITH_A_BUILD_SCRIPT: &[&str] = &["proc-macro2", "quote", "serde", "serde_core"];

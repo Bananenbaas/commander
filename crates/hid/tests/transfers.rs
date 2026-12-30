@@ -198,6 +198,18 @@ fn a_collection_without_reports_of_a_kind_takes_none() {
     assert_eq!(pretend.steps(), 0);
 }
 
+#[test]
+fn a_question_needs_a_way_back() {
+    let reports = Reports {
+        output: 3,
+        ..Reports::default()
+    };
+    let pretend = Pretend::new(DEVICE, 0, reports);
+    let answer = line(&pretend, SHORT, &Stop::new()).ask(&output(), Course::MayStop);
+    assert_eq!(answer, Err(SendError::OtherLength));
+    assert_eq!(pretend.steps(), 0);
+}
+
 fn wait_for_a_packet(pretend: &Pretend) {
     let start = Instant::now();
     while pretend.sent().is_empty() {

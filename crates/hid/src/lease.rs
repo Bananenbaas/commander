@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
 use model::UsbId;
 
 use crate::border::{Failure, Line, Listed, System};
+#[cfg(not(windows))]
+use crate::elsewhere::ThisComputer;
 use crate::find::find;
+#[cfg(windows)]
+use crate::win::ThisComputer;
 use crate::{Checks, Gate, NotOpened, Pace, Port, ReadOnly, Stop};
 
 #[derive(Clone)]
@@ -28,6 +32,11 @@ pub(crate) struct Owner {
 }
 
 impl Devices {
+    pub fn of_this_computer() -> Self {
+        static OURS: LazyLock<Devices> = LazyLock::new(|| Devices::on(Arc::new(ThisComputer)));
+        OURS.clone()
+    }
+
     pub(crate) fn on(system: Arc<dyn System>) -> Self {
         Self {
             system,

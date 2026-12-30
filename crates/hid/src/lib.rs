@@ -3,6 +3,8 @@
 pub mod border;
 mod checks;
 mod commands;
+#[cfg(any(not(windows), test))]
+mod elsewhere;
 mod find;
 mod lease;
 mod line;
@@ -10,6 +12,8 @@ mod packet;
 mod port;
 mod stop;
 mod transfer;
+#[cfg(windows)]
+mod win;
 
 pub use border::{Course, Failure, Listed, Reports};
 pub use checks::{

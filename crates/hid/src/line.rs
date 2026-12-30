@@ -57,6 +57,9 @@ impl Line {
                 length: self.reports.feature.into(),
             },
             Kind::Output => {
+                if self.reports.input == 0 {
+                    return Err(SendError::OtherLength);
+                }
                 self.forget_old_inputs(course)?;
                 self.input()
             }
