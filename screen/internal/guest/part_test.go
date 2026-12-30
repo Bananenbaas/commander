@@ -360,7 +360,7 @@ func TestACrashLetsGoOfTheKeysAndStartsAgainThreeTimes(t *testing.T) {
 			time.Sleep(wait)
 			b.nextReady().dies()
 		}
-		time.Sleep(time.Hour)
+		time.Sleep(time.Minute)
 		synctest.Wait()
 		if got := b.starting(); got != "[0s 1s 6s 36s]" {
 			t.Errorf("started at %s", got)
@@ -438,6 +438,30 @@ func TestARouterThatHangsIsEnded(t *testing.T) {
 		}
 		time.Sleep(time.Second)
 		b.nextReady().dies()
+	})
+}
+
+func TestAPCThatSleptDoesNotMakeTheProgramHang(t *testing.T) {
+	onBench(t, func(b *bench) {
+		clock := newHandClock()
+		o := b.p.o
+		o.Clock = clock
+		b.p = New(o)
+		b.p.Start()
+		r := b.nextReady()
+		for range 3 {
+			clock.advance(5 * time.Second)
+			if got := r.hearsCall(); got.name != "ping" {
+				t.Errorf("%+v", got)
+			}
+			clock.advance(8 * time.Hour)
+			r.answersPing()
+			synctest.Wait()
+			if len(r.ends()) != 0 {
+				t.Fatal("ended after one late ping")
+			}
+		}
+		r.dies()
 	})
 }
 

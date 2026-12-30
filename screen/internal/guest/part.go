@@ -143,7 +143,7 @@ func (p *Program) Now() Now {
 func (p *Program) Start() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.life != nil || p.takenOver {
+	if p.life != nil {
 		return
 	}
 	l := &life{stop: make(chan struct{}), again: make(chan struct{}, 1), done: make(chan struct{})}
@@ -154,7 +154,7 @@ func (p *Program) Start() {
 func (p *Program) Again() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.life == nil || p.takenOver {
+	if p.life == nil {
 		return
 	}
 	select {

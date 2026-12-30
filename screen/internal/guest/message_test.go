@@ -133,6 +133,18 @@ func TestNullIsNeverTheSameAsAMissingKey(t *testing.T) {
 	}
 }
 
+func TestBytesHaveOneForm(t *testing.T) {
+	for data, good := range map[string]bool{
+		"": true, "Zg==": true, "Zm8=": true, "Zm9v": true,
+		"Zh==": false, "Zm9=": false, "Zg": false, "Zg==Zg==": false, `Zm9v\n`: false, `Zm\r9v`: false, "Zm-_": false,
+	} {
+		_, wrong := read([]byte(`{"id":7,"call":"picture","unit":"u1","gen":1,"within":1000,"args":{"index":1,"data":"`+data+`"}}`), fromGo)
+		if (wrong == nil) != good {
+			t.Errorf("%q: %v", data, wrong)
+		}
+	}
+}
+
 func TestAKeyThatIsMissingOrTwiceInAPartIsRefused(t *testing.T) {
 	event := func(data string) string {
 		return `{"event":"status","unit":"u1","gen":1,"n":2,"data":` + data + `}`

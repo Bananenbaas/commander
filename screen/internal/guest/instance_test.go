@@ -248,7 +248,9 @@ func TestAnOldUseNeverReachesTheNextProgram(t *testing.T) {
 	})
 }
 
-type oneDevice struct{ use func() (module.Instance, error) }
+type oneDevice struct {
+	use func() (module.Instance, error)
+}
 
 func (oneDevice) Info() module.Info                              { return module.Info{ID: "a", Name: "A"} }
 func (oneDevice) Identify([]device.HIDCollection) []module.Model { return nil }
