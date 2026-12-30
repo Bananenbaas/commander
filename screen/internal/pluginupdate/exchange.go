@@ -26,6 +26,7 @@ type Exchange struct {
 	Data    string
 	Empty   string
 	Aside   string
+	Prior   string
 	Record  bool
 	Step    int
 	store   Store
@@ -50,7 +51,7 @@ func (x *Exchange) moves() []move {
 	if x.Restore {
 		incoming = prev
 	} else if x.Older {
-		out = append(out, move{prev, work + "/discard"})
+		out = append(out, x.previousMove())
 	}
 	out = append(out, move{live, work + "/outgoing"})
 	if x.Data != "" {
@@ -61,6 +62,38 @@ func (x *Exchange) moves() []move {
 		out = append(out, move{icons, work + "/old-icons"})
 	}
 	return append(out, move{work + "/icons", icons})
+}
+
+func (x *Exchange) previousMove() move {
+	to := work + "/discard"
+	if x.Prior != "" {
+		to = removed + x.Prior
+	}
+	return move{previous + x.ID, to}
+}
+
+func (s Store) matches(name, files string) bool {
+	if files == "" || s.Fingerprint == nil {
+		return false
+	}
+	fp, err := s.Fingerprint(s.path(name))
+	return err == nil && fp == files
+}
+
+func (x *Exchange) keepPrevious(before string) error {
+	s := x.store
+	if !x.Older || x.Restore || s.matches(previous+x.ID, before) {
+		return nil
+	}
+	if err := s.safe(strings.TrimSuffix(removed, "/")); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(s.path(removed), 0700); err != nil {
+		return err
+	}
+	var err error
+	x.Prior, err = s.freeName(x.ID, "")
+	return err
 }
 
 func (s Store) Begin(id string, restore bool, from string, files Files) (*Exchange, error) {
@@ -101,7 +134,11 @@ func (s Store) Begin(id string, restore bool, from string, files Files) (*Exchan
 	if from == "" {
 		from = "unknown"
 	}
-	if err := s.stageIcons(id, s.History(id).next(from, restore, files), s.path(live), s.path(incoming)); err != nil {
+	h := s.History(id)
+	if err := x.keepPrevious(h.Before); err != nil {
+		return nil, err
+	}
+	if err := s.stageIcons(id, h.next(from, restore, files), s.path(live), s.path(incoming)); err != nil {
 		return nil, err
 	}
 	if err := x.record(); err != nil {
@@ -232,8 +269,10 @@ func (x *Exchange) valid() bool {
 			return false
 		}
 	}
-	if x.Aside != "" && (!strings.HasPrefix(x.Aside, x.ID+".") || !validName(x.Aside)) {
-		return false
+	for _, name := range []string{x.Aside, x.Prior} {
+		if name != "" && (!strings.HasPrefix(name, x.ID+".") || !validName(name)) {
+			return false
+		}
 	}
 	return action.ValidID(x.ID) && validName(x.ID) && x.Step >= 0 && x.Step <= len(x.moves())
 }

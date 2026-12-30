@@ -15,9 +15,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Mountain Everest Max: a game profile's page now shows whether the profile has its own lighting on the keyboard.
 - KB7: select a free profile to put a game profile on it, a new one or one you already have.
 - KB7: when the sidebar has another order, Use the sidebar's order puts the profiles on the KB7 in that order.
-- In Settings, under General, you can turn on automatic plugin updates. Commander waits until your game ends and tells you when it updates a plugin.
-- In Settings, under Plugins, you can install and remove plugins. Commander keeps their data.
-- On Updates, you can check Commander, devices and plugins separately, update listed plugins and go back to the previous version.
+- In Settings, under General, you can turn on automatic plugin updates. Commander waits until your game ends and tells you when it updates a plugin. Automatic updates skip plugins you added or changed. Commander tries again if it couldn't read or save the files.
+- In Settings, under Plugins, you can install and remove plugins. Commander keeps their data. When you remove a plugin, Commander keeps earlier copies you added or changed.
+- On Updates, you can check Commander, devices and plugins separately, update listed plugins and go back to the previous version. Commander keeps a backup of plugin files you added or changed.
 - Updates can show what's new for the KB7 and tell you when Turtle Beach has an update. You install it yourself with Swarm II.
 
 ### Changed

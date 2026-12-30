@@ -321,3 +321,31 @@ func TestSecondUpdateAndClose(t *testing.T) {
 	}
 	dataKept(t, m)
 }
+
+func TestValidationOnlyRejectsBadContents(t *testing.T) {
+	dir := fakeDir(t, "normal", false)
+	r := replacement{version: "v1.1.0"}
+	check := func() {
+		t.Helper()
+		for _, same := range []error{nil, os.ErrPermission} {
+			err := r.validate("fake", pluginDir(dir), func() error { return same })
+			if err == nil || errors.Is(err, pluginupdate.ErrRejected) != (same == nil) {
+				t.Fatal(same, err)
+			}
+		}
+	}
+	put := func(name, contents string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(pluginDir(dir), name), []byte(contents), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check()
+	put("plugin-release.json", "bad")
+	check()
+	put("plugin-release.json", `{"id":"fake","version":"v1.1.0"}`)
+	for _, manifest := range []string{"bad", `program = "gone.exe"`, `program = "a*b.exe"`, `program = "a\u0000b.exe"`, `program = "../fake.exe"`} {
+		put(ManifestFile, manifest)
+		check()
+	}
+}

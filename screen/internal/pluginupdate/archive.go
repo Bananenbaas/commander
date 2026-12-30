@@ -78,7 +78,7 @@ func (s Store) Download(ctx context.Context, id, version string, e Entry) (dir s
 	s.Logf("plugin %s: checked size and checksum, unpacking", id)
 	dst := filepath.Join(base, "incoming")
 	if err := Unpack(got.Bytes(), dst, id); err != nil {
-		return "", nil, errors.Join(ErrRejected, err)
+		return "", nil, err
 	}
 	return filepath.Join(dst, id), func() error { return sameFiles(got.Bytes(), dst, id) }, nil
 }
@@ -107,7 +107,12 @@ func (s Store) fetch(ctx context.Context, f io.Writer, repo string, r Release) e
 	return update.CopyChecked(body, f, [32]byte(sum), r.Size)
 }
 
-type names map[string]string
+type entryName struct {
+	path string
+	file bool
+}
+
+type names map[string]entryName
 
 func fold(r rune) rune {
 	for next := unicode.SimpleFold(r); next > r; next = unicode.SimpleFold(next) {
@@ -116,7 +121,7 @@ func fold(r rune) rune {
 	return r
 }
 
-func (seen names) accept(name, id string) bool {
+func (seen names) accept(name, id string, dir bool) bool {
 	parts := strings.Split(name, "/")
 	if parts[0] != id || (len(parts) > 1 && strings.EqualFold(parts[1], "data")) {
 		return false
@@ -130,10 +135,11 @@ func (seen names) accept(name, id string) bool {
 		}
 		path := strings.Join(parts[:i+1], "/")
 		key := strings.Map(fold, path)
-		if prev, ok := seen[key]; ok && prev != path {
+		file := i == len(parts)-1 && !dir
+		if prev, ok := seen[key]; ok && (prev.path != path || prev.file || file) {
 			return false
 		}
-		seen[key] = path
+		seen[key] = entryName{path: path, file: file}
 	}
 	return true
 }
@@ -141,10 +147,10 @@ func (seen names) accept(name, id string) bool {
 func Unpack(data []byte, dst, id string) error {
 	z, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
-		return err
+		return errors.Join(ErrRejected, err)
 	}
 	if len(z.File) == 0 || len(z.File) > maxFiles*2 {
-		return errors.New("invalid zip entry count")
+		return fmt.Errorf("%w: invalid zip entry count", ErrRejected)
 	}
 	if err := os.Mkdir(dst, 0700); err != nil {
 		return err
@@ -160,15 +166,16 @@ func Unpack(data []byte, dst, id string) error {
 	files := 0
 	for _, file := range z.File {
 		name := strings.TrimSuffix(file.Name, "/")
-		if name == id+"/data" && !explicit[name] && file.Mode().Type() == fs.ModeDir && file.UncompressedSize64 == 0 {
+		dir := file.Mode().Type() == fs.ModeDir && file.UncompressedSize64 == 0
+		if name == id+"/data" && !explicit[name] && dir {
 			explicit[name] = true
 			continue
 		}
-		if explicit[name] || !seen.accept(name, id) || file.NonUTF8 || file.Flags&1 != 0 {
-			return fmt.Errorf("unsafe zip entry %q", file.Name)
+		if explicit[name] || !seen.accept(name, id, dir) || file.NonUTF8 || file.Flags&1 != 0 {
+			return fmt.Errorf("%w: unsafe zip entry %q", ErrRejected, file.Name)
 		}
 		explicit[name] = true
-		if file.Mode().Type() == fs.ModeDir && file.UncompressedSize64 == 0 {
+		if dir {
 			if err := root.MkdirAll(name, 0755); err != nil {
 				return err
 			}
@@ -176,7 +183,7 @@ func Unpack(data []byte, dst, id string) error {
 		}
 		files++
 		if !file.Mode().IsRegular() || name == id || files > maxFiles || file.UncompressedSize64 > uint64(remaining) {
-			return fmt.Errorf("invalid or oversized entry %q", name)
+			return fmt.Errorf("%w: invalid or oversized entry %q", ErrRejected, name)
 		}
 		remaining -= int64(file.UncompressedSize64)
 		if err := extract(root, file); err != nil {
@@ -184,9 +191,19 @@ func Unpack(data []byte, dst, id string) error {
 		}
 	}
 	if files == 0 {
-		return errors.New("empty plugin archive")
+		return fmt.Errorf("%w: empty plugin archive", ErrRejected)
 	}
 	return nil
+}
+
+type archiveSource struct{ io.Reader }
+
+func (s archiveSource) Read(b []byte) (int, error) {
+	n, err := s.Reader.Read(b)
+	if err != nil && err != io.EOF {
+		return n, errors.Join(ErrRejected, err)
+	}
+	return n, err
 }
 
 func extract(root *os.Root, file *zip.File) error {
@@ -195,14 +212,14 @@ func extract(root *os.Root, file *zip.File) error {
 	}
 	src, err := file.Open()
 	if err != nil {
-		return err
+		return errors.Join(ErrRejected, err)
 	}
 	defer src.Close()
 	dst, err := root.OpenFile(file.Name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644|file.Mode().Perm()&0111)
 	if err != nil {
 		return err
 	}
-	n, err := io.Copy(dst, io.LimitReader(src, int64(file.UncompressedSize64)+1))
+	n, err := io.Copy(dst, io.LimitReader(archiveSource{src}, int64(file.UncompressedSize64)+1))
 	if err == nil {
 		err = syncFile(dst)
 	}
@@ -213,7 +230,7 @@ func extract(root *os.Root, file *zip.File) error {
 		return err
 	}
 	if uint64(n) != file.UncompressedSize64 {
-		return errors.New("wrong unpacked size")
+		return fmt.Errorf("%w: wrong unpacked size", ErrRejected)
 	}
 	return nil
 }
@@ -221,7 +238,7 @@ func extract(root *os.Root, file *zip.File) error {
 func sameFiles(data []byte, dst, id string) error {
 	z, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
-		return err
+		return errors.Join(ErrRejected, err)
 	}
 	root, err := os.OpenRoot(dst)
 	if err != nil {
@@ -253,12 +270,12 @@ func sameFiles(data []byte, dst, id string) error {
 func sameFile(root *os.Root, file *zip.File) error {
 	src, err := file.Open()
 	if err != nil {
-		return err
+		return errors.Join(ErrRejected, err)
 	}
 	defer src.Close()
 	want, got := sha256.New(), sha256.New()
 	if _, err := io.Copy(want, io.LimitReader(src, maxUnpacked)); err != nil {
-		return err
+		return errors.Join(ErrRejected, err)
 	}
 	f, err := root.Open(file.Name)
 	if err != nil {

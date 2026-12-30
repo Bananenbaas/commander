@@ -25,12 +25,13 @@ type History struct {
 	Back    bool
 	Files   string
 	Before  string
+	Saved   string
 }
 
 type Files struct{ Was, Now string }
 
 func (h History) next(from string, restore bool, files Files) History {
-	n := History{From: from, Keep: h.Keep, Back: restore, Skipped: h.Skipped, Failed: h.Failed, Failure: h.Failure}
+	n := History{From: from, Saved: h.Saved, Keep: h.Keep, Back: restore, Skipped: h.Skipped, Failed: h.Failed, Failure: h.Failure}
 	if restore && from != "unknown" && (n.Skipped == "" || Newer(from, n.Skipped)) {
 		n.Skipped = from
 	}

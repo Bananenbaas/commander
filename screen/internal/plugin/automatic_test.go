@@ -18,6 +18,93 @@ import (
 
 func idle() bool { return true }
 
+func recordInstallation(t *testing.T, dir, id string) {
+	t.Helper()
+	fp, err := Fingerprint(filepath.Join(dir, Folder, id))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dst := filepath.Join(dir, "backup", "plugin-icons", id)
+	if err := os.MkdirAll(dst, 0700); err != nil {
+		t.Fatal(err)
+	}
+	b, err := json.Marshal(pluginupdate.History{Files: fp})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dst, "choice.json"), b, 0600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func installedUpdate(t *testing.T, on, consent bool, mode string) (*Manager, *memStore) {
+	t.Helper()
+	m, db := fakeUpdate(t, on, consent, mode)
+	recordInstallation(t, m.o.Dir, "fake")
+	return m, db
+}
+
+func TestAutomaticSkipsAPluginAddedByHand(t *testing.T) {
+	m, _ := fakeUpdate(t, true, true, "normal")
+	n := downloads(m)
+	if err := m.AutoUpdate(t.Context(), idle, nil); err != nil || *n != 0 || m.updateStore().Version("fake") != "v1.0.0" {
+		t.Fatal(err, *n)
+	}
+	if err := m.UpdatePlugin(t.Context(), "fake", "v1.1.0"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAutomaticSkipsChangesEvenAfterApproval(t *testing.T) {
+	m, _ := installedUpdate(t, false, false, "normal")
+	if err := os.WriteFile(filepath.Join(pluginDir(m.o.Dir), "extra"), []byte("mine"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := setOn(m, true, true); err != nil {
+		t.Fatal(err)
+	}
+	n := downloads(m)
+	if err := m.AutoUpdate(t.Context(), idle, nil); err != nil || *n != 0 {
+		t.Fatal(err, *n)
+	}
+}
+
+func TestAutomaticRetriesAfterAReadError(t *testing.T) {
+	for _, folder := range []string{"backup/.plugin-update/incoming/fake", "plugins/fake"} {
+		t.Run(folder, func(t *testing.T) {
+			m, _ := installedUpdate(t, true, true, "normal")
+			waitUntil(t, func() bool { return info(m, "fake").Status == StatusRunning })
+			source := m.o.UpdateSource
+			dir := filepath.Join(m.o.Dir, filepath.FromSlash(folder))
+			duringDownload(m, func() {
+				m.o.UpdateSource = source
+				beforeOpen = func() {
+					if pluginupdate.Installed(dir, "fake") != "v1.1.0" {
+						return
+					}
+					beforeOpen = nil
+					if err := os.Remove(filepath.Join(dir, ManifestFile)); err != nil {
+						t.Fatal(err)
+					}
+				}
+			})
+			t.Cleanup(func() { beforeOpen = nil })
+			if err := m.AutoUpdate(t.Context(), idle, nil); err == nil {
+				t.Fatal("wanted a read error")
+			}
+			if beforeOpen != nil {
+				t.Fatal("never took the file away")
+			}
+			if h := m.updateStore().History("fake"); h.Failed != "" {
+				t.Fatal(h)
+			}
+			if err := m.AutoUpdate(t.Context(), idle, nil); err != nil || m.updateStore().Version("fake") != "v1.1.0" {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 func downloads(m *Manager) *int {
 	count := 0
 	source := m.o.UpdateSource
@@ -33,7 +120,7 @@ func downloads(m *Manager) *int {
 func TestAutomaticNeedsOnAndCurrentConsent(t *testing.T) {
 	for _, state := range []string{"off", "asks", "changed", "game", "broken"} {
 		t.Run(state, func(t *testing.T) {
-			m, _ := fakeUpdate(t, state != "off", state != "asks", "normal")
+			m, _ := installedUpdate(t, state != "off", state != "asks", "normal")
 			n := downloads(m)
 			if state == "changed" {
 				if err := os.WriteFile(filepath.Join(pluginDir(m.o.Dir), "extra"), nil, 0600); err != nil {
@@ -54,7 +141,7 @@ func TestAutomaticNeedsOnAndCurrentConsent(t *testing.T) {
 }
 
 func TestGameBetweenDownloadAndStop(t *testing.T) {
-	m, store := fakeUpdate(t, true, true, "normal")
+	m, store := installedUpdate(t, true, true, "normal")
 	n := downloads(m)
 	fp := store.get("fake")
 	if err := m.AutoUpdate(t.Context(), func() bool { return *n == 0 }, nil); !errors.Is(err, ErrDeferred) {
@@ -75,7 +162,7 @@ func TestGameBetweenDownloadAndStop(t *testing.T) {
 func TestAutomaticRemembersReleases(t *testing.T) {
 	for _, mode := range []string{"nohello", "normal", "checksum"} {
 		t.Run(mode, func(t *testing.T) {
-			m, db := fakeUpdate(t, true, true, mode)
+			m, db := installedUpdate(t, true, true, mode)
 			if mode == "checksum" {
 				source := m.o.UpdateSource
 				m.o.UpdateSource = func(ctx context.Context, url string) (io.ReadCloser, error) {
@@ -132,7 +219,7 @@ func TestAutomaticRemembersReleases(t *testing.T) {
 func TestAutomaticNoticeAndCard(t *testing.T) {
 	for _, mode := range []string{"normal", "nohello"} {
 		t.Run(mode, func(t *testing.T) {
-			m, _ := fakeUpdate(t, true, true, mode)
+			m, _ := installedUpdate(t, true, true, mode)
 			var notices []string
 			notify := func(text string) { notices = append(notices, text) }
 			err := m.AutoUpdate(t.Context(), idle, notify)
@@ -155,7 +242,7 @@ func TestAutomaticNoticeAndCard(t *testing.T) {
 }
 
 func TestManualFailureAlsoWaitsForANewerVersion(t *testing.T) {
-	m, _ := fakeUpdate(t, true, true, "nohello")
+	m, _ := installedUpdate(t, true, true, "nohello")
 	if err := m.UpdatePlugin(t.Context(), "fake", "v1.1.0"); err == nil {
 		t.Fatal("wanted a failure")
 	}
@@ -166,7 +253,7 @@ func TestManualFailureAlsoWaitsForANewerVersion(t *testing.T) {
 }
 
 func TestAutomaticRetriesATemporaryFailure(t *testing.T) {
-	m, _ := fakeUpdate(t, true, true, "normal")
+	m, _ := installedUpdate(t, true, true, "normal")
 	source := m.o.UpdateSource
 	m.o.UpdateSource = func(ctx context.Context, url string) (io.ReadCloser, error) {
 		if url != pluginupdate.ListURL {
@@ -184,7 +271,7 @@ func TestAutomaticRetriesATemporaryFailure(t *testing.T) {
 }
 
 func TestSecondListMustHaveTheSameRelease(t *testing.T) {
-	m, _ := fakeUpdate(t, true, true, "normal")
+	m, _ := installedUpdate(t, true, true, "normal")
 	source := m.o.UpdateSource
 	lists := 0
 	m.o.UpdateSource = func(ctx context.Context, url string) (io.ReadCloser, error) {
@@ -218,7 +305,7 @@ func TestSecondListMustHaveTheSameRelease(t *testing.T) {
 }
 
 func TestAutomaticSwitchOffThenOnDuringDownload(t *testing.T) {
-	m, _ := fakeUpdate(t, true, true, "normal")
+	m, _ := installedUpdate(t, true, true, "normal")
 	duringDownload(m, func() {
 		for _, on := range []bool{false, true} {
 			if err := setOn(m, on, false); err != nil {
@@ -232,7 +319,7 @@ func TestAutomaticSwitchOffThenOnDuringDownload(t *testing.T) {
 }
 
 func TestAutomaticKeepsTheFirstOfferForEveryPlugin(t *testing.T) {
-	m, _ := fakeUpdate(t, true, true, "normal")
+	m, _ := installedUpdate(t, true, true, "normal")
 	dir := filepath.Join(m.o.Dir, Folder, "lamp")
 	if err := os.Mkdir(dir, 0700); err != nil {
 		t.Fatal(err)
@@ -242,6 +329,7 @@ func TestAutomaticKeepsTheFirstOfferForEveryPlugin(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	recordInstallation(t, m.o.Dir, "lamp")
 	m.Refresh()
 	q, err := m.SetOn("lamp", true, "")
 	if err != nil || q == nil {

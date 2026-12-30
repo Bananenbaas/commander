@@ -93,13 +93,16 @@ func (r *replacement) permitted(ctx context.Context) error {
 		return errIneligible
 	}
 	h := r.store.History(id)
+	if h.Files == "" {
+		return errIneligible
+	}
 	if h.Back && h.From != "unknown" && !pluginupdate.Newer(r.version, h.From) ||
 		h.Skipped != "" && !pluginupdate.Newer(r.version, h.Skipped) ||
 		h.Failed != "" && !pluginupdate.Newer(r.version, h.Failed) {
 		return errIneligible
 	}
 	fp, err := Fingerprint(dir)
-	if err != nil || fp != allowed || h.Files != "" && h.Files != fp {
+	if err != nil || fp != allowed || h.Files != fp {
 		return errIneligible
 	}
 	if !r.ready() || ctx.Err() != nil {

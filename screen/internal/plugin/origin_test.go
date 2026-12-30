@@ -241,3 +241,25 @@ func TestCheckedSinceTheStart(t *testing.T) {
 		t.Error("the list read for an update doesn't count", err)
 	}
 }
+
+func TestSecondUpdateKeepsTheOriginalFiles(t *testing.T) {
+	m, _ := fakeUpdate(t, false, false, "normal")
+	if err := os.WriteFile(filepath.Join(pluginDir(m.o.Dir), "custom"), []byte("mine"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	original := fingerprintOf(t, m.o.Dir)
+	if err := m.UpdatePlugin(t.Context(), "fake", "v1.1.0"); err != nil {
+		t.Fatal(err)
+	}
+	offerVersion(t, m, "v1.2.0")
+	if err := m.UpdatePlugin(t.Context(), "fake", "v1.2.0"); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(m.o.Dir, "backup", "removed-plugins", "fake.2")
+	if fp, err := Fingerprint(dir); err != nil || fp != original {
+		t.Fatal(fp, err)
+	}
+	if err := m.RestorePlugin(t.Context(), "fake"); err != nil || m.updateStore().Version("fake") != "v1.1.0" {
+		t.Fatal(err)
+	}
+}
