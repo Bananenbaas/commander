@@ -26,7 +26,7 @@ type shell struct {
 	keys     lane
 	news     lane
 	lost     int
-	reports  map[*Instance]*reports
+	reports  map[Unit]*reports
 	orders   chan deed
 	lines    chan deed
 	keeping  context.Context
@@ -43,15 +43,15 @@ type lane struct {
 	waiting []deed
 }
 
-type reports struct{ waiting []Status }
+type reports struct{ waiting []tellStatus }
 
-type reported struct{ to *Instance }
+type reported struct{ unit Unit }
 
 func newShell(p *Program, o Options) *shell {
 	return &shell{
 		p: p, o: o, c: newCore(setup{o.Level, o.Families, o.Keep != nil, write}),
 		keys: lane{to: make(chan deed)}, news: lane{to: make(chan deed)},
-		reports: map[*Instance]*reports{}, stop: func() {},
+		reports: map[Unit]*reports{}, stop: func() {},
 	}
 }
 
@@ -119,7 +119,7 @@ var atOnce = func() <-chan time.Time {
 func (s *shell) takes(what happened) {
 	switch w := what.(type) {
 	case reported:
-		s.reported(w.to)
+		s.reported(w.unit)
 		return
 	case startedUp:
 		s.connects(w.run, w.proc)
@@ -169,7 +169,7 @@ func (s *shell) does(d deed) {
 		s.addNews(d)
 	case tellStatus:
 		d.to.status.Store(&d.s)
-		s.addReport(d.to, d.s)
+		s.addReport(d)
 	}
 }
 
@@ -236,32 +236,41 @@ func (s *shell) newsWent() {
 	}
 }
 
-func (s *shell) addReport(to *Instance, status Status) {
-	r := s.reports[to]
+func (s *shell) addReport(d tellStatus) {
+	r := s.reports[d.unit]
 	if r == nil {
-		s.reports[to] = &reports{}
-		s.reportsTo(to, status)
+		s.reports[d.unit] = &reports{}
+		s.reportsTo(d)
 		return
 	}
-	if r.waiting = append(r.waiting, status); len(r.waiting) > maxUntold {
-		r.waiting = slices.Delete(r.waiting, 0, 1)
+	if r.waiting = append(r.waiting, d); len(r.waiting) > maxUntold {
+		r.leavesOneOut()
 	}
 }
 
-func (s *shell) reportsTo(to *Instance, status Status) {
+func (r *reports) leavesOneOut() {
+	for i := range len(r.waiting) - 1 {
+		if r.waiting[i].to == r.waiting[i+1].to {
+			r.waiting = slices.Delete(r.waiting, i, i+1)
+			return
+		}
+	}
+}
+
+func (s *shell) reportsTo(d tellStatus) {
 	panics.Go(func() {
-		to.report(status)
-		s.p.inbox <- reported{to}
+		d.to.report(d.s)
+		s.p.inbox <- reported{d.unit}
 	})
 }
 
-func (s *shell) reported(to *Instance) {
-	r := s.reports[to]
+func (s *shell) reported(unit Unit) {
+	r := s.reports[unit]
 	if len(r.waiting) == 0 {
-		delete(s.reports, to)
+		delete(s.reports, unit)
 		return
 	}
-	status := r.waiting[0]
+	next := r.waiting[0]
 	r.waiting = slices.Delete(r.waiting, 0, 1)
-	s.reportsTo(to, status)
+	s.reportsTo(next)
 }

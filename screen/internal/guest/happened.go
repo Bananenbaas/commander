@@ -134,8 +134,9 @@ type (
 	tellEvent    struct{ e Event }
 	tellNow      struct{ now Now }
 	tellStatus   struct {
-		to *Instance
-		s  Status
+		unit Unit
+		to   *Instance
+		s    Status
 	}
 	note struct{ text string }
 )

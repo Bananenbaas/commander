@@ -6,6 +6,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -110,6 +113,86 @@ func TestADeviceIsTakenAndLetGo(t *testing.T) {
 	})
 }
 
+func (b *bench) usingWith(r *fakeRun, unit Unit, report func(Status)) *Instance {
+	b.Helper()
+	used := make(chan *Instance, 1)
+	go func() { i, _ := b.p.Use(unit, report); used <- i }()
+	r.answers(b.T, "use", done)
+	return <-used
+}
+
+func TestTheReportsOfADeviceKeepTheirOrderWhenItIsUsedAgain(t *testing.T) {
+	onBench(t, func(b *bench) {
+		b.p.Start()
+		r := b.nextReady()
+		r.says(foundLine("u4", "a"))
+		synctest.Wait()
+		var mu sync.Mutex
+		var told []State
+		var running atomic.Int32
+		var slept atomic.Bool
+		report := func(s Status) {
+			if running.Add(1) > 1 {
+				t.Errorf("%s comes while another report runs", s.State)
+			}
+			defer running.Add(-1)
+			if s.State == StateClosed && slept.CompareAndSwap(false, true) {
+				time.Sleep(time.Second)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			told = append(told, s.State)
+		}
+		first := b.usingWith(r, "u4", report)
+		stopped := stopping(first, 5*time.Second)
+		r.answers(t, "release", done)
+		if !<-stopped {
+			t.Error("not stopped")
+		}
+		second := b.usingWith(r, "u4", report)
+		r.says(statusLine("u4", int(second.of.Gen), 2, StateReady))
+		time.Sleep(3 * time.Second)
+		synctest.Wait()
+		if want := []State{StateOpening, StateStopping, StateClosed, StateOpening, StateReady}; !slices.Equal(told, want) {
+			t.Errorf("told %v, want %v", told, want)
+		}
+		r.dies()
+	})
+}
+
+func TestTheLastReportOfAUseIsNeverLeftOut(t *testing.T) {
+	onBench(t, func(b *bench) {
+		b.p.Start()
+		r := b.nextReady()
+		r.says(foundLine("u4", "a"))
+		synctest.Wait()
+		goOn := make(chan struct{})
+		var told []State
+		report := func(s Status) { <-goOn; told = append(told, s.State) }
+		n := 1
+		says := func(gen Count, state State) {
+			for range maxUntold {
+				n++
+				r.says(statusLine("u4", int(gen), n, state))
+			}
+		}
+		first := b.usingWith(r, "u4", report)
+		says(first.of.Gen, StateReady)
+		stopped := stopping(first, 5*time.Second)
+		r.answers(t, "release", done)
+		<-stopped
+		second := b.usingWith(r, "u4", report)
+		says(second.of.Gen, StateReady)
+		says(second.of.Gen, StateHeld)
+		synctest.Wait()
+		close(goOn)
+		synctest.Wait()
+		if len(told) != maxUntold+1 || told[1] != StateClosed || told[2] != StateHeld && told[2] != StateReady || told[maxUntold] != StateHeld {
+			t.Errorf("%d reports: %v", len(told), told)
+		}
+		r.dies()
+	})
+}
 func TestADeviceThatIsStillInUseHasNotStopped(t *testing.T) {
 	inUse(t, func(b *bench, r *fakeRun, d *usedDevice) {
 		stopped := stopping(d.i, 5*time.Second)

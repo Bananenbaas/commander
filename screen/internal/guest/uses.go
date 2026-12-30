@@ -88,7 +88,7 @@ func (c *core) useAnswered(a asked, err error, refused bool) {
 
 func (c *core) becomesIn(u *used, s Status) {
 	u.state = s.State
-	c.do(tellStatus{u.to, s})
+	c.do(tellStatus{u.of.Unit, u.to, s})
 }
 
 func (c *core) usedStops(u *used) {

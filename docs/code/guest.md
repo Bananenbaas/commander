@@ -22,7 +22,7 @@ itself in [`rust/devices.md`](rust/devices.md). Commander doesn't start it yet.
 | core (`shell.live`) | the only one that touches the core. It takes one thing at a time from one channel, and never waits for another goroutine |
 | keys | runs `Press` and `Release`, in order |
 | news | runs `Event`, `Changed`, and `Logf`, in order |
-| one per report | runs the `report` of a device. One device never has two at once |
+| one per report | runs the `report` of a device. One device never has two at once, also when it is used again, and they come in the order in which things happened |
 | process, reader, errors, writer | one of each per started program. They only pass on what happened, and do what they are told |
 | one per `keep` | runs `Keep` |
 
@@ -54,8 +54,10 @@ The second one takes other seeds each time.
   `Release`. `Steps` fits, because it only adds to a queue.
 - The other callbacks may block and may call the `Program`. They never hold up a press or
   a release. When `Event`, `Changed`, and `Logf` are 1,000 behind, the oldest are left
-  out, but never a device that came or went, and never a `Now`. A `report` is left out
-  when it is 100 behind.
+  out, but never a device that came or went, and never a `Now`. When the `report` of a
+  device is 100 behind, the oldest are left out, but never the last one of a use.
+- A `report` that hangs holds up those of the next use of that device too. A device that is
+  plugged in again, or that the next program finds, has another number, and so its own order.
 - `sleep` is sent, and a program counts as ended, only after the last `Release` has
   returned.
 - `Release` can come more than once, and for a device with no key down. A key that
