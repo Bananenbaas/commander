@@ -43,7 +43,7 @@ no other page. A script in a folder is named with it: `components/card.js`.
   - **DisplayPad**: displaypad.js
   - **Everest**: everestpic.js, everestdockpic.js, everestdock.js, everest.js
   - **Motherboard**: boardmodel.js, motherboard.js
-  - **Game profiles**: duplicate.js, games.js, kept.js
+  - **Game profiles**: duplicate.js, games.js, kept.js, gamepage.js
 - **Shell** (uses everything): updates.js, app.js
 
 ## Devices

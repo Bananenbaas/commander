@@ -50,12 +50,12 @@ func TestDesktopPageHasName(t *testing.T) {
 		t.Error("the name's refusal is drawn only with the program")
 	}
 
-	app := page(t, "app.js")
+	made := inCreate(t, "gamepage.js")
 	for _, want := range []string{
-		"listed: listed, names: NAMES, devices: shownDevices,\n      // Desktop's name as the sidebar shows it, for its page's heading.\n      desktopName: function () {\n        return gameProfileNames()[0];",
+		"listed: o.listed, names: o.names, devices: o.devices,\n        // Desktop's name as the sidebar shows it, for its page's heading.\n        desktopName: function () {\n          return gameProfileNames()[0];",
 	} {
-		if !strings.Contains(strings.ReplaceAll(app, "\r\n", "\n"), want) {
-			t.Errorf("app.js lacks %s", want)
+		if !strings.Contains(made, want) {
+			t.Errorf("gamepage.js lacks %s", want)
 		}
 	}
 	onceIn(t, "state.js", `var names = [str(desk.name) || "Desktop"];`)

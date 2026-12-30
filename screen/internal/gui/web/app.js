@@ -18,7 +18,6 @@
     kb7Want: -1, // a profile just made, shown before the state lists it
     kb7Free: -1,
     kb7Added: "",
-    copyFailed: null,
     started: false // the first state and settings answers are in
   };
 
@@ -130,6 +129,7 @@
     if (mousePg && app.page === "g703" && (readAll || refusedNow || mouseWas !== mouseIs)) {
       mousePg.refresh();
     }
+    var game = gamePages.editor();
     if (readAll && game && game.node.isConnected) {
       game.readLists();
     }
@@ -329,10 +329,6 @@
   var TRY_AGAIN = workDialog.TRY_AGAIN;
   var replugHelp = workDialog.replugHelp;
 
-  var copyFailedLine = el("p", "note error worksilent");
-  copyFailedLine.setAttribute("aria-live", "polite");
-  copyFailedLine.hidden = true;
-
   var NOT_CHECKED = "Could not check for updates. Try again later.";
 
   // Top strip
@@ -515,8 +511,6 @@
   // The Advanced tab is no editor: it has nothing to save.
   var defaultsTab = null;
   var defaultsPanel = el("div", "tabpanel");
-  // The game profile pages share one editor the same way.
-  var game = null;
   // The G703's page: its three tabs are one editor.
   var mousePg = null;
   // The pages of the device modules, by id, each made the first time it
@@ -545,6 +539,7 @@
       out.push({ ed: screenEd, tab: "screen", panel: screenPanel, label: "Screen", resting: atRest, isSent: true });
     }
     out.push({ ed: places, tab: "", panel: null, page: places.page, label: places.label(), resting: atRest, isSent: true });
+    var game = gamePages.editor();
     if (game) {
       out.push({ ed: game, tab: "", panel: null, label: game.name(), isSent: true });
     }
@@ -889,45 +884,13 @@
     return out;
   }
 
-  // pageOf is the page of the game with this id: "desktop", a game's id,
-  // or "" for a new one.
-  function pageOf(id) {
-    if (id === "desktop") {
-      return "desktop";
-    }
-    return id === "" ? "new" : "game:" + id;
-  }
-
-  // gameIdOf is the id of the game a page shows, or null when it shows
-  // none. A game's page stays while the editor holds that game, so a save
-  // that gives it a new id, or a state event that has not caught up, does
-  // not close it.
-  function gameIdOf(page) {
-    if (page === "desktop") {
-      return "desktop";
-    }
-    if (page === "new") {
-      return "";
-    }
-    if (page.indexOf("game:") !== 0) {
-      return null;
-    }
-    var id = page.slice(5);
-    var known = games().some(function (g) {
-      return str(g.id) === id;
-    });
-    return known || (game && game.shows() === id) ? id : null;
-  }
-
-  function gamePage(id) {
-    if (!game) {
-      return [el("p", "note error", "Could not load the game profiles.")];
-    }
-    game.show(id);
-    var out = [game.head];
-    out.push(game.node);
-    return out;
-  }
+  var gamePages = window.CommanderGamePage.create({
+    el: el, str: str, main: main, call: call, save: calls.save, render: render, plainError: plainError, names: NAMES,
+    games: games, listed: listed, devices: shownDevices, gameProfileNames: gameProfileNames,
+    page: function () { return app.page; },
+    setPage: function (page) { app.page = page; },
+    whenSaved: whenSaved, onDirtyChange: onDirtyChange, forgetLeaving: unsaved.forgetLeaving, openProfile: openProfile
+  });
 
   // openProfile opens the KB7 page on the Buttons tab of profile n, for
   // the Edit link of a game profile.
@@ -940,22 +903,6 @@
       main.scrollTop = 0;
       render();
     });
-  }
-
-  // gameSaved follows a game whose save gave it another id.
-  function gameSaved(oldId, newId) {
-    if (app.page === pageOf(oldId)) {
-      app.page = pageOf(newId);
-    }
-    render();
-  }
-
-  function gameCopied(oldId, newId) {
-    if (app.page === pageOf(oldId)) {
-      app.page = pageOf(newId);
-      main.scrollTop = 0;
-    }
-    render();
   }
 
   function showProfile(n) {
@@ -973,29 +920,6 @@
       showProfile(n);
       app.kb7Want = n;
     }
-    render();
-  }
-
-  function copyFailed(id, text) {
-    app.copyFailed = gameIdOf(app.page) === id ? null : { page: app.page, text: text };
-    render();
-  }
-
-  function drawCopyFailed() {
-    if (app.copyFailed && app.copyFailed.page !== app.page) {
-      app.copyFailed = null;
-    }
-    var text = app.copyFailed ? app.copyFailed.text : "";
-    if (copyFailedLine.textContent !== text) {
-      copyFailedLine.textContent = text;
-    }
-    copyFailedLine.hidden = !text;
-  }
-
-  function gameDeleted() {
-    unsaved.forgetLeaving();
-    app.page = "desktop";
-    main.scrollTop = 0;
     render();
   }
 
@@ -1038,8 +962,8 @@
     var out;
     if (!stateNow()) {
       out = [el("p", "note error", app.stateError ? plainError(NO_COMMANDER, app.stateError) : "Connecting to Commander")];
-    } else if (gameIdOf(page) !== null) {
-      out = gamePage(gameIdOf(page));
+    } else if (gamePages.idOf(page) !== null) {
+      out = gamePages.draw(gamePages.idOf(page));
     } else if (page === "settings") {
       out = settingsPage.draw();
     } else if (page === "updates") {
@@ -1057,8 +981,8 @@
       renderMain();
       return;
     }
-    drawCopyFailed();
-    out.unshift(copyFailedLine);
+    gamePages.drawFailed();
+    out.unshift(gamePages.failedLine);
     // First what the user has to know when the work dialog gave up.
     drawWorkSilent();
     out.unshift(workSilent);
@@ -1090,6 +1014,7 @@
     if (defaultsTab && !defaultsTab.node.isConnected) {
       defaultsTab.leave();
     }
+    var game = gamePages.editor();
     if (game && !game.node.isConnected) {
       game.leave();
     }
@@ -1250,17 +1175,7 @@
       atRest: atRest, plugins: plugins, names: NAMES
     });
   }
-  if (window.CommanderGames) {
-    game = window.CommanderGames.create({
-      call: call, save: calls.save, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
-      onSaved: gameSaved, onCopied: gameCopied, onCopyFailed: copyFailed, onDeleted: gameDeleted, openProfile: openProfile,
-      whenSaved: whenSaved, listed: listed, names: NAMES, devices: shownDevices,
-      // Desktop's name as the sidebar shows it, for its page's heading.
-      desktopName: function () {
-        return gameProfileNames()[0];
-      }
-    });
-  }
+  gamePages.start();
   if (window.CommanderMixer) {
     mixer = window.CommanderMixer.create({ call: call, el: el, plainError: plainError, names: NAMES });
   }

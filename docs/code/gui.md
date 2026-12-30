@@ -84,6 +84,13 @@ What the scripts of the window need you to know. Scripts without a section here 
 - `awayNotice` says that the device isn't connected only when nothing else is wrong with it (`failedLines`).
 - `work.js` is made earlier and asks for `failedLines` when it needs them.
 
+## gamepage.js
+
+- Which game profile a page is, and what happens to the window after one was saved, copied, or deleted. The page itself is `games.js`, one for all game profiles and for New.
+- A page is `desktop`, `new`, or `game:` with the id of the game profile. A save can give a game profile another id, and `gameSaved` and `gameCopied` follow it only while its page is open.
+- `idOf` keeps a page whose game profile isn't in the state while `games.js` still shows it.
+- `failedLine` tells of a copy that failed while another page was open. It goes when that page is left.
+
 ## sidebar.js
 
 - `renderNav` draws every row anew. `drawNavStatus` changes only the lines and the spoken state of the devices' rows, for a state in which nothing else changed.

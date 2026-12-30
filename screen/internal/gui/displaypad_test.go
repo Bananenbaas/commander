@@ -143,10 +143,9 @@ func TestGameProfileDeviceRows(t *testing.T) {
 			t.Errorf("the device rows make a %s", control)
 		}
 	}
-	app := page(t, "app.js")
 	// The rows ask the sidebar: a device whose module is off is not in it.
-	if !strings.Contains(app, "listed: listed") {
-		t.Error("app.js does not hand listed to the game profiles")
+	if !strings.Contains(page(t, "gamepage.js"), "listed: o.listed") || !strings.Contains(page(t, "app.js"), "games: games, listed: listed,") {
+		t.Error("app.js and gamepage.js do not hand listed to the game profiles")
 	}
 	onceIn(t, "state.js", "function listed(id) {")
 	// No literal of games.js names one of these devices: their names come
