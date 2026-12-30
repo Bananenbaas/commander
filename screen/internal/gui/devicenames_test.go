@@ -143,7 +143,7 @@ func TestCapitalKeepsAGivenName(t *testing.T) {
 	// The row's name is stripped from the first line for a screen reader.
 	onceIn(t, "sidebar.js", "if (line.indexOf(name + \" \") === 0) {")
 	onceIn(t, "devicemarks.js", "var status = capital(str(st.status));", "var reason = capital(str(st.error));")
-	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n") + inCreate(t, "work.js")
 	for _, want := range []string{
 		"names: NAMES, capital: capital,",
 		// The lines from Go that go through it.

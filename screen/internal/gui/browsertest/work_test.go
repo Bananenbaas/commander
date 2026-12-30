@@ -360,3 +360,117 @@ func TestMouseWork(t *testing.T) {
 	p.dialog("after all work", "")
 	p.focus("after all work, with the Save button gone", "tab:g703:pointer")
 }
+
+func TestWorkAfterUnplugging(t *testing.T) {
+	p := open(t, screen{})
+	p.workBegins()
+	p.forward(time.Second)
+	p.become("away")
+	p.dialog("without the KB7", "")
+	p.become("applying")
+	p.forward(ms(150))
+	p.dialog("when work starts again", atWork)
+	p.become("not saved, away")
+	p.focus("after the save failed", "button Try again")
+	p.press("Escape", 0)
+	p.dialog("after Escape", "")
+	p.become(calm)
+	p.become("reloading")
+	p.forward(ms(150))
+	p.dialog("after the next reload", atWork)
+}
+
+func TestWorkOnAnotherPage(t *testing.T) {
+	p := open(t, screen{})
+	p.visitTab("updates", "")
+	p.setFocus(keyed("nav:updates"))
+	p.become("reloading")
+	p.forward(time.Second)
+	p.dialog("over Updates", atWork)
+	p.become(calm)
+	p.forward(time.Second)
+	p.dialog("after the reload", "")
+	same(t, "the current page", p.seen().Page, "updates")
+	p.focus("after the reload", "nav:updates")
+}
+
+func TestWorkClosedFromOutside(t *testing.T) {
+	p := open(t, screen{})
+	p.workBegins()
+	p.js(`document.getElementById("work").close()`, nil)
+	p.forward(time.Second)
+	p.dialog("after the browser closed it", atWork)
+	p.focus("after it came back", "work")
+	p.become(calm)
+	p.dialog("once the work ends", "")
+}
+
+func TestRefusalAfterTryAgain(t *testing.T) {
+	each(t, map[string]string{
+		"after the work starts": atWork,
+		"after the wait ends":   "",
+	}, func(t *testing.T, want string) {
+		p := open(t, screen{})
+		p.failSave("not saved")
+		p.next("saveToKB7", object{"wait": true, "file": "save.failed"})
+		p.click(dialogGo)
+		if want == atWork {
+			p.become("applying")
+		} else {
+			p.forward(16 * time.Second)
+		}
+		p.release("saveToKB7", 1)
+		p.forward(ms(200))
+		p.dialog("without a second failure", want)
+		p.become("saved")
+		p.forward(time.Second)
+		p.dialog("after the late refusal", "")
+	})
+}
+
+func TestWorkWhenTheWindowShowsAgain(t *testing.T) {
+	p := open(t, screen{})
+	p.next("alive", object{"wait": true})
+	p.workBegins()
+	var checks []int
+	p.js(`(function () {
+  function count() {
+    return standIn.calls.filter(function (c) { return c.call === "alive"; }).length;
+  }
+  Object.defineProperty(document, "visibilityState", {configurable: true, value: "hidden"});
+  document.dispatchEvent(new Event("visibilitychange"));
+  var slept = testClock.sleep(21000);
+  document.dispatchEvent(new Event("visibilitychange"));
+  var hidden = count();
+  Object.defineProperty(document, "visibilityState", {configurable: true, value: "visible"});
+  document.dispatchEvent(new Event("visibilitychange"));
+  document.dispatchEvent(new Event("visibilitychange"));
+  var visible = count();
+  delete document.visibilityState;
+  return slept.then(function () { return [hidden, visible, count()]; });
+}())`, &checks)
+	same(t, "alive calls while hidden, on return and after timers", checks, []int{0, 1, 1})
+	p.become("sending 7")
+	p.forward(6 * time.Second)
+	p.dialog("after progress while alive waits", sending7)
+	p.release("alive", 1)
+	p.become(calm)
+	p.dialog("after the late answer", "")
+}
+
+func TestWorkAfterCommanderAnswersLate(t *testing.T) {
+	p := open(t, screen{})
+	p.next("alive", object{"wait": true})
+	p.workBegins()
+	p.forward(26 * time.Second)
+	same(t, "the warning", p.seen().Errors, []string{silent})
+	p.fromNow()
+	p.release("alive", 1)
+	p.forward(time.Second)
+	same(t, "the state read again", p.asked("state"), []string{"state"})
+	same(t, "the errors", p.seen().Errors, []string{})
+	p.dialog("while the work continues", atWork)
+	p.become(calm)
+	p.forward(time.Second)
+	p.dialog("when the work ends", "")
+}

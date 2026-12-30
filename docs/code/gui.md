@@ -26,7 +26,21 @@ What the scripts of the window need you to know. Scripts without a section here 
 - `away` says that the device isn't connected and that nothing else is wrong. Only such a row can be hidden. While Commander starts, that isn't known yet for the KB7 (`isStarting`).
 - `unplug` in the state is Commander's advice for an error that unplugging the KB7 solves. It ends the lines, also while the KB7 works.
 - A device that another program holds has the lines that its page registered. `heldLines` gives them, or a function that makes them with the names the devices have now.
-- `app.js` uses `kb7Mark`, `ERROR`, `IN_LOG`, and `notConnectedText` for the notices on the pages, so a page and the sidebar say the same.
+- `app.js` and `kb7notices.js` use `kb7Mark`, `ERROR`, `IN_LOG`, and `notConnectedText` for the notices on the pages, so a page and the sidebar say the same.
+
+## work.js
+
+- Work shows after 150 ms and stays up for at least 400 ms on a normal finish. A new failed save shows at once. The first state sets the count. A higher count opens the failure only while the KB7 still needs the changes.
+- Close and Escape dismiss the failure. While the keyboard reloads after that save, the dialog waits for new work. Try again repeats the failed choice, retries the folder change, or asks for the save again.
+- After 20 seconds without a message, the window asks Commander whether it is there. If 5 more seconds pass, the window lets the waiting calls go. A check that ends more than 2 seconds late runs again. The first answer after silence starts a fresh read of the state and of any settings or update still unread.
+- The dialog gets the current tab and the open popup when it gives focus back. The save bar and the question about unsaved changes use the same focus functions.
+
+## kb7notices.js
+
+- The KB7 page shows the choice about changed profiles first, then a pending save if there is no choice. A redraw uses the same nodes.
+- Each notice has its own 15-second wait after Commander accepts a request. The state can end either wait sooner. The choice remembers the last error so it can tell when work brings the same error back.
+- A failed choice ends in the work dialog. A refused save from the notice puts the reason under Try again.
+- The KB7 problem uses the same mark as its row in the sidebar. The page shows the advice below its tabs.
 
 ## sidebar.js
 
