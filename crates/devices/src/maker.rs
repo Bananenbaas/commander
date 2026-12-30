@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::SyncSender;
 use std::time::Duration;
 
-use hid::{Lease, Stop};
+use hid::{Lease, Listed, Stop};
 use model::UsbId;
 use wire::{Fail, Found, Outcome, PartNow, Press, Reason, Use, Wanted};
 
@@ -23,6 +23,8 @@ pub trait Plugged: Send + Sync {
     fn takes(&self, wanted: &Wanted) -> Result<(), Fail>;
 
     fn save_takes(&self) -> Option<Duration>;
+
+    fn is_there_twice(&self, listed: &[Listed]) -> bool;
 
     fn hold(&self, lease: Lease, life: Life) -> Box<dyn Device>;
 }

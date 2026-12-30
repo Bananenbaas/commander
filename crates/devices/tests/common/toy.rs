@@ -5,7 +5,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use devices::{Device, Halt, Life, Maker, Plugged, Values};
-use hid::{Lease, Reports, Stop};
+use hid::{Lease, Listed, Reports, Stop};
 use model::UsbId;
 use sim::Pretend;
 use wire::{Access, Control, Fail, Found, Kind, Number, Outcome, Press, Wanted};
@@ -134,6 +134,10 @@ impl Plugged for Toy {
 
     fn save_takes(&self) -> Option<Duration> {
         Some(SAVE)
+    }
+
+    fn is_there_twice(&self, listed: &[Listed]) -> bool {
+        listed.len() > 1
     }
 
     fn hold(&self, lease: Lease, life: Life) -> Box<dyn Device> {

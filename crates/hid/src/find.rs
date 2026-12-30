@@ -36,6 +36,10 @@ pub(crate) fn find<'a>(
     }
 }
 
+pub fn is_there_twice(listed: &[Listed], usb: UsbId, collections: &[Collection]) -> bool {
+    find(listed, usb, collections).err() == Some(NotOpened::TwoAlike)
+}
+
 pub(crate) fn is_what_was_found(
     opened: Option<&(UsbId, Reports)>,
     usb: UsbId,

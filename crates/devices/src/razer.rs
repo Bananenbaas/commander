@@ -7,7 +7,7 @@ use family_razer::packet::Color;
 use family_razer::{
     Group, Look, May, NoSession, Razer, Session, Tell, Trouble, Wrong, descriptions,
 };
-use hid::{Failure, InUse, Lease, NotOpened, SendError, Stop};
+use hid::{Failure, InUse, Lease, Listed, NotOpened, SendError, Stop, is_there_twice};
 use model::{Description, Shape, Software, UsbId};
 use wire::{
     Access, Code, Effect, EffectName, Fail, Found, Kind, Outcome, Part, PartWanted, Reason, Scope,
@@ -129,6 +129,10 @@ impl Plugged for OnePlugged {
 
     fn save_takes(&self) -> Option<Duration> {
         None
+    }
+
+    fn is_there_twice(&self, listed: &[Listed]) -> bool {
+        is_there_twice(listed, self.usb, &self.model.collections)
     }
 
     fn hold(&self, lease: Lease, life: Life) -> Box<dyn Device> {

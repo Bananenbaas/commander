@@ -234,6 +234,7 @@ impl Router {
                 && let Some(desk) = &mut place.desk
             {
                 desk.is_listed(changed, asked, now);
+                desk.is_there_twice(place.plugged.is_there_twice(all), now);
                 self.sends(unit);
             }
         }

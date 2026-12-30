@@ -297,6 +297,18 @@ impl Desk {
         }
     }
 
+    pub fn is_there_twice(&mut self, twice: bool, now: Instant) {
+        let refused = self.state == State::Refused && self.reasons == [Reason::TwoAlike {}];
+        if twice && !refused && self.wants_to_work() {
+            self.closes(now);
+            let what = What::Refused(vec![Reason::TwoAlike {}], Until::LookedAgain);
+            let why = "a second one was plugged in".into();
+            self.halts(Halt { what, why }, now);
+        } else if !twice && refused && !self.asleep && !self.failed {
+            self.starts_anew(now);
+        }
+    }
+
     pub fn is_unplugged(&mut self, now: Instant) {
         let gone = Fail::new(Code::NotConnected, "the device was unplugged");
         self.puts_down(now, &gone);

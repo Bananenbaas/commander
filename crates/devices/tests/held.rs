@@ -319,6 +319,28 @@ fn two_alike_are_refused_until_one_is_gone() {
 }
 
 #[test]
+fn a_second_one_that_is_plugged_in_stops_the_first_until_one_is_left() {
+    let (keyboard, other) = (keyboard([1, 3]), keyboard([1, 3]));
+    other.unplug();
+    let mut bench = Bench::lit(&[keyboard.clone(), other.clone()]);
+    let steps = keyboard.steps();
+    other.plug_in();
+    let id = bench.tells_all("devices_changed");
+    let refused = bench.state("u1", "refused");
+    assert_eq!(refused["data"]["reasons"], json!([{"reason": "two_alike"}]));
+    bench.answer(id);
+    let id = bench.apply(U1, colors(2));
+    assert_eq!(code(&bench.answer(id)), "refused");
+    bench.later(Duration::from_secs(60));
+    assert_eq!((keyboard.steps(), other.steps()), (steps, 0));
+    assert_eq!((keyboard.open_handles(), other.open_handles()), (0, 0));
+    other.unplug();
+    bench.tells_all("devices_changed");
+    bench.ready("u1", Some(2));
+    assert_eq!(other.steps(), 0);
+}
+
+#[test]
 fn after_a_handle_that_cannot_be_closed_no_sleep_says_done() {
     let keyboard = keyboard([1, 3]);
     let mut bench = Bench::lit(one(&keyboard));
