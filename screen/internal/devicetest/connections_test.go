@@ -10,7 +10,7 @@ import (
 )
 
 func TestOnlyTheHeadersOfTheBoardAreAskedAbout(t *testing.T) {
-	b := asrockBench(t, "00 00 00 00 02 01 01 50 50 06 04 08 50", "00", "00 00 00 00 01 9d", asrockZones(nil)...)
+	b := asrockBench(t, "00 00 00 00 02 01 01 28 28 03 05 07 28", "00", "00 00 00 00 01 9d", asrockZones(nil)...)
 	b.press("1", "", "2", "", "", "", "", "1", "n", "n", "y", "n", "")
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
@@ -109,7 +109,7 @@ func TestTheNumberOfStepsStaysTheSame(t *testing.T) {
 		t.Errorf("a device skipped at once: %v", got)
 	}
 
-	b = asrockBench(t, "00 00 00 00 02 01 01 50 50 06 04 08 50", "00", "00 00 00 00 01 9d", asrockZones(nil)...)
+	b = asrockBench(t, "00 00 00 00 02 01 01 28 28 03 05 07 28", "00", "00 00 00 00 01 9d", asrockZones(nil)...)
 	b.press("1", "", "none", "n", "n", "y", "n", "")
 	b.run()
 	if got := b.steps(); !slices.Equal(got, [][2]int{{17, 32}, {29, 32}}) {
