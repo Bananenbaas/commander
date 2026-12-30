@@ -138,7 +138,7 @@ func TestActiveGameComesWithTheState(t *testing.T) {
 func TestKB7SwitchOffIsAsked(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
-		"if (m.on && m.id === \"kb7\") {\n          delete app.notes[key];\n          render();\n          askDevice(m, sw);\n          return;\n        }\n        setDevice(m, !m.on);",
+		"if (m.on && m.id === \"kb7\") {\n          requests.clearNote(key);\n          render();\n          askDevice(m, sw);\n          return;\n        }\n        setDevice(m, !m.on);",
 		"setNote(key, str(res.error), true);",
 	} {
 		if !strings.Contains(app, want) {

@@ -28,8 +28,6 @@
     copyFailed: null,
     leaving: null, // what to do once the unsaved-changes question is answered
     afterSave: null,
-    busy: {}, // control key: true while its call runs
-    notes: {}, // control key: {text, error}
     noticeRunning: "", // the call of the changed-keyboard notice that runs
     noticeAsked: false, // Commander took a choice made in the notice
     noticeWait: null, // the mark of that choice, until the state shows it
@@ -690,89 +688,17 @@
     installUpdate: "Could not install the update"
   };
 
-  function setNote(key, text, error) {
-    app.notes[key] = { text: text, error: !!error };
+  function errorText(key, lead, err) {
+    var message = key === "checkUpdate" && lostConnection(err.message) ? NOT_CHECKED : plainError(lead, err);
+    return key === "checkDeviceUpdate" ? window.CommanderDeviceUpdates.failed : message;
   }
 
-  // noteEls keeps one live line per control across redraws, so a screen
-  // reader hears it when its text changes; syncNotes sets the texts.
-  var noteEls = {};
-
-  function noteLine(key) {
-    if (!noteEls[key]) {
-      var p = el("p", "note");
-      p.setAttribute("aria-live", "polite");
-      noteEls[key] = p;
-    }
-    return noteEls[key];
-  }
-
-  function syncNotes() {
-    Object.keys(noteEls).forEach(function (key) {
-      var p = noteEls[key];
-      var n = app.notes[key];
-      var text = n ? n.text : "";
-      p.classList.toggle("error", !!(n && n.error));
-      if (p.textContent !== text) {
-        p.textContent = text;
-      }
-    });
-  }
-
-  // run starts a call for the control key: busy until it answers, then the
-  // answer goes to done, an error to the line under the control.
-  function run(key, name, args, done) {
-    if (app.busy[key]) {
-      return app.busy[key];
-    }
-    app.busy[key] = true;
-    delete app.notes[key];
-    render();
-    function took(result) {
-      if (name === "setPlugin" && app.busy[key] !== ended) {
-        return false;
-      }
-      app.busy[key] = false;
-      delete app.notes[key];
-      done(result);
-      render();
-      return true;
-    }
-    function failed(err) {
-      if (name === "setPlugin" && app.busy[key] !== ended) {
-        return false;
-      }
-      app.busy[key] = false;
-      var message = key === "checkUpdate" && lostConnection(err.message) ? NOT_CHECKED : plainError(leads[key] || "Something went wrong", err);
-      setNote(key, key === "checkDeviceUpdate" ? window.CommanderDeviceUpdates.failed : message, true);
-      render();
-      return false;
-    }
-    function again() {
-      app.busy[key] = false;
-      return run(key, name, args, done);
-    }
-    var ended = leads[key] !== "Could not save" ? call(name, args).then(took, failed) :
-      calls.save(key, name, args, { waits: function () { return true; }, again: again, took: took, failed: failed });
-    app.busy[key] = ended;
-    return ended;
-  }
-
-  function button(key, cls, label, busyLabel, onClick) {
-    var b = el("button", cls, app.busy[key] ? busyLabel : label);
-    b.type = "button";
-    b.setAttribute("data-key", key);
-    if (app.busy[key]) {
-      b.setAttribute("aria-busy", "true");
-      b.setAttribute("aria-disabled", "true");
-    }
-    b.addEventListener("click", function () {
-      if (!app.busy[key]) {
-        onClick();
-      }
-    });
-    return b;
-  }
+  var requests = window.CommanderRequests.create({ el: el, call: call, save: calls.save, render: render, leads: leads, errorText: errorText });
+  var run = requests.run;
+  var button = requests.button;
+  var noteLine = requests.noteLine;
+  var setNote = requests.setNote;
+  var syncNotes = requests.syncNotes;
 
   // Progress
   //
@@ -3198,15 +3124,7 @@
   var rename = window.CommanderRename.create({
     el: el, str: str, button: button, noteLine: noteLine, run: run, render: render, moduleOf: moduleOf,
     deviceName: deviceName,
-    busy: function (key) {
-      return !!app.busy[key];
-    },
-    clearNote: function (key) {
-      delete app.notes[key];
-    },
-    setLead: function (key, lead) {
-      leads[key] = lead;
-    },
+    busy: requests.isBusy, clearNote: requests.clearNote, setLead: requests.setLead,
     onModules: function (modules) {
       if (app.state) {
         app.state.modules = modules;
@@ -3421,7 +3339,7 @@
     b.setAttribute("role", "switch");
     b.setAttribute("data-key", key);
     b.setAttribute("aria-checked", on ? "true" : "false");
-    if (app.busy[key]) {
+    if (requests.isBusy(key)) {
       b.setAttribute("aria-busy", "true");
       b.setAttribute("aria-disabled", "true");
     }
@@ -3430,7 +3348,7 @@
     b.appendChild(track);
     b.appendChild(el("span", "", label));
     b.addEventListener("click", function () {
-      if (app.busy[key] || !app.settings) {
+      if (requests.isBusy(key) || !app.settings) {
         return;
       }
       var args = {};
@@ -3478,7 +3396,7 @@
     seg.setAttribute("role", "group");
     seg.setAttribute("aria-label", BATTERY_LABEL);
     seg.dataset.order = "devices";
-    if (app.busy.batteryTray) {
+    if (requests.isBusy("batteryTray")) {
       seg.setAttribute("aria-busy", "true");
     }
     // A device is named as the sidebar names it, so a rename shows at once;
@@ -3495,11 +3413,11 @@
       b.setAttribute("data-key", "batteryTray:" + (o[0] || "off"));
       b.dataset.place = o[0];
       b.setAttribute("aria-pressed", chosen === o[0] ? "true" : "false");
-      if (app.busy.batteryTray) {
+      if (requests.isBusy("batteryTray")) {
         b.setAttribute("aria-disabled", "true");
       }
       b.addEventListener("click", function () {
-        if (!app.busy.batteryTray && str(app.settings.batteryTray) !== o[0]) {
+        if (!requests.isBusy("batteryTray") && str(app.settings.batteryTray) !== o[0]) {
           saveSetting("batteryTray", { batteryTray: o[0] });
         }
       });
@@ -3514,7 +3432,7 @@
       var how = el("div", "seg");
       how.setAttribute("role", "group");
       how.setAttribute("aria-label", BATTERY_SHOW);
-      if (app.busy.batteryTray) {
+      if (requests.isBusy("batteryTray")) {
         how.setAttribute("aria-busy", "true");
       }
       [[false, "Commander's icon"], [true, "Separate icon"]].forEach(function (o) {
@@ -3522,11 +3440,11 @@
         b.type = "button";
         b.setAttribute("data-key", "batteryOwnIcon:" + (o[0] ? "own" : "commander"));
         b.setAttribute("aria-pressed", own === o[0] ? "true" : "false");
-        if (app.busy.batteryTray) {
+        if (requests.isBusy("batteryTray")) {
           b.setAttribute("aria-disabled", "true");
         }
         b.addEventListener("click", function () {
-          if (!app.busy.batteryTray && (app.settings.batteryOwnIcon === true) !== o[0]) {
+          if (!requests.isBusy("batteryTray") && (app.settings.batteryOwnIcon === true) !== o[0]) {
             saveSetting("batteryTray", { batteryOwnIcon: o[0] });
           }
         });
@@ -3564,7 +3482,7 @@
     seg.setAttribute("role", "group");
     seg.setAttribute("aria-label", "Device to follow");
     seg.dataset.order = "devices";
-    if (app.busy.follow) {
+    if (requests.isBusy("follow")) {
       seg.setAttribute("aria-busy", "true");
     }
     var follow = str(s.follow) || "none";
@@ -3577,11 +3495,11 @@
       b.setAttribute("data-key", "follow:" + o[0]);
       b.dataset.place = o[0];
       b.setAttribute("aria-pressed", follow === o[0] ? "true" : "false");
-      if (app.busy.follow) {
+      if (requests.isBusy("follow")) {
         b.setAttribute("aria-disabled", "true");
       }
       b.addEventListener("click", function () {
-        if (!app.busy.follow && (str(app.settings.follow) || "none") !== o[0]) {
+        if (!requests.isBusy("follow") && (str(app.settings.follow) || "none") !== o[0]) {
           saveSetting("follow", { follow: o[0] });
         }
       });
@@ -3663,12 +3581,8 @@
 
   function receivePlugins(list) {
     app.state.plugins = Array.isArray(list) ? list : [];
-    Object.keys(leads).forEach(function (key) {
-      if (key.startsWith("plugin:") && !app.state.plugins.some(function (p) { return p && "plugin:" + p.id === key; })) {
-        delete app.notes[key];
-        delete app.busy[key];
-        delete leads[key];
-      }
+    requests.forget(function (key) {
+      return key.startsWith("plugin:") && !app.state.plugins.some(function (p) { return p && "plugin:" + p.id === key; });
     });
   }
 
@@ -3677,7 +3591,7 @@
   // answers with a question when it has no yes for the plugin's files.
   function setPlugin(id, on, files) {
     var key = "plugin:" + id;
-    leads[key] = on ? "Could not turn on the plugin" : "Could not turn off the plugin";
+    requests.setLead(key, on ? "Could not turn on the plugin" : "Could not turn off the plugin");
     run(key, "setPlugin", { id: id, on: on, files: files }, function (res) {
       if (res && Array.isArray(res.plugins) && app.state) {
         receivePlugins(res.plugins);
@@ -3691,7 +3605,7 @@
   function pluginControls() {
     return {
       el: el, button: button, call: call, render: render, ask: window.CommanderGames.askDialog,
-      noteLine: noteLine, setNote: setNote, notes: app.notes,
+      noteLine: noteLine, setNote: setNote, notes: requests.notes,
       locked: window.CommanderPluginUpdates.locked(app.state.pluginUpdates || {}),
       holding: !!(app.state.pluginUpdates || {}).holding,
       current: function () { return app.state.pluginUpdates; },
@@ -3728,10 +3642,10 @@
       sw.setAttribute("data-key", key);
       sw.setAttribute("aria-checked", p.on ? "true" : "false");
       sw.setAttribute("aria-label", name);
-      if (app.busy[key]) {
+      if (requests.isBusy(key)) {
         sw.setAttribute("aria-busy", "true");
       }
-      if (p.unfinished || app.busy[key] || ui.holding) {
+      if (p.unfinished || requests.isBusy(key) || ui.holding) {
         sw.setAttribute("aria-disabled", "true");
       }
       var track = el("span", "track");
@@ -3739,7 +3653,7 @@
       sw.appendChild(track);
       sw.appendChild(el("span", "", p.on ? "On" : "Off"));
       sw.addEventListener("click", function () {
-        if (p.unfinished || app.busy[key] || ui.holding) {
+        if (p.unfinished || requests.isBusy(key) || ui.holding) {
           return;
         }
         setPlugin(p.id, !p.on, "");
@@ -3790,7 +3704,7 @@
     var seg = el("div", "seg");
     seg.setAttribute("role", "group");
     seg.setAttribute("aria-label", "Theme");
-    if (app.busy.theme) {
+    if (requests.isBusy("theme")) {
       seg.setAttribute("aria-busy", "true");
     }
     [["system", "Follow Windows"], ["light", "Light"], ["dark", "Dark"]].forEach(function (o) {
@@ -3798,11 +3712,11 @@
       b.type = "button";
       b.setAttribute("data-key", "theme:" + o[0]);
       b.setAttribute("aria-pressed", s.theme === o[0] ? "true" : "false");
-      if (app.busy.theme) {
+      if (requests.isBusy("theme")) {
         b.setAttribute("aria-disabled", "true");
       }
       b.addEventListener("click", function () {
-        if (!app.busy.theme && app.settings.theme !== o[0]) {
+        if (!requests.isBusy("theme") && app.settings.theme !== o[0]) {
           saveSetting("theme", { theme: o[0] });
         }
       });
@@ -3879,7 +3793,7 @@
     // A tab whose cards hold an error note shows the problem mark after its
     // name, so a failure is seen from the other tabs too.
     shown = shown.map(function (t) {
-      return { id: t.id, label: t.label, problem: problemIn(blocks[t.id]) };
+      return { id: t.id, label: t.label, problem: requests.problemIn(blocks[t.id]) };
     });
     // The title, the row of tabs as on a device page, then the cards of the
     // tab that shows in rows.
@@ -3938,7 +3852,7 @@
 
   function changeButton(key, onClick) {
     var b = button(key, "bsmall", "Change", "Choosing", onClick);
-    if (app.busy[key + ":run"]) {
+    if (requests.isBusy(key + ":run")) {
       b.setAttribute("aria-busy", "true");
       b.setAttribute("aria-disabled", "true");
     }
@@ -3946,21 +3860,21 @@
   }
 
   function pickFolder(key, then) {
-    if (app.busy[key] || app.busy[key + ":run"]) {
+    if (requests.isBusy(key) || requests.isBusy(key + ":run")) {
       return;
     }
-    app.busy[key] = true;
-    delete app.notes[key];
+    requests.setBusy(key, true);
+    requests.clearNote(key);
     render();
     call("__pickFolder").then(function (res) {
-      app.busy[key] = false;
+      requests.setBusy(key, false);
       render();
       var dir = str(res && res.path);
       if (dir) {
         then(dir);
       }
     }, function (err) {
-      app.busy[key] = false;
+      requests.setBusy(key, false);
       setNote(key, plainError("Could not open the file dialog", err), true);
       render();
     });
@@ -3997,12 +3911,12 @@
   }
 
   function useFolder(dir) {
-    app.busy["changeFolder:run"] = true;
+    requests.setBusy("changeFolder:run", true);
     render();
     call("changeFolder", { dir: dir }).then(function () {
-      app.busy["changeFolder:run"] = false;
+      requests.setBusy("changeFolder:run", false);
     }, function (err) {
-      app.busy["changeFolder:run"] = false;
+      requests.setBusy("changeFolder:run", false);
       render();
       folderFail(FOLDER_FAIL, err, changeFolder);
     });
@@ -4016,10 +3930,10 @@
     if (!app.settings || sameFolder(dir, folderOf(app.settings.logPath))) {
       return;
     }
-    app.busy["changeLog:run"] = true;
+    requests.setBusy("changeLog:run", true);
     render();
     call("changeLogFolder", { dir: dir }).then(function (result) {
-      app.busy["changeLog:run"] = false;
+      requests.setBusy("changeLog:run", false);
       if (result && result.folder === undefined && app.settings) {
         app.settings.logPath = str(result.logPath);
       } else {
@@ -4027,35 +3941,10 @@
       }
       render();
     }, function (err) {
-      app.busy["changeLog:run"] = false;
+      requests.setBusy("changeLog:run", false);
       render();
       folderFail(LOG_FOLDER_FAIL, err, changeLog);
     });
-  }
-
-  // problemIn is the text of the first error note that the cards hold, by
-  // its line or by the control it belongs to, or "" when they hold none.
-  function problemIn(cards) {
-    var found = "";
-    Object.keys(app.notes).forEach(function (key) {
-      var n = app.notes[key];
-      if (found || !n || !n.error || !n.text) {
-        return;
-      }
-      var line = noteEls[key];
-      var held = cards.some(function (c) {
-        if (line && c.contains(line)) {
-          return true;
-        }
-        return Array.prototype.some.call(c.querySelectorAll("[data-key]"), function (e) {
-          return e.getAttribute("data-key") === key;
-        });
-      });
-      if (held) {
-        found = n.text;
-      }
-    });
-    return found;
   }
 
   // The tabs of the Settings page, in their order.
@@ -4098,7 +3987,7 @@
     seg.setAttribute("role", "group");
     seg.setAttribute("aria-labelledby", "log-detail-label");
     seg.setAttribute("aria-describedby", "log-detail-hint");
-    if (app.busy.logDetail) {
+    if (requests.isBusy("logDetail")) {
       seg.setAttribute("aria-busy", "true");
     }
     var level = s.logDetail === "detailed" ? "detailed" : "normal";
@@ -4107,12 +3996,12 @@
       b.type = "button";
       b.setAttribute("data-key", "logDetail:" + o[0]);
       b.setAttribute("aria-pressed", level === o[0] ? "true" : "false");
-      if (app.busy.logDetail) {
+      if (requests.isBusy("logDetail")) {
         b.setAttribute("aria-disabled", "true");
       }
       b.addEventListener("click", function () {
         var now = app.settings && app.settings.logDetail === "detailed" ? "detailed" : "normal";
-        if (!app.busy.logDetail && now !== o[0]) {
+        if (!requests.isBusy("logDetail") && now !== o[0]) {
           saveSetting("logDetail", { logDetail: o[0] });
         }
       });
@@ -4131,7 +4020,7 @@
   // row end at the last one.
   function saveLogLimit(v) {
     app.logLimitDraft = v;
-    if (app.busy.logLimit) {
+    if (requests.isBusy("logLimit")) {
       return;
     }
     run("logLimit", "saveSettings", { logLimitMB: v }, function (result) {
@@ -4153,7 +4042,7 @@
     label.id = "log-limit-label";
     f.appendChild(label);
     var saved = typeof s.logLimitMB === "number" ? s.logLimitMB : 4;
-    var v = app.busy.logLimit && typeof app.logLimitDraft === "number" ? app.logLimitDraft : saved;
+    var v = requests.isBusy("logLimit") && typeof app.logLimitDraft === "number" ? app.logLimitDraft : saved;
     var row = el("div", "row");
     var range = el("input", "brange");
     range.type = "range";
@@ -4167,7 +4056,7 @@
     range.setAttribute("aria-describedby", "log-limit-hint");
     range.setAttribute("aria-valuetext", logMB(v));
     range.disabled = s.logNoLimit === true;
-    if (app.busy.logLimit) {
+    if (requests.isBusy("logLimit")) {
       range.setAttribute("aria-busy", "true");
     }
     var val = el("span", "bconfirm-val", logMB(v));
@@ -4194,11 +4083,11 @@
     box.checked = s.logNoLimit === true;
     box.setAttribute("data-key", "logNoLimit");
     box.setAttribute("aria-describedby", "log-limit-hint");
-    if (app.busy.logNoLimit) {
+    if (requests.isBusy("logNoLimit")) {
       box.setAttribute("aria-busy", "true");
     }
     box.addEventListener("change", function () {
-      if (app.busy.logNoLimit || !app.settings) {
+      if (requests.isBusy("logNoLimit") || !app.settings) {
         box.checked = !!(app.settings && app.settings.logNoLimit);
         return;
       }
@@ -4301,7 +4190,7 @@
   // setDevice switches the device module m on or off.
   function setDevice(m, on) {
     var key = "device:" + m.id;
-    leads[key] = "Could not save";
+    requests.setLead(key, "Could not save");
     run(key, "setDevice", { id: m.id, on: on }, function (res) {
       if (res && Array.isArray(res.modules) && app.state) {
         app.state.modules = res.modules;
@@ -4342,7 +4231,7 @@
       sw.setAttribute("data-key", key);
       sw.setAttribute("aria-checked", m.on ? "true" : "false");
       sw.setAttribute("aria-label", name);
-      if (app.busy[key]) {
+      if (requests.isBusy(key)) {
         sw.setAttribute("aria-busy", "true");
         sw.setAttribute("aria-disabled", "true");
       }
@@ -4351,11 +4240,11 @@
       sw.appendChild(track);
       sw.appendChild(el("span", "", m.on ? "On" : "Off"));
       sw.addEventListener("click", function () {
-        if (app.busy[key]) {
+        if (requests.isBusy(key)) {
           return;
         }
         if (m.on && m.id === "kb7") {
-          delete app.notes[key];
+          requests.clearNote(key);
           render();
           askDevice(m, sw);
           return;
@@ -4404,7 +4293,7 @@
 
   function updatesPage() {
     return window.CommanderUpdates.page(app, {
-      el: el, str: str, head: head, button: button, run: run, noteLine: noteLine, setNote: setNote, notes: app.notes,
+      el: el, str: str, head: head, button: button, run: run, noteLine: noteLine, setNote: setNote, notes: requests.notes,
       listed: listed, plugins: plugins, setUpdate: setUpdate, notChecked: NOT_CHECKED, call: call, render: render,
       current: function () { return app.state.pluginUpdates; },
       receive: function (result) { app.state.pluginUpdates = result; }
