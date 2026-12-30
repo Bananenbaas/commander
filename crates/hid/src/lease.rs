@@ -8,7 +8,7 @@ use model::UsbId;
 use crate::border::{Failure, Held, Line, Listed, NotAlone, System};
 #[cfg(not(windows))]
 use crate::elsewhere::ThisComputer;
-use crate::find::find;
+use crate::find::{find, is_what_was_found};
 use crate::watch::{Lighting, Watch, lamps, lighting};
 #[cfg(windows)]
 use crate::win::ThisComputer;
@@ -141,14 +141,17 @@ impl Lease {
         }
         let only = OnlyPort::of(&self.owner).ok_or(NotOpened::AlreadyOpen)?;
         let listed = self.system.list().map_err(NotOpened::Failed)?;
-        let (place, reports) = find(&listed, checks.usb(), checks.collections())?;
+        let place = find(&listed, checks.usb(), checks.collections())?;
         let software = checks.model().description().software;
         let lamps = lamps(&listed, self.usb());
         let watch = Watch::new(&self.system, software, lamps, &self.not_set_is_off);
         watch.free().map_err(NotOpened::InUse)?;
         let handle = self.system.open(place).map_err(NotOpened::Failed)?;
-        let mut line = Line::new(handle, reports.clone(), pace, stop);
+        let opened = handle.describe();
+        let reports = opened.as_ref().map(|(_, reports)| reports.clone());
+        let mut line = Line::new(handle, reports.unwrap_or_default(), pace, stop);
         line.keep_taken(only);
+        is_what_was_found(opened.as_ref(), checks.usb(), checks.collections())?;
         Ok(Port::new(checks, line, watch))
     }
 }

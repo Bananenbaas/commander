@@ -50,6 +50,8 @@ pub enum NotAlone {
 pub trait Handle: Send {
     fn start(&mut self, transfer: Transfer) -> Result<Box<dyn Running + '_>, Failure>;
 
+    fn describe(&self) -> Option<(UsbId, Reports)>;
+
     fn waker(&self) -> Arc<Waker>;
 
     fn close(self: Box<Self>) -> Result<(), Failure>;

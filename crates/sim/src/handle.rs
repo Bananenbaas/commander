@@ -4,7 +4,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, PoisonError};
 use std::time::Instant;
 
-use hid::border::{Ended, Failure, Handle, Running, Transfer, Waker};
+use hid::border::{Ended, Failure, Handle, Reports, Running, Transfer, Waker};
+use model::UsbId;
 
 use crate::pretend::{Going, Shared};
 
@@ -31,6 +32,10 @@ impl Handle for Open {
     fn start(&mut self, transfer: Transfer) -> Result<Box<dyn Running + '_>, Failure> {
         let going = self.shared.state().begin(transfer)?;
         Ok(Box::new(Transferring { open: self, going }))
+    }
+
+    fn describe(&self) -> Option<(UsbId, Reports)> {
+        self.shared.state().describe()
     }
 
     fn waker(&self) -> Arc<Waker> {

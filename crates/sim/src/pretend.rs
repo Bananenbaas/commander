@@ -39,6 +39,7 @@ pub(crate) struct State {
     usb: UsbId,
     interface: u8,
     reports: Reports,
+    opens_as: Option<(UsbId, Reports)>,
     answers: Answers,
     faults: Vec<(usize, Fault)>,
     steps: usize,
@@ -68,6 +69,7 @@ impl Pretend {
         let state = State {
             usb,
             interface,
+            opens_as: Some((usb, reports.clone())),
             reports,
             answers: Box::new(<[u8]>::to_vec),
             faults: Vec::new(),
@@ -119,6 +121,10 @@ impl Pretend {
 
     pub fn plug_in(&self) {
         self.0.state().gone = false;
+    }
+
+    pub fn opens_as(&self, described: Option<(UsbId, Reports)>) {
+        self.0.state().opens_as = described;
     }
 
     pub fn busy_to_open(&self, busy: bool) {
@@ -209,6 +215,10 @@ impl Shared {
 }
 
 impl State {
+    pub(crate) fn describe(&self) -> Option<(UsbId, Reports)> {
+        self.opens_as.clone()
+    }
+
     pub(crate) fn begin(&mut self, transfer: Transfer) -> Result<Going, Failure> {
         let step = self.steps;
         self.steps += 1;

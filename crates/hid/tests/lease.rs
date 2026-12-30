@@ -260,6 +260,47 @@ fn a_port_that_was_unplugged_can_be_opened_again() {
 }
 
 #[test]
+fn a_device_that_changed_since_the_list_is_not_opened() {
+    let other = |change: fn(&mut UsbId, &mut Reports)| {
+        let (mut usb, mut reports) = (DEVICE, mouse().reports());
+        change(&mut usb, &mut reports);
+        Some((usb, reports))
+    };
+    for (opened, why) in [
+        (other(|usb, _| usb.product = 2), NotOpened::AnotherDevice),
+        (
+            other(|usb, _| usb.vendor = 0x046d),
+            NotOpened::AnotherDevice,
+        ),
+        (other(|_, r| r.feature = 90), NotOpened::OtherShape),
+        (other(|_, r| r.usage = (0x01, 0x06)), NotOpened::OtherShape),
+        (
+            other(|_, r| r.feature_numbers = vec![7]),
+            NotOpened::OtherShape,
+        ),
+        (None, NotOpened::CannotBeRead),
+    ] {
+        let mouse = mouse();
+        mouse.opens_as(opened);
+        let devices = Computer::with(std::slice::from_ref(&mouse));
+        let lease = devices.lease(DEVICE).unwrap();
+        assert_eq!(second(&lease), Some(why));
+        assert_eq!((mouse.open_handles(), mouse.steps()), (0, 0));
+    }
+}
+
+#[test]
+fn a_changed_device_that_does_not_close_keeps_the_lease() {
+    let mouse = mouse();
+    mouse.opens_as(None);
+    mouse.fails_to_close();
+    let devices = Computer::with(std::slice::from_ref(&mouse));
+    let lease = devices.lease(DEVICE).unwrap();
+    assert_eq!(second(&lease), Some(NotOpened::CannotBeRead));
+    assert_eq!(second(&lease), Some(NotOpened::AlreadyOpen));
+}
+
+#[test]
 fn two_programs_never_have_the_devices_at_once() {
     let computer = Computer::new(&[mouse()]);
     let first = computer.start_a_program("name").unwrap();

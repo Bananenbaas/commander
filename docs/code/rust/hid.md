@@ -37,7 +37,10 @@ constructor, so the only way to one is through the three checks of `Checks`:
    until the process ends, whatever thread took it.
 2. `lease` gives a device to one owner. A second one gets `Taken`.
 3. `Lease::open` looks up the collection that the model describes and gives a
-   `Port` that only reads. `Port::unlock` works as in `Checks`.
+   `Port` that only reads. It asks the opened handle again who it is and what
+   reports it has, as the device can change between the list and the opening.
+   Only what the handle itself says counts for the port. `Port::unlock` works as
+   in `Checks`.
 4. `ask`, `send` and `series` take a `Packet` and check it themselves, so a
    cleared packet never waits outside of a port.
 
@@ -111,7 +114,7 @@ Input reports from before the question are thrown away first.
 ## The border
 
 `border.rs` says what an operating system must do: list the collections, open
-one, start a transfer, wait for it, cancel it, close, hold a name, name the
+one, say what an open one is, start a transfer, wait for it, cancel it, close, hold a name, name the
 running programs, and read the setting of Dynamic Lighting. The rest
 of the crate knows nothing of Windows. `win/` is the side for Windows and
 `sim` a pretend one for tests. `border` is public because `sim` is another

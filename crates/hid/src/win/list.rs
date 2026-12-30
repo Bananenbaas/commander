@@ -88,9 +88,16 @@ fn paths(functions: &Functions) -> Result<Vec<String>, Failure> {
 }
 
 fn describe(functions: &Functions, path: &str) -> Described {
-    let Ok(file) = file::open(path, NOTHING_BUT_QUESTIONS) else {
-        return Described::default();
-    };
+    let file = file::open(path, NOTHING_BUT_QUESTIONS);
+    file.map_or_else(|_| Described::default(), |file| described(functions, &file))
+}
+
+pub(super) fn describe_open(file: &Owned) -> Option<(UsbId, Reports)> {
+    let described = described(functions().ok()?, file);
+    described.usb.zip(described.reports)
+}
+
+fn described(functions: &Functions, file: &Owned) -> Described {
     let mut attributes = HIDD_ATTRIBUTES {
         Size: size_of::<HIDD_ATTRIBUTES>() as u32,
         ..HIDD_ATTRIBUTES::default()
@@ -104,7 +111,7 @@ fn describe(functions: &Functions, path: &str) -> Described {
             vendor: attributes.VendorID,
             product: attributes.ProductID,
         }),
-        reports: Preparsed::of(functions, &file).and_then(|data| data.reports()),
+        reports: Preparsed::of(functions, file).and_then(|data| data.reports()),
     }
 }
 

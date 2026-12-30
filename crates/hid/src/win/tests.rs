@@ -220,6 +220,13 @@ fn what_windows_keeps_to_itself_is_opened_for_feature_reports_only() {
 }
 
 #[test]
+fn an_open_file_that_is_no_device_describes_nothing() {
+    let pipe = pipe(ROOM);
+    let file = File::open(&pipe.name).unwrap();
+    assert_eq!(file.describe(), None);
+}
+
+#[test]
 fn a_thousand_opens_and_cancels_leave_no_handle_behind() {
     by_itself(&env::current_exe().unwrap(), "count_the_handles");
 }

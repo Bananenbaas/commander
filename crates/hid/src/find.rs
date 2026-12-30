@@ -9,7 +9,7 @@ pub(crate) fn find<'a>(
     listed: &'a [Listed],
     usb: UsbId,
     collections: &[Collection],
-) -> Result<(&'a Place, &'a Reports), NotOpened> {
+) -> Result<&'a Place, NotOpened> {
     let ours: Vec<&Listed> = listed.iter().filter(|one| one.usb == usb).collect();
     if ours.is_empty() {
         return Err(NotOpened::NotConnected);
@@ -23,17 +23,32 @@ pub(crate) fn find<'a>(
     let (readable, unread): (Vec<_>, Vec<_>) = there.partition(|one| one.reports.is_some());
     let mut fitting = readable.iter().filter_map(|one| {
         let reports = one.reports.as_ref()?;
-        fits(wanted, reports).then_some((*one, reports))
+        fits(wanted, reports).then_some(*one)
     });
     match (fitting.next(), fitting.next()) {
         (Some(_), Some(_)) => Err(NotOpened::TwoAlike),
-        (Some((one, _)), None) if unread.iter().any(|other| other.number == one.number) => {
+        (Some(one), None) if unread.iter().any(|other| other.number == one.number) => {
             Err(NotOpened::TwoAlike)
         }
-        (Some((one, reports)), None) => Ok((one.place(), reports)),
+        (Some(one), None) => Ok(one.place()),
         (None, _) if unread.is_empty() => Err(NotOpened::OtherShape),
         (None, _) => Err(NotOpened::CannotBeRead),
     }
+}
+
+pub(crate) fn is_what_was_found(
+    opened: Option<&(UsbId, Reports)>,
+    usb: UsbId,
+    collections: &[Collection],
+) -> Result<(), NotOpened> {
+    let (now, reports) = opened.ok_or(NotOpened::CannotBeRead)?;
+    if *now != usb {
+        return Err(NotOpened::AnotherDevice);
+    }
+    if !collections.iter().any(|wanted| fits(wanted, reports)) {
+        return Err(NotOpened::OtherShape);
+    }
+    Ok(())
 }
 
 fn fits(wanted: &Collection, reports: &Reports) -> bool {
@@ -77,7 +92,7 @@ mod tests {
     }
 
     fn found(listed: &[Listed], numbered: bool) -> Result<String, NotOpened> {
-        find(listed, DEVICE, &wanted(numbered)).map(|(place, _)| place.text().to_string())
+        find(listed, DEVICE, &wanted(numbered)).map(|place| place.text().to_string())
     }
 
     #[test]

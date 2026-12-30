@@ -4,6 +4,7 @@ use std::ptr::{self, NonNull};
 use std::sync::Arc;
 use std::time::Instant;
 
+use model::UsbId;
 use windows_sys::Win32::Foundation::{
     ERROR_INVALID_NAME, ERROR_IO_PENDING, ERROR_OPERATION_ABORTED, GENERIC_READ, GENERIC_WRITE,
     STATUS_PENDING, WAIT_FAILED, WAIT_OBJECT_0,
@@ -18,8 +19,9 @@ use windows_sys::Win32::System::IO::{
 use windows_sys::Win32::System::Threading::{INFINITE, WaitForMultipleObjects};
 
 use super::failure::{During, failure};
+use super::list::describe_open;
 use super::owned::{Owned, last_error, wide};
-use crate::border::{Ended, Failure, Handle, Running, Transfer, Waker};
+use crate::border::{Ended, Failure, Handle, Reports, Running, Transfer, Waker};
 
 pub(super) const NOTHING_BUT_QUESTIONS: u32 = 0;
 
@@ -101,6 +103,10 @@ impl Handle for File {
             }
         };
         Ok(Box::new(Going::start(self, what, buffer)?))
+    }
+
+    fn describe(&self) -> Option<(UsbId, Reports)> {
+        describe_open(&self.file)
     }
 
     fn waker(&self) -> Arc<Waker> {
