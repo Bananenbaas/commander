@@ -78,7 +78,7 @@ func saidOnlyIn(t *testing.T, home string, texts ...string) {
 
 func TestLightingPagesShareTheirControls(t *testing.T) {
 	saidOnlyIn(t, "lightpage.js", "You haven't set any lighting here yet. Choose an effect to start.", "'s lighting. Choose an effect to give it its own.")
-	for _, name := range []string{"everest.js"} {
+	for _, name := range []string{"everest.js", "devicepage.js"} {
 		js := page(t, name)
 		if !strings.Contains(js, "window.CommanderLightPage.create(el, kit, {") {
 			t.Errorf("%s doesn't use the shared controls", name)

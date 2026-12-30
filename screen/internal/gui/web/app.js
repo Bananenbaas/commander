@@ -495,7 +495,8 @@
 
   var modulePages = window.CommanderModulePages.create({
     str: str, head: head, rename: rename, listed: listed, moduleOf: moduleOf, api: pageApi,
-    pages: function () { return window.CommanderPages || {}; }
+    pages: function () { return window.CommanderPages || {}; },
+    state: stateNow, shared: function () { return window.CommanderDevicePage; }
   });
 
   var gamePages = window.CommanderGamePage.create({

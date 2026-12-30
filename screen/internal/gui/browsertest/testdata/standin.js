@@ -110,6 +110,11 @@
     out.devices = out.devices.filter(function (d) {
       return find(out.modules, "id", d.id).on;
     });
+    Object.keys(out.units || {}).forEach(function (id) {
+      if (!find(out.modules, "id", id).on) {
+        delete out.units[id];
+      }
+    });
     return out;
   }
 
@@ -646,6 +651,12 @@
     return file("saveMotherboard");
   }
 
+  function saveUnitLighting(a) {
+    state.units[a.device].profiles[a.profile] = a.lighting;
+    changedState();
+    return file("saveMotherboard");
+  }
+
   function saveEverestDock(a) {
     state.everest.dockSettings = Object.assign({ saved: true }, a.settings);
     changedState();
@@ -763,6 +774,7 @@
       changedState();
       return saved();
     },
+    saveUnitLighting: saveUnitLighting,
     saveSettings: function (a) {
       settings = Object.assign({}, settings, a);
       deviceChosen = deviceChosen || a.checkDeviceUpdates !== undefined;

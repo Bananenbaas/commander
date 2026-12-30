@@ -989,6 +989,17 @@ Off stands alone. The "?" follows "Not set by Commander".
 | This part can go dark when another part has a moving effect, such as Breathing or Color cycle. Give it an effect of its own to light it. (the "?") |
 | Saved to the X570 AORUS MASTER. |
 
+A device that comes as data has one page for every maker, with one tab, Lighting
+(2026-12-30). It has the texts of the Everest Max's and the motherboard's
+pages, and these:
+
+| Text |
+|---|
+| Razer Basilisk V3 · mouse (the line under the heading: maker, name, kind) |
+| All parts (before Remove lighting under the drawing of a device with several parts) |
+| Logo, Light strip (names of parts; they come with the device's data, never from the window) |
+| Saved. (after a save for a game profile that isn't active, while the device is connected) |
+
 RGB Fusion keeps running after its window is closed, and it is a program, not
 a Windows service. While it runs without a window the page shows the
 vendor-service notice, in the same form as on the other devices, with these

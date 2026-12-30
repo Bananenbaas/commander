@@ -13,12 +13,18 @@
     // editor. The page scripts register themselves (pages).
     var modulePgs = {};
 
+    function comesAsData(id) {
+      return Object.prototype.hasOwnProperty.call((o.state() || {}).units || {}, id);
+    }
+
     // modulePg is the page of the device module with this id, made the
     // first time it is asked for; null when no page script registered it.
     function modulePg(id) {
       var pages = o.pages();
       if (!modulePgs[id] && pages.hasOwnProperty(id)) {
         modulePgs[id] = pages[id].create(o.api());
+      } else if (!modulePgs[id] && comesAsData(id)) {
+        modulePgs[id] = o.shared().create(o.api(), id);
       }
       return modulePgs[id] || null;
     }

@@ -92,7 +92,7 @@
       if (d.connected) {
         return { kind: "ok", lines: workingLines(str(d.id), moduleOf(str(d.id)).buttons) };
       }
-      var held = d.held ? o.heldLines(str(d.id)) : null;
+      var held = d.held ? o.heldLines(str(d.id)) || d.heldLines : null;
       if (typeof held === "function") {
         held = held(NAMES);
       }
