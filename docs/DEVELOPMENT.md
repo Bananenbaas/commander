@@ -778,8 +778,8 @@ signing can slot in between them later:
 
 1. **rust** (Windows): reads the highlights, runs the Rust tests, and makes or
    fetches the second program, `commander-devices-<version>.exe`. It then looks
-   at its size and libraries, starts it, and runs Go's test of hello, ping and
-   stop with it.
+   at its size, manifest and libraries, starts it, and runs Go's test of hello,
+   ping and stop with it.
 2. **build** (Ubuntu): tests, writes the tag into the version information,
    builds the executables with the version stamped in
    (`-X main.version=<tag>`), the device test included. `commander.exe` also
@@ -829,11 +829,18 @@ SHA-256 stays the same. Building it again would give other bytes.
   out why before you raise `BUILD_NUMBER`.
 - **When GitHub doesn't answer**, the job stops too. It never builds a new file as
   a way out. Run it again.
-- The program may need only libraries that Windows never takes from the program's
-  own folder (`LIBRARIES`). A web page can put a file in a Downloads folder under
-  any name. That is why the C library is linked in (`crt-static` in
-  `.cargo/config.toml`). A `RUSTFLAGS` in the environment would switch that off, so
-  the script leaves it out.
+- **Windows may take no library from the program's own folder**, because a web page can
+  put a file in a Downloads folder under any name. That needs two things, and `check`
+  refuses a file without them:
+  - A manifest inside the program (`/MANIFEST:EMBED` in `.cargo/config.toml`). Without
+    one, a file `<name>.exe.manifest` or a folder `<name>.exe.local` beside the program
+    makes Windows load even `kernel32.dll` from there. The one inside may name no library.
+  - Only libraries on the list `LIBRARIES`. Each name is there in full: Windows looks in
+    the program's folder first for an `api-ms-win-` name it doesn't know. The C library
+    is linked in (`crt-static`).
+
+  A `RUSTFLAGS` in the environment would switch both off, so the script leaves it out. A
+  program built with the `gnu` tools has no manifest, so `check` refuses it.
 - `devices_file.py crates` compares the crates in the program with
   `screen/THIRD-PARTY-NOTICES.txt`. A new crate, another version or another Rust
   needs its text there.

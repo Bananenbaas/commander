@@ -348,7 +348,37 @@ class AddressTest(unittest.TestCase):
         self.assertFalse(devices_file.is_list_address("https://github.com/x"))
 
 
-def program(*libraries, machine=0x8664, later=0):
+MANIFEST = b"""\xef\xbb\xbf<?xml version='1.0' encoding='UTF-8' standalone='yes'?>
+<assembly xmlns='urn:schemas-microsoft-com:asm.v1' manifestVersion='1.0'>
+  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
+    <security>
+      <requestedPrivileges>
+        <requestedExecutionLevel level='asInvoker' uiAccess='false' />
+      </requestedPrivileges>
+    </security>
+  </trustInfo>
+</assembly>
+"""
+
+
+def resources(at, *found):
+    def table(entries):
+        head = struct.pack("<IIHHHH", 0, 0, 0, 0, 0, len(entries))
+        return head + b"".join(struct.pack("<II", *entry) for entry in entries)
+
+    down = 1 << 31
+    data = table([(kind, down | 16 + 8 * len(found) + 88 * i) for i, (kind, *_) in enumerate(found)])
+    ends = len(data) + 88 * len(found)
+    content = b""
+    for i, (_, number, text) in enumerate(found):
+        here = len(data)
+        data += table([(number, down | here + 24)]) + table([(1033, here + 48)])
+        data += struct.pack("<IIII", at + ends + len(content), len(text), 0, 0) + bytes(24)
+        content += text
+    return data + content
+
+
+def program(*libraries, machine=0x8664, later=0, has=((24, 1, MANIFEST),)):
     header, start, raw = 0x80, 0x1000, 0x400
     names, table = b"", b""
     at = start + 20 * (len(libraries) + 1)
@@ -357,6 +387,9 @@ def program(*libraries, machine=0x8664, later=0):
         names += library.encode() + b"\0"
     body = table + bytes(20) + names
     directories = bytearray(16 * 8)
+    if has:
+        struct.pack_into("<I", directories, 2 * 8, start + len(body))
+        body += resources(start + len(body), *has)
     struct.pack_into("<I", directories, 8, start)
     struct.pack_into("<I", directories, 13 * 8, later)
     data = bytearray(raw)
@@ -397,6 +430,31 @@ class CheckTest(unittest.TestCase):
         ):
             with self.subTest(what), self.assertRaises(Problem):
                 self.check(data)
+
+    def test_a_library_that_windows_does_not_know(self):
+        for name in ("api-ms-win-evil-synch-l1-2-0.dll", "api-ms-win-core-synch-l1-2-9.dll", "api-ms-win-crt-heap-l1-1-0.dll"):
+            with self.subTest(name), self.assertRaisesRegex(Problem, name):
+                self.check(program("kernel32.dll", name))
+
+    def test_a_manifest_that_windows_would_not_keep_to(self):
+        def changed(old, new):
+            self.assertIn(old, MANIFEST)
+            return [(24, 1, MANIFEST.replace(old, new))]
+
+        for what, has in (
+            ("no resources", []),
+            ("only an icon", [(3, 1, b"icon")]),
+            ("the number of a library", [(24, 2, MANIFEST)]),
+            ("nothing in it", [(24, 1, b" ")]),
+            ("no XML", [(24, 1, b"manifest")]),
+            ("a library of the folder", changed(b"</assembly>", b"<file name='kernel32.dll'/></assembly>")),
+            ("an assembly of the folder", changed(b"</assembly>", b"<dependency/></assembly>")),
+            ("the rights of an administrator", changed(b"asInvoker", b"requireAdministrator")),
+            ("the keys of other programs", changed(b"uiAccess='false'", b"uiAccess='true'")),
+        ):
+            with self.subTest(what), self.assertRaisesRegex(Problem, "manifest"):
+                self.check(program("kernel32.dll", has=has))
+        self.check(program("kernel32.dll", has=[(3, 1, b"icon"), (24, 1, MANIFEST)]))
 
     def test_the_largest_file(self):
         good = program("kernel32.dll")

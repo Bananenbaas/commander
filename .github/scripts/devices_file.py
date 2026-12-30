@@ -13,6 +13,7 @@ import tempfile
 import threading
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree
 from pathlib import Path
 
 BUILD_NUMBER = 1
@@ -48,8 +49,11 @@ INPUTS = (
 LEFT_OUT_CRATES = ("tester", "sim", "standards")
 LEFT_OUT_FOLDERS = ("tests", "examples", "fixtures", "cases")
 
-LIBRARIES = ("bcryptprimitives.dll", "kernel32.dll", "msvcrt.dll", "ntdll.dll")
-LIBRARY_SETS = ("api-ms-win-",)
+LIBRARIES = ("api-ms-win-core-synch-l1-2-0.dll", "bcryptprimitives.dll", "kernel32.dll", "msvcrt.dll", "ntdll.dll")
+MANIFEST_KIND = 24
+MANIFEST_NUMBER = 1
+MANIFEST_TAGS = ["assembly", "trustInfo", "security", "requestedPrivileges", "requestedExecutionLevel"]
+MANIFEST_RIGHTS = {"level": "asInvoker", "uiAccess": "false"}
 
 NUMBER = "(?:0|[1-9][0-9]{0,17})"
 WORD = f"(?:{NUMBER}|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)"
@@ -275,34 +279,74 @@ def build(root, tag, folder, target):
     return f"built {name} for {target}, build number {BUILD_NUMBER}"
 
 
-def libraries_of(data):
-    def number(form, at):
-        return struct.unpack_from(form, data, at)[0]
+class Image:
+    def __init__(self, data):
+        self.data = data
+        if data[:2] != b"MZ":
+            raise ValueError("no program")
+        self.header = self.number("<I", 0x3c)
+        kind = self.number("<H", self.header + 4), self.number("<H", self.header + 24)
+        if data[self.header:self.header + 4] != b"PE\0\0" or kind != (0x8664, 0x20b):
+            raise ValueError("no program for 64-bit Windows")
 
-    def place(address):
-        for at in range(sections, sections + 40 * number("<H", header + 6), 40):
-            size, start, raw = number("<I", at + 16), number("<I", at + 12), number("<I", at + 20)
+    def number(self, form, at):
+        return struct.unpack_from(form, self.data, at)[0]
+
+    def directory(self, which):
+        return self.number("<I", self.header + 24 + 112 + which * 8)
+
+    def place(self, address):
+        sections = self.header + 24 + self.number("<H", self.header + 20)
+        for at in range(sections, sections + 40 * self.number("<H", self.header + 6), 40):
+            size, start, raw = (self.number("<I", at + offset) for offset in (16, 12, 20))
             if start <= address < start + size:
                 return raw + address - start
         raise ValueError(f"nothing is at {address:#x}")
 
-    def text(at):
-        return data[at:data.index(b"\0", at)].decode("ascii").lower()
+    def text(self, at):
+        return self.data[at:self.data.index(b"\0", at)].decode("ascii").lower()
 
-    if data[:2] != b"MZ":
-        raise ValueError("no program")
-    header = number("<I", 0x3c)
-    if data[header:header + 4] != b"PE\0\0" or number("<H", header + 4) != 0x8664 or number("<H", header + 24) != 0x20b:
-        raise ValueError("no program for 64-bit Windows")
-    sections = header + 24 + number("<H", header + 20)
-    if number("<I", header + 24 + 112 + 13 * 8):
-        raise ValueError("it loads libraries later on")
-    at = place(number("<I", header + 24 + 112 + 8))
-    names = []
-    while number("<I", at + 12):
-        names.append(text(place(number("<I", at + 12))))
-        at += 20
-    return names
+    def libraries(self):
+        if self.directory(13):
+            raise ValueError("it loads libraries later on")
+        at = self.place(self.directory(1))
+        names = []
+        while self.number("<I", at + 12):
+            names.append(self.text(self.place(self.number("<I", at + 12))))
+            at += 20
+        return names
+
+    def resources(self, kind, number):
+        if not self.directory(2):
+            return []
+        top = self.place(self.directory(2))
+
+        def entries(table):
+            count = self.number("<H", table + 12) + self.number("<H", table + 14)
+            for at in range(table + 16, table + 16 + 8 * count, 8):
+                yield self.number("<I", at), top + (self.number("<I", at + 4) & 0x7fffffff)
+
+        found = []
+        for this_kind, numbers in entries(top):
+            for this_number, languages in entries(numbers) if this_kind == kind else ():
+                for _, at in entries(languages) if this_number == number else ():
+                    start, size = self.place(self.number("<I", at)), self.number("<I", at + 4)
+                    if start + size > len(self.data):
+                        raise ValueError("it broke off")
+                    found.append(self.data[start:start + size])
+        return found
+
+
+def manifest_problem(manifests):
+    if len(manifests) != 1:
+        return f"it has {len(manifests)} manifests inside it, and not one"
+    try:
+        parts = list(xml.etree.ElementTree.fromstring(manifests[0]).iter())
+    except xml.etree.ElementTree.ParseError as err:
+        return f"its manifest can't be read: {err}"
+    if [part.tag.rpartition("}")[2] for part in parts] != MANIFEST_TAGS or parts[-1].attrib != MANIFEST_RIGHTS:
+        return f"its manifest asks for more than to run as it is: {manifests[0]!r}"
+    return ""
 
 
 def check(path):
@@ -310,10 +354,13 @@ def check(path):
     if not 0 < len(data) <= MAX_FILE:
         raise Problem(f"{path.name} has {len(data)} bytes, and Commander takes 1 to {MAX_FILE}")
     try:
-        names = libraries_of(data)
+        image = Image(data)
+        names, manifests = image.libraries(), image.resources(MANIFEST_KIND, MANIFEST_NUMBER)
     except (ValueError, struct.error) as err:
         raise Problem(f"{path.name} can't be read: {err}") from err
-    wrong = [name for name in names if name not in LIBRARIES and not name.startswith(LIBRARY_SETS)]
+    if problem := manifest_problem(manifests):
+        raise Problem(f"{path.name} can take libraries from the program's own folder: {problem}")
+    wrong = [name for name in names if name not in LIBRARIES]
     if wrong or not names:
         raise Problem(f"{path.name} needs libraries that Windows can take from the program's own folder: {wrong}")
     return f"{path.name}: {len(data)} bytes, SHA-256 {hashlib.sha256(data).hexdigest()}, needs {', '.join(names)}"
@@ -437,7 +484,7 @@ def parser():
     command("find", run_find, "Fetch the file of an earlier release when nothing in it changed since.")
     command("build", lambda args: build(ROOT, args.tag, args.folder, args.target), "Build a new file."
             ).add_argument("--target", default=TARGET)
-    command("check", lambda args: check(the_file(args.folder, args.tag)), "Look at its size and its libraries.")
+    command("check", lambda args: check(the_file(args.folder, args.tag)), "Look at its size, its manifest and its libraries.")
     command("hello", run_hello, "Start it, and compare the version it says with its name.")
     command("name", lambda args: the_file(args.folder, args.tag).name, "Print its name.")
     command("text", lambda args: text_of(the_file(args.folder, args.tag)), "Print the text for commander.exe.")

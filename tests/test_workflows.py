@@ -92,7 +92,8 @@ class EveryWorkflowTest(unittest.TestCase):
         for name in ACTIONS:
             self.assertNotIn("RUSTFLAGS", read(name))
         config = (ROOT / ".cargo" / "config.toml").read_text(encoding="utf-8")
-        self.assertIn('[target.x86_64-pc-windows-msvc]\nrustflags = ["-C", "target-feature=+crt-static"]\n', config)
+        flags = '["-C", "target-feature=+crt-static", "-C", "link-arg=/MANIFEST:EMBED"]'
+        self.assertIn(f"[target.x86_64-pc-windows-msvc]\nrustflags = {flags}\n", config)
 
     def test_the_go_test_of_the_file_is_there_and_has_to_run(self):
         source = (ROOT / "screen" / "internal" / "guest" / "real_test.go").read_text(encoding="utf-8")
