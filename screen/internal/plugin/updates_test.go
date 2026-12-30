@@ -264,6 +264,32 @@ func TestChangedRunningPluginStaysOffAfterTheUpdate(t *testing.T) {
 	}
 }
 
+func TestPluginChangedBeforeTheStartLeavesNoPermissionAfterTheUpdate(t *testing.T) {
+	first, store := fakeUpdate(t, true, true, "normal")
+	first.Close()
+	if err := os.WriteFile(filepath.Join(pluginDir(first.o.Dir), "extra"), []byte("edit"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	m := New(first.o)
+	m.Start()
+	t.Cleanup(m.Close)
+	for end := time.Now().Add(10 * time.Second); info(m, "fake").Status != StatusChanged; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("status %q", info(m, "fake").Status)
+		}
+	}
+	if err := m.CheckPluginUpdates(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.UpdatePlugin(t.Context(), "fake", "v1.1.0"); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.get("fake"); info(m, "fake").On || got != "" {
+		t.Fatalf("on %t, saved permission %q", info(m, "fake").On, got)
+	}
+	notRunning(t, m)
+}
+
 func TestCacheAndEditedBackup(t *testing.T) {
 	m, store := fakeUpdate(t, false, true, "normal")
 	if err := m.UpdatePlugin(t.Context(), "fake", "v1.1.0"); err != nil {
