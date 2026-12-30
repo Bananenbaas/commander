@@ -213,7 +213,7 @@ func krakenPart(w io.Writer, dev Device, a Access) Result {
 	t, err := a.OpenReports(c)
 	if err != nil {
 		fmt.Fprintf(w, "the collection could not be opened: %v\n", err)
-		return Result{Summary: []string{"  serial number: not read", "the Kraken could not be opened"}, Silence: SilentPlain}
+		return Result{Summary: []string{"  serial number: not read", "the Kraken could not be opened"}, Silence: SilentPlain, Unopened: true}
 	}
 	sum, sent, answered := readKraken(w, t, c.OutputLen, out, in, a.Clock)
 	t.Close()

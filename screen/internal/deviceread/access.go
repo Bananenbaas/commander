@@ -33,4 +33,6 @@ type Result struct {
 	Summary []string
 	Asked   bool
 	Silence Silence
+
+	Unopened bool
 }

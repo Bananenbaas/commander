@@ -27,7 +27,6 @@ func Requests(w io.Writer, dev Device, a Access) Result {
 }
 
 func logitechPart(w io.Writer, dev Device, a Access) Result {
-	fmt.Fprint(w, "\nHID++ requests, with the raw answer and the time each took\n")
 	t, err := a.OpenHIDPP(dev.Vendor, dev.Product)
 	if errors.Is(err, device.ErrNoReports) {
 		fmt.Fprint(w, "no HID++ collections: nothing sent\n")
@@ -35,9 +34,10 @@ func logitechPart(w io.Writer, dev Device, a Access) Result {
 	}
 	if err != nil {
 		fmt.Fprintf(w, "the HID++ collections could not be opened: %v\n", err)
-		return Result{Summary: []string{"no HID++ device answered"}, Silence: SilentLogitech}
+		return Result{Summary: []string{"no HID++ device answered"}, Silence: SilentLogitech, Unopened: true}
 	}
 	defer t.Close()
+	fmt.Fprint(w, "\nHID++ requests, with the raw answer and the time each took\n")
 	sum, names := readHIDPP(w, t, a.Wait, a.Clock)
 	if len(names) == 0 {
 		return Result{Summary: append(sum, "no HID++ device answered"), Asked: true, Silence: SilentLogitech}
@@ -68,7 +68,7 @@ func razerPart(w io.Writer, dev Device, a Access) Result {
 	t, err := a.OpenFeature(c)
 	if err != nil {
 		fmt.Fprintf(w, "the collection could not be opened: %v\n", err)
-		return Result{Summary: append(sum, "the Razer device did not answer"), Silence: SilentRazer}
+		return Result{Summary: append(sum, "the Razer device could not be opened"), Silence: SilentRazer, Unopened: true}
 	}
 	defer t.Close()
 	rs, answered := readRazer(w, t, p, a.Sleep, a.Clock)

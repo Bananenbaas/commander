@@ -466,7 +466,7 @@ func TestRazerAnswers(t *testing.T) {
 		" (0.0 ms), status 05, not supported\n",
 		"  firmware (00 81): v1.2\n",
 		"  device mode (00 84): 00 00, normal\n",
-		"  keyboard layout (00 86): no answer\n",
+		"  keyboard layout (00 86): the device says: failed\n",
 		"  battery (07 80): not supported\n",
 		"  charging (07 84): yes\n",
 	} {
@@ -564,7 +564,7 @@ func TestARazerDeviceThatCannotBeOpened(t *testing.T) {
 	out, report := readAll(razerMouseCollections(), Access{
 		OpenFeature: func(device.HIDCollection) (FeatureTransport, error) { return nil, errors.New("access denied") }, Clock: fixedClock,
 	})
-	if !strings.HasSuffix(out, silentRazer) || !strings.Contains(report, "\nthe Razer device did not answer\n") {
+	if !strings.HasSuffix(out, silentRazer) || !strings.Contains(report, "\nthe Razer device could not be opened\n") {
 		t.Errorf("outcome %q, report:\n%s", out, report)
 	}
 }

@@ -78,7 +78,7 @@ func streamDeckPart(w io.Writer, dev Device, a Access) Result {
 	t, err := a.OpenFeature(c)
 	if err != nil {
 		fmt.Fprintf(w, "the collection could not be opened: %v\n", err)
-		return Result{Summary: []string{"  serial number: not read", "the Stream Deck could not be opened"}, Silence: SilentPlain}
+		return Result{Summary: []string{"  serial number: not read", "the Stream Deck could not be opened"}, Silence: SilentPlain, Unopened: true}
 	}
 	sum, sent, answered := readStreamDeck(w, featureReader(t), offered, a.Clock)
 	t.Close()

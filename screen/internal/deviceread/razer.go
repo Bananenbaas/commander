@@ -124,6 +124,15 @@ var errNotSupported = errors.New("not supported")
 
 var errNoValidAnswer = errors.New("no valid answer")
 
+type razerSaid byte
+
+func (s razerSaid) Error() string {
+	if byte(s) == razerFailure {
+		return "the device says: failed"
+	}
+	return "the device says: timed out"
+}
+
 type razerSession struct {
 	t     FeatureTransport
 	p     razerProduct
@@ -158,6 +167,7 @@ func (s *razerSession) ask(r razerRead) ([]byte, error) {
 		return nil, err
 	}
 	req := razerReport(r)
+	said := errNoValidAnswer
 	for try := 1; try <= razerTries; try++ {
 		if try > 1 {
 			s.sleep(razerRetryWait)
@@ -187,8 +197,11 @@ func (s *razerSession) ask(r razerRead) ([]byte, error) {
 		if match && status == razerNotSupported {
 			return nil, errNotSupported
 		}
+		if match && (status == razerFailure || status == razerTimeout) {
+			said = razerSaid(status)
+		}
 	}
-	return nil, errNoValidAnswer
+	return nil, said
 }
 
 func (s *razerSession) exchange(req []byte) ([]byte, error) {
@@ -221,10 +234,14 @@ func readRazer(raw io.Writer, t FeatureTransport, p razerProduct, sleep func(tim
 	s := &razerSession{t: t, p: p, w: raw, sleep: sleep, clock: clock}
 	for _, r := range p.Reads {
 		ans, err := s.ask(r)
+		var said razerSaid
 		switch {
 		case errors.Is(err, errNotSupported):
 			answered = true
 			s.note("%s: not supported", razerReadName(r))
+		case errors.As(err, &said):
+			answered = answered || byte(said) == razerFailure
+			s.note("%s: %v", razerReadName(r), said)
 		case err != nil:
 			s.note("%s: no answer", razerReadName(r))
 		default:
