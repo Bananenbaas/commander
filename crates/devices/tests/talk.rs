@@ -6,8 +6,8 @@ mod common;
 #[path = "../../wire/tests/common/mod.rs"]
 mod file;
 
-use common::Go;
-use devices::{Ended, Program};
+use common::{Go, without_devices};
+use devices::Ended;
 use serde_json::{Value, json};
 
 fn without_detail(mut line: Value) -> Value {
@@ -31,7 +31,7 @@ fn word(ended: &Ended) -> &'static str {
 fn the_program_keeps_to_the_cases() {
     for case in file::cases(include_str!("../../wire/cases/talk.jsonl")) {
         let name = file::name(&case);
-        let mut go = Go::with(Program::new());
+        let mut go = Go::with(without_devices());
         for step in case["steps"].as_array().unwrap() {
             if step["go"].is_object() {
                 go.say(step["go"].to_string().as_bytes());

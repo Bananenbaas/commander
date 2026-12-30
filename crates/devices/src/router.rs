@@ -3,16 +3,17 @@
 use std::collections::BTreeMap;
 use std::ops::ControlFlow::{self, Break, Continue};
 use std::sync::Arc;
-use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
+use std::sync::mpsc::{Receiver, Sender, SyncSender, channel, sync_channel};
 use std::time::{Duration, Instant};
 
+use hid::Devices;
 use wire::{
     Alive, Answer, Call, Code, Count, Event, Fail, Fault, Hello, Level, Log, Message, Nothing,
     Order, Pace, Refused, Report, State, Status, Subject, Thread, Unit, Units, Use, Welcome,
     limits,
 };
 
-use crate::alone::{Held, NotAlone};
+use crate::alone::{NotAlone, claim};
 use crate::echo::echo;
 use crate::outbox::Outbox;
 use crate::program::{Ended, Program, fault};
@@ -24,7 +25,7 @@ const ASKED: usize = 16;
 pub enum Incoming {
     Line(Result<Message, Refused>, Instant),
     TooLong,
-    Claimed(Result<Held, NotAlone>),
+    Claimed(Result<Devices, NotAlone>),
     Device(Use, Report),
     Fault(Thread, Option<Use>, String),
     End(Ended),
@@ -33,7 +34,7 @@ pub enum Incoming {
 enum Stage {
     Waiting,
     Starting(Count, Level),
-    Ready(Level, #[allow(dead_code)] Held),
+    Ready(Level, #[allow(dead_code)] Option<Devices>),
 }
 
 pub struct Router {
@@ -46,6 +47,7 @@ pub struct Router {
     units: Units,
     said: BTreeMap<Unit, Said>,
     echo: Option<SyncSender<()>>,
+    claiming: Option<Sender<()>>,
 }
 
 #[derive(Default)]
@@ -68,6 +70,7 @@ impl Router {
             units: Units::new(),
             said: BTreeMap::new(),
             echo: None,
+            claiming: None,
         }
     }
 
@@ -137,9 +140,13 @@ impl Router {
             return self.fail(Some(id), Fail::new(Code::BadArgs, &detail));
         }
         self.stage = Stage::Starting(id, hello.log);
-        let (claim, to) = (Arc::clone(&self.program.claim), self.to_self.clone());
+        let (alive, over) = channel();
+        self.claiming = Some(alive);
+        let (take, to) = (Arc::clone(&self.program.take), self.to_self.clone());
+        let (clock, rest) = (Arc::clone(&self.program.clock), self.program.tick / 10);
         let claiming = move || {
-            let claimed = caught(|| claim()).unwrap_or_else(|why| Err(NotAlone::Failed(why)));
+            let claimed = caught(|| claim(&*take, &*clock, rest, &over));
+            let claimed = claimed.unwrap_or_else(|why| Err(NotAlone::Failed(why)));
             let _ = to.send(Incoming::Claimed(claimed));
         };
         match start("claim", claiming, drop) {
@@ -148,28 +155,33 @@ impl Router {
         }
     }
 
-    fn claimed(&mut self, claimed: Result<Held, NotAlone>) -> Next {
+    fn claimed(&mut self, claimed: Result<Devices, NotAlone>) -> Next {
         let Stage::Starting(id, level) = self.stage else {
             return Continue(());
         };
-        let held = match claimed {
-            Ok(held) => held,
-            Err(why) => {
+        let (devices, without) = match claimed {
+            Ok(devices) => (Some(devices), None),
+            Err(NotAlone::NoDevices(why)) => (None, Some(why)),
+            Err(NotAlone::OtherCopy) => {
                 self.stage = Stage::Waiting;
-                let fail = match why {
-                    NotAlone::OtherCopy => Fail::new(Code::OtherCopy, "another copy is running"),
-                    NotAlone::Failed(why) => Fail::new(Code::Failed, &why),
-                };
+                let fail = Fail::new(Code::OtherCopy, "another copy is running");
                 return self.fail(Some(id), fail);
             }
+            Err(NotAlone::Failed(why)) => {
+                self.stage = Stage::Waiting;
+                return self.fail(Some(id), Fail::new(Code::Failed, &why));
+            }
         };
-        self.stage = Stage::Ready(level, held);
+        self.stage = Stage::Ready(level, devices);
         let welcome = Welcome {
             protocol: limits::PROTOCOL,
             version: self.program.version.into(),
             families: FAMILIES.iter().map(ToString::to_string).collect(),
         };
         self.answer(Answer::to(Some(id), &welcome))?;
+        if let Some(why) = without {
+            self.log(Level::Warning, &why)?;
+        }
         if self.program.echo {
             self.start_echo()
         } else {
@@ -342,11 +354,15 @@ mod tests {
 
     use super::*;
 
+    fn without_devices() -> Program {
+        Program::new(|| Err(NotAlone::OtherCopy))
+    }
+
     #[test]
     fn a_panic_in_the_thread_of_a_device_is_a_fault_and_the_program_goes_on() {
         let (to_self, _inbox) = sync_channel(1);
         let (out, lines) = Outbox::new();
-        let mut router = Router::new(Program::new(), to_self, out);
+        let mut router = Router::new(without_devices(), to_self, out);
         let unit = router.units.add().unwrap();
         let r#gen = Count::new(1).unwrap();
         let of = Use { unit, r#gen };
@@ -366,8 +382,8 @@ mod tests {
     fn what_a_device_that_is_gone_still_says_is_not_called_a_press_too_many() {
         let (to_self, _inbox) = sync_channel(1);
         let (out, lines) = Outbox::new();
-        let mut router = Router::new(Program::new(), to_self, out);
-        router.stage = Stage::Ready(Level::Debug, Box::new(()));
+        let mut router = Router::new(without_devices(), to_self, out);
+        router.stage = Stage::Ready(Level::Debug, None);
         let unit = router.units.add().unwrap();
         let r#gen = Count::new(1).unwrap();
         router.units.remove(unit);
@@ -389,7 +405,7 @@ mod tests {
         let (out, lines) = Outbox::new();
         let now = Arc::new(Mutex::new(Instant::now()));
         let clock = Arc::clone(&now);
-        let program = Program::new().with_clock(move || *clock.lock().unwrap());
+        let program = without_devices().with_clock(move || *clock.lock().unwrap());
         let mut router = Router::new(program, to_self, out);
         let unit = router.units.add().unwrap();
         Bench {

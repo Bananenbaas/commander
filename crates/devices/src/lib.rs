@@ -9,5 +9,5 @@ mod program;
 mod router;
 mod threads;
 
-pub use alone::{Held, NotAlone};
+pub use alone::{NotAlone, of_this_computer};
 pub use program::{Ended, Program, run};

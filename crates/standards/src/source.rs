@@ -43,6 +43,9 @@ const MAY_ALLOW: &[&str] = &[
 ];
 
 const FOR_REAL: &[&str] = &[
+    "crates/devices/src/alone.rs",
+    "crates/devices/src/lib.rs",
+    "crates/devices/src/main.rs",
     "crates/hid/examples/list.rs",
     "crates/hid/src/lease.rs",
     "crates/hid/src/lib.rs",
@@ -427,6 +430,7 @@ fn no_test_in_a_source_file_asks_for_the_real_devices() {
         ("crates/hid/src/win/programs.rs", "programs();"),
         ("crates/hid/src/win/lighting.rs", "lighting(None);"),
         ("crates/tester/src/main.rs", "Devices::of_this_computer();"),
+        ("crates/devices/src/alone.rs", "of_this_computer();"),
     ] {
         assert_eq!(found(path, &test(code)).len(), 1, "{path} {code}");
     }
@@ -434,7 +438,9 @@ fn no_test_in_a_source_file_asks_for_the_real_devices() {
     assert_eq!(found("crates/hid/src/win/tests.rs", whole).len(), 1);
     for path in [
         "crates/family-x/src/lib.rs",
-        "crates/devices/src/main.rs",
+        "crates/devices/src/router.rs",
+        "crates/devices/examples/pretend.rs",
+        "crates/devices/tests/a.rs",
         "crates/hid/src/port.rs",
         "crates/hid/examples/other.rs",
         "crates/hid/tests/a.rs",
