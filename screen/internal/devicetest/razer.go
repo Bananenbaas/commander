@@ -67,6 +67,7 @@ func razerBasilisk() Device {
 		Match: func(c device.HIDCollection) bool {
 			return c.Interface == 3 && c.UsagePage == 0x0c && c.Usage == 0x01
 		},
+		Unnumbered: true,
 		Programs:   razerPrograms,
 		Background: razerServices,
 		Reads: []Read{

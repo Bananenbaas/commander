@@ -81,6 +81,25 @@ func TestTheBasilisk(t *testing.T) {
 		"The device says: done\n", "Stored brightness of LED 04: 255 of 255\n")
 }
 
+func TestTheBasiliskWithoutReportNumbers(t *testing.T) {
+	b := razerBench(t)
+	b.cs[1].InputLen = 0
+	b.cs[1].Caps = nil
+	reads := b.reads(razerAnswers)
+	b.press("1", "").press(zoneKeys...).press(zoneKeys...).press(zoneKeys...).press("n", "")
+	if code := b.run(); code != 0 {
+		t.Fatalf("code %d\n%s", code, b.out.String())
+	}
+	if len(*reads) != 1 {
+		t.Fatalf("got %d read sessions, want one", len(*reads))
+	}
+	wantSent(t, (*reads)[0].sent, 91, razerReads()...)
+	if len(b.fakes) != 1 {
+		t.Fatalf("got %d color sessions, want one\n%s", len(b.fakes), b.report.String())
+	}
+	wantSent(t, b.fakes[0].Sent, 91, slices.Concat(razerReads(), slices.Concat(razerZones()...))...)
+}
+
 func TestTheBasilisksAnswersAreInTheReport(t *testing.T) {
 	b := razerBench(t)
 	b.setup = func(f *Fake) {
