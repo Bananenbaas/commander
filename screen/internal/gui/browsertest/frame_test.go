@@ -42,7 +42,11 @@ func TestThemeFollowsWindows(t *testing.T) {
 
 func TestThemeChosenInSettings(t *testing.T) {
 	p := open(t, screen{theme: "dark"})
-	p.hasTheme("at the start", "dark", `__theme "dark"`)
+	told := []string{`__theme "dark"`}
+	if !p.windowsIsDark() {
+		told = []string{`__theme "light"`, `__theme "dark"`}
+	}
+	p.hasTheme("at the start", "dark", told...)
 	p.visitTab("settings", "Settings:general")
 	clicking(keyed("theme:light"))(p)
 	p.hasTheme("after Light", "light", `__theme "light"`)
