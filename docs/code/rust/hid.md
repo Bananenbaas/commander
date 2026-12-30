@@ -1,6 +1,6 @@
 # hid
 
-The checks before a write. The part that opens a device isn't there yet.
+The one place that opens, reads and writes devices, and the checks before a write.
 
 ## From a packet to a cleared packet
 
@@ -29,13 +29,101 @@ constructor, so the only way to one is through the three checks of `Checks`:
 - `question` refuses a change, also on a device that may be changed. So a change
   can't slip through where only a question is expected.
 
-## For the part that sends
+## From a device to a port
 
-- It takes `Packet` and keeps `Checks` to itself, so a cleared packet never waits
-  outside of it. Until then `Cleared::usb` says for which device it was cleared,
-  and it can't be cloned.
+1. `Devices::of_this_computer` takes the name `Local\Commander-Devices` and gives
+   the devices. `OtherCopy` means that another program has them. It doesn't wait
+   or try again; that is for the caller, who can stop waiting. The name stays
+   until the process ends, whatever thread took it.
+2. `lease` gives a device to one owner. A second one gets `Taken`.
+3. `Lease::open` looks up the collection that the model describes and gives a
+   `Port` that only reads. `Port::unlock` works as in `Checks`.
+4. `ask`, `send` and `series` take a `Packet` and check it themselves, so a
+   cleared packet never waits outside of a port.
+
+A device is known by its USB number. Two of the same device are refused, so that
+is enough for now. A collection without report numbers is taken only when the
+model says `numbered = false`, and one with numbers only when it says `true`.
+
+The lease comes back when it is dropped and every handle under it is closed. A
+handle that can't be closed keeps the device, and the name with it, until the
+process ends.
+
 - The firmware for `unlock` must come from an answer of that same connection.
   Nothing here can check that.
 - `Gate::look` has no memory. A family that needs an order needs one that
   remembers what was sent, not what was checked: the third check can still say
   no after the gate said yes.
+- Whoever starts a series says whether a stop may cut it. Nothing checks that a
+  change that the device stores is sent `ToTheEnd`.
+
+## A transfer that doesn't end
+
+`transfer.rs` has the rule, the same for every operating system:
+
+| Transfer | At its deadline | At a stop |
+|---|---|---|
+| Input report | canceled | canceled |
+| Output report | canceled | goes on |
+| Output report in a series `ToTheEnd` | goes on | goes on |
+| Feature report, out or in | goes on | goes on |
+
+After a cancel the thread waits until the system says that the transfer has
+ended, however long that takes. So a device's thread can hang, and its lease
+stays taken. The one who watches the threads has to see that and say so. A
+report that went through at the last moment counts as sent.
+
+A question in an output report is answered by the first input report after it.
+Input reports from before the question are thrown away first.
+
+## The border
+
+`border.rs` says what an operating system must do: list the collections, open
+one, start a transfer, wait for it, cancel it, close, and hold a name. The rest
+of the crate knows nothing of Windows. `win/` is the side for Windows and
+`sim` a pretend one for tests. `border` is public because `sim` is another
+crate. Only `hid` and `sim` may use it, and `standards` checks that. The handle of
+a real device can't be reached through it either.
+
+The unsafe code is in `win/` only:
+
+- Every transfer runs in the background. Its memory is freed in one function, and
+  only when Windows no longer calls the transfer pending.
+- `hid.dll` and `cfgmgr32.dll` are loaded while the program runs, from the folder
+  of Windows. That works the same with every linker. The other functions are in
+  `kernel32.dll`, which Windows never takes from another folder.
+- A collection that Windows keeps to itself is opened without the right to read or
+  write. Feature reports still work then, as in the Go code.
+- No serial number or other text is asked of a device. A path prints as `<path>`.
+
+## What Linux needs
+
+On Linux everything answers `NotSupported`. A side for it has to:
+
+- give the lengths as Windows does, with one byte for the report number, also when
+  the reports have none, and one entry for each usage at the top of a descriptor;
+- put a name in place of `Local\Commander-Devices` that goes away with the
+  process;
+- run a feature report in a thread of its own or let `start` wait, as `hidraw` has
+  no way to cancel it;
+- wake a waiting read at a stop.
+
+## What nobody has measured
+
+- Nothing here has touched a real device. The tests use named pipes and `sim`, and
+  a pipe takes no feature report.
+- Windows is said to leave the report number out of its count when the reports
+  have none. `What::moved` adds one for it. If that is wrong, an answer that is
+  one byte short looks complete.
+- Whether a feature report can be canceled. Nothing depends on it.
+- Whether the list of collections equals that of Go. To see that, with Commander
+  closed:
+  1. In the root, run `cargo run --example list -p hid > rust.txt`.
+  2. Copy `crates/hid/fixtures/print_list_test.go` to `screen/internal/device/`,
+     set `HID_LIST` to the full path of `go.txt`, and in `screen/` run
+     `go test -count=1 -run TestPrintTheListOfCollections ./internal/device`.
+     Remove the copy.
+  3. Compare the two files.
+
+  Both only list. Nothing is sent to a device.
+- The delay of a key press from Rust to Go. That needs the program that sends it.

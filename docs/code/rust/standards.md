@@ -5,12 +5,20 @@ The checks on the Rust code itself, as tests. No crate uses it.
 - `MAY_USE` in `manifest.rs` says which crate may use which, outside crates
   included. A new crate needs a line there.
 - A family can't open a device by itself: the words for files, processes and the
-  network are refused in every crate. Clippy refuses the same functions through
-  `clippy.toml`. Both are checks in a test run, not promises of the compiler.
+  network are refused in every crate, except in `crates/hid/src/win/`. Clippy
+  refuses the same functions through `clippy.toml`. Both are checks in a test run,
+  not promises of the compiler.
 - `gate.rs` may not use the packets it has to check, and a gate stands only in a
   file of that name. The compiler can't know whether a gate is right, so those
   files are the ones to read twice.
-- `tree.rs` reads files, so it has the one exception to `clippy.toml`.
+- `sim` may be used in tests only, so a pretend device can't end up in a program.
+  A test may not ask for the devices of this computer.
+- Unsafe code and the comments that explain it are allowed in
+  `crates/hid/src/win/` only. Every crate takes the lints of the workspace, which
+  forbid unsafe code. `hid` has a copy of them that only denies it, so that one
+  folder can allow it. A test compares the copy.
+- `tree.rs` reads files, so it has an exception to `clippy.toml`. The tests in
+  `crates/hid/src/win/` have the other one.
 - `models.rs` compares the model files with the list that builds them in. A file
   that isn't on that list would do nothing, without a message.
 
@@ -18,13 +26,15 @@ The checks on the Rust code itself, as tests. No crate uses it.
 
 - `toml` is only for `model`. A family has `serde`, to give the names on its
   lists the form they have in a file.
+- `windows-sys` is only for `hid`, and only on Windows. It brings `windows-link`.
 - `ALLOWED` in `outside.rs` has every outside crate with its exact version, also
   the ones that come in through another crate. `Cargo.lock` must hold those and
   no others.
 - `WITH_A_BUILD_SCRIPT` has the ones that run something of their own during a
   build. The test looks in the downloaded source of each crate, so it needs that
-  source on the computer. A macro such as the one of `serde_derive` runs during a
-  build too. It isn't on this list, but it is on the first.
+  source on the computer. On Linux the two crates for Windows aren't downloaded,
+  so the test leaves them out there. A macro such as the one of `serde_derive`
+  runs during a build too. It isn't on this list, but it is on the first.
 - `deny.toml` has the same two lists for `cargo deny check`, and the licenses. A
   test compares the lists. The file itself was never run through `cargo-deny`.
 - `.cargo/config.toml` makes Cargo wait 7 days before it takes a new version. A
@@ -35,6 +45,12 @@ The checks on the Rust code itself, as tests. No crate uses it.
 - Nothing of these crates ships yet. When it does, their license texts belong in
   `screen/THIRD-PARTY-NOTICES.txt`, with the Unicode license of
   `unicode-ident`.
+
+With the toolchain `x86_64-pc-windows-gnu`, building `windows-sys` needs a
+`dlltool.exe` that works, and the one that comes with Rust doesn't. Put another
+one at the end of the path and run `cargo test --no-run` once. If that then fails
+to link, it found the linker beside it: take the folder off the path again and go
+on. The toolchain for `msvc` needs none of this.
 
 To run everything, in the root of the repository:
 
