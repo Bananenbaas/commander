@@ -22,7 +22,7 @@ use super::dll;
 use super::file::File;
 use super::owned::{last_error, wide};
 use super::pipe::{Pipe, one_way, pipe, random};
-use crate::border::{Course, Failure, Handle, Line, Reports, Transfer};
+use crate::border::{Course, Ended, Failure, Handle, Line, Reports, Transfer, Waited};
 use crate::{Kind, Pace, Packet, SendError, Stop};
 
 const SHORT: Duration = Duration::from_millis(60);
@@ -186,7 +186,7 @@ fn a_transfer_that_is_dropped_is_over_before_its_memory_goes() {
     pipe.device.write_all(&[5; 4]).unwrap();
     let mut running = file.start(Transfer::Input { length: 4 }).unwrap();
     let ended = running.wait(Some(Instant::now() + LONG));
-    assert_eq!(ended, Some(crate::border::Ended::Done(vec![5; 4])));
+    assert_eq!(ended, Waited::Ended(Ended::Done(vec![5; 4])));
 }
 
 #[test]

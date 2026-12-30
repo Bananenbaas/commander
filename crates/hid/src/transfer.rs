@@ -2,7 +2,7 @@
 
 use std::time::Instant;
 
-use crate::border::{Ended, Failure, Handle, Transfer};
+use crate::border::{Ended, Failure, Handle, Transfer, Waited};
 use crate::line::Course;
 use crate::{SendError, Stop};
 
@@ -22,7 +22,7 @@ pub fn run(
     let deadline = ends_at_the_deadline.then_some(until);
     let mut running = handle.start(transfer).map_err(failed)?;
     let why = loop {
-        match running.wait(deadline) {
+        match ended(running.wait(deadline), stop) {
             Some(Ended::Done(bytes)) => return Ok(bytes),
             Some(Ended::Failed(failure)) => return Err(failed(failure)),
             Some(Ended::Canceled) => return Err(failed(Failure::CutOff)),
@@ -35,13 +35,23 @@ pub fn run(
     };
     running.cancel();
     loop {
-        match running.wait(None) {
+        match ended(running.wait(None), stop) {
             Some(Ended::Done(bytes)) => return Ok(bytes),
             Some(Ended::Failed(failure)) => return Err(failed(failure)),
             Some(Ended::Canceled) => return Err(why),
             None => {}
         }
     }
+}
+
+fn ended(waited: Waited, stop: &Stop) -> Option<Ended> {
+    let (ended, cant_wait) = match waited {
+        Waited::Ended(ended) => (Some(ended), None),
+        Waited::NotYet => (None, None),
+        Waited::CantWait(why) => (None, Some(why)),
+    };
+    stop.tell_cant_wait(cant_wait);
+    ended
 }
 
 fn failed(failure: Failure) -> SendError {

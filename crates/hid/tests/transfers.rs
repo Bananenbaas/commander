@@ -103,6 +103,47 @@ fn a_cancel_that_never_ends_keeps_the_thread_and_the_handle() {
 }
 
 #[test]
+fn a_wait_that_keeps_failing_changes_no_rule_and_can_be_seen() {
+    for (packet, course) in [
+        (output(), Course::ToTheEnd),
+        (feature(), Course::MayStop),
+        (feature(), Course::ToTheEnd),
+    ] {
+        let pretend = deck();
+        pretend.fault_at(0, Fault::CancelNeverEnds);
+        pretend.cant_wait();
+        let stop = Stop::new();
+        let mut line = line(&pretend, SHORT, &stop);
+        let (tell, told) = channel();
+        thread::spawn(move || tell.send(line.send(&packet, course)));
+        assert!(still_waits(&told));
+        assert_eq!(stop.cant_wait(), Some(Failure::Code(6)));
+        assert_eq!((pretend.cancels(), pretend.open_handles()), (0, 1));
+        pretend.let_go();
+        assert_eq!(told.recv_timeout(LONG), Ok(Ok(())));
+        assert_eq!(stop.cant_wait(), None);
+    }
+}
+
+#[test]
+fn a_deadline_and_a_stop_count_when_every_wait_fails() {
+    let pretend = deck();
+    pretend.cant_wait();
+    let stop = Stop::new();
+    let mut late = line(&pretend, SHORT, &stop);
+    let start = Instant::now();
+    let answer = late.ask(&output(), Course::MayStop);
+    assert_eq!(answer, Err(SendError::NoAnswer));
+    assert!(start.elapsed() >= SHORT, "{:?}", start.elapsed());
+    let mut long = line(&pretend, LONG, &stop);
+    let (tell, told) = channel();
+    thread::spawn(move || tell.send(long.ask(&output(), Course::MayStop)));
+    assert!(still_waits(&told));
+    stop.stop();
+    assert_eq!(told.recv_timeout(LONG), Ok(Err(SendError::Stopped)));
+}
+
+#[test]
 fn a_report_that_went_through_at_the_last_moment_counts_as_sent() {
     let pretend = deck();
     pretend.fault_at(0, Fault::DoneWhenCanceled);

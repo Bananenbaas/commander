@@ -2,12 +2,14 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, PoisonError};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use hid::border::{Ended, Failure, Handle, Reports, Running, Transfer, Waker};
+use hid::border::{Ended, Failure, Handle, Reports, Running, Transfer, Waited, Waker};
 use model::UsbId;
 
 use crate::pretend::{Going, Shared};
+
+const REST: Duration = Duration::from_millis(1);
 
 pub(crate) struct Open {
     shared: Arc<Shared>,
@@ -63,27 +65,33 @@ impl Handle for Open {
 }
 
 impl Running for Transferring<'_> {
-    fn wait(&mut self, until: Option<Instant>) -> Option<Ended> {
+    fn wait(&mut self, until: Option<Instant>) -> Waited {
         let mut state = self.open.shared.state();
         loop {
             match &self.going {
-                Going::Ended(ended) => return Some(ended.clone()),
+                Going::Ended(ended) => return Waited::Ended(ended.clone()),
                 Going::UntilLetGo(bytes) if state.let_go => {
-                    return Some(Ended::Done(bytes.clone()));
+                    return Waited::Ended(Ended::Done(bytes.clone()));
                 }
                 Going::UntilInput => {
                     if let Some(ended) = state.input() {
-                        return Some(ended);
+                        return Waited::Ended(ended);
                     }
                 }
                 Going::UntilLetGo(_) | Going::UntilCanceled(_) => {}
             }
+            if state.cant_wait {
+                let changed = &self.open.shared.changed;
+                let rested = changed.wait_timeout(state, REST);
+                drop(rested.unwrap_or_else(PoisonError::into_inner));
+                return Waited::CantWait(Failure::Code(6));
+            }
             if self.open.woken.swap(false, Ordering::SeqCst) {
-                return None;
+                return Waited::NotYet;
             }
             let changed = &self.open.shared.changed;
             state = match until.map(|until| until.saturating_duration_since(Instant::now())) {
-                Some(left) if left.is_zero() => return None,
+                Some(left) if left.is_zero() => return Waited::NotYet,
                 Some(left) => {
                     let waited = changed.wait_timeout(state, left);
                     waited.unwrap_or_else(PoisonError::into_inner).0

@@ -4,7 +4,7 @@ use std::fmt;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
-use crate::border::{Course, Waker};
+use crate::border::{Course, Failure, Waker};
 
 #[derive(Clone, Default)]
 pub struct Stop(Arc<Inner>);
@@ -18,6 +18,7 @@ struct Inner {
 #[derive(Default)]
 struct State {
     stopped: bool,
+    cant_wait: Option<Failure>,
     wakers: Vec<Weak<Waker>>,
 }
 
@@ -40,6 +41,14 @@ impl Stop {
 
     pub fn is_stopped(&self) -> bool {
         self.state().stopped
+    }
+
+    pub fn cant_wait(&self) -> Option<Failure> {
+        self.state().cant_wait
+    }
+
+    pub(crate) fn tell_cant_wait(&self, why: Option<Failure>) {
+        self.state().cant_wait = why;
     }
 
     pub(crate) fn wakes(&self, waker: &Arc<Waker>) {

@@ -467,6 +467,9 @@ impl Run<'_> {
                     hangs = true;
                     let seconds = self.patience.as_secs();
                     self.talk.both(&text::hangs(&job.name, seconds));
+                    if let Some(why) = self.stop.cant_wait() {
+                        self.talk.note(&format!("Cause: {}", notes::failure(why)));
+                    }
                 }
             }
             worker.join()

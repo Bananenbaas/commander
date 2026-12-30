@@ -6,8 +6,8 @@ use std::time::Instant;
 
 use model::UsbId;
 use windows_sys::Win32::Foundation::{
-    ERROR_INVALID_NAME, ERROR_IO_PENDING, ERROR_OPERATION_ABORTED, GENERIC_READ, GENERIC_WRITE,
-    STATUS_PENDING, WAIT_FAILED, WAIT_OBJECT_0,
+    ERROR_INVALID_NAME, ERROR_IO_INCOMPLETE, ERROR_IO_PENDING, ERROR_OPERATION_ABORTED,
+    GENERIC_READ, GENERIC_WRITE, WAIT_EVENT, WAIT_FAILED, WAIT_OBJECT_0,
 };
 use windows_sys::Win32::Storage::FileSystem::{
     CreateFileW, FILE_FLAG_OVERLAPPED, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING, ReadFile,
@@ -16,15 +16,16 @@ use windows_sys::Win32::Storage::FileSystem::{
 use windows_sys::Win32::System::IO::{
     CancelIoEx, DeviceIoControl, GetOverlappedResult, OVERLAPPED,
 };
-use windows_sys::Win32::System::Threading::{INFINITE, WaitForMultipleObjects};
+use windows_sys::Win32::System::Threading::{INFINITE, Sleep, WaitForMultipleObjects};
 
 use super::failure::{During, failure};
 use super::list::describe_open;
 use super::owned::{Owned, last_error, wide};
-use crate::border::{Ended, Failure, Handle, Reports, Running, Transfer, Waker};
+use crate::border::{Ended, Failure, Handle, Reports, Running, Transfer, Waited, Waker};
 
 pub(super) const NOTHING_BUT_QUESTIONS: u32 = 0;
 
+const REST: u32 = 10;
 const SET_FEATURE: u32 = control_code(100, 1);
 const GET_FEATURE: u32 = control_code(100, 2);
 
@@ -43,6 +44,13 @@ struct Going<'a> {
 struct Block {
     overlapped: OVERLAPPED,
     buffer: Vec<u8>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Next {
+    TakeBack(Result<u32, u32>),
+    GoOn,
+    Rest(Option<Failure>),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -183,33 +191,18 @@ impl<'a> Going<'a> {
         Ok(going)
     }
 
-    fn end(&mut self, block: NonNull<Block>, wait: bool) -> Option<Ended> {
+    fn look(&self, block: NonNull<Block>) -> Result<u32, u32> {
         let mut count = 0;
         // SAFETY: the file is open and the transfer was started with this
-        // `overlapped`, which lives until `take_back`.
-        let (result, error) = unsafe {
+        // `overlapped`, which lives until `take_back`. The zero makes Windows
+        // only look at the state, which it may still be writing.
+        let (over, error) = unsafe {
             let overlapped = &raw const (*block.as_ptr()).overlapped;
-            let file = self.open.file.raw();
-            let result = GetOverlappedResult(file, overlapped, &mut count, wait.into());
-            (result, last_error())
+            let over = GetOverlappedResult(self.open.file.raw(), overlapped, &mut count, 0);
+            (over, last_error())
         };
-        // SAFETY: Windows may still write the state, so it is read as a whole
-        // and through a pointer, never through a reference.
-        let state = unsafe { ptr::read_volatile(&raw const (*block.as_ptr()).overlapped.Internal) };
-        if state == STATUS_PENDING as usize {
-            return None;
-        }
-        // SAFETY: the state says that Windows is done with this transfer.
-        let block = unsafe { self.take_back() }?;
-        Some(if result != 0 {
-            Ended::Done(self.what.moved(block.buffer, count as usize))
-        } else if error == ERROR_OPERATION_ABORTED {
-            Ended::Canceled
-        } else {
-            Ended::Failed(failure(error, self.what.during()))
-        })
+        if over == 0 { Err(error) } else { Ok(count) }
     }
-
     unsafe fn take_back(&mut self) -> Option<Box<Block>> {
         let block = self.block.take()?;
         // SAFETY: the pointer came from a `Box` in `start`, `take` gives it out
@@ -219,20 +212,31 @@ impl<'a> Going<'a> {
 }
 
 impl Running for Going<'_> {
-    fn wait(&mut self, until: Option<Instant>) -> Option<Ended> {
+    fn wait(&mut self, until: Option<Instant>) -> Waited {
         let Some(block) = self.block else {
-            return Some(Ended::Canceled);
+            return Waited::Ended(Ended::Canceled);
         };
         let events = [self.open.done.raw(), self.open.wake.raw()];
         // SAFETY: both events are open, and the list lives through the call.
-        let first = unsafe { WaitForMultipleObjects(2, events.as_ptr(), 0, millis(until)) };
-        match first {
-            WAIT_OBJECT_0 => self.end(block, false),
-            WAIT_FAILED => self.end(block, true),
-            _ => None,
+        let (waited, error) = unsafe {
+            let waited = WaitForMultipleObjects(2, events.as_ptr(), 0, millis(until));
+            (waited, last_error())
+        };
+        match next(waited, error, self.look(block)) {
+            Next::TakeBack(result) => {
+                // SAFETY: Windows gave the end of this transfer, so it is done
+                // with the block.
+                let block = unsafe { self.take_back() };
+                let buffer = block.map_or_else(Vec::new, |block| block.buffer);
+                Waited::Ended(self.what.ended(result, buffer))
+            }
+            Next::GoOn => Waited::NotYet,
+            Next::Rest(why) => {
+                rest(until);
+                why.map_or(Waited::NotYet, Waited::CantWait)
+            }
         }
     }
-
     fn cancel(&mut self) {
         let Some(block) = self.block else {
             return;
@@ -253,8 +257,8 @@ impl Drop for Going<'_> {
         if self.what == What::Input {
             self.cancel();
         }
-        while let Some(block) = self.block {
-            self.end(block, true);
+        while self.block.is_some() {
+            self.wait(None);
         }
     }
 }
@@ -264,6 +268,14 @@ impl What {
         match self {
             Self::Output | Self::Input => During::ReadOrWrite,
             Self::FeatureOut | Self::FeatureIn { .. } => During::Feature,
+        }
+    }
+
+    fn ended(self, result: Result<u32, u32>, buffer: Vec<u8>) -> Ended {
+        match result {
+            Ok(count) => Ended::Done(self.moved(buffer, count as usize)),
+            Err(ERROR_OPERATION_ABORTED) => Ended::Canceled,
+            Err(error) => Ended::Failed(failure(error, self.during())),
         }
     }
 
@@ -277,6 +289,20 @@ impl What {
         buffer.truncate(moved);
         buffer
     }
+}
+
+fn next(waited: WAIT_EVENT, error: u32, looked: Result<u32, u32>) -> Next {
+    match (looked, waited) {
+        (Err(ERROR_IO_INCOMPLETE), WAIT_FAILED) => Next::Rest(Some(Failure::Code(error))),
+        (Err(ERROR_IO_INCOMPLETE), WAIT_OBJECT_0) => Next::Rest(None),
+        (Err(ERROR_IO_INCOMPLETE), _) => Next::GoOn,
+        (result, _) => Next::TakeBack(result),
+    }
+}
+
+fn rest(until: Option<Instant>) {
+    // SAFETY: it takes only a number.
+    unsafe { Sleep(REST.min(millis(until))) };
 }
 
 const fn control_code(function: u32, method: u32) -> u32 {
@@ -294,9 +320,127 @@ fn millis(until: Option<Instant>) -> u32 {
 
 #[cfg(test)]
 mod tests {
+    use std::io::{Read, Write};
+    use std::sync::mpsc::{Receiver, channel};
+    use std::thread;
     use std::time::Duration;
 
+    use windows_sys::Win32::Foundation::{HANDLE, WAIT_TIMEOUT};
+
+    use super::super::pipe::{Pipe, pipe};
     use super::*;
+    use crate::border::{Course, run};
+    use crate::{SendError, Stop};
+
+    const SHORT: Duration = Duration::from_millis(60);
+    const LONG: Duration = Duration::from_secs(5);
+    const NOT_OPEN: HANDLE = ptr::without_provenance_mut(0x7fff_fff0);
+
+    fn cannot_wait(pipe: &Pipe) -> File {
+        File {
+            wake: Arc::new(Owned::new(NOT_OPEN).unwrap()),
+            ..File::open(&pipe.name).unwrap()
+        }
+    }
+
+    fn going(
+        mut file: File,
+        transfer: Transfer,
+        (within, course): (Duration, Course),
+        stop: &Stop,
+    ) -> Receiver<Result<Vec<u8>, SendError>> {
+        let (tell, told) = channel();
+        let stop = stop.clone();
+        thread::spawn(move || {
+            let until = Instant::now() + within;
+            tell.send(run(&mut file, transfer, until, course, &stop))
+        });
+        told
+    }
+
+    #[test]
+    fn only_an_end_that_windows_gave_takes_the_block_back() {
+        const NOT_YET: Result<u32, u32> = Err(ERROR_IO_INCOMPLETE);
+        const BY_WAKE: WAIT_EVENT = WAIT_OBJECT_0 + 1;
+        let bad = Failure::Code(6);
+        for (waited, looked, expected) in [
+            (WAIT_OBJECT_0, NOT_YET, Next::Rest(None)),
+            (BY_WAKE, NOT_YET, Next::GoOn),
+            (WAIT_TIMEOUT, NOT_YET, Next::GoOn),
+            (WAIT_FAILED, NOT_YET, Next::Rest(Some(bad))),
+        ] {
+            assert_eq!(next(waited, 6, looked), expected, "{waited}");
+        }
+        let failed = Err(ERROR_OPERATION_ABORTED);
+        for waited in [WAIT_OBJECT_0, BY_WAKE, WAIT_TIMEOUT, WAIT_FAILED] {
+            for end in [Ok(4), Ok(0), failed, Err(31)] {
+                assert_eq!(next(waited, 6, end), Next::TakeBack(end), "{waited}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_wait_that_fails_rests_before_the_next_one() {
+        let pipe = pipe(4096);
+        let mut file = cannot_wait(&pipe);
+        let mut running = file.start(Transfer::Input { length: 4 }).unwrap();
+        let start = Instant::now();
+        for _ in 0..10 {
+            assert_eq!(running.wait(None), Waited::CantWait(Failure::Code(6)));
+        }
+        let rested = Duration::from_millis(u64::from(REST) * 8);
+        assert!(start.elapsed() >= rested, "{:?}", start.elapsed());
+    }
+
+    #[test]
+    fn a_read_ends_at_its_deadline_when_waiting_fails() {
+        let pipe = pipe(4096);
+        let input = Transfer::Input { length: 4 };
+        let start = Instant::now();
+        let may = (SHORT, Course::MayStop);
+        let told = going(cannot_wait(&pipe), input, may, &Stop::new());
+        assert_eq!(told.recv_timeout(LONG), Ok(Err(SendError::NoAnswer)));
+        assert!(start.elapsed() >= SHORT, "{:?}", start.elapsed());
+    }
+
+    #[test]
+    fn a_stop_ends_a_read_when_waiting_fails() {
+        let pipe = pipe(4096);
+        let stop = Stop::new();
+        let input = Transfer::Input { length: 4 };
+        let may = (LONG * 4, Course::MayStop);
+        let told = going(cannot_wait(&pipe), input, may, &stop);
+        assert!(told.recv_timeout(SHORT).is_err());
+        stop.stop();
+        assert_eq!(told.recv_timeout(LONG), Ok(Err(SendError::Stopped)));
+    }
+
+    #[test]
+    fn what_came_in_is_given_as_it_is_when_waiting_fails() {
+        let mut pipe = pipe(4096);
+        let input = Transfer::Input { length: 4 };
+        let may = (LONG, Course::MayStop);
+        let told = going(cannot_wait(&pipe), input, may, &Stop::new());
+        assert!(told.recv_timeout(SHORT).is_err());
+        pipe.device.write_all(&[7, 8]).unwrap();
+        assert_eq!(told.recv_timeout(LONG), Ok(Ok(vec![7, 8])));
+    }
+
+    #[test]
+    fn a_stored_write_goes_on_when_waiting_fails() {
+        let mut pipe = pipe(0);
+        let output = Transfer::Output(vec![2, 7, 7]);
+        let may = (Duration::ZERO, Course::ToTheEnd);
+        let stop = Stop::new();
+        let told = going(cannot_wait(&pipe), output, may, &stop);
+        assert!(told.recv_timeout(SHORT * 2).is_err());
+        assert_eq!(stop.cant_wait(), Some(Failure::Code(6)));
+        let mut taken = [0; 3];
+        pipe.device.read_exact(&mut taken).unwrap();
+        assert_eq!(taken, [2, 7, 7]);
+        assert_eq!(told.recv_timeout(LONG), Ok(Ok(vec![2, 7, 7])));
+        assert_eq!(stop.cant_wait(), None);
+    }
 
     #[test]
     fn the_codes_are_those_of_hidclass_h() {

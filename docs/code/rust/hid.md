@@ -108,6 +108,12 @@ ended, however long that takes. So a device's thread can hang, and its lease
 stays taken. The one who watches the threads has to see that and say so. A
 report that went through at the last moment counts as sent.
 
+Windows can also refuse the wait itself. Then the thread looks every 10 ms whether
+the transfer has ended, and the table stays the same. The transfer, the handle and
+the lease are kept. The thread itself can't say anything while it is in there, so
+`Stop::cant_wait` has the reason for whoever holds the same `Stop`. The tester
+writes it in its report.
+
 A question in an output report is answered by the first input report after it.
 Input reports from before the question are thrown away first.
 
@@ -124,7 +130,10 @@ a real device can't be reached through it either.
 The unsafe code is in `win/` only:
 
 - Every transfer runs in the background. Its memory is freed in one function, and
-  only when Windows no longer calls the transfer pending.
+  only when Windows gives the end of the transfer. The end, the error and the
+  count come from one call. The state in the memory itself is never read, as
+  Windows may be writing it. `next` in `file.rs` has the decision, without a call
+  to Windows.
 - `hid.dll` and `cfgmgr32.dll` are loaded while the program runs, from the folder
   of Windows. That works the same with every linker. The other functions are in
   `kernel32.dll` and `advapi32.dll`, which Windows never takes from another

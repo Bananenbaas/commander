@@ -51,6 +51,7 @@ pub(crate) struct State {
     gone: bool,
     busy: bool,
     pub(crate) let_go: bool,
+    pub(crate) cant_wait: bool,
     pub(crate) slow_to_close: bool,
     pub(crate) fails_to_close: bool,
     pub(crate) open: usize,
@@ -82,6 +83,7 @@ impl Pretend {
             gone: false,
             busy: false,
             let_go: false,
+            cant_wait: false,
             slow_to_close: false,
             fails_to_close: false,
             open: 0,
@@ -129,6 +131,10 @@ impl Pretend {
 
     pub fn busy_to_open(&self, busy: bool) {
         self.0.state().busy = busy;
+    }
+
+    pub fn cant_wait(&self) {
+        self.0.state().cant_wait = true;
     }
 
     pub fn slow_to_close(&self) {

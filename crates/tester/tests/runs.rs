@@ -504,6 +504,7 @@ fn a_color_that_is_not_taken_is_tried_once_more() {
 fn a_device_that_does_not_come_back_is_told_about() {
     let keyboard = keyboard([1, 3]);
     keyboard.fault_at(2 * QUESTIONS + 1, Fault::CancelNeverEnds);
+    keyboard.cant_wait();
     let mut bench = Bench::with(&keyboard);
     bench.patience = Duration::from_millis(100);
     let (screen, device) = (bench.screen.clone(), keyboard.clone());
@@ -515,6 +516,8 @@ fn a_device_that_does_not_come_back_is_told_about() {
     });
     assert_eq!(bench.test(|_, screen| yes(screen)).code, 0);
     assert_eq!(colors(&keyboard), COLORS);
+    let report = bench.report();
+    assert!(report.contains("Cause: Windows error 6\n"), "{report}");
 }
 
 #[test]

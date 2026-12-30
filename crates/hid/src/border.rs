@@ -58,7 +58,7 @@ pub trait Handle: Send {
 }
 
 pub trait Running {
-    fn wait(&mut self, until: Option<Instant>) -> Option<Ended>;
+    fn wait(&mut self, until: Option<Instant>) -> Waited;
 
     fn cancel(&mut self);
 }
@@ -69,6 +69,13 @@ pub enum Transfer {
     FeatureOut(Vec<u8>),
     FeatureIn { number: u8, length: usize },
     Input { length: usize },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Waited {
+    Ended(Ended),
+    NotYet,
+    CantWait(Failure),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
