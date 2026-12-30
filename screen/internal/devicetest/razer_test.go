@@ -101,6 +101,7 @@ func TestTheBasilisksAnswersAreInTheReport(t *testing.T) {
 	wants(t, "report", b.report.String(),
 		"Version 1.4\n", "Device mode 03 00\n", "DPI 1600 by 800\n",
 		"Not the expected answer: the device says: not supported\n",
+		"read feature report 00 05 1f 00 00 00 03 0f 84 01", "read feature report 00 02 1f 00 00 00 02 00 81",
 		"Not the expected answer: it belongs to another command\n",
 		"Stored brightness of LED 01: 0 of 255\n",
 		"  the logo: "+textNoneTyped+"\n",

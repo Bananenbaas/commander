@@ -12,13 +12,19 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/device"
 )
 
+type attempt struct {
+	op     string
+	report []byte
+}
+
 type Fake struct {
-	Sent   [][]byte
-	Reads  int
-	Closed bool
-	Queue  [][]byte
-	OnSend func(report []byte) error
-	OnGet  func(report []byte) error
+	attempts []attempt
+	Sent     [][]byte
+	Reads    int
+	Closed   bool
+	Queue    [][]byte
+	OnSend   func(report []byte) error
+	OnGet    func(report []byte) error
 
 	c      device.HIDCollection
 	plain  bool
@@ -78,21 +84,34 @@ func (f *Fake) send(kind device.ReportKind, length int, report []byte) error {
 }
 
 func (f *Fake) SetFeature(report []byte) error {
+	f.attempts = append(f.attempts, attempt{"set", bytes.Clone(report)})
 	return f.send(device.FeatureReport, f.c.FeatureLen, report)
 }
 
 func (f *Fake) Write(report []byte) error {
+	f.attempts = append(f.attempts, attempt{"write", bytes.Clone(report)})
 	return f.send(device.OutputReport, f.c.OutputLen, report)
 }
 
 func (f *Fake) GetFeature(report []byte) error {
+	f.attempts = append(f.attempts, attempt{"get", bytes.Clone(report)})
+	_, err := f.get(report)
+	return err
+}
+
+func (f *Fake) GetFeatureCount(report []byte) (int, error) {
+	f.attempts = append(f.attempts, attempt{"counted get", bytes.Clone(report)})
+	return f.get(report)
+}
+
+func (f *Fake) get(report []byte) (int, error) {
 	if err := f.takes(device.FeatureReport, f.c.FeatureLen, report); err != nil {
-		return err
+		return 0, err
 	}
 	f.Reads++
 	if f.OnGet != nil {
 		if err := f.OnGet(report); err != nil {
-			return err
+			return 0, err
 		}
 	}
 	answer := f.answer
@@ -103,7 +122,7 @@ func (f *Fake) GetFeature(report []byte) error {
 	}
 	clear(report)
 	copy(report, answer)
-	return nil
+	return len(answer), nil
 }
 
 func (f *Fake) Read(time.Duration) ([]byte, error) {

@@ -36,15 +36,16 @@ func realSystem() (devicetest.System, error) {
 		return devicetest.System{}, err
 	}
 	dir := filepath.Dir(exe)
-	board := boardName()
+	board, maker := boardInfo()
 	return devicetest.System{
-		Windows:  testtool.WindowsVersion(),
-		Board:    board,
-		Personal: personalNames(),
-		Devices:  devicetest.Devices(board),
-		List:     device.ListHID,
-		Open:     open,
-		Programs: runningPrograms,
+		Windows:    testtool.WindowsVersion(),
+		Board:      board,
+		BoardMaker: maker,
+		Personal:   personalNames(),
+		Devices:    devicetest.Devices(board),
+		List:       device.ListHID,
+		Open:       open,
+		Programs:   runningPrograms,
 
 		WindowsLighting: windowsLighting,
 		Access:          deviceread.WindowsAccess(),
@@ -100,17 +101,15 @@ func runningPrograms() ([]string, error) {
 	return names, nil
 }
 
-func boardName() string {
+func boardInfo() (string, string) {
 	k, err := registry.OpenKey(registry.LOCAL_MACHINE, `HARDWARE\DESCRIPTION\System\BIOS`, registry.QUERY_VALUE)
 	if err != nil {
-		return ""
+		return "", ""
 	}
 	defer k.Close()
-	name, _, err := k.GetStringValue("BaseBoardProduct")
-	if err != nil {
-		return ""
-	}
-	return name
+	name, _, _ := k.GetStringValue("BaseBoardProduct")
+	maker, _, _ := k.GetStringValue("BaseBoardManufacturer")
+	return name, maker
 }
 
 func personalNames() []string {
@@ -167,6 +166,13 @@ func (h *handle) GetFeature(report []byte) error {
 		return errNotOpened
 	}
 	return h.feature.GetFeature(report)
+}
+
+func (h *handle) GetFeatureCount(report []byte) (int, error) {
+	if h.feature == nil {
+		return 0, errNotOpened
+	}
+	return h.feature.GetFeatureCount(report)
 }
 
 func (h *handle) Write(report []byte) error {

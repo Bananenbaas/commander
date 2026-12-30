@@ -72,14 +72,14 @@ func TestOnlyVersion18OfTheHubGetsColors(t *testing.T) {
 		"LianLi-UNI FAN-SL-v1.8": true, "LianLi-UNI FAN-SL-v1.8  ": true, "LianLi-UNI FAN-SL-v1.7": false, "LianLi-UNI FAN-SL-v1.80": false, "HID Device": false, "": false,
 	} {
 		d := deviceOf(t, 0x0cf2, 0xa100)
-		jobs := jobsFrom([]Device{d}, hubCollections(name), nil)
+		jobs := (System{Devices: []Device{d}}).jobsFrom(hubCollections(name))
 		if len(jobs) != 1 || jobs[0].color != want {
 			t.Errorf("%q: %d jobs, colors %v, want %v", name, len(jobs), jobs[0].color, want)
 		}
 	}
 	cs := hubCollections("HID Device")
 	cs[0].Name = "LianLi-UNI FAN-SL-v1.8"
-	if jobs := jobsFrom([]Device{deviceOf(t, 0x0cf2, 0xa100)}, cs, nil); !jobs[0].color {
+	if jobs := (System{Devices: []Device{deviceOf(t, 0x0cf2, 0xa100)}}).jobsFrom(cs); !jobs[0].color {
 		t.Error("the name of the device's other collection doesn't count")
 	}
 
@@ -104,7 +104,7 @@ func TestTheVersionBelongsToOneHub(t *testing.T) {
 	for _, id := range []string{"the older hub", ""} {
 		b := hubBench(t, "LianLi-UNI FAN-SL-v1.8")
 		b.cs = append(older(id), b.cs...)
-		jobs := jobsFrom([]Device{d}, b.cs, nil)
+		jobs := (System{Devices: []Device{d}}).jobsFrom(b.cs)
 		if len(jobs) != 1 || !jobs[0].color || jobs[0].path != "the hub's colors" {
 			t.Fatalf("%q: %d jobs, the first goes to %q", id, len(jobs), jobs[0].path)
 		}

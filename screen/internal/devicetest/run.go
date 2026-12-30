@@ -45,6 +45,7 @@ type System struct {
 	Version    string
 	Windows    string
 	Board      string
+	BoardMaker string
 	Personal   []string
 	Devices    []Device
 	Dry        bool
@@ -232,7 +233,7 @@ func (r *runner) choose() error {
 		r.note("Cause: %s", r.outside(err.Error()))
 		return errNotFound
 	}
-	all := jobsFrom(r.sys.Devices, readable(cs), r.sys.Personal)
+	all := r.sys.jobsFrom(readable(cs))
 	if len(all) == 0 {
 		r.both(textNoDevices)
 		return errNotFound
@@ -546,8 +547,18 @@ func (r *runner) open(j *job) error {
 }
 
 func (r *runner) reads(j *job) error {
-	j.answers = Answers{}
+	if !j.dev.ReadOnly || j.answers == nil {
+		j.answers = Answers{}
+	}
 	for _, rd := range j.dev.Reads {
+		if j.dev.ReadOnly {
+			if _, read := j.answers[rd.Name]; read {
+				continue
+			}
+			if err := r.stopTyped(); err != nil {
+				return err
+			}
+		}
 		r.note("Read: %s", rd.Name)
 		if !j.gate.offers(rd) {
 			r.note("%s", textNotOfferedRead)
@@ -557,6 +568,16 @@ func (r *runner) reads(j *job) error {
 			return r.rep.err
 		}
 		answer, err := j.gate.read(rd)
+		var unexpected *unexpectedAnswer
+		if errors.As(err, &unexpected) {
+			if !j.dev.ReadOnly {
+				r.note("%s%s", textNotExpected, r.outside(err.Error()))
+			}
+			if rd.Needed {
+				return fmt.Errorf("%w: %w", errUnknown, err)
+			}
+			continue
+		}
 		var failed *DeviceError
 		if errors.As(err, &failed) {
 			if !r.present(j) {
@@ -571,19 +592,10 @@ func (r *runner) reads(j *job) error {
 		if err != nil {
 			return err
 		}
-		if rd.Check != nil {
-			if err := rd.Check(answer); err != nil {
-				r.note("%s%s", textNotExpected, r.outside(err.Error()))
-				if rd.Needed {
-					return fmt.Errorf("%w: %w", errUnknown, err)
-				}
-				continue
-			}
-		}
 		j.answers[rd.Name] = answer
 		if rd.Facts != nil {
 			for _, f := range rd.Facts(answer) {
-				r.note("%s", f)
+				r.note("%s", r.outside(f))
 			}
 		}
 	}
@@ -1189,6 +1201,14 @@ func (r *runner) next() (Line, error) {
 }
 
 func (r *runner) exchange(e exchange) {
+	if e.refused {
+		unit := "bytes"
+		if e.size == 1 {
+			unit = "byte"
+		}
+		r.note("%s%s report, %d %s", textNotExpected, e.kind, e.size, unit)
+		return
+	}
 	what := "sent"
 	if e.read {
 		what = "read"

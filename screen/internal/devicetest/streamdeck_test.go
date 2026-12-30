@@ -284,7 +284,7 @@ func TestAStreamDeckThatIsNotAsDocumented(t *testing.T) {
 	} {
 		b := deckBench(t)
 		change(&b.cs[0])
-		if j := jobsFrom(b.sys.Devices, b.cs, nil); len(j) != 1 || j[0].color {
+		if j := b.sys.jobsFrom(b.cs); len(j) != 1 || j[0].color {
 			t.Errorf("%s: %+v", name, j[0])
 		}
 	}

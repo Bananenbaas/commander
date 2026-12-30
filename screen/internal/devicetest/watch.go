@@ -283,9 +283,6 @@ func (r *runner) readOne(w *watching, d *watchedDevice) (answer []byte, err erro
 	d.last = nil
 	for range watchTries {
 		answer, err = d.gate.read(rd)
-		if err == nil {
-			err = rd.Check(answer)
-		}
 		var blocked *BlockedError
 		if errors.As(err, &blocked) {
 			return nil, err

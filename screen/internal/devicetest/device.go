@@ -128,6 +128,7 @@ type Device struct {
 	Vendor, Product uint16
 	Match           func(device.HIDCollection) bool
 	Unnumbered      bool
+	ReadOnly        bool
 	Named           func(name string) bool
 	OtherName       string
 	Programs        []Program
