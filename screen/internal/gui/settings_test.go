@@ -8,6 +8,13 @@ import (
 	"testing"
 )
 
+// inCreate is the script name with two spaces less before each line: the
+// functions inside its create then stand as those of app.js do.
+func inCreate(t *testing.T, name string) string {
+	t.Helper()
+	return strings.ReplaceAll(strings.ReplaceAll(page(t, name), "\r\n", "\n"), "\n  ", "\n")
+}
+
 // settingsPageSource is the function settingsPage of app.js.
 func settingsPageSource(t *testing.T, app string) string {
 	t.Helper()

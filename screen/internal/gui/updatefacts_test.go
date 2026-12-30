@@ -23,12 +23,12 @@ func TestUpdateFactsWiring(t *testing.T) {
 // TestLogFailedWiring: Settings shows the sentence the settings call carries
 // as an error note under the Log row, and only when it carries one.
 func TestLogFailedWiring(t *testing.T) {
-	src := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	src := inCreate(t, "settings/folders.js")
 	want := "log.appendChild(lrow);\n" +
 		"    if (str(s.logError)) {\n" +
 		"      log.appendChild(el(\"p\", \"note error\", str(s.logError)));\n" +
 		"    }\n"
 	if !strings.Contains(src, want) {
-		t.Errorf("app.js lacks the error note under the Log row:\n%s", want)
+		t.Errorf("settings/folders.js lacks the error note under the Log row:\n%s", want)
 	}
 }

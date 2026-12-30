@@ -3676,10 +3676,16 @@
     return sec;
   }
 
+  var settingsApi = {
+    el: el, str: str, call: call, render: render, requests: requests, plainError: plainError, plainText: plainText,
+    setSettings: setSettings, saveSetting: saveSetting, failEnd: failEnd,
+    settings: function () { return app.settings; },
+    askDialog: function (by) { return window.CommanderGames.askDialog(by); }
+  };
+  var folderFields = window.CommanderSettingsFolders.create(settingsApi);
+  var logFields = window.CommanderSettingsLog.create(settingsApi);
+
   function settingsPage() {
-    // The line under the configuration folder of a portable Commander, as
-    // approved in docs/design/installer-portable.md.
-    var PORTABLE_NOTE = "Portable: Commander keeps its settings in this folder.";
     var out = head("Settings");
     var s = app.settings;
     if (!s) {
@@ -3729,44 +3735,10 @@
     var files = el("section", "section");
     files.appendChild(el("h2", "", "Files"));
     var fc = el("div", "card");
-    var folder = el("div", "field");
-    folder.appendChild(el("p", "label-caps", "Configuration folder"));
-    var row = el("div", "row");
-    row.appendChild(el("span", "path", str(s.folder)));
-    row.appendChild(button("openFolder", "bsmall", "Open folder", "Opening", function () {
-      run("openFolder", "openFolder", undefined, function () {});
-    }));
-    if (s.portable !== true) {
-      row.appendChild(changeButton("changeFolder", changeFolder));
-    }
-    folder.appendChild(row);
-    if (s.portable === true) {
-      folder.appendChild(el("p", "note", PORTABLE_NOTE));
-    }
-    folder.appendChild(noteLine("openFolder"));
-    if (s.portable !== true) {
-      folder.appendChild(noteLine("changeFolder"));
-    }
-    fc.appendChild(folder);
-
-    var log = el("div", "field");
-    log.appendChild(el("p", "label-caps", "Log"));
-    var lrow = el("div", "row");
-    lrow.appendChild(el("span", "path", str(s.logPath)));
-    lrow.appendChild(button("openLog", "bsmall", "Open log", "Opening", function () {
-      run("openLog", "openLog", undefined, function () {});
-    }));
-    lrow.appendChild(changeButton("changeLog", changeLog));
-    log.appendChild(lrow);
-    if (str(s.logError)) {
-      log.appendChild(el("p", "note error", str(s.logError)));
-    }
-    log.appendChild(el("p", "note", LOG_FOLDER_NOTE));
-    log.appendChild(noteLine("openLog"));
-    log.appendChild(noteLine("changeLog"));
-    fc.appendChild(log);
-    fc.appendChild(logDetailField(s));
-    fc.appendChild(logLimitField(s));
+    fc.appendChild(folderFields.folder(s));
+    fc.appendChild(folderFields.log(s));
+    fc.appendChild(logFields.detail(s));
+    fc.appendChild(logFields.limit(s));
     files.appendChild(fc);
 
     // The cards of each tab, in the order they show. A card left out today
@@ -3811,142 +3783,6 @@
     return out;
   }
 
-  var FOLDER_QUESTION = "Use this folder for Commander's settings?";
-  var FOLDER_COPY = ["Commander copies its current settings to this folder and then restarts."];
-  var FOLDER_HAS = [
-    "This folder already has Commander settings.",
-    "Commander switches to them and then restarts.",
-    "Your current settings stay in the old folder."
-  ];
-  var FOLDER_RESTART = "Restart Commander";
-  var FOLDER_FAIL = "Could not copy Commander's settings to this folder.";
-  var LOG_FOLDER_FAIL = "Could not use this folder for the log.";
-  var RESTART_FAIL = "Could not restart Commander.";
-  var OLD_FOLDER = "Commander keeps using the old folder.";
-  var FOLDER_REASONS = {
-    denied: "Windows doesn't let Commander write to this folder.",
-    gone: "This folder doesn't exist anymore.",
-    full: "The drive is full.",
-    exists: "This folder already has a file with one of Commander's file names.",
-    inside: "This folder is inside Commander's current configuration folder.",
-    same: "This is already Commander's configuration folder.",
-    inUse: "Another program has one of Commander's files open.",
-    restart: "Windows didn't let Commander start again.",
-    notStopped: "Commander couldn't stop using one of your devices."
-  };
-  var FOLDER_UNEXPECTED = "Something unexpected happened. Commander's log has the details.";
-  var LOG_FOLDER_NOTE = "New log entries go to the folder you choose. The old log stays where it is.";
-
-  var folderAskDlg = null;
-
-  function sameFolder(a, b) {
-    function norm(p) {
-      return str(p).replace(/[\\/]+$/, "").toLowerCase();
-    }
-    return norm(a) === norm(b);
-  }
-
-  function folderOf(path) {
-    return str(path).replace(/[\\/][^\\/]*$/, "");
-  }
-
-  function changeButton(key, onClick) {
-    var b = button(key, "bsmall", "Change", "Choosing", onClick);
-    if (requests.isBusy(key + ":run")) {
-      b.setAttribute("aria-busy", "true");
-      b.setAttribute("aria-disabled", "true");
-    }
-    return b;
-  }
-
-  function pickFolder(key, then) {
-    if (requests.isBusy(key) || requests.isBusy(key + ":run")) {
-      return;
-    }
-    requests.setBusy(key, true);
-    requests.clearNote(key);
-    render();
-    call("__pickFolder").then(function (res) {
-      requests.setBusy(key, false);
-      render();
-      var dir = str(res && res.path);
-      if (dir) {
-        then(dir);
-      }
-    }, function (err) {
-      requests.setBusy(key, false);
-      setNote(key, plainError("Could not open the file dialog", err), true);
-      render();
-    });
-  }
-
-  function folderFail(lead, err, retry) {
-    var code = plainText(err);
-    var reason = Object.prototype.hasOwnProperty.call(FOLDER_REASONS, code) ? FOLDER_REASONS[code] : FOLDER_UNEXPECTED;
-    failEnd([code === "restart" || code === "notStopped" ? RESTART_FAIL : lead, reason, OLD_FOLDER], retry);
-  }
-
-  function changeFolder() {
-    pickFolder("changeFolder", function (dir) {
-      if (app.settings && sameFolder(dir, app.settings.folder)) {
-        folderFail(FOLDER_FAIL, "same", changeFolder);
-        return;
-      }
-      askFolder(dir);
-    });
-  }
-
-  function askFolder(dir) {
-    call("folderInfo", { dir: dir }).then(function (res) {
-      if (!folderAskDlg) {
-        folderAskDlg = window.CommanderGames.askDialog(el);
-      }
-      var back = document.querySelector('[data-key="changeFolder"]');
-      folderAskDlg.open(FOLDER_QUESTION, FOLDER_RESTART, back, function () {
-        useFolder(dir);
-      }, [dir].concat(res && res.hasSettings === true ? FOLDER_HAS : FOLDER_COPY));
-    }, function (err) {
-      folderFail(FOLDER_FAIL, err, changeFolder);
-    });
-  }
-
-  function useFolder(dir) {
-    requests.setBusy("changeFolder:run", true);
-    render();
-    call("changeFolder", { dir: dir }).then(function () {
-      requests.setBusy("changeFolder:run", false);
-    }, function (err) {
-      requests.setBusy("changeFolder:run", false);
-      render();
-      folderFail(FOLDER_FAIL, err, changeFolder);
-    });
-  }
-
-  function changeLog() {
-    pickFolder("changeLog", useLogFolder);
-  }
-
-  function useLogFolder(dir) {
-    if (!app.settings || sameFolder(dir, folderOf(app.settings.logPath))) {
-      return;
-    }
-    requests.setBusy("changeLog:run", true);
-    render();
-    call("changeLogFolder", { dir: dir }).then(function (result) {
-      requests.setBusy("changeLog:run", false);
-      if (result && result.folder === undefined && app.settings) {
-        app.settings.logPath = str(result.logPath);
-      } else {
-        setSettings(result);
-      }
-      render();
-    }, function (err) {
-      requests.setBusy("changeLog:run", false);
-      render();
-      folderFail(LOG_FOLDER_FAIL, err, changeLog);
-    });
-  }
-
   // The tabs of the Settings page, in their order.
   var SETTINGS_TABS = [
     { id: "general", label: "General" },
@@ -3955,155 +3791,6 @@
     { id: "plugins", label: "Plugins" },
     { id: "files", label: "Logging and files" }
   ];
-
-  // The texts of the log settings in the Files card, as approved for "Log
-  // detail" and "Maximum log size".
-  var LOG_DETAIL = "Log detail";
-  var LOG_DETAIL_NOTE = "Detailed also records what was saved and what was sent to each device. Choose it when you're looking for the cause of a problem.";
-  var LOG_LIMIT = "Maximum log size";
-  var LOG_LIMIT_NOTE = "When the logs reach this size, Commander deletes the oldest entries.";
-  var LOG_NO_LIMIT = "No limit";
-  var LOG_USED_LESS = "Less than 1 MB used for logs";
-
-  function logMB(n) {
-    return n + " MB";
-  }
-
-  function logUsed(n) {
-    return n > 0 ? n + " MB used for logs" : LOG_USED_LESS;
-  }
-
-  // The range of "Maximum log size" in whole MB, as Commander takes it.
-  var LOG_MIN = 2;
-  var LOG_MAX = 128;
-
-  // logDetailField is the choice of the log's level, as the Theme's.
-  function logDetailField(s) {
-    var f = el("div", "field");
-    var label = el("p", "label-caps", LOG_DETAIL);
-    label.id = "log-detail-label";
-    f.appendChild(label);
-    var seg = el("div", "seg");
-    seg.setAttribute("role", "group");
-    seg.setAttribute("aria-labelledby", "log-detail-label");
-    seg.setAttribute("aria-describedby", "log-detail-hint");
-    if (requests.isBusy("logDetail")) {
-      seg.setAttribute("aria-busy", "true");
-    }
-    var level = s.logDetail === "detailed" ? "detailed" : "normal";
-    [["normal", "Normal"], ["detailed", "Detailed"]].forEach(function (o) {
-      var b = el("button", "", o[1]);
-      b.type = "button";
-      b.setAttribute("data-key", "logDetail:" + o[0]);
-      b.setAttribute("aria-pressed", level === o[0] ? "true" : "false");
-      if (requests.isBusy("logDetail")) {
-        b.setAttribute("aria-disabled", "true");
-      }
-      b.addEventListener("click", function () {
-        var now = app.settings && app.settings.logDetail === "detailed" ? "detailed" : "normal";
-        if (!requests.isBusy("logDetail") && now !== o[0]) {
-          saveSetting("logDetail", { logDetail: o[0] });
-        }
-      });
-      seg.appendChild(b);
-    });
-    f.appendChild(seg);
-    var hint = el("p", "note", LOG_DETAIL_NOTE);
-    hint.id = "log-detail-hint";
-    f.appendChild(hint);
-    f.appendChild(noteLine("logDetail"));
-    return f;
-  }
-
-  // saveLogLimit saves the limit; a value chosen while the last one is
-  // still being saved goes once that answered, so arrow keys pressed in a
-  // row end at the last one.
-  function saveLogLimit(v) {
-    app.logLimitDraft = v;
-    if (requests.isBusy("logLimit")) {
-      return;
-    }
-    run("logLimit", "saveSettings", { logLimitMB: v }, function (result) {
-      setSettings(result);
-      setNote("logLimit", "Saved", false);
-      var next = app.logLimitDraft;
-      app.logLimitDraft = undefined;
-      if (typeof next === "number" && result && next !== result.logLimitMB) {
-        saveLogLimit(next);
-      }
-    });
-  }
-
-  // logLimitField is the slider of the logs' limit, "No limit" under it,
-  // the hint and what the logs take now.
-  function logLimitField(s) {
-    var f = el("div", "field");
-    var label = el("p", "label-caps", LOG_LIMIT);
-    label.id = "log-limit-label";
-    f.appendChild(label);
-    var saved = typeof s.logLimitMB === "number" ? s.logLimitMB : 4;
-    var v = requests.isBusy("logLimit") && typeof app.logLimitDraft === "number" ? app.logLimitDraft : saved;
-    var row = el("div", "row");
-    var range = el("input", "brange");
-    range.type = "range";
-    range.min = String(LOG_MIN);
-    range.max = String(LOG_MAX);
-    range.step = "1";
-    range.value = String(v);
-    range.id = "log-limit";
-    range.setAttribute("data-key", "logLimit");
-    range.setAttribute("aria-labelledby", "log-limit-label");
-    range.setAttribute("aria-describedby", "log-limit-hint");
-    range.setAttribute("aria-valuetext", logMB(v));
-    range.disabled = s.logNoLimit === true;
-    if (requests.isBusy("logLimit")) {
-      range.setAttribute("aria-busy", "true");
-    }
-    var val = el("span", "bconfirm-val", logMB(v));
-    range.addEventListener("input", function () {
-      var n = parseInt(range.value, 10);
-      if (n >= LOG_MIN && n <= LOG_MAX) {
-        val.textContent = logMB(n);
-        range.setAttribute("aria-valuetext", logMB(n));
-      }
-    });
-    range.addEventListener("change", function () {
-      var n = parseInt(range.value, 10);
-      if (n >= LOG_MIN && n <= LOG_MAX && app.settings && !app.settings.logNoLimit) {
-        saveLogLimit(n);
-      }
-    });
-    row.appendChild(range);
-    row.appendChild(val);
-    f.appendChild(row);
-    var check = el("label", "bcheck");
-    var box = el("input");
-    box.type = "checkbox";
-    box.id = "log-no-limit";
-    box.checked = s.logNoLimit === true;
-    box.setAttribute("data-key", "logNoLimit");
-    box.setAttribute("aria-describedby", "log-limit-hint");
-    if (requests.isBusy("logNoLimit")) {
-      box.setAttribute("aria-busy", "true");
-    }
-    box.addEventListener("change", function () {
-      if (requests.isBusy("logNoLimit") || !app.settings) {
-        box.checked = !!(app.settings && app.settings.logNoLimit);
-        return;
-      }
-      saveSetting("logNoLimit", { logNoLimit: box.checked });
-    });
-    check.appendChild(box);
-    check.appendChild(el("span", "", LOG_NO_LIMIT));
-    f.appendChild(check);
-    var hint = el("p", "note", LOG_LIMIT_NOTE);
-    hint.id = "log-limit-hint";
-    f.appendChild(hint);
-    f.appendChild(el("p", "note", logUsed(typeof s.logUsedMB === "number" ? s.logUsedMB : 0)));
-    f.appendChild(noteLine("logLimit"));
-    f.appendChild(noteLine("logNoLimit"));
-    return f;
-  }
 
   // settingsGrid puts the cards of the Settings page in rows, in the order
   // they come, which is also the order of the focus: two short cards (class

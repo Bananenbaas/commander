@@ -25,27 +25,21 @@ var logTexts = []string{
 // for the log settings says nothing else ("Saved" and "Could not save" are
 // the lines every setting has).
 func TestLogSettingsTexts(t *testing.T) {
-	src := page(t, "app.js")
+	src := page(t, "settings/log.js")
 	has := map[string]bool{}
-	for _, lit := range jsStrings(t, "app.js", src) {
+	for _, lit := range jsStrings(t, "settings/log.js", src) {
 		has[lit] = true
 	}
 	allowed := map[string]bool{"Saved": true, "Could not save": true}
 	for _, want := range logTexts {
 		if !has[want] {
-			t.Errorf("app.js lacks %q", want)
+			t.Errorf("settings/log.js lacks %q", want)
 		}
 		allowed[want] = true
 	}
-	from, to := "// The texts of the log settings", "// settingsGrid puts the cards"
-	a := strings.Index(src, from)
-	b := strings.Index(src, to)
-	if a < 0 || b < a {
-		t.Fatalf("app.js lacks %q before %q", from, to)
-	}
-	for _, lit := range jsStrings(t, "app.js", src[a:b]) {
+	for _, lit := range jsStrings(t, "settings/log.js", src) {
 		if isText(lit) && !allowed[lit] {
-			t.Errorf("app.js says %q, which is not an approved text", lit)
+			t.Errorf("settings/log.js says %q, which is not an approved text", lit)
 		}
 	}
 }
@@ -56,9 +50,20 @@ func TestLogSettingsTexts(t *testing.T) {
 // 2 to 128, is labeled and described, and is off while "No limit" is
 // ticked; each saves through saveSettings with the fields Commander knows.
 func TestLogSettingsWiring(t *testing.T) {
-	src := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
-		"fc.appendChild(log);\n    fc.appendChild(logDetailField(s));\n    fc.appendChild(logLimitField(s));\n    files.appendChild(fc);",
+		"fc.appendChild(folderFields.log(s));\n    fc.appendChild(logFields.detail(s));\n    fc.appendChild(logFields.limit(s));\n    files.appendChild(fc);",
+		`logDetail: "Could not save",`,
+		`logLimit: "Could not save",`,
+		`logNoLimit: "Could not save",`,
+	} {
+		if !strings.Contains(app, want) {
+			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	src := inCreate(t, "settings/log.js")
+	for _, want := range []string{
+		"return { detail: logDetailField, limit: logLimitField };",
 		`[["normal", "Normal"], ["detailed", "Detailed"]].forEach(function (o) {`,
 		`seg.setAttribute("aria-labelledby", "log-detail-label");`,
 		`seg.setAttribute("aria-describedby", "log-detail-hint");`,
@@ -76,19 +81,16 @@ func TestLogSettingsWiring(t *testing.T) {
 		`box.type = "checkbox";`,
 		`saveSetting("logNoLimit", { logNoLimit: box.checked });`,
 		`return n > 0 ? n + " MB used for logs" : LOG_USED_LESS;`,
-		`logDetail: "Could not save",`,
-		`logLimit: "Could not save",`,
-		`logNoLimit: "Could not save",`,
 	} {
 		if !strings.Contains(src, want) {
-			t.Errorf("app.js lacks %s", want)
+			t.Errorf("settings/log.js lacks %s", want)
 		}
 	}
 	// Reading order inside the slider's field: the slider, No limit, the
 	// hint, the counter.
 	a := strings.Index(src, "function logLimitField(s) {")
 	if a < 0 {
-		t.Fatal("app.js lacks logLimitField")
+		t.Fatal("settings/log.js lacks logLimitField")
 	}
 	body := src[a:]
 	order := []string{"f.appendChild(row);", "f.appendChild(check);", "f.appendChild(hint);", "logUsed(typeof s.logUsedMB"}

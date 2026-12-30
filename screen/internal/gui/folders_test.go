@@ -9,7 +9,7 @@ import (
 
 func TestFolderChangeTexts(t *testing.T) {
 	has := map[string]int{}
-	for _, lit := range jsStrings(t, "app.js", page(t, "app.js")) {
+	for _, lit := range jsStrings(t, "settings/folders.js", page(t, "settings/folders.js")) {
 		has[lit]++
 	}
 	for _, want := range []string{
@@ -27,13 +27,13 @@ func TestFolderChangeTexts(t *testing.T) {
 		"Something unexpected happened. Commander's log has the details.",
 	} {
 		if has[want] != 1 {
-			t.Errorf("app.js says %q %d times, want once", want, has[want])
+			t.Errorf("settings/folders.js says %q %d times, want once", want, has[want])
 		}
 	}
 }
 
 func TestFolderReasonTexts(t *testing.T) {
-	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	js := page(t, "settings/folders.js")
 	for code, sentence := range map[string]string{
 		"denied":  "Windows doesn't let Commander write to this folder.",
 		"gone":    "This folder doesn't exist anymore.",
@@ -46,22 +46,22 @@ func TestFolderReasonTexts(t *testing.T) {
 
 		"notStopped": "Commander couldn't stop using one of your devices.",
 	} {
-		if want := "    " + code + ": \"" + sentence + "\""; !strings.Contains(app, want) {
-			t.Errorf("app.js does not map %s to %q", code, sentence)
+		if want := "    " + code + ": \"" + sentence + "\""; !strings.Contains(js, want) {
+			t.Errorf("settings/folders.js does not map %s to %q", code, sentence)
 		}
 	}
 	for _, want := range []string{
 		"var reason = Object.prototype.hasOwnProperty.call(FOLDER_REASONS, code) ? FOLDER_REASONS[code] : FOLDER_UNEXPECTED;",
-		`failEnd([code === "restart" || code === "notStopped" ? RESTART_FAIL : lead, reason, OLD_FOLDER], retry);`,
+		`api.failEnd([code === "restart" || code === "notStopped" ? RESTART_FAIL : lead, reason, OLD_FOLDER], retry);`,
 	} {
-		if !strings.Contains(app, want) {
-			t.Errorf("app.js lacks %s", want)
+		if !strings.Contains(js, want) {
+			t.Errorf("settings/folders.js lacks %s", want)
 		}
 	}
 }
 
 func TestFolderChangeWiring(t *testing.T) {
-	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	js := inCreate(t, "settings/folders.js")
 	for _, want := range []string{
 		"if (s.portable !== true) {\n      row.appendChild(changeButton(\"changeFolder\", changeFolder));\n    }",
 		"if (s.portable !== true) {\n      folder.appendChild(noteLine(\"changeFolder\"));\n    }",
@@ -71,15 +71,24 @@ func TestFolderChangeWiring(t *testing.T) {
 		`call("__pickFolder").then(function (res) {`,
 		"var dir = str(res && res.path);\n      if (dir) {\n        then(dir);\n      }",
 		`setNote(key, plainError("Could not open the file dialog", err), true);`,
-		"if (app.settings && sameFolder(dir, app.settings.folder)) {\n        folderFail(FOLDER_FAIL, \"same\", changeFolder);",
+		"if (api.settings() && sameFolder(dir, api.settings().folder)) {\n        folderFail(FOLDER_FAIL, \"same\", changeFolder);",
 		`call("folderInfo", { dir: dir })`,
-		"folderAskDlg = window.CommanderGames.askDialog(el);",
+		"folderAskDlg = api.askDialog(el);",
 		"folderAskDlg.open(FOLDER_QUESTION, FOLDER_RESTART, back, function () {\n        useFolder(dir);\n      }, [dir].concat(res && res.hasSettings === true ? FOLDER_HAS : FOLDER_COPY));",
 		`call("changeFolder", { dir: dir })`,
 		"folderFail(FOLDER_FAIL, err, changeFolder);",
 		`call("changeLogFolder", { dir: dir }).then(function (result) {`,
-		"setSettings(result);",
+		"api.setSettings(result);",
 		"folderFail(LOG_FOLDER_FAIL, err, changeLog);",
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("settings/folders.js lacks %s", want)
+		}
+	}
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	for _, want := range []string{
+		"askDialog: function (by) { return window.CommanderGames.askDialog(by); }",
+		"setSettings: setSettings, saveSetting: saveSetting, failEnd: failEnd,",
 		"function failEnd(lines, retry) {",
 		"if (a.lines) {\n      return a.lines.join(\"\\n\");\n    }",
 		"work.failed = true;\n    work.held = false;\n    syncWork();",
