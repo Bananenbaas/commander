@@ -32,6 +32,14 @@ func RefusalReason(n DeviceName, r device.Refusal) string {
 	return ""
 }
 
+func HeldLines(n DeviceName, program string, canClose bool) []string {
+	lines := []string{program + " is controlling " + n.InSentence() + "."}
+	if canClose {
+		lines = append(lines, "Close "+program+" to use "+n.InSentence()+" in Commander.")
+	}
+	return lines
+}
+
 func NotResponding(n DeviceName) string { return n.AtStart() + " isn't responding." }
 
 func UnplugAdvice(n DeviceName) string {
