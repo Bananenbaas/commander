@@ -3531,7 +3531,7 @@
 
   var settingsApi = {
     el: el, str: str, call: call, render: render, requests: requests, plainError: plainError, plainText: plainText,
-    setSettings: setSettings, saveSetting: saveSetting, failEnd: failEnd,
+    names: NAMES, setSettings: setSettings, loadSettings: loadSettings, saveSetting: saveSetting, failEnd: failEnd,
     plugins: plugins, receivePlugins: receivePlugins, pluginUpdates: window.CommanderPluginUpdates,
     state: function () { return app.state; },
     settings: function () { return app.settings; },
@@ -3540,6 +3540,7 @@
   var folderFields = window.CommanderSettingsFolders.create(settingsApi);
   var logFields = window.CommanderSettingsLog.create(settingsApi);
   var pluginCards = window.CommanderSettingsPlugins.create(settingsApi);
+  var deviceCards = window.CommanderSettingsDevices.create(settingsApi);
 
   function settingsPage() {
     var out = head("Settings");
@@ -3601,7 +3602,7 @@
     // (the battery while no device offers one, Devices while Commander has
     // no device module) stays out; a tab left without cards is not shown,
     // as the KB7's Screen tab without its script.
-    var devices = devicesSection();
+    var devices = deviceCards.card();
     var blocks = {
       general: [general, look, batterySection(s)],
       devices: [devices, devices && sidebarDevices.section(el, toggle)],
@@ -3668,143 +3669,6 @@
       pair.appendChild(c);
     });
     return grid;
-  }
-
-  var DEVICES_NOTE = "Commander only looks for the devices you turn on here. If you turn a device off here, you won't see it anywhere else in this window.";
-
-  // switchedOffLine is the line under the switch of a device module that
-  // is off, naming the device as the sidebar does: "the G703", "My board".
-  function switchedOffLine(id) {
-    return "Turned off. Commander doesn't look for " + deviceInSentence(id) + ".";
-  }
-
-  // The question before the KB7 is switched off, as approved in
-  // docs/design/device-modules.md. The other devices have none. Its first
-  // sentence is the dialog's title, the one after it its body.
-  function kb7OffQuestion() {
-    return "Turn off " + deviceInSentence("kb7") + " in Commander?";
-  }
-
-  function offQuestionMore(id) {
-    return "Commander stops using it, and " + deviceInSentence(id) + " goes back to the lighting stored on it.";
-  }
-
-  // deviceAskDlg is the dialog over the window that asks the question, made
-  // the first time it is needed; the section stays as it is.
-  var deviceAskDlg = null;
-  // The data-key of the switch that opened it: a redraw while it is open
-  // replaces the switch, so the focus goes to the one in the page then.
-  var deviceAskKey = "";
-
-  function askDevice(m, back) {
-    if (!deviceAskDlg) {
-      deviceAskDlg = window.CommanderGames.askDialog(el);
-      deviceAskDlg.node.addEventListener("close", function () {
-        var key = deviceAskKey;
-        deviceAskKey = "";
-        var now = key ? document.querySelector('[data-key="' + key.replace(/["\\]/g, "") + '"]') : null;
-        if (now && document.activeElement !== now) {
-          now.focus();
-        }
-      });
-    }
-    deviceAskKey = str(back.getAttribute("data-key"));
-    deviceAskDlg.open(kb7OffQuestion(), "Turn off", back, function () {
-      setDevice(m, false);
-    }, offQuestionMore(m.id));
-  }
-
-  // followDeviceAsk keeps the question in step with the page after a
-  // redraw, as the box under the switch was: it goes once the KB7's switch
-  // is not in the page or reads Off, and Turn off waits while the switch
-  // is busy.
-  function followDeviceAsk() {
-    if (!deviceAskDlg || !deviceAskDlg.isOpen()) {
-      return;
-    }
-    var sw = deviceAskKey ? document.querySelector('[data-key="' + deviceAskKey.replace(/["\\]/g, "") + '"]') : null;
-    if (!sw || sw.getAttribute("aria-checked") !== "true") {
-      deviceAskDlg.close();
-      return;
-    }
-    deviceAskDlg.hold(sw.getAttribute("aria-busy") === "true");
-  }
-
-  // setDevice switches the device module m on or off.
-  function setDevice(m, on) {
-    var key = "device:" + m.id;
-    requests.setLead(key, "Could not save");
-    run(key, "setDevice", { id: m.id, on: on }, function (res) {
-      if (res && Array.isArray(res.modules) && app.state) {
-        app.state.modules = res.modules;
-      }
-      if (res && res.ok === false) {
-        setNote(key, str(res.error), true);
-      }
-      // What the battery setting and "Device to follow" offer comes
-      // from the devices that are switched on.
-      loadSettings("settings");
-    });
-  }
-
-  // devicesSection is a switch per device module built in, labeled with
-  // the device's name as the sidebar shows it (cut with "..." when it does
-  // not fit, in full on hover), with the device page's lead line under it,
-  // which names the product, or the line that it is off. Left out while
-  // Commander has no device module.
-  function devicesSection() {
-    var list = app.state && Array.isArray(app.state.modules) ? app.state.modules : [];
-    if (list.length === 0) {
-      return null;
-    }
-    var sec = el("section", "section cols");
-    sec.appendChild(el("h2", "", "Devices"));
-    var card = el("div", "card");
-    card.appendChild(el("p", "note", DEVICES_NOTE));
-    card.dataset.order = "devices";
-    list.forEach(function (m) {
-      var key = "device:" + m.id;
-      var name = deviceName(m.id);
-      var f = el("div", "field plugin");
-      f.dataset.place = m.id;
-      var row = el("div", "row");
-      var sw = el("button", "toggle");
-      sw.type = "button";
-      sw.setAttribute("role", "switch");
-      sw.setAttribute("data-key", key);
-      sw.setAttribute("aria-checked", m.on ? "true" : "false");
-      sw.setAttribute("aria-label", name);
-      if (requests.isBusy(key)) {
-        sw.setAttribute("aria-busy", "true");
-        sw.setAttribute("aria-disabled", "true");
-      }
-      var track = el("span", "track");
-      track.appendChild(el("span", "knob"));
-      sw.appendChild(track);
-      sw.appendChild(el("span", "", m.on ? "On" : "Off"));
-      sw.addEventListener("click", function () {
-        if (requests.isBusy(key)) {
-          return;
-        }
-        if (m.on && m.id === "kb7") {
-          requests.clearNote(key);
-          render();
-          askDevice(m, sw);
-          return;
-        }
-        setDevice(m, !m.on);
-      });
-      var label = el("span", "plugin-name device-name", name);
-      label.title = name;
-      row.appendChild(label);
-      row.appendChild(sw);
-      f.appendChild(row);
-      f.appendChild(el("p", "note", m.on ? str(m.lead) : switchedOffLine(m.id)));
-      f.appendChild(noteLine(key));
-      card.appendChild(f);
-    });
-    sec.appendChild(card);
-    return sec;
   }
 
   function setUpdate(result) {
@@ -3903,7 +3767,7 @@
     if (game && !game.node.isConnected) {
       game.leave();
     }
-    followDeviceAsk();
+    deviceCards.follow();
     Object.keys(modulePgs).forEach(function (id) {
       var pg = modulePgs[id];
       if (out.indexOf(pg.node) < 0) {

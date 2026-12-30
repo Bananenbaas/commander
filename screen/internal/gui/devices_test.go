@@ -26,10 +26,10 @@ var devicesTexts = []string{
 }
 
 func TestDevicesSectionTexts(t *testing.T) {
-	app := page(t, "app.js")
+	js := page(t, "settings/devices.js")
 	for _, want := range append(append([]string{}, devicesTexts...), `return "Turn off " + deviceInSentence("kb7") + " in Commander?";`) {
-		if !strings.Contains(app, want) {
-			t.Errorf("app.js lacks %s", want)
+		if !strings.Contains(js, want) {
+			t.Errorf("settings/devices.js lacks %s", want)
 		}
 	}
 	// The section's code says nothing else; "Could not save" is the lead
@@ -44,11 +44,7 @@ func TestDevicesSectionTexts(t *testing.T) {
 		"Commander stops using it, and ": true, " goes back to the lighting stored on it.": true,
 		"Turn off": true, "Cancel": true,
 	}
-	a, b := strings.Index(app, "var DEVICES_NOTE"), strings.Index(app, "function setUpdate(result) {")
-	if a < 0 || b < a {
-		t.Fatal("app.js lacks the Devices section before setUpdate")
-	}
-	for _, lit := range jsStrings(t, "app.js", app[a:b]) {
+	for _, lit := range jsStrings(t, "settings/devices.js", js) {
 		if isText(lit) && !allowed[lit] {
 			t.Errorf("the Devices section says %q, which is not an approved text", lit)
 		}
@@ -77,15 +73,25 @@ func TestDeviceNamesInSettingsAreCut(t *testing.T) {
 // calls setDevice and shows its answer's error under the switch, and the
 // section only while Commander has modules.
 func TestDevicesSectionIsWired(t *testing.T) {
-	app := page(t, "app.js")
+	js := inCreate(t, "settings/devices.js")
 	for _, want := range []string{
 		`run(key, "setDevice", { id: m.id, on: on }, function (res) {`,
 		"setNote(key, str(res.error), true);",
 		`var key = "device:" + m.id;`,
 		"if (list.length === 0) {\n      return null;",
-		"devices: [devices, devices && sidebarDevices.section(el, toggle)],",
+		"return { card: devicesSection, follow: followDeviceAsk };",
 	} {
-		if !strings.Contains(strings.ReplaceAll(app, "\r\n", "\n"), want) {
+		if !strings.Contains(js, want) {
+			t.Errorf("settings/devices.js lacks %q", want)
+		}
+	}
+	app := page(t, "app.js")
+	for _, want := range []string{
+		"var devices = deviceCards.card();",
+		"devices: [devices, devices && sidebarDevices.section(el, toggle)],",
+		"deviceCards.follow();",
+	} {
+		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %q", want)
 		}
 	}

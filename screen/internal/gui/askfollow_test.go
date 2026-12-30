@@ -54,15 +54,24 @@ func TestAskDialogCanWait(t *testing.T) {
 func TestAskDialogsFollowTheState(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
-		// The KB7's switch: gone or Off closes, busy waits.
-		"if (!sw || sw.getAttribute(\"aria-checked\") !== \"true\") {\n      deviceAskDlg.close();\n      return;\n    }\n    deviceAskDlg.hold(sw.getAttribute(\"aria-busy\") === \"true\");",
 		// The pages whose questions open in the dialog leave with the page.
 		"if (mousePg && !mousePg.node.isConnected) {\n      mousePg.leave();\n    }",
 		"if (defaultsTab && !defaultsTab.node.isConnected) {\n      defaultsTab.leave();\n    }",
-		"if (game && !game.node.isConnected) {\n      game.leave();\n    }\n    followDeviceAsk();",
+		"if (game && !game.node.isConnected) {\n      game.leave();\n    }\n    deviceCards.follow();",
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
+		}
+	}
+
+	devices := inCreate(t, "settings/devices.js")
+	for _, want := range []string{
+		"return { card: devicesSection, follow: followDeviceAsk };",
+		// The KB7's switch: gone or Off closes, busy waits.
+		"if (!sw || sw.getAttribute(\"aria-checked\") !== \"true\") {\n      deviceAskDlg.close();\n      return;\n    }\n    deviceAskDlg.hold(sw.getAttribute(\"aria-busy\") === \"true\");",
+	} {
+		if !strings.Contains(devices, want) {
+			t.Errorf("settings/devices.js lacks %s", want)
 		}
 	}
 

@@ -30,3 +30,10 @@ What the scripts of the window need you to know. Scripts without a section here 
 - `askPlugin` asks nothing when the plugin's switch isn't in the page, because the user left the tab.
 - The question dialog is made at the first question. A redraw while it is open replaces the switch, so the focus goes back to the switch with the same `data-key`. After that the next question that waits opens.
 - `pluginControls` is what `pluginupdates.js` needs to draw its part of a tile. It gets a new one for every card, because the script writes in it.
+
+## settings/devices.js
+
+- Only the KB7 has a question before it is switched off, because its lighting then changes to what is stored on it.
+- `followDeviceAsk` runs after every redraw. It closes the question when the KB7's switch has left the page or reads Off, and holds its button while the switch is busy.
+- `setDevice` reads the settings again, because the devices offered for the battery and for "Device to follow" are those that are switched on.
+- `devicesSection` gives nothing while Commander has no device module, and the tab is left out then.

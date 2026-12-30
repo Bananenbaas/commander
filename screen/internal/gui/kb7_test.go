@@ -11,39 +11,26 @@ import (
 // switched off, as docs/design/device-modules.md has them (approved on
 // 2026-12-02 and 2026-12-05). The switch's label, the line under it and the
 // refusals come with the state and the setDevice answer.
-var kb7ModuleTexts = []string{
-	"Commander stops using it, and ",
-	"No devices are turned on in Commander. Turn one on in Settings.",
-	"No devices connected yet. Devices show up here when you connect them.",
-	"When you change the profile on the device you choose here, Commander switches your other devices to the same game profile.",
-	"None of the devices turned on in Commander has its own profiles.",
+var kb7ModuleTexts = map[string]string{
+	"Commander stops using it, and ":                                                                                             "settings/devices.js",
+	"No devices are turned on in Commander. Turn one on in Settings.":                                                            "app.js",
+	"No devices connected yet. Devices show up here when you connect them.":                                                      "app.js",
+	"When you change the profile on the device you choose here, Commander switches your other devices to the same game profile.": "app.js",
+	"None of the devices turned on in Commander has its own profiles.":                                                           "app.js",
 }
 
-// TestKB7ModuleTexts: each of the texts is in app.js once, and the
-// explanation that named the KB7 is gone.
+// TestKB7ModuleTexts: each of the texts is in its script once and in no
+// other, and the explanation that named the KB7 is gone.
 func TestKB7ModuleTexts(t *testing.T) {
-	count := map[string]int{}
-	for _, lit := range jsStrings(t, "app.js", page(t, "app.js")) {
-		count[lit]++
-	}
-	for _, want := range kb7ModuleTexts {
-		if count[want] != 1 {
-			t.Errorf("app.js says %q %d times, want once", want, count[want])
+	for text, home := range kb7ModuleTexts {
+		if n := literals(t, home, text); n != 1 {
+			t.Errorf("%s says %q %d times, want once", home, text, n)
 		}
+		saidOnlyIn(t, home, text)
 	}
-	saidOnlyIn(t, "app.js", "When you change the profile on the device you choose here,")
 	for _, name := range textPages {
-		src := page(t, name)
-		if strings.Contains(src, "When you change the profile on the KB7") {
+		if strings.Contains(page(t, name), "When you change the profile on the KB7") {
 			t.Errorf("%s names the KB7 in the explanation of the device to follow", name)
-		}
-		if name == "app.js" {
-			continue
-		}
-		for _, text := range kb7ModuleTexts {
-			if strings.Contains(src, text) {
-				t.Errorf("%s says %q as well", name, text)
-			}
 		}
 	}
 }
@@ -136,13 +123,13 @@ func TestActiveGameComesWithTheState(t *testing.T) {
 // question's own button switches it off; the other devices have no
 // question, and a refusal shows under the switch as every answer's error.
 func TestKB7SwitchOffIsAsked(t *testing.T) {
-	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	js := inCreate(t, "settings/devices.js")
 	for _, want := range []string{
 		"if (m.on && m.id === \"kb7\") {\n          requests.clearNote(key);\n          render();\n          askDevice(m, sw);\n          return;\n        }\n        setDevice(m, !m.on);",
 		"setNote(key, str(res.error), true);",
 	} {
-		if !strings.Contains(app, want) {
-			t.Errorf("app.js lacks %s", want)
+		if !strings.Contains(js, want) {
+			t.Errorf("settings/devices.js lacks %s", want)
 		}
 	}
 }
@@ -153,23 +140,24 @@ func TestKB7SwitchOffIsAsked(t *testing.T) {
 // Turn off, and the focus goes back to the switch when the dialog
 // closes, also when a redraw replaced the switch meanwhile.
 func TestKB7SwitchOffDialog(t *testing.T) {
-	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	js := inCreate(t, "settings/devices.js")
 	for _, want := range []string{
 		`return "Turn off " + deviceInSentence("kb7") + " in Commander?";`,
 		`return "Commander stops using it, and " + deviceInSentence(id) + " goes back to the lighting stored on it.";`,
-		"deviceAskDlg = window.CommanderGames.askDialog(el);",
+		"deviceAskDlg = api.askDialog(el);",
 		"deviceAskDlg.open(kb7OffQuestion(), \"Turn off\", back, function () {\n      setDevice(m, false);\n    }, offQuestionMore(m.id));",
 		`deviceAskKey = str(back.getAttribute("data-key"));`,
 		"deviceAskDlg.node.addEventListener(\"close\", function () {\n        var key = deviceAskKey;\n        deviceAskKey = \"\";",
 		"var now = key ? document.querySelector('[data-key=\"' + key.replace(/[\"\\\\]/g, \"\") + '\"]') : null;\n        if (now && document.activeElement !== now) {\n          now.focus();\n        }",
 	} {
-		if !strings.Contains(app, want) {
-			t.Errorf("app.js lacks %s", want)
+		if !strings.Contains(js, want) {
+			t.Errorf("settings/devices.js lacks %s", want)
 		}
 	}
+	app := page(t, "app.js")
 	for _, gone := range []string{"deviceAsk:", "app.deviceAsk"} {
-		if strings.Contains(app, gone) {
-			t.Errorf("app.js still asks under the KB7's switch: %s", gone)
+		if strings.Contains(app, gone) || strings.Contains(js, gone) {
+			t.Errorf("the window still asks under the KB7's switch: %s", gone)
 		}
 	}
 }

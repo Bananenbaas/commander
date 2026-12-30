@@ -45,11 +45,10 @@ func TestSettingsGrid(t *testing.T) {
 	if n := strings.Count(app, `el("section", "section half")`); n != 4 {
 		t.Errorf("app.js has %d short cards, want 4: General, Theme, the battery, Switching game profiles", n)
 	}
-	if n := strings.Count(app, `el("section", "section cols")`); n != 1 {
-		t.Errorf("app.js has %d cards with columns, want 1: Devices", n)
-	}
-	if n := strings.Count(page(t, "settings/plugins.js"), `el("section", "section cols")`); n != 1 {
-		t.Errorf("settings/plugins.js has %d cards with columns, want 1: Plugins", n)
+	for name, want := range map[string]int{"app.js": 0, "settings/devices.js": 1, "settings/plugins.js": 1} {
+		if n := strings.Count(page(t, name), `el("section", "section cols")`); n != want {
+			t.Errorf("%s has %d cards with columns, want %d", name, n, want)
+		}
 	}
 	css := page(t, "app.css")
 	for _, want := range []string{
@@ -102,11 +101,11 @@ func TestSettingsTabs(t *testing.T) {
 		`.appendChild(el("h2", "", "Plugins")`,
 		`.appendChild(el("h2", "", "Files")`,
 	} {
-		if n := strings.Count(app+page(t, "settings/plugins.js"), heading); n != 1 {
+		if n := strings.Count(app+page(t, "settings/devices.js")+page(t, "settings/plugins.js"), heading); n != 1 {
 			t.Errorf("Settings has %s %d times, want 1", heading, n)
 		}
 	}
-	for _, card := range []string{"batterySection(s)", "devicesSection()", "switchingSection(s)", "pluginCards.cards()"} {
+	for _, card := range []string{"batterySection(s)", "deviceCards.card()", "switchingSection(s)", "pluginCards.cards()"} {
 		if n := strings.Count(fn, card); n != 1 {
 			t.Errorf("settingsPage calls %s %d times, want 1", card, n)
 		}
