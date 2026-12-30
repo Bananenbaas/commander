@@ -3,6 +3,7 @@
 #![cfg(test)]
 
 mod manifest;
+mod models;
 mod outside;
 mod source;
 mod tree;

@@ -12,6 +12,7 @@ publish.workspace = true
 [dependencies]
 hid.workspace = true
 model.workspace = true
+serde.workspace = true
 
 [lints]
 workspace = true

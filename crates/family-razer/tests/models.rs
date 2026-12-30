@@ -8,9 +8,9 @@ use std::path::Path;
 
 use common::{BASILISK, BLACKWIDOW, packets, printed};
 use family_razer::packet::{Color, paint};
-use family_razer::{Group, NoChecks, RazerGate, checks, descriptions};
+use family_razer::{Group, NoChecks, Razer, RazerGate, checks};
 use hid::{Checks, Packet, ReadOnly, ReadWrite, Refused, Unlocked};
-use model::{Model, Support, UsbId};
+use model::{Description, Model, Support, UsbId};
 
 const RED: Color = Color {
     red: 0xff,
@@ -23,6 +23,10 @@ fn usb(product: u16) -> UsbId {
         vendor: 0x1532,
         product,
     }
+}
+
+fn descriptions() -> Vec<Description<Razer>> {
+    family_razer::descriptions().expect("good files")
 }
 
 fn opened(product: u16) -> Checks<RazerGate, ReadOnly> {

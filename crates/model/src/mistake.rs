@@ -16,12 +16,20 @@ pub enum Mistake {
     NoFirmware,
     NoEvidence,
     ZoneId,
+    UnknownZone,
     SameZoneTwice,
     ZoneOutsideTheDevice,
     ZonesOverlap,
 }
 
-pub(crate) fn first<F: Family>(d: &Description<F>) -> Option<Mistake> {
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Found {
+    pub mistake: Mistake,
+    pub key: &'static str,
+    pub entry: Option<(usize, &'static str)>,
+}
+
+pub(crate) fn first<F: Family>(d: &Description<F>) -> Option<Found> {
     names(d)
         .or_else(|| usb(d))
         .or_else(|| groups(d))
@@ -29,17 +37,33 @@ pub(crate) fn first<F: Family>(d: &Description<F>) -> Option<Mistake> {
         .or_else(|| zones(d))
 }
 
-fn when(wrong: bool, mistake: Mistake) -> Option<Mistake> {
-    wrong.then_some(mistake)
+fn when(wrong: bool, mistake: Mistake, key: &'static str) -> Option<Found> {
+    wrong.then_some(Found {
+        mistake,
+        key,
+        entry: None,
+    })
 }
 
-fn names<F: Family>(d: &Description<F>) -> Option<Mistake> {
-    let labels = d.zones.iter().map(|zone| &zone.label);
-    let empty = [&d.maker, &d.name]
-        .into_iter()
-        .chain(labels)
-        .any(|text| is_empty(text));
-    when(!is_id(&d.id), Mistake::Id).or(when(empty, Mistake::Name))
+fn within(
+    wrong: Option<usize>,
+    mistake: Mistake,
+    key: &'static str,
+    field: &'static str,
+) -> Option<Found> {
+    wrong.map(|at| Found {
+        mistake,
+        key,
+        entry: Some((at, field)),
+    })
+}
+
+fn names<F: Family>(d: &Description<F>) -> Option<Found> {
+    let label = d.zones.iter().position(|zone| is_empty(&zone.label));
+    when(!is_id(&d.id), Mistake::Id, "id")
+        .or(when(is_empty(&d.maker), Mistake::Name, "maker"))
+        .or(when(is_empty(&d.name), Mistake::Name, "name"))
+        .or(within(label, Mistake::Name, "zone", "label"))
 }
 
 fn is_empty(text: &str) -> bool {
@@ -55,64 +79,80 @@ fn is_id(text: &str) -> bool {
             .all(|b| b == b'-' || b.is_ascii_lowercase() || b.is_ascii_digit())
 }
 
-fn twice<T: PartialEq>(all: &[T]) -> bool {
-    pairs(all).any(|(one, other)| one == other)
+fn again<T>(all: &[T], same: impl Fn(&T, &T) -> bool) -> Option<usize> {
+    let mut later = all.iter().enumerate();
+    later.position(|(at, one)| all.iter().take(at).any(|earlier| same(earlier, one)))
 }
 
-fn pairs<T>(all: &[T]) -> impl Iterator<Item = (&T, &T)> {
-    all.iter()
-        .enumerate()
-        .flat_map(|(at, one)| all.iter().skip(at + 1).map(move |other| (one, other)))
-}
-
-fn usb<F: Family>(d: &Description<F>) -> Option<Mistake> {
+fn usb<F: Family>(d: &Description<F>) -> Option<Found> {
     let another = d.usb.iter().any(|id| id.vendor != F::VENDOR);
-    let no_usage = d.collections.iter().any(|c| c.usages.is_empty());
-    when(d.usb.is_empty(), Mistake::NoUsbId)
-        .or(when(another, Mistake::UsbIdOfAnotherMaker))
-        .or(when(twice(&d.usb), Mistake::SameUsbIdTwice))
+    let twice = again(&d.usb, |one, other| one == other).is_some();
+    let no_usage = d.collections.iter().position(|c| c.usages.is_empty());
+    when(d.usb.is_empty(), Mistake::NoUsbId, "usb")
+        .or(when(another, Mistake::UsbIdOfAnotherMaker, "usb"))
+        .or(when(twice, Mistake::SameUsbIdTwice, "usb"))
         .or(when(
-            d.collections.is_empty() || no_usage,
+            d.collections.is_empty(),
             Mistake::NoCollection,
+            "collection",
+        ))
+        .or(within(
+            no_usage,
+            Mistake::NoCollection,
+            "collection",
+            "usages",
         ))
 }
 
-fn groups<F: Family>(d: &Description<F>) -> Option<Mistake> {
-    when(d.groups.is_empty(), Mistake::NoGroup).or(when(twice(&d.groups), Mistake::SameGroupTwice))
+fn groups<F: Family>(d: &Description<F>) -> Option<Found> {
+    let twice = again(&d.groups, |one, other| one == other).is_some();
+    when(d.groups.is_empty(), Mistake::NoGroup, "groups").or(when(
+        twice,
+        Mistake::SameGroupTwice,
+        "groups",
+    ))
 }
 
-fn tried<F: Family>(d: &Description<F>) -> Option<Mistake> {
+fn tried<F: Family>(d: &Description<F>) -> Option<Found> {
     match d.support {
         Support::Listed => when(
             d.groups.iter().any(|&group| !F::only_reads(group)),
             Mistake::ChangesWithoutATest,
+            "groups",
         ),
         Support::Reported | Support::Tested => when(
             d.firmware.is_empty() || d.firmware.iter().any(|text| is_empty(text)),
             Mistake::NoFirmware,
+            "firmware",
         )
-        .or(when(is_empty(&d.evidence), Mistake::NoEvidence)),
+        .or(when(is_empty(&d.evidence), Mistake::NoEvidence, "evidence")),
     }
 }
 
-fn zones<F: Family>(d: &Description<F>) -> Option<Mistake> {
-    let size = F::rows_and_columns(d.variant);
-    let ids: Vec<&String> = d.zones.iter().map(|zone| &zone.id).collect();
-    when(d.zones.iter().any(|z| !is_id(&z.id)), Mistake::ZoneId)
-        .or(when(twice(&ids), Mistake::SameZoneTwice))
-        .or(when(
-            d.zones.iter().any(|zone| !fits(zone, size)),
-            Mistake::ZoneOutsideTheDevice,
-        ))
-        .or(when(
-            pairs(&d.zones).any(|(one, other)| overlap(one, other)),
+fn zones<F: Family>(d: &Description<F>) -> Option<Found> {
+    let (rows, columns) = F::rows_and_columns(d.variant);
+    let first = |wrong: &dyn Fn(&Zone) -> bool| d.zones.iter().position(wrong);
+    let id = first(&|zone| !is_id(&zone.id));
+    let unknown = first(&|zone| !F::ZONES.contains(&zone.id.as_str()));
+    let twice = again(&d.zones, |one, other| one.id == other.id);
+    let too_low = first(&|zone| !inside(zone.rows, rows));
+    let too_wide = first(&|zone| !inside(zone.columns, columns));
+    let outside = Mistake::ZoneOutsideTheDevice;
+    within(id, Mistake::ZoneId, "zone", "id")
+        .or(within(unknown, Mistake::UnknownZone, "zone", "id"))
+        .or(within(twice, Mistake::SameZoneTwice, "zone", "id"))
+        .or(within(too_low, outside, "zone", "rows"))
+        .or(within(too_wide, outside, "zone", "columns"))
+        .or(within(
+            again(&d.zones, overlap),
             Mistake::ZonesOverlap,
+            "zone",
+            "rows",
         ))
 }
 
-fn fits(zone: &Zone, (rows, columns): (u8, u8)) -> bool {
-    let inside = |(first, last): (u8, u8), size: u8| first <= last && last < size;
-    inside(zone.rows, rows) && inside(zone.columns, columns)
+pub(crate) fn inside((first, last): (u8, u8), size: u8) -> bool {
+    first <= last && last < size
 }
 
 fn overlap(one: &Zone, other: &Zone) -> bool {

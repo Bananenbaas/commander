@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+use model::word;
+use serde::Deserialize;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Light {
     Strip,
@@ -31,15 +34,19 @@ pub enum Question {
     Brightness(Light),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 pub enum QuestionList {
+    #[serde(rename = "basilisk-v3")]
     BasiliskV3,
+    #[serde(rename = "blackwidow-v4")]
     BlackWidowV4,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 pub enum Frame {
+    #[serde(rename = "1-row-of-11")]
     OneRowOf11,
+    #[serde(rename = "8-rows-of-23")]
     EightRowsOf23,
 }
 
@@ -59,9 +66,12 @@ impl Frame {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct Variant {
+    #[serde(deserialize_with = "word")]
     pub questions: QuestionList,
+    #[serde(deserialize_with = "word")]
     pub frame: Frame,
     pub answer_after_color: bool,
 }

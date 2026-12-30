@@ -5,7 +5,7 @@ use crate::tree;
 pub const MAY_USE: &[(&str, &[&str])] = &[
     ("model", &["serde", "toml"]),
     ("hid", &["model"]),
-    ("family-razer", &["hid", "model"]),
+    ("family-razer", &["hid", "model", "serde"]),
     ("standards", &[]),
 ];
 

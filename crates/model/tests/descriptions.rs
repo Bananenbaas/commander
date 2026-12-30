@@ -121,6 +121,10 @@ fn zones_lie_apart_and_inside_the_device() {
         mistake(|d| d.zones[1].id = "logo".into()),
         Some(Mistake::SameZoneTwice)
     );
+    assert_eq!(
+        mistake(|d| d.zones[1].id = "wing".into()),
+        Some(Mistake::UnknownZone)
+    );
     for outside in [
         zone("strip", (0, 2), (2, 9)),
         zone("strip", (0, 1), (2, 10)),

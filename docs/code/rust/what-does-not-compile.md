@@ -146,13 +146,13 @@ with a model of their own that may do more:
 ```compile_fail,E0624
 use family_razer::{RazerGate, descriptions};
 
-let gate = RazerGate::new(descriptions().remove(0).variant);
+let gate = RazerGate::new(descriptions().unwrap().remove(0).variant);
 ```
 
 ```compile_fail,E0451
 use family_razer::{RazerGate, descriptions};
 
-let gate = RazerGate { variant: descriptions().remove(0).variant };
+let gate = RazerGate { variant: descriptions().unwrap().remove(0).variant };
 ```
 
 What another gate cleared isn't taken as cleared by this one:
@@ -176,5 +176,17 @@ A description isn't a model before it was looked at:
 use family_razer::descriptions;
 use model::Model;
 
-let model = Model(descriptions().remove(0));
+let model = Model(descriptions().unwrap().remove(0));
+```
+
+Only `model::read` makes a model from a file. A model can't be read around it:
+
+```compile_fail,E0277
+use family_razer::Razer;
+use model::Model;
+use serde::de::DeserializeOwned;
+
+fn read_it<T: DeserializeOwned>() {}
+
+read_it::<Model<Razer>>();
 ```

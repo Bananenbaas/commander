@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use crate::{Family, Mistake, Zone, mistake};
+use serde::Deserialize;
+
+use crate::mistake::{self, Found};
+use crate::{Family, Mistake, Zone};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct UsbId {
@@ -8,18 +11,21 @@ pub struct UsbId {
     pub product: u16,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
 pub enum Shape {
     Keyboard,
     Mouse,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
 pub enum Software {
     RazerSynapse,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
 pub enum Support {
     Listed,
     Reported,
@@ -56,8 +62,14 @@ pub struct Model<F: Family>(Description<F>);
 
 impl<F: Family> Model<F> {
     pub fn new(description: Description<F>) -> Result<Self, Mistake> {
+        Self::checked(description).map_err(|wrong| wrong.0.mistake)
+    }
+
+    pub(crate) fn checked(
+        description: Description<F>,
+    ) -> Result<Self, Box<(Found, Description<F>)>> {
         match mistake::first(&description) {
-            Some(mistake) => Err(mistake),
+            Some(found) => Err(Box::new((found, description))),
             None => Ok(Self(description)),
         }
     }

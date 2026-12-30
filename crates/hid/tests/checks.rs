@@ -24,6 +24,7 @@ impl Family for Toy {
     type Variant = ();
 
     const VENDOR: u16 = DEVICE.vendor;
+    const ZONES: &'static [&'static str] = &["logo"];
 
     fn only_reads(group: Group) -> bool {
         group == Group::Look

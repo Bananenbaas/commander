@@ -12,9 +12,25 @@ What is known of one device model, and what that model may be sent.
   in a description.
 - A model with `Support::Listed` can't have a group that changes something.
   `Model::new` refuses it.
-- The descriptions are Rust code for now. A reader of model files makes the same
-  `Description` and hands it to `Model::new`, so nothing after it changes. It
-  then has to refuse an unknown key or name itself. The compiler does that today.
+- `Family::ZONES` is the closed list of zone ids of a family.
+
+## Model files
+
+- `read` takes the names and texts of all files of a family. It opens nothing
+  itself. One wrong file refuses the whole family, so a model never goes missing
+  without anyone noticing.
+- Every key is needed and no other key is taken. That also holds for the keys of
+  a family's variant, but only if its struct has `deny_unknown_fields` and reads
+  each name with `word`. A test of the family has to show it.
+- `Description` and `Model` can't be read directly, only through `read`. It hands
+  what it read to the same check as `Model::new`, so a file can't get more than
+  code could.
+- The name of a file is the first USB number in it. Two files can't have the same
+  id or share a USB number.
+- `WrongFile` has the file, the line, and what is expected. It is written for
+  somebody who isn't a programmer. `words.rs` turns the words of `serde` and
+  `toml` into plain ones by comparing texts. A new version of either can change
+  its texts. The message is then less plain, and `tests/reading.rs` fails.
 
 ## Rights
 

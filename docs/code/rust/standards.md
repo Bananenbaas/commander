@@ -11,9 +11,13 @@ The checks on the Rust code itself, as tests. No crate uses it.
   file of that name. The compiler can't know whether a gate is right, so those
   files are the ones to read twice.
 - `tree.rs` reads files, so it has the one exception to `clippy.toml`.
+- `models.rs` compares the model files with the list that builds them in. A file
+  that isn't on that list would do nothing, without a message.
 
 ## Outside crates
 
+- `toml` is only for `model`. A family has `serde`, to give the names on its
+  lists the form they have in a file.
 - `ALLOWED` in `outside.rs` has every outside crate with its exact version, also
   the ones that come in through another crate. `Cargo.lock` must hold those and
   no others.
