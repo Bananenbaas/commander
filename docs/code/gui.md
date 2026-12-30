@@ -78,6 +78,12 @@ What the scripts of the window need you to know. Scripts without a section here 
 - A failed choice ends in the work dialog. A refused save from the notice puts the reason under Try again.
 - The KB7 problem uses the same mark as its row in the sidebar. The page shows the advice below its tabs.
 
+## pagenotices.js
+
+- The notices that a device's page puts at its top, in one form for every device (`notices.js` makes the box), and the banner for a configuration folder that can't be read.
+- `awayNotice` says that the device isn't connected only when nothing else is wrong with it (`failedLines`).
+- `work.js` is made earlier and asks for `failedLines` when it needs them.
+
 ## sidebar.js
 
 - `renderNav` draws every row anew. `drawNavStatus` changes only the lines and the spoken state of the devices' rows, for a state in which nothing else changed.

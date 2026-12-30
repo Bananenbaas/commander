@@ -80,7 +80,7 @@ func TestDevicePagesShareTheirNotices(t *testing.T) {
 	saidOnlyIn(t, "work.js", "will get your changes when you connect it.")
 	saidOnlyIn(t, "kb7saved.js", "will get your changes when you restore your Commander settings.")
 	onceIn(t, "devicemarks.js", "return deviceName(id) + NOT_CONNECTED;")
-	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n") + inCreate(t, "work.js")
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n") + inCreate(t, "work.js") + inCreate(t, "pagenotices.js")
 	for _, want := range []string{
 		`return "Saved. " + deviceAtStart(id) + " will get your changes when you connect it.";`,
 		`return notices.problem(id, failedLines(id)) || notices.away(id, [notConnectedText(id) + "."].concat(advice || []));`,
@@ -90,7 +90,7 @@ func TestDevicePagesShareTheirNotices(t *testing.T) {
 		"return notices.problem(id, refusedLines(id));",
 	} {
 		if n := strings.Count(app, want); n != 1 {
-			t.Errorf("app.js has %s %d times, want 1", want, n)
+			t.Errorf("app.js, work.js, and pagenotices.js have %s %d times, want 1", want, n)
 		}
 	}
 	for _, name := range []string{"displaypad.js", "motherboard.js"} {
@@ -124,7 +124,7 @@ func TestDevicePagesShareTheirNotices(t *testing.T) {
 			}
 		}
 	}
-	if n := literals(t, "app.js", "Could not read the configuration folder"); n != 1 {
-		t.Errorf("app.js has the folder banner's head %d times, want 1", n)
+	if n := literals(t, "pagenotices.js", "Could not read the configuration folder"); n != 1 {
+		t.Errorf("pagenotices.js has the folder banner's head %d times, want 1", n)
 	}
 }

@@ -303,7 +303,7 @@
     capital: capital, plainText: plainText, oneSentence: oneSentence, call: call, calls: calls,
     settingsState: settingsState, loadSettings: loadSettings, updateState: updateState,
     loadUpdate: loadUpdate, SETTLE_MS: SETTLE_MS, nav: nav, main: main,
-    failedLines: failedLines, readState: readState,
+    failedLines: function (id) { return notices.failedLines(id); }, readState: readState,
     renderTop: function () { renderTop(); },
     popup: function () { return closing.popup(); },
     tab: function () { return app.tab; },
@@ -647,34 +647,14 @@
   var owed = kb7Notices.owed;
   var kb7Problem = kb7Notices.kb7Problem;
 
-  var notices = window.CommanderNotices.create({ el: el, triangle: triangleMark });
-
-  function refusedNotice(id) {
-    return notices.problem(id, refusedLines(id));
-  }
-
-  function failedLines(id) {
-    var d = device(id) || {};
-    if (d.unanswered) {
-      return [noAnswerText(id)];
-    }
-    return d.failed ? ["Commander can't use " + deviceInSentence(id) + ".", IN_LOG] : [];
-  }
-
-  function awayNotice(id, advice) {
-    return notices.problem(id, failedLines(id)) || notices.away(id, [notConnectedText(id) + "."].concat(advice || []));
-  }
-
-  function stateNotice(id, lines, isAway) {
-    return notices.problem(id, lines) || (isAway ? awayNotice(id) : null);
-  }
-
-  function folderBanner(error) {
-    var banner = el("div", "banner");
-    banner.appendChild(el("strong", "", "Could not read the configuration folder"));
-    banner.appendChild(el("span", "", error));
-    return banner;
-  }
+  var notices = window.CommanderPageNotices.create({
+    el: el, triangle: triangleMark, device: device, refusedLines: refusedLines, deviceInSentence: deviceInSentence,
+    notConnectedText: notConnectedText, noAnswerText: noAnswerText, IN_LOG: IN_LOG
+  });
+  var refusedNotice = notices.refusedNotice;
+  var awayNotice = notices.awayNotice;
+  var stateNotice = notices.stateNotice;
+  var folderBanner = notices.folderBanner;
 
   // kb7Page is the KB7's page: its heading with the keyboard's name and the
   // product's line, Rename as on every device's page, then the page.

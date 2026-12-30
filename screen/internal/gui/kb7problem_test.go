@@ -197,7 +197,7 @@ func TestTextsForARefusedDevice(t *testing.T) {
 	if err != nil {
 		t.Skip("node is not installed")
 	}
-	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n") + inCreate(t, "work.js")
+	js := inCreate(t, "work.js") + inCreate(t, "pagenotices.js")
 	src := wording(t) + "var IN_LOG = \"In the log.\";\n"
 	for _, name := range []string{
 		"refusedAdvice", "replugHelp", "saveFailAdvice", "againAdvice", "owedLine", "noAnswerText", "failedLines", "savedLaterText",
