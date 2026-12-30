@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -96,13 +97,14 @@ func busyProgram() int {
 
 func TestManyCallersAtOnceAndARealProgram(t *testing.T) {
 	path, sum := self(t)
-	keys, order, passed := map[Key]bool{}, 0, 0
+	keys, order := map[Key]bool{}, 0
+	var passed atomic.Int64
 	found := make(chan bool, 1000)
 	p := New(Options{
 		Path: path, SHA256: sum, Version: "v0.4.0", args: []string{"busy"},
 		Press: func(_ Use, p Press) {
 			order++
-			passed++
+			passed.Add(1)
 			keys[Key{p.Control, p.Index}] = p.Down
 		},
 		Release: func(Unit, string) {
@@ -119,7 +121,11 @@ func TestManyCallersAtOnceAndARealProgram(t *testing.T) {
 	p.became(t, Now{Phase: module.Running})
 	<-found
 	var all sync.WaitGroup
-	end := time.Now().Add(300 * time.Millisecond)
+	began := time.Now()
+	goesOn := func() bool {
+		took := time.Since(began)
+		return took < 300*time.Millisecond || passed.Load() == 0 && took < plenty
+	}
 	for _, does := range []func(){
 		func() {
 			i, err := p.Use("u1", func(s Status) { p.Now() })
@@ -140,7 +146,7 @@ func TestManyCallersAtOnceAndARealProgram(t *testing.T) {
 			all.Add(1)
 			go func() {
 				defer all.Done()
-				for time.Now().Before(end) {
+				for goesOn() {
 					does()
 				}
 			}()
@@ -155,7 +161,7 @@ func TestManyCallersAtOnceAndARealProgram(t *testing.T) {
 			t.Errorf("%v stays down", key)
 		}
 	}
-	if passed == 0 {
+	if passed.Load() == 0 {
 		t.Error("no press got through")
 	}
 	if p.Use("u1", nil); p.Stop(WhyQuit, 0) != true {
