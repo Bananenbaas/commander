@@ -8,7 +8,9 @@ pub const MAY_USE: &[(&str, &[&str])] = &[
     ("sim", &["hid", "model"]),
     ("family-razer", &["hid", "model", "serde"]),
     ("tester", &["family-razer", "hid", "model"]),
+    ("devices", &["serde_json", "wire"]),
     ("standards", &[]),
+    ("wire", &["serde", "serde_json"]),
 ];
 
 const ONLY_IN_TESTS: &[&str] = &["sim"];

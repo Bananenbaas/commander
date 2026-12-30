@@ -11,6 +11,13 @@ The checks on the Rust code itself, as tests. No crate uses it.
 - `gate.rs` may not use the packets it has to check, and a gate stands only in a
   file of that name. The compiler can't know whether a gate is right, so those
   files are the ones to read twice.
+- `tree.rs` reads files, so it has an exception to `clippy.toml`. So do the tests in
+  `crates/hid/src/win/` and two tests of `devices`: `program.rs` starts the
+  program, and `imports.rs` reads its file. `NAMED_TESTS` in `source.rs` has
+  those two.
+- Only `main.rs` of `devices` may write to stdout, because Commander reads
+  messages there.
+- A `.json` or `.jsonl` file has its license as a value in the first line.
 - `sim` may be used in tests only, so a pretend device can't end up in a program.
   A test may not ask for the devices of this computer.
 - `ONLY_THE_TESTER` has the calls that only the tester may make: `try_out` and
@@ -21,14 +28,13 @@ The checks on the Rust code itself, as tests. No crate uses it.
   `crates/hid/src/win/` only. Every crate takes the lints of the workspace, which
   forbid unsafe code. `hid` has a copy of them that only denies it, so that one
   folder can allow it. A test compares the copy.
-- `tree.rs` reads files, so it has an exception to `clippy.toml`. The tests in
-  `crates/hid/src/win/` have the other one.
 - `models.rs` compares the model files with the list that builds them in. A file
   that isn't on that list would do nothing, without a message.
 
 ## Outside crates
 
-- `toml` is only for `model`. A family has `serde`, to give the names on its
+- `toml` is only for `model`, and `serde_json` for `wire`. `devices` has it too, but
+  only its tests use it. A family has `serde`, to give the names on its
   lists the form they have in a file.
 - `windows-sys` is only for `hid`, and only on Windows. It brings `windows-link`.
 - `ALLOWED` in `outside.rs` has every outside crate with its exact version, also

@@ -37,10 +37,19 @@ const ONLY_THE_TESTER: &[(&str, &[&str])] = &[
         &["crates/hid/src/lease.rs", "crates/hid/tests/watch.rs"],
     ),
 ];
+const NAMED_TESTS: &[(&str, &str)] = &[
+    ("crates/devices/tests/imports.rs", "std::fs"),
+    ("crates/devices/tests/program.rs", "std::process"),
+];
+const TO_STDOUT: &[&str] = &["print!(", "println!(", "stdout()"];
+const HAS_STDOUT: &[&str] = &["crates/devices/src/main.rs", STARTS_THE_TESTER];
+
 fn problems(path: &str, text: &str) -> Vec<String> {
     let mut found = Vec::new();
     let mut wrong = |what: &str| found.push(format!("{path} {what}"));
-    if !text.lines().next().is_some_and(|l| l.ends_with(LICENSE)) {
+    let data = path.ends_with(".json") || path.ends_with(".jsonl");
+    let license = |l: &str| l.ends_with(LICENSE) || data && l.contains(LICENSE);
+    if !text.lines().next().is_some_and(license) {
         wrong("has no license line");
     }
     if text.contains(['\u{2013}', '\u{2014}']) {
@@ -63,7 +72,13 @@ fn problems(path: &str, text: &str) -> Vec<String> {
     let rest = allowed.fold(text.to_string(), |text, (_, word)| text.replace(word, ""));
     let outside = OPENS_A_DEVICE.iter().filter(|_| !windows);
     for word in outside.filter(|word| rest.contains(**word)) {
-        wrong(&format!("has {word}"));
+        if !NAMED_TESTS.contains(&(path, *word)) {
+            wrong(&format!("has {word}"));
+        }
+    }
+    let writes = TO_STDOUT.iter().any(|word| text.contains(word));
+    if writes && path.contains("/src/") && !HAS_STDOUT.contains(&path) {
+        wrong("writes to stdout, where only messages may go");
     }
     if path.contains("/tests/") && text.contains("of_this_computer") {
         wrong("opens a real device in a test");
@@ -115,6 +130,37 @@ fn every_file_keeps_to_the_rules() {
         .flat_map(|file| problems(&file.path, &file.text))
         .collect();
     assert_eq!(found, Vec::<String>::new());
+}
+
+#[test]
+fn a_data_file_has_the_license_in_its_first_line() {
+    let line = format!("{{\"license\": \"{LICENSE}\"}}\n{{}}\n");
+    for path in ["crates/x/cases/a.json", "crates/x/cases/a.jsonl"] {
+        assert_eq!(problems(path, &line), Vec::<String>::new());
+        assert_eq!(problems(path, &format!("{{}}\n{line}")).len(), 1);
+    }
+    assert_eq!(problems("crates/x/a.toml", &line).len(), 1);
+}
+
+#[test]
+fn only_the_program_itself_has_stdout() {
+    let text = |line: &str| format!("// {LICENSE}\n\nfn a() {{ {line} }}\n");
+    for line in ["println!(\"a\");", "print!(\"a\");", "io::stdout();"] {
+        assert_eq!(problems("crates/x/src/lib.rs", &text(line)).len(), 1);
+        assert!(problems("crates/devices/src/main.rs", &text(line)).is_empty());
+        assert!(problems("crates/x/examples/a.rs", &text(line)).is_empty());
+    }
+}
+
+#[test]
+fn only_the_named_tests_start_the_program_or_read_its_file() {
+    for (path, word) in NAMED_TESTS {
+        let text = format!("// {LICENSE}\n\nuse {word};\n");
+        assert_eq!(problems(path, &text), Vec::<String>::new());
+        assert_eq!(problems("crates/devices/tests/other.rs", &text).len(), 1);
+        let other = format!("// {LICENSE}\n\nuse std::net;\n");
+        assert_eq!(problems(path, &other).len(), 1);
+    }
 }
 
 #[test]

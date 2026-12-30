@@ -7,11 +7,14 @@ use std::path::PathBuf;
 use crate::{manifest, tree};
 
 const ALLOWED: &[(&str, &str)] = &[
+    ("itoa", "1.0.19"),
+    ("memchr", "2.8.4"),
     ("proc-macro2", "1.0.107"),
     ("quote", "1.0.47"),
     ("serde", "1.0.230"),
     ("serde_core", "1.0.230"),
     ("serde_derive", "1.0.230"),
+    ("serde_json", "1.0.157"),
     ("serde_spanned", "1.1.3"),
     ("syn", "3.0.10"),
     ("toml", "1.2.3+spec-1.1.0"),
@@ -21,8 +24,16 @@ const ALLOWED: &[(&str, &str)] = &[
     ("windows-link", "0.101.0"),
     ("windows-sys", "0.101.0"),
     ("winnow", "1.0.5"),
+    ("zmij", "1.0.23"),
 ];
-const WITH_A_BUILD_SCRIPT: &[&str] = &["proc-macro2", "quote", "serde", "serde_core"];
+const WITH_A_BUILD_SCRIPT: &[&str] = &[
+    "proc-macro2",
+    "quote",
+    "serde",
+    "serde_core",
+    "serde_json",
+    "zmij",
+];
 const ONLY_FOR_WINDOWS: &[&str] = &["windows-link", "windows-sys"];
 const CRATES_IO: &str = "registry+https://github.com/rust-lang/crates.io-index";
 
