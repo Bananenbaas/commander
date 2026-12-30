@@ -183,15 +183,13 @@ fn a_transfer_looks_for_a_stop_right_before_it_starts() {
 struct SlowToStart {
     handle: Box<dyn Handle>,
     starts: Sender<()>,
-    halted: Receiver<()>,
-    halted_first: Sender<bool>,
+    waits: Receiver<()>,
 }
 
 impl Handle for SlowToStart {
     fn start(&mut self, transfer: Transfer) -> Result<Box<dyn Running + '_>, Failure> {
         self.starts.send(()).unwrap();
-        let halted = self.halted.recv_timeout(SHORT * 2).is_ok();
-        self.halted_first.send(halted).unwrap();
+        let _went_on = self.waits.recv_timeout(LONG);
         self.handle.start(transfer)
     }
 
@@ -208,35 +206,65 @@ impl Handle for SlowToStart {
     }
 }
 
+fn halts_at_start(
+    at: usize,
+    halts: Halts,
+    does: impl FnOnce(&mut Line) -> Vec<SendError>,
+) -> (Vec<SendError>, Pretend) {
+    let pretend = deck();
+    let stop = Stop::new();
+    let (starts, started) = channel();
+    let (goes_on, waits) = channel();
+    let handle = Box::new(SlowToStart {
+        handle: pretend.handle().unwrap(),
+        starts,
+        waits,
+    });
+    let pace = Pace {
+        pause: Duration::ZERO,
+        within: LONG,
+    };
+    let mut line = Line::new(handle, pretend.reports(), pace, &stop);
+    let halting = thread::spawn(move || {
+        for (start, ()) in started.iter().take(at + 1).enumerate() {
+            if start == at {
+                halts(&stop);
+            }
+            goes_on.send(()).unwrap();
+        }
+    });
+    let done = does(&mut line);
+    halting.join().unwrap();
+    (done, pretend)
+}
+
 #[test]
-fn no_packet_starts_after_a_stop_has_come_back() {
-    for (halts, _) in HALTS {
-        let pretend = deck();
-        let stop = Stop::new();
-        let (starts, started) = channel();
-        let (halted, waits) = channel();
-        let (halted_first, told) = channel();
-        let handle = Box::new(SlowToStart {
-            handle: pretend.handle().unwrap(),
-            starts,
-            halted: waits,
-            halted_first,
+fn nobody_waits_for_a_transfer_that_starts_and_none_starts_after_it() {
+    for (halts, why) in HALTS {
+        let start = Instant::now();
+        let (after, pretend) = halts_at_start(0, halts, |line| {
+            let _on_its_way = line.send(&feature(), Course::MayStop);
+            line.send(&feature(), Course::MayStop)
+                .err()
+                .into_iter()
+                .collect()
         });
-        let pace = Pace {
-            pause: Duration::ZERO,
-            within: LONG,
-        };
-        let mut line = Line::new(handle, pretend.reports(), pace, &stop);
-        let halting = thread::spawn(move || {
-            started.recv().unwrap();
-            halts(&stop);
-            halted.send(())
-        });
-        let _sent = line.send(&feature(), Course::MayStop);
-        assert_eq!(told.recv(), Ok(false));
-        assert_eq!(pretend.steps(), 1);
-        let _heard = halting.join().unwrap();
+        assert_eq!((after, pretend.steps()), (vec![why], 1));
+        assert!(start.elapsed() < LONG / 4, "{:?}", start.elapsed());
     }
+}
+
+#[test]
+fn a_read_that_is_starting_at_a_stop_is_canceled() {
+    let start = Instant::now();
+    let (read, pretend) = halts_at_start(2, Stop::stop, |line| {
+        line.ask(&output(), Course::MayStop)
+            .err()
+            .into_iter()
+            .collect()
+    });
+    assert_eq!((read, pretend.steps()), (vec![SendError::Stopped], 3));
+    assert!(start.elapsed() < LONG / 4, "{:?}", start.elapsed());
 }
 
 #[test]

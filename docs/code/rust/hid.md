@@ -103,6 +103,9 @@ a new list of all devices. It says nothing when the lamps of the device couldn't
 `Lease::without` adds programs to that list, for this lease. The tester gives it
 every program for lights that it knows.
 
+Two programs that don't know each other can always start in the same moment. The look
+comes right before each packet, and can't rule that out.
+
 A series that may stop looks at its start and again before every packet, the first
 one too, as the caller may wait in between. A series `ToTheEnd` is looked at once,
 before it starts, as it has to go on to its end. The answer to a question is read without another look, so a question that
@@ -146,11 +149,11 @@ Whoever waits can also give up, with `Stop::give_up`. The transfer still goes on
 until the system ends it, but what comes then is `TooLate`, and nothing more goes
 out. That can't be taken back. A series `ToTheEnd` doesn't look at it.
 
-The last look at a stop and at giving up, and the start of the transfer, happen
-under the lock of `Stop`. So when `stop` or `give_up` has returned, no transfer
-starts anymore that may stop. The lock is let go before the wait, so neither of them
-waits for a transfer to end. They do wait for `Handle::start`, which must return at
-once for that reason. A series `ToTheEnd` starts without that lock.
+The last look at a stop and at giving up comes right before `Handle::start`, and no
+lock is held during that start. So `stop` and `give_up` never wait for a device, also
+not when a driver keeps a start waiting. The price is one packet: one that got past
+that look counts as on its way, and can still start when `stop` has returned. Nothing
+comes after it. A series `ToTheEnd` doesn't look.
 
 `handed` of a port tells about its last packet. `at` is the time at which it was
 given to the system. It is empty when a check, a program or a stop kept that packet
@@ -220,7 +223,7 @@ On Linux everything answers `NotSupported`. A side for it has to:
   computer.
 - Whether a feature report can be canceled. Nothing depends on it.
 - Whether the driver of a device ever keeps the start of a feature report waiting.
-  Then a stop and the one who watches the thread would wait with it.
+  Then only the thread of that device hangs.
 - Whether the list of collections equals that of Go. To see that, with Commander
   closed:
   1. In the root, run `cargo run --example list -p hid > rust.txt`.
