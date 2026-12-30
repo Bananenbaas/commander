@@ -24,3 +24,6 @@ screen/commander-devicetest.exe
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Built Rust code
+/target/

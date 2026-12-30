@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+allow-expect-in-tests = true
+allow-indexing-slicing-in-tests = true
+allow-unwrap-in-tests = true
+
+disallowed-methods = [
+    { path = "std::fs::File::open", reason = "it can open a device; only crate hid does that" },
+    { path = "std::fs::File::create", reason = "it can open a device; only crate hid does that" },
+    { path = "std::fs::File::create_new", reason = "it can open a device; only crate hid does that" },
+    { path = "std::fs::File::options", reason = "it can open a device; only crate hid does that" },
+    { path = "std::fs::OpenOptions::open", reason = "it can open a device; only crate hid does that" },
+    { path = "std::fs::copy", reason = "it can write to a device; only crate hid does that" },
+    { path = "std::fs::read", reason = "it can open a device; only crate hid does that" },
+    { path = "std::fs::read_to_string", reason = "it can open a device; only crate hid does that" },
+    { path = "std::fs::write", reason = "it can write to a device; only crate hid does that" },
+    { path = "std::process::Command::new", reason = "no crate starts a program" },
+    { path = "std::thread::sleep", reason = "a wait must end at a stop" },
+]
+
+disallowed-types = [
+    { path = "std::net::TcpListener", reason = "no crate uses the network" },
+    { path = "std::net::TcpStream", reason = "no crate uses the network" },
+    { path = "std::net::UdpSocket", reason = "no crate uses the network" },
+]
