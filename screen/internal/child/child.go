@@ -3,6 +3,7 @@
 package child
 
 import (
+	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -12,11 +13,14 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
+var ErrOtherFile = errors.New("the program that would run is another file")
+
 type Options struct {
 	Program string
 	Args    []string
 	Dir     string
 	Alone   bool
+	Image   *os.File
 }
 
 type Child struct {

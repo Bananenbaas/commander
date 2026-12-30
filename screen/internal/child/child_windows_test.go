@@ -3,9 +3,11 @@
 package child
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"syscall"
 	"testing"
@@ -21,6 +23,11 @@ func onlyHere(mode string) int {
 		return 1
 	}
 	switch mode {
+	case "marks":
+		if os.WriteFile(os.Args[2], nil, 0o600) != nil {
+			return 1
+		}
+		return 0
 	case "starts", "breaks away":
 		other := exec.Command(self, "deaf")
 		if mode == "breaks away" {
@@ -112,4 +119,70 @@ func handles(t *testing.T) int {
 		t.Fatal(err)
 	}
 	return int(n)
+}
+
+func linked(t *testing.T, link, folder string) {
+	t.Helper()
+	os.Remove(link)
+	if out, err := exec.Command("cmd", "/c", "mklink", "/J", link, folder).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+}
+
+func copied(t *testing.T, folder string) string {
+	t.Helper()
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := os.ReadFile(self)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(folder, "program.exe")
+	if err := os.WriteFile(path, text, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestOnlyTheFileThatWasOpenedRuns(t *testing.T) {
+	dir := t.TempDir()
+	good, other, link := filepath.Join(dir, "good"), filepath.Join(dir, "other"), filepath.Join(dir, "link")
+	copied(t, good)
+	copied(t, other)
+	linked(t, link, good)
+	path := filepath.Join(link, "program.exe")
+	image, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer image.Close()
+	marker := filepath.Join(dir, "marker")
+	start := func() (*Child, error) {
+		return Start(Options{Program: path, Args: []string{"marks", marker}, Alone: true, Image: image})
+	}
+	c, err := start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Wait()
+	c.Close()
+	if err := os.Remove(marker); err != nil {
+		t.Fatalf("the program itself did not run: %v", err)
+	}
+	linked(t, link, other)
+	if c, err := start(); c != nil || !errors.Is(err, ErrOtherFile) {
+		t.Fatalf("another file in its place: %v, %v", c, err)
+	}
+	time.Sleep(200 * time.Millisecond)
+	if _, err := os.Stat(marker); err == nil {
+		t.Error("the other file ran")
+	}
+	if err := os.WriteFile(filepath.Join(other, "program.exe"), []byte("free"), 0o600); err != nil {
+		t.Errorf("the other file is still in use: %v", err)
+	}
 }
