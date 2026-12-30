@@ -4,8 +4,6 @@ use std::io;
 
 pub trait Paper {
     fn add(&mut self, text: &str) -> io::Result<()>;
-
-    fn put_first(&mut self, summary: &str) -> io::Result<()>;
 }
 
 pub(crate) struct Report {
@@ -31,13 +29,6 @@ impl Report {
                 let added = self.paper.add(&format!("{line}\n"));
                 self.failed = added.err().map(|error| error.kind());
             }
-        }
-    }
-
-    pub(crate) fn put_first(&mut self, summary: &str) {
-        if self.failed.is_none() {
-            let put = self.paper.put_first(summary);
-            self.failed = put.err().map(|error| error.kind());
         }
     }
 }

@@ -190,10 +190,6 @@ mod tests {
         fn add(&mut self, _text: &str) -> io::Result<()> {
             Ok(())
         }
-
-        fn put_first(&mut self, _summary: &str) -> io::Result<()> {
-            Ok(())
-        }
     }
 
     fn with<T>(

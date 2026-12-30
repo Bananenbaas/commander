@@ -30,8 +30,8 @@ struct Run<'a> {
     pc: Box<dyn Pc>,
     stop: Stop,
     patience: Duration,
-    tell: Sender<News>,
-    told: Receiver<News>,
+    tell: Sender<(News, Sender<()>)>,
+    told: Receiver<(News, Sender<()>)>,
 }
 
 pub(crate) fn run(parts: Parts, out: &mut dyn Write) -> u8 {
@@ -257,7 +257,10 @@ impl Run<'_> {
         self.hold_for_programs()?;
         let (tell, stop) = (self.tell.clone(), self.stop.clone());
         let tell = Arc::new(move |news| {
-            let _heard = tell.send(news);
+            let (saved, wait) = channel();
+            if tell.send((news, saved)).is_ok() {
+                let _saved = wait.recv();
+            }
         });
         let opened = self.on_device(job, || Session::open(lease, &stop, tell))?;
         let mut session = opened.map_err(|why| not_opened(job, why))?;
@@ -412,7 +415,10 @@ impl Run<'_> {
             let (start, mut hangs) = (Instant::now(), false);
             while !worker.is_finished() {
                 match self.told.recv_timeout(TICK) {
-                    Ok(told) => self.heard(job, &told),
+                    Ok((news, saved)) => {
+                        self.heard(job, &news);
+                        let _went_on = saved.send(());
+                    }
                     Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => {}
                 }
                 if !hangs && start.elapsed() >= self.patience {
@@ -426,9 +432,7 @@ impl Run<'_> {
             }
             worker.join()
         });
-        while let Ok(told) = self.told.try_recv() {
-            self.heard(job, &told);
-        }
+
         self.talk.still_good()?;
         done.map_err(|_| End::Failed("a fault in the program".into()))
     }
@@ -474,7 +478,8 @@ impl Run<'_> {
             for line in job.details() {
                 self.talk.note(&line);
             }
-            self.talk.report().put_first(&job.summary());
+            self.talk.note("");
+            self.talk.note(&job.summary());
         }
         self.talk.note("");
         self.talk.note(text::END);

@@ -119,7 +119,6 @@ impl Job {
         } else {
             lines.push("  not read".into());
         }
-        lines.push("\n".into());
         lines.join("\n")
     }
 }

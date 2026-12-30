@@ -20,7 +20,9 @@ Nobody has run it on a real device yet. The maintainer reads its texts, all in
 6. It writes how to get the old lighting back and where the report is.
 
 Typing `stop` works at every question. While something is being sent it works
-too: then the next packet stays out. Ctrl+C ends the program at once, and the
+too: then the next packet stays out. An input that ends or fails is a stop as
+well, and so is a screen that takes no text. An Enter counts only when it came
+after its question was on the screen. Ctrl+C ends the program at once, and the
 report has no summary then.
 
 ## What a model gets
@@ -50,8 +52,12 @@ that the device stores can't be tried at all.
 ## The report
 
 `commander-tester-<date>-<time>.txt`, beside the program, saved after every line.
-The summary goes on top at the end. Its lines have the form of the device test,
-with times in UTC.
+The program only adds to it, so what is saved stays. The summary comes at the
+end, not on top as in the device test. The lines have the form of the device test,
+with times in UTC. The time of a packet is that of its transfer.
+
+A packet goes out only after the lines about the one before it are saved. So a
+full or slow disk holds the test, and the report misses one packet at most.
 
 - It has no serial number, device path, user name or computer name. The program
   never asks for a serial number. Of an answer to something else only the first

@@ -31,6 +31,8 @@ pub struct Bench {
     pub not_windows: bool,
     pub copy_unchecked: bool,
     pub full_after: Option<usize>,
+    pub slow_report: bool,
+    pub sent_by_then: Shared<Vec<usize>>,
     pub screen_breaks_at: Option<&'static str>,
     pub patience: Duration,
 }
@@ -48,6 +50,9 @@ struct Screen {
 struct Memory {
     report: Shared<String>,
     left: Option<usize>,
+    slow: bool,
+    device: Pretend,
+    sent_by_then: Shared<Vec<usize>>,
 }
 
 struct Script<A> {
@@ -69,6 +74,8 @@ impl Bench {
             not_windows: false,
             copy_unchecked: false,
             full_after: None,
+            slow_report: false,
+            sent_by_then: Shared::default(),
             screen_breaks_at: None,
             patience: Duration::from_secs(20),
         }
@@ -163,6 +170,9 @@ impl Pc for Bench {
         Ok(Box::new(Memory {
             report: self.report.clone(),
             left: self.full_after,
+            slow: self.slow_report,
+            device: self.device.clone(),
+            sent_by_then: self.sent_by_then.clone(),
         }))
     }
 
@@ -178,12 +188,12 @@ impl Paper for Memory {
             Some(left) => *left -= 1,
             None => {}
         }
+        if self.slow && text.contains(" sent feature report ") {
+            std::thread::park_timeout(Duration::from_millis(15));
+            let sent = self.device.sent().len();
+            self.sent_by_then.lock().expect("a list").push(sent);
+        }
         self.report.lock().expect("a report").push_str(text);
-        Ok(())
-    }
-
-    fn put_first(&mut self, summary: &str) -> io::Result<()> {
-        self.report.lock().expect("a report").insert_str(0, summary);
         Ok(())
     }
 }

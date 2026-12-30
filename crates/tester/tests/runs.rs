@@ -139,14 +139,15 @@ fn a_keyboard_with_another_firmware_is_only_read() {
 }
 
 #[test]
-fn the_report_starts_with_the_result_and_has_every_byte() {
+fn the_report_has_every_byte_and_ends_with_the_result() {
     let keyboard = keyboard([1, 3]);
     let bench = Bench::with(&keyboard);
     bench.test(|_, screen| yes(screen));
     let report = bench.report();
-    let start = "Summary\nRazer BlackWidow V4 (1532:0287)\n  the key lighting: the colors were right\n\nCommander tester ";
-    assert!(report.starts_with(start), "{report}");
-    assert!(report.ends_with("\n\nEnd of the report.\n"));
+    assert!(report.starts_with("Commander tester "), "{report}");
+    let end = "\n\nSummary\nRazer BlackWidow V4 (1532:0287)\n  the key lighting: the colors were \
+               right\n\nEnd of the report.\n";
+    assert!(report.ends_with(end), "{report}");
     let out = packets_in(&report, " sent feature report ");
     assert_eq!(out, sent(&keyboard));
     let back = packets_in(&report, " read feature report ");
@@ -486,6 +487,17 @@ fn nothing_is_sent_without_a_report() {
 }
 
 #[test]
+fn a_packet_waits_until_the_one_before_it_is_in_the_report() {
+    let keyboard = keyboard([1, 3]);
+    let mut bench = Bench::with(&keyboard);
+    bench.slow_report = true;
+    assert_eq!(bench.test(|_, screen| yes(screen)).code, 0);
+    let all = QUESTIONS + COLORS * 9;
+    let by_then = bench.sent_by_then.lock().expect("a list");
+    assert_eq!(*by_then, (1..=all).collect::<Vec<_>>());
+}
+
+#[test]
 fn nothing_more_is_sent_once_the_report_is_full() {
     let lines = {
         let bench = Bench::with(&keyboard([1, 3]));
@@ -502,7 +514,7 @@ fn nothing_more_is_sent_once_the_report_is_full() {
         let ends_early = "The test can't save its report anymore, so it ends here.";
         assert_eq!(screen.contains(ends_early), full < lines - 15, "{full}");
         let kept = bench.report().matches(" sent feature report ").count();
-        assert!(sent(&keyboard).len() <= kept + 2, "{full}");
+        assert!(sent(&keyboard).len() <= kept + 1, "{full}");
         assert!(bench.is_let_go());
     });
 }
