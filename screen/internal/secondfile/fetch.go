@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"slices"
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
@@ -143,7 +142,7 @@ func (f *File) get(ctx context.Context, tag string, s update.Second) error {
 	isAboutTheFile := isAbout(err, download)
 	switch {
 	case isAboutTheFile && errors.Is(err, fs.ErrExist):
-		return notSaved(errors.Join(err, forget(download)))
+		return notSaved(errors.Join(err, f.forget(download)))
 	case isAboutTheFile:
 		err = notSaved(err)
 	case err == nil:
@@ -151,7 +150,7 @@ func (f *File) get(ctx context.Context, tag string, s update.Second) error {
 	}
 	if rerr := remove(download); rerr != nil {
 		f.o.Logf("the download of %s is left for the next start: %v", s.Name, rerr)
-	} else if ferr := forget(download); ferr != nil {
+	} else if ferr := f.forget(download); ferr != nil {
 		f.o.Logf("the note of a download stays: %v", ferr)
 	}
 	return err
@@ -178,7 +177,7 @@ func (f *File) place(ctx context.Context, s update.Second, download string) erro
 		return nil
 	}
 	if !isThere(path) {
-		err = errors.Join(err, forget(path))
+		err = errors.Join(err, f.forget(path))
 	}
 	if !isThere(download) {
 		return fmt.Errorf("%w: %w", errGone, err)
@@ -194,7 +193,7 @@ func (f *File) clear(ctx context.Context, path string) error {
 	if err != nil {
 		return err
 	}
-	if slices.Contains(notes, path) {
+	if f.isAmong(notes, path) {
 		return f.patiently(ctx, func() error { return remove(path) })
 	}
 	aside, err := update.SpareName(path + oldSuffix)

@@ -22,7 +22,7 @@ const (
 
 func (f *File) note(path string) error {
 	return appdata.ChangeDevicesFiles(func(now []string) []string {
-		if slices.Contains(now, path) {
+		if slices.ContainsFunc(now, func(p string) bool { return strings.EqualFold(p, path) }) {
 			return now
 		}
 		now = append(now, path)
@@ -34,9 +34,15 @@ func (f *File) note(path string) error {
 	})
 }
 
-func forget(paths ...string) error {
+func (f *File) forget(paths ...string) error {
 	return appdata.ChangeDevicesFiles(func(now []string) []string {
-		return slices.DeleteFunc(now, func(p string) bool { return slices.Contains(paths, p) })
+		return slices.DeleteFunc(now, func(p string) bool { return f.isAmong(paths, p) })
+	})
+}
+
+func (f *File) isAmong(paths []string, path string) bool {
+	return slices.ContainsFunc(paths, func(p string) bool {
+		return p == path || filepath.Base(p) == filepath.Base(path) && f.isHere(p) && f.isHere(path)
 	})
 }
 
@@ -80,7 +86,7 @@ func (f *File) Tidy() {
 		}
 		gone = append(gone, path)
 	}
-	if err := forget(gone...); err != nil {
+	if err := f.forget(gone...); err != nil {
 		f.o.Logf("files that are gone stay noted: %v", err)
 	}
 }

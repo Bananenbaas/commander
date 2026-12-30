@@ -5,8 +5,14 @@ package secondfile
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
 	"testing"
+
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 )
 
 func TestTidyRemovesOnlyWhatIsNotedHere(t *testing.T) {
@@ -105,4 +111,62 @@ func TestNotesHaveALimit(t *testing.T) {
 	note(t, notes...)
 	b.Keep()
 	noted(t, append(notes[1:], b.at(ownName))...)
+}
+
+func TestANoteInAnotherSpellingOfTheFolder(t *testing.T) {
+	for name, spell := range map[string]func(t *testing.T, dir string) string{
+		"capitals": func(t *testing.T, dir string) string {
+			spelled := strings.ToUpper(dir)
+			if _, err := os.Stat(spelled); err != nil {
+				t.Skip("capitals make another folder here")
+			}
+			return spelled
+		},
+		"a link": func(t *testing.T, dir string) string {
+			link := filepath.Join(t.TempDir(), "link")
+			err := os.Symlink(dir, link)
+			if err != nil && runtime.GOOS == "windows" {
+				err = exec.Command("cmd", "/c", "mklink", "/J", link, dir).Run()
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			return link
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := newBench(t)
+			b.write(t, ownName, "half")
+			there := spell(t, b.dir)
+			note(t, filepath.Join(there, ownName), filepath.Join(there, ownName+".new"))
+			if got := b.Fetch(t.Context()); got != Fetched {
+				t.Errorf("Fetch = %q\n%s", got, b.log)
+			}
+			b.holds(t, map[string]string{ownName: ownData})
+			if got, err := appdata.LoadDevicesFiles(); err != nil || slices.ContainsFunc(got, func(p string) bool { return filepath.Base(p) != ownName }) {
+				t.Errorf("noted %q, %v: the download is gone", got, err)
+			}
+		})
+	}
+}
+
+func TestOneFileIsNotedOnceInCapitalsToo(t *testing.T) {
+	b := newBench(t)
+	spelled := filepath.Join(strings.ToUpper(b.dir), ownName)
+	b.write(t, ownName, ownData)
+	note(t, spelled)
+	b.Keep()
+	noted(t, spelled)
+}
+
+func TestANoteOfAnotherFolderSaysNothingHere(t *testing.T) {
+	b := newBench(t)
+	b.write(t, ownName, "mine")
+	other := filepath.Join(t.TempDir(), ownName)
+	note(t, other)
+	if got := b.Fetch(t.Context()); got != Fetched {
+		t.Errorf("Fetch = %q", got)
+	}
+	b.holds(t, map[string]string{ownName: ownData, ownName + ".old": "mine"})
+	noted(t, other, b.at(ownName))
 }

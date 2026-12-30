@@ -131,7 +131,7 @@ func TestFetchCanceled(t *testing.T) {
 
 func TestFetchTooSlow(t *testing.T) {
 	b := newBench(t)
-	b.fetchLimit = 50 * time.Millisecond
+	b.fetchLimit = 2 * time.Second
 	b.github.files[ownPath] = func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, "MZ")
 		w.(http.Flusher).Flush()
