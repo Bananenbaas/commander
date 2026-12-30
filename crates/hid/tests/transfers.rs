@@ -1,0 +1,207 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#![allow(clippy::unwrap_used)]
+
+mod toy;
+
+use std::sync::mpsc::{Receiver, channel};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use hid::border::{Course, Line};
+use hid::{Failure, Kind, Pace, Packet, Reports, SendError, Stop};
+use sim::{Fault, Pretend};
+use toy::DEVICE;
+
+const SHORT: Duration = Duration::from_millis(60);
+const LONG: Duration = Duration::from_secs(20);
+
+fn deck() -> Pretend {
+    let reports = Reports {
+        input: 4,
+        output: 3,
+        feature: 2,
+        ..Reports::default()
+    };
+    Pretend::new(DEVICE, 0, reports)
+}
+
+fn line(pretend: &Pretend, within: Duration, stop: &Stop) -> Line {
+    let reports = pretend.reports();
+    let pace = Pace {
+        pause: Duration::ZERO,
+        within,
+    };
+    Line::new(pretend.handle().unwrap(), reports, pace, stop)
+}
+
+fn output() -> Packet {
+    Packet::new(Kind::Output, vec![2, 7, 7])
+}
+
+fn feature() -> Packet {
+    Packet::new(Kind::Feature, vec![5, 1])
+}
+
+fn send(pretend: &Pretend, packet: Packet, course: Course) -> Receiver<Result<(), SendError>> {
+    let mut line = line(pretend, SHORT, &Stop::new());
+    let (tell, told) = channel();
+    thread::spawn(move || tell.send(line.send(&packet, course)));
+    told
+}
+
+fn still_waits<T>(told: &Receiver<T>) -> bool {
+    told.recv_timeout(SHORT * 4).is_err()
+}
+
+#[test]
+fn an_output_report_is_canceled_at_its_deadline() {
+    let pretend = deck();
+    pretend.fault_at(0, Fault::NoAnswer);
+    let mut line = line(&pretend, SHORT, &Stop::new());
+    let start = Instant::now();
+    let sent = line.send(&output(), Course::MayStop);
+    assert_eq!(sent, Err(SendError::NoAnswer));
+    assert!(start.elapsed() >= SHORT, "{:?}", start.elapsed());
+    assert_eq!(pretend.cancels(), 1);
+    assert_eq!(line.send(&output(), Course::MayStop), Ok(()));
+}
+
+#[test]
+fn a_stored_write_is_never_canceled_halfway() {
+    let pretend = deck();
+    pretend.fault_at(0, Fault::CancelNeverEnds);
+    let told = send(&pretend, output(), Course::ToTheEnd);
+    assert!(still_waits(&told));
+    assert_eq!(pretend.cancels(), 0);
+    pretend.let_go();
+    assert_eq!(told.recv_timeout(LONG), Ok(Ok(())));
+}
+
+#[test]
+fn a_feature_report_is_never_canceled() {
+    for course in [Course::MayStop, Course::ToTheEnd] {
+        let pretend = deck();
+        pretend.fault_at(0, Fault::CancelNeverEnds);
+        let told = send(&pretend, feature(), course);
+        assert!(still_waits(&told));
+        assert_eq!(pretend.cancels(), 0);
+        pretend.let_go();
+        assert_eq!(told.recv_timeout(LONG), Ok(Ok(())));
+    }
+}
+
+#[test]
+fn a_cancel_that_never_ends_keeps_the_thread_and_the_handle() {
+    let pretend = deck();
+    pretend.fault_at(0, Fault::CancelNeverEnds);
+    let told = send(&pretend, output(), Course::MayStop);
+    assert!(still_waits(&told));
+    assert_eq!((pretend.cancels(), pretend.open_handles()), (1, 1));
+    pretend.let_go();
+    assert_eq!(told.recv_timeout(LONG), Ok(Ok(())));
+}
+
+#[test]
+fn a_report_that_went_through_at_the_last_moment_counts_as_sent() {
+    let pretend = deck();
+    pretend.fault_at(0, Fault::DoneWhenCanceled);
+    let sent = line(&pretend, SHORT, &Stop::new()).send(&output(), Course::MayStop);
+    assert_eq!((sent, pretend.cancels()), (Ok(()), 1));
+}
+
+#[test]
+fn a_report_that_went_out_in_part_is_not_sent() {
+    let pretend = deck();
+    pretend.fault_at(0, Fault::ShortAnswer);
+    let sent = line(&pretend, SHORT, &Stop::new()).send(&output(), Course::MayStop);
+    assert_eq!(sent, Err(SendError::CutShort));
+}
+
+#[test]
+fn a_question_in_an_output_report_is_answered_by_an_input_report() {
+    let pretend = deck();
+    pretend.says(&[1, 0, 0, 0]);
+    pretend.says(&[1, 1, 0, 0]);
+    let mut line = line(&pretend, LONG, &Stop::new());
+    let (tell, told) = channel();
+    let device = pretend.clone();
+    thread::spawn(move || tell.send(line.ask(&output(), Course::MayStop)));
+    wait_for_a_packet(&device);
+    device.says(&[9, 9, 9, 9]);
+    assert_eq!(told.recv_timeout(LONG), Ok(Ok(vec![9, 9, 9, 9])));
+}
+
+#[test]
+fn a_question_that_nobody_answers_ends_at_the_deadline() {
+    let pretend = deck();
+    let mut line = line(&pretend, SHORT, &Stop::new());
+    let start = Instant::now();
+    let answer = line.ask(&output(), Course::MayStop);
+    assert_eq!(answer, Err(SendError::NoAnswer));
+    assert!(start.elapsed() >= SHORT);
+    pretend.says(&[4, 3, 2, 1]);
+    assert_eq!(pretend.open_handles(), 1);
+}
+
+#[test]
+fn a_stop_ends_a_read_at_once() {
+    let pretend = deck();
+    let stop = Stop::new();
+    let mut line = line(&pretend, LONG, &stop);
+    let (tell, told) = channel();
+    thread::spawn(move || tell.send(line.ask(&output(), Course::MayStop)));
+    assert!(still_waits(&told));
+    let start = Instant::now();
+    stop.stop();
+    assert_eq!(told.recv_timeout(LONG), Ok(Err(SendError::Stopped)));
+    assert!(start.elapsed() < LONG / 4);
+}
+
+#[test]
+fn unplugging_ends_a_read() {
+    let pretend = deck();
+    let mut line = line(&pretend, LONG, &Stop::new());
+    let (tell, told) = channel();
+    thread::spawn(move || tell.send(line.ask(&output(), Course::MayStop)));
+    assert!(still_waits(&told));
+    pretend.unplug();
+    let gone = SendError::Failed(Failure::Gone);
+    assert_eq!(told.recv_timeout(LONG), Ok(Err(gone)));
+}
+
+#[test]
+fn a_packet_of_another_length_than_the_collection_takes_is_not_sent() {
+    let pretend = deck();
+    let mut line = line(&pretend, SHORT, &Stop::new());
+    for packet in [
+        Packet::new(Kind::Output, vec![2, 7]),
+        Packet::new(Kind::Output, vec![2, 7, 7, 7]),
+        Packet::new(Kind::Output, Vec::new()),
+        Packet::new(Kind::Feature, vec![5, 1, 1]),
+    ] {
+        let other = Err(SendError::OtherLength);
+        assert_eq!(line.send(&packet, Course::MayStop), other);
+        let other = Err(SendError::OtherLength);
+        assert_eq!(line.ask(&packet, Course::MayStop), other);
+    }
+    assert_eq!(pretend.steps(), 0);
+}
+
+#[test]
+fn a_collection_without_reports_of_a_kind_takes_none() {
+    let pretend = Pretend::new(DEVICE, 0, Reports::default());
+    let mut line = line(&pretend, SHORT, &Stop::new());
+    let empty = Packet::new(Kind::Output, Vec::new());
+    let sent = line.send(&empty, Course::MayStop);
+    assert_eq!(sent, Err(SendError::OtherLength));
+    assert_eq!(pretend.steps(), 0);
+}
+
+fn wait_for_a_packet(pretend: &Pretend) {
+    let start = Instant::now();
+    while pretend.sent().is_empty() {
+        assert!(start.elapsed() < LONG / 2, "nothing was sent");
+        thread::yield_now();
+    }
+}

@@ -5,9 +5,12 @@ use crate::tree;
 pub const MAY_USE: &[(&str, &[&str])] = &[
     ("model", &["serde", "toml"]),
     ("hid", &["model"]),
+    ("sim", &["hid", "model"]),
     ("family-razer", &["hid", "model", "serde"]),
     ("standards", &[]),
 ];
+
+const ONLY_IN_TESTS: &[&str] = &["sim"];
 
 pub fn is_ours(name: &str) -> bool {
     MAY_USE.iter().any(|(known, _)| *known == name)
@@ -27,7 +30,12 @@ fn problems(name: &str, manifest: &str) -> Vec<String> {
             lints |= line == "workspace = true";
         } else if section.contains("dependencies") && !line.is_empty() {
             let used = line.strip_suffix(".workspace = true");
-            if !used.is_some_and(|used| section == "[dependencies]" && allowed.contains(&used)) {
+            let may = match section {
+                "[dependencies]" => allowed,
+                "[dev-dependencies]" => ONLY_IN_TESTS,
+                _ => &[],
+            };
+            if !used.is_some_and(|used| may.contains(&used)) {
                 found.push(format!("{name} may not use: {section} {line}"));
             }
         }
@@ -63,7 +71,10 @@ fn the_workspace_forbids_unsafe_code() {
 #[test]
 fn a_mistake_in_a_manifest_is_found() {
     let lints = "[lints]\nworkspace = true\n";
+    let sim = "sim.workspace = true\n";
     assert!(problems("model", lints).is_empty());
+    let for_tests = format!("[dev-dependencies]\n{sim}{lints}");
+    assert!(problems("family-razer", &for_tests).is_empty());
     for (name, manifest) in [
         ("model", String::new()),
         ("other", lints.to_string()),
@@ -72,6 +83,12 @@ fn a_mistake_in_a_manifest_is_found() {
             format!("[dependencies]\nhid.workspace = true\n{lints}"),
         ),
         ("hid", format!("[dependencies]\nserde = \"1\"\n{lints}")),
+        ("family-razer", format!("[dependencies]\n{sim}{lints}")),
+        (
+            "family-razer",
+            format!("[dev-dependencies]\ntoml.workspace = true\n{lints}"),
+        ),
+        ("hid", format!("[build-dependencies]\n{sim}{lints}")),
         (
             "hid",
             format!("[build-dependencies]\nmodel.workspace = true\n{lints}"),

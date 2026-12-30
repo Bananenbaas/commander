@@ -23,6 +23,7 @@ allow = [
     { crate = "family-razer" },
     { crate = "hid" },
     { crate = "model" },
+    { crate = "sim" },
     { crate = "standards" },
     { crate = "proc-macro2@=1.0.107" },
     { crate = "quote@=1.0.47" },

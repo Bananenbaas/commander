@@ -36,6 +36,10 @@ fn problems(path: &str, text: &str) -> Vec<String> {
     for word in OPENS_A_DEVICE.iter().filter(|word| text.contains(**word)) {
         wrong(&format!("has {word}"));
     }
+    let at_the_border = ["crates/hid/", "crates/sim/"];
+    if text.contains("border") && !at_the_border.iter().any(|start| path.starts_with(start)) {
+        wrong("goes around the port");
+    }
     let family = path.starts_with("crates/family-");
     let gate = family && path.ends_with("/src/gate.rs");
     if gate && (text.contains("packet::") || text.contains("::packet")) {
@@ -83,6 +87,9 @@ fn a_mistake_in_a_file_is_found() {
             "{more}"
         );
     }
+    let border = format!("// {LICENSE}\n\nuse hid::border;\n");
+    assert!(!problems(lib, &border).is_empty());
+    assert!(problems("crates/sim/src/lib.rs", &border).is_empty());
     assert!(!problems(gate, "impl Gate for X {}").is_empty());
     let long = format!("{good}{}", "let a = 1;\n".repeat(MOST_LINES));
     assert!(!problems(gate, &long).is_empty());
