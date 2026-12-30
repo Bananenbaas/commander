@@ -1095,7 +1095,6 @@
 
   var marks = window.CommanderMarks.create({ deviceOffer: deviceOffer, pluginOffers: pluginOffers, dot: function () { return attention.dot(); } });
   var svgEl = marks.svgEl;
-  var markSvg = marks.markSvg;
   var triangleMark = marks.triangleMark;
 
   var rowTips = window.CommanderRowTips.create(nav, el);
@@ -1120,63 +1119,19 @@
     return window.CommanderPluginUpdates.offers(stateNow(), plugins());
   }
 
+  var sideFoot = window.CommanderSideFoot.create({ el: el, str: str, run: run, noteLine: noteLine, marks: marks, state: stateNow, updateOffered: updateOffered });
   var sidebar = window.CommanderSidebar.create({
     el: el, str: str, nav: nav, state: stateNow, run: run, noteLine: noteLine, marks: marks, rowTips: rowTips, rowOrder: rowOrder, attention: attention,
     page: function () { return app.page; }, open: openPage,
     games: games, gameName: told.gameName, activeGame: told.activeGame, follower: follower,
     devices: sidebarDevices.shown, everyDeviceOff: told.everyDeviceOff, deviceName: deviceName, capitalFirst: capitalFirst, markOf: markOf,
-    update: updateNow, updateOffered: updateOffered, deviceOffer: deviceOffer, pluginOffers: pluginOffers, renderFoot: renderFoot
+    update: updateNow, updateOffered: updateOffered, deviceOffer: deviceOffer, pluginOffers: pluginOffers, renderFoot: sideFoot.renderFoot
   });
   var renderNav = sidebar.renderNav;
   var drawNavStatus = sidebar.drawNavStatus;
 
-  // The foot of the sidebar: GitHub's mark in the column of the marks, which
-  // opens Commander's page on GitHub (the openProject call; Commander has
-  // the address; its name is its hover text too, as the "+" of the
-  // profiles has), and Commander's version where the names start, with
-  // "update ready" beside it while an update is on offer. What does not fit
-  // is cut, and its title has it whole. Its nodes are made once, so a
-  // redraw keeps the focus on the mark.
-  var GITHUB_MARK = "M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z";
-  var UPDATE_READY = "update available";
-  var ON_GITHUB = "Commander on GitHub";
-  var foot = document.getElementById("foot");
-  var footLink = el("button", "foot-link");
-  footLink.type = "button";
-  footLink.setAttribute("aria-label", ON_GITHUB);
-  footLink.title = ON_GITHUB;
-  footLink.setAttribute("data-key", "foot:github");
-  footLink.appendChild(markSvg()).appendChild(svgEl("path", { d: GITHUB_MARK, fill: "currentColor" }));
-  footLink.addEventListener("click", function () {
-    run("openProject", "openProject", undefined, function () {});
-  });
-  var footVersion = el("span", "foot-version");
-  var footUpdate = el("span", "foot-update", UPDATE_READY);
-  footUpdate.title = UPDATE_READY;
-  if (foot) {
-    foot.appendChild(footLink);
-    foot.appendChild(footVersion);
-    foot.after(noteLine("openProject"));
-  }
-
   var sideWidth = window.CommanderSideWidth.create(call, setSettings);
 
-  function renderFoot() {
-    if (!foot) {
-      return;
-    }
-    var version = str((stateNow() || {}).version);
-    if (footVersion.textContent !== version) {
-      footVersion.textContent = version;
-      footVersion.title = version;
-    }
-    var offer = updateOffered();
-    if (offer && !footUpdate.isConnected) {
-      foot.appendChild(footUpdate);
-    } else if (!offer && footUpdate.isConnected) {
-      footUpdate.remove();
-    }
-  }
   // Pages
 
   function head(title, lead) {

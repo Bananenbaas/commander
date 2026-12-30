@@ -35,8 +35,13 @@ What the scripts of the window need you to know. Scripts without a section here 
 - A click only says which page the user wants. `openPage` in `app.js` asks about unsaved changes and opens it. Help is no page and never the current row.
 - A row says no state in words. Its popover (`rowtips.js`) does, and a screen reader hears it after the name, without the name of the device when the line starts with it. The word "active" follows the name of the active game profile in the same way.
 
-## status.js
-- `renderTop` draws the status under the sidebar. Only a screen reader hears it, except for `NO_COMMANDER`, which shows. The page itself uses the same words while there is no state.
+## sidefoot.js
+
+- The foot has GitHub's mark, which makes the `openProject` call, and Commander's version, with "update available" beside it while an update is on offer. Commander has the address of the page; the window names none.
+- The foot is made once, before the first answer, so a redraw keeps the focus on the mark. `renderFoot` changes only what is different.
+- What doesn't fit is cut, and shows whole on hover.
+
+## status.js- `renderTop` draws the status under the sidebar. Only a screen reader hears it, except for `NO_COMMANDER`, which shows. The page itself uses the same words while there is no state.
 - Without the KB7 in the window the status is the game profile that is active on the device that follows, and nothing while no device follows.
 - While Commander leaves the KB7 alone, the status is Commander's own line, without a green dot.
 - The text changes only when it is another one, so a redraw isn't announced.

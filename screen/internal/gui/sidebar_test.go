@@ -271,11 +271,11 @@ func TestSidebarFoot(t *testing.T) {
 		t.Error("index.html has no foot under the status at the end of the sidebar")
 	}
 	for _, text := range []string{"update available", "Commander on GitHub"} {
-		if got := literals(t, "app.js", text); got != 1 {
-			t.Errorf("app.js has the text %q %d times, want 1", text, got)
+		if got := literals(t, "sidefoot.js", text); got != 1 {
+			t.Errorf("sidefoot.js has the text %q %d times, want 1", text, got)
 		}
 	}
-	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	js := inCreate(t, "sidefoot.js")
 	for _, want := range []string{
 		`var footLink = el("button", "foot-link");`,
 		// One text names the mark and is its hover text.
@@ -284,15 +284,17 @@ func TestSidebarFoot(t *testing.T) {
 		`footLink.title = ON_GITHUB;`,
 		`run("openProject", "openProject", undefined, function () {});`,
 		`footUpdate.title = UPDATE_READY;`,
-		// An update found in the background reaches the foot and the row.
-		"if (m.event === \"update\" && m.data && typeof m.data === \"object\") {\n        setUpdate(m.data);\n        if (app.started) {\n          render();",
 	} {
 		if !strings.Contains(js, want) {
-			t.Errorf("app.js lacks %s", want)
+			t.Errorf("sidefoot.js lacks %s", want)
 		}
 	}
-	if got := strings.Count(js, `run("openProject"`); got != 1 {
-		t.Errorf("app.js makes the openProject call %d times, want 1", got)
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	if !strings.Contains(app, "if (m.event === \"update\" && m.data && typeof m.data === \"object\") {\n        setUpdate(m.data);\n        if (app.started) {\n          render();") {
+		t.Error("an update found in the background does not reach the foot and the row")
+	}
+	if got := strings.Count(js+app, `run("openProject"`); got != 1 {
+		t.Errorf("the window makes the openProject call %d times, want 1", got)
 	}
 	fn := sidebarFunc(t, js, "renderFoot")
 	for _, want := range []string{
