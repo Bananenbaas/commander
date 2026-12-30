@@ -3,8 +3,11 @@
 
 (function () {
   var still = new CSSStyleSheet();
-  still.replaceSync("*, *::before, *::after, *::backdrop { animation: none !important; transition: none !important; caret-color: transparent !important; }");
+  still.replaceSync("*, *::before, *::after, *::backdrop { animation: none !important; transition: none !important; caret-color: transparent !important; caret-animation: manual !important; }");
   document.adoptedStyleSheets = [still];
+  document.addEventListener("DOMContentLoaded", function () {
+    document.documentElement.spellcheck = false;
+  });
 
   function frame() {
     return new Promise(function (resolve) {

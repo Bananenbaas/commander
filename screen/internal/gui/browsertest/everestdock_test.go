@@ -103,10 +103,10 @@ func TestEverestDockPictures(t *testing.T) {
 	same(t, "the one turned on", p.dials()[0], "Menu: Volume / 5")
 	p.chooses(keyed("everest:menuColor"), "#ff0000")
 	same(t, "the color", p.attribute("#main .evdial .evmark", "stroke"), "#FF0000")
-	for value, name := range map[string]string{
+	for value, name := range byName(map[string]string{
 		"stopwatch": "Stopwatch", "timer": "Timer", "volume": "Volume", "brightness": "Brightness", "cpu": "CPU", "gpu": "GPU",
 		"disk": "Disk", "internet": "Internet", "memory": "Memory", "picture": "Picture on the dock",
-	} {
+	}) {
 		p.chooses(keyed("everest:screensaverShows"), value)
 		same(t, value, p.dials()[1], "Screensaver: "+name+" / 0")
 		p.pluginFact("an icon for "+value, `document.querySelectorAll("#main .evdial:last-child .evshows path").length > 0`)
@@ -288,7 +288,7 @@ func TestEverestDockKeepsTheProfiles(t *testing.T) {
 		same(t, "the row on Lighting", strings.Join(row, ", "), "Desktop, Space Trader now shown, Deep Dive, Music")
 		p.visitTab("everest", "everest:dock")
 		same(t, "the row on Media dock", p.profileRow(), row)
-		for what, now := range p.heading() {
+		for what, now := range byName(p.heading()) {
 			same(t, what+" on Media dock", now, was[what])
 		}
 		p.click(keyed("everest:game:profiles/music.toml"))

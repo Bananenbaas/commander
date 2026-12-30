@@ -31,7 +31,7 @@ func TestLineOfAPlacementInView(t *testing.T) {
 	alongside(t)
 	profiles := map[string]string{"kb7": "profile:0", "displaypad": "displaypad:game:desktop"}
 	for _, on := range buttonPages[:2] {
-		for how, modifiers := range map[string]int{"move": 0, "copy": withCtrl} {
+		for how, modifiers := range byName(map[string]int{"move": 0, "copy": withCtrl}) {
 			t.Run(on.name+", "+how, func(t *testing.T) {
 				t.Parallel()
 				p := open(t, screen{width: 900, height: 600})
@@ -72,7 +72,7 @@ func TestFailedDragOntoAProfileInView(t *testing.T) {
 	alongside(t)
 	profiles := map[string]string{"kb7": "profile:0", "displaypad": "displaypad:game:desktop"}
 	for _, on := range buttonPages[:2] {
-		for how, modifiers := range map[string]int{"move": 0, "copy": withCtrl} {
+		for how, modifiers := range byName(map[string]int{"move": 0, "copy": withCtrl}) {
 			t.Run(on.name+", "+how, func(t *testing.T) {
 				t.Parallel()
 				p := open(t, screen{width: 900, height: 600})

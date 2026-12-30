@@ -85,7 +85,7 @@ func TestWhatAPartGets(t *testing.T) {
 		return { refresh: function () { testLog.push([ctx.errors("action"), ctx.errors("action", 0), ctx.errors("mode")].join("/")); } };
 	})`, nil)
 	clicking(at(3), changeDoes)(p)
-	for script, want := range map[string]string{
+	for script, want := range byName(map[string]string{
 		`[ctx.place, ctx.isNew, ctx.device.id, typeof ctx.api.call, typeof ctx.pictures.get, typeof ctx.words.popup.save]`: `[{"page":1,"position":3},false,"kb7","function","function","string"]`,
 		`ctx.step()`:                   `3`,
 		`ctx.states()`:                 `["Radio"]`,
@@ -93,7 +93,7 @@ func TestWhatAPartGets(t *testing.T) {
 		`Array.isArray(ctx.plugins())`: `true`,
 		`ctx.work.steps`:               `[{"keys":["LAlt","R"]},{"state":"Radio"}]`,
 		`[ctx.button().title, ctx.button().position, ctx.list().length, ctx.list()[3].title]`: `["Radio",3,9,"Radio"]`,
-	} {
+	}) {
 		same(t, script, ask(p, script), want)
 	}
 	p.log()
@@ -582,7 +582,7 @@ func TestLayoutOfThePopup(t *testing.T) {
 		},
 	}
 	for _, theme := range themes {
-		for name, do := range cases {
+		for name, do := range byName(cases) {
 			t.Run(name+" "+theme, func(t *testing.T) {
 				t.Parallel()
 				s := screen{theme: theme, width: 1150, height: 950}

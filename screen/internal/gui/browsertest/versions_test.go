@@ -78,7 +78,7 @@ func TestCallsAreCompared(t *testing.T) {
 		return out
 	}
 	why := knownCallOrder[0].why
-	for name, c := range map[string]struct {
+	for name, c := range byName(map[string]struct {
 		before, after []made
 		want          string
 		known         []string
@@ -94,7 +94,7 @@ func TestCallsAreCompared(t *testing.T) {
 		"known, then a loss": {list("gameProfile 1", "defaults 1", "c 1"), list("defaults 1", "gameProfile 1"), `"c 1" does not go out`, []string{why}},
 		"the other way":      {list("defaults 1", "gameProfile 1"), list("gameProfile 1", "defaults 1"), `"gameProfile 1" goes out instead of "defaults 1"`, nil},
 		"past another call":  {list("b 1", "defaults 1"), list("defaults 1", "b 1"), `"defaults 1" goes out instead of "b 1"`, nil},
-	} {
+	}) {
 		t.Run(name, func(t *testing.T) {
 			what, known := compareCalls(c.before, c.after)
 			same(t, "the difference", what, c.want)
@@ -134,7 +134,7 @@ func TestElementsAreCompared(t *testing.T) {
 	words := func(s string) *part { return &part{Text: s} }
 	save, discard := element("button", "save", ""), element("button", "discard", "")
 	before := lookOf(t, "1", element("body", "", "", save, discard, element("p", "", "", words("Saved"))))
-	for name, c := range map[string]struct {
+	for name, c := range byName(map[string]struct {
 		focus string
 		parts []*part
 		want  []string
@@ -147,7 +147,7 @@ func TestElementsAreCompared(t *testing.T) {
 		"one gone":      {"1", []*part{save, element("p", "", "", words("Saved"))}, []string{"elements: button#discard is gone from body"}},
 		"one new":       {"1", []*part{save, element("span", "", ""), discard, element("p", "", "", words("Saved"))}, []string{"elements: span is new in body"}},
 		"another order": {"2", []*part{discard, save, element("p", "", "", words("Saved"))}, []string{"elements: button#save is gone from body", "elements: button#save is new in body"}},
-	} {
+	}) {
 		t.Run(name, func(t *testing.T) {
 			d := &differences{}
 			for range 2 {
@@ -166,7 +166,7 @@ func TestElementsAreCompared(t *testing.T) {
 func TestFocusIsCompared(t *testing.T) {
 	place := func() *part { return &part{Tag: "button", Attrs: map[string]string{"class": "bplace"}} }
 	panel := func(places ...*part) *part { return element("body", "", "", element("div", "tabpanel", "", places...)) }
-	for name, c := range map[string]struct {
+	for name, c := range byName(map[string]struct {
 		was, is       string
 		before, after *part
 		want          []string
@@ -178,7 +178,7 @@ func TestFocusIsCompared(t *testing.T) {
 		"moved by a new one": {"2", "3", panel(place()), panel(element("p", "", ""), place()), []string{"elements: p is new in div#tabpanel"}},
 		"another id": {"2", "2", panel(element("button", "save", "")), panel(element("button", "keep", "")),
 			[]string{`elements: id of button#keep in div#tabpanel was "save", is "keep"`}},
-	} {
+	}) {
 		t.Run(name, func(t *testing.T) {
 			d := &differences{}
 			if err := d.compare("here", lookOf(t, c.was, c.before), lookOf(t, c.is, c.after)); err != nil {
@@ -236,7 +236,7 @@ func TestPicturesAreCompared(t *testing.T) {
 		}
 		return out.Bytes()
 	}
-	for name, c := range map[string]struct {
+	for name, c := range byName(map[string]struct {
 		after []byte
 		want  []image.Rectangle
 	}{
@@ -245,7 +245,7 @@ func TestPicturesAreCompared(t *testing.T) {
 		"close by":     {picture(100, image.Pt(7, 7), image.Pt(8, 8)), []image.Rectangle{image.Rect(7, 7, 9, 9)}},
 		"far apart":    {picture(100, image.Pt(0, 0), image.Pt(50, 0)), []image.Rectangle{image.Rect(0, 0, 1, 1), image.Rect(50, 0, 51, 1)}},
 		"another size": {picture(120), []image.Rectangle{image.Rect(0, 0, 120, 40)}},
-	} {
+	}) {
 		t.Run(name, func(t *testing.T) {
 			got, err := changedRegions(picture(100), c.after)
 			if err != nil {

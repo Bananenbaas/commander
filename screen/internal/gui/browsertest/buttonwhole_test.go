@@ -43,7 +43,7 @@ func (p *page) savedButton(position int, want object) {
 	}
 	for _, one := range p.sentButtons() {
 		if one["position"] == any(float64(position)) && one["page"] == any(1.0) {
-			for key, v := range want {
+			for key, v := range byName(want) {
 				same(p.t, key+" of the button that is saved", text(p.t, one[key]), text(p.t, v))
 			}
 			return

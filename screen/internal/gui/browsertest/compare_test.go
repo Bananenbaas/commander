@@ -207,7 +207,7 @@ func (w web) resource(address string) (status int, kind string, body []byte) {
 
 func (w web) with(changes map[string]func(string) string) web {
 	out := maps.Clone(w)
-	for name, change := range changes {
+	for name, change := range byName(changes) {
 		out[name] = []byte(change(string(w[name])))
 	}
 	return out

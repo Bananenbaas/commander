@@ -41,7 +41,7 @@ func (p *page) work(script string) string {
 
 func TestEveryButtonComesBackUnchanged(t *testing.T) {
 	p := open(t, screen{})
-	for name, change := range map[string]string{
+	for name, change := range byName(map[string]string{
 		"nothing":                         `{}`,
 		"no steps and no text":            `{"title":"","steps":[]}`,
 		"a label":                         `{"label":"View"}`,
@@ -73,7 +73,7 @@ func TestEveryButtonComesBackUnchanged(t *testing.T) {
 		"a step without a form":           `{"steps":[{}]}`,
 		"arguments":                       `{"steps":[{"run":"a.exe","args":["two words","x"]}]}`,
 		"a field of a later version":      `{"later":{"deep":[1,2]}}`,
-	} {
+	}) {
 		if got := p.work(`after(` + change + `, function () {})`); got != "{}" {
 			t.Errorf("%s came back with %s", name, got)
 		}
@@ -90,7 +90,7 @@ func TestEveryButtonComesBackUnchanged(t *testing.T) {
 
 func TestWhatAButtonIsWorkedOnAs(t *testing.T) {
 	p := open(t, screen{})
-	for script, want := range map[string]string{
+	for script, want := range byName(map[string]string{
 		`(function (w) { return [w.show, w.text, w.color, w.when, w.confirmMs, w.steps, w.by]; }(W.begin(null, at, d)))`: `["","","#00AAFF","press",0,[],{"text":"","name":"","symbol":"","steps":""}]`,
 		`begin({}).show`:    `"text"`,
 		`begin(gauge).show`: `"plugin"`,
@@ -115,14 +115,14 @@ func TestWhatAButtonIsWorkedOnAs(t *testing.T) {
 		`[W.showsSomething(begin({ title: "", symbol: "a.png" })), W.showsSomething(begin(gauge)), W.showsSomething(begin(image))]`:              `[true,true,true]`,
 		`[{}, { symbol: "a.png" }].map(function (more) { return W.showsSomething(begin(Object.assign({}, gauge, { pluginText: "" }, more))); })`: `[false,true]`,
 		`["plugin", "picture"].map(function (s) { return W.showsSomething(Object.assign(begin({}), { show: s })); })`:                            `[false,false]`,
-	} {
+	}) {
 		same(t, script, p.work(script), want)
 	}
 }
 
 func TestChangedWorkAsAButton(t *testing.T) {
 	p := open(t, screen{})
-	for script, want := range map[string]string{
+	for script, want := range byName(map[string]string{
 		`after({}, function (w) { w.text = "Lights"; })`:                                                                                 `{"title":"Lights"}`,
 		`after({ symbol: "a.png" }, function (w) { w.show = "picture"; w.picture.path = "b.png"; })`:                                     `{"title":"","symbol":"","picture":"b.png"}`,
 		`after(image, function (w) { w.show = "text"; })`:                                                                                `{"picture":"","pictureZoom":null,"pictureX":null,"pictureY":null}`,
@@ -146,7 +146,7 @@ func TestChangedWorkAsAButton(t *testing.T) {
 		`after({}, function (w) { w.steps = [{ state: "Radio" }]; })`:                                                                    `{"steps":[],"state":"Radio"}`,
 		`after({ state: "Radio" }, function (w) { w.steps.pop(); })`:                                                                     `{"state":""}`,
 		`(function (w) { w.symbol = "a.png"; return W.finish(w, d).symbol; }(W.begin(null, at, d)))`:                                     `"a.png"`,
-	} {
+	}) {
 		same(t, script, p.work(script), want)
 	}
 	same(t, "a value on a device that shows none", p.work(`(function (w) {
@@ -156,7 +156,7 @@ func TestChangedWorkAsAButton(t *testing.T) {
 
 func TestTidyWork(t *testing.T) {
 	p := open(t, screen{})
-	for script, want := range map[string]string{
+	for script, want := range byName(map[string]string{
 		`tidied({ hold: true }, function () {})`:                                                               `["while",0]`,
 		`tidied({ hold: true }, function (w) { w.steps.push({ waitMs: 5 }); })`:                                `["press",0]`,
 		`tidied({ hold: true }, function (w) { w.steps.push({ state: "Radio" }); })`:                           `["while",0]`,
@@ -166,7 +166,7 @@ func TestTidyWork(t *testing.T) {
 		`tidied({ confirmMs: 1500 }, function (w) { w.steps = []; })`:                                          `["press",0]`,
 		`tidied({ confirmMs: 1500 }, function (w) { var s = w.steps; w.steps = []; W.tidy(w); w.steps = s; })`: `["after",1500]`,
 		`tidied({ hold: true }, function (w) { var s = w.steps; w.steps = []; W.tidy(w); w.steps = s; })`:      `["while",0]`,
-	} {
+	}) {
 		same(t, script, p.work(script), want)
 	}
 }

@@ -64,14 +64,14 @@ func TestAProfileThatGoesDuringADrag(t *testing.T) {
 
 func TestPlacesThatChangeDuringADrag(t *testing.T) {
 	moved := map[string]any{"Deep Dive": 4, "Space Trader": 2}
-	for name, c := range map[string]struct {
+	for name, c := range byName(map[string]struct {
 		to   int
 		want string
 	}{
 		"onto a free place":             {4, "1 Desktop shown, 2 +, 3 Space Trader, 4 Deep Dive, 5 +"},
 		"onto a profile that moved too": {2, "1 Desktop shown, 2 +, 3 Deep Dive, 4 +, 5 Space Trader"},
 		"onto a place taken meanwhile":  {5, "1 Desktop shown, 2 +, 3 Space Trader, 4 +, 5 Deep Dive"},
-	} {
+	}) {
 		t.Run(name, func(t *testing.T) {
 			p := open(t, screen{state: "away"})
 			p.dragRow(chip(3), p.middle(chip(c.to)), func() { p.placesBecome(moved) })
@@ -191,13 +191,13 @@ func TestNothingChangesWhileThePlacesAreSaved(t *testing.T) {
 }
 
 func TestAChangeBeforeTheLateAnswerOfAMove(t *testing.T) {
-	for name, c := range map[string]struct {
+	for name, c := range byName(map[string]struct {
 		tab, call string
 		change    func(*page)
 	}{
 		"lighting": {"lighting", "saveDeviceLight", nudging(brightness)},
 		"buttons":  {"buttons", "saveDeviceProfile", func(p *page) { p.deleteAt(0) }},
-	} {
+	}) {
 		t.Run(name, func(t *testing.T) {
 			p := open(t, screen{})
 			p.visitTab("kb7", c.tab)

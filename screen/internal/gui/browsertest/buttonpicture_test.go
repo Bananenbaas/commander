@@ -165,7 +165,7 @@ func TestValueOverAPicture(t *testing.T) {
 
 func TestCropNumbers(t *testing.T) {
 	p := open(t, screen{})
-	for script, want := range map[string]string{
+	for script, want := range byName(map[string]string{
 		"C.fraction(0.12345)":                              `0.123`,
 		"[C.fraction(-1), C.fraction(2), C.fraction('x')]": `[0,1,0]`,
 		"C.titlePlace({ titleX: null, titleY: null })":     `{"x":0.5,"y":0.8783783783783784}`,
@@ -182,7 +182,7 @@ func TestCropNumbers(t *testing.T) {
 		"C.stepOfZoom({ w: 1, h: 1, spaceW: 1, spaceH: 1, fill: 1, max: 1 }, 2)":                                                                      `0`,
 		"[C.fillZoom(wide), C.fillZoom(key), C.fillZoom(tiny)]":                                                                                       `[2.085,2,1]`,
 		"C.ZOOM_STEPS": `1000`,
-	} {
+	}) {
 		var got string
 		p.js(`(function (C) {
 			var wide = `+text(t, wideFrame)+`, key = `+text(t, keyFrame)+`;
@@ -525,7 +525,7 @@ func TestWhereThePreviewIsDragged(t *testing.T) {
 
 func TestStateDuringADragOnThePreview(t *testing.T) {
 	alongside(t)
-	for name, more := range map[string]object{"the text": nil, "the picture": aPicture(object{"pictureZoom": 3})} {
+	for name, more := range byName(map[string]object{"the text": nil, "the picture": aPicture(object{"pictureZoom": 3})}) {
 		t.Run(name, func(t *testing.T) {
 			p := openStage(t, false, more)
 			p.dragBy(stage, 28.9, 0, func() {
@@ -778,7 +778,7 @@ func TestLayoutOfThePicture(t *testing.T) {
 		}},
 	}
 	for _, theme := range themes {
-		for name, c := range cases {
+		for name, c := range byName(cases) {
 			t.Run(name+" "+theme, func(t *testing.T) {
 				t.Parallel()
 				p := openStage(t, c.onPad, c.more)

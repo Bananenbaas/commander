@@ -156,7 +156,7 @@ func TestRoomOfTheSidebarsOrder(t *testing.T) {
 	for _, theme := range themes {
 		for _, width := range []int{900, 1440, 1920} {
 			for _, sidebar := range []int{232, 480} {
-				for name, s := range map[string]screen{"": {}, " long names": {named: true, setup: longProfiles()}} {
+				for name, s := range byName(map[string]screen{"": {}, " long names": {named: true, setup: longProfiles()}}) {
 					setup := object{"settings": object{"sideWidth": sidebar}}
 					for answer, change := range s.setup {
 						setup[answer] = change

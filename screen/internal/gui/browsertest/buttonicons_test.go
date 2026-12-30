@@ -349,8 +349,8 @@ func TestLayoutOfMoreIcons(t *testing.T) {
 			clicking(fromAll("sc/speed"))(p)
 		}},
 	}
-	for name, c := range cases {
-		for device, on := range bothDevices {
+	for name, c := range byName(cases) {
+		for device, on := range byName(bothDevices) {
 			for _, theme := range themes {
 				t.Run(strings.Join([]string{name, device, theme}, " "), func(t *testing.T) {
 					t.Parallel()

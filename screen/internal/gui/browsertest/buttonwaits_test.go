@@ -597,7 +597,7 @@ func TestPlacedOnAnotherDevice(t *testing.T) {
 
 func TestDraftOfWaitingChanges(t *testing.T) {
 	p := open(t, screen{})
-	for script, want := range map[string]string{
+	for script, want := range byName(map[string]string{
 		`names(D.rebase([a, b, c], [a, x(b, "Mine"), c], [x(a, "Theirs"), b]))`:                    `["1:0 Theirs","1:1 Mine"]`,
 		`names(D.rebase([a, b], [b], [a, b, c]))`:                                                  `["1:1 B","2:0 C"]`,
 		`names(D.rebase([a], [a, b], [a, c]))`:                                                     `["1:0 A","1:1 B","2:0 C"]`,
@@ -616,7 +616,7 @@ func TestDraftOfWaitingChanges(t *testing.T) {
 			`[3,"Enter a wait of 1 to 60000 ms."],[4,"Enter the program to start, or browse for it."],[5,"Enter the website, file, or folder to open."]]`,
 		`D.pageChecks([x(a, "", { steps: [], plugin: "gauges" })])`:                                                                    `[]`,
 		`D.pageChecks([x(c, "", { steps: [] }), x(b, "", { steps: [] })]).map(function (e) { return [e.page, e.position, e.field]; })`: `[[1,1,"action"],[2,0,"action"]]`,
-	} {
+	}) {
 		var got string
 		p.js(`(function () {
 			var D = window.CommanderButtonDraft;
@@ -658,7 +658,7 @@ func TestPlaceOfTheDeleteButton(t *testing.T) {
 				if remove.Bottom > large.Bottom+0.6 {
 					t.Errorf("%sDelete ends %.1f px under the preview", where, remove.Bottom-large.Bottom)
 				}
-				for name, one := range map[string]side{"Copy to": copies, "Move to": moves, "Delete": remove} {
+				for name, one := range byName(map[string]side{"Copy to": copies, "Move to": moves, "Delete": remove}) {
 					near(t, where+"between the preview and "+name, one.Left-large.Right, 16)
 					near(t, where+"the height of "+name, one.Bottom-one.Top, 30)
 					if page := p.side(".bpage"); one.Right > page.Right {
@@ -759,7 +759,7 @@ func TestLayoutOfWaitingChanges(t *testing.T) {
 		},
 	}
 	for _, theme := range themes {
-		for name, do := range cases {
+		for name, do := range byName(cases) {
 			for _, size := range []struct{ width, height int }{{1150, 950}, {900, 600}} {
 				t.Run(fmt.Sprint(name, " ", theme, " ", size.width), func(t *testing.T) {
 					t.Parallel()

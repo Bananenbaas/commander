@@ -17,7 +17,7 @@ const atDuring = `[data-key="pop:when:while"]`
 func TestTypedWhileTheFileDialogIsOpen(t *testing.T) {
 	fields := map[string]string{"program": ofStep("program", 2), "file": ofStep("target", 3), "folder": ofStep("target", 3)}
 	alongside(t)
-	for name, c := range browses() {
+	for name, c := range byName(browses()) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			p := stepsOpen(t, screen{}, everyStep())
@@ -61,7 +61,7 @@ func TestHoldingThatGoesOnByItselfInView(t *testing.T) {
 	const howLong = ".bruns > .bfield:nth-child(2)"
 	alongside(t)
 	for _, size := range []struct{ width, height, steps int }{{900, 600, 2}, {1150, 950, 6}} {
-		for name, begin := range map[string]func(*page){
+		for name, begin := range byName(map[string]func(*page){
 			"another step": func(p *page) { clicking(addStep, scGroup("Danger zone"), scLine("eject"))(p) },
 			"another action": func(p *page) {
 				clicking(addStep, scGroup("Flight"), scLine("autoland"))(p)
@@ -71,7 +71,7 @@ func TestHoldingThatGoesOnByItselfInView(t *testing.T) {
 				p.press("Enter", 0)
 				p.forward(time.Second)
 			},
-		} {
+		}) {
 			t.Run(fmt.Sprint(name, " ", size.width), func(t *testing.T) {
 				t.Parallel()
 				var steps []object

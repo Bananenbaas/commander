@@ -51,10 +51,10 @@ func (p *page) noticeForms() []noticeForm {
 
 func TestOneFormOfANotice(t *testing.T) {
 	alongside(t)
-	for kind, names := range map[string][]string{
+	for kind, names := range byName(map[string][]string{
 		"triangle": {"KB7 not responding", "KB7 used by Swarm II", "G703 controlled by G HUB", "G703 not readable", "DisplayPad used by Base Camp, service off", "DisplayPad did not take the pictures", "motherboard used by RGB Fusion"},
 		"ring":     {"KB7 not connected", "G703 not connected", "DisplayPad not connected", "motherboard not connected"},
-	} {
+	}) {
 		for _, theme := range themes {
 			t.Run(kind+" "+theme, func(t *testing.T) {
 				t.Parallel()

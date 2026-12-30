@@ -443,7 +443,7 @@ func TestButtonSigns(t *testing.T) {
 
 func TestButtonDraft(t *testing.T) {
 	p := open(t, screen{})
-	for script, want := range map[string]string{
+	for script, want := range byName(map[string]string{
 		`D.hasPlace(d, 1, 11)`:                                          `true`,
 		`D.hasPlace(d, 1, 12)`:                                          `false`,
 		`D.hasPlace(d, 1, -1)`:                                          `false`,
@@ -464,7 +464,7 @@ func TestButtonDraft(t *testing.T) {
 		`D.splitArgs(D.joinArgs(["a", "b c", "", 'd"e', '"', '""', 'C:\\x y\\', ' " ']))`: `["a","b c","","d\"e","\"","\"\"","C:\\x y\\"," \" "]`,
 		`D.splitArgs('--x="" "a b')`:                                                      `["--x=","a b"]`,
 		`D.joinArgs(null)`:                                                                `""`,
-	} {
+	}) {
 		var got string
 		p.js(`(function () {
 			var D = window.CommanderButtonDraft;

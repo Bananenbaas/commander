@@ -51,20 +51,20 @@ func (p *page) checkQuestionMarks(t *testing.T, where string) int {
 
 func TestQuestionMarksOpenByKeyboard(t *testing.T) {
 	p := open(t, screen{width: 1150, height: 950})
-	for page, tabs := range map[string]map[string]int{
+	for page, tabs := range byName(map[string]map[string]int{
 		"desktop": {"": 3}, aGame: {"": 3}, "new": {"": 3},
 		"kb7":        {"lighting": 1},
 		"displaypad": {"displaypad:buttons": 1, "displaypad:screen": 1, "displaypad:advanced": 1},
 		"g703":       {"g703:lighting": 1, "g703:advanced": 1},
 		"settings":   {"Settings:general": 2},
-	} {
-		for tab, want := range tabs {
+	}) {
+		for tab, want := range byName(tabs) {
 			p.visitTab(page, tab)
 			same(t, "the question marks on "+page+" "+tab, p.checkQuestionMarks(t, page+" "+tab), want)
 		}
 	}
 	p.openLayers()
-	for n, want := range map[int]int{1: 2, 2: 2, 3: 1, 4: 1} {
+	for n, want := range byName(map[int]int{1: 2, 2: 2, 3: 1, 4: 1}) {
 		p.selectLayer(n)
 		same(t, fmt.Sprint("the question marks with layer ", n), p.checkQuestionMarks(t, fmt.Sprint("layer ", n)), want)
 	}

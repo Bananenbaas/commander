@@ -51,7 +51,7 @@ func (p *page) json(script string) string {
 func TestOffersOfThePlugins(t *testing.T) {
 	p := open(t, screen{})
 	p.js(testOffers, nil)
-	for script, want := range map[string]string{
+	for script, want := range byName(map[string]string{
 		`sets([entry("a", "G"), entry("b"), entry("c", "G"), entry("d")])`:                                                                      `["p - [b=Nb; d=Nd] G [a=Na; c=Nc]"]`,
 		`sets([entry("a", "G"), entry("b", "H"), entry("c", "G")])`:                                                                             `["p G [a=Na; c=Nc] H [b=Nb]"]`,
 		`sets([entry("a", "G", "S", "On"), entry("b", "G"), entry("c", "G", "S", "Off")])`:                                                      `["p G [a=S(a=On, c=Off); b=Nb]"]`,
@@ -62,7 +62,7 @@ func TestOffersOfThePlugins(t *testing.T) {
 		`sets([entry("a", "G", "S", "On"), entry("b", "G", "S", "On"), entry("c", "G", "S", "Off")])`:                                           `["p G [a=S(a=On, c=Off); b=Nb]"]`,
 		`sets([entry("a", "G", "S", "Next", { relative: true }), entry("b", "G", "S", "Left")])`:                                                `["p G [a=S(a=Next steps, b=Left)]"]`,
 		`sets([entry("a", "constructor", "toString", "valueOf"), entry("b", "constructor", "toString", "__proto__"), entry("c", "__proto__")])`: `["p constructor [a=toString(a=valueOf, b=__proto__)] __proto__ [c=Nc]"]`,
-	} {
+	}) {
 		same(t, script, p.json(script), want)
 	}
 	same(t, "what a line has", p.json(`CommanderOffers.sets(offering([
@@ -77,14 +77,14 @@ func TestOffersOfThePlugins(t *testing.T) {
 func TestOffersOfPluginsThatDoNotRun(t *testing.T) {
 	p := open(t, screen{})
 	p.js(testOffers, nil)
-	for script, want := range map[string]string{
+	for script, want := range byName(map[string]string{
 		`sets([entry("a")], { on: false, status: "Off" })`:             `["p off - [a=Na]"]`,
 		`sets([entry("a")], { status: "Stopped" })`:                    `["p off - [a=Na]"]`,
 		`sets([], { on: false, status: "Off" })`:                       `["p off"]`,
 		`sets([])`:                                                     `[]`,
 		`said(CommanderOffers.sets(offering([entry("a")]), "values"))`: `[]`,
 		`said(CommanderOffers.sets([{ id: "x" }], "values"))`:          `["x off"]`,
-	} {
+	}) {
 		same(t, script, p.json(script), want)
 	}
 }
@@ -120,7 +120,7 @@ const testSearch = `(function () {
 func TestSearchInTheOffers(t *testing.T) {
 	p := open(t, screen{})
 	p.js(testSearch, nil)
-	for words, want := range map[string]string{
+	for words, want := range byName(map[string]string{
 		"fuel":           "Fuel 0, Hydrogen fuel 1, Next stop 2, Hull 3, Front shield 3",
 		"FUEL ":          "Fuel 0, Hydrogen fuel 1, Next stop 2, Hull 3, Front shield 3",
 		"g force":        "G-force 0, Peak G-force 1",
@@ -138,17 +138,17 @@ func TestSearchInTheOffers(t *testing.T) {
 		"zebra":          "",
 		"   ":            "",
 		"...":            "",
-	} {
+	}) {
 		var got string
 		p.js("found("+text(t, words)+")", &got)
 		same(t, "found for "+words, got, want)
 	}
-	for script, want := range map[string]string{
+	for script, want := range byName(map[string]string{
 		`CommanderOfferSearch.parts("Hydrogen fuel", CommanderOfferSearch.find(testLines, "fue").words)`: `[{"text":"Hydrogen ","hit":false},{"text":"fuel","hit":true}]`,
 		`CommanderOfferSearch.parts("G-force", CommanderOfferSearch.find(testLines, "g for").words)`:     `[{"text":"G","hit":true},{"text":"-","hit":false},{"text":"force","hit":true}]`,
 		`CommanderOfferSearch.parts("Speed", [])`:                                                        `[{"text":"Speed","hit":false}]`,
 		`CommanderOfferSearch.parts("", [])`:                                                             `[]`,
-	} {
+	}) {
 		same(t, script, p.json(script), want)
 	}
 }
@@ -156,12 +156,12 @@ func TestSearchInTheOffers(t *testing.T) {
 func TestSearchKeepsTheBestHits(t *testing.T) {
 	p := open(t, screen{})
 	p.js(testSearch, nil)
-	for words, want := range map[string]string{
+	for words, want := range byName(map[string]string{
 		"fuel":   "Fuel, Hydrogen fuel, Next stop",
 		"ship":   "Ship lights, Fuel, Speed limiter",
 		"emotes": "Wave, Überraschung",
 		"emo":    "Wave, Überraschung",
-	} {
+	}) {
 		var got string
 		p.js("best("+text(t, words)+")", &got)
 		same(t, "shown for "+words, got, want)
@@ -858,7 +858,7 @@ func TestLayoutOfTheMenu(t *testing.T) {
 		"actions own search":    {plugins: all, actions: true, do: search("open")},
 	}
 	for _, theme := range themes {
-		for name, c := range cases {
+		for name, c := range byName(cases) {
 			t.Run(name+" "+theme, func(t *testing.T) {
 				t.Parallel()
 				p := openMenus(t, screen{theme: theme}, append([]object{}, c.plugins...)...)

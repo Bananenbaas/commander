@@ -380,7 +380,7 @@ func TestSpecialCasesAreOnRecord(t *testing.T) {
 	is := func(name string) bool {
 		return slices.ContainsFunc(specialCases, func(c special) bool { return c.name == name })
 	}
-	for name := range on {
+	for name := range byName(on) {
 		if !is(name) {
 			t.Errorf("%s has %q, which is no case", recordFile, name)
 		}

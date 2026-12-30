@@ -97,7 +97,7 @@ func TestHeadingStaysInPlaceOnEveryTab(t *testing.T) {
 			for _, tab := range at.tabs[1:] {
 				p.visitTab(at.page, tab)
 				now := p.heading()
-				for what, was := range first {
+				for what, was := range byName(first) {
 					same(t, fmt.Sprintf("%s on %s, as on %s", what, tab, at.tabs[0]), now[what], was)
 				}
 			}

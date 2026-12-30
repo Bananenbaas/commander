@@ -97,7 +97,7 @@ func TestAProfileThatIsDragged(t *testing.T) {
 
 func TestADragThatMovesNoProfile(t *testing.T) {
 	p := open(t, screen{})
-	for name, to := range map[string]point{"on itself": p.middle(chip(3)), "on a tab": p.middle(keyed("tab:lighting")), "in the sidebar": p.middle(spaceRow)} {
+	for name, to := range byName(map[string]point{"on itself": p.middle(chip(3)), "on a tab": p.middle(keyed("tab:lighting")), "in the sidebar": p.middle(spaceRow)}) {
 		p.dragRow(chip(3), to, func() { same(t, "the target "+name, p.chipInHand().Target, "") })
 		p.row7(name, threeOfKB7)
 	}
@@ -299,10 +299,10 @@ func TestTheDefaultProfileMoves(t *testing.T) {
 }
 
 func TestMovesThatAreNotSaved(t *testing.T) {
-	for name, plan := range map[string]object{
+	for name, plan := range byName(map[string]object{
 		"refused": {"file": "save.failed", "change": object{"error": "The drive is full."}},
 		"broken":  {"error": "saveProfilePlaces: The drive is full."},
-	} {
+	}) {
 		t.Run(name, func(t *testing.T) {
 			p := open(t, screen{})
 			p.visitTab("kb7", "mixer")
@@ -369,14 +369,14 @@ func TestMovesFromBeforeAnotherChange(t *testing.T) {
 func (p *page) gameChoices() string { p.t.Helper(); return p.options("#place-game", 0) }
 
 func TestAPlaceWithoutAGameProfile(t *testing.T) {
-	for name, c := range map[string]struct {
+	for name, c := range byName(map[string]struct {
 		screen screen
 		about  string
 	}{
 		"connected":     {screen{}, "On the KB7 it's called DEFAULT 04. " + untilThen},
 		"not connected": {screen{state: "away"}, untilThen},
 		"renamed":       {screen{named: true}, "On Keyboard with a touchscreen left it's called DEFAULT 04. " + untilThen},
-	} {
+	}) {
 		t.Run(name, func(t *testing.T) {
 			p := open(t, c.screen)
 			p.visitTab("kb7", "lighting")

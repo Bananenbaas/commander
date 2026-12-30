@@ -111,7 +111,7 @@ func TestFrameInTheDialogOfPlaces(t *testing.T) {
 	alongside(t)
 	for _, theme := range themes {
 		for _, on := range buttonPages[:2] {
-			for name, how := range map[string]string{"copy": copyButton, "move": moveButton} {
+			for name, how := range byName(map[string]string{"copy": copyButton, "move": moveButton}) {
 				t.Run(name+" "+on.name+" "+theme, func(t *testing.T) {
 					t.Parallel()
 					p := open(t, screen{theme: theme})
@@ -167,7 +167,7 @@ func TestLinesAroundAButtonStayApart(t *testing.T) {
 		"a drop target beside it":      during(4, 1, 0, framedBeside),
 		"dragged and chosen":           during(0, 8, 0, "..---...."),
 	}
-	for name, check := range cases {
+	for name, check := range byName(cases) {
 		for _, theme := range themes {
 			for _, on := range buttonPages[:2] {
 				t.Run(name+" "+on.name+" "+theme, func(t *testing.T) {
