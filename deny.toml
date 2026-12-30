@@ -20,6 +20,7 @@ multiple-versions = "deny"
 wildcards = "deny"
 allow-wildcard-paths = true
 allow = [
+    { crate = "devices" },
     { crate = "family-razer" },
     { crate = "hid" },
     { crate = "model" },

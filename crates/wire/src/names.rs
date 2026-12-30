@@ -9,7 +9,7 @@ use crate::numbers::Within;
 
 macro_rules! names {
     ($list:ident { $($name:ident = $word:literal),+ $(,)? }) => {
-        #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+        #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
         pub enum $list {
             $(#[serde(rename = $word)] $name),+
         }

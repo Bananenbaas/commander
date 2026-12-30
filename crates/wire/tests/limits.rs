@@ -32,7 +32,9 @@ fn there_are_at_most_256_devices_and_a_number_never_comes_back() {
     assert_eq!(all[0].to_string(), "u1");
     assert_eq!(units.add(), None);
     assert_eq!(units.count(), limits::UNITS);
+    assert!(units.has(all[7]));
     units.remove(all[7]);
+    assert!(!units.has(all[7]));
     assert_eq!(units.add().unwrap().to_string(), "u257");
 }
 

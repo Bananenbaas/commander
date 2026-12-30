@@ -6,6 +6,7 @@ pub const MAY_USE: &[(&str, &[&str])] = &[
     ("model", &["serde", "toml"]),
     ("hid", &["model"]),
     ("family-razer", &["hid", "model", "serde"]),
+    ("devices", &["serde_json", "wire"]),
     ("standards", &[]),
     ("wire", &["serde", "serde_json"]),
 ];

@@ -3,6 +3,14 @@
 version = 4
 
 [[package]]
+name = "devices"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "wire",
+]
+
+[[package]]
 name = "family-razer"
 version = "0.0.0"
 dependencies = [

@@ -29,6 +29,10 @@ impl Units {
         self.all.len()
     }
 
+    pub fn has(&self, unit: Unit) -> bool {
+        self.all.contains_key(&unit)
+    }
+
     pub fn add(&mut self) -> Option<Unit> {
         if self.all.len() >= limits::UNITS {
             return None;
