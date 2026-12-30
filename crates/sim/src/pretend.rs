@@ -14,6 +14,8 @@ use crate::handle::Open;
 pub enum Fault {
     Unplugged,
     Busy,
+    Fails(Failure),
+    UnpluggedAs(Failure),
     ShortAnswer,
     ChangedAnswer,
     OldAnswer,
@@ -263,8 +265,14 @@ impl State {
         if self.gone {
             return Err(Failure::Gone);
         }
-        if fault == Some(Fault::Busy) {
-            return Err(Failure::Busy);
+        match fault {
+            Some(Fault::Busy) => return Err(Failure::Busy),
+            Some(Fault::Fails(failure)) => return Err(failure),
+            Some(Fault::UnpluggedAs(failure)) => {
+                self.gone = true;
+                return Err(failure);
+            }
+            _ => {}
         }
         let feature = matches!(
             transfer,

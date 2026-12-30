@@ -203,12 +203,9 @@ impl Run<'_> {
 
     fn device(&mut self, job: &mut Job, devices: &Devices, lease: &Lease) -> Result<(), End> {
         loop {
-            let halt = match self.pass(job, lease) {
-                Ok(()) => {
-                    self.talk.both(&text::done_with(&job.name));
-                    return Ok(());
-                }
-                Err(halt) => halt,
+            let Err(halt) = self.pass(job, lease) else {
+                self.talk.both(&text::done_with(&job.name));
+                return Ok(());
             };
             self.talk.still_good()?;
             match halt {
@@ -225,6 +222,9 @@ impl Run<'_> {
                     self.talk.both(&text);
                     self.talk.note(&format!("Cause: {cause}"));
                     return Ok(());
+                }
+                Halt::NotTaken(cause) | Halt::NotSent(cause) if !is_there(devices, job) => {
+                    self.pause(&text::gone(&job.name), &cause)?;
                 }
                 Halt::NotTaken(cause) => {
                     self.talk.note(&format!("Cause: {cause}"));
@@ -243,6 +243,14 @@ impl Run<'_> {
                     }
                     self.talk.both(&text::not_taken(&job.name));
                 }
+                Halt::NotSent(cause) => {
+                    self.talk.both(&text::not_sent(&job.name, &cause));
+                    job.result(&text::was_not_sent(&cause));
+                }
+            }
+            if job.next > 0 && job.part().is_none() {
+                self.talk.both(&text::done_with(&job.name));
+                return Ok(());
             }
         }
     }
@@ -314,7 +322,7 @@ impl Run<'_> {
                         let known = job.model.firmware.join(", ");
                         let text = text::other_firmware(&job.name, &known, &firmware);
                         self.talk.both(&text);
-                        job.colors = false;
+                        job.colors = job.changed;
                         Ok(None)
                     }
                 }
@@ -340,9 +348,16 @@ impl Run<'_> {
                 self.talk.note(&format!("{} {step}", Moment::now().clock()));
                 self.hold_for_programs()?;
                 self.talk.still_good()?;
-                let shown = self.on_device(job, || session.show(&[(zone, shade.look)]))?;
-                shown.map_err(|trouble| while_coloring(job, trouble))?;
-                job.lights_up();
+                let mut lit = false;
+                let shown = self.on_device(job, || {
+                    let shown = session.show(&[(zone, shade.look)]);
+                    lit = shown.is_ok();
+                    shown
+                });
+                if lit {
+                    job.lights_up();
+                }
+                shown?.map_err(|trouble| while_coloring(job, trouble))?;
                 let since = Instant::now();
                 lit_since = Some(since);
                 if at == 0
@@ -501,4 +516,9 @@ impl Run<'_> {
         self.talk.wait_to_close();
         u8::from(end.is_err() || failed.is_some())
     }
+}
+
+fn is_there(devices: &Devices, job: &Job) -> bool {
+    let listed = devices.list();
+    listed.map_or(true, |all| all.iter().any(|one| one.usb == job.usb))
 }

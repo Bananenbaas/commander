@@ -85,6 +85,14 @@ impl Bench {
         &self,
         answers: impl FnMut(usize, &str) -> Option<String> + Send + 'static,
     ) -> Ended {
+        self.test_and_stop(answers, Stop::new())
+    }
+
+    pub fn test_and_stop(
+        &self,
+        answers: impl FnMut(usize, &str) -> Option<String> + Send + 'static,
+        stop: Stop,
+    ) -> Ended {
         let questions = Shared::default();
         let input = Script {
             answers,
@@ -92,7 +100,7 @@ impl Bench {
             seen: 0,
             questions: questions.clone(),
         };
-        let code = self.test_with(input, Stop::new());
+        let code = self.test_with(input, stop);
         let questions = *questions.lock().expect("a number");
         Ended { code, questions }
     }

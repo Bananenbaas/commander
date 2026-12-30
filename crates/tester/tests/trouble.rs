@@ -1,15 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#![allow(clippy::indexing_slicing)]
+
 mod bench;
 
 use std::time::Duration;
 
 use bench::{Bench, COLORS, QUESTIONS, colors, sent, yes};
-use sim::Fault;
-use sim::razer::keyboard;
+use hid::{Failure, Stop};
+use sim::razer::{answered, keyboard};
+use sim::{Fault, Pretend};
 
 const WAY_BACK: &str = "To get your old lighting back, unplug the keyboard and plug it in again";
 const NOTHING_CHANGED: &str = "The test didn't change anything on your devices.";
+
+fn questions(device: &Pretend) -> usize {
+    sent(device).iter().filter(|p| p[8] >= 0x80).count()
+}
 
 #[test]
 fn nothing_more_is_sent_to_a_device_that_answered_too_late() {
@@ -67,35 +74,121 @@ fn a_slow_disk_is_no_device_that_does_not_answer() {
 }
 #[test]
 fn a_color_that_is_not_taken_is_tried_once_more() {
-    for fault in [Fault::Busy, Fault::NoAnswer] {
-        let first = 2 * QUESTIONS + 4;
+    let first = 2 * QUESTIONS + 4;
+    for (faults, frames, result) in [
+        (&[first][..], COLORS, "the colors were right"),
+        (&[first, first + 7], 0, "the device didn't accept the color"),
+    ] {
         let keyboard = keyboard([1, 3]);
-        keyboard.fault_at(first, fault);
+        for step in faults {
+            keyboard.fault_at(*step, Fault::Fails(Failure::Refused));
+        }
         let bench = Bench::with(&keyboard);
         assert_eq!(bench.test(|_, screen| yes(screen)).code, 0);
-        assert!(bench.screen().contains(
-            "didn't accept that color. The test will connect to it again and start this part over."
-        ));
+        let again = "The Razer BlackWidow V4 didn't accept that color. The test will connect to \
+                     it again and start this part over.\n";
+        assert_eq!(bench.screen().matches(again).count(), 1);
+        assert_eq!(
+            bench.report().matches("Cause: refused\n").count(),
+            faults.len()
+        );
+        let report = bench.report();
+        assert!(report.contains(&format!("  the key lighting: {result}\n")));
+        assert!(report.contains(WAY_BACK));
+        assert_eq!(colors(&keyboard), frames);
+        assert_eq!(questions(&keyboard), QUESTIONS + 1);
         assert!(
             bench
-                .report()
-                .contains("  the key lighting: the colors were right\n")
+                .screen()
+                .contains("The Razer BlackWidow V4 test is done.\n")
         );
-
-        let keyboard = sim::razer::keyboard([1, 3]);
-        keyboard.fault_at(first, fault);
-        keyboard.fault_at(first + 3, fault);
-        let bench = Bench::with(&keyboard);
-        assert_eq!(bench.test(|_, screen| yes(screen)).code, 0);
-        let report = bench.report();
-        assert!(
-            report.contains("  the key lighting: the device didn't accept the color\n"),
-            "{report}"
-        );
-        assert_eq!(colors(&keyboard), 0);
     }
 }
 
+#[test]
+fn a_color_that_could_not_be_sent_is_not_tried_again() {
+    for (fault, cause) in [
+        (Fault::NoAnswer, "no answer"),
+        (Fault::Busy, "busy"),
+        (Fault::Fails(Failure::NotAllowed), "not allowed"),
+        (Fault::Fails(Failure::Code(87)), "Windows error 87"),
+    ] {
+        for packet in [0, 4, 8] {
+            let keyboard = keyboard([1, 3]);
+            keyboard.fault_at(2 * QUESTIONS + packet, fault);
+            let bench = Bench::with(&keyboard);
+            assert_eq!(bench.test(|_, screen| yes(screen)).code, 0);
+            assert_eq!(keyboard.steps(), 2 * QUESTIONS + packet + 1, "{cause}");
+            let line = format!(
+                "The test couldn't send that color to the Razer BlackWidow V4, so it skips this \
+                 part. Cause: {cause}\n"
+            );
+            assert_eq!(bench.screen().matches(&line).count(), 1, "{cause}");
+            let report = bench.report();
+            let result = format!("  the key lighting: the color couldn't be sent ({cause})\n");
+            assert_eq!(report.matches(&result).count(), 2, "{report}");
+            assert!(report.contains(WAY_BACK));
+        }
+    }
+}
+
+#[test]
+fn a_device_that_was_unplugged_did_not_refuse_the_color() {
+    for failure in [Failure::Refused, Failure::Code(31)] {
+        let keyboard = keyboard([1, 3]);
+        keyboard.fault_at(2 * QUESTIONS + 4, Fault::UnpluggedAs(failure));
+        let bench = Bench::with(&keyboard);
+        let device = keyboard.clone();
+        let ended = bench.test(move |_, screen| {
+            if screen.contains("isn't connected anymore") {
+                device.plug_in();
+            }
+            yes(screen)
+        });
+        assert_eq!((ended.code, colors(&keyboard)), (0, COLORS));
+        assert!(!bench.screen().contains("that color"), "{failure:?}");
+    }
+}
+
+#[test]
+fn a_stop_during_the_last_packet_of_a_color_still_tells_the_way_back() {
+    let keyboard = keyboard([1, 3]);
+    let stop = Stop::new();
+    let stops = stop.clone();
+    keyboard.answers(move |question| {
+        if question[7..9] == [0x0f, 0x02] {
+            stops.stop();
+        }
+        answered(question, [1, 3])
+    });
+    let bench = Bench::with(&keyboard);
+    assert_eq!(bench.test_and_stop(|_, screen| yes(screen), stop).code, 1);
+    assert_eq!(colors(&keyboard), 1);
+    let report = bench.report();
+    assert!(report.contains(WAY_BACK));
+    assert!(!report.contains(NOTHING_CHANGED));
+    assert!(report.contains("  the key lighting: started, but not finished\n"));
+}
+
+#[test]
+fn a_device_that_comes_back_with_another_firmware_keeps_its_results() {
+    let keyboard = keyboard([1, 3]);
+    let second_color = 2 * QUESTIONS + 9;
+    keyboard.fault_at(second_color, Fault::Unplugged);
+    let bench = Bench::with(&keyboard);
+    let device = keyboard.clone();
+    bench.test(move |_, screen| {
+        if screen.contains("isn't connected anymore") {
+            device.answers(|question| answered(question, [1, 5]));
+            device.plug_in();
+        }
+        yes(screen)
+    });
+    assert_eq!(colors(&keyboard), 1);
+    let report = bench.report();
+    assert!(report.contains(WAY_BACK));
+    assert!(report.contains("  the key lighting: started, but not finished\n"));
+}
 #[test]
 fn a_wrong_answer_at_any_question_ends_the_test_without_a_color() {
     for fault in [

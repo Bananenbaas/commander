@@ -17,7 +17,9 @@ Nobody has run it on a real device yet. The maintainer reads its texts, all in
 4. It reads the information.
 5. It shows red, green, blue and off on each part. It waits for Enter before each
    of them and asks afterward what lit up.
-6. It writes how to get the old lighting back and where the report is.
+6. It writes how to get the old lighting back and where the report is. The first
+   is told as soon as one packet of a color was handed to the device, also when
+   that failed or was stopped.
 
 Typing `stop` works at every question. While something is being sent it works
 too: then the next packet stays out. An input that ends or fails is a stop as
@@ -42,9 +44,12 @@ that the device stores can't be tried at all.
   says what to close, and waits. After Enter it connects again and starts the
   part over. It asks only for the firmware again.
 - **Unplugged:** the same, with the request to plug it in.
-- **A color isn't taken:** it connects once more and starts the part over. The
-  second time it skips the part, and after two parts in a row the device.
-- **A wrong answer:** nothing more is sent to the device.
+- **The device refuses a color:** it connects once more and starts the part over.
+  The second time it skips the part, and after two parts in a row the device.
+- **A color can't be sent for another reason**, such as no answer or no access: it
+  skips the part at once and says why. Nobody knows what the device did with it.
+- **A wrong answer**, or one that says "timed out": nothing more is sent to the
+  device.
 - **No answer at all:** a transfer can't be taken back. After 10 seconds it asks to
   unplug the device, and nothing more is sent to it, also when an answer comes
   after all. If unplugging doesn't end the transfer either, the program can't end

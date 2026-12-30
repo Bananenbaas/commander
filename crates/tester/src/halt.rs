@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use family_razer::{NoSession, Trouble};
+use family_razer::{NoSession, Trouble, Wrong};
 use hid::{Failure, InUse, NotOpened, SendError};
 
 use crate::job::Job;
@@ -12,6 +12,7 @@ pub(crate) enum Halt {
     Pause { text: String, cause: String },
     NotSet,
     NotTaken(String),
+    NotSent(String),
     Over { text: String, cause: String },
 }
 
@@ -68,19 +69,35 @@ pub(crate) fn not_opened(job: &mut Job, why: NoSession) -> Halt {
 }
 
 pub(crate) fn while_reading(job: &mut Job, trouble: Trouble) -> Halt {
+    common(job, trouble).unwrap_or_else(|cause| unexpected(job, cause))
+}
+
+pub(crate) fn while_coloring(job: &mut Job, trouble: Trouble) -> Halt {
+    let refused = [
+        Trouble::Send(SendError::Failed(Failure::Refused)),
+        Trouble::Answer(Wrong::Failed),
+        Trouble::Answer(Wrong::NotSupported),
+    ];
+    let refused = refused.contains(&trouble);
+    let answered = matches!(trouble, Trouble::Answer(_));
     common(job, trouble).unwrap_or_else(|cause| {
-        job.reason = Some("the answer was unexpected");
-        Halt::Over {
-            text: text::unknown(&job.name),
-            cause,
+        if refused {
+            Halt::NotTaken(cause)
+        } else if answered {
+            unexpected(job, cause)
+        } else {
+            Halt::NotSent(cause)
         }
     })
 }
 
-pub(crate) fn while_coloring(job: &mut Job, trouble: Trouble) -> Halt {
-    common(job, trouble).unwrap_or_else(Halt::NotTaken)
+fn unexpected(job: &mut Job, cause: String) -> Halt {
+    job.reason = Some("the answer was unexpected");
+    Halt::Over {
+        text: text::unknown(&job.name),
+        cause,
+    }
 }
-
 fn common(job: &Job, trouble: Trouble) -> Result<Halt, String> {
     match trouble {
         Trouble::Send(SendError::InUse(why)) => Ok(in_use(job, why)),
@@ -97,5 +114,74 @@ fn common(job: &Job, trouble: Trouble) -> Result<Halt, String> {
         Trouble::NoPart(part) => Ok(End::Failed(format!("no part {part}")).into()),
         Trouble::Send(why) => Err(notes::send_error(&why)),
         Trouble::Answer(why) => Err(text::wrong(why)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use family_razer::descriptions;
+    use hid::Refused;
+
+    use super::*;
+
+    fn job() -> Job {
+        let model = descriptions().unwrap().remove(1);
+        let usb = model.usb[0];
+        Job::new(model, usb)
+    }
+
+    fn kind(trouble: Trouble) -> &'static str {
+        match while_coloring(&mut job(), trouble) {
+            Halt::End(_) => "end",
+            Halt::Pause { .. } => "pause",
+            Halt::NotSet => "not set",
+            Halt::NotTaken(_) => "refused",
+            Halt::NotSent(_) => "not sent",
+            Halt::Over { .. } => "over",
+        }
+    }
+
+    #[test]
+    fn only_a_refusal_lets_a_color_be_tried_again() {
+        let send = |error| kind(Trouble::Send(error));
+        let failed = |failure| send(SendError::Failed(failure));
+        let answer = |wrong| kind(Trouble::Answer(wrong));
+        assert_eq!(failed(Failure::Refused), "refused");
+        for no in [Wrong::Failed, Wrong::NotSupported] {
+            assert_eq!(answer(no), "refused");
+        }
+        for failure in [
+            Failure::Busy,
+            Failure::NotAllowed,
+            Failure::NoAnswer,
+            Failure::CutOff,
+            Failure::NotSupported,
+            Failure::Unreadable,
+            Failure::Code(31),
+        ] {
+            assert_eq!(failed(failure), "not sent", "{failure:?}");
+        }
+        for error in [
+            SendError::NoAnswer,
+            SendError::CutShort,
+            SendError::TooManyInputs,
+        ] {
+            assert_eq!(send(error), "not sent");
+        }
+        for wrong in [
+            Wrong::Length,
+            Wrong::Size,
+            Wrong::Checksum,
+            Wrong::AnotherQuestion,
+            Wrong::TimedOut,
+            Wrong::Status(0),
+        ] {
+            assert_eq!(answer(wrong), "over", "{wrong:?}");
+        }
+        assert_eq!(failed(Failure::Gone), "pause");
+        let program_fault = SendError::Refused(Refused::BeyondTheModel);
+        for error in [SendError::Stopped, SendError::OtherLength, program_fault] {
+            assert_eq!(send(error), "end");
+        }
     }
 }

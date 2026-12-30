@@ -189,6 +189,16 @@ pub fn not_taken(name: &str) -> String {
     format!("The {name} didn't accept that color, so the test skips this part.")
 }
 
+pub fn not_sent(name: &str, cause: &str) -> String {
+    format!(
+        "The test couldn't send that color to the {name}, so it skips this part. Cause: {cause}"
+    )
+}
+
+pub fn was_not_sent(cause: &str) -> String {
+    format!("the color couldn't be sent ({cause})")
+}
+
 pub fn given_up(name: &str) -> String {
     format!(
         "The {name} didn't accept two colors in a row, so the test skips the rest of this device."
