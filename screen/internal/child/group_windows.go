@@ -38,8 +38,8 @@ func Refused(err error) bool {
 	return false
 }
 
-func startGroup(cmd *exec.Cmd, alone bool) (*group, error) {
-	job, err := newJob(alone)
+func startGroup(cmd *exec.Cmd, o Options) (*group, error) {
+	job, err := newJob(o.Alone)
 	if err != nil {
 		return nil, err
 	}

@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"testing"
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
@@ -100,4 +101,15 @@ func TestAProgramEndsWithTheOneThatStartedIt(t *testing.T) {
 	if result, err := windows.WaitForSingleObject(h, uint32(plenty.Milliseconds())); err != nil || result != windows.WAIT_OBJECT_0 {
 		t.Errorf("it still runs: %d, %v", result, err)
 	}
+}
+
+var handleCount = windows.NewLazySystemDLL("kernel32.dll").NewProc("GetProcessHandleCount")
+
+func handles(t *testing.T) int {
+	t.Helper()
+	var n uint32
+	if ok, _, err := handleCount.Call(uintptr(windows.CurrentProcess()), uintptr(unsafe.Pointer(&n))); ok == 0 {
+		t.Fatal(err)
+	}
+	return int(n)
 }

@@ -11,11 +11,12 @@ Starts another program with pipes and no window, and ends it. The plugins and [`
   the job ends.
 - `Ended` is true only after Windows has signaled the handle of the process. A
   program that was told to stop, but still waits for a driver, hasn't ended: it can
-  still hold its device. `Ended` learns of the end through `Wait` or `End`, so it
+  still hold its device. `Ended` learns of the end through `Wait`, `Over`, or `End`, so it
   says false of a program that ended by itself until one of those is called.
 - `End` ends the whole job and waits. It can be called again, and then waits
   again for the same end. `Kill` ends only the program and not what it started.
-- `Wait` closes the pipes once the program has ended. Read what is still in them
+- `Over` gives a channel that closes once the program has ended, without ending it.
+- `Wait`, `Over` and `End` close the pipes once the program has ended. Read what is still in them
   first, or it is lost.
 - `Close` ends what is left in the job, waits at most `closeWait` for it, and closes
   the job. Its wait says nothing about the end, so ask `Ended`.

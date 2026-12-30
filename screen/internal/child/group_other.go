@@ -10,7 +10,7 @@ type group struct{ cmd *exec.Cmd }
 
 func Refused(error) bool { return false }
 
-func startGroup(cmd *exec.Cmd, _ bool) (*group, error) {
+func startGroup(cmd *exec.Cmd, _ Options) (*group, error) {
 	return &group{cmd}, cmd.Start()
 }
 
