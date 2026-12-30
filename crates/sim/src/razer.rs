@@ -89,7 +89,11 @@ pub fn answered(question: &[u8], firmware: [u8; 2]) -> Vec<u8> {
         (0x04, 0x86) => answer(question, DONE, &[1, 2, 5]),
         (0x0f, 0x84) if light == 0 => answer(question, FAILED, &[1, 0, 0]),
         (0x0f, 0x84) => answer(question, DONE, &[1, light, 255]),
-        _ => answer(question, DONE, &[]),
+        _ => answer(
+            question,
+            DONE,
+            question.get(9..CHECKSUM_AT).unwrap_or_default(),
+        ),
     }
 }
 

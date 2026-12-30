@@ -285,6 +285,39 @@ fn a_fault_at_any_packet_of_a_color_ends_the_session() {
     }
 }
 
+#[test]
+fn a_fault_at_any_packet_or_answer_of_a_mouse_ends_its_colors() {
+    let busy = Trouble::Send(SendError::Failed(Failure::Busy));
+    let silent = Trouble::Send(SendError::NoAnswer);
+    for (fault, at, trouble) in [
+        (Fault::Unplugged, 0, gone()),
+        (Fault::Unplugged, 1, gone()),
+        (Fault::Busy, 0, busy.clone()),
+        (Fault::Busy, 1, busy),
+        (Fault::NoAnswer, 0, silent.clone()),
+        (Fault::NoAnswer, 1, silent),
+        (Fault::ShortAnswer, 1, Trouble::Answer(Wrong::Length)),
+        (Fault::ChangedAnswer, 1, Trouble::Answer(Wrong::Checksum)),
+        (Fault::OldAnswer, 1, Trouble::Answer(Wrong::AnotherQuestion)),
+    ] {
+        for packet in 0..4 {
+            let mouse = mouse([1, 2]);
+            mouse.fault_at(2 + 2 * packet + at, fault);
+            let (mut session, _) = writing(&mouse, MOUSE, &Stop::new());
+            let shown = [(); 2].map(|()| session.show(&[("wheel", RED)]));
+            let ended = Err(trouble.clone());
+            let first = if packet < 2 { ended.clone() } else { Ok(()) };
+            assert_eq!(shown, [first, ended.clone()], "{fault:?} {packet} {at}");
+            let steps = mouse.steps();
+            assert_eq!(steps, 2 + 2 * packet + at + 1, "{fault:?} {packet} {at}");
+            mouse.plug_in();
+            assert_eq!(session.show(&[]), ended);
+            assert_eq!(session.information(), ended);
+            assert_eq!(mouse.steps(), steps);
+        }
+    }
+}
+
 fn frames(sent: &[Packet]) -> (usize, usize) {
     let colors = sent.iter().map(Packet::bytes).filter(|b| b[7] == 0x0f);
     let colors: Vec<&[u8]> = colors.filter(|b| b[8] < 0x80).collect();
