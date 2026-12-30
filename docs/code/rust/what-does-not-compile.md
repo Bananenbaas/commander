@@ -203,6 +203,52 @@ fn around(devices: &Devices, listed: &Listed) {
 }
 ```
 
+## A firmware that no device answered
+
+A port is unlocked with the `Firmware` of its gate. For Razer only `session.rs` can
+make one, from an answer. So nobody else can open a port for changes, and what a
+session sends is a whole frame:
+
+```compile_fail,E0308
+use family_razer::RazerGate;
+use hid::{Port, ReadOnly};
+
+fn made_up(port: Port<RazerGate, ReadOnly>) {
+    let _ = port.unlock("1.3");
+}
+```
+
+The same goes for trying out a model:
+
+```compile_fail,E0061
+use family_razer::{Group, RazerGate};
+use hid::{Port, ReadOnly};
+
+fn never_asked(port: Port<RazerGate, ReadOnly>) {
+    let _ = port.try_out(Group::ColorFrame);
+}
+```
+
+A session has no way to send one packet:
+
+```compile_fail,E0599
+use family_razer::Session;
+use hid::{Packet, ReadWrite};
+
+fn one(session: &mut Session<ReadWrite>, packet: &Packet) {
+    let _ = session.send(packet);
+}
+```
+
+```compile_fail,E0616
+use family_razer::Session;
+use hid::{Packet, ReadWrite};
+
+fn around(session: &mut Session<ReadWrite>, packet: &Packet) {
+    let _ = session.port.send(packet);
+}
+```
+
 ## Two owners of one device
 
 A lease can't be copied:
@@ -253,6 +299,30 @@ let gate = RazerGate::new(descriptions().unwrap().remove(0).variant);
 use family_razer::{RazerGate, descriptions};
 
 let gate = RazerGate { variant: descriptions().unwrap().remove(0).variant };
+```
+
+A gate of their own for this family isn't taken either. `Guarded` names the one
+gate of a family, and only the crate of the family can write that line:
+
+```compile_fail,E0271
+use family_razer::{Group, Razer};
+use hid::{Checks, Gate, Need, Packet};
+use model::{Model, UsbId};
+
+struct SaysYes;
+
+impl Gate for SaysYes {
+    type Family = Razer;
+    type Firmware = str;
+
+    fn look(&self, _: &Packet) -> Option<Need<Group>> {
+        Some(Need { group: Group::ColorFrame, cells: Vec::new() })
+    }
+}
+
+fn with_it(model: Model<Razer>, usb: UsbId) {
+    let _ = Checks::new(SaysYes, model, usb);
+}
 ```
 
 What another gate cleared isn't taken as cleared by this one:

@@ -67,6 +67,9 @@ pub enum Look {
 
 pub type Answered = (Question, Result<Reading, Wrong>);
 
+#[derive(Clone, Debug)]
+pub struct Firmware(String);
+
 pub struct Session<M> {
     port: Port<RazerGate, M>,
     answers: Vec<Answered>,
@@ -77,6 +80,12 @@ pub struct Session<M> {
 pub enum May {
     Read(Session<ReadOnly>),
     Write(Session<ReadWrite>),
+}
+
+impl AsRef<str> for Firmware {
+    fn as_ref(&self) -> &str {
+        &self.0
+    }
 }
 
 impl From<SendError> for Trouble {
@@ -131,9 +140,10 @@ impl Session<ReadOnly> {
     }
 
     pub fn try_out(self, group: Group) -> Result<Session<ReadWrite>, NoTry> {
-        self.known_firmware().ok_or(NoTry::NoFirmware)?;
+        let firmware = self.known_firmware().ok_or(NoTry::NoFirmware)?;
+        let port = self.port.try_out(group, &firmware);
         Ok(Session {
-            port: self.port.try_out(group).map_err(NoTry::Model)?,
+            port: port.map_err(NoTry::Model)?,
             answers: self.answers,
             over: self.over,
             tell: self.tell,
@@ -167,9 +177,9 @@ impl<M> Session<M> {
         &self.answers
     }
 
-    fn known_firmware(&self) -> Option<String> {
+    fn known_firmware(&self) -> Option<Firmware> {
         self.answers.iter().find_map(|(_, reading)| match reading {
-            Ok(Reading::Firmware(firmware)) => Some(firmware.clone()),
+            Ok(Reading::Firmware(firmware)) => Some(Firmware(firmware.clone())),
             _ => None,
         })
     }

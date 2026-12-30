@@ -73,9 +73,9 @@ impl<G: Gate> Port<G, ReadOnly> {
         }
     }
 
-    pub fn unlock(self, firmware: &str) -> Opened<G> {
+    pub fn unlock(self, firmware: &G::Firmware) -> Opened<G> {
         let (line, watch) = (self.line, self.watch);
-        match self.checks.unlock(firmware) {
+        match self.checks.unlock(firmware.as_ref()) {
             Unlocked::ReadOnly(checks) => Opened::ReadOnly(Port::new(checks, line, watch)),
             Unlocked::ReadWrite(checks) => Opened::ReadWrite(Port {
                 checks,
@@ -88,6 +88,7 @@ impl<G: Gate> Port<G, ReadOnly> {
     pub fn try_out(
         self,
         group: <G::Family as Family>::Group,
+        _answered: &G::Firmware,
     ) -> Result<Port<G, ReadWrite>, NotTried> {
         let checks = self.checks.try_out(group)?;
         Ok(Port {

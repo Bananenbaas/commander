@@ -9,8 +9,13 @@ use crate::commands::{self, Effect};
 
 pub trait Gate {
     type Family: Family;
+    type Firmware: AsRef<str> + ?Sized;
 
     fn look(&self, packet: &Packet) -> Option<Need<<Self::Family as Family>::Group>>;
+}
+
+pub trait Guarded: Family {
+    type Gate: Gate<Family = Self>;
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -74,7 +79,10 @@ pub enum Unlocked<G: Gate> {
 }
 
 impl<G: Gate> Checks<G, ReadOnly> {
-    pub fn new(gate: G, model: Model<G::Family>, usb: UsbId) -> Result<Self, Refused> {
+    pub fn new(gate: G, model: Model<G::Family>, usb: UsbId) -> Result<Self, Refused>
+    where
+        G::Family: Guarded<Gate = G>,
+    {
         if !model.description().usb.contains(&usb) {
             return Err(Refused::AnotherDevice);
         }

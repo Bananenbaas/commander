@@ -300,6 +300,77 @@ fn a_fault_at_any_packet_of_a_color_ends_the_session() {
     }
 }
 
+fn frames(sent: &[Packet]) -> (usize, usize) {
+    let colors = sent.iter().map(Packet::bytes).filter(|b| b[7] == 0x0f);
+    let colors: Vec<&[u8]> = colors.filter(|b| b[8] < 0x80).collect();
+    let steps = |frame: &[&[u8]]| -> Vec<(u8, u8)> {
+        let step = |b: &&[u8]| {
+            (
+                b[8],
+                if b[8] == 0x03 {
+                    b[11]
+                } else {
+                    b[11..].len() as u8
+                },
+            )
+        };
+        frame.iter().map(step).collect()
+    };
+    let whole: Vec<(u8, u8)> = (0..8).map(|row| (3, row)).chain([(2, 80)]).collect();
+    let (all, rest) = colors.as_chunks::<9>();
+    for frame in all {
+        assert_eq!(steps(frame), whole);
+    }
+    assert_eq!(steps(rest), whole[..rest.len()]);
+    (all.len(), rest.len())
+}
+
+#[test]
+fn only_whole_frames_go_out_whatever_goes_wrong() {
+    for fault in [Fault::Unplugged, Fault::Busy, Fault::NoAnswer] {
+        for packet in 0..18 {
+            let keyboard = keyboard([1, 3]);
+            keyboard.fault_at(2 + packet, fault);
+            let (mut session, _) = writing(&keyboard, &Stop::new());
+            for _ in 0..3 {
+                let _shown = session.show(&[("keys", RED)]);
+                let _shown = session.show(&[]);
+                let _refused = session.show(&[("no part", RED)]);
+                keyboard.plug_in();
+                let _read = session.information();
+            }
+            let sent = packet + usize::from(fault == Fault::NoAnswer);
+            let expected = (sent / 9, sent % 9);
+            assert_eq!(frames(&keyboard.sent()), expected, "{fault:?} {packet}");
+        }
+    }
+}
+
+#[test]
+fn a_stop_never_leaves_a_frame_that_goes_on_later() {
+    for packet in 0..18 {
+        let keyboard = keyboard([1, 3]);
+        let stop = Stop::new();
+        let (stops, count) = (stop.clone(), AtomicUsize::new(0));
+        let tell = Arc::new(move |_| {
+            if count.fetch_add(1, Ordering::SeqCst) == packet + 1 {
+                stops.stop();
+            }
+        });
+        let lease = devices(&keyboard).lease(KEYBOARD).expect("free");
+        let mut session = Session::open(&lease, &stop, tell).expect("open");
+        session.firmware().expect("a firmware");
+        let May::Write(mut session) = session.unlock() else {
+            panic!("still read only");
+        };
+        for _ in 0..4 {
+            let _shown = session.show(&[("keys", RED)]);
+        }
+        let sent = packet + 1;
+        assert_eq!(frames(&keyboard.sent()), (sent / 9, sent % 9));
+    }
+}
+
 #[test]
 fn a_wrong_answer_ends_the_colors_too() {
     let keyboard = keyboard([1, 3]);

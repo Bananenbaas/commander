@@ -26,6 +26,9 @@ constructor, so the only way to one is through the three checks of `Checks`:
 - `Checks::new` always gives `Checks<_, ReadOnly>`. It has no `change`.
 - `unlock` takes the firmware that the device answered. It gives
   `Checks<_, ReadWrite>` only when the model may change something on it.
+- The compiler ties a gate to its family. A family names its one gate with
+  `Guarded`, and Rust lets only the crate of the family write that. `Checks::new`
+  takes no other gate for that family.
 - `question` refuses a change, also on a device that may be changed. So a change
   can't slip through where only a question is expected.
 
@@ -60,8 +63,11 @@ process ends.
 The name counts for one signed-in user. Two people signed in to one PC can each
 run a program with the same devices. That is known and stays so.
 
-- The firmware for `unlock` must come from an answer of that same connection.
-  Nothing here can check that.
+- The firmware for `Port::unlock` must come from an answer of that same
+  connection. `hid` can't check that, as each family reads it in its own way. It
+  asks for the `Firmware` type of the gate instead of a text. A family gives that
+  type a private field, so only the code that reads the answer can make one.
+  `Checks::unlock` takes any text, but such checks can't be put into a port.
 - `Gate::look` has no memory. A family that needs an order needs one that
   remembers what was sent, not what was checked: the third check can still say
   no after the gate said yes.

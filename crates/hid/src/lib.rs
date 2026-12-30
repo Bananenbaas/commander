@@ -19,7 +19,7 @@ mod win;
 
 pub use border::{Course, Failure, Listed, NotAlone, Reports, Setting};
 pub use checks::{
-    Asking, Changing, Checks, Cleared, Gate, Need, ReadOnly, ReadWrite, Refused, Unlocked,
+    Asking, Changing, Checks, Cleared, Gate, Guarded, Need, ReadOnly, ReadWrite, Refused, Unlocked,
 };
 pub use lease::{Devices, Lease, Taken, programs_of_this_computer};
 pub use line::Pace;

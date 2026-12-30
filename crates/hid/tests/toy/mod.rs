@@ -2,7 +2,7 @@
 
 #![allow(dead_code, clippy::indexing_slicing, clippy::unwrap_used)]
 
-use hid::{Checks, Gate, Kind, Need, Packet, ReadOnly, ReadWrite, Unlocked};
+use hid::{Checks, Gate, Guarded, Kind, Need, Packet, ReadOnly, ReadWrite, Unlocked};
 use model::{Cell, Collection, Description, Family, Model, Shape, Software, Support, UsbId, Zone};
 
 pub const DEVICE: UsbId = UsbId {
@@ -45,10 +45,15 @@ pub struct Says(pub Option<Need<Group>>);
 
 impl Gate for Says {
     type Family = Toy;
+    type Firmware = str;
 
     fn look(&self, _packet: &Packet) -> Option<Need<Group>> {
         self.0.clone()
     }
+}
+
+impl Guarded for Toy {
+    type Gate = Says;
 }
 
 pub fn yes(group: Group, columns: &[u8]) -> Says {

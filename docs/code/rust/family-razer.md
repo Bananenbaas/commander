@@ -58,7 +58,8 @@ What is known of the packets, with the sources, is in
 2. `firmware` is the first question, whatever is asked first. A device that
    doesn't answer it is asked nothing more.
 3. `unlock` uses the firmware that this session heard. Nobody can give it another
-   one.
+   one: only `session.rs` can make a `Firmware`, and no port of this family opens
+   for changes without it.
 4. `information` asks the rest of the model's list, each question once.
 5. `show` gives each named part one color with a brightness, or off. Every other
    part goes dark. There is no packet for brightness: the color itself gets
@@ -70,12 +71,17 @@ What is known of the packets, with the sources, is in
 - After a wrong answer or a failure the session is over, for colors too. Whoever
   wants to go on opens a new one. A program of Razer that runs doesn't end it:
   that is asked again at the next step.
-- A stop can cut a frame. The packet that shows the frame then stays out.
+- A session sends whole frames only: every row, then the packet that shows them.
+  The gate doesn't check that, as it sees one packet at a time. Outside this crate
+  nobody can get a port that takes a single one.
+- A stop can cut a frame. The packet that shows the frame then stays out, and the
+  session is over.
 - `Tell` hears of every packet and answer, after it went through. Of an answer to
   something else it gets the first nine bytes only. The rest could be the serial
   number that another program just asked for.
 - `try_out` is for a model nobody tried. Only the tester may call it, see
   [`tester.md`](tester.md).
+
 ## The packets of the Go code
 
 `fixtures/packets.txt` was printed by the Go code of commit 9846facf, from

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use hid::{Gate, Need, Packet};
+use hid::{Gate, Guarded, Need, Packet};
 use model::Cell;
 
+use crate::session::Firmware;
 use crate::{Frame, Group, QuestionList, Razer, Variant};
 
 const MOUSE_QUESTIONS: &[[u8; 6]] = &[
@@ -84,6 +85,7 @@ impl RazerGate {
 
 impl Gate for RazerGate {
     type Family = Razer;
+    type Firmware = Firmware;
 
     fn look(&self, packet: &Packet) -> Option<Need<Group>> {
         let report = Report::of(packet)?;
@@ -102,6 +104,10 @@ impl Gate for RazerGate {
             })
         }
     }
+}
+
+impl Guarded for Razer {
+    type Gate = RazerGate;
 }
 
 impl<'a> Report<'a> {
