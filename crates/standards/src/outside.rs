@@ -61,13 +61,28 @@ fn value<'a>(package: &'a str, key: &str) -> &'a str {
 }
 
 fn loose_versions(manifest: &str) -> Vec<&str> {
-    manifest
-        .split("\n[")
+    let good = |line: &str| {
+        let line = without_comment(line);
+        line.is_empty() || line.contains("{ path = \"crates/") || line.contains("version = \"=")
+    };
+    let sections = manifest.split("\n[");
+    let tables = sections.clone().flat_map(|section| section.lines().take(1));
+    let tables = tables.filter(|name| name.starts_with("workspace.dependencies."));
+    sections
         .filter_map(|section| section.strip_prefix("workspace.dependencies]\n"))
         .flat_map(str::lines)
-        .filter(|line| !line.is_empty())
-        .filter(|line| !line.contains("{ path = \"crates/") && !line.contains("version = \"="))
+        .filter(|line| !good(line))
+        .chain(tables)
         .collect()
+}
+
+fn without_comment(line: &str) -> &str {
+    let mut quoted = false;
+    let end = line.find(|c| {
+        quoted ^= c == '"';
+        c == '#' && !quoted
+    });
+    line[..end.unwrap_or(line.len())].trim()
 }
 
 fn source_of(name: &str, version: &str) -> PathBuf {
@@ -129,11 +144,14 @@ fn deny_toml_allows_the_same_crates() {
         format!("{name}@={number}")
     };
     let outside: Vec<String> = ALLOWED.iter().map(exact).collect();
-    let (ours, rest): (Vec<String>, Vec<String>) = list("\nallow = [\n")
+    let (mut ours, rest): (Vec<String>, Vec<String>) = list("\nallow = [\n")
         .into_iter()
         .partition(|name| manifest::is_ours(name));
     assert_eq!(rest, outside);
-    assert_eq!(ours.len(), manifest::MAY_USE.len());
+    let mut known: Vec<&str> = manifest::MAY_USE.iter().map(|(name, _)| *name).collect();
+    ours.sort_unstable();
+    known.sort_unstable();
+    assert_eq!(ours, known);
     assert_eq!(list("\nallow-build-scripts = [\n"), WITH_A_BUILD_SCRIPT);
 }
 
@@ -174,9 +192,13 @@ fn a_loose_version_is_found() {
         "a = \"1.2.3\"",
         "a = { version = \"1.2.3\" }",
         "a = { git = \"b\" }",
+        "a = { version = \"1.2.3\" } # version = \"=1\"",
+        "a = \"1\" # { path = \"crates/a\" }",
     ] {
         assert_eq!(loose_versions(&with(bad)), [bad]);
     }
+    let table = "[workspace.dependencies]\n[workspace.dependencies.a]\nversion = \"1\"\n";
+    assert_eq!(loose_versions(&format!("[b]\n{table}")).len(), 1);
 }
 
 #[test]

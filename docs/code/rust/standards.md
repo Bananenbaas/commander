@@ -7,10 +7,23 @@ The checks on the Rust code itself, as tests. No crate uses it.
 - A family can't open a device by itself: the words for files, processes and the
   network are refused in every crate, except in `crates/hid/src/win/`. Clippy
   refuses the same functions through `clippy.toml`. Both are checks in a test run,
-  not promises of the compiler.
+  not promises of the compiler. A file may switch those lints off only when it is
+  in `MAY_ALLOW`.
+- `Checks::new` stands only in a `models.rs`, and `unlock` with a firmware only in a
+  `session.rs`. `hid` itself and tests may use both. `dry.rs` of the tester is the
+  one exception for `unlock`: it prints packets, and no port takes checks that are
+  unlocked already. A file that counts as a test by its name has to be marked as one.
 - `gate.rs` may not use the packets it has to check, and a gate stands only in a
   file of that name. The compiler can't know whether a gate is right, so those
   files are the ones to read twice.
+- These checks look at text without its spaces and line breaks. So `std :: fs`, a
+  `use std::{...}`, another path to `Gate` and `Gate as` are found too. A real
+  parser would be needed for the rest, and that isn't there: a `type` with another
+  name for `Checks`, a name that a macro puts together, and something that `hid`
+  gives out again under another name. For the first two the compiler still refuses
+  a gate that isn't the one of its family, and a firmware that no device answered.
+- `include!` is refused, and `#[path]` is only for the files in
+  `LOADS_OTHER_CODE`.
 - `tree.rs` reads files, so it has an exception to `clippy.toml`. So do the tests in
   `crates/hid/src/win/` and two tests of `devices`: `program.rs` starts the
   program, and `imports.rs` reads its file. `NAMED_TESTS` in `source.rs` has
@@ -19,11 +32,14 @@ The checks on the Rust code itself, as tests. No crate uses it.
   messages there.
 - A `.json` or `.jsonl` file has its license as a value in the first line.
 - `sim` may be used in tests only, so a pretend device can't end up in a program.
-  A test may not ask for the devices of this computer.
+  A test may not ask for the devices of this computer, also not one inside a source
+  file. `FOR_REAL` has the files that may.
 - `ONLY_THE_TESTER` has the calls that only the tester may make: `try_out` and
   `take_not_set_as_off`. They are refused in every other file but the ones that
   define and test them. In the tester only `main.rs` may ask for the devices of
   this computer, and only `file.rs` may write a file.
+- No crate of ours runs anything at a build, and nothing stands in a `Cargo.toml`
+  before its first section.
 - Unsafe code and the comments that explain it are allowed in
   `crates/hid/src/win/` only. Every crate takes the lints of the workspace, which
   forbid unsafe code. `hid` has a copy of them that only denies it, so that one

@@ -40,6 +40,12 @@ fn problems(name: &str, manifest: &str) -> Vec<String> {
     for line in manifest.lines().map(str::trim) {
         if line.starts_with('[') {
             section = line;
+        } else if section.is_empty() && !line.is_empty() && !line.starts_with('#') {
+            found.push(format!(
+                "{name} has a line before its first section: {line}"
+            ));
+        } else if section == "[package]" && line.starts_with("build") {
+            found.push(format!("{name} runs something at a build: {line}"));
         } else if section == "[lints]" {
             lints |= line == "workspace = true";
         } else if name == WITH_WINDOWS && section == "[lints.rust]" {
@@ -145,6 +151,11 @@ fn a_mistake_in_a_manifest_is_found() {
             "hid",
             format!("[dependencies.serde]\nversion = \"1\"\n{lints}"),
         ),
+        (
+            "family-razer",
+            format!("dependencies.sim.workspace = true\n[package]\n{lints}"),
+        ),
+        ("model", format!("[package]\nbuild = \"more.rs\"\n{lints}")),
     ] {
         assert!(!problems(name, &manifest).is_empty(), "{manifest}");
     }
