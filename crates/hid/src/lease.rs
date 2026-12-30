@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use std::sync::{Arc, LazyLock, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use model::UsbId;
 
-use crate::border::{Failure, Line, Listed, System};
+use crate::border::{Failure, Held, Line, Listed, NotAlone, System};
 #[cfg(not(windows))]
 use crate::elsewhere::ThisComputer;
 use crate::find::find;
@@ -12,10 +12,13 @@ use crate::find::find;
 use crate::win::ThisComputer;
 use crate::{Checks, Gate, NotOpened, Pace, Port, ReadOnly, Stop};
 
+const NAME: &str = r"Local\Commander-Devices";
+
 #[derive(Clone)]
 pub struct Devices {
     system: Arc<dyn System>,
     taken: Arc<Mutex<Vec<UsbId>>>,
+    name: Option<Arc<dyn Held>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,18 +32,34 @@ pub struct Lease {
 pub(crate) struct Owner {
     usb: UsbId,
     taken: Arc<Mutex<Vec<UsbId>>>,
+    _name: Option<Arc<dyn Held>>,
 }
 
 impl Devices {
-    pub fn of_this_computer() -> Self {
-        static OURS: LazyLock<Devices> = LazyLock::new(|| Devices::on(Arc::new(ThisComputer)));
-        OURS.clone()
+    pub fn of_this_computer() -> Result<Self, NotAlone> {
+        static OURS: Mutex<Option<Devices>> = Mutex::new(None);
+        let mut ours = OURS.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(devices) = &*ours {
+            return Ok(devices.clone());
+        }
+        let devices = Self::alone_on(Arc::new(ThisComputer), NAME)?;
+        *ours = Some(devices.clone());
+        Ok(devices)
+    }
+
+    pub(crate) fn alone_on(system: Arc<dyn System>, name: &str) -> Result<Self, NotAlone> {
+        let name = system.hold(name)?;
+        Ok(Self {
+            name: Some(name.into()),
+            ..Self::on(system)
+        })
     }
 
     pub(crate) fn on(system: Arc<dyn System>) -> Self {
         Self {
             system,
             taken: Arc::default(),
+            name: None,
         }
     }
 
@@ -59,6 +78,7 @@ impl Devices {
             owner: Arc::new(Owner {
                 usb,
                 taken: self.taken.clone(),
+                _name: self.name.clone(),
             }),
         })
     }

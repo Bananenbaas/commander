@@ -15,7 +15,7 @@ mod transfer;
 #[cfg(windows)]
 mod win;
 
-pub use border::{Course, Failure, Listed, Reports};
+pub use border::{Course, Failure, Listed, NotAlone, Reports};
 pub use checks::{
     Asking, Changing, Checks, Cleared, Gate, Need, ReadOnly, ReadWrite, Refused, Unlocked,
 };

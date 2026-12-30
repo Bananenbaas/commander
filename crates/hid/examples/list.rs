@@ -3,13 +3,17 @@
 use hid::{Devices, Listed};
 
 fn main() {
-    match Devices::of_this_computer().list() {
+    let devices = match Devices::of_this_computer() {
+        Ok(devices) => devices,
+        Err(why) => return println!("the devices aren't free: {why:?}"),
+    };
+    match devices.list() {
         Ok(listed) => {
             let mut lines: Vec<String> = listed.iter().map(line).collect();
             lines.sort();
             println!("{}", lines.join("\n"));
         }
-        Err(failure) => println!("no list: {failure:?}"),
+        Err(why) => println!("no list: {why:?}"),
     }
 }
 

@@ -23,6 +23,7 @@ const ALLOWED: &[(&str, &str)] = &[
     ("winnow", "1.0.5"),
 ];
 const WITH_A_BUILD_SCRIPT: &[&str] = &["proc-macro2", "quote", "serde", "serde_core"];
+const ONLY_FOR_WINDOWS: &[&str] = &["windows-link", "windows-sys"];
 const CRATES_IO: &str = "registry+https://github.com/rust-lang/crates.io-index";
 
 fn problems(lock: &str) -> Vec<String> {
@@ -85,6 +86,7 @@ fn only_the_allowed_crates_come_in() {
 fn only_the_allowed_crates_run_something_at_a_build() {
     let running: Vec<&str> = ALLOWED
         .iter()
+        .filter(|(name, _)| cfg!(windows) || !ONLY_FOR_WINDOWS.contains(name))
         .filter(|(name, version)| {
             let folder = source_of(name, version);
             let manifest = tree::text(&folder.join("Cargo.toml"));

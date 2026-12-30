@@ -8,7 +8,9 @@ use std::sync::mpsc::{Receiver, channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use hid::{Devices, Lease, NotOpened, Pace, Port, ReadOnly, Reports, SendError, Stop, Taken};
+use hid::{
+    Devices, Lease, NotAlone, NotOpened, Pace, Port, ReadOnly, Reports, SendError, Stop, Taken,
+};
 use model::UsbId;
 use sim::{Computer, Fault, Pretend};
 use toy::{DEVICE, Group, Says, answered, firmware, reading, yes};
@@ -179,4 +181,17 @@ fn a_port_that_was_unplugged_can_be_opened_again() {
     drop(port);
     mouse.plug_in();
     assert!(open(&lease).ask(&firmware()).is_ok());
+}
+
+#[test]
+fn two_programs_never_have_the_devices_at_once() {
+    let computer = Computer::new(&[mouse()]);
+    let first = computer.start_a_program("name").unwrap();
+    let port = open(&first.lease(DEVICE).unwrap());
+    let second = || computer.start_a_program("name").err();
+    assert_eq!(second(), Some(NotAlone::OtherCopy));
+    drop(first);
+    assert_eq!(second(), Some(NotAlone::OtherCopy));
+    drop(port);
+    assert_eq!(second(), None);
 }

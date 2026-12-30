@@ -14,12 +14,26 @@ pub fn devices(system: Arc<dyn System>) -> Devices {
     Devices::on(system)
 }
 
+pub fn devices_of_one_program(system: Arc<dyn System>, name: &str) -> Result<Devices, NotAlone> {
+    Devices::alone_on(system, name)
+}
+
 pub type Waker = dyn Fn() + Send + Sync;
 
 pub trait System: Send + Sync {
     fn list(&self) -> Result<Vec<Listed>, Failure>;
 
     fn open(&self, place: &Place) -> Result<Box<dyn Handle>, Failure>;
+
+    fn hold(&self, name: &str) -> Result<Box<dyn Held>, NotAlone>;
+}
+
+pub trait Held: Send + Sync {}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotAlone {
+    OtherCopy,
+    Failed(Failure),
 }
 
 pub trait Handle: Send {
