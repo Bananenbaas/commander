@@ -57,6 +57,14 @@ pub fn bytes(hex: &str) -> Vec<u8> {
         .collect()
 }
 
+pub fn with_checksum(start: &str) -> Packet {
+    let mut packet = bytes(start);
+    packet.resize(89, 0);
+    let checksum = packet[3..].iter().fold(0, |sum, b| sum ^ b);
+    packet.extend([checksum, 0]);
+    Packet::new(Kind::Feature, packet)
+}
+
 pub fn color(name: &str) -> Color {
     let (red, green, blue) = match name {
         "red" => (255, 0, 0),

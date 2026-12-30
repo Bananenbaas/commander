@@ -13,6 +13,9 @@ dependencies = [
 [[package]]
 name = "hid"
 version = "0.0.0"
+dependencies = [
+ "model",
+]
 
 [[package]]
 name = "model"

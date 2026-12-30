@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+use std::fmt::Debug;
+
+pub trait Family: Clone + Debug {
+    type Group: Copy + Debug + Eq;
+    type Variant: Copy + Debug + Eq;
+
+    const VENDOR: u16;
+
+    fn only_reads(group: Self::Group) -> bool;
+
+    fn rows_and_columns(variant: Self::Variant) -> (u8, u8);
+}

@@ -27,5 +27,8 @@ indexing_slicing = "deny"
 unwrap_used = "deny"
 wildcard_enum_match_arm = "deny"
 
+[profile.test]
+opt-level = 1
+
 [profile.release]
 overflow-checks = true

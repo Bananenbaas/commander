@@ -32,7 +32,7 @@ pub enum Question {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Asks {
+pub enum QuestionList {
     BasiliskV3,
     BlackWidowV4,
 }
@@ -61,7 +61,7 @@ impl Frame {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Variant {
-    pub asks: Asks,
+    pub questions: QuestionList,
     pub frame: Frame,
     pub answer_after_color: bool,
 }

@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use common::{BASILISK, BLACKWIDOW, color, packets, printed};
 use family_razer::packet::{WAIT, paint, questions};
-use family_razer::{Asks, Frame};
+use family_razer::{Frame, QuestionList};
 use hid::Packet;
 use model::Zone;
 
@@ -29,8 +29,8 @@ fn steps(frame: Frame, zones: &[Zone]) -> Vec<Packet> {
         .collect()
 }
 
-fn asked(asks: Asks) -> Vec<Packet> {
-    questions(asks)
+fn asked(list: QuestionList) -> Vec<Packet> {
+    questions(list)
         .into_iter()
         .map(|(_, packet)| packet)
         .collect()
@@ -38,9 +38,12 @@ fn asked(asks: Asks) -> Vec<Packet> {
 
 #[test]
 fn the_questions_are_those_of_the_go_code() {
-    assert_eq!(asked(Asks::BasiliskV3), packets(&printed(BASILISK, "read")));
     assert_eq!(
-        asked(Asks::BlackWidowV4),
+        asked(QuestionList::BasiliskV3),
+        packets(&printed(BASILISK, "read"))
+    );
+    assert_eq!(
+        asked(QuestionList::BlackWidowV4),
         packets(&printed(BLACKWIDOW, "read"))
     );
 }

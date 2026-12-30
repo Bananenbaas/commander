@@ -5,7 +5,7 @@ use std::time::Duration;
 use hid::{Kind, Packet};
 use model::{Cell, Zone};
 
-use crate::{Asks, Frame, Light, Question};
+use crate::{Frame, Light, Question, QuestionList};
 
 pub const WAIT: Duration = Duration::from_millis(10);
 
@@ -33,9 +33,9 @@ impl Color {
     };
 }
 
-pub fn questions(asks: Asks) -> Vec<(Question, Packet)> {
-    let list: &[(Question, u8)] = match asks {
-        Asks::BasiliskV3 => &[
+pub fn questions(list: QuestionList) -> Vec<(Question, Packet)> {
+    let listed: &[(Question, u8)] = match list {
+        QuestionList::BasiliskV3 => &[
             (Question::Firmware, NEW),
             (Question::Mode, NEW),
             (Question::PollingRate, NEW),
@@ -45,7 +45,7 @@ pub fn questions(asks: Asks) -> Vec<(Question, Packet)> {
             (Question::Brightness(Light::Wheel), NEW),
             (Question::Brightness(Light::Logo), NEW),
         ],
-        Asks::BlackWidowV4 => &[
+        QuestionList::BlackWidowV4 => &[
             (Question::Firmware, OLD),
             (Question::Mode, OLD),
             (Question::Layout, OLD),
@@ -53,7 +53,8 @@ pub fn questions(asks: Asks) -> Vec<(Question, Packet)> {
             (Question::Brightness(Light::Keys), NEW),
         ],
     };
-    list.iter()
+    listed
+        .iter()
         .map(|&(question, transaction)| (question, ask(question, transaction)))
         .collect()
 }
