@@ -2,12 +2,16 @@
 
 use crate::tree;
 
-const MAY_USE: &[(&str, &[&str])] = &[
-    ("model", &[]),
+pub const MAY_USE: &[(&str, &[&str])] = &[
+    ("model", &["serde", "toml"]),
     ("hid", &["model"]),
     ("family-razer", &["hid", "model"]),
     ("standards", &[]),
 ];
+
+pub fn is_ours(name: &str) -> bool {
+    MAY_USE.iter().any(|(known, _)| *known == name)
+}
 
 fn problems(name: &str, manifest: &str) -> Vec<String> {
     let mut found = Vec::new();
@@ -48,14 +52,6 @@ fn every_crate_uses_only_what_is_below_it() {
         }
     }
     assert_eq!(seen, MAY_USE.len());
-}
-
-#[test]
-fn there_are_no_outside_crates() {
-    let lock = tree::text(&tree::root().join("Cargo.lock"));
-    let outside: Vec<&str> = lock.lines().filter(|l| l.starts_with("source")).collect();
-    assert_eq!(outside, Vec::<&str>::new());
-    assert_eq!(lock.matches("[[package]]").count(), MAY_USE.len());
 }
 
 #[test]
