@@ -377,12 +377,12 @@ func TestLineOfAFailureGoes(t *testing.T) {
 func TestIconWithANumber(t *testing.T) {
 	alongside(t)
 	setup := gauges(object{"id": "engine", "name": "Engine", "symbol": true}, object{"id": "engine-2", "name": "Engine two", "symbol": true})
-	for file, want := range map[string]string{
+	for file, want := range byName(map[string]string{
 		"gauges-engine":     "Engine chosen, Engine two",
 		"gauges-engine-2":   "Engine, Engine two chosen",
 		"gauges-engine-3":   "Engine chosen, Engine two",
 		"gauges-engine-2-2": "Engine, Engine two chosen",
-	} {
+	}) {
 		t.Run(file, func(t *testing.T) {
 			s := oneButton(object{"symbol": "media/symbols/" + file + ".png"})
 			s.setup = setup
@@ -760,10 +760,10 @@ func TestLinesOfTheLook(t *testing.T) {
 	left, right := p.side(".bpop-stage").Right+16, p.side(popupSave).Right
 	icons, colors := p.side(icon("none")), p.side(paint("blue"))
 	near(t, "the top of the switches, as the preview", p.side(valueSwitch).Top, p.side(".bpop-stage").Top)
-	for what, at := range map[string]side{"the icons": icons, "the colors": colors, "the sizes": p.side(`[aria-label="Text size"]`)} {
+	for what, at := range byName(map[string]side{"the icons": icons, "the colors": colors, "the sizes": p.side(`[aria-label="Text size"]`)}) {
 		near(t, "the left edge of "+what, at.Left, left)
 	}
-	for what, at := range map[string]side{"More icons...": p.side(moreIcons), "any color": p.side(anyPaint), "any text color": p.side(anyInk), "the fonts": p.side(fontList)} {
+	for what, at := range byName(map[string]side{"More icons...": p.side(moreIcons), "any color": p.side(anyPaint), "any text color": p.side(anyInk), "the fonts": p.side(fontList)}) {
 		near(t, "the right edge of "+what, at.Right, right)
 	}
 	near(t, "the width of an icon, as a color", icons.Right-icons.Left, colors.Right-colors.Left)
@@ -888,8 +888,8 @@ func TestLayoutOfTheLook(t *testing.T) {
 		aButton(0, "Lights", object{"color": "#1B2540", "symbol": "media/symbols/rocket.png", "font": "media/fonts/A font with a really long name that never ends.ttf"}),
 		aButton(1, "Fuel", object{"plugin": "gauges", "pluginValue": "fuel", "pluginText": "{value}", "symbol": "media/symbols/folder.png"}))
 	for _, theme := range themes {
-		for device, tab := range map[string][2]string{"KB7": {"kb7", "buttons"}, "DisplayPad": {"displaypad", "displaypad:buttons"}} {
-			for name, do := range cases {
+		for device, tab := range byName(map[string][2]string{"KB7": {"kb7", "buttons"}, "DisplayPad": {"displaypad", "displaypad:buttons"}}) {
+			for name, do := range byName(cases) {
 				t.Run(strings.Join([]string{name, device, theme}, " "), func(t *testing.T) {
 					t.Parallel()
 					p := open(t, screen{theme: theme, width: 1150, height: 950, setup: gauges()})

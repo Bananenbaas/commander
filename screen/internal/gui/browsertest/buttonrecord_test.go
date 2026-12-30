@@ -318,7 +318,7 @@ func TestDialogDuringARecording(t *testing.T) {
 		document.body.appendChild(d);
 		d.showModal();
 	}()), 0`
-	for name, first := range map[string]string{"one step": ofStep("keys", 0), "a sequence": addStep} {
+	for name, first := range byName(map[string]string{"one step": ofStep("keys", 0), "a sequence": addStep}) {
 		t.Run(name, func(t *testing.T) {
 			p := stepsOpen(t, screen{}, object{"steps": []object{pressing("H")}})
 			clicking(first)(p)
@@ -383,7 +383,7 @@ func TestLayoutOfARecording(t *testing.T) {
 			clicking(recordStop)(p)
 		},
 	}
-	for name, do := range cases {
+	for name, do := range byName(cases) {
 		for _, side := range []struct {
 			theme string
 			width int

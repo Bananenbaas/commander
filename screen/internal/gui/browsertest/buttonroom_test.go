@@ -61,7 +61,7 @@ func (p *page) onEachOther() []string {
 func TestButtonsBesideEverySidebar(t *testing.T) {
 	alongside(t)
 	for _, side := range buttonSides {
-		for device, on := range bothDevices {
+		for device, on := range byName(bothDevices) {
 			for _, mode := range []string{"long names", "words twice as long", "words written twice"} {
 				t.Run(fmt.Sprintf("%s, %d, %s", device, side, mode), func(t *testing.T) {
 					t.Parallel()
@@ -102,7 +102,7 @@ func TestButtonsBesideEverySidebar(t *testing.T) {
 
 func TestButtonsAskForTheRoomAndNotTheWindow(t *testing.T) {
 	alongside(t)
-	for device, on := range bothDevices {
+	for device, on := range byName(bothDevices) {
 		t.Run(device, func(t *testing.T) {
 			t.Parallel()
 			var first string

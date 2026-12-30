@@ -302,7 +302,7 @@ func TestAnyColorForSeveral(t *testing.T) {
 
 func TestCancelOfSeveral(t *testing.T) {
 	each(t, map[string]func(*page){"Cancel": clicking(popupCancel), "Esc": keying("Escape")}, func(t *testing.T, leave func(*page)) {
-		for _, c := range bothDevices {
+		for _, c := range byName(bothDevices) {
 			p := lookOfSeveral(t, c, unlike(), 0, 1, 2)
 			before := p.lines(firstCard)
 			clicking(paint("yellow"), valueSwitch, valueSwitch)(p)
@@ -347,7 +347,7 @@ func TestSeveralChangedOutside(t *testing.T) {
 		stays       bool
 		first, next string
 	}) {
-		for _, on := range bothDevices {
+		for _, on := range byName(bothDevices) {
 			p := lookOfSeveral(t, on, unlike(), 0, 1, 2)
 			clicking(paint("yellow"))(p)
 			p.next("saveDeviceProfile", object{"file": "save.changed"})
@@ -382,7 +382,7 @@ func TestSaveOfSeveralFails(t *testing.T) {
 		answer object
 		says   string
 	}) {
-		for _, on := range bothDevices {
+		for _, on := range byName(bothDevices) {
 			p := lookOfSeveral(t, on, unlike(), 0, 1, 2)
 			clicking(paint("yellow"))(p)
 			p.next("saveDeviceProfile", c.answer)
@@ -453,7 +453,7 @@ func TestValuesOfSeveral(t *testing.T) {
 	selecting(0, 1, 3)(p)
 	clicking(changeShows)(p)
 	p.forward(2 * time.Second)
-	for id, now := range map[string]string{"speed": `{ text: "9 m/s" }`, "heading": `{ text: "12" }`} {
+	for id, now := range byName(map[string]string{"speed": `{ text: "9 m/s" }`, "heading": `{ text: "12" }`}) {
 		p.valueNow(id, now)
 		p.fromNow()
 		p.forward(2 * time.Second)

@@ -3,6 +3,7 @@
 package browsertest
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"iter"
@@ -221,8 +222,8 @@ func changes(t testing.TB, names ...string) object {
 		if all[name] == nil {
 			t.Fatalf("there is no change %q", name)
 		}
-		for answer, change := range all[name] {
-			for key, v := range change {
+		for answer, change := range byName(all[name]) {
+			for key, v := range byName(change) {
 				out[answer] = with(out[answer], key, v)
 			}
 		}
@@ -244,7 +245,7 @@ func open(t testing.TB, s screen) *page {
 func each[T any](t *testing.T, cases map[string]T, check func(*testing.T, T)) {
 	t.Helper()
 	alongside(t)
-	for name, c := range cases {
+	for name, c := range byName(cases) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			check(t, c)
@@ -252,8 +253,8 @@ func each[T any](t *testing.T, cases map[string]T, check func(*testing.T, T)) {
 	}
 }
 
-func byName[T any](all map[string]T) iter.Seq2[string, T] {
-	return func(yield func(string, T) bool) {
+func byName[K cmp.Ordered, T any](all map[K]T) iter.Seq2[K, T] {
+	return func(yield func(K, T) bool) {
 		for _, name := range slices.Sorted(maps.Keys(all)) {
 			if !yield(name, all[name]) {
 				return

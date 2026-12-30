@@ -268,7 +268,7 @@ func TestLayoutOfButtonCases(t *testing.T) {
 	alongside(t)
 	for _, mode := range []string{"long names", "words twice as long"} {
 		for _, c := range buttonStates {
-			for device, on := range bothDevices {
+			for device, on := range byName(bothDevices) {
 				if c.on != "" && c.on != on.page {
 					continue
 				}
@@ -341,7 +341,7 @@ func TestFaintColorsAndUnevenSpacesAreSeen(t *testing.T) {
 		clicking(at(0), changeShows)(p)
 		p.js(c.script, nil)
 		p.drawn()
-		for tool, want := range map[string]string{"contrast": c.contrast, "spacing": c.spacing} {
+		for tool, want := range byName(map[string]string{"contrast": c.contrast, "spacing": c.spacing}) {
 			var got struct{ Faults []string }
 			p.js("testLayout."+tool+"()", &got)
 			all := strings.Join(got.Faults, "; ")

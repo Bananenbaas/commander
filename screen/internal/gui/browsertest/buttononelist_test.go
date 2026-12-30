@@ -452,8 +452,8 @@ func TestLayoutOfTheOneList(t *testing.T) {
 		"long":         {longOne, clicking(scGroup("G"))},
 		"chosen looks": {fleetPlugin(), clicking(scGroup("Emotes"), scLine("wave"), popupNext)},
 	}
-	for name, c := range cases {
-		for device, on := range bothDevices {
+	for name, c := range byName(cases) {
+		for device, on := range byName(bothDevices) {
 			if device == "KB7" && name == "values" || device == "KB7" && name == "choices" {
 				continue
 			}

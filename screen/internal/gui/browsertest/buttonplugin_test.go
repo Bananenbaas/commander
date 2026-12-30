@@ -801,7 +801,7 @@ func TestLayoutOfPluginValues(t *testing.T) {
 		"action long":     {[]object{longOne}, action("long", idOf(long+" Toggle")), clicking(changeDoes)},
 		"three actions":   {[]object{switchedOff(thePlugin())}, object{"steps": []object{{"plugin": "sc", "action": "ship_lights_off"}, {"plugin": "gone", "action": "horn"}, {"plugin": "sc", "action": "autoland"}}}, clicking(changeDoes)},
 	}
-	for name, c := range cases {
+	for name, c := range byName(cases) {
 		for _, side := range []struct {
 			theme string
 			width int

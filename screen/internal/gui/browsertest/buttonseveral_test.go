@@ -137,7 +137,7 @@ func TestSelectSeveralButtons(t *testing.T) {
 			{"Esc", key("Escape", 0), "1", 1},
 		},
 	}, func(t *testing.T, steps []step) {
-		for _, c := range bothDevices {
+		for _, c := range byName(bothDevices) {
 			p := onSeveral(t, c, screen{})
 			for _, s := range steps {
 				s.do(p)
@@ -220,7 +220,7 @@ func TestSelectionAfterAChange(t *testing.T) {
 		change func(*page)
 		marked string
 	}) {
-		for _, on := range bothDevices {
+		for _, on := range byName(bothDevices) {
 			p := onSeveral(t, on, screen{})
 			c.change(p)
 			same(t, on.page+": the selected places", p.marked(), c.marked)
@@ -285,7 +285,7 @@ func TestDragWithSeveralSelected(t *testing.T) {
 		modifiers, from int
 		lands           map[string]groupDrop
 	}) {
-		for name, on := range bothDevices {
+		for name, on := range byName(bothDevices) {
 			p := onSeveral(t, on, screen{})
 			selecting(0, 1, 2)(p)
 			want := c.lands[name]
@@ -317,7 +317,7 @@ func TestDragBackIsAClick(t *testing.T) {
 		modifiers, place int
 		marked           string
 	}) {
-		for _, on := range bothDevices {
+		for _, on := range byName(bothDevices) {
 			p := onSeveral(t, on, screen{})
 			selecting(0, 1, 2)(p)
 			p.dragWith(c.modifiers, at(c.place), at(c.place), still)
@@ -463,7 +463,7 @@ func TestWaysToOpenSeveral(t *testing.T) {
 		open func(*page)
 		back string
 	}) {
-		for _, on := range bothDevices {
+		for _, on := range byName(bothDevices) {
 			p := onSeveral(t, on, screen{}, append(severalOf(), aButton(5, "Dock", nil))...)
 			selecting(0, 5, 1, 2)(p)
 			c.open(p)

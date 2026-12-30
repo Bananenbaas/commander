@@ -70,7 +70,7 @@ func (c *comparison) run(t *testing.T, test func(*testing.T)) {
 	t.Run(sideAfter, test)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	for name, k := range c.tracks {
+	for name, k := range byName(c.tracks) {
 		if within, _, _ := splitSide(name); within == t.Name() && !k.met {
 			c.found.add("cases", "a window that opened before does not open", name, "", nil)
 		}

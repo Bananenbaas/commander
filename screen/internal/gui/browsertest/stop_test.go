@@ -103,7 +103,7 @@ func TestEnding(t *testing.T) {
 }
 
 func TestMissingBrowserFailsInCI(t *testing.T) {
-	for ci, want := range map[string]bool{"true": true, "1": true, "": false, "false": false, "0": false} {
+	for ci, want := range byName(map[string]bool{"true": true, "1": true, "": false, "false": false, "0": false}) {
 		if got := mustHaveBrowser(ci); got != want {
 			t.Errorf("CI=%q: %v, want %v", ci, got, want)
 		}

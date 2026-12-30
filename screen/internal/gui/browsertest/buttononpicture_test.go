@@ -100,7 +100,7 @@ func TestHintBesideTheTextOnAPicture(t *testing.T) {
 		}
 		return "bottom " + p.say(stageHint)
 	}
-	for where, more := range map[string]object{"top ": {"pictureZoom": 3}, "bottom ": {"pictureZoom": 3, "titleX": 0.5, "titleY": 0.2}} {
+	for where, more := range byName(map[string]object{"top ": {"pictureZoom": 3}, "bottom ": {"pictureZoom": 3, "titleX": 0.5, "titleY": 0.2}}) {
 		p := openStage(t, false, textOnAPicture("Sky", more))
 		same(t, "beside the text in the second step", stands(p), where+dragPicture)
 		clicking(keyed("pop:step:1"))(p)
@@ -362,7 +362,7 @@ func TestRoomForTheTextOnAPicture(t *testing.T) {
 func TestFirstFieldOfTextOnAPicture(t *testing.T) {
 	p := openStage(t, false, textOnAPicture("Sky", nil))
 	p.focus("in step 2", "pop:text-color:white")
-	for _, c := range bothDevices {
+	for _, c := range byName(bothDevices) {
 		p := lookOfSeveral(t, c, []object{aButton(0, "", textOnAPicture("Gear", nil)), aButton(1, "", textOnAPicture("Map", nil))}, 0, 1)
 		p.focus("with several", "pop:text-color:white")
 	}

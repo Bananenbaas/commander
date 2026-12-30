@@ -125,9 +125,9 @@ func TestDragOfARowThatChangesNothing(t *testing.T) {
 	p := rowsPage(t, screen{})
 	page := p.seen().Page
 	from := keyed("nav:g703")
-	for name, to := range map[string]point{
+	for name, to := range byName(map[string]point{
 		"on its own place": p.middle(from), "on a game profile": p.middle(musicRow), "on Settings": p.middle(keyed("nav:settings")), "beside the sidebar": {X: 700, Y: p.middle(keyed("nav:kb7")).Y},
-	} {
+	}) {
 		p.dragRow(from, to, func() { same(t, "the target "+name, p.rowInHand().Target, "") })
 		p.orders(name, gameRows, deviceRows)
 	}
@@ -288,9 +288,9 @@ func TestMenuOfARow(t *testing.T) {
 	p.orders("after Move down", gameRows, "KB7, DisplayPad, G703, X570 AORUS MASTER, Everest Max")
 	p.focus("after Move down", "nav:g703")
 	p.told("after Move down", "G703, 3 of 5")
-	for row, want := range map[string][]string{
+	for row, want := range byName(map[string][]string{
 		keyed("nav:kb7"): {"off Move up", "Move down"}, keyed("nav:everest"): {"Move up", "off Move down"}, spaceRow: {"off Move up", "Move down"}, musicRow: {"Move up", "off Move down"},
-	} {
+	}) {
 		p.rightClick(row)
 		p.forward(time.Second)
 		same(t, "the menu of "+row, p.spotActions(), want)

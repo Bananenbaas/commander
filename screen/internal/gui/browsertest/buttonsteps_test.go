@@ -116,10 +116,10 @@ func TestStepRows(t *testing.T) {
 		"7 A step Commander can't show |  | up, down off, remove",
 		"8 Turn a status light on or off | Status light | ",
 	})
-	for field, want := range map[string]string{
+	for field, want := range byName(map[string]string{
 		ofStep("time", 1): "400", ofStep("program", 2): `C:\Example\chat.exe`, ofStep("arguments", 2): `--name "two words"`,
 		ofStep("target", 3): "https://example.invalid/chat", ofStep("profile", 5): "Deep Dive", ofStep("light", 7): "Radio",
-	} {
+	}) {
 		same(t, field, p.value(field), want)
 	}
 	var unlabeled []string
@@ -505,7 +505,7 @@ func TestHowLongToHold(t *testing.T) {
 	clicking(atAfter)(p)
 	says := func() string { return p.say(".bslide") }
 	same(t, "the time", says(), "1.0 s")
-	for name, want := range map[string]string{"min": "0.2", "max": "5"} {
+	for name, want := range byName(map[string]string{"min": "0.2", "max": "5"}) {
 		same(t, name, p.attribute(holdFor, name), want)
 	}
 	p.setFocus(holdFor)
@@ -749,7 +749,7 @@ func TestTextOfAnActionThatGoes(t *testing.T) {
 func TestTextThatFitsOnAButton(t *testing.T) {
 	const fits = 18
 	p := open(t, screen{})
-	for step, want := range map[string]string{
+	for step, want := range byName(map[string]string{
 		`{ keys: ["LCtrl", "LShift", "F9"] }`:                                 "Ctrl+Shift+F9",
 		`{ keys: ["LCtrl", "LShift", "PageDown"] }`:                           "Page Down",
 		`{ run: "C:\\Games\\Microsoft Flight Simulator 2024.exe", args: [] }`: "Microsoft Flight",
@@ -758,7 +758,7 @@ func TestTextThatFitsOnAButton(t *testing.T) {
 		`{ plugin: "gauges", action: "refuel" }`:                              "Refuel",
 		`{ plugin: "gone", action: "refuel" }`:                                "refuel",
 		`{ plugin: "gauges", action: "ship" }`:                                "Ship lights\ntoggle",
-	} {
+	}) {
 		var got string
 		p.js(`(function (work, measured) {
 			CommanderButtonSteps.followText({
@@ -915,7 +915,7 @@ func TestLayoutOfTheSteps(t *testing.T) {
 		"long":         {object{"steps": []object{pressing("LCtrl", "LShift", "LAlt", "LWin", "PageDown", "PrintScreen"), {"open": `C:\` + long}, {"game": long}, {"plugin": "gone", "action": long}}, "state": long}, func(*page) {}},
 		"a wrong time": {object{"steps": []object{pressing("A"), waiting(70000), {"run": "", "args": []string{}}}}, clicking(popupSave)},
 	}
-	for name, c := range cases {
+	for name, c := range byName(cases) {
 		for _, side := range []struct {
 			theme string
 			width int

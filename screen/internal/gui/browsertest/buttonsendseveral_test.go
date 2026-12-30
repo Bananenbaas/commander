@@ -287,9 +287,9 @@ func TestLayoutOfTheDialogForSeveral(t *testing.T) {
 			p.profileUp()
 		},
 	}
-	for name, do := range cases {
+	for name, do := range byName(cases) {
 		for _, theme := range themes {
-			for on, c := range bothDevices {
+			for on, c := range byName(bothDevices) {
 				t.Run(name+" "+on+" "+theme, func(t *testing.T) {
 					t.Parallel()
 					p := onSeveral(t, c, screen{theme: theme, named: true}, valuesOnThePad()...)

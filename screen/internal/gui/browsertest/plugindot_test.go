@@ -139,12 +139,17 @@ func (p *page) motion(kind string) {
 func (p *page) pulses() string {
 	p.t.Helper()
 	var out []string
-	p.js(`Array.from(document.querySelectorAll("#nav .offer-dot, .tab .offer-dot")).map(function (n) {
-		return n.closest("[data-key]").getAttribute("data-key") + ":" + n.getAnimations().map(function (a) {
-			var at = a.effect.getTiming();
-			return " " + a.animationName + " " + at.iterations + " x " + at.duration + " from " + at.delay;
-		}).join("");
-	})`, &out)
+	p.js(`(function (still) {
+		still.forEach(function (s) { s.disabled = true; });
+		var out = Array.from(document.querySelectorAll("#nav .offer-dot, .tab .offer-dot")).map(function (n) {
+			return n.closest("[data-key]").getAttribute("data-key") + ":" + n.getAnimations().map(function (a) {
+				var at = a.effect.getTiming();
+				return " " + a.animationName + " " + at.iterations + " x " + at.duration + " from " + at.delay;
+			}).join("");
+		});
+		still.forEach(function (s) { s.disabled = false; });
+		return out;
+	}(document.adoptedStyleSheets))`, &out)
 	return strings.Join(out, ", ")
 }
 

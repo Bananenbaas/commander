@@ -75,7 +75,7 @@ func keying(key string) func(*page) {
 }
 
 func TestClosingTheWindowWithThePopupOpen(t *testing.T) {
-	for name, on := range closingPages {
+	for name, on := range byName(closingPages) {
 		each(t, map[string]struct {
 			answer func(*page)
 			calls  string
@@ -599,7 +599,7 @@ func TestLeaveThePopupWhileItWaits(t *testing.T) {
 			return p
 		}, "saveDeviceProfile", []string{"kb7 1 b1: 1:0 Lights, " + otherButtons}},
 	}
-	for name, wait := range waits {
+	for name, wait := range byName(waits) {
 		each(t, map[string]func(*page){
 			name + ", with Cancel": clicking(popupCancel),
 			name + ", with Escape": keying("Escape"),
@@ -790,7 +790,7 @@ func TestQuestionWhileRecordingInThePopup(t *testing.T) {
 
 func TestWorkDialogWhileRecordingInThePopup(t *testing.T) {
 	alongside(t)
-	for name, first := range map[string]string{"one step": ofStep("keys", 0), "a sequence": addStep} {
+	for name, first := range byName(map[string]string{"one step": ofStep("keys", 0), "a sequence": addStep}) {
 		t.Run(name, func(t *testing.T) {
 			p := stepsOpen(t, screen{}, object{"steps": []object{pressing("H")}})
 			clicking(first)(p)
@@ -835,7 +835,7 @@ func TestFocusAfterTheButtonBeforeTheSaveBarIsGone(t *testing.T) {
 func TestLayoutOfTheQuestionInThePopup(t *testing.T) {
 	alongside(t)
 	for _, theme := range themes {
-		for name, on := range closingPages {
+		for name, on := range byName(closingPages) {
 			for _, side := range []int{0, 480} {
 				t.Run(fmt.Sprint(name, " ", theme, " ", side), func(t *testing.T) {
 					t.Parallel()

@@ -636,7 +636,7 @@ func TestLayoutOfDanger(t *testing.T) {
 		"card":          {all, ejectAtOnce(), func(*page) {}},
 		"card long":     {[]object{longOne}, with(longSteps, "confirmOff", offFor(0, idOf(long), idOf(long+" two"))), func(*page) {}},
 	}
-	for name, c := range cases {
+	for name, c := range byName(cases) {
 		for _, side := range []struct {
 			theme string
 			width int

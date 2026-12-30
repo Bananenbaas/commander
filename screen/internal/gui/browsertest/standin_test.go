@@ -11,7 +11,7 @@ import (
 
 func TestErrorsInTheConsoleAreSeen(t *testing.T) {
 	p := openPage(t, screen{width: 900, height: 760})
-	for name, c := range map[string]struct{ script, want string }{
+	for name, c := range byName(map[string]struct{ script, want string }{
 		"thrown in a timer": {`setTimeout(function () { throw new Error("late trouble"); }, 5), 0`, "late trouble"},
 		"thrown on a click": {`document.body.addEventListener("click", function () { throw new Error("click trouble"); }, { once: true }), document.body.click()`, "click trouble"},
 		"a lost promise":    {`Promise.reject(new Error("lost trouble")), 0`, "lost trouble"},
@@ -20,7 +20,7 @@ func TestErrorsInTheConsoleAreSeen(t *testing.T) {
 		"missing file":      {`document.body.appendChild(Object.assign(new Image(), { src: "missing.png" })), 0`, "404"},
 		"elsewhere":         {`document.body.appendChild(Object.assign(new Image(), { src: "https://example.invalid/a.png" })), 0`, "Content Security Policy"},
 		"unknown call":      {`chrome.webview.postMessage(JSON.stringify({ id: 9999, call: "noSuchCall" }))`, "noSuchCall"},
-	} {
+	}) {
 		t.Run(name, func(t *testing.T) {
 			p.js(c.script, nil)
 			var seen []string
@@ -72,7 +72,7 @@ func TestEverySaveIsNoted(t *testing.T) {
 func TestASaveSucceedsFailsWaitsOrIsLate(t *testing.T) {
 	alongside(t)
 	const call = "saveGameProfile"
-	for name, c := range map[string]struct {
+	for name, c := range byName(map[string]struct {
 		plan object
 		then func(*testing.T, *page)
 	}{
@@ -112,7 +112,7 @@ func TestASaveSucceedsFailsWaitsOrIsLate(t *testing.T) {
 				t.Error("the late answer did not end the save")
 			}
 		}},
-	} {
+	}) {
 		t.Run(name, func(t *testing.T) {
 			p := openPage(t, screen{width: 1440, height: 900})
 			p.next(call, c.plan)

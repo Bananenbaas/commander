@@ -712,7 +712,7 @@ func TestDialogOfPlacesOfAPageThatGoes(t *testing.T) {
 
 func TestClosingTheWindowWithTheDialogOfPlaces(t *testing.T) {
 	alongside(t)
-	for name, on := range closingPages {
+	for name, on := range byName(closingPages) {
 		each(t, map[string]struct{ how, answer, focus string }{
 			name + ", copy": {copyButton, saveKeep, "button:copy"},
 			name + ", move": {moveButton, saveDiscard, ""},
@@ -875,7 +875,7 @@ func TestLayoutOfTheDialogOfPlaces(t *testing.T) {
 		},
 		"words twice as long": clicking(moveButton),
 	}
-	for name, do := range cases {
+	for name, do := range byName(cases) {
 		for _, theme := range themes {
 			for _, on := range buttonPages[:2] {
 				t.Run(name+" "+on.name+" "+theme, func(t *testing.T) {

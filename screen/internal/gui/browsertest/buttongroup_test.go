@@ -30,7 +30,7 @@ func TestGroupMovePreview(t *testing.T) {
 }
 
 func TestGroupCopyAndDelete(t *testing.T) {
-	for _, on := range bothDevices {
+	for _, on := range byName(bothDevices) {
 		p := onSeveral(t, on, screen{})
 		selecting(0, 2, 4)(p)
 		p.press("c", withCtrl)

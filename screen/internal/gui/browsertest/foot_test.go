@@ -90,14 +90,14 @@ func TestFootWhileCommanderIsSilent(t *testing.T) {
 }
 
 func TestFootAtTheStart(t *testing.T) {
-	for name, c := range map[string]struct {
+	for name, c := range byName(map[string]struct {
 		plan        object
 		foot, heard string
 		page        string
 	}{
 		"late":      {object{"wait": true}, "", "Connecting to Commander", "Connecting to Commander"},
 		"no answer": {object{"error": "not connected"}, "Commander not responding", "Commander not responding", "Commander not responding. Not connected."},
-	} {
+	}) {
 		t.Run(name, func(t *testing.T) {
 			p := open(t, screen{plans: map[string]object{"state": c.plan}})
 			got := p.seen()

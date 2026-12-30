@@ -44,12 +44,12 @@ func contrastOf(a, b float64) float64 { return (max(a, b) + 0.05) / (min(a, b) +
 func TestSlidersInTheColorsOfTheTheme(t *testing.T) {
 	alongside(t)
 	for _, theme := range themes {
-		for name, open := range map[string]func(*page) string{
+		for name, open := range byName(map[string]func(*page) string{
 			"the brightness of the KB7":        func(p *page) string { p.visitTab("kb7", "lighting"); return ".lbright .brange" },
 			"the brightness of the G703":       func(p *page) string { p.visitTab("g703", "g703:lighting"); return "#main .brange" },
 			"the brightness of the DisplayPad": func(p *page) string { p.visitTab("displaypad", "displaypad:screen"); return padBrightness },
 			"how long to hold":                 func(p *page) string { clicking(at(0), changeDoes, atAfter)(p); return ".bslide .brange" },
-		} {
+		}) {
 			t.Run(theme+", "+name, func(t *testing.T) {
 				t.Parallel()
 				p := openPage(t, screen{theme: theme, width: 1150, height: 950})

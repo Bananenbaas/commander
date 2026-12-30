@@ -300,7 +300,7 @@ func TestSmallViewStillness(t *testing.T) {
 func TestLayoutOfTheSmallView(t *testing.T) {
 	alongside(t)
 	for _, theme := range themes {
-		for name, tab := range map[string][2]string{"KB7": {"kb7", "buttons"}, "DisplayPad": {"displaypad", "displaypad:buttons"}} {
+		for name, tab := range byName(map[string][2]string{"KB7": {"kb7", "buttons"}, "DisplayPad": {"displaypad", "displaypad:buttons"}}) {
 			t.Run(name+" "+theme, func(t *testing.T) {
 				t.Parallel()
 				p := open(t, screen{theme: theme, width: 1150, height: 950})

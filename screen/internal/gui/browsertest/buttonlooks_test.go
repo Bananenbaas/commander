@@ -86,7 +86,7 @@ func TestIconSizeByItself(t *testing.T) {
 		"KB7":        {"60% of 30 to 70", "70% of 30 to 80", "90% of 30 to 100", "70% of 30 to 75"},
 		"DisplayPad": {"50% of 30 to 54", "70% of 30 to 73", "90% of 30 to 100", "48% of 30 to 55"},
 	}
-	for device, want := range sizes {
+	for device, want := range byName(sizes) {
 		p := newOn(t, bothDevices[device], "", "Hello")
 		clicking(icon("mic"))(p)
 		for i, c := range []struct{ says, click string }{
@@ -355,8 +355,8 @@ func TestLayoutOfTheSwitches(t *testing.T) {
 			p.forward(time.Second)
 		},
 	}
-	for name, do := range cases {
-		for device, c := range bothDevices {
+	for name, do := range byName(cases) {
+		for device, c := range byName(bothDevices) {
 			for _, theme := range themes {
 				t.Run(strings.Join([]string{name, device, theme}, " "), func(t *testing.T) {
 					t.Parallel()
