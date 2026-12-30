@@ -38,7 +38,7 @@ no other page. A script in a folder is named with it: `components/card.js`.
 - **Pages** (uses Script base, Components):
   - **Plugins**: pluginupdates.js
   - **Settings**: settings/folders.js, settings/log.js, settings/plugins.js, settings/devices.js, settings/switch.js, settings/general.js, settings/switching.js, settings/page.js
-  - **KB7**: deviceupdates.js, defaults.js, kb7buttons.js, kb7notices.js, kb7saved.js, kb7tabs.js, lightadv.js, lighting.js, mixer.js, screen.js
+  - **KB7**: deviceupdates.js, defaults.js, kb7buttons.js, kb7notices.js, kb7saved.js, kb7page.js, kb7tabs.js, lightadv.js, lighting.js, mixer.js, screen.js
   - **G703**: mouse.js, mousepage.js
   - **DisplayPad**: displaypad.js
   - **Everest**: everestpic.js, everestdockpic.js, everestdock.js, everest.js

@@ -42,7 +42,7 @@ func TestKB7ShowsOnlyWhileListed(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
 		// Its page, and the page the window falls back to.
-		"} else if (page === \"kb7\" && listed(\"kb7\")) {\n      out = kb7Page();",
+		"} else if (page === \"kb7\" && listed(\"kb7\")) {\n      out = kb7Page.draw();",
 		// Settings as the page fallen back to opens on the tab Devices.
 		"app.page = homePage();\n    if (app.page === \"settings\") {\n      settingsPage.open(\"devices\");\n    }",
 		"goHome();\n      renderMain();\n      return;",
@@ -80,7 +80,7 @@ func TestKB7ShowsOnlyWhileListed(t *testing.T) {
 	if strings.Index(app, `} else if (page === "kb7" && listed("kb7")) {`) > strings.Index(app, "} else if (moduleOf(page) && listed(page)) {") {
 		t.Error("app.js routes the KB7's page after the device modules' pages")
 	}
-	if strings.Contains(app, `app.page = "kb7";`+"\n      out = kb7Page();") {
+	if strings.Contains(app, `app.page = "kb7";`+"\n      out = kb7Page.draw();") {
 		t.Error("app.js still falls back to the KB7's page whatever the state")
 	}
 

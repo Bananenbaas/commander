@@ -27,10 +27,10 @@ func TestKB7ProblemNotice(t *testing.T) {
 		t.Errorf("kb7notices.js has the text %q %d times, want 1", reloadAdvice, got)
 	}
 	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n") + inCreate(t, "work.js") + inCreate(t, "kb7notices.js")
-	inOrder(t, "kb7Page", sidebarFunc(t, js, "kb7Page"), []string{
-		`var problem = stateNotice("kb7", kb7Problem(), kb.waiting === "keyboard" && !kb.rest);`,
+	inOrder(t, "kb7Page", sidebarFunc(t, inCreate(t, "kb7page.js"), "kb7Page"), []string{
+		`var problem = o.notices.stateNotice("kb7", kb7Notices.kb7Problem(), kb.waiting === "keyboard" && !kb.rest);`,
 		"return out.concat(problem || [], places.card());",
-		"return out.concat(kb7Tabs.draw(app.kb7Profile, problem, str(st.loadError)));",
+		"return out.concat(kb7Tabs.draw(kb7Profile, problem, str(st.loadError)));",
 	})
 	inOrder(t, "draw", sidebarFunc(t, inCreate(t, "kb7tabs.js"), "draw"), []string{
 		"out.push(bar);",

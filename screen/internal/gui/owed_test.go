@@ -105,14 +105,14 @@ func TestOwedSaveDialogWiring(t *testing.T) {
 // changed keyboard and never together with it; its Try again asks for the
 // save as the tray does and stays busy until the state shows it.
 func TestOwedNoticeWiring(t *testing.T) {
-	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n") + inCreate(t, "work.js") + inCreate(t, "kb7notices.js")
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n") + inCreate(t, "work.js") + inCreate(t, "kb7notices.js") + inCreate(t, "kb7page.js")
 	for _, want := range []string{
 		`var owed = el("div", "banner notice");`,
 		`owed.setAttribute("role", "alert");`,
 		`var owedBtn = el("button", "btn primary", TRY_AGAIN);`,
 		`owedBtn.setAttribute("data-key", "notice:saveToKB7");`,
 		"if (!kb.owed || kb.rest || kb.changed) {",
-		"if (drawNotice()) {\n      out.push(notice);\n    } else if (drawOwed()) {\n      out.push(owed);\n    }",
+		"if (kb7Notices.drawNotice()) {\n      out.push(kb7Notices.notice);\n    } else if (kb7Notices.drawOwed()) {\n      out.push(kb7Notices.owed);\n    }",
 		"if (choices.owedRunning || choices.owedWait || working()) {\n      return;\n    }",
 		"choices.owedWait = m;",
 		"if (choices.owedWait && moved(choices.owedWait)) {",

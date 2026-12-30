@@ -86,6 +86,14 @@ What the scripts of the window need you to know. Scripts without a section here 
 - `refreshDefaults` reads the default settings again only while Advanced shows: when it opens, after a state, and when the window gets the focus.
 - The mixer asks for the volumes only while its tab shows and the window can be seen (`pollMixer`, `seen`).
 
+## kb7page.js
+
+- The KB7's page around its tabs: the heading, the notices, the row of places (`places.js`), and which profile the tabs show.
+- `shownProfile` picks that profile: one just made or gone to, also before the state lists it, then the one the user picked, the one on the keyboard, and the lowest.
+- The profile stays while something is unsaved and while the configuration folder can't be read, so no draft is lost.
+- `kb7Free` is a place without a game profile that the user chose. The page then shows its card and no tabs, until a game profile is there.
+- `openProfile` is for Edit on a game profile's page. `profileMade` shows a new profile on the tab that is open, and `added` lets the redraw put the focus on its place in the row.
+
 ## pagenotices.js
 
 - The notices that a device's page puts at its top, in one form for every device (`notices.js` makes the box), and the banner for a configuration folder that can't be read.

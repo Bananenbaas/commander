@@ -13,10 +13,6 @@
   var app = {
     stateError: "",
     page: "kb7", // "kb7", a device module's id, "desktop", "game:<id>", "new", "settings", "updates"; homePage() while it cannot show
-    kb7Profile: -1, // the KB7 profile the Buttons tab shows
-    kb7Want: -1, // a profile just made, shown before the state lists it
-    kb7Free: -1,
-    kb7Added: "",
     started: false // the first state and settings answers are in
   };
 
@@ -99,7 +95,7 @@
     var before = stateNow() ? withoutProgress(stateNow()) : "";
     var mouseWas = mousePage.before();
     told.takeState(rowOrder.hold(state));
-    places.arrived();
+    kb7Page.arrived();
     receivePlugins(state.plugins);
     app.stateError = "";
     noticeState();
@@ -383,7 +379,7 @@
       setNote("order:" + list, text, !!text);
       syncNotes();
     },
-    settled: function () { places.offer(); }
+    settled: function () { kb7Page.offer(); }
   });
 
   var attention = window.CommanderAttention.create({ call: call, el: el, svgEl: svgEl, main: main, plugins: plugins, tell: rowTips.tell,
@@ -447,42 +443,10 @@
   var keepEditing = unsaved.keepEditing;
   var drawSaveBar = unsaved.draw;
 
-  var kb7Buttons = window.CommanderKB7Buttons;
-  var places = window.CommanderPlaces.create({
-    device: kb7Buttons.places(call), el: el, call: call, save: calls.save, plainError: plainError, names: NAMES,
-    onDirtyChange: onDirtyChange, whenSaved: whenSaved, render: render, readState: readState, games: deviceProfiles, added: profileMade,
-    state: stateNow, takePlaces: told.takePlaces,
-    isSaving: function () { return !!unsaved.savingAll(); },
-    active: function () { return keyboard().connected ? keyboard().profile : -1; },
-    shown: function () { return { place: app.kb7Free < 0 ? app.kb7Profile : app.kb7Free, isFree: app.kb7Free >= 0 }; },
-    show: function (n, isFree) {
-      if (isFree) {
-        app.kb7Free = n;
-      } else {
-        showProfile(n);
-      }
-      render();
-    },
-    takeDrops: function (chip, n) { kb7Tabs.takeDrops(chip, n); },
-    moved: function (was, now) {
-      var to = function (n) {
-        var at = was[n] ? now.indexOf(was[n]) : -1;
-        return at < 0 ? n : at;
-      };
-      app.kb7Want = -1;
-      app.kb7Profile = to(app.kb7Profile);
-      app.kb7Free = to(app.kb7Free);
-      kb7Editors().forEach(function (e) {
-        e.ed.renumber(to);
-      });
-    }
-  });
-
   // editors are all the editors there are. Only the page shown can have
   // changes: leaving a page asks first.
   function editors() {
-    var out = kb7Tabs.editors();
-    out.push({ ed: places, tab: "", panel: null, page: places.page, label: places.label(), resting: atRest, isSent: true });
+    var out = kb7Page.editors();
     var game = gamePages.editor();
     if (game) {
       out.push({ ed: game, tab: "", panel: null, label: game.name(), isSent: true });
@@ -508,38 +472,6 @@
     changed: unsaved.dropLeaving, focusable: focusable, focusBack: focusBack
   });
 
-  // shownProfile is the KB7 profile for the Buttons tab: one just made or
-  // gone to (until the state lists it), else the one picked, else the one on
-  // the keyboard, else the lowest.
-  function shownProfile() {
-    var list = profiles();
-    var has = function (n) {
-      return list.some(function (p) {
-        return p.number === n;
-      });
-    };
-    if (app.kb7Want >= 0) {
-      if (!has(app.kb7Want)) {
-        return app.kb7Want;
-      }
-      app.kb7Want = -1;
-    }
-    if (has(app.kb7Profile)) {
-      return app.kb7Profile;
-    }
-    var kb = keyboard();
-    if (kb.connected && has(kb.profile)) {
-      return kb.profile;
-    }
-    var low = -1;
-    list.forEach(function (p) {
-      if (typeof p.number === "number" && (low < 0 || p.number < low)) {
-        low = p.number;
-      }
-    });
-    return low;
-  }
-
   var tabRow = window.CommanderTabs.create({ el: el, triangleMark: triangleMark });
   var advancedTab = tabRow.advancedTab;
   var tabBar = tabRow.tabBar;
@@ -550,9 +482,9 @@
     call: call, save: calls.save, plainError: plainError, sentences: sentences, names: NAMES, capital: capital,
     state: stateNow, plugins: plugins, targets: buttonTargets, games: gameProfileNames, mark: mark, moved: moved, SETTLE_MS: SETTLE_MS,
     savedLater: savedLaterText, onDirtyChange: onDirtyChange, dirtyEditors: dirtyEditors,
-    onPopup: closing.onPopup, keepEditing: keepEditing, setAtRest: savedLine.setAtRest, showProfile: showProfile
+    onPopup: closing.onPopup, keepEditing: keepEditing, setAtRest: savedLine.setAtRest,
+    showProfile: function (n) { kb7Page.showProfile(n); }
   });
-  var kb7Editors = kb7Tabs.profileEditors;
   var refreshDefaults = kb7Tabs.refreshDefaults;
 
   var kb7Notices = window.CommanderKB7Notices.create({
@@ -567,11 +499,6 @@
   var noticeState = kb7Notices.noticeState;
   var owedState = kb7Notices.owedState;
   var noticeChoice = kb7Notices.noticeChoice;
-  var drawNotice = kb7Notices.drawNotice;
-  var drawOwed = kb7Notices.drawOwed;
-  var notice = kb7Notices.notice;
-  var owed = kb7Notices.owed;
-  var kb7Problem = kb7Notices.kb7Problem;
 
   var notices = window.CommanderPageNotices.create({
     el: el, triangle: triangleMark, device: device, refusedLines: refusedLines, deviceInSentence: deviceInSentence,
@@ -579,54 +506,7 @@
   });
   var refusedNotice = notices.refusedNotice;
   var awayNotice = notices.awayNotice;
-  var stateNotice = notices.stateNotice;
   var folderBanner = notices.folderBanner;
-
-  // kb7Page is the KB7's page: its heading with the keyboard's name and the
-  // product's line, Rename as on every device's page, then the page.
-  function kb7Page() {
-    var st = stateNow() || {};
-    var out = head(deviceName("kb7"), "Turtle Beach Command Series \u00b7 touchscreen, per-key lighting, volume mixer");
-    if (moduleOf("kb7")) {
-      out.push(rename.row("kb7"));
-    }
-    out = rename.beside(out);
-    if (drawNotice()) {
-      out.push(notice);
-    } else if (drawOwed()) {
-      out.push(owed);
-    }
-    if (str(st.loadError)) {
-      out.push(folderBanner(st.loadError));
-    }
-    if (!str(st.loadError)) {
-      // While the folder does not load the list is empty; keep the profile
-      // (and a draft in it) until it loads again.
-      var shown = shownProfile();
-      if (!((dirtyEditors().length > 0 || closing.popupChanged()) && app.kb7Profile >= 0)) {
-        app.kb7Profile = shown;
-      }
-      kb7Editors().forEach(function (e) {
-        e.ed.show(app.kb7Profile);
-      });
-    }
-    var kb = keyboard();
-    if (profiles().length > 0 && !str(st.loadError)) {
-      var landed = app.kb7Free < 0 ? -1 : places.lands(app.kb7Free);
-      if (landed >= 0) {
-        showProfile(landed);
-      }
-      out = out.concat(places.draw());
-      kb7Buttons.sayCounts(out[0].querySelector(".lead") || out[1], window.CommanderGames.logic.inUseLine(st.kb7.inUse, st.kb7.places), kb7Tabs.buttons(), el);
-    } else if (!str(st.loadError)) {
-      out.push(el("p", "lead", "There are no profiles in the configuration folder yet."));
-    }
-    var problem = stateNotice("kb7", kb7Problem(), kb.waiting === "keyboard" && !kb.rest);
-    if (app.kb7Free >= 0 && !str(st.loadError)) {
-      return out.concat(problem || [], places.card());
-    }
-    return out.concat(kb7Tabs.draw(app.kb7Profile, problem, str(st.loadError)));
-  }
 
   var rename = window.CommanderRename.create({
     el: el, str: str, button: button, noteLine: noteLine, run: run, render: render, moduleOf: moduleOf,
@@ -634,6 +514,16 @@
     busy: requests.isBusy, clearNote: requests.clearNote, setLead: requests.setLead,
     onModules: told.takeModules,
     onTyped: unsaved.onTyped
+  });
+
+  var kb7Page = window.CommanderKB7Page.create({
+    el: el, str: str, main: main, head: head, rename: rename, tabs: kb7Tabs, kb7Notices: kb7Notices, notices: notices,
+    state: stateNow, profiles: profiles, keyboard: keyboard, moduleOf: moduleOf, deviceName: deviceName, atRest: atRest,
+    call: call, save: calls.save, plainError: plainError, names: NAMES, render: render, readState: readState,
+    games: deviceProfiles, takePlaces: told.takePlaces, savingAll: unsaved.savingAll,
+    onDirtyChange: onDirtyChange, whenSaved: whenSaved, dirtyEditors: dirtyEditors, popupChanged: closing.popupChanged,
+    setPage: function (page) { app.page = page; },
+    inUseLine: function (used, all) { return window.CommanderGames.logic.inUseLine(used, all); }
   });
 
   // pageApi is what a device module's page gets from the window.
@@ -674,39 +564,8 @@
     games: games, listed: listed, devices: shownDevices, gameProfileNames: gameProfileNames,
     page: function () { return app.page; },
     setPage: function (page) { app.page = page; },
-    whenSaved: whenSaved, onDirtyChange: onDirtyChange, forgetLeaving: unsaved.forgetLeaving, openProfile: openProfile
+    whenSaved: whenSaved, onDirtyChange: onDirtyChange, forgetLeaving: unsaved.forgetLeaving, openProfile: kb7Page.openProfile
   });
-
-  // openProfile opens the KB7 page on the Buttons tab of profile n, for
-  // the Edit link of a game profile.
-  function openProfile(n) {
-    whenSaved(function () {
-      app.page = "kb7";
-      kb7Tabs.openTab("buttons");
-      app.kb7Want = app.kb7Free = -1;
-      app.kb7Profile = n;
-      main.scrollTop = 0;
-      render();
-    });
-  }
-
-  function showProfile(n) {
-    app.kb7Want = app.kb7Free = -1;
-    app.kb7Profile = n;
-    kb7Editors().forEach(function (e) {
-      e.ed.show(n);
-    });
-  }
-
-  // profileMade shows the KB7 profile just made, on the tab that is open.
-  function profileMade(n, stayed) {
-    app.kb7Added = "profile:" + n;
-    if (stayed && dirtyEditors().length === 0) {
-      showProfile(n);
-      app.kb7Want = n;
-    }
-    render();
-  }
 
   function shows(page) {
     var started = visit;
@@ -754,7 +613,7 @@
     } else if (page === "updates") {
       out = updatesPage();
     } else if (page === "kb7" && listed("kb7")) {
-      out = kb7Page();
+      out = kb7Page.draw();
     } else if (page === "g703" && mouseListed()) {
       out = mousePage.draw();
     } else if (moduleOf(page) && listed(page)) {
@@ -840,7 +699,7 @@
     var removeIndex = key && key.startsWith("removePlugin:") ?
       Array.from(document.querySelectorAll('[data-key^="removePlugin:"]')).indexOf(focused) : -1;
     if (key !== "profile:use") {
-      app.kb7Added = "";
+      kb7Page.setAdded("");
     }
     renderTop();
     renderMain();
@@ -848,9 +707,9 @@
     renderNav();
     attention.look();
     watchHeight();
-    if (app.kb7Added && document.querySelector('[data-key="' + app.kb7Added + '"]')) {
-      key = app.kb7Added;
-      app.kb7Added = "";
+    if (kb7Page.added() && document.querySelector('[data-key="' + kb7Page.added() + '"]')) {
+      key = kb7Page.added();
+      kb7Page.setAdded("");
     }
     if (key) {
       var again = document.querySelector('[data-key="' + key.replace(/["\\]/g, "") + '"]');
@@ -877,7 +736,7 @@
       }
     }
     unsaved.keepFocus(focused);
-    places.hold(main);
+    kb7Page.hold(main);
   }
 
   // Start

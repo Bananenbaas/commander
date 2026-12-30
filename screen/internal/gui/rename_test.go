@@ -40,7 +40,7 @@ func TestRenameTexts(t *testing.T) {
 // names Commander keeps, and Use the product name shows only for a device
 // with a name of its own.
 func TestRenameIsWired(t *testing.T) {
-	app, rename := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")+inCreate(t, "modulepages.js")+inCreate(t, "mousepage.js"), page(t, "rename.js")
+	app, rename := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")+inCreate(t, "modulepages.js")+inCreate(t, "mousepage.js")+inCreate(t, "kb7page.js"), page(t, "rename.js")
 	for _, want := range []string{
 		"var MAX_NAME = 32;",
 		"r.input.maxLength = MAX_NAME;",
@@ -57,7 +57,7 @@ func TestRenameIsWired(t *testing.T) {
 		"var out = head(name, pg.lead());\n    out.push(rename.row(id));",
 	} {
 		if !strings.Contains(app, want) {
-			t.Errorf("app.js, modulepages.js, and mousepage.js lack %q", want)
+			t.Errorf("app.js and the scripts of the pages lack %q", want)
 		}
 	}
 	if want := fmt.Sprintf("var MAX_NAME = %d;", module.MaxName); !strings.Contains(rename, want) {
@@ -67,7 +67,7 @@ func TestRenameIsWired(t *testing.T) {
 		t.Error("the G703's page has no Rename")
 	}
 	// The KB7's page has the same Rename, beside its heading as the G703's.
-	if !strings.Contains(app, "var out = head(deviceName(\"kb7\"), \"Turtle Beach Command Series \\u00b7 touchscreen, per-key lighting, volume mixer\");\n    if (moduleOf(\"kb7\")) {\n      out.push(rename.row(\"kb7\"));\n    }\n    out = rename.beside(out);") {
+	if !strings.Contains(app, "var out = head(deviceName(\"kb7\"), \"Turtle Beach Command Series \\u00b7 touchscreen, per-key lighting, volume mixer\");\n    if (o.moduleOf(\"kb7\")) {\n      out.push(rename.row(\"kb7\"));\n    }\n    out = rename.beside(out);") {
 		t.Error("the KB7's page has no Rename beside its heading")
 	}
 	if n := strings.Count(app, "rename.row("); n != 3 {
