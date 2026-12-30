@@ -344,7 +344,7 @@
     function preview(field, value) {
       put(field, value);
       if (field === "brightness") {
-        node.querySelector(".evkeys").setAttribute("opacity", window.CommanderEverestPic.level(value));
+        node.querySelector(".evkeys").setAttribute("opacity", window.CommanderKeyboardPic.level(value));
       }
       changed();
     }

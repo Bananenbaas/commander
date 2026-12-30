@@ -148,6 +148,13 @@ What the scripts of the window need you to know. Scripts without a section here 
 - The G703 is read when its page opens, when the window gets the focus, and when Commander found or lost it or says something else about its firmware. Each read takes a moment, so another state doesn't start one. `before` keeps what `stateCame` compares with.
 - `stopRecording` also has a page that no longer shows close its popup and stop its drawing.
 
+## The drawings of a mouse and a keyboard
+
+- `mousepic.js` has one outline and one set of buttons (`SHAPE`) for every mouse. A model adds its lamps: a dot, a lamp that lights a button, or `rim`, a strip along the rear edge that starts at that height. A click counts on the strip only, not on what it goes around.
+- `keyboardpic.js` has the keys of a keyboard and how they are lit. `everestpic.js` draws the Everest Max with them. `full` is a whole keyboard with its number pad in one piece.
+- `devicepic.js` draws a device that comes as data. `mouse` knows the parts `logo`, `wheel`, and `strip` by their id, and gives nothing when there is another one; the page then shows the cards alone. A keyboard is always full size, because the data doesn't say its size.
+- `observe` in `boardpic.js` switches between a drawing with the cards beside it and the cards alone. `opts.stage` gives another drawing than the motherboard's.
+
 ## sidebar.js
 
 - `renderNav` draws every row anew. `drawNavStatus` changes only the lines and the spoken state of the devices' rows, for a state in which nothing else changed.
