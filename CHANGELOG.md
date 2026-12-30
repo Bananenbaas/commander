@@ -6,6 +6,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Highlights
+- Mountain Everest Max: lighting effects per game profile, and a Media dock tab for the dock's clock, screensaver, menus, and PC values. No per-key colors or display keys yet.
+- Install, update, and remove plugins in Settings, without unpacking files yourself. Plugins can also update automatically if you turn that on.
+- Drag your devices and game profiles into your own order, and choose which place each game profile gets on the KB7.
+- A button you hold, for example for push to talk, now lets go of its key right away, even while another button's steps are still running.
+- KB7: the lighting comes back sooner after you switch profiles, and the volume mixer on its screen shows the right volumes.
+
 ### Added
 - Mountain Everest Max: lighting effects per game profile. No per-key colors or display keys yet.
 - Mountain Everest Max: a Media dock tab for the dock's menus, their color, the clock, the screensaver, and turning the screen off. Once you save it, Commander also keeps the dock's clock right and sends it the PC's CPU, GPU, disk, internet, memory, and volume values.
@@ -35,6 +42,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   Apart from these, it only notes a Windows, Ctrl, Alt, or Shift key that stays down.
 - KB7: Commander has now been tested with firmware 1.41 too, after an update from 1.39.
   The buttons and pictures stayed on the keyboard.
+- KB7: a game profile without lighting gets the default lighting on the KB7 at the next save. This also replaces lighting you set there with Swarm II.
 
 ### Removed
 - In Settings, under General, Show device status as text in the sidebar. Point at a device in the sidebar to see how it is doing.
