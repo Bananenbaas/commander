@@ -401,6 +401,9 @@ func TestWorkClosedFromOutside(t *testing.T) {
 	p.forward(time.Second)
 	p.dialog("after the browser closed it", atWork)
 	p.focus("after it came back", "work")
+	var goesOn bool
+	p.js(`document.getElementById("work").dispatchEvent(new Event("cancel", {cancelable: true}))`, &goesOn)
+	same(t, "a cancel from the browser goes on", goesOn, false)
 	p.become(calm)
 	p.dialog("once the work ends", "")
 }
