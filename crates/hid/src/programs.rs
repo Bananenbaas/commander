@@ -27,14 +27,17 @@ pub(crate) fn of_the_maker(software: Software) -> &'static [Program] {
 }
 
 impl Program {
-    pub fn is(&self, file: &str) -> bool {
-        let name = file.to_lowercase().replace(' ', "");
-        let name = name.strip_suffix(".exe").unwrap_or(&name);
+    fn is(&self, name: &str) -> bool {
+        let name = name.strip_suffix(".exe").unwrap_or(name);
         self.exact.contains(&name) || self.starts.iter().any(|start| name.starts_with(start))
     }
 
     pub fn running(files: &[String], wanted: &[Self]) -> Vec<&'static str> {
-        let there = |program: &&Self| files.iter().any(|file| program.is(file));
+        let names = files
+            .iter()
+            .map(|file| file.to_lowercase().replace(' ', ""));
+        let names: Vec<String> = names.collect();
+        let there = |program: &&Self| names.iter().any(|name| program.is(name));
         let found = wanted.iter().filter(there);
         found.map(|program| program.name).collect()
     }

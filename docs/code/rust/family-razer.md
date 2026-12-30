@@ -73,7 +73,8 @@ What is known of the packets, with the sources, is in
   taken, as in the Go code.
 - After a wrong answer or a failure the session is over, for colors too. Whoever
   wants to go on opens a new one. A program of Razer that runs doesn't end it:
-  that is asked again at the next step.
+  that is asked again at the next step. Only when that program started halfway a
+  frame, the session is over too.
 - A session sends whole frames only: every row, then the packet that shows them.
   The gate doesn't check that, as it sees one packet at a time. Outside this crate
   nobody can get a port that takes a single one.

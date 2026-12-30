@@ -440,6 +440,33 @@ fn a_program_of_razer_that_starts_halfway_stops_the_next_step_only() {
 }
 
 #[test]
+fn a_program_of_razer_that_starts_halfway_a_frame_ends_the_session() {
+    for packet in 1..9 {
+        let keyboard = keyboard([1, 3]);
+        let computer = Computer::new(std::slice::from_ref(&keyboard));
+        let (starts, count) = (computer.clone(), AtomicUsize::new(0));
+        let tell = Arc::new(move |_| {
+            if count.fetch_add(1, Ordering::SeqCst) == packet {
+                starts.starts("RazerAppEngine.exe");
+            }
+        });
+        let lease = computer.devices().lease(KEYBOARD).expect("free");
+        let mut session = Session::open(&lease, &Stop::new(), tell).expect("open");
+        session.firmware().expect("a firmware");
+        let May::Write(mut session) = session.unlock() else {
+            panic!("still read only");
+        };
+        let in_use = InUse::Programs(vec!["Razer Synapse"]);
+        let in_use = Err(Trouble::Send(SendError::InUse(in_use)));
+        assert_eq!(session.show(&[("keys", RED)]), in_use);
+        computer.ends("RazerAppEngine.exe");
+        assert_eq!(session.show(&[("keys", RED)]), in_use);
+        assert_eq!(session.information(), in_use);
+        assert_eq!(frames(&keyboard.sent()), (0, packet));
+    }
+}
+
+#[test]
 fn a_session_that_goes_lets_the_device_go() {
     let keyboard = keyboard([1, 3]);
     let devices = devices(&keyboard);

@@ -7,8 +7,8 @@ mod toy;
 use std::time::Duration;
 
 use hid::{
-    Course, Failure, InUse, Lease, Lighting, NotOpened, Opened, Pace, Port, ReadOnly, ReadWrite,
-    Reports, SendError, Setting, Stop, Unfinished,
+    Course, Failure, InUse, Lease, Lighting, NotOpened, Opened, Pace, Port, Program, ReadOnly,
+    ReadWrite, Reports, SendError, Series, Setting, Stop, Unfinished,
 };
 use sim::{Computer, Pretend};
 use toy::{DEVICE, Group, Says, answered, firmware, reading, show, yes};
@@ -122,12 +122,12 @@ fn a_program_that_starts_halfway_stops_the_next_packet() {
 }
 
 #[test]
-fn a_series_is_looked_at_once_and_then_goes_on() {
+fn a_series_to_the_end_is_looked_at_once_and_then_goes_on() {
     let mouse = mouse();
     let computer = computer(&mouse);
     let mut port = changing(&computer);
     let looks = computer.looks();
-    let done = port.series("colors", Course::MayStop, |series| {
+    let done = port.series("colors", Course::ToTheEnd, |series| {
         series.send(&show())?;
         computer.starts("RazerAppEngine.exe");
         series.send(&show())
@@ -135,6 +135,78 @@ fn a_series_is_looked_at_once_and_then_goes_on() {
     assert_eq!(done, Ok(()));
     assert_eq!(computer.looks(), looks + 1);
     assert!(port.send(&show()).is_err());
+}
+
+#[test]
+fn a_series_that_may_stop_is_looked_at_before_each_packet() {
+    type Step = fn(&mut Series<'_, Says>) -> Result<(), SendError>;
+    let steps: [Step; 3] = [
+        |series| series.send(&show()),
+        |series| series.send_for_answer(&show()).map(|_| ()),
+        |series| series.ask(&firmware()).map(|_| ()),
+    ];
+    for step in steps {
+        let mouse = with_lamps();
+        let computer = computer(&mouse);
+        computer.sets_lighting(None, Setting::Off);
+        let mut port = changing(&computer);
+        let looks = computer.looks();
+        for _ in 0..2 {
+            let done = port.series("colors", Course::MayStop, |series| {
+                (0..3).try_for_each(|_| series.send(&show()))
+            });
+            assert_eq!(done, Ok(()));
+        }
+        assert_eq!(computer.looks(), looks + 2 * 3);
+        for (in_use, happens) in [
+            (synapse(), "a program"),
+            (InUse::WindowsLighting, "lighting"),
+        ] {
+            let sent = mouse.sent().len();
+            let done = port.series("colors", Course::MayStop, |series| {
+                series.send(&show())?;
+                if happens == "lighting" {
+                    computer.sets_lighting(None, Setting::On);
+                } else {
+                    computer.starts("RazerAppEngine.exe");
+                }
+                step(series)
+            });
+            let why = SendError::InUse(in_use);
+            let cut = Unfinished {
+                series: "colors",
+                changes: 1,
+                why,
+            };
+            assert_eq!(done, Err(cut));
+            assert_eq!(mouse.sent().len(), sent + 1);
+            computer.ends("RazerAppEngine.exe");
+        }
+    }
+}
+
+#[test]
+fn a_lease_can_keep_away_from_more_programs() {
+    const LIGHTS: &[Program] = &[Program {
+        name: "OpenRGB",
+        exact: &[],
+        starts: &["openrgb"],
+    }];
+    let mouse = mouse();
+    let computer = computer(&mouse);
+    let lease = lease(&computer).without(LIGHTS);
+    let mut port = open(&lease, Group::Look).unwrap();
+    port.ask(&firmware()).unwrap();
+    computer.starts("OpenRGB.exe");
+    let in_use = |names: &[&'static str]| InUse::Programs(names.to_vec());
+    let refused = Err(SendError::InUse(in_use(&["OpenRGB"])));
+    assert_eq!(port.ask(&firmware()), refused);
+    computer.starts("RazerAppEngine.exe");
+    drop(port);
+    let both = in_use(&["Razer Synapse", "OpenRGB"]);
+    let refused = open(&lease, Group::Look).err();
+    assert_eq!(refused, Some(NotOpened::InUse(both)));
+    assert_eq!(mouse.sent().len(), 1);
 }
 
 #[test]

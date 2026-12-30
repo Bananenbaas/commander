@@ -9,10 +9,11 @@ use crate::border::{Failure, Held, Line, Listed, NotAlone, System};
 #[cfg(not(windows))]
 use crate::elsewhere::ThisComputer;
 use crate::find::{find, is_what_was_found};
+use crate::programs::of_the_maker;
 use crate::watch::{Lighting, Watch, lamps, lighting};
 #[cfg(windows)]
 use crate::win::ThisComputer;
-use crate::{Checks, Gate, NotOpened, Pace, Port, ReadOnly, Stop};
+use crate::{Checks, Gate, NotOpened, Pace, Port, Program, ReadOnly, Stop};
 
 const NAME: &str = r"Local\Commander-Devices";
 
@@ -28,6 +29,7 @@ pub struct Taken;
 
 pub struct Lease {
     system: Arc<dyn System>,
+    others: &'static [Program],
     not_set_is_off: Arc<AtomicBool>,
     owner: Arc<Owner>,
 }
@@ -90,6 +92,7 @@ impl Devices {
         taken.push(usb);
         Ok(Lease {
             system: self.system.clone(),
+            others: &[],
             not_set_is_off: Arc::default(),
             owner: Arc::new(Owner {
                 usb,
@@ -126,6 +129,13 @@ impl Lease {
         self.owner.usb
     }
 
+    pub fn without(self, programs: &'static [Program]) -> Self {
+        Self {
+            others: programs,
+            ..self
+        }
+    }
+
     pub fn take_not_set_as_off(&self) {
         self.not_set_is_off.store(true, Ordering::SeqCst);
     }
@@ -144,7 +154,8 @@ impl Lease {
         let place = find(&listed, checks.usb(), checks.collections())?;
         let software = checks.model().description().software;
         let lamps = lamps(&listed, self.usb());
-        let watch = Watch::new(&self.system, software, lamps, &self.not_set_is_off);
+        let programs = [of_the_maker(software), self.others];
+        let watch = Watch::new(&self.system, programs, lamps, &self.not_set_is_off);
         watch.free().map_err(NotOpened::InUse)?;
         let handle = self.system.open(place).map_err(NotOpened::Failed)?;
         let opened = handle.describe();

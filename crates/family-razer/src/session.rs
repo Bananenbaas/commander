@@ -266,7 +266,10 @@ impl Session<ReadWrite> {
                 }
                 Ok(())
             });
-        sent.map_err(|unfinished| self.end(unfinished.why))
+        sent.map_err(|unfinished| match unfinished.changes {
+            0 => self.end(unfinished.why),
+            _ => self.over.get_or_insert(unfinished.why).clone(),
+        })
     }
 }
 

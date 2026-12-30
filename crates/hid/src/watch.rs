@@ -3,10 +3,10 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use model::{Software, UsbId};
+use model::UsbId;
 
 use crate::border::{Failure, Listed, Place, Setting, System};
-use crate::programs::{Program, of_the_maker};
+use crate::programs::Program;
 
 const LAMP_ARRAY_PAGE: u16 = 0x59;
 
@@ -27,7 +27,7 @@ pub struct Lighting {
 
 pub(crate) struct Watch {
     system: Arc<dyn System>,
-    programs: &'static [Program],
+    programs: [&'static [Program]; 2],
     lamps: Vec<Place>,
     not_set_is_off: Arc<AtomicBool>,
 }
@@ -35,13 +35,13 @@ pub(crate) struct Watch {
 impl Watch {
     pub(crate) fn new(
         system: &Arc<dyn System>,
-        software: Software,
+        programs: [&'static [Program]; 2],
         lamps: Vec<Place>,
         not_set_is_off: &Arc<AtomicBool>,
     ) -> Self {
         Self {
             system: system.clone(),
-            programs: of_the_maker(software),
+            programs,
             lamps,
             not_set_is_off: not_set_is_off.clone(),
         }
@@ -49,7 +49,8 @@ impl Watch {
 
     pub(crate) fn free(&self) -> Result<(), InUse> {
         let running = self.system.programs().map_err(InUse::UnknownPrograms)?;
-        let found = Program::running(&running, self.programs);
+        let found = self.programs.map(|list| Program::running(&running, list));
+        let found = found.concat();
         if !found.is_empty() {
             return Err(InUse::Programs(found));
         }

@@ -61,6 +61,7 @@ pub enum Opened<G: Gate> {
 pub struct Series<'a, G: Gate> {
     port: &'a mut Port<G, ReadWrite>,
     course: Course,
+    looked: bool,
     changes: usize,
 }
 
@@ -140,6 +141,7 @@ impl<G: Gate> Port<G, ReadWrite> {
         let mut series = Series {
             port: self,
             course,
+            looked: true,
             changes: 0,
         };
         let done = match may_start {
@@ -155,17 +157,28 @@ impl<G: Gate> Port<G, ReadWrite> {
 }
 
 impl<G: Gate> Series<'_, G> {
+    fn free(&mut self) -> Result<(), SendError> {
+        let looked = std::mem::take(&mut self.looked);
+        match self.course {
+            Course::MayStop if !looked => self.port.free(),
+            Course::MayStop | Course::ToTheEnd => Ok(()),
+        }
+    }
+
     pub fn ask(&mut self, packet: &Packet) -> Result<Answer, SendError> {
+        self.free()?;
         self.port.ask_on(packet, self.course)
     }
 
     pub fn send(&mut self, packet: &Packet) -> Result<(), SendError> {
+        self.free()?;
         self.port.send_on(packet, self.course)?;
         self.changes += 1;
         Ok(())
     }
 
     pub fn send_for_answer(&mut self, packet: &Packet) -> Result<Answer, SendError> {
+        self.free()?;
         let checks = &self.port.checks;
         let cleared = checks.change(packet).map_err(SendError::Refused)?;
         let line = &mut self.port.line;

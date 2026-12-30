@@ -80,9 +80,9 @@ run a program with the same devices. That is known and stays so.
 
 ## Who else has the device
 
-A port looks right before each question, each change and each series, and `open`
-looks before it opens anything. A family can't leave that out. `InUse` says what
-it found:
+A port looks right before each question and each change, also in a series that may
+stop, and `open` looks before it opens anything. A family can't leave that out.
+`InUse` says what it found:
 
 - **The maker's program**, from the list in `programs.rs`. For Razer that is
   `razersynapse`, `razersynapse3`, `rzsynapse` and `razerappengine`. Razer's two
@@ -92,7 +92,16 @@ it found:
   "Not set" for both counts as on, with a name of its own.
 - A list or a setting that can't be read counts as in use.
 
-Within a series nobody looks again, as a series may have to go on to its end.
+`Lease::without` adds programs to that list, for this lease. The tester gives it
+every program for lights that it knows.
+
+A series `ToTheEnd` is looked at once, before it starts, as it has to go on to its
+end. The answer to a question is read without another look, so a question that
+went out isn't left unanswered in the device.
+
+With the pretend computer and 300 running programs one look takes about a quarter
+of a millisecond, in a release build. What Windows itself adds, to list the
+programs and read two settings, was never measured.
 
 On Windows this reads the names of the running programs and the value
 `AmbientLightingEnabled`, in `Software\Microsoft\Lighting` of the user and in the
