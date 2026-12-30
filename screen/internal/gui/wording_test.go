@@ -3,6 +3,7 @@
 package gui
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -10,12 +11,10 @@ import (
 func wording(t *testing.T) string {
 	t.Helper()
 	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
-	src := "var app = { state: null };\n"
-	for _, name := range []string{
-		"device", "moduleOf", "str", "capital", "startsWithGivenName", "capitalFirst", "sentences", "oneSentence", "plainError", "plainText",
-		"naming", "deviceName", "deviceInSentence", "deviceAtStart", "devicePossessive", "devicePossessiveAtStart",
-	} {
-		src += sidebarFunc(t, js, name)
+	taken := regexp.MustCompile(`(?s)\n  var el = window\.CommanderCommon\.el;\n.*?\n\n`).FindString(js)
+	if taken == "" {
+		t.Fatal("app.js does not take its words and names from common.js and wording.js")
 	}
-	return src
+	return "var window = {}, app = { state: null };\n" + page(t, "common.js") + page(t, "wording.js") +
+		sidebarFunc(t, js, "device") + sidebarFunc(t, js, "moduleOf") + taken
 }

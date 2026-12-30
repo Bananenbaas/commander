@@ -4,6 +4,21 @@
 (function () {
   var LINGER_MS = 300;
 
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) {
+      n.className = cls;
+    }
+    if (text !== undefined && text !== null) {
+      n.textContent = String(text);
+    }
+    return n;
+  }
+
+  function str(v) {
+    return typeof v === "string" ? v : "";
+  }
+
   function newest() {
     var last = 0;
     return function () {
@@ -82,5 +97,5 @@
     chips.replaceChildren.apply(chips, kids);
   }
 
-  window.CommanderCommon = { profileChips: profileChips, newest: newest, replaceKeeping: replaceKeeping, linger: linger };
+  window.CommanderCommon = { el: el, str: str, profileChips: profileChips, newest: newest, replaceKeeping: replaceKeeping, linger: linger };
 })();

@@ -107,11 +107,7 @@ func TestActiveGameComesWithTheState(t *testing.T) {
 	if n := strings.Count(app, "app.state.activeGame"); n != 1 {
 		t.Errorf("app.js reads the state's activeGame in %d places, want one", n)
 	}
-	a, b := strings.Index(app, "function activeGame() {"), strings.Index(app, "// plainError turns an error")
-	if a < 0 || b < a {
-		t.Fatal("app.js lacks activeGame before plainError")
-	}
-	if strings.Contains(app[a:b], "keyboard()") {
+	if strings.Contains(sidebarFunc(t, app, "activeGame"), "keyboard()") {
 		t.Error("activeGame still asks the keyboard")
 	}
 	if strings.Contains(app, "keyboard().connected && active < 0") {

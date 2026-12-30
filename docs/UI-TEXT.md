@@ -323,7 +323,7 @@ name it has now. One rule for every device:
 
 The possessive is always "'s", also after an s. The code has one place for
 the rule in each language: `module.DeviceName` in Go, and the naming
-functions of `app.js` (`api.names` on the pages) in the window. A text
+functions of `wording.js` (`api.names` on the pages) in the window. A text
 never adds "the" or "The" to a device's name itself.
 
 Where the rule holds:
@@ -343,7 +343,7 @@ The name is read each time a text is made, so a rename shows in the next
 text without a restart. The tooltips are made again at the rename itself.
 
 A line that starts with a name the user gave keeps it as typed: the
-window's rule for a capital at the start of a line (`capital` in `app.js`,
+window's rule for a capital at the start of a line (`capital` in `wording.js`,
 `api.capital` on the pages) leaves such a line alone ("keys not
 connected"), and only a whole name counts, so "Key" does not start "Keys
 not connected".

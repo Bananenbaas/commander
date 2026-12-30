@@ -24,6 +24,14 @@ What the scripts of the window need you to know. Scripts without a section here 
 - `advancedTab` leaves the tab out for a page without cards of its own while the vendor's service isn't installed.
 - `refocus` of `advancedTab` runs when a redraw took the control with the focus away. After a click on the switch of the service the focus goes to the button that took its place, or else to the open tab.
 
+## wording.js
+
+- Every text that names a device takes the name from here, by the device's id (`NAMES`, `api.names` on the pages). `docs/UI-TEXT.md` has the rule under "A device's name in a text". It is the same as `module.DeviceName` in Go.
+- `naming` asks the modules first, because the answer to a rename brings those up to date at once. Then it asks the devices of the sidebar. A device in neither shows nowhere, so its id stands in.
+- `capital` leaves a line alone that starts with the whole name a user gave a device. "Key" does not count in a line that starts with "Keys".
+- `sentences` is `sentence.Join` in Go, and `oneSentence` is `sentence.One`. Change them together. In both, only a first word of lowercase letters gets a capital, so a path, a number, or a name with a capital in it stays as it is. `sentences` also leaves a given name alone; the reasons in Go never carry one.
+- `plainText` takes the names of the calls off the front of an error ("saveSettings: ").
+
 ## requests.js
 
 - `run`: when the answer comes, the control stops being busy, then `done` runs, then the page is drawn. `done` can still find the control in the page; the redraw replaces it.

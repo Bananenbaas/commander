@@ -13,14 +13,14 @@ import (
 // capital and leaves the rest alone. The function is run with node, the
 // same cases as module.DeviceName.AtStart in Go.
 func TestAtStartCapitalizesGivenName(t *testing.T) {
-	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	js := inCreate(t, "wording.js")
 	for _, want := range []string{
 		"return n.given ? capitalFirst(n.name) : \"The \" + n.name;",
 		"function devicePossessiveAtStart(id) {\n    return deviceAtStart(id) + \"'s\";\n  }",
 		"return n.given ? n.name : \"the \" + n.name;",
 	} {
-		if !strings.Contains(app, want) {
-			t.Errorf("app.js lacks %q", want)
+		if !strings.Contains(js, want) {
+			t.Errorf("wording.js lacks %q", want)
 		}
 	}
 	node, err := exec.LookPath("node")

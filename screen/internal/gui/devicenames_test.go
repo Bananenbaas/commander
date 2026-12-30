@@ -127,19 +127,26 @@ func TestStaticLinesFollowARename(t *testing.T) {
 // only the start of a word ("Key" before "Keys") does not count. The
 // Advanced tab uses the window's rule, not a copy.
 func TestCapitalKeepsAGivenName(t *testing.T) {
-	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	words := inCreate(t, "wording.js")
 	for _, want := range []string{
 		"  function capital(s) {\n    if (!s || startsWithGivenName(s)) {\n      return s;\n    }\n    return capitalFirst(s);\n  }",
 		`var ids = ["kb7"].concat(mods.map(function (m) {`,
 		`return n.given && s.indexOf(n.name) === 0 && !/[\p{L}\p{N}]/u.test(s.charAt(n.name.length));`,
+		// The reason after a lead, as api.sentences and plainError join them.
+		"      b = capital(b);",
+	} {
+		if !strings.Contains(words, want) {
+			t.Errorf("wording.js lacks %s", want)
+		}
+	}
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	for _, want := range []string{
 		"names: NAMES, capital: capital,",
 		// The lines from Go that go through it.
 		"text = capital(str(st.status));",
 		"var status = capital(str(st.status));",
 		"var reason = capital(str(st.error));",
 		"var why = capital(plainText(str(kb.saveError)).trim());",
-		// The reason after a lead, as api.sentences and plainError join them.
-		"      b = capital(b);",
 		// The row's name is stripped from the first line for a screen reader.
 		"if (line.indexOf(name + \" \") === 0) {",
 	} {
@@ -147,8 +154,8 @@ func TestCapitalKeepsAGivenName(t *testing.T) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
-	if n := strings.Count(app, "toUpperCase()"); n != 1 {
-		t.Errorf("app.js capitalizes in %d places, want 1: capitalFirst", n)
+	if n := strings.Count(app+words, "toUpperCase()"); n != 1 {
+		t.Errorf("app.js and wording.js capitalize in %d places, want 1: capitalFirst", n)
 	}
 	defs := page(t, "defaults.js")
 	if strings.Contains(defs, "function capital(") || strings.Contains(defs, "toUpperCase()") {

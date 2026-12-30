@@ -153,7 +153,7 @@ date = "2026-12-24"
 rule = 3
 place = "internal/gui/web/app.js"
 what = "lines"
-number = 2700
+number = 2650
 reason = "Not split yet; the window is split page by page, after the check in a real browser is there. Raised from 4050 to 4100: It came with the code of 0.3.0-beta.3"
 date = "2026-12-24"
 
@@ -697,7 +697,7 @@ date = "2026-12-24"
 rule = 4
 place = "internal/gui/web/app.js"
 what = "device kb7"
-number = 50
+number = 49
 reason = "The window still knows the devices it was built for; it moves to the device's page in the split. Raised from 54 to 61: It came with the code of 0.3.0-beta.3"
 date = "2026-12-24"
 
@@ -778,6 +778,14 @@ rule = 4
 place = "internal/gui/web/settings/devices.js"
 what = "device kb7"
 number = 2
+reason = "The window still knows the devices it was built for; it moves to the device's page in the split. Raised from 54 to 61: It came with the code of 0.3.0-beta.3"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/gui/web/wording.js"
+what = "device kb7"
+number = 1
 reason = "The window still knows the devices it was built for; it moves to the device's page in the split. Raised from 54 to 61: It came with the code of 0.3.0-beta.3"
 date = "2026-12-24"
 

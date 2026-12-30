@@ -180,58 +180,30 @@
     });
   }
 
+  var el = window.CommanderCommon.el;
+  var str = window.CommanderCommon.str;
+  var wording = window.CommanderWording.create({
+    str: str, device: device, moduleOf: moduleOf,
+    state: function () { return app.state; }
+  });
+  var NAMES = wording.NAMES;
+  var capital = wording.capital;
+  var capitalFirst = wording.capitalFirst;
+  var sentences = wording.sentences;
+  var oneSentence = wording.oneSentence;
+  var plainError = wording.plainError;
+  var plainText = wording.plainText;
+  var deviceName = wording.deviceName;
+  var deviceInSentence = wording.deviceInSentence;
+  var deviceAtStart = wording.deviceAtStart;
+  var devicePossessive = wording.devicePossessive;
+
   var frame = window.CommanderFrame.create({
     el: el, main: main, nav: nav, view: view, tell: tellWindow,
     settings: function () { return app.settings; }
   });
   var applyTheme = frame.applyTheme;
   var watchHeight = frame.watchHeight;
-
-  // Helpers
-
-  function el(tag, cls, text) {
-    var n = document.createElement(tag);
-    if (cls) {
-      n.className = cls;
-    }
-    if (text !== undefined && text !== null) {
-      n.textContent = String(text);
-    }
-    return n;
-  }
-
-  function str(v) {
-    return typeof v === "string" ? v : "";
-  }
-
-  // capital starts a line of Commander's with a capital letter: Go writes
-  // its errors in lower case, and the phase names are lower case too. A
-  // line that starts with the name a user gave a device ("keys not
-  // connected") keeps the name as it was typed. The pages get it as
-  // api.capital.
-  function capital(s) {
-    if (!s || startsWithGivenName(s)) {
-      return s;
-    }
-    return capitalFirst(s);
-  }
-
-  // startsWithGivenName says whether s starts with the whole name a user
-  // gave one of the devices: the name, then the end of the line or a
-  // character that is no letter or digit ("Key" does not start "Keys").
-  function startsWithGivenName(s) {
-    var mods = app.state && Array.isArray(app.state.modules) ? app.state.modules : [];
-    var ids = ["kb7"].concat(mods.map(function (m) {
-      return m && typeof m === "object" ? str(m.id) : "";
-    }));
-    return ids.some(function (id) {
-      if (!id) {
-        return false;
-      }
-      var n = naming(id);
-      return n.given && s.indexOf(n.name) === 0 && !/[\p{L}\p{N}]/u.test(s.charAt(n.name.length));
-    });
-  }
 
   function profiles() {
     var list = app.state && Array.isArray(app.state.profiles) ? app.state.profiles : [];
@@ -459,136 +431,6 @@
     }
     return -1;
   }
-
-  // sentences joins a lead and the reason it failed as two sentences: the
-  // lead with a full stop, then the reason with its first letter capitalized
-  // and one full stop. A closing ":", ";" or "," of the reason is dropped. Only
-  // a first word made of lowercase letters is capitalized, so a name, a path,
-  // an identifier, a number or a quote at the start keeps its case, and so
-  // does the name a user gave a device ("keys is not available"). The pages
-  // get it as api.sentences. It is the rule of sentence.Join in Go, whose
-  // reasons never carry a device's name.
-  function sentences(lead, reason) {
-    var a = String(lead).trim();
-    if (!/[.!?]$/.test(a)) {
-      a += ".";
-    }
-    var b = String(reason).trim().replace(/[:;,]+$/, "").trim();
-    if (!b) {
-      return a;
-    }
-    if (/^\p{Ll}+$/u.test(b.split(/\s+/)[0].replace(/[:,]$/, ""))) {
-      b = capital(b);
-    }
-    if (!/[.!?]$/.test(b)) {
-      b += ".";
-    }
-    return a + " " + b;
-  }
-
-  // oneSentence makes s one sentence exactly as the notifications do
-  // (sentence.One in Go): a closing ":", ";" or "," is dropped, a first word
-  // made of lowercase letters only gets a capital, and a full stop ends it
-  // unless it ends in ".", "!" or "?" already. An empty s stays empty.
-  function oneSentence(s) {
-    var b = String(s).trim().replace(/[:;,]+$/, "").trim();
-    if (!b) {
-      return "";
-    }
-    if (/^\p{Ll}+$/u.test(b.split(/\s/)[0].replace(/[:,]+$/, ""))) {
-      b = capitalFirst(b);
-    }
-    return /[.!?]$/.test(b) ? b : b + ".";
-  }
-
-  // plainError turns an error from Commander into words for the user: the
-  // call names in front ("saveSettings: ") go, a plain lead comes first, as
-  // a sentence, and the reason follows as another.
-  function plainError(lead, err) {
-    return sentences(lead, plainText(err));
-  }
-
-  // plainText is an error from Commander without the call names in front.
-  function plainText(err) {
-    return String(err && err.message ? err.message : err).replace(/^([A-Za-z_]+: )+/, "");
-  }
-
-  // A device's name in a text (docs/UI-TEXT.md, "A device's name in a
-  // text"), the same rule as module.DeviceName in Go. The product's name
-  // keeps its article: "The KB7 isn't responding.", "Saved to the KB7.",
-  // "the KB7's screen". A name the user gave stands bare, exactly as typed,
-  // inside a sentence: "Saved to my board.", "my board's screen". At the
-  // start of a sentence its first letter is made a capital: "My board
-  // isn't responding.". Every text that names a device takes the name from these, by
-  // the device's id; the pages get them as api.names.
-
-  // naming is the device's name and whether the user gave it: from the
-  // modules, which a rename's answer brings up to date at once, else from
-  // the sidebar's devices. A device the state has in neither shows nowhere,
-  // so its id stands in.
-  function naming(id) {
-    var d = moduleOf(id) || device(id);
-    if (d && str(d.name)) {
-      return { name: str(d.name), given: d.renamed === true };
-    }
-    return { name: str(id), given: false };
-  }
-
-  // deviceName is the name alone, for a heading or a label without an
-  // article: "KB7", "KB7 not responding", "My board not responding".
-  function deviceName(id) {
-    return naming(id).name;
-  }
-
-  // deviceInSentence is the name inside a sentence: "the KB7", "My board".
-  function deviceInSentence(id) {
-    var n = naming(id);
-    return n.given ? n.name : "the " + n.name;
-  }
-
-  // deviceAtStart is the name at the start of a sentence: "The KB7", "My
-  // board". A given name gets a capital first letter; the rest stays as
-  // typed, and so does the name everywhere else.
-  function deviceAtStart(id) {
-    var n = naming(id);
-    return n.given ? capitalFirst(n.name) : "The " + n.name;
-  }
-
-  // capitalFirst upper-cases the first code point of s and nothing else. A
-  // first code point that is not a lowercase letter (a capital, a digit, a
-  // symbol, an emoji) leaves s unchanged.
-  function capitalFirst(s) {
-    if (s === "") {
-      return s;
-    }
-    var first = String.fromCodePoint(s.codePointAt(0));
-    var up = first.toUpperCase();
-    if (up === first || Array.from(up).length !== 1) {
-      return s;
-    }
-    return up + s.slice(first.length);
-  }
-
-  // devicePossessive is the name owning something inside a sentence: "the
-  // KB7's", "My board's". Always "'s", also after an s.
-  function devicePossessive(id) {
-    return deviceInSentence(id) + "'s";
-  }
-
-  // devicePossessiveAtStart is devicePossessive at the start of a sentence:
-  // "The KB7's", "My board's".
-  function devicePossessiveAtStart(id) {
-    return deviceAtStart(id) + "'s";
-  }
-
-  // NAMES are the functions above, as the pages get them.
-  var NAMES = {
-    bare: deviceName,
-    inSentence: deviceInSentence,
-    atStart: deviceAtStart,
-    possessive: devicePossessive,
-    possessiveAtStart: devicePossessiveAtStart
-  };
 
   // leads are the words in front of an error, per control.
   var leads = {
