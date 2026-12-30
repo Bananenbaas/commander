@@ -8,9 +8,12 @@ The reports are in [EVEREST.md](../EVEREST.md).
   Camp runs. A save then answers with `refused` set to `held`.
 - The loop alone reads and writes. It checks the collection with
   `device.Layout`, reports a mismatch through `device.Judge` and opens
-  it with `device.OpenInOut`. The transport adds the zero report ID and
-  checks all 64 bytes with `Allowed`. The check has its own bounds so a
-  change in the builders cannot extend the list of allowed reports.
+  it with `device.OpenInOut`. If Windows lists the keyboard but can't read
+  its lighting collection, the loop checks again every two seconds until
+  `device.Judge` decides. If the keyboard is missing, it checks every ten seconds.
+  The transport adds the zero report ID and checks all 64 bytes with
+  `Allowed`. The check has its own bounds so a change in the builders
+  cannot extend the list of allowed reports.
 - `selected` follows the game switch and the order in which programs
   started. The profile files have the same names as the DisplayPad files.
   The default profile supplies lighting for a profile without a file.

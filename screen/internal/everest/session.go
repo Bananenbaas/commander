@@ -116,14 +116,24 @@ func (l *loop) drop() {
 	l.partsAt = time.Time{}
 }
 
+func (l *loop) weigh(err error) {
+	l.status.Refusal = l.judge.Weigh(err, ErrNotFound)
+	l.status.Unanswered = l.status.Refusal.Kind == device.Silent
+	if l.status.Unanswered {
+		l.status.Refusal = device.Refusal{}
+	}
+}
+
 func (l *loop) failed(err error) {
 	l.drop()
 	if l.status.Held || l.absent {
 		l.dockTried = false
 	}
-	l.status.Unanswered = device.NoAnswer(err)
+	if !errors.Is(err, errHeld) && !errors.Is(err, context.Canceled) {
+		l.weigh(err)
+	}
 	delay := 2 * time.Second
-	if l.absent {
+	if l.absent && !l.judge.Undecided() {
 		delay = lookEvery
 	}
 	l.openAt = time.Now().Add(delay)
@@ -136,7 +146,7 @@ func (l *loop) connect(ctx context.Context) error {
 	if l.port == nil {
 		t, err := l.d.Open()
 		l.absent = errors.Is(err, ErrNotFound)
-		l.status.Refusal = l.judge.See(err)
+		l.weigh(err)
 		if err != nil {
 			return err
 		}

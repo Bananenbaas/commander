@@ -161,8 +161,18 @@ func (o *Owner) see(err error) {
 		o.judge.Now, o.judge.Logf = o.now, o.logf
 	}
 	was := o.verdict()
-	o.judge.See(err)
-	if v := o.verdict(); v != was && o.OnVerdict != nil {
+	if errors.Is(err, ErrGHub) {
+		err = nil
+	}
+	o.judge.Weigh(err, ErrNotFound)
+	v := o.verdict()
+	if v == was {
+		return
+	}
+	if v.Refusal.Kind == device.Failed || v.Refusal.Kind == device.Silent {
+		o.logf("%v", err)
+	}
+	if o.OnVerdict != nil {
 		o.OnVerdict(v)
 	}
 }
@@ -186,21 +196,24 @@ func (o *Owner) connect() (*conn, error) {
 	}
 	fail := func(err error) (*conn, error) {
 		d.Close()
-		return nil, err
+		if d.Wired() && errors.Is(err, hidpp.ErrTimeout) {
+			return nil, fmt.Errorf("%w: %w", device.ErrTimeout, err)
+		}
+		return nil, notFound(err)
 	}
 	major, minor, err := d.Ping()
 	if err != nil {
-		return fail(notFound(err))
+		return fail(err)
 	}
 	name, err := d.Name()
 	if err != nil && !errors.Is(err, hidpp.ErrNoFeature) {
-		return fail(notFound(err))
+		return fail(err)
 	}
 	var desc hidpp.Description
 	if err == nil {
 		desc, err = d.OnboardDescription()
 		if err != nil && !errors.Is(err, hidpp.ErrNoFeature) {
-			return fail(notFound(err))
+			return fail(err)
 		}
 	}
 	if name == measuredName && (err != nil || !asMeasured(desc)) {

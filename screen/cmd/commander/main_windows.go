@@ -17,6 +17,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
+	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/autostart"
 	"github.com/Bananenbaas/commander/screen/internal/battery"
@@ -60,6 +61,8 @@ type commanderRun struct {
 	bat        *batteryTray
 	reader     *battery.Reader
 	sw         *gameswitch.Switch
+	keys       *action.Keys
+	starts     action.Launcher
 	win        *windowServer
 	windowOpen atomic.Pointer[func() bool]
 	sup        *supervisor.Supervisor

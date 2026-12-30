@@ -538,3 +538,27 @@ func TestTraceRecentLeavesTheWholeTraceForAFailure(t *testing.T) {
 		t.Errorf("headers %q, want the whole trace", h)
 	}
 }
+
+func TestMovedIsTheLastCallThatWorked(t *testing.T) {
+	now := time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
+	tr := NewTrace(nil)
+	tr.now = func() time.Time { return now }
+	if !tr.Moved().IsZero() || !(*Trace)(nil).Moved().IsZero() {
+		t.Error("something moved before any call")
+	}
+	for _, c := range []struct {
+		kind  traceKind
+		err   error
+		moves bool
+	}{
+		{kindWrite, nil, true}, {kindRead, nil, true}, {kindSet, nil, true},
+		{kindRead, ErrTimeout, false}, {kindWrite, ErrDisconnected, false}, {kindInput, nil, false},
+	} {
+		was := tr.Moved()
+		now = now.Add(time.Second)
+		tr.record(c.kind, [3]byte{0xa5}, 1, 64, now, c.err)
+		if got := tr.Moved(); got.After(was) != c.moves || c.moves && !got.Equal(now) {
+			t.Errorf("kind %v with %v: moved %v, want %v", c.kind, c.err, got.After(was), c.moves)
+		}
+	}
+}

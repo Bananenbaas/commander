@@ -17,6 +17,7 @@ type handoverParts struct {
 	f       *restartFake
 	stopped bool
 	giveErr error
+	takeErr error
 }
 
 func (p *handoverParts) Pause(wait time.Duration) bool {
@@ -26,12 +27,12 @@ func (p *handoverParts) Pause(wait time.Duration) bool {
 
 func (p *handoverParts) Resume()               { p.f.event("devices start") }
 func (p *handoverParts) GiveBackLocks() error  { p.f.event("locks back"); return p.giveErr }
-func (p *handoverParts) TakeLocksAgain() error { p.f.event("locks again"); return nil }
+func (p *handoverParts) TakeLocksAgain() error { p.f.event("locks again"); return p.takeErr }
 func (p *handoverParts) Close()                { p.f.event("plugins stop") }
 func (p *handoverParts) Reopen()               { p.f.event("plugins start") }
 
 func (p *handoverParts) change() error {
-	h := handoverOf(p, p, p, p.f.handover().mark)
+	h := handoverOf(p, p, p, p.f.handover().mark, p.f.logf)
 	return p.f.updater().restartIn(`D:\new`, p.f.prepare, h)
 }
 
@@ -67,6 +68,21 @@ func TestLocksThatStayPutEverythingBack(t *testing.T) {
 	}
 	p.want(t, "prepare", "mark", "devices stop", "plugins stop", "locks back",
 		"undo", "locks again", "devices start", "plugins start", "unmark")
+}
+
+func TestNothingStartsWithoutTheLocks(t *testing.T) {
+	p := &handoverParts{f: &restartFake{launchErr: errors.New("no")}, stopped: true, takeErr: errors.New("another Commander has them")}
+	if err := p.change(); control.FolderReason(err) != control.ReasonUnexpected {
+		t.Errorf("the change gave %v", err)
+	}
+	p.want(t, "prepare", "mark", "devices stop", "plugins stop", "locks back",
+		"launch D:\\new "+restartedFlag, "undo", "locks again", "unmark")
+	p.f.launchErr, p.takeErr, p.f.events = nil, nil, nil
+	p.f.readyErr = errors.New("not ready")
+	_ = p.change()
+	if got := p.f.seen(); !slices.Contains(got, "devices start") || !slices.Contains(got, "plugins start") {
+		t.Errorf("a second try that got the locks started nothing: %q", got)
+	}
 }
 
 func TestTheLocksStayWithADeviceThatDidNotStop(t *testing.T) {

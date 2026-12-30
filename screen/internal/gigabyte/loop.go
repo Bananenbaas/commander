@@ -95,6 +95,7 @@ type Owner struct {
 	sent      []ZoneLook
 	place     place
 	failed    bool
+	broken    device.Refusal
 	held      bool
 	seen      fusionState
 	clearAt   time.Time
@@ -401,7 +402,7 @@ func (o *Owner) find(now time.Time, ev events) {
 	was := o.present()
 	is, err := o.d.Present()
 	if !o.held {
-		o.refusal = o.judge.See(err)
+		o.refusal = o.judge.Weigh(err, ErrNotFound)
 	}
 	var refused *device.LayoutError
 	if errors.As(err, &refused) {
@@ -470,7 +471,7 @@ func (o *Owner) try(now time.Time) {
 	default:
 		var unread *loadError
 		if !errors.As(err, &unread) {
-			o.failed = true
+			o.failed, o.broken = true, o.judge.Weigh(err, ErrNotFound)
 		}
 		if errors.Is(err, ErrNotFound) {
 			var refused *device.LayoutError
@@ -543,7 +544,14 @@ func (o *Owner) clear() error {
 }
 
 func (o *Owner) status() Status {
-	return Status{Present: o.present(), Connected: o.present() && !o.failed && !o.held, Held: o.held, Refusal: o.refusal}
+	s := Status{Present: o.present(), Connected: o.present() && !o.failed && !o.held, Held: o.held, Refusal: o.refusal}
+	switch {
+	case s.Connected:
+		s.Refusal = device.Refusal{}
+	case o.failed && s.Present && !o.held:
+		s.Refusal = o.broken
+	}
+	return s
 }
 
 func (o *Owner) report() {

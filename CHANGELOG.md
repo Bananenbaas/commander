@@ -39,14 +39,22 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ### Fixed
 - KB7 and DisplayPad: a button you hold, for example for push to talk, now lets go of its key right away. It could stay down until the steps of another button were done.
 - KB7: the profile now switches right away while the steps of a button are still running.
+- A key you hold with a button now stays down when another button or device presses the same key and lets go of it. It goes up when you let go of the last one.
+- When a key combination of a button you hold can't be pressed in full, no key of it stays down.
 - When you quit Commander or turn a device off, a button that is waiting between two steps now stops there. It could still press keys afterward.
 - When you turned a device off and on again while Commander was still busy with it, Commander could use it twice at the same time. It now waits for the first to stop.
 - When you change the configuration folder and a device doesn't stop in time, Commander now keeps using the old folder and tells you. Before, two Commanders could use the device at the same time.
-- Quitting and restarting take less long when a device doesn't respond, and Commander no longer keeps running when the KB7 doesn't stop.
+- When you change the configuration folder, that fails, and another Commander is using your devices by then, this Commander now leaves them alone. Quit it and start it again to use them.
+- Quitting and restarting take less long when a device doesn't respond, and Commander no longer keeps running when the KB7 doesn't stop. A save to the KB7 gets up to 3 minutes to finish. After that it stops between two pictures, and Commander saves the rest at the next start.
+- A save to the KB7 that is broken off, for example because Windows shuts down, is done again at the next start.
+- A button that starts a program or opens a website no longer keeps the KB7 or DisplayPad off when Windows doesn't answer.
+- A key that a button pressed no longer stays down when Windows refuses its release, for example while an administrator prompt is open. Commander tries again until the key is up.
+- A device that is slow to start no longer holds up the others, or quitting Commander.
 - KB7: the lighting comes back sooner after you switch profiles. Commander no longer sends the list of programs for the volume mixer again at every switch.
 - In a Windows contrast theme, you can now see whether a switch is on or off.
-- KB7: a press on the keyboard waits less long when the keyboard doesn't answer a lighting command. Commander now waits at most 0.1 seconds for an answer instead of 0.3.
-- Mountain Everest Max: when the keyboard doesn't respond, the sidebar now says so. It said that the keyboard wasn't connected.
+- KB7: Commander responds sooner to key presses when the keyboard is slow to answer a lighting command. It now waits up to 0.1 seconds for an answer instead of 0.3. The lighting no longer pauses for 2.5 seconds when answers keep coming late.
+- DisplayPad, G703, Mountain Everest Max, and motherboard: when the device is there but Commander can't use it, the sidebar now shows a warning sign with "Error" or "Not responding". This includes an Everest Max with lighting controls that Windows can't read. It also includes a G703 that stops answering on its cable.
+- G703: after you turn the mouse off and on in Settings, the sidebar now checks the connection again. It could get stuck on "Connected" or "Not connected".
 - KB7: the volume mixer on its screen shows the right system volume and the right volume of every program. The system volume could stay at 0, and the third and fourth program at 50.
 - Turning a plugin on or off after Commander couldn't read its settings could erase other plugins' switches.
 - On Windows, programs started by a plugin now end with it, so they can release its files before an update or removal.

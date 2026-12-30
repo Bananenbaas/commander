@@ -58,6 +58,13 @@ func isFolder(path string) bool {
 	return err == nil && fi.IsDir()
 }
 
+func kb7Phase(st supervisor.State) supervisor.Phase {
+	if st.Phase == supervisor.Running && !st.Reloading && st.Run.Waiting == "" && st.Run.Profile < 0 {
+		return supervisor.Starting
+	}
+	return st.Phase
+}
+
 func kb7Reached(st supervisor.State) bool {
 	return st.Phase == supervisor.Running && st.Run.Waiting == "" && st.Run.Profile >= 0
 }

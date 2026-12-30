@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
 )
 
@@ -153,7 +154,7 @@ func (b *bench) want(devices int, s Status) {
 var (
 	inUse  = Status{Present: true, Connected: true}
 	left   = Status{Present: true, Held: true}
-	silent = Status{Present: true}
+	broken = Status{Present: true, Refusal: device.Refusal{Kind: device.Failed}}
 	red    = Color{R: 255}
 )
 
@@ -450,12 +451,12 @@ func TestAFailureAtEveryPacketIsTriedAgain(t *testing.T) {
 		b := newBench(t, looks...)
 		b.failSet = n
 		b.start()
-		b.want(1, silent)
+		b.want(1, broken)
 		if b.reports() != n {
 			t.Errorf("packet %d failed: %d sent", n, b.reports())
 		}
 		b.run(1900 * time.Millisecond)
-		b.want(1, silent)
+		b.want(1, broken)
 		b.failSet = 0
 		b.run(200 * time.Millisecond)
 		b.want(2, inUse)
@@ -488,7 +489,7 @@ func TestRetriesSlowDown(t *testing.T) {
 	if tries != before+1 {
 		t.Error("a device change didn't try again at once")
 	}
-	if out := b.save(); tries != before+2 || out.Sent || out.Status != silent {
+	if out := b.save(); tries != before+2 || out.Sent || out.Status != broken {
 		t.Errorf("a save tried %d times and answered %+v", tries-before-1, out)
 	}
 }

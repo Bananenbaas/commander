@@ -125,10 +125,11 @@ type worker struct {
 	holds  *lane
 }
 
-func startWorker(e *action.Executor, logf func(string, ...any)) *worker {
-	w := &worker{exec: e, logf: logf}
-	w.ctx, w.end = context.WithCancel(context.Background())
+func startWorker(ctx context.Context, e *action.Executor, logf func(string, ...any)) *worker {
+	w := &worker{exec: e.Fresh(), logf: logf}
+	w.ctx, w.end = context.WithCancel(ctx)
 	w.macros, w.holds = startLane(w.do), startLane(w.do)
+	context.AfterFunc(w.ctx, func() { defer panics.Log(); w.ask() })
 	return w
 }
 
@@ -147,9 +148,9 @@ func (w *worker) do(o op) {
 		o.press.Waited = time.Since(o.at)
 		err = w.exec.Tap(w.ctx, o.steps, o.press)
 	case opHoldDown:
-		err = w.exec.HoldDown(o.chord)
+		err = w.exec.HoldDown(o.what, o.chord)
 	case opHoldUp:
-		err = w.exec.HoldUp(o.chord)
+		err = w.exec.HoldUp(o.what)
 	case opRelease:
 		err = w.exec.ReleaseAll()
 	}
@@ -161,10 +162,14 @@ func (w *worker) do(o op) {
 	}
 }
 
-func (w *worker) stop(timeout time.Duration) bool {
+func (w *worker) ask() {
 	w.end()
 	w.macros.close()
 	w.holds.close(op{kind: opRelease, what: "releasing the held keys"})
+}
+
+func (w *worker) stop(timeout time.Duration) bool {
+	w.ask()
 	t := time.NewTimer(timeout)
 	defer t.Stop()
 	for _, n := range []*lane{w.holds, w.macros} {

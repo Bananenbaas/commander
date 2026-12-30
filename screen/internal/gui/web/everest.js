@@ -441,7 +441,7 @@
         pg.note = api.savedLater(DEVICE);
       }
       pg.connected = !!board().connected;
-      var now = JSON.stringify([board(), pg.game, own(), list, locked(), names.bare(DEVICE), state().loadError, pg.error, pg.note, pg.tab, dock.key()]);
+      var now = JSON.stringify([board(), pg.game, own(), list, locked(), names.bare(DEVICE), state().loadError, pg.error, pg.note, pg.tab, dock.key(), api.awayNotice(DEVICE).textContent]);
       if (pg.visible && now !== pg.drawn) {
         pg.drawn = now;
         redraw(list);

@@ -83,7 +83,7 @@ func timed(t *testing.T, f func(t *testing.T, p *timedPC, s *Steps)) {
 	t.Helper()
 	synctest.Test(t, func(t *testing.T) {
 		p := &timedPC{start: time.Now(), down: map[action.Key]bool{}}
-		s := StartSteps(&action.Executor{In: p, L: p}, t.Logf)
+		s := StartSteps(&action.Executor{Keys: action.NewKeys(p), L: p}, t.Logf)
 		f(t, p, s)
 		if !s.Stop(time.Minute) {
 			t.Error("the runner did not stop")
@@ -96,8 +96,8 @@ func macro(steps ...action.Step) []action.Step { return steps }
 
 func wait(d time.Duration) action.Wait { return action.Wait{D: d} }
 
-func (s *Steps) hold(k action.Key)  { s.HoldDown(chord(k), action.Press{}, "hold") }
-func (s *Steps) letGo(k action.Key) { s.HoldUp(chord(k), action.Press{}, "hold") }
+func (s *Steps) hold(k action.Key)  { s.HoldDown(chord(k), action.Press{}, "hold "+keyName(k)) }
+func (s *Steps) letGo(k action.Key) { s.HoldUp(action.Press{}, "hold "+keyName(k)) }
 
 func (s *Steps) tap(steps ...action.Step) { s.Tap(steps, action.Press{}, "macro") }
 
@@ -193,14 +193,11 @@ func TestAStuckStepDoesNotHoldUpTheStop(t *testing.T) {
 		synctest.Wait()
 		s.tap(action.Run{Program: "slow"}, chord(action.B))
 		time.Sleep(time.Second)
-		if s.Stop(5 * time.Second) {
-			t.Error("the runner says it stopped while a step still runs")
+		if !s.Stop(time.Second) {
+			t.Error("the runner waits for a start that Windows doesn't answer")
 		}
 		p.wantDown(t, "after the stop")
 		close(p.stuck)
-		if !s.Stop(5 * time.Second) {
-			t.Error("the runner did not stop once the step was done")
-		}
 		time.Sleep(time.Minute)
 		p.want(t, "0s down N", "0s run slow", "1s up N")
 	})
@@ -257,12 +254,12 @@ func TestAKeyThatIsHeldAndPressedByAMacro(t *testing.T) {
 			s.Release("let go")
 		}, []string{"0s down A", "0s down A", "40ms up A"}},
 		"two buttons": {func(s *Steps) {
-			s.hold(a)
-			s.hold(a)
+			s.holdAs("one", a)
+			s.holdAs("two", a)
 			time.Sleep(time.Second)
-			s.letGo(a)
+			s.letGoAs("one")
 			time.Sleep(time.Second)
-			s.letGo(a)
+			s.letGoAs("two")
 		}, []string{"0s down A", "0s down A", "2s up A"}},
 	} {
 		t.Run(name, func(t *testing.T) {

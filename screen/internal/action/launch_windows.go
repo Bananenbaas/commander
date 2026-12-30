@@ -10,7 +10,7 @@ import (
 
 type winLauncher struct{}
 
-func NewLauncher() Launcher { return winLauncher{} }
+func NewLauncher() Launcher { return Limited(winLauncher{}) }
 
 func (winLauncher) Run(program string, args []string) error {
 	quoted := make([]string, len(args))

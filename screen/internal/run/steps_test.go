@@ -50,11 +50,11 @@ func (s *stepsLog) keys() (keys, rest []string) {
 
 func TestStepsRunInOrder(t *testing.T) {
 	l := &stepsLog{}
-	s := StartSteps(&action.Executor{In: l, L: l, Sleep: func(context.Context, time.Duration) {}}, nil)
+	s := StartSteps(&action.Executor{Keys: action.NewKeys(l), L: l, Sleep: func(context.Context, time.Duration) {}}, nil)
 	a, b := action.Key(4), action.Key(5)
 	s.Tap([]action.Step{action.Run{Program: "x.exe"}, action.Open{Target: "https://example.org"}}, action.Press{}, "first")
 	s.HoldDown(action.Chord{Keys: []action.Key{a, b}}, action.Press{}, "held")
-	s.HoldUp(action.Chord{Keys: []action.Key{a, b}}, action.Press{}, "held")
+	s.HoldUp(action.Press{}, "held")
 	s.HoldDown(action.Chord{Keys: []action.Key{a}}, action.Press{}, "still held")
 	s.Release("the end")
 	want := []string{"down 4", "down 5", "up 5", "up 4", "down 4", "up 4"}

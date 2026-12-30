@@ -23,10 +23,16 @@ lighting stream is in [`../PROTOCOL.md`](../PROTOCOL.md).
   is let go never waits for a macro. The order within a queue stays, and there is
   no order between the two. `release` waits only for `holds`: a profile switch
   doesn't end a macro, and doesn't wait for one either.
+- The text of an operation (`what`) is also the name of its button for `HoldDown`
+  and `HoldUp`, so each button needs its own.
+- The context of the worker is the loop's, so a macro also ends while the loop
+  itself is still busy. The DisplayPad's module calls `Steps.End` for that.
+- Every worker has an `Executor` of its own (`Fresh`), so a release that comes late from
+  a loop that has ended can't let go of the buttons of the next one.
 - `worker.stop` ends the macro that runs and drops the ones that wait, and lets
   every held key go last. A press that comes after it is dropped, or its key would
-  stay down. Only a step that can't be interrupted, such as a program that Windows
-  is slow to start, can make it take until its limit.
+  stay down. A program that Windows is slow to start is left behind (see `action.md`),
+  so the stop waits for nothing but a key that Windows is slow to take.
 - `Steps` is the one runner of every device with buttons. `op.at` is the moment
   the button came in, which `Executor.Tap` needs to drop a dangerous button that
   waited too long. The check is there and in `plugin.Manager.Action`, so an
@@ -74,9 +80,9 @@ that could correct a wrong one.
   read or reported since the connect, so a switch back to a known profile sends
   nothing extra to the keyboard.
   It also reads what is waiting when no wait is left: stopping can wait seconds
-  for a button's step that can't be interrupted, and a profile chosen in that time
-  would get the colors of the one before it. That ends after `confirmRead`, so a
-  keyboard that keeps sending doesn't hold up the stop.
+  for a key that Windows is slow to take, and a profile chosen in that time would
+  get the colors of the one before it. That ends after `confirmRead`, so a keyboard
+  that keeps sending doesn't hold up the stop.
 - `frame` has no such limit. While Fn is held the keyboard sends hundreds of
   reports a second, so the last set can wait until it is let go. A set sent
   before the waiting events are read could be of the wrong profile, and nothing
@@ -145,8 +151,12 @@ to choose a game profile sets the `gameswitch.Switch`, or gets a reason here.
   going on, so one read that timed out isn't reported yet.
 - `silentDump`: one lighting set without any answer happens in passing, so two
   in a row count.
-- `frame` waits for `quiet` only after a set of which no frame was answered. A
-  set that was answered in part is followed by the next one in time, as Swarm II
-  does.
+- `frame` waits for `quiet` only once the keyboard has answered no lighting for
+  `longSilence` (1.8 s). That is how long a set without an answer took when each bank
+  waited 300 ms, so a short pause of the keyboard doesn't stop the lighting for long.
+  Until then `lightsReady` lets one set go at a time (see `LightsReady` in
+  [`keyboard.md`](keyboard.md)), and reads what was pressed before each. With a keyboard
+  that says nothing, the second set starts 1.5 s after the first, and the long rest
+  begins 0.6 s later.
 - `lockWait`: that a mixer list or a profile switch sent while a lock key is
   held does harm was never measured. They wait to be safe.

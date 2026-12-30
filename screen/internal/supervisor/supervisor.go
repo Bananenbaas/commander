@@ -154,6 +154,8 @@ type Options struct {
 	Naming    func() module.DeviceName
 	Reloaded  func()
 	KeepLocks bool
+	Keys      *action.Keys
+	Starts    action.Launcher
 }
 
 const defaultPoll = 2 * time.Second
@@ -353,10 +355,11 @@ func New(dir string, o Options) (*Supervisor, error) {
 		markOf:    layout.FolderMark,
 		reloaded:  o.Reloaded,
 		settle:    settleTime,
-		end:       ending{asked: make(chan struct{}), wait: loopEndWait, keep: o.KeepLocks},
+		end:       ending{asked: make(chan struct{}), wait: loopEndWait, save: saveEndWait, hard: writeEndWait, keep: o.KeepLocks},
 	}
 	s.reported = s.state
 	s.trace = device.NewTrace(s.logf)
+	s.end.moved = s.trace.Moved
 	s.judge = &device.Judge{Now: func() time.Time { return s.now() }, Logf: s.logf}
 	if s.load == nil {
 		s.load = layout.Load
@@ -374,14 +377,23 @@ func New(dir string, o Options) (*Supervisor, error) {
 		s.poll = defaultPoll
 	}
 	if s.loop == nil {
-		inj, err := action.NewInjector()
-		if err != nil {
-			locks.giveBack()
-			return nil, err
+		pressed := o.Keys
+		if pressed == nil {
+			inj, err := action.NewInjector()
+			if err != nil {
+				locks.giveBack()
+				return nil, err
+			}
+			if cl, ok := inj.(io.Closer); ok {
+				release = cl.Close
+			}
+			pressed = action.NewKeys(inj)
+			closing := release
+			release = func() error { pressed.Close(); return closing() }
 		}
-		if cl, ok := inj.(io.Closer); ok {
-			locks := release
-			release = func() error { return errors.Join(cl.Close(), locks()) }
+		starts := o.Starts
+		if starts == nil {
+			starts = action.NewLauncher()
 		}
 		if a, cl, err := openAudio(s.logf); err != nil {
 			if !errors.Is(err, audio.ErrUnsupported) {
@@ -392,7 +404,7 @@ func New(dir string, o Options) (*Supervisor, error) {
 			locks := release
 			release = func() error { return errors.Join(cl.Close(), locks()) }
 		}
-		exec := &action.Executor{In: inj, L: action.NewLauncher(), Plugins: o.Plugins}
+		exec := &action.Executor{Keys: pressed, L: starts, Plugins: o.Plugins}
 		if o.Switch != nil {
 			exec.Game = o.Switch.SwitchTo
 		}
@@ -489,7 +501,7 @@ func (s *Supervisor) pushResult(o op) error {
 
 func (s *Supervisor) giveBack() error {
 	if !s.switchOff() {
-		return errLoopRuns
+		return errStillRuns
 	}
 	if s.locks.user == nil && s.locks.dir == nil {
 		return nil
@@ -910,6 +922,9 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 		s.logf("the owed marker could not be read, so a save counts as owed: %v", err)
 		owed = true
 	}
+	if s.end.whole, err = defaults.Interrupted(s.dir); err != nil {
+		s.end.whole = true
+	}
 	if owed && kind != "" {
 		s.logf("the KB7 no longer waits for a save: Commander is not using the KB7")
 		if err := defaults.SetOwed(s.dir, false); err != nil {
@@ -943,7 +958,12 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 		if s.applyDone != nil {
 			ctxDone = nil
 		}
+		asked, late := s.workEnd()
 		select {
+		case <-asked:
+			s.giveTime(ctx)
+		case <-late:
+			s.timeIsUp()
 		case <-ctxDone:
 		case <-s.wake:
 		case <-tick.C:
@@ -965,6 +985,9 @@ func (s *Supervisor) Serve(ctx context.Context) (err error) {
 }
 
 func (s *Supervisor) runQueue(ctx context.Context) bool {
+	if s.end.stuck {
+		return true
+	}
 	for s.applyDone == nil {
 		if ctx.Err() != nil || s.end.stuck {
 			return true
@@ -1203,7 +1226,7 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 	if o != opRetry {
 		s.retries = 0
 	}
-	full := o == opPutProfilesBack || s.changed()
+	full := o == opPutProfilesBack || s.changed() || s.end.whole
 	s.applyFrom, s.applyOn, s.applyChosen = apply.NoProfile, apply.NoProfile, apply.NoProfile
 	if s.resume != nil {
 		if s.resume.Active {
@@ -1219,10 +1242,12 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 	s.set(State{Phase: Applying, Run: noStatus})
 	ch := make(chan applyResult, 1)
 	s.applyDone = ch
+	s.expectBreak(o)
+	wctx := s.startWork(ctx)
 	go func() {
 		defer panics.Log()
 		done := s.held.Doing(o.String())
-		summary, err := s.apply(apply.WithProgress(ctx, s.progress), cfg, full)
+		summary, err := s.apply(wctx, cfg, full)
 		done()
 		ch <- applyResult{op: o, cfg: cfg, summary: summary, err: err}
 	}()
@@ -1230,6 +1255,7 @@ func (s *Supervisor) startApply(ctx context.Context, o op) {
 
 func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 	s.applyDone = nil
+	s.end.cancel()
 	if s.resume != nil && s.applyOn >= 0 {
 		s.resume.Known, s.resume.On = true, byte(s.applyOn)
 	}
@@ -1251,7 +1277,7 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 		s.logf("%s", errMsg)
 	}
 	if r.err == nil {
-		s.retries = 0
+		s.retries, s.end.whole = 0, false
 	}
 	s.update(func(st *State) bool {
 		st.Progress = apply.Progress{}
@@ -1270,6 +1296,7 @@ func (s *Supervisor) applyEnded(ctx context.Context, r applyResult) {
 		}
 		return false
 	})
+	s.noBreak()
 	if ctx.Err() != nil || s.stopNext() {
 		s.update(func(st *State) bool {
 			st.Err, st.ErrUnplug, st.Note = errMsg, unplug, r.summary
@@ -1320,10 +1347,12 @@ func (s *Supervisor) startDefaults(ctx context.Context, o op) {
 	s.set(State{Phase: Applying, Run: noStatus, Defaults: true})
 	ch := make(chan applyResult, 1)
 	s.applyDone = ch
+	s.expectBreak(o)
+	wctx := s.startWork(ctx)
 	go func() {
 		defer panics.Log()
 		done := s.held.Doing(o.String())
-		summary, began, err := s.work(apply.WithProgress(ctx, s.progress), job, doubt)
+		summary, began, err := s.work(wctx, job, doubt)
 		done()
 		ch <- applyResult{op: o, cfg: cfg, prev: prev, summary: summary, began: began, err: err}
 	}()
@@ -1337,6 +1366,7 @@ func (s *Supervisor) current() State {
 
 func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 	s.applyDone = nil
+	s.end.cancel()
 	job, _ := jobOf(r.op)
 	n := s.name()
 	if s.resume != nil && s.applyOn >= 0 {
@@ -1395,6 +1425,7 @@ func (s *Supervisor) defaultsEnded(ctx context.Context, r applyResult) {
 		}
 		return false
 	})
+	s.noBreak()
 	if ctx.Err() != nil || s.stopNext() {
 		s.update(func(st *State) bool {
 			st.Err, st.ErrUnplug, st.Note, st.Defaults = errMsg, unplug, r.summary, true

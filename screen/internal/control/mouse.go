@@ -374,16 +374,33 @@ func (p profileIn) edit(base []byte) (mouse.Edit, error) {
 	return e, nil
 }
 
-func (s *Service) noteMouse(found bool) {
-	refusal, undecided := device.Refusal{}, false
-	if mo := s.mouseOwner(); mo != nil {
-		refusal, undecided = mo.Refusal(), mo.Undecided()
+type mouseHere struct {
+	owner    *mouse.Owner
+	switches int
+}
+
+func (s *Service) mouseHere() mouseHere {
+	s.mu.Lock()
+	n := s.mouseSwitches
+	s.mu.Unlock()
+	return mouseHere{s.mouseOwner(), n}
+}
+
+func (s *Service) noteMouse(at mouseHere, found bool) (taken bool) {
+	if at.owner != s.mouseOwner() {
+		return false
 	}
-	if undecided {
-		defer s.checkMouseAgain()
+	refusal, undecided := device.Refusal{}, false
+	if at.owner != nil {
+		refusal, undecided = at.owner.Refusal(), at.owner.Undecided()
 	}
 	s.mu.Lock()
+	if at.switches != s.mouseSwitches {
+		s.mu.Unlock()
+		return false
+	}
 	before := mouseKnown{s.mouseConnected, s.mouseSeen, s.mouseRefusal}
+	s.mouseChecked = at.owner
 	s.mouseConnected, s.mouseRefusal = found, refusal
 	if found || refusal.Kind != device.NotRefused {
 		s.mouseSeen = true
@@ -393,6 +410,10 @@ func (s *Service) noteMouse(found bool) {
 	if !reflect.DeepEqual(s.mouseEntry(before), s.mouseEntry(after)) {
 		s.queueState()
 	}
+	if undecided {
+		s.checkMouseAgain()
+	}
+	return true
 }
 
 type mouseKnown struct {
@@ -421,8 +442,8 @@ func (s *Service) mouseEntry(is mouseKnown) deviceInfo {
 }
 
 func (s *Service) checkMouse() {
-	mo := s.mouseOwner()
-	if mo == nil {
+	at := s.mouseHere()
+	if at.owner == nil {
 		return
 	}
 	s.mu.Lock()
@@ -434,11 +455,13 @@ func (s *Service) checkMouse() {
 	s.mu.Unlock()
 	go func() {
 		defer panics.Log()
-		found := mo.Check()
+		found := at.owner.Check()
 		s.mu.Lock()
 		s.mouseChecking = false
 		s.mu.Unlock()
-		s.noteMouse(found)
+		if !s.noteMouse(at, found) {
+			s.checkMouse()
+		}
 	}()
 }
 
@@ -453,22 +476,22 @@ func (s *Service) mouseInfo(r mouse.Reading) mouseOut {
 	return out
 }
 
-func (s *Service) readMouse(mo *mouse.Owner) *mouseOut {
-	r, err := mo.Read()
+func (s *Service) readMouse(at mouseHere) *mouseOut {
+	r, err := at.owner.Read()
 	if err != nil {
 		s.logf("mouse: %v", err)
 		return nil
 	}
-	s.noteMouse(r.Found)
+	s.noteMouse(at, r.Found)
 	out := s.mouseInfo(r)
 	return &out
 }
 
-func (s *Service) after(mo *mouse.Owner, r mouse.Reading) *mouseOut {
+func (s *Service) after(at mouseHere, r mouse.Reading) *mouseOut {
 	if !r.Found {
-		return s.readMouse(mo)
+		return s.readMouse(at)
 	}
-	s.noteMouse(true)
+	s.noteMouse(at, true)
 	out := s.mouseInfo(r)
 	return &out
 }
@@ -477,7 +500,8 @@ func (s *Service) mouseCall(args json.RawMessage) (any, error) {
 	if err := mouseDevice("mouse", args); err != nil {
 		return nil, err
 	}
-	mo := s.mouseOwner()
+	at := s.mouseHere()
+	mo := at.owner
 	if mo == nil {
 		return notAvailable(), nil
 	}
@@ -485,7 +509,7 @@ func (s *Service) mouseCall(args json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, fmt.Errorf("mouse: %w", err)
 	}
-	s.noteMouse(r.Found)
+	s.noteMouse(at, r.Found)
 	return s.mouseInfo(r), nil
 }
 
@@ -509,7 +533,8 @@ func (s *Service) saveMouse(args json.RawMessage) (any, error) {
 	if err := mouseDevice("saveMouse", args); err != nil {
 		return nil, err
 	}
-	mo := s.mouseOwner()
+	at := s.mouseHere()
+	mo := at.owner
 	if mo == nil {
 		return notAvailable(), nil
 	}
@@ -529,31 +554,32 @@ func (s *Service) saveMouse(args json.RawMessage) (any, error) {
 	s.logf("saveMouse asked in the window")
 	e, err := a.Profile.edit(base)
 	if err != nil {
-		return s.refusal("saveMouse", err, nil, s.readMouse(mo)), nil
+		return s.refusal("saveMouse", err, nil, s.readMouse(at)), nil
 	}
 	out, err := mo.Save(e)
 	if err != nil {
-		return s.refusalOf("saveMouse", refusedCode(mo, saveRefusalCode(err)), nil, s.after(mo, out.Reading)), nil
+		return s.refusalOf("saveMouse", refusedCode(mo, saveRefusalCode(err)), nil, s.after(at, out.Reading)), nil
 	}
-	return map[string]any{"ok": true, "written": out.Written, "defaultsSaved": out.DefaultsSaved, "mouse": s.after(mo, out.Reading)}, nil
+	return map[string]any{"ok": true, "written": out.Written, "defaultsSaved": out.DefaultsSaved, "mouse": s.after(at, out.Reading)}, nil
 }
 
 func (s *Service) restoreMouseDefaults(args json.RawMessage) (any, error) {
 	if err := mouseDevice("restoreMouseDefaults", args); err != nil {
 		return nil, err
 	}
-	mo := s.mouseOwner()
+	at := s.mouseHere()
+	mo := at.owner
 	if mo == nil {
 		return notAvailable(), nil
 	}
 	s.logf("restoreMouseDefaults asked in the window")
 	res, err := mo.RestoreDefaults()
 	if err != nil {
-		return s.refusalOf("restoreMouseDefaults", refusedCode(mo, refusalCode(err)), restoreRefusals, s.after(mo, res.Reading)), nil
+		return s.refusalOf("restoreMouseDefaults", refusedCode(mo, refusalCode(err)), restoreRefusals, s.after(at, res.Reading)), nil
 	}
 	written := make([]int, 0, len(res.Written))
 	for _, n := range res.Written {
 		written = append(written, int(n))
 	}
-	return map[string]any{"ok": true, "written": written, "directoryDiffers": res.DirectoryDiffers, "mouse": s.after(mo, res.Reading)}, nil
+	return map[string]any{"ok": true, "written": written, "directoryDiffers": res.DirectoryDiffers, "mouse": s.after(at, res.Reading)}, nil
 }

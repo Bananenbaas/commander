@@ -50,7 +50,9 @@ type KB struct {
 	wroteButtons bool
 	lastButtons  time.Time
 	uploadOpen   bool
-	lateUntil    time.Time
+	owed         lateBanks
+	owedUntil    time.Time
+	silentFrom   time.Time
 
 	seen    byte
 	hasSeen bool
@@ -443,7 +445,7 @@ func (k *KB) WriteTypes(t *proto.Table25) (err error) {
 
 const (
 	lightAckTimeout = device.LightingDeadline
-	lateAnswers     = time.Second
+	lateAnswers     = 400 * time.Millisecond
 	selLights       = 0xb0
 	lightsID        = 0x11
 )
@@ -457,14 +459,13 @@ func (k *KB) StreamLights(p *proto.LightPayload) error {
 	if trace != nil {
 		defer trace.LightEnd()
 	}
-	if !k.lateUntil.IsZero() {
+	if k.owed.any() {
 		k.dropLateAnswers()
-		if !k.now().Before(k.lateUntil) {
-			k.lateUntil = time.Time{}
-		}
+		k.owed = lateBanks{}
 	}
 	var missed error
-	answered := 0
+	answered := false
+	start := k.now()
 	for i, f := range proto.LightFrames(p) {
 		bank := byte(i + 1)
 		if err := k.d.WriteStream(f); err != nil {
@@ -486,37 +487,37 @@ func (k *KB) StreamLights(p *proto.LightPayload) error {
 				if missed == nil {
 					missed = fmt.Errorf("keyboard: lighting bank %d acknowledgement: %w", bank, device.ErrTimeout)
 				}
+				k.owed[bank] = true
+				k.owedUntil = deadline.Add(lateAnswers - lightAckTimeout)
 				break
 			}
 			if err != nil {
 				return fmt.Errorf("keyboard: lighting bank %d acknowledgement: %w", bank, err)
 			}
 			if proto.IsLightAck(fr, bank) || missed != nil && proto.IsLightLate(fr) {
-				answered++
+				answered = true
 				break
+			}
+			if k.owed.came(fr) {
+				answered = true
 			}
 		}
 	}
 	if missed == nil {
+		k.silentFrom = time.Time{}
 		return nil
 	}
 	if trace != nil {
 		trace.LightDrain()
 	}
-	k.dropLateAnswers()
-	k.lateUntil = k.now().Add(lateAnswers)
-	if answered == 0 {
-		return fmt.Errorf("%w (%w)", missed, ErrStreamSilent)
+	if k.dropLateAnswers() || answered {
+		k.silentFrom = time.Time{}
+		return missed
 	}
-	return missed
-}
-
-func (k *KB) dropLateAnswers() {
-	for range maxDrain {
-		if _, err := k.d.ReadStream(drainTimeout); err != nil {
-			return
-		}
+	if k.silentFrom.IsZero() {
+		k.silentFrom = start
 	}
+	return fmt.Errorf("%w (%w)", missed, ErrStreamSilent)
 }
 
 func (k *KB) ReadLights(p byte) (*proto.LightPayload, int, error) {

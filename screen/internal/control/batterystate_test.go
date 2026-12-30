@@ -29,7 +29,7 @@ func TestStateTellsTheBattery(t *testing.T) {
 				}
 				return battery.Unknown
 			}
-			s.noteMouse(!c.away)
+			s.noteMouse(s.mouseHere(), !c.away)
 			opened := mouseOpens.Load()
 			state := asJSON(t, s.state(running)).(map[string]any)
 			if got := mouseEntryOf(state)["battery"]; got != c.want {
@@ -49,7 +49,7 @@ func TestStateTellsTheBattery(t *testing.T) {
 
 func TestStateWithoutABatteryReader(t *testing.T) {
 	s, _ := mouseModuleService(t, writeFolder(t), false)
-	s.noteMouse(true)
+	s.noteMouse(s.mouseHere(), true)
 	if got := mouseEntryOf(asJSON(t, s.state(running)).(map[string]any))["battery"]; got != nil {
 		t.Errorf("the G703's battery is %v without a reader", got)
 	}
@@ -59,7 +59,7 @@ func TestBatteryThatChangesReachesTheWindow(t *testing.T) {
 	s, _ := mouseModuleService(t, writeFolder(t), false)
 	level := battery.Level{Percent: 82}
 	s.d.BatteryLevel = func(string) battery.Level { return level }
-	s.noteMouse(true)
+	s.noteMouse(s.mouseHere(), true)
 	for nextEvent(s, 300*time.Millisecond) != "" {
 	}
 	s.BatteryChanged()

@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
+	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
@@ -50,8 +51,8 @@ func showKeys(t *testing.T, look func(layout.Button) layout.Button, buttons ...l
 		t.Fatal(err)
 	}
 	p.loop = &loop{
-		d:    Deps{Steps: p.runner, Look: look, Answer: patience, Retry: time.Second},
-		logf: p.log.logf, held: map[int]heldKey{}, t: tr, ready: true,
+		d:    Deps{Steps: p.runner, Look: look, Answer: patience, Retry: time.Second, Judge: &device.Judge{}},
+		logf: p.log.logf, held: map[int]action.Press{}, t: tr, ready: true,
 		setup: setupWith(map[string][]layout.Button{"desktop.toml": buttons}),
 	}
 	p.sendKeys("desktop.toml", true)

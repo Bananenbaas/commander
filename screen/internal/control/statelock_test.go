@@ -49,7 +49,7 @@ func TestNoFolderIsReadWhileTheStateIsLocked(t *testing.T) {
 	other.Store(s)
 	s.state(running)
 	s.batteryDevices()
-	s.noteMouse(false)
+	s.noteMouse(s.mouseHere(), false)
 
 	mu.Lock()
 	defer mu.Unlock()

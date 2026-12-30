@@ -24,7 +24,7 @@ type closable interface {
 	Reopen()
 }
 
-func handoverOf(devices stoppable, locks lockHolder, plugins closable, mark func() (func() error, error)) handover {
+func handoverOf(devices stoppable, locks lockHolder, plugins closable, mark func() (func() error, error), logf func(string, ...any)) handover {
 	stopped := false
 	return handover{
 		mark: mark,
@@ -40,10 +40,13 @@ func handoverOf(devices stoppable, locks lockHolder, plugins closable, mark func
 				devices.Resume()
 				return nil
 			}
-			err := takeLocksWithin(locks.TakeLocksAgain, lockWait)
+			if err := takeLocksWithin(locks.TakeLocksAgain, lockWait); err != nil {
+				logf("the devices and plugins stay off, because another Commander can be using them: quit this one, and start it again: %v", err)
+				return err
+			}
 			devices.Resume()
 			plugins.Reopen()
-			return err
+			return nil
 		},
 	}
 }

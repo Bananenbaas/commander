@@ -148,7 +148,9 @@ type Service struct {
 	mouseConnected bool
 	mouseSeen      bool
 	mouseChecking  bool
+	mouseChecked   *mouse.Owner
 	mouseRefusal   device.Refusal
+	mouseSwitches  int
 	mouseAgain     *time.Timer
 
 	serviceMu  sync.Mutex
@@ -589,6 +591,7 @@ type deviceInfo struct {
 	Held       bool     `json:"held,omitempty"`
 	Refused    []string `json:"refused,omitempty"`
 	Unanswered bool     `json:"unanswered,omitempty"`
+	Failed     bool     `json:"failed,omitempty"`
 	Battery    string   `json:"battery,omitempty"`
 }
 
@@ -646,14 +649,14 @@ func (s *Service) state(st supervisor.State) stateInfo {
 			n := s.d.DeviceUpdates.Status()
 			out.KB7.Update = &n
 		}
-		out.Phase = st.Phase.String()
+		out.Phase = kb7Phase(st).String()
 		name := s.kb7Naming()
 		out.Status = StatusTextFor(st, name)
 		out.Failed = st.Phase == supervisor.Failed
 		out.Reloading = st.Phase == supervisor.Running && st.Reloading
 		out.Error = st.Err
 		out.Keyboard = keyboardInfo{
-			Connected: st.Phase == supervisor.Running && st.Run.Waiting == "",
+			Connected: kb7Reached(st),
 			Waiting:   st.Run.Waiting,
 			Profile:   st.Run.Profile,
 			Name:      st.Run.Name,

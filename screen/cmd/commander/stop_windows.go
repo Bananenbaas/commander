@@ -72,6 +72,7 @@ func (c *commanderRun) waitForEnd() {
 
 func (c *commanderRun) stopDevices() {
 	freeAfterStop(c.reg.Stop(module.StopWait), c.sup.FreeLocks, c.logf)
+	c.keys.Close()
 }
 
 func (c *commanderRun) stop() int {

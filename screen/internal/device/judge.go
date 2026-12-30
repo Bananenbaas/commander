@@ -19,6 +19,8 @@ const (
 	NotRefused RefusalKind = iota
 	Firmware
 	Incomplete
+	Failed
+	Silent
 )
 
 type Refusal struct {
@@ -66,6 +68,31 @@ func (j *Judge) See(err error) Refusal {
 		}
 	}
 	return j.refusal
+}
+
+func (j *Judge) Weigh(err, absent error) Refusal {
+	refusal := j.See(err)
+	if err == nil || refusal.Kind != NotRefused {
+		return refusal
+	}
+	var le *LayoutError
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	switch {
+	case errors.As(err, &le):
+		if !j.done {
+			return refusal
+		}
+		refusal.Kind = Failed
+	case errors.Is(err, absent), errors.Is(err, ErrDisconnected):
+		return refusal
+	case NoAnswer(err):
+		refusal.Kind = Silent
+	default:
+		refusal.Kind = Failed
+	}
+	j.refusal = refusal
+	return refusal
 }
 
 func (j *Judge) Of(err error) Refusal {

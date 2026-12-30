@@ -30,6 +30,40 @@ func refusedMice() map[string]func(fm *hidpp.FakeMouse, o *mouse.Owner) {
 	}
 }
 
+func TestNoAnswerOnTheCableOrReceiver(t *testing.T) {
+	for name, feature := range map[string]uint16{"ping": 0, "name": hidpp.FeatureName, "description": hidpp.FeatureOnboardProfiles} {
+		t.Run(name, func(t *testing.T) {
+			fm := measured(t)
+			o := mousetest.Owner(t, fm)
+			index := byte(hidpp.WiredIndex)
+			o.Open = func() (*hidpp.Device, error) {
+				f := fm.Transport()
+				answer := f.Answer
+				f.Answer = func(req []byte) [][]byte {
+					req[1] = hidpp.MouseIndex
+					replies := answer(req)
+					requests := fm.Requests()
+					if requests[len(requests)-1].Feature == feature {
+						return nil
+					}
+					for _, r := range replies {
+						r[1] = index
+					}
+					return replies
+				}
+				return hidpp.New(f, index), nil
+			}
+			if _, err := o.Read(); !errors.Is(err, device.ErrTimeout) || o.Refusal().Kind != device.Silent {
+				t.Errorf("on the cable: %v, %+v", err, o.Refusal())
+			}
+			index = hidpp.MouseIndex
+			if r, err := o.Read(); err != nil || r.Found || o.Refusal().Kind != device.NotRefused {
+				t.Errorf("on the receiver: found %v, %v, %+v", r.Found, err, o.Refusal())
+			}
+		})
+	}
+}
+
 func TestRefusedMouseIsToldAfterTenSecondsAndNeverWrittenTo(t *testing.T) {
 	for name, change := range refusedMice() {
 		t.Run(name, func(t *testing.T) {

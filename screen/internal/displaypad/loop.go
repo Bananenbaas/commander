@@ -31,7 +31,7 @@ type Runner interface {
 	HoldFor(steps []action.Step, p action.Press) time.Duration
 	Tap(steps []action.Step, p action.Press, what string)
 	HoldDown(c action.Chord, p action.Press, what string)
-	HoldUp(c action.Chord, p action.Press, what string)
+	HoldUp(p action.Press, what string)
 }
 
 type Setup struct {
@@ -103,7 +103,7 @@ type loop struct {
 	redrawAt time.Time
 	bright   int
 	down     [Keys]bool
-	held     map[int]heldKey
+	held     map[int]action.Press
 	confirm  *pending
 	due      *pending
 	switched <-chan struct{}
@@ -137,7 +137,7 @@ func Run(ctx context.Context, d Deps) error {
 	case d.Steps == nil:
 		return errors.New("displaypad: no step runner")
 	}
-	l := &loop{d: d, logf: d.Logf, running: d.Running, bright: -1, held: map[int]heldKey{}, results: outcomes{wake: make(chan struct{}, 1)}}
+	l := &loop{d: d, logf: d.Logf, running: d.Running, bright: -1, held: map[int]action.Press{}, results: outcomes{wake: make(chan struct{}, 1)}}
 	if l.logf == nil {
 		l.logf = func(string, ...any) {}
 	}
@@ -385,10 +385,12 @@ func (l *loop) follow() {
 
 func (l *loop) connect() {
 	t, err := l.d.Open()
-	l.refusal = l.d.Judge.See(err)
+	l.weigh(err)
 	if err != nil {
 		if !errors.Is(err, ErrNotFound) {
 			l.logOnce(&l.openMsg, fmt.Sprintf("opening the DisplayPad: %v", err))
+		} else {
+			l.failed = false
 		}
 		l.report()
 		return
@@ -400,6 +402,7 @@ func (l *loop) connect() {
 	l.shown, l.bright = "", -1
 	if err := l.command(startCommand()); err != nil {
 		l.logf("the DisplayPad did not answer the start (%v); trying again in %v", err, l.d.Retry)
+		l.weigh(err)
 		l.drop()
 		l.retryAt = time.Now().Add(l.d.Retry)
 		return
@@ -417,11 +420,19 @@ func (l *loop) connect() {
 	l.sendKeys(l.file(), true)
 }
 
+func (l *loop) weigh(err error) {
+	if errors.Is(err, errNoAnswer) {
+		err = device.ErrTimeout
+	}
+	l.refusal = l.d.Judge.Weigh(err, ErrNotFound)
+}
+
 func (l *loop) fail(what string, err error) {
 	l.logf("DisplayPad: %s: %v", what, err)
 	if errors.Is(err, errNoAnswer) {
 		l.failed = true
 	}
+	l.weigh(err)
 	l.drop()
 	l.retryAt = time.Now().Add(l.d.Retry)
 }
@@ -444,8 +455,8 @@ func (l *loop) releaseHeld() {
 	if len(l.held) == 0 {
 		return
 	}
-	for k, h := range l.held {
-		l.d.Steps.HoldUp(h.chord, h.press, where(k))
+	for k, press := range l.held {
+		l.d.Steps.HoldUp(press, where(k))
 		delete(l.held, k)
 	}
 }
@@ -730,6 +741,7 @@ func (l *loop) read(d time.Duration) bool {
 	}
 	if err != nil {
 		l.logf("DisplayPad: reading: %v", err)
+		l.weigh(err)
 		l.drop()
 		return true
 	}

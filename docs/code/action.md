@@ -2,21 +2,35 @@
 
 ## Steps
 
-- `Executor.macro` keeps macros one after the other and is held for a whole
-  `Tap`. `Executor.mu` guards only which keys are down, and is never held during
-  a wait. So `HoldDown`, `HoldUp` and `ReleaseAll` don't wait for a macro.
+- `Tap` holds no lock during a wait or a step, so `HoldDown`, `HoldUp` and
+  `ReleaseAll` don't wait for a macro. The caller keeps macros one after the other
+  (see `run.md`). A lock for it here would let a step that hangs in a loop that has
+  ended hold up the macros of the next loop.
 - `Executor.Plugins` and `Executor.Game` hold up the macros after this one, and a
   stop can't interrupt them. So they must not wait for the plugin to act or the
   devices to follow.
-- A key can be held by a button and pressed by a macro at the same time, or be
-  held by two buttons. It goes up when the last of them lets go: the others only
-  give up their part. Every press still sends its own down, as a keyboard repeats
-  a key that is held.
-- `ReleaseAll` ends the part of every button. A key that a macro has down at that
-  moment stays with the macro, which lets it go within `tapHold` (40 ms). Cutting
-  it short could make a game miss the key.
-- A key whose up failed stays in `Executor.down` with nobody holding it, so the
-  next `ReleaseAll` tries again.
+- `Keys` knows which keys are down and who holds each one. There is one for the
+  whole program, because Windows has only one keyboard: with one per device, a
+  device that lets a key go would end it for another one. Give every `Executor` the
+  same `Keys`.
+- A `claim` is what one press holds: a button that is held, or one key combination
+  of a macro. Several claims can hold a key, also of different devices. It goes up
+  when the last one ends. Every press still sends its own down, as a keyboard
+  repeats a key that is held.
+- A press that fails halfway lets go at once of what it pressed, and the button then
+  holds nothing. `HoldUp` ends the claim of its button and never looks at the keys
+  the button should have.
+- `ReleaseAll` ends the claims of the buttons of its own device. A key that a macro
+  has down at that moment stays with the macro, which lets it go within `tapHold`
+  (40 ms). Cutting it short could make a game miss the key.
+- A key whose up failed, for example because the lock screen or an administrator
+  prompt is up, stays in `Keys.down` without a claim. `keepTrying` tries it again, first
+  after 0.1 s and later once a second, until it is up or `Keys.Close`. It leaves a key
+  alone that somebody holds again. `ReleaseAll` of any device tries at once.
+- `leaveBehind`: a start of a program or a link that Windows doesn't answer goes on by
+  itself when its loop stops. It touches no device and no key, no later step runs, and
+  its answer is dropped. `Limited` lets at most `MaxStarts` (8) of them wait at a time in
+  the whole program, so give every `Executor` the same launcher.
 - The context of `Tap` ends a wait at once, and no later step runs: the result is
   `ErrStopped`. What the macro has down goes up first. A `Sleep` for a test gets
   the same context.

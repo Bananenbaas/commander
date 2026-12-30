@@ -17,11 +17,6 @@ type pending struct {
 	done  bool
 }
 
-type heldKey struct {
-	chord action.Chord
-	press action.Press
-}
-
 func (l *loop) press(k int) {
 	if l.locked || len(l.d.Locks) > 0 {
 		return
@@ -36,9 +31,9 @@ func (l *loop) press(k int) {
 	case b.Mode == layout.Hold:
 		c, ok := b.Action[0].(action.Chord)
 		if _, held := l.held[k]; ok && !held {
-			h := heldKey{c, l.reported(k, b.Press())}
-			l.held[k] = h
-			l.d.Steps.HoldDown(h.chord, h.press, where(k))
+			press := l.reported(k, b.Press())
+			l.held[k] = press
+			l.d.Steps.HoldDown(c, press, where(k))
 		}
 	default:
 		if need := l.d.Steps.HoldFor(b.Action, b.Press()); need > 0 {
@@ -67,9 +62,9 @@ func (l *loop) release(k int) {
 			l.tell(b, k, false)
 		}
 	}
-	if h, ok := l.held[k]; ok {
+	if press, ok := l.held[k]; ok {
 		delete(l.held, k)
-		l.d.Steps.HoldUp(h.chord, h.press, where(k))
+		l.d.Steps.HoldUp(press, where(k))
 	}
 }
 

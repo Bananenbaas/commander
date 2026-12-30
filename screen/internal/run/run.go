@@ -131,7 +131,7 @@ type loop struct {
 	kb       Keyboard
 	active   byte
 	expected byte
-	held     map[spot]action.Chord
+	held     map[spot]bool
 	paused   bool
 	confirm  *pendingTap
 	recheck  bool
@@ -202,7 +202,7 @@ func Run(ctx context.Context, cfg *layout.Config, d Deps) error {
 	l.switched, unwatch = d.Switch.Watch()
 	defer unwatch()
 	l.leadChosen()
-	l.w = startWorker(d.Exec, l.logf)
+	l.w = startWorker(ctx, d.Exec, l.logf)
 	defer l.stop()
 	l.report(Status{Profile: -1, Waiting: "keyboard"})
 	next := l.now()
@@ -257,7 +257,7 @@ func newLoop(cfg *layout.Config, d Deps) (*loop, error) {
 	}
 	l := &loop{
 		cfg: cfg, open: d.Open, status: d.Status, running: d.Running, now: d.Now, every: d.Poll, logf: d.Logf,
-		buttons: map[spot]layout.Button{}, chords: map[spot]action.Chord{}, held: map[spot]action.Chord{},
+		buttons: map[spot]layout.Button{}, chords: map[spot]action.Chord{}, held: map[spot]bool{},
 		flips: map[spot]string{}, wasRunning: map[string]bool{}, resume: d.Resume, lockHeld: d.LockHeld,
 		recheck: d.Check, checked: d.Checked, signals: d.Signals, sw: d.Switch,
 	}
@@ -899,15 +899,15 @@ func (l *loop) touch(ev proto.Touch) {
 			l.tapAction(s, b, 0, what)
 		}
 	case ev.Down:
-		if _, held := l.held[s]; !held {
-			l.held[s] = l.chords[s]
+		if !l.held[s] {
+			l.held[s] = true
 			l.sent(s, []action.Step{l.chords[s]})
 			l.w.add(op{kind: opHoldDown, chord: l.chords[s], what: what})
 		}
 	default:
-		if c, held := l.held[s]; held {
+		if l.held[s] {
 			delete(l.held, s)
-			l.w.add(op{kind: opHoldUp, chord: c, what: what})
+			l.w.add(op{kind: opHoldUp, what: what})
 		}
 	}
 }
