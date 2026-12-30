@@ -60,6 +60,13 @@ impl Go {
         assert!(more.is_err(), "{more:?}");
     }
 
+    pub fn only_lets_go(&self) {
+        while let Ok(line) = self.from.recv_timeout(LONG) {
+            let state = &line["data"]["state"];
+            assert!(state == "stopping" || state == "closed", "{line}");
+        }
+    }
+
     pub fn close(&mut self) {
         self.to = None;
     }
