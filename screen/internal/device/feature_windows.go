@@ -4,6 +4,7 @@ package device
 
 import (
 	"fmt"
+	"runtime"
 
 	"golang.org/x/sys/windows"
 )
@@ -36,5 +37,28 @@ func OpenFeature(path string) (*Feature, error) {
 func (f *Feature) SetFeature(buf []byte) error { return hidSetFeature(f.h, buf) }
 
 func (f *Feature) GetFeature(buf []byte) error { return hidGetFeature(f.h, buf) }
+
+func (f *Feature) GetFeatureCount(buf []byte) (int, error) {
+	const ioctlHIDGetFeature = 0x000b0192
+	if len(buf) == 0 {
+		return 0, windows.ERROR_INVALID_PARAMETER
+	}
+	o, err := newOverlapped(len(buf))
+	if err != nil {
+		return 0, err
+	}
+	defer o.free()
+	copy(o.buf, buf)
+	err = windows.DeviceIoControl(f.h, ioctlHIDGetFeature, nil, 0, &o.buf[0], uint32(len(o.buf)), &o.n, &o.ov)
+	if err == windows.ERROR_IO_PENDING {
+		err = windows.GetOverlappedResult(f.h, &o.ov, &o.n, true)
+	}
+	runtime.KeepAlive(o)
+	if err != nil {
+		return 0, err
+	}
+	copy(buf, o.buf)
+	return int(o.n), nil
+}
 
 func (f *Feature) Close() error { return windows.CloseHandle(f.h) }

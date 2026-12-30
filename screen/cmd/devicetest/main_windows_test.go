@@ -126,9 +126,11 @@ func TestOnlyWhatWasOpenedIsUsed(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, readErr := h.Read(time.Millisecond)
+	_, countErr := h.(*handle).GetFeatureCount([]byte{1})
 	for name, err := range map[string]error{
 		"set feature": h.SetFeature([]byte{1}),
 		"get feature": h.GetFeature([]byte{1}),
+		"counted get": countErr,
 		"write":       h.Write([]byte{1}),
 		"read":        readErr,
 		"flush":       h.Flush(),

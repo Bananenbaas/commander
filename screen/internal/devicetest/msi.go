@@ -16,12 +16,6 @@ func mysticRead(n int) Read {
 	return Read{
 		Name: "lighting settings", Answer: Packet{Kind: device.FeatureReport, Bytes: []byte{0x52}},
 		Example: example, Facts: mysticFacts,
-		Check: func(a []byte) error {
-			if len(a) != n || a[0] != 0x52 {
-				return fmt.Errorf("expected feature report 52 of %d bytes", n)
-			}
-			return nil
-		},
 	}
 }
 

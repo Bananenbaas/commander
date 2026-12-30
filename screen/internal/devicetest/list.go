@@ -65,7 +65,7 @@ func (j *job) whatOf(zone int) string {
 	return textColor
 }
 
-func jobsFrom(devs []Device, cs []device.HIDCollection, personal []string) []*job {
+func (sys System) jobsFrom(cs []device.HIDCollection) []*job {
 	type id struct{ vendor, product uint16 }
 	groups := map[id][]device.HIDCollection{}
 	var order []id
@@ -80,9 +80,9 @@ func jobsFrom(devs []Device, cs []device.HIDCollection, personal []string) []*jo
 	for _, k := range order {
 		group := groups[k]
 		ids := fmt.Sprintf("%04x:%04x", k.vendor, k.product)
-		plain := &job{name: cmp.Or(hidePersonal(nameOf(group), personal), ids), ids: ids, group: group}
+		plain := &job{name: cmp.Or(hidePersonal(nameOf(group), sys.Personal), ids), ids: ids, group: group}
 		found := false
-		for _, d := range devs {
+		for _, d := range sys.Devices {
 			if !d.is(group[0]) {
 				continue
 			}
@@ -111,7 +111,11 @@ func jobsFrom(devs []Device, cs []device.HIDCollection, personal []string) []*jo
 			}
 		}
 		if !found {
-			plain.board()
+			maker := sys.BoardMaker
+			if sys.Dry {
+				maker = exampleMaker(k.vendor)
+			}
+			plain.board(maker)
 			reads = append(reads, plain)
 		}
 	}

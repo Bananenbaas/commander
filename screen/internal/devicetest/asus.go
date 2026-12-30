@@ -16,7 +16,7 @@ func auraReads(product uint16) []Read {
 	return []Read{
 		{
 			Name: "firmware", Ask: outputPacket(0xec, 0x82), Answer: inputPacket(0xec, 0x02),
-			Example: firmware, Mask: []Span{{From: 18, To: 65}},
+			Example: firmware, Mask: []Span{{From: 2, To: 65}},
 			Facts: func(a []byte) []string {
 				name, _, _ := bytes.Cut(a[2:18], []byte{0})
 				return []string{"firmware: " + clean(string(name))}

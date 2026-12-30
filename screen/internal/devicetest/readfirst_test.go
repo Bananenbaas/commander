@@ -178,7 +178,7 @@ func TestShortDevicesGoFirstAndCAMStaysClosedBriefly(t *testing.T) {
 		cs = append(cs, d.Example)
 	}
 	var got []string
-	for _, j := range jobsFrom(devs, cs, nil) {
+	for _, j := range (System{Devices: devs}).jobsFrom(cs) {
 		got = append(got, j.ids)
 	}
 	want := []string{"1532:0287", "0fd9:006c", "1532:0099", "048d:8297", "0cf2:a100", "26ce:01a2", "1e71:201f", "1e71:2012", "048d:5711"}
