@@ -4,7 +4,7 @@ What the scripts of the window need you to know. Scripts without a section here 
 
 ## The pages
 
-- `app.js` has one list of pages: the KB7, the game profiles, the G703, the device modules, Settings, and Updates. It never says what a page does; it asks all of them, in that order, and a page leaves out what it has nothing to say on. The order is also that of the names in the save bar and of the saves.
+- `app.js` has one list of pages: the KB7, the game profiles, the G703, the device modules, Settings, and Updates. `app.js`, `pages.js`, and `drawing.js` never say what a page does; they ask all of them, in that order, and a page leaves out what it has nothing to say on. The order is also that of the names in the save bar and of the saves.
 - `takes` and `draw` are the only answers that every page has.
 
   | Answer | When it's asked | Who gives it |
@@ -22,6 +22,13 @@ What the scripts of the window need you to know. Scripts without a section here 
   | `stopRecording(nodes)` | after every redraw, with what the window shows now | KB7, G703, device modules |
   | `drawn()` | after that: a question goes with its page | KB7, game profiles, G703, Settings |
   | `seen()` | last, and when the window is hidden or shows again | KB7 (Mixer) |
+
+## drawing.js
+
+- `renderMain` puts the open page in the window. Around it come the line of a window without an answer, that of a copy that failed, the line after a save, and the save bar.
+- The save bar is drawn once the page is in the window, because Undo looks at which page of buttons shows. After that the pages end their recordings and questions, the bar moves into a popup that asks about its own changes, and the mixer starts or stops.
+- `render` puts the focus back on the control with the same `data-key`, or on what took its place: a tab for a notice that went, the row beside a device's row, the plugin after an installed or removed one, or the place of a new KB7 profile.
+- No redraw runs during a drag, because it would take away the element that is dragged. One follows when the drag ends. `app.js` lets no redraw through before the first state and settings are in.
 
 ## pages.js
 

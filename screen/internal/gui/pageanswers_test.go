@@ -40,13 +40,13 @@ func TestPagesGiveWhatIsAsked(t *testing.T) {
 			}
 		}
 	}
-	asked := regexp.MustCompile(`\bask\("(\w+)"`).FindAllStringSubmatch(app, -1)
+	asked := regexp.MustCompile(`\bask\("(\w+)"`).FindAllStringSubmatch(app+page(t, "pages.js")+page(t, "drawing.js"), -1)
 	if len(asked) == 0 {
-		t.Error("app.js asks its pages nothing")
+		t.Error("the window asks its pages nothing")
 	}
 	for _, m := range asked {
 		if !given[m[1]] {
-			t.Errorf("app.js asks its pages for %s, which none of them gives", m[1])
+			t.Errorf("the window asks its pages for %s, which none of them gives", m[1])
 		}
 	}
 }

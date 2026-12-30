@@ -88,7 +88,7 @@ func TestDevicesSectionIsWired(t *testing.T) {
 	const both = "devices: [devices, devices && api.sidebarDevices.section(el, api.toggle)],"
 	onceIn(t, "settings/page.js", "var devices = deviceCards.card();", both, "drawn: deviceCards.follow,")
 	onceIn(t, "settings/page.js", "drawn: deviceCards.follow,")
-	onceIn(t, "app.js", `ask("drawn");`)
+	onceIn(t, "drawing.js", `ask("drawn");`)
 	// On the tab Devices, which comes after General and before Game profiles.
 	draw := page(t, "settings/page.js")
 	at, general, games := strings.Index(draw, both), strings.Index(draw, "general: [general, look, generalCards.battery(s)],"), strings.Index(draw, "games: [switching.card(s)],")

@@ -11,7 +11,7 @@ import (
 // takenOut are the scripts whose code came out of app.js: what a test wants
 // in no page by its list of scripts, it wants in none of these either.
 var takenOut = []string{
-	"frame.js", "marks.js", "devicemarks.js", "sidebar.js", "sidefoot.js", "status.js", "unsaved.js", "pages.js", "kb7page.js", "kb7tabs.js", "mousepage.js", "modulepages.js", "gamepage.js", "pagenotices.js", "kb7saved.js", "requests.js", "settings/devices.js", "settings/folders.js", "settings/general.js", "settings/log.js", "settings/page.js",
+	"frame.js", "marks.js", "devicemarks.js", "sidebar.js", "sidefoot.js", "status.js", "unsaved.js", "drawing.js", "pages.js", "kb7page.js", "kb7tabs.js", "mousepage.js", "modulepages.js", "gamepage.js", "pagenotices.js", "kb7saved.js", "requests.js", "settings/devices.js", "settings/folders.js", "settings/general.js", "settings/log.js", "settings/page.js",
 	"settings/plugins.js", "settings/switch.js", "settings/switching.js", "state.js", "settingsstate.js", "updatestate.js", "tabs.js", "wording.js",
 }
 

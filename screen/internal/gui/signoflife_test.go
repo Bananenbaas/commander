@@ -143,9 +143,9 @@ func TestNotRespondingNamesTheWork(t *testing.T) {
 		t.Errorf("app.js and status.js have the sidebar's status %d times, want 1", got)
 	}
 	// The page line stands first in every page.
-	inOrder(t, "renderMain", fnBody(t, js, "app.js", "renderMain", ""), []string{
-		"drawWorkSilent();",
-		"out.unshift(workSilent);",
+	inOrder(t, "renderMain", fnBody(t, inCreate(t, "drawing.js"), "drawing.js", "renderMain", ""), []string{
+		"workDialog.drawWorkSilent();",
+		"out.unshift(workDialog.workSilent);",
 	})
 }
 
