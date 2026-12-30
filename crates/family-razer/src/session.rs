@@ -7,10 +7,12 @@ use hid::{
     Checks, Course, Failure, Lease, NotOpened, Opened, Pace, Packet, Port, ReadOnly, ReadWrite,
     SendError, Stop,
 };
-use model::{NotTried, Zone};
+use model::{Description, NotTried, Zone};
 
 use crate::packet::{self, Color};
-use crate::{Group, NoChecks, Question, RazerGate, Reading, Variant, Wrong, checks, read, taken};
+use crate::{
+    Group, NoChecks, Question, Razer, RazerGate, Reading, Variant, Wrong, checks, read, taken,
+};
 
 const TRIES_WHEN_BUSY: usize = 5;
 const SHOWN_OF_A_WRONG_ANSWER: usize = 9;
@@ -232,15 +234,8 @@ impl<M> Session<M> {
 impl Session<ReadWrite> {
     pub fn show(&mut self, parts: &[(&str, Look)]) -> Result<(), Trouble> {
         self.still_good()?;
-        let zones = &self.port.model().description().zones;
-        let mut named: Vec<(&Zone, Color)> = Vec::new();
-        for (id, look) in parts {
-            let found = zones.iter().find(|zone| zone.id == *id);
-            let zone = found.ok_or_else(|| Trouble::NoPart(id.to_string()))?;
-            named.push((zone, look.color()));
-        }
         let variant = self.variant();
-        let packets = packet::paint(variant.frame, &named);
+        let packets = packets_of(self.port.model().description(), parts)?;
         let tell = &self.tell;
         let sent = self
             .port
@@ -263,6 +258,19 @@ impl Session<ReadWrite> {
             });
         sent.map_err(|unfinished| self.end(unfinished.why))
     }
+}
+
+pub fn packets_of(
+    model: &Description<Razer>,
+    parts: &[(&str, Look)],
+) -> Result<Vec<Packet>, Trouble> {
+    let mut named: Vec<(&Zone, Color)> = Vec::new();
+    for (id, look) in parts {
+        let found = model.zones.iter().find(|zone| zone.id == *id);
+        let zone = found.ok_or_else(|| Trouble::NoPart(id.to_string()))?;
+        named.push((zone, look.color()));
+    }
+    Ok(packet::paint(model.variant.frame, &named))
 }
 
 fn accepted(tell: &Tell, packet: &Packet, answer: &[u8]) -> Result<(), Trouble> {

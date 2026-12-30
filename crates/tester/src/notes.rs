@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+use family_razer::packet::questions;
+use family_razer::{Exchange, Heard, Question, QuestionList, Reading, read, taken};
+use hid::{Failure, Listed, Packet, SendError};
+
+use crate::bytes::hex;
+use crate::text;
+
+pub(crate) fn exchange(list: QuestionList, clock: &str, told: &Exchange) -> Vec<String> {
+    let packet = &told.packet;
+    let mut asked = questions(list).into_iter();
+    let question = asked.find(|(_, known)| known == packet).map(|(q, _)| q);
+    let mut lines = Vec::new();
+    lines.extend(question.map(|question| format!("Read: {}", text::question_name(question))));
+    let sent = format!("{clock} sent feature report {}", hex(packet.bytes()));
+    match &told.heard {
+        Err(error) => lines.push(format!("{sent} (failed: {})", send_error(error))),
+        Ok(Heard::Nothing) => lines.push(sent),
+        Ok(Heard::Answer(answer)) => {
+            lines.push(sent);
+            lines.push(format!("{clock} read feature report {}", hex(answer)));
+            lines.push(fact(question, packet, answer));
+        }
+        Ok(Heard::Wrong { why, start, length }) => {
+            let start: Vec<String> = start.iter().map(|byte| format!("{byte:02x}")).collect();
+            lines.push(sent);
+            lines.push(format!(
+                "{}{}. It has {length} bytes and starts with {}.",
+                text::NOT_EXPECTED,
+                text::wrong(*why),
+                start.join(" ")
+            ));
+        }
+    }
+    lines
+}
+
+fn fact(question: Option<Question>, packet: &Packet, answer: &[u8]) -> String {
+    let says = |word: String| format!("The device says: {word}");
+    match question.map(|question| (question, read(question, packet, answer))) {
+        Some((question, Ok(reading))) => self::reading(question, &reading),
+        Some((_, Err(wrong))) => says(text::wrong(wrong)),
+        None => says(taken(packet, answer).map_or_else(text::wrong, |()| "done".into())),
+    }
+}
+
+fn reading(question: Question, reading: &Reading) -> String {
+    match reading {
+        Reading::Firmware(firmware) => format!("Version {firmware}"),
+        Reading::Mode(first, second) => format!("Device mode {first:02x} {second:02x}"),
+        Reading::Layout(layout) => format!("Keyboard layout {layout:02x}"),
+        Reading::PollingRate {
+            hertz: Some(hertz), ..
+        } => format!("Polling rate {hertz} Hz"),
+        Reading::PollingRate { code, hertz: None } => format!("Polling rate code {code:02x}"),
+        Reading::Dpi { x, y } => format!("DPI {x} by {y}"),
+        Reading::DpiSteps { active, count } => format!("DPI steps: {count}, step {active} is on"),
+        Reading::Brightness(level) => {
+            let light = match question {
+                Question::Brightness(light) => format!(" of {}", text::led(light)),
+                Question::Firmware
+                | Question::Mode
+                | Question::Layout
+                | Question::PollingRate
+                | Question::FinePollingRate
+                | Question::Dpi
+                | Question::DpiSteps => String::new(),
+            };
+            format!("Stored brightness{light}: {level} of 255")
+        }
+    }
+}
+
+pub(crate) fn send_error(error: &SendError) -> String {
+    match error {
+        SendError::Refused(why) => format!("not sent, {why:?}"),
+        SendError::OtherLength => "not sent, another length".into(),
+        SendError::Stopped => "stopped".into(),
+        SendError::InUse(why) => format!("not sent, {why:?}"),
+        SendError::NoAnswer => "no answer".into(),
+        SendError::CutShort => "only a part was sent".into(),
+        SendError::Failed(failure) => self::failure(*failure),
+    }
+}
+
+pub(crate) fn failure(failure: Failure) -> String {
+    match failure {
+        Failure::Gone => "not connected".into(),
+        Failure::Busy => "busy".into(),
+        Failure::NotAllowed => "not allowed".into(),
+        Failure::Refused => "refused".into(),
+        Failure::NoAnswer => "no answer".into(),
+        Failure::CutOff => "cut off".into(),
+        Failure::NotSupported => "not supported".into(),
+        Failure::Code(code) => format!("Windows error {code}"),
+    }
+}
+
+pub(crate) fn collection(one: &Listed) -> Vec<String> {
+    let mut place = String::new();
+    if let Some(interface) = one.interface {
+        place += &format!("interface {interface}, ");
+    }
+    if let Some(number) = one.number {
+        place += &format!("collection {number}, ");
+    }
+    let Some(reports) = &one.reports else {
+        return vec![format!("  {place}couldn't be read")];
+    };
+    let (page, usage) = reports.usage;
+    let mut lines = vec![format!(
+        "  {place}usage page {page:04x} usage {usage:04x}, input {}, output {}, feature {} bytes",
+        reports.input, reports.output, reports.feature
+    )];
+    let numbers = reports.feature_numbers.iter();
+    lines.extend(numbers.map(|number| format!("    feature report {number:02x}")));
+    lines
+}
+
+#[cfg(test)]
+mod tests {
+    use family_razer::Wrong;
+    use hid::Reports;
+    use sim::razer::answer;
+
+    use super::*;
+
+    const LIST: QuestionList = QuestionList::BasiliskV3;
+
+    fn told(at: usize, heard: impl FnOnce(&[u8]) -> Result<Heard, SendError>) -> Vec<String> {
+        let packet = questions(LIST).remove(at).1;
+        let heard = heard(packet.bytes());
+        exchange(LIST, "11:05:03.007", &Exchange { packet, heard })
+    }
+
+    #[test]
+    fn a_question_has_its_name_its_bytes_and_what_they_mean() {
+        let lines = told(4, |sent| Ok(Heard::Answer(answer(sent, 2, &[1, 2, 5]))));
+        assert_eq!(lines[0], "Read: DPI steps");
+        let sent = "11:05:03.007 sent feature report 00 00 ff 00 00 00 26 04 86 01 ";
+        assert!(lines[1].starts_with(sent));
+        assert!(lines[1].ends_with(" a5 + 1 x 00"));
+        let read = "11:05:03.007 read feature report 00 02 ff 00 00 00 26 04 86 01 02 05 ";
+        assert!(lines[2].starts_with(read));
+        assert_eq!(lines[3], "DPI steps: 5, step 2 is on");
+        assert_eq!(lines.len(), 4);
+    }
+
+    #[test]
+    fn a_failure_is_told_in_words() {
+        let lines = told(0, |_| Err(SendError::Failed(Failure::Gone)));
+        assert!(lines[1].ends_with(" + 1 x 00 (failed: not connected)"));
+        let short = Heard::Wrong {
+            why: Wrong::Length,
+            start: vec![0, 2],
+            length: 45,
+        };
+        let lines = told(0, |_| Ok(short));
+        let expected = "Not the expected answer: it has another length. It has 45 bytes and starts with 00 02.";
+        assert_eq!(lines[2], expected);
+    }
+
+    #[test]
+    fn a_collection_is_listed_as_in_the_device_test() {
+        let keyboard = sim::razer::keyboard([1, 3]);
+        let list = sim::Computer::with(&[keyboard]).list().unwrap();
+        let mut one = list[0].clone();
+        let line = "  interface 3, usage page 0001 usage 0000, input 0, output 0, feature 91 bytes";
+        assert_eq!(collection(&one), [line]);
+        one.number = Some(2);
+        one.reports = Some(Reports {
+            feature_numbers: vec![5, 16],
+            ..Reports::default()
+        });
+        assert_eq!(
+            collection(&one)[1..],
+            ["    feature report 05", "    feature report 10"]
+        );
+        one.reports = None;
+        assert_eq!(
+            collection(&one),
+            ["  interface 3, collection 2, couldn't be read"]
+        );
+    }
+}

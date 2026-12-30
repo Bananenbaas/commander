@@ -14,6 +14,11 @@ const OPENS_A_DEVICE: &[&str] = &[
 ];
 
 const TESTER: &str = "crates/tester/";
+const STARTS_THE_TESTER: &str = "crates/tester/src/main.rs";
+const MAY_SAY: &[(&str, &str)] = &[
+    ("crates/tester/src/file.rs", "std::fs"),
+    (STARTS_THE_TESTER, "std::process::ExitCode"),
+];
 const ONLY_THE_TESTER: &[(&str, &[&str])] = &[
     (
         "try_out",
@@ -54,12 +59,18 @@ fn problems(path: &str, text: &str) -> Vec<String> {
     if path.starts_with("crates/standards/") {
         return found;
     }
+    let allowed = MAY_SAY.iter().filter(|(known, _)| *known == path);
+    let rest = allowed.fold(text.to_string(), |text, (_, word)| text.replace(word, ""));
     let outside = OPENS_A_DEVICE.iter().filter(|_| !windows);
-    for word in outside.filter(|word| text.contains(**word)) {
+    for word in outside.filter(|word| rest.contains(**word)) {
         wrong(&format!("has {word}"));
     }
     if path.contains("/tests/") && text.contains("of_this_computer") {
         wrong("opens a real device in a test");
+    }
+    let real = text.contains("of_this_computer") && path.starts_with(TESTER);
+    if real && !path.contains("/tests/") && path != STARTS_THE_TESTER {
+        wrong("asks for the real devices outside of main.rs");
     }
     for (word, at_home) in ONLY_THE_TESTER {
         let may = path.starts_with(TESTER) || at_home.contains(&path);
@@ -165,6 +176,18 @@ fn a_mistake_in_a_file_is_found() {
         "crates/family-x/src/models.rs",
     ] {
         assert_eq!(problems(path, &tries).len(), 1, "{path}");
+    }
+    for (path, text) in [
+        ("crates/tester/src/file.rs", "use std::fs::File;"),
+        ("crates/tester/src/main.rs", "use std::process::ExitCode;"),
+        ("crates/tester/src/main.rs", "Devices::of_this_computer();"),
+    ] {
+        let there = |text: &str| problems(path, &format!("// {LICENSE}\n\n{text}\n"));
+        assert_eq!(there(text), Vec::<String>::new());
+        assert!(!there("use std::net::TcpStream;").is_empty());
+        assert!(!there("std::process::Command::new(a)").is_empty());
+        let elsewhere = format!("// {LICENSE}\n\n{text}\n");
+        assert_eq!(problems("crates/tester/src/run.rs", &elsewhere).len(), 1);
     }
     let looked = format!("// {LICENSE}\n\nlease.take_not_set_as_off();\n");
     assert!(problems("crates/tester/src/a.rs", &looked).is_empty());

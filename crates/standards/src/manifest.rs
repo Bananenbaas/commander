@@ -7,6 +7,7 @@ pub const MAY_USE: &[(&str, &[&str])] = &[
     ("hid", &["model"]),
     ("sim", &["hid", "model"]),
     ("family-razer", &["hid", "model", "serde"]),
+    ("tester", &["family-razer", "hid", "model"]),
     ("standards", &[]),
 ];
 

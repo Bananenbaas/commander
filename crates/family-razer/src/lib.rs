@@ -27,5 +27,7 @@ pub use answer::{Reading, Wrong, read, taken};
 pub use family::{Group, Razer};
 pub use gate::RazerGate;
 pub use models::{NoChecks, checks, descriptions};
-pub use session::{Answered, Exchange, Heard, Look, May, NoSession, NoTry, Session, Tell, Trouble};
+pub use session::{
+    Answered, Exchange, Heard, Look, May, NoSession, NoTry, Session, Tell, Trouble, packets_of,
+};
 pub use variant::{Frame, Light, Question, QuestionList, Variant};

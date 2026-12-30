@@ -13,6 +13,7 @@ repository = "https://github.com/Bananenbaas/commander"
 publish = false
 
 [workspace.dependencies]
+family-razer = { path = "crates/family-razer" }
 hid = { path = "crates/hid" }
 model = { path = "crates/model" }
 sim = { path = "crates/sim" }

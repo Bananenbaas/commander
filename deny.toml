@@ -25,6 +25,7 @@ allow = [
     { crate = "model" },
     { crate = "sim" },
     { crate = "standards" },
+    { crate = "tester" },
     { crate = "proc-macro2@=1.0.107" },
     { crate = "quote@=1.0.47" },
     { crate = "serde@=1.0.230" },
