@@ -10,13 +10,19 @@ The checks on the Rust code itself, as tests. No crate uses it.
 - `gate.rs` may not use the packets it has to check, and a gate stands only in a
   file of that name. The compiler can't know whether a gate is right, so those
   files are the ones to read twice.
-- `tree.rs` reads files, so it has the one exception to `clippy.toml`.
+- `tree.rs` reads files, so it has an exception to `clippy.toml`. The other two are
+  tests of `devices`: `program.rs` starts the program, and `imports.rs` reads its
+  file. `NAMED_TESTS` in `source.rs` has both.
+- Only `main.rs` of `devices` may write to stdout, because Commander reads
+  messages there.
+- A `.json` or `.jsonl` file has its license as a value in the first line.
 - `models.rs` compares the model files with the list that builds them in. A file
   that isn't on that list would do nothing, without a message.
 
 ## Outside crates
 
-- `toml` is only for `model`. A family has `serde`, to give the names on its
+- `toml` is only for `model`, and `serde_json` for `wire`. `devices` has it too, but
+  only its tests use it. A family has `serde`, to give the names on its
   lists the form they have in a file.
 - `ALLOWED` in `outside.rs` has every outside crate with its exact version, also
   the ones that come in through another crate. `Cargo.lock` must hold those and
