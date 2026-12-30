@@ -9,6 +9,7 @@ dependencies = [
  "hid",
  "model",
  "serde",
+ "sim",
 ]
 
 [[package]]

@@ -107,6 +107,10 @@ impl<G: Gate, M> Checks<G, M> {
         self.usb
     }
 
+    pub(crate) fn model(&self) -> &Model<G::Family> {
+        &self.model
+    }
+
     pub(crate) fn collections(&self) -> &[Collection] {
         &self.model.description().collections
     }

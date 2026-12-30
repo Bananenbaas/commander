@@ -8,6 +8,7 @@ mod family;
 mod gate;
 mod models;
 pub mod packet;
+mod session;
 mod variant;
 
 #[cfg(test)]
@@ -17,8 +18,9 @@ mod gate_tests;
 #[doc = include_str!("../../../docs/code/rust/what-does-not-compile.md")]
 pub struct WhatDoesNotCompile;
 
-pub use answer::{Reading, Wrong, read};
+pub use answer::{Reading, Wrong, read, taken};
 pub use family::{Group, Razer};
 pub use gate::RazerGate;
 pub use models::{NoChecks, checks, descriptions};
+pub use session::{Answered, Exchange, Heard, Look, May, NoSession, Session, Tell, Trouble};
 pub use variant::{Frame, Light, Question, QuestionList, Variant};

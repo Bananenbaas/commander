@@ -14,5 +14,8 @@ hid.workspace = true
 model.workspace = true
 serde.workspace = true
 
+[dev-dependencies]
+sim.workspace = true
+
 [lints]
 workspace = true

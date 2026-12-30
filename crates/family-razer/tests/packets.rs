@@ -5,7 +5,7 @@ mod common;
 use std::time::Duration;
 
 use common::{BASILISK, BLACKWIDOW, color, packets, printed};
-use family_razer::packet::{WAIT, paint, questions};
+use family_razer::packet::{Color, WAIT, paint, questions};
 use family_razer::{Frame, QuestionList};
 use hid::Packet;
 use model::Zone;
@@ -87,6 +87,24 @@ fn the_wait_after_a_packet_is_that_of_the_go_code() {
             assert_eq!(WAIT, Duration::from_millis(line.wait), "{}", line.name);
         }
     }
+}
+
+#[test]
+fn brightness_makes_a_color_darker_and_never_brighter() {
+    let color = Color {
+        red: 255,
+        green: 101,
+        blue: 1,
+    };
+    let at = |percent| {
+        let color = color.at(percent);
+        (color.red, color.green, color.blue)
+    };
+    assert_eq!(at(100), (255, 101, 1));
+    assert_eq!(at(50), (128, 51, 1));
+    assert_eq!(at(1), (3, 1, 0));
+    assert_eq!(at(0), (0, 0, 0));
+    assert_eq!(at(255), at(100));
 }
 
 #[test]

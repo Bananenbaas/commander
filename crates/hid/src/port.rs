@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+use model::Model;
+
 use crate::border::{Course, Failure, Line};
 use crate::{Checks, Gate, Packet, ReadOnly, ReadWrite, Refused, Unlocked};
 
@@ -70,6 +72,10 @@ impl<G: Gate> Port<G, ReadOnly> {
 }
 
 impl<G: Gate, M> Port<G, M> {
+    pub fn model(&self) -> &Model<G::Family> {
+        self.checks.model()
+    }
+
     pub fn ask(&mut self, packet: &Packet) -> Result<Answer, SendError> {
         self.ask_on(packet, Course::MayStop)
     }
@@ -123,5 +129,15 @@ impl<G: Gate> Series<'_, G> {
         self.port.send_on(packet, self.course)?;
         self.changes += 1;
         Ok(())
+    }
+
+    pub fn send_for_answer(&mut self, packet: &Packet) -> Result<Answer, SendError> {
+        let checks = &self.port.checks;
+        let cleared = checks.change(packet).map_err(SendError::Refused)?;
+        let line = &mut self.port.line;
+        line.ready_to_hear(cleared.packet(), self.course)?;
+        line.send(cleared.packet(), self.course)?;
+        self.changes += 1;
+        line.hear(cleared.packet(), self.course).map(Answer)
     }
 }

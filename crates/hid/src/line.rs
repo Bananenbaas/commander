@@ -50,25 +50,35 @@ impl Line {
     }
 
     pub fn ask(&mut self, packet: &Packet, course: Course) -> Result<Vec<u8>, SendError> {
+        self.ready_to_hear(packet, course)?;
+        self.send(packet, course)?;
+        self.hear(packet, course)
+    }
+
+    pub(crate) fn ready_to_hear(
+        &mut self,
+        packet: &Packet,
+        course: Course,
+    ) -> Result<(), SendError> {
         self.may_go(packet, course)?;
+        match packet.kind() {
+            Kind::Feature => Ok(()),
+            Kind::Output if self.reports.input == 0 => Err(SendError::OtherLength),
+            Kind::Output => self.forget_old_inputs(course),
+        }
+    }
+
+    pub(crate) fn hear(&mut self, packet: &Packet, course: Course) -> Result<Vec<u8>, SendError> {
+        self.go_on(course)?;
         let answer = match packet.kind() {
             Kind::Feature => Transfer::FeatureIn {
                 number: packet.bytes().first().copied().unwrap_or(0),
                 length: self.reports.feature.into(),
             },
-            Kind::Output => {
-                if self.reports.input == 0 {
-                    return Err(SendError::OtherLength);
-                }
-                self.forget_old_inputs(course)?;
-                self.input()
-            }
+            Kind::Output => self.input(),
         };
-        self.send(packet, course)?;
-        self.go_on(course)?;
         self.transfer(answer, course)
     }
-
     pub fn send(&mut self, packet: &Packet, course: Course) -> Result<(), SendError> {
         self.may_go(packet, course)?;
         let bytes = packet.bytes().to_vec();

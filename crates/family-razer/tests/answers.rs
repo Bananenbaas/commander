@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-#![allow(clippy::expect_used)]
+#![allow(clippy::expect_used, clippy::indexing_slicing)]
 
 mod common;
 
 use common::with_checksum;
 use family_razer::packet::questions;
-use family_razer::{Light, Question, QuestionList, Reading, Wrong, read};
+use family_razer::{Light, Question, QuestionList, Reading, Wrong, read, taken};
 use hid::Packet;
 
 fn asked(list: QuestionList, question: Question) -> Packet {
@@ -130,11 +130,12 @@ fn an_unknown_polling_rate_keeps_its_code() {
 }
 
 #[test]
-fn only_done_and_busy_are_good() {
+fn only_done_is_good() {
     for status in 0..=255u8 {
         let answer = format!("00 {status:02x} ff 00 00 00 02 00 81 01 03");
         let expected = match status {
-            0x01 | 0x02 => Ok(Reading::Firmware("1.3".into())),
+            0x01 => Err(Wrong::Busy),
+            0x02 => Ok(Reading::Firmware("1.3".into())),
             0x03 => Err(Wrong::Failed),
             0x04 => Err(Wrong::TimedOut),
             0x05 => Err(Wrong::NotSupported),
@@ -149,12 +150,65 @@ fn an_answer_to_another_question_is_wrong() {
     for answer in [
         "00 02 ff 00 00 00 02 00 84 01 03",
         "00 02 ff 00 00 00 02 0f 81 01 03",
+        "00 02 1f 00 00 00 02 00 81 01 03",
+        "00 01 1f 00 00 00 02 00 81 01 03",
         "00 02 ff 01 00 00 02 00 81 01 03",
         "00 02 ff 00 01 00 02 00 81 01 03",
         "00 03 ff 00 00 00 02 00 84 01 03",
     ] {
         let answer = keyboard(Question::Firmware, answer);
         assert_eq!(answer, Err(Wrong::AnotherQuestion));
+    }
+}
+
+#[test]
+fn an_answer_about_another_light_is_wrong() {
+    for (light, answer) in [
+        (Light::Logo, "00 02 1f 00 00 00 03 0f 84 01 01 ff"),
+        (Light::Wheel, "00 03 1f 00 00 00 03 0f 84 01 00 00"),
+        (Light::Wheel, "00 02 1f 00 00 00 03 0f 84 00 01 ff"),
+    ] {
+        let answer = mouse(Question::Brightness(light), answer);
+        assert_eq!(answer, Err(Wrong::AnotherQuestion));
+    }
+}
+
+#[test]
+fn an_answer_with_one_wrong_bit_is_wrong() {
+    let sent = asked(QuestionList::BlackWidowV4, Question::Firmware);
+    let good = with_checksum("00 02 ff 00 00 00 02 00 81 01 03");
+    for at in 3..90 {
+        let mut answer = good.bytes().to_vec();
+        answer[at] ^= 0x10;
+        let read = read(Question::Firmware, &sent, &answer);
+        assert_eq!(read, Err(Wrong::Checksum), "{at}");
+    }
+}
+
+#[test]
+fn an_answer_to_a_color_is_checked_the_same_way() {
+    let sent = with_checksum("00 00 1f 00 00 00 0c 0f 02 00 00 08");
+    let answered = |answer: &str| taken(&sent, with_checksum(answer).bytes());
+    assert_eq!(answered("00 02 1f 00 00 00 0c 0f 02 00 00 08"), Ok(()));
+    assert_eq!(answered("00 01 1f 00 00 00 0c 0f 02"), Err(Wrong::Busy));
+    assert_eq!(answered("00 03 1f 00 00 00 0c 0f 02"), Err(Wrong::Failed));
+    let other = answered("00 02 1f 00 00 00 26 0f 03");
+    assert_eq!(other, Err(Wrong::AnotherQuestion));
+}
+
+#[test]
+fn a_no_of_the_device_itself_is_told_apart_from_a_broken_answer() {
+    for (wrong, says_no) in [
+        (Wrong::Failed, true),
+        (Wrong::TimedOut, true),
+        (Wrong::NotSupported, true),
+        (Wrong::Length, false),
+        (Wrong::Checksum, false),
+        (Wrong::AnotherQuestion, false),
+        (Wrong::Busy, false),
+        (Wrong::Status(0), false),
+    ] {
+        assert_eq!(wrong.is_a_no(), says_no, "{wrong:?}");
     }
 }
 

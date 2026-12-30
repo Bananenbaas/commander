@@ -3,6 +3,7 @@
 mod computer;
 mod handle;
 mod pretend;
+pub mod razer;
 
 pub use computer::Computer;
 pub use pretend::{Fault, Pretend};

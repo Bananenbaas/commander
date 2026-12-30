@@ -147,6 +147,65 @@ fn every_fault_at_every_step_of_a_question_is_told() {
 }
 
 #[test]
+fn a_changed_answer_is_given_as_it_is() {
+    let mouse = mouse();
+    mouse.fault_at(1, Fault::ChangedAnswer);
+    let answer = asking(&mouse, &Stop::new()).ask(&firmware()).unwrap();
+    let good = answered(firmware().bytes());
+    let changed = answer.bytes().iter().zip(&good).filter(|(a, b)| a != b);
+    assert_eq!(changed.count(), 1);
+}
+
+#[test]
+fn a_change_can_be_answered_too() {
+    let mouse = mouse();
+    let mut port = changing(&mouse, &Stop::new());
+    let answer = port.series("colors", Course::MayStop, |series| {
+        series.send_for_answer(&show())
+    });
+    assert_eq!(answer.unwrap().bytes(), answered(show().bytes()));
+    assert_eq!((mouse.sent(), mouse.steps()), (vec![show()], 2));
+}
+
+#[test]
+fn a_change_without_an_answer_counts_as_a_change() {
+    for (step, changes) in [(0, 0), (1, 1)] {
+        let mouse = mouse();
+        mouse.fault_at(step, Fault::NoAnswer);
+        let mut port = changing(&mouse, &Stop::new());
+        let done = port.series("colors", Course::MayStop, |series| {
+            series.send_for_answer(&show()).map(|_| ())
+        });
+        let why = SendError::NoAnswer;
+        let unfinished = Unfinished {
+            series: "colors",
+            changes,
+            why,
+        };
+        assert_eq!(done, Err(unfinished));
+    }
+}
+
+#[test]
+fn a_question_is_not_sent_as_a_change_that_is_answered() {
+    let mouse = mouse();
+    let mut port = changing(&mouse, &Stop::new());
+    let done = port.series("colors", Course::MayStop, |series| {
+        series.send_for_answer(&firmware()).map(|_| ())
+    });
+    let refused = SendError::Refused(Refused::OnlyAsks);
+    assert_eq!(done.map_err(|unfinished| unfinished.why), Err(refused));
+    assert_eq!(mouse.steps(), 0);
+}
+
+#[test]
+fn a_port_knows_its_model() {
+    let mouse = mouse();
+    let port = asking(&mouse, &Stop::new());
+    assert_eq!(port.model().description().id, "toy");
+}
+
+#[test]
 fn a_short_answer_is_as_short_as_it_came() {
     let mouse = mouse();
     mouse.fault_at(1, Fault::ShortAnswer);

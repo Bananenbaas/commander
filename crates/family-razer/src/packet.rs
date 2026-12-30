@@ -31,6 +31,16 @@ impl Color {
         green: 0,
         blue: 0,
     };
+
+    pub fn at(self, percent: u8) -> Self {
+        let percent = u16::from(percent.min(100));
+        let scale = |part: u8| ((u16::from(part) * percent + 50) / 100) as u8;
+        Self {
+            red: scale(self.red),
+            green: scale(self.green),
+            blue: scale(self.blue),
+        }
+    }
 }
 
 pub fn questions(list: QuestionList) -> Vec<(Question, Packet)> {

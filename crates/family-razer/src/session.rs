@@ -1,0 +1,280 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use hid::{
+    Course, Failure, Lease, NotOpened, Opened, Pace, Packet, Port, ReadOnly, ReadWrite, SendError,
+    Stop,
+};
+use model::Zone;
+
+use crate::packet::{self, Color};
+use crate::{NoChecks, Question, RazerGate, Reading, Variant, Wrong, checks, read, taken};
+
+const TRIES_WHEN_BUSY: usize = 5;
+const SHOWN_OF_A_WRONG_ANSWER: usize = 9;
+const PACE: Pace = Pace {
+    pause: packet::WAIT,
+    within: Duration::from_secs(1),
+};
+
+pub type Tell = Arc<dyn Fn(Exchange) + Send + Sync>;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Exchange {
+    pub packet: Packet,
+    pub heard: Result<Heard, SendError>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Heard {
+    Nothing,
+    Answer(Vec<u8>),
+    Wrong {
+        why: Wrong,
+        start: Vec<u8>,
+        length: usize,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NoSession {
+    Model(NoChecks),
+    Device(NotOpened),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Trouble {
+    Send(SendError),
+    Answer(Wrong),
+    NoPart(String),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Look {
+    Off,
+    One { color: Color, brightness: u8 },
+}
+
+pub type Answered = (Question, Result<Reading, Wrong>);
+
+pub struct Session<M> {
+    port: Port<RazerGate, M>,
+    answers: Vec<Answered>,
+    over: Option<Trouble>,
+    tell: Tell,
+}
+
+pub enum May {
+    Read(Session<ReadOnly>),
+    Write(Session<ReadWrite>),
+}
+
+impl From<SendError> for Trouble {
+    fn from(error: SendError) -> Self {
+        Self::Send(error)
+    }
+}
+
+impl Look {
+    fn color(self) -> Color {
+        match self {
+            Self::Off => Color::OFF,
+            Self::One { color, brightness } => color.at(brightness),
+        }
+    }
+}
+
+impl Session<ReadOnly> {
+    pub fn open(lease: &Lease, stop: &Stop, tell: Tell) -> Result<Self, NoSession> {
+        let checks = checks(lease.usb()).map_err(NoSession::Model)?;
+        let port = lease.open(checks, PACE, stop).map_err(NoSession::Device)?;
+        Ok(Self {
+            port,
+            answers: Vec::new(),
+            over: None,
+            tell,
+        })
+    }
+
+    pub fn unlock(self) -> May {
+        let Some(firmware) = self.known_firmware() else {
+            return May::Read(self);
+        };
+        match self.port.unlock(&firmware) {
+            Opened::ReadOnly(port) => May::Read(Self { port, ..self }),
+            Opened::ReadWrite(port) => May::Write(Session {
+                port,
+                answers: self.answers,
+                over: self.over,
+                tell: self.tell,
+            }),
+        }
+    }
+}
+
+impl<M> Session<M> {
+    pub fn firmware(&mut self) -> Result<String, Trouble> {
+        let mut all = self.questions().into_iter();
+        let first = all.find(|(question, _)| *question == Question::Firmware);
+        let Some((question, packet)) = first else {
+            return Err(self.end(Trouble::Answer(Wrong::NotSupported)));
+        };
+        match self.ask(question, &packet)? {
+            Ok(Reading::Firmware(firmware)) => Ok(firmware),
+            Ok(_) => Err(self.end(Trouble::Answer(Wrong::AnotherQuestion))),
+            Err(no) => Err(self.end(Trouble::Answer(no))),
+        }
+    }
+
+    pub fn information(&mut self) -> Result<(), Trouble> {
+        self.firmware()?;
+        for (question, packet) in self.questions() {
+            let _reading = self.ask(question, &packet)?;
+        }
+        Ok(())
+    }
+
+    pub fn answers(&self) -> &[Answered] {
+        &self.answers
+    }
+
+    fn known_firmware(&self) -> Option<String> {
+        self.answers.iter().find_map(|(_, reading)| match reading {
+            Ok(Reading::Firmware(firmware)) => Some(firmware.clone()),
+            _ => None,
+        })
+    }
+
+    fn variant(&self) -> Variant {
+        self.port.model().description().variant
+    }
+
+    fn questions(&self) -> Vec<(Question, Packet)> {
+        packet::questions(self.variant().questions)
+    }
+
+    fn end(&mut self, trouble: Trouble) -> Trouble {
+        self.over.get_or_insert(trouble).clone()
+    }
+
+    fn still_good(&self) -> Result<(), Trouble> {
+        self.over.clone().map_or(Ok(()), Err)
+    }
+
+    fn ask(
+        &mut self,
+        question: Question,
+        packet: &Packet,
+    ) -> Result<Result<Reading, Wrong>, Trouble> {
+        self.still_good()?;
+        if let Some((_, known)) = self.answers.iter().find(|(asked, _)| *asked == question) {
+            return Ok(known.clone());
+        }
+        let mut last = Trouble::Answer(Wrong::Busy);
+        for _ in 0..TRIES_WHEN_BUSY {
+            last = match self.ask_once(question, packet) {
+                Ok(reading) => {
+                    self.answers.push((question, Ok(reading.clone())));
+                    return Ok(Ok(reading));
+                }
+                Err(Trouble::Answer(no)) if no.is_a_no() => {
+                    self.answers.push((question, Err(no)));
+                    return Ok(Err(no));
+                }
+                Err(trouble) => trouble,
+            };
+            if !is_busy(&last) {
+                break;
+            }
+        }
+        Err(self.end(last))
+    }
+
+    fn ask_once(&mut self, question: Question, packet: &Packet) -> Result<Reading, Trouble> {
+        let answer = self.port.ask(packet);
+        let answer = answer.inspect_err(|error| tell_error(&self.tell, packet, error))?;
+        let read = read(question, packet, answer.bytes());
+        tell_answer(&self.tell, packet, answer.bytes(), read.as_ref().err());
+        read.map_err(Trouble::Answer)
+    }
+}
+
+impl Session<ReadWrite> {
+    pub fn show(&mut self, parts: &[(&str, Look)]) -> Result<(), Trouble> {
+        self.still_good()?;
+        let zones = &self.port.model().description().zones;
+        let mut named: Vec<(&Zone, Color)> = Vec::new();
+        for (id, look) in parts {
+            let found = zones.iter().find(|zone| zone.id == *id);
+            let zone = found.ok_or_else(|| Trouble::NoPart(id.to_string()))?;
+            named.push((zone, look.color()));
+        }
+        let variant = self.variant();
+        let packets = packet::paint(variant.frame, &named);
+        let tell = &self.tell;
+        let sent = self
+            .port
+            .series("colors", Course::MayStop, |series| -> Result<(), Trouble> {
+                for packet in &packets {
+                    if variant.answer_after_color {
+                        let answer = series.send_for_answer(packet);
+                        let answer = answer.inspect_err(|e| tell_error(tell, packet, e))?;
+                        accepted(tell, packet, answer.bytes())?;
+                    } else {
+                        let sent = series.send(packet);
+                        sent.inspect_err(|e| tell_error(tell, packet, e))?;
+                        tell(Exchange {
+                            packet: packet.clone(),
+                            heard: Ok(Heard::Nothing),
+                        });
+                    }
+                }
+                Ok(())
+            });
+        sent.map_err(|unfinished| self.end(unfinished.why))
+    }
+}
+
+fn accepted(tell: &Tell, packet: &Packet, answer: &[u8]) -> Result<(), Trouble> {
+    let taken = taken(packet, answer);
+    tell_answer(tell, packet, answer, taken.as_ref().err());
+    match taken {
+        Ok(()) | Err(Wrong::Busy) => Ok(()),
+        Err(wrong) => Err(Trouble::Answer(wrong)),
+    }
+}
+
+fn is_busy(trouble: &Trouble) -> bool {
+    let busy = SendError::Failed(Failure::Busy);
+    *trouble == Trouble::Answer(Wrong::Busy) || *trouble == Trouble::Send(busy)
+}
+
+fn tell_error(tell: &Tell, packet: &Packet, error: &SendError) {
+    if !matches!(error, SendError::Refused(_) | SendError::OtherLength) {
+        tell(Exchange {
+            packet: packet.clone(),
+            heard: Err(error.clone()),
+        });
+    }
+}
+
+fn tell_answer(tell: &Tell, packet: &Packet, answer: &[u8], wrong: Option<&Wrong>) {
+    let heard = match wrong {
+        Some(&why @ (Wrong::Length | Wrong::Checksum | Wrong::AnotherQuestion)) => Heard::Wrong {
+            why,
+            start: answer
+                .iter()
+                .take(SHOWN_OF_A_WRONG_ANSWER)
+                .copied()
+                .collect(),
+            length: answer.len(),
+        },
+        Some(_) | None => Heard::Answer(answer.to_vec()),
+    };
+    tell(Exchange {
+        packet: packet.clone(),
+        heard: Ok(heard),
+    });
+}

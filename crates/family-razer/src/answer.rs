@@ -18,43 +18,69 @@ pub enum Reading {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Wrong {
     Length,
+    Checksum,
     AnotherQuestion,
+    Busy,
     Failed,
     TimedOut,
     NotSupported,
     Status(u8),
 }
 
-pub fn read(question: Question, sent: &Packet, answer: &[u8]) -> Result<Reading, Wrong> {
-    let answer: &[u8; 91] = answer.try_into().map_err(|_| Wrong::Length)?;
-    let [
-        _,
-        status,
-        _,
-        left_high,
-        left_low,
-        _,
-        _,
-        class,
-        command,
-        arguments @ ..,
-        _,
-        _,
-    ] = answer;
-    let about = [left_high, left_low, class, command];
-    let asked = [3, 4, 7, 8].map(|at| sent.bytes().get(at));
-    if asked != about.map(Some) {
-        return Err(Wrong::AnotherQuestion);
-    }
-    match status {
-        0x01 | 0x02 => Ok(reading(question, arguments)),
-        0x03 => Err(Wrong::Failed),
-        0x04 => Err(Wrong::TimedOut),
-        0x05 => Err(Wrong::NotSupported),
-        other => Err(Wrong::Status(*other)),
+impl Wrong {
+    pub fn is_a_no(self) -> bool {
+        match self {
+            Self::Failed | Self::TimedOut | Self::NotSupported => true,
+            Self::Length
+            | Self::Checksum
+            | Self::AnotherQuestion
+            | Self::Busy
+            | Self::Status(_) => false,
+        }
     }
 }
 
+pub fn read(question: Question, sent: &Packet, answer: &[u8]) -> Result<Reading, Wrong> {
+    let (status, arguments) = belongs(sent, answer)?;
+    if let Question::Brightness(light) = question {
+        let [stored, number, ..] = *arguments;
+        if (stored, number) != (0x01, light.number()) {
+            return Err(Wrong::AnotherQuestion);
+        }
+    }
+    done(status)?;
+    Ok(reading(question, arguments))
+}
+
+pub fn taken(sent: &Packet, answer: &[u8]) -> Result<(), Wrong> {
+    done(belongs(sent, answer)?.0)
+}
+
+fn belongs<'a>(sent: &Packet, answer: &'a [u8]) -> Result<(u8, &'a [u8; 80]), Wrong> {
+    let answer: &[u8; 91] = answer.try_into().map_err(|_| Wrong::Length)?;
+    let [_, status, transaction, checked @ .., checksum, _] = answer;
+    if checked.iter().fold(0, |sum, b| sum ^ b) != *checksum {
+        return Err(Wrong::Checksum);
+    }
+    let [left_high, left_low, _, _, class, command, arguments @ ..] = checked;
+    let about = [transaction, left_high, left_low, class, command];
+    let asked = [2, 3, 4, 7, 8].map(|at| sent.bytes().get(at));
+    if asked != about.map(Some) {
+        return Err(Wrong::AnotherQuestion);
+    }
+    Ok((*status, arguments))
+}
+
+fn done(status: u8) -> Result<(), Wrong> {
+    match status {
+        0x01 => Err(Wrong::Busy),
+        0x02 => Ok(()),
+        0x03 => Err(Wrong::Failed),
+        0x04 => Err(Wrong::TimedOut),
+        0x05 => Err(Wrong::NotSupported),
+        other => Err(Wrong::Status(other)),
+    }
+}
 fn reading(question: Question, arguments: &[u8; 80]) -> Reading {
     let [a, b, c, d, e, ..] = *arguments;
     match question {

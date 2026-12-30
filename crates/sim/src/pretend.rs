@@ -15,6 +15,7 @@ pub enum Fault {
     Unplugged,
     Busy,
     ShortAnswer,
+    ChangedAnswer,
     OldAnswer,
     NoAnswer,
     DoneWhenCanceled,
@@ -232,6 +233,12 @@ impl State {
         };
         if fault == Some(Fault::ShortAnswer) {
             answer.truncate(answer.len() / 2);
+        }
+        if fault == Some(Fault::ChangedAnswer) {
+            let middle = answer.len() / 2;
+            if let Some(byte) = answer.get_mut(middle) {
+                *byte ^= 1;
+            }
         }
         Some(answer)
     }
