@@ -3,6 +3,7 @@
 package unit
 
 import (
+	"cmp"
 	"context"
 	"reflect"
 	"slices"
@@ -77,7 +78,7 @@ func (l *loop) step() {
 	if l.d.apart() {
 		l.tryAt, l.sentAt = time.Time{}, time.Time{}
 	}
-	if !n.status.ready() && !n.status.Held {
+	if !n.status.Ready() && !n.status.Held {
 		l.lookAt = time.Time{}
 		l.game, l.file, l.source, l.want = "", "", "", nil
 		return
@@ -85,7 +86,7 @@ func (l *loop) step() {
 	l.load()
 	l.look()
 	l.choose(n.unit)
-	if n.status.ready() {
+	if n.status.Ready() {
 		l.apply(n)
 	}
 }
@@ -269,7 +270,7 @@ func copied(looks []layout.UnitLight) []layout.UnitLight {
 
 func (l *loop) isSent(file string) bool {
 	n := l.d.now()
-	return (file == l.file || file == l.source) && n.linkNo == l.linkNo && n.status.ready() &&
+	return (file == l.file || file == l.source) && n.linkNo == l.linkNo && n.status.Ready() &&
 		l.want != nil && reflect.DeepEqual(l.have, l.want) && !l.isLost(n)
 }
 
@@ -278,6 +279,10 @@ func (l *loop) tell() {
 	l.i.game, l.i.file = l.game, l.file
 	l.d.mu.Unlock()
 	if v := l.i.View(); !reflect.DeepEqual(v, l.told) {
+		if v.Status.Held && !l.told.Status.Held {
+			program, _ := v.Holder()
+			l.logf("in use by %s", cmp.Or(program, "a program without a known name"))
+		}
 		l.told = v
 		l.h.Report(v.Status)
 	}
@@ -291,7 +296,7 @@ func (l *loop) next() time.Time {
 		return time.Time{}
 	case !l.isUsed:
 		at = l.useAt
-	case !n.status.ready() && !n.status.Held:
+	case !n.status.Ready() && !n.status.Held:
 		return time.Time{}
 	}
 	if l.tryAt.After(time.Now()) && l.tryAt.Before(at) {

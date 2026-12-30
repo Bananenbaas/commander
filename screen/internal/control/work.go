@@ -26,7 +26,7 @@ type WorkEvent struct {
 	Work []Work `json:"work"`
 }
 
-const maxWorkDevice = 32
+const maxWorkDevice = 64
 
 const (
 	kb7WorkApply  = "apply"

@@ -558,6 +558,28 @@ func TestHeldGetsNothing(t *testing.T) {
 	})
 }
 
+func TestWhoHoldsItIsInTheLog(t *testing.T) {
+	withRig(t, module.Settings{}, func(r *rig) {
+		l := r.link("one")
+		r.found(comet("logo", "wheel"), l)
+		for text, st := range map[string]Status{"COMET: in use by Acme Studio": {Held: true}, "COMET: in use by Windows Dynamic Lighting": {Held: true, ByWindows: true}} {
+			l.says(st)
+			l.says(st)
+			l.says(Status{Connected: true})
+			if n := r.logged(text); n != 1 {
+				t.Errorf("%s: %d times in %q", text, n, r.lines)
+			}
+		}
+		u := comet("logo", "wheel")
+		u.Software = ""
+		l.first = Status{Held: true}
+		r.found(u, l)
+		if r.logged("COMET: in use by a program without a known name") != 1 {
+			t.Errorf("%q", r.lines)
+		}
+	})
+}
+
 func TestEveryChangeIsReported(t *testing.T) {
 	withRig(t, module.Settings{}, func(r *rig) {
 		r.found(comet("logo", "wheel"), r.link("one"))

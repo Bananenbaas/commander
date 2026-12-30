@@ -23,7 +23,7 @@ type Status struct {
 	Rev                        int64
 }
 
-func (s Status) ready() bool {
+func (s Status) Ready() bool {
 	return s.Connected && !s.Held && s.Refusal.Kind == device.NotRefused
 }
 
@@ -33,8 +33,17 @@ type Host struct {
 	Logf     func(string, ...any)
 }
 
+const windowsLighting = "Windows Dynamic Lighting"
+
 type View struct {
 	Unit       layout.Unit
 	Status     Status
 	Game, File string
+}
+
+func (v View) Holder() (program string, canClose bool) {
+	if v.Status.ByWindows {
+		return windowsLighting, false
+	}
+	return v.Unit.Software, v.Unit.Software != ""
 }

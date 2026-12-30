@@ -139,7 +139,7 @@ func (d *Device) see(use int, st Status) {
 	if heard {
 		d.status = st
 		d.statuses++
-		d.wasApart = d.wasApart || !st.ready()
+		d.wasApart = d.wasApart || !st.Ready()
 	}
 	d.mu.Unlock()
 	if heard {
