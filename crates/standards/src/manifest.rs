@@ -7,6 +7,7 @@ pub const MAY_USE: &[(&str, &[&str])] = &[
     ("hid", &["model"]),
     ("family-razer", &["hid", "model", "serde"]),
     ("standards", &[]),
+    ("wire", &["serde", "serde_json"]),
 ];
 
 pub fn is_ours(name: &str) -> bool {

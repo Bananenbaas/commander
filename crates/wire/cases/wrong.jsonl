@@ -1,0 +1,74 @@
+{"license":"SPDX-License-Identifier: GPL-2.0-or-later"}
+{"case":"no JSON","from":"go","text":["not json"],"code":"bad_args"}
+{"case":"half a message","from":"go","text":["{\"id\":1,\"call\":\"ping\",\"within\":1000"],"code":"bad_args"}
+{"case":"more after the message","from":"go","text":["{\"id\":1,\"call\":\"ping\",\"within\":1000,\"args\":{}} {}"],"code":"bad_args"}
+{"case":"letters that are not UTF-8","from":"go","text":["{\"id\":1,\"call\":\"pi",{"hex":"fffe"},"ng\",\"within\":1000,\"args\":{}}"],"code":"bad_args"}
+{"case":"half a letter in an escape","from":"go","text":["{\"id\":1,\"call\":\"hello\",\"within\":1000,\"args\":{\"protocol\":1,\"log\":\"info\",\"families\":[\"\\ud800\"]}}"],"code":"bad_args","id":1}
+{"case":"a list and not an object","from":"go","text":["[1,\"ping\"]"],"code":"bad_args"}
+{"case":"nothing in it","from":"go","text":["{}"],"code":"bad_args"}
+{"case":"only a word","from":"go","text":["null"],"code":"bad_args"}
+{"case":"very deep lists","from":"go","text":[{"repeat":"[","times":60000}],"code":"bad_args"}
+{"case":"very deep lists in args","from":"go","text":["{\"id\":1,\"call\":\"ping\",\"within\":1000,\"args\":",{"repeat":"[","times":30000},{"repeat":"]","times":30000},"}"],"code":"bad_args","id":1}
+{"case":"very deep objects in a part","from":"go","text":["{\"id\":1,\"call\":\"apply\",\"unit\":\"u1\",\"gen\":1,\"within\":1000,\"args\":{\"rev\":1,\"parts\":[",{"repeat":"{\"part\":","times":5000},"1",{"repeat":"}","times":5000},"]}}"],"code":"bad_args","id":1}
+{"case":"a call nobody knows","from":"go","text":["{\"id\":7,\"call\":\"format_disk\",\"within\":1000,\"args\":{}}"],"code":"not_allowed","id":7}
+{"case":"a call in capitals","from":"go","text":["{\"id\":7,\"call\":\"Ping\",\"within\":1000,\"args\":{}}"],"code":"not_allowed","id":7}
+{"case":"a call that only the other side makes","from":"go","text":["{\"id\":7,\"call\":\"keep\",\"unit\":\"u1\",\"gen\":1,\"within\":1000,\"args\":{\"name\":\"a\",\"piece\":1,\"of\":1,\"data\":\"\"}}"],"code":"not_allowed","id":7}
+{"case":"a call from Rust that only Go makes","from":"rust","text":["{\"id\":7,\"call\":\"ping\",\"within\":1000,\"args\":{}}"],"code":"not_allowed","id":7}
+{"case":"an event from Go","from":"go","text":["{\"event\":\"log\",\"data\":{\"level\":\"info\",\"text\":\"a\"}}"],"code":"not_allowed"}
+{"case":"an event nobody knows","from":"rust","text":["{\"event\":\"boom\",\"data\":{}}"],"code":"bad_args"}
+{"case":"an unknown key","from":"go","text":["{\"id\":7,\"call\":\"ping\",\"within\":1000,\"args\":{},\"more\":1}"],"code":"bad_args","id":7}
+{"case":"a key in capitals","from":"go","text":["{\"id\":7,\"Call\":\"ping\",\"within\":1000,\"args\":{}}"],"code":"bad_args"}
+{"case":"an unknown key in args","from":"go","text":["{\"id\":7,\"call\":\"ping\",\"within\":1000,\"args\":{\"more\":1}}"],"code":"bad_args","id":7}
+{"case":"an unknown key in a zone","from":"go","text":["{\"id\":7,\"call\":\"apply\",\"unit\":\"u1\",\"gen\":1,\"within\":1000,\"args\":{\"rev\":1,\"parts\":[{\"part\":\"lighting\",\"zones\":[{\"id\":\"logo\",\"effect\":\"off\",\"speed\":1}]}]}}"],"code":"bad_args","id":7}
+{"case":"an unknown key in a part","from":"go","text":["{\"id\":7,\"call\":\"apply\",\"unit\":\"u1\",\"gen\":1,\"within\":1000,\"args\":{\"rev\":1,\"parts\":[{\"part\":\"screen\",\"brightness\":1,\"more\":1}]}}"],"code":"bad_args","id":7}
+{"case":"a key twice","from":"go","text":["{\"id\":7,\"id\":8,\"call\":\"ping\",\"within\":1000,\"args\":{}}"],"code":"bad_args"}
+{"case":"a key twice in args","from":"go","text":["{\"id\":7,\"call\":\"stop\",\"within\":1000,\"args\":{\"why\":\"quit\",\"why\":\"update\"}}"],"code":"bad_args","id":7}
+{"case":"an unknown effect","from":"go","text":["{\"id\":7,\"call\":\"apply\",\"unit\":\"u1\",\"gen\":1,\"within\":1000,\"args\":{\"rev\":1,\"parts\":[{\"part\":\"lighting\",\"zones\":[{\"id\":\"logo\",\"effect\":\"wave\"}]}]}}"],"code":"bad_args","id":7}
+{"case":"an unknown part","from":"go","text":["{\"id\":7,\"call\":\"apply\",\"unit\":\"u1\",\"gen\":1,\"within\":1000,\"args\":{\"rev\":1,\"parts\":[{\"part\":\"fan\"}]}}"],"code":"bad_args","id":7}
+{"case":"a part that has no settings","from":"go","text":["{\"id\":7,\"call\":\"apply\",\"unit\":\"u1\",\"gen\":1,\"within\":1000,\"args\":{\"rev\":1,\"parts\":[{\"part\":\"battery\",\"percent\":100,\"charging\":true}]}}"],"code":"bad_args","id":7}
+{"case":"an unknown reason to stop","from":"go","text":["{\"id\":7,\"call\":\"stop\",\"within\":1000,\"args\":{\"why\":\"tired\"}}"],"code":"bad_args","id":7}
+{"case":"a missing key in args","from":"go","text":["{\"id\":7,\"call\":\"stop\",\"within\":1000,\"args\":{}}"],"code":"bad_args","id":7}
+{"case":"no args","from":"go","text":["{\"id\":7,\"call\":\"ping\",\"within\":1000}"],"code":"bad_args","id":7}
+{"case":"no time","from":"go","text":["{\"id\":7,\"call\":\"ping\",\"args\":{}}"],"code":"bad_args","id":7}
+{"case":"no number","from":"go","text":["{\"call\":\"ping\",\"within\":1000,\"args\":{}}"],"code":"bad_args"}
+{"case":"args as a list","from":"go","text":["{\"id\":7,\"call\":\"stop\",\"within\":1000,\"args\":[\"quit\"]}"],"code":"bad_args","id":7}
+{"case":"a zone as a list","from":"go","text":["{\"id\":7,\"call\":\"apply\",\"unit\":\"u1\",\"gen\":1,\"within\":1000,\"args\":{\"rev\":1,\"parts\":[{\"part\":\"lighting\",\"zones\":[[\"logo\",\"off\"]]}]}}"],"code":"bad_args","id":7}
+{"case":"a part as a list","from":"go","text":["{\"id\":7,\"call\":\"apply\",\"unit\":\"u1\",\"gen\":1,\"within\":1000,\"args\":{\"rev\":1,\"parts\":[[\"screen\",{\"brightness\":1}]]}}"],"code":"bad_args","id":7}
+{"case":"null for a key","from":"go","text":["{\"id\":7,\"call\":\"ping\",\"unit\":null,\"within\":1000,\"args\":{}}"],"code":"bad_args","id":7}
+{"case":"the number 0","from":"go","text":["{\"id\":0,\"call\":\"ping\",\"within\":1000,\"args\":{}}"],"code":"bad_args"}
+{"case":"a number below 0","from":"go","text":["{\"id\":-1,\"call\":\"ping\",\"within\":1000,\"args\":{}}"],"code":"bad_args"}
+{"case":"a number that is too large","from":"go","text":["{\"id\":9007199254740992,\"call\":\"ping\",\"within\":1000,\"args\":{}}"],"code":"bad_args"}
+{"case":"a number of 40 digits","from":"go","text":["{\"id\":",{"repeat":"9","times":40},",\"call\":\"ping\",\"within\":1000,\"args\":{}}"],"code":"bad_args"}
+{"case":"a number with a point","from":"go","text":["{\"id\":7,\"call\":\"ping\",\"within\":1000.5,\"args\":{}}"],"code":"bad_args","id":7}
+{"case":"a number as text","from":"go","text":["{\"id\":\"7\",\"call\":\"ping\",\"within\":1000,\"args\":{}}"],"code":"bad_args"}
+{"case":"more time than any call gets","from":"go","text":["{\"id\":7,\"call\":\"ping\",\"within\":180001,\"args\":{}}"],"code":"bad_args","id":7}
+{"case":"no time at all","from":"go","text":["{\"id\":7,\"call\":\"ping\",\"within\":0,\"args\":{}}"],"code":"bad_args","id":7}
+{"case":"a device call without a device","from":"go","text":["{\"id\":7,\"call\":\"use\",\"within\":1000,\"args\":{}}"],"code":"bad_args","id":7}
+{"case":"a device call without a gen","from":"go","text":["{\"id\":7,\"call\":\"use\",\"unit\":\"u1\",\"within\":1000,\"args\":{}}"],"code":"bad_args","id":7}
+{"case":"a life call with a device","from":"go","text":["{\"id\":7,\"call\":\"ping\",\"unit\":\"u1\",\"gen\":1,\"within\":1000,\"args\":{}}"],"code":"bad_args","id":7}
+{"case":"a device without its u","from":"go","text":["{\"id\":7,\"call\":\"use\",\"unit\":\"3\",\"gen\":1,\"within\":1000,\"args\":{}}"],"code":"bad_args","id":7}
+{"case":"a device with a zero first","from":"go","text":["{\"id\":7,\"call\":\"use\",\"unit\":\"u03\",\"gen\":1,\"within\":1000,\"args\":{}}"],"code":"bad_args","id":7}
+{"case":"a device number that is too large","from":"go","text":["{\"id\":7,\"call\":\"use\",\"unit\":\"u4294967296\",\"gen\":1,\"within\":1000,\"args\":{}}"],"code":"bad_args","id":7}
+{"case":"a call and an event","from":"rust","text":["{\"id\":7,\"call\":\"keep\",\"event\":\"log\",\"data\":{}}"],"code":"bad_args","id":7}
+{"case":"a call with a result","from":"go","text":["{\"id\":7,\"call\":\"ping\",\"within\":1000,\"args\":{},\"result\":{}}"],"code":"bad_args","id":7}
+{"case":"an answer with two outcomes","from":"go","text":["{\"id\":7,\"result\":{},\"error\":{\"code\":\"failed\",\"detail\":\"\"}}"],"code":"bad_args"}
+{"case":"an answer without an outcome","from":"go","text":["{\"id\":7}"],"code":"bad_args"}
+{"case":"a result without a number","from":"go","text":["{\"result\":{}}"],"code":"bad_args"}
+{"case":"an error nobody knows","from":"go","text":["{\"id\":7,\"error\":{\"code\":\"tired\",\"detail\":\"\"}}"],"code":"bad_args"}
+{"case":"an error as text","from":"go","text":["{\"id\":7,\"error\":\"nope\"}"],"code":"bad_args"}
+{"case":"an event with an id","from":"rust","text":["{\"id\":7,\"event\":\"log\",\"data\":{\"level\":\"info\",\"text\":\"a\"}}"],"code":"bad_args"}
+{"case":"an event of a device without n","from":"rust","text":["{\"event\":\"gone\",\"unit\":\"u1\",\"data\":{}}"],"code":"bad_args"}
+{"case":"a found device with a gen","from":"rust","text":["{\"event\":\"gone\",\"unit\":\"u1\",\"gen\":1,\"n\":2,\"data\":{}}"],"code":"bad_args"}
+{"case":"a press without a gen","from":"rust","text":["{\"event\":\"press\",\"unit\":\"u1\",\"n\":2,\"data\":{\"control\":\"key\",\"index\":5,\"down\":true,\"at\":1}}"],"code":"bad_args"}
+{"case":"a log line with a device","from":"rust","text":["{\"event\":\"log\",\"unit\":\"u1\",\"n\":2,\"data\":{\"level\":\"info\",\"text\":\"a\"}}"],"code":"bad_args"}
+{"case":"a state nobody knows","from":"rust","text":["{\"event\":\"status\",\"unit\":\"u1\",\"gen\":1,\"n\":2,\"data\":{\"state\":\"sleepy\",\"reasons\":[],\"parts\":[]}}"],"code":"bad_args"}
+{"case":"a maker's program without a name","from":"rust","text":["{\"event\":\"status\",\"unit\":\"u1\",\"gen\":1,\"n\":2,\"data\":{\"state\":\"held\",\"reasons\":[{\"reason\":\"maker_software\"}],\"parts\":[]}}"],"code":"bad_args"}
+{"case":"a color in capitals","from":"go","text":["{\"id\":7,\"call\":\"apply\",\"unit\":\"u1\",\"gen\":1,\"within\":1000,\"args\":{\"rev\":1,\"parts\":[{\"part\":\"lighting\",\"zones\":[{\"id\":\"logo\",\"effect\":\"color\",\"colors\":[\"#FF8800\"]}]}]}}"],"code":"bad_args","id":7}
+{"case":"a brightness above 100","from":"go","text":["{\"id\":7,\"call\":\"apply\",\"unit\":\"u1\",\"gen\":1,\"within\":1000,\"args\":{\"rev\":1,\"parts\":[{\"part\":\"screen\",\"brightness\":101}]}}"],"code":"bad_args","id":7}
+{"case":"bytes that are not base64","from":"go","text":["{\"id\":7,\"call\":\"picture\",\"unit\":\"u1\",\"gen\":1,\"within\":1000,\"args\":{\"index\":1,\"data\":\"AA-_\"}}"],"code":"bad_args","id":7}
+{"case":"base64 without its end","from":"go","text":["{\"id\":7,\"call\":\"picture\",\"unit\":\"u1\",\"gen\":1,\"within\":1000,\"args\":{\"index\":1,\"data\":\"AAA\"}}"],"code":"bad_args","id":7}
+{"case":"a piece that is too large","from":"go","text":["{\"id\":7,\"call\":\"picture\",\"unit\":\"u1\",\"gen\":1,\"within\":1000,\"args\":{\"index\":1,\"data\":\"",{"repeat":"AAAA","times":10923},"\"}}"],"code":"bad_args","id":7}
+{"case":"piece 0","from":"go","text":["{\"id\":7,\"call\":\"blob\",\"unit\":\"u1\",\"gen\":1,\"within\":1000,\"args\":{\"name\":\"a\",\"piece\":0,\"of\":2,\"data\":\"\"}}"],"code":"bad_args","id":7}
+{"case":"a piece after the last one","from":"go","text":["{\"id\":7,\"call\":\"blob\",\"unit\":\"u1\",\"gen\":1,\"within\":1000,\"args\":{\"name\":\"a\",\"piece\":3,\"of\":2,\"data\":\"\"}}"],"code":"bad_args","id":7}
+{"case":"too many pieces","from":"go","text":["{\"id\":7,\"call\":\"blob\",\"unit\":\"u1\",\"gen\":1,\"within\":1000,\"args\":{\"name\":\"a\",\"piece\":1,\"of\":65,\"data\":\"\"}}"],"code":"bad_args","id":7}
+{"case":"a long unknown key","from":"go","text":["{\"id\":7,\"",{"repeat":"é","times":30000},"\":1}"],"code":"bad_args"}
