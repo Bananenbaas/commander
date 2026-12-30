@@ -927,7 +927,7 @@ added later:
   tab is where users turn the service on again. The Advanced tab shows the
   card and not the notice too.
 - The tab and the card come from one piece of code for every device
-  (`advancedTab` in `web/app.js`, `card` in `web/service.js`).
+  (`advancedTab` in `web/tabs.js`, `card` in `web/service.js`).
 
 The Everest Max's Media dock tab (2026-12-29). Its settings belong to the dock, so the row
 of game profiles isn't there. The texts stand in `web/everestdock.js`:

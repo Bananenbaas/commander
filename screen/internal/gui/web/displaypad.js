@@ -7,7 +7,7 @@
 // while the PC is locked. On top of both it shows the notice about the Windows
 // service of Base Camp, which also talks to the DisplayPad, while the service
 // runs: the notice every device shares (service.js). The Advanced tab, also
-// shared (advancedTab in app.js), has the card about that service. Built with
+// shared (advancedTab in tabs.js), has the card about that service. Built with
 // createElement and textContent only.
 
 (function () {

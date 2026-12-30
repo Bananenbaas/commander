@@ -12,7 +12,7 @@ import (
 // in no page by its list of scripts, it wants in none of these either.
 var takenOut = []string{
 	"marks.js", "requests.js", "settings/devices.js", "settings/folders.js", "settings/general.js", "settings/log.js", "settings/page.js",
-	"settings/plugins.js", "settings/switch.js", "settings/switching.js",
+	"settings/plugins.js", "settings/switch.js", "settings/switching.js", "tabs.js",
 }
 
 // inCreate is the script name with two spaces less before each line: the

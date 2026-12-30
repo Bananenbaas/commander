@@ -9,10 +9,12 @@ import (
 
 func TestAdvancedTabIsShared(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
-	if got := strings.Count(app, `label: "Advanced"`); got != 1 {
-		t.Errorf("app.js names the Advanced tab %d times, want 1", got)
+	tabs := inCreate(t, "tabs.js")
+	onceIn(t, "tabs.js", `{ id: "advanced", label: "Advanced" }`)
+	if got := strings.Count(app+tabs, `label: "Advanced"`); got != 1 {
+		t.Errorf("app.js and tabs.js name the Advanced tab %d times, want 1", got)
 	}
-	inOrder(t, "advancedTab", fnBody(t, app, "app.js", "advancedTab", "name, notice, cards"), []string{
+	inOrder(t, "advancedTab", fnBody(t, tabs, "tabs.js", "advancedTab", "name, notice, cards"), []string{
 		`return cards || (notice && notice.installed()) ? list.concat([ADVANCED]) : list;`,
 		`var list = cards ? cards() : [];`,
 		`var service = notice ? notice.card() : null;`,

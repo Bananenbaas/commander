@@ -7,6 +7,14 @@ What the scripts of the window need you to know. Scripts without a section here 
 - Each warning triangle needs its own mask id. The cutout lets the background show through in both themes.
 - The update arrow stays in place. Its dot appears for an update to Commander, a device, or a plugin.
 
+## tabs.js
+
+- `tabBar` makes the row of tabs of every page except the KB7's, which `app.js` draws. That row has other ids, and its panel is `tabpanel`. Here each tab controls the panel with the id `tabpanel-` and the name of the row.
+- The row has one tab stop. The arrow keys, Home, and End move between the tabs.
+- A tab with a problem has the warning triangle. Its words come twice: as the hover text of the triangle, which a screen reader skips, and as text for a screen reader only.
+- `advancedTab` leaves the tab out for a page without cards of its own while the vendor's service isn't installed.
+- `refocus` of `advancedTab` runs when a redraw took the control with the focus away. After a click on the switch of the service the focus goes to the button that took its place, or else to the open tab.
+
 ## requests.js
 
 - `run`: when the answer comes, the control stops being busy, then `done` runs, then the page is drawn. `done` can still find the control in the page; the redraw replaces it.

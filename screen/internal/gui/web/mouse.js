@@ -8,7 +8,7 @@
 // it read it, with the changes. The Lighting tab also shows the notice
 // about the Windows service that can leave the lamps off, while it runs: the
 // notice every device shares (service.js). The Advanced tab, also shared
-// (advancedTab in app.js), has the card about that service under the
+// (advancedTab in tabs.js), has the card about that service under the
 // defaults. Built with createElement and textContent only.
 
 (function () {
