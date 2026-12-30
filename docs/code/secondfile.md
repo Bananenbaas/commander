@@ -52,6 +52,11 @@ earlier release; see "The second program in a release" in
 [`DEVELOPMENT.md`](../DEVELOPMENT.md). The Setup and the zip put it beside
 `commander.exe`. A move and a removal with the Setup also take the files that are noted.
 
+The uninstaller of v0.4.0-beta.1 and v0.4.0-beta.2 doesn't know those notes, and an update
+from inside Commander doesn't replace it. So after a removal the file of the last update
+stays in the program folder, and the folder with it. Running a newer Setup once before
+that replaces the uninstaller.
+
 ## Notes and old files
 
 - Every name is noted in the settings (`devices_files`) before the file is made, and the own
@@ -60,13 +65,16 @@ earlier release; see "The second program in a release" in
 - The final name is noted only once that place is free. Otherwise, after a stop in between,
   a file of someone else would count as ours and be removed.
 - A wrong file under the right name is removed when it was noted. Any other one is kept as
-  `<name>.old`, because Commander didn't make it.
+  `<name>.old`, because Commander didn't make it. A note counts in any spelling of the
+  folder, also through a link.
 - `Tidy` removes a noted file only when it is beside this Commander, has a name of this form,
   and isn't the own file. It needs the updater's lock.
 - `settleFiles` in `cmd/commander` calls `Tidy` once per start, when the icon is up and the
   old `commander.exe` is gone: until then another user of the PC can still run it. A program
   that isn't installed and has no `config` folder does it only at a start that ends an
-  update, because two versions can stand in one Downloads folder.
+  update: two versions can stand in one Downloads folder, and would remove each other's
+  file at every start. After an update it still happens. The other version then finds its
+  file missing, and can fetch it again.
 - While fetching, a look, a rename or a removal is tried again for 5 s: a scanner often
   holds a file for a moment. `Tidy` tries once, and the next start tries again.
 - A file that still can't be read after that is left as it is, and nothing is downloaded:

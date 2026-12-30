@@ -482,6 +482,11 @@ uninstaller itself and the `{app}` folder when empty; the Start menu
 shortcut; the uninstall key; the Run value `Commander`, only when it names
 `{app}\commander.exe`.
 
+An update from inside Commander doesn't replace the uninstaller. That of v0.4.0-beta.1 and
+v0.4.0-beta.2 doesn't know `devices_files`, so after later updates it leaves
+`commander-devices-<version>.exe` and `{app}` behind. Running a newer Setup once before
+the removal replaces it.
+
 Kept unless the user chooses otherwise: the configuration folder, and
 `%APPDATA%\Commander` (settings) and `%LOCALAPPDATA%\Commander` (logs,
 WebView2 data). The configuration folder holds buttons, pictures and the
