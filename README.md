@@ -301,7 +301,7 @@ other products or companies named Commander.
 This project is not affiliated with or endorsed by Turtle Beach, Logitech,
 Mountain, Razer, Gigabyte, Elgato, NZXT, Microsoft, Cloud Imperium or
 Frontier Developments. "Turtle Beach", "Swarm II" and "KB7"; "Logitech",
-"G703", "LIGHTSPEED" and "G HUB"; "Mountain", "DisplayPad" and "Base
+"G703", "LIGHTSPEED" and "G HUB"; "Mountain", "DisplayPad", "Everest" and "Base
 Camp"; "Razer" and "Synapse"; "Gigabyte" and "RGB Fusion"; "Elgato" and
 "Stream Deck"; "NZXT" and "Kraken"; "Microsoft" and "Windows"; "Star
 Citizen"; "Elite Dangerous" are trademarks of their respective owners.

@@ -116,7 +116,7 @@ To use a picture on another page, put
 entry with `"carousel": false` is used only that way.
 
 The line drawings of the devices are separate files: `site/img/kb7.svg`,
-`g703.svg`, `displaypad.svg` and `x570.svg`. `x570.svg` is a general ATX board,
+`g703.svg`, `displaypad.svg`, `everest.svg` and `x570.svg`. `x570.svg` is a general ATX board,
 with the lit parts and the headers for fans and strips in color, where they are
 on the X570 AORUS MASTER. Only the front page shows it: change its `width` and
 `height` there when the file gets another size.
