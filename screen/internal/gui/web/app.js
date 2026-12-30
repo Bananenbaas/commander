@@ -180,86 +180,12 @@
     });
   }
 
-  // Theme
-
-  var dark = window.matchMedia("(prefers-color-scheme: dark)");
-  var postedTheme = "";
-
-  function applyTheme() {
-    var choice = app.settings ? app.settings.theme : "system";
-    var effective = choice === "light" || choice === "dark" ? choice : (dark.matches ? "dark" : "light");
-    document.documentElement.setAttribute("data-theme", effective);
-    if (effective !== postedTheme) {
-      postedTheme = effective;
-      // Answered by the window process itself, with no reply.
-      tellWindow("__theme", effective);
-    }
-  }
-
-  function titleCutList(list) {
-    var chosen = list.options[list.selectedIndex];
-    var text = chosen ? chosen.text : "";
-    var whole = list.cloneNode(false);
-    whole.removeAttribute("id");
-    whole.setAttribute("aria-hidden", "true");
-    whole.style.cssText = "position: fixed; visibility: hidden; width: max-content; max-width: none;";
-    whole.appendChild(el("option", "", text));
-    list.parentNode.appendChild(whole);
-    var cut = whole.offsetWidth > list.offsetWidth;
-    whole.remove();
-    if (cut) {
-      list.title = text;
-    } else {
-      list.removeAttribute("title");
-    }
-  }
-
-  // Height
-  //
-  // The window grows to fit the page. When the page or the sidebar is taller
-  // than its area, the height the window's inside needs goes to the window
-  // process, which makes the window taller: never smaller, to the height of
-  // the screen at most, and no more once the user has sized the window.
-
-  var fitTimer = 0;
-
-  function postHeight() {
-    fitTimer = 0;
-    if (document.visibilityState !== "visible") {
-      return;
-    }
-    var over = Math.max(main.scrollHeight - main.clientHeight, nav.scrollHeight - nav.clientHeight);
-    if (over <= 0) {
-      return;
-    }
-    // Answered by the window process itself, with no reply.
-    tellWindow("__height", Math.ceil(window.innerHeight + over));
-  }
-
-  // fitSoon measures once the page has been still for a moment.
-  function fitSoon() {
-    if (fitTimer) {
-      clearTimeout(fitTimer);
-    }
-    fitTimer = setTimeout(postHeight, 100);
-  }
-
-  var fitWatch = view && typeof ResizeObserver === "function" ? new ResizeObserver(fitSoon) : null;
-
-  // watchHeight follows the size of the page as it is now: the two areas
-  // (the window changed) and each part of the page (the content changed).
-  function watchHeight() {
-    if (!fitWatch) {
-      return;
-    }
-    fitWatch.disconnect();
-    fitWatch.observe(main);
-    fitWatch.observe(nav);
-    Array.prototype.forEach.call(main.children, function (c) {
-      fitWatch.observe(c);
-    });
-    fitSoon();
-  }
+  var frame = window.CommanderFrame.create({
+    el: el, main: main, nav: nav, view: view, tell: tellWindow,
+    settings: function () { return app.settings; }
+  });
+  var applyTheme = frame.applyTheme;
+  var watchHeight = frame.watchHeight;
 
   // Helpers
 
@@ -3330,24 +3256,7 @@
     }
   });
 
-  // Files dragged in from outside are refused: dropped on the page they
-  // would make the browser open them in place of Commander. Drags that
-  // start on the page itself carry no files and are left alone.
-  function carriesFiles(e) {
-    var types = e.dataTransfer ? e.dataTransfer.types : null;
-    return !!types && Array.prototype.indexOf.call(types, "Files") >= 0;
-  }
-  window.addEventListener("dragover", function (e) {
-    if (carriesFiles(e)) {
-      e.preventDefault();
-      e.dataTransfer.dropEffect = "none";
-    }
-  });
-  window.addEventListener("drop", function (e) {
-    if (carriesFiles(e)) {
-      e.preventDefault();
-    }
-  });
+  frame.refuseFiles();
 
   function render() {
     if (!app.started) {
@@ -3421,9 +3330,7 @@
       saveAll();
     }
   });
-  dark.addEventListener("change", function () {
-    applyTheme();
-  });
+  frame.followWindows();
   applyTheme();
   if (kb7Buttons) {
     editor = kb7Buttons.create({
@@ -3496,12 +3403,7 @@
       settleMs: SETTLE_MS
     });
   }
-  document.addEventListener("mouseover", function (e) {
-    var list = e.target && e.target.closest ? e.target.closest("select.binput") : null;
-    if (list) {
-      titleCutList(list);
-    }
-  });
+  frame.watchLists();
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "visible") {
       wakeCheck();

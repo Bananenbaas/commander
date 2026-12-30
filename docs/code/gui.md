@@ -2,6 +2,15 @@
 
 What the scripts of the window need you to know. Scripts without a section here still say it in comments.
 
+## frame.js
+
+- The window process itself answers `__theme` and `__height`, without a reply. `__theme` goes out only when the theme that shows changes.
+- The window grows to fit the page. When the page or the sidebar is taller than its area, `postHeight` sends the height the inside of the window needs. The window process only makes the window taller, to the height of the screen at most, and stops once the user has sized the window.
+- `watchHeight` runs after every redraw. It follows the size of the page and the sidebar, and of each part of the page. It measures once these have been still for a moment.
+- A list whose chosen text is cut shows that text on hover. `titleCutList` measures it with a copy of the list that is as wide as its text.
+- `refuseFiles` refuses files from outside. Dropped on the page, they would open in the browser in place of Commander. A drag that starts on the page carries no files and is left alone.
+- `app.js` calls `refuseFiles` also when the page isn't in Commander's window. `followWindows` and `watchLists` come after that check.
+
 ## marks.js
 
 - Each warning triangle needs its own mask id. The cutout lets the background show through in both themes.

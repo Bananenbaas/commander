@@ -18,15 +18,15 @@ func TestListsCutLongNames(t *testing.T) {
 	if want := "select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }"; !strings.Contains(css, want) {
 		t.Errorf("app.css lacks %s", want)
 	}
-	app := page(t, "app.js")
+	frame := page(t, "frame.js")
 	for _, want := range []string{
 		`document.addEventListener("mouseover", function (e) {`,
 		`e.target.closest("select.binput")`,
 		`var cut = whole.offsetWidth > list.offsetWidth;`,
 		`list.title = text;`,
 	} {
-		if !strings.Contains(app, want) {
-			t.Errorf("app.js lacks %s", want)
+		if !strings.Contains(frame, want) {
+			t.Errorf("frame.js lacks %s", want)
 		}
 	}
 	for _, name := range append([]string{"app.js", "buttons/fields.js", "defaults.js", "displaypad.js", "games.js", "lightadv.js", "lighting.js", "lightparts.js", "motherboard.js", "mouse.js", "mixer.js", "screen.js", "service.js"}, takenOut...) {
