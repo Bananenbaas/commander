@@ -12,7 +12,7 @@ use crate::maker::{Halt, Plugged, Values};
 use crate::program::Ended;
 
 pub const LONGEST_WRITE: Duration = Duration::from_secs(180);
-const LEAST_TOLD_OF_A_WRITE: Duration = Duration::from_secs(1);
+const LEAST_TOLD_OF_A_WRITE: Duration = Duration::from_secs(3);
 const QUIET: Duration = Duration::from_secs(1);
 
 pub enum Do {

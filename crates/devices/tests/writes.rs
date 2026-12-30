@@ -60,7 +60,7 @@ fn critical_ms_counts_the_running_write_and_each_that_waits() {
     bench.later(Duration::from_secs(5));
     assert_eq!(critical(&mut bench), 3 * takes - 5000);
     bench.later(SAVE);
-    assert_eq!(critical(&mut bench), 2 * takes + 1000);
+    assert_eq!(critical(&mut bench), 2 * takes + 3000);
     bench.toy.goes_on();
     for id in ids {
         assert!(bench.answer(id)["result"].is_object());
