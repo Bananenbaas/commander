@@ -36,6 +36,8 @@ func (e *DeviceError) Unwrap() error { return e.Err }
 
 type unexpectedAnswer struct{ error }
 
+func (e *unexpectedAnswer) Unwrap() error { return e.error }
+
 type exchange struct {
 	refused   bool
 	size      int
@@ -45,6 +47,7 @@ type exchange struct {
 	mask      []Span
 	shown     int
 	others    int
+	left      int
 	keyReport bool
 	facts     []string
 	err       error
@@ -240,6 +243,7 @@ func (g *gate) reply(r Read) {
 		return
 	}
 	e := exchange{read: true, kind: r.Answer.Kind, data: bytes.Clone(b), mask: r.Mask, others: others}
+	e.cut(err)
 	if err != nil {
 		e.facts = []string{textNotExpected + err.Error()}
 	} else if r.Facts != nil {
@@ -277,7 +281,9 @@ func (g *gate) read(r Read) ([]byte, error) {
 	if g.dev.ReadOnly {
 		r.hide(data)
 	}
-	g.hooks.note(exchange{read: true, kind: r.Answer.Kind, data: data, mask: r.Mask, others: others})
+	e := exchange{read: true, kind: r.Answer.Kind, data: data, mask: r.Mask, others: others}
+	e.cut(err)
+	g.hooks.note(e)
 	if err != nil {
 		return nil, err
 	}
@@ -434,6 +440,9 @@ func (e exchange) dry(what string) string {
 }
 
 func (e exchange) hex() string {
+	if e.left > 0 {
+		return fmt.Sprintf("% x + %d bytes left out", e.data, e.left)
+	}
 	if e.shown > 0 && e.shown < len(e.data) {
 		return fmt.Sprintf("% x + %d more bytes", e.data[:e.shown], len(e.data)-e.shown)
 	}

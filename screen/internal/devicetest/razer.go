@@ -3,7 +3,6 @@
 package devicetest
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -172,28 +171,8 @@ func razerReport(transaction, size, class, command byte, args ...byte) Packet {
 	b := make([]byte, razerLen)
 	b[2], b[6], b[razerClassAt], b[razerClassAt+1] = transaction, size, class, command
 	copy(b[razerArgsAt:razerChecksumAt], args)
-	for _, v := range b[3:razerChecksumAt] {
-		b[razerChecksumAt] ^= v
-	}
+	b[razerChecksumAt] = razerSum(b)
 	return Packet{Kind: device.FeatureReport, Bytes: b, Wait: razerWait}
-}
-
-func razerAnswer(p Packet) Read {
-	example := append([]byte{}, p.Bytes...)
-	example[razerStatusAt] = razerDone
-	return Read{
-		Answer: Packet{Kind: device.FeatureReport, Bytes: []byte{0}},
-		Check: func(a []byte) error {
-			switch {
-			case a[razerClassAt] != p.Bytes[razerClassAt] || a[razerClassAt+1] != p.Bytes[razerClassAt+1]:
-				return errors.New("it belongs to another command")
-			case a[razerStatusAt] != razerDone && a[razerStatusAt] != razerBusy:
-				return fmt.Errorf("the device says: %s", razerStatus(a[razerStatusAt]))
-			}
-			return nil
-		},
-		Example: example,
-	}
 }
 
 func razerStatus(s byte) string {
@@ -215,9 +194,11 @@ func razerStatus(s byte) string {
 }
 
 func razerRead(name string, ask Packet, example []byte, fact func(args []byte) string) Read {
-	r := razerAnswer(ask)
-	r.Name, r.Ask = name, ask
+	sizes := razerSizes(ask)
+	r := razerAnswer(ask, sizes...)
+	r.Name, r.Ask, r.Example[razerSizeAt] = name, ask, sizes[0]
 	copy(r.Example[razerArgsAt:], example)
+	r.Example[razerChecksumAt] = razerSum(r.Example)
 	if fact != nil {
 		r.Facts = func(a []byte) []string { return []string{fact(a[razerArgsAt:])} }
 	}
@@ -225,9 +206,20 @@ func razerRead(name string, ask Packet, example []byte, fact func(args []byte) s
 }
 
 func razerBrightness(led byte) Read {
-	return razerRead(fmt.Sprintf(textBrightness, led), razerReport(0x1f, 0x03, 0x0f, 0x84, 0x01, led), []byte{0x01, led, 0xff}, func(a []byte) string {
+	r := razerRead(fmt.Sprintf(textBrightness, led), razerReport(0x1f, 0x03, 0x0f, 0x84, 0x01, led), []byte{0x01, led, 0xff}, func(a []byte) string {
 		return fmt.Sprintf(textBrightnessIs, led, a[2])
 	})
+	check := r.Check
+	r.Check = func(a []byte) error {
+		if err := check(a); err != nil {
+			return err
+		}
+		if a[razerArgsAt] != 0x01 || a[razerArgsAt+1] != led {
+			return errRazerForeign
+		}
+		return nil
+	}
+	return r
 }
 
 func razerSet(size, command byte, args ...byte) Packet {

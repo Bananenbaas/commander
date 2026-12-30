@@ -293,7 +293,7 @@ func TestADarkKeyboardNamesItsStoredBrightness(t *testing.T) {
 	setup := b.setup
 	b.setup = func(f *Fake) {
 		setup(f)
-		f.reads[4].Example = filled(t, 91, "00 02 1f 00 00 00 03 0f 84 01 05 00")
+		f.reads[4].Example = summed(t, "00 02 1f 00 00 00 03 0f 84 01 05 00")
 	}
 	b.press("1", "", "n", "n", "")
 	if code := b.run(); code != 0 {

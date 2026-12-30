@@ -103,14 +103,14 @@ func TestTheBasiliskWithoutReportNumbers(t *testing.T) {
 func TestTheBasilisksAnswersAreInTheReport(t *testing.T) {
 	b := razerBench(t)
 	b.setup = func(f *Fake) {
-		f.reads[0].Example = filled(t, 91, "00 02 1f 00 00 00 02 00 81 01 04")
-		f.reads[1].Example = filled(t, 91, "00 02 1f 00 00 00 02 00 84 03 00")
-		f.reads[3].Example = filled(t, 91, "00 02 1f 00 00 00 07 04 85 00 06 40 03 20")
-		f.reads[5].Example = filled(t, 91, "00 05 1f 00 00 00 03 0f 84 01 00")
-		f.reads[6].Example = filled(t, 91, "00 02 1f 00 00 00 03 0f 84 01 01 00")
-		f.reads[7].Example = filled(t, 91, "00 02 1f 00 00 00 02 00 81")
+		f.reads[0].Example = summed(t, "00 02 1f 00 00 00 02 00 81 01 04")
+		f.reads[1].Example = summed(t, "00 02 1f 00 00 00 02 00 84 03 00")
+		f.reads[3].Example = summed(t, "00 02 1f 00 00 00 07 04 85 00 06 40 03 20")
+		f.reads[5].Example = summed(t, "00 05 1f 00 00 00 03 0f 84 01 00")
+		f.reads[6].Example = summed(t, "00 02 1f 00 00 00 03 0f 84 01 01 00")
+		f.reads[7].Example = summed(t, "00 02 1f 00 00 00 02 00 81")
 		for i := range f.reads[8:] {
-			f.reads[8+i].Example = filled(t, 91, "00 05 1f 00 00 00 26 0f 03")
+			f.reads[8+i].Example = summed(t, "00 05 1f 00 00 00 26 0f 03")
 		}
 	}
 	b.press("1", "", "n", "n", "n", "n", "")
