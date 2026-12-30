@@ -8,7 +8,7 @@ import (
 )
 
 func init() {
-	comparedTests = append(comparedTests, TestLineAfterASaveOfEveryPage, TestFailedSaveOpensItsPage)
+	comparedTests = append(comparedTests, TestLineAfterASaveOfEveryPage, TestFailedSaveOpensItsPage, TestReasonOfAFailedSaveComesIntoView)
 }
 
 func TestLineAfterASaveOfEveryPage(t *testing.T) {
@@ -66,4 +66,43 @@ func TestFailedSaveOpensItsPage(t *testing.T) {
 	same(t, "the tab after the save", got.Tab, "displaypad:screen")
 	same(t, "the bar after the save", got.Bar, "You have unsaved changes in Screen. / Save / Discard")
 	same(t, "the errors", got.Errors, []string{"Could not save. The drive is full."})
+}
+
+func TestReasonOfAFailedSaveComesIntoView(t *testing.T) {
+	each(t, map[string]struct {
+		page, tab, reason string
+		before            func(*page)
+	}{
+		"an error": {"displaypad", "displaypad:screen", "#main .note.error:not([hidden])", func(p *page) {
+			savedPages["DisplayPad, Screen"].change(p)
+			p.next("saveDisplayPad", object{"file": "save.failed"})
+		}},
+		"a notice": {"g703", "g703:pointer", "#main .mpproblem", func(p *page) {
+			p.silent("mouse", func(p *page) {
+				p.wake()
+				savedPages["G703, Sensitivity"].change(p)
+			})
+			p.next("mouse", object{"change": object{"inCharge": "ghub", "profile": nil}})
+			p.release("alive", 1)
+		}},
+	}, func(t *testing.T, c struct {
+		page, tab, reason string
+		before            func(*page)
+	}) {
+		p := open(t, screen{width: 1000, height: 420})
+		p.visitTab(c.page, c.tab)
+		c.before(p)
+		p.forward(time.Second)
+		p.js(`document.getElementById("main").scrollTop = 1e6`, nil)
+		p.forward(time.Second)
+		isSeen := func() bool {
+			line, bar := p.side(c.reason), p.side(".savebar")
+			return line.Top >= p.side("#main").Top && line.Bottom <= bar.Top
+		}
+		if c.reason == "#main .mpproblem" {
+			same(t, "in view before the save", isSeen(), false)
+		}
+		clicking(saveButton)(p)
+		same(t, "in view after the save", isSeen(), true)
+	})
 }

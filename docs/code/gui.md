@@ -35,6 +35,42 @@ What the scripts of the window need you to know. Scripts without a section here 
 - After 20 seconds without a message, the window asks Commander whether it is there. If 5 more seconds pass, the window lets the waiting calls go. A check that ends more than 2 seconds late runs again. The first answer after silence starts a fresh read of the state and of any settings or update still unread.
 - The dialog gets the current tab and the open popup when it gives focus back. The save bar and the question about unsaved changes use the same focus functions.
 
+## unsaved.js
+
+- The save bar knows no page. `editors` in `app.js` gives it the pages, each in the same form, and the KB7 gives one for each tab with something to save. The bar asks each time it needs an answer, so nothing of it is kept.
+- What each page answers:
+  - `ed`, the page itself. `dirty` says whether it has unsaved changes, `save` promises whether the save went through, and `discard` drops the changes.
+  - `label`: its name in the sentence of the bar.
+  - `page` and `tab`: what opens when its save fails. Without them the window stays where it is.
+  - `panel`: where to look for the reason of a failed save. Without it, that's the `node` of `ed`.
+  - `isSent`: what it saves goes to the devices once everything is saved, so the bar has to say so when that fails.
+  - `resting`: whether Commander leaves its device alone now. Only the KB7's have it.
+- What `ed` can answer besides:
+  - `changedTabs`: the names of its tabs with changes. They stand in the sentence in place of `label` while its page is open.
+  - `more`: a sentence behind that one.
+  - `buttonBar`: the undo of the page with buttons and what it says of the last step. The page whose `node` shows gives the button Undo.
+  - `popup`: the popup that is open. Its changes count only when the window closes.
+- Who gives which of these:
+
+  | Page | `label` | `page` | `tab` and `panel` | `isSent` | `resting` | `ed` besides |
+  |---|---|---|---|---|---|---|
+  | KB7, Buttons | the tab | | yes | yes | yes | `buttonBar`, `popup` |
+  | KB7, Lighting and Screen | the tab | | yes | yes | yes | |
+  | KB7, order of its profiles | that order | yes | | yes | yes | `more` |
+  | Game profile | its name | | | yes | | |
+  | G703 | the device | yes | | | | `changedTabs` |
+  | DisplayPad | the device | yes | | | | `changedTabs`, `buttonBar`, `popup` |
+  | Motherboard, Everest Max | the device | yes | | | | `changedTabs` |
+
+- A name typed in Rename isn't a page. It counts only when the window closes, and `typedEditor` then gives it in the same form.
+- `whenSaved` runs what it gets at once, or after the user has answered the bar. With `closeWindow` it's the way out of the window, which `isClosing` tells.
+- Save saves the pages with changes one by one between `saveBegin` and `saveEnd`, and stops at the first one that fails.
+
+## kb7saved.js
+
+- The line under a page after a save that reached the KB7, or that waits because Commander leaves the KB7 alone. The line that Commander couldn't send the changes yet has the same place, and goes after a minute.
+- `putSavedAway` takes the line away on another page and with a new change. The first state only sets the count, so a window that opens shows no line of an earlier save.
+
 ## kb7notices.js
 
 - The KB7 page shows the choice about changed profiles first, then a pending save if there is no choice. A redraw uses the same nodes.

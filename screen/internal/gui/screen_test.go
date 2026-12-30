@@ -47,7 +47,7 @@ func TestScreenTabIsWired(t *testing.T) {
 	}
 	for _, want := range []string{
 		"screenEd = window.CommanderScreen.create({",
-		`out.push({ ed: screenEd, tab: "screen", panel: screenPanel, label: "Screen" });`,
+		`out.push({ ed: screenEd, tab: "screen", panel: screenPanel, label: "Screen", resting: atRest, isSent: true });`,
 		`} else if (app.tab === "screen" && screenEd) {`,
 	} {
 		if !strings.Contains(app, want) {

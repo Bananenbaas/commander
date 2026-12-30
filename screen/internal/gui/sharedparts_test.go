@@ -78,7 +78,7 @@ func saidOnlyIn(t *testing.T, home string, texts ...string) {
 
 func TestDevicePagesShareTheirNotices(t *testing.T) {
 	saidOnlyIn(t, "work.js", "will get your changes when you connect it.")
-	saidOnlyIn(t, "app.js", "will get your changes when you restore your Commander settings.")
+	saidOnlyIn(t, "kb7saved.js", "will get your changes when you restore your Commander settings.")
 	onceIn(t, "devicemarks.js", "return deviceName(id) + NOT_CONNECTED;")
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n") + inCreate(t, "work.js")
 	for _, want := range []string{

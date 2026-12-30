@@ -19,11 +19,6 @@
     kb7Free: -1,
     kb7Added: "",
     copyFailed: null,
-    leaving: null, // what to do once the unsaved-changes question is answered
-    afterSave: null,
-    savedAtRest: false, // the last save was made while Commander is not using the KB7
-    unsent: false,
-    savedOff: -1, // the state's savedCount whose line is put away; -1 before the first state
     started: false // the first state and settings answers are in
   };
 
@@ -371,7 +366,7 @@
       } else if (page === "updates") {
         loadUpdate(shows("updates"));
       }
-      app.savedAtRest = false;
+      savedLine.setAtRest(false);
       putSavedAway();
       render();
       refreshDefaults();
@@ -443,12 +438,39 @@
     return out;
   }
 
+  var savedLine = window.CommanderKB7Saved.create({
+    el: el, str: str, keyboard: keyboard, deviceAtStart: deviceAtStart, render: render,
+    dirtyEditors: function () { return unsaved.dirtyEditors(); }
+  });
+  var savedState = savedLine.savedState;
+  var putSavedAway = savedLine.putSavedAway;
+
+  var unsaved = window.CommanderUnsaved.create({
+    main: main, el: el, str: str, call: call, render: render, editors: editors, tellWindow: tellWindow,
+    focusable: focusable, focusBack: focusBack, connectionLost: workDialog.connectionLost,
+    setAtRest: savedLine.setAtRest, putSavedAway: putSavedAway, setUnsent: savedLine.setUnsent,
+    page: function () { return app.page; },
+    setPage: function (page) { app.page = page; },
+    setTab: function (tab) { app.tab = tab; },
+    typed: function () { return rename.typed(); },
+    typedEditor: function () { return rename.editor(); },
+    tellClosing: function (again) { closing.tell(again); },
+    closingEnd: function () { return closing.end(); }
+  });
+  var dirtyEditors = unsaved.dirtyEditors;
+  var onDirtyChange = unsaved.onDirtyChange;
+  var whenSaved = unsaved.whenSaved;
+  var closeWindow = unsaved.closeWindow;
+  var saveAll = unsaved.saveAll;
+  var keepEditing = unsaved.keepEditing;
+  var drawSaveBar = unsaved.draw;
+
   var kb7Buttons = window.CommanderKB7Buttons;
   var places = window.CommanderPlaces.create({
     device: kb7Buttons.places(call), el: el, call: call, save: calls.save, plainError: plainError, names: NAMES,
     onDirtyChange: onDirtyChange, whenSaved: whenSaved, render: render, readState: readState, games: deviceProfiles, added: profileMade,
     state: stateNow, takePlaces: told.takePlaces,
-    isSaving: function () { return !!app.savingAll; },
+    isSaving: function () { return !!unsaved.savingAll(); },
     active: function () { return keyboard().connected ? keyboard().profile : -1; },
     shown: function () { return { place: app.kb7Free < 0 ? app.kb7Profile : app.kb7Free, isFree: app.kb7Free >= 0 }; },
     show: function (n, isFree) {
@@ -507,10 +529,10 @@
   function kb7Editors() {
     var out = [];
     if (editor) {
-      out.push({ ed: editor, tab: "buttons", panel: buttonsPanel, label: "Buttons" });
+      out.push({ ed: editor, tab: "buttons", panel: buttonsPanel, label: "Buttons", resting: atRest, isSent: true });
     }
     if (lighting) {
-      out.push({ ed: lighting, tab: "lighting", panel: lightingPanel, label: "Lighting" });
+      out.push({ ed: lighting, tab: "lighting", panel: lightingPanel, label: "Lighting", resting: atRest, isSent: true });
     }
     return out;
   }
@@ -520,11 +542,11 @@
   function editors() {
     var out = kb7Editors();
     if (screenEd) {
-      out.push({ ed: screenEd, tab: "screen", panel: screenPanel, label: "Screen" });
+      out.push({ ed: screenEd, tab: "screen", panel: screenPanel, label: "Screen", resting: atRest, isSent: true });
     }
-    out.push({ ed: places, tab: "", panel: null, page: places.page, label: places.label() });
+    out.push({ ed: places, tab: "", panel: null, page: places.page, label: places.label(), resting: atRest, isSent: true });
     if (game) {
-      out.push({ ed: game, tab: "", panel: null, label: game.name() });
+      out.push({ ed: game, tab: "", panel: null, label: game.name(), isSent: true });
     }
     if (mousePg) {
       out.push({ ed: mousePg, tab: "", panel: null, page: mousePg.id, label: deviceName(mousePg.id) });
@@ -548,343 +570,11 @@
 
   var closing = window.CommanderClosing.create({
     editors: editors, dirtyEditors: dirtyEditors, typed: function () { return rename.typed(); }, render: render, close: closeWindow,
-    savingAll: function () { return app.savingAll; },
+    savingAll: unsaved.savingAll,
     tell: function (unsaved) { tellWindow("__unsaved", unsaved); },
     leave: function () { whenSaved(closeWindow); },
-    changed: dropLeaving, focusable: focusable, focusBack: focusBack
+    changed: unsaved.dropLeaving, focusable: focusable, focusBack: focusBack
   });
-
-  function dropLeaving() {
-    if (dirtyEditors().length === 0) {
-      app.leaving = null;
-    }
-  }
-
-  function dirtyEditors() {
-    var out = editors().filter(function (e) {
-      return e.ed.dirty() || app.leaving === closeWindow && !!e.ed.popup && e.ed.popup.changed();
-    });
-    if (app.leaving === closeWindow && rename.typed()) {
-      out.push(rename.editor());
-    }
-    return out;
-  }
-
-  // onDirtyChange can come in the middle of a redraw (render shows the
-  // editor a profile), so the redraw it asks for waits for that one.
-  function onDirtyChange(dirty) {
-    // The question stays while another tab still has changes.
-    if (!dirty) {
-      dropLeaving();
-    }
-    if (dirty) {
-      app.savedAtRest = false;
-      putSavedAway();
-    }
-    Promise.resolve().then(render);
-  }
-
-  // whenSaved runs go now or, while a tab has unsaved changes, once the
-  // user has answered the question in the page.
-  function whenSaved(go) {
-    app.leaving = app.afterSave = go;
-    if (dirtyEditors().length === 0) {
-      app.leaving = app.afterSave = null;
-      go();
-      return;
-    }
-    render();
-    saveAllBtn.focus();
-  }
-
-  function closeWindow() {
-    tellWindow("__close");
-  }
-
-  // unsavedText names what has changes as the screen shows it, so Discard
-  // says what it drops: the tabs of the page shown, else the page.
-  function unsavedText(asks) {
-    var more = asks ? " Save or discard them to continue." : "";
-    var dirty = dirtyEditors();
-    var names = dirty.reduce(function (all, e) {
-      var tabs = e.ed.changedTabs && e.page === app.page ? e.ed.changedTabs() : [];
-      return all.concat(tabs.length ? tabs : e.label);
-    }, []).filter(function (name, i, all) {
-      return all.indexOf(name) === i;
-    });
-    dirty.forEach(function (e) {
-      more += e.ed.more ? " " + e.ed.more() : "";
-    });
-    if (names.length === 0) {
-      return "You have unsaved changes." + more;
-    }
-    var list = names.length < 3 ? names.join(" and ") :
-      names.slice(0, -1).join(", ") + ", and " + names[names.length - 1];
-    return "You have unsaved changes in " + list + "." + more;
-  }
-
-  // The save bar is the one place where changes are saved or dropped, for
-  // every page and tab. It shows while anything is unsaved, stays in view
-  // at the bottom, and is also the question asked before a page or profile
-  // with unsaved changes is left.
-  var saveBar = el("div", "savebar");
-  saveBar.hidden = true;
-  saveBar.setAttribute("role", "group");
-  saveBar.setAttribute("aria-label", "Unsaved changes");
-  var saveBarText = el("p", "savebar-text");
-  saveBarText.setAttribute("aria-live", "polite");
-  var saveBarActs = el("div", "savebar-acts");
-  var barButton = window.CommanderSaveBar.buttons(el, saveBarActs);
-  var undoBtn = barButton("save:undo", "btn", window.CommanderButtonWords.page.undo, function () {
-    if (!app.savingAll && !undoBtn.hidden && undoBtn.action) {
-      undoBtn.action();
-    }
-  });
-  var saveAllBtn = barButton("save:all", "btn primary", "Save", saveAll);
-  var discardAllBtn = barButton("save:discard", "btn", "Discard", discardAll);
-  var keepBtn = barButton("save:keep", "btn", "Keep editing", keepEditing);
-  function keepEditing() {
-    if (!app.savingAll) {
-      app.leaving = null;
-      render();
-    }
-  }
-  saveBar.appendChild(saveBarText);
-  saveBar.appendChild(saveBarActs);
-  var measureBar = window.CommanderSaveBar.keepRoom(main, saveBar);
-  window.CommanderSaveBar.onRefresh(function () {
-    var focused = document.activeElement;
-    drawSaveBar();
-    keepBarFocus(focused);
-  });
-  function keepBarFocus(focused) {
-    if (saveBar.contains(focused) && !focusable(focused)) {
-      focusBack(barFrom, barFromKey);
-    }
-  }
-  var barFrom = null;
-  var barFromKey = "";
-  saveBar.addEventListener("focusin", function (e) {
-    if (e.relatedTarget && !e.relatedTarget.closest("dialog, .savebar")) {
-      barFrom = e.relatedTarget;
-      barFromKey = str(barFrom.getAttribute("data-key"));
-    }
-  });
-
-  // The line after a save made while Commander is not using the KB7: the
-  // files are written, the keyboard is left alone.
-  function restSavedText() {
-    return "Saved. " + deviceAtStart("kb7") + " will get your changes when you restore your Commander settings.";
-  }
-  var restSaved = el("p", "note restsaved");
-  restSaved.setAttribute("aria-live", "polite");
-  restSaved.hidden = true;
-
-  // The same place has the outcome of the last save to the KB7 that worked,
-  // as Commander words it (control.SavedTextFor): "Saved to the KB7. 3
-  // pictures sent, 9 unchanged." It comes with each new save, also one asked
-  // in the tray, and goes as the line above does: on another page, with a new
-  // change, or with new work on the KB7. A window that opens shows none.
-  function savedCount() {
-    var n = keyboard().savedCount;
-    return typeof n === "number" ? n : 0;
-  }
-
-  // savedState looks at a state that just arrived: the first one only gives
-  // the count, so an outcome from before the window opened stays away.
-  function savedState() {
-    if (app.savedOff < 0) {
-      app.savedOff = savedCount();
-    }
-  }
-
-  function putSavedAway() {
-    setUnsent(false);
-    app.savedOff = savedCount();
-  }
-
-  function savedText() {
-    var text = str(keyboard().saved);
-    return text && savedCount() !== app.savedOff ? text : "";
-  }
-
-  var UNSENT = "Could not send the changes to your devices yet. Commander tries again within a minute.";
-
-  var UNSENT_MS = 60 * 1000;
-  var unsentTimer = 0;
-
-  function setUnsent(on) {
-    clearTimeout(unsentTimer);
-    app.unsent = on;
-    if (on) {
-      unsentTimer = setTimeout(function () {
-        app.unsent = false;
-        render();
-      }, UNSENT_MS);
-    }
-  }
-
-  function drawRestSaved() {
-    if (!keyboard().rest) {
-      app.savedAtRest = false;
-    }
-    var text = "";
-    if (dirtyEditors().length === 0) {
-      text = app.savedAtRest ? restSavedText() : savedText();
-    }
-    var unsent = !text && app.unsent;
-    if (unsent) {
-      text = UNSENT;
-    }
-    restSaved.classList.toggle("error", unsent);
-    if (restSaved.textContent !== text) {
-      restSaved.textContent = text;
-    }
-    restSaved.hidden = !text;
-  }
-
-  // saveAll saves every editor with changes, in turn, as one batch: Commander
-  // reloads or writes to the keyboard once, after the last. The first editor
-  // that does not go through stops the way out, and says why in its tab.
-  function saveAll() {
-    var list = dirtyEditors();
-    if (app.savingAll || list.length === 0) {
-      return;
-    }
-    var go = app.leaving;
-    var failed = null;
-    var quiet = function () {};
-    // Only what the KB7 tabs save goes on the keyboard.
-    var forKeyboard = list.some(function (e) {
-      return !!e.tab || e.ed === places;
-    });
-    app.savingAll = true;
-    app.afterSave = app.leaving;
-    app.savedAtRest = false;
-    render();
-    var begun = false;
-    var unsent = false;
-    call("saveBegin", {}).then(function () {
-      begun = true;
-    }, quiet).then(function () {
-      return list.reduce(function (p, e) {
-        return p.then(function () {
-          if (failed) {
-            return null;
-          }
-          return e.ed.save().then(function (ok) {
-            if (!ok) {
-              failed = e;
-            }
-          }, function () {
-            failed = e;
-          });
-        });
-      }, Promise.resolve());
-    }).then(function () {
-      return call("saveEnd", {}).then(quiet, function () {
-        unsent = begun && !workDialog.connectionLost() && failed !== list[0] && list.some(function (e) {
-          return !!e.tab || e.ed === places || e.ed === game;
-        });
-      });
-    }).then(function () {
-      app.savingAll = false;
-      app.leaving = null;
-      go = closing.end() ? closeWindow : go && app.afterSave;
-      if (!failed && forKeyboard && keyboard().rest) {
-        app.savedAtRest = true;
-      }
-      if (!failed && go) {
-        whenSaved(go);
-      }
-      setUnsent(unsent);
-      if (failed && failed.tab) {
-        app.tab = failed.tab;
-      }
-      if (failed && failed.page) {
-        app.page = failed.page;
-      }
-      render();
-      if (failed) {
-        showErrorLine(failed.panel || failed.ed.node || main);
-      }
-    });
-  }
-
-  // firstShownError is the first error line inside within that is shown, as
-  // one in a hidden panel has no place to scroll to: the first one in the
-  // page's open tab panel if there is one, else the first one anywhere.
-  function firstShownError(within) {
-    if (!within || !within.querySelectorAll) {
-      return null;
-    }
-    var shown = Array.prototype.filter.call(within.querySelectorAll(".note.error:not([hidden])"), function (n) {
-      return n.getClientRects().length > 0;
-    });
-    var panel = within.querySelector('[role="tabpanel"]:not([hidden])') || (within.closest ? within.closest('[role="tabpanel"]') : null);
-    var inPanel = panel ? shown.filter(function (n) {
-      return panel.contains(n);
-    }) : [];
-    return inPanel[0] || shown[0] || null;
-  }
-
-  function shownNotice(within) {
-    return within && within.querySelectorAll ? Array.prototype.filter.call(within.querySelectorAll(".mpproblem, .banner"), function (n) {
-      return n.getClientRects().length > 0;
-    })[0] || null : null;
-  }
-
-  // showErrorLine scrolls the first error line of the page that did not save,
-  // or without one the notice that says why it can't be used now,
-  // into view, clear of the save bar (savebar.js). It holds for every page
-  // with a save bar, as they all save through it.
-  function showErrorLine(within) {
-    var line = firstShownError(within) || shownNotice(within);
-    if (!line || !line.scrollIntoView) {
-      return;
-    }
-    measureBar();
-    line.scrollIntoView({ block: "nearest" });
-  }
-
-  function discardAll() {
-    if (app.savingAll) {
-      return;
-    }
-    var go = app.leaving;
-    var list = dirtyEditors();
-    app.leaving = null;
-    list.forEach(function (e) {
-      e.ed.discard();
-    });
-    if (go) {
-      go();
-      return;
-    }
-    render();
-  }
-
-  function drawSaveBar() {
-    var dirty = dirtyEditors().length > 0;
-    closing.tell(false);
-    var asking = !!app.leaving && dirty;
-    var state = window.CommanderSaveBar.actions(editors(), undoBtn, dirty, asking, app.savingAll);
-    saveBar.hidden = !dirty && !state.says;
-    saveBar.classList.toggle("asking", asking);
-    var text = state.says || unsavedText(asking);
-    if (saveBarText.textContent !== text) {
-      saveBarText.textContent = text;
-    }
-    if (asking || state.says) {
-      saveBarText.setAttribute("role", "alert");
-    } else {
-      saveBarText.removeAttribute("role");
-    }
-    saveAllBtn.hidden = discardAllBtn.hidden = !dirty;
-    keepBtn.hidden = !asking;
-    saveAllBtn.textContent = app.savingAll ? "Saving" : "Save";
-    window.CommanderSaveBar.busy([saveAllBtn, discardAllBtn, keepBtn, undoBtn], app.savingAll);
-  }
 
   // shownProfile is the KB7 profile for the Buttons tab: one just made or
   // gone to (until the state lists it), else the one picked, else the one on
@@ -1173,12 +863,7 @@
     deviceName: deviceName,
     busy: requests.isBusy, clearNote: requests.clearNote, setLead: requests.setLead,
     onModules: told.takeModules,
-    onTyped: function () {
-      if (app.leaving && !app.savingAll && dirtyEditors().length === 0) {
-        app.leaving = null;
-      }
-      drawSaveBar();
-    }
+    onTyped: unsaved.onTyped
   });
 
   // modulePg is the page of the device module with this id, made the
@@ -1328,7 +1013,7 @@
   }
 
   function gameDeleted() {
-    app.leaving = null;
+    unsaved.forgetLeaving();
     app.page = "desktop";
     main.scrollTop = 0;
     render();
@@ -1398,11 +1083,11 @@
     drawWorkSilent();
     out.unshift(workSilent);
     // The save bar comes last in every page and sticks to its bottom.
-    drawRestSaved();
-    out.push(restSaved);
-    var asks = app.leaving === closeWindow && closing.popupChanged();
+    savedLine.draw();
+    out.push(savedLine.node);
+    var asks = unsaved.isClosing() && closing.popupChanged();
     if (!asks) {
-      out.push(saveBar);
+      out.push(unsaved.bar);
     }
     var top = main.scrollTop;
     window.CommanderCommon.replaceKeeping(main, out);
@@ -1435,7 +1120,7 @@
         pg.stopRecording();
       }
     });
-    closing.askIn(asks ? saveBar : null);
+    closing.askIn(asks ? unsaved.bar : null);
     pollMixer(out.indexOf(mixerPanel) >= 0);
   }
 
@@ -1533,7 +1218,7 @@
         again.focus({ preventScroll: !/^(installPlugin|removePlugin):/.test(key) || key === again.getAttribute("data-key") });
       }
     }
-    keepBarFocus(focused);
+    unsaved.keepFocus(focused);
     places.hold(main);
   }
 
@@ -1562,7 +1247,7 @@
       call: call, save: calls.save, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
       atRest: atRest, targets: buttonTargets, plugins: plugins, games: gameProfileNames, names: NAMES, onPopup: closing.onPopup, keepEditing: keepEditing,
       savedNow: function () {
-        app.savedAtRest = atRest();
+        savedLine.setAtRest(atRest());
         render();
       },
       // A button moved or copied to another KB7 profile: the page goes to
