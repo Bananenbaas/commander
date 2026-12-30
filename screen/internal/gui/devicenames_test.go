@@ -140,14 +140,14 @@ func TestCapitalKeepsAGivenName(t *testing.T) {
 		}
 	}
 	onceIn(t, "status.js", "text = capital(str(st.status));")
+	// The row's name is stripped from the first line for a screen reader.
+	onceIn(t, "sidebar.js", "if (line.indexOf(name + \" \") === 0) {")
 	onceIn(t, "devicemarks.js", "var status = capital(str(st.status));", "var reason = capital(str(st.error));")
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
 		"names: NAMES, capital: capital,",
 		// The lines from Go that go through it.
 		"var why = capital(plainText(str(kb.saveError)).trim());",
-		// The row's name is stripped from the first line for a screen reader.
-		"if (line.indexOf(name + \" \") === 0) {",
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)

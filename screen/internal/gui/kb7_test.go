@@ -13,8 +13,8 @@ import (
 // refusals come with the state and the setDevice answer.
 var kb7ModuleTexts = map[string]string{
 	"Commander stops using it, and ":                                                                                             "settings/devices.js",
-	"No devices are turned on in Commander. Turn one on in Settings.":                                                            "app.js",
-	"No devices connected yet. Devices show up here when you connect them.":                                                      "app.js",
+	"No devices are turned on in Commander. Turn one on in Settings.":                                                            "sidebar.js",
+	"No devices connected yet. Devices show up here when you connect them.":                                                      "sidebar.js",
 	"When you change the profile on the device you choose here, Commander switches your other devices to the same game profile.": "settings/switching.js",
 	"None of the devices turned on in Commander has its own profiles.":                                                           "settings/switching.js",
 }
@@ -41,10 +41,6 @@ func TestKB7ModuleTexts(t *testing.T) {
 func TestKB7ShowsOnlyWhileListed(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
-		// The sidebar: the KB7's row, inside the condition,
-		// and a line while it lists no device at all.
-		`return deviceRow(id, deviceName(id), markOf(id));`,
-		"    if (stateNow() && devices.length === 0) {\n      kids.push(el(\"p\", \"nav-note\", everyDeviceOff() ? NO_DEVICES_ON : NO_DEVICES_FOUND));",
 		// Its page, and the page the window falls back to.
 		"} else if (page === \"kb7\" && listed(\"kb7\")) {\n      out = kb7Page();",
 		// Settings as the page fallen back to opens on the tab Devices.
@@ -56,6 +52,12 @@ func TestKB7ShowsOnlyWhileListed(t *testing.T) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
+	// The sidebar: the KB7's row as that of every device, and a line while
+	// it lists no device at all.
+	onceIn(t, "sidebar.js",
+		"return deviceRow(id, deviceName(id), markOf(id));",
+		"if (state() && devices.length === 0) {",
+		`kids.push(el("p", "nav-note", everyDeviceOff() ? NO_DEVICES_ON : NO_DEVICES_FOUND));`)
 	// The status at the top: the game profile alone.
 	onceIn(t, "status.js", "} else if (!listed(\"kb7\")) {", `text = str(act.name) || str((st.desktop || {}).name) || "Desktop";`)
 	told := inCreate(t, "state.js")
@@ -109,16 +111,14 @@ func TestActiveGameComesWithTheState(t *testing.T) {
 			t.Errorf("state.js lacks %s", want)
 		}
 	}
-	if !strings.Contains(app, "var onDesktop = !!follower() && active < 0;") {
-		t.Error("app.js lacks the line for Desktop")
-	}
+	onceIn(t, "sidebar.js", "var onDesktop = !!follower() && active < 0;")
 	if n := strings.Count(told, "state().activeGame"); n != 1 || strings.Contains(app, "stateNow().activeGame") {
 		t.Errorf("state.js reads the state's activeGame in %d places, want one, and app.js in none", n)
 	}
 	if strings.Contains(sidebarFunc(t, told, "activeGame"), "keyboard()") {
 		t.Error("activeGame still asks the keyboard")
 	}
-	if strings.Contains(app, "keyboard().connected && active < 0") {
+	if strings.Contains(app+page(t, "sidebar.js"), "keyboard().connected && active < 0") {
 		t.Error("the sidebar still takes Desktop's line from the keyboard")
 	}
 }

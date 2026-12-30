@@ -190,17 +190,14 @@
   var unanswered = told.unanswered;
   var moduleOf = told.moduleOf;
   var shownDevices = told.shownDevices;
-  var everyDeviceOff = told.everyDeviceOff;
   var activeGameId = told.activeGameId;
   var atRest = told.atRest;
   var mark = told.mark;
   var moved = told.moved;
-  var gameName = told.gameName;
   var deviceProfiles = told.deviceProfiles;
   var buttonTargets = told.buttonTargets;
   var follower = told.follower;
   var gameProfileNames = told.gameProfileNames;
-  var activeGame = told.activeGame;
   var plugins = told.plugins;
   var progress = told.progress;
   var withoutProgress = told.withoutProgress;
@@ -1053,84 +1050,37 @@
   var renderTop = status.renderTop;
   var NO_COMMANDER = status.NO_COMMANDER;
 
-  // Sidebar
-  //
-  // Every row has one column before its name for a mark, so every name in
-  // the sidebar starts on the same left edge. The devices put their mark in
-  // it and "+ New" its plus; the other rows leave it empty. A row is one
-  // line: a name that does not fit is cut, and shows whole on hover.
-
-  // markSlot is a row's place in that column.
-  function markSlot() {
-    var m = el("span", "nav-mark");
-    m.setAttribute("aria-hidden", "true");
-    return m;
-  }
-
-  function navItem(page, label) {
-    var b = el("button", "nav-item");
-    b.type = "button";
-    b.setAttribute("data-key", "nav:" + page);
+  function openPage(page) {
     if (app.page === page) {
-      b.setAttribute("aria-current", "page");
+      return;
     }
-    b.appendChild(markSlot());
-    b.appendChild(el("span", "label", label));
-    b.addEventListener("click", function () {
-      if (app.page === page) {
-        return;
+    var go = function () {
+      app.page = page;
+      main.scrollTop = 0;
+      // Fetched anew on every visit: the tray menu and the automatic
+      // check change them while the window is open.
+      if (page === "settings") {
+        loadSettings(shows("settings"));
+        // Commander looks for plugins again: a folder added since shows.
+        run("plugins", "plugins", undefined, function (res) {
+          if (res && Array.isArray(res.plugins) && stateNow()) {
+            receivePlugins(res.plugins);
+          }
+        });
+      } else if (page === "updates") {
+        loadUpdate(shows("updates"));
       }
-      var go = function () {
-        app.page = page;
-        main.scrollTop = 0;
-        // Fetched anew on every visit: the tray menu and the automatic
-        // check change them while the window is open.
-        if (page === "settings") {
-          loadSettings(shows("settings"));
-          // Commander looks for plugins again: a folder added since shows.
-          run("plugins", "plugins", undefined, function (res) {
-            if (res && Array.isArray(res.plugins) && stateNow()) {
-              receivePlugins(res.plugins);
-            }
-          });
-        } else if (page === "updates") {
-          loadUpdate(shows("updates"));
-        }
-        app.savedAtRest = false;
-        putSavedAway();
-        render();
-        refreshDefaults();
-        // The mouse page reads the mouse on every visit.
-        if (page === "g703" && mousePg) {
-          mousePg.refresh();
-        }
-      };
-      whenSaved(go);
-    });
-    return b;
+      app.savedAtRest = false;
+      putSavedAway();
+      render();
+      refreshDefaults();
+      // The mouse page reads the mouse on every visit.
+      if (page === "g703" && mousePg) {
+        mousePg.refresh();
+      }
+    };
+    whenSaved(go);
   }
-
-  // helpItem is the row Help, which is no page: a click makes the openHelp
-  // call, and Commander opens its help address in the browser (for now the
-  // chooser of a new issue on GitHub). The page shown stays as it is, and
-  // the row is never the current one.
-  function helpItem() {
-    var b = el("button", "nav-item");
-    b.type = "button";
-    b.setAttribute("data-key", "nav:help");
-    b.appendChild(markSlot());
-    b.appendChild(el("span", "label", "Help"));
-    rowTips.tell(b, ["Opens in your browser"]);
-    b.addEventListener("click", function () {
-      run("openHelp", "openHelp", undefined, function () {});
-    });
-    return b;
-  }
-
-  // The lines of the sidebar's Devices while it lists none, as approved in
-  // docs/design/device-modules.md.
-  var NO_DEVICES_ON = "No devices are turned on in Commander. Turn one on in Settings.";
-  var NO_DEVICES_FOUND = "No devices connected yet. Devices show up here when you connect them.";
 
   var deviceMarks = window.CommanderDeviceMarks.create({
     str: str, state: stateNow, keyboard: keyboard, device: device, moduleOf: moduleOf, refusedLines: refusedLines, unanswered: unanswered,
@@ -1146,16 +1096,11 @@
   var marks = window.CommanderMarks.create({ deviceOffer: deviceOffer, pluginOffers: pluginOffers, dot: function () { return attention.dot(); } });
   var svgEl = marks.svgEl;
   var markSvg = marks.markSvg;
-  var plusMark = marks.plusMark;
   var triangleMark = marks.triangleMark;
-  var iconRow = marks.iconRow;
-  var gearMark = marks.gearMark;
-  var updatesMark = marks.updatesMark;
-  var helpMark = marks.helpMark;
 
   var rowTips = window.CommanderRowTips.create(nav, el);
 
-  var rowOrder = window.CommanderRowOrder.create({ nav: nav, el: el, call: call, plainError: plainError, quiet: rowTips.quiet, redraw: renderNav,
+  var rowOrder = window.CommanderRowOrder.create({ nav: nav, el: el, call: call, plainError: plainError, quiet: rowTips.quiet, redraw: function () { renderNav(); },
     state: stateNow, takeOrder: told.takeOrder,
     note: function (list, text) {
       setNote("order:" + list, text, !!text);
@@ -1167,88 +1112,6 @@
   var attention = window.CommanderAttention.create({ call: call, el: el, svgEl: svgEl, main: main, plugins: plugins, tell: rowTips.tell,
     atPlugins: function () { return app.page === "settings" && settingsPage.tab() === "plugins"; } });
 
-  // deviceRow is a device's row: one button with its mark and its name.
-  // The mark is part of the row, as every row's column is: clicking it is
-  // clicking the row. The state's words follow the name for a screen
-  // reader.
-  function deviceRow(page, name, markOf) {
-    var item = navItem(page, name);
-    var mark = markOf(page);
-    var slot = item.firstChild;
-    slot.classList.add(mark.kind);
-    if (mark.kind === "alert") {
-      slot.appendChild(triangleMark(page));
-      attention.pulse(slot, page, mark.lines[0]);
-    } else {
-      attention.still(page);
-      slot.appendChild(el("span", mark.kind === "ok" ? "pip" : "pip ring"));
-    }
-    item.appendChild(el("span", "sr-only", spoken(name, mark.lines[0])));
-    item.markOf = markOf;
-    return rowTips.tell(item, mark.lines, true, stateAlone(name, mark.lines[0]));
-  }
-
-  function stateAlone(name, line) {
-    var state = spoken(name, line).slice(1);
-    return state !== line && /^\p{Ll}/u.test(state) ? capitalFirst(state) : "";
-  }
-
-  // spoken is what follows the row's name for a screen reader: the state,
-  // without the device's name when the line starts with it ("not
-  // responding" after "KB7"), else the whole line ("Stopped").
-  function spoken(name, line) {
-    if (line.indexOf(name + " ") === 0) {
-      return " " + line.slice(name.length + 1);
-    }
-    return " " + line;
-  }
-
-  function renderNav() {
-    var st = stateNow() || {};
-    var kids = [];
-    kids.push(el("h2", "", "Game profiles"));
-    var desk = st.desktop || {};
-    var active = activeGame();
-    var onDesktop = !!follower() && active < 0;
-    kids.push(profileRow("desktop", str(desk.name) || "Desktop", onDesktop));
-    kids = kids.concat(rowOrder.movable("profiles", games().map(function (g, i) {
-      return profileRow("game:" + str(g.id), gameName(g), i === active);
-    })));
-    kids.push(iconRow(navItem("new", "New"), plusMark()));
-    kids.push(noteLine("order:profiles"));
-
-    kids.push(el("h2", "", "Devices"));
-    var devices = sidebarDevices.shown();
-    if (stateNow() && devices.length === 0) {
-      kids.push(el("p", "nav-note", everyDeviceOff() ? NO_DEVICES_ON : NO_DEVICES_FOUND));
-    }
-    kids = kids.concat(rowOrder.movable("devices", devices.map(function (id) {
-      return deviceRow(id, deviceName(id), markOf(id));
-    })));
-    kids.push(noteLine("order:devices"));
-
-    kids.push(el("h2", "", "Commander"));
-    kids.push(attention.settingsRow(iconRow(navItem("settings", "Settings"), gearMark())));
-    kids.push(updatesRow(iconRow(navItem("updates", "Updates"), updatesMark(updateOffered()))));
-    kids.push(iconRow(helpItem(), helpMark()));
-    kids.push(noteLine("openHelp"));
-    rowTips.replaceRows(kids);
-    rowOrder.drawn();
-    renderFoot();
-  }
-
-  function drawNavStatus() {
-    nav.querySelectorAll("[data-key]").forEach(function (row) {
-      var id = row.getAttribute("data-key").slice(4);
-      var lines = row.markOf ? row.markOf(id).lines : [];
-      if (!lines.length || lines.join("\n") === row.tipLines.join("\n")) {
-        return;
-      }
-      row.querySelector(".sr-only").textContent = spoken(deviceName(id), lines[0]);
-      rowTips.tell(row, lines, true, stateAlone(deviceName(id), lines[0]));
-    });
-  }
-
   function deviceOffer() {
     return window.CommanderDeviceUpdates.offerName(stateNow(), listed);
   }
@@ -1257,25 +1120,15 @@
     return window.CommanderPluginUpdates.offers(stateNow(), plugins());
   }
 
-  function updatesRow(item) {
-    var versions = [updateOffered() ? str(updateNow().available) : "", deviceOffer()];
-    var lines = versions.concat(pluginOffers()).filter(Boolean).map(function (v) { return "Update available: " + v; });
-    return lines.length ? rowTips.tell(item, lines) : item;
-  }
-
-  // The game profile that is active: a bar in the column of the marks, a
-  // shape of its own so the dot keeps its one meaning. The word "active"
-  // follows the name for a screen reader.
-  var ACTIVE = "active";
-
-  function profileRow(page, name, isActive) {
-    var item = navItem(page, name);
-    if (isActive) {
-      item.firstChild.appendChild(el("span", "bar"));
-      item.appendChild(el("span", "sr-only", " " + ACTIVE));
-    }
-    return item;
-  }
+  var sidebar = window.CommanderSidebar.create({
+    el: el, str: str, nav: nav, state: stateNow, run: run, noteLine: noteLine, marks: marks, rowTips: rowTips, rowOrder: rowOrder, attention: attention,
+    page: function () { return app.page; }, open: openPage,
+    games: games, gameName: told.gameName, activeGame: told.activeGame, follower: follower,
+    devices: sidebarDevices.shown, everyDeviceOff: told.everyDeviceOff, deviceName: deviceName, capitalFirst: capitalFirst, markOf: markOf,
+    update: updateNow, updateOffered: updateOffered, deviceOffer: deviceOffer, pluginOffers: pluginOffers, renderFoot: renderFoot
+  });
+  var renderNav = sidebar.renderNav;
+  var drawNavStatus = sidebar.drawNavStatus;
 
   // The foot of the sidebar: GitHub's mark in the column of the marks, which
   // opens Commander's page on GitHub (the openProject call; Commander has

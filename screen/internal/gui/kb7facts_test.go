@@ -21,7 +21,7 @@ func TestSavedLineWiring(t *testing.T) {
 		"if (dirtyEditors().length === 0) {\n      text = app.savedAtRest ? restSavedText() : savedText();\n    }",
 		"if (app.savedOff < 0) {\n      app.savedOff = savedCount();\n    }",
 		"saveEnded();\n    savedState();",
-		"app.savedAtRest = false;\n        putSavedAway();\n        render();",
+		"app.savedAtRest = false;\n      putSavedAway();\n      render();",
 		"app.savedAtRest = false;\n      putSavedAway();\n    }",
 	} {
 		if !strings.Contains(app, want) {

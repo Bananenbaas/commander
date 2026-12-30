@@ -23,7 +23,7 @@ var sidebarTexts = map[string]string{
 	"connected":                 "devicemarks.js",
 	"Game profile: ":            "devicemarks.js",
 	"Battery: ":                 "devicemarks.js",
-	"Update available: ":        "app.js",
+	"Update available: ":        "sidebar.js",
 	"The reason is in the log.": "devicemarks.js",
 }
 
@@ -31,40 +31,38 @@ var sidebarTexts = map[string]string{
 // in the popover and joined in the work dialog.
 const replugLines = `return ["Close the menu on " + devicePossessive(id) + " screen.", "If that doesn't help, unplug " + deviceInSentence(id) + " and plug it back in."];`
 
-// sidebarFunc returns the function name of app.js, from its line to the
-// closing brace at its indent.
+// sidebarFunc returns the function name of app.js, or of a script as
+// inCreate gives it, from its line to the closing brace at its indent.
 func sidebarFunc(t *testing.T, js, name string) string {
 	t.Helper()
 	fn := regexp.MustCompile(`(?s)\n  function ` + name + `\([^)]*\) \{\n.*?\n  \}\n`).FindString(js)
 	if fn == "" {
-		t.Fatalf("app.js has no function %s", name)
+		t.Fatalf("the script has no function %s", name)
 	}
 	return fn
 }
 
 // TestSidebarMarkTexts keeps the texts of the marks and their popover, and
-// no other text in the part of app.js that makes them.
+// no other text in the scripts that make them.
 func TestSidebarMarkTexts(t *testing.T) {
 	for text, home := range sidebarTexts {
 		if got := literals(t, home, text); got != 1 {
 			t.Errorf("%s has the text %q %d times, want 1", home, text, got)
 		}
 	}
-	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
-	if got := strings.Count(js, replugLines); got != 1 {
-		t.Errorf("app.js has %s %d times, want 1", replugLines, got)
-	}
+	onceIn(t, "app.js", replugLines)
+	js := inCreate(t, "sidebar.js")
 	a := strings.Index(js, "  function deviceRow(")
 	b := strings.Index(js, "  function renderNav() {")
 	if a < 0 || b < a {
-		t.Fatal("app.js lacks the row of a device before renderNav")
+		t.Fatal("sidebar.js lacks the row of a device before renderNav")
 	}
 	// What the part says that is no text: drawings, a class, a key.
 	allowed := map[string]bool{"M8 3.5v9M3.5 8h9": true, "M8 2.1 L14.6 13.9 H1.4 Z": true, "pip ring": true, "Escape": true}
 	for text := range sidebarTexts {
 		allowed[text] = true
 	}
-	for _, lit := range append(jsStrings(t, "app.js", js[a:b]), jsStrings(t, "devicemarks.js", page(t, "devicemarks.js"))...) {
+	for _, lit := range append(jsStrings(t, "sidebar.js", js[a:b]), jsStrings(t, "devicemarks.js", page(t, "devicemarks.js"))...) {
 		if lit == "use strict" {
 			continue
 		}
@@ -86,7 +84,7 @@ func TestSidebarMarkTexts(t *testing.T) {
 // state's fields and never from its words, and device rows without words of
 // their own.
 func TestSidebarMarkRule(t *testing.T) {
-	js, marks := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n"), inCreate(t, "devicemarks.js")
+	js, marks := inCreate(t, "sidebar.js"), inCreate(t, "devicemarks.js")
 	kb7 := sidebarFunc(t, marks, "kb7Mark")
 	at := 0
 	for _, want := range []string{
@@ -173,7 +171,7 @@ func TestSidebarMarkRule(t *testing.T) {
 		if got := literals(t, "displaypad.js", text); got != 1 {
 			t.Errorf("displaypad.js has the text %q %d times, want 1", text, got)
 		}
-		for _, name := range []string{"app.js", "devicemarks.js"} {
+		for _, name := range []string{"app.js", "devicemarks.js", "sidebar.js"} {
 			if got := literals(t, name, text); got != 0 {
 				t.Errorf("%s has the text %q %d times, want 0", name, text, got)
 			}
@@ -212,7 +210,7 @@ func TestSidebarMarkRule(t *testing.T) {
 		}
 	}
 	if n := strings.Count(js, `el("button", "nav-item")`); n != 2 {
-		t.Errorf("app.js makes %d kinds of sidebar row button, want 2 (navItem, helpItem)", n)
+		t.Errorf("sidebar.js makes %d kinds of sidebar row button, want 2 (navItem, helpItem)", n)
 	}
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
 	for _, bad := range []string{".nav-mark-btn", ".nav-row"} {
@@ -233,14 +231,12 @@ func TestSidebarMarkRule(t *testing.T) {
 }
 
 func TestSidebarPopover(t *testing.T) {
-	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	js := inCreate(t, "sidebar.js")
 	tips := page(t, "rowtips.js")
 	if n := strings.Count(tips, `el("div", "nav-tip")`); n != 1 {
 		t.Errorf("rowtips.js makes %d popovers, want one", n)
 	}
-	if n := strings.Count(js, "window.CommanderRowTips.create("); n != 1 {
-		t.Errorf("app.js makes the popover %d times, want once", n)
-	}
+	onceIn(t, "app.js", "window.CommanderRowTips.create(")
 	if !strings.Contains(tips, `tip.setAttribute("role", "tooltip");`) {
 		t.Error("the popover is no tooltip for a screen reader")
 	}
@@ -313,7 +309,7 @@ func TestSidebarFoot(t *testing.T) {
 			t.Errorf("renderFoot makes its nodes anew: %s", bad)
 		}
 	}
-	if strings.Contains(sidebarFunc(t, js, "renderNav"), "st.version") {
+	if strings.Contains(sidebarFunc(t, inCreate(t, "sidebar.js"), "renderNav"), "st.version") {
 		t.Error("renderNav still shows the version in a row")
 	}
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
@@ -332,7 +328,7 @@ func TestSidebarFoot(t *testing.T) {
 // the column of the marks, all put there by iconRow, and the dot of an
 // update on offer on the download arrow, which does not move.
 func TestSidebarIcons(t *testing.T) {
-	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	js := inCreate(t, "sidebar.js")
 	nav := sidebarFunc(t, js, "renderNav")
 	for _, want := range []string{
 		`kids.push(iconRow(navItem("new", "New"), plusMark()));`,
@@ -346,7 +342,7 @@ func TestSidebarIcons(t *testing.T) {
 	}
 	marks := inCreate(t, "marks.js")
 	if n := strings.Count(js+marks, `classList.add("icon")`); n != 1 {
-		t.Errorf("app.js and marks.js mark an icon in %d places, want 1 (iconRow)", n)
+		t.Errorf("sidebar.js and marks.js mark an icon in %d places, want 1 (iconRow)", n)
 	}
 	if !strings.Contains(fnBody(t, marks, "marks.js", "iconRow", "item, icon"), "item.firstChild.appendChild(icon);") {
 		t.Error("iconRow does not put the icon in the row's column")
@@ -374,7 +370,7 @@ func TestSidebarIcons(t *testing.T) {
 // in the column of the marks, never a dot, with the word "active" for a
 // screen reader, and no word beside the name.
 func TestSidebarActiveProfile(t *testing.T) {
-	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	js := inCreate(t, "sidebar.js")
 	nav := sidebarFunc(t, js, "renderNav")
 	for _, want := range []string{
 		`kids.push(profileRow("desktop", str(desk.name) || "Desktop", onDesktop));`,
@@ -400,8 +396,8 @@ func TestSidebarActiveProfile(t *testing.T) {
 	if strings.Contains(row, "pip") {
 		t.Error("profileRow uses the device dot")
 	}
-	if got := literals(t, "app.js", "active"); got != 1 {
-		t.Errorf("app.js has the text %q %d times, want 1", "active", got)
+	if got := literals(t, "sidebar.js", "active"); got != 1 {
+		t.Errorf("sidebar.js has the text %q %d times, want 1", "active", got)
 	}
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
 	bar := regexp.MustCompile(`(?s)\n\.nav-mark \.bar \{.*?\}`).FindString(css)
@@ -543,8 +539,7 @@ func TestSidebarMarkLook(t *testing.T) {
 	if !strings.Contains(pip, "width: 10px;") || !strings.Contains(pip, "height: 10px;") {
 		t.Errorf(".pip %q is not 10 px", pip)
 	}
-	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
-	row := sidebarFunc(t, js, "deviceRow")
+	row := sidebarFunc(t, inCreate(t, "sidebar.js"), "deviceRow")
 	for _, want := range []string{
 		"attention.pulse(slot, page, mark.lines[0]);",
 		"attention.still(page);",

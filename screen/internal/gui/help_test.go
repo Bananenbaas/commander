@@ -14,10 +14,10 @@ import (
 // tooltip, whose click makes only the openHelp call. Commander opens the
 // address (internal/control, HelpURL); the page names none.
 func TestHelpRow(t *testing.T) {
-	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	js := inCreate(t, "sidebar.js")
 	nav := regexp.MustCompile(`(?s)\n  function renderNav\(\) \{\n.*?\n  \}\n`).FindString(js)
 	if nav == "" {
-		t.Fatal("app.js has no function renderNav()")
+		t.Fatal("sidebar.js has no function renderNav()")
 	}
 	at := 0
 	for _, want := range []string{
@@ -36,7 +36,7 @@ func TestHelpRow(t *testing.T) {
 	}
 	fn := regexp.MustCompile(`(?s)\n  function helpItem\(\) \{\n.*?\n  \}\n`).FindString(js)
 	if fn == "" {
-		t.Fatal("app.js has no function helpItem()")
+		t.Fatal("sidebar.js has no function helpItem()")
 	}
 	for _, want := range []string{
 		`var b = el("button", "nav-item");`,
@@ -50,22 +50,22 @@ func TestHelpRow(t *testing.T) {
 			t.Errorf("helpItem lacks %s", want)
 		}
 	}
-	// No page: nothing sets app.page or marks the row current, and the row
+	// No page: nothing opens one or marks the row current, and the row
 	// has no tooltip and no line under it.
-	for _, bad := range []string{"app.page", "aria-current", ".title", `"sub`, "whenSaved", "render("} {
+	for _, bad := range []string{"o.open", "o.page", "aria-current", ".title", `"sub`, "whenSaved", "render("} {
 		if strings.Contains(fn, bad) {
 			t.Errorf("helpItem contains %s", bad)
 		}
 	}
-	if got := literals(t, "app.js", "Help"); got != 1 {
-		t.Errorf("app.js has the text %q %d times, want 1", "Help", got)
+	if got := literals(t, "sidebar.js", "Help"); got != 1 {
+		t.Errorf("sidebar.js has the text %q %d times, want 1", "Help", got)
 	}
 	if got := strings.Count(js, `run("openHelp"`); got != 1 {
-		t.Errorf("app.js makes the openHelp call %d times, want 1", got)
+		t.Errorf("sidebar.js makes the openHelp call %d times, want 1", got)
 	}
 	for _, bad := range []string{"issues/new", "github.com"} {
 		if strings.Contains(js, bad) {
-			t.Errorf("app.js contains %s", bad)
+			t.Errorf("sidebar.js contains %s", bad)
 		}
 	}
 }

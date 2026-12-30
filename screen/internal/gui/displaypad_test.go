@@ -265,7 +265,6 @@ func TestDisplayPadUsesTheButtonsPage(t *testing.T) {
 func TestSidebarListsTheDisplayPad(t *testing.T) {
 	app := page(t, "app.js")
 	for _, want := range []string{
-		`return deviceRow(id, deviceName(id), markOf(id));`,
 		`} else if (moduleOf(page) && listed(page)) {`,
 		"modulePgs[id] = pages[id].create(pageApi());",
 		`label: m ? str(m.name) : id`,
@@ -277,16 +276,12 @@ func TestSidebarListsTheDisplayPad(t *testing.T) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
-	// No device module is named in app.js.
+	onceIn(t, "sidebar.js", `return deviceRow(id, deviceName(id), markOf(id));`)
+	// No device module is named in app.js or the sidebar.
 	for _, named := range []string{`"displaypad"`, `"DisplayPad"`, "padListed", "padPg"} {
-		if strings.Contains(app, named) {
-			t.Errorf("app.js still names %s", named)
+		if strings.Contains(app+page(t, "sidebar.js"), named) {
+			t.Errorf("app.js or sidebar.js still names %s", named)
 		}
-	}
-	// Under the KB7; the G703 is a module too and comes before it by its
-	// order, which control pins.
-	if strings.Index(app, `kids.push(deviceRow(str(d.id)`) < strings.Index(app, `kids.push(deviceRow("kb7"`) {
-		t.Errorf("app.js lists the device modules before the KB7")
 	}
 	html := page(t, "index.html")
 	d := strings.Index(html, `src="displaypad.js"`)

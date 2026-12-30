@@ -28,8 +28,14 @@ What the scripts of the window need you to know. Scripts without a section here 
 - A device that another program holds has the lines that its page registered. `heldLines` gives them, or a function that makes them with the names the devices have now.
 - `app.js` uses `kb7Mark`, `ERROR`, `IN_LOG`, and `notConnectedText` for the notices on the pages, so a page and the sidebar say the same.
 
-## status.js
+## sidebar.js
 
+- `renderNav` draws every row anew. `drawNavStatus` changes only the lines and the spoken state of the devices' rows, for a state in which nothing else changed.
+- A row is one button with one line. Before its name is a column for a mark, so all names start at the same edge. Devices, "New", and the rows under Commander have something in it, and the active game profile has a bar.
+- A click only says which page the user wants. `openPage` in `app.js` asks about unsaved changes and opens it. Help is no page and never the current row.
+- A row says no state in words. Its popover (`rowtips.js`) does, and a screen reader hears it after the name, without the name of the device when the line starts with it. The word "active" follows the name of the active game profile in the same way.
+
+## status.js
 - `renderTop` draws the status under the sidebar. Only a screen reader hears it, except for `NO_COMMANDER`, which shows. The page itself uses the same words while there is no state.
 - Without the KB7 in the window the status is the game profile that is active on the device that follows, and nothing while no device follows.
 - While Commander leaves the KB7 alone, the status is Commander's own line, without a green dot.
