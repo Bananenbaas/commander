@@ -63,7 +63,7 @@ func startInUse(t *testing.T, f *fake, h *handLoop, prepare func(*Supervisor)) *
 		prepare(s)
 	}
 	serve(t, s)
-	eventually(t, "the first loop", func() bool { return h.nStarts() == 1 })
+	eventually(t, "the first loop", func() bool { return h.nStarts() == 1 && f.last().Run.Waiting == "keyboard" })
 	h.report(inUse)
 	eventually(t, "the keyboard in use", func() bool { return f.last().Run == inUse })
 	return s

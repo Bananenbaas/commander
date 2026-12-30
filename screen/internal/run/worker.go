@@ -4,12 +4,20 @@ package run
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
+
+const (
+	maxWaiting     = 8
+	maxSameWaiting = 1
+)
+
+var errTooMany = errors.New("not run, because too many presses still wait")
 
 type opKind int
 
@@ -31,35 +39,61 @@ type op struct {
 }
 
 type lane struct {
-	do func(op)
+	do      func(op)
+	limited bool
 
-	mu     sync.Mutex
-	queue  []op
-	closed bool
+	mu      sync.Mutex
+	queue   []op
+	busy    bool
+	crowded bool
+	closed  bool
 
 	wake   chan struct{}
 	exited chan struct{}
 }
 
-func startLane(do func(op)) *lane {
-	n := &lane{do: do, wake: make(chan struct{}, 1), exited: make(chan struct{})}
+func startLane(do func(op), limited bool) *lane {
+	n := &lane{do: do, limited: limited, wake: make(chan struct{}, 1), exited: make(chan struct{})}
 	panics.Go(n.run)
 	return n
 }
 
-func (n *lane) add(o op) {
+func (n *lane) add(o op) (leftOut, first bool) {
 	o.at = time.Now()
 	n.mu.Lock()
 	closed := n.closed
-	if !closed {
+	switch {
+	case closed:
+	case !n.hasRoom(o):
+		leftOut, first = true, !n.crowded
+		n.crowded = true
+	default:
 		n.queue = append(n.queue, o)
 	}
 	n.mu.Unlock()
-	if closed {
+	if closed || leftOut {
 		o.over()
-		return
+		return leftOut, first
 	}
 	n.signal()
+	return false, false
+}
+
+func (n *lane) hasRoom(o op) bool {
+	if !n.limited {
+		return true
+	}
+	waiting := n.queue
+	if !n.busy && len(waiting) > 0 {
+		waiting = waiting[1:]
+	}
+	same := 0
+	for _, w := range waiting {
+		if w.what == o.what {
+			same++
+		}
+	}
+	return len(waiting) < maxWaiting && same < maxSameWaiting
 }
 
 func (n *lane) close(last ...op) {
@@ -81,13 +115,15 @@ func (n *lane) signal() {
 func (n *lane) next() (op, bool) {
 	for {
 		n.mu.Lock()
-		if len(n.queue) > 0 {
+		n.busy = len(n.queue) > 0
+		if n.busy {
 			o := n.queue[0]
 			n.queue[0] = op{}
 			n.queue = n.queue[1:]
 			n.mu.Unlock()
 			return o, true
 		}
+		n.crowded = false
 		closed := n.closed
 		n.mu.Unlock()
 		if closed {
@@ -128,17 +164,24 @@ type worker struct {
 func startWorker(ctx context.Context, e *action.Executor, logf func(string, ...any)) *worker {
 	w := &worker{exec: e.Fresh(), logf: logf}
 	w.ctx, w.end = context.WithCancel(ctx)
-	w.macros, w.holds = startLane(w.do), startLane(w.do)
+	w.macros, w.holds = startLane(w.do, true), startLane(w.do, false)
 	context.AfterFunc(w.ctx, func() { defer panics.Log(); w.ask() })
 	return w
 }
 
-func (w *worker) add(o op) {
-	if o.kind == opTap {
-		w.macros.add(o)
-		return
+func (w *worker) add(o op) (taken bool) {
+	if o.kind != opTap {
+		w.holds.add(o)
+		return true
 	}
-	w.holds.add(o)
+	leftOut, first := w.macros.add(o)
+	if first {
+		w.logf("%s: %v", o.what, errTooMany)
+	}
+	if leftOut && o.press.Report != nil {
+		o.press.Report(errTooMany)
+	}
+	return !leftOut
 }
 
 func (w *worker) do(o op) {

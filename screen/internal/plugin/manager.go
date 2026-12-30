@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
+	"github.com/Bananenbaas/commander/screen/internal/child"
 
 	"github.com/Bananenbaas/commander/screen/internal/panics"
 	"github.com/Bananenbaas/commander/screen/internal/pluginupdate"
@@ -662,32 +663,14 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final, cause string) {
 		}
 		return false, "", ""
 	}
-	cmd := exec.Command(man.Program, man.Args...)
-	cmd.Dir = man.Dir
-	hide(cmd)
-	stdin, err := cmd.StdinPipe()
-	if err != nil {
-		m.logf("plugin %s: %v", man.ID, err)
-		return false, "", ""
-	}
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		m.logf("plugin %s: %v", man.ID, err)
-		return false, "", ""
-	}
-	stderr, err := cmd.StderrPipe()
-	if err != nil {
-		m.logf("plugin %s: %v", man.ID, err)
-		return false, "", ""
-	}
-	finish, err := startProcess(cmd)
+	c, err := child.Start(child.Options{Program: man.Program, Args: man.Args, Dir: man.Dir})
 	release(held)
 	held = nil
 	if err != nil {
 		m.logf("plugin %s: could not start %s: %v", man.ID, man.Program, err)
 		return false, "", startCause(err)
 	}
-	defer finish()
+	defer c.Close()
 	m.logf("plugin %s: started %s", man.ID, man.Program)
 	out := make(chan []byte, outQueue)
 	out <- helloOut(m.o.Version)
@@ -702,17 +685,17 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final, cause string) {
 
 	go func() {
 		defer panics.Log()
-		writeLines(stdin, out, func(err error) { m.notReading(p, out, err) })
+		writeLines(c.Stdin, out, func(err error) { m.notReading(p, out, err) })
 	}()
 	errDone := make(chan struct{})
 	go func() {
 		defer panics.Log()
 		defer close(errDone)
-		m.readErr(p, stderr)
+		m.readErr(p, c.Stderr)
 	}()
 	lines := make(chan []byte)
 	readErr := make(chan error, 1)
-	go func() { defer panics.Log(); readLines(stdout, lines, readErr) }()
+	go func() { defer panics.Log(); readLines(c.Stdout, lines, readErr) }()
 
 	hello = false
 	stopped := false
@@ -726,10 +709,10 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final, cause string) {
 				tooLong := errors.Is(err, bufio.ErrTooLong)
 				if tooLong {
 					m.logf("plugin %s: wrote a line longer than %d bytes; stopping it", man.ID, MaxLine)
-					cmd.Process.Kill()
+					c.Kill()
 				}
 				m.end(p, out)
-				exit, killed := m.wait(man.ID, cmd, errDone, false)
+				exit, killed := m.wait(man.ID, c, errDone, false)
 				var ee *exec.ExitError
 				switch {
 				case hello:
@@ -747,10 +730,10 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final, cause string) {
 			hello = hello || got
 			if bad != "" {
 				m.logf("plugin %s: %s; stopping it", man.ID, bad)
-				cmd.Process.Kill()
+				c.Kill()
 				m.end(p, out)
 				go func() { defer panics.Log(); drain(lines) }()
-				m.wait(man.ID, cmd, errDone, true)
+				m.wait(man.ID, c, errDone, true)
 				if !hello {
 					cause = badCause(bad)
 				}
@@ -763,7 +746,7 @@ func (m *Manager) once(p *plug, r *runner) (hello bool, final, cause string) {
 	if stopped {
 		m.end(p, out)
 		go func() { defer panics.Log(); drain(lines) }()
-		m.wait(man.ID, cmd, errDone, true)
+		m.wait(man.ID, c, errDone, true)
 	}
 	return hello, "", ""
 }
@@ -772,7 +755,7 @@ func startCause(err error) string {
 	switch {
 	case errors.Is(err, fs.ErrNotExist) || errors.Is(err, exec.ErrNotFound):
 		return StatusNoProgram
-	case refusedToRun(err):
+	case child.Refused(err):
 		return StatusRefused
 	}
 	return ""
@@ -806,19 +789,19 @@ func (m *Manager) end(p *plug, out chan []byte) {
 	close(out)
 }
 
-func (m *Manager) wait(id string, cmd *exec.Cmd, errDone <-chan struct{}, quiet bool) (err error, killed bool) {
+func (m *Manager) wait(id string, c *child.Child, errDone <-chan struct{}, quiet bool) (err error, killed bool) {
 	deadline := time.Now().Add(m.o.Grace)
 	select {
 	case <-errDone:
 	case <-time.After(m.o.Grace):
 	}
 	exited := make(chan error, 1)
-	go func() { defer panics.Log(); exited <- cmd.Wait() }()
+	go func() { defer panics.Log(); exited <- c.Wait() }()
 	select {
 	case err = <-exited:
 	case <-time.After(max(time.Until(deadline), exitNotice)):
 		m.logf("plugin %s: did not end within %v; killing it", id, m.o.Grace)
-		cmd.Process.Kill()
+		c.Kill()
 		killed = true
 		err = <-exited
 	}

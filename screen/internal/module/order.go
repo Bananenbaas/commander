@@ -42,13 +42,13 @@ func (r *Registry) Reorder(ids []string) error {
 func (r *Registry) reorder(ids []string) error {
 	r.smu.Lock()
 	defer r.smu.Unlock()
-	all := make([]string, len(r.info))
-	for i, in := range r.info {
+	r.mu.Lock()
+	info, set := r.info, r.set
+	r.mu.Unlock()
+	all := make([]string, len(info))
+	for i, in := range info {
 		all[i] = string(in.ID)
 	}
-	r.mu.Lock()
-	set := r.set
-	r.mu.Unlock()
 	known := slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return !slices.Contains(all, id) })
 	set.Order = listorder.Placed(set.Order, all, known)
 	return r.write(set)
