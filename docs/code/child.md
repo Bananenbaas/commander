@@ -1,6 +1,6 @@
 # child
 
-Starts another program with pipes and no window, and ends it. The plugins use it.
+Starts another program with pipes and no window, and ends it. The plugins and [`guest`](guest.md) use it.
 
 - On Windows the program starts suspended, joins a job with kill on close, and only
   then runs its first thread. So it can't start another program outside the job
