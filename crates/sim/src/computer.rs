@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use hid::Devices;
 use hid::border::{self, Failure, Handle, Held, Listed, NotAlone, Place, Setting, System};
@@ -13,6 +13,7 @@ pub struct Computer {
     connected: Vec<Pretend>,
     held: Names,
     settings: Arc<Mutex<Settings>>,
+    changed: Arc<Condvar>,
 }
 
 #[derive(Default)]
@@ -21,6 +22,8 @@ struct Settings {
     hidden_programs: bool,
     looks: usize,
     lists: usize,
+    list_hangs: bool,
+    list_fails: bool,
     lighting: Vec<(Option<UsbId>, Setting)>,
     hidden_lighting: bool,
 }
@@ -42,6 +45,7 @@ impl Computer {
             connected: connected.to_vec(),
             held: Names::default(),
             settings: Arc::default(),
+            changed: Arc::default(),
         }
     }
 
@@ -67,6 +71,15 @@ impl Computer {
 
     pub fn lists(&self) -> usize {
         self.settings().lists
+    }
+
+    pub fn list_hangs(&self, hangs: bool) {
+        self.settings().list_hangs = hangs;
+        self.changed.notify_all();
+    }
+
+    pub fn list_fails(&self, fails: bool) {
+        self.settings().list_fails = fails;
     }
 
     pub fn running(&self) -> Result<Vec<String>, Failure> {
@@ -108,7 +121,16 @@ impl Drop for Name {
 
 impl System for Computer {
     fn list(&self) -> Result<Vec<Listed>, Failure> {
-        self.settings().lists += 1;
+        let mut settings = self.settings();
+        settings.lists += 1;
+        while settings.list_hangs {
+            let waited = self.changed.wait(settings);
+            settings = waited.unwrap_or_else(PoisonError::into_inner);
+        }
+        if settings.list_fails {
+            return Err(Failure::NotAllowed);
+        }
+        drop(settings);
         let all = (0..).zip(&self.connected);
         Ok(all
             .flat_map(|(number, one): (usize, _)| one.listed(&number.to_string()))

@@ -125,6 +125,10 @@ impl Router {
         let afresh = self.asleep || !self.woke_at.is_some_and(lately);
         self.woke_at = Some(now);
         self.asleep = false;
+        for asked in std::mem::take(&mut self.sleeping) {
+            let why = "the PC is awake again";
+            self.fail(Some(asked.id), Fail::new(Code::NotAllowed, why))?;
+        }
         self.each_desk(|desk| desk.wakes(afresh, now))?;
         self.lists(None)
     }

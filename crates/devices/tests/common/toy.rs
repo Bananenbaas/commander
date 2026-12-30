@@ -43,6 +43,11 @@ impl Toy {
         Pretend::new(TOY, 0, Reports::default())
     }
 
+    pub fn is_let_go(&self) -> bool {
+        self.0.state().life = None;
+        Arc::strong_count(&self.0) == 1
+    }
+
     pub fn did(&self) -> Vec<String> {
         self.0.state().did.clone()
     }
