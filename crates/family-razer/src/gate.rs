@@ -37,7 +37,6 @@ struct Report<'a> {
 }
 
 impl RazerGate {
-    #[cfg_attr(not(test), expect(dead_code))]
     pub(crate) fn new(variant: Variant) -> Self {
         Self { variant }
     }

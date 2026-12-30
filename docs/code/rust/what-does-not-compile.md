@@ -1,0 +1,180 @@
+# What doesn't compile
+
+These examples are tests of `family-razer`: `cargo test` builds each one, and
+fails when one that must be refused compiles. The first example is the right
+way. Each of the others tries one way around it. The number behind
+`compile_fail` is the error it must give. A stable compiler only looks whether
+an example fails; set `RUSTC_BOOTSTRAP=1` to have it compare the number too.
+
+The right way: the checks of a known device, a question, the firmware that was
+answered, and then a change.
+
+```rust
+use family_razer::{Frame, QuestionList, RazerGate, checks, packet};
+use hid::{Changing, Cleared, Unlocked};
+use model::UsbId;
+
+fn send(change: Cleared<RazerGate, Changing>) -> usize {
+    change.packet().bytes().len()
+}
+
+let usb = UsbId { vendor: 0x1532, product: 0x0287 };
+let checks = checks(usb).unwrap();
+let (_, firmware) = packet::questions(QuestionList::BlackWidowV4).remove(0);
+assert!(checks.question(&firmware).is_ok());
+
+let Unlocked::ReadWrite(checks) = checks.unlock("1.3") else {
+    panic!("still read only");
+};
+let show = packet::paint(Frame::EightRowsOf23, &[]).remove(8);
+assert_eq!(send(checks.change(&show).unwrap()), 91);
+```
+
+## A packet that no check has seen
+
+It isn't a cleared packet:
+
+```compile_fail,E0308
+use family_razer::RazerGate;
+use hid::{Changing, Cleared, Kind, Packet};
+
+fn send(_: Cleared<RazerGate, Changing>) {}
+
+send(Packet::new(Kind::Feature, vec![0; 91]));
+```
+
+Nobody can make a cleared packet by hand:
+
+```compile_fail,E0451
+use family_razer::RazerGate;
+use hid::{Changing, Cleared, Packet};
+use model::UsbId;
+
+fn by_hand(packet: Packet, usb: UsbId) -> Cleared<RazerGate, Changing> {
+    Cleared { packet, usb, by: std::marker::PhantomData }
+}
+```
+
+Its bytes can't be changed afterward:
+
+```compile_fail,E0594
+use family_razer::RazerGate;
+use hid::{Changing, Cleared};
+
+fn change(cleared: Cleared<RazerGate, Changing>) {
+    cleared.packet().bytes()[9] = 0x01;
+}
+```
+
+It can't be kept and sent twice:
+
+```compile_fail,E0599
+use family_razer::RazerGate;
+use hid::{Changing, Cleared};
+
+fn copy(cleared: Cleared<RazerGate, Changing>) {
+    let _ = cleared.clone();
+}
+```
+
+```compile_fail,E0382
+use family_razer::RazerGate;
+use hid::{Changing, Cleared};
+
+fn send(_: Cleared<RazerGate, Changing>) {}
+
+fn twice(cleared: Cleared<RazerGate, Changing>) {
+    send(cleared);
+    send(cleared);
+}
+```
+
+## A change on a device that only reads
+
+The checks of such a device have no `change`:
+
+```compile_fail,E0599
+use family_razer::RazerGate;
+use hid::{Checks, Packet, ReadOnly};
+
+fn change(checks: &Checks<RazerGate, ReadOnly>, packet: &Packet) {
+    let _ = checks.change(packet);
+}
+```
+
+They can't be turned into the other kind without `unlock`:
+
+```compile_fail,E0308
+use family_razer::RazerGate;
+use hid::{Checks, ReadOnly, ReadWrite};
+
+fn turn(checks: Checks<RazerGate, ReadOnly>) -> Checks<RazerGate, ReadWrite> {
+    checks
+}
+```
+
+Checks that may change something can't be made at once:
+
+```compile_fail,E0599
+use family_razer::{Razer, RazerGate};
+use hid::{Checks, ReadWrite};
+use model::{Model, UsbId};
+
+fn at_once(gate: RazerGate, model: Model<Razer>, usb: UsbId) {
+    let _ = Checks::<RazerGate, ReadWrite>::new(gate, model, usb);
+}
+```
+
+A cleared question isn't a cleared change:
+
+```compile_fail,E0308
+use family_razer::RazerGate;
+use hid::{Asking, Changing, Cleared};
+
+fn send(_: Cleared<RazerGate, Changing>) {}
+
+fn swap(question: Cleared<RazerGate, Asking>) {
+    send(question);
+}
+```
+
+## Another gate or another model
+
+Nobody outside `family-razer` can make its gate, so nobody can put it together
+with a model of their own that may do more:
+
+```compile_fail,E0624
+use family_razer::{RazerGate, descriptions};
+
+let gate = RazerGate::new(descriptions().remove(0).variant);
+```
+
+```compile_fail,E0451
+use family_razer::{RazerGate, descriptions};
+
+let gate = RazerGate { variant: descriptions().remove(0).variant };
+```
+
+What another gate cleared isn't taken as cleared by this one:
+
+```compile_fail,E0308
+use family_razer::RazerGate;
+use hid::{Changing, Cleared};
+
+struct SaysYes;
+
+fn send(_: Cleared<RazerGate, Changing>) {}
+
+fn swap(cleared: Cleared<SaysYes, Changing>) {
+    send(cleared);
+}
+```
+
+A description isn't a model before it was looked at:
+
+```compile_fail,E0423
+use family_razer::descriptions;
+use model::Model;
+
+let model = Model(descriptions().remove(0));
+```

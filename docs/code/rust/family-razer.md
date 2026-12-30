@@ -17,6 +17,32 @@ What is known of the packets, with the sources, is in
   `4a` for 23. OpenRGB counts it so. OpenRazer sends `47` for both, and that form
   isn't in the code.
 
+## The gate
+
+- `gate.rs` has its own numbers and doesn't use `packet.rs`. One mistake in
+  shared code would pass both.
+- It gives no room for an answer that is only a little different: the
+  transaction, the size and every unused byte must be as in the Go code.
+- Colors are free. A lit cell counts for the model's rights, a black one doesn't.
+- `RazerGate` has no public constructor. `checks` puts it together with a model
+  from this crate, so nobody can hand it a model of their own.
+
+## Models
+
+- `src/models/` has a file per model. The evidence for each is in
+  [`../../devices/razer/`](../../devices/razer/).
+- The Basilisk V3 only reads. Its color packets are known and its gate takes
+  them, but nobody has seen a color on that mouse.
+- A device without a file has no checks at all, so it isn't even asked anything.
+
+## Answers
+
+- An answer is taken when its class, command and packets left are those of the
+  question and its status is done (`02`) or busy (`01`), as in the Go code. The
+  size byte isn't compared: the BlackWidow V4 gives another size for two of its
+  questions.
+- The Basilisk V3 said "failed" to the brightness of `00`. A session that stops
+  for good after a wrong answer must not take that as one.
 ## The packets of the Go code
 
 `fixtures/packets.txt` was printed by the Go code of commit 9846facf, from
