@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{current, yield_now};
 use std::time::{Duration, Instant};
@@ -29,11 +29,13 @@ pub struct Bench {
 struct Clock {
     now: Arc<Mutex<Instant>>,
     looks: Arc<AtomicUsize>,
+    broken: Arc<AtomicBool>,
 }
 
 impl Clock {
     fn look(&self) -> Instant {
         if current().name() != Some("reader") {
+            assert!(!self.broken.load(SeqCst), "the clock went wrong");
             self.looks.fetch_add(1, SeqCst);
         }
         *self.now.lock().unwrap_or_else(PoisonError::into_inner)
@@ -56,6 +58,7 @@ impl Bench {
         let clock = Clock {
             now: Arc::new(Mutex::new(Instant::now())),
             looks: Arc::default(),
+            broken: Arc::default(),
         };
         let toy = Toy::default();
         let (taken, look) = (devices.clone(), clock.clone());
@@ -192,28 +195,34 @@ impl Bench {
     pub fn settled(&mut self) {
         let start = Instant::now();
         let seen = self.clock.looks.load(SeqCst);
-        while self.clock.looks.load(SeqCst) < seen + 4 {
+        while self.clock.looks.load(SeqCst) < seen + 3 {
             assert!(start.elapsed() < LONG, "the router stands still");
             yield_now();
         }
     }
 
     pub fn later(&mut self, passes: Duration) {
+        let most = if passes > LONG { LONG / 2 } else { STEP };
         let mut left = passes;
         while !left.is_zero() {
-            let step = left.min(STEP);
+            let step = left.min(most);
             self.jumps(step);
             left -= step;
         }
     }
 
     pub fn jumps(&mut self, passes: Duration) {
-        *self
-            .clock
-            .now
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner) += passes;
+        self.passes(passes);
         self.settled();
+    }
+
+    pub fn breaks(&self) {
+        self.clock.broken.store(true, SeqCst);
+    }
+
+    pub fn passes(&self, time: Duration) {
+        let now = self.clock.now.lock();
+        *now.unwrap_or_else(PoisonError::into_inner) += time;
     }
 
     pub fn is_free(&self, usb: UsbId) -> bool {

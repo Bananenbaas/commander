@@ -483,6 +483,7 @@ impl Desk {
         if late && self.wants_to_work() && self.state != State::Silent {
             self.is_not_open();
             self.becomes(State::Silent, Vec::new());
+            self.tells();
             let fail = self.not_now();
             self.fail_all(&fail);
         }

@@ -64,6 +64,10 @@ impl Go {
         self.to = None;
     }
 
+    pub fn ended_within(&self, wait: Duration) -> Option<Ended> {
+        self.ended.recv_timeout(wait).ok()
+    }
+
     pub fn ended(&self) -> Ended {
         self.ended.recv_timeout(LONG).unwrap()
     }
