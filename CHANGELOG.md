@@ -37,6 +37,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - In Settings, under General, Show device status as text in the sidebar. Point at a device in the sidebar to see how it is doing.
 
 ### Fixed
+- Returning to Settings or Updates could show old settings or an old update offer. The log path could also switch back after you changed the log folder.
 - KB7 and DisplayPad: a button you hold, for example for push to talk, now lets go of its key right away. It could stay down until the steps of another button were done.
 - KB7: the profile now switches right away while the steps of a button are still running.
 - A key you hold with a button now stays down when another button or device presses the same key and lets go of it. It goes up when you let go of the last one.

@@ -78,14 +78,16 @@ What the scripts of the window need you to know. Scripts without a section here 
 
 - `settingsstate.js` holds the settings as Commander last gave them, and the error of the last read. No other script writes them. `settings` gives nothing before the first answer.
 - `takeSettings` takes the answer to a read, and to every call that answers with all the settings. It clears the error, and `changed` then sets the theme and the width of the sidebar.
-- `loadSettings` reads the settings again. An answer that comes after a newer one doesn't count, and neither does its error. With `isShown` it counts only while that page shows. `app.js` gives `isShown` for a visit to Settings and after a device was switched. It gives none at the start or after Commander was silent.
+- `loadSettings` counts an answer or an error only if no answer to a later read counted before it, and nothing changed the settings after the read began (`changes`: a save that returns settings, or a new log path). A later read that is still waiting doesn't rule it out, because that one may never count: its visit can end first.
+- `app.js` gives `isShown` for a visit to Settings and after a device was switched. It checks the page and the visit number, so leaving ends that visit even if the user comes right back. Reads at the start and after Commander was silent can finish on any page.
+- `takeLogPath` changes only the log path and keeps the error from the last full read.
 - `isUnread`: there are no settings yet, or the last read failed. Once Commander answers again after a silence, the settings are then read again.
 
 ## updatestate.js
 
 - `updatestate.js` holds what Commander last said about an update to itself, and the error of the last read. No other script writes them.
 - `takeUpdate` takes the answer to a read, a check, or an install, and the event that a check in the background sends. That event can come at any time, on every page, and before the window has drawn anything.
-- `loadUpdate` and `isUnread` work as `loadSettings` and `isUnread` in `settingsstate.js`, for the page Updates.
+- `loadUpdate` and `isUnread` follow the same rules as `loadSettings` and `isUnread` for Settings, with their own counters. Here `changes` counts the calls to `takeUpdate`, also those for an event in the background.
 - The error here is only that of the read. A check or an install that fails says so in the line of its button.
 
 ## wording.js
@@ -110,7 +112,7 @@ What the scripts of the window need you to know. Scripts without a section here 
 
 - A folder change is busy in two steps: the control's own key while the user picks a folder, and the key with `:run` while Commander changes it. Both keep the control from starting again.
 - `changeFolder` ends in a restart of Commander, so an answer that it worked draws nothing.
-- `changeLogFolder` answers with all settings, or with only `logPath`. The short one, without `folder`, comes when the settings couldn't be read.
+- `changeLogFolder` answers with all settings, or with only `logPath`. When Commander could only give `logPath`, `settings/folders.js` passes it to `takeLogPath`.
 - `FOLDER_REASONS` has the codes that Commander gives as the error of these calls. The window has the sentences.
 
 ## settings/log.js

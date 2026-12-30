@@ -137,8 +137,8 @@
       render();
       call("changeLogFolder", { dir: dir }).then(function (result) {
         requests.setBusy("changeLog:run", false);
-        if (result && result.folder === undefined && api.settings()) {
-          api.settings().logPath = str(result.logPath);
+        if (result && result.folder === undefined) {
+          api.takeLogPath(str(result.logPath));
         } else {
           api.setSettings(result);
         }

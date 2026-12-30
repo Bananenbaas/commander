@@ -265,9 +265,12 @@
     return rows.indexOf("kb7") >= 0 ? "kb7" : rows[0] || "settings";
   }
 
+  var visit = 0;
+
   // goHome opens that page. Settings is it while no device shows: it opens on
   // the tab where the devices are switched on.
   function goHome() {
+    visit += 1;
     app.page = "";
     app.page = homePage();
     if (app.page === "settings") {
@@ -1055,6 +1058,7 @@
       return;
     }
     var go = function () {
+      visit += 1;
       app.page = page;
       main.scrollTop = 0;
       // Fetched anew on every visit: the tray menu and the automatic
@@ -2338,8 +2342,9 @@
   }
 
   function shows(page) {
+    var started = visit;
     return function () {
-      return app.page === page;
+      return app.page === page && visit === started;
     };
   }
 
@@ -2353,6 +2358,7 @@
   var settingsPage = window.CommanderSettings.create({
     el: el, str: str, call: call, render: render, requests: requests, plainError: plainError, plainText: plainText,
     names: NAMES, moduleOf: moduleOf, head: head, tabBar: tabBar, attention: attention, sidebarDevices: sidebarDevices,
+    takeLogPath: settingsState.takeLogPath,
     setSettings: setSettings, loadSettings: function () { return loadSettings(shows("settings")); }, failEnd: failEnd,
     plugins: plugins, receivePlugins: receivePlugins, takeModules: told.takeModules, takePluginUpdates: told.takePluginUpdates, pluginUpdates: window.CommanderPluginUpdates, deviceUpdates: window.CommanderDeviceUpdates,
     state: stateNow,
