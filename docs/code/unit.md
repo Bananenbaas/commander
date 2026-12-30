@@ -1,0 +1,130 @@
+# unit
+
+A unit is a device that Commander only knows as data: a name, a maker, a kind,
+`read` or `write`, and parts. The first part is lighting, with zones and effects.
+`layout.Unit` is the description, `unit.Link` is what sends to the device, and this
+package turns the two into an ordinary device module. No device id, maker, or product
+name is in this code, and nothing in `cmd/commander` makes a `unit.Devices` yet.
+
+"Unit" is a word for the code. It's in no text that users see.
+
+## The description
+
+- `layout.TakeUnit` is the only way in, for a device that is found and for one that is
+  read from the folder. It refuses a bad id, a missing or long text, a control
+  character, an access other than `read` or `write`, more than 32 zones, and anything
+  that is there twice. What it doesn't know, it leaves out and names for the log:
+  another part, another version or scope, another effect.
+- An id has lowercase letters, digits, and hyphens, with a hyphen inside. The hyphen
+  keeps it apart from the ids of the built-in devices and from names that Windows
+  keeps for itself. A zone's id needs no hyphen, so `constructor` is a valid one.
+- `Unit.Shown` is the one place that says which forms have a page: a keyboard with one
+  zone and a mouse with two or more, with access `write`. Another form gets no row, no
+  page, and no new file, and the log says so.
+
+## The link
+
+- `Use` takes the device and gets a function for its status. `Apply` sends the whole
+  lighting. `Release` is true once nothing uses the device anymore; it's asked again
+  until then, also after a `Use` that failed.
+- Every status is whole and comes in the order in which it was true, those from during
+  `Use` and `Apply` included. `see` never blocks. A status of an earlier `Use` counts for
+  nothing.
+- `Status.Rev` is the number of the lighting that the device has, and 0 is none from
+  Commander. The numbers only go up while Commander runs, also after the device was off
+  or got a new link.
+- `Apply` gets every zone, colors as `#RRGGBB` in capitals, and no color or brightness
+  for an effect that doesn't take them.
+- The context of `Use` and `Apply` ends after 10 seconds, and at once when the device is
+  gone, gets another link, or is turned off.
+- `Unit.Software` is the name of the program that windows and logs use for a device that
+  is held. The name of the process is for the link's own log lines.
+
+## Devices
+
+- `Remembered` adds the devices from `layout.LoadUnits`, `Found` adds or replaces one,
+  and `Gone` leaves its row and takes its link. Call them from one goroutine. They hold
+  no lock while they call `Host` or a link.
+- A device that is found again gets its new zones and effects at once. Its name, maker,
+  and kind in the lists change at the next start.
+- A device that turns into a form without a page is `Hidden`: `Registry.Modules` leaves
+  it out, and its link is released. `Hidden` reads one atomic value, because the registry
+  asks it under its own lock.
+- When `Host.Remember` fails, the device works as usual. Only its row while it's away is
+  missing after the next start.
+
+## The loop
+
+- One goroutine per device that is on. Without a link, or while the device isn't
+  connected, it waits without a timer.
+- A new link first waits until the old one has released the device.
+- While the device is connected or held, the loop looks once a second which programs
+  run. The first look comes before the first `Apply`, so Desktop's lighting doesn't flash
+  before a game profile's. Without a good look nothing is sent, and later the choice
+  stays as it was.
+- It sends when the lighting differs from what the device took, or when a status that
+  came since says `Rev` 0. A lower `Rev` is an old status.
+- What failed is sent again after 5 seconds. A save, another game profile, and a new
+  connection don't wait for that. A device that keeps saying `Rev` 0 gets the same
+  lighting at most once per 5 seconds.
+- `Send` reads the files again and answers within 5 seconds. It says "sent" when the file
+  supplies the lighting that counts now, or is the active game profile's, and the device
+  has that lighting. So removing the lighting of the active game profile is sent once
+  Desktop's is there.
+
+## Files
+
+`devices/<id>/settings.toml` remembers the device, so that it has its row and page while
+it's away. A folder in `devices/` counts as such a device only with a valid id and this
+file (`folder.Units`). A folder that someone made for something else is never read,
+watched, moved, or copied.
+
+```toml
+[device]
+maker = "Acme"
+name = "Comet"
+kind = "mouse"
+access = "write"
+software = "Acme Studio"
+
+[[device.part]]
+part = "lighting"
+v = 1
+scope = "profile"
+
+[[device.part.zone]]
+id = "logo"
+label = "Logo"
+
+[[device.part.effect]]
+id = "color"
+colors = 1
+brightness = true
+
+[[device.part.effect]]
+id = "off"
+```
+
+`devices/<id>/profiles/<file of the game profile>` has the lighting, with
+`desktop.toml` for Desktop:
+
+```toml
+[[zone]]
+id = "logo"
+effect = "color"
+colors = ["#FF9A3D"]
+brightness = 80
+```
+
+`UnitPart.Looks` says what a file means for the zones that the device has now, for the
+window and for the link. `UnitPart.Sent` makes the form for the link.
+
+| Case | What happens |
+|---|---|
+| No file | Desktop's lighting. Without that nothing is sent, and the device keeps its last look |
+| A zone in the file that the device doesn't have | It stays in the file and isn't sent or shown |
+| A zone of the device that isn't in the file | Shown and sent as Off |
+| An effect that Commander doesn't know | Shown and sent as Off. The entry stays until the user changes that zone |
+| Off with a color | The color stays in the file and isn't sent |
+| No brightness | 75. It goes from 1 to 100 |
+| An unknown key or a damaged file | Refused with the line. Nothing is sent, also not Desktop's lighting, and the file is never written over |

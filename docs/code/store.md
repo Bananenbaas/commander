@@ -24,6 +24,14 @@
 - A game profile with a place on the KB7 but without its KB7 file gives a copy with the default profile's, which is what `SaveGame` fills the missing file with.
 - A device that gets settings per game profile gets its copy in `deviceCopies`.
 
+## Devices that come as data
+
+- Delete and duplicate find these devices on the disk (`folder.Units`), so one that is away is included. They skip only the ids in `Off`.
+- `LoadKept` puts back every lighting file of the kept copy, also for a device that is off or whose folder is gone, because the kept copy is removed at the end. A damaged one refuses the load, and the kept copy stays.
+- A file that is in the way at a load counts only for a device of which the kept copy has a file too. A device that was off at the delete kept its file in place, and that file belongs to the loaded game profile again.
+- `SaveUnitLighting` keeps an entry of the file as it is when the save says what `UnitPart.Looks` made of it, so an unknown effect survives a save of another zone. It writes the device's `settings.toml` first when that is missing.
+- `RememberUnit` writes only when something changed, and makes no folder for a device without a page.
+
 ## Names of new files
 
 - `takenFiles` also gives the file that `settings.toml` names as the default profile, also when that file is gone. A new game profile with that name would become the default profile by itself.
