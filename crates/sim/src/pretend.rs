@@ -33,7 +33,7 @@ pub(crate) struct Shared {
     pub(crate) changed: Condvar,
 }
 
-type Answers = Box<dyn FnMut(&[u8]) -> Vec<u8> + Send>;
+type Answers = Arc<Mutex<dyn FnMut(&[u8]) -> Vec<u8> + Send>>;
 
 pub(crate) struct State {
     usb: UsbId,
@@ -72,7 +72,7 @@ impl Pretend {
             interface,
             opens_as: Some((usb, reports.clone())),
             reports,
-            answers: Box::new(<[u8]>::to_vec),
+            answers: Arc::new(Mutex::new(<[u8]>::to_vec)),
             faults: Vec::new(),
             steps: 0,
             sent: Vec::new(),
@@ -104,7 +104,7 @@ impl Pretend {
     }
 
     pub fn answers(&self, answers: impl FnMut(&[u8]) -> Vec<u8> + Send + 'static) {
-        self.0.state().answers = Box::new(answers);
+        self.0.state().answers = Arc::new(Mutex::new(answers));
     }
 
     pub fn fault_at(&self, step: usize, fault: Fault) {
@@ -218,6 +218,23 @@ impl Shared {
     pub(crate) fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
+
+    pub(crate) fn begin(&self, transfer: Transfer) -> Result<Going, Failure> {
+        let question = match &transfer {
+            Transfer::FeatureOut(bytes) => Some(bytes.clone()),
+            Transfer::Output(_) | Transfer::FeatureIn { .. } | Transfer::Input { .. } => None,
+        };
+        let mut state = self.state();
+        let going = state.begin(transfer)?;
+        let answers = state.answers.clone();
+        drop(state);
+        if let Some(question) = question {
+            let answer = answers.lock().unwrap_or_else(PoisonError::into_inner)(&question);
+            let mut state = self.state();
+            state.answer_before = std::mem::replace(&mut state.answer, answer);
+        }
+        Ok(going)
+    }
 }
 
 impl State {
@@ -225,7 +242,7 @@ impl State {
         self.opens_as.clone()
     }
 
-    pub(crate) fn begin(&mut self, transfer: Transfer) -> Result<Going, Failure> {
+    fn begin(&mut self, transfer: Transfer) -> Result<Going, Failure> {
         let step = self.steps;
         self.steps += 1;
         let fault = self.faults.iter().find(|(at, _)| *at == step);
@@ -243,46 +260,42 @@ impl State {
         );
         let ended = self.goes(transfer, fault);
         Ok(match (fault, ended) {
-            (Some(Fault::CancelNeverEnds), bytes) => Going::UntilLetGo(bytes.unwrap_or_default()),
+            (Some(Fault::CancelNeverEnds), Some(Ended::Done(bytes))) => Going::UntilLetGo(bytes),
+            (Some(Fault::CancelNeverEnds), _) => Going::UntilLetGo(Vec::new()),
             (Some(Fault::NoAnswer), _) if feature => Going::Ended(Ended::Failed(Failure::NoAnswer)),
             (Some(Fault::NoAnswer), _) => Going::UntilCanceled(Ended::Canceled),
-            (Some(Fault::DoneWhenCanceled), Some(bytes)) => {
-                Going::UntilCanceled(Ended::Done(bytes))
-            }
-            (_, Some(bytes)) => Going::Ended(Ended::Done(bytes)),
+            (Some(Fault::DoneWhenCanceled), Some(ended)) => Going::UntilCanceled(ended),
+            (_, Some(ended)) => Going::Ended(ended),
             (_, None) => Going::UntilInput,
         })
     }
 
-    fn goes(&mut self, transfer: Transfer, fault: Option<Fault>) -> Option<Vec<u8>> {
-        let mut answer = match transfer {
+    fn goes(&mut self, transfer: Transfer, fault: Option<Fault>) -> Option<Ended> {
+        let answer = match transfer {
             Transfer::Output(bytes) => {
                 self.take(Kind::Output, &bytes);
                 bytes
             }
             Transfer::FeatureOut(bytes) => {
                 self.take(Kind::Feature, &bytes);
-                self.answer_before = std::mem::replace(&mut self.answer, (self.answers)(&bytes));
-                return Some(bytes);
+                return Some(Ended::Done(bytes));
             }
-            Transfer::FeatureIn { .. } if fault == Some(Fault::OldAnswer) => {
-                self.answer_before.clone()
+            Transfer::FeatureIn { number, length } => {
+                let old = fault == Some(Fault::OldAnswer);
+                let answer = if old {
+                    &self.answer_before
+                } else {
+                    &self.answer
+                };
+                match into_room(answer, number, length) {
+                    Ok(answer) => answer,
+                    Err(failure) => return Some(Ended::Failed(failure)),
+                }
             }
-            Transfer::FeatureIn { .. } => self.answer.clone(),
             Transfer::Input { .. } => self.inputs.pop_front()?,
         };
-        if fault == Some(Fault::ShortAnswer) {
-            answer.truncate(answer.len() / 2);
-        }
-        if fault == Some(Fault::ChangedAnswer) {
-            let middle = answer.len() / 2;
-            if let Some(byte) = answer.get_mut(middle) {
-                *byte ^= 1;
-            }
-        }
-        Some(answer)
+        Some(Ended::Done(damaged(answer, fault)))
     }
-
     fn take(&mut self, kind: Kind, bytes: &[u8]) {
         self.sent.push(Packet::new(kind, bytes.to_vec()));
     }
@@ -293,4 +306,25 @@ impl State {
         }
         self.inputs.pop_front().map(Ended::Done)
     }
+}
+
+fn into_room(answer: &[u8], number: u8, length: usize) -> Result<Vec<u8>, Failure> {
+    match answer.first() {
+        Some(&first) if first != number => Err(Failure::Refused),
+        None if number == 0 => Ok(vec![0]),
+        Some(_) | None => Ok(answer.iter().take(length).copied().collect()),
+    }
+}
+
+fn damaged(mut answer: Vec<u8>, fault: Option<Fault>) -> Vec<u8> {
+    let middle = answer.len() / 2;
+    if fault == Some(Fault::ShortAnswer) {
+        answer.truncate(middle);
+    }
+    if fault == Some(Fault::ChangedAnswer)
+        && let Some(byte) = answer.get_mut(middle)
+    {
+        *byte ^= 1;
+    }
+    answer
 }

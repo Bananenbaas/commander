@@ -32,7 +32,7 @@ impl Open {
 
 impl Handle for Open {
     fn start(&mut self, transfer: Transfer) -> Result<Box<dyn Running + '_>, Failure> {
-        let going = self.shared.state().begin(transfer)?;
+        let going = self.shared.begin(transfer)?;
         Ok(Box::new(Transferring { open: self, going }))
     }
 

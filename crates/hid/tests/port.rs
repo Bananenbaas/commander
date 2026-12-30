@@ -216,16 +216,18 @@ fn a_short_answer_is_as_short_as_it_came() {
 #[test]
 fn an_old_answer_is_given_as_it_is() {
     let mouse = mouse();
+    let numbered = |count| [vec![0], vec![count; 90]].concat();
     let mut count = 0;
     mouse.answers(move |_| {
         count += 1;
-        vec![count; 91]
+        numbered(count)
     });
     mouse.fault_at(3, Fault::OldAnswer);
     let mut port = asking(&mouse, &Stop::new());
-    assert_eq!(port.ask(&firmware()).unwrap().bytes(), [1; 91]);
-    assert_eq!(port.ask(&firmware()).unwrap().bytes(), [1; 91]);
-    assert_eq!(port.ask(&firmware()).unwrap().bytes(), [3; 91]);
+    for count in [1, 1, 3] {
+        let answer = port.ask(&firmware()).unwrap();
+        assert_eq!(answer.bytes(), numbered(count));
+    }
 }
 
 #[test]
