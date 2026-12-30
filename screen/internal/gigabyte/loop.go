@@ -402,7 +402,14 @@ func (o *Owner) find(now time.Time, ev events) {
 	was := o.present()
 	is, err := o.d.Present()
 	if !o.held {
-		o.refusal = o.judge.Weigh(err, ErrNotFound)
+		switch {
+		case err != nil:
+			o.refusal = o.judge.Weigh(err, ErrNotFound)
+		case !is:
+			o.refusal = o.judge.Weigh(ErrNotFound, ErrNotFound)
+		default:
+			o.refusal = o.judge.See(nil)
+		}
 	}
 	var refused *device.LayoutError
 	if errors.As(err, &refused) {
@@ -513,6 +520,7 @@ func (o *Owner) send() (looks []ZoneLook, err error) {
 	if _, err := b.ReadInfo(); err != nil {
 		return nil, err
 	}
+	o.judge.Answered()
 	if err := o.clear(); err != nil {
 		return nil, err
 	}

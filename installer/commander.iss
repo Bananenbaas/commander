@@ -921,7 +921,7 @@ begin
   Privacy.Left := ScaleX(18);
   Privacy.Top := UpdatesBox.Top + UpdatesBox.Height + ScaleY(4);
   Privacy.Width := StartPage.SurfaceWidth - Privacy.Left;
-  Privacy.Caption := 'The only service Commander contacts on its own is GitHub, to check for a new version. The request contains only Commander''s name and version.';
+  Privacy.Caption := 'Commander contacts two services on its own: GitHub, to check for a new version, and, if you use a KB7, Turtle Beach''s public list of KB7 updates. The requests contain only Commander''s name, and for GitHub its version.';
   Privacy.Parent := StartPage.Surface;
   Privacy.AdjustHeight;
 

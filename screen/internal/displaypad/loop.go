@@ -171,6 +171,9 @@ func Run(ctx context.Context, d Deps) error {
 		l.events()
 		l.tellInView()
 		now := time.Now()
+		if l.retryAt.After(now) && l.retryAt.Before(next) {
+			next = l.retryAt
+		}
 		if !now.Before(next) {
 			l.poll()
 			next = time.Now().Add(l.d.Poll)
@@ -385,8 +388,8 @@ func (l *loop) follow() {
 
 func (l *loop) connect() {
 	t, err := l.d.Open()
-	l.weigh(err)
 	if err != nil {
+		l.weigh(err)
 		if !errors.Is(err, ErrNotFound) {
 			l.logOnce(&l.openMsg, fmt.Sprintf("opening the DisplayPad: %v", err))
 		} else {
@@ -401,12 +404,17 @@ func (l *loop) connect() {
 	l.have = [Keys]bool{}
 	l.shown, l.bright = "", -1
 	if err := l.command(startCommand()); err != nil {
-		l.logf("the DisplayPad did not answer the start (%v); trying again in %v", err, l.d.Retry)
 		l.weigh(err)
+		delay := l.d.Retry
+		if l.d.Judge.Undecided() && (errors.Is(err, errNoAnswer) || device.NoAnswer(err)) {
+			delay = min(delay, time.Second)
+		}
+		l.logf("the DisplayPad did not answer the start (%v); trying again in %v", err, delay)
 		l.drop()
-		l.retryAt = time.Now().Add(l.d.Retry)
+		l.retryAt = time.Now().Add(delay)
 		return
 	}
+	l.weigh(nil)
 	l.ready = true
 	l.logf("DisplayPad connected")
 	l.report()

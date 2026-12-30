@@ -35,6 +35,13 @@ func TestAKeyboardThatFailsIsNotGone(t *testing.T) {
 				defer l.drop()
 				l.cfg = &layout.Config{}
 				l.tick(context.Background())
+				if c.unanswered {
+					if s := l.status; s.Connected || s.Unanswered || s.Refusal.Kind != device.NotRefused {
+						t.Errorf("first try: %+v", s)
+					}
+					time.Sleep(2 * time.Second)
+					l.tick(context.Background())
+				}
 				if s := l.status; s.Connected || s.Refusal.Kind != c.kind || s.Unanswered != c.unanswered {
 					t.Errorf("%+v", s)
 				}
@@ -51,6 +58,28 @@ func TestAKeyboardThatFailsIsNotGone(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestEverestAnswersTheSecondStateRequest(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := &fake{missState: true}
+		l := newLoop(Deps{
+			Open:    func() (Transport, error) { return f, nil },
+			Running: func([]string) (map[string]bool, error) { return nil, nil },
+		})
+		defer l.drop()
+		l.cfg = &layout.Config{}
+		l.tick(context.Background())
+		if s := l.status; s.Connected || s.Unanswered || s.Refusal.Kind != device.NotRefused {
+			t.Errorf("first state request: %+v", s)
+		}
+		f.missState = false
+		time.Sleep(2 * time.Second)
+		l.tick(context.Background())
+		if s := l.status; !s.Connected || s.Unanswered || s.Refusal.Kind != device.NotRefused {
+			t.Errorf("second state request: %+v", s)
+		}
+	})
 }
 
 func TestUnreadLightingCollectionIsCheckedEveryTwoSeconds(t *testing.T) {

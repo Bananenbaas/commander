@@ -8,8 +8,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
+	"syscall"
 
 	"github.com/BurntSushi/toml"
 
@@ -30,6 +32,7 @@ type Manifest struct {
 	Err        string
 	Unreadable bool
 	NoProgram  bool
+	readErr    error
 }
 
 type rawManifest struct {
@@ -64,6 +67,9 @@ func readManifest(root, id string) Manifest {
 	m := Manifest{ID: id, Dir: filepath.Join(root, id), Name: id}
 	data, err := os.ReadFile(filepath.Join(m.Dir, ManifestFile))
 	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			m.readErr = err
+		}
 		m.Err = fmt.Sprintf("%s cannot be read: %v", ManifestFile, err)
 		m.Unreadable = true
 		return m
@@ -98,9 +104,13 @@ func readManifest(root, id string) Manifest {
 		m.Err = fmt.Sprintf("%s: program: %v", ManifestFile, err)
 		var nt notThere
 		m.NoProgram = errors.As(err, &nt)
+		if isFileError(err) {
+			m.readErr = err
+		}
 		return m
 	}
-	if inData(m.Dir, p) {
+	if data, err := inData(m.Dir, p); data {
+		m.readErr = err
 		m.Err = fmt.Sprintf("%s: program: %q is in the %s folder, which the fingerprint leaves out", ManifestFile, shortPath(raw.Program), DataFolder)
 		return m
 	}
@@ -108,25 +118,34 @@ func readManifest(root, id string) Manifest {
 	return m
 }
 
-func inData(dir, p string) bool {
+func isFileError(err error) bool {
+	const invalidName, nameTooLong = syscall.Errno(123), syscall.Errno(206)
+	var code syscall.Errno
+	if !errors.As(err, &code) || code == syscall.EINVAL || code == syscall.ENOTDIR || code == syscall.ENAMETOOLONG {
+		return false
+	}
+	return runtime.GOOS != "windows" || code != invalidName && code != nameTooLong
+}
+
+func inData(dir, p string) (bool, error) {
 	rel, err := filepath.Rel(dir, p)
 	if err != nil {
-		return true
+		return true, nil
 	}
 	first, _, sub := strings.Cut(filepath.ToSlash(rel), "/")
 	if !sub {
-		return false
+		return false, nil
 	}
 	if strings.TrimRight(asciiLower(first), ". ") == DataFolder {
-		return true
+		return true, nil
 	}
 	st, err := os.Stat(filepath.Join(dir, first))
 	if err != nil {
-		return true
+		return true, err
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return true
+		return true, err
 	}
 	for _, e := range entries {
 		if !e.IsDir() || asciiLower(e.Name()) != DataFolder {
@@ -134,10 +153,10 @@ func inData(dir, p string) bool {
 		}
 		ds, err := os.Stat(filepath.Join(dir, e.Name()))
 		if err != nil || os.SameFile(st, ds) {
-			return true
+			return true, err
 		}
 	}
-	return false
+	return false, nil
 }
 
 func inside(dir, rel string) (string, error) {
@@ -160,16 +179,27 @@ func inside(dir, rel string) (string, error) {
 		return "", notThere(shortPath(rel))
 	}
 	if err != nil {
-		return "", fmt.Errorf("%q does not exist", shortPath(rel))
+		return "", unreadable(rel, err)
 	}
 	if !within(realDir, real) {
 		return "", fmt.Errorf("%q is outside the plugin's folder", shortPath(rel))
 	}
 	fi, err := os.Stat(real)
-	if err != nil || fi.IsDir() {
+	if err != nil {
+		return "", unreadable(rel, err)
+	}
+	if fi.IsDir() {
 		return "", fmt.Errorf("%q is not a file", shortPath(rel))
 	}
 	return p, nil
+}
+
+func unreadable(rel string, err error) error {
+	var at *fs.PathError
+	if errors.As(err, &at) {
+		err = at.Err
+	}
+	return fmt.Errorf("%q cannot be read: %w", shortPath(rel), err)
 }
 
 type notThere string

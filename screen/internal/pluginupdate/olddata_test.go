@@ -110,6 +110,7 @@ func TestRemovalKeepsOlderData(t *testing.T) {
 
 func TestRecoverRefusesAFolderElsewhere(t *testing.T) {
 	for _, journal := range []string{
+		`{"ID":"game","Prior":"../plugins"}`,
 		`{"ID":"game","Remove":true,"Removed":true,"Aside":"../plugins"}`,
 		`{"ID":"game","Remove":true,"Removed":true,"Aside":"other"}`,
 		`{"ID":"game","Remove":true,"Removed":true,"Empty":"version"}`,
@@ -118,6 +119,103 @@ func TestRecoverRefusesAFolderElsewhere(t *testing.T) {
 		put(t, s.path("backup/plugin-update.json"), journal)
 		if id, err := s.Recover(nil); err == nil || id != "" {
 			t.Error(journal, id, err)
+		}
+	}
+}
+
+func TestRemovalKeepsAnEarlierCopyWithoutData(t *testing.T) {
+	s := testStore(t)
+	put(t, s.path(removed+"game/custom"), "mine")
+	put(t, s.path(removed+"game.2/version"), "taken")
+	put(t, s.path("plugins/game/version"), "current")
+	x, err := s.BeginRemoval("game")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := x.Apply(); err != nil {
+		t.Fatal(err)
+	}
+	if err := x.Finish(); err != nil {
+		t.Fatal(err)
+	}
+	expectFile(t, s.path(removed+"game/version"), "current")
+	expectFile(t, s.path(removed+"game.2/version"), "taken")
+	expectFile(t, s.path(removed+"game.3/custom"), "mine")
+}
+
+func TestRemovalKeepsBothEarlierCopies(t *testing.T) {
+	s := testStore(t)
+	put(t, s.path(previous+"game/version"), "original")
+	put(t, s.path(removed+"game/version"), "mine")
+	put(t, s.path("plugins/game/version"), "current")
+	x, err := s.BeginRemoval("game")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := x.Apply(); err != nil {
+		t.Fatal(err)
+	}
+	if err := x.Finish(); err != nil {
+		t.Fatal(err)
+	}
+	expectFile(t, s.path(removed+"game/version"), "current")
+	expectFile(t, s.path(removed+"game.2/version"), "original")
+	expectFile(t, s.path(removed+"game.3/version"), "mine")
+}
+
+func TestRemovalRefusesAnUnclearDataFolder(t *testing.T) {
+	s := testStore(t)
+	put(t, s.path("plugins/game/data"), "a file")
+	if _, err := s.BeginRemoval("game"); err == nil {
+		t.Fatal("removed a plugin whose data isn't a folder")
+	}
+}
+
+func TestRestartDuringTheRemovalOfAnInstalledCopy(t *testing.T) {
+	begin := func() (Store, *Exchange) {
+		s := testStore(t)
+		s.Fingerprint = func(dir string) (string, error) {
+			b, err := os.ReadFile(filepath.Join(dir, "version"))
+			return string(b), err
+		}
+		put(t, s.path("plugins/game/version"), "current")
+		put(t, s.path(previous+"game/version"), "original")
+		put(t, s.path(removed+"game/version"), "earlier")
+		put(t, s.path(removed+"game/data/save"), "old")
+		put(t, s.path(preferences+"game/choice.json"), `{"Files":"current","Saved":"other"}`)
+		x, err := s.BeginRemoval("game")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s, x
+	}
+	s, x := begin()
+	if err := errors.Join(x.Apply(), x.Finish()); err != nil {
+		t.Fatal(err)
+	}
+	if h := s.History("game"); h != (History{Saved: "current"}) {
+		t.Error(h)
+	}
+	expectFile(t, s.path(removed+"game/data/save"), "old")
+	expectFile(t, s.path(removed+"game.2/version"), "original")
+	expectFile(t, s.path(removed+"game.3/version"), "earlier")
+	for i := range x.moves() {
+		s, x := begin()
+		for _, m := range x.moves()[:i] {
+			x.Step++
+			if err := errors.Join(x.record(), s.move(m.from, m.to)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := s.Recover(nil); err != nil {
+			t.Fatal(i, err)
+		}
+		expectFile(t, s.path("plugins/game/version"), "current")
+		expectFile(t, s.path(previous+"game/version"), "original")
+		expectFile(t, s.path(removed+"game/version"), "earlier")
+		expectFile(t, s.path(removed+"game/data/save"), "old")
+		if h := s.History("game"); h != (History{Files: "current", Saved: "other"}) {
+			t.Error(i, h)
 		}
 	}
 }

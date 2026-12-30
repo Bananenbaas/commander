@@ -67,7 +67,7 @@ func MoveProfiles(dir, base string, places int, to map[string]byte) (Result, err
 	if err := v.commitRewrite(&res); err != nil {
 		return res, err
 	}
-	if err := commitMoves(v.abs, writes, record, PlacesVersion(cfg), &res); err != nil {
+	if err := commitMoves(v.abs, writes, record, base, PlacesVersion(cfg), &res); err != nil {
 		return res, err
 	}
 	res.Version = PlacesVersion(cfg)
@@ -139,7 +139,7 @@ func withPlace(data []byte, to byte) ([]byte, error) {
 	return gf.Encode()
 }
 
-func commitMoves(abs string, writes []Write, record *layout.Moving, version string, res *Result) error {
+func commitMoves(abs string, writes []Write, record *layout.Moving, before, after string, res *Result) error {
 	if len(writes) < 2 {
 		return commitAll(abs, writes, res)
 	}
@@ -156,19 +156,22 @@ func commitMoves(abs string, writes []Write, record *layout.Moving, version stri
 	if err := w.put(layout.MovingFile, data); err != nil {
 		return err
 	}
-	err = commitAll(abs, writes, res)
-	if err != nil && isMoved(abs, version) {
-		appdata.Notef("configuration folder: the new places are in %s, and the next save puts them in the game files: %v", layout.MovingFile, err)
-		res.Written = true
-		return nil
+	if err := commitAll(abs, writes, res); err != nil {
+		cfg, loadErr := layout.Load(abs)
+		if loadErr == nil && PlacesVersion(cfg) == after {
+			appdata.Notef("configuration folder: the new places are in %s, and the next save puts them in the game files: %v", layout.MovingFile, err)
+			res.Written = true
+			return nil
+		}
+		if loadErr != nil || PlacesVersion(cfg) != before {
+			appdata.Notef("configuration folder: %s stays until the next save: %v", layout.MovingFile, errors.Join(err, loadErr))
+			return err
+		}
+		removeRecord(w)
+		return err
 	}
 	removeRecord(w)
-	return err
-}
-
-func isMoved(abs, version string) bool {
-	cfg, err := layout.Load(abs)
-	return err == nil && PlacesVersion(cfg) == version
+	return nil
 }
 
 func removeRecord(w *writer) {

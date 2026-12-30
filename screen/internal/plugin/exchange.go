@@ -199,9 +199,19 @@ func (r *replacement) prepare(ctx context.Context) error {
 		return errors.New(failedUpdate + "Commander couldn't get a checked copy of the plugin.")
 	}
 	if err := r.validate(r.id, dir, same); err != nil {
-		r.rejected = true
+		r.rejected = errors.Is(err, pluginupdate.ErrRejected)
 		m.logf("plugin %s: checking the new files: %v", r.id, err)
 		return errors.New(failedUpdate + "The plugin's files didn't pass the checks.")
+	}
+	return nil
+}
+
+func manifestError(man Manifest) error {
+	if man.readErr != nil {
+		return man.readErr
+	}
+	if man.Err != "" {
+		return errors.Join(pluginupdate.ErrRejected, errors.New(man.Err))
 	}
 	return nil
 }
@@ -211,18 +221,23 @@ func (r *replacement) validate(id, dir string, same func() error) error {
 	if err != nil {
 		return err
 	}
-	man := readManifest(filepath.Dir(dir), id)
-	if man.Err != "" {
-		return errors.New(man.Err)
-	}
-	version := pluginupdate.Installed(dir, id)
-	if !r.restore && version != r.version {
-		return errors.New("wrong plugin release record")
-	}
 	if same != nil {
 		if err := same(); err != nil {
 			return err
 		}
+	}
+	man := readManifest(filepath.Dir(dir), id)
+	if err := manifestError(man); err != nil {
+		return err
+	}
+	version, err := pluginupdate.ReadRelease(dir, id)
+	if err != nil {
+		return err
+	}
+	if !r.restore && version != r.version {
+		return errors.Join(pluginupdate.ErrRejected, errors.New("wrong plugin release record"))
+	}
+	if same != nil {
 		if again, err := Fingerprint(dir); err != nil || again != fp {
 			return errors.Join(err, errors.New("the files changed while they were checked"))
 		}
@@ -339,7 +354,7 @@ func (r *replacement) activate(ctx context.Context) error {
 	id := r.old.man.ID
 	p, err := r.checkedPlugin(id)
 	if err != nil {
-		r.rejected = true
+		r.rejected = errors.Is(err, pluginupdate.ErrRejected)
 		return err
 	}
 	fp := p.files

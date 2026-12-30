@@ -6,6 +6,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.0-beta.2] - 2026-12-30
+
+### Highlights
+- Mountain Everest Max: lighting effects per game profile, and a Media dock tab for the dock's clock, screensaver, menus, and PC values. No per-key colors or display keys yet.
+- Install, update, and remove plugins in Settings, without unpacking files yourself. Plugins can also update automatically if you turn that on.
+- Drag your devices and game profiles into your own order, and choose which place each game profile gets on the KB7.
+- A button you hold, for example for push to talk, now lets go of its key right away, even while another button's steps are still running.
+- KB7: the lighting comes back sooner after you switch profiles, and the volume mixer on its screen shows the right volumes.
+
 ### Added
 - Mountain Everest Max: lighting effects per game profile. No per-key colors or display keys yet.
 - Mountain Everest Max: a Media dock tab for the dock's menus, their color, the clock, the screensaver, and turning the screen off. Once you save it, Commander also keeps the dock's clock right and sends it the PC's CPU, GPU, disk, internet, memory, and volume values.
@@ -15,9 +24,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Mountain Everest Max: a game profile's page now shows whether the profile has its own lighting on the keyboard.
 - KB7: select a free profile to put a game profile on it, a new one or one you already have.
 - KB7: when the sidebar has another order, Use the sidebar's order puts the profiles on the KB7 in that order.
-- In Settings, under General, you can turn on automatic plugin updates. Commander waits until your game ends and tells you when it updates a plugin.
-- In Settings, under Plugins, you can install and remove plugins. Commander keeps their data.
-- On Updates, you can check Commander, devices and plugins separately, update listed plugins and go back to the previous version.
+- In Settings, under General, you can turn on automatic plugin updates. Commander waits until your game ends and tells you when it updates a plugin. Automatic updates skip plugins you added or changed. Commander tries again if it couldn't read or save the files.
+- In Settings, under Plugins, you can install and remove plugins. Commander keeps their data. When you remove a plugin, Commander keeps earlier copies you added or changed.
+- On Updates, you can check Commander, devices and plugins separately, update listed plugins and go back to the previous version. Commander keeps a backup of plugin files you added or changed.
 - Updates can show what's new for the KB7 and tell you when Turtle Beach has an update. You install it yourself with Swarm II.
 
 ### Changed
@@ -30,11 +39,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
   It records the colors you see on each Gigabyte IT5711 zone.
   It asks which channels or lighting headers you use and skips empty ones.
   The Razer BlackWidow V4 gets only the key lighting test.
+  It can now try the colors of the Razer Basilisk V3.
 - The log: when one of the keys F13 to F24, often used for push to talk, stays down for
   more than a minute, or Windows still sees it down after it was released, the log says so.
   Apart from these, it only notes a Windows, Ctrl, Alt, or Shift key that stays down.
 - KB7: Commander has now been tested with firmware 1.41 too, after an update from 1.39.
   The buttons and pictures stayed on the keyboard.
+- KB7: a game profile without lighting gets the default lighting on the KB7 at the next save. This also replaces lighting you set there with Swarm II.
 
 ### Removed
 - In Settings, under General, Show device status as text in the sidebar. Point at a device in the sidebar to see how it is doing.

@@ -40,6 +40,14 @@
     "alt": "The dialog for a new button on the DisplayPad, at the second of its three steps: What this button shows, How this button looks and What this button does. A large preview shows an orange speech bubble in an orange frame, with the text Chat in large letters. Beside it are switches for the text and the frame, and choices for the icon, its size and color, the text color and the font. Under the preview, the new button is the last of the DisplayPad's twelve."
   },
   {
+    "id": "everest-dock",
+    "picture": "everest-dock",
+    "tab": "Everest Max dock",
+    "title": "Menus, clock, and screensaver",
+    "text": "Choose the menus on the Everest Max's media dock and their color, a digital or analog clock, and what the screensaver shows. The dock can also show how busy your PC is. On the Lighting tab, every game profile can get its own lighting effect.",
+    "alt": "The Everest Max's Media dock tab. Two drawings of the dock's round screen show its menu, with six icons around the word Clock and a blue mark at the clock icon, and its screensaver, an analog clock. Below them, all six menus are on: Clock, Profile, Lighting mode, Volume, Brightness, and PC Info. The menu color is blue. The clock is set to analog. The screensaver starts after 30 seconds and shows the clock, and the screen turns off after 600 seconds."
+  },
+  {
     "id": "x570-lighting",
     "picture": "x570-lighting",
     "tab": "X570 lighting",

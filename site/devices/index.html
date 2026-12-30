@@ -6,14 +6,14 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Devices that work with Commander</title>
-<meta name="description" content="What Commander does on the Turtle Beach KB7, Logitech G703 LIGHTSPEED, Mountain DisplayPad and Gigabyte X570 AORUS MASTER, and what to know before you start.">
+<meta name="description" content="What Commander does on the Turtle Beach KB7, Logitech G703 LIGHTSPEED, Mountain DisplayPad, Mountain Everest Max, and Gigabyte X570 AORUS MASTER, and what to know before you start.">
 <link rel="canonical" href="https://commander.work/devices/">
 <link rel="icon" type="image/png" href="/img/helmet-256.png">
 <meta name="theme-color" content="#070a14" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f3f6fc" media="(prefers-color-scheme: light)">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Devices that work with Commander">
-<meta property="og:description" content="What Commander does on the Turtle Beach KB7, Logitech G703 LIGHTSPEED, Mountain DisplayPad and Gigabyte X570 AORUS MASTER, and what to know before you start.">
+<meta property="og:description" content="What Commander does on the Turtle Beach KB7, Logitech G703 LIGHTSPEED, Mountain DisplayPad, Mountain Everest Max, and Gigabyte X570 AORUS MASTER, and what to know before you start.">
 <meta property="og:url" content="https://commander.work/devices/">
 <meta property="og:image" content="https://commander.work/img/kb7-lighting.png">
 <link rel="preload" href="/fonts/barlow-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -47,13 +47,14 @@
   <h1>Devices</h1>
   <p class="lead">
     What works today on each device, and what to know before you start. All
-    four work on Windows only. The command line for the KB7 also builds for
+    five work on Windows only. The command line for the KB7 also builds for
     Linux, but has not been run on a keyboard there.
   </p>
   <nav class="jump" aria-label="Devices">
     <a href="#kb7">KB7</a>
     <a href="#g703">G703</a>
     <a href="#displaypad">DisplayPad</a>
+    <a href="#everest">Everest Max</a>
     <a href="#x570">X570 AORUS MASTER</a>
     <a href="#all">Every device</a>
   </nav>
@@ -106,7 +107,7 @@
     <p>Everything is stored in the mouse, so it works without Commander.</p>
     <p>
       G HUB comes with the Logitech LampArray Service. When that keeps the
-      lighting off, Commander says so and can switch the service off after
+      lighting off, Commander says so and can turn the service off after
       Windows asks you. It never does that by itself.
     </p>
     <p>
@@ -139,8 +140,40 @@
     <p>
       While Mountain's Base Camp service runs, Commander can't use the
       DisplayPad, even when Base Camp itself is closed. Commander says so and
-      can switch the service off after Windows asks you. It never does that by
+      can turn the service off after Windows asks you. It never does that by
       itself.
+    </p>
+  </div>
+</section>
+
+<section id="everest" class="device" aria-labelledby="everest-h">
+  <div class="device-pic">
+    <!-- shot:everest-dock:begin -->
+    <a class="shot-zoom" href="/img/everest-dock.png">
+      <img class="shot-dark" src="/img/everest-dock.png" alt="The Everest Max&#x27;s Media dock tab. Two drawings of the dock&#x27;s round screen show its menu, with six icons around the word Clock and a blue mark at the clock icon, and its screensaver, an analog clock. Below them, all six menus are on: Clock, Profile, Lighting mode, Volume, Brightness, and PC Info. The menu color is blue. The clock is set to analog. The screensaver starts after 30 seconds and shows the clock, and the screen turns off after 600 seconds." width="2800" height="1920" loading="lazy">
+      <img class="shot-light" src="/img/everest-dock-light.png" alt="The Everest Max&#x27;s Media dock tab. Two drawings of the dock&#x27;s round screen show its menu, with six icons around the word Clock and a blue mark at the clock icon, and its screensaver, an analog clock. Below them, all six menus are on: Clock, Profile, Lighting mode, Volume, Brightness, and PC Info. The menu color is blue. The clock is set to analog. The screensaver starts after 30 seconds and shows the clock, and the screen turns off after 600 seconds." width="2800" height="1920" loading="lazy">
+      <span class="zoom-hint" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Enlarge</span>
+    </a>
+    <!-- shot:everest-dock:end -->
+  </div>
+  <div class="device-text">
+    <h2 id="everest-h">Mountain Everest Max</h2>
+    <ul class="does">
+      <li>Lighting effects per game profile</li>
+      <li>The media dock's menus and their color</li>
+      <li>The dock's clock, screensaver, and screen timeout</li>
+      <li>PC values on the dock: CPU, GPU, disk, internet, memory, and volume</li>
+    </ul>
+    <h3>Good to know</h3>
+    <p>No per-key colors or display keys yet.</p>
+    <p>
+      Once you save the Media dock tab, Commander keeps the dock's clock right
+      and sends it the PC values.
+    </p>
+    <p>
+      While Mountain's Base Camp service runs, Commander can't use the Everest
+      Max, even when Base Camp itself is closed. Commander says so and can turn
+      the service off after Windows asks you. It never does that by itself.
     </p>
   </div>
 </section>
@@ -190,11 +223,11 @@
     </div>
     <div>
       <dt>Updates after asking</dt>
-      <dd>Commander updates itself from the releases on GitHub, once you say yes.</dd>
+      <dd>Commander updates itself from the releases on GitHub, once you say yes. Plugins can update automatically if you turn that on.</dd>
     </div>
     <div>
       <dt>Plugins are off</dt>
-      <dd>Each plugin stays off until you switch it on, and Commander ships none of its own.</dd>
+      <dd>Each plugin stays off until you turn it on. Commander ships none of its own, but you can install, update, and remove them in its window.</dd>
     </div>
     <div>
       <dt>The maker's software</dt>
@@ -228,12 +261,12 @@
     </p>
     <p>
       "Turtle Beach", "Swarm II" and "KB7"; "Logitech", "G703", "LIGHTSPEED"
-      and "G HUB"; "Mountain", "DisplayPad" and "Base Camp"; "Razer" and
-      "Synapse"; "Gigabyte" and "RGB Fusion"; "Elgato" and "Stream Deck";
-      "NZXT" and "Kraken"; "Microsoft" and "Windows"; "Star Citizen"; "Elite
-      Dangerous" are trademarks of their respective owners. Games are named as
-      examples of what Commander can be used with. Text is set in Barlow, under
-      the <a href="/fonts/OFL.txt">SIL Open Font License</a>.
+      and "G HUB"; "Mountain", "DisplayPad", "Everest" and "Base Camp";
+      "Razer" and "Synapse"; "Gigabyte" and "RGB Fusion"; "Elgato" and "Stream
+      Deck"; "NZXT" and "Kraken"; "Microsoft" and "Windows"; "Star Citizen";
+      "Elite Dangerous" are trademarks of their respective owners. Games are
+      named as examples of what Commander can be used with. Text is set in
+      Barlow, under the <a href="/fonts/OFL.txt">SIL Open Font License</a>.
     </p>
   </div>
 </footer>

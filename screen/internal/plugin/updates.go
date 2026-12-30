@@ -135,6 +135,7 @@ func (m *Manager) updateStore() pluginupdate.Store {
 	s.IconOK = usableIcon
 	s.Forget = m.forgetPlugin
 	s.CheckMove = checkMove
+	s.Fingerprint = Fingerprint
 	if m.o.UpdateSource != nil {
 		s.Source = m.o.UpdateSource
 	}

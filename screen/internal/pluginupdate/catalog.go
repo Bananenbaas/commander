@@ -147,25 +147,39 @@ func (e Entry) Choose(installed, commander string) (Release, bool) {
 }
 
 func Installed(dir, id string) string {
+	version, _ := ReadRelease(dir, id)
+	return version
+}
+
+func ReadRelease(dir, id string) (string, error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return ""
+		return "", err
 	}
 	defer root.Close()
 	const name = "plugin-release.json"
 	info, err := root.Lstat(name)
-	if err != nil || !info.Mode().IsRegular() || info.Size() > maxList {
-		return ""
+	if errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if !info.Mode().IsRegular() || info.Size() > maxList {
+		return "", nil
 	}
 	data, err := root.ReadFile(name)
+	if err != nil {
+		return "", err
+	}
 	var record struct{ ID, Version string }
-	if err != nil || json.Unmarshal(data, &record) != nil || record.ID != id {
-		return ""
+	if json.Unmarshal(data, &record) != nil || record.ID != id {
+		return "", nil
 	}
 	if _, err := update.ParseVersion(record.Version); err != nil {
-		return ""
+		return "", nil
 	}
-	return record.Version
+	return record.Version, nil
 }
 
 func (s Store) Check(ctx context.Context) (Catalog, error) {

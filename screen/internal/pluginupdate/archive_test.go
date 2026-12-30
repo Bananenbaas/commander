@@ -5,6 +5,8 @@ package pluginupdate
 import (
 	"archive/zip"
 	"bytes"
+	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -15,7 +17,7 @@ import (
 )
 
 func TestBadArchives(t *testing.T) {
-	for _, name := range []string{"p", "/p/a", "p/../a", "p/a/../b", "p/./a", "p//a", "p/a\\b", "D:/p/a", "p/D:a", "p/a*b", "p/a:b", "p/hi?", "p/con", "p/COM1.txt", "p/AUX ", "p/NUL.bin", "p/hi.", "p/x\x01", "p/LPT²", "p/data", "p/DATA/a", "P/a", "other/x", "p/link", "p/duplicate", "p/d/x", "p/File", "p/large", "p/many"} {
+	for _, name := range []string{"p", "/p/a", "p/../a", "p/a/../b", "p/./a", "p//a", "p/a\\b", "D:/p/a", "p/D:a", "p/a*b", "p/a:b", "p/hi?", "p/con", "p/COM1.txt", "p/AUX ", "p/NUL.bin", "p/hi.", "p/x\x01", "p/LPT²", "p/data", "p/DATA/a", "P/a", "other/x", "p/link", "p/duplicate", "p/d/x", "p/File", "p/file/child", "p/parent", "p/large", "p/many"} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
 			src := filepath.Join(dir, "bad.zip")
@@ -41,6 +43,10 @@ func TestBadArchives(t *testing.T) {
 			switch name {
 			case "p/duplicate":
 				add(name)
+			case "p/file/child":
+				add("p/file")
+			case "p/parent":
+				add("p/parent/child")
 			case "p/File":
 				add("p/file")
 			case "p/d/x":
@@ -60,8 +66,8 @@ func TestBadArchives(t *testing.T) {
 				limitUnpacked = 0
 				defer func() { limitUnpacked = maxUnpacked }()
 			}
-			if err := Unpack(whole(t, src), filepath.Join(dir, "dst"), "p"); err == nil {
-				t.Fatal("extracted unsafe archive")
+			if err := Unpack(whole(t, src), filepath.Join(dir, "dst"), "p"); !errors.Is(err, ErrRejected) {
+				t.Fatalf("wanted a rejected archive, got %v", err)
 			}
 		})
 	}
@@ -211,5 +217,28 @@ func TestUnpackedFilesReachTheDisk(t *testing.T) {
 	fail = true
 	if err := Unpack(data, filepath.Join(t.TempDir(), "dst"), "p"); err == nil {
 		t.Error("went on with files that may not be on the disk")
+	}
+}
+
+func TestDownloadRetriesAfterAWriteError(t *testing.T) {
+	s := testStore(t)
+	data := zipOf(t, map[string]string{"game/a": "one"})
+	r := release("v1.1.0", "v0.3.0")
+	r.Size = int64(len(data))
+	r.SHA256 = fmt.Sprintf("%x", sha256.Sum256(data))
+	s.Source = func(context.Context, string) (io.ReadCloser, error) {
+		return io.NopCloser(bytes.NewReader(data)), nil
+	}
+	full := errors.New("disk full")
+	syncFile = func(*os.File) error { return full }
+	t.Cleanup(func() { syncFile = (*os.File).Sync })
+	entry := Entry{Repo: "https://github.com/org/repo", Releases: []Release{r}}
+	_, _, err := s.Download(t.Context(), "game", r.Version, entry)
+	if !errors.Is(err, full) || errors.Is(err, ErrRejected) {
+		t.Fatal(err)
+	}
+	syncFile = (*os.File).Sync
+	if _, _, err := s.Download(t.Context(), "game", r.Version, entry); err != nil {
+		t.Fatal(err)
 	}
 }

@@ -87,9 +87,11 @@ KB7. Base Camp's processes (`Base Camp.exe`, `BaseCamp.UI.exe`,
 `BaseCamp.Service.exe`, `MountainDisplayPadWorker.exe`, `Makalu Monitor.exe`)
 make it let go. On Windows' lock notice the loop sends the panel black,
 then the lock picture fitted to 800 x 240 (as Base Camp did, capture 63);
-on the unlock notice the panel black and the key images again. A pad that
-does not answer the start within 2 s is started
-again after 5 s; nothing else is sent to it meanwhile.
+on the unlock notice the panel black and the key images again. Commander
+waits up to 2 s for the start reply. If the first start gets no answer,
+Commander closes the pad and sends the same start 1 s later. If that try
+also gets no answer, the window shows "Not responding". Further tries
+are 5 s apart. Commander sends only the start until the pad answers.
 
 ### Window and texts (approved)
 
@@ -148,9 +150,8 @@ the KB7's size).
   profile sends all twelve. A key whose picture cannot be drawn goes black
   and the others are sent.
 - An image the DisplayPad does not take within 2 s shows "Pictures failed"
-  and closes it; it is started again after 5 s, as after a start without an
-  answer. Nothing is sent when Commander stops: the keys keep their last
-  pictures.
+  and closes the pad. Commander tries again after 5 s. When Commander
+  stops, the keys keep their last pictures.
 - Base Camp counts as running when one of its five programs runs;
   `BaseCamp.Service.exe` is the program of its service.
 

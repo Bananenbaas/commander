@@ -26,14 +26,15 @@ const preferences = "backup/plugin-icons/"
 var errUnsafe = errors.New("Commander doesn't use it")
 
 type Store struct {
-	Archive   *Archive
-	Forget    func(string, bool) error
-	CheckMove func(string) error
-	Dir       string
-	Source    Source
-	Now       func() time.Time
-	Logf      func(string, ...any)
-	IconOK    func([]byte) bool
+	Archive     *Archive
+	Forget      func(string, bool) error
+	CheckMove   func(string) error
+	Fingerprint func(string) (string, error)
+	Dir         string
+	Source      Source
+	Now         func() time.Time
+	Logf        func(string, ...any)
+	IconOK      func([]byte) bool
 }
 
 func New(dir, version string, now func() time.Time, logf func(string, ...any)) Store {
