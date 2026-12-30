@@ -179,19 +179,27 @@ func inside(dir, rel string) (string, error) {
 		return "", notThere(shortPath(rel))
 	}
 	if err != nil {
-		return "", err
+		return "", unreadable(rel, err)
 	}
 	if !within(realDir, real) {
 		return "", fmt.Errorf("%q is outside the plugin's folder", shortPath(rel))
 	}
 	fi, err := os.Stat(real)
 	if err != nil {
-		return "", err
+		return "", unreadable(rel, err)
 	}
 	if fi.IsDir() {
 		return "", fmt.Errorf("%q is not a file", shortPath(rel))
 	}
 	return p, nil
+}
+
+func unreadable(rel string, err error) error {
+	var at *fs.PathError
+	if errors.As(err, &at) {
+		err = at.Err
+	}
+	return fmt.Errorf("%q cannot be read: %w", shortPath(rel), err)
 }
 
 type notThere string
