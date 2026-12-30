@@ -31,10 +31,10 @@
     });
   }
 
-  function put(state, list, ids) {
+  function put(o, state, list, ids) {
     LISTS[list].parts.forEach(function (part) {
       if (Array.isArray(state[part])) {
-        state[part] = placed(state[part], ids, idOf);
+        o.takeOrder(state, part, placed(state[part], ids, idOf));
       }
     });
   }
@@ -52,7 +52,7 @@
     var waits = {};
 
     function show(list, ids) {
-      put(o.state(), list, ids);
+      put(o, o.state(), list, ids);
       settle(o.state(), list);
       o.settled();
     }
@@ -94,7 +94,7 @@
       },
       hold: function (state) {
         Object.keys(waits).forEach(function (list) {
-          put(state, list, waits[list].ids);
+          put(o, state, list, waits[list].ids);
         });
         return state;
       }

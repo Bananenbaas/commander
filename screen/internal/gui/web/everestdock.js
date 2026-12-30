@@ -355,7 +355,7 @@
 
     function saveEnded(res, settings) {
       if (res.ok) {
-        o.board().dockSettings = Object.assign({ saved: true }, settings);
+        api.takeDockSettings(DEVICE, Object.assign({ saved: true }, settings));
         ed.draft = null;
         ed.waits = res.sent ? "" : res.connected ? "dock" : "device";
         ed.note = res.sent ? "Saved to " + api.names.inSentence(DEVICE) + "." : res.connected ? SAYS.saved : api.savedLater(DEVICE);

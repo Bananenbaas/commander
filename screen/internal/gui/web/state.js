@@ -197,6 +197,48 @@
       return !!state() && state().phase === "applying";
     }
 
+    function takeModules(modules) {
+      if (state()) {
+        state().modules = modules;
+      }
+    }
+
+    function takePlugins(list) {
+      state().plugins = Array.isArray(list) ? list : [];
+    }
+
+    function takePluginUpdates(updates) {
+      state().pluginUpdates = updates;
+    }
+
+    function takeDeviceUpdate(from, id, update) {
+      from[id].update = update;
+    }
+
+    function takeOrder(from, part, items) {
+      from[part] = items;
+    }
+
+    function takePlaces(device, changes, version) {
+      device.moved(state(), changes, version);
+    }
+
+    function partOf(id) {
+      return (state() || {})[id] || {};
+    }
+
+    function takeZones(id, zones) {
+      partOf(id).zones = zones;
+    }
+
+    function takeLighting(id, profile, lighting) {
+      partOf(id).profiles[profile] = lighting;
+    }
+
+    function takeDockSettings(id, settings) {
+      partOf(id).dockSettings = settings;
+    }
+
     return {
       profiles: profiles,
       games: games,
@@ -222,7 +264,16 @@
       progress: progress,
       withoutProgress: withoutProgress,
       reloading: reloading,
-      working: working
+      working: working,
+      takeModules: takeModules,
+      takePlugins: takePlugins,
+      takePluginUpdates: takePluginUpdates,
+      takeDeviceUpdate: takeDeviceUpdate,
+      takeOrder: takeOrder,
+      takePlaces: takePlaces,
+      takeZones: takeZones,
+      takeLighting: takeLighting,
+      takeDockSettings: takeDockSettings
     };
   }
 

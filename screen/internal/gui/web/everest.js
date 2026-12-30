@@ -451,7 +451,7 @@
 
     function saveEnded(res, args) {
       if (res.ok) {
-        board().profiles[args.profile] = args.lighting;
+        api.takeLighting(DEVICE, args.profile, args.lighting);
         pg.draft = null;
         pg.waits = !res.sent;
         pg.note = res.sent ? "Saved to " + names.inSentence(DEVICE) + "." : api.savedLater(DEVICE);

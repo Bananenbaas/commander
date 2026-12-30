@@ -64,8 +64,8 @@
       var key = "device:" + m.id;
       requests.setLead(key, "Could not save");
       run(key, "setDevice", { id: m.id, on: on }, function (res) {
-        if (res && Array.isArray(res.modules) && api.state()) {
-          api.state().modules = res.modules;
+        if (res && Array.isArray(res.modules)) {
+          api.takeModules(res.modules);
         }
         if (res && res.ok === false) {
           setNote(key, str(res.error), true);

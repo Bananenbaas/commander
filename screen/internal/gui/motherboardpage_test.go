@@ -82,6 +82,7 @@ function make() {
   pg = window.CommanderPages.motherboard.create({
     el: el,
     state: function () { state.motherboard.held = held; return state; },
+    takeZones: function (id, zones) { state[id].zones = zones; },
     names: { bare: function () { return "board"; }, inSentence: function () { return "the board"; } },
     tabBar: function () { return el("div"); },
     problemNotice: function () { return el("div", "problem"); },

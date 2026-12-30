@@ -35,6 +35,11 @@ What the scripts of the window need you to know. Scripts without a section here 
 - `progress` gives nothing while Commander isn't working on the keyboard or hasn't said how far it is.
 - `withoutProgress` is the state as text, without what only says how far the work is and without the battery. When two states are the same in it, no page has to read anything again.
 - `buttonTargets` has the devices a button can be copied or moved to, with their game profiles: the KB7's profiles as the row above its grid names them, and Desktop and the game profiles for each other device with buttons.
+- Commander's answer to a save comes before the next state. The functions that start with `take` put what the answer says into the state, so every page shows it at once. No other script writes into the state.
+- `takeOrder` gets the state it writes into. A new order is there before Commander has answered, and goes back when Commander refuses it. A state that comes while the order is being saved gets the new order before it becomes the state.
+- `takeDeviceUpdate` writes into the state that the card was drawn from. When a newer state has come since, that one stays as it is.
+- `takePlaces` lets the device's own script say what a move changes, because only that script knows where its places stand in the state.
+- `takeZones`, `takeLighting`, and `takeDockSettings` get the id of the device that was saved. Its part of the state has the same name.
 
 ## wording.js
 

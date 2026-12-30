@@ -475,7 +475,7 @@
     }
 
     function keepSaved(list) {
-      board().zones = saved().map(function (z) {
+      api.takeZones(DEVICE, saved().map(function (z) {
         var draft = pg.drafts[z.id] || {};
         var sent = list.filter(function (s) {
           return s.id === z.id;
@@ -486,7 +486,7 @@
           }
         });
         return Object.assign({}, z, sent);
-      });
+      }));
     }
 
     function saveEnded(res, list) {

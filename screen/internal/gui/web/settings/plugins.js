@@ -83,7 +83,7 @@
         holding: !!(api.state().pluginUpdates || {}).holding,
         current: function () { return api.state().pluginUpdates; },
         receive: function (result) {
-          api.state().pluginUpdates = result;
+          api.takePluginUpdates(result);
           if (Array.isArray(result.installed)) {
             receivePlugins(result.installed);
           }

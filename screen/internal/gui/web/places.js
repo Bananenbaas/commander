@@ -431,7 +431,7 @@
       saving = { base: was };
       saving.ends = saves.send("saveProfilePlaces", args, function (res) {
         if (res.ok) {
-          o.device.moved(o.state(), args.places, res.version);
+          o.takePlaces(o.device, args.places, res.version);
           arrive(mine);
           note = "";
           put(draft ? draft.slots : sent);

@@ -1307,7 +1307,7 @@
   var rowTips = window.CommanderRowTips.create(nav, el);
 
   var rowOrder = window.CommanderRowOrder.create({ nav: nav, el: el, call: call, plainError: plainError, quiet: rowTips.quiet, redraw: renderNav,
-    state: function () { return app.state; },
+    state: function () { return app.state; }, takeOrder: told.takeOrder,
     note: function (list, text) {
       setNote("order:" + list, text, !!text);
       syncNotes();
@@ -1495,7 +1495,7 @@
   var places = window.CommanderPlaces.create({
     device: kb7Buttons.places(call), el: el, call: call, save: calls.save, plainError: plainError, names: NAMES,
     onDirtyChange: onDirtyChange, whenSaved: whenSaved, render: render, readState: readState, games: deviceProfiles, added: profileMade,
-    state: function () { return app.state; },
+    state: function () { return app.state; }, takePlaces: told.takePlaces,
     isSaving: function () { return !!app.savingAll; },
     active: function () { return keyboard().connected ? keyboard().profile : -1; },
     shown: function () { return { place: app.kb7Free < 0 ? app.kb7Profile : app.kb7Free, isFree: app.kb7Free >= 0 }; },
@@ -2524,11 +2524,7 @@
     el: el, str: str, button: button, noteLine: noteLine, run: run, render: render, moduleOf: moduleOf,
     deviceName: deviceName,
     busy: requests.isBusy, clearNote: requests.clearNote, setLead: requests.setLead,
-    onModules: function (modules) {
-      if (app.state) {
-        app.state.modules = modules;
-      }
-    },
+    onModules: told.takeModules,
     onTyped: function () {
       if (app.leaving && !app.savingAll && dirtyEditors().length === 0) {
         app.leaving = null;
@@ -2557,6 +2553,7 @@
       state: function () {
         return app.state;
       },
+      takeZones: told.takeZones, takeLighting: told.takeLighting, takeDockSettings: told.takeDockSettings,
       active: activeGameId, onPopup: closing.onPopup, keepEditing: keepEditing,
       profiles: deviceProfiles, targets: buttonTargets,
       plugins: plugins,
@@ -2726,7 +2723,7 @@
   }
 
   function receivePlugins(list) {
-    app.state.plugins = Array.isArray(list) ? list : [];
+    told.takePlugins(list);
     requests.forget(function (key) {
       return key.startsWith("plugin:") && !app.state.plugins.some(function (p) { return p && "plugin:" + p.id === key; });
     });
@@ -2736,7 +2733,7 @@
     el: el, str: str, call: call, render: render, requests: requests, plainError: plainError, plainText: plainText,
     names: NAMES, moduleOf: moduleOf, head: head, tabBar: tabBar, attention: attention, sidebarDevices: sidebarDevices,
     setSettings: setSettings, loadSettings: loadSettings, failEnd: failEnd,
-    plugins: plugins, receivePlugins: receivePlugins, pluginUpdates: window.CommanderPluginUpdates, deviceUpdates: window.CommanderDeviceUpdates,
+    plugins: plugins, receivePlugins: receivePlugins, takeModules: told.takeModules, takePluginUpdates: told.takePluginUpdates, pluginUpdates: window.CommanderPluginUpdates, deviceUpdates: window.CommanderDeviceUpdates,
     state: function () { return app.state; },
     settings: function () { return app.settings; },
     settingsError: function () { return app.settingsError; },
@@ -2775,7 +2772,7 @@
       el: el, str: str, head: head, button: button, run: run, noteLine: noteLine, setNote: setNote, notes: requests.notes,
       listed: listed, plugins: plugins, setUpdate: setUpdate, notChecked: NOT_CHECKED, call: call, render: render,
       current: function () { return app.state.pluginUpdates; },
-      receive: function (result) { app.state.pluginUpdates = result; }
+      receive: told.takePluginUpdates, takeDeviceUpdate: told.takeDeviceUpdate
     });
   }
 

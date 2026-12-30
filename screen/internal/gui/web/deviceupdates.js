@@ -74,7 +74,7 @@
   function append(out, state, listed, ui) {
     if (listed("kb7") && state.kb7) {
       ui.take = function (result) {
-        state.kb7.update = result;
+        ui.takeDeviceUpdate(state, "kb7", result);
       };
       out.push(ui.section(page(state.kb7.update || {}, ui)));
     }
