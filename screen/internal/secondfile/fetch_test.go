@@ -279,3 +279,24 @@ func TestByItself(t *testing.T) {
 		}
 	}
 }
+
+func TestTheRightFileThatCameDuringTheDownloadStays(t *testing.T) {
+	for name, there := range map[string]string{"nothing": "", "a wrong file": "half"} {
+		t.Run(name, func(t *testing.T) {
+			b := newBench(t)
+			if there != "" {
+				b.write(t, ownName, there)
+			}
+			b.o.Client = afterIt{b.client, func() { b.write(t, ownName, ownData) }}
+			b.rename = func(from, to string) error {
+				t.Errorf("%s became %s", from, to)
+				return os.Rename(from, to)
+			}
+			if got := b.Fetch(t.Context()); got != Fetched {
+				t.Errorf("Fetch = %q\n%s", got, b.log)
+			}
+			b.holds(t, map[string]string{ownName: ownData})
+			noted(t)
+		})
+	}
+}

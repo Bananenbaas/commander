@@ -67,8 +67,11 @@ earlier release; see "The second program in a release" in
   old `commander.exe` is gone: until then another user of the PC can still run it. A program
   that isn't installed and has no `config` folder does it only at a start that ends an
   update, because two versions can stand in one Downloads folder.
-- While fetching, a rename or a removal is tried again for 5 s: a scanner often holds a new
-  file for a moment. `Tidy` tries once, and the next start tries again.
+- While fetching, a look, a rename or a removal is tried again for 5 s: a scanner often
+  holds a file for a moment. `Tidy` tries once, and the next start tries again.
+- A file that still can't be read after that is left as it is, and nothing is downloaded:
+  it can be the right one. After the download Commander looks once more, and removes or
+  renames only a file that it could read and that has another SHA-256.
 - At most 32 notes. The oldest of another folder goes first.
 
 `stop_test.go` here and `secondfile_stop_windows_test.go` in `cmd/commander` end a process at

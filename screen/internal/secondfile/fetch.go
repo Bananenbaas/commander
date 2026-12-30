@@ -28,7 +28,6 @@ const (
 var (
 	errNotSaved = errors.New("not saved")
 	errGone     = errors.New("gone after the download")
-	errHeld     = errors.New("another program holds it")
 )
 
 func (f *File) Fetch(ctx context.Context) Outcome {
@@ -36,18 +35,25 @@ func (f *File) Fetch(ctx context.Context) Outcome {
 	if isLocked {
 		defer f.o.Unlock()
 	}
-	switch state := f.Look(); {
-	case state == Ready:
-		return Fetched
+	switch {
 	case !f.usable():
 		f.o.Logf("there is no second file to fetch")
 		return Failed
+	case !isLocked && f.Look() == Ready:
+		return Fetched
 	case !isLocked:
 		return Busy
 	}
 	ctx, cancel := context.WithTimeout(ctx, f.fetchLimit)
 	defer cancel()
-	if err := f.get(ctx, f.o.Version, f.own); err != nil {
+	state, err := f.lookPatiently(ctx, f.own)
+	if state == Ready {
+		return Fetched
+	}
+	if err == nil {
+		err = f.get(ctx, f.o.Version, f.own)
+	}
+	if err != nil {
 		f.o.Logf("%s is not fetched: %v", f.own.Name, err)
 		return outcomeOf(err)
 	}
@@ -71,13 +77,10 @@ func outcomeOf(err error) Outcome {
 }
 
 func (f *File) afterwards(ctx context.Context) Outcome {
-	state := Unreadable
-	_ = f.patiently(ctx, func() error {
-		if state = f.Look(); state == Unreadable {
-			return errHeld
-		}
-		return nil
-	})
+	state, err := f.lookPatiently(ctx, f.own)
+	if err != nil {
+		f.o.Logf("after the download: %v", err)
+	}
 	switch state {
 	case Ready:
 		return Fetched
@@ -109,14 +112,18 @@ func (f *File) WithUpdate(ctx context.Context, tag string, sums []byte) {
 		f.o.Logf("%s has another sum in %s than in this Commander, so it stays as it is", s.Name, tag)
 		return
 	}
-	if f.look(s) == Ready {
+	ctx, cancel := context.WithTimeout(ctx, f.updateLimit)
+	defer cancel()
+	state, err := f.lookPatiently(ctx, s)
+	if state == Ready {
 		f.o.Logf("%s is unchanged in %s", s.Name, tag)
 		return
 	}
-	f.o.Logf("downloading %s", s.Name)
-	ctx, cancel := context.WithTimeout(ctx, f.updateLimit)
-	defer cancel()
-	if err := f.get(ctx, tag, s); err != nil {
+	if err == nil {
+		f.o.Logf("downloading %s", s.Name)
+		err = f.get(ctx, tag, s)
+	}
+	if err != nil {
 		f.o.Logf("the update to %s goes on without %s: %v", tag, s.Name, err)
 		return
 	}
@@ -140,29 +147,33 @@ func (f *File) get(ctx context.Context, tag string, s update.Second) error {
 	case isAboutTheFile:
 		err = notSaved(err)
 	case err == nil:
-		err = f.place(ctx, download, path)
-	}
-	if err == nil {
-		if ferr := forget(download); ferr != nil {
-			f.o.Logf("the note of a download stays: %v", ferr)
-		}
-		return nil
+		err = f.place(ctx, s, download)
 	}
 	if rerr := remove(download); rerr != nil {
 		f.o.Logf("the download of %s is left for the next start: %v", s.Name, rerr)
-		return err
+	} else if ferr := forget(download); ferr != nil {
+		f.o.Logf("the note of a download stays: %v", ferr)
 	}
-	return errors.Join(err, forget(download))
+	return err
 }
 
-func (f *File) place(ctx context.Context, download, path string) error {
+func (f *File) place(ctx context.Context, s update.Second, download string) error {
+	path := f.path(s.Name)
+	state, err := f.lookPatiently(ctx, s)
+	if err != nil {
+		return err
+	}
+	if state == Ready {
+		f.o.Logf("%s came by another way during the download", s.Name)
+		return nil
+	}
 	if err := f.clear(ctx, path); err != nil {
 		return notSaved(err)
 	}
 	if err := f.note(path); err != nil {
 		return notSaved(err)
 	}
-	err := f.patiently(ctx, func() error { return f.rename(download, path) })
+	err = f.patiently(ctx, func() error { return f.rename(download, path) })
 	if err == nil {
 		return nil
 	}
@@ -195,6 +206,18 @@ func (f *File) clear(ctx context.Context, path string) error {
 	}
 	f.o.Logf("Commander didn't make the file %s, so it is kept as %s", path, aside)
 	return nil
+}
+
+func (f *File) lookPatiently(ctx context.Context, s update.Second) (State, error) {
+	state := Unreadable
+	err := f.patiently(ctx, func() (err error) {
+		state, err = lookAt(f.path(s.Name), s.Sum)
+		return err
+	})
+	if err != nil {
+		return state, notSaved(fmt.Errorf("%s can't be read: %w", s.Name, err))
+	}
+	return state, nil
 }
 
 func (f *File) patiently(ctx context.Context, try func() error) error {

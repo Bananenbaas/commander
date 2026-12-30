@@ -93,13 +93,9 @@ func (f *File) Look() State {
 	case f.o.Exe == "":
 		return Unreadable
 	}
-	return f.look(f.own)
-}
-
-func (f *File) look(s update.Second) State {
-	state, err := lookAt(f.path(s.Name), s.Sum)
+	state, err := lookAt(f.path(f.own.Name), f.own.Sum)
 	if err != nil {
-		f.o.Logf("%s can't be read: %v", s.Name, err)
+		f.o.Logf("%s can't be read: %v", f.own.Name, err)
 	}
 	return state
 }
