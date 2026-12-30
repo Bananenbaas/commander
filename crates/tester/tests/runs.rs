@@ -407,6 +407,32 @@ fn dynamic_lighting_holds_the_test_until_it_is_off() {
 }
 
 #[test]
+fn a_part_that_cannot_be_read_holds_the_test_until_it_can() {
+    let keyboard = keyboard([1, 3]);
+    keyboard.hides_its_lamps();
+    let bench = Bench::with(&keyboard);
+    let (computer, device) = (bench.computer.clone(), keyboard.clone());
+    let ended = bench.test(move |number, screen| {
+        if number == FIRST_COLOR || number == FIRST_COLOR + 1 {
+            assert!(screen.contains(
+                "The test couldn't check whether Dynamic Lighting is on in Windows, so nothing \
+                 is sent. Press Enter to try again."
+            ));
+            assert_eq!(device.steps(), 0);
+        }
+        if number == FIRST_COLOR + 1 {
+            device.has_lamps();
+            computer.sets_lighting(None, Setting::Off);
+        }
+        yes(screen)
+    });
+    assert_eq!((ended.code, colors(&keyboard)), (0, COLORS));
+    let line = "Dynamic Lighting in Windows: couldn't be checked (part of the device couldn't be \
+                read)\n";
+    assert!(bench.report().contains(line));
+}
+
+#[test]
 fn dynamic_lighting_that_is_not_set_holds_the_test_once() {
     let keyboard = keyboard([1, 3]);
     keyboard.has_lamps();

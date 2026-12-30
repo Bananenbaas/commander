@@ -94,6 +94,7 @@ pub enum Failure {
     NoAnswer,
     CutOff,
     NotSupported,
+    Unreadable,
     Code(u32),
 }
 

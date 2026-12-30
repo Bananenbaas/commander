@@ -95,6 +95,7 @@ pub(crate) fn failure(failure: Failure) -> String {
         Failure::NoAnswer => "no answer".into(),
         Failure::CutOff => "cut off".into(),
         Failure::NotSupported => "not supported".into(),
+        Failure::Unreadable => "part of the device couldn't be read".into(),
         Failure::Code(code) => format!("Windows error {code}"),
     }
 }

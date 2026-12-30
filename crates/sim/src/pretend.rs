@@ -48,7 +48,7 @@ pub(crate) struct State {
     answer: Vec<u8>,
     answer_before: Vec<u8>,
     inputs: VecDeque<Vec<u8>>,
-    lamps: bool,
+    lamps: Option<Option<Reports>>,
     gone: bool,
     busy: bool,
     pub(crate) let_go: bool,
@@ -81,7 +81,7 @@ impl Pretend {
             answer: Vec::new(),
             answer_before: Vec::new(),
             inputs: VecDeque::new(),
-            lamps: false,
+            lamps: None,
             gone: false,
             busy: false,
             let_go: false,
@@ -169,7 +169,14 @@ impl Pretend {
     }
 
     pub fn has_lamps(&self) {
-        self.0.state().lamps = true;
+        self.0.state().lamps = Some(Some(Reports {
+            usage: LAMP_ARRAY,
+            ..Reports::default()
+        }));
+    }
+
+    pub fn hides_its_lamps(&self) {
+        self.0.state().lamps = Some(None);
     }
 
     pub(crate) fn usb(&self) -> UsbId {
@@ -181,18 +188,15 @@ impl Pretend {
         if state.gone {
             return Vec::new();
         }
-        let entry = |place: String, interface, reports: &Reports| {
+        let entry = |place: String, interface, reports: Option<Reports>| {
             let mut listed = Listed::new(Place::new(place), state.usb, (Some(interface), None));
-            listed.reports = Some(reports.clone());
+            listed.reports = reports;
             listed
         };
-        let mut all = vec![entry(place.into(), state.interface, &state.reports)];
-        if state.lamps {
-            let lamps = Reports {
-                usage: LAMP_ARRAY,
-                ..Reports::default()
-            };
-            all.push(entry(format!("{place} lamps"), LAMP_INTERFACE, &lamps));
+        let itself = Some(state.reports.clone());
+        let mut all = vec![entry(place.into(), state.interface, itself)];
+        if let Some(lamps) = state.lamps.clone() {
+            all.push(entry(format!("{place} lamps"), LAMP_INTERFACE, lamps));
         }
         all
     }

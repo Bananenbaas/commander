@@ -28,7 +28,7 @@ pub struct Lighting {
 pub(crate) struct Watch {
     system: Arc<dyn System>,
     programs: [&'static [Program]; 2],
-    lamps: Vec<Place>,
+    lamps: Result<Vec<Place>, Failure>,
     not_set_is_off: Arc<AtomicBool>,
 }
 
@@ -36,7 +36,7 @@ impl Watch {
     pub(crate) fn new(
         system: &Arc<dyn System>,
         programs: [&'static [Program]; 2],
-        lamps: Vec<Place>,
+        lamps: Result<Vec<Place>, Failure>,
         not_set_is_off: &Arc<AtomicBool>,
     ) -> Self {
         Self {
@@ -54,7 +54,9 @@ impl Watch {
         if !found.is_empty() {
             return Err(InUse::Programs(found));
         }
-        for lighting in lighting(&*self.system, &self.lamps) {
+        let lamps = self.lamps.as_ref();
+        let lamps = lamps.map_err(|&why| InUse::UnknownLighting(why))?;
+        for lighting in lighting(&*self.system, lamps) {
             let lighting = lighting.map_err(InUse::UnknownLighting)?;
             match lighting.counts() {
                 Setting::Off => {}
@@ -76,13 +78,15 @@ impl Lighting {
     }
 }
 
-pub(crate) fn lamps(listed: &[Listed], usb: UsbId) -> Vec<Place> {
-    let is_a_lamp = |one: &&Listed| {
-        let reports = one.reports.as_ref();
-        one.usb == usb && reports.is_some_and(|reports| reports.usage.0 == LAMP_ARRAY_PAGE)
-    };
-    let lamps = listed.iter().filter(is_a_lamp);
-    lamps.map(|one| one.place().clone()).collect()
+pub(crate) fn lamps(listed: &[Listed], usb: UsbId) -> Result<Vec<Place>, Failure> {
+    let mut lamps = Vec::new();
+    for one in listed.iter().filter(|one| one.usb == usb) {
+        let reports = one.reports.as_ref().ok_or(Failure::Unreadable)?;
+        if reports.usage.0 == LAMP_ARRAY_PAGE {
+            lamps.push(one.place().clone());
+        }
+    }
+    Ok(lamps)
 }
 
 pub(crate) fn lighting(

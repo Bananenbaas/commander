@@ -10,6 +10,7 @@ use hid::{
     Course, Failure, InUse, Lease, Lighting, NotOpened, Opened, Pace, Port, Program, ReadOnly,
     ReadWrite, Reports, SendError, Series, Setting, Stop, Unfinished,
 };
+use model::UsbId;
 use sim::{Computer, Pretend};
 use toy::{DEVICE, Group, Says, answered, firmware, reading, show, yes};
 
@@ -246,6 +247,42 @@ fn dynamic_lighting_holds_a_device_with_lamps() {
         let refused = open(&lease(&computer), Group::Look).err();
         assert_eq!(refused, expected.map(NotOpened::InUse), "{all:?} {this:?}");
     }
+}
+
+#[test]
+fn a_part_of_the_device_that_cannot_be_read_may_be_a_lamp() {
+    let mouse = mouse();
+    let computer = computer(&mouse);
+    let unknown = InUse::UnknownLighting(Failure::Unreadable);
+    mouse.hides_its_lamps();
+    assert_eq!(
+        computer.devices().lighting(DEVICE),
+        Err(Failure::Unreadable)
+    );
+    let lease = lease(&computer);
+    lease.take_not_set_as_off();
+    let refused = open(&lease, Group::Look).err();
+    assert_eq!(refused, Some(NotOpened::InUse(unknown)));
+    assert_eq!((mouse.open_handles(), mouse.steps()), (0, 0));
+    computer.starts("RazerAppEngine.exe");
+    let refused = open(&lease, Group::Look).err();
+    assert_eq!(refused, Some(NotOpened::InUse(synapse())));
+    computer.ends("RazerAppEngine.exe");
+    mouse.has_lamps();
+    computer.sets_lighting(None, Setting::Off);
+    assert!(open(&lease, Group::Look).is_ok());
+}
+
+#[test]
+fn a_part_of_another_device_that_cannot_be_read_does_not_count() {
+    let other = UsbId {
+        product: 2,
+        ..DEVICE
+    };
+    let (mouse, other) = (mouse(), Pretend::new(other, 3, Reports::default()));
+    other.hides_its_lamps();
+    let computer = Computer::new(&[mouse, other]);
+    assert!(asking(&computer).ask(&firmware()).is_ok());
 }
 
 #[test]

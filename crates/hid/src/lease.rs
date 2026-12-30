@@ -80,7 +80,7 @@ impl Devices {
     }
 
     pub fn lighting(&self, usb: UsbId) -> Result<Vec<Lighting>, Failure> {
-        let lamps = lamps(&self.list()?, usb);
+        let lamps = lamps(&self.list()?, usb)?;
         lighting(&*self.system, &lamps).collect()
     }
 

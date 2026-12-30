@@ -90,7 +90,9 @@ stop, and `open` looks before it opens anything. A family can't leave that out.
 - **Dynamic Lighting in Windows**, for a device that has a collection for it
   (usage page `0059`). What is set for the device goes before what is set for all.
   "Not set" for both counts as on, with a name of its own.
-- A list or a setting that can't be read counts as in use.
+- A list or a setting that can't be read counts as in use. So does a device with a
+  collection that can't be read, as that one could be for Dynamic Lighting. The
+  collections are listed again at each `open`.
 
 `Lease::without` adds programs to that list, for this lease. The tester gives it
 every program for lights that it knows.
