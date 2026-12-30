@@ -79,9 +79,10 @@ func TestSwitchingReachesThePages(t *testing.T) {
 		},
 		"app.js": {
 			`follow: "Could not save",`,
-			"atRest: atRest, targets: buttonTargets, plugins: plugins, games: gameProfileNames,",
+			"plugins: plugins, targets: buttonTargets, games: gameProfileNames,",
 			"games: gameProfileNames\n",
 		},
+		"kb7tabs.js":    {"atRest: atRest, targets: o.targets, plugins: plugins, games: o.games,"},
 		"state.js":      {`var names = [str(desk.name) || "Desktop"];`},
 		"displaypad.js": {"games: api.games,"},
 	} {

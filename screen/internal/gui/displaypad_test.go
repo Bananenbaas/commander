@@ -143,10 +143,9 @@ func TestGameProfileDeviceRows(t *testing.T) {
 			t.Errorf("the device rows make a %s", control)
 		}
 	}
-	app := page(t, "app.js")
 	// The rows ask the sidebar: a device whose module is off is not in it.
-	if !strings.Contains(app, "listed: listed") {
-		t.Error("app.js does not hand listed to the game profiles")
+	if !strings.Contains(page(t, "gamepage.js"), "listed: o.listed") || !strings.Contains(page(t, "app.js"), "games: games, listed: listed,") {
+		t.Error("app.js and gamepage.js do not hand listed to the game profiles")
 	}
 	onceIn(t, "state.js", "function listed(id) {")
 	// No literal of games.js names one of these devices: their names come
@@ -263,24 +262,24 @@ func TestDisplayPadUsesTheButtonsPage(t *testing.T) {
 // it is connected come with the state and decide its row and mark, and its
 // page is the one displaypad.js registers.
 func TestSidebarListsTheDisplayPad(t *testing.T) {
-	app := page(t, "app.js")
+	app := page(t, "app.js") + inCreate(t, "modulepages.js")
 	for _, want := range []string{
-		`} else if (moduleOf(page) && listed(page)) {`,
-		"modulePgs[id] = pages[id].create(pageApi());",
+		`return !!moduleOf(page) && o.listed(page);`,
+		"modulePgs[id] = pages[id].create(o.api());",
 		`label: m ? str(m.name) : id`,
 		"pg.stopRecording();",
 		"buttons: window.CommanderButtonPage",
 		"var out = head(name, pg.lead());",
 	} {
 		if !strings.Contains(app, want) {
-			t.Errorf("app.js lacks %s", want)
+			t.Errorf("app.js and modulepages.js lack %s", want)
 		}
 	}
 	onceIn(t, "sidebar.js", `return deviceRow(id, deviceName(id), markOf(id));`)
-	// No device module is named in app.js or the sidebar.
+	// No device module is named in app.js, modulepages.js, or the sidebar.
 	for _, named := range []string{`"displaypad"`, `"DisplayPad"`, "padListed", "padPg"} {
 		if strings.Contains(app+page(t, "sidebar.js"), named) {
-			t.Errorf("app.js or sidebar.js still names %s", named)
+			t.Errorf("app.js, modulepages.js, or sidebar.js still names %s", named)
 		}
 	}
 	html := page(t, "index.html")

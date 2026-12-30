@@ -39,17 +39,17 @@ func TestKB7ModuleTexts(t *testing.T) {
 // devices, as every other device: its sidebar item, its page, its place
 // among the button targets and its row on a game profile's page.
 func TestKB7ShowsOnlyWhileListed(t *testing.T) {
-	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n") + inCreate(t, "pages.js") + inCreate(t, "drawing.js")
 	for _, want := range []string{
 		// Its page, and the page the window falls back to.
-		"} else if (page === \"kb7\" && listed(\"kb7\")) {\n      out = kb7Page();",
+		"var shown = stateNow() ? pages.find(function (p) { return p.takes(page); }) : null;",
 		// Settings as the page fallen back to opens on the tab Devices.
-		"app.page = homePage();\n    if (app.page === \"settings\") {\n      settingsPage.open(\"devices\");\n    }",
-		"goHome();\n      renderMain();\n      return;",
-		"var rows = sidebarDevices.shown();\n    return rows.indexOf(\"kb7\") >= 0 ? \"kb7\" : rows[0] || \"settings\";",
+		"shown.page = homePage();\n    if (shown.page === \"settings\") {\n      o.openSettings(\"devices\");\n    }",
+		"o.goHome();\n      renderMain();\n      return;",
+		"var rows = o.rows();\n    return rows.indexOf(\"kb7\") >= 0 ? \"kb7\" : rows[0] || \"settings\";",
 	} {
 		if !strings.Contains(app, want) {
-			t.Errorf("app.js lacks %s", want)
+			t.Errorf("app.js, pages.js, and drawing.js lack %s", want)
 		}
 	}
 	// The sidebar: the KB7's row as that of every device, and a line while
@@ -77,11 +77,9 @@ func TestKB7ShowsOnlyWhileListed(t *testing.T) {
 	}
 	// The KB7's page comes before the device modules' pages, which would
 	// take it for one of theirs.
-	if strings.Index(app, `} else if (page === "kb7" && listed("kb7")) {`) > strings.Index(app, "} else if (moduleOf(page) && listed(page)) {") {
-		t.Error("app.js routes the KB7's page after the device modules' pages")
-	}
-	if strings.Contains(app, `app.page = "kb7";`+"\n      out = kb7Page();") {
-		t.Error("app.js still falls back to the KB7's page whatever the state")
+	onceIn(t, "kb7page.js", `return page === "kb7" && o.listed("kb7");`)
+	if !strings.Contains(app, "var pages = [kb7Page, gamePages, mousePage, modulePages,") {
+		t.Error("app.js asks the KB7's page after the device modules' pages")
 	}
 
 	games := strings.ReplaceAll(page(t, "games.js"), "\r\n", "\n")

@@ -2,6 +2,40 @@
 
 What the scripts of the window need you to know. Scripts without a section here still say it in comments.
 
+## The pages
+
+- `app.js` has one list of pages: the KB7, the game profiles, the G703, the device modules, Settings, and Updates. `app.js`, `pages.js`, and `drawing.js` never say what a page does; they ask all of them, in that order, and a page leaves out what it has nothing to say on. The order is also that of the names in the save bar and of the saves.
+- `takes` and `draw` are the only answers that every page has.
+
+  | Answer | When it's asked | Who gives it |
+  |---|---|---|
+  | `start` | once, when the window opens | KB7, game profiles, G703 |
+  | `takes(page)` | to find the page to draw. When none takes it, the window goes to the page it opens on | all |
+  | `draw(page)` | at every redraw of that page; gives its parts | all |
+  | `editors()` | by the save bar (`unsaved.js`) | all but Settings and Updates |
+  | `refresh()` | when a state changed something, and when the window gets the focus: each editor reads again | KB7, game profiles, device modules |
+  | `opening(page)` | before a page that was chosen is drawn | Settings, Updates |
+  | `visited(page)` | after that | KB7 (Advanced), G703 |
+  | `focused()` | when the window gets the focus, after `refresh` | KB7 (Advanced), G703 |
+  | `before()` | just before a new state is taken; `stateCame` gets it back | G703 |
+  | `stateCame(was, readAll)` | after `refresh`. `readAll`: the window asked for the state itself | KB7 (Advanced), game profiles, G703 |
+  | `stopRecording(nodes)` | after every redraw, with what the window shows now | KB7, G703, device modules |
+  | `drawn()` | after that: a question goes with its page | KB7, game profiles, G703, Settings |
+  | `seen()` | last, and when the window is hidden or shows again | KB7 (Mixer) |
+
+## drawing.js
+
+- `renderMain` puts the open page in the window. Around it come the line of a window without an answer, that of a copy that failed, the line after a save, and the save bar.
+- The save bar is drawn once the page is in the window, because Undo looks at which page of buttons shows. After that the pages end their recordings and questions, the bar moves into a popup that asks about its own changes, and the mixer starts or stops.
+- `render` puts the focus back on the control with the same `data-key`, or on what took its place: a tab for a notice that went, the row beside a device's row, the plugin after an installed or removed one, or the place of a new KB7 profile.
+- No redraw runs during a drag, because it would take away the element that is dragged. One follows when the drag ends. `app.js` lets no redraw through before the first state and settings are in.
+
+## pages.js
+
+- Which page is open, and the one the window opens on: the KB7's while the sidebar shows its row, else the first row there, else Settings on the tab where the devices are switched on. The window falls back to it (`goHome`) when no page takes the open one.
+- `openPage` is for a page the user chose in the sidebar: it asks about unsaved changes first. `setPage` only changes which page is open; a save that fails, a game profile that got another id, and Edit on a game profile use it and draw themselves.
+- Every visit has a number, so an answer to a read of an earlier visit to the same page doesn't count (`shows`).
+
 ## frame.js
 
 - The window process itself answers `__theme` and `__height`, without a reply. `__theme` goes out only when the theme that shows changes.
@@ -37,7 +71,7 @@ What the scripts of the window need you to know. Scripts without a section here 
 
 ## unsaved.js
 
-- The save bar knows no page. `editors` in `app.js` gives it the pages, each in the same form, and the KB7 gives one for each tab with something to save. The bar asks each time it needs an answer, so nothing of it is kept.
+- The save bar knows no page. `editors` in `app.js` asks every page for its own (see "The pages"), each in the same form, and the KB7 gives one for each tab with something to save. The bar asks each time it needs an answer, so nothing of it is kept.
 - What each page answers:
   - `ed`, the page itself. `dirty` says whether it has unsaved changes, `save` promises whether the save went through, and `discard` drops the changes.
   - `label`: its name in the sentence of the bar.
@@ -78,11 +112,47 @@ What the scripts of the window need you to know. Scripts without a section here 
 - A failed choice ends in the work dialog. A refused save from the notice puts the reason under Try again.
 - The KB7 problem uses the same mark as its row in the sidebar. The page shows the advice below its tabs.
 
+## kb7tabs.js
+
+- The KB7's row of tabs, what each tab shows, and which one is open. `openTab` only remembers the tab; who calls it draws the page.
+- Buttons and Lighting show a profile (`profileEditors`), so they follow another one. Screen and Advanced are the keyboard's own and show without profiles too; Mixer follows Windows. Mixer and Advanced have nothing to save.
+- Each tab is made once, when the window opens. A redraw puts its node back in the page, so a field that is being typed in keeps its focus and text.
+- `refreshDefaults` reads the default settings again only while Advanced shows: when it opens, after a state, and when the window gets the focus.
+- The mixer asks for the volumes only while its tab shows and the window can be seen (`pollMixer`, `seen`).
+
+## kb7page.js
+
+- The KB7's page around its tabs: the heading, the notices, the row of places (`places.js`), and which profile the tabs show.
+- `shownProfile` picks that profile: one just made or gone to, also before the state lists it, then the one the user picked, the one on the keyboard, and the lowest.
+- The profile stays while something is unsaved and while the configuration folder can't be read, so no draft is lost.
+- `kb7Free` is a place without a game profile that the user chose. The page then shows its card and no tabs, until a game profile is there.
+- `openProfile` is for Edit on a game profile's page. `profileMade` shows a new profile on the tab that is open, and `added` lets the redraw put the focus on its place in the row.
+
+## pagenotices.js
+
+- The notices that a device's page puts at its top, in one form for every device (`notices.js` makes the box), and the banner for a configuration folder that can't be read.
+- `awayNotice` says that the device isn't connected only when nothing else is wrong with it (`failedLines`).
+- `work.js` is made earlier and asks for `failedLines` when it needs them.
+
+## gamepage.js
+
+- Which game profile a page is, and what happens to the window after one was saved, copied, or deleted. The page itself is `games.js`, one for all game profiles and for New.
+- A page is `desktop`, `new`, or `game:` with the id of the game profile. A save can give a game profile another id, and `gameSaved` and `gameCopied` follow it only while its page is open.
+- `idOf` keeps a page whose game profile isn't in the state while `games.js` still shows it.
+- `failedLine` tells of a copy that failed while another page was open. It goes when that page is left.
+
+## modulepages.js and mousepage.js
+
+- `modulepages.js` has the page of every device module: its heading, Rename, and the page that the device's own script registered. That page is made the first time it's opened, with what `pageApi` in `app.js` gives, and stays.
+- `mousepage.js` does the same for the G703, which isn't a page of a device module yet. The page is made when the window opens.
+- The G703 is read when its page opens, when the window gets the focus, and when Commander found or lost it or says something else about its firmware. Each read takes a moment, so another state doesn't start one. `before` keeps what `stateCame` compares with.
+- `stopRecording` also has a page that no longer shows close its popup and stop its drawing.
+
 ## sidebar.js
 
 - `renderNav` draws every row anew. `drawNavStatus` changes only the lines and the spoken state of the devices' rows, for a state in which nothing else changed.
 - A row is one button with one line. Before its name is a column for a mark, so all names start at the same edge. Devices, "New", and the rows under Commander have something in it, and the active game profile has a bar.
-- A click only says which page the user wants. `openPage` in `app.js` asks about unsaved changes and opens it. Help is no page and never the current row.
+- A click only says which page the user wants. `openPage` in `pages.js` asks about unsaved changes and opens it. Help is no page and never the current row.
 - A row says no state in words. Its popover (`rowtips.js`) does, and a screen reader hears it after the name, without the name of the device when the line starts with it. The word "active" follows the name of the active game profile in the same way.
 
 ## sidefoot.js
@@ -100,7 +170,7 @@ What the scripts of the window need you to know. Scripts without a section here 
 
 ## tabs.js
 
-- `tabBar` makes the row of tabs of every page except the KB7's, which `app.js` draws. That row has other ids, and its panel is `tabpanel`. Here each tab controls the panel with the id `tabpanel-` and the name of the row.
+- `tabBar` makes the row of tabs of every page except the KB7's, which `kb7tabs.js` draws. That row has other ids, and its panel is `tabpanel`. Here each tab controls the panel with the id `tabpanel-` and the name of the row.
 - The row has one tab stop. The arrow keys, Home, and End move between the tabs.
 - A tab with a problem has the warning triangle. Its words come twice: as the hover text of the triangle, which a screen reader skips, and as text for a screen reader only.
 - `advancedTab` leaves the tab out for a page without cards of its own while the vendor's service isn't installed.
@@ -129,7 +199,7 @@ What the scripts of the window need you to know. Scripts without a section here 
 - `settingsstate.js` holds the settings as Commander last gave them, and the error of the last read. No other script writes them. `settings` gives nothing before the first answer.
 - `takeSettings` takes the answer to a read, and to every call that answers with all the settings. It clears the error, and `changed` then sets the theme and the width of the sidebar.
 - `loadSettings` counts an answer or an error only if no answer to a later read counted before it, and nothing changed the settings after the read began (`changes`: a save that returns settings, or a new log path). A later read that is still waiting doesn't rule it out, because that one may never count: its visit can end first.
-- `app.js` gives `isShown` for a visit to Settings and after a device was switched. It checks the page and the visit number, so leaving ends that visit even if the user comes right back. Reads at the start and after Commander was silent can finish on any page.
+- `isShown` (`shows` in `pages.js`) is given for a visit to Settings and after a device was switched. It checks the page and the visit number, so leaving ends that visit even if the user comes right back. Reads at the start and after Commander was silent can finish on any page.
 - `takeLogPath` changes only the log path and keeps the error from the last full read.
 - `isUnread`: there are no settings yet, or the last read failed. Once Commander answers again after a silence, the settings are then read again.
 

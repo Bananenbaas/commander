@@ -12,13 +12,6 @@
 
   var app = {
     stateError: "",
-    page: "kb7", // "kb7", a device module's id, "desktop", "game:<id>", "new", "settings", "updates"; homePage() while it cannot show
-    tab: "buttons",
-    kb7Profile: -1, // the KB7 profile the Buttons tab shows
-    kb7Want: -1, // a profile just made, shown before the state lists it
-    kb7Free: -1,
-    kb7Added: "",
-    copyFailed: null,
     started: false // the first state and settings answers are in
   };
 
@@ -99,10 +92,11 @@
 
   function takeState(state, readAll) {
     var before = stateNow() ? withoutProgress(stateNow()) : "";
-    var mouseWas = !!(device("g703") && device("g703").connected);
-    var refusedWas = refusedLines("g703").join(" ");
+    var was = pages.map(function (p) {
+      return p.before ? p.before() : null;
+    });
     told.takeState(rowOrder.hold(state));
-    places.arrived();
+    kb7Page.arrived();
     receivePlugins(state.plugins);
     app.stateError = "";
     noticeState();
@@ -119,21 +113,12 @@
       return;
     }
     render();
-    refreshEditors();
-    // The mouse page reads the mouse again when Commander has just
-    // found or lost it, or says something else about its firmware.
-    var mouseIs = !!(device("g703") && device("g703").connected);
-    var refusedNow = refusedLines("g703").join(" ") !== refusedWas;
-    if (mousePg && mousePg.node.isConnected && refusedNow) {
-      mousePg.draw();
-    }
-    if (mousePg && app.page === "g703" && (readAll || refusedNow || mouseWas !== mouseIs)) {
-      mousePg.refresh();
-    }
-    if (readAll && game && game.node.isConnected) {
-      game.readLists();
-    }
-    refreshDefaults();
+    ask("refresh");
+    pages.forEach(function (p, i) {
+      if (p.stateCame) {
+        p.stateCame(was[i], readAll);
+      }
+    });
     syncWork();
   }
 
@@ -220,41 +205,27 @@
   var applyTheme = frame.applyTheme;
   var watchHeight = frame.watchHeight;
 
-  function mouseListed() {
-    return listed("g703");
-  }
+  var shownPage = window.CommanderShownPage.create({
+    main: main, ask: ask, render: render,
+    rows: function () { return sidebarDevices.shown(); },
+    openSettings: function (tab) { settingsPage.open(tab); },
+    whenSaved: function (go) { whenSaved(go); },
+    setAtRest: function (on) { savedLine.setAtRest(on); },
+    putSavedAway: function () { putSavedAway(); }
+  });
+  var pageNow = shownPage.page;
+  var setPage = shownPage.setPage;
+  var shows = shownPage.shows;
 
   var sidebarDevices = window.CommanderSidebarDevices.create({
     settings: settingsNow,
-    page: function () { return app.page; },
+    page: pageNow,
     devices: shownDevices,
     isAway: function (id) {
       var mark = markOf(id)(id);
       return mark.isStarting ? null : mark.away === true;
     }
   });
-
-  // homePage is the page the window opens on, and falls back to when the
-  // page it was on cannot show: the KB7's while the sidebar shows its row, else
-  // that of the first row there, else Settings, where the devices are
-  // switched on.
-  function homePage() {
-    var rows = sidebarDevices.shown();
-    return rows.indexOf("kb7") >= 0 ? "kb7" : rows[0] || "settings";
-  }
-
-  var visit = 0;
-
-  // goHome opens that page. Settings is it while no device shows: it opens on
-  // the tab where the devices are switched on.
-  function goHome() {
-    visit += 1;
-    app.page = "";
-    app.page = homePage();
-    if (app.page === "settings") {
-      settingsPage.open("devices");
-    }
-  }
 
   // How long the buttons of a request that Commander took stay busy when
   // no state shows what became of it: Commander drops a request that no
@@ -303,10 +274,10 @@
     capital: capital, plainText: plainText, oneSentence: oneSentence, call: call, calls: calls,
     settingsState: settingsState, loadSettings: loadSettings, updateState: updateState,
     loadUpdate: loadUpdate, SETTLE_MS: SETTLE_MS, nav: nav, main: main,
-    failedLines: failedLines, readState: readState,
+    failedLines: function (id) { return notices.failedLines(id); }, readState: readState,
     renderTop: function () { renderTop(); },
     popup: function () { return closing.popup(); },
-    tab: function () { return app.tab; },
+    tab: function () { return kb7Tabs.tab(); },
     noticeChoice: function (name, lead) { noticeChoice(name, lead); }
   });
   var lostConnection = workDialog.lostConnection;
@@ -320,18 +291,12 @@
   var wakeCheck = workDialog.wakeCheck;
   var noticeFail = workDialog.noticeFail;
   var failEnd = workDialog.failEnd;
-  var drawWorkSilent = workDialog.drawWorkSilent;
-  var workSilent = workDialog.workSilent;
   var saveFailLead = workDialog.saveFailLead;
   var noAnswerText = workDialog.noAnswerText;
   var owedLine = workDialog.owedLine;
   var savedLaterText = workDialog.savedLaterText;
   var TRY_AGAIN = workDialog.TRY_AGAIN;
   var replugHelp = workDialog.replugHelp;
-
-  var copyFailedLine = el("p", "note error worksilent");
-  copyFailedLine.setAttribute("aria-live", "polite");
-  copyFailedLine.hidden = true;
 
   var NOT_CHECKED = "Could not check for updates. Try again later.";
 
@@ -344,39 +309,6 @@
   });
   var renderTop = status.renderTop;
   var NO_COMMANDER = status.NO_COMMANDER;
-
-  function openPage(page) {
-    if (app.page === page) {
-      return;
-    }
-    var go = function () {
-      visit += 1;
-      app.page = page;
-      main.scrollTop = 0;
-      // Fetched anew on every visit: the tray menu and the automatic
-      // check change them while the window is open.
-      if (page === "settings") {
-        loadSettings(shows("settings"));
-        // Commander looks for plugins again: a folder added since shows.
-        run("plugins", "plugins", undefined, function (res) {
-          if (res && Array.isArray(res.plugins) && stateNow()) {
-            receivePlugins(res.plugins);
-          }
-        });
-      } else if (page === "updates") {
-        loadUpdate(shows("updates"));
-      }
-      savedLine.setAtRest(false);
-      putSavedAway();
-      render();
-      refreshDefaults();
-      // The mouse page reads the mouse on every visit.
-      if (page === "g703" && mousePg) {
-        mousePg.refresh();
-      }
-    };
-    whenSaved(go);
-  }
 
   var deviceMarks = window.CommanderDeviceMarks.create({
     str: str, state: stateNow, keyboard: keyboard, device: device, moduleOf: moduleOf, refusedLines: refusedLines, unanswered: unanswered,
@@ -401,11 +333,11 @@
       setNote("order:" + list, text, !!text);
       syncNotes();
     },
-    settled: function () { places.offer(); }
+    settled: function () { kb7Page.offer(); }
   });
 
   var attention = window.CommanderAttention.create({ call: call, el: el, svgEl: svgEl, main: main, plugins: plugins, tell: rowTips.tell,
-    atPlugins: function () { return app.page === "settings" && settingsPage.tab() === "plugins"; } });
+    atPlugins: function () { return pageNow() === "settings" && settingsPage.tab() === "plugins"; } });
 
   function deviceOffer() {
     return window.CommanderDeviceUpdates.offerName(stateNow(), listed);
@@ -418,7 +350,7 @@
   var sideFoot = window.CommanderSideFoot.create({ el: el, str: str, run: run, noteLine: noteLine, marks: marks, state: stateNow, updateOffered: updateOffered });
   var sidebar = window.CommanderSidebar.create({
     el: el, str: str, nav: nav, state: stateNow, run: run, noteLine: noteLine, marks: marks, rowTips: rowTips, rowOrder: rowOrder, attention: attention,
-    page: function () { return app.page; }, open: openPage,
+    page: pageNow, open: shownPage.open,
     games: games, gameName: told.gameName, activeGame: told.activeGame, follower: follower,
     devices: sidebarDevices.shown, everyDeviceOff: told.everyDeviceOff, deviceName: deviceName, capitalFirst: capitalFirst, markOf: markOf,
     update: updateNow, updateOffered: updateOffered, deviceOffer: deviceOffer, pluginOffers: pluginOffers, renderFoot: sideFoot.renderFoot
@@ -449,9 +381,9 @@
     main: main, el: el, str: str, call: call, render: render, editors: editors, tellWindow: tellWindow,
     focusable: focusable, focusBack: focusBack, connectionLost: workDialog.connectionLost,
     setAtRest: savedLine.setAtRest, putSavedAway: putSavedAway, setUnsent: savedLine.setUnsent,
-    page: function () { return app.page; },
-    setPage: function (page) { app.page = page; },
-    setTab: function (tab) { app.tab = tab; },
+    page: pageNow,
+    setPage: setPage,
+    setTab: function (tab) { kb7Tabs.openTab(tab); },
     typed: function () { return rename.typed(); },
     typedEditor: function () { return rename.editor(); },
     tellClosing: function (again) { closing.tell(again); },
@@ -463,109 +395,13 @@
   var closeWindow = unsaved.closeWindow;
   var saveAll = unsaved.saveAll;
   var keepEditing = unsaved.keepEditing;
-  var drawSaveBar = unsaved.draw;
-
-  var kb7Buttons = window.CommanderKB7Buttons;
-  var places = window.CommanderPlaces.create({
-    device: kb7Buttons.places(call), el: el, call: call, save: calls.save, plainError: plainError, names: NAMES,
-    onDirtyChange: onDirtyChange, whenSaved: whenSaved, render: render, readState: readState, games: deviceProfiles, added: profileMade,
-    state: stateNow, takePlaces: told.takePlaces,
-    isSaving: function () { return !!unsaved.savingAll(); },
-    active: function () { return keyboard().connected ? keyboard().profile : -1; },
-    shown: function () { return { place: app.kb7Free < 0 ? app.kb7Profile : app.kb7Free, isFree: app.kb7Free >= 0 }; },
-    show: function (n, isFree) {
-      if (isFree) {
-        app.kb7Free = n;
-      } else {
-        showProfile(n);
-      }
-      render();
-    },
-    takeDrops: function (chip, n) {
-      if (editor) {
-        editor.dropOn(chip, n);
-      }
-    },
-    moved: function (was, now) {
-      var to = function (n) {
-        var at = was[n] ? now.indexOf(was[n]) : -1;
-        return at < 0 ? n : at;
-      };
-      app.kb7Want = -1;
-      app.kb7Profile = to(app.kb7Profile);
-      app.kb7Free = to(app.kb7Free);
-      kb7Editors().forEach(function (e) {
-        e.ed.renumber(to);
-      });
-    }
-  });
-
-  // The Buttons and Lighting tabs: one editor each for the window's life.
-  // Its node is put back in the page on every redraw, never rebuilt, so a
-  // field being typed in keeps its focus and text.
-  var editor = null;
-  var buttonsPanel = el("div", "tabpanel");
-  var lighting = null;
-  var lightingPanel = el("div", "tabpanel");
-  var mixer = null;
-  var mixerPanel = el("div", "tabpanel");
-  // The Screen tab is the KB7's, not a profile's: no profile is shown in it.
-  var screenEd = null;
-  var screenPanel = el("div", "tabpanel");
-  // The Advanced tab is no editor: it has nothing to save.
-  var defaultsTab = null;
-  var defaultsPanel = el("div", "tabpanel");
-  // The game profile pages share one editor the same way.
-  var game = null;
-  // The G703's page: its three tabs are one editor.
-  var mousePg = null;
-  // The pages of the device modules, by id, each made the first time it
-  // is shown: a module that is off never gets its page. Each page is one
-  // editor. The page scripts register in window.CommanderPages.
-  var modulePgs = {};
-
-  // kb7Editors are the KB7 page's editors there are, with the tab each sits
-  // in.
-  function kb7Editors() {
-    var out = [];
-    if (editor) {
-      out.push({ ed: editor, tab: "buttons", panel: buttonsPanel, label: "Buttons", resting: atRest, isSent: true });
-    }
-    if (lighting) {
-      out.push({ ed: lighting, tab: "lighting", panel: lightingPanel, label: "Lighting", resting: atRest, isSent: true });
-    }
-    return out;
-  }
 
   // editors are all the editors there are. Only the page shown can have
   // changes: leaving a page asks first.
   function editors() {
-    var out = kb7Editors();
-    if (screenEd) {
-      out.push({ ed: screenEd, tab: "screen", panel: screenPanel, label: "Screen", resting: atRest, isSent: true });
-    }
-    out.push({ ed: places, tab: "", panel: null, page: places.page, label: places.label(), resting: atRest, isSent: true });
-    if (game) {
-      out.push({ ed: game, tab: "", panel: null, label: game.name(), isSent: true });
-    }
-    if (mousePg) {
-      out.push({ ed: mousePg, tab: "", panel: null, page: mousePg.id, label: deviceName(mousePg.id) });
-    }
-    Object.keys(modulePgs).forEach(function (id) {
-      var m = moduleOf(id);
-      out.push({ ed: modulePgs[id], tab: "", panel: null, page: id, label: m ? str(m.name) : id });
-    });
-    return out;
-  }
-
-  // refreshEditors has the editors read their data again. The mouse page
-  // reads the mouse itself, which takes a moment: it is not asked here.
-  function refreshEditors() {
-    editors().forEach(function (e) {
-      if (e.ed !== mousePg) {
-        e.ed.refresh();
-      }
-    });
+    return pages.reduce(function (all, p) {
+      return p.editors ? all.concat(p.editors()) : all;
+    }, []);
   }
 
   var closing = window.CommanderClosing.create({
@@ -576,58 +412,19 @@
     changed: unsaved.dropLeaving, focusable: focusable, focusBack: focusBack
   });
 
-  // shownProfile is the KB7 profile for the Buttons tab: one just made or
-  // gone to (until the state lists it), else the one picked, else the one on
-  // the keyboard, else the lowest.
-  function shownProfile() {
-    var list = profiles();
-    var has = function (n) {
-      return list.some(function (p) {
-        return p.number === n;
-      });
-    };
-    if (app.kb7Want >= 0) {
-      if (!has(app.kb7Want)) {
-        return app.kb7Want;
-      }
-      app.kb7Want = -1;
-    }
-    if (has(app.kb7Profile)) {
-      return app.kb7Profile;
-    }
-    var kb = keyboard();
-    if (kb.connected && has(kb.profile)) {
-      return kb.profile;
-    }
-    var low = -1;
-    list.forEach(function (p) {
-      if (typeof p.number === "number" && (low < 0 || p.number < low)) {
-        low = p.number;
-      }
-    });
-    return low;
-  }
-
   var tabRow = window.CommanderTabs.create({ el: el, triangleMark: triangleMark });
-  var ADVANCED = tabRow.ADVANCED;
   var advancedTab = tabRow.advancedTab;
   var tabBar = tabRow.tabBar;
 
-  var tabs = [
-    { id: "buttons", label: "Buttons" },
-    { id: "lighting", label: "Lighting" },
-    { id: "mixer", label: "Mixer" },
-    { id: "screen", label: "Screen" },
-    ADVANCED
-  ];
-
-  // refreshDefaults has the Advanced tab read the defaults again while it
-  // shows: when it is selected, and after every state event.
-  function refreshDefaults() {
-    if (defaultsTab && app.page === "kb7" && app.tab === ADVANCED.id) {
-      defaultsTab.refresh();
-    }
-  }
+  var kb7Tabs = window.CommanderKB7Tabs.create({
+    el: el, str: str, render: render, atRest: atRest, deviceName: deviceName, ADVANCED: tabRow.ADVANCED,
+    page: pageNow,
+    call: call, save: calls.save, plainError: plainError, sentences: sentences, names: NAMES, capital: capital,
+    state: stateNow, plugins: plugins, targets: buttonTargets, games: gameProfileNames, mark: mark, moved: moved, SETTLE_MS: SETTLE_MS,
+    savedLater: savedLaterText, onDirtyChange: onDirtyChange, dirtyEditors: dirtyEditors,
+    onPopup: closing.onPopup, keepEditing: keepEditing, setAtRest: savedLine.setAtRest,
+    showProfile: function (n) { kb7Page.showProfile(n); }
+  });
 
   var kb7Notices = window.CommanderKB7Notices.create({
     el: el, deviceAtStart: deviceAtStart, working: working, moved: moved, mark: mark, call: call,
@@ -641,222 +438,14 @@
   var noticeState = kb7Notices.noticeState;
   var owedState = kb7Notices.owedState;
   var noticeChoice = kb7Notices.noticeChoice;
-  var drawNotice = kb7Notices.drawNotice;
-  var drawOwed = kb7Notices.drawOwed;
-  var notice = kb7Notices.notice;
-  var owed = kb7Notices.owed;
-  var kb7Problem = kb7Notices.kb7Problem;
 
-  var notices = window.CommanderNotices.create({ el: el, triangle: triangleMark });
-
-  function refusedNotice(id) {
-    return notices.problem(id, refusedLines(id));
-  }
-
-  function failedLines(id) {
-    var d = device(id) || {};
-    if (d.unanswered) {
-      return [noAnswerText(id)];
-    }
-    return d.failed ? ["Commander can't use " + deviceInSentence(id) + ".", IN_LOG] : [];
-  }
-
-  function awayNotice(id, advice) {
-    return notices.problem(id, failedLines(id)) || notices.away(id, [notConnectedText(id) + "."].concat(advice || []));
-  }
-
-  function stateNotice(id, lines, isAway) {
-    return notices.problem(id, lines) || (isAway ? awayNotice(id) : null);
-  }
-
-  function folderBanner(error) {
-    var banner = el("div", "banner");
-    banner.appendChild(el("strong", "", "Could not read the configuration folder"));
-    banner.appendChild(el("span", "", error));
-    return banner;
-  }
-
-  // kb7Page is the KB7's page: its heading with the keyboard's name and the
-  // product's line, Rename as on every device's page, then the page.
-  function kb7Page() {
-    var st = stateNow() || {};
-    var out = head(deviceName("kb7"), "Turtle Beach Command Series \u00b7 touchscreen, per-key lighting, volume mixer");
-    if (moduleOf("kb7")) {
-      out.push(rename.row("kb7"));
-    }
-    out = rename.beside(out);
-    if (drawNotice()) {
-      out.push(notice);
-    } else if (drawOwed()) {
-      out.push(owed);
-    }
-    if (str(st.loadError)) {
-      out.push(folderBanner(st.loadError));
-    }
-    if (!str(st.loadError)) {
-      // While the folder does not load the list is empty; keep the profile
-      // (and a draft in it) until it loads again.
-      var shown = shownProfile();
-      if (!((dirtyEditors().length > 0 || closing.popupChanged()) && app.kb7Profile >= 0)) {
-        app.kb7Profile = shown;
-      }
-      kb7Editors().forEach(function (e) {
-        e.ed.show(app.kb7Profile);
-      });
-    }
-    var kb = keyboard();
-    if (profiles().length > 0 && !str(st.loadError)) {
-      var landed = app.kb7Free < 0 ? -1 : places.lands(app.kb7Free);
-      if (landed >= 0) {
-        showProfile(landed);
-      }
-      out = out.concat(places.draw());
-      kb7Buttons.sayCounts(out[0].querySelector(".lead") || out[1], window.CommanderGames.logic.inUseLine(st.kb7.inUse, st.kb7.places), editor, el);
-    } else if (!str(st.loadError)) {
-      out.push(el("p", "lead", "There are no profiles in the configuration folder yet."));
-    }
-    var problem = stateNotice("kb7", kb7Problem(), kb.waiting === "keyboard" && !kb.rest);
-    if (app.kb7Free >= 0 && !str(st.loadError)) {
-      return out.concat(problem || [], places.card());
-    }
-    var bar = el("div", "tabs");
-    bar.setAttribute("role", "tablist");
-    bar.setAttribute("aria-label", deviceName("kb7"));
-    // One tab stop for the row; the arrow keys move between the tabs.
-    function selectTab(id, focus) {
-      app.tab = id;
-      render();
-      refreshDefaults();
-      if (focus) {
-        var b = document.getElementById("tab-" + id);
-        if (b) {
-          b.focus();
-        }
-      }
-    }
-    // The Screen tab is there when its script loaded.
-    var shownTabs = tabs.filter(function (t) {
-      return t.id !== "screen" || !!screenEd;
-    });
-    if (app.tab === "screen" && !screenEd) {
-      app.tab = "buttons";
-    }
-    shownTabs.forEach(function (t, i) {
-      var b = el("button", "tab", t.label);
-      var selected = app.tab === t.id;
-      b.type = "button";
-      b.id = "tab-" + t.id;
-      b.setAttribute("role", "tab");
-      b.setAttribute("data-key", "tab:" + t.id);
-      b.setAttribute("aria-controls", "tabpanel");
-      b.setAttribute("aria-selected", selected ? "true" : "false");
-      b.tabIndex = selected ? 0 : -1;
-      b.addEventListener("click", function () {
-        selectTab(t.id, false);
-      });
-      b.addEventListener("keydown", function (e) {
-        var to = -1;
-        if (e.key === "ArrowRight") {
-          to = (i + 1) % shownTabs.length;
-        } else if (e.key === "ArrowLeft") {
-          to = (i + shownTabs.length - 1) % shownTabs.length;
-        } else if (e.key === "Home") {
-          to = 0;
-        } else if (e.key === "End") {
-          to = shownTabs.length - 1;
-        }
-        if (to >= 0) {
-          e.preventDefault();
-          selectTab(shownTabs[to].id, true);
-        }
-      });
-      bar.appendChild(b);
-    });
-    out.push(bar);
-    // What the KB7's row in the sidebar warns about, on top of every tab.
-    if (problem) {
-      out.push(problem);
-    }
-    var panel;
-    var shownEditor = null;
-    kb7Editors().forEach(function (e) {
-      if (e.tab === app.tab) {
-        shownEditor = e;
-      }
-    });
-    var what = { buttons: "buttons", lighting: "lighting" }[app.tab];
-    if (app.tab === "mixer") {
-      // The mixer follows Windows, not the configuration folder.
-      if (mixer) {
-        panel = mixerPanel;
-        if (panel.firstChild !== mixer.node) {
-          panel.replaceChildren(mixer.node);
-        }
-      } else {
-        panel = el("div", "tabpanel");
-        panel.appendChild(el("p", "note error", "Could not load the Mixer tab."));
-      }
-    } else if (app.tab === "screen" && screenEd) {
-      // The screen timeout is the KB7's, not a profile's: the tab shows also
-      // without profiles. While the folder does not load, a save says which
-      // file to fix.
-      panel = screenPanel;
-      if (panel.firstChild !== screenEd.node) {
-        panel.replaceChildren(screenEd.node);
-      }
-      // Drawn with the page, so its explanation names the KB7 by the name
-      // it has now.
-      screenEd.refresh();
-    } else if (app.tab === ADVANCED.id) {
-      // The defaults are the keyboard's, not the configuration's: the tab
-      // shows also without profiles and while the folder does not load.
-      if (defaultsTab) {
-        panel = defaultsPanel;
-        if (panel.firstChild !== defaultsTab.node) {
-          panel.replaceChildren(defaultsTab.node);
-        }
-      } else {
-        panel = el("div", "tabpanel");
-        panel.appendChild(el("p", "note error", "Could not load the Advanced tab."));
-      }
-    } else if (str(st.loadError)) {
-      panel = el("div", "tabpanel");
-      panel.appendChild(el("p", "note error", "Could not show the " + what + ". Commander can't read the configuration folder."));
-      panel.appendChild(el("p", "note error", st.loadError));
-    } else if (!shownEditor || app.kb7Profile < 0) {
-      panel = el("div", "tabpanel", "There are no profiles to show.");
-    } else {
-      panel = shownEditor.panel;
-      if (panel.firstChild !== shownEditor.ed.node) {
-        panel.replaceChildren(shownEditor.ed.node);
-      }
-    }
-    panel.id = "tabpanel";
-    panel.setAttribute("role", "tabpanel");
-    panel.setAttribute("aria-labelledby", "tab-" + app.tab);
-    out.push(panel);
-    return out;
-  }
-
-  // mousePage is the G703's page: its heading with the mouse's name and
-  // the line the page gives, Rename as on every device module's page, then
-  // the page.
-  function mousePage() {
-    var out = head(deviceName("g703"), mousePg ? mousePg.lead() : "");
-    if (!mousePg) {
-      out.push(el("p", "note error", "Could not load " + deviceInSentence("g703") + " page."));
-      return out;
-    }
-    if (moduleOf("g703")) {
-      out.push(rename.row("g703"));
-    }
-    out = rename.beside(out);
-    if (!mousePg.node.isConnected) {
-      mousePg.draw();
-    }
-    out.push(mousePg.node);
-    return out;
-  }
+  var notices = window.CommanderPageNotices.create({
+    el: el, triangle: triangleMark, device: device, refusedLines: refusedLines, deviceInSentence: deviceInSentence,
+    notConnectedText: notConnectedText, noAnswerText: noAnswerText, IN_LOG: IN_LOG
+  });
+  var refusedNotice = notices.refusedNotice;
+  var awayNotice = notices.awayNotice;
+  var folderBanner = notices.folderBanner;
 
   var rename = window.CommanderRename.create({
     el: el, str: str, button: button, noteLine: noteLine, run: run, render: render, moduleOf: moduleOf,
@@ -866,15 +455,15 @@
     onTyped: unsaved.onTyped
   });
 
-  // modulePg is the page of the device module with this id, made the
-  // first time it is asked for; null when no page script registered it.
-  function modulePg(id) {
-    var pages = window.CommanderPages || {};
-    if (!modulePgs[id] && pages.hasOwnProperty(id)) {
-      modulePgs[id] = pages[id].create(pageApi());
-    }
-    return modulePgs[id] || null;
-  }
+  var kb7Page = window.CommanderKB7Page.create({
+    el: el, str: str, main: main, head: head, rename: rename, tabs: kb7Tabs, kb7Notices: kb7Notices, notices: notices,
+    state: stateNow, profiles: profiles, keyboard: keyboard, listed: listed, moduleOf: moduleOf, deviceName: deviceName, atRest: atRest,
+    call: call, save: calls.save, plainError: plainError, names: NAMES, render: render, readState: readState,
+    games: deviceProfiles, takePlaces: told.takePlaces, savingAll: unsaved.savingAll,
+    onDirtyChange: onDirtyChange, whenSaved: whenSaved, dirtyEditors: dirtyEditors, popupChanged: closing.popupChanged,
+    setPage: setPage,
+    inUseLine: function (used, all) { return window.CommanderGames.logic.inUseLine(used, all); }
+  });
 
   // pageApi is what a device module's page gets from the window.
   function pageApi() {
@@ -892,139 +481,30 @@
     };
   }
 
-  // modulePage is a device module's page: its heading with the device's
-  // name and the page's line, then the page.
-  function modulePage(id) {
-    var m = moduleOf(id);
-    var name = m ? str(m.name) : id;
-    var pg = modulePg(id);
-    if (!pg) {
-      return head(name);
+  var mousePage = window.CommanderMousePage.create({
+    el: el, head: head, rename: rename, device: device, listed: listed, moduleOf: moduleOf, refusedLines: refusedLines,
+    deviceName: deviceName, deviceInSentence: deviceInSentence,
+    page: pageNow,
+    api: {
+      call: call, save: calls.save, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
+      tabBar: tabBar, advancedTab: advancedTab, setWork: setMouseWork, keys: window.CommanderKeys,
+      names: NAMES, problemNotice: notices.problem, refusedNotice: refusedNotice, awayNotice: awayNotice,
+      state: stateNow
     }
-    var out = head(name, pg.lead());
-    out.push(rename.row(id));
-    out = rename.beside(out);
-    pg.draw();
-    out.push(pg.node);
-    return out;
-  }
+  });
 
-  // pageOf is the page of the game with this id: "desktop", a game's id,
-  // or "" for a new one.
-  function pageOf(id) {
-    if (id === "desktop") {
-      return "desktop";
-    }
-    return id === "" ? "new" : "game:" + id;
-  }
+  var modulePages = window.CommanderModulePages.create({
+    str: str, head: head, rename: rename, listed: listed, moduleOf: moduleOf, api: pageApi,
+    pages: function () { return window.CommanderPages || {}; }
+  });
 
-  // gameIdOf is the id of the game a page shows, or null when it shows
-  // none. A game's page stays while the editor holds that game, so a save
-  // that gives it a new id, or a state event that has not caught up, does
-  // not close it.
-  function gameIdOf(page) {
-    if (page === "desktop") {
-      return "desktop";
-    }
-    if (page === "new") {
-      return "";
-    }
-    if (page.indexOf("game:") !== 0) {
-      return null;
-    }
-    var id = page.slice(5);
-    var known = games().some(function (g) {
-      return str(g.id) === id;
-    });
-    return known || (game && game.shows() === id) ? id : null;
-  }
-
-  function gamePage(id) {
-    if (!game) {
-      return [el("p", "note error", "Could not load the game profiles.")];
-    }
-    game.show(id);
-    var out = [game.head];
-    out.push(game.node);
-    return out;
-  }
-
-  // openProfile opens the KB7 page on the Buttons tab of profile n, for
-  // the Edit link of a game profile.
-  function openProfile(n) {
-    whenSaved(function () {
-      app.page = "kb7";
-      app.tab = "buttons";
-      app.kb7Want = app.kb7Free = -1;
-      app.kb7Profile = n;
-      main.scrollTop = 0;
-      render();
-    });
-  }
-
-  // gameSaved follows a game whose save gave it another id.
-  function gameSaved(oldId, newId) {
-    if (app.page === pageOf(oldId)) {
-      app.page = pageOf(newId);
-    }
-    render();
-  }
-
-  function gameCopied(oldId, newId) {
-    if (app.page === pageOf(oldId)) {
-      app.page = pageOf(newId);
-      main.scrollTop = 0;
-    }
-    render();
-  }
-
-  function showProfile(n) {
-    app.kb7Want = app.kb7Free = -1;
-    app.kb7Profile = n;
-    kb7Editors().forEach(function (e) {
-      e.ed.show(n);
-    });
-  }
-
-  // profileMade shows the KB7 profile just made, on the tab that is open.
-  function profileMade(n, stayed) {
-    app.kb7Added = "profile:" + n;
-    if (stayed && dirtyEditors().length === 0) {
-      showProfile(n);
-      app.kb7Want = n;
-    }
-    render();
-  }
-
-  function copyFailed(id, text) {
-    app.copyFailed = gameIdOf(app.page) === id ? null : { page: app.page, text: text };
-    render();
-  }
-
-  function drawCopyFailed() {
-    if (app.copyFailed && app.copyFailed.page !== app.page) {
-      app.copyFailed = null;
-    }
-    var text = app.copyFailed ? app.copyFailed.text : "";
-    if (copyFailedLine.textContent !== text) {
-      copyFailedLine.textContent = text;
-    }
-    copyFailedLine.hidden = !text;
-  }
-
-  function gameDeleted() {
-    unsaved.forgetLeaving();
-    app.page = "desktop";
-    main.scrollTop = 0;
-    render();
-  }
-
-  function shows(page) {
-    var started = visit;
-    return function () {
-      return app.page === page && visit === started;
-    };
-  }
+  var gamePages = window.CommanderGamePage.create({
+    el: el, str: str, main: main, call: call, save: calls.save, render: render, plainError: plainError, names: NAMES,
+    games: games, listed: listed, devices: shownDevices, gameProfileNames: gameProfileNames,
+    page: pageNow,
+    setPage: setPage,
+    whenSaved: whenSaved, onDirtyChange: onDirtyChange, forgetLeaving: unsaved.forgetLeaving, openProfile: kb7Page.openProfile
+  });
 
   function receivePlugins(list) {
     told.takePlugins(list);
@@ -1044,182 +524,50 @@
     askDialog: function (by) { return window.CommanderGames.askDialog(by); }
   });
 
-  function updatesPage() {
-    return window.CommanderUpdates.page({
-      el: el, str: str, head: head, button: button, run: run, noteLine: noteLine, setNote: setNote, notes: requests.notes,
-      state: stateNow, update: updateNow, updateError: updateState.updateError, listed: listed, plugins: plugins, setUpdate: setUpdate, notChecked: NOT_CHECKED, call: call, render: render,
-      current: function () { return stateNow().pluginUpdates; },
-      receive: told.takePluginUpdates, takeDeviceUpdate: told.takeDeviceUpdate
-    });
-  }
+  var updatesPage = {
+    takes: function (page) { return page === "updates"; },
+    // Fetched anew on every visit: the automatic check changes it while
+    // the window is open.
+    opening: function (page) {
+      if (page === "updates") {
+        loadUpdate(shows("updates"));
+      }
+    },
+    draw: function () {
+      return window.CommanderUpdates.page({
+        el: el, str: str, head: head, button: button, run: run, noteLine: noteLine, setNote: setNote, notes: requests.notes,
+        state: stateNow, update: updateNow, updateError: updateState.updateError, listed: listed, plugins: plugins, setUpdate: setUpdate, notChecked: NOT_CHECKED, call: call, render: render,
+        current: function () { return stateNow().pluginUpdates; },
+        receive: told.takePluginUpdates, takeDeviceUpdate: told.takeDeviceUpdate
+      });
+    }
+  };
 
-  function renderMain() {
-    var page = app.page;
-    var out;
-    if (!stateNow()) {
-      out = [el("p", "note error", app.stateError ? plainError(NO_COMMANDER, app.stateError) : "Connecting to Commander")];
-    } else if (gameIdOf(page) !== null) {
-      out = gamePage(gameIdOf(page));
-    } else if (page === "settings") {
-      out = settingsPage.draw();
-    } else if (page === "updates") {
-      out = updatesPage();
-    } else if (page === "kb7" && listed("kb7")) {
-      out = kb7Page();
-    } else if (page === "g703" && mouseListed()) {
-      out = mousePage();
-    } else if (moduleOf(page) && listed(page)) {
-      out = modulePage(page);
-    } else {
-      // The page cannot show (its device is off or not known): the page
-      // the window opens on, which always can.
-      goHome();
-      renderMain();
-      return;
-    }
-    drawCopyFailed();
-    out.unshift(copyFailedLine);
-    // First what the user has to know when the work dialog gave up.
-    drawWorkSilent();
-    out.unshift(workSilent);
-    // The save bar comes last in every page and sticks to its bottom.
-    savedLine.draw();
-    out.push(savedLine.node);
-    var asks = unsaved.isClosing() && closing.popupChanged();
-    if (!asks) {
-      out.push(unsaved.bar);
-    }
-    var top = main.scrollTop;
-    window.CommanderCommon.replaceKeeping(main, out);
-    drawSaveBar();
-    main.scrollTop = top;
-    // Keys are recorded only while their tab is shown.
-    kb7Editors().forEach(function (e) {
-      if (out.indexOf(e.panel) < 0) {
-        e.ed.stopRecording();
+  var pages = [kb7Page, gamePages, mousePage, modulePages, settingsPage, updatesPage];
+
+  function ask(what) {
+    var more = Array.prototype.slice.call(arguments, 1);
+    pages.forEach(function (p) {
+      if (p[what]) {
+        p[what].apply(null, more);
       }
     });
-    if (mousePg && out.indexOf(mousePg.node) < 0) {
-      mousePg.stopRecording();
-    }
-    // A question in a dialog over the window goes with the page it asks
-    // about, as a box in that page did.
-    if (mousePg && !mousePg.node.isConnected) {
-      mousePg.leave();
-    }
-    if (defaultsTab && !defaultsTab.node.isConnected) {
-      defaultsTab.leave();
-    }
-    if (game && !game.node.isConnected) {
-      game.leave();
-    }
-    settingsPage.drawn();
-    Object.keys(modulePgs).forEach(function (id) {
-      var pg = modulePgs[id];
-      if (out.indexOf(pg.node) < 0) {
-        pg.stopRecording();
-      }
-    });
-    closing.askIn(asks ? unsaved.bar : null);
-    pollMixer(out.indexOf(mixerPanel) >= 0);
   }
 
-  // pollMixer lets the Mixer tab ask for the volumes while it shows and the
-  // window can be seen.
-  function pollMixer(shown) {
-    if (!mixer) {
-      return;
-    }
-    if (shown && document.visibilityState === "visible") {
-      mixer.start();
-    } else {
-      mixer.stop();
-    }
-  }
-
-  // A drag in progress is canceled by the browser when the element being
-  // dragged, or the one it is over, leaves the page; a redraw replaces
-  // both. While a drag runs, redraws wait and one follows when it ends
-  // (seen 2026-12-02: dragging a button on the KB7 and the DisplayPad did
-  // nothing, as state events redrew the page every few seconds).
-  document.addEventListener("dragstart", function () {
-    app.dragging = true;
-  }, true);
-  document.addEventListener("dragend", function () {
-    app.dragging = false;
-    if (app.renderLater) {
-      app.renderLater = false;
-      render();
-    }
-  }, true);
-  // A drag with the pointer on a preview (a title, a picture) loses the
-  // pointer when a redraw moves the preview: it says when it starts and
-  // ends (buttons/crop.js dragSignal), and redraws wait for it the same way.
-  document.addEventListener("previewdragstart", function () {
-    app.dragging = true;
-  });
-  document.addEventListener("previewdragend", function () {
-    app.dragging = false;
-    if (app.renderLater) {
-      app.renderLater = false;
-      render();
-    }
+  var drawing = window.CommanderDrawing.create({
+    el: el, main: main, nav: nav, pages: pages, ask: ask, page: pageNow, goHome: shownPage.goHome,
+    state: stateNow, stateError: function () { return app.stateError; }, plainError: plainError, NO_COMMANDER: NO_COMMANDER,
+    renderTop: renderTop, renderNav: renderNav, syncNotes: syncNotes, attention: attention, watchHeight: watchHeight,
+    workDialog: workDialog, savedLine: savedLine, unsaved: unsaved, closing: closing,
+    gamePages: gamePages, kb7Page: kb7Page, tab: kb7Tabs.tab, beside: sidebarDevices.beside
   });
 
   frame.refuseFiles();
 
   function render() {
-    if (!app.started) {
-      return;
+    if (app.started) {
+      drawing.render();
     }
-    if (app.dragging) {
-      app.renderLater = true;
-      return;
-    }
-    // Keep the focus on the same control across a redraw.
-    var focused = document.activeElement;
-    var key = focused && focused.getAttribute ? focused.getAttribute("data-key") : null;
-    var removeIndex = key && key.startsWith("removePlugin:") ?
-      Array.from(document.querySelectorAll('[data-key^="removePlugin:"]')).indexOf(focused) : -1;
-    if (key !== "profile:use") {
-      app.kb7Added = "";
-    }
-    renderTop();
-    renderMain();
-    syncNotes();
-    renderNav();
-    attention.look();
-    watchHeight();
-    if (app.kb7Added && document.querySelector('[data-key="' + app.kb7Added + '"]')) {
-      key = app.kb7Added;
-      app.kb7Added = "";
-    }
-    if (key) {
-      var again = document.querySelector('[data-key="' + key.replace(/["\\]/g, "") + '"]');
-      if (!again && key.indexOf("notice:") === 0) {
-        // The notice went away with the choice: the focus goes to the tabs.
-        again = document.getElementById("tab-" + app.tab);
-      }
-      if (!again && key.startsWith("installPlugin:")) {
-        again = document.querySelector('[data-key="plugin:' + CSS.escape(key.split(":")[1]) + '"]');
-      }
-      if (!again && removeIndex >= 0) {
-        again = document.querySelectorAll('[data-key^="removePlugin:"]')[removeIndex] ||
-          document.querySelector('.get-plugins [data-key="checkPluginUpdates"]');
-      }
-      if (!again && key.startsWith("pluginUpdate:")) {
-        again = document.getElementById("plugin-version-" + key.split(":")[2]) ||
-          document.querySelector('[data-key="checkPluginUpdates"]');
-      }
-      if (!again && key.startsWith("nav:")) {
-        again = nav.querySelector('[data-key="nav:' + CSS.escape(sidebarDevices.beside(key.slice(4))) + '"]');
-      }
-      if (again) {
-        again.focus({ preventScroll: !/^(installPlugin|removePlugin):/.test(key) || key === again.getAttribute("data-key") });
-      }
-    }
-    unsaved.keepFocus(focused);
-    places.hold(main);
   }
 
   // Start
@@ -1242,87 +590,20 @@
   });
   frame.followWindows();
   applyTheme();
-  if (kb7Buttons) {
-    editor = kb7Buttons.create({
-      call: call, save: calls.save, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
-      atRest: atRest, targets: buttonTargets, plugins: plugins, games: gameProfileNames, names: NAMES, onPopup: closing.onPopup, keepEditing: keepEditing,
-      savedNow: function () {
-        savedLine.setAtRest(atRest());
-        render();
-      },
-      // A button moved or copied to another KB7 profile: the page goes to
-      // that profile, unless another tab has unsaved changes, which a
-      // switch would drop (its Buttons editor keeps its own). Says whether
-      // it went.
-      onPlaced: function (p) {
-        if (dirtyEditors().some(function (e) { return e.ed !== editor; })) {
-          return false;
-        }
-        showProfile(p);
-        render();
-        return true;
-      }
-    });
-  }
-  if (window.CommanderLighting) {
-    lighting = window.CommanderLighting.create({
-      call: call, save: calls.save, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
-      atRest: atRest, plugins: plugins, names: NAMES
-    });
-  }
-  if (window.CommanderGames) {
-    game = window.CommanderGames.create({
-      call: call, save: calls.save, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
-      onSaved: gameSaved, onCopied: gameCopied, onCopyFailed: copyFailed, onDeleted: gameDeleted, openProfile: openProfile,
-      whenSaved: whenSaved, listed: listed, names: NAMES, devices: shownDevices,
-      // Desktop's name as the sidebar shows it, for its page's heading.
-      desktopName: function () {
-        return gameProfileNames()[0];
-      }
-    });
-  }
-  if (window.CommanderMixer) {
-    mixer = window.CommanderMixer.create({ call: call, el: el, plainError: plainError, names: NAMES });
-  }
-  if (window.CommanderScreen) {
-    screenEd = window.CommanderScreen.create({
-      call: call, save: calls.save, el: el, plainError: plainError, onDirtyChange: onDirtyChange, names: NAMES, savedLater: savedLaterText,
-      state: stateNow
-    });
-  }
-  if (window.CommanderMouse) {
-    mousePg = window.CommanderMouse.create({
-      call: call, save: calls.save, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
-      tabBar: tabBar, advancedTab: advancedTab, setWork: setMouseWork, keys: window.CommanderKeys,
-      names: NAMES, problemNotice: notices.problem, refusedNotice: refusedNotice, awayNotice: awayNotice,
-      state: stateNow
-    });
-  }
-  if (window.CommanderDefaults) {
-    defaultsTab =window.CommanderDefaults.create({
-      call: call, el: el, plainError: plainError, sentences: sentences, names: NAMES, capital: capital,
-      state: stateNow,
-      mark: mark,
-      moved: moved,
-      settleMs: SETTLE_MS
-    });
-  }
+  ask("start");
   frame.watchLists();
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "visible") {
       wakeCheck();
     }
     if (app.started) {
-      pollMixer(app.page === "kb7" && app.tab === "mixer" && mixerPanel.isConnected);
+      ask("seen");
     }
   });
   window.addEventListener("focus", function () {
     if (app.started) {
-      refreshEditors();
-      if (mousePg && app.page === "g703") {
-        mousePg.refresh();
-      }
-      refreshDefaults();
+      ask("refresh");
+      ask("focused");
     }
   });
 
@@ -1331,7 +612,7 @@
   Promise.all([gotState, gotSettings]).then(function () {
     app.started = true;
     if (stateNow()) {
-      goHome();
+      shownPage.goHome();
     }
     render();
     syncWork();

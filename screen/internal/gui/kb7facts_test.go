@@ -16,8 +16,8 @@ func TestSavedLineWiring(t *testing.T) {
 	for name, wants := range map[string][]string{
 		"app.js": {
 			"saveEnded();\n    savedState();",
-			"savedLine.setAtRest(false);\n      putSavedAway();\n      render();",
 		},
+		"pages.js": {"o.setAtRest(false);\n        o.putSavedAway();\n        o.render();"},
 		"kb7saved.js": {
 			"savedOff: -1 // the state's savedCount",
 			"var text = str(keyboard().saved);",

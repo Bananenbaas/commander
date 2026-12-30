@@ -51,9 +51,9 @@ func TestPlaceTexts(t *testing.T) {
 		}
 	}
 	// The KB7's page counts the same way.
-	app := page(t, "app.js")
-	if !strings.Contains(app, `inUseLine(st.kb7.inUse, st.kb7.places), editor, el);`) {
-		t.Error("app.js does not show the count of the KB7's places")
+	kb7 := page(t, "kb7page.js")
+	if !strings.Contains(kb7, `inUseLine(st.kb7.inUse, st.kb7.places), kb7Tabs.buttons(), el);`) {
+		t.Error("kb7page.js does not show the count of the KB7's places")
 	}
 }
 
