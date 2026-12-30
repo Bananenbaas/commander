@@ -23,20 +23,11 @@ func TestAtStartCapitalizesGivenName(t *testing.T) {
 			t.Errorf("app.js lacks %q", want)
 		}
 	}
-	start := strings.Index(app, "function capitalFirst(s) {")
-	if start < 0 {
-		t.Fatal("app.js has no capitalFirst")
-	}
-	end := strings.Index(app[start:], "\n  }\n")
-	if end < 0 {
-		t.Fatal("capitalFirst has no end")
-	}
-	fn := app[start : start+end+4]
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Skip("node is not installed")
 	}
-	script := fn + `
+	script := wording(t) + `
 var cases = [
   ["my mouse", "My mouse"],
   ["My board", "My board"],

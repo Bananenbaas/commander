@@ -97,7 +97,7 @@ func TestKB7ProblemSentences(t *testing.T) {
 	}
 	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	var src strings.Builder
-	src.WriteString("var app = { state: null };\n")
+	src.WriteString(wording(t))
 	for _, name := range []string{"ERROR", "NOT_RESPONDING", "NOT_IN_USE", "CONNECTED", "PROFILE_LINE", "BATTERY_LINE", "RELOAD_ADVICE"} {
 		v := regexp.MustCompile(`(?s)\n  var ` + name + ` = [^\n]*;\n`).FindString(js)
 		if v == "" {
@@ -106,9 +106,7 @@ func TestKB7ProblemSentences(t *testing.T) {
 		src.WriteString(v)
 	}
 	for _, name := range []string{
-		"str", "capital", "startsWithGivenName", "capitalFirst", "oneSentence", "keyboard", "device", "moduleOf",
-		"naming", "deviceName", "deviceInSentence", "deviceAtStart", "devicePossessive",
-		"noAnswerText", "replugHelp", "refusedLines", "unanswered", "refusedMark", "follower", "workingLines", "kb7Mark", "kb7Problem",
+		"keyboard", "noAnswerText", "replugHelp", "refusedLines", "unanswered", "refusedMark", "follower", "workingLines", "kb7Mark", "kb7Problem",
 	} {
 		src.WriteString(sidebarFunc(t, js, name))
 	}
@@ -200,10 +198,9 @@ func TestTextsForARefusedDevice(t *testing.T) {
 		t.Skip("node is not installed")
 	}
 	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
-	src := "var app = { state: null }, IN_LOG = \"In the log.\";\n"
+	src := wording(t) + "var IN_LOG = \"In the log.\";\n"
 	for _, name := range []string{
-		"str", "capitalFirst", "keyboard", "device", "moduleOf", "naming", "deviceName", "deviceInSentence", "deviceAtStart", "devicePossessive",
-		"refusedLines", "unanswered", "refusedAdvice", "replugHelp", "saveFailAdvice", "againAdvice", "owedLine", "noAnswerText", "failedLines", "savedLaterText",
+		"keyboard", "refusedLines", "unanswered", "refusedAdvice", "replugHelp", "saveFailAdvice", "againAdvice", "owedLine", "noAnswerText", "failedLines", "savedLaterText",
 	} {
 		src += sidebarFunc(t, js, name)
 	}
@@ -252,7 +249,6 @@ func TestOneSentenceMatchesTheNotification(t *testing.T) {
 	if err != nil {
 		t.Skip("node is not installed")
 	}
-	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	in := []string{
 		"", "   ", "bad layout", "bad layout.", "bad layout!", "bad layout?", "bad layout:", "bad layout;", "bad layout,",
 		" bad layout :; ", "bad , :", `C:\x\layout.toml: line 3`, "kb7screen run is running", "saveSettings failed",
@@ -268,8 +264,7 @@ func TestOneSentenceMatchesTheNotification(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	src := sidebarFunc(t, js, "capitalFirst") + sidebarFunc(t, js, "oneSentence") +
-		"console.log(JSON.stringify(" + string(args) + ".map(oneSentence)));\n"
+	src := wording(t) + "console.log(JSON.stringify(" + string(args) + ".map(oneSentence)));\n"
 	cmd := exec.Command(node, "-")
 	cmd.Stdin = strings.NewReader(src)
 	out, err := cmd.CombinedOutput()
