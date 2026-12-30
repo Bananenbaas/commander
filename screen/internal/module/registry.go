@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -32,14 +31,14 @@ var ErrUnknown = errors.New("no such device module")
 var ErrName = errors.New("not a name for a device")
 
 type Registry struct {
-	mods []Module
-	info []Info
 	save func(Settings) error
 
 	smu sync.Mutex
 	wmu sync.Mutex
 
 	mu       sync.Mutex
+	mods     []Module
+	info     []Info
 	set      Settings
 	running  map[ID]live
 	changing map[ID]*change
@@ -55,31 +54,12 @@ type Registry struct {
 }
 
 func NewRegistry(mods []Module, set Settings, save func(Settings) error) (*Registry, error) {
+	mods, err := inOrder(slices.Clone(mods))
+	if err != nil {
+		return nil, err
+	}
 	r := &Registry{save: save, running: map[ID]live{}, changing: map[ID]*change{}}
-	seen := map[ID]bool{}
-	for _, m := range mods {
-		in := m.Info()
-		switch {
-		case in.ID == "":
-			return nil, errors.New("module: a module without an id")
-		case in.Name == "":
-			return nil, fmt.Errorf("module: %s has no name", in.ID)
-		case seen[in.ID]:
-			return nil, fmt.Errorf("module: %s is listed twice", in.ID)
-		}
-		seen[in.ID] = true
-		r.mods = append(r.mods, m)
-	}
-	sort.SliceStable(r.mods, func(i, j int) bool {
-		a, b := r.mods[i].Info(), r.mods[j].Info()
-		if a.Order != b.Order {
-			return a.Order < b.Order
-		}
-		return a.ID < b.ID
-	})
-	for _, m := range r.mods {
-		r.info = append(r.info, m.Info())
-	}
+	r.setModules(mods)
 	r.set = Settings{Off: slices.Clone(set.Off), Names: maps.Clone(set.Names), Order: slices.Clone(set.Order)}
 	if r.set.Names == nil {
 		r.set.Names = map[string]string{}
@@ -96,7 +76,7 @@ func (r *Registry) module(id ID) (Module, bool) {
 	if r == nil {
 		return nil, false
 	}
-	for _, m := range r.mods {
+	for _, m := range r.modules() {
 		if m.Info().ID == id {
 			return m, true
 		}

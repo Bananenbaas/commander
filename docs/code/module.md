@@ -4,7 +4,7 @@ The design is in `docs/design/device-modules.md`.
 
 - `Host.Report` and `Values.Values` must not block. A module can call `Report`
   while it holds a lock of its own.
-- `Registry.OnSwitch`: the function must not switch a module. The registry calls
+- `Registry.OnSwitch`: the function must not switch or add a module. The registry calls
   it for one switch at a time, so a switch from there never returns. It is also
   called when a module starts late, so look at the instances once more after setting
   it.
@@ -24,6 +24,15 @@ The design is in `docs/design/device-modules.md`.
   that came too late is stopped. So only the last switch counts, also hours later,
   and a module never has two instances. Everything that wants a change of such a
   module only waits for that goroutine.
+- `Registry.Add` is for a device that is found while Commander runs. It doesn't wait
+  for the start, and `OnSwitch` is told once when the module is known and once more
+  when it has started. What the user saved for its id (off, name, place in the list)
+  counts at once. It makes new lists (`setModules`) and never changes the old ones, so
+  a loop over `Registry.modules` needs no lock.
+- `Registry.Phase` says what a module does now. `Starting` and `Stopping` can use the
+  device, and so can `StillStopping`: its stop took longer than the wait. Only
+  `Stopped` means that nothing of it uses the device. A module that failed to start
+  is `Stopped` too, and so is an unknown id. The window doesn't show it yet.
 - `live.ask` waits a moment when a module says no before its wait is over, or asking
   again would keep a processor busy.
 - `Start` and `Resume` start the modules in their order and give them `StopWait`
