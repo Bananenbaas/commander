@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -107,7 +108,7 @@ func slowly(t *testing.T, f func(r *slowRig)) {
 				close(last.ended)
 			}
 		}
-		synctest.Wait()
+		time.Sleep(2 * askPause)
 	})
 }
 
@@ -273,5 +274,178 @@ func TestADeviceThatHangsDoesNotHoldUpAnother(t *testing.T) {
 			}
 		})
 		time.Sleep(StopWait)
+	})
+}
+
+type gatedModule struct {
+	*slowModule
+	gate chan struct{}
+}
+
+func (m *gatedModule) Start(ctx context.Context, h Host) (Instance, error) {
+	<-m.gate
+	return m.slowModule.Start(ctx, h)
+}
+
+type gatedRig struct {
+	*Registry
+	t       *testing.T
+	slow    *gatedModule
+	other   *slowModule
+	started chan struct{}
+}
+
+func gated(t *testing.T, f func(r *gatedRig)) {
+	t.Helper()
+	synctest.Test(t, func(t *testing.T) {
+		r := &gatedRig{t: t, started: make(chan struct{})}
+		r.slow = &gatedModule{&slowModule{t: t, info: Info{ID: "a", Name: "Pad", Order: 1}}, make(chan struct{})}
+		r.other = &slowModule{t: t, info: Info{ID: "b", Name: "Board", Order: 2}}
+		reg, err := NewRegistry([]Module{r.slow, r.other}, Settings{}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Registry = reg
+		go func() {
+			defer close(r.started)
+			reg.Start(context.Background(), host)
+		}()
+		synctest.Wait()
+		f(r)
+	})
+}
+func (r *gatedRig) open() {
+	close(r.slow.gate)
+	synctest.Wait()
+}
+
+func (r *gatedRig) endAll() {
+	for _, m := range []*slowModule{r.slow.slowModule, r.other} {
+		for _, i := range m.insts {
+			if !i.over() {
+				close(i.ended)
+			}
+		}
+	}
+	r.Stop(StopWait)
+	synctest.Wait()
+}
+
+func TestAStartThatHangsCountsInTheStop(t *testing.T) {
+	for name, stop := range map[string]func(*gatedRig) bool{
+		"stop":  func(r *gatedRig) bool { return r.Stop(StopWait) },
+		"pause": func(r *gatedRig) bool { return r.Pause(StopWait) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			gated(t, func(r *gatedRig) {
+				<-r.started
+				synctest.Wait()
+				if n := r.other.starts(); n != 1 {
+					t.Fatalf("%d starts of the other device behind one that hangs, want 1", n)
+				}
+				close(r.other.insts[0].ended)
+				began := time.Now()
+				if stop(r) {
+					t.Error("everything stopped, says the answer, while a start still goes on")
+				}
+				if d := time.Since(began); d != StopWait {
+					t.Errorf("it took %v, want %v", d, StopWait)
+				}
+				r.open()
+				if r.Instance("a") != nil || r.slow.insts[0].stops == 0 {
+					t.Error("what started too late still runs")
+				}
+				r.endAll()
+			})
+		})
+	}
+}
+
+func TestALateStartFollowsTheLastWish(t *testing.T) {
+	for _, wishes := range [][]bool{{false}, {false, true}, {false, true, false}, {true}} {
+		t.Run(fmt.Sprint(wishes), func(t *testing.T) {
+			gated(t, func(r *gatedRig) {
+				var told atomic.Int32
+				r.OnSwitch(func() { told.Add(1) })
+				for _, on := range wishes {
+					began := time.Now()
+					if err := r.SetOn("a", on, StopWait); err != nil {
+						t.Error(err)
+					}
+					if d := time.Since(began); d > StopWait {
+						t.Errorf("a switch took %v", d)
+					}
+				}
+				on, was := wishes[len(wishes)-1], told.Load()
+				r.open()
+				if runs := r.Instance("a") != nil; runs != on || r.slow.starts() != 1 {
+					t.Errorf("it runs: %v after %d starts, want %v after 1", runs, r.slow.starts(), on)
+				}
+				if on && told.Load() == was {
+					t.Error("nobody was told of the late start")
+				}
+				<-r.started
+				r.endAll()
+			})
+		})
+	}
+}
+
+func TestResumeKeepsAStartThatStillGoesOn(t *testing.T) {
+	gated(t, func(r *gatedRig) {
+		<-r.started
+		synctest.Wait()
+		close(r.other.insts[0].ended)
+		r.Pause(StopWait)
+		r.Resume()
+		r.open()
+		if r.Instance("a") == nil || r.slow.starts() != 1 || r.other.starts() != 2 {
+			t.Errorf("after Resume: %v, %d and %d starts, want 1 and 2", r.Instance("a"), r.slow.starts(), r.other.starts())
+		}
+		r.endAll()
+	})
+}
+
+type hastyInstance struct {
+	fakeInstance
+	left int
+}
+
+func (i *hastyInstance) Stop(time.Duration) bool {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	i.stops++
+	return i.stops > i.left
+}
+
+type hastyModule struct {
+	fakeModule
+	inst *hastyInstance
+}
+
+func (m *hastyModule) Start(context.Context, Host) (Instance, error) { return m.inst, nil }
+
+func TestAStopThatAnswersNoAtOnceIsNotAskedWithoutEnd(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m := &hastyModule{fakeModule{info: Info{ID: "a", Name: "Pad"}}, &hastyInstance{left: 10}}
+		r, err := NewRegistry([]Module{m}, Settings{}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Start(context.Background(), host)
+		began := time.Now()
+		if r.Stop(StopWait) {
+			t.Error("the answer is that it stopped")
+		}
+		m.inst.mu.Lock()
+		n := m.inst.stops
+		m.inst.mu.Unlock()
+		if d := time.Since(began); n > 10 || d != StopWait {
+			t.Errorf("asked %d times in %v", n, d)
+		}
+		time.Sleep(time.Minute)
+		if !r.Stop(StopWait) {
+			t.Error("it stopped later, and the answer is that it didn't")
+		}
 	})
 }

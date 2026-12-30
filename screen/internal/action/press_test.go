@@ -41,7 +41,7 @@ func (f *fakePlugins) Action(p Plugin, confirmed bool, _ func(error)) error {
 func dangerExec() (*Executor, *recorder, *fakePlugins) {
 	r := &recorder{}
 	f := &fakePlugins{dangerous: []Plugin{eject, destruct}, log: r}
-	return &Executor{In: r, L: r, Sleep: func(context.Context, time.Duration) {}, Plugins: f}, r, f
+	return &Executor{Keys: NewKeys(r), L: r, Sleep: func(context.Context, time.Duration) {}, Plugins: f}, r, f
 }
 
 func TestHowLongAButtonIsHeld(t *testing.T) {

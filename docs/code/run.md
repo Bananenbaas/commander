@@ -23,6 +23,15 @@ lighting stream is in [`../PROTOCOL.md`](../PROTOCOL.md).
   is let go never waits for a macro. The order within a queue stays, and there is
   no order between the two. `release` waits only for `holds`: a profile switch
   doesn't end a macro, and doesn't wait for one either.
+- The text of an operation (`what`) is also the name of its button for `HoldDown`
+  and `HoldUp`, so each button needs its own.
+- The context of the worker is the loop's, so a macro also ends while the loop
+  itself is still busy. The DisplayPad's module calls `Steps.End` for that.
+- Every worker has an `Executor` of its own (`Fresh`), so a release that comes late from
+  a loop that has ended can't let go of the buttons of the next one.
+- `StepsRun`: `Run` returns it when a step still runs after `stopTimeout`. The
+  keyboard is closed then, and a new loop can start. `Done` closes once the step has
+  ended, and only then the KB7 counts as turned off (see `supervisor.md`).
 - `worker.stop` ends the macro that runs and drops the ones that wait, and lets
   every held key go last. A press that comes after it is dropped, or its key would
   stay down. Only a step that can't be interrupted, such as a program that Windows

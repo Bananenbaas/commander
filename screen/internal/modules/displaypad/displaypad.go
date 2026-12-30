@@ -141,6 +141,7 @@ func (i *instance) Values() {
 
 func (i *instance) Stop(wait time.Duration) bool {
 	i.cancel()
+	i.steps.End()
 	asked := time.Now()
 	t := time.NewTimer(wait)
 	defer t.Stop()

@@ -59,6 +59,10 @@ const (
 
 const replugAfter = 3
 
+type StepsRun struct{ Done <-chan struct{} }
+
+func (*StepsRun) Error() string { return "a button's step still runs" }
+
 type Deps struct {
 	Open     func() (Keyboard, error)
 	Running  func([]string) (map[string]bool, error)
@@ -131,7 +135,7 @@ type loop struct {
 	kb       Keyboard
 	active   byte
 	expected byte
-	held     map[spot]action.Chord
+	held     map[spot]bool
 	paused   bool
 	confirm  *pendingTap
 	recheck  bool
@@ -193,7 +197,7 @@ type loop struct {
 	refusedRelease uint16
 }
 
-func Run(ctx context.Context, cfg *layout.Config, d Deps) error {
+func Run(ctx context.Context, cfg *layout.Config, d Deps) (err error) {
 	l, err := newLoop(cfg, d)
 	if err != nil {
 		return err
@@ -202,8 +206,8 @@ func Run(ctx context.Context, cfg *layout.Config, d Deps) error {
 	l.switched, unwatch = d.Switch.Watch()
 	defer unwatch()
 	l.leadChosen()
-	l.w = startWorker(d.Exec, l.logf)
-	defer l.stop()
+	l.w = startWorker(ctx, d.Exec, l.logf)
+	defer func() { err = l.stop() }()
 	l.report(Status{Profile: -1, Waiting: "keyboard"})
 	next := l.now()
 	for ctx.Err() == nil {
@@ -257,7 +261,7 @@ func newLoop(cfg *layout.Config, d Deps) (*loop, error) {
 	}
 	l := &loop{
 		cfg: cfg, open: d.Open, status: d.Status, running: d.Running, now: d.Now, every: d.Poll, logf: d.Logf,
-		buttons: map[spot]layout.Button{}, chords: map[spot]action.Chord{}, held: map[spot]action.Chord{},
+		buttons: map[spot]layout.Button{}, chords: map[spot]action.Chord{}, held: map[spot]bool{},
 		flips: map[spot]string{}, wasRunning: map[string]bool{}, resume: d.Resume, lockHeld: d.LockHeld,
 		recheck: d.Check, checked: d.Checked, signals: d.Signals, sw: d.Switch,
 	}
@@ -899,15 +903,15 @@ func (l *loop) touch(ev proto.Touch) {
 			l.tapAction(s, b, 0, what)
 		}
 	case ev.Down:
-		if _, held := l.held[s]; !held {
-			l.held[s] = l.chords[s]
+		if !l.held[s] {
+			l.held[s] = true
 			l.sent(s, []action.Step{l.chords[s]})
 			l.w.add(op{kind: opHoldDown, chord: l.chords[s], what: what})
 		}
 	default:
-		if c, held := l.held[s]; held {
+		if l.held[s] {
 			delete(l.held, s)
-			l.w.add(op{kind: opHoldUp, chord: c, what: what})
+			l.w.add(op{kind: opHoldUp, what: what})
 		}
 	}
 }
@@ -953,11 +957,18 @@ func (l *loop) confirmDue(ctx context.Context) (time.Duration, bool) {
 	return 0, false
 }
 
-func (l *loop) stop() {
+func (l *loop) stop() error {
 	l.confirm = nil
+	var left error
 	if !l.w.stop(stopTimeout) {
 		l.logf("an action is still running; stopping without waiting for it")
+		left = &StepsRun{Done: l.w.gone()}
 	}
+	l.leave()
+	return left
+}
+
+func (l *loop) leave() {
 	if l.kb == nil {
 		return
 	}

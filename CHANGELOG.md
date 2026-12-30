@@ -39,10 +39,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ### Fixed
 - KB7 and DisplayPad: a button you hold, for example for push to talk, now lets go of its key right away. It could stay down until the steps of another button were done.
 - KB7: the profile now switches right away while the steps of a button are still running.
+- A key you hold with a button now stays down when another button or device presses the same key and lets go of it. It goes up when you let go of the last one.
+- When a key combination of a button you hold can't be pressed in full, no key of it stays down.
 - When you quit Commander or turn a device off, a button that is waiting between two steps now stops there. It could still press keys afterward.
 - When you turned a device off and on again while Commander was still busy with it, Commander could use it twice at the same time. It now waits for the first to stop.
 - When you change the configuration folder and a device doesn't stop in time, Commander now keeps using the old folder and tells you. Before, two Commanders could use the device at the same time.
-- Quitting and restarting take less long when a device doesn't respond, and Commander no longer keeps running when the KB7 doesn't stop.
+- When you change the configuration folder, that fails, and another Commander is using your devices by then, this Commander now leaves them alone. Quit it and start it again to use them.
+- Quitting and restarting take less long when a device doesn't respond, and Commander no longer keeps running when the KB7 doesn't stop. A save to the KB7 gets up to 3 minutes to finish. After that it stops between two pictures, and Commander saves the rest at the next start.
+- A device that is slow to start no longer holds up the others, or quitting Commander.
 - KB7: the lighting comes back sooner after you switch profiles. Commander no longer sends the list of programs for the volume mixer again at every switch.
 - In a Windows contrast theme, you can now see whether a switch is on or off.
 - KB7: a press on the keyboard waits less long when the keyboard doesn't answer a lighting command. Commander now waits at most 0.1 seconds for an answer instead of 0.3.

@@ -46,7 +46,7 @@ func (r *recorder) Open(target string) error {
 }
 
 func newExec(r *recorder) *Executor {
-	return &Executor{In: r, L: r, Sleep: func(_ context.Context, d time.Duration) {
+	return &Executor{Keys: NewKeys(r), L: r, Sleep: func(_ context.Context, d time.Duration) {
 		r.log = append(r.log, "sleep "+d.String())
 	}}
 }
@@ -106,10 +106,10 @@ func TestHoldAndRelease(t *testing.T) {
 	r := &recorder{}
 	e := newExec(r)
 	c := Chord{Keys: []Key{LCtrl, A}}
-	if err := e.HoldDown(c); err != nil {
+	if err := e.HoldDown("a", c); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.HoldUp(c); err != nil {
+	if err := e.HoldUp("a"); err != nil {
 		t.Fatal(err)
 	}
 	check(t, r, "down 0xe0", "down 0x4", "up 0x4", "up 0xe0")
@@ -123,8 +123,8 @@ func TestHoldAndRelease(t *testing.T) {
 func TestReleaseAllReleasesOnlyHeld(t *testing.T) {
 	r := &recorder{}
 	e := newExec(r)
-	_ = e.HoldDown(Chord{Keys: []Key{LShift, B}})
-	_ = e.HoldDown(Chord{Keys: []Key{C}})
+	_ = e.HoldDown("a", Chord{Keys: []Key{LShift, B}})
+	_ = e.HoldDown("b", Chord{Keys: []Key{C}})
 	r.log = nil
 	if err := e.ReleaseAll(); err != nil {
 		t.Fatal(err)
@@ -139,10 +139,10 @@ func TestHoldUpFailedUpStaysHeld(t *testing.T) {
 	r := &recorder{}
 	e := newExec(r)
 	c := Chord{Keys: []Key{LCtrl, A}}
-	_ = e.HoldDown(c)
+	_ = e.HoldDown("a", c)
 	r.log = nil
 	r.upFails, r.failUp = true, A
-	if err := e.HoldUp(c); err == nil {
+	if err := e.HoldUp("a"); err == nil {
 		t.Fatal("expected an error")
 	}
 	check(t, r, "up 0xe0")
@@ -162,7 +162,7 @@ func TestAButtonHeldBetweenTheStepsOfATap(t *testing.T) {
 		if d != time.Second {
 			return
 		}
-		if err := errors.Join(e.HoldDown(c), e.HoldUp(c), e.HoldDown(c), e.ReleaseAll()); err != nil {
+		if err := errors.Join(e.HoldDown("a", c), e.HoldUp("a"), e.HoldDown("a", c), e.ReleaseAll()); err != nil {
 			t.Error(err)
 		}
 	}
@@ -204,10 +204,28 @@ func TestAKeyOfAMacroThatStayedDownIsLetGoLater(t *testing.T) {
 func TestReleaseGoesOnAfterAFailedUp(t *testing.T) {
 	r := &recorder{upFails: true, failUp: B}
 	e := newExec(r)
-	_ = e.HoldDown(Chord{Keys: []Key{LShift, A, B}})
+	_ = e.HoldDown("a", Chord{Keys: []Key{LShift, A, B}})
 	r.log = nil
 	if err := e.ReleaseAll(); err == nil {
 		t.Error("the failed release was not reported")
 	}
 	check(t, r, "up 0x4", "up 0xe1")
+}
+
+func TestAChordWithTheSameKeyTwiceLetsItGo(t *testing.T) {
+	r := &recorder{}
+	e := newExec(r)
+	n, err := ParseKey("N")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.HoldDown("A", Chord{Keys: []Key{n, n}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.HoldUp("A"); err != nil {
+		t.Fatal(err)
+	}
+	if len(e.Keys.down) > 0 {
+		t.Errorf("still down: %v", e.Keys.down)
+	}
 }

@@ -48,12 +48,11 @@ func TestEveryPressReportsHowItWent(t *testing.T) {
 		"a plugin that fails it": {tap(gear), nil, []error{errPluginOff, nil}},
 		"not held":               {tap(eject), nil, []error{action.ErrNotHeld}},
 		"keys go down":           {func(s *Steps, p action.Press) { s.HoldDown(chord, p, "x") }, errGone, []error{errGone}},
-		"keys come up":           {func(s *Steps, p action.Press) { s.HoldUp(chord, p, "x") }, errGone, []error{errGone}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				pc := &brokenPC{tt.err}
-				s := StartSteps(&action.Executor{In: pc, L: pc, Plugins: pc}, nil)
+				s := StartSteps(&action.Executor{Keys: action.NewKeys(pc), L: pc, Plugins: pc}, nil)
 				got := make(chan error, 8)
 				tt.do(s, action.Press{Report: func(err error) { got <- err }})
 				time.Sleep(time.Second)

@@ -102,7 +102,7 @@ func stepsWith(t *testing.T, l *stepsLog, p action.Plugins) (*Steps, func(string
 	t.Helper()
 	var mu sync.Mutex
 	var lines []string
-	s := StartSteps(&action.Executor{In: l, L: l, Plugins: p}, func(format string, args ...any) {
+	s := StartSteps(&action.Executor{Keys: action.NewKeys(l), L: l, Plugins: p}, func(format string, args ...any) {
 		mu.Lock()
 		defer mu.Unlock()
 		lines = append(lines, args[1].(error).Error())

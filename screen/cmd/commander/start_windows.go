@@ -61,6 +61,7 @@ func (p pluginsOf) Action(a action.Plugin, confirmed bool, report func(error)) e
 
 func (c *commanderRun) startSupervisor() (code int, ended bool) {
 	var err error
+	c.keys = pressedKeys(c.logf)
 	opts := supervisor.Options{
 		Logf:     c.logf,
 		Version:  version,
@@ -73,6 +74,7 @@ func (c *commanderRun) startSupervisor() (code int, ended bool) {
 		OnState:  c.onState,
 
 		KeepLocks: true,
+		Keys:      c.keys,
 	}
 	c.sup, err = startUnlessSwitching(c.parsed.restarted, c.switching, func() (*supervisor.Supervisor, error) {
 		return newWithRetry(context.Background(), func() (*supervisor.Supervisor, error) {

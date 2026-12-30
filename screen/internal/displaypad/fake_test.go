@@ -177,7 +177,7 @@ func (r *fakeRunner) Tap(steps []action.Step, p action.Press, what string) {
 	r.add("tap at " + what)
 }
 func (r *fakeRunner) HoldDown(_ action.Chord, _ action.Press, what string) { r.add("down at " + what) }
-func (r *fakeRunner) HoldUp(_ action.Chord, _ action.Press, what string)   { r.add("up at " + what) }
+func (r *fakeRunner) HoldUp(_ action.Press, what string)                   { r.add("up at " + what) }
 
 func (r *fakeRunner) list() []string {
 	r.mu.Lock()

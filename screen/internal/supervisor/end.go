@@ -3,24 +3,36 @@
 package supervisor
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"sync"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/apply"
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 	"github.com/Bananenbaas/commander/screen/internal/run"
 )
 
-const loopEndWait = 20 * time.Second
+const (
+	loopEndWait = 20 * time.Second
+	saveEndWait = 3 * time.Minute
+)
 
-var errLoopRuns = errors.New("the KB7's loop did not stop")
+var errStillRuns = errors.New("the KB7 is still in use")
 
 type ending struct {
 	once  sync.Once
 	asked chan struct{}
 	wait  time.Duration
+	save  time.Duration
 	stuck bool
 	keep  bool
+
+	cancel context.CancelFunc
+	cut    bool
+	late   <-chan time.Time
+	steps  []<-chan struct{}
 }
 
 func (s *Supervisor) askEnd() {
@@ -41,7 +53,10 @@ func (s *Supervisor) stopLoop() bool {
 		s.logf("the KB7's loop did not stop within %v; Commander ends without it", s.end.wait)
 		return false
 	}
-	if err != nil {
+	var left *run.StepsRun
+	if errors.As(err, &left) {
+		s.end.steps = append(s.end.steps, left.Done)
+	} else if err != nil {
 		s.logf("the loop ended with an error: %v", err)
 	}
 	cfg := s.cur.cfg
@@ -72,9 +87,68 @@ func (s *Supervisor) loopResult() (err error, ended bool) {
 	}
 }
 
+func (s *Supervisor) answer(q queued) {
+	if q.done == nil {
+		return
+	}
+	left := s.end.steps
+	if q.op != opSwitchOff || len(left) == 0 {
+		close(q.done)
+		return
+	}
+	s.end.steps = nil
+	panics.Go(func() {
+		for _, done := range left {
+			<-done
+		}
+		close(q.done)
+	})
+}
+
+func (s *Supervisor) startWork(ctx context.Context) context.Context {
+	ctx, s.end.cancel = context.WithCancel(ctx)
+	s.end.cut, s.end.late = false, nil
+	return apply.WithProgress(ctx, s.progress)
+}
+
+func (s *Supervisor) workEnd() (asked <-chan struct{}, late <-chan time.Time) {
+	switch {
+	case s.applyDone == nil:
+		return nil, nil
+	case s.end.late == nil:
+		return s.end.asked, nil
+	}
+	return nil, s.end.late
+}
+
+func (s *Supervisor) giveTime(ctx context.Context) {
+	if ctx.Err() != nil {
+		s.cutWork()
+		return
+	}
+	s.logf("stopping: the work on the KB7 gets up to %v to finish", s.end.save)
+	s.end.late = time.After(s.end.save)
+}
+
+func (s *Supervisor) timeIsUp() {
+	if !s.end.cut {
+		s.logf("the work on the KB7 takes longer than %v: it stops at the next safe point", s.end.save)
+		s.cutWork()
+		return
+	}
+	s.end.stuck = true
+	s.logf("the work on the KB7 did not stop within %v; Commander ends without it", s.end.wait)
+}
+
+func (s *Supervisor) cutWork() {
+	s.end.cancel()
+	s.end.cut = true
+	s.end.late = time.After(s.end.wait)
+}
+
 func (s *Supervisor) letGo() error {
 	if s.end.stuck {
-		return errLoopRuns
+		return errStillRuns
 	}
 	err := s.release()
 	if !s.end.keep {
@@ -88,7 +162,7 @@ func (s *Supervisor) letGo() error {
 
 func (s *Supervisor) FreeLocks() error {
 	if s.end.stuck {
-		return errLoopRuns
+		return errStillRuns
 	}
 	return s.locks.giveBack()
 }

@@ -17,18 +17,13 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/session"
 )
 
-func hostFor(dir string, plugins *plugin.Manager, sw *gameswitch.Switch, logf func(string, ...any), report func(module.ID, any), keyboard module.Switcher) func(module.Info) module.Host {
+func hostFor(dir string, plugins *plugin.Manager, sw *gameswitch.Switch, logf func(string, ...any), report func(module.ID, any), keyboard module.Switcher, keys *action.Keys) func(module.Info) module.Host {
 	return func(in module.Info) module.Host {
 		return module.Host{
 			Dir: dir, Version: version, Logf: logf,
 			Running: procs.Running,
 			NewSteps: func() *run.Steps {
-				inj, err := action.NewInjector()
-				if err != nil {
-					logf("%s: buttons cannot press keys: %v", in.Name, err)
-					inj = noKeys{}
-				}
-				return run.StartSteps(&action.Executor{In: inj, L: action.NewLauncher(), Plugins: plugins, Game: sw.SwitchTo}, logf)
+				return run.StartSteps(&action.Executor{Keys: keys, L: action.NewLauncher(), Plugins: plugins, Game: sw.SwitchTo}, logf)
 			},
 			Plugins: module.Plugins{
 				Fill:  plugins.Fill,
@@ -41,6 +36,15 @@ func hostFor(dir string, plugins *plugin.Manager, sw *gameswitch.Switch, logf fu
 			Keyboard:   keyboard,
 		}
 	}
+}
+
+func pressedKeys(logf func(string, ...any)) *action.Keys {
+	inj, err := action.NewInjector()
+	if err != nil {
+		logf("buttons cannot press keys: %v", err)
+		inj = noKeys{}
+	}
+	return action.NewKeys(inj)
 }
 
 type noKeys struct{}

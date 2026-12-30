@@ -20,8 +20,16 @@ The loop
   beside it. Only once Commander has to end does it give up, after `loopEndWait`.
   `ending.stuck` is set then: nothing opens the KB7 anymore, and the locks stay
   until the program is gone.
-- A save that runs is always waited for, also at the end, because the KB7 can't take
-  half a save.
+- Work on the KB7 that runs when Commander has to end gets `saveEndWait` (3 min) to
+  finish. The longest save has 15 pictures, as many as the KB7 has slots, which take
+  about 1 min (13 took 50 s), and the stored lighting and tables of five profiles, an
+  estimated 1.5 min (two profiles took half a minute). After that its context ends, so it stops at the next safe point
+  of `apply`, between two pictures or tables, and the rest is written at the next start
+  (`Owed`). A write is never cut off in the middle. Work that still runs `loopEndWait`
+  later is treated as a loop that hangs: `ending.stuck`.
+- `answer`: a switch off is answered only when no step of an ended loop still runs
+  (`run.StepsRun`). A reload or a save doesn't wait for one, or a program that Windows
+  is slow to start would hold up the KB7.
 - `Options.KeepLocks`: `Serve` and `End` leave the locks, and `FreeLocks` gives them
   back. Commander does that after its other devices have stopped. Call it only when
   `Serve` or `End` has returned. `Close` gives them back in any case.

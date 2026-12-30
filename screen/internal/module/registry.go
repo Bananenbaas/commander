@@ -16,6 +16,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Bananenbaas/commander/screen/internal/battery"
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
 const MaxName = 32
@@ -41,7 +42,7 @@ type Registry struct {
 	mu       sync.Mutex
 	set      Settings
 	running  map[ID]live
-	stopping map[ID]*ending
+	changing map[ID]*change
 	ctx      context.Context
 	host     func(Info) Host
 	started  bool
@@ -54,7 +55,7 @@ type Registry struct {
 }
 
 func NewRegistry(mods []Module, set Settings, save func(Settings) error) (*Registry, error) {
-	r := &Registry{save: save, running: map[ID]live{}, stopping: map[ID]*ending{}}
+	r := &Registry{save: save, running: map[ID]live{}, changing: map[ID]*change{}}
 	seen := map[ID]bool{}
 	for _, m := range mods {
 		in := m.Info()
@@ -135,8 +136,6 @@ func (r *Registry) Renamed(id ID) bool {
 }
 
 func (r *Registry) Start(ctx context.Context, host func(Info) Host) {
-	r.smu.Lock()
-	defer r.smu.Unlock()
 	r.mu.Lock()
 	if r.started || r.stopped {
 		r.mu.Unlock()
@@ -144,10 +143,10 @@ func (r *Registry) Start(ctx context.Context, host func(Info) Host) {
 	}
 	r.started, r.ctx, r.host = true, ctx, host
 	r.mu.Unlock()
-	r.startAllDue()
+	r.startAll(StopWait)
 }
 
-func (r *Registry) start(m Module) {
+func (r *Registry) start(m Module) live {
 	in := m.Info()
 	r.mu.Lock()
 	ctx, host := r.ctx, r.host
@@ -157,32 +156,37 @@ func (r *Registry) start(m Module) {
 	if logf == nil {
 		logf = func(string, ...any) {}
 	}
+	slow := time.AfterFunc(StopWait, func() {
+		defer panics.Log()
+		logf("%s: did not start within %v", in.Name, StopWait)
+	})
+	defer slow.Stop()
 	inst, err := m.Start(ctx, h)
 	if err != nil {
 		logf("%s: not started: %v", in.Name, err)
-		return
+		return live{}
 	}
-	r.mu.Lock()
-	r.running[in.ID] = live{inst, in.Name, logf}
-	r.mu.Unlock()
+	return live{inst, in.Name, logf}
 }
 
 func (r *Registry) SetOn(id ID, on bool, wait time.Duration) error {
-	if !r.Known(id) {
+	m, ok := r.module(id)
+	if !ok {
 		return fmt.Errorf("%w: %q", ErrUnknown, id)
 	}
-	e, err := r.setOn(id, on, wait)
+	c, err := r.setOn(m, on, wait)
 	if err != nil {
 		return err
 	}
-	if e != nil {
-		r.settled([]*ending{e}, wait)
+	if c != nil {
+		r.settled([]*change{c}, wait)
 	}
 	r.switched()
 	return nil
 }
 
-func (r *Registry) setOn(id ID, on bool, wait time.Duration) (*ending, error) {
+func (r *Registry) setOn(m Module, on bool, wait time.Duration) (*change, error) {
+	id := m.Info().ID
 	r.smu.Lock()
 	defer r.smu.Unlock()
 	r.mu.Lock()
@@ -194,11 +198,7 @@ func (r *Registry) setOn(id ID, on bool, wait time.Duration) (*ending, error) {
 	if err := r.write(set); err != nil {
 		return nil, err
 	}
-	e := r.halt(id, wait)
-	if e == nil {
-		r.startDue(id)
-	}
-	return e, nil
+	return r.change(m, true, wait), nil
 }
 
 func (r *Registry) OnSwitch(fn func()) {

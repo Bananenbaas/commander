@@ -51,7 +51,7 @@ func showKeys(t *testing.T, look func(layout.Button) layout.Button, buttons ...l
 	}
 	p.loop = &loop{
 		d:    Deps{Steps: p.runner, Look: look, Answer: patience, Retry: time.Second},
-		logf: p.log.logf, held: map[int]heldKey{}, t: tr, ready: true,
+		logf: p.log.logf, held: map[int]action.Press{}, t: tr, ready: true,
 		setup: setupWith(map[string][]layout.Button{"desktop.toml": buttons}),
 	}
 	p.sendKeys("desktop.toml", true)

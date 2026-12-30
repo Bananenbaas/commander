@@ -56,7 +56,7 @@ func (c *commanderRun) makeService() {
 }
 
 func (c *commanderRun) startModules() {
-	c.reg.Start(context.Background(), hostFor(c.dir, c.plugins, c.sw, c.logf, c.svc.SetModuleState, c.sup))
+	c.reg.Start(context.Background(), hostFor(c.dir, c.plugins, c.sw, c.logf, c.svc.SetModuleState, c.sup, c.keys))
 	c.bat.setState(c.kb7Shown())
 	c.reader = &battery.Reader{Devices: c.reg.Batteries(), OnChange: c.levelsRead, Logf: c.logf}
 	c.bat.setLevels(c.reader.States())
@@ -65,6 +65,7 @@ func (c *commanderRun) startModules() {
 		c.deviceUpdates.Wake()
 		c.svc.ModulesChanged()
 	})
+	c.reader.SetDevices(c.reg.Batteries())
 	c.reg.OnRename(c.bat.renamed)
 	c.reg.OnOrder(func() { c.reader.SetDevices(c.reg.Batteries()) })
 }

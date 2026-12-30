@@ -220,7 +220,7 @@ func test(t *testing.T, f func(h *harness)) {
 }
 
 func (h *harness) deps() Deps {
-	exec := &action.Executor{In: injector{h}, L: injector{h}, Plugins: h.plugins}
+	exec := &action.Executor{Keys: action.NewKeys(injector{h}), L: injector{h}, Plugins: h.plugins}
 	if h.sw != nil {
 		exec.Game = h.sw.SwitchTo
 	}

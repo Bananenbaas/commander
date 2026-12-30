@@ -151,7 +151,7 @@ func TestStopHasOneDeadline(t *testing.T) {
 		inst, err := m.Start(context.Background(), module.Host{
 			Dir: dir, Logf: t.Logf, Report: rep.add,
 			Running:  func([]string) (map[string]bool, error) { return map[string]bool{}, nil },
-			NewSteps: func() *run.Steps { return run.StartSteps(&action.Executor{In: pc, L: pc}, t.Logf) },
+			NewSteps: func() *run.Steps { return run.StartSteps(&action.Executor{Keys: action.NewKeys(pc), L: pc}, t.Logf) },
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -173,6 +173,41 @@ func TestStopHasOneDeadline(t *testing.T) {
 		}
 		if st, ok := rep.last().(pad.Status); !ok || st != (pad.Status{}) {
 			t.Errorf("the last report is %#v, want a DisplayPad not in use", rep.last())
+		}
+	})
+}
+
+type notingPC struct{ ran atomic.Int32 }
+
+func (n *notingPC) Down(action.Key) error      { n.ran.Add(1); return nil }
+func (n *notingPC) Up(action.Key) error        { return nil }
+func (n *notingPC) Run(string, []string) error { n.ran.Add(1); return nil }
+func (n *notingPC) Open(string) error          { n.ran.Add(1); return nil }
+
+func TestStopEndsAMacroWhileTheLoopIsBusy(t *testing.T) {
+	dir := t.TempDir()
+	synctest.Test(t, func(t *testing.T) {
+		pc, gate := &notingPC{}, make(chan struct{})
+		m := Module{Open: func() (pad.Transport, error) { <-gate; return nil, pad.ErrNotFound }}
+		inst, err := m.Start(context.Background(), module.Host{
+			Dir: dir, Logf: t.Logf,
+			Running:  func([]string) (map[string]bool, error) { return map[string]bool{}, nil },
+			NewSteps: func() *run.Steps { return run.StartSteps(&action.Executor{Keys: action.NewKeys(pc), L: pc}, t.Logf) },
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		inst.(*instance).steps.Tap([]action.Step{action.Wait{D: time.Second}, action.Run{Program: "late"}}, action.Press{}, "a button")
+		synctest.Wait()
+		if inst.Stop(5 * time.Second) {
+			t.Error("Stop says that it stopped while its loop still runs")
+		}
+		if n := pc.ran.Load(); n != 0 {
+			t.Errorf("%d steps ran after the DisplayPad was turned off", n)
+		}
+		close(gate)
+		if !inst.Stop(5 * time.Second) {
+			t.Error("Stop again doesn't see that everything ended")
 		}
 	})
 }

@@ -31,7 +31,7 @@ type Runner interface {
 	HoldFor(steps []action.Step, p action.Press) time.Duration
 	Tap(steps []action.Step, p action.Press, what string)
 	HoldDown(c action.Chord, p action.Press, what string)
-	HoldUp(c action.Chord, p action.Press, what string)
+	HoldUp(p action.Press, what string)
 }
 
 type Setup struct {
@@ -103,7 +103,7 @@ type loop struct {
 	redrawAt time.Time
 	bright   int
 	down     [Keys]bool
-	held     map[int]heldKey
+	held     map[int]action.Press
 	confirm  *pending
 	due      *pending
 	switched <-chan struct{}
@@ -137,7 +137,7 @@ func Run(ctx context.Context, d Deps) error {
 	case d.Steps == nil:
 		return errors.New("displaypad: no step runner")
 	}
-	l := &loop{d: d, logf: d.Logf, running: d.Running, bright: -1, held: map[int]heldKey{}, results: outcomes{wake: make(chan struct{}, 1)}}
+	l := &loop{d: d, logf: d.Logf, running: d.Running, bright: -1, held: map[int]action.Press{}, results: outcomes{wake: make(chan struct{}, 1)}}
 	if l.logf == nil {
 		l.logf = func(string, ...any) {}
 	}
@@ -444,8 +444,8 @@ func (l *loop) releaseHeld() {
 	if len(l.held) == 0 {
 		return
 	}
-	for k, h := range l.held {
-		l.d.Steps.HoldUp(h.chord, h.press, where(k))
+	for k, press := range l.held {
+		l.d.Steps.HoldUp(press, where(k))
 		delete(l.held, k)
 	}
 }
