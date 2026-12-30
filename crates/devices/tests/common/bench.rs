@@ -15,6 +15,7 @@ use super::toy::Toy;
 use super::{Go, LONG, TICK};
 
 const STEP: Duration = Duration::from_millis(500);
+pub const LISTS_APART: Duration = Duration::from_millis(250);
 
 pub struct Bench {
     pub go: Go,
@@ -93,6 +94,9 @@ impl Bench {
             "ping" | "stop" => 1000,
             _ => 5000,
         };
+        if name == "devices_changed" {
+            self.passes(LISTS_APART);
+        }
         self.last += 1;
         let mut line = json!({"id": self.last, "call": name, "within": within, "args": args});
         if let Some((unit, r#gen)) = of {

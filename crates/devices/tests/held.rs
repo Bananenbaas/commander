@@ -7,7 +7,7 @@ mod common;
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 use std::time::Duration;
 
-use common::bench::{Bench, colors};
+use common::bench::{Bench, LISTS_APART, colors};
 use common::{code, until};
 use hid::{Failure, Setting};
 use serde_json::json;
@@ -137,6 +137,9 @@ fn a_device_that_is_unplugged_at_any_step_is_gone_and_can_be_used_again() {
         until("it is let go", || bench.is_free(KEYBOARD));
         assert_eq!(keyboard.open_handles(), 0);
         assert_eq!(keyboard.steps(), step + 1);
+        bench.later(LISTS_APART);
+        let id = bench.tells_all("devices_changed");
+        bench.answer(id);
         keyboard.plug_in();
         let id = bench.tells_all("devices_changed");
         assert_eq!(bench.found()["unit"], "u2");
@@ -155,6 +158,8 @@ fn an_unplugged_device_that_windows_calls_something_else_is_gone_too() {
     bench.found();
     bench.uses(U1);
     bench.apply(U1, colors(1));
+    bench.state("u1", "silent");
+    bench.later(LISTS_APART);
     bench.gone("u1");
 }
 
@@ -329,6 +334,33 @@ fn after_a_handle_that_cannot_be_closed_no_sleep_says_done() {
         let id = bench.tells_all("sleep");
         assert_eq!(code(&bench.answer(id)), "failed");
         bench.tells_all("wake");
+    }
+}
+
+#[test]
+fn quick_changes_give_a_device_without_an_answer_no_more_tries() {
+    let keyboard = keyboard([1, 3]);
+    (0..100).for_each(|step| keyboard.fault_at(step, Fault::NoAnswer));
+    let mut bench = Bench::new(one(&keyboard));
+    bench.found();
+    bench.uses(U1);
+    bench.state("u1", "silent");
+    for (seconds, steps) in [
+        (1, 1),
+        (3, 2),
+        (12, 3),
+        (32, 4),
+        (22, 4),
+        (4, 5),
+        (25, 5),
+        (4, 6),
+    ] {
+        for _ in 0..seconds {
+            let id = bench.tells_all("devices_changed");
+            bench.answer(id);
+            bench.later(Duration::from_millis(750));
+        }
+        assert_eq!(keyboard.steps(), steps, "after {seconds} s more");
     }
 }
 

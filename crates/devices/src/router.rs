@@ -70,6 +70,7 @@ pub struct Router {
     pub(crate) never_closed: BTreeSet<UsbId>,
     pub(crate) listing: Option<Vec<Asked>>,
     pub(crate) list_next: Option<Vec<Asked>>,
+    pub(crate) listed_at: Option<Instant>,
     pub(crate) last_list: BTreeMap<UsbId, Vec<Listed>>,
     pub(crate) lost: BTreeMap<UsbId, Instant>,
     pub(crate) sleeping: Vec<Asked>,
@@ -101,6 +102,7 @@ impl Router {
             never_closed: BTreeSet::new(),
             listing: None,
             list_next: None,
+            listed_at: None,
             last_list: BTreeMap::new(),
             lost: BTreeMap::new(),
             sleeping: Vec::new(),
@@ -247,6 +249,11 @@ impl Router {
         let part = within * 4 / 5;
         if let Order::Stop(_) = call.order {
             return self.end(Ended::Stopped, Some(call.id), part);
+        }
+        if self.calls.contains_key(&call.id) {
+            let fail = Fail::new(Code::BadArgs, "a call with this id is still open");
+            let (id, result) = (Some(call.id), Err(fail));
+            return self.send(Message::Answer(Answer { id, result }));
         }
         let waited = self.now.saturating_duration_since(at);
         if waited >= within {

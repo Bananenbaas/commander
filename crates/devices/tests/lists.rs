@@ -41,6 +41,39 @@ fn a_list_that_hangs_holds_nothing_else() {
 }
 
 #[test]
+fn no_more_than_four_changes_wait_and_the_last_is_still_seen() {
+    let mouse = mouse();
+    mouse.unplug();
+    let mut bench = Bench::new(std::slice::from_ref(&mouse));
+    bench.computer.list_hangs(true);
+    let lists = bench.computer.lists();
+    let mut ids = vec![bench.tells_all("devices_changed")];
+    until("it lists", || bench.computer.lists() > lists);
+    ids.extend((0..9).map(|_| bench.tells_all("devices_changed")));
+    for id in &ids[4..] {
+        assert_eq!(code(&bench.answer(*id)), "busy");
+    }
+    mouse.plug_in();
+    bench.computer.list_hangs(false);
+    bench.later(Duration::from_millis(250));
+    bench.found();
+    assert!(bench.computer.lists() <= lists + 3);
+}
+
+#[test]
+fn a_call_with_an_id_that_is_still_open_is_wrong() {
+    let mut bench = Bench::new(&[]);
+    bench.computer.list_hangs(true);
+    let first = bench.tells_all("devices_changed");
+    let line = format!(r#"{{"id":{first},"call":"ping","within":1000,"args":{{}}}}"#);
+    bench.go.say(line.as_bytes());
+    assert_eq!(code(&bench.answer(first)), "bad_args");
+    bench.computer.list_hangs(false);
+    bench.later(Duration::from_millis(250));
+    assert!(bench.answer(first)["result"].is_object());
+}
+
+#[test]
 fn a_change_during_a_list_is_answered_after_a_new_list() {
     let mouse = mouse();
     mouse.unplug();

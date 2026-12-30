@@ -13,7 +13,8 @@ use crate::maker::{Halt, Plugged, Until, Values, What};
 
 const QUIET: Duration = Duration::from_secs(1);
 const LOOK_EVERY: Duration = Duration::from_secs(2);
-const TRIES: [Duration; 3] = [LOOK_EVERY, Duration::from_secs(10), Duration::from_secs(30)];
+const LAST_TRY: Duration = Duration::from_secs(30);
+const TRIES: [Duration; 3] = [LOOK_EVERY, Duration::from_secs(10), LAST_TRY];
 const FAULTS_WITHIN: Duration = Duration::from_secs(600);
 const MOST_DETAIL: usize = 300;
 
@@ -43,6 +44,7 @@ pub struct Desk {
     rests: Option<Until>,
     failed: bool,
     look_at: Instant,
+    tried_at: Instant,
     tries: usize,
     broke_at: Option<Instant>,
 }
@@ -102,6 +104,7 @@ impl Desk {
             rests: None,
             failed: false,
             look_at: now,
+            tried_at: now,
             tries: 0,
             broke_at: None,
         }
@@ -277,10 +280,19 @@ impl Desk {
         }
     }
 
-    pub fn looks_again(&mut self, now: Instant) {
-        self.tries = 0;
-        self.look_at = now;
-        if self.rests == Some(Until::LookedAgain) {
+    pub fn is_listed(&mut self, changed: bool, asked: bool, now: Instant) {
+        if changed {
+            self.tries = 0;
+        } else if !asked {
+            return;
+        }
+        let tired = self.rests == Some(Until::LookedAgain);
+        if changed || self.open {
+            self.look_at = now;
+        } else if tired {
+            self.look_at = now.max(self.tried_at + LAST_TRY);
+        }
+        if tired {
             self.rests = None;
         }
     }
@@ -552,6 +564,7 @@ impl Desk {
             if !due {
                 return;
             }
+            self.tried_at = now;
             let wanted = self.wanted.clone().filter(|_| self.saves.is_empty());
             (Job::Open(wanted), None)
         } else if let Some(saving) = self.saves.pop_front() {

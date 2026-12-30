@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use hid::Listed;
 use model::UsbId;
+use wire::limits::OPEN_CALLS;
 use wire::{Call, Code, Event, Fail, Level, Message, Nothing, Order, Report, Subject, Unit, Use};
 
 use crate::desk::{Asked, Before, Desk, Out};
@@ -15,11 +16,15 @@ use crate::router::{Place, Router, Stage};
 
 const AFTER_A_LOSS: Duration = Duration::from_secs(2);
 const ONE_WAKE: Duration = Duration::from_secs(10);
+const LISTS_APART: Duration = Duration::from_millis(250);
 
 impl Router {
     pub(crate) fn about_devices(&mut self, call: Call, asked: Asked) {
         let now = self.now;
         match (call.of, call.order) {
+            (None, Order::Sleep(_)) if self.sleeping.len() >= OPEN_CALLS => {
+                self.fail(Some(asked.id), too_many("sleep"));
+            }
             (None, Order::Sleep(_)) => {
                 self.calls.insert(asked.id, None);
                 self.sleeping.push(asked);
@@ -31,8 +36,12 @@ impl Router {
                 self.wakes();
             }
             (None, Order::DevicesChanged(_)) => {
+                let lists = [&self.listing, &self.list_next].into_iter().flatten();
+                if lists.map(Vec::len).sum::<usize>() >= OPEN_CALLS {
+                    self.fail(Some(asked.id), too_many("devices_changed"));
+                    return self.lists(None);
+                }
                 self.calls.insert(asked.id, None);
-                self.lost.clear();
                 self.lists(Some(asked));
             }
             (Some(of), Order::Use(_)) => self.uses(of, asked),
@@ -173,9 +182,12 @@ impl Router {
     }
 
     pub(crate) fn starts_a_list(&mut self) {
-        if self.listing.is_none() {
+        let now = self.now;
+        let lately = |at| now.saturating_duration_since(at) < LISTS_APART;
+        if self.listing.is_none() && !self.listed_at.is_some_and(lately) {
             self.listing = self.list_next.take();
             if self.listing.is_some() {
+                self.listed_at = Some(now);
                 self.todo.push(Do::List);
             }
         }
@@ -209,19 +221,19 @@ impl Router {
         for one in listed {
             there.entry(one.usb).or_default().push(one);
         }
-        self.last_list = there;
+        self.lost.retain(|usb, _| there.contains_key(usb));
+        let before = std::mem::replace(&mut self.last_list, there);
         let units: Vec<(Unit, UsbId)> = self.places.iter().map(|(u, p)| (*u, p.usb)).collect();
         for (unit, usb) in units {
-            if !self.last_list.contains_key(&usb) {
+            let Some(all) = self.last_list.get(&usb) else {
                 self.is_gone(unit);
                 continue;
-            }
+            };
+            let changed = before.get(&usb) != Some(all);
             if let Some(place) = self.places.get_mut(&unit)
                 && let Some(desk) = &mut place.desk
             {
-                if asked {
-                    desk.looks_again(now);
-                }
+                desk.is_listed(changed, asked, now);
                 self.sends(unit);
             }
         }
@@ -374,6 +386,7 @@ impl Router {
             let usb = self.places.get(&unit).map(|place| place.usb);
             self.lost.extend(usb.map(|usb| (usb, now)));
             self.is_gone(unit);
+            self.lists(None);
         }
     }
 
@@ -445,4 +458,9 @@ impl Router {
             }
         }
     }
+}
+
+fn too_many(name: &str) -> Fail {
+    let why = format!("{OPEN_CALLS} calls of {name} are open");
+    Fail::new(Code::Busy, &why)
 }

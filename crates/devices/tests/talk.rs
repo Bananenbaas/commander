@@ -9,6 +9,7 @@ mod file;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use common::bench::LISTS_APART;
 use common::{Go, TICK};
 use devices::{Ended, Program};
 use serde_json::{Value, json};
@@ -82,6 +83,9 @@ fn the_program_keeps_to_the_cases() {
             if let Some(what) = step["happens"].as_str() {
                 pc.happens(what);
             } else if step["go"].is_object() {
+                if step["go"]["call"] == "devices_changed" {
+                    *pc.now.lock().unwrap() += LISTS_APART;
+                }
                 go.say(step["go"].to_string().as_bytes());
             } else if step["go_text"].is_array() {
                 go.say(&file::bytes(&step["go_text"]));
