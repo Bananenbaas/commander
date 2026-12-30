@@ -35,4 +35,7 @@ wildcard_enum_match_arm = "deny"
 opt-level = 1
 
 [profile.release]
+codegen-units = 1
+lto = true
 overflow-checks = true
+strip = "symbols"
