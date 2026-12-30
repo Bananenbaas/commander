@@ -311,3 +311,29 @@ fn two_alike_are_refused_until_one_is_gone() {
     assert_eq!(bench.alive()["units"], 1);
     assert_eq!(other.steps(), 0);
 }
+
+#[test]
+fn a_device_that_is_back_while_its_old_thread_hangs_waits_for_that_thread() {
+    let keyboard = keyboard([1, 3]);
+    let mut bench = Bench::lit(one(&keyboard));
+    let steps = keyboard.steps();
+    keyboard.fault_at(steps, Fault::CancelNeverEnds);
+    bench.apply(U1, colors(2));
+    until("it hangs", || keyboard.steps() == steps + 1);
+    keyboard.unplug();
+    bench.tells_all("devices_changed");
+    bench.gone("u1");
+    keyboard.plug_in();
+    bench.tells_all("devices_changed");
+    bench.found();
+    bench.uses(("u2", 2));
+    let id = bench.apply(("u2", 2), colors(1));
+    bench.settled();
+    bench.later(Duration::from_secs(1));
+    bench.state("u2", "silent");
+    assert_eq!(code(&bench.answer(id)), "no_answer");
+    bench.later(Duration::from_secs(60));
+    assert_eq!(keyboard.steps(), steps + 1);
+    keyboard.let_go();
+    bench.ready("u2", Some(1));
+}

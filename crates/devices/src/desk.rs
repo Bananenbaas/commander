@@ -475,11 +475,14 @@ impl Desk {
     }
 
     fn minds_the_time(&mut self, now: Instant) {
-        let worker = self.worker.as_mut();
-        let late = worker.is_some_and(|worker| match worker.ended_at {
-            None => worker.gets_late(now, QUIET),
-            Some(at) => !worker.saves() && now.saturating_duration_since(at) >= QUIET,
-        });
+        let is_quiet = |since: Instant| now.saturating_duration_since(since) >= QUIET;
+        let late = match &mut self.worker {
+            None => is_quiet(self.look_at),
+            Some(worker) => match worker.ended_at {
+                None => worker.gets_late(now, QUIET),
+                Some(at) => !worker.saves() && is_quiet(at),
+            },
+        };
         if late && self.wants_to_work() && self.state != State::Silent {
             self.is_not_open();
             self.becomes(State::Silent, Vec::new());

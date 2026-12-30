@@ -308,6 +308,7 @@ fn a_device_that_is_lost_at_each_question_is_not_found_again_and_again() {
         let unit = bench.found()["unit"].as_str().unwrap().to_string();
         bench.uses((&unit, number));
         bench.gone(&unit);
+        bench.tells_all("wake");
         bench.later(Duration::from_secs(1));
         assert_eq!(bench.alive()["units"], 0);
         bench.later(Duration::from_secs(1));
