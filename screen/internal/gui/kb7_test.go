@@ -44,7 +44,7 @@ func TestKB7ShowsOnlyWhileListed(t *testing.T) {
 		// The sidebar: the KB7's row, inside the condition,
 		// and a line while it lists no device at all.
 		`return deviceRow(id, deviceName(id), markOf(id));`,
-		"    if (app.state && devices.length === 0) {\n      kids.push(el(\"p\", \"nav-note\", everyDeviceOff() ? NO_DEVICES_ON : NO_DEVICES_FOUND));",
+		"    if (stateNow() && devices.length === 0) {\n      kids.push(el(\"p\", \"nav-note\", everyDeviceOff() ? NO_DEVICES_ON : NO_DEVICES_FOUND));",
 		// Its page, and the page the window falls back to.
 		"} else if (page === \"kb7\" && listed(\"kb7\")) {\n      out = kb7Page();",
 		// Settings as the page fallen back to opens on the tab Devices.
@@ -113,7 +113,7 @@ func TestActiveGameComesWithTheState(t *testing.T) {
 	if !strings.Contains(app, "var onDesktop = !!follower() && active < 0;") {
 		t.Error("app.js lacks the line for Desktop")
 	}
-	if n := strings.Count(told, "state().activeGame"); n != 1 || strings.Contains(app, "app.state.activeGame") {
+	if n := strings.Count(told, "state().activeGame"); n != 1 || strings.Contains(app, "stateNow().activeGame") {
 		t.Errorf("state.js reads the state's activeGame in %d places, want one, and app.js in none", n)
 	}
 	if strings.Contains(sidebarFunc(t, told, "activeGame"), "keyboard()") {

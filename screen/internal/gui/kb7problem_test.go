@@ -174,7 +174,7 @@ func TestKB7ProblemSentences(t *testing.T) {
 		t.Fatal(err)
 	}
 	src.WriteString("var cases = " + string(in) + ";\n")
-	src.WriteString("console.log(JSON.stringify(cases.map(function (c) { app.state = c.state; return kb7Problem(); })));\n")
+	src.WriteString("console.log(JSON.stringify(cases.map(function (c) { told.takeState(c.state); return kb7Problem(); })));\n")
 	cmd := exec.Command(node, "-")
 	cmd.Stdin = strings.NewReader(src.String())
 	out, err := cmd.CombinedOutput()
@@ -208,7 +208,7 @@ func TestTextsForARefusedDevice(t *testing.T) {
 console.log(JSON.stringify([{}, { refused: ["One.", "Two."] }, { refused: ["One.", "Two."], unanswered: true }, { refused: ["One."], held: true }, { failed: true }, { unanswered: true }].map(function (d) {
   d.id = "kb7";
   d.name = "KB7";
-  app.state = { devices: [d], modules: [{ id: "kb7", name: "KB7" }], keyboard: {} };
+  told.takeState({ devices: [d], modules: [{ id: "kb7", name: "KB7" }], keyboard: {} });
   return [owedLine("kb7"), savedLaterText("kb7"), saveFailAdvice(), againAdvice({})];
 })));
 `

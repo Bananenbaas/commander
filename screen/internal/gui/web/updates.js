@@ -40,7 +40,7 @@
       return sec;
     }
 
-    var st = app.state || {};
+    var st = ui.state() || {};
     var u = app.update;
     var version = (u && str(u.current)) || str(st.version);
     var out = ui.head("Updates");

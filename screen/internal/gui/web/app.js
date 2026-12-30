@@ -12,7 +12,6 @@
   var dot = document.getElementById("dot");
 
   var app = {
-    state: null,
     stateError: "",
     settings: null,
     settingsError: "",
@@ -126,10 +125,10 @@
   var readingState = window.CommanderCommon.newest();
 
   function takeState(state, readAll) {
-    var before = app.state ? withoutProgress(app.state) : "";
+    var before = stateNow() ? withoutProgress(stateNow()) : "";
     var mouseWas = !!(device("g703") && device("g703").connected);
     var refusedWas = refusedLines("g703").join(" ");
-    app.state = rowOrder.hold(state);
+    told.takeState(rowOrder.hold(state));
     places.arrived();
     receivePlugins(state.plugins);
     app.stateError = "";
@@ -140,7 +139,7 @@
     if (!app.started) {
       return;
     }
-    if (!readAll && before === withoutProgress(app.state)) {
+    if (!readAll && before === withoutProgress(stateNow())) {
       renderTop();
       drawNavStatus();
       syncWork();
@@ -168,12 +167,12 @@
   function readState() {
     var isNewest = readingState();
     return call("state").then(function (result) {
-      var state = isNewest() ? result : app.state;
+      var state = isNewest() ? result : stateNow();
       if (state && typeof state === "object") {
         takeState(state, true);
       }
     }, function (err) {
-      if (!app.state) {
+      if (!stateNow()) {
         app.stateError = err.message;
         render();
       }
@@ -184,9 +183,9 @@
   var str = window.CommanderCommon.str;
   var told = window.CommanderState.create({
     str: str,
-    state: function () { return app.state; },
     deviceName: function (id) { return deviceName(id); }
   });
+  var stateNow = told.state;
   var profiles = told.profiles;
   var games = told.games;
   var keyboard = told.keyboard;
@@ -214,7 +213,7 @@
   var working = told.working;
   var wording = window.CommanderWording.create({
     str: str, device: device, moduleOf: moduleOf,
-    state: function () { return app.state; }
+    state: stateNow
   });
   var NAMES = wording.NAMES;
   var capital = wording.capital;
@@ -1040,7 +1039,7 @@
   var NO_COMMANDER = "Commander not responding";
 
   function renderTop() {
-    var st = app.state;
+    var st = stateNow();
     var kb = keyboard();
     var cls = "dot";
     var text;
@@ -1127,7 +1126,7 @@
           loadSettings("settings");
           // Commander looks for plugins again: a folder added since shows.
           run("plugins", "plugins", undefined, function (res) {
-            if (res && Array.isArray(res.plugins) && app.state) {
+            if (res && Array.isArray(res.plugins) && stateNow()) {
               receivePlugins(res.plugins);
             }
           });
@@ -1208,7 +1207,7 @@
   // connected and nothing else is wrong: only such a row can be hidden. While
   // the loop starts, that isn't known yet ("isStarting").
   function kb7Mark() {
-    var st = app.state || {};
+    var st = stateNow() || {};
     var kb = keyboard();
     var status = capital(str(st.status));
     // An error that unplugging the KB7 solves ends with Commander's advice
@@ -1307,7 +1306,7 @@
   var rowTips = window.CommanderRowTips.create(nav, el);
 
   var rowOrder = window.CommanderRowOrder.create({ nav: nav, el: el, call: call, plainError: plainError, quiet: rowTips.quiet, redraw: renderNav,
-    state: function () { return app.state; }, takeOrder: told.takeOrder,
+    state: stateNow, takeOrder: told.takeOrder,
     note: function (list, text) {
       setNote("order:" + list, text, !!text);
       syncNotes();
@@ -1355,7 +1354,7 @@
   }
 
   function renderNav() {
-    var st = app.state || {};
+    var st = stateNow() || {};
     var kids = [];
     kids.push(el("h2", "", "Game profiles"));
     var desk = st.desktop || {};
@@ -1370,7 +1369,7 @@
 
     kids.push(el("h2", "", "Devices"));
     var devices = sidebarDevices.shown();
-    if (app.state && devices.length === 0) {
+    if (stateNow() && devices.length === 0) {
       kids.push(el("p", "nav-note", everyDeviceOff() ? NO_DEVICES_ON : NO_DEVICES_FOUND));
     }
     kids = kids.concat(rowOrder.movable("devices", devices.map(function (id) {
@@ -1401,11 +1400,11 @@
   }
 
   function deviceOffer() {
-    return window.CommanderDeviceUpdates.offerName(app.state, listed);
+    return window.CommanderDeviceUpdates.offerName(stateNow(), listed);
   }
 
   function pluginOffers() {
-    return window.CommanderPluginUpdates.offers(app.state, plugins());
+    return window.CommanderPluginUpdates.offers(stateNow(), plugins());
   }
 
   function updatesRow(item) {
@@ -1469,7 +1468,7 @@
     if (!foot) {
       return;
     }
-    var version = str((app.state || {}).version);
+    var version = str((stateNow() || {}).version);
     if (footVersion.textContent !== version) {
       footVersion.textContent = version;
       footVersion.title = version;
@@ -1495,7 +1494,7 @@
   var places = window.CommanderPlaces.create({
     device: kb7Buttons.places(call), el: el, call: call, save: calls.save, plainError: plainError, names: NAMES,
     onDirtyChange: onDirtyChange, whenSaved: whenSaved, render: render, readState: readState, games: deviceProfiles, added: profileMade,
-    state: function () { return app.state; }, takePlaces: told.takePlaces,
+    state: stateNow, takePlaces: told.takePlaces,
     isSaving: function () { return !!app.savingAll; },
     active: function () { return keyboard().connected ? keyboard().profile : -1; },
     shown: function () { return { place: app.kb7Free < 0 ? app.kb7Profile : app.kb7Free, isFree: app.kb7Free >= 0 }; },
@@ -2246,7 +2245,7 @@
     // save. An error that was there before the choice and is still the same
     // is not the outcome of it.
     if (app.noticeAsked && !off && noticeLast) {
-      var error = str(app.state && app.state.error);
+      var error = str(stateNow() && stateNow().error);
       if (error && error !== app.noticeStale) {
         app.noticeShown = error;
         app.noticeAsked = false;
@@ -2287,7 +2286,7 @@
     if (mark.kind !== "alert") {
       return [];
     }
-    var st = app.state || {};
+    var st = stateNow() || {};
     var kb = keyboard();
     var unplug = str(kb.unplug);
     if (st.failed || unplug) {
@@ -2341,7 +2340,7 @@
   // kb7Page is the KB7's page: its heading with the keyboard's name and the
   // product's line, Rename as on every device's page, then the page.
   function kb7Page() {
-    var st = app.state || {};
+    var st = stateNow() || {};
     var out = head(deviceName("kb7"), "Turtle Beach Command Series \u00b7 touchscreen, per-key lighting, volume mixer");
     if (moduleOf("kb7")) {
       out.push(rename.row("kb7"));
@@ -2550,9 +2549,7 @@
       tabBar: tabBar, advancedTab: advancedTab, whenSaved: whenSaved, buttons: window.CommanderButtonPage,
       names: NAMES, noAnswer: noAnswerText,
       savedLater: savedLaterText, folderBanner: folderBanner, problemNotice: notices.problem, refusedNotice: refusedNotice, awayNotice: awayNotice,
-      state: function () {
-        return app.state;
-      },
+      state: stateNow,
       takeZones: told.takeZones, takeLighting: told.takeLighting, takeDockSettings: told.takeDockSettings,
       active: activeGameId, onPopup: closing.onPopup, keepEditing: keepEditing,
       profiles: deviceProfiles, targets: buttonTargets,
@@ -2725,7 +2722,7 @@
   function receivePlugins(list) {
     told.takePlugins(list);
     requests.forget(function (key) {
-      return key.startsWith("plugin:") && !app.state.plugins.some(function (p) { return p && "plugin:" + p.id === key; });
+      return key.startsWith("plugin:") && !stateNow().plugins.some(function (p) { return p && "plugin:" + p.id === key; });
     });
   }
 
@@ -2734,7 +2731,7 @@
     names: NAMES, moduleOf: moduleOf, head: head, tabBar: tabBar, attention: attention, sidebarDevices: sidebarDevices,
     setSettings: setSettings, loadSettings: loadSettings, failEnd: failEnd,
     plugins: plugins, receivePlugins: receivePlugins, takeModules: told.takeModules, takePluginUpdates: told.takePluginUpdates, pluginUpdates: window.CommanderPluginUpdates, deviceUpdates: window.CommanderDeviceUpdates,
-    state: function () { return app.state; },
+    state: stateNow,
     settings: function () { return app.settings; },
     settingsError: function () { return app.settingsError; },
     askDialog: function (by) { return window.CommanderGames.askDialog(by); }
@@ -2770,8 +2767,8 @@
   function updatesPage() {
     return window.CommanderUpdates.page(app, {
       el: el, str: str, head: head, button: button, run: run, noteLine: noteLine, setNote: setNote, notes: requests.notes,
-      listed: listed, plugins: plugins, setUpdate: setUpdate, notChecked: NOT_CHECKED, call: call, render: render,
-      current: function () { return app.state.pluginUpdates; },
+      state: stateNow, listed: listed, plugins: plugins, setUpdate: setUpdate, notChecked: NOT_CHECKED, call: call, render: render,
+      current: function () { return stateNow().pluginUpdates; },
       receive: told.takePluginUpdates, takeDeviceUpdate: told.takeDeviceUpdate
     });
   }
@@ -2779,7 +2776,7 @@
   function renderMain() {
     var page = app.page;
     var out;
-    if (!app.state) {
+    if (!stateNow()) {
       out = [el("p", "note error", app.stateError ? plainError(NO_COMMANDER, app.stateError) : "Connecting to Commander")];
     } else if (gameIdOf(page) !== null) {
       out = gamePage(gameIdOf(page));
@@ -3010,9 +3007,7 @@
   if (window.CommanderScreen) {
     screenEd = window.CommanderScreen.create({
       call: call, save: calls.save, el: el, plainError: plainError, onDirtyChange: onDirtyChange, names: NAMES, savedLater: savedLaterText,
-      state: function () {
-        return app.state;
-      }
+      state: stateNow
     });
   }
   if (window.CommanderMouse) {
@@ -3020,17 +3015,13 @@
       call: call, save: calls.save, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
       tabBar: tabBar, advancedTab: advancedTab, setWork: setMouseWork, keys: window.CommanderKeys,
       names: NAMES, problemNotice: notices.problem, refusedNotice: refusedNotice, awayNotice: awayNotice,
-      state: function () {
-        return app.state;
-      }
+      state: stateNow
     });
   }
   if (window.CommanderDefaults) {
     defaultsTab =window.CommanderDefaults.create({
       call: call, el: el, plainError: plainError, sentences: sentences, names: NAMES, capital: capital,
-      state: function () {
-        return app.state;
-      },
+      state: stateNow,
       mark: mark,
       moved: moved,
       settleMs: SETTLE_MS
@@ -3059,7 +3050,7 @@
   var gotSettings = loadSettings("");
   Promise.all([gotState, gotSettings]).then(function () {
     app.started = true;
-    if (app.state) {
+    if (stateNow()) {
       goHome();
     }
     render();

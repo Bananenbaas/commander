@@ -4,8 +4,16 @@
 (function () {
   function create(o) {
     var str = o.str;
-    var state = o.state;
     var deviceName = o.deviceName;
+    var last = null;
+
+    function state() {
+      return last;
+    }
+
+    function takeState(next) {
+      last = next;
+    }
 
     function profiles() {
       var list = state() && Array.isArray(state().profiles) ? state().profiles : [];
@@ -240,6 +248,7 @@
     }
 
     return {
+      state: state,
       profiles: profiles,
       games: games,
       keyboard: keyboard,
@@ -265,6 +274,7 @@
       withoutProgress: withoutProgress,
       reloading: reloading,
       working: working,
+      takeState: takeState,
       takeModules: takeModules,
       takePlugins: takePlugins,
       takePluginUpdates: takePluginUpdates,

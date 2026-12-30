@@ -26,6 +26,7 @@ What the scripts of the window need you to know. Scripts without a section here 
 
 ## state.js
 
+- `state.js` holds what Commander last said. `state` gives it, or nothing before the first answer. `takeState` puts a new one in its place; `app.js` calls it when Commander sends one and then draws what changed.
 - `listed` says whether a device has an item in the sidebar: Commander reaches it now or knows it from before. A device whose module is switched off isn't in the state's `devices` at all.
 - `moduleOf` gives nothing for a device that isn't a module or isn't built in.
 - `mark` notes what the state says when a request is made, and `moved` says later whether Commander came to that request: it works on the keyboard or stopped using it, the notice or the rest flag changed, or an error arrived. Until then the buttons that made the request stay busy, so it isn't sent twice between Commander's answer and its work.

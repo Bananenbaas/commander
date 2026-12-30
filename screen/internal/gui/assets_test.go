@@ -1601,7 +1601,7 @@ func TestMouseServiceNotice(t *testing.T) {
 	}
 	// The page gets the naming functions and the state, for the name the user gave the G703.
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
-	if !strings.Contains(app, "tabBar: tabBar, advancedTab: advancedTab, setWork: setMouseWork, keys: window.CommanderKeys,\n      names: NAMES, problemNotice: notices.problem, refusedNotice: refusedNotice, awayNotice: awayNotice,\n      state: function () {\n        return app.state;\n      }") {
+	if !strings.Contains(app, "tabBar: tabBar, advancedTab: advancedTab, setWork: setMouseWork, keys: window.CommanderKeys,\n      names: NAMES, problemNotice: notices.problem, refusedNotice: refusedNotice, awayNotice: awayNotice,\n      state: stateNow\n") {
 		t.Error("app.js does not hand the G703's page the state")
 	}
 }
@@ -2178,7 +2178,7 @@ func TestPagesLeaveTheProgressToTheDialog(t *testing.T) {
 func TestProgressDoesNotReadThePagesAgain(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
-		"if (!readAll && before === withoutProgress(app.state)) {",
+		"if (!readAll && before === withoutProgress(stateNow())) {",
 		"renderTop();\n      drawNavStatus();\n      syncWork();\n      return;",
 	} {
 		if !strings.Contains(app, want) {
@@ -2186,7 +2186,7 @@ func TestProgressDoesNotReadThePagesAgain(t *testing.T) {
 		}
 	}
 	onceIn(t, "state.js", "function withoutProgress(st) {", `if (k !== "progress" && k !== "status") {`, `return k === "battery" ? undefined : v;`)
-	quiet := regexp.MustCompile(`(?s)if \(!readAll && before === withoutProgress\(app\.state\)\) \{.*?\}`).FindString(app)
+	quiet := regexp.MustCompile(`(?s)if \(!readAll && before === withoutProgress\(stateNow\(\)\)\) \{.*?\}`).FindString(app)
 	for _, bad := range []string{"refresh", "render()"} {
 		if strings.Contains(quiet, bad) {
 			t.Errorf("a state that only carries progress still does %s: %q", bad, quiet)
