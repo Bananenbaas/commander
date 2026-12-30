@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use std::time::SystemTime;
-
 use model::{Family, Model, NotTried};
 
-use crate::border::{Course, Failure, Line};
+use crate::border::{Course, Failure, Handed, Line};
 use crate::watch::{InUse, Watch};
 use crate::{Checks, Gate, Packet, ReadOnly, ReadWrite, Refused, Unlocked};
 
@@ -64,7 +62,6 @@ pub enum Opened<G: Gate> {
 pub struct Series<'a, G: Gate> {
     port: &'a mut Port<G, ReadWrite>,
     course: Course,
-    looked: bool,
     changes: usize,
 }
 
@@ -108,8 +105,8 @@ impl<G: Gate, M> Port<G, M> {
         self.checks.model()
     }
 
-    pub fn sent_at(&self) -> Option<SystemTime> {
-        self.line.sent_at()
+    pub fn handed(&self) -> Handed {
+        self.line.handed()
     }
 
     pub fn ask(&mut self, packet: &Packet) -> Result<Answer, SendError> {
@@ -149,7 +146,6 @@ impl<G: Gate> Port<G, ReadWrite> {
         let mut series = Series {
             port: self,
             course,
-            looked: true,
             changes: 0,
         };
         let done = match may_start {
@@ -165,16 +161,15 @@ impl<G: Gate> Port<G, ReadWrite> {
 }
 
 impl<G: Gate> Series<'_, G> {
-    pub fn sent_at(&self) -> Option<SystemTime> {
-        self.port.sent_at()
+    pub fn handed(&self) -> Handed {
+        self.port.handed()
     }
 
     fn free(&mut self) -> Result<(), SendError> {
         self.port.line.nothing_sent();
-        let looked = std::mem::take(&mut self.looked);
         match self.course {
-            Course::MayStop if !looked => self.port.free(),
-            Course::MayStop | Course::ToTheEnd => Ok(()),
+            Course::MayStop => self.port.free(),
+            Course::ToTheEnd => Ok(()),
         }
     }
 

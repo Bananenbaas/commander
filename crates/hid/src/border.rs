@@ -8,7 +8,7 @@ use model::UsbId;
 
 use crate::Devices;
 pub use crate::line::{Course, Line};
-pub use crate::transfer::run;
+pub use crate::transfer::{Handed, run};
 
 pub fn devices(system: Arc<dyn System>) -> Devices {
     Devices::on(system)

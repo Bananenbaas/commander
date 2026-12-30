@@ -8,14 +8,19 @@ use crate::bytes::hex;
 use crate::clock::Moment;
 use crate::text;
 
+pub(crate) fn question(list: QuestionList, packet: &Packet) -> Option<Question> {
+    let mut asked = questions(list).into_iter();
+    asked.find(|(_, known)| known == packet).map(|(q, _)| q)
+}
+
 pub(crate) fn exchange(list: QuestionList, told: &Exchange) -> Vec<String> {
     let [clock, ended] = [told.sent_at, told.ended_at].map(|time| Moment::at(time).clock());
     let packet = &told.packet;
-    let mut asked = questions(list).into_iter();
-    let question = asked.find(|(_, known)| known == packet).map(|(q, _)| q);
+    let question = question(list, packet);
     let mut lines = Vec::new();
     lines.extend(question.map(|question| format!("Read: {}", text::question_name(question))));
-    let sent = format!("{clock} sent feature report {}", hex(packet.bytes()));
+    let sent = if told.went_out { "sent" } else { text::TRIED };
+    let sent = format!("{clock} {sent} feature report {}", hex(packet.bytes()));
     match &told.heard {
         Err(error) => lines.push(format!("{sent} (failed: {})", send_error(error))),
         Ok(Heard::Nothing) => lines.push(sent),
@@ -155,6 +160,7 @@ mod tests {
             packet,
             sent_at,
             ended_at: sent_at + Duration::from_millis(12),
+            went_out: true,
             heard,
         };
         super::exchange(LIST, &exchange)

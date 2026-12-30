@@ -329,7 +329,7 @@ mod tests {
 
     use super::super::pipe::{Pipe, pipe};
     use super::*;
-    use crate::border::{Course, run};
+    use crate::border::{Course, Handed, run};
     use crate::{SendError, Stop};
 
     const SHORT: Duration = Duration::from_millis(60);
@@ -353,7 +353,8 @@ mod tests {
         let stop = stop.clone();
         thread::spawn(move || {
             let until = Instant::now() + within;
-            tell.send(run(&mut file, transfer, until, course, &stop))
+            let handed = &mut Handed::default();
+            tell.send(run(&mut file, transfer, until, course, &stop, handed))
         });
         told
     }

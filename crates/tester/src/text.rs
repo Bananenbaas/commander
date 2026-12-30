@@ -61,6 +61,7 @@ pub const ENDS_WITH: &str =
 pub const END: &str = "End of the report.";
 pub const BYTES: &str = "Bytes are written in hexadecimal. \"+ 62 x 00\" means there are 62 more zero bytes at the end of a packet. Times are in UTC.";
 pub const LISTS: &str = "What Windows lists for it (nothing is sent for this):";
+pub const TRIED: &str = "tried to send";
 pub const SEND: &str = "To send your report, open this address in your browser:";
 pub const ISSUES: &str = "https://github.com/Bananenbaas/commander/issues/new";
 pub const DRAG: &str = "The report is in the same folder as this program. Drag it and any photos into the box on the GitHub page. Then submit the issue.";

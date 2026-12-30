@@ -255,23 +255,38 @@ fn a_port_knows_when_its_last_packet_went_out() {
     let mouse = mouse();
     let stop = Stop::new();
     let mut port = changing(&mouse, &stop);
-    assert_eq!(port.sent_at(), None);
+    assert_eq!(port.handed().at, None);
     let before = SystemTime::now();
     port.send(&show()).unwrap();
-    let sent = port.sent_at().unwrap();
+    let sent = port.handed().at.unwrap();
     assert!(before <= sent && sent <= SystemTime::now());
     assert!(port.send(&firmware()).is_err());
-    assert_eq!(port.sent_at(), None);
+    assert_eq!(port.handed().at, None);
     mouse.fault_at(1, Fault::NoAnswer);
     let done = port.series("colors", Course::MayStop, |series| {
         assert!(series.send(&show()).is_err());
-        assert!(series.sent_at().is_some_and(|at| at >= sent));
+        assert!(series.handed().at.is_some_and(|at| at >= sent));
         stop.stop();
         let stopped = series.send(&show());
-        assert_eq!(series.sent_at(), None);
+        assert_eq!(series.handed().at, None);
         stopped
     });
     assert_eq!(done.map_err(|cut| cut.why), Err(SendError::Stopped));
+}
+
+#[test]
+fn a_packet_that_was_refused_at_once_did_not_go_out() {
+    for (fault, went_out) in [
+        (Fault::Fails(Failure::Code(87)), false),
+        (Fault::NoAnswer, true),
+    ] {
+        let mouse = mouse();
+        mouse.fault_at(0, fault);
+        let mut port = changing(&mouse, &Stop::new());
+        assert!(port.send(&show()).is_err());
+        assert!(port.handed().at.is_some());
+        assert_eq!(port.handed().went_out, went_out, "{fault:?}");
+    }
 }
 
 #[test]

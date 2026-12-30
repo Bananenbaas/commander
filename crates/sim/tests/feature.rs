@@ -6,7 +6,7 @@ use std::sync::mpsc::channel;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use hid::border::{Course, Handle, Line, Transfer, run};
+use hid::border::{Course, Handed, Handle, Line, Transfer, run};
 use hid::{Failure, Kind, Pace, Packet, Reports, SendError, Stop};
 use model::UsbId;
 use sim::{Fault, Pretend};
@@ -33,7 +33,8 @@ fn within<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
 
 fn does(handle: &mut dyn Handle, transfer: Transfer) -> Result<Vec<u8>, SendError> {
     let until = Instant::now() + LONG;
-    run(handle, transfer, until, Course::MayStop, &Stop::new())
+    let (stop, handed) = (Stop::new(), &mut Handed::default());
+    run(handle, transfer, until, Course::MayStop, &stop, handed)
 }
 
 fn asked(device: &Pretend, number: u8, length: usize) -> Result<Vec<u8>, SendError> {

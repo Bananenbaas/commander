@@ -87,8 +87,8 @@ What is known of the packets, with the sources, is in
   nobody can get a port that takes a single one.
 - A stop can cut a frame. The packet that shows the frame then stays out, and the
   session is over.
-- `Tell` hears of every packet that went out, with its time, once its transfer has
-  ended. The next packet goes out only after `Tell` has returned. A packet that a
+- `Tell` hears of every packet that was given to the system, with its time, once its
+  transfer has ended. `went_out` is false when the system refused it at once. The next packet goes out only after `Tell` has returned. A packet that a
   stop or a program kept back isn't told. Before the first packet of a frame `Tell`
   gets `MayChange`.
 - Only an answer that is good is told as a whole. Of any other one, busy and failed

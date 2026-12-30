@@ -4,12 +4,14 @@
 
 mod toy;
 
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use hid::border::{Course, Line};
+use hid::border::{Course, Handed, Handle, Line, Running, Transfer, Waker, run};
 use hid::{Failure, Kind, Pace, Packet, Reports, SendError, Stop};
+use model::UsbId;
 use sim::{Fault, Pretend};
 use toy::DEVICE;
 
@@ -148,6 +150,92 @@ fn a_report_that_ends_after_somebody_gave_up_is_too_late() {
             assert_eq!(told.recv_timeout(LONG), Ok(Err(SendError::TooLate)));
         }
         assert_eq!(pretend.steps(), step + 1);
+    }
+}
+
+type Halts = fn(&Stop);
+
+const HALTS: [(Halts, SendError); 2] = [
+    (Stop::stop, SendError::Stopped),
+    (Stop::give_up, SendError::TooLate),
+];
+
+#[test]
+fn a_transfer_looks_for_a_stop_right_before_it_starts() {
+    for (halts, why) in HALTS {
+        let pretend = deck();
+        let stop = Stop::new();
+        halts(&stop);
+        let mut handle = pretend.handle().unwrap();
+        let mut starts = |course| {
+            let transfer = Transfer::FeatureOut(vec![5, 1]);
+            let (now, mut handed) = (Instant::now(), Handed::default());
+            let done = run(&mut *handle, transfer, now, course, &stop, &mut handed);
+            assert_eq!(handed.at.is_some(), done.is_ok());
+            done
+        };
+        assert_eq!(starts(Course::MayStop), Err(why));
+        assert_eq!(pretend.steps(), 0);
+        assert_eq!(starts(Course::ToTheEnd), Ok(vec![5, 1]));
+    }
+}
+
+struct SlowToStart {
+    handle: Box<dyn Handle>,
+    starts: Sender<()>,
+    halted: Receiver<()>,
+    halted_first: Sender<bool>,
+}
+
+impl Handle for SlowToStart {
+    fn start(&mut self, transfer: Transfer) -> Result<Box<dyn Running + '_>, Failure> {
+        self.starts.send(()).unwrap();
+        let halted = self.halted.recv_timeout(SHORT * 2).is_ok();
+        self.halted_first.send(halted).unwrap();
+        self.handle.start(transfer)
+    }
+
+    fn describe(&self) -> Option<(UsbId, Reports)> {
+        self.handle.describe()
+    }
+
+    fn waker(&self) -> Arc<Waker> {
+        self.handle.waker()
+    }
+
+    fn close(self: Box<Self>) -> Result<(), Failure> {
+        self.handle.close()
+    }
+}
+
+#[test]
+fn no_packet_starts_after_a_stop_has_come_back() {
+    for (halts, _) in HALTS {
+        let pretend = deck();
+        let stop = Stop::new();
+        let (starts, started) = channel();
+        let (halted, waits) = channel();
+        let (halted_first, told) = channel();
+        let handle = Box::new(SlowToStart {
+            handle: pretend.handle().unwrap(),
+            starts,
+            halted: waits,
+            halted_first,
+        });
+        let pace = Pace {
+            pause: Duration::ZERO,
+            within: LONG,
+        };
+        let mut line = Line::new(handle, pretend.reports(), pace, &stop);
+        let halting = thread::spawn(move || {
+            started.recv().unwrap();
+            halts(&stop);
+            halted.send(())
+        });
+        let _sent = line.send(&feature(), Course::MayStop);
+        assert_eq!(told.recv(), Ok(false));
+        assert_eq!(pretend.steps(), 1);
+        let _heard = halting.join().unwrap();
     }
 }
 

@@ -4,8 +4,8 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use hid::{
-    Checks, Course, Failure, Lease, NotOpened, Opened, Pace, Packet, Port, ReadOnly, ReadWrite,
-    SendError, Stop,
+    Checks, Course, Failure, Handed, Lease, NotOpened, Opened, Pace, Packet, Port, ReadOnly,
+    ReadWrite, SendError, Stop,
 };
 use model::{Description, NotTried, Zone};
 
@@ -34,6 +34,7 @@ pub struct Exchange {
     pub packet: Packet,
     pub sent_at: SystemTime,
     pub ended_at: SystemTime,
+    pub went_out: bool,
     pub heard: Result<Heard, SendError>,
 }
 
@@ -245,7 +246,7 @@ impl<M> Session<M> {
         let sent = Sent {
             tell: &self.tell,
             packet,
-            at: self.port.sent_at(),
+            handed: self.port.handed(),
         };
         let answer = answer.inspect_err(|error| sent.failed(error))?;
         let read = read(question, packet, answer.bytes());
@@ -270,8 +271,12 @@ impl Session<ReadWrite> {
                     } else {
                         series.send(packet).map(|()| None)
                     };
-                    let at = series.sent_at();
-                    let sent = Sent { tell, packet, at };
+                    let handed = series.handed();
+                    let sent = Sent {
+                        tell,
+                        packet,
+                        handed,
+                    };
                     match done.inspect_err(|error| sent.failed(error))? {
                         Some(answer) => accepted(&sent, answer.bytes())?,
                         None => sent.told(Ok(Heard::Nothing)),
@@ -316,7 +321,7 @@ fn is_busy(trouble: &Trouble) -> bool {
 struct Sent<'a> {
     tell: &'a Tell,
     packet: &'a Packet,
-    at: Option<SystemTime>,
+    handed: Handed,
 }
 
 impl Sent<'_> {
@@ -337,11 +342,12 @@ impl Sent<'_> {
     }
 
     fn told(&self, heard: Result<Heard, SendError>) {
-        if let Some(sent_at) = self.at {
+        if let Some(sent_at) = self.handed.at {
             (self.tell)(News::Exchange(Exchange {
                 packet: self.packet.clone(),
                 sent_at,
                 ended_at: SystemTime::now(),
+                went_out: self.handed.went_out,
                 heard,
             }));
         }

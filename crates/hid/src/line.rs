@@ -2,9 +2,9 @@
 
 use std::mem::ManuallyDrop;
 use std::sync::Arc;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant};
 
-use crate::border::{Failure, Handle, Reports, Transfer, Waker, run};
+use crate::border::{Failure, Handed, Handle, Reports, Transfer, Waker, run};
 use crate::lease::OnlyPort;
 use crate::{Kind, Packet, SendError, Stop};
 
@@ -28,7 +28,7 @@ pub struct Line {
     reports: Reports,
     pace: Pace,
     stop: Stop,
-    sent_at: Option<SystemTime>,
+    handed: Handed,
     _waker: Arc<Waker>,
 }
 
@@ -42,7 +42,7 @@ impl Line {
             reports,
             pace,
             stop: stop.clone(),
-            sent_at: None,
+            handed: Handed::default(),
             _waker: waker,
         }
     }
@@ -52,11 +52,11 @@ impl Line {
     }
 
     pub(crate) fn nothing_sent(&mut self) {
-        self.sent_at = None;
+        self.handed = Handed::default();
     }
 
-    pub(crate) fn sent_at(&self) -> Option<SystemTime> {
-        self.sent_at
+    pub(crate) fn handed(&self) -> Handed {
+        self.handed
     }
 
     pub fn ask(&mut self, packet: &Packet, course: Course) -> Result<Vec<u8>, SendError> {
@@ -87,7 +87,7 @@ impl Line {
             },
             Kind::Output => self.input(),
         };
-        self.transfer(answer, course)
+        self.transfer(answer, course, &mut Handed::default())
     }
 
     pub fn send(&mut self, packet: &Packet, course: Course) -> Result<(), SendError> {
@@ -97,8 +97,10 @@ impl Line {
             Kind::Feature => Transfer::FeatureOut(bytes),
             Kind::Output => Transfer::Output(bytes),
         };
-        self.sent_at = Some(SystemTime::now());
-        let gone_out = self.transfer(transfer, course)?;
+        let mut handed = Handed::default();
+        let gone_out = self.transfer(transfer, course, &mut handed);
+        self.handed = handed;
+        let gone_out = gone_out?;
         self.stop.pause(self.pace.pause, course);
         if gone_out.len() == packet.bytes().len() {
             Ok(())
@@ -108,10 +110,7 @@ impl Line {
     }
 
     pub(crate) fn go_on(&self, course: Course) -> Result<(), SendError> {
-        if course == Course::MayStop && self.stop.is_stopped() {
-            return Err(SendError::Stopped);
-        }
-        self.in_time(course)
+        self.stop.may_go(course)
     }
 
     fn in_time(&self, course: Course) -> Result<(), SendError> {
@@ -138,7 +137,7 @@ impl Line {
     fn forget_old_inputs(&mut self, course: Course) -> Result<(), SendError> {
         for _ in 0..=MOST_OLD_INPUTS {
             let read = self.input();
-            match self.run(read, Instant::now(), course) {
+            match self.run(read, Instant::now(), course, &mut Handed::default()) {
                 Ok(_) => {}
                 Err(SendError::NoAnswer) => return Ok(()),
                 Err(other) => return Err(other),
@@ -153,8 +152,13 @@ impl Line {
         }
     }
 
-    fn transfer(&mut self, transfer: Transfer, course: Course) -> Result<Vec<u8>, SendError> {
-        self.run(transfer, ends(self.pace.within)?, course)
+    fn transfer(
+        &mut self,
+        transfer: Transfer,
+        course: Course,
+        handed: &mut Handed,
+    ) -> Result<Vec<u8>, SendError> {
+        self.run(transfer, ends(self.pace.within)?, course, handed)
     }
 
     fn run(
@@ -162,11 +166,12 @@ impl Line {
         transfer: Transfer,
         until: Instant,
         course: Course,
+        handed: &mut Handed,
     ) -> Result<Vec<u8>, SendError> {
         let Some(handle) = &mut self.handle else {
             return Err(SendError::Failed(Failure::Gone));
         };
-        let moved = run(&mut **handle, transfer, until, course, &self.stop)?;
+        let moved = run(&mut **handle, transfer, until, course, &self.stop, handed)?;
         self.in_time(course).map(|()| moved)
     }
 }

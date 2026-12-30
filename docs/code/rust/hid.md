@@ -97,8 +97,9 @@ stop, and `open` looks before it opens anything. A family can't leave that out.
 `Lease::without` adds programs to that list, for this lease. The tester gives it
 every program for lights that it knows.
 
-A series `ToTheEnd` is looked at once, before it starts, as it has to go on to its
-end. The answer to a question is read without another look, so a question that
+A series that may stop looks at its start and again before every packet, the first
+one too, as the caller may wait in between. A series `ToTheEnd` is looked at once,
+before it starts, as it has to go on to its end. The answer to a question is read without another look, so a question that
 went out isn't left unanswered in the device.
 
 With the pretend computer and 300 running programs one look takes about a quarter
@@ -139,9 +140,16 @@ Whoever waits can also give up, with `Stop::give_up`. The transfer still goes on
 until the system ends it, but what comes then is `TooLate`, and nothing more goes
 out. That can't be taken back. A series `ToTheEnd` doesn't look at it.
 
-`sent_at` of a port is the time at which its last packet was given to the system. It
-is empty when a check, a program or a stop kept that packet back, so a report can
-tell the two apart.
+The last look at a stop and at giving up, and the start of the transfer, happen
+under the lock of `Stop`. So when `stop` or `give_up` has returned, no transfer
+starts anymore that may stop. The lock is let go before the wait, so neither of them
+waits for a transfer to end. They do wait for `Handle::start`, which must return at
+once for that reason. A series `ToTheEnd` starts without that lock.
+
+`handed` of a port tells about its last packet. `at` is the time at which it was
+given to the system. It is empty when a check, a program or a stop kept that packet
+back. `went_out` is false when the system refused the packet at once. So a report
+can tell the three apart.
 
 A question in an output report is answered by the first input report after it.
 Input reports from before the question are thrown away first. If more than 64 of
@@ -159,7 +167,8 @@ a real device can't be reached through it either.
 
 `sim` gives a feature report only for the number that was asked, never more bytes
 than there is room for, and only as many as came. An answer that a test makes up
-may use the pretend device itself, or stop the line that asked. Another feature
+may use the pretend device itself, or stop the line that asked: it is made up during
+the wait, not at the start of the transfer. Another feature
 report during that time finds the device busy, so answers keep the order of their
 questions.
 
@@ -187,8 +196,8 @@ On Linux everything answers `NotSupported`. A side for it has to:
   the reports have none, and one entry for each usage at the top of a descriptor;
 - put a name in place of `Local\Commander-Devices` that goes away with the
   process;
-- run a feature report in a thread of its own or let `start` wait, as `hidraw` has
-  no way to cancel it;
+- run a feature report in a thread of its own, as `hidraw` has no way to cancel it
+  and `start` may not wait;
 - wake a waiting read at a stop;
 - name the running programs. Until then every port says that it can't know who has
   the device, and sends nothing.
@@ -204,6 +213,8 @@ On Linux everything answers `NotSupported`. A side for it has to:
   code. The tests give it made-up ones, so that no test reads what runs on a
   computer.
 - Whether a feature report can be canceled. Nothing depends on it.
+- Whether the driver of a device ever keeps the start of a feature report waiting.
+  Then a stop and the one who watches the thread would wait with it.
 - Whether the list of collections equals that of Go. To see that, with Commander
   closed:
   1. In the root, run `cargo run --example list -p hid > rust.txt`.

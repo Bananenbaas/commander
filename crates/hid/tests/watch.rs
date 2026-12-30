@@ -158,7 +158,7 @@ fn a_series_that_may_stop_is_looked_at_before_each_packet() {
             });
             assert_eq!(done, Ok(()));
         }
-        assert_eq!(computer.looks(), looks + 2 * 3);
+        assert_eq!(computer.looks(), looks + 2 * 4);
         for (in_use, happens) in [
             (synapse(), "a program"),
             (InUse::WindowsLighting, "lighting"),
@@ -183,6 +183,28 @@ fn a_series_that_may_stop_is_looked_at_before_each_packet() {
             assert_eq!(mouse.sent().len(), sent + 1);
             computer.ends("RazerAppEngine.exe");
         }
+    }
+}
+
+#[test]
+fn a_program_that_starts_before_the_first_packet_of_a_series_stops_it() {
+    type Step = fn(&mut Series<'_, Says>) -> Result<(), SendError>;
+    let steps: [Step; 3] = [
+        |series| series.send(&show()),
+        |series| series.send_for_answer(&show()).map(|_| ()),
+        |series| series.ask(&firmware()).map(|_| ()),
+    ];
+    for step in steps {
+        let mouse = mouse();
+        let computer = computer(&mouse);
+        let mut port = changing(&computer);
+        let done = port.series("colors", Course::MayStop, |series| {
+            computer.starts("RazerAppEngine.exe");
+            step(series)
+        });
+        let why = done.map_err(|cut| cut.why);
+        assert_eq!(why, Err(SendError::InUse(synapse())));
+        assert_eq!(mouse.sent(), []);
     }
 }
 
