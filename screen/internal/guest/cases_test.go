@@ -145,7 +145,7 @@ func TestEveryFileOfCasesIsReadHere(t *testing.T) {
 	for _, f := range list {
 		names = append(names, f.Name())
 	}
-	want := []string{"good.jsonl", "keys.jsonl", "kinds.json", "paper.jsonl", "reader.jsonl", "talk.jsonl", "wrong.jsonl"}
+	want := []string{"good.jsonl", "keys.jsonl", "kinds.json", "odd.jsonl", "paper.jsonl", "reader.jsonl", "talk.jsonl", "wrong.jsonl"}
 	if !slices.Equal(names, want) {
 		t.Errorf("the cases are in %q, and the tests here read %q", names, want)
 	}

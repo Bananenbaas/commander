@@ -2,14 +2,15 @@
 
 use std::fmt;
 
-use serde::{Deserialize, Serialize};
+use serde::de::Error;
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::Side;
 use crate::numbers::Within;
 
 macro_rules! names {
     ($list:ident { $($name:ident = $word:literal),+ $(,)? }) => {
-        #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+        #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize)]
         pub enum $list {
             $(#[serde(rename = $word)] $name),+
         }
@@ -25,6 +26,14 @@ macro_rules! names {
 
             pub fn parse(word: &str) -> Option<Self> {
                 Self::ALL.iter().copied().find(|one| one.word() == word)
+            }
+        }
+
+        impl<'de> Deserialize<'de> for $list {
+            fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+                let word = String::deserialize(from)?;
+                let wrong = || format!("no {} is called {word:.40}", stringify!($list));
+                Self::parse(&word).ok_or_else(|| D::Error::custom(wrong()))
             }
         }
 

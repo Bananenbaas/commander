@@ -29,6 +29,7 @@ func TestTheListsInTheFileAreTheListsInTheCode(t *testing.T) {
 			"piece":      maxPiece,
 			"pieces":     maxPieces,
 			"within":     maxWithin,
+			"depth":      maxDepth,
 		},
 		"calls":        callsHere,
 		"events":       eventsHere,

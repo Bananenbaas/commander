@@ -9,6 +9,8 @@ import (
 	"io"
 )
 
+const blanks = " \t\r\n\f"
+
 var (
 	errLineTooLong = errors.New("a line of more than 64 KiB came in")
 	errFlood       = errors.New("more than 1 MiB came in without a line end")
@@ -35,7 +37,7 @@ func (l *lines) next() ([]byte, error) {
 		if n > maxLine {
 			return nil, errLineTooLong
 		}
-		if len(bytes.TrimSpace(l.line)) > 0 {
+		if len(bytes.Trim(l.line, blanks)) > 0 {
 			return l.line, nil
 		}
 	}

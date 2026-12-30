@@ -14,6 +14,7 @@ pub const LOGS: usize = 20;
 pub const PIECE: usize = 32 * 1024;
 pub const PIECES: u8 = 64;
 pub const WITHIN: u32 = 180_000;
+pub const DEPTH: usize = 100;
 
 const SECOND: Duration = Duration::from_secs(1);
 

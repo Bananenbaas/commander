@@ -10,7 +10,8 @@
     "logs": 20,
     "piece": 32768,
     "pieces": 64,
-    "within": 180000
+    "within": 180000,
+    "depth": 100
   },
   "calls": {
     "hello": {"from": "go", "about": "program", "within": 15000},

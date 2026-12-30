@@ -66,6 +66,7 @@ fn the_lists_in_the_file_are_the_lists_in_the_code() {
             "piece": limits::PIECE,
             "pieces": limits::PIECES,
             "within": limits::WITHIN,
+            "depth": limits::DEPTH,
         },
         "calls": calls(),
         "events": events(),

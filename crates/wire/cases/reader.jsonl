@@ -12,3 +12,6 @@
 {"case":"so long that it ends","input":["one\n",{"repeat":"a","times":1048577},"\ntwo\n"],"out":[["one"]],"end":"too_long"}
 {"case":"no line end at all","input":[{"repeat":"a","times":5000000}],"out":[],"end":"too_long"}
 {"case":"too long and cut off","input":[{"repeat":"a","times":100000}],"out":[],"end":"cut"}
+{"case":"a no-break space is no empty line","input":[{"hex":"c2a0"},"\none\n"],"out":[[{"hex":"c2a0"}],["one"]],"end":"closed"}
+{"case":"a vertical tab and other bytes that some call spaces are no empty line","input":[{"hex":"0b"},"\n",{"hex":"85"},"\none\n"],"out":[[{"hex":"0b"}],[{"hex":"85"}],["one"]],"end":"closed"}
+{"case":"a form feed is an empty line","input":[{"hex":"0c"},"\none\n"],"out":[["one"]],"end":"closed"}

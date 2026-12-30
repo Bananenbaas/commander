@@ -240,7 +240,9 @@ func read(text []byte, from side) (message, *refused) {
 	if !utf8.Valid(text) {
 		return nil, &refused{fail: failure(CodeBadArgs, "the line isn't UTF-8")}
 	}
-	text = shallow(text)
+	if tooDeep(text) {
+		return nil, &refused{fail: failure(CodeBadArgs, fmt.Sprintf("the line goes deeper than %d", maxDepth))}
+	}
 	var k keys
 	err := decodeInto(text, &k)
 	var m message

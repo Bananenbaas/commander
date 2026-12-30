@@ -8,8 +8,8 @@
 {"case":"nothing in it","from":"go","text":["{}"],"code":"bad_args"}
 {"case":"only a word","from":"go","text":["null"],"code":"bad_args"}
 {"case":"very deep lists","from":"go","text":[{"repeat":"[","times":60000}],"code":"bad_args"}
-{"case":"very deep lists in args","from":"go","text":["{\"id\":1,\"call\":\"ping\",\"within\":1000,\"args\":",{"repeat":"[","times":30000},{"repeat":"]","times":30000},"}"],"code":"bad_args","id":1}
-{"case":"very deep objects in a part","from":"go","text":["{\"id\":1,\"call\":\"apply\",\"unit\":\"u1\",\"gen\":1,\"within\":1000,\"args\":{\"rev\":1,\"parts\":[",{"repeat":"{\"part\":","times":5000},"1",{"repeat":"}","times":5000},"]}}"],"code":"bad_args","id":1}
+{"case":"very deep lists in args","from":"go","text":["{\"id\":1,\"call\":\"ping\",\"within\":1000,\"args\":",{"repeat":"[","times":30000},{"repeat":"]","times":30000},"}"],"code":"bad_args"}
+{"case":"very deep objects in a part","from":"go","text":["{\"id\":1,\"call\":\"apply\",\"unit\":\"u1\",\"gen\":1,\"within\":1000,\"args\":{\"rev\":1,\"parts\":[",{"repeat":"{\"part\":","times":5000},"1",{"repeat":"}","times":5000},"]}}"],"code":"bad_args"}
 {"case":"a call nobody knows","from":"go","text":["{\"id\":7,\"call\":\"format_disk\",\"within\":1000,\"args\":{}}"],"code":"not_allowed","id":7}
 {"case":"a call in capitals","from":"go","text":["{\"id\":7,\"call\":\"Ping\",\"within\":1000,\"args\":{}}"],"code":"not_allowed","id":7}
 {"case":"a call that only the other side makes","from":"go","text":["{\"id\":7,\"call\":\"keep\",\"unit\":\"u1\",\"gen\":1,\"within\":1000,\"args\":{\"name\":\"a\",\"piece\":1,\"of\":1,\"data\":\"\"}}"],"code":"not_allowed","id":7}
@@ -72,3 +72,4 @@
 {"case":"a piece after the last one","from":"go","text":["{\"id\":7,\"call\":\"blob\",\"unit\":\"u1\",\"gen\":1,\"within\":1000,\"args\":{\"name\":\"a\",\"piece\":3,\"of\":2,\"data\":\"\"}}"],"code":"bad_args","id":7}
 {"case":"too many pieces","from":"go","text":["{\"id\":7,\"call\":\"blob\",\"unit\":\"u1\",\"gen\":1,\"within\":1000,\"args\":{\"name\":\"a\",\"piece\":1,\"of\":65,\"data\":\"\"}}"],"code":"bad_args","id":7}
 {"case":"a long unknown key","from":"go","text":["{\"id\":7,\"",{"repeat":"é","times":30000},"\":1}"],"code":"bad_args"}
+{"case":"a name as an object","from":"rust","text":["{\"event\":\"log\",\"data\":{\"level\":{\"info\":null},\"text\":\"a\"}}"],"code":"bad_args"}

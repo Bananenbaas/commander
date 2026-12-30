@@ -8,7 +8,7 @@ use serde_json::value::{RawValue, to_raw_value};
 
 use crate::events::{Event, Report, Subject};
 use crate::numbers::{Count, Unit, Use, Within};
-use crate::object::{object_there, parse, there};
+use crate::object::{is_too_deep, names, object_there, parse, there};
 use crate::orders::{Hello, Order};
 use crate::{About, CallName, Code, EventName, limits};
 
@@ -52,6 +52,7 @@ pub struct Fail {
 pub struct Refused {
     pub id: Option<Count>,
     pub fail: Fail,
+    pub is_error: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -130,16 +131,29 @@ impl Answer {
 }
 
 pub fn read(line: &[u8], from: Side) -> Result<Message, Refused> {
-    let text = std::str::from_utf8(line).map_err(|why| Refused {
+    let whole = |fail| Refused {
         id: None,
-        fail: bad(&why.to_string()),
-    })?;
-    let keys: Keys = parse(text).map_err(|why| Refused {
-        id: call_number(text),
-        fail: bad(&why.to_string()),
-    })?;
-    let id = keys.id.filter(|_| keys.call.is_some());
-    keys.message(from).map_err(|fail| Refused { id, fail })
+        fail,
+        is_error: false,
+    };
+    let text = std::str::from_utf8(line).map_err(|why| whole(bad(&why.to_string())))?;
+    if is_too_deep(text) {
+        let detail = format!("the line goes deeper than {}", limits::DEPTH);
+        return Err(whole(bad(&detail)));
+    }
+    let keys = parse::<Keys>(text).map_err(|why| bad(&why.to_string()));
+    keys.and_then(|keys| keys.message(from))
+        .map_err(|fail| Refused {
+            id: call_number(text),
+            fail,
+            is_error: is_error(text),
+        })
+}
+
+fn is_error(text: &str) -> bool {
+    let names = names(text);
+    let there = |name: &str| names.iter().filter(|other| *other == name).count();
+    there("error") > 0 && there("call") != 1
 }
 
 fn bad(detail: &str) -> Fail {

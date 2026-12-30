@@ -4,39 +4,9 @@
 
 mod common;
 
-use common::{bytes, cases, name};
+use common::{bytes, cases, name, result_fits, side};
 use serde_json::Value;
-use wire::{Alive, CallName, Down, Message, Nothing, Saved, Side, Welcome, limits};
-
-fn side(case: &Value) -> Side {
-    match case["from"].as_str() {
-        Some("go") => Side::Go,
-        Some("rust") => Side::Rust,
-        other => panic!("{other:?}"),
-    }
-}
-
-fn result_fits(answer: &wire::Answer, to: &str) -> bool {
-    match CallName::parse(to).unwrap() {
-        CallName::Hello => answer.read::<Welcome>().is_ok(),
-        CallName::Ping => answer.read::<Alive>().is_ok(),
-        CallName::Save => answer.read::<Saved>().is_ok(),
-        CallName::Down => answer.read::<Down>().is_ok(),
-        CallName::Stop
-        | CallName::Sleep
-        | CallName::Wake
-        | CallName::DevicesChanged
-        | CallName::Use
-        | CallName::Release
-        | CallName::Apply
-        | CallName::Picture
-        | CallName::Read
-        | CallName::Pause
-        | CallName::Resume
-        | CallName::Blob
-        | CallName::Keep => answer.read::<Nothing>().is_ok(),
-    }
-}
+use wire::{Alive, Message, Side, limits};
 
 #[test]
 fn a_good_line_comes_out_as_it_went_in() {

@@ -199,11 +199,15 @@ func members(text []byte) ([]member, error) {
 	}
 	var out []member
 	for d.PeekKind() != jsontext.KindEndObject {
-		name, err := d.ReadToken()
+		raw, err := d.ReadValue()
 		if err != nil {
 			return nil, err
 		}
-		m := member{name: name.String()}
+		name, err := jsontext.AppendUnquote(nil, raw)
+		if err != nil {
+			return nil, err
+		}
+		m := member{name: string(name)}
 		value, err := d.ReadValue()
 		if err != nil {
 			return nil, err
@@ -227,14 +231,9 @@ func only(list []member, name string) (value jsontext.Value, ok bool) {
 	return value, ok
 }
 
-func shallow(text []byte) []byte {
-	if bytes.Count(text, []byte("["))+bytes.Count(text, []byte("{")) <= maxDepth {
-		return text
-	}
-	out := make([]byte, 0, len(text))
+func tooDeep(text []byte) bool {
 	depth, inString, escaped := 0, false, false
 	for _, b := range text {
-		keep := depth <= maxDepth
 		switch {
 		case escaped:
 			escaped = false
@@ -244,17 +243,12 @@ func shallow(text []byte) []byte {
 		case b == '"':
 			inString = true
 		case b == '[' || b == '{':
-			depth++
-			keep = depth <= maxDepth
-			if depth == maxDepth+1 {
-				out = append(out, '0')
+			if depth++; depth > maxDepth {
+				return true
 			}
 		case b == ']' || b == '}':
-			depth--
-		}
-		if keep {
-			out = append(out, b)
+			depth = max(0, depth-1)
 		}
 	}
-	return out
+	return false
 }
