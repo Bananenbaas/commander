@@ -232,9 +232,9 @@ func TestTheBlackWidowsTwoFirmwares(t *testing.T) {
 		t.Errorf("a collection that lists another report: %v", err)
 	}
 	mouse := razerCollections()[1]
-	mouse.Caps = nil
+	mouse.Caps = []device.HIDCap{{Kind: device.FeatureReport, ReportID: 5}}
 	if _, err := newGate(deviceOf(t, 0x1532, 0x0099), mouse); !errors.Is(err, ErrNotListed) {
-		t.Errorf("the mouse without a listed report: %v", err)
+		t.Errorf("the mouse with a different report number: %v", err)
 	}
 }
 
