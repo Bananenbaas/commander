@@ -87,6 +87,7 @@ type settings struct {
 	LogNoLimit             bool                         `toml:"log_no_limit,omitempty"`
 	LogFolder              string                       `toml:"log_folder,omitempty"`
 	SideWidth              int                          `toml:"side_width,omitempty"`
+	ShowDisconnected       *bool                        `toml:"show_disconnected_devices,omitempty"`
 	ProfileOrder           []string                     `toml:"profile_order,omitempty"`
 	Devices                *devicesTable                `toml:"devices,omitempty"`
 	PluginConsent          map[string]pluginConsent     `toml:"plugin_consent,omitempty"`

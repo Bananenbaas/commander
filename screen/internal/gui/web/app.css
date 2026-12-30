@@ -1112,6 +1112,17 @@ h1 {
 
 .toggle[aria-busy="true"] { opacity: 0.6; }
 
+@media (forced-colors: active) {
+  .track,
+  .knob { forced-color-adjust: none; }
+
+  .track { background: ButtonFace; border-color: ButtonText; }
+  .knob { background: ButtonText; }
+  .toggle:hover .track { border-color: Highlight; }
+  .toggle[aria-checked="true"] .track { background: Highlight; border-color: ButtonText; }
+  .toggle[aria-checked="true"] .knob { background: HighlightText; }
+}
+
 /* Segmented choice */
 
 .seg {

@@ -56,7 +56,7 @@ func TestKB7ShowsOnlyWhileListed(t *testing.T) {
 	for _, want := range []string{
 		// The sidebar: the KB7's row, inside the condition,
 		// and a line while it lists no device at all.
-		`return deviceRow(id, deviceName(id), id === "kb7" ? kb7Mark : moduleMark);`,
+		`return deviceRow(id, deviceName(id), markOf(id));`,
 		"    if (app.state && devices.length === 0) {\n      kids.push(el(\"p\", \"nav-note\", everyDeviceOff() ? NO_DEVICES_ON : NO_DEVICES_FOUND));",
 		// Every device off is read from the modules, not from an empty
 		// sidebar.
@@ -66,9 +66,9 @@ func TestKB7ShowsOnlyWhileListed(t *testing.T) {
 		// Its page, and the page the window falls back to.
 		"} else if (page === \"kb7\" && listed(\"kb7\")) {\n      out = kb7Page();",
 		// Settings as the page fallen back to opens on the tab Devices.
-		"app.page = homePage();\n      if (app.page === \"settings\") {",
-		"app.settingsTab = \"devices\";\n      }\n      renderMain();\n      return;",
-		"if (listed(\"kb7\")) {\n      return \"kb7\";\n    }\n    return shownDevices()[0] || \"settings\";",
+		"app.page = homePage();\n    if (app.page === \"settings\") {\n      app.settingsTab = \"devices\";\n    }",
+		"goHome();\n      renderMain();\n      return;",
+		"var rows = sidebarDevices.shown();\n    return rows.indexOf(\"kb7\") >= 0 ? \"kb7\" : rows[0] || \"settings\";",
 		// The button targets.
 		"var onKB7 = str((app.state || {}).loadError) ? [] : profiles().map(",
 		"return shownDevices().filter(function (id) {\n      return id === \"kb7\" ? onKB7.length > 0 : moduleOf(id).buttons;",

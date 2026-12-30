@@ -55,7 +55,7 @@ func TestLightingHistoryIncludesDrainedAnswers(t *testing.T) {
 		got := strings.Join(lines, "\n")
 		t.Log("\n" + got)
 		for _, want := range []string{"set 1 bank 1 write 1ms", "answer bank 1 2ms", "answer 32 ff 2ms",
-			"answer bank 2 2ms (4ms after write)", "answer none 300ms", "answer other 2ms", "answer bank 6 2ms",
+			"answer bank 2 2ms (4ms after write)", "answer none 100ms", "answer other 2ms", "answer bank 6 2ms",
 			"drain bank 3 2ms", "drain none 1ms", "stream-in picture 2ms ok"} {
 			if !strings.Contains(got, want) {
 				t.Errorf("missing %q", want)

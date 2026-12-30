@@ -16,6 +16,7 @@
   "logLimitMB": 4,
   "logNoLimit": false,
   "logUsedMB": 1,
+  "showDisconnected": true,
   "sideWidth": 232,
   "sideWidthMin": 180,
   "sideWidthMax": 480,

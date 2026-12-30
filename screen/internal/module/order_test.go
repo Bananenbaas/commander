@@ -73,6 +73,23 @@ func TestReorderKeepsWhatIsNotThere(t *testing.T) {
 	}
 }
 
+func TestReorderOfTheDevicesThatShow(t *testing.T) {
+	var saved Settings
+	mods := []Module{mod("a", 10), mod("b", 20), mod("c", 30), mod("d", 40)}
+	r, err := NewRegistry(mods, Settings{}, func(s Settings) error { saved = s; return nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ shown, want string }{{"c a d", "c b a d"}, {"d c a", "d b c a"}, {"b a", "d b c a"}, {"a b", "d a c b"}} {
+		if err := r.Reorder(strings.Fields(c.shown)); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(saved.Order, " "); got != c.want || listed(r) != c.want {
+			t.Errorf("after %q: saved %q, listed %q; want %q", c.shown, got, listed(r), c.want)
+		}
+	}
+}
+
 func TestReorderThatIsNotSaved(t *testing.T) {
 	full := errors.New("the disk is full")
 	r, err := NewRegistry([]Module{mod("a", 10), mod("b", 20)}, Settings{}, func(Settings) error { return full })

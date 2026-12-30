@@ -73,7 +73,7 @@ func TestSettingsTabs(t *testing.T) {
 	fn := settingsPageSource(t, app)
 	blocks := `    var blocks = {
       general: [general, look, batterySection(s)],
-      devices: [devicesSection()],
+      devices: [devices, devices && sidebarDevices.section(el, toggle)],
       games: [switchingSection(s)],
       plugins: [pluginsSection(), window.CommanderPluginUpdates.get(pluginControls())],
       files: [files]

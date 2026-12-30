@@ -36,6 +36,10 @@ The reports are in [EVEREST.md](../EVEREST.md).
   set only when a state query after the write shows the saved settings.
 - `dockSettings` in the state holds the saved settings with `saved` true, else what
   the dock said last, else the defaults. `dockChoices` holds what can be chosen.
+- `gameProfile` says in `lighting` whose lighting the keyboard uses (`lightingUses`):
+  `own`, `desktop`, or `desktop-none` when the default profile has none either. The default
+  profile always has `own`, as with the DisplayPad's buttons. Lighting that can't be read
+  leaves the row out, and the log has the reason.
 - `saveEverest` accepts a game profile ID and lighting or null. A save uses
   the store's lock, file check, backup and replacement. The loop reads the
   saved settings again before it answers. A successful save has `sent` set

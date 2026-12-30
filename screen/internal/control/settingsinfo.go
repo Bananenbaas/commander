@@ -14,6 +14,23 @@ func (s *Service) setAutoPlugins(on *bool) error {
 	return s.d.SetAutoPlugins(*on)
 }
 
+func (s *Service) showDisconnected() (bool, error) {
+	if s.d.ShowDisconnected == nil {
+		return true, nil
+	}
+	return s.d.ShowDisconnected()
+}
+
+func (s *Service) setShowDisconnected(on *bool) error {
+	if on == nil {
+		return nil
+	}
+	if s.d.SetShowDisconnected == nil {
+		return errors.New("the devices in the sidebar are not available")
+	}
+	return s.d.SetShowDisconnected(*on)
+}
+
 type settingsInfo struct {
 	AutoPlugins        bool            `json:"autoPlugins"`
 	CheckDeviceUpdates bool            `json:"checkDeviceUpdates"`
@@ -32,6 +49,7 @@ type settingsInfo struct {
 	LogLimitMB         int             `json:"logLimitMB"`
 	LogNoLimit         bool            `json:"logNoLimit"`
 	LogUsedMB          int             `json:"logUsedMB"`
+	ShowDisconnected   bool            `json:"showDisconnected"`
 	SideWidth          int             `json:"sideWidth"`
 	SideWidthMin       int             `json:"sideWidthMin"`
 	SideWidthMax       int             `json:"sideWidthMax"`
@@ -51,5 +69,6 @@ type settingsChanges struct {
 	LogDetail          *string `json:"logDetail"`
 	LogLimitMB         *int    `json:"logLimitMB"`
 	LogNoLimit         *bool   `json:"logNoLimit"`
+	ShowDisconnected   *bool   `json:"showDisconnected"`
 	SideWidth          *int    `json:"sideWidth"`
 }

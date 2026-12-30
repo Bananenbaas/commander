@@ -98,7 +98,12 @@ var gameDeviceRows = []string{
 	`var PAD_DESKTOP_NONE = "Uses Desktop's buttons (none yet)";`,
 	`var PAD_OWN = "Uses this profile's buttons";`,
 	`var G703_ROW = "Not affected";`,
-	`return names.bare(row.id) + " ` + jsDot + ` " + namedDesktop(ROWS[row.kind], def);`,
+	`return names.bare(row.id) + " ` + jsDot + ` " + namedDesktop((row.isLighting ? LIGHTING : ROWS)[row.kind], def);`,
+	`"own": "Uses this profile's lighting",`,
+	`"desktop": "Uses Desktop's lighting",`,
+	`"desktop-none": "Uses Desktop's lighting (none yet)"`,
+	`return row.kind === "own" ? names.atStart(row.id) + " shows this profile's lighting when the profile is active." :`,
+	`"This profile has no " + names.bare(row.id) + " lighting, so " + names.inSentence(row.id) + " shows " + def + "'s.";`,
 	`return names.atStart("displaypad") + " shows this profile's buttons when the profile is active.";`,
 	`return "This profile has no " + names.bare("displaypad") + " buttons, so " + names.inSentence("displaypad") + " shows " + def + "'s.";`,
 	`return names.atStart("g703") + " keeps its current settings when this profile is active.";`,
@@ -261,7 +266,7 @@ func TestDisplayPadUsesTheButtonsPage(t *testing.T) {
 func TestSidebarListsTheDisplayPad(t *testing.T) {
 	app := page(t, "app.js")
 	for _, want := range []string{
-		`return deviceRow(id, deviceName(id), id === "kb7" ? kb7Mark : moduleMark);`,
+		`return deviceRow(id, deviceName(id), markOf(id));`,
 		`} else if (moduleOf(page) && listed(page)) {`,
 		"modulePgs[id] = pages[id].create(pageApi());",
 		`label: m ? str(m.name) : id`,

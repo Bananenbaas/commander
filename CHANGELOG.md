@@ -11,6 +11,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Mountain Everest Max: a Media dock tab for the dock's menus, their color, the clock, the screensaver, and turning the screen off. Once you save it, Commander also keeps the dock's clock right and sends it the PC's CPU, GPU, disk, internet, memory, and volume values.
 - You can choose the order of your devices and game profiles in the sidebar: drag a row, right-click it, or press Alt with the up or down arrow. The rest of Commander lists them in the same order, except the KB7's page, which shows the order on the KB7 itself.
 - KB7: its page shows all five profiles in the KB7's own order, with their numbers. Drag a profile to another place, right-click it, or press Alt with the left or right arrow. Nothing changes on the KB7 until you select Save.
+- In Settings, under Devices, you can choose that the sidebar shows only connected devices. A device comes back there as soon as you connect it, in the place it had. A device that needs your attention always shows.
+- Mountain Everest Max: a game profile's page now shows whether the profile has its own lighting on the keyboard.
 - KB7: select a free profile to put a game profile on it, a new one or one you already have.
 - KB7: when the sidebar has another order, Use the sidebar's order puts the profiles on the KB7 in that order.
 - In Settings, under General, you can turn on automatic plugin updates. Commander waits until your game ends and tells you when it updates a plugin.
@@ -42,6 +44,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - When you change the configuration folder and a device doesn't stop in time, Commander now keeps using the old folder and tells you. Before, two Commanders could use the device at the same time.
 - Quitting and restarting take less long when a device doesn't respond, and Commander no longer keeps running when the KB7 doesn't stop.
 - KB7: the lighting comes back sooner after you switch profiles. Commander no longer sends the list of programs for the volume mixer again at every switch.
+- In a Windows contrast theme, you can now see whether a switch is on or off.
+- KB7: a press on the keyboard waits less long when the keyboard doesn't answer a lighting command. Commander now waits at most 0.1 seconds for an answer instead of 0.3.
+- Mountain Everest Max: when the keyboard doesn't respond, the sidebar now says so. It said that the keyboard wasn't connected.
 - KB7: the volume mixer on its screen shows the right system volume and the right volume of every program. The system volume could stay at 0, and the third and fourth program at 50.
 - Turning a plugin on or off after Commander couldn't read its settings could erase other plugins' switches.
 - On Windows, programs started by a plugin now end with it, so they can release its files before an update or removal.

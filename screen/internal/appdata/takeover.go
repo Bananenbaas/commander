@@ -34,13 +34,14 @@ var (
 )
 
 type portablePreferences struct {
-	Theme          *string      `toml:"theme"`
-	BatteryTray    *string      `toml:"battery_tray"`
-	BatteryOwnIcon *bool        `toml:"battery_own_icon"`
-	Follow         *string      `toml:"follow"`
-	SideWidth      *int         `toml:"side_width"`
-	ProfileOrder   []string     `toml:"profile_order"`
-	Devices        devicesTable `toml:"devices"`
+	Theme            *string      `toml:"theme"`
+	BatteryTray      *string      `toml:"battery_tray"`
+	BatteryOwnIcon   *bool        `toml:"battery_own_icon"`
+	Follow           *string      `toml:"follow"`
+	SideWidth        *int         `toml:"side_width"`
+	ShowDisconnected *bool        `toml:"show_disconnected_devices"`
+	ProfileOrder     []string     `toml:"profile_order"`
+	Devices          devicesTable `toml:"devices"`
 
 	PluginConfirm map[string][]string `toml:"plugin_confirm"`
 }
@@ -104,6 +105,9 @@ func (p portablePreferences) applyTo(s *settings, known func(id string) bool, ch
 	}
 	if p.SideWidth != nil && *p.SideWidth != 0 {
 		s.SideWidth = ClampSideWidth(*p.SideWidth)
+	}
+	if p.ShowDisconnected != nil {
+		s.ShowDisconnected = p.ShowDisconnected
 	}
 	if len(p.ProfileOrder) > 0 {
 		s.ProfileOrder = listorder.Placed(nil, p.ProfileOrder, nil)

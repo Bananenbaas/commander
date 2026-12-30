@@ -393,6 +393,14 @@ If that doesn't help, unplug the KB7 and plug it back in." After
 unplugging solves (a save left the KB7 in upload mode), "Unplug the KB7 and
 plug it back in." follows that. The advice goes once the KB7 is in use again.
 
+Settings, under Devices, has the section "Sidebar" with one switch (2026-12-30):
+
+- "Show devices that aren't connected"
+- its "?": "Turn this off to see only connected devices in the sidebar. A device comes back
+  there as soon as you connect it."
+- while no device shows: "No devices connected yet. Devices show up here when you connect
+  them."
+
 A KB7 whose control interface stops responding is **not responding**, in
 every text: the system tray tooltip and its notification, the popover.
 
@@ -660,6 +668,12 @@ A line that says what a device does names the device and uses a verb:
 "Uses this profile's settings", "Uses Desktop's buttons", "Not affected".
 Never "own" without saying whose: "this profile's", "Desktop's", "custom"
 (a picture the user chose) or "separate" (an icon beside Commander's).
+
+A device with lighting per game profile has the row of the DisplayPad, with "lighting" in
+place of "buttons" (2026-12-30): "Everest Max · Uses this profile's lighting", "Everest Max ·
+Uses Desktop's lighting", or "Everest Max · Uses Desktop's lighting (none yet)". The "?"
+says "The Everest Max shows this profile's lighting when the profile is active." or "This
+profile has no Everest Max lighting, so the Everest Max shows Desktop's."
 
 Write the sentence as shipped software would, with contractions where
 they read naturally ("isn't", "it's"). Every text must be clear at first

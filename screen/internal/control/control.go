@@ -82,6 +82,9 @@ type Deps struct {
 	SideWidth    func() (int, error)
 	SetSideWidth func(int) error
 
+	ShowDisconnected    func() (bool, error)
+	SetShowDisconnected func(bool) error
+
 	ProfileOrder    func() ([]string, error)
 	SetProfileOrder func([]string) error
 
@@ -829,13 +832,17 @@ func (s *Service) settings() (settingsInfo, error) {
 		}
 		side = appdata.ClampSideWidth(side)
 	}
+	disconnected, err := s.showDisconnected()
+	if err != nil {
+		return settingsInfo{}, fmt.Errorf("settings: %w", err)
+	}
 	logError := ""
 	if s.d.LogErr != nil {
 		logError = LogFailedText(s.d.LogErr)
 	}
 	return settingsInfo{LogError: logError, StartWithWindows: auto, CheckUpdates: upd, CheckDeviceUpdates: devicesOn, AutoPlugins: autoPlugins, Theme: theme, Follow: s.followed(follow), FollowDevices: s.followDevices(), Folder: s.d.Dir, LogPath: s.currentLogPath(),
 		Portable: s.d.Portable, BatteryTray: battery, BatteryDevices: devices, BatteryOwnIcon: own,
-		LogDetail: detail, LogLimitMB: limit, LogNoLimit: none, LogUsedMB: used,
+		LogDetail: detail, LogLimitMB: limit, LogNoLimit: none, LogUsedMB: used, ShowDisconnected: disconnected,
 		SideWidth: side, SideWidthMin: appdata.MinSideWidth, SideWidthMax: appdata.MaxSideWidth, SideWidthDefault: appdata.DefaultSideWidth}, nil
 }
 
@@ -962,6 +969,9 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 			return nil, fmt.Errorf("saveSettings: %w", err)
 		}
 		if err := s.setDeviceChecks(a.CheckDeviceUpdates); err != nil {
+			return nil, fmt.Errorf("saveSettings: %w", err)
+		}
+		if err := s.setShowDisconnected(a.ShowDisconnected); err != nil {
 			return nil, fmt.Errorf("saveSettings: %w", err)
 		}
 		if a.CheckUpdates != nil {

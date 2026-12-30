@@ -200,7 +200,8 @@ order of the devices or of the game profiles, drag a row to its new place, right
 **Move up** and **Move down**, or press Alt with the up or down arrow. The default profile
 stays first and **New** last. The order is saved at once, and every list of devices or
 game profiles in the window follows it. It changes nothing on a device, and not which game
-profile becomes active. Today the window shows and does these:
+profile becomes active. To see only connected devices in the sidebar, turn off **Show devices
+that aren't connected** in Settings, under Devices. Today the window shows and does these:
 
 - **KB7**: the profiles on the keyboard as chips; the one it is on is
   highlighted. The Buttons tab shows the profile's buttons and edits them:

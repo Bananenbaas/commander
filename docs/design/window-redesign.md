@@ -1141,6 +1141,29 @@ The page of a device that keeps game profiles itself shows the device's own orde
 A device or profile without a place comes after the others. The place of one that is
 gone is kept, for when it comes back.
 
+### The sidebar, step 7: devices that aren't connected (2026-12-30)
+
+Settings, Devices has the section "Sidebar" with the switch "Show devices that aren't
+connected", on by default. Commander keeps it in `settings.toml`
+(`show_disconnected_devices`; without the key the devices show), and the `settings`
+answer has it as `showDisconnected`. `web/sidebardevices.js` decides which rows show.
+
+- Only a device that isn't connected, with nothing else wrong, loses its row. `kb7Mark` and
+  `moduleMark` in `app.js` say so with `away`, from the state's fields. A device that
+  doesn't respond, is held by another program, has an error, or has firmware that isn't
+  supported keeps its row, and so does a KB7 that isn't in use.
+- The page that is open keeps its row until another page is opened.
+- The focus of a row that goes moves to the next device, else to the one before it, else
+  to Settings.
+- The rows that show can be moved. The others keep their places, as `saveOrder` gets
+  only the rows that show (`listorder.Placed`).
+- The window opens on the first page with a row, the KB7's first. Without any it opens on
+  Settings, Devices.
+- While the KB7's loop starts, the KB7's row stays as it was. When Commander has just
+  started, the list is empty and each device comes in when it is found, so no row comes and
+  goes.
+- Settings, the game profiles' pages and every other list show the devices as before.
+
 ## Left open
 
 - From step 7: the Take off question is the dialog's heading and takes

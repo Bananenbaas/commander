@@ -36,6 +36,7 @@ func TestEverySettingThatFails(t *testing.T) {
 		"battery":            {"general", "batteryTray:off", "saveSettings", notSaved},
 		"battery icon":       {"general", "batteryOwnIcon:own", "saveSettings", notSaved},
 		"device":             {"devices", "device:g703", "setDevice", notSaved},
+		"devices away":       {"devices", "showDisconnected", "saveSettings", notSaved},
 		"profile to follow":  {"games", "follow:none", "saveSettings", notSaved},
 		"plugin":             {"plugins", "plugin:gauges", "setPlugin", "Could not turn off the plugin. The drive is full."},
 		"plugin that is off": {"plugins", "plugin:clock", "setPlugin", "Could not turn on the plugin. The drive is full."},

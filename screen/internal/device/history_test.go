@@ -234,8 +234,8 @@ func TestHistoryKeepsTheWholeMissedSet(t *testing.T) {
 			for bank := byte(1); bank <= 6; bank++ {
 				tr.history.record(kindWrite, [3]byte{0xa1, bank}, start, time.Millisecond, resultOK, "")
 				if bank == 3 {
-					tr.history.record(kindRead, [3]byte{}, start.Add(time.Millisecond), 300*time.Millisecond, resultTimeout, "")
-					start = start.Add(301 * time.Millisecond)
+					tr.history.record(kindRead, [3]byte{}, start.Add(time.Millisecond), 100*time.Millisecond, resultTimeout, "")
+					start = start.Add(101 * time.Millisecond)
 					continue
 				}
 				tr.history.record(kindRead, [3]byte{0x32, bank}, start.Add(time.Millisecond), 2*time.Millisecond, resultOK, "")
@@ -244,7 +244,7 @@ func TestHistoryKeepsTheWholeMissedSet(t *testing.T) {
 			d.LightDrain()
 			tr.history.record(kindRead, [3]byte{0x32, 3}, start, time.Millisecond, resultOK, "")
 			d.LightEnd()
-			c.add(317 * time.Millisecond)
+			c.add(117 * time.Millisecond)
 		} else {
 			recordSet(tr, start, nil)
 		}
@@ -254,7 +254,7 @@ func TestHistoryKeepsTheWholeMissedSet(t *testing.T) {
 	got := strings.Join(lines, "\n")
 	t.Log("\n" + got)
 	if tr.history.size != 2099+13 || strings.Count(got, "set 1651 bank") != 7 ||
-		!strings.Contains(got, "answer none 300ms") || !strings.Contains(got, "drain bank 3") {
+		!strings.Contains(got, "answer none 100ms") || !strings.Contains(got, "drain bank 3") {
 		t.Errorf("want all calls of set 1651, got %d entries", tr.history.size)
 	}
 }
@@ -339,7 +339,7 @@ func TestHistoryKeepsUnhealthySets(t *testing.T) {
 					case "wrong":
 						answer = 2
 					case "late":
-						c.add(301 * time.Millisecond)
+						c.add(101 * time.Millisecond)
 					case "read":
 						f.FailAt(OpReadStream, 3, errors.New("read failed"))
 					case "deadline":
@@ -347,7 +347,7 @@ func TestHistoryKeepsUnhealthySets(t *testing.T) {
 					}
 				}
 				f.QueueStream(streamFrame(0x32, answer))
-				d.ReadStream(300 * time.Millisecond)
+				d.ReadStream(100 * time.Millisecond)
 			}
 			if fault == "drain" {
 				d.LightDrain()

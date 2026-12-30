@@ -102,12 +102,12 @@ func TestSidebarMarkRule(t *testing.T) {
 		`if (kb.waiting === "replug") {`,
 		`return { kind: "alert", lines: [deviceName("kb7") + NOT_RESPONDING].concat(replugHelp("kb7")) };`,
 		`if (kb.waiting === "keyboard") {`,
-		`return { kind: "off", lines: [status] };`,
+		`return { kind: "off", lines: [status], away: true };`,
 		"if (str(kb.waiting)) {",
 		`return { kind: "alert", lines: [status] };`,
 		"if (kb.connected) {",
 		`return { kind: "ok", lines: workingLines("kb7", true) };`,
-		`return { kind: "off", lines: [status] };`,
+		`return { kind: "off", lines: [status], isStarting: st.phase === "starting" };`,
 	} {
 		i := strings.Index(kb7[at:], want)
 		if i < 0 {
@@ -135,7 +135,8 @@ func TestSidebarMarkRule(t *testing.T) {
 		}
 	}
 	mod := sidebarFunc(t, js, "moduleMark")
-	for _, want := range []string{"if (d.connected) {", `return { kind: "ok", lines: workingLines(str(d.id), moduleOf(str(d.id)).buttons) };`, `return { kind: "off", lines: [notConnectedText(str(d.id))] };`} {
+	for _, want := range []string{"if (d.connected) {", `return { kind: "ok", lines: workingLines(str(d.id), moduleOf(str(d.id)).buttons) };`, `return { kind: "off", lines: [notConnectedText(str(d.id))], away: true };`,
+		"if (d.unanswered) {", `return { kind: "alert", lines: [deviceName(str(d.id)) + NOT_RESPONDING] };`} {
 		if !strings.Contains(mod, want) {
 			t.Errorf("moduleMark lacks %s", want)
 		}

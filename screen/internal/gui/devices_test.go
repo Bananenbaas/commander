@@ -83,14 +83,14 @@ func TestDevicesSectionIsWired(t *testing.T) {
 		"setNote(key, str(res.error), true);",
 		`var key = "device:" + m.id;`,
 		"if (list.length === 0) {\n      return null;",
-		"devices: [devicesSection()],",
+		"devices: [devices, devices && sidebarDevices.section(el, toggle)],",
 	} {
 		if !strings.Contains(strings.ReplaceAll(app, "\r\n", "\n"), want) {
 			t.Errorf("app.js lacks %q", want)
 		}
 	}
 	// On the tab Devices, which comes after General and before Game profiles.
-	at := strings.Index(app, "devices: [devicesSection()],")
+	at := strings.Index(app, "devices: [devices, devices && sidebarDevices.section(el, toggle)],")
 	if at < strings.Index(app, "general: [general, look, batterySection(s)],") || at > strings.Index(app, "games: [switchingSection(s)],") {
 		t.Error("the Devices section is not on the tab between General and Game profiles")
 	}

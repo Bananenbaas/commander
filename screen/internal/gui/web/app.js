@@ -378,15 +378,33 @@
     });
   }
 
+  var sidebarDevices = window.CommanderSidebarDevices.create({
+    settings: function () { return app.settings; },
+    page: function () { return app.page; },
+    devices: shownDevices,
+    isAway: function (id) {
+      var mark = markOf(id)(id);
+      return mark.isStarting ? null : mark.away === true;
+    }
+  });
+
   // homePage is the page the window opens on, and falls back to when the
-  // page it was on cannot show: the KB7's while the sidebar lists it, else
-  // the first device module's, else Settings, where the devices are
+  // page it was on cannot show: the KB7's while the sidebar shows its row, else
+  // that of the first row there, else Settings, where the devices are
   // switched on.
   function homePage() {
-    if (listed("kb7")) {
-      return "kb7";
+    var rows = sidebarDevices.shown();
+    return rows.indexOf("kb7") >= 0 ? "kb7" : rows[0] || "settings";
+  }
+
+  // goHome opens that page. Settings is it while no device shows: it opens on
+  // the tab where the devices are switched on.
+  function goHome() {
+    app.page = "";
+    app.page = homePage();
+    if (app.page === "settings") {
+      app.settingsTab = "devices";
     }
-    return shownDevices()[0] || "settings";
   }
 
   // everyDeviceOff: Commander has device modules and each is switched off.
@@ -655,6 +673,7 @@
     checkUpdates: "Could not save",
     checkDeviceUpdates: "Could not save",
     autoPlugins: "Could not save",
+    showDisconnected: "Could not save",
     hideDeviceUpdate: "Could not hide this update",
     theme: "Could not save",
     batteryTray: "Could not save",
@@ -1683,7 +1702,9 @@
   }
 
   // kb7Mark is the KB7's mark from the state: its kind and the popover's lines,
-  // the first of which names the state.
+  // the first of which names the state. "away" says that the device isn't
+  // connected and nothing else is wrong: only such a row can be hidden. While
+  // the loop starts, that isn't known yet ("isStarting").
   function kb7Mark() {
     var st = app.state || {};
     var kb = keyboard();
@@ -1712,7 +1733,7 @@
         return { kind: "alert", lines: [deviceName("kb7") + NOT_RESPONDING].concat(replugHelp("kb7")) };
       }
       if (kb.waiting === "keyboard") {
-        return { kind: "off", lines: [status] };
+        return { kind: "off", lines: [status], away: true };
       }
       if (str(kb.waiting)) {
         // Another program has the KB7: Swarm II, or the one named.
@@ -1723,7 +1744,7 @@
       }
     }
     // Stopped; a rest Commander has not yet named; else Starting.
-    return { kind: "off", lines: [status] };
+    return { kind: "off", lines: [status], isStarting: st.phase === "starting" };
   }
 
   function workingLines(id, hasGameProfiles) {
@@ -1758,7 +1779,14 @@
     if (refused) {
       return refused;
     }
-    return { kind: "off", lines: [notConnectedText(str(d.id))] };
+    if (d.unanswered) {
+      return { kind: "alert", lines: [deviceName(str(d.id)) + NOT_RESPONDING] };
+    }
+    return { kind: "off", lines: [notConnectedText(str(d.id))], away: true };
+  }
+
+  function markOf(id) {
+    return id === "kb7" ? kb7Mark : moduleMark;
   }
 
   var SVG_NS = "http://www.w3.org/2000/svg";
@@ -1862,12 +1890,12 @@
     kids.push(noteLine("order:profiles"));
 
     kids.push(el("h2", "", "Devices"));
-    var devices = shownDevices();
+    var devices = sidebarDevices.shown();
     if (app.state && devices.length === 0) {
       kids.push(el("p", "nav-note", everyDeviceOff() ? NO_DEVICES_ON : NO_DEVICES_FOUND));
     }
     kids = kids.concat(rowOrder.movable("devices", devices.map(function (id) {
-      return deviceRow(id, deviceName(id), id === "kb7" ? kb7Mark : moduleMark);
+      return deviceRow(id, deviceName(id), markOf(id));
     })));
     kids.push(noteLine("order:devices"));
 
@@ -3831,9 +3859,10 @@
     // (the battery while no device offers one, Devices while Commander has
     // no device module) stays out; a tab left without cards is not shown,
     // as the KB7's Screen tab without its script.
+    var devices = devicesSection();
     var blocks = {
       general: [general, look, batterySection(s)],
-      devices: [devicesSection()],
+      devices: [devices, devices && sidebarDevices.section(el, toggle)],
       games: [switchingSection(s)],
       plugins: [pluginsSection(), window.CommanderPluginUpdates.get(pluginControls())],
       files: [files]
@@ -4402,12 +4431,7 @@
     } else {
       // The page cannot show (its device is off or not known): the page
       // the window opens on, which always can.
-      app.page = homePage();
-      if (app.page === "settings") {
-        // Settings is the home page while no device is listed: it opens on
-        // the tab where the devices are switched on.
-        app.settingsTab = "devices";
-      }
+      goHome();
       renderMain();
       return;
     }
@@ -4562,6 +4586,9 @@
         again = document.getElementById("plugin-version-" + key.split(":")[2]) ||
           document.querySelector('[data-key="checkPluginUpdates"]');
       }
+      if (!again && key.startsWith("nav:")) {
+        again = nav.querySelector('[data-key="nav:' + CSS.escape(sidebarDevices.beside(key.slice(4))) + '"]');
+      }
       if (again) {
         again.focus({ preventScroll: !/^(installPlugin|removePlugin):/.test(key) || key === again.getAttribute("data-key") });
       }
@@ -4691,6 +4718,9 @@
   var gotSettings = loadSettings("");
   Promise.all([gotState, gotSettings]).then(function () {
     app.started = true;
+    if (app.state) {
+      goHome();
+    }
     render();
     syncWork();
   });

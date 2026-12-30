@@ -173,6 +173,9 @@ the KB7's size).
   Desktop the `gameProfile` call says which DisplayPad row (`displaypad`:
   `own` or `desktop`); Desktop's row is always "Uses this profile's buttons", as Desktop
   always shows its own.
+  The Everest Max has the same row for its lighting. It comes with the answer's
+  `lighting`, a list with a device's id and `uses` (`own`, `desktop` or
+  `desktop-none`), so the window names no device there.
 - The DisplayPad page keeps the grid of such a game profile empty and
   editable (adding a button gives it its own) and shows a note under it.
 

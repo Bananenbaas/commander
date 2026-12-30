@@ -22,10 +22,19 @@
   var PAD_OWN = "Uses this profile's buttons";
   var G703_ROW = "Not affected";
   var ROWS = { "own": PAD_OWN, "desktop": PAD_DESKTOP, "desktop-none": PAD_DESKTOP_NONE, "g703": G703_ROW };
+  var LIGHTING = {
+    "own": "Uses this profile's lighting",
+    "desktop": "Uses Desktop's lighting",
+    "desktop-none": "Uses Desktop's lighting (none yet)"
+  };
 
   // rowHelp is what a row means, shown on hover behind the row's "?"; def
   // is the default profile's name.
   function rowHelp(row, def) {
+    if (row.isLighting) {
+      return row.kind === "own" ? names.atStart(row.id) + " shows this profile's lighting when the profile is active." :
+        "This profile has no " + names.bare(row.id) + " lighting, so " + names.inSentence(row.id) + " shows " + def + "'s.";
+    }
     if (row.kind === "g703") {
       return names.atStart("g703") + " keeps its current settings when this profile is active.";
     }
@@ -37,7 +46,7 @@
 
   // rowText is a row's line; def is the default profile's name.
   function rowText(row, def) {
-    return names.bare(row.id) + " \u00b7 " + namedDesktop(ROWS[row.kind], def);
+    return names.bare(row.id) + " \u00b7 " + namedDesktop((row.isLighting ? LIGHTING : ROWS)[row.kind], def);
   }
 
   // Draft logic: plain functions, no page involved.
@@ -212,7 +221,8 @@
   // DisplayPad's, for a game profile other than the default profile from the
   // gameProfile answer's "displaypad" and for the default profile its own
   // buttons (it always shows its own, layout.Pad.ShownFile), and the G703's
-  // for every game profile. listed(id) says whether the sidebar lists the
+  // for every game profile. The devices with lighting per game profile come
+  // with the answer's "lighting". listed(id) says whether the sidebar lists the
   // device.
   function deviceRows(res, desktop, listed) {
     var out = [];
@@ -223,6 +233,11 @@
     if (listed("g703")) {
       out.push({ id: "g703", kind: "g703" });
     }
+    (res && Array.isArray(res.lighting) ? res.lighting : []).forEach(function (one) {
+      if (listed(one.id) && LIGHTING.hasOwnProperty(one.uses)) {
+        out.push({ id: one.id, kind: one.uses, isLighting: true });
+      }
+    });
     return out;
   }
 

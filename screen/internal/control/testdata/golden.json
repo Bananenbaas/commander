@@ -287,6 +287,7 @@
       "logPath": "/logs/commander.log",
       "logUsedMB": 0,
       "portable": false,
+      "showDisconnected": true,
       "sideWidth": 232,
       "sideWidthDefault": 232,
       "sideWidthMax": 480,

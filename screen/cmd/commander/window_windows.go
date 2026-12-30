@@ -418,6 +418,10 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 		SetSideWidth:    appdata.SaveSideWidth,
 		ProfileOrder:    appdata.LoadProfileOrder,
 		SetProfileOrder: appdata.SaveProfileOrder,
+
+		ShowDisconnected:    appdata.LoadShowDisconnected,
+		SetShowDisconnected: appdata.SaveShowDisconnected,
+
 		CheckNow: func(context.Context) error {
 			logf("Check now chosen in the window")
 			return u.windowCheck(ctx)

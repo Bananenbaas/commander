@@ -468,7 +468,8 @@ profile", also on the default profile's page. The page of New has none.
 
 - **The rows.** On a game profile's page, "What each device does" starts
   with a row for each device that holds game profiles, then the
-  DisplayPad's and the G703's rows as before. A device module says how many
+  DisplayPad's and the G703's rows as before, and since 2026-12-30 the Everest
+  Max's (`docs/design/displaypad.md`). A device module says how many
   game profiles it holds in `module.Info.Places` (the KB7: 5, the
   DisplayPad: 0). The `gameProfile` answer has `places`: per device its id,
   its name as the sidebar shows it, `max`, and `taken`, the places the other

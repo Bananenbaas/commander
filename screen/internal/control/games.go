@@ -56,6 +56,7 @@ type gameProfileOut struct {
 	Profiles   []profileName `json:"profiles"`
 	Taken      []profileName `json:"taken"`
 	DisplayPad string        `json:"displaypad,omitempty"`
+	Lighting   []lightingUse `json:"lighting,omitempty"`
 	Places     []placesOut   `json:"places"`
 }
 
@@ -179,7 +180,7 @@ func (s *Service) gameProfile(args json.RawMessage) (any, error) {
 const gameProfileTries = 3
 
 func (s *Service) readGameProfile(id string) (out gameProfileOut, isOneVersion bool, err error) {
-	cfg, err := s.load()
+	cfg, disk, err := s.configs()
 	if err != nil {
 		return out, false, err
 	}
@@ -198,11 +199,13 @@ func (s *Service) readGameProfile(id string) (out gameProfileOut, isOneVersion b
 			n := int(cfg.DesktopProfile())
 			out.Name, out.KB7 = "Desktop", &n
 			out.Places = s.places(cfg, &layout.Game{Name: "Desktop"})
+			out.Lighting = s.lightingUses(cfg, disk, nil, true)
 			return out, true, nil
 		}
 		g = cfg.Desktop
 	case id == "":
 		out.DisplayPad = s.padShows(cfg, nil)
+		out.Lighting = s.lightingUses(cfg, disk, nil, false)
 		out.Taken = s.taken(cfg, nil)
 		out.Places = s.places(cfg, nil)
 		return out, true, nil
@@ -220,6 +223,7 @@ func (s *Service) readGameProfile(id string) (out gameProfileOut, isOneVersion b
 	out.File, out.Name, out.ShortName, out.Program = relOf(cfg.Dir, g.File), g.Name, g.ShortName, g.Program
 	out.Taken = s.taken(cfg, g)
 	out.Places = s.places(cfg, g)
+	out.Lighting = s.lightingUses(cfg, disk, g, out.Desktop)
 	if !out.Desktop {
 		out.DisplayPad = s.padShows(cfg, g)
 	}

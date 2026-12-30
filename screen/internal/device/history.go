@@ -11,7 +11,7 @@ const (
 	historySize                = 10240
 	lightingBanks              = 6
 	lightingCalls              = 2 * lightingBanks
-	lightingDeadline           = 300 * time.Millisecond
+	LightingDeadline           = 100 * time.Millisecond
 	kindLighting     traceKind = numKinds
 	missEvery                  = 10 * time.Minute
 )
@@ -91,7 +91,7 @@ func (h *history) foldSet() {
 			want = kindRead
 			continue
 		}
-		if c.answer != bank || c.elapsed > lightingDeadline {
+		if c.answer != bank || c.elapsed > LightingDeadline {
 			return
 		}
 		summary.elapsed = max(summary.elapsed, c.elapsed)

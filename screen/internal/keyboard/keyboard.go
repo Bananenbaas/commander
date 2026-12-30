@@ -50,6 +50,7 @@ type KB struct {
 	wroteButtons bool
 	lastButtons  time.Time
 	uploadOpen   bool
+	lateUntil    time.Time
 
 	seen    byte
 	hasSeen bool
@@ -441,7 +442,8 @@ func (k *KB) WriteTypes(t *proto.Table25) (err error) {
 }
 
 const (
-	lightAckTimeout = 300 * time.Millisecond
+	lightAckTimeout = device.LightingDeadline
+	lateAnswers     = time.Second
 	selLights       = 0xb0
 	lightsID        = 0x11
 )
@@ -454,6 +456,12 @@ func (k *KB) StreamLights(p *proto.LightPayload) error {
 	})
 	if trace != nil {
 		defer trace.LightEnd()
+	}
+	if !k.lateUntil.IsZero() {
+		k.dropLateAnswers()
+		if !k.now().Before(k.lateUntil) {
+			k.lateUntil = time.Time{}
+		}
 	}
 	var missed error
 	answered := 0
@@ -495,15 +503,20 @@ func (k *KB) StreamLights(p *proto.LightPayload) error {
 	if trace != nil {
 		trace.LightDrain()
 	}
-	for i := 0; i < maxDrain; i++ {
-		if _, err := k.d.ReadStream(drainTimeout); err != nil {
-			break
-		}
-	}
+	k.dropLateAnswers()
+	k.lateUntil = k.now().Add(lateAnswers)
 	if answered == 0 {
 		return fmt.Errorf("%w (%w)", missed, ErrStreamSilent)
 	}
 	return missed
+}
+
+func (k *KB) dropLateAnswers() {
+	for range maxDrain {
+		if _, err := k.d.ReadStream(drainTimeout); err != nil {
+			return
+		}
+	}
 }
 
 func (k *KB) ReadLights(p byte) (*proto.LightPayload, int, error) {
