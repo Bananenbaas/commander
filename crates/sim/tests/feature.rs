@@ -77,6 +77,31 @@ fn an_answer_may_look_at_the_device_and_change_the_next_one() {
 }
 
 #[test]
+fn a_second_request_during_an_answer_finds_the_device_busy() {
+    let device = device();
+    let same = device.clone();
+    let (tell, told) = channel();
+    device.answers(move |question| {
+        for transfer in [
+            Transfer::FeatureOut(vec![0, 9, 0, 0, 0, 0]),
+            Transfer::FeatureIn {
+                number: 0,
+                length: 6,
+            },
+        ] {
+            tell.send(does(&mut *same.handle().unwrap(), transfer))
+                .unwrap();
+        }
+        question.to_vec()
+    });
+    let same = device.clone();
+    assert_eq!(within(move || asked(&same, 0, 6)), Ok(vec![0; 6]));
+    let busy = Err(SendError::Failed(Failure::Busy));
+    assert_eq!(told.try_iter().collect::<Vec<_>>(), [busy.clone(), busy]);
+    assert_eq!((device.sent().len(), device.steps()), (1, 2));
+}
+
+#[test]
 fn a_report_of_another_number_is_no_answer() {
     let device = device();
     device.answers(|_| vec![7, 1, 1, 1, 1, 1]);

@@ -44,6 +44,7 @@ pub(crate) struct State {
     faults: Vec<(usize, Fault)>,
     steps: usize,
     sent: Vec<Packet>,
+    answering: bool,
     answer: Vec<u8>,
     answer_before: Vec<u8>,
     inputs: VecDeque<Vec<u8>>,
@@ -76,6 +77,7 @@ impl Pretend {
             faults: Vec::new(),
             steps: 0,
             sent: Vec::new(),
+            answering: false,
             answer: Vec::new(),
             answer_before: Vec::new(),
             inputs: VecDeque::new(),
@@ -220,18 +222,24 @@ impl Shared {
     }
 
     pub(crate) fn begin(&self, transfer: Transfer) -> Result<Going, Failure> {
-        let question = match &transfer {
-            Transfer::FeatureOut(bytes) => Some(bytes.clone()),
-            Transfer::Output(_) | Transfer::FeatureIn { .. } | Transfer::Input { .. } => None,
+        let (feature, question) = match &transfer {
+            Transfer::FeatureOut(bytes) => (true, Some(bytes.clone())),
+            Transfer::FeatureIn { .. } => (true, None),
+            Transfer::Output(_) | Transfer::Input { .. } => (false, None),
         };
         let mut state = self.state();
+        if feature && state.answering {
+            return Err(Failure::Busy);
+        }
         let going = state.begin(transfer)?;
-        let answers = state.answers.clone();
-        drop(state);
         if let Some(question) = question {
+            state.answering = true;
+            let answers = state.answers.clone();
+            drop(state);
             let answer = answers.lock().unwrap_or_else(PoisonError::into_inner)(&question);
             let mut state = self.state();
             state.answer_before = std::mem::replace(&mut state.answer, answer);
+            state.answering = false;
         }
         Ok(going)
     }

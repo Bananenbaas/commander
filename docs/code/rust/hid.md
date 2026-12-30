@@ -140,7 +140,9 @@ a real device can't be reached through it either.
 
 `sim` gives a feature report only for the number that was asked, never more bytes
 than there is room for, and only as many as came. An answer that a test makes up
-may use the pretend device itself, or stop the line that asked.
+may use the pretend device itself, or stop the line that asked. Another feature
+report during that time finds the device busy, so answers keep the order of their
+questions.
 
 The unsafe code is in `win/` only:
 
