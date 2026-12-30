@@ -32,7 +32,11 @@ const USES_THE_LIGHTS: &[Program] = &[
         &["commander"],
         &["commander-windows", "commander-devices", "commander("],
     ),
-    program("Commander device test", &[], &["commander-devicetest"]),
+    program(
+        "Commander device test (commander-devicetest)",
+        &[],
+        &["commander-devicetest"],
+    ),
     program("SignalRGB", &[], &["signalrgb"]),
     program("OpenRGB", &[], &["openrgb"]),
     program("iCUE", &["icue"], &[]),
@@ -568,7 +572,7 @@ fn not_opened(job: &mut Job, why: NoSession) -> Halt {
         NotOpened::CannotBeRead | NotOpened::Failed(_) => pause(text::not_opened(name), cause),
         NotOpened::OtherShape => {
             let text = text::other_shape(name);
-            job.reason = Some("Windows lists the device in another way");
+            job.reason = Some("Windows shows this device differently than the test expects");
             Halt::Over { text, cause }
         }
         NotOpened::AnotherDevice | NotOpened::AlreadyOpen => End::Failed(cause).into(),

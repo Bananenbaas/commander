@@ -70,7 +70,9 @@ pub(crate) fn outline(model: &Description<Razer>) -> Vec<String> {
     let mut lines = vec![format!("  Read: {}", names.join(", "))];
     if way(model) != Way::OnlyReads {
         let zones = model.zones.iter();
-        lines.extend(zones.map(|zone| format!("  Color {}: {}", part(&zone.id), shades())));
+        lines.extend(
+            zones.map(|zone| format!("  Change the color of {}: {}", part(&zone.id), shades())),
+        );
     }
     lines
 }
@@ -133,7 +135,7 @@ mod tests {
                 vec![
                     "  Read: firmware version, device mode, keyboard layout, polling rate, stored \
                      brightness of LED 05",
-                    "  Color the key lighting: red, green, blue, off"
+                    "  Change the color of the key lighting: red, green, blue, off"
                 ],
             ]
         );

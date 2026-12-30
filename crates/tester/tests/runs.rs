@@ -46,6 +46,9 @@ fn a_keyboard_goes_through_its_four_colors() {
         "Step 1 of 4: the key lighting turns red. Press Enter to continue, or type stop and press Enter.",
         "Step 4 of 4: the key lighting turns off. Press Enter to continue, or type stop and press Enter.",
         "What did you see on the key lighting?",
+        "This test is for one device. It reads information from the device. On some devices, it then changes the colors, one part at a time, and asks what you see.",
+        "The test never sends a command that saves anything on the device.",
+        "  Change the color of the key lighting: red, green, blue, off",
         "The test is done.",
     ] {
         assert!(screen.lines().any(|l| l == line), "{line}\n\n{screen}");
@@ -129,6 +132,7 @@ fn a_mouse_is_only_read() {
     let report = bench.report();
     assert!(report.contains("Version 1.2\n"));
     assert!(report.contains("DPI 1800 by 1800\n"));
+    assert!(report.contains("DPI steps: 5, using step 2\n"));
     assert!(report.contains("The device says: failed\n"));
 }
 
@@ -139,7 +143,7 @@ fn a_keyboard_with_another_firmware_is_only_read() {
     assert_eq!(bench.test(|_, screen| yes(screen)).code, 0);
     assert_eq!(sent(&keyboard), printed("1532:0287", "read"));
     assert!(bench.screen().contains(
-        "The test only changes colors on the Razer BlackWidow V4 with firmware version 1.3. \
+        "The test only changes the Razer BlackWidow V4's colors if it has firmware version 1.3. \
          Yours has version 1.5, so no colors will change."
     ));
 }
@@ -272,7 +276,10 @@ fn a_program_that_uses_the_lights_holds_the_test_until_it_is_closed() {
         ("commander.exe", "Commander"),
         ("Commander-Windows-amd64.exe", "Commander"),
         ("commander-devices-0.4.0.exe", "Commander"),
-        ("commander-devicetest.exe", "Commander device test"),
+        (
+            "commander-devicetest.exe",
+            "Commander device test (commander-devicetest)",
+        ),
         ("OpenRGB.exe", "OpenRGB"),
     ] {
         let keyboard = keyboard([1, 3]);
@@ -324,7 +331,7 @@ fn another_copy_that_has_the_devices_holds_the_test() {
 }
 
 fn other_copy(bench: &Bench) -> usize {
-    let line = "Another copy of this test or a part of Commander is still using the devices.";
+    let line = "Another copy of this test or part of Commander is still using your devices. Close it. Then press Enter.";
     bench.screen().matches(line).count()
 }
 
@@ -564,11 +571,11 @@ fn a_computer_without_a_known_device_ends_the_test() {
     for (computer, line) in [
         (
             Computer::new(&[]),
-            "The test doesn't know any of your connected devices. It knows these: Razer Basilisk V3, Razer BlackWidow V4.",
+            "This test doesn't work with any of your connected devices. It works with these: Razer Basilisk V3, Razer BlackWidow V4.",
         ),
         (
             Computer::new(&[other]),
-            "The test doesn't know any of your connected devices.",
+            "This test doesn't work with any of your connected devices.",
         ),
     ] {
         let mut bench = Bench::with(&mouse());
@@ -600,7 +607,7 @@ fn two_of_the_same_device_hold_the_test() {
     let mut bench = Bench::with(&one);
     bench.computer = Computer::new(&[one.clone(), two.clone()]);
     let ended = bench.test(move |_, screen| {
-        if screen.contains("The test found two of the Razer BlackWidow V4.") {
+        if screen.contains("Two devices named Razer BlackWidow V4 are connected. Unplug one of them. Then press Enter.") {
             two.unplug();
         }
         yes(screen)
@@ -624,6 +631,6 @@ fn a_system_without_a_side_of_its_own_ends_the_test_at_once() {
     let ended = bench.test(|_, screen| yes(screen));
     assert_eq!((ended.code, ended.questions), (1, 0));
     assert_eq!((keyboard.steps(), bench.report()), (0, String::new()));
-    let line = "The Commander tester runs on Windows only. Use --dry-run to see its steps.";
+    let line = "The Commander tester only runs on Windows. To see its steps here, use --dry-run.";
     assert!(bench.screen().contains(line));
 }

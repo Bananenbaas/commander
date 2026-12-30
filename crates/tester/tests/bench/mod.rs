@@ -25,6 +25,7 @@ pub struct Bench {
     pub names: Vec<String>,
     pub no_report: bool,
     pub not_windows: bool,
+    pub copy_unchecked: bool,
     pub full_after: Option<usize>,
     pub patience: Duration,
 }
@@ -58,6 +59,7 @@ impl Bench {
             names: vec!["jdoe".into(), "JDOE-PC".into()],
             no_report: false,
             not_windows: false,
+            copy_unchecked: false,
             full_after: None,
             patience: Duration::from_secs(20),
         }
@@ -130,6 +132,9 @@ impl Pc for Bench {
     }
 
     fn devices(&self) -> Result<Devices, NotAlone> {
+        if self.copy_unchecked {
+            return Err(NotAlone::Failed(Failure::Code(5)));
+        }
         self.computer.start_a_program(NAME)
     }
 

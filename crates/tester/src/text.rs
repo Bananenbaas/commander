@@ -5,14 +5,14 @@ use hid::Setting;
 use model::Shape;
 
 pub const TITLE: &str = "Commander tester";
-pub const INTRO: &str = "This test is for one device. First, it reads information from the device. On some devices it also changes the colors, one part at a time, and asks what you see.\n\
-    It never sends a command that saves something on the device.\n\
+pub const INTRO: &str = "This test is for one device. It reads information from the device. On some devices, it then changes the colors, one part at a time, and asks what you see.\n\
+    The test never sends a command that saves anything on the device.\n\
     Nothing is sent until you choose a device.\n\
     To stop at any time, type stop and press Enter. You still get a report.";
 pub const DRY: &str = "Dry run: nothing is opened and nothing is sent. These are all the steps, and every packet they send.";
 pub const USAGE: &str = "Usage: commander-tester [--dry-run]\n  --dry-run  show every step and packet without opening a device";
 pub const WINDOWS_ONLY: &str =
-    "The Commander tester runs on Windows only. Use --dry-run to see its steps.";
+    "The Commander tester only runs on Windows. To see its steps here, use --dry-run.";
 
 pub const DEVICES: &str = "Connected devices:";
 pub const COLORS: &str = "colors";
@@ -24,8 +24,8 @@ pub const PLAN: &str = "This is what the test will do:";
 
 pub const UNCHECKED: &str = "The test couldn't check which programs are running, so nothing is sent. Press Enter to try again.";
 pub const CANT_CHECK: &str = "The test couldn't check whether Dynamic Lighting is on in Windows, so nothing is sent. Press Enter to try again.";
-pub const OTHER_COPY: &str = "Another copy of this test or a part of Commander is still using the devices. Close it. Then press Enter.";
-pub const COPY_UNCHECKED: &str = "The test couldn't check whether another copy of it is running, so nothing is sent. Press Enter to try again.";
+pub const OTHER_COPY: &str = "Another copy of this test or part of Commander is still using your devices. Close it. Then press Enter.";
+pub const COPY_UNCHECKED: &str = "The test couldn't check whether another copy is already running, so nothing is sent. Press Enter to try again.";
 pub const LOOKED: &str = "The tester was asked to look in Windows Settings and went on.";
 
 pub const TOO_SOON: &str = "Watch the lights for 2 seconds, then press Enter.";
@@ -57,7 +57,7 @@ pub const NO_REPORT: &str = "The test can't save its report in this folder. Move
 pub const ENDS_WITH: &str =
     "If this file doesn't end with \"End of the report.\", part of it is missing.";
 pub const END: &str = "End of the report.";
-pub const BYTES: &str = "Bytes are hexadecimal. \"+ 62 x 00\" stands for the zero bytes at the end of a report. Times are in UTC.";
+pub const BYTES: &str = "Bytes are written in hexadecimal. \"+ 62 x 00\" means there are 62 more zero bytes at the end of a packet. Times are in UTC.";
 pub const LISTS: &str = "What Windows lists for it (nothing is sent for this):";
 pub const SEND: &str = "To send your report, open this address in your browser:";
 pub const ISSUES: &str = "https://github.com/Bananenbaas/commander/issues/new";
@@ -79,7 +79,9 @@ pub fn range(count: usize) -> String {
 
 pub fn none_known(names: &[String]) -> String {
     let names = names.join(", ");
-    format!("The test doesn't know any of your connected devices. It knows these: {names}.")
+    format!(
+        "This test doesn't work with any of your connected devices. It works with these: {names}."
+    )
 }
 
 pub fn only_reads(name: &str) -> String {
@@ -87,12 +89,12 @@ pub fn only_reads(name: &str) -> String {
 }
 
 pub fn never_tried(name: &str) -> String {
-    format!("Nobody has tried colors on the {name} with this test yet.")
+    format!("Nobody has tried to change the colors of the {name} with this test yet.")
 }
 
 pub fn other_firmware(name: &str, known: &str, firmware: &str) -> String {
     format!(
-        "The test only changes colors on the {name} with firmware version {known}. Yours has version {firmware}, so no colors will change."
+        "The test only changes the {name}'s colors if it has firmware version {known}. Yours has version {firmware}, so no colors will change."
     )
 }
 
@@ -127,12 +129,12 @@ pub fn not_opened(name: &str) -> String {
 }
 
 pub fn two_alike(name: &str) -> String {
-    format!("The test found two of the {name}. Unplug one of them. Then press Enter.")
+    format!("Two devices named {name} are connected. Unplug one of them. Then press Enter.")
 }
 
 pub fn other_shape(name: &str) -> String {
     format!(
-        "Windows doesn't list the {name} the way this test expects, so the test skips this device."
+        "Windows shows the {name} differently than this test expects, so the test skips this device."
     )
 }
 
@@ -261,7 +263,7 @@ pub fn led(light: Light) -> String {
 
 pub fn wrong(wrong: Wrong) -> String {
     match wrong {
-        Wrong::Length => "it has another length".into(),
+        Wrong::Length => "its length is wrong".into(),
         Wrong::Checksum => "its checksum is wrong".into(),
         Wrong::AnotherQuestion => "it belongs to another command".into(),
         Wrong::Busy => "busy".into(),

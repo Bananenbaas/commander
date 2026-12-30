@@ -55,7 +55,7 @@ fn reading(question: Question, reading: &Reading) -> String {
         } => format!("Polling rate {hertz} Hz"),
         Reading::PollingRate { code, hertz: None } => format!("Polling rate code {code:02x}"),
         Reading::Dpi { x, y } => format!("DPI {x} by {y}"),
-        Reading::DpiSteps { active, count } => format!("DPI steps: {count}, step {active} is on"),
+        Reading::DpiSteps { active, count } => format!("DPI steps: {count}, using step {active}"),
         Reading::Brightness(level) => {
             let light = match question {
                 Question::Brightness(light) => format!(" of {}", text::led(light)),
@@ -81,7 +81,7 @@ pub(crate) fn send_error(error: &SendError) -> String {
         SendError::Stopped => "stopped".into(),
         SendError::InUse(why) => format!("not sent, {why:?}"),
         SendError::NoAnswer => "no answer".into(),
-        SendError::CutShort => "only a part was sent".into(),
+        SendError::CutShort => "only part of it was sent".into(),
         SendError::Failed(failure) => self::failure(*failure),
     }
 }
@@ -100,16 +100,17 @@ pub(crate) fn failure(failure: Failure) -> String {
 }
 
 pub(crate) fn collection(one: &Listed) -> Vec<String> {
-    let mut place = String::new();
-    if let Some(interface) = one.interface {
-        place += &format!("interface {interface}, ");
-    }
-    if let Some(number) = one.number {
-        place += &format!("collection {number}, ");
-    }
-    let Some(reports) = &one.reports else {
-        return vec![format!("  {place}couldn't be read")];
+    let interface = one.interface.map(|number| format!("interface {number}"));
+    let number = one.number.map(|number| format!("collection {number}"));
+    let place: Vec<String> = interface.into_iter().chain(number).collect();
+    let start = |end: &str| match place.join(", ") {
+        nowhere if nowhere.is_empty() => nowhere,
+        place => place + end,
     };
+    let Some(reports) = &one.reports else {
+        return vec![format!("  {}couldn't be read", start(": "))];
+    };
+    let place = start(", ");
     let (page, usage) = reports.usage;
     let mut lines = vec![format!(
         "  {place}usage page {page:04x} usage {usage:04x}, input {}, output {}, feature {} bytes",
@@ -145,7 +146,7 @@ mod tests {
         assert!(lines[1].ends_with(" a5 + 1 x 00"));
         let read = "11:05:03.007 read feature report 00 02 ff 00 00 00 26 04 86 01 02 05 ";
         assert!(lines[2].starts_with(read));
-        assert_eq!(lines[3], "DPI steps: 5, step 2 is on");
+        assert_eq!(lines[3], "DPI steps: 5, using step 2");
         assert_eq!(lines.len(), 4);
     }
 
@@ -159,8 +160,11 @@ mod tests {
             length: 45,
         };
         let lines = told(0, |_| Ok(short));
-        let expected = "Not the expected answer: it has another length. It has 45 bytes and starts with 00 02.";
+        let expected =
+            "Not the expected answer: its length is wrong. It has 45 bytes and starts with 00 02.";
         assert_eq!(lines[2], expected);
+        let lines = told(0, |_| Err(SendError::CutShort));
+        assert!(lines[1].ends_with(" (failed: only part of it was sent)"));
     }
 
     #[test]
@@ -182,7 +186,9 @@ mod tests {
         one.reports = None;
         assert_eq!(
             collection(&one),
-            ["  interface 3, collection 2, couldn't be read"]
+            ["  interface 3, collection 2: couldn't be read"]
         );
+        one.number = None;
+        assert_eq!(collection(&one), ["  interface 3: couldn't be read"]);
     }
 }
