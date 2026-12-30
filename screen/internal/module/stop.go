@@ -22,6 +22,7 @@ type live struct {
 
 type change struct {
 	settled chan struct{}
+	phase   Phase
 	over    bool
 	left    bool
 }
@@ -46,7 +47,10 @@ func (r *Registry) change(m Module, stop bool, wait time.Duration) *change {
 		return nil
 	}
 	delete(r.running, id)
-	c := &change{settled: make(chan struct{})}
+	c := &change{settled: make(chan struct{}), phase: Starting}
+	if runs {
+		c.phase = Stopping
+	}
 	r.changing[id] = c
 	panics.Go(func() { r.carryOut(m, c, old, wait) })
 	return c
@@ -56,7 +60,7 @@ func (r *Registry) carryOut(m Module, c *change, s live, wait time.Duration) {
 	id := m.Info().ID
 	for {
 		if s.inst != nil {
-			s.stop(wait)
+			s.stop(wait, func() { r.stillStopping(c) })
 		}
 		if !r.begin(id, c) {
 			break
@@ -75,11 +79,12 @@ func (r *Registry) carryOut(m Module, c *change, s live, wait time.Duration) {
 	}
 }
 
-func (s live) stop(wait time.Duration) {
+func (s live) stop(wait time.Duration, late func()) {
 	asked := time.Now()
 	if s.ask(wait) {
 		return
 	}
+	late()
 	s.logf("%s: did not stop within %v; it starts again only once it has stopped", s.name, wait)
 	for !s.ask(askAgain) {
 	}
@@ -99,6 +104,7 @@ func (r *Registry) begin(id ID, c *change) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.due(id) {
+		c.phase = Starting
 		return true
 	}
 	r.end(id, c)
@@ -110,6 +116,7 @@ func (r *Registry) publish(id ID, c *change, s live) bool {
 	defer r.mu.Unlock()
 	if s.inst != nil {
 		if !r.due(id) {
+			c.phase = Stopping
 			return false
 		}
 		r.running[id] = s
@@ -151,7 +158,7 @@ func (r *Registry) leave(list []*change) bool {
 
 func (r *Registry) startAll(wait time.Duration) {
 	until := time.Now().Add(wait)
-	for _, m := range r.mods {
+	for _, m := range r.modules() {
 		if c := r.change(m, false, wait); c != nil {
 			r.settled([]*change{c}, max(0, time.Until(until)))
 		}
@@ -160,7 +167,7 @@ func (r *Registry) startAll(wait time.Duration) {
 
 func (r *Registry) stopAll(wait time.Duration) bool {
 	var list []*change
-	for _, m := range r.mods {
+	for _, m := range r.modules() {
 		if c := r.change(m, true, wait); c != nil {
 			list = append(list, c)
 		}

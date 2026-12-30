@@ -23,6 +23,13 @@ lighting stream is in [`../PROTOCOL.md`](../PROTOCOL.md).
   is let go never waits for a macro. The order within a queue stays, and there is
   no order between the two. `release` waits only for `holds`: a profile switch
   doesn't end a macro, and doesn't wait for one either.
+- At most 8 macros of a device wait in `macros` (`maxWaiting`), and 1 of the same
+  button. The one that runs doesn't count, and neither does the first in the queue
+  while nothing runs: `busy` tells the two apart, so the limit doesn't depend on how
+  fast the goroutine starts. A press past the limit is reported as failed
+  (`errTooMany`) on the goroutine that adds it, and it flips no state of the lighting.
+  `crowded` keeps it to one line in the log until no macro runs or waits anymore.
+  `holds` has no limit, because a key would stay down.
 - The text of an operation (`what`) is also the name of its button for `HoldDown`
   and `HoldUp`, so each button needs its own.
 - The context of the worker is the loop's, so a macro also ends while the loop

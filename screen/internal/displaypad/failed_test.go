@@ -204,6 +204,18 @@ func TestAFailedActionShowsOnItsKey(t *testing.T) {
 	}
 }
 
+func TestAPressThatIsLeftOutShowsAsFailed(t *testing.T) {
+	b := does(4, action.Wait{D: 20 * time.Second})
+	failingPad(t, onDesktop(b), nil, func(f *failing) {
+		for range 3 {
+			f.tap(4)
+			time.Sleep(100 * time.Millisecond)
+		}
+		time.Sleep(10 * time.Second)
+		wantFor(t, f.wantKey(4, b, "plain", "plain failed", "plain"), 1, 2*time.Second)
+	})
+}
+
 func TestAnActionThatWorksShowsNothing(t *testing.T) {
 	b := does(4, action.Run{Program: "a.exe"}, action.Plugin{Plugin: "sc", Action: "gear"})
 	failingPad(t, onDesktop(b), nil, func(f *failing) {
