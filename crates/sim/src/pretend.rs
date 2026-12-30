@@ -227,7 +227,7 @@ impl Shared {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub(crate) fn begin(&self, transfer: Transfer) -> Result<Going, Failure> {
+    pub(crate) fn begin(&self, transfer: Transfer) -> Result<(Going, Option<Vec<u8>>), Failure> {
         let (feature, question) = match &transfer {
             Transfer::FeatureOut(bytes) => (true, Some(bytes.clone())),
             Transfer::FeatureIn { .. } => (true, None),
@@ -238,16 +238,16 @@ impl Shared {
             return Err(Failure::Busy);
         }
         let going = state.begin(transfer)?;
-        if let Some(question) = question {
-            state.answering = true;
-            let answers = state.answers.clone();
-            drop(state);
-            let answer = answers.lock().unwrap_or_else(PoisonError::into_inner)(&question);
-            let mut state = self.state();
-            state.answer_before = std::mem::replace(&mut state.answer, answer);
-            state.answering = false;
-        }
-        Ok(going)
+        state.answering |= question.is_some();
+        Ok((going, question))
+    }
+
+    pub(crate) fn answer(&self, question: &[u8]) {
+        let answers = self.state().answers.clone();
+        let answer = answers.lock().unwrap_or_else(PoisonError::into_inner)(question);
+        let mut state = self.state();
+        state.answer_before = std::mem::replace(&mut state.answer, answer);
+        state.answering = false;
     }
 }
 

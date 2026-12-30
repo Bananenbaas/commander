@@ -19,6 +19,7 @@ pub(crate) struct Open {
 struct Transferring<'a> {
     open: &'a Open,
     going: Going,
+    question: Option<Vec<u8>>,
 }
 
 impl Open {
@@ -32,8 +33,12 @@ impl Open {
 
 impl Handle for Open {
     fn start(&mut self, transfer: Transfer) -> Result<Box<dyn Running + '_>, Failure> {
-        let going = self.shared.begin(transfer)?;
-        Ok(Box::new(Transferring { open: self, going }))
+        let (going, question) = self.shared.begin(transfer)?;
+        Ok(Box::new(Transferring {
+            open: self,
+            going,
+            question,
+        }))
     }
 
     fn describe(&self) -> Option<(UsbId, Reports)> {
@@ -66,6 +71,9 @@ impl Handle for Open {
 
 impl Running for Transferring<'_> {
     fn wait(&mut self, until: Option<Instant>) -> Waited {
+        if let Some(question) = self.question.take() {
+            self.open.shared.answer(&question);
+        }
         let mut state = self.open.shared.state();
         loop {
             match &self.going {
