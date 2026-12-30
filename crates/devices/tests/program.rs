@@ -98,6 +98,55 @@ fn a_program_says_hello_and_stops() {
 }
 
 #[test]
+fn the_pretend_computer_can_be_told_what_happens() {
+    let mut program = the_pretend_one(&["keyboard"]);
+    let mut stdin = program.stdin.take().unwrap();
+    let mut out = BufReader::new(program.stdout.take().unwrap());
+    let mut until = |what: &str| loop {
+        let mut line = String::new();
+        assert_ne!(out.read_line(&mut line).unwrap(), 0, "no {what}");
+        let line = lines(line.as_bytes()).remove(0);
+        if line["event"] == what || line["data"]["state"] == what {
+            return line;
+        }
+    };
+    let used = r#""unit":"u1","gen":1,"within":2000,"args":{}}"#;
+    let changed = r#"{"id":5,"call":"devices_changed","within":5000,"args":{}}"#;
+    writeln!(stdin, "{HELLO}").unwrap();
+    assert_eq!(until("found")["data"]["usb"], "1532:0287");
+    writeln!(stdin, r#"{{"id":4,"call":"use",{used}"#).unwrap();
+    assert_eq!(until("ready")["data"]["firmware"], "1.3");
+    writeln!(stdin, "pretend maker_software_starts\npretend later 2").unwrap();
+    until("held");
+    writeln!(stdin, "pretend maker_software_ends\npretend later 2").unwrap();
+    until("ready");
+    writeln!(stdin, "pretend plugged_in mouse\n{changed}").unwrap();
+    assert_eq!(until("found")["data"]["usb"], "1532:0099");
+    writeln!(stdin, "pretend unplugged keyboard\n{changed}").unwrap();
+    until("gone");
+    drop(stdin);
+    let done = program.wait_with_output().unwrap();
+    assert!(done.status.success());
+    let said = String::from_utf8(done.stderr).unwrap();
+    let sent: Vec<&str> = said.lines().collect();
+    assert_eq!(sent.len(), 2, "{said}");
+    assert!(sent[0].starts_with("sent keyboard 00 00 ff 00 00 00 02 00 81 00"));
+}
+
+#[test]
+fn a_word_that_the_pretend_computer_does_not_know_ends_it() {
+    for words in ["pretend rain", "pretend unplugged toaster", "pretend later"] {
+        let mut program = the_pretend_one(&[]);
+        let mut stdin = program.stdin.take().unwrap();
+        writeln!(stdin, "{words}").unwrap();
+        drop(stdin);
+        let done = program.wait_with_output().unwrap();
+        assert!(!done.status.success(), "{words}");
+        assert!(done.stdout.is_empty());
+    }
+}
+
+#[test]
 fn it_ends_when_nobody_reads_anymore() {
     let mut program = the_pretend_one(&[]);
     drop(program.stdout.take());
