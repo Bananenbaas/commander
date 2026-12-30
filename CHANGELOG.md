@@ -6,6 +6,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.0-beta.2] - 2026-12-30
+
 ### Highlights
 - Mountain Everest Max: lighting effects per game profile, and a Media dock tab for the dock's clock, screensaver, menus, and PC values. No per-key colors or display keys yet.
 - Install, update, and remove plugins in Settings, without unpacking files yourself. Plugins can also update automatically if you turn that on.
