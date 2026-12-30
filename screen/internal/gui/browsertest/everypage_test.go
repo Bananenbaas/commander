@@ -12,7 +12,7 @@ import (
 func init() {
 	comparedTests = append(comparedTests,
 		TestCallsOfEveryPage, TestRecordingEndsWithThePage, TestRedrawWaitsForADragOnEveryPage, TestEditOfAKB7Profile,
-		TestMixerAsksOnlyWhileItIsSeen, TestQuestionGoesWithItsPage,
+		TestMixerAsksOnlyWhileItIsSeen, TestQuestionGoesWithItsPage, TestSaveOfTwoPagesAtOnce,
 	)
 }
 
@@ -286,4 +286,22 @@ func TestQuestionGoesWithItsPage(t *testing.T) {
 		p.dialog("without its page", "")
 		same(t, "the page", p.seen().Page+" "+p.seen().Tab, "settings Settings:devices")
 	})
+}
+
+func TestSaveOfTwoPagesAtOnce(t *testing.T) {
+	p := open(t, screen{})
+	p.visitTab("displaypad", "displaypad:screen")
+	savedPages["DisplayPad, Screen"].change(p)
+	p.forward(time.Second)
+	p.become("without pad")
+	p.forward(time.Second)
+	p.deleteAt(1)
+	p.become(calm)
+	p.forward(time.Second)
+	p.bar("with both changed", "You have unsaved changes in Buttons and DisplayPad. / Undo / Save / Discard")
+	p.fromNow()
+	clicking(saveButton)(p)
+	same(t, "the calls", p.savesAsked(), "saveBegin saveDeviceProfile saveDisplayPad saveEnd")
+	p.bar("after the save", "")
+	same(t, "the page", p.seen().Page, "kb7")
 }

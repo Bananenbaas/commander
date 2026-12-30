@@ -168,8 +168,21 @@
       return kb7Tabs.editors().concat({ ed: places, tab: "", panel: null, page: places.page, label: places.label(), resting: o.atRest, isSent: true });
     }
 
+    function takes(page) {
+      return page === "kb7" && o.listed("kb7");
+    }
+
+    function refresh() {
+      editors().forEach(function (e) {
+        e.ed.refresh();
+      });
+    }
+
     return {
-      draw: kb7Page, editors: editors, showProfile: showProfile, openProfile: openProfile,
+      start: kb7Tabs.start, takes: takes, draw: kb7Page, editors: editors, refresh: refresh,
+      visited: kb7Tabs.refreshDefaults, focused: kb7Tabs.refreshDefaults, stateCame: kb7Tabs.refreshDefaults,
+      stopRecording: kb7Tabs.stopRecording, drawn: kb7Tabs.leave, seen: kb7Tabs.seen,
+      showProfile: showProfile, openProfile: openProfile,
       arrived: places.arrived, offer: places.offer, hold: places.hold,
       added: function () { return kb7Added; },
       setAdded: function (key) { kb7Added = key; }

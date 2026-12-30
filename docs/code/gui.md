@@ -2,6 +2,27 @@
 
 What the scripts of the window need you to know. Scripts without a section here still say it in comments.
 
+## The pages
+
+- `app.js` has one list of pages: the KB7, the game profiles, the G703, the device modules, Settings, and Updates. It never says what a page does; it asks all of them, in that order, and a page leaves out what it has nothing to say on. The order is also that of the names in the save bar and of the saves.
+- `takes` and `draw` are the only answers that every page has.
+
+  | Answer | When it's asked | Who gives it |
+  |---|---|---|
+  | `start` | once, when the window opens | KB7, game profiles, G703 |
+  | `takes(page)` | to find the page to draw. When none takes it, the window goes to the page it opens on | all |
+  | `draw(page)` | at every redraw of that page; gives its parts | all |
+  | `editors()` | by the save bar (`unsaved.js`) | all but Settings and Updates |
+  | `refresh()` | when a state changed something, and when the window gets the focus: each editor reads again | KB7, game profiles, device modules |
+  | `opening(page)` | before a page that was chosen is drawn | Settings, Updates |
+  | `visited(page)` | after that | KB7 (Advanced), G703 |
+  | `focused()` | when the window gets the focus, after `refresh` | KB7 (Advanced), G703 |
+  | `before()` | just before a new state is taken; `stateCame` gets it back | G703 |
+  | `stateCame(was, readAll)` | after `refresh`. `readAll`: the window asked for the state itself | KB7 (Advanced), game profiles, G703 |
+  | `stopRecording(nodes)` | after every redraw, with what the window shows now | KB7, G703, device modules |
+  | `drawn()` | after that: a question goes with its page | KB7, game profiles, G703, Settings |
+  | `seen()` | last, and when the window is hidden or shows again | KB7 (Mixer) |
+
 ## frame.js
 
 - The window process itself answers `__theme` and `__height`, without a reply. `__theme` goes out only when the theme that shows changes.
@@ -37,7 +58,7 @@ What the scripts of the window need you to know. Scripts without a section here 
 
 ## unsaved.js
 
-- The save bar knows no page. `editors` in `app.js` gives it the pages, each in the same form, and the KB7 gives one for each tab with something to save. The bar asks each time it needs an answer, so nothing of it is kept.
+- The save bar knows no page. `editors` in `app.js` asks every page for its own (see "The pages"), each in the same form, and the KB7 gives one for each tab with something to save. The bar asks each time it needs an answer, so nothing of it is kept.
 - What each page answers:
   - `ed`, the page itself. `dirty` says whether it has unsaved changes, `save` promises whether the save went through, and `discard` drops the changes.
   - `label`: its name in the sentence of the bar.
@@ -112,7 +133,7 @@ What the scripts of the window need you to know. Scripts without a section here 
 - `modulepages.js` has the page of every device module: its heading, Rename, and the page that the device's own script registered. That page is made the first time it's opened, with what `pageApi` in `app.js` gives, and stays.
 - `mousepage.js` does the same for the G703, which isn't a page of a device module yet. The page is made when the window opens.
 - The G703 is read when its page opens, when the window gets the focus, and when Commander found or lost it or says something else about its firmware. Each read takes a moment, so another state doesn't start one. `before` keeps what `stateCame` compares with.
-- `drawn` ends a recording of keys on a page that no longer shows, and closes the question of the G703's page.
+- `stopRecording` also has a page that no longer shows close its popup and stop its drawing.
 
 ## sidebar.js
 

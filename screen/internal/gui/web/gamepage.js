@@ -111,10 +111,36 @@
       }
     }
 
+    function takes(page) {
+      return gameIdOf(page) !== null;
+    }
+
+    function editors() {
+      return game ? [{ ed: game, tab: "", panel: null, label: game.name(), isSent: true }] : [];
+    }
+
+    function refresh() {
+      if (game) {
+        game.refresh();
+      }
+    }
+
+    function stateCame(was, readAll) {
+      if (readAll && game && game.node.isConnected) {
+        game.readLists();
+      }
+    }
+
+    function drawn() {
+      if (game && !game.node.isConnected) {
+        game.leave();
+      }
+    }
+
     return {
-      idOf: gameIdOf, draw: gamePage, start: start,
-      failedLine: copyFailedLine, drawFailed: drawCopyFailed,
-      editor: function () { return game; }
+      start: start, takes: takes, editors: editors, refresh: refresh, stateCame: stateCame, drawn: drawn,
+      draw: function (page) { return gamePage(gameIdOf(page)); },
+      failedLine: copyFailedLine, drawFailed: drawCopyFailed
     };
   }
 

@@ -66,10 +66,13 @@
       }
     }
 
-    function drawn(out) {
+    function stopRecording(out) {
       if (mousePg && out.indexOf(mousePg.node) < 0) {
         mousePg.stopRecording();
       }
+    }
+
+    function drawn() {
       // A question in a dialog over the window goes with the page it asks
       // about, as a box in that page did.
       if (mousePg && !mousePg.node.isConnected) {
@@ -83,11 +86,14 @@
       }
     }
 
+    function takes(page) {
+      return page === "g703" && o.listed("g703");
+    }
+
     return {
-      start: start, draw: mousePage, editors: editors, before: before, stateCame: stateCame,
-      visited: visited, drawn: drawn,
-      focused: function () { visited(o.page()); },
-      editor: function () { return mousePg; }
+      start: start, takes: takes, draw: mousePage, editors: editors, before: before, stateCame: stateCame,
+      visited: visited, stopRecording: stopRecording, drawn: drawn,
+      focused: function () { visited(o.page()); }
     };
   }
 

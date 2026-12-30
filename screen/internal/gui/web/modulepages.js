@@ -47,7 +47,7 @@
       });
     }
 
-    function drawn(out) {
+    function stopRecording(out) {
       Object.keys(modulePgs).forEach(function (id) {
         var pg = modulePgs[id];
         if (out.indexOf(pg.node) < 0) {
@@ -56,7 +56,19 @@
       });
     }
 
-    return { draw: modulePage, editors: editors, drawn: drawn };
+    function takes(page) {
+      return !!moduleOf(page) && o.listed(page);
+    }
+
+    function refresh() {
+      editors().forEach(function (e) {
+        e.ed.refresh();
+      });
+    }
+
+    return {
+      takes: takes, draw: modulePage, editors: editors, refresh: refresh, stopRecording: stopRecording
+    };
   }
 
   window.CommanderModulePages = { create: create };

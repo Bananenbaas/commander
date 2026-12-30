@@ -279,7 +279,6 @@
     return {
       start: start, draw: draw, profileEditors: kb7Editors, editors: editors, refreshDefaults: refreshDefaults,
       stopRecording: stopRecording, leave: leave,
-      pollMixer: function (out) { pollMixer(out.indexOf(mixerPanel) >= 0); },
       seen: function () { pollMixer(o.page() === "kb7" && tab === "mixer" && mixerPanel.isConnected); },
       takeDrops: function (chip, n) {
         if (editor) {

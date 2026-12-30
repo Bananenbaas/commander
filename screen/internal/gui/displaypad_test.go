@@ -264,7 +264,7 @@ func TestDisplayPadUsesTheButtonsPage(t *testing.T) {
 func TestSidebarListsTheDisplayPad(t *testing.T) {
 	app := page(t, "app.js") + inCreate(t, "modulepages.js")
 	for _, want := range []string{
-		`} else if (moduleOf(page) && listed(page)) {`,
+		`return !!moduleOf(page) && o.listed(page);`,
 		"modulePgs[id] = pages[id].create(o.api());",
 		`label: m ? str(m.name) : id`,
 		"pg.stopRecording();",
