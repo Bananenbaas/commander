@@ -11,10 +11,11 @@ use windows_sys::Win32::Devices::HumanInterfaceDevice::{
     HidD_FreePreparsedData, HidD_GetAttributes, HidD_GetPreparsedData, HidP_GetButtonCaps,
     HidP_GetCaps, HidP_GetValueCaps,
 };
-use windows_sys::Win32::Foundation::HMODULE;
+use windows_sys::Win32::Foundation::{ERROR_INVALID_NAME, HMODULE, MAX_PATH};
 use windows_sys::Win32::System::LibraryLoader::{
     GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
 };
+use windows_sys::Win32::System::SystemInformation::GetSystemDirectoryW;
 
 use super::failure::{During, failure};
 use super::owned::{last_error, wide};
@@ -70,16 +71,31 @@ fn look_up() -> Result<Functions, Failure> {
 }
 
 pub(super) fn load(name: &str) -> Result<HMODULE, Failure> {
-    let name = wide(name);
-    // SAFETY: the name ends with a zero and lives through the call, and the
-    // middle one has to be null. The flag makes Windows look only in its own
-    // folder, so a file beside the program is never loaded.
+    let path = wide(&format!(r"{}\{name}", folder_of_windows()?));
+    // SAFETY: the path ends with a zero and lives through the call, and the
+    // middle one has to be null. The full path keeps out a file beside the
+    // program and one of that name that is loaded already. The flag does the
+    // same for what the file itself needs.
     let module =
-        unsafe { LoadLibraryExW(name.as_ptr(), ptr::null_mut(), LOAD_LIBRARY_SEARCH_SYSTEM32) };
+        unsafe { LoadLibraryExW(path.as_ptr(), ptr::null_mut(), LOAD_LIBRARY_SEARCH_SYSTEM32) };
     if module.is_null() {
         return Err(failure(last_error(), During::Opening));
     }
     Ok(module)
+}
+
+fn folder_of_windows() -> Result<String, Failure> {
+    let mut folder = [0; MAX_PATH as usize];
+    // SAFETY: Windows writes no more letters than the length that it is given,
+    // and `folder` has room for those.
+    let length = unsafe { GetSystemDirectoryW(folder.as_mut_ptr(), MAX_PATH) };
+    let error = last_error();
+    match folder.get(..length as usize) {
+        Some(folder) if !folder.is_empty() => {
+            String::from_utf16(folder).map_err(|_| Failure::Code(ERROR_INVALID_NAME))
+        }
+        Some(_) | None => Err(failure(error, During::Opening)),
+    }
 }
 
 #[cfg(test)]

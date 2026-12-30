@@ -139,8 +139,9 @@ The unsafe code is in `win/` only:
   count come from one call. The state in the memory itself is never read, as
   Windows may be writing it. `next` in `file.rs` has the decision, without a call
   to Windows.
-- `hid.dll` and `cfgmgr32.dll` are loaded while the program runs, from the folder
-  of Windows. That works the same with every linker. The other functions are in
+- `hid.dll` and `cfgmgr32.dll` are loaded while the program runs, by their full
+  path in the folder of Windows. By name alone, Windows gives a DLL of that name
+  that is loaded already, wherever it came from. The other functions are in
   `kernel32.dll` and `advapi32.dll`, which Windows never takes from another
   folder.
 - A collection that Windows keeps to itself is opened without the right to read or

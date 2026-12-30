@@ -275,7 +275,6 @@ fn a_false_dll_beside_the_program_is_not_loaded() {
 #[test]
 #[ignore = "another test starts it beside a false hid.dll"]
 fn load_the_dlls() {
-    let system = Path::new(&env::var_os("SystemRoot").unwrap()).join("System32");
     for name in dll::NAMES {
         let wide = wide(name);
         // SAFETY: the name ends with a zero and lives through the call.
@@ -284,13 +283,47 @@ fn load_the_dlls() {
             (first.is_null(), last_error()),
             (true, ERROR_BAD_EXE_FORMAT)
         );
-        let loaded = path_of(dll::load(name).unwrap());
-        let expected = system.join(name);
-        assert!(
-            loaded.eq_ignore_ascii_case(expected.to_str().unwrap()),
-            "{loaded}"
-        );
+        comes_from_windows(name);
     }
+}
+
+#[test]
+fn a_dll_of_the_same_name_that_is_loaded_already_is_not_used() {
+    let folder = beside_the_tests("other-dll");
+    fs::create_dir(&folder).unwrap();
+    let program = folder.join("tests.exe");
+    fs::copy(env::current_exe().unwrap(), &program).unwrap();
+    for name in dll::NAMES {
+        fs::copy(system().join("version.dll"), folder.join(name)).unwrap();
+    }
+    by_itself(&program, "load_the_dlls_after_the_others");
+    fs::remove_dir_all(&folder).unwrap();
+}
+
+#[test]
+#[ignore = "another test starts it beside another hid.dll"]
+fn load_the_dlls_after_the_others() {
+    let folder = env::current_exe().unwrap();
+    for name in dll::NAMES {
+        let other = folder.with_file_name(name);
+        let wide = wide(other.to_str().unwrap());
+        // SAFETY: the name ends with a zero and lives through the call.
+        let first = unsafe { LoadLibraryExW(wide.as_ptr(), ptr::null_mut(), 0) };
+        assert!(!first.is_null(), "{}", last_error());
+        comes_from_windows(name);
+    }
+    assert!(dll::functions().is_ok());
+}
+
+fn system() -> PathBuf {
+    Path::new(&env::var_os("SystemRoot").unwrap()).join("System32")
+}
+
+fn comes_from_windows(name: &str) {
+    let loaded = path_of(dll::load(name).unwrap());
+    let expected = system().join(name);
+    let expected = expected.to_str().unwrap();
+    assert!(loaded.eq_ignore_ascii_case(expected), "{loaded}");
 }
 
 fn path_of(module: HMODULE) -> String {
