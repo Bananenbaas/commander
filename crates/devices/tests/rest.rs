@@ -4,10 +4,11 @@
 
 mod common;
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use common::bench::{Bench, colors};
 use common::{code, until};
+use devices::Ended;
 use serde_json::json;
 use sim::razer::{KEYBOARD, keyboard};
 use sim::{Fault, Pretend};
@@ -168,4 +169,71 @@ fn a_frame_under_way_is_cut_by_a_release_and_nothing_follows() {
     assert!(cut < sent + FRAME, "{cut}");
     bench.later(Duration::from_secs(5));
     assert_eq!(keyboard.sent().len(), cut);
+}
+
+#[test]
+fn the_program_ends_at_once_in_every_state() {
+    let states = [
+        "found", "ready", "held", "silent", "refused", "paused", "asleep", "lights", "lists",
+    ];
+    for (state, stops) in states.into_iter().flat_map(|s| [(s, true), (s, false)]) {
+        let firmware = if state == "refused" { [9, 9] } else { [1, 3] };
+        let keyboard = keyboard(firmware);
+        if state == "silent" {
+            keyboard.fault_at(0, Fault::NoAnswer);
+        }
+        let mut bench = Bench::new(one(&keyboard));
+        bench.found();
+        if state == "held" {
+            bench.computer.starts("RazerAppEngine.exe");
+        }
+        if state != "found" {
+            bench.uses(U1);
+        }
+        match state {
+            "found" => {}
+            "held" | "silent" | "refused" => {
+                bench.state("u1", state);
+            }
+            _ => {
+                bench.ready("u1", None);
+            }
+        }
+        match state {
+            "paused" => {
+                let id = bench.tells("pause", U1);
+                bench.answer(id);
+            }
+            "asleep" => {
+                let id = bench.tells_all("sleep");
+                bench.answer(id);
+            }
+            "lights" => {
+                bench.apply(U1, colors(1));
+                until("the frame has begun", || keyboard.sent().len() > 1);
+            }
+            "lists" => {
+                bench.computer.list_hangs(true);
+                bench.tells_all("devices_changed");
+                bench.settled();
+            }
+            _ => {}
+        }
+        let start = Instant::now();
+        if stops {
+            bench.call("stop", None, json!({"why": "quit"}));
+        } else {
+            bench.go.close();
+        }
+        if state == "lists" {
+            bench.settled();
+            bench.passes(Duration::from_secs(1));
+        }
+        let ended = if stops { Ended::Stopped } else { Ended::Closed };
+        assert_eq!(bench.go.ended(), ended, "{state}");
+        assert!(start.elapsed() < Duration::from_secs(1), "{state}");
+        assert_eq!(keyboard.open_handles(), 0, "{state}");
+        assert!(bench.is_free(KEYBOARD), "{state}");
+        bench.computer.list_hangs(false);
+    }
 }

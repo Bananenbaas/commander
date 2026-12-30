@@ -35,6 +35,7 @@ GetProcAddress
 GetProcessHeap
 GetStdHandle
 GetSystemDirectoryW
+GetSystemTimePreciseAsFileTime
 HeapAlloc
 HeapFree
 HeapReAlloc

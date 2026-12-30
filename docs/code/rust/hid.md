@@ -94,6 +94,12 @@ stop, and `open` looks before it opens anything. A family can't leave that out.
   collection that can't be read, as that one could be for Dynamic Lighting. The
   collections are listed again at each `open`.
 
+Two ways to look send nothing. `Port::look` says whether the opened device is still
+there and free. It asks Windows to describe the handle, as at the opening. That Windows
+gives an error then for a device that was unplugged is expected and not measured.
+`Lease::still_in_use` looks again after an `open` that found the device in use, without
+a new list of all devices. It says nothing when the lamps of the device couldn't be read.
+
 `Lease::without` adds programs to that list, for this lease. The tester gives it
 every program for lights that it knows.
 

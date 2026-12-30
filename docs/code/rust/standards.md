@@ -38,6 +38,7 @@ The checks on the Rust code itself, as tests. No crate uses it.
 - `sim` may be used in tests only, so a pretend device can't end up in a program.
   A test may not ask for the devices of this computer, also not one inside a source
   file. `FOR_REAL` has the files that may.
+  In `devices` those are `alone.rs`, `lib.rs` and `main.rs`.
 - `ONLY_THE_TESTER` has the calls that only the tester may make: `try_out` and
   `take_not_set_as_off`. They are refused in every other file but the ones that
   define and test them. In the tester only `main.rs` may ask for the devices of

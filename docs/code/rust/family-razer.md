@@ -74,7 +74,11 @@ What is known of the packets, with the sources, is in
 5. `show` gives each named part one color with a brightness, or off. Every other
    part goes dark. There is no packet for brightness: the color itself gets
    darker, as with the G703.
-6. Dropping the session lets the device go.
+6. `look` sends nothing. It says whether the device is still there and who else has it.
+7. Dropping the session lets the device go.
+
+[`devices.md`](devices.md) says what `commander-devices` makes of a session, and what a
+model without a file would need.
 
 - A busy device is asked again, five times at most. After a color, busy counts as
   taken, as in the Go code.

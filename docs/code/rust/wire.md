@@ -46,6 +46,31 @@ cases, so a change to a message starts there.
   a `stop`, when its input closes, and when it fails.
 - `gen` goes up at each `use`, and the first event that has one is the first
   `status`. `found` and `gone` have none.
+- **`use`** is answered at once. Whether the device opens comes as a `status`. As long as
+  an older use isn't `closed` it gets `busy`.
+- **`apply`** is always the wanted whole. A zone that isn't named goes dark.
+  - Settings that fit are kept, also when the answer is an error: `held`, `no_answer`,
+    `refused`, or `not_allowed` for a device that is paused or asleep. They are shown as
+    soon as that is possible, and `status` then has their `rev`. Nobody has to send them
+    again. After `failed` only a new `use` helps, and that starts without settings.
+  - `busy` means that a stored write takes longer than the call could wait. Those settings
+    are kept too.
+  - Only the newest one that waits is shown. An older one gets `{}` at once, as if it had
+    been shown. So `{}` means: the device has these settings, or newer ones took their
+    place.
+  - `rev` never goes down within one use. An older `rev`, or the same with other settings,
+    is `bad_args` and isn't kept. The same settings again are answered without a packet.
+  - The `status` with the new `rev` comes before the answer.
+- **`status`** has `rev` only while the device has those settings. It is gone in every
+  state but `ready`.
+- **`release`, `pause` and `sleep`** are answered when the handle is closed. If a device
+  hangs, `no_answer` comes a little before the call's own time is over. After `failed`
+  the handle can't be closed at all. A `release` of a use that is over already is `{}`.
+- **`resume`, `wake` and `devices_changed`**: the first two are answered at once, and the
+  `status` follows. `devices_changed` is answered after the `found` and `gone` that came
+  of it.
+- `picture`, `down`, `read` and `blob` get `not_allowed` for a device that has no use for
+  them. No device has one yet.
 - `blob`, `keep` and `picture` carry at most 32 KiB, in standard base64 with its
   `=` signs, as Go's `encoding/json` writes `[]byte`. Pieces count from 1.
 - The reader never holds more than one line. What `serde` makes of a line can take
@@ -66,7 +91,7 @@ its name.
 | `wrong.jsonl` | `from`, `text`, and the `code` it is refused with. `id` is there when the answer must have it |
 | `reader.jsonl` | `input`, the lines that come `out`, and how it `end`s: `closed`, `cut` in the middle of a line, or `too_long` |
 | `keys.jsonl` | `steps`, see below |
-| `talk.jsonl` | `steps` between Go and the program, and how it `ends`. A `detail` of `""` means any text |
+| `talk.jsonl` | `steps` between Go and the program, and how it `ends`. A `detail` of `""` means any text. `happens` is something at the pretend computer, which has one BlackWidow V4: `plugged_in`, `unplugged`, `maker_software_starts`, `maker_software_ends` |
 | `odd.jsonl` | `from`, `text`, and for a result `to`. `code`, `id`: how it is refused. `unanswered`: it has an `error`, so nobody answers it. `misfit`: it is read, but the result isn't one for `to`. Without these it is a good line |
 | `paper.jsonl` | three saves and streams of devices that haven't moved yet |
 
