@@ -27,6 +27,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
 	"github.com/Bananenbaas/commander/screen/internal/run"
+	"github.com/Bananenbaas/commander/screen/internal/secondfile"
 	"github.com/Bananenbaas/commander/screen/internal/startenv"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 	"github.com/Bananenbaas/commander/screen/internal/tray"
@@ -69,6 +70,8 @@ type commanderRun struct {
 	upd        *updater
 	record     startRecord
 	ending     string
+	second     *secondfile.File
+	mayTidy    bool
 
 	normal, failed, lamp []byte
 
@@ -153,6 +156,7 @@ func commander(args []string) int {
 		<-c.trayUp
 		c.tr.BalloonAction(title, text, onClick)
 	}, c.sup.Stop, c.logf)
+	c.second = newSecondFile(c.exe, newUpdateClient(c.logf), c.upd, c.logf)
 	c.makeBatteryTray()
 	c.makeService()
 	c.startModules()
@@ -200,6 +204,7 @@ func setupMain(args []string, exe, portable string, installedErr error, sa *setu
 	} else {
 		logf("setup done")
 	}
+	newSecondFile(exe, newUpdateClient(logf), &updater{}, logf).Keep()
 	return setupCode(err, lost)
 }
 

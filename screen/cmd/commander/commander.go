@@ -18,7 +18,10 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
-var version = "dev"
+var (
+	version = "dev"
+	devices = ""
+)
 
 const (
 	appTitle     = "Commander"

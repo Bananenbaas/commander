@@ -62,6 +62,7 @@ type updater struct {
 	deviceSettingsChanged func()
 	releases              func(context.Context) ([]update.Release, error)
 	download              func(context.Context, update.Release, string) (update.Downloaded, error)
+	second                func(ctx context.Context, tag string, sums []byte)
 	confirm               func(text string) bool
 	notify                func(title, text string, onClick func())
 	logf                  func(string, ...any)
@@ -302,6 +303,9 @@ func (u *updater) install(ctx context.Context, rel update.Release) (restart func
 	if err != nil {
 		ours = !errors.Is(err, fs.ErrExist)
 		return fail(updateReason(err), err)
+	}
+	if u.second != nil {
+		u.second(ctx, rel.Tag, got.Sums)
 	}
 	u.swapMu.Lock()
 	if err := ctx.Err(); err != nil {

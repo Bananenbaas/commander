@@ -144,6 +144,20 @@ func (f updateFiles) clean(exe string, updated bool, logf func(string, ...any)) 
 	return ending
 }
 
+func (f updateFiles) noted(exe string) bool {
+	newFile, oldFile, err := f.load()
+	return err == nil && (madeByUpdate(exe, newFile, newSuffix) || madeByUpdate(exe, oldFile, oldSuffix))
+}
+
+func (f updateFiles) oldIsGone(exe string) bool {
+	_, oldFile, err := f.load()
+	if err != nil || !madeByUpdate(exe, oldFile, oldSuffix) {
+		return err == nil
+	}
+	_, err = os.Lstat(oldFile)
+	return errors.Is(err, fs.ErrNotExist)
+}
+
 func (f updateFiles) removeEnding(ctx context.Context, path string, logf func(string, ...any)) {
 	left := path
 	if removeOld(ctx, path, logf) {

@@ -117,9 +117,7 @@ func (c *commanderRun) recordStart() {
 	if c.exeErr != nil {
 		c.logf("cannot find commander.exe itself, so Start with Windows cannot be changed and updates cannot be installed: %v", c.exeErr)
 	}
-	if c.exe != "" {
-		c.ending = savedUpdateFiles.clean(c.exe, c.parsed.updatedFrom != "", c.logf)
-	}
+	c.cleanLeftovers()
 	c.record = startRecord{
 		exe: c.exe, dir: c.dir,
 		fromArg: c.parsed.fromArg, portable: c.parsed.portable, restarted: c.parsed.restarted,

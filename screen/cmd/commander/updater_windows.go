@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"os/exec"
 	"time"
 
@@ -16,11 +15,10 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/tray"
-	"github.com/Bananenbaas/commander/screen/internal/update"
 )
 
 func newUpdater(exe, dir string, notify func(title, text string, onClick func()), stop func(), logf func(string, ...any)) *updater {
-	client := &update.Client{HTTP: &http.Client{}, UserAgent: "Commander/" + version, Logf: logf}
+	client := newUpdateClient(logf)
 	return &updater{
 		releases: client.Releases,
 		download: client.Download,

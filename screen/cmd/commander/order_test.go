@@ -27,7 +27,7 @@ var orderSteps = strings.Fields(`
 	win.stop reg.Stop close record.atReady reportReady win.ctl.open bat.attach reader.Run
 	tr.SetFailed tr.SetAlert tr.Balloon tr.BalloonAction svc.SetState
 	reader.Changed reg.DevicesChanged svc.DevicesChanged reg.Values svc.PluginsChanged svc.BatteryChanged svc.ModulesChanged
-	savedUpdateFiles.removeEnding scheduleChecks deviceUpdates.Schedule pluginUpdates.Run sup.Serve sessionEnd.Store sup.Stop
+	newSecondFile second.Keep savedUpdateFiles.removeEnding second.Tidy second.ByItself scheduleChecks deviceUpdates.Schedule pluginUpdates.Run sup.Serve sessionEnd.Store sup.Stop
 	plugins.Close updCancel upd.waitSwap cancel upd.pendingRestart restart recover os.Exit`)
 
 type orderFrame struct {
@@ -430,6 +430,7 @@ func {
 	tr.BalloonAction
 }
 newUpdater
+newSecondFile
 appdata.LoadBatteryTray
 appdata.LoadBatteryOwnIcon
 newBatteryTray
@@ -489,10 +490,13 @@ go {
 	reader.Run
 }
 tr.Balloon
-go {
-	savedUpdateFiles.removeEnding
-}
 tr.Balloon
+go {
+	second.Keep
+	savedUpdateFiles.removeEnding
+	second.Tidy
+	second.ByItself
+}
 go {
 	scheduleChecks
 }
