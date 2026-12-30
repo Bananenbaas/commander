@@ -13,8 +13,6 @@
 
   var app = {
     stateError: "",
-    update: null,
-    updateError: "",
     page: "kb7", // "kb7", a device module's id, "desktop", "game:<id>", "new", "settings", "updates"; homePage() while it cannot show
     tab: "buttons",
     kb7Profile: -1, // the KB7 profile the Buttons tab shows
@@ -235,6 +233,11 @@
   var settingsNow = settingsState.settings;
   var setSettings = settingsState.takeSettings;
   var loadSettings = settingsState.loadSettings;
+  var updateState = window.CommanderUpdateState.create({ str: str, call: call, render: render });
+  var updateNow = updateState.update;
+  var updateOffered = updateState.updateOffered;
+  var setUpdate = updateState.takeUpdate;
+  var loadUpdate = updateState.loadUpdate;
 
   var frame = window.CommanderFrame.create({
     el: el, main: main, nav: nav, view: view, tell: tellWindow,
@@ -921,7 +924,7 @@
     if (settingsState.isUnread()) {
       loadSettings();
     }
-    if (!updateNow() || updateError()) {
+    if (updateState.isUnread()) {
       loadUpdate();
     }
   }
@@ -1140,7 +1143,7 @@
             }
           });
         } else if (page === "updates") {
-          loadUpdate("updates");
+          loadUpdate(shows("updates"));
         }
         app.savedAtRest = false;
         putSavedAway();
@@ -1434,12 +1437,6 @@
       item.appendChild(el("span", "sr-only", " " + ACTIVE));
     }
     return item;
-  }
-
-  // Whether an update is on offer: asked when the window opens and again
-  // on every visit of Updates.
-  function updateOffered() {
-    return !!(updateNow() && str(updateNow().available));
   }
 
   // The foot of the sidebar: GitHub's mark in the column of the marks, which
@@ -2700,18 +2697,6 @@
     };
   }
 
-  // updateGen counts the answers that set app.update, so a fetch that was
-  // overtaken by a newer answer is ignored.
-  var updateGen = 0;
-
-  function updateNow() {
-    return app.update;
-  }
-
-  function updateError() {
-    return app.updateError;
-  }
-
   function receivePlugins(list) {
     told.takePlugins(list);
     requests.forget(function (key) {
@@ -2729,37 +2714,10 @@
     askDialog: function (by) { return window.CommanderGames.askDialog(by); }
   });
 
-  function setUpdate(result) {
-    if (result && typeof result === "object") {
-      updateGen += 1;
-      app.update = result;
-      app.updateError = "";
-    }
-  }
-
-  // loadUpdate fetches what is on offer. With onPage, the answer counts
-  // only while that page is still open.
-  function loadUpdate(onPage) {
-    var gen = updateGen;
-    call("update").then(function (result) {
-      if ((onPage && app.page !== onPage) || gen !== updateGen) {
-        return;
-      }
-      setUpdate(result);
-      render();
-    }, function (err) {
-      if ((onPage && app.page !== onPage) || gen !== updateGen) {
-        return;
-      }
-      app.updateError = err.message;
-      render();
-    });
-  }
-
   function updatesPage() {
     return window.CommanderUpdates.page({
       el: el, str: str, head: head, button: button, run: run, noteLine: noteLine, setNote: setNote, notes: requests.notes,
-      state: stateNow, update: updateNow, updateError: updateError, listed: listed, plugins: plugins, setUpdate: setUpdate, notChecked: NOT_CHECKED, call: call, render: render,
+      state: stateNow, update: updateNow, updateError: updateState.updateError, listed: listed, plugins: plugins, setUpdate: setUpdate, notChecked: NOT_CHECKED, call: call, render: render,
       current: function () { return stateNow().pluginUpdates; },
       receive: told.takePluginUpdates, takeDeviceUpdate: told.takeDeviceUpdate
     });

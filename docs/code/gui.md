@@ -49,8 +49,14 @@ What the scripts of the window need you to know. Scripts without a section here 
 - `loadSettings` reads the settings again. An answer that comes after a newer one doesn't count, and neither does its error. With `isShown` it counts only while that page shows. `app.js` gives `isShown` for a visit to Settings and after a device was switched. It gives none at the start or after Commander was silent.
 - `isUnread`: there are no settings yet, or the last read failed. Once Commander answers again after a silence, the settings are then read again.
 
-## wording.js
-- Every text that names a device takes the name from here, by the device's id (`NAMES`, `api.names` on the pages). `docs/UI-TEXT.md` has the rule under "A device's name in a text". It is the same as `module.DeviceName` in Go.
+## updatestate.js
+
+- `updatestate.js` holds what Commander last said about an update to itself, and the error of the last read. No other script writes them.
+- `takeUpdate` takes the answer to a read, a check, or an install, and the event that a check in the background sends. That event can come at any time, on every page, and before the window has drawn anything.
+- `loadUpdate` and `isUnread` work as `loadSettings` and `isUnread` in `settingsstate.js`, for the page Updates.
+- The error here is only that of the read. A check or an install that fails says so in the line of its button.
+
+## wording.js- Every text that names a device takes the name from here, by the device's id (`NAMES`, `api.names` on the pages). `docs/UI-TEXT.md` has the rule under "A device's name in a text". It is the same as `module.DeviceName` in Go.
 - `naming` asks the modules first, because the answer to a rename brings those up to date at once. Then it asks the devices of the sidebar. A device in neither shows nowhere, so its id stands in.
 - `capital` leaves a line alone that starts with the whole name a user gave a device. "Key" does not count in a line that starts with "Keys".
 - `sentences` is `sentence.Join` in Go, and `oneSentence` is `sentence.One`. Change them together. In both, only a first word of lowercase letters gets a capital, so a path, a number, or a name with a capital in it stays as it is. `sentences` also leaves a given name alone; the reasons in Go never carry one.
