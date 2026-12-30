@@ -8,6 +8,8 @@ use model::read;
 const FILE: &str = "crates/family-razer/models/1532-0287.toml";
 const GOOD: &str = include_str!("../models/1532-0287.toml");
 
+const PAGE: &str = include_str!("../../../docs/code/rust/adding-a-model.md");
+
 fn assert_refused(cases: &[(&str, &str, usize, &str)]) {
     let good = GOOD.replace("\r\n", "\n");
     for (was, now, line, what) in cases {
@@ -85,4 +87,22 @@ fn the_variant_is_read_as_strictly_as_the_rest() {
             "the key `answer_after_color` is missing",
         ),
     ]);
+}
+
+#[test]
+fn the_example_on_the_page_is_good() {
+    let page = PAGE.replace("\r\n", "\n");
+    let (_, rest) = page.split_once("```toml\n").unwrap();
+    let (example, _) = rest.split_once("```").unwrap();
+    let models = read::<Razer>(&[("1532-ffff.toml", example)]);
+    let models = models.unwrap_or_else(|wrong| panic!("\n\n{wrong}\n"));
+    assert_eq!(models.len(), 1);
+}
+
+#[test]
+fn the_message_on_the_page_is_the_real_one() {
+    let text = GOOD.replace("color-frame", "colour-frame");
+    let wrong = read::<Razer>(&[(FILE, &text)]).unwrap_err();
+    let page = PAGE.replace("\r\n", "\n");
+    assert!(page.contains(&format!("```text\n{wrong}\n```")), "{wrong}");
 }

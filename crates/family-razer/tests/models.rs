@@ -51,7 +51,7 @@ fn frame_of_all_parts(product: u16) -> Vec<Packet> {
 #[test]
 fn every_description_is_a_model_and_stands_there_once() {
     let all = descriptions();
-    assert_eq!(all.len(), 2);
+    assert!(all.len() >= 2);
     for (at, description) in all.iter().enumerate() {
         assert_eq!(Model::new(description.clone()).err(), None);
         for other in &all[at + 1..] {
@@ -158,7 +158,8 @@ fn whether_an_answer_is_read_after_a_color_is_as_in_the_go_code() {
 
 #[test]
 fn a_device_without_a_model_has_no_checks() {
-    let known = [usb(0x0099), usb(0x0287)];
+    let known: Vec<UsbId> = descriptions().into_iter().flat_map(|d| d.usb).collect();
+    assert!(known.contains(&usb(0x0099)) && known.contains(&usb(0x0287)));
     let other_maker = UsbId {
         vendor: 0x046d,
         product: 0x0287,

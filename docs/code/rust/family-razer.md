@@ -32,6 +32,7 @@ What is known of the packets, with the sources, is in
 - `models/` has a file per model, and `src/models.rs` the list that builds them
   in. They are read once, at the first question about a device. The evidence is in
   [`../../devices/razer/`](../../devices/razer/).
+- [`adding-a-model.md`](adding-a-model.md) says how to add one.
 - The Basilisk V3 only reads. Its color packets are known and its gate takes
   them, but nobody has seen a color on that mouse.
 - A device without a file has no checks at all, so it isn't even asked anything.
