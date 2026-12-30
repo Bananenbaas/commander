@@ -245,7 +245,7 @@ fn a_file_named_as_a_test_is_only_built_as_one() {
         );
         seen += 1;
     }
-    assert_eq!(seen, 3);
+    assert_eq!(seen, 8);
 }
 
 #[test]

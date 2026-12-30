@@ -16,6 +16,17 @@ mod router;
 mod threads;
 mod worker;
 
+#[cfg(test)]
+mod caller_tests;
+#[cfg(test)]
+mod orders_tests;
+#[cfg(test)]
+mod search_tests;
+#[cfg(test)]
+mod seeds_tests;
+#[cfg(test)]
+mod world_tests;
+
 pub use alone::{NotAlone, of_this_computer};
 pub use maker::{Device, Halt, Life, Maker, Plugged, Until, Values, What};
 pub use program::{Ended, Program, run};

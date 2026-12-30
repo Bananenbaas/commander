@@ -40,10 +40,28 @@ cases, so a change to a message starts there.
   After every wake, by a `wake` or by the program's own clock, each device in use sends a
   `status` once more, also when nothing changed. Without it its presses don't count.
 - **A stored write.** `critical_ms` in the answer to `ping` is how long the writes can still
-  take of every `save` that was read before that `ping`, also of one that has to wait.
-  The answer to a `save` comes after its last write. A `release` during a write closes
-  the device after it. The program itself also ends only after a stored write is over: at
-  a `stop`, when its input closes, and when it fails.
+  take of every `save` that was read before that `ping`, also of one that has to wait,
+  and of a device that is gone. A `release` during a write closes the device after it. The
+  program itself also ends only after a stored write is over: at a `stop`, when its input
+  closes, and when it fails.
+  - A write that runs over its estimate, or nearly does, counts for 3 s
+    (`LEAST_TOLD_OF_A_WRITE`). Commander asks once a second, and an answer can be a second
+    late. With less than 2 s its time could run out between two answers, and it would end
+    the program in the middle of the write. The third second is for a busy PC. For the same
+    reason a `save` needs a `within` of at least 3 s.
+  - The answer to a `save` comes after its last write, also when that is after `gone` or
+    later than the call could wait. A write that isn't over 180 s after it began is told as
+    `unknown`. From then on it doesn't count, and the program can end.
+- **Order.** The calls of one device count in the order in which they were sent. Two things
+  look different from outside. A `save` goes before an `apply` that still waits, but never
+  before a newer `rev`, so the device ends up with the same settings. And answers can come in
+  another order: `resume` is answered at once, and an earlier `pause` only when the old
+  handle is closed. A `release`, `pause` or `sleep` calls off what hasn't begun, also a
+  `save`.
+- **How many can wait.** At most 4 calls of one device, 4 of `sleep` and 4 of
+  `devices_changed`. One more gets `busy`. The list for a `devices_changed` that was `busy`
+  is still made. An `id` that is still open can't be used again: that is `bad_args`, and
+  the first call goes on.
 - `gen` goes up at each `use`, and the first event that has one is the first
   `status`. `found` and `gone` have none.
 - **`use`** is answered at once. Whether the device opens comes as a `status`. As long as
@@ -63,12 +81,14 @@ cases, so a change to a message starts there.
   - The `status` with the new `rev` comes before the answer.
 - **`status`** has `rev` only while the device has those settings. It is gone in every
   state but `ready`.
-- **`release`, `pause` and `sleep`** are answered when the handle is closed. If a device
-  hangs, `no_answer` comes a little before the call's own time is over. After `failed`
-  the handle can't be closed at all. A `release` of a use that is over already is `{}`.
+- **`release`, `pause` and `sleep`** are answered when the handle is closed, also the one of an
+  earlier use or connection of that device. If a device hangs, `no_answer` comes a little
+  before the call's own time is over. After `failed` the handle can't be closed at all, and
+  every later `sleep` gets `failed` too. A `release` of a use that is over already is `{}`.
 - **`resume`, `wake` and `devices_changed`**: the first two are answered at once, and the
   `status` follows. `devices_changed` is answered after the `found` and `gone` that came
-  of it.
+  of it. Lists are made at least 250 ms apart. A device that was lost while it is still on
+  the list is found again after 2 s.
 - `picture`, `down`, `read` and `blob` get `not_allowed` for a device that has no use for
   them. No device has one yet.
 - `blob`, `keep` and `picture` carry at most 32 KiB, in standard base64 with its
