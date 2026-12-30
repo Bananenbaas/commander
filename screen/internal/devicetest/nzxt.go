@@ -47,7 +47,7 @@ func nzxtDevice(name string, product uint16, channels int, second nzxtForm) Devi
 		Name: name, Vendor: nzxtVendor, Product: product,
 		Programs: nzxtPrograms,
 		Reads:    []Read{nzxtFirmware(), nzxtConnected(channels)},
-		Channels: channels,
+		Known:    func(a Answers) bool { return len(a[textConnected]) > 0 },
 		WayBack:  textNZXTBack,
 		Watch:    krakenWatch,
 		Never:    nzxtNever(),
@@ -55,10 +55,11 @@ func nzxtDevice(name string, product uint16, channels int, second nzxtForm) Devi
 	}
 	for c := range channels {
 		d.Zones = append(d.Zones, Zone{
-			Name:   fmt.Sprintf(textChannel, c+1),
-			Shows:  nzxtShows(1<<c, nzxtOpenRGB),
-			Second: nzxtShows(1<<c, second),
-			Fit:    func(shows []Show, a Answers) Fitted { return nzxtFit(c, shows, a) },
+			Name:      fmt.Sprintf(textChannel, c+1),
+			Connector: fmt.Sprintf(textChannel, c+1),
+			Shows:     nzxtShows(1<<c, nzxtOpenRGB),
+			Second:    nzxtShows(1<<c, second),
+			Fit:       func(shows []Show, a Answers) Fitted { return nzxtFit(c, shows, a) },
 		})
 	}
 	return d

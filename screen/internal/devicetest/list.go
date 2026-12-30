@@ -45,6 +45,8 @@ type job struct {
 	keys     map[string]int
 	receiver bool
 	unnamed  bool
+	unsure   bool
+	passed   bool
 }
 
 func (j *job) label() string {
@@ -236,47 +238,6 @@ func (r *runner) strips(j *job) error {
 			if z.Strip {
 				j.results[i] = textNoStrips
 			}
-		}
-	}
-	return nil
-}
-
-func (r *runner) connections(j *job) error {
-	n := j.dev.Channels
-	title := fmt.Sprintf(textChannels, n)
-	if j.dev.Headers {
-		title = textHeaders
-	}
-	var chosen []int
-	q := Question{
-		Text: title, Prompt: title + "\n" + textConnections, Dry: "all",
-		Read: func(line string) Answer {
-			switch strings.ToLower(line) {
-			case "?", "i don't know", "i dont know", "unknown":
-				chosen = pick("all", n)
-				return Answer{Result: "all (unknown)"}
-			case "none":
-				return Answer{Result: "none"}
-			}
-			chosen = pick(line, n)
-			if len(chosen) == 0 {
-				return Answer{}
-			}
-			var values []string
-			for _, i := range chosen {
-				values = append(values, fmt.Sprint(i+1))
-			}
-			return Answer{Result: strings.Join(values, " ")}
-		},
-	}
-	if _, err := r.question(q); err != nil {
-		return err
-	}
-	j.selected = true
-	for i := range n {
-		if !slices.Contains(chosen, i) {
-			j.results[i] = textEmptyChannel
-			r.note("%s: %s", j.dev.Zones[i].Name, textEmptyChannel)
 		}
 	}
 	return nil

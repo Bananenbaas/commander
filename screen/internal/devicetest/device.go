@@ -60,6 +60,8 @@ type Zone struct {
 	AllZones  bool
 	EachColor bool
 	Strip     bool
+	Connector string
+	BuiltIn   bool
 	Fit       func(shows []Show, a Answers) Fitted
 	Explain   func(a Answers) string
 	Before    string
@@ -139,7 +141,7 @@ type Device struct {
 	Intro           string
 	Start           []Packet
 	Zones           []Zone
-	Channels        int
+	Known           func(a Answers) bool
 	Headers         bool
 	AskStrips       bool
 	Restore         []Packet

@@ -25,9 +25,9 @@ func asrockDevices() []Device {
 		Name: textASRock, Vendor: 0x26ce, Product: 0x01a2,
 		Programs: asrockPrograms,
 		Reads:    []Read{asrockCounts(), asrockOrder(), asrockExist()},
-		Channels: 4, Headers: true,
-		WayBack: textASRockBack,
-		Never:   asrockNever(),
+		Headers:  true,
+		WayBack:  textASRockBack,
+		Never:    asrockNever(),
 		Example: device.HIDCollection{
 			Vendor: 0x26ce, Product: 0x01a2, Interface: -1, Number: -1, UsagePage: 0xff00, Usage: 1, InputLen: asrockLen, OutputLen: asrockLen,
 			Caps: []device.HIDCap{
@@ -50,11 +50,23 @@ func asrockDevices() []Device {
 				asrockShow(Blue, byte(z), 0, 0, 0xff),
 				asrockShow(Off, byte(z), 0, 0, 0),
 			},
-			Fit:    func(shows []Show, a Answers) Fitted { return asrockFit(z, shows, a) },
-			Before: now.Name,
+			Fit:       func(shows []Show, a Answers) Fitted { return asrockFit(z, shows, a) },
+			Before:    now.Name,
+			Connector: asrockConnector(name),
+			BuiltIn:   name == textAudio,
 		})
 	}
 	return []Device{d}
+}
+
+func asrockConnector(name string) string {
+	switch name {
+	case textChipset, textIOCover, textPCB:
+		return ""
+	case textAudio:
+		return fmt.Sprintf(textARGBHeader, 3)
+	}
+	return name
 }
 
 func asrockRead(name string, example []byte, ask ...byte) Read {

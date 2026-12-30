@@ -220,6 +220,9 @@ func (j *job) highlights() []string {
 }
 
 func shortColor(s string) string {
+	if before, connected, ok := strings.Cut(s, textConnectedIs); ok {
+		return shortColor(before) + connectedShort(connected)
+	}
 	if before, after, ok := strings.Cut(s, "; "+fmt.Sprintf(textSecondForm, "")); ok {
 		return shortColor(before) + ". Second try: " + shortColor(after)
 	}

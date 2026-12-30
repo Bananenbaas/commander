@@ -227,7 +227,7 @@ func colorQuestion(name, expected string) Question {
 func (r *runner) zoneColors(j *job, z Zone) error {
 	var colors []string
 	for k, s := range z.Shows {
-		line := fmt.Sprintf(textStep, r.step(k), r.total(), z.Name, s.Color)
+		line := fmt.Sprintf(textStep, r.step(k), r.all, z.Name, s.Color)
 		r.say("")
 		r.note("")
 		r.say(line)

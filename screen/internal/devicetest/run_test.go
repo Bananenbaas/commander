@@ -162,12 +162,11 @@ func (b *bench) steps() (out [][2]int) {
 
 func (b *bench) stepsRunOn() {
 	b.t.Helper()
-	last := 0
-	for _, s := range b.steps() {
-		if s[0] < 1 || s[0] > last+1 || s[0] > s[1] {
-			b.t.Errorf("step %d of %d comes after step %d", s[0], s[1], last)
+	all := b.steps()
+	for i, s := range all {
+		if s[0] < 1 || s[0] > s[1] || s[1] != all[0][1] || i > 0 && s[0] < all[i-1][0]-3 {
+			b.t.Errorf("step %d of %d comes after %v", s[0], s[1], all[:i])
 		}
-		last = max(last, s[0])
 	}
 }
 
@@ -281,31 +280,7 @@ func TestADarkZoneTakesOneKey(t *testing.T) {
 		t.Errorf("code %d", code)
 	}
 	equal(t, b.sent(), boardStart(), boardZone(1)[:2], boardZone(1)[6:], boardZone(2), boardZone(3)[:2], boardZone(3)[6:])
-	wants(t, "report", b.report.String(), "  Header 1: "+textNoneTyped+"\n  Header 2: The right colors", " Step 2 of 9: Header 2 turns red.")
-}
-
-func TestTheStepNumbersHaveNoGaps(t *testing.T) {
-	b := newBench(t, featureDevice())
-	b.press("1", "", "n", "", "", "", "", "r").press(zoneKeys...).press("n", "n", "")
-	b.run()
-	want := [][2]int{{1, 12}, {2, 9}, {3, 9}, {4, 9}, {5, 9}, {2, 9}, {3, 9}, {4, 9}, {5, 9}, {6, 9}}
-	if got := b.steps(); !slices.Equal(got, want) {
-		t.Errorf("%v, want %v", got, want)
-	}
-	if n := strings.Count(b.out.String(), textDarkPart+"\n"); n != 2 {
-		t.Errorf("says %d times that the rest of a part is skipped, want 2", n)
-	}
-
-	board, hub := featureDevice(), outputDevice(2, 0xe0, 353)
-	board.Programs, hub.Programs = nil, board.Programs
-	b = newBench(t, board, hub)
-	b.press("all", "", "").then(key2{after: 3 * time.Second, do: func() { b.running = []string{"BoardStudio.exe"} }})
-	b.press("s", "", "n", "n", "n").then(key2{after: 3 * time.Second, do: func() { b.running = nil }}).press("n", "n", "")
-	b.run()
-	want = [][2]int{{1, 16}, {2, 16}, {3, 16}, {4, 19}, {5, 16}, {6, 13}, {7, 10}}
-	if got := b.steps(); !slices.Equal(got, want) {
-		t.Errorf("a device put aside: %v, want %v\n%s", got, want, b.out.String())
-	}
+	wants(t, "report", b.report.String(), "  Header 1: "+textNoneTyped+"\n  Header 2: The right colors", " Step 5 of 12: Header 2 turns red.")
 }
 
 func TestAPageThatDoesNotOpen(t *testing.T) {

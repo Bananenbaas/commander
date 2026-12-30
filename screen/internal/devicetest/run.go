@@ -72,7 +72,7 @@ type runner struct {
 	name   string
 	jobs   []*job
 	done   int
-	used   int
+	all    int
 	ended  bool
 	inputs map[string]int
 	times  map[int][]string
@@ -196,6 +196,7 @@ func (r *runner) leftOut(j *job) (out bool, err error) {
 		err = r.startAgain(w, true)
 	}
 	j.over = true
+	r.passOver(j)
 	j.reason = "the test stopped to protect the cooler"
 	r.both(fmt.Sprintf(textDeviceSkipped, j.name))
 	return true, err
@@ -269,6 +270,7 @@ func (r *runner) choose() error {
 		}
 		if j.color {
 			colors++
+			r.all += j.dev.steps()
 		}
 		r.note("Chosen: %s, %s", j.label(), j.kind())
 	}
@@ -276,7 +278,7 @@ func (r *runner) choose() error {
 	if left > 0 {
 		r.note(textOffList, left)
 	}
-	total := r.total()
+	total := r.all
 	if total == 0 {
 		return r.wait(textNoSteps)
 	}
@@ -328,8 +330,9 @@ func (r *runner) begin(j *job) {
 
 func (r *runner) one(j *job, final bool) (aside bool, err error) {
 	err = r.test(j, final)
-	r.count()
-	j.over = final || !errors.Is(err, errAside)
+	if j.over = final || !errors.Is(err, errAside); j.over {
+		r.passOver(j)
+	}
 	switch {
 	case err == nil:
 		r.both(fmt.Sprintf(textDoneWithOne, j.name))
@@ -366,7 +369,7 @@ func (r *runner) pass(j *job) error {
 		return err
 	}
 	j.reason = ""
-	if j.dev.Channels > 0 && !j.selected {
+	if !j.selected && slices.ContainsFunc(j.dev.Zones, func(z Zone) bool { return z.Connector != "" }) {
 		if err := r.connections(j); err != nil {
 			return err
 		}
@@ -389,6 +392,9 @@ func (r *runner) pass(j *job) error {
 			err = r.zone(j)
 		}
 		if err == nil {
+			if err := r.askConnected(j, j.dev.Zones[j.next]); err != nil {
+				return err
+			}
 			continue
 		}
 		if !errors.As(err, &refused) {
@@ -607,30 +613,18 @@ func (r *runner) sayDark(j *job) {
 	}
 }
 
-func (r *runner) step(show int) int {
-	r.used = max(r.used, show+1)
-	return r.done + show + 1
-}
-
-func (r *runner) count() { r.done, r.used = r.done+r.used, 0 }
+func (r *runner) step(show int) int { return r.done + show + 1 }
 
 func (r *runner) advance(j *job) {
-	r.count()
+	r.done += len(j.dev.Zones[j.next].Shows)
 	j.next++
 }
 
-func (r *runner) total() int {
-	n := r.done
-	for _, j := range r.jobs {
-		if !j.over && !r.lost[j.dev.Watch] {
-			for i := j.next; i < len(j.dev.Zones); i++ {
-				if !j.skipped(i) {
-					n += len(j.dev.Zones[i].Shows)
-				}
-			}
-		}
+func (r *runner) passOver(j *job) {
+	if !j.passed {
+		j.passed = true
+		r.done += stepsOf(j.dev.Zones[j.next:])
 	}
-	return n
 }
 
 func (r *runner) showZone(j *job, z Zone) error {
@@ -645,7 +639,7 @@ func (r *runner) showZone(j *job, z Zone) error {
 
 func (r *runner) shows(j *job, z Zone) (again bool, err error) {
 	for k, s := range z.Shows {
-		line := fmt.Sprintf(textStep, r.step(k), r.total(), z.Name, s.Color)
+		line := fmt.Sprintf(textStep, r.step(k), r.all, z.Name, s.Color)
 		r.say("")
 		r.say(line)
 		r.note("")
