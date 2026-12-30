@@ -16,6 +16,10 @@ The checks on the Rust code itself, as tests. No crate uses it.
 - `gate.rs` may not use the packets it has to check, and a gate stands only in a
   file of that name. The compiler can't know whether a gate is right, so those
   files are the ones to read twice.
+- A family, and the line that names its gate, stands only in the `src/` of a
+  `family-` crate, and each USB vendor belongs to one family (`families.rs`). The
+  compiler takes a second family with the number of Razer and a gate that allows
+  everything, so this check is what finds it.
 - These checks look at text without its spaces and line breaks. So `std :: fs`, a
   `use std::{...}`, another path to `Gate` and `Gate as` are found too. A real
   parser would be needed for the rest, and that isn't there: a `type` with another

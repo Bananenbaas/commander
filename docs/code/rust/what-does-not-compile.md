@@ -325,6 +325,44 @@ fn with_it(model: Model<Razer>, usb: UsbId) {
 }
 ```
 
+Nor can a family of somebody else borrow the gate of Razer:
+
+```compile_fail,E0271
+use family_razer::{Group, RazerGate};
+use hid::Guarded;
+use model::Family;
+
+#[derive(Clone, Debug)]
+struct Mine;
+
+impl Family for Mine {
+    type Group = Group;
+    type Variant = ();
+
+    const VENDOR: u16 = 0x1532;
+    const ZONES: &'static [&'static str] = &[];
+
+    fn only_reads(_: Group) -> bool {
+        false
+    }
+
+    fn is_stored(_: Group) -> bool {
+        false
+    }
+
+    fn rows_and_columns((): ()) -> (u8, u8) {
+        (1, 1)
+    }
+}
+
+impl Guarded for Mine {
+    type Gate = RazerGate;
+}
+```
+
+What does compile is a family of their own with a gate of their own. That one is
+found by a check on the source, see [`standards.md`](standards.md).
+
 What another gate cleared isn't taken as cleared by this one:
 
 ```compile_fail,E0308

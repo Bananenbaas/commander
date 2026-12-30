@@ -29,6 +29,10 @@ constructor, so the only way to one is through the three checks of `Checks`:
 - The compiler ties a gate to its family. A family names its one gate with
   `Guarded`, and Rust lets only the crate of the family write that. `Checks::new`
   takes no other gate for that family.
+- The compiler doesn't hold back somebody who writes Rust in this repository. A new
+  family with the vendor of Razer and a gate that says yes to everything compiles.
+  What holds is that somebody reads each change, and the checks in
+  [`standards.md`](standards.md).
 - `question` refuses a change, also on a device that may be changed. So a change
   can't slip through where only a question is expected.
 

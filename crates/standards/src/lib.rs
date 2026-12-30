@@ -2,6 +2,7 @@
 
 #![cfg(test)]
 
+mod families;
 mod manifest;
 mod models;
 mod outside;

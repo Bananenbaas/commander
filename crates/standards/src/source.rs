@@ -174,6 +174,13 @@ fn problems(path: &str, text: &str) -> Vec<String> {
     if has(&code, "Gate for ") && !gate && !path.contains("/tests/") {
         wrong("makes a gate outside of a gate.rs");
     }
+    let made = ["Family", "Guarded"].iter().any(|name| {
+        has(&code, &format!("{name} for ")) || brings_in(&code, &format!("{name} as "))
+    });
+    let at_home = family && path.contains("/src/") || path.contains("/tests/");
+    if made && !at_home {
+        wrong("makes a family outside of a family crate");
+    }
     let models = family && path.ends_with("/src/models.rs");
     if makes_checks(&code) && !(models || hid || test) {
         wrong("makes checks outside of a models.rs");
@@ -316,6 +323,35 @@ fn a_way_around_a_word_is_found_too() {
         let path = "crates/family-x/src/lib.rs";
         assert_eq!(found(path, code), Vec::<String>::new(), "{code}");
     }
+}
+
+#[test]
+fn a_family_is_made_in_its_own_crate_only() {
+    for code in [
+        "impl Family for X {}",
+        "impl model::Family for X {}",
+        "impl hid::Guarded\n    for X {}",
+        "impl<T> Guarded for X<T> {}",
+        "use model::Family as Kind;",
+        "use hid::{Checks, Guarded as Kept};",
+    ] {
+        for path in [
+            "crates/tester/src/run.rs",
+            "crates/devices/src/a.rs",
+            "crates/hid/src/lease.rs",
+            "crates/sim/src/a.rs",
+            "crates/hid/examples/a.rs",
+        ] {
+            assert_eq!(found(path, code).len(), 1, "{path} {code}");
+        }
+    }
+    for path in ["crates/family-x/src/a.rs", "crates/hid/tests/toy/mod.rs"] {
+        for code in ["impl Family for X {}", "impl Guarded for X {}"] {
+            assert_eq!(found(path, code), Vec::<String>::new(), "{path} {code}");
+        }
+    }
+    let fine = "fn a(group: <G::Family as Family>::Group) {}";
+    assert_eq!(found("crates/hid/src/port.rs", fine), Vec::<String>::new());
 }
 
 #[test]
