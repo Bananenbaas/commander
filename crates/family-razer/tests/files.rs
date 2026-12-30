@@ -59,6 +59,16 @@ fn a_name_that_razer_does_not_have_is_refused() {
 }
 
 #[test]
+fn questions_and_a_frame_of_two_devices_are_refused() {
+    let what = "`questions` and `frame` don't belong together. The questions `basilisk-v3` go \
+                with the frame `1-row-of-11`, and `blackwidow-v4` with `8-rows-of-23`";
+    assert_refused(&[
+        ("\"blackwidow-v4\"", "\"basilisk-v3\"", 14, what),
+        ("\"8-rows-of-23\"", "\"1-row-of-11\"", 14, what),
+    ]);
+}
+
+#[test]
 fn the_variant_is_read_as_strictly_as_the_rest() {
     assert_refused(&[
         (

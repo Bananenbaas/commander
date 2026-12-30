@@ -12,7 +12,8 @@ that means two things:
 
 - It answers the same questions as the Basilisk V3 or the BlackWidow V4. Those are
   the lists `basilisk-v3` and `blackwidow-v4`.
-- Its lights have the form `1-row-of-11` or `8-rows-of-23`.
+- Its lights have the form that goes with that list: `1-row-of-11` with
+  `basilisk-v3`, or `8-rows-of-23` with `blackwidow-v4`.
 
 If you don't know this, or your model differs, open an issue with the report of
 the device test. A new list or form is code, and it needs a check of its own.
@@ -34,7 +35,13 @@ the device test. A new list or form is code, and it needs a check of its own.
    const FILES: &[(&str, &str)] = files!["1532-0099", "1532-0287", "1532-ABCD"];
    ```
 
-6. Check it. If you have Rust, run `cargo test --locked` in the root of the
+6. If your device may get colors, add a line for it to the list
+   `MAY_BE_SENT_COLORS` in `crates/family-razer/tests/models.rs`: its USB number
+   and the firmware versions. A `listed` model needs one too, with
+   `"any, with the tester"`, as the tester program may try colors on it. The list
+   is there so that a slip in a model file can't send colors to a device where
+   nobody saw them work. The check prints the list as it should be.
+7. Check it. If you have Rust, run `cargo test --locked` in the root of the
    repository. The first time, it downloads the outside crates. Without Rust, say
    so in your pull request, and the maintainer runs the check.
 
@@ -120,7 +127,8 @@ ask your device questions and can't change anything on it.
 
 After a report shows the right colors on your device, change three things: `support`
 to `"reported"`, `firmware` to the version in that report, and `groups` to
-`["information", "color-frame"]`. Colors work only on the versions you name.
+`["information", "color-frame"]`. Colors work only on the versions you name. Change
+the line from step 6 in the same way.
 
 ## If the check says no
 

@@ -13,6 +13,9 @@ What is known of one device model, and what that model may be sent.
 - A model with `Support::Listed` can't have a group that changes something.
   `Model::new` refuses it.
 - `Family::ZONES` is the closed list of zone ids of a family.
+- `Family::mistake_in` is for the parts of a variant that don't belong together. It
+  gives the sentence that the reader of the file sees. A family without such a rule
+  leaves it out.
 
 ## Model files
 

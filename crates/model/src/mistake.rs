@@ -15,6 +15,7 @@ pub enum Mistake {
     ChangesWithoutATest,
     NoFirmware,
     NoEvidence,
+    Variant,
     ZoneId,
     UnknownZone,
     SameZoneTwice,
@@ -34,6 +35,13 @@ pub(crate) fn first<F: Family>(d: &Description<F>) -> Option<Found> {
         .or_else(|| usb(d))
         .or_else(|| groups(d))
         .or_else(|| tried(d))
+        .or_else(|| {
+            when(
+                F::mistake_in(d.variant).is_some(),
+                Mistake::Variant,
+                "variant",
+            )
+        })
         .or_else(|| zones(d))
 }
 

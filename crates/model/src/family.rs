@@ -14,4 +14,8 @@ pub trait Family: Clone + Debug {
     fn is_stored(group: Self::Group) -> bool;
 
     fn rows_and_columns(variant: Self::Variant) -> (u8, u8);
+
+    fn mistake_in(_variant: Self::Variant) -> Option<&'static str> {
+        None
+    }
 }

@@ -98,6 +98,7 @@ pub(crate) fn expected<F: Family>(mistake: Mistake, d: &Description<F>) -> Strin
             "a model that was tried needs the firmware it was tried on, such as [\"1.3\"]"
         }
         Mistake::NoEvidence => "a model that was tried needs the page that says what was seen",
+        Mistake::Variant => F::mistake_in(d.variant).unwrap_or_default(),
         Mistake::UnknownZone => {
             return format!(
                 "this family has no zone with that `id`, expected one of `{}`",

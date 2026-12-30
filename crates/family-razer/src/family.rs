@@ -2,7 +2,10 @@
 
 use serde::Deserialize;
 
-use crate::Variant;
+use crate::{Frame, QuestionList, Variant};
+
+const NOT_TOGETHER: &str = "`questions` and `frame` don't belong together. The questions \
+     `basilisk-v3` go with the frame `1-row-of-11`, and `blackwidow-v4` with `8-rows-of-23`";
 
 #[derive(Clone, Debug)]
 pub struct Razer;
@@ -36,5 +39,14 @@ impl model::Family for Razer {
 
     fn rows_and_columns(variant: Variant) -> (u8, u8) {
         (variant.frame.rows(), variant.frame.columns())
+    }
+
+    fn mistake_in(variant: Variant) -> Option<&'static str> {
+        match (variant.questions, variant.frame) {
+            (QuestionList::BasiliskV3, Frame::OneRowOf11)
+            | (QuestionList::BlackWidowV4, Frame::EightRowsOf23) => None,
+            (QuestionList::BasiliskV3, Frame::EightRowsOf23)
+            | (QuestionList::BlackWidowV4, Frame::OneRowOf11) => Some(NOT_TOGETHER),
+        }
     }
 }
