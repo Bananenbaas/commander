@@ -49,9 +49,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - A device that is slow to start no longer holds up the others, or quitting Commander.
 - KB7: the lighting comes back sooner after you switch profiles. Commander no longer sends the list of programs for the volume mixer again at every switch.
 - In a Windows contrast theme, you can now see whether a switch is on or off.
-- KB7: a press on the keyboard waits less long when the keyboard doesn't answer a lighting command. Commander now waits at most 0.1 seconds for an answer instead of 0.3.
-- DisplayPad, G703, Mountain Everest Max, and motherboard: when the device is there but Commander can't use it, the sidebar now shows a warning sign with "Error" or "Not responding". It said that the device wasn't connected.
-- G703: after you turn the mouse off and on in Settings, the sidebar no longer shows it as connected when it isn't.
+- KB7: Commander responds sooner to key presses when the keyboard is slow to answer a lighting command. It now waits up to 0.1 seconds for an answer instead of 0.3. The lighting no longer pauses for 2.5 seconds when answers keep coming late.
+- DisplayPad, G703, Mountain Everest Max, and motherboard: when the device is there but Commander can't use it, the sidebar now shows a warning sign with "Error" or "Not responding". This includes an Everest Max with lighting controls that Windows can't read. It also includes a G703 that stops answering on its cable.
+- G703: after you turn the mouse off and on in Settings, the sidebar now checks the connection again. It could get stuck on "Connected" or "Not connected".
 - KB7: the volume mixer on its screen shows the right system volume and the right volume of every program. The system volume could stay at 0, and the third and fourth program at 50.
 - Turning a plugin on or off after Commander couldn't read its settings could erase other plugins' switches.
 - On Windows, programs started by a plugin now end with it, so they can release its files before an update or removal.

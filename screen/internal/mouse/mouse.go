@@ -196,21 +196,24 @@ func (o *Owner) connect() (*conn, error) {
 	}
 	fail := func(err error) (*conn, error) {
 		d.Close()
-		return nil, err
+		if d.Wired() && errors.Is(err, hidpp.ErrTimeout) {
+			return nil, fmt.Errorf("%w: %w", device.ErrTimeout, err)
+		}
+		return nil, notFound(err)
 	}
 	major, minor, err := d.Ping()
 	if err != nil {
-		return fail(notFound(err))
+		return fail(err)
 	}
 	name, err := d.Name()
 	if err != nil && !errors.Is(err, hidpp.ErrNoFeature) {
-		return fail(notFound(err))
+		return fail(err)
 	}
 	var desc hidpp.Description
 	if err == nil {
 		desc, err = d.OnboardDescription()
 		if err != nil && !errors.Is(err, hidpp.ErrNoFeature) {
-			return fail(notFound(err))
+			return fail(err)
 		}
 	}
 	if name == measuredName && (err != nil || !asMeasured(desc)) {

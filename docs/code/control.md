@@ -25,7 +25,9 @@
 
 - `mouseHere` is taken before every use of the mouse, and `noteMouse` gets it back with the
   result. A result from before the G703 was turned off counts for nothing, because the mouse
-  can be gone by then. `checkMouse` then looks again.
+  can be gone by then. `checkMouse` then looks again. When you turn the G703 back on,
+  `ModulesChanged` starts a fresh check as soon as the module is ready. This also
+  works when the switch in Settings has already timed out.
 
 ## Locks
 

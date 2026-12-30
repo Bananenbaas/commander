@@ -464,7 +464,7 @@ func (k *KB) StreamLights(p *proto.LightPayload) error {
 		k.owed = lateBanks{}
 	}
 	var missed error
-	answered := 0
+	answered := false
 	start := k.now()
 	for i, f := range proto.LightFrames(p) {
 		bank := byte(i + 1)
@@ -495,10 +495,12 @@ func (k *KB) StreamLights(p *proto.LightPayload) error {
 				return fmt.Errorf("keyboard: lighting bank %d acknowledgement: %w", bank, err)
 			}
 			if proto.IsLightAck(fr, bank) || missed != nil && proto.IsLightLate(fr) {
-				answered++
+				answered = true
 				break
 			}
-			k.owed.came(fr)
+			if k.owed.came(fr) {
+				answered = true
+			}
 		}
 	}
 	if missed == nil {
@@ -508,16 +510,14 @@ func (k *KB) StreamLights(p *proto.LightPayload) error {
 	if trace != nil {
 		trace.LightDrain()
 	}
-	if answered > 0 {
+	if k.dropLateAnswers() || answered {
 		k.silentFrom = time.Time{}
-	} else if k.silentFrom.IsZero() {
+		return missed
+	}
+	if k.silentFrom.IsZero() {
 		k.silentFrom = start
 	}
-	k.dropLateAnswers()
-	if answered == 0 {
-		return fmt.Errorf("%w (%w)", missed, ErrStreamSilent)
-	}
-	return missed
+	return fmt.Errorf("%w (%w)", missed, ErrStreamSilent)
 }
 
 func (k *KB) ReadLights(p byte) (*proto.LightPayload, int, error) {

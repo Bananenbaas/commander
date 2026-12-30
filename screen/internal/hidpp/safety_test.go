@@ -27,6 +27,7 @@ func TestOnlyKnownRequests(t *testing.T) {
 
 	calls := map[string]func(){
 		"Request":                func() { d.Request(0, 1, 0, 0, 0xaa) },
+		"Wired":                  func() { d.Wired() },
 		"Ping":                   func() { d.Ping() },
 		"Feature":                func() { d.Feature(FeatureOnboardProfiles) },
 		"Features":               func() { d.Features() },

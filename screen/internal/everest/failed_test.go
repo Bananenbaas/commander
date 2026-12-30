@@ -52,3 +52,31 @@ func TestAKeyboardThatFailsIsNotGone(t *testing.T) {
 		})
 	}
 }
+
+func TestUnreadLightingCollectionIsCheckedEveryTwoSeconds(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		_, err := Find([]device.HIDCollection{{Vendor: Vendor, Product: Product, Unread: true}})
+		var opens int
+		l := newLoop(Deps{
+			Open: func() (Transport, error) {
+				opens++
+				return nil, err
+			},
+			Running: func([]string) (map[string]bool, error) { return nil, nil },
+		})
+		l.cfg = &layout.Config{}
+		for second := 0; second <= 10; second++ {
+			l.tick(context.Background())
+			if opens != 1+second/2 {
+				t.Errorf("after %d seconds Commander looked %d times", second, opens)
+			}
+			if second < 10 && l.status.Refusal.Kind != device.NotRefused {
+				t.Fatal(l.status)
+			}
+			time.Sleep(time.Second)
+		}
+		if l.status.Refusal.Kind != device.Failed {
+			t.Errorf("after ten seconds: %+v", l.status)
+		}
+	})
+}
