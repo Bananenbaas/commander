@@ -15,7 +15,7 @@
     });
   }
 
-  function page(app, ui) {
+  function page(ui) {
     var el = ui.el;
     var str = ui.str;
     var button = ui.button;
@@ -41,7 +41,7 @@
     }
 
     var st = ui.state() || {};
-    var u = app.update;
+    var u = ui.update();
     var version = (u && str(u.current)) || str(st.version);
     var out = ui.head("Updates");
     var card = el("div", "card");
@@ -57,7 +57,7 @@
     } else {
       card.appendChild(noteLine("checkUpdate"));
     }
-    if (app.updateError) {
+    if (ui.updateError()) {
       card.appendChild(el("p", "note error", ui.notChecked));
     }
 

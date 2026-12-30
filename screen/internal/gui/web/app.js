@@ -229,7 +229,7 @@
 
   var frame = window.CommanderFrame.create({
     el: el, main: main, nav: nav, view: view, tell: tellWindow,
-    settings: function () { return app.settings; }
+    settings: settingsNow
   });
   var applyTheme = frame.applyTheme;
   var watchHeight = frame.watchHeight;
@@ -239,7 +239,7 @@
   }
 
   var sidebarDevices = window.CommanderSidebarDevices.create({
-    settings: function () { return app.settings; },
+    settings: settingsNow,
     page: function () { return app.page; },
     devices: shownDevices,
     isAway: function (id) {
@@ -909,10 +909,10 @@
     renderTop();
     syncWork();
     readState();
-    if (!app.settings || app.settingsError) {
+    if (!settingsNow() || settingsError()) {
       loadSettings("");
     }
-    if (!app.update || app.updateError) {
+    if (!updateNow() || updateError()) {
       loadUpdate();
     }
   }
@@ -1408,7 +1408,7 @@
   }
 
   function updatesRow(item) {
-    var versions = [updateOffered() ? str(app.update.available) : "", deviceOffer()];
+    var versions = [updateOffered() ? str(updateNow().available) : "", deviceOffer()];
     var lines = versions.concat(pluginOffers()).filter(Boolean).map(function (v) { return "Update available: " + v; });
     return lines.length ? rowTips.tell(item, lines) : item;
   }
@@ -1430,7 +1430,7 @@
   // Whether an update is on offer: asked when the window opens and again
   // on every visit of Updates.
   function updateOffered() {
-    return !!(app.update && str(app.update.available));
+    return !!(updateNow() && str(updateNow().available));
   }
 
   // The foot of the sidebar: GitHub's mark in the column of the marks, which
@@ -2690,6 +2690,22 @@
   var settingsGen = 0;
   var updateGen = 0;
 
+  function settingsNow() {
+    return app.settings;
+  }
+
+  function settingsError() {
+    return app.settingsError;
+  }
+
+  function updateNow() {
+    return app.update;
+  }
+
+  function updateError() {
+    return app.updateError;
+  }
+
   function setSettings(result) {
     if (result && typeof result === "object") {
       settingsGen += 1;
@@ -2732,8 +2748,7 @@
     setSettings: setSettings, loadSettings: loadSettings, failEnd: failEnd,
     plugins: plugins, receivePlugins: receivePlugins, takeModules: told.takeModules, takePluginUpdates: told.takePluginUpdates, pluginUpdates: window.CommanderPluginUpdates, deviceUpdates: window.CommanderDeviceUpdates,
     state: stateNow,
-    settings: function () { return app.settings; },
-    settingsError: function () { return app.settingsError; },
+    settings: settingsNow, settingsError: settingsError,
     askDialog: function (by) { return window.CommanderGames.askDialog(by); }
   });
 
@@ -2765,9 +2780,9 @@
   }
 
   function updatesPage() {
-    return window.CommanderUpdates.page(app, {
+    return window.CommanderUpdates.page({
       el: el, str: str, head: head, button: button, run: run, noteLine: noteLine, setNote: setNote, notes: requests.notes,
-      state: stateNow, listed: listed, plugins: plugins, setUpdate: setUpdate, notChecked: NOT_CHECKED, call: call, render: render,
+      state: stateNow, update: updateNow, updateError: updateError, listed: listed, plugins: plugins, setUpdate: setUpdate, notChecked: NOT_CHECKED, call: call, render: render,
       current: function () { return stateNow().pluginUpdates; },
       receive: told.takePluginUpdates, takeDeviceUpdate: told.takeDeviceUpdate
     });
