@@ -78,10 +78,10 @@ func saidOnlyIn(t *testing.T, home string, texts ...string) {
 
 func TestDevicePagesShareTheirNotices(t *testing.T) {
 	saidOnlyIn(t, "app.js", "will get your changes when you connect it.", "will get your changes when you restore your Commander settings.")
+	onceIn(t, "devicemarks.js", "return deviceName(id) + NOT_CONNECTED;")
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
 		`return "Saved. " + deviceAtStart(id) + " will get your changes when you connect it.";`,
-		"return deviceName(id) + NOT_CONNECTED;",
 		`return notices.problem(id, failedLines(id)) || notices.away(id, [notConnectedText(id) + "."].concat(advice || []));`,
 		`return d.failed ? ["Commander can't use " + deviceInSentence(id) + ".", IN_LOG] : [];`,
 		"savedLater: savedLaterText, folderBanner: folderBanner, problemNotice: notices.problem, refusedNotice: refusedNotice, awayNotice: awayNotice,",

@@ -934,7 +934,7 @@ there; the other rows leave it empty for now. The version moved to the
 sidebar's foot (step 2), and "active" to the bar of step 4.
 
 A device's row has its name and its mark, and no words beside it. The mark
-follows one rule for every device, decided in `app.js` from the state's
+follows one rule for every device, decided in `devicemarks.js` from the state's
 fields (`phase`, `failed`, `reloading`, and the keyboard's `waiting`,
 `connected` and `rest`; for a device module, its `connected`), never from
 the status text:
@@ -1149,7 +1149,7 @@ connected", on by default. Commander keeps it in `settings.toml`
 answer has it as `showDisconnected`. `web/sidebardevices.js` decides which rows show.
 
 - Only a device that isn't connected, with nothing else wrong, loses its row. `kb7Mark` and
-  `moduleMark` in `app.js` say so with `away`, from the state's fields. The device's loop
+  `moduleMark` in `devicemarks.js` say so with `away`, from the state's fields. The device's loop
   tells one that fails from one that isn't there (`Judge.Weigh`), and the state has that as
   `failed` and `unanswered`. A device that
   doesn't respond, is held by another program, has an error, or has firmware that isn't

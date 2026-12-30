@@ -16,8 +16,19 @@ What the scripts of the window need you to know. Scripts without a section here 
 - Each warning triangle needs its own mask id. The cutout lets the background show through in both themes.
 - The update arrow stays in place. Its dot appears for an update to Commander, a device, or a plugin.
 
-## tabs.js
+## devicemarks.js
 
+- A device's row in the sidebar has one of three marks, for every device by the same rule. It comes from the fields of the state, never from its words.
+  - `ok`, a green dot: the device works. The KB7 has it too while Commander writes to it; the work dialog shows how far that is.
+  - `off`, a ring: the device isn't in use or isn't connected.
+  - `alert`, a warning triangle: something is wrong and the user has to act.
+- A mark comes with the lines of the row's popover. The first one names the state.
+- `away` says that the device isn't connected and that nothing else is wrong. Only such a row can be hidden. While Commander starts, that isn't known yet for the KB7 (`isStarting`).
+- `unplug` in the state is Commander's advice for an error that unplugging the KB7 solves. It ends the lines, also while the KB7 works.
+- A device that another program holds has the lines that its page registered. `heldLines` gives them, or a function that makes them with the names the devices have now.
+- `app.js` uses `kb7Mark`, `ERROR`, `IN_LOG`, and `notConnectedText` for the notices on the pages, so a page and the sidebar say the same.
+
+## tabs.js
 - `tabBar` makes the row of tabs of every page except the KB7's, which `app.js` draws. That row has other ids, and its panel is `tabpanel`. Here each tab controls the panel with the id `tabpanel-` and the name of the row.
 - The row has one tab stop. The arrow keys, Home, and End move between the tabs.
 - A tab with a problem has the warning triangle. Its words come twice: as the hover text of the triangle, which a screen reader skips, and as text for a screen reader only.

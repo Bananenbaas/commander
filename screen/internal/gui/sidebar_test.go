@@ -15,16 +15,16 @@ import (
 // " not responding", " error" and " not connected" (docs/UI-TEXT.md, "A
 // device's name in a text"), and the two lines of advice name it as
 // replugHelp makes them.
-var sidebarTexts = []string{
-	" not responding",
-	" error",
-	" not connected",
-	" not in use by Commander",
-	"connected",
-	"Game profile: ",
-	"Battery: ",
-	"Update available: ",
-	"The reason is in the log.",
+var sidebarTexts = map[string]string{
+	" not responding":           "devicemarks.js",
+	" error":                    "devicemarks.js",
+	" not connected":            "devicemarks.js",
+	" not in use by Commander":  "devicemarks.js",
+	"connected":                 "devicemarks.js",
+	"Game profile: ":            "devicemarks.js",
+	"Battery: ":                 "devicemarks.js",
+	"Update available: ":        "app.js",
+	"The reason is in the log.": "devicemarks.js",
 }
 
 // replugLines are the two lines of advice for a KB7 that does not respond,
@@ -45,26 +45,29 @@ func sidebarFunc(t *testing.T, js, name string) string {
 // TestSidebarMarkTexts keeps the texts of the marks and their popover, and
 // no other text in the part of app.js that makes them.
 func TestSidebarMarkTexts(t *testing.T) {
-	for _, text := range sidebarTexts {
-		if got := literals(t, "app.js", text); got != 1 {
-			t.Errorf("app.js has the text %q %d times, want 1", text, got)
+	for text, home := range sidebarTexts {
+		if got := literals(t, home, text); got != 1 {
+			t.Errorf("%s has the text %q %d times, want 1", home, text, got)
 		}
 	}
 	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	if got := strings.Count(js, replugLines); got != 1 {
 		t.Errorf("app.js has %s %d times, want 1", replugLines, got)
 	}
-	a := strings.Index(js, "  // The device marks.")
+	a := strings.Index(js, "  function deviceRow(")
 	b := strings.Index(js, "  function renderNav() {")
 	if a < 0 || b < a {
-		t.Fatal("app.js lacks the device marks before renderNav")
+		t.Fatal("app.js lacks the row of a device before renderNav")
 	}
 	// What the part says that is no text: drawings, a class, a key.
 	allowed := map[string]bool{"M8 3.5v9M3.5 8h9": true, "M8 2.1 L14.6 13.9 H1.4 Z": true, "pip ring": true, "Escape": true}
-	for _, text := range sidebarTexts {
+	for text := range sidebarTexts {
 		allowed[text] = true
 	}
-	for _, lit := range jsStrings(t, "app.js", js[a:b]) {
+	for _, lit := range append(jsStrings(t, "app.js", js[a:b]), jsStrings(t, "devicemarks.js", page(t, "devicemarks.js"))...) {
+		if lit == "use strict" {
+			continue
+		}
 		// Words for the reader: a capital, or a space between two words.
 		if !regexp.MustCompile(`^[A-Z]|[a-z] [a-z]`).MatchString(lit) || allowed[lit] {
 			continue
@@ -83,8 +86,8 @@ func TestSidebarMarkTexts(t *testing.T) {
 // state's fields and never from its words, and device rows without words of
 // their own.
 func TestSidebarMarkRule(t *testing.T) {
-	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
-	kb7 := sidebarFunc(t, js, "kb7Mark")
+	js, marks := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n"), inCreate(t, "devicemarks.js")
+	kb7 := sidebarFunc(t, marks, "kb7Mark")
 	at := 0
 	for _, want := range []string{
 		// An error that unplugging the KB7 solves: the error's lines, then
@@ -125,7 +128,7 @@ func TestSidebarMarkRule(t *testing.T) {
 			t.Errorf("kb7Mark decides from the words: %s", bad)
 		}
 	}
-	refused := sidebarFunc(t, js, "refusedMark")
+	refused := sidebarFunc(t, marks, "refusedMark")
 	for _, want := range []string{
 		"var lines = refusedLines(id);",
 		`return { kind: "alert", lines: [deviceName(id) + NOT_RESPONDING].concat(lines.slice(1)) };`,
@@ -135,7 +138,7 @@ func TestSidebarMarkRule(t *testing.T) {
 			t.Errorf("refusedMark lacks %s", want)
 		}
 	}
-	mod := sidebarFunc(t, js, "moduleMark")
+	mod := sidebarFunc(t, marks, "moduleMark")
 	for _, want := range []string{"if (d.connected) {", `return { kind: "ok", lines: workingLines(str(d.id), moduleOf(str(d.id)).buttons) };`, `return { kind: "off", lines: [notConnectedText(str(d.id))], away: true };`,
 		"if (d.unanswered) {", `return { kind: "alert", lines: [deviceName(str(d.id)) + NOT_RESPONDING] };`} {
 		if !strings.Contains(mod, want) {
@@ -150,7 +153,7 @@ func TestSidebarMarkRule(t *testing.T) {
 	// DisplayPad's two sentences stand once, in displaypad.js, made with the
 	// naming functions the sidebar passes, and its banner joins the same two.
 	for _, want := range []string{
-		"var held = d.held && window.CommanderHeld ? window.CommanderHeld[str(d.id)] : null;",
+		"var held = d.held ? o.heldLines(str(d.id)) : null;",
 		"if (typeof held === \"function\") {\n      held = held(NAMES);\n    }",
 		`return { kind: "alert", lines: held };`,
 		"var refused = refusedMark(str(d.id));",
@@ -159,6 +162,7 @@ func TestSidebarMarkRule(t *testing.T) {
 			t.Errorf("moduleMark lacks %s", want)
 		}
 	}
+	onceIn(t, "app.js", "heldLines: function (id) { return window.CommanderHeld ? window.CommanderHeld[id] : null; }")
 	if strings.Index(mod, "d.connected") > strings.Index(mod, "d.held") {
 		t.Error("moduleMark asks whether the device is held before whether it is connected")
 	}
@@ -169,8 +173,10 @@ func TestSidebarMarkRule(t *testing.T) {
 		if got := literals(t, "displaypad.js", text); got != 1 {
 			t.Errorf("displaypad.js has the text %q %d times, want 1", text, got)
 		}
-		if got := literals(t, "app.js", text); got != 0 {
-			t.Errorf("app.js has the text %q %d times, want 0", text, got)
+		for _, name := range []string{"app.js", "devicemarks.js"} {
+			if got := literals(t, name, text); got != 0 {
+				t.Errorf("%s has the text %q %d times, want 0", name, text, got)
+			}
 		}
 	}
 	pad := strings.ReplaceAll(page(t, "displaypad.js"), "\r\n", "\n")

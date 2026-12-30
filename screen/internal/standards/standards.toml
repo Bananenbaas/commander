@@ -697,7 +697,7 @@ date = "2026-12-24"
 rule = 4
 place = "internal/gui/web/app.js"
 what = "device kb7"
-number = 46
+number = 40
 reason = "The window still knows the devices it was built for; it moves to the device's page in the split. Raised from 54 to 61: It came with the code of 0.3.0-beta.3"
 date = "2026-12-24"
 
@@ -707,6 +707,14 @@ place = "internal/gui/web/defaults.js"
 what = "uses games.js"
 number = 1
 reason = "The question dialog stands in the page of the game profiles; it becomes a component"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/gui/web/devicemarks.js"
+what = "device kb7"
+number = 6
+reason = "The window still knows the devices it was built for; it moves to the device's page in the split. Raised from 54 to 61: It came with the code of 0.3.0-beta.3"
 date = "2026-12-24"
 
 [[exception]]
@@ -991,14 +999,6 @@ date = "2026-12-24"
 
 [[exception]]
 rule = 12
-place = "internal/gui/web/marks.js"
-what = "colors"
-number = 3
-reason = "Black and white of an SVG mask, never seen as a color"
-date = "2026-12-24"
-
-[[exception]]
-rule = 12
 place = "internal/gui/web/lightadv.js"
 what = "colors"
 number = 4
@@ -1019,6 +1019,14 @@ place = "internal/gui/web/lightparts.js"
 what = "colors"
 number = 1
 reason = "Colors of the lamps in a picture of a device"
+date = "2026-12-24"
+
+[[exception]]
+rule = 12
+place = "internal/gui/web/marks.js"
+what = "colors"
+number = 3
+reason = "Black and white of an SVG mask, never seen as a color"
 date = "2026-12-24"
 
 [[exception]]

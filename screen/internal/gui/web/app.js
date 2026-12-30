@@ -1181,129 +1181,16 @@
   var NO_DEVICES_ON = "No devices are turned on in Commander. Turn one on in Settings.";
   var NO_DEVICES_FOUND = "No devices connected yet. Devices show up here when you connect them.";
 
-  // The device marks. One rule for every device, decided from the state's
-  // fields and never from its words:
-  //
-  //   "ok"     a green dot: the device works. For the KB7 also while
-  //            Commander writes to it; the work dialog shows how far.
-  //   "off"    a hollow ring: the device is not in use or not connected.
-  //   "alert"  a warning triangle: something is wrong and the user must
-  //            act. It pulses three times when its state appears.
-  //
-  // The row says no words of its own. Every device's row opens the sidebar's
-  // one popover (rowtips.js), whose first line is the state: "Connected",
-  // "Error". While
-  // the name in the row is cut it has the name too: "My board error".
-  var NOT_RESPONDING = " not responding";
-  var ERROR = " error";
-  var IN_LOG = "The reason is in the log.";
-  var NOT_CONNECTED = " not connected";
-  var NOT_IN_USE = " not in use by Commander";
-  var CONNECTED = "connected";
-  var PROFILE_LINE = "Game profile: ";
-  var BATTERY_LINE = "Battery: ";
-
-  function refusedMark(id) {
-    var lines = refusedLines(id);
-    if (!lines.length) {
-      return null;
-    }
-    if (unanswered(id)) {
-      return { kind: "alert", lines: [deviceName(id) + NOT_RESPONDING].concat(lines.slice(1)) };
-    }
-    return { kind: "alert", lines: [deviceName(id) + NOT_IN_USE].concat(lines) };
-  }
-
-  // kb7Mark is the KB7's mark from the state: its kind and the popover's lines,
-  // the first of which names the state. "away" says that the device isn't
-  // connected and nothing else is wrong: only such a row can be hidden. While
-  // the loop starts, that isn't known yet ("isStarting").
-  function kb7Mark() {
-    var st = stateNow() || {};
-    var kb = keyboard();
-    var status = capital(str(st.status));
-    // An error that unplugging the KB7 solves ends with Commander's advice
-    // to do so, also while the loop runs.
-    var unplug = str(kb.unplug);
-    if (st.failed || unplug) {
-      var reason = capital(str(st.error));
-      var lines = [deviceName("kb7") + ERROR].concat(reason || []);
-      return { kind: "alert", lines: unplug ? lines.concat([unplug]) : lines };
-    }
-    if (st.phase === "applying" || st.reloading) {
-      return { kind: "ok", lines: [status] };
-    }
-    if (kb.rest) {
-      // On default settings, on factory settings, not in use by Commander.
-      return { kind: "off", lines: [status] };
-    }
-    if (st.phase === "running") {
-      var refused = refusedMark("kb7");
-      if (refused) {
-        return refused;
-      }
-      if (kb.waiting === "replug") {
-        return { kind: "alert", lines: [deviceName("kb7") + NOT_RESPONDING].concat(replugHelp("kb7")) };
-      }
-      if (kb.waiting === "keyboard") {
-        return { kind: "off", lines: [status], away: true };
-      }
-      if (str(kb.waiting)) {
-        // Another program has the KB7: Swarm II, or the one named.
-        return { kind: "alert", lines: [status] };
-      }
-      if (kb.connected) {
-        return { kind: "ok", lines: workingLines("kb7", true) };
-      }
-    }
-    // Stopped; a rest Commander has not yet named; else Starting.
-    return { kind: "off", lines: [status], isStarting: st.phase === "starting" };
-  }
-
-  function workingLines(id, hasGameProfiles) {
-    var lines = [deviceName(id) + " " + CONNECTED];
-    var battery = str((device(id) || {}).battery);
-    if (battery) {
-      return lines.concat([BATTERY_LINE + battery]);
-    }
-    return hasGameProfiles && follower() ? lines.concat([PROFILE_LINE + (str(follower().name) || gameProfileNames()[0])]) : lines;
-  }
-
-  function notConnectedText(id) {
-    return deviceName(id) + NOT_CONNECTED;
-  }
-
-  // moduleMark is a device module's mark: connected or not, with the name
-  // the sidebar shows. A device another program holds (the entry's "held")
-  // is a triangle with the lines its page registered in window.CommanderHeld.
-  function moduleMark(id) {
-    var d = device(id);
-    if (d.connected) {
-      return { kind: "ok", lines: workingLines(str(d.id), moduleOf(str(d.id)).buttons) };
-    }
-    var held = d.held && window.CommanderHeld ? window.CommanderHeld[str(d.id)] : null;
-    if (typeof held === "function") {
-      held = held(NAMES);
-    }
-    if (held && held.length) {
-      return { kind: "alert", lines: held };
-    }
-    var refused = refusedMark(str(d.id));
-    if (refused) {
-      return refused;
-    }
-    if (d.unanswered) {
-      return { kind: "alert", lines: [deviceName(str(d.id)) + NOT_RESPONDING] };
-    }
-    if (d.failed) {
-      return { kind: "alert", lines: [deviceName(str(d.id)) + ERROR, IN_LOG] };
-    }
-    return { kind: "off", lines: [notConnectedText(str(d.id))], away: true };
-  }
-
-  function markOf(id) {
-    return id === "kb7" ? kb7Mark : moduleMark;
-  }
+  var deviceMarks = window.CommanderDeviceMarks.create({
+    str: str, state: stateNow, keyboard: keyboard, device: device, moduleOf: moduleOf, refusedLines: refusedLines, unanswered: unanswered,
+    follower: follower, gameProfileNames: gameProfileNames, deviceName: deviceName, capital: capital, names: NAMES, replugHelp: replugHelp,
+    heldLines: function (id) { return window.CommanderHeld ? window.CommanderHeld[id] : null; }
+  });
+  var markOf = deviceMarks.markOf;
+  var kb7Mark = deviceMarks.kb7Mark;
+  var notConnectedText = deviceMarks.notConnectedText;
+  var ERROR = deviceMarks.ERROR;
+  var IN_LOG = deviceMarks.IN_LOG;
 
   var marks = window.CommanderMarks.create({ deviceOffer: deviceOffer, pluginOffers: pluginOffers, dot: function () { return attention.dot(); } });
   var svgEl = marks.svgEl;
