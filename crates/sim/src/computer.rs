@@ -20,6 +20,7 @@ struct Settings {
     programs: Vec<String>,
     hidden_programs: bool,
     looks: usize,
+    lists: usize,
     lighting: Vec<(Option<UsbId>, Setting)>,
     hidden_lighting: bool,
 }
@@ -64,6 +65,10 @@ impl Computer {
         self.settings().looks
     }
 
+    pub fn lists(&self) -> usize {
+        self.settings().lists
+    }
+
     pub fn running(&self) -> Result<Vec<String>, Failure> {
         self.programs()
     }
@@ -103,6 +108,7 @@ impl Drop for Name {
 
 impl System for Computer {
     fn list(&self) -> Result<Vec<Listed>, Failure> {
+        self.settings().lists += 1;
         let all = (0..).zip(&self.connected);
         Ok(all
             .flat_map(|(number, one): (usize, _)| one.listed(&number.to_string()))

@@ -109,6 +109,12 @@ impl Line {
         }
     }
 
+    pub(crate) fn still_there(&self) -> Result<(), SendError> {
+        let described = self.handle.as_ref().and_then(|handle| handle.describe());
+        let gone = SendError::Failed(Failure::Gone);
+        described.map_or(Err(gone), |_| Ok(()))
+    }
+
     pub(crate) fn go_on(&self, course: Course) -> Result<(), SendError> {
         self.stop.may_go(course)
     }

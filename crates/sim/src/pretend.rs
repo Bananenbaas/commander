@@ -52,6 +52,7 @@ pub(crate) struct State {
     inputs: VecDeque<Vec<u8>>,
     lamps: Option<Option<Reports>>,
     gone: bool,
+    connection: usize,
     busy: bool,
     pub(crate) let_go: bool,
     pub(crate) cant_wait: bool,
@@ -85,6 +86,7 @@ impl Pretend {
             inputs: VecDeque::new(),
             lamps: None,
             gone: false,
+            connection: 0,
             busy: false,
             let_go: false,
             cant_wait: false,
@@ -126,7 +128,9 @@ impl Pretend {
     }
 
     pub fn plug_in(&self) {
-        self.0.state().gone = false;
+        let mut state = self.0.state();
+        state.connection += 1;
+        state.gone = false;
     }
 
     pub fn opens_as(&self, described: Option<(UsbId, Reports)>) {
@@ -212,7 +216,9 @@ impl Pretend {
             return Err(Failure::Busy);
         }
         state.open += 1;
-        Ok(Box::new(Open::new(self.0.clone())))
+        let connection = state.connection;
+        drop(state);
+        Ok(Box::new(Open::new(self.0.clone(), connection)))
     }
 }
 
@@ -227,13 +233,20 @@ impl Shared {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub(crate) fn begin(&self, transfer: Transfer) -> Result<(Going, Option<Vec<u8>>), Failure> {
+    pub(crate) fn begin(
+        &self,
+        connection: usize,
+        transfer: Transfer,
+    ) -> Result<(Going, Option<Vec<u8>>), Failure> {
         let (feature, question) = match &transfer {
             Transfer::FeatureOut(bytes) => (true, Some(bytes.clone())),
             Transfer::FeatureIn { .. } => (true, None),
             Transfer::Output(_) | Transfer::Input { .. } => (false, None),
         };
         let mut state = self.state();
+        if state.connection != connection {
+            return Err(Failure::Gone);
+        }
         if feature && state.answering {
             return Err(Failure::Busy);
         }
@@ -252,8 +265,9 @@ impl Shared {
 }
 
 impl State {
-    pub(crate) fn describe(&self) -> Option<(UsbId, Reports)> {
-        self.opens_as.clone()
+    pub(crate) fn describe(&self, connection: usize) -> Option<(UsbId, Reports)> {
+        let there = !self.gone && self.connection == connection;
+        self.opens_as.clone().filter(|_| there)
     }
 
     fn begin(&mut self, transfer: Transfer) -> Result<Going, Failure> {

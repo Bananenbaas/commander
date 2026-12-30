@@ -182,6 +182,12 @@ impl<M> Session<M> {
         Ok(())
     }
 
+    pub fn look(&mut self) -> Result<(), Trouble> {
+        self.still_good()?;
+        let there = self.port.look();
+        there.map_err(|error| self.end(error.into()))
+    }
+
     pub fn answers(&self) -> &[Answered] {
         &self.answers
     }

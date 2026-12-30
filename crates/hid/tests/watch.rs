@@ -363,3 +363,60 @@ fn the_settings_of_dynamic_lighting_can_be_told() {
     let without = Computer::with(&[self::mouse()]);
     assert_eq!(without.lighting(DEVICE), Ok(Vec::new()));
 }
+
+#[test]
+fn a_port_can_look_who_has_the_device_without_sending_anything() {
+    let mouse = mouse();
+    let computer = computer(&mouse);
+    let mut port = asking(&computer);
+    assert_eq!(port.look(), Ok(()));
+    computer.starts("RazerAppEngine.exe");
+    assert_eq!(port.look(), Err(SendError::InUse(synapse())));
+    computer.ends("RazerAppEngine.exe");
+    assert_eq!(port.look(), Ok(()));
+    assert_eq!(mouse.steps(), 0);
+}
+
+#[test]
+fn a_port_of_a_device_that_was_unplugged_stays_dead_when_it_is_plugged_in_again() {
+    let mouse = mouse();
+    let mut port = asking(&computer(&mouse));
+    mouse.unplug();
+    mouse.plug_in();
+    let gone = Err(SendError::Failed(Failure::Gone));
+    assert_eq!(port.look(), gone);
+    assert_eq!(port.ask(&firmware()).err(), gone.err());
+    assert_eq!(mouse.sent().len(), 0);
+    assert!(asking(&computer(&mouse)).ask(&firmware()).is_ok());
+}
+
+#[test]
+fn a_lease_knows_who_kept_it_from_opening_without_a_new_list() {
+    let mouse = with_lamps();
+    let computer = computer(&mouse);
+    computer.sets_lighting(None, Setting::Off);
+    let lease = lease(&computer);
+    assert_eq!(lease.still_in_use(), None);
+    computer.starts("RazerAppEngine.exe");
+    assert!(open(&lease, Group::Look).is_err());
+    let lists = computer.lists();
+    assert_eq!(lease.still_in_use(), Some(synapse()));
+    computer.ends("RazerAppEngine.exe");
+    computer.sets_lighting(None, Setting::On);
+    assert_eq!(lease.still_in_use(), Some(InUse::WindowsLighting));
+    computer.sets_lighting(None, Setting::Off);
+    assert_eq!(lease.still_in_use(), None);
+    assert_eq!(computer.lists(), lists);
+}
+
+#[test]
+fn lamps_that_could_not_be_read_have_to_be_listed_again() {
+    let mouse = mouse();
+    mouse.hides_its_lamps();
+    let computer = computer(&mouse);
+    let lease = lease(&computer);
+    let unknown = InUse::UnknownLighting(Failure::Unreadable);
+    let refused = open(&lease, Group::Look).err();
+    assert_eq!(refused, Some(NotOpened::InUse(unknown)));
+    assert_eq!(lease.still_in_use(), None);
+}

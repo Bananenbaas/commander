@@ -25,6 +25,7 @@ pub struct Lighting {
     pub this: Setting,
 }
 
+#[derive(Clone)]
 pub(crate) struct Watch {
     system: Arc<dyn System>,
     programs: [&'static [Program]; 2],
@@ -45,6 +46,10 @@ impl Watch {
             lamps,
             not_set_is_off: not_set_is_off.clone(),
         }
+    }
+
+    pub(crate) fn knows_its_lamps(&self) -> bool {
+        self.lamps.is_ok()
     }
 
     pub(crate) fn free(&self) -> Result<(), InUse> {

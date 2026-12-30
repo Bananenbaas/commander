@@ -502,3 +502,26 @@ fn an_answer_after_somebody_gave_up_ends_the_session() {
     let told = exchanges(&told);
     assert_eq!(told[1].heard, Err(SendError::TooLate));
 }
+
+#[test]
+fn a_look_sends_nothing_and_says_who_took_the_device() {
+    let keyboard = keyboard([1, 3]);
+    let computer = Computer::new(std::slice::from_ref(&keyboard));
+    let lease = computer.devices().lease(KEYBOARD).expect("free");
+    let session = Session::open(&lease, &Stop::new(), Arc::new(|_| {}));
+    let mut session = session.expect("open");
+    assert_eq!(session.look(), Ok(()));
+    computer.starts("RazerAppEngine.exe");
+    let synapse = InUse::Programs(vec!["Razer Synapse"]);
+    assert_eq!(
+        session.look(),
+        Err(Trouble::Send(SendError::InUse(synapse)))
+    );
+    computer.ends("RazerAppEngine.exe");
+    assert_eq!(session.look(), Ok(()));
+    keyboard.unplug();
+    keyboard.plug_in();
+    assert_eq!(session.look(), Err(gone()));
+    assert_eq!(session.firmware(), Err(gone()));
+    assert_eq!(keyboard.steps(), 0);
+}

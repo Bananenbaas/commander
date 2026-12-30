@@ -13,6 +13,7 @@ const REST: Duration = Duration::from_millis(1);
 
 pub(crate) struct Open {
     shared: Arc<Shared>,
+    connection: usize,
     woken: Arc<AtomicBool>,
 }
 
@@ -23,9 +24,10 @@ struct Transferring<'a> {
 }
 
 impl Open {
-    pub(crate) fn new(shared: Arc<Shared>) -> Self {
+    pub(crate) fn new(shared: Arc<Shared>, connection: usize) -> Self {
         Self {
             shared,
+            connection,
             woken: Arc::default(),
         }
     }
@@ -33,7 +35,7 @@ impl Open {
 
 impl Handle for Open {
     fn start(&mut self, transfer: Transfer) -> Result<Box<dyn Running + '_>, Failure> {
-        let (going, question) = self.shared.begin(transfer)?;
+        let (going, question) = self.shared.begin(self.connection, transfer)?;
         Ok(Box::new(Transferring {
             open: self,
             going,
@@ -42,7 +44,7 @@ impl Handle for Open {
     }
 
     fn describe(&self) -> Option<(UsbId, Reports)> {
-        self.shared.state().describe()
+        self.shared.state().describe(self.connection)
     }
 
     fn waker(&self) -> Arc<Waker> {

@@ -114,6 +114,11 @@ impl<G: Gate, M> Port<G, M> {
         self.ask_on(packet, Course::MayStop)
     }
 
+    pub fn look(&mut self) -> Result<(), SendError> {
+        self.line.still_there()?;
+        self.free()
+    }
+
     fn free(&mut self) -> Result<(), SendError> {
         self.line.nothing_sent();
         self.watch.free().map_err(SendError::InUse)
