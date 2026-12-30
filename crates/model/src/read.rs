@@ -24,6 +24,14 @@ impl WrongFile {
         &self.what
     }
 
+    pub fn about(file: &str, what: String) -> Self {
+        Self {
+            file: file.to_string(),
+            place: None,
+            what,
+        }
+    }
+
     fn at(file: &str, text: &str, start: Option<usize>, what: String) -> Self {
         let place = start.map(|start| {
             let before = text.bytes().take(start);

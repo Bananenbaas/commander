@@ -5,6 +5,7 @@ use std::sync::LazyLock;
 use hid::{Checks, ReadOnly, Refused};
 use model::{Description, Model, UsbId, WrongFile, read};
 
+use crate::may_change::not_on_the_list;
 use crate::{Razer, RazerGate};
 
 macro_rules! files {
@@ -18,7 +19,17 @@ macro_rules! files {
 
 const FILES: &[(&str, &str)] = files!["1532-0099", "1532-0287"];
 
-static MODELS: LazyLock<Result<Vec<Model<Razer>>, WrongFile>> = LazyLock::new(|| read(FILES));
+static MODELS: LazyLock<Result<Vec<Model<Razer>>, WrongFile>> = LazyLock::new(|| built_in(FILES));
+
+pub(crate) fn built_in(files: &[(&str, &str)]) -> Result<Vec<Model<Razer>>, WrongFile> {
+    let models = read(files)?;
+    for ((file, _), model) in files.iter().zip(&models) {
+        if let Some(what) = not_on_the_list(model.description()) {
+            return Err(WrongFile::about(file, what));
+        }
+    }
+    Ok(models)
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NoChecks {

@@ -33,7 +33,8 @@ What is known of one device model, and what that model may be sent.
 - `WrongFile` has the file, the line, and what is expected. It is written for
   somebody who isn't a programmer. `words.rs` turns the words of `serde` and
   `toml` into plain ones by comparing texts. A new version of either can change
-  its texts. The message is then less plain, and `tests/reading.rs` fails.
+  its texts. The message is then less plain, and `tests/reading.rs` fails. With
+  `WrongFile::about` a family can refuse a file for a reason of its own.
 
 ## Rights
 

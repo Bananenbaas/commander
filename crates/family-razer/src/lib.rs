@@ -6,6 +6,7 @@ extern crate self as family_razer;
 mod answer;
 mod family;
 mod gate;
+mod may_change;
 mod models;
 pub mod packet;
 mod session;

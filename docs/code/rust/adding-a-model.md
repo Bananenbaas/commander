@@ -36,11 +36,12 @@ the device test. A new list or form is code, and it needs a check of its own.
    ```
 
 6. If your device may get colors, add a line for it to the list
-   `MAY_BE_SENT_COLORS` in `crates/family-razer/tests/models.rs`: its USB number
+   `MAY_BE_SENT_COLORS` in `crates/family-razer/src/may_change.rs`: its USB number
    and the firmware versions. A `listed` model needs one too, with
    `"any, with the tester"`, as the tester program may try colors on it. The list
    is there so that a slip in a model file can't send colors to a device where
-   nobody saw them work. The check prints the list as it should be.
+   nobody saw them work. Without that line no program built from this source uses
+   any model of Razer. The check prints the list as it should be.
 7. Check it. If you have Rust, run `cargo test --locked` in the root of the
    repository. The first time, it downloads the outside crates. Without Rust, say
    so in your pull request, and the maintainer runs the check.

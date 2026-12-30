@@ -33,9 +33,10 @@ What is known of the packets, with the sources, is in
   in. They are read once, at the first question about a device. The evidence is in
   [`../../devices/razer/`](../../devices/razer/).
 - [`adding-a-model.md`](adding-a-model.md) says how to add one.
-- `MAY_BE_SENT_COLORS` in `tests/models.rs` has every device that may be sent
-  colors, with the firmware. A model file that gives colors to another one fails
-  until that list is changed too.
+- `MAY_BE_SENT_COLORS` in `src/may_change.rs` has every device that may be sent
+  colors, with the firmware. It is compared each time a program reads the models.
+  A model file that gives colors to another device or firmware stops all of them
+  until that list is changed too, so a build that ran no test keeps to it as well.
 - The Basilisk V3 only reads. Its color packets are known and its gate takes
   them, but nobody has seen a color on that mouse.
 - A device without a file has no checks at all, so it isn't even asked anything.
