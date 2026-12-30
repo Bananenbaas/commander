@@ -32,11 +32,14 @@ pub struct Lease {
     owner: Arc<Owner>,
 }
 
-pub(crate) struct Owner {
+struct Owner {
     usb: UsbId,
+    has_a_port: AtomicBool,
     taken: Arc<Mutex<Vec<UsbId>>>,
     _name: Option<Arc<dyn Held>>,
 }
+
+pub(crate) struct OnlyPort(Arc<Owner>);
 
 pub fn programs_of_this_computer() -> Result<Vec<String>, Failure> {
     ThisComputer.programs()
@@ -90,6 +93,7 @@ impl Devices {
             not_set_is_off: Arc::default(),
             owner: Arc::new(Owner {
                 usb,
+                has_a_port: AtomicBool::new(false),
                 taken: self.taken.clone(),
                 _name: self.name.clone(),
             }),
@@ -101,6 +105,19 @@ impl Drop for Owner {
     fn drop(&mut self) {
         let mut taken = self.taken.lock().unwrap_or_else(PoisonError::into_inner);
         taken.retain(|usb| *usb != self.usb);
+    }
+}
+
+impl OnlyPort {
+    fn of(owner: &Arc<Owner>) -> Option<Self> {
+        let already = owner.has_a_port.swap(true, Ordering::SeqCst);
+        (!already).then(|| Self(owner.clone()))
+    }
+}
+
+impl Drop for OnlyPort {
+    fn drop(&mut self) {
+        self.0.has_a_port.store(false, Ordering::SeqCst);
     }
 }
 
@@ -122,6 +139,7 @@ impl Lease {
         if checks.usb() != self.usb() {
             return Err(NotOpened::AnotherDevice);
         }
+        let only = OnlyPort::of(&self.owner).ok_or(NotOpened::AlreadyOpen)?;
         let listed = self.system.list().map_err(NotOpened::Failed)?;
         let (place, reports) = find(&listed, checks.usb(), checks.collections())?;
         let software = checks.model().description().software;
@@ -130,7 +148,7 @@ impl Lease {
         watch.free().map_err(NotOpened::InUse)?;
         let handle = self.system.open(place).map_err(NotOpened::Failed)?;
         let mut line = Line::new(handle, reports.clone(), pace, stop);
-        line.keep_taken(&self.owner);
+        line.keep_taken(only);
         Ok(Port::new(checks, line, watch))
     }
 }

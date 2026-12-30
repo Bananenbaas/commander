@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crate::border::{Failure, Handle, Reports, Transfer, Waker, run};
-use crate::lease::Owner;
+use crate::lease::OnlyPort;
 use crate::{Kind, Packet, SendError, Stop};
 
 const MOST_OLD_INPUTS: usize = 64;
@@ -24,7 +24,7 @@ pub struct Pace {
 
 pub struct Line {
     handle: Option<Box<dyn Handle>>,
-    owner: Option<Arc<Owner>>,
+    only: Option<OnlyPort>,
     reports: Reports,
     pace: Pace,
     stop: Stop,
@@ -37,7 +37,7 @@ impl Line {
         stop.wakes(&waker);
         Self {
             handle: Some(handle),
-            owner: None,
+            only: None,
             reports,
             pace,
             stop: stop.clone(),
@@ -45,8 +45,8 @@ impl Line {
         }
     }
 
-    pub(crate) fn keep_taken(&mut self, owner: &Arc<Owner>) {
-        self.owner = Some(owner.clone());
+    pub(crate) fn keep_taken(&mut self, only: OnlyPort) {
+        self.only = Some(only);
     }
 
     pub fn ask(&mut self, packet: &Packet, course: Course) -> Result<Vec<u8>, SendError> {
@@ -150,10 +150,10 @@ impl Line {
 
 impl Drop for Line {
     fn drop(&mut self) {
-        let owner = ManuallyDrop::new(self.owner.take());
+        let only = ManuallyDrop::new(self.only.take());
         let closed = self.handle.take().map_or(Ok(()), Handle::close);
         if closed.is_ok() {
-            drop(ManuallyDrop::into_inner(owner));
+            drop(ManuallyDrop::into_inner(only));
         }
     }
 }

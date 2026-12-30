@@ -568,7 +568,7 @@ fn not_opened(job: &mut Job, why: NoSession) -> Halt {
             job.reason = Some("Windows lists the device in another way");
             Halt::Over { text, cause }
         }
-        NotOpened::AnotherDevice => End::Failed(cause).into(),
+        NotOpened::AnotherDevice | NotOpened::AlreadyOpen => End::Failed(cause).into(),
     }
 }
 

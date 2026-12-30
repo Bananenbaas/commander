@@ -4,12 +4,14 @@
 
 mod toy;
 
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use hid::{
-    Devices, Lease, NotAlone, NotOpened, Pace, Port, ReadOnly, Reports, SendError, Stop, Taken,
+    Devices, Failure, Lease, NotAlone, NotOpened, Pace, Port, ReadOnly, Reports, SendError, Stop,
+    Taken,
 };
 use model::UsbId;
 use sim::{Computer, Fault, Pretend};
@@ -35,6 +37,11 @@ fn mouse() -> Pretend {
 fn open(lease: &Lease) -> Port<Says, ReadOnly> {
     let checks = reading(yes(Group::Look, &[]));
     lease.open(checks, PACE, &Stop::new()).unwrap()
+}
+
+fn second(lease: &Lease) -> Option<NotOpened> {
+    let checks = reading(yes(Group::Look, &[]));
+    lease.open(checks, PACE, &Stop::new()).err()
 }
 
 fn is_taken(devices: &Devices) -> bool {
@@ -81,17 +88,86 @@ fn another_device_is_free() {
 }
 
 #[test]
-fn the_device_stays_taken_until_the_last_port_is_closed() {
+fn the_device_stays_taken_until_its_port_is_closed() {
     let mouse = mouse();
     let devices = Computer::with(std::slice::from_ref(&mouse));
     let lease = devices.lease(DEVICE).unwrap();
-    let (first, second) = (open(&lease), open(&lease));
+    let port = open(&lease);
     drop(lease);
     assert!(is_taken(&devices));
-    drop(first);
-    assert!(is_taken(&devices));
-    drop(second);
+    drop(port);
     assert_eq!((is_taken(&devices), mouse.open_handles()), (false, 0));
+}
+
+#[test]
+fn a_lease_has_one_port_at_a_time() {
+    let mouse = mouse();
+    let devices = Computer::with(std::slice::from_ref(&mouse));
+    let lease = devices.lease(DEVICE).unwrap();
+    let port = open(&lease);
+    assert_eq!(second(&lease), Some(NotOpened::AlreadyOpen));
+    assert_eq!(mouse.open_handles(), 1);
+    drop(port);
+    assert_eq!(second(&lease), None);
+}
+
+#[test]
+fn a_question_that_still_runs_keeps_a_second_port_away() {
+    let mouse = mouse();
+    mouse.fault_at(1, Fault::CancelNeverEnds);
+    let devices = Computer::with(std::slice::from_ref(&mouse));
+    let lease = devices.lease(DEVICE).unwrap();
+    let mut port = open(&lease);
+    let told = in_the_background(move || port.ask(&firmware()).map(|_| ()));
+    assert!(still_works(&told));
+    assert_eq!(second(&lease), Some(NotOpened::AlreadyOpen));
+    assert_eq!(mouse.sent().len(), 1);
+    mouse.let_go();
+    assert_eq!(told.recv_timeout(LONG), Ok(Ok(())));
+}
+
+#[test]
+fn a_lease_opens_nothing_during_a_slow_close() {
+    let mouse = mouse();
+    let devices = Computer::with(std::slice::from_ref(&mouse));
+    let lease = Arc::new(devices.lease(DEVICE).unwrap());
+    let port = open(&lease);
+    mouse.slow_to_close();
+    let told = in_the_background(move || drop(port));
+    assert!(still_works(&told));
+    let same = lease.clone();
+    let refused = in_the_background(move || second(&same)).recv_timeout(LONG);
+    assert_eq!(refused, Ok(Some(NotOpened::AlreadyOpen)));
+    mouse.let_go();
+    told.recv_timeout(LONG).unwrap();
+    assert_eq!(second(&lease), None);
+}
+
+#[test]
+fn a_lease_opens_nothing_after_a_failed_close() {
+    let mouse = mouse();
+    let devices = Computer::with(std::slice::from_ref(&mouse));
+    let lease = devices.lease(DEVICE).unwrap();
+    let port = open(&lease);
+    mouse.fails_to_close();
+    drop(port);
+    for _ in 0..3 {
+        assert_eq!(second(&lease), Some(NotOpened::AlreadyOpen));
+    }
+    drop(lease);
+    assert!(is_taken(&devices));
+}
+
+#[test]
+fn an_open_that_failed_leaves_the_lease_free() {
+    let mouse = mouse();
+    let devices = Computer::with(std::slice::from_ref(&mouse));
+    let lease = devices.lease(DEVICE).unwrap();
+    mouse.busy_to_open(true);
+    let busy = NotOpened::Failed(Failure::Busy);
+    assert_eq!(second(&lease), Some(busy));
+    mouse.busy_to_open(false);
+    assert_eq!(second(&lease), None);
 }
 
 #[test]

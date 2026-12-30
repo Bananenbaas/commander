@@ -45,9 +45,17 @@ A device is known by its USB number. Two of the same device are refused, so that
 is enough for now. A collection without report numbers is taken only when the
 model says `numbered = false`, and one with numbers only when it says `true`.
 
-The lease comes back when it is dropped and every handle under it is closed. A
+A lease has one port at a time. `open` gives `AlreadyOpen` until the earlier port
+is closed, so two conversations with one device can't mix. A close that takes long
+keeps the others waiting, and a handle that can't be closed keeps the lease shut
+for good.
+
+The lease comes back when it is dropped and the handle under it is closed. A
 handle that can't be closed keeps the device, and the name with it, until the
 process ends.
+
+The name counts for one signed-in user. Two people signed in to one PC can each
+run a program with the same devices. That is known and stays so.
 
 - The firmware for `unlock` must come from an answer of that same connection.
   Nothing here can check that.

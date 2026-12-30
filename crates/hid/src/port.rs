@@ -9,6 +9,7 @@ use crate::{Checks, Gate, Packet, ReadOnly, ReadWrite, Refused, Unlocked};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NotOpened {
     AnotherDevice,
+    AlreadyOpen,
     NotConnected,
     TwoAlike,
     CannotBeRead,
