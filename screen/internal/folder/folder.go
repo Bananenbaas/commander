@@ -6,6 +6,7 @@ import "path/filepath"
 
 const (
 	SettingsFile = "settings.toml"
+	Devices      = "devices"
 	Profiles     = "profiles"
 	DesktopFile  = Profiles + "/desktop.toml"
 	Media        = "media"
@@ -34,7 +35,7 @@ var (
 	EverestProfiles = Everest.Profiles()
 )
 
-func (d Device) Dir() string      { return "devices/" + string(d) }
+func (d Device) Dir() string      { return Devices + "/" + string(d) }
 func (d Device) Settings() string { return d.Dir() + "/settings.toml" }
 func (d Device) Profiles() string { return d.Dir() + "/profiles" }
 func (d Device) Defaults() string { return d.Dir() + "/defaults" }

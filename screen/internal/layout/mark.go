@@ -13,7 +13,11 @@ import (
 
 func FolderMark(dir string) string {
 	var b strings.Builder
-	for _, sub := range []string{"", paths.Profiles, paths.KB7.Dir(), KB7ProfilesFolder, PadFolder, PadProfilesFolder, paths.EverestFolder, EverestProfilesFolder, paths.Motherboard.Dir()} {
+	folders := []string{"", paths.Profiles, paths.KB7.Dir(), KB7ProfilesFolder, PadFolder, PadProfilesFolder, paths.EverestFolder, EverestProfilesFolder, paths.Motherboard.Dir()}
+	for _, d := range paths.Units(dir) {
+		folders = append(folders, d.Dir(), d.Profiles())
+	}
+	for _, sub := range folders {
 		entries, err := os.ReadDir(filepath.Join(dir, sub))
 		if err != nil {
 			continue
