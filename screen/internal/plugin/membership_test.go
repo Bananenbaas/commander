@@ -321,3 +321,31 @@ func TestUnfinishedInstallStopsTheSwitch(t *testing.T) {
 		t.Errorf("switch: %v", err)
 	}
 }
+
+func TestRemovalKeepsOnlyChangedOrUntrackedCopies(t *testing.T) {
+	m, _ := installedUpdate(t, false, false, "normal")
+	if err := m.RemovePlugin(t.Context(), "fake"); err != nil {
+		t.Fatal(err)
+	}
+	saved := filepath.Join(m.o.Dir, "backup", "removed-plugins", "fake")
+	for _, changed := range []bool{false, true} {
+		if err := m.InstallPlugin(t.Context(), "fake", "v1.1.0"); err != nil {
+			t.Fatal(err)
+		}
+		if changed {
+			if err := os.WriteFile(filepath.Join(saved, "extra"), []byte("mine"), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := m.RemovePlugin(t.Context(), "fake"); err != nil {
+			t.Fatal(err)
+		}
+		if !changed {
+			if _, err := os.Stat(saved + ".2"); !errors.Is(err, os.ErrNotExist) {
+				t.Fatal("kept an unchanged installation", err)
+			}
+		} else if read(t, filepath.Join(saved+".2", "extra")) != "mine" {
+			t.Fatal("lost the changed copy")
+		}
+	}
+}

@@ -23,8 +23,8 @@ func (r *replacement) checkedPlugin(id string) (*plug, error) {
 		return nil, errors.Join(err, errors.New("plugin changed during the exchange"))
 	}
 	man := readManifest(filepath.Dir(dir), id)
-	if man.Err != "" {
-		return nil, errors.New(man.Err)
+	if err := manifestError(man); err != nil {
+		return nil, err
 	}
 	return &plug{man: man, status: StatusOff, values: map[string]Value{}, signals: map[string]bool{}, logged: map[string]bool{}, release: m.releaseInfo(id), files: fp}, nil
 }

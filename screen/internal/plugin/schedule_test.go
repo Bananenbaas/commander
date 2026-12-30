@@ -73,7 +73,7 @@ func TestAllGamePrograms(t *testing.T) {
 }
 
 func TestAutomaticSerialAndFresh(t *testing.T) {
-	m, _ := fakeUpdate(t, true, true, "normal")
+	m, _ := installedUpdate(t, true, true, "normal")
 	source := m.o.UpdateSource
 	lists := 0
 	m.o.UpdateSource = func(ctx context.Context, url string) (io.ReadCloser, error) {
@@ -98,7 +98,7 @@ func TestAutomaticSerialAndFresh(t *testing.T) {
 }
 
 func TestDisableCancelsTheDownload(t *testing.T) {
-	m, _ := fakeUpdate(t, true, true, "normal")
+	m, _ := installedUpdate(t, true, true, "normal")
 	s := NewSchedule(func(ctx context.Context) error { return m.AutoUpdate(ctx, idle, nil) })
 	s.Load = func() (bool, int64, error) { return true, 0, nil }
 	s.Save = func(int64) error { t.Fatal("saved canceled check"); return nil }
@@ -110,7 +110,7 @@ func TestDisableCancelsTheDownload(t *testing.T) {
 }
 
 func TestQuitCancelsPluginCheck(t *testing.T) {
-	m, _ := fakeUpdate(t, true, true, "normal")
+	m, _ := installedUpdate(t, true, true, "normal")
 	started := make(chan struct{})
 	m.o.UpdateSource = func(ctx context.Context, url string) (io.ReadCloser, error) {
 		close(started)
@@ -127,7 +127,7 @@ func TestQuitCancelsPluginCheck(t *testing.T) {
 }
 
 func TestAutomaticChecksFilesAgain(t *testing.T) {
-	m, db := fakeUpdate(t, true, true, "normal")
+	m, db := installedUpdate(t, true, true, "normal")
 	before := db.get("fake")
 	duringDownload(m, func() {
 		if err := os.WriteFile(filepath.Join(pluginDir(m.o.Dir), "extra"), nil, 0600); err != nil {

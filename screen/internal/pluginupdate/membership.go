@@ -39,29 +39,31 @@ func (x *Exchange) membershipMoves(live, incoming string) []move {
 	saved := removed + x.ID
 	var steps []move
 	if x.Older {
-		steps = append(steps, move{previous + x.ID, work + "/discard"})
+		steps = append(steps, x.previousMove())
 	}
 	if x.Icons {
 		steps = append(steps, move{preferences + x.ID, work + "/old-icons"})
 	}
+	if x.Install && x.Data != "" {
+		steps = append(steps, move{saved + "/" + x.Data, incoming + "/" + x.Data})
+	}
+	if x.Record {
+		steps = append(steps, move{work + "/icons", preferences + x.ID})
+	}
 	if x.Install {
-		if x.Data != "" {
-			steps = append(steps, move{saved + "/" + x.Data, incoming + "/" + x.Data})
-		}
-		if x.Record {
-			steps = append(steps, move{work + "/icons", preferences + x.ID})
-		}
 		return append(steps, move{incoming, live})
 	}
-	if x.Aside != "" {
-		steps = append(steps, move{saved, removed + x.Aside})
-	} else if x.Removed {
-		steps = append(steps, move{saved, work + "/removed"})
+	if x.Removed {
+		to := work + "/removed"
+		if x.Aside != "" {
+			to = removed + x.Aside
+		}
+		steps = append(steps, move{saved, to})
 		if x.Empty != "" {
 			steps = append(steps, move{live + "/" + x.Empty, work + "/empty"})
 		}
 		if x.Data != "" {
-			steps = append(steps, move{work + "/removed/" + x.Data, live + "/" + x.Data})
+			steps = append(steps, move{to + "/" + x.Data, live + "/" + x.Data})
 		}
 	}
 	return append(steps, move{live, saved})
@@ -75,7 +77,7 @@ func (s Store) BeginRemoval(id string) (*Exchange, error) {
 	return s.beginMembership(id, false, "")
 }
 
-func (x *Exchange) recordFiles(files string) error {
+func (x *Exchange) recordFiles(h History) error {
 	s := x.store
 	if err := s.safe(preferences + x.ID); err != nil {
 		return err
@@ -87,7 +89,7 @@ func (x *Exchange) recordFiles(files string) error {
 		return err
 	}
 	x.Record = true
-	return writeHistory(s.path(work+"/icons"), History{Files: files})
+	return writeHistory(s.path(work+"/icons"), h)
 }
 
 func (s Store) beginMembership(id string, install bool, files string) (*Exchange, error) {
@@ -127,11 +129,21 @@ func (s Store) beginMembership(id string, install bool, files string) (*Exchange
 			return nil, fs.ErrInvalid
 		}
 	}
-	if err := x.checkFolders(live); err != nil {
+	h := s.History(id)
+	if err := x.keepPrevious(h.Before); err != nil {
 		return nil, err
 	}
+	if err := x.checkFolders(live, h.Saved); err != nil {
+		return nil, err
+	}
+	next := History{}
 	if install {
-		if err := x.recordFiles(files); err != nil {
+		next = History{Files: files, Saved: h.Saved}
+	} else if s.matches(live, h.Files) {
+		next.Saved = h.Files
+	}
+	if install || next.Saved != "" {
+		if err := x.recordFiles(next); err != nil {
 			return nil, err
 		}
 	}
@@ -149,7 +161,7 @@ func (s Store) checkExisting(name string, moving bool) (bool, error) {
 	return found, err
 }
 
-func (x *Exchange) checkFolders(live string) error {
+func (x *Exchange) checkFolders(live, saved string) error {
 	s := x.store
 	if x.Removed {
 		name, err := dataName(s.path(removed + x.ID))
@@ -176,35 +188,38 @@ func (x *Exchange) checkFolders(live string) error {
 	if err := s.safe(live); err != nil {
 		return err
 	}
-	if err := x.keepData(live); err != nil {
+	both, err := x.keepData(live)
+	if err != nil {
 		return err
+	}
+	if x.Removed && (both || !s.matches(removed+x.ID, saved)) {
+		if x.Aside, err = s.freeName(x.ID, x.Prior); err != nil {
+			return err
+		}
 	}
 	return s.movable(live)
 }
 
-func (x *Exchange) keepData(live string) error {
+func (x *Exchange) keepData(live string) (bool, error) {
 	s := x.store
 	name, err := dataName(s.path(live))
 	if err != nil || name == "" || x.Data == "" {
-		return err
+		return false, err
 	}
 	used, err := s.hasFiles(live + "/" + name)
 	if err != nil {
-		return err
+		return false, err
 	}
 	older, err := s.hasFiles(removed + x.ID + "/" + x.Data)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if older && !used {
 		x.Empty = name
-		return nil
+		return false, nil
 	}
 	x.Data = ""
-	if older {
-		x.Aside, err = s.freeName(x.ID)
-	}
-	return err
+	return older, nil
 }
 
 func (s Store) hasFiles(name string) (bool, error) {
@@ -219,9 +234,12 @@ func (s Store) hasFiles(name string) (bool, error) {
 	return found, err
 }
 
-func (s Store) freeName(id string) (string, error) {
+func (s Store) freeName(id, reserved string) (string, error) {
 	for n := 2; ; n++ {
 		name := fmt.Sprintf("%s.%d", id, n)
+		if name == reserved {
+			continue
+		}
 		if _, err := os.Lstat(s.path(removed + name)); errors.Is(err, fs.ErrNotExist) {
 			return name, nil
 		} else if err != nil {
