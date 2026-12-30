@@ -55,6 +55,9 @@ func (r *runner) readFirst(j *job) error {
 		text += " " + fmt.Sprintf(textTakes, seconds)
 	}
 	r.say(text)
+	if j.dev.ReadOnly {
+		return r.readBoard(j)
+	}
 	first := j.group[0]
 	own := slices.DeleteFunc(slices.Clone(j.group), func(c device.HIDCollection) bool {
 		return j.color && c.Path != j.path && j.dev.takes(c)

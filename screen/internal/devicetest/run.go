@@ -546,8 +546,18 @@ func (r *runner) open(j *job) error {
 }
 
 func (r *runner) reads(j *job) error {
-	j.answers = Answers{}
+	if !j.dev.ReadOnly || j.answers == nil {
+		j.answers = Answers{}
+	}
 	for _, rd := range j.dev.Reads {
+		if j.dev.ReadOnly {
+			if _, read := j.answers[rd.Name]; read {
+				continue
+			}
+			if err := r.stopTyped(); err != nil {
+				return err
+			}
+		}
 		r.note("Read: %s", rd.Name)
 		if !j.gate.offers(rd) {
 			r.note("%s", textNotOfferedRead)
@@ -583,7 +593,7 @@ func (r *runner) reads(j *job) error {
 		j.answers[rd.Name] = answer
 		if rd.Facts != nil {
 			for _, f := range rd.Facts(answer) {
-				r.note("%s", f)
+				r.note("%s", r.outside(f))
 			}
 		}
 	}

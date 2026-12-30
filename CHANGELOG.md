@@ -23,6 +23,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ### Changed
 - On a game profile's page, What each device does lists the devices in the order of the sidebar.
 - The device test starts the report with a short summary for each device.
+  It reads the firmware name and lighting table on supported ASUS motherboards.
+  It reads the lighting settings on supported MSI motherboards.
+  The test leaves the lights on these boards as they are.
   It checks the Stream Deck key twice and keeps the full key reports.
   It records the colors you see on each Gigabyte IT5711 zone.
   It asks which channels or lighting headers you use and skips empty ones.

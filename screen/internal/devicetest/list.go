@@ -111,6 +111,7 @@ func jobsFrom(devs []Device, cs []device.HIDCollection, personal []string) []*jo
 			}
 		}
 		if !found {
+			plain.board()
 			reads = append(reads, plain)
 		}
 	}

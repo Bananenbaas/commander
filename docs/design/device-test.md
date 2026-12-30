@@ -8,6 +8,82 @@ where they differ. The reads are in `screen/internal/deviceread`, tested
 against fakes only. `0x1004` function 0 is left out: neither libratbag nor
 Solaar sends it, so that it only reads is not established.
 
+## ASUS and MSI motherboards (2026-12-30)
+
+These boards appear as **read only**. The test says what it reads before
+it starts. It keeps the lighting as it is. There are no color steps, no
+questions about colors and no commands to restore settings. If another
+device has color steps, those steps still belong to that device alone.
+The report gives the names, numbers and report lengths from Windows even
+when the board gets no request.
+
+The motherboard reads use the gate in `screen/internal/devicetest`. Both
+the list and the gate check the collection. The test checks again when
+it opens the chosen path. It checks the running programs and Windows
+Dynamic Lighting before opening and before each request. The usual
+choices to try again, skip or stop apply. The test closes the collection
+before asking to try again. A dry run uses made-up boards and answers.
+
+### Sources and licenses
+
+| Source | License | Used for |
+|---|---|---|
+| OpenRGB (github.com/CalcProgrammer1/OpenRGB), `Controllers/AsusAuraUSBController`, read on 2026-12-30 | GPL-2.0-or-later | Board numbers, the lighting collection and the two reads and their answers |
+| OpenRGB (github.com/CalcProgrammer1/OpenRGB), `Controllers/MSIMotherboardController`, read on 2026-12-30 | GPL-2.0-or-later | The lighting collections, feature report sizes and the layout of the lighting settings |
+
+### ASUS
+
+Vendor `0b05`. The motherboard products are `18f3`, `1939`, `1aa6`, `1bed`
+and `19af`. For `19af` the usage page must be `ff72` and the usage `00a1`.
+Older boards with addressable headers use `1867`, `1872`, `18a3` or `18a5`.
+Products `1b29` and `1889` are outside the list.
+
+Windows must list input and output report `ec`, both 65 bytes. The gate
+compares all 65 bytes. The only output reports are `ec 82` and `ec b0`,
+each followed by 63 zero bytes. In particular, `ec 31`, `ec b1`, `ec 35`,
+`ec 36`, `ec 3b`, `ec 3f`, `ec 40` and `ec 52` can never go out.
+Other input reports are skipped within the usual time and report limits.
+
+- The answer to `ec 82` starts with `ec 02`. The firmware name takes up to
+  16 bytes at offset 2. It ends at the first zero or after byte 17.
+- The answer to `ec b0` starts with `ec 30`. The report includes all of
+  bytes 4 through 63. Byte 6 counts the addressable headers. On the five
+  motherboard products, byte 31 counts LEDs including RGB headers. Byte
+  33 counts RGB headers. A count above the LED count reads as zero.
+  Only the addressable header count is known on older boards.
+
+The test checks for Armoury Crate and ASUS Aura, including LightingService
+and AuraService.
+
+### MSI
+
+Writes from another program damaged some MSI boards. This test only
+gets feature report `52`. It sends no output report, sets no feature and
+never requests the firmware version. It reads no serial number. For the
+shared product, the report keeps the USB numbers and the name Windows gives.
+
+Every product of vendor `1462` needs usage page `0001` and usage `0000`.
+Product `0db0:0076` can also use page `ff00` and usage `0001`. The same
+collection must list feature report `52` and a feature length of exactly
+112, 162 or 185 bytes. Otherwise the test only describes what Windows
+lists. The test checks for MSI Center, Mystic Light and Dragon Center.
+
+The report number is byte 0. The report shows the full answer once, then
+the settings and bytes of each zone. Offsets below are decimal.
+
+| Bytes | Zones and starting offsets | Save flag |
+|---|---|---|
+| 112 | JRGB1 1, JRAINBOW1 11, JCORSAIR 21, outer ring 31, onboard 41, onboard 1 to 6 at 51 to 101 | 111 |
+| 162 | The same first five, onboard 1 to 10 at 51 to 141, JRGB2 151. Onboard 10 and JRAINBOW2 share byte 141. | 161 |
+| 185 | JRGB1 1, JPIPE1 11, JPIPE2 21, JRAINBOW1 31, JRAINBOW2 42, JCORSAIR 53, outer ring 64, onboard 74, onboard 1 to 9 at 84 to 164, JRGB2 174 | 184 |
+
+A zone has 10 bytes. Byte 0 is the effect (0 off, 1 one color, 2
+breathing, otherwise the number). Bytes 1 to 3 and 5 to 7 give the two
+colors in red, green, blue order. In byte 4, bits 0 and 1 give the speed,
+bits 2 to 6 the brightness and bit 7 a flag. Byte 8 holds flags. Byte 9 is
+unused. In the 185-byte answer the three zones at 31, 42 and 53 have
+an extra byte for the count.
+
 ## What you see on each device
 
 These changes take precedence over the earlier descriptions below. They

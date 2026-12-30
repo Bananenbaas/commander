@@ -787,6 +787,7 @@ func TestTheDryRunShowsEveryPacket(t *testing.T) {
 	for _, d := range devs {
 		packets += len(d.packets()) + len(d.Reads)
 	}
+	packets += 2
 	if n := strings.Count(out.String(), "  packet: "); n != packets {
 		t.Errorf("%d packets, want %d", n, packets)
 	}

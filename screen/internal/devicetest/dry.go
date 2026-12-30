@@ -13,7 +13,7 @@ import (
 )
 
 func DrySystem(devs []Device, out io.Writer) System {
-	all := slices.Concat(devs, watched(devs))
+	all := slices.Concat(devs, watched(devs), boardExamples())
 	var cs []device.HIDCollection
 	for i, d := range all {
 		c := d.Example

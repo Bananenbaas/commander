@@ -73,11 +73,17 @@ type gate struct {
 }
 
 func newGate(d Device, c device.HIDCollection) (*gate, error) {
+	if d.ReadOnly && !d.takes(c) {
+		return nil, ErrRefused
+	}
 	if err := d.check(); err != nil {
 		return nil, err
 	}
 	g := &gate{dev: d, c: c, before: newBefore(), asks: map[string]bool{}, allowed: map[string]bool{}, gets: map[byte]bool{}}
 	for _, p := range d.packets() {
+		if d.ReadOnly && !boardAllows(c, p) {
+			return nil, ErrRefused
+		}
 		if err := g.listed(p.Kind, p.Bytes[0], len(p.Bytes)); err != nil {
 			return nil, err
 		}
@@ -107,6 +113,9 @@ func newGate(d Device, c device.HIDCollection) (*gate, error) {
 			return nil, err
 		}
 		if r.Answer.Kind == device.FeatureReport {
+			if d.ReadOnly && (!mysticCollection(c) || r.Answer.Bytes[0] != 0x52) {
+				return nil, ErrRefused
+			}
 			g.gets[r.Answer.Bytes[0]] = true
 		}
 		g.uses(r.Answer.Kind)
@@ -187,7 +196,7 @@ func (g *gate) send(p Packet) error {
 	}
 	b := g.fill(p)
 	k := key(p.Kind, b)
-	if !g.allowed[k] && !g.isBefore(k) {
+	if !g.allowed[k] && (g.dev.ReadOnly || !g.isBefore(k)) {
 		return fmt.Errorf("%w: %s report % x", ErrRefused, p.Kind, b[:min(len(b), 4)])
 	}
 	if err := g.hooks.guard(); err != nil {
@@ -363,7 +372,7 @@ func (g *gate) listen(r Read) (answer []byte, others int, err error) {
 		if err != nil {
 			return nil, others, err
 		}
-		if bytes.HasPrefix(b, r.Answer.Bytes) {
+		if bytes.HasPrefix(b, r.Answer.Bytes) && (!g.dev.ReadOnly || len(b) == g.c.InputLen) {
 			full := make([]byte, max(len(b), g.c.InputLen))
 			copy(full, b)
 			return full, others, nil

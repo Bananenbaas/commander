@@ -6,7 +6,7 @@ const (
 	reportPrefix = "devicetest"
 
 	textTitle = "Commander device test"
-	textIntro = "First, this test reads information from your devices. Then it changes their colors, one part at a time, and asks what you see.\n" +
+	textIntro = "First, this test reads information from your devices. Devices marked \"read only\" keep their colors. On other devices, the test changes colors one part at a time and asks what you see.\n" +
 		"Most of these color commands come from the open-source projects OpenRGB and OpenRazer. We haven't tried them on a real device ourselves yet.\n" +
 		"It never sends a command that saves colors on a device, or one that changes a fan or a pump.\n" +
 		"Nothing is sent until you choose a device.\n" +
@@ -20,6 +20,9 @@ const (
 	textDevices       = "Connected devices:"
 	textRow           = "%d. %s: %s"
 	textColors        = "colors"
+	textBoardOnly     = "The test only reads this motherboard. It doesn't change anything on it."
+	textASUSRead      = "The test reads the firmware name and the lighting table. The table shows how many addressable headers the board has."
+	textMSIRead       = "The test reads the lighting settings."
 	textReadOnly      = "read only"
 	textNotRead       = "not read"
 	textWhich         = "Which devices do you want to test? Type their numbers with spaces between them (for example 1 3), or all, and press Enter."
