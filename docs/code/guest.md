@@ -182,30 +182,33 @@ check. So the folder must be one that only the user and administrators can write
 - On Linux the file isn't held between the sum and the start, nothing compares it, and
   there is no job.
 
-## The delay of a press
+## The tests with the program from Rust
 
-`COMMANDER_DEVICES_EXE` with the path of a `commander-devices` runs the tests in
-`real_test.go`: hello, ping and stop, a kill in the middle, and 10,000 presses.
+`COMMANDER_PRETEND_EXE` with the path of the example `pretend` runs the tests in
+`real_test.go`: a whole life of a pretend keyboard, one that the maker's program holds, one
+that hangs, a kill in the middle, and 10,000 presses. **Never give it the real
+`commander-devices`**, which would open the devices of this PC.
+[`rust/devices.md`](rust/devices.md) says more about the example.
 
 ```sh
-cargo build --release --locked -p devices
-COMMANDER_DEVICES_EXE=<full path> go test -count=1 -v -run RealProgram ./internal/guest
+cargo build --release --locked -p devices --example pretend
+COMMANDER_PRETEND_EXE=<full path> go test -count=1 -v -run Pretend ./internal/guest
 ```
 
-Measured on December 30, 2026 on Windows 11, with a release build of the program and
-other work on the PC (the processor was 73 to 85% busy):
+The delay of a press, measured on December 30, 2026 on Windows 11, with a release build
+and other work on the PC (the processor was 31 to 100% busy). The worst of three runs:
 
 | 10,000 presses, there and back | Within |
 |---|---|
-| 50% | 0.17 ms |
-| 95% | 0.35 ms |
-| 99% | 1.01 ms |
-| the slowest | 9.4 ms |
+| 50% | 0.20 ms |
+| 95% | 0.26 ms |
+| 99% | 0.44 ms |
+| the slowest | 2.3 ms |
 
-None was missing. This is the time from sending a `ping` to the press that the program
-makes of it, so two pipes, both readers and three threads in Rust. One press from a
-device takes only the way back. It doesn't show what USB, a device, the actions or
-Windows' own key press add, nor what happens with many devices or right after a rest:
-the presses came 5.2 ms apart.
+None was missing. This is the time from `ask` for a `ping` to the call of `Press` for the
+press that the program makes of it: two pipes, the goroutines on this side, and three
+threads in Rust. One press from a device takes only the way back. It doesn't show what USB,
+a device, the actions or Windows' own key press add, nor what happens with many devices or
+right after a rest: the presses came 5.2 ms apart.
 
-In four runs the keys were let go 0.5 to 6.4 ms after the program was killed.
+The keys were let go 1.1 to 2.1 ms after the program was killed.

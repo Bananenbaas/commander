@@ -4,6 +4,7 @@ package guest
 
 import (
 	"bytes"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -81,6 +82,12 @@ func TestTheLinesOfTheOtherCasesAreReadAndWritten(t *testing.T) {
 						t.Errorf("%s, step %d: %s, %v, want %s", c.Case, i, line, err, text)
 					}
 					n++
+				}
+				if name == "talk.jsonl" && step["happens"] != nil {
+					if known := []any{"plugged_in", "unplugged", "maker_software_starts", "maker_software_ends"}; !slices.Contains(known, step["happens"]) {
+						t.Errorf("%s, step %d: nothing at the computer is called %v", c.Case, i, step["happens"])
+					}
+					continue
 				}
 				if step["go_text"] != nil {
 					text := piecesOf(t, step["go_text"])

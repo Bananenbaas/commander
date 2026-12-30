@@ -19,16 +19,16 @@ import (
 )
 
 const (
-	realEnv   = "COMMANDER_DEVICES_EXE"
-	presses   = 10_000
-	pressPace = 5200 * time.Microsecond
+	pretendEnv = "COMMANDER_PRETEND_EXE"
+	presses    = 10_000
+	pressPace  = 5200 * time.Microsecond
 )
 
-func realProgram(t *testing.T) Options {
+func pretendProgram(t *testing.T) Options {
 	t.Helper()
-	path := os.Getenv(realEnv)
+	path := os.Getenv(pretendEnv)
 	if path == "" {
-		t.Skipf("%s has no path", realEnv)
+		t.Skipf("%s has no path", pretendEnv)
 	}
 	return Options{Path: path, SHA256: sumOf(t, path), Version: "v0.4.0", Families: []string{"razer"}, Logf: t.Logf}
 }
@@ -151,8 +151,8 @@ func echo(t *testing.T, o Options, started func(*echoing)) *Program {
 	return p
 }
 
-func TestTheRealProgramSaysHelloPingsAndStops(t *testing.T) {
-	p := New(realProgram(t))
+func TestThePretendProgramSaysHelloPingsAndStops(t *testing.T) {
+	p := New(pretendProgram(t))
 	p.Start()
 	p.became(t, Now{Phase: module.Running})
 	for range 3 {
@@ -160,8 +160,11 @@ func TestTheRealProgramSaysHelloPingsAndStops(t *testing.T) {
 			t.Errorf("%+v, %v", got, err)
 		}
 	}
-	if err := p.Sleep(); codeIn(err) != CodeNotAllowed {
-		t.Errorf("sleep, which this version doesn't have: %v", err)
+	if err := p.Sleep(); err != nil {
+		t.Errorf("sleep without devices: %v", err)
+	}
+	if err := p.Wake(); err != nil {
+		t.Errorf("wake without devices: %v", err)
 	}
 	began := time.Now()
 	if !p.Stop(WhyQuit, plenty) || !p.Close() {
@@ -174,8 +177,8 @@ func TestTheRealProgramSaysHelloPingsAndStops(t *testing.T) {
 	t.Logf("stopped after %v", took)
 }
 
-func TestTheRealProgramIsKilledInTheMiddle(t *testing.T) {
-	o := realProgram(t)
+func TestThePretendProgramIsKilledInTheMiddle(t *testing.T) {
+	o := pretendProgram(t)
 	released := make(chan time.Time, 10)
 	pressed := make(chan bool, 1000)
 	o.Release = func(Unit, string) { released <- time.Now() }
@@ -224,8 +227,8 @@ func TestTheRealProgramIsKilledInTheMiddle(t *testing.T) {
 	}
 }
 
-func TestTheDelayOfAPressFromTheRealProgram(t *testing.T) {
-	o := realProgram(t)
+func TestTheDelayOfAPressFromThePretendProgram(t *testing.T) {
+	o := pretendProgram(t)
 	arrived := make(chan time.Duration, 1000)
 	var e *echoing
 	o.Press = func(Use, Press) {
@@ -270,4 +273,167 @@ func TestTheDelayOfAPressFromTheRealProgram(t *testing.T) {
 	if missing > 0 {
 		t.Errorf("%d times the keys were let go", missing)
 	}
+}
+
+type pretending struct {
+	*testing.T
+	p      *Program
+	in     io.Writer
+	events chan Event
+}
+
+func pretend(t *testing.T, names ...string) *pretending {
+	t.Helper()
+	o := pretendProgram(t)
+	o.args = names
+	w := &pretending{T: t, events: make(chan Event, 1000)}
+	o.Event = func(e Event) { w.events <- e }
+	o.start = func(c child.Options) (*process, error) {
+		proc, err := startChild(c)
+		if err == nil {
+			w.in = proc.in
+		}
+		return proc, err
+	}
+	w.p = New(o)
+	w.p.Start()
+	w.p.became(t, Now{Phase: module.Running})
+	return w
+}
+
+func (w *pretending) happens(what string) {
+	w.Helper()
+	if _, err := io.WriteString(w.in, "pretend "+what+"\n"); err != nil {
+		w.Error(err)
+	}
+	w.asks("devices_changed", Use{}, Nothing{}, "")
+}
+
+func (w *pretending) asks(name callName, of Use, args any, want Code) {
+	w.Helper()
+	if _, err := w.p.ask(name, of, args, 0); codeIn(err) != want || want == "" && err != nil {
+		w.Errorf("%s: %v, want %q", name, err, want)
+	}
+}
+
+func (w *pretending) waits(what string, is func(Event) bool) Event {
+	w.Helper()
+	for {
+		select {
+		case e := <-w.events:
+			if is(e) {
+				return e
+			}
+		case <-time.After(plenty):
+			w.Fatalf("%s: it never came", what)
+		}
+	}
+}
+
+func (w *pretending) uses() *Instance {
+	w.Helper()
+	found := w.waits("found", func(e Event) bool { return e.Name == "found" })
+	i, err := w.p.Use(found.Unit, nil)
+	if err != nil {
+		w.Fatal(err)
+	}
+	w.becomes(i, StateReady, 0)
+	return i
+}
+
+func (w *pretending) becomes(i *Instance, state State, rev Count) {
+	w.Helper()
+	until(w.T, fmt.Sprintf("%s with %d", state, rev), func() bool {
+		s := i.Status()
+		return s.State == state && s.Rev == rev
+	})
+}
+
+func lit(rev Count) Wanted {
+	bright := Percent(80)
+	zone := ZoneWanted{ID: "keys", Effect: EffectColor, Colors: []Color{"#ff8800"}, Brightness: &bright}
+	return Wanted{Rev: rev, Parts: []PartWanted{LightingWanted{Part: PartLighting, Zones: []ZoneWanted{zone}}}}
+}
+
+func (w *pretending) ends() {
+	w.Helper()
+	began := time.Now()
+	if !w.p.Stop(WhyQuit, plenty) || !w.p.Close() {
+		w.Fatal("it still runs")
+	}
+	w.Logf("stopped after %v", time.Since(began))
+}
+
+func TestAWholeLifeOfAPretendKeyboard(t *testing.T) {
+	w := pretend(t, "keyboard")
+	first := w.uses()
+	w.asks("apply", first.of, lit(7), "")
+	w.becomes(first, StateReady, 7)
+	w.asks("apply", first.of, lit(6), CodeBadArgs)
+
+	w.happens("unplugged keyboard")
+	w.waits("gone", func(e Event) bool { return e.Name == "gone" && e.Unit == first.of.Unit })
+	if !first.Stop(0) || first.Status().State != StateClosed {
+		t.Errorf("unplugged, and it is %s", first.Status().State)
+	}
+	w.happens("plugged_in keyboard")
+	second := w.uses()
+	if second.of.Unit == first.of.Unit || second.of.Gen <= first.of.Gen {
+		t.Errorf("first %+v, then %+v", first.of, second.of)
+	}
+	w.asks("apply", second.of, lit(1), "")
+	w.becomes(second, StateReady, 1)
+
+	if err := w.p.Sleep(); err != nil {
+		t.Errorf("sleep: %v", err)
+	}
+	w.becomes(second, StateOpening, 0)
+	if err := w.p.Wake(); err != nil {
+		t.Errorf("wake: %v", err)
+	}
+	w.becomes(second, StateReady, 1)
+
+	if !second.Stop(plenty) {
+		t.Error("not let go")
+	}
+	third, err := w.p.Use(second.of.Unit, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.becomes(third, StateReady, 0)
+	w.ends()
+	if third.Status().State != StateClosed {
+		t.Errorf("after the end it is %s", third.Status().State)
+	}
+}
+
+func TestAPretendKeyboardThatTheMakerHolds(t *testing.T) {
+	w := pretend(t, "keyboard")
+	i := w.uses()
+	w.happens("maker_software_starts")
+	w.becomes(i, StateHeld, 0)
+	w.asks("apply", i.of, lit(3), CodeHeld)
+	w.happens("maker_software_ends")
+	w.becomes(i, StateReady, 3)
+	w.ends()
+}
+
+func TestAPretendKeyboardThatHangsIsLetGoLater(t *testing.T) {
+	w := pretend(t, "keyboard")
+	i := w.uses()
+	w.happens("hangs keyboard")
+	w.p.ask("apply", i.of, lit(1), 0)
+	if i.Stop(releaseWait) {
+		t.Error("let go, and its thread hangs")
+	}
+	if got := i.Status().State; got != StateStillStopping {
+		t.Errorf("it is %s", got)
+	}
+	if _, err := io.WriteString(w.in, "pretend goes_on keyboard\n"); err != nil {
+		t.Error(err)
+	}
+	if !i.Stop(plenty) || i.Status().State != StateClosed {
+		t.Errorf("not let go after all, it is %s", i.Status().State)
+	}
+	w.ends()
 }

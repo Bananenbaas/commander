@@ -294,6 +294,8 @@ func (m *modelRust) acts(i int, u *modelUnit) {
 	case n < 98 && m.chance(m.no):
 		m.event(u, "gone", 0, Nothing{})
 		m.units = slices.Delete(m.units, i, i+1)
+	case n < 99 && m.chance(m.no):
+		m.isClosed(u)
 	default:
 		m.event(u, "progress", u.gen, Progress{Rev: 1})
 	}
