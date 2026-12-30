@@ -47,14 +47,12 @@ func (f *File) Fetch(ctx context.Context) Outcome {
 	}
 	ctx, cancel := context.WithTimeout(ctx, f.fetchLimit)
 	defer cancel()
-	outcome := Failed
-	err := f.get(ctx, f.o.Version, f.own)
-	if err == nil {
-		outcome = f.afterwards(ctx)
-	} else {
-		outcome = outcomeOf(err)
+	if err := f.get(ctx, f.o.Version, f.own); err != nil {
+		f.o.Logf("%s is not fetched: %v", f.own.Name, err)
+		return outcomeOf(err)
 	}
-	f.o.Logf("fetching %s: %s, %v", f.own.Name, outcome, err)
+	outcome := f.afterwards(ctx)
+	f.o.Logf("%s after the download: %s", f.own.Name, outcome)
 	return outcome
 }
 

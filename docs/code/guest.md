@@ -2,7 +2,8 @@
 
 The Go side of `commander-devices`, the second program that will hold the devices
 that moved to Rust. The messages are in [`rust/wire.md`](rust/wire.md), the program
-itself in [`rust/devices.md`](rust/devices.md). Commander doesn't start it yet.
+itself in [`rust/devices.md`](rust/devices.md). Commander doesn't start it yet. Its path
+and SHA-256 come from [`secondfile`](secondfile.md).
 
 - `message.go`, `strict.go`: reading and writing a line. The tests read
   `crates/wire/cases/`, the same files as the tests in Rust, and fail when the folder

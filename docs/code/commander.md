@@ -34,3 +34,5 @@ Updates
 
 - `swapMu`: is held for the two renames of a swap, so Commander never ends between them. `waitSwap` only waits for it; after `updCtx` has ended no new swap starts.
 - `updateFiles.clean`: after an update the old program can still be ending, so `clean` leaves its file and returns the path. `removeEnding` removes it once the icon is up.
+- `cleanLeftovers`: asks whether an update left notes before `clean` drops them. `settleFiles` needs that answer for [the second program](secondfile.md).
+- `devices`: set with `-X main.devices=<version>:<SHA-256>`. The linker says nothing about a wrong name, so a release searches the finished program for the text.
