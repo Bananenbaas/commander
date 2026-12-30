@@ -528,3 +528,61 @@ func TestNewProfileOnAPlaceWithoutItsFile(t *testing.T) {
 		t.Error("it still has no KB7 file")
 	}
 }
+
+func TestAMoveKeepsItsRecordWhileTheFolderCannotBeRead(t *testing.T) {
+	for name, c := range map[string]struct {
+		fails func(n int) bool
+		want  string
+	}{
+		"never began": {func(n int) bool { return n == 1 }, "0 Desktop, 1 SC, 2 Elite"},
+		"put back":    {func(n int) bool { return n == 2 }, "0 Desktop, 1 SC, 2 Elite"},
+		"half done":   {func(n int) bool { return n > 1 }, "0 Desktop, 1 Elite, 2 SC"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := movingFolder(t, nil)
+			version := placesVersion(t, dir)
+			music := textOf(t, dir, "profiles/music.toml")
+			renames := 0
+			newSaveWriter = func(dir string) *writer {
+				w := newWriter(dir)
+				rename := w.rename
+				w.rename = func(from, to string) error {
+					if strings.Contains(filepath.ToSlash(to), "/profiles/") {
+						if renames++; c.fails(renames) {
+							mustPut(t, dir, "profiles/music.toml", "[[")
+							return errStopped
+						}
+					}
+					return rename(from, to)
+				}
+				return w
+			}
+			t.Cleanup(func() { newSaveWriter = newWriter })
+			_, err := MoveProfiles(dir, version, 5, map[string]byte{"profiles/sc.toml": 2, "profiles/elite.toml": 1})
+			newSaveWriter = newWriter
+			if !errors.Is(err, errStopped) {
+				t.Fatalf("the move: %v", err)
+			}
+			if _, err := layout.Load(dir); err == nil {
+				t.Fatal("the folder loads with a broken file")
+			}
+			mustPut(t, dir, "profiles/music.toml", music)
+			if got := placesOf(t, dir); got != c.want {
+				t.Errorf("places %q, want %q", got, c.want)
+			}
+			if _, there := snapshot(t, dir)[layout.MovingFile]; !there {
+				t.Error("the record is gone")
+			}
+			data, err := GameData(dir, "profiles/music.toml", true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, _, err := SaveGame(dir, "profiles/music.toml", Version(data), GameEdit{Name: "Songs", Program: "Music.exe"}); err != nil {
+				t.Fatal(err)
+			}
+			if _, there := snapshot(t, dir)[layout.MovingFile]; there || placesOf(t, dir) != c.want {
+				t.Errorf("after the next save: record %v, places %q, want %q", there, placesOf(t, dir), c.want)
+			}
+		})
+	}
+}
