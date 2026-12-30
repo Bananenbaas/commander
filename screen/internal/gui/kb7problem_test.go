@@ -106,7 +106,7 @@ func TestKB7ProblemSentences(t *testing.T) {
 		src.WriteString(v)
 	}
 	for _, name := range []string{
-		"keyboard", "noAnswerText", "replugHelp", "refusedLines", "unanswered", "refusedMark", "follower", "workingLines", "kb7Mark", "kb7Problem",
+		"noAnswerText", "replugHelp", "refusedMark", "workingLines", "kb7Mark", "kb7Problem",
 	} {
 		src.WriteString(sidebarFunc(t, js, name))
 	}
@@ -200,7 +200,7 @@ func TestTextsForARefusedDevice(t *testing.T) {
 	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	src := wording(t) + "var IN_LOG = \"In the log.\";\n"
 	for _, name := range []string{
-		"keyboard", "refusedLines", "unanswered", "refusedAdvice", "replugHelp", "saveFailAdvice", "againAdvice", "owedLine", "noAnswerText", "failedLines", "savedLaterText",
+		"refusedAdvice", "replugHelp", "saveFailAdvice", "againAdvice", "owedLine", "noAnswerText", "failedLines", "savedLaterText",
 	} {
 		src += sidebarFunc(t, js, name)
 	}

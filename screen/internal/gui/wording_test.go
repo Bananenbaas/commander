@@ -16,8 +16,7 @@ func wording(t *testing.T) string {
 	if taken == "" {
 		t.Fatal("app.js does not take its words and names from common.js and wording.js")
 	}
-	return "var window = {}, app = { state: null };\n" + page(t, "common.js") + page(t, "wording.js") +
-		sidebarFunc(t, js, "device") + sidebarFunc(t, js, "moduleOf") + taken
+	return "var window = {}, app = { state: null };\n" + page(t, "common.js") + page(t, "state.js") + page(t, "wording.js") + taken
 }
 
 // TestLineThatStartsWithAGivenName: a name the user gave in small letters

@@ -24,6 +24,18 @@ What the scripts of the window need you to know. Scripts without a section here 
 - `advancedTab` leaves the tab out for a page without cards of its own while the vendor's service isn't installed.
 - `refocus` of `advancedTab` runs when a redraw took the control with the focus away. After a click on the switch of the service the focus goes to the button that took its place, or else to the open tab.
 
+## state.js
+
+- `listed` says whether a device has an item in the sidebar: Commander reaches it now or knows it from before. A device whose module is switched off isn't in the state's `devices` at all.
+- `moduleOf` gives nothing for a device that isn't a module or isn't built in.
+- `mark` notes what the state says when a request is made, and `moved` says later whether Commander came to that request: it works on the keyboard or stopped using it, the notice or the rest flag changed, or an error arrived. Until then the buttons that made the request stay busy, so it isn't sent twice between Commander's answer and its work.
+- `follower` is the active game profile with the device that follows. Commander picks that device; the window doesn't. `activeGame` is its place among the game profiles, or -1 for Desktop and while no device follows. `activeGameId` is its id as the device pages name it.
+- `atRest`: Commander leaves the KB7 alone now, so a save puts nothing on it.
+- `reloading`: the KB7 is away because Commander reloaded its configuration, after a save or for another reason. Commander says so only while the keyboard was in use before, until it is back, has stopped answering, or didn't come back in time. It never says so at the start, or while the KB7 is unplugged, switched off, left alone, or not listed.
+- `progress` gives nothing while Commander isn't working on the keyboard or hasn't said how far it is.
+- `withoutProgress` is the state as text, without what only says how far the work is and without the battery. When two states are the same in it, no page has to read anything again.
+- `buttonTargets` has the devices a button can be copied or moved to, with their game profiles: the KB7's profiles as the row above its grid names them, and Desktop and the game profiles for each other device with buttons.
+
 ## wording.js
 
 - Every text that names a device takes the name from here, by the device's id (`NAMES`, `api.names` on the pages). `docs/UI-TEXT.md` has the rule under "A device's name in a text". It is the same as `module.DeviceName` in Go.

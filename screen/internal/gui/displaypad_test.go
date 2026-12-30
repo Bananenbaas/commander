@@ -145,11 +145,10 @@ func TestGameProfileDeviceRows(t *testing.T) {
 	}
 	app := page(t, "app.js")
 	// The rows ask the sidebar: a device whose module is off is not in it.
-	for _, want := range []string{"listed: listed", "function listed(id) {"} {
-		if !strings.Contains(app, want) {
-			t.Errorf("app.js lacks %q", want)
-		}
+	if !strings.Contains(app, "listed: listed") {
+		t.Error("app.js does not hand listed to the game profiles")
 	}
+	onceIn(t, "state.js", "function listed(id) {")
 	// No literal of games.js names one of these devices: their names come
 	// from the naming functions.
 	for _, lit := range jsStrings(t, "games.js", js) {

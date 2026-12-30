@@ -47,7 +47,7 @@ func TestSwitchingTexts(t *testing.T) {
 	}
 	for _, part := range []struct{ file, from, to string }{
 		{"settings/switching.js", "(function () {", "window.CommanderSettingsSwitching ="},
-		{"app.js", "// gameProfileNames are the names of the game profiles", "// activeGame is the index"},
+		{"state.js", "function gameProfileNames() {", "function activeGame() {"},
 	} {
 		src := page(t, part.file)
 		a := strings.Index(src, part.from)
@@ -81,8 +81,8 @@ func TestSwitchingReachesThePages(t *testing.T) {
 			`follow: "Could not save",`,
 			"atRest: atRest, targets: buttonTargets, plugins: plugins, games: gameProfileNames,",
 			"games: gameProfileNames\n",
-			`var names = [str(desk.name) || "Desktop"];`,
 		},
+		"state.js":      {`var names = [str(desk.name) || "Desktop"];`},
 		"displaypad.js": {"games: api.games,"},
 	} {
 		src := strings.ReplaceAll(page(t, file), "\r\n", "\n")

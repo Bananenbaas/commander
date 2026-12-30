@@ -129,7 +129,7 @@ var pageFiles = []string{
 	"app.css",
 	"dock.css",
 	"app.js",
-	"common.js", "frame.js", "marks.js", "tabs.js", "wording.js",
+	"common.js", "frame.js", "marks.js", "state.js", "tabs.js", "wording.js",
 	"calls.js", "pagesave.js", "requests.js",
 	"keys.js",
 	"service.js",
@@ -221,7 +221,7 @@ var pageFiles = []string{
 }
 
 // textPages are the pages written by hand, checked for their content.
-var textPages = []string{"index.html", "app.css", "dock.css", "rename.css", "pluginupdates.css", "app.js", "frame.js", "marks.js", "tabs.js", "wording.js", "calls.js", "pagesave.js", "requests.js", "common.js", "keys.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "duplicate.js", "kept.js", "games.js", "mixer.js", "screen.js", "defaults.js", "mousepic.js", "boardmodel.js", "boardpic.js", "lightparts.js", "mouse.js", "motherboard.js", "everestpic.js", "everestdockpic.js", "everestdock.js", "everest.js", "rename.js", "closing.js", "notices.js", "rowtips.js", "roworder.js", "roworder.css", "sidewidth.js", "sidebardevices.js", "attention.js", "savebar.js", "savebar.css", "tips.js", "tips.css", "buttons/page.css", "buttons/popup.css", "buttons/loupe.css", "buttons/look.css", "buttons/picture.css", "buttons/does.css", "buttons/menu.css", "buttons/words.js", "buttons/draft.js", "buttons/crop.js", "buttons/work.js", "buttons/saves.js", "buttons/landing.js", "buttons/history.js", "buttons/edits.js", "buttons/sending.js", "buttons/store.js", "buttons/drawn.js", "buttons/signs.js", "buttons/fields.js", "buttons/sizes.js", "buttons/selection.js", "buttons/drag.js", "buttons/grid.js", "buttons/together.js", "buttons/cardlines.js", "buttons/cards.js", "buttons/offers.js", "buttons/search.js", "buttons/menuparts.js", "buttons/menulines.js", "buttons/menulist.js", "buttons/menu.js", "buttons/danger.js", "buttons/live.js", "buttons/fill.js", "buttons/value.js", "buttons/valuewords.js", "buttons/shows.js", "buttons/picture.js", "buttons/flips.js", "buttons/stage.js", "buttons/icons.js", "buttons/iconmenu.js", "buttons/mixed.js", "buttons/colors.js", "buttons/iconsize.js", "buttons/look.js", "buttons/severallook.js", "buttons/loupe.js", "buttons/record.js", "buttons/steps.js", "buttons/does.js", "buttons/goals.js", "buttons/place.js", "buttons/popupframe.js", "buttons/popupsave.js", "buttons/popupone.js", "buttons/popupseveral.js", "buttons/popup.js", "buttons/spotmenu.js", "buttons/commands.js", "buttons/page.js", "kb7buttons.js", "settings/folders.js", "settings/log.js", "settings/plugins.js", "settings/devices.js", "settings/switch.js", "settings/general.js", "settings/switching.js", "settings/page.js"}
+var textPages = []string{"index.html", "app.css", "dock.css", "rename.css", "pluginupdates.css", "app.js", "frame.js", "marks.js", "state.js", "tabs.js", "wording.js", "calls.js", "pagesave.js", "requests.js", "common.js", "keys.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "duplicate.js", "kept.js", "games.js", "mixer.js", "screen.js", "defaults.js", "mousepic.js", "boardmodel.js", "boardpic.js", "lightparts.js", "mouse.js", "motherboard.js", "everestpic.js", "everestdockpic.js", "everestdock.js", "everest.js", "rename.js", "closing.js", "notices.js", "rowtips.js", "roworder.js", "roworder.css", "sidewidth.js", "sidebardevices.js", "attention.js", "savebar.js", "savebar.css", "tips.js", "tips.css", "buttons/page.css", "buttons/popup.css", "buttons/loupe.css", "buttons/look.css", "buttons/picture.css", "buttons/does.css", "buttons/menu.css", "buttons/words.js", "buttons/draft.js", "buttons/crop.js", "buttons/work.js", "buttons/saves.js", "buttons/landing.js", "buttons/history.js", "buttons/edits.js", "buttons/sending.js", "buttons/store.js", "buttons/drawn.js", "buttons/signs.js", "buttons/fields.js", "buttons/sizes.js", "buttons/selection.js", "buttons/drag.js", "buttons/grid.js", "buttons/together.js", "buttons/cardlines.js", "buttons/cards.js", "buttons/offers.js", "buttons/search.js", "buttons/menuparts.js", "buttons/menulines.js", "buttons/menulist.js", "buttons/menu.js", "buttons/danger.js", "buttons/live.js", "buttons/fill.js", "buttons/value.js", "buttons/valuewords.js", "buttons/shows.js", "buttons/picture.js", "buttons/flips.js", "buttons/stage.js", "buttons/icons.js", "buttons/iconmenu.js", "buttons/mixed.js", "buttons/colors.js", "buttons/iconsize.js", "buttons/look.js", "buttons/severallook.js", "buttons/loupe.js", "buttons/record.js", "buttons/steps.js", "buttons/does.js", "buttons/goals.js", "buttons/place.js", "buttons/popupframe.js", "buttons/popupsave.js", "buttons/popupone.js", "buttons/popupseveral.js", "buttons/popup.js", "buttons/spotmenu.js", "buttons/commands.js", "buttons/page.js", "kb7buttons.js", "settings/folders.js", "settings/log.js", "settings/plugins.js", "settings/devices.js", "settings/switch.js", "settings/general.js", "settings/switching.js", "settings/page.js"}
 
 func page(t *testing.T, name string) string {
 	t.Helper()
@@ -275,7 +275,7 @@ func TestPagesHaveCSP(t *testing.T) {
 	if regexp.MustCompile(`\son[a-z]+=`).MatchString(html) {
 		t.Errorf("index.html has an inline event handler")
 	}
-	for _, want := range []string{`<link rel="stylesheet" href="app.css">`, `<link rel="stylesheet" href="dock.css">`, `<link rel="stylesheet" href="rename.css">`, `<script src="common.js" defer>`, `<script src="calls.js" defer>`, `<script src="pagesave.js" defer>`, `<script src="requests.js" defer>`, `<script src="keys.js" defer>`, `<script src="service.js" defer>`, `<script src="displaypad.js" defer>`, `<script src="lightadv.js" defer>`, `<script src="lighting.js" defer>`, `<script src="duplicate.js" defer>`, `<script src="kept.js" defer>`, `<script src="games.js" defer>`, `<script src="mixer.js" defer>`, `<script src="screen.js" defer>`, `<script src="defaults.js" defer>`, `<script src="mousepic.js" defer>`, `<script src="boardmodel.js" defer>`, `<script src="boardpic.js" defer>`, `<script src="lightparts.js" defer>`, `<script src="mouse.js" defer>`, `<script src="motherboard.js" defer>`, `<script src="everestpic.js" defer>`, `<script src="everestdockpic.js" defer>`, `<script src="everestdock.js" defer>`, `<script src="everest.js" defer>`, `<script src="rename.js" defer>`, `<script src="roworder.js" defer>`, `<script src="sidewidth.js" defer>`, `<script src="sidebardevices.js" defer>`, `<link rel="stylesheet" href="roworder.css">`, `<script src="closing.js" defer>`, `<script src="wording.js" defer>`, `<script src="frame.js" defer>`, `<script src="marks.js" defer>`, `<script src="tabs.js" defer>`, `<script src="app.js" defer>`, `<link rel="stylesheet" href="buttons/page.css">`, `<link rel="stylesheet" href="buttons/popup.css">`, `<link rel="stylesheet" href="buttons/loupe.css">`, `<link rel="stylesheet" href="buttons/look.css">`, `<link rel="stylesheet" href="buttons/picture.css">`, `<link rel="stylesheet" href="buttons/does.css">`, `<link rel="stylesheet" href="buttons/menu.css">`, `<script src="buttons/words.js" defer>`, `<script src="buttons/draft.js" defer>`, `<script src="buttons/crop.js" defer>`, `<script src="buttons/work.js" defer>`, `<script src="buttons/saves.js" defer>`, `<script src="buttons/landing.js" defer>`, `<script src="buttons/history.js" defer>`, `<script src="buttons/edits.js" defer>`, `<script src="buttons/sending.js" defer>`, `<script src="buttons/store.js" defer>`, `<script src="buttons/drawn.js" defer>`, `<script src="buttons/signs.js" defer>`, `<script src="buttons/fields.js" defer>`, `<script src="buttons/sizes.js" defer>`, `<script src="buttons/selection.js" defer>`, `<script src="buttons/drag.js" defer>`, `<script src="buttons/grid.js" defer>`, `<script src="buttons/together.js" defer>`, `<script src="buttons/cardlines.js" defer>`, `<script src="buttons/cards.js" defer>`, `<script src="buttons/offers.js" defer>`, `<script src="buttons/search.js" defer>`, `<script src="buttons/menuparts.js" defer>`, `<script src="buttons/menulines.js" defer>`, `<script src="buttons/menulist.js" defer>`, `<script src="buttons/menu.js" defer>`, `<script src="buttons/danger.js" defer>`, `<script src="buttons/live.js" defer>`, `<script src="buttons/fill.js" defer>`, `<script src="buttons/value.js" defer>`, `<script src="buttons/valuewords.js" defer>`, `<script src="buttons/shows.js" defer>`, `<script src="buttons/picture.js" defer>`, `<script src="buttons/flips.js" defer>`, `<script src="buttons/stage.js" defer>`, `<script src="buttons/icons.js" defer>`, `<script src="buttons/iconmenu.js" defer>`, `<script src="buttons/mixed.js" defer>`, `<script src="buttons/colors.js" defer>`, `<script src="buttons/iconsize.js" defer>`, `<script src="buttons/look.js" defer>`, `<script src="buttons/severallook.js" defer>`, `<script src="buttons/loupe.js" defer>`, `<script src="buttons/record.js" defer>`, `<script src="buttons/steps.js" defer>`, `<script src="buttons/does.js" defer>`, `<script src="buttons/goals.js" defer>`, `<script src="buttons/place.js" defer>`, `<script src="buttons/popupframe.js" defer>`, `<script src="buttons/popupsave.js" defer>`, `<script src="buttons/popupone.js" defer>`, `<script src="buttons/popupseveral.js" defer>`, `<script src="buttons/popup.js" defer>`, `<script src="buttons/spotmenu.js" defer>`, `<script src="buttons/commands.js" defer>`, `<script src="buttons/page.js" defer>`, `<script src="kb7buttons.js" defer>`, `<script src="settings/folders.js" defer>`, `<script src="settings/log.js" defer>`, `<script src="settings/plugins.js" defer>`, `<script src="settings/devices.js" defer>`, `<script src="settings/switch.js" defer>`, `<script src="settings/general.js" defer>`, `<script src="settings/switching.js" defer>`, `<script src="settings/page.js" defer>`} {
+	for _, want := range []string{`<link rel="stylesheet" href="app.css">`, `<link rel="stylesheet" href="dock.css">`, `<link rel="stylesheet" href="rename.css">`, `<script src="common.js" defer>`, `<script src="calls.js" defer>`, `<script src="pagesave.js" defer>`, `<script src="requests.js" defer>`, `<script src="keys.js" defer>`, `<script src="service.js" defer>`, `<script src="displaypad.js" defer>`, `<script src="lightadv.js" defer>`, `<script src="lighting.js" defer>`, `<script src="duplicate.js" defer>`, `<script src="kept.js" defer>`, `<script src="games.js" defer>`, `<script src="mixer.js" defer>`, `<script src="screen.js" defer>`, `<script src="defaults.js" defer>`, `<script src="mousepic.js" defer>`, `<script src="boardmodel.js" defer>`, `<script src="boardpic.js" defer>`, `<script src="lightparts.js" defer>`, `<script src="mouse.js" defer>`, `<script src="motherboard.js" defer>`, `<script src="everestpic.js" defer>`, `<script src="everestdockpic.js" defer>`, `<script src="everestdock.js" defer>`, `<script src="everest.js" defer>`, `<script src="rename.js" defer>`, `<script src="roworder.js" defer>`, `<script src="sidewidth.js" defer>`, `<script src="sidebardevices.js" defer>`, `<link rel="stylesheet" href="roworder.css">`, `<script src="closing.js" defer>`, `<script src="state.js" defer>`, `<script src="wording.js" defer>`, `<script src="frame.js" defer>`, `<script src="marks.js" defer>`, `<script src="tabs.js" defer>`, `<script src="app.js" defer>`, `<link rel="stylesheet" href="buttons/page.css">`, `<link rel="stylesheet" href="buttons/popup.css">`, `<link rel="stylesheet" href="buttons/loupe.css">`, `<link rel="stylesheet" href="buttons/look.css">`, `<link rel="stylesheet" href="buttons/picture.css">`, `<link rel="stylesheet" href="buttons/does.css">`, `<link rel="stylesheet" href="buttons/menu.css">`, `<script src="buttons/words.js" defer>`, `<script src="buttons/draft.js" defer>`, `<script src="buttons/crop.js" defer>`, `<script src="buttons/work.js" defer>`, `<script src="buttons/saves.js" defer>`, `<script src="buttons/landing.js" defer>`, `<script src="buttons/history.js" defer>`, `<script src="buttons/edits.js" defer>`, `<script src="buttons/sending.js" defer>`, `<script src="buttons/store.js" defer>`, `<script src="buttons/drawn.js" defer>`, `<script src="buttons/signs.js" defer>`, `<script src="buttons/fields.js" defer>`, `<script src="buttons/sizes.js" defer>`, `<script src="buttons/selection.js" defer>`, `<script src="buttons/drag.js" defer>`, `<script src="buttons/grid.js" defer>`, `<script src="buttons/together.js" defer>`, `<script src="buttons/cardlines.js" defer>`, `<script src="buttons/cards.js" defer>`, `<script src="buttons/offers.js" defer>`, `<script src="buttons/search.js" defer>`, `<script src="buttons/menuparts.js" defer>`, `<script src="buttons/menulines.js" defer>`, `<script src="buttons/menulist.js" defer>`, `<script src="buttons/menu.js" defer>`, `<script src="buttons/danger.js" defer>`, `<script src="buttons/live.js" defer>`, `<script src="buttons/fill.js" defer>`, `<script src="buttons/value.js" defer>`, `<script src="buttons/valuewords.js" defer>`, `<script src="buttons/shows.js" defer>`, `<script src="buttons/picture.js" defer>`, `<script src="buttons/flips.js" defer>`, `<script src="buttons/stage.js" defer>`, `<script src="buttons/icons.js" defer>`, `<script src="buttons/iconmenu.js" defer>`, `<script src="buttons/mixed.js" defer>`, `<script src="buttons/colors.js" defer>`, `<script src="buttons/iconsize.js" defer>`, `<script src="buttons/look.js" defer>`, `<script src="buttons/severallook.js" defer>`, `<script src="buttons/loupe.js" defer>`, `<script src="buttons/record.js" defer>`, `<script src="buttons/steps.js" defer>`, `<script src="buttons/does.js" defer>`, `<script src="buttons/goals.js" defer>`, `<script src="buttons/place.js" defer>`, `<script src="buttons/popupframe.js" defer>`, `<script src="buttons/popupsave.js" defer>`, `<script src="buttons/popupone.js" defer>`, `<script src="buttons/popupseveral.js" defer>`, `<script src="buttons/popup.js" defer>`, `<script src="buttons/spotmenu.js" defer>`, `<script src="buttons/commands.js" defer>`, `<script src="buttons/page.js" defer>`, `<script src="kb7buttons.js" defer>`, `<script src="settings/folders.js" defer>`, `<script src="settings/log.js" defer>`, `<script src="settings/plugins.js" defer>`, `<script src="settings/devices.js" defer>`, `<script src="settings/switch.js" defer>`, `<script src="settings/general.js" defer>`, `<script src="settings/switching.js" defer>`, `<script src="settings/page.js" defer>`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("index.html lacks %s", want)
 		}
@@ -370,8 +370,6 @@ func TestRequestsStayBusyUntilTheStateShowsThem(t *testing.T) {
 	app := page(t, "app.js")
 	for _, want := range []string{
 		"var SETTLE_MS = 15000;",
-		"function mark() {",
-		"function moved(m) {",
 		"app.noticeWait = m;",
 		"if (app.noticeRunning || app.noticeWait || working()) {",
 		"var off = !!app.noticeRunning || !!app.noticeWait || working();",
@@ -383,6 +381,7 @@ func TestRequestsStayBusyUntilTheStateShowsThem(t *testing.T) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
+	onceIn(t, "state.js", "function mark() {", "function moved(m) {")
 	js := page(t, "defaults.js")
 	for _, want := range []string{
 		"sd.wait = m;",
@@ -567,6 +566,7 @@ func TestPagesHaveSPDX(t *testing.T) {
 		"dock.css":          "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"frame.js":          "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"marks.js":          "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"state.js":          "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"tabs.js":           "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"wording.js":        "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"app.js":            "/* SPDX-License-Identifier: GPL-2.0-or-later */",
@@ -928,7 +928,6 @@ func TestProgressBarIsOnePiece(t *testing.T) {
 	app := page(t, "app.js")
 	for _, want := range []string{
 		"function progressLine(idle) {",
-		`var p = st && st.phase === "applying" ? st.progress : null;`,
 		`bar.setAttribute("role", "progressbar");`,
 		`bar.setAttribute("aria-labelledby", text.id);`,
 		`bar.setAttribute("aria-valuemin", "0");`,
@@ -946,6 +945,7 @@ func TestProgressBarIsOnePiece(t *testing.T) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
+	onceIn(t, "state.js", `var p = st && st.phase === "applying" ? st.progress : null;`)
 	if got := strings.Count(app, "progressLine("); got != 2 {
 		t.Errorf("app.js names progressLine( %d times, want 2: the function and the dialog", got)
 	}
@@ -1090,19 +1090,18 @@ func TestWorkDialogFollowsTheState(t *testing.T) {
 func TestWorkDialogWhileReloading(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
-		"function reloading() {\n    return !!app.state && app.state.reloading === true;\n  }",
 		"return (working() || reloading() || mouseWorking()) && !work.gaveUp && !app.lost;",
-		// The line has a progress only while Applying.
-		`var p = st && st.phase === "applying" ? st.progress : null;`,
 		"var off = !!app.noticeRunning || !!app.noticeWait || working();",
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
-	if got := strings.Count(app, "reloading()"); got != 3 {
-		t.Errorf("app.js has reloading() %d times, want 3: its definition, the dialog and workDevice", got)
+	if got := strings.Count(app, "reloading()"); got != 2 {
+		t.Errorf("app.js has reloading() %d times, want 2: the dialog and workDevice", got)
 	}
+	// The line has a progress only while Applying.
+	onceIn(t, "state.js", "return !!state() && state().reloading === true;", `var p = st && st.phase === "applying" ? st.progress : null;`)
 }
 
 // TestSidebarListsTheMouse keeps the G703 in the sidebar, from the devices of
@@ -1113,12 +1112,14 @@ func TestSidebarListsTheMouse(t *testing.T) {
 	app := page(t, "app.js")
 	for _, want := range []string{
 		`return deviceRow(id, deviceName(id), markOf(id));`,
-		"app.state.devices",
 		`rowOrder.movable("devices", devices.map(function (id) {`,
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
 		}
+	}
+	if !strings.Contains(page(t, "state.js"), "state().devices") {
+		t.Error("state.js lacks state().devices")
 	}
 	if strings.Contains(app, `navItem("g703"`) {
 		t.Errorf("app.js still makes the G703's sidebar item by hand")
@@ -2177,16 +2178,14 @@ func TestPagesLeaveTheProgressToTheDialog(t *testing.T) {
 func TestProgressDoesNotReadThePagesAgain(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
-		"function withoutProgress(st) {",
-		`if (k !== "progress" && k !== "status") {`,
 		"if (!readAll && before === withoutProgress(app.state)) {",
 		"renderTop();\n      drawNavStatus();\n      syncWork();\n      return;",
-		"return k === \"battery\" ? undefined : v;",
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
+	onceIn(t, "state.js", "function withoutProgress(st) {", `if (k !== "progress" && k !== "status") {`, `return k === "battery" ? undefined : v;`)
 	quiet := regexp.MustCompile(`(?s)if \(!readAll && before === withoutProgress\(app\.state\)\) \{.*?\}`).FindString(app)
 	for _, bad := range []string{"refresh", "render()"} {
 		if strings.Contains(quiet, bad) {

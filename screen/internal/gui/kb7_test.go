@@ -45,26 +45,33 @@ func TestKB7ShowsOnlyWhileListed(t *testing.T) {
 		// and a line while it lists no device at all.
 		`return deviceRow(id, deviceName(id), markOf(id));`,
 		"    if (app.state && devices.length === 0) {\n      kids.push(el(\"p\", \"nav-note\", everyDeviceOff() ? NO_DEVICES_ON : NO_DEVICES_FOUND));",
-		// Every device off is read from the modules, not from an empty
-		// sidebar.
-		"var list = app.state && Array.isArray(app.state.modules) ? app.state.modules : [];\n    return list.length > 0 && list.every(function (m) {\n      return !(m && m.on);",
-		// The KB7 is a module now, and still not drawn as one.
-		`return (id === "kb7" || moduleOf(id)) && listed(id);`,
 		// Its page, and the page the window falls back to.
 		"} else if (page === \"kb7\" && listed(\"kb7\")) {\n      out = kb7Page();",
 		// Settings as the page fallen back to opens on the tab Devices.
 		"app.page = homePage();\n    if (app.page === \"settings\") {\n      settingsPage.open(\"devices\");\n    }",
 		"goHome();\n      renderMain();\n      return;",
 		"var rows = sidebarDevices.shown();\n    return rows.indexOf(\"kb7\") >= 0 ? \"kb7\" : rows[0] || \"settings\";",
-		// The button targets.
-		"var onKB7 = str((app.state || {}).loadError) ? [] : profiles().map(",
-		"return shownDevices().filter(function (id) {\n      return id === \"kb7\" ? onKB7.length > 0 : moduleOf(id).buttons;",
 		// The status at the top: the game profile alone.
 		"} else if (!listed(\"kb7\")) {",
 		`text = str(act.name) || str((st.desktop || {}).name) || "Desktop";`,
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
+		}
+	}
+	told := inCreate(t, "state.js")
+	for _, want := range []string{
+		// Every device off is read from the modules, not from an empty
+		// sidebar.
+		"var list = state() && Array.isArray(state().modules) ? state().modules : [];\n    return list.length > 0 && list.every(function (m) {\n      return !(m && m.on);",
+		// The KB7 is a module now, and still not drawn as one.
+		`return (id === "kb7" || moduleOf(id)) && listed(id);`,
+		// The button targets.
+		"var onKB7 = str((state() || {}).loadError) ? [] : profiles().map(",
+		"return shownDevices().filter(function (id) {\n      return id === \"kb7\" ? onKB7.length > 0 : moduleOf(id).buttons;",
+	} {
+		if !strings.Contains(told, want) {
+			t.Errorf("state.js lacks %s", want)
 		}
 	}
 	// The KB7's page comes before the device modules' pages, which would
@@ -94,20 +101,22 @@ func TestKB7ShowsOnlyWhileListed(t *testing.T) {
 // TestActiveGameComesWithTheState: the window takes the active game profile
 // from the state's activeGame and does not choose the device itself.
 func TestActiveGameComesWithTheState(t *testing.T) {
-	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	app, told := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n"), inCreate(t, "state.js")
 	for _, want := range []string{
-		"var a = app.state && app.state.activeGame;",
+		"var a = state() && state().activeGame;",
 		"var f = follower();\n    var name = f ? str(f.name) : \"\";",
-		"var onDesktop = !!follower() && active < 0;",
 	} {
-		if !strings.Contains(app, want) {
-			t.Errorf("app.js lacks %s", want)
+		if !strings.Contains(told, want) {
+			t.Errorf("state.js lacks %s", want)
 		}
 	}
-	if n := strings.Count(app, "app.state.activeGame"); n != 1 {
-		t.Errorf("app.js reads the state's activeGame in %d places, want one", n)
+	if !strings.Contains(app, "var onDesktop = !!follower() && active < 0;") {
+		t.Error("app.js lacks the line for Desktop")
 	}
-	if strings.Contains(sidebarFunc(t, app, "activeGame"), "keyboard()") {
+	if n := strings.Count(told, "state().activeGame"); n != 1 || strings.Contains(app, "app.state.activeGame") {
+		t.Errorf("state.js reads the state's activeGame in %d places, want one, and app.js in none", n)
+	}
+	if strings.Contains(sidebarFunc(t, told, "activeGame"), "keyboard()") {
 		t.Error("activeGame still asks the keyboard")
 	}
 	if strings.Contains(app, "keyboard().connected && active < 0") {

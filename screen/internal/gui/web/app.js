@@ -182,6 +182,36 @@
 
   var el = window.CommanderCommon.el;
   var str = window.CommanderCommon.str;
+  var told = window.CommanderState.create({
+    str: str,
+    state: function () { return app.state; },
+    deviceName: function (id) { return deviceName(id); }
+  });
+  var profiles = told.profiles;
+  var games = told.games;
+  var keyboard = told.keyboard;
+  var device = told.device;
+  var listed = told.listed;
+  var refusedLines = told.refusedLines;
+  var unanswered = told.unanswered;
+  var moduleOf = told.moduleOf;
+  var shownDevices = told.shownDevices;
+  var everyDeviceOff = told.everyDeviceOff;
+  var activeGameId = told.activeGameId;
+  var atRest = told.atRest;
+  var mark = told.mark;
+  var moved = told.moved;
+  var gameName = told.gameName;
+  var deviceProfiles = told.deviceProfiles;
+  var buttonTargets = told.buttonTargets;
+  var follower = told.follower;
+  var gameProfileNames = told.gameProfileNames;
+  var activeGame = told.activeGame;
+  var plugins = told.plugins;
+  var progress = told.progress;
+  var withoutProgress = told.withoutProgress;
+  var reloading = told.reloading;
+  var working = told.working;
   var wording = window.CommanderWording.create({
     str: str, device: device, moduleOf: moduleOf,
     state: function () { return app.state; }
@@ -205,72 +235,8 @@
   var applyTheme = frame.applyTheme;
   var watchHeight = frame.watchHeight;
 
-  function profiles() {
-    var list = app.state && Array.isArray(app.state.profiles) ? app.state.profiles : [];
-    return list.slice().sort(function (a, b) {
-      return a.number - b.number;
-    });
-  }
-
-  function games() {
-    return app.state && Array.isArray(app.state.games) ? app.state.games : [];
-  }
-
-  function keyboard() {
-    return (app.state && app.state.keyboard) || { connected: false, profile: -1 };
-  }
-
-  // device is the entry of the state's devices with this id, or null.
-  function device(id) {
-    var list = app.state && Array.isArray(app.state.devices) ? app.state.devices : [];
-    for (var i = 0; i < list.length; i++) {
-      if (list[i] && list[i].id === id) {
-        return list[i];
-      }
-    }
-    return null;
-  }
-
-  // listed: the device with this id has an item in the sidebar, because
-  // Commander reaches it now or knows it from before. A device whose
-  // module is switched off is not in the state's devices at all.
-  function listed(id) {
-    var d = device(id);
-    return !!d && (!!d.known || !!d.connected);
-  }
-
-  function refusedLines(id) {
-    var d = device(id);
-    return d && !d.held && Array.isArray(d.refused) ? d.refused : [];
-  }
-
-  function unanswered(id) {
-    return refusedLines(id).length > 0 && device(id).unanswered === true;
-  }
-
   function mouseListed() {
     return listed("g703");
-  }
-
-  // moduleOf is the device module with this id from the state, or null:
-  // the device is not a module yet, or not built in.
-  function moduleOf(id) {
-    var list = app.state && Array.isArray(app.state.modules) ? app.state.modules : [];
-    for (var i = 0; i < list.length; i++) {
-      if (list[i] && list[i].id === id) {
-        return list[i];
-      }
-    }
-    return null;
-  }
-
-  function shownDevices() {
-    var list = app.state && Array.isArray(app.state.devices) ? app.state.devices : [];
-    return list.map(function (d) {
-      return str(d && d.id);
-    }).filter(function (id) {
-      return (id === "kb7" || moduleOf(id)) && listed(id);
-    });
   }
 
   var sidebarDevices = window.CommanderSidebarDevices.create({
@@ -302,135 +268,10 @@
     }
   }
 
-  // everyDeviceOff: Commander has device modules and each is switched off.
-  function everyDeviceOff() {
-    var list = app.state && Array.isArray(app.state.modules) ? app.state.modules : [];
-    return list.length > 0 && list.every(function (m) {
-      return !(m && m.on);
-    });
-  }
-
-  // activeGameId is the id of the game profile that is active now, as the
-  // device pages name them: a game's id, or "desktop".
-  function activeGameId() {
-    var i = activeGame();
-    return i >= 0 ? str(games()[i].id) : "desktop";
-  }
-
-  // atRest: Commander leaves the KB7 alone now, so a save puts nothing on it.
-  function atRest() {
-    return !!keyboard().rest;
-  }
-
   // How long the buttons of a request that Commander took stay busy when
   // no state shows what became of it: Commander drops a request that no
   // longer applies without a word.
   var SETTLE_MS = 15000;
-
-  // mark notes what the state says now. It is taken when a request is
-  // made, to tell later whether the state has moved since.
-  function mark() {
-    var kb = keyboard();
-    return {
-      phase: str(app.state && app.state.phase),
-      changed: !!kb.changed,
-      rest: !!kb.rest,
-      error: str(app.state && app.state.error)
-    };
-  }
-
-  // moved says whether the state shows, against the mark m, that Commander
-  // came to the request made then: it works on the keyboard or stopped
-  // using it, the notice or the rest flag changed, or an error arrived.
-  // Until then the buttons that made the request stay busy, so that it is
-  // not sent twice in the time between Commander's answer and its work.
-  function moved(m) {
-    var now = mark();
-    return now.phase === "applying" ||
-      (now.phase === "resting" && m.phase !== "resting") ||
-      now.changed !== m.changed ||
-      now.rest !== m.rest ||
-      (now.error !== "" && now.error !== m.error);
-  }
-
-  // profileLabel is the name of the KB7 profile with this number, or
-  // "Profile N" by its slot.
-  function profileLabel(n) {
-    var list = profiles();
-    for (var i = 0; i < list.length; i++) {
-      if (list[i].number === n && str(list[i].name)) {
-        return list[i].name;
-      }
-    }
-    return "Profile " + (n + 1);
-  }
-
-  function gameName(g) {
-    return str(g.name) || str(g.program) || "Game profile";
-  }
-
-  function deviceProfiles() {
-    var desk = (app.state || {}).desktop || {};
-    return [{ id: "desktop", name: str(desk.name) || "Desktop" }].concat(games().map(function (g) {
-      return { id: str(g.id), name: gameName(g) };
-    }));
-  }
-
-  // buttonTargets are the devices a button can be copied or moved to, with
-  // their game profiles, for the button editors: the KB7's profiles as its
-  // row above the grid names them, and Desktop and the game profiles of
-  // each device module with buttons that the sidebar lists.
-  function buttonTargets() {
-    var onKB7 = str((app.state || {}).loadError) ? [] : profiles().map(function (p) {
-      return { id: p.number, name: profileLabel(p.number) };
-    });
-    return shownDevices().filter(function (id) {
-      return id === "kb7" ? onKB7.length > 0 : moduleOf(id).buttons;
-    }).map(function (id) {
-      return { id: id, name: deviceName(id), profiles: id === "kb7" ? onKB7 : deviceProfiles() };
-    });
-  }
-
-  // follower is what the state says of the active game profile: the device
-  // that follows the game profiles now and the game profile's name ("" for
-  // Desktop), or null while no device follows. Commander picks the device;
-  // the window does not.
-  function follower() {
-    var a = app.state && app.state.activeGame;
-    return a && typeof a === "object" ? a : null;
-  }
-
-  // gameProfileNames are the names of the game profiles as the sidebar
-  // lists them, Desktop first, for the "Switch game profile" step.
-  function gameProfileNames() {
-    var st = app.state || {};
-    var desk = st.desktop || {};
-    var names = [str(desk.name) || "Desktop"];
-    games().forEach(function (g) {
-      if (str(g.name)) {
-        names.push(str(g.name));
-      }
-    });
-    return names;
-  }
-
-  // activeGame is the index of the game profile that is active now, as
-  // Commander reports it (the game started last, whatever a device does
-  // with it), or -1 for Desktop and while no device follows.
-  function activeGame() {
-    var f = follower();
-    var name = f ? str(f.name) : "";
-    if (!name) {
-      return -1;
-    }
-    var list = games();
-    for (var i = 0; i < list.length; i++) {
-      if (str(list[i].name) === name) {
-        return i;
-      }
-    }
-    return -1;
-  }
 
   // leads are the words in front of an error, per control.
   var leads = {
@@ -474,29 +315,6 @@
   // done. One piece draws that: the line and, under it, a bar. A stage
   // without a count gets a bar that only moves, and so does work that has
   // not said how far it is.
-
-  // progress is what the state says about the work, or null: Commander is
-  // not working on the keyboard, or the work has not said how far it is.
-  function progress() {
-    var st = app.state;
-    var p = st && st.phase === "applying" ? st.progress : null;
-    return p && typeof p === "object" && str(p.text) ? p : null;
-  }
-
-  // withoutProgress is the state as text, without what only tells how far
-  // the work is. Two states that are the same in it differ in nothing a
-  // page has to read again.
-  function withoutProgress(st) {
-    var rest = {};
-    Object.keys(st).forEach(function (k) {
-      if (k !== "progress" && k !== "status") {
-        rest[k] = st[k];
-      }
-    });
-    return JSON.stringify(rest, function (k, v) {
-      return k === "battery" ? undefined : v;
-    });
-  }
 
   // progressLine makes the line with its bar. idle is the line while
   // Commander works on the keyboard without saying how far it is. draw
@@ -805,16 +623,6 @@
       return "kb7";
     }
     return "";
-  }
-
-  // reloading: the KB7 is away because Commander reloaded its
-  // configuration, after a save here or for any other reason. Commander
-  // says so only while the keyboard was in use before and until it is back,
-  // has stopped answering, or did not come back in time; never at the
-  // start, while the KB7 is unplugged or switched off, while Commander
-  // leaves it alone, or while it is not listed.
-  function reloading() {
-    return !!app.state && app.state.reloading === true;
   }
 
   // wantWork: the dialog belongs over the page now.
@@ -2406,11 +2214,6 @@
     return true;
   }
 
-  // working: Commander works on the keyboard now.
-  function working() {
-    return !!app.state && app.state.phase === "applying";
-  }
-
   // drawNotice brings the bar up to date and says whether it shows.
   function drawNotice() {
     var kb = keyboard();
@@ -2919,15 +2722,6 @@
       }
       app.settingsError = err.message;
       render();
-    });
-  }
-
-  // plugins are the plugins Commander found, with their status, as the
-  // state says.
-  function plugins() {
-    var list = app.state && Array.isArray(app.state.plugins) ? app.state.plugins : [];
-    return list.filter(function (p) {
-      return p && typeof p === "object" && str(p.id);
     });
   }
 
