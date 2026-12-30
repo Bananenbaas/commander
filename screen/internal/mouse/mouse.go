@@ -161,8 +161,18 @@ func (o *Owner) see(err error) {
 		o.judge.Now, o.judge.Logf = o.now, o.logf
 	}
 	was := o.verdict()
-	o.judge.See(err)
-	if v := o.verdict(); v != was && o.OnVerdict != nil {
+	if errors.Is(err, ErrGHub) {
+		err = nil
+	}
+	o.judge.Weigh(err, ErrNotFound)
+	v := o.verdict()
+	if v == was {
+		return
+	}
+	if v.Refusal.Kind == device.Failed || v.Refusal.Kind == device.Silent {
+		o.logf("%v", err)
+	}
+	if o.OnVerdict != nil {
 		o.OnVerdict(v)
 	}
 }

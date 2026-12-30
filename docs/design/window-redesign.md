@@ -1149,7 +1149,9 @@ connected", on by default. Commander keeps it in `settings.toml`
 answer has it as `showDisconnected`. `web/sidebardevices.js` decides which rows show.
 
 - Only a device that isn't connected, with nothing else wrong, loses its row. `kb7Mark` and
-  `moduleMark` in `app.js` say so with `away`, from the state's fields. A device that
+  `moduleMark` in `app.js` say so with `away`, from the state's fields. The device's loop
+  tells one that fails from one that isn't there (`Judge.Weigh`), and the state has that as
+  `failed` and `unanswered`. A device that
   doesn't respond, is held by another program, has an error, or has firmware that isn't
   supported keeps its row, and so does a KB7 that isn't in use.
 - The page that is open keeps its row until another page is opened.

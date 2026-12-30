@@ -902,7 +902,7 @@
   }
 
   function savedLaterText(id) {
-    if (refusedLines(id).length) {
+    if (refusedLines(id).length || failedLines(id).length) {
       return "Saved.";
     }
     return "Saved. " + deviceAtStart(id) + " will get your changes when you connect it.";
@@ -1684,6 +1684,7 @@
   // the name in the row is cut it has the name too: "My board error".
   var NOT_RESPONDING = " not responding";
   var ERROR = " error";
+  var IN_LOG = "The reason is in the log.";
   var NOT_CONNECTED = " not connected";
   var NOT_IN_USE = " not in use by Commander";
   var CONNECTED = "connected";
@@ -1781,6 +1782,9 @@
     }
     if (d.unanswered) {
       return { kind: "alert", lines: [deviceName(str(d.id)) + NOT_RESPONDING] };
+    }
+    if (d.failed) {
+      return { kind: "alert", lines: [deviceName(str(d.id)) + ERROR, IN_LOG] };
     }
     return { kind: "off", lines: [notConnectedText(str(d.id))], away: true };
   }
@@ -2901,8 +2905,16 @@
     return notices.problem(id, refusedLines(id));
   }
 
+  function failedLines(id) {
+    var d = device(id) || {};
+    if (d.unanswered) {
+      return [noAnswerText(id)];
+    }
+    return d.failed ? ["Commander can't use " + deviceInSentence(id) + ".", IN_LOG] : [];
+  }
+
   function awayNotice(id, advice) {
-    return notices.away(id, [notConnectedText(id) + "."].concat(advice || []));
+    return notices.problem(id, failedLines(id)) || notices.away(id, [notConnectedText(id) + "."].concat(advice || []));
   }
 
   function stateNotice(id, lines, isAway) {

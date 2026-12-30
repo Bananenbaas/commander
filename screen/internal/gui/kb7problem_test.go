@@ -200,15 +200,15 @@ func TestTextsForARefusedDevice(t *testing.T) {
 		t.Skip("node is not installed")
 	}
 	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
-	src := "var app = { state: null };\n"
+	src := "var app = { state: null }, IN_LOG = \"In the log.\";\n"
 	for _, name := range []string{
 		"str", "capitalFirst", "keyboard", "device", "moduleOf", "naming", "deviceName", "deviceInSentence", "deviceAtStart", "devicePossessive",
-		"refusedLines", "unanswered", "refusedAdvice", "replugHelp", "saveFailAdvice", "againAdvice", "owedLine", "savedLaterText",
+		"refusedLines", "unanswered", "refusedAdvice", "replugHelp", "saveFailAdvice", "againAdvice", "owedLine", "noAnswerText", "failedLines", "savedLaterText",
 	} {
 		src += sidebarFunc(t, js, name)
 	}
 	src += `
-console.log(JSON.stringify([{}, { refused: ["One.", "Two."] }, { refused: ["One.", "Two."], unanswered: true }, { refused: ["One."], held: true }].map(function (d) {
+console.log(JSON.stringify([{}, { refused: ["One.", "Two."] }, { refused: ["One.", "Two."], unanswered: true }, { refused: ["One."], held: true }, { failed: true }, { unanswered: true }].map(function (d) {
   d.id = "kb7";
   d.name = "KB7";
   app.state = { devices: [d], modules: [{ id: "kb7", name: "KB7" }], keyboard: {} };
@@ -235,6 +235,8 @@ console.log(JSON.stringify([{}, { refused: ["One.", "Two."] }, { refused: ["One.
 		{"The KB7 doesn't have your changes yet.", "Saved.", "", ""},
 		{owed, "Saved.", "Two.", "Two."},
 		{owed, later, help, help},
+		{owed, "Saved.", help, help},
+		{owed, "Saved.", help, help},
 	} {
 		if !slices.Equal(got[i], want) {
 			t.Errorf("case %d: %q, want %q", i, got[i], want)

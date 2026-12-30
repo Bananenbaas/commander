@@ -6,6 +6,9 @@ is in `docs/G703.md` and `docs/design/g703-lighting.md`.
 - `Owner.OnBattery` and `Owner.OnVerdict` run while the owner holds its lock. A
   call to the owner from one of them never returns, so do that on a goroutine of
   its own.
+- `Owner.Refusal` also says that the mouse failed or doesn't answer (`device.Failed`,
+  `device.Silent`). A wireless mouse that is off gives no answer either, so a timeout after
+  the receiver was opened stays "not found".
 - `Owner.reload` is only for after a select, on a mouse that was read in onboard
   mode in the same piece of work. That includes a save that didn't change the
   lighting: a write and a select always put the lighting of the two lamps the

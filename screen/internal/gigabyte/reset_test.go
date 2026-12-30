@@ -207,7 +207,7 @@ func TestAResetThatFailsHalfwayStartsAgain(t *testing.T) {
 		b := newBench(t, moving(t, "d_led", EffectCycle), one(t, "pcie", red))
 		b.failSet = n
 		b.start()
-		b.want(1, silent)
+		b.want(1, broken)
 		b.wantLast(whole[:n]...)
 		b.failSet = 0
 		b.run(3 * time.Second)
@@ -223,7 +223,7 @@ func TestAFailureAfterTheResetWasDoneNeedsNoNewOne(t *testing.T) {
 	b.start()
 	b.failSet = 3
 	b.save()
-	b.want(2, silent)
+	b.want(2, broken)
 	b.failSet = 0
 	b.run(3 * time.Second)
 	b.want(3, inUse)
@@ -341,7 +341,7 @@ func TestEveryChangedByteOfTheResetIsRefused(t *testing.T) {
 func TestABadLookIsRefusedBeforeTheReset(t *testing.T) {
 	b := newBench(t, moving(t, "d_led", EffectCycle), ZoneLook{Zone: master(t).Zones[2], Look: Look{Effect: "wave", Brightness: 100, Speed: 3}})
 	b.start()
-	b.want(1, silent)
+	b.want(1, broken)
 	b.wantLast("cc 60")
 }
 

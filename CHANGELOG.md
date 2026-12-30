@@ -46,7 +46,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - KB7: the lighting comes back sooner after you switch profiles. Commander no longer sends the list of programs for the volume mixer again at every switch.
 - In a Windows contrast theme, you can now see whether a switch is on or off.
 - KB7: a press on the keyboard waits less long when the keyboard doesn't answer a lighting command. Commander now waits at most 0.1 seconds for an answer instead of 0.3.
-- Mountain Everest Max: when the keyboard doesn't respond, the sidebar now says so. It said that the keyboard wasn't connected.
+- DisplayPad, G703, Mountain Everest Max, and motherboard: when the device is there but Commander can't use it, the sidebar now shows a warning sign with "Error" or "Not responding". It said that the device wasn't connected.
+- G703: after you turn the mouse off and on in Settings, the sidebar no longer shows it as connected when it isn't.
 - KB7: the volume mixer on its screen shows the right system volume and the right volume of every program. The system volume could stay at 0, and the third and fourth program at 50.
 - Turning a plugin on or off after Commander couldn't read its settings could erase other plugins' switches.
 - On Windows, programs started by a plugin now end with it, so they can release its files before an update or removal.

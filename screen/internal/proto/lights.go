@@ -42,6 +42,8 @@ func IsLightAck(fr [64]byte, bank byte) bool { return fr[0] == 0x32 && fr[1] == 
 
 func IsLightLate(fr [64]byte) bool { return fr[0] == 0x32 && fr[1] == 0xff }
 
+func IsLightAnswer(fr [64]byte) bool { return fr[0] == 0x32 }
+
 func Lights11(b []byte) (*LightPayload, int, error) {
 	t, err := ParseTable11(b)
 	if err != nil {

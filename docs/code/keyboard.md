@@ -18,11 +18,18 @@ The measured times and orders are in [`../PROTOCOL.md`](../PROTOCOL.md).
   measurement is in `../PROTOCOL.md` ("Lock LED reports during a lighting stream stop
   the keyboard answering"). It is `device.LightingDeadline`, because the history has to
   call the same answers late.
-- An answer has the number of its bank and nothing of its set. After a missed
-  answer, `StreamLights` drops what comes late: at the end of that set, and before each
-  set in the second after it (`lateUntil`). Without that, an answer that comes between
-  two sets counts for the same bank of the next set. One that comes while that bank
-  waits still counts, and then the bank's own answer is dropped at the next bank.
+- An answer has the number of its bank and nothing of its set, so one that comes late
+  could count for the same bank of a later set. After a missed answer, ask `LightsReady`
+  before the next set: it says no until every missed answer has come, or until 0.4 s
+  after the last bank that missed one was written. It doesn't wait itself, so the loop
+  goes on with presses. The cost is lighting that stands still for as long as the answer
+  is late, and for 0.4 s when it never comes, as nearly all missed ones do. An answer that
+  is later than that can still count wrongly; the latest one seen in use came after 0.31 s,
+  and the longest pause in a capture, with a lock key held, was 0.9 s.
+- `StreamLights` sends the set also when `LightsReady` says no, for the last set before a
+  stop, which can't wait that long.
+- `LightsSilentFor` is how long the keyboard has answered no lighting at all. A late
+  answer ends it too.
 - A missed answer is a timeout, and `run` never opens the keyboard again for it.
 - `screen0d` in the tests is report `0x0d` as read in capture
   `59-swarm-screen-timeout-1`.

@@ -17,7 +17,11 @@ func kb7Refused(st supervisor.State) bool {
 }
 
 func (e *deviceInfo) refuse(n module.DeviceName, r device.Refusal) {
-	if r.Kind == device.NotRefused {
+	switch r.Kind {
+	case device.NotRefused:
+		return
+	case device.Failed, device.Silent:
+		e.trouble(r.Kind)
 		return
 	}
 	e.Known, e.Refused, e.Unanswered = true, module.RefusalLines(n, r), r.Kind == device.Incomplete
@@ -26,6 +30,16 @@ func (e *deviceInfo) refuse(n module.DeviceName, r device.Refusal) {
 		if e.Unanswered {
 			e.Status = "not responding"
 		}
+	}
+}
+
+func (e *deviceInfo) trouble(kind device.RefusalKind) {
+	if e.Connected || e.Held {
+		return
+	}
+	e.Known, e.Failed, e.Unanswered = true, kind == device.Failed, kind == device.Silent
+	if e.Status != "" {
+		e.Status = map[device.RefusalKind]string{device.Failed: "error", device.Silent: "not responding"}[kind]
 	}
 }
 

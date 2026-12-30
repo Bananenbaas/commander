@@ -156,6 +156,7 @@ func (s *Service) setDevice(args json.RawMessage) (any, error) {
 		if a.ID == mouse.ID {
 			s.mu.Lock()
 			s.mouseConnected, s.mouseRefusal = false, device.Refusal{}
+			s.mouseSwitches++
 			s.mu.Unlock()
 		}
 	}

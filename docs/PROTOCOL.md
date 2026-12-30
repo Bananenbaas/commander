@@ -425,9 +425,10 @@ Commander therefore sends no lighting while Scroll Lock, Num Lock or Caps Lock
 is held (it asks Windows for the state of those keys once a frame) and writes a
 set the way Swarm II does, except that it waits 100 ms for an acknowledgement
 since 2026-12-30: after 50 ms an answer hardly ever comes, and Commander does
-nothing else while it waits. An answer that comes later is dropped. A pause of
-the keyboard of 0.6 s or more can now leave a whole set without an answer, where
-that took 1.8 s; Commander then sends no lighting for 2.5 s. With that, a held Scroll Lock during a stream left
+nothing else while it waits. After a missed acknowledgement the next set waits
+until it came, at most 0.4 s, because an answer doesn't say which set it
+belongs to. After 1.8 s without any answer Commander sends no lighting for 2.5 s,
+as before. With that, a held Scroll Lock during a stream left
 the commands answered in the first tests (2026-11-29, minutes, not hours).
 
 ### Reading configuration: the selector register

@@ -145,8 +145,12 @@ to choose a game profile sets the `gameswitch.Switch`, or gets a reason here.
   going on, so one read that timed out isn't reported yet.
 - `silentDump`: one lighting set without any answer happens in passing, so two
   in a row count.
-- `frame` waits for `quiet` only after a set of which no frame was answered. A
-  set that was answered in part is followed by the next one in time, as Swarm II
-  does.
+- `frame` waits for `quiet` only once the keyboard has answered no lighting for
+  `longSilence` (1.8 s). That is how long a set without an answer took when each bank
+  waited 300 ms, so a short pause of the keyboard doesn't stop the lighting for long.
+  Until then `lightsReady` lets one set go at a time (see `LightsReady` in
+  [`keyboard.md`](keyboard.md)), and reads what was pressed before each. With a keyboard
+  that says nothing, the second set starts 1.5 s after the first, and the long rest
+  begins 0.6 s later.
 - `lockWait`: that a mixer list or a profile switch sent while a lock key is
   held does harm was never measured. They wait to be safe.
