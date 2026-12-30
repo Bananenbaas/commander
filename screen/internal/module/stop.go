@@ -81,8 +81,15 @@ func (r *Registry) carryOut(m Module, c *change, s live, wait time.Duration) {
 
 func (s live) stop(wait time.Duration, late func()) {
 	asked := time.Now()
-	if s.ask(wait) {
-		return
+	for {
+		if s.inst.Stop(max(0, wait-time.Since(asked))) {
+			return
+		}
+		left := wait - time.Since(asked)
+		if left <= 0 {
+			break
+		}
+		time.Sleep(min(askPause, left))
 	}
 	late()
 	s.logf("%s: did not stop within %v; it starts again only once it has stopped", s.name, wait)

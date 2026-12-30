@@ -11,7 +11,17 @@ import (
 
 var ErrTwice = errors.New("a device module is listed twice")
 
+type known struct {
+	Module
+	info Info
+}
+
+func (k known) Info() Info { return k.info }
+
+func know(m Module) Module { return known{m, m.Info()} }
+
 func (r *Registry) Add(m Module) error {
+	m = know(m)
 	if err := r.insert(m); err != nil {
 		return err
 	}

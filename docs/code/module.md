@@ -15,8 +15,8 @@ The design is in `docs/design/device-modules.md`.
 - No lock is held while a module starts or stops, so the registry still answers
   meanwhile and a device that hangs doesn't hold up another one. `Registry.smu` is
   only for saving the settings, and `Stop` and `Pause` don't need it.
-- `Instance.Stop` can be called again, also while it still waits. It asks only once
-  and then waits again for the same end. It returns false only after its whole wait.
+- `Instance.Stop` can be called again, also while it still waits. It doesn't stop a
+  second time, but waits again for the same end. It returns false only after its whole wait.
   A module may answer true only when nothing of it uses the device anymore.
 - `Registry.changing` has the modules that are stopping or starting, each with one
   goroutine, `carryOut`. It stops the old instance, looks whether the module should
@@ -30,11 +30,13 @@ The design is in `docs/design/device-modules.md`.
   counts at once. It makes new lists (`setModules`) and never changes the old ones, so
   a loop over `Registry.modules` needs no lock.
 - `Registry.Phase` says what a module does now. `Starting` and `Stopping` can use the
-  device, and so can `StillStopping`: its stop took longer than the wait. Only
+  device, and so can `StillStopping`: its stop took longer than the wait, and it says so the moment that wait is over. Only
   `Stopped` means that nothing of it uses the device. A module that failed to start
   is `Stopped` too, and so is an unknown id. The window doesn't show it yet.
-- `live.ask` waits a moment when a module says no before its wait is over, or asking
-  again would keep a processor busy.
+- A module that says no before its wait is over is asked again, a moment later: at once
+  would keep a processor busy.
+- The registry asks a module for its `Info` once, before it takes its lock, and keeps the
+  answer (`known`). So `Info` may ask the registry something, and it must not change.
 - `Start` and `Resume` start the modules in their order and give them `StopWait`
   together. One that takes longer goes on by itself, and the others start.
 - `Stop` and `Pause` ask every module at once and wait `wait` for all of them
