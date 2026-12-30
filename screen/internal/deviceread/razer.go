@@ -180,7 +180,7 @@ func (s *razerSession) ask(r razerRead) ([]byte, error) {
 		case !taken:
 			verdict = ", " + razerStatusName(status)
 		}
-		fmt.Fprintf(s.w, "%s try %d answer % x (%.1f ms)%s\n", line, try, ans, ms, verdict)
+		fmt.Fprintf(s.w, "%s try %d answer %s (%.1f ms)%s\n", line, try, razerAnswerText(ans, match), ms, verdict)
 		if taken {
 			return ans, nil
 		}

@@ -61,6 +61,7 @@ type session struct {
 	list  map[byte]uint16
 	order []uint16
 	size  int
+	known bool
 	allow map[uint16]bool
 	sum   []string
 	name  string
@@ -120,7 +121,7 @@ func (s *session) ask(id uint16, fn byte, params ...byte) ([]byte, error) {
 	if err != nil {
 		fmt.Fprintf(s.w, "%s error %v (%.1f ms)\n", line, err, ms)
 	} else {
-		fmt.Fprintf(s.w, "%s answer % x (%.1f ms)\n", line, r, ms)
+		fmt.Fprintf(s.w, "%s answer %s (%.1f ms)\n", line, s.answerText(id, fn, params, r), ms)
 	}
 	return r, err
 }

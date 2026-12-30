@@ -295,7 +295,7 @@ func (s *session) readOnboard() {
 		s.note("  onboard profiles (8100): memory model %d, profile format %d, macro format %d, %d profiles (%d out of the box), %d buttons, %d sectors of %d bytes",
 			desc[0], desc[1], desc[2], desc[3], desc[4], desc[5], desc[6], size)
 		if size >= readChunk && size <= maxSector {
-			s.size = size
+			s.size, s.known = size, knownProfiles(desc[0], desc[1], size)
 		}
 	}
 	if r, err := s.ask(featOnboard, 2); err == nil {
@@ -310,6 +310,11 @@ func (s *session) readOnboard() {
 	}
 	if s.size == 0 {
 		return
+	}
+	if s.known {
+		fmt.Fprintln(s.w, textNamesLeftOut)
+	} else {
+		fmt.Fprintln(s.w, textMemoryLeftOut)
 	}
 	dir, ok := s.readSector(0x0000)
 	if !ok {
