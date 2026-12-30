@@ -135,7 +135,7 @@ func TestServiceNoticeTexts(t *testing.T) {
 		if got := literals(t, "service.js", text); got != 1 {
 			t.Errorf("service.js has the text %q %d times, want 1", text, got)
 		}
-		for _, other := range []string{"displaypad.js", "mouse.js", "motherboard.js", "app.js"} {
+		for _, other := range append([]string{"displaypad.js", "mouse.js", "motherboard.js", "app.js"}, takenOut...) {
 			if text != "DisplayPad" && text != "G703" && literals(t, other, text) != 0 {
 				t.Errorf("%s has the notice's text %q", other, text)
 			}

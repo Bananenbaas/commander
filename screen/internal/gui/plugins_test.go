@@ -52,7 +52,7 @@ func TestPluginTexts(t *testing.T) {
 		}
 	}
 	for _, part := range []struct{ file, from, to string }{
-		{"app.js", "// plugins are the plugins Commander found", "function settingsPage() {"},
+		{"app.js", "// plugins are the plugins Commander found", "var settingsPage = "},
 		{"settings/plugins.js", "(function () {", "window.CommanderSettingsPlugins ="},
 		{"lightadv.js", "// signalPicker lists the signals of the plugins", "window.CommanderLightAdvanced ="},
 	} {

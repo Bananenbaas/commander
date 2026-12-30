@@ -10,7 +10,7 @@ import (
 // switchingTexts are the texts of switching game profiles, as approved in
 // docs/design/switching-game-profiles.md, by the page that shows them.
 var switchingTexts = map[string][]string{
-	"app.js": {
+	"settings/switching.js": {
 		"Switching game profiles",
 		"Device to follow",
 		"None",
@@ -46,7 +46,7 @@ func TestSwitchingTexts(t *testing.T) {
 		}
 	}
 	for _, part := range []struct{ file, from, to string }{
-		{"app.js", `// The texts of "Switching game profiles"`, "// plugins are the plugins Commander found"},
+		{"settings/switching.js", "(function () {", "window.CommanderSettingsSwitching ="},
 		{"app.js", "// gameProfileNames are the names of the game profiles", "// activeGame is the index"},
 	} {
 		src := page(t, part.file)
@@ -68,15 +68,16 @@ func TestSwitchingTexts(t *testing.T) {
 // the game profiles of the sidebar, Desktop first.
 func TestSwitchingReachesThePages(t *testing.T) {
 	for file, wants := range map[string][]string{
-		"app.js": {
-			"games: [switchingSection(s)],",
+		"settings/page.js": {"games: [switching.card(s)],"},
+		"settings/switching.js": {
 			// None, then the devices Commander offers: the KB7, whose name
 			// comes with the settings.
 			"s.followDevices",
 			`[["none", "None"]].concat(devices.map(function (d) {`,
-			"// Named as the sidebar names it, so a rename shows at once.",
 			"return [d.id, moduleOf(d.id) ? deviceName(d.id) : d.name];",
 			`saveSetting("follow", { follow: o[0] });`,
+		},
+		"app.js": {
 			`follow: "Could not save",`,
 			"atRest: atRest, targets: buttonTargets, plugins: plugins, games: gameProfileNames,",
 			"games: gameProfileNames\n",
@@ -93,9 +94,9 @@ func TestSwitchingReachesThePages(t *testing.T) {
 	}
 	// The Settings section is the one card of the tab Game profiles, after
 	// Devices and before Plugins.
-	app := page(t, "app.js")
-	dev, sw, plugins := strings.Index(app, "devices: [devices, devices && sidebarDevices.section(el, toggle)],"), strings.Index(app, "games: [switchingSection(s)],"), strings.Index(app, "plugins: pluginCards.cards(),")
+	app := page(t, "settings/page.js")
+	dev, sw, plugins := strings.Index(app, "devices: [devices, devices && api.sidebarDevices.section(el, api.toggle)],"), strings.Index(app, "games: [switching.card(s)],"), strings.Index(app, "plugins: pluginCards.cards(),")
 	if !(0 <= dev && dev < sw && sw < plugins) {
-		t.Errorf("app.js does not put Switching game profiles on its tab between Devices and Plugins")
+		t.Errorf("settings/page.js does not put Switching game profiles on its tab between Devices and Plugins")
 	}
 }

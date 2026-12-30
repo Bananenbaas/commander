@@ -20,14 +20,12 @@ func TestBatterySettingTexts(t *testing.T) {
 		"Commander's icon turns into a battery. If something is wrong, Commander's helmet icon comes back with a warning. Point to the icon to see the exact level.",
 		"Shows a battery icon next to Commander's icon. Windows hides new icons behind the arrow at first, so drag it onto the taskbar once. Point to it to see the exact level.",
 	} {
-		if got := literals(t, "app.js", text); got != 1 {
-			t.Errorf("app.js has the text %q %d times, want 1", text, got)
+		if got := literals(t, "settings/general.js", text); got != 1 {
+			t.Errorf("settings/general.js has the text %q %d times, want 1", text, got)
 		}
 	}
 	// The label of the setting itself, over Off and the devices.
-	if !strings.Contains(page(t, "app.js"), `var BATTERY_LABEL = "Battery";`) {
-		t.Error("app.js lacks the label Battery")
-	}
+	onceIn(t, "settings/general.js", `var BATTERY_LABEL = "Battery";`)
 }
 
 // TestBatterySettingIsWired keeps the setting on the Settings page after
@@ -35,9 +33,9 @@ func TestBatterySettingTexts(t *testing.T) {
 // as batteryTray, with the lead of every other setting for its error.
 func TestBatterySettingIsWired(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
-	fn := regexp.MustCompile(`(?s)\n  function batterySection\(s\) \{\n.*?\n  \}\n`).FindString(app)
+	fn := regexp.MustCompile(`(?s)\n  function batterySection\(s\) \{\n.*?\n  \}\n`).FindString(inCreate(t, "settings/general.js"))
 	if fn == "" {
-		t.Fatal("app.js has no function batterySection(s)")
+		t.Fatal("settings/general.js has no function batterySection(s)")
 	}
 	for _, want := range []string{
 		`s.batteryDevices`,
@@ -67,8 +65,8 @@ func TestBatterySettingIsWired(t *testing.T) {
 	if !strings.Contains(app, `batteryTray: "Could not save",`) {
 		t.Error("app.js has no lead for the battery setting's errors")
 	}
-	page := regexp.MustCompile(`(?s)\n  function settingsPage\(\) \{\n.*?\n  \}\n`).FindString(app)
-	theme, battery, plugins := strings.Index(page, `noteLine("theme")`), strings.Index(page, `batterySection(s)`), strings.Index(page, `pluginCards.cards()`)
+	page := settingsPageSource(t)
+	theme, battery, plugins := strings.Index(page, `general: [general, look, `), strings.Index(page, `generalCards.battery(s)`), strings.Index(page, `pluginCards.cards()`)
 	if theme < 0 || battery < theme || plugins < battery {
 		t.Errorf("Settings page order: theme %d, battery %d, plugins %d; want them in that order", theme, battery, plugins)
 	}

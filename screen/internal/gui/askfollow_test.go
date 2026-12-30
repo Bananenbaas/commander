@@ -57,13 +57,14 @@ func TestAskDialogsFollowTheState(t *testing.T) {
 		// The pages whose questions open in the dialog leave with the page.
 		"if (mousePg && !mousePg.node.isConnected) {\n      mousePg.leave();\n    }",
 		"if (defaultsTab && !defaultsTab.node.isConnected) {\n      defaultsTab.leave();\n    }",
-		"if (game && !game.node.isConnected) {\n      game.leave();\n    }\n    deviceCards.follow();",
+		"if (game && !game.node.isConnected) {\n      game.leave();\n    }\n    settingsPage.drawn();",
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
 
+	onceIn(t, "settings/page.js", "draw: draw, drawn: deviceCards.follow,")
 	devices := inCreate(t, "settings/devices.js")
 	for _, want := range []string{
 		"return { card: devicesSection, follow: followDeviceAsk };",

@@ -20,7 +20,6 @@
     updateError: "",
     page: "kb7", // "kb7", a device module's id, "desktop", "game:<id>", "new", "settings", "updates"; homePage() while it cannot show
     tab: "buttons",
-    settingsTab: "general", // the tab of the Settings page that shows
     kb7Profile: -1, // the KB7 profile the Buttons tab shows
     kb7Want: -1, // a profile just made, shown before the state lists it
     kb7Free: -1,
@@ -401,7 +400,7 @@
     app.page = "";
     app.page = homePage();
     if (app.page === "settings") {
-      app.settingsTab = "devices";
+      settingsPage.open("devices");
     }
   }
 
@@ -1763,7 +1762,7 @@
   });
 
   var attention = window.CommanderAttention.create({ call: call, el: el, svgEl: svgEl, main: main, plugins: plugins, tell: rowTips.tell,
-    atPlugins: function () { return app.page === "settings" && app.settingsTab === "plugins"; } });
+    atPlugins: function () { return app.page === "settings" && settingsPage.tab() === "plugins"; } });
 
   // deviceRow is a device's row: one button with its mark and its name.
   // The mark is part of the row, as every row's column is: clicking it is
@@ -3326,193 +3325,6 @@
     });
   }
 
-  function saveSetting(key, args) {
-    run(key, "saveSettings", args, function (result) {
-      setSettings(result);
-      setNote(key, "Saved", false);
-    });
-  }
-
-  function toggle(key, label, on, field, about) {
-    var b = el("button", "toggle");
-    b.type = "button";
-    b.setAttribute("role", "switch");
-    b.setAttribute("data-key", key);
-    b.setAttribute("aria-checked", on ? "true" : "false");
-    if (requests.isBusy(key)) {
-      b.setAttribute("aria-busy", "true");
-      b.setAttribute("aria-disabled", "true");
-    }
-    var track = el("span", "track");
-    track.appendChild(el("span", "knob"));
-    b.appendChild(track);
-    b.appendChild(el("span", "", label));
-    b.addEventListener("click", function () {
-      if (requests.isBusy(key) || !app.settings) {
-        return;
-      }
-      var args = {};
-      args[field] = !app.settings[field];
-      saveSetting(key, args);
-    });
-    var f = el("div", "field");
-    f.appendChild(about ? withHelp(b, about) : b);
-    f.appendChild(noteLine(key));
-    return f;
-  }
-
-  function withHelp(control, text) {
-    var help = window.CommanderTips.help({ key: "about:" + control.getAttribute("data-key"), name: "About this setting", text: text });
-    var row = el("div", "lkeep");
-    control.setAttribute("aria-describedby", help.id);
-    row.appendChild(control);
-    row.appendChild(help.node);
-    return row;
-  }
-
-  var BATTERY_HEADING = "System tray";
-  var BATTERY_LABEL = "Battery";
-  var BATTERY_SHOW = "Show it as";
-  var BATTERY_MAIN_NOTE = "Commander's icon turns into a battery. If something is wrong, Commander's helmet icon comes back with a warning. Point to the icon to see the exact level.";
-  var BATTERY_OWN_NOTE = "Shows a battery icon next to Commander's icon. Windows hides new icons behind the arrow at first, so drag it onto the taskbar once. Point to it to see the exact level.";
-
-  // batterySection is the block "System tray" with its setting
-  // "Battery": Off
-  // or one of the wireless devices with a battery that Commander offers. It
-  // is left out while Commander offers none and none is chosen.
-  function batterySection(s) {
-    var devices = (Array.isArray(s.batteryDevices) ? s.batteryDevices : []).filter(function (d) {
-      return d && typeof d === "object" && str(d.id) && str(d.name);
-    });
-    var chosen = str(s.batteryTray);
-    if (devices.length === 0 && !chosen) {
-      return null;
-    }
-    var sec = el("section", "section half");
-    sec.appendChild(el("h2", "", BATTERY_HEADING));
-    var card = el("div", "card");
-    card.appendChild(el("p", "label-caps", BATTERY_LABEL));
-    var seg = el("div", "seg names");
-    seg.setAttribute("role", "group");
-    seg.setAttribute("aria-label", BATTERY_LABEL);
-    seg.dataset.order = "devices";
-    if (requests.isBusy("batteryTray")) {
-      seg.setAttribute("aria-busy", "true");
-    }
-    // A device is named as the sidebar names it, so a rename shows at once;
-    // one the window has no module for keeps the name Commander gave.
-    var choices = [["", "Off"]].concat(devices.map(function (d) {
-      return [d.id, moduleOf(d.id) ? deviceName(d.id) : d.name];
-    }));
-    choices.forEach(function (o) {
-      var b = el("button", "", o[1]);
-      if (o[0]) {
-        b.title = o[1];
-      }
-      b.type = "button";
-      b.setAttribute("data-key", "batteryTray:" + (o[0] || "off"));
-      b.dataset.place = o[0];
-      b.setAttribute("aria-pressed", chosen === o[0] ? "true" : "false");
-      if (requests.isBusy("batteryTray")) {
-        b.setAttribute("aria-disabled", "true");
-      }
-      b.addEventListener("click", function () {
-        if (!requests.isBusy("batteryTray") && str(app.settings.batteryTray) !== o[0]) {
-          saveSetting("batteryTray", { batteryTray: o[0] });
-        }
-      });
-      seg.appendChild(b);
-    });
-    card.appendChild(seg);
-    if (chosen) {
-      // "Show it as": Commander's icon turns into the battery, or the
-      // battery has an icon of its own next to it.
-      var own = s.batteryOwnIcon === true;
-      card.appendChild(el("p", "pline", BATTERY_SHOW));
-      var how = el("div", "seg");
-      how.setAttribute("role", "group");
-      how.setAttribute("aria-label", BATTERY_SHOW);
-      if (requests.isBusy("batteryTray")) {
-        how.setAttribute("aria-busy", "true");
-      }
-      [[false, "Commander's icon"], [true, "Separate icon"]].forEach(function (o) {
-        var b = el("button", "", o[1]);
-        b.type = "button";
-        b.setAttribute("data-key", "batteryOwnIcon:" + (o[0] ? "own" : "commander"));
-        b.setAttribute("aria-pressed", own === o[0] ? "true" : "false");
-        if (requests.isBusy("batteryTray")) {
-          b.setAttribute("aria-disabled", "true");
-        }
-        b.addEventListener("click", function () {
-          if (!requests.isBusy("batteryTray") && (app.settings.batteryOwnIcon === true) !== o[0]) {
-            saveSetting("batteryTray", { batteryOwnIcon: o[0] });
-          }
-        });
-        how.appendChild(b);
-      });
-      card.appendChild(how);
-      card.appendChild(el("p", "note", own ? BATTERY_OWN_NOTE : BATTERY_MAIN_NOTE));
-    }
-    card.appendChild(noteLine("batteryTray"));
-    sec.appendChild(card);
-    return sec;
-  }
-
-  // The texts of "Switching game profiles", as approved in
-  // docs/design/switching-game-profiles.md.
-  var FOLLOW_EXPLAINED = "When you change the profile on the device you choose here, Commander switches your other devices to the same game profile.";
-  // In its place while Commander has no device to offer, so that None is
-  // the one choice.
-  var FOLLOW_NO_DEVICE = "None of the devices turned on in Commander has its own profiles.";
-
-  // switchingSection is the choice of the device whose own profile changes
-  // switch the game profile: none (as before) or one of the devices
-  // Commander offers for it, which are those that are switched on and have
-  // profiles of their own.
-  function switchingSection(s) {
-    var devices = (Array.isArray(s.followDevices) ? s.followDevices : []).filter(function (d) {
-      return d && typeof d === "object" && str(d.id) && str(d.name);
-    });
-    var sec = el("section", "section half");
-    sec.appendChild(el("h2", "", "Switching game profiles"));
-    var card = el("div", "card");
-    var f = el("div", "field");
-    f.appendChild(el("p", "label-caps", "Device to follow"));
-    var seg = el("div", "seg");
-    seg.setAttribute("role", "group");
-    seg.setAttribute("aria-label", "Device to follow");
-    seg.dataset.order = "devices";
-    if (requests.isBusy("follow")) {
-      seg.setAttribute("aria-busy", "true");
-    }
-    var follow = str(s.follow) || "none";
-    [["none", "None"]].concat(devices.map(function (d) {
-      // Named as the sidebar names it, so a rename shows at once.
-      return [d.id, moduleOf(d.id) ? deviceName(d.id) : d.name];
-    })).forEach(function (o) {
-      var b = el("button", "", o[1]);
-      b.type = "button";
-      b.setAttribute("data-key", "follow:" + o[0]);
-      b.dataset.place = o[0];
-      b.setAttribute("aria-pressed", follow === o[0] ? "true" : "false");
-      if (requests.isBusy("follow")) {
-        b.setAttribute("aria-disabled", "true");
-      }
-      b.addEventListener("click", function () {
-        if (!requests.isBusy("follow") && (str(app.settings.follow) || "none") !== o[0]) {
-          saveSetting("follow", { follow: o[0] });
-        }
-      });
-      seg.appendChild(b);
-    });
-    f.appendChild(seg);
-    f.appendChild(el("p", "note", devices.length > 0 ? FOLLOW_EXPLAINED : FOLLOW_NO_DEVICE));
-    f.appendChild(noteLine("follow"));
-    card.appendChild(f);
-    sec.appendChild(card);
-    return sec;
-  }
-
   // plugins are the plugins Commander found, with their status, as the
   // state says.
   function plugins() {
@@ -3529,147 +3341,16 @@
     });
   }
 
-  var settingsApi = {
+  var settingsPage = window.CommanderSettings.create({
     el: el, str: str, call: call, render: render, requests: requests, plainError: plainError, plainText: plainText,
-    names: NAMES, setSettings: setSettings, loadSettings: loadSettings, saveSetting: saveSetting, failEnd: failEnd,
-    plugins: plugins, receivePlugins: receivePlugins, pluginUpdates: window.CommanderPluginUpdates,
+    names: NAMES, moduleOf: moduleOf, head: head, tabBar: tabBar, attention: attention, sidebarDevices: sidebarDevices,
+    setSettings: setSettings, loadSettings: loadSettings, failEnd: failEnd,
+    plugins: plugins, receivePlugins: receivePlugins, pluginUpdates: window.CommanderPluginUpdates, deviceUpdates: window.CommanderDeviceUpdates,
     state: function () { return app.state; },
     settings: function () { return app.settings; },
+    settingsError: function () { return app.settingsError; },
     askDialog: function (by) { return window.CommanderGames.askDialog(by); }
-  };
-  var folderFields = window.CommanderSettingsFolders.create(settingsApi);
-  var logFields = window.CommanderSettingsLog.create(settingsApi);
-  var pluginCards = window.CommanderSettingsPlugins.create(settingsApi);
-  var deviceCards = window.CommanderSettingsDevices.create(settingsApi);
-
-  function settingsPage() {
-    var out = head("Settings");
-    var s = app.settings;
-    if (!s) {
-      var p = el("p", "note error", app.settingsError ? plainError("Could not read the settings", app.settingsError) : "Loading the settings");
-      out.push(p);
-      return out;
-    }
-
-    var general = el("section", "section half");
-    general.appendChild(el("h2", "", "General"));
-    var card = el("div", "card");
-    card.appendChild(toggle("startWithWindows", "Start with Windows", !!s.startWithWindows, "startWithWindows"));
-    card.appendChild(toggle("checkUpdates", "Check for updates automatically", !!s.checkUpdates, "checkUpdates"));
-    card.appendChild(window.CommanderDeviceUpdates.setting(s, toggle));
-    card.appendChild(toggle("autoPlugins", "Update plugins automatically", !!s.autoPlugins, "autoPlugins",
-      "Installs new versions of plugins on the Commander plugins page, but never while a game is running. You can always go back to the previous version."));
-    general.appendChild(card);
-
-    var look = el("section", "section half");
-    look.appendChild(el("h2", "", "Theme"));
-    var lc = el("div", "card");
-    var seg = el("div", "seg");
-    seg.setAttribute("role", "group");
-    seg.setAttribute("aria-label", "Theme");
-    if (requests.isBusy("theme")) {
-      seg.setAttribute("aria-busy", "true");
-    }
-    [["system", "Follow Windows"], ["light", "Light"], ["dark", "Dark"]].forEach(function (o) {
-      var b = el("button", "", o[1]);
-      b.type = "button";
-      b.setAttribute("data-key", "theme:" + o[0]);
-      b.setAttribute("aria-pressed", s.theme === o[0] ? "true" : "false");
-      if (requests.isBusy("theme")) {
-        b.setAttribute("aria-disabled", "true");
-      }
-      b.addEventListener("click", function () {
-        if (!requests.isBusy("theme") && app.settings.theme !== o[0]) {
-          saveSetting("theme", { theme: o[0] });
-        }
-      });
-      seg.appendChild(b);
-    });
-    lc.appendChild(seg);
-    lc.appendChild(noteLine("theme"));
-    look.appendChild(lc);
-
-    var files = el("section", "section");
-    files.appendChild(el("h2", "", "Files"));
-    var fc = el("div", "card");
-    fc.appendChild(folderFields.folder(s));
-    fc.appendChild(folderFields.log(s));
-    fc.appendChild(logFields.detail(s));
-    fc.appendChild(logFields.limit(s));
-    files.appendChild(fc);
-
-    // The cards of each tab, in the order they show. A card left out today
-    // (the battery while no device offers one, Devices while Commander has
-    // no device module) stays out; a tab left without cards is not shown,
-    // as the KB7's Screen tab without its script.
-    var devices = deviceCards.card();
-    var blocks = {
-      general: [general, look, batterySection(s)],
-      devices: [devices, devices && sidebarDevices.section(el, toggle)],
-      games: [switchingSection(s)],
-      plugins: pluginCards.cards(),
-      files: [files]
-    };
-    var shown = SETTINGS_TABS.filter(function (t) {
-      blocks[t.id] = blocks[t.id].filter(Boolean);
-      return blocks[t.id].length > 0;
-    });
-    if (!shown.some(function (t) {
-      return t.id === app.settingsTab;
-    })) {
-      app.settingsTab = shown[0].id;
-    }
-    // A tab whose cards hold an error note shows the problem mark after its
-    // name, so a failure is seen from the other tabs too.
-    shown = shown.map(function (t) {
-      return { id: t.id, label: t.label, problem: requests.problemIn(blocks[t.id]) };
-    });
-    // The title, the row of tabs as on a device page, then the cards of the
-    // tab that shows in rows.
-    out.push(tabBar("Settings", shown, app.settingsTab, function (id) {
-      app.settingsTab = id;
-      render();
-    }));
-    attention.pluginsTab(out[out.length - 1]);
-    var panel = settingsGrid(blocks[app.settingsTab]);
-    panel.classList.add("tabpanel");
-    panel.id = "tabpanel-Settings";
-    panel.setAttribute("role", "tabpanel");
-    panel.setAttribute("aria-labelledby", "tab-Settings-" + app.settingsTab);
-    out.push(panel);
-    return out;
-  }
-
-  // The tabs of the Settings page, in their order.
-  var SETTINGS_TABS = [
-    { id: "general", label: "General" },
-    { id: "devices", label: "Devices" },
-    { id: "games", label: "Game profiles" },
-    { id: "plugins", label: "Plugins" },
-    { id: "files", label: "Logging and files" }
-  ];
-
-  // settingsGrid puts the cards of the Settings page in rows, in the order
-  // they come, which is also the order of the focus: two short cards (class
-  // half) beside each other, every other card over the full width. A short
-  // card without a partner has the row to itself.
-  function settingsGrid(cards) {
-    var grid = el("div", "sgrid");
-    var pair = null;
-    cards.forEach(function (c) {
-      if (!c.classList.contains("half")) {
-        pair = null;
-        grid.appendChild(c);
-        return;
-      }
-      if (!pair || pair.children.length === 2) {
-        pair = el("div", "spair");
-        grid.appendChild(pair);
-      }
-      pair.appendChild(c);
-    });
-    return grid;
-  }
+  });
 
   function setUpdate(result) {
     if (result && typeof result === "object") {
@@ -3715,7 +3396,7 @@
     } else if (gameIdOf(page) !== null) {
       out = gamePage(gameIdOf(page));
     } else if (page === "settings") {
-      out = settingsPage();
+      out = settingsPage.draw();
     } else if (page === "updates") {
       out = updatesPage();
     } else if (page === "kb7" && listed("kb7")) {
@@ -3767,7 +3448,7 @@
     if (game && !game.node.isConnected) {
       game.leave();
     }
-    deviceCards.follow();
+    settingsPage.drawn();
     Object.keys(modulePgs).forEach(function (id) {
       var pg = modulePgs[id];
       if (out.indexOf(pg.node) < 0) {

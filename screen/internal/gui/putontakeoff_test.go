@@ -146,7 +146,7 @@ func TestPlaceTextsThatGo(t *testing.T) {
 			t.Errorf("app.js still has %s", gone)
 		}
 	}
-	for _, name := range []string{"games.js", "app.js", "buttons/words.js", "displaypad.js"} {
+	for _, name := range append([]string{"games.js", "app.js", "buttons/words.js", "displaypad.js"}, takenOut...) {
 		for _, gone := range []string{"(slot ", "Used by:", "No game profile uses this profile."} {
 			if strings.Contains(page(t, name), gone) {
 				t.Errorf("%s still has %q", name, gone)

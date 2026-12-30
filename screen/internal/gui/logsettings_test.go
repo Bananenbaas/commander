@@ -50,9 +50,11 @@ func TestLogSettingsTexts(t *testing.T) {
 // 2 to 128, is labeled and described, and is off while "No limit" is
 // ticked; each saves through saveSettings with the fields Commander knows.
 func TestLogSettingsWiring(t *testing.T) {
-	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	if want := "fc.appendChild(folderFields.log(s));\n    fc.appendChild(logFields.detail(s));\n    fc.appendChild(logFields.limit(s));\n    files.appendChild(fc);"; !strings.Contains(settingsPageSource(t), want) {
+		t.Errorf("settings/page.js lacks %s", want)
+	}
+	app := page(t, "app.js")
 	for _, want := range []string{
-		"fc.appendChild(folderFields.log(s));\n    fc.appendChild(logFields.detail(s));\n    fc.appendChild(logFields.limit(s));\n    files.appendChild(fc);",
 		`logDetail: "Could not save",`,
 		`logLimit: "Could not save",`,
 		`logNoLimit: "Could not save",`,

@@ -33,7 +33,19 @@ What the scripts of the window need you to know. Scripts without a section here 
 
 ## settings/devices.js
 
-- Only the KB7 has a question before it is switched off, because its lighting then changes to what is stored on it.
+- Only the KB7 has a question before it is switched off, as `docs/design/device-modules.md` has it.
 - `followDeviceAsk` runs after every redraw. It closes the question when the KB7's switch has left the page or reads Off, and holds its button while the switch is busy.
 - `setDevice` reads the settings again, because the devices offered for the battery and for "Device to follow" are those that are switched on.
 - `devicesSection` gives nothing while Commander has no device module, and the tab is left out then.
+
+## settings/page.js
+
+- `draw` gives the parts of the page as a list. A card that has nothing to offer is left out, and a tab without cards too. When the open tab is gone, the first one opens.
+- `drawn` runs after every redraw of the window, also when another page shows, so the question about the KB7 goes with the page.
+- `open` only remembers the tab; who calls it draws the page.
+- The cards are in the order of the focus. Two cards with the class `half` that follow each other share a row; one without a partner has the row to itself.
+
+## settings/general.js and settings/switching.js
+
+- `batterySection` stays while no device is offered but one is chosen, so the choice can be undone.
+- A device has the name the sidebar shows, so a new name shows at once. One without a module keeps the name Commander sends with the settings.

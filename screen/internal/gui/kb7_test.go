@@ -15,8 +15,8 @@ var kb7ModuleTexts = map[string]string{
 	"Commander stops using it, and ":                                                                                             "settings/devices.js",
 	"No devices are turned on in Commander. Turn one on in Settings.":                                                            "app.js",
 	"No devices connected yet. Devices show up here when you connect them.":                                                      "app.js",
-	"When you change the profile on the device you choose here, Commander switches your other devices to the same game profile.": "app.js",
-	"None of the devices turned on in Commander has its own profiles.":                                                           "app.js",
+	"When you change the profile on the device you choose here, Commander switches your other devices to the same game profile.": "settings/switching.js",
+	"None of the devices turned on in Commander has its own profiles.":                                                           "settings/switching.js",
 }
 
 // TestKB7ModuleTexts: each of the texts is in its script once and in no
@@ -53,7 +53,7 @@ func TestKB7ShowsOnlyWhileListed(t *testing.T) {
 		// Its page, and the page the window falls back to.
 		"} else if (page === \"kb7\" && listed(\"kb7\")) {\n      out = kb7Page();",
 		// Settings as the page fallen back to opens on the tab Devices.
-		"app.page = homePage();\n    if (app.page === \"settings\") {\n      app.settingsTab = \"devices\";\n    }",
+		"app.page = homePage();\n    if (app.page === \"settings\") {\n      settingsPage.open(\"devices\");\n    }",
 		"goHome();\n      renderMain();\n      return;",
 		"var rows = sidebarDevices.shown();\n    return rows.indexOf(\"kb7\") >= 0 ? \"kb7\" : rows[0] || \"settings\";",
 		// The button targets.
@@ -166,15 +166,8 @@ func TestKB7SwitchOffDialog(t *testing.T) {
 // Settings page whatever is switched on, with the other line under it while
 // None is the one choice.
 func TestFollowLineWithoutADevice(t *testing.T) {
-	app := page(t, "app.js")
-	for _, want := range []string{
-		"games: [switchingSection(s)],",
-		`f.appendChild(el("p", "note", devices.length > 0 ? FOLLOW_EXPLAINED : FOLLOW_NO_DEVICE));`,
-	} {
-		if !strings.Contains(app, want) {
-			t.Errorf("app.js lacks %s", want)
-		}
-	}
+	onceIn(t, "settings/page.js", "games: [switching.card(s)],")
+	onceIn(t, "settings/switching.js", `f.appendChild(el("p", "note", devices.length > 0 ? FOLLOW_EXPLAINED : FOLLOW_NO_DEVICE));`)
 }
 
 // TestNavNoteIsStyled keeps the sidebar's line a style of its own.
