@@ -6,15 +6,14 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use family_razer::{Exchange, May, News, NoSession, Session, Trouble, descriptions};
-use hid::{
-    Devices, Failure, InUse, Lease, NotAlone, NotOpened, Program, ReadOnly, ReadWrite, SendError,
-    Stop,
-};
+use family_razer::{Exchange, May, News, Session, descriptions};
+use hid::{Devices, Failure, Lease, NotAlone, Program, ReadOnly, ReadWrite, Stop};
 
 use crate::clock::Moment;
+use crate::halt::{Halt, not_opened, while_coloring, while_reading};
 use crate::job::Job;
 use crate::plan::{self, SHADES, Way};
+use crate::programs::{SERVICES, USES_THE_LIGHTS};
 use crate::report::Report;
 use crate::screen::{End, Talk};
 use crate::{Parts, Pc, notes, text};
@@ -26,55 +25,6 @@ const VERSION: &str = match option_env!("COMMANDER_VERSION") {
     None => "dev",
 };
 
-const USES_THE_LIGHTS: &[Program] = &[
-    program(
-        "Commander",
-        &["commander"],
-        &["commander-windows", "commander-devices", "commander("],
-    ),
-    program(
-        "Commander device test (commander-devicetest)",
-        &[],
-        &["commander-devicetest"],
-    ),
-    program("SignalRGB", &[], &["signalrgb"]),
-    program("OpenRGB", &[], &["openrgb"]),
-    program("iCUE", &["icue"], &[]),
-    program("Artemis", &[], &["artemis.ui"]),
-    program("Armoury Crate", &["armourycrate"], &[]),
-    program("ASUS Aura", &["lightingservice"], &[]),
-    program("Mystic Light", &["mysticlight", "ledkeeper2"], &[]),
-];
-
-const SERVICES: &[Program] = &[
-    program(
-        "Razer Synapse Service",
-        &["razersynapseservice", "razersynapseserviceprocess"],
-        &[],
-    ),
-    program("Razer Central Service", &["razercentralservice"], &[]),
-];
-
-const fn program(
-    name: &'static str,
-    exact: &'static [&'static str],
-    starts: &'static [&'static str],
-) -> Program {
-    Program {
-        name,
-        exact,
-        starts,
-    }
-}
-
-enum Halt {
-    End(End),
-    Pause { text: String, cause: String },
-    NotSet,
-    NotTaken(String),
-    Over { text: String, cause: String },
-}
-
 struct Run<'a> {
     talk: Talk<'a>,
     pc: Box<dyn Pc>,
@@ -82,12 +32,6 @@ struct Run<'a> {
     patience: Duration,
     tell: Sender<News>,
     told: Receiver<News>,
-}
-
-impl From<End> for Halt {
-    fn from(end: End) -> Self {
-        Self::End(end)
-    }
 }
 
 pub(crate) fn run(parts: Parts, out: &mut dyn Write) -> u8 {
@@ -547,76 +491,5 @@ impl Run<'_> {
         }
         self.talk.wait_to_close();
         u8::from(end.is_err() || failed.is_some())
-    }
-}
-
-fn pause(text: String, cause: String) -> Halt {
-    Halt::Pause { text, cause }
-}
-
-fn in_use(job: &Job, why: InUse) -> Halt {
-    let cause = format!("{why:?}");
-    match why {
-        InUse::Programs(names) => pause(text::running(&names), cause),
-        InUse::UnknownPrograms(_) => pause(text::UNCHECKED.into(), cause),
-        InUse::WindowsLighting => pause(text::turn_off(&job.name), cause),
-        InUse::MaybeWindowsLighting => Halt::NotSet,
-        InUse::UnknownLighting(_) => pause(text::CANT_CHECK.into(), cause),
-    }
-}
-
-fn not_opened(job: &mut Job, why: NoSession) -> Halt {
-    let name = &job.name;
-    let why = match why {
-        NoSession::Device(why) => why,
-        NoSession::Model(why) => return End::Failed(format!("{why:?}")).into(),
-    };
-    let cause = format!("{why:?}");
-    match why {
-        NotOpened::InUse(why) => in_use(job, why),
-        NotOpened::NotConnected | NotOpened::Failed(Failure::Gone) => {
-            pause(text::gone(name), cause)
-        }
-        NotOpened::TwoAlike => pause(text::two_alike(name), cause),
-        NotOpened::CannotBeRead | NotOpened::Failed(_) => pause(text::not_opened(name), cause),
-        NotOpened::OtherShape => {
-            let text = text::other_shape(name);
-            job.reason = Some("Windows shows this device differently than the test expects");
-            Halt::Over { text, cause }
-        }
-        NotOpened::AnotherDevice | NotOpened::AlreadyOpen => End::Failed(cause).into(),
-    }
-}
-
-fn while_reading(job: &mut Job, trouble: Trouble) -> Halt {
-    common(job, trouble).unwrap_or_else(|cause| {
-        job.reason = Some("the answer was unexpected");
-        Halt::Over {
-            text: text::unknown(&job.name),
-            cause,
-        }
-    })
-}
-
-fn while_coloring(job: &mut Job, trouble: Trouble) -> Halt {
-    common(job, trouble).unwrap_or_else(Halt::NotTaken)
-}
-
-fn common(job: &Job, trouble: Trouble) -> Result<Halt, String> {
-    match trouble {
-        Trouble::Send(SendError::InUse(why)) => Ok(in_use(job, why)),
-        Trouble::Send(SendError::Stopped) => Ok(End::Stopped.into()),
-        Trouble::Send(SendError::Failed(Failure::Gone)) => {
-            Ok(pause(text::gone(&job.name), "not connected".into()))
-        }
-        Trouble::Send(
-            why @ (SendError::Refused(_)
-            | SendError::OtherLength
-            | SendError::WaitTooLong
-            | SendError::TooLate),
-        ) => Ok(End::Failed(notes::send_error(&why)).into()),
-        Trouble::NoPart(part) => Ok(End::Failed(format!("no part {part}")).into()),
-        Trouble::Send(why) => Err(notes::send_error(&why)),
-        Trouble::Answer(why) => Err(text::wrong(why)),
     }
 }
