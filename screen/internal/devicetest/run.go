@@ -3,7 +3,6 @@
 package devicetest
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -333,6 +332,7 @@ func (r *runner) one(j *job, final bool) (aside bool, err error) {
 	if j.over = final || !errors.Is(err, errAside); j.over {
 		r.passOver(j)
 	}
+	goesOn := err == nil || errors.Is(err, errGivenUp)
 	switch {
 	case err == nil:
 		r.both(fmt.Sprintf(textDoneWithOne, j.name))
@@ -357,8 +357,7 @@ func (r *runner) one(j *job, final bool) (aside bool, err error) {
 	default:
 		return false, err
 	}
-	r.wayBack(j)
-	return false, nil
+	return false, r.wayBack(j, goesOn)
 }
 
 func (r *runner) pass(j *job) error {
@@ -676,7 +675,34 @@ func (r *runner) shows(j *job, z Zone) (again bool, err error) {
 		return again, err
 	}
 	j.results[j.next] = result
+	if strings.HasPrefix(result, textAnswerOther) {
+		return false, r.oneByOne(j, z, strings.TrimPrefix(result, textAnswerOther))
+	}
 	return false, nil
+}
+
+func (r *runner) oneByOne(j *job, z Zone, photo string) error {
+	var colors []string
+	for k, s := range z.Shows {
+		line := fmt.Sprintf(textStep, r.step(k), r.all, z.Name, s.Color)
+		r.say("")
+		r.say(line)
+		r.note("")
+		r.note("%s %s", r.clock(), line)
+		if err := r.show(j, s); err != nil {
+			return err
+		}
+		if s.Color == Off {
+			continue
+		}
+		a, err := r.question(colorQuestion(z.Name, s.Color))
+		if err != nil {
+			return err
+		}
+		colors = append(colors, a.Result)
+	}
+	j.results[j.next] = textAnswerOther + ": " + strings.Join(colors, ", ") + photo
+	return nil
 }
 
 func (r *runner) dark(j *job, z Zone) error {
@@ -757,7 +783,7 @@ func (r *runner) ask(z Zone) (result string, again bool, err error) {
 	question := fmt.Sprintf(textQuestion, z.Name)
 	answers := []string{
 		fmt.Sprintf(textAnswerRight, strings.Join(colors, ", ")),
-		textAnswerOther, textAnswerSome, textAnswerNone, textAnswerElse,
+		textAnswerMore, textAnswerOther, textAnswerSome, textAnswerNone, textAnswerElse,
 	}
 	shown := r.sys.Now()
 	r.say("")
@@ -784,7 +810,7 @@ func (r *runner) ask(z Zone) (result string, again bool, err error) {
 			continue
 		}
 		result = answers[rest[0]-'1']
-		more := map[string]string{textAnswerOther: textWhichColors, textAnswerSome: textWhichLights, textAnswerElse: textDescribe}[result]
+		more := map[string]string{textAnswerMore: textWhichLights, textAnswerSome: textWhichLights, textAnswerElse: textDescribe}[result]
 		if more != "" {
 			words, err := r.words(more)
 			if err != nil {
@@ -814,62 +840,6 @@ func (r *runner) words(question string) (string, error) {
 	}
 }
 
-func (r *runner) wayBack(j *job) {
-	defer r.close(j)
-	if !j.changed || j.back {
-		return
-	}
-	j.back = true
-	r.note("")
-	packets := slices.Clone(j.dev.Restore)
-	if j.dev.Back != nil {
-		packets = append(packets, j.dev.Back(j.shown)...)
-	}
-	var missing []string
-	for i, z := range j.dev.Zones {
-		if z.Before == "" || !j.touched[i] {
-			continue
-		}
-		if p, ok := j.before.packets[z.Before]; ok {
-			packets = append(packets, p)
-		} else {
-			missing = append(missing, z.Name)
-		}
-	}
-	if err := r.sendBack(j, packets); err != nil {
-		r.both(textBackNotSent)
-		r.note("Cause: %s", r.outside(err.Error()))
-	} else if len(packets) > 0 {
-		r.both(cmp.Or(j.dev.PutBack, textPutBack))
-	}
-	if len(missing) > 0 {
-		r.both(fmt.Sprintf(textNotPutBack, strings.Join(missing, ", ")))
-	}
-	r.both(j.dev.WayBack)
-}
-
-func (r *runner) sendBack(j *job, packets []Packet) error {
-	if len(packets) == 0 {
-		return nil
-	}
-	r.note("%s Old lighting back", r.clock())
-	if j.gate == nil {
-		if err := r.open(j); err != nil {
-			return err
-		}
-	}
-	var failed error
-	for _, p := range packets {
-		err := j.gate.send(p)
-		var refused *DeviceError
-		if err != nil && !errors.As(err, &refused) {
-			return err
-		}
-		failed = cmp.Or(failed, err)
-	}
-	return failed
-}
-
 func (r *runner) close(j *job) {
 	if j.gate == nil {
 		return
@@ -884,7 +854,7 @@ func (r *runner) finish(err error) int {
 	changed := false
 	r.say("")
 	for _, j := range r.jobs {
-		r.wayBack(j)
+		r.wayBack(j, false)
 		changed = changed || j.changed
 	}
 	if r.owed != nil {

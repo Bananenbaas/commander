@@ -208,14 +208,14 @@ func equal(t *testing.T, got []string, want ...[]string) {
 
 func TestSummaryComesBeforeTheReads(t *testing.T) {
 	b := newBench(t, featureDevice(), outputDevice(2, 0xe0, 353))
-	b.press("all", "", "n", "").press(zoneKeys...).press("", "", "", "", "2", "green red blue").press("stop", "n", "")
+	b.press("all", "", "n", "").press(zoneKeys...).press("", "", "", "", "3", "2", "1", "3").press("stop", "n", "")
 	b.run()
 	s := b.report.String()
 	top, _, found := strings.Cut(s, "Chosen:")
 	if !found || !strings.HasPrefix(s, "Summary\n") {
 		t.Fatalf("missing summary before the details: %s", s)
 	}
-	wants(t, "first lines", top, "Test Hub (1234:0002)", "Channel 1: nothing lit up", "Test Board (1234:0001)", "Header 1: the colors were right", "Header 2: green red blue", "Header 3: started, but not finished")
+	wants(t, "first lines", top, "Test Hub (1234:0002)", "Channel 1: nothing lit up", "Test Board (1234:0001)", "Header 1: the colors were right", "Header 2: green, red, blue", "Header 3: started, but not finished")
 	if strings.Contains(top, "report cc") || !strings.HasSuffix(s, textEnd+"\n") {
 		t.Fatal(s)
 	}
@@ -223,8 +223,8 @@ func TestSummaryComesBeforeTheReads(t *testing.T) {
 
 func TestAFullRun(t *testing.T) {
 	b := newBench(t, featureDevice(), outputDevice(2, 0xe0, 353))
-	b.press("all", "").press("", "", "", "", "5", "\t", "only half a ring").press("")
-	b.press(zoneKeys...).press("", "", "", "", "2", "Green red blue, on Jane's fans").press("", "", "", "", "1p").press("y", "")
+	b.press("all", "").press("", "", "", "", "6", "\t", "only half a ring").press("")
+	b.press(zoneKeys...).press("", "", "", "", "4", "Green red blue, on Jane's fans").press("", "", "", "", "1p").press("y", "")
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}
@@ -248,14 +248,14 @@ func TestAFullRun(t *testing.T) {
 		" Step 16 of 16: Header 3 turns off.\n",
 		" Step 4 of 16: Channel 1 turns off.\n",
 		"Answer: The right colors: red, green, blue, off\n",
-		"Answer: Other colors: Green red blue, on (name left out)'s fans\n",
+		"Answer: Only some of the lights changed: Green red blue, on (name left out)'s fans\n",
 		"Answer: The right colors: red, green, blue, off (photo taken)\n",
 		"Answer: Something else: only half a ring\n",
 		"read input report 21 03 xx xx xx xx xx xx xx xx 02 + 342 x 00\n",
 		"sent output report e0 11 + 351 x 00\n",
 		featureDevice().WayBack, textDone,
 		"Results by step\nTest Hub (1234:0002):\n  Channel 1: Something else: only half a ring\n",
-		"Test Board (1234:0001):\n  Header 1: The right colors: red, green, blue, off\n  Header 2: Other colors: ")
+		"Test Board (1234:0001):\n  Header 1: The right colors: red, green, blue, off\n  Header 2: Only some of the lights changed: ")
 	wants(t, "screen", b.out.String(), "2. Test Board (1234:0001): colors", "Up to 16 steps, about 4 minutes.", textNextDevice, featureDevice().WayBack, b.name, textShown, textClose,
 		"If you see a red light, or any light changed, press Enter.")
 	if !strings.HasSuffix(b.report.String(), "\n"+textEnd+"\n") || !strings.Contains(b.report.String(), textEndsWith) || b.held != 0 {

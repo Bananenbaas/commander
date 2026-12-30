@@ -216,6 +216,9 @@ func (j *job) highlights() []string {
 		}
 		lines = append(lines, fmt.Sprintf(textSkipped, why, strings.Join(skipped, ", ")))
 	}
+	if j.lightsBack != "" {
+		lines = append(lines, j.lightsBack)
+	}
 	return lines
 }
 

@@ -148,6 +148,7 @@ type Device struct {
 	Back            func(shown []bool) []Packet
 	PutBack         string
 	WayBack         string
+	AskBack         *AskBack
 	Watch           *Watch
 	Never           []Forbidden
 	Example         device.HIDCollection

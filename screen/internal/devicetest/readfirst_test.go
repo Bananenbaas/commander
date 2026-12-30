@@ -162,13 +162,13 @@ func TestANameThatLooksLikeAByteLeavesTheAnswersWhole(t *testing.T) {
 
 func TestTwoRazerDevicesInARow(t *testing.T) {
 	b := newBench(t, deviceOf(t, 0x1532, 0x0099), deviceOf(t, 0x1532, 0x0287))
-	b.press("all", "").press("n", "").press("n", "n", "n").press("n", "")
+	b.press("all", "").press("n", "n", "").press("n", "n", "n", "y").press("n", "")
 	if code := b.run(); code != 0 {
 		t.Errorf("code %d\n%s", code, b.out.String())
 	}
 	wants(t, "screen", b.out.String(),
-		"To get your old lighting back, unplug the mouse and plug it in again, or start Razer Synapse when the test is done.\n",
-		"To get your old lighting back, unplug the keyboard and plug it in again, or start Razer Synapse when the test is done.\n")
+		"Unplug the keyboard and plug it in again. Did your old lighting come back?\n"+textYesNoOther+"\n"+textRazerStart+"\n",
+		"Unplug the mouse and plug it in again. Did your old lighting come back?\n"+textYesNoOther+"\n\n")
 }
 
 func TestShortDevicesGoFirstAndCAMStaysClosedBriefly(t *testing.T) {

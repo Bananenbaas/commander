@@ -179,7 +179,7 @@ func TestTheSecondFormIsTriedOnceAndOnlyAfterNothing(t *testing.T) {
 	for product, second := range map[uint16]string{0x2012: form2012, 0x201f: form2020} {
 		b := nzxtBench(t, product, 64)
 		b.setup = nzxtAnswers(t, 64, " 03 00 00 00 00 00 00 13 00 00 00 00 00 13 00 00 00 00 00")
-		b.press("1", "", "n").press("", "", "", "", "3", "half of it").press("n", "", "n", "")
+		b.press("1", "", "n").press("", "", "", "", "4", "half of it").press("n", "", "n", "")
 		if code := b.run(); code != 0 {
 			t.Fatalf("%04x: code %d\n%s", product, code, b.out.String())
 		}
@@ -192,13 +192,13 @@ func TestTheSecondFormIsTriedOnceAndOnlyAfterNothing(t *testing.T) {
 
 	b := nzxtBench(t, 0x2012, 64)
 	b.setup = nzxtAnswers(t, 64, " 03 13 00 00 00 00 00 13 00 00 00 00 00 00 00 00 00 00 00")
-	b.press("1", "", "", "", "", "", "3", "half of it", "n", "", "n", "")
+	b.press("1", "", "", "", "", "", "4", "half of it", "n", "", "n", "")
 	b.run()
 	wantSent(t, b.fakes[0].Sent, 64, slices.Concat(nzxtReads, nzxtColor("01", openRGBForm), dark("02", openRGBForm))...)
 
 	b = nzxtBench(t, 0x2012, 64)
 	b.setup = nzxtAnswers(t, 64, " 03 13 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00")
-	b.press("1", "", "", "", "", "", "4p", "n", "", "n", "")
+	b.press("1", "", "", "", "", "", "5p", "n", "", "n", "")
 	b.run()
 	wantSent(t, b.fakes[0].Sent, 64, slices.Concat(nzxtReads, nzxtColor("01", openRGBForm), dark("01", form2012))...)
 }

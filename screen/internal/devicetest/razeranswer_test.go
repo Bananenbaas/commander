@@ -86,7 +86,7 @@ func TestAnAnswerToAnotherProgramStaysOut(t *testing.T) {
 			f.reads[i].Example = serial
 		}
 	}
-	b.press("1", "", "n", "n", "n", "n", "")
+	b.press("1", "", "n", "n", "n", "n", "n", "")
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}

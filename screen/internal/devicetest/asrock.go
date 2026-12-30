@@ -27,6 +27,7 @@ func asrockDevices() []Device {
 		Reads:    []Read{asrockCounts(), asrockOrder(), asrockExist()},
 		Headers:  true,
 		WayBack:  textASRockBack,
+		AskBack:  &AskBack{Ask: textOldBack, Brief: textAfterTest, IfNot: textASRockNotBack},
 		Never:    asrockNever(),
 		Example: device.HIDCollection{
 			Vendor: 0x26ce, Product: 0x01a2, Interface: -1, Number: -1, UsagePage: 0xff00, Usage: 1, InputLen: asrockLen, OutputLen: asrockLen,

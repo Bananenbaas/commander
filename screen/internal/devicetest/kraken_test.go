@@ -548,7 +548,7 @@ func TestATroubledPumpEndsTheNZXTPart(t *testing.T) {
 		"no reading": {pumpNothing, "no reading"},
 	} {
 		c := pumpBench(t, 0x300c, 64, append(bothNZXT(t), deviceOf(t, 0x1532, 0x0099))...)
-		c.press("1 2 3", "").press("n", "n", "n", "").press("").then(key2{after: 3 * time.Second, do: func() { c.answer = tt.answer }})
+		c.press("1 2 3", "").press("n", "n", "n", "n", "").press("").then(key2{after: 3 * time.Second, do: func() { c.answer = tt.answer }})
 		c.startCAM(time.Hour).press("n", "")
 		if code := c.run(); code != 0 {
 			t.Fatalf("%s: code %d\n%s", name, code, c.out.String())

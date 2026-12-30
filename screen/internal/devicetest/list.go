@@ -47,6 +47,8 @@ type job struct {
 	unnamed  bool
 	unsure   bool
 	passed   bool
+
+	lightsBack string
 }
 
 func (j *job) label() string {

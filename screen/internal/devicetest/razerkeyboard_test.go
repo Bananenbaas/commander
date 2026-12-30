@@ -155,7 +155,7 @@ func TestTheTypedKeyboardPacketsHaveTheirHashes(t *testing.T) {
 
 func TestTheBlackWidow(t *testing.T) {
 	b := keyboardBench(t)
-	b.press("1", "").press(zoneKeys...).press("n", "")
+	b.press("1", "").press(zoneKeys...).press("n", "n", "")
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}
@@ -166,7 +166,7 @@ func TestTheBlackWidow(t *testing.T) {
 	if n := b.fakes[0].Reads; n != 5 {
 		t.Errorf("%d answers read, want those of the 5 reads only", n)
 	}
-	wants(t, "screen", b.out.String(), "1. Razer BlackWidow V4 (1532:0287): colors", "unplug the keyboard and plug it in again")
+	wants(t, "screen", b.out.String(), "1. Razer BlackWidow V4 (1532:0287): colors", "Unplug the keyboard and plug it in again. Did your old lighting come back?", textRazerStart)
 	wants(t, "report", b.report.String(),
 		" Step 1 of 4: the key lighting turns red.\n", " Step 4 of 4: the key lighting turns off.\n",
 		"Version 1.3\n", "Device mode 03 00\n", "Keyboard layout 01\n", "Polling rate 4000 Hz\n", "Stored brightness of LED 05: 255 of 255\n",
@@ -175,7 +175,7 @@ func TestTheBlackWidow(t *testing.T) {
 
 func TestKeyboardStrips(t *testing.T) {
 	b := keyboardBench(t)
-	b.press("1", "").press(zoneKeys...).press("n", "")
+	b.press("1", "").press(zoneKeys...).press("n", "n", "")
 	b.run()
 	if strings.Contains(b.out.String(), "light strip") {
 		t.Error("asked about strips on the BlackWidow V4")
@@ -190,7 +190,7 @@ func TestKeyboardStrips(t *testing.T) {
 		for range count - 1 {
 			b.press(zoneKeys...)
 		}
-		b.press("n", "")
+		b.press("n", "n", "")
 		b.run()
 		wants(t, "screen", b.out.String(), "Does your keyboard have light strips on the sides?")
 		wantSent(t, b.fakes[0].Sent, 91, slices.Concat(keyboardReadPackets(), slices.Concat(keyboardSteps()[:4*count]...))...)
@@ -295,7 +295,7 @@ func TestADarkKeyboardNamesItsStoredBrightness(t *testing.T) {
 		setup(f)
 		f.reads[4].Example = summed(t, "00 02 1f 00 00 00 03 0f 84 01 05 00")
 	}
-	b.press("1", "", "n", "n", "")
+	b.press("1", "", "n", "n", "n", "")
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}

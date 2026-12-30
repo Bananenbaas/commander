@@ -65,7 +65,7 @@ func TestTheBasilisk(t *testing.T) {
 	b := razerBench(t)
 	waited := time.Duration(0)
 	b.sys.Sleep = func(d time.Duration) { waited += d }
-	b.press("1", "").press(zoneKeys...).press(zoneKeys...).press(zoneKeys...).press("n", "")
+	b.press("1", "").press(zoneKeys...).press(zoneKeys...).press(zoneKeys...).press("n", "n", "")
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}
@@ -86,7 +86,7 @@ func TestTheBasiliskWithoutReportNumbers(t *testing.T) {
 	b.cs[1].InputLen = 0
 	b.cs[1].Caps = nil
 	reads := b.reads(razerAnswers)
-	b.press("1", "").press(zoneKeys...).press(zoneKeys...).press(zoneKeys...).press("n", "")
+	b.press("1", "").press(zoneKeys...).press(zoneKeys...).press(zoneKeys...).press("n", "n", "")
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}
@@ -113,7 +113,7 @@ func TestTheBasilisksAnswersAreInTheReport(t *testing.T) {
 			f.reads[8+i].Example = summed(t, "00 05 1f 00 00 00 26 0f 03")
 		}
 	}
-	b.press("1", "", "n", "n", "n", "n", "")
+	b.press("1", "", "n", "n", "n", "n", "n", "")
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}
@@ -131,7 +131,7 @@ func TestTheBasilisksAnswersAreInTheReport(t *testing.T) {
 func TestTheBasiliskGoesOnWithoutAnswers(t *testing.T) {
 	b := razerBench(t)
 	b.setup = func(f *Fake) { f.OnGet = func([]byte) error { return fmt.Errorf("no answer") } }
-	b.press("1", "").press(zoneKeys...).press("n", "n", "n", "")
+	b.press("1", "").press(zoneKeys...).press("n", "n", "n", "n", "")
 	if code := b.run(); code != 0 || b.opened != 1 {
 		t.Fatalf("code %d, opened %d times\n%s", code, b.opened, b.out.String())
 	}

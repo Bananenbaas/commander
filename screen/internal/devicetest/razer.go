@@ -87,6 +87,7 @@ func razerBasilisk() Device {
 			stripZone(razerZonePart(textLightStrip, 2, 9, strip)),
 		},
 		WayBack: fmt.Sprintf(textRazerBack, textMouse),
+		AskBack: razerAskBack(textMouse),
 		Never:   razerNever(),
 		Example: razerExample(0x0099),
 	}
@@ -129,6 +130,7 @@ func keyboardParts(strips stripStatus) Device {
 			stripZone(razerRowsPart(textRightStrip, keyboardStripRow, keyboardStripRow, keyboardStripLEDs, keyboardStripLEDs, backlight)),
 		},
 		WayBack: fmt.Sprintf(textRazerBack, textKeyboard),
+		AskBack: razerAskBack(textKeyboard),
 		Never:   slices.Concat(razerKeyboardNever(), razerNever()),
 		Example: razerExample(blackWidowProduct),
 	}
@@ -147,6 +149,10 @@ func setStrips(d *Device, status stripStatus) {
 	} else if status == askStrips {
 		d.AskStrips = true
 	}
+}
+
+func razerAskBack(kind string) *AskBack {
+	return &AskBack{First: fmt.Sprintf(textRazerUnsaved, kind), Ask: fmt.Sprintf(textRazerUnplug, kind), Brief: textAfterUnplug, IfNot: textRazerStart}
 }
 
 func razerExample(product uint16) device.HIDCollection {

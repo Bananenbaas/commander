@@ -49,7 +49,7 @@ func TestAControllerThatNamesItsPartsIsNotAskedAbout(t *testing.T) {
 
 func TestADarkPartOfSomebodyWhoDidNotKnow(t *testing.T) {
 	b := hubBench(t, "LianLi-UNI FAN-SL-v1.8")
-	b.press("1", "", "?", "n", "maybe", "n", "", "", "", "", "4", "y", "n", "?").press(zoneKeys...).press("", "n", "")
+	b.press("1", "", "?", "n", "maybe", "n", "", "", "", "", "5", "y", "n", "?").press(zoneKeys...).press("", "n", "")
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}
