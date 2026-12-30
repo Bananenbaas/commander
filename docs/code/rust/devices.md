@@ -33,7 +33,9 @@ and stdout, see [`wire.md`](wire.md). Today it answers `hello`, `ping` and
 - The exit code is 0 after `stop` or when stdin closed, otherwise 1.
 - `alone.rs` is the place for the named object that keeps a second copy away. It
   says yes to everything now. What `claim` gives is kept until the program ends.
-- The version is `COMMANDER_DEVICES_VERSION` at the build, otherwise `dev`.
+- The version is `COMMANDER_DEVICES_VERSION` at the build, otherwise `dev`. The
+  script of the release sets it; see "The second program in a release" in
+  [`DEVELOPMENT.md`](../../DEVELOPMENT.md).
 - `--echo` is for measuring: every `ping` after `hello` also gives one `press` of
   `u1`, from another thread, as a real device would. Commander measures the time
   from `ping` to `press` with its own clock. That is there and back, so more than
@@ -51,6 +53,10 @@ pressing keys, and no function that starts a program or changes files.
 - The full list, `imports.txt`, is for the `gnu` build. The `msvc` build has other
   functions of its own C library, so it is only checked for libraries and for what
   may never be there.
+- The build for `msvc` has the C library linked in (`crt-static` in
+  `.cargo/config.toml`), so `vcruntime140.dll` isn't needed. A clean Windows doesn't
+  have it. The list in `imports.rs` still allows it; the script of the release
+  doesn't.
 - `CreateFileW` is on the list because Rust reads the program's own file to
   describe a panic, and writing to stdout is the same function as writing to a
   file. So this can't show that nothing is written. A function that is looked up

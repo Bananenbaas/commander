@@ -706,6 +706,10 @@ repository, after the release files are in `dist\`:
 ISCC /DAppVersion=0.2.0 /DAppNumVersion=0.2.0.0 /DSourceDir=<full path of dist> installer\commander.iss
 ```
 
+CI doesn't compile it, so do this before a release. Without exactly one
+`commander-devices-<version>.exe` in `dist\` the Setup isn't right: with none it isn't
+compiled, and two would both be installed.
+
 ### Comparing two versions of the window
 
 For a commit that moves or splits code of the window and should change nothing
@@ -769,30 +773,78 @@ pre-release) on a commit of `main` whose `CHANGELOG.md` has a section
 `## [X.Y.Z…] - date`. That section starts with `### Highlights`: at most
 five bullets of one line each, in plain words for users. The release notes
 are built from them; the rest of the section is the detail the notes link
-to. `.github/workflows/release.yml` then runs three jobs, so that code
+to. `.github/workflows/release.yml` then runs four jobs, so that code
 signing can slot in between them later:
 
-1. **build** (Ubuntu): tests, writes the tag into the version information,
+1. **rust** (Windows): reads the highlights, runs the Rust tests, and makes or
+   fetches the second program, `commander-devices-<version>.exe`. It then looks
+   at its size and libraries, starts it, and runs Go's test of hello, ping and
+   stop with it.
+2. **build** (Ubuntu): tests, writes the tag into the version information,
    builds the executables with the version stamped in
-   (`-X main.version=<tag>`), the device test included.
-2. **package** (Windows): installs Inno Setup 6.7.4 from a pinned URL,
+   (`-X main.version=<tag>`), the device test included. `commander.exe` also
+   gets the version and SHA-256 of the second program
+   (`-X main.devices=<version>:<SHA-256>`).
+3. **package** (Windows): checks once more that `commander.exe` names this
+   second program, installs Inno Setup 6.7.4 from a pinned URL,
    checked against the SHA-256 in the workflow (never the runner image's
    copy), compiles `Commander-Setup-<version>.exe` and builds
    `Commander-Portable-<version>.zip` with `System.IO.Compression.ZipFile`,
    which keeps the empty `config\` folder.
-3. **publish** (Ubuntu): packs the license texts into `LICENSES.zip` and
+4. **publish** (Ubuntu): packs the license texts into `LICENSES.zip` and
    the two `kb7screen` executables with `LICENSE.txt` into
    `kb7screen-cli.zip` (both flat, the Linux file with its executable
    bit), writes `SHA256SUMS.txt`, submits the files it lists to VirusTotal
    when the repository secret `VIRUSTOTAL` (a VirusTotal API key) is set,
    writes the notes and publishes the GitHub release.
 
-A release has exactly seven files: `Commander-Setup-<version>.exe`,
+A release has exactly eight files: `Commander-Setup-<version>.exe`,
 `Commander-Portable-<version>.zip`, `commander-windows-amd64.exe`,
-`commander-devicetest.exe`, `kb7screen-cli.zip`, `LICENSES.zip` and
-`SHA256SUMS.txt`. `SHA256SUMS.txt` lists the first five.
-The Setup and the portable zip carry the license texts themselves, loose,
-next to the program.
+`commander-devices-<version>.exe`, `commander-devicetest.exe`,
+`kb7screen-cli.zip`, `LICENSES.zip` and `SHA256SUMS.txt`. `SHA256SUMS.txt`
+lists the first six. The Setup and the portable zip carry the second program
+and the license texts themselves, loose, next to the program.
+
+Only the last job may write to the repository. `tests/test_workflows.py` keeps
+that, the pinned actions, the number of files and the order of the jobs.
+
+#### The second program in a release
+
+`.github/scripts/devices_file.py` does all of it (`tests/test_devices_file.py`).
+Its version is that of the release in which it last changed, so its name can have
+an older version than the release. An unchanged file ships again as it is, and its
+SHA-256 stays the same. Building it again would give other bytes.
+
+- **Which file is the old one**: that of the highest published release below the
+  tag that has exactly one.
+- **What counts as a change**: a difference with the tag in the file's name in
+  `crates/`, `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`,
+  `.cargo/config.toml` or the script itself. `LEFT_OUT_CRATES` and
+  `LEFT_OUT_FOLDERS` name what isn't in the program, such as tests. When that tag
+  isn't there, a new file is built.
+- **To force a new file**, for example after a fault in Microsoft's linker: raise
+  `BUILD_NUMBER` in the script.
+- **An old file is taken only** when `github-actions[bot]` uploaded it and its
+  `SHA256SUMS.txt`, and when its SHA-256 is right. Otherwise the job stops. Find
+  out why before you raise `BUILD_NUMBER`.
+- **When GitHub doesn't answer**, the job stops too. It never builds a new file as
+  a way out. Run it again.
+- The program may need only libraries that Windows never takes from the program's
+  own folder (`LIBRARIES`). A web page can put a file in a Downloads folder under
+  any name. That is why the C library is linked in (`crt-static` in
+  `.cargo/config.toml`). A `RUSTFLAGS` in the environment would switch that off, so
+  the script leaves it out.
+- `devices_file.py crates` compares the crates in the program with
+  `screen/THIRD-PARTY-NOTICES.txt`. A new crate, another version or another Rust
+  needs its text there.
+
+CI builds and tries the file at every push. On `main` it also says whether a release
+would ship a new file now.
+
+**When a release breaks off.** Nothing is published before the last step of the last
+job. "Re-run failed jobs" uses the same files for 7 days. "Re-run all jobs" can build
+other bytes, which is fine as long as nothing was published. When uploading breaks
+off, delete the draft by hand and run the job again.
 
 The notes come from `.github/scripts/release_notes.py` (tested in
 `tests/test_release_notes.py`): the bullets under `### Highlights`, a link
@@ -840,6 +892,15 @@ breaks updates for installed Commanders. The installer adds two more: its
 `Bananenbaas.Commander_is1` on it, and `installed_windows.go` looks for that
 key) and the run lock's mutex name `Commander-KB7`, which its `AppMutex`
 checks before it installs or uninstalls.
+
+The second program adds, from the first release that has it:
+
+- at most one file `commander-devices-<version>.exe` in a release, of at most 16 MB,
+  with its line in `SHA256SUMS.txt`
+- the form of that name, in `screen/internal/update/testdata/second-file-names.json`
+- releases stay online, because each Commander gets the file from its own release
+- no version is published twice: the first one's Commander would refuse the
+  second one's file
 
 The repository was renamed from `kb7-commander` to `commander` on 2026-11-22.
 Commanders up to v0.1.0-beta.5 ask the old name for releases and reach the

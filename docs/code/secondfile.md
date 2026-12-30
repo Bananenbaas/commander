@@ -45,6 +45,13 @@ nothing, so nothing in it can stop an update. Only quitting Commander ends both.
   is undone.
 - It takes at most 60 s and 16 MB.
 
+## In a release, the Setup and the zip
+
+`.github/scripts/devices_file.py` makes the file, or takes the unchanged one of an
+earlier release; see "The second program in a release" in
+[`DEVELOPMENT.md`](../DEVELOPMENT.md). The Setup and the zip put it beside
+`commander.exe`. A move and a removal with the Setup also take the files that are noted.
+
 ## Notes and old files
 
 - Every name is noted in the settings (`devices_files`) before the file is made, and the own
