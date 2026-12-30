@@ -289,7 +289,11 @@ fn is_busy(trouble: &Trouble) -> bool {
 
 fn tell_error(tell: &Tell, packet: &Packet, error: &SendError) {
     match error {
-        SendError::Refused(_) | SendError::OtherLength | SendError::InUse(_) => {}
+        SendError::Refused(_)
+        | SendError::OtherLength
+        | SendError::WaitTooLong
+        | SendError::TooManyInputs
+        | SendError::InUse(_) => {}
         SendError::Stopped | SendError::NoAnswer | SendError::CutShort | SendError::Failed(_) => {
             tell(Exchange {
                 packet: packet.clone(),

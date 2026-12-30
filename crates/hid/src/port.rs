@@ -22,6 +22,8 @@ pub enum NotOpened {
 pub enum SendError {
     Refused(Refused),
     OtherLength,
+    WaitTooLong,
+    TooManyInputs,
     Stopped,
     InUse(InUse),
     NoAnswer,

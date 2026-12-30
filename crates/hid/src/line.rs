@@ -79,6 +79,7 @@ impl Line {
         };
         self.transfer(answer, course)
     }
+
     pub fn send(&mut self, packet: &Packet, course: Course) -> Result<(), SendError> {
         self.may_go(packet, course)?;
         let bytes = packet.bytes().to_vec();
@@ -110,11 +111,14 @@ impl Line {
         if length == 0 || packet.bytes().len() != usize::from(length) {
             return Err(SendError::OtherLength);
         }
+        for wait in [self.pace.pause, self.pace.within] {
+            ends(wait)?;
+        }
         self.go_on(course)
     }
 
     fn forget_old_inputs(&mut self, course: Course) -> Result<(), SendError> {
-        for _ in 0..MOST_OLD_INPUTS {
+        for _ in 0..=MOST_OLD_INPUTS {
             let read = self.input();
             match self.run(read, Instant::now(), course) {
                 Ok(_) => {}
@@ -122,7 +126,7 @@ impl Line {
                 Err(other) => return Err(other),
             }
         }
-        Ok(())
+        Err(SendError::TooManyInputs)
     }
 
     fn input(&self) -> Transfer {
@@ -132,7 +136,7 @@ impl Line {
     }
 
     fn transfer(&mut self, transfer: Transfer, course: Course) -> Result<Vec<u8>, SendError> {
-        self.run(transfer, Instant::now() + self.pace.within, course)
+        self.run(transfer, ends(self.pace.within)?, course)
     }
 
     fn run(
@@ -146,6 +150,11 @@ impl Line {
         };
         run(&mut **handle, transfer, until, course, &self.stop)
     }
+}
+
+fn ends(wait: Duration) -> Result<Instant, SendError> {
+    let end = Instant::now().checked_add(wait);
+    end.ok_or(SendError::WaitTooLong)
 }
 
 impl Drop for Line {

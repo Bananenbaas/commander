@@ -596,9 +596,9 @@ fn common(job: &Job, trouble: Trouble) -> Result<Halt, String> {
         Trouble::Send(SendError::Failed(Failure::Gone)) => {
             Ok(pause(text::gone(&job.name), "not connected".into()))
         }
-        Trouble::Send(why @ (SendError::Refused(_) | SendError::OtherLength)) => {
-            Ok(End::Failed(notes::send_error(&why)).into())
-        }
+        Trouble::Send(
+            why @ (SendError::Refused(_) | SendError::OtherLength | SendError::WaitTooLong),
+        ) => Ok(End::Failed(notes::send_error(&why)).into()),
         Trouble::NoPart(part) => Ok(End::Failed(format!("no part {part}")).into()),
         Trouble::Send(why) => Err(notes::send_error(&why)),
         Trouble::Answer(why) => Err(text::wrong(why)),

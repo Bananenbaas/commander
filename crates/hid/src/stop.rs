@@ -58,10 +58,10 @@ impl Stop {
     }
 
     pub(crate) fn pause(&self, length: Duration, course: Course) {
-        let until = Instant::now() + length;
+        let start = Instant::now();
         let mut state = self.state();
         while course == Course::ToTheEnd || !state.stopped {
-            let left = until.saturating_duration_since(Instant::now());
+            let left = length.saturating_sub(start.elapsed());
             if left.is_zero() {
                 return;
             }

@@ -76,6 +76,8 @@ pub(crate) fn send_error(error: &SendError) -> String {
     match error {
         SendError::Refused(why) => format!("not sent, {why:?}"),
         SendError::OtherLength => "not sent, another length".into(),
+        SendError::WaitTooLong => "not sent, the wait is too long".into(),
+        SendError::TooManyInputs => "not sent, the device keeps sending".into(),
         SendError::Stopped => "stopped".into(),
         SendError::InUse(why) => format!("not sent, {why:?}"),
         SendError::NoAnswer => "no answer".into(),

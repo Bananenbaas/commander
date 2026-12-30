@@ -174,6 +174,39 @@ fn a_question_in_an_output_report_is_answered_by_an_input_report() {
 }
 
 #[test]
+fn a_device_that_said_too_much_before_the_question_is_not_asked() {
+    for (old, answer, sent) in [
+        (64, SendError::NoAnswer, 1),
+        (65, SendError::TooManyInputs, 0),
+    ] {
+        let pretend = deck();
+        (0..old).for_each(|_| pretend.says(&[1, 0, 0, 0]));
+        let mut line = line(&pretend, SHORT, &Stop::new());
+        assert_eq!(line.ask(&output(), Course::MayStop), Err(answer));
+        assert_eq!(pretend.sent().len(), sent, "{old}");
+    }
+}
+
+#[test]
+fn a_wait_that_no_clock_can_hold_sends_nothing() {
+    let long = Duration::MAX;
+    for (pause, within) in [(Duration::ZERO, long), (long, SHORT), (long, long)] {
+        let pretend = deck();
+        let pace = Pace { pause, within };
+        let (handle, reports) = (pretend.handle().unwrap(), pretend.reports());
+        let mut line = Line::new(handle, reports, pace, &Stop::new());
+        for course in [Course::MayStop, Course::ToTheEnd] {
+            for packet in [output(), feature()] {
+                let refused = SendError::WaitTooLong;
+                assert_eq!(line.send(&packet, course), Err(refused.clone()));
+                assert_eq!(line.ask(&packet, course), Err(refused));
+            }
+        }
+        assert_eq!(pretend.steps(), 0);
+    }
+}
+
+#[test]
 fn a_question_that_nobody_answers_ends_at_the_deadline() {
     let pretend = deck();
     let mut line = line(&pretend, SHORT, &Stop::new());

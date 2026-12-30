@@ -115,7 +115,8 @@ the lease are kept. The thread itself can't say anything while it is in there, s
 writes it in its report.
 
 A question in an output report is answered by the first input report after it.
-Input reports from before the question are thrown away first.
+Input reports from before the question are thrown away first. If more than 64 of
+them come, the question isn't sent, as an old one could pass for its answer.
 
 ## The border
 
