@@ -18,21 +18,14 @@ func boardReader(c device.HIDCollection) (Device, bool) {
 		d.Name = "ASUS motherboard"
 		d.Match = auraCollection
 		d.Intro = textASUSRead
-		d.Programs = []Program{
-			{Name: "Armoury Crate", Prefixes: []string{"armourycrate", "armourysocketserver"}},
-			{Name: "ASUS Aura", Exact: []string{"lightingservice", "auraservice", "aura"}},
-		}
+		d.Programs = asusPrograms
 		d.Reads = auraReads(c.Product)
 	case mysticCollection(c):
 		d.Name = "MSI motherboard"
 		d.Match = func(other device.HIDCollection) bool {
 			return other.FeatureLen == c.FeatureLen && mysticCollection(other)
 		}
-		d.Programs = []Program{
-			{Name: "MSI Center", Exact: []string{"msi.center", "msicenter", "msi.centralserver", "msi_central_service"}},
-			{Name: "Mystic Light", Exact: []string{"mystic_light", "mysticlight", "ledkeeper2"}},
-			{Name: "Dragon Center", Exact: []string{"dragoncenter", "dragoncenter_service"}},
-		}
+		d.Programs = msiPrograms
 		d.Intro = textMSIRead
 		d.Reads = []Read{mysticRead(c.FeatureLen)}
 	default:
@@ -70,8 +63,8 @@ func (j *job) board(maker string) {
 			continue
 		}
 		j.dev, j.path, j.before = d, c.Path, newBefore()
-		if j.name == j.ids || strings.EqualFold(j.name, "HID Device") {
-			j.name = d.Name
+		if j.unnamed {
+			j.name, j.unnamed = d.Name, false
 		}
 		return
 	}

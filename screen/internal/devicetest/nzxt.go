@@ -20,6 +20,7 @@ const (
 	nzxtIDsAt              = 15
 	nzxtAccessories        = 6
 	nzxtChannelsMax        = 6
+	nzxtDuo                = 0x15
 )
 
 var (
@@ -117,6 +118,9 @@ func nzxtConnected(channels int) Read {
 				ids := textNoAccessory
 				if found := nzxtOn(a, c); len(found) > 0 {
 					ids = fmt.Sprintf("% x", found)
+					if bytes.IndexByte(found, nzxtDuo) >= 0 {
+						ids += textAccessoryDuo
+					}
 				}
 				parts[c] = fmt.Sprintf(textConnectedPart, c+1, ids)
 			}

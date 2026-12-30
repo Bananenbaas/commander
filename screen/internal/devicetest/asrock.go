@@ -23,7 +23,7 @@ const (
 func asrockDevices() []Device {
 	d := Device{
 		Name: textASRock, Vendor: 0x26ce, Product: 0x01a2,
-		Programs: []Program{{Name: "ASRock Polychrome", Prefixes: []string{"asrpolychrome", "asrrgbled"}}},
+		Programs: asrockPrograms,
 		Reads:    []Read{asrockCounts(), asrockOrder(), asrockExist()},
 		Channels: 4, Headers: true,
 		WayBack: textASRockBack,

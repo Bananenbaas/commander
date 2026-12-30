@@ -26,14 +26,10 @@ func auraReads(product uint16) []Read {
 			Name: "lighting table", Ask: outputPacket(0xec, 0xb0), Answer: inputPacket(0xec, 0x30),
 			Example: table, Mask: []Span{{From: 2, To: 4}, {From: 64, To: 65}},
 			Facts: func(a []byte) []string {
-				lines := []string{fmt.Sprintf("addressable headers: %d", a[6])}
+				lines := []string{fmt.Sprintf("addressable headers: %d", a[6]) + textOwnLights}
 				switch product {
 				case 0x18f3, 0x1939, 0x1aa6, 0x1bed, 0x19af:
-					leds, headers := a[0x1f], a[0x21]
-					if headers > leds {
-						headers = 0
-					}
-					lines = append(lines, fmt.Sprintf("LEDs including RGB headers: %d", leds), fmt.Sprintf("RGB headers: %d", headers))
+					lines = append(lines, fmt.Sprintf("LEDs including RGB headers: %d", a[0x1f]), fmt.Sprintf("RGB headers: %d", a[0x21]))
 				}
 				return lines
 			},

@@ -256,7 +256,7 @@ func (r *runner) openWatched(w *watching) (opened bool, err error) {
 			w.open = append(w.open, o)
 			if w.first[c.Path] == nil {
 				r.note("%s Watching the %s (%04x:%04x)", r.clock(), d.Name, d.Vendor, d.Product)
-				for _, l := range collectionLines(c) {
+				for _, l := range r.listOnce(c) {
 					r.note("%s", l)
 				}
 			}

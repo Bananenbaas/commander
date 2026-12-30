@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/device"
-	"github.com/Bananenbaas/commander/screen/internal/procs"
 	"github.com/Bananenbaas/commander/screen/internal/streamdeck"
 )
 
@@ -40,7 +39,7 @@ func streamDeckDevices() []Device {
 			_, _, ok := streamdeck.Collection([]device.HIDCollection{c})
 			return ok && c.OutputLen == streamdeck.OutputLen && c.InputLen >= streamdeck.KeyReportLen
 		},
-		Programs: []Program{{Name: textDeckSoftware, Exact: deckPrograms()}},
+		Programs: deckPrograms,
 		Ready:    deckReady,
 		Does:     textDeckDoes,
 		Intro:    textDeckIntro,
@@ -79,14 +78,6 @@ func streamDeckDevices() []Device {
 		})
 	}
 	return []Device{d}
-}
-
-func deckPrograms() []string {
-	var out []string
-	for _, name := range procs.StreamDeck {
-		out = append(out, strings.ToLower(strings.TrimSuffix(name, ".exe")))
-	}
-	return out
 }
 
 func deckReady(a Answers) error {

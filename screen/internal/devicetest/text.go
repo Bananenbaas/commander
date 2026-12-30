@@ -123,6 +123,15 @@ const (
 	textMaybeOn   = "Dynamic Lighting in Windows may be on for the %s. Make sure it's off in Windows Settings > Personalization > Dynamic Lighting. Then press Enter. If Windows Settings doesn't have that page, just press Enter."
 	textCantCheck = "The test couldn't check whether Dynamic Lighting is on in Windows, so nothing is sent. Press Enter to try again."
 
+	textNoName       = "Device without a name"
+	textBrand        = "What are the brand and model of this device? Type them and press Enter. If you don't know, type ? and press Enter."
+	textNotChosen    = "Connected, but not chosen: %d"
+	textOffList      = "Left off the list, because they aren't gaming devices: %d"
+	textThrough      = "The %s is connected through the %s (%s)."
+	textRazerName    = "RzVirt_01 is a name that Razer's software uses. It isn't the name of the device."
+	textOwnLights    = " (this count may include the board's own lights)"
+	textAccessoryDuo = " (15 is an F120 RGB Duo fan)"
+
 	textWindowsName     = "Windows calls it: %s"
 	textWindowsLighting = "Dynamic Lighting in Windows: %s for all devices, %s for this one"
 	textNotOffered      = "Dynamic Lighting in Windows: not offered by this device"

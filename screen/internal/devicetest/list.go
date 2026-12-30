@@ -40,6 +40,8 @@ type job struct {
 	reason   string
 	brief    map[int]string
 	keys     map[string]int
+	receiver bool
+	unnamed  bool
 }
 
 func (j *job) label() string {
@@ -79,14 +81,13 @@ func (sys System) jobsFrom(cs []device.HIDCollection) []*job {
 	var colors, reads []*job
 	for _, k := range order {
 		group := groups[k]
-		ids := fmt.Sprintf("%04x:%04x", k.vendor, k.product)
-		plain := &job{name: cmp.Or(hidePersonal(nameOf(group), sys.Personal), ids), ids: ids, group: group}
+		plain := sys.plainJob(group)
 		found := false
 		for _, d := range sys.Devices {
 			if !d.is(group[0]) {
 				continue
 			}
-			plain.name = d.Name
+			plain.name, plain.unnamed = d.Name, false
 			for _, c := range group {
 				if !d.named(c, group) {
 					plain.why = d.OtherName
@@ -100,7 +101,7 @@ func (sys System) jobsFrom(cs []device.HIDCollection) []*job {
 					continue
 				}
 				found = true
-				j := &job{dev: d, color: true, name: d.Name, ids: ids, group: group, path: c.Path, answers: Answers{}, before: newBefore(), touched: make([]bool, len(d.Zones)), shown: make([]bool, len(d.Zones)), results: make([]string, len(d.Zones))}
+				j := &job{dev: d, color: true, name: d.Name, ids: plain.ids, group: group, path: c.Path, answers: Answers{}, before: newBefore(), touched: make([]bool, len(d.Zones)), shown: make([]bool, len(d.Zones)), results: make([]string, len(d.Zones))}
 				for i := range j.results {
 					j.results[i] = textNotTested
 				}
@@ -135,6 +136,7 @@ func (sys System) jobsFrom(cs []device.HIDCollection) []*job {
 	})
 	slices.SortStableFunc(reads, byName)
 	number(colors)
+	number(reads)
 	return append(colors, reads...)
 }
 

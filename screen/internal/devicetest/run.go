@@ -83,10 +83,11 @@ type runner struct {
 	needed   map[*Watch]bool
 	seen     map[*Watch]map[string]string
 	still    []*Watch
+	listed   map[string]bool
 }
 
 func Run(ctx context.Context, sys System) int {
-	r := &runner{ctx: ctx, sys: sys, rep: &report{}, lost: map[*Watch]bool{}, needed: map[*Watch]bool{}, seen: map[*Watch]map[string]string{}}
+	r := &runner{ctx: ctx, sys: sys, rep: &report{}, lost: map[*Watch]bool{}, needed: map[*Watch]bool{}, seen: map[*Watch]map[string]string{}, listed: map[string]bool{}}
 	r.say(textTitle)
 	if sys.Dry {
 		r.say(textDry)
@@ -233,7 +234,8 @@ func (r *runner) choose() error {
 		r.note("Cause: %s", r.outside(err.Error()))
 		return errNotFound
 	}
-	all := r.sys.jobsFrom(readable(cs))
+	list, left := gamingDevices(readable(cs))
+	all := r.sys.jobsFrom(list)
 	if len(all) == 0 {
 		r.both(textNoDevices)
 		return errNotFound
@@ -256,6 +258,9 @@ func (r *runner) choose() error {
 		}
 		text = fmt.Sprintf(textRange, len(all))
 	}
+	if err := r.askNames(); err != nil {
+		return err
+	}
 	r.running()
 	colors := 0
 	for _, j := range r.jobs {
@@ -266,6 +271,10 @@ func (r *runner) choose() error {
 			colors++
 		}
 		r.note("Chosen: %s, %s", j.label(), j.kind())
+	}
+	r.note(textNotChosen, len(all)-len(r.jobs))
+	if left > 0 {
+		r.note(textOffList, left)
 	}
 	total := r.total()
 	if total == 0 {
@@ -288,21 +297,20 @@ func (r *runner) describe(j *job) {
 	r.note("Device %s, release %04x", j.label(), j.group[0].Release)
 	if names := windowsNames(j.group); names != "" {
 		r.note(textWindowsName, r.outside(names))
+		if strings.Contains(names, "RzVirt_") {
+			r.note("%s", textRazerName)
+		}
 	}
 	r.note("What Windows lists for it (nothing is sent for this):")
 	for _, c := range j.group {
-		for _, l := range collectionLines(c) {
+		for _, l := range r.listOnce(c) {
 			r.note("%s", l)
 		}
 	}
 	for _, l := range r.windowsLightingLines(j) {
 		r.note("%s", l)
 	}
-	if names, err := r.running(); err == nil {
-		if found := programsIn(names, j.dev.Background); len(found) > 0 {
-			r.note(textAlsoRunning, strings.Join(found, ", "))
-		}
-	}
+	r.alsoRunning(j)
 }
 
 func (r *runner) begin(j *job) {

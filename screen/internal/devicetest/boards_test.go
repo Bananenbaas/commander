@@ -549,7 +549,7 @@ func TestASUSCountsAndName(t *testing.T) {
 	copy(a[2:], "AURA\x00private")
 	wants(t, "name", strings.Join(d.Reads[0].Facts(a), "\n"), "firmware: AURA")
 	a[1], a[6], a[0x1f], a[0x21] = 0x30, 1, 2, 3
-	wants(t, "table", strings.Join(d.Reads[1].Facts(a), "\n"), "addressable headers: 1", "LEDs including RGB headers: 2", "RGB headers: 0")
+	wants(t, "table", strings.Join(d.Reads[1].Facts(a), "\n"), "addressable headers: 1", "LEDs including RGB headers: 2", "RGB headers: 3")
 }
 
 func TestMSISettings(t *testing.T) {
@@ -643,6 +643,7 @@ func TestASUSRejectedInput(t *testing.T) {
 
 func TestBoardNeedsAKnownMaker(t *testing.T) {
 	for _, c := range []device.HIDCollection{auraExample(0x18f3), mysticExample(162), sharedMystic()} {
+		c.Name = "A board"
 		b := boardBench(t, c)
 		b.sys.BoardMaker = ""
 		opened := b.reads(nil)
@@ -656,6 +657,7 @@ func TestBoardNeedsAKnownMaker(t *testing.T) {
 func TestBoardMaker(t *testing.T) {
 	for _, c := range []device.HIDCollection{auraExample(0x18f3), mysticExample(162), sharedMystic()} {
 		for _, maker := range []string{"ASUS", " ASUSTeK COMPUTER INC. ", "Micro-Star International Co., Ltd.", "msi", "Other", "Not MSI", "ASUStek Mouse"} {
+			c.Name = "A board"
 			b := boardBench(t, c)
 			b.sys.BoardMaker = maker
 			opened := b.reads(nil)
