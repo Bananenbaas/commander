@@ -30,8 +30,10 @@ There is no lock. `Now` and `Status` read an atomic value that only that gorouti
 rule goes in the core, and never in a goroutine.
 
 What is due is never stored: `core.next` works it out from the state, for the timer and
-for the work itself. When the timer goes off, what came in before it goes first.
-So an answer that was there in time isn't late, also after the PC slept.
+for the work itself. When the timer goes off, what is in the channel by then goes first. So
+an answer that is in the channel isn't late, also after the PC slept. The channel holds 64
+things. An answer behind more than that, or one that is still in the pipe, can count as late
+although the program wrote it in time.
 
 ## The search
 
