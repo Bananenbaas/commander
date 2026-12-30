@@ -57,7 +57,6 @@ pub(crate) fn run(parts: Parts, out: &mut dyn Write) -> u8 {
         let _line = input.next();
         return 1;
     };
-    say(text::INTRO);
     let report = Report::on(paper);
     let (tell, told) = channel();
     let mut run = Run {
@@ -68,6 +67,7 @@ pub(crate) fn run(parts: Parts, out: &mut dyn Write) -> u8 {
         tell,
         told,
     };
+    run.talk.say(text::INTRO);
     run.talk.note(&format!("{} {VERSION}", text::TITLE));
     run.talk.note(&format!("Date {}", now.for_a_reader()));
     run.talk.note(text::BYTES);

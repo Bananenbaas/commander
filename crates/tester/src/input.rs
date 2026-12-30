@@ -43,6 +43,7 @@ impl Typed {
                     return;
                 }
             }
+            stop.stop();
         });
         Self(told)
     }
@@ -56,7 +57,7 @@ impl Input for Typed {
 
 #[cfg(test)]
 mod tests {
-    use std::io::Cursor;
+    use std::io::{self, BufReader, Cursor, Read};
 
     use super::*;
 
@@ -68,7 +69,27 @@ mod tests {
             .map(|line| line.text)
             .collect();
         assert_eq!(lines, ["1", "", "a \u{fffd} b", "last"]);
-        assert!(!stop.is_stopped());
+        assert!(stop.is_stopped());
+    }
+
+    struct Breaks(Cursor<&'static str>);
+
+    impl Read for Breaks {
+        fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
+            match self.0.read(into)? {
+                0 => Err(io::ErrorKind::BrokenPipe.into()),
+                read => Ok(read),
+            }
+        }
+    }
+
+    #[test]
+    fn an_input_that_fails_is_a_stop_too() {
+        let stop = Stop::new();
+        let mut typed = Typed::from(BufReader::new(Breaks(Cursor::new("1\n"))), &stop);
+        assert_eq!(typed.next().map(|line| line.text), Some("1".into()));
+        assert!(typed.next().is_none());
+        assert!(stop.is_stopped());
     }
 
     #[test]

@@ -48,7 +48,11 @@ impl<'a> Talk<'a> {
     }
 
     pub(crate) fn say(&mut self, text: &str) {
-        let _written = writeln!(self.out, "{text}");
+        let shown = writeln!(self.out, "{text}").and_then(|()| self.out.flush());
+        if shown.is_err() {
+            self.closed = true;
+            self.stop.stop();
+        }
     }
 
     pub(crate) fn note(&mut self, text: &str) {
@@ -106,8 +110,8 @@ impl<'a> Talk<'a> {
         text: &str,
         lit_since: Option<Instant>,
     ) -> Result<bool, End> {
-        let shown = Instant::now();
         self.say(text);
+        let shown = Instant::now();
         loop {
             let line = self.line(shown)?;
             if lit_since.is_some_and(|since| line.at < since + LOOK_FOR) {
@@ -123,8 +127,8 @@ impl<'a> Talk<'a> {
     }
 
     pub(crate) fn number(&mut self, first: &str, count: usize) -> Result<usize, End> {
-        let shown = Instant::now();
         self.say(first);
+        let shown = Instant::now();
         loop {
             let typed = self.line(shown)?.text;
             let number = typed.parse().ok();
@@ -136,9 +140,9 @@ impl<'a> Talk<'a> {
     }
 
     pub(crate) fn words(&mut self, text: &str) -> Result<String, End> {
-        let shown = Instant::now();
         loop {
             self.say(text);
+            let shown = Instant::now();
             let typed = self.line(shown)?.text;
             let kept = hide::typed(&typed, &self.names);
             if !kept.is_empty() {
@@ -148,8 +152,8 @@ impl<'a> Talk<'a> {
     }
 
     pub(crate) fn answer(&mut self, text: &str) -> Result<String, End> {
-        let shown = Instant::now();
         self.say(text);
+        let shown = Instant::now();
         Ok(self.line(shown)?.text.to_lowercase())
     }
 
@@ -232,6 +236,69 @@ mod tests {
             let mut talk = Talk::new(&mut out, input, Vec::new(), &Stop::new(), report);
             assert_eq!(talk.number("Which?", 3), expected);
         }
+    }
+
+    struct Slow(Vec<u8>);
+
+    impl Write for Slow {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            let start = Instant::now();
+            while start.elapsed() < Duration::from_millis(40) {
+                std::thread::park_timeout(Duration::from_millis(40));
+            }
+            self.0.write(bytes)
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn an_enter_does_not_count_while_the_question_is_still_being_written() {
+        let now = Instant::now();
+        let lines = vec![("1", Duration::from_millis(20)), ("2", LATER)];
+        let asks: [fn(&mut Talk) -> Result<String, End>; 3] = [
+            |talk| talk.number("Which?", 3).map(|number| number.to_string()),
+            |talk| talk.words("What?"),
+            |talk| talk.answer("What?"),
+        ];
+        for ask in asks {
+            let mut out = Slow(Vec::new());
+            let input = Box::new(Script(lines.clone(), Instant::now()));
+            let report = Report::on(Box::new(Nowhere));
+            let mut talk = Talk::new(&mut out, input, Vec::new(), &Stop::new(), report);
+            assert_eq!(ask(&mut talk), Ok("2".into()));
+        }
+        let lines = vec![("n", Duration::from_millis(20)), ("", LATER)];
+        let mut out = Slow(Vec::new());
+        let input = Box::new(Script(lines, Instant::now()));
+        let report = Report::on(Box::new(Nowhere));
+        let mut talk = Talk::new(&mut out, input, Vec::new(), &Stop::new(), report);
+        assert_eq!(talk.enter_or("n", "Red?", None), Ok(false));
+        assert!(now.elapsed() >= Duration::from_millis(40));
+    }
+
+    #[test]
+    fn a_question_that_cannot_be_shown_is_a_stop() {
+        struct Shut;
+
+        impl Write for Shut {
+            fn write(&mut self, _bytes: &[u8]) -> io::Result<usize> {
+                Err(io::ErrorKind::BrokenPipe.into())
+            }
+
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+
+        let (mut out, stop) = (Shut, Stop::new());
+        let input = Box::new(Script(vec![("", LATER); 9], Instant::now()));
+        let report = Report::on(Box::new(Nowhere));
+        let mut talk = Talk::new(&mut out, input, Vec::new(), &stop, report);
+        assert_eq!(talk.enter("Red?"), Err(End::Stopped));
+        assert!(stop.is_stopped());
     }
 
     #[test]

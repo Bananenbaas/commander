@@ -31,6 +31,7 @@ pub struct Bench {
     pub not_windows: bool,
     pub copy_unchecked: bool,
     pub full_after: Option<usize>,
+    pub screen_breaks_at: Option<&'static str>,
     pub patience: Duration,
 }
 
@@ -39,7 +40,10 @@ pub struct Ended {
     pub questions: usize,
 }
 
-struct Screen(Shared<Vec<u8>>);
+struct Screen {
+    shown: Shared<Vec<u8>>,
+    breaks_at: Option<&'static str>,
+}
 
 struct Memory {
     report: Shared<String>,
@@ -65,6 +69,7 @@ impl Bench {
             not_windows: false,
             copy_unchecked: false,
             full_after: None,
+            screen_breaks_at: None,
             patience: Duration::from_secs(20),
         }
     }
@@ -80,15 +85,23 @@ impl Bench {
             seen: 0,
             questions: questions.clone(),
         };
+        let code = self.test_with(input, Stop::new());
+        let questions = *questions.lock().expect("a number");
+        Ended { code, questions }
+    }
+
+    pub fn test_with(&self, input: impl Input + 'static, stop: Stop) -> u8 {
         let parts = || Parts {
             pc: Box::new(self.clone()),
             input: Box::new(input),
-            stop: Stop::new(),
+            stop,
             patience: self.patience,
         };
-        let code = start(&[], &mut Screen(self.screen.clone()), parts);
-        let questions = *questions.lock().expect("a number");
-        Ended { code, questions }
+        let mut screen = Screen {
+            shown: self.screen.clone(),
+            breaks_at: self.screen_breaks_at,
+        };
+        start(&[], &mut screen, parts)
     }
 
     pub fn screen(&self) -> String {
@@ -195,7 +208,12 @@ impl<A: FnMut(usize, &str) -> Option<String> + Send> Input for Script<A> {
 
 impl Write for Screen {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        self.0.lock().expect("a screen").extend(bytes);
+        let mut shown = self.shown.lock().expect("a screen");
+        shown.extend(bytes);
+        let text = String::from_utf8_lossy(&shown);
+        if self.breaks_at.is_some_and(|word| text.contains(word)) {
+            return Err(io::ErrorKind::BrokenPipe.into());
+        }
         Ok(bytes.len())
     }
 
