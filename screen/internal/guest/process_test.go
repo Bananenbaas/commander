@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/child"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 )
 
@@ -199,11 +200,11 @@ func TestAFileThatIsNotThere(t *testing.T) {
 func TestANameWithoutAFolderIsNotLookedUpElsewhere(t *testing.T) {
 	var started string
 	o := New(Options{Path: "part.go", Version: devVersion}).o
-	o.start = func(path string, _ []string) (*process, error) {
-		started = path
+	o.start = func(c child.Options) (*process, error) {
+		started = c.Program
 		return nil, fs.ErrNotExist
 	}
-	o.launch()
+	o.launch(func() bool { return true })
 	here, err := filepath.Abs("part.go")
 	if err != nil || started != here {
 		t.Errorf("started %q, %v", started, err)
@@ -216,8 +217,8 @@ func TestARealProgramThatNeverAnswersIsEnded(t *testing.T) {
 	var mu sync.Mutex
 	var ended []error
 	p := New(Options{Path: path, SHA256: sum, Version: "v0.4.0", Clock: clock, args: []string{"deaf"}, Logf: t.Logf})
-	p.o.start = func(path string, args []string) (*process, error) {
-		proc, err := startChild(path, args)
+	p.o.start = func(c child.Options) (*process, error) {
+		proc, err := startChild(c)
 		if err != nil {
 			return nil, err
 		}

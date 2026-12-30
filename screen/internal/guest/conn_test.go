@@ -312,6 +312,8 @@ func TestAFloodEndsTheConnection(t *testing.T) {
 		if !errors.Is(c.why(), errFlood) {
 			t.Errorf("ended by %v", c.why())
 		}
+		time.Sleep(time.Second)
+		far.says("it goes on, and nobody holds it up")
 	})
 }
 
@@ -405,6 +407,18 @@ func TestTheInputClosesAfterWhatStillWaits(t *testing.T) {
 		far.says(`{"id":1,"result":{}}`)
 		if r := <-stop; r.err != nil {
 			t.Error(r.err)
+		}
+	})
+}
+
+func TestAnAnswerThatIsBeingHandledIsNeverCalledLate(t *testing.T) {
+	seen := func(answered) { time.Sleep(200 * time.Millisecond) }
+	talking(t, connOptions{answer: seen}, func(t *testing.T, c *conn, far *farSide) {
+		down := calling(c, "down", u3, Key{ControlKey, 5})
+		far.hears()
+		far.says(`{"id":1,"result":{"down":true}}`)
+		if r := <-down; r.got != (Down{true}) || r.err != nil {
+			t.Errorf("%+v", r)
 		}
 	})
 }

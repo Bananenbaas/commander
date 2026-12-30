@@ -15,6 +15,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/child"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 )
 
@@ -28,6 +29,7 @@ type fakeRun struct {
 
 	mu   sync.Mutex
 	asks []time.Duration
+	when []time.Time
 }
 
 func (r *fakeRun) ends() []time.Duration {
@@ -91,7 +93,7 @@ func (b *bench) want(what string, want ...string) {
 	}
 }
 
-func (b *bench) start(string, []string) (*process, error) {
+func (b *bench) start(child.Options) (*process, error) {
 	b.mu.Lock()
 	b.starts = append(b.starts, time.Since(b.began))
 	broken := b.broken
@@ -107,9 +109,10 @@ func (b *bench) start(string, []string) (*process, error) {
 	b.runs <- r
 	return &process{
 		in: in, out: out, err: errs,
+		over: func() <-chan struct{} { return r.gone },
 		end: func(wait time.Duration) bool {
 			r.mu.Lock()
-			r.asks = append(r.asks, wait)
+			r.asks, r.when = append(r.asks, wait), append(r.when, time.Now())
 			stuck := r.stuck
 			r.mu.Unlock()
 			if stuck != nil {
@@ -524,24 +527,6 @@ func TestASaveThatNoPingHasToldOfYetDelaysTheEndToo(t *testing.T) {
 			t.Error("not ended after the save")
 		}
 	})
-}
-
-func TestAPingFromBeforeASaveSaysNothingAboutIt(t *testing.T) {
-	at := func(s int) time.Time { return time.Unix(int64(s), 0) }
-	var w writing
-	w.asked(at(10), time.Minute)
-	w.told(at(9), at(11), 0)
-	if got := w.until(); got != at(70) {
-		t.Errorf("%v", got)
-	}
-	w.told(at(12), at(13), 5*time.Second)
-	if got := w.until(); got != at(18) {
-		t.Errorf("%v", got)
-	}
-	w.asked(at(20), time.Hour)
-	if got := w.until(); got != at(200) {
-		t.Errorf("%v", got)
-	}
 }
 
 func TestTheOrderOfTheEnd(t *testing.T) {

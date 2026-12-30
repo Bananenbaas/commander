@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/Bananenbaas/commander/screen/internal/child"
 )
 
 func TestNobodyChangesTheFileBetweenTheSumAndTheStart(t *testing.T) {
@@ -17,8 +19,9 @@ func TestNobodyChangesTheFileBetweenTheSumAndTheStart(t *testing.T) {
 	}
 	o := New(Options{Path: path, Version: "v0.4.0", SHA256: sumOf(t, path)}).o
 	started := false
-	o.start = func(path string, _ []string) (*process, error) {
+	o.start = func(c child.Options) (*process, error) {
 		started = true
+		path := c.Program
 		if err := os.WriteFile(path, []byte("another"), 0o600); err == nil {
 			t.Error("the file was changed")
 		}
@@ -30,7 +33,7 @@ func TestNobodyChangesTheFileBetweenTheSumAndTheStart(t *testing.T) {
 		}
 		return &process{}, nil
 	}
-	if _, not := o.launch(); not != nil || !started {
+	if _, not := o.launch(func() bool { return true }); not != nil || !started {
 		t.Fatal(not)
 	}
 	if err := os.WriteFile(path, []byte("an update"), 0o600); err != nil {

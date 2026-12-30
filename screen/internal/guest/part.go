@@ -15,12 +15,6 @@ import (
 )
 
 const (
-	releaseWait = 5 * time.Second
-	stopWait    = time.Second
-	endWait     = 2 * time.Second
-	endAgain    = time.Hour
-	lastWords   = 100 * time.Millisecond
-
 	restartWindow = 10 * time.Minute
 )
 
@@ -70,11 +64,9 @@ type Options struct {
 }
 
 type Program struct {
-	o       Options
-	keys    *holding
-	log     *limited
-	writing writing
-	events  sync.Mutex
+	o    Options
+	keys *holding
+	log  *limited
 
 	mu        sync.Mutex
 	now       Now
@@ -87,7 +79,6 @@ type Program struct {
 }
 
 type life struct {
-	asked sync.Once
 	why   Why
 	stop  chan struct{}
 	again chan struct{}
@@ -174,15 +165,20 @@ func (p *Program) TakeOver() bool {
 
 func (p *Program) Stop(why Why, wait time.Duration) bool {
 	p.mu.Lock()
-	l := p.life
-	p.mu.Unlock()
+	l, c := p.life, p.conn
 	if l == nil {
+		p.mu.Unlock()
 		return true
 	}
-	l.asked.Do(func() {
+	if !l.stops() {
 		l.why = why
 		close(l.stop)
-	})
+	}
+	p.mu.Unlock()
+	if c != nil {
+		p.keys.stop(c)
+		c.noMoreSaves()
+	}
 	return p.o.waitsFor(l.done, wait)
 }
 
@@ -216,7 +212,7 @@ func (p *Program) live(l *life) {
 	defer close(l.done)
 	var restarts []time.Time
 	var cause Cause
-	for p.begin(cause) {
+	for p.begin(l, cause) {
 		cause = p.once(l)
 		if l.stops() {
 			break
@@ -241,10 +237,10 @@ func (p *Program) live(l *life) {
 	p.mu.Unlock()
 }
 
-func (p *Program) begin(cause Cause) bool {
+func (p *Program) begin(l *life, cause Cause) bool {
 	n := Now{Phase: module.Starting, Cause: cause}
 	p.mu.Lock()
-	if p.takenOver {
+	if p.takenOver || l.stops() {
 		p.mu.Unlock()
 		return false
 	}
@@ -282,30 +278,34 @@ func (p *Program) waits(l *life, n Now, wait time.Duration) bool {
 	case <-due:
 	case <-l.again:
 	case <-l.stop:
-		return false
 	}
-	return true
+	return !l.stops()
+}
+
+func (p *Program) mayStart(l *life) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return !l.stops()
 }
 
 func (p *Program) once(l *life) Cause {
-	proc, not := p.o.launch()
+	proc, not := p.o.launch(func() bool { return p.mayStart(l) })
 	if not != nil {
 		p.o.Logf("devices: not started: %v", not)
 		return not.cause
 	}
-	p.mu.Lock()
-	p.ran = true
-	p.mu.Unlock()
-	o := connOptions{clock: p.o.Clock, logf: p.log.logf, lost: p.keys.lost, keep: p.o.Keep}
 	var c *conn
-	joined := make(chan struct{})
-	o.event = func(e Event) {
-		<-joined
-		p.event(c, e)
-	}
-	c = connect(proc.in, proc.out, o)
-	p.connected(c)
-	close(joined)
+	c = newConn(proc.in, connOptions{
+		clock: p.o.Clock, logf: p.log.logf, lost: p.keys.lost, keep: p.o.Keep,
+		event:  func(e Event) { p.event(c, e) },
+		answer: func(a answered) { p.answered(c, a) },
+		ended:  func() { p.keys.end(c) },
+	})
+	p.keys.begin(c)
+	p.mu.Lock()
+	p.ran, p.conn = true, c
+	p.mu.Unlock()
+	c.start(proc.out)
 	said := make(chan struct{})
 	panics.Go(func() {
 		defer close(said)
@@ -316,51 +316,8 @@ func (p *Program) once(l *life) Cause {
 		p.set(Now{Phase: module.Running})
 		cause = p.watch(l, c)
 	}
-	if l.stops() {
-		p.farewell(l.why, c)
-	}
-	p.keys.end()
-	p.connected(nil)
-	p.keys.end()
-	p.finish(l, proc, said, cause)
-	c.fail(errEnded)
-	c.wait()
-	<-said
+	p.end(l, c, proc, said, cause)
 	return cause
-}
-
-func (p *Program) finish(l *life, proc *process, said <-chan struct{}, cause Cause) {
-	if cause == CauseEnded {
-		due, stop := p.o.Clock.Timer(lastWords)
-		select {
-		case <-said:
-		case <-due:
-		}
-		stop()
-	}
-	p.set(Now{Phase: module.Stopping, Cause: cause})
-	if !proc.end(endWait) {
-		p.o.Logf("devices: the program still runs %v after it was ended", endWait)
-		p.set(Now{Phase: module.StillStopping, Cause: cause})
-		p.stillThere()
-		for !proc.end(endAgain) {
-		}
-	}
-	p.o.Logf("devices: the program has ended: %v", proc.exit())
-	proc.free()
-	state := StateSilent
-	if l.stops() {
-		state = StateClosed
-	}
-	p.allClosed(state)
-}
-
-func (p *Program) connected(c *conn) {
-	p.events.Lock()
-	defer p.events.Unlock()
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.conn = c
 }
 
 func (p *Program) current() *conn {
@@ -381,7 +338,6 @@ func (p *Program) greet(l *life, c *conn) Cause {
 	switch {
 	case r.err == nil:
 	case errors.Is(r.err, errEnded):
-		p.o.Logf("devices: the connection ended before hello: %v", c.why())
 		return CauseEnded
 	case errors.Is(r.err, errLate):
 		return CauseNoHello
@@ -402,45 +358,18 @@ func (p *Program) greet(l *life, c *conn) Cause {
 }
 
 type reply struct {
-	got  any
-	err  error
-	sent time.Time
+	got any
+	err error
 }
 
 func (p *Program) asks(c *conn, name callName, of Use, args any, wait time.Duration) <-chan reply {
 	out := make(chan reply, 1)
-	sent := p.o.Clock.Now()
-	await := c.send(name, of, args, wait)
+	_, await := c.send(name, of, args, wait)
 	c.goes(func() {
 		got, err := await()
-		out <- reply{got, err, sent}
+		out <- reply{got, err}
 	})
 	return out
-}
-
-func (p *Program) farewell(why Why, c *conn) {
-	p.set(Now{Phase: module.Stopping})
-	p.keys.stop()
-	var open []<-chan reply
-	for _, of := range p.inUse() {
-		open = append(open, p.asks(c, "release", of, Nothing{}, releaseWait))
-	}
-	for _, r := range open {
-		if r := <-r; r.err != nil {
-			p.o.Logf("devices: %v", r.err)
-		}
-	}
-	due, stop := p.o.Clock.Timer(stopWait)
-	defer stop()
-	stopped := p.asks(c, "stop", Use{}, Stop{why}, stopWait)
-	c.closeInput()
-	if r := <-stopped; r.err != nil {
-		p.o.Logf("devices: %v", r.err)
-	}
-	select {
-	case <-c.ended:
-	case <-due:
-	}
 }
 
 func (p *Program) readErrors(r io.Reader) {
@@ -452,32 +381,49 @@ func (p *Program) readErrors(r io.Reader) {
 }
 
 func (p *Program) event(from *conn, e Event) {
-	p.events.Lock()
-	defer p.events.Unlock()
-	if p.current() != from {
-		return
-	}
+	ignored := p.keys.event(from, e)
 	switch data := e.Data.(type) {
 	case Log:
 		p.log.logf("%s: %q", data.Level, data.Text)
-		return
 	case Health:
 		p.log.logf("%d bytes, %d handles, %d threads", data.Memory, data.Handles, data.Threads)
-		return
 	case Fault:
 		p.log.logf("the %s thread %s failed: %q", data.Thread, e.Unit, data.Detail)
 	}
-	ignored := p.keys.event(e)
 	if _, isPress := e.Data.(Press); isPress || ignored || e.Unit == "" {
 		return
 	}
-	p.toInstance(e)
+	p.toInstance(from, e)
 	p.o.Event(e)
 }
 
+func (p *Program) answered(from *conn, a answered) {
+	switch {
+	case a.name == "sleep" || a.name == "wake":
+		p.keys.answered(from, a.id)
+	case a.name == "use" && a.err != nil, a.name == "release" && (a.err == nil || codeIn(a.err) == CodeNotConnected):
+		if i := p.instance(from, a.of.Unit, a.of.Gen); i != nil {
+			p.keys.leave(i.of)
+			i.close()
+		}
+	}
+}
+
 func (p *Program) Sleep() error {
-	p.keys.sleep()
-	_, err := p.ask("sleep", Use{}, Nothing{}, 0)
+	c := p.current()
+	if c == nil {
+		return errEnded
+	}
+	p.keys.sleep(c)
+	p.keys.wait()
+	id, await := c.send("sleep", Use{}, Nothing{}, 0)
+	p.keys.sleepIs(c, id)
+	_, err := await()
+	return err
+}
+
+func (p *Program) Wake() error {
+	_, err := p.ask("wake", Use{}, Nothing{}, 0)
 	return err
 }
 
@@ -485,16 +431,6 @@ func (p *Program) ask(name callName, of Use, args any, wait time.Duration) (any,
 	c := p.current()
 	if c == nil {
 		return nil, errEnded
-	}
-	return p.askOf(c, name, of, args, wait)
-}
-
-func (p *Program) askOf(c *conn, name callName, of Use, args any, wait time.Duration) (any, error) {
-	if wait == 0 {
-		wait = calls[name].within
-	}
-	if name == "save" {
-		p.writing.asked(p.o.Clock.Now(), wait)
 	}
 	return c.call(name, of, args, wait)
 }

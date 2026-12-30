@@ -13,7 +13,6 @@ const (
 	pingEveryHeld = time.Second
 	lateMost      = 2
 	silentMost    = 15 * time.Second
-	writingMost   = maxWithin * time.Millisecond
 )
 
 func (p *Program) watch(l *life, c *conn) Cause {
@@ -33,7 +32,7 @@ func (p *Program) watch(l *life, c *conn) Cause {
 			}
 		}
 		if late >= lateMost {
-			hung := later(c.heard().Add(silentMost), p.writing.until())
+			hung := later(c.heard().Add(silentMost), c.writes.until())
 			if !now.Before(hung) {
 				return CauseHung
 			}
@@ -52,59 +51,21 @@ func (p *Program) watch(l *life, c *conn) Cause {
 			return ""
 		case <-c.ended:
 			stop()
-			p.o.Logf("devices: the connection ended: %v", c.why())
 			return CauseEnded
 		case r := <-ping:
 			ping = nil
-			if errors.Is(r.err, errLate) {
+			if errors.Is(r.err, errLate) || errors.Is(r.err, errFull) {
 				late++
 				p.keys.pingLate()
-				break
+			} else {
+				late = 0
 			}
-			late = 0
-			if alive, ok := r.got.(Alive); ok {
-				p.writing.told(r.sent, p.o.Clock.Now(), time.Duration(alive.CriticalMS)*time.Millisecond)
-			}
+			c.doubt(late >= lateMost)
 		case <-p.keys.first:
 		case <-due:
 		}
 		stop()
 	}
-}
-
-func later(a, b time.Time) time.Time {
-	if a.After(b) {
-		return a
-	}
-	return b
-}
-
-type writing struct {
-	mu    sync.Mutex
-	end   time.Time
-	saved time.Time
-}
-
-func (w *writing) until() time.Time {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	return w.end
-}
-
-func (w *writing) asked(now time.Time, wait time.Duration) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	w.end, w.saved = later(w.end, now.Add(min(wait, writingMost))), now
-}
-
-func (w *writing) told(sent, now time.Time, left time.Duration) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	end := now.Add(min(left, writingMost))
-	if !w.saved.Before(sent) {
-		end = later(end, w.end)
-	}
-	w.end = end
 }
 
 type limited struct {

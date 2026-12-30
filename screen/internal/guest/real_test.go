@@ -6,9 +6,11 @@ import (
 	"os"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/child"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 )
 
@@ -53,11 +55,19 @@ func TestTheRealProgramIsKilledInTheMiddle(t *testing.T) {
 	o.args = []string{"--echo"}
 	released := make(chan time.Time, 10)
 	o.Release = func(Unit, string) { released <- time.Now() }
+	var down atomic.Int32
+	o.Press = func(_ Use, p Press) {
+		if p.Down {
+			down.Add(1)
+		} else {
+			down.Add(-1)
+		}
+	}
 	p := New(o)
 	var mu sync.Mutex
 	var procs []*process
-	p.o.start = func(path string, args []string) (*process, error) {
-		proc, err := startChild(path, args)
+	p.o.start = func(c child.Options) (*process, error) {
+		proc, err := startChild(c)
 		mu.Lock()
 		defer mu.Unlock()
 		procs = append(procs, proc)
@@ -65,15 +75,16 @@ func TestTheRealProgramIsKilledInTheMiddle(t *testing.T) {
 	}
 	p.Start()
 	p.became(t, Now{Phase: module.Running})
-	p.keys.use(Use{"u1", 1})
-	for range 20 {
+	c := p.current()
+	p.keys.event(c, Event{Name: "found", Use: Use{Unit: "u1"}, Data: Found{}})
+	p.keys.take(Use{"u1", 1})
+	p.keys.units["u1"].ready = true
+	for range 21 {
 		if _, err := p.ask("ping", Use{}, Nothing{}, 0); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for len(released) > 0 {
-		<-released
-	}
+	until(t, "a key is down", func() bool { return down.Load() == 1 })
 	mu.Lock()
 	first := procs[0]
 	mu.Unlock()
@@ -97,7 +108,7 @@ func TestTheRealProgramIsKilledInTheMiddle(t *testing.T) {
 
 func TestTheDelayOfAPressFromTheRealProgram(t *testing.T) {
 	o := realProgram(t)
-	proc, err := startChild(o.Path, []string{"--echo"})
+	proc, err := startChild(child.Options{Program: o.Path, Args: []string{"--echo"}, Alone: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +132,7 @@ func TestTheDelayOfAPressFromTheRealProgram(t *testing.T) {
 		time.Sleep(time.Until(next))
 		next = time.Now().Add(pressPace)
 		began := sinceStart(t)
-		answer := c.send("ping", Use{}, Nothing{}, 0)
+		_, answer := c.send("ping", Use{}, Nothing{}, 0)
 		select {
 		case at := <-arrived:
 			took = append(took, at-began)

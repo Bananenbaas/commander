@@ -23,12 +23,13 @@ type process struct {
 	in   io.WriteCloser
 	out  io.Reader
 	err  io.Reader
+	over func() <-chan struct{}
 	end  func(wait time.Duration) bool
 	exit func() error
 	free func()
 }
 
-type starter func(path string, args []string) (*process, error)
+type starter func(child.Options) (*process, error)
 
 type notStarted struct {
 	cause Cause
@@ -37,15 +38,15 @@ type notStarted struct {
 
 func (n *notStarted) Error() string { return n.err.Error() }
 
-func startChild(path string, args []string) (*process, error) {
-	c, err := child.Start(child.Options{Program: path, Args: args, Dir: filepath.Dir(path), Alone: true})
+func startChild(o child.Options) (*process, error) {
+	c, err := child.Start(o)
 	if err != nil {
 		return nil, err
 	}
-	return &process{in: c.Stdin, out: c.Stdout, err: c.Stderr, end: c.End, exit: c.Wait, free: c.Close}, nil
+	return &process{in: c.Stdin, out: c.Stdout, err: c.Stderr, over: c.Over, end: c.End, exit: c.Wait, free: c.Close}, nil
 }
 
-func (o Options) launch() (*process, *notStarted) {
+func (o Options) launch(may func() bool) (*process, *notStarted) {
 	path, err := filepath.Abs(o.Path)
 	if err != nil {
 		return nil, whyNot(err)
@@ -64,7 +65,10 @@ func (o Options) launch() (*process, *notStarted) {
 			return nil, &notStarted{CauseChanged, fmt.Errorf("%s has the SHA-256 %s, and not %q", path, got, o.SHA256)}
 		}
 	}
-	p, err := o.start(path, o.args)
+	if !may() {
+		return nil, &notStarted{CauseNotStarted, errors.New("a stop was asked")}
+	}
+	p, err := o.start(child.Options{Program: path, Args: o.args, Dir: filepath.Dir(path), Alone: true, Image: held})
 	if err != nil {
 		return nil, whyNot(err)
 	}
@@ -76,6 +80,8 @@ func whyNot(err error) *notStarted {
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		cause = CauseMissing
+	case errors.Is(err, child.ErrOtherFile):
+		cause = CauseChanged
 	case child.Refused(err):
 		cause = CauseRefused
 	}

@@ -16,35 +16,53 @@ import (
 const maxQueue = 1024
 
 var (
-	errLate  = errors.New("no answer in time")
-	errEnded = errors.New("the connection has ended")
+	errLate   = errors.New("no answer in time")
+	errUnsent = fmt.Errorf("%w, and it was never sent", errLate)
+	errEnded  = errors.New("the connection has ended")
+	errFull   = fmt.Errorf("the queue is full: %w", failure(CodeBusy, "the program doesn't read"))
 )
 
 type connOptions struct {
-	clock Clock
-	logf  func(format string, args ...any)
-	event func(Event)
-	lost  func()
-	keep  func(ctx context.Context, of Use, p Piece) error
+	clock  Clock
+	logf   func(format string, args ...any)
+	event  func(Event)
+	answer func(answered)
+	lost   func()
+	ended  func()
+	keep   func(ctx context.Context, of Use, p Piece) error
+}
+
+type answered struct {
+	id   Count
+	name callName
+	of   Use
+	got  any
+	err  error
 }
 
 type conn struct {
-	o     connOptions
-	in    io.WriteCloser
-	queue chan outgoing
-	ended chan struct{}
-	ctx   context.Context
-	end   context.CancelFunc
-	work  sync.WaitGroup
+	o      connOptions
+	in     io.WriteCloser
+	queue  chan outgoing
+	ended  chan struct{}
+	ctx    context.Context
+	end    context.CancelFunc
+	work   sync.WaitGroup
+	writes *writing
 
-	mu      sync.Mutex
-	closing bool
-	err     error
-	last    Count
-	waiting map[Count]*waiter
-	open    map[Unit]int
-	theirs  map[Unit]int
-	heardAt time.Time
+	asking sync.Mutex
+
+	mu       sync.Mutex
+	closing  bool
+	leaving  bool
+	doubtful bool
+	err      error
+	last     Count
+	waiting  map[Count]*waiter
+	givenUp  map[Count]*waiter
+	open     map[Unit]int
+	theirs   map[Unit]int
+	heardAt  time.Time
 }
 
 type outgoing struct {
@@ -54,19 +72,32 @@ type outgoing struct {
 }
 
 type waiter struct {
-	unit   Unit
-	answer chan answer
+	name   callName
+	of     Use
+	wait   time.Duration
+	sent   bool
+	answer chan answered
 }
 
 func connect(in io.WriteCloser, out io.Reader, o connOptions) *conn {
+	c := newConn(in, o)
+	c.start(out)
+	return c
+}
+
+func newConn(in io.WriteCloser, o connOptions) *conn {
 	c := &conn{
-		o: o, in: in, queue: make(chan outgoing, maxQueue), ended: make(chan struct{}),
-		waiting: map[Count]*waiter{}, open: map[Unit]int{}, theirs: map[Unit]int{}, heardAt: o.clock.Now(),
+		o: o, in: in, queue: make(chan outgoing, maxQueue), ended: make(chan struct{}), writes: newWriting(),
+		waiting: map[Count]*waiter{}, givenUp: map[Count]*waiter{}, open: map[Unit]int{}, theirs: map[Unit]int{},
+		heardAt: o.clock.Now(),
 	}
 	c.ctx, c.end = context.WithCancel(context.Background())
+	return c
+}
+
+func (c *conn) start(out io.Reader) {
 	c.goes(func() { c.readAll(out) })
 	c.goes(c.writeAll)
-	return c
 }
 
 func (c *conn) goes(f func()) {
@@ -81,11 +112,15 @@ func (c *conn) wait() { c.work.Wait() }
 
 func (c *conn) fail(err error) {
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.err == nil {
+	first := c.err == nil
+	if first {
 		c.err = err
 		c.end()
 		close(c.ended)
+	}
+	c.mu.Unlock()
+	if first && c.o.ended != nil {
+		c.o.ended()
 	}
 }
 
@@ -101,11 +136,36 @@ func (c *conn) heard() time.Time {
 	return c.heardAt
 }
 
-func (c *conn) call(name callName, of Use, args any, wait time.Duration) (any, error) {
-	return c.send(name, of, args, wait)()
+func (c *conn) noMoreSaves() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.leaving = true
 }
 
-func (c *conn) send(name callName, of Use, args any, wait time.Duration) (await func() (any, error)) {
+func (c *conn) doubt(doubtful bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.doubtful = doubtful
+}
+
+func (c *conn) noSave(name callName) error {
+	switch {
+	case name != "save":
+		return nil
+	case c.leaving:
+		return failure(CodeStopping, "the program is told to stop")
+	case c.doubtful:
+		return failure(CodeBusy, "the program is late")
+	}
+	return nil
+}
+
+func (c *conn) call(name callName, of Use, args any, wait time.Duration) (any, error) {
+	_, await := c.send(name, of, args, wait)
+	return await()
+}
+
+func (c *conn) send(name callName, of Use, args any, wait time.Duration) (id Count, await func() (any, error)) {
 	if wait == 0 {
 		wait = calls[name].within
 	}
@@ -113,36 +173,40 @@ func (c *conn) send(name callName, of Use, args any, wait time.Duration) (await 
 	id, w, err := c.ask(name, of, args, wait)
 	if err != nil {
 		stop()
-		return func() (any, error) { return nil, err }
+		return id, func() (any, error) { return nil, err }
 	}
-	return func() (any, error) {
+	return id, func() (any, error) {
 		defer stop()
-		return c.await(name, id, w, due)
+		return c.await(id, w, due)
 	}
 }
 
-func (c *conn) await(name callName, id Count, w *waiter, due <-chan time.Time) (any, error) {
+func (c *conn) await(id Count, w *waiter, due <-chan time.Time) (any, error) {
 	err := errLate
 	select {
 	case a := <-w.answer:
-		return a.to(name)
+		return a.got, a.err
 	case <-due:
 	case <-c.ended:
 		err = errEnded
 	}
-	c.take(id)
-	select {
-	case a := <-w.answer:
-		return a.to(name)
-	default:
-		return nil, fmt.Errorf("%s: %w", name, err)
+	given, sent := c.giveUp(id)
+	if !given {
+		a := <-w.answer
+		return a.got, a.err
 	}
+	if !sent && err == errLate {
+		err = errUnsent
+	}
+	return nil, fmt.Errorf("%s: %w", w.name, err)
 }
 
 func (c *conn) ask(name callName, of Use, args any, wait time.Duration) (Count, *waiter, error) {
-	id, w, err := c.reserve(of.Unit)
+	c.asking.Lock()
+	defer c.asking.Unlock()
+	id, w, err := c.reserve(name, of, wait)
 	if err != nil {
-		return 0, nil, fmt.Errorf("%s: %w", name, err)
+		return id, nil, fmt.Errorf("%s: %w", name, err)
 	}
 	line, err := write(call{id, name, of, within(wait.Milliseconds()), args}, fromGo)
 	if err == nil {
@@ -150,26 +214,30 @@ func (c *conn) ask(name callName, of Use, args any, wait time.Duration) (Count, 
 	}
 	if err != nil {
 		c.take(id)
-		return 0, nil, fmt.Errorf("%s: %w", name, err)
+		return id, nil, fmt.Errorf("%s: %w", name, err)
 	}
 	return id, w, nil
 }
 
-func (c *conn) reserve(unit Unit) (Count, *waiter, error) {
+func (c *conn) reserve(name callName, of Use, wait time.Duration) (Count, *waiter, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.err != nil {
-		return 0, nil, errEnded
-	}
-	if unit != "" && c.open[unit] >= maxOpenCalls {
-		return 0, nil, failure(CodeBusy, fmt.Sprintf("%d calls of %s are open", maxOpenCalls, unit))
-	}
 	c.last++
-	w := &waiter{unit, make(chan answer, 1)}
+	if c.err != nil {
+		return c.last, nil, errEnded
+	}
+	if err := c.noSave(name); err != nil {
+		return c.last, nil, err
+	}
+	if of.Unit != "" && c.open[of.Unit] >= maxOpenCalls {
+		return c.last, nil, failure(CodeBusy, fmt.Sprintf("%d calls of %s are open", maxOpenCalls, of.Unit))
+	}
+	w := &waiter{name: name, of: of, wait: wait, answer: make(chan answered, 1)}
 	c.waiting[c.last] = w
-	c.open[unit]++
+	c.open[of.Unit]++
 	return c.last, w, nil
 }
+
 func (c *conn) put(o outgoing) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -181,31 +249,52 @@ func (c *conn) put(o outgoing) error {
 		c.closing = o.close
 		return nil
 	default:
-		return failure(CodeBusy, "the program doesn't read")
+		return errFull
 	}
 }
 
-func (c *conn) take(id Count) *waiter {
+func (c *conn) take(id Count) (w *waiter, inTime bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if w = c.takeLocked(id); w != nil {
+		return w, true
+	}
+	w = c.givenUp[id]
+	delete(c.givenUp, id)
+	return w, false
+}
+
+func (c *conn) takeLocked(id Count) *waiter {
 	w := c.waiting[id]
 	if w != nil {
 		delete(c.waiting, id)
-		less(c.open, w.unit)
+		less(c.open, w.of.Unit)
 	}
 	return w
+}
+
+func (c *conn) giveUp(id Count) (given, sent bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	w := c.takeLocked(id)
+	if w == nil || !w.sent {
+		return w != nil, false
+	}
+	if len(c.givenUp) >= maxQueue {
+		oldest := id
+		for other := range c.givenUp {
+			oldest = min(oldest, other)
+		}
+		delete(c.givenUp, oldest)
+	}
+	c.givenUp[id] = w
+	return true, true
 }
 
 func less(open map[Unit]int, unit Unit) {
 	if open[unit]--; open[unit] == 0 {
 		delete(open, unit)
 	}
-}
-
-func (c *conn) isWaiting(id Count) bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.waiting[id] != nil
 }
 
 func (c *conn) closeInput() {
@@ -215,23 +304,66 @@ func (c *conn) closeInput() {
 }
 
 func (c *conn) writeAll() {
-	defer c.in.Close()
 	for {
 		select {
 		case o := <-c.queue:
 			if o.close {
+				c.in.Close()
 				return
 			}
-			if o.call != 0 && !c.isWaiting(o.call) {
+			if !c.goesOut(o) {
 				continue
 			}
-			if _, err := c.in.Write(o.line); err != nil {
+			_, err := c.in.Write(o.line)
+			c.isOut(o)
+			if err != nil {
 				c.fail(fmt.Errorf("writing: %w", err))
 				return
 			}
 		case <-c.ended:
 			return
 		}
+	}
+}
+
+func (c *conn) goesOut(o outgoing) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.err != nil {
+		return false
+	}
+	if o.call == 0 {
+		return true
+	}
+	w := c.waiting[o.call]
+	if w == nil {
+		return false
+	}
+	if err := c.noSave(w.name); err != nil {
+		c.takeLocked(o.call)
+		w.answer <- answered{o.call, w.name, w.of, nil, err}
+		return false
+	}
+	w.sent = true
+	c.protect(o.call, w)
+	return true
+}
+
+func (c *conn) isOut(o outgoing) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	w := c.waiting[o.call]
+	if w == nil {
+		w = c.givenUp[o.call]
+	}
+	if w != nil {
+		c.protect(o.call, w)
+	}
+}
+
+func (c *conn) protect(id Count, w *waiter) {
+	if w.name == "save" {
+		c.writes.sent(id, c.o.clock.Now(), w.wait)
 	}
 }
 
@@ -245,6 +377,7 @@ func (c *conn) readAll(out io.Reader) {
 		}
 		if err != nil {
 			c.fail(err)
+			io.Copy(io.Discard, out)
 			return
 		}
 		m, wrong := read(line, fromRust)
@@ -272,17 +405,37 @@ func (c *conn) unreadable(wrong *refused) {
 	if c.o.lost != nil {
 		c.o.lost()
 	}
-	c.o.logf("a line of the program can't be read: %q", wrong.Error())
 	if !wrong.isError {
 		c.reply(answer{id: wrong.id, fail: &wrong.fail})
 	}
+	c.o.logf("a line of the program can't be read: %q", wrong.Error())
 }
 
 func (c *conn) answered(a answer) {
-	if w := c.take(a.id); w != nil {
-		w.answer <- a
+	w, inTime := c.take(a.id)
+	if w == nil {
+		c.unasked(a)
 		return
 	}
+	got, err := a.to(w.name)
+	all := answered{a.id, w.name, w.of, got, err}
+	switch alive, isAlive := got.(Alive); {
+	case w.name == "save":
+		c.writes.done(a.id)
+	case isAlive:
+		c.writes.said(a.id, c.o.clock.Now(), time.Duration(alive.CriticalMS)*time.Millisecond)
+	}
+	if c.o.answer != nil {
+		c.o.answer(all)
+	}
+	if inTime {
+		w.answer <- all
+		return
+	}
+	c.o.logf("the answer to call %d came too late", a.id)
+}
+
+func (c *conn) unasked(a answer) {
 	c.mu.Lock()
 	made := a.id <= c.last
 	c.mu.Unlock()
@@ -290,7 +443,7 @@ func (c *conn) answered(a answer) {
 	case a.id == 0:
 		c.o.logf("the program refused a line: %q", a.fail.Error())
 	case made:
-		c.o.logf("the answer to call %d came too late", a.id)
+		c.o.logf("a second answer to call %d", a.id)
 	default:
 		c.o.logf("an answer to call %d, which nobody made", a.id)
 	}

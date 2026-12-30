@@ -183,6 +183,18 @@ func TestADeviceWhoseUseIsNotAnsweredMayBeOpen(t *testing.T) {
 	})
 }
 
+func TestADeviceThatSaidSomethingIsNotSilentWithoutItsAnswer(t *testing.T) {
+	onBench(t, func(b *bench) {
+		b.p.Start()
+		r := b.nextReady()
+		r.says(foundLine("u4", "a"))
+		synctest.Wait()
+		time.AfterFunc(time.Second, func() { r.says(statusLine("u4", 1, 2, StateReady)) })
+		b.using(r, "u4", "").was(t, StateOpening, StateReady)
+		r.dies()
+	})
+}
+
 func TestADeviceThatWasUnpluggedHasStopped(t *testing.T) {
 	inUse(t, func(b *bench, r *fakeRun, d *usedDevice) {
 		r.says(eventLine("gone", "u4", 0, 3, "{}"))

@@ -23,11 +23,27 @@ cases, so a change to a message starts there.
 - A line of more than 64 KiB is refused, and reading goes on after it. Its `id`
   isn't known, so the call only ends by its own time. A line of more than 1 MiB
   ends the connection.
+- A line that goes deeper than 100 lists and objects is refused before it is looked at,
+  so its `id` isn't known either.
+- A name, such as a level or a state, is a text and nothing else. A line with nothing but
+  spaces, tabs, form feeds and `\r` is empty. Other bytes make it a line.
 - `n` counts the events of a device from `found` on, over all its uses. An event
-  with an older `gen` does nothing, but its `n` counts.
+  with an older `gen` does nothing, but its `n` counts. The highest one counts: an event
+  with a number that was there already does nothing, except that the keys are let go.
 - A press above 200 in a second isn't sent, but it takes its number. The gap tells
   Go to release the keys. The sender must send a `status` right after it, or the
-  gap is only seen at the next event.
+  gap is only seen at the next event. Of presses that are left out in a row, only the
+  first needs one: after that no key is down.
+- After a `fault` of a device no press counts until its next `ready`. A `fault` without a
+  device means that the program ends.
+- **Sleep.** After the answer to `sleep` a device sends no `ready` until the PC is awake.
+  After every wake, by a `wake` or by the program's own clock, each device in use sends a
+  `status` once more, also when nothing changed. Without it its presses don't count.
+- **A stored write.** `critical_ms` in the answer to `ping` is how long the writes can still
+  take of every `save` that was read before that `ping`, also of one that has to wait.
+  The answer to a `save` comes after its last write. A `release` during a write closes
+  the device after it. The program itself also ends only after a stored write is over: at
+  a `stop`, when its input closes, and when it fails.
 - `gen` goes up at each `use`, and the first event that has one is the first
   `status`. `found` and `gone` have none.
 - `blob`, `keep` and `picture` carry at most 32 KiB, in standard base64 with its
@@ -51,15 +67,30 @@ its name.
 | `reader.jsonl` | `input`, the lines that come `out`, and how it `end`s: `closed`, `cut` in the middle of a line, or `too_long` |
 | `keys.jsonl` | `steps`, see below |
 | `talk.jsonl` | `steps` between Go and the program, and how it `ends`. A `detail` of `""` means any text |
+| `odd.jsonl` | `from`, `text`, and for a result `to`. `code`, `id`: how it is refused. `unanswered`: it has an `error`, so nobody answers it. `misfit`: it is read, but the result isn't one for `to`. Without these it is a good line |
 | `paper.jsonl` | three saves and streams of devices that haven't moved yet |
 
 Text that JSON can't hold, or that is long, is a list of pieces: a text, `hex`, or
 `repeat` with `times`.
 
+**`odd.jsonl` is made, not written.** `TestTheOddCasesFollowFromTheGoodOnes` in
+`internal/guest` takes every good line and changes one thing: a key twice, `null`, another
+type, capitals, odd numbers, spaces. It writes down what Go makes of each, and both sides
+test that. A change that has nothing to do with the kind of key is kept once. After a
+change of `good.jsonl` the test fails until the file is made again:
+
+```sh
+COMMANDER_ODD_CASES=1 go test -count=1 -run OddCases ./internal/guest
+```
+
+With `all` it keeps every change of every line, about 9,300. Use that for one run of the
+Rust tests after a change to a reader, and make the file again with `1`.
+
 **Keys never stay down** is `keys.jsonl`. A step is a line from `go`, a line from
-`rust`, or something that `happens`: `sleep_next`, `ping_late`, `process_ended`,
-`thread_quiet`. `release` says for which devices Go releases the keys at once,
-and `ignore` that the line does nothing else. The logic is on the Go side. The
+`rust`, or something that `happens`: `sleep_next`, `stop_next`, `ping_late`,
+`process_ended`, `thread_quiet`. `release` says for which devices Go releases the keys at once,
+and `ignore` that the line does nothing else. A press is passed on, unless `ignore`
+or `blocked` is there. The logic is on the Go side. The
 Rust test only shows that the cases follow from one set of rules.
 
 **`paper.jsonl`** says what isn't there. A step with `missing` has no message yet.

@@ -30,20 +30,30 @@ func newHandled(t *testing.T) *handled {
 	return h
 }
 
-func (h *handled) take() []string {
+func (h *handled) heard() []string {
 	did := h.did
 	h.did = nil
 	return did
 }
 
+func (h *handled) use(of Use) {
+	if h.units[of.Unit] == nil {
+		h.units[of.Unit] = &unitKeys{n: 1, down: map[Key]bool{}}
+	}
+	h.take(of)
+	h.tell()
+}
+
 func (h *handled) happens(t *testing.T, what string) {
 	switch what {
 	case "sleep_next":
-		h.sleep()
+		h.sleep(nil)
+	case "stop_next":
+		h.stop(nil)
 	case "ping_late":
 		h.pingLate()
 	case "process_ended":
-		h.end()
+		h.end(nil)
 	case "thread_quiet":
 	default:
 		t.Fatalf("nothing is called %q", what)
@@ -56,7 +66,32 @@ func (h *handled) says(t *testing.T, text string) (ignored bool) {
 	if wrong != nil {
 		t.Fatalf("%s: %v", text, wrong)
 	}
-	return h.event(m.(Event))
+	if a, ok := m.(answer); ok {
+		h.answered(nil, a.id)
+		return false
+	}
+	return h.event(nil, m.(Event))
+}
+
+func (h *handled) asks(t *testing.T, text string) {
+	t.Helper()
+	m, wrong := read([]byte(text), fromGo)
+	if wrong != nil {
+		t.Fatalf("%s: %v", text, wrong)
+	}
+	switch o := m.(call); o.name {
+	case "use":
+		h.use(o.of)
+	case "release":
+		h.leave(o.of)
+	case "sleep":
+		h.sleepIs(nil, o.id)
+	}
+}
+
+func isPress(step map[string]any) bool {
+	line, _ := step["rust"].(map[string]any)
+	return line["event"] == "press"
 }
 
 func TestKeysNeverStayDown(t *testing.T) {
@@ -68,13 +103,7 @@ func TestKeysNeverStayDown(t *testing.T) {
 			case step["happens"] != nil:
 				h.happens(t, step["happens"].(string))
 			case step["go"] != nil:
-				m, wrong := read(asJSON(t, step["go"]), fromGo)
-				if wrong != nil {
-					t.Fatalf("%s, step %d: %v", c.Case, i, wrong)
-				}
-				if o := m.(call); o.name == "use" {
-					h.use(o.of)
-				}
+				h.asks(t, string(asJSON(t, step["go"])))
 			default:
 				ignored = h.says(t, string(asJSON(t, step["rust"])))
 			}
@@ -84,13 +113,18 @@ func TestKeysNeverStayDown(t *testing.T) {
 					want = append(want, fmt.Sprintf("release %v", u))
 				}
 			}
-			got := slices.DeleteFunc(h.take(), func(s string) bool { return !strings.HasPrefix(s, "release") })
+			did := h.heard()
+			passed := slices.ContainsFunc(did, func(s string) bool { return !strings.HasPrefix(s, "release") })
+			got := slices.DeleteFunc(did, func(s string) bool { return !strings.HasPrefix(s, "release") })
 			slices.Sort(got)
 			if !slices.Equal(got, want) {
 				t.Errorf("%s, step %d: %q, want %q", c.Case, i, got, want)
 			}
 			if ignored != (step["ignore"] == true) {
 				t.Errorf("%s, step %d: ignored %v", c.Case, i, ignored)
+			}
+			if wanted := isPress(step) && step["ignore"] != true && step["blocked"] != true; passed != wanted {
+				t.Errorf("%s, step %d: a press passed %v, want %v", c.Case, i, passed, wanted)
 			}
 		}
 	}
@@ -127,7 +161,7 @@ func ready(t *testing.T) *handled {
 
 func (h *handled) want(t *testing.T, what string, want ...string) {
 	t.Helper()
-	if got := h.take(); !slices.Equal(got, want) {
+	if got := h.heard(); !slices.Equal(got, want) {
 		t.Errorf("%s: %q, want %q", what, got, want)
 	}
 }
@@ -146,7 +180,7 @@ func TestPressesArriveOnceAndInOrder(t *testing.T) {
 	if h.anyDown() {
 		t.Error("nothing is down anymore")
 	}
-	h.take()
+	h.heard()
 	h.says(t, pressLine("u4", 1, 6, 6, true))
 	h.want(t, "the same event again", "release u4")
 }
@@ -177,7 +211,7 @@ func TestAPressOfADeviceThatIsNotReadyDoesNothing(t *testing.T) {
 func TestANewUseLetsGoOfTheKeysOfTheOldOne(t *testing.T) {
 	h := ready(t)
 	h.says(t, pressLine("u4", 1, 3, 5, true))
-	h.take()
+	h.heard()
 	h.use(Use{"u4", 2})
 	h.want(t, "a new use", "release u4")
 	h.use(Use{"u4", 3})
@@ -189,7 +223,7 @@ func TestALineThatCannotBeReadLetsGoOfWhatIsDown(t *testing.T) {
 	h.lost()
 	h.want(t, "nothing down")
 	h.says(t, pressLine("u4", 1, 3, 5, true))
-	h.take()
+	h.heard()
 	h.lost()
 	h.want(t, "5 down", "release u4")
 }
@@ -200,8 +234,8 @@ func TestADeviceNobodyUsesHasNothingToRelease(t *testing.T) {
 		t.Error("an unknown device counts")
 	}
 	h.says(t, foundLine("u4", "a"))
-	h.sleep()
-	h.end()
+	h.sleep(nil)
+	h.end(nil)
 	h.want(t, "nothing in use")
 }
 
@@ -231,11 +265,11 @@ func TestTheFirstKeyThatGoesDownIsTold(t *testing.T) {
 func TestADeviceThatIsLetGoGivesNoPressesAnymore(t *testing.T) {
 	h := ready(t)
 	h.says(t, pressLine("u4", 1, 3, 5, true))
-	h.take()
+	h.heard()
 	h.leave(Use{"u4", 1})
 	h.want(t, "let go", "release u4")
 	h.says(t, statusLine("u4", 1, 4, StateReady))
-	h.take()
+	h.heard()
 	h.says(t, pressLine("u4", 1, 5, 6, true))
 	h.want(t, "after it")
 	h.use(Use{"u4", 2})
