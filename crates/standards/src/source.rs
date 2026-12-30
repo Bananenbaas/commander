@@ -13,18 +13,25 @@ const OPENS_A_DEVICE: &[&str] = &[
     "unsafe",
 ];
 
-const ONLY_THE_TESTER: &[&str] = &["try_out"];
-const HOLDS_IT_FOR_THE_TESTER: &[&str] = &[
-    "crates/tester/",
-    "crates/model/src/rights.rs",
-    "crates/model/tests/rights.rs",
-    "crates/hid/src/checks.rs",
-    "crates/hid/src/port.rs",
-    "crates/hid/tests/checks.rs",
-    "crates/family-razer/src/session.rs",
-    "crates/family-razer/src/session_tests.rs",
+const TESTER: &str = "crates/tester/";
+const ONLY_THE_TESTER: &[(&str, &[&str])] = &[
+    (
+        "try_out",
+        &[
+            "crates/model/src/rights.rs",
+            "crates/model/tests/rights.rs",
+            "crates/hid/src/checks.rs",
+            "crates/hid/src/port.rs",
+            "crates/hid/tests/checks.rs",
+            "crates/family-razer/src/session.rs",
+            "crates/family-razer/src/session_tests.rs",
+        ],
+    ),
+    (
+        "take_not_set_as_off",
+        &["crates/hid/src/lease.rs", "crates/hid/tests/watch.rs"],
+    ),
 ];
-
 fn problems(path: &str, text: &str) -> Vec<String> {
     let mut found = Vec::new();
     let mut wrong = |what: &str| found.push(format!("{path} {what}"));
@@ -54,12 +61,11 @@ fn problems(path: &str, text: &str) -> Vec<String> {
     if path.contains("/tests/") && text.contains("of_this_computer") {
         wrong("opens a real device in a test");
     }
-    let may_try = HOLDS_IT_FOR_THE_TESTER
-        .iter()
-        .any(|start| path.starts_with(start));
-    let tries = ONLY_THE_TESTER.iter().filter(|_| !may_try);
-    for word in tries.filter(|word| text.contains(**word)) {
-        wrong(&format!("has {word}, which is only for the tester"));
+    for (word, at_home) in ONLY_THE_TESTER {
+        let may = path.starts_with(TESTER) || at_home.contains(&path);
+        if text.contains(word) && !may {
+            wrong(&format!("has {word}, which is only for the tester"));
+        }
     }
     let at_the_border = ["crates/hid/", "crates/sim/"];
     if text.contains("border") && !at_the_border.iter().any(|start| path.starts_with(start)) {
@@ -159,6 +165,11 @@ fn a_mistake_in_a_file_is_found() {
         "crates/family-x/src/models.rs",
     ] {
         assert_eq!(problems(path, &tries).len(), 1, "{path}");
+    }
+    let looked = format!("// {LICENSE}\n\nlease.take_not_set_as_off();\n");
+    assert!(problems("crates/tester/src/a.rs", &looked).is_empty());
+    for path in [lib, "crates/devices/src/a.rs", "crates/hid/src/port.rs"] {
+        assert_eq!(problems(path, &looked).len(), 1, "{path}");
     }
     let long = format!("{good}{}", "let a = 1;\n".repeat(MOST_LINES));
     assert!(!problems(gate, &long).is_empty());

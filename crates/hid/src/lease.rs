@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use model::UsbId;
@@ -8,6 +9,7 @@ use crate::border::{Failure, Held, Line, Listed, NotAlone, System};
 #[cfg(not(windows))]
 use crate::elsewhere::ThisComputer;
 use crate::find::find;
+use crate::watch::{Lighting, Watch, lamps, lighting};
 #[cfg(windows)]
 use crate::win::ThisComputer;
 use crate::{Checks, Gate, NotOpened, Pace, Port, ReadOnly, Stop};
@@ -26,6 +28,7 @@ pub struct Taken;
 
 pub struct Lease {
     system: Arc<dyn System>,
+    not_set_is_off: Arc<AtomicBool>,
     owner: Arc<Owner>,
 }
 
@@ -33,6 +36,10 @@ pub(crate) struct Owner {
     usb: UsbId,
     taken: Arc<Mutex<Vec<UsbId>>>,
     _name: Option<Arc<dyn Held>>,
+}
+
+pub fn programs_of_this_computer() -> Result<Vec<String>, Failure> {
+    ThisComputer.programs()
 }
 
 impl Devices {
@@ -67,6 +74,11 @@ impl Devices {
         self.system.list()
     }
 
+    pub fn lighting(&self, usb: UsbId) -> Result<Vec<Lighting>, Failure> {
+        let lamps = lamps(&self.list()?, usb);
+        lighting(&*self.system, &lamps).collect()
+    }
+
     pub fn lease(&self, usb: UsbId) -> Result<Lease, Taken> {
         let mut taken = self.taken.lock().unwrap_or_else(PoisonError::into_inner);
         if taken.contains(&usb) {
@@ -75,6 +87,7 @@ impl Devices {
         taken.push(usb);
         Ok(Lease {
             system: self.system.clone(),
+            not_set_is_off: Arc::default(),
             owner: Arc::new(Owner {
                 usb,
                 taken: self.taken.clone(),
@@ -96,6 +109,10 @@ impl Lease {
         self.owner.usb
     }
 
+    pub fn take_not_set_as_off(&self) {
+        self.not_set_is_off.store(true, Ordering::SeqCst);
+    }
+
     pub fn open<G: Gate>(
         &self,
         checks: Checks<G, ReadOnly>,
@@ -107,9 +124,13 @@ impl Lease {
         }
         let listed = self.system.list().map_err(NotOpened::Failed)?;
         let (place, reports) = find(&listed, checks.usb(), checks.collections())?;
+        let software = checks.model().description().software;
+        let lamps = lamps(&listed, self.usb());
+        let watch = Watch::new(&self.system, software, lamps, &self.not_set_is_off);
+        watch.free().map_err(NotOpened::InUse)?;
         let handle = self.system.open(place).map_err(NotOpened::Failed)?;
         let mut line = Line::new(handle, reports.clone(), pace, stop);
         line.keep_taken(&self.owner);
-        Ok(Port::new(checks, line))
+        Ok(Port::new(checks, line, watch))
     }
 }

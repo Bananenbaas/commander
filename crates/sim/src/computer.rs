@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use hid::Devices;
-use hid::border::{self, Failure, Handle, Held, Listed, NotAlone, Place, System};
+use hid::border::{self, Failure, Handle, Held, Listed, NotAlone, Place, Setting, System};
+use model::UsbId;
 
 use crate::Pretend;
 
@@ -11,6 +12,16 @@ use crate::Pretend;
 pub struct Computer {
     connected: Vec<Pretend>,
     held: Names,
+    settings: Arc<Mutex<Settings>>,
+}
+
+#[derive(Default)]
+struct Settings {
+    programs: Vec<String>,
+    hidden_programs: bool,
+    looks: usize,
+    lighting: Vec<(Option<UsbId>, Setting)>,
+    hidden_lighting: bool,
 }
 
 type Names = Arc<Mutex<Vec<String>>>;
@@ -29,7 +40,51 @@ impl Computer {
         Self {
             connected: connected.to_vec(),
             held: Names::default(),
+            settings: Arc::default(),
         }
+    }
+
+    pub fn devices(&self) -> Devices {
+        border::devices(Arc::new(self.clone()))
+    }
+
+    pub fn starts(&self, program: &str) {
+        self.settings().programs.push(program.into());
+    }
+
+    pub fn ends(&self, program: &str) {
+        self.settings().programs.retain(|name| name != program);
+    }
+
+    pub fn hides_its_programs(&self) {
+        self.settings().hidden_programs = true;
+    }
+
+    pub fn looks(&self) -> usize {
+        self.settings().looks
+    }
+
+    pub fn running(&self) -> Result<Vec<String>, Failure> {
+        self.programs()
+    }
+
+    pub fn sets_lighting(&self, of: Option<UsbId>, setting: Setting) {
+        let all = &mut self.settings().lighting;
+        all.retain(|(known, _)| *known != of);
+        all.push((of, setting));
+    }
+
+    pub fn hides_its_lighting(&self) {
+        self.settings().hidden_lighting = true;
+    }
+
+    fn settings(&self) -> MutexGuard<'_, Settings> {
+        self.settings.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn at(&self, place: &Place) -> Option<&Pretend> {
+        let number: Option<usize> = place.text().split(' ').next()?.parse().ok();
+        number.and_then(|number| self.connected.get(number))
     }
 
     pub fn start_a_program(&self, name: &str) -> Result<Devices, NotAlone> {
@@ -48,15 +103,33 @@ impl Drop for Name {
 
 impl System for Computer {
     fn list(&self) -> Result<Vec<Listed>, Failure> {
-        let names = (0..).map(|number: usize| Place::new(number.to_string()));
-        let all = names.zip(&self.connected);
-        Ok(all.filter_map(|(place, one)| one.listed(place)).collect())
+        let all = (0..).zip(&self.connected);
+        Ok(all
+            .flat_map(|(number, one): (usize, _)| one.listed(&number.to_string()))
+            .collect())
     }
 
     fn open(&self, place: &Place) -> Result<Box<dyn Handle>, Failure> {
-        let number: Option<usize> = place.text().parse().ok();
-        let found = number.and_then(|number| self.connected.get(number));
-        found.ok_or(Failure::Gone)?.open()
+        self.at(place).ok_or(Failure::Gone)?.open()
+    }
+
+    fn programs(&self) -> Result<Vec<String>, Failure> {
+        let mut settings = self.settings();
+        settings.looks += 1;
+        if settings.hidden_programs {
+            return Err(Failure::NotAllowed);
+        }
+        Ok(settings.programs.clone())
+    }
+
+    fn lighting(&self, of: Option<&Place>) -> Result<Setting, Failure> {
+        let usb = of.and_then(|place| self.at(place)).map(Pretend::usb);
+        let settings = self.settings();
+        if settings.hidden_lighting {
+            return Err(Failure::NotAllowed);
+        }
+        let found = settings.lighting.iter().find(|(known, _)| *known == usb);
+        Ok(found.map_or(Setting::NotSet, |(_, setting)| *setting))
     }
 
     fn hold(&self, name: &str) -> Result<Box<dyn Held>, NotAlone> {

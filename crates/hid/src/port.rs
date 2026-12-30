@@ -3,6 +3,7 @@
 use model::{Family, Model, NotTried};
 
 use crate::border::{Course, Failure, Line};
+use crate::watch::{InUse, Watch};
 use crate::{Checks, Gate, Packet, ReadOnly, ReadWrite, Refused, Unlocked};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -12,6 +13,7 @@ pub enum NotOpened {
     TwoAlike,
     CannotBeRead,
     OtherShape,
+    InUse(InUse),
     Failed(Failure),
 }
 
@@ -20,6 +22,7 @@ pub enum SendError {
     Refused(Refused),
     OtherLength,
     Stopped,
+    InUse(InUse),
     NoAnswer,
     CutShort,
     Failed(Failure),
@@ -44,6 +47,7 @@ impl Answer {
 pub struct Port<G: Gate, M> {
     checks: Checks<G, M>,
     line: Line,
+    watch: Watch,
 }
 
 pub enum Opened<G: Gate> {
@@ -58,15 +62,23 @@ pub struct Series<'a, G: Gate> {
 }
 
 impl<G: Gate> Port<G, ReadOnly> {
-    pub(crate) fn new(checks: Checks<G, ReadOnly>, line: Line) -> Self {
-        Self { checks, line }
+    pub(crate) fn new(checks: Checks<G, ReadOnly>, line: Line, watch: Watch) -> Self {
+        Self {
+            checks,
+            line,
+            watch,
+        }
     }
 
     pub fn unlock(self, firmware: &str) -> Opened<G> {
-        let line = self.line;
+        let (line, watch) = (self.line, self.watch);
         match self.checks.unlock(firmware) {
-            Unlocked::ReadOnly(checks) => Opened::ReadOnly(Port { checks, line }),
-            Unlocked::ReadWrite(checks) => Opened::ReadWrite(Port { checks, line }),
+            Unlocked::ReadOnly(checks) => Opened::ReadOnly(Port::new(checks, line, watch)),
+            Unlocked::ReadWrite(checks) => Opened::ReadWrite(Port {
+                checks,
+                line,
+                watch,
+            }),
         }
     }
 }
@@ -80,6 +92,7 @@ impl<G: Gate> Port<G, ReadOnly> {
         Ok(Port {
             checks,
             line: self.line,
+            watch: self.watch,
         })
     }
 }
@@ -90,7 +103,12 @@ impl<G: Gate, M> Port<G, M> {
     }
 
     pub fn ask(&mut self, packet: &Packet) -> Result<Answer, SendError> {
+        self.free()?;
         self.ask_on(packet, Course::MayStop)
+    }
+
+    fn free(&self) -> Result<(), SendError> {
+        self.watch.free().map_err(SendError::InUse)
     }
 
     fn ask_on(&mut self, packet: &Packet, course: Course) -> Result<Answer, SendError> {
@@ -101,6 +119,7 @@ impl<G: Gate, M> Port<G, M> {
 
 impl<G: Gate> Port<G, ReadWrite> {
     pub fn send(&mut self, packet: &Packet) -> Result<(), SendError> {
+        self.free()?;
         self.send_on(packet, Course::MayStop)
     }
 
@@ -115,7 +134,7 @@ impl<G: Gate> Port<G, ReadWrite> {
         course: Course,
         work: impl FnOnce(&mut Series<'_, G>) -> Result<T, E>,
     ) -> Result<T, Unfinished<E>> {
-        let may_start = self.line.go_on(Course::MayStop);
+        let may_start = self.line.go_on(Course::MayStop).and_then(|()| self.free());
         let mut series = Series {
             port: self,
             course,

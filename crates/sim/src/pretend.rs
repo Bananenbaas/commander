@@ -22,6 +22,9 @@ pub enum Fault {
     CancelNeverEnds,
 }
 
+const LAMP_ARRAY: (u16, u16) = (0x59, 0x01);
+const LAMP_INTERFACE: u8 = 9;
+
 #[derive(Clone)]
 pub struct Pretend(Arc<Shared>);
 
@@ -43,6 +46,7 @@ pub(crate) struct State {
     answer: Vec<u8>,
     answer_before: Vec<u8>,
     inputs: VecDeque<Vec<u8>>,
+    lamps: bool,
     gone: bool,
     busy: bool,
     pub(crate) let_go: bool,
@@ -72,6 +76,7 @@ impl Pretend {
             answer: Vec::new(),
             answer_before: Vec::new(),
             inputs: VecDeque::new(),
+            lamps: false,
             gone: false,
             busy: false,
             let_go: false,
@@ -149,14 +154,33 @@ impl Pretend {
         self.0.state().open
     }
 
-    pub(crate) fn listed(&self, place: Place) -> Option<Listed> {
+    pub fn has_lamps(&self) {
+        self.0.state().lamps = true;
+    }
+
+    pub(crate) fn usb(&self) -> UsbId {
+        self.0.state().usb
+    }
+
+    pub(crate) fn listed(&self, place: &str) -> Vec<Listed> {
         let state = self.0.state();
         if state.gone {
-            return None;
+            return Vec::new();
         }
-        let mut listed = Listed::new(place, state.usb, (Some(state.interface), None));
-        listed.reports = Some(state.reports.clone());
-        Some(listed)
+        let entry = |place: String, interface, reports: &Reports| {
+            let mut listed = Listed::new(Place::new(place), state.usb, (Some(interface), None));
+            listed.reports = Some(reports.clone());
+            listed
+        };
+        let mut all = vec![entry(place.into(), state.interface, &state.reports)];
+        if state.lamps {
+            let lamps = Reports {
+                usage: LAMP_ARRAY,
+                ..Reports::default()
+            };
+            all.push(entry(format!("{place} lamps"), LAMP_INTERFACE, &lamps));
+        }
+        all
     }
 
     pub(crate) fn open(&self) -> Result<Box<dyn Handle>, Failure> {

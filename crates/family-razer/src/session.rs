@@ -181,6 +181,9 @@ impl<M> Session<M> {
     }
 
     fn end(&mut self, trouble: Trouble) -> Trouble {
+        if matches!(trouble, Trouble::Send(SendError::InUse(_))) {
+            return trouble;
+        }
         self.over.get_or_insert(trouble).clone()
     }
 
@@ -277,14 +280,16 @@ fn is_busy(trouble: &Trouble) -> bool {
 }
 
 fn tell_error(tell: &Tell, packet: &Packet, error: &SendError) {
-    if !matches!(error, SendError::Refused(_) | SendError::OtherLength) {
-        tell(Exchange {
-            packet: packet.clone(),
-            heard: Err(error.clone()),
-        });
+    match error {
+        SendError::Refused(_) | SendError::OtherLength | SendError::InUse(_) => {}
+        SendError::Stopped | SendError::NoAnswer | SendError::CutShort | SendError::Failed(_) => {
+            tell(Exchange {
+                packet: packet.clone(),
+                heard: Err(error.clone()),
+            })
+        }
     }
 }
-
 fn tell_answer(tell: &Tell, packet: &Packet, answer: &[u8], wrong: Option<&Wrong>) {
     let heard = match wrong {
         Some(&why @ (Wrong::Length | Wrong::Checksum | Wrong::AnotherQuestion)) => Heard::Wrong {

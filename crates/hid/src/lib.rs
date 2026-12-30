@@ -10,17 +10,21 @@ mod lease;
 mod line;
 mod packet;
 mod port;
+mod programs;
 mod stop;
 mod transfer;
+mod watch;
 #[cfg(windows)]
 mod win;
 
-pub use border::{Course, Failure, Listed, NotAlone, Reports};
+pub use border::{Course, Failure, Listed, NotAlone, Reports, Setting};
 pub use checks::{
     Asking, Changing, Checks, Cleared, Gate, Need, ReadOnly, ReadWrite, Refused, Unlocked,
 };
-pub use lease::{Devices, Lease, Taken};
+pub use lease::{Devices, Lease, Taken, programs_of_this_computer};
 pub use line::Pace;
 pub use packet::{Kind, Packet};
 pub use port::{Answer, NotOpened, Opened, Port, SendError, Series, Unfinished};
+pub use programs::Program;
 pub use stop::Stop;
+pub use watch::{InUse, Lighting};

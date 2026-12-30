@@ -5,17 +5,19 @@
 mod dll;
 mod failure;
 mod file;
+mod lighting;
 mod list;
 mod name;
 mod owned;
 mod path;
+mod programs;
 
 #[cfg(test)]
 mod pipe;
 #[cfg(test)]
 mod tests;
 
-use crate::border::{Failure, Handle, Held, Listed, NotAlone, Place, System};
+use crate::border::{Failure, Handle, Held, Listed, NotAlone, Place, Setting, System};
 
 pub(crate) struct ThisComputer;
 
@@ -30,5 +32,13 @@ impl System for ThisComputer {
 
     fn hold(&self, name: &str) -> Result<Box<dyn Held>, NotAlone> {
         Ok(Box::new(name::Name::hold(name)?))
+    }
+
+    fn programs(&self) -> Result<Vec<String>, Failure> {
+        programs::programs()
+    }
+
+    fn lighting(&self, of: Option<&Place>) -> Result<Setting, Failure> {
+        lighting::lighting(of.map(Place::text))
     }
 }

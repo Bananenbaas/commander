@@ -1,0 +1,234 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#![allow(clippy::unwrap_used)]
+
+mod toy;
+
+use std::time::Duration;
+
+use hid::{
+    Course, Failure, InUse, Lease, Lighting, NotOpened, Opened, Pace, Port, ReadOnly, ReadWrite,
+    Reports, SendError, Setting, Stop, Unfinished,
+};
+use sim::{Computer, Pretend};
+use toy::{DEVICE, Group, Says, answered, firmware, reading, show, yes};
+
+const PACE: Pace = Pace {
+    pause: Duration::ZERO,
+    within: Duration::from_millis(50),
+};
+
+fn synapse() -> InUse {
+    InUse::Programs(vec!["Razer Synapse"])
+}
+
+fn mouse() -> Pretend {
+    let reports = Reports {
+        usage: (0x0c, 0x01),
+        feature: 91,
+        ..Reports::default()
+    };
+    let mouse = Pretend::new(DEVICE, 3, reports);
+    mouse.answers(answered);
+    mouse
+}
+
+fn with_lamps() -> Pretend {
+    let mouse = mouse();
+    mouse.has_lamps();
+    mouse
+}
+
+fn computer(mouse: &Pretend) -> Computer {
+    Computer::new(std::slice::from_ref(mouse))
+}
+
+fn lease(computer: &Computer) -> Lease {
+    computer.devices().lease(DEVICE).unwrap()
+}
+
+fn open(lease: &Lease, group: Group) -> Result<Port<Says, ReadOnly>, NotOpened> {
+    lease.open(reading(yes(group, &[])), PACE, &Stop::new())
+}
+
+fn asking(computer: &Computer) -> Port<Says, ReadOnly> {
+    open(&lease(computer), Group::Look).unwrap()
+}
+
+fn changing(computer: &Computer) -> Port<Says, ReadWrite> {
+    let port = open(&lease(computer), Group::Paint).unwrap();
+    match port.unlock("1.3") {
+        Opened::ReadWrite(port) => port,
+        Opened::ReadOnly(_) => panic!("still read only"),
+    }
+}
+
+#[test]
+fn a_device_is_not_opened_beside_the_program_of_its_maker() {
+    for file in [
+        "RazerSynapse.exe",
+        "Razer Synapse 3.exe",
+        "RzSynapse.exe",
+        "RazerAppEngine.exe",
+    ] {
+        let mouse = mouse();
+        let computer = computer(&mouse);
+        computer.starts("svchost.exe");
+        computer.starts(file);
+        let refused = open(&lease(&computer), Group::Look).err();
+        assert_eq!(refused, Some(NotOpened::InUse(synapse())), "{file}");
+        assert_eq!(mouse.open_handles(), 0);
+        computer.ends(file);
+        assert!(open(&lease(&computer), Group::Look).is_ok());
+    }
+}
+
+#[test]
+fn the_services_of_the_maker_alone_do_not_count() {
+    let mouse = mouse();
+    let computer = computer(&mouse);
+    for file in [
+        "Razer Synapse Service.exe",
+        "Razer Synapse Service Process.exe",
+        "RazerCentralService.exe",
+    ] {
+        computer.starts(file);
+    }
+    assert!(asking(&computer).ask(&firmware()).is_ok());
+}
+
+#[test]
+fn a_program_that_starts_halfway_stops_the_next_packet() {
+    let mouse = mouse();
+    let computer = computer(&mouse);
+    let mut asking = asking(&computer);
+    asking.ask(&firmware()).unwrap();
+    drop(asking);
+    let mut changing = changing(&computer);
+    changing.send(&show()).unwrap();
+    let steps = mouse.steps();
+    computer.starts("RazerAppEngine.exe");
+    let in_use = || Err(SendError::InUse(synapse()));
+    assert_eq!(changing.ask(&firmware()).map(|_| ()), in_use());
+    assert_eq!(changing.send(&show()), in_use());
+    let done = changing.series("colors", Course::ToTheEnd, |series| series.send(&show()));
+    let unfinished = Unfinished {
+        series: "colors",
+        changes: 0,
+        why: SendError::InUse(synapse()),
+    };
+    assert_eq!(done, Err(unfinished));
+    assert_eq!(mouse.steps(), steps);
+}
+
+#[test]
+fn a_series_is_looked_at_once_and_then_goes_on() {
+    let mouse = mouse();
+    let computer = computer(&mouse);
+    let mut port = changing(&computer);
+    let looks = computer.looks();
+    let done = port.series("colors", Course::MayStop, |series| {
+        series.send(&show())?;
+        computer.starts("RazerAppEngine.exe");
+        series.send(&show())
+    });
+    assert_eq!(done, Ok(()));
+    assert_eq!(computer.looks(), looks + 1);
+    assert!(port.send(&show()).is_err());
+}
+
+#[test]
+fn programs_that_cannot_be_listed_count_as_running() {
+    let mouse = mouse();
+    let computer = computer(&mouse);
+    let mut port = asking(&computer);
+    computer.hides_its_programs();
+    let unknown = InUse::UnknownPrograms(Failure::NotAllowed);
+    assert_eq!(
+        port.ask(&firmware()),
+        Err(SendError::InUse(unknown.clone()))
+    );
+    drop(port);
+    let refused = open(&lease(&computer), Group::Look).err();
+    assert_eq!(refused, Some(NotOpened::InUse(unknown)));
+}
+
+#[test]
+fn dynamic_lighting_holds_a_device_with_lamps() {
+    use Setting::{NotSet, Off, On};
+    for (all, this, expected) in [
+        (On, NotSet, Some(InUse::WindowsLighting)),
+        (On, On, Some(InUse::WindowsLighting)),
+        (Off, On, Some(InUse::WindowsLighting)),
+        (NotSet, On, Some(InUse::WindowsLighting)),
+        (On, Off, None),
+        (Off, NotSet, None),
+        (Off, Off, None),
+        (NotSet, Off, None),
+        (NotSet, NotSet, Some(InUse::MaybeWindowsLighting)),
+    ] {
+        let mouse = with_lamps();
+        let computer = computer(&mouse);
+        computer.sets_lighting(None, all);
+        computer.sets_lighting(Some(DEVICE), this);
+        let refused = open(&lease(&computer), Group::Look).err();
+        assert_eq!(refused, expected.map(NotOpened::InUse), "{all:?} {this:?}");
+    }
+}
+
+#[test]
+fn a_device_without_lamps_is_free_of_dynamic_lighting() {
+    let mouse = mouse();
+    let computer = computer(&mouse);
+    computer.sets_lighting(None, Setting::On);
+    assert!(asking(&computer).ask(&firmware()).is_ok());
+}
+
+#[test]
+fn dynamic_lighting_that_goes_on_halfway_stops_the_next_packet() {
+    let mouse = with_lamps();
+    let computer = computer(&mouse);
+    computer.sets_lighting(None, Setting::Off);
+    let mut port = asking(&computer);
+    port.ask(&firmware()).unwrap();
+    computer.sets_lighting(None, Setting::On);
+    let on = Err(SendError::InUse(InUse::WindowsLighting));
+    assert_eq!(port.ask(&firmware()), on);
+    computer.hides_its_lighting();
+    let unknown = InUse::UnknownLighting(Failure::NotAllowed);
+    assert_eq!(port.ask(&firmware()), Err(SendError::InUse(unknown)));
+    assert_eq!(mouse.sent().len(), 1);
+}
+
+#[test]
+fn not_set_is_off_only_after_somebody_looked() {
+    let mouse = with_lamps();
+    let computer = computer(&mouse);
+    let lease = lease(&computer);
+    assert!(open(&lease, Group::Look).is_err());
+    lease.take_not_set_as_off();
+    let mut port = open(&lease, Group::Look).unwrap();
+    assert!(port.ask(&firmware()).is_ok());
+    computer.sets_lighting(None, Setting::On);
+    let on = Err(SendError::InUse(InUse::WindowsLighting));
+    assert_eq!(port.ask(&firmware()), on);
+    computer.sets_lighting(None, Setting::NotSet);
+    drop(port);
+    drop(lease);
+    let again = computer.devices().lease(DEVICE).unwrap();
+    assert!(open(&again, Group::Look).is_err());
+}
+
+#[test]
+fn the_settings_of_dynamic_lighting_can_be_told() {
+    let mouse = with_lamps();
+    let computer = computer(&mouse);
+    computer.sets_lighting(Some(DEVICE), Setting::Off);
+    let told = Lighting {
+        all: Setting::NotSet,
+        this: Setting::Off,
+    };
+    assert_eq!(computer.devices().lighting(DEVICE), Ok(vec![told]));
+    let without = Computer::with(&[self::mouse()]);
+    assert_eq!(without.lighting(DEVICE), Ok(Vec::new()));
+}

@@ -26,6 +26,17 @@ pub trait System: Send + Sync {
     fn open(&self, place: &Place) -> Result<Box<dyn Handle>, Failure>;
 
     fn hold(&self, name: &str) -> Result<Box<dyn Held>, NotAlone>;
+
+    fn programs(&self) -> Result<Vec<String>, Failure>;
+
+    fn lighting(&self, of: Option<&Place>) -> Result<Setting, Failure>;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Setting {
+    NotSet,
+    Off,
+    On,
 }
 
 pub trait Held: Send + Sync {}
