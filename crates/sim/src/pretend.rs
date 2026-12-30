@@ -1,0 +1,350 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+use std::collections::VecDeque;
+use std::fmt;
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+
+use hid::border::{Ended, Failure, Handle, Listed, Place, Reports, Transfer};
+use hid::{Kind, Packet};
+use model::UsbId;
+
+use crate::handle::Open;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fault {
+    Unplugged,
+    Busy,
+    Fails(Failure),
+    UnpluggedAs(Failure),
+    ShortAnswer,
+    ChangedAnswer,
+    OldAnswer,
+    NoAnswer,
+    DoneWhenCanceled,
+    CancelNeverEnds,
+}
+
+const LAMP_ARRAY: (u16, u16) = (0x59, 0x01);
+const LAMP_INTERFACE: u8 = 9;
+
+#[derive(Clone)]
+pub struct Pretend(Arc<Shared>);
+
+pub(crate) struct Shared {
+    state: Mutex<State>,
+    pub(crate) changed: Condvar,
+}
+
+type Answers = Arc<Mutex<dyn FnMut(&[u8]) -> Vec<u8> + Send>>;
+
+pub(crate) struct State {
+    usb: UsbId,
+    interface: u8,
+    reports: Reports,
+    opens_as: Option<(UsbId, Reports)>,
+    answers: Answers,
+    faults: Vec<(usize, Fault)>,
+    steps: usize,
+    sent: Vec<Packet>,
+    answering: bool,
+    answer: Vec<u8>,
+    answer_before: Vec<u8>,
+    inputs: VecDeque<Vec<u8>>,
+    lamps: Option<Option<Reports>>,
+    gone: bool,
+    busy: bool,
+    pub(crate) let_go: bool,
+    pub(crate) cant_wait: bool,
+    pub(crate) slow_to_close: bool,
+    pub(crate) fails_to_close: bool,
+    pub(crate) open: usize,
+    pub(crate) cancels: usize,
+}
+
+pub(crate) enum Going {
+    Ended(Ended),
+    UntilCanceled(Ended),
+    UntilLetGo(Vec<u8>),
+    UntilInput,
+}
+
+impl Pretend {
+    pub fn new(usb: UsbId, interface: u8, reports: Reports) -> Self {
+        let state = State {
+            usb,
+            interface,
+            opens_as: Some((usb, reports.clone())),
+            reports,
+            answers: Arc::new(Mutex::new(<[u8]>::to_vec)),
+            faults: Vec::new(),
+            steps: 0,
+            sent: Vec::new(),
+            answering: false,
+            answer: Vec::new(),
+            answer_before: Vec::new(),
+            inputs: VecDeque::new(),
+            lamps: None,
+            gone: false,
+            busy: false,
+            let_go: false,
+            cant_wait: false,
+            slow_to_close: false,
+            fails_to_close: false,
+            open: 0,
+            cancels: 0,
+        };
+        Self(Arc::new(Shared {
+            state: Mutex::new(state),
+            changed: Condvar::new(),
+        }))
+    }
+
+    pub fn reports(&self) -> Reports {
+        self.0.state().reports.clone()
+    }
+
+    pub fn handle(&self) -> Result<Box<dyn Handle>, Failure> {
+        self.open()
+    }
+
+    pub fn answers(&self, answers: impl FnMut(&[u8]) -> Vec<u8> + Send + 'static) {
+        self.0.state().answers = Arc::new(Mutex::new(answers));
+    }
+
+    pub fn fault_at(&self, step: usize, fault: Fault) {
+        self.0.state().faults.push((step, fault));
+    }
+
+    pub fn says(&self, input: &[u8]) {
+        self.0.state().inputs.push_back(input.to_vec());
+        self.0.changed.notify_all();
+    }
+
+    pub fn unplug(&self) {
+        self.0.state().gone = true;
+        self.0.changed.notify_all();
+    }
+
+    pub fn plug_in(&self) {
+        self.0.state().gone = false;
+    }
+
+    pub fn opens_as(&self, described: Option<(UsbId, Reports)>) {
+        self.0.state().opens_as = described;
+    }
+
+    pub fn busy_to_open(&self, busy: bool) {
+        self.0.state().busy = busy;
+    }
+
+    pub fn cant_wait(&self) {
+        self.0.state().cant_wait = true;
+    }
+
+    pub fn slow_to_close(&self) {
+        self.0.state().slow_to_close = true;
+    }
+
+    pub fn fails_to_close(&self) {
+        self.0.state().fails_to_close = true;
+    }
+
+    pub fn let_go(&self) {
+        self.0.state().let_go = true;
+        self.0.changed.notify_all();
+    }
+
+    pub fn sent(&self) -> Vec<Packet> {
+        self.0.state().sent.clone()
+    }
+
+    pub fn steps(&self) -> usize {
+        self.0.state().steps
+    }
+
+    pub fn cancels(&self) -> usize {
+        self.0.state().cancels
+    }
+
+    pub fn open_handles(&self) -> usize {
+        self.0.state().open
+    }
+
+    pub fn has_lamps(&self) {
+        self.0.state().lamps = Some(Some(Reports {
+            usage: LAMP_ARRAY,
+            ..Reports::default()
+        }));
+    }
+
+    pub fn hides_its_lamps(&self) {
+        self.0.state().lamps = Some(None);
+    }
+
+    pub(crate) fn usb(&self) -> UsbId {
+        self.0.state().usb
+    }
+
+    pub(crate) fn listed(&self, place: &str) -> Vec<Listed> {
+        let state = self.0.state();
+        if state.gone {
+            return Vec::new();
+        }
+        let entry = |place: String, interface, reports: Option<Reports>| {
+            let mut listed = Listed::new(Place::new(place), state.usb, (Some(interface), None));
+            listed.reports = reports;
+            listed
+        };
+        let itself = Some(state.reports.clone());
+        let mut all = vec![entry(place.into(), state.interface, itself)];
+        if let Some(lamps) = state.lamps.clone() {
+            all.push(entry(format!("{place} lamps"), LAMP_INTERFACE, lamps));
+        }
+        all
+    }
+
+    pub(crate) fn open(&self) -> Result<Box<dyn Handle>, Failure> {
+        let mut state = self.0.state();
+        if state.gone {
+            return Err(Failure::Gone);
+        }
+        if state.busy {
+            return Err(Failure::Busy);
+        }
+        state.open += 1;
+        Ok(Box::new(Open::new(self.0.clone())))
+    }
+}
+
+impl fmt::Debug for Pretend {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Pretend").finish_non_exhaustive()
+    }
+}
+
+impl Shared {
+    pub(crate) fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn begin(&self, transfer: Transfer) -> Result<(Going, Option<Vec<u8>>), Failure> {
+        let (feature, question) = match &transfer {
+            Transfer::FeatureOut(bytes) => (true, Some(bytes.clone())),
+            Transfer::FeatureIn { .. } => (true, None),
+            Transfer::Output(_) | Transfer::Input { .. } => (false, None),
+        };
+        let mut state = self.state();
+        if feature && state.answering {
+            return Err(Failure::Busy);
+        }
+        let going = state.begin(transfer)?;
+        state.answering |= question.is_some();
+        Ok((going, question))
+    }
+
+    pub(crate) fn answer(&self, question: &[u8]) {
+        let answers = self.state().answers.clone();
+        let answer = answers.lock().unwrap_or_else(PoisonError::into_inner)(question);
+        let mut state = self.state();
+        state.answer_before = std::mem::replace(&mut state.answer, answer);
+        state.answering = false;
+    }
+}
+
+impl State {
+    pub(crate) fn describe(&self) -> Option<(UsbId, Reports)> {
+        self.opens_as.clone()
+    }
+
+    fn begin(&mut self, transfer: Transfer) -> Result<Going, Failure> {
+        let step = self.steps;
+        self.steps += 1;
+        let fault = self.faults.iter().find(|(at, _)| *at == step);
+        let fault = fault.map(|&(_, fault)| fault);
+        self.gone |= fault == Some(Fault::Unplugged);
+        if self.gone {
+            return Err(Failure::Gone);
+        }
+        match fault {
+            Some(Fault::Busy) => return Err(Failure::Busy),
+            Some(Fault::Fails(failure)) => return Err(failure),
+            Some(Fault::UnpluggedAs(failure)) => {
+                self.gone = true;
+                return Err(failure);
+            }
+            _ => {}
+        }
+        let feature = matches!(
+            transfer,
+            Transfer::FeatureOut(_) | Transfer::FeatureIn { .. }
+        );
+        let ended = self.goes(transfer, fault);
+        Ok(match (fault, ended) {
+            (Some(Fault::CancelNeverEnds), Some(Ended::Done(bytes))) => Going::UntilLetGo(bytes),
+            (Some(Fault::CancelNeverEnds), _) => Going::UntilLetGo(Vec::new()),
+            (Some(Fault::NoAnswer), _) if feature => Going::Ended(Ended::Failed(Failure::NoAnswer)),
+            (Some(Fault::NoAnswer), _) => Going::UntilCanceled(Ended::Canceled),
+            (Some(Fault::DoneWhenCanceled), Some(ended)) => Going::UntilCanceled(ended),
+            (_, Some(ended)) => Going::Ended(ended),
+            (_, None) => Going::UntilInput,
+        })
+    }
+
+    fn goes(&mut self, transfer: Transfer, fault: Option<Fault>) -> Option<Ended> {
+        let answer = match transfer {
+            Transfer::Output(bytes) => {
+                self.take(Kind::Output, &bytes);
+                bytes
+            }
+            Transfer::FeatureOut(bytes) => {
+                self.take(Kind::Feature, &bytes);
+                return Some(Ended::Done(bytes));
+            }
+            Transfer::FeatureIn { number, length } => {
+                let old = fault == Some(Fault::OldAnswer);
+                let answer = if old {
+                    &self.answer_before
+                } else {
+                    &self.answer
+                };
+                match into_room(answer, number, length) {
+                    Ok(answer) => answer,
+                    Err(failure) => return Some(Ended::Failed(failure)),
+                }
+            }
+            Transfer::Input { .. } => self.inputs.pop_front()?,
+        };
+        Some(Ended::Done(damaged(answer, fault)))
+    }
+    fn take(&mut self, kind: Kind, bytes: &[u8]) {
+        self.sent.push(Packet::new(kind, bytes.to_vec()));
+    }
+
+    pub(crate) fn input(&mut self) -> Option<Ended> {
+        if self.gone {
+            return Some(Ended::Failed(Failure::Gone));
+        }
+        self.inputs.pop_front().map(Ended::Done)
+    }
+}
+
+fn into_room(answer: &[u8], number: u8, length: usize) -> Result<Vec<u8>, Failure> {
+    match answer.first() {
+        Some(&first) if first != number => Err(Failure::Refused),
+        None if number == 0 => Ok(vec![0]),
+        Some(_) | None => Ok(answer.iter().take(length).copied().collect()),
+    }
+}
+
+fn damaged(mut answer: Vec<u8>, fault: Option<Fault>) -> Vec<u8> {
+    let middle = answer.len() / 2;
+    if fault == Some(Fault::ShortAnswer) {
+        answer.truncate(middle);
+    }
+    if fault == Some(Fault::ChangedAnswer)
+        && let Some(byte) = answer.get_mut(middle)
+    {
+        *byte ^= 1;
+    }
+    answer
+}

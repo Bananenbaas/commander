@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#![allow(unsafe_code)]
+
+mod dll;
+mod failure;
+mod file;
+mod lighting;
+mod list;
+mod name;
+mod owned;
+mod path;
+mod programs;
+
+#[cfg(test)]
+mod pipe;
+#[cfg(test)]
+mod tests;
+
+use crate::border::{Failure, Handle, Held, Listed, NotAlone, Place, Setting, System};
+
+pub(crate) struct ThisComputer;
+
+impl System for ThisComputer {
+    fn list(&self) -> Result<Vec<Listed>, Failure> {
+        list::list()
+    }
+
+    fn open(&self, place: &Place) -> Result<Box<dyn Handle>, Failure> {
+        Ok(Box::new(file::File::open(place.text())?))
+    }
+
+    fn hold(&self, name: &str) -> Result<Box<dyn Held>, NotAlone> {
+        Ok(Box::new(name::Name::hold(name)?))
+    }
+
+    fn programs(&self) -> Result<Vec<String>, Failure> {
+        programs::programs()
+    }
+
+    fn lighting(&self, of: Option<&Place>) -> Result<Setting, Failure> {
+        lighting::lighting(of.map(Place::text))
+    }
+}

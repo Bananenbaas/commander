@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+[package]
+name = "devices"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "commander-devices"
+path = "src/main.rs"
+
+[dependencies]
+serde_json.workspace = true
+wire.workspace = true
+
+[lints]
+workspace = true

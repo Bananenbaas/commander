@@ -176,7 +176,7 @@ func (w *worker) add(o op) (taken bool) {
 	}
 	leftOut, first := w.macros.add(o)
 	if first {
-		w.logf("%s: %v", o.what, errTooMany)
+		panics.Go(func() { w.logf("%s: %v", o.what, errTooMany) })
 	}
 	if leftOut && o.press.Report != nil {
 		o.press.Report(errTooMany)

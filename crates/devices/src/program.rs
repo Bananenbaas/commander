@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+use std::io::{Read, Write};
+use std::sync::Arc;
+use std::sync::mpsc::{SyncSender, channel, sync_channel};
+use std::time::{Duration, Instant};
+
+use wire::{End, Event, Fault, Line, Lines, Message, Report, Side, Subject, Thread};
+
+use crate::alone::{Held, NotAlone, claim};
+use crate::outbox::{self, Outbox};
+use crate::router::{Incoming, Router};
+use crate::threads::{caught, start};
+
+const WAITING: usize = 16;
+const LAST_WORDS: Duration = Duration::from_secs(1);
+
+pub type Claim = dyn Fn() -> Result<Held, NotAlone> + Send + Sync;
+pub type Clock = dyn Fn() -> Instant + Send + Sync;
+
+pub struct Program {
+    pub(crate) version: &'static str,
+    pub(crate) claim: Arc<Claim>,
+    pub(crate) clock: Arc<Clock>,
+    pub(crate) echo: bool,
+}
+
+#[derive(Debug, Eq, PartialEq)]
+pub enum Ended {
+    Stopped,
+    Closed,
+    TooLong,
+    Failed(String),
+}
+
+impl Default for Program {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Program {
+    pub fn new() -> Self {
+        Self {
+            version: option_env!("COMMANDER_DEVICES_VERSION").unwrap_or("dev"),
+            claim: Arc::new(claim),
+            clock: Arc::new(Instant::now),
+            echo: false,
+        }
+    }
+
+    pub fn with_echo(self) -> Self {
+        Self { echo: true, ..self }
+    }
+
+    pub fn with_claim(
+        self,
+        claim: impl Fn() -> Result<Held, NotAlone> + Send + Sync + 'static,
+    ) -> Self {
+        let claim = Arc::new(claim);
+        Self { claim, ..self }
+    }
+
+    pub fn with_clock(self, clock: impl Fn() -> Instant + Send + Sync + 'static) -> Self {
+        let clock = Arc::new(clock);
+        Self { clock, ..self }
+    }
+}
+
+pub fn run(
+    program: Program,
+    input: impl Read + Send + 'static,
+    output: impl Write + Send + 'static,
+) -> Ended {
+    let (to_router, inbox) = sync_channel(WAITING);
+    let (out, lines) = Outbox::new();
+    let (written, all_written) = channel::<()>();
+
+    let (ends, breaks) = (to_router.clone(), to_router.clone());
+    let writer = start(
+        "writer",
+        move || {
+            let _written = written;
+            if let Err(why) = outbox::write_all(&lines, output) {
+                let _ = ends.send(Incoming::End(Ended::Failed(why)));
+            }
+        },
+        move |why| {
+            let _ = breaks.send(Incoming::End(Ended::Failed(why)));
+        },
+    );
+    let (lines_to, breaks) = (to_router.clone(), to_router.clone());
+    let reader = start(
+        "reader",
+        move || read_all(input, &lines_to),
+        move |why| {
+            let _ = breaks.send(Incoming::Fault(Thread::Reader, None, why));
+        },
+    );
+    if let Err(why) = writer.and(reader) {
+        return Ended::Failed(why);
+    }
+
+    let last = out.clone();
+    let router = Router::new(program, to_router, out);
+    let ended = caught(move || router.run(&inbox)).unwrap_or_else(|why| {
+        let _ = last.send(&fault(Thread::Router, &why));
+        Ended::Failed(why)
+    });
+    drop(last);
+    let _ = all_written.recv_timeout(LAST_WORDS);
+    ended
+}
+
+pub fn fault(thread: Thread, detail: &str) -> Message {
+    let detail = detail.chars().take(300).collect();
+    Message::Event(Event {
+        subject: Subject::Program,
+        report: Report::Fault(Fault { thread, detail }),
+    })
+}
+
+fn read_all(input: impl Read, to: &SyncSender<Incoming>) {
+    let mut lines = Lines::new(input);
+    loop {
+        let incoming = match lines.next() {
+            Ok(Line::Whole(line)) => Incoming::Line(wire::read(line, Side::Go), Instant::now()),
+            Ok(Line::TooLong) => Incoming::TooLong,
+            Err(End::Closed | End::Cut) => Incoming::End(Ended::Closed),
+            Err(End::TooLong) => Incoming::End(Ended::TooLong),
+            Err(End::Failed(why)) => Incoming::End(Ended::Failed(format!("reading failed: {why}"))),
+        };
+        let last = matches!(incoming, Incoming::End(_));
+        if to.send(incoming).is_err() || last {
+            return;
+        }
+    }
+}

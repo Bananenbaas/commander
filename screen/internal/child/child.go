@@ -3,7 +3,9 @@
 package child
 
 import (
+	"errors"
 	"io"
+	"os"
 	"os/exec"
 	"sync"
 	"time"
@@ -11,11 +13,14 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
+var ErrOtherFile = errors.New("the program that would run is another file")
+
 type Options struct {
 	Program string
 	Args    []string
 	Dir     string
 	Alone   bool
+	Image   *os.File
 }
 
 type Child struct {
@@ -31,37 +36,62 @@ type Child struct {
 	err     error
 }
 
+var (
+	newPipe = os.Pipe
+	startIn = (*Child).start
+)
+
 func Start(o Options) (*Child, error) {
 	cmd := exec.Command(o.Program, o.Args...)
 	cmd.Dir = o.Dir
 	c := &Child{cmd: cmd, waited: make(chan struct{})}
-	var err error
-	if c.Stdin, err = cmd.StdinPipe(); err != nil {
-		return nil, err
+	var ours, theirs []*os.File
+	defer func() { closeAll(theirs) }()
+	for range 3 {
+		r, w, err := newPipe()
+		if err != nil {
+			closeAll(ours)
+			return nil, err
+		}
+		if ours == nil {
+			r, w = w, r
+		}
+		ours, theirs = append(ours, r), append(theirs, w)
 	}
-	if c.Stdout, err = cmd.StdoutPipe(); err != nil {
-		return nil, err
-	}
-	if c.Stderr, err = cmd.StderrPipe(); err != nil {
-		return nil, err
-	}
-	if c.group, err = startGroup(cmd, o.Alone); err != nil {
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = theirs[0], theirs[1], theirs[2]
+	c.Stdin, c.Stdout, c.Stderr = ours[0], ours[1], ours[2]
+	if err := startIn(c, o); err != nil {
+		closeAll(ours)
 		return nil, err
 	}
 	return c, nil
 }
 
+func closeAll(files []*os.File) {
+	for _, f := range files {
+		f.Close()
+	}
+}
+
+func (c *Child) start(o Options) (err error) {
+	c.group, err = startGroup(c.cmd, o)
+	return err
+}
+
 func (c *Child) Kill() { c.cmd.Process.Kill() }
 
 func (c *Child) Wait() error {
-	<-c.waitOnce()
+	<-c.Over()
 	return c.err
 }
 
-func (c *Child) waitOnce() <-chan struct{} {
+func (c *Child) Over() <-chan struct{} {
 	c.waiting.Do(func() {
 		panics.Go(func() {
 			c.err = c.cmd.Wait()
+			c.Stdin.Close()
+			c.Stdout.Close()
+			c.Stderr.Close()
 			close(c.waited)
 		})
 	})
@@ -73,7 +103,7 @@ func (c *Child) End(wait time.Duration) bool {
 	t := time.NewTimer(wait)
 	defer t.Stop()
 	select {
-	case <-c.waitOnce():
+	case <-c.Over():
 	case <-t.C:
 	}
 	return c.Ended()
