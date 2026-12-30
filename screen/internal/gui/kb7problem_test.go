@@ -30,6 +30,9 @@ func TestKB7ProblemNotice(t *testing.T) {
 	inOrder(t, "kb7Page", sidebarFunc(t, js, "kb7Page"), []string{
 		`var problem = stateNotice("kb7", kb7Problem(), kb.waiting === "keyboard" && !kb.rest);`,
 		"return out.concat(problem || [], places.card());",
+		"return out.concat(kb7Tabs.draw(app.kb7Profile, problem, str(st.loadError)));",
+	})
+	inOrder(t, "draw", sidebarFunc(t, inCreate(t, "kb7tabs.js"), "draw"), []string{
 		"out.push(bar);",
 		"out.push(problem);",
 		"var panel;",

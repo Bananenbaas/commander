@@ -98,11 +98,13 @@ func TestPluginTileSaysTheStatus(t *testing.T) {
 func TestPluginsReachTheEditors(t *testing.T) {
 	for file, wants := range map[string][]string{
 		"app.js": {
-			"atRest: atRest, targets: buttonTargets, plugins: plugins",
-			"atRest: atRest, plugins: plugins, names: NAMES",
-			"plugins: plugins, names: NAMES\n",
+			"state: stateNow, plugins: plugins, targets: buttonTargets, games: gameProfileNames,",
 			`run("plugins", "plugins", undefined, function (res) {`,
 			"plugins: plugins, receivePlugins: receivePlugins,",
+		},
+		"kb7tabs.js": {
+			"atRest: atRest, targets: o.targets, plugins: plugins",
+			"atRest: atRest, plugins: plugins, names: NAMES\n",
 		},
 		"settings/plugins.js": {
 			`setPlugin(p.id, !p.on, "");`,

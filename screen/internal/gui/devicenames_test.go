@@ -104,8 +104,8 @@ func TestProductLiteralsAreUsed(t *testing.T) {
 // made once are drawn again with the page, so a rename shows at once. The
 // Screen tab is drawn whenever the KB7's page shows it.
 func TestStaticLinesFollowARename(t *testing.T) {
-	if !strings.Contains(page(t, "app.js"), "screenEd.refresh();") {
-		t.Error("app.js does not draw the Screen tab with the page")
+	if !strings.Contains(page(t, "kb7tabs.js"), "screenEd.refresh();") {
+		t.Error("kb7tabs.js does not draw the Screen tab with the page")
 	}
 	for name, want := range map[string]string{
 		"screen.js":   `var h = hintText();`,

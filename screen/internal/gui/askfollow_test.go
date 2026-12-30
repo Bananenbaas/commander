@@ -52,7 +52,7 @@ func TestAskDialogCanWait(t *testing.T) {
 // its first button waits while the change cannot be made, and the dialog
 // closes once the question no longer applies or its page is gone.
 func TestAskDialogsFollowTheState(t *testing.T) {
-	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n") + inCreate(t, "mousepage.js")
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n") + inCreate(t, "mousepage.js") + inCreate(t, "kb7tabs.js")
 	for _, want := range []string{
 		// The pages whose questions open in the dialog leave with the page.
 		"if (mousePg && !mousePg.node.isConnected) {\n      mousePg.leave();\n    }",
@@ -60,7 +60,7 @@ func TestAskDialogsFollowTheState(t *testing.T) {
 		"if (game && !game.node.isConnected) {\n      game.leave();\n    }\n    settingsPage.drawn();",
 	} {
 		if !strings.Contains(app, want) {
-			t.Errorf("app.js and mousepage.js lack %s", want)
+			t.Errorf("app.js, mousepage.js, and kb7tabs.js lack %s", want)
 		}
 	}
 

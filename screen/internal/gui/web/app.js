@@ -13,7 +13,6 @@
   var app = {
     stateError: "",
     page: "kb7", // "kb7", a device module's id, "desktop", "game:<id>", "new", "settings", "updates"; homePage() while it cannot show
-    tab: "buttons",
     kb7Profile: -1, // the KB7 profile the Buttons tab shows
     kb7Want: -1, // a profile just made, shown before the state lists it
     kb7Free: -1,
@@ -296,7 +295,7 @@
     failedLines: function (id) { return notices.failedLines(id); }, readState: readState,
     renderTop: function () { renderTop(); },
     popup: function () { return closing.popup(); },
-    tab: function () { return app.tab; },
+    tab: function () { return kb7Tabs.tab(); },
     noticeChoice: function (name, lead) { noticeChoice(name, lead); }
   });
   var lostConnection = workDialog.lostConnection;
@@ -434,7 +433,7 @@
     setAtRest: savedLine.setAtRest, putSavedAway: putSavedAway, setUnsent: savedLine.setUnsent,
     page: function () { return app.page; },
     setPage: function (page) { app.page = page; },
-    setTab: function (tab) { app.tab = tab; },
+    setTab: function (tab) { kb7Tabs.openTab(tab); },
     typed: function () { return rename.typed(); },
     typedEditor: function () { return rename.editor(); },
     tellClosing: function (again) { closing.tell(again); },
@@ -464,11 +463,7 @@
       }
       render();
     },
-    takeDrops: function (chip, n) {
-      if (editor) {
-        editor.dropOn(chip, n);
-      }
-    },
+    takeDrops: function (chip, n) { kb7Tabs.takeDrops(chip, n); },
     moved: function (was, now) {
       var to = function (n) {
         var at = was[n] ? now.indexOf(was[n]) : -1;
@@ -483,42 +478,10 @@
     }
   });
 
-  // The Buttons and Lighting tabs: one editor each for the window's life.
-  // Its node is put back in the page on every redraw, never rebuilt, so a
-  // field being typed in keeps its focus and text.
-  var editor = null;
-  var buttonsPanel = el("div", "tabpanel");
-  var lighting = null;
-  var lightingPanel = el("div", "tabpanel");
-  var mixer = null;
-  var mixerPanel = el("div", "tabpanel");
-  // The Screen tab is the KB7's, not a profile's: no profile is shown in it.
-  var screenEd = null;
-  var screenPanel = el("div", "tabpanel");
-  // The Advanced tab is no editor: it has nothing to save.
-  var defaultsTab = null;
-  var defaultsPanel = el("div", "tabpanel");
-
-  // kb7Editors are the KB7 page's editors there are, with the tab each sits
-  // in.
-  function kb7Editors() {
-    var out = [];
-    if (editor) {
-      out.push({ ed: editor, tab: "buttons", panel: buttonsPanel, label: "Buttons", resting: atRest, isSent: true });
-    }
-    if (lighting) {
-      out.push({ ed: lighting, tab: "lighting", panel: lightingPanel, label: "Lighting", resting: atRest, isSent: true });
-    }
-    return out;
-  }
-
   // editors are all the editors there are. Only the page shown can have
   // changes: leaving a page asks first.
   function editors() {
-    var out = kb7Editors();
-    if (screenEd) {
-      out.push({ ed: screenEd, tab: "screen", panel: screenPanel, label: "Screen", resting: atRest, isSent: true });
-    }
+    var out = kb7Tabs.editors();
     out.push({ ed: places, tab: "", panel: null, page: places.page, label: places.label(), resting: atRest, isSent: true });
     var game = gamePages.editor();
     if (game) {
@@ -578,25 +541,19 @@
   }
 
   var tabRow = window.CommanderTabs.create({ el: el, triangleMark: triangleMark });
-  var ADVANCED = tabRow.ADVANCED;
   var advancedTab = tabRow.advancedTab;
   var tabBar = tabRow.tabBar;
 
-  var tabs = [
-    { id: "buttons", label: "Buttons" },
-    { id: "lighting", label: "Lighting" },
-    { id: "mixer", label: "Mixer" },
-    { id: "screen", label: "Screen" },
-    ADVANCED
-  ];
-
-  // refreshDefaults has the Advanced tab read the defaults again while it
-  // shows: when it is selected, and after every state event.
-  function refreshDefaults() {
-    if (defaultsTab && app.page === "kb7" && app.tab === ADVANCED.id) {
-      defaultsTab.refresh();
-    }
-  }
+  var kb7Tabs = window.CommanderKB7Tabs.create({
+    el: el, str: str, render: render, atRest: atRest, deviceName: deviceName, ADVANCED: tabRow.ADVANCED,
+    page: function () { return app.page; },
+    call: call, save: calls.save, plainError: plainError, sentences: sentences, names: NAMES, capital: capital,
+    state: stateNow, plugins: plugins, targets: buttonTargets, games: gameProfileNames, mark: mark, moved: moved, SETTLE_MS: SETTLE_MS,
+    savedLater: savedLaterText, onDirtyChange: onDirtyChange, dirtyEditors: dirtyEditors,
+    onPopup: closing.onPopup, keepEditing: keepEditing, setAtRest: savedLine.setAtRest, showProfile: showProfile
+  });
+  var kb7Editors = kb7Tabs.profileEditors;
+  var refreshDefaults = kb7Tabs.refreshDefaults;
 
   var kb7Notices = window.CommanderKB7Notices.create({
     el: el, deviceAtStart: deviceAtStart, working: working, moved: moved, mark: mark, call: call,
@@ -660,7 +617,7 @@
         showProfile(landed);
       }
       out = out.concat(places.draw());
-      kb7Buttons.sayCounts(out[0].querySelector(".lead") || out[1], window.CommanderGames.logic.inUseLine(st.kb7.inUse, st.kb7.places), editor, el);
+      kb7Buttons.sayCounts(out[0].querySelector(".lead") || out[1], window.CommanderGames.logic.inUseLine(st.kb7.inUse, st.kb7.places), kb7Tabs.buttons(), el);
     } else if (!str(st.loadError)) {
       out.push(el("p", "lead", "There are no profiles in the configuration folder yet."));
     }
@@ -668,123 +625,7 @@
     if (app.kb7Free >= 0 && !str(st.loadError)) {
       return out.concat(problem || [], places.card());
     }
-    var bar = el("div", "tabs");
-    bar.setAttribute("role", "tablist");
-    bar.setAttribute("aria-label", deviceName("kb7"));
-    // One tab stop for the row; the arrow keys move between the tabs.
-    function selectTab(id, focus) {
-      app.tab = id;
-      render();
-      refreshDefaults();
-      if (focus) {
-        var b = document.getElementById("tab-" + id);
-        if (b) {
-          b.focus();
-        }
-      }
-    }
-    // The Screen tab is there when its script loaded.
-    var shownTabs = tabs.filter(function (t) {
-      return t.id !== "screen" || !!screenEd;
-    });
-    if (app.tab === "screen" && !screenEd) {
-      app.tab = "buttons";
-    }
-    shownTabs.forEach(function (t, i) {
-      var b = el("button", "tab", t.label);
-      var selected = app.tab === t.id;
-      b.type = "button";
-      b.id = "tab-" + t.id;
-      b.setAttribute("role", "tab");
-      b.setAttribute("data-key", "tab:" + t.id);
-      b.setAttribute("aria-controls", "tabpanel");
-      b.setAttribute("aria-selected", selected ? "true" : "false");
-      b.tabIndex = selected ? 0 : -1;
-      b.addEventListener("click", function () {
-        selectTab(t.id, false);
-      });
-      b.addEventListener("keydown", function (e) {
-        var to = -1;
-        if (e.key === "ArrowRight") {
-          to = (i + 1) % shownTabs.length;
-        } else if (e.key === "ArrowLeft") {
-          to = (i + shownTabs.length - 1) % shownTabs.length;
-        } else if (e.key === "Home") {
-          to = 0;
-        } else if (e.key === "End") {
-          to = shownTabs.length - 1;
-        }
-        if (to >= 0) {
-          e.preventDefault();
-          selectTab(shownTabs[to].id, true);
-        }
-      });
-      bar.appendChild(b);
-    });
-    out.push(bar);
-    // What the KB7's row in the sidebar warns about, on top of every tab.
-    if (problem) {
-      out.push(problem);
-    }
-    var panel;
-    var shownEditor = null;
-    kb7Editors().forEach(function (e) {
-      if (e.tab === app.tab) {
-        shownEditor = e;
-      }
-    });
-    var what = { buttons: "buttons", lighting: "lighting" }[app.tab];
-    if (app.tab === "mixer") {
-      // The mixer follows Windows, not the configuration folder.
-      if (mixer) {
-        panel = mixerPanel;
-        if (panel.firstChild !== mixer.node) {
-          panel.replaceChildren(mixer.node);
-        }
-      } else {
-        panel = el("div", "tabpanel");
-        panel.appendChild(el("p", "note error", "Could not load the Mixer tab."));
-      }
-    } else if (app.tab === "screen" && screenEd) {
-      // The screen timeout is the KB7's, not a profile's: the tab shows also
-      // without profiles. While the folder does not load, a save says which
-      // file to fix.
-      panel = screenPanel;
-      if (panel.firstChild !== screenEd.node) {
-        panel.replaceChildren(screenEd.node);
-      }
-      // Drawn with the page, so its explanation names the KB7 by the name
-      // it has now.
-      screenEd.refresh();
-    } else if (app.tab === ADVANCED.id) {
-      // The defaults are the keyboard's, not the configuration's: the tab
-      // shows also without profiles and while the folder does not load.
-      if (defaultsTab) {
-        panel = defaultsPanel;
-        if (panel.firstChild !== defaultsTab.node) {
-          panel.replaceChildren(defaultsTab.node);
-        }
-      } else {
-        panel = el("div", "tabpanel");
-        panel.appendChild(el("p", "note error", "Could not load the Advanced tab."));
-      }
-    } else if (str(st.loadError)) {
-      panel = el("div", "tabpanel");
-      panel.appendChild(el("p", "note error", "Could not show the " + what + ". Commander can't read the configuration folder."));
-      panel.appendChild(el("p", "note error", st.loadError));
-    } else if (!shownEditor || app.kb7Profile < 0) {
-      panel = el("div", "tabpanel", "There are no profiles to show.");
-    } else {
-      panel = shownEditor.panel;
-      if (panel.firstChild !== shownEditor.ed.node) {
-        panel.replaceChildren(shownEditor.ed.node);
-      }
-    }
-    panel.id = "tabpanel";
-    panel.setAttribute("role", "tabpanel");
-    panel.setAttribute("aria-labelledby", "tab-" + app.tab);
-    out.push(panel);
-    return out;
+    return out.concat(kb7Tabs.draw(app.kb7Profile, problem, str(st.loadError)));
   }
 
   var rename = window.CommanderRename.create({
@@ -841,7 +682,7 @@
   function openProfile(n) {
     whenSaved(function () {
       app.page = "kb7";
-      app.tab = "buttons";
+      kb7Tabs.openTab("buttons");
       app.kb7Want = app.kb7Free = -1;
       app.kb7Profile = n;
       main.scrollTop = 0;
@@ -941,16 +782,9 @@
     window.CommanderCommon.replaceKeeping(main, out);
     drawSaveBar();
     main.scrollTop = top;
-    // Keys are recorded only while their tab is shown.
-    kb7Editors().forEach(function (e) {
-      if (out.indexOf(e.panel) < 0) {
-        e.ed.stopRecording();
-      }
-    });
+    kb7Tabs.stopRecording(out);
     mousePage.drawn(out);
-    if (defaultsTab && !defaultsTab.node.isConnected) {
-      defaultsTab.leave();
-    }
+    kb7Tabs.leave();
     var game = gamePages.editor();
     if (game && !game.node.isConnected) {
       game.leave();
@@ -958,20 +792,7 @@
     settingsPage.drawn();
     modulePages.drawn(out);
     closing.askIn(asks ? unsaved.bar : null);
-    pollMixer(out.indexOf(mixerPanel) >= 0);
-  }
-
-  // pollMixer lets the Mixer tab ask for the volumes while it shows and the
-  // window can be seen.
-  function pollMixer(shown) {
-    if (!mixer) {
-      return;
-    }
-    if (shown && document.visibilityState === "visible") {
-      mixer.start();
-    } else {
-      mixer.stop();
-    }
+    kb7Tabs.pollMixer(out);
   }
 
   // A drag in progress is canceled by the browser when the element being
@@ -1035,7 +856,7 @@
       var again = document.querySelector('[data-key="' + key.replace(/["\\]/g, "") + '"]');
       if (!again && key.indexOf("notice:") === 0) {
         // The notice went away with the choice: the focus goes to the tabs.
-        again = document.getElementById("tab-" + app.tab);
+        again = document.getElementById("tab-" + kb7Tabs.tab());
       }
       if (!again && key.startsWith("installPlugin:")) {
         again = document.querySelector('[data-key="plugin:' + CSS.escape(key.split(":")[1]) + '"]');
@@ -1079,61 +900,16 @@
   });
   frame.followWindows();
   applyTheme();
-  if (kb7Buttons) {
-    editor = kb7Buttons.create({
-      call: call, save: calls.save, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
-      atRest: atRest, targets: buttonTargets, plugins: plugins, games: gameProfileNames, names: NAMES, onPopup: closing.onPopup, keepEditing: keepEditing,
-      savedNow: function () {
-        savedLine.setAtRest(atRest());
-        render();
-      },
-      // A button moved or copied to another KB7 profile: the page goes to
-      // that profile, unless another tab has unsaved changes, which a
-      // switch would drop (its Buttons editor keeps its own). Says whether
-      // it went.
-      onPlaced: function (p) {
-        if (dirtyEditors().some(function (e) { return e.ed !== editor; })) {
-          return false;
-        }
-        showProfile(p);
-        render();
-        return true;
-      }
-    });
-  }
-  if (window.CommanderLighting) {
-    lighting = window.CommanderLighting.create({
-      call: call, save: calls.save, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
-      atRest: atRest, plugins: plugins, names: NAMES
-    });
-  }
+  kb7Tabs.start();
   gamePages.start();
-  if (window.CommanderMixer) {
-    mixer = window.CommanderMixer.create({ call: call, el: el, plainError: plainError, names: NAMES });
-  }
-  if (window.CommanderScreen) {
-    screenEd = window.CommanderScreen.create({
-      call: call, save: calls.save, el: el, plainError: plainError, onDirtyChange: onDirtyChange, names: NAMES, savedLater: savedLaterText,
-      state: stateNow
-    });
-  }
   mousePage.start();
-  if (window.CommanderDefaults) {
-    defaultsTab =window.CommanderDefaults.create({
-      call: call, el: el, plainError: plainError, sentences: sentences, names: NAMES, capital: capital,
-      state: stateNow,
-      mark: mark,
-      moved: moved,
-      settleMs: SETTLE_MS
-    });
-  }
   frame.watchLists();
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "visible") {
       wakeCheck();
     }
     if (app.started) {
-      pollMixer(app.page === "kb7" && app.tab === "mixer" && mixerPanel.isConnected);
+      kb7Tabs.seen();
     }
   });
   window.addEventListener("focus", function () {

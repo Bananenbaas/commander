@@ -78,6 +78,14 @@ What the scripts of the window need you to know. Scripts without a section here 
 - A failed choice ends in the work dialog. A refused save from the notice puts the reason under Try again.
 - The KB7 problem uses the same mark as its row in the sidebar. The page shows the advice below its tabs.
 
+## kb7tabs.js
+
+- The KB7's row of tabs, what each tab shows, and which one is open. `openTab` only remembers the tab; who calls it draws the page.
+- Buttons and Lighting show a profile (`profileEditors`), so they follow another one. Screen and Advanced are the keyboard's own and show without profiles too; Mixer follows Windows. Mixer and Advanced have nothing to save.
+- Each tab is made once, when the window opens. A redraw puts its node back in the page, so a field that is being typed in keeps its focus and text.
+- `refreshDefaults` reads the default settings again only while Advanced shows: when it opens, after a state, and when the window gets the focus.
+- The mixer asks for the volumes only while its tab shows and the window can be seen (`pollMixer`, `seen`).
+
 ## pagenotices.js
 
 - The notices that a device's page puts at its top, in one form for every device (`notices.js` makes the box), and the banner for a configuration folder that can't be read.
@@ -120,7 +128,7 @@ What the scripts of the window need you to know. Scripts without a section here 
 
 ## tabs.js
 
-- `tabBar` makes the row of tabs of every page except the KB7's, which `app.js` draws. That row has other ids, and its panel is `tabpanel`. Here each tab controls the panel with the id `tabpanel-` and the name of the row.
+- `tabBar` makes the row of tabs of every page except the KB7's, which `kb7tabs.js` draws. That row has other ids, and its panel is `tabpanel`. Here each tab controls the panel with the id `tabpanel-` and the name of the row.
 - The row has one tab stop. The arrow keys, Home, and End move between the tabs.
 - A tab with a problem has the warning triangle. Its words come twice: as the hover text of the triangle, which a screen reader skips, and as text for a screen reader only.
 - `advancedTab` leaves the tab out for a page without cards of its own while the vendor's service isn't installed.
