@@ -3,15 +3,69 @@
 use model::{Collection, UsbId};
 
 use crate::NotOpened;
-use crate::border::{Listed, Place, Reports};
+use crate::border::{Body, Listed, Place, Reports};
 
-pub(crate) fn find<'a>(
-    listed: &'a [Listed],
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Connection {
+    body: Option<Body>,
+    place: Place,
+}
+
+impl Connection {
+    fn of(one: &Listed) -> Self {
+        Self {
+            body: one.body.clone(),
+            place: one.place().clone(),
+        }
+    }
+
+    pub(crate) fn place(&self) -> &Place {
+        &self.place
+    }
+
+    pub fn is_in(&self, listed: &[Listed]) -> bool {
+        listed.iter().any(|one| {
+            let other = self.body.is_some() && one.body.is_some() && self.body != one.body;
+            self.place == *one.place() && !other
+        })
+    }
+
+    fn has(&self, one: &Listed) -> bool {
+        self.place == *one.place() || self.body.is_some() && self.body == one.body
+    }
+}
+
+pub fn connection(listed: &[Listed], usb: UsbId, collections: &[Collection]) -> Option<Connection> {
+    let ours = || listed.iter().filter(|one| one.usb == usb);
+    let control = ours().find(|one| collections.iter().any(|wanted| is_one(wanted, one)));
+    control.or_else(|| ours().next()).map(Connection::of)
+}
+
+fn is_one(wanted: &Collection, one: &Listed) -> bool {
+    let reports = one.reports.as_ref();
+    one.interface == Some(wanted.interface) && reports.is_some_and(|reports| fits(wanted, reports))
+}
+
+pub fn is_there_twice(listed: &[Listed], usb: UsbId) -> bool {
+    let mut ours = listed.iter().filter(|one| one.usb == usb);
+    let first = ours.next().map(|one| &one.body);
+    ours.any(|one| one.body.is_none() || Some(&one.body) != first)
+}
+
+pub fn find(
+    listed: &[Listed],
     usb: UsbId,
     collections: &[Collection],
-) -> Result<&'a Place, NotOpened> {
+    only: Option<&Connection>,
+) -> Result<Connection, NotOpened> {
     let ours: Vec<&Listed> = listed.iter().filter(|one| one.usb == usb).collect();
     if ours.is_empty() {
+        return Err(NotOpened::NotConnected);
+    }
+    if is_there_twice(listed, usb) {
+        return Err(NotOpened::TwoAlike);
+    }
+    if only.is_some_and(|only| !ours.iter().any(|one| only.has(one))) {
         return Err(NotOpened::NotConnected);
     }
     let [wanted] = collections else {
@@ -21,23 +75,16 @@ pub(crate) fn find<'a>(
         .into_iter()
         .filter(|one| one.interface == Some(wanted.interface));
     let (readable, unread): (Vec<_>, Vec<_>) = there.partition(|one| one.reports.is_some());
-    let mut fitting = readable.iter().filter_map(|one| {
-        let reports = one.reports.as_ref()?;
-        fits(wanted, reports).then_some(*one)
-    });
+    let mut fitting = readable.iter().filter(|one| is_one(wanted, one));
     match (fitting.next(), fitting.next()) {
-        (Some(_), Some(_)) => Err(NotOpened::TwoAlike),
+        (Some(_), Some(_)) => Err(NotOpened::OtherShape),
         (Some(one), None) if unread.iter().any(|other| other.number == one.number) => {
-            Err(NotOpened::TwoAlike)
+            Err(NotOpened::CannotBeRead)
         }
-        (Some(one), None) => Ok(one.place()),
+        (Some(one), None) => Ok(Connection::of(one)),
         (None, _) if unread.is_empty() => Err(NotOpened::OtherShape),
         (None, _) => Err(NotOpened::CannotBeRead),
     }
-}
-
-pub fn is_there_twice(listed: &[Listed], usb: UsbId, collections: &[Collection]) -> bool {
-    find(listed, usb, collections).err() == Some(NotOpened::TwoAlike)
 }
 
 pub(crate) fn is_what_was_found(
@@ -92,11 +139,18 @@ mod tests {
         let place = Place::new(name.into());
         let mut listed = Listed::new(place, DEVICE, (Some(interface), number));
         listed.reports = reports;
+        listed.body = Some(Body::new("a port".into()));
         listed
     }
 
+    fn elsewhere(body: Option<&str>, mut one: Listed) -> Listed {
+        one.body = body.map(|body| Body::new(body.into()));
+        one
+    }
+
     fn found(listed: &[Listed], numbered: bool) -> Result<String, NotOpened> {
-        find(listed, DEVICE, &wanted(numbered)).map(|place| place.text().to_string())
+        let found = find(listed, DEVICE, &wanted(numbered), None);
+        found.map(|one| one.place().text().to_string())
     }
 
     #[test]
@@ -173,16 +227,65 @@ mod tests {
     }
 
     #[test]
-    fn two_of_the_same_device_are_refused() {
-        for (first, second) in [(None, None), (Some(1), Some(2))] {
-            let listed = [
-                at("one", 3, first, Some(good())),
-                at("two", 3, second, Some(good())),
-            ];
-            assert_eq!(found(&listed, false), Err(NotOpened::TwoAlike));
+    fn two_of_the_same_device_are_refused_whatever_their_collections_look_like() {
+        for (interface, reports) in [
+            (3, Some(good())),
+            (3, Some(Reports::default())),
+            (3, None),
+            (0, Some(good())),
+        ] {
+            let one = at("one", 3, None, Some(good()));
+            let two = at("two", interface, None, reports);
+            for body in [Some("another port"), None] {
+                let listed = [one.clone(), elsewhere(body, two.clone())];
+                assert!(is_there_twice(&listed, DEVICE));
+                assert_eq!(found(&listed, false), Err(NotOpened::TwoAlike));
+            }
+            assert!(!is_there_twice(&[one, two], DEVICE));
         }
-        let unread = [at("one", 3, None, Some(good())), at("two", 3, None, None)];
-        assert_eq!(found(&unread, false), Err(NotOpened::TwoAlike));
+    }
+
+    #[test]
+    fn a_collection_alone_needs_no_device_around_it_to_be_one() {
+        let listed = [elsewhere(None, at("one", 3, None, Some(good())))];
+        assert!(!is_there_twice(&listed, DEVICE));
+        assert_eq!(found(&listed, false), Ok("one".into()));
+    }
+
+    #[test]
+    fn one_device_with_two_fitting_collections_has_another_shape() {
+        let one = at("one", 3, Some(1), Some(good()));
+        let two = at("two", 3, Some(2), Some(good()));
+        assert_eq!(
+            found(&[one.clone(), two], false),
+            Err(NotOpened::OtherShape)
+        );
+        let unread = at("two", 3, Some(1), None);
+        assert_eq!(found(&[one, unread], false), Err(NotOpened::CannotBeRead));
+    }
+
+    #[test]
+    fn a_connection_is_that_of_the_control_collection_and_of_no_other_device() {
+        let keys = at("keys", 0, None, Some(Reports::default()));
+        let control = at("control", 3, None, Some(good()));
+        let ours = connection(&[keys.clone(), control.clone()], DEVICE, &wanted(false)).unwrap();
+        assert_eq!(ours.place().text(), "control");
+        assert!(ours.is_in(&[keys.clone(), control.clone()]));
+        assert!(!ours.is_in(std::slice::from_ref(&keys)));
+        let other = [elsewhere(
+            Some("another port"),
+            at("other", 3, None, Some(good())),
+        )];
+        assert!(!ours.is_in(&other));
+        let find = |listed: &[Listed], only| find(listed, DEVICE, &wanted(false), Some(only));
+        assert_eq!(find(&other, &ours), Err(NotOpened::NotConnected));
+        assert_eq!(
+            find(&[keys.clone(), control.clone()], &ours),
+            Ok(ours.clone())
+        );
+        let first = connection(std::slice::from_ref(&keys), DEVICE, &wanted(false)).unwrap();
+        assert_eq!(first.place().text(), "keys");
+        assert!(find(&[keys, control], &first).is_ok());
     }
 
     #[test]
@@ -204,7 +307,7 @@ mod tests {
         let listed = [at("control", 3, None, Some(good()))];
         let two = [wanted(false), wanted(false)].concat();
         assert_eq!(
-            find(&listed, DEVICE, &two).err(),
+            find(&listed, DEVICE, &two, None).err(),
             Some(NotOpened::OtherShape)
         );
     }

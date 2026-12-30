@@ -11,11 +11,12 @@ use windows_sys::Win32::Devices::HumanInterfaceDevice::{
     HIDP_VALUE_CAPS, HidP_Feature, PHIDP_PREPARSED_DATA,
 };
 
+use super::body::body;
 use super::dll::{Functions, functions};
 use super::file::{self, NOTHING_BUT_QUESTIONS};
 use super::owned::Owned;
 use super::path;
-use crate::border::{Failure, Listed, Place, Reports};
+use crate::border::{Body, Failure, Listed, Place, Reports};
 
 const TRIES: usize = 5;
 
@@ -23,6 +24,7 @@ const TRIES: usize = 5;
 struct Described {
     usb: Option<UsbId>,
     reports: Option<Reports>,
+    body: Option<Body>,
 }
 
 struct Preparsed<'a> {
@@ -42,7 +44,7 @@ fn listed(paths: Vec<String>, describe: impl Fn(&str) -> Described) -> Vec<Liste
         let usb = described.usb.or_else(|| path::usb(&path))?;
         let spot = path::spot(&path);
         let mut listed = Listed::new(Place::new(path), usb, spot);
-        listed.reports = described.reports;
+        (listed.reports, listed.body) = (described.reports, described.body);
         Some(listed)
     };
     paths.into_iter().filter_map(one).collect()
@@ -89,7 +91,11 @@ fn paths(functions: &Functions) -> Result<Vec<String>, Failure> {
 
 fn describe(functions: &Functions, path: &str) -> Described {
     let file = file::open(path, NOTHING_BUT_QUESTIONS);
-    file.map_or_else(|_| Described::default(), |file| described(functions, &file))
+    let about = file.map_or_else(|_| Described::default(), |file| described(functions, &file));
+    Described {
+        body: body(functions, path),
+        ..about
+    }
 }
 
 pub(super) fn describe_open(file: &Owned) -> Option<(UsbId, Reports)> {
@@ -112,6 +118,7 @@ fn described(functions: &Functions, file: &Owned) -> Described {
             product: attributes.ProductID,
         }),
         reports: Preparsed::of(functions, file).and_then(|data| data.reports()),
+        body: None,
     }
 }
 
@@ -212,6 +219,7 @@ mod tests {
                 _ => None,
             },
             reports: (path == read).then(|| reports.clone()),
+            body: (path != shut).then(|| Body::new(path.into())),
         });
         let seen: Vec<_> = found
             .iter()
@@ -227,6 +235,9 @@ mod tests {
         );
         let readable: Vec<bool> = found.iter().map(|one| one.reports.is_some()).collect();
         assert_eq!(readable, [false, true, false]);
+        let bodies: Vec<_> = found.iter().map(|one| one.body.clone()).collect();
+        let body = |path: &str| Some(Body::new(path.into()));
+        assert_eq!(bodies, [body(cooler), body(read), None]);
     }
 
     #[test]
@@ -238,7 +249,7 @@ mod tests {
         };
         let found = listed(path, |_| Described {
             usb: Some(usb),
-            reports: None,
+            ..Described::default()
         });
         assert_eq!(found.first().map(|one| one.usb), Some(usb));
     }

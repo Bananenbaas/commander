@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use hid::{Devices, Listed};
+use hid::{Connection, Devices, Listed};
 use model::UsbId;
 use wire::{
     Alive, Answer, Call, Code, Count, Event, Fail, Hello, Level, Log, Message, Nothing, Order,
@@ -48,6 +48,7 @@ pub(crate) enum Stage {
 
 pub(crate) struct Place {
     pub usb: UsbId,
+    pub connection: Connection,
     pub plugged: Arc<dyn Plugged>,
     pub desk: Option<Desk>,
 }
@@ -72,7 +73,7 @@ pub struct Router {
     pub(crate) list_next: Option<Vec<Asked>>,
     pub(crate) listed_at: Option<Instant>,
     pub(crate) last_list: BTreeMap<UsbId, Vec<Listed>>,
-    pub(crate) lost: BTreeMap<UsbId, Instant>,
+    pub(crate) lost: BTreeMap<UsbId, (Connection, Instant)>,
     pub(crate) sleeping: Vec<Asked>,
     pub(crate) asleep: bool,
     turned_at: Option<Instant>,
@@ -137,13 +138,7 @@ impl Router {
 
     fn step(&mut self, incoming: Incoming) {
         match incoming {
-            Incoming::Line(Ok(Message::Call(call)), at) => self.call(call, at),
-            Incoming::Line(Ok(Message::Answer(answer)), _) => self.answered(&answer),
-            Incoming::Line(Ok(Message::Event(_)), _) => {}
-            Incoming::Line(Err(wrong), _) if wrong.is_error => {
-                self.log(Level::Warning, "an error from Commander can't be read");
-            }
-            Incoming::Line(Err(wrong), _) => self.fail(wrong.id, wrong.fail),
+            Incoming::Line(line, at) => self.line(line, at),
             Incoming::TooLong => self.too_long(limits::LINE),
             Incoming::Claimed(claimed) => self.claimed(claimed),
             Incoming::Listed(listed) => self.listed(listed),
@@ -161,6 +156,28 @@ impl Router {
                 self.end(Ended::TooLong, None, GOODBYE);
             }
             Incoming::End(ended) => self.end(ended, None, GOODBYE),
+        }
+    }
+
+    fn line(&mut self, line: Result<Message, Refused>, at: Instant) {
+        let id = match &line {
+            Ok(Message::Call(call)) => Some(call.id),
+            Err(wrong) if !wrong.is_error => wrong.id,
+            Ok(Message::Answer(_) | Message::Event(_)) | Err(_) => None,
+        };
+        if id.is_some_and(|id| self.calls.contains_key(&id)) {
+            let fail = Fail::new(Code::BadArgs, "a call with this id is still open");
+            let result = Err(fail);
+            return self.send(Message::Answer(Answer { id, result }));
+        }
+        match line {
+            Ok(Message::Call(call)) => self.call(call, at),
+            Ok(Message::Answer(answer)) => self.answered(&answer),
+            Ok(Message::Event(_)) => {}
+            Err(wrong) if wrong.is_error => {
+                self.log(Level::Warning, "an error from Commander can't be read");
+            }
+            Err(wrong) => self.fail(wrong.id, wrong.fail),
         }
     }
 
@@ -203,14 +220,14 @@ impl Router {
         if writes || works && !late {
             return;
         }
-        let left: Vec<Count> = self.calls.keys().copied().collect();
-        for id in left {
-            self.fail(Some(id), Fail::new(Code::Stopping, "the program ends"));
-        }
         let stage = std::mem::replace(&mut self.stage, Stage::Waiting);
         let Stage::Ending { with, call, .. } = stage else {
             return;
         };
+        let left: Vec<Count> = self.calls.keys().copied().collect();
+        for id in left.into_iter().filter(|id| Some(*id) != call) {
+            self.fail(Some(id), Fail::new(Code::Stopping, "the program ends"));
+        }
         if let Some(id) = call {
             self.done(id);
         }
@@ -248,12 +265,8 @@ impl Router {
         let within = Duration::from_millis(call.within.get().into());
         let part = within * 4 / 5;
         if let Order::Stop(_) = call.order {
+            self.calls.insert(call.id, None);
             return self.end(Ended::Stopped, Some(call.id), part);
-        }
-        if self.calls.contains_key(&call.id) {
-            let fail = Fail::new(Code::BadArgs, "a call with this id is still open");
-            let (id, result) = (Some(call.id), Err(fail));
-            return self.send(Message::Answer(Answer { id, result }));
         }
         let waited = self.now.saturating_duration_since(at);
         if waited >= within {
@@ -289,6 +302,7 @@ impl Router {
         }
         self.makers = makers;
         self.level = hello.log;
+        self.calls.insert(id, None);
         self.stage = Stage::Starting(id);
         self.todo.push(Do::Claim);
     }

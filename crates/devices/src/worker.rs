@@ -2,12 +2,14 @@
 
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, SyncSender, channel};
+use std::time::Instant;
 
 use hid::{Devices, Stop};
 use wire::{Count, Outcome};
 
 use crate::job::{Done, Job, Over, Start, Turn};
 use crate::maker::{Device, Halt, Life, Values, What};
+use crate::outbox::Heard;
 use crate::program::Clock;
 use crate::router::Incoming;
 use crate::threads::{caught, start};
@@ -19,8 +21,28 @@ pub struct Thread {
     saves: Option<Count>,
 }
 
+pub struct Jobs {
+    from: Receiver<(Job, Turn)>,
+    heard: Heard,
+}
+
+impl Jobs {
+    fn next(&self) -> Option<(Job, Turn)> {
+        self.from.recv().ok()
+    }
+
+    #[cfg(test)]
+    pub fn waiting(&self) -> Option<(Job, Turn)> {
+        self.from.try_recv().ok()
+    }
+
+    pub fn begins(&self, turn: &Turn, clock: impl FnOnce() -> Instant) -> bool {
+        self.heard.lets(|| turn.begins(clock))
+    }
+}
+
 impl Thread {
-    pub fn with_jobs() -> (Self, Receiver<(Job, Turn)>, Stop) {
+    pub fn with_jobs(heard: Heard) -> (Self, Jobs, Stop) {
         let (jobs, from) = channel();
         let stop = Stop::new();
         let thread = Self {
@@ -29,7 +51,7 @@ impl Thread {
             turn: Turn::default(),
             saves: None,
         };
-        (thread, from, stop)
+        (thread, Jobs { from, heard }, stop)
     }
 
     pub fn start(
@@ -37,12 +59,14 @@ impl Thread {
         devices: Devices,
         clock: Arc<Clock>,
         to: &SyncSender<Incoming>,
+        heard: Heard,
     ) -> Result<Self, String> {
-        let (thread, from, stop) = Self::with_jobs();
+        let (thread, jobs, stop) = Self::with_jobs(heard);
         let Start {
             number,
             usb,
             of,
+            connection,
             plugged,
             beats,
         } = with;
@@ -50,10 +74,11 @@ impl Thread {
         let to = to.clone();
         let work = move || {
             let lease = devices.lease(usb).ok();
+            let lease = lease.map(|lease| lease.only(connection));
             let broke = caught(|| {
                 let mut device = lease.map(|lease| plugged.hold(lease, life));
-                for (job, turn) in &from {
-                    if !turn.begins(clock()) {
+                while let Some((job, turn)) = jobs.next() {
+                    if !jobs.begins(&turn, &*clock) {
                         continue;
                     }
                     let done = device
@@ -94,6 +119,10 @@ impl Thread {
 
     pub fn writes(&self) -> Option<Count> {
         self.saves.filter(|_| self.turn.begun_at().is_some())
+    }
+
+    pub fn writes_since(&self) -> Option<Instant> {
+        self.saves.and_then(|_| self.turn.begun_at())
     }
 
     pub fn is_done(&mut self) {

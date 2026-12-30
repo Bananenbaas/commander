@@ -11,11 +11,13 @@ use wire::{
 
 use crate::NotAlone;
 use crate::job::{Do, Job};
-use crate::program::Program;
+use crate::outbox::Heard;
+use crate::program::{Ended, Program};
 use crate::router::{Incoming, Router};
 use crate::world_tests::{Chance, Hand, Pads, Pc, SAVE, USBS};
 
-const LONGEST: Duration = Duration::from_secs(180);
+pub const LONGEST: Duration = Duration::from_secs(180);
+const GOODBYE: Duration = Duration::from_millis(800);
 const WAITS: [Duration; 4] = [
     Duration::ZERO,
     Duration::from_secs(2),
@@ -24,7 +26,7 @@ const WAITS: [Duration; 4] = [
 ];
 
 pub type Check = Result<(), String>;
-type Seen = ([bool; 2], [u64; 2]);
+type Seen = ([bool; 2], [u64; 2], [bool; 2]);
 type List = Option<(Vec<Listed>, BTreeMap<UsbId, Seen>)>;
 
 macro_rules! holds {
@@ -52,6 +54,7 @@ pub struct Write {
 
 pub struct Known {
     pub usb: UsbId,
+    pub copy: usize,
     pub n: u64,
     pub r#gen: u64,
     pub used: bool,
@@ -65,6 +68,7 @@ pub struct Known {
     pub was_held: bool,
     pub asked_again: bool,
     pub twice: bool,
+    pub nobody_since: Instant,
 }
 
 #[derive(Default)]
@@ -144,11 +148,13 @@ pub struct Search {
     pub said: Option<Vec<String>>,
     pub in_a_hurry: bool,
     pub calm: bool,
-    pub lost: BTreeMap<UsbId, Instant>,
+    pub lost: BTreeMap<UsbId, (usize, Instant)>,
     pub only_time: bool,
     pub not_started: Vec<u64>,
     pub go: Go,
     pub same_id: Option<u64>,
+    pub nobody_reads: bool,
+    pub heard: Heard,
 }
 
 pub fn count(number: u64) -> Count {
@@ -163,7 +169,7 @@ impl Search {
             router: Router::new(program),
             now,
             chance,
-            pc: Pc::new(),
+            pc: Pc::new(false),
             hands: BTreeMap::new(),
             listing: None,
             list_hangs: false,
@@ -189,7 +195,10 @@ impl Search {
             not_started: Vec::new(),
             go: Go::default(),
             same_id: None,
+            nobody_reads: false,
+            heard: Heard::default(),
         };
+        search.pc = Pc::new(search.chance.once_in(2));
         search.pc.trouble = [0, 4, 20, 100][search.chance.at(4)];
         search.in_a_hurry = search.chance.once_in(4);
         search.calm = search.chance.once_in(8);
@@ -208,15 +217,11 @@ impl Search {
     pub fn happens(&mut self, what: Option<Incoming>) -> Check {
         self.steps += 1;
         self.only_time = what.is_none() && self.only_time;
-        for one in self.router.happens(what, self.now) {
-            self.does(one)?;
-        }
+        self.does_all(what)?;
         while let Some(number) = self.not_started.pop() {
             self.tells(|| format!("-> thread {number} can't be started"));
             let failed = Incoming::NotStarted(number, "a test".into());
-            for one in self.router.happens(Some(failed), self.now) {
-                self.does(one)?;
-            }
+            self.does_all(Some(failed))?;
         }
         self.only_time = false;
         holds!(
@@ -224,6 +229,26 @@ impl Search {
             "a second call with an id gets no answer"
         );
         self.keeps_the_rules()
+    }
+
+    fn does_all(&mut self, what: Option<Incoming>) -> Check {
+        let mut fails = false;
+        for one in self.router.happens(what, self.now) {
+            if matches!(one, Do::Say(_)) && std::mem::take(&mut self.nobody_reads) {
+                self.tells(|| "-- this can't be said, nor what comes after it".into());
+                (self.ending, fails) = (self.ending.or(Some(self.now + GOODBYE)), true);
+                self.heard.is_over();
+            }
+            self.does(one)?;
+            if fails {
+                self.threads_begin()?;
+            }
+        }
+        if fails && !self.over {
+            let why = Ended::Failed("nobody reads".into());
+            return self.does_all(Some(Incoming::End(why)));
+        }
+        Ok(())
     }
 
     fn does(&mut self, one: Do) -> Check {
@@ -244,7 +269,8 @@ impl Search {
                 if self.pc.trouble > 0 && self.chance.once_in(50) {
                     self.not_started.push(start.number);
                 } else {
-                    self.hands.insert(start.number, Hand::new(&start));
+                    self.hands
+                        .insert(start.number, Hand::new(&start, &self.heard));
                 }
             }
             Do::Job(number, _, _) if self.not_started.contains(&number) => {}
@@ -259,8 +285,10 @@ impl Search {
             Do::End(number) => {
                 self.tells(|| format!("-- end of thread {number}"));
                 let late = self.only_time;
-                if let Some(known) = self.known(number).filter(|_| late) {
-                    known.tries += 1;
+                let now = self.now;
+                if let Some(known) = self.known(number) {
+                    known.tries += usize::from(late);
+                    known.nobody_since = now;
                 }
                 if let Some(hand) = self.hands.get_mut(&number) {
                     hand.thread.end();
@@ -362,7 +390,7 @@ impl Search {
             holds!(status.rev == hand.told, "{unit} has another rev");
             holds!(!known.twice, "{unit} is ready while there are two");
         }
-        Ok(())
+        self.says_what_can_not_open()
     }
 
     fn hears(&mut self, message: Message) -> Check {
@@ -374,10 +402,11 @@ impl Search {
                     let usb = *usb.unwrap();
                     holds!(n.get() == 1, "found has number {n:?}");
                     let lost = self.lost.get(&usb);
-                    let rested = lost.is_none_or(|at| self.now >= *at + WAITS[1]);
+                    let rested = lost.is_none_or(|(_, at)| self.now >= *at + WAITS[1]);
                     holds!(rested, "a device that was lost is found again too soon");
                     let known = Known {
                         usb,
+                        copy: usize::from(!self.last_list[&usb].0[0]),
                         n: 1,
                         r#gen: 0,
                         used: false,
@@ -391,6 +420,7 @@ impl Search {
                         was_held: false,
                         asked_again: false,
                         twice: false,
+                        nobody_since: self.now,
                     };
                     let same = self.units.values().any(|known| known.usb == usb);
                     holds!(!same, "a device is found twice");
@@ -437,6 +467,9 @@ impl Search {
             let open = hand.open.is_some() || hand.done.is_some();
             holds!(open, "{} is ready and not open", of.unit);
             (known.tries, known.tried_at) = (0, None);
+        }
+        if status.state == State::Opening {
+            known.nobody_since = self.now;
         }
         known.said = Some(status);
         Ok(())

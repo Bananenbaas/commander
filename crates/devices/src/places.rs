@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use hid::Listed;
+use hid::{Listed, connection, is_there_twice};
 use model::UsbId;
 use wire::limits::OPEN_CALLS;
 use wire::{Call, Code, Event, Fail, Level, Message, Nothing, Order, Report, Subject, Unit, Use};
@@ -221,20 +221,27 @@ impl Router {
         for one in listed {
             there.entry(one.usb).or_default().push(one);
         }
-        self.lost.retain(|usb, _| there.contains_key(usb));
+        self.lost.retain(|usb, (lost, _)| {
+            let all = there.get(usb);
+            all.is_some_and(|all| lost.is_in(all))
+        });
         let before = std::mem::replace(&mut self.last_list, there);
         let units: Vec<(Unit, UsbId)> = self.places.iter().map(|(u, p)| (*u, p.usb)).collect();
         for (unit, usb) in units {
-            let Some(all) = self.last_list.get(&usb) else {
+            let all = self.last_list.get(&usb).filter(|all| {
+                let place = self.places.get(&unit);
+                place.is_some_and(|place| place.connection.is_in(all))
+            });
+            let Some(all) = all else {
                 self.is_gone(unit);
                 continue;
             };
             let changed = before.get(&usb) != Some(all);
-            if let Some(place) = self.places.get_mut(&unit)
-                && let Some(desk) = &mut place.desk
-            {
+            let twice = is_there_twice(all, usb);
+            let place = self.places.get_mut(&unit);
+            if let Some(desk) = place.and_then(|place| place.desk.as_mut()) {
                 desk.is_listed(changed, asked, now);
-                desk.is_there_twice(place.plugged.is_there_twice(all), now);
+                desk.is_there_twice(twice, now);
                 self.sends(unit);
             }
         }
@@ -258,15 +265,25 @@ impl Router {
                 }
             }
         }
-        let Some(plugged) = found else {
+        let all = self.last_list.get(&usb).zip(found);
+        let one = all.and_then(|(all, plugged)| {
+            let connection = connection(all, usb, plugged.collections())?;
+            Some((plugged, connection))
+        });
+        let Some((plugged, connection)) = one else {
             return;
         };
         let Some(unit) = self.units.add() else {
             return self.log(Level::Warning, "a device is left out: there are too many");
         };
         let report = Report::Found(plugged.about());
-        let desk = None;
-        self.places.insert(unit, Place { usb, plugged, desk });
+        let place = Place {
+            usb,
+            connection,
+            plugged,
+            desk: None,
+        };
+        self.places.insert(unit, place);
         self.about_the_unit(unit, report);
     }
 
@@ -294,7 +311,7 @@ impl Router {
     pub(crate) fn forgets_a_loss(&mut self) {
         let (before, now) = (self.lost.len(), self.now);
         self.lost
-            .retain(|_, at| now.saturating_duration_since(*at) < AFTER_A_LOSS);
+            .retain(|_, (_, at)| now.saturating_duration_since(*at) < AFTER_A_LOSS);
         if self.lost.len() < before {
             self.lists(None);
         }
@@ -336,6 +353,7 @@ impl Router {
             number: self.workers,
             usb: place.usb,
             of: desk.of,
+            connection: place.connection.clone(),
             plugged: place.plugged.clone(),
             beats: Arc::default(),
         };
@@ -384,8 +402,9 @@ impl Router {
         let lost = desk.is_lost;
         self.sends(unit);
         if lost {
-            let usb = self.places.get(&unit).map(|place| place.usb);
-            self.lost.extend(usb.map(|usb| (usb, now)));
+            let place = self.places.get(&unit);
+            let lost = place.map(|place| (place.usb, (place.connection.clone(), now)));
+            self.lost.extend(lost);
             self.is_gone(unit);
             self.lists(None);
         }
@@ -412,6 +431,7 @@ impl Router {
     }
 
     fn old_one_is_over(&mut self, mut old: Worker, over: &Over) {
+        let now = self.now;
         if let Some(why) = &over.broke {
             self.log(Level::Error, &format!("a device that is gone broke: {why}"));
         }
@@ -427,7 +447,7 @@ impl Router {
         for unit in units {
             let place = self.places.get_mut(&unit);
             if let Some(desk) = place.and_then(|place| place.desk.as_mut()) {
-                desk.old_one_is_over(before);
+                desk.old_one_is_over(before, now);
             }
             self.sends(unit);
         }

@@ -5,8 +5,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::SyncSender;
 use std::time::Duration;
 
-use hid::{Lease, Listed, Stop};
-use model::UsbId;
+use hid::{Lease, Stop};
+use model::{Collection, UsbId};
 use wire::{Fail, Found, Outcome, PartNow, Press, Reason, Use, Wanted};
 
 use crate::router::Incoming;
@@ -24,7 +24,7 @@ pub trait Plugged: Send + Sync {
 
     fn save_takes(&self) -> Option<Duration>;
 
-    fn is_there_twice(&self, listed: &[Listed]) -> bool;
+    fn collections(&self) -> &[Collection];
 
     fn hold(&self, lease: Lease, life: Life) -> Box<dyn Device>;
 }

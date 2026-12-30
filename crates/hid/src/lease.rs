@@ -8,7 +8,7 @@ use model::UsbId;
 use crate::border::{Failure, Held, Line, Listed, NotAlone, System};
 #[cfg(not(windows))]
 use crate::elsewhere::ThisComputer;
-use crate::find::{find, is_what_was_found};
+use crate::find::{Connection, find, is_what_was_found};
 use crate::programs::of_the_maker;
 use crate::watch::{InUse, Lighting, Watch, lamps, lighting};
 #[cfg(windows)]
@@ -29,6 +29,7 @@ pub struct Taken;
 
 pub struct Lease {
     system: Arc<dyn System>,
+    only: Option<Connection>,
     others: &'static [Program],
     not_set_is_off: Arc<AtomicBool>,
     last: Mutex<Option<Watch>>,
@@ -98,6 +99,7 @@ impl Devices {
         taken.push(usb);
         Ok(Lease {
             system: self.system.clone(),
+            only: None,
             others: &[],
             not_set_is_off: Arc::default(),
             last: Mutex::new(None),
@@ -143,6 +145,13 @@ impl Lease {
         }
     }
 
+    pub fn only(self, connection: Connection) -> Self {
+        Self {
+            only: Some(connection),
+            ..self
+        }
+    }
+
     pub fn take_not_set_as_off(&self) {
         self.not_set_is_off.store(true, Ordering::SeqCst);
     }
@@ -166,20 +175,21 @@ impl Lease {
         if checks.usb() != self.usb() {
             return Err(NotOpened::AnotherDevice);
         }
-        let only = OnlyPort::of(&self.owner).ok_or(NotOpened::AlreadyOpen)?;
+        let port = OnlyPort::of(&self.owner).ok_or(NotOpened::AlreadyOpen)?;
         let listed = self.system.list().map_err(NotOpened::Failed)?;
-        let place = find(&listed, checks.usb(), checks.collections())?;
+        let only = self.only.as_ref();
+        let found = find(&listed, checks.usb(), checks.collections(), only)?;
         let software = checks.model().description().software;
         let lamps = lamps(&listed, self.usb());
         let programs = [of_the_maker(software), self.others];
         let watch = Watch::new(&self.system, programs, lamps, &self.not_set_is_off);
         *self.last() = Some(watch.clone());
         watch.free().map_err(NotOpened::InUse)?;
-        let handle = self.system.open(place).map_err(NotOpened::Failed)?;
+        let handle = self.system.open(found.place()).map_err(NotOpened::Failed)?;
         let opened = handle.describe();
         let reports = opened.as_ref().map(|(_, reports)| reports.clone());
         let mut line = Line::new(handle, reports.unwrap_or_default(), pace, stop);
-        line.keep_taken(only);
+        line.keep_taken(port);
         is_what_was_found(opened.as_ref(), checks.usb(), checks.collections())?;
         Ok(Port::new(checks, line, watch))
     }

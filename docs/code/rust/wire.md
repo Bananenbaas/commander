@@ -61,9 +61,14 @@ cases, so a change to a message starts there.
 - **How many can wait.** At most 4 calls of one device, 4 of `sleep` and 4 of
   `devices_changed`. One more gets `busy`. The list for a `devices_changed` that was `busy`
   is still made. An `id` that is still open can't be used again: that is `bad_args`, and
-  the first call goes on.
+  the first call goes on. That counts for every call, also for `hello`, for a `stop`, which then
+  stops nothing, and for a line that is wrong in another way.
 - `gen` goes up at each `use`, and the first event that has one is the first
   `status`. `found` and `gone` have none.
+- **A unit is one device at one place.** When it is unplugged or moved to another port, it is
+  `gone`, also when it was paused or refused, and what is there then gets a `found` with a new
+  unit. Of two alike only one has a unit. When that one is unplugged, the other gets a new one, and
+  Commander has to send it its settings.
 - **`use`** is answered at once. Whether the device opens comes as a `status`. As long as
   an older use isn't `closed` it gets `busy`.
 - **`apply`** is always the wanted whole. A zone that isn't named goes dark.
@@ -84,7 +89,8 @@ cases, so a change to a message starts there.
 - **`release`, `pause` and `sleep`** are answered when the handle is closed, also the one of an
   earlier use or connection of that device. If a device hangs, `no_answer` comes a little
   before the call's own time is over. After `failed` the handle can't be closed at all, and
-  every later `sleep` gets `failed` too. A `release` of a use that is over already is `{}`.
+  every later `sleep` gets `failed` too. A later `use` of that device is `silent` from its first
+  `status` on. A `release` of a use that is over already is `{}`.
 - **`resume`, `wake` and `devices_changed`**: the first two are answered at once, and the
   `status` follows. `devices_changed` is answered after the `found` and `gone` that came
   of it. Lists are made at least 250 ms apart. A device that was lost while it is still on

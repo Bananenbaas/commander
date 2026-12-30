@@ -22,6 +22,12 @@ never run with a real device.
 - **A job can be called off until the moment it begins** (`Turn` in `job.rs`). The thread
   takes its turn right before it starts, and a release, pause, sleep, stop or unplug
   takes it away. Only one of the two can win, so nobody has to guess whether a save began.
+  The clock is read while the turn is taken, not before it. That one time counts for
+  `critical_ms`, for the 180 s, and for the end of the program.
+- **After the first message that can't be said no job begins** (`Heard` in `outbox.rs`). The
+  router and the writer note it at once, and each thread looks at it while it takes its turn.
+  So the rest of what the router had ordered does no harm. A write that had begun goes on,
+  and the program waits for it.
 - **What a thread does stays with that thread until it is over**: the call, the time of a
   write, and the handle. When a device is gone, its thread moves to `orphans` with all of
   that. `critical_ms`, `sleep` and the end of the program count those too.
@@ -66,8 +72,19 @@ the log says why no devices can be found.
   `pause`. So does a list on which the device looks different than before. A `devices_changed` without a difference
   gives one more try, at least 30 s after the last one. So quick calls can't make a
   device that fails be asked more often.
-- When a second one with the same USB number is on the list, the open handle is closed. It
-  goes on by itself as soon as a list has one left.
+- **A unit is one device at one place.** `found` notes which device the list had, and the
+  path of its control collection. When a list doesn't have that path anymore, the unit is `gone`,
+  with its settings, its firmware and its refusal. That is also so when it was closed, paused,
+  held, or one of two alike. What is there then is a new unit with a `found` of its own. No open
+  handle is needed for this. The thread opens nothing but that one device, also when the
+  list is older than what is plugged in.
+- When a second one with the same USB number is on the list, the open handle is closed,
+  whatever the collections of the second one look like. The unit is the one that was there first,
+  or the first on the list. It goes on by itself when a list has only that one left. When only the
+  other one is left, that is a new unit.
+- Two of the same model without a serial number that change places in the same port have the
+  same path. A list between the two shows it, and so does an open handle. Without either, such
+  as during a sleep, the second one passes for the first.
 - A device that is unplugged and back between two looks is another connection. Its old
   handle is dead, so it is `gone` and found again. After a loss that no list explains it
   takes 2 s before it is found, or a bad cable would be a flood.
@@ -76,8 +93,10 @@ the log says why no devices can be found.
   whatever it says. Then the device opens in a new one. `release` gets `no_answer` and the
   state `still_stopping`, and `closed` follows later. A device that is plugged in again
   waits for the old thread.
-- A handle that can't be closed keeps that device shut until the program ends, also after it
-  is plugged in again. It is `silent` then.
+- A device that waits for its old thread is `silent` after 1 s, however often the list changes.
+- A handle that can't be closed keeps every device with that USB number shut until the program
+  ends, also after it is plugged in again. It is `silent` from the first `status` on, never
+  `opening`, and an `apply` gets `no_answer` at once.
 - A frame is cut by `release`, `pause`, `sleep` and `stop`. A stored write never is.
 - A fault of a thread is said with `fault`. The device opens once more by itself.
 
@@ -88,8 +107,8 @@ Razer has none, so only a pretend maker in the tests has them.
 - A write that was begun is finished before the program ends: after a `stop`, when the
   input closes, and when the reader, the router or the writer fails. Every one of them has
   the same limit: 180 s after it began (`LONGEST_WRITE`) a write is told as `unknown`, its
-  device is `silent`, and nothing waits for it anymore. Only after a panic in the router the
-  180 s count from that panic, or from the `stop` before it.
+  device is `silent`, and nothing waits for it anymore. That is also so after a panic in the
+  router, and however many messages still come in.
 - A save that waits when the device is let go isn't started. It gets `stopping`.
 - `critical_ms` counts the running write and those that wait, with the time that the
   maker gives for one. The time of a write starts when its thread begins it, and not
@@ -103,8 +122,9 @@ Razer has none, so only a pretend maker in the tests has them.
 
 - `Maker` says whether it has a model for a USB number.
 - `Plugged` is one connection of a device, from `found` to `gone`. It checks settings
-  without touching the device, says whether a list has two of it, and remembers what may be
-  asked only once.
+  without touching the device, says which collection the model is controlled with, and remembers
+  what may be asked only once. Whether there are two of a device is for the router and `hid`,
+  the same for every maker.
 - `Device` lives in the thread. `Life` is its way back: a sign of life after each packet,
   and the presses of its keys. The router passes a press on only while the device is
   `ready`. A device with keys also needs a way to read them between two jobs, and that
@@ -177,13 +197,18 @@ made up, for five million steps in a few seconds. After every step it checks the
 the router. Change both when a rule changes.
 
 - `world_tests.rs`: two devices with a second one of each, that come and go, are held, fail,
-  and close badly. Threads that are slow, hang, answer late, or break. They use the real
-  `Turn`, `Thread` and `done`.
+  and close badly. Each has two collections, and those of the second one can be others. Threads
+  that are slow, hang, answer late, break, or stop between getting a job and beginning it. They
+  use the real `Turn`, `Jobs`, `Thread` and `done`, and the search of `hid` for the right device.
 - `caller_tests.rs`: somebody who sends every call at every moment, a list that is late or
-  hangs, a clock that jumps, and every way out. Now and then all goes well again, and
-  then each device has to be ready with the last settings.
+  hangs, a clock that jumps, and every way out, also a message that nobody hears in the middle
+  of what the router ordered. Now and then all goes well again, and then each device has to be
+  ready with the last settings.
 - `search_tests.rs`: the rules. It also keeps the time as Commander does: one `ping` a
   second with an answer up to 1 s late, and no write may outlast that time.
+- `rules_tests.rs`: more rules. Every unit is on the last list, a thread opens only the device its
+  settings are for, a device that nobody can open says so, and an `id` that is still open is
+  refused in every kind of line.
 - `orders_tests.rs`: single orders of events that once went wrong.
 
 When it fails it says the rule and the seed, and what happened before. A longer search, with
@@ -193,7 +218,10 @@ the number of seconds:
 COMMANDER_SEARCH=600 cargo test --offline --locked -p devices --lib -- --ignored --nocapture a_long_search
 ```
 
-It doesn't have the threads themselves, Windows, or `hands.rs`. The other tests do. It
+It starts at seed 1. `COMMANDER_SEED` gives another first one.
+
+It doesn't have the threads themselves, Windows, or `hands.rs`. The other tests do, and
+`hands_tests.rs` has two things of `hands.rs` that need an exact moment. The search
 also leaves out one thing that only Commander could change: a PC that sleeps in the middle of
 a write. The time asleep counts there, so its time can be over before the first answer after
 the wake.

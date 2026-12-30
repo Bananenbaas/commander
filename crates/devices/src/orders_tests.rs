@@ -2,6 +2,9 @@
 
 use wire::{Hello, Level, Nothing, Order, State, Unit, Use, Wanted};
 
+use crate::job::Done;
+use crate::maker::{Halt, Until, Values, What};
+use crate::router::Incoming;
 use crate::search_tests::{Search, count};
 use crate::world_tests::{Chance, Hand, can_save};
 
@@ -123,6 +126,7 @@ fn a_write_that_was_begun_keeps_its_call_and_its_device_when_it_is_unplugged() {
     told.0.calls(Order::Ping(Nothing {}), None).unwrap();
     told.0.calls(Order::Sleep(Nothing {}), None).unwrap();
     let sleep = told.0.id;
+    told.0.asleep = true;
     assert!(told.waits(save) && told.waits(sleep));
     told.0.goes_well(1).unwrap();
     assert!(!told.waits(save) && !told.waits(sleep));
@@ -148,6 +152,7 @@ fn a_success_that_comes_too_late_does_not_make_the_device_ready() {
     let mut told = Told::new();
     told.calls(Order::Apply(wanted(2)));
     told.works_until(|hand| hand.done.is_some());
+    told.0.passes(0).unwrap();
     told.0.passes(1000).unwrap();
     assert_eq!(told.state(), State::Silent);
     let number = told.number();
@@ -181,8 +186,90 @@ fn a_save_that_waits_during_a_wake_still_goes_before_newer_settings() {
     let save = told.calls(Order::Save(wanted(3)));
     told.calls(Order::Apply(wanted(4)));
     told.0.wakes().unwrap();
-    told.0.goes_well(2).unwrap();
+    told.0.goes_well(3).unwrap();
     assert!(!told.waits(save) && told.0.writes[&count(3)].stored);
     assert_eq!(told.rev(), Some(4));
     told.ends_well();
+}
+
+fn plugged_in_again(told: &mut Told) -> Unit {
+    let number = told.number();
+    told.0.pc.things[1].plugs(0, false);
+    lists(told);
+    told.0.pc.things[1].plugs(0, true);
+    lists(told);
+    let unit = *told.0.units.last_key_value().unwrap().0;
+    assert!(told.0.hands[&number].of.unit != unit);
+    told.0.uses(unit).unwrap();
+    unit
+}
+
+fn lists(told: &mut Told) {
+    told.0.passes(250).unwrap();
+    let changed = Order::DevicesChanged(Nothing {});
+    told.0.calls(changed, None).unwrap();
+    for _ in 0..2 {
+        told.0.lists().unwrap();
+    }
+}
+
+fn says(told: &Told, unit: Unit) -> State {
+    told.0.units[&unit].said.as_ref().unwrap().state
+}
+
+#[test]
+fn a_device_that_waits_for_its_old_thread_is_silent_after_a_second_whatever_the_list_says() {
+    let mut told = Told::new();
+    let unit = plugged_in_again(&mut told);
+    assert_eq!(says(&told, unit), State::Opening);
+    for _ in 0..5 {
+        told.0.pc.things[1].hides_or_shows_a_part(0);
+        lists(&mut told);
+    }
+    assert_eq!(says(&told, unit), State::Silent);
+    told.ends_well();
+}
+
+#[test]
+fn a_device_whose_old_connection_never_closes_is_silent_at_once() {
+    let mut told = Told::new();
+    let number = told.number();
+    let unit = plugged_in_again(&mut told);
+    let of = Use {
+        unit,
+        r#gen: count(told.0.r#gen),
+    };
+    told.0.calls(Order::Apply(wanted(2)), Some(of)).unwrap();
+    let apply = told.0.id;
+    assert!(told.waits(apply));
+    told.0.pc.things[1].left_open = 1;
+    told.0.works(number).unwrap();
+    assert!(!told.waits(apply));
+    assert_eq!(says(&told, unit), State::Silent);
+    told.0.calls(Order::Apply(wanted(3)), Some(of)).unwrap();
+    assert!(!told.waits(told.0.id));
+    let release = Order::Release(Nothing {});
+    told.0.calls(release, Some(of)).unwrap();
+    assert_eq!(says(&told, unit), State::StillStopping);
+}
+
+#[test]
+fn a_paused_device_stays_paused_when_it_gets_the_settings_it_waited_for() {
+    let mut told = Told::new();
+    told.calls(Order::Apply(wanted(2)));
+    let number = told.number();
+    let no = Halt {
+        what: What::Refused(Vec::new(), Until::OtherSettings),
+        why: "a test".into(),
+    };
+    let done = Done {
+        result: Err(no),
+        values: Values::default(),
+    };
+    told.0.happens(Some(Incoming::Done(number, done))).unwrap();
+    assert_eq!(told.state(), State::Refused);
+    told.calls(Order::Pause(Nothing {}));
+    let apply = told.calls(Order::Apply(wanted(3)));
+    assert!(!told.waits(apply));
+    assert_eq!(told.state(), State::Paused);
 }

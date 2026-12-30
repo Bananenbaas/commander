@@ -21,7 +21,7 @@ pub use border::{Course, Failure, Handed, Listed, NotAlone, Reports, Setting};
 pub use checks::{
     Asking, Changing, Checks, Cleared, Gate, Guarded, Need, ReadOnly, ReadWrite, Refused, Unlocked,
 };
-pub use find::is_there_twice;
+pub use find::{Connection, connection, find, is_there_twice};
 pub use lease::{Devices, Lease, Taken, programs_of_this_computer};
 pub use line::Pace;
 pub use packet::{Kind, Packet};

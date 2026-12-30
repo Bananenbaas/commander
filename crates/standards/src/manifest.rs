@@ -21,7 +21,7 @@ const WITH_WINDOWS: &str = "hid";
 const FOR_WINDOWS: &[(&str, &str)] = &[
     (
         "[target.'cfg(windows)'.dependencies]",
-        "windows-sys.workspace = true",
+        "windows-sys = { workspace = true, features = [\"Win32_Devices_Properties\"] }",
     ),
     (
         "[target.'cfg(windows)'.dev-dependencies]",

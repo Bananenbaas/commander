@@ -411,3 +411,95 @@ fn a_device_that_is_back_while_its_old_thread_hangs_waits_for_that_thread() {
     keyboard.let_go();
     bench.ready("u2", Some(1));
 }
+
+fn moves(from: &Pretend, to: &Pretend, bench: &mut Bench) {
+    from.unplug();
+    to.plug_in();
+    let id = bench.tells_all("devices_changed");
+    bench.gone("u1");
+    assert_eq!(bench.found()["unit"], "u2");
+    bench.answer(id);
+}
+
+#[test]
+fn the_second_of_two_alike_never_gets_the_settings_of_the_first() {
+    let (keyboard, other) = (keyboard([1, 3]), keyboard([1, 3]));
+    other.unplug();
+    let mut bench = Bench::lit(&[keyboard.clone(), other.clone()]);
+    other.plug_in();
+    let id = bench.tells_all("devices_changed");
+    bench.state("u1", "refused");
+    bench.answer(id);
+    moves(&keyboard, &other, &mut bench);
+    bench.later(Duration::from_secs(60));
+    assert_eq!((other.steps(), other.open_handles()), (0, 0));
+    bench.uses(("u2", 2));
+    bench.ready("u2", None);
+    assert_eq!(other.sent().len(), 1);
+}
+
+#[test]
+fn a_paused_device_that_moves_is_another_one_and_nothing_is_remembered_of_it() {
+    let (keyboard, other) = (keyboard([1, 3]), keyboard([1, 3]));
+    other.unplug();
+    let mut bench = Bench::lit(&[keyboard.clone(), other.clone()]);
+    let id = bench.tells("pause", U1);
+    bench.answer(id);
+    moves(&keyboard, &other, &mut bench);
+    let id = bench.tells("resume", U1);
+    assert_eq!(code(&bench.answer(id)), "not_connected");
+    bench.later(Duration::from_secs(5));
+    assert_eq!(other.steps(), 0);
+}
+
+#[test]
+fn a_refusal_and_a_firmware_go_away_with_the_device_they_are_of() {
+    let (wrong, good) = (keyboard([9, 9]), keyboard([1, 3]));
+    good.unplug();
+    let mut bench = Bench::new(&[wrong.clone(), good.clone()]);
+    bench.found();
+    bench.uses(U1);
+    let refused = bench.state("u1", "refused");
+    assert_eq!(refused["data"]["firmware"], "9.9");
+    moves(&wrong, &good, &mut bench);
+    bench.uses(("u2", 2));
+    assert_eq!(bench.ready("u2", None)["data"]["firmware"], "1.3");
+}
+
+#[test]
+fn a_device_that_takes_the_place_of_another_before_a_list_is_not_opened() {
+    let (keyboard, other) = (keyboard([1, 3]), keyboard([1, 3]));
+    other.unplug();
+    let mut bench = Bench::lit(&[keyboard.clone(), other.clone()]);
+    let id = bench.tells("pause", U1);
+    bench.answer(id);
+    bench.computer.list_hangs(true);
+    let lists = bench.computer.lists();
+    bench.tells_all("devices_changed");
+    until("it lists", || bench.computer.lists() > lists);
+    keyboard.unplug();
+    other.plug_in();
+    bench.tells("resume", U1);
+    until("it wants to open", || bench.computer.lists() > lists + 1);
+    bench.computer.list_hangs(false);
+    bench.gone("u1");
+    assert_eq!(bench.found()["unit"], "u2");
+    assert_eq!((other.steps(), other.open_handles()), (0, 0));
+}
+
+#[test]
+fn a_second_one_with_other_collections_stops_the_first_too() {
+    let keyboard = keyboard([1, 3]);
+    let other = Pretend::new(KEYBOARD, 3, hid::Reports::default());
+    other.unplug();
+    let mut bench = Bench::lit(&[keyboard.clone(), other.clone()]);
+    let steps = keyboard.steps();
+    other.plug_in();
+    let id = bench.tells_all("devices_changed");
+    let refused = bench.state("u1", "refused");
+    assert_eq!(refused["data"]["reasons"], json!([{"reason": "two_alike"}]));
+    bench.answer(id);
+    bench.apply(U1, colors(2));
+    bench.later(Duration::from_secs(60));
+    assert_eq!((keyboard.steps(), keyboard.open_handles()), (steps, 0));
+}

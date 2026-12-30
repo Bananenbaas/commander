@@ -4,7 +4,7 @@ use std::collections::VecDeque;
 use std::fmt;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
-use hid::border::{Ended, Failure, Handle, Listed, Place, Reports, Transfer};
+use hid::border::{Body, Ended, Failure, Handle, Listed, Place, Reports, Transfer};
 use hid::{Kind, Packet};
 use model::UsbId;
 
@@ -194,8 +194,10 @@ impl Pretend {
         if state.gone {
             return Vec::new();
         }
+        let body = Some(Body::new(place.into()));
         let entry = |place: String, interface, reports: Option<Reports>| {
             let mut listed = Listed::new(Place::new(place), state.usb, (Some(interface), None));
+            listed.body.clone_from(&body);
             listed.reports = reports;
             listed
         };

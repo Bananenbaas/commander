@@ -21,7 +21,7 @@ const TOLD: usize = 70;
 impl Search {
     pub fn ends_well(&mut self) -> Check {
         self.pc.trouble = 0;
-        self.list_hangs = false;
+        (self.list_hangs, self.nobody_reads) = (false, false);
         self.tells(|| "-- from here all goes well".into());
         for hand in self.hands.values_mut() {
             hand.hangs = false;
@@ -118,8 +118,8 @@ fn lives(seed: u64, told: bool) -> Result<usize, Found> {
     Ok(steps)
 }
 
-fn searches(most: usize, until: Option<Instant>, first: bool) -> (usize, Vec<Found>) {
-    let (seeds, steps) = (AtomicU64::new(1), AtomicUsize::new(0));
+fn searches(from: u64, most: usize, until: Option<Instant>, first: bool) -> (usize, Vec<Found>) {
+    let (seeds, steps) = (AtomicU64::new(from), AtomicUsize::new(0));
     let (found, over) = (Mutex::new(Vec::new()), AtomicBool::new(false));
     let threads = thread::available_parallelism().map_or(4, usize::from);
     thread::scope(|scope| {
@@ -169,7 +169,7 @@ fn tells(found: &[Found]) -> String {
 
 #[test]
 fn whatever_happens_next_the_rules_are_kept() {
-    let (steps, found) = searches(STEPS, None, true);
+    let (steps, found) = searches(1, STEPS, None, true);
     assert!(found.is_empty(), "after {steps} steps:\n{}", tells(&found));
     assert!(steps >= STEPS);
 }
@@ -178,8 +178,9 @@ fn whatever_happens_next_the_rules_are_kept() {
 #[ignore = "it takes as many seconds as COMMANDER_SEARCH says"]
 fn a_long_search() {
     let seconds = std::env::var("COMMANDER_SEARCH").unwrap().parse().unwrap();
+    let from = std::env::var("COMMANDER_SEED").map_or(1, |seed| seed.parse().unwrap());
     let until = Instant::now() + Duration::from_secs(seconds);
-    let (steps, found) = searches(usize::MAX, Some(until), false);
+    let (steps, found) = searches(from, usize::MAX, Some(until), false);
     writeln!(io::stderr(), "{steps} steps, {} went wrong", found.len()).unwrap();
     assert!(found.is_empty(), "{}", tells(&found));
 }
