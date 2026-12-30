@@ -9,8 +9,8 @@ use wire::{
     Thread, Use, Wanted,
 };
 
+use crate::job::{Do, Done, Job, Worker};
 use crate::maker::{Halt, Plugged, Until, Values, What};
-use crate::worker::{Done, Job, Worker};
 use crate::writes::Writes;
 
 const QUIET: Duration = Duration::from_secs(1);
@@ -62,6 +62,7 @@ pub enum Out {
     Answer(Answer),
     Note(String),
     List,
+    Do(Do),
 }
 
 impl Desk {
@@ -325,7 +326,7 @@ impl Desk {
     fn closes(&mut self, now: Instant) {
         self.is_not_open();
         if let Some(worker) = &mut self.worker {
-            worker.end(now);
+            self.out.push(Out::Do(worker.end(now)));
         }
     }
 
@@ -479,7 +480,12 @@ impl Desk {
         let late = match &mut self.worker {
             None => is_quiet(self.look_at),
             Some(worker) => match worker.ended_at {
-                None => worker.gets_late(now, QUIET),
+                None => {
+                    let late = worker.gets_late(now, QUIET);
+                    let given_up = late.then(|| Out::Do(Do::GiveUp(worker.number)));
+                    self.out.extend(given_up);
+                    late
+                }
                 Some(at) => !worker.saves() && is_quiet(at),
             },
         };
@@ -529,19 +535,21 @@ impl Desk {
         }
         if !open {
             if due {
-                worker.opens(self.wanted.clone(), now);
+                let open = worker.does(Job::Open(self.wanted.clone()), now);
+                self.out.push(Out::Do(open));
                 self.showing = self.wanted.as_ref().map(|wanted| wanted.rev);
                 self.applying = self.applies.take();
             }
         } else if let Some((asked, wanted)) = self.saves.pop_front() {
-            worker.does(Job::Save(wanted.clone(), writes.begin()), now);
+            let save = worker.does(Job::Save(wanted.clone(), writes.begin()), now);
+            self.out.push(Out::Do(save));
             self.saving = Some((asked, wanted));
         } else if let Some(wanted) = self.wanted.clone().filter(|_| shows) {
             self.showing = Some(wanted.rev);
-            worker.does(Job::Show(wanted), now);
+            self.out.push(Out::Do(worker.does(Job::Show(wanted), now)));
             self.applying = self.applies.take();
         } else if due {
-            worker.does(Job::Look, now);
+            self.out.push(Out::Do(worker.does(Job::Look, now)));
         }
     }
 

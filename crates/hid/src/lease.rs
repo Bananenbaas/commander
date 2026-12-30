@@ -85,6 +85,11 @@ impl Devices {
         lighting(&*self.system, &lamps).collect()
     }
 
+    pub fn is_taken(&self, usb: UsbId) -> bool {
+        let taken = self.taken.lock().unwrap_or_else(PoisonError::into_inner);
+        taken.contains(&usb)
+    }
+
     pub fn lease(&self, usb: UsbId) -> Result<Lease, Taken> {
         let mut taken = self.taken.lock().unwrap_or_else(PoisonError::into_inner);
         if taken.contains(&usb) {

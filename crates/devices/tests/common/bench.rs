@@ -226,7 +226,7 @@ impl Bench {
     }
 
     pub fn is_free(&self, usb: UsbId) -> bool {
-        self.devices.lease(usb).is_ok()
+        !self.devices.is_taken(usb)
     }
 
     pub fn stops(mut self) -> Vec<Value> {

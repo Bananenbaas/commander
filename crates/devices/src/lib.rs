@@ -5,6 +5,8 @@
 mod alone;
 mod desk;
 mod echo;
+mod hands;
+mod job;
 mod maker;
 mod outbox;
 mod places;

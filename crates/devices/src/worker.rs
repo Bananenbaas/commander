@@ -1,144 +1,71 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, SyncSender, channel};
-use std::time::{Duration, Instant};
 
 use hid::{Devices, Stop};
-use model::UsbId;
-use wire::{Outcome, Use, Wanted};
+use wire::Outcome;
 
-use crate::maker::{Device, Halt, Life, Plugged, Values, What};
+use crate::job::{Done, Job, Over, Start};
+use crate::maker::{Device, Halt, Life, Values, What};
 use crate::router::Incoming;
-use crate::threads::start;
-use crate::writes::Writing;
+use crate::threads::{caught, start};
 
-pub enum Job {
-    Open(Stop, Option<Wanted>),
-    Show(Wanted),
-    Look,
-    Save(Wanted, Writing),
-}
-
-#[derive(Debug)]
-pub struct Done {
-    pub result: Result<Option<Outcome>, Halt>,
-    pub values: Values,
-}
-
-pub struct Worker {
-    pub number: u64,
-    pub usb: UsbId,
-    pub doing: Option<Doing>,
-    pub ended_at: Option<Instant>,
-    jobs: Option<Sender<Job>>,
+pub struct Thread {
+    jobs: Option<Sender<(Job, Stop)>>,
     stop: Stop,
-    beats: Arc<AtomicUsize>,
 }
 
-pub struct Doing {
-    pub saves: bool,
-    pub since: Instant,
-    pub late: bool,
-    heard_at: Instant,
-    beats: usize,
-}
-
-pub struct Start<'a> {
-    pub number: u64,
-    pub usb: UsbId,
-    pub of: Use,
-    pub plugged: &'a Arc<dyn Plugged>,
-    pub devices: &'a Devices,
-    pub to: &'a SyncSender<Incoming>,
-}
-
-impl Worker {
-    pub fn start(with: &Start) -> Result<Self, String> {
+impl Thread {
+    pub fn start(with: Start, devices: Devices, to: &SyncSender<Incoming>) -> Result<Self, String> {
         let (jobs, from) = channel();
-        let beats = Arc::default();
-        let life = Life::new(with.of, &beats, with.to);
-        let (number, usb) = (with.number, with.usb);
-        let (plugged, devices) = (with.plugged.clone(), with.devices.clone());
-        let (to, breaks) = (with.to.clone(), with.to.clone());
-        let work = move || {
-            work_on(
-                number,
-                devices,
-                usb,
-                |lease| plugged.hold(lease, life),
-                &from,
-                &to,
-            );
-            let _ = to.send(Incoming::Over(number));
-        };
-        start("device", work, move |why| {
-            let _ = breaks.send(Incoming::Broke(number, why));
-        })?;
-        Ok(Self {
+        let Start {
             number,
             usb,
-            doing: None,
-            ended_at: None,
+            of,
+            plugged,
+            beats,
+        } = with;
+        let life = Life::new(of, &beats, to);
+        let to = to.clone();
+        let work = move || {
+            let lease = devices.lease(usb).ok();
+            let broke = caught(|| {
+                let device = lease.map(|lease| plugged.hold(lease, life));
+                work_on(number, device, &from, &to);
+            });
+            let over = Over {
+                closed: !devices.is_taken(usb),
+                broke: broke.err(),
+            };
+            let _ = to.send(Incoming::Over(number, over));
+        };
+        start("device", work, drop)?;
+        Ok(Self {
             jobs: Some(jobs),
             stop: Stop::new(),
-            beats,
         })
     }
 
-    pub fn is_idle(&self) -> bool {
-        self.doing.is_none() && self.jobs.is_some()
-    }
-
-    pub fn saves(&self) -> bool {
-        self.doing.as_ref().is_some_and(|doing| doing.saves)
-    }
-
-    pub fn opens(&mut self, wanted: Option<Wanted>, now: Instant) {
-        self.stop = Stop::new();
-        self.does(Job::Open(self.stop.clone(), wanted), now);
-    }
-
-    pub fn does(&mut self, job: Job, now: Instant) {
-        self.doing = Some(Doing {
-            saves: matches!(job, Job::Save(..)),
-            since: now,
-            late: false,
-            heard_at: now,
-            beats: self.beats.load(Ordering::SeqCst),
-        });
+    pub fn does(&mut self, job: Job) {
+        if matches!(job, Job::Open(_)) {
+            self.stop = Stop::new();
+        }
         if let Some(jobs) = &self.jobs {
-            let _ = jobs.send(job);
+            let _ = jobs.send((job, self.stop.clone()));
         }
     }
 
-    pub fn end(&mut self, now: Instant) {
+    pub fn end(&mut self) {
         self.stop.stop();
         self.jobs = None;
-        self.ended_at.get_or_insert(now);
     }
 
-    pub fn gets_late(&mut self, now: Instant, most: Duration) -> bool {
-        let beats = self.beats.load(Ordering::SeqCst);
-        let Some(doing) = &mut self.doing else {
-            return false;
-        };
-        if doing.beats != beats {
-            doing.beats = beats;
-            doing.heard_at = now;
-        }
-        let quiet = now.saturating_duration_since(doing.heard_at) >= most;
-        if doing.saves || doing.late || !quiet {
-            return false;
-        }
-        doing.late = true;
+    pub fn give_up(&self) {
         self.stop.give_up();
-        true
     }
 }
 
-impl Drop for Worker {
+impl Drop for Thread {
     fn drop(&mut self) {
         self.stop.stop();
     }
@@ -146,19 +73,11 @@ impl Drop for Worker {
 
 fn work_on(
     number: u64,
-    devices: Devices,
-    usb: UsbId,
-    hold: impl FnOnce(hid::Lease) -> Box<dyn Device>,
-    jobs: &Receiver<Job>,
+    mut device: Option<Box<dyn Device>>,
+    jobs: &Receiver<(Job, Stop)>,
     to: &SyncSender<Incoming>,
 ) {
-    let mut device = devices.lease(usb).ok().map(hold);
-    drop(devices);
-    let mut stop = Stop::new();
-    for job in jobs {
-        if let Job::Open(fresh, _) = &job {
-            stop = fresh.clone();
-        }
+    for (job, stop) in jobs {
         let done = match &mut device {
             Some(device) => done(&mut **device, job, &stop),
             None => Done {
@@ -172,8 +91,8 @@ fn work_on(
     }
 }
 
-fn done(device: &mut dyn Device, job: Job, stop: &Stop) -> Done {
-    let mut result = does(device, job);
+pub fn done(device: &mut dyn Device, job: Job, stop: &Stop) -> Done {
+    let mut result = does(device, job, stop);
     if result.is_ok() && stop.gave_up() {
         result = Err(Halt {
             what: What::Stopped,
@@ -189,10 +108,10 @@ fn done(device: &mut dyn Device, job: Job, stop: &Stop) -> Done {
     }
 }
 
-fn does(device: &mut dyn Device, job: Job) -> Result<Option<Outcome>, Halt> {
+fn does(device: &mut dyn Device, job: Job, stop: &Stop) -> Result<Option<Outcome>, Halt> {
     match job {
-        Job::Open(stop, wanted) => {
-            device.open(&stop)?;
+        Job::Open(wanted) => {
+            device.open(stop)?;
             wanted.map_or(Ok(()), |wanted| device.show(&wanted))?;
         }
         Job::Show(wanted) => device.show(&wanted)?,

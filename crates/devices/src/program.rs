@@ -9,10 +9,11 @@ use hid::Devices;
 use wire::{End, Event, Fault, Line, Lines, Message, Report, Side, Subject, Thread};
 
 use crate::alone::{NotAlone, Take};
+use crate::hands::Hands;
 use crate::maker::Maker;
 use crate::outbox::{self, Outbox};
 use crate::razer::RazerMaker;
-use crate::router::{Incoming, Router};
+use crate::router::Incoming;
 use crate::threads::{caught, start};
 use crate::writes::Writes;
 
@@ -110,7 +111,7 @@ pub fn run(
     let last = out.clone();
     let writes = Writes::default();
     let begun = writes.clone();
-    let routing = move || Router::new(program, to_router, out, begun).run(&inbox);
+    let routing = move || Hands::new(program, to_router, out, begun).run(&inbox);
     let ended = caught(routing).unwrap_or_else(|why| {
         let _ = last.send(&fault(Thread::Router, &why));
         Ended::Failed(why)
