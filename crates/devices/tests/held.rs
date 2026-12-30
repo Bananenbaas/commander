@@ -271,6 +271,7 @@ fn a_program_that_ends_does_not_wait_for_a_device_that_hangs() {
     let release = bench.tells("release", U1);
     let id = bench.call("stop", None, json!({"why": "quit"}));
     assert_eq!(code(&bench.answer(apply)), "stopping");
+    bench.alive();
     bench.passes(Duration::from_secs(1));
     assert_eq!(code(&bench.answer(release)), "stopping");
     assert!(bench.answer(id)["result"].is_object());
@@ -310,6 +311,25 @@ fn two_alike_are_refused_until_one_is_gone() {
     bench.ready("u1", Some(1));
     assert_eq!(bench.alive()["units"], 1);
     assert_eq!(other.steps(), 0);
+}
+
+#[test]
+fn after_a_handle_that_cannot_be_closed_no_sleep_says_done() {
+    let keyboard = keyboard([1, 3]);
+    let mut bench = Bench::lit(one(&keyboard));
+    keyboard.fails_to_close();
+    let id = bench.tells("pause", U1);
+    assert_eq!(code(&bench.answer(id)), "failed");
+    for unplugged in [false, true] {
+        if unplugged {
+            keyboard.unplug();
+            bench.tells_all("devices_changed");
+            bench.gone("u1");
+        }
+        let id = bench.tells_all("sleep");
+        assert_eq!(code(&bench.answer(id)), "failed");
+        bench.tells_all("wake");
+    }
 }
 
 #[test]

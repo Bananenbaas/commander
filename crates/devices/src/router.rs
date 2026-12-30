@@ -17,7 +17,6 @@ use crate::desk::{Asked, Desk};
 use crate::job::{Do, Done, Over, Worker};
 use crate::maker::{Maker, Plugged};
 use crate::program::{Ended, Program, fault};
-use crate::writes::Writes;
 
 const ASLEEP: Duration = Duration::from_secs(10);
 const GOODBYE: Duration = Duration::from_millis(800);
@@ -68,26 +67,27 @@ pub struct Router {
     pub(crate) orphans: Vec<Worker>,
     pub(crate) workers: u64,
     pub(crate) calls: BTreeMap<Count, Option<Unit>>,
+    pub(crate) never_closed: BTreeSet<UsbId>,
     pub(crate) listing: Option<Vec<Asked>>,
-    pub(crate) list_again: Option<Vec<Asked>>,
+    pub(crate) list_next: Option<Vec<Asked>>,
+    pub(crate) last_list: BTreeMap<UsbId, Vec<Listed>>,
     pub(crate) lost: BTreeMap<UsbId, Instant>,
     pub(crate) sleeping: Vec<Asked>,
     pub(crate) asleep: bool,
-    pub(crate) turned_at: Instant,
+    turned_at: Option<Instant>,
     pub(crate) woke_at: Option<Instant>,
-    writes: Writes,
     logs: Pace,
     left_out: usize,
     crowded: BTreeSet<Unit>,
 }
 
 impl Router {
-    pub fn new(program: Program, writes: Writes, now: Instant) -> Self {
+    pub fn new(program: Program) -> Self {
         Self {
             version: program.version,
             echoes: program.echo,
             known: program.makers,
-            now,
+            now: Instant::now(),
             todo: Vec::new(),
             stage: Stage::Waiting,
             level: Level::Error,
@@ -98,40 +98,42 @@ impl Router {
             orphans: Vec::new(),
             workers: 0,
             calls: BTreeMap::new(),
+            never_closed: BTreeSet::new(),
             listing: None,
-            list_again: None,
+            list_next: None,
+            last_list: BTreeMap::new(),
             lost: BTreeMap::new(),
             sleeping: Vec::new(),
             asleep: false,
-            turned_at: now,
+            turned_at: None,
             woke_at: None,
-            writes,
             logs: Pace::new(limits::LOGS),
             left_out: 0,
             crowded: BTreeSet::new(),
         }
     }
 
+    pub(crate) fn all_workers(&self) -> impl Iterator<Item = &Worker> {
+        let desks = self.places.values().filter_map(|place| place.desk.as_ref());
+        let theirs = desks.filter_map(|desk| desk.worker.as_ref());
+        theirs.chain(&self.orphans)
+    }
+
     pub fn waits(&self) -> bool {
-        let works = |place: &Place| {
-            let desk = place.desk.as_ref();
-            let worker = desk.and_then(|desk| desk.worker.as_ref());
-            worker.is_some_and(|worker| !worker.is_idle())
-        };
-        let waits = !self.calls.is_empty() || matches!(self.stage, Stage::Ending { .. });
-        waits || self.places.values().any(works)
+        let calls = !self.calls.is_empty() || matches!(self.stage, Stage::Ending { .. });
+        calls || self.list_next.is_some() || self.all_workers().any(|worker| !worker.is_idle())
     }
 
     pub fn happens(&mut self, what: Option<Incoming>, now: Instant) -> Vec<Do> {
         self.now = now;
-        let goes_on = what.is_none_or(|what| self.step(what));
-        if goes_on {
-            self.turn();
+        if let Some(what) = what {
+            self.step(what);
         }
+        self.turn();
         std::mem::take(&mut self.todo)
     }
 
-    fn step(&mut self, incoming: Incoming) -> bool {
+    fn step(&mut self, incoming: Incoming) {
         match incoming {
             Incoming::Line(Ok(Message::Call(call)), at) => self.call(call, at),
             Incoming::Line(Ok(Message::Answer(answer)), _) => self.answered(&answer),
@@ -150,8 +152,7 @@ impl Router {
             Incoming::Over(number, over) => self.is_over(number, &over),
             Incoming::Fault(thread, why) => {
                 self.send(fault(thread, &why));
-                self.todo.push(Do::Quit(Ended::Failed(why)));
-                return false;
+                self.end(Ended::Failed(why), None, GOODBYE);
             }
             Incoming::End(Ended::TooLong) => {
                 self.too_long(limits::END);
@@ -159,24 +160,25 @@ impl Router {
             }
             Incoming::End(ended) => self.end(ended, None, GOODBYE),
         }
-        true
     }
 
     fn turn(&mut self) {
         let now = self.now;
-        let slept = now.saturating_duration_since(self.turned_at) >= ASLEEP;
-        self.turned_at = now;
+        let before = self.turned_at.replace(now).unwrap_or(now);
+        let slept = now.saturating_duration_since(before) >= ASLEEP;
         if slept && matches!(self.stage, Stage::Ready) {
             self.log(Level::Info, "the PC was asleep, or this program was");
             self.wakes();
         }
-        self.lists_again();
+        self.forgets_a_loss();
         self.minds_the_calls();
+        self.minds_the_old_ones();
         let units: Vec<Unit> = self.places.keys().copied().collect();
         for unit in units {
             self.turns(unit);
         }
         self.sleeps();
+        self.starts_a_list();
         self.ends();
     }
 
@@ -184,7 +186,7 @@ impl Router {
         self.starts_a_worker(unit);
         let desk = self.places.get_mut(&unit);
         if let Some(desk) = desk.and_then(|place| place.desk.as_mut()) {
-            desk.turn(self.now, &self.writes);
+            desk.turn(self.now);
         }
         self.sends(unit);
     }
@@ -194,13 +196,8 @@ impl Router {
             return;
         };
         let late = self.now >= *due;
-        let mut workers = self.places.values().filter_map(|place| {
-            let desk = place.desk.as_ref()?;
-            desk.worker.as_ref()
-        });
-        let writes = workers.clone().any(Worker::saves);
-        let works = workers.next().is_some() || !self.orphans.is_empty();
-        let works = works || self.listing.is_some();
+        let writes = self.all_workers().any(Worker::writes);
+        let works = self.all_workers().next().is_some() || self.listing.is_some();
         if writes || works && !late {
             return;
         }
@@ -233,6 +230,16 @@ impl Router {
         self.todo.push(Do::Leave);
         let now = self.now;
         self.each_desk(|desk| desk.leave(now));
+        let lists = [
+            self.list_next.take(),
+            self.listing.as_mut().map(std::mem::take),
+        ];
+        for asked in lists.into_iter().flatten().flatten() {
+            self.fail(
+                Some(asked.id),
+                Fail::new(Code::Stopping, "the program ends"),
+            );
+        }
     }
 
     fn call(&mut self, call: Call, at: Instant) {
@@ -329,7 +336,9 @@ impl Router {
         }
         let now = self.now;
         let desks = self.places.values().filter_map(|place| place.desk.as_ref());
-        let critical = desks.map(|desk| desk.critical(now)).max();
+        let theirs = desks.map(|desk| desk.critical(now));
+        let old = self.orphans.iter().map(|worker| worker.critical(now));
+        let critical = theirs.chain(old).max();
         let critical = critical.unwrap_or_default().as_millis();
         let alive = Alive {
             units: self.units.count(),

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -8,7 +8,7 @@ use hid::Listed;
 use model::UsbId;
 use wire::{Call, Code, Event, Fail, Level, Message, Nothing, Order, Report, Subject, Unit, Use};
 
-use crate::desk::{Asked, Desk, Out};
+use crate::desk::{Asked, Before, Desk, Out};
 use crate::job::{Do, Done, Over, Start, Worker};
 use crate::maker::{Halt, What};
 use crate::router::{Place, Router, Stage};
@@ -46,6 +46,8 @@ impl Router {
 
     fn uses(&mut self, of: Use, asked: Asked) {
         let (asleep, now) = (self.asleep, self.now);
+        let usb = self.places.get(&of.unit).map(|place| place.usb);
+        let before = usb.map_or(Before::Closed, |usb| self.before(usb));
         let taken = match self.places.get_mut(&of.unit) {
             None => Err(Fail::new(Code::NotConnected, "no such device")),
             Some(Place { desk: Some(_), .. }) => {
@@ -55,13 +57,23 @@ impl Router {
                 let taken = self.units.take(of);
                 let old = |code| Fail::new(code, "this use is older than the last one");
                 taken.map_err(old).map(|()| {
-                    place.desk = Some(Desk::new(of, &place.plugged, asleep, now));
+                    place.desk = Some(Desk::new(of, &place.plugged, before, asleep, now));
                 })
             }
         };
         match taken {
             Ok(()) => self.done(asked.id),
             Err(fail) => self.fail(Some(asked.id), fail),
+        }
+    }
+
+    fn before(&self, usb: UsbId) -> Before {
+        if self.orphans.iter().any(|worker| worker.usb == usb) {
+            Before::NotOver
+        } else if self.never_closed.contains(&usb) {
+            Before::NeverClosed
+        } else {
+            Before::Closed
         }
     }
 
@@ -136,34 +148,37 @@ impl Router {
         if self.sleeping.is_empty() {
             return;
         }
-        let mut desks = self.places.values().filter_map(|p| p.desk.as_ref());
-        let quiet = desks.all(|desk| desk.worker.is_none());
-        let sleeping = std::mem::take(&mut self.sleeping);
-        for asked in sleeping {
-            if quiet {
-                self.done(asked.id);
-            } else if self.now >= asked.due {
+        let works = self.all_workers().next().is_some();
+        for asked in std::mem::take(&mut self.sleeping) {
+            if works && self.now < asked.due {
+                self.sleeping.push(asked);
+            } else if works {
                 let why = "a device isn't closed yet";
                 self.fail(Some(asked.id), Fail::new(Code::NoAnswer, why));
+            } else if self.never_closed.is_empty() {
+                self.done(asked.id);
             } else {
-                self.sleeping.push(asked);
+                let why = "a device can't be closed";
+                self.fail(Some(asked.id), Fail::new(Code::Failed, why));
             }
         }
     }
 
     pub(crate) fn lists(&mut self, call: Option<Asked>) {
-        if !self.has_devices {
-            if let Some(asked) = call {
-                self.done(asked.id);
+        if self.has_devices && matches!(self.stage, Stage::Ready) {
+            self.list_next.get_or_insert_default().extend(call);
+        } else if let Some(asked) = call {
+            self.done(asked.id);
+        }
+    }
+
+    pub(crate) fn starts_a_list(&mut self) {
+        if self.listing.is_none() {
+            self.listing = self.list_next.take();
+            if self.listing.is_some() {
+                self.todo.push(Do::List);
             }
-            return;
         }
-        if self.listing.is_some() {
-            self.list_again.get_or_insert_default().extend(call);
-            return;
-        }
-        self.listing = Some(call.into_iter().collect());
-        self.todo.push(Do::List);
     }
 
     pub(crate) fn listed(&mut self, listed: Result<Vec<Listed>, String>) {
@@ -173,11 +188,7 @@ impl Router {
         }
         match listed {
             Ok(all) => {
-                self.is_there(&all);
-                if !asked.is_empty() {
-                    let now = self.now;
-                    self.each_desk(|desk| desk.looks_again(now));
-                }
+                self.is_there(all, !asked.is_empty());
                 for asked in asked {
                     self.done(asked.id);
                 }
@@ -190,22 +201,32 @@ impl Router {
                 }
             }
         }
-        if let Some(again) = self.list_again.take() {
-            self.lists(None);
-            if let Some(listing) = &mut self.listing {
-                *listing = again;
-            }
-        }
     }
 
-    fn is_there(&mut self, listed: &[Listed]) {
-        let there: BTreeSet<UsbId> = listed.iter().map(|one| one.usb).collect();
-        let gone = self.places.iter().filter(|(_, p)| !there.contains(&p.usb));
-        let gone: Vec<Unit> = gone.map(|(unit, _)| *unit).collect();
-        for unit in gone {
-            self.is_gone(unit);
+    fn is_there(&mut self, listed: Vec<Listed>, asked: bool) {
+        let now = self.now;
+        let mut there: BTreeMap<UsbId, Vec<Listed>> = BTreeMap::new();
+        for one in listed {
+            there.entry(one.usb).or_default().push(one);
         }
-        for usb in there {
+        self.last_list = there;
+        let units: Vec<(Unit, UsbId)> = self.places.iter().map(|(u, p)| (*u, p.usb)).collect();
+        for (unit, usb) in units {
+            if !self.last_list.contains_key(&usb) {
+                self.is_gone(unit);
+                continue;
+            }
+            if let Some(place) = self.places.get_mut(&unit)
+                && let Some(desk) = &mut place.desk
+            {
+                if asked {
+                    desk.looks_again(now);
+                }
+                self.sends(unit);
+            }
+        }
+        let usbs: Vec<UsbId> = self.last_list.keys().copied().collect();
+        for usb in usbs {
             let known = self.places.values().any(|place| place.usb == usb);
             if !known && !self.lost.contains_key(&usb) {
                 self.is_new(usb);
@@ -257,7 +278,7 @@ impl Router {
         }
     }
 
-    pub(crate) fn lists_again(&mut self) {
+    pub(crate) fn forgets_a_loss(&mut self) {
         let (before, now) = (self.lost.len(), self.now);
         self.lost
             .retain(|_, at| now.saturating_duration_since(*at) < AFTER_A_LOSS);
@@ -268,7 +289,7 @@ impl Router {
 
     pub(crate) fn minds_the_calls(&mut self) {
         let mut late = Vec::new();
-        let lists = [&mut self.listing, &mut self.list_again];
+        let lists = [&mut self.listing, &mut self.list_next];
         for asked in lists.into_iter().flatten() {
             late.extend(asked.extract_if(.., |asked| self.now >= asked.due));
         }
@@ -278,15 +299,23 @@ impl Router {
         }
     }
 
+    pub(crate) fn minds_the_old_ones(&mut self) {
+        let now = self.now;
+        let old = self.orphans.iter_mut();
+        let late: Vec<_> = old.filter_map(|one| one.breaks_off_in_time(now)).collect();
+        for answer in late {
+            self.answer(answer);
+        }
+    }
+
     pub(crate) fn starts_a_worker(&mut self, unit: Unit) {
         let Some(place) = self.places.get_mut(&unit) else {
             return;
         };
-        let busy = self.orphans.iter().any(|worker| worker.usb == place.usb);
         let Some(desk) = &mut place.desk else {
             return;
         };
-        if busy || !self.has_devices || !desk.needs_a_worker(self.now) {
+        if !self.has_devices || !desk.needs_a_worker(self.now) {
             return;
         }
         self.workers += 1;
@@ -331,6 +360,10 @@ impl Router {
 
     pub(crate) fn did(&mut self, number: u64, done: Done) {
         let now = self.now;
+        let old = self.orphans.iter_mut().find(|old| old.number == number);
+        if let Some((answer, _)) = old.and_then(|old| old.finishes(&done)) {
+            self.answer(answer);
+        }
         let Some((unit, desk)) = self.desk_of(number) else {
             return;
         };
@@ -346,20 +379,44 @@ impl Router {
 
     pub(crate) fn is_over(&mut self, number: u64, over: &Over) {
         let now = self.now;
-        self.orphans.retain(|worker| worker.number != number);
-        let Some((unit, desk)) = self.desk_of(number) else {
-            if let Some(why) = &over.broke {
-                self.log(Level::Error, &format!("a device that is gone broke: {why}"));
-            }
+        if let Some(at) = self.orphans.iter().position(|old| old.number == number) {
+            let old = self.orphans.swap_remove(at);
+            return self.old_one_is_over(old, over);
+        }
+        let Some(unit) = self.unit_of(number) else {
             return;
         };
-        if let Some(why) = &over.broke {
-            desk.broke(why, now);
-            desk.is_over(true);
-        } else {
-            desk.is_over(over.closed);
+        let usb = self.places.get(&unit).map(|place| place.usb);
+        if let Some(usb) = usb.filter(|_| !over.closed) {
+            self.never_closed.insert(usb);
+        }
+        let before = usb.map_or(Before::Closed, |usb| self.before(usb));
+        if let Some((_, desk)) = self.desk_of(number) {
+            desk.is_over(over.broke.as_deref(), before, now);
         }
         self.sends(unit);
+    }
+
+    fn old_one_is_over(&mut self, mut old: Worker, over: &Over) {
+        if let Some(why) = &over.broke {
+            self.log(Level::Error, &format!("a device that is gone broke: {why}"));
+        }
+        if let Some(answer) = old.breaks_off() {
+            self.answer(answer);
+        }
+        if !over.closed {
+            self.never_closed.insert(old.usb);
+        }
+        let before = self.before(old.usb);
+        let places = self.places.iter().filter(|(_, place)| place.usb == old.usb);
+        let units: Vec<Unit> = places.map(|(unit, _)| *unit).collect();
+        for unit in units {
+            let place = self.places.get_mut(&unit);
+            if let Some(desk) = place.and_then(|place| place.desk.as_mut()) {
+                desk.old_one_is_over(before);
+            }
+            self.sends(unit);
+        }
     }
 
     pub(crate) fn sends(&mut self, unit: Unit) {

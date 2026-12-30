@@ -5,19 +5,16 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use wire::{
-    Answer, Code, Count, Fail, Fault, Nothing, Outcome, Reason, Report, Saved, State, Status,
-    Thread, Use, Wanted,
+    Answer, Code, Count, Fail, Fault, Nothing, Reason, Report, State, Status, Thread, Use, Wanted,
 };
 
-use crate::job::{Do, Done, Job, Worker};
+use crate::job::{Do, Done, Job, Saving, Worker};
 use crate::maker::{Halt, Plugged, Until, Values, What};
-use crate::writes::Writes;
 
 const QUIET: Duration = Duration::from_secs(1);
 const LOOK_EVERY: Duration = Duration::from_secs(2);
 const TRIES: [Duration; 3] = [LOOK_EVERY, Duration::from_secs(10), Duration::from_secs(30)];
 const FAULTS_WITHIN: Duration = Duration::from_secs(600);
-const LAST_OF_A_WRITE: Duration = Duration::from_secs(1);
 const MOST_DETAIL: usize = 300;
 
 pub struct Desk {
@@ -37,13 +34,12 @@ pub struct Desk {
     showing: Option<Count>,
     applying: Option<Asked>,
     applies: Option<Asked>,
-    saving: Option<(Asked, Wanted)>,
-    saves: VecDeque<(Asked, Wanted)>,
+    saves: VecDeque<Saving>,
     until_closed: Vec<Asked>,
     asleep: bool,
     paused: bool,
     leaving: bool,
-    stuck: bool,
+    before: Before,
     rests: Option<Until>,
     failed: bool,
     look_at: Instant,
@@ -57,6 +53,13 @@ pub struct Asked {
     pub due: Instant,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Before {
+    Closed,
+    NotOver,
+    NeverClosed,
+}
+
 pub enum Out {
     Say(Report),
     Answer(Answer),
@@ -66,7 +69,13 @@ pub enum Out {
 }
 
 impl Desk {
-    pub fn new(of: Use, plugged: &Arc<dyn Plugged>, asleep: bool, now: Instant) -> Self {
+    pub fn new(
+        of: Use,
+        plugged: &Arc<dyn Plugged>,
+        before: Before,
+        asleep: bool,
+        now: Instant,
+    ) -> Self {
         Self {
             of,
             out: Vec::new(),
@@ -84,13 +93,12 @@ impl Desk {
             showing: None,
             applying: None,
             applies: None,
-            saving: None,
             saves: VecDeque::new(),
             until_closed: Vec::new(),
             asleep,
             paused: false,
             leaving: false,
-            stuck: false,
+            before,
             rests: None,
             failed: false,
             look_at: now,
@@ -112,7 +120,8 @@ impl Desk {
     }
 
     pub fn needs_a_worker(&self, now: Instant) -> bool {
-        self.worker.is_none() && self.wants_to_work() && now >= self.look_at
+        let free = self.worker.is_none() && self.before == Before::Closed;
+        free && self.wants_to_work() && now >= self.look_at
     }
 
     fn wants_to_work(&self) -> bool {
@@ -121,17 +130,9 @@ impl Desk {
     }
 
     pub fn critical(&self, now: Instant) -> Duration {
-        let takes = self.plugged.save_takes().unwrap_or_default();
-        let doing = self
-            .worker
-            .as_ref()
-            .and_then(|worker| worker.doing.as_ref());
-        let running = doing.filter(|doing| doing.saves).map(|doing| {
-            let took = now.saturating_duration_since(doing.since);
-            takes.saturating_sub(took).max(LAST_OF_A_WRITE)
-        });
-        let waiting = u32::try_from(self.saves.len()).unwrap_or(u32::MAX);
-        running.unwrap_or_default() + takes.saturating_mul(waiting)
+        let running = self.worker.as_ref().map(|worker| worker.critical(now));
+        let waiting = self.saves.iter().map(|saving| saving.takes);
+        running.unwrap_or_default() + waiting.sum()
     }
 
     pub fn apply(&mut self, asked: Asked, wanted: Wanted, now: Instant) {
@@ -158,15 +159,19 @@ impl Desk {
     }
 
     pub fn save(&mut self, asked: Asked, wanted: Wanted) {
-        if self.plugged.save_takes().is_none() {
+        let Some(takes) = self.plugged.save_takes() else {
             let why = "nothing can be stored in this device";
             return self.fail(asked, Fail::new(Code::NotAllowed, why));
-        }
+        };
         if let Err(fail) = self.fits(&wanted) {
             return self.fail(asked, fail);
         }
         if self.open && self.wants_to_work() {
-            self.saves.push_back((asked, wanted));
+            self.saves.push_back(Saving {
+                asked,
+                wanted,
+                takes,
+            });
         } else {
             let fail = self.not_now();
             self.fail(asked, fail);
@@ -175,8 +180,8 @@ impl Desk {
 
     fn fits(&self, wanted: &Wanted) -> Result<(), Fail> {
         self.plugged.takes(wanted)?;
-        let known = self.saves.back().map(|(_, wanted)| wanted);
-        let known = known.or(self.saving.as_ref().map(|(_, wanted)| wanted));
+        let known = self.saves.back().map(|saving| &saving.wanted);
+        let known = known.or(self.worker.as_ref().and_then(Worker::saves));
         for known in known.into_iter().chain(&self.wanted) {
             let (new, last) = (wanted.rev.get(), known.rev.get());
             if new < last || new == last && known.parts != wanted.parts {
@@ -226,9 +231,7 @@ impl Desk {
             self.becomes(State::Stopping, Vec::new());
             self.puts_down(now, &Fail::new(Code::Stopping, "the device is let go"));
         }
-        if self.worker.is_none() {
-            self.settles(!self.stuck);
-        }
+        self.settles();
     }
 
     pub fn pause(&mut self, asked: Asked, now: Instant) {
@@ -242,9 +245,7 @@ impl Desk {
             self.becomes(State::Paused, Vec::new());
             self.puts_down(now, &Fail::new(Code::NotAllowed, "the device is paused"));
         }
-        if self.worker.is_none() {
-            self.settles(!self.stuck);
-        }
+        self.settles();
     }
 
     pub fn resume(&mut self, asked: Asked, now: Instant) {
@@ -271,7 +272,6 @@ impl Desk {
         self.asleep = false;
         self.says_again = true;
         if afresh && !self.leaving && !self.paused {
-            self.applies = self.applies.take().or(self.applying.take());
             self.closes(now);
             self.goes_on(now);
         }
@@ -290,9 +290,6 @@ impl Desk {
         self.puts_down(now, &gone);
         for asked in std::mem::take(&mut self.until_closed) {
             self.fail(asked, gone.clone());
-        }
-        if let Some((asked, _)) = self.saving.take() {
-            self.fail(asked, gone);
         }
     }
 
@@ -321,17 +318,32 @@ impl Desk {
     fn is_not_open(&mut self) {
         self.open = false;
         self.has = None;
+        self.showing = None;
+        if let Some(older) = self.applying.take() {
+            if self.applies.is_some() {
+                self.done(older);
+            } else {
+                self.applies = Some(older);
+            }
+        }
     }
 
     fn closes(&mut self, now: Instant) {
         self.is_not_open();
         if let Some(worker) = &mut self.worker {
-            self.out.push(Out::Do(worker.end(now)));
+            let (end, never) = worker.end(now);
+            self.out.push(Out::Do(end));
+            if let Some(never) = never {
+                self.saves.push_front(never);
+            }
         }
     }
 
-    fn settles(&mut self, closed: bool) {
-        self.stuck = !closed;
+    fn settles(&mut self) {
+        if self.worker.is_some() || self.before == Before::NotOver {
+            return;
+        }
+        let closed = self.before == Before::Closed;
         if self.leaving {
             let state = if closed {
                 State::Closed
@@ -354,43 +366,33 @@ impl Desk {
         let Some(worker) = &mut self.worker else {
             return;
         };
-        worker.doing = None;
         let ended = worker.ended_at.is_some();
-        let showed = self.showing.take();
-        self.values = done.values;
-        let saving = self.saving.take();
         let mut stored = None;
-        let result = match (saving, done.result) {
-            (Some((asked, wanted)), Ok(outcome)) => {
-                let outcome = outcome.unwrap_or(Outcome::Unknown);
-                self.saved(asked, outcome);
-                stored = (outcome == Outcome::Stored).then_some(wanted);
-                Ok(())
-            }
-            (Some((asked, _)), Err(halt)) => {
-                self.fail(asked, Fail::new(Code::Failed, &halt.why));
-                Err(halt)
-            }
-            (None, result) => result.map(|_| ()),
-        };
+        if let Some((answer, wrote)) = worker.finishes(&done) {
+            self.out.push(Out::Answer(answer));
+            stored = wrote;
+        }
+        self.values = done.values;
+        let rev = stored.as_ref().map(|stored| stored.rev);
+        if let Some(stored) = stored {
+            let newer = |wanted: &mut Wanted| wanted.rev > stored.rev;
+            self.wanted = self.wanted.take_if(newer).or(Some(stored));
+        }
         if ended {
             return;
         }
-        if let Err(halt) = result {
+        if let Err(halt) = done.result {
             return self.halts(halt, now);
         }
         self.open = true;
         self.tries = 0;
         self.look_at = now + LOOK_EVERY;
-        self.has = showed.or(self.has);
-        if let Some(stored) = stored {
-            self.has = Some(stored.rev);
-            let newer = |wanted: &mut Wanted| wanted.rev > stored.rev;
-            self.wanted = self.wanted.take_if(newer).or(Some(stored));
-        }
+        self.has = rev.or(self.showing.take()).or(self.has);
         self.becomes(State::Ready, Vec::new());
         self.tells();
-        if let Some(asked) = self.applying.take() {
+        let has = self.has_the_wanted();
+        let shown = [self.applying.take(), self.applies.take_if(|_| has)];
+        for asked in shown.into_iter().flatten() {
             self.done(asked);
         }
     }
@@ -441,55 +443,67 @@ impl Desk {
         }
     }
 
-    pub fn broke(&mut self, why: &str, now: Instant) {
+    pub fn is_over(&mut self, broke: Option<&str>, before: Before, now: Instant) {
+        self.before = before;
+        let worker = self.worker.take();
+        if let (Some(why), Some(worker)) = (broke, worker) {
+            self.broke(why, worker, now);
+        }
+        self.settles();
+    }
+
+    fn broke(&mut self, why: &str, mut worker: Worker, now: Instant) {
         let detail = why.chars().take(MOST_DETAIL).collect();
         let thread = Thread::Device;
         let fault = Fault { thread, detail };
         self.out.push(Out::Say(Report::Fault(fault)));
         self.said = None;
-        self.worker = None;
-        self.showing = None;
-        self.is_not_open();
-        let saving = self.saving.take();
-        let wrote = saving.is_some();
-        if let Some((asked, _)) = saving {
-            self.saved(asked, Outcome::Unknown);
-        }
+        let wrote = worker.breaks_off();
         let again = self.broke_at.replace(now);
         let again = again.is_some_and(|at| now.saturating_duration_since(at) < FAULTS_WITHIN);
-        self.failed |= wrote || again;
+        self.failed |= wrote.is_some() || again;
+        self.out.extend(wrote.map(Out::Answer));
+        let (_, never) = worker.end(now);
+        self.saves.extend(never);
+        self.is_not_open();
         self.fail_all(&Fail::new(Code::Failed, why));
         if !self.leaving {
             self.goes_on(now);
         }
     }
 
-    pub fn is_over(&mut self, closed: bool) {
-        self.worker = None;
-        self.settles(closed);
+    pub fn old_one_is_over(&mut self, before: Before) {
+        self.before = before;
+        self.settles();
     }
 
-    pub fn turn(&mut self, now: Instant, writes: &Writes) {
+    pub fn turn(&mut self, now: Instant) {
         self.minds_the_time(now);
-        self.gives_work(now, writes);
+        self.gives_work(now);
         self.tells();
     }
 
     fn minds_the_time(&mut self, now: Instant) {
-        let is_quiet = |since: Instant| now.saturating_duration_since(since) >= QUIET;
-        let late = match &mut self.worker {
-            None => is_quiet(self.look_at),
-            Some(worker) => match worker.ended_at {
-                None => {
-                    let late = worker.gets_late(now, QUIET);
-                    let given_up = late.then(|| Out::Do(Do::GiveUp(worker.number)));
-                    self.out.extend(given_up);
-                    late
+        let waits_since = match &mut self.worker {
+            None => Some(self.look_at),
+            Some(worker) => {
+                self.saves.extend(worker.calls_off_in_time(now));
+                let wrote = worker.breaks_off_in_time(now);
+                let late = wrote.is_some() || worker.is_quiet(now);
+                let since = worker.ended_at.filter(|_| !worker.writes());
+                self.out.extend(wrote.map(Out::Answer));
+                if late && since.is_none() {
+                    self.closes(now);
+                    let what = What::Stopped;
+                    let why = "it takes too long".into();
+                    self.halts(Halt { what, why }, now);
                 }
-                Some(at) => !worker.saves() && is_quiet(at),
-            },
+                since
+            }
         };
-        if late && self.wants_to_work() && self.state != State::Silent {
+        let is_quiet = |since: Instant| now.saturating_duration_since(since) >= QUIET;
+        let late = self.state == State::Opening && self.wants_to_work();
+        if late && waits_since.is_some_and(is_quiet) {
             self.is_not_open();
             self.becomes(State::Silent, Vec::new());
             self.tells();
@@ -512,45 +526,51 @@ impl Desk {
             self.fail(asked, Fail::new(Code::Busy, "the device is still at work"));
         }
         let mut saves = std::mem::take(&mut self.saves);
-        saves.retain(|(asked, _)| {
-            let in_time = now < asked.due;
+        saves.retain(|saving| {
+            let in_time = now < saving.asked.due;
             if !in_time {
-                let why = "another write took too long";
-                self.fail(*asked, Fail::new(Code::TooLate, why));
+                let why = "the device was at work for too long";
+                self.fail(saving.asked, Fail::new(Code::TooLate, why));
             }
             in_time
         });
         self.saves = saves;
     }
 
-    fn gives_work(&mut self, now: Instant, writes: &Writes) {
-        let due = now >= self.look_at;
-        let (open, works) = (self.open, self.wants_to_work());
+    fn gives_work(&mut self, now: Instant) {
+        let works = self.wants_to_work();
         let shows = !self.has_the_wanted() && self.wanted.is_some();
-        let Some(worker) = &mut self.worker else {
+        let Some(worker) = self
+            .worker
+            .as_mut()
+            .filter(|worker| works && worker.is_idle())
+        else {
             return;
         };
-        if !works || !worker.is_idle() {
-            return;
-        }
-        if !open {
-            if due {
-                let open = worker.does(Job::Open(self.wanted.clone()), now);
-                self.out.push(Out::Do(open));
-                self.showing = self.wanted.as_ref().map(|wanted| wanted.rev);
-                self.applying = self.applies.take();
+        let due = now >= self.look_at;
+        let (job, saves) = if !self.open {
+            if !due {
+                return;
             }
-        } else if let Some((asked, wanted)) = self.saves.pop_front() {
-            let save = worker.does(Job::Save(wanted.clone(), writes.begin()), now);
-            self.out.push(Out::Do(save));
-            self.saving = Some((asked, wanted));
+            let wanted = self.wanted.clone().filter(|_| self.saves.is_empty());
+            (Job::Open(wanted), None)
+        } else if let Some(saving) = self.saves.pop_front() {
+            (
+                Job::Save(saving.wanted.clone(), saving.asked.id),
+                Some(saving),
+            )
         } else if let Some(wanted) = self.wanted.clone().filter(|_| shows) {
-            self.showing = Some(wanted.rev);
-            self.out.push(Out::Do(worker.does(Job::Show(wanted), now)));
-            self.applying = self.applies.take();
+            (Job::Show(wanted), None)
         } else if due {
-            self.out.push(Out::Do(worker.does(Job::Look, now)));
+            (Job::Look, None)
+        } else {
+            return;
+        };
+        if let Job::Open(Some(wanted)) | Job::Show(wanted) = &job {
+            self.showing = Some(wanted.rev);
+            self.applying = self.applies.take();
         }
+        self.out.push(Out::Do(worker.does(job, saves, now)));
     }
 
     fn tells(&mut self) {
@@ -582,11 +602,6 @@ impl Desk {
         self.out.push(Out::Answer(done));
     }
 
-    fn saved(&mut self, asked: Asked, outcome: Outcome) {
-        let saved = Answer::to(Some(asked.id), &Saved { outcome });
-        self.out.push(Out::Answer(saved));
-    }
-
     fn fail(&mut self, asked: Asked, fail: Fail) {
         self.out.push(Out::Answer(Answer {
             id: Some(asked.id),
@@ -597,7 +612,7 @@ impl Desk {
     fn fail_all(&mut self, fail: &Fail) {
         let applies = [self.applying.take(), self.applies.take()];
         let saves = std::mem::take(&mut self.saves).into_iter();
-        let saves = saves.map(|(asked, _)| asked);
+        let saves = saves.map(|saving| saving.asked);
         for asked in applies.into_iter().flatten().chain(saves) {
             self.fail(asked, fail.clone());
         }

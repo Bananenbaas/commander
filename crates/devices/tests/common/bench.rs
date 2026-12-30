@@ -34,7 +34,7 @@ struct Clock {
 
 impl Clock {
     fn look(&self) -> Instant {
-        if current().name() != Some("reader") {
+        if current().name() != Some("reader") && current().name() != Some("device") {
             assert!(!self.broken.load(SeqCst), "the clock went wrong");
             self.looks.fetch_add(1, SeqCst);
         }

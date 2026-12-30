@@ -14,14 +14,12 @@ use crate::maker::Maker;
 use crate::outbox::{self, Outbox};
 use crate::razer::RazerMaker;
 use crate::router::Incoming;
-use crate::threads::{caught, start};
-use crate::writes::Writes;
+use crate::threads::start;
 
 const WAITING: usize = 16;
 const LAST_WORDS: Duration = Duration::from_secs(1);
 
 const TICK: Duration = Duration::from_secs(1);
-const LONGEST_WRITE: Duration = Duration::from_secs(180);
 
 pub type Clock = dyn Fn() -> Instant + Send + Sync;
 
@@ -108,16 +106,9 @@ pub fn run(
         return Ended::Failed(why);
     }
 
-    let last = out.clone();
-    let writes = Writes::default();
-    let begun = writes.clone();
-    let routing = move || Hands::new(program, to_router, out, begun).run(&inbox);
-    let ended = caught(routing).unwrap_or_else(|why| {
-        let _ = last.send(&fault(Thread::Router, &why));
-        Ended::Failed(why)
-    });
-    drop(last);
-    writes.wait_for_the_end(LONGEST_WRITE);
+    let hands = Hands::new(program, to_router, out);
+    let ended = hands.run(&inbox);
+    drop(inbox);
     let _ = all_written.recv_timeout(LAST_WORDS);
     ended
 }

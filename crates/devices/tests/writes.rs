@@ -138,14 +138,72 @@ fn a_write_that_was_begun_is_finished_when_the_input_closes() {
 
 #[test]
 fn a_write_that_was_begun_is_finished_when_the_program_fails() {
-    let (mut bench, _) = writing();
+    let (mut bench, save) = writing();
     bench.breaks();
     let fault = bench.wait_for("fault", |line| line["event"] == "fault");
     assert_eq!(fault["data"]["thread"], "router");
     assert!(bench.go.ended_within(Duration::from_millis(100)).is_none());
     bench.toy.goes_on();
+    let answer = bench.answer(save);
+    assert_eq!(answer["result"], json!({"outcome": "stored"}));
     assert!(matches!(bench.go.ended(), Ended::Failed(_)));
     assert_eq!(bench.toy.did()[..2], ["open", "save 1"]);
+}
+
+#[test]
+fn a_write_that_never_ends_is_unknown_after_180_seconds_and_the_program_ends() {
+    for stops in [true, false] {
+        let (mut bench, save) = writing();
+        let until = SAVE * 9;
+        bench.later(Duration::from_secs(10));
+        let stop = bench.call("ping", None, json!({}));
+        bench.answer(stop);
+        let stop = if stops {
+            Some(bench.call("stop", None, json!({"why": "quit"})))
+        } else {
+            bench.go.close();
+            None
+        };
+        bench.state("u1", "stopping");
+        bench.later(until - Duration::from_secs(12));
+        let early = bench.go.ended_within(Duration::from_millis(20));
+        assert_eq!(early, None);
+        bench.passes(Duration::from_secs(3));
+        let answer = bench.answer(save);
+        assert_eq!(answer["result"], json!({"outcome": "unknown"}));
+        if let Some(stop) = stop {
+            assert!(bench.answer(stop)["result"].is_object());
+        }
+        let ended = bench.go.ended();
+        assert_eq!(ended, if stops { Ended::Stopped } else { Ended::Closed });
+        bench.toy.goes_on();
+    }
+}
+
+#[test]
+fn an_unplugged_device_keeps_its_write_and_its_handle_until_it_is_over() {
+    let toy = Toy::plug();
+    let mut bench = Bench::new(std::slice::from_ref(&toy));
+    bench.found();
+    bench.uses(U1);
+    bench.ready("u1", None);
+    bench.toy.hangs_in("save");
+    let save = bench.save(U1, 1);
+    until("it writes", || bench.toy.did().last().unwrap() == "save 1");
+    toy.unplug();
+    bench.tells_all("devices_changed");
+    bench.gone("u1");
+    assert!(critical(&mut bench) > 19_000);
+    let sleep = bench.tells_all("sleep");
+    bench.alive();
+    bench.later(Duration::from_millis(1200));
+    assert_eq!(code(&bench.answer(sleep)), "no_answer");
+    bench.toy.goes_on();
+    let answer = bench.answer(save);
+    assert_eq!(answer["result"], json!({"outcome": "stored"}));
+    let sleep = bench.tells_all("sleep");
+    assert!(bench.answer(sleep)["result"].is_object());
+    assert_eq!(critical(&mut bench), 0);
 }
 
 #[test]
