@@ -41,7 +41,7 @@ func ownSettings(dir string, old fileSet) (bool, error) {
 	if _, err := os.Stat(dir); err != nil {
 		return false, err
 	}
-	for _, rel := range fixedSettingsFiles {
+	for _, rel := range settingsFiles(dir) {
 		if old.has(rel) {
 			continue
 		}
@@ -331,7 +331,7 @@ func (c *folderCopy) moveAside(items []folderItem) error {
 	for _, it := range items {
 		add(it.rel)
 	}
-	for _, rel := range fixedSettingsFiles {
+	for _, rel := range settingsFiles(c.to) {
 		add(rel)
 	}
 	add(folder.SettingsFile)

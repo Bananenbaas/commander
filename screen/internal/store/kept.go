@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -23,6 +24,7 @@ type DeleteOpts struct {
 	NoLayout  bool
 	NoPad     bool
 	NoEverest bool
+	Off       []string
 }
 
 type Kept struct {
@@ -32,6 +34,12 @@ type Kept struct {
 
 type gameFiles struct {
 	game, kb7, pad, everest string
+	units                   []string
+}
+
+func (f gameFiles) ofDevices() []string {
+	list := append([]string{f.kb7, f.pad, f.everest}, f.units...)
+	return slices.DeleteFunc(list, func(rel string) bool { return rel == "" })
 }
 
 func filesOf(v *view, rel string, g *layout.Game, o DeleteOpts) (gameFiles, error) {
@@ -68,7 +76,9 @@ func filesOf(v *view, rel string, g *layout.Game, o DeleteOpts) (gameFiles, erro
 			}
 		}
 	}
-	return f, nil
+	units, err := v.unitFilesOf(g, o.Off)
+	f.units = units
+	return f, err
 }
 
 func removeGame(abs string, f gameFiles, o DeleteOpts, res *Result) error {
@@ -76,10 +86,7 @@ func removeGame(abs string, f gameFiles, o DeleteOpts, res *Result) error {
 	if !o.Files {
 		return keepFiles(w, f, res)
 	}
-	for _, rel := range []string{f.game, f.kb7, f.pad, f.everest} {
-		if rel == "" {
-			continue
-		}
+	for _, rel := range append([]string{f.game}, f.ofDevices()...) {
 		if err := moveInto(w, rel, &res.Moved, res); err != nil {
 			return err
 		}
@@ -93,10 +100,7 @@ func keepFiles(w *writer, f gameFiles, res *Result) error {
 		return err
 	}
 	into := layout.KeptFolder + "/" + id + "/"
-	for _, rel := range []string{f.kb7, f.pad, f.everest} {
-		if rel == "" {
-			continue
-		}
+	for _, rel := range f.ofDevices() {
 		data, err := os.ReadFile(w.abs(rel))
 		if err != nil {
 			return err
@@ -114,10 +118,7 @@ func keepFiles(w *writer, f gameFiles, res *Result) error {
 	}
 	res.Written = true
 	appdata.Detailf("configuration folder: moved %s to %s", f.game, into+f.game)
-	for _, rel := range []string{f.kb7, f.pad, f.everest} {
-		if rel == "" {
-			continue
-		}
+	for _, rel := range f.ofDevices() {
 		if err := os.Remove(w.abs(rel)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
@@ -253,6 +254,10 @@ func LoadKept(dir, id string, noLayout bool) (file string, r Result, err error) 
 	hasKB7 := fileThere(v.abs, from+keptKB7)
 	keptLight := layout.EverestFileOf(&layout.Game{File: keptRel})
 	hasLight := fileThere(v.abs, from+keptLight)
+	lights, err := keptLights(v.abs, from, &layout.Game{File: keptRel})
+	if err != nil {
+		return "", Result{}, err
+	}
 	keptPad := ""
 	if entries, err := os.ReadDir(filepath.Join(v.abs, filepath.FromSlash(from+layout.PadProfilesFolder))); err == nil {
 		for _, e := range entries {
@@ -283,11 +288,14 @@ func LoadKept(dir, id string, noLayout bool) (file string, r Result, err error) 
 		if hasLight && there(layout.EverestProfilesFolder+"/"+strings.ToLower(s)+".toml") {
 			return false
 		}
+		if slices.ContainsFunc(keptFolders(lights), func(folder string) bool { return there(folder + "/" + strings.ToLower(s) + ".toml") }) {
+			return false
+		}
 		return keptPad == "" || !there(layout.PadProfilesFolder+"/"+strings.ToLower(s)+".toml")
 	}
 	if !free(stem) {
 		taken := map[string]bool{"desktop": true}
-		if err := takenFiles(v.abs, taken); err != nil {
+		if err := takenFiles(v.abs, taken, keptFolders(lights)...); err != nil {
 			return "", Result{}, err
 		}
 		for rel, b := range v.files(nil) {
@@ -352,6 +360,7 @@ func LoadKept(dir, id string, noLayout bool) (file string, r Result, err error) 
 		}
 		writes = append(writes, Write{Rel: layout.EverestFileOf(game), Data: b})
 	}
+	writes = append(writes, keptWrites(lights, game)...)
 	var padWrite []Write
 	if keptPad != "" {
 		b, err := os.ReadFile(filepath.Join(v.abs, filepath.FromSlash(from+keptPad)))
