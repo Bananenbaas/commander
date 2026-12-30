@@ -9,7 +9,6 @@
   var nav = document.getElementById("nav");
   var main = document.getElementById("main");
   var statusText = document.getElementById("status");
-  var dot = document.getElementById("dot");
 
   var app = {
     stateError: "",
@@ -1046,61 +1045,13 @@
 
   // Top strip
 
-  // NO_COMMANDER is the sidebar's status while Commander does not answer, and
-  // the only one that shows: a screen reader hears the others.
-  var NO_COMMANDER = "Commander not responding";
-
-  function renderTop() {
-    var st = stateNow();
-    var kb = keyboard();
-    var cls = "dot";
-    var text;
-    if (work.gaveUp) {
-      // Commander did not answer the window's check.
-      cls += " bad";
-      text = NO_COMMANDER;
-    } else if (!st) {
-      text = app.stateError ? NO_COMMANDER : "Connecting to Commander";
-    } else if (!listed("kb7")) {
-      // Without the KB7 in the window: the game profile alone, as the
-      // device that follows reports it, and nothing while none does.
-      var act = follower();
-      text = "";
-      if (act) {
-        cls += " ok";
-        text = str(act.name) || str((st.desktop || {}).name) || "Desktop";
-      }
-    } else {
-      if (st.failed) {
-        cls += " bad";
-      } else if (kb.connected) {
-        cls += " ok";
-      }
-      if (kb.rest && !st.failed) {
-        // Commander leaves the keyboard alone: its own words ("KB7 on
-        // default settings" or "KB7 not in use by Commander"), and no
-        // green dot.
-        cls = "dot";
-        text = str(st.status);
-      } else if (kb.connected && !st.failed) {
-        // The game profile that is active: the game started last, else
-        // Desktop.
-        var desk = st.desktop || {};
-        text = "Running \u00b7 " + (str(kb.game) || str(desk.name) || "Desktop");
-      } else {
-        text = capital(str(st.status));
-      }
-    }
-    if (dot.className !== cls) {
-      dot.className = cls;
-    }
-    // Only a real change, so the status is not announced on every redraw.
-    if (statusText.textContent !== text) {
-      statusText.textContent = text;
-      statusText.title = text;
-    }
-    statusText.parentNode.classList.toggle("sr-only", text !== NO_COMMANDER);
-  }
+  var status = window.CommanderStatus.create({
+    str: str, dot: document.getElementById("dot"), statusText: statusText, state: stateNow, keyboard: keyboard, listed: listed, follower: follower, capital: capital,
+    stateError: function () { return app.stateError; },
+    gaveUp: function () { return work.gaveUp; }
+  });
+  var renderTop = status.renderTop;
+  var NO_COMMANDER = status.NO_COMMANDER;
 
   // Sidebar
   //

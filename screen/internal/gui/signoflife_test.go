@@ -126,17 +126,18 @@ func TestNotRespondingNamesTheWork(t *testing.T) {
 		"if (working() || reloading()) {\n      return \"kb7\";\n    }",
 		`return "";`,
 	})
-	inOrder(t, "renderTop", fnBody(t, js, "app.js", "renderTop", ""), []string{
-		"if (work.gaveUp) {",
+	shown := inCreate(t, "status.js")
+	inOrder(t, "renderTop", fnBody(t, shown, "status.js", "renderTop", ""), []string{
+		"if (o.gaveUp()) {",
 		`cls += " bad";`,
 		"text = NO_COMMANDER;",
-		"} else if (!st) {\n      text = app.stateError ? NO_COMMANDER : \"Connecting to Commander\";",
+		"} else if (!st) {\n      text = o.stateError() ? NO_COMMANDER : \"Connecting to Commander\";",
 	})
-	if !strings.Contains(js, `var NO_COMMANDER = "Commander not responding";`) {
-		t.Error("app.js lacks the sidebar's status")
+	if !strings.Contains(shown, `var NO_COMMANDER = "Commander not responding";`) {
+		t.Error("status.js lacks the sidebar's status")
 	}
-	if got := strings.Count(js, `"Commander not responding"`); got != 1 {
-		t.Errorf("app.js has the sidebar's status %d times, want 1", got)
+	if got := strings.Count(js+shown, `"Commander not responding"`); got != 1 {
+		t.Errorf("app.js and status.js have the sidebar's status %d times, want 1", got)
 	}
 	// The page line stands first in every page.
 	inOrder(t, "renderMain", fnBody(t, js, "app.js", "renderMain", ""), []string{

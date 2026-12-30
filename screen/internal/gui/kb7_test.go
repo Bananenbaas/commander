@@ -51,14 +51,13 @@ func TestKB7ShowsOnlyWhileListed(t *testing.T) {
 		"app.page = homePage();\n    if (app.page === \"settings\") {\n      settingsPage.open(\"devices\");\n    }",
 		"goHome();\n      renderMain();\n      return;",
 		"var rows = sidebarDevices.shown();\n    return rows.indexOf(\"kb7\") >= 0 ? \"kb7\" : rows[0] || \"settings\";",
-		// The status at the top: the game profile alone.
-		"} else if (!listed(\"kb7\")) {",
-		`text = str(act.name) || str((st.desktop || {}).name) || "Desktop";`,
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js lacks %s", want)
 		}
 	}
+	// The status at the top: the game profile alone.
+	onceIn(t, "status.js", "} else if (!listed(\"kb7\")) {", `text = str(act.name) || str((st.desktop || {}).name) || "Desktop";`)
 	told := inCreate(t, "state.js")
 	for _, want := range []string{
 		// Every device off is read from the modules, not from an empty

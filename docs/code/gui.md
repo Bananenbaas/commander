@@ -28,8 +28,14 @@ What the scripts of the window need you to know. Scripts without a section here 
 - A device that another program holds has the lines that its page registered. `heldLines` gives them, or a function that makes them with the names the devices have now.
 - `app.js` uses `kb7Mark`, `ERROR`, `IN_LOG`, and `notConnectedText` for the notices on the pages, so a page and the sidebar say the same.
 
-## tabs.js
-- `tabBar` makes the row of tabs of every page except the KB7's, which `app.js` draws. That row has other ids, and its panel is `tabpanel`. Here each tab controls the panel with the id `tabpanel-` and the name of the row.
+## status.js
+
+- `renderTop` draws the status under the sidebar. Only a screen reader hears it, except for `NO_COMMANDER`, which shows. The page itself uses the same words while there is no state.
+- Without the KB7 in the window the status is the game profile that is active on the device that follows, and nothing while no device follows.
+- While Commander leaves the KB7 alone, the status is Commander's own line, without a green dot.
+- The text changes only when it is another one, so a redraw isn't announced.
+
+## tabs.js- `tabBar` makes the row of tabs of every page except the KB7's, which `app.js` draws. That row has other ids, and its panel is `tabpanel`. Here each tab controls the panel with the id `tabpanel-` and the name of the row.
 - The row has one tab stop. The arrow keys, Home, and End move between the tabs.
 - A tab with a problem has the warning triangle. Its words come twice: as the hover text of the triangle, which a screen reader skips, and as text for a screen reader only.
 - `advancedTab` leaves the tab out for a page without cards of its own while the vendor's service isn't installed.
