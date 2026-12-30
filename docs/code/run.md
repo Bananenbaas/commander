@@ -28,7 +28,9 @@ lighting stream is in [`../PROTOCOL.md`](../PROTOCOL.md).
   while nothing runs: `busy` tells the two apart, so the limit doesn't depend on how
   fast the goroutine starts. A press past the limit is reported as failed
   (`errTooMany`) on the goroutine that adds it, and it flips no state of the lighting.
-  `crowded` keeps it to one line in the log until no macro runs or waits anymore.
+  `crowded` keeps it to one line in the log until no macro runs or waits anymore. That
+  line is written on a goroutine of its own: the log is a file, and a slow disk would
+  otherwise hold up the release of a held button that comes next.
   `holds` has no limit, because a key would stay down.
 - The text of an operation (`what`) is also the name of its button for `HoldDown`
   and `HoldUp`, so each button needs its own.
