@@ -142,9 +142,9 @@ func TestHeldButtonsKeepTheirOrder(t *testing.T) {
 
 func TestMacrosRunOneAfterTheOther(t *testing.T) {
 	timed(t, func(t *testing.T, p *timedPC, s *Steps) {
-		s.tap(chord(action.A), wait(time.Second), chord(action.A))
-		s.tap(chord(action.B), chord(action.B))
-		s.tap(chord(action.C))
+		s.Tap(macro(chord(action.A), wait(time.Second), chord(action.A)), action.Press{}, "one")
+		s.Tap(macro(chord(action.B), chord(action.B)), action.Press{}, "two")
+		s.Tap(macro(chord(action.C)), action.Press{}, "three")
 		time.Sleep(time.Minute)
 		p.want(t, "0s down A", "40ms up A", "1.08s down A", "1.12s up A",
 			"1.12s down B", "1.16s up B", "1.18s down B", "1.22s up B", "1.22s down C", "1.26s up C")

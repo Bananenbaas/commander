@@ -921,11 +921,14 @@ type pendingTap struct {
 }
 
 func (l *loop) tapAction(s spot, b layout.Button, held time.Duration, what string) {
-	l.sent(s, b.Action)
+	taken := true
 	if len(b.Action) > 0 {
 		press := b.Press()
 		press.Held = held
-		l.w.add(op{kind: opTap, steps: b.Action, press: press, what: what})
+		taken = l.w.add(op{kind: opTap, steps: b.Action, press: press, what: what})
+	}
+	if taken {
+		l.sent(s, b.Action)
 	}
 }
 
