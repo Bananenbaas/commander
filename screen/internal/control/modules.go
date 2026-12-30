@@ -156,6 +156,7 @@ func (s *Service) setDevice(args json.RawMessage) (any, error) {
 		if a.ID == mouse.ID {
 			s.mu.Lock()
 			s.mouseConnected, s.mouseRefusal = false, device.Refusal{}
+			s.mouseChecked = nil
 			s.mouseSwitches++
 			s.mu.Unlock()
 		}
@@ -199,7 +200,16 @@ func (s *Service) productOf(id module.ID) string {
 	return string(id)
 }
 
-func (s *Service) ModulesChanged() { s.queueState() }
+func (s *Service) ModulesChanged() {
+	s.queueState()
+	mo := s.mouseOwner()
+	s.mu.Lock()
+	changed := mo != nil && mo != s.mouseChecked
+	s.mu.Unlock()
+	if changed {
+		s.checkMouse()
+	}
+}
 
 func (s *Service) queueState() {
 	s.mu.Lock()

@@ -400,6 +400,7 @@ func (s *Service) noteMouse(at mouseHere, found bool) (taken bool) {
 		return false
 	}
 	before := mouseKnown{s.mouseConnected, s.mouseSeen, s.mouseRefusal}
+	s.mouseChecked = at.owner
 	s.mouseConnected, s.mouseRefusal = found, refusal
 	if found || refusal.Kind != device.NotRefused {
 		s.mouseSeen = true

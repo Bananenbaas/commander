@@ -14,6 +14,8 @@ var (
 	receiverLayout = device.HIDPP("receiver", ReceiverVendor, ReceiverProduct)
 )
 
+func (d *Device) Wired() bool { return d.index == WiredIndex }
+
 func open(reports func(*device.Layout) (Transport, error)) (*Device, error) {
 	w, werr := reports(WiredLayout)
 	if werr == nil {

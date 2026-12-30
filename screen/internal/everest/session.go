@@ -133,7 +133,7 @@ func (l *loop) failed(err error) {
 		l.weigh(err)
 	}
 	delay := 2 * time.Second
-	if l.absent {
+	if l.absent && !l.judge.Undecided() {
 		delay = lookEvery
 	}
 	l.openAt = time.Now().Add(delay)

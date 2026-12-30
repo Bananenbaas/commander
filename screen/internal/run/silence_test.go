@@ -41,7 +41,17 @@ func (s *pausedStream) ReadStream(wait time.Duration) ([64]byte, error) {
 
 type pausedKB struct {
 	*fakeKB
-	lights *keyboard.KB
+	lights  *keyboard.KB
+	pressAt time.Time
+}
+
+func (k *pausedKB) NextEvent(timeout time.Duration) (any, error) {
+	if !k.pressAt.IsZero() && time.Until(k.pressAt) <= timeout {
+		time.Sleep(time.Until(k.pressAt))
+		k.h.push(tap(3)...)
+		k.pressAt = time.Time{}
+	}
+	return k.fakeKB.NextEvent(timeout)
 }
 
 func (k pausedKB) StreamLights(p *proto.LightPayload) error {
@@ -59,14 +69,12 @@ func (k pausedKB) LightsReady() bool {
 
 func (k pausedKB) LightsSilentFor() time.Duration { return k.lights.LightsSilentFor() }
 
-func newPausedKB(k *fakeKB, lights *keyboard.KB) Keyboard { return pausedKB{k, lights} }
-
 const (
 	pauseAt = 5 * time.Second
 	forGood = time.Hour
 )
 
-func (h *harness) pausedFor(pause time.Duration, during func()) (sets []time.Duration) {
+func (h *harness) pausedFor(pause time.Duration, pressAt time.Time) (sets []time.Duration) {
 	h.t.Helper()
 	cfg := litConfig(h.t)
 	h.lit(cfg)
@@ -78,10 +86,7 @@ func (h *harness) pausedFor(pause time.Duration, during func()) (sets []time.Dur
 		if err != nil {
 			return nil, err
 		}
-		return newPausedKB(kb.(*fakeKB), keyboard.New(s)), nil
-	}
-	if during != nil {
-		go during()
+		return &pausedKB{kb.(*fakeKB), keyboard.New(s), pressAt}, nil
 	}
 	time.AfterFunc(pauseAt+12*time.Second, h.cancel)
 	if err := Run(h.ctx, cfg, d); err != nil {
@@ -121,7 +126,7 @@ func TestLightingAfterAPauseOfTheKeyboard(t *testing.T) {
 	} {
 		t.Run(fmt.Sprint(c.pause), func(t *testing.T) {
 			test(t, func(h *harness) {
-				sets := h.pausedFor(c.pause, nil)
+				sets := h.pausedFor(c.pause, time.Time{})
 				back, ok := firstAfter(sets, c.pause)
 				if !ok || back-c.pause > c.back {
 					h.t.Errorf("the first set after the pause came %v after it, want at most %v", back-c.pause, c.back)
@@ -146,7 +151,7 @@ func TestLightingAfterAPauseOfTheKeyboard(t *testing.T) {
 
 func TestKeyboardThatStaysSilent(t *testing.T) {
 	test(t, func(h *harness) {
-		sets := h.pausedFor(forGood, nil)
+		sets := h.pausedFor(forGood, time.Time{})
 		var gaps []time.Duration
 		for i := 1; i < len(sets); i++ {
 			if sets[i] > frameGap {
@@ -176,10 +181,7 @@ func TestPressDuringAPauseOfTheKeyboard(t *testing.T) {
 		pressed *= time.Millisecond
 		t.Run(fmt.Sprint(pressed), func(t *testing.T) {
 			test(t, func(h *harness) {
-				sets := h.pausedFor(forGood, func() {
-					time.Sleep(pauseAt + pressed)
-					h.push(tap(3)...)
-				})
+				sets := h.pausedFor(forGood, h.start.Add(pauseAt+pressed))
 				if len(h.downAt) != 1 {
 					h.t.Fatalf("%d keys went down", len(h.downAt))
 				}
@@ -190,7 +192,7 @@ func TestPressDuringAPauseOfTheKeyboard(t *testing.T) {
 						limit = at + 610*time.Millisecond - pressed
 					}
 				}
-				if waited > limit {
+				if waited < 0 || waited > limit {
 					h.t.Errorf("the press waited %v, want at most %v; the sets came at %v", waited, limit, sets)
 				}
 			})
@@ -203,12 +205,9 @@ func TestStopDuringAPauseOfTheKeyboard(t *testing.T) {
 		at *= time.Millisecond
 		t.Run(fmt.Sprint(at), func(t *testing.T) {
 			test(t, func(h *harness) {
-				var stopped time.Duration
-				h.pausedFor(forGood, func() {
-					time.Sleep(pauseAt + at)
-					stopped = time.Since(h.start)
-					h.cancel()
-				})
+				stopped := pauseAt + at
+				time.AfterFunc(stopped, h.cancel)
+				h.pausedFor(forGood, time.Time{})
 				if took := time.Since(h.start) - stopped; took > 1800*time.Millisecond {
 					h.t.Errorf("the loop ended %v after the stop", took)
 				}

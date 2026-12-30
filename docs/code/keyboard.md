@@ -28,8 +28,9 @@ The measured times and orders are in [`../PROTOCOL.md`](../PROTOCOL.md).
   and the longest pause in a capture, with a lock key held, was 0.9 s.
 - `StreamLights` sends the set also when `LightsReady` says no, for the last set before a
   stop, which can't wait that long.
-- `LightsSilentFor` is how long the keyboard has answered no lighting at all. A late
-  answer ends it too.
+- `LightsSilentFor` measures how long the KB7 has gone without answering a lighting
+  command. A late answer from an earlier bank ends the silence if the KB7 still
+  owes that answer. The wait for the current bank continues.
 - A missed answer is a timeout, and `run` never opens the keyboard again for it.
 - `screen0d` in the tests is report `0x0d` as read in capture
   `59-swarm-screen-timeout-1`.

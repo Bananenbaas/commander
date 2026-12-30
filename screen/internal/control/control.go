@@ -148,6 +148,7 @@ type Service struct {
 	mouseConnected bool
 	mouseSeen      bool
 	mouseChecking  bool
+	mouseChecked   *mouse.Owner
 	mouseRefusal   device.Refusal
 	mouseSwitches  int
 	mouseAgain     *time.Timer

@@ -193,3 +193,43 @@ func TestAnswersInTimeAreNotMissed(t *testing.T) {
 		}
 	})
 }
+
+func TestLateAnswersDuringTheNextBankEndTheSilence(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		b := newLateBoard(map[inSet]time.Duration{})
+		k := New(b)
+		for set := 1; set <= 4; set++ {
+			for bank := 1; bank <= 5; bank++ {
+				b.late[inSet{set, bank}] = 150 * time.Millisecond
+			}
+			b.never[inSet{set, 6}] = true
+			err := nextSet(k)
+			if !errors.Is(err, device.ErrTimeout) || errors.Is(err, ErrStreamSilent) || k.LightsSilentFor() != 0 {
+				t.Errorf("set %d: %v, silent for %v", set, err, k.LightsSilentFor())
+			}
+			if k.LightsReady() || len(b.early) != 0 {
+				t.Fatal("the sixth bank still owes an answer")
+			}
+			if set > 1 && b.starts[set-1].Sub(b.starts[set-2]) < 900*time.Millisecond {
+				t.Error("the next set started too soon")
+			}
+		}
+	})
+}
+
+func TestAnAnswerWhileDrainingAlsoEndsTheSilence(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		b := newLateBoard(map[inSet]time.Duration{{1, 5}: 201 * time.Millisecond})
+		for _, bank := range []int{1, 2, 3, 4, 6} {
+			b.never[inSet{1, bank}] = true
+		}
+		k := New(b)
+		err := k.StreamLights(new(proto.LightPayload))
+		if !errors.Is(err, device.ErrTimeout) || errors.Is(err, ErrStreamSilent) || k.LightsSilentFor() != 0 {
+			t.Errorf("after the last read: %v, silent for %v", err, k.LightsSilentFor())
+		}
+		if k.LightsReady() {
+			t.Error("the next set can start while five answers are missing")
+		}
+	})
+}
