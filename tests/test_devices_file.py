@@ -11,6 +11,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import urllib.request
 import urllib.response
@@ -445,10 +446,12 @@ class HelloTest(unittest.TestCase):
 
     def test_it_hangs(self):
         forever = "\nimport time\ntime.sleep(60)\n"
+        began = time.monotonic()
         with mock.patch.object(devices_file, "HELLO_SECONDS", 1), self.assertRaises(Problem):
             self.hello(forever)
         with mock.patch.object(devices_file, "STOP_SECONDS", 1), self.assertRaises(Problem):
             self.hello(HELLO + forever)
+        self.assertLess(time.monotonic() - began, 30)
 
     def test_it_does_not_start(self):
         with self.assertRaises(Problem):
