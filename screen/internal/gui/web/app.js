@@ -12,7 +12,6 @@
 
   var app = {
     stateError: "",
-    page: "kb7", // "kb7", a device module's id, "desktop", "game:<id>", "new", "settings", "updates"; homePage() while it cannot show
     started: false // the first state and settings answers are in
   };
 
@@ -206,37 +205,27 @@
   var applyTheme = frame.applyTheme;
   var watchHeight = frame.watchHeight;
 
+  var shownPage = window.CommanderShownPage.create({
+    main: main, ask: ask, render: render,
+    rows: function () { return sidebarDevices.shown(); },
+    openSettings: function (tab) { settingsPage.open(tab); },
+    whenSaved: function (go) { whenSaved(go); },
+    setAtRest: function (on) { savedLine.setAtRest(on); },
+    putSavedAway: function () { putSavedAway(); }
+  });
+  var pageNow = shownPage.page;
+  var setPage = shownPage.setPage;
+  var shows = shownPage.shows;
+
   var sidebarDevices = window.CommanderSidebarDevices.create({
     settings: settingsNow,
-    page: function () { return app.page; },
+    page: pageNow,
     devices: shownDevices,
     isAway: function (id) {
       var mark = markOf(id)(id);
       return mark.isStarting ? null : mark.away === true;
     }
   });
-
-  // homePage is the page the window opens on, and falls back to when the
-  // page it was on cannot show: the KB7's while the sidebar shows its row, else
-  // that of the first row there, else Settings, where the devices are
-  // switched on.
-  function homePage() {
-    var rows = sidebarDevices.shown();
-    return rows.indexOf("kb7") >= 0 ? "kb7" : rows[0] || "settings";
-  }
-
-  var visit = 0;
-
-  // goHome opens that page. Settings is it while no device shows: it opens on
-  // the tab where the devices are switched on.
-  function goHome() {
-    visit += 1;
-    app.page = "";
-    app.page = homePage();
-    if (app.page === "settings") {
-      settingsPage.open("devices");
-    }
-  }
 
   // How long the buttons of a request that Commander took stay busy when
   // no state shows what became of it: Commander drops a request that no
@@ -323,23 +312,6 @@
   var renderTop = status.renderTop;
   var NO_COMMANDER = status.NO_COMMANDER;
 
-  function openPage(page) {
-    if (app.page === page) {
-      return;
-    }
-    var go = function () {
-      visit += 1;
-      app.page = page;
-      main.scrollTop = 0;
-      ask("opening", page);
-      savedLine.setAtRest(false);
-      putSavedAway();
-      render();
-      ask("visited", page);
-    };
-    whenSaved(go);
-  }
-
   var deviceMarks = window.CommanderDeviceMarks.create({
     str: str, state: stateNow, keyboard: keyboard, device: device, moduleOf: moduleOf, refusedLines: refusedLines, unanswered: unanswered,
     follower: follower, gameProfileNames: gameProfileNames, deviceName: deviceName, capital: capital, names: NAMES, replugHelp: replugHelp,
@@ -367,7 +339,7 @@
   });
 
   var attention = window.CommanderAttention.create({ call: call, el: el, svgEl: svgEl, main: main, plugins: plugins, tell: rowTips.tell,
-    atPlugins: function () { return app.page === "settings" && settingsPage.tab() === "plugins"; } });
+    atPlugins: function () { return pageNow() === "settings" && settingsPage.tab() === "plugins"; } });
 
   function deviceOffer() {
     return window.CommanderDeviceUpdates.offerName(stateNow(), listed);
@@ -380,7 +352,7 @@
   var sideFoot = window.CommanderSideFoot.create({ el: el, str: str, run: run, noteLine: noteLine, marks: marks, state: stateNow, updateOffered: updateOffered });
   var sidebar = window.CommanderSidebar.create({
     el: el, str: str, nav: nav, state: stateNow, run: run, noteLine: noteLine, marks: marks, rowTips: rowTips, rowOrder: rowOrder, attention: attention,
-    page: function () { return app.page; }, open: openPage,
+    page: pageNow, open: shownPage.open,
     games: games, gameName: told.gameName, activeGame: told.activeGame, follower: follower,
     devices: sidebarDevices.shown, everyDeviceOff: told.everyDeviceOff, deviceName: deviceName, capitalFirst: capitalFirst, markOf: markOf,
     update: updateNow, updateOffered: updateOffered, deviceOffer: deviceOffer, pluginOffers: pluginOffers, renderFoot: sideFoot.renderFoot
@@ -411,8 +383,8 @@
     main: main, el: el, str: str, call: call, render: render, editors: editors, tellWindow: tellWindow,
     focusable: focusable, focusBack: focusBack, connectionLost: workDialog.connectionLost,
     setAtRest: savedLine.setAtRest, putSavedAway: putSavedAway, setUnsent: savedLine.setUnsent,
-    page: function () { return app.page; },
-    setPage: function (page) { app.page = page; },
+    page: pageNow,
+    setPage: setPage,
     setTab: function (tab) { kb7Tabs.openTab(tab); },
     typed: function () { return rename.typed(); },
     typedEditor: function () { return rename.editor(); },
@@ -449,7 +421,7 @@
 
   var kb7Tabs = window.CommanderKB7Tabs.create({
     el: el, str: str, render: render, atRest: atRest, deviceName: deviceName, ADVANCED: tabRow.ADVANCED,
-    page: function () { return app.page; },
+    page: pageNow,
     call: call, save: calls.save, plainError: plainError, sentences: sentences, names: NAMES, capital: capital,
     state: stateNow, plugins: plugins, targets: buttonTargets, games: gameProfileNames, mark: mark, moved: moved, SETTLE_MS: SETTLE_MS,
     savedLater: savedLaterText, onDirtyChange: onDirtyChange, dirtyEditors: dirtyEditors,
@@ -492,7 +464,7 @@
     call: call, save: calls.save, plainError: plainError, names: NAMES, render: render, readState: readState,
     games: deviceProfiles, takePlaces: told.takePlaces, savingAll: unsaved.savingAll,
     onDirtyChange: onDirtyChange, whenSaved: whenSaved, dirtyEditors: dirtyEditors, popupChanged: closing.popupChanged,
-    setPage: function (page) { app.page = page; },
+    setPage: setPage,
     inUseLine: function (used, all) { return window.CommanderGames.logic.inUseLine(used, all); }
   });
 
@@ -515,7 +487,7 @@
   var mousePage = window.CommanderMousePage.create({
     el: el, head: head, rename: rename, device: device, listed: listed, moduleOf: moduleOf, refusedLines: refusedLines,
     deviceName: deviceName, deviceInSentence: deviceInSentence,
-    page: function () { return app.page; },
+    page: pageNow,
     api: {
       call: call, save: calls.save, el: el, str: str, plainError: plainError, onDirtyChange: onDirtyChange,
       tabBar: tabBar, advancedTab: advancedTab, setWork: setMouseWork, keys: window.CommanderKeys,
@@ -532,17 +504,10 @@
   var gamePages = window.CommanderGamePage.create({
     el: el, str: str, main: main, call: call, save: calls.save, render: render, plainError: plainError, names: NAMES,
     games: games, listed: listed, devices: shownDevices, gameProfileNames: gameProfileNames,
-    page: function () { return app.page; },
-    setPage: function (page) { app.page = page; },
+    page: pageNow,
+    setPage: setPage,
     whenSaved: whenSaved, onDirtyChange: onDirtyChange, forgetLeaving: unsaved.forgetLeaving, openProfile: kb7Page.openProfile
   });
-
-  function shows(page) {
-    var started = visit;
-    return function () {
-      return app.page === page && visit === started;
-    };
-  }
 
   function receivePlugins(list) {
     told.takePlugins(list);
@@ -593,7 +558,7 @@
   }
 
   function renderMain() {
-    var page = app.page;
+    var page = pageNow();
     var out;
     var shown = stateNow() ? pages.find(function (p) { return p.takes(page); }) : null;
     if (!stateNow()) {
@@ -603,7 +568,7 @@
     } else {
       // The page cannot show (its device is off or not known): the page
       // the window opens on, which always can.
-      goHome();
+      shownPage.goHome();
       renderMain();
       return;
     }
@@ -756,7 +721,7 @@
   Promise.all([gotState, gotSettings]).then(function () {
     app.started = true;
     if (stateNow()) {
-      goHome();
+      shownPage.goHome();
     }
     render();
     syncWork();

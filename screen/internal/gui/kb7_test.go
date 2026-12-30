@@ -39,17 +39,17 @@ func TestKB7ModuleTexts(t *testing.T) {
 // devices, as every other device: its sidebar item, its page, its place
 // among the button targets and its row on a game profile's page.
 func TestKB7ShowsOnlyWhileListed(t *testing.T) {
-	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n") + inCreate(t, "pages.js")
 	for _, want := range []string{
 		// Its page, and the page the window falls back to.
 		"var shown = stateNow() ? pages.find(function (p) { return p.takes(page); }) : null;",
 		// Settings as the page fallen back to opens on the tab Devices.
-		"app.page = homePage();\n    if (app.page === \"settings\") {\n      settingsPage.open(\"devices\");\n    }",
-		"goHome();\n      renderMain();\n      return;",
-		"var rows = sidebarDevices.shown();\n    return rows.indexOf(\"kb7\") >= 0 ? \"kb7\" : rows[0] || \"settings\";",
+		"shown.page = homePage();\n    if (shown.page === \"settings\") {\n      o.openSettings(\"devices\");\n    }",
+		"shownPage.goHome();\n      renderMain();\n      return;",
+		"var rows = o.rows();\n    return rows.indexOf(\"kb7\") >= 0 ? \"kb7\" : rows[0] || \"settings\";",
 	} {
 		if !strings.Contains(app, want) {
-			t.Errorf("app.js lacks %s", want)
+			t.Errorf("app.js and pages.js lack %s", want)
 		}
 	}
 	// The sidebar: the KB7's row as that of every device, and a line while

@@ -23,6 +23,12 @@ What the scripts of the window need you to know. Scripts without a section here 
   | `drawn()` | after that: a question goes with its page | KB7, game profiles, G703, Settings |
   | `seen()` | last, and when the window is hidden or shows again | KB7 (Mixer) |
 
+## pages.js
+
+- Which page is open, and the one the window opens on: the KB7's while the sidebar shows its row, else the first row there, else Settings on the tab where the devices are switched on. The window falls back to it (`goHome`) when no page takes the open one.
+- `openPage` is for a page the user chose in the sidebar: it asks about unsaved changes first. `setPage` only changes which page is open; a save that fails, a game profile that got another id, and Edit on a game profile use it and draw themselves.
+- Every visit has a number, so an answer to a read of an earlier visit to the same page doesn't count (`shows`).
+
 ## frame.js
 
 - The window process itself answers `__theme` and `__height`, without a reply. `__theme` goes out only when the theme that shows changes.
@@ -139,7 +145,7 @@ What the scripts of the window need you to know. Scripts without a section here 
 
 - `renderNav` draws every row anew. `drawNavStatus` changes only the lines and the spoken state of the devices' rows, for a state in which nothing else changed.
 - A row is one button with one line. Before its name is a column for a mark, so all names start at the same edge. Devices, "New", and the rows under Commander have something in it, and the active game profile has a bar.
-- A click only says which page the user wants. `openPage` in `app.js` asks about unsaved changes and opens it. Help is no page and never the current row.
+- A click only says which page the user wants. `openPage` in `pages.js` asks about unsaved changes and opens it. Help is no page and never the current row.
 - A row says no state in words. Its popover (`rowtips.js`) does, and a screen reader hears it after the name, without the name of the device when the line starts with it. The word "active" follows the name of the active game profile in the same way.
 
 ## sidefoot.js
@@ -186,7 +192,7 @@ What the scripts of the window need you to know. Scripts without a section here 
 - `settingsstate.js` holds the settings as Commander last gave them, and the error of the last read. No other script writes them. `settings` gives nothing before the first answer.
 - `takeSettings` takes the answer to a read, and to every call that answers with all the settings. It clears the error, and `changed` then sets the theme and the width of the sidebar.
 - `loadSettings` counts an answer or an error only if no answer to a later read counted before it, and nothing changed the settings after the read began (`changes`: a save that returns settings, or a new log path). A later read that is still waiting doesn't rule it out, because that one may never count: its visit can end first.
-- `app.js` gives `isShown` for a visit to Settings and after a device was switched. It checks the page and the visit number, so leaving ends that visit even if the user comes right back. Reads at the start and after Commander was silent can finish on any page.
+- `isShown` (`shows` in `pages.js`) is given for a visit to Settings and after a device was switched. It checks the page and the visit number, so leaving ends that visit even if the user comes right back. Reads at the start and after Commander was silent can finish on any page.
 - `takeLogPath` changes only the log path and keeps the error from the last full read.
 - `isUnread`: there are no settings yet, or the last read failed. Once Commander answers again after a silence, the settings are then read again.
 
