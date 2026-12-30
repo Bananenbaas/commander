@@ -92,6 +92,10 @@ fn a_stop_at_every_question_ends_the_test_and_lets_the_device_go() {
                 Ok(keyboard.steps()),
                 "sent after a stop at {at}"
             );
+            let sends = bench
+                .screen()
+                .contains("To send your report, open this address");
+            assert_eq!(sends, at > 0, "{at}");
             let report = bench.report();
             assert!(report.contains("You stopped the test."), "{at}: {report}");
             assert!(report.ends_with("End of the report.\n"), "{at}");
@@ -433,6 +437,8 @@ fn nothing_more_is_sent_once_the_report_is_full() {
         assert_eq!(bench.test(|_, screen| yes(screen)).code, 1, "{full}");
         let screen = bench.screen();
         assert!(screen.contains("isn't complete. Cause: "), "{full}");
+        assert!(!screen.contains("To send your report"), "{full}");
+        assert!(!screen.contains("https://"), "{full}");
         let ends_early = "The test can't save its report anymore, so it ends here.";
         assert_eq!(screen.contains(ends_early), full < lines - 15, "{full}");
         let kept = bench.report().matches(" sent feature report ").count();

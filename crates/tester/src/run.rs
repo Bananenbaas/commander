@@ -6,12 +6,12 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use family_razer::{Exchange, May, News, Session, descriptions};
+use family_razer::{Exchange, Heard, May, News, Session, descriptions};
 use hid::{Devices, Failure, Lease, NotAlone, Program, ReadOnly, ReadWrite, Stop};
 
 use crate::clock::Moment;
 use crate::halt::{Halt, not_opened, too_late, while_coloring, while_reading};
-use crate::job::Job;
+use crate::job::{Job, Read};
 use crate::plan::{self, SHADES, Way};
 use crate::programs::{SERVICES, USES_THE_LIGHTS};
 use crate::report::Report;
@@ -272,7 +272,7 @@ impl Run<'_> {
         });
         let opened = self.on_device(job, || Session::open(lease, &stop, tell))?;
         let mut session = opened.map_err(|why| not_opened(job, why))?;
-        if job.read {
+        if job.read == Read::All {
             let firmware = self.on_device(job, || session.firmware())?;
             firmware.map_err(|trouble| while_reading(job, trouble))?;
         } else {
@@ -280,7 +280,7 @@ impl Run<'_> {
             self.talk.both(&text::reading(&job.name));
             let read = self.on_device(job, || session.information())?;
             read.map_err(|trouble| while_reading(job, trouble))?;
-            job.read = true;
+            job.read = Read::All;
             self.talk.both(&text::read_itself(&job.name));
         }
         let Some(mut session) = self.writing(job, session)? else {
@@ -460,7 +460,10 @@ impl Run<'_> {
         }
     }
 
-    fn exchange(&mut self, job: &Job, told: &Exchange) {
+    fn exchange(&mut self, job: &mut Job, told: &Exchange) {
+        if job.read == Read::NotYet && matches!(told.heard, Ok(Heard::Answer(_))) {
+            job.read = Read::Partly;
+        }
         for line in notes::exchange(job.model.variant.questions, told) {
             self.talk.note(&line);
         }
@@ -500,7 +503,7 @@ impl Run<'_> {
             Some(why) => self.talk.say(&text::cut_report(name, &why.to_string())),
             None => self.talk.say(&text::saved(name)),
         }
-        if job.is_some() {
+        if job.is_some() && failed.is_none() {
             self.talk.say(text::SEND);
             self.talk.say(text::ISSUES);
             self.talk.say(text::DRAG);

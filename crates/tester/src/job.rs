@@ -13,13 +13,20 @@ pub(crate) struct Job {
     pub label: String,
     pub way: Way,
     pub next: usize,
-    pub read: bool,
+    pub read: Read,
     pub colors: bool,
     pub changed: bool,
     pub connected_again: bool,
     pub refused: usize,
     pub reason: Option<&'static str>,
     results: Vec<Part>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Read {
+    NotYet,
+    Partly,
+    All,
 }
 
 #[derive(Clone, Default)]
@@ -36,7 +43,7 @@ impl Job {
             label: label(&model, usb),
             way,
             next: 0,
-            read: false,
+            read: Read::NotYet,
             colors: way != Way::OnlyReads,
             changed: false,
             connected_again: false,
@@ -86,10 +93,10 @@ impl Job {
 
     pub(crate) fn details(&self) -> Vec<String> {
         if !self.colors {
-            let result = if self.read {
-                text::READ_ONLY
-            } else {
-                "not read"
+            let result = match self.read {
+                Read::NotYet => text::NOT_READ,
+                Read::Partly => text::PARTLY_READ,
+                Read::All => text::READ_ONLY,
             };
             return vec![format!("{}: {result}", self.label)];
         }
@@ -114,10 +121,13 @@ impl Job {
                 let why = self.reason.unwrap_or("the test ended early");
                 lines.push(format!("  {}", text::skipped(why, &names.join(", "))));
             }
-        } else if self.read {
-            lines.push("  The test only read information about this device.".into());
         } else {
-            lines.push("  not read".into());
+            let result = match self.read {
+                Read::NotYet => text::NOT_READ,
+                Read::Partly => text::PARTLY_READ,
+                Read::All => "The test only read information about this device.",
+            };
+            lines.push(format!("  {result}"));
         }
         lines.join("\n")
     }

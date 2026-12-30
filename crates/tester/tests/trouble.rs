@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use bench::{Bench, COLORS, QUESTIONS, colors, sent, yes};
 use hid::{Failure, Stop};
-use sim::razer::{answered, keyboard};
+use sim::razer::{answered, keyboard, mouse};
 use sim::{Fault, Pretend};
 
 const WAY_BACK: &str = "To get your old lighting back, unplug the keyboard and plug it in again";
@@ -59,6 +59,23 @@ fn nothing_more_is_sent_to_a_device_that_answered_too_late() {
         assert_eq!(report.contains(WAY_BACK), changed, "{step}");
         assert_eq!(report.contains(NOTHING_CHANGED), !changed, "{step}");
         assert!(bench.is_let_go());
+    }
+}
+
+#[test]
+fn a_mouse_that_stops_answering_is_partly_read() {
+    for (step, result) in [(1, "not read"), (3, "partly read"), (15, "partly read")] {
+        let mouse = mouse();
+        mouse.fault_at(step, Fault::NoAnswer);
+        let bench = Bench::with(&mouse);
+        assert_eq!(bench.test(|_, screen| yes(screen)).code, 0);
+        let report = bench.report();
+        let line = format!("Razer Basilisk V3 (1532:0099): {result}\n");
+        assert!(report.contains(&line), "{step}");
+        assert!(
+            report.contains(&format!("(1532:0099)\n  {result}\n")),
+            "{step}"
+        );
     }
 }
 

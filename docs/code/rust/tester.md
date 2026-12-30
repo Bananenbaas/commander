@@ -70,9 +70,13 @@ A packet goes out only after the lines about the one before it are saved. So a
 full or slow disk holds the test, and the report misses one packet at most.
 
 - It has no serial number, device path, user name or computer name. The program
-  never asks for a serial number. Of an answer to something else only the first
-  bytes are written. In what the tester types, the names of the user and the
-  computer and every path are left out.
+  never asks for a serial number. Of an answer that isn't good only the first nine
+  bytes are written, also when the device was busy or said "failed". In what the
+  tester types, the names of the user and the computer and every path are left out,
+  also `C:/` with forward slashes and a path with spaces in quotation marks. A path
+  with spaces and without those marks is left out in part only.
+- How to send the report is told only when all of it was saved. A device that
+  answered some of its questions is "partly read".
 - It doesn't have the version of Windows, which the device test does write down.
 
 ## A dry run
