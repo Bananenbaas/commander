@@ -2,6 +2,11 @@
 
 What the scripts of the window need you to know. Scripts without a section here still say it in comments.
 
+## marks.js
+
+- Each warning triangle needs its own mask id. The cutout lets the background show through in both themes.
+- The update arrow stays in place. Its dot appears for an update to Commander, a device, or a plugin.
+
 ## requests.js
 
 - `run`: when the answer comes, the control stops being busy, then `done` runs, then the page is drawn. `done` can still find the control in the page; the redraw replaces it.

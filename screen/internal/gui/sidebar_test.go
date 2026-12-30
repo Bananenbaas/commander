@@ -338,13 +338,14 @@ func TestSidebarIcons(t *testing.T) {
 			t.Errorf("renderNav lacks %s", want)
 		}
 	}
-	if n := strings.Count(js, `classList.add("icon")`); n != 1 {
-		t.Errorf("app.js marks an icon in %d places, want 1 (iconRow)", n)
+	marks := inCreate(t, "marks.js")
+	if n := strings.Count(js+marks, `classList.add("icon")`); n != 1 {
+		t.Errorf("app.js and marks.js mark an icon in %d places, want 1 (iconRow)", n)
 	}
-	if !strings.Contains(sidebarFunc(t, js, "iconRow"), "item.firstChild.appendChild(icon);") {
+	if !strings.Contains(fnBody(t, marks, "marks.js", "iconRow", "item, icon"), "item.firstChild.appendChild(icon);") {
 		t.Error("iconRow does not put the icon in the row's column")
 	}
-	if !strings.Contains(sidebarFunc(t, js, "updatesMark"), "s.appendChild(attention.dot());") {
+	if !strings.Contains(fnBody(t, marks, "marks.js", "updatesMark", "offer"), "s.appendChild(o.dot());") {
 		t.Error("updatesMark has no dot for an update on offer")
 	}
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
