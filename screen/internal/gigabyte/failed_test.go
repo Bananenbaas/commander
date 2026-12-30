@@ -37,13 +37,45 @@ func TestAControllerThatDoesNotAnswer(t *testing.T) {
 	b := newBench(t, one(t, "pcie", red))
 	b.openErr = device.ErrTimeout
 	b.start()
+	b.want(0, Status{Present: true})
+	b.run(2 * time.Second)
 	b.want(0, Status{Present: true, Refusal: device.Refusal{Kind: device.Silent}})
 	b.openErr = errors.New("access is denied")
-	b.run(3 * time.Second)
+	b.run(5 * time.Second)
 	b.want(0, broken)
 	b.openErr = nil
 	b.run(time.Minute)
 	b.want(1, inUse)
+}
+
+func TestFirstInfoRequestAfterTheControllerReturns(t *testing.T) {
+	b := newBench(t, one(t, "pcie", red))
+	b.start()
+	b.want(1, inUse)
+	b.absent = true
+	b.event(events{changed: true})
+	b.want(1, Status{})
+	b.absent = false
+	b.o.d.Open = func() (Device, error) {
+		return &Fake{GetErr: device.ErrTimeout}, nil
+	}
+	b.event(events{changed: true})
+	b.run(time.Second)
+	b.want(1, Status{Present: true})
+	b.event(events{changed: true})
+	b.run(2 * time.Second)
+	b.want(1, Status{Present: true, Refusal: device.Refusal{Kind: device.Silent}})
+}
+
+func TestFirstLightingReportAfterTheControllerAnswers(t *testing.T) {
+	b := newBench(t, one(t, "pcie", red))
+	b.o.d.Open = func() (Device, error) {
+		return &Fake{Answer: ExampleAnswer(), FailSet: 2, SetErr: device.ErrTimeout}, nil
+	}
+	b.start()
+	if s := b.o.status(); s.Refusal.Kind != device.Silent {
+		t.Errorf("after reading the controller: %+v", s)
+	}
 }
 
 func TestAListThatFailsIsNotAnAbsentController(t *testing.T) {

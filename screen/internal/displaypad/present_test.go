@@ -3,13 +3,119 @@
 package displaypad
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
 )
+
+func TestSecondStartConnectsWithoutAWarning(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := start(t, setupWith(nil), func(h *harness) {
+			h.open = func() (Transport, error) {
+				h.pad.silent = h.pad.openCount() == 0
+				return h.pad.Open()
+			}
+		})
+		synctest.Wait()
+		if s := h.status(); s != (Status{}) {
+			t.Errorf("after the first start: %+v", s)
+		}
+		time.Sleep(h.retry)
+		synctest.Wait()
+		if !h.status().Connected {
+			t.Fatalf("second start: %+v", h.status())
+		}
+		h.stop()
+		for i, s := range h.all() {
+			if s.Refusal.Kind != device.NotRefused {
+				t.Errorf("report %d: %+v", i, s)
+			}
+		}
+		ws := h.pad.writes()
+		if h.pad.openCount() != 2 || !bytes.Equal(ws[0].r, startCommand()) || !bytes.Equal(ws[1].r, startCommand()) {
+			t.Fatal("wanted the same start on each open")
+		}
+	})
+}
+
+func TestStartRetryTimes(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := start(t, setupWith(nil), func(h *harness) {
+			h.poll, h.retry = defaultPoll, 0
+			h.pad.silent = true
+		})
+		synctest.Wait()
+		if s := h.status(); s != (Status{}) {
+			t.Errorf("after the first start: %+v", s)
+		}
+		time.Sleep(time.Second)
+		synctest.Wait()
+		if s := h.status(); s.Connected || s.Refusal.Kind != device.Silent {
+			t.Errorf("after the second start: %+v", s)
+		}
+		time.Sleep(5 * time.Second)
+		synctest.Wait()
+		ws := h.pad.writes()
+		if len(ws) != 3 {
+			t.Fatalf("got %d writes, want three starts", len(ws))
+		}
+		if first, later := ws[1].at.Sub(ws[0].at), ws[2].at.Sub(ws[1].at); first != time.Second || later != 5*time.Second {
+			t.Errorf("waits %v and %v, want 1s and 5s", first, later)
+		}
+	})
+}
+
+func TestFirstMissAfterThePadAnswered(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := start(t, setupWith(nil), func(h *harness) { h.pad.noTake = true })
+		synctest.Wait()
+		if s := h.status(); s.Connected || !s.PicturesFailed || s.Refusal.Kind != device.Silent {
+			t.Fatalf("after the first picture: %+v", s)
+		}
+		h.pad.set(func(f *fakePad) { f.silent = true })
+		time.Sleep(h.retry)
+		synctest.Wait()
+		if h.pad.openCount() != 2 || h.status().Refusal.Kind != device.Silent {
+			t.Errorf("after the next start: %+v", h.all())
+		}
+	})
+}
+
+func TestUnansweredStartsAfterUnplug(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := start(t, setupWith(nil), func(h *harness) {
+			h.pad.silent = true
+			tries := 0
+			h.open = func() (Transport, error) {
+				tries++
+				if tries == 2 {
+					return nil, ErrNotFound
+				}
+				return h.pad.Open()
+			}
+		})
+		check := func(starts int, want device.RefusalKind) {
+			t.Helper()
+			synctest.Wait()
+			if got := h.status(); got.Connected || got.Refusal.Kind != want || h.pad.openCount() != starts {
+				t.Errorf("after %d starts: %+v, want %d starts and kind %d", h.pad.openCount(), got, starts, want)
+			}
+		}
+		check(1, device.NotRefused)
+		time.Sleep(h.retry)
+		check(1, device.NotRefused)
+		time.Sleep(h.poll)
+		check(2, device.NotRefused)
+		time.Sleep(h.retry)
+		check(3, device.Silent)
+	})
+}
 
 func TestADisplayPadThatFailsIsNotGone(t *testing.T) {
 	kind := func(h *harness, k device.RefusalKind) func() bool {

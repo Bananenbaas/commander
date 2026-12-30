@@ -20,11 +20,12 @@
 - `ioErr` on Linux: a removed hidraw device gives `EIO` on a read and `ENODEV`
   on a write or an ioctl.
 
-- `Judge.Weigh` is `See` for a device that can be there and still fail: `Failed` for an
-  error, `Silent` for no answer, and nothing for one that isn't there or was pulled out
-  (`ErrDisconnected`). A collection that can't be read counts as `Failed` only after the
-  ten seconds of the verdict, as Windows lists a device before all of it can be read. The
-  KB7's loop uses `See`: it counts failures itself.
+- `Judge.Weigh` counts a missing first answer as `Silent` only if the next try
+  also gets no answer. After a reply (`Weigh(nil, ...)`), one missed answer
+  counts as `Silent`. A missing device or `ErrDisconnected` starts the count
+  over. Other errors count as `Failed`. Windows can list a device before it
+  can read all of it, so an unreadable collection counts as `Failed` only
+  after ten seconds. The KB7 uses `See` and counts failures itself.
 
 ## Windows
 

@@ -16,12 +16,13 @@ import (
 )
 
 type fake struct {
-	queue  [][]byte
-	writes [][]byte
-	when   []time.Time
-	misses int
-	side   byte
-	closed bool
+	queue     [][]byte
+	writes    [][]byte
+	when      []time.Time
+	misses    int
+	missState bool
+	side      byte
+	closed    bool
 }
 
 func (f *fake) Write(r []byte) error {
@@ -38,6 +39,9 @@ func (f *fake) Write(r []byte) error {
 	}
 	b := slices.Clone(r)
 	if b[1] == 0x11 {
+		if f.missState {
+			return nil
+		}
 		b[5], b[21] = f.side, 1
 		noise := make([]byte, 65)
 		noise[1] = 1

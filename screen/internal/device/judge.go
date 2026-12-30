@@ -28,6 +28,14 @@ type Refusal struct {
 	Version string
 }
 
+type answerState int
+
+const (
+	firstTry answerState = iota
+	waitingForAnswer
+	checked
+)
+
 type Judge struct {
 	Now  func() time.Time
 	Logf func(format string, args ...any)
@@ -37,16 +45,20 @@ type Judge struct {
 	since   time.Time
 	last    time.Time
 	done    bool
+	answer  answerState
 	refusal Refusal
 	logged  string
 }
 
 func (j *Judge) See(err error) Refusal {
-	var le *LayoutError
-	refused := errors.As(err, &le)
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	if !refused {
+	return j.see(err)
+}
+
+func (j *Judge) see(err error) Refusal {
+	var le *LayoutError
+	if !errors.As(err, &le) {
 		j.seen, j.done, j.refusal = "", false, Refusal{}
 		return Refusal{}
 	}
@@ -70,23 +82,36 @@ func (j *Judge) See(err error) Refusal {
 	return j.refusal
 }
 
+func (j *Judge) Answered() {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	j.answer = checked
+}
+
 func (j *Judge) Weigh(err, absent error) Refusal {
-	refusal := j.See(err)
-	if err == nil || refusal.Kind != NotRefused {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	refusal := j.see(err)
+	if refusal.Kind != NotRefused {
 		return refusal
 	}
 	var le *LayoutError
-	j.mu.Lock()
-	defer j.mu.Unlock()
 	switch {
+	case err == nil:
+		j.answer = checked
 	case errors.As(err, &le):
 		if !j.done {
 			return refusal
 		}
 		refusal.Kind = Failed
 	case errors.Is(err, absent), errors.Is(err, ErrDisconnected):
-		return refusal
+		j.answer = firstTry
 	case NoAnswer(err):
+		if j.answer == firstTry {
+			j.answer = waitingForAnswer
+			return refusal
+		}
+		j.answer = checked
 		refusal.Kind = Silent
 	default:
 		refusal.Kind = Failed
@@ -117,7 +142,7 @@ func (j *Judge) Refusal() Refusal {
 func (j *Judge) Undecided() bool {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	return j.seen != "" && !j.done
+	return j.seen != "" && !j.done || j.answer == waitingForAnswer && j.refusal.Kind == NotRefused
 }
 
 func (e *LayoutError) refusal() Refusal {

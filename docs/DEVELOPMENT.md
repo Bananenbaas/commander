@@ -403,9 +403,10 @@ failure on one of the two systems does not stop the other. A change goes to
   before it is written, and a test fails on any other (the version read
   `11 00 00 00 00` is observed, never sent). One command or image at a
   time: the next only after the answer to the one before, every answer
-  waited for at most 2 s. A DisplayPad that does not answer the start is
-  closed and started again after 5 s, with nothing else sent; an image it
-  does not take closes it the same way. Nothing is sent while any of Base
+  waited for at most 2 s. If the DisplayPad misses its first start, Commander
+  closes it and tries the same start again after 1 s. Later tries are 5 s
+  apart. If the pad stops answering after it worked, Commander closes it
+  and waits 5 s before trying again. Nothing is sent while any of Base
   Camp runs (`procs.BaseCamp`). The DisplayPad's command collection keeps
   a read outstanding all the time, so its handles use overlapped I/O: a
   write never waits for that read.
