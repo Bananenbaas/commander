@@ -13,8 +13,6 @@
 
   var app = {
     stateError: "",
-    settings: null,
-    settingsError: "",
     update: null,
     updateError: "",
     page: "kb7", // "kb7", a device module's id, "desktop", "game:<id>", "new", "settings", "updates"; homePage() while it cannot show
@@ -226,6 +224,17 @@
   var deviceInSentence = wording.deviceInSentence;
   var deviceAtStart = wording.deviceAtStart;
   var devicePossessive = wording.devicePossessive;
+
+  var settingsState = window.CommanderSettingsState.create({
+    call: call, render: render,
+    changed: function (result) {
+      applyTheme();
+      sideWidth.take(result);
+    }
+  });
+  var settingsNow = settingsState.settings;
+  var setSettings = settingsState.takeSettings;
+  var loadSettings = settingsState.loadSettings;
 
   var frame = window.CommanderFrame.create({
     el: el, main: main, nav: nav, view: view, tell: tellWindow,
@@ -909,8 +918,8 @@
     renderTop();
     syncWork();
     readState();
-    if (!settingsNow() || settingsError()) {
-      loadSettings("");
+    if (settingsState.isUnread()) {
+      loadSettings();
     }
     if (!updateNow() || updateError()) {
       loadUpdate();
@@ -1123,7 +1132,7 @@
         // Fetched anew on every visit: the tray menu and the automatic
         // check change them while the window is open.
         if (page === "settings") {
-          loadSettings("settings");
+          loadSettings(shows("settings"));
           // Commander looks for plugins again: a folder added since shows.
           run("plugins", "plugins", undefined, function (res) {
             if (res && Array.isArray(res.plugins) && stateNow()) {
@@ -2685,18 +2694,15 @@
     render();
   }
 
-  // settingsGen and updateGen count the answers that set app.settings and
-  // app.update, so a fetch that was overtaken by a newer answer is ignored.
-  var settingsGen = 0;
+  function shows(page) {
+    return function () {
+      return app.page === page;
+    };
+  }
+
+  // updateGen counts the answers that set app.update, so a fetch that was
+  // overtaken by a newer answer is ignored.
   var updateGen = 0;
-
-  function settingsNow() {
-    return app.settings;
-  }
-
-  function settingsError() {
-    return app.settingsError;
-  }
 
   function updateNow() {
     return app.update;
@@ -2704,35 +2710,6 @@
 
   function updateError() {
     return app.updateError;
-  }
-
-  function setSettings(result) {
-    if (result && typeof result === "object") {
-      settingsGen += 1;
-      app.settings = result;
-      app.settingsError = "";
-      applyTheme();
-      sideWidth.take(result);
-    }
-  }
-
-  // loadSettings fetches the settings. With onPage, the answer counts only
-  // while that page is still open.
-  function loadSettings(onPage) {
-    var gen = settingsGen;
-    return call("settings").then(function (result) {
-      if ((onPage && app.page !== onPage) || gen !== settingsGen) {
-        return;
-      }
-      setSettings(result);
-      render();
-    }, function (err) {
-      if ((onPage && app.page !== onPage) || gen !== settingsGen) {
-        return;
-      }
-      app.settingsError = err.message;
-      render();
-    });
   }
 
   function receivePlugins(list) {
@@ -2745,10 +2722,10 @@
   var settingsPage = window.CommanderSettings.create({
     el: el, str: str, call: call, render: render, requests: requests, plainError: plainError, plainText: plainText,
     names: NAMES, moduleOf: moduleOf, head: head, tabBar: tabBar, attention: attention, sidebarDevices: sidebarDevices,
-    setSettings: setSettings, loadSettings: loadSettings, failEnd: failEnd,
+    setSettings: setSettings, loadSettings: function () { return loadSettings(shows("settings")); }, failEnd: failEnd,
     plugins: plugins, receivePlugins: receivePlugins, takeModules: told.takeModules, takePluginUpdates: told.takePluginUpdates, pluginUpdates: window.CommanderPluginUpdates, deviceUpdates: window.CommanderDeviceUpdates,
     state: stateNow,
-    settings: settingsNow, settingsError: settingsError,
+    settings: settingsNow, settingsError: settingsState.settingsError,
     askDialog: function (by) { return window.CommanderGames.askDialog(by); }
   });
 
@@ -3062,7 +3039,7 @@
   });
 
   var gotState = readState();
-  var gotSettings = loadSettings("");
+  var gotSettings = loadSettings();
   Promise.all([gotState, gotSettings]).then(function () {
     app.started = true;
     if (stateNow()) {

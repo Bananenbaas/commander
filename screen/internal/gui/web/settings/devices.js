@@ -70,7 +70,7 @@
         if (res && res.ok === false) {
           setNote(key, str(res.error), true);
         }
-        api.loadSettings("settings");
+        api.loadSettings();
       });
     }
 

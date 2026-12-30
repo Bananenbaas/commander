@@ -88,7 +88,7 @@ func TestFolderChangeWiring(t *testing.T) {
 	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
 	for _, want := range []string{
 		"askDialog: function (by) { return window.CommanderGames.askDialog(by); }",
-		"setSettings: setSettings, loadSettings: loadSettings, failEnd: failEnd,",
+		"setSettings: setSettings, loadSettings: function () { return loadSettings(shows(\"settings\")); }, failEnd: failEnd,",
 		"function failEnd(lines, retry) {",
 		"if (a.lines) {\n      return a.lines.join(\"\\n\");\n    }",
 		"work.failed = true;\n    work.held = false;\n    syncWork();",

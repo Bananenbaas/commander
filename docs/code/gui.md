@@ -42,8 +42,14 @@ What the scripts of the window need you to know. Scripts without a section here 
 - `takePlaces` lets the device's own script say what a move changes, because only that script knows where its places stand in the state.
 - `takeZones`, `takeLighting`, and `takeDockSettings` get the id of the device that was saved. Its part of the state has the same name.
 
-## wording.js
+## settingsstate.js
 
+- `settingsstate.js` holds the settings as Commander last gave them, and the error of the last read. No other script writes them. `settings` gives nothing before the first answer.
+- `takeSettings` takes the answer to a read, and to every call that answers with all the settings. It clears the error, and `changed` then sets the theme and the width of the sidebar.
+- `loadSettings` reads the settings again. An answer that comes after a newer one doesn't count, and neither does its error. With `isShown` it counts only while that page shows. `app.js` gives `isShown` for a visit to Settings and after a device was switched. It gives none at the start or after Commander was silent.
+- `isUnread`: there are no settings yet, or the last read failed. Once Commander answers again after a silence, the settings are then read again.
+
+## wording.js
 - Every text that names a device takes the name from here, by the device's id (`NAMES`, `api.names` on the pages). `docs/UI-TEXT.md` has the rule under "A device's name in a text". It is the same as `module.DeviceName` in Go.
 - `naming` asks the modules first, because the answer to a rename brings those up to date at once. Then it asks the devices of the sidebar. A device in neither shows nowhere, so its id stands in.
 - `capital` leaves a line alone that starts with the whole name a user gave a device. "Key" does not count in a line that starts with "Keys".
