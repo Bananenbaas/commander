@@ -39,10 +39,6 @@ func (b *bench) using(r *fakeRun, unit Unit, answer string) *usedDevice {
 	return d
 }
 
-const done = `"result":{}`
-
-func fail(code Code) string { return fmt.Sprintf(`"error":{"code":"%s","detail":""}`, code) }
-
 func (r *fakeRun) answers(t *testing.T, name callName, text string) call {
 	t.Helper()
 	for {
@@ -156,7 +152,7 @@ func TestADeviceThatIsRefusedCanBeTriedAgain(t *testing.T) {
 		r := b.nextReady()
 		r.says(foundLine("u4", "a"))
 		synctest.Wait()
-		if d := b.using(r, "u4", fail(CodeNotAllowed)); d.i != nil || codeOf(d.err) != CodeNotAllowed {
+		if d := b.using(r, "u4", fail(CodeNotAllowed)); d.i != nil || codeIn(d.err) != CodeNotAllowed {
 			t.Errorf("%+v", d)
 		}
 		if d := b.using(r, "u4", done); d.err != nil || d.i.of.Gen != 2 {
@@ -227,7 +223,7 @@ func TestADeviceHasNotStoppedWhileItsProgramIsStillThere(t *testing.T) {
 		if d.i.Stop(time.Minute) {
 			t.Error("stopped while the program can still hold it")
 		}
-		close(r.stuck)
+		r.comesLoose()
 		if !d.i.Stop(time.Minute) {
 			t.Error("not stopped after its end")
 		}

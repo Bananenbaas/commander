@@ -1,0 +1,536 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package guest
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/module"
+)
+
+type wrong string
+
+func (w *world) finds(format string, args ...any) { panic(wrong(fmt.Sprintf(format, args...))) }
+
+type judge struct {
+	units    map[Unit]*judgedUnit
+	asleep   bool
+	sleepNo  int
+	opens    map[Count]bool
+	pings    map[Count]bool
+	saves    []judgedSave
+	told     time.Time
+	by       Count
+	limit    time.Time
+	heard    time.Duration
+	heardAt  time.Time
+	broke    time.Duration
+	isBroken bool
+	held     time.Duration
+	pinged   time.Duration
+	until    time.Time
+	busy     time.Duration
+	hold     bool
+	lastID   Count
+	closed   bool
+	ended    bool
+	stopped  bool
+	stopAt   time.Duration
+	said     bool
+	failed   bool
+	blocked  bool
+	bound    map[*Instance]*judgedUse
+	expects  *Press
+	mustLet  Unit
+	letAll   bool
+}
+
+type judgedUnit struct {
+	n     Count
+	gen   Count
+	open  bool
+	left  bool
+	down  map[Key]bool
+	isNew bool
+}
+
+type judgedSave struct {
+	id      Count
+	wait    time.Duration
+	began   time.Time
+	written time.Time
+}
+
+type judgedUse struct {
+	of       Use
+	run      runNo
+	stopping bool
+	over     bool
+	last     State
+}
+
+func newJudge() judge {
+	return judge{units: map[Unit]*judgedUnit{}, opens: map[Count]bool{}, pings: map[Count]bool{}, bound: map[*Instance]*judgedUse{}}
+}
+
+func (j *judge) newRun() {
+	bound := j.bound
+	*j = newJudge()
+	j.bound = bound
+}
+
+func (j *judge) protects() time.Time {
+	end := j.told
+	if !j.limit.IsZero() && end.After(j.limit) {
+		end = j.limit
+	}
+	for _, s := range j.saves {
+		from := s.written
+		if from.IsZero() {
+			from = s.began
+		}
+		end = later(end, from.Add(s.wait))
+	}
+	return end
+}
+
+func (j *judge) anyDown() bool {
+	for _, u := range j.units {
+		if len(u.down) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func (w *world) awake() time.Duration { return w.now.Sub(w.began) - w.leaped }
+
+func (w *world) judgeBefore(what happened) {
+	j := &w.j
+	j.expects, j.mustLet, j.letAll = nil, "", false
+	if of, ok := what.(interface{ number() runNo }); ok && (of.number() != w.runs || w.c.run == nil) {
+		return
+	}
+	switch e := what.(type) {
+	case startedUp:
+		j.newRun()
+		j.heard, j.heardAt, j.pinged = w.awake(), w.now, w.awake()
+		if w.stopAsked {
+			j.stopped, j.stopAt, j.limit = true, w.awake(), w.now.Add(writingMost)
+		}
+	case lineRead:
+		w.judgeLine(e)
+	case outputEnded:
+		w.judgeBroken()
+	case lineWritten:
+		j.blocked = j.blocked || w.now.Sub(w.lineAt) >= stopWait-slack
+		if e.err != nil {
+			w.judgeBroken()
+		}
+	case stopAsked:
+		if w.life != module.Stopped && w.proc != nil && !j.stopped {
+			j.stopped, j.stopAt = true, w.awake()
+			if j.limit.IsZero() {
+				j.limit = w.now.Add(writingMost)
+			}
+		}
+		for _, u := range j.bound {
+			u.stopping = true
+		}
+		j.letAll = true
+	case letGoAsked:
+		if u := j.units[e.of.Unit]; u != nil && u.gen == e.of.Gen {
+			u.left, u.open = true, false
+			j.mustLet = e.of.Unit
+		}
+		for _, u := range j.bound {
+			if u.of == e.of {
+				u.stopping = true
+			}
+		}
+	case callAsked:
+		if e.name == "sleep" && w.c.run != nil && w.c.run.talks() {
+			j.asleep = true
+			w.shuts()
+			clear(j.opens)
+			w.asks[e.who].needs = w.keysIn
+			j.sleepNo = w.asks[e.who].no
+		}
+	}
+}
+
+func (w *world) shuts() {
+	w.j.letAll = true
+	for _, u := range w.j.units {
+		u.open = false
+	}
+}
+
+func (w *world) judgeBroken() {
+	j := &w.j
+	if !j.isBroken {
+		j.isBroken, j.broke = true, w.awake()
+	}
+	j.letAll = true
+}
+
+func (w *world) judgeLine(e lineRead) {
+	j := &w.j
+	if e.wrong != nil {
+		j.letAll = true
+		return
+	}
+	j.heard, j.heardAt = w.awake(), w.now
+	switch m := e.m.(type) {
+	case answer:
+		if j.opens[m.id] {
+			j.asleep = false
+		}
+		j.saves = slices.DeleteFunc(j.saves, func(s judgedSave) bool { return s.id == m.id })
+		if j.pings[m.id] {
+			delete(j.pings, m.id)
+			w.judgePing(m)
+		}
+	case Event:
+		if w.life == module.Running {
+			w.judgeEvent(m)
+		}
+	}
+}
+
+func (w *world) judgePing(m answer) {
+	j := &w.j
+	if w.inTime(m.id) {
+		j.pinged = w.awake()
+	}
+	got, err := m.to("ping")
+	if err != nil {
+		return
+	}
+	end := w.now.Add(time.Duration(got.(Alive).CriticalMS) * time.Millisecond)
+	if m.id < j.by {
+		j.told = later(j.told, end)
+		return
+	}
+	j.by, j.told = m.id, end
+	j.saves = slices.DeleteFunc(j.saves, func(s judgedSave) bool { return s.id < m.id })
+}
+
+func (w *world) judgeEvent(e Event) {
+	j := &w.j
+	if e.Unit == "" {
+		if e.Name == "fault" {
+			w.shuts()
+		}
+		return
+	}
+	u := j.units[e.Unit]
+	if u == nil {
+		if e.Name == "found" {
+			j.units[e.Unit] = &judgedUnit{n: e.N, down: map[Key]bool{}}
+		}
+		return
+	}
+	if e.N != u.n+1 {
+		j.mustLet = e.Unit
+	}
+	if e.N <= u.n {
+		return
+	}
+	u.n = e.N
+	if e.Gen != 0 && e.Gen != u.gen {
+		return
+	}
+	switch data := e.Data.(type) {
+	case Status:
+		if data.State == StateReady {
+			u.open = !u.left && !j.asleep
+			return
+		}
+		u.open, j.mustLet = false, e.Unit
+		u.left = u.left || data.State == StateClosed
+	case Fault:
+		u.open, j.mustLet = false, e.Unit
+	case Nothing:
+		u.open, u.left, j.mustLet = false, true, e.Unit
+		u.isNew = true
+	case Press:
+		if u.open {
+			j.expects = &data
+		}
+	}
+}
+
+func (w *world) judgeDeed(d deed) {
+	j := &w.j
+	switch d := d.(type) {
+	case tellPress:
+		w.judgePress(d)
+	case tellRelease:
+		if u := j.units[d.unit]; u != nil {
+			clear(u.down)
+		}
+	case checkFile:
+		if w.proc != nil {
+			w.finds("a second program is prepared")
+		}
+		if w.stopAsked || w.takenOver {
+			w.finds("a start after a stop or a takeover")
+		}
+	case startProcess:
+		if w.stopAsked || w.takenOver || w.proc.alive {
+			w.finds("started after a stop or a takeover, or twice")
+		}
+	case writeLine:
+		w.judgeWrite(d)
+	case closeInput:
+		w.judgeProtected("the input is closed")
+		if j.closed || w.line != nil {
+			w.finds("the input is closed twice, or during a write")
+		}
+		j.closed = true
+	case endProcess:
+		if !j.ended && j.stopped && !j.isBroken && !j.failed && !j.blocked && !j.said && w.line == nil {
+			w.finds("ended, and nobody said stop")
+		}
+		w.judgeProtected("the program is ended")
+		j.ended = true
+	case freeProcess:
+		if w.proc.alive {
+			w.finds("a program that runs is freed")
+		}
+	case tellNow:
+		w.judgeNow(d.now)
+	case tellStatus:
+		w.judgeStatus(d)
+	case answerTo:
+		w.judgeAnswer(d)
+	}
+}
+
+func (w *world) judgePress(d tellPress) {
+	j := &w.j
+	if j.expects == nil || *j.expects != d.p {
+		w.finds("a press of %s that must not get through", d.of.Unit)
+	}
+	j.expects = nil
+	u := j.units[d.of.Unit]
+	if d.of.Unit == j.mustLet && len(u.down) > 0 {
+		w.finds("a press of %s before the release", d.of.Unit)
+	}
+	j.mustLet = ""
+	key := Key{d.p.Control, d.p.Index}
+	if !d.p.Down {
+		delete(u.down, key)
+		return
+	}
+	if !j.anyDown() {
+		j.held = w.awake()
+	}
+	u.down[key] = true
+}
+
+func (w *world) judgeProtected(what string) {
+	if until := w.j.protects(); until.After(w.now) && w.proc.alive && !w.j.ended {
+		w.finds("%s %v before the time of a stored write is over", what, until.Sub(w.now))
+	}
+}
+
+func (w *world) judgeWrite(d writeLine) {
+	j := &w.j
+	if w.line != nil || j.closed || j.isBroken {
+		w.finds("a line while another one is written, after the end of the input, or into a broken pipe")
+	}
+	m, ok := d.m.(call)
+	if !ok {
+		return
+	}
+	if m.id <= j.lastID {
+		w.finds("call %d is written after call %d", m.id, j.lastID)
+	}
+	j.lastID = m.id
+	var a asked
+	for _, open := range w.c.run.line.open {
+		if open.id == m.id {
+			a = open
+		}
+	}
+	switch m.name {
+	case "save":
+		if j.stopped || w.life != module.Running {
+			w.finds("a save is written after the stop began")
+		}
+		j.saves = append(j.saves, judgedSave{id: m.id, wait: time.Duration(m.within) * time.Millisecond, began: w.now})
+	case "ping":
+		j.pings[m.id] = true
+	case "stop":
+		j.said = true
+		w.judgeProtected("stop is said")
+	case "sleep", "wake":
+		r := w.asks[a.who]
+		if r == nil {
+			w.finds("a %s that nobody asked for", m.name)
+		}
+		if r.no >= j.sleepNo {
+			j.opens[m.id] = true
+		}
+		if m.name == "sleep" && w.keysOut < r.needs {
+			w.finds("sleep is written before the keys were let go")
+		}
+	}
+}
+
+func (w *world) judgeNow(n Now) {
+	j := &w.j
+	if n.Cause == CauseHung && n.Phase == module.Stopping {
+		if silent := w.now.Sub(later(j.heardAt, w.sleptAt)); silent < silentMost {
+			w.finds("hung after %v", silent)
+		}
+	}
+	j.failed = j.failed || n.Phase == module.Stopping && n.Cause != ""
+	if n.Phase == module.Stopping && j.limit.IsZero() {
+		j.limit = w.now.Add(writingMost)
+	}
+	w.life = n.Phase
+}
+
+func (w *world) judgeStatus(d tellStatus) {
+	u := w.j.bound[d.to]
+	if u == nil {
+		u = &judgedUse{of: Use{w.usedUnit, w.c.gen}, run: w.runs}
+		w.j.bound[d.to] = u
+		if unit := w.j.units[w.usedUnit]; unit != nil {
+			unit.gen, unit.open, unit.left = w.c.gen, false, false
+			w.j.mustLet = w.usedUnit
+		}
+	}
+	if u.over {
+		w.finds("%s says %s after its end", u.of.Unit, d.s.State)
+	}
+	allowed := []State{StateStopping, StateStillStopping, StateClosed}
+	if u.stopping && !slices.Contains(allowed, d.s.State) {
+		w.finds("%s says %s after a stop was asked", u.of.Unit, d.s.State)
+	}
+	u.last = d.s.State
+	if u.last == StateClosed {
+		w.isOver(u)
+	}
+}
+
+func (w *world) isOver(u *judgedUse) {
+	u.over = true
+	if unit := w.j.units[u.of.Unit]; unit != nil && unit.gen == u.of.Gen {
+		unit.open, unit.left = false, true
+	}
+}
+
+func (w *world) judgeUses() {
+	for to, u := range w.j.bound {
+		if u.over || slices.ContainsFunc(w.usesNow(), func(now *used) bool { return now.to == to }) {
+			continue
+		}
+		if u.last != StateSilent || u.stopping {
+			w.finds("%s is gone, and the last it said is %s", u.of.Unit, u.last)
+		}
+		w.isOver(u)
+	}
+}
+
+func (w *world) usesNow() []*used {
+	if w.c.run == nil {
+		return nil
+	}
+	return w.c.run.uses
+}
+
+func (w *world) judgeAnswer(d answerTo) {
+	r := w.asks[d.who]
+	if r == nil {
+		w.finds("a caller gets a second answer, or one that nobody asked for: %v", d.reply)
+	}
+	delete(w.asks, d.who)
+	isOpen := func(of Use, run runNo) bool {
+		if w.proc == nil || !w.proc.alive || run != w.runs {
+			return false
+		}
+		u := w.rust.unit(of.Unit)
+		return u != nil && u.open && u.gen == of.Gen
+	}
+	switch a := r.what.(type) {
+	case stopAsked:
+		if d.err != nil {
+			return
+		}
+		if w.proc != nil || w.keysOut < w.keysIn {
+			w.finds("stopped, and something is still there")
+		}
+	case letGoAsked:
+		if d.err == nil && isOpen(a.of, r.run) {
+			w.finds("%s is said to be let go, and it is open", a.of.Unit)
+		}
+	case useAsked:
+		if d.err == nil {
+			of := d.got.(Use)
+			w.given = append(w.given, given{of, r.run})
+			return
+		}
+		if u := w.j.bound[a.to]; u != nil && !errors.Is(d.err, errEnded) && isOpen(u.of, u.run) {
+			w.finds("%s can't be used, and it is open: %v", a.unit, d.err)
+		}
+	}
+}
+
+func (w *world) judgeAfter() {
+	j := &w.j
+	if j.expects != nil {
+		w.finds("a press that must get through doesn't: %+v", *j.expects)
+	}
+	for name, u := range j.units {
+		if len(u.down) > 0 && (j.letAll || name == j.mustLet || w.life != module.Running) {
+			w.finds("a key of %s stays down", name)
+		}
+		if u.isNew {
+			delete(j.units, name)
+		}
+	}
+	w.judgeUses()
+	now := w.awake()
+	if j.anyDown() && now-max(j.held, j.pinged) > 2*time.Second+slack {
+		w.finds("a key is held for %v without a sign of life", now-max(j.held, j.pinged))
+	}
+	w.judgeTime(now)
+	for _, r := range w.asks {
+		if now > r.due+slack {
+			w.finds("a caller waits %v too long: %+v", now-r.due, r.what)
+		}
+	}
+	j.until = j.protects()
+	j.hold = j.until.After(w.now)
+}
+
+func (w *world) judgeTime(now time.Duration) {
+	j := &w.j
+	if j.hold {
+		j.busy = max(j.busy, min(j.until.Sub(w.began)-w.leapedBefore, now))
+	}
+	if w.proc == nil || !w.proc.started || w.proc.told || j.ended {
+		return
+	}
+	switch {
+	case j.isBroken:
+		if now > max(j.broke+lastWords, j.busy)+slack {
+			w.finds("not ended %v after the connection broke", now-j.broke)
+		}
+	case j.stopped:
+		if now > max(j.stopAt, j.busy)+releaseWait+stopWait+3*slack {
+			w.finds("not ended %v after the stop", now-j.stopAt)
+		}
+	default:
+		if now > max(j.heard+silentMost, j.busy)+slack {
+			w.finds("not ended after %v of silence", now-j.heard)
+		}
+	}
+}

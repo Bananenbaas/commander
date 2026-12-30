@@ -3,66 +3,70 @@
 package guest
 
 import (
-	"maps"
-	"sync"
+	"slices"
 	"time"
 )
 
 const writingMost = maxWithin * time.Millisecond
 
 type writing struct {
-	news chan struct{}
-
-	mu    sync.Mutex
 	told  time.Time
+	limit time.Time
 	by    Count
-	saves map[Count]time.Time
+	saves []saving
 }
 
-func newWriting() *writing {
-	return &writing{news: make(chan struct{}, 1), saves: map[Count]time.Time{}}
+type saving struct {
+	id    Count
+	wait  time.Duration
+	until time.Time
 }
 
 func (w *writing) until() time.Time {
-	w.mu.Lock()
-	defer w.mu.Unlock()
 	end := w.told
-	for _, save := range w.saves {
-		end = later(end, save)
+	if !w.limit.IsZero() && end.After(w.limit) {
+		end = w.limit
+	}
+	for _, s := range w.saves {
+		end = later(end, s.until)
 	}
 	return end
 }
 
-func (w *writing) sent(save Count, now time.Time, wait time.Duration) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	w.saves[save] = now.Add(min(wait, writingMost))
+func (w *writing) begins(save Count, now time.Time, wait time.Duration) {
+	w.saves = append(w.saves, saving{save, wait, now.Add(wait)})
+}
+
+func (w *writing) isWritten(save Count, now time.Time) {
+	for i := range w.saves {
+		s := &w.saves[i]
+		if s.id != save {
+			continue
+		}
+		s.until = now.Add(s.wait)
+		if !w.limit.IsZero() {
+			w.limit = later(w.limit, s.until)
+		}
+	}
 }
 
 func (w *writing) done(save Count) {
-	w.mu.Lock()
-	delete(w.saves, save)
-	w.mu.Unlock()
-	w.tell()
+	w.saves = slices.DeleteFunc(w.saves, func(s saving) bool { return s.id == save })
 }
 
 func (w *writing) said(ping Count, now time.Time, left time.Duration) {
 	end := now.Add(min(left, writingMost))
-	w.mu.Lock()
-	if ping > w.by {
-		w.by, w.told = ping, end
-		maps.DeleteFunc(w.saves, func(save Count, _ time.Time) bool { return save < ping })
-	} else {
+	if ping <= w.by {
 		w.told = later(w.told, end)
+		return
 	}
-	w.mu.Unlock()
-	w.tell()
+	w.by, w.told = ping, end
+	w.saves = slices.DeleteFunc(w.saves, func(s saving) bool { return s.id < ping })
 }
 
-func (w *writing) tell() {
-	select {
-	case w.news <- struct{}{}:
-	default:
+func (w *writing) noMore(now time.Time) {
+	if w.limit.IsZero() {
+		w.limit = now.Add(writingMost)
 	}
 }
 

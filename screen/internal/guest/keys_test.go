@@ -11,28 +11,30 @@ import (
 )
 
 type handled struct {
-	*holding
-	did []string
+	*testing.T
+	holding
+	deeds []deed
 }
 
 func newHandled(t *testing.T) *handled {
-	h := &handled{}
-	h.holding = newHolding(
-		func(of Use, p Press) {
-			h.did = append(h.did, fmt.Sprintf("%s %d %v", of.Unit, p.Index, p.Down))
-		},
-		func(unit Unit, why string) {
-			if why == "" {
-				t.Error("a release without a reason")
-			}
-			h.did = append(h.did, "release "+string(unit))
-		}, t.Logf)
+	h := &handled{T: t}
+	h.holding = newHolding(&h.deeds)
 	return h
 }
 
-func (h *handled) heard() []string {
-	did := h.did
-	h.did = nil
+func (h *handled) heard() (did []string) {
+	for _, d := range h.deeds {
+		switch d := d.(type) {
+		case tellPress:
+			did = append(did, fmt.Sprintf("%s %d %v", d.of.Unit, d.p.Index, d.p.Down))
+		case tellRelease:
+			if d.why == "" {
+				h.Error("a release without a reason")
+			}
+			did = append(did, "release "+string(d.unit))
+		}
+	}
+	h.deeds = nil
 	return did
 }
 
@@ -41,19 +43,18 @@ func (h *handled) use(of Use) {
 		h.units[of.Unit] = &unitKeys{n: 1, down: map[Key]bool{}}
 	}
 	h.take(of)
-	h.tell()
 }
 
 func (h *handled) happens(t *testing.T, what string) {
 	switch what {
 	case "sleep_next":
-		h.sleep(nil)
+		h.sleeps()
 	case "stop_next":
-		h.stop(nil)
+		h.stop()
 	case "ping_late":
-		h.pingLate()
+		h.letGoOfWhatIsDown("the program is late")
 	case "process_ended":
-		h.end(nil)
+		h.end()
 	case "thread_quiet":
 	default:
 		t.Fatalf("nothing is called %q", what)
@@ -67,10 +68,11 @@ func (h *handled) says(t *testing.T, text string) (ignored bool) {
 		t.Fatalf("%s: %v", text, wrong)
 	}
 	if a, ok := m.(answer); ok {
-		h.answered(nil, a.id)
+		h.answered(a.id)
 		return false
 	}
-	return h.event(nil, m.(Event))
+	ignored, _ = h.follow(m.(Event))
+	return ignored
 }
 
 func (h *handled) asks(t *testing.T, text string) {
@@ -85,7 +87,7 @@ func (h *handled) asks(t *testing.T, text string) {
 	case "release":
 		h.leave(o.of)
 	case "sleep":
-		h.sleepIs(nil, o.id)
+		h.rest.until = o.id
 	}
 }
 
@@ -190,7 +192,7 @@ func TestAPressAfterAGapComesAfterTheRelease(t *testing.T) {
 	h.says(t, pressLine("u4", 1, 3, 5, true))
 	h.says(t, pressLine("u4", 1, 5, 6, true))
 	h.want(t, "a gap", "u4 5 true", "release u4", "u4 6 true")
-	h.pingLate()
+	h.letGoOfWhatIsDown("the program is late")
 	h.want(t, "a late ping", "release u4")
 }
 
@@ -220,11 +222,11 @@ func TestANewUseLetsGoOfTheKeysOfTheOldOne(t *testing.T) {
 
 func TestALineThatCannotBeReadLetsGoOfWhatIsDown(t *testing.T) {
 	h := ready(t)
-	h.lost()
+	h.letGoOfWhatIsDown("a line can't be read")
 	h.want(t, "nothing down")
 	h.says(t, pressLine("u4", 1, 3, 5, true))
 	h.heard()
-	h.lost()
+	h.letGoOfWhatIsDown("a line can't be read")
 	h.want(t, "5 down", "release u4")
 }
 
@@ -234,32 +236,9 @@ func TestADeviceNobodyUsesHasNothingToRelease(t *testing.T) {
 		t.Error("an unknown device counts")
 	}
 	h.says(t, foundLine("u4", "a"))
-	h.sleep(nil)
-	h.end(nil)
+	h.sleeps()
+	h.end()
 	h.want(t, "nothing in use")
-}
-
-func TestTheFirstKeyThatGoesDownIsTold(t *testing.T) {
-	h := ready(t)
-	told := func() bool {
-		select {
-		case <-h.first:
-			return true
-		default:
-			return false
-		}
-	}
-	if told() {
-		t.Error("told without a key")
-	}
-	h.says(t, pressLine("u4", 1, 3, 5, true))
-	if !told() {
-		t.Error("not told")
-	}
-	h.says(t, pressLine("u4", 1, 4, 6, true))
-	if told() {
-		t.Error("told of the second key")
-	}
 }
 
 func TestADeviceThatIsLetGoGivesNoPressesAnymore(t *testing.T) {

@@ -1,0 +1,267 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package guest
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/panics"
+)
+
+const (
+	waitingRoom = 64
+	maxOrders   = 4
+	maxNews     = 1000
+	maxUntold   = 100
+)
+
+type shell struct {
+	p *Program
+	o Options
+	c *core
+
+	keys     lane
+	news     lane
+	lost     int
+	reports  map[*Instance]*reports
+	orders   chan deed
+	lines    chan deed
+	keeping  context.Context
+	keepsEnd context.CancelFunc
+
+	at   time.Time
+	due  <-chan time.Time
+	stop func()
+	ends bool
+}
+
+type lane struct {
+	to      chan deed
+	waiting []deed
+}
+
+type reports struct{ waiting []Status }
+
+type reported struct{ to *Instance }
+
+func newShell(p *Program, o Options) *shell {
+	return &shell{
+		p: p, o: o, c: newCore(setup{o.Level, o.Families, o.Keep != nil, write}),
+		keys: lane{to: make(chan deed)}, news: lane{to: make(chan deed)},
+		reports: map[*Instance]*reports{}, stop: func() {},
+	}
+}
+
+func (l *lane) next() (chan<- deed, deed) {
+	if len(l.waiting) == 0 {
+		return nil, nil
+	}
+	return l.to, l.waiting[0]
+}
+
+func (l *lane) went() { l.waiting = slices.Delete(l.waiting, 0, 1) }
+
+func (s *shell) live() {
+	panics.Go(func() { s.tellsKeys(s.keys.to) })
+	panics.Go(func() { s.tellsNews(s.news.to) })
+	defer close(s.keys.to)
+	defer close(s.news.to)
+	for !s.ends || len(s.keys.waiting)+len(s.news.waiting)+len(s.reports) > 0 {
+		keysTo, key := s.keys.next()
+		newsTo, news := s.news.next()
+		select {
+		case what := <-s.p.inbox:
+			s.takes(what)
+		case <-s.due:
+			s.isDue()
+		case keysTo <- key:
+			s.keys.went()
+		case newsTo <- news:
+			s.newsWent()
+		}
+	}
+	s.stop()
+}
+
+func (s *shell) isDue() {
+	s.due = nil
+	for range len(s.p.inbox) {
+		s.takes(<-s.p.inbox)
+	}
+	s.takes(tick{})
+	if s.due == nil {
+		s.arms(s.at)
+	}
+}
+
+func (s *shell) arms(at time.Time) {
+	s.stop()
+	s.at, s.due, s.stop = at, nil, func() {}
+	if at.IsZero() {
+		return
+	}
+	if left := at.Sub(s.o.Clock.Now()); left > 0 {
+		s.due, s.stop = s.o.Clock.Timer(left)
+		return
+	}
+	s.due = atOnce
+}
+
+var atOnce = func() <-chan time.Time {
+	c := make(chan time.Time)
+	close(c)
+	return c
+}()
+
+func (s *shell) takes(what happened) {
+	switch w := what.(type) {
+	case reported:
+		s.reported(w.to)
+		return
+	case startedUp:
+		s.connects(w.run, w.proc)
+	}
+	if s.ends {
+		return
+	}
+	for _, d := range s.c.step(s.o.Clock.Now(), what) {
+		s.does(d)
+	}
+}
+
+func (s *shell) does(d deed) {
+	switch d := d.(type) {
+	case wakeAt:
+		s.arms(d.at)
+	case answerTo:
+		d.who <- d.reply
+	case quit:
+		s.ends = true
+		close(s.p.over)
+	case checkFile:
+		s.orders = make(chan deed, maxOrders)
+		orders := s.orders
+		panics.Go(func() { s.tends(d.run, orders) })
+	case endProcess:
+		select {
+		case s.orders <- d:
+		default:
+		}
+	case startProcess, dropFile, watchExit, freeProcess:
+		s.orders <- d
+	case writeLine, closeInput:
+		s.lines <- d
+	case hangUp:
+		s.keepsEnd()
+		close(s.lines)
+	case keepPiece:
+		ctx := s.keeping
+		panics.Go(func() { s.p.tell(pieceKept{d.inRun, d.id, d.of, s.o.Keep(ctx, d.of, d.p)}) })
+	case tellPress, tellRelease, tellWhenDone:
+		s.keys.waiting = append(s.keys.waiting, d)
+	case tellNow:
+		s.p.now.Store(&d.now)
+		s.addNews(d)
+	case tellEvent, note:
+		s.addNews(d)
+	case tellStatus:
+		d.to.status.Store(&d.s)
+		s.addReport(d.to, d.s)
+	}
+}
+
+func (s *shell) connects(n runNo, proc *process) {
+	s.keeping, s.keepsEnd = context.WithCancel(context.Background())
+	s.lines = make(chan deed, 1)
+	lines := s.lines
+	panics.Go(func() { s.readsLines(n, proc.out) })
+	panics.Go(func() { s.readsErrors(n, proc.err) })
+	panics.Go(func() { s.writesLines(n, proc.in, lines) })
+}
+
+func (s *shell) tellsKeys(from <-chan deed) {
+	for d := range from {
+		switch d := d.(type) {
+		case tellPress:
+			s.o.Press(d.of, d.p)
+		case tellRelease:
+			s.o.Release(d.unit, d.why)
+		case tellWhenDone:
+			s.p.tell(keysTold{d.n})
+		}
+	}
+}
+
+func (s *shell) tellsNews(from <-chan deed) {
+	for d := range from {
+		switch d := d.(type) {
+		case tellEvent:
+			s.o.Event(d.e)
+		case tellNow:
+			s.o.Changed(d.now)
+		case note:
+			s.o.Logf("%s", d.text)
+		}
+	}
+}
+
+func canBeMissed(d deed) bool {
+	switch d := d.(type) {
+	case note:
+		return true
+	case tellEvent:
+		return d.e.Name != "found" && d.e.Name != "gone"
+	}
+	return false
+}
+
+func (s *shell) addNews(d deed) {
+	l := &s.news
+	if l.waiting = append(l.waiting, d); len(l.waiting) <= maxNews {
+		return
+	}
+	if i := slices.IndexFunc(l.waiting, canBeMissed); i >= 0 {
+		l.waiting = slices.Delete(l.waiting, i, i+1)
+		s.lost++
+	}
+}
+
+func (s *shell) newsWent() {
+	if s.news.went(); len(s.news.waiting) == 0 && s.lost > 0 {
+		s.news.waiting = append(s.news.waiting, note{fmt.Sprintf("devices: %d events and lines of the log were left out", s.lost)})
+		s.lost = 0
+	}
+}
+
+func (s *shell) addReport(to *Instance, status Status) {
+	r := s.reports[to]
+	if r == nil {
+		s.reports[to] = &reports{}
+		s.reportsTo(to, status)
+		return
+	}
+	if r.waiting = append(r.waiting, status); len(r.waiting) > maxUntold {
+		r.waiting = slices.Delete(r.waiting, 0, 1)
+	}
+}
+
+func (s *shell) reportsTo(to *Instance, status Status) {
+	panics.Go(func() {
+		to.report(status)
+		s.p.inbox <- reported{to}
+	})
+}
+
+func (s *shell) reported(to *Instance) {
+	r := s.reports[to]
+	if len(r.waiting) == 0 {
+		delete(s.reports, to)
+		return
+	}
+	status := r.waiting[0]
+	r.waiting = slices.Delete(r.waiting, 0, 1)
+	s.reportsTo(to, status)
+}

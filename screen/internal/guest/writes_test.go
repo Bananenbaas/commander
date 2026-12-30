@@ -57,10 +57,6 @@ func (r *fakeRun) listens(answer func(n int, c call) string) *hearing {
 	return h
 }
 
-func alive(critical time.Duration) string {
-	return fmt.Sprintf(`"result":{"units":1,"critical_ms":%d}`, critical.Milliseconds())
-}
-
 func silent(int, call) string { return "" }
 
 func (b *bench) saves(within time.Duration) <-chan error {
@@ -233,7 +229,7 @@ func TestASaveThatWasNotWrittenBeforeTheStopNeverIs(t *testing.T) {
 		save := b.saves(time.Minute)
 		stopped := b.stops()
 		h := r.listens(func(int, call) string { return done })
-		if err := <-save; codeOf(err) != CodeStopping {
+		if err := <-save; codeIn(err) != CodeStopping {
 			t.Errorf("the save: %v", err)
 		}
 		<-stopped
@@ -247,7 +243,7 @@ func TestNoSaveOnceAStopHasBegun(t *testing.T) {
 	inUse(t, func(b *bench, r *fakeRun, _ *usedDevice) {
 		h := r.listens(silent)
 		stopped := b.stops()
-		if err := <-b.saves(time.Minute); codeOf(err) != CodeStopping {
+		if err := <-b.saves(time.Minute); codeIn(err) != CodeStopping {
 			t.Errorf("the save: %v", err)
 		}
 		<-stopped
@@ -286,23 +282,27 @@ func TestSavesDoNotHideAProgramThatHangs(t *testing.T) {
 
 func TestHowLongAStoredWriteMayTake(t *testing.T) {
 	at := func(s int) time.Time { return time.Unix(int64(s), 0) }
-	w := newWriting()
+	w := &writing{}
 	for i, step := range []struct {
 		do    func()
 		until int
 	}{
-		{func() { w.sent(5, at(10), time.Minute) }, 70},
+		{func() { w.begins(5, at(10), time.Minute) }, 70},
 		{func() { w.said(4, at(11), 0) }, 70},
 		{func() { w.said(6, at(13), 5*time.Second) }, 18},
 		{func() { w.said(4, at(14), 9*time.Second) }, 23},
 		{func() { w.said(4, at(14), 0) }, 23},
-		{func() { w.sent(7, at(20), time.Hour) }, 200},
-		{func() { w.sent(9, at(21), time.Minute) }, 200},
+		{func() { w.begins(7, at(20), 3*time.Minute) }, 200},
+		{func() { w.begins(9, at(21), time.Minute) }, 200},
 		{func() { w.done(7) }, 81},
 		{func() { w.said(8, at(22), 0) }, 81},
 		{func() { w.said(10, at(23), 0) }, 23},
 		{func() { w.said(11, at(24), time.Hour) }, 204},
-	} {
+		{func() { w.begins(12, at(30), time.Minute) }, 204},
+		{func() { w.said(11, at(30), 0); w.told = at(0) }, 90},
+		{func() { w.isWritten(12, at(80)) }, 140},
+		{func() { w.noMore(at(90)); w.said(13, at(100), time.Hour) }, 270},
+		{func() { w.noMore(at(200)); w.said(14, at(210), time.Minute) }, 270}} {
 		if step.do(); w.until() != at(step.until) {
 			t.Errorf("step %d: until %d, want %d", i, w.until().Unix(), step.until)
 		}

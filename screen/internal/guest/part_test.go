@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -18,6 +19,62 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/child"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 )
+
+type farSide struct {
+	t     *testing.T
+	lines *lines
+	in    *io.PipeReader
+	out   *io.PipeWriter
+}
+
+func (f *farSide) says(text string) {
+	f.t.Helper()
+	if _, err := io.WriteString(f.out, text+"\n"); err != nil {
+		f.t.Errorf("saying %.80s: %v", text, err)
+	}
+}
+
+func (f *farSide) hears() string {
+	f.t.Helper()
+	line, err := f.lines.next()
+	if err != nil {
+		f.t.Fatalf("nothing came: %v", err)
+	}
+	if _, wrong := read(line, fromGo); wrong != nil {
+		f.t.Errorf("%s: %v", line, wrong)
+	}
+	return string(line)
+}
+
+func (f *farSide) hearsCall() call {
+	f.t.Helper()
+	text := f.hears()
+	m, _ := read([]byte(text), fromGo)
+	c, ok := m.(call)
+	if !ok {
+		f.t.Fatalf("%s is no call", text)
+	}
+	return c
+}
+
+func (f *farSide) hangsUp() { f.in.Close(); f.out.Close() }
+
+type logged struct {
+	mu   sync.Mutex
+	text []string
+}
+
+func (l *logged) logf(format string, args ...any) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.text = append(l.text, fmt.Sprintf(format, args...))
+}
+
+func (l *logged) has(part string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return strings.Contains(strings.Join(l.text, "\n"), part)
+}
 
 type fakeRun struct {
 	*farSide
@@ -28,14 +85,13 @@ type fakeRun struct {
 	gone  chan struct{}
 
 	mu   sync.Mutex
-	asks []time.Duration
 	when []time.Time
 }
 
-func (r *fakeRun) ends() []time.Duration {
+func (r *fakeRun) ends() []time.Time {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return slices.Clone(r.asks)
+	return slices.Clone(r.when)
 }
 
 func (r *fakeRun) sticks() {
@@ -43,6 +99,24 @@ func (r *fakeRun) sticks() {
 	defer r.mu.Unlock()
 	r.stuck = make(chan struct{})
 }
+
+func (r *fakeRun) isEnded() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	select {
+	case <-r.gone:
+		return true
+	default:
+	}
+	r.when = append(r.when, time.Now())
+	if r.stuck == nil {
+		r.dies()
+		return true
+	}
+	return false
+}
+
+func (r *fakeRun) comesLoose() { close(r.stuck); r.dies() }
 
 func (r *fakeRun) dies() {
 	r.once.Do(func() {
@@ -55,6 +129,7 @@ func (r *fakeRun) dies() {
 type bench struct {
 	*testing.T
 	p     *Program
+	o     Options
 	log   logged
 	began time.Time
 
@@ -110,21 +185,7 @@ func (b *bench) start(child.Options) (*process, error) {
 	return &process{
 		in: in, out: out, err: errs,
 		over: func() <-chan struct{} { return r.gone },
-		end: func(wait time.Duration) bool {
-			r.mu.Lock()
-			r.asks, r.when = append(r.asks, wait), append(r.when, time.Now())
-			stuck := r.stuck
-			r.mu.Unlock()
-			if stuck != nil {
-				select {
-				case <-stuck:
-				case <-time.After(wait):
-					return false
-				}
-			}
-			r.dies()
-			return true
-		},
+		end:  func(time.Duration) bool { return r.isEnded() },
 		exit: func() error { <-r.gone; return errors.New("exit status 1") },
 		free: func() { b.note("free") },
 	}, nil
@@ -161,7 +222,7 @@ func (b *bench) nextReady() *fakeRun {
 func (b *bench) nextUsed() *fakeRun {
 	b.Helper()
 	r := b.nextReady()
-	if _, err := b.p.Use("u4", nil); codeOf(err) != CodeNotConnected {
+	if _, err := b.p.Use("u4", nil); codeIn(err) != CodeNotConnected {
 		b.Errorf("used before it was found: %v", err)
 	}
 	r.says(foundLine("u4", "a"))
@@ -196,12 +257,13 @@ func onBench(t *testing.T, f func(b *bench)) {
 	}
 	synctest.Test(t, func(t *testing.T) {
 		b := &bench{T: t, began: time.Now(), runs: make(chan *fakeRun, 10)}
-		b.p = New(Options{
+		b.o = Options{
 			Path: path, Version: devVersion, Families: []string{"razer"}, Logf: b.log.logf,
 			Press:   func(of Use, p Press) { b.note("%s %d %v", of.Unit, p.Index, p.Down) },
 			Release: func(unit Unit, _ string) { b.note("release %s", unit) },
 			start:   b.start,
-		})
+		}
+		b.p = New(b.o)
 		f(b)
 		stopped := make(chan bool)
 		go func() { stopped <- b.p.Stop(WhyQuit, time.Hour) }()
@@ -212,7 +274,15 @@ func onBench(t *testing.T, f func(b *bench)) {
 		if !<-stopped {
 			t.Error("it didn't stop")
 		}
+		if !b.p.Close() {
+			t.Error("it didn't close")
+		}
 	})
+}
+
+func (b *bench) again(o Options) {
+	b.p.Close()
+	b.p = New(o)
 }
 
 func TestTheProgramIsGreetedAndPinged(t *testing.T) {
@@ -447,9 +517,9 @@ func TestARouterThatHangsIsEnded(t *testing.T) {
 func TestAPCThatSleptDoesNotMakeTheProgramHang(t *testing.T) {
 	onBench(t, func(b *bench) {
 		clock := newHandClock()
-		o := b.p.o
+		o := b.o
 		o.Clock = clock
-		b.p = New(o)
+		b.again(o)
 		b.p.Start()
 		r := b.nextReady()
 		for range 3 {
@@ -591,8 +661,8 @@ func TestAProgramThatDoesNotStopIsStoppedAfterItsTime(t *testing.T) {
 		if b.p.Stop(WhyQuit, 3*time.Second) {
 			t.Error("stopped while it still runs")
 		}
-		if fmt.Sprint(r.ends()) != "[2s 1h0m0s]" {
-			t.Errorf("ended with %v", r.ends())
+		if at := r.ends(); len(at) != 2 || at[0].Sub(asked) != 6*time.Second || at[1].Sub(at[0]) != 2*time.Second {
+			t.Errorf("asked at %v, ended at %v", asked, at)
 		}
 		if got := b.p.Now().Phase; got != module.StillStopping {
 			t.Errorf("%s after %v", got, time.Since(asked))
@@ -601,7 +671,7 @@ func TestAProgramThatDoesNotStopIsStoppedAfterItsTime(t *testing.T) {
 		if b.p.Stop(WhyQuit, 0) {
 			t.Error("stopped while it still runs")
 		}
-		close(r.stuck)
+		r.comesLoose()
 		if !b.p.Stop(WhyQuit, time.Second) || b.p.Now().Phase != module.Stopped {
 			t.Error("not stopped")
 		}
@@ -620,7 +690,7 @@ func TestNothingStartsWhileTheOldOneIsThere(t *testing.T) {
 		if got := b.starting(); got != "[0s]" || b.p.Now().Phase != module.StillStopping || b.p.TakeOver() {
 			t.Errorf("started at %s, %+v", got, b.p.Now())
 		}
-		close(r.stuck)
+		r.comesLoose()
 		time.Sleep(time.Second)
 		b.nextReady().dies()
 	})

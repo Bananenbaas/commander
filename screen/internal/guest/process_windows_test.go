@@ -17,7 +17,7 @@ func TestNobodyChangesTheFileBetweenTheSumAndTheStart(t *testing.T) {
 	if err := os.WriteFile(path, []byte("a program"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	o := New(Options{Path: path, Version: "v0.4.0", SHA256: sumOf(t, path)}).o
+	o := Options{Path: path, Version: "v0.4.0", SHA256: sumOf(t, path)}.filled()
 	started := false
 	o.start = func(c child.Options) (*process, error) {
 		started = true
@@ -33,9 +33,14 @@ func TestNobodyChangesTheFileBetweenTheSumAndTheStart(t *testing.T) {
 		}
 		return &process{}, nil
 	}
-	if _, not := o.launch(func() bool { return true }); not != nil || !started {
+	held, not := o.holds()
+	if not != nil {
 		t.Fatal(not)
 	}
+	if _, not := o.launch(held); not != nil || !started {
+		t.Fatal(not)
+	}
+	held.Close()
 	if err := os.WriteFile(path, []byte("an update"), 0o600); err != nil {
 		t.Errorf("after the start the file is still held: %v", err)
 	}

@@ -4,23 +4,15 @@ package guest
 
 import (
 	"fmt"
-	"sync"
+	"maps"
+	"slices"
 )
 
 type holding struct {
-	press   func(Use, Press)
-	release func(unit Unit, why string)
-	logf    func(string, ...any)
-	first   chan struct{}
-
-	mu      sync.Mutex
-	from    *conn
+	to      *[]deed
 	units   map[Unit]*unitKeys
 	stopped bool
-	resting rest
-	calls   []func()
-	telling bool
-	told    *sync.Cond
+	rest    rest
 }
 
 type unitKeys struct {
@@ -37,70 +29,45 @@ type rest struct {
 	heard  Count
 }
 
-func newHolding(press func(Use, Press), release func(Unit, string), logf func(string, ...any)) *holding {
-	h := &holding{press: press, release: release, logf: logf, first: make(chan struct{}, 1), units: map[Unit]*unitKeys{}}
-	h.told = sync.NewCond(&h.mu)
-	return h
+func newHolding(to *[]deed) holding {
+	return holding{to: to, units: map[Unit]*unitKeys{}}
 }
 
-func (h *holding) change(f func()) {
-	h.mu.Lock()
-	f()
-	h.mu.Unlock()
-	h.tell()
-}
-
-func (h *holding) tell() {
-	h.mu.Lock()
-	if h.telling {
-		h.mu.Unlock()
-		return
-	}
-	h.telling = true
-	for len(h.calls) > 0 {
-		next := h.calls[0]
-		h.calls = h.calls[1:]
-		h.mu.Unlock()
-		next()
-		h.mu.Lock()
-	}
-	h.telling = false
-	h.told.Broadcast()
-	h.mu.Unlock()
-}
-
-func (h *holding) wait() {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	for h.telling {
-		h.told.Wait()
-	}
-}
+func (h *holding) sorted() []Unit { return slices.Sorted(maps.Keys(h.units)) }
 
 func (h *holding) letGo(unit Unit, u *unitKeys, why string) {
 	clear(u.down)
 	if u.gen > 0 {
-		h.calls = append(h.calls, func() { h.release(unit, why) })
+		*h.to = append(*h.to, tellRelease{unit, why})
 	}
 }
 
 func (h *holding) shut(why string) {
-	for unit, u := range h.units {
+	for _, unit := range h.sorted() {
+		u := h.units[unit]
 		u.ready = false
 		h.letGo(unit, u, why)
 	}
 }
 
-func (h *holding) begin(from *conn) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	h.from, h.stopped, h.resting = from, false, rest{}
-	clear(h.units)
+func (h *holding) letGoOfWhatIsDown(why string) {
+	for _, unit := range h.sorted() {
+		if u := h.units[unit]; len(u.down) > 0 {
+			h.letGo(unit, u, why)
+		}
+	}
+}
+
+func (h *holding) anyDown() bool {
+	for _, u := range h.units {
+		if len(u.down) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func (h *holding) take(of Use) (known bool) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
 	u := h.units[of.Unit]
 	if u == nil || of.Gen <= u.gen {
 		return false
@@ -113,29 +80,17 @@ func (h *holding) take(of Use) (known bool) {
 }
 
 func (h *holding) leave(of Use) {
-	h.change(func() {
-		if u := h.units[of.Unit]; u != nil && u.gen == of.Gen && !u.left {
-			u.ready, u.left = false, true
-			if !h.stopped {
-				h.letGo(of.Unit, u, "the device is let go")
-			}
-		}
-	})
+	u := h.units[of.Unit]
+	if u == nil || u.gen != of.Gen || u.left {
+		return
+	}
+	u.ready, u.left = false, true
+	if !h.stopped {
+		h.letGo(of.Unit, u, "the device is let go")
+	}
 }
 
-func (h *holding) event(from *conn, e Event) (ignored bool) {
-	var note string
-	h.change(func() { ignored, note = h.follow(from, e) })
-	if note != "" {
-		h.logf("%s", note)
-	}
-	return ignored
-}
-
-func (h *holding) follow(from *conn, e Event) (ignored bool, note string) {
-	if from != h.from {
-		return true, ""
-	}
+func (h *holding) follow(e Event) (ignored bool, note string) {
 	if e.Unit == "" {
 		if _, broke := e.Data.(Fault); broke {
 			h.shut("a thread of the program failed")
@@ -181,9 +136,10 @@ func (h *holding) obey(e Event, u *unitKeys) (why string) {
 	case Status:
 		if data.State != StateReady {
 			u.ready = false
+			u.left = u.left || data.State == StateClosed
 			return "the device is " + string(data.State)
 		}
-		u.ready = !u.left && !h.stopped && h.resting.over()
+		u.ready = !u.left && !h.stopped && h.rest.over()
 	case Fault:
 		u.ready = false
 		return "the thread of the device failed"
@@ -197,72 +153,19 @@ func (h *holding) obey(e Event, u *unitKeys) (why string) {
 func (h *holding) pass(of Use, u *unitKeys, p Press) {
 	key := Key{p.Control, p.Index}
 	if p.Down {
-		if !h.anyDownLocked() {
-			select {
-			case h.first <- struct{}{}:
-			default:
-			}
-		}
 		u.down[key] = true
 	} else {
 		delete(u.down, key)
 	}
-	h.calls = append(h.calls, func() { h.press(of, p) })
+	*h.to = append(*h.to, tellPress{of, p})
 }
 
-func (h *holding) anyDown() bool {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.anyDownLocked()
+func (h *holding) sleeps() {
+	h.rest.asleep, h.rest.until = true, maxNumber
+	h.shut("the PC goes to sleep")
 }
 
-func (h *holding) anyDownLocked() bool {
-	for _, u := range h.units {
-		if len(u.down) > 0 {
-			return true
-		}
-	}
-	return false
-}
-
-func (h *holding) letGoOfWhatIsDown(why string) {
-	h.change(func() {
-		for unit, u := range h.units {
-			if len(u.down) > 0 {
-				h.letGo(unit, u, why)
-			}
-		}
-	})
-}
-
-func (h *holding) pingLate() { h.letGoOfWhatIsDown("the program is late") }
-
-func (h *holding) lost() { h.letGoOfWhatIsDown("a line can't be read") }
-
-func (h *holding) sleep(from *conn) {
-	h.change(func() {
-		if from == h.from {
-			h.resting.asleep, h.resting.until = true, maxNumber
-			h.shut("the PC goes to sleep")
-		}
-	})
-}
-
-func (h *holding) sleepIs(from *conn, id Count) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if from == h.from {
-		h.resting.until = id
-	}
-}
-
-func (h *holding) answered(from *conn, id Count) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if from == h.from {
-		h.resting.heard = max(h.resting.heard, id)
-	}
-}
+func (h *holding) answered(id Count) { h.rest.heard = max(h.rest.heard, id) }
 
 func (r *rest) over() bool {
 	if r.asleep && r.heard >= r.until {
@@ -271,21 +174,14 @@ func (r *rest) over() bool {
 	return !r.asleep
 }
 
-func (h *holding) stop(from *conn) {
-	h.change(func() {
-		if from == h.from && !h.stopped {
-			h.stopped = true
-			h.shut("the program is told to stop")
-		}
-	})
+func (h *holding) stop() {
+	if !h.stopped {
+		h.stopped = true
+		h.shut("the program is told to stop")
+	}
 }
 
-func (h *holding) end(from *conn) {
-	h.change(func() {
-		if from == h.from {
-			h.shut("the program ended")
-			clear(h.units)
-			h.from = nil
-		}
-	})
+func (h *holding) end() {
+	h.shut("the program ended")
+	clear(h.units)
 }

@@ -34,6 +34,9 @@ func TestMain(m *testing.M) {
 }
 
 func fakeProgram(mode string) int {
+	if mode == "busy" {
+		return busyProgram()
+	}
 	in := newLines(os.Stdin)
 	for {
 		line, err := in.next()
@@ -187,6 +190,9 @@ func TestAReleasedCommanderStartsOnlyTheFileItKnows(t *testing.T) {
 		if !p.Stop(WhyQuit, plenty) {
 			t.Errorf("%s with %q: it still runs", c.version, c.sum)
 		}
+		if !p.Close() {
+			t.Error("it doesn't close")
+		}
 	}
 }
 
@@ -199,13 +205,18 @@ func TestAFileThatIsNotThere(t *testing.T) {
 
 func TestANameWithoutAFolderIsNotLookedUpElsewhere(t *testing.T) {
 	var started string
-	o := New(Options{Path: "part.go", Version: devVersion}).o
+	o := Options{Path: "process.go", Version: devVersion}.filled()
 	o.start = func(c child.Options) (*process, error) {
 		started = c.Program
 		return nil, fs.ErrNotExist
 	}
-	o.launch(func() bool { return true })
-	here, err := filepath.Abs("part.go")
+	held, not := o.holds()
+	if not != nil {
+		t.Fatal(not)
+	}
+	defer held.Close()
+	o.launch(held)
+	here, err := filepath.Abs("process.go")
 	if err != nil || started != here {
 		t.Errorf("started %q, %v", started, err)
 	}
@@ -216,8 +227,8 @@ func TestARealProgramThatNeverAnswersIsEnded(t *testing.T) {
 	clock := newHandClock()
 	var mu sync.Mutex
 	var ended []error
-	p := New(Options{Path: path, SHA256: sum, Version: "v0.4.0", Clock: clock, args: []string{"deaf"}, Logf: t.Logf})
-	p.o.start = func(c child.Options) (*process, error) {
+	o := Options{Path: path, SHA256: sum, Version: "v0.4.0", Clock: clock, args: []string{"deaf"}, Logf: t.Logf}
+	o.start = func(c child.Options) (*process, error) {
 		proc, err := startChild(c)
 		if err != nil {
 			return nil, err
@@ -232,6 +243,7 @@ func TestARealProgramThatNeverAnswersIsEnded(t *testing.T) {
 		}
 		return proc, nil
 	}
+	p := New(o)
 	p.Start()
 	for i, wait := range restartAfter {
 		clock.passes(t, 15*time.Second)
