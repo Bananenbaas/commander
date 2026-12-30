@@ -9,9 +9,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/update"
 )
 
 func swapIn(exe, newFile, oldFile string) (undo func() error, err error) {
@@ -37,9 +38,8 @@ func swapIn(exe, newFile, oldFile string) (undo func() error, err error) {
 }
 
 const (
-	newSuffix     = ".new"
-	oldSuffix     = ".old"
-	maxSpareNames = 1000
+	newSuffix = ".new"
+	oldSuffix = ".old"
 )
 
 type updateFiles struct {
@@ -51,30 +51,7 @@ func madeByUpdate(exe, path, suffix string) bool {
 	if path == "" || !samePath(filepath.Dir(path), filepath.Dir(exe)) {
 		return false
 	}
-	rest, ok := strings.CutPrefix(strings.ToLower(filepath.Base(path)), strings.ToLower(filepath.Base(exe)+suffix))
-	if !ok || rest == "" {
-		return ok
-	}
-	number, ok := strings.CutPrefix(rest, "-")
-	_, err := strconv.ParseUint(number, 10, 16)
-	return ok && err == nil
-}
-
-func spareName(base string) (string, error) {
-	for n := 1; n <= maxSpareNames; n++ {
-		name := base
-		if n > 1 {
-			name = fmt.Sprintf("%s-%d", base, n)
-		}
-		_, err := os.Lstat(name)
-		if errors.Is(err, fs.ErrNotExist) {
-			return name, nil
-		}
-		if err != nil {
-			return "", err
-		}
-	}
-	return "", fmt.Errorf("every name like %s is taken", base)
+	return update.IsSpareName(strings.ToLower(filepath.Base(path)), strings.ToLower(filepath.Base(exe)+suffix))
 }
 
 func removeFile(path string) error {
@@ -108,10 +85,10 @@ func (f updateFiles) reserve(exe string) (newFile, oldFile string, failed *insta
 			return "", "", inTheWay(err)
 		}
 	}
-	if newFile, err = spareName(exe + newSuffix); err != nil {
+	if newFile, err = update.SpareName(exe + newSuffix); err != nil {
 		return "", "", inTheWay(err)
 	}
-	if oldFile, err = spareName(exe + oldSuffix); err != nil {
+	if oldFile, err = update.SpareName(exe + oldSuffix); err != nil {
 		return "", "", inTheWay(err)
 	}
 	if err := f.save(newFile, oldFile); err != nil {

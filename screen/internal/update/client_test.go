@@ -107,13 +107,13 @@ func TestDownloadGood(t *testing.T) {
 	rel := downloadServer(t, func(w http.ResponseWriter) { w.Write(data) }, sumLine(data, ExeAsset))
 	dst := filepath.Join(t.TempDir(), "commander.exe.new")
 	c := &Client{UserAgent: "Commander/test"}
-	sum, err := c.Download(context.Background(), rel, dst)
-	if err != nil || sum != sha256.Sum256(data) {
-		t.Fatalf("sum %x, %v", sum, err)
+	got, err := c.Download(context.Background(), rel, dst)
+	if err != nil || got.Sum != sha256.Sum256(data) {
+		t.Fatalf("sum %x, %v", got.Sum, err)
 	}
-	got, err := os.ReadFile(dst)
-	if err != nil || string(got) != string(data) {
-		t.Errorf("dst = %q, %v", got, err)
+	held, err := os.ReadFile(dst)
+	if err != nil || string(held) != string(data) {
+		t.Errorf("dst = %q, %v", held, err)
 	}
 }
 

@@ -119,6 +119,15 @@ func (c *Client) httpClient() *http.Client {
 	return &http.Client{}
 }
 
+func (c *Client) getConnected(ctx context.Context, addr, accept string, allowed func(string) bool) (*http.Response, error) {
+	ctx, isConnected := watchConnection(ctx)
+	resp, err := c.get(ctx, addr, accept, allowed)
+	if err != nil && !isConnected() && !errors.Is(err, context.Canceled) {
+		return nil, fmt.Errorf("%w: %w", ErrNotConnected, err)
+	}
+	return resp, err
+}
+
 func (c *Client) get(ctx context.Context, addr, accept string, allowed func(string) bool) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, addr, nil)
 	if err != nil {
@@ -162,11 +171,7 @@ func (c *Client) Releases(ctx context.Context) ([]Release, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, listTimeout)
 	defer cancel()
-	ctx, isConnected := watchConnection(ctx)
-	resp, err := c.get(ctx, addr, "application/vnd.github+json", apiRedirectHost)
-	if err != nil && !isConnected() && !errors.Is(err, context.Canceled) {
-		return nil, fmt.Errorf("fetching the release list: %w: %w", ErrNotConnected, err)
-	}
+	resp, err := c.getConnected(ctx, addr, "application/vnd.github+json", apiRedirectHost)
 	if err != nil {
 		return nil, fmt.Errorf("fetching the release list: %w", err)
 	}
@@ -182,42 +187,64 @@ var ErrNotConnected = errors.New("no connection")
 
 var ErrAssetAddress = errors.New("Commander didn't download this update, because its download link doesn't lead to Commander's releases on GitHub. Your current version keeps working. You can download the new version yourself from Commander's releases page on GitHub.")
 
-func (c *Client) Download(ctx context.Context, rel Release, dst string) (sum [sha256.Size]byte, err error) {
+type Downloaded struct {
+	Sum  [sha256.Size]byte
+	Sums []byte
+}
+
+func (c *Client) Download(ctx context.Context, rel Release, dst string) (Downloaded, error) {
 	exe, ok := rel.Asset(ExeAsset)
 	if !ok {
-		return sum, fmt.Errorf("release %s has no %s", rel.Tag, ExeAsset)
+		return Downloaded{}, fmt.Errorf("release %s has no %s", rel.Tag, ExeAsset)
 	}
 	sumsAsset, ok := rel.Asset(SumsAsset)
 	if !ok {
-		return sum, fmt.Errorf("release %s has no %s", rel.Tag, SumsAsset)
+		return Downloaded{}, fmt.Errorf("release %s has no %s", rel.Tag, SumsAsset)
 	}
 
 	if !c.checkAsset(exe.URL) || !c.checkAsset(sumsAsset.URL) {
-		return sum, ErrAssetAddress
+		return Downloaded{}, ErrAssetAddress
 	}
 
 	sums, err := c.fetchSums(ctx, sumsAsset.URL)
 	if err != nil {
-		return sum, fmt.Errorf("fetching %s: %w", SumsAsset, err)
+		return Downloaded{}, fmt.Errorf("fetching %s: %w", SumsAsset, err)
 	}
 	want, err := SumFor(sums, ExeAsset)
 	if err != nil {
-		return sum, err
+		return Downloaded{}, err
 	}
 
+	if err := c.save(ctx, wanted{exe.URL, ExeAsset, want, MaxSize}, dst); err != nil {
+		return Downloaded{}, err
+	}
+	return Downloaded{want, sums}, nil
+}
+
+type wanted struct {
+	addr, name string
+	sum        [sha256.Size]byte
+	limit      int64
+}
+
+var syncFile = (*os.File).Sync
+
+func (c *Client) save(ctx context.Context, w wanted, dst string) error {
 	f, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o755)
 	if err != nil {
-		return sum, fmt.Errorf("creating %s: %w", dst, err)
+		return fmt.Errorf("creating %s: %w", dst, err)
 	}
-	err = c.fetchExe(ctx, exe.URL, f, want)
+	err = c.fetch(ctx, w, f)
+	if err == nil {
+		err = syncFile(f)
+	}
 	if cerr := f.Close(); err == nil && cerr != nil {
 		err = fmt.Errorf("writing %s: %w", dst, cerr)
 	}
 	if err != nil {
 		os.Remove(dst)
-		return sum, err
 	}
-	return want, nil
+	return err
 }
 
 func (c *Client) fetchSums(ctx context.Context, addr string) ([]byte, error) {
@@ -256,25 +283,21 @@ func CopyChecked(src io.Reader, w io.Writer, want [32]byte, size int64) error {
 	if size <= 0 || size > MaxSize {
 		return errors.New("invalid download size")
 	}
-	return copyChecked(src, w, want, size, "plugin zip")
+	return copyChecked(src, w, want, size, size, "plugin zip")
 }
 
-func (c *Client) fetchExe(ctx context.Context, addr string, w io.Writer, want [32]byte) error {
+func (c *Client) fetch(ctx context.Context, want wanted, w io.Writer) error {
 	ctx, cancel := context.WithTimeout(ctx, downloadTimeout)
 	defer cancel()
-	resp, err := c.get(ctx, addr, "", assetRedirectHost)
+	resp, err := c.getConnected(ctx, want.addr, "", assetRedirectHost)
 	if err != nil {
-		return fmt.Errorf("downloading %s: %w", ExeAsset, err)
+		return fmt.Errorf("downloading %s: %w", want.name, err)
 	}
 	defer resp.Body.Close()
-	return copyChecked(resp.Body, w, want, -1, ExeAsset)
+	return copyChecked(resp.Body, w, want.sum, -1, want.limit, want.name)
 }
 
-func copyChecked(src io.Reader, w io.Writer, want [32]byte, size int64, asset string) error {
-	limit := int64(MaxSize)
-	if size >= 0 {
-		limit = size
-	}
+func copyChecked(src io.Reader, w io.Writer, want [32]byte, size, limit int64, asset string) error {
 	h := sha256.New()
 	n, err := io.Copy(io.MultiWriter(w, h), io.LimitReader(src, limit+1))
 	if err != nil {
@@ -283,8 +306,8 @@ func copyChecked(src io.Reader, w io.Writer, want [32]byte, size int64, asset st
 	if size >= 0 && n != size {
 		return fmt.Errorf("downloading %s: got %d bytes, expected %d: %w", asset, n, size, ErrInvalidDownload)
 	}
-	if n > MaxSize {
-		return fmt.Errorf("downloading %s: larger than %d bytes", ExeAsset, int64(MaxSize))
+	if n > limit {
+		return fmt.Errorf("downloading %s: larger than %d bytes", asset, limit)
 	}
 	if subtle.ConstantTimeCompare(h.Sum(nil), want[:]) != 1 {
 		return fmt.Errorf("checksum of %s does not match %s: %w", asset, SumsAsset, ErrInvalidDownload)

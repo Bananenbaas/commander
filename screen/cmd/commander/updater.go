@@ -61,7 +61,7 @@ func (e *installError) Unwrap() error { return e.err }
 type updater struct {
 	deviceSettingsChanged func()
 	releases              func(context.Context) ([]update.Release, error)
-	download              func(context.Context, update.Release, string) ([sha256.Size]byte, error)
+	download              func(context.Context, update.Release, string) (update.Downloaded, error)
 	confirm               func(text string) bool
 	notify                func(title, text string, onClick func())
 	logf                  func(string, ...any)
@@ -298,7 +298,7 @@ func (u *updater) install(ctx context.Context, rel update.Release) (restart func
 		}
 	}()
 	u.logf("downloading Commander %s", rel.Tag)
-	sum, err := u.download(ctx, rel, newFile)
+	got, err := u.download(ctx, rel, newFile)
 	if err != nil {
 		ours = !errors.Is(err, fs.ErrExist)
 		return fail(updateReason(err), err)
@@ -324,7 +324,7 @@ func (u *updater) install(ctx context.Context, rel update.Release) (restart func
 		cleared()
 	}
 	u.logf("Commander %s is in place; the old program is kept as %s", rel.Tag, oldFile)
-	return func() error { return u.restartWith(undo, rel.Tag, sum) }, nil
+	return func() error { return u.restartWith(undo, rel.Tag, got.Sum) }, nil
 }
 
 func (u *updater) startChecked(sum [sha256.Size]byte, args []string) error {
