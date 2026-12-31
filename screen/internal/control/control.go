@@ -108,6 +108,9 @@ type Deps struct {
 
 	Modules *module.Registry
 
+	MissingFile func() string
+	FetchFile   func(ctx context.Context) error
+
 	Plugins Plugins
 
 	BatteryTray       func() (string, error)
@@ -580,22 +583,6 @@ type progressInfo struct {
 
 const errorFromDefaults = "defaults"
 
-type deviceInfo struct {
-	ID         string   `json:"id"`
-	Name       string   `json:"name"`
-	Known      bool     `json:"known"`
-	Connected  bool     `json:"connected"`
-	Renamed    bool     `json:"renamed,omitempty"`
-	Status     string   `json:"status,omitempty"`
-	Tone       string   `json:"tone,omitempty"`
-	Held       bool     `json:"held,omitempty"`
-	HeldLines  []string `json:"heldLines,omitempty"`
-	Refused    []string `json:"refused,omitempty"`
-	Unanswered bool     `json:"unanswered,omitempty"`
-	Failed     bool     `json:"failed,omitempty"`
-	Battery    string   `json:"battery,omitempty"`
-}
-
 type moduleInfo struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
@@ -952,6 +939,8 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 			return nil, fmt.Errorf("installUpdate: %w", err)
 		}
 		return s.update(), nil
+	case "fetchFile":
+		return s.fetchFile(ctx)
 	case "deviceProfile":
 		if isPad(args) {
 			return s.padCall(call, args, s.padProfile)

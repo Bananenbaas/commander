@@ -3,6 +3,7 @@
 package module
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -60,18 +61,24 @@ func TestTheDevicesThatAreOff(t *testing.T) {
 
 func TestHeldLines(t *testing.T) {
 	comet, mine := DeviceName{Name: "Comet"}, DeviceName{Name: "my mouse", Given: true}
+	windows := []string{"Windows Dynamic Lighting is controlling the Comet.", "Turn off Dynamic Lighting in Windows Settings to use the Comet in Commander."}
+	stays := &Help{Name: "About Acme Studio", Text: "Acme Studio keeps running after you close its window. To close it completely, right-click its icon in the system tray and select Exit."}
+	lighting := &Help{Name: "About Dynamic Lighting", Text: `In Windows Settings, open Personalization, then Dynamic Lighting, and turn off "Use Dynamic Lighting on my devices".`}
 	for _, c := range []struct {
-		n        DeviceName
-		program  string
-		canClose bool
-		want     []string
+		n    DeviceName
+		h    Holder
+		want []string
+		help *Help
 	}{
-		{comet, "Acme Studio", true, []string{"Acme Studio is controlling the Comet.", "Close Acme Studio to use the Comet in Commander."}},
-		{mine, "Acme Studio", true, []string{"Acme Studio is controlling my mouse.", "Close Acme Studio to use my mouse in Commander."}},
-		{comet, "Windows Dynamic Lighting", false, []string{"Windows Dynamic Lighting is controlling the Comet."}},
+		{comet, Holder{Program: "Acme Studio"}, []string{"Acme Studio is controlling the Comet.", "Close Acme Studio to use the Comet in Commander."}, nil},
+		{mine, Holder{Program: "Acme Studio", Stays: true}, []string{"Acme Studio is controlling my mouse.", "Close Acme Studio to use my mouse in Commander."}, stays},
+		{comet, WindowsLighting, windows, lighting},
 	} {
-		if got := HeldLines(c.n, c.program, c.canClose); !slices.Equal(got, c.want) {
-			t.Errorf("%s, %s: %q, want %q", c.n.Name, c.program, got, c.want)
+		if got := HeldLines(c.n, c.h); !slices.Equal(got, c.want) {
+			t.Errorf("%s, %s: %q, want %q", c.n.Name, c.h.Program, got, c.want)
+		}
+		if got := HeldHelp(c.h); !reflect.DeepEqual(got, c.help) {
+			t.Errorf("the help for %s: %+v, want %+v", c.h.Program, got, c.help)
 		}
 	}
 }

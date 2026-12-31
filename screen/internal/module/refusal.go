@@ -32,12 +32,34 @@ func RefusalReason(n DeviceName, r device.Refusal) string {
 	return ""
 }
 
-func HeldLines(n DeviceName, program string, canClose bool) []string {
-	lines := []string{program + " is controlling " + n.InSentence() + "."}
-	if canClose {
-		lines = append(lines, "Close "+program+" to use "+n.InSentence()+" in Commander.")
+type Holder struct {
+	Program string
+	Stays   bool
+}
+
+type Help struct {
+	Name string `json:"name"`
+	Text string `json:"text"`
+}
+
+var WindowsLighting = Holder{Program: "Windows Dynamic Lighting"}
+
+func HeldLines(n DeviceName, h Holder) []string {
+	wayOut := "Close " + h.Program
+	if h == WindowsLighting {
+		wayOut = "Turn off Dynamic Lighting in Windows Settings"
 	}
-	return lines
+	return []string{h.Program + " is controlling " + n.InSentence() + ".", wayOut + " to use " + n.InSentence() + " in Commander."}
+}
+
+func HeldHelp(h Holder) *Help {
+	switch {
+	case h == WindowsLighting:
+		return &Help{"About Dynamic Lighting", `In Windows Settings, open Personalization, then Dynamic Lighting, and turn off "Use Dynamic Lighting on my devices".`}
+	case h.Stays:
+		return &Help{"About " + h.Program, h.Program + " keeps running after you close its window. To close it completely, right-click its icon in the system tray and select Exit."}
+	}
+	return nil
 }
 
 func NotResponding(n DeviceName) string { return n.AtStart() + " isn't responding." }

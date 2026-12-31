@@ -172,7 +172,7 @@ func (r *unitRig) found(u layout.Unit, st unit.Status) *pretendLink {
 			}
 			v := i.View()
 			v.Status.Rev = 0
-			return v.Status == st && (v.File != "") == (st.Connected || st.Held)
+			return v.Status == st && (v.File != "") == (u.Access == "write" && (st.Connected || st.Held))
 		})
 	}
 	return l
@@ -281,7 +281,7 @@ func TestStateWithoutUnits(t *testing.T) {
 	if got := idsOf(m, "devices"); got != "kb7 g703 displaypad everest motherboard" {
 		t.Fatalf("devices %q", got)
 	}
-	if text := js(t, m); strings.Contains(text, `"units"`) || strings.Contains(text, "heldLines") {
+	if text := js(t, m); strings.Contains(text, `"units"`) || strings.Contains(text, "heldLines") || strings.Contains(text, "missing") {
 		t.Errorf("the state has something of a device that isn't there: %s", text)
 	}
 	if text := js(t, call(t, r.s, "gameProfile", `{"id":"`+scProfile+`"}`)["lighting"]); text != `[{"id":"everest","uses":"desktop-none"}]` {
@@ -391,14 +391,11 @@ func TestSaveUnitLightingRefuses(t *testing.T) {
 	if got := folderFiles(t, r.s.d.Dir); !reflect.DeepEqual(got, before) {
 		t.Error("something was written")
 	}
-	if m := call(t, r.s, "state", ""); strings.Contains(js(t, m), "acme-reader") {
-		t.Error("a device that only reads is in the state")
-	}
 }
 
 func TestUnitTroubles(t *testing.T) {
-	unnamed := acmeComet()
-	unnamed.Software = ""
+	unnamed, stays := acmeComet(), acmeComet()
+	unnamed.Software, stays.SoftwareStays = "", true
 	lines := func(s ...any) []any { return s }
 	refusal := func(kind device.RefusalKind, version string) unit.Status {
 		return unit.Status{Refusal: device.Refusal{Kind: kind, Version: version}}
@@ -411,7 +408,11 @@ func TestUnitTroubles(t *testing.T) {
 		"held": {acmeComet(), unit.Status{Held: true}, map[string]any{"held": true, "status": "not connected",
 			"heldLines": lines("Acme Studio is controlling the COMET.", "Close Acme Studio to use the COMET in Commander.")}},
 		"held by Windows": {acmeComet(), unit.Status{Held: true, ByWindows: true}, map[string]any{"held": true, "status": "not connected",
-			"heldLines": lines("Windows Dynamic Lighting is controlling the COMET.")}},
+			"heldLines": lines("Windows Dynamic Lighting is controlling the COMET.", "Turn off Dynamic Lighting in Windows Settings to use the COMET in Commander."),
+			"heldHelp":  map[string]any{"name": "About Dynamic Lighting", "text": `In Windows Settings, open Personalization, then Dynamic Lighting, and turn off "Use Dynamic Lighting on my devices".`}}},
+		"held by one that stays": {stays, unit.Status{Held: true}, map[string]any{"held": true, "status": "not connected",
+			"heldLines": lines("Acme Studio is controlling the COMET.", "Close Acme Studio to use the COMET in Commander."),
+			"heldHelp":  map[string]any{"name": "About Acme Studio", "text": "Acme Studio keeps running after you close its window. To close it completely, right-click its icon in the system tray and select Exit."}}},
 		"held, no name": {unnamed, unit.Status{Held: true}, map[string]any{"failed": true, "status": "error"}},
 		"not connected": {acmeComet(), unit.Status{}, map[string]any{"status": "not connected"}},
 		"no answer":     {acmeComet(), refusal(device.Silent, ""), map[string]any{"unanswered": true, "status": "not responding"}},

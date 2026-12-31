@@ -224,9 +224,14 @@ func TestRememberUnit(t *testing.T) {
 		t.Errorf("a device that only reads now: %+v, %v", res, err)
 	}
 	slab := zenithSlab()
-	slab.Access = "read"
-	if res, err := RememberUnit(dir, slab); err != nil || res.Written {
+	slab.ID, slab.Access, slab.Parts = "zenith-reader", "read", nil
+	if res, err := RememberUnit(dir, slab); err != nil || !res.Written || textOf(t, dir, "devices/zenith-reader/settings.toml") != described(t, slab) {
 		t.Errorf("a new device that only reads: %+v, %v", res, err)
+	}
+	slab = zenithSlab()
+	slab.Kind = "keypad"
+	if res, err := RememberUnit(dir, slab); err != nil || res.Written {
+		t.Errorf("a new device without a page: %+v, %v", res, err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "devices", "zenith-slab")); !os.IsNotExist(err) {
 		t.Errorf("it got a folder: %v", err)

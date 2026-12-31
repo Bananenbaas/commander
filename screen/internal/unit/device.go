@@ -45,10 +45,18 @@ type Device struct {
 
 func newDevice(u layout.Unit) *Device {
 	return &Device{
-		info: module.Info{ID: module.ID(u.ID), Name: u.Name, Lead: u.Maker + " " + u.Name + " · " + u.Kind, Order: listOrder},
+		info: module.Info{ID: module.ID(u.ID), Name: u.Name, Lead: leadOf(u), Order: listOrder},
 		wake: make(chan struct{}, 1),
 		unit: u,
 	}
+}
+
+func leadOf(u layout.Unit) string {
+	kind := u.Kind
+	if u.Wireless {
+		kind = "wireless " + kind
+	}
+	return u.Maker + " " + u.Name + " · " + kind
 }
 
 func (d *Device) Info() module.Info { return d.info }
@@ -180,6 +188,10 @@ func (d *Device) apart() bool {
 	was := d.wasApart
 	d.wasApart = false
 	return was
+}
+
+func (n now) hasProfile() bool {
+	return !n.unit.ReadOnly() && (n.status.Ready() || n.status.Held)
 }
 
 type request struct {

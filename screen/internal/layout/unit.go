@@ -22,19 +22,24 @@ const (
 	LightColor = "color"
 	LightOff   = "off"
 
+	unitKeyboard = "keyboard"
+	unitMouse    = "mouse"
+
 	unitLighting = "lighting"
 	maxUnitText  = 64
 	maxUnitList  = 32
 )
 
 type Unit struct {
-	ID       string     `toml:"-"`
-	Maker    string     `toml:"maker"`
-	Name     string     `toml:"name"`
-	Kind     string     `toml:"kind"`
-	Access   string     `toml:"access"`
-	Software string     `toml:"software,omitempty"`
-	Parts    []UnitPart `toml:"part,omitempty"`
+	ID            string     `toml:"-"`
+	Maker         string     `toml:"maker"`
+	Name          string     `toml:"name"`
+	Kind          string     `toml:"kind"`
+	Wireless      bool       `toml:"wireless,omitempty"`
+	Access        string     `toml:"access"`
+	Software      string     `toml:"software,omitempty"`
+	SoftwareStays bool       `toml:"software_stays,omitempty"`
+	Parts         []UnitPart `toml:"part,omitempty"`
 }
 
 type UnitPart struct {
@@ -167,15 +172,17 @@ func (u Unit) Lighting() (UnitPart, bool) {
 	return UnitPart{}, false
 }
 
+func (u Unit) ReadOnly() bool { return u.Access == UnitReads }
+
 func (u Unit) Shown() bool {
-	p, ok := u.Lighting()
-	if !ok || u.Access != UnitWrites {
-		return false
+	if u.ReadOnly() {
+		return u.Kind == unitKeyboard || u.Kind == unitMouse
 	}
+	p, _ := u.Lighting()
 	switch u.Kind {
-	case "keyboard":
+	case unitKeyboard:
 		return len(p.Zones) == 1
-	case "mouse":
+	case unitMouse:
 		return len(p.Zones) > 1
 	}
 	return false

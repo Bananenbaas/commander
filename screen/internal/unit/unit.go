@@ -6,6 +6,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/battery"
 	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/module"
@@ -21,6 +22,14 @@ type Status struct {
 	Connected, Held, ByWindows bool
 	Refusal                    device.Refusal
 	Rev                        int64
+	Read                       Readings
+}
+
+type Readings struct {
+	Firmware   string
+	ReportRate int
+	HasBattery bool
+	Battery    battery.Level
 }
 
 func (s Status) Ready() bool {
@@ -33,17 +42,15 @@ type Host struct {
 	Logf     func(string, ...any)
 }
 
-const windowsLighting = "Windows Dynamic Lighting"
-
 type View struct {
 	Unit       layout.Unit
 	Status     Status
 	Game, File string
 }
 
-func (v View) Holder() (program string, canClose bool) {
+func (v View) Holder() module.Holder {
 	if v.Status.ByWindows {
-		return windowsLighting, false
+		return module.WindowsLighting
 	}
-	return v.Unit.Software, v.Unit.Software != ""
+	return module.Holder{Program: v.Unit.Software, Stays: v.Unit.SoftwareStays}
 }

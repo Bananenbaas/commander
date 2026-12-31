@@ -37,7 +37,7 @@ func (s *Service) lightingUses(cfg, disk *layout.Config, g *layout.Game, isDefau
 			return light != nil, err
 		})
 	}
-	for _, u := range s.units() {
+	for _, u := range s.litUnits() {
 		add(string(u.info.ID), func(file string) (bool, error) {
 			f, err := layout.LoadUnitFile(s.d.Dir, folder.Device(u.info.ID), file)
 			return f != nil, err

@@ -9,6 +9,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/battery"
 	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/module"
@@ -58,7 +59,7 @@ func TestFoundThenRemembered(t *testing.T) {
 		}
 		r.connect(reg)
 		times := len(r.remembered)
-		r.devs.Remembered([]layout.Unit{u, onlyReads(dataDevice("acme-reader", "mouse", "a", "b"))})
+		r.devs.Remembered([]layout.Unit{u, dataDevice("acme-keypad", "keypad", "a")})
 		synctest.Wait()
 		if v := r.instance(cometID).View(); r.rows() != cometID || v.Status != (Status{}) || v.File != "" {
 			t.Errorf("after a restart: rows %q, %+v", r.rows(), v)
@@ -85,39 +86,78 @@ func TestFoundRefusesABadDescription(t *testing.T) {
 	})
 }
 
-func TestReadOnlyHasNothing(t *testing.T) {
+func TestAFormWithoutAPage(t *testing.T) {
 	withRig(t, module.Settings{}, func(r *rig) {
 		u := comet("logo", "wheel")
+		keypad := u
+		keypad.Kind = "keypad"
 		r.red(desktop)
-		r.found(onlyReads(u), r.link("reads"))
+		r.found(keypad, r.link("keypad"))
 		if r.rows() != "" || len(r.remembered) != 0 || r.traced() != "" {
 			t.Fatalf("rows %q, remembered %v, asked %q", r.rows(), r.remembered, r.traced())
 		}
 		if r.logged("no page yet") != 1 {
 			t.Errorf("the log says nothing: %q", r.lines)
 		}
-		writes := r.link("writes")
-		r.found(u, writes)
-		r.wants("a device that writes", writes, redLogo)
-		reads := r.link("reads")
-		r.found(onlyReads(u), reads)
-		if r.rows() != "" || r.traced() != "use writes, release writes" {
+		mouse := r.link("mouse")
+		r.found(u, mouse)
+		r.wants("a mouse", mouse, redLogo)
+		r.found(keypad, r.link("keypad"))
+		if r.rows() != "" || r.traced() != "use mouse, release mouse" {
 			t.Errorf("rows %q, asked %q", r.rows(), r.traced())
 		}
-		if last := r.remembered[len(r.remembered)-1]; last.Access != "read" {
-			t.Errorf("remembered %+v", last)
-		}
-		r.blue(desktop)
-		r.reg.ReloadAll()
-		time.Sleep(time.Minute)
-		r.wants("while it only reads", writes, redLogo)
-		r.wants("while it only reads", reads)
 		again := r.link("again")
 		r.found(u, again)
 		if r.rows() != cometID {
 			t.Errorf("rows %q", r.rows())
 		}
-		r.wants("once it writes again", again, blueLogo)
+		r.wants("a mouse again", again, redLogo)
+	})
+}
+
+func TestADeviceThatOnlyReads(t *testing.T) {
+	withRig(t, module.Settings{}, func(r *rig) {
+		u := comet("logo", "wheel")
+		bare := onlyReads(u)
+		bare.Parts, bare.Wireless = nil, true
+		r.red(desktop)
+		reads := r.link("reads")
+		reads.first.Read = Readings{Firmware: "1.04", ReportRate: 1000, HasBattery: true, Battery: battery.Level{Percent: 82}}
+		r.found(bare, reads)
+		in := r.reg.Modules()
+		if len(in) != 1 || in[0].Lead != "ACME COMET · wireless mouse" || len(r.remembered) != 1 || r.remembered[0].Access != "read" {
+			t.Fatalf("%+v, remembered %+v", in, r.remembered)
+		}
+		if v := r.instance(cometID).View(); v.Status != reads.first || v.Game != "" || v.File != "" {
+			t.Errorf("%+v", v)
+		}
+		time.Sleep(time.Minute)
+		r.wants("a device that only reads", reads)
+		if sent, _ := r.send(cometID, desktop); sent {
+			t.Error("something was sent")
+		}
+		before := len(r.reports)
+		reads.says(Status{Connected: true, Read: Readings{Firmware: "1.04", HasBattery: true, Battery: battery.Level{Percent: 81}}})
+		if len(r.reports) != before+1 {
+			t.Errorf("%d reports of another battery level", len(r.reports)-before)
+		}
+
+		writes := r.link("writes")
+		r.found(u, writes)
+		r.wants("once it writes", writes, redLogo)
+		again := r.link("again")
+		r.found(onlyReads(u), again)
+		r.blue(desktop)
+		r.reg.ReloadAll()
+		time.Sleep(time.Minute)
+		r.wants("while it only reads again", writes, redLogo)
+		r.wants("while it only reads again", again)
+		if r.rows() != cometID || r.traced() != "use reads, release reads, use writes, release writes, use again" {
+			t.Errorf("rows %q, asked %q", r.rows(), r.traced())
+		}
+		if v := r.instance(cometID).View(); v.File != "" {
+			t.Errorf("%+v", v)
+		}
 	})
 }
 

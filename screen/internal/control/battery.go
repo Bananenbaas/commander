@@ -39,8 +39,11 @@ func (s *Service) addBatteries(devices []deviceInfo) {
 		return
 	}
 	for i, d := range devices {
-		if d.Connected {
-			devices[i].Battery = battery.LevelText(s.d.BatteryLevel(d.ID))
+		if !d.Connected {
+			continue
+		}
+		if text := battery.LevelText(s.d.BatteryLevel(d.ID)); text != "" {
+			devices[i].Battery = text
 		}
 	}
 }

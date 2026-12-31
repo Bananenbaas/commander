@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Bananenbaas/commander/screen/internal/battery"
 	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/folder"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
@@ -34,12 +35,15 @@ type unitOn struct {
 }
 
 type unitInfo struct {
-	Kind      string                         `json:"kind"`
-	Zones     []unitZone                     `json:"zones"`
-	Effects   []unitEffect                   `json:"effects"`
-	Active    string                         `json:"active"`
-	Profiles  map[string]map[string]unitLook `json:"profiles"`
-	LoadError string                         `json:"loadError"`
+	Kind       string                         `json:"kind"`
+	ReadOnly   bool                           `json:"readOnly,omitempty"`
+	Firmware   string                         `json:"firmware,omitempty"`
+	ReportRate int                            `json:"reportRate,omitempty"`
+	Zones      []unitZone                     `json:"zones"`
+	Effects    []unitEffect                   `json:"effects"`
+	Active     string                         `json:"active"`
+	Profiles   map[string]map[string]unitLook `json:"profiles"`
+	LoadError  string                         `json:"loadError"`
 
 	on unitOn
 }
@@ -69,56 +73,82 @@ func (s *Service) units() []unitOn {
 			continue
 		}
 		v := inst.View()
-		if part, ok := v.Unit.Lighting(); ok && v.Unit.Shown() {
+		if v.Unit.Shown() {
+			part, _ := v.Unit.Lighting()
 			out = append(out, unitOn{in, inst, v, part})
 		}
 	}
 	return out
 }
 
+func (s *Service) litUnits() []unitOn {
+	return slices.DeleteFunc(s.units(), func(u unitOn) bool { return u.view.Unit.ReadOnly() })
+}
+
 func (s *Service) addUnits(out *stateInfo) {
+	missing := s.missingFile()
 	for _, u := range s.units() {
 		id := string(u.info.ID)
-		out.Devices = append(out.Devices, s.unitEntry(u))
-		if out.ActiveGame == nil && u.view.Status.Ready() {
+		out.Devices = append(out.Devices, s.unitEntry(u, missing))
+		if out.ActiveGame == nil && u.view.Status.Ready() && !u.view.Unit.ReadOnly() {
 			out.ActiveGame = &activeGameInfo{Device: id, Name: u.view.Game}
-		}
-		p := &unitInfo{Kind: u.view.Unit.Kind, Active: desktopID, Profiles: map[string]map[string]unitLook{}, on: u}
-		for _, z := range u.part.Zones {
-			p.Zones = append(p.Zones, unitZone(z))
-		}
-		for _, e := range u.part.Effects {
-			p.Effects = append(p.Effects, unitEffect(e))
 		}
 		if out.Units == nil {
 			out.Units = map[string]*unitInfo{}
 		}
-		out.Units[id] = p
+		out.Units[id] = unitPage(u)
 	}
 }
 
-func (s *Service) unitEntry(u unitOn) deviceInfo {
+func unitPage(u unitOn) *unitInfo {
+	p := &unitInfo{Kind: u.view.Unit.Kind, Zones: []unitZone{}, Effects: []unitEffect{}, Profiles: map[string]map[string]unitLook{}, on: u}
+	if u.view.Unit.ReadOnly() {
+		p.ReadOnly = true
+		if u.view.Status.Ready() {
+			p.Firmware, p.ReportRate = u.view.Status.Read.Firmware, u.view.Status.Read.ReportRate
+		}
+		return p
+	}
+	p.Active = desktopID
+	for _, z := range u.part.Zones {
+		p.Zones = append(p.Zones, unitZone(z))
+	}
+	for _, e := range u.part.Effects {
+		p.Effects = append(p.Effects, unitEffect(e))
+	}
+	return p
+}
+
+func (s *Service) unitEntry(u unitOn, missing string) deviceInfo {
 	id, st := string(u.info.ID), u.view.Status
 	n := s.deviceNaming(id, u.info.Name)
 	e := deviceInfo{ID: id, Name: n.Name, Renamed: n.Given, Known: true, Connected: st.Ready(), Status: "not connected", Tone: "warm"}
 	if e.Connected {
 		e.Status, e.Tone = "connected", "ok"
-	}
-	if !st.Held {
-		e.refuse(n, st.Refusal)
+		if st.Read.HasBattery {
+			e.Battery = battery.LevelText(st.Read.Battery)
+		}
 		return e
 	}
-	program, canClose := u.view.Holder()
-	if program == "" {
+	h := u.view.Holder()
+	switch {
+	case st.Held && h.Program == "":
 		e.trouble(device.Failed)
-		return e
+	case st.Held:
+		e.Held, e.HeldLines, e.HeldHelp = true, module.HeldLines(n, h), module.HeldHelp(h)
+	case missing != "":
+		e.needs(missing)
+	default:
+		e.refuse(n, st.Refusal)
 	}
-	e.Held, e.HeldLines = true, module.HeldLines(n, program, canClose)
 	return e
 }
 
 func (s *Service) unitProfiles(out *stateInfo, cfg, disk *layout.Config) {
 	for id, p := range out.Units {
+		if p.ReadOnly {
+			continue
+		}
 		read := func(game string, g *layout.Game) {
 			f, err := layout.LoadUnitFile(s.d.Dir, folder.Device(id), profileFileOf(g, disk))
 			if err != nil && p.LoadError == "" {
@@ -195,7 +225,7 @@ func (s *Service) saveUnitLighting(ctx context.Context, args json.RawMessage) (a
 	if a.Profile == "" || a.Lighting == nil {
 		return nil, fmt.Errorf("%s: profile and lighting are required", name)
 	}
-	on := s.units()
+	on := s.litUnits()
 	i := slices.IndexFunc(on, func(u unitOn) bool { return string(u.info.ID) == a.Device })
 	if i < 0 {
 		return nil, fmt.Errorf("%s: the device %q is not available", name, a.Device)
@@ -218,7 +248,7 @@ func (s *Service) saveUnitLighting(ctx context.Context, args json.RawMessage) (a
 	}
 	if u.view.Status.Held {
 		s.logf("%s refused: another program is using %s", name, u.info.Name)
-		if program, _ := u.view.Holder(); program == "" {
+		if u.view.Holder().Program == "" {
 			return map[string]any{"ok": false, "error": reasonInLogText}, nil
 		}
 		return map[string]any{"ok": false, "refused": "held"}, nil

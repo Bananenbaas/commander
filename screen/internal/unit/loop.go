@@ -78,7 +78,7 @@ func (l *loop) step() {
 	if l.d.apart() {
 		l.tryAt, l.sentAt = time.Time{}, time.Time{}
 	}
-	if !n.status.Ready() && !n.status.Held {
+	if !n.hasProfile() {
 		l.lookAt = time.Time{}
 		l.game, l.file, l.source, l.want = "", "", "", nil
 		return
@@ -280,8 +280,7 @@ func (l *loop) tell() {
 	l.d.mu.Unlock()
 	if v := l.i.View(); !reflect.DeepEqual(v, l.told) {
 		if v.Status.Held && !l.told.Status.Held {
-			program, _ := v.Holder()
-			l.logf("in use by %s", cmp.Or(program, "a program without a known name"))
+			l.logf("in use by %s", cmp.Or(v.Holder().Program, "a program without a known name"))
 		}
 		l.told = v
 		l.h.Report(v.Status)
@@ -296,7 +295,7 @@ func (l *loop) next() time.Time {
 		return time.Time{}
 	case !l.isUsed:
 		at = l.useAt
-	case !n.status.Ready() && !n.status.Held:
+	case !n.hasProfile():
 		return time.Time{}
 	}
 	if l.tryAt.After(time.Now()) && l.tryAt.Before(at) {

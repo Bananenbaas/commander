@@ -156,8 +156,10 @@ func TestShown(t *testing.T) {
 		"a mouse with one part":     {comet("logo"), false},
 		"a keyboard with two parts": {with(slab(), func(u *Unit) { u.Parts = []UnitPart{lightingPart("a", "b")} }), false},
 		"a keypad":                  {with(slab(), func(u *Unit) { u.Kind = "keypad" }), false},
-		"a device that only reads":  {with(slab(), func(u *Unit) { u.Access = "read" }), false},
 		"no lighting":               {with(slab(), func(u *Unit) { u.Parts = nil }), false},
+		"a keyboard to read":        {with(slab(), func(u *Unit) { u.Access = "read" }), true},
+		"a mouse to read":           {with(comet("logo"), func(u *Unit) { u.Access, u.Parts = "read", nil }), true},
+		"a keypad to read":          {with(slab(), func(u *Unit) { u.Access, u.Kind = "read", "keypad" }), false},
 	} {
 		if got := c.u.Shown(); got != c.want {
 			t.Errorf("%s: %v", name, got)
@@ -166,7 +168,9 @@ func TestShown(t *testing.T) {
 }
 
 func TestUnitSurvivesItsFile(t *testing.T) {
-	for _, u := range []Unit{comet("logo", "wheel", "strip"), slab()} {
+	reads := comet("logo", "wheel")
+	reads.Access, reads.Wireless, reads.SoftwareStays, reads.Parts = "read", true, true, nil
+	for _, u := range []Unit{comet("logo", "wheel", "strip"), slab(), reads} {
 		text := unitText(t, u)
 		got, err := DecodeUnit([]byte(text), u.ID)
 		if err != nil || !reflect.DeepEqual(got, u) {
@@ -196,6 +200,9 @@ func TestLoadUnitsLeavesOutTheRest(t *testing.T) {
 	}
 	reads := comet("logo", "wheel")
 	reads.ID, reads.Access = "acme-reader", "read"
+	keypad := slab()
+	keypad.Kind = "keypad"
+	putFile(t, dir, "devices/zenith-keypad/settings.toml", unitText(t, keypad))
 	putFile(t, dir, "devices/zenith-slab/settings.toml", unitText(t, slab()))
 	putFile(t, dir, "devices/acme-comet/settings.toml", unitText(t, comet("logo", "wheel")))
 	putFile(t, dir, "devices/acme-reader/settings.toml", unitText(t, reads))
@@ -203,7 +210,7 @@ func TestLoadUnitsLeavesOutTheRest(t *testing.T) {
 	putFile(t, dir, "devices/x~2/settings.toml", unitText(t, slab()))
 	putFile(t, dir, "devices/kb7/settings.toml", unitText(t, slab()))
 	list, errs := LoadUnits(dir)
-	if !reflect.DeepEqual(list, []Unit{comet("logo", "wheel"), slab()}) {
+	if !reflect.DeepEqual(list, []Unit{comet("logo", "wheel"), reads, slab()}) {
 		t.Errorf("%+v", list)
 	}
 	if len(errs) != 1 || !strings.HasPrefix(errs[0].Error(), "devices/acme-broken/settings.toml: ") {
