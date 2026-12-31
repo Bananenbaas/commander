@@ -46,6 +46,7 @@ type judge struct {
 	heard    time.Duration
 	heardAt  time.Time
 	broke    time.Duration
+	unread   time.Duration
 	isBroken bool
 	faulted  bool
 	held     time.Duration
@@ -295,9 +296,9 @@ func (w *world) shuts() {
 func (w *world) judgeBroken() {
 	j := &w.j
 	if !j.isBroken {
-		j.isBroken, j.broke = true, w.awake()
+		j.isBroken, j.broke, j.unread = true, w.awake(), w.counted()
 	}
-	j.letAll = true
+	w.shuts()
 }
 
 func (w *world) judgeLine(e lineRead) {
@@ -411,7 +412,7 @@ func (w *world) judgeEvent(e Event) {
 	switch data := e.Data.(type) {
 	case Status:
 		if data.State == StateReady {
-			u.open = !u.left && !j.asleep
+			u.open = !u.left && !j.asleep && !j.isBroken
 			return
 		}
 		u.open, j.mustLet = false, e.Unit
@@ -521,6 +522,9 @@ func (w *world) judgeWrite(d writeLine) {
 		if open.id == m.id {
 			a = open
 		}
+	}
+	if r := w.asks[a.who]; r != nil {
+		r.id = m.id
 	}
 	switch m.name {
 	case "save":
@@ -654,6 +658,9 @@ func (w *world) judgeAnswer(d answerTo) {
 		u := w.rust.unit(of.Unit)
 		return u != nil && u.open && u.gen == of.Gen
 	}
+	if errors.Is(d.err, errEnded) {
+		w.judgeUnread(r)
+	}
 	switch a := r.what.(type) {
 	case stopAsked:
 		if d.err != nil {
@@ -674,6 +681,17 @@ func (w *world) judgeAnswer(d answerTo) {
 		}
 		if u := w.j.bound[a.to]; u != nil && !errors.Is(d.err, errEnded) && isOpen(u.of, u.run) {
 			w.finds("%s can't be used, and it is open: %v", a.unit, d.err)
+		}
+	}
+}
+
+func (w *world) judgeUnread(r *request) {
+	if r.id == 0 || r.run != w.runs || w.proc == nil || w.proc.outEnded || w.proc.watched || w.counted()-w.j.unread >= time.Second {
+		return
+	}
+	for _, l := range w.rust.lines {
+		if m, ok := l.(lineRead).m.(answer); ok && m.id == r.id {
+			w.finds("the answer to call %d is there, and the caller hears that the connection has ended", r.id)
 		}
 	}
 }
@@ -718,7 +736,7 @@ func (w *world) judgeTime(now time.Duration) {
 	}
 	switch {
 	case j.isBroken:
-		if now > max(j.broke+lastWords, j.busy)+slack {
+		if now > max(max(j.broke, j.woke)+time.Second+lastWords, j.busy)+slack {
 			w.finds("not ended %v after the connection broke", now-j.broke)
 		}
 	case j.stopped:

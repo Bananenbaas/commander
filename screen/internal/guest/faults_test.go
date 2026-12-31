@@ -263,6 +263,48 @@ func TestAPingFromBeforeASaveDoesNotEndItsTime(t *testing.T) {
 	}
 }
 
+func (p *play) cannotWrite() {
+	p.Helper()
+	p.written = true
+	p.happens(lineWritten{inRun{p.run}, errors.New("the pipe is being closed")})
+}
+
+func TestWhatTheProgramWroteBeforeItEndedIsReadFirst(t *testing.T) {
+	p := inPlay(t)
+	save := p.saves(3 * time.Minute)
+	id := p.last("save")
+	p.says(pressLine("u4", 1, 3, 5, true))
+	p.did, p.blocked = nil, true
+	other := p.asksCall("read", u4, Nothing{}, time.Minute)
+	p.cannotWrite()
+	p.want("the keys", "send read", "release u4")
+	p.wantAnswer(p.asksCall("read", u4, Nothing{}, 0), "read: "+errEnded.Error())
+	p.passes(500 * time.Millisecond)
+	p.says(pressLine("u4", 1, 4, 6, true))
+	p.says(statusLine("u4", 1, 5, StateReady))
+	p.says(pressLine("u4", 1, 6, 6, true))
+	p.wantNo("a press after that", "u4 6 true", "end")
+	p.says(fmt.Sprintf(`{"id":%d,"result":{"outcome":"stored"}}`, id))
+	p.wantAnswer(save, "yes")
+	p.wantAnswer(other, "nothing yet")
+	p.breaks()
+	p.has("the end of what it wrote", "now stopping")
+	p.wantAnswer(other, "read: "+errEnded.Error())
+	if p.c.says.Cause != CauseEnded {
+		t.Errorf("%+v", p.c.says)
+	}
+}
+
+func TestAProgramThatClosesOnlyItsInputIsEndedAfterASecond(t *testing.T) {
+	p := inPlay(t)
+	p.blocked = true
+	p.asksCall("read", u4, Nothing{}, 0)
+	p.cannotWrite()
+	if at := p.endedAt(time.Hour); at != 1100*time.Millisecond {
+		t.Errorf("ended at %v", at)
+	}
+}
+
 func TestAUseOfAnOldProgramChangesNothing(t *testing.T) {
 	p := inPlay(t)
 	old := p.run

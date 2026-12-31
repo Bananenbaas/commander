@@ -174,10 +174,10 @@ func (r *rest) over() bool {
 	return !r.asleep
 }
 
-func (h *holding) stop() {
+func (h *holding) stop(why string) {
 	if !h.stopped {
 		h.stopped = true
-		h.shut("the program is told to stop")
+		h.shut(why)
 	}
 }
 

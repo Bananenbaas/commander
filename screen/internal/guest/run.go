@@ -15,6 +15,7 @@ const (
 	endWait       = 2 * time.Second
 	endAgain      = time.Hour
 	lastWords     = 100 * time.Millisecond
+	lastLines     = time.Second
 	pingEvery     = 5 * time.Second
 	pingEveryHeld = time.Second
 	lateMost      = 2
@@ -46,13 +47,15 @@ type run struct {
 	stop  bool
 	why   Why
 
-	broken  error
-	faulted bool
-	quiet   bool
-	watched bool
-	slow    bool
-	freed   bool
-	fence   int
+	broken   error
+	unsent   error
+	unsentAt time.Time
+	faulted  bool
+	quiet    bool
+	watched  bool
+	slow     bool
+	freed    bool
+	fence    int
 
 	line   line
 	writes writing
@@ -74,11 +77,13 @@ func newRun(n runNo, now time.Time) *run {
 
 func (r *run) enters(s stage, now time.Time) { r.stage, r.since, r.due = s, now, time.Time{} }
 
-func (r *run) answers() bool { return r.broken == nil && (r.faulted || r.ping.late < lateMost) }
+func (r *run) sends() bool { return r.broken == nil && r.unsent == nil }
+
+func (r *run) answers() bool { return r.sends() && (r.faulted || r.ping.late < lateMost) }
 
 func (r *run) until() time.Time { return r.writes.until(r.answers()) }
 
-func (r *run) talks() bool { return r.stage >= running && r.stage < ending && r.broken == nil }
+func (r *run) talks() bool { return r.stage >= running && r.stage < ending && r.sends() }
 
 func (c *core) inRun(what happened) {
 	r := c.run
@@ -115,6 +120,12 @@ func (c *core) nextInRun(j *job) {
 	r := c.run
 	c.nextCall(j)
 	c.nextUse(j)
+	if r.unsent != nil && r.broken == nil {
+		j.offer(r.unsentAt.Add(lastLines), (*core).readsNoMore, 0)
+		if r.stage < ending {
+			return
+		}
+	}
 	switch r.stage {
 	case running:
 		if r.ping.late >= lateMost {
@@ -177,7 +188,7 @@ func (c *core) nextPing(j *job) {
 func (c *core) pings(int) {
 	r := c.run
 	r.ping.asked = c.now
-	if r.broken != nil || r.line.closing {
+	if !r.sends() || r.line.closing {
 		return
 	}
 	id, err := c.ask(ask{name: "ping", args: Nothing{}})
@@ -271,7 +282,7 @@ func (c *core) stopRun(why Why) {
 	case r.stage == starting:
 		return
 	}
-	c.keys.stop()
+	c.keys.stop("the program is told to stop")
 	c.noMoreSaves()
 	for _, u := range r.uses {
 		c.usedStops(u)
@@ -328,7 +339,7 @@ func (c *core) endBegins(cause Cause) {
 	c.sleepersEnd(errEnded)
 	c.noMoreSaves()
 	c.becomes(Now{Phase: module.Stopping, Cause: cause})
-	if r.broken == nil && !r.line.closing && r.until().After(c.now) {
+	if r.sends() && !r.line.closing && r.until().After(c.now) {
 		c.asksReleases()
 	}
 	c.saysThatItWaits()
@@ -351,6 +362,18 @@ func (c *core) isSlow() {
 		c.becomesIn(u, Status{State: StateStillStopping})
 	}
 }
+
+func (c *core) sendsNoMore(err error) {
+	r := c.run
+	if !r.sends() {
+		return
+	}
+	r.unsent, r.unsentAt = err, c.now
+	c.note("devices: nothing can be written anymore: %v", err)
+	c.keys.stop("nothing can be written anymore")
+}
+
+func (c *core) readsNoMore(int) { c.breaks(c.run.unsent) }
 
 func (c *core) breaks(err error) {
 	r := c.run

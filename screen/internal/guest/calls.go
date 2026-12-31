@@ -128,7 +128,7 @@ func (c *core) calls(w callAsked) {
 func (c *core) mayAsk(a ask) error {
 	r := c.run
 	switch {
-	case r.broken != nil || r.line.closing:
+	case !r.sends() || r.line.closing:
 		return errEnded
 	case a.name == "save" && r.writes.ends:
 		return failure(CodeStopping, "the program is told to stop")
@@ -173,7 +173,7 @@ func (c *core) queues(o outgoing) {
 func (c *core) writes() {
 	r := c.run
 	l := &r.line
-	if r.broken != nil || l.writing || len(l.queue) == 0 {
+	if !r.sends() || l.writing || len(l.queue) == 0 {
 		return
 	}
 	o := l.queue[0]
@@ -211,7 +211,7 @@ func (c *core) isWritten(err error) {
 	c.saysThatItWaits()
 	r.line.writing = false
 	if err != nil {
-		c.breaks(fmt.Errorf("writing: %w", err))
+		c.sendsNoMore(err)
 		return
 	}
 	c.writes()
@@ -452,7 +452,7 @@ func (c *core) serves(m call) {
 	r := c.run
 	piece, ok := m.args.(Piece)
 	switch {
-	case r.broken != nil:
+	case !r.sends():
 	case !ok || !c.o.keeps:
 		c.replies(failed(m.id, failure(CodeNotAllowed, string(m.name)+" isn't possible now")))
 	case r.theirs[m.of.Unit] >= maxOpenCalls:
@@ -485,7 +485,7 @@ func failed(id Count, err error) answer {
 
 func (c *core) replies(a answer) {
 	r := c.run
-	if r.broken != nil || r.line.closing {
+	if !r.sends() || r.line.closing {
 		return
 	}
 	text, err := c.o.encode(a, fromGo)

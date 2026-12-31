@@ -50,7 +50,7 @@ func (h *handled) happens(t *testing.T, what string) {
 	case "sleep_next":
 		h.sleeps()
 	case "stop_next":
-		h.stop()
+		h.stop("a stop")
 	case "ping_late":
 		h.letGoOfWhatIsDown("the program is late")
 	case "process_ended":
