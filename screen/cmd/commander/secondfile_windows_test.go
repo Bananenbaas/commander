@@ -102,7 +102,7 @@ func TestWhenAnOldSecondFileGoes(t *testing.T) {
 			}
 			if c.noteOld {
 				write(t, b.exe+".old", "old")
-				if err := appdata.SaveUpdateFiles("", b.exe+".old"); err != nil {
+				if err := appdata.SaveUpdateFiles(appdata.UpdateFiles{Old: b.exe + ".old"}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -135,7 +135,7 @@ func TestAnOldSecondFileStaysWhileTheOldCommanderIsThere(t *testing.T) {
 	write(t, old, "old")
 	write(t, b.at(oldSecond), oldProgram)
 	noteSecond(t, b.at(oldSecond))
-	if err := appdata.SaveUpdateFiles("", old); err != nil {
+	if err := appdata.SaveUpdateFiles(appdata.UpdateFiles{Old: old}); err != nil {
 		t.Fatal(err)
 	}
 	name, err := windows.UTF16PtrFromString(old)
@@ -168,7 +168,7 @@ func TestTheOldProgramOfAnotherFolderHoldsNothingUp(t *testing.T) {
 	write(t, other, "other")
 	write(t, b.at(oldSecond), oldProgram)
 	noteSecond(t, b.at(oldSecond))
-	if err := appdata.SaveUpdateFiles("", other); err != nil {
+	if err := appdata.SaveUpdateFiles(appdata.UpdateFiles{Old: other}); err != nil {
 		t.Fatal(err)
 	}
 	b.start(t, t.Context(), startArgs{})

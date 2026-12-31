@@ -22,7 +22,7 @@ func TestDevicesFiles(t *testing.T) {
 	if got, err := LoadDevicesFiles(); err != nil || len(got) != 0 {
 		t.Fatalf("without settings: %q, %v", got, err)
 	}
-	if err := errors.Join(SaveUpdateFiles("a", "b"), SaveDevices([]string{"kb7"}, nil, nil)); err != nil {
+	if err := errors.Join(SaveUpdateFiles(UpdateFiles{New: "a", Old: "b"}), SaveDevices([]string{"kb7"}, nil, nil)); err != nil {
 		t.Fatal(err)
 	}
 	want := []DevicesFile{{`D:\My games\commander-devices-0.5.0.exe`, "0a1b"}, {`C:\Commander\commander-devices-0.5.0.exe.new-7`, ""}}
@@ -40,8 +40,8 @@ func TestDevicesFiles(t *testing.T) {
 	if err := setDevicesFiles(); err != nil {
 		t.Fatal(err)
 	}
-	if n, o, err := LoadUpdateFiles(); err != nil || n != "a" || o != "b" {
-		t.Errorf("the other notes became %q, %q, %v", n, o, err)
+	if f, err := LoadUpdateFiles(); err != nil || f != (UpdateFiles{New: "a", Old: "b"}) {
+		t.Errorf("the other notes became %q, %v", f, err)
 	}
 	if raw, _ := os.ReadFile(path); strings.Contains(string(raw), "devices_files") {
 		t.Errorf("the key stays:\n%s", raw)

@@ -16,6 +16,10 @@ func openAny(path string) (*os.File, error) {
 	return os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
 }
 
+func openToWrite(path string) (*os.File, error) {
+	return os.OpenFile(path, os.O_WRONLY|syscall.O_NOFOLLOW, 0)
+}
+
 func moveFile(h *Held, to string, isReplacing bool) error {
 	if isReplacing {
 		return os.Rename(h.path, to)

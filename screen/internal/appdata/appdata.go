@@ -97,6 +97,7 @@ type settings struct {
 	UpdateNew              string                       `toml:"update_new,omitempty"`
 	ServiceStarts          map[string]string            `toml:"service_starts,omitempty"`
 	UpdateOld              string                       `toml:"update_old,omitempty"`
+	UpdateOldSum           string                       `toml:"update_old_sum,omitempty"`
 	DevicesFiles           string                       `toml:"devices_files,omitempty"`
 }
 
@@ -166,17 +167,25 @@ func load() (s settings, found bool, err error) {
 	return loadUnlocked()
 }
 
-func loadUnlocked() (s settings, found bool, err error) {
-	path, err := settingsPath()
+func readSettings() (path string, raw []byte, err error) {
+	path, err = settingsPath()
 	if err != nil {
-		return settings{}, false, err
+		return "", nil, err
 	}
-	raw, err := os.ReadFile(path)
+	raw, err = os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return settings{}, false, nil
+		return path, nil, nil
 	}
 	if err != nil {
-		return settings{}, false, fmt.Errorf("reading %s: %w", path, err)
+		return path, nil, fmt.Errorf("reading %s: %w", path, err)
+	}
+	return path, raw, nil
+}
+
+func loadUnlocked() (s settings, found bool, err error) {
+	path, raw, err := readSettings()
+	if err != nil || raw == nil {
+		return settings{}, false, err
 	}
 	if err := toml.Unmarshal(raw, &s); err != nil {
 		return settings{}, true, fmt.Errorf("reading %s: %w", path, err)

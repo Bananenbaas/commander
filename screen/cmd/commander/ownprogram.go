@@ -4,11 +4,13 @@ package main
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"slices"
 	"sync"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/ownfiles"
 	"github.com/Bananenbaas/commander/screen/internal/update"
 )
@@ -31,10 +33,11 @@ type ownProgram struct {
 	isBack   bool
 	from     string
 
-	mu        sync.Mutex
-	unlock    func() error
-	isOnTrial bool
-	wasUp     bool
+	mu         sync.Mutex
+	unlock     func() error
+	isOnTrial  bool
+	isFirstTry bool
+	wasUp      bool
 }
 
 func newOwnProgram(exe string, files updateFiles, logf func(string, ...any)) *ownProgram {
@@ -83,6 +86,7 @@ func (o *ownProgram) left(updatedFrom string) ownfiles.Left {
 	}
 	if left.Old != "" {
 		left.From, left.To = updatedFrom, version
+		left.IsFirst = updatedFrom != ""
 	}
 	return left
 }
@@ -91,6 +95,9 @@ func (o *ownProgram) start(updatedFrom string) ownfiles.Then {
 	left := o.left(updatedFrom)
 	if left == (ownfiles.Left{}) && o.disk.IsClean() {
 		return ownfiles.GoOn
+	}
+	if noted, err := o.files.load(); err == nil {
+		left.KnownSum = noted.OldSum
 	}
 	o.hadFiles = true
 	if !o.lock() {
@@ -104,8 +111,11 @@ func (o *ownProgram) start(updatedFrom string) ownfiles.Then {
 		o.from = j.From
 		o.wasUp = j.State == ownfiles.Up && seen.Exe == ownfiles.New
 		o.isBack = j.State == ownfiles.Undone && seen.Exe == ownfiles.Old && !j.Adopted
+		o.isFirstTry = then == ownfiles.OnTrial && j.State == ownfiles.Made
 		if then == ownfiles.StartOld {
 			o.noteWayBack(seen)
+		} else if o.isFirstTry && j.Adopted && left.Old != "" && left.OldSum == "" {
+			o.note(left.New, j)
 		}
 	}
 	o.isOnTrial = then == ownfiles.OnTrial
@@ -117,7 +127,15 @@ func (o *ownProgram) noteWayBack(seen ownfiles.Seen) {
 	if slices.Contains([]ownfiles.Kind{ownfiles.Other, ownfiles.Unread}, seen.New) {
 		name = seen.Spare
 	}
-	if err := o.files.save(beside(o.disk.Exe, name), beside(o.disk.Exe, seen.Journal.Old)); err != nil {
+	o.note(name, seen.Journal)
+}
+
+func (o *ownProgram) note(newName string, j *ownfiles.Journal) {
+	noted := appdata.UpdateFiles{Old: beside(o.disk.Exe, j.Old), OldSum: j.OldSum}
+	if newName != "" {
+		noted.New = beside(o.disk.Exe, newName)
+	}
+	if err := o.files.save(noted); err != nil {
 		o.logf("the files of an update are not noted: %v", err)
 	}
 }
@@ -141,19 +159,51 @@ func (o *ownProgram) comeUp() (isFirst bool) {
 	if !o.isOnTrial {
 		return false
 	}
-	if _, _, err := o.disk.Run(ownfiles.Ready, ownfiles.Left{}); err != nil {
+	seen, _, err := o.disk.Run(ownfiles.Ready, ownfiles.Left{})
+	if err != nil {
 		o.logf("that Commander came up isn't noted: %v", err)
+		if seen.Trouble != nil {
+			return false
+		}
 		if err := o.disk.Forget(); err != nil {
 			o.logf("the note of the update stays: %v", err)
+			if o.disk.IsPending() {
+				return false
+			}
 		}
 	}
 	o.isOnTrial = false
 	return true
 }
 
+func (o *ownProgram) notStarted(why error) {
+	if o == nil || !errors.Is(why, errSwitching) && !heldByAnother(why) {
+		return
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if !o.isOnTrial || !o.isFirstTry {
+		return
+	}
+	if _, _, err := o.disk.Run(ownfiles.Postponed, ownfiles.Left{}); err != nil {
+		o.logf("this start counts as the first one of the new version: %v", err)
+	}
+	o.isOnTrial = false
+	o.release()
+}
+
 func (o *ownProgram) ended() {
 	if o != nil {
 		o.comeUp()
+	}
+}
+
+func waits(ctx context.Context, wait time.Duration) (isOver bool) {
+	select {
+	case <-ctx.Done():
+		return false
+	case <-time.After(wait):
+		return true
 	}
 }
 
@@ -165,12 +215,21 @@ func (o *ownProgram) settle(ctx context.Context, isUp func()) (isClean bool) {
 		return false
 	}
 	if o.onTrial() {
-		select {
-		case <-ctx.Done():
+		if !waits(ctx, o.trial) {
 			return false
-		case <-time.After(o.trial):
 		}
-		o.wasUp = o.comeUp()
+		for range cleanTries {
+			if o.wasUp = o.comeUp(); !o.onTrial() {
+				break
+			}
+			if !waits(ctx, o.pause) {
+				return false
+			}
+		}
+		if o.onTrial() {
+			o.logf("that Commander came up is noted when it ends")
+			return false
+		}
 	}
 	if o.wasUp {
 		isUp()
@@ -181,10 +240,8 @@ func (o *ownProgram) settle(ctx context.Context, isUp func()) (isClean bool) {
 		if err = o.clean(ownfiles.Clean, ownfiles.Left{}); err == nil {
 			return true
 		}
-		select {
-		case <-ctx.Done():
+		if !waits(ctx, o.pause) {
 			return false
-		case <-time.After(o.pause):
 		}
 	}
 	o.logf("files of an update stay until the next start: %v", err)

@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/ownfiles"
 )
 
@@ -70,6 +71,14 @@ func pretendUpdate(exe, mode string, logf func(string, ...any)) int {
 		return 9
 	}
 	u.disk = ownfiles.NewDisk(exe, logf)
+	oldSum, err := ownfiles.SumOf(exe)
+	if err == nil {
+		err = u.files.save(appdata.UpdateFiles{New: newFile, Old: exe + ".old-5", OldSum: oldSum})
+	}
+	if err != nil {
+		logf("%v", err)
+		return 9
+	}
 	held, err := u.disk.Hold(newFile, sum)
 	if err == nil {
 		err = u.disk.Swap(ownfiles.Journal{From: oldTag, To: newTag, Old: filepath.Base(exe) + ".old-5", New: filepath.Base(newFile), NewSum: sum}, held)

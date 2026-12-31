@@ -16,7 +16,7 @@ func (b *startBench) updateByBeta2(t *testing.T, steps int) (isOver bool) {
 	t.Helper()
 	newFile, oldFile := b.exe+".new", b.exe+".old"
 	for i, step := range []func() error{
-		func() error { return appdata.SaveUpdateFiles(newFile, oldFile) },
+		func() error { return appdata.SaveUpdateFiles(appdata.UpdateFiles{New: newFile, Old: oldFile}) },
 		func() error { return os.WriteFile(newFile, []byte("ne"), 0o755) },
 		func() error { return os.WriteFile(newFile, []byte("new"), 0o755) },
 		func() error { return os.Rename(b.exe, oldFile) },
@@ -84,9 +84,9 @@ func TestTheFirstUpdateFromBeta2(t *testing.T) {
 			if read(t, b.exe) != c.want || len(got) != len(c.beside) || got[".new"] != c.beside[".new"] {
 				t.Errorf("commander.exe holds %q, and beside it is %q", read(t, b.exe), got)
 			}
-			newFile, oldFile, err := appdata.LoadUpdateFiles()
-			if err != nil || (newFile == b.exe+".new") != c.dies || (oldFile == b.exe+".old") != c.dies {
-				t.Errorf("noted %q, %q, %v", newFile, oldFile, err)
+			noted, err := appdata.LoadUpdateFiles()
+			if err != nil || (noted.New == b.exe+".new") != c.dies || (noted.Old == b.exe+".old") != c.dies {
+				t.Errorf("noted %q, %v", noted, err)
 			}
 			if c.dies != (len(started) == 1 && started[0] == "old") {
 				t.Errorf("started %q", started)

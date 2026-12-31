@@ -18,20 +18,24 @@ type Seen struct {
 	Journal       *Journal
 	Exe, Old, New Kind
 	NoLinks       bool
+	IsNoted       bool
+	IsStuck       bool
 	IsUnknown     bool
+	Trouble       error
 	Spare         string
 }
 
 type Moment string
 
 const (
-	Swap   Moment = "swap"
-	Failed Moment = "a swap that failed"
-	Start  Moment = "start"
-	Ready  Moment = "ready"
-	Died   Moment = "died"
-	Clean  Moment = "clean"
-	Setup  Moment = "setup"
+	Swap      Moment = "swap"
+	Failed    Moment = "a swap that failed"
+	Start     Moment = "start"
+	Postponed Moment = "a start that was postponed"
+	Ready     Moment = "ready"
+	Died      Moment = "died"
+	Clean     Moment = "clean"
+	Setup     Moment = "setup"
 )
 
 type Then string
@@ -61,29 +65,35 @@ type Step struct {
 }
 
 func Plan(m Moment, s Seen, exe string) ([]Step, Then) {
-	if s.Journal == nil || s.Exe == Unread {
+	if s.Journal == nil {
 		return nil, GoOn
 	}
 	j := *s.Journal
+	hasWayBack := s.Old == Old && s.IsNoted
 	switch {
 	case m == Swap:
 		return []Step{writing(j, Made), makingRoom(s, exe, j.Old), {Do: Put, From: j.New, To: exe, Sum: j.NewSum}}, GoOn
-	case m == Setup:
-		return cleaning(j), GoOn
-	case s.Exe == None:
-		if s.Old == Old && (m == Died || m == Failed) {
-			return puttingBack(s, exe), StartOld
-		}
-		return nil, GoOn
 	case m == Ready:
-		if s.Exe == New {
+		if s.Exe == New || s.Exe == Unread {
 			return []Step{writing(j, Up)}, GoOn
 		}
 		return nil, GoOn
-	case m == Died:
-		if s.Exe == New && s.Old == Old && j.State != Up {
+	case m == Postponed:
+		if (s.Exe == New || s.Exe == Unread) && j.State == Tried {
+			return []Step{writing(j, Made)}, GoOn
+		}
+		return nil, GoOn
+	case m == Died, m == Failed && (s.Exe == None || s.Exe == Unread):
+		isGone := s.Exe == None || (s.Exe == New || s.Exe == Unread) && j.State != Up
+		if isGone && hasWayBack {
 			return puttingBack(s, exe), StartOld
 		}
+		return nil, GoOn
+	case s.Exe == Unread:
+		return nil, GoOn
+	case m == Setup:
+		return cleaning(j), GoOn
+	case s.Exe == None:
 		return nil, GoOn
 	case s.Exe != New, j.State == Up, s.Old == None, s.Old == Other:
 		return cleaning(j), GoOn
@@ -91,7 +101,7 @@ func Plan(m Moment, s Seen, exe string) ([]Step, Then) {
 		return nil, GoOn
 	case m == Start && j.State == Made:
 		return []Step{writing(j, Tried)}, OnTrial
-	case s.Old == Unread:
+	case !hasWayBack:
 		return nil, OnTrial
 	}
 	return puttingBack(s, exe), StartOld
@@ -103,7 +113,7 @@ func puttingBack(s Seen, exe string) []Step {
 		j.New = s.Spare
 	}
 	steps := []Step{writing(j, Undone)}
-	if s.Exe != None && s.New != New {
+	if s.Exe == New && s.New != New || s.Exe == Unread && s.IsStuck {
 		steps = append(steps, makingRoom(s, exe, j.New))
 	}
 	steps = append(steps, Step{Do: Put, From: j.Old, To: exe, Sum: j.OldSum})
@@ -114,7 +124,7 @@ func puttingBack(s Seen, exe string) []Step {
 }
 
 func makingRoom(s Seen, exe, name string) Step {
-	if s.NoLinks {
+	if s.NoLinks || s.IsStuck {
 		return Step{Do: Aside, From: exe, To: name}
 	}
 	return Step{Do: Link, From: exe, To: name}

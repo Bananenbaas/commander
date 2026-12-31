@@ -20,6 +20,8 @@ func openHeld(path string) (*os.File, error) {
 
 func openAny(path string) (*os.File, error) { return open(path, windows.GENERIC_READ, shareAll) }
 
+func openToWrite(path string) (*os.File, error) { return open(path, windows.GENERIC_WRITE, shareAll) }
+
 func open(path string, access, share uint32) (*os.File, error) {
 	p, err := windows.UTF16PtrFromString(path)
 	if err != nil {
@@ -83,5 +85,5 @@ func isUnknown(err error) bool {
 }
 
 func isBusy(err error) bool {
-	return isAnyOf(err, windows.ERROR_ACCESS_DENIED, windows.ERROR_SHARING_VIOLATION, windows.ERROR_LOCK_VIOLATION)
+	return isAnyOf(err, windows.ERROR_ACCESS_DENIED, windows.ERROR_SHARING_VIOLATION, windows.ERROR_LOCK_VIOLATION, windows.ERROR_VIRUS_INFECTED)
 }

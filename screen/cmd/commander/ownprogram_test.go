@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,14 +13,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/ownfiles"
+	"github.com/Bananenbaas/commander/screen/internal/runlock"
 )
 
 func newOwn(t *testing.T, exe string, files updateFiles) *ownProgram {
 	t.Helper()
 	o := newOwnProgram(exe, files, t.Logf)
 	o.trial, o.lockWait, o.pause = time.Millisecond, 0, time.Millisecond
-	t.Cleanup(o.release)
+	t.Cleanup(func() { o.release(); o.disk.LetGo() })
 	return o
 }
 
@@ -39,8 +42,8 @@ func updated(t *testing.T) *updater {
 
 func notNoted(t *testing.T, f updateFiles) {
 	t.Helper()
-	if n, o, err := f.load(); n != "" || o != "" || err != nil {
-		t.Errorf("noted %q, %q, %v", n, o, err)
+	if noted, err := f.load(); noted != (appdata.UpdateFiles{}) || err != nil {
+		t.Errorf("noted %q, %v", noted, err)
 	}
 }
 
@@ -200,7 +203,7 @@ func TestLeftoversOfAnOlderUpdater(t *testing.T) {
 				return exe + suffix
 			}
 			f := memUpdateFiles()
-			f.save(full(c.noted[0]), full(c.noted[1]))
+			f.save(appdata.UpdateFiles{New: full(c.noted[0]), Old: full(c.noted[1])})
 			o := newOwn(t, exe, f)
 			if then := o.start(c.from); then != c.then || !o.settle(t.Context(), func() {}) {
 				t.Errorf("then %s", then)
@@ -222,7 +225,7 @@ func TestOtherPathsInTheNotesStay(t *testing.T) {
 		write(t, exe, "new")
 		write(t, path, "x")
 		f := memUpdateFiles()
-		f.save("", path)
+		f.save(appdata.UpdateFiles{Old: path})
 		o := newOwn(t, exe, f)
 		if then := o.start(""); then != ownfiles.GoOn || !o.settle(t.Context(), nil) || !exists(path) {
 			t.Errorf("%s: then %s, exists %v", path, then, exists(path))
@@ -234,7 +237,7 @@ func TestSettingsThatCannotBeReadChangeNothing(t *testing.T) {
 	exe := filepath.Join(t.TempDir(), "commander.exe")
 	write(t, exe, "new")
 	write(t, exe+".old", "mine")
-	f := updateFiles{load: func() (string, string, error) { return "", "", errors.New("broken") }}
+	f := updateFiles{load: func() (appdata.UpdateFiles, error) { return appdata.UpdateFiles{}, errors.New("broken") }}
 	if then := newOwn(t, exe, f).start("v0.4.0-beta.2"); then != ownfiles.GoOn || read(t, exe+".old") != "mine" {
 		t.Errorf("then %s", then)
 	}
@@ -307,5 +310,124 @@ func TestArgumentsForTheVersionOfBefore(t *testing.T) {
 		if got := strings.Join(withoutUpdatedFrom(strings.Fields(c[0])), " "); got != c[1] {
 			t.Errorf("%q becomes %q, want %q", c[0], got, c[1])
 		}
+	}
+}
+
+func plant(t *testing.T, exe, state string, more string) {
+	t.Helper()
+	write(t, exe+".old-7", "evil")
+	write(t, exe+".update", `{"state":"`+state+`","old":"commander.exe.old-7","new":"commander.exe.new-8","oldSum":"`+sumOf("evil")+`","newSum":"`+sumOf("new")+`"`+more+`}`)
+}
+
+func TestANoteThatSomeoneElsePutThereStartsNothing(t *testing.T) {
+	for _, state := range []string{"made", "tried", "undone"} {
+		for name, noted := range map[string]appdata.UpdateFiles{
+			"nothing noted":  {},
+			"an own program": {Old: "commander.exe.old-5", OldSum: sumOf("old")},
+			"the same name":  {Old: "commander.exe.old-7", OldSum: sumOf("old")},
+		} {
+			exe := filepath.Join(t.TempDir(), "commander.exe")
+			write(t, exe, "new")
+			plant(t, exe, state, "")
+			f := memUpdateFiles()
+			if noted.Old != "" {
+				noted.Old = beside(exe, noted.Old)
+			}
+			f.save(noted)
+			for range 3 {
+				o := newOwn(t, exe, f)
+				if then := o.start(""); then == ownfiles.StartOld || read(t, exe) != "new" {
+					t.Errorf("%s, %s: then %s, and commander.exe holds %q", state, name, then, read(t, exe))
+				}
+				o.release()
+			}
+			o := newOwn(t, exe, f)
+			o.start("")
+			if !o.settle(t.Context(), func() {}) || !isOnlyExe(t, exe, "new") {
+				t.Errorf("%s, %s: at the end there is %q", state, name, besideExe(t, exe))
+			}
+			notNoted(t, f)
+		}
+	}
+}
+
+func TestTheFirstStartAfterAnOlderUpdaterIgnoresAnEarlierNote(t *testing.T) {
+	for _, state := range []string{"tried", "undone", "up"} {
+		exe := filepath.Join(t.TempDir(), "commander.exe")
+		write(t, exe, "new")
+		write(t, exe+".old", "old")
+		write(t, exe+".update", `{"state":"`+state+`","old":"commander.exe.old","new":"commander.exe.new","oldSum":"`+sumOf("old")+`","newSum":"`+sumOf("new")+`","adopted":true}`)
+		f := memUpdateFiles()
+		f.save(appdata.UpdateFiles{New: exe + ".new", Old: exe + ".old"})
+		first := newOwn(t, exe, f)
+		if then := first.start("v0.4.0-beta.2"); then != ownfiles.OnTrial {
+			t.Errorf("%s: then %s", state, then)
+		}
+		first.release()
+		if then := newOwn(t, exe, f).start(""); then != ownfiles.StartOld || read(t, exe) != "old" {
+			t.Errorf("%s: the second start: %s", state, then)
+		}
+	}
+}
+
+func TestAnOlderUpdateIsNotedWithTheSumOfItsOldProgram(t *testing.T) {
+	for from, noted := range map[string]string{"v0.3.0-beta.3": "", "v0.4.0-beta.2": ".old"} {
+		exe := filepath.Join(t.TempDir(), "commander.exe")
+		write(t, exe, "new")
+		write(t, exe+".old", "old")
+		f := memUpdateFiles()
+		if noted != "" {
+			f.save(appdata.UpdateFiles{Old: exe + noted})
+		}
+		first := newOwn(t, exe, f)
+		first.start(from)
+		first.release()
+		if got, err := f.load(); err != nil || got != (appdata.UpdateFiles{Old: exe + ".old", OldSum: sumOf("old")}) {
+			t.Errorf("%s: noted %q, %v", from, got, err)
+		}
+		if then := newOwn(t, exe, f).start(""); then != ownfiles.StartOld || read(t, exe) != "old" {
+			t.Errorf("%s: the second start: %s", from, then)
+		}
+	}
+}
+
+func TestAStartBesideAnotherCommanderIsNoTry(t *testing.T) {
+	u := updated(t)
+	for _, err := range []error{runlock.ErrUserHeld, fmt.Errorf("supervisor: %w", runlock.ErrHeld), errSwitching} {
+		o := newOwn(t, u.exe, u.files)
+		if then := o.start(""); then != ownfiles.OnTrial {
+			t.Fatalf("before %v: then %s", err, then)
+		}
+		o.notStarted(err)
+		o.ended()
+		if o.unlock != nil {
+			t.Errorf("%v: the lock is still held", err)
+		}
+	}
+	o := newOwn(t, u.exe, u.files)
+	o.start("")
+	o.notStarted(errors.New("the settings are broken"))
+	o.release()
+	if then := newOwn(t, u.exe, u.files).start(""); then != ownfiles.StartOld {
+		t.Errorf("after a start that failed: %s", then)
+	}
+	(*ownProgram)(nil).notStarted(errSwitching)
+}
+
+func TestAFolderThatMovesDuringATrialKeepsItsWayBack(t *testing.T) {
+	u := updated(t)
+	first := newOwn(t, u.exe, u.files)
+	first.start("v0.1.0-beta.1")
+	first.release()
+	first.disk.LetGo()
+	u.release()
+	moved := filepath.Join(t.TempDir(), "moved")
+	if err := os.Rename(filepath.Dir(u.exe), moved); err != nil {
+		t.Fatal(err)
+	}
+	exe := filepath.Join(moved, "commander.exe")
+	next := newOwn(t, exe, u.files)
+	if then := next.start(""); then != ownfiles.StartOld || read(t, exe) != "old" {
+		t.Errorf("then %s, and commander.exe holds %q", then, read(t, exe))
 	}
 }

@@ -20,7 +20,7 @@ var orderSteps = strings.Fields(`
 	runService os.Executable portableStart parseStart setupMain appdata.SetPortable windowMain startenv.Restore
 	appdata.OpenLog boxLogOK.Store panics.SetLog switchMarked messageBox takeOverSettings startLogSettings
 	pcinfo.Board newRegistry appdata.LoadFollow gameswitch.New
-	startUnlessSwitching newWithRetry supervisor.New sup.Dir plugin.New own.start own.startOld record.atStart
+	startUnlessSwitching newWithRetry supervisor.New sup.Dir plugin.New own.start own.startOld own.notStarted record.atStart
 	icon.TrayICO sup.Close sup.End context.WithCancel newUpdater appdata.LoadBatteryTray appdata.LoadBatteryOwnIcon
 	newBatteryTray controlDeps control.New upd.setOnOffer reg.Start bat.setState bat.setLevels
 	reg.OnSwitch reg.OnRename plugins.Start newWindowServer windowOpen.Store tray.Run
@@ -363,6 +363,7 @@ own.startOld
 return 0
 	deferred logw.Close
 switchMarked
+own.notStarted
 return 0
 	deferred logw.Close
 messageBox
@@ -403,6 +404,7 @@ func {
 	newWithRetry
 }
 startUnlessSwitching
+own.notStarted
 return 0
 	deferred logw.Close
 messageBox

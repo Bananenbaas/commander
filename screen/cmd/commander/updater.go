@@ -308,10 +308,11 @@ func (u *updater) install(ctx context.Context, rel update.Release) (restart func
 		}
 	}()
 	disk := ownfiles.NewDisk(u.exe, u.logf)
-	newFile, oldFile, failed := u.files.reserve(disk)
+	made, failed := u.files.reserve(disk)
 	if failed != nil {
 		return fail(failed.text, failed.err)
 	}
+	newFile := made.New
 	ours := true
 	defer func() {
 		if !installed {
@@ -345,8 +346,8 @@ func (u *updater) install(ctx context.Context, rel update.Release) (restart func
 		return fail(updateReason(err), err)
 	}
 	err = disk.Swap(ownfiles.Journal{
-		From: u.current, To: rel.Tag, NewSum: sum,
-		Old: filepath.Base(oldFile), New: filepath.Base(newFile),
+		From: u.current, To: rel.Tag, NewSum: sum, OldSum: made.OldSum,
+		Old: filepath.Base(made.Old), New: filepath.Base(newFile),
 	}, held)
 	if err != nil {
 		u.swapMu.Unlock()
@@ -362,7 +363,7 @@ func (u *updater) install(ctx context.Context, rel update.Release) (restart func
 	if cleared != nil {
 		cleared()
 	}
-	u.logf("Commander %s is in place; the old program is kept as %s", rel.Tag, oldFile)
+	u.logf("Commander %s is in place; the old program is kept as %s", rel.Tag, made.Old)
 	return u.startNew, nil
 }
 

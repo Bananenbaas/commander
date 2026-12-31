@@ -14,8 +14,11 @@ import (
 )
 
 type Left struct {
-	Old, New string
-	From, To string
+	Old, OldSum string
+	New         string
+	From, To    string
+	KnownSum    string
+	IsFirst     bool
 }
 
 type Disk struct {
@@ -23,19 +26,25 @@ type Disk struct {
 	Logf func(string, ...any)
 
 	link            func(from, to string) error
+	create          func(path string) (*os.File, error)
 	replace         func(h *Held, to string) error
 	between         func()
 	noLinks         bool
 	pause, patience time.Duration
 	held            *Held
+	own             Journal
 }
 
 func NewDisk(exe string, logf func(string, ...any)) *Disk {
 	return &Disk{
 		Exe: exe, Logf: logf,
-		link: os.Link, replace: (*Held).replace, between: func() {},
+		link: os.Link, create: createNew, replace: (*Held).replace, between: func() {},
 		pause: 100 * time.Millisecond, patience: 5 * time.Second,
 	}
+}
+
+func createNew(path string) (*os.File, error) {
+	return os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 }
 
 func (d *Disk) name() string { return filepath.Base(d.Exe) }
@@ -97,9 +106,13 @@ func (d *Disk) Swap(j Journal, in *Held) error {
 	if err != nil {
 		return err
 	}
+	if j.OldSum != "" && j.OldSum != sum {
+		return fmt.Errorf("%s: %w", d.Exe, ErrOtherFile)
+	}
 	d.LetGo()
 	d.held = in
 	j.OldSum = sum
+	d.own = j
 	err = d.exchange(func() ([]Step, Then) {
 		return Plan(Swap, Seen{Journal: &j, Exe: Old, New: New, NoLinks: d.noLinks}, d.name())
 	})
@@ -118,11 +131,22 @@ func (d *Disk) Swap(j Journal, in *Held) error {
 func (d *Disk) Run(m Moment, left Left) (Seen, Then, error) {
 	var seen Seen
 	var then Then
-	err := d.exchange(func() (steps []Step, _ Then) {
+	isStuck := false
+	plan := func() (steps []Step, _ Then) {
 		seen = d.look(left)
+		seen.IsStuck = isStuck
 		steps, then = Plan(m, seen, d.name())
 		return steps, then
-	})
+	}
+	err := d.exchange(plan)
+	if err != nil && then == StartOld && seen.Exe == Unread {
+		d.Logf("%s can't be replaced, so it is moved aside: %v", d.name(), err)
+		isStuck = true
+		err = d.exchange(plan)
+	}
+	if m == Ready && seen.Trouble != nil && !errors.Is(seen.Trouble, ErrInTheWay) {
+		err = seen.Trouble
+	}
 	if err != nil && then == StartOld && d.look(left).Exe != Old {
 		then = GoOn
 		if m == Start {
@@ -157,13 +181,14 @@ func (d *Disk) look(left Left) Seen {
 		d.Logf("the note of an update can't be used: %v", err)
 		s.IsUnknown = errors.Is(err, errUnknown)
 		if !s.IsUnknown {
+			s.Trouble = err
 			return s
 		}
 	}
 	if j != nil {
 		s.Exe = d.kind(d.name(), j)
 	}
-	if left.Old != "" && (j == nil || s.Exe == Other) {
+	if left.Old != "" && (j == nil || s.Exe == Other || j.Adopted && left.IsFirst) {
 		if earlier := d.earlier(left); earlier != nil {
 			j = earlier
 			s.Exe = d.kind(d.name(), j)
@@ -173,6 +198,7 @@ func (d *Disk) look(left Left) Seen {
 		return s
 	}
 	s.Journal, s.Old, s.New = j, d.kind(j.Old, j), d.kind(j.New, j)
+	s.IsNoted = j.isWayBack(d.own.Old, d.own.OldSum) || j.isWayBack(left.Old, left.OldSum) || left.KnownSum != "" && left.KnownSum == j.OldSum
 	if s.Spare, err = d.spare(); err != nil {
 		d.Logf("there is no free name for a program: %v", err)
 	}
@@ -190,6 +216,10 @@ func (d *Disk) earlier(left Left) *Journal {
 		if !errors.Is(err, fs.ErrNotExist) {
 			d.Logf("the program of before an update can't be read: %v", err)
 		}
+		return nil
+	}
+	if left.OldSum != "" && left.OldSum != oldSum {
+		d.Logf("%s isn't the program of before an update", left.Old)
 		return nil
 	}
 	newSum, err := d.sum(d.name())
@@ -244,6 +274,10 @@ func (d *Disk) do(steps []Step) error {
 			continue
 		}
 		err = fmt.Errorf("%s %s: %w", s.Do, s.From, err)
+		if s.Do == Write && s.Journal.State == Undone {
+			d.Logf("going back without a note about it: %v", err)
+			continue
+		}
 		if i > 0 && steps[i-1].Do == Aside {
 			err = errors.Join(err, os.Rename(d.at(steps[i-1].To), d.Exe))
 		}

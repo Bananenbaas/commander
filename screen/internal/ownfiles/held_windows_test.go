@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -143,7 +144,7 @@ func TestARunningProgramIsReplacedBothWays(t *testing.T) {
 			if _, then, err := w.disk.Run(Start, Left{}); then != OnTrial || err != nil {
 				t.Fatalf("then %s, %v", then, err)
 			}
-			if _, then, err := w.disk.Run(Start, Left{}); then != StartOld || err != nil {
+			if _, then, err := w.disk.Run(Start, wayBack); then != StartOld || err != nil {
 				t.Fatalf("then %s, %v", then, err)
 			}
 		} else if _, then, err := w.disk.Run(Died, Left{}); then != StartOld || err != nil {
@@ -232,23 +233,16 @@ func TestAWayBackThatFailsLeavesTheNewProgramOnTrial(t *testing.T) {
 	w.put(exeName, "new")
 	w.put(exeName+".old-5", "old")
 	w.journal(Tried)
-	name, err := windows.UTF16PtrFromString(w.at(exeName))
-	if err != nil {
-		t.Fatal(err)
-	}
-	h, err := windows.CreateFile(name, windows.GENERIC_READ, windows.FILE_SHARE_READ, nil, windows.OPEN_EXISTING, 0, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, then, err := w.disk.Run(Start, Left{}); then != OnTrial || err == nil {
+	letGo := w.open(exeName, windows.FILE_SHARE_READ)
+	if _, then, err := w.disk.Run(Start, wayBack); then != OnTrial || err == nil {
 		t.Errorf("then %s, %v", then, err)
 	}
-	windows.CloseHandle(h)
+	letGo()
 	w.disk.LetGo()
 	if w.text(exeName) != "new" || w.text(exeName+".old-5") != "old" {
 		t.Errorf("there is %s", w.names())
 	}
-	if _, then, err := w.disk.Run(Start, Left{}); then != StartOld || err != nil {
+	if _, then, err := w.disk.Run(Start, wayBack); then != StartOld || err != nil {
 		t.Errorf("the next start: then %s, %v", then, err)
 	}
 	w.disk.LetGo()
@@ -325,4 +319,145 @@ func TestARefusalNeverLeavesAMomentWithoutTheProgram(t *testing.T) {
 			}
 		}
 	}
+}
+
+func (w *world) open(name string, share uint32) (letGo func()) {
+	w.t.Helper()
+	path, err := windows.UTF16PtrFromString(w.at(name))
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	h, err := windows.CreateFile(path, windows.GENERIC_READ, share, nil, windows.OPEN_EXISTING, 0, 0)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return sync.OnceFunc(func() { windows.CloseHandle(h) })
+}
+
+func (w *world) block(name string) {
+	w.t.Helper()
+	if out, err := exec.Command("icacls", w.at(name), "/deny", "*S-1-1-0:(RD)").CombinedOutput(); err != nil {
+		w.t.Fatalf("%v: %s", err, out)
+	}
+	if _, err := SumOf(w.at(name)); err == nil {
+		w.t.Fatalf("%s can still be read", name)
+	}
+}
+
+func (w *world) swapped(content string) {
+	w.t.Helper()
+	w.put(exeName+".new-6", content)
+	in, err := Hold(w.at(exeName+".new-6"), sum(content))
+	if err == nil {
+		err = w.disk.Swap(Journal{Old: exeName + ".old-5", New: exeName + ".new-6", NewSum: sum(content)}, in)
+	}
+	w.disk.LetGo()
+	if err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+func TestANewProgramThatWindowsBlocksIsPutAway(t *testing.T) {
+	w := newDisk(t)
+	w.swapped("new")
+	w.block(exeName)
+	if _, then, err := w.disk.Run(Died, Left{}); then != StartOld || err != nil {
+		t.Errorf("then %s, %v", then, err)
+	}
+	w.disk.LetGo()
+	if w.text(exeName) != "old" {
+		t.Fatalf("commander.exe holds %q, and there is %s", w.text(exeName), w.names())
+	}
+	if _, _, err := w.disk.Run(Start, Left{}); err != nil {
+		t.Error(err)
+	}
+	w.check(false)
+}
+
+func TestANewProgramThatRunsAndIsBlockedIsMovedAside(t *testing.T) {
+	w := newDisk(t)
+	oldOne := w.program(exeName, "")
+	newOne := w.program(exeName+".new-6", "new")
+	in, err := Hold(w.at(exeName+".new-6"), newOne)
+	if err == nil {
+		err = w.disk.Swap(Journal{Old: exeName + ".old-5", New: exeName + ".new-6", NewSum: newOne}, in)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.disk.LetGo()
+	end := running(t, w.at(exeName), "stays")
+	w.block(exeName)
+	if _, then, err := w.disk.Run(Died, Left{}); then != StartOld || err != nil {
+		t.Errorf("then %s, %v", then, err)
+	}
+	w.disk.LetGo()
+	if !w.isSum(exeName, oldOne) || !w.exists(exeName+".new-6") {
+		t.Errorf("there is %s", w.names())
+	}
+	end()
+}
+
+func TestABlockedProgramThatIsRemovedInTheMeantime(t *testing.T) {
+	w := newDisk(t)
+	w.swapped("new")
+	tries := 0
+	replace := w.disk.replace
+	w.block(exeName)
+	w.disk.replace = func(h *Held, to string) error {
+		if tries++; tries < 3 {
+			return windows.ERROR_VIRUS_INFECTED
+		}
+		os.Remove(w.at(exeName))
+		return replace(h, to)
+	}
+	_, then, err := w.disk.Run(Died, Left{})
+	w.disk.LetGo()
+	if then != StartOld || err != nil || w.text(exeName) != "old" {
+		t.Errorf("then %s, %v, and commander.exe holds %q", then, err, w.text(exeName))
+	}
+}
+
+func TestAFileThatIsHeldWhenANewVersionIsUp(t *testing.T) {
+	for _, name := range []string{exeName, exeName + ".update"} {
+		w := newDisk(t)
+		w.swapped("new")
+		if _, then, err := w.disk.Run(Start, Left{}); then != OnTrial || err != nil {
+			t.Fatalf("then %s, %v", then, err)
+		}
+		letGo := w.open(name, 0)
+		t.Cleanup(letGo)
+		_, _, err := w.disk.Run(Ready, Left{})
+		letGo()
+		if j, jerr := w.disk.read(); jerr != nil || (j.State == Up) != (err == nil) {
+			t.Errorf("%s is held: Run says %v, and the note %v, %v", name, err, j, jerr)
+		}
+	}
+}
+
+func TestAWrittenOverNoteStaysOne(t *testing.T) {
+	w := newDisk(t)
+	w.swapped("new")
+	w.disk.create = noRoom
+	for _, state := range []State{Tried, Undone, Up, Made, Undone} {
+		j, err := w.disk.read()
+		if err != nil {
+			t.Fatal(err)
+		}
+		j.State = state
+		if err := w.disk.write(*j); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := w.disk.read(); err != nil || *got != *j {
+			t.Errorf("%s: read %v, %v", state, got, err)
+		}
+	}
+	other := Journal{State: Made, Old: exeName + ".old-9", New: exeName + ".new-9", OldSum: oldSum, NewSum: newSum}
+	if err := w.disk.write(other); !errors.Is(err, windows.ERROR_DISK_FULL) {
+		t.Errorf("the note of another update is written over: %v", err)
+	}
+}
+
+func noRoom(path string) (*os.File, error) {
+	return nil, &os.PathError{Op: "open", Path: path, Err: windows.ERROR_DISK_FULL}
 }

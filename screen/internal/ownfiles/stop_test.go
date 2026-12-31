@@ -161,6 +161,7 @@ func (w *world) start() (ended bool) {
 	}
 	w.begins()
 	then := w.run(Start)
+	w.left.IsFirst = false
 	w.trace = append(w.trace, string(then))
 	w.disk.LetGo()
 	switch {
@@ -177,7 +178,7 @@ func (w *world) start() (ended bool) {
 
 func (w *world) update(to string, isWaiting bool) {
 	w.t.Helper()
-	w.left = Left{Old: exeName + ".old-5", New: exeName + ".new-6"}
+	w.left = Left{Old: exeName + ".old-5", OldSum: sum(w.text(exeName)), New: exeName + ".new-6"}
 	w.put(w.left.New, to[:1])
 	w.after("half a download")
 	w.put(w.left.New, to)
@@ -215,6 +216,7 @@ func (w *world) olderUpdate(to string) {
 		}
 		w.after(names[0] + " became " + names[1])
 	}
+	w.left.IsFirst = true
 	w.start()
 }
 
@@ -315,11 +317,20 @@ func TestEveryStop(t *testing.T) {
 }
 
 func TestEveryStopOfAnUpdateByAnOlderVersion(t *testing.T) {
-	for _, good := range []bool{true, false} {
-		t.Run(fmt.Sprintf("good %v", good), func(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		good bool
+		next []string
+	}{
+		{"a good version", true, []string{"bad", "good"}},
+		{"a good version, and the same one again", true, []string{"new"}},
+		{"a version that dies", false, []string{"bad", "good"}},
+		{"a version that dies, and the same one again", false, []string{"new", "good"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
 			root := t.TempDir()
 			eachStop(t, func(at ...int) *world { return newWorld(t, root, at...) }, func(w *world) {
-				w.isOlder, w.good = true, map[string]bool{"new": good, "good": true}
+				w.isOlder, w.good = true, map[string]bool{"new": c.good, "good": true}
 				w.isStopped(func() { w.olderUpdate("new") })
 				if w.text(exeName) == "" {
 					if last := w.trace[len(w.trace)-2]; last != exeName+" became "+exeName+".old" {
@@ -328,21 +339,32 @@ func TestEveryStopOfAnUpdateByAnOlderVersion(t *testing.T) {
 					return
 				}
 				w.settle(false)
-				w.check(good, exeName+".update", exeName+".update.tmp")
+				w.check(c.good, exeName+".update", exeName+".update.tmp")
 				if w.text(exeName) != "old" {
-					w.check(good)
+					w.check(c.good)
 					return
 				}
 				w.stopAt = nil
-				for _, next := range []string{"bad", "good"} {
+				for _, next := range c.next {
+					w.trace = nil
 					w.olderUpdate(next)
+					first := slices.IndexFunc(w.trace, func(what string) bool {
+						return slices.Contains([]Then{GoOn, OnTrial, StartOld}, Then(what))
+					})
+					if first < 0 || w.trace[first] != string(OnTrial) {
+						t.Errorf("the next update, to a %s one, isn't tried: %q", next, w.trace)
+					}
 					w.settle(false)
-					if got, want := w.text(exeName), map[string]string{"bad": "old", "good": "good"}[next]; got != want {
+					want := next
+					if !w.good[next] {
+						want = "old"
+					}
+					if got := w.text(exeName); got != want {
 						t.Errorf("after the next update, to a %s one, commander.exe holds %q", next, got)
 					}
 				}
 				if names := w.names(); names != "commander.exe commander.exe.new.jpg commander.exe.old-3" {
-					t.Errorf("after two more updates: %s", names)
+					t.Errorf("after more updates: %s", names)
 				}
 			})
 		})

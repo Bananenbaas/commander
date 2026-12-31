@@ -18,6 +18,8 @@ func newDisk(t *testing.T) *world {
 	return w
 }
 
+var wayBack = Left{Old: exeName + ".old-5", OldSum: oldSum, New: exeName + ".new-6"}
+
 func (w *world) journal(state State) {
 	w.t.Helper()
 	text, err := json.Marshal(Journal{State: state, Old: exeName + ".old-5", New: exeName + ".new-6", OldSum: oldSum, NewSum: newSum})
@@ -246,5 +248,71 @@ func TestIsPending(t *testing.T) {
 	w.put(exeName+".update", "someone's list")
 	if !w.disk.IsClean() {
 		t.Error("a file of someone else counts as a note")
+	}
+}
+
+func TestAFullDriveKeepsNobodyWithAProgramThatDies(t *testing.T) {
+	full := func(path string) (*os.File, error) { return nil, errors.New("the drive is full") }
+	for _, state := range []State{Made, Tried} {
+		w := newDisk(t)
+		w.put(exeName, "new")
+		w.put(exeName+".old-5", "old")
+		w.journal(state)
+		w.disk.create = full
+		starts, then := 0, OnTrial
+		for ; then == OnTrial && starts < 3; starts++ {
+			_, then, _ = w.disk.Run(Start, wayBack)
+			w.disk.LetGo()
+		}
+		if want := map[State]int{Made: 2, Tried: 1}[state]; starts != want || w.text(exeName) != "old" {
+			t.Errorf("%s: after %d starts commander.exe holds %q", state, starts, w.text(exeName))
+		}
+	}
+}
+
+func TestAWayBackNeedsNoNote(t *testing.T) {
+	w := newDisk(t)
+	w.put(exeName, "new")
+	w.put(exeName+".old-5", "old")
+	w.journal(Tried)
+	w.disk.create = func(string) (*os.File, error) {
+		os.Remove(w.at(exeName + ".update"))
+		return nil, errors.New("the drive is gone for notes")
+	}
+	_, then, err := w.disk.Run(Died, wayBack)
+	w.disk.LetGo()
+	if then != StartOld || err != nil || w.text(exeName) != "old" {
+		t.Errorf("then %s, %v, and commander.exe holds %q", then, err, w.text(exeName))
+	}
+}
+
+func TestOnlyTheNotedOldProgramIsPutBack(t *testing.T) {
+	for name, left := range map[string]Left{
+		"nothing noted": {},
+		"another name":  {Old: exeName + ".old-6", OldSum: oldSum},
+		"another sum":   {Old: exeName + ".old-5", OldSum: newSum},
+	} {
+		for _, m := range []Moment{Start, Died} {
+			for _, state := range []State{Tried, Undone} {
+				w := newDisk(t)
+				w.put(exeName, "new")
+				w.put(exeName+".old-5", "old")
+				w.journal(state)
+				if _, then, err := w.disk.Run(m, left); then == StartOld || err != nil || w.text(exeName) != "new" {
+					t.Errorf("%s, %s, %s: then %s, %v, and commander.exe holds %q", name, m, state, then, err, w.text(exeName))
+				}
+			}
+		}
+	}
+}
+
+func TestAnUpdateWhoseNoteIsGoneTakesOnlyTheNotedProgram(t *testing.T) {
+	for content, want := range map[string]Then{"old": OnTrial, "evil": GoOn} {
+		w := newDisk(t)
+		w.put(exeName, "new")
+		w.put(exeName+".old-5", content)
+		if _, then, err := w.disk.Run(Start, wayBack); then != want || err != nil || w.text(exeName+".old-5") != content {
+			t.Errorf("%s: then %s, %v, %s", content, then, err, w.names())
+		}
 	}
 }

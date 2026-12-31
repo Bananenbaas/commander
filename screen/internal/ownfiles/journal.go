@@ -66,6 +66,14 @@ func (j *Journal) isGood(exe string) bool {
 		isNamed(j.Old, OldSuffix) && isNamed(j.New, NewSuffix) && isSum(j.OldSum) && isSum(j.NewSum)
 }
 
+func (j *Journal) isWayBack(name, sum string) bool {
+	return name != "" && strings.EqualFold(j.Old, name) && (sum == "" || j.OldSum == sum)
+}
+
+func (j *Journal) isSameUpdate(as Journal) bool {
+	return j.isWayBack(as.Old, as.OldSum) && j.NewSum == as.NewSum
+}
+
 func isOurs(content []byte) bool {
 	return len(bytes.Trim(content, "\x00")) == 0 || bytes.HasPrefix(content, []byte(journalStart))
 }
@@ -99,6 +107,10 @@ func (d *Disk) read() (*Journal, error) {
 	if err != nil || !isThere {
 		return nil, err
 	}
+	return d.journalIn(content)
+}
+
+func (d *Disk) journalIn(content []byte) (*Journal, error) {
 	var j Journal
 	if err := json.Unmarshal(content, &j); err != nil || !j.isGood(d.name()) {
 		return nil, fmt.Errorf("%w: %q", errUnknown, content)
@@ -111,18 +123,32 @@ func (d *Disk) write(j Journal) error {
 	if err != nil {
 		return err
 	}
-	name, draft := d.name()+journalSuffix, d.name()+draftSuffix
-	if _, _, err := d.ours(name); err != nil {
-		return err
-	}
-	if err := d.discard(draft); err != nil {
-		return err
-	}
-	f, err := os.OpenFile(d.at(draft), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	text = append(text, '\n')
+	content, isThere, err := d.ours(d.name() + journalSuffix)
 	if err != nil {
 		return err
 	}
-	_, err = f.Write(append(text, '\n'))
+	err = d.replaceNote(text)
+	if err == nil || !isThere {
+		return err
+	}
+	if was, _ := d.journalIn(content); was == nil || !was.isSameUpdate(j) {
+		return err
+	}
+	d.Logf("the note about the update is written over in its place, because there can't be a new one: %v", err)
+	return d.overwriteNote(text, len(content))
+}
+
+func (d *Disk) replaceNote(text []byte) error {
+	name, draft := d.name()+journalSuffix, d.name()+draftSuffix
+	if err := d.discard(draft); err != nil {
+		return err
+	}
+	f, err := d.create(d.at(draft))
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(text)
 	if err == nil {
 		err = f.Sync()
 	}
@@ -135,6 +161,21 @@ func (d *Disk) write(j Journal) error {
 		os.Remove(d.at(draft))
 	}
 	return err
+}
+
+func (d *Disk) overwriteNote(text []byte, size int) error {
+	if n := size - len(text); n > 0 {
+		text = append(text, bytes.Repeat([]byte(" "), n)...)
+	}
+	f, err := regular(d.at(d.name()+journalSuffix), openToWrite)
+	if err != nil {
+		return err
+	}
+	_, err = f.WriteAt(text, 0)
+	if err == nil {
+		err = f.Sync()
+	}
+	return errors.Join(err, f.Close())
 }
 
 func (d *Disk) discard(name string) error {

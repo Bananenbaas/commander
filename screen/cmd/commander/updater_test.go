@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/ownfiles"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
@@ -577,32 +578,32 @@ func TestInstallNotesItsFiles(t *testing.T) {
 	stale := u.exe + ".new-7"
 	write(t, stale, "stale")
 	write(t, u.exe+".old", "mine")
-	if err := u.files.save(stale, ""); err != nil {
+	if err := u.files.save(appdata.UpdateFiles{New: stale}); err != nil {
 		t.Fatal(err)
 	}
-	var newDuring, oldDuring string
+	var during appdata.UpdateFiles
 	fetch := u.download
 	u.download = func(ctx context.Context, rel update.Release, dst string) (update.Downloaded, error) {
-		newDuring, oldDuring, _ = u.files.load()
+		during, _ = u.files.load()
 		return fetch(ctx, rel, dst)
 	}
 	if restart, err := u.install(context.Background(), beta2()); err != nil || restart == nil {
 		t.Fatalf("install = %v, %v", restart != nil, err)
 	}
-	if !madeByUpdate(u.exe, newDuring, newSuffix) || !madeByUpdate(u.exe, oldDuring, oldSuffix) || newDuring == stale || oldDuring == u.exe+".old" {
-		t.Errorf("noted before the download: %q, %q", newDuring, oldDuring)
+	if !madeByUpdate(u.exe, during.New, newSuffix) || !madeByUpdate(u.exe, during.Old, oldSuffix) || during.New == stale || during.Old == u.exe+".old" || during.OldSum != sumOf("old") {
+		t.Errorf("noted before the download: %q", during)
 	}
 	if exists(stale) {
 		t.Error("the file of an earlier update stays")
 	}
-	if read(t, oldDuring) != "old" || read(t, u.exe+".old") != "mine" {
+	if read(t, during.Old) != "old" || read(t, u.exe+".old") != "mine" {
 		t.Error("the old program is not where it was noted")
 	}
 }
 
 func TestInstallFailsWithoutANote(t *testing.T) {
 	u, f := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
-	u.files.save = func(string, string) error { return errors.New("disk full") }
+	u.files.save = func(appdata.UpdateFiles) error { return errors.New("disk full") }
 	if _, err := u.install(context.Background(), beta2()); err == nil || err.Error() != "Commander can't save its settings." {
 		t.Errorf("install = %v", err)
 	}
@@ -619,9 +620,7 @@ func TestFailedInstallLeavesNoNote(t *testing.T) {
 	if _, err := u.install(context.Background(), beta2()); err == nil {
 		t.Fatal("installed")
 	}
-	if n, o, _ := u.files.load(); n != "" || o != "" {
-		t.Errorf("noted %q, %q", n, o)
-	}
+	notNoted(t, u.files)
 }
 
 func TestFailedInstallNotesADownloadThatStays(t *testing.T) {
@@ -638,8 +637,8 @@ func TestFailedInstallNotesADownloadThatStays(t *testing.T) {
 	if _, err := u.install(context.Background(), beta2()); err == nil || err.Error() != logReason {
 		t.Fatalf("install = %v, want %q alone", err, logReason)
 	}
-	if n, o, _ := u.files.load(); n != left || o != "" {
-		t.Errorf("noted %q, %q; want %q alone", n, o, left)
+	if noted, _ := u.files.load(); noted != (appdata.UpdateFiles{New: left}) {
+		t.Errorf("noted %q; want %q alone", noted, left)
 	}
 	if !slices.ContainsFunc(f.logs, func(line string) bool { return strings.Contains(line, "not removed") }) {
 		t.Errorf("the log doesn't say that the download stays: %q", f.logs)
@@ -651,8 +650,8 @@ func TestFailedInstallNotesADownloadThatStays(t *testing.T) {
 	if then := o.start(""); then != ownfiles.GoOn || !o.settle(t.Context(), nil) {
 		t.Errorf("the next start: %s", then)
 	}
-	if n, _, _ := u.files.load(); exists(left) || n != "" {
-		t.Errorf("after the next start: exists %v, noted %q", exists(left), n)
+	if noted, _ := u.files.load(); exists(left) || noted.New != "" {
+		t.Errorf("after the next start: exists %v, noted %q", exists(left), noted)
 	}
 }
 
@@ -665,8 +664,8 @@ func TestFailedInstallRemovesAHalfDownload(t *testing.T) {
 	if _, err := u.install(context.Background(), beta2()); err == nil {
 		t.Fatal("installed")
 	}
-	if n, _, _ := u.files.load(); !isOnlyExe(t, u.exe, "old") || n != "" {
-		t.Errorf("there is %q, noted %q", besideExe(t, u.exe), n)
+	if noted, _ := u.files.load(); !isOnlyExe(t, u.exe, "old") || noted.New != "" {
+		t.Errorf("there is %q, noted %q", besideExe(t, u.exe), noted)
 	}
 }
 
@@ -680,8 +679,8 @@ func TestFailedInstallKeepsAFileThatCameInBetween(t *testing.T) {
 	if _, err := u.install(context.Background(), beta2()); err == nil {
 		t.Fatal("installed")
 	}
-	if n, _, _ := u.files.load(); besideExe(t, u.exe)[".new-n"] != "mine" || n != "" {
-		t.Errorf("there is %q, noted %q", besideExe(t, u.exe), n)
+	if noted, _ := u.files.load(); besideExe(t, u.exe)[".new-n"] != "mine" || noted.New != "" {
+		t.Errorf("there is %q, noted %q", besideExe(t, u.exe), noted)
 	}
 }
 

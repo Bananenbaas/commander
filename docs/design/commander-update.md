@@ -90,8 +90,9 @@ The file names below stand for the running executable's real path as
 `os.Executable` gives it, whatever the user named it (`commander.exe`,
 `commander-windows-amd64.exe`, ...): `<exe>`, `<exe>.new-<n>`, `<exe>.old-<n>`. The
 downloaded asset's own name is not used on disk. `<n>` is a random number whose name is
-free. The update notes both paths in Commander's settings (`update_new`, `update_old`) before the
-download; without that note it doesn't start.
+free. The update notes both paths and the SHA-256 of `<exe>` in Commander's settings (`update_new`,
+`update_old`, `update_old_sum`) before the download; without that note it doesn't start. Only a
+program with that SHA-256 is ever put back.
 
 1. Confirm with the user. The question is a task dialog
    (`TaskDialogIndirect`, Common Controls 6 from the manifest) titled

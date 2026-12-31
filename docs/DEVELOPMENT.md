@@ -876,8 +876,9 @@ text: the body of the notification shown for it is also the error that
 same words after "Could not install the update".
 
 Commander and the Setup delete only files Commander made. An update notes the
-paths of its download and of the old program in the settings (`update_new`,
-`update_old`; `updateFiles` in `cmd/commander/swap.go`) before it makes them, and
+paths of its download and of the old program, and the SHA-256 of that program, in the
+settings (`update_new`, `update_old`, `update_old_sum`; `updateFiles` in
+`cmd/commander/swap.go`) before it makes them, and
 puts a random number in both names (`commander.exe.old-41822`), so a user's own
 `commander.exe.old` stays. The next start and the uninstaller remove what is
 noted, and only when it is next to the program and has such a name. A failed
@@ -891,7 +892,9 @@ ended normally after the icon came. Until then the old program stays beside it, 
 second note, `commander.exe.update`, says how far the update is
 ([`code/ownfiles.md`](code/ownfiles.md)). The old Commander waits for at most 60 s. When the
 new one ends before it is up, the old one puts itself back and starts. When nobody
-waited, the next start of the new version does that. So a version that crashes
+waited, the next start of the new version does that, for the account that did the update:
+only a program whose SHA-256 is in the settings is put back, because anybody
+who can add files to the folder can add a note too. So a version that crashes
 at every start is gone after its second start at the latest. A power cut or a kill during
 the first start also brings the old version back.
 

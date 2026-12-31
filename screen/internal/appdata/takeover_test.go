@@ -86,6 +86,7 @@ func hostileSettings(t *testing.T) settings {
 		ServiceStarts:          map[string]string{"example": "manual"},
 		UpdateNew:              `C:\elsewhere\file.new`,
 		UpdateOld:              `C:\elsewhere\file.old`,
+		UpdateOldSum:           "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
 		DevicesFiles:           `C:\elsewhere\commander-devices-0.5.0.exe`,
 	}
 	v := reflect.ValueOf(s)
@@ -186,6 +187,7 @@ func TestTakeOverPortableKeepsTheCurrentSettings(t *testing.T) {
 		ServiceStarts:          map[string]string{"example": "auto"},
 		UpdateNew:              `C:\Example\Commander\commander.exe.new`,
 		UpdateOld:              `C:\Example\Commander\commander.exe.old`,
+		UpdateOldSum:           "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
 		DevicesFiles:           `C:\Example\Commander\commander-devices-0.5.0.exe`,
 	}
 	home, config, file := portableFile(t)

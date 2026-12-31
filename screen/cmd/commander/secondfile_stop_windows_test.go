@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/secondfile"
 )
 
@@ -75,9 +76,9 @@ func stoppedUpdate() int {
 		notify:   func(string, string, func()) {},
 		logf:     logf,
 		hasLetGo: !strings.Contains(mode, "nobody waits"), upWait: 10 * time.Second, upLook: time.Millisecond,
-		files: updateFiles{load: savedUpdateFiles.load, save: func(newFile, oldFile string) error {
+		files: updateFiles{load: savedUpdateFiles.load, save: func(f appdata.UpdateFiles) error {
 			at()
-			err := savedUpdateFiles.save(newFile, oldFile)
+			err := savedUpdateFiles.save(f)
 			at()
 			return err
 		}},

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/ownfiles"
 	"github.com/Bananenbaas/commander/screen/internal/update"
 )
@@ -20,8 +21,8 @@ const (
 )
 
 type updateFiles struct {
-	load func() (newFile, oldFile string, err error)
-	save func(newFile, oldFile string) error
+	load func() (appdata.UpdateFiles, error)
+	save func(appdata.UpdateFiles) error
 }
 
 func madeByUpdate(exe, path, suffix string) bool {
@@ -47,12 +48,12 @@ func leftoverReason(err error) string {
 }
 
 func (f updateFiles) left(exe string) (left ownfiles.Left, err error) {
-	newFile, oldFile, err := f.load()
-	if madeByUpdate(exe, newFile, newSuffix) {
-		left.New = filepath.Base(newFile)
+	noted, err := f.load()
+	if madeByUpdate(exe, noted.New, newSuffix) {
+		left.New = filepath.Base(noted.New)
 	}
-	if madeByUpdate(exe, oldFile, oldSuffix) {
-		left.Old = filepath.Base(oldFile)
+	if madeByUpdate(exe, noted.Old, oldSuffix) {
+		left.Old, left.OldSum = filepath.Base(noted.Old), noted.OldSum
 	}
 	return left, err
 }
@@ -62,33 +63,36 @@ func (f updateFiles) forget(exe string, isOldUnknown bool) (err error) {
 	if err != nil || left == (ownfiles.Left{}) {
 		return err
 	}
-	newFile, oldFile := "", ""
+	var stays appdata.UpdateFiles
 	if left.New != "" {
 		if err = removeFile(beside(exe, left.New)); err != nil {
-			newFile = beside(exe, left.New)
+			stays.New = beside(exe, left.New)
 		}
 	}
 	if left.Old != "" && isOldUnknown {
 		path := beside(exe, left.Old)
 		if fi, serr := os.Lstat(path); serr == nil && fi.Mode().IsRegular() {
-			_, serr = ownfiles.SumOf(path)
-			oldFile, err = path, errors.Join(err, serr, errOldStays)
+			sum, serr := ownfiles.SumOf(path)
+			if serr != nil || left.OldSum == "" || left.OldSum == sum {
+				stays.Old, stays.OldSum = path, left.OldSum
+				err = errors.Join(err, serr, errOldStays)
+			}
 		}
 	}
-	return errors.Join(err, f.save(newFile, oldFile))
+	return errors.Join(err, f.save(stays))
 }
 
 var errOldStays = errors.New("the program of before an update stays, because it can't be compared with this one")
 
 func beside(exe, name string) string { return filepath.Join(filepath.Dir(exe), name) }
 
-func (f updateFiles) reserve(disk *ownfiles.Disk) (newFile, oldFile string, failed *installError) {
-	inTheWay := func(err error) (string, string, *installError) {
-		return "", "", &installError{text: leftoverReason(err), err: err}
+func (f updateFiles) reserve(disk *ownfiles.Disk) (made appdata.UpdateFiles, failed *installError) {
+	inTheWay := func(err error) (appdata.UpdateFiles, *installError) {
+		return appdata.UpdateFiles{}, &installError{text: leftoverReason(err), err: err}
 	}
 	left, err := f.left(disk.Exe)
 	if err != nil {
-		return "", "", &installError{text: "Commander can't read its settings.", err: err}
+		return appdata.UpdateFiles{}, &installError{text: "Commander can't read its settings.", err: err}
 	}
 	if err := disk.CheckRoom(); err != nil {
 		return inTheWay(err)
@@ -98,18 +102,21 @@ func (f updateFiles) reserve(disk *ownfiles.Disk) (newFile, oldFile string, fail
 		err = f.forget(disk.Exe, seen.Journal == nil)
 	}
 	if err == nil {
-		newFile, err = update.SpareName(disk.Exe + newSuffix)
+		made.New, err = update.SpareName(disk.Exe + newSuffix)
 	}
 	if err == nil {
-		oldFile, err = update.SpareName(disk.Exe + oldSuffix)
+		made.Old, err = update.SpareName(disk.Exe + oldSuffix)
 	}
 	if err != nil {
 		return inTheWay(err)
 	}
-	if err := f.save(newFile, oldFile); err != nil {
-		return "", "", &installError{text: "Commander can't save its settings.", err: err}
+	if made.OldSum, err = ownfiles.SumOf(disk.Exe); err != nil {
+		return appdata.UpdateFiles{}, &installError{text: updateReason(err), err: err}
 	}
-	return newFile, oldFile, nil
+	if err := f.save(made); err != nil {
+		return appdata.UpdateFiles{}, &installError{text: "Commander can't save its settings.", err: err}
+	}
+	return made, nil
 }
 
 func (f updateFiles) dropNew(newFile string, ours bool, logf func(string, ...any)) {
@@ -120,7 +127,7 @@ func (f updateFiles) dropNew(newFile string, ours bool, logf func(string, ...any
 			left = newFile
 		}
 	}
-	if err := f.save(left, ""); err != nil {
+	if err := f.save(appdata.UpdateFiles{New: left}); err != nil {
 		logf("the leftovers of an update are not noted: %v", err)
 	}
 }

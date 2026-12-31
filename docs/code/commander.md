@@ -37,7 +37,9 @@ Updates
 - `updater.watch`: only when every device stopped and the locks are free (`hasLetGo`). Otherwise the new version would wait for this one, and this one for the new version.
 - `lookAtUpdate`: comes before everything else that can fail, so a version that can't read its settings is put back too. It hands the arguments on without `--updated-from`.
 - `ownProgram.settle`: writes `up` 10 s after the icon came, and only then removes the old program and changes the version in the apps list. `ownProgram.ended` writes it at a normal end, before the devices stop, because Windows gives a program little time at the end of a session.
-- `ownProgram.comeUp`: when `up` can't be written, the note goes. With the note `tried` the next start would put a good version away.
+- `ownProgram.comeUp`: when `up` can't be written, the note goes. With the note `tried` the next start would put a good version away. When that fails too, because another program holds the note, the version stays on trial: `settle` tries again, and `ended` once more. Until then it keeps the lock, so no other update begins.
+- `ownProgram.notStarted`: gives the first try back when another Commander runs or is changing its folder. It comes before the message about that, which can stay open for long.
+- `ownProgram.note`: `update_old_sum` decides whether an old program may be put back, see [`ownfiles`](ownfiles.md).
 - `notedNothing`: only versions up to v0.3.0-beta.3 left an old program without a note. For a later one, `<exe>.old` is a file of the user.
 - When the Windows session ends after a swap, the new version isn't started. The next start is its first.
 - `devices`: set with `-X main.devices=<version>:<SHA-256>`. The linker says nothing about a wrong name, so a release searches the finished program for the text.

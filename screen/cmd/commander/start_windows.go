@@ -45,9 +45,14 @@ func (c *commanderRun) lookAtUpdate() (code int, ended bool) {
 	return 0, true
 }
 
+func (c *commanderRun) notStarted(err error) {
+	c.logf("not started: %v", err)
+	c.own.notStarted(err)
+}
+
 func (c *commanderRun) mayStart() (code int, ended bool) {
 	if !c.parsed.restarted && c.switching() {
-		c.logf("not started: %v", errSwitching)
+		c.notStarted(errSwitching)
 		return 0, true
 	}
 
@@ -102,12 +107,13 @@ func (c *commanderRun) startSupervisor() (code int, ended bool) {
 			return supervisor.New(c.dir, opts)
 		}, lockWait, c.parsed.updatedFrom != "" || c.parsed.restarted)
 	})
+	if err != nil {
+		c.notStarted(err)
+	}
 	if errors.Is(err, errSwitching) {
-		c.logf("not started: %v", err)
 		return 0, true
 	}
 	if err != nil {
-		c.logf("not started: %v", err)
 		if msg, ok := heldMessage(err); ok {
 			messageBox(msg, windows.MB_ICONINFORMATION)
 		} else {

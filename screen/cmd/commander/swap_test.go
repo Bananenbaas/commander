@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 )
 
 func write(t *testing.T, path, content string) {
@@ -32,10 +34,10 @@ func exists(path string) bool {
 }
 
 func memUpdateFiles() updateFiles {
-	var newFile, oldFile string
+	var noted appdata.UpdateFiles
 	return updateFiles{
-		load: func() (string, string, error) { return newFile, oldFile, nil },
-		save: func(n, o string) error { newFile, oldFile = n, o; return nil },
+		load: func() (appdata.UpdateFiles, error) { return noted, nil },
+		save: func(f appdata.UpdateFiles) error { noted = f; return nil },
 	}
 }
 
