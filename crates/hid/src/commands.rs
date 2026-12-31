@@ -40,11 +40,19 @@ const RAZER: Maker = Maker {
     changes: &[&[0x0f, 0x02, 0x00, 0x00, 0x08], &[0x0f, 0x03, 0x00, 0x00]],
 };
 
-pub(crate) fn effect(vendor: u16, packet: &Packet) -> Option<Effect> {
+fn maker(vendor: u16) -> Option<&'static Maker> {
     match vendor {
-        0x1532 => RAZER.effect(packet),
+        0x1532 => Some(&RAZER),
         _ => None,
     }
+}
+
+pub(crate) fn is_known(vendor: u16) -> bool {
+    maker(vendor).is_some()
+}
+
+pub(crate) fn effect(vendor: u16, packet: &Packet) -> Option<Effect> {
+    maker(vendor)?.effect(packet)
 }
 
 impl Maker {
@@ -137,6 +145,12 @@ mod tests {
         for vendor in (0..=u16::MAX).filter(|&vendor| vendor != RAZER) {
             assert_eq!(effect(vendor, &razer(&[0x00, 0x81])), None);
         }
+    }
+
+    #[test]
+    fn only_a_maker_with_a_list_is_known() {
+        let known: Vec<u16> = (0..=u16::MAX).filter(|&vendor| is_known(vendor)).collect();
+        assert_eq!(known, [RAZER]);
     }
 
     #[test]

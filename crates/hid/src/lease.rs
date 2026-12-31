@@ -50,6 +50,10 @@ pub fn programs_of_this_computer() -> Result<Vec<String>, Failure> {
     ThisComputer.programs()
 }
 
+pub fn everything_of_this_computer() -> Result<Vec<Listed>, Failure> {
+    ThisComputer.list_everything()
+}
+
 impl Devices {
     pub fn of_this_computer() -> Result<Self, NotAlone> {
         static OURS: Mutex<Option<Devices>> = Mutex::new(None);

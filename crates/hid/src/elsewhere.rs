@@ -4,6 +4,13 @@ use crate::border::{Failure, Handle, Held, Listed, NotAlone, Place, Setting, Sys
 
 pub(crate) struct ThisComputer;
 
+#[cfg(not(windows))]
+impl ThisComputer {
+    pub(crate) fn list_everything(&self) -> Result<Vec<Listed>, Failure> {
+        self.list()
+    }
+}
+
 impl System for ThisComputer {
     fn list(&self) -> Result<Vec<Listed>, Failure> {
         Err(Failure::NotSupported)

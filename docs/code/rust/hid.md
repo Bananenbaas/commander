@@ -12,7 +12,11 @@ constructor, so the only way to one is through the three checks of `Checks`:
    vendor, each marked as a question or a change. A vendor without a list has
    nothing open. For the two changes of Razer the list also holds the first
    arguments, so a gate with a mistake still can't store anything in a device or
-   start another effect.
+   start another effect. `Devices::list` opens nothing of a vendor without a list, not
+   even to describe it, and leaves it out: the program makes this list at each USB
+   change, and the other devices on the PC belong to other programs. The numbers come
+   from the path. `everything_of_this_computer` opens them all, and is only for the
+   comparison below.
 2. **The family's gate**: the exact packets. It says which group a packet belongs
    to and which cells light up. A gate that calls a change a group that only
    reads isn't believed.
