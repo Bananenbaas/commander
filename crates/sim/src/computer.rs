@@ -156,12 +156,12 @@ impl System for Computer {
             return Err(Failure::NotAllowed);
         }
         let slow = settings.list_takes_at.filter(|(usb, _)| hangs(*usb));
-        drop(settings);
         let all = (0..).zip(&self.connected);
         let listed = all
             .filter(|(_, one)| wanted.contains(&one.usb()))
             .flat_map(|(number, one): (usize, _)| one.listed(&number.to_string()))
             .collect();
+        drop(settings);
         if let Some((_, time)) = slow {
             let waited = self
                 .changed

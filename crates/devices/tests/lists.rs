@@ -114,10 +114,15 @@ fn a_change_while_a_slow_device_is_listed_is_seen_after_it() {
     });
     mouse.unplug();
     let second = bench.tells_all("devices_changed");
-    for id in [first, second] {
-        assert!(bench.answer(id)["result"].is_object());
+    let (mut answers, mut is_found) = (0, false);
+    while answers < 2 || !is_found {
+        let line = bench.hears();
+        is_found |= line["event"] == "found";
+        if [first, second].iter().any(|id| line["id"] == *id) {
+            assert!(line["result"].is_object(), "{line}");
+            answers += 1;
+        }
     }
-    bench.found();
     bench.later(LISTS_APART);
     bench.gone("u1");
 }
