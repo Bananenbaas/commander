@@ -244,7 +244,7 @@ same way for every brand.
 - `tests/program.rs` starts the real program, but never with a `hello`. Without one it takes
   no name and lists nothing.
 - `examples/pretend.rs` is the same program with the made-up models of `crates/sim/toys/`: a
-  keyboard, a mouse, and a mouse that only reads.
+  keyboard, a mouse, a mouse that only reads, and a controller.
   `cargo test -p devices` builds it, `--test program` alone doesn't:
 
   ```sh
@@ -252,10 +252,12 @@ same way for every brand.
   target/debug/examples/pretend keyboard
   ```
 
-  It takes the names of what is plugged in, `keyboard`, `mouse` and `read_only_mouse`, or
+  It takes the names of what is plugged in, `keyboard`, `mouse`, `read_only_mouse` and `controller`, or
   `--echo`. A line on stdin that starts with `pretend` is for the computer and not for the program:
   `plugged_in` or `unplugged` with a name, `hangs` or `goes_on` with a name,
-  `maker_software_starts`, `maker_software_ends`, and `later` with a number of seconds. It
+  `maker_software_starts`, `maker_software_ends`, and `later` with a number of seconds. The program of the maker
+  is Razer Synapse, or NZXT CAM with `controller` behind the word. `lights_connected` and `lights_disconnected` with one or
+  more numbers from 1 to 6 change what the controller has on its channels, and plug it in again. A line
   counts when it is read, so wait for an answer before it. With `--follow` and a text file, which the test version of [`guestdevices`](../guestdevices.md) uses, each
   finished line in that file is one too, without the word `pretend`. It counts within a moment, also when
   the file isn't there yet. A word that it doesn't know is said on stderr and ends nothing. Like with a real

@@ -59,7 +59,7 @@ func withRealProgram(t *testing.T, names ...string) *real {
 	o.Program = func() (string, string, bool) { return path, hex.EncodeToString(sum[:]), true }
 	o.Version, o.Args = "v0.4.0", append([]string{"--follow", r.file}, names...)
 	o.Plugged = func([]uint16) ([]device.Plugged, error) {
-		return []device.Plugged{{Vendor: 0x1532, Product: keyboard}}, nil
+		return []device.Plugged{{Vendor: 0x1532, Product: keyboard}, {Vendor: 0x1e71, Product: 0xff02}}, nil
 	}
 	r.d = New(o)
 	r.reg.Start(context.Background(), r.host)

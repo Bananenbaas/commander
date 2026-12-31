@@ -25,9 +25,9 @@ func pretendProgram(exe string, portable bool) (pretending, bool) {
 	at := func(name string) string { return filepath.Join(filepath.Dir(exe), name) }
 	return pretending{
 		program: func() (string, string, bool) { return at("commander-devices-pretend.exe"), pretendSum, true },
-		args:    []string{"keyboard", "mouse", "read_only_mouse", "--follow", at("pretend.txt")},
+		args:    []string{"keyboard", "mouse", "read_only_mouse", "controller", "--follow", at("pretend.txt")},
 		plugged: func([]uint16) ([]device.Plugged, error) {
-			return []device.Plugged{{Vendor: 0x1532, Product: 0xff01}, {Vendor: 0x1532, Product: 0xff02}, {Vendor: 0x1532, Product: 0xff03}}, nil
+			return []device.Plugged{{Vendor: 0x1532, Product: 0xff01}, {Vendor: 0x1532, Product: 0xff02}, {Vendor: 0x1532, Product: 0xff03}, {Vendor: 0x1e71, Product: 0xff02}}, nil
 		},
 		follows: func(ctx context.Context, changed func()) {
 			t := time.NewTicker(pretendLook)

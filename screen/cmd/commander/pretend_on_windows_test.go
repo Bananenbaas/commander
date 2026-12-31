@@ -77,7 +77,7 @@ func TestAPretendCommanderReachesNothingReal(t *testing.T) {
 			t.Errorf("without the program: %q, %+v", got, state)
 		}
 	} else {
-		want := []string{"razer-toy-keyboard", "razer-toy-mouse", "razer-toy-read-only-mouse"}
+		want := []string{"nzxt-toy-large-controller", "razer-toy-keyboard", "razer-toy-mouse", "razer-toy-read-only-mouse"}
 		waitFor(t, "the pretend devices are there", func() bool { return slices.Equal(devices(), want) })
 		if len(state.Devices) != len(want) {
 			t.Errorf("more than the pretend devices: %+v", state.Devices)

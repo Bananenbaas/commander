@@ -78,6 +78,8 @@ and again from the look that sees it gone.
 - `opening` and `paused` keep the last trouble, or its notice would blink at every wake.
 - `held` without a reason isn't given as held: the window would name the maker's program without knowing it.
 - `firmware` is remembered per device until the next `ready` without it.
+- `lighting` in a `ready` names the zones with lights connected. It becomes `Read.Lights`, and [`unit`](unit.md#the-link)
+  remembers it.
 
 ## The search
 
@@ -102,8 +104,8 @@ COMMANDER_SEARCH_TIME=1m go test -count=1 -v -run NoOrder ./internal/guestdevice
 
 ## A test version with pretend devices
 
-A `commander.exe` that is built with the tag `pretend` has a Toy Keyboard, a Toy Mouse and a mouse that only reads. It is
-for looking at the window without a Razer device. In PowerShell, from the root of the repository:
+A `commander.exe` that is built with the tag `pretend` has a Toy Keyboard, a Toy Mouse, a mouse that only reads and a Toy Large
+Controller. It is for looking at the window without one of the real devices. In PowerShell, from the root of the repository:
 
 ```powershell
 New-Item -ItemType Directory -Force dist\try\config
@@ -119,6 +121,14 @@ Start `dist\try\commander.exe`. The Commander that runs can stay on. To make som
 `dist\try\pretend.txt`, such as `maker_software_starts`, `unplugged keyboard`, `plugged_in keyboard` or `hangs keyboard`;
 [`rust/devices.md`](rust/devices.md) has them all. It counts within about 3 s. The lines that are there at a start happen
 again, so remove the file for a fresh one. Remove `commander-devices-pretend.exe` to see the notice about the missing file.
+
+The controller starts with lights on channels 1 to 3. These lines are for it:
+
+- `lights_connected 4` puts lights on channel 4, and `lights_disconnected 1 2 3` takes them away. The controller goes
+  away for a moment then, as only a new connection tells it.
+- `maker_software_starts controller` starts NZXT CAM, and `maker_software_ends controller` ends it.
+
+Channels 4 to 6 can't be set, as on the real one.
 
 - It works only in a portable start, with a folder `config` beside it. A device that was found gets a row that stays, and
   that must not happen in the settings of somebody.

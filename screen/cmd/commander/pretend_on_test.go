@@ -35,8 +35,13 @@ func TestThePretendDevicesAreOnlyInAPortableStart(t *testing.T) {
 		if path != beside(exe, "commander-devices-pretend.exe") || sum != c.sum || !isThere || !slices.Contains(o.Args, beside(exe, "pretend.txt")) {
 			t.Errorf("%s %s %v %q", path, sum, isThere, o.Args)
 		}
-		if list, err := o.Plugged([]uint16{0x1532}); len(list) != 3 || err != nil {
+		if list, err := o.Plugged([]uint16{0x1532}); len(list) != 4 || err != nil {
 			t.Errorf("plugged in: %v, %v", list, err)
+		}
+		for _, name := range []string{"keyboard", "mouse", "read_only_mouse", "controller"} {
+			if !slices.Contains(o.Args, name) {
+				t.Errorf("no %s in %q", name, o.Args)
+			}
 		}
 	}
 	pretendSum = ""

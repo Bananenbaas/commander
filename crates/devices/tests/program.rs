@@ -135,6 +135,76 @@ fn the_pretend_computer_can_be_told_what_happens() {
 }
 
 #[test]
+fn the_pretend_controller_gets_lights_and_loses_them() {
+    let mut program = the_pretend_one(&["controller", "keyboard"]);
+    let mut stdin = program.stdin.take().unwrap();
+    let mut out = BufReader::new(program.stdout.take().unwrap());
+    let mut until = |what: &str, unit: &str| loop {
+        let mut line = String::new();
+        assert_ne!(out.read_line(&mut line).unwrap(), 0, "no {what} of {unit}");
+        let line = lines(line.as_bytes()).remove(0);
+        let is_it = line["event"] == what || line["data"]["state"] == what;
+        if is_it && (line["unit"] == unit || line["data"]["usb"] == unit) {
+            return line;
+        }
+    };
+    let uses = |id: u8, unit: &Value| {
+        format!(r#"{{"id":{id},"call":"use","unit":{unit},"gen":1,"within":2000,"args":{{}}}}"#)
+    };
+    let changed =
+        |id: u8| format!(r#"{{"id":{id},"call":"devices_changed","within":5000,"args":{{}}}}"#);
+    writeln!(
+        stdin,
+        "{}",
+        HELLO.replace("[\"razer\"", "[\"razer\",\"nzxt\"")
+    )
+    .unwrap();
+    let mut unit = until("found", "1e71:ff02")["unit"].clone();
+    writeln!(stdin, "{}", uses(10, &unit)).unwrap();
+    let ready = until("ready", unit.as_str().unwrap());
+    let zones = |ready: &Value| ready["data"]["parts"][0]["zones"].to_string();
+    assert_eq!(zones(&ready), r#"["channel-1","channel-2","channel-3"]"#);
+    for (at, words, want) in [
+        (
+            0,
+            "lights_connected 5",
+            r#"["channel-1","channel-2","channel-3","channel-5"]"#,
+        ),
+        (1, "lights_disconnected 1 2 3 5", "[]"),
+        (2, "lights_connected 2", r#"["channel-2"]"#),
+    ] {
+        writeln!(stdin, "pretend {words}\n{}", changed(20 + at)).unwrap();
+        until("gone", unit.as_str().unwrap());
+        writeln!(stdin, "pretend later 2\n{}", changed(30 + at)).unwrap();
+        unit = until("found", "1e71:ff02")["unit"].clone();
+        writeln!(stdin, "{}", uses(40 + at, &unit)).unwrap();
+        assert_eq!(zones(&until("ready", unit.as_str().unwrap())), want);
+    }
+    writeln!(
+        stdin,
+        "pretend maker_software_starts controller\npretend later 2"
+    )
+    .unwrap();
+    let held = until("held", unit.as_str().unwrap());
+    assert_eq!(held["data"]["reasons"][0]["name"], "NZXT CAM");
+    writeln!(
+        stdin,
+        "pretend maker_software_ends controller\npretend later 2"
+    )
+    .unwrap();
+    until("ready", unit.as_str().unwrap());
+    drop(stdin);
+    let done = program.wait_with_output().unwrap();
+    assert!(done.status.success());
+    let said = String::from_utf8(done.stderr).unwrap();
+    assert!(
+        said.lines()
+            .all(|line| line.starts_with("sent controller ")),
+        "{said}"
+    );
+}
+
+#[test]
 #[allow(clippy::disallowed_methods)]
 fn the_pretend_computer_follows_a_file() {
     let name = format!("commander-pretend-{}.txt", std::process::id());
@@ -176,7 +246,15 @@ fn the_pretend_computer_follows_a_file() {
 
 #[test]
 fn a_word_that_the_pretend_computer_does_not_know_ends_it() {
-    for words in ["pretend rain", "pretend unplugged toaster", "pretend later"] {
+    for words in [
+        "pretend rain",
+        "pretend unplugged toaster",
+        "pretend later",
+        "pretend lights_connected 7",
+        "pretend lights_connected 0",
+        "pretend lights_connected",
+        "pretend maker_software_starts toaster",
+    ] {
         let mut program = the_pretend_one(&[]);
         let mut stdin = program.stdin.take().unwrap();
         writeln!(stdin, "{words}").unwrap();

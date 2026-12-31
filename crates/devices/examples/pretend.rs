@@ -8,12 +8,18 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use devices::{Ended, FamilyMaker, Program, run};
-use family_razer::Models;
-use sim::razer::{TOYS, answered, keyboard, mouse, read_only_mouse};
+use family::Models;
+use family_nzxt::Nzxt;
+use family_razer::Razer;
+use sim::nzxt::{FAN, NOTHING, large, reply};
+use sim::razer::{answered, keyboard, mouse, read_only_mouse};
 use sim::{Computer, Fault, Pretend};
 
 const SYNAPSE: &str = "RazerAppEngine.exe";
+const CAM: &str = "NZXT CAM.exe";
 const LOOKS_EVERY: Duration = Duration::from_millis(50);
+
+type Channels = Arc<Mutex<[[u8; 6]; 6]>>;
 
 #[derive(Clone)]
 struct Stage {
@@ -21,6 +27,8 @@ struct Stage {
     keyboard: Pretend,
     mouse: Pretend,
     read_only_mouse: Pretend,
+    controller: Pretend,
+    channels: Channels,
     later: Arc<Mutex<Duration>>,
 }
 
@@ -31,12 +39,28 @@ struct Script<R> {
     stage: Stage,
 }
 
+fn show(name: &str, packet: &[u8]) {
+    let bytes: Vec<String> = packet.iter().map(|byte| format!("{byte:02x}")).collect();
+    eprintln!("sent {name} {}", bytes.join(" "));
+}
+
 fn shows_what_is_sent(device: &Pretend, name: &'static str, firmware: [u8; 2]) {
     device.answers(move |packet| {
-        let bytes: Vec<String> = packet.iter().map(|byte| format!("{byte:02x}")).collect();
-        eprintln!("sent {name} {}", bytes.join(" "));
+        show(name, packet);
         answered(packet, firmware)
     });
+}
+
+fn a_controller() -> (Pretend, Channels) {
+    let start = [FAN, FAN, FAN, NOTHING, NOTHING, NOTHING];
+    let (device, channels) = (large(start), Channels::new(start.into()));
+    let has = channels.clone();
+    device.replies(move |packet| {
+        show("controller", packet);
+        let channels = has.lock().unwrap_or_else(PoisonError::into_inner);
+        reply(packet, [1, 7, 0], &*channels).into_iter().collect()
+    });
+    (device, channels)
 }
 
 impl Stage {
@@ -46,15 +70,36 @@ impl Stage {
         shows_what_is_sent(&keyboard, "keyboard", [1, 3]);
         shows_what_is_sent(&mouse, "mouse", [1, 2]);
         shows_what_is_sent(&read_only_mouse, "read_only_mouse", [1, 2]);
-        let all = [keyboard.clone(), mouse.clone(), read_only_mouse.clone()];
+        let (controller, channels) = a_controller();
+        let all = [&keyboard, &mouse, &read_only_mouse, &controller].map(Pretend::clone);
         all.iter().for_each(Pretend::unplug);
         Self {
             computer: Computer::new(&all),
             keyboard,
             mouse,
             read_only_mouse,
+            controller,
+            channels,
             later: Arc::default(),
         }
+    }
+
+    fn software(&self, name: &str) -> Result<&'static str, String> {
+        self.device(name)?;
+        Ok(if name == "controller" { CAM } else { SYNAPSE })
+    }
+
+    fn connect(&self, numbers: &[&str], what: [u8; 6]) -> Result<(), String> {
+        let mut channels = self.channels.lock().unwrap_or_else(PoisonError::into_inner);
+        for number in numbers {
+            let at = number.parse::<usize>().ok().and_then(|n| n.checked_sub(1));
+            let channel = at.and_then(|at| channels.get_mut(at));
+            *channel.ok_or_else(|| format!("no channel is called {number}"))? = what;
+        }
+        drop(channels);
+        self.controller.unplug();
+        self.controller.plug_in();
+        Ok(())
     }
 
     fn device(&self, name: &str) -> Result<&Pretend, String> {
@@ -62,6 +107,7 @@ impl Stage {
             "keyboard" => Ok(&self.keyboard),
             "mouse" => Ok(&self.mouse),
             "read_only_mouse" => Ok(&self.read_only_mouse),
+            "controller" => Ok(&self.controller),
             _ => Err(format!("no device is called {name}")),
         }
     }
@@ -82,6 +128,14 @@ impl Stage {
             ["goes_on", name] => self.device(name)?.let_go(),
             ["maker_software_starts"] => self.computer.starts(SYNAPSE),
             ["maker_software_ends"] => self.computer.ends(SYNAPSE),
+            ["maker_software_starts", name] => self.computer.starts(self.software(name)?),
+            ["maker_software_ends", name] => self.computer.ends(self.software(name)?),
+            ["lights_connected", numbers @ .., last] => {
+                self.connect(&[numbers, &[last]].concat(), FAN)?;
+            }
+            ["lights_disconnected", numbers @ .., last] => {
+                self.connect(&[numbers, &[last]].concat(), NOTHING)?;
+            }
             ["later", seconds] => {
                 let seconds = seconds.parse().map_err(|_| "later has no seconds")?;
                 let mut later = self.later.lock().unwrap_or_else(PoisonError::into_inner);
@@ -142,7 +196,10 @@ fn main() -> Result<(), String> {
     let stage = Stage::new();
     let (devices, clock) = (stage.computer.devices(), stage.clone());
     let mut program = Program::new(move || Ok(devices.clone()))
-        .with_maker(FamilyMaker::with(Models::made_up(TOYS)))
+        .with_maker(FamilyMaker::<Razer>::with(Models::made_up(
+            sim::razer::TOYS,
+        )))
+        .with_maker(FamilyMaker::<Nzxt>::with(Models::made_up(sim::nzxt::TOYS)))
         .with_clock(move || clock.now());
     let mut arguments = env::args().skip(1);
     while let Some(argument) = arguments.next() {
