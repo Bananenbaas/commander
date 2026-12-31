@@ -4,6 +4,7 @@ package guestdevices
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -158,7 +159,15 @@ func TestABadCableOfTheOnlyDeviceFillsNoLog(t *testing.T) {
 		p.sees(keyboard)
 		p.passes(1800 * time.Millisecond)
 	}
-	if len(p.notes) == 0 || len(p.notes) > 120 {
-		t.Errorf("%d lines in an hour", len(p.notes))
+	if len(p.notes) != 0 {
+		t.Errorf("%d lines in an hour: %q", len(p.notes), p.notes[0])
+	}
+	if slices.Contains(p.did, "end") || slices.Contains(p.did, "start") {
+		t.Error("the program doesn't keep running")
+	}
+	p.sees()
+	p.passes(idleWait)
+	if p.noted("isn't needed anymore") != 1 {
+		t.Errorf("unplugged for good: %q", p.notes)
 	}
 }

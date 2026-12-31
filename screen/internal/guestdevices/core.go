@@ -394,26 +394,21 @@ func (c *core) settles() {
 	if !c.begun {
 		return
 	}
-	need := c.needs()
-	switch {
-	case need != "" && c.reason == "":
-		c.rarely("needed", "the program is needed: %s", need)
-	case need == "" && c.reason != "":
-		c.rarely("not needed", "the program isn't needed anymore")
-	}
-	c.reason = need
-	wants := need != "" && !c.paused
+	c.reason = c.needs()
+	wants := c.reason != "" && !c.paused
 	switch {
 	case c.asked && c.paused:
 		c.ends()
 	case wants && !c.asked && !c.ending:
 		c.asked = true
+		c.note("the program is needed: %s", c.reason)
 		c.do(start{})
 	case wants:
 		c.idleAt = time.Time{}
 	case c.asked && c.idleAt.IsZero():
 		c.idleAt = c.now.Add(idleWait)
 	case c.asked && !c.idleAt.After(c.now):
+		c.note("the program isn't needed anymore")
 		c.ends()
 	}
 	if !wants || c.off {

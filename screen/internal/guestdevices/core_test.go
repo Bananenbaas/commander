@@ -3,6 +3,7 @@
 package guestdevices
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -120,6 +121,38 @@ func TestACableThatMovesDoesNotStopIt(t *testing.T) {
 	p.lists()
 	p.passes(time.Hour)
 	p.want("back in time", "take razer-keyboard", "look", "list", "look", "look", "look", "put razer-keyboard 1.u2", "list")
+}
+
+func TestTheLastLineOfTheLogIsTrue(t *testing.T) {
+	const needed, notNeeded = "devices: the program is needed: razer-keyboard is on", "devices: the program isn't needed anymore"
+	p := newPlay(t)
+	p.happens(begun{[]known{{keyboardID, true}}})
+	p.sees(keyboard)
+	p.runs()
+	p.lists()
+	for range 3 {
+		p.passes(10 * time.Second)
+		p.changes()
+		p.lists()
+		p.passes(10 * time.Second)
+		p.changes(keyboard)
+		p.lists()
+	}
+	p.passes(24 * time.Hour)
+	if want := []string{needed}; !slices.Equal(p.notes, want) {
+		t.Errorf("a loose cable: %q, want %q", p.notes, want)
+	}
+	p.changes()
+	p.lists()
+	p.passes(idleWait)
+	p.happens(stopEnded{true})
+	if want := []string{needed, notNeeded}; !slices.Equal(p.notes, want) {
+		t.Errorf("unplugged: %q, want %q", p.notes, want)
+	}
+	p.changes(keyboard)
+	if want := []string{needed, notNeeded, needed}; !slices.Equal(p.notes, want) {
+		t.Errorf("plugged in at once after that: %q, want %q", p.notes, want)
+	}
 }
 
 func TestADeviceThatIsOnKeepsItWhileAnythingOfItsMakerIsPluggedIn(t *testing.T) {
