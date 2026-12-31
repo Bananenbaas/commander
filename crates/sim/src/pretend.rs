@@ -3,6 +3,7 @@
 use std::collections::VecDeque;
 use std::fmt;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
 use hid::border::{Ended, Failure, Handle, Listed, Place, Reports, Transfer};
 use hid::{Kind, Packet};
@@ -22,6 +23,25 @@ pub enum Fault {
     NoAnswer,
     DoneWhenCanceled,
     CancelNeverEnds,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum Early {
+    AnswerBefore,
+    Says(fn(&[u8]) -> Vec<u8>),
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum Until {
+    Reads(usize),
+    Passed(Duration),
+    Never,
+}
+
+struct Late {
+    packet: Option<usize>,
+    until: Until,
+    early: Early,
 }
 
 const LAMP_ARRAY: (u16, u16) = (0x59, 0x01);
@@ -49,6 +69,9 @@ pub(crate) struct State {
     answering: bool,
     answer: Vec<u8>,
     answer_before: Vec<u8>,
+    late: Vec<Late>,
+    asked_at: Option<Instant>,
+    reads: usize,
     inputs: VecDeque<Vec<u8>>,
     lamps: Option<Option<Reports>>,
     gone: bool,
@@ -83,6 +106,9 @@ impl Pretend {
             answering: false,
             answer: Vec::new(),
             answer_before: Vec::new(),
+            late: Vec::new(),
+            asked_at: None,
+            reads: 0,
             inputs: VecDeque::new(),
             lamps: None,
             gone: false,
@@ -115,6 +141,22 @@ impl Pretend {
 
     pub fn fault_at(&self, step: usize, fault: Fault) {
         self.0.state().faults.push((step, fault));
+    }
+
+    pub fn late_at(&self, packet: usize, until: Until, early: Early) {
+        self.is_late(Some(packet), until, early);
+    }
+
+    pub fn late(&self, until: Until, early: Early) {
+        self.is_late(None, until, early);
+    }
+
+    fn is_late(&self, packet: Option<usize>, until: Until, early: Early) {
+        self.0.state().late.push(Late {
+            packet,
+            until,
+            early,
+        });
     }
 
     pub fn says(&self, input: &[u8]) {
@@ -312,16 +354,22 @@ impl State {
             }
             Transfer::FeatureOut(bytes) => {
                 self.take(Kind::Feature, &bytes);
+                (self.asked_at, self.reads) = (Some(Instant::now()), 0);
                 return Some(Ended::Done(bytes));
             }
             Transfer::FeatureIn { number, length } => {
-                let old = fault == Some(Fault::OldAnswer);
-                let answer = if old {
-                    &self.answer_before
+                let early = if fault == Some(Fault::OldAnswer) {
+                    Some(Early::AnswerBefore)
                 } else {
-                    &self.answer
+                    self.early()
                 };
-                match into_room(answer, number, length) {
+                self.reads += 1;
+                let answer = match early {
+                    Some(Early::AnswerBefore) => self.answer_before.clone(),
+                    Some(Early::Says(says)) => says(self.sent.last().map_or(&[], Packet::bytes)),
+                    None => self.answer.clone(),
+                };
+                match into_room(&answer, number, length) {
                     Ok(answer) => answer,
                     Err(failure) => return Some(Ended::Failed(failure)),
                 }
@@ -330,6 +378,19 @@ impl State {
         };
         Some(Ended::Done(damaged(answer, fault)))
     }
+
+    fn early(&self) -> Option<Early> {
+        let last = self.sent.len().checked_sub(1);
+        let its = |late: &&Late| late.packet.is_none() || late.packet == last;
+        let late = self.late.iter().rev().find(its)?;
+        let not_yet = match late.until {
+            Until::Reads(reads) => self.reads < reads,
+            Until::Passed(time) => self.asked_at.is_some_and(|at| at.elapsed() < time),
+            Until::Never => true,
+        };
+        not_yet.then_some(late.early)
+    }
+
     fn take(&mut self, kind: Kind, bytes: &[u8]) {
         self.sent.push(Packet::new(kind, bytes.to_vec()));
     }

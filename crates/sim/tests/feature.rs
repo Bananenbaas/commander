@@ -9,7 +9,8 @@ use std::time::{Duration, Instant};
 use hid::border::{Course, Handed, Handle, Line, Transfer, run};
 use hid::{Failure, Kind, Pace, Packet, Reports, SendError, Stop};
 use model::UsbId;
-use sim::{Fault, Pretend};
+use sim::razer::{busy, nothing_yet};
+use sim::{Early, Fault, Pretend, Until};
 
 const LONG: Duration = Duration::from_secs(5);
 
@@ -130,4 +131,73 @@ fn a_shorter_answer_has_the_length_that_came() {
     device.answers(|_| Vec::new());
     assert_eq!(asked(&device, 5, 6), Ok(Vec::new()));
     assert_eq!(asked(&device, 0, 6), Ok(vec![0]));
+}
+
+fn asks(device: &Pretend, packet: u8) {
+    let mut handle = device.handle().unwrap();
+    let sent = does(&mut *handle, Transfer::FeatureOut(vec![0, packet]));
+    assert_eq!(sent, Ok(vec![0, packet]));
+}
+
+fn reads<const N: usize>(device: &Pretend) -> [Vec<u8>; N] {
+    let mut handle = device.handle().unwrap();
+    let read = Transfer::FeatureIn {
+        number: 0,
+        length: 6,
+    };
+    [(); N].map(|()| does(&mut *handle, read.clone()).unwrap())
+}
+
+#[test]
+fn a_device_can_be_late_with_one_answer() {
+    for (early, first) in [
+        (Early::AnswerBefore, vec![0, 1]),
+        (
+            Early::Says(|question| [question, &[7]].concat()),
+            vec![0, 2, 7],
+        ),
+    ] {
+        let device = device();
+        device.late_at(1, Until::Reads(2), early);
+        asks(&device, 1);
+        assert_eq!(reads(&device), [[0, 1], [0, 1]]);
+        asks(&device, 2);
+        let ready = vec![0, 2];
+        assert_eq!(reads(&device), [first.clone(), first, ready.clone(), ready]);
+        asks(&device, 3);
+        assert_eq!(reads(&device), [[0, 3]]);
+        assert_eq!((device.sent().len(), device.steps()), (3, 10));
+    }
+}
+
+#[test]
+fn a_device_can_be_late_with_every_answer() {
+    let device = device();
+    let late = Duration::from_millis(40);
+    device.late(Until::Passed(late), Early::Says(|_| vec![0, 9]));
+    for packet in [1, 2] {
+        let start = Instant::now();
+        asks(&device, packet);
+        let sent = Instant::now();
+        let mut early = 0;
+        while reads(&device) == [[0, 9]] {
+            assert!(sent.elapsed() < LONG);
+            early += 1;
+        }
+        assert!(early > 0 && start.elapsed() >= late);
+        assert_eq!(reads(&device), [[0, packet]]);
+    }
+    device.late(Until::Never, Early::AnswerBefore);
+    asks(&device, 3);
+    assert_eq!(reads(&device), [[0, 2], [0, 2], [0, 2]]);
+}
+
+#[test]
+fn a_late_razer_device_shows_the_packet_with_another_status() {
+    let question: Vec<u8> = (10..101).collect();
+    for (says, status) in [(nothing_yet as fn(&[u8]) -> _, 0), (busy, 1)] {
+        let mut expected = question.clone();
+        expected[1] = status;
+        assert_eq!(says(&question), expected);
+    }
 }
