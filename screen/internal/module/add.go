@@ -18,6 +18,11 @@ type known struct {
 
 func (k known) Info() Info { return k.info }
 
+func (k known) Hidden() bool {
+	h, ok := k.Module.(Hidden)
+	return ok && h.Hidden()
+}
+
 func know(m Module) Module { return known{m, m.Info()} }
 
 func (r *Registry) Add(m Module) error {
