@@ -40,17 +40,19 @@ func (r *run) releasing() bool {
 
 func (c *core) use(w useAsked) {
 	r := c.run
-	of := Use{w.unit, c.gen + 1}
+	of := Use{w.at.Unit, c.gen + 1}
 	var err error
 	switch {
 	case r == nil || !r.talks():
 		err = errEnded
 	case r.stop:
 		err = failure(CodeStopping, "the program is told to stop")
-	case r.usedBy(w.unit, 0) != nil:
-		err = fmt.Errorf("%s: %w", w.unit, ErrInUse)
+	case int(r.n) != w.at.Run:
+		err = failure(CodeNotConnected, fmt.Sprintf("%s of an earlier program", of.Unit))
+	case r.usedBy(of.Unit, 0) != nil:
+		err = fmt.Errorf("%s: %w", of.Unit, ErrInUse)
 	case !c.keys.take(of):
-		err = failure(CodeNotConnected, string(w.unit))
+		err = failure(CodeNotConnected, string(of.Unit))
 	}
 	if err != nil {
 		c.answers(w.who, nil, err)
@@ -219,6 +221,7 @@ func (c *core) event(e Event) {
 		c.run.writes.isBack(e.Use)
 	}
 	c.tellsUse(e)
+	e.run = c.run.n
 	c.do(tellEvent{e})
 }
 

@@ -22,7 +22,7 @@ and SHA-256 come from [`secondfile`](secondfile.md).
 |---|---|
 | core (`shell.live`) | the only one that touches the core. It takes one thing at a time from one channel, and never waits for another goroutine |
 | keys | runs `Press` and `Release`, in order |
-| news | runs `Event`, `Changed`, and `Logf`, in order |
+| news | runs `Event`, `Listed`, `Changed`, and `Logf`, in order |
 | one per report | runs the `report` of a device. One device never has two at once, also when it is used again, and they come in the order in which things happened |
 | process, reader, errors, writer | one of each per started program. They only pass on what happened, and do what they are told |
 | one per piece | runs `Keep`. One device never has two at once, and its pieces come in the order in which the program sent them |
@@ -60,7 +60,7 @@ The second one takes other seeds each time.
   fits, because it only adds to a queue.
 - The other callbacks may block and may call the `Program`. They never hold up a press or
   a release. When `Event`, `Changed`, and `Logf` are 1,000 behind, the oldest are left
-  out, but never a device that came or went, and never a `Now`. When the `report` of a
+  out, but never a device that came or went, never a `Listed`, and never a `Now`. When the `report` of a
   device is 100 behind, the oldest are left out, but never the last one of a use.
 - A `report` that hangs holds up those of the next use of that device too. A device that is
   plugged in again, or that the next program finds, has another number, and so its own order.
@@ -98,6 +98,14 @@ The second one takes other seeds each time.
   devices: only when nothing was ever started, because the file is missing, is another
   one, or Windows doesn't run it. After a yes the program is never started. The caller
   must hold the name `Local\Commander-Devices` before it asks.
+- `Use` takes a `Place`: the number of a device and of the program that found it, from
+  `Event.Place`. So a use that was meant for a device of an earlier program gets
+  `not_connected`, and never another device that has its number now. `Apply` of a use that
+  is over gets the same. Nothing is written for either.
+- `Apply` returns as soon as its context ends. The call goes on, and a `Stop` calls it off.
+- Each `DevicesChanged` gives one `Listed`, with the number of the program. It comes after
+  every device that came or went because of it, in the same order as `Event` and `Changed`. With an
+  error it says nothing about what is there.
 - The numbers of the devices start again with each new program. `gen` doesn't, so a
   late `Stop` of an old use can't touch a device of the next program. After a restart
   the devices are found again, and somebody has to call `Use` again.

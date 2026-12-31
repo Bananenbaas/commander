@@ -217,7 +217,20 @@ type Event struct {
 	Use
 	N    Count
 	Data any
+	run  runNo
 }
+
+const (
+	EventFound eventName = "found"
+	EventGone  eventName = "gone"
+)
+
+type Place struct {
+	Run  int
+	Unit Unit
+}
+
+func (e Event) Place() Place { return Place{int(e.run), e.Unit} }
 
 type refused struct {
 	id      Count
@@ -380,7 +393,7 @@ func (k keys) event(from side) (message, error) {
 	if err != nil {
 		return nil, fmt.Errorf("data: %w", err)
 	}
-	return Event{name, Use{k.Unit, k.Gen}, k.N, data}, nil
+	return Event{Name: name, Use: Use{k.Unit, k.Gen}, N: k.N, Data: data}, nil
 }
 
 func (k keys) answer() (message, error) {

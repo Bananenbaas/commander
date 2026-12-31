@@ -118,7 +118,7 @@ func (e *echoing) Close() error { return e.proc.in.Close() }
 
 func echo(t *testing.T, o Options, started func(*echoing)) *Program {
 	t.Helper()
-	o.args = []string{"--echo"}
+	o.Args = []string{"--echo"}
 	o.start = func(c child.Options) (*process, error) {
 		proc, err := startChild(c)
 		if err != nil {
@@ -130,13 +130,13 @@ func echo(t *testing.T, o Options, started func(*echoing)) *Program {
 		return &fake, nil
 	}
 	found := make(chan bool, 10)
-	o.Event = func(e Event) { found <- e.Name == "found" }
+	o.Event = func(e Event) { found <- e.Name == EventFound }
 	p := New(o)
 	p.Start()
 	for !<-found {
 	}
 	used := make(chan error, 1)
-	go func() { _, err := p.Use("u1", nil); used <- err }()
+	go func() { _, err := p.Use(Place{1, "u1"}, nil); used <- err }()
 	for waits := true; waits; {
 		p.ask("ping", Use{}, Nothing{}, 0)
 		select {
@@ -285,7 +285,7 @@ type pretending struct {
 func pretend(t *testing.T, names ...string) *pretending {
 	t.Helper()
 	o := pretendProgram(t)
-	o.args = names
+	o.Args = names
 	w := &pretending{T: t, events: make(chan Event, 1000)}
 	o.Event = func(e Event) { w.events <- e }
 	o.start = func(c child.Options) (*process, error) {
@@ -332,8 +332,8 @@ func (w *pretending) waits(what string, is func(Event) bool) Event {
 
 func (w *pretending) uses() *Instance {
 	w.Helper()
-	found := w.waits("found", func(e Event) bool { return e.Name == "found" })
-	i, err := w.p.Use(found.Unit, nil)
+	found := w.waits("found", func(e Event) bool { return e.Name == EventFound })
+	i, err := w.p.Use(found.Place(), nil)
 	if err != nil {
 		w.Fatal(err)
 	}
@@ -372,7 +372,7 @@ func TestAWholeLifeOfAPretendKeyboard(t *testing.T) {
 	w.asks("apply", first.of, lit(6), CodeBadArgs)
 
 	w.happens("unplugged keyboard")
-	w.waits("gone", func(e Event) bool { return e.Name == "gone" && e.Unit == first.of.Unit })
+	w.waits("gone", func(e Event) bool { return e.Name == EventGone && e.Unit == first.of.Unit })
 	if !first.Stop(0) || first.Status().State != StateClosed {
 		t.Errorf("unplugged, and it is %s", first.Status().State)
 	}
@@ -396,7 +396,7 @@ func TestAWholeLifeOfAPretendKeyboard(t *testing.T) {
 	if !second.Stop(plenty) {
 		t.Error("not let go")
 	}
-	third, err := w.p.Use(second.of.Unit, nil)
+	third, err := w.p.Use(Place{1, second.of.Unit}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -560,7 +560,7 @@ func TestARealProgramFinishesAWriteThatTakesLonger(t *testing.T) {
 	mark := filepath.Join(t.TempDir(), "mark")
 	t.Setenv(markEnv, mark)
 	path, sum := self(t)
-	p := New(Options{Path: path, SHA256: sum, Version: "v0.4.0", args: []string{"writing"}, Logf: t.Logf})
+	p := New(Options{Path: path, SHA256: sum, Version: "v0.4.0", Args: []string{"writing"}, Logf: t.Logf})
 	p.Start()
 	p.became(t, Now{Phase: module.Running})
 	go p.ask("save", Use{"u1", 1}, Wanted{Rev: 1}, 50*time.Millisecond)

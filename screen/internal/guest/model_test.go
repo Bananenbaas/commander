@@ -83,7 +83,7 @@ func (m *modelRust) unit(name Unit) *modelUnit {
 
 func (m *modelRust) event(u *modelUnit, name eventName, gen Count, data any) {
 	u.n++
-	e := Event{name, Use{u.name, gen}, u.n, data}
+	e := Event{Name: name, Use: Use{u.name, gen}, N: u.n, Data: data}
 	u.said = append(u.said, e)
 	m.says(e)
 }

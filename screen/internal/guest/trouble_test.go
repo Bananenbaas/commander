@@ -146,7 +146,7 @@ func TestAReportMayStopItsOwnDevice(t *testing.T) {
 		var answers []bool
 		var told []State
 		go func() {
-			i, err := b.p.Use("u4", func(s Status) {
+			i, err := b.p.Use(b.at("u4"), func(s Status) {
 				told = append(told, s.State)
 				switch s.State {
 				case StateReady:
@@ -369,7 +369,7 @@ func TestWhatHangsInAnotherCallbackHoldsUpNoRelease(t *testing.T) {
 		r.says(foundLine("u4", "a"))
 		synctest.Wait()
 		used := make(chan error, 1)
-		go func() { _, err := b.p.Use("u4", nil); used <- err }()
+		go func() { _, err := b.p.Use(b.at("u4"), nil); used <- err }()
 		r.answers(t, "use", done)
 		if err := <-used; err != nil {
 			t.Fatal(err)
@@ -393,7 +393,7 @@ func TestTheNewsThatIsLeftOutIsCountedAndNoDeviceIsMissed(t *testing.T) {
 		o := b.o
 		o.Event = func(e Event) {
 			<-goOn
-			if e.Name == "found" {
+			if e.Name == EventFound {
 				found++
 			}
 		}
@@ -452,7 +452,7 @@ func TestAReportThatHangsHoldsUpNoRelease(t *testing.T) {
 		r.says(foundLine("u4", "a"))
 		synctest.Wait()
 		goOn := make(chan struct{})
-		go b.p.Use("u4", func(Status) { <-goOn })
+		go b.p.Use(b.at("u4"), func(Status) { <-goOn })
 		r.answers(t, "use", done)
 		r.says(statusLine("u4", 1, 2, StateReady))
 		r.says(pressLine("u4", 1, 3, 5, true))

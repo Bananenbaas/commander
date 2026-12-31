@@ -432,7 +432,11 @@ func (w *world) callerActs() bool {
 			return false
 		}
 		w.usedUnit = w.rust.units[w.r.IntN(len(w.rust.units))].name
-		w.asksFor(func(who caller) happened { return useAsked{who, w.usedUnit, &Instance{}} }, calls["use"].within)
+		at := Place{int(w.runs), w.usedUnit}
+		if w.chance(10) {
+			at.Run -= 1 + w.r.IntN(2)
+		}
+		w.asksFor(func(who caller) happened { return useAsked{who, at, &Instance{}} }, calls["use"].within)
 	case n < 52 && some:
 		wait := w.someWait()
 		w.asksFor(func(who caller) happened { return letGoAsked{who, of.of, wait} }, wait)
@@ -441,6 +445,9 @@ func (w *world) callerActs() bool {
 		return call("save", Wanted{Rev: 1}, max(time.Millisecond, w.upTo(most)))
 	case n < 85 && some:
 		return call("read", Nothing{}, 5*time.Second)
+	case n < 87:
+		w.j.lists++
+		w.feed(listAsked{})
 	case n < 90:
 		of = given{}
 		return call("sleep", Nothing{}, 1500*time.Millisecond)
@@ -645,6 +652,9 @@ func (w *world) endsWell() {
 		if !u.over {
 			w.finds("%s never said its end (%p)", u.of.Unit, to)
 		}
+	}
+	if w.j.lists != 0 {
+		w.finds("%d lists were asked for, and never told", w.j.lists)
 	}
 	w.asksFor(func(who caller) happened { return closeAsked{who} }, 0)
 	if !w.quits {

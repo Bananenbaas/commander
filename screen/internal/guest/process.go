@@ -134,7 +134,7 @@ func (o Options) holds(isStopped func() bool) (*os.File, *notStarted) {
 
 func (o Options) launch(held *os.File) (*process, *notStarted) {
 	path := held.Name()
-	p, err := o.start(child.Options{Program: path, Args: o.args, Dir: filepath.Dir(path), Alone: true, Image: held})
+	p, err := o.start(child.Options{Program: path, Args: o.Args, Dir: filepath.Dir(path), Alone: true, Image: held})
 	if err != nil {
 		return nil, whyNot(err)
 	}

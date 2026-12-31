@@ -122,7 +122,7 @@ func TestADeviceThatWentAndTheStateOfTheProgramAreNeverLeftOut(t *testing.T) {
 		o := b.o
 		o.Changed = func(n Now) { <-goOn; phases = append(phases, n.Phase) }
 		o.Event = func(e Event) {
-			if e.Name == "gone" {
+			if e.Name == EventGone {
 				went = append(went, e.Unit)
 			}
 		}

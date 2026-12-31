@@ -35,10 +35,11 @@ type (
 		wait time.Duration
 	}
 	useAsked struct {
-		who  caller
-		unit Unit
-		to   *Instance
+		who caller
+		at  Place
+		to  *Instance
 	}
+	listAsked  struct{}
 	letGoAsked struct {
 		who  caller
 		of   Use
@@ -132,8 +133,12 @@ type (
 	}
 	tellWhenDone struct{ n int }
 	tellEvent    struct{ e Event }
-	tellNow      struct{ now Now }
-	tellStatus   struct {
+	tellListed   struct {
+		run int
+		err error
+	}
+	tellNow    struct{ now Now }
+	tellStatus struct {
 		unit Unit
 		to   *Instance
 		s    Status

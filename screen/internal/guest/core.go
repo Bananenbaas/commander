@@ -168,6 +168,8 @@ func (c *core) handle(what happened) {
 		c.closes(w.who)
 	case useAsked:
 		c.use(w)
+	case listAsked:
+		c.lists()
 	case letGoAsked:
 		c.letGo(w)
 	case callAsked:
