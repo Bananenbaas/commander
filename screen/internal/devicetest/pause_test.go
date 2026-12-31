@@ -70,47 +70,73 @@ func inUseBench(t *testing.T, release func(b *bench) bool) (*bench, *[]*readDevi
 	return b, all
 }
 
+func TestAKrakenIsNeverWorthClosingItsProgram(t *testing.T) {
+	for _, product := range []uint16{0x300c, 0x300e, 0x3012} {
+		for name, running := range map[string][]string{"NZXT CAM was running": {"NZXT CAM.exe"}, "it couldn't be opened": nil} {
+			b, all := inUseBench(t, func(*bench) bool { return false })
+			b.cs[0].Product, b.running = product, running
+			b.press("1", "", "n", "")
+			if code := b.run(); code != 0 || len(*all) != 0 || len(b.keys) != 0 {
+				t.Errorf("%04x: code %d, read %d times, %d keys left", product, code, len(*all), len(b.keys))
+			}
+			for _, asks := range []string{"Close ", "Start NZXT CAM", "To skip"} {
+				if strings.Contains(b.out.String(), asks) {
+					t.Errorf("%04x: the screen says %q", product, asks)
+				}
+			}
+			wants(t, "report", b.report.String(), "  Skipped because "+name+": NZXT Kraken Elite V2.\n")
+		}
+	}
+}
+
+func busyMouse(t *testing.T, release func(b *bench) bool) (*bench, *[]*readDevice) {
+	b := plainBench(t, device.HIDCollection{Path: "a", Vendor: 0x1532, Product: 0x007d, Name: "A mouse", Interface: 0, Number: -1, FeatureLen: 91})
+	all := b.reads(razerAnswers)
+	open := b.sys.Access.OpenFeature
+	b.sys.Access.OpenFeature = func(c device.HIDCollection) (deviceread.FeatureTransport, error) {
+		if !release(b) {
+			return nil, errors.New("it is being used by another process")
+		}
+		return open(c)
+	}
+	return b, all
+}
+
 func TestADeviceInUseIsReadOnceItsProgramIsClosed(t *testing.T) {
-	b, all := inUseBench(t, func(b *bench) bool { return len(b.running) == 0 })
-	b.running = []string{"NZXT CAM.exe"}
-	set := func(names ...string) func() { return func() { b.running = names } }
-	b.press("1", "", "").then(key2{after: 3 * time.Second, do: set()}).then(key2{after: 3 * time.Second, do: set("NZXT CAM.exe")}).press("", "n", "")
+	b, all := busyMouse(t, func(b *bench) bool { return len(b.running) == 0 })
+	b.running = []string{"RazerAppEngine.exe"}
+	b.press("1", "", "").then(key2{after: 3 * time.Second, do: func() { b.running = nil }}).press("n", "")
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}
-	if len(*all) != 1 {
+	if len(*all) != 1 || len((*all)[0].sent) != 10 {
 		t.Fatalf("read %d times", len(*all))
 	}
-	wantSent(t, (*all)[0].sent, 512, "10 01", "74 01", "30 01")
 	wants(t, "screen", b.out.String(),
-		"Still running: NZXT CAM. Close it, and also quit it from the system tray. Then press Enter.\nTo skip the NZXT Kraken Elite V2, type s and press Enter.\n",
-		"\n"+textKrakenAgain+"\n"+textNext+"\nThe report now has the information from the NZXT Kraken Elite V2.\n")
-	wants(t, "report", b.report.String(), "Summary\nNZXT Kraken Elite V2 (1e71:3012)\n  "+textOnlyRead+"\n", " Paused: running: NZXT CAM\n", " The tester pressed Enter to try again.\n")
+		"Still running: Razer Synapse. Close it, and also quit it from the system tray. Then press Enter.\nTo skip the A mouse, type s and press Enter.\n",
+		"\nThe report now has the information from the A mouse.\n")
+	wants(t, "report", b.report.String(), "Summary\nA mouse (1532:007d)\n  "+textOnlyRead+"\n", " Paused: running: Razer Synapse\n", " The tester pressed Enter to try again.\n")
 	if strings.Contains(b.report.String(), "didn't answer") {
 		t.Error("a device in use counts as silent")
 	}
 }
 
 func TestADeviceInUseCanBeSkipped(t *testing.T) {
-	b, all := inUseBench(t, func(*bench) bool { return false })
-	b.running = []string{"NZXT CAM.exe"}
-	b.press("1", "", "s", "", "n", "")
+	b, all := busyMouse(t, func(*bench) bool { return false })
+	b.running = []string{"RazerAppEngine.exe"}
+	b.press("1", "", "s", "n", "")
 	if code := b.run(); code != 0 || len(*all) != 0 {
 		t.Fatalf("code %d, read %d times\n%s", code, len(*all), b.out.String())
 	}
-	wants(t, "screen", b.out.String(), "The test skips the NZXT Kraken Elite V2.\n")
-	wants(t, "report", b.report.String(), "  Skipped because NZXT CAM was running: NZXT Kraken Elite V2.\n", "NZXT Kraken Elite V2 (1e71:3012): "+textNotRead+"\n")
-	if strings.Contains(b.out.String(), textKrakenAgain) {
-		t.Error("asks to start a program that runs")
-	}
+	wants(t, "screen", b.out.String(), "The test skips the A mouse.\n")
+	wants(t, "report", b.report.String(), "  Skipped because Razer Synapse was running: A mouse.\n", "A mouse (1532:007d): "+textNotRead+"\n")
 
-	b, _ = inUseBench(t, func(*bench) bool { return false })
+	b, _ = busyMouse(t, func(*bench) bool { return false })
 	b.press("1", "", "s", "n", "")
 	b.run()
-	wants(t, "screen", b.out.String(), "The NZXT Kraken Elite V2 couldn't be opened. Close other programs that use it and press Enter.\n")
-	wants(t, "report", b.report.String(), "  Skipped because it couldn't be opened: NZXT Kraken Elite V2.\n")
+	wants(t, "screen", b.out.String(), "The A mouse couldn't be opened. Close other programs that use it and press Enter.\n")
+	wants(t, "report", b.report.String(), "  Skipped because it couldn't be opened: A mouse.\n")
 }
-
 func TestTheServiceOfAMakerIsNotBlamed(t *testing.T) {
 	b := plainBench(t, device.HIDCollection{Path: "a", Vendor: 0x1532, Product: 0x007d, Name: "A mouse", Interface: 0, Number: -1, FeatureLen: 91})
 	b.running = []string{"RazerCentralService.exe"}

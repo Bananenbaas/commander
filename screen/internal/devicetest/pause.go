@@ -54,11 +54,6 @@ func (r *runner) inUse(j *job) error {
 
 func (r *runner) requests(j *job, own []device.HIDCollection) (res deviceread.Result, err error) {
 	first := j.group[0]
-	defer func() {
-		if w := r.owed; w != nil && err == nil {
-			err = r.startAgain(w, true)
-		}
-	}()
 	for {
 		res = deviceread.Requests(r.noteLines(), deviceread.Device{Vendor: first.Vendor, Product: first.Product, Name: j.name, Collections: own}, r.sys.Access)
 		if !res.Unopened || j.color {
@@ -68,8 +63,9 @@ func (r *runner) requests(j *job, own []device.HIDCollection) (res deviceread.Re
 			r.note("%s", r.outside(l))
 		}
 		held := r.inUse(j)
-		if w := r.watchOf(first); w != nil && r.runs(w) {
-			r.owed, r.needed[w] = w, true
+		if r.cools(first) {
+			j.unread = skipReason(held)
+			return res, nil
 		}
 		again, err := r.paused(j, held, r.pauseText(j, held), true)
 		if err != nil {
@@ -82,13 +78,11 @@ func (r *runner) requests(j *job, own []device.HIDCollection) (res deviceread.Re
 	}
 }
 
-func (r *runner) watchOf(c device.HIDCollection) *Watch {
-	for _, d := range r.sys.Devices {
-		if w := d.Watch; w != nil && slices.ContainsFunc(w.Devices, func(o Device) bool { return o.is(c) }) {
-			return w
-		}
-	}
-	return nil
+func (r *runner) cools(c device.HIDCollection) bool {
+	return slices.ContainsFunc(r.sys.Devices, func(d Device) bool {
+		w := d.Watch
+		return w != nil && (slices.ContainsFunc(w.Devices, func(o Device) bool { return o.is(c) }) || w.Unread != nil && w.Unread(c))
+	})
 }
 
 func (r *runner) paused(j *job, why error, text string, final bool) (again bool, err error) {
