@@ -536,8 +536,9 @@ still has open is tried again, for three seconds in total. What the new one
 wrote there itself stays, is named in the log and counts neither as a clash
 nor as Commander settings when the same folder is chosen again. Only what is
 then in the way of the copy, `profiles/desktop.toml`, `settings.toml`, the
-`settings.toml` of a device and every file of an earlier version move to
-`leftovers-1/` in that folder;
+`settings.toml` of a device, the lighting of an Everest Max or of a device
+that comes as data when its game profile doesn't stay there, and every file
+of an earlier version move to `leftovers-1/` in that folder;
 every other file stays where it is. When that
 putting back fails itself, the
 reason is the one for anything else. That is also the reason when the new

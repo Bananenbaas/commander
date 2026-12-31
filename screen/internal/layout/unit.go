@@ -24,7 +24,7 @@ const (
 
 	unitLighting = "lighting"
 	maxUnitText  = 64
-	maxUnitZones = 32
+	maxUnitList  = 32
 )
 
 type Unit struct {
@@ -76,6 +76,9 @@ func TakeUnit(u Unit) (out Unit, left []string, err error) {
 	if u.Access != UnitWrites && u.Access != UnitReads {
 		return Unit{}, nil, fmt.Errorf("%s: unknown access %.80q", u.ID, u.Access)
 	}
+	if err := checkUnitList(len(u.Parts), "parts"); err != nil {
+		return Unit{}, nil, fmt.Errorf("%s: %w", u.ID, err)
+	}
 	parts := u.Parts
 	u.Parts = nil
 	for _, p := range parts {
@@ -110,9 +113,16 @@ func checkUnitText(s string) error {
 	return nil
 }
 
+func checkUnitList(n int, what string) error {
+	if n > maxUnitList {
+		return fmt.Errorf("%d %s, more than %d", n, what, maxUnitList)
+	}
+	return nil
+}
+
 func takeLighting(p UnitPart) (part *UnitPart, left []string, err error) {
-	if len(p.Zones) > maxUnitZones {
-		return nil, nil, fmt.Errorf("%d zones, more than %d", len(p.Zones), maxUnitZones)
+	if err := errors.Join(checkUnitList(len(p.Zones), "zones"), checkUnitList(len(p.Effects), "effects")); err != nil {
+		return nil, nil, err
 	}
 	seen := map[string]bool{}
 	for _, z := range p.Zones {

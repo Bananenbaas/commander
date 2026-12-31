@@ -516,7 +516,7 @@ failure on one of the two systems does not stop the other. A change goes to
   one line there, and its files follow the same form as those of the others
   (`settings.toml`, `profiles/` and `defaults/` in `devices/<id>/`). A device that
   comes as data needs no line: `folder.Units` finds its folder by the form of its id and
-  its `settings.toml`, and `layout.FolderMark` watches it too. The files
+  the `[device]` table in its `settings.toml`, and `layout.FolderMark` watches it too. The files
   in `docs/design/` name the layout of the time they were written.
 - **Conversion**: `store.Convert` turns a folder of an earlier version into
   the present layout, only under the folder's run lock and before anything

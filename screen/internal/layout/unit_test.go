@@ -79,7 +79,17 @@ func TestTakeUnit(t *testing.T) {
 			for i := range 33 {
 				u.Parts[0].Zones = append(u.Parts[0].Zones, UnitZone{ID: strings.Repeat("a", i+1), Label: "A"})
 			}
-		}, "33"},
+		}, "33 zones"},
+		"more parts than there is room for": {func(u *Unit) {
+			for len(u.Parts) < 33 {
+				u.Parts = append(u.Parts, UnitPart{Part: "buttons"})
+			}
+		}, "33 parts"},
+		"more effects than there is room for": {func(u *Unit) {
+			for i := len(u.Parts[0].Effects); i < 33; i++ {
+				u.Parts[0].Effects = append(u.Parts[0].Effects, UnitEffect{ID: strings.Repeat("a", i)})
+			}
+		}, "33 effects"},
 	} {
 		u := comet("logo", "wheel")
 		c.change(&u)
@@ -92,6 +102,17 @@ func TestTakeUnit(t *testing.T) {
 	whole.Name, whole.Software = strings.Repeat("W", 64), ""
 	if got, left, err := TakeUnit(whole); err != nil || len(left) != 0 || !reflect.DeepEqual(got, whole) {
 		t.Errorf("a whole description: %+v, %q, %v", got, left, err)
+	}
+
+	full := comet("logo", "wheel")
+	for i := len(full.Parts[0].Effects); i < 32; i++ {
+		full.Parts[0].Effects = append(full.Parts[0].Effects, UnitEffect{ID: strings.Repeat("a", i)})
+	}
+	for len(full.Parts) < 32 {
+		full.Parts = append(full.Parts, UnitPart{Part: "buttons"})
+	}
+	if got, left, err := TakeUnit(full); err != nil || len(left) != 61 || !reflect.DeepEqual(got, comet("logo", "wheel")) {
+		t.Errorf("as much as there is room for: %+v, %d left, %v", got, len(left), err)
 	}
 
 	for name, c := range map[string]struct {
@@ -192,7 +213,7 @@ func TestLoadUnitsLeavesOutTheRest(t *testing.T) {
 
 func TestFolderMarkWatchesUnits(t *testing.T) {
 	dir := t.TempDir()
-	putFile(t, dir, "devices/acme-comet/settings.toml", "")
+	putFile(t, dir, "devices/acme-comet/settings.toml", "[device]\n")
 	mark := FolderMark(dir)
 	changed := func(what string) {
 		t.Helper()
@@ -211,7 +232,7 @@ func TestFolderMarkWatchesUnits(t *testing.T) {
 		t.Fatal(err)
 	}
 	changed("a removed file")
-	putFile(t, dir, "devices/acme-comet/settings.toml", "a = 1\n")
+	putFile(t, dir, "devices/acme-comet/settings.toml", "[device]\na = 1\n")
 	changed("the settings")
 }
 
@@ -234,6 +255,13 @@ func TestFolderMarkWithoutUnits(t *testing.T) {
 	}
 	putFile(t, dir, "devices/my-notes/a.toml", "a = 1\n")
 	putFile(t, dir, "devices/my-notes/profiles/a.toml", "a = 1\n")
+	putFile(t, dir, "devices/kb7-backup/settings.toml", "[screen]\noff_after = 12\n")
+	putFile(t, dir, "devices/kb7-backup/profiles/a.toml", "a = 1\n")
+	putFile(t, dir, "devices/everest-old/settings.toml", "[dock]\nclock = 3\n")
+	putFile(t, dir, "devices/everest-old/profiles/a.toml", "effect = \"off\"\n")
+	if list, errs := LoadUnits(dir); len(list) != 0 || len(errs) != 0 {
+		t.Errorf("a folder of someone else is read: %v, %v", list, errs)
+	}
 	if got := FolderMark(dir); got != before {
 		t.Errorf("a folder of someone else is watched: %q", got)
 	}

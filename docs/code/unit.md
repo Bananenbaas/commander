@@ -12,12 +12,22 @@ name is in this code, and nothing in `cmd/commander` makes a `unit.Devices` yet.
 
 - `layout.TakeUnit` is the only way in, for a device that is found and for one that is
   read from the folder. It refuses a bad id, a missing or long text, a control
-  character, an access other than `read` or `write`, more than 32 zones, and anything
-  that is there twice. What it doesn't know, it leaves out and names for the log:
-  another part, another version or scope, another effect.
+  character, an access other than `read` or `write`, more than 32 parts, zones, or
+  effects, and anything that is there twice. What it doesn't know, it leaves out and
+  names for the log: another part, another version or scope, another effect.
 - An id has lowercase letters, digits, and hyphens, with a hyphen inside. The hyphen
   keeps it apart from the ids of the built-in devices and from names that Windows
   keeps for itself. A zone's id needs no hyphen, so `constructor` is a valid one.
+- These limits are rules for every file that describes a model, because a device that
+  breaks one is refused whole and gets no row and no page:
+
+  | What | Limit |
+  |---|---|
+  | The id of the device | 64 characters, with a hyphen inside, such as `acme-comet` |
+  | The id of a zone | 64 characters |
+  | Name, maker, kind, software, and the label of a zone | 64 characters each. Only software can be empty |
+  | Parts, zones, and effects | 32 each |
+
 - `Unit.Shown` is the one place that says which forms have a page: a keyboard with one
   zone and a mouse with two or more, with access `write`. Another form gets no row, no
   page, and no new file, and the log says so.
@@ -75,9 +85,12 @@ name is in this code, and nothing in `cmd/commander` makes a `unit.Devices` yet.
 ## Files
 
 `devices/<id>/settings.toml` remembers the device, so that it has its row and page while
-it's away. A folder in `devices/` counts as such a device only with a valid id and this
-file (`folder.Units`). A folder that someone made for something else is never read,
-watched, moved, or copied.
+it's away. A folder in `devices/` counts as such a device only with a valid id and the
+`[device]` table in this file (`folder.Units`). `Units` looks for the line that opens the
+table and doesn't decode the file, so a device with a damaged file still counts and its
+lighting goes along with a game profile. A file that can't be read counts too. Another
+folder, such as a copy of `devices/kb7/` made by hand, is never read, watched, or
+changed when a game profile is saved, deleted, duplicated, or loaded.
 
 ```toml
 [device]

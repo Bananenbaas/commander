@@ -340,6 +340,11 @@ func (c *folderCopy) moveAside(items []folderItem) error {
 			add(rel)
 		}
 	}
+	for _, rel := range slices.Sorted(maps.Values(c.old)) {
+		if game, ok := folder.LightingProfile(filepath.ToSlash(rel)); ok && !c.stays(game, inTheWay) {
+			add(rel)
+		}
+	}
 	if len(inTheWay) == 0 {
 		return nil
 	}
@@ -372,6 +377,14 @@ func (c *folderCopy) moveAside(items []folderItem) error {
 		c.logf("%s, left in %s by an earlier change, is now in %s", rel, c.to, c.aside)
 	}
 	return nil
+}
+
+func (c *folderCopy) stays(rel string, inTheWay []string) bool {
+	if slices.ContainsFunc(inTheWay, func(moved string) bool { return fileKey(moved) == fileKey(rel) }) {
+		return false
+	}
+	_, err := os.Lstat(filepath.Join(c.to, rel))
+	return err == nil
 }
 
 func (c *folderCopy) walkTarget(found func(rel string, d fs.DirEntry)) error {
