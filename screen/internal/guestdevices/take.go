@@ -3,6 +3,7 @@
 package guestdevices
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/Bananenbaas/commander/screen/internal/guest"
@@ -18,6 +19,13 @@ func unitOf(f guest.Found) layout.Unit {
 		u.Parts = append(u.Parts, partOf(p))
 	}
 	return u
+}
+
+func usbOf(text string) (n usb, ok bool) {
+	vendor, product, _ := strings.Cut(text, ":")
+	v, noVendor := strconv.ParseUint(vendor, 16, 16)
+	p, noProduct := strconv.ParseUint(product, 16, 16)
+	return usb{uint16(v), uint16(p)}, noVendor == nil && noProduct == nil
 }
 
 func partOf(p guest.Part) layout.UnitPart {

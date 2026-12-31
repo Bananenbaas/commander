@@ -51,7 +51,9 @@ func TestADeviceThatCantBeTakenGetsNoRow(t *testing.T) {
 
 func TestACrashKeepsTheLinksUntilTheDevicesAreFoundAgain(t *testing.T) {
 	p := inPlay(t)
+	p.sees(keyboard, mouse)
 	p.finds("u2", theMouse)
+	p.lists()
 	p.turns(true, keyboardID, mouseID)
 	p.did = nil
 	p.dies(guest.CauseEnded, false)

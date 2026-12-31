@@ -1,8 +1,7 @@
 # secondfile
 
 The file `commander-devices-<version>.exe` beside `commander.exe`: whether it is there,
-fetching it, and removing old ones. Starting it is up to [`guest`](guest.md). Commander
-doesn't start it yet.
+fetching it, and removing old ones. When it is started is up to [`guestdevices`](guestdevices.md).
 
 `commander.exe` holds one text, `main.devices`, as `<version>:<SHA-256>`. Nothing else
 decides which file is right. The version is that of the release in which the program last
@@ -13,13 +12,15 @@ release without the text, or with one of another form, acts the same and logs it
 
 | Call | What |
 |---|---|
-| `Program()` | the path and the SHA-256 that `guest.Options` wants. `Version` there is Commander's own |
+| `Program()` | the path and the SHA-256 that `guest.Options` wants. No for a version `dev` and for a release without the text, and then nothing of the second program is in use. `Version` there is Commander's own |
 | `Look()` | `None`, `Ready`, `Missing`, `Other`, `Unreadable`. Reads the whole file, asks nothing of GitHub |
 | `Fetch(ctx)` | one try, for the button in the window. At most 5 minutes |
 | `ByItself(ctx, isUpdated, isNeeded)` | one `Fetch` per run, only right after an update and only when a device needs the file |
 
-In `cmd/commander` it is `commanderRun.second`. `needsSecondFile` there says no until a
-device has moved, so no start makes a request.
+In `cmd/commander` it is `commanderRun.second`. Whether a device needs the file is
+`guestdevices.NeedsFile`: a device that comes as data is on, or a USB device of a known maker is plugged in.
+After `Fetched`, `FileIsThere` starts the program and waits until it had its first list, so the window goes from
+"Downloading" to a device that works.
 
 | `Fetch` answers | When |
 |---|---|

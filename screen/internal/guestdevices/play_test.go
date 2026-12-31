@@ -18,6 +18,7 @@ import (
 const (
 	keyboard uint16 = 0xff02
 	mouse    uint16 = 0xff01
+	reader   uint16 = 0xff03
 	headset  uint16 = 0x0510
 )
 

@@ -67,7 +67,13 @@ type connected struct {
 
 const twin uint16 = 0xff22
 
-var models = map[uint16]guest.Found{keyboard: theKeyboard, twin: theKeyboard, mouse: theMouse}
+var models = map[uint16]guest.Found{keyboard: theKeyboard, twin: theTwin(), mouse: theMouse}
+
+func theTwin() guest.Found {
+	f := theKeyboard
+	f.USB = fmt.Sprintf("1532:%04x", twin)
+	return f
+}
 
 func newWorld(seed uint64) *world {
 	r := rand.New(rand.NewPCG(seed, 11))

@@ -387,7 +387,7 @@ func (ws *windowServer) stop() {
 	ws.svc.Close()
 }
 
-func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervisor.Supervisor, served <-chan struct{}, reg *module.Registry, plugins *plugin.Manager, sw *gameswitch.Switch, bat *batteryTray, logf func(string, ...any)) control.Deps {
+func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervisor.Supervisor, served <-chan struct{}, reg *module.Registry, devices stoppable, plugins *plugin.Manager, sw *gameswitch.Switch, bat *batteryTray, logf func(string, ...any)) control.Deps {
 	d := control.Deps{
 		Version: version,
 		Dir:     dir,
@@ -503,7 +503,7 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 	if !d.Portable {
 		d.ChangeFolder = func(to string) error {
 			c := folderChange{cur: dir, save: appdata.SaveFolder, left: folderLeftovers, rm: fileRemover, logf: logf}
-			err := u.restartIn(to, c.prepare, handoverOf(reg, sup, plugins,
+			err := u.restartIn(to, c.prepare, handoverOf(devices, sup, plugins,
 				func() (func() error, error) { return markSwitch(switchMark) }, logf))
 			if err != nil {
 				logf("the configuration folder stays %s, not %s: %v", dir, to, err)

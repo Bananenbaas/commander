@@ -257,6 +257,27 @@ func TestADeviceThatIsLostKeepsItsReasonAndTurningItOnTriesAgain(t *testing.T) {
 	})
 }
 
+func TestThePageOfAnUnpluggedDeviceSaysSoWhileTheProgramIsOff(t *testing.T) {
+	onRig(t, func(r *rig) {
+		r.p.plugsIn(theKeyboard)
+		r.p.plugsIn(theMouse)
+		r.begins()
+		r.plugs(func() { r.p.unplugs(theKeyboard) })
+		time.Sleep(time.Hour)
+		r.p.dies(guest.CauseEnded, true)
+		if st := r.status(keyboardID); st != (unit.Status{}) {
+			t.Errorf("unplugged an hour ago: %+v", st)
+		}
+		if st := r.status(mouseID); st.Refusal.Kind != device.Failed {
+			t.Errorf("plugged in: %+v", st)
+		}
+		r.plugs(func() { r.p.unplugs(theMouse) })
+		if st := r.status(mouseID); st != (unit.Status{}) {
+			t.Errorf("unplugged now: %+v", st)
+		}
+	})
+}
+
 func TestADeviceThatHangsHoldsUpNoOther(t *testing.T) {
 	onRig(t, func(r *rig) {
 		r.light(mouseID, desktop, "#00FF00")

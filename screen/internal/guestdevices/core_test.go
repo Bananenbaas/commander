@@ -49,6 +49,16 @@ func TestADeviceThatIsPluggedInStartsIt(t *testing.T) {
 	}
 }
 
+func TestADeviceThatComesDuringTheStartIsSeenOnceTheTrayIsThere(t *testing.T) {
+	p := newPlay(t)
+	p.happens(begun{})
+	p.sees()
+	p.passes(time.Second)
+	p.want("the first look came too early", "look")
+	p.changes(mouse)
+	p.want("the tray is there", "look", "start", "look")
+}
+
 func TestARememberedDeviceStartsItAtOnce(t *testing.T) {
 	p := newPlay(t)
 	p.happens(begun{[]known{{keyboardID, true}}})
@@ -349,7 +359,7 @@ func TestAProgramThatIsOffTriesAgainForThreeReasons(t *testing.T) {
 	p.changes()
 	p.turns(true, keyboardID)
 	p.turns(false, keyboardID)
-	p.want("nothing new", "look", "look", "look", "look")
+	p.want("nothing new", "look", "look", "look", "take razer-keyboard", "look")
 	p.turns(true, keyboardID)
 	p.want("turned on", "again")
 
@@ -360,7 +370,7 @@ func TestAProgramThatIsOffTriesAgainForThreeReasons(t *testing.T) {
 	p = broken()
 	p.changes()
 	p.changes(keyboard)
-	p.want("plugged in again", "look", "look", "look", "again", "look")
+	p.want("plugged in again", "look", "take razer-keyboard", "look", "look", "again", "look")
 
 	p = broken()
 	p.happens(fileThere{})
@@ -376,4 +386,73 @@ func TestWhoIsLostWhenTheProgramIsOff(t *testing.T) {
 	p.changes(keyboard)
 	p.dies(guest.CauseRefused, true)
 	p.want("one is", "look", "again", "look", "lose razer-keyboard 3")
+}
+
+func TestADeviceThatIsUnpluggedIsNotLost(t *testing.T) {
+	broken := func(p *play) {
+		p.dies(guest.CauseEnded, false)
+		p.dies(guest.CauseEnded, true)
+	}
+	p := inPlay(t)
+	p.loses("u1")
+	p.want("unplugged while it runs", "take razer-keyboard")
+	p.changes()
+	broken(p)
+	p.want("off after that", "look", "list", "look")
+
+	p = inPlay(t)
+	broken(p)
+	p.changes()
+	p.want("unplugged while it is off", "lose razer-keyboard 3", "look", "take razer-keyboard", "look")
+	p.changes(keyboard)
+	broken(p)
+	p.want("plugged in again", "look", "again", "look", "lose razer-keyboard 3")
+
+	p = inPlay(t)
+	p.dies(guest.CauseEnded, false)
+	p.changes()
+	p.want("unplugged between two tries", "look", "take razer-keyboard", "look")
+
+	p = inPlay(t)
+	p.happens(pluggedChanged{})
+	p.passes(changeWait)
+	p.sees(headset)
+	broken(p)
+	p.want("the program ends before it says so", "look", "list", "take razer-keyboard")
+}
+
+func TestARememberedDeviceThatIsAwayIsNotLost(t *testing.T) {
+	p := newPlay(t)
+	p.happens(begun{[]known{{keyboardID, true}}})
+	p.sees(headset)
+	p.dies(guest.CauseRefused, true)
+	p.want("nobody knows what is plugged in", "look", "start", "lose razer-keyboard 3")
+	p.changes()
+	p.want("and that goes", "look", "take razer-keyboard", "look")
+
+	p = newPlay(t)
+	p.happens(begun{[]known{{keyboardID, true}}})
+	p.sees(headset)
+	p.runs()
+	p.lists()
+	p.dies(guest.CauseEnded, true)
+	p.want("the program knew that it isn't the keyboard", "look", "start", "list")
+}
+
+func TestADeviceIsStillLostWhenALookFails(t *testing.T) {
+	p := newPlay(t)
+	p.happens(begun{})
+	p.happens(plugged{nil, errNo})
+	p.runs()
+	p.finds("u1", theKeyboard)
+	p.lists()
+	p.dies(guest.CauseEnded, true)
+	p.want("it can't be looked up", "look", "start", "list", "put razer-keyboard 1.u1", "lose razer-keyboard 3")
+	p.happens(pluggedChanged{})
+	p.passes(changeWait)
+	p.happens(plugged{nil, errNo})
+	p.want("still not", "look")
+	p.passes(changeAgain)
+	p.sees()
+	p.want("now it can, and it isn't there", "look", "take razer-keyboard")
 }

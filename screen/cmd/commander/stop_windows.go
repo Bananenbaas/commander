@@ -10,7 +10,7 @@ import (
 	"runtime/debug"
 	"time"
 
-	"github.com/Bananenbaas/commander/screen/internal/module"
+	"github.com/Bananenbaas/commander/screen/internal/guestdevices"
 	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
 
@@ -71,7 +71,7 @@ func (c *commanderRun) waitForEnd() {
 }
 
 func (c *commanderRun) stopDevices() {
-	c.upd.hasLetGo = freeAfterStop(c.reg.Stop(module.StopWait), c.sup.FreeLocks, c.logf)
+	c.upd.hasLetGo = freeAfterStop(guestdevices.StopTogether(c.reg.Stop, c.stopGuests, c.guests.IsRunning()), c.sup.FreeLocks, c.logf)
 	c.keys.Close()
 }
 

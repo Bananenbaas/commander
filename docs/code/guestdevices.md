@@ -13,6 +13,7 @@ device by name. `makers.go` has the USB vendors and the names of the families.
 
 - `devices.go`, `shell.go`: what `cmd/commander` calls, and the one goroutine that owns the core.
   `link.go`: a `unit.Link` on a device of the program.
+- `together.go`: `StopTogether` stops the device modules and the program at the same moment.
 
 `New` starts nothing. Without a file (`Options.Program` says no) every function does nothing, and
 there is no look, process, or request.
@@ -41,7 +42,7 @@ It is needed when one of these is true:
 
 | What | How |
 |---|---|
-| What is plugged in | read at the start, 500 ms after the last change that Windows reports, and once more 3 s after that. When the changes don't end, every 5 s. `device.PluggedIn` opens nothing |
+| What is plugged in | read at the start, 500 ms after the last change that Windows reports, and once more 3 s after that. When the changes don't end, every 5 s. `device.PluggedIn` opens nothing. The tray window hears of the changes, so it counts as one change when it is there: a device that came before it is seen too |
 | A list by the program | when it starts to run, and after each look. One at a time, and one more after it when something changed meanwhile. After an error again after 5 s |
 | A look that fails | counts as one unknown device, once. A needless start is better than a dead device |
 | Not needed anymore | it stops after a whole minute, because a cable can move |
@@ -56,8 +57,13 @@ It is needed when one of these is true:
   link. One that isn't on the next good list is taken.
 - `found` counts only while the program runs. Its events come in order, so what comes before the next
   `running` is old.
-- When the program is off, every device that was found, or whose maker's USB device is there, is `Lost`
-  with `Failed`. When the file is missing they aren't: the window then names the file.
+- When the program is off, every device that is plugged in is `Lost` with `Failed`. When the file is missing
+  they aren't: the window then names the file.
+- **Plugged in** goes by the USB numbers under which the program found the device in this run of Commander. A
+  remembered device has none yet. It counts as plugged in while there is a USB device of its maker that wasn't
+  on a list of the program, because that can be the one. When USB can't be listed, a device keeps what it had.
+- While the program doesn't run, it can't say that a device goes. So each look at USB takes the ones that aren't
+  plugged in anymore, and their pages say "not connected".
 
 ## What a state is for the window
 
@@ -87,7 +93,44 @@ COMMANDER_SEARCH_TIME=1m go test -count=1 -v -run NoOrder ./internal/guestdevice
 - a stop ends within its time, and nothing starts after it;
 - no call from Commander waits, except the ones that say how long.
 
+## A test version with pretend devices
+
+A `commander.exe` that is built with the tag `pretend` has a Toy Keyboard, a Toy Mouse and a mouse that only reads. It is
+for looking at the window without a Razer device. In PowerShell, from the root of the repository:
+
+```powershell
+New-Item -ItemType Directory -Force dist\try\config
+cargo build --release --locked -p devices --example pretend
+Copy-Item target\release\examples\pretend.exe dist\try\commander-devices-pretend.exe
+$sum = (Get-FileHash dist\try\commander-devices-pretend.exe).Hash.ToLower()
+$env:CGO_ENABLED = "0"
+cd screen
+go build -trimpath -tags pretend "-ldflags=-X main.pretendSum=$sum -H=windowsgui" -o ..\dist\try\commander.exe ./cmd/commander
+```
+
+Quit the Commander that runs, and start `dist\try\commander.exe`. To make something happen, add a line to
+`dist\try\pretend.txt`, such as `maker_software_starts`, `unplugged keyboard`, `plugged_in keyboard` or `hangs keyboard`;
+[`rust/devices.md`](rust/devices.md) has them all. It counts within about 3 s. The lines that are there at a start happen
+again, so remove the file for a fresh one. Remove `commander-devices-pretend.exe` to see the notice about the missing file.
+
+- It works only in a portable start, with a folder `config` beside it. A device that was found gets a row that stays, and
+  that must not happen in the settings of somebody.
+- It knows one file name and one SHA-256, so it never starts the real `commander-devices`.
+- `internal/standards/pretend_test.go` keeps it out of a release: only `pretend_on.go` has the tag, and nothing in
+  `.github/`, `installer/` or `DEVELOPMENT.md` builds with tags.
+
+## The other devices notice nothing
+
+`five_test.go` tells one story to five pretend modules: a start, a reload, a USB change, a sleep, a device off and on, a
+new name, a pause, a stop. First without the program, then with it, once for each of eleven cases, and all of that again
+with a mouse that doesn't let go at the stop. Every call to a module and its time must be the same. The pause and the
+stop go through `StopTogether`, and how long the stop takes is checked too: a second longer only when a device hangs and the
+program ran. `faults_windows_test.go` repeats five cases with a real process, which
+is the test program itself. Add a case for every new way in which the program can fail.
+
 ## The tests with the program from Rust
 
-`COMMANDER_PRETEND_EXE` with the path of the example `pretend` runs `real_test.go`. It refuses a file whose name
+`COMMANDER_PRETEND_EXE` with the path of the example `pretend` runs `real_test.go`, and in `cmd/commander` `TestAWholeLifeWithTheCallsOfTheWindow`: the file is fetched,
+colors are saved, a game starts, Synapse takes the devices, one is unplugged, the program is killed, the PC sleeps, and
+all of it stops. That one needs a release build, because a fetched file is at most 16 MB. Both refuse a file whose name
 doesn't start with `pretend`. **Never give it the real `commander-devices`**, which would open the devices of this PC.

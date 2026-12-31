@@ -4,8 +4,6 @@
 
 package main
 
-func needsSecondFile() bool { return false }
-
 func (c *commanderRun) isInstalled() bool {
 	installed, err := isInstalled(c.exe)
 	if err != nil {
@@ -35,5 +33,5 @@ func (c *commanderRun) settleFiles() {
 	if isClean && c.mayTidy() {
 		c.second.Tidy()
 	}
-	c.second.ByItself(c.updCtx, c.parsed.updatedFrom != "", needsSecondFile())
+	c.fetchAfterUpdate(c.updCtx)
 }

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/guest"
+	"github.com/Bananenbaas/commander/screen/internal/module"
 )
 
 type judge struct {
@@ -28,10 +29,48 @@ type judge struct {
 	missing                string
 	wasMissing             bool
 	waits                  bool
+	running, cantLook      bool
+	known                  map[string]map[string]bool
+	lost                   map[string]bool
 }
 
 func newJudge() judge {
-	return judge{numbers: map[uint16]bool{}, on: map[string]bool{}, places: map[guest.Place]string{}, links: map[string]guest.Place{}}
+	return judge{
+		numbers: map[uint16]bool{}, on: map[string]bool{}, places: map[guest.Place]string{}, links: map[string]guest.Place{},
+		known: map[string]map[string]bool{}, lost: map[string]bool{},
+	}
+}
+
+func (j *judge) mayBeThere(id string) bool {
+	_, isLinked := j.links[id]
+	if j.cantLook && (isLinked || j.lost[id]) {
+		return true
+	}
+	for n, wasListed := range j.numbers {
+		if j.known[id][fmt.Sprintf("1532:%04x", n)] || n != 0 && j.known[id] == nil && !wasListed {
+			return true
+		}
+	}
+	return false
+}
+
+func (w *world) judgeAway() {
+	j := &w.j
+	for id := range j.lost {
+		if !j.running && !j.mayBeThere(id) {
+			w.finds("%s is lost, and it isn't plugged in", id)
+		}
+	}
+	for id := range j.links {
+		if !j.running && !j.mayBeThere(id) {
+			w.finds("%s keeps its last state, and it isn't plugged in", id)
+		}
+	}
+	for id := range j.on {
+		if j.asked && j.off && !j.wasMissing && !j.lost[id] && j.mayBeThere(id) {
+			w.finds("%s is plugged in, the program is off, and nothing says so", id)
+		}
+	}
 }
 
 func (w *world) finds(format string, args ...any) { panic(wrong(fmt.Sprintf(format, args...))) }
@@ -48,6 +87,7 @@ func (w *world) judgeBefore(what happened) {
 		j.allOffSince = w.now
 	case plugged:
 		j.looking--
+		j.cantLook = e.err != nil
 		now := map[uint16]bool{}
 		if e.err != nil {
 			now = maps.Clone(j.numbers)
@@ -72,6 +112,7 @@ func (w *world) judgeBefore(what happened) {
 		}
 	case became:
 		j.off = e.now.Off
+		j.running = j.asked && e.now.Phase == module.Running
 		j.wasMissing = j.wasMissing && !j.off || j.off && (e.now.Cause == guest.CauseMissing || e.now.Cause == guest.CauseChanged)
 	case found:
 		if e.at.Run > j.run {
@@ -79,6 +120,12 @@ func (w *world) judgeBefore(what happened) {
 			clear(j.places)
 		}
 		j.places[e.at] = e.f.Key
+		if j.running {
+			if j.known[e.f.Key] == nil {
+				j.known[e.f.Key] = map[string]bool{}
+			}
+			j.known[e.f.Key][e.f.USB] = true
+		}
 	case gone:
 		delete(j.places, e.at)
 	case listed:
@@ -135,13 +182,18 @@ func (w *world) judgeDeed(d deed) {
 		if j.asked && !j.paused && w.now.Sub(j.allOffSince) < idleWait {
 			w.finds("ended %v after a device was used", w.now.Sub(j.allOffSince))
 		}
-		j.asked = false
+		j.asked, j.running = false, false
 	case put:
 		w.judgePut(d)
 	case take:
 		delete(j.links, d.id)
+		delete(j.lost, d.id)
 	case lose:
+		if !j.mayBeThere(d.id) {
+			w.finds("%s is lost, and it isn't plugged in", d.id)
+		}
 		delete(j.links, d.id)
+		j.lost[d.id] = true
 		if !j.off {
 			w.finds("%s is lost, and the program isn't off", d.id)
 		}
@@ -181,6 +233,7 @@ func (w *world) judgePut(d put) {
 	if at, linked := j.links[d.unit.ID]; linked && j.places[at] != "" {
 		w.finds("%s has two links, %+v and %+v", d.unit.ID, at, d.at)
 	}
+	delete(j.lost, d.unit.ID)
 	j.links[d.unit.ID] = d.at
 	w.asked = append(w.asked, d.unit.ID)
 }
@@ -198,6 +251,7 @@ func (w *world) judgeAfter() {
 			w.finds("%s is linked to %+v, and that is gone", id, at)
 		}
 	}
+	w.judgeAway()
 	if j.missing != "" && w.c.running {
 		w.finds("the file is said to be missing, and it runs")
 	}

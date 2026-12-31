@@ -24,6 +24,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/deviceupdate"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
+	"github.com/Bananenbaas/commander/screen/internal/guestdevices"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
 	"github.com/Bananenbaas/commander/screen/internal/run"
@@ -59,6 +60,7 @@ type commanderRun struct {
 	svc        *control.Service
 	plugins    *plugin.Manager
 	reg        *module.Registry
+	guests     *guestdevices.Devices
 	bat        *batteryTray
 	reader     *battery.Reader
 	sw         *gameswitch.Switch

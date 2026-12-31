@@ -4,6 +4,7 @@ package guestdevices
 
 import (
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"testing"
 
@@ -19,13 +20,29 @@ func lighting(zones ...string) guest.LightingPart {
 	return p
 }
 
+func usbText(name string) string {
+	product := map[string]uint16{"keyboard": keyboard, "mouse": mouse, "reader": reader}[name]
+	return fmt.Sprintf("1532:%04x", product)
+}
+
 func toy(name string, kind guest.Kind, parts ...guest.Part) guest.Found {
 	access := guest.AccessWrite
 	if len(parts) == 0 {
 		access = guest.AccessRead
 	}
-	return guest.Found{Key: "razer-" + name, Family: "razer", Maker: "Razer", Name: "Toy " + name, Kind: kind, USB: "1532:ff02", Access: access,
+	return guest.Found{Key: "razer-" + name, Family: "razer", Maker: "Razer", Name: "Toy " + name, Kind: kind, USB: usbText(name), Access: access,
 		Software: &guest.Software{Name: "Razer Synapse", Stays: true}, Parts: parts}
+}
+
+func TestTheNumberOfAFoundDevice(t *testing.T) {
+	if n, ok := usbOf("1532:0a9f"); !ok || n != (usb{0x1532, 0x0a9f}) {
+		t.Errorf("%+v, %v", n, ok)
+	}
+	for _, bad := range []string{"", "1532", "1532:", ":0099", "1532:0099:1", "1532:10099", "razer:0099"} {
+		if n, ok := usbOf(bad); ok {
+			t.Errorf("%q is %+v", bad, n)
+		}
+	}
 }
 
 func TestAFoundDeviceBecomesAUnit(t *testing.T) {

@@ -54,29 +54,31 @@ type applied struct {
 type pretend struct {
 	o guest.Options
 
-	mu        sync.Mutex
-	life      module.Phase
-	off       bool
-	cause     guest.Cause
-	noFile    bool
-	refuses   guest.Cause
-	run       int
-	last      int
-	units     map[guest.Unit]guest.Found
-	plugged   map[string]guest.Found
-	uses      []*used
-	sent      []applied
-	firsts    map[string]guest.Status
-	hangs     bool
-	deafList  bool
-	stopTakes time.Duration
-	slow      time.Duration
-	starts    int
-	stops     int
-	closed    bool
-	news      chan func()
-	calls     []string
-	checks    func(guest.Found, string)
+	mu         sync.Mutex
+	life       module.Phase
+	off        bool
+	cause      guest.Cause
+	noFile     bool
+	refuses    guest.Cause
+	run        int
+	last       int
+	units      map[guest.Unit]guest.Found
+	plugged    map[string]guest.Found
+	uses       []*used
+	sent       []applied
+	firsts     map[string]guest.Status
+	hangs      bool
+	deafList   bool
+	stopTakes  time.Duration
+	slow       time.Duration
+	starts     int
+	stops      int
+	closed     bool
+	news       chan func()
+	calls      []string
+	deaf       time.Duration
+	isFlooding bool
+	checks     func(guest.Found, string)
 }
 
 func newPretend(o guest.Options) *pretend {
@@ -108,8 +110,40 @@ func (p *pretend) begins() {
 		p.tells(module.Stopped, cause, true)
 		return
 	}
+	if p.deaf > 0 {
+		run := p.run
+		time.AfterFunc(p.deaf, func() { p.isDeaf(run) })
+		return
+	}
 	p.tells(module.Running, "", false)
 	p.lists()
+}
+
+func (p *pretend) isDeaf(run int) {
+	p.mu.Lock()
+	still := p.run == run && p.life == module.Starting
+	if still {
+		p.life = module.Running
+	}
+	p.mu.Unlock()
+	if still {
+		p.dies(guest.CauseNoHello, run > 3)
+	}
+}
+
+func (p *pretend) floods() {
+	for n := 0; ; n++ {
+		p.mu.Lock()
+		if !p.isFlooding {
+			p.mu.Unlock()
+			return
+		}
+		for _, u := range p.uses {
+			u.says(guest.Status{State: guest.StateReady, Rev: guest.Count(n%2 + 1)})
+		}
+		p.mu.Unlock()
+		time.Sleep(time.Millisecond)
+	}
 }
 
 func (p *pretend) Start() {
@@ -402,11 +436,11 @@ func (r *rig) looksAtUSB([]uint16) ([]device.Plugged, error) {
 	defer r.p.mu.Unlock()
 	var out []device.Plugged
 	for _, name := range slices.Sorted(maps.Keys(r.p.plugged)) {
-		product := mouse
-		if r.p.plugged[name].Kind == guest.KindKeyboard {
-			product = keyboard
+		var p device.Plugged
+		if _, err := fmt.Sscanf(r.p.plugged[name].USB, "%x:%x", &p.Vendor, &p.Product); err != nil {
+			return nil, err
 		}
-		out = append(out, device.Plugged{Vendor: 0x1532, Product: product})
+		out = append(out, p)
 	}
 	return out, nil
 }

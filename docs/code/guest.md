@@ -2,8 +2,8 @@
 
 The Go side of `commander-devices`, the second program that will hold the devices
 that moved to Rust. The messages are in [`rust/wire.md`](rust/wire.md), the program
-itself in [`rust/devices.md`](rust/devices.md). Commander doesn't start it yet. Its path
-and SHA-256 come from [`secondfile`](secondfile.md).
+itself in [`rust/devices.md`](rust/devices.md). [`guestdevices`](guestdevices.md) decides when
+it runs. Its path and SHA-256 come from [`secondfile`](secondfile.md).
 
 - `core.go`, `run.go`, `calls.go`, `uses.go`, `keys.go`, `writing.go`: the core. It has
   all state and all rules, and no goroutine, lock, clock, or pipe. `step` takes one thing
