@@ -9,7 +9,11 @@ never run with a real device.
 
 - The reader makes messages of the lines, the router decides, the writer writes.
   The router never waits: it hands a line to the writer or ends the program.
-  1,024 lines may wait. More means that Commander stopped reading.
+- **The program ends when Commander stopped reading** (`outbox.rs`): when 1,024 lines wait and none was
+  read for 15 s, the same time after which Commander ends a program that is silent. A number of lines alone
+  doesn't say it: a hundred devices that change four times a second fill 1,024 in little more than a
+  second, and then one short pause would end them all. What waits never takes more than 16 MiB, whatever
+  the time. Nothing is left out, as Commander counts the events and waits for the answers.
 - **One thread per device in use** (`worker.rs`). It starts at `use`, holds the
   lease, and does one job at a time: open, show, look, or save. When it ends, the
   handle is closed and the lease is back. So a device that is let go, paused or
@@ -282,6 +286,8 @@ What the test asks:
   every device looks at the running programs by itself.
 - A look at the running programs takes 4 ms on the pretend computer, and only one can go on at a time.
   Windows needs about that long. Every color has three. See [`hid.md`](hid.md#who-else-has-the-device).
+- One more test lets nobody read the output for 3 s. All devices have to stay `ready`, every request has to be
+  done after it, and the next ones within 0.3 s again.
 - At most 256 devices can be there at once (`UNITS` in `crates/wire/src/limits.rs`). One more is
   left out, with a line in the log. The made-up models have room for 256 numbers too.
 

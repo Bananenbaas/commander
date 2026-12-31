@@ -16,7 +16,7 @@ use crate::family::FamilyMaker;
 use crate::hands::Hands;
 use crate::lister::LIST_WITHIN;
 use crate::maker::Maker;
-use crate::outbox::{self, Outbox};
+use crate::outbox::Outbox;
 use crate::router::Incoming;
 use crate::threads::start;
 
@@ -121,7 +121,7 @@ pub fn run(
         "writer",
         move || {
             let _written = written;
-            if let Err(why) = outbox::write_all(&lines, output) {
+            if let Err(why) = lines.write_all(output) {
                 heard.is_over();
                 let _ = ends.send(Incoming::End(Ended::Failed(why)));
             }

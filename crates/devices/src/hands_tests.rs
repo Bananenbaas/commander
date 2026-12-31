@@ -65,9 +65,9 @@ fn a_write_is_given_up_after_its_longest_time_also_with_a_full_inbox() {
     let ended = hands.breaks_down(&inbox, "a test".into());
     assert_eq!(ended, Ended::Failed("a test".into()));
     assert_eq!(inbox.try_iter().count(), 1000);
-    let said: Vec<String> = lines
-        .try_iter()
-        .map(|line| String::from_utf8(line).unwrap())
-        .collect();
-    assert!(said[1].contains("unknown"), "{said:?}");
+    drop(hands);
+    let mut said = Vec::new();
+    lines.write_all(&mut said).unwrap();
+    let said = String::from_utf8(said).unwrap();
+    assert!(said.lines().nth(1).unwrap().contains("unknown"), "{said}");
 }
