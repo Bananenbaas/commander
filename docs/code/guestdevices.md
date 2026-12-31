@@ -123,16 +123,18 @@ again, so remove the file for a fresh one. Remove `commander-devices-pretend.exe
 - It works only in a portable start, with a folder `config` beside it. A device that was found gets a row that stays, and
   that must not happen in the settings of somebody.
 - It knows one file name and one SHA-256, so it never starts the real `commander-devices`.
-- Without the folder `config`, or with another configuration folder in the arguments, the same file is a normal Commander
-  with the real devices. So keep that folder.
+- **It is never a normal Commander.** Without the folder `config` it ends at once with code 1, and shows nothing. It does the
+  same with another configuration folder in the arguments, without its SHA-256, in the folder of an installed Commander, and
+  for `--setup` and `--service`. That is before the settings are read and the log is opened. A zip file can leave an empty
+  folder out, so when nothing happens at a start, look for `config` first.
 - `internal/standards/pretend_test.go` keeps it out of a release: only `pretend_on.go` and its tests have the tag, and
   nothing in `.github/`, `installer/` or `DEVELOPMENT.md` builds with tags.
 
 ### It leaves the PC alone
 
 `outside_windows.go` in `cmd/commander` has everything a Commander reaches outside its own folder, in one struct:
-`outside`. `outsideFor` chooses once, at the start, between the real one and `onlyPretend`. The rest of the program gets
-that struct and doesn't know which one it is.
+`outside`. `outsideFor` chooses once, at the start. The tag decides: a build with it gets `onlyPretend` or doesn't start, and a
+build without it gets the real one. The rest of the program gets that struct and doesn't know which one it is.
 
 | What | With pretend devices |
 |---|---|
@@ -156,6 +158,8 @@ process, and the settings, the log and the browser data are in `config`. `comman
   of `outside`. It uses every setting, device call and menu item, and fails when a stand-in is reached, when `hid.dll`,
   `setupapi.dll` or `mmdevapi.dll` is loaded, or when something is written outside the folder. With
   `COMMANDER_PRETEND_EXE` it has the pretend devices too.
+- `TestATestVersionStartsOnlyOnItsOwn` starts it in each way that isn't allowed. It must end with code 1, reach no stand-in,
+  show no message, and write nothing. Add a case for a new argument.
 - `TestANormalCommanderReachesWhatItIsGiven` does the same in a normal build, where each stand-in must be reached.
 - `TestOnlyTheIconIsRealWithPretendDevices` fails when a new part of `outside` has no pretend side, and
   `TestOnlyOneFileReachesOut` when another file reaches out by itself. Add a call there when a new package can change the PC.

@@ -17,7 +17,7 @@ import (
 const sharedType, sharedName = "commanderRun", "c"
 
 var orderSteps = strings.Fields(`
-	runService self portableStart parseStart setupMain appdata.SetPortable windowMain outsideFor startenv.Restore
+	runService self portableStart parseStart outsideFor setupMain appdata.SetPortable windowMain startenv.Restore
 	appdata.OpenLog boxLogOK.Store panics.SetLog switchMarked messageBox takeOverSettings startLogSettings
 	out.board newRegistry appdata.LoadFollow gameswitch.New
 	startUnlessSwitching newWithRetry supervisor.New sup.Dir plugin.New own.start own.startOld own.notStarted record.atStart
@@ -345,17 +345,19 @@ func TestOrderOfStartAndStop(t *testing.T) {
 }
 
 const orderOfStartAndStop = `
+return 1
 runService
 return runService
 self
 portableStart
 parseStart
+outsideFor
+return 1
 setupMain
 return setupMain
 appdata.SetPortable
 windowMain
 return windowMain
-outsideFor
 startenv.Restore
 appdata.OpenLog
 boxLogOK.Store

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/autostart"
 	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/device"
@@ -82,12 +83,22 @@ func realOutside() outside {
 	}
 }
 
-func outsideFor(exe string, portable bool, real outside) outside {
-	p, pretends := pretendProgram(exe, portable)
-	if !pretends {
-		return real
+func outsideFor(exe string, portable bool, real outside) (parts outside, isAllowed bool) {
+	if !isTestVersion {
+		return real, true
 	}
-	return onlyPretend(p, exe, real)
+	p, isOnItsOwn := pretendProgram(exe, portable)
+	if !isOnItsOwn {
+		return outside{}, false
+	}
+	return onlyPretend(p, exe, real), true
+}
+
+func savedFolder() (string, error) {
+	if isTestVersion {
+		return "", errNoFolder
+	}
+	return appdata.LoadFolder()
 }
 
 var errPretend = errors.New("a test version with pretend devices doesn't change this PC")

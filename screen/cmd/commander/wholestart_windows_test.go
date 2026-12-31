@@ -207,7 +207,7 @@ func portableFolderIn(t *testing.T) (dir, exe string) {
 	return dir, exe
 }
 
-func beginWholeStart(t *testing.T, dir, exe string, args ...string) *wholeStart {
+func newWholeStart(t *testing.T, dir, exe string) *wholeStart {
 	t.Helper()
 	useSettings(t)
 	useTestUninstallKey(t)
@@ -218,6 +218,12 @@ func beginWholeStart(t *testing.T, dir, exe string, args ...string) *wholeStart 
 	messageBox = func(text string, _ uint32) { w.boxes.logf("%s", text) }
 	t.Cleanup(func() { messageBox = box; appdata.SetPortable("") })
 	w.c = &commanderRun{self: func() (string, error) { return exe, nil }, out: standIns(w.r, w.icon, testObjectName(t)+"-")}
+	return w
+}
+
+func beginWholeStart(t *testing.T, dir, exe string, args ...string) *wholeStart {
+	t.Helper()
+	w := newWholeStart(t, dir, exe)
 	go func() { w.code <- commander(w.c, args) }()
 	select {
 	case <-w.icon.begins:

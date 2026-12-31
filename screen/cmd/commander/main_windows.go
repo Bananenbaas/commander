@@ -89,6 +89,9 @@ type commanderRun struct {
 }
 
 func commander(c *commanderRun, args []string) int {
+	if isTestVersion && hasService(args) {
+		return 1
+	}
 	if hasService(args) {
 		return runService(args, winsvc.Control{})
 	}
@@ -97,7 +100,12 @@ func commander(c *commanderRun, args []string) int {
 		exe = ""
 	}
 	portable, installedErr := portableStart(exe)
-	parsed, parseErr := parseStart(args, portable, appdata.LoadFolder)
+	parsed, parseErr := parseStart(args, portable, savedFolder)
+	parts, isAllowed := outsideFor(exe, parseErr == nil && parsed.portable, c.out)
+	if !isAllowed {
+		return 1
+	}
+	c.out = parts
 	if errors.Is(parseErr, errBadSetup) || (parseErr == nil && parsed.setup != nil) {
 		return setupMain(c.out, args, exe, portable, installedErr, parsed.setup)
 	}
@@ -107,7 +115,6 @@ func commander(c *commanderRun, args []string) int {
 	if parseErr == nil && parsed.window {
 		return windowMain(installedErr)
 	}
-	c.out = outsideFor(exe, parseErr == nil && parsed.portable, c.out)
 	envErr := startenv.Restore()
 
 	logw, logErr := appdata.OpenLog()

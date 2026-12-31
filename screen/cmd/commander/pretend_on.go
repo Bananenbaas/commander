@@ -12,6 +12,8 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/device"
 )
 
+const isTestVersion = true
+
 const pretendLook = 2 * time.Second
 
 var pretendSum string

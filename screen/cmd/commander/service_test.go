@@ -264,7 +264,10 @@ func TestServiceRunComesFirst(t *testing.T) {
 			code = append(code, l)
 		}
 	}
-	want := []string{"if hasService(args) {", "return runService(args, winsvc.Control{})", "}"}
+	want := []string{
+		"if isTestVersion && hasService(args) {", "return 1", "}",
+		"if hasService(args) {", "return runService(args, winsvc.Control{})", "}",
+	}
 	if len(code) < len(want) || !reflect.DeepEqual(code[:len(want)], want) {
 		t.Fatalf("commander starts with %q, want %q", code[:min(len(code), len(want))], want)
 	}

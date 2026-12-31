@@ -165,6 +165,7 @@ func TestARealCommanderReachesWhatIsReal(t *testing.T) {
 const outsideFile = "outside_windows.go"
 
 var reachesOut = map[string][]string{
+	"appdata.LoadFolder":    {outsideFile, "portable.go"},
 	"autostart.Enabled":     {outsideFile},
 	"autostart.Enable":      {outsideFile},
 	"autostart.Disable":     {outsideFile},

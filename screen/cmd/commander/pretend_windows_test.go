@@ -7,6 +7,8 @@ package main
 import (
 	"slices"
 	"testing"
+
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
 )
 
 func TestANormalCommanderReachesWhatItIsGiven(t *testing.T) {
@@ -33,8 +35,20 @@ func TestANormalStartKeepsEverythingReal(t *testing.T) {
 	_, exe := portableFolderIn(t)
 	real := standIns(&reached{}, &standInTray{}, "real-")
 	for _, portable := range []bool{true, false} {
-		if other := partsThatAre(false, real, outsideFor(exe, portable, real)); len(other) != 0 {
-			t.Errorf("portable %v: other parts %q", portable, other)
+		got, mayStart := outsideFor(exe, portable, real)
+		if other := partsThatAre(false, real, got); !mayStart || len(other) != 0 {
+			t.Errorf("portable %v: it may start: %v, and has other parts %q", portable, mayStart, other)
 		}
+	}
+}
+
+func TestANormalCommanderKnowsItsSavedFolder(t *testing.T) {
+	useSettings(t)
+	dir := t.TempDir()
+	if err := appdata.SaveFolder(dir); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := savedFolder(); got != dir || err != nil {
+		t.Errorf("%q, %v, want %q", got, err, dir)
 	}
 }
