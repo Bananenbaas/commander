@@ -5,9 +5,11 @@
 mod toy;
 
 use family::{Color, Heard, Look, May, Session, Trouble};
-use hid::ReadWrite;
-use sim::{Early, Pretend, Until};
-use toy::{CONNECTED, FIRMWARE, Hub, LIGHT, Wrong, answer, hub, open};
+use hid::{ReadOnly, ReadWrite};
+use sim::Pretend;
+use toy::{
+    CONNECTED, FIRMWARE, Hub, LIGHT, Wrong, answer, chip_at, hub, open, open_one_that_answers,
+};
 
 const RED: Look = Look::One {
     color: Color {
@@ -23,7 +25,10 @@ fn commands(hub: &Pretend) -> Vec<u8> {
 }
 
 fn writing(hub: &Pretend) -> Session<Hub, ReadWrite> {
-    let (mut session, _) = open(hub);
+    unlocked(open(hub).0)
+}
+
+fn unlocked(mut session: Session<Hub, ReadOnly>) -> Session<Hub, ReadWrite> {
     session.begin().unwrap();
     match session.unlock() {
         May::Write(session) => session,
@@ -90,26 +95,54 @@ fn only_a_part_with_something_connected_gets_a_packet() {
 }
 
 #[test]
-fn what_is_private_in_an_answer_is_never_told() {
+fn busy_after_a_color_is_a_no_as_long_as_the_brand_does_not_say_otherwise() {
+    for (status, shown) in [(2, Ok(())), (1, Err(Trouble::Answer(Wrong::Busy)))] {
+        let hub = hub([1, 1, 1]);
+        hub.answers(move |question| {
+            let mut answer = answer(question, [1, 1, 1]);
+            if question[8] == LIGHT {
+                answer[1] = status;
+            }
+            answer
+        });
+        let mut session = unlocked(open_one_that_answers(&hub).0);
+        assert_eq!(session.show(&[("one", RED)]), shown);
+        assert_eq!(commands(&hub), [FIRMWARE, CONNECTED, LIGHT]);
+    }
+}
+
+#[test]
+fn what_is_private_is_never_told_wherever_each_answer_has_it() {
     let hub = hub([1, 1, 1]);
     let (mut session, told) = open(&hub);
     session.begin().unwrap();
-    for one in told.lock().unwrap().iter() {
+    for (one, command) in told.lock().unwrap().iter().zip([FIRMWARE, CONNECTED]) {
         let mut expected = answer(one.packet.bytes(), [1, 1, 1]);
-        expected[2..6].fill(0);
+        expected[chip_at(command)].fill(0);
+        assert_eq!(
+            expected[2..7].iter().filter(|&&byte| byte == 0x77).count(),
+            1
+        );
         assert_eq!(one.heard, Ok(Heard::Answer(expected)));
+        assert_eq!(one.private, chip_at(command));
     }
-    let early = Early::Says(|question| {
-        let mut answer = answer(question, [1, 1, 1]);
+}
+
+#[test]
+fn what_is_private_in_the_answer_to_another_question_is_not_told_either() {
+    let hub = hub([1, 1, 1]);
+    hub.answers(|question| {
+        let mut other = question.to_vec();
+        other[8] = CONNECTED;
+        let mut answer = answer(&other, [1, 1, 1]);
         answer[1] = 0;
         answer
     });
-    hub.late(Until::Never, early);
     let (mut session, told) = open(&hub);
     assert_eq!(session.begin(), Err(Trouble::Answer(Wrong::NotYet)));
     let wrong = Heard::Wrong {
         why: Wrong::NotYet,
-        start: vec![0, 0, 0, 0, 0, 0, 0, 0, FIRMWARE],
+        start: vec![0, 0, 0x77, 0, 0, 0, 0, 0, CONNECTED],
         length: 91,
     };
     assert_eq!(told.lock().unwrap()[0].heard, Ok(wrong));

@@ -56,7 +56,6 @@ pub trait Brand:
     const PACE: Pace;
     const PATIENCE: Duration;
     const SILENCE: Duration = Duration::from_secs(1);
-    const PRIVATE: Range<usize> = 0..0;
     const NO_FIRMWARE: Self::Wrong;
     const FILES: &'static [(&'static str, &'static str)];
     const MAY_BE_SENT_COLORS: &'static [Allowed];
@@ -73,6 +72,10 @@ pub trait Brand:
 
     fn firmware(reading: &Self::Reading) -> Option<&str>;
 
+    fn private(_answer: &[u8]) -> Range<usize> {
+        0..0
+    }
+
     fn is_needed(_question: Self::Question) -> bool {
         false
     }
@@ -88,6 +91,10 @@ pub trait Brand:
     }
 
     fn is_busy(_no: Self::Wrong) -> bool {
+        false
+    }
+
+    fn busy_is_taken() -> bool {
         false
     }
 

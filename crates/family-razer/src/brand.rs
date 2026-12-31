@@ -98,6 +98,10 @@ impl Brand for Razer {
         no == Wrong::Busy
     }
 
+    fn busy_is_taken() -> bool {
+        true
+    }
+
     fn is_no_answer_yet(no: Wrong) -> bool {
         no.is_no_answer_yet()
     }

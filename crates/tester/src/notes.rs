@@ -47,12 +47,12 @@ fn exchange<F: Tried>(variant: F::Variant, told: &Exchange<F::Wrong>) -> Vec<Str
         Ok(Heard::Nothing) => lines.push(sent),
         Ok(Heard::Answer(answer)) => {
             lines.push(sent);
-            let shown = without(answer, F::PRIVATE);
+            let shown = without(answer, told.private.clone());
             lines.push(format!("{ended} read {way_in} {shown}"));
             lines.push(fact::<F>(question, packet, answer));
         }
         Ok(Heard::Wrong { why, start, length }) => {
-            let rest = text::starts_with(*length, &each(start, F::PRIVATE));
+            let rest = text::starts_with(*length, &each(start, told.private.clone()));
             let why_not = F::wrong(*why);
             lines.push(sent);
             if F::is_said(*why) {
@@ -154,6 +154,7 @@ mod tests {
             ended_at: sent_at + Duration::from_millis(12),
             went_out: true,
             heard,
+            private: 0..0,
         };
         super::exchange::<Razer>(VARIANT, &exchange)
     }

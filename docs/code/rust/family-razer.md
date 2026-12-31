@@ -78,8 +78,9 @@ The session itself is the same for every brand, see [`family.md`](family.md). Fo
   four, all wireless mice, OpenRazer waits 400 ms. None of them has a model here, and one that gets
   it needs a longer limit.
 - A device that is still busy at the limit is asked again, five times at most, so that takes a
-  little over half a second. After a color, busy counts as taken, as in the Go code. `nothing yet`
-  and the answer to another packet end the session, and the mouse or keyboard is tried again later.
+  little over half a second. After a color, busy counts as taken (`busy_is_taken`), as in the Go
+  code. `nothing yet` and the answer to another packet end the session, and the mouse or keyboard
+  is tried again later.
 - A frame is every row, then the packet that shows them. There is no packet for brightness.
 - Of an answer that isn't good only the first nine bytes are told. The rest could be the serial
   number that another program just asked for.

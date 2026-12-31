@@ -74,7 +74,6 @@ impl Brand for Nzxt {
     };
     const PATIENCE: Duration = Duration::from_millis(1500);
     const SILENCE: Duration = Duration::from_secs(6);
-    const PRIVATE: Range<usize> = 2..14;
     const NO_FIRMWARE: Wrong = Wrong::AnotherReport;
     const FILES: &'static [(&'static str, &'static str)] = models::FILES;
     const MAY_BE_SENT_COLORS: &'static [Allowed] = may_change::MAY_BE_SENT_COLORS;
@@ -95,6 +94,10 @@ impl Brand for Nzxt {
 
     fn read(question: Question, _: &Packet, answer: &[u8]) -> Result<Reading, Wrong> {
         answer::read(question, answer)
+    }
+
+    fn private(_: &[u8]) -> Range<usize> {
+        2..14
     }
 
     fn is_no_answer_yet(no: Wrong) -> bool {

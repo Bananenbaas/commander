@@ -16,7 +16,8 @@ The rest is here, so a next brand doesn't write it again.
 | `paint` | the packets that give the named parts their color |
 | `connected` | which parts have something connected now. Without an answer nobody knows, and every part gets its packets |
 | `PACE`, `PATIENCE`, `SILENCE` | the wait after a packet and for one transfer, how long an answer may stay away, and after how long without a sign the device counts as hanging |
-| `PRIVATE` | the bytes of an answer that nobody may see, such as the number of a chip |
+| `busy_is_taken` | whether `busy` after a color means that the device took it. So it is for Razer. Without it such a color ends the session, and it is never told as shown |
+| `private` | the bytes of an answer that nobody may see, such as the number of a chip. It gets the bytes that came in and not the question, as they can belong to another one |
 | `gate` | its gate. It needs a `Key`, and only this crate can make one |
 | `FILES`, `MAY_BE_SENT_COLORS` | its models, and the devices that may get colors |
 
@@ -79,6 +80,6 @@ without a file would need.
   after `Tell` has returned. A packet that a stop or a program kept back isn't told. Before the
   first packet of a color `Tell` gets `MayChange`.
 - Only an answer that is good is told as a whole. Of any other one `Tell` gets the first nine bytes.
-  The bytes in `PRIVATE` are zero in both.
+  The bytes that `private` names are zero in both, and `Exchange` says which ones those are.
 - `try_out` is for a model nobody tried. Only the tester may call it, see
   [`tester.md`](tester.md).

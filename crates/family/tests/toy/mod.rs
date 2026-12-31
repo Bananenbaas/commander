@@ -31,6 +31,7 @@ pub struct HubGate(());
 #[serde(deny_unknown_fields)]
 pub struct Variant {
     pub connectors: u8,
+    pub answers: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,6 +50,7 @@ pub enum Reading {
 pub enum Wrong {
     Other,
     NotYet,
+    Busy,
 }
 
 pub fn packet(class: u8, command: u8, more: &[u8]) -> Packet {
@@ -115,7 +117,6 @@ impl Brand for Hub {
         within: Duration::from_secs(5),
     };
     const PATIENCE: Duration = Duration::from_millis(40);
-    const PRIVATE: Range<usize> = 2..6;
     const NO_FIRMWARE: Wrong = Wrong::Other;
     const FILES: &'static [(&'static str, &'static str)] = &[];
     const MAY_BE_SENT_COLORS: &'static [Allowed] = &[];
@@ -131,6 +132,10 @@ impl Brand for Hub {
         ]
     }
 
+    fn private(answer: &[u8]) -> Range<usize> {
+        chip_at(answer[8])
+    }
+
     fn is_needed(question: Question) -> bool {
         question == Question::Connected
     }
@@ -143,12 +148,29 @@ impl Brand for Hub {
                 numbers.iter().map(|&number| number != 0).collect(),
             )),
             (0, _) => Err(Wrong::NotYet),
+            (1, _) => Err(Wrong::Busy),
             _ => Err(Wrong::Other),
         }
     }
 
     fn is_no_answer_yet(no: Wrong) -> bool {
         no == Wrong::NotYet
+    }
+
+    fn is_busy(no: Wrong) -> bool {
+        no == Wrong::Busy
+    }
+
+    fn answers_after_a_color(variant: Variant) -> bool {
+        variant.answers
+    }
+
+    fn taken(_: &Packet, answer: &[u8]) -> Result<(), Wrong> {
+        match answer[1] {
+            1 => Err(Wrong::Busy),
+            2 => Ok(()),
+            _ => Err(Wrong::Other),
+        }
     }
 
     fn firmware(reading: &Reading) -> Option<&str> {
@@ -186,7 +208,7 @@ usb = ["1532:ff01"]
 firmware = ["1.3"]
 evidence = "nothing"
 groups = ["information", "color-frame"]
-variant = { connectors = 3 }
+variant = { connectors = 3, answers = false }
 collection = [{ interface = 0, usages = ["0001:0000"], feature = 91, numbered = false }]
 zone = [
     { id = "one", label = "One", rows = [0, 0], columns = [0, 0] },
@@ -195,10 +217,15 @@ zone = [
 ]
 "#;
 
+pub fn chip_at(command: u8) -> Range<usize> {
+    if command == CONNECTED { 3..7 } else { 2..6 }
+}
+
 pub fn answer(question: &[u8], connected: [u8; 3]) -> Vec<u8> {
     let mut answer = question.to_vec();
     answer[1] = 2;
-    answer[2..6].copy_from_slice(b"CHIP");
+    answer[2..7].fill(0x77);
+    answer[chip_at(question[8])].copy_from_slice(b"CHIP");
     let numbers = if question[8] == FIRMWARE {
         [3, 0, 0]
     } else {
@@ -222,7 +249,15 @@ pub fn hub(connected: [u8; 3]) -> Pretend {
 pub type Told = Arc<Mutex<Vec<Exchange<Wrong>>>>;
 
 pub fn open(hub: &Pretend) -> (family::Session<Hub, ReadOnly>, Told) {
-    let models = Models::made_up(&[("1532-ff01.toml", FILE)]).unwrap();
+    open_as(hub, FILE)
+}
+
+pub fn open_one_that_answers(hub: &Pretend) -> (family::Session<Hub, ReadOnly>, Told) {
+    open_as(hub, &FILE.replace("answers = false", "answers = true"))
+}
+
+fn open_as(hub: &Pretend, file: &str) -> (family::Session<Hub, ReadOnly>, Told) {
+    let models = Models::made_up(&[("1532-ff01.toml", file)]).unwrap();
     let devices = Computer::with(std::slice::from_ref(hub));
     let lease = devices.lease(TOY).unwrap();
     let told = Told::default();

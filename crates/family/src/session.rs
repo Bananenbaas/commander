@@ -9,7 +9,7 @@ use hid::{
 use model::{Description, NotTried, Zone};
 
 use crate::told::Sent;
-use crate::{Brand, Color, Heard, Look, Models, News, NoChecks, Tell};
+use crate::{Brand, Color, Look, Models, News, NoChecks, Tell};
 
 const TRIES_WHEN_BUSY: usize = 5;
 
@@ -247,7 +247,7 @@ impl<F: Brand, M> Session<F, M> {
             tell: &self.tell,
             packet,
             handed: self.port.handed(),
-            private: F::PRIVATE,
+            private: F::private,
         };
         let (answer, read) = heard.inspect_err(|error| sent.failed(error))?;
         sent.answered(answer.bytes(), read.as_ref().err());
@@ -290,11 +290,11 @@ impl<F: Brand> Session<F, ReadWrite> {
                         tell,
                         packet,
                         handed,
-                        private: F::PRIVATE,
+                        private: F::private,
                     };
                     match done.inspect_err(|error| sent.failed(error))? {
                         Some((answer, taken)) => accepted::<F>(&sent, &answer, taken)?,
-                        None => sent.told(Ok(Heard::Nothing)),
+                        None => sent.went_out(),
                     }
                 }
                 Ok(())
@@ -355,7 +355,7 @@ fn accepted<F: Brand>(
 ) -> Result<(), Trouble<F::Wrong>> {
     sent.answered(answer.bytes(), taken.as_ref().err());
     match taken {
-        Err(no) if !F::is_busy(no) => Err(Trouble::Answer(no)),
+        Err(no) if !(F::is_busy(no) && F::busy_is_taken()) => Err(Trouble::Answer(no)),
         Ok(()) | Err(_) => Ok(()),
     }
 }

@@ -8,7 +8,7 @@ use bench::{Bench, packets_in, sent, yes};
 use family::{Brand, Models};
 use family_nzxt::Nzxt;
 use sim::Pretend;
-use sim::nzxt::{FAN, NOTHING, SMALL, TOYS, controller, small};
+use sim::nzxt::{FAN, NOTHING, SMALL, TOYS, controller, fan_report, small};
 use tester::{Parts, Tested, start};
 
 const PRINTED: &str = include_str!("../../family-nzxt/fixtures/packets.txt");
@@ -98,7 +98,7 @@ fn the_report_has_crosses_in_place_of_the_chip_number() {
     for hidden in ["4d 41 44", "MADE", "made-up"] {
         assert!(!report.contains(hidden), "{hidden} in {report}");
     }
-    assert_eq!(Nzxt::PRIVATE.len(), 12);
+    assert_eq!(Nzxt::private(&fan_report()).len(), 12);
 }
 
 #[test]
