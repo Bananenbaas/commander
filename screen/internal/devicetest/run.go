@@ -737,37 +737,38 @@ func (r *runner) dark(j *job, z Zone) error {
 
 func (r *runner) show(j *job, s Show) error {
 	if !j.started {
-		if err := r.send(j, j.dev.Start); err != nil {
+		if _, err := r.send(j, j.dev.Start); err != nil {
 			return err
 		}
 		j.started = true
 	}
-	j.touched[j.next] = true
-	if err := r.send(j, s.Packets); err != nil {
+	reached, err := r.send(j, s.Packets)
+	j.touched[j.next] = j.touched[j.next] || reached
+	if err != nil {
 		return err
 	}
 	j.refused, j.shown[j.next] = 0, true
 	return nil
 }
 
-func (r *runner) send(j *job, packets []Packet) error {
+func (r *runner) send(j *job, packets []Packet) (reached bool, err error) {
 	for _, p := range packets {
 		if r.rep.err != nil {
-			return r.rep.err
+			return reached, r.rep.err
 		}
 		if err := r.stopAsked(); err != nil {
-			return err
+			return reached, err
 		}
 		err := j.gate.send(p)
 		var refused *DeviceError
 		if err == nil || errors.As(err, &refused) {
-			j.changed = true
+			reached, j.changed = true, true
 		}
 		if err != nil {
-			return err
+			return reached, err
 		}
 	}
-	return nil
+	return reached, nil
 }
 
 func (r *runner) look(first string) (dark bool, err error) {

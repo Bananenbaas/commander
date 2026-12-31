@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestTheTesterTellsWhetherUnpluggingHelped(t *testing.T) {
@@ -91,4 +92,22 @@ func TestOtherLightsCanChangeToo(t *testing.T) {
 	}
 	wants(t, "screen", b.out.String(), "  1  The right colors: red, green, blue, off\n  2  "+textAnswerMore+"\n  3  Other colors\n", textWhichLights)
 	wants(t, "report", b.report.String(), "  Header 1: "+textAnswerMore+": the cooler too\n")
+}
+
+func TestAPartThatGotNoColorHasNoTestColor(t *testing.T) {
+	b := asrockBench(t, "00 00 00 00 00 01 01 1e 1e 1e 1e 1e 1e", "00", "00 00 00 00 00 03", asrockZones(map[int]string{1: "00 00 00 00 01 e3"})...)
+	b.press("1", "", "?", "", "", "", "").then(key2{text: "1", after: 3 * time.Second, do: func() { b.running = []string{"AsrPolychromeRGB.exe"} }})
+	b.press("s", "").then(key2{text: "s", after: 3 * time.Second, do: func() { b.running = nil }}).press("n", "n", "")
+	b.run()
+	for _, f := range b.fakes {
+		for _, p := range f.Sent {
+			if p[1] == 0x10 && p[3] == 1 {
+				t.Fatalf("header 2 got % x", p[:10])
+			}
+		}
+	}
+	wants(t, "report", b.report.String(), "  RGB LED header 1: The right colors", "  RGB LED header 2: "+textNotTested+"\n", textPutBack)
+	if strings.Contains(b.report.String(), "keep the last test color") {
+		t.Error("a part without a color has the last test color")
+	}
 }
