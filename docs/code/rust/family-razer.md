@@ -90,6 +90,8 @@ What is known of the packets, with the sources, is in
 [`devices.md`](devices.md) says what `commander-devices` makes of a session, and what a
 model without a file would need.
 
+- An answer is read once, `WAIT` after its packet. The code doesn't wait for a late one:
+  `nothing yet` (status `00`) or the answer to the packet before ends the session.
 - A busy device is asked again, five times at most. After a color, busy counts as
   taken, as in the Go code.
 - After a wrong answer or a failure the session is over, for colors too. Whoever
