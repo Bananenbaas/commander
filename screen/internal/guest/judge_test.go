@@ -28,7 +28,12 @@ type judge struct {
 	told     time.Time
 	toldAt   time.Time
 	by       Count
+	ends     bool
+	after    Count
 	limit    time.Time
+	releases map[Count]Use
+	released map[Use]time.Duration
+	acted    map[Use]bool
 	pingAt   time.Duration
 	answered time.Duration
 	saved    time.Duration
@@ -55,7 +60,6 @@ type judge struct {
 	expects  *Press
 	mustLet  Unit
 	letAll   bool
-	letting  bool
 }
 
 type judgedUnit struct {
@@ -85,7 +89,7 @@ type judgedUse struct {
 }
 
 func newJudge() judge {
-	return judge{units: map[Unit]*judgedUnit{}, opens: map[Count]bool{}, pings: map[Count]time.Duration{}, bound: map[*Instance]*judgedUse{}}
+	return judge{units: map[Unit]*judgedUnit{}, opens: map[Count]bool{}, pings: map[Count]time.Duration{}, bound: map[*Instance]*judgedUse{}, releases: map[Count]Use{}, released: map[Use]time.Duration{}, acted: map[Use]bool{}}
 }
 
 func (j *judge) newRun() {
@@ -122,14 +126,14 @@ func (j *judge) protects(answers bool) time.Time {
 
 func (j *judge) isWritten(id Count, now time.Time, awake time.Duration) {
 	for i := range j.saves {
-		if j.saves[i].id != id {
-			continue
-		}
-		j.saves[i].written, j.saved = now, awake
-		if !j.limit.IsZero() {
-			j.limit = later(j.limit, now.Add(writingMost))
+		if j.saves[i].id == id {
+			j.saves[i].written, j.saved = now, awake
 		}
 	}
+}
+
+func (j *judge) noMore(after Count) {
+	j.ends, j.after, j.limit = true, max(j.after, after), time.Time{}
 }
 
 func (j *judge) oversleeps(slept time.Duration) {
@@ -188,13 +192,13 @@ func (w *world) judgeBefore(what happened) {
 	if of, ok := what.(interface{ number() runNo }); ok && (of.number() != w.runs || w.c.run == nil) {
 		return
 	}
-	j.letting = w.c.run != nil && w.c.run.stage > freeing
 	switch e := what.(type) {
 	case startedUp:
 		j.newRun()
 		j.heard, j.heardAt, j.pinged, j.answered = w.awake(), w.now, w.awake(), w.awake()
 		if w.stopAsked {
-			j.stopped, j.stopAt, j.limit = true, w.awake(), w.now.Add(writingMost)
+			j.stopped, j.stopAt = true, w.awake()
+			j.noMore(0)
 		}
 	case lineRead:
 		w.judgeLine(e)
@@ -210,8 +214,8 @@ func (w *world) judgeBefore(what happened) {
 	case stopAsked:
 		if w.life != module.Stopped && w.proc != nil && !j.stopped {
 			j.stopped, j.stopAt = true, w.awake()
-			if j.limit.IsZero() {
-				j.limit = w.now.Add(writingMost)
+			if !j.ends && w.c.run != nil {
+				j.noMore(w.c.run.line.last)
 			}
 		}
 		for _, u := range j.bound {
@@ -267,6 +271,12 @@ func (w *world) judgeLine(e lineRead) {
 			j.asleep = false
 		}
 		j.saves = slices.DeleteFunc(j.saves, func(s judgedSave) bool { return s.id == m.id })
+		if of, isRelease := j.releases[m.id]; isRelease {
+			if j.acted[of] = m.fail == nil || m.fail.Code != CodeBusy && m.fail.Code != CodeTooLate; !j.acted[of] {
+				j.released[of] = w.awake()
+			}
+			delete(j.releases, m.id)
+		}
 		if _, isPing := j.pings[m.id]; isPing {
 			delete(j.pings, m.id)
 			w.judgePing(m)
@@ -280,6 +290,9 @@ func (w *world) judgeLine(e lineRead) {
 
 func (w *world) judgePing(m answer) {
 	j := &w.j
+	if j.ends && j.limit.IsZero() && m.id > j.after {
+		j.limit = w.now.Add(writingMost)
+	}
 	j.answered = w.awake()
 	if w.inTime(m.id) {
 		j.pinged = w.awake()
@@ -454,7 +467,10 @@ func (w *world) judgeWrite(d writeLine) {
 	case "ping":
 		j.pings[m.id], j.pingAt = w.awake(), w.awake()
 	case "release":
-		w.judgeRelease(m.of)
+		if at, before := j.released[m.of]; j.ends && !j.acted[m.of] && (!before || w.awake()-at < releaseWait) {
+			j.noMore(m.id)
+		}
+		j.releases[m.id], j.released[m.of] = m.of, w.awake()
 	case "stop":
 		j.said = true
 		w.judgeProtected("stop is said")
@@ -472,14 +488,15 @@ func (w *world) judgeWrite(d writeLine) {
 	}
 }
 
-func (w *world) judgeRelease(of Use) {
-	for _, u := range w.j.bound {
-		if u.of == of && u.letGo {
-			return
-		}
+func (w *world) judgeReleases() {
+	r := w.c.run
+	if r == nil || !w.j.stopped || w.j.isBroken || r.line.closing || w.j.ended || w.line != nil || len(r.line.queue) > 0 {
+		return
 	}
-	if !w.j.letting {
-		w.judgeProtected("every device is let go")
+	for _, u := range r.uses {
+		if _, asked := w.j.released[u.of]; !asked && u.again.IsZero() {
+			w.finds("a stop was asked, and nobody asks %s to close", u.of.Unit)
+		}
 	}
 }
 
@@ -502,8 +519,8 @@ func (w *world) judgeNow(n Now) {
 		}
 	}
 	j.failed = j.failed || n.Phase == module.Stopping && n.Cause != ""
-	if n.Phase == module.Stopping && j.limit.IsZero() {
-		j.limit = w.now.Add(writingMost)
+	if n.Phase == module.Stopping && !j.ends && w.c.run != nil {
+		j.noMore(w.c.run.line.last)
 	}
 	w.life = n.Phase
 }
@@ -608,6 +625,7 @@ func (w *world) judgeAfter() {
 		}
 	}
 	w.judgeUses()
+	w.judgeReleases()
 	now := w.awake()
 	if j.anyDown() && now-max(j.held, j.pinged) > 2*time.Second+slack {
 		w.finds("a key is held for %v without a sign of life", now-max(j.held, j.pinged))

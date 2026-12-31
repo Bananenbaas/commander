@@ -62,16 +62,25 @@ type sleeper struct {
 }
 
 func (a asked) matters() bool {
-	return slices.Contains([]callName{"ping", "use", "release", "sleep", "wake"}, a.name)
+	return slices.Contains([]callName{"ping", "use", "release", "save", "sleep", "wake"}, a.name)
 }
 
 func (l *line) opened(unit Unit) (n int) {
-	for i := range l.open {
-		if l.open[i].of.Unit == unit {
+	for _, a := range l.open {
+		if a.of.Unit == unit {
+			n++
+		}
+	}
+	for _, a := range l.late {
+		if a.of.Unit == unit && a.name == "save" {
 			n++
 		}
 	}
 	return n
+}
+
+func (l *line) forgetsSaves(before Count) {
+	l.late = slices.DeleteFunc(l.late, func(a asked) bool { return a.name == "save" && a.id < before })
 }
 
 func (l *line) asksAgain(id Count, now time.Time) {
@@ -120,12 +129,12 @@ func (c *core) mayAsk(a ask) error {
 	switch {
 	case r.broken != nil || r.line.closing:
 		return errEnded
-	case a.name == "save" && !r.writes.limit.IsZero():
+	case a.name == "save" && r.writes.ends:
 		return failure(CodeStopping, "the program is told to stop")
 	case a.name == "save" && r.ping.late >= lateMost:
 		return failure(CodeBusy, "the program is late")
-	case a.of.Unit != "" && r.line.opened(a.of.Unit) >= maxOpenCalls:
-		return failure(CodeBusy, fmt.Sprintf("%d calls of %s are open", maxOpenCalls, a.of.Unit))
+	case a.of.Unit != "" && a.name != "release" && r.line.opened(a.of.Unit) >= maxOpenCalls-1:
+		return failure(CodeBusy, fmt.Sprintf("%d calls of %s are open", maxOpenCalls-1, a.of.Unit))
 	case len(r.line.queue) >= maxQueue:
 		return errFull
 	}
@@ -180,8 +189,13 @@ func (c *core) writes() {
 	if i := slices.IndexFunc(l.open, func(a asked) bool { return a.id == o.id }); i >= 0 {
 		l.out = o.id
 		l.open[i].sent = true
-		if a := l.open[i]; a.name == "save" {
+		switch a := l.open[i]; {
+		case a.name == "save":
 			r.writes.begins(a.id, c.now, a.wait)
+		case a.name == "release" && r.writes.ends:
+			if u := r.usedBy(a.of.Unit, a.of.Gen); u != nil && !u.heard {
+				r.writes.noMore(a.id)
+			}
 		}
 	}
 	c.do(writeLine{inRun{r.n}, l.out, o.m, o.line})
@@ -208,6 +222,7 @@ func (c *core) takesStopBack(id Count) {
 	l.take(id)
 	l.queue, l.closing = nil, false
 	c.run.enters(quieting, c.now)
+	c.asksReleases()
 }
 
 func (c *core) closesInput() {
@@ -317,6 +332,9 @@ func (c *core) answered(m answer) {
 	got, err := m.to(a.name)
 	if alive, ok := got.(Alive); ok {
 		r.writes.said(m.id, c.now, time.Duration(alive.CriticalMS)*time.Millisecond)
+		if alive.CriticalMS == 0 {
+			r.line.forgetsSaves(m.id)
+		}
 		c.saysThatItWaits()
 	}
 	if !inTime {
@@ -344,6 +362,7 @@ func (c *core) concludes(a asked, got any, err error, m *answer) {
 	case "ping":
 		if m != nil {
 			r.ping.late = 0
+			r.writes.heard(a.id, c.now)
 		}
 		if a.id != r.ping.id {
 			break

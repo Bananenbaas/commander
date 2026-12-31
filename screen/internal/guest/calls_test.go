@@ -84,10 +84,11 @@ func TestAUseWhoseResultDoesNotFitMayBeOpen(t *testing.T) {
 	p.want("it may be open", "device silent")
 }
 
-func TestADeviceHasAtMostFourOpenCalls(t *testing.T) {
+func TestADeviceHasAtMostThreeOpenCallsBesideARelease(t *testing.T) {
+	const most = maxOpenCalls - 1
 	p := inPlay(t)
 	var open []caller
-	for range maxOpenCalls {
+	for range most {
 		open = append(open, p.asksCall("read", u4, Nothing{}, 0))
 	}
 	p.wantAnswer(p.asksCall("read", u4, Nothing{}, 0), string(CodeBusy))
@@ -97,9 +98,12 @@ func TestADeviceHasAtMostFourOpenCalls(t *testing.T) {
 	p.wantAnswer(open[1], "yes")
 	p.wantAnswer(p.asksCall("read", u4, Nothing{}, 0), "nothing yet")
 	p.passes(5 * time.Second)
-	for range maxOpenCalls {
+	for range most {
 		p.wantAnswer(p.asksCall("read", u4, Nothing{}, 0), "nothing yet")
 	}
+	p.did = nil
+	p.letsGo(u4, 0)
+	p.has("a release after three others", "send release")
 }
 
 func TestTheEndOfTheProgramEndsEveryCall(t *testing.T) {

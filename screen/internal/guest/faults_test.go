@@ -183,6 +183,21 @@ func TestAProgramThatOwesTooManyAnswersIsEnded(t *testing.T) {
 	t.Error("it still runs")
 }
 
+func TestAnEndThatWaitsForAWriteCallsOffTheOnesBehindIt(t *testing.T) {
+	p := inPlay(t)
+	p.saves(3 * time.Minute)
+	for range maxQueue {
+		p.asksCall("wake", Use{}, Nothing{}, time.Millisecond)
+	}
+	p.goesOn(time.Second, always(time.Minute))
+	if p.c.run.stage != ending || p.sent("release") != 1 {
+		t.Errorf("stage %d, with %d releases", p.c.run.stage, p.sent("release"))
+	}
+	if at := p.goesOn(time.Minute, always(time.Minute)); at != 0 {
+		t.Errorf("ended at %v, during the write", at)
+	}
+}
+
 func TestADeviceThatWasStoppedIsClosedAtTheEndOfTheProgram(t *testing.T) {
 	p := inPlay(t)
 	stopped := p.letsGo(u4, time.Hour)
@@ -230,7 +245,7 @@ func TestTheEndWaitsForAWriteThatAPingToldOf(t *testing.T) {
 	p.passes(5 * time.Second)
 	p.reply("ping", alive(42*time.Second))
 	p.stops(time.Hour)
-	p.wantNo("at the stop", "send stop", "close", "end", "send release")
+	p.wantNo("at the stop", "send stop", "close", "end")
 	if at := p.endedAt(time.Hour); at != 53*time.Second {
 		t.Errorf("ended at %v, want 5 + 42 + 6 s", at)
 	}

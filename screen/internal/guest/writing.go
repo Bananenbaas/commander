@@ -14,9 +14,11 @@ const (
 
 type writing struct {
 	told  span
-	limit time.Time
 	by    Count
 	saves []saving
+	ends  bool
+	after Count
+	limit time.Time
 }
 
 type saving struct {
@@ -56,12 +58,8 @@ func (w *writing) begins(save Count, now time.Time, wait time.Duration) {
 func (w *writing) isWritten(save Count, now time.Time) {
 	for i := range w.saves {
 		s := &w.saves[i]
-		if s.id != save {
-			continue
-		}
-		s.span = lasts(now, s.wait)
-		if !w.limit.IsZero() {
-			w.limit = later(w.limit, s.most)
+		if s.id == save {
+			s.span = lasts(now, s.wait)
 		}
 	}
 }
@@ -83,8 +81,12 @@ func (w *writing) said(ping Count, now time.Time, left time.Duration) {
 	w.saves = slices.DeleteFunc(w.saves, func(s saving) bool { return s.id < ping })
 }
 
-func (w *writing) noMore(now time.Time) {
-	if w.limit.IsZero() {
+func (w *writing) noMore(after Count) {
+	w.ends, w.after, w.limit = true, max(w.after, after), time.Time{}
+}
+
+func (w *writing) heard(ping Count, now time.Time) {
+	if w.ends && w.limit.IsZero() && ping > w.after {
 		w.limit = now.Add(writingMost)
 	}
 }

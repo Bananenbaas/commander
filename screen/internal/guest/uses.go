@@ -20,6 +20,8 @@ type used struct {
 	stopping bool
 	release  Count
 	again    time.Time
+	heard    bool
+	closes   bool
 	stops    []waiter
 }
 
@@ -33,7 +35,7 @@ func (r *run) usedBy(unit Unit, gen Count) *used {
 }
 
 func (r *run) releasing() bool {
-	return slices.ContainsFunc(r.uses, func(u *used) bool { return u.release != 0 || !u.again.IsZero() })
+	return slices.ContainsFunc(r.uses, func(u *used) bool { return u.release != 0 || !u.again.IsZero() || u.closes })
 }
 
 func (c *core) use(w useAsked) {
@@ -126,6 +128,12 @@ func (c *core) askRelease(u *used) {
 	}
 }
 
+func (c *core) asksReleases() {
+	for _, u := range c.run.uses {
+		c.askRelease(u)
+	}
+}
+
 func (c *core) releaseAnswered(a asked, err error) {
 	u := c.run.usedBy(a.of.Unit, a.of.Gen)
 	if u == nil {
@@ -139,9 +147,10 @@ func (c *core) releaseAnswered(a asked, err error) {
 	case u.release != 0 && u.release != a.id:
 		return
 	case errors.Is(err, errUnsent), code == CodeBusy, code == CodeTooLate:
-		u.again = c.now.Add(busyWait)
+		u.again, u.heard, u.closes = c.now.Add(busyWait), false, false
 	default:
 		c.note("devices: %s is still in use: %v", a.of.Unit, err)
+		u.heard, u.closes = true, errors.Is(err, errLate) || code == CodeNoAnswer
 	}
 	u.release = 0
 }

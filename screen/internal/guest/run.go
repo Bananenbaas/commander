@@ -272,11 +272,14 @@ func (c *core) stopRun(why Why) {
 	if r.stage < ending {
 		c.becomes(Now{Phase: module.Stopping})
 		r.enters(freeing, c.now)
+		c.asksReleases()
 	}
 }
 
 func (c *core) noMoreSaves() {
-	c.run.writes.noMore(c.now)
+	if w := &c.run.writes; !w.ends {
+		w.noMore(c.run.line.last)
+	}
 	c.dropSaves(failure(CodeStopping, "the program is told to stop"))
 }
 
@@ -284,9 +287,6 @@ func (c *core) releases(int) {
 	r := c.run
 	r.enters(releasing, c.now)
 	r.due = c.now.Add(releaseWait)
-	for _, u := range r.uses {
-		c.askRelease(u)
-	}
 }
 
 func (c *core) quiets(int) {
@@ -323,6 +323,9 @@ func (c *core) endBegins(cause Cause) {
 	c.sleepersEnd(errEnded)
 	c.noMoreSaves()
 	c.becomes(Now{Phase: module.Stopping, Cause: cause})
+	if r.broken == nil && !r.line.closing && r.until().After(c.now) {
+		c.asksReleases()
+	}
 	c.saysThatItWaits()
 }
 

@@ -100,8 +100,8 @@ func TestAStopWaitsUntilAStoredWriteIsOver(t *testing.T) {
 		synctest.Wait()
 		began := time.Now()
 		<-b.stops()
-		if at := h.first("release"); at != 47*time.Second {
-			t.Errorf("release after %v, want when the write is over", at)
+		if release, stop := h.first("release"), h.first("stop"); release != 5*time.Second || stop < 47*time.Second {
+			t.Errorf("release after %v, and stop after %v, want that when the write is over", release, stop)
 		}
 		r.wasEnded(t, began, 42*time.Second, 50*time.Second)
 	})
@@ -121,8 +121,8 @@ func TestAStopGoesOnAsSoonAsTheProgramSaysThatTheWriteIsOver(t *testing.T) {
 		time.Sleep(5 * time.Second)
 		synctest.Wait()
 		<-b.stops()
-		if at := h.first("release"); at < 7*time.Second || at > 8*time.Second {
-			t.Errorf("release after %v", at)
+		if at := h.first("stop"); at < 7*time.Second || at > 8*time.Second {
+			t.Errorf("stop after %v", at)
 		}
 	})
 }
@@ -308,14 +308,16 @@ func TestHowLongAStoredWriteMayTake(t *testing.T) {
 		{func() { w.said(13, at(40), time.Millisecond) }, 42, 220},
 		{func() { w.begins(14, at(50), time.Millisecond) }, 52, 230},
 		{func() { w.isWritten(14, at(80)) }, 82, 260},
-		{func() { w.noMore(at(90)); w.said(15, at(100), time.Hour) }, 270, 270},
-		{func() { w.noMore(at(200)); w.said(16, at(210), time.Minute) }, 270, 270},
-		{func() { w.said(17, at(220), 0) }, 0, 0},
-		{func() { *w = writing{}; w.begins(1, at(10), time.Minute); w.noMore(at(20)) }, 70, 190},
+		{func() { w.noMore(15); w.heard(15, at(90)); w.said(15, at(100), time.Hour) }, 280, 280},
+		{func() { w.heard(16, at(110)); w.said(16, at(210), time.Minute) }, 270, 290},
+		{func() { w.heard(17, at(220)) }, 270, 290},
+		{func() { w.noMore(20) }, 270, 390},
+		{func() { w.said(21, at(220), 0) }, 0, 0},
+		{func() { *w = writing{}; w.begins(1, at(10), time.Minute); w.noMore(1) }, 70, 190},
 		{func() { w.isWritten(1, at(170)) }, 230, 350},
-		{func() { w.said(2, at(180), 100*time.Second) }, 280, 350},
-		{func() { w.oversleeps(1000 * time.Second) }, 1280, 1350},
-		{func() { w.said(3, at(1190), time.Hour) }, 1350, 1350},
+		{func() { w.heard(2, at(180)); w.said(2, at(180), 100*time.Second) }, 280, 360},
+		{func() { w.oversleeps(1000 * time.Second) }, 1280, 1360},
+		{func() { w.said(3, at(1190), time.Hour) }, 1360, 1360},
 	} {
 		if step.do(); !w.until(false).Equal(at(step.silent)) || !w.until(true).Equal(at(step.talks)) {
 			t.Errorf("step %d: until %d without answers and %d with them, want %d and %d", i, w.until(false).Unix(), w.until(true).Unix(), step.silent, step.talks)

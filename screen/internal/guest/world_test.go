@@ -169,9 +169,9 @@ func (w *world) kills() {
 	}
 	p.killed = true
 	for _, write := range w.rust.writes {
-		at, written := w.written[write.id]
-		if written && write.until.After(w.now) && w.now.Before(at.Add(writingMost)) && w.answers() {
-			w.finds("a stored write is cut %v before its end, and the program answers", write.until.Sub(w.now))
+		_, written := w.written[write.id]
+		if written && write.runs(w.now) && w.now.Sub(write.began)-write.slept < writingMost && w.answers() {
+			w.finds("a stored write is cut %v before its end, and the program answers", write.until().Sub(w.now))
 		}
 	}
 	if w.chance(w.mood.stuck) {
@@ -221,13 +221,8 @@ func (w *world) programReads() bool {
 	if len(w.pipe) == 0 || w.rust == nil || w.rust.deaf || w.proc == nil || !w.proc.alive || w.proc.killed {
 		return false
 	}
-	m := w.pipe[0]
+	w.rust.inbox = append(w.rust.inbox, modelLine{w.pipe[0], w.now})
 	w.pipe = w.pipe[1:]
-	if m == nil {
-		w.rust.noInput = true
-		return true
-	}
-	w.rust.hears(m, w.now)
 	return true
 }
 
@@ -365,8 +360,9 @@ func (w *world) sleeps(d time.Duration) {
 		return
 	}
 	for i := range w.rust.writes {
-		write := &w.rust.writes[i]
-		write.until, write.guess = write.until.Add(d), write.guess.Add(d)
+		if write := &w.rust.writes[i]; write.runs(w.now.Add(-d)) {
+			write.slept += d
+		}
 	}
 }
 
@@ -499,6 +495,7 @@ func (w *world) moves() {
 	if len(w.j.saves) > 0 && w.rust != nil && w.chance(2) {
 		w.rust.deaf = !w.rust.deaf
 	}
+	w.rustTurns()
 	for range 6 {
 		n, did := w.r.IntN(100), false
 		switch {
@@ -529,7 +526,14 @@ func (w *world) moves() {
 	w.timePasses()
 }
 
+func (w *world) rustTurns() {
+	if w.rust != nil && w.proc != nil && w.proc.alive {
+		w.rust.turns(w.now)
+	}
+}
+
 func (w *world) atOnce() bool {
+	w.rustTurns()
 	if w.isDue() {
 		w.feed(tick{})
 		return true
@@ -544,7 +548,7 @@ func (w *world) atOnce() bool {
 	if alive && w.rust.greeted && !w.rust.hung {
 		for _, u := range w.rust.units {
 			switch {
-			case u.closing && !w.rust.writesTo(Use{u.name, u.gen}, w.now):
+			case u.closing && !w.rust.writesTo(u.name, w.now):
 				w.rust.isClosed(u)
 				return true
 			case u.resend && !w.rust.asleep:
@@ -580,7 +584,10 @@ func (w *world) quietly(most time.Duration, until func() bool) {
 		}
 		if w.rust != nil {
 			for _, write := range w.rust.writes {
-				sooner(write.until)
+				sooner(write.due)
+				if !write.began.IsZero() {
+					sooner(write.until())
+				}
 			}
 		}
 		w.now = next

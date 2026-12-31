@@ -17,6 +17,7 @@ type modelRust struct {
 	noInput  bool
 	greeted  bool
 	kind     bool
+	inbox    []modelLine
 	calls    []modelCall
 	units    []*modelUnit
 	writes   []modelWrite
@@ -26,6 +27,11 @@ type modelRust struct {
 	no       int
 	longer   int
 	run      inRun
+}
+
+type modelLine struct {
+	m  message
+	at time.Time
 }
 
 type modelCall struct {
@@ -47,9 +53,16 @@ type modelUnit struct {
 type modelWrite struct {
 	id    Count
 	of    Use
-	until time.Time
-	guess time.Time
+	due   time.Time
+	began time.Time
+	takes time.Duration
+	guess time.Duration
+	slept time.Duration
 }
+
+func (w modelWrite) runs(now time.Time) bool { return !w.began.IsZero() && w.until().After(now) }
+
+func (w modelWrite) until() time.Time { return w.began.Add(w.takes + w.slept) }
 
 func (m *modelRust) chance(percent int) bool { return m.r.IntN(100) < percent }
 
@@ -75,12 +88,31 @@ func (m *modelRust) status(u *modelUnit, s State) {
 	m.event(u, "status", u.gen, Status{State: s})
 }
 
-func (m *modelRust) hears(msg message, now time.Time) {
+func (m *modelRust) hears(msg message, at, now time.Time) {
 	c, ok := msg.(call)
-	if !ok {
+	switch {
+	case msg == nil:
+		m.noInput = true
+		m.callsOff("", CodeStopping)
+		return
+	case !ok:
+		return
+	case c.name != "stop" && now.Sub(at) >= time.Duration(c.within)*time.Millisecond:
+		m.fails(c.id, CodeTooLate)
 		return
 	}
-	if c.name == "save" && !(m.chance(m.no)) {
+	open := 0
+	for _, other := range m.calls {
+		if other.of.Unit == c.of.Unit {
+			open++
+		}
+	}
+	u := m.unit(c.of.Unit)
+	switch {
+	case u != nil && open >= maxOpenCalls:
+		m.fails(c.id, CodeBusy)
+		return
+	case c.name == "save" && u != nil && u.open && !u.closing && u.gen == c.of.Gen && !m.asleep && !m.chance(m.no):
 		most := int64(c.within)
 		if m.chance(m.longer) {
 			most = maxWithin
@@ -90,23 +122,84 @@ func (m *modelRust) hears(msg message, now time.Time) {
 		if m.chance(m.longer) {
 			guess = m.r.Int64N(took + 1)
 		}
-		at := func(ms int64) time.Time { return now.Add(time.Duration(ms) * time.Millisecond) }
-		m.writes = append(m.writes, modelWrite{c.id, c.of, at(took), at(guess)})
+		ms := func(n int64) time.Duration { return time.Duration(n) * time.Millisecond }
+		m.writes = append(m.writes, modelWrite{id: c.id, of: c.of, due: now.Add(ms(int64(c.within)) * 4 / 5), takes: ms(took), guess: ms(guess)})
+	case c.name == "release" && u != nil && u.open && u.gen == c.of.Gen:
+		if m.chance(m.no) {
+			code := []Code{CodeBusy, CodeTooLate, CodeFailed, CodeStopping}[m.r.IntN(4)]
+			if code == CodeFailed || code == CodeStopping {
+				u.closing = true
+				m.callsOff(c.of.Unit, CodeStopping)
+			}
+			m.fails(c.id, code)
+			return
+		}
+		u.closing = true
+		m.callsOff(c.of.Unit, CodeStopping)
+	case c.name == "use":
+		m.opens(c)
+		return
+	case c.name == "stop":
+		m.callsOff("", CodeStopping)
+	case c.name == "sleep":
+		m.callsOff("", CodeNotAllowed)
 	}
-	m.calls = append(m.calls, modelCall{c, now})
+	m.calls = append(m.calls, modelCall{c, at})
+}
+
+func (m *modelRust) callsOff(unit Unit, code Code) {
+	m.neverBegins(code, func(w modelWrite) bool { return unit == "" || w.of.Unit == unit })
+}
+
+func (m *modelRust) neverBegins(code Code, is func(modelWrite) bool) {
+	var kept []modelWrite
+	for _, w := range m.writes {
+		if !w.began.IsZero() || !is(w) {
+			kept = append(kept, w)
+			continue
+		}
+		m.calls = slices.DeleteFunc(m.calls, func(c modelCall) bool { return c.id == w.id })
+		m.fails(w.id, code)
+	}
+	m.writes = kept
+}
+
+func (m *modelRust) turns(now time.Time) {
+	if m.hung {
+		return
+	}
+	inbox := m.inbox
+	m.inbox = nil
+	for _, l := range inbox {
+		m.hears(l.m, l.at, now)
+	}
+	m.neverBegins(CodeTooLate, func(w modelWrite) bool { return !w.due.After(now) })
+	for i := range m.writes {
+		w := &m.writes[i]
+		if w.began.IsZero() && !m.writesTo(w.of.Unit, now) {
+			w.began = now
+		}
+	}
 }
 
 func (m *modelRust) writing(now time.Time) bool {
-	return slices.ContainsFunc(m.writes, func(w modelWrite) bool { return w.until.After(now) })
+	return slices.ContainsFunc(m.writes, func(w modelWrite) bool { return w.runs(now) })
 }
 
-func (m *modelRust) saysLeft(now time.Time) (ms int64) {
+func (m *modelRust) saysLeft(now time.Time) int64 {
+	left, most := map[Unit]time.Duration{}, time.Duration(0)
 	for _, w := range m.writes {
-		if w.until.After(now) {
-			ms = max(ms, w.guess.Sub(now).Milliseconds(), 1)
+		switch {
+		case w.began.IsZero():
+			left[w.of.Unit] += w.guess
+		case w.runs(now):
+			left[w.of.Unit] += max(w.guess-now.Sub(w.began), 0)
+		default:
+			continue
 		}
+		most = max(most, left[w.of.Unit], time.Millisecond)
 	}
-	return ms
+	return min(most.Milliseconds(), maxWithin)
 }
 
 func (m *modelRust) writeOf(id Count) *modelWrite {
@@ -118,8 +211,8 @@ func (m *modelRust) writeOf(id Count) *modelWrite {
 	return nil
 }
 
-func (m *modelRust) writesTo(of Use, now time.Time) bool {
-	return slices.ContainsFunc(m.writes, func(w modelWrite) bool { return w.of == of && w.until.After(now) })
+func (m *modelRust) writesTo(unit Unit, now time.Time) bool {
+	return slices.ContainsFunc(m.writes, func(w modelWrite) bool { return w.of.Unit == unit && w.runs(now) })
 }
 
 func (m *modelRust) isOver(now time.Time) bool {
@@ -140,16 +233,17 @@ func (m *modelRust) answersOne(now time.Time) bool {
 	}
 	c := m.calls[i]
 	if c.name == "save" {
-		if w := m.writeOf(c.id); w != nil && w.until.After(now) {
+		if w := m.writeOf(c.id); w != nil && (w.began.IsZero() || w.runs(now)) {
 			return false
 		}
 	}
-	if c.name == "release" && m.writesTo(c.of, now) {
+	late := c.name != "stop" && c.name != "save" && now.Sub(c.at) >= time.Duration(c.within)*time.Millisecond*4/5
+	if c.name == "release" && m.writesTo(c.of.Unit, now) && !late {
 		return false
 	}
 	m.calls = slices.Delete(m.calls, i, i+1)
-	if c.name != "stop" && c.name != "save" && now.Sub(c.at) >= time.Duration(c.within)*time.Millisecond {
-		m.fails(c.id, CodeTooLate)
+	if late {
+		m.fails(c.id, map[bool]Code{true: CodeNoAnswer, false: CodeTooLate}[c.name == "release"])
 		return true
 	}
 	m.answersTo(c, now)
@@ -168,8 +262,6 @@ func (m *modelRust) answersTo(c modelCall, now time.Time) {
 	case "stop":
 		m.stopping = true
 		m.ok(c.id, "{}")
-	case "use":
-		m.opens(c)
 	case "release":
 		m.closes(c)
 	case "save":
@@ -211,7 +303,7 @@ func (m *modelRust) wakes() {
 	}
 }
 
-func (m *modelRust) opens(c modelCall) {
+func (m *modelRust) opens(c call) {
 	u := m.unit(c.of.Unit)
 	switch {
 	case u == nil:
@@ -229,10 +321,6 @@ func (m *modelRust) closes(c modelCall) {
 	switch {
 	case u == nil || !u.open || u.gen != c.of.Gen:
 		m.fails(c.id, CodeNotConnected)
-	case m.chance(m.no):
-		code := []Code{CodeBusy, CodeTooLate, CodeFailed, CodeStopping}[m.r.IntN(4)]
-		u.closing = u.closing || code == CodeFailed || code == CodeStopping
-		m.fails(c.id, code)
 	default:
 		first := m.chance(50)
 		if first {
@@ -264,7 +352,7 @@ func (m *modelRust) deviceActs(now time.Time) bool {
 	i := m.r.IntN(len(m.units))
 	u := m.units[i]
 	switch {
-	case u.closing && !m.writesTo(Use{u.name, u.gen}, now):
+	case u.closing && !m.writesTo(u.name, now):
 		m.isClosed(u)
 	case u.resend && (!m.asleep || m.kind):
 		u.resend = false
@@ -278,12 +366,12 @@ func (m *modelRust) deviceActs(now time.Time) bool {
 		}
 		m.event(u, "press", u.gen, Press{Control: ControlKey, Index: 1, Down: true})
 	default:
-		m.acts(i, u)
+		m.acts(i, u, now)
 	}
 	return true
 }
 
-func (m *modelRust) acts(i int, u *modelUnit) {
+func (m *modelRust) acts(i int, u *modelUnit, now time.Time) {
 	switch n := m.r.IntN(100); {
 	case n < 70:
 		k := m.r.IntN(len(u.down))
@@ -304,9 +392,11 @@ func (m *modelRust) acts(i int, u *modelUnit) {
 		m.event(u, "fault", u.gen, Fault{Thread: ThreadDevice})
 		u.resend = true
 	case n < 98 && m.chance(m.no):
+		m.callsOff(u.name, CodeNotConnected)
 		m.event(u, "gone", 0, Nothing{})
 		m.units = slices.Delete(m.units, i, i+1)
-	case n < 99 && m.chance(m.no):
+	case n < 99 && m.chance(m.no) && !m.writesTo(u.name, now):
+		m.callsOff(u.name, CodeStopping)
 		m.isClosed(u)
 	default:
 		m.event(u, "progress", u.gen, Progress{Rev: 1})

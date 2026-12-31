@@ -38,6 +38,12 @@ func (p *play) goesOn(d time.Duration, left func(at time.Duration) time.Duration
 	return 0
 }
 
+func (p *play) stopsAndCloses() {
+	p.Helper()
+	p.stops(time.Hour)
+	p.reply("release", done)
+}
+
 func always(left time.Duration) func(time.Duration) time.Duration {
 	return func(time.Duration) time.Duration { return left }
 }
@@ -62,9 +68,9 @@ func TestAWriteThatTakesLongerThanWasSaidIsNotCut(t *testing.T) {
 			t.Errorf("%s: ended at %v, before the stop", name, at)
 		}
 		p.stops(time.Hour)
-		p.wantNo(name, "send release", "send stop", "close", "end")
-		if at := p.goesOn(takes-c.stop-time.Millisecond, left); at != 0 || p.sent("release")+p.sent("stop") > 0 {
-			t.Errorf("%s: ended at %v, with %d releases and %d stops", name, at, p.sent("release"), p.sent("stop"))
+		p.wantNo(name, "send stop", "close", "end")
+		if at := p.goesOn(takes-c.stop-time.Millisecond, left); at != 0 || p.sent("stop") > 0 {
+			t.Errorf("%s: ended at %v, with %d stops", name, at, p.sent("stop"))
 		}
 		if at := p.goesOn(time.Minute, left); at < takes+6*time.Second || at > takes+7*time.Second {
 			t.Errorf("%s: ended at %v, want 6 s after the write", name, at)
@@ -90,14 +96,74 @@ func TestGoAsksEverySecondWhileAWriteMayRun(t *testing.T) {
 	}
 }
 
+func TestASaveThatWaitsBehindAnotherIsCalledOffByTheStop(t *testing.T) {
+	const takes = 100 * time.Second
+	p := inPlay(t)
+	first := p.saves(3 * time.Minute)
+	p.passes(500 * time.Millisecond)
+	second := p.saves(3 * time.Minute)
+	p.goesOn(1500*time.Millisecond, func(at time.Duration) time.Duration { return 2*takes - at })
+	p.stops(time.Hour)
+	p.has("the stop", "send release")
+	p.reply("save", fail(CodeStopping))
+	p.wantAnswer(second, string(CodeStopping))
+	if at := p.goesOn(takes-p.at(), func(at time.Duration) time.Duration { return max(takes-at, time.Second) }); at != 0 || p.sent("stop") > 0 {
+		t.Errorf("ended at %v, during the first write", at)
+	}
+	p.says(fmt.Sprintf(`{"id":3,%s}`, `"result":{"outcome":"stored"}`))
+	p.wantAnswer(first, "yes")
+	p.reply("release", done)
+	p.goesOn(time.Second, always(0))
+	if p.sent("stop") != 1 {
+		t.Error("no stop after the first write")
+	}
+}
+
+func TestTheLongestTimeOfAWriteCountsFromWhenTheReleaseWasRead(t *testing.T) {
+	p := inPlay(t)
+	p.saves(3 * time.Minute)
+	p.stops(time.Hour)
+	p.goesOn(4*time.Second, always(time.Second))
+	p.reply("release", fail(CodeTooLate))
+	p.goesOn(6*time.Second, always(time.Second))
+	if n := p.sent("release"); n != 2 {
+		t.Fatalf("%d releases", n)
+	}
+	if at := p.goesOn(184*time.Second-p.at(), always(time.Second)); at != 0 || p.sent("stop") > 0 {
+		t.Errorf("ended at %v, and what began after the first release may still run", at)
+	}
+	if at := p.goesOn(time.Minute, always(time.Second)); at < 190*time.Second || at > 192*time.Second {
+		t.Errorf("ended at %v", at)
+	}
+}
+
+func TestSavesAlwaysLeaveRoomForARelease(t *testing.T) {
+	p := inPlay(t)
+	for range maxOpenCalls - 1 {
+		p.wantAnswer(p.saves(time.Second), "nothing yet")
+	}
+	p.wantAnswer(p.saves(time.Second), string(CodeBusy))
+	p.goesOn(2*time.Second, always(time.Second))
+	p.wantAnswer(p.saves(time.Second), string(CodeBusy))
+	p.stops(time.Hour)
+	p.has("the stop", "send release")
+
+	p = inPlay(t)
+	for range maxOpenCalls - 1 {
+		p.saves(time.Millisecond)
+	}
+	p.goesOn(2*time.Second, always(0))
+	p.wantAnswer(p.saves(time.Second), "nothing yet")
+}
+
 func TestAProgramThatNeverSaysThatAWriteIsOverIsEnded(t *testing.T) {
 	p := inPlay(t)
 	p.goesOn(5*time.Second, always(0))
 	p.saves(time.Second)
 	p.goesOn(5*time.Second, always(time.Second))
 	p.stops(time.Hour)
-	if at := p.goesOn(time.Hour, always(time.Millisecond)); at != 196*time.Second {
-		t.Errorf("ended at %v, want 10 + 180 + 6 s", at)
+	if at := p.goesOn(time.Hour, always(time.Millisecond)); at != 197*time.Second {
+		t.Errorf("ended at %v, want 10 + 1 + 180 + 6 s", at)
 	}
 }
 
@@ -135,14 +201,14 @@ func TestWhenTheAnswersStopTheGuessCountsWithRoomForOneMore(t *testing.T) {
 		p := inPlay(t)
 		p.goesOn(time.Second, always(0))
 		p.saves(time.Minute)
-		p.stops(time.Hour)
+		p.stopsAndCloses()
 		p.reply("ping", alive(c.left))
 		p.did = nil
-		for p.sent("release") == 0 && p.at() < time.Hour {
+		for p.sent("stop") == 0 && p.at() < time.Hour {
 			p.passes(max(p.wake.Sub(p.now), 0))
 		}
 		if at := p.at(); at < c.want || at > c.want+time.Second {
-			t.Errorf("%s: let go at %v, want at %v or a second later", name, at, c.want)
+			t.Errorf("%s: stop said at %v, want at %v or a second later", name, at, c.want)
 		}
 	}
 }
@@ -161,12 +227,12 @@ func TestAProgramThatAnswersAgainKeepsItsWrite(t *testing.T) {
 	p := inPlay(t)
 	p.goesOn(5*time.Second, always(0))
 	p.saves(10 * time.Second)
-	p.stops(time.Hour)
+	p.stopsAndCloses()
 	p.passes(8 * time.Second)
 	p.did = nil
 	p.reply("ping", alive(time.Millisecond))
-	if at := p.goesOn(time.Minute, always(time.Millisecond)); at != 0 || p.sent("release") > 0 {
-		t.Errorf("ended at %v, with %d releases", at, p.sent("release"))
+	if at := p.goesOn(time.Minute, always(time.Millisecond)); at != 0 || p.sent("stop") > 0 {
+		t.Errorf("ended at %v, with %d stops", at, p.sent("stop"))
 	}
 }
 
@@ -175,12 +241,12 @@ func TestOneLatePingDoesNotMakeTheGuessCount(t *testing.T) {
 	p.goesOn(5*time.Second, always(0))
 	p.saves(time.Millisecond)
 	p.goesOn(3*time.Second, always(time.Millisecond))
-	p.stops(time.Hour)
+	p.stopsAndCloses()
 	p.did = nil
 	p.passes(1500 * time.Millisecond)
-	p.wantNo("one late ping", "send release", "send stop", "end")
+	p.wantNo("one late ping", "send stop", "end")
 	p.passes(500 * time.Millisecond)
-	p.has("two late pings", "send release")
+	p.has("two late pings", "send stop")
 }
 
 func TestALateAnswerShowsThatTheProgramIsThere(t *testing.T) {
@@ -207,27 +273,27 @@ func TestOfTwoSavesEachIsOverForItself(t *testing.T) {
 	if between < first || between > p.last("save") {
 		t.Fatalf("the ping has %d, the saves %d and %d", between, first, p.last("save"))
 	}
-	p.stops(time.Hour)
+	p.stopsAndCloses()
 	p.says(fmt.Sprintf(`{"id":%d,%s}`, between, alive(0)))
-	p.wantNo("only the first is over", "send release", "send stop", "end")
+	p.wantNo("only the first is over", "send stop", "end")
 	if until := p.c.run.writes.until(true); until != p.now.Add(3*time.Minute) {
 		t.Errorf("until %v", until.Sub(p.began))
 	}
 	p.says(fmt.Sprintf(`{"id":%d,"error":{"code":"held","detail":""}}`, first))
-	p.wantNo("the answer of the first", "send release", "send stop", "end")
+	p.wantNo("the answer of the first", "send stop", "end")
 	p.reply("save", fail(CodeBusy))
-	p.has("the second is refused", "send release")
+	p.has("the second is refused", "send stop")
 }
 
 func TestTheAnswerOfASaveThatCannotBeReadIsNoEndButTheNextPingIs(t *testing.T) {
 	p := inPlay(t)
 	p.saves(time.Second)
-	p.stops(time.Hour)
+	p.stopsAndCloses()
 	p.says(`{"id":3,"result"`)
-	p.wantNo("a line that can't be read", "send release", "send stop", "end")
+	p.wantNo("a line that can't be read", "send stop", "end")
 	p.passes(time.Second)
 	p.reply("ping", alive(0))
-	p.has("the next ping", "send release")
+	p.has("the next ping", "send stop")
 }
 
 func (p *play) sleepsFor(d time.Duration) { p.now = p.now.Add(d) }
@@ -245,12 +311,12 @@ func TestTheTimeThatThePCSleptIsNoTimeOfAWrite(t *testing.T) {
 		p.sleepsFor(8 * time.Hour)
 		p.did = nil
 		wakes(p)
-		p.stops(time.Hour)
-		if at := p.goesOn(2*time.Minute, always(time.Millisecond)); at != 0 || p.sent("release") > 0 {
-			t.Errorf("%s: ended at %v, with %d releases", name, at, p.sent("release"))
+		p.stopsAndCloses()
+		if at := p.goesOn(2*time.Minute, always(time.Millisecond)); at != 0 || p.sent("stop") > 0 {
+			t.Errorf("%s: ended at %v, with %d stops", name, at, p.sent("stop"))
 		}
 		p.goesOn(5*time.Second, always(0))
-		if p.sent("release") == 0 {
+		if p.sent("stop") == 0 {
 			t.Errorf("%s: it waits after the write", name)
 		}
 	}
@@ -261,15 +327,15 @@ func TestAfterASleepOfThePCThereIsRoomForAnAnswer(t *testing.T) {
 	p.goesOn(5*time.Second, always(0))
 	p.saves(time.Millisecond)
 	p.goesOn(2500*time.Millisecond, always(time.Millisecond))
-	p.stops(time.Hour)
+	p.stopsAndCloses()
 	p.passes(time.Second)
 	p.did = nil
 	p.sleepsFor(8 * time.Hour)
 	p.happens(tick{})
 	p.passes(2*time.Second - 1)
-	p.wantNo("in 2 s after the PC woke", "send release", "send stop", "end")
+	p.wantNo("in 2 s after the PC woke", "send stop", "end")
 	p.passes(1)
-	p.has("after 2 s without an answer", "send release")
+	p.has("after 2 s without an answer", "send stop")
 }
 
 func TestWhatIsDownWhenThePCSleptIsLetGoAtOnce(t *testing.T) {
