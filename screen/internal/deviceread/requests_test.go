@@ -125,7 +125,7 @@ func TestAReceiverIsRead(t *testing.T) {
 	if !strings.HasSuffix(outcome, "(046d:c539)"+wasRead) {
 		t.Errorf("outcome %q", outcome)
 	}
-	if !strings.Contains(report, "\nHID++ requests, with the raw answer and the time each took\n") ||
+	if !strings.Contains(report, "\nHID++ requests, with the answer and the time each took\n") ||
 		!strings.Contains(report, "  name: G703 LIGHTSPEED Wireless Gaming Mouse w/ HERO\n") {
 		t.Errorf("report:\n%s", report)
 	}

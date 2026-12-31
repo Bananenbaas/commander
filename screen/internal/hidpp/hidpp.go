@@ -3,6 +3,7 @@
 package hidpp
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"sync"
@@ -97,7 +98,23 @@ func (d *Device) Request(index, function byte, params ...byte) ([]byte, error) {
 	return d.request(index, function, params...)
 }
 
+func (d *Device) Ask(index, function byte, params ...byte) ([]byte, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.ask(index, function, params...)
+}
+
 func (d *Device) request(index, function byte, params ...byte) ([]byte, error) {
+	got, err := d.ask(index, function, params...)
+	if err != nil {
+		return nil, err
+	}
+	answer := make([]byte, maxParams)
+	copy(answer, got)
+	return answer, nil
+}
+
+func (d *Device) ask(index, function byte, params ...byte) ([]byte, error) {
 	if len(params) > maxParams {
 		return nil, fmt.Errorf("hidpp: %d parameters, at most %d", len(params), maxParams)
 	}
@@ -145,9 +162,7 @@ func (d *Device) match(r []byte, index, fn byte) ([]byte, bool, error) {
 		return nil, false, nil
 	}
 	if r[2] == index && r[3] == fn {
-		answer := make([]byte, maxParams)
-		copy(answer, r[4:])
-		return answer, true, nil
+		return bytes.Clone(r[4:]), true, nil
 	}
 	if len(r) >= 6 && (r[2] == 0xff || r[2] == 0x8f) && r[3] == index && r[4] == fn {
 		return nil, true, &Error{Legacy: r[2] == 0x8f, Feature: index, Function: fn >> 4, Code: r[5]}

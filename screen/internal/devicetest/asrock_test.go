@@ -24,6 +24,9 @@ func asrockBench(t *testing.T, leds, order, exist string, zones ...string) *benc
 		for i, s := range append([]string{leds, order, exist}, zones...) {
 			if f.reads[i].Example = nil; s != "" {
 				f.reads[i].Example = filled(t, 65, s)
+				if i < 3 {
+					f.reads[i].Example[4] = []byte{2, 3, 1}[i]
+				}
 			}
 		}
 		f.OnSend = func(r []byte) error {
@@ -69,7 +72,7 @@ func asrockZones(set map[int]string) []string {
 
 func TestEmptyHeadersLeaveTheBoardLights(t *testing.T) {
 	b := asrockBench(t, "", "", "", asrockZones(nil)...)
-	b.press("1", "", "none", "n", "n", "n", "n", "n", "")
+	b.press("1", "", "none", "n", "n", "n", "n", "n", "n", "")
 	b.run()
 	for _, p := range b.fakes[0].Sent {
 		if p[1] == 0x10 && p[3] < 4 {
@@ -85,7 +88,7 @@ func TestTheASRockBoard(t *testing.T) {
 		4: "00 00 00 00 04 02 11 22 33 e0",
 		5: "00 00 00 00 05 03 44 55 66 80 77",
 	})...)
-	b.press("1", "", "?").press(zoneKeys...).press(zoneKeys...).press(zoneKeys...).press(zoneKeys...).press("n", "")
+	b.press("1", "", "?").press(zoneKeys...).press(zoneKeys...).press(zoneKeys...).press(zoneKeys...).press("n", "n", "")
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}
@@ -100,9 +103,9 @@ func TestTheASRockBoard(t *testing.T) {
 	wants(t, "report", b.report.String(),
 		"LEDs per part: 1, 30, 50, 30, 8, 12, 5, 30\n",
 		"Parts the board has: 1, 3, 5, 6\n",
-		"read input report 00 10 00 00 aa + 60 x 00\n",
-		" Step 1 of 32: RGB LED header 1 turns red.\n", " Step 5 of 28: addressable header 1 turns red.\n", " Step 13 of 24: the I/O cover turns red.\n",
-		"  RGB LED header 2: "+textNoPart+"\n", "  the circuit board (PCB): "+textNoPart+"\n", "  the chipset: The right colors", "Old lighting back", textASRockBack)
+		"read input report 00 + 64 bytes left out\n",
+		" Step 1 of 32: RGB LED header 1 turns red.\n", " Step 9 of 32: addressable header 1 turns red.\n", " Step 21 of 32: the I/O cover turns red.\n",
+		"  RGB LED header 2: "+textNoPart+"\n", "  the circuit board (PCB): "+textNoPart+"\n", "  the chipset: The right colors", "Old lighting back", textASRockNotBack)
 	if strings.Contains(b.report.String(), textBackNotSent) {
 		t.Error("the way back failed")
 	}
@@ -127,7 +130,7 @@ func TestASRockPartsThatCannotBePutBack(t *testing.T) {
 
 func TestASRockWithoutTheBoardsLists(t *testing.T) {
 	b := asrockBench(t, "", "", "", asrockZones(nil)...)
-	b.press("1", "", "?").press("n", "n", "n", "n", "n", "n", "n", "n", "n", "")
+	b.press("1", "", "?").press(slices.Repeat([]string{"n", "?"}, 4)...).press("n", "n", "n", "n", "?", "n", "n", "n", "")
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}
@@ -230,7 +233,7 @@ func TestASRockPacketsThatAreNeverSent(t *testing.T) {
 
 func TestTheScreenSaysThatASilentBoardTakesTime(t *testing.T) {
 	b := asrockBench(t, "00 00 00 00 00 01 1e 1e 1e 1e 1e 1e 1e", "00", "00 00 00 00 00 01", asrockZones(nil)...)
-	b.press("1", "", "?", "n", "n", "")
+	b.press("1", "", "?", "n", "n", "n", "")
 	b.run()
 	wants(t, "screen", b.out.String(), "Next: the ASRock lighting controller.\nReading the ASRock lighting controller. Don't unplug it. This can take up to 11 seconds.\n", "\nThe test skips RGB LED header 2: the motherboard doesn't have it.\n")
 
@@ -249,5 +252,32 @@ func TestPolychromeBlocks(t *testing.T) {
 		if got := strings.Join(programsIn([]string{file}, deviceOf(t, 0x26ce, 0x01a2).Programs), ","); got != want {
 			t.Errorf("%s: %q, want %q", file, got, want)
 		}
+	}
+}
+
+func TestAColorThatLooksLikeTextStillGoesBack(t *testing.T) {
+	b := asrockBench(t, "00 00 00 00 00 50 32 64 78 1e 1e 1e 1e", "00", "00 00 00 00 00 ff", asrockZones(map[int]string{0: "00 00 00 00 00 02 6a 4d 79 64"})...)
+	b.press("1", "", "?").press(zoneKeys...).press("n", "?", "n", "?", "n", "?", "n", "n", "")
+	if code := b.run(); code != 0 {
+		t.Fatalf("code %d\n%s", code, b.out.String())
+	}
+	var back []string
+	for _, p := range b.fakes[0].Sent {
+		if p[1] == 0x10 && p[4] != 1 {
+			back = append(back, fmt.Sprintf("% x", p[:10]))
+		}
+	}
+	if want := []string{"00 10 00 00 02 6a 4d 79 64 ff"}; !slices.Equal(back, want) {
+		t.Errorf("%q went back, want %q", back, want)
+	}
+	report := b.report.String()
+	wants(t, "report", report, "read input report 00 00 00 00 00 02 + 4 bytes left out", "sent output report 00 10 00 00 02 + 4 bytes left out + ff + 55 x 00\n", "LEDs per part: left out, because it has text where numbers belong\n", "  the chipset: "+textNoPart+"\n")
+	for _, leak := range []string{"6a 4d", "4d 79", "80, 50", "100, 120"} {
+		if strings.Contains(report, leak) {
+			t.Errorf("the report has %q", leak)
+		}
+	}
+	if strings.Contains(report, "couldn't read the old setting") {
+		t.Error("the old setting counts as not read")
 	}
 }

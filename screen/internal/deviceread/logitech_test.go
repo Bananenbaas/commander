@@ -116,7 +116,7 @@ func readFake(t *testing.T, cable bool) (string, []sentRequest) {
 	t.Helper()
 	f, m := fakeG703(t, cable)
 	var raw bytes.Buffer
-	sum, names := readHIDPP(&raw, f, 0, fixedClock)
+	sum, names := readHIDPP(&raw, f, Access{Clock: fixedClock})
 	if !slices.Equal(names, []string{"G703 LIGHTSPEED Wireless Gaming Mouse w/ HERO"}) {
 		t.Fatalf("the fake G703 answered as %q", names)
 	}
@@ -185,10 +185,12 @@ func TestFullRunReportLines(t *testing.T) {
 			}
 			for _, want := range []string{
 				"device index " + ix + "\n",
-				"feature 0000 index 00 function 1 params 00 00 aa answer 04 02 aa 00 00 00 00 00 00 00 00 00 00 00 00 00 (0.0 ms)\n",
-				"feature 1001 index 06 function 0 params - answer 10 5b 00 00 00 00 00 00 00 00 00 00 00 00 00 00 (0.0 ms)\n",
-				"feature 8071 index 07 function 0 params ff ff 00 answer ff 00 02 00 0b 00 04 00 00 00 00 00 00 00 00 00 (0.0 ms)\n",
-				"feature 8100 index 08 function 5 params 00 00 00 ef answer ",
+				"feature 0000 index 00 function 1 params 00 00 aa answer 04 02 aa + 13 x 00 (0.0 ms)\n",
+				"feature 1001 index 06 function 0 params - answer 10 5b 00 + 13 x 00 (0.0 ms)\n",
+				"feature 8071 index 07 function 0 params ff ff 00 answer ff 00 02 00 0b 00 04 00 + 8 x 00 (0.0 ms)\n",
+				"feature 8100 index 08 function 5 params 00 00 00 ef answer 16 bytes of the profile memory (0.0 ms)\n",
+				"sector 0000 bytes 0 to 15: 00 01 01 ff 00 02 00 ff 00 03 00 ff 00 04 00 ff\n",
+				"sector 0001 bytes 0 to 15: 01 01 00 90 01 20 03 40 06 80 0c 00 00 ff ff ff\n",
 				"device index " + ix + ": HID++ 4.2\n",
 				"  features: 28\n",
 				"    07 8071 RGB_EFFECTS\n",
@@ -221,7 +223,7 @@ func TestFullRunReportLines(t *testing.T) {
 
 func refusalSession() (*session, *hidpp.Fake) {
 	f := &hidpp.Fake{}
-	s := newSession(hidpp.New(f, hidpp.MouseIndex), &bytes.Buffer{}, fixedClock)
+	s := newSession(hidpp.New(f, hidpp.MouseIndex), &bytes.Buffer{}, Access{Clock: fixedClock})
 	s.size = 255
 	s.allow[0x0001] = true
 	for id, ix := range map[uint16]byte{featOnboard: 8, featRGB: 7, featDPI: 11, featRate: 10, 0x0003: 2, featUnified: 12} {
@@ -278,7 +280,7 @@ func TestLookupRefusesAnIndexTheFeatureSetDisagreesWith(t *testing.T) {
 		}
 		return [][]byte{r}
 	}}
-	s := newSession(hidpp.New(f, hidpp.MouseIndex), &bytes.Buffer{}, fixedClock)
+	s := newSession(hidpp.New(f, hidpp.MouseIndex), &bytes.Buffer{}, Access{Clock: fixedClock})
 	s.list = map[byte]uint16{0: featRoot, 7: featRGB, 8: featOnboard}
 	if s.lookup(featOnboard) {
 		t.Error("lookup took index 7 for 8100")
@@ -310,6 +312,12 @@ func TestStrangeCountsAreBounded(t *testing.T) {
 		default:
 			id := features[req[2]-1]
 			calls[call{id, fn}]++
+			if id == featRGB || id == featDPI || id == featLED {
+				copy(r[4:], req[4:min(4+map[uint16]int{featRGB: 2, featDPI: 1, featLED: 1}[id], len(req))])
+				if id == featLED && fn == 0 || id == featDPI && fn == 0 {
+					r[4] = 0xff
+				}
+			}
 			if id == featSet && fn == 1 && int(req[4]) <= len(features) {
 				listed := features[req[4]-1]
 				r[4], r[5] = byte(listed>>8), byte(listed)
@@ -317,7 +325,7 @@ func TestStrangeCountsAreBounded(t *testing.T) {
 		}
 		return [][]byte{r}
 	}}
-	readHIDPP(&bytes.Buffer{}, f, 0, fixedClock)
+	readHIDPP(&bytes.Buffer{}, f, Access{Clock: fixedClock})
 	for c, want := range map[call]int{
 		{featSet, 1}:      64,
 		{featName, 1}:     16,

@@ -50,25 +50,29 @@ var allowlist = map[uint16][]byte{
 
 var errRefused = errors.New("refused, not sent: not on the device test's list of reads")
 
+var errStopped = errors.New("stopped before this request")
+
 var errNoIndex = errors.New("feature index not known")
 
 type session struct {
 	d     *hidpp.Device
 	w     io.Writer
 	clock func() time.Time
+	stop  func() bool
 
 	index map[uint16]byte
 	list  map[byte]uint16
 	order []uint16
 	size  int
+	count int
 	allow map[uint16]bool
 	sum   []string
 	name  string
 }
 
-func newSession(d *hidpp.Device, w io.Writer, clock func() time.Time) *session {
+func newSession(d *hidpp.Device, w io.Writer, a Access) *session {
 	return &session{
-		d: d, w: w, clock: clock,
+		d: d, w: w, clock: a.Clock, stop: a.stop,
 		index: map[uint16]byte{},
 		allow: map[uint16]bool{},
 	}
@@ -113,16 +117,22 @@ func (s *session) ask(id uint16, fn byte, params ...byte) ([]byte, error) {
 			return nil, errNoIndex
 		}
 	}
-	start := s.clock()
-	r, err := s.d.Request(ix, fn, params...)
-	ms := float64(s.clock().Sub(start).Microseconds()) / 1000
-	line := fmt.Sprintf("feature %04x index %02x function %d params %s", id, ix, fn, p)
-	if err != nil {
-		fmt.Fprintf(s.w, "%s error %v (%.1f ms)\n", line, err, ms)
-	} else {
-		fmt.Fprintf(s.w, "%s answer % x (%.1f ms)\n", line, r, ms)
+	if s.stop() {
+		return nil, errStopped
 	}
-	return r, err
+	start := s.clock()
+	a, err := hidppRule(id, fn, params).Reply(func() ([]byte, error) {
+		got, err := s.d.Ask(ix, fn, params...)
+		if err == nil && len(got) != shortParams && len(got) != hidppParams {
+			return nil, fmt.Errorf("a report of another length, %d bytes", len(got))
+		}
+		return got, err
+	}, hidppParams)
+	fmt.Fprintf(s.w, "feature %04x index %02x function %d params %s %s (%.1f ms)\n", id, ix, fn, p, outcome(a, err), since(s.clock, start))
+	if err != nil {
+		return nil, err
+	}
+	return a.Bytes(), nil
 }
 
 func (s *session) lookup(id uint16) bool {

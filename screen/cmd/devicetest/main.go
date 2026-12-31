@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/devicetest"
+	"github.com/Bananenbaas/commander/screen/internal/testtool"
 )
 
 var version = "dev"
@@ -28,7 +29,7 @@ func main() {
 	}
 	sys, err := realSystem()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, testtool.Plain(err))
 		os.Exit(1)
 	}
 	closed, stopClosed := signal.NotifyContext(context.Background(), syscall.SIGTERM)

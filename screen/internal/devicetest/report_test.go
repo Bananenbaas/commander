@@ -19,11 +19,16 @@ type reportFile struct {
 	writes int
 	closed bool
 	failAt int
+
+	failWith error
 }
 
 func (r *reportFile) Write(p []byte) (int, error) {
 	r.writes++
 	if r.failAt > 0 && r.writes >= r.failAt {
+		if r.failWith != nil {
+			return 0, r.failWith
+		}
 		return 0, errors.New("disk full")
 	}
 	return r.Buffer.Write(p)

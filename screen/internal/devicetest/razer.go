@@ -3,12 +3,12 @@
 package devicetest
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/device"
+	"github.com/Bananenbaas/commander/screen/internal/deviceread"
 )
 
 const (
@@ -22,7 +22,6 @@ const (
 	razerArgsAt     = 9
 	razerChecksumAt = 89
 
-	razerBusy byte = 0x01
 	razerDone byte = 0x02
 
 	keyboardRows      = 8
@@ -88,6 +87,7 @@ func razerBasilisk() Device {
 			stripZone(razerZonePart(textLightStrip, 2, 9, strip)),
 		},
 		WayBack: fmt.Sprintf(textRazerBack, textMouse),
+		AskBack: razerAskBack(textMouse),
 		Never:   razerNever(),
 		Example: razerExample(0x0099),
 	}
@@ -130,6 +130,7 @@ func keyboardParts(strips stripStatus) Device {
 			stripZone(razerRowsPart(textRightStrip, keyboardStripRow, keyboardStripRow, keyboardStripLEDs, keyboardStripLEDs, backlight)),
 		},
 		WayBack: fmt.Sprintf(textRazerBack, textKeyboard),
+		AskBack: razerAskBack(textKeyboard),
 		Never:   slices.Concat(razerKeyboardNever(), razerNever()),
 		Example: razerExample(blackWidowProduct),
 	}
@@ -148,6 +149,10 @@ func setStrips(d *Device, status stripStatus) {
 	} else if status == askStrips {
 		d.AskStrips = true
 	}
+}
+
+func razerAskBack(kind string) *AskBack {
+	return &AskBack{First: fmt.Sprintf(textRazerUnsaved, kind), Ask: fmt.Sprintf(textRazerUnplug, kind), Brief: textAfterUnplug, IfNot: textRazerStart}
 }
 
 func razerExample(product uint16) device.HIDCollection {
@@ -172,52 +177,16 @@ func razerReport(transaction, size, class, command byte, args ...byte) Packet {
 	b := make([]byte, razerLen)
 	b[2], b[6], b[razerClassAt], b[razerClassAt+1] = transaction, size, class, command
 	copy(b[razerArgsAt:razerChecksumAt], args)
-	for _, v := range b[3:razerChecksumAt] {
-		b[razerChecksumAt] ^= v
-	}
+	b[razerChecksumAt] = razerSum(b)
 	return Packet{Kind: device.FeatureReport, Bytes: b, Wait: razerWait}
 }
 
-func razerAnswer(p Packet) Read {
-	example := append([]byte{}, p.Bytes...)
-	example[razerStatusAt] = razerDone
-	return Read{
-		Answer: Packet{Kind: device.FeatureReport, Bytes: []byte{0}},
-		Check: func(a []byte) error {
-			switch {
-			case a[razerClassAt] != p.Bytes[razerClassAt] || a[razerClassAt+1] != p.Bytes[razerClassAt+1]:
-				return errors.New("it belongs to another command")
-			case a[razerStatusAt] != razerDone && a[razerStatusAt] != razerBusy:
-				return fmt.Errorf("the device says: %s", razerStatus(a[razerStatusAt]))
-			}
-			return nil
-		},
-		Example: example,
-	}
-}
-
-func razerStatus(s byte) string {
-	switch s {
-	case 0x00:
-		return "nothing yet"
-	case razerBusy:
-		return "busy"
-	case razerDone:
-		return "done"
-	case 0x03:
-		return "failed"
-	case 0x04:
-		return "timed out"
-	case 0x05:
-		return "not supported"
-	}
-	return fmt.Sprintf("status %02x", s)
-}
-
 func razerRead(name string, ask Packet, example []byte, fact func(args []byte) string) Read {
-	r := razerAnswer(ask)
-	r.Name, r.Ask = name, ask
+	sizes := razerSizes(ask)
+	r := razerAnswer(ask, sizes...)
+	r.Name, r.Ask, r.Example[razerSizeAt] = name, ask, sizes[0]
 	copy(r.Example[razerArgsAt:], example)
+	r.Example[razerChecksumAt] = razerSum(r.Example)
 	if fact != nil {
 		r.Facts = func(a []byte) []string { return []string{fact(a[razerArgsAt:])} }
 	}
@@ -233,7 +202,9 @@ func razerBrightness(led byte) Read {
 func razerSet(size, command byte, args ...byte) Packet {
 	p := razerReport(0x1f, size, 0x0f, command, args...)
 	reply := razerAnswer(p)
-	reply.Facts = func(a []byte) []string { return []string{fmt.Sprintf(textRazerSays, razerStatus(a[razerStatusAt]))} }
+	reply.Facts = func(a []byte) []string {
+		return []string{fmt.Sprintf(textRazerSays, deviceread.RazerStatus(a[razerStatusAt]))}
+	}
 	p.Reply = &reply
 	return p
 }

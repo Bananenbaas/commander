@@ -4,12 +4,13 @@ package devicetest
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/answer"
 	"github.com/Bananenbaas/commander/screen/internal/device"
 )
 
@@ -17,7 +18,8 @@ var (
 	ErrRefused   = errors.New("devicetest: not on the list, not sent")
 	ErrNotListed = errors.New("devicetest: Windows doesn't list the reports this test needs")
 
-	errClosed = errors.New("devicetest: the device isn't open")
+	errClosed  = errors.New("devicetest: the device isn't open")
+	errForeign = errors.New(answer.TextForeign)
 )
 
 const (
@@ -36,18 +38,20 @@ func (e *DeviceError) Unwrap() error { return e.Err }
 
 type unexpectedAnswer struct{ error }
 
+func (e *unexpectedAnswer) Unwrap() error { return e.error }
+
 type exchange struct {
-	refused   bool
-	size      int
-	read      bool
-	kind      device.ReportKind
-	data      []byte
-	mask      []Span
-	shown     int
-	others    int
-	keyReport bool
-	facts     []string
-	err       error
+	refused error
+	size    int
+	read    bool
+	kind    device.ReportKind
+	sent    []byte
+	shown   int
+	answer  string
+	others  int
+	key     string
+	facts   []string
+	err     error
 }
 
 type hooks struct {
@@ -221,7 +225,11 @@ func (g *gate) send(p Packet) error {
 	} else {
 		err = g.h.Write(out)
 	}
-	g.hooks.note(exchange{kind: p.Kind, data: b, shown: p.Shown, err: err})
+	e := exchange{kind: p.Kind, size: len(b), sent: b, shown: p.Shown, err: err}
+	if !g.allowed[k] {
+		e.answer = answer.Numbers(b)
+	}
+	g.hooks.note(e)
 	if err != nil {
 		return &DeviceError{What: "send", Err: err}
 	}
@@ -235,54 +243,48 @@ func (g *gate) send(p Packet) error {
 }
 
 func (g *gate) reply(r Read) {
-	b, others, err := g.take(r)
-	if b == nil {
+	a, others, err := g.take(r)
+	if err != nil {
 		return
 	}
-	e := exchange{read: true, kind: r.Answer.Kind, data: bytes.Clone(b), mask: r.Mask, others: others}
-	if err != nil {
-		e.facts = []string{textNotExpected + err.Error()}
-	} else if r.Facts != nil {
-		e.facts = r.Facts(b)
-	}
+	e := received(r.Answer.Kind, a, others)
+	e.facts = r.facts(a)
 	g.hooks.note(e)
 }
 
-func (g *gate) read(r Read) ([]byte, error) {
+func received(kind device.ReportKind, a answer.Answer, others int) exchange {
+	return exchange{read: true, kind: kind, size: a.Size(), answer: a.String(), others: others}
+}
+
+func (g *gate) read(r Read) (answer.Answer, error) {
+	var none answer.Answer
 	if g.h == nil {
-		return nil, errClosed
+		return none, errClosed
 	}
 	if len(r.Answer.Bytes) == 0 {
-		return nil, ErrRefused
+		return none, ErrRefused
 	}
 	feature := r.Answer.Kind == device.FeatureReport
 	if feature && !g.gets[r.Answer.Bytes[0]] {
-		return nil, fmt.Errorf("%w: feature report %02x", ErrRefused, r.Answer.Bytes[0])
+		return none, fmt.Errorf("%w: feature report %02x", ErrRefused, r.Answer.Bytes[0])
 	}
 	if !feature {
 		if err := g.h.Flush(); err != nil {
-			return nil, &DeviceError{What: "read", Err: err}
+			return none, &DeviceError{What: "read", Err: err}
 		}
 	}
 	if len(r.Ask.Bytes) > 0 {
 		if err := g.send(r.Ask); err != nil {
-			return nil, err
+			return none, err
 		}
 	}
-	b, others, err := g.take(r)
-	if b == nil {
-		return nil, err
-	}
-	data := bytes.Clone(b)
-	if g.dev.ReadOnly {
-		r.hide(data)
-	}
-	g.hooks.note(exchange{read: true, kind: r.Answer.Kind, data: data, mask: r.Mask, others: others})
+	a, others, err := g.take(r)
 	if err != nil {
-		return nil, err
+		return none, err
 	}
-	g.keep(r, b)
-	return b, nil
+	g.hooks.note(received(r.Answer.Kind, a, others))
+	g.keep(r, a.Bytes())
+	return a, nil
 }
 
 func (g *gate) hear(l Listen) ([]byte, error) {
@@ -296,12 +298,9 @@ func (g *gate) hear(l Listen) ([]byte, error) {
 		return nil, &DeviceError{What: "listen", Err: err}
 	}
 	until := g.hooks.now().Add(l.Wait)
-	for range hearMax {
-		left := until.Sub(g.hooks.now())
-		if left <= 0 {
-			break
-		}
-		b, err := g.h.Read(left)
+	rule := answer.Rule{Starts: l.Answer.Bytes, Is: l.Valid, Known: answer.Spans(l.Known...)}
+	for left := hearMax; left > 0; left-- {
+		a, others, err := rule.Input(answer.Input{Read: g.h.Read, Now: g.hooks.now, Wait: until.Sub(g.hooks.now()), Most: left})
 		if errors.Is(err, device.ErrTimeout) {
 			break
 		}
@@ -309,21 +308,18 @@ func (g *gate) hear(l Listen) ([]byte, error) {
 			g.hooks.note(exchange{read: true, kind: l.Answer.Kind, err: err})
 			return nil, &DeviceError{What: "listen", Err: err}
 		}
-		if !bytes.HasPrefix(b, l.Answer.Bytes) || !l.Valid(b) {
-			continue
-		}
-		e := exchange{read: true, kind: l.Answer.Kind, data: bytes.Clone(b), keyReport: true}
-		if l.Extra(b) {
-			e.facts = []string{textDeckExtra}
+		left -= others
+		e := received(l.Answer.Kind, a, 0)
+		if e.key = a.Key(); a.MoreThanKnown() {
+			e.facts = []string{l.Extra}
 		}
 		g.hooks.note(e)
-		if l.Heard(b) {
-			return b, nil
+		if l.Heard(a.Bytes()) {
+			return a.Bytes(), nil
 		}
 	}
 	return nil, nil
 }
-
 func (g *gate) keep(r Read, answer []byte) {
 	if r.Back == nil || g.before.closed {
 		return
@@ -344,122 +340,45 @@ func (g *gate) isBefore(k string) bool {
 	return false
 }
 
-func (r Read) hide(b []byte) {
-	for _, m := range r.Mask {
-		clear(b[min(m.From, len(b)):min(m.To, len(b))])
-	}
+func (g *gate) reject(kind device.ReportKind, size int, why error) {
+	g.hooks.note(exchange{read: true, kind: kind, size: size, refused: why})
 }
 
-type countedFeature interface {
-	GetFeatureCount(report []byte) (int, error)
-}
-
-func (g *gate) reject(kind device.ReportKind, size int) {
-	g.hooks.note(exchange{read: true, kind: kind, refused: true, size: size})
-}
-
-func (g *gate) take(r Read) (b []byte, others int, err error) {
+func (g *gate) take(r Read) (a answer.Answer, others int, err error) {
 	if r.Answer.Kind == device.FeatureReport {
 		if err := g.hooks.guard(); err != nil {
-			return nil, 0, err
+			return answer.Answer{}, 0, err
 		}
-		b = make([]byte, g.c.FeatureLen)
-		b[0] = r.Answer.Bytes[0]
-		if g.dev.ReadOnly {
-			h, ok := g.h.(countedFeature)
-			if !ok {
-				return nil, 0, &DeviceError{What: "read", Err: errors.ErrUnsupported}
-			}
-			var n int
-			n, err = h.GetFeatureCount(b)
-			if err == nil && (n != len(b) || b[0] != r.Answer.Bytes[0]) {
-				g.reject(r.Answer.Kind, n)
-				return nil, 0, &unexpectedAnswer{ErrRefused}
-			}
-		} else {
-			err = g.h.GetFeature(b)
-		}
+		a, err = r.rule().Feature(g.h.GetFeatureCount, r.Answer.Bytes[0], g.c.FeatureLen)
 	} else {
-		b, others, err = g.listen(r)
-	}
-	if err != nil {
-		g.hooks.note(exchange{read: true, kind: r.Answer.Kind, others: others, err: err})
-		return nil, 0, &DeviceError{What: "read", Err: err}
-	}
-	if !g.dev.ReadOnly {
-		r.hide(b)
-	}
-	if r.Check != nil {
-		if err := r.Check(b); err != nil {
-			if g.dev.ReadOnly {
-				g.reject(r.Answer.Kind, len(b))
-				return nil, 0, &unexpectedAnswer{err}
-			}
-			return b, others, &unexpectedAnswer{err}
-		}
-	}
-	return b, others, nil
-}
-
-func (g *gate) listen(r Read) (answer []byte, others int, err error) {
-	wait := r.Timeout
-	if wait <= 0 {
-		wait = answerWait
-	}
-	until := g.hooks.now().Add(wait)
-	for others < othersMax {
-		left := until.Sub(g.hooks.now())
-		if left <= 0 {
-			break
-		}
-		b, err := g.h.Read(left)
-		if err != nil {
-			return nil, others, err
-		}
-		if bytes.HasPrefix(b, r.Answer.Bytes) && (!g.dev.ReadOnly || len(b) == g.c.InputLen) {
-			full := make([]byte, max(len(b), g.c.InputLen))
-			copy(full, b)
-			return full, others, nil
-		}
+		in := answer.Input{Read: g.h.Read, Now: g.hooks.now, Wait: cmp.Or(max(r.Timeout, 0), answerWait), Most: othersMax, Length: g.c.InputLen}
 		if g.dev.ReadOnly {
-			g.reject(r.Answer.Kind, len(b))
+			in.Over = func(size int) { g.reject(r.Answer.Kind, size, errForeign) }
 		}
-		others++
+		a, others, err = r.rule().Input(in)
 	}
-	return nil, others, device.ErrTimeout
+	var refused *answer.Refused
+	switch {
+	case errors.As(err, &refused):
+		g.reject(r.Answer.Kind, refused.Size, refused)
+		return answer.Answer{}, others, &unexpectedAnswer{err}
+	case err != nil:
+		g.hooks.note(exchange{read: true, kind: r.Answer.Kind, others: others, err: err})
+		return answer.Answer{}, others, &DeviceError{What: "read", Err: err}
+	}
+	return a, others, nil
 }
 
 func (e exchange) dry(what string) string {
-	return fmt.Sprintf("  %s: %s report, %d bytes: %s", what, e.kind, len(e.data), e.hex())
+	return fmt.Sprintf("  %s: %s report, %d bytes: %s", what, e.kind, e.size, e.hex())
 }
 
 func (e exchange) hex() string {
-	if e.shown > 0 && e.shown < len(e.data) {
-		return fmt.Sprintf("% x + %d more bytes", e.data[:e.shown], len(e.data)-e.shown)
+	switch {
+	case e.read || e.answer != "":
+		return e.answer
+	case e.shown > 0 && e.shown < len(e.sent):
+		return fmt.Sprintf("% x + %d more bytes", e.sent[:e.shown], len(e.sent)-e.shown)
 	}
-	last := len(e.data)
-	for last > 0 && e.data[last-1] == 0 {
-		last--
-	}
-	for _, m := range e.mask {
-		last = max(last, min(m.To, len(e.data)))
-	}
-	var s strings.Builder
-	for i, v := range e.data[:last] {
-		if i > 0 {
-			s.WriteByte(' ')
-		}
-		if slices.ContainsFunc(e.mask, func(m Span) bool { return i >= m.From && i < m.To }) {
-			s.WriteString("xx")
-			continue
-		}
-		fmt.Fprintf(&s, "%02x", v)
-	}
-	if rest := len(e.data) - last; rest > 0 {
-		if last > 0 {
-			s.WriteString(" + ")
-		}
-		fmt.Fprintf(&s, "%d x 00", rest)
-	}
-	return s.String()
+	return answer.Hex(e.sent)
 }

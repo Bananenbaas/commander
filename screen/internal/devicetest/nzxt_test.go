@@ -121,7 +121,7 @@ func TestTheNZXTControllers(t *testing.T) {
 	} {
 		b := nzxtBench(t, tt.product, tt.length)
 		b.setup = nzxtAnswers(t, tt.length, " 06"+strings.Repeat(" 13 00 00 00 00 00", 6))
-		b.press("1", "", "?")
+		b.press("1", "")
 		want := slices.Clone(nzxtReads)
 		for _, m := range tt.masks {
 			b.press(zoneKeys...)
@@ -133,7 +133,7 @@ func TestTheNZXTControllers(t *testing.T) {
 		}
 		wantSent(t, b.fakes[0].Sent, tt.length, want...)
 		wants(t, "report", b.report.String(),
-			"read input report 11 01 xx xx xx xx xx xx xx xx xx xx xx xx 00 00 00 01 05 02",
+			"read input report 11 01 xx xx xx xx xx xx xx xx xx xx xx xx 00 00 00 01 05 02 + ",
 			"read input report 21 03 xx xx xx xx xx xx xx xx xx xx xx xx 06 13",
 			"Version 1.5.2\n",
 			fmt.Sprintf(" Step 1 of %d: channel 1 turns red.\n", tt.steps),
@@ -145,14 +145,14 @@ func TestTheNZXTControllers(t *testing.T) {
 func TestAnNZXTChannelWithNothingConnectedIsLeftOut(t *testing.T) {
 	b := nzxtBench(t, 0x2012, 64)
 	b.setup = nzxtAnswers(t, 64, " 03 00 00 00 00 00 00 13 13 00 00 00 00 00 00 00 00 00 00")
-	b.press("1", "", "?").press(zoneKeys...).press("", "n", "")
+	b.press("1", "").press(zoneKeys...).press("", "n", "")
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}
 	wantSent(t, b.fakes[0].Sent, 64, slices.Concat(nzxtReads, nzxtColor("02", openRGBForm))...)
 	wants(t, "report", b.report.String(),
 		"Connected: channel 1: nothing; channel 2: 13 13; channel 3: nothing\n",
-		" Step 1 of 8: channel 2 turns red.\n",
+		" Step 5 of 12: channel 2 turns red.\n",
 		"  channel 1: "+textNothingThere+"\n  channel 2: The right colors: red, green, blue, off\n  channel 3: "+textNothingThere+"\n")
 }
 
@@ -178,8 +178,9 @@ func TestTheSecondFormIsTriedOnceAndOnlyAfterNothing(t *testing.T) {
 	}
 	for product, second := range map[uint16]string{0x2012: form2012, 0x201f: form2020} {
 		b := nzxtBench(t, product, 64)
-		b.setup = nzxtAnswers(t, 64, " 03 00 00 00 00 00 00 13 00 00 00 00 00 13 00 00 00 00 00")
-		b.press("1", "", "?", "n").press("", "", "", "", "3", "half of it").press("n", "", "n", "")
+		count := map[uint16]string{0x2012: " 03", 0x201f: " 06"}[product]
+		b.setup = nzxtAnswers(t, 64, count+" 00 00 00 00 00 00 13 00 00 00 00 00 13 00 00 00 00 00")
+		b.press("1", "", "n").press("", "", "", "", "4", "half of it").press("n", "", "n", "")
 		if code := b.run(); code != 0 {
 			t.Fatalf("%04x: code %d\n%s", product, code, b.out.String())
 		}
@@ -192,13 +193,13 @@ func TestTheSecondFormIsTriedOnceAndOnlyAfterNothing(t *testing.T) {
 
 	b := nzxtBench(t, 0x2012, 64)
 	b.setup = nzxtAnswers(t, 64, " 03 13 00 00 00 00 00 13 00 00 00 00 00 00 00 00 00 00 00")
-	b.press("1", "", "?", "", "", "", "", "3", "half of it", "n", "", "n", "")
+	b.press("1", "", "", "", "", "", "4", "half of it", "n", "", "n", "")
 	b.run()
 	wantSent(t, b.fakes[0].Sent, 64, slices.Concat(nzxtReads, nzxtColor("01", openRGBForm), dark("02", openRGBForm))...)
 
 	b = nzxtBench(t, 0x2012, 64)
 	b.setup = nzxtAnswers(t, 64, " 03 13 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00")
-	b.press("1", "", "?", "", "", "", "", "4p", "n", "", "n", "")
+	b.press("1", "", "", "", "", "", "5p", "n", "", "n", "")
 	b.run()
 	wantSent(t, b.fakes[0].Sent, 64, slices.Concat(nzxtReads, nzxtColor("01", openRGBForm), dark("01", form2012))...)
 }
@@ -206,7 +207,7 @@ func TestTheSecondFormIsTriedOnceAndOnlyAfterNothing(t *testing.T) {
 func TestAFormThatWorksIsUsedForTheOtherChannels(t *testing.T) {
 	b := nzxtBench(t, 0x201f, 64)
 	b.setup = nzxtAnswers(t, 64, " 06 13 00 00 00 00 00 00 00 00 00 00 00 13 00 00 00 00 00 13 00 00 00 00 00")
-	b.press("1", "", "?", "n").press(zoneKeys...).press(zoneKeys...).press(zoneKeys...).press("", "n", "")
+	b.press("1", "", "n").press(zoneKeys...).press(zoneKeys...).press(zoneKeys...).press("", "n", "")
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}
@@ -219,7 +220,7 @@ func TestAFormThatWorksIsUsedForTheOtherChannels(t *testing.T) {
 
 	b = nzxtBench(t, 0x2012, 64)
 	b.setup = nzxtAnswers(t, 64, " 03 13 00 00 00 00 00 13 00 00 00 00 00 00 00 00 00 00 00")
-	b.press("1", "", "?", "n", "n").press(zoneKeys...).press("", "n", "")
+	b.press("1", "", "n", "n").press(zoneKeys...).press("", "n", "")
 	b.run()
 	wants(t, "report", b.report.String(), "  channel 1: "+textNoneTyped+"; second form: "+textNoneTyped+"\n", "  channel 2: The right colors")
 }
@@ -272,6 +273,7 @@ func TestCAMBlocks(t *testing.T) {
 
 func TestNZXTSelectionAlsoLimitsTheSecondForm(t *testing.T) {
 	b := nzxtBench(t, 0x2012, 64)
+	b.setup = func(f *Fake) { f.reads = nil }
 	b.press("1", "", "3", "n", "n", "", "n", "")
 	if b.run() != 0 {
 		t.Fatal(b.out.String())

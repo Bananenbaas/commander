@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/device"
-	"github.com/Bananenbaas/commander/screen/internal/procs"
 	"github.com/Bananenbaas/commander/screen/internal/streamdeck"
 )
 
@@ -40,7 +39,7 @@ func streamDeckDevices() []Device {
 			_, _, ok := streamdeck.Collection([]device.HIDCollection{c})
 			return ok && c.OutputLen == streamdeck.OutputLen && c.InputLen >= streamdeck.KeyReportLen
 		},
-		Programs: []Program{{Name: textDeckSoftware, Exact: deckPrograms()}},
+		Programs: deckPrograms,
 		Ready:    deckReady,
 		Does:     textDeckDoes,
 		Intro:    textDeckIntro,
@@ -76,17 +75,9 @@ func streamDeckDevices() []Device {
 			Offered: true,
 			Facts:   func(a []byte) []string { return []string{streamdeck.Meaning(id, a)} },
 			Example: deckAnswerOf(id),
-		})
+		}.by(streamdeck.Rule(id)))
 	}
 	return []Device{d}
-}
-
-func deckPrograms() []string {
-	var out []string
-	for _, name := range procs.StreamDeck {
-		out = append(out, strings.ToLower(strings.TrimSuffix(name, ".exe")))
-	}
-	return out
 }
 
 func deckReady(a Answers) error {
@@ -134,9 +125,11 @@ func deckListen(prompt, stage string) *Listen {
 		Nothing: textDeckNoPress,
 		Release: textDeckRelease,
 		Valid: func(report []byte) bool {
-			return len(report) >= streamdeck.KeyReportLen && report[2] == streamdeck.KeyCount && report[3] == 0
+			return len(report) >= streamdeck.KeyReportLen && report[2] == streamdeck.KeyCount && report[3] == 0 &&
+				!slices.ContainsFunc(report[4:streamdeck.KeyReportLen], func(key byte) bool { return key > 1 })
 		},
-		Extra: func(report []byte) bool { return !zero(report[streamdeck.KeyReportLen:]) },
+		Known: []Span{{From: 0, To: streamdeck.KeyReportLen}},
+		Extra: textDeckExtra,
 		Heard: func(report []byte) bool { return len(pressed(report)) > 0 },
 		Result: func(report []byte) Told {
 			keys := pressed(report)

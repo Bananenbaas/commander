@@ -59,14 +59,23 @@ func (r *report) close() {
 	r.failed(r.w.Close())
 }
 
-func hidePersonal(s string, names []string) string {
+func hidePersonal(s string, names []string) string { return hideNames(s, names, testtool.Scrub) }
+
+func (sys System) words(s string) string {
+	return clean(hideNames(printable(s), sys.Personal, testtool.Typed))
+}
+
+const nameMark = "\x00"
+
+func hideNames(s string, names []string, hideOthers func(string) string) string {
+	s = strings.ReplaceAll(s, nameMark, "")
 	longest := func(a, b string) int { return cmp.Compare(len(b), len(a)) }
 	for _, n := range slices.SortedFunc(slices.Values(names), longest) {
 		if n = strings.TrimSpace(n); n != "" {
 			s = hideName(s, n)
 		}
 	}
-	return testtool.Scrub(s)
+	return strings.ReplaceAll(hideOthers(s), nameMark, textNameLeftOut)
 }
 
 func hideName(s, name string) string {
@@ -79,7 +88,7 @@ func hideName(s, name string) string {
 			continue
 		}
 		b.WriteString(s[last:at[0]])
-		b.WriteString(textNameLeftOut)
+		b.WriteString(nameMark)
 		last = at[1]
 	}
 	return b.String() + s[last:]
@@ -89,8 +98,8 @@ func inWord(r rune) bool {
 	return r != utf8.RuneError && (unicode.IsLetter(r) || unicode.IsDigit(r))
 }
 
-func clean(s string) string {
-	s = strings.Map(func(r rune) rune {
+func printable(s string) string {
+	return strings.Map(func(r rune) rune {
 		if r == '\t' {
 			return ' '
 		}
@@ -99,6 +108,10 @@ func clean(s string) string {
 		}
 		return r
 	}, s)
+}
+
+func clean(s string) string {
+	s = printable(s)
 	if r := []rune(strings.TrimSpace(s)); len(r) > wordsMax {
 		return string(r[:wordsMax])
 	}
@@ -164,15 +177,33 @@ func (r *runner) prependSummary() {
 	r.rep.failed(r.rep.w.Prepend([]byte(testtool.Scrub(b.String()))))
 }
 
+func (j *job) outcome() (short, step string) {
+	switch {
+	case !j.read:
+		return textNotRead, textNotRead
+	case j.unread != "":
+		return fmt.Sprintf(textSkipped, j.unread, j.name), textNotRead
+	case j.told == "":
+		return textNotFinished, textNotFinished
+	case j.silent:
+		return j.told, textNotRead
+	case j.asked:
+		return j.told, textReadOnly
+	}
+	return j.told, j.told
+}
+
 func (j *job) highlights() []string {
 	if !j.color {
-		if !j.read {
-			return []string{textNotRead}
+		short, _ := j.outcome()
+		if j.why == "" || !j.read {
+			return []string{short}
 		}
-		if j.why != "" {
-			return []string{"Lights skipped: " + j.why}
+		lines := []string{"Lights skipped: " + j.why}
+		if j.told == "" {
+			lines = append(lines, short)
 		}
-		return []string{"The test only read information about this device."}
+		return lines
 	}
 	var lines, dark, skipped []string
 	for i, z := range j.dev.Zones {
@@ -205,10 +236,16 @@ func (j *job) highlights() []string {
 		}
 		lines = append(lines, fmt.Sprintf(textSkipped, why, strings.Join(skipped, ", ")))
 	}
+	if j.lightsBack != "" {
+		lines = append(lines, j.lightsBack)
+	}
 	return lines
 }
 
 func shortColor(s string) string {
+	if before, connected, ok := strings.Cut(s, textConnectedIs); ok {
+		return shortColor(before) + connectedShort(connected)
+	}
 	if before, after, ok := strings.Cut(s, "; "+fmt.Sprintf(textSecondForm, "")); ok {
 		return shortColor(before) + ". Second try: " + shortColor(after)
 	}

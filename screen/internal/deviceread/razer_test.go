@@ -177,6 +177,8 @@ func (f *fakeRazer) GetFeature(buf []byte) error {
 	return nil
 }
 
+func (f *fakeRazer) GetFeatureCount(buf []byte) (int, error) { return len(f.next), f.GetFeature(buf) }
+
 func (f *fakeRazer) Close() error { f.closed = true; return nil }
 
 func (f *fakeRazer) sleep(d time.Duration) { f.log = append(f.log, "sleep "+d.String()) }
@@ -184,8 +186,11 @@ func (f *fakeRazer) sleep(d time.Duration) { f.log = append(f.log, "sleep "+d.St
 func answers(args map[razerCmd][]byte) func(req []byte) []byte {
 	return func(req []byte) []byte {
 		a := slices.Clone(req)
-		a[razerCRCAt] = 0
+		defer func() { a[razerCRCAt] = razerCRC(a) }()
 		v, ok := args[razerCmd{req[razerClassAt], req[razerIDAt]}]
+		if (razerCmd{req[razerClassAt], req[razerIDAt]}) == (razerCmd{0x00, 0xc0}) {
+			a[razerSizeAt] = 2
+		}
 		if !ok {
 			a[razerStatusAt] = razerNotSupported
 			return a
@@ -309,9 +314,9 @@ func TestRazerFullRunKeyboard(t *testing.T) {
 	}
 	checkSent(t, f, razerProducts[0x025c])
 	for _, want := range []string{
-		"\nRazer requests (the protocol as OpenRazer describes it), with the raw answer and the time each took\n",
-		"class 00 id 81 args 00 00 interface 2 transaction ff try 1 answer 02 ff 00 00 00 02 00 81 01 02 00 00",
-		"class 0f id 84 args 01 05 interface 2 transaction 9f try 1 answer 02 9f 00 00 00 03 0f 84 01 05 80 00",
+		"\nRazer requests (the protocol as OpenRazer describes it), with the answer and the time each took\n",
+		"class 00 id 81 args 00 00 interface 2 transaction ff try 1 answer 00 02 ff 00 00 00 02 00 81 01 02 + 78 x 00 + 80 + 1 x 00 (0.0 ms)\n",
+		"class 0f id 84 args 01 05 interface 2 transaction 9f try 1 answer 00 02 9f 00 00 00 03 0f 84 01 05 80 + 77 x 00 + 0c + 1 x 00 (0.0 ms)\n",
 		" (0.0 ms)\n",
 		"OpenRazer lists it as BLACKWIDOW_V3_PRO_WIRELESS, a keyboard; reports to interface 2, 4900 us between request and answer\n",
 		"  firmware (00 81): v1.2\n",
@@ -344,8 +349,8 @@ func TestRazerFullRunMouse(t *testing.T) {
 	}
 	checkSent(t, f, razerProducts[0x007d])
 	for _, want := range []string{
-		"class 00 id 81 args 00 00 interface 0 transaction 3f try 1 answer 02 3f 00 00 00 02 00 81 02 05 00",
-		"class 04 id 86 args 01 00 interface 0 transaction ff try 1 answer 02 ff 00 00 00 26 04 86 01 02 03 01 01 90",
+		"class 00 id 81 args 00 00 interface 0 transaction 3f try 1 answer 00 02 3f 00 00 00 02 00 81 02 05 + 78 x 00 + 84",
+		"class 04 id 86 args 01 00 interface 0 transaction ff try 1 answer 00 02 ff 00 00 00 26 04 86 01 02 03 01 01 90",
 		"OpenRazer lists it as DEATHADDER_V2_PRO_WIRELESS, a mouse; reports to interface 0, 59900 us between request and answer\n",
 		"  firmware (00 81): v2.5\n",
 		"  device mode (00 84): 03 00, driver mode\n",
@@ -379,7 +384,7 @@ func checkNoRazerSerial(t *testing.T, s string) {
 
 func razerSessionFor(p razerProduct) (*razerSession, *fakeRazer) {
 	f := &fakeRazer{answer: answers(keyboardArgs)}
-	return &razerSession{t: f, p: p, w: &bytes.Buffer{}, sleep: f.sleep, clock: fixedClock}, f
+	return &razerSession{t: f, p: p, w: &bytes.Buffer{}, sleep: f.sleep, clock: fixedClock, stop: Access{}.stop}, f
 }
 
 func TestRazerRefusesWritesAndSerial(t *testing.T) {
@@ -445,10 +450,11 @@ func TestRazerAnswers(t *testing.T) {
 		case razerCmd{0x07, 0x80}:
 			a[razerStatusAt] = razerNotSupported
 		}
+		a[razerCRCAt] = razerCRC(a)
 		return a
 	}}
 	var raw bytes.Buffer
-	sum, answered := readRazer(&raw, f, p, f.sleep, fixedClock)
+	sum, answered := readRazer(&raw, f, p, Access{Sleep: f.sleep, Clock: fixedClock})
 	if !answered {
 		t.Error("answered = false")
 	}
@@ -459,14 +465,12 @@ func TestRazerAnswers(t *testing.T) {
 	}
 	text := raw.String() + strings.Join(sum, "\n") + "\n"
 	for _, want := range []string{
-		"class 00 id 84 args 00 00 interface 2 transaction ff try 1 answer 02 ff 00 00 00 02 00 81 ",
-		" (0.0 ms), does not match the request\n",
-		"class 00 id 86 args 00 00 interface 2 transaction ff try 3 answer 03 ff ",
-		" (0.0 ms), status 03, failed\n",
-		" (0.0 ms), status 05, not supported\n",
-		"  firmware (00 81): v1.2\n",
+		"class 00 id 84 args 00 00 interface 2 transaction ff try 1 answer of 91 bytes left out, because it belongs to another command (0.0 ms)\n",
+		"class 00 id 86 args 00 00 interface 2 transaction ff try 3 answer of 91 bytes left out, because the device says: failed (0.0 ms)\n",
+		"answer of 91 bytes left out, because the device says: not supported (0.0 ms)\n",
+		"  firmware (00 81): the device says: busy\n",
 		"  device mode (00 84): 00 00, normal\n",
-		"  keyboard layout (00 86): no answer\n",
+		"  keyboard layout (00 86): the device says: failed\n",
 		"  battery (07 80): not supported\n",
 		"  charging (07 84): yes\n",
 	} {
@@ -564,7 +568,7 @@ func TestARazerDeviceThatCannotBeOpened(t *testing.T) {
 	out, report := readAll(razerMouseCollections(), Access{
 		OpenFeature: func(device.HIDCollection) (FeatureTransport, error) { return nil, errors.New("access denied") }, Clock: fixedClock,
 	})
-	if !strings.HasSuffix(out, silentRazer) || !strings.Contains(report, "\nthe Razer device did not answer\n") {
+	if !strings.HasSuffix(out, silentRazer) || !strings.Contains(report, "\nthe Razer device could not be opened\n") {
 		t.Errorf("outcome %q, report:\n%s", out, report)
 	}
 }
