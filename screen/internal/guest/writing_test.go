@@ -125,15 +125,26 @@ func TestTheLongestTimeOfAWriteCountsFromWhenTheReleaseWasRead(t *testing.T) {
 	p.stops(time.Hour)
 	p.goesOn(4*time.Second, always(time.Second))
 	p.reply("release", fail(CodeTooLate))
+	p.asksCall("ping", Use{}, Nothing{}, 0)
 	p.goesOn(6*time.Second, always(time.Second))
 	if n := p.sent("release"); n != 2 {
 		t.Fatalf("%d releases", n)
 	}
-	if at := p.goesOn(184*time.Second-p.at(), always(time.Second)); at != 0 || p.sent("stop") > 0 {
-		t.Errorf("ended at %v, and what began after the first release may still run", at)
+	if at := p.goesOn(time.Hour, always(time.Second)); at != 191*time.Second {
+		t.Errorf("ended at %v, want 180 s after the ping at 5 s, and 6 s for the rest", at)
 	}
-	if at := p.goesOn(time.Minute, always(time.Second)); at < 190*time.Second || at > 192*time.Second {
-		t.Errorf("ended at %v", at)
+}
+
+func TestAReleaseThatIsRefusedLateLeavesItToTheNextOne(t *testing.T) {
+	p := inPlay(t)
+	p.saves(3 * time.Minute)
+	p.stops(time.Hour)
+	first := p.last("release")
+	p.goesOn(6*time.Second, always(time.Second))
+	p.letsGo(u4, 0)
+	p.says(fmt.Sprintf(`{"id":%d,%s}`, first, fail(CodeTooLate)))
+	if at := p.goesOn(time.Hour, always(time.Second)); p.sent("release") != 2 || at != 193*time.Second {
+		t.Errorf("ended at %v after %d releases, want 180 s after the ping at 7 s, and 6 s for the rest", at, p.sent("release"))
 	}
 }
 
@@ -424,6 +435,57 @@ func TestAShortSleepOfThePCIsNoTimeOfAWriteEither(t *testing.T) {
 		p.happens(tick{})
 		if awake := p.endedAt(time.Hour) - slept; awake < 9*time.Second || awake > 10*time.Second {
 			t.Errorf("after a sleep of %v it was ended %v later, without that sleep", slept, awake)
+		}
+	}
+}
+
+func TestAWriteWhoseEndIsUnknownAfterASleepOfThePCMayStillRun(t *testing.T) {
+	const unknown = `"result":{"outcome":"unknown"}`
+	for name, c := range map[string]struct {
+		sleeps, closes, breaks bool
+		least, most            time.Duration
+	}{
+		"nobody says that it is over":   {sleeps: true, least: 185 * time.Second, most: 192 * time.Second},
+		"the device is closed":          {sleeps: true, closes: true, least: 21 * time.Second, most: 22 * time.Second},
+		"the PC slept before the save":  {least: 6 * time.Second, most: 12 * time.Second},
+		"the connection breaks instead": {sleeps: true, breaks: true, least: 10 * time.Second, most: 12 * time.Second},
+	} {
+		const slept = 10 * time.Minute
+		p := inPlay(t)
+		if !c.sleeps {
+			p.sleepsFor(slept)
+			p.happens(tick{})
+		}
+		p.saves(3 * time.Minute)
+		p.goesOn(5*time.Second, func(at time.Duration) time.Duration { return 12*time.Second - at })
+		if c.sleeps {
+			p.sleepsFor(slept)
+		}
+		p.reply("save", unknown)
+		p.says(statusLine("u4", 1, 3, StateSilent))
+		p.goesOn(time.Second, always(0))
+		if c.breaks {
+			p.breaks()
+			p.happens(errorsEnded{inRun{p.run}})
+			if at := p.endedAt(time.Hour) - slept; at < c.least || at > c.most {
+				t.Errorf("%s: ended at %v", name, at)
+			}
+			continue
+		}
+		p.stops(time.Hour)
+		if p.sent("release") != 1 {
+			t.Errorf("%s: %d releases", name, p.sent("release"))
+		}
+		at := time.Duration(0)
+		if c.closes {
+			at = p.goesOn(20*time.Second-p.at()+slept, always(0))
+			p.says(statusLine("u4", 1, 4, StateClosed))
+		}
+		if at == 0 {
+			at = p.goesOn(time.Hour, always(0))
+		}
+		if at -= slept; at < c.least || at > c.most {
+			t.Errorf("%s: ended at %v, want from %v to %v", name, at, c.least, c.most)
 		}
 	}
 }

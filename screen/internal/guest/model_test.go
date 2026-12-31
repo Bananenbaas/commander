@@ -60,6 +60,8 @@ type modelWrite struct {
 	guess time.Duration
 	slept time.Duration
 	seen  time.Duration
+	told  bool
+	known bool
 }
 
 func (w modelWrite) runs(now time.Time) bool { return !w.began.IsZero() && w.until().After(now) }
@@ -184,6 +186,18 @@ func (m *modelRust) turns(now time.Time) {
 	}
 	m.neverBegins(CodeTooLate, func(w modelWrite) bool { return !w.due.After(now) })
 	for i := range m.writes {
+		if w := &m.writes[i]; !w.told && w.runs(now) && now.Sub(w.began) >= 3*time.Minute {
+			w.told, w.known = true, true
+			m.calls = slices.DeleteFunc(m.calls, func(c modelCall) bool { return c.id == w.id })
+			m.ok(w.id, `{"outcome":"unknown"}`)
+			if u := m.unit(w.of.Unit); u != nil && u.open && u.gen == w.of.Gen {
+				m.status(u, StateSilent)
+				u.resend = true
+			}
+		}
+	}
+	m.neverBegins(CodeNoAnswer, func(w modelWrite) bool { return m.isStuck(w.of.Unit, now) })
+	for i := range m.writes {
 		w := &m.writes[i]
 		if w.began.IsZero() && !m.writesTo(w.of.Unit, now) {
 			w.began = now
@@ -192,13 +206,27 @@ func (m *modelRust) turns(now time.Time) {
 }
 
 func (m *modelRust) writing(now time.Time) bool {
-	return slices.ContainsFunc(m.writes, func(w modelWrite) bool { return w.runs(now) })
+	return slices.ContainsFunc(m.writes, func(w modelWrite) bool { return w.runs(now) && !w.told })
+}
+
+func (m *modelRust) isStuck(unit Unit, now time.Time) bool {
+	return slices.ContainsFunc(m.writes, func(w modelWrite) bool { return w.of.Unit == unit && w.told && w.runs(now) })
+}
+
+func (m *modelRust) areKnown(now time.Time, before Count) {
+	for i := range m.writes {
+		if w := &m.writes[i]; w.runs(now) && w.id < before {
+			w.known = true
+		}
+	}
 }
 
 func (m *modelRust) saysLeft(now time.Time) int64 {
 	left, most := map[Unit]time.Duration{}, time.Duration(0)
 	for _, w := range m.writes {
 		switch {
+		case w.told:
+			continue
 		case w.began.IsZero():
 			left[w.of.Unit] += w.guess
 		case w.runs(now):
@@ -363,14 +391,14 @@ func (m *modelRust) deviceActs(now time.Time) bool {
 	switch {
 	case u.closing && !m.writesTo(u.name, now):
 		m.isClosed(u)
-	case u.resend && (!m.asleep || m.kind):
+	case u.resend && (!m.asleep || m.kind) && !m.isStuck(u.name, now):
 		u.resend = false
 		m.status(u, StateReady)
 	case !u.open:
 		if u.gen == 0 || !m.chance(m.no) {
 			return false
 		}
-		if m.chance(50) {
+		if m.chance(50) && !m.isStuck(u.name, now) {
 			m.status(u, StateReady)
 		}
 		m.event(u, "press", u.gen, Press{Control: ControlKey, Index: 1, Down: true})
@@ -386,7 +414,7 @@ func (m *modelRust) acts(i int, u *modelUnit, now time.Time) {
 		k := m.r.IntN(len(u.down))
 		u.down[k] = !u.down[k]
 		m.event(u, "press", u.gen, Press{Control: ControlKey, Index: uint16(k), Down: u.down[k]})
-	case n < 80 && !m.asleep:
+	case n < 80 && !m.asleep && !m.isStuck(u.name, now):
 		m.status(u, StateReady)
 	case n < 84:
 		m.status(u, []State{StateHeld, StateSilent, StatePaused, StateOpening, StateStopping}[m.r.IntN(5)])

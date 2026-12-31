@@ -202,6 +202,7 @@ func (c *core) hangs(int) { c.endBegins(CauseHung) }
 
 func (c *core) faults() {
 	c.run.faulted = true
+	c.run.writes.faults(c.now)
 	c.dropSaves(errFaulted)
 }
 
@@ -283,9 +284,7 @@ func (c *core) stopRun(why Why) {
 }
 
 func (c *core) noMoreSaves() {
-	if w := &c.run.writes; !w.ends {
-		w.noMore(c.run.line.last)
-	}
+	c.run.writes.noMore(c.run.line.last)
 	c.dropSaves(failure(CodeStopping, "the program is told to stop"))
 }
 

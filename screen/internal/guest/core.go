@@ -101,7 +101,7 @@ func (c *core) oversleeps() bool {
 	}
 	c.run.ping.late, c.run.ping.heard = 0, c.now
 	c.run.line.asksAgain(c.run.ping.id, c.now)
-	c.run.writes.oversleeps(slept)
+	c.run.writes.oversleeps(slept, c.now, c.run.line.last)
 	c.keys.letGoOfWhatIsDown("the PC slept")
 	return true
 }

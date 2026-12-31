@@ -311,12 +311,15 @@ func TestHowLongAStoredWriteMayTake(t *testing.T) {
 		{func() { w.noMore(15); w.heard(15, at(90)); w.said(15, at(100), time.Hour) }, 280, 280},
 		{func() { w.heard(16, at(110)); w.said(16, at(210), time.Minute) }, 270, 290},
 		{func() { w.heard(17, at(220)) }, 270, 290},
-		{func() { w.noMore(20) }, 270, 390},
-		{func() { w.said(21, at(220), 0) }, 0, 0},
+		{func() { w.noMore(20) }, 270, 290},
+		{func() { w.releases(20, true) }, 270, 290},
+		{func() { w.releases(21, false) }, 270, 390},
+		{func() { w.heard(21, at(230)) }, 270, 390},
+		{func() { w.said(21, at(230), 0) }, 0, 0},
 		{func() { *w = writing{}; w.begins(1, at(10), time.Minute); w.noMore(1) }, 70, 190},
 		{func() { w.isWritten(1, at(170)) }, 230, 350},
 		{func() { w.heard(2, at(180)); w.said(2, at(180), 100*time.Second) }, 280, 360},
-		{func() { w.oversleeps(1000 * time.Second) }, 1280, 1360},
+		{func() { w.oversleeps(1000*time.Second, at(1185), 2) }, 1280, 1360},
 		{func() { w.said(3, at(1190), time.Hour) }, 1360, 1360},
 	} {
 		if step.do(); !w.until(false).Equal(at(step.silent)) || !w.until(true).Equal(at(step.talks)) {

@@ -195,9 +195,10 @@ func (c *core) writes() {
 		switch a := l.open[i]; {
 		case a.name == "save":
 			r.writes.begins(a.id, c.now, a.wait)
-		case a.name == "release" && r.writes.ends:
-			if u := r.usedBy(a.of.Unit, a.of.Gen); u != nil && !u.heard {
-				r.writes.noMore(a.id)
+		case a.name == "release":
+			if u := r.usedBy(a.of.Unit, a.of.Gen); u != nil {
+				r.writes.releases(a.id, u.told)
+				u.told = true
 			}
 		}
 	}
@@ -330,12 +331,16 @@ func (c *core) reads(w lineRead) {
 func (c *core) answered(m answer) {
 	r := c.run
 	a, inTime, known := r.line.take(m.id)
-	r.writes.done(m.id)
 	if !known {
+		r.writes.done(m.id)
 		c.unasked(m)
 		return
 	}
 	got, err := m.to(a.name)
+	if saved, ok := got.(Saved); ok && saved.Outcome == OutcomeUnknown {
+		r.writes.isUnknown(m.id, a.of)
+	}
+	r.writes.done(m.id)
 	if alive, ok := got.(Alive); ok {
 		r.writes.said(m.id, c.now, time.Duration(alive.CriticalMS)*time.Millisecond)
 		if alive.CriticalMS == 0 {

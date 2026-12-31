@@ -26,6 +26,7 @@ type world struct {
 	began, now   time.Time
 	wake         time.Time
 	leaped       time.Duration
+	seen         time.Duration
 	sleptAt      time.Time
 	leapedBefore time.Duration
 	steps        int
@@ -38,7 +39,7 @@ type world struct {
 	lineAt    time.Time
 	read      bool
 	pipe      []message
-	written   map[Count]bool
+	written   map[Count]time.Time
 	wrote     Count
 	pieces    []keepPiece
 	keys      []deed
@@ -66,6 +67,7 @@ type worldProc struct {
 
 type request struct {
 	what  happened
+	id    Count
 	due   time.Duration
 	no    int
 	needs int
@@ -107,7 +109,8 @@ func (w *world) oversleeps() {
 	}
 	w.trace("the PC slept, and Go sees %v of it", slept)
 	w.sleptAt = w.now
-	w.j.oversleeps(slept)
+	w.seen += slept
+	w.j.oversleeps(slept, w.now)
 	if w.rust == nil {
 		return
 	}
@@ -152,6 +155,7 @@ func (w *world) does(d deed) {
 	case writeLine:
 		w.line, w.lineAt = &d, w.now
 	case closeInput:
+		w.cuts("the input is closed", w.forgotten())
 		w.proc.closing = true
 	case watchExit:
 		w.proc.watched = true
@@ -175,16 +179,33 @@ func (w *world) kills() {
 		return
 	}
 	p.killed = true
-	for _, write := range w.rust.writes {
-		if w.written[write.id] && write.runs(w.now) && w.now.Sub(write.began)-write.seen < writingMost && w.answers() {
-			w.finds("a stored write is cut %v before its end, and the program answers or said a fault", write.until().Sub(w.now))
-		}
-	}
+	w.cuts("the program is ended", w.rust.writes)
 	if w.chance(w.mood.stuck) {
 		p.stuckUntil = w.now.Add(w.upTo(3 * time.Hour))
 		return
 	}
 	p.alive = false
+}
+
+func (w *world) cuts(what string, writes []modelWrite) {
+	for _, write := range writes {
+		at, written := w.written[write.id]
+		if write.known {
+			at = later(at, write.began)
+		}
+		if written && write.runs(w.now) && w.now.Sub(at)-write.seen < writingMost && w.answers() {
+			w.finds("%s %v before the end of a stored write, and the program answers or said a fault", what, write.until().Sub(w.now))
+		}
+	}
+}
+
+func (w *world) forgotten() (out []modelWrite) {
+	for _, write := range w.rust.writes {
+		if write.told {
+			out = append(out, write)
+		}
+	}
+	return out
 }
 
 func (w *world) asksFor(what func(caller) happened, wait time.Duration) {
@@ -277,7 +298,7 @@ func (w *world) shellGoes() bool {
 			return true
 		}
 		p.started, p.alive = true, true
-		w.pipe, w.written = nil, map[Count]bool{}
+		w.pipe, w.written = nil, map[Count]time.Time{}
 		w.rust = &modelRust{r: w.r, no: w.mood.no, longer: w.mood.longer, run: of}
 		w.feed(startedUp{inRun: of})
 	case p.freeing:
@@ -555,7 +576,7 @@ func (w *world) atOnce() bool {
 			case u.closing && !w.rust.writesTo(u.name, w.now):
 				w.rust.isClosed(u)
 				return true
-			case u.resend && !w.rust.asleep:
+			case u.resend && !w.rust.asleep && !w.rust.isStuck(u.name, w.now):
 				u.resend = false
 				w.rust.status(u, StateReady)
 				return true

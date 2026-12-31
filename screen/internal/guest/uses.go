@@ -20,7 +20,7 @@ type used struct {
 	stopping bool
 	release  Count
 	again    time.Time
-	heard    bool
+	told     bool
 	closes   bool
 	stops    []waiter
 }
@@ -140,17 +140,21 @@ func (c *core) releaseAnswered(a asked, err error) {
 		return
 	}
 	code := codeIn(err)
+	refused := code == CodeBusy || code == CodeTooLate
+	if refused && a.id != 0 {
+		u.told, c.run.writes.limit = false, time.Time{}
+	}
 	switch {
 	case err == nil, code == CodeNotConnected:
 		c.closesUse(u, StateClosed)
 		return
 	case u.release != 0 && u.release != a.id:
 		return
-	case errors.Is(err, errUnsent), code == CodeBusy, code == CodeTooLate:
-		u.again, u.heard = c.now.Add(busyWait), u.heard && errors.Is(err, errUnsent)
+	case refused, errors.Is(err, errUnsent):
+		u.again = c.now.Add(busyWait)
 	default:
 		c.note("devices: %s is still in use: %v", a.of.Unit, err)
-		u.heard, u.closes = true, errors.Is(err, errLate) || code == CodeNoAnswer
+		u.closes = errors.Is(err, errLate) || code == CodeNoAnswer
 	}
 	u.release = 0
 }
@@ -210,6 +214,9 @@ func (c *core) event(e Event) {
 	}
 	if _, isPress := e.Data.(Press); isPress || ignored || e.Unit == "" {
 		return
+	}
+	if s, ok := e.Data.(Status); ok && (s.State == StateReady || s.State == StateClosed) {
+		c.run.writes.isBack(e.Use)
 	}
 	c.tellsUse(e)
 	c.do(tellEvent{e})
