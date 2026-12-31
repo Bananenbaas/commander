@@ -46,6 +46,7 @@ pub struct Asked {
 }
 
 pub struct Write {
+    pub usb: UsbId,
     pub since: Instant,
     pub over: bool,
     pub stored: bool,
@@ -70,6 +71,7 @@ pub struct Known {
     pub was_held: bool,
     pub asked_again: bool,
     pub twice: bool,
+    pub only_read: bool,
     pub nobody_since: Instant,
 }
 
@@ -395,6 +397,7 @@ impl Search {
             holds!(!known.twice, "{unit} is ready while there are two");
         }
         self.rests_only_when_it_tried()?;
+        self.changes_nothing_on_unknown_firmware()?;
         self.says_what_can_not_open()
     }
 
@@ -427,6 +430,7 @@ impl Search {
                         was_held: false,
                         asked_again: false,
                         twice: false,
+                        only_read: false,
                         nobody_since: self.now,
                     };
                     let same = self.units.values().any(|known| known.usb == usb);
@@ -520,6 +524,7 @@ impl Search {
         }
         let usb = asked.of.and_then(|of| self.units.get(&of.unit));
         let usb = usb.map(|known| known.usb);
+        self.keeps_nothing_for_unknown_firmware(id, &asked, answer.result.as_ref().err())?;
         if name == CallName::Save {
             self.go.saves.remove(&id);
             let write = asked.rev.and_then(|rev| self.writes.get(&rev));
@@ -570,19 +575,23 @@ impl Search {
     }
 
     fn counts(&self, alive: Alive) -> Check {
-        let mut needs = Duration::ZERO;
+        let mut needs: BTreeMap<UsbId, Duration> = BTreeMap::new();
         for write in self.writes.values().filter(|write| !write.over) {
             let took = self.now.saturating_duration_since(write.since);
             if took < LONGEST {
-                needs += SAVE.saturating_sub(took).max(Duration::from_secs(2));
+                *needs.entry(write.usb).or_default() +=
+                    SAVE.saturating_sub(took).max(Duration::from_secs(2));
             }
         }
         for asked in self.calls.values() {
             let begun = asked.rev.is_some_and(|rev| self.writes.contains_key(&rev));
+            let known = asked.of.and_then(|of| self.units.get(&of.unit));
             if asked.name == CallName::Save && !begun {
-                needs += SAVE;
+                let known = known.ok_or("a save waits for a device that is gone")?;
+                *needs.entry(known.usb).or_default() += SAVE;
             }
         }
+        let needs = needs.into_values().max().unwrap_or_default();
         let (says, needs) = (u128::from(alive.critical_ms), needs.as_millis());
         let enough = says + 1 >= needs.min(180_000);
         holds!(enough, "critical_ms is {says} and the writes need {needs}");

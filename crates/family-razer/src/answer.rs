@@ -5,6 +5,7 @@ use hid::Packet;
 use crate::Question;
 
 const SIZE_AT: usize = 6;
+const NOTHING_YET: u8 = 0x00;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Reading {
@@ -30,6 +31,15 @@ pub enum Wrong {
     Status(u8),
 }
 
+impl Wrong {
+    pub(crate) fn is_no_answer_yet(self) -> bool {
+        matches!(
+            self,
+            Self::Busy | Self::AnotherQuestion | Self::Status(NOTHING_YET)
+        )
+    }
+}
+
 impl Question {
     pub fn may_end_in(self, no: Wrong) -> bool {
         match self {
@@ -47,7 +57,7 @@ impl Question {
     fn has_an_answer_of(self, size: u8, asked: Option<&u8>) -> bool {
         match self {
             Self::Mode => size == 0x01 || asked == Some(&size),
-            Self::FinePollingRate => size == 0x02,
+            Self::FinePollingRate => matches!(size, 0x01 | 0x02),
             Self::Firmware
             | Self::Layout
             | Self::PollingRate

@@ -30,7 +30,7 @@ The design is in `docs/design/device-modules.md`.
   counts at once. It makes new lists (`setModules`) and never changes the old ones, so
   a loop over `Registry.modules` needs no lock.
 - `Registry.Phase` says what a module does now. `Starting` and `Stopping` can use the
-  device, and so can `StillStopping`: its stop took longer than the wait, and it says so the moment that wait is over. Only
+  device, and so can `StillStopping`: its stop took longer than the wait, and it says so the moment that wait is over, counted from the request. Only
   `Stopped` means that nothing of it uses the device. A module that failed to start
   is `Stopped` too, and so is an unknown id. The window doesn't show it yet.
 - A module that says no before its wait is over is asked again, a moment later: at once

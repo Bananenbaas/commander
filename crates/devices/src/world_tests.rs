@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 use std::time::{Duration, Instant};
@@ -7,7 +8,7 @@ use std::time::{Duration, Instant};
 use hid::{Connection, Devices, Lease, Listed, NotOpened, Reports, Stop};
 use model::{Collection, UsbId};
 use sim::{Computer, Pretend};
-use wire::{Access, Count, Fail, Found, Kind, Outcome, Reason, Use, Wanted};
+use wire::{Access, Count, Fail, Found, Kind, Outcome, Reason, Unit, Use, Wanted};
 
 use crate::job::{Done, Job, Over, Start, Turn};
 use crate::maker::{Device, Halt, Life, Maker, Plugged, Until, Values, What};
@@ -16,7 +17,7 @@ use crate::router::Incoming;
 use crate::worker::{Jobs, Thread, done};
 
 pub const SAVE: Duration = Duration::from_secs(20);
-pub const USBS: [UsbId; 2] = [usb(1), usb(2)];
+pub const USBS: [UsbId; 3] = [usb(1), usb(2), usb(3)];
 
 const fn usb(product: u16) -> UsbId {
     UsbId { vendor: 7, product }
@@ -57,7 +58,11 @@ impl Maker for Pads {
 }
 
 pub fn can_save(usb: UsbId) -> bool {
-    usb == USBS[1]
+    usb != USBS[0]
+}
+
+pub fn has_unknown_firmware(usb: UsbId) -> bool {
+    usb == USBS[2]
 }
 
 impl Plugged for Pad {
@@ -109,11 +114,14 @@ pub struct Thing {
     pub hides: [bool; 2],
     pub held: Option<Reason>,
     pub left_open: usize,
+    pub unknown_firmware: [bool; 2],
+    pub was_changed: bool,
 }
 
 pub struct Pc {
     pub devices: Devices,
-    pub things: [Thing; 2],
+    pub things: [Thing; 3],
+    firmware: BTreeMap<Unit, bool>,
     pub trouble: u64,
 }
 
@@ -138,6 +146,8 @@ impl Pc {
             hides: [false; 2],
             held: None,
             left_open: 0,
+            unknown_firmware: [has_unknown_firmware(usb); 2],
+            was_changed: false,
         });
         let all: Vec<Pretend> = things.iter().flat_map(|one| one.copies.clone()).collect();
         let devices = Computer::new(&all).devices();
@@ -155,6 +165,7 @@ impl Pc {
         Self {
             devices,
             things,
+            firmware: BTreeMap::new(),
             trouble: 0,
         }
     }
@@ -189,6 +200,14 @@ impl Thing {
         } else {
             self.copies[copy].unplug();
         }
+    }
+
+    pub fn is_updated_out_of_sight(&mut self) {
+        self.plugs(0, false);
+        if has_unknown_firmware(self.usb) {
+            self.unknown_firmware[0] = !self.unknown_firmware[0];
+        }
+        self.plugs(0, true);
     }
 }
 
@@ -233,6 +252,7 @@ struct Played<'a> {
     open: &'a mut Option<(usize, u64)>,
     shown: &'a mut Option<Count>,
     thing: &'a mut Thing,
+    unknown_firmware: Option<bool>,
     stop: Stop,
     fate: Option<What>,
     bad_close: bool,
@@ -311,10 +331,12 @@ impl Hand {
             };
             return Step::Tells(Incoming::Over(number, over));
         }
+        let said = pc.firmware.get(&self.of.unit).copied();
+        let gets_settings = said != Some(true) && thing.unknown_firmware == [false; 2];
         let fate = bad.then(|| match chance.below(8) {
             0 => What::Lost,
-            1 => What::Refused(vec![Reason::Firmware {}], Until::PluggedInAgain),
-            2 => What::Refused(Vec::new(), Until::OtherSettings),
+            1 => What::Refused(vec![Reason::NotIdentified {}], Until::PluggedInAgain),
+            2 if gets_settings => What::Refused(Vec::new(), Until::OtherSettings),
             3 => What::Refused(vec![Reason::Shape {}], Until::LookedAgain),
             _ => What::Silent,
         });
@@ -331,11 +353,15 @@ impl Hand {
             connection: &self.connection,
             shown: &mut self.shown,
             thing,
+            unknown_firmware: said,
             stop: self.stop.clone(),
             fate,
             bad_close: trouble > 0 && chance.once_in(80),
         };
         let done = done(&mut played, work.job, &self.stop);
+        if let Some(unknown) = played.unknown_firmware {
+            pc.firmware.insert(self.of.unit, unknown);
+        }
         self.wrote = work.saves;
         let stored = matches!(done.result, Ok(Some(Outcome::Stored)));
         self.done = Some(done);
@@ -398,6 +424,17 @@ impl Played<'_> {
         }
         self.is_free()
     }
+
+    fn may_change(&mut self) -> Result<(), Halt> {
+        let unknown = |(copy, connection): (usize, u64)| {
+            self.thing.connection[copy] == connection && self.thing.unknown_firmware[copy]
+        };
+        if self.open.is_some_and(unknown) {
+            self.thing.was_changed = true;
+            return halt(What::Silent);
+        }
+        Ok(())
+    }
 }
 
 impl Device for Played<'_> {
@@ -420,7 +457,9 @@ impl Device for Played<'_> {
         *self.open = Some((copy, self.thing.connection[copy]));
         *self.shown = None;
         self.stop = stop.clone();
-        self.may_stop()
+        self.may_stop()?;
+        self.unknown_firmware = Some(self.thing.unknown_firmware[copy]);
+        Ok(())
     }
 
     fn look(&mut self) -> Result<(), Halt> {
@@ -428,12 +467,14 @@ impl Device for Played<'_> {
     }
 
     fn show(&mut self, wanted: &Wanted) -> Result<(), Halt> {
+        self.may_change()?;
         self.may_stop()?;
         *self.shown = Some(wanted.rev);
         Ok(())
     }
 
     fn save(&mut self, wanted: &Wanted) -> Result<Outcome, Halt> {
+        self.may_change()?;
         self.is_there()?;
         match self.fate.take() {
             None => {
@@ -452,6 +493,12 @@ impl Device for Played<'_> {
     }
 
     fn values(&self) -> Values {
-        Values::default()
+        let version = |unknown| if unknown { "9.9" } else { "1.0" };
+        let unknown = self.unknown_firmware == Some(true);
+        Values {
+            firmware: self.unknown_firmware.map(version).map(Into::into),
+            parts: Vec::new(),
+            no_changes: unknown.then_some(Reason::Firmware {}),
+        }
     }
 }

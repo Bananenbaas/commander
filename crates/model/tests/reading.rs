@@ -396,6 +396,47 @@ fn what_is_empty_is_refused() {
 }
 
 #[test]
+fn what_the_window_does_not_take_is_refused() {
+    let hyphen = "expected a hyphen inside, such as \"acme-comet\", as the ids without one are for \
+                  the devices that are built into Commander";
+    let long = "expected at most 64 characters, as Commander's window takes no more";
+    let text = |length: usize| format!("\"a-{}\"", "b".repeat(length - 2));
+    for (was, line) in [
+        ("\"toy-1\"", 3),
+        ("\"Toy\"", 4),
+        ("\"One\"", 5),
+        ("\"A part\"", 25),
+        ("\"logo\"", 24),
+    ] {
+        assert_refused(&[(was, &text(65), Some(line), long)]);
+    }
+    let not_text = "expected only characters that can be read, without a tab, a line break, or \
+                    another control character, as Commander's window takes none of those";
+    for (was, line) in [("\"Toy\"", 4), ("\"One\"", 5), ("\"A part\"", 25)] {
+        for sign in ["\t", "\\t", "\\n", "\\u0007", "\\u007f", "\\u0085"] {
+            let now = format!("\"One{sign}more\"");
+            assert_refused(&[(was, &now, Some(line), not_text)]);
+        }
+    }
+    assert_refused(&[("\"toy-1\"", "\"toy1\"", Some(3), hyphen)]);
+    let zone = &GOOD[GOOD.rfind("[[zone]]").unwrap()..];
+    let many = format!("{GOOD}\n{}", format!("{zone}\n").repeat(31));
+    let wrong = read_one("1234-0001", &many).unwrap_err();
+    let zones = "expected at most 32 zones, as Commander's window takes no more";
+    assert_eq!((wrong.line(), wrong.what()), (Some(216), zones));
+}
+
+#[test]
+fn a_kind_and_a_software_are_short_words_from_a_list() {
+    for key in ["\"mouse\"", "\"razer-synapse\""] {
+        let (_, what) = refused(key, &format!("\"{}\"", "b".repeat(65)));
+        let (_, list) = what.split_once(", expected ").unwrap();
+        let words: Vec<&str> = list.split('`').skip(1).step_by(2).collect();
+        assert!(!words.is_empty() && words.iter().all(|word| word.len() <= 64));
+    }
+}
+
+#[test]
 fn a_model_nobody_tried_can_not_change_anything() {
     let what = "a model with `support = \"listed\"` can only have groups that read. Take the other \
                 groups out, or write \"reported\" once somebody saw them work";

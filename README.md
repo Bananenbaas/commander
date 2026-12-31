@@ -312,3 +312,7 @@ interoperability, on hardware we own.
 ## License
 
 [GPL-2.0-or-later](LICENSE).
+
+The recordings of devices in [`recordings/`](recordings/README.md) come from
+[PeriHub](https://github.com/hex-dump/perihub), under the
+[MIT license](recordings/LICENSE-PERIHUB.txt). Only our tests use them.

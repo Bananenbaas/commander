@@ -57,10 +57,6 @@ func (r *fakeRun) listens(answer func(n int, c call) string) *hearing {
 	return h
 }
 
-func alive(critical time.Duration) string {
-	return fmt.Sprintf(`"result":{"units":1,"critical_ms":%d}`, critical.Milliseconds())
-}
-
 func silent(int, call) string { return "" }
 
 func (b *bench) saves(within time.Duration) <-chan error {
@@ -104,8 +100,8 @@ func TestAStopWaitsUntilAStoredWriteIsOver(t *testing.T) {
 		synctest.Wait()
 		began := time.Now()
 		<-b.stops()
-		if at := h.first("release"); at != 47*time.Second {
-			t.Errorf("release after %v, want when the write is over", at)
+		if release, stop := h.first("release"), h.first("stop"); release != 5*time.Second || stop < 47*time.Second {
+			t.Errorf("release after %v, and stop after %v, want that when the write is over", release, stop)
 		}
 		r.wasEnded(t, began, 42*time.Second, 50*time.Second)
 	})
@@ -125,8 +121,8 @@ func TestAStopGoesOnAsSoonAsTheProgramSaysThatTheWriteIsOver(t *testing.T) {
 		time.Sleep(5 * time.Second)
 		synctest.Wait()
 		<-b.stops()
-		if at := h.first("release"); at < 7*time.Second || at > 8*time.Second {
-			t.Errorf("release after %v", at)
+		if at := h.first("stop"); at < 7*time.Second || at > 8*time.Second {
+			t.Errorf("stop after %v", at)
 		}
 	})
 }
@@ -233,7 +229,7 @@ func TestASaveThatWasNotWrittenBeforeTheStopNeverIs(t *testing.T) {
 		save := b.saves(time.Minute)
 		stopped := b.stops()
 		h := r.listens(func(int, call) string { return done })
-		if err := <-save; codeOf(err) != CodeStopping {
+		if err := <-save; codeIn(err) != CodeStopping {
 			t.Errorf("the save: %v", err)
 		}
 		<-stopped
@@ -247,7 +243,7 @@ func TestNoSaveOnceAStopHasBegun(t *testing.T) {
 	inUse(t, func(b *bench, r *fakeRun, _ *usedDevice) {
 		h := r.listens(silent)
 		stopped := b.stops()
-		if err := <-b.saves(time.Minute); codeOf(err) != CodeStopping {
+		if err := <-b.saves(time.Minute); codeIn(err) != CodeStopping {
 			t.Errorf("the save: %v", err)
 		}
 		<-stopped
@@ -285,26 +281,49 @@ func TestSavesDoNotHideAProgramThatHangs(t *testing.T) {
 }
 
 func TestHowLongAStoredWriteMayTake(t *testing.T) {
-	at := func(s int) time.Time { return time.Unix(int64(s), 0) }
-	w := newWriting()
+	at := func(s int) time.Time {
+		if s == 0 {
+			return time.Time{}
+		}
+		return time.Unix(int64(s), 0)
+	}
+	w := &writing{}
 	for i, step := range []struct {
-		do    func()
-		until int
+		do            func()
+		silent, talks int
 	}{
-		{func() { w.sent(5, at(10), time.Minute) }, 70},
-		{func() { w.said(4, at(11), 0) }, 70},
-		{func() { w.said(6, at(13), 5*time.Second) }, 18},
-		{func() { w.said(4, at(14), 9*time.Second) }, 23},
-		{func() { w.said(4, at(14), 0) }, 23},
-		{func() { w.sent(7, at(20), time.Hour) }, 200},
-		{func() { w.sent(9, at(21), time.Minute) }, 200},
-		{func() { w.done(7) }, 81},
-		{func() { w.said(8, at(22), 0) }, 81},
-		{func() { w.said(10, at(23), 0) }, 23},
-		{func() { w.said(11, at(24), time.Hour) }, 204},
+		{func() { w.begins(5, at(10), time.Minute) }, 70, 190},
+		{func() { w.said(4, at(11), 0) }, 70, 190},
+		{func() { w.said(6, at(13), 5*time.Second) }, 18, 193},
+		{func() { w.said(4, at(14), 9*time.Second) }, 23, 194},
+		{func() { w.said(4, at(15), time.Second) }, 23, 195},
+		{func() { w.said(4, at(15), 0) }, 23, 195},
+		{func() { w.begins(7, at(20), 3*time.Minute) }, 200, 200},
+		{func() { w.begins(9, at(21), time.Minute) }, 200, 201},
+		{func() { w.done(7) }, 81, 201},
+		{func() { w.said(8, at(22), 0) }, 81, 201},
+		{func() { w.said(10, at(23), 0) }, 0, 0},
+		{func() { w.said(11, at(24), time.Hour) }, 204, 204},
+		{func() { w.begins(12, at(30), time.Minute) }, 204, 210},
+		{func() { w.said(13, at(40), time.Millisecond) }, 42, 220},
+		{func() { w.begins(14, at(50), time.Millisecond) }, 52, 230},
+		{func() { w.isWritten(14, at(80)) }, 82, 260},
+		{func() { w.noMore(15); w.heard(15, at(90)); w.said(15, at(100), time.Hour) }, 280, 280},
+		{func() { w.heard(16, at(110)); w.said(16, at(210), time.Minute) }, 270, 290},
+		{func() { w.heard(17, at(220)) }, 270, 290},
+		{func() { w.noMore(20) }, 270, 290},
+		{func() { w.releases(20, true) }, 270, 290},
+		{func() { w.releases(21, false) }, 270, 390},
+		{func() { w.heard(21, at(230)) }, 270, 390},
+		{func() { w.said(21, at(230), 0) }, 0, 0},
+		{func() { *w = writing{}; w.begins(1, at(10), time.Minute); w.noMore(1) }, 70, 190},
+		{func() { w.isWritten(1, at(170)) }, 230, 350},
+		{func() { w.heard(2, at(180)); w.said(2, at(180), 100*time.Second) }, 280, 360},
+		{func() { w.oversleeps(1000*time.Second, at(1185), 2) }, 1280, 1360},
+		{func() { w.said(3, at(1190), time.Hour) }, 1360, 1360},
 	} {
-		if step.do(); w.until() != at(step.until) {
-			t.Errorf("step %d: until %d, want %d", i, w.until().Unix(), step.until)
+		if step.do(); !w.until(false).Equal(at(step.silent)) || !w.until(true).Equal(at(step.talks)) {
+			t.Errorf("step %d: until %d without answers and %d with them, want %d and %d", i, w.until(false).Unix(), w.until(true).Unix(), step.silent, step.talks)
 		}
 	}
 }

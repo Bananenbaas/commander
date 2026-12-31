@@ -6,6 +6,7 @@ mod families;
 mod manifest;
 mod models;
 mod outside;
+mod recordings;
 mod source;
 mod tree;
 mod words;

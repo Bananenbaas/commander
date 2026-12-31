@@ -7,8 +7,8 @@ What is known of the packets, with the sources, is in
 
 - A packet is 91 bytes: the report number `00`, which neither device lists, and
   the 90 bytes of the report. Byte 89 is the XOR of bytes 3 to 88.
-- `WAIT` is the time between a packet and the next step. The Go code waits as
-  long, and a shorter wait was never tried.
+- `WAIT` is the time between a packet and the next step, and between two reads of
+  one answer. The Go code waits as long, and a shorter wait was never tried.
 - `Asks` names a list of questions per device, not one transaction number. The
   BlackWidow V4 takes `ff` for three of its questions and `1f` for two.
 - `paint` always gives every row, and black for what has no color. A row that is
@@ -59,7 +59,10 @@ What is known of the packets, with the sources, is in
 - An answer that was done also has to have the size of its question. Two questions
   are known to differ, and `has_an_answer_of` names them: the device mode of the
   BlackWidow V4 comes with size 1 instead of 2, and its polling rate with 2 instead
-  of 1. The firmware always needs size 2, as it is what unlocks the colors. The size
+  of 1. The Viper V3 Pro answers that same polling rate with 1. It has no model here, but
+  a size belongs to a question and not to a device, so both sizes are good for every
+  device. No BlackWidow V4 was ever seen with 1. A wrong rate would only be shown, as
+  it decides nothing. The firmware always needs size 2, as it is what unlocks the colors. The size
   of an answer to a color isn't compared, as it unlocks nothing. The Basilisk V3 repeats
   the whole packet, size included. The BlackWidow V4 isn't asked for an answer.
 - `may_end_in` says for each question which "no" of the device may be passed over:
@@ -87,12 +90,30 @@ What is known of the packets, with the sources, is in
 [`devices.md`](devices.md) says what `commander-devices` makes of a session, and what a
 model without a file would need.
 
-- A busy device is asked again, five times at most. After a color, busy counts as
-  taken, as in the Go code.
+- An answer can be late. `nothing yet` (status `00`), `busy`, and an answer to
+  another packet, such as the one before, all lead to another read after `WAIT`. Nothing is
+  sent for that. A quick device is read once, as before, so a moving color loses no time.
+- `PATIENCE` is the limit for one packet: 100 ms from the first read, and the last read comes
+  after that. The first read comes at least `WAIT` after the packet, so the time that the
+  look at the running programs takes doesn't count. The device test had its answers from a
+  Basilisk V3 after about 30 ms. OpenRazer waits 0.6 ms for most models, 31 ms for some, and
+  59.9 ms for the slowest but four. So 100 ms leaves room for one more read and for a clock
+  of Windows that is 15 ms late. For those four, all wireless mice, OpenRazer waits 400 ms.
+  None of them has a model here, and one that gets it needs a longer limit.
+- What is still wrong at the limit goes as before. A device that is still busy is asked
+  again, five times at most, so that takes a little over half a second. After a color, busy
+  counts as taken, as in the Go code. `nothing yet` and the answer to another packet end the
+  session.
+- A stop ends the wait between two reads at once. `Tell` hears of a packet once, with the
+  last answer that was read.
 - After a wrong answer or a failure the session is over, for colors too. Whoever
   wants to go on opens a new one. A program of Razer that runs doesn't end it:
   that is asked again at the next step. Only when that program started halfway a
   frame, the session is over too.
+- That program can also start after the look and before the answer. Its packet then takes
+  the place of ours. So when a device is still busy at the limit, says `nothing yet` or
+  answers another packet, the session looks once more who has the device. A program that is found is
+  named, in place of the wrong answer.
 - A session sends whole frames only: every row, then the packet that shows them.
   The gate doesn't check that, as it sees one packet at a time. Outside this crate
   nobody can get a port that takes a single one.
@@ -129,3 +150,6 @@ The packets come from the Go code of this repository. It took them from
 OpenRazer (github.com/openrazer/openrazer, GPL-2.0-or-later) and OpenRGB
 (github.com/CalcProgrammer1/OpenRGB, GPL-2.0-or-later). Nothing was taken from
 either of them for the Rust code directly.
+
+The answers of real devices in [`../../../recordings/`](../../../recordings/README.md) come
+from PeriHub (github.com/hex-dump/perihub, MIT). A test in `crates/standards` reads them.

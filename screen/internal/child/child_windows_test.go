@@ -23,6 +23,10 @@ func onlyHere(mode string) int {
 		return 1
 	}
 	switch mode {
+	case "tells":
+		dir, _ := os.Getwd()
+		fmt.Printf("%q %q %q\n", os.Args[1:], dir, os.Getenv("COMMANDER_CHILD_TEST"))
+		return 0
 	case "marks":
 		if os.WriteFile(os.Args[2], nil, 0o600) != nil {
 			return 1
@@ -52,6 +56,20 @@ func onlyHere(mode string) int {
 			return 1
 		}
 		os.Stdout.Write(pid[:n])
+		fmt.Scanln()
+		return 0
+	case "crashes before it runs":
+		job, err := newJob(true)
+		if err != nil {
+			return 1
+		}
+		cmd := exec.Command(self, "deaf")
+		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+		made, err := create(cmd, job)
+		if err != nil {
+			return 1
+		}
+		fmt.Println(made.ProcessId)
 		fmt.Scanln()
 		return 0
 	}
@@ -91,23 +109,49 @@ func TestEndedOnlyOnceWindowsSaysSo(t *testing.T) {
 }
 
 func TestAProgramEndsWithTheOneThatStartedIt(t *testing.T) {
-	c := started(t, "crashes", false)
-	pid, err := strconv.ParseUint(line(t, c.Stdout), 10, 32)
+	for _, mode := range []string{"crashes", "crashes before it runs"} {
+		c := started(t, mode, false)
+		pid, err := strconv.ParseUint(line(t, c.Stdout), 10, 32)
+		if err != nil {
+			t.Fatal(err)
+		}
+		h, err := windows.OpenProcess(windows.SYNCHRONIZE|windows.PROCESS_TERMINATE, false, uint32(pid))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer windows.CloseHandle(h)
+		defer windows.TerminateProcess(h, 1)
+		c.Stdin.Close()
+		if err := c.Wait(); err != nil {
+			t.Fatal(err)
+		}
+		if result, err := windows.WaitForSingleObject(h, 5000); err != nil || result != windows.WAIT_OBJECT_0 {
+			t.Errorf("%s: it is still there: %d, %v", mode, result, err)
+		}
+	}
+}
+
+func TestAProgramGetsItsArgumentsItsFolderAndItsSettings(t *testing.T) {
+	t.Setenv("COMMANDER_CHILD_TEST", `a "b" \`)
+	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := windows.OpenProcess(windows.SYNCHRONIZE, false, uint32(pid))
+	dir := filepath.Join(t.TempDir(), "with a space")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"tells", "", `c "d" \`, "e\tf", "\u00e9\u4e16"}
+	c, err := Start(Options{Program: self, Args: args, Dir: dir})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer windows.CloseHandle(h)
-	c.Stdin.Close()
-	if err := c.Wait(); err != nil {
-		t.Fatal(err)
+	defer c.Close()
+	want := fmt.Sprintf("%q %q %q", args, dir, `a "b" \`)
+	if got := line(t, c.Stdout); got != want {
+		t.Errorf("%s, want %s", got, want)
 	}
-	if result, err := windows.WaitForSingleObject(h, uint32(plenty.Milliseconds())); err != nil || result != windows.WAIT_OBJECT_0 {
-		t.Errorf("it still runs: %d, %v", result, err)
-	}
+	c.Wait()
 }
 
 var handleCount = windows.NewLazySystemDLL("kernel32.dll").NewProc("GetProcessHandleCount")

@@ -22,9 +22,15 @@ pub fn text(path: &Path) -> String {
 }
 
 pub fn files() -> Vec<File> {
+    let found = files_in("crates");
+    assert!(found.len() > 20, "only {} files", found.len());
+    found
+}
+
+pub fn files_in(folder: &str) -> Vec<File> {
     let root = root();
     let mut found = Vec::new();
-    let mut folders = vec![root.join("crates")];
+    let mut folders = vec![root.join(folder)];
     while let Some(folder) = folders.pop() {
         for entry in fs::read_dir(folder).unwrap() {
             let path = entry.unwrap().path();
@@ -39,6 +45,5 @@ pub fn files() -> Vec<File> {
             }
         }
     }
-    assert!(found.len() > 20, "only {} files", found.len());
     found
 }

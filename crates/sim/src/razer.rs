@@ -5,6 +5,8 @@ use model::{Collection, UsbId};
 
 use crate::Pretend;
 
+const NOTHING_YET: u8 = 0;
+const BUSY: u8 = 1;
 const DONE: u8 = 2;
 const FAILED: u8 = 3;
 const CHECKSUM_AT: usize = 89;
@@ -107,4 +109,20 @@ pub fn answer(question: &[u8], status: u8, arguments: &[u8]) -> Vec<u8> {
     let checksum = answer.iter().skip(3).fold(0, |sum, b| sum ^ b);
     answer.extend([checksum, 0]);
     answer
+}
+
+pub fn busy(question: &[u8]) -> Vec<u8> {
+    with_status(question, BUSY)
+}
+
+pub fn nothing_yet(question: &[u8]) -> Vec<u8> {
+    with_status(question, NOTHING_YET)
+}
+
+fn with_status(question: &[u8], status: u8) -> Vec<u8> {
+    let mut packet = question.to_vec();
+    if let Some(at) = packet.get_mut(1) {
+        *at = status;
+    }
+    packet
 }
