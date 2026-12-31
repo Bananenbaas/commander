@@ -55,6 +55,10 @@ name is in this code. [`guestdevices`](guestdevices.md) has the only `unit.Devic
 - `Status.Read` is what was read from the device: the firmware, the report rate in Hz, and
   the battery. What wasn't read is empty or 0, and `HasBattery` says whether the level
   counts. The window shows none of it while the device isn't ready.
+- `Status.Read.Lights` has the zones with lights connected, and is nil when the link can't tell. While
+  the device is ready it sets `empty` of each zone in the unit, and that stays while the device is
+  held or away and after a restart. Before the first answer no zone is `empty`, so the window never says that nothing
+  is connected while nobody asked.
 - `Status.OnlyReads` says that a device whose description says `write` can't be changed
   now, such as one with firmware that nobody tried. `View` then gives its unit with access
   `read`, so the window and the loop treat it like any device that only reads. The remembered
@@ -86,6 +90,9 @@ name is in this code. [`guestdevices`](guestdevices.md) has the only `unit.Devic
 - A device that turns into a form without a page is `Hidden`: `Registry.Modules` leaves
   it out, and its link is released. `Hidden` reads one atomic value, because the registry
   asks it under its own lock.
+- `Device.keep` hands the unit to `Host.Remember`: when the device is found, and from the loop when the zones
+  with lights changed. Only one of the two writes at a time, and that one also writes what changed
+  in the meantime. The other one goes on, so a slow disk doesn't hold up the lighting.
 - When `Host.Remember` fails, the device works as usual. Only its row while it's away is
   missing after the next start.
 

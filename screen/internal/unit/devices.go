@@ -63,9 +63,7 @@ func (d *Devices) Found(u layout.Unit, l Link) error {
 			return err
 		}
 	}
-	if err := d.h.Remember(u); err != nil {
-		d.h.Logf("%s: not remembered: %v", u.ID, err)
-	}
+	dev.keep(true)
 	return nil
 }
 
@@ -93,7 +91,7 @@ func (d *Devices) device(u layout.Unit) (dev *Device, isNew bool) {
 	if dev := d.list[u.ID]; dev != nil || !u.Shown() {
 		return dev, false
 	}
-	dev = newDevice(u)
+	dev = newDevice(u, d.h.Remember, d.h.Logf)
 	d.list[u.ID] = dev
 	return dev, true
 }

@@ -65,8 +65,11 @@ func readings(s guest.Status) unit.Readings {
 		r.Firmware = *s.Firmware
 	}
 	for _, p := range s.Parts {
-		if b, ok := p.(guest.BatteryNow); ok {
-			r.HasBattery, r.Battery = true, battery.Level{Percent: int(b.Percent), Charging: b.Charging}
+		switch p := p.(type) {
+		case guest.BatteryNow:
+			r.HasBattery, r.Battery = true, battery.Level{Percent: int(p.Percent), Charging: p.Charging}
+		case guest.LightingNow:
+			r.Lights = &unit.Lights{Zones: p.Zones}
 		}
 	}
 	return r

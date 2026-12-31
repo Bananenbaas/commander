@@ -5,6 +5,8 @@ package unit
 import (
 	"context"
 	"errors"
+	"reflect"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -28,7 +30,14 @@ type Device struct {
 	hidden atomic.Bool
 	wake   chan struct{}
 
-	mu       sync.Mutex
+	remember func(layout.Unit) error
+	logf     func(string, ...any)
+
+	mu        sync.Mutex
+	kept      layout.Unit
+	isUnkept  bool
+	isKeeping bool
+
 	unit     layout.Unit
 	link     Link
 	lost     device.Refusal
@@ -44,12 +53,61 @@ type Device struct {
 	report   func(any)
 }
 
-func newDevice(u layout.Unit) *Device {
+func newDevice(u layout.Unit, remember func(layout.Unit) error, logf func(string, ...any)) *Device {
 	return &Device{
-		info: module.Info{ID: module.ID(u.ID), Name: u.Name, Lead: leadOf(u), Order: listOrder},
-		wake: make(chan struct{}, 1),
-		unit: u,
+		info:     module.Info{ID: module.ID(u.ID), Name: u.Name, Lead: leadOf(u), Order: listOrder},
+		wake:     make(chan struct{}, 1),
+		unit:     u,
+		remember: remember,
+		logf:     logf,
+		kept:     u,
 	}
+}
+
+func (d *Device) keep(isFound bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.isUnkept = d.isUnkept || isFound
+	if d.isKeeping {
+		return
+	}
+	d.isKeeping = true
+	defer func() { d.isKeeping = false }()
+	for d.isUnkept || !reflect.DeepEqual(d.unit, d.kept) {
+		d.isUnkept, d.kept = false, d.unit
+		d.write(d.unit)
+	}
+}
+
+func (d *Device) write(u layout.Unit) {
+	d.mu.Unlock()
+	defer d.mu.Lock()
+	if err := d.remember(u); err != nil {
+		d.logf("%s: not remembered: %v", u.ID, err)
+	}
+}
+
+func withEmpty(u layout.Unit, isEmpty func(layout.UnitZone) bool) layout.Unit {
+	u.Parts = slices.Clone(u.Parts)
+	for i := range u.Parts {
+		zones := slices.Clone(u.Parts[i].Zones)
+		for j := range zones {
+			zones[j].Empty = isEmpty(zones[j])
+		}
+		u.Parts[i].Zones = zones
+	}
+	return u
+}
+
+func withLightsOf(u layout.Unit, l Lights) layout.Unit {
+	return withEmpty(u, func(z layout.UnitZone) bool { return !slices.Contains(l.Zones, z.ID) })
+}
+
+func withEmptyOf(u, was layout.Unit) layout.Unit {
+	part, _ := was.Lighting()
+	return withEmpty(u, func(z layout.UnitZone) bool {
+		return slices.ContainsFunc(part.Zones, func(o layout.UnitZone) bool { return o.ID == z.ID && o.Empty })
+	})
 }
 
 func leadOf(u layout.Unit) string {
@@ -91,7 +149,7 @@ func (d *Device) replace(u layout.Unit, l Link) {
 		l = nil
 	}
 	d.hidden.Store(!u.Shown())
-	d.relink(func() { d.unit, d.link, d.lost = u, l, device.Refusal{} })
+	d.relink(func() { d.unit, d.link, d.lost = withEmptyOf(u, d.unit), l, device.Refusal{} })
 }
 
 func (d *Device) gone() { d.relink(func() { d.link, d.lost = nil, device.Refusal{} }) }
@@ -163,6 +221,9 @@ func (d *Device) see(use int, st Status) {
 	heard := d.hears == use
 	if heard {
 		d.status = st
+		if st.Ready() && st.Read.Lights != nil {
+			d.unit = withLightsOf(d.unit, *st.Read.Lights)
+		}
 		d.statuses++
 		d.wasApart = d.wasApart || !st.Ready() || st.OnlyReads
 	}

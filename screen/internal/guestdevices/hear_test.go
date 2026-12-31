@@ -145,3 +145,16 @@ func TestWhatWasReadGoesAlong(t *testing.T) {
 		t.Errorf("without a battery: %+v, want %+v", got, want)
 	}
 }
+
+func TestWhichPartsHaveLightsGoesAlong(t *testing.T) {
+	s := guest.Status{State: "ready"}
+	if got := (&hears{}).status(s).Read.Lights; got != nil {
+		t.Errorf("without a word about it: %+v", got)
+	}
+	for _, zones := range [][]string{{"channel-1", "channel-3"}, {}} {
+		s.Parts = []guest.PartNow{guest.LightingNow{Zones: zones}}
+		if got := (&hears{}).status(s).Read.Lights; got == nil || !slices.Equal(got.Zones, zones) {
+			t.Errorf("%q: %+v", zones, got)
+		}
+	}
+}

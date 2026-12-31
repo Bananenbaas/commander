@@ -31,7 +31,10 @@ type Readings struct {
 	ReportRate int
 	HasBattery bool
 	Battery    battery.Level
+	Lights     *Lights
 }
+
+type Lights struct{ Zones []string }
 
 func (s Status) Ready() bool {
 	return s.Connected && !s.Held && s.Refusal.Kind == device.NotRefused
