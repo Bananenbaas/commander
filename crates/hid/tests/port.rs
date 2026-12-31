@@ -97,6 +97,35 @@ fn another_firmware_leaves_the_port_read_only() {
     assert!(port.ask(&firmware()).is_ok());
 }
 
+const A_LOOK: usize = 1;
+const OPENING: usize = 2 + A_LOOK;
+
+#[test]
+fn an_opening_that_fails_says_that_each_of_its_steps_has_ended() {
+    let mouse = mouse();
+    let computer = Computer::new(std::slice::from_ref(&mouse));
+    let ends = Arc::new(AtomicUsize::new(0));
+    let told = ends.clone();
+    let lease = computer.devices().lease(DEVICE).unwrap();
+    let lease = lease.tells_of_each_end(Arc::new(move || {
+        told.fetch_add(1, SeqCst);
+    }));
+    let open = || {
+        let checks = reading(yes(Group::Look, &[]));
+        let opened = lease.open(checks, pace(0), &Stop::new());
+        assert!(opened.is_err());
+        ends.swap(0, SeqCst)
+    };
+    mouse.busy_to_open(true);
+    assert_eq!(open(), OPENING);
+    computer.starts("RazerAppEngine.exe");
+    assert_eq!(open(), 1 + A_LOOK);
+    assert!(lease.still_in_use().is_some());
+    assert_eq!(ends.swap(0, SeqCst), A_LOOK);
+    computer.list_fails(true);
+    assert_eq!(open(), 1);
+}
+
 #[test]
 fn each_transfer_says_that_it_has_ended_also_one_that_failed() {
     let mouse = mouse();
@@ -109,14 +138,14 @@ fn each_transfer_says_that_it_has_ended_also_one_that_failed() {
     }));
     let checks = reading(yes(Group::Look, &[]));
     let mut port = lease.open(checks, pace(0), &Stop::new()).unwrap();
-    assert_eq!(heard(), 0);
+    assert_eq!(heard(), OPENING);
     port.ask(&firmware()).unwrap();
-    assert_eq!((heard(), mouse.steps()), (2, 2));
+    assert_eq!((heard(), mouse.steps()), (OPENING + A_LOOK + 2, 2));
     port.hear_again(&firmware()).unwrap();
-    assert_eq!((heard(), mouse.steps()), (3, 3));
+    assert_eq!((heard(), mouse.steps()), (OPENING + A_LOOK + 3, 3));
     mouse.fault_at(3, Fault::NoAnswer);
     assert!(port.ask(&firmware()).is_err());
-    assert_eq!((heard(), mouse.steps()), (4, 4));
+    assert_eq!((heard(), mouse.steps()), (OPENING + 2 * A_LOOK + 4, 4));
 }
 
 #[test]
@@ -135,7 +164,9 @@ fn a_transfer_that_hangs_says_nothing_until_it_has_ended() {
         let mut port = lease.open(checks, pace(0), &Stop::new()).unwrap();
         port.ask(&firmware()).is_ok()
     });
-    assert_eq!(told.recv_timeout(LONG), Ok(()));
+    for _ in 0..OPENING + A_LOOK + 1 {
+        assert_eq!(told.recv_timeout(LONG), Ok(()));
+    }
     assert!(told.recv_timeout(Duration::from_millis(100)).is_err());
     mouse.let_go();
     assert_eq!(told.recv_timeout(LONG), Ok(()));

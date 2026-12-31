@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::border::{Failure, Listed, Place, Setting, Spot, System};
+use crate::lease::Signs;
 use crate::looks::Looks;
 use crate::programs::Program;
 
@@ -31,6 +32,7 @@ pub(crate) struct Watch {
     programs: [&'static [Program]; 2],
     lamps: Result<Vec<Place>, Failure>,
     not_set_is_off: Arc<AtomicBool>,
+    signs: Signs,
 }
 
 impl Watch {
@@ -40,6 +42,7 @@ impl Watch {
         programs: [&'static [Program]; 2],
         lamps: Result<Vec<Place>, Failure>,
         not_set_is_off: &Arc<AtomicBool>,
+        signs: &Signs,
     ) -> Self {
         Self {
             system: system.clone(),
@@ -47,6 +50,7 @@ impl Watch {
             programs,
             lamps,
             not_set_is_off: not_set_is_off.clone(),
+            signs: signs.clone(),
         }
     }
 
@@ -55,6 +59,10 @@ impl Watch {
     }
 
     pub(crate) fn free(&self) -> Result<(), InUse> {
+        self.signs.after(|| self.looks())
+    }
+
+    fn looks(&self) -> Result<(), InUse> {
         let running = self.looks.programs().map_err(InUse::UnknownPrograms)?;
         let found = self.programs.map(|list| Program::running(&running, list));
         let found = found.concat();

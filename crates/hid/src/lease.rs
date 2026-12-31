@@ -37,11 +37,14 @@ pub struct Lease {
     others: &'static [Program],
     not_set_is_off: Arc<AtomicBool>,
     last: Mutex<Option<Watch>>,
-    tells: Option<Arc<Tells>>,
+    signs: Signs,
     owner: Arc<Owner>,
 }
 
 pub type Tells = dyn Fn() + Send + Sync;
+
+#[derive(Clone, Default)]
+pub(crate) struct Signs(Option<Arc<Tells>>);
 
 struct Owner {
     spot: Spot,
@@ -119,7 +122,7 @@ impl Devices {
             others: &[],
             not_set_is_off: Arc::default(),
             last: Mutex::new(None),
-            tells: None,
+            signs: Signs::default(),
             owner: Arc::new(Owner {
                 spot,
                 has_a_port: AtomicBool::new(false),
@@ -138,6 +141,16 @@ impl Drop for Owner {
     fn drop(&mut self) {
         let mut taken = self.taken.lock().unwrap_or_else(PoisonError::into_inner);
         taken.retain(|spot| *spot != self.spot);
+    }
+}
+
+impl Signs {
+    pub(crate) fn after<T>(&self, step: impl FnOnce() -> T) -> T {
+        let done = step();
+        if let Some(tells) = &self.0 {
+            tells();
+        }
+        done
     }
 }
 
@@ -175,7 +188,7 @@ impl Lease {
 
     pub fn tells_of_each_end(self, tells: Arc<Tells>) -> Self {
         Self {
-            tells: Some(tells),
+            signs: Signs(Some(tells)),
             ..self
         }
     }
@@ -207,7 +220,7 @@ impl Lease {
         let port = OnlyPort::of(&self.owner).ok_or(NotOpened::AlreadyOpen)?;
         let software = &checks.model().description().software;
         let software = of_the_maker(software).ok_or(NotOpened::UnknownSoftware)?;
-        let listed = self.system.list(&[spot.usb()]);
+        let listed = self.signs.after(|| self.system.list(&[spot.usb()]));
         let listed = listed.map_err(NotOpened::Failed)?;
         let only = self.only.as_ref();
         let found = find(&listed, spot.clone(), checks.collections(), only)?;
@@ -219,15 +232,20 @@ impl Lease {
             programs,
             lamps,
             &self.not_set_is_off,
+            &self.signs,
         );
         *self.last() = Some(watch.clone());
         watch.free().map_err(NotOpened::InUse)?;
-        let handle = self.system.open(found.place()).map_err(NotOpened::Failed)?;
-        let opened = handle.describe();
+        let handle = self.signs.after(|| {
+            let handle = self.system.open(found.place())?;
+            let opened = handle.describe();
+            Ok((handle, opened))
+        });
+        let (handle, opened) = handle.map_err(NotOpened::Failed)?;
         let reports = opened.as_ref().map(|(_, reports)| reports.clone());
         let mut line = Line::new(handle, reports.unwrap_or_default(), pace, stop);
         line.keep_taken(port);
-        line.tells_of_each_end(self.tells.clone());
+        line.gives_signs(&self.signs);
         is_what_was_found(opened.as_ref(), spot.usb(), checks.collections())?;
         Ok(Port::new(checks, line, watch))
     }

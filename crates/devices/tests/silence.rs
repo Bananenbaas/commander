@@ -14,11 +14,14 @@ use devices::{FamilyMaker, Program};
 use family::{Brand, Models};
 use family_nzxt::Nzxt;
 use family_razer::Razer;
+use model::UsbId;
 use serde_json::json;
 use sim::{Computer, Pretend};
 
 const U1: (&str, u64) = ("u1", 1);
 const ALMOST_TOO_LONG: Duration = Duration::from_millis(800);
+const A_SLOW_LOOK: Duration = Duration::from_millis(400);
+
 fn hangs_while_it_opens(silence: Option<Duration>) -> Bench {
     let mut bench = Bench::new(&[Toy::plug()]);
     if let Some(silence) = silence {
@@ -43,22 +46,31 @@ fn says_nothing_for(bench: &mut Bench, time: Duration) {
     }
 }
 
-fn slow_one(family: &str) -> (Pretend, &'static str, Duration) {
+fn slow_one(family: &str) -> (Pretend, UsbId, &'static str, Duration) {
     match family {
-        "razer" => (sim::razer::mouse([1, 2]), "logo", Razer::PACE.within),
+        "razer" => {
+            let mouse = sim::razer::mouse([1, 2]);
+            (mouse, sim::razer::MOUSE, "logo", Razer::PACE.within)
+        }
         "nzxt" => {
             let channels = [sim::nzxt::FAN, sim::nzxt::NOTHING, sim::nzxt::NOTHING];
-            (sim::nzxt::small(channels), "channel-1", Nzxt::PACE.within)
+            let small = sim::nzxt::small(channels);
+            (small, sim::nzxt::SMALL, "channel-1", Nzxt::PACE.within)
         }
         _ => panic!("a slow device of {family} has to be here too"),
     }
 }
 
-fn is_never_silent(family: &'static str) {
-    let (device, zone, within) = slow_one(family);
+fn is_never_silent(family: &'static str, slow_beside: bool) {
+    let (device, usb, zone, within) = slow_one(family);
     assert!(ALMOST_TOO_LONG < within);
     device.transfers_take(ALMOST_TOO_LONG);
-    let devices = Computer::with(std::slice::from_ref(&device));
+    let computer = Computer::new(std::slice::from_ref(&device));
+    if slow_beside {
+        computer.list_takes_at(usb, ALMOST_TOO_LONG);
+        computer.programs_take(A_SLOW_LOOK);
+    }
+    let devices = computer.devices();
     let program = Program::without_makers(move || Ok(devices.clone()))
         .with_maker(razer_toys())
         .with_maker(FamilyMaker::<Nzxt>::with(Models::made_up(sim::nzxt::TOYS)));
@@ -92,14 +104,23 @@ fn is_never_silent(family: &'static str) {
     }
 }
 
-#[test]
-fn a_healthy_device_that_takes_almost_all_its_time_is_never_silent() {
+fn no_family_is_ever_silent(slow_beside: bool) {
     let known = Program::new(|| Ok(Computer::with(&[]))).families();
     thread::scope(|scope| {
         for family in known {
-            scope.spawn(move || is_never_silent(family));
+            scope.spawn(move || is_never_silent(family, slow_beside));
         }
     });
+}
+
+#[test]
+fn a_healthy_device_that_takes_almost_all_its_time_is_never_silent() {
+    no_family_is_ever_silent(false);
+}
+
+#[test]
+fn a_healthy_device_is_never_silent_when_the_list_and_the_looks_are_slow_too() {
+    no_family_is_ever_silent(true);
 }
 
 #[test]

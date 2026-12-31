@@ -133,19 +133,21 @@ the log says why no devices can be found.
 
 ## When a device counts as hanging
 
-- Each transfer that ends is a sign of life, also one that failed. `hid` gives it, in the one place
-  where every transfer goes through, so no brand can forget it.
+- Each step that ends is a sign of life, also one that failed: a transfer, a look at who has the device,
+  the list at an opening, and the opening of the handle. `hid` gives it, in the one place where every step
+  of that kind goes through, so no brand can forget it.
 - A device hangs when no sign came for the pause before a transfer, the time that one transfer may
   take (both from `PACE` of the brand), and a second more. That is `silence` in `family.rs`, the same
-  sum for every brand: 2.01 s for Razer and 2.13 s for NZXT. The second is for what isn't a
-  transfer, such as listing and opening the device and looking at the running programs, and for a
-  busy PC.
+  sum for every brand: 2.01 s for Razer and 2.13 s for NZXT. The second is for a busy PC. Each step has
+  all of that time for itself.
 - So a slow device that keeps to its own limits is never called hanging, however many transfers one
-  answer or one color takes. There is no number to set by hand. Before this rule a sign came only after
+  answer or one color takes, and however slow the PC is at listing it and at naming the running programs,
+  as long as each of those takes less than that time too. Closing a handle gives no sign. There is no number to set by hand. Before this rule a sign came only after
   a whole question with its answer. That is at least two transfers, so 1 s was too short for a
   healthy Razer device that is slow.
-- `silence.rs` in `tests/` has a pretend device of each family with transfers of 0.8 s. It fails for
-  a new family until that has one there too.
+- `silence.rs` in `tests/` has a pretend device of each family with transfers of 0.8 s, also on a computer
+  that takes 0.8 s to list it and 0.4 s for each look at the programs. It fails for a new family until that
+  has one there too.
 - The router asks a maker for `silence` once, when the device gets into use. It never asks a maker
   anything that can wait for a device.
 
@@ -179,7 +181,7 @@ No brand here has any, so only a pretend maker in the tests has them.
   without touching the device, says which collection the model is controlled with, and remembers
   what may be asked only once. Whether there are two of a device is for the router and `hid`,
   the same for every maker.
-- `Device` lives in the thread. `Life` is its way back: a sign of life after each transfer,
+- `Device` lives in the thread. `Life` is its way back: a sign of life after each step,
   and the presses of its keys. The router passes a press on only while the device is
   `ready`. A device with keys also needs a way to read them between two jobs, and that
   isn't there yet.
