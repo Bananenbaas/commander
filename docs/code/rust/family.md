@@ -59,7 +59,11 @@ without a file would need.
   read again after the pause of `PACE`. An input report is read at once, as the next one waits in
   line. A quick device is read once, so a moving color loses no time.
 - `PATIENCE` counts from the first read, and the last read comes after it. The first read comes
-  after the pause, so the time that the look at the running programs takes doesn't count.
+  after the pause, so the time that the look at the running programs takes doesn't count. An answer
+  that isn't there by then is no wrong answer: the device counts as silent and is tried again later.
+- A read of an input report can take as long as `within` of `PACE`. So a packet with its answer can
+  take four times that and `PATIENCE`: the packet, the first read, the read that goes on past the
+  limit, and the last one. `SILENCE` of a brand with input reports has to be longer.
 - A stop ends a wait at once. `Tell` hears of a packet once, with the last answer that was read.
 - After a wrong answer or a failure the session is over, for colors too. Whoever wants to go on
   opens a new one. A program of the maker that runs doesn't end it: that is asked again at the next

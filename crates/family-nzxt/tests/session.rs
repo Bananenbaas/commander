@@ -12,11 +12,14 @@ use family_nzxt::{Nzxt, Wrong};
 use hid::{Packet, SendError};
 use sim::Pretend;
 use sim::nzxt::{
-    self, CHIP_NUMBER, FAN, NOTHING, controller, fan_report, has_now, large, reply, small,
+    self, CHIP_NUMBER, FAN, NOTHING, among_fan_reports, controller, fan_report, has_now, large,
+    reply, small,
 };
 
 const EVERY: [(&str, family::Look); 3] =
     [("channel-1", RED), ("channel-2", RED), ("channel-3", RED)];
+
+const EVERY_200: &[u64] = &[200, 400, 600, 800, 1000];
 
 fn asked() -> Vec<Packet> {
     printed(SMALL, "read", "", "")
@@ -70,39 +73,66 @@ fn a_channel_without_a_zone_in_the_model_gets_nothing_and_can_not_be_named() {
 
 #[test]
 fn an_answer_that_takes_its_time_behind_other_reports_is_heard() {
-    let device = small([FAN; 3]);
-    device.says(&fan_report());
-    device.replies(|asked| {
-        let answer = reply(asked, [1, 5, 0], &[FAN; 3]);
-        [fan_report(), fan_report()]
-            .into_iter()
-            .chain(answer)
-            .collect()
-    });
-    device.replies_take(Duration::from_millis(691));
-    let (mut session, told) = open(&device, nzxt::SMALL);
-    let start = Instant::now();
-    assert_eq!(session.begin(), Ok("1.5.0".into()));
-    assert!(start.elapsed() < Nzxt::SILENCE);
-    assert_eq!(device.sent(), asked());
-    assert_eq!(told.lock().expect("a list").len(), 2);
+    for (fans, after) in [(&[200, 450][..], 691), (EVERY_200, 1100)] {
+        let device = small([FAN; 3]);
+        device.says(&fan_report());
+        device.replies_over_time(move |asked| {
+            among_fan_reports(fans, reply(asked, [1, 5, 0], &[FAN; 3]), after)
+        });
+        let (mut session, told) = open(&device, nzxt::SMALL);
+        let start = Instant::now();
+        assert_eq!(session.firmware(), Ok("1.5.0".into()), "{after}");
+        let took = start.elapsed();
+        assert!(took >= Duration::from_millis(after) && took < Nzxt::SILENCE);
+        assert_eq!(session.begin(), Ok("1.5.0".into()), "{after}");
+        assert_eq!(device.sent(), asked());
+        assert_eq!(told.lock().expect("a list").len(), 2);
+    }
 }
 
 #[test]
-fn a_controller_that_says_nothing_or_only_other_things_ends_the_session() {
-    let silent = small([FAN; 3]);
-    silent.replies(|_| Vec::new());
-    let (mut session, _) = open(&silent, nzxt::SMALL);
+fn a_controller_that_says_nothing_ends_the_session() {
+    let device = small([FAN; 3]);
+    device.replies(|_| Vec::new());
+    let (mut session, _) = open(&device, nzxt::SMALL);
     let ended = session.begin();
     assert_eq!(ended, Err(Trouble::Send(SendError::NoAnswer)));
-    let talks = small([FAN; 3]);
-    talks.replies(|_| vec![fan_report(); 40]);
-    let (mut session, _) = open(&talks, nzxt::SMALL);
+    assert_eq!(device.sent().len(), 1);
+}
+
+#[test]
+fn a_controller_that_says_only_other_things_ends_the_session_at_the_limit() {
+    let device = small([FAN; 3]);
+    device.replies_over_time(|_| {
+        let fans: Vec<u64> = (1..40).map(|number| 200 * number).collect();
+        among_fan_reports(&fans, None, 0)
+    });
+    let (mut session, _) = open(&device, nzxt::SMALL);
     let start = Instant::now();
-    let waits = Nzxt::PATIENCE + 2 * Nzxt::PACE.within;
-    let _ended = session.begin().expect_err("no answer");
-    assert!(start.elapsed() < waits + Nzxt::PACE.pause);
-    assert_eq!((silent.sent().len(), talks.sent().len()), (1, 1));
+    let ended = Err(Trouble::Answer(Wrong::AnotherReport));
+    assert_eq!(session.begin(), ended);
+    let took = start.elapsed();
+    let longest = Nzxt::PATIENCE + 2 * Nzxt::PACE.within;
+    assert!(took >= Nzxt::PATIENCE && took < longest, "{took:?}");
+    assert_eq!(session.begin(), ended);
+    assert_eq!(device.sent().len(), 1);
+}
+
+#[test]
+fn a_controller_counts_as_hanging_only_after_the_longest_wait_for_an_answer() {
+    let device = small([FAN; 3]);
+    device.replies_over_time(|asked| {
+        let answer = reply(asked, [1, 5, 0], &[FAN; 3]);
+        among_fan_reports(&[1000, 1700, 1950, 2900], answer, 3850)
+    });
+    let (mut session, _) = open(&device, nzxt::SMALL);
+    let start = Instant::now();
+    assert_eq!(session.firmware(), Ok("1.5.0".into()));
+    let took = start.elapsed();
+    assert!(took >= Duration::from_millis(3850), "{took:?}");
+    assert!(took < Nzxt::SILENCE, "{took:?}");
+    let sending_and_three_reads = 4 * Nzxt::PACE.within;
+    assert!(Nzxt::PATIENCE + sending_and_three_reads < Nzxt::SILENCE);
 }
 
 #[test]

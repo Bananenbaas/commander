@@ -56,7 +56,7 @@ pub(crate) struct Shared {
 }
 
 type Answers = Arc<Mutex<dyn FnMut(&[u8]) -> Vec<u8> + Send>>;
-type Replies = Arc<Mutex<dyn FnMut(&[u8]) -> Vec<Vec<u8>> + Send>>;
+type Replies = Arc<Mutex<dyn FnMut(&[u8]) -> Vec<(Duration, Vec<u8>)> + Send>>;
 
 pub(crate) struct Question(Packet);
 
@@ -72,7 +72,6 @@ pub(crate) struct State {
     opens_as: Option<(UsbId, Reports)>,
     answers: Answers,
     replies: Option<Replies>,
-    replies_take: Duration,
     faults: Vec<(usize, Fault)>,
     steps: usize,
     sent: Vec<Packet>,
@@ -111,7 +110,6 @@ impl Pretend {
             reports,
             answers: Arc::new(Mutex::new(<[u8]>::to_vec)),
             replies: None,
-            replies_take: Duration::ZERO,
             faults: Vec::new(),
             steps: 0,
             sent: Vec::new(),
@@ -151,12 +149,18 @@ impl Pretend {
         self.0.state().answers = Arc::new(Mutex::new(answers));
     }
 
-    pub fn replies(&self, replies: impl FnMut(&[u8]) -> Vec<Vec<u8>> + Send + 'static) {
-        self.0.state().replies = Some(Arc::new(Mutex::new(replies)));
+    pub fn replies(&self, mut replies: impl FnMut(&[u8]) -> Vec<Vec<u8>> + Send + 'static) {
+        self.replies_over_time(move |asked| {
+            let all = replies(asked).into_iter();
+            all.map(|one| (Duration::ZERO, one)).collect()
+        });
     }
 
-    pub fn replies_take(&self, time: Duration) {
-        self.0.state().replies_take = time;
+    pub fn replies_over_time(
+        &self,
+        replies: impl FnMut(&[u8]) -> Vec<(Duration, Vec<u8>)> + Send + 'static,
+    ) {
+        self.0.state().replies = Some(Arc::new(Mutex::new(replies)));
     }
 
     pub fn has_no_interface(&self) {
@@ -338,8 +342,9 @@ impl Shared {
         };
         let all = replies.lock().unwrap_or_else(PoisonError::into_inner)(question);
         let mut state = self.state();
-        let time = state.replies_take;
-        all.into_iter().for_each(|one| state.comes_in(one, time));
+        for (after, one) in all {
+            state.comes_in(one, after);
+        }
     }
 
     fn answer_to_a_feature_report(&self, question: &[u8]) {
@@ -449,7 +454,8 @@ impl State {
 
     fn comes_in(&mut self, bytes: Vec<u8>, after: Duration) {
         let from = Instant::now() + after;
-        self.inputs.push_back(Input { from, bytes });
+        let at = self.inputs.partition_point(|input| input.from <= from);
+        self.inputs.insert(at, Input { from, bytes });
     }
 
     fn next_input(&mut self) -> Option<Vec<u8>> {

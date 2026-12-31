@@ -59,9 +59,9 @@ the log says why no devices can be found.
 | `ready` | it is open, and has the settings of `rev` | a look every 2 s: is it still there, and is it free |
 | `ready`, `firmware` | it is open, and nobody tried changes on its firmware | the same looks. It can be read, and gets nothing that changes it, see below |
 | `held` | the maker's program or Dynamic Lighting has it | the handle is closed. A look every 2 s, and it is lit again |
-| `silent` | no answer, no sign of life for 1 s (`silence` of its maker, 4 s for NZXT), or it can't be opened | tries after 2, 10 and 30 s, then see below |
+| `silent` | no answer in time, also when the device said something else in the meantime, no sign of life for 1 s (`silence` of its maker, 6 s for NZXT), or it can't be opened | tries after 2, 10 and 30 s, then see below |
 | `refused`, `two_alike` or `shape` | two of the same, also when the second one comes later, or another shape than the model | the same tries; they send nothing |
-| `refused`, `not_identified` | a wrong answer | nothing until it is plugged in again |
+| `refused`, `not_identified` | an answer to the question that is wrong, such as one with another length or checksum | nothing until it is plugged in again |
 | `refused` without a reason | the device said no to the newest settings | it waits for other settings |
 | `paused` | after `pause` | nothing until `resume` |
 | `failed` | a second fault in 10 minutes, or one during a save | nothing until a new `use` |

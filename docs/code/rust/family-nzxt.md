@@ -15,8 +15,8 @@ exists in this code, and none can pass:
   fans. So the kind counts, and only output reports pass.
 - The reports about fans (`67`) that come in by themselves are thrown away. Nothing in them is used.
 - `gate_tests.rs` tries every pair of first bytes, with the rest of each known packet behind it, and
-  each known packet with every byte changed to every other value. Only the bytes of a color may
-  change.
+  each known packet with every byte changed to every other value. Only a color, the half (`10` or
+  `11`) and the channel may change, so what passes is always a packet for lights.
 
 ## Packets
 
@@ -44,9 +44,13 @@ Each is an output report of 64 bytes. What isn't here is zero.
 ## Answers
 
 - An answer comes in as an input report, and others can come before it. So a report with another
-  start is no answer yet, and the session reads on: up to 1 s for each report and 1.5 s in all.
-- The slowest answer ever seen took 691 ms. So a controller counts as hanging after 4 s and not
+  start is no answer yet, and the session reads on. It waits up to 1 s for the first report. From
+  there it reads on for 1.5 s, and then once more. Each read can take 1 s.
+- The slowest answer ever seen took 691 ms, with two other reports before it. A packet with the
+  longest wait for its answer takes 5.5 s, so a controller counts as hanging after 6 s and not
   after 1 s.
+- A controller that only talks about its fans in that time is silent, and it is tried again. It
+  isn't refused, as nobody plugs in a controller inside a PC again.
 - Bytes 2 to 13 of every answer are the number of the chip. They are zero in what `Tell` hears, and
   `xx` in a report of the tester.
 - The firmware is in bytes 17 to 19. Byte 14 of the other answer is the number of channels, and

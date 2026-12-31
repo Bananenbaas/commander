@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+use std::time::Duration;
+
 use hid::Reports;
 use model::{Collection, UsbId};
 
@@ -92,6 +94,17 @@ pub fn reply(asked: &[u8], firmware: [u8; 3], channels: &[[u8; 6]]) -> Option<Ve
 
 pub fn fan_report() -> Vec<u8> {
     report([0x67, 0x02], FIRST_CODE_AT, &[0x02, 0x02, 0x02])
+}
+
+pub fn among_fan_reports(
+    fans: &[u64],
+    answer: Option<Vec<u8>>,
+    after: u64,
+) -> Vec<(Duration, Vec<u8>)> {
+    let fans = fans.iter().map(|&after| (after, fan_report()));
+    let all = fans.chain(answer.map(|answer| (after, answer)));
+    all.map(|(after, one)| (Duration::from_millis(after), one))
+        .collect()
 }
 
 fn report(start: [u8; 2], at: usize, values: &[u8]) -> Vec<u8> {

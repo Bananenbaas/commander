@@ -360,7 +360,7 @@ fn with_the_device<F: Brand>(trouble: &Trouble<F::Wrong>) -> Option<Halt> {
             | SendError::TooManyInputs
             | SendError::Failed(_),
         ) => What::Silent,
-        Trouble::Answer(no) if F::is_busy(*no) => What::Silent,
+        Trouble::Answer(no) if F::is_busy(*no) || F::is_no_answer_yet(*no) => What::Silent,
         Trouble::Send(SendError::Refused(_) | SendError::OtherLength | SendError::WaitTooLong)
         | Trouble::Answer(_)
         | Trouble::NoPart(_) => return None,

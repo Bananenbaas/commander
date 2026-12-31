@@ -11,8 +11,8 @@ use common::toy::{TOY, Toy};
 use common::{code, until};
 use hid::{Failure, Packet};
 use serde_json::{Value, json};
-use sim::razer::{KEYBOARD, READ_ONLY_MOUSE, keyboard, mouse, read_only_mouse};
-use sim::{Fault, Pretend};
+use sim::razer::{KEYBOARD, READ_ONLY_MOUSE, keyboard, mouse, nothing_yet, read_only_mouse};
+use sim::{Early, Fault, Pretend, Until};
 
 const U1: (&str, u64) = ("u1", 1);
 const ROWS: usize = 8;
@@ -222,6 +222,67 @@ fn a_wrong_answer_ends_the_questions_until_the_device_is_plugged_in_again() {
     bench.uses(("u1", 2));
     bench.state("u1", "refused");
     assert_eq!(mouse.sent().len(), 1);
+}
+
+fn silent_and_not_refused(bench: &mut Bench) {
+    let stopped = bench.wait_for("silent or refused", |line| {
+        line["data"]["state"] == "silent" || line["data"]["state"] == "refused"
+    });
+    assert_eq!(stopped["data"]["state"], "silent");
+    assert_eq!(stopped["data"]["reasons"], json!([]));
+}
+
+#[test]
+fn an_answer_that_stays_away_is_no_wrong_answer_and_the_device_is_tried_again() {
+    let mouse = mouse([1, 2]);
+    mouse.late_at(0, Until::Never, Early::Says(nothing_yet));
+    let mut bench = Bench::new(std::slice::from_ref(&mouse));
+    bench.found();
+    bench.uses(U1);
+    silent_and_not_refused(&mut bench);
+    assert_eq!(mouse.sent().len(), 1);
+    bench.later(Duration::from_secs(2));
+    assert_eq!(bench.ready("u1", None)["data"]["firmware"], "1.2");
+    assert_eq!(mouse.sent().len(), 2);
+}
+
+#[test]
+fn a_color_without_its_answer_is_no_refusal_and_is_shown_again() {
+    for early in [Early::Says(nothing_yet), Early::AnswerBefore] {
+        let mouse = mouse([1, 2]);
+        let mut bench = Bench::new(std::slice::from_ref(&mouse));
+        bench.found();
+        bench.uses(U1);
+        bench.ready("u1", None);
+        mouse.late_at(1, Until::Never, early);
+        let off = json!([{"id": "logo", "effect": "off"}]);
+        let wanted = json!({"rev": 1, "parts": [{"part": "lighting", "zones": off}]});
+        let id = bench.apply(U1, wanted);
+        silent_and_not_refused(&mut bench);
+        assert_eq!(code(&bench.answer(id)), "no_answer", "{early:?}");
+        bench.later(Duration::from_secs(2));
+        bench.ready("u1", Some(1));
+        assert_eq!(mouse.sent().len(), 2 + 1 + 2);
+    }
+}
+
+#[test]
+fn a_device_that_never_answers_is_left_alone_after_four_tries() {
+    let mouse = mouse([1, 2]);
+    mouse.late(Until::Never, Early::Says(nothing_yet));
+    let mut bench = Bench::new(std::slice::from_ref(&mouse));
+    bench.found();
+    bench.uses(U1);
+    silent_and_not_refused(&mut bench);
+    let mut waited = 0;
+    while mouse.sent().len() < 4 {
+        assert!(waited < 120, "asked {} times", mouse.sent().len());
+        waited += 1;
+        bench.later(Duration::from_secs(1));
+    }
+    until("it is let go", || mouse.open_handles() == 0);
+    bench.later(Duration::from_secs(120));
+    assert_eq!(mouse.sent().len(), 4);
 }
 
 fn was_only_asked(device: &Pretend, times: usize) {

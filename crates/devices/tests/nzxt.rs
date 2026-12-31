@@ -13,7 +13,9 @@ use family::Models;
 use family_nzxt::Nzxt;
 use serde_json::{Value, json};
 use sim::Pretend;
-use sim::nzxt::{FAN, NOTHING, SMALL, TOYS, controller, fan_report, has_now, reply, small};
+use sim::nzxt::{
+    FAN, NOTHING, SMALL, TOYS, among_fan_reports, controller, fan_report, has_now, reply, small,
+};
 
 const U1: (&str, u64) = ("u1", 1);
 const CAM: &str = "NZXT CAM.exe";
@@ -164,14 +166,9 @@ fn firmware_nobody_tried_is_only_read() {
 fn a_controller_that_answers_late_behind_its_fan_reports_is_not_silent() {
     let device = small([FAN; 3]);
     device.says(&fan_report());
-    device.replies(|asked| {
-        let answer = reply(asked, [1, 5, 0], &[FAN; 3]);
-        [fan_report(), fan_report()]
-            .into_iter()
-            .chain(answer)
-            .collect()
+    device.replies_over_time(|asked| {
+        among_fan_reports(&[200, 450], reply(asked, [1, 5, 0], &[FAN; 3]), 691)
     });
-    device.replies_take(Duration::from_millis(691));
     let mut bench = bench(&device);
     until("it is asked", || device.sent().len() == 1);
     bench.later(Duration::from_millis(2500));
@@ -179,6 +176,32 @@ fn a_controller_that_answers_late_behind_its_fan_reports_is_not_silent() {
         line["data"]["state"] == "ready" || line["data"]["state"] == "silent"
     });
     assert_eq!(ready["data"]["state"], "ready");
+}
+
+#[test]
+fn a_controller_whose_first_answer_stays_away_is_asked_again_also_when_it_reports_its_fans() {
+    for fans in [&[][..], &[200, 400, 600, 800, 1000, 1200, 1400, 1600, 1800]] {
+        let device = small([FAN; 3]);
+        let mut first = true;
+        device.replies_over_time(move |asked| {
+            let answer = reply(asked, [1, 5, 0], &[FAN; 3]);
+            if std::mem::take(&mut first) {
+                among_fan_reports(fans, None, 0)
+            } else {
+                among_fan_reports(&[], answer, 0)
+            }
+        });
+        let mut bench = bench(&device);
+        let stopped = bench.wait_for("silent or refused", |line| {
+            line["data"]["state"] == "silent" || line["data"]["state"] == "refused"
+        });
+        assert_eq!(stopped["data"]["state"], "silent", "{fans:?}");
+        assert_eq!(stopped["data"]["reasons"], json!([]));
+        assert_eq!(device.sent().len(), 1);
+        bench.later(Duration::from_secs(2));
+        assert_eq!(bench.ready("u1", None)["data"]["firmware"], "1.5.0");
+        assert_eq!(device.sent().len(), 1 + QUESTIONS);
+    }
 }
 
 #[test]
