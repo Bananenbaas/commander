@@ -8,12 +8,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"time"
 
 	"golang.org/x/sys/windows"
 
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
+	"github.com/Bananenbaas/commander/screen/internal/child"
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 	"github.com/Bananenbaas/commander/screen/internal/tray"
 )
 
@@ -28,27 +31,34 @@ func newUpdater(exe, dir string, notify func(title, text string, onClick func())
 		start:    startProgram,
 		launch:   launchProgram,
 		stop:     stop,
-		appsList: func(tag string) (bool, error) {
-			if exe == "" {
-				return false, nil
-			}
-			return setAppsListVersion(exe, tag)
-		},
-		files:   savedUpdateFiles,
-		current: version,
-		exe:     exe,
-		dir:     dir,
+		upWait:   upWait,
+		upLook:   upLook,
+		files:    savedUpdateFiles,
+		current:  version,
+		exe:      exe,
+		dir:      dir,
 	}
 }
 
 var savedUpdateFiles = updateFiles{load: appdata.LoadUpdateFiles, save: appdata.SaveUpdateFiles}
 
-func startProgram(exe string, args []string) error {
-	cmd := exec.Command(exe, args...)
-	if err := cmd.Start(); err != nil {
-		return err
+var startProgram starter = startChecked
+
+func startChecked(exe string, args []string, image *os.File) (over <-chan string, err error) {
+	p, err := child.StartChecked(exe, args, image)
+	if err != nil {
+		return nil, err
 	}
-	return cmd.Process.Release()
+	ended := make(chan string, 1)
+	panics.Go(func() {
+		state, err := p.Wait()
+		if err != nil {
+			ended <- err.Error()
+			return
+		}
+		ended <- state.String()
+	})
+	return ended, nil
 }
 
 func autoCheck(ctx context.Context, u *updater, logf func(string, ...any)) {

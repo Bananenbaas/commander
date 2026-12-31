@@ -12,8 +12,8 @@ import (
 	"time"
 )
 
-func setDevicesFiles(paths ...string) error {
-	return ChangeDevicesFiles(func([]string) []string { return paths })
+func setDevicesFiles(files ...DevicesFile) error {
+	return ChangeDevicesFiles(func([]DevicesFile) []DevicesFile { return files })
 }
 
 func TestDevicesFiles(t *testing.T) {
@@ -25,7 +25,7 @@ func TestDevicesFiles(t *testing.T) {
 	if err := errors.Join(SaveUpdateFiles("a", "b"), SaveDevices([]string{"kb7"}, nil, nil)); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{`D:\My games\commander-devices-0.5.0.exe`, `C:\Commander\commander-devices-0.5.0.exe.new`}
+	want := []DevicesFile{{`D:\My games\commander-devices-0.5.0.exe`, "0a1b"}, {`C:\Commander\commander-devices-0.5.0.exe.new-7`, ""}}
 	if err := setDevicesFiles(want...); err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestDevicesFiles(t *testing.T) {
 		t.Errorf("LoadDevicesFiles = %q, %v", got, err)
 	}
 	raw, _ := os.ReadFile(path)
-	line := `devices_files = "D:\\My games\\commander-devices-0.5.0.exe|C:\\Commander\\commander-devices-0.5.0.exe.new"`
+	line := `devices_files = "D:\\My games\\commander-devices-0.5.0.exe*0a1b|C:\\Commander\\commander-devices-0.5.0.exe.new-7"`
 	if at := strings.Index(string(raw), line); at < 0 || at > strings.Index(string(raw), "\n[") {
 		t.Errorf("not as the installer reads it:\n%s", raw)
 	}
@@ -50,22 +50,22 @@ func TestDevicesFiles(t *testing.T) {
 
 func TestDevicesFilesGivesWhatIsNoted(t *testing.T) {
 	setDirs(t)
-	if err := setDevicesFiles("a", "b"); err != nil {
+	if err := setDevicesFiles(DevicesFile{"a", "1"}, DevicesFile{"b", ""}); err != nil {
 		t.Fatal(err)
 	}
-	if err := ChangeDevicesFiles(func(now []string) []string { return append(now, "c") }); err != nil {
+	if err := ChangeDevicesFiles(func(now []DevicesFile) []DevicesFile { return append(now, DevicesFile{"c", "3"}) }); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := LoadDevicesFiles(); err != nil || !slices.Equal(got, []string{"a", "b", "c"}) {
+	if got, err := LoadDevicesFiles(); err != nil || !slices.Equal(got, []DevicesFile{{"a", "1"}, {"b", ""}, {"c", "3"}}) {
 		t.Errorf("LoadDevicesFiles = %q, %v", got, err)
 	}
 }
 
 func TestDevicesFilesRefusesAPathItCannotKeep(t *testing.T) {
 	setDirs(t)
-	for _, path := range []string{"a|b", ""} {
-		if err := setDevicesFiles("c", path); err == nil {
-			t.Errorf("%q was noted", path)
+	for _, f := range []DevicesFile{{"a|b", ""}, {"", ""}, {"a*b", ""}, {"a", "1|2"}} {
+		if err := setDevicesFiles(DevicesFile{"c", ""}, f); err == nil {
+			t.Errorf("%q was noted", f)
 		}
 	}
 	if got, err := LoadDevicesFiles(); err != nil || len(got) != 0 {
@@ -82,14 +82,14 @@ func TestDevicesFilesAreSavedOnlyWhenDifferent(t *testing.T) {
 	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("nothing to note made a file: %v", err)
 	}
-	if err := setDevicesFiles("a"); err != nil {
+	if err := setDevicesFiles(DevicesFile{"a", ""}); err != nil {
 		t.Fatal(err)
 	}
 	past := time.Now().Add(-time.Hour).Truncate(time.Second)
 	if err := os.Chtimes(path, past, past); err != nil {
 		t.Fatal(err)
 	}
-	if err := setDevicesFiles("a"); err != nil {
+	if err := setDevicesFiles(DevicesFile{"a", ""}); err != nil {
 		t.Fatal(err)
 	}
 	if fi, err := os.Stat(path); err != nil || !fi.ModTime().Equal(past) {
@@ -110,7 +110,7 @@ func TestDevicesFilesWithSettingsThatCannotBeRead(t *testing.T) {
 		t.Error("LoadDevicesFiles read them")
 	}
 	var se *SettingsError
-	if err := setDevicesFiles("a"); !errors.As(err, &se) || !se.Read {
+	if err := setDevicesFiles(DevicesFile{"a", ""}); !errors.As(err, &se) || !se.Read {
 		t.Errorf("ChangeDevicesFiles = %v", err)
 	}
 	if raw, _ := os.ReadFile(path); string(raw) != "this is = = no toml" {

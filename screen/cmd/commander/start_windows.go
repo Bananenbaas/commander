@@ -13,6 +13,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/autostart"
+	"github.com/Bananenbaas/commander/screen/internal/ownfiles"
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
@@ -23,6 +24,25 @@ func (c *commanderRun) switching() bool {
 		c.logf("cannot tell whether another Commander is changing its configuration folder: %v", err)
 	}
 	return on
+}
+
+func (c *commanderRun) lookAtUpdate() (code int, ended bool) {
+	if c.exe == "" {
+		return 0, false
+	}
+	c.own = newOwnProgram(c.exe, savedUpdateFiles, c.logf)
+	if c.own.start(c.parsed.updatedFrom) != ownfiles.StartOld {
+		return 0, false
+	}
+	c.logf("Commander %s didn't come up at its last start: the version of before it is back, and starts", version)
+	if err := c.own.startOld(startProgram, withoutUpdatedFrom(c.args)); err != nil {
+		c.logf("starting the version of before the update: %v", err)
+		return 0, false
+	}
+	if from := c.own.from; from != "" {
+		c.setAppsList(from)
+	}
+	return 0, true
 }
 
 func (c *commanderRun) mayStart() (code int, ended bool) {
@@ -117,7 +137,6 @@ func (c *commanderRun) recordStart() {
 	if c.exeErr != nil {
 		c.logf("cannot find commander.exe itself, so Start with Windows cannot be changed and updates cannot be installed: %v", c.exeErr)
 	}
-	c.cleanLeftovers()
 	c.record = startRecord{
 		exe: c.exe, dir: c.dir,
 		fromArg: c.parsed.fromArg, portable: c.parsed.portable, restarted: c.parsed.restarted,

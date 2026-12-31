@@ -11,23 +11,25 @@ import (
 	"strings"
 
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
+	"github.com/Bananenbaas/commander/screen/internal/ownfiles"
 	"github.com/Bananenbaas/commander/screen/internal/update"
 )
 
 const (
-	newSuffix = ".new"
-	oldSuffix = ".old"
+	newSuffix = ownfiles.NewSuffix
+	oldSuffix = ownfiles.OldSuffix
 	maxNotes  = 32
 )
 
-func (f *File) note(path string) error {
-	return appdata.ChangeDevicesFiles(func(now []string) []string {
-		if slices.ContainsFunc(now, func(p string) bool { return strings.EqualFold(p, path) }) {
+func (f *File) note(path, sum string) error {
+	return appdata.ChangeDevicesFiles(func(now []appdata.DevicesFile) []appdata.DevicesFile {
+		if i := slices.IndexFunc(now, func(n appdata.DevicesFile) bool { return strings.EqualFold(n.Path, path) }); i >= 0 {
+			now[i].Sum = sum
 			return now
 		}
-		now = append(now, path)
+		now = append(now, appdata.DevicesFile{Path: path, Sum: sum})
 		for len(now) > maxNotes {
-			oldest := max(0, slices.IndexFunc(now, func(p string) bool { return !f.isHere(p) }))
+			oldest := max(0, slices.IndexFunc(now, func(n appdata.DevicesFile) bool { return !f.isHere(n.Path) }))
 			now = slices.Delete(now, oldest, oldest+1)
 		}
 		return now
@@ -35,8 +37,8 @@ func (f *File) note(path string) error {
 }
 
 func (f *File) forget(paths ...string) error {
-	return appdata.ChangeDevicesFiles(func(now []string) []string {
-		return slices.DeleteFunc(now, func(p string) bool { return f.isAmong(paths, p) })
+	return appdata.ChangeDevicesFiles(func(now []appdata.DevicesFile) []appdata.DevicesFile {
+		return slices.DeleteFunc(now, func(n appdata.DevicesFile) bool { return f.isAmong(paths, n.Path) })
 	})
 }
 
@@ -55,40 +57,60 @@ func (f *File) isHere(path string) bool {
 	return err == nil && os.SameFile(there, here)
 }
 
-func isOurName(name string) bool {
+func isDownload(name string) bool {
 	end := strings.LastIndex(name, ".exe") + len(".exe")
-	return end <= len(name) && update.IsSecondName(name[:end]) && (end == len(name) || update.IsSpareName(name[end:], newSuffix))
+	return end < len(name) && update.IsSecondName(name[:end]) && update.IsSpareName(name[end:], newSuffix)
 }
 
 func (f *File) Tidy() {
 	if !f.usable() {
 		return
 	}
-	if !f.o.Lock() {
-		f.o.Logf("old files stay until the next start: an update or a download is busy")
+	unlock, err := f.o.Lock()
+	if err != nil {
+		f.o.Logf("old files stay until the next start: %v", err)
 		return
 	}
-	defer f.o.Unlock()
+	defer unlock()
 	notes, err := appdata.LoadDevicesFiles()
 	if err != nil {
 		f.o.Logf("old files stay: %v", err)
 		return
 	}
 	var gone []string
-	for _, path := range notes {
-		name := filepath.Base(path)
-		if !isOurName(name) || !f.isHere(path) || name == f.own.Name && isThere(path) {
+	for _, n := range notes {
+		name := filepath.Base(n.Path)
+		if !isDownload(name) && !update.IsSecondName(name) || !f.isHere(n.Path) || name == f.own.Name && isThere(f.path(name)) {
 			continue
 		}
-		if err := remove(path); err != nil {
+		if err := f.remove(name, n.Sum); err != nil {
 			f.o.Logf("%s stays until the next start: %v", name, err)
 			continue
 		}
-		gone = append(gone, path)
+		gone = append(gone, n.Path)
 	}
 	if err := f.forget(gone...); err != nil {
 		f.o.Logf("files that are gone stay noted: %v", err)
 	}
+}
+
+func (f *File) remove(name, sum string) error {
+	path := f.path(name)
+	if isDownload(name) {
+		return remove(path)
+	}
+	held, err := ownfiles.Hold(path, sum)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil
+	case ownfiles.IsOther(err):
+		f.o.Logf("Commander didn't make this %s, so it stays", name)
+		return nil
+	case err != nil:
+		return err
+	}
+	defer held.Close()
+	return held.Delete()
 }
 
 func remove(path string) error {

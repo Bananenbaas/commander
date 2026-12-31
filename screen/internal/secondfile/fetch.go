@@ -9,7 +9,7 @@ import (
 	"io/fs"
 	"time"
 
-	"github.com/Bananenbaas/commander/screen/internal/appdata"
+	"github.com/Bananenbaas/commander/screen/internal/ownfiles"
 	"github.com/Bananenbaas/commander/screen/internal/update"
 )
 
@@ -30,18 +30,21 @@ var (
 )
 
 func (f *File) Fetch(ctx context.Context) Outcome {
-	isLocked := f.o.Lock()
-	if isLocked {
-		defer f.o.Unlock()
+	unlock, busy := f.o.Lock()
+	if busy == nil {
+		defer unlock()
 	}
 	switch {
 	case !f.usable():
 		f.o.Logf("there is no second file to fetch")
 		return Failed
-	case !isLocked && f.Look() == Ready:
+	case busy != nil && f.Look() == Ready:
 		return Fetched
-	case !isLocked:
+	case errors.Is(busy, ErrBusy):
 		return Busy
+	case busy != nil:
+		f.o.Logf("%s is not fetched: %v", f.own.Name, busy)
+		return CantSave
 	}
 	ctx, cancel := context.WithTimeout(ctx, f.fetchLimit)
 	defer cancel()
@@ -133,7 +136,7 @@ func (f *File) get(ctx context.Context, tag string, s update.Second) error {
 	path := f.path(s.Name)
 	download, err := update.SpareName(path + newSuffix)
 	if err == nil {
-		err = f.note(download)
+		err = f.note(download, "")
 	}
 	if err != nil {
 		return notSaved(err)
@@ -148,7 +151,11 @@ func (f *File) get(ctx context.Context, tag string, s update.Second) error {
 	case err == nil:
 		err = f.place(ctx, s, download)
 	}
-	if rerr := remove(download); rerr != nil {
+	var rerr error
+	if !ownfiles.IsOther(err) {
+		rerr = remove(download)
+	}
+	if rerr != nil {
 		f.o.Logf("the download of %s is left for the next start: %v", s.Name, rerr)
 	} else if ferr := f.forget(download); ferr != nil {
 		f.o.Logf("the note of a download stays: %v", ferr)
@@ -157,7 +164,21 @@ func (f *File) get(ctx context.Context, tag string, s update.Second) error {
 }
 
 func (f *File) place(ctx context.Context, s update.Second, download string) error {
-	path := f.path(s.Name)
+	path, sum := f.path(s.Name), sumText(s)
+	var held *ownfiles.Held
+	err := f.patiently(ctx, func() (err error) {
+		held, err = ownfiles.Hold(download, sum)
+		return err
+	})
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return fmt.Errorf("%w: %w", errGone, err)
+	case ownfiles.IsOther(err):
+		return err
+	case err != nil:
+		return notSaved(err)
+	}
+	defer held.Close()
 	state, err := f.lookPatiently(ctx, s)
 	if err != nil {
 		return err
@@ -169,18 +190,15 @@ func (f *File) place(ctx context.Context, s update.Second, download string) erro
 	if err := f.clear(ctx, path); err != nil {
 		return notSaved(err)
 	}
-	if err := f.note(path); err != nil {
+	if err := f.note(path, sum); err != nil {
 		return notSaved(err)
 	}
-	err = f.patiently(ctx, func() error { return f.rename(download, path) })
+	err = f.patiently(ctx, func() error { return f.promote(held, path) })
 	if err == nil {
 		return nil
 	}
 	if !isThere(path) {
 		err = errors.Join(err, f.forget(path))
-	}
-	if !isThere(download) {
-		return fmt.Errorf("%w: %w", errGone, err)
 	}
 	return notSaved(err)
 }
@@ -189,28 +207,21 @@ func (f *File) clear(ctx context.Context, path string) error {
 	if !isThere(path) {
 		return nil
 	}
-	notes, err := appdata.LoadDevicesFiles()
-	if err != nil {
-		return err
-	}
-	if f.isAmong(notes, path) {
-		return f.patiently(ctx, func() error { return remove(path) })
-	}
 	aside, err := update.SpareName(path + oldSuffix)
 	if err != nil {
 		return err
 	}
-	if err := f.patiently(ctx, func() error { return f.rename(path, aside) }); err != nil {
+	if err := f.patiently(ctx, func() error { return f.aside(path, aside) }); err != nil {
 		return err
 	}
-	f.o.Logf("Commander didn't make the file %s, so it is kept as %s", path, aside)
+	f.o.Logf("%s isn't the file that Commander needs, so it is kept as %s", path, aside)
 	return nil
 }
 
 func (f *File) lookPatiently(ctx context.Context, s update.Second) (State, error) {
 	state := Unreadable
 	err := f.patiently(ctx, func() (err error) {
-		state, err = lookAt(f.path(s.Name), s.Sum)
+		state, err = lookAt(f.path(s.Name), sumText(s))
 		return err
 	})
 	if err != nil {
@@ -223,7 +234,7 @@ func (f *File) patiently(ctx context.Context, try func() error) error {
 	deadline := time.Now().Add(f.patience)
 	for {
 		err := try()
-		if err == nil || errors.Is(err, fs.ErrNotExist) || !time.Now().Before(deadline) {
+		if err == nil || errors.Is(err, fs.ErrNotExist) || ownfiles.IsOther(err) || !time.Now().Before(deadline) {
 			return err
 		}
 		select {

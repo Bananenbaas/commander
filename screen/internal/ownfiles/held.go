@@ -46,6 +46,8 @@ func (h *Held) Close() error { return h.f.Close() }
 
 func (h *Held) MoveToFree(path string) error { return h.move(path, false) }
 
+func (h *Held) replace(path string) error { return h.move(path, true) }
+
 func (h *Held) move(to string, isReplacing bool) error {
 	if err := moveFile(h, to, isReplacing); err != nil {
 		return &os.LinkError{Op: "rename", Old: h.path, New: to, Err: err}

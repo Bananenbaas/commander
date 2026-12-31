@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -318,14 +319,17 @@ func TestAReleaseWithTheSecondFileThroughTheUpdate(t *testing.T) {
 
 func TestSpareNames(t *testing.T) {
 	base := filepath.Join(t.TempDir(), "a.exe.new")
-	for _, want := range []string{base, base + "-2", base + "-3"} {
+	seen := map[string]bool{}
+	for range 200 {
 		got, err := SpareName(base)
-		if err != nil || got != want {
-			t.Fatalf("SpareName = %q, %v, want %q", got, err, want)
+		if err != nil {
+			t.Fatal(err)
 		}
-		if !IsSpareName(filepath.Base(got), "a.exe.new") {
-			t.Errorf("%q isn't seen as a spare name", got)
+		number, err := strconv.Atoi(strings.TrimPrefix(got, base+"-"))
+		if err != nil || number < 2 || !IsSpareName(filepath.Base(got), "a.exe.new") || seen[got] {
+			t.Fatalf("SpareName = %q", got)
 		}
+		seen[got] = true
 		if err := os.WriteFile(got, nil, 0o644); err != nil {
 			t.Fatal(err)
 		}

@@ -8,6 +8,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -22,6 +23,7 @@ import (
 	"testing"
 
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
+	"github.com/Bananenbaas/commander/screen/internal/ownfiles"
 	"github.com/Bananenbaas/commander/screen/internal/secondfile"
 	"github.com/Bananenbaas/commander/screen/internal/update"
 )
@@ -120,8 +122,6 @@ func updaterWithSecond(t *testing.T) (*updater, *fakeUI, *pretendGithub) {
 	return u, f, g
 }
 
-func beside(exe, name string) string { return filepath.Join(filepath.Dir(exe), name) }
-
 func TestAnUpdateBringsTheSecondFile(t *testing.T) {
 	u, f, g := updaterWithSecond(t)
 	restart, err := u.install(context.Background(), g.release())
@@ -137,7 +137,7 @@ func TestAnUpdateBringsTheSecondFile(t *testing.T) {
 	if n := f.notified(); len(n) != 0 {
 		t.Errorf("notified %v", n)
 	}
-	u.start = func(string, []string) error { return os.ErrPermission }
+	u.start = starts(func(string, []string) error { return os.ErrPermission })
 	if err := restart(); err == nil {
 		t.Error("a start that fails was not told")
 	}
@@ -266,12 +266,39 @@ func TestFetchAndUpdateShareOneLock(t *testing.T) {
 	}
 }
 
+func TestAnotherSessionKeepsTheSecondFileAsItIs(t *testing.T) {
+	u, _, g := updaterWithSecond(t)
+	second := newSecondFile(u.exe, g.client, u, u.logf)
+	unlock, err := ownfiles.Lock(filepath.Dir(u.exe), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := second.Fetch(t.Context()); got != secondfile.Fetched {
+		t.Errorf("Fetch with the file there = %q", got)
+	}
+	if err := os.Remove(beside(u.exe, oldSecond)); err != nil {
+		t.Fatal(err)
+	}
+	if got := second.Fetch(t.Context()); got != secondfile.Busy || len(g.requests()) != 0 {
+		t.Errorf("Fetch = %q, and asked for %q", got, g.requests())
+	}
+	if _, err := u.install(t.Context(), g.release()); !errors.Is(err, ownfiles.ErrLocked) || err.Error() != busyText {
+		t.Errorf("install = %v", err)
+	}
+	if err := unlock(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := u.install(t.Context(), g.release()); err != nil {
+		t.Errorf("install after it = %v", err)
+	}
+}
+
 func TestTheUpdateNotesTheSecondFile(t *testing.T) {
 	u, _, g := updaterWithSecond(t)
 	if _, err := u.install(context.Background(), g.release()); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := appdata.LoadDevicesFiles(); err != nil || !slices.Equal(got, []string{beside(u.exe, newSecond)}) {
+	if got, err := appdata.LoadDevicesFiles(); err != nil || !slices.Equal(got, []appdata.DevicesFile{{Path: beside(u.exe, newSecond), Sum: sumOf(newProgram)}}) {
 		t.Errorf("noted %q, %v", got, err)
 	}
 }

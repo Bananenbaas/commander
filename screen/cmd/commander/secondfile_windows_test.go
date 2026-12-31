@@ -8,17 +8,21 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/windows"
 
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
+	"github.com/Bananenbaas/commander/screen/internal/ownfiles"
 	"github.com/Bananenbaas/commander/screen/internal/secondfile"
 )
 
 type startBench struct {
 	exe    string
 	github *pretendGithub
-	log    fakeUI
+	dies   bool
+	isBack bool
+	told   []string
 }
 
 func newStartBench(t *testing.T) *startBench {
@@ -35,20 +39,46 @@ func newStartBench(t *testing.T) *startBench {
 
 func (b *startBench) start(t *testing.T, ctx context.Context, parsed startArgs) *commanderRun {
 	t.Helper()
-	c := &commanderRun{exe: b.exe, parsed: parsed, logf: t.Logf, updCtx: ctx, upd: &updater{logf: t.Logf}}
+	c := &commanderRun{exe: b.exe, parsed: parsed, logf: t.Logf, updCtx: ctx, upd: &updater{logf: t.Logf, notify: b.notify}}
 	c.second = newSecondFile(b.exe, b.github.client, c.upd, t.Logf)
-	c.cleanLeftovers()
+	_, b.isBack = c.lookAtUpdate()
+	defer c.own.release()
+	if b.isBack {
+		return c
+	}
+	c.own.trial, c.own.pause = time.Millisecond, time.Millisecond
+	if b.dies && version == newTag {
+		return c
+	}
 	c.settleFiles()
 	return c
 }
+
+func (b *startBench) notify(title, text string, _ func()) { b.told = append(b.told, title+": "+text) }
 
 func (b *startBench) at(name string) string { return beside(b.exe, name) }
 
 func noteSecond(t *testing.T, paths ...string) {
 	t.Helper()
-	if err := appdata.ChangeDevicesFiles(func([]string) []string { return paths }); err != nil {
+	var notes []appdata.DevicesFile
+	for _, path := range paths {
+		sum, err := ownfiles.SumOf(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		notes = append(notes, appdata.DevicesFile{Path: path, Sum: sum})
+	}
+	if err := appdata.ChangeDevicesFiles(func([]appdata.DevicesFile) []appdata.DevicesFile { return notes }); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func notedSeconds() (paths []string, err error) {
+	notes, err := appdata.LoadDevicesFiles()
+	for _, n := range notes {
+		paths = append(paths, n.Path)
+	}
+	return paths, err
 }
 
 func TestWhenAnOldSecondFileGoes(t *testing.T) {
@@ -90,7 +120,7 @@ func TestWhenAnOldSecondFileGoes(t *testing.T) {
 			if c.goes {
 				want = want[1:]
 			}
-			if got, err := appdata.LoadDevicesFiles(); err != nil || !slices.Equal(got, want) {
+			if got, err := notedSeconds(); err != nil || !slices.Equal(got, want) {
 				t.Errorf("noted %q, %v, want %q", got, err, want)
 			}
 		})
@@ -188,7 +218,7 @@ func TestSetupNotesTheSecondFile(t *testing.T) {
 			if code := setupMain([]string{setupFlag, dir}, b.exe, "", nil, &setupArgs{dir: dir}); code != 0 {
 				t.Errorf("setup ended with %d", code)
 			}
-			if got, err := appdata.LoadDevicesFiles(); err != nil || len(got) != c.notes || c.notes == 1 && got[0] != b.at(newSecond) {
+			if got, err := notedSeconds(); err != nil || len(got) != c.notes || c.notes == 1 && got[0] != b.at(newSecond) {
 				t.Errorf("noted %q, %v", got, err)
 			}
 			if got := read(t, b.at(newSecond)); got != c.content {
@@ -206,7 +236,7 @@ func TestAStartLooksAtTheSecondFileOnlyWithATag(t *testing.T) {
 	var said strings.Builder
 	c := &commanderRun{exe: b.exe, logf: func(format string, _ ...any) { said.WriteString(format) }, updCtx: t.Context(), upd: &updater{}}
 	c.second = newSecondFile(b.exe, b.github.client, c.upd, c.logf)
-	c.cleanLeftovers()
+	c.lookAtUpdate()
 	c.settleFiles()
 	if !exists(b.at(oldSecond)) || said.String() != "" {
 		t.Errorf("a development build did something: %q", said.String())

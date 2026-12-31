@@ -69,9 +69,8 @@ type commanderRun struct {
 	sup        *supervisor.Supervisor
 	upd        *updater
 	record     startRecord
-	ending     string
+	own        *ownProgram
 	second     *secondfile.File
-	mayTidy    bool
 
 	normal, failed, lamp []byte
 
@@ -125,6 +124,9 @@ func commander(args []string) int {
 	}
 
 	c := &commanderRun{args: args, exe: exe, exeErr: exeErr, parsed: parsed, parseErr: parseErr, logErr: logErr, logf: logf}
+	if code, ended := c.lookAtUpdate(); ended {
+		return code
+	}
 	if code, ended := c.mayStart(); ended {
 		return code
 	}
@@ -203,6 +205,9 @@ func setupMain(args []string, exe, portable string, installedErr error, sa *setu
 		logf("setup not finished: %v", err)
 	} else {
 		logf("setup done")
+	}
+	if exe != "" {
+		newOwnProgram(exe, savedUpdateFiles, logf).setup()
 	}
 	newSecondFile(exe, newUpdateClient(logf), &updater{}, logf).Keep()
 	return setupCode(err, lost)

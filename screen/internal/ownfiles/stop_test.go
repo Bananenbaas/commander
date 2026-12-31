@@ -171,7 +171,7 @@ func (w *world) start() (ended bool) {
 		return false
 	case then == OnTrial:
 		w.run(Ready)
-		w.run(Start)
+		w.run(Clean)
 	}
 	return true
 }

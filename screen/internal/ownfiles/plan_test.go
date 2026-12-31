@@ -77,6 +77,14 @@ func TestPlan(t *testing.T) {
 		{Failed, Made, Seen{Exe: Old, Old: Old, New: New}, cleans, GoOn},
 		{Failed, Made, Seen{Old: Old, New: New}, "write undone, put O exe", StartOld},
 
+		{Clean, Up, Seen{Exe: New, Old: Old}, cleans, GoOn},
+		{Clean, Undone, Seen{Exe: Old, New: New}, cleans, GoOn},
+		{Clean, Tried, Seen{Exe: Other, Old: Old}, cleans, GoOn},
+		{Clean, Tried, Seen{Exe: New}, cleans, GoOn},
+		{Clean, Made, Seen{Exe: New, Old: Old}, "", GoOn},
+		{Clean, Tried, Seen{Exe: New, Old: Old}, "", GoOn},
+		{Clean, Undone, Seen{Exe: New, Old: Unread}, "", GoOn},
+
 		{Setup, Made, Seen{Exe: New, Old: Old}, cleans, GoOn},
 		{Setup, Tried, Seen{Exe: Other, Old: Old, New: New}, cleans, GoOn},
 	} {
@@ -86,7 +94,7 @@ func TestPlan(t *testing.T) {
 			t.Errorf("%s, %s, %+v: %q, then %s; want %q, then %s", c.moment, c.state, c.seen, got, then, c.does, c.then)
 		}
 	}
-	for _, m := range []Moment{Swap, Start, Ready, Died, Failed, Setup} {
+	for _, m := range []Moment{Swap, Start, Ready, Died, Failed, Clean, Setup} {
 		if steps, then := Plan(m, Seen{Exe: New, Old: Old}, "exe"); steps != nil || then != GoOn {
 			t.Errorf("%s without a journal: %q, then %s", m, told(steps), then)
 		}

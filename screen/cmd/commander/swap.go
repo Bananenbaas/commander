@@ -3,43 +3,20 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/ownfiles"
 	"github.com/Bananenbaas/commander/screen/internal/update"
 )
 
-func swapIn(exe, newFile, oldFile string) (undo func() error, err error) {
-	if err := os.Rename(exe, oldFile); err != nil {
-		return nil, fmt.Errorf("move the running program aside: %w", err)
-	}
-	if err := os.Rename(newFile, exe); err != nil {
-		if back := os.Rename(oldFile, exe); back != nil {
-			err = errors.Join(err, fmt.Errorf("put the old program back: %w", back))
-		}
-		return nil, fmt.Errorf("put the new program in place: %w", err)
-	}
-	undo = func() error {
-		if err := os.Rename(exe, newFile); err != nil {
-			return fmt.Errorf("move the new program aside: %w", err)
-		}
-		if err := os.Rename(oldFile, exe); err != nil {
-			return fmt.Errorf("put the old program back: %w", err)
-		}
-		return nil
-	}
-	return undo, nil
-}
-
 const (
-	newSuffix = ".new"
-	oldSuffix = ".old"
+	newSuffix = ownfiles.NewSuffix
+	oldSuffix = ownfiles.OldSuffix
 )
 
 type updateFiles struct {
@@ -69,27 +46,65 @@ func leftoverReason(err error) string {
 	return "A file from an earlier update is in the way. " + updateReason(err)
 }
 
-func (f updateFiles) reserve(exe string) (newFile, oldFile string, failed *installError) {
-	inTheWay := func(err error) *installError {
-		return &installError{text: leftoverReason(err), err: err}
+func (f updateFiles) left(exe string) (left ownfiles.Left, err error) {
+	newFile, oldFile, err := f.load()
+	if madeByUpdate(exe, newFile, newSuffix) {
+		left.New = filepath.Base(newFile)
 	}
-	wasNew, wasOld, err := f.load()
+	if madeByUpdate(exe, oldFile, oldSuffix) {
+		left.Old = filepath.Base(oldFile)
+	}
+	return left, err
+}
+
+func (f updateFiles) forget(exe string, isOldUnknown bool) (err error) {
+	left, err := f.left(exe)
+	if err != nil || left == (ownfiles.Left{}) {
+		return err
+	}
+	newFile, oldFile := "", ""
+	if left.New != "" {
+		if err = removeFile(beside(exe, left.New)); err != nil {
+			newFile = beside(exe, left.New)
+		}
+	}
+	if left.Old != "" && isOldUnknown {
+		path := beside(exe, left.Old)
+		if fi, serr := os.Lstat(path); serr == nil && fi.Mode().IsRegular() {
+			_, serr = ownfiles.SumOf(path)
+			oldFile, err = path, errors.Join(err, serr, errOldStays)
+		}
+	}
+	return errors.Join(err, f.save(newFile, oldFile))
+}
+
+var errOldStays = errors.New("the program of before an update stays, because it can't be compared with this one")
+
+func beside(exe, name string) string { return filepath.Join(filepath.Dir(exe), name) }
+
+func (f updateFiles) reserve(disk *ownfiles.Disk) (newFile, oldFile string, failed *installError) {
+	inTheWay := func(err error) (string, string, *installError) {
+		return "", "", &installError{text: leftoverReason(err), err: err}
+	}
+	left, err := f.left(disk.Exe)
 	if err != nil {
 		return "", "", &installError{text: "Commander can't read its settings.", err: err}
 	}
-	for path, suffix := range map[string]string{wasNew: newSuffix, wasOld: oldSuffix} {
-		if !madeByUpdate(exe, path, suffix) {
-			continue
-		}
-		if err := removeFile(path); err != nil {
-			return "", "", inTheWay(err)
-		}
+	if err := disk.CheckRoom(); err != nil {
+		return inTheWay(err)
 	}
-	if newFile, err = update.SpareName(exe + newSuffix); err != nil {
-		return "", "", inTheWay(err)
+	seen, _, err := disk.Run(ownfiles.Setup, left)
+	if err == nil {
+		err = f.forget(disk.Exe, seen.Journal == nil)
 	}
-	if oldFile, err = update.SpareName(exe + oldSuffix); err != nil {
-		return "", "", inTheWay(err)
+	if err == nil {
+		newFile, err = update.SpareName(disk.Exe + newSuffix)
+	}
+	if err == nil {
+		oldFile, err = update.SpareName(disk.Exe + oldSuffix)
+	}
+	if err != nil {
+		return inTheWay(err)
 	}
 	if err := f.save(newFile, oldFile); err != nil {
 		return "", "", &installError{text: "Commander can't save its settings.", err: err}
@@ -108,84 +123,6 @@ func (f updateFiles) dropNew(newFile string, ours bool, logf func(string, ...any
 	if err := f.save(left, ""); err != nil {
 		logf("the leftovers of an update are not noted: %v", err)
 	}
-}
-
-func (f updateFiles) clean(exe string, updated bool, logf func(string, ...any)) (ending string) {
-	newFile, oldFile, err := f.load()
-	if err != nil {
-		logf("leftovers of an update stay: %v", err)
-		return ""
-	}
-	isNew, isOld := madeByUpdate(exe, newFile, newSuffix), madeByUpdate(exe, oldFile, oldSuffix)
-	if !isNew && !isOld {
-		if updated {
-			return exe + oldSuffix
-		}
-		return ""
-	}
-	remove := func(path string) string {
-		if err := removeFile(path); err != nil {
-			logf("leftover of an update not removed: %v", err)
-			return path
-		}
-		return ""
-	}
-	if isNew {
-		newFile = remove(newFile)
-	}
-	if isOld && updated {
-		ending = oldFile
-	} else if isOld {
-		oldFile = remove(oldFile)
-	}
-	if err := f.save(newFile, oldFile); err != nil {
-		logf("the leftovers of an update are not noted: %v", err)
-	}
-	return ending
-}
-
-func (f updateFiles) noted(exe string) bool {
-	newFile, oldFile, err := f.load()
-	return err == nil && (madeByUpdate(exe, newFile, newSuffix) || madeByUpdate(exe, oldFile, oldSuffix))
-}
-
-func (f updateFiles) oldIsGone(exe string) bool {
-	_, oldFile, err := f.load()
-	if err != nil || !madeByUpdate(exe, oldFile, oldSuffix) {
-		return err == nil
-	}
-	_, err = os.Lstat(oldFile)
-	return errors.Is(err, fs.ErrNotExist)
-}
-
-func (f updateFiles) removeEnding(ctx context.Context, path string, logf func(string, ...any)) {
-	left := path
-	if removeOld(ctx, path, logf) {
-		left = ""
-	}
-	newFile, _, err := f.load()
-	if err == nil {
-		err = f.save(newFile, left)
-	}
-	if err != nil {
-		logf("the leftovers of an update are not noted: %v", err)
-	}
-}
-
-func removeOld(ctx context.Context, path string, logf func(string, ...any)) bool {
-	var err error
-	for i := 0; i < 10; i++ {
-		if err = removeFile(path); err == nil {
-			return true
-		}
-		select {
-		case <-ctx.Done():
-			return false
-		case <-time.After(500 * time.Millisecond):
-		}
-	}
-	logf("the old program is left for the next start: %v", err)
-	return false
 }
 
 func checkWritable(dir string) error {

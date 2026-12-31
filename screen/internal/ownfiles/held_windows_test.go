@@ -220,7 +220,7 @@ func TestAReadOnlyProgramIsReplacedToo(t *testing.T) {
 	}
 	w.run(Start)
 	w.run(Ready)
-	w.run(Start)
+	w.run(Clean)
 	w.check(true)
 }
 
@@ -293,4 +293,30 @@ func TestTheLockEndsWithTheProgramThatHasIt(t *testing.T) {
 	if _, err := Lock(filepath.Join(dir, "gone"), 0); err == nil {
 		t.Error("a lock in a folder that isn't there")
 	}
+}
+
+func TestAWindowsThatDoesNotReplaceAProgramWithTwoNames(t *testing.T) {
+	w := newDisk(t)
+	w.disk.replace = func(h *Held, to string) error {
+		if w.exists(exeName) {
+			return &os.LinkError{Op: "rename", Old: h.Path(), New: to, Err: windows.ERROR_ACCESS_DENIED}
+		}
+		return h.move(to, true)
+	}
+	w.put(exeName+".new-6", "new")
+	in, err := Hold(w.at(exeName+".new-6"), newSum)
+	if err == nil {
+		err = w.disk.Swap(Journal{Old: exeName + ".old-5", New: exeName + ".new-6", NewSum: newSum}, in)
+	}
+	w.disk.LetGo()
+	if err != nil || w.text(exeName) != "new" || w.text(exeName+".old-5") != "old" {
+		t.Fatalf("%v, and there is %s", err, w.names())
+	}
+	w.run(Start)
+	if then := w.run(Start); then != StartOld {
+		t.Errorf("the second start: %s", then)
+	}
+	w.disk.LetGo()
+	w.run(Start)
+	w.check(false)
 }

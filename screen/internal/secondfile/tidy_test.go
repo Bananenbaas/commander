@@ -11,8 +11,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/Bananenbaas/commander/screen/internal/appdata"
 )
 
 func TestTidyRemovesOnlyWhatIsNotedHere(t *testing.T) {
@@ -142,8 +140,9 @@ func TestANoteInAnotherSpellingOfTheFolder(t *testing.T) {
 			if got := b.Fetch(t.Context()); got != Fetched {
 				t.Errorf("Fetch = %q\n%s", got, b.log)
 			}
-			b.holds(t, map[string]string{ownName: ownData})
-			if got, err := appdata.LoadDevicesFiles(); err != nil || slices.ContainsFunc(got, func(p string) bool { return filepath.Base(p) != ownName }) {
+			b.holds(t, map[string]string{ownName: ownData, ownName + ".old-n": "half"})
+			b.Tidy()
+			if got, err := notedPaths(); err != nil || slices.ContainsFunc(got, func(p string) bool { return filepath.Base(p) != ownName }) {
 				t.Errorf("noted %q, %v: the download is gone", got, err)
 			}
 		})
@@ -167,6 +166,6 @@ func TestANoteOfAnotherFolderSaysNothingHere(t *testing.T) {
 	if got := b.Fetch(t.Context()); got != Fetched {
 		t.Errorf("Fetch = %q", got)
 	}
-	b.holds(t, map[string]string{ownName: ownData, ownName + ".old": "mine"})
+	b.holds(t, map[string]string{ownName: ownData, ownName + ".old-n": "mine"})
 	noted(t, other, b.at(ownName))
 }

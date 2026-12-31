@@ -42,7 +42,7 @@ func TestAFileThatAnotherProgramHolds(t *testing.T) {
 	if got := b.Fetch(t.Context()); got != CantSave {
 		t.Errorf("Fetch = %q", got)
 	}
-	if isThere(b.at(ownName + ".new")) {
+	if len(b.downloads()) > 0 {
 		t.Error("the download stays")
 	}
 	letGo()
@@ -64,20 +64,14 @@ func TestAnOldFileThatIsHeldStaysNoted(t *testing.T) {
 
 func TestAScannerThatHoldsTheDownloadForAMoment(t *testing.T) {
 	b := newBench(t)
-	rename, tries := b.rename, 0
-	var letGo func()
-	b.rename = func(from, to string) error {
-		if tries++; tries == 1 {
-			letGo = hold(t, from, windows.FILE_SHARE_READ)
-		}
-		if tries == 3 {
-			letGo()
-		}
-		return rename(from, to)
+	b.patience = 20 * time.Second
+	b.o.Client = afterIt{b.client, func() {
+		time.AfterFunc(50*time.Millisecond, hold(t, b.downloads()[0], windows.FILE_SHARE_READ))
+	}}
+	if got := b.Fetch(t.Context()); got != Fetched {
+		t.Errorf("Fetch = %q\n%s", got, b.log)
 	}
-	if got := b.Fetch(t.Context()); got != Fetched || tries != 3 {
-		t.Errorf("Fetch = %q after %d tries", got, tries)
-	}
+	b.holds(t, map[string]string{ownName: ownData})
 }
 
 type fetching struct {

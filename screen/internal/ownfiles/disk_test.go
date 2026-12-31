@@ -79,9 +79,10 @@ func TestASwapThatFailsLeavesTheOldProgram(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		in.Close()
-		if err := w.disk.Swap(Journal{Old: exeName + ".old-5", New: exeName + ".new-6", NewSum: newSum}, in); err == nil {
-			t.Error("a closed file was put in place")
+		broken := errors.New("the drive is gone")
+		w.disk.replace = func(*Held, string) error { return broken }
+		if err := w.disk.Swap(Journal{Old: exeName + ".old-5", New: exeName + ".new-6", NewSum: newSum}, in); !errors.Is(err, broken) {
+			t.Errorf("Swap = %v", err)
 		}
 		w.check(false)
 		if w.text(exeName) != "old" {
@@ -180,6 +181,12 @@ func TestANoteThatThisVersionDoesNotKnow(t *testing.T) {
 		if err := w.disk.CheckRoom(); err != nil {
 			t.Errorf("%s stands in the way of the next update: %v", name, err)
 		}
+		if w.disk.IsPending() {
+			t.Errorf("%s: an update is going on", name)
+		}
+		if _, _, err := w.disk.Run(Clean, Left{}); err != nil || !w.disk.IsClean() || w.text(exeName+".old-5") != "old" {
+			t.Errorf("%s: cleaning: %v, %s", name, err, w.names())
+		}
 	}
 }
 
@@ -229,7 +236,14 @@ func TestIsPending(t *testing.T) {
 			t.Errorf("%s: %v", state, got)
 		}
 	}
+	if w.disk.IsClean() {
+		t.Error("clean with a note")
+	}
 	if err := os.Remove(w.at(exeName + ".update")); err != nil || w.disk.IsPending() || !w.disk.IsClean() {
 		t.Errorf("without a note: %v, %v", err, w.disk.IsPending())
+	}
+	w.put(exeName+".update", "someone's list")
+	if !w.disk.IsClean() {
+		t.Error("a file of someone else counts as a note")
 	}
 }

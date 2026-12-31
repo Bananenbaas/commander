@@ -23,6 +23,7 @@ type Disk struct {
 	Logf func(string, ...any)
 
 	link            func(from, to string) error
+	replace         func(h *Held, to string) error
 	between         func()
 	noLinks         bool
 	pause, patience time.Duration
@@ -32,7 +33,7 @@ type Disk struct {
 func NewDisk(exe string, logf func(string, ...any)) *Disk {
 	return &Disk{
 		Exe: exe, Logf: logf,
-		link: os.Link, between: func() {},
+		link: os.Link, replace: (*Held).replace, between: func() {},
 		pause: 100 * time.Millisecond, patience: 5 * time.Second,
 	}
 }
@@ -57,16 +58,21 @@ func (d *Disk) LetGo() {
 
 func (d *Disk) IsPending() bool {
 	j, err := d.read()
-	return err != nil || j != nil && j.State != Up
+	return err != nil && !errors.Is(err, errUnknown) || j != nil && j.State != Up
 }
 
 func (d *Disk) IsClean() bool {
 	for _, suffix := range []string{journalSuffix, draftSuffix} {
-		if _, err := os.Lstat(d.Exe + suffix); !errors.Is(err, fs.ErrNotExist) {
+		_, isThere, err := d.ours(d.name() + suffix)
+		if isThere && !errors.Is(err, ErrInTheWay) {
 			return false
 		}
 	}
 	return true
+}
+
+func (d *Disk) Forget() error {
+	return errors.Join(d.discard(d.name()+draftSuffix), d.discard(d.name()+journalSuffix))
 }
 
 func (d *Disk) CheckRoom() error {
@@ -76,6 +82,14 @@ func (d *Disk) CheckRoom() error {
 		}
 	}
 	return nil
+}
+
+func (d *Disk) Hold(path, sum string) (held *Held, err error) {
+	err = d.patiently(func() (err error) {
+		held, err = Hold(path, sum)
+		return err
+	})
+	return held, err
 }
 
 func (d *Disk) Swap(j Journal, in *Held) error {
@@ -115,7 +129,11 @@ func (d *Disk) Run(m Moment, left Left) (Seen, Then, error) {
 			then = OnTrial
 		}
 	}
-	if m == Start && seen.Journal == nil {
+	switch {
+	case seen.Journal != nil:
+	case seen.IsUnknown && (m == Clean || m == Setup):
+		err = errors.Join(err, d.Forget())
+	case m == Start || m == Clean || m == Setup:
 		err = errors.Join(err, d.discard(d.name()+draftSuffix))
 	}
 	return seen, then, err
@@ -136,8 +154,11 @@ func (d *Disk) look(left Left) Seen {
 	s := Seen{NoLinks: d.noLinks}
 	j, err := d.read()
 	if err != nil {
-		d.Logf("the note of an update can't be read: %v", err)
-		return s
+		d.Logf("the note of an update can't be used: %v", err)
+		s.IsUnknown = errors.Is(err, errUnknown)
+		if !s.IsUnknown {
+			return s
+		}
 	}
 	if j != nil {
 		s.Exe = d.kind(d.name(), j)
@@ -164,14 +185,14 @@ func (d *Disk) spare() (string, error) {
 }
 
 func (d *Disk) earlier(left Left) *Journal {
-	oldSum, err := SumOf(d.at(left.Old))
+	oldSum, err := d.sum(left.Old)
 	if err != nil {
 		if !errors.Is(err, fs.ErrNotExist) {
 			d.Logf("the program of before an update can't be read: %v", err)
 		}
 		return nil
 	}
-	newSum, err := SumOf(d.Exe)
+	newSum, err := d.sum(d.name())
 	if err != nil {
 		d.Logf("Commander can't read its own program: %v", err)
 		return nil
@@ -188,12 +209,16 @@ func (d *Disk) earlier(left Left) *Journal {
 	return &Journal{State: Made, From: left.From, To: left.To, Old: left.Old, New: name, OldSum: oldSum, NewSum: newSum, Adopted: true}
 }
 
-func (d *Disk) kind(name string, j *Journal) Kind {
-	var sum string
-	err := d.patiently(func() (err error) {
+func (d *Disk) sum(name string) (sum string, err error) {
+	err = d.patiently(func() (err error) {
 		sum, err = SumOf(d.at(name))
 		return err
 	})
+	return sum, err
+}
+
+func (d *Disk) kind(name string, j *Journal) Kind {
+	sum, err := d.sum(name)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return None
@@ -219,10 +244,24 @@ func (d *Disk) do(steps []Step) error {
 			continue
 		}
 		err = fmt.Errorf("%s %s: %w", s.Do, s.From, err)
-		if i > 0 && steps[i-1].Do == Aside {
-			err = errors.Join(err, os.Rename(d.at(steps[i-1].To), d.Exe))
+		if i > 0 {
+			err = errors.Join(err, d.takeBack(steps[i-1], isBusy(err)))
 		}
 		return err
+	}
+	return nil
+}
+
+func (d *Disk) takeBack(s Step, isRefused bool) error {
+	switch {
+	case s.Do == Aside:
+		return os.Rename(d.at(s.To), d.Exe)
+	case s.Do == Link && isRefused:
+		if err := removed(os.Remove(d.at(s.To))); err != nil {
+			return err
+		}
+		d.Logf("a program with two names isn't replaced here either")
+		return errNoLinks
 	}
 	return nil
 }
@@ -256,7 +295,7 @@ func (d *Disk) step(s Step) error {
 	case Delete:
 		return d.delete(s)
 	case Drop:
-		if err := errors.Join(d.discard(d.name()+draftSuffix), d.discard(d.name()+journalSuffix)); err != nil {
+		if err := d.Forget(); err != nil {
 			return err
 		}
 		d.Logf("removed the note about the update")
@@ -274,7 +313,7 @@ func (d *Disk) put(s Step) error {
 			}
 			d.held = held
 		}
-		return d.held.move(d.at(s.To), true)
+		return d.replace(d.held, d.at(s.To))
 	})
 }
 

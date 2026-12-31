@@ -4,6 +4,7 @@ package main
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"unicode/utf16"
 
@@ -68,7 +69,10 @@ var errNoFolder = errors.New("no configuration folder")
 
 var errBadArgs = errors.New("unusable arguments")
 
-const restartedFlag = "--restarted"
+const (
+	restartedFlag = "--restarted"
+	updatedFlag   = "--updated-from"
+)
 
 const tooManyArgsText = usageText + "\n\nPut a folder path that has spaces in quotes, for example:\n" +
 	`commander.exe "D:\My KB7 config"`
@@ -103,7 +107,7 @@ func parseStart(args []string, portable string, saved func() (string, error)) (s
 				return startArgs{window: true, dir: portable, portable: true}, nil
 			}
 			return startArgs{window: true}, nil
-		case a == "--updated-from":
+		case a == updatedFlag:
 			if i+1 >= len(args) || st.updatedFrom != "" {
 				return startArgs{}, errBadArgs
 			}
@@ -149,6 +153,14 @@ func parseStart(args []string, portable string, saved func() (string, error)) (s
 	}
 	st.dir = dir
 	return st, nil
+}
+
+func withoutUpdatedFrom(args []string) []string {
+	i := slices.Index(args, updatedFlag)
+	if i < 0 {
+		return args
+	}
+	return slices.Delete(slices.Clone(args), i, min(i+2, len(args)))
 }
 
 func heldMessage(err error) (msg string, ok bool) {

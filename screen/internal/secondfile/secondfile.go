@@ -4,10 +4,8 @@ package secondfile
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -15,7 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/Bananenbaas/commander/screen/internal/plugin"
+	"github.com/Bananenbaas/commander/screen/internal/ownfiles"
 	"github.com/Bananenbaas/commander/screen/internal/update"
 )
 
@@ -38,17 +36,19 @@ type Options struct {
 	Version string
 	Built   string
 	Client  Client
-	Lock    func() bool
-	Unlock  func()
+	Lock    func() (unlock func(), err error)
 	Logf    func(string, ...any)
 }
+
+var ErrBusy = errors.New("an update or a download is busy")
 
 type File struct {
 	o             Options
 	own           update.Second
 	askedByItself atomic.Bool
 
-	rename                  func(from, to string) error
+	aside                   func(from, to string) error
+	promote                 func(h *ownfiles.Held, to string) error
 	pause, patience         time.Duration
 	fetchLimit, updateLimit time.Duration
 }
@@ -56,10 +56,15 @@ type File struct {
 func New(o Options) *File {
 	if o.Lock == nil {
 		var mu sync.Mutex
-		o.Lock, o.Unlock = mu.TryLock, mu.Unlock
+		o.Lock = func() (func(), error) {
+			if !mu.TryLock() {
+				return nil, ErrBusy
+			}
+			return mu.Unlock, nil
+		}
 	}
 	f := &File{
-		o: o, rename: os.Rename,
+		o: o, aside: os.Rename, promote: (*ownfiles.Held).MoveToFree,
 		pause: 250 * time.Millisecond, patience: 5 * time.Second,
 		fetchLimit: 5 * time.Minute, updateLimit: time.Minute,
 	}
@@ -83,7 +88,7 @@ func (f *File) Program() (path, sum string, ok bool) {
 	if !f.usable() {
 		return "", "", false
 	}
-	return f.path(f.own.Name), hex.EncodeToString(f.own.Sum[:]), true
+	return f.path(f.own.Name), sumText(f.own), true
 }
 
 func (f *File) Look() State {
@@ -93,31 +98,30 @@ func (f *File) Look() State {
 	case f.o.Exe == "":
 		return Unreadable
 	}
-	state, err := lookAt(f.path(f.own.Name), f.own.Sum)
+	state, err := lookAt(f.path(f.own.Name), sumText(f.own))
 	if err != nil {
 		f.o.Logf("%s can't be read: %v", f.own.Name, err)
 	}
 	return state
 }
 
-func lookAt(path string, sum [sha256.Size]byte) (State, error) {
-	fi, err := os.Stat(path)
+func sumText(s update.Second) string { return hex.EncodeToString(s.Sum[:]) }
+
+func lookAt(path, sum string) (State, error) {
+	fi, err := os.Lstat(path)
 	if err != nil {
 		return whyNot(err)
 	}
 	if !fi.Mode().IsRegular() || fi.Size() > update.MaxSecondSize {
 		return Other, nil
 	}
-	held, err := plugin.OpenHeld(path)
-	if err != nil {
+	got, err := ownfiles.SumOf(path)
+	switch {
+	case ownfiles.IsOther(err):
+		return Other, nil
+	case err != nil:
 		return whyNot(err)
-	}
-	defer held.Close()
-	h := sha256.New()
-	if _, err := io.Copy(h, io.LimitReader(held, update.MaxSecondSize+1)); err != nil {
-		return Unreadable, err
-	}
-	if [sha256.Size]byte(h.Sum(nil)) != sum {
+	case got != sum:
 		return Other, nil
 	}
 	return Ready, nil
@@ -139,7 +143,7 @@ func (f *File) Keep() {
 	if state != Ready {
 		return
 	}
-	if err := f.note(f.path(f.own.Name)); err != nil {
+	if err := f.note(f.path(f.own.Name), sumText(f.own)); err != nil {
 		f.o.Logf("%s is not noted: %v", f.own.Name, err)
 	}
 }

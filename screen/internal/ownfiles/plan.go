@@ -18,6 +18,7 @@ type Seen struct {
 	Journal       *Journal
 	Exe, Old, New Kind
 	NoLinks       bool
+	IsUnknown     bool
 	Spare         string
 }
 
@@ -29,6 +30,7 @@ const (
 	Start  Moment = "start"
 	Ready  Moment = "ready"
 	Died   Moment = "died"
+	Clean  Moment = "clean"
 	Setup  Moment = "setup"
 )
 
@@ -85,6 +87,8 @@ func Plan(m Moment, s Seen, exe string) ([]Step, Then) {
 		return nil, GoOn
 	case s.Exe != New, j.State == Up, s.Old == None, s.Old == Other:
 		return cleaning(j), GoOn
+	case m == Clean:
+		return nil, GoOn
 	case m == Start && j.State == Made:
 		return []Step{writing(j, Tried)}, OnTrial
 	case s.Old == Unread:

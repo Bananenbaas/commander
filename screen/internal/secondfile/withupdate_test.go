@@ -6,7 +6,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -93,9 +92,7 @@ func TestASecondFileOfAnUpdateThatFails(t *testing.T) {
 		"not there":    func(_ *testing.T, b *bench) { delete(b.github.files, newPath) },
 		"another file": func(_ *testing.T, b *bench) { b.github.put(newPath, "evil") },
 		"no place": func(_ *testing.T, b *bench) {
-			b.rename = func(from, to string) error {
-				return &os.LinkError{Op: "rename", Old: from, New: to, Err: os.ErrPermission}
-			}
+			b.promote = refuses
 		},
 		"no settings": func(t *testing.T, _ *bench) { breakSettings(t) },
 		"too slow": func(_ *testing.T, b *bench) {
@@ -138,13 +135,13 @@ func TestAnUpdateKeepsAFileOfSomeoneElse(t *testing.T) {
 	b := newBench(t)
 	b.write(t, newName, "mine")
 	b.WithUpdate(t.Context(), nextTag, sums(newName, newData))
-	b.holds(t, map[string]string{newName: newData, newName + ".old": "mine"})
+	b.holds(t, map[string]string{newName: newData, newName + ".old-n": "mine"})
 	noted(t, b.at(newName))
 }
 
-func TestAnUpdateReplacesTheRestOfAnEarlierOne(t *testing.T) {
+func TestAnUpdateSetsAsideAWrongFile(t *testing.T) {
 	b := newBench(t)
 	note(t, b.write(t, newName, "half"))
 	b.WithUpdate(t.Context(), nextTag, sums(newName, newData))
-	b.holds(t, map[string]string{newName: newData})
+	b.holds(t, map[string]string{newName: newData, newName + ".old-n": "half"})
 }

@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -20,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/ownfiles"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 	"github.com/Bananenbaas/commander/screen/internal/update"
@@ -106,10 +108,42 @@ func newTestUpdater(t *testing.T, current string, rels []update.Release, relErr 
 			defer f.mu.Unlock()
 			f.logs = append(f.logs, fmt.Sprintf(format, args...))
 		},
-		start: func(string, []string) error { return errors.New("no starter in this test") },
+		start: starts(func(string, []string) error { return errors.New("no starter in this test") }),
 		files: memUpdateFiles(),
 	}
+	t.Cleanup(func() {
+		u.release()
+		if u.disk != nil {
+			u.disk.LetGo()
+		}
+	})
 	return u, f
+}
+
+func starts(f func(exe string, args []string) error) starter {
+	return func(exe string, args []string, _ *os.File) (<-chan string, error) { return nil, f(exe, args) }
+}
+
+func besideExe(t *testing.T, exe string) map[string]string {
+	t.Helper()
+	entries, err := os.ReadDir(filepath.Dir(exe))
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := map[string]string{}
+	for _, e := range entries {
+		if name := e.Name(); name != filepath.Base(exe) && !e.IsDir() && !strings.HasSuffix(name, ".lock") {
+			found[numbered.ReplaceAllString(strings.TrimPrefix(name, filepath.Base(exe)), "$1-n")] = read(t, beside(exe, name))
+		}
+	}
+	return found
+}
+
+var numbered = regexp.MustCompile(`(\.(?:new|old))-\d+$`)
+
+func isOnlyExe(t *testing.T, exe, content string) bool {
+	t.Helper()
+	return read(t, exe) == content && len(besideExe(t, exe)) == 0
 }
 
 func TestManualCheckDev(t *testing.T) {
@@ -330,7 +364,7 @@ func TestInstallDeclined(t *testing.T) {
 	if rel, ok := u.offered(); !ok || rel.Tag != "v0.1.0-beta.2" {
 		t.Error("declining dropped the offer")
 	}
-	if read(t, u.exe) != "old" || exists(u.exe+".new") || exists(u.exe+".old") {
+	if !isOnlyExe(t, u.exe, "old") {
 		t.Error("declined install touched the files")
 	}
 }
@@ -379,9 +413,6 @@ func TestInstallNotWritable(t *testing.T) {
 	if f.download != 0 {
 		t.Error("download called")
 	}
-	if exists(u.exe + ".new") {
-		t.Error(".new exists")
-	}
 	n := f.notified()
 	if len(n) != 1 || !strings.Contains(n[0].text, "Move Commander") {
 		t.Errorf("notified %v, want a note that says to move Commander", n)
@@ -399,7 +430,7 @@ func TestInstallDownloadFails(t *testing.T) {
 	if err == nil || restart != nil {
 		t.Fatalf("install with a failing download = %v, %v", restart != nil, err)
 	}
-	if exists(u.exe+".new") || exists(u.exe+".old") || read(t, u.exe) != "old" {
+	if !isOnlyExe(t, u.exe, "old") {
 		t.Error("a failed download changed the files")
 	}
 	n := f.notified()
@@ -459,17 +490,14 @@ func TestInstallSaysTheCauseInPlainWords(t *testing.T) {
 
 func TestInstallWithAFileInTheWay(t *testing.T) {
 	u, f := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
-	old := u.exe + oldSuffix
-	if err := os.MkdirAll(filepath.Join(old, "kept"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := u.files.save("", old); err != nil {
-		t.Fatal(err)
-	}
+	write(t, u.exe+".update", "a list of someone")
 	const want = "A file from an earlier update is in the way. " + logReason
 	_, err := u.install(context.Background(), beta2())
 	if n := f.notified(); err == nil || err.Error() != want || len(n) != 1 || n[0].text != want {
 		t.Errorf("install = %v, notified %v, want %q", err, n, want)
+	}
+	if read(t, u.exe+".update") != "a list of someone" {
+		t.Error("the file in the way changed")
 	}
 }
 
@@ -535,7 +563,7 @@ func TestInstallCanceledAfterDownload(t *testing.T) {
 	if !errors.Is(err, context.Canceled) || restart != nil || err.Error() != logReason {
 		t.Fatalf("install = %v, %v", restart != nil, err)
 	}
-	if read(t, u.exe) != "old" || exists(u.exe+".new") || exists(u.exe+".old") {
+	if !isOnlyExe(t, u.exe, "old") {
 		t.Error("a canceled install touched the files")
 	}
 	u.waitSwap()
@@ -561,13 +589,13 @@ func TestInstallNotesItsFiles(t *testing.T) {
 	if restart, err := u.install(context.Background(), beta2()); err != nil || restart == nil {
 		t.Fatalf("install = %v, %v", restart != nil, err)
 	}
-	if newDuring != u.exe+".new" || oldDuring != u.exe+".old-2" {
+	if !madeByUpdate(u.exe, newDuring, newSuffix) || !madeByUpdate(u.exe, oldDuring, oldSuffix) || newDuring == stale || oldDuring == u.exe+".old" {
 		t.Errorf("noted before the download: %q, %q", newDuring, oldDuring)
 	}
 	if exists(stale) {
 		t.Error("the file of an earlier update stays")
 	}
-	if read(t, u.exe+".old-2") != "old" {
+	if read(t, oldDuring) != "old" || read(t, u.exe+".old") != "mine" {
 		t.Error("the old program is not where it was noted")
 	}
 }
@@ -598,8 +626,9 @@ func TestFailedInstallLeavesNoNote(t *testing.T) {
 
 func TestFailedInstallNotesADownloadThatStays(t *testing.T) {
 	u, f := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
-	left := u.exe + ".new"
+	left := ""
 	u.download = func(_ context.Context, _ update.Release, dst string) (update.Downloaded, error) {
+		left = dst
 		if err := os.Mkdir(dst, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -618,7 +647,10 @@ func TestFailedInstallNotesADownloadThatStays(t *testing.T) {
 	if err := os.Remove(filepath.Join(left, "holds it")); err != nil {
 		t.Fatal(err)
 	}
-	u.files.clean(u.exe, false, t.Logf)
+	o := newOwnProgram(u.exe, u.files, t.Logf)
+	if then := o.start(""); then != ownfiles.GoOn || !o.settle(t.Context(), nil) {
+		t.Errorf("the next start: %s", then)
+	}
 	if n, _, _ := u.files.load(); exists(left) || n != "" {
 		t.Errorf("after the next start: exists %v, noted %q", exists(left), n)
 	}
@@ -633,8 +665,8 @@ func TestFailedInstallRemovesAHalfDownload(t *testing.T) {
 	if _, err := u.install(context.Background(), beta2()); err == nil {
 		t.Fatal("installed")
 	}
-	if n, _, _ := u.files.load(); exists(u.exe+".new") || n != "" {
-		t.Errorf("exists %v, noted %q", exists(u.exe+".new"), n)
+	if n, _, _ := u.files.load(); !isOnlyExe(t, u.exe, "old") || n != "" {
+		t.Errorf("there is %q, noted %q", besideExe(t, u.exe), n)
 	}
 }
 
@@ -648,8 +680,8 @@ func TestFailedInstallKeepsAFileThatCameInBetween(t *testing.T) {
 	if _, err := u.install(context.Background(), beta2()); err == nil {
 		t.Fatal("installed")
 	}
-	if n, _, _ := u.files.load(); !exists(u.exe+".new") || n != "" {
-		t.Errorf("exists %v, noted %q", exists(u.exe+".new"), n)
+	if n, _, _ := u.files.load(); besideExe(t, u.exe)[".new-n"] != "mine" || n != "" {
+		t.Errorf("there is %q, noted %q", besideExe(t, u.exe), n)
 	}
 }
 
@@ -676,8 +708,8 @@ func TestInstallSwaps(t *testing.T) {
 	if err != nil || restart == nil {
 		t.Fatalf("install = %v, %v", restart != nil, err)
 	}
-	if read(t, u.exe) != "new" || read(t, u.exe+".old") != "old" || exists(u.exe+".new") {
-		t.Fatalf("after install: exe %q, .old %q", read(t, u.exe), read(t, u.exe+".old"))
+	if b := besideExe(t, u.exe); read(t, u.exe) != "new" || b[".old-n"] != "old" || b[".new-n"] != "" {
+		t.Fatalf("after install: exe %q, and beside it %q", read(t, u.exe), b)
 	}
 	if _, ok := u.offered(); ok {
 		t.Error("an installed update is still offered")
@@ -688,13 +720,13 @@ func TestInstallSwaps(t *testing.T) {
 	}
 
 	var calls [][]string
-	u.start = func(exe string, args []string) error {
+	u.start = starts(func(exe string, args []string) error {
 		if exe != u.exe {
 			t.Errorf("started %q, want %q", exe, u.exe)
 		}
 		calls = append(calls, args)
 		return errors.New("cannot start")
-	}
+	})
 	if err := restart(); err == nil {
 		t.Error("restart with a failing starter did not fail")
 	}
@@ -702,28 +734,8 @@ func TestInstallSwaps(t *testing.T) {
 	if !reflect.DeepEqual(calls, want) {
 		t.Errorf("starts %q, want %q", calls, want)
 	}
-	if read(t, u.exe) != "old" || exists(u.exe+".old") {
-		t.Errorf("after the failed restart: exe %q, .old exists %v", read(t, u.exe), exists(u.exe+".old"))
-	}
-}
-
-func TestRestartRefusesAReplacedProgram(t *testing.T) {
-	u, _ := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
-	restart, err := u.install(context.Background(), beta2())
-	if err != nil || restart == nil {
-		t.Fatalf("install = %v, %v", restart != nil, err)
-	}
-	write(t, u.exe, "someone else's")
-	var started []string
-	u.start = func(exe string, _ []string) error {
-		started = append(started, read(t, exe))
-		return nil
-	}
-	if err := restart(); err == nil || !errors.Is(err, errNotChecked) {
-		t.Errorf("restart = %v, want %v", err, errNotChecked)
-	}
-	if !slices.Equal(started, []string{"old"}) {
-		t.Errorf("started %q, want the old program alone", started)
+	if b := besideExe(t, u.exe); read(t, u.exe) != "old" || b[".old-n"] != "" {
+		t.Errorf("after the failed restart: exe %q, and beside it %q", read(t, u.exe), b)
 	}
 }
 
@@ -736,11 +748,22 @@ func TestRestartHoldsTheProgram(t *testing.T) {
 	if err != nil || restart == nil {
 		t.Fatalf("install = %v, %v", restart != nil, err)
 	}
-	u.start = func(exe string, _ []string) error {
-		if os.WriteFile(exe, []byte("x"), 0o644) == nil || os.Rename(exe, exe+".aside") == nil || os.Remove(exe) == nil {
+	isChanged := func() bool {
+		return os.WriteFile(u.exe, []byte("x"), 0o644) == nil || os.Rename(u.exe, u.exe+".aside") == nil || os.Remove(u.exe) == nil
+	}
+	if isChanged() {
+		t.Error("the program could be changed before it was started")
+	}
+	u.start = func(exe string, _ []string, image *os.File) (<-chan string, error) {
+		if isChanged() {
 			t.Error("the program could be changed while it was started")
 		}
-		return nil
+		got, err := image.Stat()
+		want, werr := os.Stat(exe)
+		if err != nil || werr != nil || !os.SameFile(got, want) {
+			t.Errorf("another file is held than the one that starts: %v, %v", err, werr)
+		}
+		return nil, nil
 	}
 	if err := restart(); err != nil {
 		t.Fatal(err)
@@ -749,7 +772,6 @@ func TestRestartHoldsTheProgram(t *testing.T) {
 		t.Errorf("the program is still held after the start: %v", err)
 	}
 }
-
 func TestRestartStartsNew(t *testing.T) {
 	u, _ := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
 	restart, err := u.install(context.Background(), beta2())
@@ -757,10 +779,10 @@ func TestRestartStartsNew(t *testing.T) {
 		t.Fatalf("install = %v, %v", restart != nil, err)
 	}
 	var calls [][]string
-	u.start = func(_ string, args []string) error {
+	u.start = starts(func(_ string, args []string) error {
 		calls = append(calls, args)
 		return nil
-	}
+	})
 	if err := restart(); err != nil {
 		t.Fatal(err)
 	}
@@ -768,49 +790,8 @@ func TestRestartStartsNew(t *testing.T) {
 	if !reflect.DeepEqual(calls, want) {
 		t.Errorf("starts %q, want %q", calls, want)
 	}
-	if read(t, u.exe) != "new" || read(t, u.exe+".old") != "old" {
+	if read(t, u.exe) != "new" || besideExe(t, u.exe)[".old-n"] != "old" {
 		t.Error("a good restart undid the swap")
-	}
-}
-
-func TestRestartWritesTheAppsList(t *testing.T) {
-	u, f := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
-	var tags []string
-	u.appsList = func(tag string) (bool, error) {
-		tags = append(tags, tag)
-		return true, errors.New("access denied")
-	}
-	restart, err := u.install(context.Background(), beta2())
-	if err != nil || restart == nil {
-		t.Fatalf("install = %v, %v", restart != nil, err)
-	}
-	if len(tags) != 0 {
-		t.Fatalf("apps list written before the restart: %q", tags)
-	}
-	u.start = func(string, []string) error { return errors.New("cannot start") }
-	restart()
-	if len(tags) != 0 {
-		t.Fatalf("apps list written for a restart that failed: %q", tags)
-	}
-
-	u, f = newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
-	u.appsList = func(tag string) (bool, error) {
-		tags = append(tags, tag)
-		return true, errors.New("access denied")
-	}
-	restart, _ = u.install(context.Background(), beta2())
-	u.start = func(string, []string) error { return nil }
-	if err := restart(); err != nil {
-		t.Fatalf("restart = %v; the apps list must not fail it", err)
-	}
-	if len(tags) != 1 || tags[0] != "v0.1.0-beta.2" {
-		t.Errorf("apps list written with %q", tags)
-	}
-	f.mu.Lock()
-	logs := strings.Join(f.logs, "\n")
-	f.mu.Unlock()
-	if !strings.Contains(logs, "access denied") {
-		t.Errorf("the failure was not logged:\n%s", logs)
 	}
 }
 
@@ -826,7 +807,7 @@ func TestPortableRestartsOnItsFolder(t *testing.T) {
 		t.Fatalf("install = %v, %v", restart != nil, err)
 	}
 	var args []string
-	u.start = func(_ string, a []string) error { args = a; return nil }
+	u.start = starts(func(_ string, a []string) error { args = a; return nil })
 	if err := restart(); err != nil {
 		t.Fatal(err)
 	}

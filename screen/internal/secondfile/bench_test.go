@@ -17,6 +17,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -24,6 +25,7 @@ import (
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
+	"github.com/Bananenbaas/commander/screen/internal/ownfiles"
 	"github.com/Bananenbaas/commander/screen/internal/update"
 )
 
@@ -129,6 +131,23 @@ type bench struct {
 	client *update.Client
 	log    *lines
 	locked sync.Mutex
+
+	refused error
+}
+
+var numbered = regexp.MustCompile(`(\.(?:new|old))-\d+$`)
+
+func refuses(h *ownfiles.Held, to string) error {
+	return &os.LinkError{Op: "rename", Old: h.Path(), New: to, Err: os.ErrPermission}
+}
+
+func (b *bench) afterPromotion(do func()) {
+	b.promote = func(h *ownfiles.Held, to string) error {
+		err := h.MoveToFree(to)
+		h.Close()
+		do()
+		return err
+	}
 }
 
 func built(version, content string) string {
@@ -140,7 +159,16 @@ func (b *bench) start(version, text string) *File {
 	b.client = &update.Client{HTTP: b.github.client(), UserAgent: "Commander/" + version, Logf: b.log.add}
 	f := New(Options{
 		Exe: filepath.Join(b.dir, "commander.exe"), Version: version, Built: text,
-		Client: b.client, Lock: b.locked.TryLock, Unlock: b.locked.Unlock, Logf: b.log.add,
+		Client: b.client, Logf: b.log.add,
+		Lock: func() (func(), error) {
+			if b.refused != nil {
+				return nil, b.refused
+			}
+			if !b.locked.TryLock() {
+				return nil, ErrBusy
+			}
+			return b.locked.Unlock, nil
+		},
 	})
 	f.pause, f.patience = time.Millisecond, 100*time.Millisecond
 	return f
@@ -183,7 +211,7 @@ func (b *bench) holds(t *testing.T, want map[string]string) {
 		if err != nil {
 			data = []byte("unreadable")
 		}
-		got[e.Name()] = string(data)
+		got[numbered.ReplaceAllString(e.Name(), "$1-n")] = string(data)
 	}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("the folder holds %q, want %q", got, want)
@@ -192,14 +220,30 @@ func (b *bench) holds(t *testing.T, want map[string]string) {
 
 func note(t *testing.T, paths ...string) {
 	t.Helper()
-	if err := appdata.ChangeDevicesFiles(func([]string) []string { return paths }); err != nil {
+	var notes []appdata.DevicesFile
+	for _, path := range paths {
+		n := appdata.DevicesFile{Path: path}
+		if !isDownload(filepath.Base(path)) {
+			n.Sum, _ = ownfiles.SumOf(path)
+		}
+		notes = append(notes, n)
+	}
+	if err := appdata.ChangeDevicesFiles(func([]appdata.DevicesFile) []appdata.DevicesFile { return notes }); err != nil {
 		t.Fatal(err)
 	}
 }
 
+func notedPaths() (paths []string, err error) {
+	notes, err := appdata.LoadDevicesFiles()
+	for _, n := range notes {
+		paths = append(paths, n.Path)
+	}
+	return paths, err
+}
+
 func noted(t *testing.T, want ...string) {
 	t.Helper()
-	if got, err := appdata.LoadDevicesFiles(); err != nil || !slices.Equal(got, want) {
+	if got, err := notedPaths(); err != nil || !slices.Equal(got, want) {
 		t.Errorf("noted %q, %v, want %q", got, err, want)
 	}
 }

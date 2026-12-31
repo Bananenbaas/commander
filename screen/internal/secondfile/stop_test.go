@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/ownfiles"
 	"github.com/Bananenbaas/commander/screen/internal/update"
 )
 
@@ -64,9 +65,15 @@ func stopped() int {
 	f := b.startOwn()
 	f.o.Logf = func(string, ...any) { at() }
 	f.o.Client = afterIt{b.client, at}
-	f.rename = func(from, to string) error {
+	f.aside = func(from, to string) error {
 		at()
 		err := os.Rename(from, to)
+		at()
+		return err
+	}
+	f.promote = func(h *ownfiles.Held, to string) error {
+		at()
+		err := h.MoveToFree(to)
 		at()
 		return err
 	}
@@ -132,13 +139,13 @@ func TestBrokenOffAtEveryStep(t *testing.T) {
 		steps        int
 		isOwnLasting bool
 	}{
-		"a download that was missing":           {what: "fetch", steps: 6},
-		"a download over a file of someone":     {what: "fetch", own: "mine", steps: 9},
-		"a download over the rest of another":   {what: "fetch", own: "half", areOurs: true, steps: 6},
-		"an update":                             {what: "update", own: ownData, areOurs: true, steps: 7, isOwnLasting: true},
-		"an update over a file of someone":      {what: "update", own: ownData, next: "mine", steps: 10, isOwnLasting: true},
-		"an update over the rest of an earlier": {what: "update", own: ownData, next: "half", areOurs: true, steps: 7, isOwnLasting: true},
-		"a start":                               {what: "start", own: ownData, next: newData, areOurs: true, steps: 1, isOwnLasting: true},
+		"a download that was missing":         {what: "fetch", steps: 6},
+		"a download over a file of someone":   {what: "fetch", own: "mine", steps: 9},
+		"a download over a wrong file, noted": {what: "fetch", own: "half", areOurs: true, steps: 9},
+		"an update":                           {what: "update", own: ownData, areOurs: true, steps: 7, isOwnLasting: true},
+		"an update over a file of someone":    {what: "update", own: ownData, next: "mine", steps: 10, isOwnLasting: true},
+		"an update over a wrong file, noted":  {what: "update", own: ownData, next: "half", areOurs: true, steps: 10, isOwnLasting: true},
+		"a start":                             {what: "start", own: ownData, next: newData, areOurs: true, steps: 1, isOwnLasting: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			for n := 1; ; n++ {

@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -47,7 +48,10 @@ type Journal struct {
 	Adopted bool   `json:"adopted,omitempty"`
 }
 
-var ErrInTheWay = errors.New("Commander didn't make this file")
+var (
+	ErrInTheWay = errors.New("Commander didn't make this file")
+	errUnknown  = errors.New("it says nothing that this Commander knows")
+)
 
 func isSum(text string) bool {
 	b, err := hex.DecodeString(text)
@@ -97,8 +101,7 @@ func (d *Disk) read() (*Journal, error) {
 	}
 	var j Journal
 	if err := json.Unmarshal(content, &j); err != nil || !j.isGood(d.name()) {
-		d.Logf("the note of an update says nothing that this Commander knows: %q", content)
-		return nil, nil
+		return nil, fmt.Errorf("%w: %q", errUnknown, content)
 	}
 	return &j, nil
 }

@@ -4,33 +4,56 @@ package appdata
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 )
 
-const betweenPaths = "|"
+const (
+	betweenPaths = "|"
+	beforeSum    = "*"
+)
 
-func splitPaths(text string) []string {
+type DevicesFile struct{ Path, Sum string }
+
+func readDevicesFiles(text string) []DevicesFile {
 	if text == "" {
 		return nil
 	}
-	return strings.Split(text, betweenPaths)
+	var all []DevicesFile
+	for _, note := range strings.Split(text, betweenPaths) {
+		path, sum, _ := strings.Cut(note, beforeSum)
+		all = append(all, DevicesFile{path, sum})
+	}
+	return all
 }
 
-func LoadDevicesFiles() ([]string, error) {
+func (f DevicesFile) note() string {
+	if f.Sum == "" {
+		return f.Path
+	}
+	return f.Path + beforeSum + f.Sum
+}
+
+func (f DevicesFile) canBeNoted() bool {
+	return f.Path != "" && !strings.ContainsAny(f.Path+f.Sum, betweenPaths+beforeSum)
+}
+
+func LoadDevicesFiles() ([]DevicesFile, error) {
 	s, _, err := load()
-	return splitPaths(s.DevicesFiles), err
+	return readDevicesFiles(s.DevicesFiles), err
 }
 
-func ChangeDevicesFiles(change func(now []string) []string) error {
+func ChangeDevicesFiles(change func(now []DevicesFile) []DevicesFile) error {
 	var refused error
 	err := updateIf(func(s *settings) bool {
-		paths := change(splitPaths(s.DevicesFiles))
-		if i := slices.IndexFunc(paths, func(p string) bool { return p == "" || strings.Contains(p, betweenPaths) }); i >= 0 {
-			refused = fmt.Errorf("the path %q can't be noted", paths[i])
-			return false
+		var notes []string
+		for _, f := range change(readDevicesFiles(s.DevicesFiles)) {
+			if !f.canBeNoted() {
+				refused = fmt.Errorf("the path %q can't be noted", f.Path)
+				return false
+			}
+			notes = append(notes, f.note())
 		}
-		text := strings.Join(paths, betweenPaths)
+		text := strings.Join(notes, betweenPaths)
 		isDifferent := text != s.DevicesFiles
 		s.DevicesFiles = text
 		return isDifferent

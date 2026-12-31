@@ -4,16 +4,18 @@ package secondfile
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/appdata"
+	"github.com/Bananenbaas/commander/screen/internal/ownfiles"
 	"github.com/Bananenbaas/commander/screen/internal/update"
 )
 
@@ -29,6 +31,9 @@ func TestFetch(t *testing.T) {
 	}
 	b.holds(t, map[string]string{ownName: ownData})
 	noted(t, b.at(ownName))
+	if notes, _ := appdata.LoadDevicesFiles(); notes[0].Sum != sumText(b.own) {
+		t.Errorf("noted with the sum %q", notes[0].Sum)
+	}
 	if asked := b.github.requests(); !slices.Equal(asked, []string{"github.com" + ownPath}) || agent != "Commander/"+ownTag {
 		t.Errorf("asked for %q as %q", asked, agent)
 	}
@@ -60,26 +65,23 @@ func TestFetchThatFails(t *testing.T) {
 			b.File = b.startOwn()
 			b.dir = f
 		}, CantSave},
-		"no note": {func(t *testing.T, _ *bench) { breakSettings(t) }, CantSave},
+		"no folder to lock": {func(_ *testing.T, b *bench) { b.refused = os.ErrPermission }, CantSave},
+		"no note":           {func(t *testing.T, _ *bench) { breakSettings(t) }, CantSave},
 		"no place for it": {func(_ *testing.T, b *bench) {
-			b.rename = func(from, to string) error {
-				return &os.LinkError{Op: "rename", Old: from, New: to, Err: os.ErrPermission}
-			}
+			b.promote = refuses
 		}, CantSave},
 		"gone before it has its name": {func(_ *testing.T, b *bench) {
-			rename := b.rename
-			b.rename = func(from, to string) error { return errors.Join(os.Remove(from), rename(from, to)) }
+			b.o.Client = afterIt{b.client, func() {
+				for _, path := range b.downloads() {
+					os.Remove(path)
+				}
+			}}
 		}, Gone},
 		"gone right after it": {func(_ *testing.T, b *bench) {
-			rename := b.rename
-			b.rename = func(from, to string) error { return errors.Join(rename(from, to), os.Remove(to)) }
+			b.afterPromotion(func() { os.Remove(b.at(ownName)) })
 		}, Gone},
 		"another file right after it": {func(t *testing.T, b *bench) {
-			rename := b.rename
-			b.rename = func(from, to string) error {
-				defer b.write(t, ownName, "x")
-				return rename(from, to)
-			}
+			b.afterPromotion(func() { b.write(t, ownName, "x") })
 		}, Failed},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -88,13 +90,13 @@ func TestFetchThatFails(t *testing.T) {
 			if got := b.Fetch(t.Context()); got != c.want {
 				t.Errorf("Fetch = %q, want %q\n%s", got, c.want, b.log)
 			}
-			if name == "no note" && len(b.github.requests()) != 0 {
+			if strings.HasPrefix(name, "no note") && len(b.github.requests()) != 0 {
 				t.Error("downloaded without a note")
 			}
 			if len(b.log.all) == 0 {
 				t.Error("nothing in the log")
 			}
-			if isThere(b.at(ownName + ".new")) {
+			if len(b.downloads()) > 0 {
 				t.Error("the download stays")
 			}
 			if name != "no note" && !isThere(b.at(ownName)) && name != "gone right after it" {
@@ -187,7 +189,7 @@ func TestFetchInPlaceOfAWrongFile(t *testing.T) {
 	if got := b.Fetch(t.Context()); got != Fetched {
 		t.Errorf("Fetch = %q\n%s", got, b.log)
 	}
-	b.holds(t, map[string]string{ownName: ownData})
+	b.holds(t, map[string]string{ownName: ownData, ownName + ".old-n": "half"})
 	noted(t, b.at(ownName))
 }
 
@@ -199,7 +201,7 @@ func TestFetchKeepsAFileOfSomeoneElse(t *testing.T) {
 	if got := b.Fetch(t.Context()); got != Fetched {
 		t.Errorf("Fetch = %q\n%s", got, b.log)
 	}
-	b.holds(t, map[string]string{ownName: ownData, ownName + ".old": "mine too", ownName + ".old-2": "mine", ownName + ".new": "and mine"})
+	b.holds(t, map[string]string{ownName: ownData, ownName + ".old": "mine too", ownName + ".old-n": "mine", ownName + ".new": "and mine"})
 	noted(t, b.at(ownName))
 }
 
@@ -226,20 +228,20 @@ func (c beforeIt) DownloadSecond(ctx context.Context, tag string, s update.Secon
 
 func TestFetchKeepsAFileThatCameInBetween(t *testing.T) {
 	b := newBench(t)
-	b.o.Client = beforeIt{b.client, func(string) { b.write(t, ownName+".new", "mine") }}
+	b.o.Client = beforeIt{b.client, func(dst string) { b.write(t, filepath.Base(dst), "mine") }}
 	if got := b.Fetch(t.Context()); got != CantSave {
 		t.Errorf("Fetch = %q", got)
 	}
-	b.holds(t, map[string]string{ownName + ".new": "mine"})
+	b.holds(t, map[string]string{ownName + ".new-n": "mine"})
 	noted(t)
 }
 
 func TestARenameThatNeverWorksEndsInTime(t *testing.T) {
 	b := newBench(t)
 	tries := 0
-	b.rename = func(from, to string) error {
+	b.promote = func(h *ownfiles.Held, to string) error {
 		tries++
-		return &os.LinkError{Op: "rename", Old: from, New: to, Err: os.ErrPermission}
+		return refuses(h, to)
 	}
 	begin := time.Now()
 	if got := b.Fetch(t.Context()); got != CantSave || tries < 2 {
@@ -288,9 +290,9 @@ func TestTheRightFileThatCameDuringTheDownloadStays(t *testing.T) {
 				b.write(t, ownName, there)
 			}
 			b.o.Client = afterIt{b.client, func() { b.write(t, ownName, ownData) }}
-			b.rename = func(from, to string) error {
-				t.Errorf("%s became %s", from, to)
-				return os.Rename(from, to)
+			b.promote = func(h *ownfiles.Held, to string) error {
+				t.Errorf("%s became %s", h.Path(), to)
+				return h.MoveToFree(to)
 			}
 			if got := b.Fetch(t.Context()); got != Fetched {
 				t.Errorf("Fetch = %q\n%s", got, b.log)

@@ -63,8 +63,8 @@ func TestInstallerRemovesTheNotedSecondFiles(t *testing.T) {
 
 func TestInstallerCanReadTheNotedSecondFiles(t *testing.T) {
 	t.Setenv("APPDATA", t.TempDir())
-	files := []string{`D:\My games\commander-devices-0.5.0.exe`, `C:\Commander\commander-devices-0.6.0.exe.new`}
-	if err := appdata.ChangeDevicesFiles(func([]string) []string { return files }); err != nil {
+	files := []appdata.DevicesFile{{Path: `D:\My games\commander-devices-0.5.0.exe`, Sum: sumOf(oldProgram)}, {Path: `C:\Commander\commander-devices-0.6.0.exe.new-7`}}
+	if err := appdata.ChangeDevicesFiles(func([]appdata.DevicesFile) []appdata.DevicesFile { return files }); err != nil {
 		t.Fatal(err)
 	}
 	raw, err := os.ReadFile(filepath.Join(os.Getenv("APPDATA"), "Commander", "settings.toml"))
@@ -72,7 +72,7 @@ func TestInstallerCanReadTheNotedSecondFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	top, _, _ := strings.Cut("\n"+string(raw), "\n[")
-	want := "\ndevices_files = \"" + strings.ReplaceAll(strings.Join(files, "|"), `\`, `\\`) + "\"\n"
+	want := "\ndevices_files = \"" + strings.ReplaceAll(files[0].Path+"*"+files[0].Sum+"|"+files[1].Path, `\`, `\\`) + "\"\n"
 	if !strings.Contains(top+"\n", want) {
 		t.Errorf("the settings hold\n%s\nwithout %s before the first table", raw, want)
 	}

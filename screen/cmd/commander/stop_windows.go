@@ -71,11 +71,14 @@ func (c *commanderRun) waitForEnd() {
 }
 
 func (c *commanderRun) stopDevices() {
-	freeAfterStop(c.reg.Stop(module.StopWait), c.sup.FreeLocks, c.logf)
+	c.upd.hasLetGo = freeAfterStop(c.reg.Stop(module.StopWait), c.sup.FreeLocks, c.logf)
 	c.keys.Close()
 }
 
 func (c *commanderRun) stop() int {
+	if c.serveErr == nil {
+		c.own.ended()
+	}
 	c.win.stop()
 	c.stopDevices()
 	c.plugins.Close()
@@ -84,7 +87,9 @@ func (c *commanderRun) stop() int {
 	c.cancel()
 	<-c.tr.Done()
 
-	if restart := c.upd.pendingRestart(); restart != nil {
+	if restart := c.upd.pendingRestart(); restart != nil && c.sessionEnd.Load() {
+		c.logf("the new Commander starts the next time")
+	} else if restart != nil {
 		c.logf("starting the new Commander")
 		if err := restart(); err != nil {
 			c.logf("restart after the update: %v", err)

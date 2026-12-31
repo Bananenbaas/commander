@@ -6,19 +6,21 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math/rand/v2"
 	"os"
 	"strconv"
 	"strings"
 )
 
-const maxSpareNames = 1000
+const (
+	spareTries     = 1000
+	firstSpareName = 2
+	lastSpareName  = 65535
+)
 
 func SpareName(base string) (string, error) {
-	for n := 1; n <= maxSpareNames; n++ {
-		name := base
-		if n > 1 {
-			name = fmt.Sprintf("%s-%d", base, n)
-		}
+	for range spareTries {
+		name := fmt.Sprintf("%s-%d", base, firstSpareName+rand.IntN(lastSpareName-firstSpareName+1))
 		_, err := os.Lstat(name)
 		if errors.Is(err, fs.ErrNotExist) {
 			return name, nil
