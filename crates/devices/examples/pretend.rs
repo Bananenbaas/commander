@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use devices::{Ended, Program, RazerMaker, run};
+use devices::{Ended, FamilyMaker, Program, run};
 use family_razer::Models;
 use sim::razer::{TOYS, answered, keyboard, mouse, read_only_mouse};
 use sim::{Computer, Fault, Pretend};
@@ -142,7 +142,7 @@ fn main() -> Result<(), String> {
     let stage = Stage::new();
     let (devices, clock) = (stage.computer.devices(), stage.clone());
     let mut program = Program::new(move || Ok(devices.clone()))
-        .with_maker(RazerMaker::with(Models::made_up(TOYS)))
+        .with_maker(FamilyMaker::with(Models::made_up(TOYS)))
         .with_clock(move || clock.now());
     let mut arguments = env::args().skip(1);
     while let Some(argument) = arguments.next() {

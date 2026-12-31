@@ -5,15 +5,16 @@ use std::sync::Arc;
 use std::sync::mpsc::{SyncSender, channel, sync_channel};
 use std::time::{Duration, Instant};
 
-use family_razer::Models;
+use family::{Brand, Models};
+use family_razer::Razer;
 use hid::Devices;
 use wire::{End, Event, Fault, Line, Lines, Message, Report, Side, Subject, Thread};
 
 use crate::alone::{NotAlone, Take};
+use crate::family::FamilyMaker;
 use crate::hands::Hands;
 use crate::maker::Maker;
 use crate::outbox::{self, Outbox};
-use crate::razer::RazerMaker;
 use crate::router::Incoming;
 use crate::threads::start;
 
@@ -49,7 +50,7 @@ impl Program {
             clock: Arc::new(Instant::now),
             tick: TICK,
             echo: false,
-            makers: vec![Arc::new(RazerMaker::with(Models::built_in()))],
+            makers: vec![maker_of::<Razer>()],
         }
     }
 
@@ -75,6 +76,10 @@ impl Program {
         let clock = Arc::new(clock);
         Self { clock, ..self }
     }
+}
+
+fn maker_of<F: Brand>() -> Arc<dyn Maker> {
+    Arc::new(FamilyMaker::<F>::with(Models::built_in()))
 }
 
 pub fn run(

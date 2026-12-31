@@ -10,8 +10,8 @@ use std::sync::mpsc::{Receiver, channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use devices::{Ended, Program, RazerMaker, run};
-use family_razer::Models;
+use devices::{Ended, FamilyMaker, Program, run};
+use family_razer::{Models, Razer};
 use serde_json::Value;
 use sim::Computer;
 use sim::razer::TOYS;
@@ -100,8 +100,8 @@ pub fn values(from: PipeReader) -> Receiver<Value> {
     values
 }
 
-pub fn razer_toys() -> RazerMaker {
-    RazerMaker::with(Models::made_up(TOYS))
+pub fn razer_toys() -> FamilyMaker<Razer> {
+    FamilyMaker::with(Models::made_up(TOYS))
 }
 
 pub fn without_devices() -> Program {

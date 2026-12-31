@@ -6,6 +6,7 @@ version = 4
 name = "devices"
 version = "0.0.0"
 dependencies = [
+ "family",
  "family-razer",
  "hid",
  "model",

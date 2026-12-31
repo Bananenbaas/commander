@@ -3,8 +3,7 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use family_razer::packet::Color;
-use family_razer::{Group, Look, May, Models, NoSession, Razer, Session, Tell, Trouble, Wrong};
+use family::{Brand, Color, Group, Look, May, Models, NoSession, Session, Tell, Trouble};
 use hid::{Failure, InUse, Lease, NotOpened, SendError, Stop, of_the_maker};
 use model::{Collection, Description, Shape, UsbId, WrongFile};
 use wire::{
@@ -14,17 +13,16 @@ use wire::{
 
 use crate::maker::{Device, Halt, Life, Maker, Plugged, Until, Values, What};
 
-const NAME: &str = "razer";
 const FULL: u8 = 100;
 
-pub struct RazerMaker {
-    models: Result<Models, WrongFile>,
+pub struct FamilyMaker<F: Brand> {
+    models: Result<Models<F>, WrongFile>,
 }
 
-struct OnePlugged {
-    models: Models,
+struct OnePlugged<F: Brand> {
+    models: Models<F>,
     usb: UsbId,
-    model: Description<Razer>,
+    model: Description<F>,
     known: Arc<Mutex<Known>>,
 }
 
@@ -35,24 +33,24 @@ struct Known {
     no: Option<Halt>,
 }
 
-struct OneDevice {
-    models: Models,
+struct OneDevice<F: Brand> {
+    models: Models<F>,
     lease: Lease,
     lights: bool,
     known: Arc<Mutex<Known>>,
-    tell: Tell,
-    session: Option<May>,
+    tell: Tell<F::Wrong>,
+    session: Option<May<F>>,
 }
 
-impl RazerMaker {
-    pub fn with(models: Result<Models, WrongFile>) -> Self {
+impl<F: Brand> FamilyMaker<F> {
+    pub fn with(models: Result<Models<F>, WrongFile>) -> Self {
         Self { models }
     }
 }
 
-impl Maker for RazerMaker {
+impl<F: Brand> Maker for FamilyMaker<F> {
     fn name(&self) -> &'static str {
-        NAME
+        F::NAME
     }
 
     fn find(&self, usb: UsbId) -> Result<Option<Arc<dyn Plugged>>, String> {
@@ -71,7 +69,7 @@ impl Maker for RazerMaker {
     }
 }
 
-impl OnePlugged {
+impl<F: Brand> OnePlugged<F> {
     fn lights(&self) -> bool {
         self.model.groups.contains(&Group::ColorFrame)
     }
@@ -98,13 +96,13 @@ impl OnePlugged {
     }
 }
 
-impl Plugged for OnePlugged {
+impl<F: Brand> Plugged for OnePlugged<F> {
     fn about(&self) -> Found {
         let lights = self.lights();
         let program = of_the_maker(self.model.software);
         Found {
             key: self.model.id.clone(),
-            family: NAME.into(),
+            family: F::NAME.into(),
             maker: self.model.maker.clone(),
             name: self.model.name.clone(),
             kind: match self.model.shape {
@@ -188,12 +186,12 @@ fn look(zone: &ZoneWanted) -> Result<Look, String> {
     }
 }
 
-impl OneDevice {
+impl<F: Brand> OneDevice<F> {
     fn known(&self) -> MutexGuard<'_, Known> {
         self.known.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn opens(&self, stop: &Stop) -> Result<May, Halt> {
+    fn opens(&self, stop: &Stop) -> Result<May<F>, Halt> {
         if let Some(no) = self.known().no.clone() {
             return Err(no);
         }
@@ -205,7 +203,7 @@ impl OneDevice {
         if !self.lights && self.known().firmware.is_some() {
             return Ok(May::Read(session));
         }
-        let firmware = session.firmware().map_err(while_reading)?;
+        let firmware = session.firmware().map_err(while_reading::<F>)?;
         let may = session.unlock();
         let only_read = self.lights && matches!(may, May::Read(_));
         let mut known = self.known();
@@ -216,7 +214,7 @@ impl OneDevice {
     }
 }
 
-impl Device for OneDevice {
+impl<F: Brand> Device for OneDevice<F> {
     fn open(&mut self, stop: &Stop) -> Result<(), Halt> {
         self.close();
         let opened = self.opens(stop);
@@ -235,7 +233,7 @@ impl Device for OneDevice {
             Some(May::Write(session)) => session.look(),
             None => return Err(not_open()),
         };
-        looked.map_err(while_reading)
+        looked.map_err(while_reading::<F>)
     }
 
     fn show(&mut self, wanted: &Wanted) -> Result<(), Halt> {
@@ -246,7 +244,7 @@ impl Device for OneDevice {
             what: What::Refused(Vec::new(), Until::OtherSettings),
             why,
         })?;
-        session.show(&looks).map_err(while_coloring)
+        session.show(&looks).map_err(while_coloring::<F>)
     }
 
     fn save(&mut self, _: &Wanted) -> Result<Outcome, Halt> {
@@ -313,22 +311,22 @@ fn not_opened(why: NoSession) -> Halt {
     }
 }
 
-fn while_reading(trouble: Trouble) -> Halt {
-    with_the_device(&trouble).unwrap_or_else(|| {
+fn while_reading<F: Brand>(trouble: Trouble<F::Wrong>) -> Halt {
+    with_the_device::<F>(&trouble).unwrap_or_else(|| {
         let until = Until::PluggedInAgain;
         let what = What::Refused(vec![Reason::NotIdentified {}], until);
         halt(what, &format!("{trouble:?}"))
     })
 }
 
-fn while_coloring(trouble: Trouble) -> Halt {
-    with_the_device(&trouble).unwrap_or_else(|| {
+fn while_coloring<F: Brand>(trouble: Trouble<F::Wrong>) -> Halt {
+    with_the_device::<F>(&trouble).unwrap_or_else(|| {
         let what = What::Refused(Vec::new(), Until::OtherSettings);
         halt(what, &format!("{trouble:?}"))
     })
 }
 
-fn with_the_device(trouble: &Trouble) -> Option<Halt> {
+fn with_the_device<F: Brand>(trouble: &Trouble<F::Wrong>) -> Option<Halt> {
     let what = match trouble {
         Trouble::Send(SendError::InUse(who)) => return Some(held(who.clone())),
         Trouble::Send(SendError::Failed(Failure::Gone)) => What::Lost,
@@ -338,8 +336,8 @@ fn with_the_device(trouble: &Trouble) -> Option<Halt> {
             | SendError::CutShort
             | SendError::TooManyInputs
             | SendError::Failed(_),
-        )
-        | Trouble::Answer(Wrong::Busy) => What::Silent,
+        ) => What::Silent,
+        Trouble::Answer(no) if F::is_busy(*no) => What::Silent,
         Trouble::Send(SendError::Refused(_) | SendError::OtherLength | SendError::WaitTooLong)
         | Trouble::Answer(_)
         | Trouble::NoPart(_) => return None,
