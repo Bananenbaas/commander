@@ -13,6 +13,8 @@ use sim::razer::{busy, nothing_yet};
 use sim::{Early, Fault, Pretend, Until};
 
 const LONG: Duration = Duration::from_secs(5);
+const SHORT: Duration = Duration::from_millis(40);
+const HOUR: Duration = Duration::from_secs(3600);
 
 fn device() -> Pretend {
     let usb = UsbId {
@@ -148,6 +150,11 @@ fn reads<const N: usize>(device: &Pretend) -> [Vec<u8>; N] {
     [(); N].map(|()| does(&mut *handle, read.clone()).unwrap())
 }
 
+fn wait(time: Duration) {
+    let (_tell, told) = channel::<()>();
+    assert!(told.recv_timeout(time).is_err());
+}
+
 #[test]
 fn a_device_can_be_late_with_one_answer() {
     for (early, first) in [
@@ -173,19 +180,14 @@ fn a_device_can_be_late_with_one_answer() {
 #[test]
 fn a_device_can_be_late_with_every_answer() {
     let device = device();
-    let late = Duration::from_millis(40);
-    device.late(Until::Passed(late), Early::Says(|_| vec![0, 9]));
+    let early = Early::Says(|_| vec![0, 9]);
     for packet in [1, 2] {
-        let start = Instant::now();
+        device.late(Until::Passed(HOUR), early);
         asks(&device, packet);
-        let sent = Instant::now();
-        let mut early = 0;
-        while reads(&device) == [[0, 9]] {
-            assert!(sent.elapsed() < LONG);
-            early += 1;
-        }
-        assert!(early > 0 && start.elapsed() >= late);
-        assert_eq!(reads(&device), [[0, packet]]);
+        assert_eq!(reads(&device), [[0, 9], [0, 9]]);
+        device.late(Until::Passed(SHORT), early);
+        wait(SHORT);
+        assert_eq!(reads(&device), [[0, packet], [0, packet]]);
     }
     device.late(Until::Never, Early::AnswerBefore);
     asks(&device, 3);
