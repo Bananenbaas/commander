@@ -18,6 +18,8 @@ mod pipe;
 #[cfg(test)]
 mod tests;
 
+use model::UsbId;
+
 use crate::border::{Failure, Handle, Held, Listed, NotAlone, Place, Setting, System};
 
 pub(crate) struct ThisComputer;
@@ -29,8 +31,8 @@ impl ThisComputer {
 }
 
 impl System for ThisComputer {
-    fn list(&self) -> Result<Vec<Listed>, Failure> {
-        list::list()
+    fn list(&self, wanted: &[UsbId]) -> Result<Vec<Listed>, Failure> {
+        list::list(wanted)
     }
 
     fn open(&self, place: &Place) -> Result<Box<dyn Handle>, Failure> {

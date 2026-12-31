@@ -94,8 +94,8 @@ fn each_reply_comes_at_a_time_of_its_own_and_the_first_one_is_read_first() {
 fn a_device_can_have_no_interface() {
     let hub = hub();
     let interface = |hub: &Pretend| {
-        let listed = Computer::with(std::slice::from_ref(hub)).list().unwrap();
-        listed[0].interface
+        let devices = Computer::with(std::slice::from_ref(hub));
+        devices.list(&[HUB]).unwrap()[0].interface
     };
     assert_eq!(interface(&hub), Some(0));
     hub.has_no_interface();

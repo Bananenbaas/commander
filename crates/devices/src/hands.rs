@@ -6,6 +6,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, SyncSender, channel, s
 use std::time::Duration;
 
 use hid::Devices;
+use model::UsbId;
 use wire::{Answer, Code, Count, Fail, Message, Outcome, Saved, Thread as Name, Use};
 
 use crate::alone::{NotAlone, Take, claim};
@@ -174,7 +175,7 @@ impl Hands {
                 }
             }
             Do::Claim => self.claims(),
-            Do::List => self.lists(),
+            Do::List(wanted) => self.lists(wanted),
             Do::Start(with) => self.starts(with),
             Do::Job(number, job, turn) => {
                 if let Some(thread) = self.threads.get_mut(&number) {
@@ -216,13 +217,13 @@ impl Hands {
         }
     }
 
-    fn lists(&mut self) {
+    fn lists(&mut self, wanted: Vec<UsbId>) {
         let Some(devices) = self.devices.clone() else {
             return;
         };
         let (to, breaks) = (self.to_self.clone(), self.to_self.clone());
         let list = move || {
-            let listed = devices.list().map_err(|why| format!("{why:?}"));
+            let listed = devices.list(&wanted).map_err(|why| format!("{why:?}"));
             drop(devices);
             let _ = to.send(Incoming::Listed(listed));
         };

@@ -33,23 +33,23 @@ struct Preparsed<'a> {
     data: PHIDP_PREPARSED_DATA,
 }
 
-pub(super) fn list() -> Result<Vec<Listed>, Failure> {
-    list_of(of_a_known_maker)
+pub(super) fn list(wanted: &[UsbId]) -> Result<Vec<Listed>, Failure> {
+    list_of(|path| is_wanted(path, wanted))
 }
 
 pub(super) fn list_everything() -> Result<Vec<Listed>, Failure> {
     list_of(every)
 }
 
-fn of_a_known_maker(path: &str) -> bool {
-    path::usb(path).is_some_and(|usb| is_known(usb.vendor))
+fn is_wanted(path: &str, wanted: &[UsbId]) -> bool {
+    path::usb(path).is_some_and(|usb| is_known(usb.vendor) && wanted.contains(&usb))
 }
 
 fn every(_: &str) -> bool {
     true
 }
 
-fn list_of(wanted: fn(&str) -> bool) -> Result<Vec<Listed>, Failure> {
+fn list_of(wanted: impl Fn(&str) -> bool) -> Result<Vec<Listed>, Failure> {
     let functions = functions()?;
     let paths = paths(functions)?;
     Ok(listed(paths, wanted, |path| describe(functions, path)))
@@ -57,7 +57,7 @@ fn list_of(wanted: fn(&str) -> bool) -> Result<Vec<Listed>, Failure> {
 
 fn listed(
     paths: Vec<String>,
-    wanted: fn(&str) -> bool,
+    wanted: impl Fn(&str) -> bool,
     describe: impl Fn(&str) -> Described,
 ) -> Vec<Listed> {
     let one = |path: String| {
@@ -264,22 +264,40 @@ mod tests {
     }
 
     #[test]
-    fn only_the_devices_of_a_known_maker_are_opened() {
-        let mine = r"\\?\hid#vid_1532&pid_0287&mi_03#7";
+    fn only_the_wanted_numbers_are_opened() {
+        let keyboard = r"\\?\hid#vid_1532&pid_0287&mi_03#7";
+        let its_keys = r"\\?\HID#VID_1532&PID_0287&MI_00#7";
+        let g703 = r"\\?\HID#VID_046D&PID_C090&MI_01&COL02#7";
         let paths = [
             r"\\?\hid#vid_10f5&pid_5007&mi_01#7",
-            mine,
+            keyboard,
+            its_keys,
+            r"\\?\hid#vid_1532&pid_0527&mi_03#7",
             r"\\?\hid#{00001812}_dev#1",
-            r"\\?\HID#VID_046D&PID_C091&MI_01#7",
+            g703,
+            r"\\?\HID#VID_046D&PID_C539&MI_02&COL02#7",
             r"\\?\hid#vid_3282&pid_1532#1",
         ];
-        let opened = RefCell::new(Vec::new());
-        let found = listed(paths.map(String::from).to_vec(), of_a_known_maker, |path| {
-            opened.borrow_mut().push(path.to_string());
-            Described::default()
-        });
-        assert_eq!(opened.into_inner(), [mine]);
-        assert_eq!(found.len(), 1);
+        let id = |vendor, product| UsbId { vendor, product };
+        for (wanted, expected) in [
+            (vec![id(0x1532, 0x0287)], vec![keyboard, its_keys]),
+            (vec![id(0x3282, 0x1532), id(0x10f5, 0x5007)], vec![]),
+            (vec![id(0x1532, 0x0001)], vec![]),
+            (vec![], vec![]),
+        ] {
+            let opened = RefCell::new(Vec::new());
+            let all = paths.map(String::from).to_vec();
+            let found = listed(
+                all,
+                |path| is_wanted(path, &wanted),
+                |path| {
+                    opened.borrow_mut().push(path.to_string());
+                    Described::default()
+                },
+            );
+            assert_eq!(opened.into_inner(), expected, "{wanted:?}");
+            assert_eq!(found.len(), expected.len());
+        }
     }
 
     #[test]

@@ -113,6 +113,10 @@ impl Maker for Toy {
         "toy"
     }
 
+    fn usb(&self) -> Result<Vec<UsbId>, String> {
+        Ok(vec![TOY])
+    }
+
     fn find(&self, usb: UsbId) -> Result<Option<Arc<dyn Plugged>>, String> {
         let toy: Arc<dyn Plugged> = Arc::new(self.clone());
         Ok((usb == TOY).then_some(toy))

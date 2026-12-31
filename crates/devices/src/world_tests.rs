@@ -51,6 +51,10 @@ impl Maker for Pads {
         "pad"
     }
 
+    fn usb(&self) -> Result<Vec<UsbId>, String> {
+        Ok(USBS.to_vec())
+    }
+
     fn find(&self, usb: UsbId) -> Result<Option<Arc<dyn Plugged>>, String> {
         let pad: Arc<dyn Plugged> = Arc::new(Pad(usb, collections()));
         Ok(USBS.contains(&usb).then_some(pad))
@@ -155,8 +159,7 @@ impl Pc {
         for thing in &mut things {
             for copy in 0..2 {
                 thing.copies[1 - copy].unplug();
-                let mut listed = devices.list().unwrap();
-                listed.retain(|one| one.usb == thing.usb);
+                let listed = devices.list(&[thing.usb]).unwrap();
                 assert_eq!(listed.len(), 2);
                 thing.listed[copy] = listed;
                 thing.copies[1 - copy].plug_in();
@@ -172,7 +175,7 @@ impl Pc {
     }
 
     pub fn list(&self) -> Vec<Listed> {
-        self.devices.list().unwrap()
+        self.devices.list(&USBS).unwrap()
     }
 
     pub fn thing(&self, usb: UsbId) -> &Thing {
@@ -444,7 +447,7 @@ impl Device for Played<'_> {
         if self.thing.left_open > 0 {
             return halt(What::Silent);
         }
-        let listed = self.devices.list().unwrap();
+        let listed = self.devices.list(&[self.thing.usb]).unwrap();
         let only = Some(self.connection);
         let refused = |reason| halt(What::Refused(vec![reason], Until::LookedAgain));
         let found = match hid::find(&listed, self.thing.usb, &collections(), only) {

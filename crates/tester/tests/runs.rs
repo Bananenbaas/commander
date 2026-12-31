@@ -11,7 +11,8 @@ use bench::{
 };
 use family_razer::Models;
 use sim::razer::{
-    KEYBOARD, MOUSE, answer, answered, keyboard, listed_toys, mouse, read_only_mouse,
+    KEYBOARD, MOUSE, READ_ONLY_MOUSE, answer, answered, keyboard, listed_toys, mouse,
+    read_only_mouse,
 };
 use sim::{Computer, Fault, Pretend};
 
@@ -541,6 +542,9 @@ fn one_of_two_devices_is_chosen() {
     assert_eq!(ended.code, 0);
     assert_eq!(mouse.steps(), 0);
     assert_eq!(colors(&keyboard), COLORS);
+    let wanted = bench.computer.wanted();
+    assert_eq!(wanted[0], [MOUSE, KEYBOARD, READ_ONLY_MOUSE]);
+    assert!(wanted[1..].iter().all(|one| *one == [KEYBOARD]));
     assert!(
         bench
             .screen()

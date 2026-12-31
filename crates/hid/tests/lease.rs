@@ -331,11 +331,38 @@ fn two_programs_never_have_the_devices_at_once() {
 }
 
 #[test]
+fn a_list_an_opening_and_a_look_at_the_lamps_ask_only_for_the_wanted_numbers() {
+    let other = UsbId {
+        product: 2,
+        ..DEVICE
+    };
+    let computer = Computer::new(&[mouse(), Pretend::new(other, 3, Reports::default())]);
+    let devices = computer.devices();
+    let usbs = |wanted: &[UsbId]| {
+        let listed = devices.list(wanted).unwrap();
+        listed.iter().map(|one| one.usb).collect::<Vec<_>>()
+    };
+    assert_eq!(usbs(&[]), []);
+    assert_eq!(usbs(&[DEVICE]), [DEVICE]);
+    assert_eq!(usbs(&[other, DEVICE]), [DEVICE, other]);
+    drop(open(&devices.lease(DEVICE).unwrap()));
+    assert_eq!(devices.lighting(DEVICE), Ok(Vec::new()));
+    let wanted = [
+        vec![],
+        vec![DEVICE],
+        vec![other, DEVICE],
+        vec![DEVICE],
+        vec![DEVICE],
+    ];
+    assert_eq!(computer.wanted(), wanted);
+}
+
+#[test]
 fn a_lease_for_one_connection_never_opens_another_device() {
     let (ours, other) = (mouse(), mouse());
     other.unplug();
     let devices = Computer::with(&[ours.clone(), other.clone()]);
-    let list = devices.list().unwrap();
+    let list = devices.list(&[DEVICE]).unwrap();
     let connection = hid::connection(&list, DEVICE, &[]).unwrap();
     let lease = devices.lease(DEVICE).unwrap().only(connection);
     drop(open(&lease));

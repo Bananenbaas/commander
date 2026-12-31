@@ -82,12 +82,12 @@ impl Devices {
         }
     }
 
-    pub fn list(&self) -> Result<Vec<Listed>, Failure> {
-        self.system.list()
+    pub fn list(&self, wanted: &[UsbId]) -> Result<Vec<Listed>, Failure> {
+        self.system.list(wanted)
     }
 
     pub fn lighting(&self, usb: UsbId) -> Result<Vec<Lighting>, Failure> {
-        let lamps = lamps(&self.list()?, usb)?;
+        let lamps = lamps(&self.list(&[usb])?, usb)?;
         lighting(&*self.system, &lamps).collect()
     }
 
@@ -183,7 +183,8 @@ impl Lease {
         let port = OnlyPort::of(&self.owner).ok_or(NotOpened::AlreadyOpen)?;
         let software = &checks.model().description().software;
         let software = of_the_maker(software).ok_or(NotOpened::UnknownSoftware)?;
-        let listed = self.system.list().map_err(NotOpened::Failed)?;
+        let listed = self.system.list(&[self.usb()]);
+        let listed = listed.map_err(NotOpened::Failed)?;
         let only = self.only.as_ref();
         let found = find(&listed, checks.usb(), checks.collections(), only)?;
         let lamps = lamps(&listed, self.usb());

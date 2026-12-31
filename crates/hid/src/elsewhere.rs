@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+use model::UsbId;
+
 use crate::border::{Failure, Handle, Held, Listed, NotAlone, Place, Setting, System};
 
 pub(crate) struct ThisComputer;
@@ -7,12 +9,12 @@ pub(crate) struct ThisComputer;
 #[cfg(not(windows))]
 impl ThisComputer {
     pub(crate) fn list_everything(&self) -> Result<Vec<Listed>, Failure> {
-        self.list()
+        self.list(&[])
     }
 }
 
 impl System for ThisComputer {
-    fn list(&self) -> Result<Vec<Listed>, Failure> {
+    fn list(&self, _wanted: &[UsbId]) -> Result<Vec<Listed>, Failure> {
         Err(Failure::NotSupported)
     }
 
@@ -40,7 +42,7 @@ mod tests {
     #[test]
     fn a_system_without_a_side_of_its_own_says_so() {
         let place = Place::new("/dev/hidraw0".into());
-        assert_eq!(ThisComputer.list(), Err(Failure::NotSupported));
+        assert_eq!(ThisComputer.list(&[]), Err(Failure::NotSupported));
         assert_eq!(ThisComputer.open(&place).err(), Some(Failure::NotSupported));
         assert_eq!(ThisComputer.programs(), Err(Failure::NotSupported));
         assert_eq!(ThisComputer.lighting(None), Err(Failure::NotSupported));

@@ -23,7 +23,7 @@ struct Settings {
     hidden_programs: bool,
     programs_take: Duration,
     looks: usize,
-    lists: usize,
+    wanted: Vec<Vec<UsbId>>,
     list_hangs: bool,
     list_fails: bool,
     lighting: Vec<(Option<UsbId>, Setting)>,
@@ -76,7 +76,11 @@ impl Computer {
     }
 
     pub fn lists(&self) -> usize {
-        self.settings().lists
+        self.settings().wanted.len()
+    }
+
+    pub fn wanted(&self) -> Vec<Vec<UsbId>> {
+        self.settings().wanted.clone()
     }
 
     pub fn list_hangs(&self, hangs: bool) {
@@ -126,9 +130,9 @@ impl Drop for Name {
 }
 
 impl System for Computer {
-    fn list(&self) -> Result<Vec<Listed>, Failure> {
+    fn list(&self, wanted: &[UsbId]) -> Result<Vec<Listed>, Failure> {
         let mut settings = self.settings();
-        settings.lists += 1;
+        settings.wanted.push(wanted.to_vec());
         while settings.list_hangs {
             let waited = self.changed.wait(settings);
             settings = waited.unwrap_or_else(PoisonError::into_inner);
@@ -139,6 +143,7 @@ impl System for Computer {
         drop(settings);
         let all = (0..).zip(&self.connected);
         Ok(all
+            .filter(|(_, one)| wanted.contains(&one.usb()))
             .flat_map(|(number, one): (usize, _)| one.listed(&number.to_string()))
             .collect())
     }

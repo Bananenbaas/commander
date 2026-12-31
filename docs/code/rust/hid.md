@@ -13,11 +13,12 @@ constructor, so the only way to one is through the three checks of `Checks`:
    nothing open. It stands here and not with the brand, so a mistake in a gate is never the only
    lock. A maker can have several forms of packets, each with its kind and its length. For the two changes of Razer the list also holds the first
    arguments, so a gate with a mistake still can't store anything in a device or
-   start another effect. `Devices::list` opens nothing of a vendor without a list, not
-   even to describe it, and leaves it out: the program makes this list at each USB
-   change, and the other devices on the PC belong to other programs. The numbers come
-   from the path. `everything_of_this_computer` opens them all, and is only for the
-   comparison below.
+   start another effect. `Devices::list` takes the USB numbers that are wanted, the ones in the
+   model files. It opens nothing else, not even to describe it, and leaves it out: the program
+   makes this list at each USB change, and the other devices on the PC belong to other programs.
+   A wanted number of a vendor without a list isn't opened either. The numbers come
+   from the path. A lease lists only its own number. `everything_of_this_computer` opens them
+   all, and is only for the comparison below.
 2. **The family's gate**: the exact packets. It says which group a packet belongs
    to and which cells light up. A gate that calls a change a group that only
    reads isn't believed.

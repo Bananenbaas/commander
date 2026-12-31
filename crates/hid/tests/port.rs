@@ -412,7 +412,7 @@ fn a_port_closes_its_handle() {
 #[test]
 fn the_list_shows_no_path() {
     let devices = Computer::with(&[mouse()]);
-    let list = devices.list().unwrap();
+    let list = devices.list(&[DEVICE]).unwrap();
     assert_eq!(list.len(), 1);
     assert_eq!(list[0].usb, UsbId { ..DEVICE });
     assert!(format!("{list:?}").contains("place: <path>"));

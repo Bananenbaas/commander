@@ -18,7 +18,7 @@ const LEAST_TOLD_OF_A_WRITE: Duration = Duration::from_secs(3);
 pub enum Do {
     Say(Message),
     Claim,
-    List,
+    List(Vec<UsbId>),
     Start(Start),
     Job(u64, Job, Turn),
     End(u64),

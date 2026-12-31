@@ -160,7 +160,8 @@ impl Run<'_> {
 
     fn choose(&mut self, devices: &Devices) -> Result<Box<dyn Chosen>, End> {
         let names = self.of_every_brand(|one| one.brand().names())?;
-        let Ok(listed) = devices.list() else {
+        let wanted = self.of_every_brand(|one| one.brand().usb())?;
+        let Ok(listed) = devices.list(&wanted) else {
             self.talk.both(text::NO_LIST);
             return Err(End::NothingToTest);
         };
@@ -187,7 +188,7 @@ impl Run<'_> {
         self.talk.note("");
         self.talk.note(&format!("Device {label}"));
         self.talk.note(text::LISTS);
-        match devices.list() {
+        match devices.list(&[usb]) {
             Ok(listed) => {
                 let ours = listed.iter().filter(|one| one.usb == usb);
                 for line in ours.flat_map(notes::collection) {
@@ -575,6 +576,6 @@ impl Run<'_> {
 }
 
 fn is_there(devices: &Devices, usb: UsbId) -> bool {
-    let listed = devices.list();
+    let listed = devices.list(&[usb]);
     listed.map_or(true, |all| all.iter().any(|one| one.usb == usb))
 }

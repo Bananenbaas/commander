@@ -21,7 +21,7 @@ pub fn devices_of_one_program(system: Arc<dyn System>, name: &str) -> Result<Dev
 pub type Waker = dyn Fn() + Send + Sync;
 
 pub trait System: Send + Sync {
-    fn list(&self) -> Result<Vec<Listed>, Failure>;
+    fn list(&self, wanted: &[UsbId]) -> Result<Vec<Listed>, Failure>;
 
     fn open(&self, place: &Place) -> Result<Box<dyn Handle>, Failure>;
 

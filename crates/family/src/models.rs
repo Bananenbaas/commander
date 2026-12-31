@@ -78,6 +78,11 @@ impl<F: Brand> Models<F> {
         models.map(|model| model.description().clone()).collect()
     }
 
+    pub fn usb(&self) -> Vec<UsbId> {
+        let all = self.0.iter().map(|model| &model.description().usb);
+        all.flatten().copied().collect()
+    }
+
     pub fn checks(&self, usb: UsbId) -> Result<Checks<F::Gate, ReadOnly>, NoChecks> {
         let mut all = self.0.iter();
         let found = all.find(|model| model.description().usb.contains(&usb));

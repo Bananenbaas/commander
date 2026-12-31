@@ -9,10 +9,11 @@ use std::time::Duration;
 use common::bench::{Bench, colors};
 use common::toy::Toy;
 use common::{Go, HELLO, code, ping, razer_toys, until};
-use devices::Program;
+use devices::{FamilyMaker, Program};
+use family_razer::{Models, Razer};
 use serde_json::{Value, json};
 use sim::Computer;
-use sim::razer::{keyboard, mouse};
+use sim::razer::{KEYBOARD, MOUSE, READ_ONLY_MOUSE, keyboard, mouse};
 use wire::limits::PRESSES;
 
 const U1: (&str, u64) = ("u1", 1);
@@ -114,6 +115,39 @@ fn only_the_families_that_hello_names_are_found() {
     assert_eq!(go.hears()["data"]["key"], "toy");
     go.say(ping(2).as_bytes());
     assert_eq!(go.hears()["result"]["units"], 1);
+}
+
+#[test]
+fn a_list_asks_only_for_the_numbers_of_the_families_in_hello() {
+    let computer = Computer::new(&[keyboard([1, 3]), Toy::plug()]);
+    let devices = computer.devices();
+    let program = Program::without_makers(move || Ok(devices.clone()))
+        .with_maker(razer_toys())
+        .with_maker(Toy::default());
+    let mut go = Go::with(program);
+    go.say(HELLO.as_bytes());
+    assert_eq!(go.hears()["result"]["families"], json!(["razer", "toy"]));
+    assert_eq!(go.hears()["data"]["kind"], "keyboard");
+    let wanted = [vec![MOUSE, KEYBOARD, READ_ONLY_MOUSE]];
+    assert_eq!(computer.wanted(), wanted);
+}
+
+#[test]
+fn a_family_with_a_wrong_file_is_named_and_finds_nothing() {
+    let computer = Computer::new(&[keyboard([1, 3]), Toy::plug()]);
+    let devices = computer.devices();
+    let wrong = FamilyMaker::<Razer>::with(Models::made_up(&[("a file", "nonsense")]));
+    let program = Program::without_makers(move || Ok(devices.clone())).with_maker(wrong);
+    let mut go = Go::with(program);
+    go.say(HELLO.as_bytes());
+    go.hears();
+    let text = go.hears()["data"]["text"].to_string();
+    assert!(text.contains("no device of razer can be used"), "{text}");
+    assert!(text.contains("a file"), "{text}");
+    until("it lists", || computer.lists() == 1);
+    go.say(ping(2).as_bytes());
+    assert_eq!(go.hears()["result"]["units"], 0);
+    assert_eq!(computer.wanted(), [vec![]]);
 }
 
 #[test]

@@ -34,6 +34,8 @@ pub struct Tested(Box<dyn OneBrand>);
 pub(crate) trait OneBrand {
     fn names(&self) -> Result<Vec<String>, WrongFile>;
 
+    fn usb(&self) -> Result<Vec<UsbId>, WrongFile>;
+
     fn choices(&self, is_there: &dyn Fn(&UsbId) -> bool)
     -> Result<Vec<Box<dyn Chosen>>, WrongFile>;
 
@@ -81,6 +83,10 @@ impl<F: Brand> Known<F> {
 impl<F: Tried> OneBrand for Known<F> {
     fn names(&self) -> Result<Vec<String>, WrongFile> {
         Ok(self.descriptions()?.iter().map(plan::name).collect())
+    }
+
+    fn usb(&self) -> Result<Vec<UsbId>, WrongFile> {
+        self.0.as_ref().map(Models::usb).map_err(Clone::clone)
     }
 
     fn choices(

@@ -11,7 +11,7 @@ use wire::{Call, Code, Event, Fail, Level, Message, Nothing, Order, Report, Subj
 
 use crate::desk::{Asked, Before, Desk, Out};
 use crate::job::{Do, Done, Over, Start, Worker};
-use crate::maker::{Halt, What};
+use crate::maker::{Halt, Maker, What};
 use crate::router::{Place, Router, Stage};
 
 const AFTER_A_LOSS: Duration = Duration::from_secs(2);
@@ -188,9 +188,24 @@ impl Router {
             self.listing = self.list_next.take();
             if self.listing.is_some() {
                 self.listed_at = Some(now);
-                self.todo.push(Do::List);
+                let wanted = self.wanted();
+                self.todo.push(Do::List(wanted));
             }
         }
+    }
+
+    fn wanted(&mut self) -> Vec<UsbId> {
+        let (mut all, mut wrong) = (Vec::new(), Vec::new());
+        for maker in &self.makers {
+            match maker.usb() {
+                Ok(usb) => all.extend(usb),
+                Err(why) => wrong.push(not_used(&**maker, &why)),
+            }
+        }
+        for text in wrong {
+            self.log(Level::Error, &text);
+        }
+        all
     }
 
     pub(crate) fn listed(&mut self, listed: Result<Vec<Listed>, String>) {
@@ -260,7 +275,7 @@ impl Router {
             match maker.find(usb) {
                 Ok(plugged) => found = found.or(plugged),
                 Err(why) => {
-                    let text = format!("no device of {} can be used: {why}", maker.name());
+                    let text = not_used(&**maker, &why);
                     return self.log(Level::Error, &text);
                 }
             }
@@ -479,6 +494,10 @@ impl Router {
             }
         }
     }
+}
+
+fn not_used(maker: &dyn Maker, why: &str) -> String {
+    format!("no device of {} can be used: {why}", maker.name())
 }
 
 fn too_many(name: &str) -> Fail {

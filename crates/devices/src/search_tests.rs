@@ -265,8 +265,9 @@ impl Search {
                 return self.hears(message);
             }
             Do::Claim => self.claims = true,
-            Do::List => {
+            Do::List(wanted) => {
                 holds!(self.listing.is_none(), "two lists at once");
+                holds!(wanted == USBS, "a list of other devices");
                 self.listing = Some(None);
             }
             Do::Start(start) => {

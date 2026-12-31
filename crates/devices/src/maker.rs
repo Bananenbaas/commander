@@ -16,6 +16,8 @@ pub const SILENCE: Duration = Duration::from_secs(1);
 pub trait Maker: Send + Sync {
     fn name(&self) -> &'static str;
 
+    fn usb(&self) -> Result<Vec<UsbId>, String>;
+
     fn find(&self, usb: UsbId) -> Result<Option<Arc<dyn Plugged>>, String>;
 }
 

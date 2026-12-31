@@ -208,7 +208,8 @@ mod tests {
     #[test]
     fn a_collection_is_listed_as_in_the_device_test() {
         let keyboard = sim::razer::keyboard([1, 3]);
-        let list = sim::Computer::with(&[keyboard]).list().unwrap();
+        let devices = sim::Computer::with(&[keyboard]);
+        let list = devices.list(&[sim::razer::KEYBOARD]).unwrap();
         let mut one = list[0].clone();
         let line = "  interface 3, usage page 0001 usage 0000, input 0, output 0, feature 91 bytes";
         assert_eq!(collection(&one), [line]);

@@ -55,6 +55,11 @@ impl<F: Brand> Maker for FamilyMaker<F> {
         F::NAME
     }
 
+    fn usb(&self) -> Result<Vec<UsbId>, String> {
+        let models = self.models.as_ref();
+        models.map(Models::usb).map_err(ToString::to_string)
+    }
+
     fn find(&self, usb: UsbId) -> Result<Option<Arc<dyn Plugged>>, String> {
         let models = self.models.clone().map_err(|wrong| wrong.to_string())?;
         let mut all = models.descriptions().into_iter();
