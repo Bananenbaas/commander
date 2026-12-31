@@ -49,7 +49,14 @@ INPUTS = (
 LEFT_OUT_CRATES = ("tester", "sim", "standards")
 LEFT_OUT_FOLDERS = ("tests", "examples", "fixtures", "cases")
 
-LIBRARIES = ("api-ms-win-core-synch-l1-2-0.dll", "bcryptprimitives.dll", "kernel32.dll", "msvcrt.dll", "ntdll.dll")
+LIBRARIES = (
+    "advapi32.dll",
+    "api-ms-win-core-synch-l1-2-0.dll",
+    "bcryptprimitives.dll",
+    "kernel32.dll",
+    "msvcrt.dll",
+    "ntdll.dll",
+)
 MANIFEST_KIND = 24
 MANIFEST_NUMBER = 1
 MANIFEST_TAGS = ["assembly", "trustInfo", "security", "requestedPrivileges", "requestedExecutionLevel"]

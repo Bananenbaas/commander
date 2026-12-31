@@ -411,8 +411,10 @@ class CheckTest(unittest.TestCase):
             return devices_file.check(path)
 
     def test_a_good_file(self):
-        said = self.check(program("KERNEL32.dll", "ntdll.dll", "bcryptPrimitives.dll", "api-ms-win-core-synch-l1-2-0.dll"))
-        self.assertIn("needs kernel32.dll, ntdll.dll, bcryptprimitives.dll, api-ms-win-core-synch-l1-2-0.dll", said)
+        said = self.check(
+            program("KERNEL32.dll", "ntdll.dll", "bcryptPrimitives.dll", "api-ms-win-core-synch-l1-2-0.dll", "ADVAPI32.dll")
+        )
+        self.assertIn("needs kernel32.dll, ntdll.dll, bcryptprimitives.dll, api-ms-win-core-synch-l1-2-0.dll, advapi32.dll", said)
 
     def test_files_that_may_not_ship(self):
         good = program("kernel32.dll")
