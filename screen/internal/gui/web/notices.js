@@ -18,8 +18,11 @@
       });
     }
 
-    function boxOf(kind, sign, beside) {
+    function boxOf(kind, sign, beside, role) {
       var box = el("div", "card mpservice" + (sign ? " mpproblem" : "") + (kind === "alert" ? " mpservicewarn" : ""));
+      if (role) {
+        box.setAttribute("role", role);
+      }
       if (sign) {
         var mark = el("span", "nav-mark " + kind);
         mark.setAttribute("aria-hidden", "true");
@@ -35,11 +38,11 @@
       return box;
     }
 
-    function notice(id, kind, sign, lines, beside) {
-      var frame = kind + "\n" + (beside ? beside.key : "");
+    function notice(id, kind, sign, lines, beside, role) {
+      var frame = [kind, role || "", beside ? beside.key : ""].join("\n");
       var says = lines.join("\n");
       if (!last[id] || last[id].frame !== frame) {
-        last[id] = { frame: frame, says: "", node: boxOf(kind, sign, beside) };
+        last[id] = { frame: frame, says: "", node: boxOf(kind, sign, beside, role) };
       }
       if (last[id].says !== says) {
         last[id].says = says;
@@ -49,8 +52,8 @@
     }
 
     return {
-      problem: function (id, lines, beside) {
-        return lines.length ? notice(id, "alert", o.triangle("problem-" + id), lines, beside) : null;
+      problem: function (id, lines, beside, role) {
+        return lines.length ? notice(id, "alert", o.triangle("problem-" + id), lines, beside, role) : null;
       },
       away: function (id, lines) {
         return notice(id, "off", el("span", "pip ring"), lines);

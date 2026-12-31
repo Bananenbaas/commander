@@ -25,8 +25,8 @@
       return help ? { key: help.name + "\n" + help.text, nodes: function () { return [helpButton(id, help.name, help.text)]; } } : null;
     }
 
-    function problem(id, lines, help) {
-      return notices.problem(id, lines, besideOf(id, help));
+    function problem(id, lines, help, role) {
+      return notices.problem(id, lines, besideOf(id, help), role);
     }
 
     function plainNotice(id, lines, help) {

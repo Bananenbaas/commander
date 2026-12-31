@@ -1798,8 +1798,7 @@
         if (pg.away) {
           kids.push(api.awayNotice(DEVICE, FIND_IT));
         } else if (ghub() || !p) {
-          kids.push(api.problemNotice(DEVICE, [ghub() ? ghubText() : unreadable()]));
-          kids[kids.length - 1].setAttribute("role", "alert");
+          kids.push(api.problemNotice(DEVICE, [ghub() ? ghubText() : unreadable()], null, "alert"));
         }
         var panel = el("div", "tabpanel mppanel");
         panel.id = "tabpanel-" + DEVICE;
