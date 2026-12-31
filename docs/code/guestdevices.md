@@ -87,7 +87,16 @@ COMMANDER_SEARCH_TIME=1m go test -count=1 -v -run NoOrder ./internal/guestdevice
 - a stop ends within its time, and nothing starts after it;
 - no call from Commander waits, except the ones that say how long.
 
+## The other devices notice nothing
+
+`five_test.go` tells one story to five pretend modules: a start, a reload, a USB change, a sleep, a device off and on, a
+new name, a pause, a stop. First without the program, then with it, once for each of eleven cases. Every call to a
+module and its time must be the same. `faults_windows_test.go` repeats five cases with a real process, which
+is the test program itself. Add a case for every new way in which the program can fail.
+
 ## The tests with the program from Rust
 
-`COMMANDER_PRETEND_EXE` with the path of the example `pretend` runs `real_test.go`. It refuses a file whose name
+`COMMANDER_PRETEND_EXE` with the path of the example `pretend` runs `real_test.go`, and in `cmd/commander` `TestAWholeLifeWithTheCallsOfTheWindow`: the file is fetched,
+colors are saved, a game starts, Synapse takes the devices, one is unplugged, the program is killed, the PC sleeps, and
+all of it stops. That one needs a release build, because a fetched file is at most 16 MB. Both refuse a file whose name
 doesn't start with `pretend`. **Never give it the real `commander-devices`**, which would open the devices of this PC.
