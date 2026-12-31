@@ -55,6 +55,7 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 | `screen/internal/deviceupdate/` | Reads the public driver list as text and compares releases. The source, USB release table, daily timer and notification are wired in `cmd/commander`. The KB7's USB release comes from the HID attributes read at open. The list's versions belong to the software component. |
 | `screen/internal/child/` | Starts another program with pipes and no window, and ends it (`Start`, `End`, `Ended`, `Close`). On Windows the program is in a job that ends with Commander, with `Options.Alone` for one that may start no other, and `Options.Image` for the one file that may run. `Ended` is true only once the process is really gone. The plugins use it, and so does `guest` |
 | `screen/internal/guest/` | The Go side of the second program, `commander-devices` in `crates/`: the messages, read as strictly as in Rust and tested with the same cases (`crates/wire/cases/`), the calls and events over its pipes, starting it only with the SHA-256 that Commander knows, pings, restarts and the end, letting go of every key when in doubt, and one device as a `module.Instance`. Commander doesn't start it yet |
+| `screen/internal/ownfiles/` | Replaces `commander.exe` during an update so that it is never missing, notes how far the update is, and puts the old version back when the new one doesn't come up. Holds a file open from its check until it is moved, started or deleted, and has the lock file for two Windows sessions. Notes in `docs/code/ownfiles.md` |
 | `screen/internal/secondfile/` | The file of that second program beside `commander.exe`: whether the one with the built-in SHA-256 is there, fetching it with an update or on request, and removing older ones that Commander noted. Nothing asks for the file yet. Notes in `docs/code/secondfile.md` |
 | `screen/internal/pluginupdate/` | Checks and caches the plugin list, chooses compatible releases, verifies and unpacks downloads, exchanges folders for updates, installations, and removals, and recovers interrupted moves. Commander keeps removed plugins in `backup/removed-plugins/<id>/`. The plugin manager handles consent, stopping, the trial start and rollback. |
 | `screen/internal/update/` | Commander updates: release versions, picking the update from GitHub's release list, `SHA256SUMS.txt`, the checked download (no Windows calls; the swap and restart are in `cmd/commander`) |
@@ -876,18 +877,41 @@ same words after "Could not install the update".
 
 Commander and the Setup delete only files Commander made. An update notes the
 paths of its download and of the old program in the settings (`update_new`,
-`update_old`; `updateFiles` in `cmd/commander/swap.go`) before it makes them,
-and picks names that are free (`commander.exe.old-2`), so a user's own
+`update_old`; `updateFiles` in `cmd/commander/swap.go`) before it makes them, and
+puts a random number in both names (`commander.exe.old-41822`), so a user's own
 `commander.exe.old` stays. The next start and the uninstaller remove what is
 noted, and only when it is next to the program and has such a name. A failed
 update clears its note only when its download is gone. A file someone else made
 under that name after the note was written is left alone, and so not noted. Versions up
 to v0.3.0-beta.3 noted nothing and always wrote `<exe>.old`: after a start with
-`--updated-from` and no note, that file is the old program.
+`--updated-from` such a version and no note, that file is the old program.
+
+A new version is on trial until it is up: its icon has been there for 10 s, or it
+ended normally after the icon came. Until then the old program stays beside it, and a
+second note, `commander.exe.update`, says how far the update is
+([`code/ownfiles.md`](code/ownfiles.md)). The old Commander waits for at most 60 s. When the
+new one ends before it is up, the old one puts itself back and starts. When nobody
+waited, the next start of the new version does that. So a version that crashes
+at every start is gone after its second start at the latest. A power cut or a kill during
+the first start also brings the old version back.
+
+What stays out of reach:
+
+- a new version that ends before its `main` runs, when the old one isn't waiting
+- a stop between the two renames on FAT32 and exFAT, which have no hard links, and in the
+  updater of v0.4.0-beta.2 and older. Then `commander.exe` is missing, and the user can
+  rename `commander.exe.old` or `commander.exe.old-<n>` by hand
+- a crash later than 10 s after the icon
+- files in the user's own folder that the new version converted. Each conversion keeps its
+  own backup
+- another account that can write to the program folder and replaces `commander.exe` at any
+  other moment
 
 The files of the second program (`commander-devices-<version>.exe`) are noted in
-`devices_files`, under the same rule; see [`code/secondfile.md`](code/secondfile.md).
-An update flushes each download to the disk before it is renamed.
+`devices_files`, each finished one with its SHA-256; see
+[`code/secondfile.md`](code/secondfile.md). Commander and the Setup delete a noted one only
+when it still has that SHA-256. An update flushes each download to the disk before it is
+renamed.
 
 Compatibility contract: from v0.1.0-beta.2 on, released Commanders rely on
 every later release keeping the `--updated-from <version>` argument, the asset
@@ -899,6 +923,11 @@ breaks updates for installed Commanders. The installer adds two more: its
 `Bananenbaas.Commander_is1` on it, and `installed_windows.go` looks for that
 key) and the run lock's mutex name `Commander-KB7`, which its `AppMutex`
 checks before it installs or uninstalls.
+
+The note of an update adds, from the first release that writes it: the name
+`<exe>.update`, its start `{"state":`, by which Commander and the Setup know it, and its
+fields. A new version reads what an older one wrote, and an old version that was put back
+reads what the newer one wrote.
 
 The second program adds, from the first release that has it:
 

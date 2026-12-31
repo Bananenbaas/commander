@@ -24,7 +24,7 @@ device has moved, so no start makes a request.
 | `Fetch` answers | When |
 |---|---|
 | `Fetched` | the right file is there, also when it already was |
-| `Busy` | an update, a check for one, or another `Fetch` runs. They share the updater's lock |
+| `Busy` | an update, a check for one, or another `Fetch` runs, also in another Windows session. They share the updater's lock and the lock file beside the program |
 | `NoInternet` | no connection was made |
 | `CantSave` | the folder, a full drive, the settings, or a file that another program holds |
 | `Gone` | downloaded and right, and then gone. A virus scanner does that |
@@ -62,26 +62,29 @@ that replaces the uninstaller.
 - Every name is noted in the settings (`devices_files`) before the file is made, and the own
   file at every start and at `--setup`. So a file from the Setup or the zip is noted too, and
   a note comes back after an older Commander dropped the key.
-- The final name is noted only once that place is free. Otherwise, after a stop in between,
-  a file of someone else would count as ours and be removed.
-- A wrong file under the right name is removed when it was noted. Any other one is kept as
-  `<name>.old`, because Commander didn't make it. A note counts in any spelling of the
-  folder, also through a link.
+- A finished file is noted with its SHA-256, as `path*sum`. A download has no sum, because it can
+  be half, and a random number in its name instead.
+- A download is checked once more through the handle that gives it its final name
+  ([`ownfiles`](ownfiles.md)), so a file that was put in its place in between isn't used. It
+  never takes a name that is taken.
+- A wrong file under the right name is always kept, as `<name>.old-<n>`, also when that name was
+  noted. A link counts as a wrong file, and what it points at isn't touched.
 - `Tidy` removes a noted file only when it is beside this Commander, has a name of this form,
-  and isn't the own file. It needs the updater's lock.
-- `settleFiles` in `cmd/commander` calls `Tidy` once per start, when the icon is up and the
-  old `commander.exe` is gone: until then another user of the PC can still run it. A program
-  that isn't installed and has no `config` folder does it only at a start that ends an
-  update: two versions can stand in one Downloads folder, and would remove each other's
+  still has the noted SHA-256, and isn't the own file. From the note it takes only the name, and
+  looks for it in its own folder: the noted folder can be a link that leads somewhere else by
+  then. For a file with another content only the note goes. It needs the updater's lock.
+- `settleFiles` in `cmd/commander` calls `Tidy` once per start, when the icon is up and nothing of
+  an update is left: until then the old `commander.exe` can come back, or another user of the PC
+  can still run it. A program that isn't installed and has no `config` folder does it only at a
+  start that ends an update: two versions can stand in one Downloads folder, and would remove each other's
   file at every start. After an update it still happens. The other version then finds its
   file missing, and can fetch it again.
 - While fetching, a look, a rename or a removal is tried again for 5 s: a scanner often
   holds a file for a moment. `Tidy` tries once, and the next start tries again.
 - A file that still can't be read after that is left as it is, and nothing is downloaded:
-  it can be the right one. After the download Commander looks once more, and removes or
-  renames only a file that it could read and that has another SHA-256.
+  it can be the right one. After the download Commander looks once more, and sets aside only a
+  file that it could read and that has another SHA-256.
 - At most 32 notes. The oldest of another folder goes first.
 
 `stop_test.go` here and `secondfile_stop_windows_test.go` in `cmd/commander` end a process at
-every step and start again on what is left. They can't stop between the two renames of
-`commander.exe`: then only `.old` and `.new` are there, as before.
+every step and start again on what is left.

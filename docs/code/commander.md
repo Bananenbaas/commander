@@ -32,7 +32,12 @@ Calls to Windows
 
 Updates
 
-- `swapMu`: is held for the two renames of a swap, so Commander never ends between them. `waitSwap` only waits for it; after `updCtx` has ended no new swap starts.
-- `updateFiles.clean`: after an update the old program can still be ending, so `clean` leaves its file and returns the path. `removeEnding` removes it once the icon is up.
-- `cleanLeftovers`: asks whether an update left notes before `clean` drops them. `settleFiles` needs that answer for [the second program](secondfile.md).
+- `swapMu`: is held for the steps of a swap, so Commander never ends between them. `waitSwap` only waits for it; after `updCtx` has ended no new swap starts.
+- `updater.install`: opens the download right after it is written, and holds it through the fetch of [the second program](secondfile.md), the swap and the start. The lock on the program folder is held as long, and given back right before the start, because the new version takes it.
+- `updater.watch`: only when every device stopped and the locks are free (`hasLetGo`). Otherwise the new version would wait for this one, and this one for the new version.
+- `lookAtUpdate`: comes before everything else that can fail, so a version that can't read its settings is put back too. It hands the arguments on without `--updated-from`.
+- `ownProgram.settle`: writes `up` 10 s after the icon came, and only then removes the old program and changes the version in the apps list. `ownProgram.ended` writes it at a normal end, before the devices stop, because Windows gives a program little time at the end of a session.
+- `ownProgram.comeUp`: when `up` can't be written, the note goes. With the note `tried` the next start would put a good version away.
+- `notedNothing`: only versions up to v0.3.0-beta.3 left an old program without a note. For a later one, `<exe>.old` is a file of the user.
+- When the Windows session ends after a swap, the new version isn't started. The next start is its first.
 - `devices`: set with `-X main.devices=<version>:<SHA-256>`. The linker says nothing about a wrong name, so a release searches the finished program for the text.

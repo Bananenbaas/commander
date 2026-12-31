@@ -13,6 +13,8 @@ Starts another program with pipes and no window, and ends it. The plugins and [`
   volume and file number; otherwise it is ended before its first instruction and `Start`
   gives `ErrOtherFile`. On other systems than Windows the option does nothing. The
   plugins don't use it.
+- `StartChecked` starts a program that goes on by itself, without pipes or a job, and with
+  the same check of the file. The updater starts Commander with it.
 - `Ended` is true only after Windows has signaled the handle of the process. A
   program that was told to stop, but still waits for a driver, hasn't ended: it can
   still hold its device. `Ended` learns of the end through `Wait`, `Over`, or `End`, so it
