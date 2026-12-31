@@ -116,7 +116,8 @@ fn a_message_names_the_file_the_line_and_what_is_expected() {
 #[test]
 fn an_unknown_key_is_refused() {
     let top = "unknown key `grops`, expected one of `id`, `maker`, `name`, `kind`, `software`, \
-               `support`, `usb`, `firmware`, `evidence`, `variant`, `groups`, `collection`, `zone`";
+               `support`, `usb`, `firmware`, `evidence`, `variant`, `groups`, `collection`, `zone`, \
+               `untried`";
     let collection =
         "unknown key `size`, expected one of `interface`, `usages`, `feature`, `numbered`";
     let zone = "unknown key `row`, expected one of `id`, `label`, `rows`, `columns`";
@@ -446,6 +447,57 @@ fn what_the_window_does_not_take_is_refused() {
     let wrong = read_one("1234-0001", &many).unwrap_err();
     let zones = "expected at most 32 zones, as Commander's window takes no more";
     assert_eq!((wrong.line(), wrong.what()), (Some(216), zones));
+}
+
+fn with_an_untried_strip(id: &str, label: &str, more: &str) -> String {
+    let start = GOOD.rfind("[[zone]]").unwrap();
+    let zones = &GOOD[..start];
+    format!("{zones}[[untried]]\nid = {id}\nlabel = {label}\n{more}")
+}
+
+#[test]
+fn a_part_that_nobody_tried_has_only_an_id_and_a_label() {
+    let text = with_an_untried_strip("\"strip\"", "\"A strip\"", "");
+    let models = read_one("1234-0001", &text).unwrap();
+    let description = models[0].description();
+    let untried: Vec<(&str, &str)> = description
+        .untried
+        .iter()
+        .map(|one| (one.id.as_str(), one.label.as_str()))
+        .collect();
+    assert_eq!(untried, [("strip", "A strip")]);
+    assert_eq!(description.zones.len(), 1);
+    assert!(reported().untried.is_empty());
+}
+
+#[test]
+fn a_wrong_part_that_nobody_tried_is_refused() {
+    let twice = "another zone has this `id` too, and each may be there once";
+    let unknown = "this family has no zone with that `id`, expected one of `logo`, `strip`";
+    let id = "expected lower-case letters, digits, and hyphens, with a letter or a digit first \
+              and last";
+    let empty = "expected a name, but there is nothing between the quotation marks";
+    let long = "expected at most 64 characters, as Commander's window takes no more";
+    let rows = "unknown key `rows`, expected `id` or `label`";
+    let label = format!("\"{}\"", "b".repeat(65));
+    let again = "[[untried]]\nid = \"strip\"\nlabel = \"A part\"\n";
+    for (id, label, more, line, what) in [
+        ("\"logo\"", "\"A part\"", "", 30, twice),
+        ("\"strip\"", "\"A part\"", again, 33, twice),
+        ("\"wing\"", "\"A part\"", "", 30, unknown),
+        ("\"Strip\"", "\"A part\"", "", 30, id),
+        ("\"strip\"", "\"\"", "", 31, empty),
+        ("\"strip\"", &label, "", 31, long),
+        ("\"strip\"", "\"A part\"", "rows = [0, 1]\n", 32, rows),
+    ] {
+        let text = with_an_untried_strip(id, label, more);
+        let wrong = read_one("1234-0001", &text).unwrap_err();
+        assert_eq!((wrong.line(), wrong.what()), (Some(line), what), "{text}");
+    }
+    let many = with_an_untried_strip("\"strip\"", "\"A part\"", &again.repeat(31));
+    let wrong = read_one("1234-0001", &many).unwrap_err();
+    let zones = "expected at most 32 zones, as Commander's window takes no more";
+    assert_eq!((wrong.line(), wrong.what()), (Some(30 + 31 * 3), zones));
 }
 
 #[test]

@@ -7,7 +7,7 @@ use serde::de::value::MapAccessDeserializer;
 use serde::de::{DeserializeOwned, Error, IntoDeserializer, MapAccess, Unexpected, Visitor};
 use serde::{Deserialize, Deserializer};
 
-use crate::{Collection, Description, Family, Shape, Support, UsbId, Zone};
+use crate::{Collection, Description, Family, Shape, Support, Untried, UsbId, Zone};
 
 #[derive(Deserialize)]
 #[serde(
@@ -28,6 +28,8 @@ pub(crate) struct File<F: Family> {
     groups: Vec<Word<F::Group>>,
     collection: Vec<Keys<CollectionKeys>>,
     zone: Vec<Keys<ZoneKeys>>,
+    #[serde(default)]
+    untried: Vec<Keys<UntriedKeys>>,
 }
 
 #[derive(Deserialize)]
@@ -46,6 +48,13 @@ struct ZoneKeys {
     label: String,
     rows: FirstAndLast,
     columns: FirstAndLast,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UntriedKeys {
+    id: String,
+    label: String,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -169,7 +178,15 @@ impl<F: Family> From<File<F>> for Description<F> {
             groups: file.groups.into_iter().map(|Word(group)| group).collect(),
             collections: file.collection.into_iter().map(collection).collect(),
             zones: file.zone.into_iter().map(zone).collect(),
+            untried: file.untried.into_iter().map(untried).collect(),
         }
+    }
+}
+
+fn untried(Keys(keys): Keys<UntriedKeys>) -> Untried {
+    Untried {
+        id: keys.id,
+        label: keys.label,
     }
 }
 

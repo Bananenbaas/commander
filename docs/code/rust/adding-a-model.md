@@ -135,7 +135,17 @@ the page of step 2 is in `docs/devices/nzxt/`.
   the number that the controller gives in its answer.
 - Each channel has a `[[zone]]` with the `id` `channel-1` to `channel-6`. Its `rows` are the number
   of the channel less one, twice, and its `columns` are always `[0, 39]`. Anything else is refused.
-- Leave out the zone of a channel on which nobody saw the colors. Then it gets no packet.
+- A channel on which nobody saw the colors has no zone. Give it an `[[untried]]` in place of that, with
+  only its `id` and its `label`. Then people see that the channel is there, and it gets no packet:
+
+  ```toml
+  [[untried]]
+  id = "channel-4"
+  label = "RGB 4"
+  ```
+
+  Once somebody saw the right colors on it, change it to a `[[zone]]` and add its `rows` and
+  `columns`.
 
 ## Colors come later
 

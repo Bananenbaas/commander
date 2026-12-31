@@ -90,6 +90,7 @@ pub fn model(support: Support, groups: &[Group]) -> Model<Toy> {
             rows: (0, 0),
             columns: (0, 0),
         }],
+        untried: Vec::new(),
     };
     Model::new(description).unwrap()
 }

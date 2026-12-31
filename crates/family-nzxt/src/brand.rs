@@ -115,12 +115,15 @@ impl Brand for Nzxt {
             Ok(Reading::Connected(channels)) => Some(channels),
             Ok(Reading::Firmware(_)) | Err(_) => None,
         })?;
-        let has_something = |row: u8| {
-            let codes = channels.get(usize::from(row));
-            codes.is_some_and(|codes| codes.iter().any(|&code| code != 0))
+        let has_something = |codes: &[u8; 6]| codes.iter().any(|&code| code != 0);
+        let is_told = |id: &str| {
+            let zones = model.zones.iter().map(|zone| &zone.id);
+            let mut ids = zones.chain(model.untried.iter().map(|one| &one.id));
+            ids.any(|one| one == id)
         };
-        let zones = model.zones.iter().filter(|zone| has_something(zone.rows.0));
-        Some(zones.map(|zone| zone.id.clone()).collect())
+        let named = Self::ZONES.iter().zip(channels);
+        let there = named.filter(|(id, codes)| has_something(codes) && is_told(id));
+        Some(there.map(|(id, _)| id.to_string()).collect())
     }
 
     fn paint(_: &Description<Self>, parts: Parts) -> Vec<Packet> {

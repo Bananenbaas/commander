@@ -55,6 +55,34 @@ fn only_the_channels_that_were_seen_have_a_zone() {
 }
 
 #[test]
+fn a_channel_that_nobody_tried_is_told_as_one() {
+    let untried = |product: u16| {
+        let mut all = descriptions().unwrap().into_iter();
+        let model = all.find(|model| model.usb[0].product == product).unwrap();
+        let untried = model.untried.into_iter();
+        untried
+            .map(|one| (one.id, one.label))
+            .collect::<Vec<(String, String)>>()
+    };
+    let one = |number: u8| (format!("channel-{number}"), format!("RGB {number}"));
+    assert_eq!(untried(0x201f), [one(4), one(5), one(6)]);
+    assert_eq!(untried(0x2012), []);
+}
+
+#[test]
+fn every_channel_of_a_controller_is_in_its_file_once() {
+    for model in descriptions().unwrap() {
+        let zones = model.zones.iter().map(|zone| zone.id.as_str());
+        let mut ids: Vec<&str> = zones
+            .chain(model.untried.iter().map(|one| one.id.as_str()))
+            .collect();
+        ids.sort_unstable();
+        let channels = usize::from(model.variant.channels);
+        assert_eq!(ids, Nzxt::ZONES[..channels], "{}", model.id);
+    }
+}
+
+#[test]
 fn a_controller_has_one_to_six_channels() {
     let what = "expected `channels` to be a number from 1 to 6";
     for channels in ["0", "7", "255"] {

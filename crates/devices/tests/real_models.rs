@@ -64,7 +64,10 @@ fn works_as_its_file_says<F: Brand>(
     assert_eq!(found["access"], if gets { "write" } else { "read" });
     let ids: Vec<&str> = model.zones.iter().map(|zone| zone.id.as_str()).collect();
     let zones = found["parts"][0]["zones"].as_array();
-    let told = zones.map(|all| all.iter().map(|zone| zone["id"].as_str().unwrap()));
+    let told = zones.map(|all| {
+        let tried = all.iter().filter(|zone| zone["untried"] != true);
+        tried.map(|zone| zone["id"].as_str().unwrap())
+    });
     assert_eq!(told.map(Iterator::collect), gets.then_some(ids.clone()));
 
     bench.uses(U1);

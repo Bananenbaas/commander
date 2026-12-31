@@ -111,6 +111,7 @@ fn checks_at(spot: Spot, says_yes: bool) -> Checks<Door, ReadOnly> {
             numbered: false,
         }],
         zones: Vec::new(),
+        untried: Vec::new(),
     };
     Checks::new(Door { says_yes }, Model::new(description).unwrap(), spot).unwrap()
 }

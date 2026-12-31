@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use crate::{Description, Family, Support, Zone};
+use crate::{Description, Family, Support, Untried, Zone};
 
 pub(crate) const MOST_CHARACTERS: usize = 64;
 pub(crate) const MOST_ZONES: usize = 32;
@@ -52,6 +52,7 @@ pub(crate) fn first<F: Family>(d: &Description<F>) -> Option<Found> {
             )
         })
         .or_else(|| zones(d))
+        .or_else(|| untried(d))
 }
 
 fn when(wrong: bool, mistake: Mistake, key: &'static str) -> Option<Found> {
@@ -97,9 +98,11 @@ fn in_a_text<F: Family>(
     mistake: Mistake,
 ) -> Option<Found> {
     let label = d.zones.iter().position(|zone| wrong(&zone.label));
+    let untried = d.untried.iter().position(|one| wrong(&one.label));
     when(wrong(&d.maker), mistake, "maker")
         .or(when(wrong(&d.name), mistake, "name"))
         .or(within(label, mistake, "zone", "label"))
+        .or(within(untried, mistake, "untried", "label"))
 }
 
 fn is_empty(text: &str) -> bool {
@@ -189,6 +192,27 @@ fn zones<F: Family>(d: &Description<F>) -> Option<Found> {
             Mistake::ZonesOverlap,
             "zone",
             "rows",
+        ))
+}
+
+fn untried<F: Family>(d: &Description<F>) -> Option<Found> {
+    let first = |wrong: &dyn Fn(&Untried) -> bool| d.untried.iter().position(wrong);
+    let room = MOST_ZONES.saturating_sub(d.zones.len());
+    let too_many = (d.untried.len() > room).then_some(room);
+    let id = first(&|one| !is_id(&one.id));
+    let long = first(&|one| one.id.chars().count() > MOST_CHARACTERS);
+    let unknown = first(&|one| !F::ZONES.contains(&one.id.as_str()));
+    let tried = first(&|one| d.zones.iter().any(|zone| zone.id == one.id));
+    let twice = again(&d.untried, |one, other| one.id == other.id);
+    within(too_many, Mistake::TooManyZones, "untried", "id")
+        .or(within(id, Mistake::ZoneId, "untried", "id"))
+        .or(within(long, Mistake::TooLong, "untried", "id"))
+        .or(within(unknown, Mistake::UnknownZone, "untried", "id"))
+        .or(within(
+            tried.or(twice),
+            Mistake::SameZoneTwice,
+            "untried",
+            "id",
         ))
 }
 

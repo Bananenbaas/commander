@@ -51,6 +51,7 @@ fn may_be_sent(groups: &[Group]) -> Vec<(String, Vec<String>)> {
         groups: groups.to_vec(),
         collections: Vec::new(),
         zones: Vec::new(),
+        untried: Vec::new(),
     })
 }
 

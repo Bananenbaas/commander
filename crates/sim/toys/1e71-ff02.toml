@@ -37,3 +37,15 @@ id = "channel-3"
 label = "Channel 3"
 rows = [2, 2]
 columns = [0, 39]
+
+[[untried]]
+id = "channel-4"
+label = "Channel 4"
+
+[[untried]]
+id = "channel-5"
+label = "Channel 5"
+
+[[untried]]
+id = "channel-6"
+label = "Channel 6"

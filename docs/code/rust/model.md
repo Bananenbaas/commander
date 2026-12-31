@@ -30,12 +30,17 @@ What is known of one device model, and what that model may be sent.
   same for one zone, and also names the key that is wrong. For NZXT it keeps `channel-1` at the
   first channel. A family without such a rule leaves it out.
 
+- `untried` has the parts of a device on which nobody saw a color work, each with only an `id` and a
+  `label`. They are there so that people see that part. Without rows and columns no packet can be
+  made for one, and `Rights::allow` refuses it. A part is a zone or untried, never both, and the
+  two lists together have at most 32.
+
 ## Model files
 
 - `read` takes the names and texts of all files of a family. It opens nothing
   itself. One wrong file refuses the whole family, so a model never goes missing
   without anyone noticing.
-- Every key is needed and no other key is taken. That also holds for the keys of
+- Every key is needed and no other key is taken. Only `[[untried]]` can stay away. That also holds for the keys of
   a family's variant, but only if its struct has `deny_unknown_fields` and reads
   each name with `word`. A test of the family has to show it.
 - `Description` and `Model` can't be read directly, only through `read`. It hands

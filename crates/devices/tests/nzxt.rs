@@ -6,7 +6,7 @@ mod common;
 
 use std::time::Duration;
 
-use common::bench::Bench;
+use common::bench::{Bench, Take};
 use common::{code, until};
 use devices::{FamilyMaker, Program};
 use family::Models;
@@ -14,7 +14,8 @@ use family_nzxt::Nzxt;
 use serde_json::{Value, json};
 use sim::Pretend;
 use sim::nzxt::{
-    FAN, NOTHING, SMALL, TOYS, among_fan_reports, controller, fan_report, has_now, reply, small,
+    FAN, NOTHING, SMALL, TOYS, among_fan_reports, controller, fan_report, has_now, large, reply,
+    small,
 };
 
 const U1: (&str, u64) = ("u1", 1);
@@ -22,10 +23,12 @@ const CAM: &str = "NZXT CAM.exe";
 const QUESTIONS: usize = 2;
 const COLOR: usize = 3;
 
+fn with_toys(take: Take) -> Program {
+    Program::without_makers(take).with_maker(FamilyMaker::<Nzxt>::with(Models::made_up(TOYS)))
+}
+
 fn bench(device: &Pretend) -> Bench {
-    let mut bench = Bench::with(std::slice::from_ref(device), |take| {
-        Program::without_makers(take).with_maker(FamilyMaker::<Nzxt>::with(Models::made_up(TOYS)))
-    });
+    let mut bench = Bench::with(std::slice::from_ref(device), with_toys);
     bench.found();
     bench.uses(U1);
     bench
@@ -83,6 +86,64 @@ fn a_controller_tells_what_is_connected_and_colors_only_that() {
     assert!(bench.answer(id)["result"].is_object());
     assert_eq!(masks(&device, QUESTIONS), [(1, true), (4, true)]);
     never_touches_a_fan(&device);
+}
+
+#[test]
+fn a_channel_that_nobody_tried_is_told_and_never_gets_a_color() {
+    let device = large([FAN, NOTHING, NOTHING, NOTHING, FAN, NOTHING]);
+    let mut bench = Bench::with(std::slice::from_ref(&device), with_toys);
+    let found = bench.found();
+    let zones = &found["data"]["parts"][0]["zones"];
+    let zone = |number: u8| {
+        let mut zone = json!({
+            "id": format!("channel-{number}"),
+            "label": format!("Channel {number}"),
+        });
+        if number > 3 {
+            zone["untried"] = json!(true);
+        }
+        zone
+    };
+    assert_eq!(*zones, (1..=6).map(zone).collect::<Value>());
+    bench.uses(U1);
+    let ready = bench.ready("u1", None);
+    assert_eq!(connected(&ready), has(&["channel-1", "channel-5"]));
+    let id = bench.apply(U1, red(1, &[1, 5]));
+    assert_eq!(code(&bench.answer(id)), "bad_args");
+    assert_eq!(device.sent().len(), QUESTIONS);
+}
+
+#[test]
+fn channels_that_were_tried_and_not_tried_are_told_in_their_order() {
+    let (name, text) = TOYS[1];
+    let zone =
+        "[[zone]]\nid = \"channel-2\"\nlabel = \"Channel 2\"\nrows = [1, 1]\ncolumns = [0, 39]\n";
+    let untried = "[[untried]]\nid = \"channel-2\"\nlabel = \"Channel 2\"\n";
+    let text = text.replace("\r\n", "\n");
+    assert!(text.contains(zone));
+    let text = text.replace(zone, untried);
+    let device = large([FAN; 6]);
+    let mut bench = Bench::with(std::slice::from_ref(&device), |take| {
+        let toys = Models::made_up(&[(name, &text)]);
+        Program::without_makers(take).with_maker(FamilyMaker::<Nzxt>::with(toys))
+    });
+    let found = bench.found();
+    let zones = found["data"]["parts"][0]["zones"].as_array().unwrap();
+    let told: Vec<(&str, bool)> = zones
+        .iter()
+        .map(|zone| (zone["id"].as_str().unwrap(), zone["untried"] == true))
+        .collect();
+    assert_eq!(
+        told,
+        [
+            ("channel-1", false),
+            ("channel-2", true),
+            ("channel-3", false),
+            ("channel-4", true),
+            ("channel-5", true),
+            ("channel-6", true),
+        ]
+    );
 }
 
 #[test]

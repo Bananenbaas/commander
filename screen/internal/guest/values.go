@@ -112,8 +112,9 @@ type (
 	}
 
 	Zone struct {
-		ID    string `json:"id"`
-		Label string `json:"label"`
+		ID      string `json:"id"`
+		Label   string `json:"label"`
+		Untried bool   `json:"untried,omitzero"`
 	}
 	Effect struct {
 		ID         EffectName `json:"id"`

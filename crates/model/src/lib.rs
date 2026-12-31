@@ -15,4 +15,4 @@ pub use file::word;
 pub use mistake::Mistake;
 pub use read::{WrongFile, read};
 pub use rights::{NotTried, Rights};
-pub use zone::{Cell, Zone};
+pub use zone::{Cell, Untried, Zone};

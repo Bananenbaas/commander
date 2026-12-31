@@ -3,7 +3,7 @@
 use serde::Deserialize;
 
 use crate::mistake::{self, Found};
-use crate::{Family, Mistake, Zone};
+use crate::{Family, Mistake, Untried, Zone};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct UsbId {
@@ -50,6 +50,7 @@ pub struct Description<F: Family> {
     pub groups: Vec<F::Group>,
     pub collections: Vec<Collection>,
     pub zones: Vec<Zone>,
+    pub untried: Vec<Untried>,
 }
 
 #[derive(Clone, Debug)]

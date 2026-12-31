@@ -81,10 +81,18 @@ impl<F: Brand> OnePlugged<F> {
     }
 
     fn lighting(&self) -> Part {
-        let zones = self.model.zones.iter().map(|zone| Zone {
-            id: zone.id.clone(),
-            label: zone.label.clone(),
-        });
+        let zone = |id: &str, label: &str, untried| Zone {
+            id: id.into(),
+            label: label.into(),
+            untried,
+        };
+        let tried = self.model.zones.iter();
+        let mut zones: Vec<Zone> = tried.map(|one| zone(&one.id, &one.label, false)).collect();
+        if !self.model.untried.is_empty() {
+            let untried = self.model.untried.iter();
+            zones.extend(untried.map(|one| zone(&one.id, &one.label, true)));
+            zones.sort_by_key(|zone| F::ZONES.iter().position(|id| *id == zone.id));
+        }
         let effect = |id, colors, brightness| Effect {
             id,
             colors,
@@ -93,7 +101,7 @@ impl<F: Brand> OnePlugged<F> {
         Part::Lighting {
             v: 1,
             scope: Scope::Profile,
-            zones: zones.collect(),
+            zones,
             effects: vec![
                 effect(EffectName::Color, 1, true),
                 effect(EffectName::Off, 0, false),

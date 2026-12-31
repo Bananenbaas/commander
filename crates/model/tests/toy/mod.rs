@@ -99,5 +99,6 @@ pub fn reported() -> Description<Toy> {
             numbered: false,
         }],
         zones: vec![zone("logo", (0, 0), (0, 1)), zone("strip", (0, 1), (2, 9))],
+        untried: Vec::new(),
     }
 }

@@ -68,7 +68,9 @@ Each is an output report of 64 bytes. What isn't here is zero.
 - Something that is plugged in later is seen at the next opening: after a sleep, after NZXT CAM was
   open, or after the device was turned off and on in Commander. Whether the controller names it
   without a restart was never seen.
-- A channel without a zone in the model isn't told, also when something is connected to it.
+- A channel that nobody tried is `[[untried]]` in the model file. `found` has it with `untried`, and
+  `status` tells whether something is connected to it. It never gets a packet. A test checks that every
+  channel of a controller is in its file, as a zone or as untried.
 
 ## In Commander
 

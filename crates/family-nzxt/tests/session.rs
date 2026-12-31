@@ -64,7 +64,8 @@ fn only_a_channel_with_something_on_it_gets_a_color() {
 fn a_channel_without_a_zone_in_the_model_gets_nothing_and_can_not_be_named() {
     let device = large([NOTHING, NOTHING, FAN, FAN, FAN, FAN]);
     let mut session = writing(&device, nzxt::LARGE);
-    assert_eq!(session.connected(), Some(vec!["channel-3".into()]));
+    let there = ["channel-3", "channel-4", "channel-5", "channel-6"];
+    assert_eq!(session.connected(), Some(there.map(String::from).into()));
     assert_eq!(session.show(&EVERY), Ok(()));
     assert_eq!(device.sent()[2..], red(&[3]));
     let unknown = session.show(&[("channel-4", RED)]);

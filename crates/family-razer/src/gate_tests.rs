@@ -47,6 +47,7 @@ fn tried(
             numbered: false,
         }],
         zones,
+        untried: Vec::new(),
     });
     let checks = Checks::new(RazerGate::new(variant), model.unwrap(), usb).unwrap();
     match checks.unlock("1.0") {

@@ -14,6 +14,12 @@ pub struct Zone {
     pub columns: (u8, u8),
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Untried {
+    pub id: String,
+    pub label: String,
+}
+
 impl Zone {
     pub fn holds(&self, cell: Cell) -> bool {
         let (top, bottom) = self.rows;

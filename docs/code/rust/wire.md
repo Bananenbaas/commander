@@ -120,6 +120,9 @@ cases, so a change to a message starts there.
     means that nothing is connected. Without `lighting` nobody knows: the device wasn't asked, or
     it can't tell. `found` always has every zone, so the settings of a zone keep their place.
   - A zone with nothing connected may be in `apply`. Its settings count, and it gets no packet.
+  - A zone with `untried` in `found` is a part on which nobody saw a color work. `status` names it when
+    something is connected to it. An `apply` or `save` that names it is `bad_args`. The key is left out
+    when it is false.
 - **`release`, `pause` and `sleep`** are answered when the handle is closed, also the one of an
   earlier use or connection of that device. If a device hangs, `no_answer` comes a little
   before the call's own time is over. After `failed` the handle can't be closed at all, and
