@@ -685,6 +685,14 @@ func (r *runner) shows(j *job, z Zone) (again bool, err error) {
 
 func (r *runner) oneByOne(j *job, z Zone, photo string) error {
 	var colors []string
+	seen := func(end string) {
+		s := textAnswerOther
+		if len(colors) > 0 {
+			s += ": " + strings.Join(colors, ", ")
+		}
+		j.results[j.next] = s + end + photo
+	}
+	seen("; " + textNotFinished)
 	for k, s := range z.Shows {
 		line := fmt.Sprintf(textStep, r.step(k), r.all, z.Name, s.Color)
 		r.say("")
@@ -702,8 +710,9 @@ func (r *runner) oneByOne(j *job, z Zone, photo string) error {
 			return err
 		}
 		colors = append(colors, a.Result)
+		seen("; " + textNotFinished)
 	}
-	j.results[j.next] = textAnswerOther + ": " + strings.Join(colors, ", ") + photo
+	seen("")
 	return nil
 }
 
