@@ -105,7 +105,7 @@ fn a_list_that_fails_takes_no_device_away() {
 fn only_the_families_that_hello_names_are_found() {
     let computer = Computer::new(&[keyboard([1, 3]), Toy::plug()]);
     let devices = computer.devices();
-    let program = Program::new(move || Ok(devices.clone()))
+    let program = Program::without_makers(move || Ok(devices.clone()))
         .with_maker(razer_toys())
         .with_maker(Toy::default());
     let mut go = Go::with(program);

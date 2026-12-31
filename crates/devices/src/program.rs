@@ -45,13 +45,26 @@ pub enum Ended {
 impl Program {
     pub fn new(take: impl Fn() -> Result<Devices, NotAlone> + Send + Sync + 'static) -> Self {
         Self {
+            makers: vec![maker_of::<Razer>()],
+            ..Self::without_makers(take)
+        }
+    }
+
+    pub fn without_makers(
+        take: impl Fn() -> Result<Devices, NotAlone> + Send + Sync + 'static,
+    ) -> Self {
+        Self {
             version: option_env!("COMMANDER_DEVICES_VERSION").unwrap_or("dev"),
             take: Arc::new(take),
             clock: Arc::new(Instant::now),
             tick: TICK,
             echo: false,
-            makers: vec![maker_of::<Razer>()],
+            makers: Vec::new(),
         }
+    }
+
+    pub fn families(&self) -> Vec<&'static str> {
+        self.makers.iter().map(|maker| maker.name()).collect()
     }
 
     pub fn with_echo(self) -> Self {

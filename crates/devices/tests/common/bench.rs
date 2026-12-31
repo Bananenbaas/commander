@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{current, yield_now};
 use std::time::{Duration, Instant};
 
-use devices::Program;
+use devices::{NotAlone, Program};
 use hid::Devices;
 use model::UsbId;
 use serde_json::{Value, json};
@@ -16,6 +16,8 @@ use super::{Go, LONG, TICK, razer_toys};
 
 const STEP: Duration = Duration::from_millis(500);
 pub const LISTS_APART: Duration = Duration::from_millis(250);
+
+pub type Take = Box<dyn Fn() -> Result<Devices, NotAlone> + Send + Sync>;
 
 pub struct Bench {
     pub go: Go,
@@ -54,14 +56,16 @@ pub fn colors(rev: u64) -> Value {
 
 impl Bench {
     pub fn new(connected: &[Pretend]) -> Self {
-        Self::with(connected, |program| program.with_maker(razer_toys()))
+        Self::with(connected, |take| {
+            Program::without_makers(take).with_maker(razer_toys())
+        })
     }
 
     pub fn with_real_models(connected: &[Pretend]) -> Self {
-        Self::with(connected, |program| program)
+        Self::with(connected, Program::new)
     }
 
-    fn with(connected: &[Pretend], razer: impl FnOnce(Program) -> Program) -> Self {
+    pub fn with(connected: &[Pretend], program: impl FnOnce(Take) -> Program) -> Self {
         let computer = Computer::new(connected);
         let devices = computer.devices();
         let clock = Clock {
@@ -71,10 +75,11 @@ impl Bench {
         };
         let toy = Toy::default();
         let (taken, look) = (devices.clone(), clock.clone());
-        let program = razer(Program::new(move || Ok(taken.clone())))
+        let program = program(Box::new(move || Ok(taken.clone())))
             .with_maker(toy.clone())
             .with_clock(move || look.look())
             .with_tick(TICK);
+        let families = program.families();
         let mut bench = Self {
             go: Go::with(program),
             computer,
@@ -83,13 +88,10 @@ impl Bench {
             clock,
             last: 0,
         };
-        bench.call(
-            "hello",
-            None,
-            json!({"protocol": 1, "log": "debug", "families": ["razer", "toy"]}),
-        );
+        let hello = json!({"protocol": 1, "log": "debug", "families": families});
+        bench.call("hello", None, hello);
         let hello = bench.answer(1);
-        assert_eq!(hello["result"]["families"], json!(["razer", "toy"]));
+        assert_eq!(hello["result"]["families"], json!(families));
         bench
     }
 

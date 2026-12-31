@@ -141,7 +141,7 @@ fn follows(stage: &Stage, file: &str) {
 fn main() -> Result<(), String> {
     let stage = Stage::new();
     let (devices, clock) = (stage.computer.devices(), stage.clone());
-    let mut program = Program::new(move || Ok(devices.clone()))
+    let mut program = Program::without_makers(move || Ok(devices.clone()))
         .with_maker(FamilyMaker::with(Models::made_up(TOYS)))
         .with_clock(move || clock.now());
     let mut arguments = env::args().skip(1);

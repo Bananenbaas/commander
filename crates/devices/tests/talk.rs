@@ -54,7 +54,7 @@ impl Pc {
 
     fn program(&self) -> Program {
         let (devices, now) = (self.computer.devices(), self.now.clone());
-        Program::new(move || Ok(devices.clone()))
+        Program::without_makers(move || Ok(devices.clone()))
             .with_maker(razer_toys())
             .with_clock(move || *now.lock().unwrap())
             .with_tick(TICK)
