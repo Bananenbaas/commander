@@ -171,7 +171,7 @@ fn settings_that_do_not_fit_the_device_are_refused_and_change_nothing() {
 }
 
 #[test]
-fn a_mouse_that_can_only_be_read_is_asked_once_per_connection() {
+fn a_mouse_that_can_only_be_read_is_asked_once_until_it_is_gone() {
     let mouse = read_only_mouse();
     let mut bench = Bench::new(std::slice::from_ref(&mouse));
     bench.found();
@@ -220,6 +220,11 @@ fn a_wrong_answer_ends_the_questions_until_the_device_is_plugged_in_again() {
     assert_eq!(mouse.sent().len(), 1);
 }
 
+fn was_only_asked(device: &Pretend, times: usize) {
+    let sent: Vec<[u8; 2]> = device.sent().iter().map(command).collect();
+    assert_eq!(sent, vec![[0x00, 0x81]; times]);
+}
+
 fn only_read(bench: &mut Bench, of: (&str, u64)) {
     let ready = bench.ready(of.0, None);
     assert_eq!(ready["data"]["firmware"], "9.9");
@@ -243,7 +248,8 @@ fn a_device_that_gets_colors_is_only_read_on_other_firmware() {
         bench.uses(("u1", 2));
         only_read(&mut bench, ("u1", 2));
         bench.later(Duration::from_secs(60));
-        assert_eq!((device.sent().len(), device.open_handles()), (1, 1));
+        was_only_asked(&device, 2);
+        assert_eq!(device.open_handles(), 1);
         device.unplug();
         bench.tells_all("devices_changed");
         bench.gone("u1");
@@ -252,7 +258,7 @@ fn a_device_that_gets_colors_is_only_read_on_other_firmware() {
         bench.found();
         bench.uses(("u2", 3));
         only_read(&mut bench, ("u2", 3));
-        assert_eq!(device.sent().len(), 2);
+        was_only_asked(&device, 3);
     }
 }
 
@@ -278,7 +284,7 @@ fn settings_that_came_before_the_firmware_are_answered_and_never_sent() {
     bench.answer(id);
     bench.tells_all("wake");
     only_read(&mut bench, U1);
-    assert_eq!(keyboard.sent().len(), 1);
+    was_only_asked(&keyboard, 3);
 }
 
 #[test]

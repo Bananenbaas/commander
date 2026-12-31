@@ -76,15 +76,21 @@ cases, so a change to a message starts there.
   get settings on the firmware somebody tried.
   - A `status` that is `ready` with the reason `firmware` means that the device has other
     firmware. The version is in `firmware`. It is in use and can be read, and gets nothing that
-    changes it. Treat it as a device with `access` `read` until it is `gone`.
-  - From then on every `apply` and `save` gets `not_allowed`, also while the device is `held`,
+    changes it. Treat it as a device with `access` `read` until it is `gone`, or until a `ready`
+    without that reason.
+  - Until then every `apply` and `save` gets `not_allowed`, also while the device is `held`,
     `silent` or `paused`, and there is never a `rev`. Sending it again doesn't help. After a new
     `use` of the same device this counts again from its first `ready`. Before that another
     error can come, and still nothing is sent.
   - Settings that came in before that `status` are dropped, also when their answer said that they
     were kept. An `apply` or `save` that still waits gets `not_allowed`, right after the `status`.
   - The reason is there only while the device is `ready`. In another state `reasons` says why it
-    is in that state, so remember this one until `gone`.
+    is in that state, so remember this one until the next `ready` or `gone`.
+  - A `ready` without the reason can follow for the same unit, with another version in `firmware`:
+    the device was updated while no list showed that it was away. It has no settings then, and
+    those from before were dropped with their `rev`, so send them again.
+  - A device with `access` `read` tells the version of its first answer after `found`. That one can
+    be old after such an update.
 - **`apply`** is always the wanted whole. A zone that isn't named goes dark.
   - Settings that fit are kept, also when the answer is an error: `held`, `no_answer`,
     `refused`, or `not_allowed` for a device that is paused or asleep. They are shown as

@@ -90,8 +90,9 @@ the log says why no devices can be found.
   The maker says so with `no_changes` in `Values`, with the reason, and that is only there to
   tell it: without it the change would fail, and not go out. The thread then leaves out the
   settings it was given with `open`. The router forgets those it kept, and every `apply` and
-  `save` that waits or comes later gets `not_allowed`. This stays so until the device is
-  plugged in again.
+  `save` that waits or comes later gets `not_allowed`. This stays so until the device is opened
+  again and answers with firmware that somebody tried. That can be the same unit: a device that
+  is held or paused can be unplugged, updated, and plugged in again between two lists.
 - **A no is about the settings that were tried.** When the device says no to a frame or a save
   and other settings are wanted, it opens again at once with those and is `opening`, not
   `refused`. The call of the refused frame gets `refused`. Newer calls that wait go on. Only a
@@ -157,9 +158,10 @@ the same name. The tests give Razer made-up models that way.
 
 - A keyboard is asked for its firmware each time it is opened, because only an answer
   of that same connection unlocks its colors. Nothing else is asked.
-- A model that only reads is asked for its firmware once per connection. So is one with
-  firmware that nobody tried. It stays without colors, also when it would answer something else
-  the next time.
+  After an answer with firmware that nobody tried it is asked again in the same way, and the
+  last answer counts.
+- A model that only reads is asked for its firmware once per unit. The version that is told can
+  be old when the device was updated between two lists. Nothing is decided with it.
 - `found` has lighting only when the model may get colors. Otherwise `parts` is empty and
   `access` is `read`.
 - The DPI that the Basilisk V3 can tell isn't asked, because `dpi` in `found` needs the
@@ -219,7 +221,8 @@ made up, for five million steps in a few seconds. After every step it checks the
 the router. Change both when a rule changes.
 
 - `world_tests.rs`: three devices with a second one of each, that come and go, are held, fail,
-  and close badly. The third has firmware that nobody tried. Each has two collections, and those of the second one can be others. Threads
+  and close badly. The third has firmware that nobody tried, until it is updated between two
+  lists, and the other way around. Each has two collections, and those of the second one can be others. Threads
   that are slow, hang, answer late, break, or stop between getting a job and beginning it. They
   use the real `Turn`, `Jobs`, `Thread` and `done`, and the search of `hid` for the right device.
 - `caller_tests.rs`: somebody who sends every call at every moment, a list that is late or

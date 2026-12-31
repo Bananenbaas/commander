@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 use std::time::{Duration, Instant};
@@ -114,13 +114,14 @@ pub struct Thing {
     pub hides: [bool; 2],
     pub held: Option<Reason>,
     pub left_open: usize,
+    pub unknown_firmware: [bool; 2],
     pub was_changed: bool,
 }
 
 pub struct Pc {
     pub devices: Devices,
     pub things: [Thing; 3],
-    asked: BTreeSet<Unit>,
+    firmware: BTreeMap<Unit, bool>,
     pub trouble: u64,
 }
 
@@ -145,6 +146,7 @@ impl Pc {
             hides: [false; 2],
             held: None,
             left_open: 0,
+            unknown_firmware: [has_unknown_firmware(usb); 2],
             was_changed: false,
         });
         let all: Vec<Pretend> = things.iter().flat_map(|one| one.copies.clone()).collect();
@@ -163,7 +165,7 @@ impl Pc {
         Self {
             devices,
             things,
-            asked: BTreeSet::new(),
+            firmware: BTreeMap::new(),
             trouble: 0,
         }
     }
@@ -198,6 +200,14 @@ impl Thing {
         } else {
             self.copies[copy].unplug();
         }
+    }
+
+    pub fn is_updated_out_of_sight(&mut self) {
+        self.plugs(0, false);
+        if has_unknown_firmware(self.usb) {
+            self.unknown_firmware[0] = !self.unknown_firmware[0];
+        }
+        self.plugs(0, true);
     }
 }
 
@@ -242,7 +252,7 @@ struct Played<'a> {
     open: &'a mut Option<(usize, u64)>,
     shown: &'a mut Option<Count>,
     thing: &'a mut Thing,
-    said_its_firmware: bool,
+    unknown_firmware: Option<bool>,
     stop: Stop,
     fate: Option<What>,
     bad_close: bool,
@@ -321,7 +331,8 @@ impl Hand {
             };
             return Step::Tells(Incoming::Over(number, over));
         }
-        let gets_settings = !has_unknown_firmware(self.usb);
+        let said = pc.firmware.get(&self.of.unit).copied();
+        let gets_settings = said != Some(true) && thing.unknown_firmware == [false; 2];
         let fate = bad.then(|| match chance.below(8) {
             0 => What::Lost,
             1 => What::Refused(vec![Reason::NotIdentified {}], Until::PluggedInAgain),
@@ -342,14 +353,14 @@ impl Hand {
             connection: &self.connection,
             shown: &mut self.shown,
             thing,
-            said_its_firmware: pc.asked.contains(&self.of.unit),
+            unknown_firmware: said,
             stop: self.stop.clone(),
             fate,
             bad_close: trouble > 0 && chance.once_in(80),
         };
         let done = done(&mut played, work.job, &self.stop);
-        if played.said_its_firmware {
-            pc.asked.insert(self.of.unit);
+        if let Some(unknown) = played.unknown_firmware {
+            pc.firmware.insert(self.of.unit, unknown);
         }
         self.wrote = work.saves;
         let stored = matches!(done.result, Ok(Some(Outcome::Stored)));
@@ -415,7 +426,10 @@ impl Played<'_> {
     }
 
     fn may_change(&mut self) -> Result<(), Halt> {
-        if has_unknown_firmware(self.thing.usb) {
+        let unknown = |(copy, connection): (usize, u64)| {
+            self.thing.connection[copy] == connection && self.thing.unknown_firmware[copy]
+        };
+        if self.open.is_some_and(unknown) {
             self.thing.was_changed = true;
             return halt(What::Silent);
         }
@@ -444,7 +458,7 @@ impl Device for Played<'_> {
         *self.shown = None;
         self.stop = stop.clone();
         self.may_stop()?;
-        self.said_its_firmware = true;
+        self.unknown_firmware = Some(self.thing.unknown_firmware[copy]);
         Ok(())
     }
 
@@ -479,9 +493,10 @@ impl Device for Played<'_> {
     }
 
     fn values(&self) -> Values {
-        let unknown = self.said_its_firmware && has_unknown_firmware(self.thing.usb);
+        let version = |unknown| if unknown { "9.9" } else { "1.0" };
+        let unknown = self.unknown_firmware == Some(true);
         Values {
-            firmware: self.said_its_firmware.then(|| "1.0".into()),
+            firmware: self.unknown_firmware.map(version).map(Into::into),
             parts: Vec::new(),
             no_changes: unknown.then_some(Reason::Firmware {}),
         }

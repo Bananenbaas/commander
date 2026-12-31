@@ -471,6 +471,52 @@ fn a_firmware_nobody_tried_goes_away_with_the_device_it_is_of() {
     bench.ready("u2", Some(1));
 }
 
+fn comes_back_unseen_with(firmware: [u8; 2], keyboard: &Pretend, bench: &mut Bench) {
+    bench.computer.starts(SYNAPSE);
+    bench.later(LOOK);
+    bench.state("u1", "held");
+    keyboard.unplug();
+    keyboard.answers(move |question| answered(question, firmware));
+    keyboard.plug_in();
+    let id = bench.tells_all("devices_changed");
+    bench.answer(id);
+    let id = bench.apply(U1, colors(2));
+    bench.answer(id);
+    bench.computer.ends(SYNAPSE);
+    bench.later(LOOK);
+}
+
+#[test]
+fn a_device_that_was_updated_out_of_sight_tells_its_new_firmware_and_gets_colors() {
+    let keyboard = keyboard([9, 9]);
+    let mut bench = Bench::new(one(&keyboard));
+    bench.found();
+    bench.uses(U1);
+    assert_eq!(bench.ready("u1", None)["data"]["firmware"], "9.9");
+    comes_back_unseen_with([1, 3], &keyboard, &mut bench);
+    let ready = bench.ready("u1", None);
+    assert_eq!(ready["data"]["firmware"], "1.3");
+    assert_eq!(ready["data"]["reasons"], json!([]));
+    assert_eq!(keyboard.sent().len(), 2);
+    bench.apply(U1, colors(3));
+    bench.ready("u1", Some(3));
+    assert_eq!(keyboard.sent().len(), 2 + FRAME);
+}
+
+#[test]
+fn a_device_that_was_updated_out_of_sight_to_firmware_nobody_tried_gets_no_colors() {
+    let keyboard = keyboard([1, 3]);
+    let mut bench = Bench::lit(one(&keyboard));
+    let sent = keyboard.sent().len();
+    comes_back_unseen_with([9, 9], &keyboard, &mut bench);
+    let ready = bench.ready("u1", None);
+    assert_eq!(ready["data"]["firmware"], "9.9");
+    assert_eq!(ready["data"]["reasons"], json!([{"reason": "firmware"}]));
+    let id = bench.apply(U1, colors(3));
+    assert_eq!(code(&bench.answer(id)), "not_allowed");
+    assert_eq!(keyboard.sent().len(), sent + 1);
+}
+
 #[test]
 fn a_device_that_takes_the_place_of_another_before_a_list_is_not_opened() {
     let (keyboard, other) = (keyboard([1, 3]), keyboard([1, 3]));

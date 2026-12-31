@@ -202,16 +202,16 @@ impl OneDevice {
         }
         let opened = Session::open(&self.models, &self.lease, stop, self.tell.clone());
         let mut session = opened.map_err(not_opened)?;
-        let only_reads = !self.lights || self.known().no_changes.is_some();
-        if only_reads && self.known().firmware.is_some() {
+        if !self.lights && self.known().firmware.is_some() {
             return Ok(May::Read(session));
         }
         let firmware = session.firmware().map_err(while_reading)?;
-        self.known().firmware = Some(firmware);
         let may = session.unlock();
-        if self.lights && matches!(may, May::Read(_)) {
-            self.known().no_changes = Some(Reason::Firmware {});
-        }
+        let only_read = self.lights && matches!(may, May::Read(_));
+        let mut known = self.known();
+        known.firmware = Some(firmware);
+        known.no_changes = only_read.then_some(Reason::Firmware {});
+        drop(known);
         Ok(may)
     }
 }

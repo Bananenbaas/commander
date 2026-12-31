@@ -6,7 +6,7 @@ use wire::{Call, CallName, Code, Fail, Message, Nothing, Order, Reason, Refused,
 
 use crate::router::Incoming;
 use crate::search_tests::{Asked, Check, LONGEST, Search, count, holds};
-use crate::world_tests::{Hand, has_unknown_firmware};
+use crate::world_tests::Hand;
 
 const QUIET: Duration = Duration::from_secs(1);
 
@@ -62,10 +62,12 @@ impl Search {
             let Some(said) = said.filter(|said| said.state == State::Ready) else {
                 continue;
             };
-            let unknown = has_unknown_firmware(known.usb);
+            let unknown = known.only_read;
             let why: &[Reason] = if unknown { &[Reason::Firmware {}] } else { &[] };
             holds!(said.reasons == why, "{unit} is ready with {said:?}");
-            holds!(said.firmware.is_some(), "{unit} is ready without firmware");
+            let version = if unknown { "9.9" } else { "1.0" };
+            let right = said.firmware.as_deref() == Some(version);
+            holds!(right, "{unit} is ready with other firmware: {said:?}");
             let waits = self.calls.values().any(|asked| {
                 let work = [CallName::Apply, CallName::Save].contains(&asked.name);
                 work && asked.of.is_some_and(|of| of.unit == *unit)
@@ -85,11 +87,11 @@ impl Search {
         fail: Option<&Fail>,
     ) -> Check {
         let known = asked.of.and_then(|of| self.units.get(&of.unit));
-        let known = known.filter(|known| has_unknown_firmware(known.usb));
+        let known = known.filter(|known| known.only_read);
         let work = [CallName::Apply, CallName::Save].contains(&asked.name);
-        let Some(known) = known.filter(|_| work) else {
+        if known.is_none() || !work {
             return Ok(());
-        };
+        }
         let name = asked.name;
         let Some(fail) = fail else {
             let saved = name == CallName::Save;
@@ -98,7 +100,7 @@ impl Search {
         };
         let kept = [Code::Held, Code::NoAnswer, Code::Refused, Code::Failed];
         holds!(
-            !known.only_read || !kept.contains(&fail.code),
+            !kept.contains(&fail.code),
             "{name} {id} is {} after the firmware was told",
             fail.code
         );
