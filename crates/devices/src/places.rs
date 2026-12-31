@@ -271,16 +271,8 @@ impl Router {
     }
 
     fn is_new(&mut self, spot: Spot) {
-        let mut found = None;
-        for maker in &self.makers {
-            match maker.find(spot.usb()) {
-                Ok(plugged) => found = found.or(plugged),
-                Err(why) => {
-                    let text = not_used(&**maker, &why);
-                    return self.log(Level::Error, &text);
-                }
-            }
-        }
+        let mut finds = self.makers.iter().map(|maker| maker.find(spot.usb()));
+        let found = finds.find_map(|found| found.ok().flatten());
         let all = self.last_list.get(&spot).zip(found);
         let one = all.and_then(|(all, plugged)| {
             let connection = connection(all, spot.clone(), plugged.collections())?;

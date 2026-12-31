@@ -151,6 +151,27 @@ fn a_family_with_a_wrong_file_is_named_and_finds_nothing() {
 }
 
 #[test]
+fn a_family_with_a_wrong_file_hides_no_device_of_another() {
+    let computer = Computer::new(&[Toy::plug()]);
+    let devices = computer.devices();
+    let wrong = FamilyMaker::<Razer>::with(Models::made_up(&[("a file", "nonsense")]));
+    let program = Program::without_makers(move || Ok(devices.clone()))
+        .with_maker(wrong)
+        .with_maker(Toy::default());
+    let mut go = Go::with(program);
+    go.say(
+        HELLO
+            .replace(r#"["razer"]"#, r#"["razer","toy"]"#)
+            .as_bytes(),
+    );
+    go.hears();
+    let text = go.hears()["data"]["text"].to_string();
+    assert!(text.contains("no device of razer can be used"), "{text}");
+    assert_eq!(go.hears()["data"]["key"], "toy");
+    go.say(ping(2).as_bytes());
+    assert_eq!(go.hears()["result"]["units"], 1);
+}
+#[test]
 fn every_status_after_a_press_too_many_is_that_of_its_device() {
     let mut bench = Bench::new(&[Toy::plug()]);
     bench.found();

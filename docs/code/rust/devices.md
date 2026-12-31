@@ -141,7 +141,8 @@ No brand here has any, so only a pretend maker in the tests has them.
 
 - `Maker` says which USB numbers it has a model for, and gives the model of one. Only the numbers
   of the families in `hello` are listed. No other device is opened, also when it is of the same
-  maker. A family with a wrong file has no numbers, and the log says so at each list.
+  maker. A family with a wrong file has no numbers, and the log says so at each list. The devices of the
+  other families are found as always.
 - `Plugged` is one connection of a device, from `found` to `gone`. It checks settings
   without touching the device, says which collection the model is controlled with, and remembers
   what may be asked only once. Whether there are two of a device is for the router and `hid`,
