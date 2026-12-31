@@ -38,8 +38,10 @@ func mapCreateError(path string, err error) error {
 
 const userMutexName = `Local\Commander-KB7`
 
-func acquireUser() (release func() error, err error) {
-	name, err := windows.UTF16PtrFromString(userMutexName)
+func acquireUser() (release func() error, err error) { return AcquireUserAs(userMutexName) }
+
+func AcquireUserAs(mutex string) (release func() error, err error) {
+	name, err := windows.UTF16PtrFromString(mutex)
 	if err != nil {
 		return nil, err
 	}

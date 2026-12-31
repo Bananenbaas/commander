@@ -537,6 +537,38 @@ func TestTakeLocksAgainFailsWhileAnotherHoldsThem(t *testing.T) {
 	}
 }
 
+func TestASupervisorTakesTheUserLockItIsGiven(t *testing.T) {
+	f := newFake()
+	o := f.options()
+	taken, held := 0, false
+	o.UserLock = func() (func() error, error) {
+		if held {
+			return nil, runlock.ErrUserHeld
+		}
+		taken, held = taken+1, true
+		return func() error { held = false; return nil }, nil
+	}
+	s, err := New(t.TempDir(), o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if taken != 1 || !held || userHeld() {
+		t.Errorf("taken %d times, held %v, the usual one held %v", taken, held, userHeld())
+	}
+	done := serve(t, s)
+	if err := s.GiveBackLocks(); err != nil || held {
+		t.Errorf("given back: %v, held %v", err, held)
+	}
+	if err := s.TakeLocksAgain(); err != nil || taken != 2 || !held || userHeld() {
+		t.Errorf("taken again: %v, %d times, held %v, the usual one held %v", err, taken, held, userHeld())
+	}
+	s.Stop()
+	waitServe(t, done)
+	if held {
+		t.Error("still held after the end")
+	}
+}
+
 func TestGiveBackLocksKeepsTrackOfALockThatStaysHeld(t *testing.T) {
 	stuck := errors.New("the handle is invalid")
 	real := acquireUser

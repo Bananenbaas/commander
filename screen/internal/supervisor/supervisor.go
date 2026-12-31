@@ -154,6 +154,7 @@ type Options struct {
 	Naming    func() module.DeviceName
 	Reloaded  func()
 	KeepLocks bool
+	UserLock  func() (release func() error, err error)
 	Keys      *action.Keys
 	Starts    action.Launcher
 }
@@ -318,7 +319,7 @@ func New(dir string, o Options) (*Supervisor, error) {
 	} else if !fi.IsDir() {
 		return nil, fmt.Errorf("%s is not a folder", dir)
 	}
-	var locks heldLocks
+	locks := heldLocks{acquire: o.UserLock}
 	if err := locks.take(abs); err != nil {
 		return nil, err
 	}
@@ -424,6 +425,7 @@ func New(dir string, o Options) (*Supervisor, error) {
 }
 
 type heldLocks struct {
+	acquire   func() (release func() error, err error)
 	user, dir func() error
 }
 
@@ -432,7 +434,11 @@ func (l *heldLocks) all() bool { return l.user != nil && l.dir != nil }
 func (l *heldLocks) take(abs string) error {
 	hadUser := l.user != nil
 	if !hadUser {
-		release, err := acquireUser()
+		acquire := l.acquire
+		if acquire == nil {
+			acquire = acquireUser
+		}
+		release, err := acquire()
 		if errors.Is(err, runlock.ErrUserHeld) {
 			if l.dir == nil {
 				if held, herr := runlock.Held(abs); herr == nil && held {

@@ -6,9 +6,11 @@ package runlock
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -43,6 +45,32 @@ func TestReleaseOnceTriesAgainOnlyAfterAFailure(t *testing.T) {
 	if calls != 2 {
 		t.Fatalf("released %d times, want 2: one failure and one success", calls)
 	}
+}
+
+func TestAUserLockWithItsOwnNameLeavesTheOthersAlone(t *testing.T) {
+	name := func(which string) string {
+		return fmt.Sprintf(`Local\Commander-test-%s-%d-%d`, which, os.Getpid(), time.Now().UnixNano())
+	}
+	one, other := name("one"), name("other")
+	release, err := AcquireUserAs(one)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := AcquireUserAs(one); !errors.Is(err, ErrUserHeld) {
+		t.Errorf("the same name again: %v, want ErrUserHeld", err)
+	}
+	letGo, err := AcquireUserAs(other)
+	if err != nil {
+		t.Fatalf("another name: %v", err)
+	}
+	if err := errors.Join(letGo(), release()); err != nil {
+		t.Fatal(err)
+	}
+	again, err := AcquireUserAs(one)
+	if err != nil {
+		t.Fatalf("after the release: %v", err)
+	}
+	again()
 }
 
 func TestALinkInPlaceOfTheLockIsNotFollowed(t *testing.T) {
