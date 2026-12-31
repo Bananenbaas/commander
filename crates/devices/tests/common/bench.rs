@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use sim::{Computer, Pretend};
 
 use super::toy::Toy;
-use super::{Go, LONG, TICK};
+use super::{Go, LONG, TICK, razer_toys};
 
 const STEP: Duration = Duration::from_millis(500);
 pub const LISTS_APART: Duration = Duration::from_millis(250);
@@ -54,6 +54,14 @@ pub fn colors(rev: u64) -> Value {
 
 impl Bench {
     pub fn new(connected: &[Pretend]) -> Self {
+        Self::with(connected, |program| program.with_maker(razer_toys()))
+    }
+
+    pub fn with_real_models(connected: &[Pretend]) -> Self {
+        Self::with(connected, |program| program)
+    }
+
+    fn with(connected: &[Pretend], razer: impl FnOnce(Program) -> Program) -> Self {
         let computer = Computer::new(connected);
         let devices = computer.devices();
         let clock = Clock {
@@ -63,7 +71,7 @@ impl Bench {
         };
         let toy = Toy::default();
         let (taken, look) = (devices.clone(), clock.clone());
-        let program = Program::new(move || Ok(taken.clone()))
+        let program = razer(Program::new(move || Ok(taken.clone())))
             .with_maker(toy.clone())
             .with_clock(move || look.look())
             .with_tick(TICK);

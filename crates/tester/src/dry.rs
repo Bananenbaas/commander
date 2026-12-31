@@ -3,9 +3,9 @@
 use std::io::Write;
 
 use family_razer::packet::questions;
-use family_razer::{Razer, RazerGate, checks, descriptions, packets_of};
+use family_razer::{Models, Razer, RazerGate, packets_of};
 use hid::{Checks, Packet, ReadOnly, ReadWrite, Unlocked};
-use model::Description;
+use model::{Description, WrongFile};
 
 use crate::bytes::hex;
 use crate::plan::{SHADES, Way, label, name, steps, way};
@@ -13,15 +13,17 @@ use crate::text;
 
 struct Stopped;
 
-pub(crate) fn run(out: &mut dyn Write) -> u8 {
+pub(crate) fn run(models: Result<Models, WrongFile>, out: &mut dyn Write) -> u8 {
     let mut say = |line: &str| {
         let _written = writeln!(out, "{line}");
     };
     say(text::TITLE);
     say(text::DRY);
-    let done = descriptions()
-        .map_err(|_| Stopped)
-        .and_then(|models| models.iter().try_for_each(|model| one(model, &mut say)));
+    let done = models.map_err(|_| Stopped).and_then(|models| {
+        let all = models.descriptions();
+        all.iter()
+            .try_for_each(|model| one(&models, model, &mut say))
+    });
     say("");
     say(if done.is_ok() {
         text::DONE
@@ -31,11 +33,15 @@ pub(crate) fn run(out: &mut dyn Write) -> u8 {
     u8::from(done.is_err())
 }
 
-fn one(model: &Description<Razer>, say: &mut impl FnMut(&str)) -> Result<(), Stopped> {
+fn one(
+    models: &Models,
+    model: &Description<Razer>,
+    say: &mut impl FnMut(&str),
+) -> Result<(), Stopped> {
     let usb = model.usb.first().copied().ok_or(Stopped)?;
     say("");
     say(&label(model, usb));
-    let reads = checks(usb).map_err(|_| Stopped)?;
+    let reads = models.checks(usb).map_err(|_| Stopped)?;
     for (question, packet) in questions(model.variant.questions) {
         reads.question(&packet).map_err(|_| Stopped)?;
         say(&format!("Read: {}", text::question_name(question)));

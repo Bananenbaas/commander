@@ -201,7 +201,7 @@ fn a_device_that_answers_again_is_lit() {
 #[test]
 fn a_device_that_hangs_is_silent_and_the_others_go_on() {
     let (hangs, works) = (keyboard([1, 3]), common::toy::Toy::plug());
-    let mouse = sim::razer::mouse();
+    let mouse = sim::razer::mouse([1, 2]);
     let mut bench = Bench::new(&[hangs.clone(), works, mouse]);
     for _ in 0..3 {
         bench.found();

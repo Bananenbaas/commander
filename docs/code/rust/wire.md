@@ -121,7 +121,7 @@ its name.
 | `wrong.jsonl` | `from`, `text`, and the `code` it is refused with. `id` is there when the answer must have it |
 | `reader.jsonl` | `input`, the lines that come `out`, and how it `end`s: `closed`, `cut` in the middle of a line, or `too_long` |
 | `keys.jsonl` | `steps`, see below |
-| `talk.jsonl` | `steps` between Go and the program, and how it `ends`. A `detail` of `""` means any text. `happens` is something at the pretend computer, which has one BlackWidow V4: `plugged_in`, `unplugged`, `maker_software_starts`, `maker_software_ends` |
+| `talk.jsonl` | `steps` between Go and the program, and how it `ends`. A `detail` of `""` means any text. `happens` is something at the pretend computer, which has one made-up keyboard: `plugged_in`, `unplugged`, `maker_software_starts`, `maker_software_ends` |
 | `odd.jsonl` | `from`, `text`, and for a result `to`. `code`, `id`: how it is refused. `unanswered`: it has an `error`, so nobody answers it. `misfit`: it is read, but the result isn't one for `to`. Without these it is a good line |
 | `paper.jsonl` | three saves and streams of devices that haven't moved yet |
 

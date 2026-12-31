@@ -4,14 +4,14 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use hid::{
-    Checks, Course, Failure, Handed, Lease, NotOpened, Opened, Pace, Packet, Port, ReadOnly,
-    ReadWrite, SendError, Stop,
+    Course, Failure, Handed, Lease, NotOpened, Opened, Pace, Packet, Port, ReadOnly, ReadWrite,
+    SendError, Stop,
 };
 use model::{Description, NotTried, Zone};
 
 use crate::packet::{self, Color};
 use crate::{
-    Group, NoChecks, Question, Razer, RazerGate, Reading, Variant, Wrong, checks, read, taken,
+    Group, Models, NoChecks, Question, Razer, RazerGate, Reading, Variant, Wrong, read, taken,
 };
 
 const TRIES_WHEN_BUSY: usize = 5;
@@ -113,17 +113,13 @@ impl Look {
 }
 
 impl Session<ReadOnly> {
-    pub fn open(lease: &Lease, stop: &Stop, tell: Tell) -> Result<Self, NoSession> {
-        let checks = checks(lease.usb()).map_err(NoSession::Model)?;
-        Self::with(checks, lease, stop, tell)
-    }
-
-    pub(crate) fn with(
-        checks: Checks<RazerGate, ReadOnly>,
+    pub fn open(
+        models: &Models,
         lease: &Lease,
         stop: &Stop,
         tell: Tell,
     ) -> Result<Self, NoSession> {
+        let checks = models.checks(lease.usb()).map_err(NoSession::Model)?;
         let port = lease.open(checks, PACE, stop).map_err(NoSession::Device)?;
         Ok(Self {
             port,

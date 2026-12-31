@@ -137,7 +137,8 @@ Razer has none, so only a pretend maker in the tests has them.
   `ready`. A device with keys also needs a way to read them between two jobs, and that
   isn't there yet.
 
-`program.rs` has the list of makers.
+`program.rs` has the list of makers. `with_maker` adds one, or takes the place of the one with
+the same name. The tests give Razer made-up models that way.
 
 ## Razer
 
@@ -178,7 +179,8 @@ Razer has none, so only a pretend maker in the tests has them.
   computer, and `standards` checks that.
 - `tests/program.rs` starts the real program, but never with a `hello`. Without one it takes
   no name and lists nothing.
-- `examples/pretend.rs` is the same program with a pretend keyboard and mouse.
+- `examples/pretend.rs` is the same program with the made-up models of `crates/sim/toys/`: a
+  keyboard, a mouse, and a mouse that only reads.
   `cargo test -p devices` builds it, `--test program` alone doesn't:
 
   ```sh
@@ -186,8 +188,8 @@ Razer has none, so only a pretend maker in the tests has them.
   target/debug/examples/pretend keyboard
   ```
 
-  It takes the names of what is plugged in, `keyboard` and `mouse`, or `--echo`. A line on
-  stdin that starts with `pretend` is for the computer and not for the program:
+  It takes the names of what is plugged in, `keyboard`, `mouse` and `read_only_mouse`, or
+  `--echo`. A line on stdin that starts with `pretend` is for the computer and not for the program:
   `plugged_in` or `unplugged` with a name, `hangs` or `goes_on` with a name,
   `maker_software_starts`, `maker_software_ends`, and `later` with a number of seconds. It
   counts when it is read, so wait for an answer before it. Each packet comes on stderr,

@@ -14,8 +14,8 @@ What is known of the packets, with the sources, is in
 - `paint` always gives every row, and black for what has no color. A row that is
   left out may keep its old color.
 - The size byte of a color row counts the colors that follow: `26` for 11 and
-  `4a` for 23. OpenRGB counts it so. OpenRazer sends `47` for both, and that form
-  isn't in the code.
+  `4a` for 23. OpenRGB counts it so, and the Basilisk V3 showed the right colors with
+  `26`. OpenRazer sends `47` for both, and that form isn't in the code.
 
 ## The gate
 
@@ -24,21 +24,27 @@ What is known of the packets, with the sources, is in
 - It gives no room for an answer that is only a little different: the
   transaction, the size and every unused byte must be as in the Go code.
 - Colors are free. A lit cell counts for the model's rights, a black one doesn't.
-- `RazerGate` has no public constructor. `checks` puts it together with a model
-  from this crate, so nobody can hand it a model of their own.
+- `RazerGate` has no public constructor. `Models` puts it together with a model
+  from this crate, or with a made-up one that fits no real device. So nobody can hand
+  it a model of their own for a device that exists.
 
 ## Models
 
 - `models/` has a file per model, and `src/models.rs` the list that builds them
   in. They are read once, at the first question about a device. The evidence is in
   [`../../devices/razer/`](../../devices/razer/).
-- [`adding-a-model.md`](adding-a-model.md) says how to add one.
+- [`adding-a-model.md`](adding-a-model.md) says how to add one. Allowing colors on a model
+  touches its file, the list below and its page.
+- `Models::built_in` has those models, and `Models::made_up` takes others for a test.
+  Those can only have the numbers `1532:ff00` to `1532:ffff`. The toys in `crates/sim/toys/`
+  are such models: a mouse and a keyboard that get colors, and a mouse that only reads.
+- No test may count on what one real model may do. A test that needs a model with
+  colors, or one without, takes a toy. A test of all real models takes what it expects from
+  their files.
 - `MAY_BE_SENT_COLORS` in `src/may_change.rs` has every device that may be sent
   colors, with the firmware. It is compared each time a program reads the models.
   A model file that gives colors to another device or firmware stops all of them
   until that list is changed too, so a build that ran no test keeps to it as well.
-- The Basilisk V3 only reads. Its color packets are known and its gate takes
-  them, but nobody has seen a color on that mouse.
 - A device without a file has no checks at all, so it isn't even asked anything.
 
 ## Answers
@@ -48,13 +54,14 @@ What is known of the packets, with the sources, is in
   belong to its question. For a brightness the
   number of the light counts too, or an old answer about the logo could pass for
   one about the wheel. The Go code looks only at the class, the command and the
-  status. Every answer of both devices in the report of December 27, 2026 passes
-  this check. No answer to a color has ever been seen.
+  status. Every answer of both devices in the reports of December 27 and 30, 2026 passes
+  this check. `fixtures/heard.txt` has the bytes of the Basilisk V3 of December 30.
 - An answer that was done also has to have the size of its question. Two questions
   are known to differ, and `has_an_answer_of` names them: the device mode of the
   BlackWidow V4 comes with size 1 instead of 2, and its polling rate with 2 instead
   of 1. The firmware always needs size 2, as it is what unlocks the colors. The size
-  of an answer to a color isn't compared, as nobody has seen one. It unlocks nothing.
+  of an answer to a color isn't compared, as it unlocks nothing. The Basilisk V3 repeats
+  the whole packet, size included. The BlackWidow V4 isn't asked for an answer.
 - `may_end_in` says for each question which "no" of the device may be passed over:
   "not supported" for all but the firmware, and "failed" for a brightness, as the
   Basilisk V3 said to the one of `00`. Any other "no" ends the session, "timed out"

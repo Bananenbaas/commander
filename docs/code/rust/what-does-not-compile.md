@@ -6,20 +6,19 @@ way. Each of the others tries one way around it. The number behind
 `compile_fail` is the error it must give. A stable compiler only looks whether
 an example fails; set `RUSTC_BOOTSTRAP=1` to have it compare the number too.
 
-The right way: the checks of a known device, a question, the firmware that was
-answered, and then a change.
+The right way: the checks of a device with a model, here a made-up one, a question,
+the firmware that was answered, and then a change.
 
 ```rust
-use family_razer::{Frame, QuestionList, RazerGate, checks, packet};
+use family_razer::{Frame, Models, QuestionList, RazerGate, packet};
 use hid::{Changing, Cleared, Unlocked};
-use model::UsbId;
+use sim::razer::{KEYBOARD, TOYS};
 
 fn send(change: Cleared<RazerGate, Changing>) -> usize {
     change.packet().bytes().len()
 }
 
-let usb = UsbId { vendor: 0x1532, product: 0x0287 };
-let checks = checks(usb).unwrap();
+let checks = Models::made_up(TOYS).unwrap().checks(KEYBOARD).unwrap();
 let (_, firmware) = packet::questions(QuestionList::BlackWidowV4).remove(0);
 assert!(checks.question(&firmware).is_ok());
 

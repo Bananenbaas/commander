@@ -15,7 +15,7 @@ fn a_device_that_windows_shows_differently_is_skipped() {
     assert_eq!(bench.test(|_, screen| yes(screen)).code, 0);
     assert_eq!(keyboard.steps(), 0);
     assert!(bench.screen().contains(
-        "Windows shows the Razer BlackWidow V4 differently than this test expects, so the test \
+        "Windows shows the Razer Toy Keyboard differently than this test expects, so the test \
          skips this device."
     ));
     let report = bench.report();

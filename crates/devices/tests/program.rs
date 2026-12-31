@@ -113,7 +113,7 @@ fn the_pretend_computer_can_be_told_what_happens() {
     let used = r#""unit":"u1","gen":1,"within":2000,"args":{}}"#;
     let changed = r#"{"id":5,"call":"devices_changed","within":5000,"args":{}}"#;
     writeln!(stdin, "{HELLO}").unwrap();
-    assert_eq!(until("found")["data"]["usb"], "1532:0287");
+    assert_eq!(until("found")["data"]["usb"], "1532:ff02");
     writeln!(stdin, r#"{{"id":4,"call":"use",{used}"#).unwrap();
     assert_eq!(until("ready")["data"]["firmware"], "1.3");
     writeln!(stdin, "pretend maker_software_starts\npretend later 2").unwrap();
@@ -121,7 +121,7 @@ fn the_pretend_computer_can_be_told_what_happens() {
     writeln!(stdin, "pretend maker_software_ends\npretend later 2").unwrap();
     until("ready");
     writeln!(stdin, "pretend plugged_in mouse\n{changed}").unwrap();
-    assert_eq!(until("found")["data"]["usb"], "1532:0099");
+    assert_eq!(until("found")["data"]["usb"], "1532:ff01");
     writeln!(stdin, "pretend unplugged keyboard\n{changed}").unwrap();
     until("gone");
     drop(stdin);

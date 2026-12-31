@@ -12,11 +12,13 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use common::talk::{RED, Told, devices, exchanges, is_sent, open, writing};
-use common::{BASILISK, BLACKWIDOW, packets, printed};
+use common::{BASILISK, BLACKWIDOW, packets, printed, toys};
 use family_razer::{Look, May, NoChecks, NoSession, Question, Reading, Session, Trouble, Wrong};
 use hid::{Failure, InUse, NotOpened, Packet, SendError, Stop};
 use model::UsbId;
-use sim::razer::{KEYBOARD, MOUSE, answer, answered, keyboard, mouse};
+use sim::razer::{
+    KEYBOARD, MOUSE, READ_ONLY_MOUSE, answer, answered, keyboard, mouse, read_only_mouse,
+};
 use sim::{Computer, Fault, Pretend};
 
 const TRIES: usize = 5;
@@ -27,7 +29,10 @@ fn gone() -> Trouble {
 
 #[test]
 fn the_first_question_is_who_the_device_is() {
-    for (pretend, usb, firmware) in [(mouse(), MOUSE, "1.2"), (keyboard([1, 3]), KEYBOARD, "1.3")] {
+    for (pretend, usb, firmware) in [
+        (mouse([1, 2]), MOUSE, "1.2"),
+        (keyboard([1, 3]), KEYBOARD, "1.3"),
+    ] {
         let mut session = open(&pretend, usb);
         assert_eq!(pretend.steps(), 0);
         assert_eq!(session.firmware(), Ok(firmware.to_string()));
@@ -39,7 +44,7 @@ fn the_first_question_is_who_the_device_is() {
 #[test]
 fn the_questions_are_those_of_the_go_code_and_each_is_asked_once() {
     for (pretend, usb, device) in [
-        (mouse(), MOUSE, BASILISK),
+        (mouse([1, 2]), MOUSE, BASILISK),
         (keyboard([1, 3]), KEYBOARD, BLACKWIDOW),
     ] {
         let mut session = open(&pretend, usb);
@@ -54,7 +59,7 @@ fn the_questions_are_those_of_the_go_code_and_each_is_asked_once() {
 
 #[test]
 fn a_no_of_the_device_is_an_answer_and_the_next_question_follows() {
-    let mouse = mouse();
+    let mouse = mouse([1, 2]);
     let mut session = open(&mouse, MOUSE);
     session.information().expect("answers");
     let brightness: Vec<_> = session
@@ -73,15 +78,15 @@ fn a_device_without_a_model_is_not_opened() {
         product: 0x0001,
         ..MOUSE
     };
-    let lease = devices(&mouse()).lease(other).expect("free");
-    let refused = Session::open(&lease, &Stop::new(), Arc::new(|_| {})).err();
+    let lease = devices(&mouse([1, 2])).lease(other).expect("free");
+    let refused = Session::open(&toys(), &lease, &Stop::new(), Arc::new(|_| {})).err();
     assert_eq!(refused, Some(NoSession::Model(NoChecks::NoModel)));
 }
 
 #[test]
 fn a_device_that_is_not_there_is_not_opened() {
-    let lease = devices(&mouse()).lease(KEYBOARD).expect("free");
-    let refused = Session::open(&lease, &Stop::new(), Arc::new(|_| {})).err();
+    let lease = devices(&mouse([1, 2])).lease(KEYBOARD).expect("free");
+    let refused = Session::open(&toys(), &lease, &Stop::new(), Arc::new(|_| {})).err();
     assert_eq!(refused, Some(NoSession::Device(NotOpened::NotConnected)));
 }
 
@@ -116,7 +121,7 @@ fn a_fault_at_any_step_of_the_questions_ends_them_for_good() {
 
 fn device(usb: UsbId) -> Pretend {
     if usb == MOUSE {
-        mouse()
+        mouse([1, 2])
     } else {
         keyboard([1, 3])
     }
@@ -124,7 +129,7 @@ fn device(usb: UsbId) -> Pretend {
 #[test]
 fn an_old_answer_ends_the_questions() {
     for question in 1..8 {
-        let mouse = mouse();
+        let mouse = mouse([1, 2]);
         mouse.fault_at(2 * question + 1, Fault::OldAnswer);
         let mut session = open(&mouse, MOUSE);
         let wrong = Trouble::Answer(Wrong::AnotherQuestion);
@@ -194,9 +199,9 @@ fn only_a_firmware_that_was_answered_here_unlocks_the_colors() {
 }
 
 #[test]
-fn the_mouse_gets_no_color_as_long_as_its_model_says_so() {
-    let mouse = mouse();
-    let mut session = open(&mouse, MOUSE);
+fn a_mouse_gets_no_color_when_its_model_only_reads() {
+    let mouse = read_only_mouse();
+    let mut session = open(&mouse, READ_ONLY_MOUSE);
     session.information().expect("answers");
     let May::Read(mut session) = session.unlock() else {
         panic!("unlocked");
@@ -208,7 +213,7 @@ fn the_mouse_gets_no_color_as_long_as_its_model_says_so() {
 #[test]
 fn a_color_and_off_are_the_packets_of_the_go_code() {
     let keyboard = keyboard([1, 3]);
-    let (mut session, _) = writing(&keyboard, &Stop::new());
+    let (mut session, _) = writing(&keyboard, KEYBOARD, &Stop::new());
     let one = |name| Look::One {
         color: common::color(name),
         brightness: 100,
@@ -222,9 +227,27 @@ fn a_color_and_off_are_the_packets_of_the_go_code() {
 }
 
 #[test]
+fn a_mouse_is_heard_after_each_packet_of_a_color() {
+    let mouse = mouse([1, 2]);
+    let (mut session, _) = writing(&mouse, MOUSE, &Stop::new());
+    for part in ["logo", "wheel", "strip"] {
+        for name in ["red", "green", "blue", "off"] {
+            let look = Look::One {
+                color: common::color(name),
+                brightness: 100,
+            };
+            assert_eq!(session.show(&[(part, look)]), Ok(()));
+        }
+    }
+    let colors = packets(&printed(BASILISK, "color"));
+    assert_eq!(mouse.sent()[1..], colors);
+    assert_eq!(mouse.steps(), 2 + 2 * colors.len());
+}
+
+#[test]
 fn a_part_that_is_not_named_goes_dark() {
     let keyboard = keyboard([1, 3]);
-    let (mut session, _) = writing(&keyboard, &Stop::new());
+    let (mut session, _) = writing(&keyboard, KEYBOARD, &Stop::new());
     session.show(&[]).expect("dark");
     let off = printed(BLACKWIDOW, "color").split_off(27);
     assert_eq!(keyboard.sent()[1..], packets(&off));
@@ -233,7 +256,7 @@ fn a_part_that_is_not_named_goes_dark() {
 #[test]
 fn a_part_that_the_model_does_not_have_is_refused_before_anything_goes_out() {
     let keyboard = keyboard([1, 3]);
-    let (mut session, _) = writing(&keyboard, &Stop::new());
+    let (mut session, _) = writing(&keyboard, KEYBOARD, &Stop::new());
     let refused = session.show(&[("keys", RED), ("strip", RED)]);
     assert_eq!(refused, Err(Trouble::NoPart("strip".into())));
     assert_eq!(keyboard.sent().len(), 1);
@@ -250,7 +273,7 @@ fn a_fault_at_any_packet_of_a_color_ends_the_session() {
         for packet in 0..9 {
             let keyboard = keyboard([1, 3]);
             keyboard.fault_at(2 + packet, fault);
-            let (mut session, _) = writing(&keyboard, &Stop::new());
+            let (mut session, _) = writing(&keyboard, KEYBOARD, &Stop::new());
             let shown = session.show(&[("keys", RED)]);
             assert_eq!(shown, Err(trouble.clone()), "{fault:?} {packet}");
             let steps = keyboard.steps();
@@ -258,6 +281,39 @@ fn a_fault_at_any_packet_of_a_color_ends_the_session() {
             assert_eq!(session.show(&[("keys", RED)]), Err(trouble.clone()));
             assert_eq!(session.information(), Err(trouble.clone()));
             assert_eq!(keyboard.steps(), steps);
+        }
+    }
+}
+
+#[test]
+fn a_fault_at_any_packet_or_answer_of_a_mouse_ends_its_colors() {
+    let busy = Trouble::Send(SendError::Failed(Failure::Busy));
+    let silent = Trouble::Send(SendError::NoAnswer);
+    for (fault, at, trouble) in [
+        (Fault::Unplugged, 0, gone()),
+        (Fault::Unplugged, 1, gone()),
+        (Fault::Busy, 0, busy.clone()),
+        (Fault::Busy, 1, busy),
+        (Fault::NoAnswer, 0, silent.clone()),
+        (Fault::NoAnswer, 1, silent),
+        (Fault::ShortAnswer, 1, Trouble::Answer(Wrong::Length)),
+        (Fault::ChangedAnswer, 1, Trouble::Answer(Wrong::Checksum)),
+        (Fault::OldAnswer, 1, Trouble::Answer(Wrong::AnotherQuestion)),
+    ] {
+        for packet in 0..4 {
+            let mouse = mouse([1, 2]);
+            mouse.fault_at(2 + 2 * packet + at, fault);
+            let (mut session, _) = writing(&mouse, MOUSE, &Stop::new());
+            let shown = [(); 2].map(|()| session.show(&[("wheel", RED)]));
+            let ended = Err(trouble.clone());
+            let first = if packet < 2 { ended.clone() } else { Ok(()) };
+            assert_eq!(shown, [first, ended.clone()], "{fault:?} {packet} {at}");
+            let steps = mouse.steps();
+            assert_eq!(steps, 2 + 2 * packet + at + 1, "{fault:?} {packet} {at}");
+            mouse.plug_in();
+            assert_eq!(session.show(&[]), ended);
+            assert_eq!(session.information(), ended);
+            assert_eq!(mouse.steps(), steps);
         }
     }
 }
@@ -293,7 +349,7 @@ fn only_whole_frames_go_out_whatever_goes_wrong() {
         for packet in 0..18 {
             let keyboard = keyboard([1, 3]);
             keyboard.fault_at(2 + packet, fault);
-            let (mut session, _) = writing(&keyboard, &Stop::new());
+            let (mut session, _) = writing(&keyboard, KEYBOARD, &Stop::new());
             for _ in 0..3 {
                 let _shown = session.show(&[("keys", RED)]);
                 let _shown = session.show(&[]);
@@ -320,7 +376,7 @@ fn a_stop_never_leaves_a_frame_that_goes_on_later() {
             }
         });
         let lease = devices(&keyboard).lease(KEYBOARD).expect("free");
-        let mut session = Session::open(&lease, &stop, tell).expect("open");
+        let mut session = Session::open(&toys(), &lease, &stop, tell).expect("open");
         session.firmware().expect("a firmware");
         let May::Write(mut session) = session.unlock() else {
             panic!("still read only");
@@ -337,7 +393,7 @@ fn a_stop_never_leaves_a_frame_that_goes_on_later() {
 fn a_wrong_answer_ends_the_colors_too() {
     let keyboard = keyboard([1, 3]);
     keyboard.fault_at(3, Fault::ChangedAnswer);
-    let (mut session, _) = writing(&keyboard, &Stop::new());
+    let (mut session, _) = writing(&keyboard, KEYBOARD, &Stop::new());
     let wrong = Err(Trouble::Answer(Wrong::Checksum));
     assert_eq!(session.information(), wrong);
     assert_eq!(session.show(&[("keys", RED)]), wrong);
@@ -348,7 +404,7 @@ fn a_wrong_answer_ends_the_colors_too() {
 fn nothing_goes_out_after_a_stop() {
     let keyboard = keyboard([1, 3]);
     let stop = Stop::new();
-    let (mut session, _) = writing(&keyboard, &stop);
+    let (mut session, _) = writing(&keyboard, KEYBOARD, &stop);
     stop.stop();
     let stopped = Err(Trouble::Send(SendError::Stopped));
     assert_eq!(session.information(), stopped);
@@ -367,7 +423,7 @@ fn a_stop_halfway_a_color_leaves_the_rest_unsent() {
         }
     });
     let lease = devices(&keyboard).lease(KEYBOARD).expect("free");
-    let mut session = Session::open(&lease, &stop, tell).expect("open");
+    let mut session = Session::open(&toys(), &lease, &stop, tell).expect("open");
     session.firmware().expect("a firmware");
     let May::Write(mut session) = session.unlock() else {
         panic!("still read only");
@@ -384,7 +440,7 @@ fn a_program_of_razer_that_starts_halfway_stops_the_next_step_only() {
     let into = told.clone();
     let tell = Arc::new(move |news| into.lock().expect("a list").push(news));
     let lease = computer.devices().lease(KEYBOARD).expect("free");
-    let mut session = Session::open(&lease, &Stop::new(), tell).expect("open");
+    let mut session = Session::open(&toys(), &lease, &Stop::new(), tell).expect("open");
     session.firmware().expect("a firmware");
     let May::Write(mut session) = session.unlock() else {
         panic!("still read only");
@@ -413,7 +469,7 @@ fn a_program_of_razer_that_starts_halfway_a_frame_ends_the_session() {
             }
         });
         let lease = computer.devices().lease(KEYBOARD).expect("free");
-        let mut session = Session::open(&lease, &Stop::new(), tell).expect("open");
+        let mut session = Session::open(&toys(), &lease, &Stop::new(), tell).expect("open");
         session.firmware().expect("a firmware");
         let May::Write(mut session) = session.unlock() else {
             panic!("still read only");
@@ -433,7 +489,7 @@ fn a_session_that_goes_lets_the_device_go() {
     let keyboard = keyboard([1, 3]);
     let devices = devices(&keyboard);
     let lease = devices.lease(KEYBOARD).expect("free");
-    let session = Session::open(&lease, &Stop::new(), Arc::new(|_| {})).expect("open");
+    let session = Session::open(&toys(), &lease, &Stop::new(), Arc::new(|_| {})).expect("open");
     drop(lease);
     assert!(devices.lease(KEYBOARD).is_err());
     drop(session);
@@ -485,7 +541,7 @@ fn an_answer_after_somebody_gave_up_ends_the_session() {
     let keyboard = keyboard([1, 3]);
     keyboard.fault_at(3, Fault::CancelNeverEnds);
     let stop = Stop::new();
-    let (mut session, told) = writing(&keyboard, &stop);
+    let (mut session, told) = writing(&keyboard, KEYBOARD, &stop);
     let device = keyboard.clone();
     let waits = std::thread::spawn(move || {
         let late = Err(Trouble::Send(SendError::TooLate));
@@ -508,7 +564,7 @@ fn a_look_sends_nothing_and_says_who_took_the_device() {
     let keyboard = keyboard([1, 3]);
     let computer = Computer::new(std::slice::from_ref(&keyboard));
     let lease = computer.devices().lease(KEYBOARD).expect("free");
-    let session = Session::open(&lease, &Stop::new(), Arc::new(|_| {}));
+    let session = Session::open(&toys(), &lease, &Stop::new(), Arc::new(|_| {}));
     let mut session = session.expect("open");
     assert_eq!(session.look(), Ok(()));
     computer.starts("RazerAppEngine.exe");

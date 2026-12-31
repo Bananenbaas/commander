@@ -6,8 +6,9 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use family_razer::{Exchange, Heard, May, News, Session, descriptions};
+use family_razer::{Exchange, Heard, May, Models, News, Session};
 use hid::{Devices, Failure, Lease, NotAlone, Program, ReadOnly, ReadWrite, Stop};
+use model::WrongFile;
 
 use crate::clock::Moment;
 use crate::halt::{Halt, not_opened, too_late, while_coloring, while_reading};
@@ -26,6 +27,7 @@ const VERSION: &str = match option_env!("COMMANDER_VERSION") {
 
 struct Run<'a> {
     name: String,
+    models: Result<Models, WrongFile>,
     talk: Talk<'a>,
     pc: Box<dyn Pc>,
     stop: Stop,
@@ -35,7 +37,7 @@ struct Run<'a> {
     told: Receiver<(News, Sender<()>)>,
 }
 
-pub(crate) fn run(parts: Parts, out: &mut dyn Write) -> u8 {
+pub(crate) fn run(models: Result<Models, WrongFile>, parts: Parts, out: &mut dyn Write) -> u8 {
     let Parts {
         pc,
         mut input,
@@ -62,6 +64,7 @@ pub(crate) fn run(parts: Parts, out: &mut dyn Write) -> u8 {
     let (tell, told) = channel();
     let mut run = Run {
         name,
+        models,
         talk: Talk::new(out, input, pc.personal_names(), &stop, report),
         pc,
         stop,
@@ -133,8 +136,13 @@ impl Run<'_> {
         }
     }
 
+    fn models(&self) -> Result<Models, End> {
+        let models = self.models.clone();
+        models.map_err(|wrong| End::Failed(wrong.to_string()))
+    }
+
     fn choose(&mut self, devices: &Devices) -> Result<Job, End> {
-        let models = descriptions().map_err(|wrong| End::Failed(wrong.to_string()))?;
+        let models = self.models()?.descriptions();
         let Ok(listed) = devices.list() else {
             self.talk.both(text::NO_LIST);
             return Err(End::NothingToTest);
@@ -267,13 +275,14 @@ impl Run<'_> {
 
     fn pass(&mut self, job: &mut Job, lease: &Lease) -> Result<(), Halt> {
         let (tell, stop) = (self.tell.clone(), self.stop.clone());
+        let models = self.models()?;
         let tell = Arc::new(move |news| {
             let (saved, wait) = channel();
             if tell.send((news, saved)).is_ok() {
                 let _saved = wait.recv();
             }
         });
-        let opened = self.on_device(job, || Session::open(lease, &stop, tell))?;
+        let opened = self.on_device(job, || Session::open(&models, lease, &stop, tell))?;
         let mut session = opened.map_err(|why| not_opened(job, why))?;
         if job.read == Read::All {
             let firmware = self.on_device(job, || session.firmware())?;

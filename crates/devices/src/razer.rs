@@ -4,11 +4,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use family_razer::packet::Color;
-use family_razer::{
-    Group, Look, May, NoSession, Razer, Session, Tell, Trouble, Wrong, descriptions,
-};
+use family_razer::{Group, Look, May, Models, NoSession, Razer, Session, Tell, Trouble, Wrong};
 use hid::{Failure, InUse, Lease, NotOpened, SendError, Stop};
-use model::{Collection, Description, Shape, Software, UsbId};
+use model::{Collection, Description, Shape, Software, UsbId, WrongFile};
 use wire::{
     Access, Code, Effect, EffectName, Fail, Found, Kind, Outcome, Part, PartWanted, Reason, Scope,
     Wanted, Zone, ZoneWanted,
@@ -16,11 +14,15 @@ use wire::{
 
 use crate::maker::{Device, Halt, Life, Maker, Plugged, Until, Values, What};
 
+const NAME: &str = "razer";
 const FULL: u8 = 100;
 
-pub struct RazerMaker;
+pub struct RazerMaker {
+    models: Result<Models, WrongFile>,
+}
 
 struct OnePlugged {
+    models: Models,
     usb: UsbId,
     model: Description<Razer>,
     known: Arc<Mutex<Known>>,
@@ -33,6 +35,7 @@ struct Known {
 }
 
 struct OneDevice {
+    models: Models,
     lease: Lease,
     lights: bool,
     known: Arc<Mutex<Known>>,
@@ -40,17 +43,28 @@ struct OneDevice {
     session: Option<May>,
 }
 
+impl RazerMaker {
+    pub fn with(models: Result<Models, WrongFile>) -> Self {
+        Self { models }
+    }
+}
+
 impl Maker for RazerMaker {
     fn name(&self) -> &'static str {
-        "razer"
+        NAME
     }
 
     fn find(&self, usb: UsbId) -> Result<Option<Arc<dyn Plugged>>, String> {
-        let models = descriptions().map_err(|wrong| wrong.to_string())?;
-        let model = models.into_iter().find(|model| model.usb.contains(&usb));
+        let models = self.models.clone().map_err(|wrong| wrong.to_string())?;
+        let mut all = models.descriptions().into_iter();
+        let model = all.find(|model| model.usb.contains(&usb));
         Ok(model.map(|model| {
-            let known = Arc::default();
-            let one: Arc<dyn Plugged> = Arc::new(OnePlugged { usb, model, known });
+            let one: Arc<dyn Plugged> = Arc::new(OnePlugged {
+                models,
+                usb,
+                model,
+                known: Arc::default(),
+            });
             one
         }))
     }
@@ -88,7 +102,7 @@ impl Plugged for OnePlugged {
         let lights = self.lights();
         Found {
             key: self.model.id.clone(),
-            family: RazerMaker.name().into(),
+            family: NAME.into(),
             name: self.model.name.clone(),
             kind: match self.model.shape {
                 Shape::Keyboard => Kind::Keyboard,
@@ -137,6 +151,7 @@ impl Plugged for OnePlugged {
 
     fn hold(&self, lease: Lease, life: Life) -> Box<dyn Device> {
         Box::new(OneDevice {
+            models: self.models.clone(),
             lease,
             lights: self.lights(),
             known: self.known.clone(),
@@ -184,7 +199,7 @@ impl OneDevice {
         if let Some(who) = self.lease.still_in_use() {
             return Err(held(who));
         }
-        let opened = Session::open(&self.lease, stop, self.tell.clone());
+        let opened = Session::open(&self.models, &self.lease, stop, self.tell.clone());
         let mut session = opened.map_err(not_opened)?;
         if !self.lights && self.known().firmware.is_some() {
             return Ok(May::Read(session));

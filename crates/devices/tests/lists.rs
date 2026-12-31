@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use common::bench::{Bench, colors};
 use common::toy::Toy;
-use common::{Go, HELLO, code, ping, until};
+use common::{Go, HELLO, code, ping, razer_toys, until};
 use devices::Program;
 use serde_json::{Value, json};
 use sim::Computer;
@@ -19,7 +19,7 @@ const U1: (&str, u64) = ("u1", 1);
 
 #[test]
 fn a_list_that_hangs_holds_nothing_else() {
-    let mouse = mouse();
+    let mouse = mouse([1, 2]);
     mouse.unplug();
     let mut bench = Bench::lit(&[keyboard([1, 3]), mouse.clone()]);
     bench.computer.list_hangs(true);
@@ -42,7 +42,7 @@ fn a_list_that_hangs_holds_nothing_else() {
 
 #[test]
 fn no_more_than_four_changes_wait_and_the_last_is_still_seen() {
-    let mouse = mouse();
+    let mouse = mouse([1, 2]);
     mouse.unplug();
     let mut bench = Bench::new(std::slice::from_ref(&mouse));
     bench.computer.list_hangs(true);
@@ -75,7 +75,7 @@ fn a_call_with_an_id_that_is_still_open_is_wrong() {
 
 #[test]
 fn a_change_during_a_list_is_answered_after_a_new_list() {
-    let mouse = mouse();
+    let mouse = mouse([1, 2]);
     mouse.unplug();
     let mut bench = Bench::new(std::slice::from_ref(&mouse));
     bench.computer.list_hangs(true);
@@ -105,7 +105,9 @@ fn a_list_that_fails_takes_no_device_away() {
 fn only_the_families_that_hello_names_are_found() {
     let computer = Computer::new(&[keyboard([1, 3]), Toy::plug()]);
     let devices = computer.devices();
-    let program = Program::new(move || Ok(devices.clone())).with_maker(Toy::default());
+    let program = Program::new(move || Ok(devices.clone()))
+        .with_maker(razer_toys())
+        .with_maker(Toy::default());
     let mut go = Go::with(program);
     go.say(HELLO.replace(r#"["razer"]"#, r#"["toy"]"#).as_bytes());
     assert_eq!(go.hears()["result"]["families"], json!(["razer", "toy"]));

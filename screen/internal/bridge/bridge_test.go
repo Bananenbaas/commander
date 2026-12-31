@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"strings"
 	"sync"
@@ -334,6 +335,46 @@ func TestCallAfterCloseFails(t *testing.T) {
 	}
 }
 
+type slowConn struct {
+	writing, written, closed, read chan struct{}
+	once                           sync.Once
+}
+
+func (c *slowConn) Read([]byte) (int, error) {
+	<-c.closed
+	close(c.read)
+	return 0, io.ErrClosedPipe
+}
+
+func (c *slowConn) Write(p []byte) (int, error) {
+	close(c.writing)
+	<-c.written
+	return len(p), nil
+}
+
+func (c *slowConn) Close() error {
+	c.once.Do(func() { close(c.closed) })
+	return nil
+}
+
+func TestCtxEndIsTheReasonWhenTheConnClosesToo(t *testing.T) {
+	for i := range 40 {
+		c := &slowConn{writing: make(chan struct{}), written: make(chan struct{}), closed: make(chan struct{}), read: make(chan struct{})}
+		ctx, cancel := context.WithCancel(context.Background())
+		events := make(chan Message, 1)
+		events <- Message{Event: "tick"}
+		errc := make(chan error, 1)
+		go func() { errc <- Serve(ctx, c, echoHandler, events) }()
+		<-c.writing
+		cancel()
+		<-c.read
+		time.Sleep(time.Millisecond)
+		close(c.written)
+		if err := <-errc; !errors.Is(err, context.Canceled) {
+			t.Fatalf("time %d: err = %v", i, err)
+		}
+	}
+}
 func TestCtxEndStopsServe(t *testing.T) {
 	a, b := net.Pipe()
 	defer b.Close()

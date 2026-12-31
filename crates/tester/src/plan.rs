@@ -91,12 +91,13 @@ pub(crate) fn minutes(steps: usize) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use family_razer::descriptions;
+    use family_razer::Models;
+    use sim::razer::TOYS;
 
     use super::*;
 
     fn models() -> Vec<Description<Razer>> {
-        descriptions().unwrap()
+        Models::made_up(TOYS).unwrap().descriptions()
     }
 
     #[test]
@@ -124,19 +125,24 @@ mod tests {
     #[test]
     fn the_outline_has_every_question_and_color() {
         let all: Vec<Vec<String>> = models().iter().map(outline).collect();
+        let read = "  Read: firmware version, device mode, polling rate, DPI, DPI steps, stored \
+                    brightness of LED 00, stored brightness of LED 01, stored brightness of LED \
+                    04";
         assert_eq!(
             all,
             [
                 vec![
-                    "  Read: firmware version, device mode, polling rate, DPI, DPI steps, stored \
-                     brightness of LED 00, stored brightness of LED 01, stored brightness of LED \
-                     04"
+                    read,
+                    "  Change the color of the logo: red, green, blue, off",
+                    "  Change the color of the scroll wheel: red, green, blue, off",
+                    "  Change the color of the light strip: red, green, blue, off",
                 ],
                 vec![
                     "  Read: firmware version, device mode, keyboard layout, polling rate, stored \
                      brightness of LED 05",
                     "  Change the color of the key lighting: red, green, blue, off"
                 ],
+                vec![read],
             ]
         );
     }

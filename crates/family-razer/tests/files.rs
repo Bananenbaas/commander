@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::indexing_slicing, clippy::unwrap_used)]
 
 use family_razer::{Razer, descriptions};
 use model::read;
+use sim::razer::TOYS;
 
 const FILE: &str = "crates/family-razer/models/1532-0287.toml";
-const GOOD: &str = include_str!("../models/1532-0287.toml");
+const GOOD: &str = TOYS[1].1;
 
 const PAGE: &str = include_str!("../../../docs/code/rust/adding-a-model.md");
 

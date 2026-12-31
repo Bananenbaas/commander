@@ -34,3 +34,4 @@ mod world_tests;
 pub use alone::{NotAlone, of_this_computer};
 pub use maker::{Device, Halt, Life, Maker, Plugged, Until, Values, What};
 pub use program::{Ended, Program, run};
+pub use razer::RazerMaker;
