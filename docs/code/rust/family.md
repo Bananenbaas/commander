@@ -27,7 +27,8 @@ The rest is here, so a next brand doesn't write it again.
   can only have product numbers from `ff00` to `ffff`, so they never fit a real device.
 - `Models::checks` is the only place that puts a gate together with a model. So nobody can hand a
   gate a model of their own for a device that exists.
-- `MAY_BE_SENT_COLORS` has every device that may be sent colors, with the firmware. It is compared
+- `MAY_BE_SENT_COLORS` has every device that may be sent colors, or anything else that changes it,
+  with the firmware. A model is left out only when all its groups only read. The list is compared
   each time a program reads the models. A model file that gives colors to another device or
   firmware stops all of them until that list is changed too, so a build that ran no test keeps to
   it as well.

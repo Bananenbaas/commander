@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use model::{Description, Support, UsbId};
+use model::{Description, Family, Support, UsbId};
 
-use crate::{Brand, Group};
+use crate::Brand;
 
 pub type Allowed = (&'static str, &'static [&'static str]);
 
@@ -27,12 +27,11 @@ pub(crate) fn not_on_the_list<F: Brand>(
     ))
 }
 
-pub fn colored<F: Brand>(model: &Description<F>) -> Vec<(String, Vec<String>)> {
+pub fn colored<F: Family>(model: &Description<F>) -> Vec<(String, Vec<String>)> {
+    let only_reads = model.groups.iter().all(|&group| F::only_reads(group));
     let on = match model.support {
         Support::Listed => vec![WITH_THE_TESTER.into()],
-        Support::Reported | Support::Tested if !model.groups.contains(&Group::ColorFrame) => {
-            return Vec::new();
-        }
+        Support::Reported | Support::Tested if only_reads => return Vec::new(),
         Support::Reported => model.firmware.clone(),
         Support::Tested => vec![ANY.into()],
     };
