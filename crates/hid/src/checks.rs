@@ -5,8 +5,8 @@ use std::marker::PhantomData;
 
 use model::{Cell, Collection, Family, Model, NotTried, Rights, UsbId};
 
-use crate::Packet;
 use crate::makers::{self, Effect, Rule};
+use crate::{Packet, Spot};
 
 pub trait Gate {
     type Family: Family;
@@ -70,7 +70,7 @@ pub struct Checks<G: Gate, M> {
     gate: G,
     model: Model<G::Family>,
     rights: Rights<G::Family>,
-    usb: UsbId,
+    spot: Spot,
     mode: PhantomData<fn() -> M>,
 }
 
@@ -81,19 +81,20 @@ pub enum Unlocked<G: Gate> {
 }
 
 impl<G: Gate> Checks<G, ReadOnly> {
-    pub fn new(gate: G, model: Model<G::Family>, usb: UsbId) -> Result<Self, Refused>
+    pub fn new(gate: G, model: Model<G::Family>, spot: impl Into<Spot>) -> Result<Self, Refused>
     where
         G::Family: Guarded<Gate = G>,
     {
-        if !model.description().usb.contains(&usb) {
+        let spot = spot.into();
+        if !model.description().usb.contains(&spot.usb()) {
             return Err(Refused::AnotherDevice);
         }
         Ok(Self {
-            rule: RefCell::new(makers::rule(usb.vendor, None)),
+            rule: RefCell::new(makers::rule(spot.usb().vendor, spot.slot())),
             rights: Rights::of(&model, None),
             gate,
             model,
-            usb,
+            spot,
             mode: PhantomData,
         })
     }
@@ -120,15 +121,15 @@ impl<G: Gate> Checks<G, ReadOnly> {
             gate: self.gate,
             model: self.model,
             rights,
-            usb: self.usb,
+            spot: self.spot,
             mode: PhantomData,
         }
     }
 }
 
 impl<G: Gate, M> Checks<G, M> {
-    pub(crate) fn usb(&self) -> UsbId {
-        self.usb
+    pub(crate) fn spot(&self) -> &Spot {
+        &self.spot
     }
 
     pub(crate) fn model(&self) -> &Model<G::Family> {
@@ -170,7 +171,7 @@ impl<G: Gate, M> Checks<G, M> {
         }
         Ok(Cleared {
             packet,
-            usb: self.usb,
+            usb: self.spot.usb(),
             by: PhantomData,
         })
     }

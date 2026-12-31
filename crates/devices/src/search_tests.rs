@@ -271,7 +271,7 @@ impl Search {
                 self.listing = Some(None);
             }
             Do::Start(start) => {
-                let same = self.hands.values().any(|hand| hand.usb == start.usb);
+                let same = self.hands.values().any(|hand| hand.spot == start.spot);
                 holds!(!same, "two threads for one device");
                 if self.pc.trouble > 0 && self.chance.once_in(50) {
                     self.not_started.push(start.number);

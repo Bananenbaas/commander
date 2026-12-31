@@ -3,7 +3,7 @@
 use std::ops::RangeInclusive;
 use std::sync::Arc;
 
-use hid::{Checks, ReadOnly, Refused};
+use hid::{Checks, ReadOnly, Refused, Spot};
 use model::{Description, Model, UsbId, WrongFile, read};
 
 use crate::may_change::{Allowed, not_on_the_list};
@@ -83,11 +83,12 @@ impl<F: Brand> Models<F> {
         all.flatten().copied().collect()
     }
 
-    pub fn checks(&self, usb: UsbId) -> Result<Checks<F::Gate, ReadOnly>, NoChecks> {
+    pub fn checks(&self, spot: impl Into<Spot>) -> Result<Checks<F::Gate, ReadOnly>, NoChecks> {
+        let spot = spot.into();
         let mut all = self.0.iter();
-        let found = all.find(|model| model.description().usb.contains(&usb));
+        let found = all.find(|model| model.description().usb.contains(&spot.usb()));
         let model = found.ok_or(NoChecks::NoModel)?.clone();
         let gate = F::gate(Key::new(), model.description().variant);
-        Checks::new(gate, model, usb).map_err(NoChecks::Device)
+        Checks::new(gate, model, spot).map_err(NoChecks::Device)
     }
 }

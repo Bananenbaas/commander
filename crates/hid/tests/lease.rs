@@ -101,7 +101,10 @@ fn another_device_is_free() {
         product: 2,
         ..DEVICE
     };
-    assert_eq!(devices.lease(other).map(|lease| lease.usb()), Ok(other));
+    assert_eq!(
+        devices.lease(other).map(|lease| lease.spot().usb()),
+        Ok(other)
+    );
 }
 
 #[test]

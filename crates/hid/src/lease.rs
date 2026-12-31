@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use model::UsbId;
 
-use crate::border::{Failure, Held, Line, Listed, NotAlone, System};
+use crate::border::{Failure, Held, Line, Listed, NotAlone, Spot, System};
 #[cfg(not(windows))]
 use crate::elsewhere::ThisComputer;
 use crate::find::{Connection, find, is_what_was_found};
@@ -21,7 +21,7 @@ const NAME: &str = r"Local\Commander-Devices";
 #[derive(Clone)]
 pub struct Devices {
     system: Arc<dyn System>,
-    taken: Arc<Mutex<Vec<UsbId>>>,
+    taken: Arc<Mutex<Vec<Spot>>>,
     name: Option<Arc<dyn Held>>,
 }
 
@@ -38,9 +38,9 @@ pub struct Lease {
 }
 
 struct Owner {
-    usb: UsbId,
+    spot: Spot,
     has_a_port: AtomicBool,
-    taken: Arc<Mutex<Vec<UsbId>>>,
+    taken: Arc<Mutex<Vec<Spot>>>,
     _name: Option<Arc<dyn Held>>,
 }
 
@@ -86,22 +86,24 @@ impl Devices {
         self.system.list(wanted)
     }
 
-    pub fn lighting(&self, usb: UsbId) -> Result<Vec<Lighting>, Failure> {
-        let lamps = lamps(&self.list(&[usb])?, usb)?;
+    pub fn lighting(&self, spot: impl Into<Spot>) -> Result<Vec<Lighting>, Failure> {
+        let spot = spot.into();
+        let lamps = lamps(&self.list(&[spot.usb()])?, &spot)?;
         lighting(&*self.system, &lamps).collect()
     }
 
-    pub fn is_taken(&self, usb: UsbId) -> bool {
+    pub fn is_taken(&self, spot: impl Into<Spot>) -> bool {
         let taken = self.taken.lock().unwrap_or_else(PoisonError::into_inner);
-        taken.contains(&usb)
+        taken.contains(&spot.into())
     }
 
-    pub fn lease(&self, usb: UsbId) -> Result<Lease, Taken> {
+    pub fn lease(&self, spot: impl Into<Spot>) -> Result<Lease, Taken> {
+        let spot = spot.into();
         let mut taken = self.taken.lock().unwrap_or_else(PoisonError::into_inner);
-        if taken.contains(&usb) {
+        if taken.contains(&spot) {
             return Err(Taken);
         }
-        taken.push(usb);
+        taken.push(spot.clone());
         Ok(Lease {
             system: self.system.clone(),
             only: None,
@@ -109,7 +111,7 @@ impl Devices {
             not_set_is_off: Arc::default(),
             last: Mutex::new(None),
             owner: Arc::new(Owner {
-                usb,
+                spot,
                 has_a_port: AtomicBool::new(false),
                 taken: self.taken.clone(),
                 _name: self.name.clone(),
@@ -121,7 +123,7 @@ impl Devices {
 impl Drop for Owner {
     fn drop(&mut self) {
         let mut taken = self.taken.lock().unwrap_or_else(PoisonError::into_inner);
-        taken.retain(|usb| *usb != self.usb);
+        taken.retain(|spot| *spot != self.spot);
     }
 }
 
@@ -139,8 +141,8 @@ impl Drop for OnlyPort {
 }
 
 impl Lease {
-    pub fn usb(&self) -> UsbId {
-        self.owner.usb
+    pub fn spot(&self) -> &Spot {
+        &self.owner.spot
     }
 
     pub fn without(self, programs: &'static [Program]) -> Self {
@@ -177,17 +179,18 @@ impl Lease {
         pace: Pace,
         stop: &Stop,
     ) -> Result<Port<G, ReadOnly>, NotOpened> {
-        if checks.usb() != self.usb() {
+        let spot = self.spot();
+        if checks.spot() != spot {
             return Err(NotOpened::AnotherDevice);
         }
         let port = OnlyPort::of(&self.owner).ok_or(NotOpened::AlreadyOpen)?;
         let software = &checks.model().description().software;
         let software = of_the_maker(software).ok_or(NotOpened::UnknownSoftware)?;
-        let listed = self.system.list(&[self.usb()]);
+        let listed = self.system.list(&[spot.usb()]);
         let listed = listed.map_err(NotOpened::Failed)?;
         let only = self.only.as_ref();
-        let found = find(&listed, checks.usb(), checks.collections(), only)?;
-        let lamps = lamps(&listed, self.usb());
+        let found = find(&listed, spot.clone(), checks.collections(), only)?;
+        let lamps = lamps(&listed, spot);
         let programs = [slice::from_ref(software), self.others];
         let watch = Watch::new(&self.system, programs, lamps, &self.not_set_is_off);
         *self.last() = Some(watch.clone());
@@ -197,7 +200,7 @@ impl Lease {
         let reports = opened.as_ref().map(|(_, reports)| reports.clone());
         let mut line = Line::new(handle, reports.unwrap_or_default(), pace, stop);
         line.keep_taken(port);
-        is_what_was_found(opened.as_ref(), checks.usb(), checks.collections())?;
+        is_what_was_found(opened.as_ref(), spot.usb(), checks.collections())?;
         Ok(Port::new(checks, line, watch))
     }
 }

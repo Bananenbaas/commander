@@ -17,7 +17,7 @@ mod watch;
 #[cfg(windows)]
 mod win;
 
-pub use border::{Course, Failure, Handed, Listed, NotAlone, Reports, Setting};
+pub use border::{Course, Failure, Handed, Listed, NotAlone, Reports, Setting, Spot};
 pub use checks::{
     Asking, Changing, Checks, Cleared, Gate, Guarded, Need, ReadOnly, ReadWrite, Refused, Unlocked,
 };

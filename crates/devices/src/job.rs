@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use hid::Connection;
+use hid::{Connection, Spot};
 use model::UsbId;
 use wire::{Answer, Code, Fail, Message, Outcome, Saved, Use, Wanted};
 
@@ -30,7 +30,7 @@ pub enum Do {
 
 pub struct Start {
     pub number: u64,
-    pub usb: UsbId,
+    pub spot: Spot,
     pub of: Use,
     pub connection: Connection,
     pub plugged: Arc<dyn Plugged>,
@@ -103,7 +103,7 @@ impl Turn {
 
 pub struct Worker {
     pub number: u64,
-    pub usb: UsbId,
+    pub spot: Spot,
     pub ended_at: Option<Instant>,
     doing: Option<Doing>,
     beats: Arc<AtomicUsize>,
@@ -127,7 +127,7 @@ impl Worker {
     pub fn new(start: &Start) -> Self {
         Self {
             number: start.number,
-            usb: start.usb,
+            spot: start.spot.clone(),
             doing: None,
             ended_at: None,
             beats: start.beats.clone(),

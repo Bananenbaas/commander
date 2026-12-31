@@ -3,7 +3,7 @@
 use model::{Collection, UsbId};
 
 use crate::NotOpened;
-use crate::border::{Body, Listed, Place, Reports};
+use crate::border::{Body, Listed, Place, Reports, Spot};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Connection {
@@ -37,8 +37,13 @@ impl Connection {
     }
 }
 
-pub fn connection(listed: &[Listed], usb: UsbId, collections: &[Collection]) -> Option<Connection> {
-    let ours = || listed.iter().filter(|one| one.usb == usb);
+pub fn connection(
+    listed: &[Listed],
+    spot: impl Into<Spot>,
+    collections: &[Collection],
+) -> Option<Connection> {
+    let spot = spot.into();
+    let ours = || listed.iter().filter(|one| spot.has(one));
     let control = ours().find(|one| collections.iter().any(|wanted| is_one(wanted, one)));
     control.or_else(|| ours().next()).map(Connection::of)
 }
@@ -48,23 +53,25 @@ fn is_one(wanted: &Collection, one: &Listed) -> bool {
     one.interface == wanted.interface && reports.is_some_and(|reports| fits(wanted, reports))
 }
 
-pub fn is_there_twice(listed: &[Listed], usb: UsbId) -> bool {
-    let mut ours = listed.iter().filter(|one| one.usb == usb);
+pub fn is_there_twice(listed: &[Listed], spot: impl Into<Spot>) -> bool {
+    let spot = spot.into();
+    let mut ours = listed.iter().filter(|one| spot.has(one));
     let first = ours.next().map(|one| &one.body);
     ours.any(|one| one.body.is_none() || Some(&one.body) != first)
 }
 
 pub fn find(
     listed: &[Listed],
-    usb: UsbId,
+    spot: impl Into<Spot>,
     collections: &[Collection],
     only: Option<&Connection>,
 ) -> Result<Connection, NotOpened> {
-    let ours: Vec<&Listed> = listed.iter().filter(|one| one.usb == usb).collect();
+    let spot = spot.into();
+    let ours: Vec<&Listed> = listed.iter().filter(|one| spot.has(one)).collect();
     if ours.is_empty() {
         return Err(NotOpened::NotConnected);
     }
-    if is_there_twice(listed, usb) {
+    if is_there_twice(listed, spot) {
         return Err(NotOpened::TwoAlike);
     }
     if only.is_some_and(|only| !ours.iter().any(|one| only.has(one))) {

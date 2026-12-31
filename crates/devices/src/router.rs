@@ -4,8 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use hid::{Connection, Devices, Listed};
-use model::UsbId;
+use hid::{Connection, Devices, Listed, Spot};
 use wire::{
     Alive, Answer, Call, Code, Count, Event, Fail, Hello, Level, Log, Message, Nothing, Order,
     Pace, Press, Refused, Report, State, Status, Subject, Thread, Unit, Units, Use, WITHIN,
@@ -47,7 +46,7 @@ pub(crate) enum Stage {
 }
 
 pub(crate) struct Place {
-    pub usb: UsbId,
+    pub spot: Spot,
     pub connection: Connection,
     pub plugged: Arc<dyn Plugged>,
     pub desk: Option<Desk>,
@@ -68,12 +67,12 @@ pub struct Router {
     pub(crate) orphans: Vec<Worker>,
     pub(crate) workers: u64,
     pub(crate) calls: BTreeMap<Count, Option<Unit>>,
-    pub(crate) never_closed: BTreeSet<UsbId>,
+    pub(crate) never_closed: BTreeSet<Spot>,
     pub(crate) listing: Option<Vec<Asked>>,
     pub(crate) list_next: Option<Vec<Asked>>,
     pub(crate) listed_at: Option<Instant>,
-    pub(crate) last_list: BTreeMap<UsbId, Vec<Listed>>,
-    pub(crate) lost: BTreeMap<UsbId, (Connection, Instant)>,
+    pub(crate) last_list: BTreeMap<Spot, Vec<Listed>>,
+    pub(crate) lost: BTreeMap<Spot, (Connection, Instant)>,
     pub(crate) sleeping: Vec<Asked>,
     pub(crate) asleep: bool,
     turned_at: Option<Instant>,

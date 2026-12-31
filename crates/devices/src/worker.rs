@@ -64,7 +64,7 @@ impl Thread {
         let (thread, jobs, stop) = Self::with_jobs(heard);
         let Start {
             number,
-            usb,
+            spot,
             of,
             connection,
             plugged,
@@ -73,7 +73,7 @@ impl Thread {
         let life = Life::new(of, &beats, to);
         let to = to.clone();
         let work = move || {
-            let lease = devices.lease(usb).ok();
+            let lease = devices.lease(spot.clone()).ok();
             let lease = lease.map(|lease| lease.only(connection));
             let broke = caught(|| {
                 let mut device = lease.map(|lease| plugged.hold(lease, life));
@@ -90,7 +90,7 @@ impl Thread {
                 }
             });
             let over = Over {
-                closed: !devices.is_taken(usb),
+                closed: !devices.is_taken(spot),
                 broke: broke.err(),
             };
             let _ = to.send(Incoming::Over(number, over));

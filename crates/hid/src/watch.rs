@@ -3,9 +3,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use model::UsbId;
-
-use crate::border::{Failure, Listed, Place, Setting, System};
+use crate::border::{Failure, Listed, Place, Setting, Spot, System};
 use crate::programs::Program;
 
 const LAMP_ARRAY_PAGE: u16 = 0x59;
@@ -83,9 +81,9 @@ impl Lighting {
     }
 }
 
-pub(crate) fn lamps(listed: &[Listed], usb: UsbId) -> Result<Vec<Place>, Failure> {
+pub(crate) fn lamps(listed: &[Listed], spot: &Spot) -> Result<Vec<Place>, Failure> {
     let mut lamps = Vec::new();
-    for one in listed.iter().filter(|one| one.usb == usb) {
+    for one in listed.iter().filter(|one| spot.has(one)) {
         let reports = one.reports.as_ref().ok_or(Failure::Unreadable)?;
         if reports.usage.0 == LAMP_ARRAY_PAGE {
             lamps.push(one.place().clone());

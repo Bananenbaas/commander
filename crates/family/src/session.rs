@@ -72,7 +72,9 @@ impl<F: Brand> Session<F, ReadOnly> {
         stop: &Stop,
         tell: Tell<F::Wrong>,
     ) -> Result<Self, NoSession> {
-        let checks = models.checks(lease.usb()).map_err(NoSession::Model)?;
+        let checks = models
+            .checks(lease.spot().clone())
+            .map_err(NoSession::Model)?;
         let port = lease.open(checks, F::PACE, stop);
         Ok(Self {
             port: port.map_err(NoSession::Device)?,

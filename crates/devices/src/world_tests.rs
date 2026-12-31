@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 use std::time::{Duration, Instant};
 
-use hid::{Connection, Devices, Lease, Listed, NotOpened, Reports, Stop};
+use hid::{Connection, Devices, Lease, Listed, NotOpened, Reports, Spot, Stop};
 use model::{Collection, UsbId};
 use sim::{Computer, Pretend};
 use wire::{Access, Count, Fail, Found, Kind, Outcome, Reason, Unit, Use, Wanted};
@@ -218,6 +218,7 @@ impl Thing {
 pub struct Hand {
     pub of: Use,
     pub usb: UsbId,
+    pub spot: Spot,
     pub thread: Thread,
     connection: Connection,
     jobs: Jobs,
@@ -267,7 +268,8 @@ impl Hand {
         let (thread, jobs, stop) = Thread::with_jobs(heard.clone());
         Self {
             of: start.of,
-            usb: start.usb,
+            usb: start.spot.usb(),
+            spot: start.spot.clone(),
             thread,
             connection: start.connection.clone(),
             jobs,

@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use hid::{
     Checks, Failure, Gate, Guarded, InUse, Kind, Need, NotOpened, Pace, Packet, Port, ReadOnly,
-    Refused, Reports, SendError, Stop,
+    Refused, Reports, SendError, Spot, Stop,
 };
 use model::{Collection, Description, Family, Model, Shape, Support, UsbId};
 use sim::{Computer, Fault, Pretend};
@@ -86,6 +86,10 @@ impl Guarded for Toy {
 }
 
 fn checks(says_yes: bool) -> Checks<Door, ReadOnly> {
+    checks_at(MOUSE.into(), says_yes)
+}
+
+fn checks_at(spot: Spot, says_yes: bool) -> Checks<Door, ReadOnly> {
     let description = Description {
         id: "toy-1".into(),
         maker: "Toy".into(),
@@ -106,7 +110,7 @@ fn checks(says_yes: bool) -> Checks<Door, ReadOnly> {
         }],
         zones: Vec::new(),
     };
-    Checks::new(Door { says_yes }, Model::new(description).unwrap(), MOUSE).unwrap()
+    Checks::new(Door { says_yes }, Model::new(description).unwrap(), spot).unwrap()
 }
 
 fn named(name: u16, function: u8, parameters: &[u8]) -> Packet {
@@ -190,30 +194,53 @@ fn sent(mouse: &Pretend) -> Vec<Vec<u8>> {
     all.iter().map(|packet| packet.bytes().to_vec()).collect()
 }
 
+fn in_a_slot(computer: &Computer, slot: u8) -> Port<Door, ReadOnly> {
+    let devices = computer.devices();
+    let listed = devices.list(&[MOUSE]).unwrap();
+    let spot = Spot::behind(&listed[0], slot).unwrap();
+    let lease = devices.lease(spot.clone()).unwrap();
+    let checks = checks_at(spot, false);
+    lease.open(checks, PACE, &Stop::new()).unwrap()
+}
+
 #[test]
 fn a_run_sends_the_known_packets_and_nothing_else() {
-    let mouse = mouse();
-    let mut port = on(&mouse);
-    proves(&mut port);
-    for number in 0..=2 {
-        port.ask(&part(number)).unwrap();
+    for (slot, to) in [(None, 0xff), (Some(1), 0x01)] {
+        let mouse = mouse();
+        let computer = Computer::new(std::slice::from_ref(&mouse));
+        let mut port = slot.map_or_else(|| open(&computer), |slot| in_a_slot(&computer, slot));
+        proves(&mut port);
+        for number in 0..=2 {
+            port.ask(&part(number)).unwrap();
+        }
+        port.ask(&where_is(0x1004)).unwrap();
+        port.ask(&what_is_there()).unwrap();
+        let answer = port.ask(&battery()).unwrap();
+        assert_eq!(answer.bytes(), long(&[0x11, to, 8, 0x15, 81, 8]));
+        let expected: [&[u8]; 9] = [
+            &[0x11, to, 0x00, 0x05, 0x00, 0x01],
+            &[0x11, to, 0x00, 0x05, 0x00, 0x03],
+            &[0x11, to, 0x01, 0x16, 0x02],
+            &[0x11, to, 0x02, 0x15, 0x00],
+            &[0x11, to, 0x02, 0x15, 0x01],
+            &[0x11, to, 0x02, 0x15, 0x02],
+            &[0x11, to, 0x00, 0x05, 0x10, 0x04],
+            &[0x11, to, 0x01, 0x16, 0x08],
+            &[0x11, to, 0x08, 0x15],
+        ];
+        assert_eq!(sent(&mouse), expected.map(long));
     }
-    port.ask(&where_is(0x1004)).unwrap();
-    port.ask(&what_is_there()).unwrap();
-    let answer = port.ask(&battery()).unwrap();
-    assert_eq!(answer.bytes(), long(&[0x11, 0xff, 8, 0x15, 81, 8]));
-    let expected: [&[u8]; 9] = [
-        &[0x11, 0xff, 0x00, 0x05, 0x00, 0x01],
-        &[0x11, 0xff, 0x00, 0x05, 0x00, 0x03],
-        &[0x11, 0xff, 0x01, 0x16, 0x02],
-        &[0x11, 0xff, 0x02, 0x15, 0x00],
-        &[0x11, 0xff, 0x02, 0x15, 0x01],
-        &[0x11, 0xff, 0x02, 0x15, 0x02],
-        &[0x11, 0xff, 0x00, 0x05, 0x10, 0x04],
-        &[0x11, 0xff, 0x01, 0x16, 0x08],
-        &[0x11, 0xff, 0x08, 0x15],
-    ];
-    assert_eq!(sent(&mouse), expected.map(long));
+}
+
+#[test]
+fn a_slot_where_nobody_saw_a_device_gets_no_packet() {
+    let mouse = mouse();
+    let computer = Computer::new(std::slice::from_ref(&mouse));
+    for slot in [0, 2, 3, 4, 5, 6, 0xff] {
+        let mut port = in_a_slot(&computer, slot);
+        assert_eq!(port.ask(&where_is(1)), Err(CLOSED));
+    }
+    assert_eq!(mouse.steps(), 0);
 }
 
 #[test]

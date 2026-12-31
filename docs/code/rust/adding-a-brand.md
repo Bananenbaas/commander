@@ -48,8 +48,10 @@ the window.
 
 **A device behind a receiver**, such as a wireless mouse, also when it is only shown:
 
-- The USB number is that of the receiver. `Maker::find` in `devices` gives one device for a number,
-  and `found` tells its name before anything is asked. So nobody can say yet which mouse it is.
+- The USB number is that of the receiver. `hid` and `devices` tell devices apart by a `Spot`, which
+  can have a slot, but nobody makes one with a slot yet. `Maker::find` in `devices` gives one device
+  for a number, and `found` tells its name before anything is asked. So nobody can say yet which
+  mouse it is.
 - `read` in `model` refuses two files with the same number, so two mice that come with the same
   receiver can't both have a model.
 - `find` in `hid` takes a model with one collection. A receiver can have its short and its long

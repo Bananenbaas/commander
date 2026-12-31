@@ -75,7 +75,19 @@ this page.
 4. `ask`, `send` and `series` take a `Packet` and check it themselves, so a
    cleared packet never waits outside of a port.
 
-A lease is for a USB number. Two devices with the same one are refused, and `TwoAlike`
+A lease is for a `Spot`. For a device with a USB number of its own that is the number, and a
+`UsbId` turns into one by itself. For a device behind a receiver it is the number, the `body` of
+the receiver, and the slot, and `Spot::behind` makes it:
+
+- Two receivers with the same number are two spots. Each opens only its own receiver.
+- A receiver whose `body` the system can't tell gets no spot, so it is left out.
+- The maker's rule gets the slot. `Forms` has nothing open for one, and Logitech only for slot 1.
+
+`hid` doesn't know which numbers are receivers. It doesn't stop anybody from taking two slots, or a
+slot and the number alone, of one receiver. No program makes a spot behind a receiver yet. For
+`devices` every spot is a number, so nothing changes there.
+
+Two devices with the same number and without a slot are refused, and `TwoAlike`
 says so. `Listed::body` tells which collections belong to one device, so it doesn't matter
 what the collections of the second one look like (`is_there_twice` in `find.rs`). When the
 system can't say it for one of several collections, that counts as two. One device with two

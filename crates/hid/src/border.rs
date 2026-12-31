@@ -117,7 +117,7 @@ impl fmt::Debug for Place {
     }
 }
 
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Body(String);
 
 impl Body {
@@ -129,6 +129,41 @@ impl Body {
 impl fmt::Debug for Body {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("<device>")
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Spot {
+    usb: UsbId,
+    behind: Option<(Body, u8)>,
+}
+
+impl From<UsbId> for Spot {
+    fn from(usb: UsbId) -> Self {
+        Self { usb, behind: None }
+    }
+}
+
+impl Spot {
+    pub fn behind(receiver: &Listed, slot: u8) -> Option<Self> {
+        let body = receiver.body.clone()?;
+        Some(Self {
+            usb: receiver.usb,
+            behind: Some((body, slot)),
+        })
+    }
+
+    pub fn usb(&self) -> UsbId {
+        self.usb
+    }
+
+    pub(crate) fn slot(&self) -> Option<u8> {
+        self.behind.as_ref().map(|(_, slot)| *slot)
+    }
+
+    pub(crate) fn has(&self, one: &Listed) -> bool {
+        let body = self.behind.as_ref().map(|(body, _)| body);
+        one.usb == self.usb && (body.is_none() || body == one.body.as_ref())
     }
 }
 

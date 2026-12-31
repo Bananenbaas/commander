@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use hid::{Listed, connection, is_there_twice};
+use hid::{Listed, Spot, connection, is_there_twice};
 use model::UsbId;
 use wire::limits::OPEN_CALLS;
 use wire::{Call, Code, Event, Fail, Level, Message, Nothing, Order, Report, Subject, Unit, Use};
@@ -55,8 +55,8 @@ impl Router {
 
     fn uses(&mut self, of: Use, asked: Asked) {
         let (asleep, now) = (self.asleep, self.now);
-        let usb = self.places.get(&of.unit).map(|place| place.usb);
-        let before = usb.map_or(Before::Closed, |usb| self.before(usb));
+        let place = self.places.get(&of.unit);
+        let before = place.map_or(Before::Closed, |place| self.before(&place.spot));
         let taken = match self.places.get_mut(&of.unit) {
             None => Err(Fail::new(Code::NotConnected, "no such device")),
             Some(Place { desk: Some(_), .. }) => {
@@ -76,10 +76,10 @@ impl Router {
         }
     }
 
-    fn before(&self, usb: UsbId) -> Before {
-        if self.orphans.iter().any(|worker| worker.usb == usb) {
+    fn before(&self, spot: &Spot) -> Before {
+        if self.orphans.iter().any(|worker| worker.spot == *spot) {
             Before::NotOver
-        } else if self.never_closed.contains(&usb) {
+        } else if self.never_closed.contains(spot) {
             Before::NeverClosed
         } else {
             Before::Closed
@@ -232,18 +232,19 @@ impl Router {
 
     fn is_there(&mut self, listed: Vec<Listed>, asked: bool) {
         let now = self.now;
-        let mut there: BTreeMap<UsbId, Vec<Listed>> = BTreeMap::new();
+        let mut there: BTreeMap<Spot, Vec<Listed>> = BTreeMap::new();
         for one in listed {
-            there.entry(one.usb).or_default().push(one);
+            there.entry(one.usb.into()).or_default().push(one);
         }
-        self.lost.retain(|usb, (lost, _)| {
-            let all = there.get(usb);
+        self.lost.retain(|spot, (lost, _)| {
+            let all = there.get(spot);
             all.is_some_and(|all| lost.is_in(all))
         });
         let before = std::mem::replace(&mut self.last_list, there);
-        let units: Vec<(Unit, UsbId)> = self.places.iter().map(|(u, p)| (*u, p.usb)).collect();
-        for (unit, usb) in units {
-            let all = self.last_list.get(&usb).filter(|all| {
+        let units = self.places.iter().map(|(u, p)| (*u, p.spot.clone()));
+        let units: Vec<(Unit, Spot)> = units.collect();
+        for (unit, spot) in units {
+            let all = self.last_list.get(&spot).filter(|all| {
                 let place = self.places.get(&unit);
                 place.is_some_and(|place| place.connection.is_in(all))
             });
@@ -251,8 +252,8 @@ impl Router {
                 self.is_gone(unit);
                 continue;
             };
-            let changed = before.get(&usb) != Some(all);
-            let twice = is_there_twice(all, usb);
+            let changed = before.get(&spot) != Some(all);
+            let twice = is_there_twice(all, spot);
             let place = self.places.get_mut(&unit);
             if let Some(desk) = place.and_then(|place| place.desk.as_mut()) {
                 desk.is_listed(changed, asked, now);
@@ -260,19 +261,19 @@ impl Router {
                 self.sends(unit);
             }
         }
-        let usbs: Vec<UsbId> = self.last_list.keys().copied().collect();
-        for usb in usbs {
-            let known = self.places.values().any(|place| place.usb == usb);
-            if !known && !self.lost.contains_key(&usb) {
-                self.is_new(usb);
+        let spots: Vec<Spot> = self.last_list.keys().cloned().collect();
+        for spot in spots {
+            let known = self.places.values().any(|place| place.spot == spot);
+            if !known && !self.lost.contains_key(&spot) {
+                self.is_new(spot);
             }
         }
     }
 
-    fn is_new(&mut self, usb: UsbId) {
+    fn is_new(&mut self, spot: Spot) {
         let mut found = None;
         for maker in &self.makers {
-            match maker.find(usb) {
+            match maker.find(spot.usb()) {
                 Ok(plugged) => found = found.or(plugged),
                 Err(why) => {
                     let text = not_used(&**maker, &why);
@@ -280,9 +281,9 @@ impl Router {
                 }
             }
         }
-        let all = self.last_list.get(&usb).zip(found);
+        let all = self.last_list.get(&spot).zip(found);
         let one = all.and_then(|(all, plugged)| {
-            let connection = connection(all, usb, plugged.collections())?;
+            let connection = connection(all, spot.clone(), plugged.collections())?;
             Some((plugged, connection))
         });
         let Some((plugged, connection)) = one else {
@@ -293,7 +294,7 @@ impl Router {
         };
         let report = Report::Found(plugged.about());
         let place = Place {
-            usb,
+            spot,
             connection,
             plugged,
             desk: None,
@@ -366,7 +367,7 @@ impl Router {
         self.workers += 1;
         let start = Start {
             number: self.workers,
-            usb: place.usb,
+            spot: place.spot.clone(),
             of: desk.of,
             connection: place.connection.clone(),
             plugged: place.plugged.clone(),
@@ -418,7 +419,10 @@ impl Router {
         self.sends(unit);
         if lost {
             let place = self.places.get(&unit);
-            let lost = place.map(|place| (place.usb, (place.connection.clone(), now)));
+            let lost = place.map(|place| {
+                let connection = place.connection.clone();
+                (place.spot.clone(), (connection, now))
+            });
             self.lost.extend(lost);
             self.is_gone(unit);
             self.lists(None);
@@ -434,11 +438,11 @@ impl Router {
         let Some(unit) = self.unit_of(number) else {
             return;
         };
-        let usb = self.places.get(&unit).map(|place| place.usb);
-        if let Some(usb) = usb.filter(|_| !over.closed) {
-            self.never_closed.insert(usb);
+        let spot = self.places.get(&unit).map(|place| place.spot.clone());
+        if !over.closed {
+            self.never_closed.extend(spot.clone());
         }
-        let before = usb.map_or(Before::Closed, |usb| self.before(usb));
+        let before = spot.map_or(Before::Closed, |spot| self.before(&spot));
         if let Some((_, desk)) = self.desk_of(number) {
             desk.is_over(over.broke.as_deref(), before, now);
         }
@@ -454,10 +458,11 @@ impl Router {
             self.answer(answer);
         }
         if !over.closed {
-            self.never_closed.insert(old.usb);
+            self.never_closed.insert(old.spot.clone());
         }
-        let before = self.before(old.usb);
-        let places = self.places.iter().filter(|(_, place)| place.usb == old.usb);
+        let before = self.before(&old.spot);
+        let places = self.places.iter();
+        let places = places.filter(|(_, place)| place.spot == old.spot);
         let units: Vec<Unit> = places.map(|(unit, _)| *unit).collect();
         for unit in units {
             let place = self.places.get_mut(&unit);
