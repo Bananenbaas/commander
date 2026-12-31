@@ -21,6 +21,7 @@ struct Transferring<'a> {
     open: &'a Open,
     going: Going,
     question: Option<Question>,
+    from: Instant,
 }
 
 impl Open {
@@ -36,10 +37,12 @@ impl Open {
 impl Handle for Open {
     fn start(&mut self, transfer: Transfer) -> Result<Box<dyn Running + '_>, Failure> {
         let (going, question) = self.shared.begin(self.connection, transfer)?;
+        let from = Instant::now() + self.shared.state().transfers_take;
         Ok(Box::new(Transferring {
             open: self,
             going,
             question,
+            from,
         }))
     }
 
@@ -78,8 +81,9 @@ impl Running for Transferring<'_> {
         }
         let mut state = self.open.shared.state();
         loop {
+            let is_there = Instant::now() >= self.from;
             match &self.going {
-                Going::Ended(ended) => return Waited::Ended(ended.clone()),
+                Going::Ended(ended) if is_there => return Waited::Ended(ended.clone()),
                 Going::UntilLetGo(bytes) if state.let_go => {
                     return Waited::Ended(Ended::Done(bytes.clone()));
                 }
@@ -88,7 +92,7 @@ impl Running for Transferring<'_> {
                         return Waited::Ended(ended);
                     }
                 }
-                Going::UntilLetGo(_) | Going::UntilCanceled(_) => {}
+                Going::Ended(_) | Going::UntilLetGo(_) | Going::UntilCanceled(_) => {}
             }
             if state.cant_wait {
                 let changed = &self.open.shared.changed;
@@ -102,7 +106,8 @@ impl Running for Transferring<'_> {
             let changed = &self.open.shared.changed;
             let input = match self.going {
                 Going::UntilInput => state.next_input_at(),
-                Going::Ended(_) | Going::UntilLetGo(_) | Going::UntilCanceled(_) => None,
+                Going::Ended(_) => Some(self.from),
+                Going::UntilLetGo(_) | Going::UntilCanceled(_) => None,
             };
             let until = match (until, input) {
                 (Some(until), Some(input)) => Some(until.min(input)),

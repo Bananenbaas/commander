@@ -195,6 +195,20 @@ fn a_device_can_be_late_with_every_answer() {
 }
 
 #[test]
+fn each_transfer_of_a_slow_device_takes_its_time() {
+    let device = device();
+    device.transfers_take(SHORT);
+    let start = Instant::now();
+    asks(&device, 1);
+    assert!(start.elapsed() >= SHORT);
+    assert_eq!(reads(&device), [[0, 1]]);
+    assert!(start.elapsed() >= 2 * SHORT);
+    device.transfers_take(Duration::ZERO);
+    asks(&device, 2);
+    assert_eq!(reads(&device), [[0, 2]]);
+}
+
+#[test]
 fn a_late_razer_device_shows_the_packet_with_another_status() {
     let question: Vec<u8> = (10..101).collect();
     for (says, status) in [(nothing_yet as fn(&[u8]) -> _, 0), (busy, 1)] {

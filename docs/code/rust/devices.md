@@ -226,8 +226,28 @@ same way for every brand.
 - `tests/chance.rs` does 70 things in a random order, for 8 seeds. With
   `COMMANDER_SEEDS=160` at the build it does 160. It has the real threads and pipes.
 
-## The search
+## A hundred devices, and one that hangs
 
+`tests/hundred.rs` has a hundred pretend mice, each with a USB number of its own, that all get a
+color four times a second and are read after each one. It runs on the real clock and with the real
+threads, and has one test for each of these: all are well, one hangs in a write, one hangs in a read,
+one is slow, one keeps coming and going, and one answers wrong. The time that counts is the one from
+`apply` to its answer, for the other 99.
+
+- Every request to the others has to be done, 95% within 0.3 s and all within 1 s. None of them may
+  leave `ready`. The one that hangs has to be named within 5 s, and `stop` is answered within its 1 s.
+- Those limits are about ten times what it takes, and hold on a PC with every core at work. All
+  six fail when every device has to wait for one lock, and when one thread serves all devices.
+- At most 256 devices can be there at once (`UNITS` in `crates/wire/src/limits.rs`). One more is
+  left out, with a line in the log. The made-up models have room for 256 numbers too.
+
+This prints the times:
+
+```sh
+cargo test --offline --locked -p devices --test hundred -- --ignored --nocapture
+```
+
+## The search
 `whatever_happens_next_the_rules_are_kept` in `seeds_tests.rs` runs the router alone, with everything around it
 made up, for five million steps in a few seconds. After every step it checks the rules of
 [`wire.md`](wire.md) and of this file, with an account of its own that takes nothing from

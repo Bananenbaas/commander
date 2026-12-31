@@ -80,6 +80,7 @@ pub(crate) struct State {
     answer_before: Vec<u8>,
     late: Vec<Late>,
     asked_at: Option<Instant>,
+    pub(crate) transfers_take: Duration,
     reads: usize,
     inputs: VecDeque<Input>,
     lamps: Option<Option<Reports>>,
@@ -119,6 +120,7 @@ impl Pretend {
             answer_before: Vec::new(),
             late: Vec::new(),
             asked_at: None,
+            transfers_take: Duration::ZERO,
             reads: 0,
             inputs: VecDeque::new(),
             lamps: None,
@@ -187,6 +189,10 @@ impl Pretend {
             until,
             early,
         });
+    }
+
+    pub fn transfers_take(&self, time: Duration) {
+        self.0.state().transfers_take = time;
     }
 
     pub fn says(&self, input: &[u8]) {
