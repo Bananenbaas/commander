@@ -90,6 +90,11 @@ impl Line {
         self.transfer(answer, course, &mut Handed::default())
     }
 
+    pub fn hear_again(&mut self, packet: &Packet, course: Course) -> Result<Vec<u8>, SendError> {
+        self.stop.pause(self.pace.pause, course);
+        self.hear(packet, course)
+    }
+
     pub fn send(&mut self, packet: &Packet, course: Course) -> Result<(), SendError> {
         self.may_go(packet, course)?;
         let bytes = packet.bytes().to_vec();

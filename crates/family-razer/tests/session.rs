@@ -126,17 +126,6 @@ fn device(usb: UsbId) -> Pretend {
         keyboard([1, 3])
     }
 }
-#[test]
-fn an_old_answer_ends_the_questions() {
-    for question in 1..8 {
-        let mouse = mouse([1, 2]);
-        mouse.fault_at(2 * question + 1, Fault::OldAnswer);
-        let mut session = open(&mouse, MOUSE);
-        let wrong = Trouble::Answer(Wrong::AnotherQuestion);
-        assert_eq!(session.information(), Err(wrong), "{question}");
-        assert_eq!(mouse.sent().len(), question + 1);
-    }
-}
 
 #[test]
 fn a_busy_device_is_asked_again_a_few_times() {
@@ -298,7 +287,6 @@ fn a_fault_at_any_packet_or_answer_of_a_mouse_ends_its_colors() {
         (Fault::NoAnswer, 1, silent),
         (Fault::ShortAnswer, 1, Trouble::Answer(Wrong::Length)),
         (Fault::ChangedAnswer, 1, Trouble::Answer(Wrong::Checksum)),
-        (Fault::OldAnswer, 1, Trouble::Answer(Wrong::AnotherQuestion)),
     ] {
         for packet in 0..4 {
             let mouse = mouse([1, 2]);

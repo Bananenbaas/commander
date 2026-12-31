@@ -173,6 +173,10 @@ A question in an output report is answered by the first input report after it.
 Input reports from before the question are thrown away first. If more than 64 of
 them come, the question isn't sent, as an old one could pass for its answer.
 
+`hear_again` reads the answer to the last packet once more, after the pause of the port.
+It sends nothing and doesn't look who has the device, as the packet is out already. The
+family decides which answer is too early and when to give up.
+
 ## The border
 
 `border.rs` says what an operating system must do: list the collections and the device

@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use hid::border::{Course, Handed, Handle, Line, Running, Transfer, Waker, run};
 use hid::{Failure, Kind, Pace, Packet, Reports, SendError, Stop};
 use model::UsbId;
-use sim::{Fault, Pretend};
+use sim::{Early, Fault, Pretend, Until};
 use toy::DEVICE;
 
 const SHORT: Duration = Duration::from_millis(60);
@@ -433,6 +433,46 @@ fn a_question_needs_a_way_back() {
     let answer = line(&pretend, SHORT, &Stop::new()).ask(&output(), Course::MayStop);
     assert_eq!(answer, Err(SendError::OtherLength));
     assert_eq!(pretend.steps(), 0);
+}
+
+#[test]
+fn an_answer_is_read_again_without_sending_anything() {
+    for course in [Course::MayStop, Course::ToTheEnd] {
+        let pretend = deck();
+        let early = Early::Says(|_| vec![5, 0]);
+        pretend.late(Until::Reads(2), early);
+        let mut line = line(&pretend, SHORT, &Stop::new());
+        assert_eq!(line.ask(&feature(), course), Ok(vec![5, 0]));
+        assert_eq!(line.hear_again(&feature(), course), Ok(vec![5, 0]));
+        assert_eq!(line.hear_again(&feature(), course), Ok(vec![5, 1]));
+        assert_eq!((pretend.sent(), pretend.steps()), (vec![feature()], 4));
+    }
+}
+
+#[test]
+fn a_stop_ends_the_pause_before_an_answer_is_read_again() {
+    for (halts, why) in HALTS {
+        let pretend = deck();
+        let stop = Stop::new();
+        let pace = Pace {
+            pause: if why == SendError::Stopped {
+                LONG
+            } else {
+                Duration::from_secs(1)
+            },
+            within: LONG,
+        };
+        let (handle, reports) = (pretend.handle().unwrap(), pretend.reports());
+        let mut line = Line::new(handle, reports, pace, &stop);
+        let (tell, told) = channel();
+        thread::spawn(move || tell.send(line.hear_again(&feature(), Course::MayStop)));
+        assert!(told.recv_timeout(SHORT / 2).is_err());
+        let start = Instant::now();
+        halts(&stop);
+        assert_eq!(told.recv_timeout(LONG), Ok(Err(why)));
+        assert!(start.elapsed() < LONG / 4, "{:?}", start.elapsed());
+        assert_eq!(pretend.steps(), 0);
+    }
 }
 
 fn wait_for_a_packet(pretend: &Pretend) {

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 use std::sync::Arc;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use hid::{
-    Course, Failure, Handed, Lease, NotOpened, Opened, Pace, Packet, Port, ReadOnly, ReadWrite,
-    SendError, Stop,
+    Answer, Course, Failure, Handed, Lease, NotOpened, Opened, Pace, Packet, Port, ReadOnly,
+    ReadWrite, SendError, Stop,
 };
 use model::{Description, NotTried, Zone};
 
@@ -15,6 +15,7 @@ use crate::{
 };
 
 const TRIES_WHEN_BUSY: usize = 5;
+const PATIENCE: Duration = Duration::from_millis(100);
 const SHOWN_OF_A_WRONG_ANSWER: usize = 9;
 const PACE: Pace = Pace {
     pause: packet::WAIT,
@@ -257,14 +258,17 @@ impl<M> Session<M> {
     }
 
     fn ask_once(&mut self, question: Question, packet: &Packet) -> Result<Reading, Trouble> {
-        let answer = self.port.ask(packet);
+        let port = &mut self.port;
+        let heard = port.ask(packet).and_then(|answer| {
+            let read = |answer: &[u8]| read(question, packet, answer);
+            patiently(answer, read, || port.hear_again(packet))
+        });
         let sent = Sent {
             tell: &self.tell,
             packet,
             handed: self.port.handed(),
         };
-        let answer = answer.inspect_err(|error| sent.failed(error))?;
-        let read = read(question, packet, answer.bytes());
+        let (answer, read) = heard.inspect_err(|error| sent.failed(error))?;
         sent.answered(answer.bytes(), read.as_ref().err());
         read.map_err(Trouble::Answer)
     }
@@ -282,7 +286,13 @@ impl Session<ReadWrite> {
                 tell(News::MayChange);
                 for packet in &packets {
                     let done = if variant.answer_after_color {
-                        series.send_for_answer(packet).map(Some)
+                        let taken = |answer: &[u8]| taken(packet, answer);
+                        let first = series.send_for_answer(packet);
+                        first
+                            .and_then(|answer| {
+                                patiently(answer, taken, || series.hear_again(packet))
+                            })
+                            .map(Some)
                     } else {
                         series.send(packet).map(|()| None)
                     };
@@ -293,7 +303,7 @@ impl Session<ReadWrite> {
                         handed,
                     };
                     match done.inspect_err(|error| sent.failed(error))? {
-                        Some(answer) => accepted(&sent, answer.bytes())?,
+                        Some((answer, taken)) => accepted(&sent, &answer, taken)?,
                         None => sent.told(Ok(Heard::Nothing)),
                     }
                 }
@@ -322,9 +332,26 @@ pub fn packets_of(
     Ok(packet::paint(model.variant.frame, &named))
 }
 
-fn accepted(sent: &Sent, answer: &[u8]) -> Result<(), Trouble> {
-    let taken = taken(sent.packet, answer);
-    sent.answered(answer, taken.as_ref().err());
+fn patiently<T>(
+    mut answer: Answer,
+    read: impl Fn(&[u8]) -> Result<T, Wrong>,
+    mut again: impl FnMut() -> Result<Answer, SendError>,
+) -> Result<(Answer, Result<T, Wrong>), SendError> {
+    let start = Instant::now();
+    let mut last = false;
+    loop {
+        let heard = read(answer.bytes());
+        let early = heard.as_ref().is_err_and(|wrong| wrong.is_no_answer_yet());
+        if last || !early {
+            return Ok((answer, heard));
+        }
+        last = start.elapsed() + PACE.pause >= PATIENCE;
+        answer = again()?;
+    }
+}
+
+fn accepted(sent: &Sent, answer: &Answer, taken: Result<(), Wrong>) -> Result<(), Trouble> {
+    sent.answered(answer.bytes(), taken.as_ref().err());
     match taken {
         Ok(()) | Err(Wrong::Busy) => Ok(()),
         Err(wrong) => Err(Trouble::Answer(wrong)),

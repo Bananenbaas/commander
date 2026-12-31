@@ -114,6 +114,10 @@ impl<G: Gate, M> Port<G, M> {
         self.ask_on(packet, Course::MayStop)
     }
 
+    pub fn hear_again(&mut self, packet: &Packet) -> Result<Answer, SendError> {
+        self.line.hear_again(packet, Course::MayStop).map(Answer)
+    }
+
     pub fn look(&mut self) -> Result<(), SendError> {
         self.line.still_there()?;
         self.free()
@@ -199,5 +203,9 @@ impl<G: Gate> Series<'_, G> {
         line.send(cleared.packet(), self.course)?;
         self.changes += 1;
         line.hear(cleared.packet(), self.course).map(Answer)
+    }
+
+    pub fn hear_again(&mut self, packet: &Packet) -> Result<Answer, SendError> {
+        self.port.line.hear_again(packet, self.course).map(Answer)
     }
 }

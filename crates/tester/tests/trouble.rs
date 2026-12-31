@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use bench::{Bench, COLORS, QUESTIONS, colors, sent, yes};
 use hid::{Failure, Stop};
 use sim::razer::{answered, keyboard, read_only_mouse};
-use sim::{Fault, Pretend};
+use sim::{Early, Fault, Pretend, Until};
 
 const WAY_BACK: &str = "To get your old lighting back, start Razer Synapse when the test is done. \
                         Unplugging the keyboard and plugging it in again may also work.";
@@ -320,14 +320,17 @@ fn a_device_that_comes_back_with_another_firmware_keeps_its_results() {
 #[test]
 fn a_wrong_answer_at_any_question_ends_the_test_without_a_color() {
     for fault in [
-        Fault::NoAnswer,
-        Fault::ShortAnswer,
-        Fault::ChangedAnswer,
-        Fault::OldAnswer,
+        Some(Fault::NoAnswer),
+        Some(Fault::ShortAnswer),
+        Some(Fault::ChangedAnswer),
+        None,
     ] {
         for question in 0..QUESTIONS {
             let keyboard = keyboard([1, 3]);
-            keyboard.fault_at(2 * question + 1, fault);
+            match fault {
+                Some(fault) => keyboard.fault_at(2 * question + 1, fault),
+                None => keyboard.late_at(question, Until::Never, Early::AnswerBefore),
+            }
             let bench = Bench::with(&keyboard);
             assert_eq!(bench.test(|_, screen| yes(screen)).code, 0);
             assert_eq!(sent(&keyboard).len(), question + 1, "{fault:?}");

@@ -4,10 +4,7 @@
 
 mod common;
 
-use std::sync::Arc;
-
-use common::talk::{RED, Told, exchanges};
-use common::toys;
+use common::talk::{RED, Told, exchanges, open_on};
 use family_razer::{Heard, May, Session, Trouble, Wrong};
 use hid::{InUse, ReadOnly, SendError, Stop};
 use model::UsbId;
@@ -46,12 +43,7 @@ fn starts_synapse_at(pretend: &Pretend, packet: usize, says: Says) -> Computer {
 }
 
 fn open(computer: &Computer, usb: UsbId) -> (Session<ReadOnly>, Told) {
-    let told = Told::default();
-    let into = told.clone();
-    let tell = Arc::new(move |news| into.lock().expect("a list").push(news));
-    let lease = computer.devices().lease(usb).expect("free");
-    let session = Session::open(&toys(), &lease, &Stop::new(), tell).expect("open");
-    (session, told)
+    open_on(&computer.devices(), usb, &Stop::new())
 }
 
 fn in_use() -> Trouble {
