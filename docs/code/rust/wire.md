@@ -40,12 +40,67 @@ cases, so a change to a message starts there.
   After every wake, by a `wake` or by the program's own clock, each device in use sends a
   `status` once more, also when nothing changed. Without it its presses don't count.
 - **A stored write.** `critical_ms` in the answer to `ping` is how long the writes can still
-  take of every `save` that was read before that `ping`, also of one that has to wait.
-  The answer to a `save` comes after its last write. A `release` during a write closes
-  the device after it. The program itself also ends only after a stored write is over: at
-  a `stop`, when its input closes, and when it fails.
+  take of every `save` that was read before that `ping`, also of one that has to wait,
+  and of a device that is gone. A `release` during a write closes the device after it. The
+  program itself also ends only after a stored write is over: at a `stop`, when its input
+  closes, and when it fails.
+  - A write that runs over its estimate, or nearly does, counts for 3 s
+    (`LEAST_TOLD_OF_A_WRITE`). Commander asks once a second, and an answer can be a second
+    late. With less than 2 s its time could run out between two answers, and it would end
+    the program in the middle of the write. The third second is for a busy PC. For the same
+    reason a `save` needs a `within` of at least 3 s.
+  - The answer to a `save` comes after its last write, also when that is after `gone` or
+    later than the call could wait. A write that isn't over 180 s after it began is told as
+    `unknown`. From then on it doesn't count, and the program can end.
+- **Order.** The calls of one device count in the order in which they were sent. Two things
+  look different from outside. A `save` goes before an `apply` that still waits, but never
+  before a newer `rev`, so the device ends up with the same settings. And answers can come in
+  another order: `resume` is answered at once, and an earlier `pause` only when the old
+  handle is closed. A `release`, `pause` or `sleep` calls off what hasn't begun, also a
+  `save`.
+- **How many can wait.** At most 4 calls of one device, 4 of `sleep` and 4 of
+  `devices_changed`. One more gets `busy`. The list for a `devices_changed` that was `busy`
+  is still made. An `id` that is still open can't be used again: that is `bad_args`, and
+  the first call goes on. That counts for every call, also for `hello`, for a `stop`, which then
+  stops nothing, and for a line that is wrong in another way.
 - `gen` goes up at each `use`, and the first event that has one is the first
   `status`. `found` and `gone` have none.
+- **A unit is one device at one place.** When it is unplugged or moved to another port, it is
+  `gone`, also when it was paused or refused, and what is there then gets a `found` with a new
+  unit. Of two alike only one has a unit. When that one is unplugged, the other gets a new one, and
+  Commander has to send it its settings.
+- **`use`** is answered at once. Whether the device opens comes as a `status`. As long as
+  an older use isn't `closed` it gets `busy`.
+- **`apply`** is always the wanted whole. A zone that isn't named goes dark.
+  - Settings that fit are kept, also when the answer is an error: `held`, `no_answer`,
+    `refused`, or `not_allowed` for a device that is paused or asleep. They are shown as
+    soon as that is possible, and `status` then has their `rev`. Nobody has to send them
+    again. After `failed` only a new `use` helps, and that starts without settings.
+  - When the device says no to a frame while newer settings wait, only the call of that frame gets
+    `refused`. The `status` is then `opening` and not `refused`, and the newer call gets its answer
+    when its settings are shown. After a no to a `save` the device goes back to the settings
+    of the last `apply` in the same way.
+  - `busy` means that a stored write takes longer than the call could wait. Those settings
+    are kept too.
+  - Only the newest one that waits is shown. An older one gets `{}` at once, as if it had
+    been shown. So `{}` means: the device has these settings, or newer ones took their
+    place.
+  - `rev` never goes down within one use. An older `rev`, or the same with other settings,
+    is `bad_args` and isn't kept. The same settings again are answered without a packet.
+  - The `status` with the new `rev` comes before the answer.
+- **`status`** has `rev` only while the device has those settings. It is gone in every
+  state but `ready`.
+- **`release`, `pause` and `sleep`** are answered when the handle is closed, also the one of an
+  earlier use or connection of that device. If a device hangs, `no_answer` comes a little
+  before the call's own time is over. After `failed` the handle can't be closed at all, and
+  every later `sleep` gets `failed` too. A later `use` of that device is `silent` from its first
+  `status` on. A `release` of a use that is over already is `{}`.
+- **`resume`, `wake` and `devices_changed`**: the first two are answered at once, and the
+  `status` follows. `devices_changed` is answered after the `found` and `gone` that came
+  of it. Lists are made at least 250 ms apart. A device that was lost while it is still on
+  the list is found again after 2 s.
+- `picture`, `down`, `read` and `blob` get `not_allowed` for a device that has no use for
+  them. No device has one yet.
 - `blob`, `keep` and `picture` carry at most 32 KiB, in standard base64 with its
   `=` signs, as Go's `encoding/json` writes `[]byte`. Pieces count from 1.
 - The reader never holds more than one line. What `serde` makes of a line can take
@@ -66,7 +121,7 @@ its name.
 | `wrong.jsonl` | `from`, `text`, and the `code` it is refused with. `id` is there when the answer must have it |
 | `reader.jsonl` | `input`, the lines that come `out`, and how it `end`s: `closed`, `cut` in the middle of a line, or `too_long` |
 | `keys.jsonl` | `steps`, see below |
-| `talk.jsonl` | `steps` between Go and the program, and how it `ends`. A `detail` of `""` means any text |
+| `talk.jsonl` | `steps` between Go and the program, and how it `ends`. A `detail` of `""` means any text. `happens` is something at the pretend computer, which has one made-up keyboard: `plugged_in`, `unplugged`, `maker_software_starts`, `maker_software_ends` |
 | `odd.jsonl` | `from`, `text`, and for a result `to`. `code`, `id`: how it is refused. `unanswered`: it has an `error`, so nobody answers it. `misfit`: it is read, but the result isn't one for `to`. Without these it is a good line |
 | `paper.jsonl` | three saves and streams of devices that haven't moved yet |
 

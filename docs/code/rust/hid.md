@@ -51,8 +51,17 @@ constructor, so the only way to one is through the three checks of `Checks`:
 4. `ask`, `send` and `series` take a `Packet` and check it themselves, so a
    cleared packet never waits outside of a port.
 
-A device is known by its USB number. Two of the same device are refused, so that
-is enough for now. A collection without report numbers is taken only when the
+A lease is for a USB number. Two devices with the same one are refused, and `TwoAlike`
+says so. `Listed::body` tells which collections belong to one device, so it doesn't matter
+what the collections of the second one look like (`is_there_twice` in `find.rs`). When the
+system can't say it for one of several collections, that counts as two. One device with two
+control collections has another shape than its model.
+
+`Connection` is one device at one place: its `body`, and the path of the control collection,
+or of the first one when none fits the model.
+`Lease::only` makes a lease that opens no other one. If only another device with that
+USB number is there, `open` says `NotConnected`, also when it has the same path. The path alone
+counts only when the system can't say the `body` of one of the two. A collection without report numbers is taken only when the
 model says `numbered = false`, and one with numbers only when it says `true`.
 
 A lease has one port at a time. `open` gives `AlreadyOpen` until the earlier port
@@ -94,8 +103,17 @@ stop, and `open` looks before it opens anything. A family can't leave that out.
   collection that can't be read, as that one could be for Dynamic Lighting. The
   collections are listed again at each `open`.
 
+Two ways to look send nothing. `Port::look` says whether the opened device is still
+there and free. It asks Windows to describe the handle, as at the opening. That Windows
+gives an error then for a device that was unplugged is expected and not measured.
+`Lease::still_in_use` looks again after an `open` that found the device in use, without
+a new list of all devices. It says nothing when the lamps of the device couldn't be read.
+
 `Lease::without` adds programs to that list, for this lease. The tester gives it
 every program for lights that it knows.
+
+Two programs that don't know each other can always start in the same moment. The look
+comes right before each packet, and can't rule that out.
 
 A series that may stop looks at its start and again before every packet, the first
 one too, as the caller may wait in between. A series `ToTheEnd` is looked at once,
@@ -140,11 +158,11 @@ Whoever waits can also give up, with `Stop::give_up`. The transfer still goes on
 until the system ends it, but what comes then is `TooLate`, and nothing more goes
 out. That can't be taken back. A series `ToTheEnd` doesn't look at it.
 
-The last look at a stop and at giving up, and the start of the transfer, happen
-under the lock of `Stop`. So when `stop` or `give_up` has returned, no transfer
-starts anymore that may stop. The lock is let go before the wait, so neither of them
-waits for a transfer to end. They do wait for `Handle::start`, which must return at
-once for that reason. A series `ToTheEnd` starts without that lock.
+The last look at a stop and at giving up comes right before `Handle::start`, and no
+lock is held during that start. So `stop` and `give_up` never wait for a device, also
+not when a driver keeps a start waiting. The price is one packet: one that got past
+that look counts as on its way, and can still start when `stop` has returned. Nothing
+comes after it. A series `ToTheEnd` doesn't look.
 
 `handed` of a port tells about its last packet. `at` is the time at which it was
 given to the system. It is empty when a check, a program or a stop kept that packet
@@ -155,9 +173,14 @@ A question in an output report is answered by the first input report after it.
 Input reports from before the question are thrown away first. If more than 64 of
 them come, the question isn't sent, as an old one could pass for its answer.
 
+`hear_again` reads the answer to the last packet once more, after the pause of the port.
+It sends nothing and doesn't look who has the device, as the packet is out already. The
+family decides which answer is too early and when to give up.
+
 ## The border
 
-`border.rs` says what an operating system must do: list the collections, open
+`border.rs` says what an operating system must do: list the collections and the device
+each one belongs to, open
 one, say what an open one is, start a transfer, wait for it, cancel it, close, hold a name, name the
 running programs, and read the setting of Dynamic Lighting. The rest
 of the crate knows nothing of Windows. `win/` is the side for Windows and
@@ -186,7 +209,11 @@ The unsafe code is in `win/` only:
   folder.
 - A collection that Windows keeps to itself is opened without the right to read or
   write. Feature reports still work then, as in the Go code.
-- No serial number or other text is asked of a device. A path prints as `<path>`.
+- `body.rs` asks Windows for the tree above a collection. The device is the highest one in it
+  with the same USB numbers. Above that comes the hub. Without USB numbers, as with
+  Bluetooth, it is what the collection hangs on. Nothing is opened for it.
+- No serial number or other text is asked of a device. Windows itself has the serial number in
+  some paths and in the name of a device, so they print as `<path>` and `<device>`.
 
 ## What Linux needs
 
@@ -194,6 +221,9 @@ On Linux everything answers `NotSupported`. A side for it has to:
 
 - give the lengths as Windows does, with one byte for the report number, also when
   the reports have none, and one entry for each usage at the top of a descriptor;
+- give each collection its `body`, a text that is the same for all collections of one device at
+  one port and for nothing else, such as the folder of the USB device in `/sys`. Without it
+  every device with two collections counts as two;
 - put a name in place of `Local\Commander-Devices` that goes away with the
   process;
 - run a feature report in a thread of its own, as `hidraw` has no way to cancel it
@@ -209,12 +239,15 @@ On Linux everything answers `NotSupported`. A side for it has to:
 - Windows is said to leave the report number out of its count when the reports
   have none. `What::moved` adds one for it. If that is wrong, an answer that is
   one byte short looks complete.
+- The tree that Windows has above the collections of a real device was never read by this
+  code. `body.rs` has made-up ones, and the tests ask Windows only for the top of the tree. If
+  it is wrong, a device with more than one collection is refused as `TwoAlike`.
 - The list of programs and the setting of Dynamic Lighting were never read by this
   code. The tests give it made-up ones, so that no test reads what runs on a
   computer.
 - Whether a feature report can be canceled. Nothing depends on it.
 - Whether the driver of a device ever keeps the start of a feature report waiting.
-  Then a stop and the one who watches the thread would wait with it.
+  Then only the thread of that device hangs.
 - Whether the list of collections equals that of Go. To see that, with Commander
   closed:
   1. In the root, run `cargo run --example list -p hid > rust.txt`.

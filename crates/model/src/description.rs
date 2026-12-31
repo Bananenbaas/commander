@@ -5,7 +5,7 @@ use serde::Deserialize;
 use crate::mistake::{self, Found};
 use crate::{Family, Mistake, Zone};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct UsbId {
     pub vendor: u16,
     pub product: u16,

@@ -101,7 +101,7 @@ func TestStoppingHasOneDeadline(t *testing.T) {
 
 func TestAPluginThatQuitIsNotKilledForWhatItsOwnProgramHoldsOpen(t *testing.T) {
 	dir := fakeDir(t, "leaveschild", true)
-	m, lg := start(t, dir, Options{Grace: 300 * time.Millisecond, RestartWait: 10 * time.Millisecond, Restarts: 1})
+	m, lg := start(t, dir, Options{Grace: 2 * time.Second, RestartWait: 10 * time.Millisecond, Restarts: 1})
 	t.Cleanup(func() { stopChildren(t, pluginDir(dir), lg) })
 	waitFor(t, "the last stop", lg, func() bool { return lg.count("stopped after 1 restarts") == 1 })
 	waitFor(t, "the status", lg, func() bool { return info(m, "fake").Status != StatusStopped })

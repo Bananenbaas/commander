@@ -4,13 +4,15 @@ use model::{Description, Support};
 
 use crate::{Group, Razer};
 
-const MAY_BE_SENT_COLORS: &[(&str, &[&str])] = &[("1532:0287", &["1.3"])];
+pub(crate) type May = (&'static str, &'static [&'static str]);
+
+pub(crate) const MAY_BE_SENT_COLORS: &[May] = &[("1532:0099", &["1.2"]), ("1532:0287", &["1.3"])];
 const WITH_THE_TESTER: &str = "any, with the tester";
 const ANY: &str = "any";
 
-pub(crate) fn not_on_the_list(model: &Description<Razer>) -> Option<String> {
+pub(crate) fn not_on_the_list(list: &[May], model: &Description<Razer>) -> Option<String> {
     let listed = |id: &str, on: &str| {
-        let mut known = MAY_BE_SENT_COLORS.iter();
+        let mut known = list.iter();
         known.any(|(known, firmware)| *known == id && firmware.contains(&on))
     };
     let mut colored = colored(model).into_iter();
@@ -37,18 +39,13 @@ fn colored(model: &Description<Razer>) -> Vec<(String, Vec<String>)> {
 
 #[cfg(test)]
 mod tests {
+    use sim::razer::TOYS;
+
     use super::*;
     use crate::descriptions;
-    use crate::models::built_in;
+    use crate::models::on_the_list;
 
-    const KEYBOARD: (&str, &str) = (
-        "crates/family-razer/models/1532-0287.toml",
-        include_str!("../models/1532-0287.toml"),
-    );
-    const MOUSE: (&str, &str) = (
-        "crates/family-razer/models/1532-0099.toml",
-        include_str!("../models/1532-0099.toml"),
-    );
+    const LIST: &[May] = &[("1532:ff01", &["1.2"]), ("1532:ff02", &["1.3"])];
 
     #[test]
     fn the_list_has_what_the_model_files_give_and_nothing_else() {
@@ -67,56 +64,62 @@ mod tests {
 
     #[test]
     fn a_file_that_gives_more_colors_than_the_list_stops_every_model() {
+        let [mouse, keyboard, only_reads] = TOYS else {
+            panic!("other toys");
+        };
         let groups = "groups = [\"information\"]";
         let both = "groups = [\"information\", \"color-frame\"]";
         for ((file, text), was, now, line) in [
             (
-                KEYBOARD,
+                keyboard,
                 "[\"1.3\"]",
                 "[\"1.3\", \"1.6\"]",
-                "&[\"1.3\", \"1.6\"]",
+                "(\"1532:ff02\", &[\"1.3\", \"1.6\"])",
             ),
             (
-                KEYBOARD,
+                mouse,
+                "[\"1.2\"]",
                 "[\"1.3\"]",
-                "[\"1.4\"]",
-                "(\"1532:0287\", &[\"1.4\"])",
+                "(\"1532:ff01\", &[\"1.3\"])",
             ),
             (
-                KEYBOARD,
-                "[\"1532:0287\"]",
-                "[\"1532:0287\", \"1532:0288\"]",
-                "\"1532:0288\"",
+                keyboard,
+                "[\"1532:ff02\"]",
+                "[\"1532:ff02\", \"1532:ff09\"]",
+                "(\"1532:ff09\", &[\"1.3\"])",
             ),
             (
-                KEYBOARD,
+                keyboard,
                 "\"reported\"",
                 "\"tested\"",
-                "(\"1532:0287\", &[\"any\"])",
+                "(\"1532:ff02\", &[\"any\"])",
             ),
             (
-                MOUSE,
+                only_reads,
                 "\"reported\"",
                 "\"listed\"",
-                "&[\"any, with the tester\"]",
+                "(\"1532:ff03\", &[\"any, with the tester\"])",
             ),
-            (MOUSE, groups, both, "(\"1532:0099\", &[\"1.2\"])"),
+            (only_reads, groups, both, "(\"1532:ff03\", &[\"1.2\"])"),
         ] {
             assert!(text.contains(was), "{was}");
             let changed = text.replacen(was, now, 1);
-            let wrong = built_in(&[(file, &changed)]).unwrap_err().to_string();
+            let files = [*mouse, *keyboard, *only_reads]
+                .map(|(name, whole)| (name, if name == *file { &*changed } else { whole }));
+            let wrong = on_the_list(&files, LIST).unwrap_err().to_string();
             assert!(wrong.starts_with(file), "{wrong}");
             assert!(wrong.contains("MAY_BE_SENT_COLORS"), "{wrong}");
             assert!(wrong.contains(line), "{wrong}");
         }
-        assert_eq!(built_in(&[MOUSE, KEYBOARD]).unwrap().len(), 2);
+        let all = on_the_list(TOYS, LIST).unwrap();
+        assert_eq!(all.descriptions().len(), TOYS.len());
     }
 
     #[test]
     fn a_file_that_gives_fewer_colors_is_no_danger() {
-        let (file, text) = KEYBOARD;
+        let (file, text) = TOYS[0];
         let fewer = text.replacen("[\"information\", \"color-frame\"]", "[\"information\"]", 1);
-        assert!(built_in(&[(file, &fewer)]).is_ok());
+        assert!(on_the_list(&[(file, &fewer)], LIST).is_ok());
         assert_ne!(fewer, text);
     }
 }

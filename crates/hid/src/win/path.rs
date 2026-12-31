@@ -4,7 +4,7 @@ use model::UsbId;
 
 pub(super) fn usb(path: &str) -> Option<UsbId> {
     let path = path.to_ascii_lowercase();
-    let mut parts = path.split('#').map(|part| part.split('&'));
+    let mut parts = path.split(['#', '\\']).map(|part| part.split('&'));
     parts.find_map(|mut words| {
         let vendor = words.find_map(|word| hex(word, "vid_", 4))?;
         let product = hex(words.next()?, "pid_", 4)?;
@@ -73,6 +73,7 @@ mod tests {
         for (path, expected) in [
             (r"\\?\hid#vid_1532&pid_0287&mi_03#7", id(0x1532, 0x0287)),
             (r"\\?\HID#VID_1E71&PID_300C&MI_01#7", id(0x1e71, 0x300c)),
+            (r"USB\VID_1532&PID_0287\5&2a5b1c3&0&3", id(0x1532, 0x0287)),
             (r"\\?\hid#{00001812}_dev#1", None),
             (r"\\?\hid#vid_1532#pid_0287", None),
             (r"\\?\hid#vid_15&pid_0287", None),

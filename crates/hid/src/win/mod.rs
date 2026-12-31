@@ -2,6 +2,7 @@
 
 #![allow(unsafe_code)]
 
+mod body;
 mod dll;
 mod failure;
 mod file;

@@ -2,9 +2,12 @@
 
 Starts another program with pipes and no window, and ends it. The plugins and [`guest`](guest.md) use it.
 
-- On Windows the program starts suspended, joins a job with kill on close, and only
-  then runs its first thread. So it can't start another program outside the job
-  first, and Windows ends it when Commander ends, also after a crash.
+- On Windows the program is made inside a job with kill on close, suspended, and only then
+  runs its first thread. So it can't start another program outside the job
+  first, and Windows ends it when Commander ends, also after a crash, and also when that is
+  before its first thread runs. `os/exec` can't give a job, so `create_windows.go` calls
+  `CreateProcess` itself. A program that joined the job after it was made could stay behind,
+  suspended, and keep its file in use.
 - `Options.Alone` limits the job to one process: Windows then refuses every program
   it tries to start, also one that asks to leave the job. Without it, as for the
   plugins, a program may start others, and one that asks to leave the job stays when

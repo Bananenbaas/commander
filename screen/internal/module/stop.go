@@ -23,6 +23,7 @@ type live struct {
 type change struct {
 	settled chan struct{}
 	phase   Phase
+	until   time.Time
 	over    bool
 	left    bool
 }
@@ -47,7 +48,7 @@ func (r *Registry) change(m Module, stop bool, wait time.Duration) *change {
 		return nil
 	}
 	delete(r.running, id)
-	c := &change{settled: make(chan struct{}), phase: Starting}
+	c := &change{settled: make(chan struct{}), phase: Starting, until: time.Now().Add(wait)}
 	if runs {
 		c.phase = Stopping
 	}
@@ -60,13 +61,13 @@ func (r *Registry) carryOut(m Module, c *change, s live, wait time.Duration) {
 	id := m.Info().ID
 	for {
 		if s.inst != nil {
-			s.stop(wait, func() { r.stillStopping(c) })
+			s.stop(wait, c.until, func() { r.stillStopping(c) })
 		}
 		if !r.begin(id, c) {
 			break
 		}
 		s = r.start(m)
-		if r.publish(id, c, s) {
+		if r.publish(id, c, s, wait) {
 			break
 		}
 	}
@@ -79,13 +80,13 @@ func (r *Registry) carryOut(m Module, c *change, s live, wait time.Duration) {
 	}
 }
 
-func (s live) stop(wait time.Duration, late func()) {
-	asked := time.Now()
+func (s live) stop(wait time.Duration, until time.Time, late func()) {
+	asked := until.Add(-wait)
 	for {
-		if s.inst.Stop(max(0, wait-time.Since(asked))) {
+		if s.inst.Stop(max(0, time.Until(until))) {
 			return
 		}
-		left := wait - time.Since(asked)
+		left := time.Until(until)
 		if left <= 0 {
 			break
 		}
@@ -118,12 +119,12 @@ func (r *Registry) begin(id ID, c *change) bool {
 	return false
 }
 
-func (r *Registry) publish(id ID, c *change, s live) bool {
+func (r *Registry) publish(id ID, c *change, s live, wait time.Duration) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if s.inst != nil {
 		if !r.due(id) {
-			c.phase = Stopping
+			c.phase, c.until = Stopping, time.Now().Add(wait)
 			return false
 		}
 		r.running[id] = s
@@ -159,6 +160,9 @@ func (r *Registry) leave(list []*change) bool {
 			continue
 		}
 		c.left, all = true, false
+		if c.phase == Stopping && !time.Now().Before(c.until) {
+			c.phase = StillStopping
+		}
 	}
 	return all
 }

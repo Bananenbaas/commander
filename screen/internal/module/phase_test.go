@@ -136,3 +136,52 @@ func TestPhaseOfAStopThatSaysNoAndThenWaits(t *testing.T) {
 		wantPhase(t, r, "after the end", Stopped)
 	})
 }
+
+type overtimeInstance struct{ slowInstance }
+
+func (i *overtimeInstance) Stop(wait time.Duration) bool {
+	time.Sleep(wait + time.Second)
+	return i.over()
+}
+
+type overtimeModule struct {
+	fakeModule
+	inst *overtimeInstance
+}
+
+func (m *overtimeModule) Start(context.Context, Host) (Instance, error) { return m.inst, nil }
+
+func TestPhaseAtTheMomentThatTheCallerStopsWaiting(t *testing.T) {
+	for _, wait := range []time.Duration{0, StopWait} {
+		synctest.Test(t, func(t *testing.T) {
+			m := &overtimeModule{fakeModule{info: Info{ID: "a", Name: "Pad"}}, &overtimeInstance{slowInstance{ended: make(chan struct{})}}}
+			r, err := NewRegistry([]Module{m}, Settings{}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			r.Start(t.Context(), host)
+			if err := r.SetOn("a", false, wait); err != nil {
+				t.Error(err)
+			}
+			if got := r.Phase("a"); got != StillStopping {
+				t.Errorf("right after a wait of %v: %s", wait, got)
+			}
+			time.AfterFunc(time.Millisecond, func() { close(m.inst.ended) })
+			time.Sleep(time.Minute)
+			wantPhase(t, r, "after the end", Stopped)
+		})
+	}
+}
+
+func TestPhaseForACallerWhoWaitsLessThanTheFirstOne(t *testing.T) {
+	slowly(t, func(r *slowRig) {
+		go r.SetOn("a", false, StopWait)
+		synctest.Wait()
+		if err := r.SetOn("a", false, time.Second); err != nil {
+			t.Error(err)
+		}
+		wantPhase(t, r, "the first one still waits", Stopping)
+		time.Sleep(StopWait)
+		wantPhase(t, r, "after the first wait", StillStopping)
+	})
+}

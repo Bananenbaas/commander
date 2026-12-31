@@ -8,17 +8,21 @@ pub const MAY_USE: &[(&str, &[&str])] = &[
     ("sim", &["hid", "model"]),
     ("family-razer", &["hid", "model", "serde"]),
     ("tester", &["family-razer", "hid", "model"]),
-    ("devices", &["serde_json", "wire"]),
-    ("standards", &[]),
+    (
+        "devices",
+        &["family-razer", "hid", "model", "serde_json", "wire"],
+    ),
+    ("standards", &["family-razer", "hid"]),
     ("wire", &["serde", "serde_json"]),
 ];
 
 const ONLY_IN_TESTS: &[&str] = &["sim"];
+const ONLY_TESTS: &str = "standards";
 const WITH_WINDOWS: &str = "hid";
 const FOR_WINDOWS: &[(&str, &str)] = &[
     (
         "[target.'cfg(windows)'.dependencies]",
-        "windows-sys.workspace = true",
+        "windows-sys = { workspace = true, features = [\"Win32_Devices_Properties\"] }",
     ),
     (
         "[target.'cfg(windows)'.dev-dependencies]",
@@ -55,7 +59,8 @@ fn problems(name: &str, manifest: &str) -> Vec<String> {
         } else if section.contains("dependencies") && !line.is_empty() {
             let used = line.strip_suffix(".workspace = true");
             let may = match section {
-                "[dependencies]" => allowed,
+                "[dev-dependencies]" if name == ONLY_TESTS => allowed,
+                "[dependencies]" if name != ONLY_TESTS => allowed,
                 "[dev-dependencies]" => ONLY_IN_TESTS,
                 _ => &[],
             };
@@ -121,6 +126,8 @@ fn a_mistake_in_a_manifest_is_found() {
     assert!(problems("model", lints).is_empty());
     let for_tests = format!("[dev-dependencies]\n{sim}{lints}");
     assert!(problems("family-razer", &for_tests).is_empty());
+    let all_tests = format!("[dev-dependencies]\nhid.workspace = true\n{lints}");
+    assert!(problems("standards", &all_tests).is_empty());
     for (name, manifest) in [
         ("model", String::new()),
         ("other", lints.to_string()),
@@ -143,6 +150,11 @@ fn a_mistake_in_a_manifest_is_found() {
             format!("[dev-dependencies]\ntoml.workspace = true\n{lints}"),
         ),
         ("hid", format!("[build-dependencies]\n{sim}{lints}")),
+        (
+            "standards",
+            format!("[dependencies]\nhid.workspace = true\n{lints}"),
+        ),
+        ("standards", format!("[dev-dependencies]\n{sim}{lints}")),
         (
             "hid",
             format!("[build-dependencies]\nmodel.workspace = true\n{lints}"),

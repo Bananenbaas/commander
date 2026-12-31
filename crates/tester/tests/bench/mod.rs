@@ -6,7 +6,10 @@ use std::io::{self, Write};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use family_razer::Models;
 use hid::{Devices, Failure, NotAlone, Stop};
+use model::WrongFile;
+use sim::razer::TOYS;
 use sim::{Computer, Pretend};
 use tester::{Input, Line, Paper, Parts, Pc, start};
 
@@ -22,6 +25,7 @@ pub type Shared<T> = Arc<Mutex<T>>;
 
 #[derive(Clone)]
 pub struct Bench {
+    pub models: Result<Models, WrongFile>,
     pub computer: Computer,
     pub device: Pretend,
     pub screen: Shared<Vec<u8>>,
@@ -66,6 +70,7 @@ struct Script<A> {
 impl Bench {
     pub fn with(device: &Pretend) -> Self {
         Self {
+            models: Models::made_up(TOYS),
             computer: Computer::new(std::slice::from_ref(device)),
             device: device.clone(),
             screen: Shared::default(),
@@ -119,7 +124,7 @@ impl Bench {
             shown: self.screen.clone(),
             breaks_at: self.screen_breaks_at,
         };
-        start(&[], &mut screen, parts)
+        start(self.models.clone(), &[], &mut screen, parts)
     }
 
     pub fn screen(&self) -> String {

@@ -7,13 +7,20 @@ use std::env;
 use std::ffi::OsString;
 use std::io;
 
-use devices::{Ended, Program, run};
+use hid::Devices;
+
+use devices::{Ended, NotAlone, Program, of_this_computer, run};
+
+fn none_for_an_echo() -> Result<Devices, NotAlone> {
+    let why = "no devices can be found, because this is only a measurement of the messages";
+    Err(NotAlone::NoDevices(why.into()))
+}
 
 fn main() -> Result<(), String> {
     let args: Vec<OsString> = env::args_os().skip(1).collect();
     let program = match args.as_slice() {
-        [] => Program::new(),
-        [echo] if echo == "--echo" => Program::new().with_echo(),
+        [] => Program::new(of_this_computer),
+        [echo] if echo == "--echo" => Program::new(none_for_an_echo).with_echo(),
         _ => return Err("Commander starts this program, and it takes no arguments".into()),
     };
     match run(program, io::stdin(), io::stdout()) {

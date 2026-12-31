@@ -434,8 +434,12 @@ mod tests {
         let may = (Duration::ZERO, Course::ToTheEnd);
         let stop = Stop::new();
         let told = going(cannot_wait(&pipe), output, may, &stop);
-        assert!(told.recv_timeout(SHORT * 2).is_err());
+        let start = Instant::now();
+        while stop.cant_wait().is_none() && start.elapsed() < LONG {
+            thread::yield_now();
+        }
         assert_eq!(stop.cant_wait(), Some(Failure::Code(6)));
+        assert!(told.recv_timeout(SHORT * 2).is_err());
         let mut taken = [0; 3];
         pipe.device.read_exact(&mut taken).unwrap();
         assert_eq!(taken, [2, 7, 7]);

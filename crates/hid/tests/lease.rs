@@ -312,3 +312,22 @@ fn two_programs_never_have_the_devices_at_once() {
     drop(port);
     assert_eq!(second(), None);
 }
+
+#[test]
+fn a_lease_for_one_connection_never_opens_another_device() {
+    let (ours, other) = (mouse(), mouse());
+    other.unplug();
+    let devices = Computer::with(&[ours.clone(), other.clone()]);
+    let list = devices.list().unwrap();
+    let connection = hid::connection(&list, DEVICE, &[]).unwrap();
+    let lease = devices.lease(DEVICE).unwrap().only(connection);
+    drop(open(&lease));
+    ours.unplug();
+    other.plug_in();
+    assert_eq!(second(&lease), Some(NotOpened::NotConnected));
+    ours.plug_in();
+    assert_eq!(second(&lease), Some(NotOpened::TwoAlike));
+    other.unplug();
+    drop(open(&lease));
+    assert_eq!((other.open_handles(), other.steps()), (0, 0));
+}

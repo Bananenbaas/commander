@@ -5,24 +5,32 @@ use std::sync::Arc;
 use std::sync::mpsc::{SyncSender, channel, sync_channel};
 use std::time::{Duration, Instant};
 
+use family_razer::Models;
+use hid::Devices;
 use wire::{End, Event, Fault, Line, Lines, Message, Report, Side, Subject, Thread};
 
-use crate::alone::{Held, NotAlone, claim};
+use crate::alone::{NotAlone, Take};
+use crate::hands::Hands;
+use crate::maker::Maker;
 use crate::outbox::{self, Outbox};
-use crate::router::{Incoming, Router};
-use crate::threads::{caught, start};
+use crate::razer::RazerMaker;
+use crate::router::Incoming;
+use crate::threads::start;
 
 const WAITING: usize = 16;
 const LAST_WORDS: Duration = Duration::from_secs(1);
 
-pub type Claim = dyn Fn() -> Result<Held, NotAlone> + Send + Sync;
+const TICK: Duration = Duration::from_secs(1);
+
 pub type Clock = dyn Fn() -> Instant + Send + Sync;
 
 pub struct Program {
     pub(crate) version: &'static str,
-    pub(crate) claim: Arc<Claim>,
+    pub(crate) take: Arc<Take>,
     pub(crate) clock: Arc<Clock>,
+    pub(crate) tick: Duration,
     pub(crate) echo: bool,
+    pub(crate) makers: Vec<Arc<dyn Maker>>,
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -33,19 +41,15 @@ pub enum Ended {
     Failed(String),
 }
 
-impl Default for Program {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl Program {
-    pub fn new() -> Self {
+    pub fn new(take: impl Fn() -> Result<Devices, NotAlone> + Send + Sync + 'static) -> Self {
         Self {
             version: option_env!("COMMANDER_DEVICES_VERSION").unwrap_or("dev"),
-            claim: Arc::new(claim),
+            take: Arc::new(take),
             clock: Arc::new(Instant::now),
+            tick: TICK,
             echo: false,
+            makers: vec![Arc::new(RazerMaker::with(Models::built_in()))],
         }
     }
 
@@ -53,12 +57,18 @@ impl Program {
         Self { echo: true, ..self }
     }
 
-    pub fn with_claim(
-        self,
-        claim: impl Fn() -> Result<Held, NotAlone> + Send + Sync + 'static,
-    ) -> Self {
-        let claim = Arc::new(claim);
-        Self { claim, ..self }
+    pub fn with_maker(mut self, maker: impl Maker + 'static) -> Self {
+        let maker: Arc<dyn Maker> = Arc::new(maker);
+        let mut known = self.makers.iter_mut();
+        match known.find(|known| known.name() == maker.name()) {
+            Some(known) => *known = maker,
+            None => self.makers.push(maker),
+        }
+        self
+    }
+
+    pub fn with_tick(self, tick: Duration) -> Self {
+        Self { tick, ..self }
     }
 
     pub fn with_clock(self, clock: impl Fn() -> Instant + Send + Sync + 'static) -> Self {
@@ -77,37 +87,37 @@ pub fn run(
     let (written, all_written) = channel::<()>();
 
     let (ends, breaks) = (to_router.clone(), to_router.clone());
+    let (heard, last_heard) = (out.heard.clone(), out.heard.clone());
     let writer = start(
         "writer",
         move || {
             let _written = written;
             if let Err(why) = outbox::write_all(&lines, output) {
+                heard.is_over();
                 let _ = ends.send(Incoming::End(Ended::Failed(why)));
             }
         },
         move |why| {
+            last_heard.is_over();
             let _ = breaks.send(Incoming::End(Ended::Failed(why)));
         },
     );
     let (lines_to, breaks) = (to_router.clone(), to_router.clone());
+    let clock = Arc::clone(&program.clock);
     let reader = start(
         "reader",
-        move || read_all(input, &lines_to),
+        move || read_all(input, &*clock, &lines_to),
         move |why| {
-            let _ = breaks.send(Incoming::Fault(Thread::Reader, None, why));
+            let _ = breaks.send(Incoming::Fault(Thread::Reader, why));
         },
     );
     if let Err(why) = writer.and(reader) {
         return Ended::Failed(why);
     }
 
-    let last = out.clone();
-    let router = Router::new(program, to_router, out);
-    let ended = caught(move || router.run(&inbox)).unwrap_or_else(|why| {
-        let _ = last.send(&fault(Thread::Router, &why));
-        Ended::Failed(why)
-    });
-    drop(last);
+    let hands = Hands::new(program, to_router, out);
+    let ended = hands.run(&inbox);
+    drop(inbox);
     let _ = all_written.recv_timeout(LAST_WORDS);
     ended
 }
@@ -120,11 +130,11 @@ pub fn fault(thread: Thread, detail: &str) -> Message {
     })
 }
 
-fn read_all(input: impl Read, to: &SyncSender<Incoming>) {
+fn read_all(input: impl Read, clock: &Clock, to: &SyncSender<Incoming>) {
     let mut lines = Lines::new(input);
     loop {
         let incoming = match lines.next() {
-            Ok(Line::Whole(line)) => Incoming::Line(wire::read(line, Side::Go), Instant::now()),
+            Ok(Line::Whole(line)) => Incoming::Line(wire::read(line, Side::Go), clock()),
             Ok(Line::TooLong) => Incoming::TooLong,
             Err(End::Closed | End::Cut) => Incoming::End(Ended::Closed),
             Err(End::TooLong) => Incoming::End(Ended::TooLong),

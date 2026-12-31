@@ -90,6 +90,11 @@ impl Line {
         self.transfer(answer, course, &mut Handed::default())
     }
 
+    pub fn hear_again(&mut self, packet: &Packet, course: Course) -> Result<Vec<u8>, SendError> {
+        self.stop.pause(self.pace.pause, course);
+        self.hear(packet, course)
+    }
+
     pub fn send(&mut self, packet: &Packet, course: Course) -> Result<(), SendError> {
         self.may_go(packet, course)?;
         let bytes = packet.bytes().to_vec();
@@ -107,6 +112,12 @@ impl Line {
         } else {
             Err(SendError::CutShort)
         }
+    }
+
+    pub(crate) fn still_there(&self) -> Result<(), SendError> {
+        let described = self.handle.as_ref().and_then(|handle| handle.describe());
+        let gone = SendError::Failed(Failure::Gone);
+        described.map_or(Err(gone), |_| Ok(()))
     }
 
     pub(crate) fn go_on(&self, course: Course) -> Result<(), SendError> {

@@ -176,6 +176,9 @@ loop:
 			}
 		}
 	}
+	if err := ctx.Err(); err != nil {
+		result = err
+	}
 	cancel()
 	stop()
 	conn.Close()

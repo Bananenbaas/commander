@@ -3,7 +3,7 @@
 use std::sync::mpsc::{Receiver, SyncSender};
 use std::time::Instant;
 
-use wire::{Control, Number, Press, Report, Use};
+use wire::{Control, Number, Press, Use};
 
 use crate::router::Incoming;
 
@@ -22,7 +22,7 @@ pub fn echo(of: Use, asked: &Receiver<()>, to: &SyncSender<Incoming>) {
             down,
             at,
         };
-        if to.send(Incoming::Device(of, Report::Press(press))).is_err() {
+        if to.send(Incoming::Press(of, press)).is_err() {
             return;
         }
     }

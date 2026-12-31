@@ -6,4 +6,4 @@ mod pretend;
 pub mod razer;
 
 pub use computer::Computer;
-pub use pretend::{Fault, Pretend};
+pub use pretend::{Early, Fault, Pretend, Until};

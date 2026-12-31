@@ -14,8 +14,14 @@ name = "commander-devices"
 path = "src/main.rs"
 
 [dependencies]
+family-razer.workspace = true
+hid.workspace = true
+model.workspace = true
 serde_json.workspace = true
 wire.workspace = true
+
+[dev-dependencies]
+sim.workspace = true
 
 [lints]
 workspace = true

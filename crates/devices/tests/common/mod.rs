@@ -2,16 +2,23 @@
 
 #![allow(dead_code, clippy::unwrap_used, clippy::indexing_slicing)]
 
+pub mod bench;
+pub mod toy;
+
 use std::io::{PipeReader, PipeWriter, Write, pipe};
 use std::sync::mpsc::{Receiver, channel};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use devices::{Ended, Program, run};
+use devices::{Ended, Program, RazerMaker, run};
+use family_razer::Models;
 use serde_json::Value;
+use sim::Computer;
+use sim::razer::TOYS;
 use wire::{Line, Lines};
 
 pub const LONG: Duration = Duration::from_secs(10);
+pub const TICK: Duration = Duration::from_millis(2);
 
 pub const HELLO: &str = r#"{"id":1,"call":"hello","within":15000,"args":{"protocol":1,"log":"info","families":["razer"]}}"#;
 pub const STOP: &str = r#"{"id":3,"call":"stop","within":1000,"args":{"why":"quit"}}"#;
@@ -46,13 +53,28 @@ impl Go {
         self.from.recv_timeout(LONG).unwrap()
     }
 
+    pub fn hears_within(&self, wait: Duration) -> Option<Value> {
+        self.from.recv_timeout(wait).ok()
+    }
+
     pub fn hears_nothing_more(&self) {
         let more = self.from.recv_timeout(LONG);
         assert!(more.is_err(), "{more:?}");
     }
 
+    pub fn only_lets_go(&self) {
+        while let Ok(line) = self.from.recv_timeout(LONG) {
+            let state = &line["data"]["state"];
+            assert!(state == "stopping" || state == "closed", "{line}");
+        }
+    }
+
     pub fn close(&mut self) {
         self.to = None;
+    }
+
+    pub fn ended_within(&self, wait: Duration) -> Option<Ended> {
+        self.ended.recv_timeout(wait).ok()
     }
 
     pub fn ended(&self) -> Ended {
@@ -76,6 +98,22 @@ pub fn values(from: PipeReader) -> Receiver<Value> {
         }
     });
     values
+}
+
+pub fn razer_toys() -> RazerMaker {
+    RazerMaker::with(Models::made_up(TOYS))
+}
+
+pub fn without_devices() -> Program {
+    Program::new(|| Ok(Computer::with(&[]))).with_tick(TICK)
+}
+
+pub fn until(what: &str, is_so: impl Fn() -> bool) {
+    let start = Instant::now();
+    while !is_so() {
+        assert!(start.elapsed() < LONG, "not yet: {what}");
+        thread::yield_now();
+    }
 }
 
 pub fn code(answer: &Value) -> &str {

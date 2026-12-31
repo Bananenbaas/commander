@@ -6,8 +6,9 @@ use family_razer::packet::Color;
 use family_razer::{Exchange, Look, May, News, Session};
 use hid::{Devices, ReadOnly, ReadWrite, Stop};
 use model::UsbId;
-use sim::razer::KEYBOARD;
 use sim::{Computer, Pretend};
+
+use super::toys;
 
 pub const RED: Look = Look::One {
     color: Color {
@@ -38,11 +39,15 @@ pub fn devices(pretend: &Pretend) -> Devices {
 }
 
 pub fn open_with(pretend: &Pretend, usb: UsbId, stop: &Stop) -> (Session<ReadOnly>, Told) {
+    open_on(&devices(pretend), usb, stop)
+}
+
+pub fn open_on(devices: &Devices, usb: UsbId, stop: &Stop) -> (Session<ReadOnly>, Told) {
     let told = Told::default();
     let into = told.clone();
     let tell = Arc::new(move |news| into.lock().expect("a list").push(news));
-    let lease = devices(pretend).lease(usb).expect("free");
-    let session = Session::open(&lease, stop, tell).expect("open");
+    let lease = devices.lease(usb).expect("free");
+    let session = Session::open(&toys(), &lease, stop, tell).expect("open");
     (session, told)
 }
 
@@ -50,8 +55,8 @@ pub fn open(pretend: &Pretend, usb: UsbId) -> Session<ReadOnly> {
     open_with(pretend, usb, &Stop::new()).0
 }
 
-pub fn writing(pretend: &Pretend, stop: &Stop) -> (Session<ReadWrite>, Told) {
-    let (mut session, told) = open_with(pretend, KEYBOARD, stop);
+pub fn writing(pretend: &Pretend, usb: UsbId, stop: &Stop) -> (Session<ReadWrite>, Told) {
+    let (mut session, told) = open_with(pretend, usb, stop);
     session.firmware().expect("a firmware");
     match session.unlock() {
         May::Write(session) => (session, told),

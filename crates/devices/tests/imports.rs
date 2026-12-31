@@ -6,6 +6,7 @@
 use std::fs;
 
 const LIBRARIES: &[&str] = &[
+    "advapi32.dll",
     "api-ms-win-core-synch-l1-2-0.dll",
     "api-ms-win-crt-",
     "bcryptprimitives.dll",
@@ -114,9 +115,16 @@ fn problems(imports: &[Import], every_function_is_known: bool) -> Vec<String> {
 }
 
 #[allow(clippy::disallowed_methods)]
+fn program() -> Vec<u8> {
+    fs::read(env!("CARGO_BIN_EXE_commander-devices")).unwrap()
+}
+
 fn of_the_program() -> Vec<Import> {
-    let file = fs::read(env!("CARGO_BIN_EXE_commander-devices")).unwrap();
-    Image(file).imports()
+    Image(program()).imports()
+}
+
+fn has(file: &[u8], name: &str) -> bool {
+    file.windows(name.len()).any(|part| part == name.as_bytes())
 }
 
 #[test]
@@ -143,6 +151,20 @@ fn the_program_sends_no_keys_uses_no_network_and_starts_nothing() {
     let imports = of_the_program();
     let gnu = cfg!(target_env = "gnu");
     assert_eq!(problems(&imports, gnu), Vec::<String>::new());
+}
+
+#[test]
+#[cfg_attr(
+    debug_assertions,
+    ignore = "only a release build leaves out what it doesn't use"
+)]
+fn no_name_of_such_a_function_is_there_to_be_looked_up_while_running() {
+    let file = program();
+    assert!(has(&file, "HidD_GetAttributes") && has(&file, "hid.dll"));
+    let more = ["ShellExecute", "user32", "ws2_32", "winhttp", "wininet"];
+    let names = NEVER.iter().chain(&more);
+    let found: Vec<_> = names.filter(|name| has(&file, name)).collect();
+    assert_eq!(found, Vec::<&&str>::new());
 }
 
 #[test]

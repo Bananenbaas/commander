@@ -3,7 +3,8 @@
 You can add a mouse or keyboard by writing one small text file. You don't have to
 be a programmer, and you don't need Rust on your computer.
 
-No program uses these files yet. Commander itself still runs on its Go code.
+Only the tester and `commander-devices` use these files. Commander itself still runs on
+its Go code.
 
 ## What can be added this way
 

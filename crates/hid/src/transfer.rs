@@ -27,11 +27,9 @@ pub fn run(
         Transfer::FeatureOut(_) | Transfer::FeatureIn { .. } => (false, false),
     };
     let deadline = ends_at_the_deadline.then_some(until);
-    let started = stop.start(course, || {
-        handed.at = Some(SystemTime::now());
-        handle.start(transfer)
-    })?;
-    let mut running = started.map_err(failed)?;
+    stop.may_go(course)?;
+    handed.at = Some(SystemTime::now());
+    let mut running = handle.start(transfer).map_err(failed)?;
     handed.went_out = true;
     let why = loop {
         match ended(running.wait(deadline), stop) {

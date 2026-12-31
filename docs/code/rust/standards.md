@@ -38,6 +38,7 @@ The checks on the Rust code itself, as tests. No crate uses it.
 - `sim` may be used in tests only, so a pretend device can't end up in a program.
   A test may not ask for the devices of this computer, also not one inside a source
   file. `FOR_REAL` has the files that may.
+  In `devices` those are `alone.rs`, `lib.rs` and `main.rs`.
 - `ONLY_THE_TESTER` has the calls that only the tester may make: `try_out` and
   `take_not_set_as_off`. They are refused in every other file but the ones that
   define and test them. In the tester only `main.rs` may ask for the devices of
@@ -48,6 +49,11 @@ The checks on the Rust code itself, as tests. No crate uses it.
   `crates/hid/src/win/` only. Every crate takes the lints of the workspace, which
   forbid unsafe code. `hid` has a copy of them that only denies it, so that one
   folder can allow it. A test compares the copy.
+- `recordings.rs` reads the files in `recordings/` and refuses one without its license,
+  its source, or all its events. `recordings/razer.rs` plays those of Razer against
+  `family-razer`: which questions are ours, which answers are taken, and what they mean. It
+  stands here because only this crate may read a folder. So `MAY_USE` gives this crate
+  two others, for its tests only.
 - `models.rs` compares the model files with the list that builds them in. A file
   that isn't on that list would do nothing, without a message.
 

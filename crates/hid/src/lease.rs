@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use model::UsbId;
 
 use crate::border::{Failure, Held, Line, Listed, NotAlone, System};
 #[cfg(not(windows))]
 use crate::elsewhere::ThisComputer;
-use crate::find::{find, is_what_was_found};
+use crate::find::{Connection, find, is_what_was_found};
 use crate::programs::of_the_maker;
-use crate::watch::{Lighting, Watch, lamps, lighting};
+use crate::watch::{InUse, Lighting, Watch, lamps, lighting};
 #[cfg(windows)]
 use crate::win::ThisComputer;
 use crate::{Checks, Gate, NotOpened, Pace, Port, Program, ReadOnly, Stop};
@@ -29,8 +29,10 @@ pub struct Taken;
 
 pub struct Lease {
     system: Arc<dyn System>,
+    only: Option<Connection>,
     others: &'static [Program],
     not_set_is_off: Arc<AtomicBool>,
+    last: Mutex<Option<Watch>>,
     owner: Arc<Owner>,
 }
 
@@ -84,6 +86,11 @@ impl Devices {
         lighting(&*self.system, &lamps).collect()
     }
 
+    pub fn is_taken(&self, usb: UsbId) -> bool {
+        let taken = self.taken.lock().unwrap_or_else(PoisonError::into_inner);
+        taken.contains(&usb)
+    }
+
     pub fn lease(&self, usb: UsbId) -> Result<Lease, Taken> {
         let mut taken = self.taken.lock().unwrap_or_else(PoisonError::into_inner);
         if taken.contains(&usb) {
@@ -92,8 +99,10 @@ impl Devices {
         taken.push(usb);
         Ok(Lease {
             system: self.system.clone(),
+            only: None,
             others: &[],
             not_set_is_off: Arc::default(),
+            last: Mutex::new(None),
             owner: Arc::new(Owner {
                 usb,
                 has_a_port: AtomicBool::new(false),
@@ -136,8 +145,25 @@ impl Lease {
         }
     }
 
+    pub fn only(self, connection: Connection) -> Self {
+        Self {
+            only: Some(connection),
+            ..self
+        }
+    }
+
     pub fn take_not_set_as_off(&self) {
         self.not_set_is_off.store(true, Ordering::SeqCst);
+    }
+
+    pub fn still_in_use(&self) -> Option<InUse> {
+        let last = self.last().clone();
+        let known = last.filter(Watch::knows_its_lamps)?;
+        known.free().err()
+    }
+
+    fn last(&self) -> MutexGuard<'_, Option<Watch>> {
+        self.last.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub fn open<G: Gate>(
@@ -149,19 +175,21 @@ impl Lease {
         if checks.usb() != self.usb() {
             return Err(NotOpened::AnotherDevice);
         }
-        let only = OnlyPort::of(&self.owner).ok_or(NotOpened::AlreadyOpen)?;
+        let port = OnlyPort::of(&self.owner).ok_or(NotOpened::AlreadyOpen)?;
         let listed = self.system.list().map_err(NotOpened::Failed)?;
-        let place = find(&listed, checks.usb(), checks.collections())?;
+        let only = self.only.as_ref();
+        let found = find(&listed, checks.usb(), checks.collections(), only)?;
         let software = checks.model().description().software;
         let lamps = lamps(&listed, self.usb());
         let programs = [of_the_maker(software), self.others];
         let watch = Watch::new(&self.system, programs, lamps, &self.not_set_is_off);
+        *self.last() = Some(watch.clone());
         watch.free().map_err(NotOpened::InUse)?;
-        let handle = self.system.open(place).map_err(NotOpened::Failed)?;
+        let handle = self.system.open(found.place()).map_err(NotOpened::Failed)?;
         let opened = handle.describe();
         let reports = opened.as_ref().map(|(_, reports)| reports.clone());
         let mut line = Line::new(handle, reports.unwrap_or_default(), pace, stop);
-        line.keep_taken(only);
+        line.keep_taken(port);
         is_what_was_found(opened.as_ref(), checks.usb(), checks.collections())?;
         Ok(Port::new(checks, line, watch))
     }

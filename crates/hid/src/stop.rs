@@ -58,20 +58,12 @@ impl Stop {
     }
 
     pub(crate) fn may_go(&self, course: Course) -> Result<(), SendError> {
-        self.state().may_go(course)
-    }
-
-    pub(crate) fn start<T>(
-        &self,
-        course: Course,
-        start: impl FnOnce() -> T,
-    ) -> Result<T, SendError> {
-        if course == Course::ToTheEnd {
-            return Ok(start());
-        }
         let state = self.state();
-        state.may_go(course)?;
-        Ok(start())
+        match course {
+            Course::MayStop if state.stopped => Err(SendError::Stopped),
+            Course::MayStop if state.gave_up => Err(SendError::TooLate),
+            Course::MayStop | Course::ToTheEnd => Ok(()),
+        }
     }
 
     pub(crate) fn tell_cant_wait(&self, why: Option<Failure>) {
@@ -99,16 +91,6 @@ impl Stop {
 
     fn state(&self) -> MutexGuard<'_, State> {
         self.0.state.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-}
-
-impl State {
-    fn may_go(&self, course: Course) -> Result<(), SendError> {
-        match course {
-            Course::MayStop if self.stopped => Err(SendError::Stopped),
-            Course::MayStop if self.gave_up => Err(SendError::TooLate),
-            Course::MayStop | Course::ToTheEnd => Ok(()),
-        }
     }
 }
 

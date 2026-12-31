@@ -9,7 +9,7 @@ support = "reported"
 usb = ["1532:0099"]
 firmware = ["1.2"]
 evidence = "docs/devices/razer/1532-0099.md"
-groups = ["information"]
+groups = ["information", "color-frame"]
 
 [variant]
 questions = "basilisk-v3"

@@ -4,8 +4,10 @@
 
 pub mod talk;
 
+use family_razer::Models;
 use family_razer::packet::Color;
 use hid::{Kind, Packet};
+use sim::razer::TOYS;
 
 const PRINTED: &str = include_str!("../../fixtures/packets.txt");
 
@@ -23,14 +25,18 @@ pub struct Line {
 }
 
 pub fn printed(device: &str, what: &str) -> Vec<Line> {
-    let lines: Vec<Line> = PRINTED
+    let lines = printed_for(device, what);
+    assert!(!lines.is_empty(), "nothing printed for {device} {what}");
+    lines
+}
+
+pub fn printed_for(device: &str, what: &str) -> Vec<Line> {
+    PRINTED
         .lines()
         .filter(|line| !line.starts_with('#'))
         .map(parse)
         .filter(|line| line.device == device && line.what == what)
-        .collect();
-    assert!(!lines.is_empty(), "nothing printed for {device} {what}");
-    lines
+        .collect()
 }
 
 fn parse(line: &'static str) -> Line {
@@ -65,6 +71,10 @@ pub fn with_checksum(start: &str) -> Packet {
     let checksum = packet[3..].iter().fold(0, |sum, b| sum ^ b);
     packet.extend([checksum, 0]);
     Packet::new(Kind::Feature, packet)
+}
+
+pub fn toys() -> Models {
+    Models::made_up(TOYS).expect("good toys")
 }
 
 pub fn color(name: &str) -> Color {

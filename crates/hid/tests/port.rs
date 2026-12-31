@@ -13,7 +13,7 @@ use hid::{
     SendError, Stop, Unfinished,
 };
 use model::UsbId;
-use sim::{Computer, Fault, Pretend};
+use sim::{Computer, Early, Fault, Pretend, Until};
 use toy::{DEVICE, Group, Says, answered, firmware, reading, show, yes};
 
 const LONG: Duration = Duration::from_secs(20);
@@ -416,6 +416,32 @@ fn the_list_shows_no_path() {
     assert_eq!(list.len(), 1);
     assert_eq!(list[0].usb, UsbId { ..DEVICE });
     assert!(format!("{list:?}").contains("place: <path>"));
+}
+
+#[test]
+fn an_answer_that_comes_late_is_read_again_at_the_pace_of_the_port() {
+    let mouse = mouse();
+    let devices = Computer::with(std::slice::from_ref(&mouse));
+    let lease = devices.lease(DEVICE).unwrap();
+    let checks = reading(yes(Group::Paint, &[0]));
+    let port = lease.open(checks, pace(40), &Stop::new()).unwrap();
+    let Opened::ReadWrite(mut port) = port.unlock("1.3") else {
+        panic!("still read only");
+    };
+    mouse.late(Until::Reads(1), Early::Says(<[u8]>::to_vec));
+    let good = answered(show().bytes());
+    let heard = port.series("late", Course::MayStop, |series| {
+        let early = series.send_for_answer(&show())?;
+        let handed = series.handed();
+        let start = Instant::now();
+        let heard = series.hear_again(&show())?;
+        assert!(start.elapsed() >= Duration::from_millis(40));
+        assert_eq!((early.bytes(), series.handed()), (show().bytes(), handed));
+        Ok::<_, SendError>(heard)
+    });
+    assert_eq!(heard.unwrap().bytes(), good);
+    assert_eq!(port.hear_again(&show()).unwrap().bytes(), good);
+    assert_eq!((mouse.sent().len(), mouse.steps()), (1, 4));
 }
 
 fn wait_for_a_packet(pretend: &Pretend) {

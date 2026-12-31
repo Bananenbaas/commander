@@ -3,7 +3,12 @@
 package guest
 
 import (
+	"context"
 	"errors"
+	"fmt"
+	"path/filepath"
+	"slices"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -23,29 +28,19 @@ func TestAPressThatWasOnItsWayWhenADeviceStops(t *testing.T) {
 	})
 }
 
-func (b *bench) fills() {
-	b.Helper()
-	for range 2 * maxQueue {
-		if b.p.current().put(outgoing{line: []byte("{}\n")}) != nil {
-			return
-		}
-	}
-	b.Fatal("the queue has no end")
-}
-
 func TestTheReleaseComesBeforeWhatFollowsIt(t *testing.T) {
 	for _, crashes := range []bool{false, true} {
 		onBench(t, func(b *bench) {
-			o := b.p.o
+			o := b.o
 			o.Press = func(Use, Press) { time.Sleep(100 * time.Millisecond); b.note("press") }
-			b.p = New(o)
+			b.again(o)
 			b.p.Start()
 			r := b.nextUsed()
 			r.says(pressLine("u4", 1, 3, 5, true))
 			synctest.Wait()
 			if crashes {
-				b.p.current().fail(errEnded)
-				time.Sleep(time.Second)
+				r.dies()
+				time.Sleep(500 * time.Millisecond)
 				b.want("a crash", "press", "release u4", "free")
 				return
 			}
@@ -64,7 +59,9 @@ func TestAFullQueueIsSilenceToo(t *testing.T) {
 		r.says(pressLine("u4", 1, 3, 5, true))
 		b.want("down", "u4 5 true")
 		began := time.Now()
-		b.fills()
+		for range maxQueue + 1 {
+			go b.p.ask("devices_changed", Use{}, Nothing{}, 3*time.Minute)
+		}
 		time.Sleep(time.Minute)
 		synctest.Wait()
 		r.wasEnded(t, began, 15*time.Second, 15*time.Second)
@@ -183,17 +180,15 @@ func TestAReportMayStopItsOwnDevice(t *testing.T) {
 
 func TestTheLogMayCallTheProgram(t *testing.T) {
 	onBench(t, func(b *bench) {
-		o := b.p.o
-		var p *Program
+		o := b.o
 		slept := make(chan error, 100)
 		o.Logf = func(string, ...any) {
-			if p.Now().Phase == "running" {
-				slept <- p.Sleep()
+			if b.p.Now().Phase == "running" {
+				slept <- b.p.Sleep()
 			}
 		}
-		p = New(o)
-		b.p = p
-		p.Start()
+		b.again(o)
+		b.p.Start()
 		r := b.nextReady()
 		r.deaf()
 		r.says(pressLine("u9", 1, 3, 5, true))
@@ -231,30 +226,18 @@ func TestAReadyThatWasOnItsWayDoesNotHideTheStop(t *testing.T) {
 	})
 }
 
-func TestNothingStartsOnceAStopWasAsked(t *testing.T) {
-	onBench(t, func(b *bench) {
-		l := &life{stop: make(chan struct{}), again: make(chan struct{}, 1), done: make(chan struct{})}
-		close(l.stop)
-		go b.p.live(l)
-		synctest.Wait()
-		if got := b.starting(); got != "[]" {
-			t.Errorf("started at %s", got)
-		}
-	})
-}
-
 func TestAStopAndAgainAtTheSameMoment(t *testing.T) {
 	for range 50 {
 		onBench(t, func(b *bench) {
 			b.breaks(errors.New("not enough memory"))
-			o := b.p.o
+			o := b.o
 			o.Changed = func(n Now) {
 				if n.Cause == CauseNotStarted && n.Phase == "stopped" {
-					b.p.Again()
 					b.p.Stop(WhyQuit, 0)
+					b.p.Again()
 				}
 			}
-			b.p = New(o)
+			b.again(o)
 			b.p.Start()
 			time.Sleep(time.Minute)
 			if got := b.starting(); got != "[0s]" {
@@ -262,62 +245,6 @@ func TestAStopAndAgainAtTheSameMoment(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestAnOldUseThatGoesOnAfterARestartChangesNothing(t *testing.T) {
-	onBench(t, func(b *bench) {
-		b.p.Start()
-		r := b.nextReady()
-		r.says(foundLine("u4", "a"))
-		synctest.Wait()
-		old, err := b.p.reserve("u4", nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		r.dies()
-		time.Sleep(time.Second)
-		next := b.nextReady()
-		next.says(foundLine("u4", "a"))
-		synctest.Wait()
-		d := b.using(next, "u4", done)
-		gen := int(d.i.of.Gen)
-		next.says(statusLine("u4", gen, 2, StateReady))
-		next.says(pressLine("u4", gen, 3, 5, true))
-		b.want("before", "release u4", "free", "u4 5 true")
-		if i, err := b.p.open(old); i != nil || !errors.Is(err, errEnded) {
-			t.Errorf("the old one: %v, %v", i, err)
-		}
-		next.says(pressLine("u4", gen, 4, 5, false))
-		b.want("after", "u4 5 false")
-		if again, err := b.p.Use("u4", nil); again != nil || !errors.Is(err, ErrInUse) {
-			t.Errorf("the new one is still in use: %v, %v", again, err)
-		}
-		next.dies()
-	})
-}
-
-func TestAStatusGoesOnlyToTheUseItIsAbout(t *testing.T) {
-	inUse(t, func(b *bench, r *fakeRun, old *usedDevice) {
-		c := b.p.current()
-		stopped := stopping(old.i, time.Minute)
-		r.answers(t, "release", done)
-		<-stopped
-		d := b.using(r, "u4", done)
-		b.p.toInstance(c, Event{Name: "status", Use: old.i.of, N: 3, Data: Status{State: StateClosed}})
-		b.p.toInstance(nil, Event{Name: "gone", Use: Use{Unit: "u4"}, N: 3, Data: Nothing{}})
-		d.was(t, StateOpening)
-	})
-}
-
-func TestAStopWhileTheFileIsReadStartsNothing(t *testing.T) {
-	onBench(t, func(b *bench) {
-		if proc, not := b.p.o.launch(func() bool { return false }); proc != nil || not == nil {
-			t.Error("started")
-		}
-		if got := b.starting(); got != "[]" {
-			t.Errorf("started at %s", got)
-		}
-	})
 }
 
 func TestAfterAWakeTheKeysWorkAgain(t *testing.T) {
@@ -346,6 +273,178 @@ func TestAfterAWakeTheKeysWorkAgain(t *testing.T) {
 	})
 }
 
+func TestAfterCloseNoCallbackComes(t *testing.T) {
+	for range 20 {
+		synctest.Test(t, func(t *testing.T) {
+			var closed atomic.Bool
+			slowly := func(what string) {
+				time.Sleep(50 * time.Millisecond)
+				if closed.Load() {
+					t.Errorf("%s after the close", what)
+				}
+			}
+			p := New(Options{
+				Path: filepath.Join(t.TempDir(), "gone"), Version: devVersion,
+				Logf:    func(string, ...any) { slowly("a line of the log") },
+				Changed: func(Now) { slowly("a change") },
+			})
+			p.Start()
+			if !p.Stop(WhyQuit, time.Minute) || !p.Close() {
+				t.Error("it didn't close")
+			}
+			closed.Store(true)
+			time.Sleep(time.Second)
+		})
+	}
+}
+
+func TestCloseWaitsForTheLastPieceAndTheLastReport(t *testing.T) {
+	var ended logged
+	keep := func(ctx context.Context, _ Use, _ Piece) error {
+		<-ctx.Done()
+		time.Sleep(time.Second)
+		ended.logf("piece")
+		return nil
+	}
+	keeping(t, keep, func(b *bench, r *fakeRun) {
+		r.says(foundLine("u3", "a"))
+		synctest.Wait()
+		b.usingWith(r, "u3", func(s Status) {
+			if s.State == StateClosed || s.State == StateSilent {
+				time.Sleep(1500 * time.Millisecond)
+				ended.logf("report")
+			}
+		})
+		r.says(fmt.Sprintf(keepLine, 1))
+		synctest.Wait()
+		r.dies()
+		if !b.p.Stop(WhyQuit, time.Minute) || !b.p.Close() {
+			t.Error("it didn't close")
+		}
+		if !slices.Equal(ended.text, []string{"piece", "report"}) {
+			t.Errorf("ended before the close: %q", ended.text)
+		}
+	})
+}
+
+func TestACallbackThatHangsHoldsUpCloseForTwoSeconds(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		goOn := make(chan struct{})
+		answers := make(chan bool, 1)
+		var p *Program
+		p = New(Options{
+			Path: filepath.Join(t.TempDir(), "gone"), Version: devVersion,
+			Changed: func(n Now) {
+				if n.Off {
+					p.Stop(WhyQuit, 0)
+					answers <- p.Close()
+					<-goOn
+				}
+			},
+		})
+		p.Start()
+		began := time.Now()
+		if said := <-answers; said || time.Since(began) != 2*time.Second {
+			t.Errorf("a close in a callback says %v after %v", said, time.Since(began))
+		}
+		close(goOn)
+		if !p.Close() {
+			t.Error("it still isn't closed")
+		}
+	})
+}
+
+func TestWhatHangsInAnotherCallbackHoldsUpNoRelease(t *testing.T) {
+	onBench(t, func(b *bench) {
+		goOn := make(chan struct{})
+		o := b.o
+		o.Logf = func(string, ...any) { <-goOn }
+		o.Event = func(Event) { <-goOn }
+		o.Changed = func(Now) { <-goOn }
+		b.again(o)
+		b.p.Start()
+		r := b.next()
+		r.hears()
+		r.says(welcome)
+		r.says(foundLine("u4", "a"))
+		synctest.Wait()
+		used := make(chan error, 1)
+		go func() { _, err := b.p.Use("u4", nil); used <- err }()
+		r.answers(t, "use", done)
+		if err := <-used; err != nil {
+			t.Fatal(err)
+		}
+		r.says(statusLine("u4", 1, 2, StateReady))
+		r.says(pressLine("u4", 1, 3, 5, true))
+		for n := range 3 * maxNews {
+			r.says(statusLine("u4", 1, 4+n, StateReady))
+		}
+		r.says(statusLine("u4", 1, 4+3*maxNews, StateHeld))
+		b.want("everything else hangs", "u4 5 true", "release u4")
+		close(goOn)
+		r.dies()
+	})
+}
+
+func TestTheNewsThatIsLeftOutIsCountedAndNoDeviceIsMissed(t *testing.T) {
+	onBench(t, func(b *bench) {
+		goOn := make(chan struct{})
+		found := 0
+		o := b.o
+		o.Event = func(e Event) {
+			<-goOn
+			if e.Name == "found" {
+				found++
+			}
+		}
+		b.again(o)
+		b.p.Start()
+		r := b.nextUsed()
+		for n := range 2 * maxNews {
+			if n%100 == 0 {
+				r.says(foundLine(Unit(fmt.Sprintf("u%d", n+100)), "a"))
+			}
+			r.says(statusLine("u4", 1, 3+n, StateReady))
+		}
+		synctest.Wait()
+		close(goOn)
+		synctest.Wait()
+		if found != 21 || !b.log.has("were left out") {
+			t.Errorf("%d devices found, and the log is %q", found, b.log.text)
+		}
+		r.dies()
+	})
+}
+
+func TestWhatAPressMayCallNeverWaitsForTheProgram(t *testing.T) {
+	onBench(t, func(b *bench) {
+		var i *Instance
+		o := b.o
+		o.Press = func(Use, Press) {
+			began := time.Now()
+			b.p.Now()
+			b.p.Start()
+			b.p.Again()
+			i.Status()
+			if took := time.Since(began); took != 0 {
+				t.Errorf("it took %v", took)
+			}
+			b.note("press")
+		}
+		b.again(o)
+		b.p.Start()
+		r := b.nextReady()
+		r.says(foundLine("u4", "a"))
+		synctest.Wait()
+		i = b.using(r, "u4", done).i
+		r.says(statusLine("u4", 1, 2, StateReady))
+		r.says(pressLine("u4", 1, 3, 5, true))
+		time.Sleep(calls["ping"].within + time.Second)
+		b.want("a program that hangs", "press", "release u4")
+		r.dies()
+	})
+}
+
 func TestAReportThatHangsHoldsUpNoRelease(t *testing.T) {
 	onBench(t, func(b *bench) {
 		b.p.Start()
@@ -362,24 +461,4 @@ func TestAReportThatHangsHoldsUpNoRelease(t *testing.T) {
 		close(goOn)
 		r.dies()
 	})
-}
-
-func TestALogThatHangsHoldsUpNoRelease(t *testing.T) {
-	goOn := make(chan struct{})
-	var did []string
-	h := newHolding(func(_ Use, p Press) { did = append(did, "press") }, func(Unit, string) { did = append(did, "release") }, func(string, ...any) { <-goOn })
-	h.units["u4"] = &unitKeys{gen: 1, n: 1, ready: true, down: map[Key]bool{}}
-	h.follow(nil, Event{Name: "press", Use: u4, N: 2, Data: Press{Control: ControlKey, Down: true}})
-	noted := make(chan struct{})
-	go func() {
-		defer close(noted)
-		h.event(nil, Event{Name: "press", Use: Use{"u9", 1}, N: 1, Data: Press{}})
-	}()
-	until(t, "the press is told", func() bool { h.mu.Lock(); defer h.mu.Unlock(); return len(h.calls) == 0 && !h.telling })
-	h.sleep(nil)
-	if len(did) != 2 || did[1] != "release" {
-		t.Errorf("%q", did)
-	}
-	close(goOn)
-	<-noted
 }

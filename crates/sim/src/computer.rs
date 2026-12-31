@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use hid::Devices;
 use hid::border::{self, Failure, Handle, Held, Listed, NotAlone, Place, Setting, System};
@@ -13,13 +14,18 @@ pub struct Computer {
     connected: Vec<Pretend>,
     held: Names,
     settings: Arc<Mutex<Settings>>,
+    changed: Arc<Condvar>,
 }
 
 #[derive(Default)]
 struct Settings {
     programs: Vec<String>,
     hidden_programs: bool,
+    programs_take: Duration,
     looks: usize,
+    lists: usize,
+    list_hangs: bool,
+    list_fails: bool,
     lighting: Vec<(Option<UsbId>, Setting)>,
     hidden_lighting: bool,
 }
@@ -41,6 +47,7 @@ impl Computer {
             connected: connected.to_vec(),
             held: Names::default(),
             settings: Arc::default(),
+            changed: Arc::default(),
         }
     }
 
@@ -60,8 +67,25 @@ impl Computer {
         self.settings().hidden_programs = true;
     }
 
+    pub fn programs_take(&self, time: Duration) {
+        self.settings().programs_take = time;
+    }
+
     pub fn looks(&self) -> usize {
         self.settings().looks
+    }
+
+    pub fn lists(&self) -> usize {
+        self.settings().lists
+    }
+
+    pub fn list_hangs(&self, hangs: bool) {
+        self.settings().list_hangs = hangs;
+        self.changed.notify_all();
+    }
+
+    pub fn list_fails(&self, fails: bool) {
+        self.settings().list_fails = fails;
     }
 
     pub fn running(&self) -> Result<Vec<String>, Failure> {
@@ -103,6 +127,16 @@ impl Drop for Name {
 
 impl System for Computer {
     fn list(&self) -> Result<Vec<Listed>, Failure> {
+        let mut settings = self.settings();
+        settings.lists += 1;
+        while settings.list_hangs {
+            let waited = self.changed.wait(settings);
+            settings = waited.unwrap_or_else(PoisonError::into_inner);
+        }
+        if settings.list_fails {
+            return Err(Failure::NotAllowed);
+        }
+        drop(settings);
         let all = (0..).zip(&self.connected);
         Ok(all
             .flat_map(|(number, one): (usize, _)| one.listed(&number.to_string()))
@@ -116,6 +150,9 @@ impl System for Computer {
     fn programs(&self) -> Result<Vec<String>, Failure> {
         let mut settings = self.settings();
         settings.looks += 1;
+        let time = settings.programs_take;
+        let waited = self.changed.wait_timeout_while(settings, time, |_| true);
+        let (settings, _) = waited.unwrap_or_else(PoisonError::into_inner);
         if settings.hidden_programs {
             return Err(Failure::NotAllowed);
         }
