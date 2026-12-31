@@ -194,3 +194,15 @@ fn zones_lie_apart_and_inside_the_device() {
         Some(Mistake::ZonesOverlap)
     );
 }
+
+#[test]
+fn a_software_is_one_that_the_family_knows() {
+    for (word, wrong) in [
+        ("toy-center", None),
+        ("toy-hub", None),
+        ("razer-synapse", Some(Mistake::UnknownSoftware)),
+        ("", Some(Mistake::UnknownSoftware)),
+    ] {
+        assert_eq!(mistake(|d| d.software = word.into()), wrong, "{word}");
+    }
+}

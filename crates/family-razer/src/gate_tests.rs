@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 use hid::{Checks, Kind, Packet, ReadWrite, Refused, Unlocked};
-use model::{Collection, Description, Model, Shape, Software, Support, UsbId, Zone};
+use model::{Collection, Description, Model, Shape, Support, UsbId, Zone};
 
 use crate::common::{BASILISK, BLACKWIDOW, packets, printed, with_checksum};
 use crate::{Frame, Group, QuestionList, Razer, RazerGate, Variant};
@@ -33,7 +33,7 @@ fn tried(
         maker: "Razer".into(),
         name: "Tried".into(),
         shape,
-        software: Software::RazerSynapse,
+        software: "razer-synapse".into(),
         support: Support::Tested,
         usb: vec![usb],
         firmware: vec!["1.0".into()],
@@ -41,7 +41,7 @@ fn tried(
         variant,
         groups: vec![Group::Information, Group::ColorFrame],
         collections: vec![Collection {
-            interface: 3,
+            interface: Some(3),
             usages: vec![(0x0c, 0x01)],
             feature: 91,
             numbered: false,

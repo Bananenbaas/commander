@@ -4,10 +4,10 @@ use std::fmt;
 use std::marker::PhantomData;
 
 use serde::de::value::MapAccessDeserializer;
-use serde::de::{DeserializeOwned, IntoDeserializer, MapAccess, Visitor};
+use serde::de::{DeserializeOwned, Error, IntoDeserializer, MapAccess, Unexpected, Visitor};
 use serde::{Deserialize, Deserializer};
 
-use crate::{Collection, Description, Family, Shape, Software, Support, UsbId, Zone};
+use crate::{Collection, Description, Family, Shape, Support, UsbId, Zone};
 
 #[derive(Deserialize)]
 #[serde(
@@ -19,7 +19,7 @@ pub(crate) struct File<F: Family> {
     maker: String,
     name: String,
     kind: Word<Shape>,
-    software: Word<Software>,
+    software: String,
     support: Word<Support>,
     usb: Vec<Pair>,
     firmware: Vec<String>,
@@ -33,7 +33,7 @@ pub(crate) struct File<F: Family> {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CollectionKeys {
-    interface: u8,
+    interface: Interface,
     usages: Vec<Pair>,
     feature: u16,
     numbered: bool,
@@ -55,6 +55,8 @@ struct Pair(u16, u16);
 #[derive(Clone, Copy, Deserialize)]
 #[serde(try_from = "Vec<u8>")]
 struct FirstAndLast(u8, u8);
+
+struct Interface(Option<u8>);
 
 struct Word<T>(T);
 
@@ -89,6 +91,35 @@ impl TryFrom<Vec<u8>> for FirstAndLast {
         match numbers[..] {
             [first, last] => Ok(Self(first, last)),
             _ => Err("expected two numbers, the first and the last, such as [0, 5]"),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for Interface {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        from.deserialize_any(NumberOrNone)
+    }
+}
+
+struct NumberOrNone;
+
+impl Visitor<'_> for NumberOrNone {
+    type Value = Interface;
+
+    fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str("a whole number from 0 to 255, or \"none\"")
+    }
+
+    fn visit_i64<E: Error>(self, number: i64) -> Result<Interface, E> {
+        let wrong = |_| E::invalid_value(Unexpected::Signed(number), &self);
+        let interface = u8::try_from(number).map_err(wrong)?;
+        Ok(Interface(Some(interface)))
+    }
+
+    fn visit_str<E: Error>(self, text: &str) -> Result<Interface, E> {
+        match text {
+            "none" => Ok(Interface(None)),
+            _ => Err(E::invalid_type(Unexpected::Str(text), &self)),
         }
     }
 }
@@ -129,7 +160,7 @@ impl<F: Family> From<File<F>> for Description<F> {
             maker: file.maker,
             name: file.name,
             shape: file.kind.0,
-            software: file.software.0,
+            software: file.software,
             support: file.support.0,
             usb: file.usb.into_iter().map(id).collect(),
             firmware: file.firmware,
@@ -145,7 +176,7 @@ impl<F: Family> From<File<F>> for Description<F> {
 fn collection(Keys(keys): Keys<CollectionKeys>) -> Collection {
     let usages = keys.usages.into_iter();
     Collection {
-        interface: keys.interface,
+        interface: keys.interface.0,
         usages: usages.map(|Pair(page, usage)| (page, usage)).collect(),
         feature: keys.feature,
         numbered: keys.numbered,

@@ -24,6 +24,7 @@ pub enum Mistake {
     Variant,
     ZoneId,
     UnknownZone,
+    UnknownSoftware,
     SameZoneTwice,
     ZoneOutsideTheDevice,
     ZonesOverlap,
@@ -80,6 +81,11 @@ fn names<F: Family>(d: &Description<F>) -> Option<Found> {
         .or(in_a_text(d, is_empty, Mistake::Name))
         .or(when(!d.id.contains('-'), Mistake::NoHyphen, "id"))
         .or(in_a_text(d, not_text, Mistake::NotText))
+        .or(when(
+            !F::SOFTWARE.contains(&d.software.as_str()),
+            Mistake::UnknownSoftware,
+            "software",
+        ))
         .or(when(long(&d.id), Mistake::TooLong, "id"))
         .or(in_a_text(d, long, Mistake::TooLong))
 }

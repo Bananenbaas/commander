@@ -3,7 +3,7 @@
 #![allow(dead_code, clippy::indexing_slicing, clippy::unwrap_used)]
 
 use hid::{Checks, Gate, Guarded, Kind, Need, Packet, ReadOnly, ReadWrite, Unlocked};
-use model::{Cell, Collection, Description, Family, Model, Shape, Software, Support, UsbId, Zone};
+use model::{Cell, Collection, Description, Family, Model, Shape, Support, UsbId, Zone};
 
 pub const DEVICE: UsbId = UsbId {
     vendor: 0x1532,
@@ -26,6 +26,7 @@ impl Family for Toy {
 
     const VENDOR: u16 = DEVICE.vendor;
     const ZONES: &'static [&'static str] = &["logo"];
+    const SOFTWARE: &'static [&'static str] = &["razer-synapse", "nobodys"];
 
     fn only_reads(group: Group) -> bool {
         group == Group::Look
@@ -70,7 +71,7 @@ pub fn model(support: Support, groups: &[Group]) -> Model<Toy> {
         maker: "Toy".into(),
         name: "One".into(),
         shape: Shape::Mouse,
-        software: Software::RazerSynapse,
+        software: "razer-synapse".into(),
         support,
         usb: vec![DEVICE],
         firmware: vec!["1.3".into()],
@@ -78,7 +79,7 @@ pub fn model(support: Support, groups: &[Group]) -> Model<Toy> {
         variant: (),
         groups: groups.to_vec(),
         collections: vec![Collection {
-            interface: 3,
+            interface: Some(3),
             usages: vec![(0x0c, 0x01)],
             feature: 91,
             numbered: false,

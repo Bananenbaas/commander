@@ -124,6 +124,12 @@ pub(crate) fn expected<F: Family>(mistake: Mistake, d: &Description<F>) -> Strin
                 F::ZONES.join("`, `")
             );
         }
+        Mistake::UnknownSoftware => {
+            return format!(
+                "this family has no `software` with that name, expected one of `{}`",
+                F::SOFTWARE.join("`, `")
+            );
+        }
         Mistake::SameZoneTwice => "another zone has this `id` too, and each may be there once",
         Mistake::ZoneOutsideTheDevice => return outside::<F>(d),
         Mistake::ZonesOverlap => {

@@ -10,12 +10,12 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use hid::{
-    Devices, Failure, Lease, NotAlone, NotOpened, Pace, Port, ReadOnly, Reports, SendError, Stop,
-    Taken,
+    Checks, Devices, Failure, Lease, NotAlone, NotOpened, Pace, Port, ReadOnly, Reports, SendError,
+    Stop, Taken,
 };
-use model::UsbId;
+use model::{Model, Support, UsbId};
 use sim::{Computer, Fault, Pretend};
-use toy::{DEVICE, Group, Says, answered, firmware, reading, yes};
+use toy::{DEVICE, Group, Says, answered, firmware, model, reading, yes};
 
 const LONG: Duration = Duration::from_secs(20);
 const PACE: Pace = Pace {
@@ -64,6 +64,23 @@ fn in_the_background<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'stati
 
 fn still_works<T>(told: &Receiver<T>) -> bool {
     told.recv_timeout(Duration::from_millis(200)).is_err()
+}
+
+#[test]
+fn a_model_whose_software_has_no_program_opens_nothing() {
+    let mouse = mouse();
+    let computer = Computer::new(std::slice::from_ref(&mouse));
+    let lease = computer.devices().lease(DEVICE).unwrap();
+    let mut description = model(Support::Reported, &[Group::Look])
+        .description()
+        .clone();
+    description.software = "nobodys".into();
+    let gate = yes(Group::Look, &[]);
+    let checks = Checks::new(gate, Model::new(description).unwrap(), DEVICE).unwrap();
+    let refused = lease.open(checks, PACE, &Stop::new()).err();
+    assert_eq!(refused, Some(NotOpened::UnknownSoftware));
+    assert_eq!((computer.lists(), mouse.open_handles()), (0, 0));
+    assert!(second(&lease).is_none());
 }
 
 #[test]

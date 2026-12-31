@@ -57,7 +57,7 @@ pub fn read_only_mouse() -> Pretend {
 
 pub fn with_collection(usb: UsbId, collection: &Collection, firmware: [u8; 2]) -> Option<Pretend> {
     let usage = *collection.usages.first()?;
-    Some(pretend(usb, collection.interface, usage, firmware))
+    Some(pretend(usb, collection.interface?, usage, firmware))
 }
 
 fn pretend(usb: UsbId, interface: u8, usage: (u16, u16), firmware: [u8; 2]) -> Pretend {

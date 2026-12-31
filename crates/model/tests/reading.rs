@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::indexing_slicing, clippy::unwrap_used)]
 
 mod toy;
 
@@ -14,7 +14,7 @@ id = "toy-1"
 maker = "Toy"
 name = "One"
 kind = "mouse"
-software = "razer-synapse"
+software = "toy-center"
 support = "reported"
 usb = ["1234:0001"]
 firmware = ["1.3"]
@@ -73,6 +73,27 @@ fn a_good_file_gives_the_same_model_as_code() {
             .collect();
         assert_eq!(read, [format!("{:?}", reported())]);
     }
+}
+
+#[test]
+fn a_device_without_an_interface_says_so() {
+    let interface = |now: &str| {
+        let text = GOOD.replace("interface = 3", now);
+        let models = read_one("1234-0001", &text).unwrap();
+        models[0].description().collections[0].interface
+    };
+    assert_eq!(interface("interface = 3"), Some(3));
+    assert_eq!(interface("interface = \"none\""), None);
+    let missing = "the key `interface` is missing";
+    assert_refused(&[
+        ("interface = 3\n", "", Some(17), missing),
+        (
+            "= 3",
+            "= \"None\"",
+            Some(18),
+            "found the text \"None\", expected a whole number from 0 to 255, or \"none\"",
+        ),
+    ]);
 }
 
 #[test]
@@ -166,25 +187,25 @@ fn a_wrong_kind_of_value_is_refused() {
             "= 3",
             "= \"3\"",
             Some(18),
-            "found the text \"3\", expected a whole number from 0 to 255",
+            "found the text \"3\", expected a whole number from 0 to 255, or \"none\"",
         ),
         (
             "= 3",
             "= 300",
             Some(18),
-            "found the number `300`, expected a whole number from 0 to 255",
+            "found the number `300`, expected a whole number from 0 to 255, or \"none\"",
         ),
         (
             "= 3",
             "= -1",
             Some(18),
-            "found the number `-1`, expected a whole number from 0 to 255",
+            "found the number `-1`, expected a whole number from 0 to 255, or \"none\"",
         ),
         (
             "= 3",
             "= 3.0",
             Some(18),
-            "found the number `3.0`, expected a whole number from 0 to 255",
+            "found the number `3.0`, expected a whole number from 0 to 255, or \"none\"",
         ),
         (
             "91",
@@ -234,13 +255,13 @@ fn an_unknown_name_is_refused() {
             "\"mouse\"",
             "\"mice\"",
             Some(6),
-            "unknown name `mice`, expected `keyboard` or `mouse`",
+            "unknown name `mice`, expected one of `keyboard`, `mouse`, `lighting-controller`",
         ),
         (
-            "razer-synapse",
+            "toy-center",
             "synapse",
             Some(7),
-            "unknown name `synapse`, expected `razer-synapse`",
+            "this family has no `software` with that name, expected one of `toy-center`, `toy-hub`",
         ),
         (
             "\"reported\"",
@@ -428,7 +449,7 @@ fn what_the_window_does_not_take_is_refused() {
 
 #[test]
 fn a_kind_and_a_software_are_short_words_from_a_list() {
-    for key in ["\"mouse\"", "\"razer-synapse\""] {
+    for key in ["\"mouse\"", "\"toy-center\""] {
         let (_, what) = refused(key, &format!("\"{}\"", "b".repeat(65)));
         let (_, list) = what.split_once(", expected ").unwrap();
         let words: Vec<&str> = list.split('`').skip(1).step_by(2).collect();

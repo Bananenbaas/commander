@@ -14,6 +14,7 @@ pub enum NotOpened {
     TwoAlike,
     CannotBeRead,
     OtherShape,
+    UnknownSoftware,
     InUse(InUse),
     Failed(Failure),
 }

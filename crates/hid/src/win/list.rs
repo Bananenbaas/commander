@@ -17,7 +17,7 @@ use super::file::{self, NOTHING_BUT_QUESTIONS};
 use super::owned::Owned;
 use super::path;
 use crate::border::{Body, Failure, Listed, Place, Reports};
-use crate::commands::is_known;
+use crate::makers::is_known;
 
 const TRIES: usize = 5;
 

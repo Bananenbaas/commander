@@ -340,6 +340,7 @@ impl Family for Mine {
 
     const VENDOR: u16 = 0x1532;
     const ZONES: &'static [&'static str] = &[];
+    const SOFTWARE: &'static [&'static str] = &[];
 
     fn only_reads(_: Group) -> bool {
         false

@@ -2,12 +2,12 @@
 
 pub mod border;
 mod checks;
-mod commands;
 #[cfg(any(not(windows), test))]
 mod elsewhere;
 mod find;
 mod lease;
 mod line;
+mod makers;
 mod packet;
 mod port;
 mod programs;
@@ -24,8 +24,9 @@ pub use checks::{
 pub use find::{Connection, connection, find, is_there_twice};
 pub use lease::{Devices, Lease, Taken, everything_of_this_computer, programs_of_this_computer};
 pub use line::Pace;
+pub use makers::of_the_maker;
 pub use packet::{Kind, Packet};
 pub use port::{Answer, NotOpened, Opened, Port, SendError, Series, Unfinished};
-pub use programs::{Program, of_the_maker};
+pub use programs::Program;
 pub use stop::Stop;
 pub use watch::{InUse, Lighting};

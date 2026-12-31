@@ -9,7 +9,7 @@ mod rights;
 mod words;
 mod zone;
 
-pub use description::{Collection, Description, Model, Shape, Software, Support, UsbId};
+pub use description::{Collection, Description, Model, Shape, Support, UsbId};
 pub use family::Family;
 pub use file::word;
 pub use mistake::Mistake;

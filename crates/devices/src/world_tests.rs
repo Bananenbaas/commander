@@ -99,7 +99,7 @@ impl Plugged for Pad {
 
 fn collections() -> Vec<Collection> {
     vec![Collection {
-        interface: 0,
+        interface: Some(0),
         usages: vec![(1, 0)],
         feature: 91,
         numbered: false,

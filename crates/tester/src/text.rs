@@ -221,6 +221,7 @@ pub fn way_back(shape: Shape) -> String {
     let device = match shape {
         Shape::Keyboard => "keyboard",
         Shape::Mouse => "mouse",
+        Shape::LightingController => "controller",
     };
     format!(
         "The test never sent a command that saves colors on the {device}.\nTo get your old lighting back, start Razer Synapse when the test is done. Unplugging the {device} and plugging it in again may also work."

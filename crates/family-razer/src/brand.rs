@@ -23,6 +23,7 @@ impl model::Family for Razer {
 
     const VENDOR: u16 = 0x1532;
     const ZONES: &'static [&'static str] = &["keys", "logo", "strip", "wheel"];
+    const SOFTWARE: &'static [&'static str] = &["razer-synapse"];
 
     fn only_reads(group: Group) -> bool {
         group.only_reads()

@@ -8,6 +8,7 @@ pub trait Family: Clone + Debug {
 
     const VENDOR: u16;
     const ZONES: &'static [&'static str];
+    const SOFTWARE: &'static [&'static str];
 
     fn only_reads(group: Self::Group) -> bool;
 

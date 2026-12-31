@@ -5,7 +5,7 @@ use std::marker::PhantomData;
 use model::{Cell, Collection, Family, Model, NotTried, Rights, UsbId};
 
 use crate::Packet;
-use crate::commands::{self, Effect};
+use crate::makers::{self, Effect};
 
 pub trait Gate {
     type Family: Family;
@@ -143,7 +143,7 @@ impl<G: Gate, M> Checks<G, M> {
     }
 
     fn open(&self, packet: &Packet) -> Result<Effect, Refused> {
-        commands::effect(self.usb.vendor, packet).ok_or(Refused::NotOpenForTheMaker)
+        makers::effect(self.usb.vendor, packet).ok_or(Refused::NotOpenForTheMaker)
     }
 
     fn clear<E>(&self, packet: &Packet, effect: Effect) -> Result<Cleared<G, E>, Refused> {

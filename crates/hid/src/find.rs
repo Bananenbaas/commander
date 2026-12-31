@@ -45,7 +45,7 @@ pub fn connection(listed: &[Listed], usb: UsbId, collections: &[Collection]) -> 
 
 fn is_one(wanted: &Collection, one: &Listed) -> bool {
     let reports = one.reports.as_ref();
-    one.interface == Some(wanted.interface) && reports.is_some_and(|reports| fits(wanted, reports))
+    one.interface == wanted.interface && reports.is_some_and(|reports| fits(wanted, reports))
 }
 
 pub fn is_there_twice(listed: &[Listed], usb: UsbId) -> bool {
@@ -75,7 +75,7 @@ pub fn find(
     };
     let there = ours
         .into_iter()
-        .filter(|one| one.interface == Some(wanted.interface));
+        .filter(|one| one.interface == wanted.interface);
     let (readable, unread): (Vec<_>, Vec<_>) = there.partition(|one| one.reports.is_some());
     let mut fitting = readable.iter().filter(|one| is_one(wanted, one));
     match (fitting.next(), fitting.next()) {
@@ -122,7 +122,7 @@ mod tests {
 
     fn wanted(numbered: bool) -> Vec<Collection> {
         vec![Collection {
-            interface: 3,
+            interface: Some(3),
             usages: vec![(0x01, 0x00), (0x0c, 0x01)],
             feature: 91,
             numbered,
@@ -325,6 +325,29 @@ mod tests {
             at("x", 1, None, None),
         ];
         assert_eq!(found(&elsewhere, false), Err(NotOpened::OtherShape));
+    }
+
+    #[test]
+    fn a_device_without_an_interface_is_found_only_by_a_model_that_says_so() {
+        let mut none = at("control", 3, None, Some(good()));
+        none.interface = None;
+        let mut without = wanted(false);
+        without[0].interface = None;
+        for (listed, wanted, is_found) in [
+            (&none, &without, true),
+            (&none, &wanted(false), false),
+            (&at("control", 3, None, Some(good())), &without, false),
+            (&at("control", 0, None, Some(good())), &without, false),
+        ] {
+            let listed = std::slice::from_ref(listed);
+            let found = find(listed, DEVICE, wanted, None);
+            let expected = if is_found {
+                Ok(())
+            } else {
+                Err(NotOpened::OtherShape)
+            };
+            assert_eq!(found.map(|_| ()), expected);
+        }
     }
 
     #[test]

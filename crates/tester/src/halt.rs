@@ -64,7 +64,9 @@ pub(crate) fn not_opened(job: &mut Job, why: NoSession) -> Halt {
             job.reason = Some("Windows shows this device differently than the test expects");
             Halt::Over { text, cause }
         }
-        NotOpened::AnotherDevice | NotOpened::AlreadyOpen => End::Failed(cause).into(),
+        NotOpened::AnotherDevice | NotOpened::AlreadyOpen | NotOpened::UnknownSoftware => {
+            End::Failed(cause).into()
+        }
     }
 }
 

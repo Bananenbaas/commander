@@ -53,7 +53,10 @@ fn every_real_model_works_as_its_file_says() {
             fits_the_window(found);
             assert_eq!(found["key"], model.id);
             assert_eq!(found["maker"], model.maker);
-            assert_eq!(found["software"]["name"], of_the_maker(model.software).name);
+            assert_eq!(
+                found["software"]["name"],
+                of_the_maker(&model.software).unwrap().name
+            );
             assert_eq!(found["access"], if gets { "write" } else { "read" });
             let ids: Vec<&str> = model.zones.iter().map(|zone| zone.id.as_str()).collect();
             let zones = found["parts"][0]["zones"].as_array();

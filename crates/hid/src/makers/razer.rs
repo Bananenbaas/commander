@@ -1,84 +1,52 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use crate::{Kind, Packet};
+use super::{Form, Maker};
+use crate::{Kind, Program};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Effect {
-    Asks,
-    Changes,
-}
-
-struct Maker {
-    kind: Kind,
-    length: usize,
-    report: u8,
-    command_at: usize,
-    asks: &'static [&'static [u8]],
-    changes: &'static [&'static [u8]],
-}
-
-const RAZER: Maker = Maker {
-    kind: Kind::Feature,
-    length: 91,
-    report: 0x00,
-    command_at: 7,
-    asks: &[
-        &[0x00, 0x81],
-        &[0x00, 0x84],
-        &[0x00, 0x85],
-        &[0x00, 0x86],
-        &[0x00, 0xc0],
-        &[0x03, 0x83],
-        &[0x04, 0x85],
-        &[0x04, 0x86],
-        &[0x07, 0x80],
-        &[0x07, 0x81],
-        &[0x07, 0x83],
-        &[0x07, 0x84],
-        &[0x0f, 0x84],
-    ],
-    changes: &[&[0x0f, 0x02, 0x00, 0x00, 0x08], &[0x0f, 0x03, 0x00, 0x00]],
+pub(super) const RAZER: Maker = Maker {
+    vendor: 0x1532,
+    forms: &[Form {
+        kind: Kind::Feature,
+        length: 91,
+        start: &[0x00],
+        command_at: 7,
+        asks: &[
+            &[0x00, 0x81],
+            &[0x00, 0x84],
+            &[0x00, 0x85],
+            &[0x00, 0x86],
+            &[0x00, 0xc0],
+            &[0x03, 0x83],
+            &[0x04, 0x85],
+            &[0x04, 0x86],
+            &[0x07, 0x80],
+            &[0x07, 0x81],
+            &[0x07, 0x83],
+            &[0x07, 0x84],
+            &[0x0f, 0x84],
+        ],
+        changes: &[&[0x0f, 0x02, 0x00, 0x00, 0x08], &[0x0f, 0x03, 0x00, 0x00]],
+    }],
+    programs: &[(
+        "razer-synapse",
+        Program {
+            name: "Razer Synapse",
+            exact: &[
+                "razersynapse",
+                "razersynapse3",
+                "rzsynapse",
+                "razerappengine",
+            ],
+            starts: &[],
+            stays: false,
+        },
+    )],
 };
-
-fn maker(vendor: u16) -> Option<&'static Maker> {
-    match vendor {
-        0x1532 => Some(&RAZER),
-        _ => None,
-    }
-}
-
-pub(crate) fn is_known(vendor: u16) -> bool {
-    maker(vendor).is_some()
-}
-
-pub(crate) fn effect(vendor: u16, packet: &Packet) -> Option<Effect> {
-    maker(vendor)?.effect(packet)
-}
-
-impl Maker {
-    fn effect(&self, packet: &Packet) -> Option<Effect> {
-        let bytes = packet.bytes();
-        if packet.kind() != self.kind
-            || bytes.len() != self.length
-            || bytes.first() != Some(&self.report)
-        {
-            return None;
-        }
-        let command = bytes.get(self.command_at..)?;
-        let on = |list: &[&[u8]]| list.iter().any(|start| command.starts_with(start));
-        if on(self.asks) {
-            Some(Effect::Asks)
-        } else if on(self.changes) {
-            Some(Effect::Changes)
-        } else {
-            None
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Packet;
+    use crate::makers::{Effect, effect, is_known, of_the_maker};
 
     const RAZER: u16 = 0x1532;
 
@@ -168,6 +136,28 @@ mod tests {
             Packet::new(Kind::Feature, numbered),
         ] {
             assert_eq!(effect(RAZER, &packet), None, "{packet:?}");
+        }
+    }
+
+    #[test]
+    fn synapse_is_known_by_four_names_and_not_by_its_services() {
+        for (file, counts) in [
+            ("RazerSynapse.exe", true),
+            ("razer synapse.EXE", true),
+            ("RazerSynapse3", true),
+            ("RzSynapse.exe", true),
+            ("RazerAppEngine.exe", true),
+            ("RazerSynapseService.exe", false),
+            ("Razer Synapse Service Process.exe", false),
+            ("Razer Central Service.exe", false),
+            ("Razer Central.exe", false),
+            ("explorer.exe", false),
+            ("", false),
+        ] {
+            let running = [file.to_string()];
+            let synapse = *of_the_maker("razer-synapse").unwrap();
+            let found = Program::running(&running, &[synapse]);
+            assert_eq!(!found.is_empty(), counts, "{file}");
         }
     }
 }

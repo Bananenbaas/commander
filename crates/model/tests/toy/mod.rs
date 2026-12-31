@@ -2,7 +2,7 @@
 
 #![allow(dead_code)]
 
-use model::{Collection, Description, Family, Shape, Software, Support, UsbId, Zone};
+use model::{Collection, Description, Family, Shape, Support, UsbId, Zone};
 use serde::{Deserialize, Deserializer};
 
 #[derive(Clone, Debug)]
@@ -41,6 +41,7 @@ impl Family for Toy {
 
     const VENDOR: u16 = 0x1234;
     const ZONES: &'static [&'static str] = &["logo", "strip"];
+    const SOFTWARE: &'static [&'static str] = &["toy-center", "toy-hub"];
 
     fn only_reads(group: Group) -> bool {
         match group {
@@ -73,7 +74,7 @@ pub fn reported() -> Description<Toy> {
         maker: "Toy".into(),
         name: "One".into(),
         shape: Shape::Mouse,
-        software: Software::RazerSynapse,
+        software: "toy-center".into(),
         support: Support::Reported,
         usb: vec![UsbId {
             vendor: Toy::VENDOR,
@@ -87,7 +88,7 @@ pub fn reported() -> Description<Toy> {
         },
         groups: vec![Group::Look, Group::Paint],
         collections: vec![Collection {
-            interface: 3,
+            interface: Some(3),
             usages: vec![(0x0c, 0x01)],
             feature: 91,
             numbered: false,

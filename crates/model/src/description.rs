@@ -16,12 +16,7 @@ pub struct UsbId {
 pub enum Shape {
     Keyboard,
     Mouse,
-}
-
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "kebab-case")]
-pub enum Software {
-    RazerSynapse,
+    LightingController,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -34,7 +29,7 @@ pub enum Support {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Collection {
-    pub interface: u8,
+    pub interface: Option<u8>,
     pub usages: Vec<(u16, u16)>,
     pub feature: u16,
     pub numbered: bool,
@@ -46,7 +41,7 @@ pub struct Description<F: Family> {
     pub maker: String,
     pub name: String,
     pub shape: Shape,
-    pub software: Software,
+    pub software: String,
     pub support: Support,
     pub usb: Vec<UsbId>,
     pub firmware: Vec<String>,

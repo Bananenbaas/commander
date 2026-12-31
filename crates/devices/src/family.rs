@@ -99,7 +99,10 @@ impl<F: Brand> OnePlugged<F> {
 impl<F: Brand> Plugged for OnePlugged<F> {
     fn about(&self) -> Found {
         let lights = self.lights();
-        let program = of_the_maker(self.model.software);
+        let software = of_the_maker(&self.model.software).map(|program| Software {
+            name: program.name.into(),
+            stays: program.stays,
+        });
         Found {
             key: self.model.id.clone(),
             family: F::NAME.into(),
@@ -108,13 +111,11 @@ impl<F: Brand> Plugged for OnePlugged<F> {
             kind: match self.model.shape {
                 Shape::Keyboard => Kind::Keyboard,
                 Shape::Mouse => Kind::Mouse,
+                Shape::LightingController => Kind::LightingController,
             },
             usb: format!("{:04x}:{:04x}", self.usb.vendor, self.usb.product),
             access: if lights { Access::Write } else { Access::Read },
-            software: Some(Software {
-                name: program.name.into(),
-                stays: program.stays,
-            }),
+            software,
             parts: lights.then(|| self.lighting()).into_iter().collect(),
         }
     }
@@ -300,7 +301,7 @@ fn not_opened(why: NoSession) -> Halt {
             NotOpened::InUse(who) => held(who),
             NotOpened::Failed(Failure::Busy) => halt(What::Held(Vec::new()), &text),
             NotOpened::TwoAlike => refused(Reason::TwoAlike {}, Until::LookedAgain),
-            NotOpened::OtherShape | NotOpened::AnotherDevice => {
+            NotOpened::OtherShape | NotOpened::AnotherDevice | NotOpened::UnknownSoftware => {
                 refused(Reason::Shape {}, Until::LookedAgain)
             }
             NotOpened::NotConnected

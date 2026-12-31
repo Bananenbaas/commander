@@ -10,7 +10,7 @@ use crate::border::{Failure, Held, Line, Listed, NotAlone, System};
 #[cfg(not(windows))]
 use crate::elsewhere::ThisComputer;
 use crate::find::{Connection, find, is_what_was_found};
-use crate::programs::of_the_maker;
+use crate::makers::of_the_maker;
 use crate::watch::{InUse, Lighting, Watch, lamps, lighting};
 #[cfg(windows)]
 use crate::win::ThisComputer;
@@ -181,12 +181,13 @@ impl Lease {
             return Err(NotOpened::AnotherDevice);
         }
         let port = OnlyPort::of(&self.owner).ok_or(NotOpened::AlreadyOpen)?;
+        let software = &checks.model().description().software;
+        let software = of_the_maker(software).ok_or(NotOpened::UnknownSoftware)?;
         let listed = self.system.list().map_err(NotOpened::Failed)?;
         let only = self.only.as_ref();
         let found = find(&listed, checks.usb(), checks.collections(), only)?;
-        let software = checks.model().description().software;
         let lamps = lamps(&listed, self.usb());
-        let programs = [slice::from_ref(of_the_maker(software)), self.others];
+        let programs = [slice::from_ref(software), self.others];
         let watch = Watch::new(&self.system, programs, lamps, &self.not_set_is_off);
         *self.last() = Some(watch.clone());
         watch.free().map_err(NotOpened::InUse)?;
