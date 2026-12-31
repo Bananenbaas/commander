@@ -1,18 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use super::{Form, Maker};
+use super::{Form, Forms, Maker};
 use crate::{Kind, Program};
 
 pub(super) const NZXT: Maker = Maker {
     vendor: 0x1e71,
-    forms: &[Form {
-        kind: Kind::Output,
-        length: 64,
-        start: &[],
-        command_at: 0,
-        asks: &[&[0x10, 0x01], &[0x20, 0x03]],
-        changes: &[&[0x22, 0x10], &[0x22, 0x11], &[0x22, 0xa0]],
-    }],
+    rule: |slot| Forms::rule(FORMS, slot),
     programs: &[(
         "nzxt-cam",
         Program {
@@ -23,6 +16,15 @@ pub(super) const NZXT: Maker = Maker {
         },
     )],
 };
+
+pub(super) const FORMS: &[Form] = &[Form {
+    kind: Kind::Output,
+    length: 64,
+    start: &[],
+    command_at: 0,
+    asks: &[&[0x10, 0x01], &[0x20, 0x03]],
+    changes: &[&[0x22, 0x10], &[0x22, 0x11], &[0x22, 0xa0]],
+}];
 
 #[cfg(test)]
 mod tests {

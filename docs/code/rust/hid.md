@@ -8,17 +8,19 @@ The one place that opens, reads and writes devices, and the checks before a writ
 `Cleared` is a packet that may be sent. Its fields are private and it has no
 constructor, so the only way to one is through the three checks of `Checks`:
 
-1. **The maker's list**, a file per maker in `makers/`: the commands that are open for a USB
-   vendor, each marked as a question or a change. A vendor without a list has
+1. **The maker's rule**, a file per maker in `makers/`. `Rule::finish` says which packets are open
+   for a USB vendor, and whether each is a question or a change. A vendor without a rule has
    nothing open. It stands here and not with the brand, so a mistake in a gate is never the only
-   lock. A maker can have several forms of packets, each with its kind and its length. For the two changes of Razer the list also holds the first
-   arguments, so a gate with a mistake still can't store anything in a device or
-   start another effect. `Devices::list` takes the USB numbers that are wanted, the ones in the
-   model files. It opens nothing else, not even to describe it, and leaves it out: the program
-   makes this list at each USB change, and the other devices on the PC belong to other programs.
-   A wanted number of a vendor without a list isn't opened either. The numbers come
-   from the path. A lease lists only its own number. `everything_of_this_computer` opens them
-   all, and is only for the comparison below.
+   lock. There are two kinds of rule:
+   - `Forms` is a fixed table, for Razer and NZXT. A maker can have several forms of packets, each
+     with its kind and its length. The bytes go out as the brand made them. For the two changes of
+     Razer the table also holds the first arguments, so a gate with a mistake still can't store
+     anything in a device or start another effect.
+   - The rule of Logitech completes a packet. The brand makes it with `Packet::named`, with the name
+     of a feature and without the bytes that depend on the device. See
+     [`logitech.md`](logitech.md). `Forms` refuses a packet with a name.
+
+   What the rule gives back is what the gate looks at, and what goes out.
 2. **The family's gate**: the exact packets. It says which group a packet belongs
    to and which cells light up. A gate that calls a change a group that only
    reads isn't believed.
@@ -26,6 +28,13 @@ constructor, so the only way to one is through the three checks of `Checks`:
    whether every lit cell is in one of its zones.
 
 `Refused` says which check said no.
+
+A rule may have a memory, and `port.rs` keeps it up to date without knowing what is in it. Every
+report that is read goes to `Rule::came_in`, with the packet it was read for. A report that was
+already waiting before a question comes without one, as it can't be the answer. Such a report can
+change what the rule allows, so the packet goes through the three checks once more before it goes
+out. `Rule::forget` is called at an opening, at each `look`, and after each error. `Checks` keeps
+the rule in a `RefCell`, so that `question` and `change` need no `&mut`.
 
 ## Two kinds of checks
 
@@ -41,6 +50,15 @@ constructor, so the only way to one is through the three checks of `Checks`:
   [`standards.md`](standards.md).
 - `question` refuses a change, also on a device that may be changed. So a change
   can't slip through where only a question is expected.
+
+## Which devices are opened to describe them
+
+`Devices::list` takes the USB numbers that are wanted, the ones in the model files. It opens
+nothing else, not even to describe it, and leaves it out: the program makes this list at each USB
+change, and the other devices on the PC belong to other programs. A wanted number of a vendor
+without a rule isn't opened either. The numbers come from the path. A lease lists only its own
+number. `everything_of_this_computer` opens them all, and is only for the comparison at the end of
+this page.
 
 ## From a device to a port
 
@@ -177,7 +195,7 @@ back. `went_out` is false when the system refused the packet at once. So a repor
 can tell the three apart.
 
 A question in an output report is answered by the first input report after it.
-Input reports from before the question are thrown away first. If more than 64 of
+Input reports from before the question are thrown away first, after the maker's rule has seen them. If more than 64 of
 them come, the question isn't sent, as an old one could pass for its answer.
 
 `hear_again` reads the answer to the last packet once more: a feature report after the pause of the

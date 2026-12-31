@@ -19,7 +19,7 @@ NZXT is the smallest example.
 | `crates/family-x/src/brand.rs` | the traits `Family` and `Brand`, see [`family.md`](family.md) |
 | `crates/family-x/src/models.rs`, `may_change.rs`, `lib.rs` | the list of models, and who may get colors |
 | `crates/family-x/models/` | a text file per model |
-| `crates/hid/src/makers/x.rs` | the open commands and the maker's own programs |
+| `crates/hid/src/makers/x.rs` | the rule for its packets and the maker's own programs |
 | `crates/sim/src/x.rs`, `crates/sim/toys/` | a pretend device and made-up models |
 | `crates/tester/src/brands/x.rs` | the words of the tester about its answers |
 | `docs/devices/x/`, `docs/code/rust/family-x.md` | what was seen, and what is known of the packets |
@@ -60,9 +60,9 @@ the window.
 - A battery or a DPI has no way from `Brand` to `Values` in `devices`. Only `connected` does.
 
 **A device whose questions depend on earlier answers.** `Brand::questions` is a fixed list from the
-variant, and the maker's list in `hid` tells a question from a change by fixed first bytes. When the
-device itself says at which number a function is, the same bytes can be a question on one model and
-a change on another. Then neither of the two works.
+variant. When the device itself says at which number a function is, the same bytes can be a question
+on one model and a change on another. `hid` can have a rule with a memory for that, and Logitech
+has one, see [`logitech.md`](logitech.md). `family` can't ask in that way yet.
 
 **A device with keys, pictures or a brightness**, such as a Stream Deck:
 

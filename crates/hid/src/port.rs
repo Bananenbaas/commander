@@ -53,6 +53,7 @@ pub struct Port<G: Gate, M> {
     checks: Checks<G, M>,
     line: Line,
     watch: Watch,
+    sent: Option<Packet>,
 }
 
 pub enum Opened<G: Gate> {
@@ -68,21 +69,29 @@ pub struct Series<'a, G: Gate> {
 
 impl<G: Gate> Port<G, ReadOnly> {
     pub(crate) fn new(checks: Checks<G, ReadOnly>, line: Line, watch: Watch) -> Self {
+        checks.forget();
         Self {
             checks,
             line,
             watch,
+            sent: None,
         }
     }
 
     pub fn unlock(self, firmware: &G::Firmware) -> Opened<G> {
-        let (line, watch) = (self.line, self.watch);
+        let (line, watch, sent) = (self.line, self.watch, self.sent);
         match self.checks.unlock(firmware.as_ref()) {
-            Unlocked::ReadOnly(checks) => Opened::ReadOnly(Port::new(checks, line, watch)),
+            Unlocked::ReadOnly(checks) => Opened::ReadOnly(Port {
+                checks,
+                line,
+                watch,
+                sent,
+            }),
             Unlocked::ReadWrite(checks) => Opened::ReadWrite(Port {
                 checks,
                 line,
                 watch,
+                sent,
             }),
         }
     }
@@ -97,6 +106,7 @@ impl<G: Gate> Port<G, ReadOnly> {
             checks,
             line: self.line,
             watch: self.watch,
+            sent: self.sent,
         })
     }
 }
@@ -111,15 +121,17 @@ impl<G: Gate, M> Port<G, M> {
     }
 
     pub fn ask(&mut self, packet: &Packet) -> Result<Answer, SendError> {
-        self.free()?;
-        self.ask_on(packet, Course::MayStop)
+        let free = self.free();
+        let asked = free.and_then(|()| self.ask_on(packet, Course::MayStop));
+        self.or_forget(asked)
     }
 
     pub fn hear_again(&mut self, packet: &Packet) -> Result<Answer, SendError> {
-        self.line.hear_again(packet, Course::MayStop).map(Answer)
+        self.hear_again_on(packet, Course::MayStop)
     }
 
     pub fn look(&mut self) -> Result<(), SendError> {
+        self.checks.forget();
         self.line.still_there()?;
         self.free()
     }
@@ -129,21 +141,54 @@ impl<G: Gate, M> Port<G, M> {
         self.watch.free().map_err(SendError::InUse)
     }
 
+    fn or_forget<T, E>(&self, done: Result<T, E>) -> Result<T, E> {
+        done.inspect_err(|_| self.checks.forget())
+    }
+
     fn ask_on(&mut self, packet: &Packet, course: Course) -> Result<Answer, SendError> {
         let cleared = self.checks.question(packet).map_err(SendError::Refused)?;
-        self.line.ask(cleared.packet(), course).map(Answer)
+        self.hears_what_is_old(cleared.packet(), course)?;
+        let cleared = self.checks.question(packet).map_err(SendError::Refused)?;
+        self.goes_out(cleared.packet(), course)?;
+        let heard = self.line.hear(cleared.packet(), course);
+        self.hears(heard)
+    }
+
+    fn hear_again_on(&mut self, packet: &Packet, course: Course) -> Result<Answer, SendError> {
+        let heard = self.line.hear_again(packet, course);
+        let heard = self.hears(heard);
+        self.or_forget(heard)
+    }
+
+    fn hears_what_is_old(&mut self, next: &Packet, course: Course) -> Result<(), SendError> {
+        for report in self.line.ready_to_hear(next, course)? {
+            self.checks.came_in(None, &report);
+        }
+        Ok(())
+    }
+
+    fn goes_out(&mut self, packet: &Packet, course: Course) -> Result<(), SendError> {
+        self.sent = Some(packet.clone());
+        self.line.send(packet, course)
+    }
+
+    fn hears(&self, report: Result<Vec<u8>, SendError>) -> Result<Answer, SendError> {
+        let report = report?;
+        self.checks.came_in(self.sent.as_ref(), &report);
+        Ok(Answer(report))
     }
 }
 
 impl<G: Gate> Port<G, ReadWrite> {
     pub fn send(&mut self, packet: &Packet) -> Result<(), SendError> {
-        self.free()?;
-        self.send_on(packet, Course::MayStop)
+        let free = self.free();
+        let sent = free.and_then(|()| self.send_on(packet, Course::MayStop));
+        self.or_forget(sent)
     }
 
     fn send_on(&mut self, packet: &Packet, course: Course) -> Result<(), SendError> {
         let cleared = self.checks.change(packet).map_err(SendError::Refused)?;
-        self.line.send(cleared.packet(), course)
+        self.goes_out(cleared.packet(), course)
     }
 
     pub fn series<T, E: From<SendError>>(
@@ -153,6 +198,7 @@ impl<G: Gate> Port<G, ReadWrite> {
         work: impl FnOnce(&mut Series<'_, G>) -> Result<T, E>,
     ) -> Result<T, Unfinished<E>> {
         let may_start = self.line.go_on(Course::MayStop).and_then(|()| self.free());
+        let may_start = self.or_forget(may_start);
         let mut series = Series {
             port: self,
             course,
@@ -184,29 +230,37 @@ impl<G: Gate> Series<'_, G> {
     }
 
     pub fn ask(&mut self, packet: &Packet) -> Result<Answer, SendError> {
-        self.free()?;
-        self.port.ask_on(packet, self.course)
+        let free = self.free();
+        let asked = free.and_then(|()| self.port.ask_on(packet, self.course));
+        self.port.or_forget(asked)
     }
 
     pub fn send(&mut self, packet: &Packet) -> Result<(), SendError> {
-        self.free()?;
-        self.port.send_on(packet, self.course)?;
+        let free = self.free();
+        let sent = free.and_then(|()| self.port.send_on(packet, self.course));
+        self.port.or_forget(sent)?;
         self.changes += 1;
         Ok(())
     }
 
     pub fn send_for_answer(&mut self, packet: &Packet) -> Result<Answer, SendError> {
-        self.free()?;
-        let checks = &self.port.checks;
-        let cleared = checks.change(packet).map_err(SendError::Refused)?;
-        let line = &mut self.port.line;
-        line.ready_to_hear(cleared.packet(), self.course)?;
-        line.send(cleared.packet(), self.course)?;
+        let free = self.free();
+        let heard = free.and_then(|()| self.send_and_hear(packet));
+        self.port.or_forget(heard)
+    }
+
+    fn send_and_hear(&mut self, packet: &Packet) -> Result<Answer, SendError> {
+        let (port, course) = (&mut *self.port, self.course);
+        let cleared = port.checks.change(packet).map_err(SendError::Refused)?;
+        port.hears_what_is_old(cleared.packet(), course)?;
+        let cleared = port.checks.change(packet).map_err(SendError::Refused)?;
+        port.goes_out(cleared.packet(), course)?;
         self.changes += 1;
-        line.hear(cleared.packet(), self.course).map(Answer)
+        let heard = port.line.hear(cleared.packet(), course);
+        port.hears(heard)
     }
 
     pub fn hear_again(&mut self, packet: &Packet) -> Result<Answer, SendError> {
-        self.port.line.hear_again(packet, self.course).map(Answer)
+        self.port.hear_again_on(packet, self.course)
     }
 }

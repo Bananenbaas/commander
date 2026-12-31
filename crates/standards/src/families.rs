@@ -4,6 +4,7 @@ use crate::tree::{self, File};
 use crate::words::squeezed;
 
 const VENDOR: &str = "VENDOR:";
+const OF_THE_G703: [&str; 2] = ["c090", "c539"];
 
 fn number(value: &str) -> Option<u16> {
     let digits = value.strip_prefix("u16=")?.replace('_', "");
@@ -44,6 +45,31 @@ fn file(path: &str, text: &str) -> File {
         path: path.into(),
         text: text.into(),
     }
+}
+
+fn names_what_go_keeps(files: &[File]) -> Vec<&str> {
+    let may_not = |file: &&File| {
+        let text = file.text.to_lowercase().replace('_', "");
+        let about = file.path.ends_with(".toml") || file.path.contains("logitech");
+        about && OF_THE_G703.iter().any(|number| text.contains(number))
+    };
+    let found = files.iter().filter(may_not);
+    found.map(|file| file.path.as_str()).collect()
+}
+
+#[test]
+fn no_model_and_no_code_of_logitech_names_the_g703_or_its_receiver() {
+    assert_eq!(names_what_go_keeps(&tree::files()), Vec::<&str>::new());
+    let bad = [
+        file("crates/family-x/models/a.toml", "usb = [\"046d:c090\"]"),
+        file("crates/hid/src/makers/logitech.rs", "0xC5_39"),
+    ];
+    assert_eq!(names_what_go_keeps(&bad).len(), 2);
+    let good = [
+        file("crates/family-x/models/a.toml", "usb = [\"046d:c099\"]"),
+        file("crates/hid/src/win/list.rs", "PID_C539"),
+    ];
+    assert_eq!(names_what_go_keeps(&good), Vec::<&str>::new());
 }
 
 #[test]

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+use std::cell::RefCell;
 use std::marker::PhantomData;
 
 use model::{Cell, Collection, Family, Model, NotTried, Rights, UsbId};
 
 use crate::Packet;
-use crate::makers::{self, Effect};
+use crate::makers::{self, Effect, Rule};
 
 pub trait Gate {
     type Family: Family;
@@ -65,6 +66,7 @@ impl<G, E> Cleared<G, E> {
 
 #[derive(Debug)]
 pub struct Checks<G: Gate, M> {
+    rule: RefCell<Box<dyn Rule>>,
     gate: G,
     model: Model<G::Family>,
     rights: Rights<G::Family>,
@@ -87,6 +89,7 @@ impl<G: Gate> Checks<G, ReadOnly> {
             return Err(Refused::AnotherDevice);
         }
         Ok(Self {
+            rule: RefCell::new(makers::rule(usb.vendor, None)),
             rights: Rights::of(&model, None),
             gate,
             model,
@@ -113,6 +116,7 @@ impl<G: Gate> Checks<G, ReadOnly> {
 
     fn with(self, rights: Rights<G::Family>) -> Checks<G, ReadWrite> {
         Checks {
+            rule: self.rule,
             gate: self.gate,
             model: self.model,
             rights,
@@ -137,17 +141,27 @@ impl<G: Gate, M> Checks<G, M> {
 
     pub fn question(&self, packet: &Packet) -> Result<Cleared<G, Asking>, Refused> {
         match self.open(packet)? {
-            Effect::Asks => self.clear(packet, Effect::Asks),
-            Effect::Changes => Err(Refused::ChangesSomething),
+            (finished, Effect::Asks) => self.clear(finished, Effect::Asks),
+            (_, Effect::Changes) => Err(Refused::ChangesSomething),
         }
     }
 
-    fn open(&self, packet: &Packet) -> Result<Effect, Refused> {
-        makers::effect(self.usb.vendor, packet).ok_or(Refused::NotOpenForTheMaker)
+    pub(crate) fn came_in(&self, sent: Option<&Packet>, report: &[u8]) {
+        self.rule.borrow_mut().came_in(sent, report);
     }
 
-    fn clear<E>(&self, packet: &Packet, effect: Effect) -> Result<Cleared<G, E>, Refused> {
-        let need = self.gate.look(packet).ok_or(Refused::NotOnTheFamilysList)?;
+    pub(crate) fn forget(&self) {
+        self.rule.borrow_mut().forget();
+    }
+
+    fn open(&self, packet: &Packet) -> Result<(Packet, Effect), Refused> {
+        let finished = self.rule.borrow_mut().finish(packet);
+        finished.ok_or(Refused::NotOpenForTheMaker)
+    }
+
+    fn clear<E>(&self, packet: Packet, effect: Effect) -> Result<Cleared<G, E>, Refused> {
+        let need = self.gate.look(&packet);
+        let need = need.ok_or(Refused::NotOnTheFamilysList)?;
         if effect == Effect::Changes && G::Family::only_reads(need.group) {
             return Err(Refused::NotOnTheFamilysList);
         }
@@ -155,7 +169,7 @@ impl<G: Gate, M> Checks<G, M> {
             return Err(Refused::BeyondTheModel);
         }
         Ok(Cleared {
-            packet: packet.clone(),
+            packet,
             usb: self.usb,
             by: PhantomData,
         })
@@ -165,8 +179,8 @@ impl<G: Gate, M> Checks<G, M> {
 impl<G: Gate> Checks<G, ReadWrite> {
     pub fn change(&self, packet: &Packet) -> Result<Cleared<G, Changing>, Refused> {
         match self.open(packet)? {
-            Effect::Asks => Err(Refused::OnlyAsks),
-            Effect::Changes => self.clear(packet, Effect::Changes),
+            (_, Effect::Asks) => Err(Refused::OnlyAsks),
+            (finished, Effect::Changes) => self.clear(finished, Effect::Changes),
         }
     }
 }

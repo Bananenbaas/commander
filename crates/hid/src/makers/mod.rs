@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+mod logitech;
+#[cfg(test)]
+mod logitech_tests;
 mod nzxt;
 mod razer;
 
+use std::fmt::Debug;
+
 use crate::{Kind, Packet, Program};
 
-const MAKERS: &[&Maker] = &[&nzxt::NZXT, &razer::RAZER];
+const MAKERS: &[&Maker] = &[&logitech::LOGITECH, &nzxt::NZXT, &razer::RAZER];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Effect {
@@ -13,12 +18,24 @@ pub(crate) enum Effect {
     Changes,
 }
 
+pub(crate) trait Rule: Debug + Send {
+    fn finish(&mut self, packet: &Packet) -> Option<(Packet, Effect)>;
+
+    fn came_in(&mut self, sent: Option<&Packet>, report: &[u8]);
+
+    fn forget(&mut self);
+}
+
 struct Maker {
     vendor: u16,
-    forms: &'static [Form],
+    rule: fn(slot: Option<u8>) -> Box<dyn Rule>,
     programs: &'static [(&'static str, Program)],
 }
 
+#[derive(Debug)]
+struct Forms(&'static [Form]);
+
+#[derive(Debug)]
 struct Form {
     kind: Kind,
     length: usize,
@@ -36,15 +53,35 @@ pub(crate) fn is_known(vendor: u16) -> bool {
     maker(vendor).is_some()
 }
 
-pub(crate) fn effect(vendor: u16, packet: &Packet) -> Option<Effect> {
-    let forms = maker(vendor)?.forms;
-    forms.iter().find_map(|form| form.effect(packet))
+pub(crate) fn rule(vendor: u16, slot: Option<u8>) -> Box<dyn Rule> {
+    let maker = maker(vendor);
+    maker.map_or_else(|| Forms::rule(&[], slot), |maker| (maker.rule)(slot))
 }
 
 pub fn of_the_maker(software: &str) -> Option<&'static Program> {
     let mut all = MAKERS.iter().flat_map(|maker| maker.programs);
     let found = all.find(|(word, _)| *word == software);
     found.map(|(_, program)| program)
+}
+
+impl Forms {
+    fn rule(forms: &'static [Form], slot: Option<u8>) -> Box<dyn Rule> {
+        Box::new(Self(if slot.is_none() { forms } else { &[] }))
+    }
+}
+
+impl Rule for Forms {
+    fn finish(&mut self, packet: &Packet) -> Option<(Packet, Effect)> {
+        if packet.name().is_some() {
+            return None;
+        }
+        let effect = self.0.iter().find_map(|form| form.effect(packet))?;
+        Some((packet.clone(), effect))
+    }
+
+    fn came_in(&mut self, _sent: Option<&Packet>, _report: &[u8]) {}
+
+    fn forget(&mut self) {}
 }
 
 impl Form {
@@ -69,8 +106,32 @@ impl Form {
 }
 
 #[cfg(test)]
+fn effect(vendor: u16, packet: &Packet) -> Option<Effect> {
+    let finished = rule(vendor, None).finish(packet);
+    finished.map(|(finished, effect)| {
+        assert_eq!(finished, *packet);
+        effect
+    })
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
+
+    fn of_the_forms() -> Vec<Packet> {
+        let forms = [nzxt::FORMS, razer::FORMS].into_iter().flatten();
+        let starts = forms.flat_map(|form| {
+            let commands = form.asks.iter().chain(form.changes);
+            commands.map(|command| {
+                let mut bytes = form.start.to_vec();
+                bytes.resize(form.command_at, 0);
+                bytes.extend(*command);
+                bytes.resize(form.length, 0);
+                Packet::new(form.kind, bytes)
+            })
+        });
+        starts.collect()
+    }
 
     #[test]
     fn a_vendor_and_a_software_are_there_once() {
@@ -90,26 +151,43 @@ mod tests {
     #[test]
     fn a_vendor_that_is_not_on_the_list_is_unknown_and_has_nothing_open() {
         let listed = |vendor: u16| MAKERS.iter().any(|maker| maker.vendor == vendor);
-        let starts = MAKERS
-            .iter()
-            .flat_map(|maker| maker.forms)
-            .flat_map(|form| {
-                let commands = form.asks.iter().chain(form.changes);
-                commands.map(|command| {
-                    let mut bytes = form.start.to_vec();
-                    bytes.resize(form.command_at, 0);
-                    bytes.extend(*command);
-                    bytes.resize(form.length, 0);
-                    Packet::new(form.kind, bytes)
-                })
-            });
-        let packets: Vec<Packet> = starts.collect();
+        let mut packets = of_the_forms();
+        let root = [&[0x11, 0, 0, 0, 0, 1][..], &[0; 14]].concat();
+        packets.push(Packet::named(0, Kind::Output, root));
         for vendor in 0..=u16::MAX {
             assert_eq!(is_known(vendor), listed(vendor));
-            let open = packets
-                .iter()
-                .any(|packet| effect(vendor, packet).is_some());
+            let mut rule = rule(vendor, None);
+            let open = packets.iter().any(|packet| rule.finish(packet).is_some());
             assert_eq!(open, listed(vendor), "{vendor:04x}");
+        }
+    }
+
+    #[test]
+    fn a_form_is_only_open_without_a_name_and_without_a_slot() {
+        for vendor in [0x1532, 0x1e71] {
+            let mut open = 0;
+            for packet in of_the_forms() {
+                open += usize::from(rule(vendor, None).finish(&packet).is_some());
+                assert_eq!(rule(vendor, Some(1)).finish(&packet), None);
+                let named = Packet::named(0, packet.kind(), packet.bytes().to_vec());
+                assert_eq!(rule(vendor, None).finish(&named), None);
+            }
+            assert!(open >= 5, "{vendor:04x}");
+        }
+    }
+
+    #[test]
+    fn what_comes_in_and_what_is_forgotten_changes_nothing_for_a_form() {
+        for vendor in [0x1532, 0x1e71] {
+            let mut used = rule(vendor, None);
+            for packet in of_the_forms() {
+                let fresh = rule(vendor, None).finish(&packet);
+                used.came_in(Some(&packet), packet.bytes());
+                used.came_in(None, &[0x11, 0xff, 0x00, 0x05]);
+                assert_eq!(used.finish(&packet), fresh);
+                used.forget();
+                assert_eq!(used.finish(&packet), fresh);
+            }
         }
     }
 

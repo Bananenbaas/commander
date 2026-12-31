@@ -1,32 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use super::{Form, Maker};
+use super::{Form, Forms, Maker};
 use crate::{Kind, Program};
 
 pub(super) const RAZER: Maker = Maker {
     vendor: 0x1532,
-    forms: &[Form {
-        kind: Kind::Feature,
-        length: 91,
-        start: &[0x00],
-        command_at: 7,
-        asks: &[
-            &[0x00, 0x81],
-            &[0x00, 0x84],
-            &[0x00, 0x85],
-            &[0x00, 0x86],
-            &[0x00, 0xc0],
-            &[0x03, 0x83],
-            &[0x04, 0x85],
-            &[0x04, 0x86],
-            &[0x07, 0x80],
-            &[0x07, 0x81],
-            &[0x07, 0x83],
-            &[0x07, 0x84],
-            &[0x0f, 0x84],
-        ],
-        changes: &[&[0x0f, 0x02, 0x00, 0x00, 0x08], &[0x0f, 0x03, 0x00, 0x00]],
-    }],
+    rule: |slot| Forms::rule(FORMS, slot),
     programs: &[(
         "razer-synapse",
         Program {
@@ -42,6 +21,30 @@ pub(super) const RAZER: Maker = Maker {
         },
     )],
 };
+
+pub(super) const FORMS: &[Form] = &[Form {
+    kind: Kind::Feature,
+    length: 91,
+    start: &[0x00],
+    command_at: 7,
+    asks: &[
+        &[0x00, 0x81],
+        &[0x00, 0x84],
+        &[0x00, 0x85],
+        &[0x00, 0x86],
+        &[0x00, 0xc0],
+        &[0x03, 0x83],
+        &[0x04, 0x85],
+        &[0x04, 0x86],
+        &[0x07, 0x80],
+        &[0x07, 0x81],
+        &[0x07, 0x83],
+        &[0x07, 0x84],
+        &[0x0f, 0x84],
+    ],
+    changes: &[&[0x0f, 0x02, 0x00, 0x00, 0x08], &[0x0f, 0x03, 0x00, 0x00]],
+}];
+
 #[cfg(test)]
 mod tests {
     use super::*;

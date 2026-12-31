@@ -69,12 +69,12 @@ impl Line {
         &mut self,
         packet: &Packet,
         course: Course,
-    ) -> Result<(), SendError> {
+    ) -> Result<Vec<Vec<u8>>, SendError> {
         self.may_go(packet, course)?;
         match packet.kind() {
-            Kind::Feature => Ok(()),
+            Kind::Feature => Ok(Vec::new()),
             Kind::Output if self.reports.input == 0 => Err(SendError::OtherLength),
-            Kind::Output => self.forget_old_inputs(course),
+            Kind::Output => self.old_inputs(course),
         }
     }
 
@@ -148,12 +148,13 @@ impl Line {
         self.go_on(course)
     }
 
-    fn forget_old_inputs(&mut self, course: Course) -> Result<(), SendError> {
+    fn old_inputs(&mut self, course: Course) -> Result<Vec<Vec<u8>>, SendError> {
+        let mut old = Vec::new();
         for _ in 0..=MOST_OLD_INPUTS {
             let read = self.input();
             match self.run(read, Instant::now(), course, &mut Handed::default()) {
-                Ok(_) => {}
-                Err(SendError::NoAnswer) => return Ok(()),
+                Ok(report) => old.push(report),
+                Err(SendError::NoAnswer) => return Ok(old),
                 Err(other) => return Err(other),
             }
         }
