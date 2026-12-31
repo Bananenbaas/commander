@@ -3,7 +3,6 @@
 package ownfiles
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -98,7 +97,7 @@ func (w *world) begins() {
 	w.disk.pause, w.disk.patience = time.Millisecond, 20*time.Millisecond
 	w.disk.between = func() { w.after("a note is ready") }
 	if w.noLinks {
-		w.disk.link = func(string, string) error { return errors.New("no links on this drive") }
+		w.disk.link = func(string, string) error { return noLinksHere }
 	}
 }
 

@@ -57,9 +57,10 @@ func TestADownloadThatIsReplacedIsNotPutInPlace(t *testing.T) {
 }
 
 func TestCommanderIsNeverMissingDuringAnUpdate(t *testing.T) {
-	looks, missing := 0, 0
+	looks, missing, installed := 0, 0, 0
 	for range 60 {
-		u, _ := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
+		u, f := newTestUpdater(t, "v0.1.0-beta.1", nil, nil)
+		was := missing
 		var over atomic.Bool
 		done := make(chan struct{})
 		go func() {
@@ -79,8 +80,16 @@ func TestCommanderIsNeverMissingDuringAnUpdate(t *testing.T) {
 		over.Store(true)
 		<-done
 		if err != nil {
-			t.Fatal(err)
+			t.Logf("this update was refused: %v", err)
+		} else {
+			installed++
 		}
+		if missing > was {
+			t.Log(strings.Join(f.logs, "\n"))
+		}
+	}
+	if installed < 30 {
+		t.Errorf("only %d updates of 60 went through", installed)
 	}
 	if missing > 0 {
 		t.Errorf("commander.exe was missing in %d of %d looks", missing, looks)

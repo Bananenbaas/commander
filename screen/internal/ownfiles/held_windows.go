@@ -85,7 +85,3 @@ func isUnknown(err error) bool {
 func isBusy(err error) bool {
 	return isAnyOf(err, windows.ERROR_ACCESS_DENIED, windows.ERROR_SHARING_VIOLATION, windows.ERROR_LOCK_VIOLATION)
 }
-
-func isTaken(err error) bool {
-	return isAnyOf(err, windows.ERROR_ALREADY_EXISTS, windows.ERROR_FILE_EXISTS)
-}

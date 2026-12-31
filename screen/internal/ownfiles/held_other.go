@@ -6,7 +6,6 @@ package ownfiles
 
 import (
 	"errors"
-	"io/fs"
 	"os"
 	"syscall"
 )
@@ -31,4 +30,6 @@ func deleteFile(h *Held) error { return os.Remove(h.path) }
 
 func isBusy(error) bool { return false }
 
-func isTaken(err error) bool { return errors.Is(err, fs.ErrExist) }
+func isUnknown(err error) bool {
+	return errors.Is(err, syscall.EPERM) || errors.Is(err, syscall.ENOTSUP) || errors.Is(err, syscall.ENOSYS)
+}

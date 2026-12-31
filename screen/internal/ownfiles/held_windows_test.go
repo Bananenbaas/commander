@@ -10,12 +10,15 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"golang.org/x/sys/windows"
 )
+
+var noLinksHere error = windows.ERROR_INVALID_FUNCTION
 
 const pretendEnv = "COMMANDER_OWNFILES_PRETEND"
 
@@ -295,28 +298,31 @@ func TestTheLockEndsWithTheProgramThatHasIt(t *testing.T) {
 	}
 }
 
-func TestAWindowsThatDoesNotReplaceAProgramWithTwoNames(t *testing.T) {
-	w := newDisk(t)
-	w.disk.replace = func(h *Held, to string) error {
-		if w.exists(exeName) {
-			return &os.LinkError{Op: "rename", Old: h.Path(), New: to, Err: windows.ERROR_ACCESS_DENIED}
+func TestARefusalNeverLeavesAMomentWithoutTheProgram(t *testing.T) {
+	refused := func(from, to string) error {
+		return &os.LinkError{Op: "refused", Old: from, New: to, Err: windows.ERROR_ACCESS_DENIED}
+	}
+	for name, breaks := range map[string]func(d *Disk){
+		"the second name": func(d *Disk) { d.link = refused },
+		"a broken drive":  func(d *Disk) { d.link = func(string, string) error { return windows.ERROR_IO_DEVICE } },
+		"the replacement": func(d *Disk) { d.replace = func(h *Held, to string) error { return refused(h.Path(), to) } },
+		"too many names":  func(d *Disk) { d.link = func(string, string) error { return windows.ERROR_TOO_MANY_LINKS } },
+	} {
+		w := newDisk(t)
+		breaks(w.disk)
+		w.put(exeName+".new-6", "new")
+		in, err := Hold(w.at(exeName+".new-6"), newSum)
+		if err != nil {
+			t.Fatal(err)
 		}
-		return h.move(to, true)
+		if err := w.disk.Swap(Journal{Old: exeName + ".old-5", New: exeName + ".new-6", NewSum: newSum}, in); err == nil {
+			t.Errorf("%s: the swap went on", name)
+		}
+		w.check(false)
+		for _, what := range append(w.missing, w.trace...) {
+			if strings.HasPrefix(what, exeName+" became") {
+				t.Errorf("%s: %s", name, what)
+			}
+		}
 	}
-	w.put(exeName+".new-6", "new")
-	in, err := Hold(w.at(exeName+".new-6"), newSum)
-	if err == nil {
-		err = w.disk.Swap(Journal{Old: exeName + ".old-5", New: exeName + ".new-6", NewSum: newSum}, in)
-	}
-	w.disk.LetGo()
-	if err != nil || w.text(exeName) != "new" || w.text(exeName+".old-5") != "old" {
-		t.Fatalf("%v, and there is %s", err, w.names())
-	}
-	w.run(Start)
-	if then := w.run(Start); then != StartOld {
-		t.Errorf("the second start: %s", then)
-	}
-	w.disk.LetGo()
-	w.run(Start)
-	w.check(false)
 }

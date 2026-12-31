@@ -5,6 +5,7 @@ package ownfiles
 import (
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"os"
 	"strings"
 	"testing"
@@ -49,7 +50,7 @@ func TestAHeldFileTakesOnlyAFreeName(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer h.Close()
-	if err := h.MoveToFree(w.at(exeName)); !isTaken(err) || w.text(exeName) != "old" || h.Path() != w.at("a") {
+	if err := h.MoveToFree(w.at(exeName)); !errors.Is(err, fs.ErrExist) || w.text(exeName) != "old" || h.Path() != w.at("a") {
 		t.Errorf("onto a taken name: %v, and it holds %q", err, w.text(exeName))
 	}
 	if err := h.MoveToFree(w.at("b")); err != nil || w.exists("a") || !w.exists("b") {

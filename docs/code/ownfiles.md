@@ -24,9 +24,9 @@ file has a second name. So the running file gets `.old-<n>` as a hard link, and 
 takes the name `commander.exe` in one call. The way back is the same with the roles changed.
 Two renames, and also `ReplaceFileW`, leave a moment without `commander.exe`.
 
-A drive without hard links (FAT32, exFAT) gets two renames, and that moment stays. That
-way is taken too when a link is refused for another reason than a file in use, or when Windows
-still refuses to replace the program after 5 s.
+A drive that says it has no hard links (FAT32, exFAT) gets two renames, and that moment stays.
+After any other refusal the update stops, and the old program stays as it was. A file in use is
+tried again for 5 s first. Two renames could still work then, but not without that moment.
 
 ## The note
 

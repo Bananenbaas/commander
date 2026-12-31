@@ -244,24 +244,10 @@ func (d *Disk) do(steps []Step) error {
 			continue
 		}
 		err = fmt.Errorf("%s %s: %w", s.Do, s.From, err)
-		if i > 0 {
-			err = errors.Join(err, d.takeBack(steps[i-1], isBusy(err)))
+		if i > 0 && steps[i-1].Do == Aside {
+			err = errors.Join(err, os.Rename(d.at(steps[i-1].To), d.Exe))
 		}
 		return err
-	}
-	return nil
-}
-
-func (d *Disk) takeBack(s Step, isRefused bool) error {
-	switch {
-	case s.Do == Aside:
-		return os.Rename(d.at(s.To), d.Exe)
-	case s.Do == Link && isRefused:
-		if err := removed(os.Remove(d.at(s.To))); err != nil {
-			return err
-		}
-		d.Logf("a program with two names isn't replaced here either")
-		return errNoLinks
 	}
 	return nil
 }
@@ -275,7 +261,7 @@ func (d *Disk) step(s Step) error {
 		d.Logf("noted about the update: %s", s.Journal.State)
 	case Link:
 		if err := d.patiently(func() error { return d.link(d.at(s.From), d.at(s.To)) }); err != nil {
-			if isBusy(err) || isTaken(err) {
+			if !isUnknown(err) {
 				return err
 			}
 			d.Logf("%s gets no second name: %v", s.From, err)
