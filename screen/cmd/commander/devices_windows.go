@@ -42,7 +42,8 @@ func (c *commanderRun) followLead() {
 }
 
 func (c *commanderRun) makeService() {
-	deps := controlDeps(c.updCtx, c.exe, c.dir, c.upd, c.sup, c.served, c.reg, c.plugins, c.sw, c.bat, c.logf)
+	c.makeGuests()
+	deps := controlDeps(c.updCtx, c.exe, c.dir, c.upd, c.sup, c.served, c.reg, pausesBoth{c.reg, c.guests}, c.plugins, c.sw, c.bat, c.logf)
 	c.deviceUpdates = newDeviceUpdates(c)
 	c.upd.deviceSettingsChanged = c.deviceUpdates.Wake
 	deps.DeviceUpdates = c.deviceUpdates
@@ -51,6 +52,8 @@ func (c *commanderRun) makeService() {
 	deps.Stopping = c.updCtx
 	deps.Updated = c.parsed.updatedFrom != ""
 	deps.LogErr = c.logErr
+	deps.MissingFile = c.guests.Missing
+	deps.FetchFile = fetchFor(c.updCtx, c.second.Fetch, c.guests.FileIsThere, c.logf)
 	c.svc = control.New(deps)
 	c.upd.setOnOffer(c.svc.UpdateFound)
 }
@@ -61,6 +64,7 @@ func (c *commanderRun) startModules() {
 	c.reader = &battery.Reader{Devices: c.reg.Batteries(), OnChange: c.levelsRead, Logf: c.logf}
 	c.bat.setLevels(c.reader.States())
 	c.reg.OnSwitch(func() {
+		c.guests.Switched()
 		c.reader.SetDevices(c.reg.Batteries())
 		c.deviceUpdates.Wake()
 		c.svc.ModulesChanged()
@@ -68,6 +72,7 @@ func (c *commanderRun) startModules() {
 	c.reader.SetDevices(c.reg.Batteries())
 	c.reg.OnRename(c.bat.renamed)
 	c.reg.OnOrder(func() { c.reader.SetDevices(c.reg.Batteries()) })
+	c.guests.Begin()
 }
 
 func (c *commanderRun) levelsRead(levels []battery.State) {

@@ -4,7 +4,7 @@ A unit is a device that Commander only knows as data: a name, a maker, a kind,
 `read` or `write`, and parts. The first part is lighting, with zones and effects.
 `layout.Unit` is the description, `unit.Link` is what sends to the device, and this
 package turns the two into an ordinary device module. No device id, maker, or product
-name is in this code, and nothing in `cmd/commander` makes a `unit.Devices` yet.
+name is in this code. [`guestdevices`](guestdevices.md) has the only `unit.Devices` and the only link.
 
 "Unit" is a word for the code. It's in no text that users see.
 

@@ -13,6 +13,7 @@ import (
 	"golang.org/x/sys/windows"
 
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
+	"github.com/Bananenbaas/commander/screen/internal/guestdevices"
 	"github.com/Bananenbaas/commander/screen/internal/ownfiles"
 	"github.com/Bananenbaas/commander/screen/internal/secondfile"
 )
@@ -37,9 +38,13 @@ func newStartBench(t *testing.T) *startBench {
 	return b
 }
 
+func noGuests() *guestdevices.Devices {
+	return guestdevices.New(guestdevices.Options{Program: func() (string, string, bool) { return "", "", false }})
+}
+
 func (b *startBench) start(t *testing.T, ctx context.Context, parsed startArgs) *commanderRun {
 	t.Helper()
-	c := &commanderRun{exe: b.exe, parsed: parsed, logf: t.Logf, updCtx: ctx, upd: &updater{logf: t.Logf, notify: b.notify}}
+	c := &commanderRun{exe: b.exe, parsed: parsed, logf: t.Logf, updCtx: ctx, upd: &updater{logf: t.Logf, notify: b.notify}, guests: noGuests()}
 	c.second = newSecondFile(b.exe, b.github.client, c.upd, t.Logf)
 	_, b.isBack = c.lookAtUpdate()
 	defer c.own.release()

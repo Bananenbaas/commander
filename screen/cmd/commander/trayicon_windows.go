@@ -64,8 +64,13 @@ func (c *commanderRun) showTray() (code int, ended bool) {
 			c.reader.Changed()
 			c.reg.DevicesChanged()
 			c.svc.DevicesChanged()
+			c.guests.PluggedChanged()
 		},
-		OnResume:     c.reg.Resumed,
+		OnSuspend: c.guests.Sleep,
+		OnResume: func() {
+			c.reg.Resumed()
+			c.guests.Wake()
+		},
 		OnEndSession: c.endSession,
 	})
 	if err != nil {

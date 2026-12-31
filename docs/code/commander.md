@@ -5,14 +5,19 @@ The start and the stop (`order_test.go` keeps their order)
 - `commanderRun`: only `Serve` calls `onState`, and its calls never overlap, so `prev` needs no lock. `tr` and `svc` must be set before `Serve` starts.
 - `onState`: a panic there is logged and the update dropped. It can run on the loop's goroutine, where ending the process would skip the clean stop.
 - `crash`: is for the goroutine of `Serve`, which has stopped the loop and given back the locks before a panic gets there.
-- `showTray`: when the tray can't be shown, `sup.End` comes before `reg.Stop`. The supervisor never served, and the KB7's module would wait for an answer to its switch.
+- `showTray`: when the tray can't be shown, `sup.End` comes before `stopDevices`. The supervisor never served, and the KB7's module would wait for an answer to its switch.
 - `stopDevices`: gives back the locks only when every device has stopped. Otherwise they stay until Windows closes them with the process, so another Commander can't use a device beside this one.
+- `stopTogether`: asks the device modules and the second program ([`guestdevices`](guestdevices.md)) to stop at the same moment, so the modules get the same 5 s as without it. The program gets 8 s, and the whole takes at most 10 s. When a module didn't stop but the program is gone, the modules are asked once more, for 1 s: a device of the program that hung is free by then. Yes means that Windows says the program has ended. A change of the folder uses the same, through `pausesBoth`.
+- `makeGuests`: comes before `control.New`, so nothing is written to the window's functions while somebody reads them. `Begin` comes last in `startModules`, after the devices have started and somebody hears of a switch. Without a second file in this build it does nothing.
+- `fetchFor`: takes the context of the whole run. With the one of the window, closing it would break off the download.
 - `stop`: the new Commander after an update starts only once the icon is gone. It waits up to `lockWait` for the locks, which are free by then unless a device didn't stop.
 - `handoverOf`: when a device doesn't stop, the plugins and the locks are left alone. Taking the locks again would wait for the supervisor, which can be waiting for the KB7. When the locks can't be taken again, the devices stay paused and the plugins closed, because another Commander can be using them. The user can try the change again, which takes the locks again if it fails, or quit Commander: neither needs the locks.
 - `pressedKeys`: the one `action.Keys` of the program, for the KB7's loop and for every module. `commanderRun.starts` is the one launcher in the same way.
 - `portableHome`: isn't the configuration folder itself, because `settings.toml` there is the folder's own file, which names the default profile.
 
 The tray
+
+- `OnSuspend`: tells the second program that the PC sleeps, on the tray's thread, and takes at most 1.5 s. On a wake the modules hear it first, and then the program, which doesn't wait.
 
 - `outcomeBalloons`: a loop that has just started is recognized by a `Run` of `{Profile: -1}` without `Waiting`. Only the supervisor reports that.
 - `openFailureText`: the shell reports "file not found" also for a file that is there but has no program to open it, so the text says "missing" only after a look at the disk.
