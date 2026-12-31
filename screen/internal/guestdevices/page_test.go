@@ -16,6 +16,16 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/module"
 )
 
+func serviceOf(t *testing.T, r *rig) *control.Service {
+	t.Helper()
+	return control.New(control.Deps{
+		Dir: r.dir, Modules: r.reg, Logf: r.logf, Load: layout.Load, MissingFile: r.d.Missing,
+		Autostart: func() (bool, error) { return false, nil }, CheckUpdates: func() (bool, error) { return false, nil },
+		Theme: func() (string, error) { return "", nil }, Offered: func() (string, string, bool) { return "", "", false },
+		DefaultsInfo: func() (defaults.Info, bool, error) { return defaults.Info{}, false, nil },
+	})
+}
+
 func entryOf(t *testing.T, s *control.Service) (entry, page map[string]any) {
 	t.Helper()
 	got, err := s.Handle(context.Background(), "state", nil)
@@ -63,12 +73,7 @@ func TestWhatThePageSaysOfEachState(t *testing.T) {
 	}
 	r := newRig(t)
 	r.p.Close()
-	s := control.New(control.Deps{
-		Dir: r.dir, Modules: r.reg, Logf: r.logf, Load: layout.Load,
-		Autostart: func() (bool, error) { return false, nil }, CheckUpdates: func() (bool, error) { return false, nil },
-		Theme: func() (string, error) { return "", nil }, Offered: func() (string, string, bool) { return "", "", false },
-		DefaultsInfo: func() (defaults.Info, bool, error) { return defaults.Info{}, false, nil },
-	})
+	s := serviceOf(t, r)
 	t.Cleanup(s.Close)
 	r.reg.Start(context.Background(), r.host)
 	t.Cleanup(func() { r.reg.Stop(module.StopWait) })

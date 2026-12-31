@@ -53,19 +53,60 @@ func TestARememberedDeviceHasItsRowBeforeAnythingRuns(t *testing.T) {
 	onRig(t, func(r *rig) {
 		r.put("devices/razer-keyboard/settings.toml", "[device]\nmaker = \"Razer\"\nname = \"Toy keyboard\"\nkind = \"keyboard\"\naccess = \"write\"\n\n[[device.part]]\npart = \"lighting\"\nv = 1\nscope = \"profile\"\n\n[[device.part.zone]]\nid = \"keys\"\nlabel = \"Keys\"\n\n[[device.part.effect]]\nid = \"color\"\ncolors = 1\nbrightness = true\n\n[[device.part.effect]]\nid = \"off\"\n")
 		r.p.set(func() { r.p.noFile = true })
+		s := serviceOf(t, r)
+		defer s.Close()
 		r.begins()
+		for _, when := range []string{"at the start", "ten minutes later"} {
+			if entry, _ := entryOf(t, s); entry["status"] != "not connected" || entry["failed"] != nil || entry["missing"] != nil {
+				t.Errorf("%s: the page says %v", when, entry)
+			}
+			if r.p.started() != 0 || r.d.Missing() != "" || r.d.NeedsFile(context.Background()) {
+				t.Errorf("%s: %d starts, missing %q", when, r.p.started(), r.d.Missing())
+			}
+			time.Sleep(10 * time.Minute)
+		}
+		r.plugs(func() { r.p.plugsIn(theKeyboard) })
 		if len(r.reg.Modules()) != 1 || r.d.Missing() != "devices.exe" || r.changed == 0 {
 			t.Errorf("%+v, missing %q, told %d times", r.reg.Modules(), r.d.Missing(), r.changed)
 		}
 		if !r.d.NeedsFile(context.Background()) {
 			t.Error("it doesn't need its file")
 		}
+		r.plugs(func() { r.p.unplugs(theKeyboard) })
+		if entry, _ := entryOf(t, s); entry["status"] != "not connected" || entry["missing"] != nil || r.d.NeedsFile(context.Background()) {
+			t.Errorf("just unplugged: the page says %v", entry)
+		}
+		r.plugs(func() { r.p.plugsIn(theKeyboard) })
+		if entry, _ := entryOf(t, s); entry["status"] != "error" || entry["missing"] != "devices.exe" || !r.d.NeedsFile(context.Background()) {
+			t.Errorf("plugged in again: the page says %v", entry)
+		}
 		r.p.set(func() { r.p.noFile = false })
-		r.p.plugsIn(theKeyboard)
 		began := time.Now()
 		r.d.FileIsThere(context.Background())
 		if r.d.Missing() != "" || !r.status(keyboardID).Ready() || time.Since(began) != 0 {
 			t.Errorf("missing %q, %+v, after %v", r.d.Missing(), r.status(keyboardID), time.Since(began))
+		}
+	})
+}
+
+func TestARememberedDeviceIsLitWhenTheFirstLookHangs(t *testing.T) {
+	onRig(t, func(r *rig) {
+		r.light(keyboardID, desktop, "#FF0000")
+		r.remembers(theKeyboard)
+		r.p.plugsIn(theKeyboard)
+		r.slowUSB = time.Hour
+		r.begins()
+		time.Sleep(lookWait)
+		r.wants("the look hangs", keyboardID, red)
+		if !r.status(keyboardID).Ready() || !r.d.NeedsFile(context.Background()) || r.looks != 1 {
+			t.Errorf("%+v, %d looks", r.status(keyboardID), r.looks)
+		}
+		r.mu.Lock()
+		r.slowUSB = 0
+		r.mu.Unlock()
+		time.Sleep(time.Hour)
+		if !r.status(keyboardID).Ready() || r.p.started() != 1 || r.looks != 2 {
+			t.Errorf("after the late answer: %+v, %d looks, %d starts", r.status(keyboardID), r.looks, r.p.started())
 		}
 	})
 }

@@ -17,9 +17,13 @@ const (
 	changeWait  = 500 * time.Millisecond
 	changeMost  = 5 * time.Second
 	changeAgain = 3 * time.Second
+	lookAgain   = time.Minute
+	lookWait    = 10 * time.Second
 	listWait    = 5 * time.Second
 	idleWait    = time.Minute
 )
+
+var errLate = fmt.Errorf("no answer within %v", lookWait)
 
 type owned struct {
 	on, isKnown bool
@@ -55,6 +59,8 @@ type core struct {
 	firstOf   time.Time
 	lookAt    time.Time
 	lookLater time.Time
+	lookRetry time.Time
+	lookLate  time.Time
 
 	listing  bool
 	listNext bool
@@ -97,7 +103,7 @@ func (c *core) next() time.Time {
 	if c.stopped {
 		return first
 	}
-	for _, at := range []time.Time{c.idleAt, c.lookAt, c.lookLater, c.listAt} {
+	for _, at := range []time.Time{c.idleAt, c.lookAt, c.lookLater, c.lookRetry, c.lookLate, c.listAt} {
 		if !at.IsZero() && (first.IsZero() || at.Before(first)) {
 			first = at
 		}
@@ -122,7 +128,7 @@ func (c *core) handle(what happened) {
 	case pluggedChanged:
 		c.changes()
 	case plugged:
-		c.sees(w)
+		c.looked(w)
 	case switched:
 		c.switches(w.on)
 	case became:
@@ -162,11 +168,17 @@ func (c *core) begins(units []known) {
 }
 
 func (c *core) ticks() {
+	if c.isDue(&c.lookLate) {
+		c.sees(plugged{nil, errLate})
+	}
 	if c.isDue(&c.lookAt) {
 		c.firstOf = time.Time{}
 		c.looks()
 	}
 	if c.isDue(&c.lookLater) {
+		c.looks()
+	}
+	if c.isDue(&c.lookRetry) {
 		c.looks()
 	}
 	if c.isDue(&c.listAt) {
@@ -190,14 +202,24 @@ func (c *core) looks() {
 		c.lookNext = true
 		return
 	}
-	c.looking = true
+	c.looking, c.lookLate = true, c.now.Add(lookWait)
 	c.do(look{})
 }
 
+func (c *core) looked(w plugged) {
+	c.looking, c.lookLate = false, time.Time{}
+	c.sees(w)
+	if c.lookNext {
+		c.lookNext = false
+		c.looks()
+	}
+}
+
 func (c *core) sees(w plugged) {
-	c.looking = false
+	c.lookRetry = time.Time{}
 	before := c.plugged
 	if w.err != nil {
+		c.lookRetry = c.now.Add(lookAgain)
 		if !c.cantLook {
 			c.note("what is plugged in can't be listed: %v", w.err)
 		}
@@ -221,10 +243,6 @@ func (c *core) sees(w plugged) {
 		c.takesUnplugged()
 	}
 	c.lists()
-	if c.lookNext {
-		c.lookNext = false
-		c.looks()
-	}
 }
 
 func (c *core) switches(on map[string]bool) {
@@ -243,7 +261,7 @@ func (c *core) switches(on map[string]bool) {
 }
 
 func (c *core) triesAgain() {
-	if c.off && c.asked {
+	if c.off && c.asked && c.needs() != "" {
 		c.off = false
 		c.do(again{})
 	}
@@ -261,7 +279,9 @@ func (c *core) becomes(n guest.Now) {
 		c.listAt = time.Time{}
 		c.lists()
 	case c.off && (n.Cause == guest.CauseMissing || n.Cause == guest.CauseChanged):
-		c.misses(c.file)
+		if c.needs() != "" {
+			c.misses(c.file)
+		}
 	case c.off:
 		c.misses("")
 		c.losesAll()
@@ -369,7 +389,7 @@ func (c *core) ends() {
 
 func (c *core) needs() string {
 	for _, id := range slices.Sorted(maps.Keys(c.devices)) {
-		if d := c.devices[id]; d.on || !d.isKnown {
+		if d := c.devices[id]; (d.on || !d.isKnown) && c.canBeThere(id) {
 			return id + " is on"
 		}
 	}
@@ -381,30 +401,37 @@ func (c *core) needs() string {
 	return ""
 }
 
+func (c *core) canBeThere(id string) bool {
+	for n := range c.plugged {
+		if n == unlisted || madeBy(id, device.Plugged{Vendor: n.vendor, Product: n.product}) {
+			return true
+		}
+	}
+	return false
+}
+
 func (c *core) settles() {
 	if !c.begun {
 		return
 	}
-	need := c.needs()
-	switch {
-	case need != "" && c.reason == "":
-		c.note("the program is needed: %s", need)
-	case need == "" && c.reason != "":
-		c.note("the program isn't needed anymore")
+	c.reason = c.needs()
+	if c.reason == "" {
+		c.misses("")
 	}
-	c.reason = need
-	wants := need != "" && !c.paused
+	wants := c.reason != "" && !c.paused
 	switch {
 	case c.asked && c.paused:
 		c.ends()
 	case wants && !c.asked && !c.ending:
 		c.asked = true
+		c.note("the program is needed: %s", c.reason)
 		c.do(start{})
 	case wants:
 		c.idleAt = time.Time{}
 	case c.asked && c.idleAt.IsZero():
 		c.idleAt = c.now.Add(idleWait)
 	case c.asked && !c.idleAt.After(c.now):
+		c.note("the program isn't needed anymore")
 		c.ends()
 	}
 	if !wants || c.off {

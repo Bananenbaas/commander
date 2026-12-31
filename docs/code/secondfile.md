@@ -18,7 +18,8 @@ release without the text, or with one of another form, acts the same and logs it
 | `ByItself(ctx, isUpdated, isNeeded)` | one `Fetch` per run, only right after an update and only when a device needs the file |
 
 In `cmd/commander` it is `commanderRun.second`. Whether a device needs the file is
-`guestdevices.NeedsFile`: a device that comes as data is on, or a USB device of a known maker is plugged in.
+`guestdevices.NeedsFile`: a USB device of a known maker is plugged in, and it is new or a device of that maker is on.
+With only remembered devices that are away, nothing is fetched by itself.
 After `Fetched`, `FileIsThere` starts the program and waits until it had its first list, so the window goes from
 "Downloading" to a device that works.
 
