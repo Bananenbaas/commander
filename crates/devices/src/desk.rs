@@ -11,9 +11,8 @@ use wire::{
 };
 
 use crate::job::{Do, Done, Job, Saving, Worker};
-use crate::maker::{Halt, Plugged, Until, Values, What};
+use crate::maker::{Halt, Plugged, SILENCE, Until, Values, What};
 
-const QUIET: Duration = Duration::from_secs(1);
 const LOOK_EVERY: Duration = Duration::from_secs(2);
 const LAST_TRY: Duration = Duration::from_secs(30);
 const TRIES: [Duration; 3] = [LOOK_EVERY, Duration::from_secs(10), LAST_TRY];
@@ -489,7 +488,7 @@ impl Desk {
                 since
             }
         };
-        let is_quiet = |since: Instant| now.saturating_duration_since(since) >= QUIET;
+        let is_quiet = |since: Instant| now.saturating_duration_since(since) >= SILENCE;
         let late = self.state == State::Opening && self.wants_to_work();
         if late && waits_since.is_some_and(is_quiet) {
             self.is_not_open();

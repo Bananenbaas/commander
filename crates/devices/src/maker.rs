@@ -11,6 +11,8 @@ use wire::{Fail, Found, Outcome, PartNow, Press, Reason, Use, Wanted};
 
 use crate::router::Incoming;
 
+pub const SILENCE: Duration = Duration::from_secs(1);
+
 pub trait Maker: Send + Sync {
     fn name(&self) -> &'static str;
 
@@ -23,6 +25,10 @@ pub trait Plugged: Send + Sync {
     fn takes(&self, wanted: &Wanted) -> Result<(), Fail>;
 
     fn save_takes(&self) -> Option<Duration>;
+
+    fn silence(&self) -> Duration {
+        SILENCE
+    }
 
     fn collections(&self) -> &[Collection];
 

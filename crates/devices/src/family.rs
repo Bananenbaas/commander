@@ -7,8 +7,8 @@ use family::{Brand, Color, Group, Look, May, Models, NoSession, Session, Tell, T
 use hid::{Failure, InUse, Lease, NotOpened, SendError, Stop, of_the_maker};
 use model::{Collection, Description, Shape, UsbId, WrongFile};
 use wire::{
-    Access, Code, Effect, EffectName, Fail, Found, Kind, Outcome, Part, PartWanted, Reason, Scope,
-    Software, Wanted, Zone, ZoneWanted,
+    Access, Code, Effect, EffectName, Fail, Found, Kind, Outcome, Part, PartNow, PartWanted,
+    Reason, Scope, Software, Wanted, Zone, ZoneWanted,
 };
 
 use crate::maker::{Device, Halt, Life, Maker, Plugged, Until, Values, What};
@@ -29,6 +29,7 @@ struct OnePlugged<F: Brand> {
 #[derive(Default)]
 struct Known {
     firmware: Option<String>,
+    connected: Option<Vec<String>>,
     no_changes: Option<Reason>,
     no: Option<Halt>,
 }
@@ -145,6 +146,10 @@ impl<F: Brand> Plugged for OnePlugged<F> {
         None
     }
 
+    fn silence(&self) -> Duration {
+        F::SILENCE
+    }
+
     fn collections(&self) -> &[Collection] {
         &self.model.collections
     }
@@ -204,11 +209,13 @@ impl<F: Brand> OneDevice<F> {
         if !self.lights && self.known().firmware.is_some() {
             return Ok(May::Read(session));
         }
-        let firmware = session.firmware().map_err(while_reading::<F>)?;
+        let firmware = session.begin().map_err(while_reading::<F>)?;
+        let connected = session.connected();
         let may = session.unlock();
         let only_read = self.lights && matches!(may, May::Read(_));
         let mut known = self.known();
         known.firmware = Some(firmware);
+        known.connected = connected;
         known.no_changes = only_read.then_some(Reason::Firmware {});
         drop(known);
         Ok(may)
@@ -258,9 +265,11 @@ impl<F: Brand> Device for OneDevice<F> {
 
     fn values(&self) -> Values {
         let known = self.known();
+        let connected = known.connected.clone().filter(|_| self.lights);
+        let lighting = connected.map(|zones| PartNow::Lighting { zones });
         Values {
             firmware: known.firmware.clone(),
-            parts: Vec::new(),
+            parts: lighting.into_iter().collect(),
             no_changes: known.no_changes.clone(),
         }
     }

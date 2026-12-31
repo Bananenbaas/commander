@@ -14,7 +14,6 @@ use crate::program::Ended;
 
 pub const LONGEST_WRITE: Duration = Duration::from_secs(180);
 const LEAST_TOLD_OF_A_WRITE: Duration = Duration::from_secs(3);
-const QUIET: Duration = Duration::from_secs(1);
 
 pub enum Do {
     Say(Message),
@@ -108,6 +107,7 @@ pub struct Worker {
     pub ended_at: Option<Instant>,
     doing: Option<Doing>,
     beats: Arc<AtomicUsize>,
+    silence: Duration,
 }
 
 struct Doing {
@@ -131,6 +131,7 @@ impl Worker {
             doing: None,
             ended_at: None,
             beats: start.beats.clone(),
+            silence: start.plugged.silence(),
         }
     }
 
@@ -232,6 +233,6 @@ impl Worker {
             doing.beats = beats;
             doing.heard_at = now;
         }
-        !writes && now.saturating_duration_since(doing.heard_at) >= QUIET
+        !writes && now.saturating_duration_since(doing.heard_at) >= self.silence
     }
 }

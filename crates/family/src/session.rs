@@ -83,7 +83,12 @@ impl<F: Brand> Session<F, ReadOnly> {
     }
 
     pub fn unlock(self) -> May<F> {
-        let Some(firmware) = self.known_firmware() else {
+        let is_known = |(asked, _): (F::Question, Packet)| {
+            let mut answers = self.answers.iter();
+            answers.any(|(question, read)| *question == asked && read.is_ok())
+        };
+        let firmware = self.known_firmware();
+        let Some(firmware) = firmware.filter(|_| self.needed().all(is_known)) else {
             return May::Read(self);
         };
         match self.port.unlock(&firmware) {
@@ -121,6 +126,24 @@ impl<F: Brand, M> Session<F, M> {
             firmware.ok_or(F::NO_FIRMWARE)
         });
         firmware.map_err(|no| self.end(Trouble::Answer(no)))
+    }
+
+    pub fn begin(&mut self) -> Result<String, Trouble<F::Wrong>> {
+        let firmware = self.firmware()?;
+        for (question, packet) in self.needed() {
+            let read = self.ask(question, &packet)?;
+            read.map_err(|no| self.end(Trouble::Answer(no)))?;
+        }
+        Ok(firmware)
+    }
+
+    fn needed(&self) -> impl Iterator<Item = (F::Question, Packet)> + use<F, M> {
+        let all = self.questions().into_iter();
+        all.filter(|(question, _)| F::is_needed(*question))
+    }
+
+    pub fn connected(&self) -> Option<Vec<String>> {
+        F::connected(self.port.model().description(), &self.answers)
     }
 
     pub fn information(&mut self) -> Result<(), Trouble<F::Wrong>> {
@@ -224,6 +247,7 @@ impl<F: Brand, M> Session<F, M> {
             tell: &self.tell,
             packet,
             handed: self.port.handed(),
+            private: F::PRIVATE,
         };
         let (answer, read) = heard.inspect_err(|error| sent.failed(error))?;
         sent.answered(answer.bytes(), read.as_ref().err());
@@ -235,7 +259,14 @@ impl<F: Brand> Session<F, ReadWrite> {
     pub fn show(&mut self, parts: &[(&str, Look)]) -> Result<(), Trouble<F::Wrong>> {
         self.still_good()?;
         let is_answered = F::answers_after_a_color(self.variant());
-        let packets = packets_of(self.port.model().description(), parts)?;
+        let there = self.connected();
+        let model = self.port.model().description();
+        let mut parts = named(model, parts)?;
+        parts.retain(|(zone, _)| there.as_ref().is_none_or(|all| all.contains(&zone.id)));
+        let packets = F::paint(model, &parts);
+        if packets.is_empty() {
+            return self.look();
+        }
         let tell = &self.tell;
         let sent = self.port.series(
             "colors",
@@ -259,6 +290,7 @@ impl<F: Brand> Session<F, ReadWrite> {
                         tell,
                         packet,
                         handed,
+                        private: F::PRIVATE,
                     };
                     match done.inspect_err(|error| sent.failed(error))? {
                         Some((answer, taken)) => accepted::<F>(&sent, &answer, taken)?,
@@ -282,13 +314,20 @@ pub fn packets_of<F: Brand>(
     model: &Description<F>,
     parts: &[(&str, Look)],
 ) -> Result<Vec<Packet>, Trouble<F::Wrong>> {
+    Ok(F::paint(model, &named(model, parts)?))
+}
+
+fn named<'a, F: Brand>(
+    model: &'a Description<F>,
+    parts: &[(&str, Look)],
+) -> Result<Vec<(&'a Zone, Color)>, Trouble<F::Wrong>> {
     let mut named: Vec<(&Zone, Color)> = Vec::new();
     for (id, look) in parts {
         let found = model.zones.iter().find(|zone| zone.id == *id);
         let zone = found.ok_or_else(|| Trouble::NoPart(id.to_string()))?;
         named.push((zone, look.color()));
     }
-    Ok(F::paint(model, &named))
+    Ok(named)
 }
 
 fn patiently<F: Brand, T>(

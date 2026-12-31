@@ -33,5 +33,5 @@ mod world_tests;
 
 pub use crate::family::FamilyMaker;
 pub use alone::{NotAlone, of_this_computer};
-pub use maker::{Device, Halt, Life, Maker, Plugged, Until, Values, What};
+pub use maker::{Device, Halt, Life, Maker, Plugged, SILENCE, Until, Values, What};
 pub use program::{Ended, Program, run};

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 use std::fmt::Debug;
+use std::ops::Range;
 use std::time::Duration;
 
 use hid::{Gate, Guarded, Pace, Packet};
@@ -8,7 +9,7 @@ use model::{Description, Family};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
-use crate::{Allowed, Firmware, Parts};
+use crate::{Allowed, Answered, Firmware, Parts};
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
@@ -54,6 +55,8 @@ pub trait Brand:
     const NAME: &'static str;
     const PACE: Pace;
     const PATIENCE: Duration;
+    const SILENCE: Duration = Duration::from_secs(1);
+    const PRIVATE: Range<usize> = 0..0;
     const NO_FIRMWARE: Self::Wrong;
     const FILES: &'static [(&'static str, &'static str)];
     const MAY_BE_SENT_COLORS: &'static [Allowed];
@@ -69,6 +72,14 @@ pub trait Brand:
     ) -> Result<Self::Reading, Self::Wrong>;
 
     fn firmware(reading: &Self::Reading) -> Option<&str>;
+
+    fn is_needed(_question: Self::Question) -> bool {
+        false
+    }
+
+    fn connected(_model: &Description<Self>, _answers: &[Answered<Self>]) -> Option<Vec<String>> {
+        None
+    }
 
     fn paint(model: &Description<Self>, parts: Parts) -> Vec<Packet>;
 

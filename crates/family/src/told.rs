@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+use std::ops::Range;
 use std::sync::Arc;
 use std::time::SystemTime;
 
@@ -39,6 +40,7 @@ pub(crate) struct Sent<'a, W> {
     pub tell: &'a Tell<W>,
     pub packet: &'a Packet,
     pub handed: Handed,
+    pub private: Range<usize>,
 }
 
 impl<W: Copy> Sent<'_, W> {
@@ -47,14 +49,15 @@ impl<W: Copy> Sent<'_, W> {
     }
 
     pub fn answered(&self, answer: &[u8], wrong: Option<&W>) {
-        let start = answer.iter().take(SHOWN_OF_A_WRONG_ANSWER);
+        let shown = answer.iter().enumerate();
+        let shown = shown.map(|(at, byte)| if self.private.contains(&at) { 0 } else { *byte });
         self.told(Ok(match wrong {
             Some(&why) => Heard::Wrong {
                 why,
-                start: start.copied().collect(),
+                start: shown.take(SHOWN_OF_A_WRONG_ANSWER).collect(),
                 length: answer.len(),
             },
-            None => Heard::Answer(answer.to_vec()),
+            None => Heard::Answer(shown.collect()),
         }));
     }
 

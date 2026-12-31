@@ -4,7 +4,7 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use devices::{Device, Halt, Life, Maker, Plugged, Values};
+use devices::{Device, Halt, Life, Maker, Plugged, SILENCE, Values};
 use hid::{Lease, Reports, Stop};
 use model::{Collection, UsbId};
 use sim::Pretend;
@@ -31,6 +31,7 @@ struct State {
     hangs: Vec<&'static str>,
     halts: VecDeque<(&'static str, Option<Halt>)>,
     life: Option<Life>,
+    silence: Option<Duration>,
 }
 
 struct Held {
@@ -54,6 +55,10 @@ impl Toy {
 
     pub fn hangs_in(&self, what: &'static str) {
         self.0.state().hangs.push(what);
+    }
+
+    pub fn may_be_silent(&self, time: Duration) {
+        self.0.state().silence = Some(time);
     }
 
     pub fn goes_on(&self) {
@@ -135,6 +140,10 @@ impl Plugged for Toy {
 
     fn save_takes(&self) -> Option<Duration> {
         Some(SAVE)
+    }
+
+    fn silence(&self) -> Duration {
+        self.0.state().silence.unwrap_or(SILENCE)
     }
 
     fn collections(&self) -> &[Collection] {
