@@ -30,7 +30,9 @@ One rule for every answer of a device, in `screen/internal/answer`:
 3. All other bytes are counted: "5 bytes left out". An answer that doesn't
    count is left out whole, with its size and the reason.
 4. Four or more letters and digits in a row where numbers belong are left out
-   too.
+   too. A line made from them says that it's left out, or isn't there. The answer
+   of an ASRock board still counts, so its old setting goes back even if a color
+   looks like text.
 
 The top of the report says what "left out" means. A new device can't skip the
 rule: a read that names no known bytes shows none. The tests give every reader
@@ -41,7 +43,7 @@ The table says what each part writes and hides.
 
 | Part | In the report | Left out |
 |---|---|---|
-| Every device | The name Windows gives it, its USB numbers and release, and what Windows lists for it | The device path and Windows' own serial number |
+| Every device | The name Windows gives it, its USB numbers and release, and what Windows lists for it | The device path, Windows' own serial number, and a serial number in the name |
 | The PC | Date, time, Windows version, motherboard model, the running programs from a fixed list, and how many devices weren't chosen | The names of the devices that weren't chosen, and any other program |
 | The tester | The answers as typed | The names of the user and the PC in them, paths, and serial numbers |
 | Logitech | The known bytes of the answers to the reads. Of a profile: the report rate, the DPI steps, the colors, the lighting and the kind of each button | The names of the profiles, the keys and media keys on the buttons, where a macro is stored, and the checksum |
@@ -63,10 +65,21 @@ the list of profiles when its checksum is wrong or when it names a sector the
 mouse doesn't have. The report gets a sector only after its checksum was right.
 The memory where macros are isn't read, because the directory doesn't list it.
 
-A typed answer keeps its useful words. A path becomes "(path left out)" and a
-number with "serial" or "S/N" in front of it, or one that looks like a serial
-number, becomes "(serial number left out)". The test doesn't ask again. The
-name of a device in the summary and the issue has neither.
+A typed answer keeps its useful words. The names of the user and the PC go
+first, then the paths, then the serial numbers, and only then is a long answer
+cut.
+
+- A path becomes "(path left out)". A path between quotes goes whole. One
+  without quotes ends at a known kind of file, such as `.txt`. Without that,
+  the rest of the line goes too, up to a character that can't be in a file
+  name: too much gone is better than a name that stays.
+- A number with "serial" or "S/N" in front of it, or one that looks like a
+  serial number, becomes "(serial number left out)". The groups with a digit
+  that follow it go too. "SN850X" stays, because it's a model.
+
+The test doesn't ask again. The name of a device in the summary and the issue
+has neither. The name Windows gives goes through the same filter. If nothing
+is left of it, the test asks for the brand and model.
 
 A Bluetooth device may have a name somebody chose. If Windows gives that
 name, the report shows it. Nobody has checked this on a Bluetooth device.
@@ -108,8 +121,12 @@ name, the report shows it. Nobody has checked this on a Bluetooth device.
   colors seen until then and says that it wasn't finished.
 - An NZXT controller counts as known only if its whole list came in. If not,
   the test asks which channels have something connected.
-- The test looks for "stop" and Ctrl+C before each packet of a color. The
-  packets that put the old lighting back still go out after that.
+- The test looks for "stop" and Ctrl+C before each packet of a color and before
+  each request of a read. The packets that put the old lighting back still go
+  out after that. A device whose reads ended that way counts as started, but not
+  finished.
+- If the second try on an NZXT channel ends halfway, the report still says what
+  the first try showed and that these colors come from the second.
 - The summary and the results by step say the same about a device that was
   only read: read, not read, not finished, or only what Windows lists.
 
@@ -120,6 +137,8 @@ name, the report shows it. Nobody has checked this on a Bluetooth device.
   plug it in again, and what the lights did. After no, or something else, it
   says to start Synapse.
 - After an ASRock board, the test asks if the old lighting is back.
+- Only a part that was sent a color gets its old setting back, or is named as
+  one that keeps the last test color.
 - Both answers are in the summary.
 
 ### Answers of a device

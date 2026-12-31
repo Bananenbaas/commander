@@ -19,6 +19,9 @@ What each kind of device is sent, and what is never sent, is in
 - Every answer goes through a rule of `internal/answer`: see
   [`answer.md`](answer.md). Nothing else may read a device; a test of that
   package looks for it.
+- `Access.Stop` is asked before each request. A new reader has to ask it too; a
+  test tries it on every example. After it said yes once, `Requests` gives only
+  `Stopped`, because lines made from half of the answers could be wrong.
 - `readers` has every kind of device this package reads, each with examples. The
   device test gives those examples answers full of text and looks for the text.
 - `RazerRule` is also the rule of the color test. `razerMeans` says per command
