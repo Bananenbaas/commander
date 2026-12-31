@@ -87,15 +87,18 @@ pub fn run(
     let (written, all_written) = channel::<()>();
 
     let (ends, breaks) = (to_router.clone(), to_router.clone());
+    let (heard, last_heard) = (out.heard.clone(), out.heard.clone());
     let writer = start(
         "writer",
         move || {
             let _written = written;
             if let Err(why) = outbox::write_all(&lines, output) {
+                heard.is_over();
                 let _ = ends.send(Incoming::End(Ended::Failed(why)));
             }
         },
         move |why| {
+            last_heard.is_over();
             let _ = breaks.send(Incoming::End(Ended::Failed(why)));
         },
     );

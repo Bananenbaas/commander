@@ -19,7 +19,11 @@ mod worker;
 #[cfg(test)]
 mod caller_tests;
 #[cfg(test)]
+mod hands_tests;
+#[cfg(test)]
 mod orders_tests;
+#[cfg(test)]
+mod rules_tests;
 #[cfg(test)]
 mod search_tests;
 #[cfg(test)]

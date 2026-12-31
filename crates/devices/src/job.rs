@@ -4,6 +4,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use hid::Connection;
 use model::UsbId;
 use wire::{Answer, Code, Fail, Message, Outcome, Saved, Use, Wanted};
 
@@ -32,6 +33,7 @@ pub struct Start {
     pub number: u64,
     pub usb: UsbId,
     pub of: Use,
+    pub connection: Connection,
     pub plugged: Arc<dyn Plugged>,
     pub beats: Arc<AtomicUsize>,
 }
@@ -71,11 +73,11 @@ impl Turn {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub fn begins(&self, now: Instant) -> bool {
+    pub fn begins(&self, clock: impl FnOnce() -> Instant) -> bool {
         let mut stage = self.stage();
         let begins = matches!(*stage, Stage::Waits);
         if begins {
-            *stage = Stage::Begun(now);
+            *stage = Stage::Begun(clock());
         }
         begins
     }
@@ -134,6 +136,10 @@ impl Worker {
 
     pub fn is_idle(&self) -> bool {
         self.doing.is_none() && self.ended_at.is_none()
+    }
+
+    pub fn is_at_work(&self) -> bool {
+        self.doing.is_some() && self.ended_at.is_none()
     }
 
     pub fn writes(&self) -> bool {

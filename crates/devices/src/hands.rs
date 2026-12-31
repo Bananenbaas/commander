@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, SyncSender, channel, sync_channel};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use hid::Devices;
 use wire::{Answer, Code, Count, Fail, Message, Outcome, Saved, Thread as Name, Use};
@@ -25,13 +25,13 @@ pub struct Hands {
     clock: Arc<Clock>,
     tick: Duration,
     to_self: SyncSender<Incoming>,
-    out: Outbox,
+    pub(crate) out: Outbox,
     devices: Option<Devices>,
-    threads: BTreeMap<u64, Thread>,
+    pub(crate) threads: BTreeMap<u64, Thread>,
     happened: VecDeque<Incoming>,
     claiming: Option<Sender<()>>,
     echo: Option<SyncSender<()>>,
-    leaves_since: Option<Instant>,
+    nobody_hears: bool,
 }
 
 impl Hands {
@@ -48,7 +48,7 @@ impl Hands {
             happened: VecDeque::new(),
             claiming: None,
             echo: None,
-            leaves_since: None,
+            nobody_hears: false,
         }
     }
 
@@ -78,26 +78,45 @@ impl Hands {
         }
     }
 
-    fn breaks_down(&mut self, inbox: &Receiver<Incoming>, why: String) -> Ended {
+    pub(crate) fn breaks_down(&mut self, inbox: &Receiver<Incoming>, why: String) -> Ended {
         let _ = self.out.send(&fault(Name::Router, &why));
         self.threads.values_mut().for_each(Thread::end);
-        let since = *self.leaves_since.get_or_insert_with(Instant::now);
-        while self.threads.values().any(|one| one.writes().is_some()) {
-            let left = LONGEST_WRITE.saturating_sub(since.elapsed());
+        while let Some(left) = self.time_for_the_writes() {
             match inbox.recv_timeout(left) {
                 Ok(Incoming::Done(number, done)) => self.tells_of_a_write(number, &done),
                 Ok(Incoming::Over(number, _)) => {
                     let unknown = self.threads.remove(&number).and_then(|one| one.writes());
                     self.says(unknown, Ok(Outcome::Unknown));
                 }
-                Ok(_) => {}
-                Err(_) => break,
+                Ok(_) | Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => break,
             }
         }
         for thread in std::mem::take(&mut self.threads).values() {
             self.says(thread.writes(), Ok(Outcome::Unknown));
         }
         Ended::Failed(why)
+    }
+
+    fn time_for_the_writes(&mut self) -> Option<Duration> {
+        let mut least = None;
+        let mut late = Vec::new();
+        for thread in self.threads.values_mut() {
+            let Some(since) = thread.writes_since() else {
+                continue;
+            };
+            let left = LONGEST_WRITE.saturating_sub(since.elapsed());
+            if left.is_zero() {
+                late.push(thread.writes());
+                thread.is_done();
+            } else {
+                least = Some(least.map_or(left, |least: Duration| least.min(left)));
+            }
+        }
+        for id in late {
+            self.says(id, Ok(Outcome::Unknown));
+        }
+        least
     }
 
     fn tells_of_a_write(&mut self, number: u64, done: &Done) {
@@ -144,13 +163,12 @@ impl Hands {
         todo.into_iter().find_map(|one| self.does(one))
     }
 
-    fn does(&mut self, one: Do) -> Option<Ended> {
+    pub(crate) fn does(&mut self, one: Do) -> Option<Ended> {
         match one {
             Do::Say(message) => {
                 if let Err(why) = self.out.send(&message)
-                    && self.leaves_since.is_none()
+                    && !std::mem::replace(&mut self.nobody_hears, true)
                 {
-                    self.leaves_since = Some(Instant::now());
                     let failed = Incoming::End(Ended::Failed(why));
                     self.happened.push_front(failed);
                 }
@@ -176,10 +194,7 @@ impl Hands {
                     self.happened.push_back(Incoming::NoPress);
                 }
             }
-            Do::Leave => {
-                self.leaves_since.get_or_insert_with(Instant::now);
-                self.claiming = None;
-            }
+            Do::Leave => self.claiming = None,
             Do::Quit(ended) => return Some(ended),
         }
         None
@@ -224,7 +239,8 @@ impl Hands {
             return;
         };
         let number = with.number;
-        match Thread::start(with, devices, self.clock.clone(), &self.to_self) {
+        let (clock, heard) = (self.clock.clone(), self.out.heard.clone());
+        match Thread::start(with, devices, clock, &self.to_self, heard) {
             Ok(thread) => drop(self.threads.insert(number, thread)),
             Err(why) => self.happened.push_back(Incoming::NotStarted(number, why)),
         }

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+mod closing;
+
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -44,6 +46,7 @@ pub struct Desk {
     rests: Option<Until>,
     failed: bool,
     look_at: Instant,
+    opening_since: Instant,
     tried_at: Instant,
     tries: usize,
     broke_at: Option<Instant>,
@@ -60,6 +63,15 @@ pub enum Before {
     Closed,
     NotOver,
     NeverClosed,
+}
+
+impl Before {
+    fn opening(self) -> State {
+        match self {
+            Self::Closed | Self::NotOver => State::Opening,
+            Self::NeverClosed => State::Silent,
+        }
+    }
 }
 
 pub enum Out {
@@ -84,7 +96,7 @@ impl Desk {
             worker: None,
             is_lost: false,
             plugged: plugged.clone(),
-            state: State::Opening,
+            state: before.opening(),
             reasons: Vec::new(),
             values: Values::default(),
             said: None,
@@ -104,6 +116,7 @@ impl Desk {
             rests: None,
             failed: false,
             look_at: now,
+            opening_since: now,
             tried_at: now,
             tries: 0,
             broke_at: None,
@@ -128,7 +141,8 @@ impl Desk {
     }
 
     fn wants_to_work(&self) -> bool {
-        let away = self.asleep || self.paused || self.leaving;
+        let never = self.before == Before::NeverClosed;
+        let away = self.asleep || self.paused || self.leaving || never;
         !(away || self.failed || self.is_lost || self.rests.is_some())
     }
 
@@ -147,7 +161,7 @@ impl Desk {
         if same && self.has_the_wanted() {
             return self.done(asked);
         }
-        if self.rests == Some(Until::OtherSettings) {
+        if self.rests == Some(Until::OtherSettings) && self.state == State::Refused {
             self.starts_anew(now);
         }
         let goes_on = matches!(self.state, State::Ready | State::Opening);
@@ -223,34 +237,6 @@ impl Desk {
         Fail::new(code, who.unwrap_or(why))
     }
 
-    pub fn release(&mut self, asked: Asked, now: Instant) {
-        self.until_closed.push(asked);
-        self.leave(now);
-    }
-
-    pub fn leave(&mut self, now: Instant) {
-        if !self.leaving {
-            self.leaving = true;
-            self.becomes(State::Stopping, Vec::new());
-            self.puts_down(now, &Fail::new(Code::Stopping, "the device is let go"));
-        }
-        self.settles();
-    }
-
-    pub fn pause(&mut self, asked: Asked, now: Instant) {
-        if self.leaving {
-            let fail = self.not_now();
-            return self.fail(asked, fail);
-        }
-        self.until_closed.push(asked);
-        if !self.paused {
-            self.paused = true;
-            self.becomes(State::Paused, Vec::new());
-            self.puts_down(now, &Fail::new(Code::NotAllowed, "the device is paused"));
-        }
-        self.settles();
-    }
-
     pub fn resume(&mut self, asked: Asked, now: Instant) {
         if self.leaving {
             let fail = self.not_now();
@@ -299,21 +285,14 @@ impl Desk {
 
     pub fn is_there_twice(&mut self, twice: bool, now: Instant) {
         let refused = self.state == State::Refused && self.reasons == [Reason::TwoAlike {}];
-        if twice && !refused && self.wants_to_work() {
+        let works = self.worker.as_ref().is_some_and(Worker::is_at_work);
+        if twice && (works || !refused) && self.wants_to_work() {
             self.closes(now);
             let what = What::Refused(vec![Reason::TwoAlike {}], Until::LookedAgain);
             let why = "a second one was plugged in".into();
             self.halts(Halt { what, why }, now);
         } else if !twice && refused && !self.asleep && !self.failed {
             self.starts_anew(now);
-        }
-    }
-
-    pub fn is_unplugged(&mut self, now: Instant) {
-        let gone = Fail::new(Code::NotConnected, "the device was unplugged");
-        self.puts_down(now, &gone);
-        for asked in std::mem::take(&mut self.until_closed) {
-            self.fail(asked, gone.clone());
         }
     }
 
@@ -331,59 +310,8 @@ impl Desk {
         self.rests = None;
         self.tries = 0;
         self.look_at = now;
-        self.becomes(State::Opening, Vec::new());
-    }
-
-    fn puts_down(&mut self, now: Instant, fail: &Fail) {
-        self.closes(now);
-        self.fail_all(fail);
-    }
-
-    fn is_not_open(&mut self) {
-        self.open = false;
-        self.has = None;
-        self.showing = None;
-        if let Some(older) = self.applying.take() {
-            if self.applies.is_some() {
-                self.done(older);
-            } else {
-                self.applies = Some(older);
-            }
-        }
-    }
-
-    fn closes(&mut self, now: Instant) {
-        self.is_not_open();
-        if let Some(worker) = &mut self.worker {
-            let (end, never) = worker.end(now);
-            self.out.push(Out::Do(end));
-            if let Some(never) = never {
-                self.saves.push_front(never);
-            }
-        }
-    }
-
-    fn settles(&mut self) {
-        if self.worker.is_some() || self.before == Before::NotOver {
-            return;
-        }
-        let closed = self.before == Before::Closed;
-        if self.leaving {
-            let state = if closed {
-                State::Closed
-            } else {
-                State::StillStopping
-            };
-            self.becomes(state, Vec::new());
-        }
-        self.tells();
-        for asked in std::mem::take(&mut self.until_closed) {
-            if closed {
-                self.done(asked);
-            } else {
-                self.fail(asked, Fail::new(Code::Failed, "the device can't be closed"));
-            }
-        }
+        self.opening_since = now;
+        self.becomes(self.before.opening(), Vec::new());
     }
 
     pub fn hears(&mut self, done: Done, now: Instant) {
@@ -391,6 +319,8 @@ impl Desk {
             return;
         };
         let ended = worker.ended_at.is_some();
+        let saved = worker.saves().map(|wanted| wanted.rev);
+        let tried = saved.or(self.showing).or(self.has);
         let mut stored = None;
         if let Some((answer, wrote)) = worker.finishes(&done) {
             self.out.push(Out::Answer(answer));
@@ -406,7 +336,13 @@ impl Desk {
             return;
         }
         if let Err(halt) = done.result {
-            return self.halts(halt, now);
+            let no = matches!(halt.what, What::Refused(_, Until::OtherSettings));
+            let wanted = self.wanted.as_ref().map(|wanted| wanted.rev);
+            return if no && wanted.is_some() && wanted != tried {
+                self.tries_the_wanted(&halt.why, tried, now);
+            } else {
+                self.halts(halt, now);
+            };
         }
         self.open = true;
         self.tries = 0;
@@ -418,6 +354,24 @@ impl Desk {
         let shown = [self.applying.take(), self.applies.take_if(|_| has)];
         for asked in shown.into_iter().flatten() {
             self.done(asked);
+        }
+    }
+
+    fn tries_the_wanted(&mut self, why: &str, tried: Option<Count>, now: Instant) {
+        let no = Fail::new(Code::Refused, why);
+        let refused = self.applying.take();
+        self.is_not_open();
+        self.starts_anew(now);
+        let state = self.state;
+        self.out.push(Out::Note(format!("{state} again: {why}")));
+        self.tells();
+        if let Some(asked) = refused {
+            self.fail(asked, no.clone());
+        }
+        if tried.is_none() {
+            for saving in std::mem::take(&mut self.saves) {
+                self.fail(saving.asked, no.clone());
+            }
         }
     }
 
@@ -467,15 +421,6 @@ impl Desk {
         }
     }
 
-    pub fn is_over(&mut self, broke: Option<&str>, before: Before, now: Instant) {
-        self.before = before;
-        let worker = self.worker.take();
-        if let (Some(why), Some(worker)) = (broke, worker) {
-            self.broke(why, worker, now);
-        }
-        self.settles();
-    }
-
     fn broke(&mut self, why: &str, mut worker: Worker, now: Instant) {
         let detail = why.chars().take(MOST_DETAIL).collect();
         let thread = Thread::Device;
@@ -496,11 +441,6 @@ impl Desk {
         }
     }
 
-    pub fn old_one_is_over(&mut self, before: Before) {
-        self.before = before;
-        self.settles();
-    }
-
     pub fn turn(&mut self, now: Instant) {
         self.minds_the_time(now);
         self.gives_work(now);
@@ -509,7 +449,7 @@ impl Desk {
 
     fn minds_the_time(&mut self, now: Instant) {
         let waits_since = match &mut self.worker {
-            None => Some(self.look_at),
+            None => Some(self.opening_since),
             Some(worker) => {
                 self.saves.extend(worker.calls_off_in_time(now));
                 let wrote = worker.breaks_off_in_time(now);

@@ -5,7 +5,8 @@ use std::ptr;
 use std::sync::OnceLock;
 
 use windows_sys::Win32::Devices::DeviceAndDriverInstallation::{
-    CM_Get_Device_Interface_List_SizeW, CM_Get_Device_Interface_ListW,
+    CM_Get_Device_IDW, CM_Get_Device_Interface_List_SizeW, CM_Get_Device_Interface_ListW,
+    CM_Get_Device_Interface_PropertyW, CM_Get_Parent, CM_Locate_DevNodeW,
 };
 use windows_sys::Win32::Devices::HumanInterfaceDevice::{
     HidD_FreePreparsedData, HidD_GetAttributes, HidD_GetPreparsedData, HidP_GetButtonCaps,
@@ -33,6 +34,10 @@ pub(super) struct Functions {
     pub value_caps: HidP_GetValueCaps,
     pub paths_size: CM_Get_Device_Interface_List_SizeW,
     pub paths: CM_Get_Device_Interface_ListW,
+    pub about: CM_Get_Device_Interface_PropertyW,
+    pub node: CM_Locate_DevNodeW,
+    pub parent: CM_Get_Parent,
+    pub name: CM_Get_Device_IDW,
 }
 
 macro_rules! function {
@@ -67,6 +72,10 @@ fn look_up() -> Result<Functions, Failure> {
         value_caps: function!(hid, HidP_GetValueCaps),
         paths_size: function!(cfgmgr, CM_Get_Device_Interface_List_SizeW),
         paths: function!(cfgmgr, CM_Get_Device_Interface_ListW),
+        about: function!(cfgmgr, CM_Get_Device_Interface_PropertyW),
+        node: function!(cfgmgr, CM_Locate_DevNodeW),
+        parent: function!(cfgmgr, CM_Get_Parent),
+        name: function!(cfgmgr, CM_Get_Device_IDW),
     })
 }
 

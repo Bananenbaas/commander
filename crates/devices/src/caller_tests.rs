@@ -48,6 +48,7 @@ impl Search {
         let of = hand.of;
         match hand.goes_on(number, &mut self.pc, &mut self.chance, self.now) {
             Step::Nothing => Ok(()),
+            Step::Opened(copy) => self.opened_its_own(number, copy),
             Step::Begins(what, saves) => {
                 self.tells(|| format!("-- {what} begins for {} in thread {number}", of.unit));
                 let away = self.asleep || self.ending.is_some();
@@ -97,7 +98,7 @@ impl Search {
             self.tells(|| format!("-> thread {number} did it: {:?}", done.result));
         }
         let hand = self.hands.get(&number);
-        let opened = hand.is_some_and(|hand| hand.opened);
+        let tried = hand.and_then(|hand| hand.tried);
         if let Some(rev) = hand.and_then(|hand| hand.wrote) {
             self.writes.get_mut(&rev).unwrap().told = true;
         }
@@ -106,14 +107,17 @@ impl Search {
             && let Some(known) = self.known(number)
         {
             match done.result.as_ref().map_err(|halt| &halt.what) {
-                Ok(_) => {
-                    (known.tries, known.tried_at) = (0, None);
-                    known.twice &= !opened;
-                }
+                Ok(_) => (known.tries, known.tried_at) = (0, None),
                 Err(What::Held(_)) => (known.tries, known.was_held) = (0, true),
-                Err(What::Refused(_, Until::OtherSettings | Until::PluggedInAgain)) => {
-                    known.tries = 9;
+                Err(What::Refused(_, Until::OtherSettings)) => {
+                    known.no_to = tried;
+                    if known.wanted == tried {
+                        known.tries = 9;
+                    } else {
+                        (known.tries, known.tried_at) = (0, None);
+                    }
                 }
+                Err(What::Refused(_, Until::PluggedInAgain)) => known.tries = 9,
                 Err(What::Refused(..) | What::Silent | What::Lost | What::Stopped) => {
                     known.tries += 1;
                 }
@@ -124,9 +128,10 @@ impl Search {
                 .result
                 .as_ref()
                 .is_err_and(|halt| halt.what == What::Lost)
-            && let Some(usb) = self.known(number).map(|known| known.usb)
+            && let Some(known) = self.known(number)
         {
-            self.lost.insert(usb, self.now);
+            let (usb, copy) = (known.usb, known.copy);
+            self.lost.insert(usb, (copy, self.now));
         }
         if let Incoming::Over(_, over) = &what {
             self.tells(|| format!("-> thread {number} is over: {over:?}"));
@@ -219,6 +224,9 @@ impl Search {
     }
 
     fn calls_something(&mut self) -> Check {
+        if self.chance.once_in(25) {
+            return self.calls_with_an_open_id();
+        }
         if !self.ready && !self.claims {
             let hello = Hello {
                 protocol: 1,
@@ -252,7 +260,6 @@ impl Search {
             }
             6..=8 => return self.wakes(),
             9..=11 => return self.calls(Order::DevicesChanged(nothing), None).map(drop),
-            12 if self.chance.once_in(3) => return self.calls_with_an_open_id(),
             _ => {}
         }
         let which = self.chance.at(self.units.len().max(1));
@@ -295,23 +302,6 @@ impl Search {
         Ok(())
     }
 
-    fn calls_with_an_open_id(&mut self) -> Check {
-        let waits = |name| ![CallName::Hello, CallName::Stop].contains(&name);
-        let open = self.calls.iter().find(|(_, asked)| waits(asked.name));
-        let Some((&id, _)) = open else {
-            return Ok(());
-        };
-        self.tells(|| format!("-> {id} again"));
-        self.same_id = Some(id);
-        let call = Call {
-            id: count(id),
-            of: None,
-            within: CallName::Ping.within(),
-            order: Order::Ping(Nothing {}),
-        };
-        self.happens(Some(Incoming::Line(Ok(Message::Call(call)), self.now)))
-    }
-
     pub fn uses(&mut self, unit: Unit) -> Check {
         let known = &self.units[&unit];
         let old = (
@@ -320,6 +310,7 @@ impl Search {
             known.paused,
             known.rev,
             known.wanted,
+            known.kept,
         );
         self.r#gen += 1;
         let (used, r#gen) = (known.used, self.r#gen);
@@ -333,6 +324,7 @@ impl Search {
         let known = self.units.get_mut(&unit).unwrap();
         (known.r#gen, known.used, known.paused) = (r#gen, true, false);
         (known.rev, known.wanted, known.said) = (None, None, None);
+        (known.kept, known.no_to) = (None, None);
         self.starts_anew(Some(unit));
         let of = Use {
             unit,
@@ -347,6 +339,7 @@ impl Search {
                 known.paused,
                 known.rev,
                 known.wanted,
+                known.kept,
             ) = old;
         }
         Ok(())
@@ -373,15 +366,26 @@ impl Search {
         if known.used && known.r#gen == of.r#gen.get() {
             known.wanted = before.max(Some(rev));
         }
-        self.calls(Order::Apply(wanted), Some(of)).map(drop)
+        let keeps = self.calls(Order::Apply(wanted), Some(of))?;
+        let known = self.units.get_mut(&of.unit).filter(|_| keeps);
+        if let Some(known) = known.filter(|known| known.used && known.r#gen == of.r#gen.get()) {
+            known.kept = known.kept.max(Some(rev));
+        }
+        Ok(())
     }
 
     pub fn wakes(&mut self) -> Check {
+        let slept = self.asleep;
         if self.ready {
             self.asleep = false;
         }
         self.starts_anew(None);
-        self.calls(Order::Wake(Nothing {}), None).map(drop)
+        for known in self.units.values_mut() {
+            known.nobody_since = self.now;
+        }
+        let done = self.calls(Order::Wake(Nothing {}), None)?;
+        self.asleep |= slept && !done;
+        Ok(())
     }
 
     pub fn passes(&mut self, ms: u64) -> Check {
@@ -462,7 +466,7 @@ impl Search {
         match self.listing.take() {
             Some(None) => {
                 let seen = self.pc.things.iter();
-                let seen = seen.map(|one| (one.usb, (one.there, one.connection)));
+                let seen = seen.map(|one| (one.usb, (one.there, one.connection, one.hides)));
                 self.listing = Some(Some((self.pc.list(), seen.collect())));
                 Ok(())
             }
@@ -485,9 +489,10 @@ impl Search {
                     known.asked_again = true;
                     known.twice = now.0 == [true, true];
                 }
-                self.lost.retain(|usb, _| seen[usb].0 != [false, false]);
+                self.lost.retain(|usb, (copy, _)| seen[usb].0[*copy]);
                 self.last_list = seen;
-                self.happens(Some(Incoming::Listed(Ok(all))))
+                self.happens(Some(Incoming::Listed(Ok(all))))?;
+                self.has_only_what_is_listed()
             }
             None => Ok(()),
         }
@@ -498,7 +503,7 @@ impl Search {
             return Ok(());
         }
         let which = self.chance.at(USBS.len());
-        let (what, copy) = (self.chance.below(8), self.chance.at(2));
+        let (what, copy) = (self.chance.below(10), self.chance.at(2));
         let thing = &mut self.pc.things[which];
         match what {
             0 | 1 => {
@@ -515,6 +520,7 @@ impl Search {
                 thing.held = Some(Reason::MakerSoftware { name });
             }
             5 | 6 => thing.held = None,
+            7 | 8 => thing.hides_or_shows_a_part(copy),
             _ => {
                 thing.plugs(0, true);
                 thing.plugs(1, false);
@@ -540,8 +546,12 @@ impl Search {
     }
 
     fn goes_away(&mut self) -> Check {
-        let kind = self.chance.below(5);
+        let kind = self.chance.below(6);
         self.tells(|| format!("-> the end, in way {kind}"));
+        if kind == 5 {
+            self.nobody_reads = true;
+            return Ok(());
+        }
         if kind == 0 {
             let stop = wire::Stop { why: Why::Quit };
             return self.calls(Order::Stop(stop), None).map(drop);
@@ -558,7 +568,7 @@ impl Search {
 
     pub fn goes_well(&mut self, seconds: usize) -> Check {
         for _ in 0..seconds {
-            for _ in 0..12 {
+            for _ in 0..20 {
                 let numbers: Vec<u64> = self.hands.keys().copied().collect();
                 for number in numbers {
                     if !self.over {

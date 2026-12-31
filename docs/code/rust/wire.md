@@ -61,9 +61,14 @@ cases, so a change to a message starts there.
 - **How many can wait.** At most 4 calls of one device, 4 of `sleep` and 4 of
   `devices_changed`. One more gets `busy`. The list for a `devices_changed` that was `busy`
   is still made. An `id` that is still open can't be used again: that is `bad_args`, and
-  the first call goes on.
+  the first call goes on. That counts for every call, also for `hello`, for a `stop`, which then
+  stops nothing, and for a line that is wrong in another way.
 - `gen` goes up at each `use`, and the first event that has one is the first
   `status`. `found` and `gone` have none.
+- **A unit is one device at one place.** When it is unplugged or moved to another port, it is
+  `gone`, also when it was paused or refused, and what is there then gets a `found` with a new
+  unit. Of two alike only one has a unit. When that one is unplugged, the other gets a new one, and
+  Commander has to send it its settings.
 - **`use`** is answered at once. Whether the device opens comes as a `status`. As long as
   an older use isn't `closed` it gets `busy`.
 - **`apply`** is always the wanted whole. A zone that isn't named goes dark.
@@ -71,6 +76,10 @@ cases, so a change to a message starts there.
     `refused`, or `not_allowed` for a device that is paused or asleep. They are shown as
     soon as that is possible, and `status` then has their `rev`. Nobody has to send them
     again. After `failed` only a new `use` helps, and that starts without settings.
+  - When the device says no to a frame while newer settings wait, only the call of that frame gets
+    `refused`. The `status` is then `opening` and not `refused`, and the newer call gets its answer
+    when its settings are shown. After a no to a `save` the device goes back to the settings
+    of the last `apply` in the same way.
   - `busy` means that a stored write takes longer than the call could wait. Those settings
     are kept too.
   - Only the newest one that waits is shown. An older one gets `{}` at once, as if it had
@@ -84,7 +93,8 @@ cases, so a change to a message starts there.
 - **`release`, `pause` and `sleep`** are answered when the handle is closed, also the one of an
   earlier use or connection of that device. If a device hangs, `no_answer` comes a little
   before the call's own time is over. After `failed` the handle can't be closed at all, and
-  every later `sleep` gets `failed` too. A `release` of a use that is over already is `{}`.
+  every later `sleep` gets `failed` too. A later `use` of that device is `silent` from its first
+  `status` on. A `release` of a use that is over already is `{}`.
 - **`resume`, `wake` and `devices_changed`**: the first two are answered at once, and the
   `status` follows. `devices_changed` is answered after the `found` and `gone` that came
   of it. Lists are made at least 250 ms apart. A device that was lost while it is still on

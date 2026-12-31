@@ -2,18 +2,18 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
-use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
-use hid::{Devices, Lease, Listed, Reports, Stop};
-use model::UsbId;
+use hid::{Connection, Devices, Lease, Listed, NotOpened, Reports, Stop};
+use model::{Collection, UsbId};
 use sim::{Computer, Pretend};
 use wire::{Access, Count, Fail, Found, Kind, Outcome, Reason, Use, Wanted};
 
 use crate::job::{Done, Job, Over, Start, Turn};
 use crate::maker::{Device, Halt, Life, Maker, Plugged, Until, Values, What};
+use crate::outbox::Heard;
 use crate::router::Incoming;
-use crate::worker::{Thread, done};
+use crate::worker::{Jobs, Thread, done};
 
 pub const SAVE: Duration = Duration::from_secs(20);
 pub const USBS: [UsbId; 2] = [usb(1), usb(2)];
@@ -43,7 +43,7 @@ impl Chance {
 
 pub struct Pads;
 
-struct Pad(UsbId);
+struct Pad(UsbId, Vec<Collection>);
 
 impl Maker for Pads {
     fn name(&self) -> &'static str {
@@ -51,7 +51,7 @@ impl Maker for Pads {
     }
 
     fn find(&self, usb: UsbId) -> Result<Option<Arc<dyn Plugged>>, String> {
-        let pad: Arc<dyn Plugged> = Arc::new(Pad(usb));
+        let pad: Arc<dyn Plugged> = Arc::new(Pad(usb, collections()));
         Ok(USBS.contains(&usb).then_some(pad))
     }
 }
@@ -82,8 +82,8 @@ impl Plugged for Pad {
         can_save(self.0).then_some(SAVE)
     }
 
-    fn is_there_twice(&self, listed: &[Listed]) -> bool {
-        listed.len() > 1
+    fn collections(&self) -> &[Collection] {
+        &self.1
     }
 
     fn hold(&self, _: Lease, _: Life) -> Box<dyn Device> {
@@ -91,11 +91,22 @@ impl Plugged for Pad {
     }
 }
 
+fn collections() -> Vec<Collection> {
+    vec![Collection {
+        interface: 0,
+        usages: vec![(1, 0)],
+        feature: 91,
+        numbered: false,
+    }]
+}
+
 pub struct Thing {
     pub usb: UsbId,
     copies: [Pretend; 2],
+    listed: [Vec<Listed>; 2],
     pub there: [bool; 2],
     pub connection: [u64; 2],
+    pub hides: [bool; 2],
     pub held: Option<Reason>,
     pub left_open: usize,
 }
@@ -107,21 +118,42 @@ pub struct Pc {
 }
 
 impl Pc {
-    pub fn new() -> Self {
-        let things = USBS.map(|usb| Thing {
+    pub fn new(second_is_odd: bool) -> Self {
+        let copy = |usb, is_odd: bool| {
+            let reports = Reports {
+                usage: (1, u16::from(is_odd)),
+                feature: 91,
+                ..Reports::default()
+            };
+            let copy = Pretend::new(usb, 0, reports);
+            copy.has_lamps();
+            copy
+        };
+        let mut things = USBS.map(|usb| Thing {
             usb,
-            copies: [(); 2].map(|()| Pretend::new(usb, 0, Reports::default())),
+            copies: [copy(usb, false), copy(usb, second_is_odd)],
+            listed: [Vec::new(), Vec::new()],
             there: [true, false],
             connection: [0; 2],
+            hides: [false; 2],
             held: None,
             left_open: 0,
         });
         let all: Vec<Pretend> = things.iter().flat_map(|one| one.copies.clone()).collect();
-        for thing in &things {
+        let devices = Computer::new(&all).devices();
+        for thing in &mut things {
+            for copy in 0..2 {
+                thing.copies[1 - copy].unplug();
+                let mut listed = devices.list().unwrap();
+                listed.retain(|one| one.usb == thing.usb);
+                assert_eq!(listed.len(), 2);
+                thing.listed[copy] = listed;
+                thing.copies[1 - copy].plug_in();
+            }
             thing.copies[1].unplug();
         }
         Self {
-            devices: Computer::new(&all).devices(),
+            devices,
             things,
             trouble: 0,
         }
@@ -137,6 +169,15 @@ impl Pc {
 }
 
 impl Thing {
+    pub fn hides_or_shows_a_part(&mut self, copy: usize) {
+        self.hides[copy] = !self.hides[copy];
+        if self.hides[copy] {
+            self.copies[copy].hides_its_lamps();
+        } else {
+            self.copies[copy].has_lamps();
+        }
+    }
+
     pub fn plugs(&mut self, copy: usize, there: bool) {
         if self.there[copy] == there {
             return;
@@ -155,7 +196,9 @@ pub struct Hand {
     pub of: Use,
     pub usb: UsbId,
     pub thread: Thread,
-    jobs: Receiver<(Job, Turn)>,
+    connection: Connection,
+    jobs: Jobs,
+    took: Option<(Job, Turn)>,
     stop: Stop,
     beats: Arc<AtomicUsize>,
     pub doing: Option<Work>,
@@ -165,7 +208,8 @@ pub struct Hand {
     pub hangs: bool,
     shown: Option<Count>,
     pub told: Option<Count>,
-    pub opened: bool,
+    pub tried: Option<Count>,
+    pub fate: Option<What>,
     pub wrote: Option<Count>,
 }
 
@@ -177,12 +221,15 @@ pub struct Work {
 
 pub enum Step {
     Nothing,
+    Opened(usize),
     Begins(&'static str, Option<Count>),
     Wrote(Count, bool),
     Tells(Incoming),
 }
 
 struct Played<'a> {
+    devices: &'a Devices,
+    connection: &'a Connection,
     open: &'a mut Option<(usize, u64)>,
     shown: &'a mut Option<Count>,
     thing: &'a mut Thing,
@@ -192,13 +239,15 @@ struct Played<'a> {
 }
 
 impl Hand {
-    pub fn new(start: &Start) -> Self {
-        let (thread, jobs, stop) = Thread::with_jobs();
+    pub fn new(start: &Start, heard: &Heard) -> Self {
+        let (thread, jobs, stop) = Thread::with_jobs(heard.clone());
         Self {
             of: start.of,
             usb: start.usb,
             thread,
+            connection: start.connection.clone(),
             jobs,
+            took: None,
             stop,
             beats: start.beats.clone(),
             doing: None,
@@ -208,7 +257,8 @@ impl Hand {
             hangs: false,
             shown: None,
             told: None,
-            opened: false,
+            tried: None,
+            fate: None,
             wrote: None,
         }
     }
@@ -225,7 +275,11 @@ impl Hand {
             return Step::Tells(Incoming::Done(number, done));
         }
         let Some(mut work) = self.doing.take() else {
-            let Ok((job, turn)) = self.jobs.try_recv() else {
+            let Some((job, turn)) = self.took.take() else {
+                self.took = self.jobs.waiting();
+                if self.took.is_some() {
+                    return Step::Nothing;
+                }
                 return self.ends(number, thing, trouble > 0 && chance.once_in(80));
             };
             let (what, saves) = match &job {
@@ -234,7 +288,7 @@ impl Hand {
                 Job::Look => ("look", None),
                 Job::Save(wanted, _) => ("save", Some(wanted.rev)),
             };
-            if !turn.begins(now) {
+            if !self.jobs.begins(&turn, || now) {
                 return Step::Nothing;
             }
             let left = chance.below(4);
@@ -264,9 +318,17 @@ impl Hand {
             3 => What::Refused(vec![Reason::Shape {}], Until::LookedAgain),
             _ => What::Silent,
         });
-        self.opened = matches!(work.job, Job::Open(_));
+        let fate = self.fate.take().or(fate);
+        let opens = matches!(work.job, Job::Open(_));
+        self.tried = match &work.job {
+            Job::Open(wanted) => wanted.as_ref().map(|wanted| wanted.rev),
+            Job::Show(wanted) | Job::Save(wanted, _) => Some(wanted.rev),
+            Job::Look => self.shown,
+        };
         let mut played = Played {
             open: &mut self.open,
+            devices: &pc.devices,
+            connection: &self.connection,
             shown: &mut self.shown,
             thing,
             stop: self.stop.clone(),
@@ -277,8 +339,15 @@ impl Hand {
         self.wrote = work.saves;
         let stored = matches!(done.result, Ok(Some(Outcome::Stored)));
         self.done = Some(done);
-        work.saves
-            .map_or(Step::Nothing, |rev| Step::Wrote(rev, stored))
+        match (work.saves, self.open) {
+            (Some(rev), _) => Step::Wrote(rev, stored),
+            (None, Some((copy, _))) if opens => Step::Opened(copy),
+            (None, _) => Step::Nothing,
+        }
+    }
+
+    pub fn is_about_to_begin(&self) -> bool {
+        !self.hangs && self.done.is_none() && self.doing.is_none()
     }
 
     fn ends(&mut self, number: u64, thing: &mut Thing, badly: bool) -> Step {
@@ -337,14 +406,17 @@ impl Device for Played<'_> {
         if self.thing.left_open > 0 {
             return halt(What::Silent);
         }
-        let copy = match self.thing.there {
-            [false, false] => return halt(What::Silent),
-            [true, true] => {
-                let reasons = vec![Reason::TwoAlike {}];
-                return halt(What::Refused(reasons, Until::LookedAgain));
-            }
-            [first, _] => usize::from(!first),
+        let listed = self.devices.list().unwrap();
+        let only = Some(self.connection);
+        let refused = |reason| halt(What::Refused(vec![reason], Until::LookedAgain));
+        let found = match hid::find(&listed, self.thing.usb, &collections(), only) {
+            Ok(found) => found,
+            Err(NotOpened::TwoAlike) => return refused(Reason::TwoAlike {}),
+            Err(NotOpened::OtherShape) => return refused(Reason::Shape {}),
+            Err(_) => return halt(What::Silent),
         };
+        let mut copies = self.thing.listed.iter();
+        let copy = copies.position(|listed| found.is_in(listed)).unwrap();
         *self.open = Some((copy, self.thing.connection[copy]));
         *self.shown = None;
         self.stop = stop.clone();

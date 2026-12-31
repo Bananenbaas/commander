@@ -117,9 +117,25 @@ impl fmt::Debug for Place {
     }
 }
 
+#[derive(Clone, PartialEq, Eq)]
+pub struct Body(String);
+
+impl Body {
+    pub fn new(text: String) -> Self {
+        Self(text)
+    }
+}
+
+impl fmt::Debug for Body {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("<device>")
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Listed {
     place: Place,
+    pub body: Option<Body>,
     pub usb: UsbId,
     pub interface: Option<u8>,
     pub number: Option<u8>,
@@ -131,6 +147,7 @@ impl Listed {
         let (interface, number) = spot;
         Self {
             place,
+            body: None,
             usb,
             interface,
             number,
