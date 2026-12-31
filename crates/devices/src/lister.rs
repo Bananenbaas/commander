@@ -10,7 +10,7 @@ use model::UsbId;
 
 use crate::threads::start;
 
-const LATE: Duration = Duration::from_secs(1);
+pub const LIST_WITHIN: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Default)]
 pub struct List {
@@ -22,8 +22,11 @@ pub type Back = Arc<dyn Fn() + Send + Sync>;
 
 type Answer = Result<Vec<Listed>, String>;
 
-#[derive(Clone, Default)]
-pub struct Lister(Arc<Mutex<BTreeSet<UsbId>>>);
+#[derive(Clone)]
+pub struct Lister {
+    within: Duration,
+    hang: Arc<Mutex<BTreeSet<UsbId>>>,
+}
 
 fn list(devices: Devices, wanted: &[UsbId]) -> Answer {
     let listed = devices.list(wanted).map_err(|why| format!("{why:?}"));
@@ -31,7 +34,7 @@ fn list(devices: Devices, wanted: &[UsbId]) -> Answer {
     listed
 }
 
-fn all_at_once(devices: &Devices, wanted: &[UsbId]) -> Option<Answer> {
+fn all_at_once(devices: &Devices, wanted: &[UsbId], within: Duration) -> Option<Answer> {
     let (to, from) = channel();
     let (breaks, devices, wanted) = (to.clone(), devices.clone(), wanted.to_vec());
     let work = move || {
@@ -43,7 +46,7 @@ fn all_at_once(devices: &Devices, wanted: &[UsbId]) -> Option<Answer> {
     if let Err(why) = started {
         return Some(Err(why));
     }
-    match from.recv_timeout(LATE) {
+    match from.recv_timeout(within) {
         Ok(listed) => Some(listed),
         Err(RecvTimeoutError::Timeout) => None,
         Err(RecvTimeoutError::Disconnected) => Some(Err("the list ended without a word".into())),
@@ -51,9 +54,16 @@ fn all_at_once(devices: &Devices, wanted: &[UsbId]) -> Option<Answer> {
 }
 
 impl Lister {
+    pub fn new(within: Duration) -> Self {
+        Self {
+            within,
+            hang: Arc::default(),
+        }
+    }
+
     pub fn list(&self, devices: &Devices, wanted: &[UsbId], back: &Back) -> Result<List, String> {
         if self.hang().is_empty()
-            && let Some(listed) = all_at_once(devices, wanted)
+            && let Some(listed) = all_at_once(devices, wanted, self.within)
         {
             return listed.map(|all| List {
                 all,
@@ -64,7 +74,7 @@ impl Lister {
     }
 
     fn hang(&self) -> MutexGuard<'_, BTreeSet<UsbId>> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.hang.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn each_apart(&self, devices: &Devices, wanted: &[UsbId], back: &Back) -> Result<List, String> {
@@ -84,7 +94,7 @@ impl Lister {
                 Err(why) => wrong = Some(why),
             }
         };
-        let until = Instant::now() + LATE;
+        let until = Instant::now() + self.within;
         while !waits.is_empty()
             && let Ok(one) = from.recv_timeout(until.saturating_duration_since(Instant::now()))
         {

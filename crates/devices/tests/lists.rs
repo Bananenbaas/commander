@@ -47,7 +47,8 @@ fn a_device_that_hangs_while_it_is_listed_hides_no_other() {
     let (mouse, other) = (mouse([1, 2]), read_only_mouse());
     mouse.unplug();
     other.unplug();
-    let mut bench = Bench::lit(&[keyboard([1, 3]), mouse.clone(), other.clone()]);
+    let all = [keyboard([1, 3]), mouse.clone(), other.clone()];
+    let mut bench = Bench::that_gives_up_a_list(&all).with_a_color();
     bench.computer.list_hangs_at(Some(MOUSE));
     mouse.plug_in();
     other.plug_in();
@@ -68,7 +69,7 @@ fn a_device_that_hangs_while_it_is_listed_hides_no_other() {
 
 #[test]
 fn a_device_in_use_that_hangs_while_it_is_listed_stays_and_goes_on() {
-    let mut bench = Bench::lit(&[keyboard([1, 3])]);
+    let mut bench = Bench::that_gives_up_a_list(&[keyboard([1, 3])]).with_a_color();
     bench.computer.list_hangs_at(Some(KEYBOARD));
     for rev in [2, 3] {
         let id = bench.tells_all("devices_changed");

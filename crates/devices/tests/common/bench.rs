@@ -15,6 +15,7 @@ use super::toy::Toy;
 use super::{Go, LONG, TICK, razer_toys};
 
 const STEP: Duration = Duration::from_millis(500);
+const NEVER: Duration = Duration::from_secs(3600);
 pub const LISTS_APART: Duration = Duration::from_millis(250);
 
 pub type Take = Box<dyn Fn() -> Result<Devices, NotAlone> + Send + Sync>;
@@ -54,15 +55,21 @@ pub fn colors(rev: u64) -> Value {
     color(rev, &format!("#{rev:06x}"))
 }
 
+fn toys(take: Take) -> Program {
+    Program::without_makers(take).with_maker(razer_toys())
+}
+
 impl Bench {
     pub fn new(connected: &[Pretend]) -> Self {
-        Self::with(connected, |take| {
-            Program::without_makers(take).with_maker(razer_toys())
-        })
+        Self::with(connected, |take| toys(take).with_list_within(NEVER))
+    }
+
+    pub fn that_gives_up_a_list(connected: &[Pretend]) -> Self {
+        Self::with(connected, toys)
     }
 
     pub fn with_real_models(connected: &[Pretend]) -> Self {
-        Self::with(connected, Program::new)
+        Self::with(connected, |take| Program::new(take).with_list_within(NEVER))
     }
 
     pub fn with(connected: &[Pretend], program: impl FnOnce(Take) -> Program) -> Self {
@@ -193,13 +200,16 @@ impl Bench {
     }
 
     pub fn lit(connected: &[Pretend]) -> Self {
-        let mut bench = Self::new(connected);
-        bench.found();
-        bench.uses(("u1", 1));
-        let id = bench.apply(("u1", 1), colors(1));
-        bench.ready("u1", Some(1));
-        assert!(bench.answer(id)["result"].is_object());
-        bench
+        Self::new(connected).with_a_color()
+    }
+
+    pub fn with_a_color(mut self) -> Self {
+        self.found();
+        self.uses(("u1", 1));
+        let id = self.apply(("u1", 1), colors(1));
+        self.ready("u1", Some(1));
+        assert!(self.answer(id)["result"].is_object());
+        self
     }
 
     pub fn alive(&mut self) -> Value {

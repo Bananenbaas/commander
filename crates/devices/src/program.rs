@@ -14,6 +14,7 @@ use wire::{End, Event, Fault, Line, Lines, Message, Report, Side, Subject, Threa
 use crate::alone::{NotAlone, Take};
 use crate::family::FamilyMaker;
 use crate::hands::Hands;
+use crate::lister::LIST_WITHIN;
 use crate::maker::Maker;
 use crate::outbox::{self, Outbox};
 use crate::router::Incoming;
@@ -31,6 +32,7 @@ pub struct Program {
     pub(crate) take: Arc<Take>,
     pub(crate) clock: Arc<Clock>,
     pub(crate) tick: Duration,
+    pub(crate) list_within: Duration,
     pub(crate) echo: bool,
     pub(crate) makers: Vec<Arc<dyn Maker>>,
 }
@@ -59,6 +61,7 @@ impl Program {
             take: Arc::new(take),
             clock: Arc::new(Instant::now),
             tick: TICK,
+            list_within: LIST_WITHIN,
             echo: false,
             makers: Vec::new(),
         }
@@ -84,6 +87,13 @@ impl Program {
 
     pub fn with_tick(self, tick: Duration) -> Self {
         Self { tick, ..self }
+    }
+
+    pub fn with_list_within(self, list_within: Duration) -> Self {
+        Self {
+            list_within,
+            ..self
+        }
     }
 
     pub fn with_clock(self, clock: impl Fn() -> Instant + Send + Sync + 'static) -> Self {

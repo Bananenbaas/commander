@@ -40,7 +40,8 @@ never run with a real device.
   stays as it was, gets no `gone` and no try, and the log names it once. Its thread is left alone, and
   as long as it hangs the number is left out of every next list. When it ends after all, a new list is
   made at once. So a number that hangs keeps one thread busy, however often the devices are listed, and the
-  first list keeps one more.
+  first list keeps one more. That second runs on the real clock, also in a test with a made-up one. So most
+  tests have a list that is never given up (`with_list_within` in `program.rs`), or a busy PC would add lists.
 - `hello` is answered from a thread of its own, because being the only copy may
   take 10 s. A `stop` in that time still works, and `hello` then gets `stopping`.
   Any other call before the answer to `hello` gets `not_allowed`.
