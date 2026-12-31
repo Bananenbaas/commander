@@ -9,6 +9,9 @@ use std::time::Duration;
 
 use common::bench::{Bench, LISTS_APART, colors};
 use common::{code, until};
+use devices::SILENCE;
+use family::Brand;
+use family_razer::Razer;
 use hid::{Failure, Setting};
 use serde_json::json;
 use sim::razer::{KEYBOARD, answered, keyboard};
@@ -18,6 +21,9 @@ const U1: (&str, u64) = ("u1", 1);
 const FRAME: usize = 9;
 const SYNAPSE: &str = "RazerAppEngine.exe";
 const LOOK: Duration = Duration::from_secs(2);
+const HANGS: Duration = SILENCE
+    .saturating_add(Razer::PACE.pause)
+    .saturating_add(Razer::PACE.within);
 
 fn one(keyboard: &Pretend) -> &[Pretend] {
     std::slice::from_ref(keyboard)
@@ -215,7 +221,7 @@ fn a_device_that_hangs_is_silent_and_the_others_go_on() {
     let id = bench.apply(stuck, colors(1));
     until("it hangs", || hangs.steps() == 6);
     bench.settled();
-    bench.later(Duration::from_secs(1));
+    bench.later(HANGS);
     bench.state("u3", "silent");
     assert_eq!(code(&bench.answer(id)), "no_answer");
     for rev in 1..=5 {
@@ -254,7 +260,7 @@ fn a_device_that_hung_and_lets_go_is_opened_again_after_a_while() {
     bench.apply(U1, colors(1));
     until("it hangs", || keyboard.steps() == 6);
     bench.settled();
-    bench.later(Duration::from_secs(1));
+    bench.later(HANGS);
     bench.state("u1", "silent");
     keyboard.let_go();
     until("it is closed", || keyboard.open_handles() == 0);
@@ -403,7 +409,7 @@ fn a_device_that_is_back_while_its_old_thread_hangs_waits_for_that_thread() {
     bench.uses(("u2", 2));
     let id = bench.apply(("u2", 2), colors(1));
     bench.settled();
-    bench.later(Duration::from_secs(1));
+    bench.later(HANGS);
     bench.state("u2", "silent");
     assert_eq!(code(&bench.answer(id)), "no_answer");
     bench.later(Duration::from_secs(60));

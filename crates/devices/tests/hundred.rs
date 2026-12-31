@@ -24,7 +24,7 @@ const ODD: usize = 57;
 const EVERY: Duration = Duration::from_millis(250);
 const HEALTHY_FOR: Duration = Duration::from_millis(500);
 const TROUBLE_FOR: Duration = Duration::from_secs(3);
-const SLOW: Duration = Duration::from_millis(400);
+const SLOW: Duration = Duration::from_millis(900);
 const COMES_OR_GOES: Duration = Duration::from_millis(300);
 const FIRMWARE: [u8; 2] = [1, 2];
 
@@ -329,11 +329,11 @@ impl Numbers {
     fn text(&self) -> String {
         let told = self.told.as_ref();
         let told = told.map_or("nothing".into(), |(state, after)| {
-            format!("{state} after {after:.0?}")
+            format!("{state} after {after:.2?}")
         });
         format!(
             "{:?}: {} requests to the others, P50 {:.1?}, P95 {:.1?}, P99 {:.1?}, longest {:.1?}; \
-             told of the one: {told}; stop answered after {:.0?}, ended after {:.0?}",
+             told of the one: {told}; stop answered after {:.2?}, ended after {:.2?}",
             self.trouble,
             self.waits.len(),
             self.of(50),

@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use family::{Brand, Color, Group, Look, May, Models, NoSession, Session, Tell, Trouble};
+use family::{Brand, Color, Group, Look, May, Models, NoSession, Session, Trouble};
 use hid::{Failure, InUse, Lease, NotOpened, SendError, Stop, of_the_maker};
 use model::{Collection, Description, Shape, UsbId, WrongFile};
 use wire::{
@@ -11,7 +11,7 @@ use wire::{
     Reason, Scope, Software, Wanted, Zone, ZoneWanted,
 };
 
-use crate::maker::{Device, Halt, Life, Maker, Plugged, Until, Values, What};
+use crate::maker::{Device, Halt, Life, Maker, Plugged, SILENCE, Until, Values, What};
 
 const FULL: u8 = 100;
 
@@ -40,7 +40,6 @@ struct OneDevice<F: Brand> {
     lights: bool,
     zones: Vec<String>,
     known: Arc<Mutex<Known>>,
-    tell: Tell<F::Wrong>,
     session: Option<May<F>>,
 }
 
@@ -153,7 +152,7 @@ impl<F: Brand> Plugged for OnePlugged<F> {
     }
 
     fn silence(&self) -> Duration {
-        F::SILENCE
+        F::PACE.pause + F::PACE.within + SILENCE
     }
 
     fn collections(&self) -> &[Collection] {
@@ -163,7 +162,7 @@ impl<F: Brand> Plugged for OnePlugged<F> {
     fn hold(&self, lease: Lease, life: Life) -> Box<dyn Device> {
         Box::new(OneDevice {
             models: self.models.clone(),
-            lease,
+            lease: lease.tells_of_each_end(Arc::new(move || life.beats())),
             lights: self.lights(),
             zones: self
                 .model
@@ -172,7 +171,6 @@ impl<F: Brand> Plugged for OnePlugged<F> {
                 .map(|zone| zone.id.clone())
                 .collect(),
             known: self.known.clone(),
-            tell: Arc::new(move |_| life.beats()),
             session: None,
         })
     }
@@ -216,7 +214,7 @@ impl<F: Brand> OneDevice<F> {
         if let Some(who) = self.lease.still_in_use() {
             return Err(held(who));
         }
-        let opened = Session::open(&self.models, &self.lease, stop, self.tell.clone());
+        let opened = Session::open(&self.models, &self.lease, stop, Arc::new(|_| {}));
         let mut session = opened.map_err(not_opened)?;
         if !self.lights && self.known().firmware.is_some() {
             return Ok(May::Read(session));

@@ -55,7 +55,6 @@ pub trait Brand:
     const NAME: &'static str;
     const PACE: Pace;
     const PATIENCE: Duration;
-    const SILENCE: Duration = Duration::from_secs(1);
     const NO_FIRMWARE: Self::Wrong;
     const FILES: &'static [(&'static str, &'static str)];
     const MAY_BE_SENT_COLORS: &'static [Allowed];

@@ -4,17 +4,18 @@
 
 mod common;
 
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use common::{LARGE, RED, SMALL, open, printed, writing};
-use family::{Brand, Heard, May, Trouble};
+use common::{LARGE, RED, SMALL, open, printed, toys, writing};
+use family::{Brand, Heard, May, Session, Trouble};
 use family_nzxt::{Nzxt, Wrong};
-use hid::{Packet, SendError};
-use sim::Pretend;
+use hid::{Packet, SendError, Stop};
 use sim::nzxt::{
     self, CHIP_NUMBER, FAN, NOTHING, among_fan_reports, controller, fan_report, has_now, large,
     reply, small,
 };
+use sim::{Computer, Pretend};
 
 const EVERY: [(&str, family::Look); 3] =
     [("channel-1", RED), ("channel-2", RED), ("channel-3", RED)];
@@ -83,7 +84,7 @@ fn an_answer_that_takes_its_time_behind_other_reports_is_heard() {
         let start = Instant::now();
         assert_eq!(session.firmware(), Ok("1.5.0".into()), "{after}");
         let took = start.elapsed();
-        assert!(took >= Duration::from_millis(after) && took < Nzxt::SILENCE);
+        assert!(took >= Duration::from_millis(after));
         assert_eq!(session.begin(), Ok("1.5.0".into()), "{after}");
         assert_eq!(device.sent(), asked());
         assert_eq!(told.lock().expect("a list").len(), 2);
@@ -119,20 +120,30 @@ fn a_controller_that_says_only_other_things_ends_the_session_at_the_limit() {
 }
 
 #[test]
-fn a_controller_counts_as_hanging_only_after_the_longest_wait_for_an_answer() {
+fn a_controller_gives_a_sign_during_the_longest_wait_for_an_answer() {
     let device = small([FAN; 3]);
     device.replies_over_time(|asked| {
         let answer = reply(asked, [1, 5, 0], &[FAN; 3]);
         among_fan_reports(&[1000, 1700, 1950, 2900], answer, 3850)
     });
-    let (mut session, _) = open(&device, nzxt::SMALL);
     let start = Instant::now();
+    let signs = Arc::new(Mutex::new(vec![start]));
+    let into = signs.clone();
+    let devices = Computer::with(std::slice::from_ref(&device));
+    let lease = devices.lease(nzxt::SMALL).expect("free");
+    let lease = lease.tells_of_each_end(Arc::new(move || {
+        into.lock().expect("a list").push(Instant::now());
+    }));
+    let session = Session::<Nzxt, _>::open(&toys(), &lease, &Stop::new(), Arc::new(|_| {}));
+    let mut session = session.expect("open");
     assert_eq!(session.firmware(), Ok("1.5.0".into()));
     let took = start.elapsed();
     assert!(took >= Duration::from_millis(3850), "{took:?}");
-    assert!(took < Nzxt::SILENCE, "{took:?}");
-    let sending_and_three_reads = 4 * Nzxt::PACE.within;
-    assert!(Nzxt::PATIENCE + sending_and_three_reads < Nzxt::SILENCE);
+    let signs = signs.lock().expect("a list");
+    let longest = signs.windows(2).map(|two| two[1] - two[0]).max();
+    let one_transfer = Nzxt::PACE.pause + Nzxt::PACE.within;
+    let busy = Duration::from_millis(500);
+    assert!(longest < Some(one_transfer + busy), "{longest:?}");
 }
 
 #[test]

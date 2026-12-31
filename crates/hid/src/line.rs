@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crate::border::{Failure, Handed, Handle, Reports, Transfer, Waker, run};
-use crate::lease::OnlyPort;
+use crate::lease::{OnlyPort, Tells};
 use crate::{Kind, Packet, SendError, Stop};
 
 const MOST_OLD_INPUTS: usize = 64;
@@ -29,6 +29,7 @@ pub struct Line {
     pace: Pace,
     stop: Stop,
     handed: Handed,
+    tells: Option<Arc<Tells>>,
     _waker: Arc<Waker>,
 }
 
@@ -43,12 +44,17 @@ impl Line {
             pace,
             stop: stop.clone(),
             handed: Handed::default(),
+            tells: None,
             _waker: waker,
         }
     }
 
     pub(crate) fn keep_taken(&mut self, only: OnlyPort) {
         self.only = Some(only);
+    }
+
+    pub(crate) fn tells_of_each_end(&mut self, tells: Option<Arc<Tells>>) {
+        self.tells = tells;
     }
 
     pub(crate) fn nothing_sent(&mut self) {
@@ -186,7 +192,11 @@ impl Line {
         let Some(handle) = &mut self.handle else {
             return Err(SendError::Failed(Failure::Gone));
         };
-        let moved = run(&mut **handle, transfer, until, course, &self.stop, handed)?;
+        let moved = run(&mut **handle, transfer, until, course, &self.stop, handed);
+        if let Some(tells) = &self.tells {
+            tells();
+        }
+        let moved = moved?;
         self.in_time(course).map(|()| moved)
     }
 }

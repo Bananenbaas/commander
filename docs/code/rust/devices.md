@@ -59,7 +59,7 @@ the log says why no devices can be found.
 | `ready` | it is open, and has the settings of `rev` | a look every 2 s: is it still there, and is it free |
 | `ready`, `firmware` | it is open, and nobody tried changes on its firmware | the same looks. It can be read, and gets nothing that changes it, see below |
 | `held` | the maker's program or Dynamic Lighting has it | the handle is closed. A look every 2 s, and it is lit again |
-| `silent` | no answer in time, also when the device said something else in the meantime, no sign of life for 1 s (`silence` of its maker, 6 s for NZXT), or it can't be opened | tries after 2, 10 and 30 s, then see below |
+| `silent` | no answer in time, also when the device said something else in the meantime, no sign of life for a second longer than one transfer may take (see [When a device counts as hanging](#when-a-device-counts-as-hanging)), or it can't be opened | tries after 2, 10 and 30 s, then see below |
 | `refused`, `two_alike` or `shape` | two of the same, also when the second one comes later, or another shape than the model | the same tries; they send nothing |
 | `refused`, `not_identified` | an answer to the question that is wrong, such as one with another length or checksum | nothing until it is plugged in again |
 | `refused` without a reason | the device said no to the newest settings | it waits for other settings |
@@ -109,15 +109,33 @@ the log says why no devices can be found.
   whatever it says. Then the device opens in a new one. `release` gets `no_answer` and the
   state `still_stopping`, and `closed` follows later. A device that is plugged in again
   waits for the old thread.
-- A device that waits for its old thread is `silent` after 1 s, however often the list changes.
+- A device that waits for its old thread is `silent` after the same time as one that hangs, however
+  often the list changes. That thread may be in its last transfer.
 - A handle that can't be closed keeps every device with that USB number shut until the program
   ends, also after it is plugged in again. It is `silent` from the first `status` on, never
   `opening`, and an `apply` gets `no_answer` at once.
 - A frame is cut by `release`, `pause`, `sleep` and `stop`. A stored write never is.
 - A fault of a thread is said with `fault`. The device opens once more by itself.
 
-## Stored writes
+## When a device counts as hanging
 
+- Each transfer that ends is a sign of life, also one that failed. `hid` gives it, in the one place
+  where every transfer goes through, so no brand can forget it.
+- A device hangs when no sign came for the pause before a transfer, the time that one transfer may
+  take (both from `PACE` of the brand), and a second more. That is `silence` in `family.rs`, the same
+  sum for every brand: 2.01 s for Razer and 2.13 s for NZXT. The second is for what isn't a
+  transfer, such as listing and opening the device and looking at the running programs, and for a
+  busy PC.
+- So a slow device that keeps to its own limits is never called hanging, however many transfers one
+  answer or one color takes. There is no number to set by hand. Before this rule a sign came only after
+  a whole question with its answer. That is at least two transfers, so 1 s was too short for a
+  healthy Razer device that is slow.
+- `silence.rs` in `tests/` has a pretend device of each family with transfers of 0.9 s. It fails for
+  a new family until that has one there too.
+- The router asks a maker for `silence` once, when the device gets into use. It never asks a maker
+  anything that can wait for a device.
+
+## Stored writes
 No brand here has any, so only a pretend maker in the tests has them.
 
 - A write that was begun is finished before the program ends: after a `stop`, when the
@@ -147,7 +165,7 @@ No brand here has any, so only a pretend maker in the tests has them.
   without touching the device, says which collection the model is controlled with, and remembers
   what may be asked only once. Whether there are two of a device is for the router and `hid`,
   the same for every maker.
-- `Device` lives in the thread. `Life` is its way back: a sign of life after each packet,
+- `Device` lives in the thread. `Life` is its way back: a sign of life after each transfer,
   and the presses of its keys. The router passes a press on only while the device is
   `ready`. A device with keys also needs a way to read them between two jobs, and that
   isn't there yet.
@@ -246,6 +264,19 @@ This prints the times:
 ```sh
 cargo test --offline --locked -p devices --test hundred -- --ignored --nocapture
 ```
+
+Measured on December 31, 2026 on Windows 11 with 16 threads, in a test build. Most of each time are
+the two pauses of 10 ms after the packets of a color. Windows probably makes each of them one tick of
+its clock, 15.6 ms:
+
+| The one device | P50 | P95 | P99 | Longest | It is named | `stop` answered |
+|---|---|---|---|---|---|---|
+| is well | 32 ms | 32 ms | 33 ms | 33 ms | | 4 ms |
+| hangs in a write | 32 ms | 32 ms | 36 ms | 40 ms | `silent` after 2.0 s | 881 ms |
+| hangs in a read | 32 ms | 32 ms | 33 ms | 33 ms | `silent` after 2.0 s | 880 ms |
+| takes 0.9 s per transfer | 32 ms | 32 ms | 33 ms | 33 ms | never `silent` | 753 ms |
+| comes and goes every 0.3 s | 32 ms | 32 ms | 33 ms | 46 ms | | 4 ms |
+| answers wrong | 32 ms | 32 ms | 32 ms | 33 ms | `refused` after 0.16 s | 5 ms |
 
 ## The search
 `whatever_happens_next_the_rules_are_kept` in `seeds_tests.rs` runs the router alone, with everything around it

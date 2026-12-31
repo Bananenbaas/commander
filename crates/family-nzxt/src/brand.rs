@@ -73,7 +73,6 @@ impl Brand for Nzxt {
         within: Duration::from_secs(1),
     };
     const PATIENCE: Duration = Duration::from_millis(1500);
-    const SILENCE: Duration = Duration::from_secs(6);
     const NO_FIRMWARE: Wrong = Wrong::AnotherReport;
     const FILES: &'static [(&'static str, &'static str)] = models::FILES;
     const MAY_BE_SENT_COLORS: &'static [Allowed] = may_change::MAY_BE_SENT_COLORS;

@@ -34,8 +34,11 @@ pub struct Lease {
     others: &'static [Program],
     not_set_is_off: Arc<AtomicBool>,
     last: Mutex<Option<Watch>>,
+    tells: Option<Arc<Tells>>,
     owner: Arc<Owner>,
 }
+
+pub type Tells = dyn Fn() + Send + Sync;
 
 struct Owner {
     spot: Spot,
@@ -110,6 +113,7 @@ impl Devices {
             others: &[],
             not_set_is_off: Arc::default(),
             last: Mutex::new(None),
+            tells: None,
             owner: Arc::new(Owner {
                 spot,
                 has_a_port: AtomicBool::new(false),
@@ -163,6 +167,13 @@ impl Lease {
         }
     }
 
+    pub fn tells_of_each_end(self, tells: Arc<Tells>) -> Self {
+        Self {
+            tells: Some(tells),
+            ..self
+        }
+    }
+
     pub fn take_not_set_as_off(&self) {
         self.not_set_is_off.store(true, Ordering::SeqCst);
     }
@@ -204,6 +215,7 @@ impl Lease {
         let reports = opened.as_ref().map(|(_, reports)| reports.clone());
         let mut line = Line::new(handle, reports.unwrap_or_default(), pace, stop);
         line.keep_taken(port);
+        line.tells_of_each_end(self.tells.clone());
         is_what_was_found(opened.as_ref(), spot.usb(), checks.collections())?;
         Ok(Port::new(checks, line, watch))
     }

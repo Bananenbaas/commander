@@ -15,7 +15,7 @@ The rest is here, so a next brand doesn't write it again.
 | `is_no_answer_yet`, `is_busy`, `may_end_in` | which "no" leads to another read, which to another question, and which may be passed over |
 | `paint` | the packets that give the named parts their color |
 | `connected` | which parts have something connected now. Without an answer nobody knows, and every part gets its packets |
-| `PACE`, `PATIENCE`, `SILENCE` | the wait after a packet and for one transfer, how long an answer may stay away, and after how long without a sign the device counts as hanging |
+| `PACE`, `PATIENCE` | the wait after a packet and for one transfer, and how long an answer may stay away. After how long a device counts as hanging follows from `PACE`, see [`devices.md`](devices.md#when-a-device-counts-as-hanging) |
 | `busy_is_taken` | whether `busy` after a color means that the device took it. So it is for Razer. Without it such a color ends the session, and it is never told as shown |
 | `private` | the bytes of an answer that nobody may see, such as the number of a chip. It gets the bytes that came in and not the question, as they can belong to another one |
 | `gate` | its gate. It needs a `Key`, and only this crate can make one |
@@ -65,7 +65,8 @@ without a file would need.
   that isn't there by then is no wrong answer: the device counts as silent and is tried again later.
 - A read of an input report can take as long as `within` of `PACE`. So a packet with its answer can
   take four times that and `PATIENCE`: the packet, the first read, the read that goes on past the
-  limit, and the last one. `SILENCE` of a brand with input reports has to be longer.
+  limit, and the last one. The device doesn't count as hanging in that time, as each transfer that
+  ends is a sign of life.
 - A stop ends a wait at once. `Tell` hears of a packet once, with the last answer that was read.
 - After a wrong answer or a failure the session is over, for colors too. Whoever wants to go on
   opens a new one. A program of the maker that runs doesn't end it: that is asked again at the next

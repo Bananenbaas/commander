@@ -4,6 +4,8 @@
 
 mod toy;
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 use std::sync::mpsc::channel;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
@@ -93,6 +95,51 @@ fn another_firmware_leaves_the_port_read_only() {
         panic!("unlocked");
     };
     assert!(port.ask(&firmware()).is_ok());
+}
+
+#[test]
+fn each_transfer_says_that_it_has_ended_also_one_that_failed() {
+    let mouse = mouse();
+    let ends = Arc::new(AtomicUsize::new(0));
+    let (told, heard) = (ends.clone(), || ends.load(SeqCst));
+    let devices = Computer::with(std::slice::from_ref(&mouse));
+    let lease = devices.lease(DEVICE).unwrap();
+    let lease = lease.tells_of_each_end(Arc::new(move || {
+        told.fetch_add(1, SeqCst);
+    }));
+    let checks = reading(yes(Group::Look, &[]));
+    let mut port = lease.open(checks, pace(0), &Stop::new()).unwrap();
+    assert_eq!(heard(), 0);
+    port.ask(&firmware()).unwrap();
+    assert_eq!((heard(), mouse.steps()), (2, 2));
+    port.hear_again(&firmware()).unwrap();
+    assert_eq!((heard(), mouse.steps()), (3, 3));
+    mouse.fault_at(3, Fault::NoAnswer);
+    assert!(port.ask(&firmware()).is_err());
+    assert_eq!((heard(), mouse.steps()), (4, 4));
+}
+
+#[test]
+fn a_transfer_that_hangs_says_nothing_until_it_has_ended() {
+    let mouse = mouse();
+    let (tell, told) = channel();
+    mouse.fault_at(1, Fault::CancelNeverEnds);
+    let hangs = mouse.clone();
+    let asks = thread::spawn(move || {
+        let devices = Computer::with(std::slice::from_ref(&hangs));
+        let lease = devices.lease(DEVICE).unwrap();
+        let lease = lease.tells_of_each_end(Arc::new(move || {
+            let _ = tell.send(());
+        }));
+        let checks = reading(yes(Group::Look, &[]));
+        let mut port = lease.open(checks, pace(0), &Stop::new()).unwrap();
+        port.ask(&firmware()).is_ok()
+    });
+    assert_eq!(told.recv_timeout(LONG), Ok(()));
+    assert!(told.recv_timeout(Duration::from_millis(100)).is_err());
+    mouse.let_go();
+    assert_eq!(told.recv_timeout(LONG), Ok(()));
+    asks.join().unwrap();
 }
 
 #[test]

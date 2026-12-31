@@ -191,6 +191,9 @@ ended, however long that takes. So a device's thread can hang, and its lease
 stays taken. The one who watches the threads has to see that and say so. A
 report that went through at the last moment counts as sent.
 
+`Lease::tells_of_each_end` takes a function that hears of each transfer that has ended, also of one
+that failed. While a transfer hangs it hears nothing, so that is how `devices` sees a hang.
+
 Windows can also refuse the wait itself. Then the thread looks every 10 ms whether
 the transfer has ended, and the table stays the same. The transfer, the handle and
 the lease are kept. The thread itself can't say anything while it is in there, so

@@ -47,8 +47,8 @@ Each is an output report of 64 bytes. What isn't here is zero.
   start is no answer yet, and the session reads on. It waits up to 1 s for the first report. From
   there it reads on for 1.5 s, and then once more. Each read can take 1 s.
 - The slowest answer ever seen took 691 ms, with two other reports before it. A packet with the
-  longest wait for its answer takes 5.5 s, so a controller counts as hanging after 6 s and not
-  after 1 s.
+  longest wait for its answer takes 5.5 s. No single transfer of that takes more than 1 s, so the
+  controller doesn't count as hanging.
 - A controller that only talks about its fans in that time is silent, and it is tried again. It
   isn't refused, as nobody plugs in a controller inside a PC again.
 - Bytes 2 to 13 of every answer are the number of the chip. They are zero in what `Tell` hears, and

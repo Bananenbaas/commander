@@ -22,7 +22,9 @@ pub use checks::{
     Asking, Changing, Checks, Cleared, Gate, Guarded, Need, ReadOnly, ReadWrite, Refused, Unlocked,
 };
 pub use find::{Connection, connection, find, is_there_twice};
-pub use lease::{Devices, Lease, Taken, everything_of_this_computer, programs_of_this_computer};
+pub use lease::{
+    Devices, Lease, Taken, Tells, everything_of_this_computer, programs_of_this_computer,
+};
 pub use line::Pace;
 pub use makers::of_the_maker;
 pub use packet::{Kind, Packet};
