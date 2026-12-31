@@ -240,7 +240,20 @@ impl<M> Session<M> {
                 break;
             }
         }
-        Err(self.end(last))
+        let why = self.unless_in_use(last);
+        Err(self.end(why))
+    }
+
+    fn unless_in_use(&mut self, trouble: Trouble) -> Trouble {
+        let Trouble::Answer(wrong) = trouble else {
+            return trouble;
+        };
+        if wrong.is_no_answer_yet()
+            && let Err(in_use @ SendError::InUse(_)) = self.port.look()
+        {
+            return in_use.into();
+        }
+        trouble
     }
 
     fn ask_once(&mut self, question: Question, packet: &Packet) -> Result<Reading, Trouble> {
@@ -286,9 +299,12 @@ impl Session<ReadWrite> {
                 }
                 Ok(())
             });
-        sent.map_err(|unfinished| match unfinished.changes {
-            0 => self.end(unfinished.why),
-            _ => self.over.get_or_insert(unfinished.why).clone(),
+        sent.map_err(|unfinished| {
+            let why = self.unless_in_use(unfinished.why);
+            match unfinished.changes {
+                0 => self.end(why),
+                _ => self.over.get_or_insert(why).clone(),
+            }
         })
     }
 }

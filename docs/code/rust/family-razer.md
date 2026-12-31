@@ -96,6 +96,10 @@ model without a file would need.
   wants to go on opens a new one. A program of Razer that runs doesn't end it:
   that is asked again at the next step. Only when that program started halfway a
   frame, the session is over too.
+- That program can also start after the look and before the answer. Its packet then takes
+  the place of ours. So when a device stays busy, says `nothing yet` or answers another
+  packet, the session looks once more who has the device. A program that is found is
+  named, in place of the wrong answer.
 - A session sends whole frames only: every row, then the packet that shows them.
   The gate doesn't check that, as it sees one packet at a time. Outside this crate
   nobody can get a port that takes a single one.
