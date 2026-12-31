@@ -6,7 +6,7 @@ use crate::job::Done;
 use crate::maker::{Halt, Until, Values, What};
 use crate::router::Incoming;
 use crate::search_tests::{Search, count};
-use crate::world_tests::{Chance, Hand, can_save};
+use crate::world_tests::{Chance, Hand, can_save, has_unknown_firmware};
 
 const GEN: u64 = 2;
 
@@ -122,7 +122,7 @@ fn a_write_that_was_begun_keeps_its_call_and_its_device_when_it_is_unplugged() {
         told.0.lists().unwrap();
         told.0.passes(100).unwrap();
     }
-    assert_eq!(told.0.units.len(), 1);
+    assert_eq!(told.0.units.len(), 2);
     told.0.calls(Order::Ping(Nothing {}), None).unwrap();
     told.0.calls(Order::Sleep(Nothing {}), None).unwrap();
     let sleep = told.0.id;
@@ -272,6 +272,42 @@ fn a_paused_device_stays_paused_when_it_gets_the_settings_it_waited_for() {
     let apply = told.calls(Order::Apply(wanted(3)));
     assert!(!told.waits(apply));
     assert_eq!(told.state(), State::Paused);
+}
+
+#[test]
+fn a_thread_that_has_to_end_still_tells_that_the_device_is_only_read() {
+    let mut told = Told::new();
+    let unit = Unit::new(3).unwrap();
+    assert!(has_unknown_firmware(told.0.units[&unit].usb));
+    told.0.uses(unit).unwrap();
+    told.0.goes_well(1).unwrap();
+    assert_eq!(says(&told, unit), State::Ready);
+    let of = |told: &Told| Use {
+        unit,
+        r#gen: count(told.0.units[&unit].r#gen),
+    };
+    let release = Order::Release(Nothing {});
+    told.0.calls(release, Some(of(&told))).unwrap();
+    told.0.goes_well(1).unwrap();
+    told.0.uses(unit).unwrap();
+    let of = of(&told);
+    let mut hands = told.0.hands.iter();
+    let number = *hands.find(|(_, hand)| hand.of == of).unwrap().0;
+    while told.0.hands[&number].doing.is_none() {
+        told.0.works(number).unwrap();
+    }
+    told.0.calls(Order::Apply(wanted(2)), Some(of)).unwrap();
+    let apply = told.0.id;
+    told.0.wakes().unwrap();
+    assert!(told.waits(apply));
+    while told.0.hands[&number].done.is_none() {
+        told.0.works(number).unwrap();
+    }
+    told.0.works(number).unwrap();
+    assert_eq!(told.0.failed.get(&apply), Some(&Code::NotAllowed));
+    told.0.goes_well(1).unwrap();
+    assert_eq!(says(&told, unit), State::Ready);
+    told.ends_well();
 }
 
 fn says_no(told: &mut Told) {

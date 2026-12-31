@@ -72,6 +72,7 @@ impl Search {
                 holds!(!older, "a save begins before an older one");
                 let since = self.now;
                 let write = Write {
+                    usb: self.units[&of.unit].usb,
                     since,
                     over: false,
                     stored: false,
@@ -101,6 +102,14 @@ impl Search {
         let tried = hand.and_then(|hand| hand.tried);
         if let Some(rev) = hand.and_then(|hand| hand.wrote) {
             self.writes.get_mut(&rev).unwrap().told = true;
+        }
+        if let Incoming::Done(_, done) = &what
+            && let Some(known) = self.known(number)
+        {
+            known.only_read = done.values.no_changes.is_some();
+            if known.only_read {
+                (known.kept, known.no_to) = (None, None);
+            }
         }
         if let Incoming::Done(_, done) = &what
             && !self.hands.get(&number).is_some_and(|hand| hand.ended)
@@ -325,6 +334,7 @@ impl Search {
         (known.r#gen, known.used, known.paused) = (r#gen, true, false);
         (known.rev, known.wanted, known.said) = (None, None, None);
         (known.kept, known.no_to) = (None, None);
+        let only_read = std::mem::take(&mut known.only_read);
         self.starts_anew(Some(unit));
         let of = Use {
             unit,
@@ -341,6 +351,7 @@ impl Search {
                 known.wanted,
                 known.kept,
             ) = old;
+            known.only_read = only_read;
         }
         Ok(())
     }
@@ -510,10 +521,7 @@ impl Search {
                 let there = thing.there[copy];
                 thing.plugs(copy, !there);
             }
-            2 => {
-                thing.plugs(0, false);
-                thing.plugs(0, true);
-            }
+            2 => thing.is_updated_out_of_sight(),
             3 => thing.held = Some(Reason::WindowsLighting {}),
             4 => {
                 let name = "Synapse".into();

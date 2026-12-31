@@ -57,10 +57,11 @@ the log says why no devices can be found.
 |---|---|---|
 | `opening` | after `use`, `resume`, a wake, the start of a sleep, a first fault | it opens, and shows the wanted settings |
 | `ready` | it is open, and has the settings of `rev` | a look every 2 s: is it still there, and is it free |
+| `ready`, `firmware` | it is open, and nobody tried changes on its firmware | the same looks. It can be read, and gets nothing that changes it, see below |
 | `held` | the maker's program or Dynamic Lighting has it | the handle is closed. A look every 2 s, and it is lit again |
 | `silent` | no answer, no sign of life for 1 s, or it can't be opened | tries after 2, 10 and 30 s, then see below |
 | `refused`, `two_alike` or `shape` | two of the same, also when the second one comes later, or another shape than the model | the same tries; they send nothing |
-| `refused`, `firmware` or `not_identified` | other firmware, or a wrong answer | nothing until it is plugged in again |
+| `refused`, `not_identified` | a wrong answer | nothing until it is plugged in again |
 | `refused` without a reason | the device said no to the newest settings | it waits for other settings |
 | `paused` | after `pause` | nothing until `resume` |
 | `failed` | a second fault in 10 minutes, or one during a save | nothing until a new `use` |
@@ -84,6 +85,14 @@ the log says why no devices can be found.
   other one is left, that is a new unit. A try that is under way when such a list comes is
   closed too, also when the device was `two_alike` already: its thread may have looked before the
   second one was there.
+- **Firmware that nobody tried is only read.** What may be sent is decided in one place, the
+  rights of the model. For such firmware `hid` gives a port that has no way to send a change.
+  The maker says so with `no_changes` in `Values`, with the reason, and that is only there to
+  tell it: without it the change would fail, and not go out. The thread then leaves out the
+  settings it was given with `open`. The router forgets those it kept, and every `apply` and
+  `save` that waits or comes later gets `not_allowed`. This stays so until the device is opened
+  again and answers with firmware that somebody tried. That can be the same unit: a device that
+  is held or paused can be unplugged, updated, and plugged in again between two lists.
 - **A no is about the settings that were tried.** When the device says no to a frame or a save
   and other settings are wanted, it opens again at once with those and is `opening`, not
   `refused`. The call of the refused frame gets `refused`. Newer calls that wait go on. Only a
@@ -116,6 +125,9 @@ Razer has none, so only a pretend maker in the tests has them.
   the same limit: 180 s after it began (`LONGEST_WRITE`) a write is told as `unknown`, its
   device is `silent`, and nothing waits for it anymore. That is also so after a panic in the
   router, and however many messages still come in.
+- When such a write ends after the 0.8 s that devices get at the end, the program ends at
+  once. It doesn't wait for the handle, which the system closes with the program. The write
+  itself is over by then.
 - A save that waits when the device is let go isn't started. It gets `stopping`.
 - `critical_ms` counts the running write and those that wait, with the time that the
   maker gives for one. The time of a write starts when its thread begins it, and not
@@ -146,7 +158,10 @@ the same name. The tests give Razer made-up models that way.
 
 - A keyboard is asked for its firmware each time it is opened, because only an answer
   of that same connection unlocks its colors. Nothing else is asked.
-- A model that only reads is asked for its firmware once per connection.
+  After an answer with firmware that nobody tried it is asked again in the same way, and the
+  last answer counts.
+- A model that only reads is asked for its firmware once per unit. The version that is told can
+  be old when the device was updated between two lists. Nothing is decided with it.
 - `found` has lighting only when the model may get colors. Otherwise `parts` is empty and
   `access` is `read`.
 - The DPI that the Basilisk V3 can tell isn't asked, because `dpi` in `found` needs the
@@ -205,8 +220,9 @@ made up, for five million steps in a few seconds. After every step it checks the
 [`wire.md`](wire.md) and of this file, with an account of its own that takes nothing from
 the router. Change both when a rule changes.
 
-- `world_tests.rs`: two devices with a second one of each, that come and go, are held, fail,
-  and close badly. Each has two collections, and those of the second one can be others. Threads
+- `world_tests.rs`: three devices with a second one of each, that come and go, are held, fail,
+  and close badly. The third has firmware that nobody tried, until it is updated between two
+  lists, and the other way around. Each has two collections, and those of the second one can be others. Threads
   that are slow, hang, answer late, break, or stop between getting a job and beginning it. They
   use the real `Turn`, `Jobs`, `Thread` and `done`, and the search of `hid` for the right device.
 - `caller_tests.rs`: somebody who sends every call at every moment, a list that is late or
@@ -218,6 +234,8 @@ the router. Change both when a rule changes.
 - `rules_tests.rs`: more rules. Every unit is on the last list, a thread opens only the device its
   settings are for, a device that nobody can open says so, a device waits for other settings only
   after a no to the wanted ones, and an `id` that is still open is refused in every kind of line.
+  A device with firmware that nobody tried is never given anything that changes it, says why, and
+  has no `apply` or `save` that waits or that is told to be kept.
   Whether there are two is known from the last list or from what the thread saw when it
   opened, whichever came later.
 - `orders_tests.rs`: single orders of events that once went wrong.

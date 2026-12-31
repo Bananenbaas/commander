@@ -32,6 +32,12 @@ fn writing() -> (Bench, u64) {
     (bench, id)
 }
 
+fn only_wrote(bench: &Bench) {
+    until("the device is let go after one write", || {
+        bench.toy.did() == ["open", "save 1", "drop"]
+    });
+}
+
 fn critical(bench: &mut Bench) -> u64 {
     bench.alive()["critical_ms"].as_u64().unwrap()
 }
@@ -113,7 +119,7 @@ fn a_write_that_was_begun_is_finished_before_a_stop_and_the_next_is_not_begun() 
     assert_eq!(answer["result"], json!({"outcome": "stored"}));
     assert!(bench.answer(stop)["result"].is_object());
     assert_eq!(bench.go.ended(), Ended::Stopped);
-    assert_eq!(bench.toy.did(), ["open", "save 1", "drop"]);
+    only_wrote(&bench);
 }
 
 #[test]
@@ -129,12 +135,15 @@ fn during_the_last_write_a_ping_is_answered_and_other_calls_are_not() {
 
 #[test]
 fn a_write_that_was_begun_is_finished_when_the_input_closes() {
-    let (mut bench, _) = writing();
+    let (mut bench, save) = writing();
     bench.go.close();
     bench.later(Duration::from_secs(10));
+    assert_eq!(bench.go.ended_within(Duration::from_millis(100)), None);
     bench.toy.goes_on();
+    let answer = bench.answer(save);
+    assert_eq!(answer["result"], json!({"outcome": "stored"}));
     assert_eq!(bench.go.ended(), Ended::Closed);
-    assert_eq!(bench.toy.did(), ["open", "save 1", "drop"]);
+    only_wrote(&bench);
 }
 
 #[test]

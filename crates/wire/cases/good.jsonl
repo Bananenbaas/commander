@@ -46,7 +46,7 @@
 {"case":"a device with values","from":"rust","line":{"event":"status","unit":"u5","gen":1,"n":3,"data":{"state":"ready","reasons":[],"firmware":"1.4","parts":[{"part":"battery","percent":80,"charging":false},{"part":"dpi","x":800,"y":800}]}}}
 {"case":"a device that others hold","from":"rust","line":{"event":"status","unit":"u3","gen":2,"n":42,"data":{"state":"held","reasons":[{"reason":"maker_software","name":"razerappengine"},{"reason":"windows_lighting"}],"parts":[]}}}
 {"case":"two of the same device","from":"rust","line":{"event":"status","unit":"u3","gen":1,"n":2,"data":{"state":"refused","reasons":[{"reason":"two_alike"}],"parts":[]}}}
-{"case":"other firmware","from":"rust","line":{"event":"status","unit":"u3","gen":1,"n":2,"data":{"state":"refused","reasons":[{"reason":"firmware"}],"firmware":"9.9","parts":[]}}}
+{"case":"other firmware","from":"rust","line":{"event":"status","unit":"u3","gen":1,"n":2,"data":{"state":"ready","reasons":[{"reason":"firmware"}],"firmware":"9.9","parts":[]}}}
 {"case":"a device with another shape","from":"rust","line":{"event":"status","unit":"u3","gen":1,"n":2,"data":{"state":"refused","reasons":[{"reason":"shape"}],"parts":[]}}}
 {"case":"a device that did not say what it is","from":"rust","line":{"event":"status","unit":"u3","gen":1,"n":2,"data":{"state":"refused","reasons":[{"reason":"not_identified"}],"parts":[]}}}
 {"case":"a key goes down","from":"rust","line":{"event":"press","unit":"u4","gen":1,"n":9,"data":{"control":"key","index":5,"down":true,"at":812345}}}
