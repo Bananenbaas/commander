@@ -2,20 +2,24 @@
 
 use crate::tree;
 
-pub const MAY_USE: &[(&str, &[&str])] = &[
+const BRAND: &str = "family-*";
+
+const MAY_USE: &[(&str, &[&str])] = &[
     ("model", &["serde", "toml"]),
     ("hid", &["model"]),
     ("sim", &["hid", "model"]),
-    ("family-razer", &["hid", "model", "serde"]),
-    ("tester", &["family-razer", "hid", "model"]),
+    ("family", &["hid", "model", "serde"]),
+    (BRAND, &["family", "hid", "model", "serde"]),
+    ("tester", &["family", BRAND, "hid", "model"]),
     (
         "devices",
-        &["family-razer", "hid", "model", "serde_json", "wire"],
+        &["family", BRAND, "hid", "model", "serde_json", "wire"],
     ),
-    ("standards", &["family-razer", "hid"]),
+    ("standards", &[BRAND, "hid"]),
     ("wire", &["serde", "serde_json"]),
 ];
 
+const LINTS: &str = "[lints]\nworkspace = true\n";
 const ONLY_IN_TESTS: &[&str] = &["sim"];
 const ONLY_TESTS: &str = "standards";
 const WITH_WINDOWS: &str = "hid";
@@ -30,13 +34,29 @@ const FOR_WINDOWS: &[(&str, &str)] = &[
     ),
 ];
 
+fn is_one(known: &str, name: &str) -> bool {
+    known == name || known == BRAND && name.starts_with("family-")
+}
+
 pub fn is_ours(name: &str) -> bool {
-    MAY_USE.iter().any(|(known, _)| *known == name)
+    MAY_USE.iter().any(|(known, _)| is_one(known, name))
+}
+
+pub fn ours() -> Vec<String> {
+    let files = tree::files();
+    let names =
+        files
+            .iter()
+            .filter_map(|file| match file.path.split('/').collect::<Vec<_>>()[..] {
+                ["crates", name, "Cargo.toml"] => Some(name.to_string()),
+                _ => None,
+            });
+    names.collect()
 }
 
 fn problems(name: &str, manifest: &str) -> Vec<String> {
     let mut found = Vec::new();
-    let Some((_, allowed)) = MAY_USE.iter().find(|(known, _)| *known == name) else {
+    let Some((_, allowed)) = MAY_USE.iter().find(|(known, _)| is_one(known, name)) else {
         return vec![format!("{name} has no line in MAY_USE")];
     };
     let mut section = "";
@@ -64,7 +84,7 @@ fn problems(name: &str, manifest: &str) -> Vec<String> {
                 "[dev-dependencies]" => ONLY_IN_TESTS,
                 _ => &[],
             };
-            if !used.is_some_and(|used| may.contains(&used)) {
+            if !used.is_some_and(|used| may.iter().any(|known| is_one(known, used))) {
                 found.push(format!("{name} may not use: {section} {line}"));
             }
         }
@@ -82,15 +102,24 @@ fn problems(name: &str, manifest: &str) -> Vec<String> {
 
 #[test]
 fn every_crate_uses_only_what_is_below_it() {
-    let mut seen = 0;
-    for file in tree::files() {
+    let mut seen: Vec<&str> = Vec::new();
+    let files = tree::files();
+    for file in &files {
         let parts: Vec<&str> = file.path.split('/').collect();
         if let ["crates", name, "Cargo.toml"] = parts[..] {
             assert_eq!(problems(name, &file.text), Vec::<String>::new());
-            seen += 1;
+            seen.extend(
+                MAY_USE
+                    .iter()
+                    .map(|(known, _)| *known)
+                    .find(|known| is_one(known, name)),
+            );
         }
     }
-    assert_eq!(seen, MAY_USE.len());
+    assert!(
+        MAY_USE.iter().all(|(known, _)| seen.contains(known)),
+        "{seen:?}"
+    );
 }
 
 #[test]
@@ -121,7 +150,7 @@ fn section<'a>(manifest: &'a str, name: &str) -> Vec<&'a str> {
 
 #[test]
 fn a_mistake_in_a_manifest_is_found() {
-    let lints = "[lints]\nworkspace = true\n";
+    let lints = LINTS;
     let sim = "sim.workspace = true\n";
     assert!(problems("model", lints).is_empty());
     let for_tests = format!("[dev-dependencies]\n{sim}{lints}");
@@ -171,4 +200,16 @@ fn a_mistake_in_a_manifest_is_found() {
     ] {
         assert!(!problems(name, &manifest).is_empty(), "{manifest}");
     }
+}
+
+#[test]
+fn every_brand_may_use_the_same() {
+    let with = |used: &str| format!("[dependencies]\n{used}.workspace = true\n{LINTS}");
+    for used in ["family", "hid", "model", "serde"] {
+        assert!(problems("family-x", &with(used)).is_empty(), "{used}");
+    }
+    for used in ["family-razer", "sim", "toml"] {
+        assert_eq!(problems("family-x", &with(used)).len(), 1, "{used}");
+    }
+    assert!(is_ours("family-x") && is_ours("family") && !is_ours("familiar"));
 }

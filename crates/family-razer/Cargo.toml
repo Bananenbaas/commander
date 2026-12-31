@@ -10,6 +10,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+family.workspace = true
 hid.workspace = true
 model.workspace = true
 serde.workspace = true

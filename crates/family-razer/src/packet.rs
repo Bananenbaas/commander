@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+pub use family::Color;
 use hid::{Kind, Packet};
 use model::{Cell, Zone};
 
@@ -17,31 +18,6 @@ const OLD: u8 = 0xff;
 const DEVICE: u8 = 0x00;
 const POINTER: u8 = 0x04;
 const MATRIX: u8 = 0x0f;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Color {
-    pub red: u8,
-    pub green: u8,
-    pub blue: u8,
-}
-
-impl Color {
-    pub const OFF: Self = Self {
-        red: 0,
-        green: 0,
-        blue: 0,
-    };
-
-    pub fn at(self, percent: u8) -> Self {
-        let percent = u16::from(percent.min(100));
-        let scale = |part: u8| ((u16::from(part) * percent + 50) / 100) as u8;
-        Self {
-            red: scale(self.red),
-            green: scale(self.green),
-            blue: scale(self.blue),
-        }
-    }
-}
 
 pub fn questions(list: QuestionList) -> Vec<(Question, Packet)> {
     let listed: &[(Question, u8)] = match list {

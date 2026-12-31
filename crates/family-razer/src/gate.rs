@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+use family::Firmware;
 use hid::{Gate, Guarded, Need, Packet};
 use model::Cell;
 
-use crate::session::Firmware;
 use crate::{Frame, Group, QuestionList, Razer, Variant};
 
 const MOUSE_QUESTIONS: &[[u8; 6]] = &[

@@ -15,9 +15,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "family"
+version = "0.0.0"
+dependencies = [
+ "hid",
+ "model",
+ "serde",
+]
+
+[[package]]
 name = "family-razer"
 version = "0.0.0"
 dependencies = [
+ "family",
  "hid",
  "model",
  "serde",

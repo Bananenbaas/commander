@@ -53,6 +53,8 @@ const FOR_REAL: &[&str] = &[
     STARTS_THE_TESTER,
 ];
 const ALWAYS_SAYS_NO: &str = "crates/hid/src/elsewhere.rs";
+const MAKES_CHECKS: &str = "crates/family/src/models.rs";
+const UNLOCKS: &str = "crates/family/src/session.rs";
 const UNLOCKS_ON_PAPER: &str = "crates/tester/src/dry.rs";
 
 const TESTER: &str = "crates/tester/";
@@ -70,7 +72,7 @@ const ONLY_THE_TESTER: &[(&str, &[&str])] = &[
             "crates/hid/src/checks.rs",
             "crates/hid/src/port.rs",
             "crates/hid/tests/checks.rs",
-            "crates/family-razer/src/session.rs",
+            "crates/family/src/session.rs",
             "crates/family-razer/src/session_tests.rs",
         ],
     ),
@@ -187,13 +189,12 @@ fn problems(path: &str, text: &str) -> Vec<String> {
     if made && !at_home {
         wrong("makes a family outside of a family crate");
     }
-    let models = family && path.ends_with("/src/models.rs");
-    if makes_checks(&code) && !(models || hid || test) {
-        wrong("makes checks outside of a models.rs");
+    if makes_checks(&code) && !(path == MAKES_CHECKS || hid || test) {
+        wrong(&format!("makes checks outside of {MAKES_CHECKS}"));
     }
-    let session = family && path.ends_with("/src/session.rs") || path == UNLOCKS_ON_PAPER;
-    if unlocks(&code) && !(session || hid || test) {
-        wrong("unlocks a device outside of a session.rs");
+    let may = path == UNLOCKS || path == UNLOCKS_ON_PAPER;
+    if unlocks(&code) && !(may || hid || test) {
+        wrong(&format!("unlocks a device outside of {UNLOCKS}"));
     }
     found
 }
@@ -377,8 +378,8 @@ fn a_gate_does_not_bring_in_the_packets_under_another_name() {
 #[test]
 fn checks_are_made_and_unlocked_in_a_few_places_only() {
     let (models, session) = (
-        "crates/family-x/src/models.rs",
-        "crates/family-x/src/session.rs",
+        "crates/family/src/models.rs",
+        "crates/family/src/session.rs",
     );
     let made = [
         "Checks::new(gate, model, usb)",
@@ -404,6 +405,8 @@ fn checks_are_made_and_unlocked_in_a_few_places_only() {
             }
             for bad in [
                 other,
+                "crates/family-x/src/models.rs",
+                "crates/family-x/src/session.rs",
                 "crates/tester/src/run.rs",
                 "crates/devices/src/a.rs",
                 "crates/sim/src/a.rs",

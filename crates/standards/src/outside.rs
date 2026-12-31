@@ -148,7 +148,7 @@ fn deny_toml_allows_the_same_crates() {
         .into_iter()
         .partition(|name| manifest::is_ours(name));
     assert_eq!(rest, outside);
-    let mut known: Vec<&str> = manifest::MAY_USE.iter().map(|(name, _)| *name).collect();
+    let mut known = manifest::ours();
     ours.sort_unstable();
     known.sort_unstable();
     assert_eq!(ours, known);

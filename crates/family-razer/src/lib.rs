@@ -4,12 +4,11 @@
 extern crate self as family_razer;
 
 mod answer;
-mod family;
+mod brand;
 mod gate;
 mod may_change;
 mod models;
 pub mod packet;
-mod session;
 mod variant;
 
 #[cfg(test)]
@@ -24,12 +23,29 @@ mod session_tests;
 #[doc = include_str!("../../../docs/code/rust/what-does-not-compile.md")]
 pub struct WhatDoesNotCompile;
 
+use hid::Packet;
+use model::Description;
+
 pub use answer::{Reading, Wrong, read, taken};
-pub use family::{Group, Razer};
+pub use brand::Razer;
+pub use family::{Group, Look, NoChecks, NoSession, NoTry};
 pub use gate::RazerGate;
-pub use models::{Models, NoChecks, checks, descriptions};
-pub use session::{
-    Answered, Exchange, Heard, Look, May, News, NoSession, NoTry, Session, Tell, Trouble,
-    packets_of,
-};
+pub use models::{checks, descriptions};
 pub use variant::{Frame, Light, Question, QuestionList, Variant};
+
+pub type Models = family::Models<Razer>;
+pub type Session<M> = family::Session<Razer, M>;
+pub type May = family::May<Razer>;
+pub type Trouble = family::Trouble<Wrong>;
+pub type Answered = family::Answered<Razer>;
+pub type Tell = family::Tell<Wrong>;
+pub type News = family::News<Wrong>;
+pub type Exchange = family::Exchange<Wrong>;
+pub type Heard = family::Heard<Wrong>;
+
+pub fn packets_of(
+    model: &Description<Razer>,
+    parts: &[(&str, Look)],
+) -> Result<Vec<Packet>, Trouble> {
+    family::packets_of(model, parts)
+}
