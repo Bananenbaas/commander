@@ -117,6 +117,68 @@ func TestLooks(t *testing.T) {
 	}
 }
 
+func TestLooksOfAController(t *testing.T) {
+	part, _ := sixChannels().Lighting()
+	one := UnitLight{"one", "color", []string{"#FF9A3D"}, 80}
+	two := UnitLight{"two", "color", []string{"#112233"}, 50}
+	three := UnitLight{"three", "off", nil, 75}
+	four := UnitLight{"four", "color", []string{"#445566"}, 60}
+	for name, c := range map[string]struct{ file, want []UnitLight }{
+		"nothing":                   {nil, []UnitLight{}},
+		"one that was set":          {[]UnitLight{one}, []UnitLight{one}},
+		"one without lights":        {[]UnitLight{two, one}, []UnitLight{one, two}},
+		"one that can't be set":     {[]UnitLight{four, three}, []UnitLight{three}},
+		"one that isn't known here": {[]UnitLight{{"nine", "off", nil, 75}, one}, []UnitLight{one}},
+		"an effect of a newer Commander": {
+			[]UnitLight{{"one", "wave", []string{"#112233", "#445566"}, 40}},
+			[]UnitLight{{"one", "off", []string{"#112233"}, 40}},
+		},
+	} {
+		if got := part.Looks(UnitFile{Zones: c.file}); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %+v, want %+v", name, got, c.want)
+		}
+	}
+
+	mouse := comet("logo", "wheel")
+	mouse.Parts[0].Zones[1].Untried = true
+	tried, _ := mouse.Lighting()
+	want := []UnitLight{{"logo", "off", nil, 75}}
+	if got := tried.Looks(UnitFile{}); !reflect.DeepEqual(got, want) {
+		t.Errorf("a mouse with a part that can't be set: %+v, want %+v", got, want)
+	}
+}
+
+func TestCheckLooksOfAController(t *testing.T) {
+	part, _ := sixChannels().Lighting()
+	one, two, three := UnitLight{"one", "off", nil, 75}, UnitLight{"two", "off", nil, 75}, UnitLight{"three", "off", nil, 75}
+	for name, looks := range map[string][]UnitLight{"one of them": {one}, "one without lights": {two}, "all of them": {one, two, three}} {
+		if err := part.CheckLooks(looks); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	for name, looks := range map[string][]UnitLight{
+		"none at all":           {},
+		"an unknown one":        {one, {"nine", "off", nil, 75}},
+		"one that can't be set": {one, two, three, {"four", "off", nil, 75}},
+		"one twice":             {one, one},
+	} {
+		if err := part.CheckLooks(looks); err == nil {
+			t.Errorf("%s passed", name)
+		}
+	}
+
+	mouse := comet("logo", "wheel", "strip")
+	mouse.Parts[0].Zones[2].Untried = true
+	tried, _ := mouse.Lighting()
+	logo, wheel := UnitLight{"logo", "off", nil, 75}, UnitLight{"wheel", "off", nil, 75}
+	if err := tried.CheckLooks([]UnitLight{logo, wheel}); err != nil {
+		t.Errorf("every part of a mouse that can be set: %v", err)
+	}
+	if err := tried.CheckLooks([]UnitLight{logo}); err == nil {
+		t.Error("a mouse without one of its parts passed")
+	}
+}
+
 func TestSentAndChecked(t *testing.T) {
 	part := lightingPart("logo", "wheel")
 	color := UnitLight{"logo", "color", []string{"#FF9A3D"}, 80}

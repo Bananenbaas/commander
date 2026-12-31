@@ -22,8 +22,9 @@ const (
 	LightColor = "color"
 	LightOff   = "off"
 
-	unitKeyboard = "keyboard"
-	unitMouse    = "mouse"
+	unitKeyboard   = "keyboard"
+	unitMouse      = "mouse"
+	unitController = "lighting_controller"
 
 	unitLighting = "lighting"
 	maxUnitText  = 64
@@ -48,11 +49,15 @@ type UnitPart struct {
 	Scope   string       `toml:"scope"`
 	Zones   []UnitZone   `toml:"zone,omitempty"`
 	Effects []UnitEffect `toml:"effect,omitempty"`
+
+	leavesUnset bool
 }
 
 type UnitZone struct {
-	ID    string `toml:"id"`
-	Label string `toml:"label"`
+	ID      string `toml:"id"`
+	Label   string `toml:"label"`
+	Empty   bool   `toml:"empty,omitempty"`
+	Untried bool   `toml:"untried,omitempty"`
 }
 
 type UnitEffect struct {
@@ -166,6 +171,7 @@ func takeLighting(p UnitPart) (part *UnitPart, left []string, err error) {
 func (u Unit) Lighting() (UnitPart, bool) {
 	for _, p := range u.Parts {
 		if p.Part == unitLighting {
+			p.leavesUnset = u.Kind == unitController
 			return p, true
 		}
 	}

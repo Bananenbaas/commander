@@ -49,8 +49,10 @@ type unitInfo struct {
 }
 
 type unitZone struct {
-	ID    string `json:"id"`
-	Label string `json:"label"`
+	ID      string `json:"id"`
+	Label   string `json:"label"`
+	Empty   bool   `json:"empty,omitempty"`
+	Untried bool   `json:"untried,omitempty"`
 }
 
 type unitEffect struct {

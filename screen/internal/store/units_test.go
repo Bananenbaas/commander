@@ -101,6 +101,39 @@ func TestSaveUnitLightingKeepsWhatItDoesNotKnow(t *testing.T) {
 	}
 }
 
+func TestSaveUnitLightingOfAController(t *testing.T) {
+	const file = "devices/acme-hub/profiles/sc.toml"
+	hub := dataDevice("acme-hub", "lighting_controller", "one", "two", "three", "four")
+	hub.Parts[0].Zones[1].Empty, hub.Parts[0].Zones[3].Untried = true, true
+	wave := layout.UnitLight{ID: "two", Effect: "wave", Colors: []string{"#aabbcc", "#ddeeff"}, Brightness: 30}
+	four := lit("four", "#010203")
+	dir := unitsFolder(t, map[string]string{file: lighting(t, wave, four)})
+	saves := func(what string, looks, want []layout.UnitLight) {
+		t.Helper()
+		if _, err := SaveUnitLighting(dir, hub, "sc.toml", looks); err != nil {
+			t.Fatalf("%s: %v", what, err)
+		}
+		if got, want := textOf(t, dir, file), lighting(t, want...); got != want {
+			t.Errorf("%s: the file has\n%s\nwant\n%s", what, got, want)
+		}
+	}
+	one := lit("one", "#112233")
+	saves("a channel that wasn't there yet", []layout.UnitLight{one}, []layout.UnitLight{one, wave, four})
+	one = lit("one", "#445566")
+	saves("that one again", []layout.UnitLight{one}, []layout.UnitLight{one, wave, four})
+	three := dark("three")
+	saves("another one", []layout.UnitLight{three}, []layout.UnitLight{three, one, wave, four})
+	before := snapshot(t, dir)
+	for name, looks := range map[string][]layout.UnitLight{"nothing": {}, "one that can't be set": {one, dark("four")}} {
+		if res, err := SaveUnitLighting(dir, hub, "sc.toml", looks); err == nil || res.Written {
+			t.Errorf("%s: %+v, %v", name, res, err)
+		}
+	}
+	if got := snapshot(t, dir); !reflect.DeepEqual(got, before) {
+		t.Errorf("the folder changed: %v", keys(got))
+	}
+}
+
 func TestSaveUnitLightingRefuses(t *testing.T) {
 	dir := unitsFolder(t, nil)
 	before := snapshot(t, dir)

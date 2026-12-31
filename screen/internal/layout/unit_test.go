@@ -24,6 +24,16 @@ func comet(zones ...string) Unit {
 	return Unit{ID: "acme-comet", Maker: "Acme", Name: "Comet", Kind: "mouse", Access: "write", Software: "Acme Studio", Parts: []UnitPart{lightingPart(zones...)}}
 }
 
+func hub(zones ...UnitZone) Unit {
+	part := lightingPart()
+	part.Zones = zones
+	return Unit{ID: "acme-hub", Maker: "Acme", Name: "Hub", Kind: "lighting_controller", Access: "write", Software: "Acme Studio", Parts: []UnitPart{part}}
+}
+
+func sixChannels() Unit {
+	return hub(UnitZone{ID: "one", Label: "One"}, UnitZone{ID: "two", Label: "Two", Empty: true}, UnitZone{ID: "three", Label: "Three"}, UnitZone{ID: "four", Label: "Four", Untried: true})
+}
+
 func slab() Unit {
 	return Unit{ID: "zenith-slab", Maker: "Zenith", Name: "Slab", Kind: "keyboard", Access: "write", Parts: []UnitPart{lightingPart("keys")}}
 }
@@ -171,7 +181,10 @@ func TestShown(t *testing.T) {
 func TestUnitSurvivesItsFile(t *testing.T) {
 	reads := comet("logo", "wheel")
 	reads.Access, reads.Wireless, reads.SoftwareStays, reads.Parts = "read", true, true, nil
-	for _, u := range []Unit{comet("logo", "wheel", "strip"), slab(), reads} {
+	if text := unitText(t, comet("logo", "wheel")); strings.Contains(text, "empty") || strings.Contains(text, "untried") {
+		t.Errorf("the file of a mouse has\n%s", text)
+	}
+	for _, u := range []Unit{comet("logo", "wheel", "strip"), slab(), reads, sixChannels()} {
 		text := unitText(t, u)
 		got, err := DecodeUnit([]byte(text), u.ID)
 		if err != nil || !reflect.DeepEqual(got, u) {

@@ -35,6 +35,9 @@ name is in this code. [`guestdevices`](guestdevices.md) has the only `unit.Devic
 - A device with access `read` (`Unit.ReadOnly`) is used like any other, so its status and
   what was read from it come in. It gets no `Apply` and follows no game profile, so its row
   in "What each device does" on a game profile's page says "Not affected".
+- A zone with `untried` is a part on which nobody saw a color work. People see it, and nothing is
+  ever sent to it. A zone with `empty` has no lights connected, as far as the device last said. Both
+  are left out of the file when they aren't so.
 - `wireless` only changes the kind in the line under the heading: "wireless mouse".
 - `software_stays` says that the maker's program keeps running in the system tray after its
   window is closed, and that its icon there has a menu with Exit. Only then the notice of a
@@ -62,7 +65,7 @@ name is in this code. [`guestdevices`](guestdevices.md) has the only `unit.Devic
 - `Status.Rev` is the number of the lighting that the device has, and 0 is none from
   Commander. The numbers only go up while Commander runs, also after the device was off
   or got a new link.
-- `Apply` gets every zone, colors as `#RRGGBB` in capitals, and no color or brightness
+- `Apply` gets every zone that can be set, of a lighting controller only those that were set. It gets colors as `#RRGGBB` in capitals, and no color or brightness
   for an effect that doesn't take them.
 - The context of `Use` and `Apply` ends after 10 seconds, and at once when the device is
   gone, gets another link, or is turned off.
@@ -160,7 +163,8 @@ window and for the link. `UnitPart.Sent` makes the form for the link.
 |---|---|
 | No file | Desktop's lighting. Without that nothing is sent, and the device keeps its last look |
 | A zone in the file that the device doesn't have | It stays in the file and isn't sent or shown |
-| A zone of the device that isn't in the file | Shown and sent as Off |
+| A zone of the device that isn't in the file | Shown and sent as Off. A channel of a lighting controller was never set then: it's shown as such, isn't sent, and keeps what it has |
+| A zone that is `untried` | Never in the lighting, not sent, and never saved. An entry in the file stays there |
 | An effect that Commander doesn't know | Shown and sent as Off. The entry stays until the user changes that zone |
 | Off with a color | The color stays in the file and isn't sent |
 | No brightness | 75. It goes from 1 to 100 |

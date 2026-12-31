@@ -60,6 +60,16 @@ func TestAFoundDeviceBecomesAUnit(t *testing.T) {
 	}
 }
 
+func TestAPartThatNobodyTriedStaysOne(t *testing.T) {
+	part := lighting("one", "two")
+	part.Zones[1].Untried = true
+	u := unitOf(toy("mouse", "lighting_controller", part))
+	want := []layout.UnitZone{{ID: "one", Label: "Part one"}, {ID: "two", Label: "Part two", Untried: true}}
+	if got := u.Parts[0].Zones; !reflect.DeepEqual(got, want) {
+		t.Errorf("%+v, want %+v", got, want)
+	}
+}
+
 func TestLightingBecomesSettings(t *testing.T) {
 	looks := []layout.UnitLight{{ID: "logo", Effect: "color", Colors: []string{"#FF8800"}, Brightness: 1}, {ID: "wheel", Effect: "color", Colors: []string{"#00AaFF"}, Brightness: 100}, {ID: "strip", Effect: "off"}}
 	text, err := json.Marshal(wantedOf(7, looks))

@@ -144,7 +144,11 @@ func (p UnitPart) Looks(f UnitFile) []UnitLight {
 	out := make([]UnitLight, 0, len(p.Zones))
 	for _, z := range p.Zones {
 		l := UnitLight{ID: z.ID, Effect: LightOff, Brightness: DefaultBrightness}
-		if i := slices.IndexFunc(f.Zones, func(l UnitLight) bool { return l.ID == z.ID }); i >= 0 {
+		i := slices.IndexFunc(f.Zones, func(l UnitLight) bool { return l.ID == z.ID })
+		if z.Untried || i < 0 && p.leavesUnset {
+			continue
+		}
+		if i >= 0 {
 			l = f.Zones[i]
 		}
 		e, known := p.effect(l.Effect)
@@ -182,7 +186,7 @@ func (p UnitPart) Sent(looks []UnitLight) []UnitLight {
 func (p UnitPart) CheckLooks(looks []UnitLight) error {
 	seen := map[string]bool{}
 	for _, l := range looks {
-		if !slices.ContainsFunc(p.Zones, func(z UnitZone) bool { return z.ID == l.ID }) {
+		if !slices.ContainsFunc(p.Zones, func(z UnitZone) bool { return z.ID == l.ID && !z.Untried }) {
 			return fmt.Errorf("unknown zone %.80q", l.ID)
 		}
 		if seen[l.ID] {
@@ -200,8 +204,12 @@ func (p UnitPart) CheckLooks(looks []UnitLight) error {
 			return fmt.Errorf("zone %s: %w", l.ID, err)
 		}
 	}
-	if len(seen) != len(p.Zones) {
-		return fmt.Errorf("%d of %d zones are there", len(seen), len(p.Zones))
+	least := 1
+	if !p.leavesUnset {
+		least = len(slices.DeleteFunc(slices.Clone(p.Zones), func(z UnitZone) bool { return z.Untried }))
+	}
+	if len(seen) < least {
+		return fmt.Errorf("%d of at least %d zones are there", len(seen), least)
 	}
 	return nil
 }

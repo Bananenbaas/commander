@@ -118,9 +118,14 @@ func withLooks(part layout.UnitPart, f layout.UnitFile, looks []layout.UnitLight
 	at := func(list []layout.UnitLight, id string) int {
 		return slices.IndexFunc(list, func(l layout.UnitLight) bool { return l.ID == id })
 	}
-	for _, was := range part.Looks(f) {
-		next := looks[at(looks, was.ID)]
-		if i := at(f.Zones, was.ID); i >= 0 && sameLook(was, next) {
+	shown := part.Looks(f)
+	for _, z := range part.Zones {
+		n := at(looks, z.ID)
+		if n < 0 {
+			continue
+		}
+		next := looks[n]
+		if i := at(f.Zones, z.ID); i >= 0 && sameLook(shown[at(shown, z.ID)], next) {
 			next = f.Zones[i]
 		}
 		out.Zones = append(out.Zones, next)

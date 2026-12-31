@@ -33,7 +33,7 @@ func partOf(p guest.Part) layout.UnitPart {
 	case guest.LightingPart:
 		out := layout.UnitPart{Part: string(p.Part), V: int(p.V), Scope: string(p.Scope)}
 		for _, z := range p.Zones {
-			out.Zones = append(out.Zones, layout.UnitZone{ID: z.ID, Label: z.Label})
+			out.Zones = append(out.Zones, layout.UnitZone{ID: z.ID, Label: z.Label, Untried: z.Untried})
 		}
 		for _, e := range p.Effects {
 			out.Effects = append(out.Effects, layout.UnitEffect{ID: string(e.ID), Colors: int(e.Colors), Brightness: e.Brightness})
