@@ -111,7 +111,7 @@ func (r *runner) readAhead(j *job) (answered bool, err error) {
 }
 
 func (r *runner) told(j *job, res deviceread.Result) {
-	j.silent = res.Silence != deviceread.NotSilent
+	j.silent, j.asked = res.Silence != deviceread.NotSilent, res.Asked
 	switch {
 	case j.silent:
 		j.told = fmt.Sprintf(textSilent, j.name)

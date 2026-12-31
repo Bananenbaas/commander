@@ -168,18 +168,33 @@ func (r *runner) prependSummary() {
 	r.rep.failed(r.rep.w.Prepend([]byte(testtool.Scrub(b.String()))))
 }
 
+func (j *job) outcome() (short, step string) {
+	switch {
+	case !j.read:
+		return textNotRead, textNotRead
+	case j.unread != "":
+		return fmt.Sprintf(textSkipped, j.unread, j.name), textNotRead
+	case j.told == "":
+		return textNotFinished, textNotFinished
+	case j.silent:
+		return j.told, textNotRead
+	case j.asked:
+		return j.told, textReadOnly
+	}
+	return j.told, j.told
+}
+
 func (j *job) highlights() []string {
 	if !j.color {
-		if !j.read {
-			return []string{textNotRead}
+		short, _ := j.outcome()
+		if j.why == "" || !j.read {
+			return []string{short}
 		}
-		if j.unread != "" {
-			return []string{fmt.Sprintf(textSkipped, j.unread, j.name)}
+		lines := []string{"Lights skipped: " + j.why}
+		if j.told == "" {
+			lines = append(lines, short)
 		}
-		if j.why != "" {
-			return []string{"Lights skipped: " + j.why}
-		}
-		return []string{cmp.Or(j.told, textNotFinished)}
+		return lines
 	}
 	var lines, dark, skipped []string
 	for i, z := range j.dev.Zones {

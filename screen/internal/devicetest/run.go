@@ -932,11 +932,8 @@ func (r *runner) detailsByStep() {
 	r.note("Results by step")
 	for _, j := range r.jobs {
 		if !j.color {
-			result := textNotRead
-			if j.read && j.unread == "" && !j.silent {
-				result = textReadOnly
-			}
-			r.note("%s: %s", j.label(), result)
+			_, step := j.outcome()
+			r.note("%s: %s", j.label(), step)
 			continue
 		}
 		r.note("%s:", j.label())

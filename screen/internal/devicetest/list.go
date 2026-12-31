@@ -31,6 +31,7 @@ type job struct {
 	read     bool
 	unread   string
 	silent   bool
+	asked    bool
 	told     string
 	second   bool
 	works    bool

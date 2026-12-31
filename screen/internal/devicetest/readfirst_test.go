@@ -128,7 +128,7 @@ func TestTheSummaryTellsWhatWasNotRead(t *testing.T) {
 	}
 	b.press("all", "").then(key2{text: "stop"}).press("n", "")
 	b.run()
-	wants(t, "report", b.report.String(), "A power supply (1b1c:1c1f): read only\nHeadphones (1038:12e5): not read\n")
+	wants(t, "report", b.report.String(), "A power supply (1b1c:1c1f): The report now has the information from Windows about the A power supply.\nHeadphones (1038:12e5): not read\n")
 }
 
 func TestTheReportHasTheNameWindowsGives(t *testing.T) {
