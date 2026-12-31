@@ -94,7 +94,7 @@ func (f *five) order(t *testing.T) (out []string) {
 	return out
 }
 
-func toldForReal(t *testing.T, program func() (string, string, bool), mode string) (order []string, ended bool, lines string) {
+func toldForReal(t *testing.T, program func() (string, string, bool), mode string) (order []string, end atTheEnd, lines string) {
 	t.Helper()
 	f := &five{began: time.Now()}
 	r := &rig{T: t, dir: t.TempDir(), sw: gameswitch.New(gameswitch.LeadNone), running: map[string]bool{}}
@@ -112,10 +112,10 @@ func toldForReal(t *testing.T, program func() (string, string, bool), mode strin
 		}
 		s.d = New(o)
 	}
-	ended = s.runs()
+	end = s.runs()
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return f.order(t), ended, strings.Join(r.lines, "\n")
+	return f.order(t), end, strings.Join(r.lines, "\n")
 }
 
 func TestTheOtherDevicesNoticeNothingOfARealProcess(t *testing.T) {
@@ -142,12 +142,12 @@ func TestTheOtherDevicesNoticeNothingOfARealProcess(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			order, ended, lines := toldForReal(t, func() (string, string, bool) { return c.path, c.sum, true }, c.mode)
+			order, end, lines := toldForReal(t, func() (string, string, bool) { return c.path, c.sum, true }, c.mode)
 			if !slices.Equal(order, alone) {
 				t.Errorf("the others notice it\n%s\nand alone\n%s", strings.Join(order, "\n"), strings.Join(alone, "\n"))
 			}
-			if !ended || !strings.Contains(lines, c.says) {
-				t.Errorf("the stop says %v, and the log\n%s", ended, lines)
+			if !end.all || !strings.Contains(lines, c.says) {
+				t.Errorf("the stop says %+v, and the log\n%s", end, lines)
 			}
 		})
 	}

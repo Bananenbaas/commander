@@ -13,6 +13,7 @@ device by name. `makers.go` has the USB vendors and the names of the families.
 
 - `devices.go`, `shell.go`: what `cmd/commander` calls, and the one goroutine that owns the core.
   `link.go`: a `unit.Link` on a device of the program.
+- `together.go`: `StopTogether` stops the device modules and the program at the same moment.
 
 `New` starts nothing. Without a file (`Options.Program` says no) every function does nothing, and
 there is no look, process, or request.
@@ -121,8 +122,10 @@ again, so remove the file for a fresh one. Remove `commander-devices-pretend.exe
 ## The other devices notice nothing
 
 `five_test.go` tells one story to five pretend modules: a start, a reload, a USB change, a sleep, a device off and on, a
-new name, a pause, a stop. First without the program, then with it, once for each of eleven cases. Every call to a
-module and its time must be the same. `faults_windows_test.go` repeats five cases with a real process, which
+new name, a pause, a stop. First without the program, then with it, once for each of eleven cases, and all of that again
+with a mouse that doesn't let go at the stop. Every call to a module and its time must be the same. The pause and the
+stop go through `StopTogether`, and how long the stop takes is checked too: a second longer only when a device hangs and the
+program ran. `faults_windows_test.go` repeats five cases with a real process, which
 is the test program itself. Add a case for every new way in which the program can fail.
 
 ## The tests with the program from Rust

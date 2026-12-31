@@ -48,20 +48,23 @@ func (f *endFake) end(wait time.Duration) bool {
 
 func (f *endFake) Pause(wait time.Duration) bool { return f.end(wait) }
 func (f *endFake) Resume()                       { f.event("starts") }
+func (f *endFake) IsRunning() bool               { return true }
 
 func TestTheProgramAndTheDevicesEndTogether(t *testing.T) {
 	for name, c := range map[string]struct {
 		devices, program *endFake
+		isRunning        bool
 		want             bool
 		took             time.Duration
 		asked            int
 	}{
-		"all well":                            {&endFake{takes: 200 * time.Millisecond}, &endFake{takes: 300 * time.Millisecond}, true, 300 * time.Millisecond, 1},
-		"the program is slow":                 {&endFake{}, &endFake{takes: 7 * time.Second}, true, 7 * time.Second, 1},
-		"a device hangs and the program ends": {&endFake{hangs: true, frees: true}, &endFake{takes: time.Second}, true, 5 * time.Second, 2},
-		"one of the others hangs":             {&endFake{hangs: true}, &endFake{}, false, 6 * time.Second, 2},
-		"the program never ends":              {&endFake{}, &endFake{hangs: true}, false, 8 * time.Second, 1},
-		"nothing ends":                        {&endFake{hangs: true}, &endFake{hangs: true}, false, 8 * time.Second, 1},
+		"all well":                            {&endFake{takes: 200 * time.Millisecond}, &endFake{takes: 300 * time.Millisecond}, true, true, 300 * time.Millisecond, 1},
+		"the program is slow":                 {&endFake{}, &endFake{takes: 7 * time.Second}, true, true, 7 * time.Second, 1},
+		"a device hangs and the program ends": {&endFake{hangs: true, frees: true}, &endFake{takes: time.Second}, true, true, 5 * time.Second, 2},
+		"one of the others hangs":             {&endFake{hangs: true}, &endFake{}, true, false, 6 * time.Second, 2},
+		"one hangs and no program runs":       {&endFake{hangs: true}, &endFake{}, false, false, 5 * time.Second, 1},
+		"the program never ends":              {&endFake{}, &endFake{hangs: true}, true, false, 8 * time.Second, 1},
+		"nothing ends":                        {&endFake{hangs: true}, &endFake{hangs: true}, true, false, 8 * time.Second, 1},
 	} {
 		synctest.Test(t, func(t *testing.T) {
 			var asked []string
@@ -69,8 +72,8 @@ func TestTheProgramAndTheDevicesEndTogether(t *testing.T) {
 			c.devices.began, c.program.began = time.Now(), time.Now()
 			c.devices.name, c.devices.all = "devices", &asked
 			c.program.name, c.program.all = "program", new([]string)
-			got := stopTogether(c.devices.end, func() bool { return c.program.end(guestdevices.StopWait) })
-			if took := time.Since(c.devices.began); got != c.want || took != c.took || took > togetherWait {
+			got := guestdevices.StopTogether(c.devices.end, func() bool { return c.program.end(guestdevices.StopWait) }, c.isRunning)
+			if took := time.Since(c.devices.began); got != c.want || took != c.took || took > guestdevices.TogetherWait {
 				t.Errorf("%s: %v after %v, want %v after %v", name, got, took, c.want, c.took)
 			}
 			if len(asked) != c.asked || asked[0] != "devices asked for 5s after 0s" {

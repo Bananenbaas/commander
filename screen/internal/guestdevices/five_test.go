@@ -21,6 +21,13 @@ type five struct {
 	mu    sync.Mutex
 	began time.Time
 	calls []string
+	hangs module.ID
+}
+
+func (f *five) isHung(id module.ID) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.hangs == id
 }
 
 func (f *five) note(format string, args ...any) {
@@ -66,6 +73,11 @@ func (b builtIn) DevicesChanged() { b.f.note("%s hears of USB", b.id) }
 
 func (b builtIn) Stop(wait time.Duration) bool {
 	b.f.note("%s stops within %v", b.id, wait)
+	for until := time.Now().Add(wait); b.f.isHung(b.id); time.Sleep(slowly) {
+		if !time.Now().Before(until) {
+			return false
+		}
+	}
 	time.Sleep(time.Duration(b.n+1) * b.slow)
 	return true
 }
@@ -79,6 +91,7 @@ type besides interface {
 	Pause(time.Duration) bool
 	Resume()
 	Stop(guest.Why, time.Duration) bool
+	IsRunning() bool
 }
 
 type noProgram struct{}
@@ -91,6 +104,7 @@ func (noProgram) Wake()                              {}
 func (noProgram) Pause(time.Duration) bool           { return true }
 func (noProgram) Resume()                            {}
 func (noProgram) Stop(guest.Why, time.Duration) bool { return true }
+func (noProgram) IsRunning() bool                    { return false }
 
 type story struct {
 	*testing.T
@@ -101,6 +115,13 @@ type story struct {
 	pause time.Duration
 	n     int
 	inUse func()
+	hangs module.ID
+}
+
+type atTheEnd struct {
+	all, hadProgram bool
+	asked           int
+	took            time.Duration
 }
 
 func (s *story) then(what string, do func()) {
@@ -111,15 +132,21 @@ func (s *story) then(what string, do func()) {
 	s.f.note("%s took %v", what, time.Since(began))
 }
 
-func (s *story) both(devices, program func() bool) (stopped, ended bool) {
-	over := make(chan bool, 1)
-	go func() { over <- program() }()
-	stopped = devices()
-	s.f.note("the devices say %v", stopped)
-	return stopped, <-over
+func (s *story) both(devices func(time.Duration) bool, program func() bool) (e atTheEnd) {
+	began := time.Now()
+	e.hadProgram = s.d.IsRunning()
+	e.all = StopTogether(func(wait time.Duration) bool {
+		stopped := devices(wait)
+		if e.asked++; e.asked == 1 {
+			s.f.note("the devices say %v", stopped)
+		}
+		return stopped
+	}, program, e.hadProgram)
+	e.took = time.Since(began)
+	return e
 }
 
-func (s *story) runs() (ended bool) {
+func (s *story) runs() atTheEnd {
 	s.Helper()
 	s.then("the start", func() {
 		s.reg.Start(context.Background(), s.host)
@@ -147,23 +174,25 @@ func (s *story) runs() (ended bool) {
 	})
 	s.n++
 	time.Sleep(time.Until(s.f.began.Add(time.Duration(s.n) * s.pause)))
-	s.both(func() bool { return s.reg.Pause(module.StopWait) }, func() bool { return s.d.Pause(StopWait) })
+	s.both(s.reg.Pause, func() bool { return s.d.Pause(StopWait) })
 	s.then("the resume", func() { s.d.Resume(); s.reg.Resume() })
 	s.then("another reload", s.reg.ReloadAll)
 	s.n++
 	time.Sleep(time.Until(s.f.began.Add(time.Duration(s.n) * s.pause)))
-	_, ended = s.both(func() bool { return s.reg.Stop(module.StopWait) }, func() bool { return s.d.Stop(guest.WhyQuit, StopWait) })
-	return ended
+	s.f.mu.Lock()
+	s.f.hangs = s.hangs
+	s.f.mu.Unlock()
+	return s.both(s.reg.Stop, func() bool { return s.d.Stop(guest.WhyQuit, StopWait) })
 }
 
 const slowly = 100 * time.Millisecond
 
-func told(t *testing.T, fault func(*pretend), later func(*pretend)) (trace []string, ended bool, r *rig) {
+func told(t *testing.T, hangs module.ID, fault func(*pretend), later func(*pretend)) (trace []string, end atTheEnd, r *rig) {
 	t.Helper()
 	synctest.Test(t, func(t *testing.T) {
 		f := &five{began: time.Now()}
 		r = newRig(t, f.modules(slowly)...)
-		s := &story{T: t, f: f, reg: r.reg, d: noProgram{}, host: r.host, pause: 20 * time.Second, inUse: func() {}}
+		s := &story{T: t, f: f, reg: r.reg, d: noProgram{}, host: r.host, pause: 20 * time.Second, inUse: func() {}, hangs: hangs}
 		if fault != nil {
 			s.d, s.inUse = r.d, func() { later(r.p) }
 			r.light(keyboardID, desktop, "#FF0000")
@@ -171,20 +200,30 @@ func told(t *testing.T, fault func(*pretend), later func(*pretend)) (trace []str
 			r.p.plugsIn(theMouse)
 			fault(r.p)
 		}
-		ended = s.runs()
+		end = s.runs()
+		synctest.Wait()
 		trace = f.trace()
+		f.mu.Lock()
+		f.hangs = ""
+		f.mu.Unlock()
+		time.Sleep(time.Minute)
 		r.p.set(func() { r.p.hangs = false; r.p.isFlooding = false })
 		r.quits()
 		time.Sleep(2 * time.Hour)
 	})
-	return trace, ended, r
+	return trace, end, r
 }
 
 func TestTheOtherDevicesNoticeNothing(t *testing.T) {
-	alone, _, _ := told(t, nil, nil)
-	if len(alone) < 40 {
-		t.Fatalf("the story is short: %q", alone)
+	alone := map[module.ID][]string{}
+	for hangs, want := range map[module.ID]atTheEnd{"": {all: true, asked: 1, took: 500 * time.Millisecond}, "g703": {asked: 1, took: module.StopWait}} {
+		trace, end, _ := told(t, hangs, nil, nil)
+		if len(trace) < 40 || end != want {
+			t.Fatalf("%q hangs: %+v, want %+v, and the story: %q", hangs, end, want, trace)
+		}
+		alone[hangs] = trace
 	}
+	seen := map[bool]bool{}
 	nothing := func(*pretend) {}
 	inUse := func(what func(*used)) func(*pretend) {
 		return func(p *pretend) {
@@ -214,15 +253,30 @@ func TestTheOtherDevicesNoticeNothing(t *testing.T) {
 		"can't be ended":             {nothing, func(p *pretend) { p.set(func() { p.hangs = true }) }, true},
 		"sends lines without an end": {nothing, func(p *pretend) { p.set(func() { p.isFlooding = true }); go p.floods() }, false},
 	} {
-		trace, ended, r := told(t, c.fault, c.later)
-		if !slices.Equal(trace, alone) {
-			t.Errorf("%s: the others notice it\n%s\nand alone\n%s", name, strings.Join(trace, "\n"), strings.Join(alone, "\n"))
+		for hangs, alone := range alone {
+			trace, end, r := told(t, hangs, c.fault, c.later)
+			if !slices.Equal(trace, alone) {
+				t.Errorf("%s, %q hangs: the others notice it\n%s\nand alone\n%s", name, hangs, strings.Join(trace, "\n"), strings.Join(alone, "\n"))
+			}
+			want := atTheEnd{all: hangs == "" && !c.cantEnd, hadProgram: end.hadProgram, asked: 1, took: 500 * time.Millisecond}
+			switch {
+			case c.cantEnd:
+				want.took = StopWait
+			case hangs != "" && end.hadProgram:
+				want.took, want.asked = module.StopWait+onceMoreWait, 2
+			case hangs != "":
+				want.took = module.StopWait
+			}
+			if end != want {
+				t.Errorf("%s, %q hangs: %+v, want %+v", name, hangs, end, want)
+			}
+			if r.p.started() == 0 {
+				t.Errorf("%s: the program was never started", name)
+			}
+			seen[end.hadProgram] = true
 		}
-		if ended == c.cantEnd {
-			t.Errorf("%s: the stop says %v", name, ended)
-		}
-		if r.p.started() == 0 {
-			t.Errorf("%s: the program was never started", name)
-		}
+	}
+	if len(seen) != 2 {
+		t.Errorf("a stop with and one without a program: %v", seen)
 	}
 }

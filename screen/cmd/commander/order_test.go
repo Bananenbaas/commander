@@ -24,7 +24,7 @@ var orderSteps = strings.Fields(`
 	icon.TrayICO sup.Close sup.End context.WithCancel newUpdater appdata.LoadBatteryTray appdata.LoadBatteryOwnIcon
 	newBatteryTray controlDeps control.New upd.setOnOffer reg.Start bat.setState bat.setLevels
 	reg.OnSwitch reg.OnRename plugins.Start newWindowServer windowOpen.Store tray.Run
-	win.stop stopTogether close record.atReady reportReady win.ctl.open bat.attach reader.Run
+	win.stop guestdevices.StopTogether close record.atReady reportReady win.ctl.open bat.attach reader.Run
 	tr.SetFailed tr.SetAlert tr.Balloon tr.BalloonAction svc.SetState
 	reader.Changed reg.DevicesChanged svc.DevicesChanged reg.Values svc.PluginsChanged svc.BatteryChanged svc.ModulesChanged
 	newSecondFile second.Keep own.settle own.ended second.Tidy second.ByItself scheduleChecks deviceUpdates.Schedule pluginUpdates.Run sup.Serve sessionEnd.Store sup.Stop
@@ -490,7 +490,7 @@ sup.End
 func {
 	upd.pendingRestart
 }
-stopTogether
+guestdevices.StopTogether
 messageBox
 return 1
 	deferred plugins.Close
@@ -558,7 +558,7 @@ win.stop
 func {
 	upd.pendingRestart
 }
-stopTogether
+guestdevices.StopTogether
 plugins.Close
 updCancel
 upd.waitSwap

@@ -250,7 +250,7 @@ func beginLife(t *testing.T) *wholeLife {
 	})
 	reg.OnSwitch(func() { c.guests.Switched(); c.svc.ModulesChanged() })
 	c.svc.SetState(supervisor.State{Phase: supervisor.Running})
-	t.Cleanup(func() { stopTogether(reg.Stop, l.c.stopGuests) })
+	t.Cleanup(func() { guestdevices.StopTogether(reg.Stop, l.c.stopGuests, l.c.guests.IsRunning()) })
 	c.guests.Begin()
 	return l
 }
@@ -339,7 +339,7 @@ func TestAWholeLifeWithTheCallsOfTheWindow(t *testing.T) {
 	l.until("on again", l.isConnected(toyMouse))
 
 	began = time.Now()
-	if !stopTogether(l.c.reg.Stop, l.c.stopGuests) {
+	if !guestdevices.StopTogether(l.c.reg.Stop, l.c.stopGuests, l.c.guests.IsRunning()) {
 		t.Error("not everything stopped")
 	}
 	if took, left := time.Since(began), l.programs(); took > 2*time.Second || len(left) != 0 {
