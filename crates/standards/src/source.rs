@@ -34,6 +34,7 @@ const ALLOWS: &[&str] = &[
     "warnings",
 ];
 const MAY_ALLOW: &[&str] = &[
+    "crates/devices/examples/pretend.rs",
     "crates/devices/tests/imports.rs",
     "crates/devices/tests/program.rs",
     "crates/hid/src/win/tests.rs",
@@ -79,7 +80,9 @@ const ONLY_THE_TESTER: &[(&str, &[&str])] = &[
     ),
 ];
 const NAMED_TESTS: &[(&str, &str)] = &[
+    ("crates/devices/examples/pretend.rs", "std::fs"),
     ("crates/devices/tests/imports.rs", "std::fs"),
+    ("crates/devices/tests/program.rs", "std::fs"),
     ("crates/devices/tests/program.rs", "std::process"),
 ];
 const TO_STDOUT: &[&str] = &["print!(", "println!(", "stdout()"];

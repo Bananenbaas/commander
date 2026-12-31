@@ -5,6 +5,7 @@
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::time::Duration;
 
 use serde_json::Value;
 
@@ -131,6 +132,44 @@ fn the_pretend_computer_can_be_told_what_happens() {
     let sent: Vec<&str> = said.lines().collect();
     assert_eq!(sent.len(), 2, "{said}");
     assert!(sent[0].starts_with("sent keyboard 00 00 ff 00 00 00 02 00 81 00"));
+}
+
+#[test]
+#[allow(clippy::disallowed_methods)]
+fn the_pretend_computer_follows_a_file() {
+    let name = format!("commander-pretend-{}.txt", std::process::id());
+    let file = std::env::temp_dir().join(name);
+    std::fs::write(&file, "plugged_in mouse\r\nrain\r\nunplugged mou").unwrap();
+    let mut program = the_pretend_one(&["keyboard", "--follow", file.to_str().unwrap()]);
+    let mut stdin = program.stdin.take().unwrap();
+    let mut out = BufReader::new(program.stdout.take().unwrap());
+    let mut until = |what: &str| loop {
+        let mut line = String::new();
+        assert_ne!(out.read_line(&mut line).unwrap(), 0, "no {what}");
+        let line = lines(line.as_bytes()).remove(0);
+        if line["event"] == what {
+            return line["data"]["usb"].clone();
+        }
+    };
+    writeln!(stdin, "{HELLO}").unwrap();
+    let mut found = [until("found"), until("found")].map(|usb| usb.to_string());
+    found.sort();
+    assert_eq!(found, [r#""1532:ff01""#, r#""1532:ff02""#]);
+    let mut more = std::fs::OpenOptions::new()
+        .append(true)
+        .open(&file)
+        .unwrap();
+    more.write_all(b"se\n").unwrap();
+    std::thread::sleep(Duration::from_secs(1));
+    let changed = r#"{"id":5,"call":"devices_changed","within":5000,"args":{}}"#;
+    writeln!(stdin, "{changed}").unwrap();
+    until("gone");
+    drop(stdin);
+    let done = program.wait_with_output().unwrap();
+    assert!(done.status.success());
+    let said = String::from_utf8(done.stderr).unwrap();
+    assert_eq!(said.trim(), "nothing is called rain");
+    std::fs::remove_file(&file).unwrap();
 }
 
 #[test]

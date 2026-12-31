@@ -30,7 +30,7 @@ The checks on the Rust code itself, as tests. No crate uses it.
   `LOADS_OTHER_CODE`.
 - `tree.rs` reads files, so it has an exception to `clippy.toml`. So do the tests in
   `crates/hid/src/win/` and two tests of `devices`: `program.rs` starts the
-  program, and `imports.rs` reads its file. `NAMED_TESTS` in `source.rs` has
+  program, and `imports.rs` reads its file. The example `pretend` reads the text file of `--follow`. `NAMED_TESTS` in `source.rs` has
   those two.
 - Only `main.rs` of `devices` may write to stdout, because Commander reads
   messages there.

@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 use std::env;
+use std::fs;
 use std::io::{self, BufRead, BufReader, Read};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use devices::{Ended, Program, RazerMaker, run};
@@ -11,6 +13,7 @@ use sim::razer::{TOYS, answered, keyboard, mouse, read_only_mouse};
 use sim::{Computer, Fault, Pretend};
 
 const SYNAPSE: &str = "RazerAppEngine.exe";
+const LOOKS_EVERY: Duration = Duration::from_millis(50);
 
 #[derive(Clone)]
 struct Stage {
@@ -114,17 +117,43 @@ impl<R: BufRead> Read for Script<R> {
     }
 }
 
+#[allow(clippy::disallowed_methods)]
+fn follows(stage: &Stage, file: &str) {
+    let mut read = 0;
+    loop {
+        let text = fs::read(file).unwrap_or_default();
+        while let Some(line) = text.get(read..).and_then(|rest| {
+            let end = rest.iter().position(|&byte| byte == b'\n')?;
+            rest.get(..end)
+        }) {
+            read += line.len() + 1;
+            let words = String::from_utf8_lossy(line);
+            if !words.trim().is_empty()
+                && let Err(why) = stage.happens(&words)
+            {
+                eprintln!("{why}");
+            }
+        }
+        thread::sleep(LOOKS_EVERY);
+    }
+}
+
 fn main() -> Result<(), String> {
     let stage = Stage::new();
     let (devices, clock) = (stage.computer.devices(), stage.clone());
     let mut program = Program::new(move || Ok(devices.clone()))
         .with_maker(RazerMaker::with(Models::made_up(TOYS)))
         .with_clock(move || clock.now());
-    for argument in env::args().skip(1) {
-        if argument == "--echo" {
-            program = program.with_echo();
-        } else {
-            stage.device(&argument)?.plug_in();
+    let mut arguments = env::args().skip(1);
+    while let Some(argument) = arguments.next() {
+        match argument.as_str() {
+            "--echo" => program = program.with_echo(),
+            "--follow" => {
+                let file = arguments.next().ok_or("--follow has no file")?;
+                let stage = stage.clone();
+                thread::spawn(move || follows(&stage, &file));
+            }
+            name => stage.device(name)?.plug_in(),
         }
     }
     let script = Script {
