@@ -253,6 +253,8 @@ func TestTheOtherDevicesNoticeNothing(t *testing.T) {
 		"not run by Windows":         {func(p *pretend) { p.refuses = guest.CauseRefused }, nothing, false, 0},
 		"never answers hello":        {func(p *pretend) { p.deaf = 15 * time.Second }, nothing, false, 0},
 		"ends at once each time":     {func(p *pretend) { p.deaf = time.Millisecond }, nothing, false, 0},
+		"ends at one device":         {func(p *pretend) { p.bad = keyboardID }, nothing, false, 0},
+		"ends in a list":             {func(p *pretend) { p.bad = keyboardUSB }, nothing, false, 0},
 		"ends in the middle":         {nothing, func(p *pretend) { p.dies(guest.CauseEnded, false) }, false, 0},
 		"stops answering":            {func(p *pretend) { p.slow = 1500 * time.Millisecond }, inUse(func(u *used) { u.says(says("silent", "")) }), false, 0},
 		"never lets go of a device":  {nothing, inUse(func(u *used) { u.isStuck = true }), false, 0},

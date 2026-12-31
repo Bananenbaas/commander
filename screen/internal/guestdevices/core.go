@@ -52,6 +52,10 @@ type core struct {
 	devices map[string]*owned
 	there   there
 
+	endings   map[usb]int
+	passed    []found
+	isLighter bool
+
 	plugged   map[usb]bool
 	cantLook  bool
 	looking   bool
@@ -71,7 +75,7 @@ type core struct {
 }
 
 func newCore(file string) *core {
-	c := &core{file: file, devices: map[string]*owned{}, plugged: map[usb]bool{}, log: rarely{}}
+	c := &core{file: file, devices: map[string]*owned{}, plugged: map[usb]bool{}, endings: map[usb]int{}, log: rarely{}}
 	c.there = newThere(c)
 	return c
 }
@@ -138,11 +142,15 @@ func (c *core) handle(what happened) {
 			c.finds(w)
 		}
 	case gone:
+		c.passed = slices.DeleteFunc(c.passed, func(f found) bool { return f.at == w.at })
 		c.there.gone(w.at)
 	case listed:
 		c.isListed(w)
+	case blamed:
+		c.blames(w.usb)
 	case fileThere:
 		c.awaited = true
+		c.forgives(func(usb) bool { return true })
 		c.misses("")
 		c.triesAgain()
 		if c.running {
@@ -232,7 +240,9 @@ func (c *core) sees(w plugged) {
 			c.plugged[n] = before[n]
 		}
 	}
-	c.cantLook = w.err != nil
+	if c.cantLook = w.err != nil; !c.cantLook {
+		c.forgives(func(n usb) bool { _, isThere := c.plugged[n]; return !isThere })
+	}
 	for n := range c.plugged {
 		if _, was := before[n]; !was {
 			c.triesAgain()
@@ -252,7 +262,10 @@ func (c *core) switches(on map[string]bool) {
 		if d == nil {
 			continue
 		}
-		turnedOn = turnedOn || d.isKnown && isOn && !d.on
+		if d.isKnown && isOn && !d.on {
+			turnedOn = true
+			c.forgives(func(n usb) bool { return slices.Contains(d.numbers, n) })
+		}
 		d.on, d.isKnown = isOn, true
 	}
 	if turnedOn {
@@ -271,10 +284,17 @@ func (c *core) becomes(n guest.Now) {
 	if !c.asked {
 		return
 	}
+	if c.isLighter && n.Phase == module.Stopped {
+		if c.isLighter = false; !n.Off || c.needs() != "" {
+			n.Off = false
+			c.do(again{})
+		}
+	}
 	wasRunning := c.running
 	c.running, c.off = n.Phase == module.Running, n.Off
 	switch {
 	case c.running && !wasRunning:
+		c.passed = nil
 		c.misses("")
 		c.listAt = time.Time{}
 		c.lists()
@@ -302,7 +322,6 @@ func (c *core) losesAll() {
 	for _, id := range slices.Sorted(maps.Keys(c.devices)) {
 		if c.isThere(id) {
 			c.there.loses(id)
-			c.do(lose{id, device.Refusal{Kind: device.Failed}})
 		}
 	}
 }
@@ -327,6 +346,10 @@ func (c *core) isThere(id string) bool {
 }
 
 func (c *core) finds(w found) {
+	if n, _ := usbOf(w.f.USB); c.isOut(n) {
+		c.passed = append(c.passed, w)
+		return
+	}
 	id, ok := c.there.found(w)
 	if !ok {
 		return
@@ -382,7 +405,7 @@ func (c *core) hasEnded(ok bool) {
 
 func (c *core) ends() {
 	c.asked, c.ending, c.running, c.idleAt, c.listAt = false, true, false, time.Time{}, time.Time{}
-	c.listNext = false
+	c.listNext, c.isLighter = false, false
 	c.do(end{})
 	c.there.takesAll()
 }
@@ -436,6 +459,9 @@ func (c *core) settles() {
 	}
 	if !wants || c.off {
 		c.isAwaited()
+	}
+	if c.running {
+		c.losesLeftOut()
 	}
 }
 

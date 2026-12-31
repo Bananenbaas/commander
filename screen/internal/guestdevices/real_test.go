@@ -218,3 +218,37 @@ func TestARealMouseThatOnlyReads(t *testing.T) {
 		t.Errorf("%d frames", n)
 	}
 }
+
+func TestARealDeviceThatEndsTheProgramIsLeftOutAndTheOtherGoesOn(t *testing.T) {
+	for _, words := range []string{"overflows keyboard", "panics_twice keyboard", "list_overflows keyboard"} {
+		t.Run(words, func(t *testing.T) {
+			r := withRealProgram(t, "keyboard", "mouse")
+			r.lights(toyKeyboardID, "keys", "#FF8800")
+			r.lights(toyMouseID, "logo", "#00FF11")
+			r.isLit("keyboard", "ff 88 00")
+			r.isLit("mouse", "00 ff 11")
+			r.happens(words)
+			r.lights(toyKeyboardID, "keys", "#0000FF")
+			r.reg.Reload(toyKeyboardID)
+			isOut := func() bool { return r.page(toyKeyboardID).Refusal.Kind == device.Failed }
+			r.until("the keyboard is left out", isOut)
+			r.until("the mouse is ready", func() bool { return r.page(toyMouseID).Ready() })
+			time.Sleep(oneSecondOfLog)
+			r.lights(toyMouseID, "logo", "#123456")
+			r.reg.Reload(toyMouseID)
+			r.isLit("mouse", "12 34 56")
+			time.Sleep(3 * time.Second)
+			const line = "devices: 1532:ff02 razer-toy-keyboard is left out: the program ended twice while it worked on it"
+			if starts := r.logged("devices: version"); starts != 3 || r.logged(line) != 1 || !isOut() || !r.page(toyMouseID).Ready() {
+				t.Errorf("%d starts, the keyboard is %+v, the mouse %+v, %q", starts, r.page(toyKeyboardID), r.page(toyMouseID), r.lines)
+			}
+			if err := os.Remove(r.file); err != nil {
+				t.Fatal(err)
+			}
+			r.turns(toyKeyboardID, false)
+			r.turns(toyKeyboardID, true)
+			r.until("it ends the program once more", func() bool { return r.logged("devices: version") == 4 })
+			r.until("both are ready", func() bool { return r.page(toyKeyboardID).Ready() && r.page(toyMouseID).Ready() })
+		})
+	}
+}

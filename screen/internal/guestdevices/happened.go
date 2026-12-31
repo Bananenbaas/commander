@@ -38,6 +38,7 @@ type (
 		run int
 		err error
 	}
+	blamed     struct{ usb string }
 	fileThere  struct{}
 	pauseAsked struct{}
 	resumed    struct{}
@@ -50,6 +51,7 @@ type (
 	look  struct{}
 	start struct{}
 	again struct{}
+	skip  struct{ numbers []string }
 	list  struct{}
 	end   struct{}
 	put   struct {

@@ -21,7 +21,7 @@ func lighting(zones ...string) guest.LightingPart {
 }
 
 func usbText(name string) string {
-	product := map[string]uint16{"keyboard": keyboard, "mouse": mouse, "reader": reader}[name]
+	product := map[string]uint16{"keyboard": keyboard, "mouse": mouse, "reader": reader, "pad": pad}[name]
 	return fmt.Sprintf("1532:%04x", product)
 }
 

@@ -79,6 +79,9 @@ type pretend struct {
 	calls      []string
 	deaf       time.Duration
 	isFlooding bool
+	skip       []string
+	bad        string
+	crashes    []time.Time
 	checks     func(guest.Found, string)
 }
 
@@ -118,6 +121,26 @@ func (p *pretend) begins() {
 	}
 	p.tells(module.Running, "", false)
 	p.lists()
+}
+
+func (p *pretend) listEndsIt() bool {
+	for _, f := range p.plugged {
+		if run := p.run; f.USB == p.bad && !slices.Contains(p.skip, f.USB) {
+			time.AfterFunc(10*time.Millisecond, func() { p.endsBy(run, f.USB) })
+			return true
+		}
+	}
+	return false
+}
+
+func (p *pretend) endsBy(run int, usb string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.run != run || p.life != module.Running || p.closed {
+		return
+	}
+	p.crashes = append(slices.DeleteFunc(p.crashes, func(at time.Time) bool { return time.Since(at) >= 10*time.Minute }), time.Now())
+	p.diesNow(guest.CauseEnded, len(p.crashes) > 3, func() { p.o.Blamed(usb) })
 }
 
 func (p *pretend) isDeaf(run int) {
@@ -160,14 +183,18 @@ func (p *pretend) Again() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.calls = append(p.calls, "again")
+	p.crashes = nil
 	if p.life == module.Stopped && (p.off || p.cause != "") {
 		p.begins()
 	}
 }
 
 func (p *pretend) lists() {
+	if p.listEndsIt() {
+		return
+	}
 	for _, name := range slices.Sorted(maps.Keys(p.plugged)) {
-		if slices.ContainsFunc(slices.Collect(maps.Values(p.units)), func(f guest.Found) bool { return f.Key == p.plugged[name].Key }) {
+		if slices.Contains(p.skip, p.plugged[name].USB) || slices.ContainsFunc(slices.Collect(maps.Values(p.units)), func(f guest.Found) bool { return f.Key == p.plugged[name].Key }) {
 			continue
 		}
 		p.last++
@@ -177,7 +204,7 @@ func (p *pretend) lists() {
 		p.news <- func() { p.o.Event(e) }
 	}
 	for _, n := range slices.Sorted(maps.Keys(p.units)) {
-		if _, there := p.plugged[p.units[n].Name]; there {
+		if _, there := p.plugged[p.units[n].Name]; there && !slices.Contains(p.skip, p.units[n].USB) {
 			continue
 		}
 		delete(p.units, n)
@@ -186,6 +213,8 @@ func (p *pretend) lists() {
 		p.news <- func() { p.o.Event(e) }
 	}
 }
+
+func (p *pretend) Skip(numbers []string) { p.mu.Lock(); p.skip = numbers; p.mu.Unlock() }
 
 func (p *pretend) DevicesChanged() {
 	p.mu.Lock()
@@ -221,7 +250,12 @@ func (p *pretend) dies(cause guest.Cause, off bool) {
 	if p.life != module.Running && p.cause == "" {
 		return
 	}
+	p.diesNow(cause, off, func() {})
+}
+
+func (p *pretend) diesNow(cause guest.Cause, off bool, blames func()) {
 	p.ends(guest.StateSilent)
+	p.news <- blames
 	p.tells(module.Stopped, cause, off)
 	if !off {
 		run := p.run
@@ -249,6 +283,7 @@ func (p *pretend) Stop(why guest.Why, wait time.Duration) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.ends(guest.StateClosed)
+	p.crashes = nil
 	if p.life != module.Stopped || p.cause != "" {
 		p.tells(module.Stopped, "", false)
 	}
@@ -299,6 +334,10 @@ func (p *pretend) Use(at guest.Place, report func(guest.Status)) (instance, erro
 	u := &used{p: p, at: at, report: report}
 	p.uses = append(p.uses, u)
 	u.says(guest.Status{State: guest.StateOpening})
+	if f.Key == p.bad {
+		time.AfterFunc(10*time.Millisecond, func() { p.endsBy(at.Run, f.USB) })
+		return u, nil
+	}
 	first, set := p.firsts[f.Key]
 	if !set {
 		first = guest.Status{State: guest.StateReady}
