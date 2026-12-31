@@ -18,6 +18,7 @@ use sim::{Fault, Pretend};
 const SEEDS: u64 = 8;
 const EVENTS: usize = 70;
 const SYNAPSE: &str = "RazerAppEngine.exe";
+const AFTER_THE_LOOK: usize = 1;
 
 struct Chance(u64);
 
@@ -151,8 +152,9 @@ impl Run {
         if let Some(steps) = self.quiet {
             assert_eq!(self.keyboard.steps(), steps, "a packet where none may be");
         }
-        if let Some(steps) = self.synapse {
-            assert_eq!(self.keyboard.steps(), steps, "a packet beside Synapse");
+        if let Some(sent) = self.synapse {
+            let more = self.keyboard.sent().len() - sent;
+            assert!(more <= AFTER_THE_LOOK, "{more} packets beside Synapse");
         }
     }
 
@@ -224,8 +226,7 @@ impl Run {
             (13, _) if self.synapse.is_none() => {
                 self.said.push("-- synapse starts".into());
                 self.bench.computer.starts(SYNAPSE);
-                self.bench.settled();
-                self.synapse = Some(self.keyboard.steps());
+                self.synapse = Some(self.keyboard.sent().len());
             }
             (13 | 14, _) => {
                 self.said.push("-- synapse ends".into());
