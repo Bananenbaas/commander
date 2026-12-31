@@ -39,6 +39,7 @@ means: firmware 1.2
 | `changed` | What we changed. It's the same in every file |
 | `usb`, `model` | The USB number of the device and its name |
 | `events` | How many events the source has. This way a test sees it when one is missing |
+| `left out` | How many of those events we left out, as they show what somebody saved in the device. Most files have no such line |
 | `descriptor` | How the device describes itself. Not every recording has one |
 | `ask feature`, `got feature` | A question and its answer, in hexadecimal. `00*80` is 80 times `00` |
 | `ask output`, `got output` | The same for a device that takes its questions in output reports and answers in input reports |
@@ -74,7 +75,8 @@ For a maker that already has a file here, you add one file and no code.
 
 Leave out all notes and expected values, as they can say something about the person
 who sent the recording. Also leave out serial numbers and settings that somebody
-saved in the device. Keep the issue number, but never put a name next to it.
+saved in the device, such as what is in its memory for profiles. Say in `left out` how many
+events that were. Keep the issue number, but never put a name next to it.
 
 The first recording of another maker also needs a test for that maker. The ones for
 Razer and Logitech are in `crates/standards/src/recordings/`.

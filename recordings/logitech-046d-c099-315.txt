@@ -7,6 +7,7 @@ changed: written in this form; notes and expected values left out
 usb: 046d:c099
 model: Logitech G502 X
 events: 116
+left out: 32
 
 ask output: 11 ff 00 1b 00 00 5a 00*13
 got output: 11 ff 00 1b 04 02 5a 00*13
@@ -158,70 +159,6 @@ means: not asked by us
 
 ask output: 11 ff 01 1b 15 00*15
 got output: 11 ff 01 1b 81 10 00*14
-means: not asked by us
-
-ask output: 11 ff 14 5b 00*16
-got output: 11 ff 14 5b 00 01 01 00 00 02 00 ff 00 03 00 ff 00 04 00 ff
-means: not asked by us
-
-ask output: 11 ff 14 5b 00*3 10 00*12
-got output: 11 ff 14 5b 00 05 00 ff*13
-means: not asked by us
-
-ask output: 11 ff 14 5b 00*3 20 00*12
-got output: 11 ff 14 5b ff*16
-means: not asked by us
-
-ask output: 11 ff 14 5b 00*3 30 00*12
-got output: 11 ff 14 5b ff*16
-means: not asked by us
-
-ask output: 11 ff 14 5b 00*3 40 00*12
-got output: 11 ff 14 5b ff*16
-means: not asked by us
-
-ask output: 11 ff 14 5b 00*3 50 00*12
-got output: 11 ff 14 5b ff*16
-means: not asked by us
-
-ask output: 11 ff 14 5b 00*3 60 00*12
-got output: 11 ff 14 5b ff*16
-means: not asked by us
-
-ask output: 11 ff 14 5b 00*3 70 00*12
-got output: 11 ff 14 5b ff*16
-means: not asked by us
-
-ask output: 11 ff 14 5b 00*3 80 00*12
-got output: 11 ff 14 5b ff*16
-means: not asked by us
-
-ask output: 11 ff 14 5b 00*3 90 00*12
-got output: 11 ff 14 5b ff*16
-means: not asked by us
-
-ask output: 11 ff 14 5b 00*3 a0 00*12
-got output: 11 ff 14 5b ff*16
-means: not asked by us
-
-ask output: 11 ff 14 5b 00*3 b0 00*12
-got output: 11 ff 14 5b ff*16
-means: not asked by us
-
-ask output: 11 ff 14 5b 00*3 c0 00*12
-got output: 11 ff 14 5b ff*16
-means: not asked by us
-
-ask output: 11 ff 14 5b 00*3 d0 00*12
-got output: 11 ff 14 5b ff*16
-means: not asked by us
-
-ask output: 11 ff 14 5b 00*3 e0 00*12
-got output: 11 ff 14 5b ff*16
-means: not asked by us
-
-ask output: 11 ff 14 5b 00*3 ef 00*12
-got output: 11 ff 14 5b ff*14 b1 e2
 means: not asked by us
 
 ask output: 11 ff 00 0b 22 02 00*14

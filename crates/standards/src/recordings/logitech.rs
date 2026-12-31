@@ -9,6 +9,8 @@ use super::{Exchange, Recording, of_the_maker};
 const LIST: u16 = 0x0001;
 const FIRMWARE: u16 = 0x0003;
 const BATTERY: u16 = 0x1004;
+const MEMORY: u16 = 0x8100;
+const READS_IT: u8 = 5;
 const WANTED: [u16; 3] = [LIST, FIRMWARE, BATTERY];
 const LAST_PART: u8 = 2;
 const UNIT: [usize; 4] = [5, 6, 7, 8];
@@ -163,6 +165,25 @@ fn the_first_part_of_type_zero_is_among_the_first_three_and_names_the_product() 
         let main = parts.find(|one| one.got[4] == 0).unwrap();
         assert_eq!((main.asked[4], feature(&main.got[13..])), (at, product));
     }
+}
+
+#[test]
+fn no_recording_has_what_is_saved_in_the_memory_of_a_device() {
+    let mut read = Vec::new();
+    let mut have_one = 0;
+    for recording in all() {
+        let about_it =
+            |one: &&Exchange| function(one) == (0, 0) && feature(&one.asked[4..]) == MEMORY;
+        let Some(there) = recording.exchanges.iter().find(about_it) else {
+            continue;
+        };
+        have_one += 1;
+        let place = there.got[4];
+        let reads = |one: &&Exchange| function(one) == (place, READS_IT);
+        read.extend(recording.exchanges.iter().filter(reads).map(|one| one.line));
+    }
+    assert_eq!(have_one, 1);
+    assert_eq!(read, Vec::<usize>::new());
 }
 
 #[test]

@@ -13,6 +13,7 @@ const DESCRIPTOR: &str = "descriptor: ";
 const ASK_OUTPUT: &str = "ask output: ";
 const HEARD: &str = "heard output: ";
 const HIDDEN: &str = "xx";
+const LEFT_OUT: &str = "left out: ";
 
 #[derive(Debug)]
 pub struct Recording {
@@ -91,6 +92,11 @@ fn read(file: &File) -> Result<Recording, String> {
     let usb = lines.next("usb: ", |usb| usb.split_once(':'))?;
     let model = lines.next("model: ", Some)?;
     let events: usize = lines.next("events: ", number)?;
+    let left_out = if lines.start_with(LEFT_OUT) {
+        lines.next(LEFT_OUT, |many| number(many).filter(|&many| many > 0))?
+    } else {
+        0
+    };
     let maker = model.split(' ').next().unwrap_or(model).to_lowercase();
     let path = format!("recordings/{maker}-{}-{}-{issue}.txt", usb.0, usb.1);
     if file.path != path {
@@ -129,7 +135,7 @@ fn read(file: &File) -> Result<Recording, String> {
     }
     let events_of = |one: &Exchange| 2 + one.heard.len();
     let asked: usize = read.exchanges.iter().map(events_of).sum();
-    let there = read.descriptors.len() + asked;
+    let there = read.descriptors.len() + asked + left_out;
     if there != events {
         let path = read.path;
         return Err(format!("{path} has {there} events, and it says {events}"));
@@ -276,6 +282,22 @@ fn a_question_and_its_answer_are_of_one_kind_and_only_an_answer_hides_bytes() {
         assert!(good.contains(was), "{was}");
         let wrong = read_as(PATH, &good.replacen(was, now, 1)).unwrap_err();
         assert!(wrong.contains(what), "{now}: {wrong}");
+    }
+}
+
+#[test]
+fn what_is_left_out_is_counted() {
+    let with = |events: &str| GOOD.replace("events: 3", events);
+    let read = read_as(PATH, &with("events: 7\nleft out: 4")).unwrap();
+    assert_eq!(read.exchanges[0].line, 16);
+    for (events, what) in [
+        ("events: 7\nleft out: 3", "has 6 events"),
+        ("events: 3\nleft out: 0", "line 10"),
+        ("events: 7\nleft out: some", "line 10"),
+        ("left out: 4\nevents: 7", "line 9"),
+    ] {
+        let wrong = read_as(PATH, &with(events)).unwrap_err();
+        assert!(wrong.contains(what), "{events}: {wrong}");
     }
 }
 
