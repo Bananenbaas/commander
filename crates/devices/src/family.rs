@@ -39,6 +39,7 @@ struct OneDevice<F: Brand> {
     lease: Lease,
     lights: bool,
     zones: Vec<String>,
+    leaves_unnamed: bool,
     known: Arc<Mutex<Known>>,
     session: Option<May<F>>,
 }
@@ -178,6 +179,7 @@ impl<F: Brand> Plugged for OnePlugged<F> {
                 .iter()
                 .map(|zone| zone.id.clone())
                 .collect(),
+            leaves_unnamed: self.model.shape == Shape::LightingController,
             known: self.known.clone(),
             session: None,
         })
@@ -270,11 +272,13 @@ impl<F: Brand> Device for OneDevice<F> {
             what: What::Refused(Vec::new(), Until::OtherSettings),
             why,
         })?;
+        let unnamed = (!self.leaves_unnamed).then_some(Look::Off);
         let look = |zone: &str| {
             let named = looks.iter().find(|(id, _)| *id == zone);
-            named.map_or(Look::Off, |(_, look)| *look)
+            named.map(|(_, look)| *look).or(unnamed)
         };
-        let every = self.zones.iter().map(|zone| (zone.as_str(), look(zone)));
+        let every = self.zones.iter();
+        let every = every.filter_map(|zone| Some((zone.as_str(), look(zone)?)));
         let every: Vec<(&str, Look)> = every.collect();
         session.show(&every).map_err(while_coloring::<F>)
     }

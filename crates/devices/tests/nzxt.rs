@@ -147,16 +147,20 @@ fn channels_that_were_tried_and_not_tried_are_told_in_their_order() {
 }
 
 #[test]
-fn a_channel_that_is_not_named_goes_dark() {
+fn a_channel_that_is_not_named_is_left_as_it_is() {
     let device = small([FAN; 3]);
     let mut bench = bench(&device);
     bench.ready("u1", None);
-    let id = bench.apply(U1, red(1, &[2]));
-    assert!(bench.answer(id)["result"].is_object());
-    assert_eq!(
-        masks(&device, QUESTIONS),
-        [(1, false), (2, true), (4, false)]
-    );
+    for (rev, channel, mask) in [(1, 2, 2), (2, 1, 1)] {
+        let before = device.sent().len();
+        let id = bench.apply(U1, red(rev, &[channel]));
+        assert!(bench.answer(id)["result"].is_object());
+        assert_eq!(masks(&device, before), [(mask, true)]);
+    }
+    let before = device.sent().len();
+    let id = bench.apply(U1, red(3, &[]));
+    assert_eq!(bench.answer(id)["result"], json!({}));
+    assert_eq!(device.sent().len(), before);
 }
 
 #[test]

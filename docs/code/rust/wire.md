@@ -96,7 +96,9 @@ cases, so a change to a message starts there.
     those from before were dropped with their `rev`, so send them again.
   - A device with `access` `read` tells the version of its first answer after `found`. That one can
     be old after such an update.
-- **`apply`** is always the wanted whole. A zone that isn't named goes dark.
+- **`apply`** is always the wanted whole. A zone that isn't named goes dark. In a
+  `lighting_controller` it is left as it is: nobody set that channel yet, and a new fan shouldn't
+  go dark because of a color on another one.
   - Settings that fit are kept, also when the answer is an error: `held`, `no_answer`,
     `refused`, or `not_allowed` for a device that is paused or asleep. They are shown as
     soon as that is possible, and `status` then has their `rev`. Nobody has to send them

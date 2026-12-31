@@ -49,8 +49,8 @@ The rest is here, so a next brand doesn't write it again.
 5. `information` asks the rest of the list, each question once.
 6. `show` gives each named part one color with a brightness, or off. A part with nothing connected
    gets no packet. What happens to a part that isn't named depends on the brand: a Razer device
-   gets whole frames, so it goes dark. An NZXT channel keeps what it has. `devices` always names
-   every part.
+   gets whole frames, so it goes dark. An NZXT channel keeps what it has. `devices` names
+   every part, except in a lighting controller: there it names only the channels that were set.
 7. `look` sends nothing. It says whether the device is still there and who else has it.
 8. Dropping the session lets the device go.
 

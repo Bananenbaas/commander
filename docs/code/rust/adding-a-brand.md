@@ -34,6 +34,9 @@ NZXT is the smallest example.
 - `makers` in `screen/internal/guestdevices/makers.go` has the USB vendor and the name of the brand.
   A test there fails for a model whose maker isn't on it.
 
+Nothing in the window belongs to one brand. A lighting controller with 1 to 8 channels gets its page,
+its drawing and its messages from what its model file says.
+
 A brand that needs a change in more shared code than this, and that isn't one of the devices below,
 shows that something here isn't general yet.
 
@@ -43,6 +46,10 @@ None of this is built, because its form depends on what a real device answers.
 
 **A new kind of device**, such as a headset, needs a word in `model`, `wire` and Go, and a page in
 the window.
+
+**A lighting controller that takes the colors of all channels in one packet.** `paint` gets only the
+channels that were set, and the others have to stay as they are. A brand with one packet for all of
+them can't say that yet.
 
 **A device that isn't HID, or that stores its colors**, needs work in `hid` or `devices`.
 

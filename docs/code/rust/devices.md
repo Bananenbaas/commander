@@ -209,7 +209,8 @@ same way for every brand.
   `access` is `read`.
 - The `status` of a brand that knows it says which zones have something connected. That is as old as
   the last opening. When the brand's session leaves a part alone, `show` still names every zone, so
-  a zone that isn't in the settings goes dark.
+  a zone that isn't in the settings goes dark. Only in a lighting controller it names no more than
+  the settings do, so a channel that was never set keeps what it has.
 - The DPI that the Basilisk V3 can tell isn't asked, because `dpi` in `found` needs the
   highest DPI and no model file has that.
 - **Mice and keyboards without a model file are not found.** They need the list of
