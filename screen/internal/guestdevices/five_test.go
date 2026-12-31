@@ -185,7 +185,10 @@ func (s *story) runs() atTheEnd {
 	return s.both(s.reg.Stop, func() bool { return s.d.Stop(guest.WhyQuit, StopWait) })
 }
 
-const slowly = 100 * time.Millisecond
+const (
+	slowly = 100 * time.Millisecond
+	never  = -1
+)
 
 func told(t *testing.T, hangs module.ID, fault func(*pretend), later func(*pretend)) (trace []string, end atTheEnd, r *rig) {
 	t.Helper()
@@ -196,6 +199,7 @@ func told(t *testing.T, hangs module.ID, fault func(*pretend), later func(*prete
 		if fault != nil {
 			s.d, s.inUse = r.d, func() { later(r.p) }
 			r.light(keyboardID, desktop, "#FF0000")
+			r.remembers(theKeyboard)
 			r.p.plugsIn(theKeyboard)
 			r.p.plugsIn(theMouse)
 			fault(r.p)
@@ -225,6 +229,7 @@ func TestTheOtherDevicesNoticeNothing(t *testing.T) {
 	}
 	seen := map[bool]bool{}
 	nothing := func(*pretend) {}
+	unplugged := func(p *pretend) { p.unplugs(theKeyboard); p.unplugs(theMouse) }
 	inUse := func(what func(*used)) func(*pretend) {
 		return func(p *pretend) {
 			p.set(func() {
@@ -240,18 +245,21 @@ func TestTheOtherDevicesNoticeNothing(t *testing.T) {
 	for name, c := range map[string]struct {
 		fault, later func(*pretend)
 		cantEnd      bool
+		starts       int
 	}{
-		"all well":                   {nothing, nothing, false},
-		"missing":                    {func(p *pretend) { p.noFile = true }, nothing, false},
-		"another file":               {func(p *pretend) { p.refuses = guest.CauseChanged }, nothing, false},
-		"not run by Windows":         {func(p *pretend) { p.refuses = guest.CauseRefused }, nothing, false},
-		"never answers hello":        {func(p *pretend) { p.deaf = 15 * time.Second }, nothing, false},
-		"ends at once each time":     {func(p *pretend) { p.deaf = time.Millisecond }, nothing, false},
-		"ends in the middle":         {nothing, func(p *pretend) { p.dies(guest.CauseEnded, false) }, false},
-		"stops answering":            {func(p *pretend) { p.slow = 1500 * time.Millisecond }, inUse(func(u *used) { u.says(says("silent", "")) }), false},
-		"never lets go of a device":  {nothing, inUse(func(u *used) { u.isStuck = true }), false},
-		"can't be ended":             {nothing, func(p *pretend) { p.set(func() { p.hangs = true }) }, true},
-		"sends lines without an end": {nothing, func(p *pretend) { p.set(func() { p.isFlooding = true }); go p.floods() }, false},
+		"all well":                   {nothing, nothing, false, 0},
+		"missing":                    {func(p *pretend) { p.noFile = true }, nothing, false, 0},
+		"another file":               {func(p *pretend) { p.refuses = guest.CauseChanged }, nothing, false, 0},
+		"not run by Windows":         {func(p *pretend) { p.refuses = guest.CauseRefused }, nothing, false, 0},
+		"never answers hello":        {func(p *pretend) { p.deaf = 15 * time.Second }, nothing, false, 0},
+		"ends at once each time":     {func(p *pretend) { p.deaf = time.Millisecond }, nothing, false, 0},
+		"ends in the middle":         {nothing, func(p *pretend) { p.dies(guest.CauseEnded, false) }, false, 0},
+		"stops answering":            {func(p *pretend) { p.slow = 1500 * time.Millisecond }, inUse(func(u *used) { u.says(says("silent", "")) }), false, 0},
+		"never lets go of a device":  {nothing, inUse(func(u *used) { u.isStuck = true }), false, 0},
+		"can't be ended":             {nothing, func(p *pretend) { p.set(func() { p.hangs = true }) }, true, 0},
+		"sends lines without an end": {nothing, func(p *pretend) { p.set(func() { p.isFlooding = true }); go p.floods() }, false, 0},
+		"nothing is plugged in":      {unplugged, nothing, false, never},
+		"the last one is unplugged":  {nothing, unplugged, false, 1},
 	} {
 		for hangs, alone := range alone {
 			trace, end, r := told(t, hangs, c.fault, c.later)
@@ -270,8 +278,11 @@ func TestTheOtherDevicesNoticeNothing(t *testing.T) {
 			if end != want {
 				t.Errorf("%s, %q hangs: %+v, want %+v", name, hangs, end, want)
 			}
-			if r.p.started() == 0 {
-				t.Errorf("%s: the program was never started", name)
+			if n := r.p.started(); (n == 0) != (c.starts == never) || c.starts > 0 && n != c.starts {
+				t.Errorf("%s: the program was started %d times", name, n)
+			}
+			if c.starts != 0 && end.hadProgram {
+				t.Errorf("%s: the program runs at the end", name)
 			}
 			seen[end.hadProgram] = true
 		}

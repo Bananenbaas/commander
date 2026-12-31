@@ -71,7 +71,7 @@ func beChild(mode string) {
 	}
 }
 
-var tookLong = regexp.MustCompile(` took ([0-9.]+m?s)$`)
+var byTheClock = regexp.MustCompile(`^(.*) (took|stops within) ([0-9.]+(?:ns|µs|ms|s))$`)
 
 func (f *five) order(t *testing.T) (out []string) {
 	f.mu.Lock()
@@ -79,11 +79,18 @@ func (f *five) order(t *testing.T) (out []string) {
 	byModule := map[string][]string{}
 	for _, line := range f.calls {
 		_, what, _ := strings.Cut(strings.TrimSpace(line), "  ")
-		if m := tookLong.FindStringSubmatch(what); m != nil {
-			if took, err := time.ParseDuration(m[1]); err != nil || took > module.StopWait/2 {
+		if m := byTheClock.FindStringSubmatch(what); m != nil {
+			d, err := time.ParseDuration(m[3])
+			isShort := d <= module.StopWait/2
+			switch {
+			case err != nil || m[2] == "took" && !isShort:
 				t.Errorf("%s, %v", what, err)
+				continue
+			case m[2] == "took":
+				continue
+			case !isShort && d <= module.StopWait:
+				what = m[1] + " stops in time"
 			}
-			continue
 		}
 		who, _, _ := strings.Cut(what, " ")
 		byModule[who] = append(byModule[who], what)
@@ -94,7 +101,27 @@ func (f *five) order(t *testing.T) (out []string) {
 	return out
 }
 
-func toldForReal(t *testing.T, program func() (string, string, bool), mode string) (order []string, end atTheEnd, lines string) {
+func TestARealClockMakesNoOtherOrder(t *testing.T) {
+	order := func(wait, took string) []string {
+		f := &five{began: time.Now()}
+		f.note("kb7 stops within %s", wait)
+		f.note("the wake took %s", took)
+		return f.order(t)
+	}
+	alone := order("5s", "0s")
+	for _, took := range []string{"532.9µs", "1.2ms", "2.4s"} {
+		if got := order("4.9994933s", took); !slices.Equal(got, alone) {
+			t.Errorf("%q, and alone %q", got, alone)
+		}
+	}
+	for _, wait := range []string{"1s", "0s", "6s"} {
+		if got := order(wait, "0s"); slices.Equal(got, alone) {
+			t.Errorf("a stop within %s counts as one within %v", wait, module.StopWait)
+		}
+	}
+}
+
+func toldForReal(t *testing.T, program func() (string, string, bool), mode, says string) (order []string, end atTheEnd, lines string) {
 	t.Helper()
 	f := &five{began: time.Now()}
 	r := &rig{T: t, dir: t.TempDir(), sw: gameswitch.New(gameswitch.LeadNone), running: map[string]bool{}}
@@ -103,7 +130,10 @@ func toldForReal(t *testing.T, program func() (string, string, bool), mode strin
 		t.Fatal(err)
 	}
 	r.reg = reg
-	s := &story{T: t, f: f, reg: reg, d: noProgram{}, host: r.host, pause: realPause, inUse: func() {}}
+	s := &story{T: t, f: f, reg: reg, d: noProgram{}, host: r.host, pause: realPause, inUse: func() {
+		for end := time.Now().Add(plenty); r.logged(says) == 0 && time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		}
+	}}
 	if program != nil {
 		o := r.options()
 		o.Program, o.Version, o.Args = program, "v0.4.0", []string{mode}
@@ -129,7 +159,7 @@ func TestTheOtherDevicesNoticeNothingOfARealProcess(t *testing.T) {
 	}
 	sum := sha256.Sum256(text)
 	good := hex.EncodeToString(sum[:])
-	alone, _, _ := toldForReal(t, nil, "")
+	alone, _, _ := toldForReal(t, nil, "", "")
 	gone := filepath.Join(t.TempDir(), "gone.exe")
 	for name, c := range map[string]struct {
 		path, sum, mode, says string
@@ -142,7 +172,7 @@ func TestTheOtherDevicesNoticeNothingOfARealProcess(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			order, end, lines := toldForReal(t, func() (string, string, bool) { return c.path, c.sum, true }, c.mode)
+			order, end, lines := toldForReal(t, func() (string, string, bool) { return c.path, c.sum, true }, c.mode, c.says)
 			if !slices.Equal(order, alone) {
 				t.Errorf("the others notice it\n%s\nand alone\n%s", strings.Join(order, "\n"), strings.Join(alone, "\n"))
 			}
