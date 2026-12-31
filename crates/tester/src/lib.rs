@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+mod brands;
 mod bytes;
 mod clock;
 mod dry;
@@ -19,10 +20,9 @@ mod text;
 use std::io::{self, Write};
 use std::time::Duration;
 
-use family_razer::Models;
 use hid::{Devices, Failure, NotAlone, Stop};
-use model::WrongFile;
 
+pub use brands::{Tested, Tried};
 pub use file::OnDisk;
 pub use input::{Input, Line, Typed};
 pub use report::Paper;
@@ -46,14 +46,14 @@ pub struct Parts {
 }
 
 pub fn start(
-    models: Result<Models, WrongFile>,
+    brands: Vec<Tested>,
     arguments: &[String],
     out: &mut dyn Write,
     real: impl FnOnce() -> Parts,
 ) -> u8 {
     match arguments {
-        [] => run::run(models, real(), out),
-        [only] if only == "--dry-run" => dry::run(models, out),
+        [] => run::run(brands, real(), out),
+        [only] if only == "--dry-run" => dry::run(&brands, out),
         _ => {
             let _written = writeln!(out, "{}", text::USAGE);
             2

@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use family_razer::Razer;
+use family::Brand;
 use model::{Description, UsbId};
 
+use crate::brands::Tried;
 use crate::plan::{SHADES, Way, label, name, steps, way};
 use crate::text;
 
-pub(crate) struct Job {
-    pub model: Description<Razer>,
+pub(crate) struct Job<F: Brand> {
+    pub model: Description<F>,
     pub usb: UsbId,
     pub name: String,
     pub label: String,
@@ -35,8 +36,8 @@ struct Part {
     result: Option<String>,
 }
 
-impl Job {
-    pub(crate) fn new(model: Description<Razer>, usb: UsbId) -> Self {
+impl<F: Tried> Job<F> {
+    pub(crate) fn new(model: Description<F>, usb: UsbId) -> Self {
         let way = way(&model);
         Self {
             name: name(&model),
@@ -65,7 +66,7 @@ impl Job {
 
     pub(crate) fn part(&self) -> Option<(String, String)> {
         let zone = self.model.zones.get(self.next)?;
-        Some((zone.id.clone(), text::part(&zone.id).into()))
+        Some((zone.id.clone(), text::part(&zone.id)))
     }
     pub(crate) fn step(&self, shade: usize) -> (usize, usize) {
         (self.next * SHADES.len() + shade + 1, steps(&self.model))
@@ -85,9 +86,19 @@ impl Job {
         self.connected_again = false;
     }
 
-    fn parts(&self) -> impl Iterator<Item = (&str, &Part)> {
+    fn parts(&self) -> impl Iterator<Item = (String, &Part)> {
         let zones = self.model.zones.iter();
         zones.map(|zone| text::part(&zone.id)).zip(&self.results)
+    }
+
+    pub(crate) fn after(&self) -> Vec<String> {
+        let changed = if self.changed {
+            F::way_back(self.model.shape)
+        } else {
+            text::NOTHING_CHANGED.into()
+        };
+        let again = F::START_AGAIN.map(str::to_string);
+        [changed].into_iter().chain(again).collect()
     }
 
     pub(crate) fn details(&self) -> Vec<String> {
@@ -113,10 +124,11 @@ impl Job {
             let (tested, skipped): (Vec<_>, Vec<_>) = self
                 .parts()
                 .partition(|(_, part)| part.started || part.result.is_some());
-            let short = |(name, part): (&str, &Part)| format!("  {name}: {}", short(&part.words()));
+            let short =
+                |(name, part): (String, &Part)| format!("  {name}: {}", short(&part.words()));
             lines.extend(tested.into_iter().map(short));
             if !skipped.is_empty() {
-                let names: Vec<&str> = skipped.iter().map(|(name, _)| *name).collect();
+                let names: Vec<String> = skipped.into_iter().map(|(name, _)| name).collect();
                 let why = self.reason.unwrap_or("the test ended early");
                 lines.push(format!("  {}", text::skipped(why, &names.join(", "))));
             }

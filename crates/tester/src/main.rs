@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use family_razer::Models;
 use hid::{Devices, Failure, NotAlone, Stop, programs_of_this_computer};
-use tester::{OnDisk, Paper, Parts, Pc, Typed, start};
+use tester::{OnDisk, Paper, Parts, Pc, Tested, Typed, start};
 
 const PATIENCE: Duration = Duration::from_secs(10);
 const TICK: Duration = Duration::from_millis(5);
@@ -47,7 +47,8 @@ fn main() -> ExitCode {
         .skip(1)
         .map(|argument| argument.to_string_lossy().into_owned())
         .collect();
-    start(Models::built_in(), &arguments, &mut io::stdout(), || {
+    let brands = vec![Tested::of(Models::built_in())];
+    start(brands, &arguments, &mut io::stdout(), || {
         let stop = Stop::new();
         let input = Typed::from(BufReader::new(io::stdin()), &stop);
         Parts {

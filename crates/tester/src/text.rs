@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use family_razer::{Light, Question, Wrong};
-use hid::Setting;
+use hid::{Kind, Setting};
 use model::Shape;
 
 pub const TITLE: &str = "Commander tester";
@@ -46,6 +45,8 @@ pub const PARTLY_READ: &str = "partly read";
 pub const NOT_TESTED: &str = "not tested";
 pub const NOT_FINISHED: &str = "started, but not finished";
 pub const WAS_NOT_TAKEN: &str = "the device didn't accept the color";
+pub const WRONG_LENGTH: &str = "its length is wrong";
+pub const ANOTHER_COMMAND: &str = "it belongs to another command";
 pub const NONE_TYPED: &str = "Nothing (n at the first color)";
 pub const COLORS_RIGHT: &str = "the colors were right";
 pub const STAYED_DARK: &str = "nothing lit up";
@@ -217,15 +218,26 @@ pub fn done_with(name: &str) -> String {
     format!("The {name} test is done.")
 }
 
-pub fn way_back(shape: Shape) -> String {
-    let device = match shape {
+pub fn device(shape: Shape) -> &'static str {
+    match shape {
         Shape::Keyboard => "keyboard",
         Shape::Mouse => "mouse",
         Shape::LightingController => "controller",
-    };
-    format!(
-        "The test never sent a command that saves colors on the {device}.\nTo get your old lighting back, start Razer Synapse when the test is done. Unplugging the {device} and plugging it in again may also work."
-    )
+    }
+}
+
+pub fn way_out(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Feature => "feature report",
+        Kind::Output => "output report",
+    }
+}
+
+pub fn way_in(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Feature => "feature report",
+        Kind::Output => "input report",
+    }
 }
 
 pub fn saved(report: &str) -> String {
@@ -257,43 +269,12 @@ pub fn windows_lighting(all: Setting, this: Setting) -> String {
     )
 }
 
-pub fn part(zone: &str) -> &str {
+pub fn part(zone: &str) -> String {
     match zone {
-        "keys" => "the key lighting",
-        "logo" => "the logo",
-        "wheel" => "the scroll wheel",
-        "strip" => "the light strip",
-        other => other,
-    }
-}
-
-pub fn question_name(question: Question) -> String {
-    match question {
-        Question::Firmware => "firmware version".into(),
-        Question::Mode => "device mode".into(),
-        Question::Layout => "keyboard layout".into(),
-        Question::PollingRate | Question::FinePollingRate => "polling rate".into(),
-        Question::Dpi => "DPI".into(),
-        Question::DpiSteps => "DPI steps".into(),
-        Question::Brightness(light) => format!("stored brightness of {}", led(light)),
-    }
-}
-
-pub fn led(light: Light) -> String {
-    format!("LED {:02x}", light.number())
-}
-
-pub fn wrong(wrong: Wrong) -> String {
-    match wrong {
-        Wrong::Length => "its length is wrong".into(),
-        Wrong::Size => "the size in it is wrong".into(),
-        Wrong::Checksum => "its checksum is wrong".into(),
-        Wrong::AnotherQuestion => "it belongs to another command".into(),
-        Wrong::Busy => "busy".into(),
-        Wrong::Failed => "failed".into(),
-        Wrong::TimedOut => "timed out".into(),
-        Wrong::NotSupported => "not supported".into(),
-        Wrong::Status(0) => "nothing yet".into(),
-        Wrong::Status(status) => format!("status {status:02x}"),
+        "keys" => "the key lighting".into(),
+        "logo" => "the logo".into(),
+        "wheel" => "the scroll wheel".into(),
+        "strip" => "the light strip".into(),
+        other => other.replace('-', " "),
     }
 }

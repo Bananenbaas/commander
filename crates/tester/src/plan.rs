@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use family_razer::packet::{Color, questions};
-use family_razer::{Group, Look, Razer};
+use family::{Brand, Color, Group, Look};
 use model::{Description, Support, UsbId};
 
-use crate::text::{part, question_name};
+use crate::brands::Tried;
+use crate::text::part;
 
 const STEPS_PER_MINUTE: usize = 5;
 const FEWEST_MINUTES: usize = 2;
@@ -45,7 +45,7 @@ impl Shade {
     }
 }
 
-pub(crate) fn way(model: &Description<Razer>) -> Way {
+pub(crate) fn way<F: Brand>(model: &Description<F>) -> Way {
     match model.support {
         Support::Listed => Way::TryOut(Group::ColorFrame),
         Support::Reported | Support::Tested if model.groups.contains(&Group::ColorFrame) => {
@@ -55,18 +55,18 @@ pub(crate) fn way(model: &Description<Razer>) -> Way {
     }
 }
 
-pub(crate) fn name(model: &Description<Razer>) -> String {
+pub(crate) fn name<F: Brand>(model: &Description<F>) -> String {
     format!("{} {}", model.maker, model.name)
 }
 
-pub(crate) fn label(model: &Description<Razer>, usb: UsbId) -> String {
+pub(crate) fn label<F: Brand>(model: &Description<F>, usb: UsbId) -> String {
     let UsbId { vendor, product } = usb;
     format!("{} ({vendor:04x}:{product:04x})", name(model))
 }
 
-pub(crate) fn outline(model: &Description<Razer>) -> Vec<String> {
-    let questions = questions(model.variant.questions).into_iter();
-    let names: Vec<String> = questions.map(|(q, _)| question_name(q)).collect();
+pub(crate) fn outline<F: Tried>(model: &Description<F>) -> Vec<String> {
+    let questions = F::questions(model.variant).into_iter();
+    let names: Vec<String> = questions.map(|(q, _)| F::question_name(q)).collect();
     let mut lines = vec![format!("  Read: {}", names.join(", "))];
     if way(model) != Way::OnlyReads {
         let zones = model.zones.iter();
@@ -81,7 +81,7 @@ pub(crate) fn shades() -> String {
     SHADES.map(|shade| shade.name).join(", ")
 }
 
-pub(crate) fn steps(model: &Description<Razer>) -> usize {
+pub(crate) fn steps<F: Brand>(model: &Description<F>) -> usize {
     model.zones.len() * SHADES.len()
 }
 
@@ -91,7 +91,7 @@ pub(crate) fn minutes(steps: usize) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use family_razer::Models;
+    use family_razer::{Models, Razer};
     use sim::razer::TOYS;
 
     use super::*;

@@ -11,7 +11,7 @@ use hid::{Devices, Failure, NotAlone, Stop};
 use model::WrongFile;
 use sim::razer::TOYS;
 use sim::{Computer, Pretend};
-use tester::{Input, Line, Paper, Parts, Pc, start};
+use tester::{Input, Line, Paper, Parts, Pc, Tested, start};
 
 pub const COLORS: usize = 4;
 pub const QUESTIONS: usize = 5;
@@ -124,7 +124,12 @@ impl Bench {
             shown: self.screen.clone(),
             breaks_at: self.screen_breaks_at,
         };
-        start(self.models.clone(), &[], &mut screen, parts)
+        start(
+            vec![Tested::of(self.models.clone())],
+            &[],
+            &mut screen,
+            parts,
+        )
     }
 
     pub fn screen(&self) -> String {

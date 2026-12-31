@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use family_razer::{NoSession, Trouble, Wrong};
+use family::{NoSession, Trouble};
 use hid::{Failure, InUse, NotOpened, SendError};
 
+use crate::brands::Tried;
 use crate::job::Job;
 use crate::screen::End;
 use crate::{notes, text};
@@ -22,7 +23,7 @@ impl From<End> for Halt {
     }
 }
 
-pub(crate) fn too_late(job: &mut Job) -> Halt {
+pub(crate) fn too_late<F: Tried>(job: &mut Job<F>) -> Halt {
     job.reason = Some("the device didn't answer in time");
     Halt::Over {
         text: text::unknown(&job.name),
@@ -34,7 +35,7 @@ fn pause(text: String, cause: String) -> Halt {
     Halt::Pause { text, cause }
 }
 
-fn in_use(job: &Job, why: InUse) -> Halt {
+fn in_use<F: Tried>(job: &Job<F>, why: InUse) -> Halt {
     let cause = format!("{why:?}");
     match why {
         InUse::Programs(names) => pause(text::running(&names), cause),
@@ -45,7 +46,7 @@ fn in_use(job: &Job, why: InUse) -> Halt {
     }
 }
 
-pub(crate) fn not_opened(job: &mut Job, why: NoSession) -> Halt {
+pub(crate) fn not_opened<F: Tried>(job: &mut Job<F>, why: NoSession) -> Halt {
     let name = &job.name;
     let why = match why {
         NoSession::Device(why) => why,
@@ -70,17 +71,16 @@ pub(crate) fn not_opened(job: &mut Job, why: NoSession) -> Halt {
     }
 }
 
-pub(crate) fn while_reading(job: &mut Job, trouble: Trouble) -> Halt {
+pub(crate) fn while_reading<F: Tried>(job: &mut Job<F>, trouble: Trouble<F::Wrong>) -> Halt {
     common(job, trouble).unwrap_or_else(|cause| unexpected(job, cause))
 }
 
-pub(crate) fn while_coloring(job: &mut Job, trouble: Trouble) -> Halt {
-    let refused = [
-        Trouble::Send(SendError::Failed(Failure::Refused)),
-        Trouble::Answer(Wrong::Failed),
-        Trouble::Answer(Wrong::NotSupported),
-    ];
-    let refused = refused.contains(&trouble);
+pub(crate) fn while_coloring<F: Tried>(job: &mut Job<F>, trouble: Trouble<F::Wrong>) -> Halt {
+    let refused = match &trouble {
+        Trouble::Send(why) => *why == SendError::Failed(Failure::Refused),
+        Trouble::Answer(no) => F::is_refusal(*no),
+        Trouble::NoPart(_) => false,
+    };
     let answered = matches!(trouble, Trouble::Answer(_));
     common(job, trouble).unwrap_or_else(|cause| {
         if refused {
@@ -93,14 +93,15 @@ pub(crate) fn while_coloring(job: &mut Job, trouble: Trouble) -> Halt {
     })
 }
 
-fn unexpected(job: &mut Job, cause: String) -> Halt {
+fn unexpected<F: Tried>(job: &mut Job<F>, cause: String) -> Halt {
     job.reason = Some("the answer was unexpected");
     Halt::Over {
         text: text::unknown(&job.name),
         cause,
     }
 }
-fn common(job: &Job, trouble: Trouble) -> Result<Halt, String> {
+
+fn common<F: Tried>(job: &Job<F>, trouble: Trouble<F::Wrong>) -> Result<Halt, String> {
     match trouble {
         Trouble::Send(SendError::InUse(why)) => Ok(in_use(job, why)),
         Trouble::Send(SendError::Stopped) => Ok(End::Stopped.into()),
@@ -115,18 +116,18 @@ fn common(job: &Job, trouble: Trouble) -> Result<Halt, String> {
         ) => Ok(End::Failed(notes::send_error(&why)).into()),
         Trouble::NoPart(part) => Ok(End::Failed(format!("no part {part}")).into()),
         Trouble::Send(why) => Err(notes::send_error(&why)),
-        Trouble::Answer(why) => Err(text::wrong(why)),
+        Trouble::Answer(why) => Err(F::wrong(why)),
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use family_razer::descriptions;
+    use family_razer::{Razer, Trouble, Wrong, descriptions};
     use hid::Refused;
 
     use super::*;
 
-    fn job() -> Job {
+    fn job() -> Job<Razer> {
         let model = descriptions().unwrap().remove(1);
         let usb = model.usb[0];
         Job::new(model, usb)

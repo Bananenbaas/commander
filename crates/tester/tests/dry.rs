@@ -9,7 +9,7 @@ use family_razer::packet::{Color, questions};
 use family_razer::{Group, Look, Models, packets_of};
 use model::Support;
 use sim::razer::{TOYS, keyboard, mouse};
-use tester::{Parts, start};
+use tester::{Parts, Tested, start};
 
 const MOUSE: &str = "1532:0099";
 const KEYBOARD: &str = "1532:0287";
@@ -17,7 +17,12 @@ const KEYBOARD: &str = "1532:0287";
 fn dry_run(models: &Models) -> (u8, String) {
     let mut out = Vec::new();
     let never = || -> Parts { panic!("a dry run asked for the real computer") };
-    let code = start(Ok(models.clone()), &["--dry-run".into()], &mut out, never);
+    let code = start(
+        vec![Tested::of(Ok(models.clone()))],
+        &["--dry-run".into()],
+        &mut out,
+        never,
+    );
     (code, String::from_utf8_lossy(&out).into_owned())
 }
 
@@ -98,7 +103,10 @@ fn another_argument_starts_nothing() {
         let arguments: Vec<String> = arguments.iter().map(|a| a.to_string()).collect();
         let mut out = Vec::new();
         let never = || -> Parts { panic!("{arguments:?} asked for the real computer") };
-        assert_eq!(start(Ok(toys()), &arguments, &mut out, never), 2);
+        assert_eq!(
+            start(vec![Tested::of(Ok(toys()))], &arguments, &mut out, never),
+            2
+        );
         assert!(String::from_utf8_lossy(&out).starts_with("Usage: commander-tester"));
     }
 }

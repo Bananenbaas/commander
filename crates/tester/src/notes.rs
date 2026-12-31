@@ -1,40 +1,61 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use family_razer::packet::questions;
-use family_razer::{Exchange, Heard, Question, QuestionList, Reading, Wrong, read, taken};
+use family::{Exchange, Heard, News};
 use hid::{Failure, Listed, Packet, SendError};
 
-use crate::bytes::hex;
+use crate::brands::Tried;
+use crate::bytes::{each, hex, without};
 use crate::clock::Moment;
 use crate::text;
 
-pub(crate) fn question(list: QuestionList, packet: &Packet) -> Option<Question> {
-    let mut asked = questions(list).into_iter();
+pub(crate) enum Told {
+    MayChange,
+    Exchange {
+        answered: bool,
+        colored: bool,
+        lines: Vec<String>,
+    },
+}
+
+pub(crate) fn told<F: Tried>(variant: F::Variant, news: &News<F::Wrong>) -> Told {
+    match news {
+        News::MayChange => Told::MayChange,
+        News::Exchange(one) => Told::Exchange {
+            answered: matches!(one.heard, Ok(Heard::Answer(_))),
+            colored: one.went_out && question::<F>(variant, &one.packet).is_none(),
+            lines: exchange::<F>(variant, one),
+        },
+    }
+}
+
+fn question<F: Tried>(variant: F::Variant, packet: &Packet) -> Option<F::Question> {
+    let mut asked = F::questions(variant).into_iter();
     asked.find(|(_, known)| known == packet).map(|(q, _)| q)
 }
 
-pub(crate) fn exchange(list: QuestionList, told: &Exchange) -> Vec<String> {
+fn exchange<F: Tried>(variant: F::Variant, told: &Exchange<F::Wrong>) -> Vec<String> {
     let [clock, ended] = [told.sent_at, told.ended_at].map(|time| Moment::at(time).clock());
     let packet = &told.packet;
-    let question = question(list, packet);
+    let (way_out, way_in) = (text::way_out(packet.kind()), text::way_in(packet.kind()));
+    let question = question::<F>(variant, packet);
     let mut lines = Vec::new();
-    lines.extend(question.map(|question| format!("Read: {}", text::question_name(question))));
+    lines.extend(question.map(|question| format!("Read: {}", F::question_name(question))));
     let sent = if told.went_out { "sent" } else { text::TRIED };
-    let sent = format!("{clock} {sent} feature report {}", hex(packet.bytes()));
+    let sent = format!("{clock} {sent} {way_out} {}", hex(packet.bytes()));
     match &told.heard {
         Err(error) => lines.push(format!("{sent} (failed: {})", send_error(error))),
         Ok(Heard::Nothing) => lines.push(sent),
         Ok(Heard::Answer(answer)) => {
             lines.push(sent);
-            lines.push(format!("{ended} read feature report {}", hex(answer)));
-            lines.push(fact(question, packet, answer));
+            let shown = without(answer, F::PRIVATE);
+            lines.push(format!("{ended} read {way_in} {shown}"));
+            lines.push(fact::<F>(question, packet, answer));
         }
         Ok(Heard::Wrong { why, start, length }) => {
-            let start: Vec<String> = start.iter().map(|byte| format!("{byte:02x}")).collect();
-            let rest = text::starts_with(*length, &start.join(" "));
-            let why_not = text::wrong(*why);
+            let rest = text::starts_with(*length, &each(start, F::PRIVATE));
+            let why_not = F::wrong(*why);
             lines.push(sent);
-            if is_said(*why) {
+            if F::is_said(*why) {
                 lines.push(format!("{}{why_not}", text::DEVICE_SAYS));
                 lines.push(format!("The answer {rest}"));
             } else {
@@ -45,48 +66,12 @@ pub(crate) fn exchange(list: QuestionList, told: &Exchange) -> Vec<String> {
     lines
 }
 
-fn is_said(wrong: Wrong) -> bool {
-    match wrong {
-        Wrong::Length | Wrong::Size | Wrong::Checksum | Wrong::AnotherQuestion => false,
-        Wrong::Busy | Wrong::Failed | Wrong::TimedOut | Wrong::NotSupported | Wrong::Status(_) => {
-            true
-        }
-    }
-}
-
-fn fact(question: Option<Question>, packet: &Packet, answer: &[u8]) -> String {
+fn fact<F: Tried>(question: Option<F::Question>, packet: &Packet, answer: &[u8]) -> String {
     let says = |word: String| format!("{}{word}", text::DEVICE_SAYS);
-    match question.map(|question| (question, read(question, packet, answer))) {
-        Some((question, Ok(reading))) => self::reading(question, &reading),
-        Some((_, Err(wrong))) => says(text::wrong(wrong)),
-        None => says(taken(packet, answer).map_or_else(text::wrong, |()| "done".into())),
-    }
-}
-
-fn reading(question: Question, reading: &Reading) -> String {
-    match reading {
-        Reading::Firmware(firmware) => format!("Version {firmware}"),
-        Reading::Mode(first, second) => format!("Device mode {first:02x} {second:02x}"),
-        Reading::Layout(layout) => format!("Keyboard layout {layout:02x}"),
-        Reading::PollingRate {
-            hertz: Some(hertz), ..
-        } => format!("Polling rate {hertz} Hz"),
-        Reading::PollingRate { code, hertz: None } => format!("Polling rate code {code:02x}"),
-        Reading::Dpi { x, y } => format!("DPI {x} by {y}"),
-        Reading::DpiSteps { active, count } => format!("DPI steps: {count}, using step {active}"),
-        Reading::Brightness(level) => {
-            let light = match question {
-                Question::Brightness(light) => format!(" of {}", text::led(light)),
-                Question::Firmware
-                | Question::Mode
-                | Question::Layout
-                | Question::PollingRate
-                | Question::FinePollingRate
-                | Question::Dpi
-                | Question::DpiSteps => String::new(),
-            };
-            format!("Stored brightness{light}: {level} of 255")
-        }
+    match question.map(|question| (question, F::read(question, packet, answer))) {
+        Some((question, Ok(reading))) => F::fact(question, &reading),
+        Some((_, Err(no))) => says(F::wrong(no)),
+        None => says(F::taken(packet, answer).map_or_else(F::wrong, |()| "done".into())),
     }
 }
 
@@ -145,12 +130,19 @@ pub(crate) fn collection(one: &Listed) -> Vec<String> {
 mod tests {
     use std::time::{Duration, UNIX_EPOCH};
 
+    use family_razer::packet::questions;
+    use family_razer::{Exchange, Frame, Heard, QuestionList, Razer, Variant, Wrong};
     use hid::Reports;
     use sim::razer::answer;
 
     use super::*;
 
     const LIST: QuestionList = QuestionList::BasiliskV3;
+    const VARIANT: Variant = Variant {
+        questions: LIST,
+        frame: Frame::OneRowOf11,
+        answer_after_color: true,
+    };
 
     fn told(at: usize, heard: impl FnOnce(&[u8]) -> Result<Heard, SendError>) -> Vec<String> {
         let packet = questions(LIST).remove(at).1;
@@ -163,7 +155,7 @@ mod tests {
             went_out: true,
             heard,
         };
-        super::exchange(LIST, &exchange)
+        super::exchange::<Razer>(VARIANT, &exchange)
     }
 
     #[test]

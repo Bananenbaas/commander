@@ -6,13 +6,15 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use family_razer::{Exchange, Heard, May, Models, News, Session};
+use family::{May, Models, Session};
 use hid::{Devices, Failure, Lease, NotAlone, Program, ReadOnly, ReadWrite, Stop};
-use model::WrongFile;
+use model::{UsbId, WrongFile};
 
+use crate::brands::{Chosen, Tested, Tried};
 use crate::clock::Moment;
 use crate::halt::{Halt, not_opened, too_late, while_coloring, while_reading};
 use crate::job::{Job, Read};
+use crate::notes::Told;
 use crate::plan::{self, SHADES, Way};
 use crate::programs::{SERVICES, USES_THE_LIGHTS};
 use crate::report::Report;
@@ -25,19 +27,19 @@ const VERSION: &str = match option_env!("COMMANDER_VERSION") {
     None => "dev",
 };
 
-struct Run<'a> {
+pub(crate) struct Run<'a> {
     name: String,
-    models: Result<Models, WrongFile>,
+    brands: Vec<Tested>,
     talk: Talk<'a>,
     pc: Box<dyn Pc>,
     stop: Stop,
     patience: Duration,
     tick: Duration,
-    tell: Sender<(News, Sender<()>)>,
-    told: Receiver<(News, Sender<()>)>,
+    tell: Sender<(Told, Sender<()>)>,
+    told: Receiver<(Told, Sender<()>)>,
 }
 
-pub(crate) fn run(models: Result<Models, WrongFile>, parts: Parts, out: &mut dyn Write) -> u8 {
+pub(crate) fn run(brands: Vec<Tested>, parts: Parts, out: &mut dyn Write) -> u8 {
     let Parts {
         pc,
         mut input,
@@ -64,7 +66,7 @@ pub(crate) fn run(models: Result<Models, WrongFile>, parts: Parts, out: &mut dyn
     let (tell, told) = channel();
     let mut run = Run {
         name,
-        models,
+        brands,
         talk: Talk::new(out, input, pc.personal_names(), &stop, report),
         pc,
         stop,
@@ -78,17 +80,26 @@ pub(crate) fn run(models: Result<Models, WrongFile>, parts: Parts, out: &mut dyn
     run.talk.note(&format!("Date {}", now.for_a_reader()));
     run.talk.note(text::BYTES);
     run.talk.note(text::ENDS_WITH);
-    let mut job = None;
-    let end = run.all(&mut job);
-    run.finish(job, end)
+    let mut chosen = None;
+    let end = run.all(&mut chosen);
+    run.finish(chosen.as_deref(), end)
 }
 
 impl Run<'_> {
-    fn all(&mut self, job: &mut Option<Job>) -> Result<(), End> {
+    fn all(&mut self, chosen: &mut Option<Box<dyn Chosen>>) -> Result<(), End> {
         self.talk.still_good()?;
         let devices = self.alone()?;
-        let job = job.insert(self.choose(&devices)?);
-        self.describe(&devices, job);
+        let chosen = chosen.insert(self.choose(&devices)?);
+        chosen.test(self, &devices)
+    }
+
+    pub(crate) fn test<F: Tried>(
+        &mut self,
+        job: &mut Job<F>,
+        models: &Models<F>,
+        devices: &Devices,
+    ) -> Result<(), End> {
+        self.describe(devices, &job.label, job.usb);
         self.talk.say("");
         self.talk.both(text::PLAN);
         for line in plan::outline(&job.model) {
@@ -107,7 +118,7 @@ impl Run<'_> {
         let lease = devices.lease(job.usb);
         let lease = lease.map_err(|_| End::Failed("the device is taken".into()))?;
         let lease = lease.without(USES_THE_LIGHTS);
-        self.device(job, &devices, &lease)
+        self.device(job, models, devices, &lease)
     }
 
     fn alone(&mut self) -> Result<Devices, End> {
@@ -136,26 +147,25 @@ impl Run<'_> {
         }
     }
 
-    fn models(&self) -> Result<Models, End> {
-        let models = self.models.clone();
-        models.map_err(|wrong| End::Failed(wrong.to_string()))
+    fn of_every_brand<T>(
+        &self,
+        one: impl Fn(&Tested) -> Result<Vec<T>, WrongFile>,
+    ) -> Result<Vec<T>, End> {
+        let mut all = Vec::new();
+        for brand in &self.brands {
+            all.extend(one(brand).map_err(|wrong| End::Failed(wrong.to_string()))?);
+        }
+        Ok(all)
     }
 
-    fn choose(&mut self, devices: &Devices) -> Result<Job, End> {
-        let models = self.models()?.descriptions();
+    fn choose(&mut self, devices: &Devices) -> Result<Box<dyn Chosen>, End> {
+        let names = self.of_every_brand(|one| one.brand().names())?;
         let Ok(listed) = devices.list() else {
             self.talk.both(text::NO_LIST);
             return Err(End::NothingToTest);
         };
-        let names: Vec<String> = models.iter().map(plan::name).collect();
-        let is_there = |usb: &_| listed.iter().any(|one| one.usb == *usb);
-        let mut jobs: Vec<Job> = models
-            .into_iter()
-            .filter_map(|model| {
-                let usb = model.usb.iter().copied().find(is_there)?;
-                Some(Job::new(model, usb))
-            })
-            .collect();
+        let is_there = |usb: &UsbId| listed.iter().any(|one| one.usb == *usb);
+        let mut jobs = self.of_every_brand(|one| one.brand().choices(&is_there))?;
         if jobs.is_empty() {
             self.talk.both(&text::none_known(&names));
             return Err(End::NothingToTest);
@@ -163,23 +173,23 @@ impl Run<'_> {
         self.talk.say("");
         self.talk.say(text::DEVICES);
         for (number, job) in (1..).zip(&jobs) {
-            self.talk.say(&text::row(number, &job.label, job.kind()));
+            self.talk.say(&text::row(number, job.label(), job.kind()));
         }
         self.talk.say("");
         let number = self.talk.number(text::WHICH, jobs.len())?;
         let job = jobs.swap_remove(number - 1);
         self.talk
-            .note(&format!("Chosen: {}, {}", job.label, job.kind()));
+            .note(&format!("Chosen: {}, {}", job.label(), job.kind()));
         Ok(job)
     }
 
-    fn describe(&mut self, devices: &Devices, job: &Job) {
+    fn describe(&mut self, devices: &Devices, label: &str, usb: UsbId) {
         self.talk.note("");
-        self.talk.note(&format!("Device {}", job.label));
+        self.talk.note(&format!("Device {label}"));
         self.talk.note(text::LISTS);
         match devices.list() {
             Ok(listed) => {
-                let ours = listed.iter().filter(|one| one.usb == job.usb);
+                let ours = listed.iter().filter(|one| one.usb == usb);
                 for line in ours.flat_map(notes::collection) {
                     self.talk.note(&line);
                 }
@@ -189,7 +199,7 @@ impl Run<'_> {
                 notes::failure(failure)
             )),
         }
-        self.lighting(devices, job);
+        self.lighting(devices, usb);
         let running = self.pc.programs().unwrap_or_default();
         let services = Program::running(&running, SERVICES);
         if !services.is_empty() {
@@ -198,8 +208,8 @@ impl Run<'_> {
         }
     }
 
-    fn lighting(&mut self, devices: &Devices, job: &Job) {
-        match devices.lighting(job.usb) {
+    fn lighting(&mut self, devices: &Devices, usb: UsbId) {
+        match devices.lighting(usb) {
             Ok(lamps) if lamps.is_empty() => self.talk.note(text::NOT_OFFERED),
             Ok(lamps) => {
                 for one in lamps {
@@ -213,9 +223,15 @@ impl Run<'_> {
         }
     }
 
-    fn device(&mut self, job: &mut Job, devices: &Devices, lease: &Lease) -> Result<(), End> {
+    fn device<F: Tried>(
+        &mut self,
+        job: &mut Job<F>,
+        models: &Models<F>,
+        devices: &Devices,
+        lease: &Lease,
+    ) -> Result<(), End> {
         loop {
-            let Err(halt) = self.pass(job, lease) else {
+            let Err(halt) = self.pass(job, models, lease) else {
                 self.talk.both(&text::done_with(&job.name));
                 return Ok(());
             };
@@ -227,7 +243,7 @@ impl Run<'_> {
                     let text = text::maybe_on(&job.name);
                     self.pause(&text, "Dynamic Lighting isn't set")?;
                     self.talk.note(text::LOOKED);
-                    self.lighting(devices, job);
+                    self.lighting(devices, job.usb);
                     lease.take_not_set_as_off();
                 }
                 Halt::Over { text, cause } => {
@@ -235,7 +251,7 @@ impl Run<'_> {
                     self.talk.note(&format!("Cause: {cause}"));
                     return Ok(());
                 }
-                Halt::NotTaken(cause) | Halt::NotSent(cause) if !is_there(devices, job) => {
+                Halt::NotTaken(cause) | Halt::NotSent(cause) if !is_there(devices, job.usb) => {
                     self.pause(&text::gone(&job.name), &cause)?;
                 }
                 Halt::NotTaken(cause) => {
@@ -273,19 +289,25 @@ impl Run<'_> {
         self.talk.enter(text)
     }
 
-    fn pass(&mut self, job: &mut Job, lease: &Lease) -> Result<(), Halt> {
+    fn pass<F: Tried>(
+        &mut self,
+        job: &mut Job<F>,
+        models: &Models<F>,
+        lease: &Lease,
+    ) -> Result<(), Halt> {
         let (tell, stop) = (self.tell.clone(), self.stop.clone());
-        let models = self.models()?;
+        let variant = job.model.variant;
         let tell = Arc::new(move |news| {
             let (saved, wait) = channel();
-            if tell.send((news, saved)).is_ok() {
+            let told = notes::told::<F>(variant, &news);
+            if tell.send((told, saved)).is_ok() {
                 let _saved = wait.recv();
             }
         });
-        let opened = self.on_device(job, || Session::open(&models, lease, &stop, tell))?;
+        let opened = self.on_device(job, || Session::open(models, lease, &stop, tell))?;
         let mut session = opened.map_err(|why| not_opened(job, why))?;
         if job.read == Read::All {
-            let firmware = self.on_device(job, || session.firmware())?;
+            let firmware = self.on_device(job, || session.begin())?;
             firmware.map_err(|trouble| while_reading(job, trouble))?;
         } else {
             self.talk.say("");
@@ -305,11 +327,11 @@ impl Run<'_> {
         Ok(())
     }
 
-    fn writing(
+    fn writing<F: Tried>(
         &mut self,
-        job: &mut Job,
-        mut session: Session<ReadOnly>,
-    ) -> Result<Option<Session<ReadWrite>>, Halt> {
+        job: &mut Job<F>,
+        mut session: Session<F, ReadOnly>,
+    ) -> Result<Option<Session<F, ReadWrite>>, Halt> {
         match job.way {
             Way::OnlyReads => Ok(None),
             Way::TryOut(group) => {
@@ -335,10 +357,10 @@ impl Run<'_> {
         }
     }
 
-    fn part(
+    fn part<F: Tried>(
         &mut self,
-        job: &mut Job,
-        session: &mut Session<ReadWrite>,
+        job: &mut Job<F>,
+        session: &mut Session<F, ReadWrite>,
         zone: &str,
         part: &str,
     ) -> Result<String, Halt> {
@@ -424,9 +446,9 @@ impl Run<'_> {
         }
     }
 
-    fn on_device<T: Send>(
+    fn on_device<F: Tried, T: Send>(
         &mut self,
-        job: &mut Job,
+        job: &mut Job<F>,
         work: impl FnOnce() -> T + Send,
     ) -> Result<T, Halt> {
         let done = thread::scope(|scope| {
@@ -439,7 +461,7 @@ impl Run<'_> {
                     self.hangs(job);
                 }
                 if let Ok((news, saved)) = news {
-                    self.heard(job, &news);
+                    self.heard(job, news);
                     let _went_on = saved.send(());
                     quiet_since = Instant::now();
                 }
@@ -453,7 +475,7 @@ impl Run<'_> {
         done.map_err(|_| End::Failed("a fault in the program".into()).into())
     }
 
-    fn hangs(&mut self, job: &Job) {
+    fn hangs<F: Tried>(&mut self, job: &Job<F>) {
         let cant_wait = self.stop.cant_wait();
         let hangs = text::hangs(&job.name, self.patience.as_secs());
         self.talk.note(&hangs);
@@ -467,7 +489,7 @@ impl Run<'_> {
         };
         self.talk.say(&format!("{hangs} {saved}"));
         if job.changed {
-            self.talk.say(&text::way_back(job.model.shape));
+            self.talk.say(&F::way_back(job.model.shape));
         }
     }
 
@@ -476,32 +498,33 @@ impl Run<'_> {
         self.talk.note(&format!("{clock} {text}"));
     }
 
-    fn heard(&mut self, job: &mut Job, news: &News) {
-        match news {
-            News::MayChange => job.changed = true,
-            News::Exchange(told) => self.exchange(job, told),
+    fn heard<F: Tried>(&mut self, job: &mut Job<F>, told: Told) {
+        match told {
+            Told::MayChange => job.changed = true,
+            Told::Exchange {
+                answered,
+                colored,
+                lines,
+            } => {
+                if job.read == Read::NotYet && answered {
+                    job.read = Read::Partly;
+                }
+                if colored {
+                    job.starts();
+                }
+                for line in lines {
+                    self.talk.note(&line);
+                }
+            }
         }
     }
 
-    fn exchange(&mut self, job: &mut Job, told: &Exchange) {
-        if job.read == Read::NotYet && matches!(told.heard, Ok(Heard::Answer(_))) {
-            job.read = Read::Partly;
-        }
-        let list = job.model.variant.questions;
-        if told.went_out && notes::question(list, &told.packet).is_none() {
-            job.starts();
-        }
-        for line in notes::exchange(list, told) {
-            self.talk.note(&line);
-        }
-    }
-
-    fn finish(mut self, job: Option<Job>, end: Result<(), End>) -> u8 {
+    fn finish(mut self, chosen: Option<&dyn Chosen>, end: Result<(), End>) -> u8 {
         self.talk.say("");
         self.talk.note("");
-        match &job {
-            Some(job) if job.changed => self.talk.both(&text::way_back(job.model.shape)),
-            Some(_) | None => self.talk.both(text::NOTHING_CHANGED),
+        let nothing = || vec![text::NOTHING_CHANGED.to_string()];
+        for line in chosen.map_or_else(nothing, Chosen::after) {
+            self.talk.both(&line);
         }
         match &end {
             Ok(()) => self.talk.both(text::DONE),
@@ -513,7 +536,7 @@ impl Run<'_> {
                 self.talk.note(&format!("Cause: {cause}"));
             }
         }
-        if let Some(job) = &job {
+        if let Some(job) = chosen {
             self.talk.note("");
             self.talk.note("Results by step");
             for line in job.details() {
@@ -532,7 +555,7 @@ impl Run<'_> {
                 .say(&text::cut_report(&self.name, &why.to_string())),
             None => self.talk.say(&text::saved(&self.name)),
         }
-        if job.is_some() && failed.is_none() {
+        if chosen.is_some() && failed.is_none() {
             self.talk.say(text::SEND);
             self.talk.say(text::ISSUES);
             self.talk.say(text::DRAG);
@@ -542,7 +565,7 @@ impl Run<'_> {
     }
 }
 
-fn is_there(devices: &Devices, job: &Job) -> bool {
+fn is_there(devices: &Devices, usb: UsbId) -> bool {
     let listed = devices.list();
-    listed.map_or(true, |all| all.iter().any(|one| one.usb == job.usb))
+    listed.map_or(true, |all| all.iter().any(|one| one.usb == usb))
 }
