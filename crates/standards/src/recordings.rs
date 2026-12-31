@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+use hid::Kind;
+
 use crate::tree::{self, File};
 
+mod logitech;
 mod razer;
 
 const BESIDE: [&str; 2] = ["recordings/LICENSE-PERIHUB.txt", "recordings/README.md"];
 const SOURCE: &str = "from: PeriHub, crates/perihub-core/tests/fixtures/transcripts/";
 const DESCRIPTOR: &str = "descriptor: ";
+const ASK_OUTPUT: &str = "ask output: ";
+const HEARD: &str = "heard output: ";
+const HIDDEN: &str = "xx";
 
 #[derive(Debug)]
 pub struct Recording {
@@ -18,8 +24,11 @@ pub struct Recording {
 #[derive(Debug)]
 pub struct Exchange {
     pub line: usize,
+    pub kind: Kind,
     pub asked: Vec<u8>,
+    pub heard: Vec<Vec<u8>>,
     pub got: Vec<u8>,
+    pub hidden: Vec<usize>,
     pub means: String,
 }
 
@@ -61,6 +70,11 @@ impl<'a> Lines<'a> {
         value.ok_or_else(|| self.wrong(number, &format!("expected `{start}`, found `{line}`")))
     }
 
+    fn start_with(&self, start: &str) -> bool {
+        let next = self.left.last();
+        next.is_some_and(|(_, line)| line.starts_with(start))
+    }
+
     fn exactly(&mut self, line: &str) -> Result<(), String> {
         self.next(line, |rest| rest.is_empty().then_some(()))
     }
@@ -92,14 +106,30 @@ fn read(file: &File) -> Result<Recording, String> {
             read.descriptors.push(lines.next(DESCRIPTOR, bytes)?);
             continue;
         }
+        let (kind, ask, answered) = if text.starts_with(ASK_OUTPUT) {
+            (Kind::Output, ASK_OUTPUT, "got output: ")
+        } else {
+            (Kind::Feature, "ask feature: ", "got feature: ")
+        };
+        let asked = lines.next(ask, bytes)?;
+        let mut heard = Vec::new();
+        while kind == Kind::Output && lines.start_with(HEARD) {
+            heard.push(lines.next(HEARD, bytes)?);
+        }
+        let (got, hidden) = lines.next(answered, answer)?;
         read.exchanges.push(Exchange {
-            line: line + 2,
-            asked: lines.next("ask feature: ", bytes)?,
-            got: lines.next("got feature: ", bytes)?,
+            line: line + 2 + heard.len(),
+            kind,
+            asked,
+            heard,
+            got,
+            hidden,
             means: lines.next("means: ", |means| Some(means.to_string()))?,
         });
     }
-    let there = read.descriptors.len() + 2 * read.exchanges.len();
+    let events_of = |one: &Exchange| 2 + one.heard.len();
+    let asked: usize = read.exchanges.iter().map(events_of).sum();
+    let there = read.descriptors.len() + asked;
     if there != events {
         let path = read.path;
         return Err(format!("{path} has {there} events, and it says {events}"));
@@ -121,11 +151,27 @@ fn number(text: &str) -> Option<usize> {
 }
 
 fn bytes(text: &str) -> Option<Vec<u8>> {
+    parts(text)?.into_iter().collect()
+}
+
+fn answer(text: &str) -> Option<(Vec<u8>, Vec<usize>)> {
+    let all = parts(text)?;
+    let hidden = (0..).zip(&all).filter(|(_, byte)| byte.is_none());
+    let hidden = hidden.map(|(at, _)| at).collect();
+    let bytes = all.into_iter().map(Option::unwrap_or_default);
+    Some((bytes.collect(), hidden))
+}
+
+fn parts(text: &str) -> Option<Vec<Option<u8>>> {
     let mut all = Vec::new();
     for part in text.split(' ') {
         let (byte, times) = part.split_once('*').unwrap_or((part, "1"));
-        let byte = Some(byte).filter(|byte| is_hex(byte, 2))?;
-        let byte = u8::from_str_radix(byte, 16).ok()?;
+        let byte = if byte == HIDDEN {
+            None
+        } else {
+            let byte = Some(byte).filter(|byte| is_hex(byte, 2))?;
+            Some(u8::from_str_radix(byte, 16).ok()?)
+        };
         let times = times.parse::<u8>().ok().filter(|&times| times > 0)?;
         all.extend(std::iter::repeat_n(byte, times.into()));
     }
@@ -184,6 +230,53 @@ fn a_recording_is_read() {
     assert_eq!(one.asked, [0x00, 0x1f, 0x1f, 0x1f, 0x81]);
     assert_eq!(one.got, [0x00, 0x00, 0xff]);
     assert_eq!(one.means, "firmware 1.2");
+}
+
+fn with_output(events: usize) -> String {
+    let start = GOOD.replace("events: 3", &format!("events: {events}"));
+    start
+        + "
+ask output: 11 05 00*2
+heard output: 11 01 00 07
+heard output: 11 02*3
+got output: 11 05 xx*2
+means: ?
+"
+}
+
+#[test]
+fn an_answer_in_an_output_report_is_read_with_what_came_before_it() {
+    let read = read_as(PATH, &with_output(7)).unwrap();
+    let [feature, output] = &read.exchanges[..] else {
+        panic!("{:?}", read.exchanges);
+    };
+    assert_eq!((feature.kind, output.kind), (Kind::Feature, Kind::Output));
+    assert_eq!((output.line, output.means.as_str()), (21, "?"));
+    assert_eq!(output.asked, [0x11, 0x05, 0x00, 0x00]);
+    let heard = [[0x11, 0x01, 0x00, 0x07], [0x11, 0x02, 0x02, 0x02]];
+    assert_eq!(output.heard, heard);
+    assert_eq!(output.got, [0x11, 0x05, 0x00, 0x00]);
+    assert_eq!(output.hidden, [2, 3]);
+    assert!(feature.heard.is_empty() && feature.hidden.is_empty());
+}
+
+#[test]
+fn a_question_and_its_answer_are_of_one_kind_and_only_an_answer_hides_bytes() {
+    let good = with_output(7);
+    for (was, now, what) in [
+        ("events: 7", "events: 6", "has 7 events"),
+        ("got output", "got feature", "line 20"),
+        ("got feature", "got output", "line 14"),
+        ("got feature", "heard output: 01\ngot feature", "line 14"),
+        ("ask output: 11", "ask output: xx", "line 17"),
+        ("heard output: 11", "heard output: xx", "line 18"),
+        ("ask output", "ask input", "line 17"),
+        ("xx*2", "xx*0", "line 20"),
+    ] {
+        assert!(good.contains(was), "{was}");
+        let wrong = read_as(PATH, &good.replacen(was, now, 1)).unwrap_err();
+        assert!(wrong.contains(what), "{now}: {wrong}");
+    }
 }
 
 #[test]

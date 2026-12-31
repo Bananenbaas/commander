@@ -54,7 +54,9 @@ The checks on the Rust code itself, as tests. No crate uses it.
   its source, or all its events. `recordings/razer.rs` plays those of Razer against
   `family-razer`: which questions are ours, which answers are taken, and what they mean. It
   stands here because only this crate may read a folder. So `MAY_USE` gives this crate
-  two others, for its tests only.
+  two others, for its tests only. `recordings/logitech.rs` reads those of Logitech by itself, as no
+  crate for Logitech exists yet. It checks what that code will build on: that a device says the same about a
+  feature in both ways to ask, and where its main firmware stands.
 - `models.rs` compares the model files with the list that builds them in. A file
   that isn't on that list would do nothing, without a message.
 

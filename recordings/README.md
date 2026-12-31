@@ -41,10 +41,18 @@ means: firmware 1.2
 | `events` | How many events the source has. This way a test sees it when one is missing |
 | `descriptor` | How the device describes itself. Not every recording has one |
 | `ask feature`, `got feature` | A question and its answer, in hexadecimal. `00*80` is 80 times `00` |
+| `ask output`, `got output` | The same for a device that takes its questions in output reports and answers in input reports |
+| `heard output` | An input report that came between a question and its answer, such as the answer to another program |
 | `means` | What our code should make of the answer |
 
 `means: not asked by us` is for a question that our code doesn't know. What follows
 says whether the device did it: `done` or `not supported`, for example.
+
+`xx` in an answer is a byte that PeriHub hid, such as the number of one single device. It stays
+hidden here.
+
+No program of ours talks to a Logitech device in Rust yet. So for Logitech the test itself says
+what an answer means, in `crates/standards/src/recordings/logitech.rs`.
 
 ## How to add one
 
@@ -55,9 +63,9 @@ For a maker that already has a file here, you add one file and no code.
 2. Name the file after the maker, the USB number, and the issue:
    `razer-1532-0099-505.txt`.
 3. Copy the first nine lines of another file, and change what is different.
-4. Copy each `descriptor`, each question (`feature_set`), and each answer
-   (`feature_get`), in the same order. Leave out each `mark`, and don't count it
-   in `events`.
+4. Copy each `descriptor`, each question (`feature_set` or `write`), and each answer
+   (`feature_get` or `read`), in the same order. A report that is shorter than its `len` ends in
+   zeros: write those down too. Leave out each `mark`, and don't count it in `events`.
 5. Write under each answer what it means. If you don't know, write `means: ?`.
 6. In the root of the repository, run `cargo test --locked -p standards recordings`. It names
    each line that is wrong and says what our code makes of that answer. Compare that with what
@@ -68,5 +76,5 @@ Leave out all notes and expected values, as they can say something about the per
 who sent the recording. Also leave out serial numbers and settings that somebody
 saved in the device. Keep the issue number, but never put a name next to it.
 
-The first recording of another maker also needs a test for that maker. The one for
-Razer is `crates/standards/src/recordings/razer.rs`.
+The first recording of another maker also needs a test for that maker. The ones for
+Razer and Logitech are in `crates/standards/src/recordings/`.

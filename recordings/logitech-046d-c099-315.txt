@@ -1,0 +1,241 @@
+# SPDX-License-Identifier: MIT
+license text: recordings/LICENSE-PERIHUB.txt
+from: PeriHub, crates/perihub-core/tests/fixtures/transcripts/logitech-g502-x.json
+commit: 4192f45c9176605cca5aaced5d58c121f72c9d2f
+issue: 315
+changed: written in this form; notes and expected values left out
+usb: 046d:c099
+model: Logitech G502 X
+events: 116
+
+ask output: 11 ff 00 1b 00 00 5a 00*13
+got output: 11 ff 00 1b 04 02 5a 00*13
+means: not asked by us
+
+ask output: 11 ff 00 0b 81 00*15
+got output: 11 ff 00 0b 14 00*15
+means: not asked by us
+
+ask output: 11 ff 14 0b 00*16
+got output: 11 ff 14 0b 01 04 01 05 02 0b 10 00 ff 0a 01 00*5
+means: not asked by us
+
+ask output: 11 ff 00 0b 00 05 00*14
+got output: 11 ff 00 0b 03 00*15
+means: not asked by us
+
+ask output: 11 ff 03 0b 00*16
+got output: 11 ff 03 0b 06 00*15
+means: not asked by us
+
+ask output: 11 ff 03 1b 00*16
+got output: 11 ff 03 1b 47 35 30 32 20 58 00*10
+means: not asked by us
+
+ask output: 11 ff 00 0b 00 03 00*14
+got output: 11 ff 00 0b 02 00 04 00*13
+means: 0003 is at place 2, type 00, version 4
+
+ask output: 11 ff 02 0b 00*16
+got output: 11 ff 02 0b 02 xx*4 00 08 c0 99 00*4 01 01 00
+means: not asked by us
+
+ask output: 11 ff 02 1b 00*16
+got output: 11 ff 02 1b 01 42 4c 31 59 00 00 02 00 ab 17 00*5
+means: part of type 1
+
+ask output: 11 ff 02 1b 01 00*15
+got output: 11 ff 02 1b 00 55 31 20 60 00 00 09 01 c0 99 00*5
+means: main firmware U1 60.00.0009, product c099
+
+ask output: 11 ff 00 0b 22 01 00*14
+got output: 11 ff 00 0b 12 00 02 00*13
+means: not asked by us
+
+ask output: 11 ff 12 1b 00*16
+got output: 11 ff 12 1b 00 00 64 e0 32 64 00*10
+means: not asked by us
+
+ask output: 11 ff 00 0b 80 60 00*14
+got output: 11 ff 00 0b 13 00*15
+means: not asked by us
+
+ask output: 11 ff 13 0b 00*16
+got output: 11 ff 13 0b 8b 00*15
+means: not asked by us
+
+ask output: 11 ff 00 0b 80 70 00*14
+got output: 11 ff 00 0b 00*16
+means: not asked by us
+
+ask output: 11 ff 00 0b 00 01 00*14
+got output: 11 ff 00 0b 01 00 02 00*13
+means: 0001 is at place 1, type 00, version 2
+
+ask output: 11 ff 01 0b 00*16
+got output: 11 ff 01 0b 15 00*15
+means: not asked by us
+
+ask output: 11 ff 01 1b 01 00*15
+got output: 11 ff 01 1b 00 01 00 02 00*12
+means: not asked by us
+
+ask output: 11 ff 01 1b 02 00*15
+got output: 11 ff 01 1b 00 03 00 04 00*12
+means: place 2 is 0003, type 00, version 4
+
+ask output: 11 ff 01 1b 03 00*15
+got output: 11 ff 01 1b 00 05 00*14
+means: not asked by us
+
+ask output: 11 ff 01 1b 04 00*15
+got output: 11 ff 01 1b 00 20 00*14
+means: not asked by us
+
+ask output: 11 ff 01 1b 05 00*15
+got output: 11 ff 01 1b 00 c2 00*14
+means: not asked by us
+
+ask output: 11 ff 01 1b 06 00*15
+got output: 11 ff 01 1b 18 01 70 00*13
+means: not asked by us
+
+ask output: 11 ff 01 1b 07 00*15
+got output: 11 ff 01 1b 18 02 70 00*13
+means: not asked by us
+
+ask output: 11 ff 01 1b 08 00*15
+got output: 11 ff 01 1b 18 05 60 00*13
+means: not asked by us
+
+ask output: 11 ff 01 1b 09 00*15
+got output: 11 ff 01 1b 18 06 70 08 00*12
+means: not asked by us
+
+ask output: 11 ff 01 1b 0a 00*15
+got output: 11 ff 01 1b 18 75 70 00*13
+means: not asked by us
+
+ask output: 11 ff 01 1b 0b 00*15
+got output: 11 ff 01 1b 18 a1 70 00*13
+means: not asked by us
+
+ask output: 11 ff 01 1b 0c 00*15
+got output: 11 ff 01 1b 18 b1 70 00*13
+means: not asked by us
+
+ask output: 11 ff 01 1b 0d 00*15
+got output: 11 ff 01 1b 18 c0 70 00*13
+means: not asked by us
+
+ask output: 11 ff 01 1b 0e 00*15
+got output: 11 ff 01 1b 1e 00 40 00*13
+means: not asked by us
+
+ask output: 11 ff 01 1b 0f 00*15
+got output: 11 ff 01 1b 1e 22 70 00*13
+means: not asked by us
+
+ask output: 11 ff 01 1b 10 00*15
+got output: 11 ff 01 1b 1e b0 70 00*13
+means: not asked by us
+
+ask output: 11 ff 01 1b 11 00*15
+got output: 11 ff 01 1b 21 21 00 01 00*12
+means: not asked by us
+
+ask output: 11 ff 01 1b 12 00*15
+got output: 11 ff 01 1b 22 01 00 02 00*12
+means: not asked by us
+
+ask output: 11 ff 01 1b 13 00*15
+got output: 11 ff 01 1b 80 60 00*14
+means: not asked by us
+
+ask output: 11 ff 01 1b 14 00*15
+got output: 11 ff 01 1b 81 00*15
+means: not asked by us
+
+ask output: 11 ff 01 1b 15 00*15
+got output: 11 ff 01 1b 81 10 00*14
+means: not asked by us
+
+ask output: 11 ff 14 5b 00*16
+got output: 11 ff 14 5b 00 01 01 00 00 02 00 ff 00 03 00 ff 00 04 00 ff
+means: not asked by us
+
+ask output: 11 ff 14 5b 00*3 10 00*12
+got output: 11 ff 14 5b 00 05 00 ff*13
+means: not asked by us
+
+ask output: 11 ff 14 5b 00*3 20 00*12
+got output: 11 ff 14 5b ff*16
+means: not asked by us
+
+ask output: 11 ff 14 5b 00*3 30 00*12
+got output: 11 ff 14 5b ff*16
+means: not asked by us
+
+ask output: 11 ff 14 5b 00*3 40 00*12
+got output: 11 ff 14 5b ff*16
+means: not asked by us
+
+ask output: 11 ff 14 5b 00*3 50 00*12
+got output: 11 ff 14 5b ff*16
+means: not asked by us
+
+ask output: 11 ff 14 5b 00*3 60 00*12
+got output: 11 ff 14 5b ff*16
+means: not asked by us
+
+ask output: 11 ff 14 5b 00*3 70 00*12
+got output: 11 ff 14 5b ff*16
+means: not asked by us
+
+ask output: 11 ff 14 5b 00*3 80 00*12
+got output: 11 ff 14 5b ff*16
+means: not asked by us
+
+ask output: 11 ff 14 5b 00*3 90 00*12
+got output: 11 ff 14 5b ff*16
+means: not asked by us
+
+ask output: 11 ff 14 5b 00*3 a0 00*12
+got output: 11 ff 14 5b ff*16
+means: not asked by us
+
+ask output: 11 ff 14 5b 00*3 b0 00*12
+got output: 11 ff 14 5b ff*16
+means: not asked by us
+
+ask output: 11 ff 14 5b 00*3 c0 00*12
+got output: 11 ff 14 5b ff*16
+means: not asked by us
+
+ask output: 11 ff 14 5b 00*3 d0 00*12
+got output: 11 ff 14 5b ff*16
+means: not asked by us
+
+ask output: 11 ff 14 5b 00*3 e0 00*12
+got output: 11 ff 14 5b ff*16
+means: not asked by us
+
+ask output: 11 ff 14 5b 00*3 ef 00*12
+got output: 11 ff 14 5b ff*14 b1 e2
+means: not asked by us
+
+ask output: 11 ff 00 0b 22 02 00*14
+got output: 11 ff 00 0b 00*16
+means: not asked by us
+
+ask output: 11 ff 00 0b 80 61 00*14
+got output: 11 ff 00 0b 00*16
+means: not asked by us
+
+ask output: 11 ff 14 2b 00*16
+got output: 11 ff 14 2b 01 00*15
+means: not asked by us
+
+ask output: 11 ff 14 4b 00*16
+got output: 11 ff 14 4b 00 01 00*14
+means: not asked by us
