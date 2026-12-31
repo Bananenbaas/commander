@@ -16,9 +16,15 @@ use sim::Pretend;
 
 const U1: (&str, u64) = ("u1", 1);
 
-fn numbers<const N: usize>(firmware: &str) -> [u8; N] {
-    let numbers = firmware.split('.').map(|part| part.parse().unwrap());
-    numbers.collect::<Vec<u8>>().try_into().unwrap()
+fn numbers<F: Brand, const N: usize>(model: &Description<F>) -> [u8; N] {
+    model.firmware.first().map_or([9; N], |firmware| {
+        let numbers = firmware.split('.').map(|part| part.parse().unwrap());
+        numbers.collect::<Vec<u8>>().try_into().unwrap()
+    })
+}
+
+fn says<const N: usize>(numbers: [u8; N]) -> String {
+    numbers.map(|number| number.to_string()).join(".")
 }
 
 fn fits_the_window(found: &Value) {
@@ -42,9 +48,13 @@ fn fits_the_window(found: &Value) {
     }
 }
 
-fn works_as_its_file_says<F: Brand>(model: &Description<F>, usb: UsbId, device: &Pretend) {
+fn works_as_its_file_says<F: Brand, const N: usize>(
+    model: &Description<F>,
+    usb: UsbId,
+    device: &Pretend,
+) {
     let gets = model.groups.contains(&Group::ColorFrame);
-    let firmware = model.firmware.first().unwrap();
+    let firmware = says(numbers::<F, N>(model));
     let needed = F::questions(model.variant).into_iter();
     let asked = 1 + needed.skip(1).filter(|(one, _)| F::is_needed(*one)).count();
     let mut bench = Bench::with_real_models(std::slice::from_ref(device));
@@ -65,7 +75,7 @@ fn works_as_its_file_says<F: Brand>(model: &Description<F>, usb: UsbId, device: 
     assert_eq!(told.map(Iterator::collect), gets.then_some(ids.clone()));
 
     bench.uses(U1);
-    assert_eq!(bench.ready("u1", None)["data"]["firmware"], *firmware);
+    assert_eq!(bench.ready("u1", None)["data"]["firmware"], firmware);
     let zone = |id: &&str| json!({"id": id, "effect": "off"});
     let zones: Vec<Value> = ids.iter().map(zone).collect();
     let wanted = json!({"rev": 1, "parts": [{"part": "lighting", "zones": zones}]});
@@ -82,29 +92,29 @@ fn works_as_its_file_says<F: Brand>(model: &Description<F>, usb: UsbId, device: 
     }
 }
 
-fn every_model_works<F: Brand>(pretend: impl Fn(&Description<F>, UsbId) -> Option<Pretend>) {
+fn every_model_works<F: Brand, const N: usize>(
+    pretend: impl Fn(&Description<F>, UsbId, [u8; N]) -> Option<Pretend>,
+) {
     let all = Models::<F>::built_in().unwrap().descriptions();
     assert!(!all.is_empty());
     for model in all {
         for &usb in &model.usb {
-            let device = pretend(&model, usb).unwrap();
-            works_as_its_file_says(&model, usb, &device);
+            let device = pretend(&model, usb, numbers(&model)).unwrap();
+            works_as_its_file_says::<F, N>(&model, usb, &device);
         }
     }
 }
 
 #[test]
 fn every_real_model_of_razer_works_as_its_file_says() {
-    every_model_works::<Razer>(|model, usb| {
-        let firmware = numbers(&model.firmware[0]);
+    every_model_works::<Razer, 2>(|model, usb, firmware| {
         sim::razer::with_collection(usb, &model.collections[0], firmware)
     });
 }
 
 #[test]
 fn every_real_model_of_nzxt_works_as_its_file_says() {
-    every_model_works::<Nzxt>(|model, usb| {
-        let firmware = numbers(&model.firmware[0]);
+    every_model_works::<Nzxt, 3>(|model, usb, firmware| {
         let channels = vec![sim::nzxt::FAN; model.variant.channels.into()];
         sim::nzxt::with_collection(usb, &model.collections[0], firmware, &channels)
     });

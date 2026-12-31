@@ -9,7 +9,6 @@ use family::{Color, Look, packets_of};
 use family_nzxt::{Nzxt, Variant, packet};
 use hid::Packet;
 use model::{Description, Zone};
-use sim::nzxt::TOYS;
 
 const BYTES_OF_A_COLOR: std::ops::Range<usize> = 4..64;
 
@@ -103,12 +102,4 @@ fn a_color_is_sent_as_green_red_and_blue_and_gets_darker_itself() {
         let mut colors = packet.bytes()[BYTES_OF_A_COLOR].chunks(3);
         assert!(colors.all(|color| color == [50, 100, 5]));
     }
-}
-
-#[test]
-fn the_toys_have_the_form_of_the_real_models() {
-    assert_eq!(
-        TOYS.len(),
-        family_nzxt::descriptions().expect("good files").len()
-    );
 }

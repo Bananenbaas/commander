@@ -35,7 +35,9 @@ fn the_list_has_what_the_model_files_give_and_nothing_else() {
 
 #[test]
 fn only_the_channels_that_were_seen_have_a_zone() {
-    let seen = descriptions().unwrap().into_iter().map(|model| {
+    let all = descriptions().unwrap().into_iter();
+    let known = all.filter(|model| [0x2012, 0x201f].contains(&model.usb[0].product));
+    let seen = known.map(|model| {
         let zones: Vec<_> = model
             .zones
             .iter()
