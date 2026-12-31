@@ -22,7 +22,7 @@ type judge struct {
 	numbers                map[uint16]bool
 	onList                 []uint16
 	on                     map[string]bool
-	allOffSince            time.Time
+	wantedAt               time.Time
 	places                 map[guest.Place]string
 	run                    int
 	links                  map[string]guest.Place
@@ -77,6 +77,9 @@ func (w *world) finds(format string, args ...any) { panic(wrong(fmt.Sprintf(form
 
 func (w *world) judgeBefore(what happened) {
 	j := &w.j
+	if w.isWanted() {
+		j.wantedAt = w.now
+	}
 	j.mayTryAgain = false
 	switch e := what.(type) {
 	case begun:
@@ -84,7 +87,6 @@ func (w *world) judgeBefore(what happened) {
 		for _, u := range e.units {
 			j.on[u.id] = u.on
 		}
-		j.allOffSince = w.now
 	case plugged:
 		j.looking--
 		j.cantLook = e.err != nil
@@ -105,9 +107,6 @@ func (w *world) judgeBefore(what happened) {
 		for id, on := range e.on {
 			was, isKnown := j.on[id]
 			j.mayTryAgain = j.mayTryAgain || isKnown && on && !was
-			if was && !on {
-				j.allOffSince = w.now
-			}
 			j.on[id] = on
 		}
 	case became:
@@ -179,8 +178,8 @@ func (w *world) judgeDeed(d deed) {
 		if j.endings++; j.endings > 1 {
 			w.finds("two ends at once")
 		}
-		if j.asked && !j.paused && w.now.Sub(j.allOffSince) < idleWait {
-			w.finds("ended %v after a device was used", w.now.Sub(j.allOffSince))
+		if j.asked && !j.paused && w.now.Sub(j.wantedAt) < idleWait {
+			w.finds("ended %v after it was needed", w.now.Sub(j.wantedAt))
 		}
 		j.asked, j.running = false, false
 	case put:
@@ -211,12 +210,12 @@ func (w *world) judgeDeed(d deed) {
 }
 
 func (w *world) isWanted() bool {
+	isOn := slices.Contains(slices.Collect(maps.Values(w.j.on)), true)
 	for _, d := range w.asked {
-		if _, isKnown := w.j.on[d]; !isKnown {
-			return true
-		}
+		_, isKnown := w.j.on[d]
+		isOn = isOn || !isKnown
 	}
-	return slices.Contains(slices.Collect(maps.Values(w.j.on)), true) || slices.Contains(slices.Collect(maps.Values(w.j.numbers)), false)
+	return isOn && len(w.j.numbers) > 0 || slices.Contains(slices.Collect(maps.Values(w.j.numbers)), false)
 }
 
 func (w *world) judgeStart() {
@@ -243,8 +242,8 @@ func (w *world) judgeAfter() {
 	if j.stopped {
 		return
 	}
-	if !slices.Contains(slices.Collect(maps.Values(j.on)), true) && j.allOffSince.IsZero() {
-		j.allOffSince = w.now
+	if unused := w.now.Sub(j.wantedAt); j.asked && !w.isWanted() && unused >= idleWait {
+		w.finds("it still runs %v after it was needed", unused)
 	}
 	for id, at := range j.links {
 		if at.Run == j.run && j.places[at] == "" {
@@ -265,7 +264,7 @@ func (w *world) judgeQuiet() {
 		}
 		return
 	}
-	needed := !j.paused && slices.Contains(slices.Collect(maps.Values(w.on)), true) && len(w.rows) > 0
+	needed := !j.paused && slices.Contains(slices.Collect(maps.Values(w.on)), true) && (len(w.plugged) > 0 || j.cantLook)
 	if j.waits || j.looking+j.listing+j.endings > 0 {
 		w.finds("somebody still waits: file %v, %d looks, %d lists, %d ends", j.waits, j.looking, j.listing, j.endings)
 	}

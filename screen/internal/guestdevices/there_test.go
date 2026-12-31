@@ -148,3 +148,17 @@ func TestABadCableFillsNoLog(t *testing.T) {
 		t.Errorf("nothing says how many were left out: %q", p.notes[:3])
 	}
 }
+
+func TestABadCableOfTheOnlyDeviceFillsNoLog(t *testing.T) {
+	p := inPlay(t)
+	p.notes = nil
+	for range 1000 {
+		p.sees()
+		p.passes(1800 * time.Millisecond)
+		p.sees(keyboard)
+		p.passes(1800 * time.Millisecond)
+	}
+	if len(p.notes) == 0 || len(p.notes) > 120 {
+		t.Errorf("%d lines in an hour", len(p.notes))
+	}
+}

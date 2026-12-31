@@ -22,6 +22,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/guest"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 	"github.com/Bananenbaas/commander/screen/internal/module"
+	"github.com/Bananenbaas/commander/screen/internal/store"
 	"github.com/Bananenbaas/commander/screen/internal/unit"
 )
 
@@ -422,6 +423,13 @@ func (r *rig) light(id, file, color string) {
 		r.Fatal(err)
 	}
 	r.put(folder.Device(id).Profiles()+"/"+file, string(data))
+}
+
+func (r *rig) remembers(f guest.Found) {
+	r.Helper()
+	if _, err := store.RememberUnit(r.dir, unitOf(f)); err != nil {
+		r.Fatal(err)
+	}
 }
 
 func (r *rig) looksAtUSB([]uint16) ([]device.Plugged, error) {

@@ -34,18 +34,23 @@ there is no look, process, or request.
 
 ## When the program runs
 
-It is needed when one of these is true:
+It is needed only while a USB device of a known vendor is plugged in, as the last look at USB says, and then when
+one of these is true:
 
-- a device that comes as data is on, remembered or found. It doesn't have to be plugged in;
-- a USB device of a known vendor is plugged in that the program didn't have on a list yet. So a headset, or a
-  device that is turned off, starts it once and doesn't keep it running.
+- a device of that maker is on, remembered or found. Which of the maker's devices is plugged in doesn't matter: a
+  headset keeps the program running for a keyboard that is on and away, because only the program can tell them apart;
+- the program didn't have that USB device on a list yet. So a headset alone, or a device that is turned off, starts it
+  once and doesn't keep it running.
+
+So a remembered device that is away starts nothing, and its page says "not connected" without the program. The file
+isn't missed either: `Missing` is empty and `NeedsFile` says no until something of its maker is plugged in.
 
 | What | How |
 |---|---|
 | What is plugged in | read at the start, 500 ms after the last change that Windows reports, and once more 3 s after that. When the changes don't end, every 5 s. `device.PluggedIn` opens nothing. The tray window hears of the changes, so it counts as one change when it is there: a device that came before it is seen too |
 | A list by the program | when it starts to run, and after each look. One at a time, and one more after it when something changed meanwhile. After an error again after 5 s |
-| A look that fails | counts as one unknown device, once. A needless start is better than a dead device |
-| Not needed anymore | it stops after a whole minute, because a cable can move |
+| A look that fails | what was plugged in stays, and one unknown device comes with it that can be of any maker. It starts the program once, and while looks fail it keeps the program running for every device that is on. A needless process is better than a device that is plugged in and stays dark. The first look that works takes the unknown device away |
+| Not needed anymore, such as after the last one is unplugged | it stops after a whole minute, because a cable can move |
 | Needed again during a stop | it starts when the old one has ended |
 | Off, because it ended too often or can't be started | only something from outside makes it try again: a USB device that wasn't there before, a device that is turned on in Settings, or the file that was fetched |
 
@@ -90,6 +95,7 @@ COMMANDER_SEARCH_TIME=1m go test -count=1 -v -run NoOrder ./internal/guestdevice
 - a device never gets the color of another device, and at rest it has the one of the active game profile;
 - a device that only reads gets nothing;
 - a page never shows ready for a device that isn't;
+- at rest the program doesn't run when nothing is plugged in, also with remembered devices that are on;
 - a stop ends within its time, and nothing starts after it;
 - no call from Commander waits, except the ones that say how long.
 
@@ -122,10 +128,11 @@ again, so remove the file for a fresh one. Remove `commander-devices-pretend.exe
 ## The other devices notice nothing
 
 `five_test.go` tells one story to five pretend modules: a start, a reload, a USB change, a sleep, a device off and on, a
-new name, a pause, a stop. First without the program, then with it, once for each of eleven cases, and all of that again
+new name, a pause, a stop. First without the program, then with it, once for each of thirteen cases, and all of that again
 with a mouse that doesn't let go at the stop. Every call to a module and its time must be the same. The pause and the
 stop go through `StopTogether`, and how long the stop takes is checked too: a second longer only when a device hangs and the
-program ran. `faults_windows_test.go` repeats five cases with a real process, which
+program ran. In two of the cases nothing is plugged in, from the start or from the middle on, and the program must not run
+at the end. `faults_windows_test.go` repeats five cases with a real process, which
 is the test program itself. Add a case for every new way in which the program can fail.
 
 ## The tests with the program from Rust

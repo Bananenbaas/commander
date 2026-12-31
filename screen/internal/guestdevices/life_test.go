@@ -225,6 +225,9 @@ func (l *living) isQuiet() {
 	l.settlesDevices()
 	time.Sleep(5 * time.Minute)
 	l.looksAtPages("in the end")
+	if n := len(l.p.plugged); n == 0 && l.p.Now().Phase != module.Stopped {
+		l.wrong("in the end nothing is plugged in, and the program is %s", l.p.Now().Phase)
+	}
 	active := desktop
 	if l.running["sc.exe"] {
 		active = sc
@@ -261,6 +264,11 @@ func liveOnce(t *testing.T, seed uint64) (bad []string, did []string) {
 		}
 		if l.chance(70) {
 			l.p.plugsIn(theKeyboard)
+		}
+		for _, f := range []guest.Found{theKeyboard, theMouse} {
+			if l.chance(50) {
+				l.remembers(f)
+			}
 		}
 		l.within("the start", 0, func() {
 			l.reg.Start(context.Background(), l.host)

@@ -369,7 +369,7 @@ func (c *core) ends() {
 
 func (c *core) needs() string {
 	for _, id := range slices.Sorted(maps.Keys(c.devices)) {
-		if d := c.devices[id]; d.on || !d.isKnown {
+		if d := c.devices[id]; (d.on || !d.isKnown) && c.canBeThere(id) {
 			return id + " is on"
 		}
 	}
@@ -381,6 +381,15 @@ func (c *core) needs() string {
 	return ""
 }
 
+func (c *core) canBeThere(id string) bool {
+	for n := range c.plugged {
+		if n == unlisted || madeBy(id, device.Plugged{Vendor: n.vendor, Product: n.product}) {
+			return true
+		}
+	}
+	return false
+}
+
 func (c *core) settles() {
 	if !c.begun {
 		return
@@ -388,9 +397,9 @@ func (c *core) settles() {
 	need := c.needs()
 	switch {
 	case need != "" && c.reason == "":
-		c.note("the program is needed: %s", need)
+		c.rarely("needed", "the program is needed: %s", need)
 	case need == "" && c.reason != "":
-		c.note("the program isn't needed anymore")
+		c.rarely("not needed", "the program isn't needed anymore")
 	}
 	c.reason = need
 	wants := need != "" && !c.paused

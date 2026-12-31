@@ -59,10 +59,104 @@ func TestADeviceThatComesDuringTheStartIsSeenOnceTheTrayIsThere(t *testing.T) {
 	p.want("the tray is there", "look", "start", "look")
 }
 
-func TestARememberedDeviceStartsItAtOnce(t *testing.T) {
+func TestARememberedDeviceStartsItOnlyWhenItsMakerIsPluggedIn(t *testing.T) {
+	p := newPlay(t)
+	p.happens(begun{[]known{{keyboardID, true}, {mouseID, true}}})
+	p.passes(time.Hour)
+	p.want("before the first look", "look")
+	p.sees()
+	p.passes(24 * time.Hour)
+	p.turns(false, keyboardID)
+	p.turns(true, keyboardID)
+	p.want("a day with nothing plugged in")
+	if len(p.notes) != 0 {
+		t.Errorf("the log has %q", p.notes)
+	}
+	p.changes(keyboard)
+	p.want("plugged in", "look", "start", "look")
+
+	p = newPlay(t)
+	p.happens(begun{[]known{{keyboardID, true}}})
+	p.sees(keyboard)
+	p.want("plugged in at the start", "look", "start")
+}
+
+func TestItStopsAMinuteAfterTheLastOneIsUnplugged(t *testing.T) {
+	p := inPlay(t)
+	p.finds("u2", theMouse)
+	p.turns(true, keyboardID, mouseID)
+	p.loses("u1")
+	p.changes(mouse)
+	p.lists()
+	p.lists()
+	p.passes(time.Hour)
+	p.want("one of two is left", "put razer-mouse 1.u2", "take razer-keyboard", "look", "list", "look", "list")
+
+	p.loses("u2")
+	p.changes()
+	p.lists()
+	p.lists()
+	p.passes(idleWait - changeAgain - 1)
+	p.want("the last one, nearly a minute ago", "take razer-mouse", "look", "list", "look", "list")
+	p.passes(1)
+	p.want("a minute ago", "end")
+	p.happens(stopEnded{true})
+	p.passes(time.Hour)
+	p.turns(false, mouseID)
+	p.turns(true, mouseID)
+	p.want("and it stays off")
+	p.changes(mouse)
+	p.want("plugged in again", "look", "start", "look")
+}
+
+func TestACableThatMovesDoesNotStopIt(t *testing.T) {
+	p := inPlay(t)
+	p.loses("u1")
+	p.changes()
+	p.passes(idleWait - 2*changeAgain)
+	p.changes(keyboard)
+	p.finds("u2", theKeyboard)
+	p.lists()
+	p.lists()
+	p.passes(time.Hour)
+	p.want("back in time", "take razer-keyboard", "look", "list", "look", "look", "look", "put razer-keyboard 1.u2", "list")
+}
+
+func TestADeviceThatIsOnKeepsItWhileAnythingOfItsMakerIsPluggedIn(t *testing.T) {
+	for id, stays := range map[string]bool{keyboardID: true, "acme-comet": false} {
+		p := newPlay(t)
+		p.happens(begun{[]known{{id, true}}})
+		p.sees(headset)
+		p.runs()
+		p.lists()
+		p.passes(time.Hour)
+		if want := []string{"look", "start", "list", "end"}; stays {
+			p.want(id, want[:3]...)
+		} else {
+			p.want(id, want...)
+		}
+	}
+}
+
+func TestADeviceThatIsOnCountsAsPluggedInWhileUSBCantBeListed(t *testing.T) {
 	p := newPlay(t)
 	p.happens(begun{[]known{{keyboardID, true}}})
-	p.want("before the first look", "look", "start")
+	p.happens(plugged{nil, errNo})
+	p.want("the first look fails", "look", "start")
+	p.runs()
+	p.lists()
+	p.passes(time.Hour)
+	p.want("an hour later", "list")
+	p.changes()
+	p.lists()
+	p.lists()
+	p.passes(idleWait)
+	p.want("it works again, and nothing is there", "look", "list", "look", "list", "end")
+	p.happens(stopEnded{true})
+	p.happens(pluggedChanged{})
+	p.passes(changeWait)
+	p.happens(plugged{nil, errNo})
+	p.want("it fails again", "look", "start")
 }
 
 func TestWhatIsPluggedInAndNotUsedKeepsItForAMinute(t *testing.T) {
@@ -309,6 +403,7 @@ func TestAMissingFileHasItsName(t *testing.T) {
 func TestAFileThatIsGoneAgainAtOnce(t *testing.T) {
 	p := newPlay(t)
 	p.happens(begun{[]known{{keyboardID, true}}})
+	p.sees(keyboard)
 	p.dies(guest.CauseMissing, true)
 	p.happens(fileThere{})
 	p.did = nil
@@ -331,18 +426,20 @@ func TestAFileThatIsFetchedWhileNothingNeedsIt(t *testing.T) {
 func TestTheNameGoesWithTheProgram(t *testing.T) {
 	p := newPlay(t)
 	p.happens(begun{[]known{{keyboardID, true}}})
+	p.sees(keyboard)
 	p.dies(guest.CauseMissing, true)
 	p.did = nil
-	p.turns(false, keyboardID)
+	p.changes()
 	p.passes(idleWait)
 	p.happens(stopEnded{true})
-	p.want("nothing needs it", "end", `tell ""`)
+	p.want("nothing needs it", "look", "look", "end", `tell ""`)
 	p = newPlay(t)
 	p.happens(begun{[]known{{keyboardID, true}}})
+	p.sees(keyboard)
 	p.dies(guest.CauseMissing, true)
-	p.changes(keyboard)
+	p.changes(keyboard, mouse)
 	p.dies(guest.CauseRefused, true)
-	p.want("another cause", "look", "start", `tell "devices.exe"`, "again", "look", "look", `tell ""`, "lose razer-keyboard 3")
+	p.want("another cause", "look", "start", `tell "devices.exe"`, "look", "again", "look", `tell ""`, "lose razer-keyboard 3")
 }
 
 func TestAProgramThatIsOffTriesAgainForThreeReasons(t *testing.T) {
@@ -380,12 +477,13 @@ func TestAProgramThatIsOffTriesAgainForThreeReasons(t *testing.T) {
 func TestWhoIsLostWhenTheProgramIsOff(t *testing.T) {
 	p := newPlay(t)
 	p.happens(begun{[]known{{keyboardID, true}, {"acme-comet", true}}})
-	p.sees()
+	p.sees(keyboard)
 	p.dies(guest.CauseRefused, true)
-	p.want("no device of the maker is there", "look", "start")
-	p.changes(keyboard)
+	p.want("a device of one of the makers is there", "look", "start", "lose razer-keyboard 3")
+	p.changes()
+	p.happens(fileThere{})
 	p.dies(guest.CauseRefused, true)
-	p.want("one is", "look", "again", "look", "lose razer-keyboard 3")
+	p.want("and now of none", "look", "take razer-keyboard", "look", "again", "done")
 }
 
 func TestADeviceThatIsUnpluggedIsNotLost(t *testing.T) {
