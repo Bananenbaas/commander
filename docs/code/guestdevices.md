@@ -41,7 +41,7 @@ It is needed when one of these is true:
 
 | What | How |
 |---|---|
-| What is plugged in | read at the start, 500 ms after the last change that Windows reports, and once more 3 s after that. When the changes don't end, every 5 s. `device.PluggedIn` opens nothing |
+| What is plugged in | read at the start, 500 ms after the last change that Windows reports, and once more 3 s after that. When the changes don't end, every 5 s. `device.PluggedIn` opens nothing. |
 | A list by the program | when it starts to run, and after each look. One at a time, and one more after it when something changed meanwhile. After an error again after 5 s |
 | A look that fails | counts as one unknown device, once. A needless start is better than a dead device |
 | Not needed anymore | it stops after a whole minute, because a cable can move |
@@ -56,8 +56,13 @@ It is needed when one of these is true:
   link. One that isn't on the next good list is taken.
 - `found` counts only while the program runs. Its events come in order, so what comes before the next
   `running` is old.
-- When the program is off, every device that was found, or whose maker's USB device is there, is `Lost`
-  with `Failed`. When the file is missing they aren't: the window then names the file.
+- When the program is off, every device that is plugged in is `Lost` with `Failed`. When the file is missing
+  they aren't: the window then names the file.
+- **Plugged in** goes by the USB numbers under which the program found the device in this run of Commander. A
+  remembered device has none yet. It counts as plugged in while there is a USB device of its maker that wasn't
+  on a list of the program, because that can be the one. When USB can't be listed, a device keeps what it had.
+- While the program doesn't run, it can't say that a device goes. So each look at USB takes the ones that aren't
+  plugged in anymore, and their pages say "not connected".
 
 ## What a state is for the window
 

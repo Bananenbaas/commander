@@ -22,7 +22,8 @@ const (
 )
 
 type owned struct {
-	on, isKnown, wasFound bool
+	on, isKnown bool
+	numbers     []usb
 }
 
 type usb struct{ vendor, product uint16 }
@@ -216,6 +217,9 @@ func (c *core) sees(w plugged) {
 			break
 		}
 	}
+	if !c.running {
+		c.takesUnplugged()
+	}
 	c.lists()
 	if c.lookNext {
 		c.lookNext = false
@@ -262,6 +266,9 @@ func (c *core) becomes(n guest.Now) {
 		c.misses("")
 		c.losesAll()
 	}
+	if !c.running {
+		c.takesUnplugged()
+	}
 }
 
 func (c *core) misses(name string) {
@@ -273,20 +280,30 @@ func (c *core) misses(name string) {
 
 func (c *core) losesAll() {
 	for _, id := range slices.Sorted(maps.Keys(c.devices)) {
-		if c.devices[id].wasFound || c.isMakerThere(id) {
+		if c.isThere(id) {
 			c.there.loses(id)
 			c.do(lose{id, device.Refusal{Kind: device.Failed}})
 		}
 	}
 }
 
-func (c *core) isMakerThere(id string) bool {
-	for n := range c.plugged {
-		if madeBy(id, device.Plugged{Vendor: n.vendor, Product: n.product}) {
+func (c *core) takesUnplugged() {
+	for _, id := range slices.Sorted(maps.Keys(c.there.spots)) {
+		if !c.isThere(id) {
+			c.there.takes(id)
+		}
+	}
+}
+
+func (c *core) isThere(id string) bool {
+	numbers := c.devices[id].numbers
+	for n, wasListed := range c.plugged {
+		canBe := !wasListed && madeBy(id, device.Plugged{Vendor: n.vendor, Product: n.product})
+		if slices.Contains(numbers, n) || len(numbers) == 0 && canBe {
 			return true
 		}
 	}
-	return false
+	return c.cantLook && c.there.spots[id] != nil
 }
 
 func (c *core) finds(w found) {
@@ -297,7 +314,9 @@ func (c *core) finds(w found) {
 	if c.devices[id] == nil {
 		c.devices[id] = &owned{}
 	}
-	c.devices[id].wasFound = true
+	if n, ok := usbOf(w.f.USB); ok && !slices.Contains(c.devices[id].numbers, n) {
+		c.devices[id].numbers = append(c.devices[id].numbers, n)
+	}
 }
 
 func (c *core) lists() {

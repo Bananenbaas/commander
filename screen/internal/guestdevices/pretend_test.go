@@ -436,11 +436,11 @@ func (r *rig) looksAtUSB([]uint16) ([]device.Plugged, error) {
 	defer r.p.mu.Unlock()
 	var out []device.Plugged
 	for _, name := range slices.Sorted(maps.Keys(r.p.plugged)) {
-		product := mouse
-		if r.p.plugged[name].Kind == guest.KindKeyboard {
-			product = keyboard
+		var p device.Plugged
+		if _, err := fmt.Sscanf(r.p.plugged[name].USB, "%x:%x", &p.Vendor, &p.Product); err != nil {
+			return nil, err
 		}
-		out = append(out, device.Plugged{Vendor: 0x1532, Product: product})
+		out = append(out, p)
 	}
 	return out, nil
 }
