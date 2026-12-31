@@ -28,8 +28,7 @@ const SLOW: Duration = Duration::from_millis(900);
 const COMES_OR_GOES: Duration = Duration::from_millis(300);
 const FIRMWARE: [u8; 2] = [1, 2];
 
-const MOST_OF_95: Duration = Duration::from_millis(300);
-const MOST_OF_ALL: Duration = Duration::from_secs(1);
+const MOST: Duration = Duration::from_millis(300);
 const TOLD_WITHIN: Duration = Duration::from_secs(5);
 const STOP_WITHIN: Duration = Duration::from_secs(1);
 
@@ -63,7 +62,8 @@ struct Hundred {
     computer: Vec<Pretend>,
     units: Vec<Option<(String, u64)>>,
     of: BTreeMap<String, usize>,
-    calls: BTreeMap<u64, (usize, Instant)>,
+    calls: BTreeMap<u64, usize>,
+    wanted: BTreeMap<u64, (usize, Instant)>,
     ready: usize,
     last: u64,
     waits: Vec<Duration>,
@@ -122,6 +122,7 @@ impl Hundred {
             units: vec![None; DEVICES],
             of: BTreeMap::new(),
             calls: BTreeMap::new(),
+            wanted: BTreeMap::new(),
             ready: 0,
             last: 0,
             waits: Vec::new(),
@@ -151,7 +152,7 @@ impl Hundred {
         self.last
     }
 
-    fn color(&mut self, at: usize) {
+    fn color(&mut self, at: usize, due: Instant) {
         if self.units[at].is_none() {
             return;
         }
@@ -159,9 +160,9 @@ impl Hundred {
         let color = format!("#{:06x}", rev & 0x00ff_ffff);
         let zone = json!({"id": "logo", "effect": "color", "colors": [color]});
         let args = json!({"rev": rev, "parts": [{"part": "lighting", "zones": [zone]}]});
-        let sent_at = Instant::now();
         let id = self.call("apply", Some(at), 10_000, &args);
-        self.calls.insert(id, (at, sent_at));
+        self.calls.insert(id, at);
+        self.wanted.insert(rev, (at, due));
     }
 
     fn hears_until(&mut self, until: Instant) {
@@ -175,11 +176,8 @@ impl Hundred {
     }
 
     fn hears(&mut self, now: Instant, line: &Value) {
-        if let Some((at, sent_at)) = line["id"].as_u64().and_then(|id| self.calls.remove(&id)) {
-            if at != ODD {
-                self.waits.push(now - sent_at);
-                self.not_done += usize::from(line["result"].is_null());
-            }
+        if let Some(at) = line["id"].as_u64().and_then(|id| self.calls.remove(&id)) {
+            self.not_done += usize::from(at != ODD && line["result"].is_null());
             return;
         }
         let Some(unit) = line["unit"].as_str() else {
@@ -197,6 +195,10 @@ impl Hundred {
         let at = self.of[unit];
         if line["event"] == "gone" {
             self.units[at] = None;
+        }
+        if let Some(rev) = line["data"]["rev"].as_u64().filter(|_| at != ODD) {
+            let shown = self.wanted.extract_if(..=rev, |_, (of, _)| *of == at);
+            self.waits.extend(shown.map(|(_, (_, due))| now - due));
         }
         self.is_told(now, at, line);
     }
@@ -240,7 +242,7 @@ impl Hundred {
             }
         };
         while odd.steps() <= hangs_at {
-            self.color(ODD);
+            self.color(ODD, Instant::now());
             self.hears_until(Instant::now() + Duration::from_millis(5));
         }
         self.trouble_since = Some(Instant::now());
@@ -268,8 +270,8 @@ fn measured(trouble: Trouble) -> Numbers {
     ];
     for at in (0..DEVICES).cycle() {
         all.hears_until(due);
+        all.color(at, due);
         due += each;
-        all.color(at);
         let now = Instant::now();
         if all.trouble_since.is_none() && now >= start + HEALTHY_FOR {
             all.begins(trouble);
@@ -286,13 +288,14 @@ fn measured(trouble: Trouble) -> Numbers {
         }
     }
     let last = Instant::now();
-    let waits = |all: &Hundred| all.calls.values().any(|(at, _)| *at != ODD);
-    while waits(&all) && last.elapsed() < 2 * MOST_OF_ALL {
+    let not_shown = |all: &Hundred| all.wanted.values().any(|(at, _)| *at != ODD);
+    let unanswered = |all: &Hundred| all.calls.values().filter(|at| **at != ODD).count();
+    while (not_shown(&all) || unanswered(&all) > 0) && last.elapsed() < 10 * MOST {
         all.hears_until(Instant::now() + EVERY / 10);
     }
-    let left = all.calls.values().filter(|(at, _)| *at != ODD);
-    let left: Vec<Duration> = left.map(|(_, sent_at)| sent_at.elapsed()).collect();
-    let not_done = all.not_done + left.len();
+    let left = all.wanted.values().filter(|(at, _)| *at != ODD);
+    let left: Vec<Duration> = left.map(|(_, due)| due.elapsed()).collect();
+    let not_done = all.not_done + left.len() + unanswered(&all);
     let mut waits = [std::mem::take(&mut all.waits), left].concat();
     waits.sort_unstable();
     let stops = Instant::now();
@@ -351,8 +354,7 @@ fn holds_up_no_other(trouble: Trouble, state: Option<&str>) {
     let text = numbers.text();
     let least = (DEVICES - 1) * 10;
     assert!(numbers.waits.len() >= least, "{text}");
-    assert!(numbers.of(95) < MOST_OF_95, "{text}");
-    assert!(numbers.of(100) < MOST_OF_ALL, "{text}");
+    assert!(numbers.of(100) < MOST, "{text}");
     assert_eq!(numbers.not_done, 0, "{text}");
     assert!(numbers.others_told.is_empty(), "{:?}", numbers.others_told);
     let told = numbers.told.as_ref();

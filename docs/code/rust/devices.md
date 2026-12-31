@@ -256,12 +256,19 @@ same way for every brand.
 `tests/hundred.rs` has a hundred pretend mice, each with a USB number of its own, that all get a
 color four times a second and are read after each one. It runs on the real clock and with the real
 threads, and has one test for each of these: all are well, one hangs in a write, one hangs in a read,
-one is slow, one keeps coming and going, and one answers wrong. The time that counts is the one from
-`apply` to its answer, for the other 99.
+one is slow, one keeps coming and going, and one answers wrong. The time that counts is the one until
+the color is there, for the other 99:
 
-- Every request to the others has to be done, 95% within 0.3 s and all within 1 s. None of them may
+- It starts when the request was due, not when it was sent. While the program stands still its input
+  fills up, and then the test can't send. Counted from the sending, those requests look quick.
+- It ends at the first `status` with that `rev` or a newer one, not at the answer. An `apply` that a
+  newer one overtakes is answered at once, and its color was never there.
+
+What the test asks:
+
+- Every request to the others has to be done, and all within 0.3 s. None of them may
   leave `ready`. The one that hangs has to be named within 5 s, and `stop` is answered within its 1 s.
-- Those limits are about ten times what it takes, and hold on a PC with every core at work. All
+- The 0.3 s is about six times what it takes, and also holds when the whole test gets one core. All
   six fail when every device has to wait for one lock, and when one thread serves all devices.
 - At most 256 devices can be there at once (`UNITS` in `crates/wire/src/limits.rs`). One more is
   left out, with a line in the log. The made-up models have room for 256 numbers too.
@@ -278,12 +285,12 @@ its clock, 15.6 ms:
 
 | The one device | P50 | P95 | P99 | Longest | It is named | `stop` answered |
 |---|---|---|---|---|---|---|
-| is well | 32 ms | 32 ms | 33 ms | 33 ms | | 4 ms |
-| hangs in a write | 32 ms | 32 ms | 36 ms | 40 ms | `silent` after 2.0 s | 881 ms |
-| hangs in a read | 32 ms | 32 ms | 33 ms | 33 ms | `silent` after 2.0 s | 880 ms |
-| takes 0.9 s per transfer | 32 ms | 32 ms | 33 ms | 33 ms | never `silent` | 753 ms |
-| comes and goes every 0.3 s | 32 ms | 32 ms | 33 ms | 46 ms | | 4 ms |
-| answers wrong | 32 ms | 32 ms | 32 ms | 33 ms | `refused` after 0.16 s | 5 ms |
+| is well | 39 ms | 46 ms | 47 ms | 48 ms | | 5 ms |
+| hangs in a write | 39 ms | 46 ms | 47 ms | 48 ms | `silent` after 2.0 s | 885 ms |
+| hangs in a read | 39 ms | 46 ms | 57 ms | 90 ms | `silent` after 2.0 s | 877 ms |
+| takes 0.9 s per transfer | 39 ms | 46 ms | 47 ms | 48 ms | never `silent` | 754 ms |
+| comes and goes every 0.3 s | 39 ms | 46 ms | 47 ms | 49 ms | | 5 ms |
+| answers wrong | 39 ms | 46 ms | 47 ms | 48 ms | `refused` after 0.16 s | 4 ms |
 
 ## The search
 `whatever_happens_next_the_rules_are_kept` in `seeds_tests.rs` runs the router alone, with everything around it
