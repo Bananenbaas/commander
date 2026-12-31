@@ -8,11 +8,21 @@ import (
 	"context"
 
 	"github.com/Bananenbaas/commander/screen/internal/guestdevices"
+	"github.com/Bananenbaas/commander/screen/internal/panics"
 	"github.com/Bananenbaas/commander/screen/internal/secondfile"
 )
 
 func (c *commanderRun) makeGuests() {
-	c.guests = guestdevices.New(guestOptions(c.second, c.dir, c.reg, func() { c.svc.ModulesChanged() }, c.logf))
+	o := guestOptions(c.second, c.dir, c.reg, func() { c.svc.ModulesChanged() }, c.logf)
+	pretend, pretends := pretendProgram(c.exe, c.parsed.portable)
+	if pretends {
+		pretend.takes(&o)
+	}
+	c.guests = guestdevices.New(o)
+	if pretends {
+		c.logf("a test version with pretend devices")
+		panics.Go(func() { pretend.follows(c.updCtx, c.guests.PluggedChanged) })
+	}
 }
 
 func (c *commanderRun) stopGuests() bool {

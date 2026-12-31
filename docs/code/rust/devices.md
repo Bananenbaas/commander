@@ -209,7 +209,7 @@ the same name. The tests give Razer made-up models that way.
   `--echo`. A line on stdin that starts with `pretend` is for the computer and not for the program:
   `plugged_in` or `unplugged` with a name, `hangs` or `goes_on` with a name,
   `maker_software_starts`, `maker_software_ends`, and `later` with a number of seconds. It
-  counts when it is read, so wait for an answer before it. With `--follow` and a text file each
+  counts when it is read, so wait for an answer before it. With `--follow` and a text file, which the test version of [`guestdevices`](../guestdevices.md) uses, each
   finished line in that file is one too, without the word `pretend`. It counts within a moment, also when
   the file isn't there yet. A word that it doesn't know is said on stderr and ends nothing. Like with a real
   USB port, `plugged_in` is seen only at the next list. Each packet comes on stderr,

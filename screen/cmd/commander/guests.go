@@ -31,6 +31,17 @@ func guestOptions(second *secondfile.File, dir string, reg *module.Registry, cha
 	}
 }
 
+type pretending struct {
+	program func() (path, sum string, ok bool)
+	args    []string
+	plugged func(vendors []uint16) ([]device.Plugged, error)
+	follows func(ctx context.Context, changed func())
+}
+
+func (p pretending) takes(o *guestdevices.Options) {
+	o.Program, o.Args, o.Plugged = p.program, p.args, p.plugged
+}
+
 func stopTogether(devices func(wait time.Duration) bool, program func() bool) bool {
 	limit := time.NewTimer(togetherWait - onceMoreWait)
 	defer limit.Stop()

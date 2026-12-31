@@ -87,6 +87,32 @@ COMMANDER_SEARCH_TIME=1m go test -count=1 -v -run NoOrder ./internal/guestdevice
 - a stop ends within its time, and nothing starts after it;
 - no call from Commander waits, except the ones that say how long.
 
+## A test version with pretend devices
+
+A `commander.exe` that is built with the tag `pretend` has a Toy Keyboard, a Toy Mouse and a mouse that only reads. It is
+for looking at the window without a Razer device. In PowerShell, from the root of the repository:
+
+```powershell
+New-Item -ItemType Directory -Force dist\try\config
+cargo build --release --locked -p devices --example pretend
+Copy-Item target\release\examples\pretend.exe dist\try\commander-devices-pretend.exe
+$sum = (Get-FileHash dist\try\commander-devices-pretend.exe).Hash.ToLower()
+$env:CGO_ENABLED = "0"
+cd screen
+go build -trimpath -tags pretend "-ldflags=-X main.pretendSum=$sum -H=windowsgui" -o ..\dist\try\commander.exe ./cmd/commander
+```
+
+Quit the Commander that runs, and start `dist\try\commander.exe`. To make something happen, add a line to
+`dist\try\pretend.txt`, such as `maker_software_starts`, `unplugged keyboard`, `plugged_in keyboard` or `hangs keyboard`;
+[`rust/devices.md`](rust/devices.md) has them all. It counts within about 3 s. The lines that are there at a start happen
+again, so remove the file for a fresh one. Remove `commander-devices-pretend.exe` to see the notice about the missing file.
+
+- It works only in a portable start, with a folder `config` beside it. A device that was found gets a row that stays, and
+  that must not happen in the settings of somebody.
+- It knows one file name and one SHA-256, so it never starts the real `commander-devices`.
+- `internal/standards/pretend_test.go` keeps it out of a release: only `pretend_on.go` has the tag, and nothing in
+  `.github/`, `installer/` or `DEVELOPMENT.md` builds with tags.
+
 ## The other devices notice nothing
 
 `five_test.go` tells one story to five pretend modules: a start, a reload, a USB change, a sleep, a device off and on, a
