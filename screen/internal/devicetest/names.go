@@ -28,8 +28,9 @@ func gamingDevices(cs []device.HIDCollection) (list []device.HIDCollection, left
 func (sys System) plainJob(group []device.HIDCollection) *job {
 	ids := fmt.Sprintf("%04x:%04x", group[0].Vendor, group[0].Product)
 	raw := nameOf(group)
-	j := &job{name: hidePersonal(raw, sys.Personal), ids: ids, group: group, receiver: raw == deviceread.ReceiverName, unnamed: deviceread.SaysNothing(raw)}
-	if raw == "" || strings.HasPrefix(strings.ToUpper(raw), "HID") {
+	name := testtool.Name(sys.words(raw))
+	j := &job{name: name, ids: ids, group: group, receiver: raw == deviceread.ReceiverName, unnamed: name == "" || deviceread.SaysNothing(raw)}
+	if name == "" || strings.HasPrefix(strings.ToUpper(raw), "HID") {
 		j.name = textNoName
 	}
 	return j
@@ -42,8 +43,8 @@ func (r *runner) askNames() error {
 		}
 		r.say("")
 		r.say(j.label())
-		if names := windowsNames(j.group); names != "" {
-			r.say(fmt.Sprintf(textWindowsName, r.outside(names)))
+		if names := r.sys.windowsNames(j.group); names != "" {
+			r.say(fmt.Sprintf(textWindowsName, names))
 		}
 		r.note("%s Question: %s", r.clock(), textBrand)
 		name, err := r.words(textBrand)
@@ -60,7 +61,7 @@ func (r *runner) askNames() error {
 }
 
 func (r *runner) throughReceiver(j *job, name string) {
-	name = hidePersonal(clean(name), r.sys.Personal)
+	name = testtool.Name(r.sys.words(name))
 	if !j.receiver || name == "" {
 		return
 	}

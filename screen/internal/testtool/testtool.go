@@ -26,22 +26,31 @@ func IssueAddress(title, body string) string {
 	return IssuePage + "?" + strings.ReplaceAll(v.Encode(), "+", "%20")
 }
 
+const (
+	pathStart = `(?:\b[a-z]:[\\/]|\\\\[^\\/:*?"<>|\r\n]+\\|%\w+%[\\/]|/(?:home|users)/)`
+	fileEnd   = `\.(?:7z|avi|bat|bmp|cfg|cmd|csv|dll|docx?|exe|gif|heic|html?|inf|ini|jpe?g|json|lnk|log|mkv|mov|mp[34]|msi|pdf|png|ps1|rar|sys|txt|url|wav|webp|xlsx?|xml|zip)\b`
+)
+
 var (
-	devicePath = regexp.MustCompile(`(?i)(\\\\[?.]\\\S*|\b(hid|usb|bth|bthle|bthledevice|swd)[\\#]\S*)`)
-	filePath   = regexp.MustCompile(`(?i)(?:\b[a-z]:[\\/]|\\\\[^\\/\s]+\\|%\w+%[\\/]|/(?:home|users)/)` +
-		`(?:[^\\/:*?"<>|\r\n]+[\\/])*(?:[^\\/:*?"<>|\r\n]*?\.[a-z][a-z0-9]{0,4}\b|[^\\/:*?"<>|\s]*)`)
-	serialLabel = regexp.MustCompile(`(?i)\b(s/n|sn|serial(?:\s+(?:number|no|nr))?|serienummer|seriennummer)\b([\s.:#=]*(?:is\s+)?)([a-z0-9][a-z0-9-]*)`)
+	devicePath  = regexp.MustCompile(`(?i)(\\\\[?.]\\\S*|\b(hid|usb|bth|bthle|bthledevice|swd)[\\#]\S*)`)
+	quotedPath  = regexp.MustCompile(`(?i)"` + pathStart + `[^"\r\n]*"?`)
+	filePath    = regexp.MustCompile(`(?i)` + pathStart + `(?:[^\\/:*?"<>|\r\n]+[\\/])*(?:[^\\/:*?"<>|\r\n]*` + fileEnd + `|[^\\/:*?"<>|\r\n]*(?::[\\/][^\r\n]*)?)`)
+	serialLabel = regexp.MustCompile(`(?i)\b(s/n|sn|serial(?:\s*(?:number|no|nr))?|serienummer|seriennummer)([\s.:#=\x{2013}\x{2014}-]*(?:is\b[\s.:#=-]*)?)([a-z0-9][a-z0-9-]*)((?:\s+[a-z-]*[0-9][a-z0-9-]*)*)`)
 	serialWord  = regexp.MustCompile(`(?i)[a-z0-9]+(?:[-:][a-z0-9]+)*`)
 	razerModel  = regexp.MustCompile(`(?i)^rz\d\d-\d{8}-[a-z0-9]{4}$`)
+	chipVersion = regexp.MustCompile(`(?i)^cyrm\d{2}p\d{4}h\d{2}e\dr\d{4}$`)
 	hardware    = regexp.MustCompile(`(?i)^[0-9a-f]{2}(?:[-:][0-9a-f]{2}){5}$`)
 )
 
 func Scrub(s string) string {
-	return filePath.ReplaceAllString(devicePath.ReplaceAllString(s, "(device path left out)"), PathLeftOut)
+	s = devicePath.ReplaceAllString(s, "(device path left out)")
+	return filePath.ReplaceAllString(quotedPath.ReplaceAllString(s, PathLeftOut), PathLeftOut)
 }
 
 const (
 	labeledLength = 4
+	joinedLength  = 6
+	joinedDigits  = 4
 	serialLength  = 12
 	serialDigits  = 5
 	numberLength  = 9
@@ -50,10 +59,24 @@ const (
 func Serials(s string) string {
 	s = serialLabel.ReplaceAllStringFunc(s, func(found string) string {
 		m := serialLabel.FindStringSubmatch(found)
-		if digits, _ := count(m[3]); digits == 0 || len(m[3]) < labeledLength {
+		label, between, first, more := m[1], m[2], m[3], m[4]
+		digits, _ := count(first)
+		if between == "" && !strings.Contains(label, "/") {
+			if digits < joinedDigits || len(first) < joinedLength {
+				return found
+			}
+			between = " "
+		}
+		if digits == 0 {
+			if len(first) > labeledLength || first != strings.ToUpper(first) {
+				return found
+			}
+			digits, _ = count(more)
+		}
+		if digits == 0 || len(first+more) < labeledLength {
 			return found
 		}
-		return m[1] + m[2] + SerialLeftOut
+		return label + between + SerialLeftOut
 	})
 	return serialWord.ReplaceAllStringFunc(s, func(word string) string {
 		if looksLikeASerial(word) {
@@ -66,7 +89,7 @@ func Serials(s string) string {
 func looksLikeASerial(word string) bool {
 	digits, letters := count(word)
 	switch {
-	case razerModel.MatchString(word):
+	case razerModel.MatchString(word), chipVersion.MatchString(word):
 		return false
 	case hardware.MatchString(word):
 		return true

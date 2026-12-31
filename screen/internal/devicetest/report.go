@@ -59,14 +59,23 @@ func (r *report) close() {
 	r.failed(r.w.Close())
 }
 
-func hidePersonal(s string, names []string) string {
+func hidePersonal(s string, names []string) string { return hideNames(s, names, testtool.Scrub) }
+
+func (sys System) words(s string) string {
+	return clean(hideNames(printable(s), sys.Personal, testtool.Typed))
+}
+
+const nameMark = "\x00"
+
+func hideNames(s string, names []string, hideOthers func(string) string) string {
+	s = strings.ReplaceAll(s, nameMark, "")
 	longest := func(a, b string) int { return cmp.Compare(len(b), len(a)) }
 	for _, n := range slices.SortedFunc(slices.Values(names), longest) {
 		if n = strings.TrimSpace(n); n != "" {
 			s = hideName(s, n)
 		}
 	}
-	return testtool.Scrub(s)
+	return strings.ReplaceAll(hideOthers(s), nameMark, textNameLeftOut)
 }
 
 func hideName(s, name string) string {
@@ -79,7 +88,7 @@ func hideName(s, name string) string {
 			continue
 		}
 		b.WriteString(s[last:at[0]])
-		b.WriteString(textNameLeftOut)
+		b.WriteString(nameMark)
 		last = at[1]
 	}
 	return b.String() + s[last:]

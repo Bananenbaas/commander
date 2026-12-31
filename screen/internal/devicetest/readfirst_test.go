@@ -141,7 +141,7 @@ func TestTheReportHasTheNameWindowsGives(t *testing.T) {
 	b.press("1", "", "stop", "n", "")
 	b.run()
 	wants(t, "report", b.report.String(), "\nWindows calls it: RzVirt_01, (name left out)'s lamps\n")
-	if got := windowsNames([]device.HIDCollection{{}}); got != "" {
+	if got := (System{}).windowsNames([]device.HIDCollection{{}}); got != "" {
 		t.Errorf("without a name: %q", got)
 	}
 }

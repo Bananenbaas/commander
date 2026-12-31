@@ -149,13 +149,13 @@ func (sys System) jobsFrom(cs []device.HIDCollection) []*job {
 }
 
 func nameOf(group []device.HIDCollection) string {
-	return clean(deviceread.Group(group)[0].Name)
+	return strings.TrimSpace(printable(deviceread.Group(group)[0].Name))
 }
 
-func windowsNames(group []device.HIDCollection) string {
+func (sys System) windowsNames(group []device.HIDCollection) string {
 	var names []string
 	for _, c := range group {
-		if n := clean(c.Name); n != "" && !slices.Contains(names, n) {
+		if n := sys.words(c.Name); n != "" && !slices.Contains(names, n) {
 			names = append(names, n)
 		}
 	}

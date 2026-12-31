@@ -298,8 +298,8 @@ func (r *runner) choose() error {
 func (r *runner) describe(j *job) {
 	r.note("")
 	r.note("Device %s, release %04x", j.label(), j.group[0].Release)
-	if names := windowsNames(j.group); names != "" {
-		r.note(textWindowsName, r.outside(names))
+	if names := r.sys.windowsNames(j.group); names != "" {
+		r.note(textWindowsName, names)
 		if strings.Contains(names, "RzVirt_") {
 			r.note("%s", textRazerName)
 		}
@@ -844,8 +844,8 @@ func (r *runner) words(question string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if w := clean(testtool.Typed(printable(l))); w != "" {
-			return r.outside(w), nil
+		if w := r.sys.words(l); w != "" {
+			return w, nil
 		}
 	}
 }
