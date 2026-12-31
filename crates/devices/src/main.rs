@@ -17,6 +17,7 @@ fn none_for_an_echo() -> Result<Devices, NotAlone> {
 }
 
 fn main() -> Result<(), String> {
+    hid::says_what_it_worked_on();
     let args: Vec<OsString> = env::args_os().skip(1).collect();
     let program = match args.as_slice() {
         [] => Program::new(of_this_computer),

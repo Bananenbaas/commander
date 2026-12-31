@@ -36,7 +36,8 @@ impl Router {
                 self.done(asked.id);
                 self.wakes();
             }
-            (None, Order::DevicesChanged(_)) => {
+            (None, Order::DevicesChanged(changed)) => {
+                self.skip = changed.skip;
                 let lists = [&self.listing, &self.list_next].into_iter().flatten();
                 if lists.map(Vec::len).sum::<usize>() >= OPEN_CALLS {
                     self.fail(Some(asked.id), too_many("devices_changed"));
@@ -206,6 +207,7 @@ impl Router {
         for text in wrong {
             self.log(Level::Error, &text);
         }
+        all.retain(|usb| !self.skip.contains(&number(*usb)));
         all
     }
 

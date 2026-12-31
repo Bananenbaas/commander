@@ -47,6 +47,7 @@ type core struct {
 	cause     Cause
 	again     time.Time
 	restarts  []time.Time
+	skip      []string
 	runs      runNo
 	run       *run
 	stops     []waiter
@@ -154,6 +155,7 @@ func (c *core) handle(what happened) {
 			c.begins()
 		}
 	case againAsked:
+		c.restarts = nil
 		if c.life == waits || c.life == off {
 			c.begins()
 		}
@@ -170,6 +172,8 @@ func (c *core) handle(what happened) {
 		c.use(w)
 	case listAsked:
 		c.lists()
+	case skipAsked:
+		c.skip = w.numbers
 	case letGoAsked:
 		c.letGo(w)
 	case callAsked:
@@ -242,6 +246,7 @@ func (c *core) stopped() {
 
 func (c *core) finishes(cause Cause) {
 	stop := c.run.stop
+	blamed := c.run.blames()
 	c.run = nil
 	if stop {
 		c.stopped()
@@ -257,6 +262,9 @@ func (c *core) finishes(cause Cause) {
 	}
 	if c.life == off {
 		c.restarts = nil
+	}
+	if blamed != "" {
+		c.do(tellBlamed{blamed})
 	}
 	c.becomes(Now{Phase: module.Stopped, Cause: cause, Off: c.life == off})
 }

@@ -44,6 +44,39 @@ fn a_list_that_hangs_holds_nothing_else() {
 }
 
 #[test]
+fn a_number_that_is_skipped_is_not_listed_until_a_list_without_it() {
+    let skip = |numbers: &[&str]| json!({"skip": numbers});
+    let mut bench = Bench::new(&[keyboard([1, 3]), mouse([1, 2])]);
+    assert_eq!(bench.found()["data"]["usb"], "1532:ff01");
+    assert_eq!(bench.found()["data"]["usb"], "1532:ff02");
+    let id = bench.call("devices_changed", None, skip(&["1532:ff02"]));
+    bench.gone("u2");
+    assert!(bench.answer(id)["result"].is_object());
+    let lists = bench.computer.lists();
+    bench.tells_all("wake");
+    bench.passes(LISTS_APART);
+    until("it lists", || bench.computer.lists() > lists);
+    let last = bench.computer.wanted().pop().unwrap();
+    assert!(last.contains(&MOUSE) && !last.contains(&KEYBOARD));
+    bench.tells_all("devices_changed");
+    assert_eq!(bench.found()["unit"], "u3");
+}
+
+#[test]
+fn a_number_that_is_skipped_in_hello_is_never_opened() {
+    let computer = Computer::new(&[keyboard([1, 3]), mouse([1, 2])]);
+    let devices = computer.devices();
+    let mut go =
+        Go::with(Program::without_makers(move || Ok(devices.clone())).with_maker(razer_toys()));
+    let hello = HELLO.replace(r#"["razer"]"#, r#"["razer"],"skip":["1532:ff02"]"#);
+    go.say(hello.as_bytes());
+    assert!(go.hears()["result"].is_object());
+    assert_eq!(go.hears()["data"]["usb"], "1532:ff01");
+    let all = computer.wanted().concat();
+    assert!(all.contains(&MOUSE) && !all.contains(&KEYBOARD));
+}
+
+#[test]
 fn a_device_that_hangs_while_it_is_listed_hides_no_other() {
     let (mouse, other) = (mouse([1, 2]), read_only_mouse());
     mouse.unplug();

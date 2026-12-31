@@ -63,6 +63,7 @@ RtlLookupFunctionEntry
 RtlNtStatusToDosError
 RtlUnwindEx
 RtlVirtualUnwind
+SetErrorMode
 SetEvent
 SetLastError
 SetThreadStackGuarantee

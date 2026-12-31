@@ -30,6 +30,7 @@ struct Settings {
     list_hangs_at: Option<UsbId>,
     list_takes_at: Option<(UsbId, Duration)>,
     list_fails: bool,
+    list_overflows_at: Option<UsbId>,
     lighting: Vec<(Option<UsbId>, Setting)>,
     hidden_lighting: bool,
 }
@@ -106,6 +107,10 @@ impl Computer {
         self.settings().list_fails = fails;
     }
 
+    pub fn list_overflows_at(&self, usb: UsbId) {
+        self.settings().list_overflows_at = Some(usb);
+    }
+
     pub fn running(&self) -> Result<Vec<String>, Failure> {
         self.programs()
     }
@@ -134,6 +139,12 @@ impl Computer {
     }
 }
 
+#[allow(unconditional_recursion)]
+pub fn overflows(n: u8) -> u8 {
+    let room = std::hint::black_box([n; 500]);
+    overflows(n ^ 1) ^ room.first().copied().unwrap_or_default()
+}
+
 impl Held for Name {}
 
 impl Drop for Name {
@@ -151,6 +162,9 @@ impl System for Computer {
         while settings.list_hangs || settings.list_hangs_at.is_some_and(hangs) {
             let waited = self.changed.wait(settings);
             settings = waited.unwrap_or_else(PoisonError::into_inner);
+        }
+        if let Some(usb) = settings.list_overflows_at.filter(|usb| hangs(*usb)) {
+            hid::works_on(Some(usb), || overflows(0));
         }
         if settings.list_fails {
             return Err(Failure::NotAllowed);

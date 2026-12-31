@@ -1,5 +1,6 @@
 {"license":"SPDX-License-Identifier: GPL-2.0-or-later"}
 {"case":"hello","from":"go","line":{"id":1,"call":"hello","within":15000,"args":{"protocol":1,"log":"info","families":["razer"]}}}
+{"case":"hello that leaves a device out","from":"go","line":{"id":1,"call":"hello","within":15000,"args":{"protocol":1,"log":"info","families":["razer"],"skip":["1532:ff02"]}}}
 {"case":"answer to hello","from":"rust","to":"hello","line":{"id":1,"result":{"protocol":1,"version":"0.4.0","families":["razer","streamdeck"]}}}
 {"case":"ping","from":"go","line":{"id":2,"call":"ping","within":1000,"args":{}}}
 {"case":"answer to ping","from":"rust","to":"ping","line":{"id":2,"result":{"units":3,"critical_ms":0}}}
@@ -11,6 +12,7 @@
 {"case":"the PC goes to sleep","from":"go","line":{"id":4,"call":"sleep","within":1500,"args":{}}}
 {"case":"the PC woke up","from":"go","line":{"id":5,"call":"wake","within":5000,"args":{}}}
 {"case":"something was plugged in or out","from":"go","line":{"id":6,"call":"devices_changed","within":5000,"args":{}}}
+{"case":"something was plugged in, and two devices are left out","from":"go","line":{"id":6,"call":"devices_changed","within":5000,"args":{"skip":["1532:ff02","1e71:ff01"]}}}
 {"case":"use a device","from":"go","line":{"id":7,"call":"use","unit":"u3","gen":1,"within":2000,"args":{}}}
 {"case":"let go of a device","from":"go","line":{"id":8,"call":"release","unit":"u3","gen":1,"within":5000,"args":{}}}
 {"case":"a color, and a part that is off","from":"go","line":{"id":9,"call":"apply","unit":"u3","gen":2,"within":10000,"args":{"rev":7,"parts":[{"part":"lighting","zones":[{"id":"logo","effect":"color","colors":["#ff8800"],"brightness":80},{"id":"wheel","effect":"off"}]}]}}}

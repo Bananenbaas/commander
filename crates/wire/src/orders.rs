@@ -43,7 +43,7 @@ messages!(Order by CallName {
     Stop(Stop),
     Sleep(Nothing),
     Wake(Nothing),
-    DevicesChanged(Nothing),
+    DevicesChanged(Changed),
     Use(Nothing),
     Release(Nothing),
     Apply(Wanted),
@@ -63,6 +63,8 @@ pub struct Hello {
     pub protocol: u32,
     pub log: Level,
     pub families: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skip: Vec<String>,
 }
 
 impl Hello {
@@ -74,6 +76,13 @@ impl Hello {
         let only: Only = parse(text).ok()?;
         (only.protocol != limits::PROTOCOL).then_some(only.protocol)
     }
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Changed {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skip: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]

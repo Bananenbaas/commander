@@ -6,5 +6,5 @@ pub mod nzxt;
 mod pretend;
 pub mod razer;
 
-pub use computer::Computer;
+pub use computer::{Computer, overflows};
 pub use pretend::{Early, Fault, Pretend, Until};

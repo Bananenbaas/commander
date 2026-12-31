@@ -57,6 +57,8 @@ type run struct {
 	slow     bool
 	freed    bool
 	fence    int
+	exit     error
+	faults   map[string]string
 
 	line   line
 	writes writing
@@ -73,7 +75,7 @@ type pings struct {
 }
 
 func newRun(n runNo, now time.Time) *run {
-	return &run{n: n, since: now, theirs: map[Unit]int{}}
+	return &run{n: n, since: now, theirs: map[Unit]int{}, faults: map[string]string{}}
 }
 
 func (r *run) enters(s stage, now time.Time) { r.stage, r.since, r.due = s, now, time.Time{} }
@@ -105,6 +107,7 @@ func (c *core) inRun(what happened) {
 	case outputEnded:
 		c.breaks(w.err)
 	case errorLine:
+		r.hearsFault(w.text)
 		c.limited("the program wrote %.300q", w.text)
 	case errorsEnded:
 		r.quiet = true
@@ -113,6 +116,7 @@ func (c *core) inRun(what happened) {
 	case pieceKept:
 		c.kept(w)
 	case processEnded:
+		r.exit = w.exit
 		c.isGone(w.exit)
 	case processFreed:
 		c.finishes(r.cause)
@@ -230,7 +234,7 @@ func (c *core) greets() {
 		return
 	}
 	r.enters(greeting, c.now)
-	_, err := c.ask(ask{name: "hello", args: Hello{Protocol: protocol, Log: c.o.level, Families: c.o.families}})
+	_, err := c.ask(ask{name: "hello", args: Hello{Protocol: protocol, Log: c.o.level, Families: c.o.families, Skip: c.skip}})
 	if err != nil {
 		c.note("devices: %v", err)
 		c.endBegins(CauseBadHello)

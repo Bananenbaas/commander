@@ -5,7 +5,7 @@ that moved to Rust. The messages are in [`rust/wire.md`](rust/wire.md), the prog
 itself in [`rust/devices.md`](rust/devices.md). [`guestdevices`](guestdevices.md) decides when
 it runs. Its path and SHA-256 come from [`secondfile`](secondfile.md).
 
-- `core.go`, `run.go`, `calls.go`, `uses.go`, `keys.go`, `writing.go`: the core. It has
+- `core.go`, `run.go`, `blame.go`, `calls.go`, `uses.go`, `keys.go`, `writing.go`: the core. It has
   all state and all rules, and no goroutine, lock, clock, or pipe. `step` takes one thing
   that happened, with the time, and gives back what to do, in order. `happened.go` lists
   both. The same input always gives the same output.
@@ -22,7 +22,7 @@ it runs. Its path and SHA-256 come from [`secondfile`](secondfile.md).
 |---|---|
 | core (`shell.live`) | the only one that touches the core. It takes one thing at a time from one channel, and never waits for another goroutine |
 | keys | runs `Press` and `Release`, in order |
-| news | runs `Event`, `Listed`, `Changed`, and `Logf`, in order |
+| news | runs `Event`, `Listed`, `Blamed`, `Changed`, and `Logf`, in order |
 | one per report | runs the `report` of a device. One device never has two at once, also when it is used again, and they come in the order in which things happened |
 | process, reader, errors, writer | one of each per started program. They only pass on what happened, and do what they are told |
 | one per piece | runs `Keep`. One device never has two at once, and its pieces come in the order in which the program sent them |
@@ -93,7 +93,8 @@ The second one takes other seeds each time.
   called off. Without `Wake` the buttons can stay dead. A `Wake` calls off a `Sleep` that
   wasn't sent yet.
 - `Now.Off`: it doesn't try again by itself. `Again` is for someone who asks for
-  another try, or plugs something in.
+  another try, or plugs something in. It starts the count of the ends anew, also while the program runs or
+  waits for its next start.
 - `TakeOver` says once and for the whole run whether an old engine in Go may have the
   devices: only when nothing was ever started, because the file is missing, is another
   one, or Windows doesn't run it. After a yes the program is never started. The caller
@@ -106,6 +107,9 @@ The second one takes other seeds each time.
 - Each `DevicesChanged` gives one `Listed`, with the number of the program. It comes after
   every device that came or went because of it, in the same order as `Event` and `Changed`. With an
   error it says nothing about what is there.
+- `Skip` takes the USB numbers that the program may not list, such as `1532:ff02`. They count from the next
+  `hello` and the next `DevicesChanged`, until another `Skip`.
+- `Blamed` comes right before the `Changed` that says that the program has stopped, see below.
 - The numbers of the devices start again with each new program. `gen` doesn't, so a
   late `Stop` of an old use can't touch a device of the next program. After a restart
   the devices are found again, and somebody has to call `Use` again.
@@ -197,6 +201,21 @@ guess in a program that doesn't answer, or after the connection broke. The same 
 that the program reads long after it was written and before it answers another `ping`: Go
 can't see when the program has read it.
 
+## Who ended the program
+
+A thread that ends the program says on stderr which device it was working on: `fault c0000005 1532:ff02`.
+[`rust/hid.md`](rust/hid.md#the-last-words-of-the-program) says how, and for which ends nobody is named.
+Go believes that line only when all of this is so:
+
+- it has exactly that form, and nothing else is in it;
+- the program ended by itself: nobody asked for a stop, not even while it was ending, and it didn't hang;
+- the number in it is the exit code that Windows gives for the process. A program that Go or somebody else ends has
+  another one.
+
+When lines with the same exit code name two devices, the last one counts. Where the line stands between the others says
+nothing, as other threads can still write after it. `Blamed` gets the USB number. What follows from it is up to
+[`guestdevices`](guestdevices.md).
+
 ## Which file runs
 
 Commander holds the file open while it takes the sum and starts it, so nobody can
@@ -213,7 +232,8 @@ check. So the folder must be one that only the user and administrators can write
 ## Choices
 
 - The program is started at most 3 more times in 10 minutes, after 1, 5 and 30 s. The
-  end after that puts it off. A late `hello`, `other_copy` and another error of
+  end after that puts it off, also when a device is named each time. `guestdevices` starts that count anew when it
+  leaves a device out. A late `hello`, `other_copy` and another error of
   Windows at the start count too.
 - A `ping` that finds the queue full counts as late. Otherwise a program that reads
   nothing would never be found.

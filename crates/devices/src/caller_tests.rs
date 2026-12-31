@@ -3,8 +3,8 @@
 use std::time::{Duration, Instant};
 
 use wire::{
-    Call, CallName, Control, Hello, Level, Message, Nothing, Number, Order, Press, Reason, State,
-    Thread, Unit, Use, Wanted, Why, Within,
+    Call, CallName, Changed, Control, Hello, Level, Message, Nothing, Number, Order, Press, Reason,
+    State, Thread, Unit, Use, Wanted, Why, Within,
 };
 
 use crate::maker::{Until, What};
@@ -241,6 +241,7 @@ impl Search {
                 protocol: 1,
                 log: Level::Error,
                 families: vec!["pad".into()],
+                skip: Vec::new(),
             };
             return self.calls(Order::Hello(hello), None).map(drop);
         }
@@ -268,7 +269,11 @@ impl Search {
                 return Ok(());
             }
             6..=8 => return self.wakes(),
-            9..=11 => return self.calls(Order::DevicesChanged(nothing), None).map(drop),
+            9..=11 => {
+                return self
+                    .calls(Order::DevicesChanged(Changed::default()), None)
+                    .map(drop);
+            }
             _ => {}
         }
         let which = self.chance.at(self.units.len().max(1));

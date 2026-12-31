@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use devices::{Ended, FamilyMaker, Program, run};
 use family_razer::Models;
 use sim::razer::{TOYS, answered, keyboard, mouse, read_only_mouse};
-use sim::{Computer, Fault, Pretend};
+use sim::{Computer, Fault, Pretend, overflows};
 
 const SYNAPSE: &str = "RazerAppEngine.exe";
 const LOOKS_EVERY: Duration = Duration::from_millis(50);
@@ -29,6 +29,14 @@ struct Script<R> {
     line: Vec<u8>,
     at: usize,
     stage: Stage,
+}
+
+struct PanicsAgain;
+
+impl Drop for PanicsAgain {
+    fn drop(&mut self) {
+        panic!("a second one");
+    }
 }
 
 fn shows_what_is_sent(device: &Pretend, name: &'static str, firmware: [u8; 2]) {
@@ -78,6 +86,14 @@ impl Stage {
             ["hangs", name] => {
                 let device = self.device(name)?;
                 device.fault_at(device.steps(), Fault::CancelNeverEnds);
+            }
+            ["overflows", name] => self.device(name)?.answers(|_| vec![overflows(0)]),
+            ["panics_twice", name] => self.device(name)?.answers(|_| {
+                let _again = PanicsAgain;
+                panic!("a first one");
+            }),
+            ["list_overflows", name] => {
+                self.computer.list_overflows_at(self.device(name)?.usb());
             }
             ["goes_on", name] => self.device(name)?.let_go(),
             ["maker_software_starts"] => self.computer.starts(SYNAPSE),
@@ -139,6 +155,7 @@ fn follows(stage: &Stage, file: &str) {
 }
 
 fn main() -> Result<(), String> {
+    hid::says_what_it_worked_on();
     let stage = Stage::new();
     let (devices, clock) = (stage.computer.devices(), stage.clone());
     let mut program = Program::new(move || Ok(devices.clone()))

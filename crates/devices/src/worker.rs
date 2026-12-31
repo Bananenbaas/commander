@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, SyncSender, channel};
 use std::time::Instant;
 
-use hid::{Devices, Stop};
+use hid::{Devices, Stop, works_on};
 use wire::{Count, Outcome};
 
 use crate::job::{Done, Job, Over, Start, Turn};
@@ -75,7 +75,7 @@ impl Thread {
         let work = move || {
             let lease = devices.lease(spot.clone()).ok();
             let lease = lease.map(|lease| lease.only(connection));
-            let broke = caught(|| {
+            let works = || {
                 let mut device = lease.map(|lease| plugged.hold(lease, life));
                 while let Some((job, turn)) = jobs.next() {
                     if !jobs.begins(&turn, &*clock) {
@@ -88,7 +88,8 @@ impl Thread {
                         return;
                     }
                 }
-            });
+            };
+            let broke = caught(|| works_on(Some(spot.usb()), works));
             let over = Over {
                 closed: !devices.is_taken(spot),
                 broke: broke.err(),

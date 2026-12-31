@@ -18,6 +18,9 @@ never run with a real device.
   lease, and does one job at a time: open, show, look, or save. When it ends, the
   handle is closed and the lease is back. So a device that is let go, paused or
   asleep has no thread.
+- **A thread knows which device it is for** (`works_on` of `hid`). When it ends the whole program, it says
+  so in one last line, see [`hid.md`](hid.md#the-last-words-of-the-program). Commander leaves a device out
+  after two of those.
 - **The router has all the state** (`router.rs`, `places.rs`), with a `Desk` for each
   device in use (`desk.rs`). It has no thread, clock or pipe of its own. `happens` takes one
   thing that happened, with its time, and gives back what to do, in order. The same input
@@ -38,6 +41,8 @@ never run with a real device.
 - The list of devices is read in a thread of its own, one at a time and at least 250 ms
   apart: at the start, after `devices_changed`, after a wake, and when a device is lost or
   stops answering.
+- A number in the `skip` of `hello` or of the last `devices_changed` is in no list, so nothing opens it. That
+  is for a device that ends the program while it is listed.
 - **A device that hangs while it is listed hides no other** (`lister.rs`). All numbers are listed at
   once, as that is the quickest. Only when that takes longer than 1 s each number is listed again in a
   thread of its own, which gets 1 s too. A number that gives nothing by then is `unknown`: its device
@@ -222,7 +227,8 @@ same way for every brand.
 - Nothing but messages may go to stdout. `standards` refuses `print!` and
   `stdout()` in every other file than `main.rs`. Rust itself writes the text of a
   panic to stderr, and `main` its last error.
-- The exit code is 0 after `stop` or when stdin closed, otherwise 1. At the end the
+- The exit code is 0 after `stop` or when stdin closed, otherwise 1, or what Windows gives when
+  a fault ended it. At the end the
   devices get 0.8 s and the writer 1 s. A thread that hangs doesn't keep the program
   alive.
 - The version is `COMMANDER_DEVICES_VERSION` at the build, otherwise `dev`. The
@@ -254,7 +260,9 @@ same way for every brand.
   It takes the names of what is plugged in, `keyboard`, `mouse` and `read_only_mouse`, or
   `--echo`. A line on stdin that starts with `pretend` is for the computer and not for the program:
   `plugged_in` or `unplugged` with a name, `hangs` or `goes_on` with a name,
-  `maker_software_starts`, `maker_software_ends`, and `later` with a number of seconds. It
+  `overflows`, `panics_twice` or `list_overflows` with a name, `maker_software_starts`, `maker_software_ends`,
+  and `later` with a number of seconds. `overflows` and `panics_twice` end the whole program when the device gets its next
+  packet, and `list_overflows` ends it at the next list. A line
   counts when it is read, so wait for an answer before it. With `--follow` and a text file, which the test version of [`guestdevices`](../guestdevices.md) uses, each
   finished line in that file is one too, without the word `pretend`. It counts within a moment, also when
   the file isn't there yet. A word that it doesn't know is said on stderr and ends nothing. Like with a real

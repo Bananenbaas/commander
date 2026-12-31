@@ -267,7 +267,7 @@ impl Pretend {
         self.0.state().lamps_have_a_body = false;
     }
 
-    pub(crate) fn usb(&self) -> UsbId {
+    pub fn usb(&self) -> UsbId {
         self.0.state().usb
     }
 

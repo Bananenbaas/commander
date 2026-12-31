@@ -4,6 +4,14 @@ use model::UsbId;
 
 use crate::border::{Failure, Handle, Held, Listed, NotAlone, Place, Setting, System};
 
+#[cfg(not(windows))]
+pub fn works_on<T>(_on: Option<UsbId>, work: impl FnOnce() -> T) -> T {
+    work()
+}
+
+#[cfg(not(windows))]
+pub fn says_what_it_worked_on() {}
+
 pub(crate) struct ThisComputer;
 
 #[cfg(not(windows))]

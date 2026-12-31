@@ -125,6 +125,18 @@
 {"case":"the line: half of it","from":"rust","to":"stop","text":["{\"id\":3,\"r"],"code":"bad_args"}
 {"case":"the line: in a list","from":"rust","to":"stop","text":["[{\"id\":3,\"result\":{}}]"],"code":"bad_args"}
 {"case":"the line: a comma too many","from":"rust","to":"stop","text":["{\"id\":3,\"result\":{},}"],"code":"bad_args"}
+{"case":"skip: null","from":"go","text":["{\"id\":6,\"call\":\"devices_changed\",\"within\":5000,\"args\":{\"skip\":null}}"],"code":"bad_args","id":6}
+{"case":"skip: true","from":"go","text":["{\"id\":6,\"call\":\"devices_changed\",\"within\":5000,\"args\":{\"skip\":true}}"],"code":"bad_args","id":6}
+{"case":"skip: a list of it","from":"go","text":["{\"id\":6,\"call\":\"devices_changed\",\"within\":5000,\"args\":{\"skip\":[[\"1532:ff02\"],\"1e71:ff01\"]}}"],"code":"bad_args","id":6}
+{"case":"skip: an object of it","from":"go","text":["{\"id\":6,\"call\":\"devices_changed\",\"within\":5000,\"args\":{\"skip\":[{\"a\":\"1532:ff02\"},\"1e71:ff01\"]}}"],"code":"bad_args","id":6}
+{"case":"skip: an empty list","from":"go","text":["{\"id\":6,\"call\":\"devices_changed\",\"within\":5000,\"args\":{\"skip\":[]}}"]}
+{"case":"skip: 0","from":"go","text":["{\"id\":6,\"call\":\"devices_changed\",\"within\":5000,\"args\":{\"skip\":0}}"],"code":"bad_args","id":6}
+{"case":"skip: 1","from":"go","text":["{\"id\":6,\"call\":\"devices_changed\",\"within\":5000,\"args\":{\"skip\":1}}"],"code":"bad_args","id":6}
+{"case":"skip: a name for null","from":"go","text":["{\"id\":6,\"call\":\"devices_changed\",\"within\":5000,\"args\":{\"skip\":[{\"1532:ff02\":null},\"1e71:ff01\"]}}"],"code":"bad_args","id":6}
+{"case":"skip: in capitals","from":"go","text":["{\"id\":6,\"call\":\"devices_changed\",\"within\":5000,\"args\":{\"skip\":[\"1532:FF02\",\"1e71:ff01\"]}}"]}
+{"case":"skip: missing","from":"go","text":["{\"id\":6,\"call\":\"devices_changed\",\"within\":5000,\"args\":{}}"]}
+{"case":"skip: twice","from":"go","text":["{\"id\":6,\"call\":\"devices_changed\",\"within\":5000,\"args\":{\"skip\":[\"1532:ff02\",\"1e71:ff01\"],\"skip\":[\"1532:ff02\",\"1e71:ff01\"]}}"],"code":"bad_args","id":6}
+{"case":"skip: a key in capitals","from":"go","text":["{\"id\":6,\"call\":\"devices_changed\",\"within\":5000,\"args\":{\"Skip\":[\"1532:ff02\",\"1e71:ff01\"]}}"],"code":"bad_args","id":6}
 {"case":"version: null","from":"rust","to":"hello","text":["{\"id\":1,\"result\":{\"protocol\":1,\"version\":null,\"families\":[\"razer\",\"streamdeck\"]}}"],"misfit":true}
 {"case":"version: true","from":"rust","to":"hello","text":["{\"id\":1,\"result\":{\"protocol\":1,\"version\":true,\"families\":[\"razer\",\"streamdeck\"]}}"],"misfit":true}
 {"case":"version: a list of it","from":"rust","to":"hello","text":["{\"id\":1,\"result\":{\"protocol\":1,\"version\":[\"0.4.0\"],\"families\":[\"razer\",\"streamdeck\"]}}"],"misfit":true}

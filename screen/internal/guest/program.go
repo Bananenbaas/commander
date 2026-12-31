@@ -49,6 +49,7 @@ type Options struct {
 	Release  func(unit Unit, why string)
 	Event    func(Event)
 	Listed   func(run int, err error)
+	Blamed   func(usb string)
 	Keep     func(ctx context.Context, of Use, p Piece) error
 	Changed  func(Now)
 
@@ -73,6 +74,9 @@ func (o Options) filled() Options {
 	}
 	if o.Listed == nil {
 		o.Listed = func(int, error) {}
+	}
+	if o.Blamed == nil {
+		o.Blamed = func(string) {}
 	}
 	if o.Changed == nil {
 		o.Changed = func(Now) {}
@@ -185,6 +189,8 @@ func (p *Program) ask(name callName, of Use, args any, wait time.Duration) (any,
 }
 
 func (p *Program) DevicesChanged() { p.tell(listAsked{}) }
+
+func (p *Program) Skip(numbers []string) { p.tell(skipAsked{numbers}) }
 
 func (p *Program) Use(at Place, report func(Status)) (*Instance, error) {
 	if report == nil {

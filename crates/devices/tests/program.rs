@@ -134,6 +134,67 @@ fn the_pretend_computer_can_be_told_what_happens() {
     assert!(sent[0].starts_with("sent keyboard 00 00 ff 00 00 00 02 00 81 00"));
 }
 
+#[cfg(windows)]
+#[test]
+fn a_device_that_ends_the_program_is_named() {
+    for (words, code) in [
+        ("overflows keyboard", 0xc000_00fd_u32),
+        ("panics_twice keyboard", 0xc000_0409),
+        ("list_overflows keyboard", 0xc000_00fd),
+    ] {
+        let mut program = the_pretend_one(&["keyboard", "mouse"]);
+        let mut stdin = program.stdin.take().unwrap();
+        let mut out = BufReader::new(program.stdout.take().unwrap());
+        writeln!(stdin, "{HELLO}").unwrap();
+        let mut ready = [false; 2];
+        while ready != [true; 2] {
+            let mut line = String::new();
+            assert_ne!(out.read_line(&mut line).unwrap(), 0, "it ended: {words}");
+            let line = lines(line.as_bytes()).remove(0);
+            let unit = line["unit"].as_str().unwrap_or_default();
+            if line["event"] == "found" {
+                let usb = if unit == "u2" {
+                    "1532:ff02"
+                } else {
+                    "1532:ff01"
+                };
+                assert_eq!(line["data"]["usb"], usb);
+                let id = if unit == "u2" { 11 } else { 10 };
+                let of = format!(r#""unit":"{unit}","gen":{id},"within":2000,"args":{{}}"#);
+                writeln!(stdin, r#"{{"id":{id},"call":"use",{of}}}"#).unwrap();
+            }
+            if line["data"]["state"] == "ready" {
+                ready[usize::from(unit == "u2")] = true;
+            }
+        }
+        let shows = |id: usize, unit: &str, r#gen: usize| {
+            let args = format!(r#"{{"rev":{id},"parts":[{{"part":"lighting","zones":[]}}]}}"#);
+            let of = format!(r#""unit":"{unit}","gen":{gen},"within":9000"#);
+            format!(r#"{{"id":{id},"call":"apply",{of},"args":{args}}}"#)
+        };
+        for id in 20..40 {
+            writeln!(stdin, "{}", shows(id, "u1", 10)).unwrap();
+        }
+        let list = r#"{"id":50,"call":"devices_changed","within":5000,"args":{}}"#;
+        writeln!(stdin, "pretend {words}\n{}\n{list}", shows(40, "u2", 11)).unwrap();
+        for id in 51..60 {
+            let _ = writeln!(stdin, "{}", shows(id, "u1", 10));
+        }
+        let mut rest = Vec::new();
+        out.read_to_end(&mut rest).unwrap();
+        let done = program.wait_with_output().unwrap();
+        assert_eq!(
+            done.status.code().map(i32::cast_unsigned),
+            Some(code),
+            "{words}"
+        );
+        let said = String::from_utf8_lossy(&done.stderr);
+        let mut said: Vec<&str> = said.lines().filter(|l| l.starts_with("fault ")).collect();
+        said.dedup();
+        assert_eq!(said, [format!("fault {code:08x} 1532:ff02")], "{words}");
+    }
+}
+
 #[test]
 #[allow(clippy::disallowed_methods)]
 fn the_pretend_computer_follows_a_file() {
