@@ -159,7 +159,12 @@ const (
 	textEmptyChannel = "nothing connected"
 	textNothingThere = "nothing is connected to it"
 
-	textNotExpected    = "Not the expected answer: "
+	textBytes = "Bytes are hexadecimal. \"62 x 00\" stands for 62 zero bytes in a row. " +
+		"\"5 bytes left out\" means the test doesn't know what those bytes are. They could hold something private, so the report only counts them. " +
+		"Serial and chip numbers are shown as xx."
+	textLeftOut        = "%s Not the expected answer: %s report of %s left out, because %v"
+	textOddEffect      = "%s: effect %d, which the test doesn't know, so its settings are left out"
+	textNoFirmwareName = "The firmware name is left out, because the test doesn't recognize it."
 	textNotOfferedRead = "Not offered by the device, so not asked."
 	textAlsoRunning    = "Also running: %s"
 

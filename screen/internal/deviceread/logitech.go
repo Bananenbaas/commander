@@ -3,14 +3,17 @@
 package deviceread
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/answer"
 	"github.com/Bananenbaas/commander/screen/internal/g703"
 	"github.com/Bananenbaas/commander/screen/internal/hidpp"
+	"github.com/Bananenbaas/commander/screen/internal/testtool"
 )
 
 const logitechVendor = 0x046d
@@ -30,7 +33,6 @@ const (
 	maxZones    = 16
 	maxEffects  = 16
 	maxSectors  = 16
-	maxSector   = 4096
 )
 
 func readHIDPP(raw io.Writer, t hidpp.Transport, wait time.Duration, clock func() time.Time) (sum, names []string) {
@@ -133,8 +135,9 @@ func (s *session) readName() {
 	}
 	name = name[:min(len(name), n)]
 	if len(name) > 0 {
-		s.name = printable(name)
-		s.note("  name: %s", s.name)
+		shown := testtool.Serials(printable(name))
+		s.name = testtool.Name(shown)
+		s.note("  name: %s", shown)
 	}
 	if r, err := s.ask(featName, 2); err == nil {
 		s.note("  type: %s", deviceKind(r[0]))
@@ -294,8 +297,10 @@ func (s *session) readOnboard() {
 		size := int(desc[7])<<8 | int(desc[8])
 		s.note("  onboard profiles (8100): memory model %d, profile format %d, macro format %d, %d profiles (%d out of the box), %d buttons, %d sectors of %d bytes",
 			desc[0], desc[1], desc[2], desc[3], desc[4], desc[5], desc[6], size)
-		if size >= readChunk && size <= maxSector {
-			s.size, s.known = size, knownProfiles(desc[0], desc[1], size)
+		if knownProfiles(desc[0], desc[1], size) {
+			s.size, s.count = size, int(desc[6])
+		} else {
+			fmt.Fprintln(s.w, textMemoryLeftOut)
 		}
 	}
 	if r, err := s.ask(featOnboard, 2); err == nil {
@@ -311,29 +316,21 @@ func (s *session) readOnboard() {
 	if s.size == 0 {
 		return
 	}
-	if s.known {
-		fmt.Fprintln(s.w, textNamesLeftOut)
-	} else {
-		fmt.Fprintln(s.w, textMemoryLeftOut)
-	}
+	fmt.Fprintln(s.w, textNamesLeftOut)
 	dir, ok := s.readSector(0x0000)
 	if !ok {
 		return
 	}
 	var entries []string
-	for o := 0; o+4 <= len(dir)-2 && len(entries) < maxSectors; o += 4 {
-		if dir[o] == 0xff && dir[o+1] == 0xff {
-			break
-		}
-		sector := uint16(dir[o])<<8 | uint16(dir[o+1])
+	for n := range directoryEntries(dir) {
+		e := dir[n*entryLen:]
+		sector := uint16(e[0])<<8 | uint16(e[1])
 		state := "not enabled"
-		if dir[o+2] != 0 {
+		if e[2] != 0 {
 			state = "enabled"
 		}
 		entries = append(entries, fmt.Sprintf("%04x %s", sector, state))
-		if sector != 0x0000 && sector != 0xffff {
-			s.allow[sector] = true
-		}
+		s.allow[sector] = true
 	}
 	s.note("  directory: %s", strings.Join(entries, ", "))
 	listed := make([]uint16, 0, len(s.allow))
@@ -357,15 +354,16 @@ func (s *session) readSector(sector uint16) ([]byte, bool) {
 		}
 		copy(data[off:], r[:readChunk])
 	}
-	stored := uint16(data[s.size-2])<<8 | uint16(data[s.size-1])
-	crc := "does not match"
-	if g703.CRC(data[:s.size-2]) == stored {
-		crc = "matches"
+	a, err := s.sectorRule(sector).Take(data, len(data))
+	var refused *answer.Refused
+	if errors.As(err, &refused) {
+		s.note("  sector %04x: read whole, but left out, because %v", sector, refused)
+		return nil, false
 	}
-	s.note("  sector %04x: read whole, its CRC %s", sector, crc)
-	return data, true
+	s.showSector(sector, a)
+	s.note("  sector %04x: read whole, its CRC matches", sector)
+	return a.Bytes(), true
 }
-
 func printable(b []byte) string {
 	return strings.Map(func(r rune) rune {
 		if r < 0x20 || r > 0x7e {

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/device"
+	"github.com/Bananenbaas/commander/screen/internal/deviceread"
 )
 
 const (
@@ -21,7 +22,6 @@ const (
 	razerArgsAt     = 9
 	razerChecksumAt = 89
 
-	razerBusy byte = 0x01
 	razerDone byte = 0x02
 
 	keyboardRows      = 8
@@ -181,24 +181,6 @@ func razerReport(transaction, size, class, command byte, args ...byte) Packet {
 	return Packet{Kind: device.FeatureReport, Bytes: b, Wait: razerWait}
 }
 
-func razerStatus(s byte) string {
-	switch s {
-	case 0x00:
-		return "nothing yet"
-	case razerBusy:
-		return "busy"
-	case razerDone:
-		return "done"
-	case 0x03:
-		return "failed"
-	case 0x04:
-		return "timed out"
-	case 0x05:
-		return "not supported"
-	}
-	return fmt.Sprintf("status %02x", s)
-}
-
 func razerRead(name string, ask Packet, example []byte, fact func(args []byte) string) Read {
 	sizes := razerSizes(ask)
 	r := razerAnswer(ask, sizes...)
@@ -212,26 +194,17 @@ func razerRead(name string, ask Packet, example []byte, fact func(args []byte) s
 }
 
 func razerBrightness(led byte) Read {
-	r := razerRead(fmt.Sprintf(textBrightness, led), razerReport(0x1f, 0x03, 0x0f, 0x84, 0x01, led), []byte{0x01, led, 0xff}, func(a []byte) string {
+	return razerRead(fmt.Sprintf(textBrightness, led), razerReport(0x1f, 0x03, 0x0f, 0x84, 0x01, led), []byte{0x01, led, 0xff}, func(a []byte) string {
 		return fmt.Sprintf(textBrightnessIs, led, a[2])
 	})
-	check := r.Check
-	r.Check = func(a []byte) error {
-		if err := check(a); err != nil {
-			return err
-		}
-		if a[razerArgsAt] != 0x01 || a[razerArgsAt+1] != led {
-			return errRazerForeign
-		}
-		return nil
-	}
-	return r
 }
 
 func razerSet(size, command byte, args ...byte) Packet {
 	p := razerReport(0x1f, size, 0x0f, command, args...)
 	reply := razerAnswer(p)
-	reply.Facts = func(a []byte) []string { return []string{fmt.Sprintf(textRazerSays, razerStatus(a[razerStatusAt]))} }
+	reply.Facts = func(a []byte) []string {
+		return []string{fmt.Sprintf(textRazerSays, deviceread.RazerStatus(a[razerStatusAt]))}
+	}
 	p.Reply = &reply
 	return p
 }

@@ -61,7 +61,7 @@ type session struct {
 	list  map[byte]uint16
 	order []uint16
 	size  int
-	known bool
+	count int
 	allow map[uint16]bool
 	sum   []string
 	name  string
@@ -115,15 +115,18 @@ func (s *session) ask(id uint16, fn byte, params ...byte) ([]byte, error) {
 		}
 	}
 	start := s.clock()
-	r, err := s.d.Request(ix, fn, params...)
-	ms := float64(s.clock().Sub(start).Microseconds()) / 1000
-	line := fmt.Sprintf("feature %04x index %02x function %d params %s", id, ix, fn, p)
+	a, err := hidppRule(id, fn, params).Reply(func() ([]byte, error) {
+		got, err := s.d.Ask(ix, fn, params...)
+		if err == nil && len(got) != shortParams && len(got) != hidppParams {
+			return nil, fmt.Errorf("a report of another length, %d bytes", len(got))
+		}
+		return got, err
+	}, hidppParams)
+	fmt.Fprintf(s.w, "feature %04x index %02x function %d params %s %s (%.1f ms)\n", id, ix, fn, p, outcome(a, err), since(s.clock, start))
 	if err != nil {
-		fmt.Fprintf(s.w, "%s error %v (%.1f ms)\n", line, err, ms)
-	} else {
-		fmt.Fprintf(s.w, "%s answer %s (%.1f ms)\n", line, s.answerText(id, fn, params, r), ms)
+		return nil, err
 	}
-	return r, err
+	return a.Bytes(), nil
 }
 
 func (s *session) lookup(id uint16) bool {

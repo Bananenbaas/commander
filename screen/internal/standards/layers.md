@@ -18,7 +18,7 @@ A package may use the packages of its own line, and those of the layers after
   - **DisplayPad**: displaypad, modules/displaypad
   - **Everest**: everest, modules/everest
   - **Motherboard**: gigabyte, modules/gigabyte
-  - **Test programs**: answer/answertest, deviceread, devicetest, streamdeck, testtool
+  - **Test programs**: answer, answer/answertest, deviceread, devicetest, streamdeck, testtool
 - **Core** (uses Base, Shared): control, store
 - **Commander** (uses Base, Shared, Core): cmd/commander
 - **List of modules** (uses Base, Shared, modules/...): cmd/commander/modules.go

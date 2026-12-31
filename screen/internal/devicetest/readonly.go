@@ -158,7 +158,7 @@ func dryAccess(out io.Writer) deviceread.Access {
 
 func (d *dryReports) Write(report []byte) error {
 	d.last = report
-	fmt.Fprintln(d.out, exchange{kind: device.OutputReport, data: report}.dry("packet"))
+	fmt.Fprintln(d.out, exchange{kind: device.OutputReport, size: len(report), sent: report}.dry("packet"))
 	return nil
 }
 

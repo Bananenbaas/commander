@@ -10,6 +10,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/answer"
 	"github.com/Bananenbaas/commander/screen/internal/device"
 )
 
@@ -28,15 +29,18 @@ type Packet struct {
 	Shown int
 }
 
-type Span struct {
-	From, To int
-}
+type Span = answer.Span
 
 type Read struct {
 	Name    string
 	Ask     Packet
 	Answer  Packet
 	Timeout time.Duration
+	Is      func(received []byte) bool
+	Need    int
+	Zero    bool
+	Known   func(answer []byte) []Span
+	Texts   []answer.Text
 	Mask    []Span
 	Needed  bool
 	Offered bool
@@ -44,6 +48,18 @@ type Read struct {
 	Facts   func(answer []byte) []string
 	Back    func(answer []byte) (Packet, bool)
 	Example []byte
+}
+
+func (r Read) rule() answer.Rule {
+	return answer.Rule{
+		Starts: r.Answer.Bytes, Is: r.Is, Need: max(r.Need, len(r.Answer.Bytes)), ZeroNumber: r.Zero,
+		Check: r.Check, Known: r.Known, Texts: r.Texts, Secret: r.Mask,
+	}
+}
+
+func (r Read) by(rule answer.Rule) Read {
+	r.Is, r.Need, r.Check, r.Known, r.Texts = rule.Is, rule.Need, rule.Check, rule.Known, rule.Texts
+	return r
 }
 
 type Answers map[string][]byte
@@ -82,8 +98,9 @@ type Listen struct {
 	Prompt  string
 	Nothing string
 	Release string
+	Extra   string
+	Known   []Span
 	Valid   func(report []byte) bool
-	Extra   func(report []byte) bool
 	Heard   func(report []byte) bool
 	Result  func(report []byte) Told
 	Example []byte
@@ -160,7 +177,7 @@ type Use struct {
 
 type Handle interface {
 	SetFeature(report []byte) error
-	GetFeature(report []byte) error
+	GetFeatureCount(report []byte) (received int, err error)
 	Write(report []byte) error
 	Read(timeout time.Duration) ([]byte, error)
 	Flush() error

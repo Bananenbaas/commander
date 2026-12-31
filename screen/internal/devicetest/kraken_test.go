@@ -520,7 +520,7 @@ func TestThePumpIsReadWhileCAMIsClosed(t *testing.T) {
 			t.Errorf("asked %d times to start CAM", n)
 		}
 		wants(t, "report", c.report.String(),
-			"read input report 75 01 xx xx xx xx xx xx xx xx xx xx xx xx 01 18 03 69 03 14 14 01 02",
+			"read input report 75 01 xx xx xx xx xx xx xx xx xx xx xx xx + 1 byte left out + 18 03 69 03 14 + 3 bytes left out + ",
 			"Pump at 873 rpm (20 percent), liquid at 24.3 degrees Celsius\n",
 			"  channel 6: The right colors", "  channel 3: The right colors")
 		if n := strings.Count(c.report.String(), "sent output report 74 01"); n != 1 {

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/answer"
 	"github.com/Bananenbaas/commander/screen/internal/device"
 )
 
@@ -68,6 +69,8 @@ func krakenPump() Read {
 		Answer:  inputPacket(0x75, 0x01),
 		Timeout: krakenWait,
 		Mask:    nzxtSerial,
+		Need:    26,
+		Known:   answer.Spans(Span{From: krakenDegreesAt, To: krakenDutyAt + 1}, Span{From: 23, To: 26}),
 		Check: func(a []byte) error {
 			if a[krakenDegreesAt] == 0xff && a[krakenTenthsAt] == 0xff {
 				return errNoReading

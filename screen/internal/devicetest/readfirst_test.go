@@ -153,11 +153,12 @@ func TestANameThatLooksLikeAByteLeavesTheAnswersWhole(t *testing.T) {
 	b.reads(func(request []byte) []byte {
 		a := razerAnswers(request)
 		a[9] = 0xed
+		a[89] = razerSum(a)
 		return a
 	})
 	b.press("1", "", "n", "")
 	b.run()
-	wants(t, "report", b.report.String(), "answer 02 3f 00 00 00 02 00 81 ed 00 00", "Windows calls it: (name left out)'s mouse")
+	wants(t, "report", b.report.String(), "answer 00 02 3f 00 00 00 02 00 81 ed 00 + 78 x 00", "Windows calls it: (name left out)'s mouse")
 }
 
 func TestTwoRazerDevicesInARow(t *testing.T) {

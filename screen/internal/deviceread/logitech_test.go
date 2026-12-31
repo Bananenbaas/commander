@@ -185,10 +185,12 @@ func TestFullRunReportLines(t *testing.T) {
 			}
 			for _, want := range []string{
 				"device index " + ix + "\n",
-				"feature 0000 index 00 function 1 params 00 00 aa answer 04 02 aa 00 00 00 00 00 00 00 00 00 00 00 00 00 (0.0 ms)\n",
-				"feature 1001 index 06 function 0 params - answer 10 5b 00 00 00 00 00 00 00 00 00 00 00 00 00 00 (0.0 ms)\n",
-				"feature 8071 index 07 function 0 params ff ff 00 answer ff 00 02 00 0b 00 04 00 00 00 00 00 00 00 00 00 (0.0 ms)\n",
-				"feature 8100 index 08 function 5 params 00 00 00 ef answer ",
+				"feature 0000 index 00 function 1 params 00 00 aa answer 04 02 aa + 13 x 00 (0.0 ms)\n",
+				"feature 1001 index 06 function 0 params - answer 10 5b 00 + 13 x 00 (0.0 ms)\n",
+				"feature 8071 index 07 function 0 params ff ff 00 answer ff 00 02 00 0b 00 04 00 + 8 x 00 (0.0 ms)\n",
+				"feature 8100 index 08 function 5 params 00 00 00 ef answer 16 bytes of the profile memory (0.0 ms)\n",
+				"sector 0000 bytes 0 to 15: 00 01 01 ff 00 02 00 ff 00 03 00 ff 00 04 00 ff\n",
+				"sector 0001 bytes 0 to 15: 01 01 00 90 01 20 03 40 06 80 0c 00 00 ff ff ff\n",
 				"device index " + ix + ": HID++ 4.2\n",
 				"  features: 28\n",
 				"    07 8071 RGB_EFFECTS\n",
@@ -310,6 +312,12 @@ func TestStrangeCountsAreBounded(t *testing.T) {
 		default:
 			id := features[req[2]-1]
 			calls[call{id, fn}]++
+			if id == featRGB || id == featDPI || id == featLED {
+				copy(r[4:], req[4:min(4+map[uint16]int{featRGB: 2, featDPI: 1, featLED: 1}[id], len(req))])
+				if id == featLED && fn == 0 || id == featDPI && fn == 0 {
+					r[4] = 0xff
+				}
+			}
 			if id == featSet && fn == 1 && int(req[4]) <= len(features) {
 				listed := features[req[4]-1]
 				r[4], r[5] = byte(listed>>8), byte(listed)

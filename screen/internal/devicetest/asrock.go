@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Bananenbaas/commander/screen/internal/answer"
 	"github.com/Bananenbaas/commander/screen/internal/device"
 )
 
@@ -15,6 +16,8 @@ const (
 	asrockZoneMax      = 8
 	asrockZoneAt       = 4
 	asrockListAt       = 5
+	asrockEndAt        = 10
+	asrockEnd     byte = 0xff
 	asrockNoZone  byte = 0x1e
 	asrockStatic  byte = 0x01
 	asrockRainbow byte = 0x0e
@@ -70,14 +73,21 @@ func asrockConnector(name string) string {
 	return name
 }
 
-func asrockRead(name string, example []byte, ask ...byte) Read {
+func asrockRead(name string, known int, example []byte, ask ...byte) Read {
+	about := ask[len(ask)-1]
 	a := make([]byte, asrockListAt+asrockZoneMax)
-	copy(a[asrockZoneAt:], example)
-	return Read{Name: name, Ask: outputPacket(append([]byte{0}, ask...)...), Answer: inputPacket(0), Example: a}
+	a[asrockZoneAt] = about
+	copy(a[asrockListAt:], example)
+	return Read{
+		Name: name, Ask: outputPacket(append([]byte{0}, ask...)...), Answer: inputPacket(0), Example: a,
+		Is:    func(b []byte) bool { return len(b) > asrockZoneAt && b[asrockZoneAt] == about },
+		Need:  asrockListAt + known,
+		Known: answer.Spans(Span{From: 0, To: 1}, Span{From: asrockZoneAt, To: asrockListAt}, Span{From: asrockListAt, To: asrockListAt + known}),
+	}
 }
 
 func asrockCounts() Read {
-	r := asrockRead(textLEDsPerPart, []byte{0, 1, 1, 80, 80, 1, 10, 1, 80}, 0x14, 0, 0x02)
+	r := asrockRead(textLEDsPerPart, asrockZoneMax, []byte{1, 1, 80, 80, 1, 10, 1, 80}, 0x14, 0, 0x02)
 	r.Facts = func(a []byte) []string {
 		counts := make([]string, asrockZoneMax)
 		for z := range counts {
@@ -89,13 +99,13 @@ func asrockCounts() Read {
 }
 
 func asrockOrder() Read {
-	r := asrockRead(textPartOrder, nil, 0x14, 0, 0x03)
+	r := asrockRead(textPartOrder, 1, nil, 0x14, 0, 0x03)
 	r.Facts = func(a []byte) []string { return []string{fmt.Sprintf(textRedFirst, asrockBits(a))} }
 	return r
 }
 
 func asrockExist() Read {
-	r := asrockRead(textPartsThere, []byte{0, 0xff}, 0x14, 0, 0x01)
+	r := asrockRead(textPartsThere, 1, []byte{0xff}, 0x14, 0, 0x01)
 	r.Facts = func(a []byte) []string { return []string{fmt.Sprintf(textPartsAre, asrockBits(a))} }
 	return r
 }
@@ -116,33 +126,34 @@ func asrockBits(a []byte) string {
 }
 
 func asrockNow(zone byte, name string) Read {
-	r := asrockRead(fmt.Sprintf(textPartSetting, name), []byte{zone, 0x02, 0x11, 0x22, 0x33, 0xe0}, 0x11, 0, zone)
-	r.Check = func(a []byte) error {
-		if a[asrockZoneAt] != zone {
-			return fmt.Errorf("it is about part %d", int(a[asrockZoneAt])+1)
-		}
-		return nil
-	}
+	r := asrockRead(fmt.Sprintf(textPartSetting, name), 5, []byte{0x02, 0x11, 0x22, 0x33, 0xe0}, 0x11, 0, zone)
 	r.Facts = func(a []byte) []string {
 		return []string{fmt.Sprintf(textPartIs, a[5], a[6], a[7], a[8], a[9])}
+	}
+	known := r.Known
+	r.Known = func(a []byte) []Span {
+		if a[asrockEndAt] == asrockEnd {
+			return append(known(a), Span{From: asrockEndAt, To: asrockEndAt + 1})
+		}
+		return known(a)
 	}
 	r.Back = func(a []byte) (Packet, bool) {
 		if a[asrockZoneAt] != zone || a[5] > asrockRainbow {
 			return Packet{}, false
 		}
-		return asrockWrite(slices.Concat(a[asrockZoneAt:10], []byte{0xff})...), true
+		return asrockWrite(slices.Concat(a[asrockZoneAt:asrockEndAt], []byte{asrockEnd})...), true
 	}
 	return r
 }
 
 func asrockWrite(b ...byte) Packet {
 	p := outputPacket(append([]byte{0, 0x10, 0}, b...)...)
-	p.Reply = &Read{Answer: inputPacket(0)}
+	p.Reply = &Read{Answer: inputPacket(0), Known: answer.Spans(Span{From: 0, To: 1})}
 	return p
 }
 
 func asrockShow(color string, zone, first, second, third byte) Show {
-	return Show{Color: color, Packets: []Packet{asrockWrite(zone, asrockStatic, first, second, third, 0, 0xff)}}
+	return Show{Color: color, Packets: []Packet{asrockWrite(zone, asrockStatic, first, second, third, 0, asrockEnd)}}
 }
 
 func asrockFit(zone int, shows []Show, a Answers) Fitted {

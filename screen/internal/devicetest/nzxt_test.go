@@ -133,7 +133,7 @@ func TestTheNZXTControllers(t *testing.T) {
 		}
 		wantSent(t, b.fakes[0].Sent, tt.length, want...)
 		wants(t, "report", b.report.String(),
-			"read input report 11 01 xx xx xx xx xx xx xx xx xx xx xx xx 00 00 00 01 05 02",
+			"read input report 11 01 xx xx xx xx xx xx xx xx xx xx xx xx 00 00 00 01 05 02 + ",
 			"read input report 21 03 xx xx xx xx xx xx xx xx xx xx xx xx 06 13",
 			"Version 1.5.2\n",
 			fmt.Sprintf(" Step 1 of %d: channel 1 turns red.\n", tt.steps),
@@ -178,7 +178,8 @@ func TestTheSecondFormIsTriedOnceAndOnlyAfterNothing(t *testing.T) {
 	}
 	for product, second := range map[uint16]string{0x2012: form2012, 0x201f: form2020} {
 		b := nzxtBench(t, product, 64)
-		b.setup = nzxtAnswers(t, 64, " 03 00 00 00 00 00 00 13 00 00 00 00 00 13 00 00 00 00 00")
+		count := map[uint16]string{0x2012: " 03", 0x201f: " 06"}[product]
+		b.setup = nzxtAnswers(t, 64, count+" 00 00 00 00 00 00 13 00 00 00 00 00 13 00 00 00 00 00")
 		b.press("1", "", "n").press("", "", "", "", "4", "half of it").press("n", "", "n", "")
 		if code := b.run(); code != 0 {
 			t.Fatalf("%04x: code %d\n%s", product, code, b.out.String())

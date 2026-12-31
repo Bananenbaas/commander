@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/answer"
 	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/deviceread"
 	"github.com/Bananenbaas/commander/screen/internal/testtool"
@@ -115,7 +116,7 @@ func (r *runner) header() {
 	if r.sys.Board != "" {
 		r.note("Motherboard %s", r.outside(r.sys.Board))
 	}
-	r.note("Bytes are hexadecimal. \"+ 62 x 00\" stands for the zero bytes at the end of a report. Serial and chip numbers are shown as xx.")
+	r.note("%s", textBytes)
 	r.note("%s", textEndsWith)
 }
 
@@ -496,9 +497,6 @@ func (r *runner) reads(j *job) error {
 		answer, err := j.gate.read(rd)
 		var unexpected *unexpectedAnswer
 		if errors.As(err, &unexpected) {
-			if !j.dev.ReadOnly {
-				r.note("%s%s", textNotExpected, r.outside(err.Error()))
-			}
 			if rd.Needed {
 				return fmt.Errorf("%w: %w", errUnknown, err)
 			}
@@ -1118,12 +1116,8 @@ func (r *runner) next() (Line, error) {
 }
 
 func (r *runner) exchange(e exchange) {
-	if e.refused {
-		unit := "bytes"
-		if e.size == 1 {
-			unit = "byte"
-		}
-		r.note("%s%s report, %d %s", textNotExpected, e.kind, e.size, unit)
+	if e.refused != nil {
+		r.note(textLeftOut, r.clock(), e.kind, answer.Count(e.size), e.refused)
 		return
 	}
 	what := "sent"
@@ -1144,11 +1138,11 @@ func (r *runner) exchange(e exchange) {
 	}
 	at := r.clock()
 	line := fmt.Sprintf("%s %s %s report", at, what, e.kind)
-	if e.keyReport {
-		id, seen := r.inputs[string(e.data)]
+	if e.key != "" {
+		id, seen := r.inputs[e.key]
 		if !seen {
 			id = len(r.inputs) + 1
-			r.inputs[string(e.data)] = id
+			r.inputs[e.key] = id
 		}
 		r.times[id] = append(r.times[id], at)
 		if seen {
@@ -1156,21 +1150,20 @@ func (r *runner) exchange(e exchange) {
 		}
 		line = fmt.Sprintf("%s Input report %d, %s %s report", at, id, what, e.kind)
 	}
-	if len(e.data) > 0 {
+	if e.size > 0 {
 		line += " " + e.hex()
 	}
 	if e.others > 0 {
 		line += fmt.Sprintf(" (%d other reports came in, left out)", e.others)
 	}
 	if e.err != nil {
-		line += " (failed: " + r.outside(e.err.Error()) + ")"
+		line += " (failed: " + r.outside(testtool.Plain(e.err)) + ")"
 	}
 	r.note("%s", line)
 	for _, f := range e.facts {
 		r.note("%s", f)
 	}
 }
-
 func (r *runner) clock() string { return r.sys.Now().Format(clockForm) }
 
 func (r *runner) outside(s string) string { return hidePersonal(s, r.sys.Personal) }

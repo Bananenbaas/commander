@@ -3,12 +3,15 @@
 package deviceread
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/answer"
 )
 
 // Source: driver/razercommon.h, razercommon.c, razerchromacommon.c, razerkbd_driver.c and razermouse_driver.c,
@@ -116,22 +119,13 @@ func razerCRC(b []byte) byte {
 
 type FeatureTransport interface {
 	SetFeature(buf []byte) error
-	GetFeature(buf []byte) error
+	GetFeatureCount(buf []byte) (received int, err error)
 	Close() error
 }
 
 var errNotSupported = errors.New("not supported")
 
 var errNoValidAnswer = errors.New("no valid answer")
-
-type razerSaid byte
-
-func (s razerSaid) Error() string {
-	if byte(s) == razerFailure {
-		return "the device says: failed"
-	}
-	return "the device says: timed out"
-}
 
 type razerSession struct {
 	t     FeatureTransport
@@ -173,74 +167,47 @@ func (s *razerSession) ask(r razerRead) ([]byte, error) {
 			s.sleep(razerRetryWait)
 		}
 		start := s.clock()
-		ans, err := s.exchange(req)
-		ms := float64(s.clock().Sub(start).Microseconds()) / 1000
-		if err != nil {
-			fmt.Fprintf(s.w, "%s try %d error %v (%.1f ms)\n", line, try, err, ms)
+		a, err := s.exchange(req)
+		fmt.Fprintf(s.w, "%s try %d %s (%.1f ms)\n", line, try, outcome(a, err), since(s.clock, start))
+		if err == nil {
+			return a.Bytes()[numberLen:], nil
+		}
+		var status RazerSaid
+		if !errors.As(err, &status) {
 			continue
 		}
-		match := ans[razerRemainingAt] == req[razerRemainingAt] && ans[razerRemainingAt+1] == req[razerRemainingAt+1] &&
-			ans[razerClassAt] == r.Class && ans[razerIDAt] == r.ID
-		status := ans[razerStatusAt]
-		taken := match && (status == razerSuccess || status == razerBusy)
-		verdict := ""
-		switch {
-		case !match:
-			verdict = ", does not match the request"
-		case !taken:
-			verdict = ", " + razerStatusName(status)
-		}
-		fmt.Fprintf(s.w, "%s try %d answer %s (%.1f ms)%s\n", line, try, razerAnswerText(ans, match), ms, verdict)
-		if taken {
-			return ans, nil
-		}
-		if match && status == razerNotSupported {
+		switch byte(status) {
+		case razerNotSupported:
 			return nil, errNotSupported
-		}
-		if match && (status == razerFailure || status == razerTimeout) {
-			said = razerSaid(status)
+		case razerBusy:
+			return nil, status
+		case razerFailure, razerTimeout:
+			said = status
 		}
 	}
 	return nil, said
 }
 
-func (s *razerSession) exchange(req []byte) ([]byte, error) {
-	out := make([]byte, razerBufLen)
-	copy(out[1:], req)
-	if err := s.t.SetFeature(out); err != nil {
-		return nil, err
+func (s *razerSession) exchange(req []byte) (answer.Answer, error) {
+	asked := make([]byte, razerBufLen)
+	copy(asked[numberLen:], req)
+	if err := s.t.SetFeature(bytes.Clone(asked)); err != nil {
+		return answer.Answer{}, err
 	}
 	s.sleep(s.p.wait())
-	in := make([]byte, razerBufLen)
-	if err := s.t.GetFeature(in); err != nil {
-		return nil, err
-	}
-	return in[1:], nil
+	return RazerRule(asked).Feature(s.t.GetFeatureCount, 0, razerBufLen)
 }
-
-func razerStatusName(b byte) string {
-	switch b {
-	case razerFailure:
-		return "status 03, failed"
-	case razerTimeout:
-		return "status 04, timed out"
-	case razerNotSupported:
-		return "status 05, not supported"
-	}
-	return fmt.Sprintf("status %02x", b)
-}
-
 func readRazer(raw io.Writer, t FeatureTransport, p razerProduct, sleep func(time.Duration), clock func() time.Time) (sum []string, answered bool) {
 	s := &razerSession{t: t, p: p, w: raw, sleep: sleep, clock: clock}
 	for _, r := range p.Reads {
 		ans, err := s.ask(r)
-		var said razerSaid
+		var said RazerSaid
 		switch {
 		case errors.Is(err, errNotSupported):
 			answered = true
 			s.note("%s: not supported", razerReadName(r))
 		case errors.As(err, &said):
-			answered = answered || byte(said) == razerFailure
+			answered = answered || byte(said) != razerTimeout
 			s.note("%s: %v", razerReadName(r), said)
 		case err != nil:
 			s.note("%s: no answer", razerReadName(r))
@@ -329,7 +296,7 @@ func razerMeaning(r razerRead, ans []byte) string {
 	case razerCmd{0x03, 0x83}, razerCmd{0x0f, 0x84}:
 		return fmt.Sprintf("%s: %d of 255", name, a[2])
 	}
-	return fmt.Sprintf("%s: % x", name, a)
+	return name
 }
 
 func razerRate(code byte, hz map[byte]int) string {

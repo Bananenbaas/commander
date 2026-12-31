@@ -37,9 +37,7 @@ func readProfile(t *testing.T, format byte, profile []byte) string {
 	t.Helper()
 	m := hidpp.NewFakeMouse()
 	m.Description[1] = format
-	directory := bytes.Repeat([]byte{0xff}, 255)
-	copy(directory, []byte{0x00, 0x01, 0x01, 0x00})
-	m.Sectors[0x0000], m.Sectors[0x0001] = directory, profile
+	m.Sectors[0x0000], m.Sectors[0x0001] = directoryOf(0x00, 0x01, 0x01, 0x00), profile
 	var raw bytes.Buffer
 	sum, names := readHIDPP(&raw, m.Transport(), 0, fixedClock)
 	if len(names) != 1 {
@@ -61,8 +59,9 @@ func TestTheNameOfAProfileStaysOut(t *testing.T) {
 				t.Errorf("format %d: a part of the name is in the report", format)
 			}
 		}
-		if !strings.Contains(text, "  sector 0001: read whole, its CRC matches\n") || !strings.Contains(text, "  directory: 0001 enabled\n") {
-			t.Errorf("format %d: the profile wasn't read whole:\n%s", format, text)
+		read := strings.Contains(text, "  sector 0001: read whole, its CRC matches\n") && strings.Contains(text, "  directory: 0001 enabled\n")
+		if known := format >= 2 && format <= 4; read != known || strings.Contains(text, textMemoryLeftOut) == known {
+			t.Errorf("format %d: read %v:\n%s", format, read, text)
 		}
 	}
 }
@@ -75,15 +74,16 @@ func TestTheKeysOfAProfileStayOut(t *testing.T) {
 		}
 	}
 	for _, want := range []string{
-		"params 00 01 00 00 answer 01 02 01 90 01 20 03 40 06 ff",
-		"params 00 01 00 20 answer 80 01 00 01 80 02 xx xx 80 03 xx xx 00 07 xx xx (",
-		"params 00 01 00 30 answer 90 05 00 00 ff ff ff ff",
-		"params 00 01 00 60 answer 80 02 xx xx ff ff ff ff",
-		"params 00 01 00 a0 answer xx xx xx xx xx xx xx xx xx xx xx xx xx xx xx xx (",
-		"params 00 01 00 c0 answer xx xx xx xx xx xx xx xx xx xx xx xx xx xx xx xx (",
-		"params 00 01 00 d0 answer 0a 11 22 33 ff",
-		"ff xx xx (",
-		"params 00 00 00 00 answer 00 01 01 00 ff",
+		"params 00 01 00 00 answer 16 bytes of the profile memory (",
+		"sector 0001 bytes 0 to 15: 01 02 01 90 01 20 03 40 06 ff ff ff ff ff ff ff\n",
+		"sector 0001 bytes 32 to 47: 80 01 00 01 80 02 xx xx 80 03 xx xx 00 xx xx xx\n",
+		"sector 0001 bytes 48 to 63: 90 05 00 00 ff ff ff ff ff ff ff ff ff ff ff ff\n",
+		"sector 0001 bytes 96 to 111: 80 02 xx xx ff ff ff ff ff ff ff ff ff ff ff ff\n",
+		"sector 0001 bytes 160 to 175: xx xx xx xx xx xx xx xx xx xx xx xx xx xx xx xx\n",
+		"sector 0001 bytes 192 to 207: xx xx xx xx xx xx xx xx xx xx xx xx xx xx xx xx\n",
+		"sector 0001 bytes 208 to 223: 0a 11 22 33 ff ff ff ff ff ff ff ff ff ff ff ff\n",
+		" ff + xx xx\n",
+		"sector 0000 bytes 0 to 15: 00 01 01 00 + 12 x ff\n",
 		textNamesLeftOut + "\n",
 	} {
 		if !strings.Contains(text, want) {
@@ -95,29 +95,7 @@ func TestTheKeysOfAProfileStayOut(t *testing.T) {
 	}
 }
 
-func TestAMemoryTheTestDoesNotKnowStaysOut(t *testing.T) {
-	for name, change := range map[string]func(*hidpp.FakeMouse){
-		"another format": func(m *hidpp.FakeMouse) { m.Description[1] = 5 },
-		"another memory": func(m *hidpp.FakeMouse) { m.Description[0] = 2 },
-		"another length": func(m *hidpp.FakeMouse) { m.Description[8] = 0xf0 },
-	} {
-		m := hidpp.NewFakeMouse()
-		change(m)
-		directory := bytes.Repeat([]byte{0xff}, 255)
-		copy(directory, []byte{0x00, 0x01, 0x01, 0x00})
-		m.Sectors[0x0000], m.Sectors[0x0001] = directory, bytes.Repeat([]byte{0xa7}, 255)
-		var raw bytes.Buffer
-		readHIDPP(&raw, m.Transport(), 0, fixedClock)
-		if strings.Contains(raw.String(), "a7") {
-			t.Errorf("%s: a byte of the memory is in the report", name)
-		}
-		if !strings.Contains(raw.String(), textMemoryLeftOut+"\n") || strings.Contains(raw.String(), textNamesLeftOut) {
-			t.Errorf("%s: the report doesn't say that the memory is left out", name)
-		}
-	}
-}
-
-func TestAnAnswerToAnotherProgramShowsOnlyItsCommand(t *testing.T) {
+func TestAnAnswerToAnotherProgramShowsNothing(t *testing.T) {
 	p := razerProducts[0x025c]
 	f := &fakeRazer{answer: func(req []byte) []byte {
 		a := bytes.Clone(req)
@@ -129,7 +107,7 @@ func TestAnAnswerToAnotherProgramShowsOnlyItsCommand(t *testing.T) {
 	var raw bytes.Buffer
 	readRazer(&raw, f, p, f.sleep, fixedClock)
 	checkNoSerial(t, raw.String())
-	if want := "answer 02 ff 00 00 00 02 00 82 + 82 bytes left out (0.0 ms), does not match the request\n"; !strings.Contains(raw.String(), want) {
+	if want := "answer of 91 bytes left out, because it belongs to another command (0.0 ms)\n"; !strings.Contains(raw.String(), want) {
 		t.Errorf("the report lacks %q:\n%s", want, raw.String())
 	}
 }

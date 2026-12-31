@@ -245,3 +245,16 @@ func TestCloseClosesTheTransport(t *testing.T) {
 		t.Fatal("transport not closed")
 	}
 }
+
+func TestAskGivesOnlyWhatCameIn(t *testing.T) {
+	for _, n := range []int{ShortLen, LongLen} {
+		f := &Fake{Answer: func(req []byte) [][]byte { return [][]byte{append(bytes.Clone(req[:4]), make([]byte, n-4)...)} }}
+		d := New(f, MouseIndex)
+		if got, err := d.Ask(8, 5); err != nil || len(got) != n-4 {
+			t.Errorf("a report of %d bytes: %d bytes, %v", n, len(got), err)
+		}
+		if got, err := d.Request(8, 5); err != nil || len(got) != 16 {
+			t.Errorf("a report of %d bytes: Request gave %d bytes, %v", n, len(got), err)
+		}
+	}
+}

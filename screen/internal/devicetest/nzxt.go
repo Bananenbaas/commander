@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"math/bits"
+	"slices"
 	"strings"
 
+	"github.com/Bananenbaas/commander/screen/internal/answer"
 	"github.com/Bananenbaas/commander/screen/internal/device"
 )
 
@@ -21,6 +23,8 @@ const (
 	nzxtAccessories        = 6
 	nzxtChannelsMax        = 6
 	nzxtDuo                = 0x15
+	nzxtKindMost           = 0x2f
+	nzxtCountMost          = 8
 )
 
 var (
@@ -91,12 +95,15 @@ func nzxtFirmware() Read {
 		Ask:     outputPacket(0x10, 0x01),
 		Answer:  inputPacket(0x11, 0x01),
 		Mask:    nzxtSerial,
+		Need:    20,
+		Known:   answer.Spans(Span{From: 17, To: 20}),
 		Facts:   func(a []byte) []string { return []string{fmt.Sprintf(textVersion, a[17], a[18], a[19])} },
 		Example: example,
 	}
 }
 
 func nzxtConnected(channels int) Read {
+	end := nzxtIDsAt + channels*nzxtAccessories
 	example := make([]byte, nzxtIDsAt+nzxtChannelsMax*nzxtAccessories)
 	example[0], example[1], example[nzxtCountAt] = 0x21, 0x03, byte(channels)
 	for c := range channels {
@@ -107,9 +114,14 @@ func nzxtConnected(channels int) Read {
 		Ask:    outputPacket(0x20, 0x03),
 		Answer: inputPacket(0x21, 0x03),
 		Mask:   nzxtSerial,
+		Need:   end,
+		Known:  answer.Spans(Span{From: nzxtCountAt, To: nzxtIDsAt}, Span{From: nzxtIDsAt, To: end}),
 		Check: func(a []byte) error {
-			if a[nzxtCountAt] == 0 {
-				return errors.New("it names no channels")
+			if n := int(a[nzxtCountAt]); n < channels || n > nzxtCountMost {
+				return fmt.Errorf("it names %d channels and not %d", n, channels)
+			}
+			if slices.ContainsFunc(a[nzxtIDsAt:end], func(id byte) bool { return id > nzxtKindMost }) {
+				return errors.New("it names something the test doesn't know")
 			}
 			return nil
 		},

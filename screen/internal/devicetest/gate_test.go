@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/answer"
 	"github.com/Bananenbaas/commander/screen/internal/device"
 )
 
@@ -30,6 +31,8 @@ func featureDevice() Device {
 			Ask:     send(0xcc, 0x60),
 			Answer:  Packet{Kind: device.FeatureReport, Bytes: []byte{0xcc}},
 			Mask:    []Span{{From: 8, To: 12}},
+			Zero:    true,
+			Known:   answer.Spans(Span{From: 0, To: 8}),
 			Needed:  true,
 			Check:   func(a []byte) error { return startsWith(a, 0x00, 0x01) },
 			Facts:   func(a []byte) []string { return []string{"Version " + string('0'+rune(a[2]))} },
@@ -57,6 +60,7 @@ func outputDevice(product uint16, id byte, length int) Device {
 			Ask:     send(0x20, 0x03),
 			Answer:  Packet{Kind: device.InputReport, Bytes: []byte{0x21, 0x03}},
 			Mask:    []Span{{From: 2, To: 10}},
+			Known:   answer.Spans(Span{From: 10, To: 11}),
 			Example: []byte{0x21, 0x03, 'S', 'E', 'R', 'I', 'A', 'L', '4', '2', 0x02},
 		}},
 		Zones:   []Zone{{Name: "Channel 1", Shows: []Show{show(Red, 255, 0, 0), show(Green, 0, 255, 0), show(Blue, 0, 0, 255), show(Off, 0, 0, 0)}}},
@@ -381,7 +385,7 @@ func TestReadsHideSerialNumbers(t *testing.T) {
 }
 
 func TestAnEmptyReportIsShown(t *testing.T) {
-	if got := (exchange{data: make([]byte, 65)}).hex(); got != "65 x 00" {
+	if got := (exchange{sent: make([]byte, 65)}).hex(); got != "65 x 00" {
 		t.Errorf("%q", got)
 	}
 }

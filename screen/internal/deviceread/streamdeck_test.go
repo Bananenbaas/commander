@@ -46,6 +46,12 @@ func (f *fakeDeck) GetFeature(buf []byte) error {
 	return nil
 }
 
+func (f *fakeDeck) GetFeatureCount(buf []byte) (int, error) {
+	id := buf[0]
+	err := f.GetFeature(buf)
+	return len(f.answers[id]), err
+}
+
 func (f *fakeDeck) SetFeature(buf []byte) error {
 	f.sets = append(f.sets, bytes.Clone(buf))
 	return nil
@@ -149,9 +155,10 @@ func TestStreamDeckFullRun(t *testing.T) {
 	}
 	for _, want := range []string{
 		"Stream Deck XL (0fd9:006c)" + wasRead,
-		"\nStream Deck requests (the protocol as Elgato's HID documentation describes it), with the raw answer and the time each took\n",
-		"feature report 05 answer 05 0c d1 d2 d3 d4 31 2e 30 31 2e 30 30 30 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 (0.0 ms)\n",
-		"feature report 0a answer 0a 04 58 02 00 00 00 ",
+		"\nStream Deck requests (the protocol as Elgato's HID documentation describes it), with the answer and the time each took\n",
+		"feature report 05 answer 05 0c + 4 bytes left out + 31 2e 30 31 2e 30 30 30 (0.0 ms)\n",
+		"feature report 0a answer 0a 04 58 02 + 2 x 00 (0.0 ms)\n",
+		"feature report 08 answer 08 04 08 60 00 60 00 + 9 bytes left out (0.0 ms)\n",
 		"feature report 06 refused, not sent: not on the device test's list of reads\n",
 		"  firmware (05): 1.01.000\n",
 		"  firmware LD (04): 0.01.007\n",
@@ -329,8 +336,6 @@ func TestStreamDeckMeaning(t *testing.T) {
 		want string
 	}{
 		{0x05, buf(0x05, 0x0c, 1, 2, 3, 4, '1', '.', '0', '1'), "firmware (05): 1.01"},
-		{0x05, buf(0x05), "firmware (05): no text in the answer"},
-		{0x04, buf(0x04, 0x0c, 0, 0, 0, 0, 'A', 0x07, 0xe9, 'B', '1', '2', '3', '4', 'X'), "firmware LD (04): A??B1234"},
 		{0x08, buf(0x08, 3, 5, 72, 0, 72, 0), "layout (08): 3 rows, 5 columns, keys 72 x 72 pixels"},
 		{0x0a, buf(0x0a, 4, 0x10, 0x0e, 0, 0), "sleep after (0a): 3600 s"},
 		{0x0a, buf(0x0a, 4, 0xff, 0xff, 0xff, 0xff), "sleep after (0a): -1 s"},

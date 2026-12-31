@@ -7,16 +7,14 @@ import (
 	"fmt"
 	"io"
 	"slices"
-	"strings"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/answer"
 	"github.com/Bananenbaas/commander/screen/internal/device"
 )
 
 // Source: drivers/hwmon/nzxt-kraken3.c, Linux (GPL-2.0-or-later)
 // Source: docs/developer/protocol/nzxt_x3-z3-2023.md and liquidctl/driver/kraken3.py, liquidctl (GPL-3.0-or-later), facts only
-
-const textKrakenMasked = "Of each answer only the bytes the summary uses are shown; every other byte is written as .. so that no serial number can end up in this report."
 
 const textNoAnswerKraken = "The Kraken did not answer the reads. It may need a start message first, which this test does not send because it changes a setting."
 
@@ -56,10 +54,15 @@ var krakenNever = map[byte]string{
 	0x38: "screen write",
 }
 
-var krakenKept = map[krakenCmd][]int{
-	krakenFirmware: {0, 1, 3, 4, 5, 17, 18, 19},
-	krakenStatus:   {0, 1, 15, 16, 17, 18, 19, 23, 24, 25},
-	krakenScreen:   {0, 1, 24, 26},
+var krakenKnown = map[krakenCmd][]answer.Span{
+	krakenFirmware: {{From: 0, To: 2}, {From: 17, To: 20}},
+	krakenStatus:   {{From: 0, To: 2}, {From: 15, To: 20}, {From: 23, To: 26}},
+	krakenScreen:   {{From: 0, To: 2}, {From: 24, To: 25}, {From: 26, To: 27}},
+}
+
+func krakenRule(cmd krakenCmd) answer.Rule {
+	known, want := krakenKnown[cmd], cmd.answer()
+	return answer.Rule{Starts: want[:], Need: known[len(known)-1].To, Known: answer.Spans(known...)}
 }
 
 const (
@@ -122,60 +125,26 @@ func (s *krakenSession) send(report []byte) ([]byte, error) {
 		return nil, err
 	}
 	cmd := krakenCmd{report[0], report[1]}
-	want := cmd.answer()
 	if err := s.t.Flush(); err != nil {
 		fmt.Fprintf(s.w, "%s: the queued input reports could not be dropped: %v\n", line, err)
 	}
 	start := s.clock()
-	passed := func() time.Duration { return s.clock().Sub(start) }
-	ms := func() float64 { return float64(passed().Microseconds()) / 1000 }
 	if err := s.t.Write(report); err != nil {
-		fmt.Fprintf(s.w, "%s error %v (%.1f ms)\n", line, err, ms())
+		fmt.Fprintf(s.w, "%s error %v (%.1f ms)\n", line, err, since(s.clock, start))
 		return nil, err
 	}
-	for range krakenReads {
-		left := krakenWait - passed()
-		if left <= 0 {
-			break
-		}
-		r, err := s.t.Read(left)
-		if errors.Is(err, device.ErrTimeout) {
-			break
-		}
-		if err != nil {
-			fmt.Fprintf(s.w, "%s error %v (%.1f ms)\n", line, err, ms())
-			return nil, err
-		}
-		if len(r) >= 2 && r[0] == want[0] && r[1] == want[1] {
-			fmt.Fprintf(s.w, "%s answer %s (%.1f ms)\n", line, krakenMasked(cmd, r), ms())
-			return r, nil
-		}
-		fmt.Fprintf(s.w, "%s: passed over an input report that starts %s\n", line, krakenStart(r))
+	a, _, err := krakenRule(cmd).Input(answer.Input{
+		Read: s.t.Read, Now: s.clock, Wait: krakenWait, Most: krakenReads,
+		Over: func(size int) {
+			fmt.Fprintf(s.w, "%s: passed over another input report, %s\n", line, answer.Count(size))
+		},
+	})
+	if errors.Is(err, device.ErrTimeout) {
+		fmt.Fprintf(s.w, "%s no answer (%.1f ms)\n", line, since(s.clock, start))
+		return nil, errNoValidAnswer
 	}
-	fmt.Fprintf(s.w, "%s no answer (%.1f ms)\n", line, ms())
-	return nil, errNoValidAnswer
-}
-
-func krakenStart(r []byte) string {
-	return fmt.Sprintf("% x", r[:min(len(r), 2)])
-}
-
-func krakenMasked(cmd krakenCmd, r []byte) string {
-	kept := krakenKept[cmd]
-	rest := len(r) - krakenLen
-	r = r[:min(len(r), krakenLen)]
-	parts := make([]string, len(r))
-	for i, x := range r {
-		if slices.Contains(kept, i) {
-			parts[i] = fmt.Sprintf("%02x", x)
-		} else {
-			parts[i] = ".."
-		}
-	}
-	if rest > 0 {
-		parts = append(parts, fmt.Sprintf("+ %d x ..", rest))
-	}
-	return strings.Join(parts, " ")
+	fmt.Fprintf(s.w, "%s %s (%.1f ms)\n", line, outcome(a, err), since(s.clock, start))
+	return a.Bytes(), err
 }
 
 func (s *krakenSession) note(format string, a ...any) {
@@ -186,9 +155,14 @@ func readKraken(raw io.Writer, t ReportTransport, length int, out, in []byte, cl
 	s := &krakenSession{t: t, length: length, out: out, in: in, w: raw, clock: clock}
 	for _, cmd := range krakenAllowlist {
 		ans, err := s.send(krakenReport(cmd, length))
+		var refused *answer.Refused
 		switch {
 		case errors.Is(err, errNotOffered):
 			s.note("%s: not offered by the device, not sent", krakenReadName(cmd))
+		case errors.As(err, &refused):
+			sent++
+			answered = true
+			s.note("%s: %s", krakenReadName(cmd), refused.Line())
 		case err != nil:
 			sent++
 			s.note("%s: no answer", krakenReadName(cmd))
@@ -204,7 +178,6 @@ func readKraken(raw io.Writer, t ReportTransport, length int, out, in []byte, cl
 
 func krakenPart(w io.Writer, dev Device, a Access) Result {
 	fmt.Fprint(w, "\nKraken requests (the protocol as the Linux nzxt-kraken3 driver and liquidctl's protocol notes describe it), with the answer and the time each took\n")
-	fmt.Fprintln(w, textKrakenMasked)
 	c, out, in, ok := krakenCollection(dev)
 	if !ok {
 		fmt.Fprintf(w, "no collection with output and input reports of at least %d bytes that lists one of the requests and its answer: nothing sent\n", krakenLen)
@@ -237,15 +210,10 @@ func krakenReadName(cmd krakenCmd) string {
 
 func krakenMeaning(cmd krakenCmd, b []byte) string {
 	name := krakenReadName(cmd)
-	kept := krakenKept[cmd]
-	if need := kept[len(kept)-1] + 1; len(b) < need {
-		return fmt.Sprintf("%s: an answer of %d bytes, too short to read", name, len(b))
-	}
 	u16 := func(o int) int { return int(b[o]) | int(b[o+1])<<8 }
 	switch cmd {
 	case krakenFirmware:
-		return fmt.Sprintf("%s: bytes 17-19 read as %d.%d.%d, bytes 3-5 read as %d.%d.%d",
-			name, b[17], b[18], b[19], b[3], b[4], b[5])
+		return fmt.Sprintf("%s: bytes 17-19 read as %d.%d.%d", name, b[17], b[18], b[19])
 	case krakenStatus:
 		if b[15] == 0xff && b[16] == 0xff {
 			return fmt.Sprintf("%s: no valid reading (liquid temperature bytes ff ff)", name)
@@ -259,7 +227,7 @@ func krakenMeaning(cmd krakenCmd, b []byte) string {
 		}
 		return fmt.Sprintf("%s: brightness %d %%, orientation %s", name, b[24], turn)
 	}
-	return name + ": " + krakenMasked(cmd, b)
+	return name
 }
 
 func krakenCollection(dev Device) (c device.HIDCollection, out, in []byte, ok bool) {

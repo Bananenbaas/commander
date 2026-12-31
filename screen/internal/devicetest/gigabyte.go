@@ -3,11 +3,14 @@
 package devicetest
 
 import (
+	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/answer"
 	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/gigabyte"
 )
@@ -20,7 +23,12 @@ const (
 	x570Bright    byte   = 0x5a
 	it5711Bright  byte   = 0xff
 	gigabyteStart        = 50 * time.Millisecond
+
+	gigabyteNameAt, gigabyteNameEnd = 12, 40
+	gigabyteChipAt, gigabyteChipEnd = 56, 60
 )
+
+var gigabyteName = regexp.MustCompile(`^IT\d{4}(?:[A-Z]{2})?(?:-G[A-Z]{0,8}\d{0,4})?(?: V\d+(?:\.\d+){1,4})?`)
 
 var (
 	gigabyteFusion = Program{Name: "RGB Fusion", Prefixes: []string{"rgbfusion", "selled"}}
@@ -41,7 +49,8 @@ func x570() Device {
 	fusion := Program{Name: gigabyteFusion.Name, Exact: []string{"rgbfusion"}, Hint: textFusion}
 	d.Programs = []Program{fusion, gigabyteFusion, gigabyteCenter, {Name: "Commander", Exact: []string{"commander"}, Prefixes: []string{"commander-windows"}}}
 	info := gigabyteInfo()
-	info.Needed, info.Check = true, gigabyte.CheckInfo
+	info.Needed = true
+	info.Check = gigabyte.CheckInfo
 	info.Facts = func(a []byte) []string { return gigabyteFacts(a, 2) }
 	info.Example = gigabyteExample("IT8297BX-GBX570", 0)
 	d.Reads = []Read{info}
@@ -58,6 +67,9 @@ func it5711() Device {
 	d := gigabyteDevice(textGigabyte, gigabyte5711)
 	info := gigabyteInfo()
 	info.Check = func(a []byte) error {
+		if !gigabyteName.Match(a[gigabyteNameAt:gigabyteNameEnd]) {
+			return gigabyte.ErrUnexpectedAnswer
+		}
 		_, err := gigabyte.ReadDetails(a)
 		return err
 	}
@@ -68,8 +80,14 @@ func it5711() Device {
 		Ask:    gigabytePacket(0x61),
 		Answer: gigabytePacket(),
 		Mask:   info.Mask,
+		Need:   info.Need,
+		Zero:   true,
+		Known:  answer.Spans(Span{From: 0, To: 1}, Span{From: 4, To: 8}, Span{From: 8, To: 12}, Span{From: 12, To: 16}, Span{From: 16, To: 20}),
 		Check: func(a []byte) error {
-			_, err := gigabyte.ReadMoreOrders(a)
+			orders, err := gigabyte.ReadMoreOrders(a)
+			if err == nil && !slices.ContainsFunc(orders[:], func(o string) bool { return o != textUnknownCount }) {
+				err = errors.New("it has no color orders the test knows")
+			}
 			return err
 		},
 		Facts: func(a []byte) []string {
@@ -118,7 +136,11 @@ func gigabyteInfo() Read {
 		Name:   textInformation,
 		Ask:    gigabytePacket(0x60),
 		Answer: gigabytePacket(),
-		Mask:   []Span{{From: 56, To: 60}},
+		Mask:   []Span{{From: gigabyteChipAt, To: gigabyteChipEnd}},
+		Need:   gigabyteChipEnd,
+		Zero:   true,
+		Known:  answer.Spans(Span{From: 0, To: 4}, Span{From: 4, To: 8}, Span{From: 8, To: gigabyteNameAt}, Span{From: 44, To: 48}, Span{From: 48, To: 52}, Span{From: 52, To: gigabyteChipAt}),
+		Texts:  []answer.Text{{Span: Span{From: gigabyteNameAt, To: gigabyteNameEnd}, Form: gigabyteName}},
 	}
 }
 

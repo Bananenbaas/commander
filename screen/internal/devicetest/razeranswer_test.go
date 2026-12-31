@@ -90,9 +90,8 @@ func TestAnAnswerToAnotherProgramStaysOut(t *testing.T) {
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}
-	line := "read feature report 00 02 1f 00 00 00 16 00 82 + 82 bytes left out\n"
+	line := " Not the expected answer: feature report of 91 bytes left out, because it belongs to another command\n"
 	if n := strings.Count(b.report.String(), line); n != 2*8+3*2*2 {
-		t.Errorf("%d answers with only their first bytes, want 28:\n%s", n, b.report.String())
+		t.Errorf("%d answers left out, want 28:\n%s", n, b.report.String())
 	}
-	wants(t, "report", b.report.String(), "Not the expected answer: it belongs to another command\n")
 }

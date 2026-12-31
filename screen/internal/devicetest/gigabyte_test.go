@@ -138,7 +138,7 @@ func TestTheX570DoesWhatTheBoardTestDid(t *testing.T) {
 		t.Errorf("waited %v, want 50ms once", waited)
 	}
 	wants(t, "report", b.report.String(),
-		"read feature report "+boardAnswer+"xx xx xx xx + 4 x 00\n",
+		"read feature report 00 01 00 01 01 00 06 00 00 00 00 00 49 54 38 32 39 37 42 58 2d 47 42 58 35 37 30 + 17 x 00 + 02 00 01 00 02 01 00 00 00 01 02 00 xx xx xx xx + 4 x 00\n",
 		"IT8297BX-GBX570", "1.0.6.0", "GRB, RGB", "BGR",
 		" Step 1 of 16: D_LED1/D_LED2 turns red.\n",
 		" Step 5 of 16: I/O Cover turns red.\n",

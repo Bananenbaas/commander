@@ -161,13 +161,6 @@ func (h *handle) SetFeature(report []byte) error {
 	return h.feature.SetFeature(report)
 }
 
-func (h *handle) GetFeature(report []byte) error {
-	if h.feature == nil {
-		return errNotOpened
-	}
-	return h.feature.GetFeature(report)
-}
-
 func (h *handle) GetFeatureCount(report []byte) (int, error) {
 	if h.feature == nil {
 		return 0, errNotOpened

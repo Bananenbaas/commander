@@ -177,12 +177,9 @@ func checkKrakenPrivate(t *testing.T, s string) {
 }
 
 const (
-	krakenFirmwareLine = "output report 10 01 answer 11 01 .. 00 00 00 .. .. .. .. .. .. .. .. .. .. .. 02 01 00" +
-		" .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. (0.0 ms)\n"
-	krakenStatusLine = "output report 74 01 answer 75 01 .. .. .. .. .. .. .. .. .. .. .. .. .. 1f 02 34 08 3c .. .. .. 84 03 28" +
-		" .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. (0.0 ms)\n"
-	krakenScreenLine = "output report 30 01 answer 31 01 .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. 50 .. 01" +
-		" .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. (0.0 ms)\n"
+	krakenFirmwareLine = "output report 10 01 answer 11 01 + 15 bytes left out + 02 01 00 + 44 bytes left out (0.0 ms)\n"
+	krakenStatusLine   = "output report 74 01 answer 75 01 + 13 bytes left out + 1f 02 34 08 3c + 3 bytes left out + 84 03 28 + 38 bytes left out (0.0 ms)\n"
+	krakenScreenLine   = "output report 30 01 answer 31 01 + 22 bytes left out + 50 + 1 byte left out + 01 + 37 bytes left out (0.0 ms)\n"
 )
 
 func TestKrakenFullRun(t *testing.T) {
@@ -203,12 +200,11 @@ func TestKrakenFullRun(t *testing.T) {
 			}
 			for _, want := range []string{
 				fmt.Sprintf("NZXT Kraken (1e71:%04x)", product) + wasRead,
-				"\nKraken requests (the protocol as the Linux nzxt-kraken3 driver and liquidctl's protocol notes describe it), with the answer and the time each took\n" +
-					"Of each answer only the bytes the summary uses are shown; every other byte is written as .. so that no serial number can end up in this report.\n",
+				"\nKraken requests (the protocol as the Linux nzxt-kraken3 driver and liquidctl's protocol notes describe it), with the answer and the time each took\n",
 				krakenFirmwareLine,
 				krakenStatusLine,
 				krakenScreenLine,
-				"  firmware (10 01): bytes 17-19 read as 2.1.0, bytes 3-5 read as 0.0.0\n",
+				"  firmware (10 01): bytes 17-19 read as 2.1.0\n",
 				"  status (74 01): liquid 31.2 °C, pump 2100 rpm at 60 %, fan 900 rpm at 40 %\n",
 				"  screen (30 01): brightness 80 %, orientation 90 degrees\n",
 				"  serial number: not read\n",
@@ -252,14 +248,13 @@ func TestKrakenOtherReportsInBetween(t *testing.T) {
 		t.Errorf("%d input reports read, want %d", reads, want)
 	}
 	for _, want := range []string{
-		"output report 10 01: passed over an input report that starts 75 01\n",
-		"output report 10 01: passed over an input report that starts 21 03\n",
+		strings.Repeat("output report 10 01: passed over another input report, 64 bytes\n", 2),
 		krakenFirmwareLine,
-		"output report 74 01: passed over an input report that starts 11 01\n",
+		strings.Repeat("output report 74 01: passed over another input report, 64 bytes\n", 12),
 		"output report 74 01 no answer (0.0 ms)\n",
-		"output report 30 01: passed over an input report that starts 31\n",
+		"output report 30 01: passed over another input report, 1 byte\n",
 		"output report 30 01 no answer (0.0 ms)\n",
-		"  firmware (10 01): bytes 17-19 read as 2.1.0, bytes 3-5 read as 0.0.0\n",
+		"  firmware (10 01): bytes 17-19 read as 2.1.0\n",
 		"  status (74 01): no answer\n",
 		"  screen (30 01): no answer\n",
 	} {
@@ -378,7 +373,7 @@ func TestKrakenLengthIsWhatWindowsLists(t *testing.T) {
 		}
 		want := krakenStatusLine
 		if c.in > 64 {
-			want = strings.Replace(want, " (0.0 ms)", fmt.Sprintf(" + %d x .. (0.0 ms)", c.in-64), 1)
+			want = strings.Replace(want, "38 bytes left out", fmt.Sprintf("%d bytes left out", c.in-26), 1)
 		}
 		for _, l := range []string{want, "  status (74 01): liquid 31.2 \u00b0C, pump 2100 rpm at 60 %, fan 900 rpm at 40 %\n"} {
 			if !strings.Contains(text, l) {
@@ -484,13 +479,11 @@ func TestKrakenMeaning(t *testing.T) {
 		want string
 	}{
 		{krakenFirmware, krakenInput(map[int]byte{0: 0x11, 1: 0x01, 3: 1, 4: 2, 5: 0, 17: 0, 18: 0, 19: 0}),
-			"firmware (10 01): bytes 17-19 read as 0.0.0, bytes 3-5 read as 1.2.0"},
-		{krakenFirmware, krakenFirmwareAnswer[:19], "firmware (10 01): an answer of 19 bytes, too short to read"},
+			"firmware (10 01): bytes 17-19 read as 0.0.0"},
 		{krakenStatus, krakenInput(map[int]byte{0: 0x75, 1: 0x01, 15: 0xff, 16: 0xff}),
 			"status (74 01): no valid reading (liquid temperature bytes ff ff)"},
 		{krakenStatus, krakenInput(map[int]byte{0: 0x75, 1: 0x01, 15: 28, 16: 0, 17: 0, 18: 0, 19: 0, 23: 0, 24: 0, 25: 0}),
 			"status (74 01): liquid 28.0 °C, pump 0 rpm at 0 %, fan 0 rpm at 0 %"},
-		{krakenStatus, krakenStatusAnswer[:25], "status (74 01): an answer of 25 bytes, too short to read"},
 		{krakenScreen, krakenInput(map[int]byte{0: 0x31, 1: 0x01, 24: 100, 26: 3}), "screen (30 01): brightness 100 %, orientation 270 degrees"},
 		{krakenScreen, krakenInput(map[int]byte{0: 0x31, 1: 0x01, 24: 100, 26: 9}), "screen (30 01): brightness 100 %, orientation code 09"},
 	} {
@@ -564,4 +557,20 @@ func TestRunAllFamiliesSendsOnlyTheLists(t *testing.T) {
 	}
 	checkKrakenPrivate(t, report)
 	checkNoDeckSerial(t, report)
+}
+
+func TestAShortKrakenAnswerIsLeftOut(t *testing.T) {
+	f := &fakeKraken{answer: func(req []byte) [][]byte { return [][]byte{krakenAnswers(req)[0][:19]} }}
+	out, text, _ := runKraken(t, krakenCollections(0x3012, krakenOutIDs, krakenInIDs), f)
+	for _, want := range []string{
+		"output report 10 01 answer of 19 bytes left out, because it's too short (0.0 ms)\n",
+		"  status (74 01): answer of 19 bytes left out, because it's too short\n",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("report lacks %q:\n%s", want, text)
+		}
+	}
+	if !strings.Contains(out, wasRead) || strings.Contains(text, "did not answer") {
+		t.Errorf("an answer counts as silence: %q", out)
+	}
 }
