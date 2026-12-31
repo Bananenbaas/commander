@@ -146,7 +146,10 @@ impl Router {
             Incoming::TooLong => self.too_long(limits::LINE),
             Incoming::Claimed(claimed) => self.claimed(claimed),
             Incoming::Listed(listed) => self.listed(listed),
-            Incoming::CanBeListedAgain => self.lists(None),
+            Incoming::CanBeListedAgain => {
+                self.listed_at = None;
+                self.lists(None);
+            }
             Incoming::Press(of, press) => self.press(of, press),
             Incoming::NoPress => self.log(Level::Warning, "a ping got no press"),
             Incoming::NotStarted(number, why) => self.not_started(number, why),

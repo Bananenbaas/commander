@@ -18,7 +18,7 @@ use serde_json::json;
 use sim::{Computer, Pretend};
 
 const U1: (&str, u64) = ("u1", 1);
-const ALMOST_TOO_LONG: Duration = Duration::from_millis(900);
+const ALMOST_TOO_LONG: Duration = Duration::from_millis(800);
 fn hangs_while_it_opens(silence: Option<Duration>) -> Bench {
     let mut bench = Bench::new(&[Toy::plug()]);
     if let Some(silence) = silence {

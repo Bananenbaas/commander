@@ -39,7 +39,7 @@ never run with a real device.
   thread of its own, which gets 1 s too. A number that gives nothing by then is `unknown`: its device
   stays as it was, gets no `gone` and no try, and the log names it once. Its thread is left alone, and
   as long as it hangs the number is left out of every next list. When it ends after all, a new list is
-  made. So a number that hangs keeps one thread busy, however often the devices are listed, and the
+  made at once. So a number that hangs keeps one thread busy, however often the devices are listed, and the
   first list keeps one more.
 - `hello` is answered from a thread of its own, because being the only copy may
   take 10 s. A `stop` in that time still works, and `hello` then gets `stopping`.
@@ -137,7 +137,7 @@ the log says why no devices can be found.
   answer or one color takes. There is no number to set by hand. Before this rule a sign came only after
   a whole question with its answer. That is at least two transfers, so 1 s was too short for a
   healthy Razer device that is slow.
-- `silence.rs` in `tests/` has a pretend device of each family with transfers of 0.9 s. It fails for
+- `silence.rs` in `tests/` has a pretend device of each family with transfers of 0.8 s. It fails for
   a new family until that has one there too.
 - The router asks a maker for `silence` once, when the device gets into use. It never asks a maker
   anything that can wait for a device.

@@ -6,7 +6,7 @@ mod common;
 
 use std::time::Duration;
 
-use common::bench::{Bench, LISTS_APART, colors};
+use common::bench::{Bench, colors};
 use common::toy::Toy;
 use common::{Go, HELLO, code, ping, razer_toys, until};
 use devices::{FamilyMaker, Program};
@@ -62,7 +62,6 @@ fn a_device_that_hangs_while_it_is_listed_hides_no_other() {
     assert_eq!(bench.alive()["units"], 1);
     let alone = |wanted: &&Vec<UsbId>| **wanted == [MOUSE];
     assert_eq!(bench.computer.wanted().iter().filter(alone).count(), 1);
-    bench.passes(LISTS_APART);
     bench.computer.list_hangs_at(None);
     assert_eq!(bench.found()["data"]["usb"], "1532:ff01");
 }
