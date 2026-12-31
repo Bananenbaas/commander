@@ -22,18 +22,18 @@ numbered = true
 
 [[zone]]
 id = "channel-1"
-label = "Channel 1"
+label = "RGB 1"
 rows = [0, 0]
 columns = [0, 39]
 
 [[zone]]
 id = "channel-2"
-label = "Channel 2"
+label = "RGB 2"
 rows = [1, 1]
 columns = [0, 39]
 
 [[zone]]
 id = "channel-3"
-label = "Channel 3"
+label = "RGB 3"
 rows = [2, 2]
 columns = [0, 39]
