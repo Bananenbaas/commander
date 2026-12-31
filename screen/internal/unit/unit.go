@@ -22,6 +22,7 @@ type Status struct {
 	Connected, Held, ByWindows bool
 	Refusal                    device.Refusal
 	Rev                        int64
+	OnlyReads, TakesOther      bool
 	Read                       Readings
 }
 
@@ -35,6 +36,8 @@ type Readings struct {
 func (s Status) Ready() bool {
 	return s.Connected && !s.Held && s.Refusal.Kind == device.NotRefused
 }
+
+func (s Status) hasProfile() bool { return !s.OnlyReads && (s.Ready() || s.Held || s.TakesOther) }
 
 type Host struct {
 	Add      func(module.Module) error

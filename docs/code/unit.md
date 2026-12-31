@@ -52,6 +52,13 @@ name is in this code, and nothing in `cmd/commander` makes a `unit.Devices` yet.
 - `Status.Read` is what was read from the device: the firmware, the report rate in Hz, and
   the battery. What wasn't read is empty or 0, and `HasBattery` says whether the level
   counts. The window shows none of it while the device isn't ready.
+- `Status.OnlyReads` says that a device whose description says `write` can't be changed
+  now, such as one with firmware that nobody tried. `View` then gives its unit with access
+  `read`, so the window and the loop treat it like any device that only reads. The remembered
+  file keeps `write`. The link has to say it in every status until the device can be changed
+  again. Then it gets its lighting at once.
+- `Status.TakesOther` says that the device said no to the last lighting. The loop goes on choosing
+  the lighting, and sends it as soon as it's another one. The same one isn't sent again.
 - `Status.Rev` is the number of the lighting that the device has, and 0 is none from
   Commander. The numbers only go up while Commander runs, also after the device was off
   or got a new link.
@@ -67,7 +74,9 @@ name is in this code, and nothing in `cmd/commander` makes a `unit.Devices` yet.
 ## Devices
 
 - `Remembered` adds the devices from `layout.LoadUnits`, `Found` adds or replaces one,
-  and `Gone` leaves its row and takes its link. Call them from one goroutine. They hold
+  and `Gone` leaves its row and takes its link. `Lost` does that too, and says why, for a
+  device that can't be used because nothing is left that could talk to it. The reason stays until
+  the next `Found` or `Gone`, also while the device is turned off and on. Call them from one goroutine. They hold
   no lock while they call `Host` or a link.
 - A device that is found again gets its new zones and effects at once. Its name, maker,
   and kind in the lists change at the next start.

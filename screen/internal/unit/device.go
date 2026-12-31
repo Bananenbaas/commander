@@ -31,6 +31,7 @@ type Device struct {
 	mu       sync.Mutex
 	unit     layout.Unit
 	link     Link
+	lost     device.Refusal
 	linkNo   int
 	uses     int
 	hears    int
@@ -90,17 +91,33 @@ func (d *Device) replace(u layout.Unit, l Link) {
 		l = nil
 	}
 	d.hidden.Store(!u.Shown())
-	d.relink(func() { d.unit, d.link = u, l })
+	d.relink(func() { d.unit, d.link, d.lost = u, l, device.Refusal{} })
 }
 
-func (d *Device) gone() { d.relink(func() { d.link = nil }) }
+func (d *Device) gone() { d.relink(func() { d.link, d.lost = nil, device.Refusal{} }) }
+
+func (d *Device) isLost(why device.Refusal) {
+	d.mu.Lock()
+	same := d.link == nil && d.lost == why
+	d.mu.Unlock()
+	if !same {
+		d.relink(func() { d.link, d.lost = nil, why })
+	}
+}
+
+func (d *Device) statusNow() Status {
+	if d.link == nil {
+		return Status{Refusal: d.lost}
+	}
+	return d.status
+}
 
 func (d *Device) relink(change func()) {
 	d.mu.Lock()
 	change()
 	d.linkNo++
 	d.hears, d.status, d.wasApart = 0, Status{}, true
-	drop, report := d.drop, d.report
+	drop, report, status := d.drop, d.report, d.statusNow()
 	if d.runs {
 		report = nil
 	}
@@ -111,7 +128,7 @@ func (d *Device) relink(change func()) {
 	}
 	d.ring()
 	if report != nil {
-		report(Status{})
+		report(status)
 	}
 }
 
@@ -147,7 +164,7 @@ func (d *Device) see(use int, st Status) {
 	if heard {
 		d.status = st
 		d.statuses++
-		d.wasApart = d.wasApart || !st.Ready()
+		d.wasApart = d.wasApart || !st.Ready() || st.OnlyReads
 	}
 	d.mu.Unlock()
 	if heard {
@@ -179,7 +196,7 @@ type now struct {
 func (d *Device) now() now {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return now{d.unit, d.link, d.linkNo, d.status, d.statuses}
+	return now{d.unit, d.link, d.linkNo, d.statusNow(), d.statuses}
 }
 
 func (d *Device) apart() bool {
@@ -190,9 +207,7 @@ func (d *Device) apart() bool {
 	return was
 }
 
-func (n now) hasProfile() bool {
-	return !n.unit.ReadOnly() && (n.status.Ready() || n.status.Held)
-}
+func (n now) hasProfile() bool { return !n.unit.ReadOnly() && n.status.hasProfile() }
 
 type request struct {
 	file  string
@@ -214,7 +229,11 @@ type Instance struct {
 func (i *Instance) View() View {
 	i.d.mu.Lock()
 	defer i.d.mu.Unlock()
-	return View{Unit: i.d.unit, Status: i.d.status, Game: i.game, File: i.file}
+	v := View{Unit: i.d.unit, Status: i.d.statusNow(), Game: i.game, File: i.file}
+	if v.Status.OnlyReads {
+		v.Unit.Access = layout.UnitReads
+	}
+	return v
 }
 
 func (i *Instance) Reload() {

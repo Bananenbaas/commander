@@ -5,6 +5,7 @@ package unit
 import (
 	"sync"
 
+	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/layout"
 )
 
@@ -69,12 +70,21 @@ func (d *Devices) Found(u layout.Unit, l Link) error {
 }
 
 func (d *Devices) Gone(id string) {
-	d.mu.Lock()
-	dev := d.list[id]
-	d.mu.Unlock()
-	if dev != nil {
+	if dev := d.known(id); dev != nil {
 		dev.gone()
 	}
+}
+
+func (d *Devices) Lost(id string, why device.Refusal) {
+	if dev := d.known(id); dev != nil {
+		dev.isLost(why)
+	}
+}
+
+func (d *Devices) known(id string) *Device {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.list[id]
 }
 
 func (d *Devices) device(u layout.Unit) (dev *Device, isNew bool) {

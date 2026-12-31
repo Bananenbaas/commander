@@ -5,6 +5,7 @@ package control
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -52,6 +53,25 @@ func TestADeviceThatOnlyReadsInTheState(t *testing.T) {
 	delete(page, "firmware")
 	delete(page, "reportRate")
 	r.wants("the page while it's away", r.page(readerID), page)
+}
+
+func TestADeviceThatTurnsOutToOnlyReadInTheState(t *testing.T) {
+	r := unitService(t, modernFolder(t, nil))
+	l := r.found(acmeComet(), ready)
+	l.see(unit.Status{Connected: true, OnlyReads: true, Read: unit.Readings{Firmware: "1.5"}})
+	r.until("it only reads", func() bool { return r.page(cometID)["readOnly"] == true })
+	page := map[string]any{"kind": "mouse", "readOnly": true, "firmware": "1.5", "zones": []any{}, "effects": []any{}, "active": "", "profiles": map[string]any{}, "loadError": ""}
+	r.wants("the page", r.page(cometID), page)
+	before := folderFiles(t, r.s.d.Dir)
+	args := argsOf(t, map[string]any{"device": cometID, "profile": "desktop", "lighting": nil})
+	if out, err := r.s.Handle(context.Background(), "saveUnitLighting", []byte(args)); err == nil {
+		t.Errorf("a save was answered with %v", out)
+	}
+	if got := folderFiles(t, r.s.d.Dir); !reflect.DeepEqual(got, before) {
+		t.Error("something was written")
+	}
+	l.see(ready)
+	r.until("it can be changed", func() bool { return r.page(cometID)["readOnly"] == nil })
 }
 
 func TestTheBatteryOfABuiltInDeviceStays(t *testing.T) {

@@ -45,6 +45,7 @@ type loop struct {
 	want               []layout.UnitLight
 
 	have    []layout.UnitLight
+	tried   []layout.UnitLight
 	counted int
 	sentAt  time.Time
 	tryAt   time.Time
@@ -86,7 +87,7 @@ func (l *loop) step() {
 	l.load()
 	l.look()
 	l.choose(n.unit)
-	if n.status.Ready() {
+	if n.status.Ready() || n.status.TakesOther && !reflect.DeepEqual(l.tried, l.want) {
 		l.apply(n)
 	}
 }
@@ -141,7 +142,7 @@ func (l *loop) use(n now) {
 	defer cancel()
 	err := n.link.Use(ctx, func(st Status) { l.d.see(use, st) })
 	if err == nil {
-		l.isUsed, l.useFailed, l.whileUsed, l.have = true, false, whileUsed, nil
+		l.isUsed, l.useFailed, l.whileUsed, l.have, l.tried = true, false, whileUsed, nil, nil
 		return
 	}
 	if whileUsed.Err() == nil && !l.useFailed {
@@ -248,6 +249,7 @@ func (l *loop) apply(n now) {
 	l.tell()
 	ctx, cancel := context.WithTimeout(l.whileUsed, callWait)
 	defer cancel()
+	l.tried = l.want
 	err := n.link.Apply(ctx, l.d.nextRev(), copied(l.want))
 	if err == nil {
 		l.have, l.counted, l.sentAt, l.failure = l.want, n.statuses, time.Now(), ""
