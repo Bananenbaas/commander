@@ -136,6 +136,11 @@ type (
 		Y    uint32   `json:"y"`
 	}
 
+	LightingNow struct {
+		Part  PartName `json:"part"`
+		Zones []string `json:"zones"`
+	}
+
 	LightingWanted struct {
 		Part  PartName     `json:"part"`
 		Zones []ZoneWanted `json:"zones"`
@@ -159,8 +164,9 @@ func (BatteryPart) offered()  {}
 func (DPIPart) offered()      {}
 func (SoftwarePart) offered() {}
 
-func (BatteryNow) now() {}
-func (DPINow) now()     {}
+func (BatteryNow) now()  {}
+func (DPINow) now()      {}
+func (LightingNow) now() {}
 
 func (LightingWanted) wanted() {}
 func (ScreenWanted) wanted()   {}
@@ -179,7 +185,7 @@ var (
 		form[LightingPart](PartLighting), form[ButtonsPart](PartButtons), form[ScreenPart](PartScreen),
 		form[BatteryPart](PartBattery), form[DPIPart](PartDPI), form[SoftwarePart](PartSoftware),
 	}
-	partsNow    = partForms{form[BatteryNow](PartBattery), form[DPINow](PartDPI)}
+	partsNow    = partForms{form[BatteryNow](PartBattery), form[DPINow](PartDPI), form[LightingNow](PartLighting)}
 	partsWanted = partForms{form[LightingWanted](PartLighting), form[ScreenWanted](PartScreen)}
 
 	formsOf = map[reflect.Type]partForms{

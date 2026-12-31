@@ -96,9 +96,10 @@ const (
 	AccessRead  Access = "read"
 	AccessWrite Access = "write"
 
-	KindKeyboard Kind = "keyboard"
-	KindMouse    Kind = "mouse"
-	KindKeypad   Kind = "keypad"
+	KindKeyboard           Kind = "keyboard"
+	KindMouse              Kind = "mouse"
+	KindKeypad             Kind = "keypad"
+	KindLightingController Kind = "lighting_controller"
 
 	ScopeProfile Scope = "profile"
 	ScopeDevice  Scope = "device"
@@ -127,7 +128,7 @@ var (
 	levels      = []Level{LevelError, LevelWarning, LevelInfo, LevelDebug}
 	threads     = []Thread{ThreadReader, ThreadWriter, ThreadRouter, ThreadDevice}
 	accesses    = []Access{AccessRead, AccessWrite}
-	kinds       = []Kind{KindKeyboard, KindMouse, KindKeypad}
+	kinds       = []Kind{KindKeyboard, KindMouse, KindKeypad, KindLightingController}
 	scopes      = []Scope{ScopeProfile, ScopeDevice}
 	effectNames = []EffectName{EffectColor, EffectOff}
 	controls    = []Control{ControlKey}

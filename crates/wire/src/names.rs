@@ -158,6 +158,7 @@ names!(Kind {
     Keyboard = "keyboard",
     Mouse = "mouse",
     Keypad = "keypad",
+    LightingController = "lighting_controller",
 });
 
 names!(Scope {

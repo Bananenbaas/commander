@@ -84,10 +84,11 @@ pub struct PictureSize {
 pub enum PartNow {
     Battery { percent: Percent, charging: bool },
     Dpi { x: u32, y: u32 },
+    Lighting { zones: Vec<String> },
 }
 
 impl PartNow {
-    pub const NAMES: &[&str] = &["battery", "dpi"];
+    pub const NAMES: &[&str] = &["battery", "dpi", "lighting"];
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
