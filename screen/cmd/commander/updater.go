@@ -4,12 +4,13 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"net"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -17,8 +18,8 @@ import (
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/control"
+	"github.com/Bananenbaas/commander/screen/internal/ownfiles"
 	"github.com/Bananenbaas/commander/screen/internal/panics"
-	"github.com/Bananenbaas/commander/screen/internal/plugin"
 	"github.com/Bananenbaas/commander/screen/internal/runlock"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 	"github.com/Bananenbaas/commander/screen/internal/update"
@@ -31,6 +32,9 @@ const (
 	lockRetry  = 250 * time.Millisecond
 	readyWait  = 30 * time.Second
 	endWait    = 10 * time.Second
+	upWait     = time.Minute
+	upLook     = 250 * time.Millisecond
+	filesWait  = 5 * time.Second
 )
 
 var endRetry = 5 * time.Second
@@ -46,8 +50,6 @@ const (
 	tryLaterText   = "Try again later."
 )
 
-var errNotChecked = errors.New("it is not the file that was checked")
-
 var errUpdateBusy = errors.New(busyText)
 
 type installError struct {
@@ -58,18 +60,24 @@ type installError struct {
 func (e *installError) Error() string { return e.text }
 func (e *installError) Unwrap() error { return e.err }
 
+type starter func(exe string, args []string, image *os.File) (over <-chan string, err error)
+
 type updater struct {
 	deviceSettingsChanged func()
 	releases              func(context.Context) ([]update.Release, error)
-	download              func(context.Context, update.Release, string) ([sha256.Size]byte, error)
+	download              func(context.Context, update.Release, string) (update.Downloaded, error)
+	second                func(ctx context.Context, tag string, sums []byte)
 	confirm               func(text string) bool
 	notify                func(title, text string, onClick func())
 	logf                  func(string, ...any)
-	start                 func(exe string, args []string) error
+	start                 starter
 	launch                func(exe string, args []string) (*newCommander, error)
 	stop                  func()
-	appsList              func(tag string) (ok bool, err error)
 	files                 updateFiles
+	disk                  *ownfiles.Disk
+	unlock                func() error
+	hasLetGo              bool
+	upWait, upLook        time.Duration
 
 	current, exe, dir string
 
@@ -287,10 +295,24 @@ func (u *updater) install(ctx context.Context, rel update.Release) (restart func
 		return fail("Commander can't update itself because it can't save files in this folder. "+
 			"Move Commander to a folder where you can save files, and start it from there.", err)
 	}
-	newFile, oldFile, failed := u.files.reserve(u.exe)
+	unlock, err := ownfiles.Lock(filepath.Dir(u.exe), 0)
+	if errors.Is(err, ownfiles.ErrLocked) {
+		return fail(busyText, err)
+	}
+	if err != nil {
+		return fail(updateReason(err), err)
+	}
+	defer func() {
+		if !installed {
+			unlock()
+		}
+	}()
+	disk := ownfiles.NewDisk(u.exe, u.logf)
+	made, failed := u.files.reserve(disk)
 	if failed != nil {
 		return fail(failed.text, failed.err)
 	}
+	newFile := made.New
 	ours := true
 	defer func() {
 		if !installed {
@@ -298,10 +320,24 @@ func (u *updater) install(ctx context.Context, rel update.Release) (restart func
 		}
 	}()
 	u.logf("downloading Commander %s", rel.Tag)
-	sum, err := u.download(ctx, rel, newFile)
+	got, err := u.download(ctx, rel, newFile)
 	if err != nil {
 		ours = !errors.Is(err, fs.ErrExist)
 		return fail(updateReason(err), err)
+	}
+	sum := hex.EncodeToString(got.Sum[:])
+	held, err := disk.Hold(newFile, sum)
+	if err != nil {
+		ours = !ownfiles.IsOther(err)
+		return fail(updateReason(err), err)
+	}
+	defer func() {
+		if !installed {
+			held.Close()
+		}
+	}()
+	if u.second != nil {
+		u.second(ctx, rel.Tag, got.Sums)
 	}
 	u.swapMu.Lock()
 	if err := ctx.Err(); err != nil {
@@ -309,12 +345,16 @@ func (u *updater) install(ctx context.Context, rel update.Release) (restart func
 		err = fmt.Errorf("canceled, Commander is ending: %w", err)
 		return fail(updateReason(err), err)
 	}
-	undo, err := swapIn(u.exe, newFile, oldFile)
+	err = disk.Swap(ownfiles.Journal{
+		From: u.current, To: rel.Tag, NewSum: sum, OldSum: made.OldSum,
+		Old: filepath.Base(made.Old), New: filepath.Base(newFile),
+	}, held)
 	if err != nil {
 		u.swapMu.Unlock()
 		return fail(updateReason(err), err)
 	}
 	installed = true
+	u.disk, u.unlock = disk, unlock
 	u.mu.Lock()
 	u.offer, u.hasOff = update.Release{}, false
 	cleared := u.onOffer
@@ -323,48 +363,75 @@ func (u *updater) install(ctx context.Context, rel update.Release) (restart func
 	if cleared != nil {
 		cleared()
 	}
-	u.logf("Commander %s is in place; the old program is kept as %s", rel.Tag, oldFile)
-	return func() error { return u.restartWith(undo, rel.Tag, sum) }, nil
+	u.logf("Commander %s is in place; the old program is kept as %s", rel.Tag, made.Old)
+	return u.startNew, nil
 }
 
-func (u *updater) startChecked(sum [sha256.Size]byte, args []string) error {
-	f, err := plugin.OpenHeld(u.exe)
-	if err != nil {
-		return err
+func (u *updater) release() {
+	if u.unlock == nil {
+		return
 	}
-	defer f.Close()
-	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
-		return err
+	if err := u.unlock(); err != nil {
+		u.logf("letting go of the files of the update: %v", err)
 	}
-	if [sha256.Size]byte(h.Sum(nil)) != sum {
-		return errNotChecked
-	}
-	return u.start(u.exe, args)
+	u.unlock = nil
 }
 
-func (u *updater) restartWith(undo func() error, tag string, sum [sha256.Size]byte) error {
-	err := u.startChecked(sum, []string{u.dir, "--updated-from", u.current})
+func (u *updater) startNew() error {
+	u.release()
+	over, err := u.start(u.exe, []string{u.dir, updatedFlag, u.current}, u.disk.InPlace())
+	u.disk.LetGo()
+	switch {
+	case err != nil:
+		err = fmt.Errorf("starting the new Commander: %w", err)
+	case !u.hasLetGo:
+		return nil
+	default:
+		err = u.watch(over)
+	}
 	if err == nil {
-		if u.appsList != nil {
-			if ok, err := u.appsList(tag); err != nil {
-				u.logf("the apps list still shows the old version: %v", err)
-			} else if ok {
-				u.logf("the apps list shows %s", tag)
-			}
-		}
 		return nil
 	}
-	err = fmt.Errorf("starting the new Commander: %w", err)
-	if uerr := undo(); uerr != nil {
-		return errors.Join(err, uerr)
+	return u.goBack(err)
+}
+
+func (u *updater) watch(over <-chan string) error {
+	limit := time.NewTimer(u.upWait)
+	defer limit.Stop()
+	look := time.NewTicker(u.upLook)
+	defer look.Stop()
+	for u.disk.IsPending() {
+		select {
+		case how := <-over:
+			if u.disk.IsPending() {
+				return fmt.Errorf("the new Commander ended before it was up: %s", how)
+			}
+		case <-limit.C:
+			u.logf("the new Commander isn't up after %v: this one ends, and the next start decides", u.upWait)
+			return nil
+		case <-look.C:
+		}
 	}
-	if serr := u.start(u.exe, []string{u.dir}); serr != nil {
+	return nil
+}
+
+func (u *updater) goBack(err error) error {
+	unlock, lerr := ownfiles.Lock(filepath.Dir(u.exe), filesWait)
+	if lerr != nil {
+		return errors.Join(err, lerr)
+	}
+	u.unlock = unlock
+	_, then, rerr := u.disk.Run(ownfiles.Died, ownfiles.Left{})
+	defer u.disk.LetGo()
+	u.release()
+	if then != ownfiles.StartOld {
+		return errors.Join(err, rerr, errors.New("the old Commander wasn't put back"))
+	}
+	if _, serr := u.start(u.exe, []string{u.dir}, u.disk.InPlace()); serr != nil {
 		return errors.Join(err, fmt.Errorf("starting the old Commander again: %w", serr))
 	}
 	return fmt.Errorf("%w; the old version of Commander was restored and started", err)
 }
-
 func (u *updater) installOffer(ctx context.Context) error {
 	rel, ok := u.offered()
 	if !ok {

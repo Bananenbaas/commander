@@ -65,7 +65,7 @@ func TestTheBasilisk(t *testing.T) {
 	b := razerBench(t)
 	waited := time.Duration(0)
 	b.sys.Sleep = func(d time.Duration) { waited += d }
-	b.press("1", "").press(zoneKeys...).press(zoneKeys...).press(zoneKeys...).press("n", "")
+	b.press("1", "").press(zoneKeys...).press(zoneKeys...).press(zoneKeys...).press("n", "n", "")
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}
@@ -86,7 +86,7 @@ func TestTheBasiliskWithoutReportNumbers(t *testing.T) {
 	b.cs[1].InputLen = 0
 	b.cs[1].Caps = nil
 	reads := b.reads(razerAnswers)
-	b.press("1", "").press(zoneKeys...).press(zoneKeys...).press(zoneKeys...).press("n", "")
+	b.press("1", "").press(zoneKeys...).press(zoneKeys...).press(zoneKeys...).press("n", "n", "")
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}
@@ -103,25 +103,25 @@ func TestTheBasiliskWithoutReportNumbers(t *testing.T) {
 func TestTheBasilisksAnswersAreInTheReport(t *testing.T) {
 	b := razerBench(t)
 	b.setup = func(f *Fake) {
-		f.reads[0].Example = filled(t, 91, "00 02 1f 00 00 00 02 00 81 01 04")
-		f.reads[1].Example = filled(t, 91, "00 02 1f 00 00 00 02 00 84 03 00")
-		f.reads[3].Example = filled(t, 91, "00 02 1f 00 00 00 07 04 85 00 06 40 03 20")
-		f.reads[5].Example = filled(t, 91, "00 05 1f 00 00 00 03 0f 84 01 00")
-		f.reads[6].Example = filled(t, 91, "00 02 1f 00 00 00 03 0f 84 01 01 00")
-		f.reads[7].Example = filled(t, 91, "00 02 1f 00 00 00 02 00 81")
+		f.reads[0].Example = summed(t, "00 02 1f 00 00 00 02 00 81 01 04")
+		f.reads[1].Example = summed(t, "00 02 1f 00 00 00 02 00 84 03 00")
+		f.reads[3].Example = summed(t, "00 02 1f 00 00 00 07 04 85 00 06 40 03 20")
+		f.reads[5].Example = summed(t, "00 05 1f 00 00 00 03 0f 84 01 00")
+		f.reads[6].Example = summed(t, "00 02 1f 00 00 00 03 0f 84 01 01 00")
+		f.reads[7].Example = summed(t, "00 02 1f 00 00 00 02 00 81")
 		for i := range f.reads[8:] {
-			f.reads[8+i].Example = filled(t, 91, "00 05 1f 00 00 00 26 0f 03")
+			f.reads[8+i].Example = summed(t, "00 05 1f 00 00 00 26 0f 03")
 		}
 	}
-	b.press("1", "", "n", "n", "n", "n", "")
+	b.press("1", "", "n", "n", "n", "n", "n", "")
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}
 	wants(t, "report", b.report.String(),
 		"Version 1.4\n", "Device mode 03 00\n", "DPI 1600 by 800\n",
-		"Not the expected answer: the device says: not supported\n",
-		"read feature report 00 05 1f 00 00 00 03 0f 84 01", "read feature report 00 02 1f 00 00 00 02 00 81",
-		"Not the expected answer: it belongs to another command\n",
+		"Not the expected answer: feature report of 91 bytes left out, because the device says: not supported\n",
+		"read feature report 00 02 1f 00 00 00 02 00 81 01 04",
+		"Not the expected answer: feature report of 91 bytes left out, because it belongs to another command\n",
 		"Stored brightness of LED 01: 0 of 255\n",
 		"  the logo: "+textNoneTyped+"\n",
 		"  the scroll wheel: "+textNoneTyped+" (stored brightness of LED 01: 0 of 255)\n",
@@ -131,7 +131,7 @@ func TestTheBasilisksAnswersAreInTheReport(t *testing.T) {
 func TestTheBasiliskGoesOnWithoutAnswers(t *testing.T) {
 	b := razerBench(t)
 	b.setup = func(f *Fake) { f.OnGet = func([]byte) error { return fmt.Errorf("no answer") } }
-	b.press("1", "").press(zoneKeys...).press("n", "n", "n", "")
+	b.press("1", "").press(zoneKeys...).press("n", "n", "n", "n", "")
 	if code := b.run(); code != 0 || b.opened != 1 {
 		t.Fatalf("code %d, opened %d times\n%s", code, b.opened, b.out.String())
 	}

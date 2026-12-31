@@ -151,14 +151,6 @@ date = "2026-12-24"
 
 [[exception]]
 rule = 3
-place = "internal/gui/web/app.js"
-what = "lines"
-number = 2200
-reason = "Not split yet; the window is split page by page, after the check in a real browser is there. Raised from 4050 to 4100: It came with the code of 0.3.0-beta.3"
-date = "2026-12-24"
-
-[[exception]]
-rule = 3
 place = "internal/gui/web/defaults.js"
 what = "function createDefaults"
 number = 350
@@ -260,6 +252,22 @@ what = "lines"
 number = 1700
 reason = "Not split yet; it follows the split of app.js. Raised from 1650 to 1700: It came with the code of 0.3.0-beta.3"
 date = "2026-12-24"
+
+[[exception]]
+rule = 3
+place = "internal/gui/web/work.js"
+what = "function create"
+number = 650
+reason = "The work dialog moved from app.js in one piece so its timers and state could be checked together."
+date = "2026-12-30"
+
+[[exception]]
+rule = 3
+place = "internal/gui/web/work.js"
+what = "lines"
+number = 650
+reason = "The work dialog moved from app.js in one piece so its timers and state could be checked together."
+date = "2026-12-30"
 
 [[exception]]
 rule = 3
@@ -687,17 +695,9 @@ date = "2026-12-24"
 
 [[exception]]
 rule = 4
-place = "internal/gui/web/app.js"
-what = "device g703"
-number = 15
-reason = "The window still knows the devices it was built for; it moves to the device's page in the split. Raised from 13 to 15: It came with the code of 0.3.0-beta.3"
-date = "2026-12-24"
-
-[[exception]]
-rule = 4
-place = "internal/gui/web/app.js"
+place = "internal/gui/web/pages.js"
 what = "device kb7"
-number = 39
+number = 4
 reason = "The window still knows the devices it was built for; it moves to the device's page in the split. Raised from 54 to 61: It came with the code of 0.3.0-beta.3"
 date = "2026-12-24"
 
@@ -810,6 +810,14 @@ rule = 4
 place = "internal/gui/web/wording.js"
 what = "device kb7"
 number = 1
+reason = "The window still knows the devices it was built for; it moves to the device's page in the split. Raised from 54 to 61: It came with the code of 0.3.0-beta.3"
+date = "2026-12-24"
+
+[[exception]]
+rule = 4
+place = "internal/gui/web/work.js"
+what = "device kb7"
+number = 11
 reason = "The window still knows the devices it was built for; it moves to the device's page in the split. Raised from 54 to 61: It came with the code of 0.3.0-beta.3"
 date = "2026-12-24"
 

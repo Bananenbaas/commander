@@ -120,6 +120,8 @@ func (p *play) takes(deeds []deed) {
 			text = "now " + string(d.now.Phase)
 		case tellStatus:
 			text = "device " + string(d.s.State)
+		case tellListed:
+			text = fmt.Sprintf("listed in %d: %v", d.run, d.err)
 		}
 		if text != "" {
 			p.did = append(p.did, text)
@@ -228,7 +230,7 @@ func (p *play) letsGo(of Use, wait time.Duration) caller {
 func (p *play) asksUse(unit Unit) caller {
 	p.Helper()
 	who := make(caller, 1)
-	p.happens(useAsked{who, unit, &Instance{}})
+	p.happens(useAsked{who, Place{int(p.run), unit}, &Instance{}})
 	return who
 }
 

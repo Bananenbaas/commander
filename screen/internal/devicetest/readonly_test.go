@@ -44,6 +44,8 @@ func (d *readDevice) GetFeature(b []byte) error {
 	return nil
 }
 
+func (d *readDevice) GetFeatureCount(b []byte) (int, error) { return len(b), d.GetFeature(b) }
+
 func (d *readDevice) Read(time.Duration) ([]byte, error) {
 	if d.answer == nil {
 		return nil, device.ErrTimeout
@@ -100,7 +102,7 @@ func TestAKrakenIsReadAtTheLengthWindowsLists(t *testing.T) {
 		wantSent(t, (*all)[0].sent, length, "10 01", "74 01", "30 01")
 		wants(t, "screen", b.out.String(), fmt.Sprintf("(1e71:%04x): read only\n", product), textNoSteps, "Reading the NZXT Kraken Elite", "The report now has the information from the NZXT Kraken Elite")
 		wants(t, "report", b.report.String(),
-			"\nKraken requests (", "output report 74 01 answer 75 01 .. ..",
+			"\nKraken requests (", "output report 74 01 answer 75 01 + 13 bytes left out + 1f 02 34 08 3c 00 00 00 84 03 28 + ",
 			"  status (74 01): liquid 31.2 \u00b0C, pump 2100 rpm at 60 %, fan 900 rpm at 40 %\n", "  serial number: not read\n")
 		if strings.Contains(b.report.String(), "53") {
 			t.Error("the report has a byte of the serial number")
@@ -194,7 +196,7 @@ func TestAPathInAnErrorStaysOutOfTheReport(t *testing.T) {
 	b.sys.Access.OpenHIDPP = func(uint16, uint16) (hidpp.Transport, error) { return nil, err }
 	b.sys.Access.OpenFeature = func(device.HIDCollection) (deviceread.FeatureTransport, error) { return nil, err }
 	b.sys.Access.OpenReports = func(device.HIDCollection) (deviceread.ReportTransport, error) { return nil, err }
-	b.press("all", "", "n", "")
+	b.press("all", "", "s", "s", "s", "s", "n", "")
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}

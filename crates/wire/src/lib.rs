@@ -18,7 +18,7 @@ mod units;
 pub use answers::{Alive, Down, Saved, Welcome};
 pub use base64::Bytes;
 pub use events::{
-    Event, Fault, Found, Health, Log, Press, Progress, Reason, Report, Status, Subject,
+    Event, Fault, Found, Health, Log, Press, Progress, Reason, Report, Software, Status, Subject,
 };
 pub use limits::{Pace, WITHIN};
 pub use lines::{End, Line, Lines};

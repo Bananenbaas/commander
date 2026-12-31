@@ -16,6 +16,24 @@ func kb7Refused(st supervisor.State) bool {
 	return st.Phase == supervisor.Running && st.Run.Refusal.Kind != device.NotRefused
 }
 
+type deviceInfo struct {
+	ID         string       `json:"id"`
+	Name       string       `json:"name"`
+	Known      bool         `json:"known"`
+	Connected  bool         `json:"connected"`
+	Renamed    bool         `json:"renamed,omitempty"`
+	Status     string       `json:"status,omitempty"`
+	Tone       string       `json:"tone,omitempty"`
+	Held       bool         `json:"held,omitempty"`
+	HeldLines  []string     `json:"heldLines,omitempty"`
+	HeldHelp   *module.Help `json:"heldHelp,omitempty"`
+	Refused    []string     `json:"refused,omitempty"`
+	Unanswered bool         `json:"unanswered,omitempty"`
+	Failed     bool         `json:"failed,omitempty"`
+	Missing    string       `json:"missing,omitempty"`
+	Battery    string       `json:"battery,omitempty"`
+}
+
 func (e *deviceInfo) refuse(n module.DeviceName, r device.Refusal) {
 	switch r.Kind {
 	case device.NotRefused:

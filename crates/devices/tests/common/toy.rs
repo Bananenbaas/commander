@@ -119,6 +119,7 @@ impl Plugged for Toy {
         Found {
             key: "toy".into(),
             family: "toy".into(),
+            maker: "Toys".into(),
             name: "Toy".into(),
             kind: Kind::Keypad,
             usb: "0fd9:006c".into(),

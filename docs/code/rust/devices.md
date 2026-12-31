@@ -179,7 +179,9 @@ the same name. The tests give Razer made-up models that way.
 - The exit code is 0 after `stop` or when stdin closed, otherwise 1. At the end the
   devices get 0.8 s and the writer 1 s. A thread that hangs doesn't keep the program
   alive.
-- The version is `COMMANDER_DEVICES_VERSION` at the build, otherwise `dev`.
+- The version is `COMMANDER_DEVICES_VERSION` at the build, otherwise `dev`. The
+  script of the release sets it; see "The second program in a release" in
+  [`DEVELOPMENT.md`](../../DEVELOPMENT.md).
 - The clock of the program is read once a second, and ten times a second while something
   waits. A gap of 10 s counts as a wake.
 - `health` isn't sent yet.
@@ -207,7 +209,10 @@ the same name. The tests give Razer made-up models that way.
   `--echo`. A line on stdin that starts with `pretend` is for the computer and not for the program:
   `plugged_in` or `unplugged` with a name, `hangs` or `goes_on` with a name,
   `maker_software_starts`, `maker_software_ends`, and `later` with a number of seconds. It
-  counts when it is read, so wait for an answer before it. Each packet comes on stderr,
+  counts when it is read, so wait for an answer before it. With `--follow` and a text file each
+  finished line in that file is one too, without the word `pretend`. It counts within a moment, also when
+  the file isn't there yet. A word that it doesn't know is said on stderr and ends nothing. Like with a real
+  USB port, `plugged_in` is seen only at the next list. Each packet comes on stderr,
   such as `sent keyboard 00 00 ff ...`. Commander's own tests that start a program need this
   one and not the real one.
 - `tests/chance.rs` does 70 things in a random order, for 8 seeds. With
@@ -266,6 +271,10 @@ pressing keys, and no function that starts a program or changes files.
 - The full list, `imports.txt`, is for the `gnu` build. The `msvc` build has other
   functions of its own C library, so it is only checked for libraries and for what
   may never be there.
+- The build for `msvc` has the C library linked in (`crt-static` in
+  `.cargo/config.toml`), so `vcruntime140.dll` isn't needed. A clean Windows doesn't
+  have it. The list in `imports.rs` still allows it; the script of the release
+  doesn't.
 - `CreateFileW` is on the list because Rust reads the program's own file to
   describe a panic, and because it opens a device. Writing to stdout is the same
   function as writing to a file. So this can't show that nothing is written.

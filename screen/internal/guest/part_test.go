@@ -191,6 +191,12 @@ func (b *bench) start(child.Options) (*process, error) {
 	}, nil
 }
 
+func (b *bench) at(unit Unit) Place {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return Place{len(b.starts), unit}
+}
+
 func (b *bench) next() *fakeRun {
 	b.Helper()
 	synctest.Wait()
@@ -222,13 +228,13 @@ func (b *bench) nextReady() *fakeRun {
 func (b *bench) nextUsed() *fakeRun {
 	b.Helper()
 	r := b.nextReady()
-	if _, err := b.p.Use("u4", nil); codeIn(err) != CodeNotConnected {
+	if _, err := b.p.Use(b.at("u4"), nil); codeIn(err) != CodeNotConnected {
 		b.Errorf("used before it was found: %v", err)
 	}
 	r.says(foundLine("u4", "a"))
 	synctest.Wait()
 	used := make(chan error, 1)
-	go func() { _, err := b.p.Use("u4", nil); used <- err }()
+	go func() { _, err := b.p.Use(b.at("u4"), nil); used <- err }()
 	r.hears()
 	r.says(`{"id":2,"result":{}}`)
 	r.says(statusLine("u4", 1, 2, StateReady))

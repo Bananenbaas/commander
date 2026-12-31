@@ -101,7 +101,7 @@ func TestManyCallersAtOnceAndARealProgram(t *testing.T) {
 	var passed atomic.Int64
 	found := make(chan bool, 1000)
 	p := New(Options{
-		Path: path, SHA256: sum, Version: "v0.4.0", args: []string{"busy"},
+		Path: path, SHA256: sum, Version: "v0.4.0", Args: []string{"busy"},
 		Press: func(_ Use, p Press) {
 			order++
 			passed.Add(1)
@@ -112,7 +112,7 @@ func TestManyCallersAtOnceAndARealProgram(t *testing.T) {
 			clear(keys)
 		},
 		Event: func(e Event) {
-			if e.Name == "found" {
+			if e.Name == EventFound {
 				found <- true
 			}
 		},
@@ -128,7 +128,7 @@ func TestManyCallersAtOnceAndARealProgram(t *testing.T) {
 	}
 	for _, does := range []func(){
 		func() {
-			i, err := p.Use("u1", func(s Status) { p.Now() })
+			i, err := p.Use(Place{1, "u1"}, func(s Status) { p.Now() })
 			if err != nil {
 				return
 			}
@@ -164,7 +164,7 @@ func TestManyCallersAtOnceAndARealProgram(t *testing.T) {
 	if passed.Load() == 0 {
 		t.Error("no press got through")
 	}
-	if p.Use("u1", nil); p.Stop(WhyQuit, 0) != true {
+	if p.Use(Place{1, "u1"}, nil); p.Stop(WhyQuit, 0) != true {
 		t.Error("after the close a stop says no")
 	}
 }

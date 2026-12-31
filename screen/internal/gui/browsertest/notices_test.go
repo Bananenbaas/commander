@@ -209,3 +209,72 @@ func TestOneNoticeAtATime(t *testing.T) {
 		t.Errorf("the notices on another tab: %q", got)
 	}
 }
+
+func TestNoticeAnsweredAfterWork(t *testing.T) {
+	p := open(t, screen{state: "changed, old error"})
+	p.next("putProfilesBack", object{"wait": true})
+	p.fromNow()
+	p.click(keyed(restore))
+	p.click(keyed(keep))
+	p.become("changed, applying")
+	p.forward(time.Second)
+	p.become("changed, old error")
+	p.busy("while the call waits", restore, keep)
+	p.release("putProfilesBack", 1)
+	p.busy("until the wait ends", restore, keep)
+	p.forward(16 * time.Second)
+	p.dialog("after work before the answer", "Could not restore the Commander settings. Could not reload the configuration. Commander is still using the previous one."+replug)
+	p.busy("after the answer")
+	same(t, "the only choice", p.asked("putProfilesBack", "keepAsIs"), []string{`putProfilesBack {"device":"kb7"}`})
+}
+
+func TestChoiceWhileAnotherPageShows(t *testing.T) {
+	p := open(t, screen{state: "changed"})
+	p.click(keyed(restore))
+	p.forward(time.Second)
+	p.visitTab("updates", "")
+	p.become("changed, new error")
+	p.forward(time.Second)
+	p.dialog("on Updates", "")
+	p.visitTab("kb7", "")
+	p.dialog("on the KB7 again", "Could not restore the Commander settings. The KB7 isn't responding."+replug)
+	p.press("Escape", 0)
+	p.become("changed, new error")
+	p.dialog("after the same state", "")
+	p.notices("after Escape", changedNotice)
+}
+
+func TestOwedSaveAnsweredWhileAway(t *testing.T) {
+	p := open(t, screen{state: "owed"})
+	p.next("saveToKB7", object{"wait": true, "file": "save.failed"})
+	p.click(keyed(owedAgain))
+	p.visitTab("updates", "")
+	p.release("saveToKB7", 1)
+	p.dialog("on Updates", "")
+	p.visitTab("kb7", "")
+	p.notices("after coming back", owedNotice+" / Could not save to the KB7. The drive is full.")
+	p.click(keyed(owedAgain))
+	p.forward(time.Second)
+	p.notices("while waiting again", owedNotice)
+	p.busy("while waiting again", owedAgain)
+	p.become("changed")
+	p.notices("once the profiles have changed", changedNotice)
+	p.become("owed")
+	p.busy("when the save is owed again")
+	p.notices("when the save is owed again", owedNotice)
+}
+
+func TestOwedSaveAfterAnEarlyState(t *testing.T) {
+	p := open(t, screen{state: "owed"})
+	p.next("saveToKB7", object{"wait": true})
+	p.click(keyed(owedAgain))
+	p.become("saved")
+	p.notices("before the answer")
+	p.release("saveToKB7", 1)
+	p.become("owed")
+	p.busy("after the answer", owedAgain)
+	p.become("changed")
+	p.become("owed")
+	p.busy("after the next change")
+	p.notices("after the next change", owedNotice)
+}

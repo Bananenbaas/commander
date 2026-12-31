@@ -64,6 +64,8 @@ type judge struct {
 	failed   bool
 	blocked  bool
 	bound    map[*Instance]*judgedUse
+	lists    int
+	untold   int
 	expects  *Press
 	mustLet  Unit
 	letAll   bool
@@ -105,9 +107,9 @@ func newJudge() judge {
 }
 
 func (j *judge) newRun() {
-	bound := j.bound
+	bound, lists := j.bound, j.lists
 	*j = newJudge()
-	j.bound = bound
+	j.bound, j.lists = bound, lists
 }
 
 func (j *judge) protects(answers bool) time.Time {
@@ -394,8 +396,9 @@ func (w *world) judgeEvent(e Event) {
 	}
 	u := j.units[e.Unit]
 	if u == nil {
-		if e.Name == "found" {
+		if e.Name == EventFound {
 			j.units[e.Unit] = &judgedUnit{n: e.N, down: map[Key]bool{}}
+			j.untold++
 		}
 		return
 	}
@@ -422,6 +425,7 @@ func (w *world) judgeEvent(e Event) {
 	case Nothing:
 		u.open, u.left, j.mustLet = false, true, e.Unit
 		u.isNew = true
+		j.untold++
 	case Press:
 		if u.open {
 			j.expects = &data
@@ -473,6 +477,31 @@ func (w *world) judgeDeed(d deed) {
 		w.judgeStatus(d)
 	case answerTo:
 		w.judgeAnswer(d)
+	case tellEvent:
+		w.judgeTold(d.e)
+	case tellListed:
+		w.judgeListed(d)
+	}
+}
+
+func (w *world) judgeTold(e Event) {
+	if e.Place() != (Place{int(w.runs), e.Unit}) {
+		w.finds("%s of %s says that it is from %+v, and this is program %d", e.Name, e.Unit, e.Place(), w.runs)
+	}
+	if e.Name == EventFound || e.Name == EventGone {
+		w.j.untold = max(w.j.untold-1, 0)
+	}
+}
+
+func (w *world) judgeListed(d tellListed) {
+	if w.j.lists--; w.j.lists < 0 {
+		w.finds("a list is told that nobody asked for, or twice")
+	}
+	if d.run != int(w.runs) {
+		w.finds("the list is from program %d, and this is %d", d.run, w.runs)
+	}
+	if d.err == nil && w.j.untold > 0 {
+		w.finds("the list is told before %d devices that came or went", w.j.untold)
 	}
 }
 
@@ -527,6 +556,10 @@ func (w *world) judgeWrite(d writeLine) {
 		r.id = m.id
 	}
 	switch m.name {
+	case "use":
+		if r := w.asks[a.who]; r != nil && r.what.(useAsked).at.Run != int(w.runs) {
+			w.finds("a use of an earlier program is written")
+		}
 	case "save":
 		if j.stopped || j.faulted || w.life != module.Running {
 			w.finds("a save is written after the stop began, or after a fault")
@@ -680,7 +713,7 @@ func (w *world) judgeAnswer(d answerTo) {
 			return
 		}
 		if u := w.j.bound[a.to]; u != nil && !errors.Is(d.err, errEnded) && isOpen(u.of, u.run) {
-			w.finds("%s can't be used, and it is open: %v", a.unit, d.err)
+			w.finds("%s can't be used, and it is open: %v", a.at.Unit, d.err)
 		}
 	}
 }

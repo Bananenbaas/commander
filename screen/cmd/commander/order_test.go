@@ -20,14 +20,14 @@ var orderSteps = strings.Fields(`
 	runService os.Executable portableStart parseStart setupMain appdata.SetPortable windowMain startenv.Restore
 	appdata.OpenLog boxLogOK.Store panics.SetLog switchMarked messageBox takeOverSettings startLogSettings
 	pcinfo.Board newRegistry appdata.LoadFollow gameswitch.New
-	startUnlessSwitching newWithRetry supervisor.New sup.Dir plugin.New savedUpdateFiles.clean record.atStart
+	startUnlessSwitching newWithRetry supervisor.New sup.Dir plugin.New own.start own.startOld own.notStarted record.atStart
 	icon.TrayICO sup.Close sup.End context.WithCancel newUpdater appdata.LoadBatteryTray appdata.LoadBatteryOwnIcon
 	newBatteryTray controlDeps control.New upd.setOnOffer reg.Start bat.setState bat.setLevels
 	reg.OnSwitch reg.OnRename plugins.Start newWindowServer windowOpen.Store tray.Run
 	win.stop reg.Stop close record.atReady reportReady win.ctl.open bat.attach reader.Run
 	tr.SetFailed tr.SetAlert tr.Balloon tr.BalloonAction svc.SetState
 	reader.Changed reg.DevicesChanged svc.DevicesChanged reg.Values svc.PluginsChanged svc.BatteryChanged svc.ModulesChanged
-	savedUpdateFiles.removeEnding scheduleChecks deviceUpdates.Schedule pluginUpdates.Run sup.Serve sessionEnd.Store sup.Stop
+	newSecondFile second.Keep own.settle own.ended second.Tidy second.ByItself scheduleChecks deviceUpdates.Schedule pluginUpdates.Run sup.Serve sessionEnd.Store sup.Stop
 	plugins.Close updCancel upd.waitSwap cancel upd.pendingRestart restart recover os.Exit`)
 
 type orderFrame struct {
@@ -358,7 +358,12 @@ startenv.Restore
 appdata.OpenLog
 boxLogOK.Store
 panics.SetLog
+own.start
+own.startOld
+return 0
+	deferred logw.Close
 switchMarked
+own.notStarted
 return 0
 	deferred logw.Close
 messageBox
@@ -399,6 +404,7 @@ func {
 	newWithRetry
 }
 startUnlessSwitching
+own.notStarted
 return 0
 	deferred logw.Close
 messageBox
@@ -414,7 +420,6 @@ OnValues {
 	reg.Values
 }
 plugin.New
-savedUpdateFiles.clean
 record.atStart
 icon.TrayICO
 icon.TrayICO
@@ -430,6 +435,7 @@ func {
 	tr.BalloonAction
 }
 newUpdater
+newSecondFile
 appdata.LoadBatteryTray
 appdata.LoadBatteryOwnIcon
 newBatteryTray
@@ -489,10 +495,13 @@ go {
 	reader.Run
 }
 tr.Balloon
-go {
-	savedUpdateFiles.removeEnding
-}
 tr.Balloon
+go {
+	second.Keep
+	own.settle
+	second.Tidy
+	second.ByItself
+}
 go {
 	scheduleChecks
 }
@@ -527,6 +536,7 @@ case {
 	sup.Stop
 	wait for served
 }
+own.ended
 win.stop
 reg.Stop
 plugins.Close

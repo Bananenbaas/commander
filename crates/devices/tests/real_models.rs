@@ -7,6 +7,7 @@ mod common;
 use common::bench::Bench;
 use common::code;
 use family_razer::{Group, descriptions};
+use hid::of_the_maker;
 use serde_json::{Value, json};
 use sim::razer::with_collection;
 
@@ -24,9 +25,11 @@ fn fits_the_window(found: &Value) {
     };
     let few = |list: &Value| list.as_array().unwrap().len() <= 32;
     assert!(found["key"].as_str().unwrap().contains('-'), "{found}");
-    for key in ["key", "name", "family", "kind", "software"] {
+    for key in ["key", "name", "maker", "family", "kind"] {
         assert!(short(&found[key]), "{key} in {found}");
     }
+    assert!(short(&found["software"]["name"]), "{found}");
+    assert!(found["software"]["stays"].is_boolean(), "{found}");
     assert!(few(&found["parts"]), "{found}");
     for part in found["parts"].as_array().unwrap() {
         assert!(few(&part["zones"]) && few(&part["effects"]), "{found}");
@@ -49,6 +52,8 @@ fn every_real_model_works_as_its_file_says() {
             let found = &bench.found()["data"];
             fits_the_window(found);
             assert_eq!(found["key"], model.id);
+            assert_eq!(found["maker"], model.maker);
+            assert_eq!(found["software"]["name"], of_the_maker(model.software).name);
             assert_eq!(found["access"], if gets { "write" } else { "read" });
             let ids: Vec<&str> = model.zones.iter().map(|zone| zone.id.as_str()).collect();
             let zones = found["parts"][0]["zones"].as_array();

@@ -29,7 +29,7 @@ func (b *bench) using(r *fakeRun, unit Unit, answer string) *usedDevice {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		d.i, d.err = b.p.Use(unit, func(s Status) { d.told = append(d.told, s.State) })
+		d.i, d.err = b.p.Use(b.at(unit), func(s Status) { d.told = append(d.told, s.State) })
 	}()
 	got := r.hearsCall()
 	if got.name != "use" || got.of.Unit != unit {
@@ -116,7 +116,7 @@ func TestADeviceIsTakenAndLetGo(t *testing.T) {
 func (b *bench) usingWith(r *fakeRun, unit Unit, report func(Status)) *Instance {
 	b.Helper()
 	used := make(chan *Instance, 1)
-	go func() { i, _ := b.p.Use(unit, report); used <- i }()
+	go func() { i, _ := b.p.Use(b.at(unit), report); used <- i }()
 	r.answers(b.T, "use", done)
 	return <-used
 }
@@ -223,7 +223,7 @@ func TestAReleaseThatFindsNoRoomIsAskedAgain(t *testing.T) {
 
 func TestADeviceIsUsedOnce(t *testing.T) {
 	inUse(t, func(b *bench, r *fakeRun, d *usedDevice) {
-		if i, err := b.p.Use("u4", nil); i != nil || !errors.Is(err, ErrInUse) {
+		if i, err := b.p.Use(b.at("u4"), nil); i != nil || !errors.Is(err, ErrInUse) {
 			t.Errorf("%v, %v", i, err)
 		}
 	})
@@ -291,7 +291,7 @@ func TestADeviceWhoseProgramCrashedDoesNotAnswer(t *testing.T) {
 		if !d.i.Stop(0) {
 			t.Error("not stopped, and the program is gone")
 		}
-		if _, err := b.p.Use("u4", nil); !errors.Is(err, errEnded) {
+		if _, err := b.p.Use(b.at("u4"), nil); !errors.Is(err, errEnded) {
 			t.Errorf("used without a program: %v", err)
 		}
 	})
@@ -355,7 +355,7 @@ func TestTheRegistryKnowsWhatADeviceOfTheProgramDoes(t *testing.T) {
 		r := b.nextReady()
 		r.says(foundLine("u4", "a"))
 		synctest.Wait()
-		reg, err := module.NewRegistry([]module.Module{oneDevice{func() (module.Instance, error) { return b.p.Use("u4", nil) }}}, module.Settings{}, nil)
+		reg, err := module.NewRegistry([]module.Module{oneDevice{func() (module.Instance, error) { return b.p.Use(b.at("u4"), nil) }}}, module.Settings{}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

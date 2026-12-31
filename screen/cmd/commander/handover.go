@@ -51,12 +51,14 @@ func handoverOf(devices stoppable, locks lockHolder, plugins closable, mark func
 	}
 }
 
-func freeAfterStop(stopped bool, free func() error, logf func(string, ...any)) {
+func freeAfterStop(stopped bool, free func() error, logf func(string, ...any)) (isFree bool) {
 	if !stopped {
 		logf("a device did not stop: the locks stay until this Commander is gone")
-		return
+		return false
 	}
 	if err := free(); err != nil {
 		logf("giving back the locks: %v", err)
+		return false
 	}
+	return true
 }

@@ -27,6 +27,7 @@ type Options struct {
 	OnEndSession   func()
 	OnClick        func()
 	OnDeviceChange func()
+	OnSuspend      func()
 	OnResume       func()
 }
 
@@ -72,8 +73,11 @@ func deviceChanged(wParam uintptr) bool { return wParam == dbtDevNodesChanged }
 
 const (
 	wmPowerBroadcast      = 0x0218
+	pbtAPMSuspend         = 0x0004
 	pbtAPMResumeAutomatic = 0x0012
 )
+
+func suspends(wParam uintptr) bool { return wParam == pbtAPMSuspend }
 
 func resumed(wParam uintptr) bool { return wParam == pbtAPMResumeAutomatic }
 

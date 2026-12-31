@@ -128,7 +128,7 @@ func TestTheSummaryTellsWhatWasNotRead(t *testing.T) {
 	}
 	b.press("all", "").then(key2{text: "stop"}).press("n", "")
 	b.run()
-	wants(t, "report", b.report.String(), "A power supply (1b1c:1c1f): read only\nHeadphones (1038:12e5): not read\n")
+	wants(t, "report", b.report.String(), "A power supply (1b1c:1c1f): The report now has the information from Windows about the A power supply.\nHeadphones (1038:12e5): not read\n")
 }
 
 func TestTheReportHasTheNameWindowsGives(t *testing.T) {
@@ -141,7 +141,7 @@ func TestTheReportHasTheNameWindowsGives(t *testing.T) {
 	b.press("1", "", "stop", "n", "")
 	b.run()
 	wants(t, "report", b.report.String(), "\nWindows calls it: RzVirt_01, (name left out)'s lamps\n")
-	if got := windowsNames([]device.HIDCollection{{}}); got != "" {
+	if got := (System{}).windowsNames([]device.HIDCollection{{}}); got != "" {
 		t.Errorf("without a name: %q", got)
 	}
 }
@@ -153,22 +153,23 @@ func TestANameThatLooksLikeAByteLeavesTheAnswersWhole(t *testing.T) {
 	b.reads(func(request []byte) []byte {
 		a := razerAnswers(request)
 		a[9] = 0xed
+		a[89] = razerSum(a)
 		return a
 	})
 	b.press("1", "", "n", "")
 	b.run()
-	wants(t, "report", b.report.String(), "answer 02 3f 00 00 00 02 00 81 ed 00 00", "Windows calls it: (name left out)'s mouse")
+	wants(t, "report", b.report.String(), "answer 00 02 3f 00 00 00 02 00 81 ed 00 + 78 x 00", "Windows calls it: (name left out)'s mouse")
 }
 
 func TestTwoRazerDevicesInARow(t *testing.T) {
 	b := newBench(t, deviceOf(t, 0x1532, 0x0099), deviceOf(t, 0x1532, 0x0287))
-	b.press("all", "").press("n", "").press("n", "n", "n").press("n", "")
+	b.press("all", "").press("n", "n", "").press("n", "n", "n", "y").press("n", "")
 	if code := b.run(); code != 0 {
 		t.Errorf("code %d\n%s", code, b.out.String())
 	}
 	wants(t, "screen", b.out.String(),
-		"To get your old lighting back, unplug the mouse and plug it in again, or start Razer Synapse when the test is done.\n",
-		"To get your old lighting back, unplug the keyboard and plug it in again, or start Razer Synapse when the test is done.\n")
+		"Unplug the keyboard and plug it in again. Did your old lighting come back?\n"+textYesNoOther+"\n"+textRazerStart+"\n",
+		"Unplug the mouse and plug it in again. Did your old lighting come back?\n"+textYesNoOther+"\n\n")
 }
 
 func TestShortDevicesGoFirstAndCAMStaysClosedBriefly(t *testing.T) {

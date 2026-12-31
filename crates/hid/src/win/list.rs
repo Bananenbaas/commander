@@ -17,6 +17,7 @@ use super::file::{self, NOTHING_BUT_QUESTIONS};
 use super::owned::Owned;
 use super::path;
 use crate::border::{Body, Failure, Listed, Place, Reports};
+use crate::commands::is_known;
 
 const TRIES: usize = 5;
 
@@ -33,12 +34,32 @@ struct Preparsed<'a> {
 }
 
 pub(super) fn list() -> Result<Vec<Listed>, Failure> {
-    let functions = functions()?;
-    let paths = paths(functions)?;
-    Ok(listed(paths, |path| describe(functions, path)))
+    list_of(of_a_known_maker)
 }
 
-fn listed(paths: Vec<String>, describe: impl Fn(&str) -> Described) -> Vec<Listed> {
+pub(super) fn list_everything() -> Result<Vec<Listed>, Failure> {
+    list_of(every)
+}
+
+fn of_a_known_maker(path: &str) -> bool {
+    path::usb(path).is_some_and(|usb| is_known(usb.vendor))
+}
+
+fn every(_: &str) -> bool {
+    true
+}
+
+fn list_of(wanted: fn(&str) -> bool) -> Result<Vec<Listed>, Failure> {
+    let functions = functions()?;
+    let paths = paths(functions)?;
+    Ok(listed(paths, wanted, |path| describe(functions, path)))
+}
+
+fn listed(
+    paths: Vec<String>,
+    wanted: fn(&str) -> bool,
+    describe: impl Fn(&str) -> Described,
+) -> Vec<Listed> {
     let one = |path: String| {
         let described = describe(&path);
         let usb = described.usb.or_else(|| path::usb(&path))?;
@@ -47,7 +68,8 @@ fn listed(paths: Vec<String>, describe: impl Fn(&str) -> Described) -> Vec<Liste
         (listed.reports, listed.body) = (described.reports, described.body);
         Some(listed)
     };
-    paths.into_iter().filter_map(one).collect()
+    let paths = paths.into_iter().filter(|path| wanted(path));
+    paths.filter_map(one).collect()
 }
 
 fn numbers(buttons: impl Iterator<Item = u8>, values: impl Iterator<Item = u8>) -> Vec<u8> {
@@ -194,6 +216,7 @@ impl Drop for Preparsed<'_> {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::RefCell;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use windows_sys::Win32::Foundation::HANDLE;
@@ -212,7 +235,7 @@ mod tests {
             ..Reports::default()
         };
         let paths = [cooler, read, shut, nameless].map(String::from).to_vec();
-        let found = listed(paths, |path| Described {
+        let found = listed(paths, every, |path| Described {
             usb: match path {
                 _ if path == cooler => Some(id(0x1e71, 0x300c)),
                 _ if path == read => Some(id(0x1234, 0x5678)),
@@ -241,13 +264,32 @@ mod tests {
     }
 
     #[test]
+    fn only_the_devices_of_a_known_maker_are_opened() {
+        let mine = r"\\?\hid#vid_1532&pid_0287&mi_03#7";
+        let paths = [
+            r"\\?\hid#vid_10f5&pid_5007&mi_01#7",
+            mine,
+            r"\\?\hid#{00001812}_dev#1",
+            r"\\?\HID#VID_046D&PID_C091&MI_01#7",
+            r"\\?\hid#vid_3282&pid_1532#1",
+        ];
+        let opened = RefCell::new(Vec::new());
+        let found = listed(paths.map(String::from).to_vec(), of_a_known_maker, |path| {
+            opened.borrow_mut().push(path.to_string());
+            Described::default()
+        });
+        assert_eq!(opened.into_inner(), [mine]);
+        assert_eq!(found.len(), 1);
+    }
+
+    #[test]
     fn what_the_device_says_goes_before_what_its_path_says() {
         let path = vec![r"\\?\hid#vid_1234&pid_5678#1".to_string()];
         let usb = UsbId {
             vendor: 1,
             product: 2,
         };
-        let found = listed(path, |_| Described {
+        let found = listed(path, every, |_| Described {
             usb: Some(usb),
             ..Described::default()
         });

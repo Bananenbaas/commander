@@ -38,6 +38,7 @@ type Now struct {
 
 type Options struct {
 	Path     string
+	Args     []string
 	SHA256   string
 	Version  string
 	Families []string
@@ -47,10 +48,10 @@ type Options struct {
 	Press    func(Use, Press)
 	Release  func(unit Unit, why string)
 	Event    func(Event)
+	Listed   func(run int, err error)
 	Keep     func(ctx context.Context, of Use, p Piece) error
 	Changed  func(Now)
 
-	args  []string
 	start starter
 }
 
@@ -69,6 +70,9 @@ func (o Options) filled() Options {
 	}
 	if o.Event == nil {
 		o.Event = func(Event) {}
+	}
+	if o.Listed == nil {
+		o.Listed = func(int, error) {}
 	}
 	if o.Changed == nil {
 		o.Changed = func(Now) {}
@@ -114,11 +118,17 @@ func (p *Program) tell(what happened) {
 }
 
 func (p *Program) asks(what func(caller) happened) reply {
+	return p.asksUntil(context.Background(), what)
+}
+
+func (p *Program) asksUntil(ctx context.Context, what func(caller) happened) reply {
 	who := make(caller, 1)
 	p.tell(what(who))
 	select {
 	case r := <-who:
 		return r
+	case <-ctx.Done():
+		return reply{err: ctx.Err()}
 	case <-p.over:
 	}
 	select {
@@ -174,13 +184,15 @@ func (p *Program) ask(name callName, of Use, args any, wait time.Duration) (any,
 	return r.got, r.err
 }
 
-func (p *Program) Use(unit Unit, report func(Status)) (*Instance, error) {
+func (p *Program) DevicesChanged() { p.tell(listAsked{}) }
+
+func (p *Program) Use(at Place, report func(Status)) (*Instance, error) {
 	if report == nil {
 		report = func(Status) {}
 	}
 	i := &Instance{p: p, report: report}
 	i.status.Store(&Status{State: StateOpening})
-	r := p.asks(func(who caller) happened { return useAsked{who, unit, i} })
+	r := p.asks(func(who caller) happened { return useAsked{who, at, i} })
 	if r.err != nil {
 		return nil, r.err
 	}
@@ -191,6 +203,10 @@ func (p *Program) Use(unit Unit, report func(Status)) (*Instance, error) {
 func (i *Instance) Status() Status { return *i.status.Load() }
 
 func (i *Instance) Reload() {}
+
+func (i *Instance) Apply(ctx context.Context, w Wanted) error {
+	return i.p.asksUntil(ctx, func(who caller) happened { return callAsked{who, "apply", i.of, w, 0} }).err
+}
 
 func (i *Instance) Stop(wait time.Duration) bool {
 	r := i.p.asks(func(who caller) happened { return letGoAsked{who, i.of, wait} })

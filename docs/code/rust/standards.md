@@ -30,7 +30,7 @@ The checks on the Rust code itself, as tests. No crate uses it.
   `LOADS_OTHER_CODE`.
 - `tree.rs` reads files, so it has an exception to `clippy.toml`. So do the tests in
   `crates/hid/src/win/` and two tests of `devices`: `program.rs` starts the
-  program, and `imports.rs` reads its file. `NAMED_TESTS` in `source.rs` has
+  program, and `imports.rs` reads its file. The example `pretend` reads the text file of `--follow`. `NAMED_TESTS` in `source.rs` has
   those two.
 - Only `main.rs` of `devices` may write to stdout, because Commander reads
   messages there.
@@ -78,9 +78,11 @@ The checks on the Rust code itself, as tests. No crate uses it.
   comes 7 days late too.
 - `toml` is used without its `std` switch. With it, four crates that are never
   built come into `Cargo.lock`.
-- Nothing of these crates ships yet. When it does, their license texts belong in
-  `screen/THIRD-PARTY-NOTICES.txt`, with the Unicode license of
-  `unicode-ident`.
+- The license texts of the crates in `commander-devices` are in
+  `screen/THIRD-PARTY-NOTICES.txt`, with that of Rust's own library.
+  `python .github/scripts/devices_file.py crates` compares them. `unicode-ident`
+  is only used during the build, so its text isn't there. The Unicode license that
+  is there belongs to the tables in Rust's own library.
 
 With the toolchain `x86_64-pc-windows-gnu`, building `windows-sys` needs a
 `dlltool.exe` that works, and the one that comes with Rust doesn't. Put another

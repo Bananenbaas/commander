@@ -101,6 +101,9 @@ func (b *bench) Next(ctx context.Context, wait time.Duration) (Line, error) {
 		return Line{}, errStopped
 	}
 	k := b.keys[0]
+	if wait == time.Millisecond && k.after > 0 {
+		return Line{}, errQuiet
+	}
 	if wait > 0 && k.after > wait {
 		b.now = b.now.Add(wait)
 		b.keys[0].after -= wait
@@ -162,12 +165,11 @@ func (b *bench) steps() (out [][2]int) {
 
 func (b *bench) stepsRunOn() {
 	b.t.Helper()
-	last := 0
-	for _, s := range b.steps() {
-		if s[0] < 1 || s[0] > last+1 || s[0] > s[1] {
-			b.t.Errorf("step %d of %d comes after step %d", s[0], s[1], last)
+	all := b.steps()
+	for i, s := range all {
+		if s[0] < 1 || s[0] > s[1] || s[1] != all[0][1] || i > 0 && s[0] < all[i-1][0]-3 {
+			b.t.Errorf("step %d of %d comes after %v", s[0], s[1], all[:i])
 		}
-		last = max(last, s[0])
 	}
 }
 
@@ -209,14 +211,14 @@ func equal(t *testing.T, got []string, want ...[]string) {
 
 func TestSummaryComesBeforeTheReads(t *testing.T) {
 	b := newBench(t, featureDevice(), outputDevice(2, 0xe0, 353))
-	b.press("all", "", "n", "").press(zoneKeys...).press("", "", "", "", "2", "green red blue").press("stop", "n", "")
+	b.press("all", "", "n", "").press(zoneKeys...).press("", "", "", "", "3", "2", "1", "3").press("stop", "n", "")
 	b.run()
 	s := b.report.String()
 	top, _, found := strings.Cut(s, "Chosen:")
 	if !found || !strings.HasPrefix(s, "Summary\n") {
 		t.Fatalf("missing summary before the details: %s", s)
 	}
-	wants(t, "first lines", top, "Test Hub (1234:0002)", "Channel 1: nothing lit up", "Test Board (1234:0001)", "Header 1: the colors were right", "Header 2: green red blue", "Header 3: started, but not finished")
+	wants(t, "first lines", top, "Test Hub (1234:0002)", "Channel 1: nothing lit up", "Test Board (1234:0001)", "Header 1: the colors were right", "Header 2: green, red, blue", "Header 3: started, but not finished")
 	if strings.Contains(top, "report cc") || !strings.HasSuffix(s, textEnd+"\n") {
 		t.Fatal(s)
 	}
@@ -224,8 +226,8 @@ func TestSummaryComesBeforeTheReads(t *testing.T) {
 
 func TestAFullRun(t *testing.T) {
 	b := newBench(t, featureDevice(), outputDevice(2, 0xe0, 353))
-	b.press("all", "").press("", "", "", "", "5", "\t", "only half a ring").press("")
-	b.press(zoneKeys...).press("", "", "", "", "2", "Green red blue, on Jane's fans").press("", "", "", "", "1p").press("y", "")
+	b.press("all", "").press("", "", "", "", "6", "\t", "only half a ring").press("")
+	b.press(zoneKeys...).press("", "", "", "", "4", "Green red blue, on Jane's fans").press("", "", "", "", "1p").press("y", "")
 	if code := b.run(); code != 0 {
 		t.Fatalf("code %d\n%s", code, b.out.String())
 	}
@@ -249,14 +251,14 @@ func TestAFullRun(t *testing.T) {
 		" Step 16 of 16: Header 3 turns off.\n",
 		" Step 4 of 16: Channel 1 turns off.\n",
 		"Answer: The right colors: red, green, blue, off\n",
-		"Answer: Other colors: Green red blue, on (name left out)'s fans\n",
+		"Answer: Only some of the lights changed: Green red blue, on (name left out)'s fans\n",
 		"Answer: The right colors: red, green, blue, off (photo taken)\n",
 		"Answer: Something else: only half a ring\n",
 		"read input report 21 03 xx xx xx xx xx xx xx xx 02 + 342 x 00\n",
 		"sent output report e0 11 + 351 x 00\n",
 		featureDevice().WayBack, textDone,
 		"Results by step\nTest Hub (1234:0002):\n  Channel 1: Something else: only half a ring\n",
-		"Test Board (1234:0001):\n  Header 1: The right colors: red, green, blue, off\n  Header 2: Other colors: ")
+		"Test Board (1234:0001):\n  Header 1: The right colors: red, green, blue, off\n  Header 2: Only some of the lights changed: ")
 	wants(t, "screen", b.out.String(), "2. Test Board (1234:0001): colors", "Up to 16 steps, about 4 minutes.", textNextDevice, featureDevice().WayBack, b.name, textShown, textClose,
 		"If you see a red light, or any light changed, press Enter.")
 	if !strings.HasSuffix(b.report.String(), "\n"+textEnd+"\n") || !strings.Contains(b.report.String(), textEndsWith) || b.held != 0 {
@@ -281,31 +283,7 @@ func TestADarkZoneTakesOneKey(t *testing.T) {
 		t.Errorf("code %d", code)
 	}
 	equal(t, b.sent(), boardStart(), boardZone(1)[:2], boardZone(1)[6:], boardZone(2), boardZone(3)[:2], boardZone(3)[6:])
-	wants(t, "report", b.report.String(), "  Header 1: "+textNoneTyped+"\n  Header 2: The right colors", " Step 2 of 9: Header 2 turns red.")
-}
-
-func TestTheStepNumbersHaveNoGaps(t *testing.T) {
-	b := newBench(t, featureDevice())
-	b.press("1", "", "n", "", "", "", "", "r").press(zoneKeys...).press("n", "n", "")
-	b.run()
-	want := [][2]int{{1, 12}, {2, 9}, {3, 9}, {4, 9}, {5, 9}, {2, 9}, {3, 9}, {4, 9}, {5, 9}, {6, 9}}
-	if got := b.steps(); !slices.Equal(got, want) {
-		t.Errorf("%v, want %v", got, want)
-	}
-	if n := strings.Count(b.out.String(), textDarkPart+"\n"); n != 2 {
-		t.Errorf("says %d times that the rest of a part is skipped, want 2", n)
-	}
-
-	board, hub := featureDevice(), outputDevice(2, 0xe0, 353)
-	board.Programs, hub.Programs = nil, board.Programs
-	b = newBench(t, board, hub)
-	b.press("all", "", "").then(key2{after: 3 * time.Second, do: func() { b.running = []string{"BoardStudio.exe"} }})
-	b.press("s", "", "n", "n", "n").then(key2{after: 3 * time.Second, do: func() { b.running = nil }}).press("n", "n", "")
-	b.run()
-	want = [][2]int{{1, 16}, {2, 16}, {3, 16}, {4, 19}, {5, 16}, {6, 13}, {7, 10}}
-	if got := b.steps(); !slices.Equal(got, want) {
-		t.Errorf("a device put aside: %v, want %v\n%s", got, want, b.out.String())
-	}
+	wants(t, "report", b.report.String(), "  Header 1: "+textNoneTyped+"\n  Header 2: The right colors", " Step 5 of 12: Header 2 turns red.")
 }
 
 func TestAPageThatDoesNotOpen(t *testing.T) {

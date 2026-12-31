@@ -92,9 +92,9 @@ running = true; say();
 }
 
 func TestDiscardDropsOnlyWhatItNames(t *testing.T) {
-	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	bar := inCreate(t, "unsaved.js")
 	setup := refusedAPI + `
-var app = {}, others = 1;
+var o = { page: function () { return ""; } }, going = {}, others = 1;
 function render() {}
 function stopRecording() {}
 function follow() {}
@@ -112,7 +112,7 @@ function editors() {
 }
 `
 	for name, args := range map[string]string{"dirtyEditors": "", "unsavedText": "asks", "discardAll": ""} {
-		setup += fnBody(t, app, "app.js", name, args)
+		setup += fnBody(t, bar, "unsaved.js", name, args)
 	}
 	got := pageSays(t, "mouse.js", setup, []string{"unsupported", "found", "profile", "unsaved", "isDirty", "discard"}, `
 function say() { out.push(unsavedText(), others + " " + JSON.stringify(pg.draft)); }

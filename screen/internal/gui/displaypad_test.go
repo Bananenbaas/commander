@@ -97,7 +97,7 @@ var gameDeviceRows = []string{
 	`var PAD_DESKTOP = "Uses Desktop's buttons";`,
 	`var PAD_DESKTOP_NONE = "Uses Desktop's buttons (none yet)";`,
 	`var PAD_OWN = "Uses this profile's buttons";`,
-	`var G703_ROW = "Not affected";`,
+	`var NOT_AFFECTED = "Not affected";`,
 	`return names.bare(row.id) + " ` + jsDot + ` " + namedDesktop((row.isLighting ? LIGHTING : ROWS)[row.kind], def);`,
 	`"own": "Uses this profile's lighting",`,
 	`"desktop": "Uses Desktop's lighting",`,
@@ -106,7 +106,7 @@ var gameDeviceRows = []string{
 	`"This profile has no " + names.bare(row.id) + " lighting, so " + names.inSentence(row.id) + " shows " + def + "'s.";`,
 	`return names.atStart("displaypad") + " shows this profile's buttons when the profile is active.";`,
 	`return "This profile has no " + names.bare("displaypad") + " buttons, so " + names.inSentence("displaypad") + " shows " + def + "'s.";`,
-	`return names.atStart("g703") + " keeps its current settings when this profile is active.";`,
+	`return names.atStart(row.id) + " keeps its current settings when this profile is active.";`,
 }
 
 // TestGameProfileDeviceRows: the DisplayPad's row for every game profile,
@@ -121,16 +121,16 @@ func TestGameProfileDeviceRows(t *testing.T) {
 		}
 	}
 	for _, want := range []string{
-		`var ROWS = { "own": PAD_OWN, "desktop": PAD_DESKTOP, "desktop-none": PAD_DESKTOP_NONE, "g703": G703_ROW };`,
+		`var ROWS = { "own": PAD_OWN, "desktop": PAD_DESKTOP, "desktop-none": PAD_DESKTOP_NONE, "unaffected": NOT_AFFECTED };`,
 		`var padRows = { "own": true, "desktop": true, "desktop-none": true };`,
 		`var pad = desktop ? "own" : res && res.displaypad;`,
 		`if (listed("displaypad") && padRows.hasOwnProperty(pad)) {`,
 		`out.push({ id: "displaypad", kind: pad });`,
-		`if (listed("g703")) {`,
-		`out.push({ id: "g703", kind: "g703" });`,
+		`["g703"].concat(readers).filter(listed).forEach(function (id) {`,
+		`out.push({ id: id, kind: "unaffected" });`,
 		`return { id: row.id, name: names.bare(row.id), text: rowText(row, def), help: rowHelp(row, def) };`,
 		`var row = el("div", "row gdevice");`,
-		`row.appendChild(el("span", "gdevice-name", r.name));`,
+		`el("span", "gdevice-name", r.name)`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("games.js lacks %s", want)
@@ -143,10 +143,9 @@ func TestGameProfileDeviceRows(t *testing.T) {
 			t.Errorf("the device rows make a %s", control)
 		}
 	}
-	app := page(t, "app.js")
 	// The rows ask the sidebar: a device whose module is off is not in it.
-	if !strings.Contains(app, "listed: listed") {
-		t.Error("app.js does not hand listed to the game profiles")
+	if !strings.Contains(page(t, "gamepage.js"), "listed: o.listed") || !strings.Contains(page(t, "app.js"), "games: games, listed: listed,") {
+		t.Error("app.js and gamepage.js do not hand listed to the game profiles")
 	}
 	onceIn(t, "state.js", "function listed(id) {")
 	// No literal of games.js names one of these devices: their names come
@@ -263,24 +262,24 @@ func TestDisplayPadUsesTheButtonsPage(t *testing.T) {
 // it is connected come with the state and decide its row and mark, and its
 // page is the one displaypad.js registers.
 func TestSidebarListsTheDisplayPad(t *testing.T) {
-	app := page(t, "app.js")
+	app := page(t, "app.js") + inCreate(t, "modulepages.js")
 	for _, want := range []string{
-		`} else if (moduleOf(page) && listed(page)) {`,
-		"modulePgs[id] = pages[id].create(pageApi());",
+		`return !!moduleOf(page) && o.listed(page);`,
+		"modulePgs[id] = pages[id].create(o.api());",
 		`label: m ? str(m.name) : id`,
 		"pg.stopRecording();",
 		"buttons: window.CommanderButtonPage",
 		"var out = head(name, pg.lead());",
 	} {
 		if !strings.Contains(app, want) {
-			t.Errorf("app.js lacks %s", want)
+			t.Errorf("app.js and modulepages.js lack %s", want)
 		}
 	}
 	onceIn(t, "sidebar.js", `return deviceRow(id, deviceName(id), markOf(id));`)
-	// No device module is named in app.js or the sidebar.
+	// No device module is named in app.js, modulepages.js, or the sidebar.
 	for _, named := range []string{`"displaypad"`, `"DisplayPad"`, "padListed", "padPg"} {
 		if strings.Contains(app+page(t, "sidebar.js"), named) {
-			t.Errorf("app.js or sidebar.js still names %s", named)
+			t.Errorf("app.js, modulepages.js, or sidebar.js still names %s", named)
 		}
 	}
 	html := page(t, "index.html")

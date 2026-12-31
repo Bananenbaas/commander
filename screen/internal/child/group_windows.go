@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"sync"
+	"syscall"
 	"time"
 	"unsafe"
 
@@ -135,6 +136,53 @@ func endJob(job windows.Handle) {
 		windows.WaitForSingleObject(h, uint32(max(0, time.Until(end).Milliseconds())))
 		windows.CloseHandle(h)
 	}
+}
+
+func StartChecked(program string, args []string, image *os.File) (*os.Process, error) {
+	cmd := exec.Command(program, args...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_SUSPENDED}
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	pid := uint32(cmd.Process.Pid)
+	process, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+	if err == nil {
+		err = letRun(process, pid, image)
+		windows.CloseHandle(process)
+	}
+	if err != nil {
+		cmd.Process.Kill()
+		cmd.Wait()
+		return nil, err
+	}
+	return cmd.Process, nil
+}
+
+func letRun(process windows.Handle, pid uint32, image *os.File) error {
+	if image != nil {
+		if err := runs(process, image); err != nil {
+			return err
+		}
+	}
+	threads, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPTHREAD, 0)
+	if err != nil {
+		return err
+	}
+	defer windows.CloseHandle(threads)
+	var entry windows.ThreadEntry32
+	entry.Size = uint32(unsafe.Sizeof(entry))
+	for err = windows.Thread32First(threads, &entry); err == nil; err = windows.Thread32Next(threads, &entry) {
+		if entry.OwnerProcessID == pid {
+			thread, err := windows.OpenThread(windows.THREAD_SUSPEND_RESUME, false, entry.ThreadID)
+			if err != nil {
+				return err
+			}
+			defer windows.CloseHandle(thread)
+			_, err = windows.ResumeThread(thread)
+			return err
+		}
+	}
+	return err
 }
 
 func runs(process windows.Handle, image *os.File) error {

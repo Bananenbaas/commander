@@ -77,14 +77,19 @@ type (
 		Detail string `json:"detail"`
 	}
 	Found struct {
-		Key      string  `json:"key"`
-		Family   string  `json:"family"`
-		Name     string  `json:"name"`
-		Kind     Kind    `json:"kind"`
-		USB      string  `json:"usb"`
-		Access   Access  `json:"access"`
-		Software *string `json:"software,omitzero"`
-		Parts    []Part  `json:"parts"`
+		Key      string    `json:"key"`
+		Family   string    `json:"family"`
+		Maker    string    `json:"maker"`
+		Name     string    `json:"name"`
+		Kind     Kind      `json:"kind"`
+		USB      string    `json:"usb"`
+		Access   Access    `json:"access"`
+		Software *Software `json:"software,omitzero"`
+		Parts    []Part    `json:"parts"`
+	}
+	Software struct {
+		Name  string `json:"name"`
+		Stays bool   `json:"stays"`
 	}
 	Status struct {
 		State    State     `json:"state"`
@@ -212,7 +217,20 @@ type Event struct {
 	Use
 	N    Count
 	Data any
+	Run  int
 }
+
+const (
+	EventFound eventName = "found"
+	EventGone  eventName = "gone"
+)
+
+type Place struct {
+	Run  int
+	Unit Unit
+}
+
+func (e Event) Place() Place { return Place{e.Run, e.Unit} }
 
 type refused struct {
 	id      Count
@@ -375,7 +393,7 @@ func (k keys) event(from side) (message, error) {
 	if err != nil {
 		return nil, fmt.Errorf("data: %w", err)
 	}
-	return Event{name, Use{k.Unit, k.Gen}, k.N, data}, nil
+	return Event{Name: name, Use: Use{k.Unit, k.Gen}, N: k.N, Data: data}, nil
 }
 
 func (k keys) answer() (message, error) {

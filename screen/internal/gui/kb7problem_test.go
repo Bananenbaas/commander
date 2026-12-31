@@ -23,19 +23,22 @@ const reloadAdvice = "Fix the error, then right-click Commander's icon in the sy
 // by one function that takes the device, and with no live region of its
 // own, as the sidebar's status line announces the state.
 func TestKB7ProblemNotice(t *testing.T) {
-	if got := literals(t, "app.js", reloadAdvice); got != 1 {
-		t.Errorf("app.js has the text %q %d times, want 1", reloadAdvice, got)
+	if got := literals(t, "kb7notices.js", reloadAdvice); got != 1 {
+		t.Errorf("kb7notices.js has the text %q %d times, want 1", reloadAdvice, got)
 	}
-	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
-	inOrder(t, "kb7Page", sidebarFunc(t, js, "kb7Page"), []string{
-		`var problem = stateNotice("kb7", kb7Problem(), kb.waiting === "keyboard" && !kb.rest);`,
+	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n") + inCreate(t, "work.js") + inCreate(t, "kb7notices.js")
+	inOrder(t, "kb7Page", sidebarFunc(t, inCreate(t, "kb7page.js"), "kb7Page"), []string{
+		`var problem = o.notices.stateNotice("kb7", kb7Notices.kb7Problem(), kb.waiting === "keyboard" && !kb.rest);`,
 		"return out.concat(problem || [], places.card());",
+		"return out.concat(kb7Tabs.draw(kb7Profile, problem, str(st.loadError)));",
+	})
+	inOrder(t, "draw", sidebarFunc(t, inCreate(t, "kb7tabs.js"), "draw"), []string{
 		"out.push(bar);",
 		"out.push(problem);",
 		"var panel;",
 	})
 	notice := page(t, "notices.js")
-	for _, bad := range []string{"aria-live", "role", "pulse", `el("button"`} {
+	for _, bad := range []string{"aria-live", `"role", "`, "pulse", `el("button"`} {
 		if strings.Contains(notice, bad) {
 			t.Errorf("notices.js has %s", bad)
 		}
@@ -62,7 +65,7 @@ func TestKB7ProblemNotice(t *testing.T) {
 			t.Errorf("kb7Problem lacks %s", want)
 		}
 	}
-	for _, lit := range jsStrings(t, "app.js", problem) {
+	for _, lit := range jsStrings(t, "kb7notices.js", problem) {
 		// The space between two sentences is no text.
 		if isText(lit) && lit != " " {
 			t.Errorf("the problem notice says %q, which is not a text of the window", lit)
@@ -95,7 +98,7 @@ func TestKB7ProblemSentences(t *testing.T) {
 	if err != nil {
 		t.Skip("node is not installed")
 	}
-	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n") + inCreate(t, "work.js") + inCreate(t, "kb7notices.js")
 	var src strings.Builder
 	src.WriteString(wording(t) + page(t, "devicemarks.js"))
 	for name, v := range map[string]string{
@@ -197,7 +200,7 @@ func TestTextsForARefusedDevice(t *testing.T) {
 	if err != nil {
 		t.Skip("node is not installed")
 	}
-	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	js := inCreate(t, "work.js") + inCreate(t, "pagenotices.js")
 	src := wording(t) + "var IN_LOG = \"In the log.\";\n"
 	for _, name := range []string{
 		"refusedAdvice", "replugHelp", "saveFailAdvice", "againAdvice", "owedLine", "noAnswerText", "failedLines", "savedLaterText",

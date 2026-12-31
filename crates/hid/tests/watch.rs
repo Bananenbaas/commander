@@ -214,6 +214,7 @@ fn a_lease_can_keep_away_from_more_programs() {
         name: "OpenRGB",
         exact: &[],
         starts: &["openrgb"],
+        stays: false,
     }];
     let mouse = mouse();
     let computer = computer(&mouse);

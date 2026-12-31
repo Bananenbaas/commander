@@ -100,7 +100,7 @@ func (h *holding) follow(e Event) (ignored bool, note string) {
 	u := h.units[e.Unit]
 	if u == nil {
 		switch {
-		case e.Name != "found":
+		case e.Name != EventFound:
 			return true, fmt.Sprintf("%s of %s, which isn't there", e.Name, e.Unit)
 		case len(h.units) >= maxUnits:
 			return true, fmt.Sprintf("%s is left out: %d devices are there already", e.Unit, maxUnits)

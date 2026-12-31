@@ -144,7 +144,7 @@ func TestTheStreamDeck(t *testing.T) {
 		t.Error("the logo was brought back twice")
 	}
 	wants(t, "report", b.report.String(),
-		"read feature report 05 0c d1 d2 d3 d4 31 2e 30 31 2e 30 30 30 + 18 x 00\nfirmware (05): 1.01.000\n",
+		"read feature report 05 0c + 4 bytes left out + 31 2e 30 31 2e 30 30 30 + 18 x 00\nfirmware (05): 1.01.000\n",
 		"layout (08): 4 rows, 8 columns, keys 96 x 96 pixels\n", "sleep after (0a): 600 s\n",
 		"read input report 01 00 20 00 01 + 507 x 00\n", "Seen: key 1 (row 1, column 1)\n",
 		"sent feature report 03 08 1e + 29 x 00\n", "sent feature report 03 02 + 30 x 00\n",
@@ -428,7 +428,7 @@ func TestTwoDeckPresses(t *testing.T) {
 		t.Fatal(b.out.String())
 	}
 	s := b.report.String()
-	wants(t, "report", s, "01 00 20 + 509 x 00", "2 times at", "00 ab", "One or more bytes after the keys were nonzero.", "Only a release came in.", "Seen: key 1", "Input report 2 came in 2 times", "Press the top-left key again.")
+	wants(t, "report", s, "01 00 20 + 509 x 00", "2 times at", "00 00 00 + 476 bytes left out", "One or more bytes after the keys were nonzero.", "Only a release came in.", "Seen: key 1", "Input report 2 came in 2 times", "Press the top-left key again.")
 	top, _, _ := strings.Cut(s, "Chosen:")
 	wants(t, "summary", top, "First try: only a release.", "After the first picture: key 1.")
 	var first, second string

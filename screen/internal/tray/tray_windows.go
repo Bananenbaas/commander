@@ -150,6 +150,7 @@ type Tray struct {
 	onEnd          func()
 	onClick        func()
 	onDevice       func()
+	onSuspend      func()
 	onResume       func()
 	icon, failIcon uintptr
 	alertIcon      uintptr
@@ -201,14 +202,14 @@ func Run(ctx context.Context, o Options) (*Tray, error) {
 	}
 	procOnce.Do(func() { wndProc = syscall.NewCallback(windowProc) })
 	t := &Tray{
-		done:     make(chan struct{}),
-		shown:    make(chan struct{}),
-		items:    append([]Item(nil), o.Items...),
-		onEnd:    o.OnEndSession,
-		onClick:  o.OnClick,
-		onDevice: o.OnDeviceChange,
-		onResume: o.OnResume,
-		tip:      o.Tip,
+		done:      make(chan struct{}),
+		shown:     make(chan struct{}),
+		items:     append([]Item(nil), o.Items...),
+		onEnd:     o.OnEndSession,
+		onClick:   o.OnClick,
+		onDevice:  o.OnDeviceChange,
+		onSuspend: o.OnSuspend, onResume: o.OnResume,
+		tip: o.Tip,
 	}
 	setup := make(chan error, 1)
 	go func() { defer panics.Log(); t.thread(o.Icon, failed, o.AlertIcon, setup) }()
@@ -688,6 +689,9 @@ func windowProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 		}
 		return 1
 	case wmPowerBroadcast:
+		if t.onSuspend != nil && suspends(wParam) {
+			t.onSuspend()
+		}
 		if t.onResume != nil && resumed(wParam) {
 			panics.Go(t.onResume)
 		}

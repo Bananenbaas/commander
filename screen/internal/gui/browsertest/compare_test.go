@@ -38,9 +38,12 @@ var comparedTests = []func(*testing.T){
 	TestFailedSaveFromBeforeTheWindow, TestTryAgain, TestCloseWhileTheKB7IsAway, TestSilentCommanderThatAnswers,
 	TestWorkEventsAreASignOfLife, TestSilentCommanderThatDoesNotAnswer, TestSilenceNamesTheDeviceOfTheWork,
 	TestLateTimers, TestConnectionLost, TestMouseWork,
+	TestWorkAfterUnplugging, TestWorkOnAnotherPage, TestWorkClosedFromOutside, TestRefusalAfterTryAgain,
+	TestWorkWhenTheWindowShowsAgain, TestWorkAfterCommanderAnswersLate,
 
 	TestNoticeChoiceTaken, TestNoticeChoiceRefused, TestNoticeChoiceNeverShown, TestNoticeChoiceEndsInAnError,
 	TestNoticeSaysTheSameErrorAgain, TestOwedSave, TestOneNoticeAtATime,
+	TestNoticeAnsweredAfterWork, TestChoiceWhileAnotherPageShows, TestOwedSaveAnsweredWhileAway, TestOwedSaveAfterAnEarlyState,
 
 	TestSecondOfTwoTabsFails, TestFirstOfTwoTabsFails, TestLeavingWithChanges, TestLeavingWithASaveThatFails,
 	TestClosingTheWindow, TestClosingTheWindowWithASaveThatFails, TestClosingTheWindowWithNothingChanged,

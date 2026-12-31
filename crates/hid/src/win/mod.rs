@@ -22,6 +22,12 @@ use crate::border::{Failure, Handle, Held, Listed, NotAlone, Place, Setting, Sys
 
 pub(crate) struct ThisComputer;
 
+impl ThisComputer {
+    pub(crate) fn list_everything(&self) -> Result<Vec<Listed>, Failure> {
+        list::list_everything()
+    }
+}
+
 impl System for ThisComputer {
     fn list(&self) -> Result<Vec<Listed>, Failure> {
         list::list()

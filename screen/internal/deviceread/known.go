@@ -2,9 +2,18 @@
 
 package deviceread
 
-import "strings"
+import (
+	"slices"
+	"strings"
 
-const ReceiverName = "Logitech receiver"
+	"github.com/Bananenbaas/commander/screen/internal/device"
+)
+
+const (
+	ReceiverName  = "Logitech receiver"
+	receiverName  = "usb receiver"
+	corsairVendor = 0x1b1c
+)
 
 type knownID struct{ vendor, product uint16 }
 
@@ -21,7 +30,39 @@ var knownNames = map[knownID]string{
 	{0x0cf2, 0xa100}: "Lian Li UNI FAN SL controller",
 	{0x1b1c, 0x1c1f}: "Corsair HX1500i",
 	{0x048d, 0x5711}: "Gigabyte RGB Fusion controller",
+	{0x048d, 0x5702}: "Gigabyte motherboard lighting",
+	{0x048d, 0x8297}: "Gigabyte motherboard lighting",
+	{0x2516, 0x0051}: "AMD Wraith Prism cooler light",
+	{0x045e, 0x02ff}: "Xbox controller",
 	{0x26ce, 0x01a2}: "ASRock LED controller", // Source: the vendor id, OpenRGB (GPL-2.0-or-later)
+}
+
+var saysNothing = []string{"controller", "led controller", "usb input device", "usb device", "usb keyboard", "usb mouse", "gaming keyboard", "gaming mouse"}
+
+func SaysNothing(name string) bool {
+	name = strings.ToLower(strings.TrimSpace(name))
+	return generic(name) || name == receiverName || slices.Contains(saysNothing, name) || strings.HasPrefix(name, "ite device") || strings.HasPrefix(name, "cyrm0")
+}
+
+var boardMakers = []uint16{0x0b05, 0x26ce, 0x1462, 0x0db0, 0x0414}
+
+const lampPage = 0x59
+
+func NoGamingDevice(cs []device.HIDCollection) bool {
+	if len(cs) == 0 {
+		return false
+	}
+	name := strings.ToLower(strings.TrimSpace(Group(cs)[0].Name))
+	all := func(page uint16) bool {
+		return !slices.ContainsFunc(cs, func(c device.HIDCollection) bool { return c.UsagePage != page })
+	}
+	switch vendor := cs[0].Vendor; {
+	case vendor == logitechVendor:
+		return strings.HasPrefix(name, "logitech_lgvir") || all(lampPage)
+	case vendor == corsairVendor:
+		return strings.HasPrefix(name, "corsair virtual")
+	}
+	return slices.Contains(boardMakers, cs[0].Vendor) && name == "usb audio"
 }
 
 func knownName(vendor, product uint16) string {

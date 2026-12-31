@@ -225,7 +225,7 @@ func TestBoardReadsOnly(t *testing.T) {
 				f.Queue = append(f.Queue, []byte{0x00, 0x02}, []byte{0xec, 0x99})
 				a := make([]byte, 65)
 				a[0], a[1] = 0xec, 2
-				copy(a[2:], "ABCDEFGHIJKLMNOPQ")
+				copy(a[2:], "AURA-GHIJKLM-NOPQ")
 				if p[1] == 0xb0 {
 					clear(a[2:])
 					a[1], a[4], a[6], a[31], a[33], a[63] = 0x30, 0xaa, 3, 9, 2, 0xfe
@@ -239,8 +239,8 @@ func TestBoardReadsOnly(t *testing.T) {
 			t.Fatal(b.out.String())
 		}
 		wantSent(t, b.fakes[0].Sent, 65, "ec 82", "ec b0")
-		noBoardSecrets(t, b.report.String(), "ABCDEFGHIJKLMNOPQ")
-		wants(t, "report", b.report.String(), "firmware: ABCDEFGHIJKLMNOP\n", "addressable headers: 3", "ec 30 xx xx aa", "fe xx", "The test only read information about this device.")
+		noBoardSecrets(t, b.report.String(), "AURA-GHIJKLM-NOPQ", "aa 00", " fe ", "x fe")
+		wants(t, "report", b.report.String(), "firmware: AURA-GHIJKLM-NOP\n", "addressable headers: 3", "ec 30 + 4 bytes left out + 03", "The test only read information about this device.")
 		if strings.Contains(b.report.String(), "RGB headers: 2") != (id == 0x18f3) {
 			t.Error("old board or RGB count")
 		}
@@ -321,7 +321,7 @@ func TestBoardWrongAnswers(t *testing.T) {
 		o := openGate(t, d, nil)
 		o.g.h = &shortInput{Handle: o.f, first: bad}
 		a, err := o.g.read(d.Reads[0])
-		if err != nil || len(a) != 65 || !bytes.Equal(a, d.Reads[0].Example) {
+		if err != nil || a.Size() != 65 || !bytes.Equal(a.Bytes(), d.Reads[0].Example) {
 			t.Error("accepted a different input length")
 		}
 	}
@@ -336,7 +336,7 @@ func TestBoardWrongAnswers(t *testing.T) {
 		t.Error("wrong feature report in the report")
 	}
 	noBoardSecrets(t, b.report.String(), "hidden")
-	wants(t, "report", b.report.String(), textNotExpected+"feature report, 112 bytes\n")
+	wants(t, "report", b.report.String(), "Not the expected answer: feature report of 112 bytes left out, because it has another report number\n")
 }
 
 func TestMSIGateChecksTheReportNumber(t *testing.T) {
@@ -344,7 +344,7 @@ func TestMSIGateChecksTheReportNumber(t *testing.T) {
 	o := openGate(t, d, nil)
 	o.f.reads[0].Example[0] = 0x53
 	_, err := o.g.read(Read{Answer: d.Reads[0].Answer})
-	if err == nil || len(o.seen) != 1 || len(o.seen[0].data) != 0 {
+	if err == nil || len(o.seen) != 1 || o.seen[0].answer != "" {
 		t.Error("the gate passed on a different report")
 	}
 }
@@ -452,7 +452,7 @@ func TestBoardDescriptionAndNames(t *testing.T) {
 	b.press("1", "", "n", "")
 	b.run()
 	noBoardSecrets(t, b.report.String(), b.sys.Personal[0], "hidden")
-	wants(t, "report", b.report.String(), "read input report ec 02 "+strings.Repeat("xx ", 62)+"xx", "firmware: "+textNameLeftOut)
+	wants(t, "report", b.report.String(), "read input report ec 02 + 63 bytes left out\n", textNoFirmwareName+"\n")
 }
 
 func TestBoardSkipAndNewCollection(t *testing.T) {
@@ -461,7 +461,7 @@ func TestBoardSkipAndNewCollection(t *testing.T) {
 	b.running = []string{"MSI.CentralServer.exe"}
 	b.press("1", "", "s", "n", "")
 	b.run()
-	wants(t, "report", b.report.String(), "you chose to skip this device")
+	wants(t, "report", b.report.String(), "Skipped because MSI Center was running: MSI motherboard.")
 	if len(b.fakes) != 0 {
 		t.Error("read after skip")
 	}
@@ -549,7 +549,7 @@ func TestASUSCountsAndName(t *testing.T) {
 	copy(a[2:], "AURA\x00private")
 	wants(t, "name", strings.Join(d.Reads[0].Facts(a), "\n"), "firmware: AURA")
 	a[1], a[6], a[0x1f], a[0x21] = 0x30, 1, 2, 3
-	wants(t, "table", strings.Join(d.Reads[1].Facts(a), "\n"), "addressable headers: 1", "LEDs including RGB headers: 2", "RGB headers: 0")
+	wants(t, "table", strings.Join(d.Reads[1].Facts(a), "\n"), "addressable headers: 1", "LEDs including RGB headers: 2", "RGB headers: 3")
 }
 
 func TestMSISettings(t *testing.T) {
@@ -570,7 +570,7 @@ func TestMSISettings(t *testing.T) {
 			offsets[first+10*i] = fmt.Sprintf("onboard %d", i+1)
 		}
 		for at := range offsets {
-			copy(a[at:], []byte{byte(at), 1, 2, 3, 0xde, 4, 5, 6, 0xff, 0xee})
+			copy(a[at:], []byte{byte(at % 47), 1, 2, 3, 0xde, 4, 5, 6, 0xff, 0xee})
 			if n == 185 && at >= 31 && at <= 53 {
 				a[at+10] = 19
 			}
@@ -580,8 +580,13 @@ func TestMSISettings(t *testing.T) {
 			t.Fatalf("%d: %q", n, facts)
 		}
 		for at, name := range offsets {
-			effect := fmt.Sprint(at)
-			if at == 1 {
+			effect := fmt.Sprint(at % 47)
+			switch at % 47 {
+			case 0:
+				effect = "off"
+			case 2:
+				effect = "breathing"
+			case 1:
 				effect = "one color"
 			}
 			size := 10
@@ -594,7 +599,7 @@ func TestMSISettings(t *testing.T) {
 			if n == 162 && at == 141 {
 				name += " / JRAINBOW2"
 			}
-			want := fmt.Sprintf("%s: %s, #010203, #040506, speed 2, brightness 23, bytes % x", name, effect, a[at:at+size])
+			want := fmt.Sprintf("%s: %s, #010203, #040506, speed 2, brightness 23, flags de ff", name, effect)
 			if !slices.Contains(facts, want) {
 				t.Errorf("missing %q", want)
 			}
@@ -602,6 +607,8 @@ func TestMSISettings(t *testing.T) {
 		wants(t, "flag", facts[len(facts)-1], "save flag: 99")
 		a[1], a[11] = 0, 2
 		wants(t, "effects", strings.Join(d.Reads[0].Facts(a), "\n"), "JRGB1: off,", ": breathing,")
+		a[1] = 83
+		wants(t, "odd effect", strings.Join(d.Reads[0].Facts(a), "\n"), "JRGB1: effect 83, which the test doesn't know, so its settings are left out\n")
 	}
 }
 
@@ -638,11 +645,12 @@ func TestASUSRejectedInput(t *testing.T) {
 	b.press("1", "", "n", "")
 	b.run()
 	noBoardSecrets(t, b.report.String(), "hidden")
-	wants(t, "report", b.report.String(), textNotExpected+"input report, 65 bytes", "firmware: AURA-EXAMPLE-001")
+	wants(t, "report", b.report.String(), "Not the expected answer: input report of 65 bytes left out, because it belongs to another command\n", "firmware: AURA-EXAMPLE-001")
 }
 
 func TestBoardNeedsAKnownMaker(t *testing.T) {
 	for _, c := range []device.HIDCollection{auraExample(0x18f3), mysticExample(162), sharedMystic()} {
+		c.Name = "A board"
 		b := boardBench(t, c)
 		b.sys.BoardMaker = ""
 		opened := b.reads(nil)
@@ -656,6 +664,7 @@ func TestBoardNeedsAKnownMaker(t *testing.T) {
 func TestBoardMaker(t *testing.T) {
 	for _, c := range []device.HIDCollection{auraExample(0x18f3), mysticExample(162), sharedMystic()} {
 		for _, maker := range []string{"ASUS", " ASUSTeK COMPUTER INC. ", "Micro-Star International Co., Ltd.", "msi", "Other", "Not MSI", "ASUStek Mouse"} {
+			c.Name = "A board"
 			b := boardBench(t, c)
 			b.sys.BoardMaker = maker
 			opened := b.reads(nil)
@@ -703,28 +712,12 @@ func TestMSIAnswerLength(t *testing.T) {
 			if n == 1 {
 				unit = "byte"
 			}
-			wants(t, "report", report, fmt.Sprintf("%sfeature report, %d %s\n", textNotExpected, n, unit))
+			wants(t, "report", report, fmt.Sprintf("Not the expected answer: feature report of %d %s left out, because it", n, unit))
 			noBoardSecrets(t, report, "hidden")
 			if strings.Contains(report, "JRGB1:") || strings.Contains(report, "read feature report 52") {
 				t.Errorf("used %d bytes for %d", n, size)
 			}
 		}
-	}
-}
-
-type uncountedHandle struct{ Handle }
-
-func TestMSINeedsACount(t *testing.T) {
-	b := boardBench(t, mysticExample(112))
-	open := b.sys.Open
-	b.sys.Open = func(c device.HIDCollection, u Use) (Handle, error) {
-		h, err := open(c, u)
-		return uncountedHandle{h}, err
-	}
-	b.press("1", "", "n", "")
-	b.run()
-	if len(b.fakes) != 1 || b.fakes[0].Reads != 0 || strings.Contains(b.report.String(), "JRGB1:") {
-		t.Error("used an answer with no count")
 	}
 }
 
@@ -784,7 +777,7 @@ func TestMSIAttempts(t *testing.T) {
 func TestFakeRecordsRefusedAttempts(t *testing.T) {
 	f := NewFake(Device{}, mysticExample(112))
 	b := []byte{0x53}
-	for _, call := range []func([]byte) error{f.Write, f.SetFeature, f.GetFeature} {
+	for _, call := range []func([]byte) error{f.Write, f.SetFeature} {
 		if call(b) == nil {
 			t.Fatal("accepted a wrong report")
 		}
@@ -792,12 +785,29 @@ func TestFakeRecordsRefusedAttempts(t *testing.T) {
 	if _, err := f.GetFeatureCount(b); err == nil {
 		t.Fatal("accepted a wrong report")
 	}
-	if len(f.attempts) != 4 || len(f.Sent)+f.Reads != 0 {
+	if len(f.attempts) != 3 || len(f.Sent)+f.Reads != 0 {
 		t.Fatal("missed a refused attempt")
 	}
-	for i, op := range []string{"write", "set", "get", "counted get"} {
+	for i, op := range []string{"write", "set", "counted get"} {
 		if f.attempts[i].op != op || !bytes.Equal(f.attempts[i].report, b) {
 			t.Errorf("missing %s", op)
 		}
 	}
+}
+
+func TestALineTellsNoMoreThanItsBytes(t *testing.T) {
+	d := boardExamples()[1]
+	r := d.Reads[0]
+	b := make([]byte, r.Need)
+	copy(b, "\x52\x01KLMNOPQR")
+	b[11] = 1
+	a, err := r.rule().Take(b, len(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := r.facts(a)
+	if lines[0] != "JRGB1: left out, because it has text where numbers belong" || !strings.HasPrefix(lines[1], "JRAINBOW1: one color, #000000") {
+		t.Errorf("%q", lines[:2])
+	}
+	wants(t, "the bytes", a.String(), "52 01 + 8 bytes left out")
 }

@@ -12,7 +12,7 @@ import (
 // from the KB7's name as the window shows it and nothing naming the device
 // by itself.
 func TestOwedSaveTexts(t *testing.T) {
-	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n") + inCreate(t, "work.js") + inCreate(t, "kb7notices.js")
 	for _, want := range []string{
 		"function saveFailLead(id) {\n    return \"Could not save to \" + deviceInSentence(id);\n  }",
 		`return saveFailLead(id) + ". " + why + " Your changes are saved in Commander. " + deviceAtStart(id) + " will get them when it responds again.";`,
@@ -54,7 +54,7 @@ func TestOwedSaveTexts(t *testing.T) {
 			t.Errorf("app.js says %q %d times, want once", text, count[text])
 		}
 	}
-	saidOnlyIn(t, "app.js", "Your changes are saved in Commander.", " will get them when it responds again.", "doesn't have your changes yet.")
+	saidOnlyIn(t, "work.js", "Your changes are saved in Commander.", " will get them when it responds again.", "doesn't have your changes yet.")
 }
 
 // TestOwedSaveDialogWiring: a save asked for that did not reach the KB7 (the
@@ -64,7 +64,7 @@ func TestOwedSaveTexts(t *testing.T) {
 // Escape let go of the window. The middle sentence is the KB7 not answering,
 // or the error in plain words.
 func TestOwedSaveDialogWiring(t *testing.T) {
-	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n") + inCreate(t, "work.js") + inCreate(t, "kb7notices.js")
 	for _, want := range []string{
 		`var n = typeof kb.saveFails === "number" ? kb.saveFails : 0;`,
 		"var grew = work.fails >= 0 && n > work.fails;",
@@ -105,17 +105,17 @@ func TestOwedSaveDialogWiring(t *testing.T) {
 // changed keyboard and never together with it; its Try again asks for the
 // save as the tray does and stays busy until the state shows it.
 func TestOwedNoticeWiring(t *testing.T) {
-	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n") + inCreate(t, "work.js") + inCreate(t, "kb7notices.js") + inCreate(t, "kb7page.js")
 	for _, want := range []string{
 		`var owed = el("div", "banner notice");`,
 		`owed.setAttribute("role", "alert");`,
 		`var owedBtn = el("button", "btn primary", TRY_AGAIN);`,
 		`owedBtn.setAttribute("data-key", "notice:saveToKB7");`,
 		"if (!kb.owed || kb.rest || kb.changed) {",
-		"if (drawNotice()) {\n      out.push(notice);\n    } else if (drawOwed()) {\n      out.push(owed);\n    }",
-		"if (app.owedRunning || app.owedWait || working()) {\n      return;\n    }",
-		"app.owedWait = m;",
-		"if (app.owedWait && moved(app.owedWait)) {",
+		"if (kb7Notices.drawNotice()) {\n      out.push(kb7Notices.notice);\n    } else if (kb7Notices.drawOwed()) {\n      out.push(kb7Notices.owed);\n    }",
+		"if (choices.owedRunning || choices.owedWait || working()) {\n      return;\n    }",
+		"choices.owedWait = m;",
+		"if (choices.owedWait && moved(choices.owedWait)) {",
 		"    owedState();\n    saveEnded();",
 	} {
 		if !strings.Contains(app, want) {
@@ -133,7 +133,7 @@ func TestOwedNoticeWiring(t *testing.T) {
 // sentence, and without the save's "kept in Commander" sentence. Try again
 // repeats the choice; Close lets go. The red line in the bar is gone.
 func TestNoticeFailureOpensTheSaveFailDialog(t *testing.T) {
-	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n") + inCreate(t, "work.js") + inCreate(t, "kb7notices.js")
 	for _, want := range []string{
 		`return a.lead() + ". " + oneSentence(plainText(a.why));`,
 		`return a.retry ? "" : replugHelp("kb7").join(" ");`,
@@ -146,7 +146,7 @@ func TestNoticeFailureOpensTheSaveFailDialog(t *testing.T) {
 		`return "Could not restore the Commander settings";`,
 		`return "Could not keep " + deviceInSentence("kb7") + " as it is";`,
 		// Try again repeats the same choice; Close forgets it.
-		"var again = work.again;\n      work.again = null;\n      work.failed = false;\n      syncWork();\n      if (again.retry) {\n        again.retry();\n        return;\n      }\n      noticeChoice(again.name, again.lead);",
+		"var again = work.again;\n      work.again = null;\n      work.failed = false;\n      syncWork();\n      if (again.retry) {\n        again.retry();\n        return;\n      }\n      o.noticeChoice(again.name, again.lead);",
 		"work.failed = false;\n    work.again = null;\n    work.held = true;",
 		// A failed save is not a failed choice.
 		"work.held = false;\n      work.again = null;\n      work.failed = true;",

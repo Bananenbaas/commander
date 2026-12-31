@@ -13,8 +13,8 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func Acquire(dir string) (release func() error, err error) {
-	path := filepath.Join(dir, FileName)
+func AcquireNamed(dir, file string) (release func() error, err error) {
+	path := filepath.Join(dir, file)
 	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o644)
 	if err != nil {
 		return nil, err

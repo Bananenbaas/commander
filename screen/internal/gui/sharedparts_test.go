@@ -76,10 +76,26 @@ func saidOnlyIn(t *testing.T, home string, texts ...string) {
 	}
 }
 
+func TestLightingPagesShareTheirControls(t *testing.T) {
+	saidOnlyIn(t, "lightpage.js", "You haven't set any lighting here yet. Choose an effect to start.", "'s lighting. Choose an effect to give it its own.")
+	for _, name := range []string{"everest.js", "devicepage.js"} {
+		js := page(t, name)
+		if !strings.Contains(js, "window.CommanderLightPage.create(el, kit, {") {
+			t.Errorf("%s doesn't use the shared controls", name)
+		}
+		for _, own := range []string{`"lcolor"`, `"ltiles"`, `"Remove lighting"`, "kit.slider("} {
+			if strings.Contains(js, own) {
+				t.Errorf("%s makes %s itself", name, own)
+			}
+		}
+	}
+}
+
 func TestDevicePagesShareTheirNotices(t *testing.T) {
-	saidOnlyIn(t, "app.js", "will get your changes when you connect it.", "will get your changes when you restore your Commander settings.")
+	saidOnlyIn(t, "work.js", "will get your changes when you connect it.")
+	saidOnlyIn(t, "kb7saved.js", "will get your changes when you restore your Commander settings.")
 	onceIn(t, "devicemarks.js", "return deviceName(id) + NOT_CONNECTED;")
-	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n") + inCreate(t, "work.js") + inCreate(t, "pagenotices.js")
 	for _, want := range []string{
 		`return "Saved. " + deviceAtStart(id) + " will get your changes when you connect it.";`,
 		`return notices.problem(id, failedLines(id)) || notices.away(id, [notConnectedText(id) + "."].concat(advice || []));`,
@@ -89,7 +105,7 @@ func TestDevicePagesShareTheirNotices(t *testing.T) {
 		"return notices.problem(id, refusedLines(id));",
 	} {
 		if n := strings.Count(app, want); n != 1 {
-			t.Errorf("app.js has %s %d times, want 1", want, n)
+			t.Errorf("app.js, work.js, and pagenotices.js have %s %d times, want 1", want, n)
 		}
 	}
 	for _, name := range []string{"displaypad.js", "motherboard.js"} {
@@ -123,7 +139,7 @@ func TestDevicePagesShareTheirNotices(t *testing.T) {
 			}
 		}
 	}
-	if n := literals(t, "app.js", "Could not read the configuration folder"); n != 1 {
-		t.Errorf("app.js has the folder banner's head %d times, want 1", n)
+	if n := literals(t, "pagenotices.js", "Could not read the configuration folder"); n != 1 {
+		t.Errorf("pagenotices.js has the folder banner's head %d times, want 1", n)
 	}
 }

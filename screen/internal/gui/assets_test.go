@@ -129,7 +129,7 @@ var pageFiles = []string{
 	"app.css",
 	"dock.css",
 	"app.js",
-	"common.js", "frame.js", "marks.js", "devicemarks.js", "sidebar.js", "sidefoot.js", "status.js", "state.js", "settingsstate.js", "updatestate.js", "tabs.js", "wording.js",
+	"common.js", "frame.js", "marks.js", "devicemarks.js", "sidebar.js", "sidefoot.js", "status.js", "work.js", "unsaved.js", "kb7saved.js", "kb7notices.js", "missingfile.js", "pagenotices.js", "kb7tabs.js", "kb7page.js", "gamepage.js", "modulepages.js", "mousepage.js", "pages.js", "drawing.js", "state.js", "settingsstate.js", "updatestate.js", "tabs.js", "wording.js",
 	"calls.js", "pagesave.js", "requests.js",
 	"keys.js",
 	"service.js",
@@ -144,16 +144,16 @@ var pageFiles = []string{
 	"defaults.js",
 	"mousepic.js",
 	"boardmodel.js",
-	"boardpic.js",
-	"lightparts.js",
+	"boardpic.js", "keyboardpic.js", "devicepic.js",
+	"lightparts.js", "lightpage.js",
 	"mouse.js",
 	"motherboard.js",
 	"everestpic.js",
 	"everestdockpic.js",
 	"everestdock.js",
-	"everest.js",
+	"everest.js", "devicepage.js",
 	"rename.css", "pluginupdates.css",
-	"rename.js", "closing.js", "notices.js", "rowtips.js", "roworder.js", "roworder.css", "sidewidth.js", "sidebardevices.js", "attention.js", "savebar.js", "savebar.css", "tips.js", "tips.css",
+	"rename.js", "closing.js", "notices.js", "rowtips.js", "roworder.js", "roworder.css", "gamedevices.css", "sidewidth.js", "sidebardevices.js", "attention.js", "savebar.js", "savebar.css", "tips.js", "tips.css",
 	"buttons/page.css",
 	"buttons/popup.css",
 	"buttons/loupe.css",
@@ -221,7 +221,7 @@ var pageFiles = []string{
 }
 
 // textPages are the pages written by hand, checked for their content.
-var textPages = []string{"index.html", "app.css", "dock.css", "rename.css", "pluginupdates.css", "app.js", "frame.js", "marks.js", "devicemarks.js", "sidebar.js", "sidefoot.js", "status.js", "state.js", "settingsstate.js", "updatestate.js", "tabs.js", "wording.js", "calls.js", "pagesave.js", "requests.js", "common.js", "keys.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "duplicate.js", "kept.js", "games.js", "mixer.js", "screen.js", "defaults.js", "mousepic.js", "boardmodel.js", "boardpic.js", "lightparts.js", "mouse.js", "motherboard.js", "everestpic.js", "everestdockpic.js", "everestdock.js", "everest.js", "rename.js", "closing.js", "notices.js", "rowtips.js", "roworder.js", "roworder.css", "sidewidth.js", "sidebardevices.js", "attention.js", "savebar.js", "savebar.css", "tips.js", "tips.css", "buttons/page.css", "buttons/popup.css", "buttons/loupe.css", "buttons/look.css", "buttons/picture.css", "buttons/does.css", "buttons/menu.css", "buttons/words.js", "buttons/draft.js", "buttons/crop.js", "buttons/work.js", "buttons/saves.js", "buttons/landing.js", "buttons/history.js", "buttons/edits.js", "buttons/sending.js", "buttons/store.js", "buttons/drawn.js", "buttons/signs.js", "buttons/fields.js", "buttons/sizes.js", "buttons/selection.js", "buttons/drag.js", "buttons/grid.js", "buttons/together.js", "buttons/cardlines.js", "buttons/cards.js", "buttons/offers.js", "buttons/search.js", "buttons/menuparts.js", "buttons/menulines.js", "buttons/menulist.js", "buttons/menu.js", "buttons/danger.js", "buttons/live.js", "buttons/fill.js", "buttons/value.js", "buttons/valuewords.js", "buttons/shows.js", "buttons/picture.js", "buttons/flips.js", "buttons/stage.js", "buttons/icons.js", "buttons/iconmenu.js", "buttons/mixed.js", "buttons/colors.js", "buttons/iconsize.js", "buttons/look.js", "buttons/severallook.js", "buttons/loupe.js", "buttons/record.js", "buttons/steps.js", "buttons/does.js", "buttons/goals.js", "buttons/place.js", "buttons/popupframe.js", "buttons/popupsave.js", "buttons/popupone.js", "buttons/popupseveral.js", "buttons/popup.js", "buttons/spotmenu.js", "buttons/commands.js", "buttons/page.js", "kb7buttons.js", "settings/folders.js", "settings/log.js", "settings/plugins.js", "settings/devices.js", "settings/switch.js", "settings/general.js", "settings/switching.js", "settings/page.js"}
+var textPages = []string{"index.html", "app.css", "dock.css", "rename.css", "pluginupdates.css", "app.js", "frame.js", "marks.js", "devicemarks.js", "sidebar.js", "sidefoot.js", "status.js", "work.js", "unsaved.js", "kb7saved.js", "kb7notices.js", "missingfile.js", "pagenotices.js", "kb7tabs.js", "kb7page.js", "gamepage.js", "modulepages.js", "mousepage.js", "pages.js", "drawing.js", "state.js", "settingsstate.js", "updatestate.js", "tabs.js", "wording.js", "calls.js", "pagesave.js", "requests.js", "common.js", "keys.js", "service.js", "displaypad.js", "lightadv.js", "lighting.js", "duplicate.js", "kept.js", "games.js", "mixer.js", "screen.js", "defaults.js", "mousepic.js", "boardmodel.js", "boardpic.js", "keyboardpic.js", "devicepic.js", "lightparts.js", "lightpage.js", "mouse.js", "motherboard.js", "everestpic.js", "everestdockpic.js", "everestdock.js", "everest.js", "devicepage.js", "rename.js", "closing.js", "notices.js", "rowtips.js", "roworder.js", "roworder.css", "gamedevices.css", "sidewidth.js", "sidebardevices.js", "attention.js", "savebar.js", "savebar.css", "tips.js", "tips.css", "buttons/page.css", "buttons/popup.css", "buttons/loupe.css", "buttons/look.css", "buttons/picture.css", "buttons/does.css", "buttons/menu.css", "buttons/words.js", "buttons/draft.js", "buttons/crop.js", "buttons/work.js", "buttons/saves.js", "buttons/landing.js", "buttons/history.js", "buttons/edits.js", "buttons/sending.js", "buttons/store.js", "buttons/drawn.js", "buttons/signs.js", "buttons/fields.js", "buttons/sizes.js", "buttons/selection.js", "buttons/drag.js", "buttons/grid.js", "buttons/together.js", "buttons/cardlines.js", "buttons/cards.js", "buttons/offers.js", "buttons/search.js", "buttons/menuparts.js", "buttons/menulines.js", "buttons/menulist.js", "buttons/menu.js", "buttons/danger.js", "buttons/live.js", "buttons/fill.js", "buttons/value.js", "buttons/valuewords.js", "buttons/shows.js", "buttons/picture.js", "buttons/flips.js", "buttons/stage.js", "buttons/icons.js", "buttons/iconmenu.js", "buttons/mixed.js", "buttons/colors.js", "buttons/iconsize.js", "buttons/look.js", "buttons/severallook.js", "buttons/loupe.js", "buttons/record.js", "buttons/steps.js", "buttons/does.js", "buttons/goals.js", "buttons/place.js", "buttons/popupframe.js", "buttons/popupsave.js", "buttons/popupone.js", "buttons/popupseveral.js", "buttons/popup.js", "buttons/spotmenu.js", "buttons/commands.js", "buttons/page.js", "kb7buttons.js", "settings/folders.js", "settings/log.js", "settings/plugins.js", "settings/devices.js", "settings/switch.js", "settings/general.js", "settings/switching.js", "settings/page.js"}
 
 func page(t *testing.T, name string) string {
 	t.Helper()
@@ -275,7 +275,7 @@ func TestPagesHaveCSP(t *testing.T) {
 	if regexp.MustCompile(`\son[a-z]+=`).MatchString(html) {
 		t.Errorf("index.html has an inline event handler")
 	}
-	for _, want := range []string{`<link rel="stylesheet" href="app.css">`, `<link rel="stylesheet" href="dock.css">`, `<link rel="stylesheet" href="rename.css">`, `<script src="common.js" defer>`, `<script src="calls.js" defer>`, `<script src="pagesave.js" defer>`, `<script src="requests.js" defer>`, `<script src="keys.js" defer>`, `<script src="service.js" defer>`, `<script src="displaypad.js" defer>`, `<script src="lightadv.js" defer>`, `<script src="lighting.js" defer>`, `<script src="duplicate.js" defer>`, `<script src="kept.js" defer>`, `<script src="games.js" defer>`, `<script src="mixer.js" defer>`, `<script src="screen.js" defer>`, `<script src="defaults.js" defer>`, `<script src="mousepic.js" defer>`, `<script src="boardmodel.js" defer>`, `<script src="boardpic.js" defer>`, `<script src="lightparts.js" defer>`, `<script src="mouse.js" defer>`, `<script src="motherboard.js" defer>`, `<script src="everestpic.js" defer>`, `<script src="everestdockpic.js" defer>`, `<script src="everestdock.js" defer>`, `<script src="everest.js" defer>`, `<script src="rename.js" defer>`, `<script src="roworder.js" defer>`, `<script src="sidewidth.js" defer>`, `<script src="sidebardevices.js" defer>`, `<link rel="stylesheet" href="roworder.css">`, `<script src="closing.js" defer>`, `<script src="state.js" defer>`, `<script src="settingsstate.js" defer>`, `<script src="updatestate.js" defer>`, `<script src="wording.js" defer>`, `<script src="frame.js" defer>`, `<script src="marks.js" defer>`, `<script src="devicemarks.js" defer>`, `<script src="sidebar.js" defer>`, `<script src="sidefoot.js" defer>`, `<script src="status.js" defer>`, `<script src="tabs.js" defer>`, `<script src="app.js" defer>`, `<link rel="stylesheet" href="buttons/page.css">`, `<link rel="stylesheet" href="buttons/popup.css">`, `<link rel="stylesheet" href="buttons/loupe.css">`, `<link rel="stylesheet" href="buttons/look.css">`, `<link rel="stylesheet" href="buttons/picture.css">`, `<link rel="stylesheet" href="buttons/does.css">`, `<link rel="stylesheet" href="buttons/menu.css">`, `<script src="buttons/words.js" defer>`, `<script src="buttons/draft.js" defer>`, `<script src="buttons/crop.js" defer>`, `<script src="buttons/work.js" defer>`, `<script src="buttons/saves.js" defer>`, `<script src="buttons/landing.js" defer>`, `<script src="buttons/history.js" defer>`, `<script src="buttons/edits.js" defer>`, `<script src="buttons/sending.js" defer>`, `<script src="buttons/store.js" defer>`, `<script src="buttons/drawn.js" defer>`, `<script src="buttons/signs.js" defer>`, `<script src="buttons/fields.js" defer>`, `<script src="buttons/sizes.js" defer>`, `<script src="buttons/selection.js" defer>`, `<script src="buttons/drag.js" defer>`, `<script src="buttons/grid.js" defer>`, `<script src="buttons/together.js" defer>`, `<script src="buttons/cardlines.js" defer>`, `<script src="buttons/cards.js" defer>`, `<script src="buttons/offers.js" defer>`, `<script src="buttons/search.js" defer>`, `<script src="buttons/menuparts.js" defer>`, `<script src="buttons/menulines.js" defer>`, `<script src="buttons/menulist.js" defer>`, `<script src="buttons/menu.js" defer>`, `<script src="buttons/danger.js" defer>`, `<script src="buttons/live.js" defer>`, `<script src="buttons/fill.js" defer>`, `<script src="buttons/value.js" defer>`, `<script src="buttons/valuewords.js" defer>`, `<script src="buttons/shows.js" defer>`, `<script src="buttons/picture.js" defer>`, `<script src="buttons/flips.js" defer>`, `<script src="buttons/stage.js" defer>`, `<script src="buttons/icons.js" defer>`, `<script src="buttons/iconmenu.js" defer>`, `<script src="buttons/mixed.js" defer>`, `<script src="buttons/colors.js" defer>`, `<script src="buttons/iconsize.js" defer>`, `<script src="buttons/look.js" defer>`, `<script src="buttons/severallook.js" defer>`, `<script src="buttons/loupe.js" defer>`, `<script src="buttons/record.js" defer>`, `<script src="buttons/steps.js" defer>`, `<script src="buttons/does.js" defer>`, `<script src="buttons/goals.js" defer>`, `<script src="buttons/place.js" defer>`, `<script src="buttons/popupframe.js" defer>`, `<script src="buttons/popupsave.js" defer>`, `<script src="buttons/popupone.js" defer>`, `<script src="buttons/popupseveral.js" defer>`, `<script src="buttons/popup.js" defer>`, `<script src="buttons/spotmenu.js" defer>`, `<script src="buttons/commands.js" defer>`, `<script src="buttons/page.js" defer>`, `<script src="kb7buttons.js" defer>`, `<script src="settings/folders.js" defer>`, `<script src="settings/log.js" defer>`, `<script src="settings/plugins.js" defer>`, `<script src="settings/devices.js" defer>`, `<script src="settings/switch.js" defer>`, `<script src="settings/general.js" defer>`, `<script src="settings/switching.js" defer>`, `<script src="settings/page.js" defer>`} {
+	for _, want := range []string{`<link rel="stylesheet" href="app.css">`, `<link rel="stylesheet" href="dock.css">`, `<link rel="stylesheet" href="rename.css">`, `<script src="common.js" defer>`, `<script src="calls.js" defer>`, `<script src="pagesave.js" defer>`, `<script src="requests.js" defer>`, `<script src="keys.js" defer>`, `<script src="service.js" defer>`, `<script src="displaypad.js" defer>`, `<script src="lightadv.js" defer>`, `<script src="lighting.js" defer>`, `<script src="duplicate.js" defer>`, `<script src="kept.js" defer>`, `<script src="games.js" defer>`, `<script src="mixer.js" defer>`, `<script src="screen.js" defer>`, `<script src="defaults.js" defer>`, `<script src="mousepic.js" defer>`, `<script src="boardmodel.js" defer>`, `<script src="boardpic.js" defer>`, `<script src="keyboardpic.js" defer>`, `<script src="devicepic.js" defer>`, `<script src="lightparts.js" defer>`, `<script src="lightpage.js" defer>`, `<script src="mouse.js" defer>`, `<script src="motherboard.js" defer>`, `<script src="everestpic.js" defer>`, `<script src="everestdockpic.js" defer>`, `<script src="everestdock.js" defer>`, `<script src="everest.js" defer>`, `<script src="devicepage.js" defer>`, `<script src="rename.js" defer>`, `<script src="roworder.js" defer>`, `<script src="sidewidth.js" defer>`, `<script src="sidebardevices.js" defer>`, `<link rel="stylesheet" href="roworder.css">`, `<link rel="stylesheet" href="gamedevices.css">`, `<script src="closing.js" defer>`, `<script src="state.js" defer>`, `<script src="settingsstate.js" defer>`, `<script src="updatestate.js" defer>`, `<script src="wording.js" defer>`, `<script src="frame.js" defer>`, `<script src="marks.js" defer>`, `<script src="devicemarks.js" defer>`, `<script src="sidebar.js" defer>`, `<script src="sidefoot.js" defer>`, `<script src="status.js" defer>`, `<script src="work.js" defer>`, `<script src="unsaved.js" defer>`, `<script src="kb7saved.js" defer>`, `<script src="kb7notices.js" defer>`, `<script src="missingfile.js" defer>`, `<script src="pagenotices.js" defer>`, `<script src="kb7tabs.js" defer>`, `<script src="kb7page.js" defer>`, `<script src="gamepage.js" defer>`, `<script src="modulepages.js" defer>`, `<script src="mousepage.js" defer>`, `<script src="pages.js" defer>`, `<script src="drawing.js" defer>`, `<script src="tabs.js" defer>`, `<script src="app.js" defer>`, `<link rel="stylesheet" href="buttons/page.css">`, `<link rel="stylesheet" href="buttons/popup.css">`, `<link rel="stylesheet" href="buttons/loupe.css">`, `<link rel="stylesheet" href="buttons/look.css">`, `<link rel="stylesheet" href="buttons/picture.css">`, `<link rel="stylesheet" href="buttons/does.css">`, `<link rel="stylesheet" href="buttons/menu.css">`, `<script src="buttons/words.js" defer>`, `<script src="buttons/draft.js" defer>`, `<script src="buttons/crop.js" defer>`, `<script src="buttons/work.js" defer>`, `<script src="buttons/saves.js" defer>`, `<script src="buttons/landing.js" defer>`, `<script src="buttons/history.js" defer>`, `<script src="buttons/edits.js" defer>`, `<script src="buttons/sending.js" defer>`, `<script src="buttons/store.js" defer>`, `<script src="buttons/drawn.js" defer>`, `<script src="buttons/signs.js" defer>`, `<script src="buttons/fields.js" defer>`, `<script src="buttons/sizes.js" defer>`, `<script src="buttons/selection.js" defer>`, `<script src="buttons/drag.js" defer>`, `<script src="buttons/grid.js" defer>`, `<script src="buttons/together.js" defer>`, `<script src="buttons/cardlines.js" defer>`, `<script src="buttons/cards.js" defer>`, `<script src="buttons/offers.js" defer>`, `<script src="buttons/search.js" defer>`, `<script src="buttons/menuparts.js" defer>`, `<script src="buttons/menulines.js" defer>`, `<script src="buttons/menulist.js" defer>`, `<script src="buttons/menu.js" defer>`, `<script src="buttons/danger.js" defer>`, `<script src="buttons/live.js" defer>`, `<script src="buttons/fill.js" defer>`, `<script src="buttons/value.js" defer>`, `<script src="buttons/valuewords.js" defer>`, `<script src="buttons/shows.js" defer>`, `<script src="buttons/picture.js" defer>`, `<script src="buttons/flips.js" defer>`, `<script src="buttons/stage.js" defer>`, `<script src="buttons/icons.js" defer>`, `<script src="buttons/iconmenu.js" defer>`, `<script src="buttons/mixed.js" defer>`, `<script src="buttons/colors.js" defer>`, `<script src="buttons/iconsize.js" defer>`, `<script src="buttons/look.js" defer>`, `<script src="buttons/severallook.js" defer>`, `<script src="buttons/loupe.js" defer>`, `<script src="buttons/record.js" defer>`, `<script src="buttons/steps.js" defer>`, `<script src="buttons/does.js" defer>`, `<script src="buttons/goals.js" defer>`, `<script src="buttons/place.js" defer>`, `<script src="buttons/popupframe.js" defer>`, `<script src="buttons/popupsave.js" defer>`, `<script src="buttons/popupone.js" defer>`, `<script src="buttons/popupseveral.js" defer>`, `<script src="buttons/popup.js" defer>`, `<script src="buttons/spotmenu.js" defer>`, `<script src="buttons/commands.js" defer>`, `<script src="buttons/page.js" defer>`, `<script src="kb7buttons.js" defer>`, `<script src="settings/folders.js" defer>`, `<script src="settings/log.js" defer>`, `<script src="settings/plugins.js" defer>`, `<script src="settings/devices.js" defer>`, `<script src="settings/switch.js" defer>`, `<script src="settings/general.js" defer>`, `<script src="settings/switching.js" defer>`, `<script src="settings/page.js" defer>`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("index.html lacks %s", want)
 		}
@@ -319,7 +319,7 @@ func TestDefaultsPageCalls(t *testing.T) {
 		t.Errorf("defaults.js calls keepAsIs")
 	}
 
-	app := page(t, "app.js")
+	app := page(t, "app.js") + page(t, "kb7notices.js") + page(t, "kb7saved.js") + page(t, "kb7tabs.js")
 	for _, want := range []string{
 		`"keepAsIs"`,
 		`"putProfilesBack"`,
@@ -329,16 +329,16 @@ func TestDefaultsPageCalls(t *testing.T) {
 		"Restore Commander settings",
 		`return "Keep " + deviceInSentence("kb7") + " as it is";`,
 		`return "Saved. " + deviceAtStart("kb7") + " will get your changes when you restore your Commander settings.";`,
-		"var ADVANCED = tabRow.ADVANCED;",
+		"ADVANCED: tabRow.ADVANCED,",
 		`"Could not load the Advanced tab."`,
 	} {
 		if !strings.Contains(app, want) {
-			t.Errorf("app.js lacks %s", want)
+			t.Errorf("app.js, kb7notices.js, kb7saved.js, and kb7tabs.js lack %s", want)
 		}
 	}
 	mixer, defaults := strings.Index(app, `id: "mixer"`), strings.Index(app, "    ADVANCED")
 	if mixer < 0 || defaults < mixer {
-		t.Errorf(`app.js: ADVANCED at %d, want it after id: "mixer" at %d`, defaults, mixer)
+		t.Errorf(`kb7tabs.js: ADVANCED at %d, want it after id: "mixer" at %d`, defaults, mixer)
 	}
 }
 
@@ -346,7 +346,7 @@ func TestDefaultsPageCalls(t *testing.T) {
 // keyboard: the second sentence follows the state's changedBy, and is left
 // out when Commander gives no reason.
 func TestNoticeSaysWhyItIsUp(t *testing.T) {
-	app := page(t, "app.js")
+	app := inCreate(t, "kb7notices.js")
 	for _, want := range []string{
 		`return deviceAtStart("kb7") + " no longer has your Commander settings.";`,
 		`found: "Other software changed it, or it was reset."`,
@@ -354,12 +354,12 @@ func TestNoticeSaysWhyItIsUp(t *testing.T) {
 		"noticeLine(str(kb.changedBy))",
 	} {
 		if !strings.Contains(app, want) {
-			t.Errorf("app.js lacks %s", want)
+			t.Errorf("kb7notices.js lacks %s", want)
 		}
 	}
 	// The one sentence is not glued to a reason anywhere else.
 	if strings.Contains(app, "Commander settings. Other software") {
-		t.Errorf("app.js says that the keyboard was changed by other software whatever the reason")
+		t.Errorf("kb7notices.js says that the keyboard was changed by other software whatever the reason")
 	}
 }
 
@@ -367,18 +367,18 @@ func TestNoticeSaysWhyItIsUp(t *testing.T) {
 // Advanced tab from sending a request twice: after Commander took one, their
 // buttons wait for the state to show it, for at most 15 seconds.
 func TestRequestsStayBusyUntilTheStateShowsThem(t *testing.T) {
-	app := page(t, "app.js")
+	app := page(t, "app.js") + inCreate(t, "kb7notices.js") + inCreate(t, "kb7tabs.js")
 	for _, want := range []string{
 		"var SETTLE_MS = 15000;",
-		"app.noticeWait = m;",
-		"if (app.noticeRunning || app.noticeWait || working()) {",
-		"var off = !!app.noticeRunning || !!app.noticeWait || working();",
+		"choices.noticeWait = m;",
+		"if (choices.noticeRunning || choices.noticeWait || working()) {",
+		"var off = !!choices.noticeRunning || !!choices.noticeWait || working();",
 		"mark: mark,",
 		"moved: moved,",
 		"settleMs: SETTLE_MS",
 	} {
 		if !strings.Contains(app, want) {
-			t.Errorf("app.js lacks %s", want)
+			t.Errorf("app.js, kb7notices.js, and kb7tabs.js lack %s", want)
 		}
 	}
 	onceIn(t, "state.js", "function mark() {", "function moved(m) {")
@@ -409,13 +409,13 @@ func TestErrorsShowWhereTheyBelong(t *testing.T) {
 			t.Errorf("defaults.js lacks %s", want)
 		}
 	}
-	app := page(t, "app.js")
+	app := inCreate(t, "kb7notices.js")
 	for _, want := range []string{
-		"app.noticeStale = m.error === app.noticeShown ? null : m.error;",
-		"error !== app.noticeStale",
+		"choices.noticeStale = m.error === choices.noticeShown ? null : m.error;",
+		"error !== choices.noticeStale",
 	} {
 		if !strings.Contains(app, want) {
-			t.Errorf("app.js lacks %s", want)
+			t.Errorf("kb7notices.js lacks %s", want)
 		}
 	}
 }
@@ -536,9 +536,9 @@ func TestDefaultsWords(t *testing.T) {
 // something is put on the KB7 while Commander is at rest: where it sets its
 // lines after a save, it asks the window for the rest.
 func TestSaveLinesKnowTheRest(t *testing.T) {
-	app := page(t, "app.js")
-	if got := strings.Count(app, "atRest: atRest"); got != 2 {
-		t.Errorf("app.js hands atRest to %d pages, want 2", got)
+	tabs := page(t, "kb7tabs.js")
+	if got := strings.Count(tabs, "atRest: atRest"); got != 2 {
+		t.Errorf("kb7tabs.js hands atRest to %d pages, want 2", got)
 	}
 	for name, wants := range map[string][]string{
 		"lighting.js": {"ed.notes = saveNotes(res, atRest());"},
@@ -589,13 +589,17 @@ func TestPagesHaveSPDX(t *testing.T) {
 		"mousepic.js":       "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"boardmodel.js":     "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"boardpic.js":       "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"keyboardpic.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"devicepic.js":      "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"mouse.js":          "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"lightparts.js":     "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"lightpage.js":      "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"motherboard.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"everestpic.js":     "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"everestdockpic.js": "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"everestdock.js":    "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"everest.js":        "/* SPDX-License-Identifier: GPL-2.0-or-later */",
+		"devicepage.js":     "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"rename.css":        "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"pluginupdates.css": "/* SPDX-License-Identifier: GPL-2.0-or-later */",
 		"rename.js":         "/* SPDX-License-Identifier: GPL-2.0-or-later */",
@@ -924,7 +928,7 @@ func TestDefaultsPageKeepsItsOtherTexts(t *testing.T) {
 // one place: app.js draws the line Commander gives with the state and the bar
 // under it, for its dialog. No page draws a bar or words a line of its own.
 func TestProgressBarIsOnePiece(t *testing.T) {
-	app := page(t, "app.js")
+	app := page(t, "app.js") + inCreate(t, "work.js")
 	for _, want := range []string{
 		"function progressLine(idle) {",
 		`bar.setAttribute("role", "progressbar");`,
@@ -941,18 +945,18 @@ func TestProgressBarIsOnePiece(t *testing.T) {
 		"var workLine = progressLine(WORK_IDLE);",
 	} {
 		if !strings.Contains(app, want) {
-			t.Errorf("app.js lacks %s", want)
+			t.Errorf("app.js and work.js lack %s", want)
 		}
 	}
 	onceIn(t, "state.js", `var p = st && st.phase === "applying" ? st.progress : null;`)
 	if got := strings.Count(app, "progressLine("); got != 2 {
-		t.Errorf("app.js names progressLine( %d times, want 2: the function and the dialog", got)
+		t.Errorf("app.js and work.js name progressLine( %d times, want 2: the function and the dialog", got)
 	}
 	// The pages no longer get the piece, and none draws a bar itself.
 	if strings.Contains(app, "progressLine: progressLine") {
-		t.Errorf("app.js still hands progressLine to a page")
+		t.Errorf("app.js and work.js still hand progressLine to a page")
 	}
-	for _, name := range []string{"buttons/spotmenu.js", "buttons/commands.js", "buttons/page.js", "displaypad.js", "lighting.js", "mixer.js", "screen.js", "defaults.js", "games.js", "lightadv.js", "lightparts.js", "mouse.js", "motherboard.js", "everestpic.js", "everestdockpic.js", "everestdock.js", "everest.js", "rename.js", "closing.js"} {
+	for _, name := range []string{"buttons/spotmenu.js", "buttons/commands.js", "buttons/page.js", "displaypad.js", "lighting.js", "mixer.js", "screen.js", "defaults.js", "games.js", "lightadv.js", "lightparts.js", "lightpage.js", "mouse.js", "motherboard.js", "everestpic.js", "everestdockpic.js", "everestdock.js", "everest.js", "devicepage.js", "rename.js", "closing.js"} {
 		text := page(t, name)
 		for _, bad := range []string{"progressLine", "progressbar", `"progress`} {
 			if strings.Contains(text, bad) {
@@ -975,10 +979,10 @@ func TestProgressBarIsOnePiece(t *testing.T) {
 // TestWorkDialogTexts keeps the texts of the dialog that shows while
 // Commander works on the keyboard as approved in docs/design/commander-gui.md.
 func TestWorkDialogTexts(t *testing.T) {
-	app := page(t, "app.js")
+	app := page(t, "app.js") + inCreate(t, "work.js")
 	for _, want := range []string{
 		`return "Working on " + deviceInSentence(id);`,
-		`var title = workTitleText(mouse ? app.mouseWork : "kb7");`,
+		`var title = workTitleText(mouse ? activity.mouseWork : "kb7");`,
 		`var WORK_IDLE = "One moment";`,
 		`var WORK_NOTE = "Keep the keyboard plugged in. This closes when it's done.";`,
 		`var WORK_SILENT = "Commander isn't responding.";`,
@@ -987,12 +991,12 @@ func TestWorkDialogTexts(t *testing.T) {
 		"var label = p ? p.text : str(idle);",
 	} {
 		if !strings.Contains(app, want) {
-			t.Errorf("app.js lacks %s", want)
+			t.Errorf("app.js and work.js lack %s", want)
 		}
 	}
 	for _, text := range []string{"Working on ", "One moment", "Keep the keyboard plugged in. This closes when it's done.", "Commander isn't responding.", " It was working on "} {
 		if got := strings.Count(app, text); got != 1 {
-			t.Errorf("app.js has %q %d times, want 1", text, got)
+			t.Errorf("app.js and work.js have %q %d times, want 1", text, got)
 		}
 	}
 	// The sentence before it is gone from every page.
@@ -1007,7 +1011,7 @@ func TestWorkDialogTexts(t *testing.T) {
 // behind it cannot be clicked or reached with the keyboard, Escape does not
 // close it, and it has no button while it shows the work.
 func TestWorkDialogHoldsTheWindow(t *testing.T) {
-	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n") + inCreate(t, "work.js")
 	for _, want := range []string{
 		`var workBox = el("dialog", "work");`,
 		"workBox.showModal();",
@@ -1024,17 +1028,17 @@ func TestWorkDialogHoldsTheWindow(t *testing.T) {
 		"workBox.focus();",
 		// And back to where it was, else to the selected tab.
 		"work.back = document.activeElement;",
-		`document.getElementById("tab-" + app.tab)`,
+		`document.getElementById("tab-" + o.tab())`,
 		// Ctrl+S does not save behind it.
-		"if (work.up) {\n        return;\n      }\n      saveAll();",
+		"if (workDialog.up()) {\n        return;\n      }\n      saveAll();",
 	} {
 		if !strings.Contains(app, want) {
-			t.Errorf("app.js lacks %s", want)
+			t.Errorf("app.js and work.js lack %s", want)
 		}
 	}
-	box := regexp.MustCompile(`(?s)\n  // The work dialog\n.*?\n  // Top strip\n`).FindString(app)
+	box := regexp.MustCompile(`(?s)\n  // The work dialog\n.*?\n  function onAsk`).FindString(app)
 	if box == "" {
-		t.Fatalf("app.js has no section for the work dialog")
+		t.Fatalf("app.js and work.js have no section for the work dialog")
 	}
 	// Its only buttons are those of a save that did not reach the KB7,
 	// hidden while it shows the work.
@@ -1053,29 +1057,30 @@ func TestWorkDialogHoldsTheWindow(t *testing.T) {
 // stays long enough to be seen, goes when the connection to Commander is
 // lost, and asks Commander when nothing of it arrives for 20 s.
 func TestWorkDialogFollowsTheState(t *testing.T) {
-	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n") + inCreate(t, "work.js")
 	for _, want := range []string{
 		"var WORK_SHOW_MS = 150;",
 		"var WORK_MIN_MS = 400;",
 		"var WORK_SILENT_MS = 20000;",
 		"var WORK_ALIVE_MS = 5000;",
-		"return (working() || reloading() || mouseWorking()) && !work.gaveUp && !app.lost;",
+		"return (working() || reloading() || mouseWorking()) && !work.gaveUp && !activity.lost;",
 		"}, WORK_SHOW_MS);",
 		"var left = WORK_MIN_MS - (Date.now() - work.shownAt);",
 		"waitSilence(WORK_SILENT_MS);",
-		"app.workSilent = workSilentText(workDevice());",
+		"activity.workSilent = workSilentText(workDevice());",
 		// A call that fails because the connection is gone lets go of it.
-		"if (lostConnection(m.error)) {\n        app.lost = true;\n        syncWork();\n      }",
+		"if (lostConnection(m.error)) {\n        workDialog.lost();\n      }",
+		"activity.lost = true;\n    syncWork();",
 		`"bridge: connection closed"`,
 		// Every event, also a state that only tells how far the work is.
 		"      heard();\n      if (m.event === \"state\"",
 	} {
 		if !strings.Contains(app, want) {
-			t.Errorf("app.js lacks %s", want)
+			t.Errorf("app.js and work.js lack %s", want)
 		}
 	}
 	if got := strings.Count(app, "syncWork();"); got < 5 {
-		t.Errorf("app.js brings the dialog up to date in %d places, want the two kinds of state, the start, a lost connection and the timers", got)
+		t.Errorf("app.js and work.js brings the dialog up to date in %d places, want the two kinds of state, the start, a lost connection and the timers", got)
 	}
 }
 
@@ -1087,17 +1092,17 @@ func TestWorkDialogFollowsTheState(t *testing.T) {
 // The notice's buttons still follow only the work that is an Apply or for
 // the defaults.
 func TestWorkDialogWhileReloading(t *testing.T) {
-	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n") + inCreate(t, "work.js") + inCreate(t, "kb7notices.js")
 	for _, want := range []string{
-		"return (working() || reloading() || mouseWorking()) && !work.gaveUp && !app.lost;",
-		"var off = !!app.noticeRunning || !!app.noticeWait || working();",
+		"return (working() || reloading() || mouseWorking()) && !work.gaveUp && !activity.lost;",
+		"var off = !!choices.noticeRunning || !!choices.noticeWait || working();",
 	} {
 		if !strings.Contains(app, want) {
-			t.Errorf("app.js lacks %s", want)
+			t.Errorf("app.js and work.js lack %s", want)
 		}
 	}
 	if got := strings.Count(app, "reloading()"); got != 2 {
-		t.Errorf("app.js has reloading() %d times, want 2: the dialog and workDevice", got)
+		t.Errorf("app.js and work.js have reloading() %d times, want 2: the dialog and workDevice", got)
 	}
 	// The line has a progress only while Applying.
 	onceIn(t, "state.js", "return !!state() && state().reloading === true;", `var p = st && st.phase === "applying" ? st.progress : null;`)
@@ -1121,7 +1126,7 @@ func TestSidebarListsTheMouse(t *testing.T) {
 // editor among the window's editors, and no key recording while it does not
 // show.
 func TestMousePageIsRouted(t *testing.T) {
-	app := page(t, "app.js")
+	app := page(t, "app.js") + inCreate(t, "mousepage.js")
 	for _, want := range []string{
 		`page === "g703"`,
 		"window.CommanderMouse.create(",
@@ -1136,7 +1141,7 @@ func TestMousePageIsRouted(t *testing.T) {
 		"keys: window.CommanderKeys",
 	} {
 		if !strings.Contains(app, want) {
-			t.Errorf("app.js lacks %s", want)
+			t.Errorf("app.js and mousepage.js lack %s", want)
 		}
 	}
 }
@@ -1167,30 +1172,30 @@ func TestTabBarHelper(t *testing.T) {
 // TestWorkDialogKnowsTheMouse keeps the dialog over the page while a call of
 // the mouse page writes to the mouse, with the mouse's two sentences.
 func TestWorkDialogKnowsTheMouse(t *testing.T) {
-	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n") + inCreate(t, "work.js")
 	for _, want := range []string{
 		`var WORK_NOTE_MOUSE = "Keep the mouse turned on. This closes when it's done.";`,
-		"return (working() || reloading() || mouseWorking()) && !work.gaveUp && !app.lost;",
+		"return (working() || reloading() || mouseWorking()) && !work.gaveUp && !activity.lost;",
 		"function setMouseWork(on, id) {",
 	} {
 		if !strings.Contains(app, want) {
-			t.Errorf("app.js lacks %s", want)
+			t.Errorf("app.js and work.js lack %s", want)
 		}
 	}
 	for _, text := range []string{"Keep the mouse turned on. This closes when it's done."} {
 		if got := strings.Count(app, text); got != 1 {
-			t.Errorf("app.js has %q %d times, want 1", text, got)
+			t.Errorf("app.js and work.js have %q %d times, want 1", text, got)
 		}
 	}
-	box := regexp.MustCompile(`(?s)\n  // The work dialog\n.*?\n  // Top strip\n`).FindString(app)
+	box := regexp.MustCompile(`(?s)\n  // The work dialog\n.*?\n  function onAsk`).FindString(app)
 	if box == "" {
-		t.Fatalf("app.js has no section for the work dialog")
+		t.Fatalf("app.js and work.js have no section for the work dialog")
 	}
 	// Its buttons are those of a save to the KB7 only (TestOwedSaveDialogWiring).
 	if got := strings.Count(box, `el("button"`); got != 2 {
 		t.Errorf("the work dialog has %d buttons, want Try again and Close only", got)
 	}
-	if !strings.Contains(box, `workTitleText(mouse ? app.mouseWork : "kb7")`) || !strings.Contains(box, "WORK_NOTE_MOUSE") {
+	if !strings.Contains(box, `workTitleText(mouse ? activity.mouseWork : "kb7")`) || !strings.Contains(box, "WORK_NOTE_MOUSE") {
 		t.Errorf("the work dialog does not use the mouse's texts")
 	}
 }
@@ -1611,12 +1616,12 @@ func TestMousePicture(t *testing.T) {
 	if table == "" {
 		t.Fatal("mousepic.js has no table for the G703")
 	}
-	buttons := regexp.MustCompile(`(?s)buttons: \[(.*?)\n      \]`).FindStringSubmatch(table)
+	buttons := regexp.MustCompile(`(?s)\n  var SHAPE = \{\n.*?buttons: \[(.*?)\n    \]\n  \};`).FindStringSubmatch(pic)
 	lamps := regexp.MustCompile(`(?s)lamps: \[(.*?)\n      \]`).FindStringSubmatch(table)
 	if buttons == nil || lamps == nil {
 		t.Fatalf("the G703's table has no buttons or no lamps:\n%s", table)
 	}
-	if n := strings.Count(buttons[1], "\n        {"); n != 6 {
+	if n := strings.Count(buttons[1], "\n      {"); n != 6 || !strings.Contains(table, "buttons: SHAPE.buttons,") {
 		t.Errorf("the G703's table has %d buttons, want 6", n)
 	}
 	if n := strings.Count(lamps[1], "\n        {"); n != 2 {
@@ -1917,7 +1922,7 @@ func TestTabFocusRingOutside(t *testing.T) {
 // view above the save bar on every page, as all of them save through the bar:
 // scrolled to, with a margin measured from the bar, after the page is drawn.
 func TestSaveErrorClearOfTheSaveBar(t *testing.T) {
-	js := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	js := inCreate(t, "unsaved.js")
 	for _, want := range []string{
 		"      render();\n      if (failed) {\n        showErrorLine(failed.panel || failed.ed.node || main);\n      }",
 		`var line = firstShownError(within) || shownNotice(within);`,
@@ -1928,7 +1933,7 @@ func TestSaveErrorClearOfTheSaveBar(t *testing.T) {
 		"measureBar();\n    line.scrollIntoView({ block: \"nearest\" });",
 	} {
 		if !strings.Contains(js, want) {
-			t.Errorf("app.js lacks %s", want)
+			t.Errorf("unsaved.js lacks %s", want)
 		}
 	}
 	css := strings.ReplaceAll(page(t, "app.css"), "\r\n", "\n")
@@ -2404,7 +2409,7 @@ func TestJSStringsFindsTheTexts(t *testing.T) {
 	if want := "one|four's|five|six"; got != want {
 		t.Errorf("jsStrings = %q, want %q", got, want)
 	}
-	app := jsStrings(t, "app.js", page(t, "app.js"))
+	app := jsStrings(t, "kb7notices.js", page(t, "kb7notices.js"))
 	found := false
 	for _, lit := range app {
 		if lit == "Restore Commander settings" {
@@ -2412,7 +2417,7 @@ func TestJSStringsFindsTheTexts(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Errorf("jsStrings does not find the button Restore Commander settings in app.js")
+		t.Errorf("jsStrings does not find the button Restore Commander settings in kb7notices.js")
 	}
 }
 

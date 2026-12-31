@@ -114,6 +114,11 @@ func (c *core) calls(w callAsked) {
 		return
 	}
 	switch w.name {
+	case "apply":
+		if c.run.usedBy(a.of.Unit, a.of.Gen) == nil {
+			c.answers(w.who, nil, failure(CodeNotConnected, string(a.of.Unit)))
+			return
+		}
 	case "sleep":
 		c.sleeps(a)
 		return
@@ -123,6 +128,18 @@ func (c *core) calls(w callAsked) {
 	if _, err := c.ask(a); err != nil {
 		c.answers(w.who, nil, err)
 	}
+}
+
+func (c *core) lists() {
+	err := error(errEnded)
+	if c.run != nil && c.run.talks() {
+		if _, err = c.ask(ask{name: "devices_changed", args: Nothing{}}); err == nil {
+			return
+		}
+	} else {
+		err = fmt.Errorf("devices_changed: %w", err)
+	}
+	c.do(tellListed{int(c.runs), err})
 }
 
 func (c *core) mayAsk(a ask) error {
@@ -390,6 +407,8 @@ func (c *core) concludes(a asked, got any, err error, m *answer) {
 		return
 	case "release":
 		c.releaseAnswered(a, err)
+	case "devices_changed":
+		c.do(tellListed{int(r.n), err})
 	case "stop":
 		if err != nil {
 			c.note("devices: %v", err)

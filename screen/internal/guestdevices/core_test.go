@@ -1,0 +1,379 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package guestdevices
+
+import (
+	"testing"
+	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/guest"
+	"github.com/Bananenbaas/commander/screen/internal/module"
+)
+
+func TestWithoutADeviceNothingEverStarts(t *testing.T) {
+	p := newPlay(t)
+	p.happens(begun{[]known{{keyboardID, false}}})
+	p.sees()
+	p.passes(24 * time.Hour)
+	p.want("a day", "look")
+	for range 100 {
+		p.changes()
+	}
+	for _, d := range p.did {
+		if d != "look" {
+			t.Fatalf("%q", p.did)
+		}
+	}
+	if len(p.notes) != 0 {
+		t.Errorf("the log has %q", p.notes)
+	}
+}
+
+func TestADeviceThatIsPluggedInStartsIt(t *testing.T) {
+	p := newPlay(t)
+	p.happens(begun{})
+	p.want("at the start", "look")
+	p.sees(keyboard, mouse)
+	p.want("two of them", "start")
+	p.runs()
+	p.want("it runs", "list")
+	p.finds("u1", theKeyboard)
+	p.finds("u2", theMouse)
+	p.turns(true, keyboardID, mouseID)
+	p.lists()
+	p.want("found", "put razer-keyboard 1.u1", "put razer-mouse 1.u2")
+	p.passes(time.Hour)
+	p.want("an hour later")
+	if p.noted("needed") != 1 {
+		t.Errorf("%q", p.notes)
+	}
+}
+
+func TestARememberedDeviceStartsItAtOnce(t *testing.T) {
+	p := newPlay(t)
+	p.happens(begun{[]known{{keyboardID, true}}})
+	p.want("before the first look", "look", "start")
+}
+
+func TestWhatIsPluggedInAndNotUsedKeepsItForAMinute(t *testing.T) {
+	for what, remembered := range map[string][]known{"a headset": nil, "a device that is off": {{keyboardID, false}}} {
+		p := newPlay(t)
+		p.happens(begun{remembered})
+		p.sees(headset)
+		p.runs()
+		if remembered != nil {
+			p.finds("u1", theKeyboard)
+			p.turns(false, keyboardID)
+			p.did = p.did[:3]
+		}
+		p.want(what, "look", "start", "list")
+		p.lists()
+		p.passes(idleWait - 1)
+		p.want(what + ", nearly a minute")
+		p.passes(1)
+		if remembered != nil {
+			p.want(what+", a minute", "end", "take razer-keyboard")
+		} else {
+			p.want(what+", a minute", "end")
+		}
+		p.happens(stopEnded{true})
+		p.changes(headset)
+		p.passes(time.Hour)
+		p.want(what+", it stays off", "look", "look")
+		p.changes()
+		p.did = nil
+		p.happens(pluggedChanged{})
+		p.passes(changeWait)
+		p.sees(headset)
+		p.want(what+", plugged in again", "look", "start")
+	}
+}
+
+func TestADeviceThatIsTurnedOnInTheLastMinuteKeepsIt(t *testing.T) {
+	p := inPlay(t)
+	p.turns(false, keyboardID)
+	p.passes(idleWait - 1)
+	p.turns(true, keyboardID)
+	p.passes(time.Hour)
+	p.want("on again in time")
+	p.turns(false, keyboardID)
+	p.passes(idleWait)
+	p.want("a whole minute off", "end", "take razer-keyboard")
+}
+
+func TestItStartsAgainOnlyOnceTheOldOneHasEnded(t *testing.T) {
+	p := inPlay(t)
+	p.turns(false, keyboardID)
+	p.passes(idleWait)
+	p.did = nil
+	p.turns(true, keyboardID)
+	p.happens(stopEnded{false})
+	p.want("it hangs", "end")
+	p.happens(stopEnded{true})
+	p.want("it has ended", "start")
+}
+
+func TestALookThatFailsCountsOnce(t *testing.T) {
+	p := newPlay(t)
+	p.happens(begun{})
+	p.happens(plugged{nil, errNo})
+	p.want("the first look fails", "look", "start")
+	p.runs()
+	p.lists()
+	p.passes(idleWait)
+	p.happens(stopEnded{true})
+	p.want("nothing was found", "list", "end")
+	for range 5 {
+		p.happens(pluggedChanged{})
+		p.passes(changeWait)
+		p.happens(plugged{nil, errNo})
+		p.passes(changeAgain)
+		p.happens(plugged{nil, errNo})
+	}
+	p.want("it fails again", "look", "look", "look", "look", "look", "look", "look", "look", "look", "look")
+	if n := p.noted("can't be listed"); n != 1 {
+		t.Errorf("logged %d times: %q", n, p.notes)
+	}
+	p.changes(keyboard)
+	p.want("it works again", "look", "start", "look")
+	p.happens(plugged{nil, errNo})
+	if n := p.noted("can't be listed"); n != 2 {
+		t.Errorf("logged %d times: %q", n, p.notes)
+	}
+}
+
+func TestFiftyChangesInASecondGiveTwoLooksAndTwoLists(t *testing.T) {
+	p := inPlay(t)
+	for range 50 {
+		p.happens(pluggedChanged{})
+		p.passes(20 * time.Millisecond)
+	}
+	p.want("while it goes on")
+	p.passes(changeWait)
+	p.sees(keyboard)
+	p.lists()
+	p.passes(time.Minute)
+	p.sees(keyboard)
+	p.lists()
+	p.want("after it", "look", "list", "look", "list")
+}
+
+func TestChangesWithoutAnEndAreStillLookedAt(t *testing.T) {
+	p := inPlay(t)
+	for range 100 {
+		p.happens(pluggedChanged{})
+		p.passes(100 * time.Millisecond)
+	}
+	p.want("ten seconds of changes", "look")
+}
+
+func TestOneListAtATimeAndOneMoreAfterIt(t *testing.T) {
+	p := inPlay(t)
+	p.changes(keyboard)
+	p.changes(keyboard)
+	p.want("the first isn't answered yet", "look", "list", "look", "look", "look")
+	p.lists()
+	p.want("one more", "list")
+	p.lists()
+	p.want("and that was all")
+}
+
+func TestOneLookAtATimeAndOneMoreAfterIt(t *testing.T) {
+	p := newPlay(t)
+	p.happens(begun{})
+	p.happens(pluggedChanged{})
+	p.passes(time.Minute)
+	p.want("the first look takes long", "look")
+	p.sees()
+	p.want("one more", "look")
+	p.sees()
+	p.passes(time.Minute)
+	p.want("and that was all")
+}
+
+func TestAListThatFailsIsAskedAgain(t *testing.T) {
+	p := newPlay(t)
+	p.happens(begun{})
+	p.sees(headset)
+	p.runs()
+	p.did = nil
+	for range 3 {
+		p.happens(listed{1, errNo})
+		p.passes(listWait - 1)
+		p.want("not yet")
+		p.passes(1)
+		p.want("after 5 s", "list")
+	}
+	p.passes(2 * idleWait)
+	p.want("nobody looked at the headset yet")
+	p.lists()
+	p.passes(idleWait)
+	p.want("now it was", "end")
+}
+
+func TestANumberThatCameAfterTheListWasAskedWasNotLookedAt(t *testing.T) {
+	p := newPlay(t)
+	p.happens(begun{})
+	p.sees(headset)
+	p.runs()
+	p.happens(pluggedChanged{})
+	p.passes(changeWait)
+	p.sees(headset, mouse)
+	p.did = nil
+	p.lists()
+	p.want("one more for the mouse", "list")
+	p.finds("u1", theMouse)
+	p.turns(true, mouseID)
+	p.lists()
+	p.passes(changeAgain)
+	p.sees(headset, mouse)
+	p.lists()
+	p.passes(time.Hour)
+	p.want("the mouse is used", "put razer-mouse 1.u1", "look", "list")
+}
+
+func TestAPauseEndsItAndNothingStartsUntilItIsOver(t *testing.T) {
+	p := inPlay(t)
+	p.happens(pauseAsked{})
+	p.want("a pause", "end", "take razer-keyboard")
+	p.dies("", false)
+	p.happens(stopEnded{true})
+	p.turns(false, keyboardID)
+	p.turns(true, keyboardID)
+	p.changes(keyboard, mouse)
+	p.happens(fileThere{})
+	p.passes(time.Hour)
+	p.want("during the pause", "look", "look", "done")
+	p.happens(resumed{})
+	p.want("after it", "start")
+	p.runs()
+	p.finds("u1", theKeyboard)
+	p.want("found again", "list", "put razer-keyboard 2.u1")
+}
+
+func TestAPauseThatIsOverBeforeTheEnd(t *testing.T) {
+	p := inPlay(t)
+	p.happens(pauseAsked{})
+	p.happens(resumed{})
+	p.want("it still ends", "end", "take razer-keyboard")
+	p.happens(stopEnded{true})
+	p.want("then it starts", "start")
+}
+
+func TestAfterAStopNothingHappensAnymore(t *testing.T) {
+	p := inPlay(t)
+	p.happens(stopAsked{})
+	p.want("the stop itself is for the caller")
+	for _, what := range []happened{pluggedChanged{}, switched{map[string]bool{mouseID: true}}, resumed{}, pauseAsked{}, fileThere{}, plugged{nil, nil}, became{guest.Now{Phase: module.Running}}, found{guest.Place{Run: 1, Unit: "u9"}, theMouse}, stopEnded{true}} {
+		p.happens(what)
+		p.passes(time.Hour)
+	}
+	p.want("after it", "done")
+	if !p.wake.IsZero() {
+		t.Error("the timer still runs")
+	}
+}
+
+func TestAMissingFileHasItsName(t *testing.T) {
+	for _, cause := range []guest.Cause{guest.CauseMissing, guest.CauseChanged} {
+		p := newPlay(t)
+		p.happens(begun{[]known{{keyboardID, true}}})
+		p.sees(keyboard)
+		p.becomes(module.Starting, "", false)
+		p.want("before the check", "look", "start")
+		p.dies(cause, true)
+		p.want(string(cause), `tell "devices.exe"`)
+		p.passes(time.Hour)
+		p.want("nobody tries by himself")
+
+		p.happens(fileThere{})
+		p.want("it was fetched", `tell ""`, "again")
+		p.runs()
+		p.finds("u1", theKeyboard)
+		p.want("it runs", "list", "put razer-keyboard 1.u1")
+		p.lists()
+		p.want("its list is there", "done")
+	}
+}
+
+func TestAFileThatIsGoneAgainAtOnce(t *testing.T) {
+	p := newPlay(t)
+	p.happens(begun{[]known{{keyboardID, true}}})
+	p.dies(guest.CauseMissing, true)
+	p.happens(fileThere{})
+	p.did = nil
+	p.becomes(module.Starting, guest.CauseMissing, false)
+	p.dies(guest.CauseMissing, true)
+	p.want("gone again", `tell "devices.exe"`, "done")
+}
+
+func TestAFileThatIsFetchedWhileNothingNeedsIt(t *testing.T) {
+	p := newPlay(t)
+	p.happens(begun{})
+	p.sees()
+	p.happens(fileThere{})
+	p.want("nothing waits", "look", "done")
+	p = inPlay(t)
+	p.happens(fileThere{})
+	p.want("it runs already", "done")
+}
+
+func TestTheNameGoesWithTheProgram(t *testing.T) {
+	p := newPlay(t)
+	p.happens(begun{[]known{{keyboardID, true}}})
+	p.dies(guest.CauseMissing, true)
+	p.did = nil
+	p.turns(false, keyboardID)
+	p.passes(idleWait)
+	p.happens(stopEnded{true})
+	p.want("nothing needs it", "end", `tell ""`)
+	p = newPlay(t)
+	p.happens(begun{[]known{{keyboardID, true}}})
+	p.dies(guest.CauseMissing, true)
+	p.changes(keyboard)
+	p.dies(guest.CauseRefused, true)
+	p.want("another cause", "look", "start", `tell "devices.exe"`, "again", "look", "look", `tell ""`, "lose razer-keyboard 3")
+}
+
+func TestAProgramThatIsOffTriesAgainForThreeReasons(t *testing.T) {
+	broken := func() *play {
+		p := inPlay(t)
+		p.dies(guest.CauseEnded, false)
+		p.want("another try follows by itself")
+		p.dies(guest.CauseEnded, true)
+		p.want("off", "lose razer-keyboard 3")
+		return p
+	}
+	p := broken()
+	p.changes(keyboard)
+	p.changes()
+	p.turns(true, keyboardID)
+	p.turns(false, keyboardID)
+	p.want("nothing new", "look", "look", "look", "look")
+	p.turns(true, keyboardID)
+	p.want("turned on", "again")
+
+	p = broken()
+	p.changes(keyboard, mouse)
+	p.want("something new", "look", "again", "look")
+
+	p = broken()
+	p.changes()
+	p.changes(keyboard)
+	p.want("plugged in again", "look", "look", "look", "again", "look")
+
+	p = broken()
+	p.happens(fileThere{})
+	p.want("a new file", "again")
+}
+
+func TestWhoIsLostWhenTheProgramIsOff(t *testing.T) {
+	p := newPlay(t)
+	p.happens(begun{[]known{{keyboardID, true}, {"acme-comet", true}}})
+	p.sees()
+	p.dies(guest.CauseRefused, true)
+	p.want("no device of the maker is there", "look", "start")
+	p.changes(keyboard)
+	p.dies(guest.CauseRefused, true)
+	p.want("one is", "look", "again", "look", "lose razer-keyboard 3")
+}

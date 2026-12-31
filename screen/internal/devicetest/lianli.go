@@ -44,7 +44,6 @@ func lianLiDevices() []Device {
 		},
 		OtherName: textOtherHub,
 		Programs:  lianLiPrograms,
-		Channels:  lianLiChannels,
 		WayBack:   textLianLiBack,
 		Watch:     lianLiWatch,
 		Never:     lianLiNever(),
@@ -62,8 +61,9 @@ func lianLiDevices() []Device {
 			}}
 		}
 		d.Zones = append(d.Zones, Zone{
-			Name:  fmt.Sprintf(textChannel, c+1),
-			Shows: []Show{show(Red, 0xff, 0, 0), show(Green, 0, 0xff, 0), show(Blue, 0, 0, 0xff), show(Off, 0, 0, 0)},
+			Name:      fmt.Sprintf(textChannel, c+1),
+			Connector: fmt.Sprintf(textChannel, c+1),
+			Shows:     []Show{show(Red, 0xff, 0, 0), show(Green, 0, 0xff, 0), show(Blue, 0, 0, 0xff), show(Off, 0, 0, 0)},
 		})
 	}
 	return []Device{d}

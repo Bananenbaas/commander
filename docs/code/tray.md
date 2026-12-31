@@ -5,6 +5,7 @@ The window
 - `create`: makes a normal top-level window. A message-only window gets no TaskbarCreated broadcast, no device changes and no end of the session. `ChangeWindowMessageFilterEx` lets TaskbarCreated through when Commander runs elevated.
 - `showMenu`: without `SetForegroundWindow` the menu stays open when the user clicks elsewhere.
 - `Options.OnEndSession`: runs on the window's thread while Windows waits for the answer, so it must return within 5 s. It may call `SetTip`, `SetFailed` and `Balloon`, which only post, but must not wait for the tray. When the end is called off, the tray stays and `Done` stays open; the caller starts again what it stopped.
+- `Options.OnSuspend`: runs on the window's thread too, and Windows waits about 2 s for the answer before the PC sleeps. So it must return within that. A PC with Modern Standby can sleep without telling.
 
 The icons
 

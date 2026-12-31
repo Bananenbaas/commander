@@ -88,11 +88,11 @@ refused above 64 MB.
 
 The file names below stand for the running executable's real path as
 `os.Executable` gives it, whatever the user named it (`commander.exe`,
-`commander-windows-amd64.exe`, ...): `<exe>`, `<exe>.new`, `<exe>.old`. The
-downloaded asset's own name is not used on disk. When a file with such a name
-is already there, the update takes the next free one, such as `<exe>.old-2`. It
-notes both paths in Commander's settings (`update_new`, `update_old`) before the
-download; without that note it doesn't start.
+`commander-windows-amd64.exe`, ...): `<exe>`, `<exe>.new-<n>`, `<exe>.old-<n>`. The
+downloaded asset's own name is not used on disk. `<n>` is a random number whose name is
+free. The update notes both paths and the SHA-256 of `<exe>` in Commander's settings (`update_new`,
+`update_old`, `update_old_sum`) before the download; without that note it doesn't start. Only a
+program with that SHA-256 is ever put back.
 
 1. Confirm with the user. The question is a task dialog
    (`TaskDialogIndirect`, Common Controls 6 from the manifest) titled
@@ -103,41 +103,46 @@ download; without that note it doesn't start.
    the message box did. If the task dialog cannot be shown, Commander logs
    why and asks in a message box with Yes and No instead, No being the
    default.
-2. Download `SHA256SUMS.txt`, find the line for
-   `commander-windows-amd64.exe`, download the executable to `<exe>.new`
+2. Take the lock on the program's folder, so another Windows session leaves the files
+   alone. Download `SHA256SUMS.txt`, find the line for
+   `commander-windows-amd64.exe`, download the executable to `<exe>.new-<n>`
    (same folder, so the renames stay on one volume). Hash while writing; a
-   mismatch deletes `.new` and stops with a message.
-3. Rename the running `<exe>` to `<exe>.old` (Windows allows renaming a
-   running executable), then `<exe>.new` to `<exe>`. If the second rename
-   fails, the first is undone.
+   mismatch deletes the download and stops with a message. Then open it, so that on Windows
+   nobody can write to, rename or remove it, and compute its SHA-256 again. It stays open
+   until step 5.
+3. Note in `<exe>.update` that the swap begins, give the running `<exe>` the second name
+   `<exe>.old-<n>`, and put the new file over `<exe>` in one call. So `<exe>` is never
+   missing. How, and what happens on a drive without hard links:
+   [`ownfiles.md`](../code/ownfiles.md).
 4. Only now stop the loop cleanly (as Quit does: keys released, stored
    lighting back; an upload in progress is finished first, as with any stop)
    and release the run lock and the per-user lock.
-5. Open the new `<exe>`, so that on Windows nobody can write to, rename or
-   remove it, and compute its SHA-256 again. Only when that is still the one
-   from step 2, start it with the same folder argument and the flag
-   `--updated-from <old version>`, let go of the file, then end. Another file
-   counts as one that can't be started.
+5. Give the lock back and start the file that is still open, with the same folder argument and
+   the flag `--updated-from <old version>`. It starts suspended, and runs only when Windows
+   says that it is that same file.
+6. Wait until the new Commander notes that it is up, and then end. When it ends before that, or
+   can't be started, put the old file back in the same way as in step 3, start it without the
+   flag, and end. After 60 s end anyway: the new one can be busy with a keyboard, so nothing
+   stops it. The next start decides then.
 
 Steps 2 and 3 run while the loop keeps going, so a failure there needs no
-restart: `.new` is deleted, the old file stays (or is renamed back), and a
-balloon and the log say what went wrong. When `.new` can't be deleted, for
+restart: the download is deleted, the old file stays, and a
+balloon and the log say what went wrong. When the download can't be deleted, for
 example because another program has it open, the log says so and its note stays,
-so the next start, the next update or the uninstaller removes it. The folder may not be writable (for
-example under `Program Files`): that is one of those failures, and the message
-says to move Commander to a folder of the user's own. If step 5 cannot start
-the new file, the renames of step 3 are undone and the old file is started
-the same way instead, without the flag, so the user is left with the old
-Commander running.
+so the next start, the next update or the uninstaller removes it. The folder may not be
+writable (for example under `Program Files`): that is one of those failures, and the message
+says to move Commander to a folder of the user's own.
 
-The check in step 5 covers only the time between the download and the start. In
+These checks cover only the time between the download and the start. In
 a folder where other accounts can change files, they can still replace the
 program later, or put a DLL next to it. The Setup says so when the user chooses
 such a folder (`installer-portable.md`, "Who can change the program").
 
-After step 5 there is no watchdog: if the new file starts but fails at once,
-`<exe>.old` is still there and the log says so; renaming it back is the way
-out. This is accepted for now.
+The new Commander is up when its icon has been there for 10 s, or when it ended normally after
+the icon came. Until then it is on trial. When it ends without that and the old one isn't
+waiting any more, its next start puts the old version back. The old version then says once, in
+a balloon, that the update could not be installed. It offers the update again and never
+installs it by itself, so there is no loop.
 
 One update operation runs at a time: a check, a confirmation or an install.
 **Check now** while one runs says so in a balloon; an automatic check that
@@ -162,8 +167,9 @@ Started with `--updated-from <version>` (the old version string as stamped,
 `v` included), it logs `updated from <old> to <new>`. Because the old process
 may still be ending, it retries taking the run lock and the per-user lock for
 up to 10 s before it gives up with the usual "already running" message. Once
-its tray icon is up it deletes `<exe>.old` and shows a balloon "Commander
-updated to v..."; if the delete fails it is left for the next start, which,
+its tray icon is there it shows a balloon "Commander updated to v...". 10 s later it
+notes that it is up, writes its version in the apps list of Windows, and deletes
+`<exe>.old-<n>`; if the delete fails it is left for the next start, which,
 like every start, quietly deletes the files an update noted and no others. The
 argument parser accepts the flag next to the folder; the flag is not
 remembered and not written to the `Run` value.

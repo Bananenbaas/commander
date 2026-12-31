@@ -240,6 +240,13 @@
   height: min(330px, 42cqw);
 }
 
+.dvstage .mpstage { height: clamp(300px, calc(100vh - 690px), 340px); }
+
+.dvboard svg {
+  height: auto;
+  max-height: 270px;
+}
+
 .evpanel .seg { max-width: 100%; }
 .evpanel .seg button { min-width: 0; overflow-wrap: anywhere; }
 .evpanel .lbright, .evpanel .brange { min-width: 0; }

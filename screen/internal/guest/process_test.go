@@ -177,7 +177,7 @@ func TestAReleasedCommanderStartsOnlyTheFileItKnows(t *testing.T) {
 		{"dev", sum, true},
 		{"dev", other, false},
 	} {
-		p := New(Options{Path: path, SHA256: c.sum, Version: c.version, args: []string{"good"}, Logf: t.Logf})
+		p := New(Options{Path: path, SHA256: c.sum, Version: c.version, Args: []string{"good"}, Logf: t.Logf})
 		p.Start()
 		if c.runs {
 			p.became(t, Now{Phase: module.Running})
@@ -242,7 +242,7 @@ func TestARealProgramThatNeverAnswersIsEnded(t *testing.T) {
 	clock := newHandClock()
 	var mu sync.Mutex
 	var ended []error
-	o := Options{Path: path, SHA256: sum, Version: "v0.4.0", Clock: clock, args: []string{"deaf"}, Logf: t.Logf}
+	o := Options{Path: path, SHA256: sum, Version: "v0.4.0", Clock: clock, Args: []string{"deaf"}, Logf: t.Logf}
 	o.start = func(c child.Options) (*process, error) {
 		proc, err := startChild(c)
 		if err != nil {

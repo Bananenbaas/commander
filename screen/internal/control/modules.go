@@ -14,6 +14,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/gigabyte"
 	"github.com/Bananenbaas/commander/screen/internal/module"
 	"github.com/Bananenbaas/commander/screen/internal/mouse"
+	"github.com/Bananenbaas/commander/screen/internal/unit"
 )
 
 func (s *Service) moduleOn(id string) bool {
@@ -225,6 +226,8 @@ func (s *Service) queueState() {
 
 func (s *Service) SetModuleState(id module.ID, state any) {
 	switch st := state.(type) {
+	case unit.Status:
+		s.queueState()
 	case module.EverestStatus:
 		s.setEverest(id, st)
 	case displaypad.Status:

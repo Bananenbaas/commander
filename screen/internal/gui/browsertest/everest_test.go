@@ -15,7 +15,7 @@ const (
 )
 
 func init() {
-	notCompared = append(notCompared, "TestEverestEffects", "TestEverestWithoutLighting", "TestEverestNotices", "TestEverestParts",
+	notCompared = append(notCompared, "TestEverestEffects", "TestEverestWithoutLighting", "TestEverestNotices", "TestEverestKeepsEverySentenceOfItsNotice", "TestEverestParts",
 		"TestEverestSaves", "TestEverestLighting", "TestEverestProfiles", "TestEverestLayout")
 }
 
@@ -166,6 +166,20 @@ func TestEverestNotices(t *testing.T) {
 		}
 		p.pluginFact("controls", fmt.Sprintf(`Array.from(document.querySelectorAll("#main .ltile, #main .evpanel .brange, #main .lcolor")).every(n => n.disabled === %v)`, c.locked))
 	})
+}
+
+func TestEverestKeepsEverySentenceOfItsNotice(t *testing.T) {
+	const first, second = "The Everest Max isn't responding.", "Unplug the Everest Max and plug it back in."
+	p := everestPage(t, screen{setup: everestSetup(object{"connected": false, "unanswered": true, "refused": []string{first, second}})})
+	same(t, "the notice", p.seen().Notices, []string{first + " / " + second})
+	p.changeState(`s.version = "v9"`)
+	same(t, "the notice after another state", p.seen().Notices, []string{first + " / " + second})
+	p.changeState(`s.devices.find(d => d.id === "everest").refused = s.everest.refused = null`)
+	same(t, "the notice once it says less", p.seen().Notices, []string{first})
+	p.changeState(`Object.assign(s.devices.find(d => d.id === "everest"), { refused: null, unanswered: false }), Object.assign(s.everest, { refused: null, unanswered: false })`)
+	same(t, "the notice once it's only away", p.seen().Notices, []string{"Everest Max not connected."})
+	p.changeState(`Object.assign(s.everest, { refused: null, unanswered: false }), Object.assign(s.devices.find(d => d.id === "everest"), { refused: null, unanswered: false, failed: true })`)
+	same(t, "the notice when only its entry changes", p.seen().Notices, []string{"Commander can't use the Everest Max. / The reason is in the log."})
 }
 
 func TestEverestParts(t *testing.T) {

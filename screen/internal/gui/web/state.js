@@ -232,7 +232,12 @@
     }
 
     function partOf(id) {
-      return (state() || {})[id] || {};
+      var units = (state() || {}).units || {};
+      return Object.prototype.hasOwnProperty.call(units, id) ? units[id] : (state() || {})[id] || {};
+    }
+
+    function onlyReads(id) {
+      return partOf(id).readOnly === true;
     }
 
     function takeZones(id, zones) {
@@ -240,7 +245,10 @@
     }
 
     function takeLighting(id, profile, lighting) {
-      partOf(id).profiles[profile] = lighting;
+      var profiles = partOf(id).profiles;
+      if (profiles) {
+        profiles[profile] = lighting;
+      }
     }
 
     function takeDockSettings(id, settings) {
@@ -254,6 +262,7 @@
       keyboard: keyboard,
       device: device,
       listed: listed,
+      onlyReads: onlyReads,
       refusedLines: refusedLines,
       unanswered: unanswered,
       moduleOf: moduleOf,

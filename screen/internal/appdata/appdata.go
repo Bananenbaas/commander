@@ -97,6 +97,8 @@ type settings struct {
 	UpdateNew              string                       `toml:"update_new,omitempty"`
 	ServiceStarts          map[string]string            `toml:"service_starts,omitempty"`
 	UpdateOld              string                       `toml:"update_old,omitempty"`
+	UpdateOldSum           string                       `toml:"update_old_sum,omitempty"`
+	DevicesFiles           string                       `toml:"devices_files,omitempty"`
 }
 
 type SettingsError struct {
@@ -111,6 +113,13 @@ func (e *SettingsError) Unwrap() error { return e.Err }
 var settingsMu sync.Mutex
 
 func update(change func(s *settings)) error {
+	return updateIf(func(s *settings) bool {
+		change(s)
+		return true
+	})
+}
+
+func updateIf(change func(s *settings) (isDifferent bool)) error {
 	settingsMu.Lock()
 	defer settingsMu.Unlock()
 	s, _, err := loadUnlocked()
@@ -118,7 +127,9 @@ func update(change func(s *settings)) error {
 		return &SettingsError{Read: true, Err: err}
 	}
 	s.PluginConsentTakenOver = true
-	change(&s)
+	if !change(&s) {
+		return nil
+	}
 	if err := save(s); err != nil {
 		return &SettingsError{Read: false, Err: err}
 	}
@@ -156,17 +167,25 @@ func load() (s settings, found bool, err error) {
 	return loadUnlocked()
 }
 
-func loadUnlocked() (s settings, found bool, err error) {
-	path, err := settingsPath()
+func readSettings() (path string, raw []byte, err error) {
+	path, err = settingsPath()
 	if err != nil {
-		return settings{}, false, err
+		return "", nil, err
 	}
-	raw, err := os.ReadFile(path)
+	raw, err = os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return settings{}, false, nil
+		return path, nil, nil
 	}
 	if err != nil {
-		return settings{}, false, fmt.Errorf("reading %s: %w", path, err)
+		return path, nil, fmt.Errorf("reading %s: %w", path, err)
+	}
+	return path, raw, nil
+}
+
+func loadUnlocked() (s settings, found bool, err error) {
+	path, raw, err := readSettings()
+	if err != nil || raw == nil {
+		return settings{}, false, err
 	}
 	if err := toml.Unmarshal(raw, &s); err != nil {
 		return settings{}, true, fmt.Errorf("reading %s: %w", path, err)
@@ -272,7 +291,10 @@ func SaveCheckUpdates(on bool) error {
 	return update(func(s *settings) { s.CheckUpdates = on })
 }
 
-var createTemp = os.CreateTemp
+var (
+	createTemp = os.CreateTemp
+	syncFile   = (*os.File).Sync
+)
 
 func save(s settings) error {
 	path, err := settingsPath()
@@ -291,6 +313,9 @@ func save(s settings) error {
 		return fmt.Errorf("writing the settings: %w", err)
 	}
 	_, werr := tmp.Write(b.Bytes())
+	if werr == nil {
+		werr = syncFile(tmp)
+	}
 	cerr := tmp.Close()
 	if err := errors.Join(werr, cerr); err != nil {
 		os.Remove(tmp.Name())

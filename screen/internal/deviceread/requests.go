@@ -12,22 +12,45 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/device"
 )
 
+type reader struct {
+	takes    func(dev Device, a Access) bool
+	read     func(w io.Writer, dev Device, a Access) Result
+	examples func() []Device
+}
+
+func readers() []reader {
+	return []reader{
+		{func(dev Device, a Access) bool { return dev.Vendor == logitechVendor && a.OpenHIDPP != nil }, logitechPart, logitechExamples},
+		{func(dev Device, _ Access) bool { return dev.Vendor == razerVendor }, razerPart, razerExamples},
+		{func(dev Device, a Access) bool {
+			return dev.Vendor == elgatoVendor && streamDeckProducts[dev.Product] != "" && a.OpenFeature != nil
+		}, streamDeckPart, streamDeckExamples},
+		{func(dev Device, a Access) bool {
+			return dev.Vendor == nzxtVendor && krakenProducts[dev.Product] != "" && a.OpenReports != nil
+		}, krakenPart, krakenExamples},
+	}
+}
+
 func Requests(w io.Writer, dev Device, a Access) Result {
-	switch {
-	case dev.Vendor == logitechVendor && a.OpenHIDPP != nil:
-		return logitechPart(w, dev, a)
-	case dev.Vendor == razerVendor:
-		return razerPart(w, dev, a)
-	case dev.Vendor == elgatoVendor && streamDeckProducts[dev.Product] != "" && a.OpenFeature != nil:
-		return streamDeckPart(w, dev, a)
-	case dev.Vendor == nzxtVendor && krakenProducts[dev.Product] != "" && a.OpenReports != nil:
-		return krakenPart(w, dev, a)
+	stopped, ask := false, a.stop
+	a.Stop = func() bool {
+		stopped = stopped || ask()
+		return stopped
+	}
+	for _, r := range readers() {
+		if !r.takes(dev, a) {
+			continue
+		}
+		res := r.read(w, dev, a)
+		if stopped {
+			return Result{Stopped: true}
+		}
+		return res
 	}
 	return Result{}
 }
 
 func logitechPart(w io.Writer, dev Device, a Access) Result {
-	fmt.Fprint(w, "\nHID++ requests, with the raw answer and the time each took\n")
 	t, err := a.OpenHIDPP(dev.Vendor, dev.Product)
 	if errors.Is(err, device.ErrNoReports) {
 		fmt.Fprint(w, "no HID++ collections: nothing sent\n")
@@ -35,10 +58,11 @@ func logitechPart(w io.Writer, dev Device, a Access) Result {
 	}
 	if err != nil {
 		fmt.Fprintf(w, "the HID++ collections could not be opened: %v\n", err)
-		return Result{Summary: []string{"no HID++ device answered"}, Silence: SilentLogitech}
+		return Result{Summary: []string{"no HID++ device answered"}, Silence: SilentLogitech, Unopened: true}
 	}
 	defer t.Close()
-	sum, names := readHIDPP(w, t, a.Wait, a.Clock)
+	fmt.Fprint(w, "\nHID++ requests, with the answer and the time each took\n")
+	sum, names := readHIDPP(w, t, a)
 	if len(names) == 0 {
 		return Result{Summary: append(sum, "no HID++ device answered"), Asked: true, Silence: SilentLogitech}
 	}
@@ -59,7 +83,7 @@ func razerPart(w io.Writer, dev Device, a Access) Result {
 	if a.OpenFeature == nil {
 		return Result{Summary: sum}
 	}
-	fmt.Fprint(w, "\nRazer requests (the protocol as OpenRazer describes it), with the raw answer and the time each took\n")
+	fmt.Fprint(w, "\nRazer requests (the protocol as OpenRazer describes it), with the answer and the time each took\n")
 	c, ok := razerCollection(dev, p.Interface)
 	if !ok {
 		fmt.Fprintf(w, "no collection with a %d-byte feature report on interface %d: nothing sent\n", razerReportLen, p.Interface)
@@ -68,10 +92,10 @@ func razerPart(w io.Writer, dev Device, a Access) Result {
 	t, err := a.OpenFeature(c)
 	if err != nil {
 		fmt.Fprintf(w, "the collection could not be opened: %v\n", err)
-		return Result{Summary: append(sum, "the Razer device did not answer"), Silence: SilentRazer}
+		return Result{Summary: append(sum, "the Razer device could not be opened"), Silence: SilentRazer, Unopened: true}
 	}
 	defer t.Close()
-	rs, answered := readRazer(w, t, p, a.Sleep, a.Clock)
+	rs, answered := readRazer(w, t, p, a)
 	sum = append(sum, rs...)
 	if !answered {
 		return Result{Summary: append(sum, "the Razer device did not answer"), Asked: true, Silence: SilentRazer}

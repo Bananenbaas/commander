@@ -18,6 +18,7 @@ import (
 type CopyOpts struct {
 	NoLayout  bool
 	NoEverest bool
+	Off       []string
 }
 
 func DuplicateGame(dir, id string, o CopyOpts) (file string, r Result, err error) {
@@ -141,6 +142,11 @@ func (v *view) deviceCopies(from, to *layout.Game, o CopyOpts) ([]Write, error) 
 			return nil, err
 		}
 	}
+	lights, err := v.unitCopies(from, to, o.Off)
+	if err != nil {
+		return nil, err
+	}
+	writes = append(writes, lights...)
 	pad, err := PadFile(v.abs, layout.PadFileOf(from))
 	if err != nil {
 		return nil, otherFile(err)

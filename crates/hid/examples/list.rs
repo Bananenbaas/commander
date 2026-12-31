@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use hid::{Devices, Listed};
+use hid::{Devices, Listed, everything_of_this_computer};
 
 fn main() {
-    let devices = match Devices::of_this_computer() {
-        Ok(devices) => devices,
-        Err(why) => return println!("the devices aren't free: {why:?}"),
-    };
-    match devices.list() {
+    if let Err(why) = Devices::of_this_computer() {
+        return println!("the devices aren't free: {why:?}");
+    }
+    match everything_of_this_computer() {
         Ok(listed) => {
             let mut lines: Vec<String> = listed.iter().map(line).collect();
             lines.sort();

@@ -78,7 +78,7 @@ func (l *lines) Next(ctx context.Context, wait time.Duration) (Line, error) {
 }
 
 func (r *runner) guided(j *job, z Zone) error {
-	line := fmt.Sprintf(textStepOf, r.step(0), r.total(), z.Name)
+	line := fmt.Sprintf(textStepOf, r.step(0), r.all, z.Name)
 	r.say("")
 	r.note("")
 	r.note("%s %s", r.clock(), line)

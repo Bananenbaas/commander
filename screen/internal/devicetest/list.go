@@ -29,6 +29,10 @@ type job struct {
 	over     bool
 	looked   bool
 	read     bool
+	unread   string
+	silent   bool
+	asked    bool
+	told     string
 	second   bool
 	works    bool
 	answers  Answers
@@ -40,6 +44,12 @@ type job struct {
 	reason   string
 	brief    map[int]string
 	keys     map[string]int
+	receiver bool
+	unnamed  bool
+	unsure   bool
+	passed   bool
+
+	lightsBack string
 }
 
 func (j *job) label() string {
@@ -79,14 +89,13 @@ func (sys System) jobsFrom(cs []device.HIDCollection) []*job {
 	var colors, reads []*job
 	for _, k := range order {
 		group := groups[k]
-		ids := fmt.Sprintf("%04x:%04x", k.vendor, k.product)
-		plain := &job{name: cmp.Or(hidePersonal(nameOf(group), sys.Personal), ids), ids: ids, group: group}
+		plain := sys.plainJob(group)
 		found := false
 		for _, d := range sys.Devices {
 			if !d.is(group[0]) {
 				continue
 			}
-			plain.name = d.Name
+			plain.name, plain.unnamed = d.Name, false
 			for _, c := range group {
 				if !d.named(c, group) {
 					plain.why = d.OtherName
@@ -100,7 +109,7 @@ func (sys System) jobsFrom(cs []device.HIDCollection) []*job {
 					continue
 				}
 				found = true
-				j := &job{dev: d, color: true, name: d.Name, ids: ids, group: group, path: c.Path, answers: Answers{}, before: newBefore(), touched: make([]bool, len(d.Zones)), shown: make([]bool, len(d.Zones)), results: make([]string, len(d.Zones))}
+				j := &job{dev: d, color: true, name: d.Name, ids: plain.ids, group: group, path: c.Path, answers: Answers{}, before: newBefore(), touched: make([]bool, len(d.Zones)), shown: make([]bool, len(d.Zones)), results: make([]string, len(d.Zones))}
 				for i := range j.results {
 					j.results[i] = textNotTested
 				}
@@ -135,17 +144,18 @@ func (sys System) jobsFrom(cs []device.HIDCollection) []*job {
 	})
 	slices.SortStableFunc(reads, byName)
 	number(colors)
+	number(reads)
 	return append(colors, reads...)
 }
 
 func nameOf(group []device.HIDCollection) string {
-	return clean(deviceread.Group(group)[0].Name)
+	return strings.TrimSpace(printable(deviceread.Group(group)[0].Name))
 }
 
-func windowsNames(group []device.HIDCollection) string {
+func (sys System) windowsNames(group []device.HIDCollection) string {
 	var names []string
 	for _, c := range group {
-		if n := clean(c.Name); n != "" && !slices.Contains(names, n) {
+		if n := sys.words(c.Name); n != "" && !slices.Contains(names, n) {
 			names = append(names, n)
 		}
 	}
@@ -231,47 +241,6 @@ func (r *runner) strips(j *job) error {
 			if z.Strip {
 				j.results[i] = textNoStrips
 			}
-		}
-	}
-	return nil
-}
-
-func (r *runner) connections(j *job) error {
-	n := j.dev.Channels
-	title := fmt.Sprintf(textChannels, n)
-	if j.dev.Headers {
-		title = textHeaders
-	}
-	var chosen []int
-	q := Question{
-		Text: title, Prompt: title + "\n" + textConnections, Dry: "all",
-		Read: func(line string) Answer {
-			switch strings.ToLower(line) {
-			case "?", "i don't know", "i dont know", "unknown":
-				chosen = pick("all", n)
-				return Answer{Result: "all (unknown)"}
-			case "none":
-				return Answer{Result: "none"}
-			}
-			chosen = pick(line, n)
-			if len(chosen) == 0 {
-				return Answer{}
-			}
-			var values []string
-			for _, i := range chosen {
-				values = append(values, fmt.Sprint(i+1))
-			}
-			return Answer{Result: strings.Join(values, " ")}
-		},
-	}
-	if _, err := r.question(q); err != nil {
-		return err
-	}
-	j.selected = true
-	for i := range n {
-		if !slices.Contains(chosen, i) {
-			j.results[i] = textEmptyChannel
-			r.note("%s: %s", j.dev.Zones[i].Name, textEmptyChannel)
 		}
 	}
 	return nil

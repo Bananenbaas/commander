@@ -88,7 +88,7 @@ func TestDeleteDialogWiring(t *testing.T) {
 			t.Errorf("kept.js lacks %s", want)
 		}
 	}
-	if app := page(t, "app.js"); !strings.Contains(app, "whenSaved: whenSaved, listed: listed,") {
-		t.Error("app.js does not give the game page whenSaved")
+	if made := page(t, "gamepage.js"); !strings.Contains(made, "whenSaved: o.whenSaved, listed: o.listed,") {
+		t.Error("gamepage.js does not give the game page whenSaved")
 	}
 }

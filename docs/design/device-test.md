@@ -8,6 +8,156 @@ where they differ. The reads are in `screen/internal/deviceread`, tested
 against fakes only. `0x1004` function 0 is left out: neither libratbag nor
 Solaar sends it, so that it only reads is not established.
 
+## After the first reports (2026-12-31)
+
+Based on reports of the device test, December 30, 2026. This part goes
+before the parts below where they differ. The test sends the same packets as
+before.
+
+### What stays out of a report
+
+A report never has a serial number, a device path, a folder, the name of the
+user or the name of the PC.
+
+One rule for every answer of a device, in `screen/internal/answer`:
+
+1. An answer counts only after it is proven to be the answer to our own
+   question: its report number, its length, its checksum, the transaction, the
+   command, and the choices the device repeats, as far as that device has them.
+2. Of an answer that counts, the report shows only the bytes whose meaning is
+   known, and the test works out its lines from those bytes alone. Text counts
+   as known only in the form it has to have, such as a version number.
+3. All other bytes are counted: "5 bytes left out". An answer that doesn't
+   count is left out whole, with its size and the reason.
+4. Four or more letters and digits in a row where numbers belong are left out
+   too. A line made from them says that it's left out, or isn't there. The answer
+   of an ASRock board still counts, so its old setting goes back even if a color
+   looks like text.
+
+The top of the report says what "left out" means. A new device can't skip the
+rule: a read that names no known bytes shows none. The tests give every reader
+answers full of recognizable text and look for that text in the report, on the
+screen, in the errors and in the address of the issue.
+
+The table says what each part writes and hides.
+
+| Part | In the report | Left out |
+|---|---|---|
+| Every device | The name Windows gives it, its USB numbers and release, and what Windows lists for it | The device path, Windows' own serial number, and a serial number in the name |
+| The PC | Date, time, Windows version, motherboard model, the running programs from a fixed list, and how many devices weren't chosen | The names of the devices that weren't chosen, and any other program |
+| The tester | The answers as typed | The names of the user and the PC in them, paths, and serial numbers |
+| Logitech | The known bytes of the answers to the reads. Of a profile: the report rate, the DPI steps, the colors, the lighting and the kind of each button | The names of the profiles, the keys and media keys on the buttons, where a macro is stored, and the checksum |
+| Razer | The DPI, the polling rate, the keyboard layout, the brightness and the other values the test reads | An answer to another program, and an answer of a device that says "failed" or "busy" |
+| Stream Deck XL | The firmware versions, the layout, the sleep time, and the presses the test asks for | The serial number isn't read. The checksum of a version and the bytes after the keys are counted |
+| Kraken | The version, the temperature, the pump and the fan, the brightness and the orientation | Bytes 2 to 13, the chip number, and every other byte |
+| NZXT controllers | The version and what is connected | Bytes 2 to 13, the chip number |
+| Gigabyte | The chip name, the version, the LED counts and the color order | Bytes 56 to 59, the chip number |
+| ASRock | The LED counts, the parts the board has and the setting of each part | The other bytes |
+| ASUS | The firmware name, and bytes 6, 31 and 33 of the table | The other bytes |
+| MSI | The lighting settings of each zone with an effect up to 47 | The settings of a zone with a higher number, because those aren't known |
+| Lian Li | Nothing is read | |
+
+A Logitech mouse keeps the name of a profile at bytes 160 to 207. That was
+seen for memory model 1 with profile formats 2, 3 and 4 and sectors of 255
+bytes. For any other format, model or length the test doesn't read the profile
+memory, because the place of the names isn't known. The test also stops after
+the list of profiles when its checksum is wrong or when it names a sector the
+mouse doesn't have. The report gets a sector only after its checksum was right.
+The memory where macros are isn't read, because the directory doesn't list it.
+
+A typed answer keeps its useful words. The names of the user and the PC go
+first, then the paths, then the serial numbers, and only then is a long answer
+cut.
+
+- A path becomes "(path left out)". A path between quotes goes whole. One
+  without quotes ends at a known kind of file, such as `.txt`. Without that,
+  the rest of the line goes too, up to a character that can't be in a file
+  name: too much gone is better than a name that stays.
+- A number with "serial" or "S/N" in front of it, or one that looks like a
+  serial number, becomes "(serial number left out)". The groups with a digit
+  that follow it go too. "SN850X" stays, because it's a model.
+
+The test doesn't ask again. The name of a device in the summary and the issue
+has neither. The name Windows gives goes through the same filter. If nothing
+is left of it, the test asks for the brand and model.
+
+A Bluetooth device may have a name somebody chose. If Windows gives that
+name, the report shows it. Nobody has checked this on a Bluetooth device.
+
+### The list of devices
+
+- These aren't gaming devices and stay off the list: Logitech's and Corsair's
+  virtual keyboards, a Logitech device that only has a lamp collection, and
+  a device called "USB Audio" from a motherboard maker. The report says how
+  many there were.
+- `known.go` has names for four devices with a name that says nothing. The
+  report still shows the name Windows gives.
+- A device without a useful name gets a question about its brand and model.
+- Two devices with one name get a number.
+
+### Pauses
+
+- The report says what happened in each pause and which program was running
+  when a device was skipped. The summary says so too.
+- A device that is only read and can't be opened gets the same pause as one
+  with colors. The test reads it again after Enter.
+- A Kraken that is only read isn't worth closing the program that looks after
+  its pump. If it can't be opened, the test skips it and the summary says why.
+- The report names the running software of the maker for every brand it knows.
+
+### Steps, connectors and answers
+
+- The number of steps stays the same during the whole test. A part that is
+  skipped keeps its numbers, so the count jumps.
+- The question about headers lists only the headers the board says it has,
+  addressable header 3 included. That part can also be the board's audio
+  lighting, so it gets its colors even if nothing is connected.
+- An NZXT controller that said what is connected gets no question about its
+  channels.
+- Somebody who answered `?` gets asked about each part that stays dark:
+  "Is anything connected to channel 1?"
+- After the answer "Other colors", the test shows the colors again and asks
+  what the color is at each one. If that ends halfway, the summary has the
+  colors seen until then and says that it wasn't finished.
+- An NZXT controller counts as known only if its whole list came in. If not,
+  the test asks which channels have something connected.
+- The test looks for "stop" and Ctrl+C before each packet of a color and before
+  each request of a read. The packets that put the old lighting back still go
+  out after that. A device whose reads ended that way counts as started, but not
+  finished.
+- If the second try on an NZXT channel ends halfway, the report still says what
+  the first try showed and that these colors come from the second.
+- The summary and the results by step say the same about a device that was
+  only read: read, not read, not finished, or only what Windows lists.
+
+### The old lighting
+
+- On a Basilisk V3, starting Razer Synapse brought the old lighting back.
+  Nobody has tried unplugging it. The test now asks to unplug the device and
+  plug it in again, and what the lights did. After no, or something else, it
+  says to start Synapse.
+- After an ASRock board, the test asks if the old lighting is back.
+- Only a part that was sent a color gets its old setting back, or is named as
+  one that keeps the last test color.
+- Both answers are in the summary.
+
+### Answers of a device
+
+- An answer of a Razer device counts only with the right checksum,
+  transaction, protocol, command, size and LED number. A device that says
+  "failed" or "busy" did answer, but gave no value.
+- Code 15 of an NZXT controller is an F120 RGB Duo fan. Source: OpenRGB,
+  `Controllers/NZXTHue2Controller`, GPL-2.0-or-later.
+- The ASUS counts are shown as they are in the table. Nobody knows yet if
+  the count of addressable headers includes the board's own lights.
+
+### Left for later
+
+- The effects of a zone in feature `8070`. That takes a function that isn't
+  on the list of reads.
+- Reads of Gigabyte boards, the Stream Deck MK.2 and Arctis headsets, and
+  reading an ASRock setting back after each color.
+
 ## ASUS and MSI motherboards (2026-12-30)
 
 These boards appear as **read only**. The test says what it reads before
@@ -46,10 +196,9 @@ Other input reports are skipped within the usual time and report limits.
 
 - The answer to `ec 82` starts with `ec 02`. The firmware name takes up to
   16 bytes at offset 2. It ends at the first zero or after byte 17.
-- The answer to `ec b0` starts with `ec 30`. The report includes all of
-  bytes 4 through 63. Byte 6 counts the addressable headers. On the five
+- The answer to `ec b0` starts with `ec 30`. Byte 6 counts the addressable headers. On the five
   motherboard products, byte 31 counts LEDs including RGB headers. Byte
-  33 counts RGB headers. A count above the LED count reads as zero.
+  33 counts RGB headers. Both are shown as they are.
   Only the addressable header count is known on older boards.
 
 The test checks for Armoury Crate and ASUS Aura, including LightingService
@@ -68,8 +217,8 @@ collection must list feature report `52` and a feature length of exactly
 112, 162 or 185 bytes. Otherwise the test only describes what Windows
 lists. The test checks for MSI Center, Mystic Light and Dragon Center.
 
-The report number is byte 0. The report shows the full answer once, then
-the settings and bytes of each zone. Offsets below are decimal.
+The report number is byte 0. The report shows the known bytes once, then
+the settings of each zone. Offsets below are decimal.
 
 | Bytes | Zones and starting offsets | Save flag |
 |---|---|---|
@@ -101,8 +250,8 @@ same way back after a stop.
 - **Input in the report.** This applies only to the key reports in those
   two steps. The Stream Deck XL is the only model with those steps so far.
   The reads that come before them still get only feature reports. The
-  test keeps the complete input with the expected key header and key count.
-  It includes the bytes after the keys and points out any nonzero value.
+  test keeps the keys of the input with the expected key header and key count.
+  It counts the bytes after the keys and points out any nonzero value.
   The first copy of each distinct report gets a number. The same bytes get
   the same number on both tries. The file gives counts and times per try.
   The usual count of zeros at the end includes every last byte.
@@ -115,7 +264,7 @@ same way back after a stop.
   order on the board.
 - **Connections.** Choose the connected channels before the lights change.
   The Lian Li hub has 4. The NZXT controllers have 3 or 6. The ASRock
-  board has 4 headers to choose from. Its built-in lights get their own
+  board has up to 5 headers to choose from. Its built-in lights get their own
   steps. A blank answer or an out-of-range number repeats the question.
   `?` and `I don't know` try every channel that the existing device checks
   allow. The checks for empty channels and missing parts still apply.
@@ -163,6 +312,7 @@ follows blue for a zone that lit up.
   2  RGB LED header 2
   3  Addressable header 1
   4  Addressable header 2
+  5  Addressable header 3
 - Type the numbers with spaces between them. You can also type all or none. If you don't know, type ? to try all of them. Then press Enter.
 
 **Razer**
@@ -235,7 +385,7 @@ the left light strip: no light strips
 Skipped because the test stopped to protect the cooler: channel 3.
 Skipped because the device refused two commands in a row: zone 11.
 Skipped because the answer was unexpected: the key lighting.
-Skipped because you chose to skip this device: zone 11.
+Skipped because RGB Fusion was running: zone 11.
 Skipped because the test ended early: zone 11.
 ```
 
@@ -521,7 +671,8 @@ This window is gone since 2026-12-24.
   ("HID Device", "HID-apparaat"), the list, the report and the issue title
   use the name of `known.go` (vendor and product ids we measured or saw in
   device test issues), else for a Razer product OpenRazer's name from
-  `razer_products.go`; a name from Windows always wins.
+  `razer_products.go`. A name from Windows wins, unless `SaysNothing` knows
+  it as one that tells nobody what the device is.
 
 ## Stream Deck and Kraken reads (2026-12-03)
 

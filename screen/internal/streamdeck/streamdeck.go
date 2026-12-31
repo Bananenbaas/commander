@@ -5,11 +5,10 @@ package streamdeck
 import (
 	"errors"
 	"fmt"
-	"io"
+	"regexp"
 	"slices"
-	"strings"
-	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/answer"
 	"github.com/Bananenbaas/commander/screen/internal/device"
 )
 
@@ -39,51 +38,93 @@ var Reads = []byte{
 	SleepTime,
 }
 
-type FeatureReader interface {
-	GetFeature(buf []byte) error
-}
-
 var ErrNotOffered = errors.New("not offered by the device, not sent")
 
 func Line(id byte) string {
 	return fmt.Sprintf("feature report %02x", id)
 }
 
-func Get(w io.Writer, t FeatureReader, id byte, clock func() time.Time) ([]byte, error) {
-	buf := make([]byte, FeatureLen)
-	buf[0] = id
-	start := clock()
-	err := t.GetFeature(buf)
-	ms := float64(clock().Sub(start).Microseconds()) / 1000
-	if err != nil {
-		fmt.Fprintf(w, "%s error %v (%.1f ms)\n", Line(id), err, ms)
-		return nil, err
+const (
+	versionAt, versionEnd = 6, 14
+	layoutEnd             = 7
+	sleepEnd              = 6
+
+	keysMost  = 32
+	pixelMost = 2000
+	sleepMost = 7 * 24 * 60 * 60
+)
+
+var versionForm = regexp.MustCompile(`^\d{1,3}(?:\.\d{1,5}){1,3}$`)
+
+func Rule(id byte) answer.Rule {
+	switch id {
+	case Firmware, FirmwareLD, FirmwareAP1:
+		return answer.Rule{
+			Need: versionEnd,
+			Check: func(b []byte) error {
+				if !versionForm.MatchString(Text(b[versionAt:versionEnd])) {
+					return errors.New("it has no version number")
+				}
+				return nil
+			},
+			Known: answer.Spans(answer.Span{From: 0, To: 2}),
+			Texts: []answer.Text{{Span: answer.Span{From: versionAt, To: versionEnd}, Form: versionForm}},
+		}
+	case UnitInfo:
+		return answer.Rule{
+			Need: layoutEnd,
+			Check: func(b []byte) error {
+				rows, columns, width, height := Layout(b)
+				if rows > keysMost || columns > keysMost || width > pixelMost || height > pixelMost {
+					return errors.New("it has no layout of keys")
+				}
+				return nil
+			},
+			Known: answer.Spans(answer.Span{From: 0, To: layoutEnd}),
+		}
+	case SleepTime:
+		return answer.Rule{
+			Need: sleepEnd,
+			Check: func(b []byte) error {
+				if s := sleepSeconds(b); s < -1 || s > sleepMost {
+					return errors.New("it has no sleep time")
+				}
+				return nil
+			},
+			Known: answer.Spans(answer.Span{From: 0, To: sleepEnd}),
+		}
 	}
-	fmt.Fprintf(w, "%s answer % x (%.1f ms)\n", Line(id), buf, ms)
-	return buf, nil
+	return answer.Rule{Need: 1}
 }
 
-func ReadAll(ask func(id byte) ([]byte, error)) (sum []string, sent int, answered bool, answers map[byte][]byte) {
-	answers = map[byte][]byte{}
+func sleepSeconds(b []byte) int32 {
+	return int32(uint32(b[2]) | uint32(b[3])<<8 | uint32(b[4])<<16 | uint32(b[5])<<24)
+}
+
+func ReadAll(ask func(id byte) ([]byte, error)) (sum []string, sent int, answered bool) {
 	note := func(format string, a ...any) {
 		sum = append(sum, "  "+fmt.Sprintf(format, a...))
 	}
 	for _, id := range Reads {
 		ans, err := ask(id)
+		var refused *answer.Refused
 		switch {
 		case errors.Is(err, ErrNotOffered):
 			note("%s: not offered by the device, not sent", ReadName(id))
+		case errors.As(err, &refused):
+			sent++
+			answered = true
+			note("%s: %s", ReadName(id), refused.Line())
 		case err != nil:
 			sent++
 			note("%s: no answer", ReadName(id))
 		default:
 			sent++
 			answered = true
-			answers[id] = ans
 			note("%s", Meaning(id, ans))
 		}
 	}
-	return sum, sent, answered, answers
+	return sum, sent, answered
 }
 
 func ReadName(id byte) string {
@@ -116,27 +157,16 @@ func Meaning(id byte, b []byte) string {
 		rows, columns, width, height := Layout(b)
 		return fmt.Sprintf("%s: %d rows, %d columns, keys %d x %d pixels", name, rows, columns, width, height)
 	case SleepTime:
-		sec := int32(uint32(b[2]) | uint32(b[3])<<8 | uint32(b[4])<<16 | uint32(b[5])<<24)
-		return fmt.Sprintf("%s: %d s", name, sec)
+		return fmt.Sprintf("%s: %d s", name, sleepSeconds(b))
 	}
-	return fmt.Sprintf("%s: % x", name, b)
+	return name
 }
 
 func Text(b []byte) string {
 	if i := slices.Index(b, 0); i >= 0 {
 		b = b[:i]
 	}
-	text := strings.Map(func(r rune) rune {
-		if r < 0x20 || r > 0x7e {
-			return '?'
-		}
-		return r
-	}, string(b))
-	text = strings.TrimSpace(text)
-	if text == "" {
-		return "no text in the answer"
-	}
-	return text
+	return string(b)
 }
 
 func Collection(cs []device.HIDCollection) (c device.HIDCollection, offered []byte, ok bool) {

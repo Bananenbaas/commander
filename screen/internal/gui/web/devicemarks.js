@@ -20,6 +20,7 @@
     var NOT_RESPONDING = " not responding";
     var ERROR = " error";
     var IN_LOG = "The reason is in the log.";
+    var FILE_MISSING = "One of Commander's files is missing.";
     var NOT_CONNECTED = " not connected";
     var NOT_IN_USE = " not in use by Commander";
     var CONNECTED = "connected";
@@ -92,7 +93,7 @@
       if (d.connected) {
         return { kind: "ok", lines: workingLines(str(d.id), moduleOf(str(d.id)).buttons) };
       }
-      var held = d.held ? o.heldLines(str(d.id)) : null;
+      var held = d.held ? o.heldLines(str(d.id)) || d.heldLines : null;
       if (typeof held === "function") {
         held = held(NAMES);
       }
@@ -107,7 +108,7 @@
         return { kind: "alert", lines: [deviceName(str(d.id)) + NOT_RESPONDING] };
       }
       if (d.failed) {
-        return { kind: "alert", lines: [deviceName(str(d.id)) + ERROR, IN_LOG] };
+        return { kind: "alert", lines: [deviceName(str(d.id)) + ERROR, d.missing ? FILE_MISSING : IN_LOG] };
       }
       return { kind: "off", lines: [notConnectedText(str(d.id))], away: true };
     }

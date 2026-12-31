@@ -180,7 +180,7 @@ func (s *shell) does(d deed) {
 	case tellNow:
 		s.p.now.Store(&d.now)
 		s.addNews(d)
-	case tellEvent, note:
+	case tellEvent, tellListed, note:
 		s.addNews(d)
 	case tellStatus:
 		d.to.status.Store(&d.s)
@@ -215,6 +215,8 @@ func (s *shell) tellsNews(from <-chan deed) {
 		switch d := d.(type) {
 		case tellEvent:
 			s.o.Event(d.e)
+		case tellListed:
+			s.o.Listed(d.run, d.err)
 		case tellNow:
 			s.o.Changed(d.now)
 		case note:
@@ -228,7 +230,7 @@ func canBeMissed(d deed) bool {
 	case note:
 		return true
 	case tellEvent:
-		return d.e.Name != "found" && d.e.Name != "gone"
+		return d.e.Name != EventFound && d.e.Name != EventGone
 	}
 	return false
 }

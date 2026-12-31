@@ -38,20 +38,20 @@ func TestScreenTabTexts(t *testing.T) {
 // TestScreenTabIsWired keeps the Screen tab between Mixer and Advanced, its
 // save on its own call and its Save in the window's save bar.
 func TestScreenTabIsWired(t *testing.T) {
-	app := page(t, "app.js")
+	app := page(t, "kb7tabs.js")
 	mixer := strings.Index(app, `{ id: "mixer", label: "Mixer" },`)
 	screen := strings.Index(app, `{ id: "screen", label: "Screen" },`)
 	defaults := strings.Index(app, "    ADVANCED")
 	if mixer < 0 || screen < 0 || defaults < 0 || !(mixer < screen && screen < defaults) {
-		t.Errorf("app.js does not put the Screen tab between Mixer and Advanced")
+		t.Errorf("kb7tabs.js does not put the Screen tab between Mixer and Advanced")
 	}
 	for _, want := range []string{
 		"screenEd = window.CommanderScreen.create({",
-		`out.push({ ed: screenEd, tab: "screen", panel: screenPanel, label: "Screen" });`,
-		`} else if (app.tab === "screen" && screenEd) {`,
+		`out.push({ ed: screenEd, tab: "screen", panel: screenPanel, label: "Screen", resting: atRest, isSent: true });`,
+		`} else if (tab === "screen" && screenEd) {`,
 	} {
 		if !strings.Contains(app, want) {
-			t.Errorf("app.js lacks %s", want)
+			t.Errorf("kb7tabs.js lacks %s", want)
 		}
 	}
 	js := page(t, "screen.js")

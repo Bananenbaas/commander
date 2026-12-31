@@ -289,8 +289,8 @@ func TestRefusalLogKeepsToOneLineAMinute(t *testing.T) {
 }
 
 func TestWindowSaysTheFailedAdvice(t *testing.T) {
-	status, _, body := gui.Resource(gui.AppOrigin + "/app.js")
+	status, _, body := gui.Resource(gui.AppOrigin + "/kb7notices.js")
 	if status != 200 || !strings.Contains(string(body), `"`+failedAdvice+`"`) {
-		t.Errorf("app.js does not say %q", failedAdvice)
+		t.Errorf("kb7notices.js does not say %q", failedAdvice)
 	}
 }

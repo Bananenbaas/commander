@@ -93,11 +93,9 @@ func (c *commanderRun) trayIsUp() {
 	}
 	if c.parsed.updatedFrom != "" {
 		c.logf("updated from %s to %s", c.parsed.updatedFrom, version)
-		if c.ending != "" {
-			go func() { defer panics.Log(); savedUpdateFiles.removeEnding(c.updCtx, c.ending, c.logf) }()
-		}
 		c.tr.Balloon(appTitle, control.UpdatedText(version))
 	}
+	go func() { defer panics.Log(); c.settleFiles() }()
 	go func() { defer panics.Log(); scheduleChecks(c.updCtx, c.upd, c.logf) }()
 	go func() {
 		defer panics.Log()

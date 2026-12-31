@@ -411,8 +411,8 @@
       return kids;
     }
 
-    function refusalText() {
-      return (api.refusedNotice(DEVICE) || api.awayNotice(DEVICE)).textContent;
+    function entry() {
+      return (state().devices || []).find(function (d) { return d.id === DEVICE; });
     }
 
     function stopDrawing() {
@@ -449,7 +449,7 @@
       renewNote();
       var now = JSON.stringify([
         product(), zones(), pg.zone, held(), locked(), !!board().connected, str(board().loadError), board().adjusts,
-        names.bare(DEVICE), names.inSentence(DEVICE), pg.note, pg.error, refusalText()
+        names.bare(DEVICE), names.inSentence(DEVICE), pg.note, pg.error, entry()
       ]);
       if (visible && now !== pg.drawn) {
         pg.drawn = now;

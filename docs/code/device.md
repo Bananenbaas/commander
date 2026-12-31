@@ -44,6 +44,8 @@
 - `OpenFeature`: Windows refuses read and write access to keyboard and mouse
   collections. Feature reports also work on a collection that was opened without
   access.
+- `PluggedIn` only reads names, and opens nothing. It is for a list that is made at each USB
+  change. The numbers come from the path, so a device without them in its path isn't in it.
 - `describeAny` opens a collection without read or write access. That is enough
   for its attributes and capabilities, and nothing is sent to the device.
 - `HIDCollection.Path` can hold the device's serial number. Use it to open the

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -74,7 +75,8 @@ func Migration(cfg *layout.Config, files map[string]*layout.File) ([]Write, erro
 
 		slug := stemOf(p.File)
 		hasDevice := fileThere(cfg.Dir, layout.PadProfilesFolder+"/"+slug+".toml") ||
-			fileThere(cfg.Dir, layout.EverestProfilesFolder+"/"+slug+".toml")
+			fileThere(cfg.Dir, layout.EverestProfilesFolder+"/"+slug+".toml") ||
+			slices.ContainsFunc(unitProfiles(cfg.Dir), func(folder string) bool { return fileThere(cfg.Dir, folder+"/"+slug+".toml") })
 		if slugs[slug] || !hasDevice {
 			slug = unique(programSlug(p.SwitchWhenRunning), "-", taken)
 		}

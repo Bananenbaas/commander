@@ -85,7 +85,7 @@ func TestFolderChangeWiring(t *testing.T) {
 			t.Errorf("settings/folders.js lacks %s", want)
 		}
 	}
-	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n")
+	app := strings.ReplaceAll(page(t, "app.js"), "\r\n", "\n") + inCreate(t, "work.js")
 	for _, want := range []string{
 		"askDialog: function (by) { return window.CommanderGames.askDialog(by); }",
 		"setSettings: setSettings, loadSettings: function () { return loadSettings(shows(\"settings\")); }, failEnd: failEnd,",

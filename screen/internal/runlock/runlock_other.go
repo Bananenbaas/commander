@@ -4,7 +4,7 @@
 
 package runlock
 
-func Acquire(dir string) (release func() error, err error) {
+func AcquireNamed(string, string) (release func() error, err error) {
 	return func() error { return nil }, nil
 }
 

@@ -544,11 +544,12 @@ func takenByDefault(abs string, taken map[string]bool) error {
 	return nil
 }
 
-func takenFiles(abs string, taken map[string]bool) error {
+func takenFiles(abs string, taken map[string]bool, more ...string) error {
 	if err := takenByDefault(abs, taken); err != nil {
 		return err
 	}
 	folders := []string{paths.Profiles, layout.KB7ProfilesFolder, layout.CopiesFolder, layout.PadProfilesFolder, layout.EverestProfilesFolder}
+	folders = append(append(folders, unitProfiles(abs)...), more...)
 	if fileThere(abs, stagedReady) {
 		folders = append(folders, stagedGames)
 	}

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+use std::slice;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -47,6 +48,10 @@ pub(crate) struct OnlyPort(Arc<Owner>);
 
 pub fn programs_of_this_computer() -> Result<Vec<String>, Failure> {
     ThisComputer.programs()
+}
+
+pub fn everything_of_this_computer() -> Result<Vec<Listed>, Failure> {
+    ThisComputer.list_everything()
 }
 
 impl Devices {
@@ -181,7 +186,7 @@ impl Lease {
         let found = find(&listed, checks.usb(), checks.collections(), only)?;
         let software = checks.model().description().software;
         let lamps = lamps(&listed, self.usb());
-        let programs = [of_the_maker(software), self.others];
+        let programs = [slice::from_ref(of_the_maker(software)), self.others];
         let watch = Watch::new(&self.system, programs, lamps, &self.not_set_is_off);
         *self.last() = Some(watch.clone());
         watch.free().map_err(NotOpened::InUse)?;

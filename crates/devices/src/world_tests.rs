@@ -70,6 +70,7 @@ impl Plugged for Pad {
         Found {
             key: self.0.product.to_string(),
             family: "pad".into(),
+            maker: "Pads".into(),
             name: "Pad".into(),
             kind: Kind::Keypad,
             usb: "0007:0001".into(),

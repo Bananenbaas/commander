@@ -94,8 +94,27 @@
       return grid;
     }
 
+    function takes(page) {
+      return page === "settings";
+    }
+
+    // Fetched anew on every visit: the tray menu changes them while the
+    // window is open.
+    function opening(page) {
+      if (!takes(page)) {
+        return;
+      }
+      api.loadSettings();
+      // Commander looks for plugins again: a folder added since shows.
+      api.requests.run("plugins", "plugins", undefined, function (res) {
+        if (res && Array.isArray(res.plugins) && api.state()) {
+          api.receivePlugins(res.plugins);
+        }
+      });
+    }
+
     return {
-      draw: draw, drawn: deviceCards.follow,
+      takes: takes, opening: opening, draw: draw, drawn: deviceCards.follow,
       tab: function () {
         return openTab;
       },

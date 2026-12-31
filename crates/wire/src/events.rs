@@ -59,6 +59,7 @@ pub struct Fault {
 pub struct Found {
     pub key: String,
     pub family: String,
+    pub maker: String,
     pub name: String,
     pub kind: Kind,
     pub usb: String,
@@ -68,9 +69,16 @@ pub struct Found {
         deserialize_with = "there",
         skip_serializing_if = "Option::is_none"
     )]
-    pub software: Option<String>,
+    pub software: Option<Software>,
     #[serde(deserialize_with = "list")]
     pub parts: Vec<Part>,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Software {
+    pub name: String,
+    pub stays: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]

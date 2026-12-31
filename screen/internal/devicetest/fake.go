@@ -28,12 +28,13 @@ type Fake struct {
 
 	c      device.HIDCollection
 	plain  bool
+	whole  bool
 	reads  []Read
 	answer []byte
 }
 
 func NewFake(d Device, c device.HIDCollection) *Fake {
-	f := &Fake{c: c, plain: d.Unnumbered, reads: slices.Clone(d.Reads)}
+	f := &Fake{c: c, plain: d.Unnumbered, whole: !d.ReadOnly, reads: slices.Clone(d.Reads)}
 	for _, p := range d.packets() {
 		if p.Reply != nil && p.Reply.Example != nil {
 			f.reads = append(f.reads, Read{Ask: p, Answer: p.Reply.Answer, Example: p.Reply.Example})
@@ -93,12 +94,6 @@ func (f *Fake) Write(report []byte) error {
 	return f.send(device.OutputReport, f.c.OutputLen, report)
 }
 
-func (f *Fake) GetFeature(report []byte) error {
-	f.attempts = append(f.attempts, attempt{"get", bytes.Clone(report)})
-	_, err := f.get(report)
-	return err
-}
-
 func (f *Fake) GetFeatureCount(report []byte) (int, error) {
 	f.attempts = append(f.attempts, attempt{"counted get", bytes.Clone(report)})
 	return f.get(report)
@@ -122,6 +117,9 @@ func (f *Fake) get(report []byte) (int, error) {
 	}
 	clear(report)
 	copy(report, answer)
+	if f.whole {
+		return len(report), nil
+	}
 	return len(answer), nil
 }
 

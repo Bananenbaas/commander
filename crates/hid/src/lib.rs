@@ -22,10 +22,10 @@ pub use checks::{
     Asking, Changing, Checks, Cleared, Gate, Guarded, Need, ReadOnly, ReadWrite, Refused, Unlocked,
 };
 pub use find::{Connection, connection, find, is_there_twice};
-pub use lease::{Devices, Lease, Taken, programs_of_this_computer};
+pub use lease::{Devices, Lease, Taken, everything_of_this_computer, programs_of_this_computer};
 pub use line::Pace;
 pub use packet::{Kind, Packet};
 pub use port::{Answer, NotOpened, Opened, Port, SendError, Series, Unfinished};
-pub use programs::Program;
+pub use programs::{Program, of_the_maker};
 pub use stop::Stop;
 pub use watch::{InUse, Lighting};

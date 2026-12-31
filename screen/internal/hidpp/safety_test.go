@@ -26,6 +26,7 @@ func TestOnlyKnownRequests(t *testing.T) {
 	d := m.Device()
 
 	calls := map[string]func(){
+		"Ask":                    func() { d.Ask(0, 1, 0, 0, 0xaa) },
 		"Request":                func() { d.Request(0, 1, 0, 0, 0xaa) },
 		"Wired":                  func() { d.Wired() },
 		"Ping":                   func() { d.Ping() },

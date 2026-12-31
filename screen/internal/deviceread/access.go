@@ -16,7 +16,10 @@ type Access struct {
 	Sleep       func(time.Duration)
 	Clock       func() time.Time
 	Wait        time.Duration
+	Stop        func() bool
 }
+
+func (a Access) stop() bool { return a.Stop != nil && a.Stop() }
 
 type Silence int
 
@@ -33,4 +36,7 @@ type Result struct {
 	Summary []string
 	Asked   bool
 	Silence Silence
+
+	Unopened bool
+	Stopped  bool
 }
