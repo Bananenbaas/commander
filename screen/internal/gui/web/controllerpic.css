@@ -1,0 +1,9 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+.cpstage .cp-num { font: 600 16px var(--sans); fill: var(--text); }
+.cpstage .cp-num.cp-none { fill: var(--text-muted); }
+.cpstage .cp-ring { fill: var(--link); }
+.cpstage .cp-open { stroke-dasharray: 4 4; }
+.cpstage .mpstage { height: clamp(330px, calc(100vh - 690px), 340px); }
+.cpstage .mpstage.cp-tall { height: 380px; }
+.lstage:has(> .cpstage > .lpartlist:empty) { display: none; }

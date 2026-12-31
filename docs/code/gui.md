@@ -169,6 +169,13 @@ What the scripts of the window need you to know. Scripts without a section here 
 - `devicepic.js` draws a device that comes as data. `mouse` knows the parts `logo`, `wheel`, and `strip` by their id, and gives nothing when there is another one; the page then shows the cards alone. A keyboard is always full size, because the data doesn't say its size.
 - `observe` in `boardpic.js` switches between a drawing with the cards beside it and the cards alone. `opts.stage` gives another drawing than the motherboard's.
 
+## controllerpic.js
+
+- The drawing of a lighting controller of any maker, as another `opts.stage` for `observe`. It is of no real box: up to four channels stand in one column on the left, and from five the first half stands left and the rest right. The numbers are the places in the list of channels.
+- A channel without lights has an open connector: a dashed edge with pins, no line to its card, and no click. A channel that can't be set has a closed one with a line, and stays out of `pickable`.
+- The rows are as far apart as a card is high, so every line is straight. More than three in a column make the drawing taller (`cp-tall`).
+- `controllerpic.css` hides the box when it has no cards and no drawing, as in a narrow window while no lights are connected.
+
 ## devicepage.js
 
 - One page for every device that comes as data, made for each device when it's first opened. Its data is `units[id]` in the state; what is wrong with the device stands only in `devices`. A lookup in either goes by own keys, because the ids come with the data.
