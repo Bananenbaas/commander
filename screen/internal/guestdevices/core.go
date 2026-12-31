@@ -17,6 +17,7 @@ const (
 	changeWait  = 500 * time.Millisecond
 	changeMost  = 5 * time.Second
 	changeAgain = 3 * time.Second
+	lookAgain   = time.Minute
 	listWait    = 5 * time.Second
 	idleWait    = time.Minute
 )
@@ -55,6 +56,7 @@ type core struct {
 	firstOf   time.Time
 	lookAt    time.Time
 	lookLater time.Time
+	lookRetry time.Time
 
 	listing  bool
 	listNext bool
@@ -97,7 +99,7 @@ func (c *core) next() time.Time {
 	if c.stopped {
 		return first
 	}
-	for _, at := range []time.Time{c.idleAt, c.lookAt, c.lookLater, c.listAt} {
+	for _, at := range []time.Time{c.idleAt, c.lookAt, c.lookLater, c.lookRetry, c.listAt} {
 		if !at.IsZero() && (first.IsZero() || at.Before(first)) {
 			first = at
 		}
@@ -169,6 +171,9 @@ func (c *core) ticks() {
 	if c.isDue(&c.lookLater) {
 		c.looks()
 	}
+	if c.isDue(&c.lookRetry) {
+		c.looks()
+	}
 	if c.isDue(&c.listAt) {
 		c.lists()
 	}
@@ -195,9 +200,10 @@ func (c *core) looks() {
 }
 
 func (c *core) sees(w plugged) {
-	c.looking = false
+	c.looking, c.lookRetry = false, time.Time{}
 	before := c.plugged
 	if w.err != nil {
+		c.lookRetry = c.now.Add(lookAgain)
 		if !c.cantLook {
 			c.note("what is plugged in can't be listed: %v", w.err)
 		}

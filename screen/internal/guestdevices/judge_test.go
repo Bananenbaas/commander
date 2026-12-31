@@ -273,7 +273,10 @@ func (w *world) judgeQuiet() {
 		}
 		return
 	}
-	needed := !j.paused && slices.Contains(slices.Collect(maps.Values(w.on)), true) && (len(w.plugged) > 0 || j.cantLook)
+	if j.cantLook {
+		w.finds("the last look failed, and nobody looks again")
+	}
+	needed := !j.paused && slices.Contains(slices.Collect(maps.Values(w.on)), true) && len(w.plugged) > 0
 	if j.waits || j.looking+j.listing+j.endings > 0 {
 		w.finds("somebody still waits: file %v, %d looks, %d lists, %d ends", j.waits, j.looking, j.listing, j.endings)
 	}

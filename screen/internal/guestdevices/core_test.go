@@ -178,8 +178,11 @@ func TestADeviceThatIsOnCountsAsPluggedInWhileUSBCantBeListed(t *testing.T) {
 	p.want("the first look fails", "look", "start")
 	p.runs()
 	p.lists()
-	p.passes(time.Hour)
-	p.want("an hour later", "list")
+	p.passes(lookAgain)
+	p.happens(plugged{nil, errNo})
+	p.lists()
+	p.passes(lookAgain / 2)
+	p.want("more than a minute later", "list", "look", "list")
 	p.changes()
 	p.lists()
 	p.lists()
@@ -259,7 +262,8 @@ func TestALookThatFailsCountsOnce(t *testing.T) {
 	p.lists()
 	p.passes(idleWait)
 	p.happens(stopEnded{true})
-	p.want("nothing was found", "list", "end")
+	p.happens(plugged{nil, errNo})
+	p.want("nothing was found", "list", "look", "end")
 	for range 5 {
 		p.happens(pluggedChanged{})
 		p.passes(changeWait)
@@ -275,6 +279,39 @@ func TestALookThatFailsCountsOnce(t *testing.T) {
 	p.want("it works again", "look", "start", "look")
 	p.happens(plugged{nil, errNo})
 	if n := p.noted("can't be listed"); n != 2 {
+		t.Errorf("logged %d times: %q", n, p.notes)
+	}
+}
+
+func TestAfterALookThatFailsItLooksAgainUntilOneWorks(t *testing.T) {
+	p := newPlay(t)
+	p.happens(begun{[]known{{keyboardID, true}}})
+	p.sees(keyboard)
+	p.runs()
+	p.lists()
+	p.did = nil
+	p.happens(pluggedChanged{})
+	p.passes(changeWait)
+	p.happens(plugged{nil, errNo})
+	p.lists()
+	p.passes(changeAgain)
+	p.want("unplugged, and the first look fails", "look", "list", "look")
+	for range 3 {
+		p.happens(plugged{nil, errNo})
+		p.lists()
+		p.passes(lookAgain - 1)
+		p.want("it fails again", "list")
+		p.passes(1)
+		p.want("a minute later", "look")
+	}
+	p.sees()
+	p.lists()
+	p.passes(idleWait)
+	p.want("it works again", "list", "end")
+	p.happens(stopEnded{true})
+	p.passes(24 * time.Hour)
+	p.want("and that was all")
+	if n := p.noted("can't be listed"); n != 1 {
 		t.Errorf("logged %d times: %q", n, p.notes)
 	}
 }
