@@ -177,7 +177,7 @@ func (w *world) kills() {
 	p.killed = true
 	for _, write := range w.rust.writes {
 		if w.written[write.id] && write.runs(w.now) && w.now.Sub(write.began)-write.seen < writingMost && w.answers() {
-			w.finds("a stored write is cut %v before its end, and the program answers", write.until().Sub(w.now))
+			w.finds("a stored write is cut %v before its end, and the program answers or said a fault", write.until().Sub(w.now))
 		}
 	}
 	if w.chance(w.mood.stuck) {
@@ -482,8 +482,7 @@ func (w *world) trouble() bool {
 		m.lines = append(m.lines, lineRead{of, nil, &refused{fail: Fail{Code: CodeBadArgs}, isError: w.chance(30)}})
 	case 7:
 		if m.greeted && w.chance(20) {
-			m.says(Event{Name: "fault", Data: Fault{Thread: ThreadRouter}})
-			m.stopping = true
+			m.fault()
 		}
 	case 8, 9:
 		m.asked++

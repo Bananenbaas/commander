@@ -43,6 +43,7 @@ type judge struct {
 	heardAt  time.Time
 	broke    time.Duration
 	isBroken bool
+	faulted  bool
 	held     time.Duration
 	pinged   time.Duration
 	until    time.Time
@@ -164,7 +165,7 @@ func (w *world) answers() bool {
 	switch {
 	case j.isBroken:
 		return false
-	case now-j.pinged < roomToAnswer:
+	case j.faulted, now-j.pinged < roomToAnswer:
 		return true
 	}
 	for _, at := range j.pings {
@@ -180,7 +181,7 @@ func (w *world) mayAnswer() bool {
 	switch {
 	case j.isBroken:
 		return false
-	case w.c.run != nil && w.c.run.line.closing:
+	case j.faulted, w.c.run != nil && w.c.run.line.closing:
 		return true
 	}
 	return w.awake()-max(j.answered, j.saved, j.woke) <= 3*time.Second+5*slack
@@ -282,6 +283,7 @@ func (w *world) judgeLine(e lineRead) {
 			w.judgePing(m)
 		}
 	case Event:
+		j.faulted = j.faulted || m.Name == "fault" && m.Unit == ""
 		if w.life == module.Running {
 			w.judgeEvent(m)
 		}
@@ -459,8 +461,8 @@ func (w *world) judgeWrite(d writeLine) {
 	}
 	switch m.name {
 	case "save":
-		if j.stopped || w.life != module.Running {
-			w.finds("a save is written after the stop began")
+		if j.stopped || j.faulted || w.life != module.Running {
+			w.finds("a save is written after the stop began, or after a fault")
 		}
 		j.saves = append(j.saves, judgedSave{id: m.id, wait: time.Duration(m.within) * time.Millisecond, began: w.now})
 		j.saved = w.awake()

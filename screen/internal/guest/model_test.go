@@ -14,6 +14,7 @@ type modelRust struct {
 	deaf     bool
 	asleep   bool
 	stopping bool
+	failed   bool
 	noInput  bool
 	greeted  bool
 	kind     bool
@@ -165,8 +166,15 @@ func (m *modelRust) neverBegins(code Code, is func(modelWrite) bool) {
 	m.writes = kept
 }
 
+func (m *modelRust) fault() {
+	m.says(Event{Name: "fault", Data: Fault{Thread: ThreadRouter}})
+	m.writes = slices.DeleteFunc(m.writes, func(w modelWrite) bool { return w.began.IsZero() })
+	m.calls = slices.DeleteFunc(m.calls, func(c modelCall) bool { return m.writeOf(c.id) == nil })
+	m.failed, m.hung = true, false
+}
+
 func (m *modelRust) turns(now time.Time) {
-	if m.hung {
+	if m.hung || m.failed {
 		return
 	}
 	inbox := m.inbox
@@ -217,7 +225,7 @@ func (m *modelRust) writesTo(unit Unit, now time.Time) bool {
 }
 
 func (m *modelRust) isOver(now time.Time) bool {
-	return !m.hung && (m.stopping || m.noInput) && !m.writing(now)
+	return !m.hung && (m.stopping || m.noInput || m.failed) && !m.writing(now)
 }
 
 func (m *modelRust) fails(id Count, code Code) { m.says(answer{id: id, fail: &Fail{Code: code}}) }
@@ -340,7 +348,7 @@ func (m *modelRust) isClosed(u *modelUnit) {
 }
 
 func (m *modelRust) deviceActs(now time.Time) bool {
-	if m.hung || !m.greeted {
+	if m.hung || m.failed || !m.greeted {
 		return false
 	}
 	if len(m.units) == 0 || len(m.units) < 3 && m.chance(5) {

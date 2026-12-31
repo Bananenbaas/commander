@@ -47,6 +47,7 @@ type run struct {
 	why   Why
 
 	broken  error
+	faulted bool
 	quiet   bool
 	watched bool
 	slow    bool
@@ -73,7 +74,7 @@ func newRun(n runNo, now time.Time) *run {
 
 func (r *run) enters(s stage, now time.Time) { r.stage, r.since, r.due = s, now, time.Time{} }
 
-func (r *run) answers() bool { return r.broken == nil && r.ping.late < lateMost }
+func (r *run) answers() bool { return r.broken == nil && (r.faulted || r.ping.late < lateMost) }
 
 func (r *run) until() time.Time { return r.writes.until(r.answers()) }
 
@@ -198,6 +199,11 @@ func (c *core) pingIsLate() {
 }
 
 func (c *core) hangs(int) { c.endBegins(CauseHung) }
+
+func (c *core) faults() {
+	c.run.faulted = true
+	c.dropSaves(errFaulted)
+}
 
 func (c *core) greets() {
 	r := c.run

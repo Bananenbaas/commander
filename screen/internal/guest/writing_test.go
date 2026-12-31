@@ -378,6 +378,41 @@ func TestABrokenLineIsNoReasonToMissThatThePCSlept(t *testing.T) {
 	}
 }
 
+func TestAWriteIsFinishedAfterAFaultOfTheProgram(t *testing.T) {
+	const fault = `{"event":"fault","data":{"thread":"router","detail":"a panic"}}`
+	left := func(at time.Duration) time.Duration { return max(10*time.Second-at, 3*time.Second) }
+	for _, stops := range []bool{false, true} {
+		p := inPlay(t)
+		p.saves(3 * time.Minute)
+		p.goesOn(12*time.Second, left)
+		p.blocked = true
+		p.asksCall("devices_changed", Use{}, Nothing{}, time.Minute)
+		waits := p.saves(time.Minute)
+		p.says(fault)
+		p.wantAnswer(waits, string(CodeFailed))
+		p.blocked = false
+		p.happens(tick{})
+		p.wantAnswer(p.saves(time.Minute), string(CodeFailed))
+		if stops {
+			p.stops(time.Hour)
+		}
+		p.did = nil
+		p.passes(28 * time.Second)
+		p.wantNo("40 s after the save began", "send stop", "close", "end")
+		p.dies()
+		if p.c.run.stage != clearing {
+			t.Errorf("stage %d after its own end", p.c.run.stage)
+		}
+	}
+	p := inPlay(t)
+	p.saves(3 * time.Minute)
+	p.goesOn(12*time.Second, left)
+	p.says(fault)
+	if at := p.endedAt(time.Hour); at < 190*time.Second || at > 192*time.Second {
+		t.Errorf("a program that never ends by itself was ended at %v", at)
+	}
+}
+
 func TestAShortSleepOfThePCIsNoTimeOfAWriteEither(t *testing.T) {
 	for _, slept := range []time.Duration{3 * time.Second, 5900 * time.Millisecond, 20 * time.Second} {
 		p := inPlay(t)

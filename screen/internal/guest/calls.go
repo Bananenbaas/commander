@@ -12,10 +12,11 @@ import (
 const maxQueue = 1024
 
 var (
-	errLate   = errors.New("no answer in time")
-	errUnsent = fmt.Errorf("%w, and it was never sent", errLate)
-	errEnded  = errors.New("the connection has ended")
-	errFull   = fmt.Errorf("the queue is full: %w", failure(CodeBusy, "the program doesn't read"))
+	errLate    = errors.New("no answer in time")
+	errUnsent  = fmt.Errorf("%w, and it was never sent", errLate)
+	errEnded   = errors.New("the connection has ended")
+	errFull    = fmt.Errorf("the queue is full: %w", failure(CodeBusy, "the program doesn't read"))
+	errFaulted = failure(CodeFailed, "a thread of the program failed")
 )
 
 type line struct {
@@ -131,6 +132,8 @@ func (c *core) mayAsk(a ask) error {
 		return errEnded
 	case a.name == "save" && r.writes.ends:
 		return failure(CodeStopping, "the program is told to stop")
+	case a.name == "save" && r.faulted:
+		return errFaulted
 	case a.name == "save" && r.ping.late >= lateMost:
 		return failure(CodeBusy, "the program is late")
 	case a.of.Unit != "" && a.name != "release" && r.line.opened(a.of.Unit) >= maxOpenCalls-1:
@@ -311,6 +314,9 @@ func (c *core) reads(w lineRead) {
 	r.ping.heard = c.now
 	switch m := w.m.(type) {
 	case Event:
+		if _, broke := m.Data.(Fault); broke && m.Unit == "" {
+			c.faults()
+		}
 		if r.stage < ending {
 			c.event(m)
 		}
