@@ -108,6 +108,9 @@ type Deps struct {
 
 	Modules *module.Registry
 
+	MissingFile func() string
+	FetchFile   func(ctx context.Context) error
+
 	Plugins Plugins
 
 	BatteryTray       func() (string, error)
@@ -580,21 +583,6 @@ type progressInfo struct {
 
 const errorFromDefaults = "defaults"
 
-type deviceInfo struct {
-	ID         string   `json:"id"`
-	Name       string   `json:"name"`
-	Known      bool     `json:"known"`
-	Connected  bool     `json:"connected"`
-	Renamed    bool     `json:"renamed,omitempty"`
-	Status     string   `json:"status,omitempty"`
-	Tone       string   `json:"tone,omitempty"`
-	Held       bool     `json:"held,omitempty"`
-	Refused    []string `json:"refused,omitempty"`
-	Unanswered bool     `json:"unanswered,omitempty"`
-	Failed     bool     `json:"failed,omitempty"`
-	Battery    string   `json:"battery,omitempty"`
-}
-
 type moduleInfo struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
@@ -606,29 +594,30 @@ type moduleInfo struct {
 }
 
 type stateInfo struct {
-	Version       string          `json:"version"`
-	Phase         string          `json:"phase"`
-	Status        string          `json:"status"`
-	Failed        bool            `json:"failed"`
-	Error         string          `json:"error"`
-	ErrorFrom     string          `json:"errorFrom"`
-	Progress      *progressInfo   `json:"progress,omitempty"`
-	Reloading     bool            `json:"reloading,omitempty"`
-	Keyboard      keyboardInfo    `json:"keyboard"`
-	Devices       []deviceInfo    `json:"devices"`
-	Folder        string          `json:"folder"`
-	LoadError     string          `json:"loadError"`
-	Profiles      []profileInfo   `json:"profiles"`
-	Games         []gameInfo      `json:"games"`
-	Desktop       desktopInfo     `json:"desktop"`
-	KB7           kb7Info         `json:"kb7"`
-	DisplayPad    *padInfo        `json:"displaypad,omitempty"`
-	Everest       *everestInfo    `json:"everest,omitempty"`
-	Motherboard   *boardInfo      `json:"motherboard,omitempty"`
-	Modules       []moduleInfo    `json:"modules,omitempty"`
-	Plugins       []plugin.Info   `json:"plugins"`
-	PluginUpdates *plugin.Updates `json:"pluginUpdates,omitempty"`
-	ActiveGame    *activeGameInfo `json:"activeGame"`
+	Version       string               `json:"version"`
+	Phase         string               `json:"phase"`
+	Status        string               `json:"status"`
+	Failed        bool                 `json:"failed"`
+	Error         string               `json:"error"`
+	ErrorFrom     string               `json:"errorFrom"`
+	Progress      *progressInfo        `json:"progress,omitempty"`
+	Reloading     bool                 `json:"reloading,omitempty"`
+	Keyboard      keyboardInfo         `json:"keyboard"`
+	Devices       []deviceInfo         `json:"devices"`
+	Folder        string               `json:"folder"`
+	LoadError     string               `json:"loadError"`
+	Profiles      []profileInfo        `json:"profiles"`
+	Games         []gameInfo           `json:"games"`
+	Desktop       desktopInfo          `json:"desktop"`
+	KB7           kb7Info              `json:"kb7"`
+	DisplayPad    *padInfo             `json:"displaypad,omitempty"`
+	Everest       *everestInfo         `json:"everest,omitempty"`
+	Motherboard   *boardInfo           `json:"motherboard,omitempty"`
+	Units         map[string]*unitInfo `json:"units,omitempty"`
+	Modules       []moduleInfo         `json:"modules,omitempty"`
+	Plugins       []plugin.Info        `json:"plugins"`
+	PluginUpdates *plugin.Updates      `json:"pluginUpdates,omitempty"`
+	ActiveGame    *activeGameInfo      `json:"activeGame"`
 }
 
 func (s *Service) state(st supervisor.State) stateInfo {
@@ -709,6 +698,7 @@ func (s *Service) state(st supervisor.State) stateInfo {
 		bi := boardState(s.d.Dir, st, m)
 		out.Motherboard = &bi
 	}
+	s.addUnits(&out)
 	out.Devices = s.devicesInOrder(out.Devices)
 	s.addBatteries(out.Devices)
 	out.Modules = s.modules()
@@ -718,6 +708,7 @@ func (s *Service) state(st supervisor.State) stateInfo {
 		return out
 	}
 	s.everestProfiles(&out, cfg, disk)
+	s.unitProfiles(&out, cfg, disk)
 	if kb7 {
 		for _, p := range cfg.Profiles {
 			out.Profiles = append(out.Profiles, profileInfo{
@@ -758,98 +749,6 @@ type updateInfo struct {
 func UpdatedText(v string) string { return "Commander updated to " + v }
 
 func validTheme(t string) bool { return t == "system" || t == "light" || t == "dark" }
-
-func (s *Service) settings() (settingsInfo, error) {
-	auto, err := s.d.Autostart()
-	if err != nil {
-		return settingsInfo{}, fmt.Errorf("settings: %w", err)
-	}
-	upd, err := s.d.CheckUpdates()
-	if err != nil {
-		return settingsInfo{}, fmt.Errorf("settings: %w", err)
-	}
-	autoPlugins := false
-	if s.d.AutoPlugins != nil {
-		autoPlugins, err = s.d.AutoPlugins()
-		if err != nil {
-			return settingsInfo{}, fmt.Errorf("settings: %w", err)
-		}
-	}
-	devicesOn := upd
-	if c := s.d.DeviceUpdates; c != nil {
-		devicesOn, err = c.Enabled()
-		if err != nil {
-			return settingsInfo{}, fmt.Errorf("settings: %w", err)
-		}
-	}
-
-	theme, err := s.d.Theme()
-	if err != nil {
-		return settingsInfo{}, fmt.Errorf("settings: %w", err)
-	}
-	if !validTheme(theme) {
-		theme = "system"
-	}
-	battery, devices, err := s.batterySetting()
-	if err != nil {
-		return settingsInfo{}, fmt.Errorf("settings: %w", err)
-	}
-	own := false
-	if s.d.BatteryOwnIcon != nil {
-		if own, err = s.d.BatteryOwnIcon(); err != nil {
-			return settingsInfo{}, fmt.Errorf("settings: %w", err)
-		}
-	}
-	follow := gameswitch.LeadNone
-	if s.d.Follow != nil {
-		if follow, err = s.d.Follow(); err != nil {
-			return settingsInfo{}, fmt.Errorf("settings: %w", err)
-		}
-		if !gameswitch.ValidLead(follow) {
-			follow = gameswitch.LeadNone
-		}
-	}
-	detail := appdata.LogNormal
-	if s.d.LogDetail != nil {
-		if detail, err = s.d.LogDetail(); err != nil {
-			return settingsInfo{}, fmt.Errorf("settings: %w", err)
-		}
-		if detail != appdata.LogDetailed {
-			detail = appdata.LogNormal
-		}
-	}
-	limit, none := appdata.DefaultLogLimitMB, false
-	if s.d.LogLimit != nil {
-		if limit, none, err = s.d.LogLimit(); err != nil {
-			return settingsInfo{}, fmt.Errorf("settings: %w", err)
-		}
-	}
-	used := 0
-	if s.d.LogsSize != nil {
-		used = appdata.RoundMB(s.d.LogsSize())
-	}
-	side := appdata.DefaultSideWidth
-	if s.d.SideWidth != nil {
-		if side, err = s.d.SideWidth(); err != nil {
-			return settingsInfo{}, fmt.Errorf("settings: %w", err)
-		}
-		side = appdata.ClampSideWidth(side)
-	}
-	disconnected, err := s.showDisconnected()
-	if err != nil {
-		return settingsInfo{}, fmt.Errorf("settings: %w", err)
-	}
-	logError := ""
-	if s.d.LogErr != nil {
-		logError = LogFailedText(s.d.LogErr)
-	}
-	return settingsInfo{LogError: logError, StartWithWindows: auto, CheckUpdates: upd, CheckDeviceUpdates: devicesOn, AutoPlugins: autoPlugins, Theme: theme, Follow: s.followed(follow), FollowDevices: s.followDevices(), Folder: s.d.Dir, LogPath: s.currentLogPath(),
-		Portable: s.d.Portable, BatteryTray: battery, BatteryDevices: devices, BatteryOwnIcon: own,
-		LogDetail: detail, LogLimitMB: limit, LogNoLimit: none, LogUsedMB: used, ShowDisconnected: disconnected,
-		SideWidth: side, SideWidthMin: appdata.MinSideWidth, SideWidthMax: appdata.MaxSideWidth, SideWidthDefault: appdata.DefaultSideWidth}, nil
-}
-
-func validLogDetail(l string) bool { return l == appdata.LogNormal || l == appdata.LogDetailed }
 
 func (s *Service) update() updateInfo {
 	u := updateInfo{Current: s.d.Version}
@@ -1040,6 +939,8 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 			return nil, fmt.Errorf("installUpdate: %w", err)
 		}
 		return s.update(), nil
+	case "fetchFile":
+		return s.fetchFile(ctx)
 	case "deviceProfile":
 		if isPad(args) {
 			return s.padCall(call, args, s.padProfile)
@@ -1056,6 +957,8 @@ func (s *Service) handle(ctx context.Context, call string, args json.RawMessage)
 		return s.saveEverest(ctx, args)
 	case "saveEverestDock":
 		return s.saveEverestDock(ctx, args)
+	case "saveUnitLighting":
+		return s.saveUnitLighting(ctx, args)
 	case "saveMotherboard":
 		return s.saveMotherboard(ctx, args)
 	case "renderLockPicture":

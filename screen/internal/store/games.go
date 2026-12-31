@@ -478,6 +478,8 @@ func commitOne(w *writer, wr Write, res *Result) error {
 		lossless = everestLossless
 	case strings.HasPrefix(wr.Rel, layout.PadProfilesFolder+"/"):
 		lossless = padLossless
+	case isUnitFile(wr.Rel):
+		lossless = unitLossless(wr.Rel)
 	}
 	b, err := w.backup(wr.Rel, lossless)
 	if err != nil {

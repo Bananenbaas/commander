@@ -836,7 +836,7 @@
       r.node.dataset.place = id;
       r.row = el("div", "row gdevice");
       r.row.setAttribute("role", "group");
-      r.name = el("span", "gdevice-name");
+      r.name = window.CommanderTips.whole(el("span", "gdevice-name"), "gp:name:" + id);
       r.what = el("span", "gdevice-what");
       r.help = window.CommanderTips.help({ key: "gp:about:" + id });
       r.count = el("span", "gcount");
@@ -854,7 +854,7 @@
           api.openProfile(n);
         }
       });
-      add(r.row, r.name, r.what, r.help.node, r.count, r.act, r.edit);
+      add(r.row, r.name, add(el("div", "row gdevice-rest"), r.what, r.help.node, r.count, r.act, r.edit));
       // Text 11, after Put on with every place in use.
       r.full = el("p", "note gfull");
       r.full.setAttribute("role", "status");
@@ -1051,6 +1051,7 @@
         var text = on ? ownLine(p.id) : defaultLine(p.id, deskName());
         var name = names.bare(p.id);
         setText(r.name, name);
+        r.name.title = name;
         setText(r.what, text.slice(name.length + 1));
         r.help.say(aboutRow(p.id), on ? ownHelp(p.id) : defaultHelp(p.id, deskName()));
         setText(r.count, inUseLine(inUse(p, on), p.max));
@@ -1123,12 +1124,11 @@
         otherRows = rows.map(function (r) {
           // The line is the device's name, then the dot and what it says.
           var row = el("div", "row gdevice");
+          var rest = add(el("div", "row gdevice-rest"), el("span", "gdevice-what", r.text.slice(r.name.length + 1)));
           row.dataset.place = r.id;
-          row.appendChild(el("span", "gdevice-name", r.name));
-          var what = el("span", "gdevice-what", r.text.slice(r.name.length + 1));
-          row.appendChild(what);
+          add(row, window.CommanderTips.whole(el("span", "gdevice-name", r.name), "gp:name:" + r.id), rest);
           if (r.help) {
-            row.appendChild(window.CommanderTips.help({ key: "gp:about:" + r.id, name: aboutRow(r.id), text: r.help }).node);
+            rest.appendChild(window.CommanderTips.help({ key: "gp:about:" + r.id, name: aboutRow(r.id), text: r.help }).node);
           }
           return row;
         });

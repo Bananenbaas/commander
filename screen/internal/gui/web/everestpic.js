@@ -2,8 +2,8 @@
 "use strict";
 
 (function () {
-  var UNIT = 30;
-  var GAP = 4;
+  var board = window.CommanderKeyboardPic;
+  var UNIT = board.UNIT;
   var TOP = 94;
   var LEFT = 170;
   var WIDTH = 18.25 * UNIT + 20;
@@ -28,42 +28,11 @@
     shape(body, "circle", { cx: 190, cy: 29, r: 25, fill: "none", "stroke-width": 1 });
   }
 
-  function key(parent, x, row, width, height) {
-    var y = TOP + (row ? row + 0.35 : 0) * UNIT;
-    shape(parent, "rect", {
-      x: x + GAP / 2, y: y + GAP / 2, rx: 4,
-      width: width * UNIT - GAP, height: height * UNIT - GAP
-    });
-  }
-
-  function keyboard(keys) {
-    function ones(count) {
-      return Array(count).fill(1);
-    }
-
-    function row(index, widths) {
-      var x = LEFT;
-      widths.forEach(function (w) {
-        if (w > 0) {
-          key(keys, x, index, w, 1);
-        }
-        x += Math.abs(w) * UNIT;
-      });
-    }
-
-    row(0, [1, -1].concat(ones(4), -0.5, ones(4), -0.5, ones(4), -0.25, ones(3)));
-    row(1, ones(13).concat(2, -0.25, ones(3)));
-    row(2, [1.5].concat(ones(12), 1.5, -0.25, ones(3)));
-    row(3, [1.75].concat(ones(11), 2.25));
-    row(4, [2.25].concat(ones(10), 2.75, -1.25, 1));
-    row(5, [1.25, 1.25, 1.25, 6.25, 1.25, 1.25, 1.25, 1.25, -0.25, 1, 1, 1]);
-  }
-
   function numberPad(svg, keys, x) {
     chassis(svg, x, UNIT * 4 + 16);
     var screens = shape(svg, "g", { fill: "var(--bg-raised)", "stroke-width": 1.4 });
     function pad(col, row, width, height) {
-      key(row ? keys : screens, x + 8 + col * UNIT, row, width || 1, height || 1);
+      board.key(row ? keys : screens, TOP, x + 8 + col * UNIT, row, width || 1, height || 1);
     }
 
     for (var col = 0; col < 4; col++) {
@@ -95,15 +64,10 @@
     }).join("");
   }
 
-  function level(value) {
-    return 0.22 + 0.78 * value / 100;
-  }
-
   function light(keys, settings, left, right) {
     var colors = settings.kind === "rainbow" ? RAINBOW : [settings.color, settings.color2];
     var gradient = settings.effect === "wave" || settings.effect === "tornado";
-    keys.setAttribute("fill", settings.effect === "off" ? "var(--line)" : colors[0]);
-    keys.setAttribute("opacity", settings.effect === "off" ? 1 : level(settings.brightness));
+    board.light(keys, settings.effect === "off" ? "" : colors[0], settings.brightness);
     if (gradient && colors[1]) {
       Array.from(keys.children).forEach(function (k) {
         var t = (Number(k.getAttribute("x")) - left) / (right - left);
@@ -112,30 +76,23 @@
     }
   }
 
-  function create(board, settings, name) {
-    var svg = window.CommanderMousePic.node("svg");
-    var left = board.numpad === "left" ? 16 : LEFT - 10;
-    var right = LEFT - 10 + WIDTH + (board.numpad === "right" ? 148 : 0);
-    svg.setAttribute("viewBox", ((left + right) / 2 - 480) + " 0 960 330");
-    svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", name);
-    svg.setAttribute("focusable", "false");
-    svg.setAttribute("fill", "var(--bg-sunk)");
-    svg.setAttribute("stroke", "var(--text-muted)");
-    svg.setAttribute("stroke-width", "1.6");
+  function create(has, settings, name) {
+    var left = has.numpad === "left" ? 16 : LEFT - 10;
+    var right = LEFT - 10 + WIDTH + (has.numpad === "right" ? 148 : 0);
+    var svg = board.picture(((left + right) / 2 - 480) + " 0 960 330", name);
     chassis(svg, LEFT - 10, WIDTH);
-    if (board.dock === "left" || board.dock === "right") {
-      dock(svg, board.dock === "left" ? LEFT + 4 : LEFT + WIDTH - 246);
+    if (has.dock === "left" || has.dock === "right") {
+      dock(svg, has.dock === "left" ? LEFT + 4 : LEFT + WIDTH - 246);
     }
     var keys = shape(svg, "g", { class: "evkeys", stroke: "none" });
-    keyboard(keys);
-    if (board.numpad === "left" || board.numpad === "right") {
-      numberPad(svg, keys, board.numpad === "left" ? left : right - 136);
+    board.rows(keys, LEFT, TOP);
+    if (has.numpad === "left" || has.numpad === "right") {
+      numberPad(svg, keys, has.numpad === "left" ? left : right - 136);
     }
     svg.appendChild(keys);
     light(keys, settings, left, right);
     return svg;
   }
 
-  window.CommanderEverestPic = { create: create, level: level, rainbow: RAINBOW };
+  window.CommanderEverestPic = { create: create, rainbow: RAINBOW };
 })();

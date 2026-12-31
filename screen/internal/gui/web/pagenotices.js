@@ -12,6 +12,26 @@
     var IN_LOG = o.IN_LOG;
 
     var notices = window.CommanderNotices.create({ el: el, triangle: o.triangle });
+    var missing = window.CommanderMissingFile.create({
+      el: el, str: o.str, device: device, devices: o.devices, deviceInSentence: deviceInSentence, call: o.call, readState: o.readState,
+      plainText: o.plainText, oneSentence: o.oneSentence, icon: o.downloadIcon, problem: notices.problem, help: helpButton
+    });
+
+    function helpButton(id, name, text) {
+      return window.CommanderTips.help({ key: id + ":help:" + name, cls: "bsmall bicon", name: name, text: text }).node;
+    }
+
+    function besideOf(id, help) {
+      return help ? { key: help.name + "\n" + help.text, nodes: function () { return [helpButton(id, help.name, help.text)]; } } : null;
+    }
+
+    function problem(id, lines, help) {
+      return notices.problem(id, lines, besideOf(id, help));
+    }
+
+    function plainNotice(id, lines, help) {
+      return notices.plain(id, lines, besideOf(id, help));
+    }
 
     function refusedNotice(id) {
       return notices.problem(id, refusedLines(id));
@@ -26,6 +46,10 @@
     }
 
     function awayNotice(id, advice) {
+      var file = missing.notice(id);
+      if (file) {
+        return file;
+      }
       return notices.problem(id, failedLines(id)) || notices.away(id, [notConnectedText(id) + "."].concat(advice || []));
     }
 
@@ -41,7 +65,7 @@
     }
 
     return {
-      problem: notices.problem, refusedNotice: refusedNotice, failedLines: failedLines,
+      problem: problem, plain: plainNotice, stateCame: missing.stateCame, refusedNotice: refusedNotice, failedLines: failedLines,
       awayNotice: awayNotice, stateNotice: stateNotice, folderBanner: folderBanner
     };
   }

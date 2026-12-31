@@ -359,7 +359,7 @@
       }
       var focus = box.contains(document.activeElement) ? document.activeElement : null;
       if (wide) {
-        drawing = stage(board, opts);
+        drawing = (opts.stage || stage)(board, opts);
         list.replaceWith(drawing.node);
         if (box.isConnected) {
           drawing.layout();

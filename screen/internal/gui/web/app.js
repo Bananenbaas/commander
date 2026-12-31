@@ -100,6 +100,7 @@
     receivePlugins(state.plugins);
     app.stateError = "";
     noticeState();
+    notices.stateCame();
     owedState();
     saveEnded();
     savedState();
@@ -441,7 +442,8 @@
 
   var notices = window.CommanderPageNotices.create({
     el: el, triangle: triangleMark, device: device, refusedLines: refusedLines, deviceInSentence: deviceInSentence,
-    notConnectedText: notConnectedText, noAnswerText: noAnswerText, IN_LOG: IN_LOG
+    notConnectedText: notConnectedText, noAnswerText: noAnswerText, IN_LOG: IN_LOG,
+    str: str, devices: function () { return stateNow().devices; }, call: call, readState: readState, plainText: plainText, oneSentence: oneSentence, downloadIcon: marks.downloadMark
   });
   var refusedNotice = notices.refusedNotice;
   var awayNotice = notices.awayNotice;
@@ -471,7 +473,7 @@
       call: call, save: calls.save, readState: readState, el: el, plainError: plainError, onDirtyChange: onDirtyChange,
       tabBar: tabBar, advancedTab: advancedTab, whenSaved: whenSaved, buttons: window.CommanderButtonPage,
       names: NAMES, noAnswer: noAnswerText,
-      savedLater: savedLaterText, folderBanner: folderBanner, problemNotice: notices.problem, refusedNotice: refusedNotice, awayNotice: awayNotice,
+      savedLater: savedLaterText, folderBanner: folderBanner, problemNotice: notices.problem, refusedNotice: refusedNotice, awayNotice: awayNotice, plainNotice: notices.plain,
       state: stateNow,
       takeZones: told.takeZones, takeLighting: told.takeLighting, takeDockSettings: told.takeDockSettings,
       active: activeGameId, onPopup: closing.onPopup, keepEditing: keepEditing,
@@ -495,7 +497,8 @@
 
   var modulePages = window.CommanderModulePages.create({
     str: str, head: head, rename: rename, listed: listed, moduleOf: moduleOf, api: pageApi,
-    pages: function () { return window.CommanderPages || {}; }
+    pages: function () { return window.CommanderPages || {}; },
+    state: stateNow, shared: function () { return window.CommanderDevicePage; }
   });
 
   var gamePages = window.CommanderGamePage.create({

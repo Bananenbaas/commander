@@ -78,6 +78,10 @@ type Values interface {
 	Values()
 }
 
+type Hidden interface {
+	Hidden() bool
+}
+
 type Battery interface {
 	BatteryDevice() battery.Device
 }

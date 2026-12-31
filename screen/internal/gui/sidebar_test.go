@@ -25,6 +25,8 @@ var sidebarTexts = map[string]string{
 	"Battery: ":                 "devicemarks.js",
 	"Update available: ":        "sidebar.js",
 	"The reason is in the log.": "devicemarks.js",
+
+	"One of Commander's files is missing.": "devicemarks.js",
 }
 
 // replugLines are the two lines of advice for a KB7 that does not respond,
@@ -151,7 +153,7 @@ func TestSidebarMarkRule(t *testing.T) {
 	// DisplayPad's two sentences stand once, in displaypad.js, made with the
 	// naming functions the sidebar passes, and its banner joins the same two.
 	for _, want := range []string{
-		"var held = d.held ? o.heldLines(str(d.id)) : null;",
+		"var held = d.held ? o.heldLines(str(d.id)) || d.heldLines : null;",
 		"if (typeof held === \"function\") {\n      held = held(NAMES);\n    }",
 		`return { kind: "alert", lines: held };`,
 		"var refused = refusedMark(str(d.id));",

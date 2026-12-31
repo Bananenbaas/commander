@@ -98,6 +98,10 @@ func (s *Service) deviceFileOf(id string, name func(*layout.Game, *layout.Config
 		}
 		return "", err
 	}
+	return fileIn(cfg, disk, id, name)
+}
+
+func fileIn(cfg, disk *layout.Config, id string, name func(*layout.Game, *layout.Config) string) (string, error) {
 	if isDefault(cfg, id) {
 		return name(cfg.Desktop, disk), nil
 	}

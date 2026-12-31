@@ -41,7 +41,7 @@ func ownSettings(dir string, old fileSet) (bool, error) {
 	if _, err := os.Stat(dir); err != nil {
 		return false, err
 	}
-	for _, rel := range fixedSettingsFiles {
+	for _, rel := range settingsFiles(dir) {
 		if old.has(rel) {
 			continue
 		}
@@ -331,12 +331,17 @@ func (c *folderCopy) moveAside(items []folderItem) error {
 	for _, it := range items {
 		add(it.rel)
 	}
-	for _, rel := range fixedSettingsFiles {
+	for _, rel := range settingsFiles(c.to) {
 		add(rel)
 	}
 	add(folder.SettingsFile)
 	for _, rel := range slices.Sorted(maps.Values(c.old)) {
 		if folder.IsOldPath(rel) {
+			add(rel)
+		}
+	}
+	for _, rel := range slices.Sorted(maps.Values(c.old)) {
+		if game, ok := folder.LightingProfile(filepath.ToSlash(rel)); ok && !c.stays(game, inTheWay) {
 			add(rel)
 		}
 	}
@@ -372,6 +377,14 @@ func (c *folderCopy) moveAside(items []folderItem) error {
 		c.logf("%s, left in %s by an earlier change, is now in %s", rel, c.to, c.aside)
 	}
 	return nil
+}
+
+func (c *folderCopy) stays(rel string, inTheWay []string) bool {
+	if slices.ContainsFunc(inTheWay, func(moved string) bool { return fileKey(moved) == fileKey(rel) }) {
+		return false
+	}
+	_, err := os.Lstat(filepath.Join(c.to, rel))
+	return err == nil
 }
 
 func (c *folderCopy) walkTarget(found func(rel string, d fs.DirEntry)) error {

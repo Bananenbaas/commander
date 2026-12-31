@@ -14,7 +14,22 @@ func (r *Registry) Modules() []Info {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return listorder.Sorted(r.info, func(in Info) string { return string(in.ID) }, r.set.Order)
+	var info []Info
+	for i, m := range r.mods {
+		if h, ok := m.(Hidden); !ok || !h.Hidden() {
+			info = append(info, r.info[i])
+		}
+	}
+	return listorder.Sorted(info, func(in Info) string { return string(in.ID) }, r.set.Order)
+}
+
+func (r *Registry) Off() []string {
+	if r == nil {
+		return nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.set.Off)
 }
 
 func (r *Registry) Order() []string {

@@ -29,6 +29,8 @@
 // and a lamp is one of:
 //   dot: [x, y], r                       a lamp of its own, a round dot
 //   on: n                                the lamp lights button n
+//   rim: y                               a strip along the rear edge, from
+//                                        y to the rear and back
 // label: "left" | "right" puts the summary of a part on the middle line on
 // that side of the drawing; a part on one side has its summary there. split
 // is where the arc meets the middle line. Another mouse is one more table
@@ -37,17 +39,22 @@
 (function () {
   var NS = "http://www.w3.org/2000/svg";
 
+  var SHAPE = {
+    split: 140,
+    buttons: [
+      { area: "left", at: [60, 40] }, // the page's first button: Left click
+      { area: "right", at: [140, 40] }, // Right click
+      { wheel: [36, 86], w: 18, label: "right" }, // Wheel click
+      { side: "left", y: [188, 222] }, // Back
+      { side: "left", y: [146, 180] }, // Forward
+      { top: [99, 110], w: 20, label: "right" } // DPI button
+    ]
+  };
+
   var MODELS = {
     g703: {
-      split: 140,
-      buttons: [
-        { area: "left", at: [60, 40] }, // the page's first button: Left click
-        { area: "right", at: [140, 40] }, // Right click
-        { wheel: [36, 86], w: 18, label: "right" }, // Wheel click
-        { side: "left", y: [188, 222] }, // Back
-        { side: "left", y: [146, 180] }, // Forward
-        { top: [99, 110], w: 20, label: "right" } // DPI button
-      ],
+      split: SHAPE.split,
+      buttons: SHAPE.buttons,
       lamps: [
         { dot: [100, 254], r: 12, label: "left" }, // the page's first lamp: Logo
         { on: 2, label: "right" } // Scroll wheel: it lights the wheel
@@ -66,6 +73,8 @@
 
   var SIDE_W = 9; // the width of a side button
   var SIDE_IN = 12; // its middle line, in from the edge
+  var RIM_W = 8;
+  var RIM_IN = 13;
   var EDGE = 2.2; // the stroke of a part's outline
   var GAP = 3; // between a part and its ring
   var RING = 2.6; // the ring
@@ -202,6 +211,24 @@
     return out;
   }
 
+  function rimShape(from) {
+    var middle = FRONT + OUTLINE.h * 0.62;
+    function along(p) {
+      return Math.atan2(p[0] - MID, p[1] - from);
+    }
+    var line = outline().filter(function (p) {
+      return p[1] >= from;
+    }).sort(function (a, b) {
+      return along(a) - along(b);
+    }).map(function (p) {
+      var far = Math.hypot(p[0] - MID, p[1] - middle);
+      var part = (far - RIM_IN) / far;
+      return [MID + (p[0] - MID) * part, middle + (p[1] - middle) * part];
+    });
+    var y = from + 22;
+    return { d: polyD(line), w: RIM_W, dir: 1, start: [edgeX(y, "right") + 3, y], y: y, hit: "stroke" };
+  }
+
   // shapes turns a model's table into what is drawn: per part its line
   // (a stroke with round ends, as wide as w), or its area, and where the
   // line to its summary starts and to which side it runs. Keys: "b" and
@@ -254,6 +281,8 @@
           d: "M" + l.dot[0] + " " + l.dot[1] + "h0.01", w: 2 * l.r, dir: dd, start: [l.dot[0] + dd * (l.r + reach), l.dot[1]], y: l.dot[1],
           box: [l.dot[0] - l.r, l.dot[1] - l.r, l.dot[0] + l.r, l.dot[1] + l.r]
         };
+      } else if (l.rim) {
+        out[key] = rimShape(l.rim);
       } else if (typeof l.on === "number" && out["b" + l.on]) {
         var b = out["b" + l.on];
         var dl = l.label === "left" ? -1 : l.label === "right" ? 1 : b.dir;
@@ -350,6 +379,9 @@
         }
         var h = kind === "area" ? node("path", { d: polyD(q.area, true), "class": "mp-hit" }, hits) :
           node("path", { d: q.d, "class": "mp-hit", "stroke-width": f1(q.w + 2 * (GAP + RING)) }, hits);
+        if (q.hit) {
+          h.setAttribute("pointer-events", q.hit);
+        }
         h.addEventListener("click", function () {
           if (opts.onPick) {
             opts.onPick(k);
@@ -599,6 +631,7 @@
   window.CommanderMousePic = {
     node: node,
     MODELS: MODELS,
+    SHAPE: SHAPE,
     CYCLE: CYCLE,
     cycleLook: cycleLook,
     levelOpacity: levelOpacity,

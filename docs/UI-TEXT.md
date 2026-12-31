@@ -536,8 +536,9 @@ still has open is tried again, for three seconds in total. What the new one
 wrote there itself stays, is named in the log and counts neither as a clash
 nor as Commander settings when the same folder is chosen again. Only what is
 then in the way of the copy, `profiles/desktop.toml`, `settings.toml`, the
-`settings.toml` of a device and every file of an earlier version move to
-`leftovers-1/` in that folder;
+`settings.toml` of a device, the lighting of an Everest Max or of a device
+that comes as data when its game profile doesn't stay there, and every file
+of an earlier version move to `leftovers-1/` in that folder;
 every other file stays where it is. When that
 putting back fails itself, the
 reason is the one for anything else. That is also the reason when the new
@@ -988,6 +989,55 @@ Off stands alone. The "?" follows "Not set by Commander".
 | About I/O cover (the name of the "?" after it, with the part's name) |
 | This part can go dark when another part has a moving effect, such as Breathing or Color cycle. Give it an effect of its own to light it. (the "?") |
 | Saved to the X570 AORUS MASTER. |
+
+A device that comes as data has one page for every maker, with one tab, Lighting
+(2026-12-30). It has the texts of the Everest Max's and the motherboard's
+pages, and these:
+
+| Text |
+|---|
+| Razer Basilisk V3 · mouse (the line under the heading: maker, name, kind) |
+| All parts (before Remove lighting under the drawing of a device with several parts) |
+| Logo, Light strip (names of parts; they come with the device's data, never from the window) |
+| Saved. (after a save for a game profile that isn't active, while the device is connected) |
+| Razer Viper V2 Pro · wireless mouse · battery 82% (a wireless device, and one whose battery Commander can read) |
+
+When such a device is held, the notice has a "?" that says how to free it. The first one is
+only for a program that keeps running in the system tray; the data says so.
+
+| Text |
+|---|
+| About Razer Synapse (the name of the "?") |
+| Razer Synapse keeps running after you close its window. To close it completely, right-click its icon in the system tray and select Exit. |
+| Windows Dynamic Lighting is controlling the BlackWidow V4. / Turn off Dynamic Lighting in Windows Settings to use the BlackWidow V4 in Commander. |
+| About Dynamic Lighting (the name of the "?") |
+| In Windows Settings, open Personalization, then Dynamic Lighting, and turn off "Use Dynamic Lighting on my devices". |
+
+A device that Commander only reads has a calm notice without a sign, and a card with what
+was read. It has no game profiles and no tab. A value that wasn't read has no line.
+
+| Text |
+|---|
+| Commander can read the Viper V2 Pro, but can't change its settings yet. |
+| About changing settings (the name of the "?") |
+| Commander only changes settings on a model after someone has tested that model. |
+| About this mouse, About this keyboard (the card) |
+| Firmware, Report rate |
+
+When the file of the second program is missing, every device that needs it says so, with a
+button that gets it. The button is dimmed while it works. A failure is red.
+
+| Text |
+|---|
+| Commander can't use the Basilisk V3. / Download the missing file (commander-devices-0.5.0.exe) to use it. |
+| About this file (the name of the "?") |
+| Commander needs this file for some devices, such as those from Razer. The download button gets it from Commander's page on GitHub. If the file goes missing again, your antivirus program may have removed it. |
+| Download the file (the button) |
+| Downloading the missing file (commander-devices-0.5.0.exe). |
+| Could not download the missing file (commander-devices-0.5.0.exe). / Check your internet connection and try again. |
+| One of Commander's files is missing. (the sidebar's popover, under "Error") |
+
+For another cause the second line of the failure is "The reason is in the log."
 
 RGB Fusion keeps running after its window is closed, and it is a program, not
 a Windows service. While it runs without a window the page shows the

@@ -110,6 +110,11 @@
     out.devices = out.devices.filter(function (d) {
       return find(out.modules, "id", d.id).on;
     });
+    Object.keys(out.units || {}).forEach(function (id) {
+      if (!find(out.modules, "id", id).on) {
+        delete out.units[id];
+      }
+    });
     return out;
   }
 
@@ -646,6 +651,12 @@
     return file("saveMotherboard");
   }
 
+  function saveUnitLighting(a) {
+    state.units[a.device].profiles[a.profile] = a.lighting;
+    changedState();
+    return file("saveMotherboard");
+  }
+
   function saveEverestDock(a) {
     state.everest.dockSettings = Object.assign({ saved: true }, a.settings);
     changedState();
@@ -655,6 +666,16 @@
   function serviceOf(a) {
     var names = { g703: "Logitech LampArray Service", displaypad: "BaseCampService", everest: "BaseCampService", motherboard: "RGBFusion.exe" };
     return filled("service", { device: a.device, service: names[a.device], state: services[a.device] || (a.device === "motherboard" ? "none" : file("service").state) });
+  }
+
+  function fetchFile() {
+    state.devices.forEach(function (d) {
+      if (d.missing) {
+        Object.assign(d, { missing: "", failed: false, connected: true });
+      }
+    });
+    changedState();
+    return file("ok");
   }
 
   function done() {
@@ -687,6 +708,7 @@
     deviceProfile: buttonsOf,
     duplicateGameProfile: function (a) { return duplicateGame(a.id); },
     factoryReset: done,
+    fetchFile: fetchFile,
     fitTitle: function (a) { return filled("fitTitle", { title: a.title, titleSize: a.titleSize || "" }); },
     folderInfo: function (a) { return filled("folderInfo", { dir: a.dir }); },
     gameProfile: function (a) { return gameProfile(a.id); },
@@ -763,6 +785,7 @@
       changedState();
       return saved();
     },
+    saveUnitLighting: saveUnitLighting,
     saveSettings: function (a) {
       settings = Object.assign({}, settings, a);
       deviceChosen = deviceChosen || a.checkDeviceUpdates !== undefined;
