@@ -202,7 +202,7 @@ fn a_question_is_not_sent_as_a_change_that_is_answered() {
 fn a_port_knows_its_model() {
     let mouse = mouse();
     let port = asking(&mouse, &Stop::new());
-    assert_eq!(port.model().description().id, "toy");
+    assert_eq!(port.model().description().id, "toy-1");
 }
 
 #[test]

@@ -63,9 +63,17 @@ impl Search {
         self.goes_well(45)?;
         for of in used(self) {
             let known = &self.units[&of.unit];
+            if known.kept.is_none() && !known.only_read {
+                self.saves_or_applies(of, false)?;
+            }
+        }
+        self.goes_well(5)?;
+        for of in used(self) {
+            let known = &self.units[&of.unit];
             let said = known.said.as_ref().ok_or("a use without a status")?;
-            let ready = said.state == State::Ready && said.rev == known.wanted;
-            let refused = said.reasons == [Reason::Firmware {}];
+            let right = said.rev == known.wanted || known.only_read;
+            let ready = said.state == State::Ready && right;
+            let refused = said.reasons == [Reason::NotIdentified {}];
             let stuck = self.pc.thing(known.usb).left_open > 0;
             let done = ready || refused || stuck || said.state == State::Failed;
             holds!(done, "{} doesn't get well again: {said:?}", of.unit);

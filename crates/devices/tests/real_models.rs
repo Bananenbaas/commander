@@ -17,6 +17,25 @@ fn numbers(firmware: &str) -> [u8; 2] {
     [first, second].map(|part| part.parse().unwrap())
 }
 
+fn fits_the_window(found: &Value) {
+    let short = |text: &Value| {
+        let text = text.as_str().unwrap();
+        text.chars().count() <= 64 && !text.chars().any(char::is_control)
+    };
+    let few = |list: &Value| list.as_array().unwrap().len() <= 32;
+    assert!(found["key"].as_str().unwrap().contains('-'), "{found}");
+    for key in ["key", "name", "family", "kind", "software"] {
+        assert!(short(&found[key]), "{key} in {found}");
+    }
+    assert!(few(&found["parts"]), "{found}");
+    for part in found["parts"].as_array().unwrap() {
+        assert!(few(&part["zones"]) && few(&part["effects"]), "{found}");
+        for zone in part["zones"].as_array().unwrap() {
+            assert!(short(&zone["id"]) && short(&zone["label"]), "{found}");
+        }
+    }
+}
+
 #[test]
 fn every_real_model_works_as_its_file_says() {
     let all = descriptions().unwrap();
@@ -28,6 +47,7 @@ fn every_real_model_works_as_its_file_says() {
             let device = with_collection(usb, &model.collections[0], numbers(firmware)).unwrap();
             let mut bench = Bench::with_real_models(std::slice::from_ref(&device));
             let found = &bench.found()["data"];
+            fits_the_window(found);
             assert_eq!(found["key"], model.id);
             assert_eq!(found["access"], if gets { "write" } else { "read" });
             let ids: Vec<&str> = model.zones.iter().map(|zone| zone.id.as_str()).collect();

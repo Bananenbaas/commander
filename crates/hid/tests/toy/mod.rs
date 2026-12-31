@@ -66,7 +66,7 @@ pub fn yes(group: Group, columns: &[u8]) -> Says {
 
 pub fn model(support: Support, groups: &[Group]) -> Model<Toy> {
     let description = Description {
-        id: "toy".into(),
+        id: "toy-1".into(),
         maker: "Toy".into(),
         name: "One".into(),
         shape: Shape::Mouse,

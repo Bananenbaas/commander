@@ -31,6 +31,7 @@ struct OnePlugged {
 #[derive(Default)]
 struct Known {
     firmware: Option<String>,
+    no_changes: Option<Reason>,
     no: Option<Halt>,
 }
 
@@ -205,14 +206,13 @@ impl OneDevice {
             return Ok(May::Read(session));
         }
         let firmware = session.firmware().map_err(while_reading)?;
-        self.known().firmware = Some(firmware.clone());
-        match session.unlock() {
-            May::Read(_) if self.lights => Err(Halt {
-                what: What::Refused(vec![Reason::Firmware {}], Until::PluggedInAgain),
-                why: format!("nobody tried the colors on firmware {firmware}"),
-            }),
-            may @ (May::Read(_) | May::Write(_)) => Ok(may),
-        }
+        let may = session.unlock();
+        let only_read = self.lights && matches!(may, May::Read(_));
+        let mut known = self.known();
+        known.firmware = Some(firmware);
+        known.no_changes = only_read.then_some(Reason::Firmware {});
+        drop(known);
+        Ok(may)
     }
 }
 
@@ -258,9 +258,11 @@ impl Device for OneDevice {
     }
 
     fn values(&self) -> Values {
+        let known = self.known();
         Values {
-            firmware: self.known().firmware.clone(),
+            firmware: known.firmware.clone(),
             parts: Vec::new(),
+            no_changes: known.no_changes.clone(),
         }
     }
 }
