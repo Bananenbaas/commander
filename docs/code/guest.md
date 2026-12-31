@@ -24,7 +24,7 @@ itself in [`rust/devices.md`](rust/devices.md). Commander doesn't start it yet.
 | news | runs `Event`, `Changed`, and `Logf`, in order |
 | one per report | runs the `report` of a device. One device never has two at once, also when it is used again, and they come in the order in which things happened |
 | process, reader, errors, writer | one of each per started program. They only pass on what happened, and do what they are told |
-| one per `keep` | runs `Keep` |
+| one per piece | runs `Keep`. One device never has two at once, and its pieces come in the order in which the program sent them |
 
 There is no lock. `Now` and `Status` read an atomic value that only that goroutine writes. A new
 rule goes in the core, and never in a goroutine.
@@ -51,15 +51,21 @@ The second one takes other seeds each time.
 
 ## What a caller must know
 
-- `Press` and `Release` must not block: the next one waits, and so does a release. They
-  may ask the `Program` anything but `Sleep` and `Stop`, which wait for the last
-  `Release`. `Steps` fits, because it only adds to a queue.
+- `Press` and `Release` must not block: the next one waits, and so does a release of any
+  other device. Of the `Program` they may call only what doesn't wait for the program:
+  `Now`, `Status`, `Start`, and `Again`. Everything else goes in a goroutine of the
+  caller. `Wake` waits up to 5 s and `Use` up to 2 s, `Instance.Stop` waits as long as the
+  caller says, and `Sleep` and `Stop` wait for the last `Release` themselves. `Steps`
+  fits, because it only adds to a queue.
 - The other callbacks may block and may call the `Program`. They never hold up a press or
   a release. When `Event`, `Changed`, and `Logf` are 1,000 behind, the oldest are left
   out, but never a device that came or went, and never a `Now`. When the `report` of a
   device is 100 behind, the oldest are left out, but never the last one of a use.
 - A `report` that hangs holds up those of the next use of that device too. A device that is
   plugged in again, or that the next program finds, has another number, and so its own order.
+- A `Keep` that hangs holds up the other pieces of that device. When the connection ends,
+  its context ends too, and the pieces that still wait are never kept. The program got no
+  answer for those.
 - `sleep` is sent, and a program counts as ended, only after the last `Release` has
   returned.
 - `Release` can come more than once, and for a device with no key down. A key that
@@ -71,9 +77,16 @@ The second one takes other seeds each time.
   `Stop` says true, Windows ends the program with it, also in the middle of a write.
 - A `Stop` while Windows makes the process can't call that off. It says false when its wait
   is over, and the program is ended as soon as it is there. Before that, while the
-  file is checked, a `Stop` means that nothing starts.
+  file is checked, a `Stop` means that nothing starts. Then it says true when the file is
+  closed, after one more block of it at most. So after a true the file can be replaced.
 - `Start` does nothing until the old one has stopped.
 - `Close` ends the goroutines, only after `Stop` said true. After it nothing works anymore.
+  It waits for the callbacks that run or still have to come, so after a true none comes
+  anymore. It says false when that takes more than 2 s, and always when a callback calls
+  it. Then it is closed all the same, and another `Close` waits again.
+- A device has at most three calls open beside a `release`. One more gets `busy`. The
+  program takes four, so there is always room for the `release`. A `save` counts until its
+  answer, also when its caller stopped waiting, or until a `ping` says that all is written.
 - Nothing but `Start`, `Stop`, and `TakeOver` works before the answer to `hello`.
 - `Sleep` before the PC sleeps, and `Wake` after it, also after a sleep that was
   called off. Without `Wake` the buttons can stay dead. A `Wake` calls off a `Sleep` that
@@ -100,7 +113,7 @@ moment every key is let go:
 | another state than `ready`, a `fault` of the device, or one of the program itself | the next `ready` |
 | the device is let go, or its state is `closed` | a new `use`, and its `ready` |
 | `Sleep` | a `ready` that comes after the answer to that `sleep`, or to a later `wake` |
-| `Stop`, or the end of the connection | nothing: the next program starts anew |
+| `Stop`, a line that can't be written, or the end of the connection | nothing: the next program starts anew |
 
 A `ready` that was on its way when the PC went to sleep is older than the answer to
 `sleep`, because answers and events come in one line. So it opens nothing. Any answer
@@ -114,10 +127,15 @@ press that shows the gap is passed on after the release.
 
 A `save` that was written to the pipe is over only when its answer came, or when the
 program says `critical_ms` 0 in the answer to a `ping` that was sent after it. As long as
-neither is so and the program answers, Go doesn't let go of the devices for a stop, doesn't
-send `stop`, doesn't close the input, and doesn't end the program. That lasts at most 180 s.
+neither is so and the program answers, Go doesn't send `stop`, doesn't close the input, and
+doesn't end the program. That lasts at most 180 s.
 How long a write takes is only a guess, of the caller and of the maker. So it counts only
 when the program doesn't answer anymore.
+
+The program does the saves of one device one after the other. So a stop asks for the `release`
+of every device at once: that calls off the saves that haven't begun, and the device closes
+after the one that has. Without it a save could begin long after the stop, and its time would
+be over before it was.
 
 `run.writes` knows both times, and `run.answers` says which one counts:
 
@@ -128,40 +146,47 @@ when the program doesn't answer anymore.
 | two of them | each has its own time, and the last one counts | the same |
 | a `save` that still waits in the queue | nothing: it isn't there for the program | the same |
 | the answer to a `save`, also an error or a late one | that `save` is over | the same |
+| the answer `unknown` to a `save` from before a sleep of the PC | 180 s after the PC woke, or until the device is `ready` or `closed`: the program counts the time asleep and gives up too early, while its write goes on | what it was before that answer |
 | an answer to a `save` that can't be read | nothing: the next `ping` tells | the same |
 | `critical_ms` is 0 | every `save` from before that `ping` is over | the same |
 | `critical_ms` is more than 0 | 180 s after that answer, and so does every `save` from before that `ping` | what it says, from that answer, also when a `save` got more |
 | a `ping` from before a `save` | says nothing about that `save` | the same |
 | an answer to a `ping` that comes late | counts too. When a later `ping` had its answer already, it only adds time | the same |
 | an error as the answer to a `ping` | it answers, and nothing is over | |
-| what `critical_ms` says after the end began | at most 180 s after that beginning, or after the last `save` was written | the same |
-| the PC slept | that time doesn't count, give or take a second | the same |
+| what `critical_ms` says after the end began | at most 180 s after the first answer to a `ping` that was sent after the `release` of every device. Only then is it sure that no other `save` begins | the same |
+| a `fault` without a device | 180 s after it, for what may run then | the same as before it |
+| the PC slept | that time doesn't count, give or take 3 s | the same |
 
 - **It answers** until two pings in a row are late, or the connection breaks. Any answer to a
   `ping`, also a late one, makes it answer again.
+- After a `fault` without a device it counts as a program that answers, although no `ping` gets
+  an answer anymore. It finishes its write and then ends by itself. A new `save` gets `failed`.
 - A guess is never less than 2 s. That is the time in which one more answer can come.
 - While a write may run, Go asks `ping` every second, also when nothing stops. When nothing
   can be asked anymore, it still looks at the clock every second, or it wouldn't see that the
   PC slept.
 - After `Stop` begins, no `save` is sent anymore, also not one that waits in the
-  queue: it gets `stopping` at once. Go goes on as soon as the write is over. That is after
-  180 s at the latest. Only a `save` that was still stuck in a blocked pipe can take
-  twice that: 180 s in the pipe, and 180 s for itself.
+  queue: it gets `stopping` at once. Go goes on as soon as the write is over. That is about
+  180 s after the stop at the latest. It is later only when the `release` comes late: behind a
+  `save` in a blocked pipe, which can take 180 s there, or when the program refuses it with
+  `busy` or `too_late`. Then the 180 s start again with the next `release`.
 - A program that answers again after its guess was over can still be writing. What was done by
-  then isn't undone. A `release` goes on, because the program closes the device only after
-  the write. A `stop` that waits behind another line is taken back. After a `stop` that was
-  sent, or once the input is closed, nothing can be asked: then the program ends by itself
-  after its write, and Go ends it 180 s after the stop at the latest.
-- When the line to the program breaks, Go lets go of the keys at once, and waits for the
-  guess or for the program to end by itself.
+  then isn't undone. A `stop` that waits behind another line is taken back. After a `stop` that
+  was sent, or once the input is closed, nothing can be asked: then the program ends by itself
+  after its write, and Go ends it 180 s after its last answer at the latest.
+- When a line can't be written, Go lets go of the keys at once and sends nothing more. The
+  connection ends only when all that the program wrote before is read, or after 1 s. So an
+  answer that was on its way still reaches its caller, and the log has the last lines.
+- When the connection ends, Go waits for the guess or for the program to end by itself.
 - A program that hangs is ended after 15 s of silence and 2 late pings, or when the
   guess for its write is over. From the second late ping on a `save` gets `busy`, or each
   one would add its time. So a hang is found at most 180 s after the last `save`.
 
 **A write can still be cut** when it takes more than 180 s, and when it takes longer than the
 guess in a program that doesn't answer, or after the connection broke. The same goes for a
-`save` in a blocked pipe that gets through in the moment in which its time is over: Go can't
-see that the program has read it.
+`save` in a blocked pipe that gets through in the moment in which its time is over, and for one
+that the program reads long after it was written and before it answers another `ping`: Go
+can't see when the program has read it.
 
 ## Which file runs
 
@@ -183,15 +208,19 @@ check. So the folder must be one that only the user and administrators can write
   Windows at the start count too.
 - A `ping` that finds the queue full counts as late. Otherwise a program that reads
   nothing would never be found.
-- A `release` that was never written, or that the program says it didn't start in time,
-  is asked again until the device is closed or the program has ended, also when it says
-  so late. After any other error Go waits for the status `closed`, and the next `Stop` asks
-  again. Rust must do the calls of one device in the order in which they came.
+- A `release` that was never written, or that the program refuses with `busy` or
+  `too_late`, is asked again until the device is closed or the program has ended, also when
+  it says so late. After any other error Go waits for the status `closed`, and the next
+  `Stop` asks again. After a write, `stop` waits up to 5 s for a device that answered its
+  `release` with `no_answer`, or not at all. Rust must do the calls of one device in the
+  order in which they came.
 - After a stop was asked a device is only `stopping`, `still stopping` or `closed`,
   whatever its older statuses say.
 - One late `ping` never ends the program, also after hours of silence, because a PC
   that wakes up looks just like that. When something happens more than 5 s after the timer
-  should have gone off, the PC slept. The late pings and the silence count from then, what is
+  should have gone off, the PC slept. While a write may run, 2 s is enough: Go then looks at
+  the clock every second, and a sleep that isn't seen would be taken from the time of the
+  write. The late pings and the silence count from then, what is
   down is let go, and a `ping` that was out gets its second again.
 - When 1,024 calls whose answer still matters have none, the program counts as hung. Go
   can't forget them: a late answer to `ping` can still protect a write, and one to
