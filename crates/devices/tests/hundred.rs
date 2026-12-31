@@ -27,6 +27,7 @@ const TROUBLE_FOR: Duration = Duration::from_secs(3);
 const SLOW: Duration = Duration::from_millis(900);
 const COMES_OR_GOES: Duration = Duration::from_millis(300);
 const FIRMWARE: [u8; 2] = [1, 2];
+const A_LOOK: Duration = Duration::from_millis(4);
 
 const MOST: Duration = Duration::from_millis(300);
 const TOLD_WITHIN: Duration = Duration::from_secs(5);
@@ -109,7 +110,9 @@ impl Hundred {
         let collection = models.descriptions()[0].collections[0].clone();
         let mice = (0..DEVICES).map(|at| with_collection(usb(at), &collection, FIRMWARE));
         let mice: Vec<Pretend> = mice.map(Option::unwrap).collect();
-        let devices = Computer::with(&mice);
+        let computer = Computer::new(&mice);
+        computer.programs_take(A_LOOK);
+        let devices = computer.devices();
         let program = Program::without_makers(move || Ok(devices.clone()))
             .with_maker(FamilyMaker::<Razer>::with(Ok(models)));
         let (input, to) = pipe().unwrap();

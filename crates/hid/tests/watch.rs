@@ -4,15 +4,19 @@
 
 mod toy;
 
+use std::sync::Barrier;
+use std::thread;
 use std::time::Duration;
 
 use hid::{
-    Course, Failure, InUse, Lease, Lighting, NotOpened, Opened, Pace, Port, Program, ReadOnly,
-    ReadWrite, Reports, SendError, Series, Setting, Stop, Unfinished,
+    Checks, Course, Failure, InUse, Lease, Lighting, NotOpened, Opened, Pace, Port, Program,
+    ReadOnly, ReadWrite, Reports, SendError, Series, Setting, Stop, Unfinished,
 };
-use model::UsbId;
+use model::{Model, Support, UsbId};
 use sim::{Computer, Pretend};
-use toy::{DEVICE, Group, Says, answered, firmware, reading, show, yes};
+use toy::{DEVICE, Group, Says, answered, firmware, model, reading, show, yes};
+
+const A_LOOK: Duration = Duration::from_millis(100);
 
 const PACE: Pace = Pace {
     pause: Duration::ZERO,
@@ -62,6 +66,73 @@ fn changing(computer: &Computer) -> Port<Says, ReadWrite> {
         Opened::ReadWrite(port) => port,
         Opened::ReadOnly(_) => panic!("still read only"),
     }
+}
+
+fn one_of_many(product: u16) -> UsbId {
+    UsbId { product, ..DEVICE }
+}
+
+fn many(count: u16) -> Computer {
+    let all: Vec<Pretend> = (1..=count)
+        .map(|product| {
+            let one = Pretend::new(one_of_many(product), 3, mouse().reports());
+            one.answers(answered);
+            one
+        })
+        .collect();
+    Computer::new(&all)
+}
+
+fn ports(computer: &Computer, count: u16) -> Vec<Port<Says, ReadOnly>> {
+    let devices = computer.devices();
+    let open = |product| {
+        let usb = one_of_many(product);
+        let mut description = model(Support::Reported, &[Group::Look])
+            .description()
+            .clone();
+        description.usb = vec![usb];
+        let gate = yes(Group::Look, &[]);
+        let checks = Checks::new(gate, Model::new(description).unwrap(), usb).unwrap();
+        let lease = devices.lease(usb).unwrap();
+        lease.open(checks, PACE, &Stop::new()).unwrap()
+    };
+    (1..=count).map(open).collect()
+}
+
+#[test]
+fn devices_that_look_at_the_same_moment_share_a_look_at_the_programs() {
+    const COUNT: u16 = 20;
+    let computer = many(COUNT);
+    let mut ports = ports(&computer, COUNT);
+    computer.programs_take(A_LOOK);
+    let looks = computer.looks();
+    let together = Barrier::new(COUNT.into());
+    thread::scope(|scope| {
+        for port in &mut ports {
+            scope.spawn(|| {
+                together.wait();
+                assert_eq!(port.look(), Ok(()));
+            });
+        }
+    });
+    let looks = computer.looks() - looks;
+    assert!(looks <= 3, "{looks} looks");
+}
+
+#[test]
+fn a_look_that_began_before_a_device_asked_does_not_count_for_it() {
+    let computer = many(2);
+    let mut ports = ports(&computer, 2);
+    let (mut second, mut first) = (ports.pop().unwrap(), ports.pop().unwrap());
+    computer.programs_take(A_LOOK);
+    let looks = computer.looks();
+    let earlier = thread::spawn(move || first.look());
+    while computer.looks() == looks {
+        thread::yield_now();
+    }
+    computer.starts("RazerAppEngine.exe");
+    assert_eq!(second.look(), Err(SendError::InUse(synapse())));
+    assert_eq!(earlier.join().unwrap(), Ok(()));
 }
 
 #[test]

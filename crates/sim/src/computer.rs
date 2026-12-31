@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use hid::Devices;
 use hid::border::{self, Failure, Handle, Held, Listed, NotAlone, Place, Setting, System};
@@ -15,6 +16,7 @@ pub struct Computer {
     held: Names,
     settings: Arc<Mutex<Settings>>,
     changed: Arc<Condvar>,
+    looking: Arc<Mutex<()>>,
 }
 
 #[derive(Default)]
@@ -49,6 +51,7 @@ impl Computer {
             held: Names::default(),
             settings: Arc::default(),
             changed: Arc::default(),
+            looking: Arc::default(),
         }
     }
 
@@ -160,15 +163,21 @@ impl System for Computer {
     }
 
     fn programs(&self) -> Result<Vec<String>, Failure> {
+        let one_at_a_time = self.looking.lock();
+        let _one_at_a_time = one_at_a_time.unwrap_or_else(PoisonError::into_inner);
         let mut settings = self.settings();
         settings.looks += 1;
-        let time = settings.programs_take;
-        let waited = self.changed.wait_timeout_while(settings, time, |_| true);
-        let (settings, _) = waited.unwrap_or_else(PoisonError::into_inner);
-        if settings.hidden_programs {
+        let hidden = settings.hidden_programs;
+        let (programs, time) = (settings.programs.clone(), settings.programs_take);
+        drop(settings);
+        let start = Instant::now();
+        while start.elapsed() < time {
+            thread::yield_now();
+        }
+        if hidden {
             return Err(Failure::NotAllowed);
         }
-        Ok(settings.programs.clone())
+        Ok(programs)
     }
 
     fn lighting(&self, of: Option<&Place>) -> Result<Setting, Failure> {

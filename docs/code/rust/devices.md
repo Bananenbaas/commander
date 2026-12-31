@@ -268,8 +268,11 @@ What the test asks:
 
 - Every request to the others has to be done, and all within 0.3 s. None of them may
   leave `ready`. The one that hangs has to be named within 5 s, and `stop` is answered within its 1 s.
-- The 0.3 s is about six times what it takes, and also holds when the whole test gets one core. All
-  six fail when every device has to wait for one lock, and when one thread serves all devices.
+- The 0.3 s is about four times what 95% of them take, and also holds when the whole test gets one core. All
+  six fail when every device has to wait for one lock, when one thread serves all devices, and when
+  every device looks at the running programs by itself.
+- A look at the running programs takes 4 ms on the pretend computer, and only one can go on at a time.
+  Windows needs about that long. Every color has three. See [`hid.md`](hid.md#who-else-has-the-device).
 - At most 256 devices can be there at once (`UNITS` in `crates/wire/src/limits.rs`). One more is
   left out, with a line in the log. The made-up models have room for 256 numbers too.
 
@@ -280,17 +283,21 @@ cargo test --offline --locked -p devices --test hundred -- --ignored --nocapture
 ```
 
 Measured on December 31, 2026 on Windows 11 with 16 threads, in a test build. Most of each time are
-the two pauses of 10 ms after the packets of a color. Windows probably makes each of them one tick of
-its clock, 15.6 ms:
+the two pauses of 10 ms after the packets of a color, and the three looks at the running programs.
+Windows probably makes each pause one tick of its clock, 15.6 ms:
 
 | The one device | P50 | P95 | P99 | Longest | It is named | `stop` answered |
 |---|---|---|---|---|---|---|
-| is well | 39 ms | 46 ms | 47 ms | 48 ms | | 5 ms |
-| hangs in a write | 39 ms | 46 ms | 47 ms | 48 ms | `silent` after 2.0 s | 885 ms |
-| hangs in a read | 39 ms | 46 ms | 57 ms | 90 ms | `silent` after 2.0 s | 877 ms |
-| takes 0.9 s per transfer | 39 ms | 46 ms | 47 ms | 48 ms | never `silent` | 754 ms |
-| comes and goes every 0.3 s | 39 ms | 46 ms | 47 ms | 49 ms | | 5 ms |
-| answers wrong | 39 ms | 46 ms | 47 ms | 48 ms | `refused` after 0.16 s | 4 ms |
+| is well | 59 ms | 77 ms | 79 ms | 85 ms | | 4 ms |
+| hangs in a write | 59 ms | 77 ms | 89 ms | 120 ms | `silent` after 2.0 s | 881 ms |
+| hangs in a read | 59 ms | 77 ms | 92 ms | 125 ms | `silent` after 2.0 s | 876 ms |
+| takes 0.9 s per transfer | 58 ms | 76 ms | 78 ms | 82 ms | never `silent` | 769 ms |
+| comes and goes every 0.3 s | 59 ms | 76 ms | 79 ms | 81 ms | | 4 ms |
+| answers wrong | 58 ms | 76 ms | 78 ms | 79 ms | `refused` after 0.17 s | 5 ms |
+
+With the real list of 321 running programs in place of those 4 ms, tried once by hand on the same PC,
+P50 was 62 to 65 ms, P95 77 to 78 ms and the longest 139 ms. When every device looked by itself, half of
+the colors took 1.8 s, with the made-up 4 ms.
 
 ## The search
 `whatever_happens_next_the_rules_are_kept` in `seeds_tests.rs` runs the router alone, with everything around it

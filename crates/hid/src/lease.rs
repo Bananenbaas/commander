@@ -10,6 +10,7 @@ use crate::border::{Failure, Held, Line, Listed, NotAlone, Spot, System};
 #[cfg(not(windows))]
 use crate::elsewhere::ThisComputer;
 use crate::find::{Connection, find, is_what_was_found};
+use crate::looks::Looks;
 use crate::makers::of_the_maker;
 use crate::watch::{InUse, Lighting, Watch, lamps, lighting};
 #[cfg(windows)]
@@ -21,6 +22,7 @@ const NAME: &str = r"Local\Commander-Devices";
 #[derive(Clone)]
 pub struct Devices {
     system: Arc<dyn System>,
+    looks: Arc<Looks>,
     taken: Arc<Mutex<Vec<Spot>>>,
     name: Option<Arc<dyn Held>>,
 }
@@ -30,6 +32,7 @@ pub struct Taken;
 
 pub struct Lease {
     system: Arc<dyn System>,
+    looks: Arc<Looks>,
     only: Option<Connection>,
     others: &'static [Program],
     not_set_is_off: Arc<AtomicBool>,
@@ -78,8 +81,10 @@ impl Devices {
     }
 
     pub(crate) fn on(system: Arc<dyn System>) -> Self {
+        let looks = system.clone();
         Self {
             system,
+            looks: Arc::new(Looks::new(move || looks.programs())),
             taken: Arc::default(),
             name: None,
         }
@@ -109,6 +114,7 @@ impl Devices {
         taken.push(spot.clone());
         Ok(Lease {
             system: self.system.clone(),
+            looks: self.looks.clone(),
             only: None,
             others: &[],
             not_set_is_off: Arc::default(),
@@ -207,7 +213,13 @@ impl Lease {
         let found = find(&listed, spot.clone(), checks.collections(), only)?;
         let lamps = lamps(&listed, spot);
         let programs = [slice::from_ref(software), self.others];
-        let watch = Watch::new(&self.system, programs, lamps, &self.not_set_is_off);
+        let watch = Watch::new(
+            &self.system,
+            &self.looks,
+            programs,
+            lamps,
+            &self.not_set_is_off,
+        );
         *self.last() = Some(watch.clone());
         watch.free().map_err(NotOpened::InUse)?;
         let handle = self.system.open(found.place()).map_err(NotOpened::Failed)?;

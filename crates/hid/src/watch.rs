@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::border::{Failure, Listed, Place, Setting, Spot, System};
+use crate::looks::Looks;
 use crate::programs::Program;
 
 const LAMP_ARRAY_PAGE: u16 = 0x59;
@@ -26,6 +27,7 @@ pub struct Lighting {
 #[derive(Clone)]
 pub(crate) struct Watch {
     system: Arc<dyn System>,
+    looks: Arc<Looks>,
     programs: [&'static [Program]; 2],
     lamps: Result<Vec<Place>, Failure>,
     not_set_is_off: Arc<AtomicBool>,
@@ -34,12 +36,14 @@ pub(crate) struct Watch {
 impl Watch {
     pub(crate) fn new(
         system: &Arc<dyn System>,
+        looks: &Arc<Looks>,
         programs: [&'static [Program]; 2],
         lamps: Result<Vec<Place>, Failure>,
         not_set_is_off: &Arc<AtomicBool>,
     ) -> Self {
         Self {
             system: system.clone(),
+            looks: looks.clone(),
             programs,
             lamps,
             not_set_is_off: not_set_is_off.clone(),
@@ -51,7 +55,7 @@ impl Watch {
     }
 
     pub(crate) fn free(&self) -> Result<(), InUse> {
-        let running = self.system.programs().map_err(InUse::UnknownPrograms)?;
+        let running = self.looks.programs().map_err(InUse::UnknownPrograms)?;
         let found = self.programs.map(|list| Program::running(&running, list));
         let found = found.concat();
         if !found.is_empty() {

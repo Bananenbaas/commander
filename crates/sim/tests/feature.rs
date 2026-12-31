@@ -10,7 +10,7 @@ use hid::border::{Course, Handed, Handle, Line, Transfer, run};
 use hid::{Failure, Kind, Pace, Packet, Reports, SendError, Stop};
 use model::UsbId;
 use sim::razer::{busy, nothing_yet};
-use sim::{Early, Fault, Pretend, Until};
+use sim::{Computer, Early, Fault, Pretend, Until};
 
 const LONG: Duration = Duration::from_secs(5);
 const SHORT: Duration = Duration::from_millis(40);
@@ -206,6 +206,35 @@ fn each_transfer_of_a_slow_device_takes_its_time() {
     device.transfers_take(Duration::ZERO);
     asks(&device, 2);
     assert_eq!(reads(&device), [[0, 2]]);
+}
+
+#[test]
+fn two_looks_at_the_programs_take_twice_the_time_of_one() {
+    let computer = Computer::new(&[]);
+    computer.starts("one.exe");
+    computer.programs_take(SHORT);
+    let start = Instant::now();
+    thread::scope(|scope| {
+        for _ in 0..2 {
+            scope.spawn(|| assert_eq!(computer.running(), Ok(vec!["one.exe".into()])));
+        }
+    });
+    assert!(start.elapsed() >= 2 * SHORT);
+}
+
+#[test]
+fn a_look_at_the_programs_misses_one_that_starts_while_it_goes_on() {
+    let computer = Computer::new(&[]);
+    computer.programs_take(SHORT);
+    let looks = thread::spawn({
+        let computer = computer.clone();
+        move || computer.running()
+    });
+    while computer.looks() == 0 {
+        thread::yield_now();
+    }
+    computer.starts("one.exe");
+    assert_eq!(looks.join().unwrap(), Ok(Vec::new()));
 }
 
 #[test]

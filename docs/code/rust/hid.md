@@ -163,9 +163,18 @@ one too, as the caller may wait in between. A series `ToTheEnd` is looked at onc
 before it starts, as it has to go on to its end. The answer to a question is read without another look, so a question that
 went out isn't left unanswered in the device.
 
-With the pretend computer and 300 running programs one look takes about a quarter
-of a millisecond, in a release build. What Windows itself adds, to list the
-programs and read two settings, was never measured.
+**All devices share the looks at the running programs** (`looks.rs`), one after the other. Windows
+takes 4 ms to name 325 running programs, and many threads that ask at once don't get it sooner. So a
+device that asks while a look goes on waits for the next one, and everybody who waits gets the answer
+of that one. A look that had begun before a device asked never counts for it, so the answer is
+as new as with a look of its own, and nothing is kept for later. A device waits for two looks at
+most. With many devices one thread does nothing but look: a hundred that all change four times a
+second keep one core of the processor at work. An answer that may be a little old would cost less.
+But that is time in which Commander could write beside the program of a maker, so it isn't there.
+
+What isn't shared is the comparison with the names of the maker, a quarter of a millisecond in a
+release build, and the setting of Dynamic Lighting. What Windows takes to read that setting was never
+measured.
 
 On Windows this reads the names of the running programs and the value
 `AmbientLightingEnabled`, in `Software\Microsoft\Lighting` of the user and in the
@@ -289,8 +298,8 @@ On Linux everything answers `NotSupported`. A side for it has to:
 - The tree that Windows has above the collections of a real device was never read by this
   code. `body.rs` has made-up ones, and the tests ask Windows only for the top of the tree. If
   it is wrong, a device with more than one collection is refused as `TwoAlike`.
-- The list of programs and the setting of Dynamic Lighting were never read by this
-  code. The tests give it made-up ones, so that no test reads what runs on a
+- The setting of Dynamic Lighting was never read by this code. The list of programs was, by hand and
+  only to see how long it takes. The tests give it made-up ones, so that no test reads what runs on a
   computer.
 - Whether a feature report can be canceled. Nothing depends on it.
 - Whether the driver of a device ever keeps the start of a feature report waiting.
