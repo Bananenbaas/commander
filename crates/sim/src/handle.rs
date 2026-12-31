@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use hid::border::{Ended, Failure, Handle, Reports, Running, Transfer, Waited, Waker};
 use model::UsbId;
 
-use crate::pretend::{Going, Shared};
+use crate::pretend::{Going, Question, Shared};
 
 const REST: Duration = Duration::from_millis(1);
 
@@ -20,7 +20,7 @@ pub(crate) struct Open {
 struct Transferring<'a> {
     open: &'a Open,
     going: Going,
-    question: Option<Vec<u8>>,
+    question: Option<Question>,
 }
 
 impl Open {
@@ -100,6 +100,14 @@ impl Running for Transferring<'_> {
                 return Waited::NotYet;
             }
             let changed = &self.open.shared.changed;
+            let input = match self.going {
+                Going::UntilInput => state.next_input_at(),
+                Going::Ended(_) | Going::UntilLetGo(_) | Going::UntilCanceled(_) => None,
+            };
+            let until = match (until, input) {
+                (Some(until), Some(input)) => Some(until.min(input)),
+                (until, input) => until.or(input),
+            };
             state = match until.map(|until| until.saturating_duration_since(Instant::now())) {
                 Some(left) if left.is_zero() => return Waited::NotYet,
                 Some(left) => {

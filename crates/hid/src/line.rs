@@ -91,7 +91,10 @@ impl Line {
     }
 
     pub fn hear_again(&mut self, packet: &Packet, course: Course) -> Result<Vec<u8>, SendError> {
-        self.stop.pause(self.pace.pause, course);
+        match packet.kind() {
+            Kind::Feature => self.stop.pause(self.pace.pause, course),
+            Kind::Output => {}
+        }
         self.hear(packet, course)
     }
 

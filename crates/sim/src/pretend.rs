@@ -56,13 +56,23 @@ pub(crate) struct Shared {
 }
 
 type Answers = Arc<Mutex<dyn FnMut(&[u8]) -> Vec<u8> + Send>>;
+type Replies = Arc<Mutex<dyn FnMut(&[u8]) -> Vec<Vec<u8>> + Send>>;
+
+pub(crate) struct Question(Packet);
+
+struct Input {
+    from: Instant,
+    bytes: Vec<u8>,
+}
 
 pub(crate) struct State {
     usb: UsbId,
-    interface: u8,
+    interface: Option<u8>,
     reports: Reports,
     opens_as: Option<(UsbId, Reports)>,
     answers: Answers,
+    replies: Option<Replies>,
+    replies_take: Duration,
     faults: Vec<(usize, Fault)>,
     steps: usize,
     sent: Vec<Packet>,
@@ -72,7 +82,7 @@ pub(crate) struct State {
     late: Vec<Late>,
     asked_at: Option<Instant>,
     reads: usize,
-    inputs: VecDeque<Vec<u8>>,
+    inputs: VecDeque<Input>,
     lamps: Option<Option<Reports>>,
     gone: bool,
     connection: usize,
@@ -96,10 +106,12 @@ impl Pretend {
     pub fn new(usb: UsbId, interface: u8, reports: Reports) -> Self {
         let state = State {
             usb,
-            interface,
+            interface: Some(interface),
             opens_as: Some((usb, reports.clone())),
             reports,
             answers: Arc::new(Mutex::new(<[u8]>::to_vec)),
+            replies: None,
+            replies_take: Duration::ZERO,
             faults: Vec::new(),
             steps: 0,
             sent: Vec::new(),
@@ -139,6 +151,18 @@ impl Pretend {
         self.0.state().answers = Arc::new(Mutex::new(answers));
     }
 
+    pub fn replies(&self, replies: impl FnMut(&[u8]) -> Vec<Vec<u8>> + Send + 'static) {
+        self.0.state().replies = Some(Arc::new(Mutex::new(replies)));
+    }
+
+    pub fn replies_take(&self, time: Duration) {
+        self.0.state().replies_take = time;
+    }
+
+    pub fn has_no_interface(&self) {
+        self.0.state().interface = None;
+    }
+
     pub fn fault_at(&self, step: usize, fault: Fault) {
         self.0.state().faults.push((step, fault));
     }
@@ -160,7 +184,7 @@ impl Pretend {
     }
 
     pub fn says(&self, input: &[u8]) {
-        self.0.state().inputs.push_back(input.to_vec());
+        self.0.state().comes_in(input.to_vec(), Duration::ZERO);
         self.0.changed.notify_all();
     }
 
@@ -238,7 +262,7 @@ impl Pretend {
         }
         let body = Some(Body::new(place.into()));
         let entry = |place: String, interface, reports: Option<Reports>| {
-            let mut listed = Listed::new(Place::new(place), state.usb, (Some(interface), None));
+            let mut listed = Listed::new(Place::new(place), state.usb, (interface, None));
             listed.body.clone_from(&body);
             listed.reports = reports;
             listed
@@ -246,7 +270,7 @@ impl Pretend {
         let itself = Some(state.reports.clone());
         let mut all = vec![entry(place.into(), state.interface, itself)];
         if let Some(lamps) = state.lamps.clone() {
-            all.push(entry(format!("{place} lamps"), LAMP_INTERFACE, lamps));
+            all.push(entry(format!("{place} lamps"), Some(LAMP_INTERFACE), lamps));
         }
         all
     }
@@ -281,11 +305,13 @@ impl Shared {
         &self,
         connection: usize,
         transfer: Transfer,
-    ) -> Result<(Going, Option<Vec<u8>>), Failure> {
+    ) -> Result<(Going, Option<Question>), Failure> {
+        let asks = |kind, bytes: &Vec<u8>| Some(Question(Packet::new(kind, bytes.clone())));
         let (feature, question) = match &transfer {
-            Transfer::FeatureOut(bytes) => (true, Some(bytes.clone())),
+            Transfer::FeatureOut(bytes) => (true, asks(Kind::Feature, bytes)),
             Transfer::FeatureIn { .. } => (true, None),
-            Transfer::Output(_) | Transfer::Input { .. } => (false, None),
+            Transfer::Output(bytes) => (false, asks(Kind::Output, bytes)),
+            Transfer::Input { .. } => (false, None),
         };
         let mut state = self.state();
         if state.connection != connection {
@@ -295,11 +321,28 @@ impl Shared {
             return Err(Failure::Busy);
         }
         let going = state.begin(transfer)?;
-        state.answering |= question.is_some();
+        state.answering |= feature && question.is_some();
         Ok((going, question))
     }
 
-    pub(crate) fn answer(&self, question: &[u8]) {
+    pub(crate) fn answer(&self, Question(packet): &Question) {
+        match packet.kind() {
+            Kind::Feature => self.answer_to_a_feature_report(packet.bytes()),
+            Kind::Output => self.reply(packet.bytes()),
+        }
+    }
+
+    fn reply(&self, question: &[u8]) {
+        let Some(replies) = self.state().replies.clone() else {
+            return;
+        };
+        let all = replies.lock().unwrap_or_else(PoisonError::into_inner)(question);
+        let mut state = self.state();
+        let time = state.replies_take;
+        all.into_iter().for_each(|one| state.comes_in(one, time));
+    }
+
+    fn answer_to_a_feature_report(&self, question: &[u8]) {
         let answers = self.state().answers.clone();
         let answer = answers.lock().unwrap_or_else(PoisonError::into_inner)(question);
         let mut state = self.state();
@@ -376,7 +419,7 @@ impl State {
                     Err(failure) => return Some(Ended::Failed(failure)),
                 }
             }
-            Transfer::Input { .. } => self.inputs.pop_front()?,
+            Transfer::Input { .. } => self.next_input()?,
         };
         Some(Ended::Done(damaged(answer, fault)))
     }
@@ -401,7 +444,22 @@ impl State {
         if self.gone {
             return Some(Ended::Failed(Failure::Gone));
         }
-        self.inputs.pop_front().map(Ended::Done)
+        self.next_input().map(Ended::Done)
+    }
+
+    fn comes_in(&mut self, bytes: Vec<u8>, after: Duration) {
+        let from = Instant::now() + after;
+        self.inputs.push_back(Input { from, bytes });
+    }
+
+    fn next_input(&mut self) -> Option<Vec<u8>> {
+        let is_there = |input: &mut Input| input.from <= Instant::now();
+        let input = self.inputs.pop_front_if(is_there)?;
+        Some(input.bytes)
+    }
+
+    pub(crate) fn next_input_at(&self) -> Option<Instant> {
+        self.inputs.front().map(|input| input.from)
     }
 }
 

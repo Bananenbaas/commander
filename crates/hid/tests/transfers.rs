@@ -450,6 +450,23 @@ fn an_answer_is_read_again_without_sending_anything() {
 }
 
 #[test]
+fn the_next_input_report_is_read_without_a_pause() {
+    let pretend = deck();
+    pretend.says(&[1, 0, 0, 0]);
+    let pace = Pace {
+        pause: LONG,
+        within: LONG,
+    };
+    let (handle, reports) = (pretend.handle().unwrap(), pretend.reports());
+    let mut line = Line::new(handle, reports, pace, &Stop::new());
+    let start = Instant::now();
+    let heard = line.hear_again(&output(), Course::MayStop);
+    assert_eq!(heard, Ok(vec![1, 0, 0, 0]));
+    assert!(start.elapsed() < LONG / 2);
+    assert_eq!(pretend.steps(), 1);
+}
+
+#[test]
 fn a_stop_ends_the_pause_before_an_answer_is_read_again() {
     for (halts, why) in HALTS {
         let pretend = deck();
