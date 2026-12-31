@@ -6,14 +6,15 @@ mod common;
 
 use std::time::Duration;
 
-use common::bench::{Bench, colors};
+use common::bench::{Bench, LISTS_APART, colors};
 use common::toy::Toy;
 use common::{Go, HELLO, code, ping, razer_toys, until};
 use devices::{FamilyMaker, Program};
 use family_razer::{Models, Razer};
+use model::UsbId;
 use serde_json::{Value, json};
 use sim::Computer;
-use sim::razer::{KEYBOARD, MOUSE, READ_ONLY_MOUSE, keyboard, mouse};
+use sim::razer::{KEYBOARD, MOUSE, READ_ONLY_MOUSE, keyboard, mouse, read_only_mouse};
 use wire::limits::PRESSES;
 
 const U1: (&str, u64) = ("u1", 1);
@@ -39,6 +40,45 @@ fn a_list_that_hangs_holds_nothing_else() {
     assert_eq!(bench.computer.lists(), lists + 1);
     bench.computer.list_hangs(false);
     assert_eq!(bench.found()["data"]["kind"], "mouse");
+}
+
+#[test]
+fn a_device_that_hangs_while_it_is_listed_hides_no_other() {
+    let (mouse, other) = (mouse([1, 2]), read_only_mouse());
+    mouse.unplug();
+    other.unplug();
+    let mut bench = Bench::lit(&[keyboard([1, 3]), mouse.clone(), other.clone()]);
+    bench.computer.list_hangs_at(Some(MOUSE));
+    mouse.plug_in();
+    other.plug_in();
+    bench.tells_all("devices_changed");
+    assert_eq!(bench.found()["data"]["usb"], "1532:ff03");
+    other.unplug();
+    let id = bench.tells_all("devices_changed");
+    bench.gone("u2");
+    assert!(bench.answer(id)["result"].is_object());
+    let id = bench.apply(U1, colors(2));
+    assert!(bench.answer(id)["result"].is_object());
+    assert_eq!(bench.alive()["units"], 1);
+    let alone = |wanted: &&Vec<UsbId>| **wanted == [MOUSE];
+    assert_eq!(bench.computer.wanted().iter().filter(alone).count(), 1);
+    bench.passes(LISTS_APART);
+    bench.computer.list_hangs_at(None);
+    assert_eq!(bench.found()["data"]["usb"], "1532:ff01");
+}
+
+#[test]
+fn a_device_in_use_that_hangs_while_it_is_listed_stays_and_goes_on() {
+    let mut bench = Bench::lit(&[keyboard([1, 3])]);
+    bench.computer.list_hangs_at(Some(KEYBOARD));
+    for rev in [2, 3] {
+        let id = bench.tells_all("devices_changed");
+        assert!(bench.answer(id)["result"].is_object());
+        let id = bench.apply(U1, colors(rev));
+        assert!(bench.answer(id)["result"].is_object());
+        assert_eq!(bench.alive()["units"], 1);
+    }
+    bench.computer.list_hangs_at(None);
 }
 
 #[test]

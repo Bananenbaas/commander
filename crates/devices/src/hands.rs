@@ -12,6 +12,7 @@ use wire::{Answer, Code, Count, Fail, Message, Outcome, Saved, Thread as Name, U
 use crate::alone::{NotAlone, Take, claim};
 use crate::echo::echo;
 use crate::job::{Do, Done, LONGEST_WRITE, Start};
+use crate::lister::{Back, Lister};
 use crate::outbox::Outbox;
 use crate::program::{Clock, Ended, Program, fault};
 use crate::router::{Incoming, Router};
@@ -28,6 +29,7 @@ pub struct Hands {
     to_self: SyncSender<Incoming>,
     pub(crate) out: Outbox,
     devices: Option<Devices>,
+    lister: Lister,
     pub(crate) threads: BTreeMap<u64, Thread>,
     happened: VecDeque<Incoming>,
     claiming: Option<Sender<()>>,
@@ -45,6 +47,7 @@ impl Hands {
             to_self,
             out,
             devices: None,
+            lister: Lister::default(),
             threads: BTreeMap::new(),
             happened: VecDeque::new(),
             claiming: None,
@@ -222,8 +225,13 @@ impl Hands {
             return;
         };
         let (to, breaks) = (self.to_self.clone(), self.to_self.clone());
+        let again = self.to_self.clone();
+        let back: Back = Arc::new(move || {
+            let _ = again.send(Incoming::CanBeListedAgain);
+        });
+        let lister = self.lister.clone();
         let list = move || {
-            let listed = devices.list(&wanted).map_err(|why| format!("{why:?}"));
+            let listed = lister.list(&devices, &wanted, &back);
             drop(devices);
             let _ = to.send(Incoming::Listed(listed));
         };

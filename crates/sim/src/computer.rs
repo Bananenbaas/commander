@@ -25,6 +25,7 @@ struct Settings {
     looks: usize,
     wanted: Vec<Vec<UsbId>>,
     list_hangs: bool,
+    list_hangs_at: Option<UsbId>,
     list_fails: bool,
     lighting: Vec<(Option<UsbId>, Setting)>,
     hidden_lighting: bool,
@@ -88,6 +89,11 @@ impl Computer {
         self.changed.notify_all();
     }
 
+    pub fn list_hangs_at(&self, usb: Option<UsbId>) {
+        self.settings().list_hangs_at = usb;
+        self.changed.notify_all();
+    }
+
     pub fn list_fails(&self, fails: bool) {
         self.settings().list_fails = fails;
     }
@@ -133,7 +139,8 @@ impl System for Computer {
     fn list(&self, wanted: &[UsbId]) -> Result<Vec<Listed>, Failure> {
         let mut settings = self.settings();
         settings.wanted.push(wanted.to_vec());
-        while settings.list_hangs {
+        let hangs = |one: UsbId| wanted.contains(&one);
+        while settings.list_hangs || settings.list_hangs_at.is_some_and(hangs) {
             let waited = self.changed.wait(settings);
             settings = waited.unwrap_or_else(PoisonError::into_inner);
         }

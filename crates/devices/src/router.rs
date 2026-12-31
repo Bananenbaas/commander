@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use hid::{Connection, Devices, Listed, Spot};
+use model::UsbId;
 use wire::{
     Alive, Answer, Call, Code, Count, Event, Fail, Hello, Level, Log, Message, Nothing, Order,
     Pace, Press, Refused, Report, State, Status, Subject, Thread, Unit, Units, Use, WITHIN,
@@ -14,6 +15,7 @@ use wire::{
 use crate::alone::NotAlone;
 use crate::desk::{Asked, Desk};
 use crate::job::{Do, Done, Over, Worker};
+use crate::lister::List;
 use crate::maker::{Maker, Plugged};
 use crate::program::{Ended, Program, fault};
 
@@ -24,7 +26,8 @@ pub enum Incoming {
     Line(Result<Message, Refused>, Instant),
     TooLong,
     Claimed(Result<Devices, NotAlone>),
-    Listed(Result<Vec<Listed>, String>),
+    Listed(Result<List, String>),
+    CanBeListedAgain,
     Press(Use, Press),
     NoPress,
     NotStarted(u64, String),
@@ -72,6 +75,7 @@ pub struct Router {
     pub(crate) list_next: Option<Vec<Asked>>,
     pub(crate) listed_at: Option<Instant>,
     pub(crate) last_list: BTreeMap<Spot, Vec<Listed>>,
+    pub(crate) unknown: Vec<UsbId>,
     pub(crate) lost: BTreeMap<Spot, (Connection, Instant)>,
     pub(crate) sleeping: Vec<Asked>,
     pub(crate) asleep: bool,
@@ -104,6 +108,7 @@ impl Router {
             list_next: None,
             listed_at: None,
             last_list: BTreeMap::new(),
+            unknown: Vec::new(),
             lost: BTreeMap::new(),
             sleeping: Vec::new(),
             asleep: false,
@@ -141,6 +146,7 @@ impl Router {
             Incoming::TooLong => self.too_long(limits::LINE),
             Incoming::Claimed(claimed) => self.claimed(claimed),
             Incoming::Listed(listed) => self.listed(listed),
+            Incoming::CanBeListedAgain => self.lists(None),
             Incoming::Press(of, press) => self.press(of, press),
             Incoming::NoPress => self.log(Level::Warning, "a ping got no press"),
             Incoming::NotStarted(number, why) => self.not_started(number, why),

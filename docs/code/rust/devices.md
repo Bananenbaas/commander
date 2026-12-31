@@ -34,6 +34,13 @@ never run with a real device.
 - The list of devices is read in a thread of its own, one at a time and at least 250 ms
   apart: at the start, after `devices_changed`, after a wake, and when a device is lost or
   stops answering.
+- **A device that hangs while it is listed hides no other** (`lister.rs`). All numbers are listed at
+  once, as that is the quickest. Only when that takes longer than 1 s each number is listed again in a
+  thread of its own, which gets 1 s too. A number that gives nothing by then is `unknown`: its device
+  stays as it was, gets no `gone` and no try, and the log names it once. Its thread is left alone, and
+  as long as it hangs the number is left out of every next list. When it ends after all, a new list is
+  made. So a number that hangs keeps one thread busy, however often the devices are listed, and the
+  first list keeps one more.
 - `hello` is answered from a thread of its own, because being the only copy may
   take 10 s. A `stop` in that time still works, and `hello` then gets `stopping`.
   Any other call before the answer to `hello` gets `not_allowed`.
@@ -290,7 +297,7 @@ the router. Change both when a rule changes.
   that are slow, hang, answer late, break, or stop between getting a job and beginning it. They
   use the real `Turn`, `Jobs`, `Thread` and `done`, and the search of `hid` for the right device.
 - `caller_tests.rs`: somebody who sends every call at every moment, a list that is late or
-  hangs, a clock that jumps, and every way out, also a message that nobody hears in the middle
+  hangs, or that misses a number that hangs, a clock that jumps, and every way out, also a message that nobody hears in the middle
   of what the router ordered. Now and then all goes well again, and then each device has to be
   ready with the last settings.
 - `search_tests.rs`: the rules. It also keeps the time as Commander does: one `ping` a

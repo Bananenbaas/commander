@@ -11,6 +11,7 @@ use wire::{Call, Code, Event, Fail, Level, Message, Nothing, Order, Report, Subj
 
 use crate::desk::{Asked, Before, Desk, Out};
 use crate::job::{Do, Done, Over, Start, Worker};
+use crate::lister::List;
 use crate::maker::{Halt, Maker, What};
 use crate::router::{Place, Router, Stage};
 
@@ -208,13 +209,14 @@ impl Router {
         all
     }
 
-    pub(crate) fn listed(&mut self, listed: Result<Vec<Listed>, String>) {
+    pub(crate) fn listed(&mut self, listed: Result<List, String>) {
         let asked = self.listing.take().unwrap_or_default();
         if let Stage::Ending { .. } = self.stage {
             return;
         }
         match listed {
-            Ok(all) => {
+            Ok(List { all, unknown }) => {
+                self.are_unknown(unknown);
                 self.is_there(all, !asked.is_empty());
                 for asked in asked {
                     self.done(asked.id);
@@ -230,20 +232,40 @@ impl Router {
         }
     }
 
+    fn are_unknown(&mut self, unknown: Vec<UsbId>) {
+        let before = std::mem::replace(&mut self.unknown, unknown);
+        let new = self.unknown.iter().filter(|usb| !before.contains(usb));
+        let new: Vec<String> = new
+            .map(|usb| format!("{:04x}:{:04x}", usb.vendor, usb.product))
+            .collect();
+        if !new.is_empty() {
+            let text = format!("{} hangs in the list, and stays as it was", new.join(", "));
+            self.log(Level::Warning, &text);
+        }
+    }
+
     fn is_there(&mut self, listed: Vec<Listed>, asked: bool) {
         let now = self.now;
         let mut there: BTreeMap<Spot, Vec<Listed>> = BTreeMap::new();
         for one in listed {
             there.entry(one.usb.into()).or_default().push(one);
         }
+        let unknown = |spot: &Spot| self.unknown.contains(&spot.usb());
+        for place in self.places.values().filter(|place| unknown(&place.spot)) {
+            let before = self.last_list.get(&place.spot);
+            there.extend(before.map(|all| (place.spot.clone(), all.clone())));
+        }
         self.lost.retain(|spot, (lost, _)| {
             let all = there.get(spot);
-            all.is_some_and(|all| lost.is_in(all))
+            unknown(spot) || all.is_some_and(|all| lost.is_in(all))
         });
         let before = std::mem::replace(&mut self.last_list, there);
         let units = self.places.iter().map(|(u, p)| (*u, p.spot.clone()));
         let units: Vec<(Unit, Spot)> = units.collect();
         for (unit, spot) in units {
+            if self.unknown.contains(&spot.usb()) {
+                continue;
+            }
             let all = self.last_list.get(&spot).filter(|all| {
                 let place = self.places.get(&unit);
                 place.is_some_and(|place| place.connection.is_in(all))
