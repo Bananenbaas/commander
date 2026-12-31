@@ -26,6 +26,7 @@ type stage int
 
 const (
 	checking stage = iota
+	dropping
 	starting
 	greeting
 	running
@@ -89,8 +90,10 @@ func (c *core) inRun(what happened) {
 	r := c.run
 	switch w := what.(type) {
 	case fileChecked:
-		r.enters(starting, c.now)
-		c.do(startProcess{inRun{r.n}})
+		if r.stage == checking {
+			r.enters(starting, c.now)
+			c.do(startProcess{inRun{r.n}})
+		}
 	case startFailed:
 		c.note("devices: not started: %v", w.not)
 		c.finishes(w.not.cause)
@@ -275,9 +278,9 @@ func (c *core) stopRun(why Why) {
 	r.stop, r.why = true, why
 	switch {
 	case r.stage == checking:
+		r.enters(dropping, c.now)
 		c.do(dropFile{inRun{r.n}})
-		c.run = nil
-		c.stopped()
+		c.becomes(Now{Phase: module.Stopping})
 		return
 	case r.stage == starting:
 		return

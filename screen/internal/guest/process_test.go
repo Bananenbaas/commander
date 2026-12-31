@@ -206,6 +206,18 @@ func TestAFileThatIsNotThere(t *testing.T) {
 	p.Stop(WhyQuit, plenty)
 }
 
+func TestAStopEndsTheReadingOfTheFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "program")
+	if err := os.WriteFile(path, make([]byte, 1<<20), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	asked := 0
+	o := Options{Path: path, Version: "v0.4.0"}
+	if _, not := o.holds(func() bool { asked++; return asked == 3 }); not == nil || not.err != errDropped || asked != 3 {
+		t.Errorf("%v, after %d blocks", not, asked)
+	}
+}
+
 func TestANameWithoutAFolderIsNotLookedUpElsewhere(t *testing.T) {
 	var started string
 	o := Options{Path: "process.go", Version: devVersion}.filled()
@@ -213,7 +225,7 @@ func TestANameWithoutAFolderIsNotLookedUpElsewhere(t *testing.T) {
 		started = c.Program
 		return nil, fs.ErrNotExist
 	}
-	held, not := o.holds()
+	held, not := o.holds(never)
 	if not != nil {
 		t.Fatal(not)
 	}

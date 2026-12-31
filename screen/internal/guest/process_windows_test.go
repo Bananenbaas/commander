@@ -3,9 +3,11 @@
 package guest
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/windows"
 
@@ -33,7 +35,7 @@ func TestNobodyChangesTheFileBetweenTheSumAndTheStart(t *testing.T) {
 		}
 		return &process{}, nil
 	}
-	held, not := o.holds()
+	held, not := o.holds(never)
 	if not != nil {
 		t.Fatal(not)
 	}
@@ -43,6 +45,26 @@ func TestNobodyChangesTheFileBetweenTheSumAndTheStart(t *testing.T) {
 	held.Close()
 	if err := os.WriteFile(path, []byte("an update"), 0o600); err != nil {
 		t.Errorf("after the start the file is still held: %v", err)
+	}
+}
+
+func TestAfterAStopTheFileIsFreeAtOnce(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "program.exe")
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(f.Truncate(1<<30), f.Close()); err != nil {
+		t.Fatal(err)
+	}
+	p := New(Options{Path: path, Version: "v0.4.0", SHA256: "0", Logf: t.Logf})
+	p.Start()
+	time.Sleep(50 * time.Millisecond)
+	if !p.Stop(WhyUpdate, plenty) || !p.Close() {
+		t.Error("it didn't stop")
+	}
+	if err := os.Rename(path, path+".old"); err != nil {
+		t.Errorf("after the stop: %v", err)
 	}
 }
 

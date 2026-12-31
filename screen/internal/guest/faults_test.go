@@ -93,11 +93,17 @@ func TestASaveInTheQueueIsRefusedAtTheMomentOfTheStop(t *testing.T) {
 func TestAStopWhileTheFileIsCheckedStartsNothing(t *testing.T) {
 	p := newPlay(t)
 	p.happens(startAsked{})
-	stopped := p.stops(0)
-	p.wantAnswer(stopped, "yes")
+	stopped := p.stops(2 * time.Hour)
 	p.happens(fileChecked{inRun{p.run}})
 	p.passes(time.Hour)
-	p.want("a stop during the check", "now starting", "check", "drop", "now stopped")
+	p.happens(startAsked{})
+	p.wantAnswer(stopped, "nothing yet")
+	p.want("a stop during the check", "now starting", "check", "drop", "now stopping")
+	p.happens(startFailed{inRun{p.run}, dropped()})
+	p.wantAnswer(stopped, "yes")
+	p.want("the file is closed", "now stopped")
+	p.happens(startAsked{})
+	p.want("another start", "now starting", "check")
 }
 
 func TestAStopDuringTheStartWaitsForIt(t *testing.T) {

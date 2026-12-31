@@ -57,6 +57,7 @@ type world struct {
 
 type worldProc struct {
 	checked, asked         bool
+	dropped                bool
 	started, alive         bool
 	watched, told, freeing bool
 	outEnded, errsEnded    bool
@@ -149,7 +150,7 @@ func (w *world) does(d deed) {
 	case checkFile:
 		w.runs, w.proc, w.line, w.read = d.run, &worldProc{}, nil, false
 	case dropFile:
-		w.proc = nil
+		w.proc.dropped = true
 	case startProcess:
 		w.proc.asked = true
 	case writeLine:
@@ -292,7 +293,12 @@ func (w *world) shellGoes() bool {
 		if w.fails(of, CauseMissing, CauseChanged, CauseNotStarted) {
 			return true
 		}
-		w.feed(fileChecked{of})
+		if !p.dropped || w.chance(50) {
+			w.feed(fileChecked{of})
+		}
+	case p.dropped:
+		w.proc = nil
+		w.feed(startFailed{of, dropped()})
 	case p.asked && !p.started:
 		if w.fails(of, CauseRefused, CauseNotStarted) {
 			return true

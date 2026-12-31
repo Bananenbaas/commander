@@ -21,6 +21,8 @@ import (
 
 const devVersion = "dev"
 
+var errDropped = errors.New("a stop came first")
+
 type process struct {
 	in   io.WriteCloser
 	out  io.Reader
@@ -40,6 +42,20 @@ type notStarted struct {
 
 func (n *notStarted) Error() string { return n.err.Error() }
 
+func dropped() *notStarted { return &notStarted{CauseNotStarted, errDropped} }
+
+type untilTheStop struct {
+	from io.Reader
+	is   func() bool
+}
+
+func (u untilTheStop) Read(p []byte) (int, error) {
+	if u.is() {
+		return 0, errDropped
+	}
+	return u.from.Read(p)
+}
+
 func startChild(o child.Options) (*process, error) {
 	c, err := child.Start(o)
 	if err != nil {
@@ -50,7 +66,7 @@ func startChild(o child.Options) (*process, error) {
 
 func (s *shell) tends(n runNo, orders <-chan deed) {
 	of := inRun{n}
-	held, not := s.o.holds()
+	held, not := s.o.holds(func() bool { return len(orders) > 0 })
 	if not != nil {
 		s.p.tell(startFailed{of, not})
 		return
@@ -58,6 +74,7 @@ func (s *shell) tends(n runNo, orders <-chan deed) {
 	s.p.tell(fileChecked{of})
 	if _, starts := (<-orders).(startProcess); !starts {
 		held.Close()
+		s.p.tell(startFailed{of, dropped()})
 		return
 	}
 	proc, not := s.o.launch(held)
@@ -91,7 +108,7 @@ func (s *shell) tends(n runNo, orders <-chan deed) {
 	}
 }
 
-func (o Options) holds() (*os.File, *notStarted) {
+func (o Options) holds(isStopped func() bool) (*os.File, *notStarted) {
 	path, err := filepath.Abs(o.Path)
 	if err != nil {
 		return nil, whyNot(err)
@@ -104,7 +121,7 @@ func (o Options) holds() (*os.File, *notStarted) {
 		return held, nil
 	}
 	sum := sha256.New()
-	if _, err := io.Copy(sum, held); err != nil {
+	if _, err := io.Copy(sum, untilTheStop{held, isStopped}); err != nil {
 		held.Close()
 		return nil, whyNot(err)
 	}
