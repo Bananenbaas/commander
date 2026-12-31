@@ -261,7 +261,9 @@ func (c *core) becomes(n guest.Now) {
 		c.listAt = time.Time{}
 		c.lists()
 	case c.off && (n.Cause == guest.CauseMissing || n.Cause == guest.CauseChanged):
-		c.misses(c.file)
+		if c.needs() != "" {
+			c.misses(c.file)
+		}
 	case c.off:
 		c.misses("")
 		c.losesAll()
@@ -395,6 +397,9 @@ func (c *core) settles() {
 		return
 	}
 	c.reason = c.needs()
+	if c.reason == "" {
+		c.misses("")
+	}
 	wants := c.reason != "" && !c.paused
 	switch {
 	case c.asked && c.paused:

@@ -43,7 +43,7 @@ one of these is true:
   once and doesn't keep it running.
 
 So a remembered device that is away starts nothing, and its page says "not connected" without the program. The file
-isn't missed either: `Missing` is empty and `NeedsFile` says no until something of its maker is plugged in.
+isn't missed either: `Missing` is empty and `NeedsFile` says no until something of its maker is plugged in, and again from the look that sees it gone.
 
 | What | How |
 |---|---|

@@ -456,7 +456,35 @@ func TestAFileThatIsFetchedWhileNothingNeedsIt(t *testing.T) {
 	p.want("it runs already", "done")
 }
 
-func TestTheNameGoesWithTheProgram(t *testing.T) {
+func TestTheNameIsThereOnlyWhileTheFileIsNeeded(t *testing.T) {
+	missing := func() *play {
+		p := newPlay(t)
+		p.happens(begun{[]known{{keyboardID, true}}})
+		p.sees(keyboard)
+		p.dies(guest.CauseMissing, true)
+		p.want("the file is missing", "look", "start", `tell "devices.exe"`)
+		return p
+	}
+	p := missing()
+	p.changes()
+	p.want("unplugged", "look", `tell ""`, "look")
+	p.changes(keyboard)
+	p.dies(guest.CauseMissing, true)
+	p.want("plugged in within the minute", "look", "again", "look", `tell "devices.exe"`)
+
+	p = missing()
+	p.changes(keyboard)
+	p.happens(pluggedChanged{})
+	p.passes(changeWait)
+	p.sees(keyboard, mouse)
+	p.want("one more", "look", "look", "look", "again")
+	p.sees()
+	p.want("and all of them go during the check", `tell ""`)
+	p.dies(guest.CauseMissing, true)
+	p.want("the check has ended")
+}
+
+func TestTheNameGoesWithTheLastDevice(t *testing.T) {
 	p := newPlay(t)
 	p.happens(begun{[]known{{keyboardID, true}}})
 	p.sees(keyboard)
@@ -465,7 +493,7 @@ func TestTheNameGoesWithTheProgram(t *testing.T) {
 	p.changes()
 	p.passes(idleWait)
 	p.happens(stopEnded{true})
-	p.want("nothing needs it", "look", "look", "end", `tell ""`)
+	p.want("nothing needs it", "look", `tell ""`, "look", "end")
 	p = newPlay(t)
 	p.happens(begun{[]known{{keyboardID, true}}})
 	p.sees(keyboard)

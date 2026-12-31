@@ -72,6 +72,14 @@ func TestARememberedDeviceHasItsRowBeforeAnythingRuns(t *testing.T) {
 		if !r.d.NeedsFile(context.Background()) {
 			t.Error("it doesn't need its file")
 		}
+		r.plugs(func() { r.p.unplugs(theKeyboard) })
+		if entry, _ := entryOf(t, s); entry["status"] != "not connected" || entry["missing"] != nil || r.d.NeedsFile(context.Background()) {
+			t.Errorf("just unplugged: the page says %v", entry)
+		}
+		r.plugs(func() { r.p.plugsIn(theKeyboard) })
+		if entry, _ := entryOf(t, s); entry["status"] != "error" || entry["missing"] != "devices.exe" || !r.d.NeedsFile(context.Background()) {
+			t.Errorf("plugged in again: the page says %v", entry)
+		}
 		r.p.set(func() { r.p.noFile = false })
 		began := time.Now()
 		r.d.FileIsThere(context.Background())

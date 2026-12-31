@@ -257,6 +257,12 @@ func (w *world) judgeAfter() {
 	if j.missing != "" && w.c.running {
 		w.finds("the file is said to be missing, and it runs")
 	}
+	if j.missing != "" && !w.isWanted() {
+		w.finds("the file is said to be missing, and nothing needs it")
+	}
+	if j.missing == "" && j.asked && j.off && j.wasMissing && w.isWanted() {
+		w.finds("the file is missing and needed, and nothing says so")
+	}
 }
 
 func (w *world) judgeQuiet() {
