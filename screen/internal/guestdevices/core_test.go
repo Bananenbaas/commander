@@ -49,6 +49,16 @@ func TestADeviceThatIsPluggedInStartsIt(t *testing.T) {
 	}
 }
 
+func TestADeviceThatComesDuringTheStartIsSeenOnceTheTrayIsThere(t *testing.T) {
+	p := newPlay(t)
+	p.happens(begun{})
+	p.sees()
+	p.passes(time.Second)
+	p.want("the first look came too early", "look")
+	p.changes(mouse)
+	p.want("the tray is there", "look", "start", "look")
+}
+
 func TestARememberedDeviceStartsItAtOnce(t *testing.T) {
 	p := newPlay(t)
 	p.happens(begun{[]known{{keyboardID, true}}})

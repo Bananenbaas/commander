@@ -498,6 +498,7 @@ return 1
 	deferred cancel
 	deferred logw.Close
 close
+guests.PluggedChanged
 func {
 	reportReady
 }

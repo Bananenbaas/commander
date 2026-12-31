@@ -42,7 +42,7 @@ It is needed when one of these is true:
 
 | What | How |
 |---|---|
-| What is plugged in | read at the start, 500 ms after the last change that Windows reports, and once more 3 s after that. When the changes don't end, every 5 s. `device.PluggedIn` opens nothing. |
+| What is plugged in | read at the start, 500 ms after the last change that Windows reports, and once more 3 s after that. When the changes don't end, every 5 s. `device.PluggedIn` opens nothing. The tray window hears of the changes, so it counts as one change when it is there: a device that came before it is seen too |
 | A list by the program | when it starts to run, and after each look. One at a time, and one more after it when something changed meanwhile. After an error again after 5 s |
 | A look that fails | counts as one unknown device, once. A needless start is better than a dead device |
 | Not needed anymore | it stops after a whole minute, because a cable can move |

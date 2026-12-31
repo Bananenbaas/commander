@@ -87,6 +87,7 @@ func (c *commanderRun) showTray() (code int, ended bool) {
 }
 
 func (c *commanderRun) trayIsUp() {
+	c.guests.PluggedChanged()
 	if c.parsed.restarted {
 		c.record.atReady(func() bool { return reportReady(c.logf) })
 		go func() { defer panics.Log(); c.win.ctl.open() }()
