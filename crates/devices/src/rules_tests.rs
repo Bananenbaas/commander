@@ -33,6 +33,24 @@ impl Search {
             there != [true, true],
             "a device opens and there are two of it"
         );
+        if let Some(known) = self.known(number) {
+            known.twice = false;
+        }
+        Ok(())
+    }
+
+    pub fn rests_only_when_it_tried(&self) -> Check {
+        for (unit, known) in self.units.iter().filter(|(_, known)| known.used) {
+            let said = known.said.as_ref();
+            let rests =
+                said.is_some_and(|said| said.state == State::Refused && said.reasons.is_empty());
+            let (kept, no_to) = (known.kept, known.no_to);
+            let other = kept > no_to || kept.is_some() && kept == known.wanted && kept != no_to;
+            holds!(
+                self.over || !(rests && other),
+                "{unit} said no to {no_to:?} and never tried {kept:?}"
+            );
+        }
         Ok(())
     }
 

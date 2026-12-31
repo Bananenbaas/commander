@@ -76,6 +76,10 @@ cases, so a change to a message starts there.
     `refused`, or `not_allowed` for a device that is paused or asleep. They are shown as
     soon as that is possible, and `status` then has their `rev`. Nobody has to send them
     again. After `failed` only a new `use` helps, and that starts without settings.
+  - When the device says no to a frame while newer settings wait, only the call of that frame gets
+    `refused`. The `status` is then `opening` and not `refused`, and the newer call gets its answer
+    when its settings are shown. After a no to a `save` the device goes back to the settings
+    of the last `apply` in the same way.
   - `busy` means that a stored write takes longer than the call could wait. Those settings
     are kept too.
   - Only the newest one that waits is shown. An older one gets `{}` at once, as if it had

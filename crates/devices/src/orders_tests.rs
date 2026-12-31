@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use wire::{Hello, Level, Nothing, Order, State, Unit, Use, Wanted};
+use wire::{Code, Hello, Level, Nothing, Order, State, Unit, Use, Wanted};
 
 use crate::job::Done;
 use crate::maker::{Halt, Until, Values, What};
@@ -272,4 +272,119 @@ fn a_paused_device_stays_paused_when_it_gets_the_settings_it_waited_for() {
     let apply = told.calls(Order::Apply(wanted(3)));
     assert!(!told.waits(apply));
     assert_eq!(told.state(), State::Paused);
+}
+
+fn says_no(told: &mut Told) {
+    told.works_until(|hand| hand.doing.is_some());
+    let number = told.number();
+    let hand = told.0.hands.get_mut(&number).unwrap();
+    hand.fate = Some(What::Refused(Vec::new(), Until::OtherSettings));
+    told.works_until(|hand| hand.done.is_some());
+    told.0.works(number).unwrap();
+}
+
+#[test]
+fn a_second_one_that_comes_while_the_device_opens_again_closes_it() {
+    let mut told = Told::new();
+    let number = told.number();
+    told.0.pc.things[1].plugs(1, true);
+    lists(&mut told);
+    assert_eq!(told.state(), State::Refused);
+    told.0.works(number).unwrap();
+    assert!(!told.0.hands.contains_key(&number));
+    told.0.pc.things[1].plugs(1, false);
+    for _ in 0..2 {
+        told.0.passes(1000).unwrap();
+    }
+    told.works_until(|hand| hand.done.is_some());
+    assert!(told.0.hands[&told.number()].open.is_some());
+    told.0.pc.things[1].plugs(1, true);
+    lists(&mut told);
+    told.0.goes_well(3).unwrap();
+    assert_eq!((told.state(), told.rev()), (State::Refused, None));
+    assert!(
+        told.0
+            .hands
+            .values()
+            .all(|hand| hand.of != told.of() || hand.open.is_none())
+    );
+    told.ends_well();
+}
+
+#[test]
+fn newer_settings_are_shown_when_the_device_says_no_to_older_ones() {
+    let mut told = Told::new();
+    let older = told.calls(Order::Apply(wanted(2)));
+    told.works_until(|hand| hand.doing.is_some());
+    let newer = told.calls(Order::Apply(wanted(3)));
+    says_no(&mut told);
+    assert_eq!(told.0.failed.get(&older), Some(&Code::Refused));
+    assert!(told.waits(newer));
+    told.0.goes_well(1).unwrap();
+    assert!(!told.waits(newer) && !told.0.failed.contains_key(&newer));
+    assert_eq!((told.state(), told.rev()), (State::Ready, Some(3)));
+    told.ends_well();
+}
+
+#[test]
+fn a_save_that_waits_behind_a_refused_frame_still_goes_before_newer_settings() {
+    let mut told = Told::new();
+    told.calls(Order::Apply(wanted(2)));
+    told.works_until(|hand| hand.doing.is_some());
+    let save = told.calls(Order::Save(wanted(3)));
+    let newer = told.calls(Order::Apply(wanted(4)));
+    says_no(&mut told);
+    assert!(told.waits(save) && told.waits(newer));
+    told.0.goes_well(1).unwrap();
+    assert!(!told.waits(save) && told.0.writes[&count(3)].stored);
+    assert_eq!((told.state(), told.rev()), (State::Ready, Some(4)));
+    told.ends_well();
+}
+
+#[test]
+fn the_wanted_settings_come_back_when_the_device_says_no_to_a_save() {
+    let mut told = Told::new();
+    let save = told.calls(Order::Save(wanted(2)));
+    says_no(&mut told);
+    assert_eq!(told.0.failed.get(&save), Some(&Code::Failed));
+    told.0.goes_well(1).unwrap();
+    assert_eq!((told.state(), told.rev()), (State::Ready, Some(1)));
+    told.ends_well();
+}
+
+#[test]
+fn a_save_does_not_wait_for_a_device_that_says_no_before_it_got_settings() {
+    let mut told = Told::new();
+    told.calls(Order::Apply(wanted(2)));
+    told.works_until(|hand| hand.doing.is_some());
+    let save = told.calls(Order::Save(wanted(3)));
+    let newer = told.calls(Order::Apply(wanted(4)));
+    let number = told.number();
+    told.0.wakes().unwrap();
+    for _ in 0..10 {
+        if told.0.hands.contains_key(&number) {
+            told.0.works(number).unwrap();
+        }
+    }
+    assert!(told.number() != number);
+    says_no(&mut told);
+    assert_eq!(told.0.failed.get(&save), Some(&Code::Refused));
+    assert!(told.waits(newer));
+    told.0.goes_well(1).unwrap();
+    assert_eq!((told.state(), told.rev()), (State::Ready, Some(4)));
+    told.ends_well();
+}
+
+#[test]
+fn a_device_that_says_no_to_the_newest_settings_waits_for_others() {
+    let mut told = Told::new();
+    let apply = told.calls(Order::Apply(wanted(2)));
+    says_no(&mut told);
+    assert_eq!(told.0.failed.get(&apply), Some(&Code::Refused));
+    told.0.goes_well(60).unwrap();
+    assert_eq!((told.state(), told.rev()), (State::Refused, None));
+    told.calls(Order::Apply(wanted(3)));
+    told.0.goes_well(1).unwrap();
+    assert_eq!((told.state(), told.rev()), (State::Ready, Some(3)));
+    told.ends_well();
 }

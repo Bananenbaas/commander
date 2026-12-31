@@ -63,6 +63,8 @@ pub struct Known {
     pub said: Option<Status>,
     pub rev: Option<Count>,
     pub wanted: Option<Count>,
+    pub kept: Option<Count>,
+    pub no_to: Option<Count>,
     pub tried_at: Option<Instant>,
     pub tries: usize,
     pub was_held: bool,
@@ -136,6 +138,7 @@ pub struct Search {
     pub ready: bool,
     pub calls: BTreeMap<u64, Asked>,
     pub refused: BTreeSet<u64>,
+    pub failed: BTreeMap<u64, Code>,
     pub units: BTreeMap<Unit, Known>,
     pub writes: BTreeMap<Count, Write>,
     pub id: u64,
@@ -178,6 +181,7 @@ impl Search {
             ready: false,
             calls: BTreeMap::new(),
             refused: BTreeSet::new(),
+            failed: BTreeMap::new(),
             units: BTreeMap::new(),
             writes: BTreeMap::new(),
             id: 0,
@@ -390,6 +394,7 @@ impl Search {
             holds!(status.rev == hand.told, "{unit} has another rev");
             holds!(!known.twice, "{unit} is ready while there are two");
         }
+        self.rests_only_when_it_tried()?;
         self.says_what_can_not_open()
     }
 
@@ -415,6 +420,8 @@ impl Search {
                         said: None,
                         rev: None,
                         wanted: None,
+                        kept: None,
+                        no_to: None,
                         tried_at: None,
                         tries: 0,
                         was_held: false,
@@ -498,6 +505,7 @@ impl Search {
         let asked = asked.ok_or_else(|| format!("a second answer to {id}"))?;
         let (name, worked) = (asked.name, answer.result.is_ok());
         if let Err(fail) = &answer.result {
+            self.failed.insert(id, fail.code);
             let undone = [
                 Code::Busy,
                 Code::BadArgs,

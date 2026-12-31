@@ -60,7 +60,8 @@ control collections has another shape than its model.
 `Connection` is one device at one place: its `body`, and the path of the control collection,
 or of the first one when none fits the model.
 `Lease::only` makes a lease that opens no other one. If only another device with that
-USB number is there, `open` says `NotConnected`. A collection without report numbers is taken only when the
+USB number is there, `open` says `NotConnected`, also when it has the same path. The path alone
+counts only when the system can't say the `body` of one of the two. A collection without report numbers is taken only when the
 model says `numbered = false`, and one with numbers only when it says `true`.
 
 A lease has one port at a time. `open` gives `AlreadyOpen` until the earlier port

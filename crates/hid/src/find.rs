@@ -24,14 +24,16 @@ impl Connection {
     }
 
     pub fn is_in(&self, listed: &[Listed]) -> bool {
-        listed.iter().any(|one| {
-            let other = self.body.is_some() && one.body.is_some() && self.body != one.body;
-            self.place == *one.place() && !other
-        })
+        listed
+            .iter()
+            .any(|one| self.place == *one.place() && self.has(one))
     }
 
     fn has(&self, one: &Listed) -> bool {
-        self.place == *one.place() || self.body.is_some() && self.body == one.body
+        match (&self.body, &one.body) {
+            (Some(ours), Some(theirs)) => ours == theirs,
+            _ => self.place == *one.place(),
+        }
     }
 }
 
@@ -286,6 +288,29 @@ mod tests {
         let first = connection(std::slice::from_ref(&keys), DEVICE, &wanted(false)).unwrap();
         assert_eq!(first.place().text(), "keys");
         assert!(find(&[keys, control], &first).is_ok());
+    }
+
+    #[test]
+    fn another_device_with_the_same_path_is_no_part_of_a_connection() {
+        let control = at("control", 3, None, Some(good()));
+        let ours = connection(std::slice::from_ref(&control), DEVICE, &wanted(false)).unwrap();
+        let unknown = elsewhere(None, control.clone());
+        let without = connection(std::slice::from_ref(&unknown), DEVICE, &wanted(false)).unwrap();
+        let other = elsewhere(Some("another port"), control.clone());
+        let elsewhere = at("moved", 3, None, Some(good()));
+        for (only, one, is_ours) in [
+            (&ours, &control, true),
+            (&ours, &unknown, true),
+            (&ours, &other, false),
+            (&without, &control, true),
+            (&without, &unknown, true),
+            (&without, &elsewhere, false),
+        ] {
+            let listed = std::slice::from_ref(one);
+            let found = find(listed, DEVICE, &wanted(false), Some(only));
+            assert_eq!(only.is_in(listed), is_ours);
+            assert_eq!(found.is_ok(), is_ours, "{found:?}");
+        }
     }
 
     #[test]

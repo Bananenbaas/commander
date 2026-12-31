@@ -138,6 +138,10 @@ impl Worker {
         self.doing.is_none() && self.ended_at.is_none()
     }
 
+    pub fn is_at_work(&self) -> bool {
+        self.doing.is_some() && self.ended_at.is_none()
+    }
+
     pub fn writes(&self) -> bool {
         self.writes_since().is_some()
     }

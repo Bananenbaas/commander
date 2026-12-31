@@ -208,7 +208,8 @@ pub struct Hand {
     pub hangs: bool,
     shown: Option<Count>,
     pub told: Option<Count>,
-    pub opened: bool,
+    pub tried: Option<Count>,
+    pub fate: Option<What>,
     pub wrote: Option<Count>,
 }
 
@@ -256,7 +257,8 @@ impl Hand {
             hangs: false,
             shown: None,
             told: None,
-            opened: false,
+            tried: None,
+            fate: None,
             wrote: None,
         }
     }
@@ -316,7 +318,13 @@ impl Hand {
             3 => What::Refused(vec![Reason::Shape {}], Until::LookedAgain),
             _ => What::Silent,
         });
-        self.opened = matches!(work.job, Job::Open(_));
+        let fate = self.fate.take().or(fate);
+        let opens = matches!(work.job, Job::Open(_));
+        self.tried = match &work.job {
+            Job::Open(wanted) => wanted.as_ref().map(|wanted| wanted.rev),
+            Job::Show(wanted) | Job::Save(wanted, _) => Some(wanted.rev),
+            Job::Look => self.shown,
+        };
         let mut played = Played {
             open: &mut self.open,
             devices: &pc.devices,
@@ -333,7 +341,7 @@ impl Hand {
         self.done = Some(done);
         match (work.saves, self.open) {
             (Some(rev), _) => Step::Wrote(rev, stored),
-            (None, Some((copy, _))) if self.opened => Step::Opened(copy),
+            (None, Some((copy, _))) if opens => Step::Opened(copy),
             (None, _) => Step::Nothing,
         }
     }

@@ -61,7 +61,7 @@ the log says why no devices can be found.
 | `silent` | no answer, no sign of life for 1 s, or it can't be opened | tries after 2, 10 and 30 s, then see below |
 | `refused`, `two_alike` or `shape` | two of the same, also when the second one comes later, or another shape than the model | the same tries; they send nothing |
 | `refused`, `firmware` or `not_identified` | other firmware, or a wrong answer | nothing until it is plugged in again |
-| `refused` without a reason | the device said no to a color | it waits for other settings |
+| `refused` without a reason | the device said no to the newest settings | it waits for other settings |
 | `paused` | after `pause` | nothing until `resume` |
 | `failed` | a second fault in 10 minutes, or one during a save | nothing until a new `use` |
 
@@ -81,7 +81,14 @@ the log says why no devices can be found.
 - When a second one with the same USB number is on the list, the open handle is closed,
   whatever the collections of the second one look like. The unit is the one that was there first,
   or the first on the list. It goes on by itself when a list has only that one left. When only the
-  other one is left, that is a new unit.
+  other one is left, that is a new unit. A try that is under way when such a list comes is
+  closed too, also when the device was `two_alike` already: its thread may have looked before the
+  second one was there.
+- **A no is about the settings that were tried.** When the device says no to a frame or a save
+  and other settings are wanted, it opens again at once with those and is `opening`, not
+  `refused`. The call of the refused frame gets `refused`. Newer calls that wait go on. Only a
+  device that says no before it got any settings ends the saves that wait, or it would be
+  opened for them again and again.
 - Two of the same model without a serial number that change places in the same port have the
   same path. A list between the two shows it, and so does an open handle. Without either, such
   as during a sleep, the second one passes for the first.
@@ -207,8 +214,10 @@ the router. Change both when a rule changes.
 - `search_tests.rs`: the rules. It also keeps the time as Commander does: one `ping` a
   second with an answer up to 1 s late, and no write may outlast that time.
 - `rules_tests.rs`: more rules. Every unit is on the last list, a thread opens only the device its
-  settings are for, a device that nobody can open says so, and an `id` that is still open is
-  refused in every kind of line.
+  settings are for, a device that nobody can open says so, a device waits for other settings only
+  after a no to the wanted ones, and an `id` that is still open is refused in every kind of line.
+  Whether there are two is known from the last list or from what the thread saw when it
+  opened, whichever came later.
 - `orders_tests.rs`: single orders of events that once went wrong.
 
 When it fails it says the rule and the seed, and what happened before. A longer search, with

@@ -98,7 +98,7 @@ impl Search {
             self.tells(|| format!("-> thread {number} did it: {:?}", done.result));
         }
         let hand = self.hands.get(&number);
-        let opened = hand.is_some_and(|hand| hand.opened);
+        let tried = hand.and_then(|hand| hand.tried);
         if let Some(rev) = hand.and_then(|hand| hand.wrote) {
             self.writes.get_mut(&rev).unwrap().told = true;
         }
@@ -107,14 +107,17 @@ impl Search {
             && let Some(known) = self.known(number)
         {
             match done.result.as_ref().map_err(|halt| &halt.what) {
-                Ok(_) => {
-                    (known.tries, known.tried_at) = (0, None);
-                    known.twice &= !opened;
-                }
+                Ok(_) => (known.tries, known.tried_at) = (0, None),
                 Err(What::Held(_)) => (known.tries, known.was_held) = (0, true),
-                Err(What::Refused(_, Until::OtherSettings | Until::PluggedInAgain)) => {
-                    known.tries = 9;
+                Err(What::Refused(_, Until::OtherSettings)) => {
+                    known.no_to = tried;
+                    if known.wanted == tried {
+                        known.tries = 9;
+                    } else {
+                        (known.tries, known.tried_at) = (0, None);
+                    }
                 }
+                Err(What::Refused(_, Until::PluggedInAgain)) => known.tries = 9,
                 Err(What::Refused(..) | What::Silent | What::Lost | What::Stopped) => {
                     known.tries += 1;
                 }
@@ -307,6 +310,7 @@ impl Search {
             known.paused,
             known.rev,
             known.wanted,
+            known.kept,
         );
         self.r#gen += 1;
         let (used, r#gen) = (known.used, self.r#gen);
@@ -320,6 +324,7 @@ impl Search {
         let known = self.units.get_mut(&unit).unwrap();
         (known.r#gen, known.used, known.paused) = (r#gen, true, false);
         (known.rev, known.wanted, known.said) = (None, None, None);
+        (known.kept, known.no_to) = (None, None);
         self.starts_anew(Some(unit));
         let of = Use {
             unit,
@@ -334,6 +339,7 @@ impl Search {
                 known.paused,
                 known.rev,
                 known.wanted,
+                known.kept,
             ) = old;
         }
         Ok(())
@@ -360,7 +366,12 @@ impl Search {
         if known.used && known.r#gen == of.r#gen.get() {
             known.wanted = before.max(Some(rev));
         }
-        self.calls(Order::Apply(wanted), Some(of)).map(drop)
+        let keeps = self.calls(Order::Apply(wanted), Some(of))?;
+        let known = self.units.get_mut(&of.unit).filter(|_| keeps);
+        if let Some(known) = known.filter(|known| known.used && known.r#gen == of.r#gen.get()) {
+            known.kept = known.kept.max(Some(rev));
+        }
+        Ok(())
     }
 
     pub fn wakes(&mut self) -> Check {

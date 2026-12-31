@@ -285,7 +285,8 @@ impl Desk {
 
     pub fn is_there_twice(&mut self, twice: bool, now: Instant) {
         let refused = self.state == State::Refused && self.reasons == [Reason::TwoAlike {}];
-        if twice && !refused && self.wants_to_work() {
+        let works = self.worker.as_ref().is_some_and(Worker::is_at_work);
+        if twice && (works || !refused) && self.wants_to_work() {
             self.closes(now);
             let what = What::Refused(vec![Reason::TwoAlike {}], Until::LookedAgain);
             let why = "a second one was plugged in".into();
@@ -318,6 +319,8 @@ impl Desk {
             return;
         };
         let ended = worker.ended_at.is_some();
+        let saved = worker.saves().map(|wanted| wanted.rev);
+        let tried = saved.or(self.showing).or(self.has);
         let mut stored = None;
         if let Some((answer, wrote)) = worker.finishes(&done) {
             self.out.push(Out::Answer(answer));
@@ -333,7 +336,13 @@ impl Desk {
             return;
         }
         if let Err(halt) = done.result {
-            return self.halts(halt, now);
+            let no = matches!(halt.what, What::Refused(_, Until::OtherSettings));
+            let wanted = self.wanted.as_ref().map(|wanted| wanted.rev);
+            return if no && wanted.is_some() && wanted != tried {
+                self.tries_the_wanted(&halt.why, tried, now);
+            } else {
+                self.halts(halt, now);
+            };
         }
         self.open = true;
         self.tries = 0;
@@ -345,6 +354,24 @@ impl Desk {
         let shown = [self.applying.take(), self.applies.take_if(|_| has)];
         for asked in shown.into_iter().flatten() {
             self.done(asked);
+        }
+    }
+
+    fn tries_the_wanted(&mut self, why: &str, tried: Option<Count>, now: Instant) {
+        let no = Fail::new(Code::Refused, why);
+        let refused = self.applying.take();
+        self.is_not_open();
+        self.starts_anew(now);
+        let state = self.state;
+        self.out.push(Out::Note(format!("{state} again: {why}")));
+        self.tells();
+        if let Some(asked) = refused {
+            self.fail(asked, no.clone());
+        }
+        if tried.is_none() {
+            for saving in std::mem::take(&mut self.saves) {
+                self.fail(saving.asked, no.clone());
+            }
         }
     }
 
