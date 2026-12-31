@@ -15,7 +15,6 @@ use wire::{
 use crate::maker::{Device, Halt, Life, Maker, Plugged, Until, Values, What};
 
 const NAME: &str = "razer";
-const MAKER: &str = "Razer";
 const FULL: u8 = 100;
 
 pub struct RazerMaker {
@@ -106,7 +105,7 @@ impl Plugged for OnePlugged {
         Found {
             key: self.model.id.clone(),
             family: NAME.into(),
-            maker: MAKER.into(),
+            maker: self.model.maker.clone(),
             name: self.model.name.clone(),
             kind: match self.model.shape {
                 Shape::Keyboard => Kind::Keyboard,
