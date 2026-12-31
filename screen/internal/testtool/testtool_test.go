@@ -3,6 +3,8 @@
 package testtool
 
 import (
+	"errors"
+	"io/fs"
 	"strings"
 	"testing"
 )
@@ -34,5 +36,63 @@ func TestIssueAddressKeepsTheText(t *testing.T) {
 	}
 	if strings.Contains(got, "+") {
 		t.Errorf("%s holds a plus sign, which is a space or a plus depending on who reads it", got)
+	}
+}
+
+func TestNoFolderReachesAReport(t *testing.T) {
+	for typed, want := range map[string]string{
+		`see D:\Support\mouse.txt for more`:       "see (path left out) for more",
+		`D:\My files\the mouse.txt, it is red`:    "(path left out), it is red",
+		`in c:/Users/x/Desktop now`:               "in (path left out) now",
+		`on \\nas\share\mouse.txt`:                "on (path left out)",
+		`%USERPROFILE%\Desktop\a.txt`:             "(path left out)",
+		`/home/x/a.txt`:                           "(path left out)",
+		`red: 1, green: 2`:                        "red: 1, green: 2",
+		`Settings > Personalization, 1/2 and w/o`: "Settings > Personalization, 1/2 and w/o",
+		`https://example.com/mouse`:               "https://example.com/mouse",
+	} {
+		if got := Scrub(typed); got != want {
+			t.Errorf("%q became %q, want %q", typed, got, want)
+		}
+	}
+}
+
+func TestSerialNumbersGoAndModelsStay(t *testing.T) {
+	const out = SerialLeftOut
+	for typed, want := range map[string]string{
+		"S/N: 12AB34":               "S/N: " + out,
+		"s/n 2219LZX4":              "s/n " + out,
+		"Serial No. AB-1234":        "Serial No. " + out,
+		"serial number is X1234":    "serial number is " + out,
+		"PM2112H12345678":           out,
+		"code 1234567890":           "code " + out,
+		"00:1A:2b:3C:4d:5E":         out,
+		"the serial port":           "the serial port",
+		"serial number unknown":     "serial number unknown",
+		"Sony WH-1000XM4":           "Sony WH-1000XM4",
+		"SteelSeries Arctis 9":      "SteelSeries Arctis 9",
+		"Razer RZ01-04000100-R3M1":  "Razer RZ01-04000100-R3M1",
+		"Logitech G502 X 910-00616": "Logitech G502 X 910-00616",
+		"X570 AORUS MASTER":         "X570 AORUS MASTER",
+		"046d:c539":                 "046d:c539",
+	} {
+		if got := Serials(typed); got != want {
+			t.Errorf("%q became %q, want %q", typed, got, want)
+		}
+	}
+	if got := Name("Acme K1, see " + PathLeftOut + " " + SerialLeftOut); got != "Acme K1, see" {
+		t.Errorf("%q", got)
+	}
+}
+
+func TestAnErrorKeepsItsFolderPrivate(t *testing.T) {
+	full := errors.New("There is not enough space on the disk.")
+	for _, err := range []error{&fs.PathError{Op: "write", Path: `D:\Support\a.txt`, Err: full}} {
+		if got := Plain(err); got != "write: There is not enough space on the disk." {
+			t.Errorf("%q", got)
+		}
+	}
+	if got := Plain(errors.New(`open D:\Support\a.txt: no`)); got != "open "+PathLeftOut+": no" {
+		t.Errorf("%q", got)
 	}
 }

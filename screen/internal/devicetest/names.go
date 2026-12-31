@@ -3,11 +3,13 @@
 package devicetest
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 
 	"github.com/Bananenbaas/commander/screen/internal/device"
 	"github.com/Bananenbaas/commander/screen/internal/deviceread"
+	"github.com/Bananenbaas/commander/screen/internal/testtool"
 )
 
 const nameMax = 60
@@ -50,7 +52,8 @@ func (r *runner) askNames() error {
 		}
 		r.note("%s Answer: %s", r.clock(), name)
 		if name != "?" {
-			j.name = strings.TrimSpace(string([]rune(name)[:min(len([]rune(name)), nameMax)]))
+			name = testtool.Name(name)
+			j.name = cmp.Or(strings.TrimSpace(string([]rune(name)[:min(len([]rune(name)), nameMax)])), j.name)
 		}
 	}
 	return nil

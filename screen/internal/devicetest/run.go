@@ -835,7 +835,7 @@ func (r *runner) words(question string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if w := clean(l); w != "" {
+		if w := clean(testtool.Typed(printable(l))); w != "" {
 			return r.outside(w), nil
 		}
 	}
@@ -897,7 +897,7 @@ func (r *runner) finish(err error) int {
 	r.rep.close()
 	r.say("")
 	if r.rep.err != nil {
-		r.say(fmt.Sprintf(textCutReport, r.name, r.outside(r.rep.cause.Error())))
+		r.say(fmt.Sprintf(textCutReport, r.name, r.outside(testtool.Plain(r.rep.cause))))
 	} else {
 		r.say(fmt.Sprintf(textReport, r.name))
 	}

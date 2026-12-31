@@ -89,8 +89,8 @@ func inWord(r rune) bool {
 	return r != utf8.RuneError && (unicode.IsLetter(r) || unicode.IsDigit(r))
 }
 
-func clean(s string) string {
-	s = strings.Map(func(r rune) rune {
+func printable(s string) string {
+	return strings.Map(func(r rune) rune {
 		if r == '\t' {
 			return ' '
 		}
@@ -99,6 +99,10 @@ func clean(s string) string {
 		}
 		return r
 	}, s)
+}
+
+func clean(s string) string {
+	s = printable(s)
 	if r := []rune(strings.TrimSpace(s)); len(r) > wordsMax {
 		return string(r[:wordsMax])
 	}
