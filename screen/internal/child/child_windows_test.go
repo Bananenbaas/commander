@@ -5,6 +5,7 @@ package child
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -184,5 +185,39 @@ func TestOnlyTheFileThatWasOpenedRuns(t *testing.T) {
 	}
 	if err := os.WriteFile(filepath.Join(other, "program.exe"), []byte("free"), 0o600); err != nil {
 		t.Errorf("the other file is still in use: %v", err)
+	}
+}
+
+func TestStartCheckedRunsOnlyTheFileThatWasOpened(t *testing.T) {
+	dir := t.TempDir()
+	good, other := copied(t, filepath.Join(dir, "good")), copied(t, filepath.Join(dir, "other"))
+	image, err := os.Open(good)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer image.Close()
+	marker := filepath.Join(dir, "marker")
+	p, err := StartChecked(good, []string{"marks", marker}, image)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state, err := p.Wait(); err != nil || state.ExitCode() != 0 {
+		t.Errorf("it ended with %v, %v", state, err)
+	}
+	if err := os.Remove(marker); err != nil {
+		t.Fatalf("the program itself did not run: %v", err)
+	}
+	if p, err := StartChecked(other, []string{"marks", marker}, image); p != nil || !errors.Is(err, ErrOtherFile) {
+		t.Fatalf("another file: %v, %v", p, err)
+	}
+	time.Sleep(200 * time.Millisecond)
+	if _, err := os.Stat(marker); err == nil {
+		t.Error("the other file ran")
+	}
+	if err := os.WriteFile(other, []byte("free"), 0o600); err != nil {
+		t.Errorf("the other file is still in use: %v", err)
+	}
+	if p, err := StartChecked(filepath.Join(dir, "gone.exe"), nil, image); p != nil || !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a program that isn't there: %v, %v", p, err)
 	}
 }

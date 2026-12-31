@@ -133,6 +133,30 @@ func joinJob(job windows.Handle, pid uint32, image *os.File) error {
 	if err := windows.AssignProcessToJobObject(job, process); err != nil {
 		return err
 	}
+	return letRun(process, pid, image)
+}
+
+func StartChecked(program string, args []string, image *os.File) (*os.Process, error) {
+	cmd := exec.Command(program, args...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_SUSPENDED}
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	pid := uint32(cmd.Process.Pid)
+	process, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+	if err == nil {
+		err = letRun(process, pid, image)
+		windows.CloseHandle(process)
+	}
+	if err != nil {
+		cmd.Process.Kill()
+		cmd.Wait()
+		return nil, err
+	}
+	return cmd.Process, nil
+}
+
+func letRun(process windows.Handle, pid uint32, image *os.File) error {
 	if image != nil {
 		if err := runs(process, image); err != nil {
 			return err

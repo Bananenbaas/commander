@@ -1,0 +1,296 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package ownfiles
+
+import (
+	"bufio"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"golang.org/x/sys/windows"
+)
+
+const pretendEnv = "COMMANDER_OWNFILES_PRETEND"
+
+func TestMain(m *testing.M) {
+	switch os.Getenv(pretendEnv) {
+	case "":
+		os.Exit(m.Run())
+	case "lock":
+		if _, err := Lock(os.Args[1], 0); err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+	}
+	fmt.Println("runs")
+	io.Copy(io.Discard, os.Stdin)
+	os.Exit(0)
+}
+
+func running(t *testing.T, program, as string, args ...string) (end func()) {
+	t.Helper()
+	cmd := exec.Command(program, args...)
+	cmd.Env = append(os.Environ(), pretendEnv+"="+as)
+	in, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	isOver := false
+	end = func() {
+		if !isOver {
+			isOver = true
+			cmd.Process.Kill()
+			in.Close()
+			cmd.Wait()
+		}
+	}
+	t.Cleanup(end)
+	if line, err := bufio.NewReader(out).ReadString('\n'); err != nil || line != "runs\n" {
+		t.Fatalf("the program says %q, %v", line, err)
+	}
+	return end
+}
+
+func (w *world) program(name, tail string) string {
+	w.t.Helper()
+	self, err := os.Executable()
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	b, err := os.ReadFile(self)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	if err := os.WriteFile(w.at(name), append(b, tail...), 0o755); err != nil {
+		w.t.Fatal(err)
+	}
+	got, err := SumOf(w.at(name))
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return got
+}
+
+func (w *world) isSum(name, want string) bool {
+	got, err := SumOf(w.at(name))
+	return err == nil && got == want
+}
+
+func (w *world) watch() (looks, missing func() int) {
+	var n, gone atomic.Int64
+	over, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		for {
+			select {
+			case <-over:
+				return
+			default:
+			}
+			n.Add(1)
+			if _, err := os.Lstat(w.at(exeName)); err != nil {
+				gone.Add(1)
+			}
+		}
+	}()
+	w.t.Cleanup(func() { close(over); <-done })
+	return func() int { return int(n.Load()) }, func() int { return int(gone.Load()) }
+}
+
+func TestARunningProgramIsReplacedBothWays(t *testing.T) {
+	w := newDisk(t)
+	w.disk.patience = time.Second
+	oldOne := w.program(exeName, "")
+	endOld := running(t, w.at(exeName), "stays")
+	looks, missing := w.watch()
+	for i := range 30 {
+		oldName, newName := fmt.Sprintf("%s.old-%d", exeName, 100+i), fmt.Sprintf("%s.new-%d", exeName, 200+i)
+		newOne := w.program(newName, "new")
+		in, err := Hold(w.at(newName), newOne)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := w.disk.Swap(Journal{Old: oldName, New: newName, NewSum: newOne}, in); err != nil {
+			t.Fatal(err)
+		}
+		if !w.isSum(exeName, newOne) || !w.isSum(oldName, oldOne) {
+			t.Fatalf("after the swap: %s", w.names())
+		}
+		if err := os.WriteFile(w.at(exeName), []byte("evil"), 0o755); err == nil {
+			t.Fatal("the new program can be replaced before it is started")
+		}
+		endNew := func() {}
+		if i == 0 {
+			endNew = running(t, w.at(exeName), "stays")
+			w.disk.LetGo()
+			if _, then, err := w.disk.Run(Start, Left{}); then != OnTrial || err != nil {
+				t.Fatalf("then %s, %v", then, err)
+			}
+			if _, then, err := w.disk.Run(Start, Left{}); then != StartOld || err != nil {
+				t.Fatalf("then %s, %v", then, err)
+			}
+		} else if _, then, err := w.disk.Run(Died, Left{}); then != StartOld || err != nil {
+			t.Fatalf("then %s, %v", then, err)
+		}
+		w.disk.LetGo()
+		if !w.isSum(exeName, oldOne) || !w.isSum(newName, newOne) || w.exists(oldName) {
+			t.Fatalf("after the way back: %s", w.names())
+		}
+		if _, _, err := w.disk.Run(Start, Left{}); (err == nil) != (i > 0) {
+			t.Fatalf("cleaning, run %d: %v", i, err)
+		}
+		endNew()
+		if _, _, err := w.disk.Run(Start, Left{}); err != nil || !w.disk.IsClean() || w.exists(newName) {
+			t.Fatalf("after its end: %v, %s", err, w.names())
+		}
+	}
+	endOld()
+	if looks() < 100 || missing() > 0 {
+		t.Errorf("commander.exe was missing in %d of %d looks", missing(), looks())
+	}
+}
+
+func TestASwapUndoneWhileTheOldProgramRuns(t *testing.T) {
+	w := newDisk(t)
+	w.program(exeName, "")
+	running(t, w.at(exeName), "stays")
+	w.put(exeName+".new-6", "new")
+	in, err := Hold(w.at(exeName+".new-6"), newSum)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in.Close()
+	if err := w.disk.Swap(Journal{Old: exeName + ".old-5", New: exeName + ".new-6", NewSum: newSum}, in); err == nil {
+		t.Fatal("a closed file was put in place")
+	}
+	if w.exists(exeName+".old-5") || w.exists(exeName+".new-6") || !w.exists(exeName) || !w.disk.IsClean() {
+		t.Errorf("there is %s", w.names())
+	}
+}
+
+func TestNobodyChangesAHeldFile(t *testing.T) {
+	w := newDisk(t)
+	w.put("a", "new")
+	h, err := Hold(w.at("a"), newSum)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close()
+	w.put("b", "evil")
+	for what, try := range map[string]func() error{
+		"write":             func() error { return os.WriteFile(w.at("a"), []byte("evil"), 0o644) },
+		"rename":            func() error { return os.Rename(w.at("a"), w.at("c")) },
+		"delete":            func() error { return os.Remove(w.at("a")) },
+		"replace":           func() error { return os.Rename(w.at("b"), w.at("a")) },
+		"rename the folder": func() error { return os.Rename(w.dir, w.dir+"x") },
+	} {
+		if err := try(); err == nil {
+			t.Errorf("%s works", what)
+		}
+	}
+}
+
+func TestAReadOnlyProgramIsReplacedToo(t *testing.T) {
+	w := newDisk(t)
+	w.put(exeName+".new-6", "new")
+	if err := os.Chmod(w.at(exeName), 0o444); err != nil {
+		t.Fatal(err)
+	}
+	in, err := Hold(w.at(exeName+".new-6"), newSum)
+	if err == nil {
+		err = w.disk.Swap(Journal{Old: exeName + ".old-5", New: exeName + ".new-6", NewSum: newSum}, in)
+	}
+	w.disk.LetGo()
+	if err != nil || w.text(exeName) != "new" {
+		t.Fatalf("%v, and commander.exe holds %q", err, w.text(exeName))
+	}
+	w.run(Start)
+	w.run(Ready)
+	w.run(Start)
+	w.check(true)
+}
+
+func TestAWayBackThatFailsLeavesTheNewProgramOnTrial(t *testing.T) {
+	w := newDisk(t)
+	w.put(exeName, "new")
+	w.put(exeName+".old-5", "old")
+	w.journal(Tried)
+	name, err := windows.UTF16PtrFromString(w.at(exeName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := windows.CreateFile(name, windows.GENERIC_READ, windows.FILE_SHARE_READ, nil, windows.OPEN_EXISTING, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, then, err := w.disk.Run(Start, Left{}); then != OnTrial || err == nil {
+		t.Errorf("then %s, %v", then, err)
+	}
+	windows.CloseHandle(h)
+	w.disk.LetGo()
+	if w.text(exeName) != "new" || w.text(exeName+".old-5") != "old" {
+		t.Errorf("there is %s", w.names())
+	}
+	if _, then, err := w.disk.Run(Start, Left{}); then != StartOld || err != nil {
+		t.Errorf("the next start: then %s, %v", then, err)
+	}
+	w.disk.LetGo()
+	if _, _, err := w.disk.Run(Start, Left{}); err != nil {
+		t.Error(err)
+	}
+	w.check(false)
+}
+
+func TestALinkIsNoFileOfOurs(t *testing.T) {
+	w := newDisk(t)
+	target := t.TempDir()
+	if out, err := exec.Command("cmd", "/c", "mklink", "/J", w.at(exeName+".update"), target).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	if err := w.disk.CheckRoom(); !errors.Is(err, ErrInTheWay) {
+		t.Errorf("CheckRoom = %v", err)
+	}
+	if _, err := Hold(w.at(exeName+".update"), oldSum); !IsOther(err) {
+		t.Errorf("Hold = %v", err)
+	}
+}
+
+func TestTheLockEndsWithTheProgramThatHasIt(t *testing.T) {
+	dir := t.TempDir()
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	end := running(t, self, "lock", dir)
+	if release, err := Lock(dir, 0); release != nil || !errors.Is(err, ErrLocked) {
+		t.Errorf("a second lock: %v", err)
+	}
+	time.AfterFunc(100*time.Millisecond, end)
+	release, err := Lock(dir, 10*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := release(); err != nil {
+		t.Error(err)
+	}
+	if left, _ := filepath.Glob(filepath.Join(dir, "*")); len(left) > 0 {
+		t.Errorf("%q stay", left)
+	}
+	if _, err := Lock(filepath.Join(dir, "gone"), 0); err == nil {
+		t.Error("a lock in a folder that isn't there")
+	}
+}
