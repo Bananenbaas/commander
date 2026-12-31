@@ -84,10 +84,11 @@ fn the_program_keeps_to_the_cases() {
             if let Some(what) = step["happens"].as_str() {
                 pc.happens(what);
             } else if step["go"].is_object() {
+                go.say(step["go"].to_string().as_bytes());
                 if step["go"]["call"] == "devices_changed" {
+                    go.waits_until_all_is_read();
                     *pc.now.lock().unwrap() += LISTS_APART;
                 }
-                go.say(step["go"].to_string().as_bytes());
             } else if step["go_text"].is_array() {
                 go.say(&file::bytes(&step["go_text"]));
             } else {

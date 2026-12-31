@@ -102,9 +102,6 @@ impl Bench {
             "ping" | "stop" => 1000,
             _ => 5000,
         };
-        if name == "devices_changed" {
-            self.passes(LISTS_APART);
-        }
         self.last += 1;
         let mut line = json!({"id": self.last, "call": name, "within": within, "args": args});
         if let Some((unit, r#gen)) = of {
@@ -112,6 +109,10 @@ impl Bench {
             line["gen"] = json!(r#gen);
         }
         self.go.say(line.to_string().as_bytes());
+        if name == "devices_changed" {
+            self.go.waits_until_all_is_read();
+            self.passes(LISTS_APART);
+        }
         self.last
     }
 

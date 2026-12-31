@@ -5,8 +5,10 @@
 pub mod bench;
 pub mod toy;
 
+use std::cell::RefCell;
+use std::collections::VecDeque;
 use std::io::{PipeReader, PipeWriter, Write, pipe};
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -19,6 +21,7 @@ use wire::{Line, Lines};
 
 pub const LONG: Duration = Duration::from_secs(10);
 pub const TICK: Duration = Duration::from_millis(2);
+const LAST_PING: usize = 1 << 52;
 
 pub const HELLO: &str = r#"{"id":1,"call":"hello","within":15000,"args":{"protocol":1,"log":"info","families":["razer"]}}"#;
 pub const STOP: &str = r#"{"id":3,"call":"stop","within":1000,"args":{"why":"quit"}}"#;
@@ -30,6 +33,7 @@ pub fn ping(id: usize) -> String {
 pub struct Go {
     to: Option<PipeWriter>,
     from: Receiver<Value>,
+    kept: RefCell<VecDeque<Value>>,
     ended: Receiver<Ended>,
 }
 
@@ -40,6 +44,7 @@ impl Go {
         Self {
             to: Some(to),
             from: values(from),
+            kept: RefCell::default(),
             ended: ended(move || run(program, input, output)),
         }
     }
@@ -49,21 +54,39 @@ impl Go {
         let _ = to.write_all(line).and_then(|()| to.write_all(b"\n"));
     }
 
+    pub fn waits_until_all_is_read(&mut self) {
+        self.say(ping(LAST_PING).as_bytes());
+        let mut before = VecDeque::new();
+        loop {
+            let line = self.hears();
+            if line["id"] == LAST_PING {
+                break;
+            }
+            before.push_back(line);
+        }
+        self.kept = RefCell::new(before);
+    }
+
+    fn next(&self, wait: Duration) -> Result<Value, RecvTimeoutError> {
+        let kept = self.kept.borrow_mut().pop_front();
+        kept.map_or_else(|| self.from.recv_timeout(wait), Ok)
+    }
+
     pub fn hears(&self) -> Value {
-        self.from.recv_timeout(LONG).unwrap()
+        self.next(LONG).unwrap()
     }
 
     pub fn hears_within(&self, wait: Duration) -> Option<Value> {
-        self.from.recv_timeout(wait).ok()
+        self.next(wait).ok()
     }
 
     pub fn hears_nothing_more(&self) {
-        let more = self.from.recv_timeout(LONG);
+        let more = self.next(LONG);
         assert!(more.is_err(), "{more:?}");
     }
 
     pub fn only_lets_go(&self) {
-        while let Ok(line) = self.from.recv_timeout(LONG) {
+        while let Ok(line) = self.next(LONG) {
             let state = &line["data"]["state"];
             assert!(state == "stopping" || state == "closed", "{line}");
         }
