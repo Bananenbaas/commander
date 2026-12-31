@@ -515,6 +515,37 @@ fn a_firmware_of_the_wrong_size_unlocks_nothing() {
 }
 
 #[test]
+fn a_polling_rate_of_another_size_is_only_shown_and_decides_nothing() {
+    for (size, good) in [(0, false), (1, true), (2, true), (3, false)] {
+        for (firmware, writes) in [([1, 3], true), ([1, 5], false)] {
+            let keyboard = keyboard(firmware);
+            keyboard.answers(move |question| {
+                if question[7..9] != [0x00, 0xc0] {
+                    return answered(question, firmware);
+                }
+                let mut other = question.to_vec();
+                other[6] = size;
+                answer(&other, 2, &[])
+            });
+            let mut session = open(&keyboard, KEYBOARD);
+            let ended = if good {
+                Ok(())
+            } else {
+                Err(Trouble::Answer(Wrong::Size))
+            };
+            assert_eq!(session.information(), ended, "{size}");
+            let nothing_known = Reading::PollingRate {
+                code: 0,
+                hertz: None,
+            };
+            let rate = (Question::FinePollingRate, Ok(nothing_known));
+            assert_eq!(session.answers().contains(&rate), good, "{size}");
+            assert_eq!(matches!(session.unlock(), May::Write(_)), writes);
+        }
+    }
+}
+
+#[test]
 fn a_device_that_says_it_timed_out_is_asked_nothing_more() {
     for (status, why) in [(4, Wrong::TimedOut), (3, Wrong::Failed)] {
         for at in 0..4 {
