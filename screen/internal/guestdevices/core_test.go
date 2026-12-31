@@ -486,12 +486,20 @@ func TestAProgramThatIsOffTriesAgainForThreeReasons(t *testing.T) {
 	}
 	p := broken()
 	p.changes(keyboard)
-	p.changes()
 	p.turns(true, keyboardID)
 	p.turns(false, keyboardID)
-	p.want("nothing new", "look", "look", "look", "take razer-keyboard", "look")
+	p.want("nothing new", "look", "look")
 	p.turns(true, keyboardID)
 	p.want("turned on", "again")
+
+	p = broken()
+	p.changes()
+	p.turns(false, keyboardID)
+	p.turns(true, keyboardID)
+	p.happens(fileThere{})
+	p.want("nothing is plugged in", "look", "take razer-keyboard", "look", "done")
+	p.changes(keyboard)
+	p.want("and now it is", "look", "again", "look")
 
 	p = broken()
 	p.changes(keyboard, mouse)
@@ -513,10 +521,12 @@ func TestWhoIsLostWhenTheProgramIsOff(t *testing.T) {
 	p.sees(keyboard)
 	p.dies(guest.CauseRefused, true)
 	p.want("a device of one of the makers is there", "look", "start", "lose razer-keyboard 3")
-	p.changes()
+	p.happens(pluggedChanged{})
+	p.passes(changeWait)
 	p.happens(fileThere{})
+	p.sees()
 	p.dies(guest.CauseRefused, true)
-	p.want("and now of none", "look", "take razer-keyboard", "look", "again", "done")
+	p.want("and now of none", "look", "again", "take razer-keyboard", "done")
 }
 
 func TestADeviceThatIsUnpluggedIsNotLost(t *testing.T) {

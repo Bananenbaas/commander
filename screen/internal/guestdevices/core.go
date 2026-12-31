@@ -243,7 +243,7 @@ func (c *core) switches(on map[string]bool) {
 }
 
 func (c *core) triesAgain() {
-	if c.off && c.asked {
+	if c.off && c.asked && c.needs() != "" {
 		c.off = false
 		c.do(again{})
 	}

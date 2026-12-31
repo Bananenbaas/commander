@@ -52,7 +52,7 @@ isn't missed either: `Missing` is empty and `NeedsFile` says no until something 
 | A look that fails | what was plugged in stays, and one unknown device comes with it that can be of any maker. It starts the program once, and while looks fail it keeps the program running for every device that is on. A needless process is better than a device that is plugged in and stays dark. The first look that works takes the unknown device away |
 | Not needed anymore, such as after the last one is unplugged | it stops after a whole minute, because a cable can move. The log says so only then, as it says that the program is needed only at a start: so its last line is true |
 | Needed again during a stop | it starts when the old one has ended |
-| Off, because it ended too often or can't be started | only something from outside makes it try again: a USB device that wasn't there before, a device that is turned on in Settings, or the file that was fetched |
+| Off, because it ended too often or can't be started | only something from outside makes it try again: a USB device that wasn't there before, a device that is turned on in Settings, or the file that was fetched. Nothing does while it isn't needed |
 
 ## Which device is which
 

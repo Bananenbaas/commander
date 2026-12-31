@@ -172,6 +172,9 @@ func (w *world) judgeDeed(d deed) {
 		if !j.mayTryAgain || !j.off || !j.asked {
 			w.finds("another try, and nothing from outside asked for it")
 		}
+		if !w.isWanted() {
+			w.finds("another try for nothing")
+		}
 		w.judgeStart()
 		j.off = false
 	case end:
