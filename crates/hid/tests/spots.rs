@@ -64,34 +64,69 @@ fn two_receivers_with_one_number_are_two_spots_and_each_opens_its_own() {
     assert_eq!([both[0].open_handles(), both[1].open_handles()], [1, 0]);
     let second = open(&leases[1], spots[1].clone()).unwrap();
     assert_eq!([both[0].open_handles(), both[1].open_handles()], [1, 1]);
-    drop((first, second));
+    drop((first, second, leases));
     let alike = devices.lease(DEVICE).unwrap();
     assert_eq!(open(&alike, DEVICE).err(), Some(NotOpened::TwoAlike));
 }
 
-#[test]
-fn each_slot_and_the_number_alone_are_taken_apart_from_each_other() {
-    let (_, computer) = two();
-    let devices = computer.devices();
-    let spots = [
+fn all_spots(computer: &Computer) -> [Spot; 3] {
+    [
         Spot::from(DEVICE),
-        behind(&computer, 0, 1),
-        behind(&computer, 0, 2),
-        behind(&computer, 1, 1),
-    ];
-    let mut leases = Vec::new();
-    for spot in &spots {
-        assert!(!devices.is_taken(spot.clone()));
-        leases.push(devices.lease(spot.clone()).unwrap());
-        assert_eq!(leases.last().unwrap().spot(), spot);
-        assert!(devices.is_taken(spot.clone()));
-        assert_eq!(devices.lease(spot.clone()).err(), Some(Taken));
-    }
-    drop(leases.remove(1));
-    let taken = spots.map(|spot| devices.is_taken(spot));
-    assert_eq!(taken, [true, false, true, true]);
+        behind(computer, 0, 1),
+        behind(computer, 0, 2),
+    ]
 }
 
+#[test]
+fn one_receiver_has_one_owner_by_whatever_spot_it_is_taken() {
+    let one = receiver();
+    let computer = Computer::new(std::slice::from_ref(&one));
+    let devices = computer.devices();
+    let spots = all_spots(&computer);
+    for ours in &spots {
+        let lease = devices.lease(ours.clone()).unwrap();
+        assert_eq!(lease.spot(), ours);
+        let _port = open(&lease, ours.clone()).unwrap();
+        for other in &spots {
+            assert!(devices.is_taken(other.clone()), "{ours:?} {other:?}");
+            assert_eq!(devices.lease(other.clone()).err(), Some(Taken));
+        }
+        assert_eq!(one.open_handles(), 1);
+    }
+    assert!(!spots.iter().any(|spot| devices.is_taken(spot.clone())));
+}
+
+#[test]
+fn a_receiver_that_never_closed_stays_taken_by_whatever_spot() {
+    let one = receiver();
+    let computer = Computer::new(std::slice::from_ref(&one));
+    let (devices, spots) = (computer.devices(), all_spots(&computer));
+    one.fails_to_close();
+    let lease = devices.lease(spots[1].clone()).unwrap();
+    drop(open(&lease, spots[1].clone()).unwrap());
+    drop(lease);
+    for spot in spots {
+        assert!(devices.is_taken(spot.clone()), "{spot:?}");
+        assert_eq!(devices.lease(spot).err(), Some(Taken));
+    }
+    assert_eq!(one.open_handles(), 1);
+}
+
+#[test]
+fn another_receiver_is_free_while_the_number_alone_takes_both() {
+    let (_, computer) = two();
+    let devices = computer.devices();
+    let (one, other) = (behind(&computer, 0, 1), behind(&computer, 1, 1));
+    let first = devices.lease(one.clone()).unwrap();
+    assert!(!devices.is_taken(other.clone()));
+    let second = devices.lease(other.clone()).unwrap();
+    drop(first);
+    assert!(!devices.is_taken(one.clone()));
+    assert_eq!(devices.lease(DEVICE).err(), Some(Taken));
+    drop(second);
+    let _both = devices.lease(DEVICE).unwrap();
+    assert!(devices.is_taken(one) && devices.is_taken(other));
+}
 #[test]
 fn a_receiver_whose_body_nobody_can_tell_has_no_spot() {
     let (_, computer) = two();

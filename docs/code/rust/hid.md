@@ -83,8 +83,12 @@ the receiver, and the slot, and `Spot::behind` makes it:
 - A receiver whose `body` the system can't tell gets no spot, so it is left out.
 - The maker's rule gets the slot. `Forms` has nothing open for one, and Logitech only for slot 1.
 
-`hid` doesn't know which numbers are receivers. It doesn't stop anybody from taking two slots, or a
-slot and the number alone, of one receiver. No program makes a spot behind a receiver yet. For
+One receiver has one lease, whatever its spot. While a slot of it is taken, its other slots and the
+number alone are too. The number alone takes every receiver with that number. Two leases would be
+two open handles, and each would hear the answers to the other. If two slots of one receiver ever
+have to work at the same time, they need one handle that they share, and that isn't there.
+
+`hid` doesn't know which numbers are receivers. No program makes a spot behind a receiver yet. For
 `devices` every spot is a number, so nothing changes there.
 
 Two devices with the same number and without a slot are refused, and `TwoAlike`
@@ -107,7 +111,7 @@ for good.
 
 The lease comes back when it is dropped and the handle under it is closed. A
 handle that can't be closed keeps the device, and the name with it, until the
-process ends.
+process ends. For a slot that is the whole receiver.
 
 The name counts for one signed-in user. Two people signed in to one PC can each
 run a program with the same devices. That is known and stays so.

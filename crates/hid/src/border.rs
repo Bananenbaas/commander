@@ -161,6 +161,11 @@ impl Spot {
         self.behind.as_ref().map(|(_, slot)| *slot)
     }
 
+    pub(crate) fn shares_a_device_with(&self, other: &Self) -> bool {
+        let bodies = self.behind.as_ref().zip(other.behind.as_ref());
+        self.usb == other.usb && bodies.is_none_or(|((ours, _), (theirs, _))| ours == theirs)
+    }
+
     pub(crate) fn has(&self, one: &Listed) -> bool {
         let body = self.behind.as_ref().map(|(body, _)| body);
         one.usb == self.usb && (body.is_none() || body == one.body.as_ref())

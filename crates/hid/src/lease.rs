@@ -94,13 +94,13 @@ impl Devices {
 
     pub fn is_taken(&self, spot: impl Into<Spot>) -> bool {
         let taken = self.taken.lock().unwrap_or_else(PoisonError::into_inner);
-        taken.contains(&spot.into())
+        has_a_part_of(&taken, &spot.into())
     }
 
     pub fn lease(&self, spot: impl Into<Spot>) -> Result<Lease, Taken> {
         let spot = spot.into();
         let mut taken = self.taken.lock().unwrap_or_else(PoisonError::into_inner);
-        if taken.contains(&spot) {
+        if has_a_part_of(&taken, &spot) {
             return Err(Taken);
         }
         taken.push(spot.clone());
@@ -118,6 +118,10 @@ impl Devices {
             }),
         })
     }
+}
+
+fn has_a_part_of(taken: &[Spot], spot: &Spot) -> bool {
+    taken.iter().any(|one| one.shares_a_device_with(spot))
 }
 
 impl Drop for Owner {
