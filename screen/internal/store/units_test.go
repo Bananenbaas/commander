@@ -117,12 +117,13 @@ func TestSaveUnitLightingOfAController(t *testing.T) {
 			t.Errorf("%s: the file has\n%s\nwant\n%s", what, got, want)
 		}
 	}
+	part, _ := hub.Lighting()
+	two := part.Looks(layout.UnitFile{Zones: []layout.UnitLight{wave}})[0]
 	one := lit("one", "#112233")
-	saves("a channel that wasn't there yet", []layout.UnitLight{one}, []layout.UnitLight{one, wave, four})
-	one = lit("one", "#445566")
-	saves("that one again", []layout.UnitLight{one}, []layout.UnitLight{one, wave, four})
+	saves("a channel that wasn't there yet", []layout.UnitLight{one, two}, []layout.UnitLight{one, wave, four})
 	three := dark("three")
-	saves("another one", []layout.UnitLight{three}, []layout.UnitLight{three, one, wave, four})
+	saves("another one", []layout.UnitLight{one, two, three}, []layout.UnitLight{one, wave, three, four})
+	saves("one that isn't set anymore", []layout.UnitLight{one, three}, []layout.UnitLight{one, three, four})
 	before := snapshot(t, dir)
 	for name, looks := range map[string][]layout.UnitLight{"nothing": {}, "one that can't be set": {one, dark("four")}} {
 		if res, err := SaveUnitLighting(dir, hub, "sc.toml", looks); err == nil || res.Written {

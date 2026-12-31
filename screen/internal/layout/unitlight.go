@@ -183,10 +183,14 @@ func (p UnitPart) Sent(looks []UnitLight) []UnitLight {
 	return out
 }
 
+func (p UnitPart) CanSet(id string) bool {
+	return slices.ContainsFunc(p.Zones, func(z UnitZone) bool { return z.ID == id && !z.Untried })
+}
+
 func (p UnitPart) CheckLooks(looks []UnitLight) error {
 	seen := map[string]bool{}
 	for _, l := range looks {
-		if !slices.ContainsFunc(p.Zones, func(z UnitZone) bool { return z.ID == l.ID && !z.Untried }) {
+		if !p.CanSet(l.ID) {
 			return fmt.Errorf("unknown zone %.80q", l.ID)
 		}
 		if seen[l.ID] {

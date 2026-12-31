@@ -30,7 +30,7 @@
 - A deleted game profile keeps a copy of the device's `settings.toml` beside its lighting. `LoadKept` writes it only when the device's folder has none, so that the folder counts again at once and the next delete finds the lighting.
 - `LoadKept` puts back every lighting file of the kept copy, also for a device that is off or whose folder is gone, because the kept copy is removed at the end. A damaged one refuses the load, and the kept copy stays.
 - A file that is in the way at a load counts only for a device of which the kept copy has a file too.
-- `SaveUnitLighting` keeps an entry of the file as it is when the save says what `UnitPart.Looks` made of it, so an unknown effect survives a save of another zone. A zone that the save doesn't name keeps its entry too, such as a channel of a lighting controller. It writes the device's `settings.toml` first when that is missing.
+- `SaveUnitLighting` keeps an entry of the file as it is when the save says what `UnitPart.Looks` made of it, so an unknown effect survives a save of another zone. A zone that the device doesn't have or that is `untried` keeps its entry too. A channel of a lighting controller that the save leaves out loses its entry: it isn't set anymore. It writes the device's `settings.toml` first when that is missing.
 - `RememberUnit` writes only when something changed, and makes no folder for a device without a page.
 
 ## Names of new files

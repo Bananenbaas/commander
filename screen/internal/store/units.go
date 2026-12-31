@@ -131,7 +131,7 @@ func withLooks(part layout.UnitPart, f layout.UnitFile, looks []layout.UnitLight
 		out.Zones = append(out.Zones, next)
 	}
 	for _, l := range f.Zones {
-		if at(looks, l.ID) < 0 {
+		if !part.CanSet(l.ID) {
 			out.Zones = append(out.Zones, l)
 		}
 	}
