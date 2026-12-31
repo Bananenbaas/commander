@@ -261,7 +261,11 @@
       drawing = stage.drawing;
       box.appendChild(stage.node);
       if (light) {
-        box.appendChild(strip(el, el("span", "label-caps", ALL_PARTS), controls.removeButton()));
+        var all = el("span", "label-caps", ALL_PARTS);
+        var remove = controls.removeButton();
+        all.id = id + "-all-parts";
+        remove.setAttribute("aria-describedby", all.id);
+        box.appendChild(strip(el, all, remove));
       }
       return box;
     }
@@ -309,9 +313,12 @@
       window.CommanderCommon.profileChips(chips, el, id, list, pg.game, device().connected && unit().active, names.inSentence(id), profile);
       window.CommanderCommon.replaceKeeping(node, (error ? [api.folderBanner(error)] : []).concat(chips, tabs, panel));
       tabs.setAttribute("aria-label", names.bare(id));
-      status.textContent = pg.error || pg.note;
+      var line = pg.error || pg.note;
       status.classList.toggle("error", !!pg.error);
-      status.hidden = !status.textContent;
+      status.hidden = !line;
+      if (line !== status.textContent) {
+        status.textContent = line;
+      }
       stopDrawing();
       window.CommanderCommon.replaceKeeping(panel, parts());
       if (drawing) {

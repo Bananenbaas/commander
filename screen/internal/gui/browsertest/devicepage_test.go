@@ -202,6 +202,13 @@ func (p *page) named(selector string) string {
 	return out
 }
 
+func (p *page) described(selector string) string {
+	p.t.Helper()
+	var out string
+	p.js(`(function (id) { return id ? document.getElementById(id).textContent : ""; }(document.querySelector(`+text(p.t, selector)+`).getAttribute("aria-describedby")))`, &out)
+	return out
+}
+
 func TestDevicePageSaves(t *testing.T) {
 	start := looks{"logo": shade("color", "#FF9A3D", 80), "wheel": shade("color", "#3DDC84", 100), "strip": shade("off", "#FF3D9A", 40)}
 	changed := func(zone string, l lightLook) looks {
@@ -279,6 +286,27 @@ func TestDevicePageNotes(t *testing.T) {
 			same(t, "the note", p.say(deviceNote), c.note)
 		}
 		p.bar("in the end", "")
+	})
+	t.Run("told to a screen reader once", func(t *testing.T) {
+		p := devicePage(t, screen{}, aMouse(nil))
+		writes := func() (n int) {
+			p.js("window.noteWrites", &n)
+			return n
+		}
+		p.js(`window.noteWrites = 0, new MutationObserver(function (all) { window.noteWrites += all.length; }).observe(document.querySelector("`+deviceNote+`[aria-live]"), { subtree: true, childList: true, characterData: true }), 0`, nil)
+		p.nudge(ofMouse("brightness"))
+		p.forward(time.Second)
+		clicking(saveButton)(p)
+		same(t, "the note", p.say(deviceNote), "Saved to the Basilisk V3.")
+		same(t, "the writes of a save", writes(), 1)
+		clicking(ofMouse("zone:wheel"))(p)
+		same(t, "the writes after another part", writes(), 1)
+		p.changeState(`s.devices.find(d => d.id === "` + basilisk + `").battery = "80%"`)
+		same(t, "the writes after another state", writes(), 1)
+		same(t, "the note that stays", p.say(deviceNote), "Saved to the Basilisk V3.")
+		p.nudge(ofMouse("brightness"))
+		p.forward(time.Second)
+		same(t, "the note after a change", p.say(deviceNote), "")
 	})
 	t.Run("once it's connected", func(t *testing.T) {
 		p := devicePage(t, screen{}, aMouse(object{"connected": false}))
@@ -488,6 +516,7 @@ func TestDevicePageKeyboardUse(t *testing.T) {
 		same(t, "the stops", stops(p), append(games, "zone:logo", "zone:wheel", "zone:strip", "remove", "effect:color", "effect:off", "color", "brightness"))
 		same(t, "the name of the effects", p.named("#main .ltiles"), "Logo Effect")
 		same(t, "the name of the slider", p.named(ofMouse("brightness")), "Brightness")
+		same(t, "what goes with Remove lighting", p.described(ofMouse("remove")), "All parts")
 		for _, key := range []string{"zone:wheel", "effect:off", "effect:color", "game:" + music} {
 			p.setFocus(ofMouse(key))
 			p.press("Enter", 0)
@@ -510,5 +539,6 @@ func TestDevicePageKeyboardUse(t *testing.T) {
 		same(t, "the stops", stops(p), append(games, "brightness", "effect:color", "effect:off", "remove", "color"))
 		same(t, "the name of the effects", p.named("#main .ltiles"), "Effect")
 		same(t, "the name of the slider", p.named(ofKeyboard("brightness")), "Brightness")
+		same(t, "what goes with Remove lighting", p.described(ofKeyboard("remove")), "")
 	})
 }
