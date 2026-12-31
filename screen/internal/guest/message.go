@@ -217,7 +217,7 @@ type Event struct {
 	Use
 	N    Count
 	Data any
-	run  runNo
+	Run  int
 }
 
 const (
@@ -230,7 +230,7 @@ type Place struct {
 	Unit Unit
 }
 
-func (e Event) Place() Place { return Place{int(e.run), e.Unit} }
+func (e Event) Place() Place { return Place{e.Run, e.Unit} }
 
 type refused struct {
 	id      Count

@@ -11,6 +11,26 @@ device by name. `makers.go` has the USB vendors and the names of the families.
 - `hear.go`: one status of the program to one `unit.Status`. `take.go`: a found device to a
   `layout.Unit`, and lighting to settings.
 
+- `devices.go`, `shell.go`: what `cmd/commander` calls, and the one goroutine that owns the core.
+  `link.go`: a `unit.Link` on a device of the program.
+
+`New` starts nothing. Without a file (`Options.Program` says no) every function does nothing, and
+there is no look, process, or request.
+
+## Who owns what
+
+- **One goroutine owns the core**, and it alone calls `unit.Devices` and starts the program. What happens
+  comes in through a list, and adding to it never waits. It can be called from anywhere, also from
+  `Registry.OnSwitch`, which runs on that goroutine during `Registry.Add`.
+- None of what it does waits for the program. It can take the time of one small file, in `Remember`.
+- **A look at USB and an end run on goroutines of their own.** They only report back.
+- **`Stop` and `Pause` don't wait for that goroutine**, which can be busy with a slow disk. They bar the start first
+  (`gate`), and then ask `guest` themselves. So nothing starts behind them. After a `Pause` it ends the
+  program too, and starts it after `Resume` only once that end is there.
+- `Sleep` and `Wake` go straight to `guest`, because Windows waits about 2 s. `Sleep` takes at most 1.5 s.
+- A status goes straight from `guest` to the unit, and settings straight from the unit's loop. So no
+  device waits for another one.
+
 ## When the program runs
 
 It is needed when one of these is true:
@@ -57,3 +77,17 @@ both when a rule changes. The test names the seed when it fails:
 COMMANDER_SEARCH_SEED=<seed> go test -count=1 -run NoOrder ./internal/guestdevices
 COMMANDER_SEARCH_TIME=1m go test -count=1 -v -run NoOrder ./internal/guestdevices
 ```
+
+`TestAWholeLifeInAnyOrder` does the same for all of it together: that goroutine, the links, the real `unit` and
+`module.Registry`, and a pretend program that dies, hangs, and refuses to end. Its rules:
+
+- a device never gets the color of another device, and at rest it has the one of the active game profile;
+- a device that only reads gets nothing;
+- a page never shows ready for a device that isn't;
+- a stop ends within its time, and nothing starts after it;
+- no call from Commander waits, except the ones that say how long.
+
+## The tests with the program from Rust
+
+`COMMANDER_PRETEND_EXE` with the path of the example `pretend` runs `real_test.go`. It refuses a file whose name
+doesn't start with `pretend`. **Never give it the real `commander-devices`**, which would open the devices of this PC.

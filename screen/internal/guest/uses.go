@@ -221,7 +221,7 @@ func (c *core) event(e Event) {
 		c.run.writes.isBack(e.Use)
 	}
 	c.tellsUse(e)
-	e.run = c.run.n
+	e.Run = int(c.run.n)
 	c.do(tellEvent{e})
 }
 

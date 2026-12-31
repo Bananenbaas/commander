@@ -34,6 +34,7 @@ type world struct {
 	on       map[string]bool
 	rows     map[string]bool
 	switches bool
+	asked    []string
 
 	looks   int
 	ends    int

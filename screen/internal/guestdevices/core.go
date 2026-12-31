@@ -350,7 +350,7 @@ func (c *core) ends() {
 
 func (c *core) needs() string {
 	for _, id := range slices.Sorted(maps.Keys(c.devices)) {
-		if c.devices[id].on {
+		if d := c.devices[id]; d.on || !d.isKnown {
 			return id + " is on"
 		}
 	}

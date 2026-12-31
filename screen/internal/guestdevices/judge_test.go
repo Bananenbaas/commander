@@ -159,6 +159,11 @@ func (w *world) judgeDeed(d deed) {
 }
 
 func (w *world) isWanted() bool {
+	for _, d := range w.asked {
+		if _, isKnown := w.j.on[d]; !isKnown {
+			return true
+		}
+	}
 	return slices.Contains(slices.Collect(maps.Values(w.j.on)), true) || slices.Contains(slices.Collect(maps.Values(w.j.numbers)), false)
 }
 
@@ -177,6 +182,7 @@ func (w *world) judgePut(d put) {
 		w.finds("%s has two links, %+v and %+v", d.unit.ID, at, d.at)
 	}
 	j.links[d.unit.ID] = d.at
+	w.asked = append(w.asked, d.unit.ID)
 }
 
 func (w *world) judgeAfter() {
