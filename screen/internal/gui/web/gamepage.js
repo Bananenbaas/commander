@@ -100,7 +100,7 @@
     function start() {
       if (window.CommanderGames) {
         game = window.CommanderGames.create({
-          call: o.call, save: o.save, el: el, plainError: o.plainError, onDirtyChange: o.onDirtyChange,
+          call: o.call, save: o.save, el: el, plainError: o.plainError, onDirtyChange: o.onDirtyChange, onlyReads: o.onlyReads,
           onSaved: gameSaved, onCopied: gameCopied, onCopyFailed: copyFailed, onDeleted: gameDeleted, openProfile: o.openProfile,
           whenSaved: o.whenSaved, listed: o.listed, names: o.names, devices: o.devices,
           // Desktop's name as the sidebar shows it, for its page's heading.

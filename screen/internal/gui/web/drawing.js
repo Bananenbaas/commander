@@ -130,6 +130,9 @@
         if (!again && key.startsWith("nav:")) {
           again = nav.querySelector('[data-key="nav:' + CSS.escape(o.beside(key.slice(4))) + '"]');
         }
+        if (!again && document.activeElement === document.body && o.onlyReads(o.page())) {
+          again = nav.querySelector('[data-key="nav:' + CSS.escape(o.page()) + '"]');
+        }
         if (again) {
           again.focus({ preventScroll: !/^(installPlugin|removePlugin):/.test(key) || key === again.getAttribute("data-key") });
         }

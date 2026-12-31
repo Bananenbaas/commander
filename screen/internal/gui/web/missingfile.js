@@ -33,7 +33,7 @@
       b.appendChild(o.icon());
       b.addEventListener("click", function () {
         if (!isBusy) {
-          fetchFile(id);
+          fetchFile();
         }
       });
       return b;
@@ -68,15 +68,11 @@
       Object.keys(shown).forEach(notice);
     }
 
-    function fetchFile(id) {
+    function fetchFile() {
       now(true, "");
       o.call("fetchFile").then(function () {
-        var had = o.str(document.activeElement.getAttribute("data-key")) === id + ":fetchFile";
         return o.readState().then(function () {
           now(false, "");
-          if (had && document.activeElement === document.body) {
-            document.querySelector('[data-key="nav:' + CSS.escape(id) + '"]').focus({ preventScroll: true });
-          }
         });
       }, function (err) {
         now(false, o.oneSentence(o.plainText(err)));

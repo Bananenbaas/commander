@@ -45,7 +45,7 @@ func TestTheNamesInWhatEachDeviceDoes(t *testing.T) {
 		if c.mouse != "" {
 			mouse["name"] = c.mouse
 		}
-		setup := unitSetup(aMouse(mouse), aKeyboard(nil))
+		setup := unitSetup(aMouse(mouse), aKeyboard(nil), aReader(nil))
 		setup["gameProfile"] = object{"lighting": []object{{"id": basilisk, "uses": "own"}, {"id": blackwidow, "uses": "desktop-none"}}}
 		p := open(t, screen{width: c.width, height: 940, theme: c.theme, setup: setup})
 		p.visitTab("game:"+music, "")
@@ -53,7 +53,7 @@ func TestTheNamesInWhatEachDeviceDoes(t *testing.T) {
 		p.noFaintColors(c.theme)
 		left, name, card := p.textEdges()
 		for _, x := range left {
-			if len(left) < 4 || x != left[0] {
+			if len(left) != 6 || x != left[0] {
 				t.Fatalf("the texts start at %v", left)
 			}
 		}

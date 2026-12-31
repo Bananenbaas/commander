@@ -67,6 +67,14 @@
     (next || node.querySelector('[role="tab"][aria-selected="true"]')).focus({ preventScroll: true });
   }
 
+  function replaceOnHelp(node, nodes, focus, key, start) {
+    window.CommanderCommon.replaceKeeping(node, nodes);
+    var help = node.querySelector(".bhelp > button");
+    if (help && key && key.startsWith(start) && focus !== document.activeElement) {
+      help.focus({ preventScroll: true });
+    }
+  }
+
   function strip(el, name, control) {
     var out = el("div", "lstrip");
     out.append(name, control);
@@ -344,7 +352,7 @@
       if (unit().readOnly) {
         stopDrawing();
         window.CommanderCommon.replaceKeeping(node, top.concat(bare));
-        window.CommanderCommon.replaceKeeping(bare, readParts());
+        replaceOnHelp(bare, readParts(), focus, key, id + ":help:");
         return;
       }
       window.CommanderCommon.profileChips(chips, el, id, list, pg.game, device().connected && unit().active, names.inSentence(id), profile);
@@ -381,7 +389,7 @@
       function has(game) {
         return list.some(function (g) { return g.id === game; });
       }
-      if (!has(pg.game) && !pg.draft) {
+      if (!unit().readOnly && !has(pg.game) && !pg.draft) {
         pg.game = has(unit().active) ? unit().active : "desktop";
       }
       renewNote();

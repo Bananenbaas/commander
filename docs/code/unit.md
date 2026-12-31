@@ -33,8 +33,8 @@ name is in this code, and nothing in `cmd/commander` makes a `unit.Devices` yet.
   keyboard and mouse. Another form gets no row, no page, and no new file, and the log says
   so.
 - A device with access `read` (`Unit.ReadOnly`) is used like any other, so its status and
-  what was read from it come in. It gets no `Apply`, follows no game profile, and isn't in
-  what each device does on a game profile's page.
+  what was read from it come in. It gets no `Apply` and follows no game profile, so its row
+  in "What each device does" on a game profile's page says "Not affected".
 - `wireless` only changes the kind in the line under the heading: "wireless mouse".
 - `software_stays` says that the maker's program keeps running in the system tray after its
   window is closed, and that its icon there has a menu with Exit. Only then the notice of a

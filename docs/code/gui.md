@@ -27,7 +27,7 @@ What the scripts of the window need you to know. Scripts without a section here 
 
 - `renderMain` puts the open page in the window. Around it come the line of a window without an answer, that of a copy that failed, the line after a save, and the save bar.
 - The save bar is drawn once the page is in the window, because Undo looks at which page of buttons shows. After that the pages end their recordings and questions, the bar moves into a popup that asks about its own changes, and the mixer starts or stops.
-- `render` puts the focus back on the control with the same `data-key`, or on what took its place: a tab for a notice that went, the row beside a device's row, the plugin after an installed or removed one, or the place of a new KB7 profile.
+- `render` puts the focus back on the control with the same `data-key`, or on what took its place: a tab for a notice that went, the row beside a device's row, the plugin after an installed or removed one, or the place of a new KB7 profile. On the page of a device that only reads, which has no tab, a control that went leaves the focus to the device's row.
 - No redraw runs during a drag, because it would take away the element that is dragged. One follows when the drag ends. `app.js` lets no redraw through before the first state and settings are in.
 
 ## pages.js
@@ -133,7 +133,7 @@ What the scripts of the window need you to know. Scripts without a section here 
 
 - The notices that a device's page puts at its top, in one form for every device (`notices.js` makes the box), and the banner for a configuration folder that can't be read.
 - `problem` and `plain` take a "?" as `{ name, text }`. `plain` is the calm card without a sign, for a device that only reads.
-- `notices.js` keeps one card per device. While its kind, its "?", and its buttons are the same, only the text in it changes, so the focus and an open explanation stay.
+- `notices.js` keeps one card per device. While its kind, its "?", and its buttons are the same, only the text in it changes, so the focus and an open explanation stay. Its role is given with it, because the card stays for the next notice. Asking for a notice changes that card, so a page compares the device's entry in the state, never the text of a notice.
 - `awayNotice` says that the device isn't connected only when nothing else is wrong with it (`failedLines`).
 - `work.js` is made earlier and asks for `failedLines` when it needs them.
 
@@ -144,7 +144,7 @@ What the scripts of the window need you to know. Scripts without a section here 
 - An answer that it worked asks for the state before the notice changes. Otherwise the first text would come back for a moment.
 - An error of the call is a whole sentence of Commander's and stands under "Could not download the missing file (...).". It goes with the next try, and once no device misses the file (`stateCame`).
 - The line is a live region, unlike that of the other notices: the user asked for the download, and the sidebar doesn't change meanwhile.
-- When the button goes with the notice, the focus goes to the open tab, or to the device's row on a page without tabs.
+- The state can come before the answer, so each redraw puts the focus in its place: on the open tab when the button goes, or on the device's row on a page without tabs (`drawing.js`).
 
 ## gamepage.js
 
@@ -152,6 +152,7 @@ What the scripts of the window need you to know. Scripts without a section here 
 - A page is `desktop`, `new`, or `game:` with the id of the game profile. A save can give a game profile another id, and `gameSaved` and `gameCopied` follow it only while its page is open.
 - `idOf` keeps a page whose game profile isn't in the state while `games.js` still shows it.
 - The card "What each device does" is one grid (`gamedevices.css`), so all texts start at the same place: after the longest name, up to 30% of the card. A longer name is cut with "…" and shows whole on hover and with the focus.
+- The G703 and every device that only reads (`onlyReads` in `state.js`) say "Not affected" there. They aren't in `lighting` of the `gameProfile` answer, because the window knows them from the state.
 - `failedLine` tells of a copy that failed while another page was open. It goes when that page is left.
 
 ## modulepages.js and mousepage.js
@@ -175,7 +176,7 @@ What the scripts of the window need you to know. Scripts without a section here 
 - The draft has only the fields that were changed, per part, or that the lighting is removed. `own` lays it over what the state has now: the game profile's own lighting, else Desktop's, else Off. So a part that comes or goes, or lighting that changed on the disk, isn't overwritten. A save sends every part the device has at that moment.
 - A change that leads back to what is saved is no change. After a late answer the draft is what differs from what was sent.
 - A device that is turned off keeps its draft and its name in the save bar. One that has no page anymore drops its draft: nothing can save it.
-- A device that only reads (`readOnly` in `units`) has no row of game profiles, no tab, and no lighting: a calm notice and the card with what was read (`readings`). While something is wrong with it, only that notice shows. The page changes form when the device does, and then drops its draft.
+- A device that only reads (`readOnly` in `units`) has no row of game profiles, no tab, and no lighting: a calm notice and the card with what was read (`readings`). While something is wrong with it, only that notice shows. The page changes form when the device does, and then drops its draft. A focus on the "?" of one notice goes to the "?" of the next. No game profile is chosen until the device takes settings, so the page then opens on the active one.
 - The battery stands in the line under the heading. As on every page, a new level alone draws nothing, so the line has it from the next redraw on.
 - `notices` is the one place for what the page says about the device. The sentences are those of every device; for a device that is held they come from `module.HeldLines`.
 

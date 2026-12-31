@@ -97,7 +97,7 @@ var gameDeviceRows = []string{
 	`var PAD_DESKTOP = "Uses Desktop's buttons";`,
 	`var PAD_DESKTOP_NONE = "Uses Desktop's buttons (none yet)";`,
 	`var PAD_OWN = "Uses this profile's buttons";`,
-	`var G703_ROW = "Not affected";`,
+	`var NOT_AFFECTED = "Not affected";`,
 	`return names.bare(row.id) + " ` + jsDot + ` " + namedDesktop((row.isLighting ? LIGHTING : ROWS)[row.kind], def);`,
 	`"own": "Uses this profile's lighting",`,
 	`"desktop": "Uses Desktop's lighting",`,
@@ -106,7 +106,7 @@ var gameDeviceRows = []string{
 	`"This profile has no " + names.bare(row.id) + " lighting, so " + names.inSentence(row.id) + " shows " + def + "'s.";`,
 	`return names.atStart("displaypad") + " shows this profile's buttons when the profile is active.";`,
 	`return "This profile has no " + names.bare("displaypad") + " buttons, so " + names.inSentence("displaypad") + " shows " + def + "'s.";`,
-	`return names.atStart("g703") + " keeps its current settings when this profile is active.";`,
+	`return names.atStart(row.id) + " keeps its current settings when this profile is active.";`,
 }
 
 // TestGameProfileDeviceRows: the DisplayPad's row for every game profile,
@@ -121,13 +121,13 @@ func TestGameProfileDeviceRows(t *testing.T) {
 		}
 	}
 	for _, want := range []string{
-		`var ROWS = { "own": PAD_OWN, "desktop": PAD_DESKTOP, "desktop-none": PAD_DESKTOP_NONE, "g703": G703_ROW };`,
+		`var ROWS = { "own": PAD_OWN, "desktop": PAD_DESKTOP, "desktop-none": PAD_DESKTOP_NONE, "unaffected": NOT_AFFECTED };`,
 		`var padRows = { "own": true, "desktop": true, "desktop-none": true };`,
 		`var pad = desktop ? "own" : res && res.displaypad;`,
 		`if (listed("displaypad") && padRows.hasOwnProperty(pad)) {`,
 		`out.push({ id: "displaypad", kind: pad });`,
-		`if (listed("g703")) {`,
-		`out.push({ id: "g703", kind: "g703" });`,
+		`["g703"].concat(readers).filter(listed).forEach(function (id) {`,
+		`out.push({ id: id, kind: "unaffected" });`,
 		`return { id: row.id, name: names.bare(row.id), text: rowText(row, def), help: rowHelp(row, def) };`,
 		`var row = el("div", "row gdevice");`,
 		`el("span", "gdevice-name", r.name)`,

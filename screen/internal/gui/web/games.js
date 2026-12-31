@@ -20,8 +20,8 @@
   var PAD_DESKTOP = "Uses Desktop's buttons";
   var PAD_DESKTOP_NONE = "Uses Desktop's buttons (none yet)";
   var PAD_OWN = "Uses this profile's buttons";
-  var G703_ROW = "Not affected";
-  var ROWS = { "own": PAD_OWN, "desktop": PAD_DESKTOP, "desktop-none": PAD_DESKTOP_NONE, "g703": G703_ROW };
+  var NOT_AFFECTED = "Not affected";
+  var ROWS = { "own": PAD_OWN, "desktop": PAD_DESKTOP, "desktop-none": PAD_DESKTOP_NONE, "unaffected": NOT_AFFECTED };
   var LIGHTING = {
     "own": "Uses this profile's lighting",
     "desktop": "Uses Desktop's lighting",
@@ -35,8 +35,8 @@
       return row.kind === "own" ? names.atStart(row.id) + " shows this profile's lighting when the profile is active." :
         "This profile has no " + names.bare(row.id) + " lighting, so " + names.inSentence(row.id) + " shows " + def + "'s.";
     }
-    if (row.kind === "g703") {
-      return names.atStart("g703") + " keeps its current settings when this profile is active.";
+    if (row.kind === "unaffected") {
+      return names.atStart(row.id) + " keeps its current settings when this profile is active.";
     }
     if (row.kind === "own") {
       return names.atStart("displaypad") + " shows this profile's buttons when the profile is active.";
@@ -221,18 +221,19 @@
   // DisplayPad's, for a game profile other than the default profile from the
   // gameProfile answer's "displaypad" and for the default profile its own
   // buttons (it always shows its own, layout.Pad.ShownFile), and the G703's
-  // for every game profile. The devices with lighting per game profile come
+  // for every game profile, as of every device that only reads (readers).
+  // The devices with lighting per game profile come
   // with the answer's "lighting". listed(id) says whether the sidebar lists the
   // device.
-  function deviceRows(res, desktop, listed) {
+  function deviceRows(res, desktop, listed, readers) {
     var out = [];
     var pad = desktop ? "own" : res && res.displaypad;
     if (listed("displaypad") && padRows.hasOwnProperty(pad)) {
       out.push({ id: "displaypad", kind: pad });
     }
-    if (listed("g703")) {
-      out.push({ id: "g703", kind: "g703" });
-    }
+    ["g703"].concat(readers).filter(listed).forEach(function (id) {
+      out.push({ id: id, kind: "unaffected" });
+    });
     (res && Array.isArray(res.lighting) ? res.lighting : []).forEach(function (one) {
       if (listed(one.id) && LIGHTING.hasOwnProperty(one.uses)) {
         out.push({ id: one.id, kind: one.uses, isLighting: true });
@@ -1114,7 +1115,8 @@
       };
       // The default profile's name, for "Desktop" in the texts.
       var def = namedDesktop("Desktop", deskName());
-      var rows = deviceRows(ed.saved, ed.desktop, listed).map(function (row) {
+      var order = typeof api.devices === "function" ? api.devices() : [];
+      var rows = deviceRows(ed.saved, ed.desktop, listed, order.filter(api.onlyReads)).map(function (row) {
         return { id: row.id, name: names.bare(row.id), text: rowText(row, def), help: rowHelp(row, def) };
       });
       devSec.node.hidden = holders.length === 0 && rows.length === 0;
@@ -1133,7 +1135,6 @@
           return row;
         });
       }
-      var order = typeof api.devices === "function" ? api.devices() : [];
       window.CommanderCommon.replaceKeeping(devRows, holders.concat(otherRows).sort(function (a, b) {
         return order.indexOf(a.dataset.place) - order.indexOf(b.dataset.place);
       }));

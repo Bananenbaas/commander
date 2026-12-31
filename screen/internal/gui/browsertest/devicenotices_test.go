@@ -10,7 +10,7 @@ import (
 )
 
 func init() {
-	notCompared = append(notCompared, "TestHowToFreeAHeldDevice", "TestTheMissingFile", "TestTheMissingFileOnEveryDevice", "TestTheMissingFileByKeyboard", "TestTheMissingFileThatComesBack", "TestLayoutOfTheDeviceNotices")
+	notCompared = append(notCompared, "TestHowToFreeAHeldDevice", "TestTheMissingFile", "TestTheMissingFileOnEveryDevice", "TestTheMissingFileByKeyboard", "TestTheFocusWhenTheFileIsThereBeforeTheAnswer", "TestTheMissingFileThatComesBack", "TestOnlyTheMousesOwnNoticesInterrupt", "TestTheMotherboardsNoticeFollowsItsEntry", "TestLayoutOfTheDeviceNotices")
 }
 
 const (
@@ -195,6 +195,22 @@ func TestTheMissingFileByKeyboard(t *testing.T) {
 	}
 }
 
+func TestTheFocusWhenTheFileIsThereBeforeTheAnswer(t *testing.T) {
+	want := map[string]string{basilisk: "tab:" + basilisk + ":lighting", viper: "nav:" + viper}
+	for id, device := range byName(map[string]object{basilisk: aMouse(withoutTheFile(nil)), viper: aReader(withoutTheFile(nil))}) {
+		p := devicePage(t, screen{}, device)
+		p.setFocus(theFetch)
+		p.next(fetches, object{"wait": true})
+		p.press("Enter", 0)
+		p.changeState(`Object.assign(s.devices.find(d => d.id === "` + id + `"), { missing: "", failed: false, connected: true })`)
+		p.focus("before the answer, "+id, want[id])
+		p.release(fetches, 1)
+		p.forward(time.Second)
+		p.focus("after the answer, "+id, want[id])
+		same(t, "the sidebar in the end, "+id, p.seen().Marks[id], "ok")
+	}
+}
+
 func TestTheMissingFileThatComesBack(t *testing.T) {
 	p := devicePage(t, screen{}, aMouse(withoutTheFile(nil)))
 	p.next(fetches, object{"error": "fetchFile: The reason is in the log."})
@@ -203,6 +219,33 @@ func TestTheMissingFileThatComesBack(t *testing.T) {
 	same(t, "the notices when the file is back", p.seen().Notices, []string{})
 	p.changeState(`(function (d) { d.missing = "` + fileName + `"; d.failed = true; d.connected = false; }(s.devices.find(d => d.id === "` + basilisk + `")))`)
 	same(t, "the notice when it's gone again", p.say(theNotice+" > .pline"), fileMissing("the Basilisk V3"))
+}
+
+func TestOnlyTheMousesOwnNoticesInterrupt(t *testing.T) {
+	p := open(t, screen{})
+	p.next("mouse", object{"change": object{"inCharge": "ghub", "profile": nil}})
+	p.visitTab("g703", "")
+	same(t, "the role of the notice about G HUB", p.attribute(theNotice, "role"), "alert")
+	p.next("mouse", object{"change": object{"found": false, "profile": nil}})
+	p.changeState(`Object.assign(s.devices.find(d => d.id === "g703"), { connected: false, unanswered: true })`)
+	same(t, "the notice of a mouse that doesn't answer", p.say(theNotice+" > .pline"), "The G703 isn't responding.")
+	same(t, "its role", p.attribute(theNotice, "role"), "")
+	p.next("mouse", object{"change": object{"inCharge": "ghub", "profile": nil}})
+	p.changeState(`Object.assign(s.devices.find(d => d.id === "g703"), { connected: true, unanswered: false })`)
+	same(t, "the role once G HUB has it again", p.attribute(theNotice, "role"), "alert")
+}
+
+func TestTheMotherboardsNoticeFollowsItsEntry(t *testing.T) {
+	p := open(t, screen{})
+	p.visitTab("motherboard", "")
+	for _, c := range []struct{ change, want string }{
+		{`{ connected: false }`, "X570 AORUS MASTER not connected."},
+		{`{ connected: false, unanswered: true }`, "The X570 AORUS MASTER isn't responding."},
+		{`{ connected: false, failed: true }`, "Commander can't use the X570 AORUS MASTER. / The reason is in the log."},
+	} {
+		p.changeState(`s.motherboard.connected = false; Object.assign(s.devices.find(d => d.id === "motherboard"), ` + c.change + `)`)
+		same(t, "the notices with "+c.change, p.seen().Notices, []string{c.want})
+	}
 }
 
 func TestLayoutOfTheDeviceNotices(t *testing.T) {
