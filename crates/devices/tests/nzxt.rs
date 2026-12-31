@@ -93,6 +93,8 @@ fn a_channel_that_nobody_tried_is_told_and_never_gets_a_color() {
     let device = large([FAN, NOTHING, NOTHING, NOTHING, FAN, NOTHING]);
     let mut bench = Bench::with(std::slice::from_ref(&device), with_toys);
     let found = bench.found();
+    let program = json!({"name": "NZXT CAM", "stays": true});
+    assert_eq!(found["data"]["software"], program);
     let zones = &found["data"]["parts"][0]["zones"];
     let zone = |number: u8| {
         let mut zone = json!({

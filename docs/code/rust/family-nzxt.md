@@ -74,9 +74,13 @@ Each is an output report of 64 bytes. What isn't here is zero.
 
 ## In Commander
 
-Commander's window has no page for a lighting controller yet. So Commander finds one and writes that
-in the log, but doesn't use it: `commander-devices` then sends it nothing. NZXT CAM has to be closed
-for the colors and may be what steers the fans, so that has to be settled before there is a page.
+- The controller has the page of every lighting controller, see [`../gui.md`](../gui.md#devicepagejs).
+- A channel gets a color only after somebody chose one for it in Commander. Until then it keeps what
+  it has. A test sends one channel and sees no packet for the others.
+- NZXT CAM has to be closed for the colors. It may be what steers the fans, and nobody has measured what
+  they do while it's closed. The window says nothing about that.
+- `stays` of NZXT CAM is true, so the notice about it has a "?" on how to close it. That it keeps running
+  in the system tray, with Exit in the menu of its icon, wasn't checked on a PC.
 
 ## The packets of the Go code
 

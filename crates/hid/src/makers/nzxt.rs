@@ -12,7 +12,7 @@ pub(super) const NZXT: Maker = Maker {
             name: "NZXT CAM",
             exact: &["nzxtcam", "cam", "cam_helper"],
             starts: &[],
-            stays: false,
+            stays: true,
         },
     )],
 };

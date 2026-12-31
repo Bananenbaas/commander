@@ -29,6 +29,7 @@ const (
 	unitLighting = "lighting"
 	maxUnitText  = 64
 	maxUnitList  = 32
+	maxChannels  = 8
 )
 
 type Unit struct {
@@ -182,7 +183,7 @@ func (u Unit) ReadOnly() bool { return u.Access == UnitReads }
 
 func (u Unit) Shown() bool {
 	if u.ReadOnly() {
-		return u.Kind == unitKeyboard || u.Kind == unitMouse
+		return u.Kind == unitKeyboard || u.Kind == unitMouse || u.Kind == unitController
 	}
 	p, _ := u.Lighting()
 	switch u.Kind {
@@ -190,6 +191,8 @@ func (u Unit) Shown() bool {
 		return len(p.Zones) == 1
 	case unitMouse:
 		return len(p.Zones) > 1
+	case unitController:
+		return len(p.Zones) <= maxChannels && slices.ContainsFunc(p.Zones, func(z UnitZone) bool { return !z.Untried })
 	}
 	return false
 }

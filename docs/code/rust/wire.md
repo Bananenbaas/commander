@@ -73,7 +73,7 @@ cases, so a change to a message starts there.
   the name in the code. `software` is the program of the maker that can hold the device, by the
   same name as the reason `maker_software`. `stays` says that it keeps running in the system tray
   after its window is closed, and that its icon there has a menu with Exit. It is false until
-  somebody saw that.
+  somebody saw that. For NZXT CAM it is true without that, see [`family-nzxt.md`](family-nzxt.md#in-commander).
 - **`use`** is answered at once. Whether the device opens comes as a `status`. As long as
   an older use isn't `closed` it gets `busy`.
 - **The `status` decides whether a device can be changed, not `found`.** `access` in `found` is

@@ -34,6 +34,14 @@ func sixChannels() Unit {
 	return hub(UnitZone{ID: "one", Label: "One"}, UnitZone{ID: "two", Label: "Two", Empty: true}, UnitZone{ID: "three", Label: "Three"}, UnitZone{ID: "four", Label: "Four", Untried: true})
 }
 
+func channels(count int, untried bool) Unit {
+	var zones []UnitZone
+	for i := range count {
+		zones = append(zones, UnitZone{ID: strings.Repeat("a", i+1), Label: "A", Untried: untried})
+	}
+	return hub(zones...)
+}
+
 func slab() Unit {
 	return Unit{ID: "zenith-slab", Maker: "Zenith", Name: "Slab", Kind: "keyboard", Access: "write", Parts: []UnitPart{lightingPart("keys")}}
 }
@@ -166,7 +174,13 @@ func TestShown(t *testing.T) {
 		"a mouse with one part":     {comet("logo"), false},
 		"a keyboard with two parts": {with(slab(), func(u *Unit) { u.Parts = []UnitPart{lightingPart("a", "b")} }), false},
 		"a keypad":                  {with(slab(), func(u *Unit) { u.Kind = "keypad" }), false},
-		"a lighting controller":     {with(slab(), func(u *Unit) { u.Kind = "lighting_controller" }), false},
+		"a controller with one":     {channels(1, false), true},
+		"a controller with eight":   {channels(8, false), true},
+		"a controller with nine":    {channels(9, false), false},
+		"a controller without one":  {with(channels(1, false), func(u *Unit) { u.Parts = nil }), false},
+		"nothing that can be set":   {channels(3, true), false},
+		"some that can't be set":    {sixChannels(), true},
+		"a controller to read":      {with(channels(1, false), func(u *Unit) { u.Access, u.Parts = "read", nil }), true},
 		"no lighting":               {with(slab(), func(u *Unit) { u.Parts = nil }), false},
 		"a keyboard to read":        {with(slab(), func(u *Unit) { u.Access = "read" }), true},
 		"a mouse to read":           {with(comet("logo"), func(u *Unit) { u.Access, u.Parts = "read", nil }), true},

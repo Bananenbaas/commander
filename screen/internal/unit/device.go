@@ -7,6 +7,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -111,7 +112,7 @@ func withEmptyOf(u, was layout.Unit) layout.Unit {
 }
 
 func leadOf(u layout.Unit) string {
-	kind := u.Kind
+	kind := strings.ReplaceAll(u.Kind, "_", " ")
 	if u.Wireless {
 		kind = "wireless " + kind
 	}

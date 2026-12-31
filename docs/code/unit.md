@@ -29,8 +29,8 @@ name is in this code. [`guestdevices`](guestdevices.md) has the only `unit.Devic
   | Parts, zones, and effects | 32 each |
 
 - `Unit.Shown` is the one place that says which forms have a page: with access `write` a
-  keyboard with one zone and a mouse with two or more, and with access `read` every
-  keyboard and mouse. Another form gets no row, no page, and no new file, and the log says
+  keyboard with one zone, a mouse with two or more, and a lighting controller with one to eight channels of
+  which at least one can be set, and with access `read` every one of those kinds. Another form gets no row, no page, and no new file, and the log says
   so.
 - A device with access `read` (`Unit.ReadOnly`) is used like any other, so its status and
   what was read from it come in. It gets no `Apply` and follows no game profile, so its row
@@ -42,7 +42,9 @@ name is in this code. [`guestdevices`](guestdevices.md) has the only `unit.Devic
 - `software_stays` says that the maker's program keeps running in the system tray after its
   window is closed, and that its icon there has a menu with Exit. Only then the notice of a
   device that is held has a "?", because its text says exactly that. Check it on a PC
-  before a maker gets it.
+  before a maker gets it. NZXT CAM has it because its text was approved. Nobody has checked its icon and its menu on a
+  PC yet.
+- `kind` is a word with underscores. The line under the heading shows it with spaces: "lighting controller".
 
 ## The link
 

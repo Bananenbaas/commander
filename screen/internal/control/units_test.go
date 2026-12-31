@@ -72,9 +72,9 @@ func (l *pretendLink) Use(_ context.Context, see func(unit.Status)) error {
 func (l *pretendLink) Apply(_ context.Context, rev int64, looks []layout.UnitLight) error {
 	l.mu.Lock()
 	l.sent = append(l.sent, fmt.Sprint(looks))
-	see := l.see
+	see, read := l.see, l.first.Read
 	l.mu.Unlock()
-	see(unit.Status{Connected: true, Rev: rev})
+	see(unit.Status{Connected: true, Rev: rev, Read: read})
 	return nil
 }
 
