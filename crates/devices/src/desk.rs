@@ -244,7 +244,7 @@ impl Desk {
             | Reason::Shape {}
             | Reason::NotIdentified {} => None,
         });
-        Fail::new(code, who.unwrap_or(why))
+        Fail::new(code, who.filter(|_| code == Code::Held).unwrap_or(why))
     }
 
     pub fn resume(&mut self, asked: Asked, now: Instant) {

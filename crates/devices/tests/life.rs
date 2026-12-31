@@ -307,7 +307,10 @@ fn settings_for_other_firmware_are_not_kept_while_another_program_has_the_device
     let held = bench.state("u1", "held");
     assert_eq!(held["data"]["reasons"][0]["reason"], "maker_software");
     let id = bench.apply(U1, colors(1));
-    assert_eq!(code(&bench.answer(id)), "not_allowed");
+    let answer = bench.answer(id);
+    assert_eq!(code(&answer), "not_allowed");
+    let why = "nobody tried changes on this firmware";
+    assert_eq!(answer["error"]["detail"], why);
 }
 
 #[test]
