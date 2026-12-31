@@ -81,6 +81,10 @@ pub(crate) fn expected<F: Family>(mistake: Mistake, d: &Description<F>) -> Strin
                 "expected at most {MOST_CHARACTERS} characters, as Commander's window takes no more"
             );
         }
+        Mistake::NotText => {
+            "expected only characters that can be read, without a tab, a line break, or another \
+             control character, as Commander's window takes none of those"
+        }
         Mistake::TooManyZones => {
             return format!(
                 "expected at most {MOST_ZONES} zones, as Commander's window takes no more"

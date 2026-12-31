@@ -64,6 +64,17 @@ fn a_letter_of_several_bytes_is_one_character() {
 }
 
 #[test]
+fn no_text_has_a_control_character() {
+    let text = |sign: char| mistake(|d| d.name = format!("One{sign}"));
+    for sign in ('\0'..='\u{1f}').chain('\u{7f}'..='\u{9f}') {
+        assert_eq!(text(sign), Some(Mistake::NotText), "{sign:?}");
+    }
+    for sign in [' ', '\u{a0}', '\u{e9}', '\u{2122}'] {
+        assert_eq!(text(sign), None, "{sign:?}");
+    }
+}
+
+#[test]
 fn a_device_has_at_most_32_zones() {
     let zones = |count| mistake(|d| d.zones = vec![d.zones[0].clone(); count]);
     assert_eq!(zones(32), Some(Mistake::SameZoneTwice));

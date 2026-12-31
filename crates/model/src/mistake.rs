@@ -10,6 +10,7 @@ pub enum Mistake {
     Id,
     NoHyphen,
     TooLong,
+    NotText,
     Name,
     NoUsbId,
     UsbIdOfAnotherMaker,
@@ -73,22 +74,25 @@ fn within(
 }
 
 fn names<F: Family>(d: &Description<F>) -> Option<Found> {
-    let label = d.zones.iter().position(|zone| is_empty(&zone.label));
+    let long = |text: &str| text.chars().count() > MOST_CHARACTERS;
+    let not_text = |text: &str| text.chars().any(char::is_control);
     when(!is_id(&d.id), Mistake::Id, "id")
-        .or(when(is_empty(&d.maker), Mistake::Name, "maker"))
-        .or(when(is_empty(&d.name), Mistake::Name, "name"))
-        .or(within(label, Mistake::Name, "zone", "label"))
+        .or(in_a_text(d, is_empty, Mistake::Name))
         .or(when(!d.id.contains('-'), Mistake::NoHyphen, "id"))
-        .or_else(|| too_long(d))
+        .or(in_a_text(d, not_text, Mistake::NotText))
+        .or(when(long(&d.id), Mistake::TooLong, "id"))
+        .or(in_a_text(d, long, Mistake::TooLong))
 }
 
-fn too_long<F: Family>(d: &Description<F>) -> Option<Found> {
-    let long = |text: &str| text.chars().count() > MOST_CHARACTERS;
-    let label = d.zones.iter().position(|zone| long(&zone.label));
-    when(long(&d.id), Mistake::TooLong, "id")
-        .or(when(long(&d.maker), Mistake::TooLong, "maker"))
-        .or(when(long(&d.name), Mistake::TooLong, "name"))
-        .or(within(label, Mistake::TooLong, "zone", "label"))
+fn in_a_text<F: Family>(
+    d: &Description<F>,
+    wrong: impl Fn(&str) -> bool,
+    mistake: Mistake,
+) -> Option<Found> {
+    let label = d.zones.iter().position(|zone| wrong(&zone.label));
+    when(wrong(&d.maker), mistake, "maker")
+        .or(when(wrong(&d.name), mistake, "name"))
+        .or(within(label, mistake, "zone", "label"))
 }
 
 fn is_empty(text: &str) -> bool {

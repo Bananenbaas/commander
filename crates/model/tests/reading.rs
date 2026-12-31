@@ -410,6 +410,14 @@ fn what_the_window_does_not_take_is_refused() {
     ] {
         assert_refused(&[(was, &text(65), Some(line), long)]);
     }
+    let not_text = "expected only characters that can be read, without a tab, a line break, or \
+                    another control character, as Commander's window takes none of those";
+    for (was, line) in [("\"Toy\"", 4), ("\"One\"", 5), ("\"A part\"", 25)] {
+        for sign in ["\t", "\\t", "\\n", "\\u0007", "\\u007f", "\\u0085"] {
+            let now = format!("\"One{sign}more\"");
+            assert_refused(&[(was, &now, Some(line), not_text)]);
+        }
+    }
     assert_refused(&[("\"toy-1\"", "\"toy1\"", Some(3), hyphen)]);
     let zone = &GOOD[GOOD.rfind("[[zone]]").unwrap()..];
     let many = format!("{GOOD}\n{}", format!("{zone}\n").repeat(31));

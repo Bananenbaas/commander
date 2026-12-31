@@ -18,7 +18,10 @@ fn numbers(firmware: &str) -> [u8; 2] {
 }
 
 fn fits_the_window(found: &Value) {
-    let short = |text: &Value| text.as_str().unwrap().chars().count() <= 64;
+    let short = |text: &Value| {
+        let text = text.as_str().unwrap();
+        text.chars().count() <= 64 && !text.chars().any(char::is_control)
+    };
     let few = |list: &Value| list.as_array().unwrap().len() <= 32;
     assert!(found["key"].as_str().unwrap().contains('-'), "{found}");
     for key in ["key", "name", "family", "kind", "software"] {
