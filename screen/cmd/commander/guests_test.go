@@ -20,7 +20,7 @@ import (
 )
 
 type endFake struct {
-	mu     sync.Mutex
+	mu     *sync.Mutex
 	began  time.Time
 	takes  time.Duration
 	hangs  bool
@@ -65,6 +65,7 @@ func TestTheProgramAndTheDevicesEndTogether(t *testing.T) {
 	} {
 		synctest.Test(t, func(t *testing.T) {
 			var asked []string
+			c.devices.mu, c.program.mu = &sync.Mutex{}, &sync.Mutex{}
 			c.devices.began, c.program.began = time.Now(), time.Now()
 			c.devices.name, c.devices.all = "devices", &asked
 			c.program.name, c.program.all = "program", new([]string)
@@ -82,8 +83,9 @@ func TestTheProgramAndTheDevicesEndTogether(t *testing.T) {
 func TestAPauseStopsBothAndAResumeStartsBoth(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var seen []string
-		devices := &endFake{began: time.Now(), name: "devices", all: &seen}
-		program := &endFake{began: time.Now(), name: "program", all: &seen, takes: time.Second}
+		mu := &sync.Mutex{}
+		devices := &endFake{mu: mu, began: time.Now(), name: "devices", all: &seen}
+		program := &endFake{mu: mu, began: time.Now(), name: "program", all: &seen, takes: time.Second}
 		both := pausesBoth{devices, program}
 		if !both.Pause(module.StopWait) || time.Since(devices.began) != time.Second {
 			t.Errorf("after %v", time.Since(devices.began))
