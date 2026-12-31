@@ -8,9 +8,10 @@ The one place that opens, reads and writes devices, and the checks before a writ
 `Cleared` is a packet that may be sent. Its fields are private and it has no
 constructor, so the only way to one is through the three checks of `Checks`:
 
-1. **The maker's list**, `commands.rs`: the commands that are open for a USB
+1. **The maker's list**, a file per maker in `makers/`: the commands that are open for a USB
    vendor, each marked as a question or a change. A vendor without a list has
-   nothing open. For the two changes of Razer the list also holds the first
+   nothing open. It stands here and not with the brand, so a mistake in a gate is never the only
+   lock. A maker can have several forms of packets, each with its kind and its length. For the two changes of Razer the list also holds the first
    arguments, so a gate with a mistake still can't store anything in a device or
    start another effect. `Devices::list` opens nothing of a vendor without a list, not
    even to describe it, and leaves it out: the program makes this list at each USB
@@ -97,7 +98,8 @@ A port looks right before each question and each change, also in a series that m
 stop, and `open` looks before it opens anything. A family can't leave that out.
 `InUse` says what it found:
 
-- **The maker's program**, from the list in `programs.rs`. For Razer that is
+- **The maker's program**, from the file of the maker in `makers/`. A model names it with a word,
+  such as `razer-synapse`. A word without a program there opens nothing. For Razer that is
   `razersynapse`, `razersynapse3`, `rzsynapse` and `razerappengine`. Razer's two
   services alone don't count.
 - **Dynamic Lighting in Windows**, for a device that has a collection for it
@@ -177,7 +179,8 @@ A question in an output report is answered by the first input report after it.
 Input reports from before the question are thrown away first. If more than 64 of
 them come, the question isn't sent, as an old one could pass for its answer.
 
-`hear_again` reads the answer to the last packet once more, after the pause of the port.
+`hear_again` reads the answer to the last packet once more: a feature report after the pause of the
+port, an input report at once, as the next one waits in line already.
 It sends nothing and doesn't look who has the device, as the packet is out already. The
 family decides which answer is too early and when to give up.
 

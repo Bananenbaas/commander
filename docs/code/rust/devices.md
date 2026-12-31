@@ -2,7 +2,7 @@
 
 The program `commander-devices`. Commander starts it and talks to it over stdin
 and stdout, see [`wire.md`](wire.md). It finds the devices, and opens, lights and
-lets go of the ones that Commander uses. The first and only maker is Razer. It has
+lets go of the ones that Commander uses. It knows Razer and NZXT. It has
 never run with a real device.
 
 ## Threads
@@ -59,7 +59,7 @@ the log says why no devices can be found.
 | `ready` | it is open, and has the settings of `rev` | a look every 2 s: is it still there, and is it free |
 | `ready`, `firmware` | it is open, and nobody tried changes on its firmware | the same looks. It can be read, and gets nothing that changes it, see below |
 | `held` | the maker's program or Dynamic Lighting has it | the handle is closed. A look every 2 s, and it is lit again |
-| `silent` | no answer, no sign of life for 1 s, or it can't be opened | tries after 2, 10 and 30 s, then see below |
+| `silent` | no answer, no sign of life for 1 s (`silence` of its maker, 4 s for NZXT), or it can't be opened | tries after 2, 10 and 30 s, then see below |
 | `refused`, `two_alike` or `shape` | two of the same, also when the second one comes later, or another shape than the model | the same tries; they send nothing |
 | `refused`, `not_identified` | a wrong answer | nothing until it is plugged in again |
 | `refused` without a reason | the device said no to the newest settings | it waits for other settings |
@@ -118,7 +118,7 @@ the log says why no devices can be found.
 
 ## Stored writes
 
-Razer has none, so only a pretend maker in the tests has them.
+No brand here has any, so only a pretend maker in the tests has them.
 
 - A write that was begun is finished before the program ends: after a `stop`, when the
   input closes, and when the reader, the router or the writer fails. Every one of them has
@@ -150,20 +150,25 @@ Razer has none, so only a pretend maker in the tests has them.
   isn't there yet.
 
 `program.rs` has the list of makers. `with_maker` adds one, or takes the place of the one with
-the same name. The tests give Razer made-up models that way.
+the same name. `Program::without_makers` starts with none, so a test says which there are.
 
-## Razer
+## The brands
 
-`razer.rs` puts the sessions of [`family-razer.md`](family-razer.md) behind those traits.
+`FamilyMaker` in `family.rs` puts the sessions of [`family.md`](family.md) behind those traits, the
+same way for every brand.
 
-- A keyboard is asked for its firmware each time it is opened, because only an answer
-  of that same connection unlocks its colors. Nothing else is asked.
+- A device with lights is asked for its firmware each time it is opened, because only an answer
+  of that same connection unlocks its colors. Beside that only what its brand needs is asked. For
+  Razer that is nothing, and for NZXT what is connected.
   After an answer with firmware that nobody tried it is asked again in the same way, and the
   last answer counts.
 - A model that only reads is asked for its firmware once per unit. The version that is told can
   be old when the device was updated between two lists. Nothing is decided with it.
 - `found` has lighting only when the model may get colors. Otherwise `parts` is empty and
   `access` is `read`.
+- The `status` of a brand that knows it says which zones have something connected. That is as old as
+  the last opening. When the brand's session leaves a part alone, `show` still names every zone, so
+  a zone that isn't in the settings goes dark.
 - The DPI that the Basilisk V3 can tell isn't asked, because `dpi` in `found` needs the
   highest DPI and no model file has that.
 - **Mice and keyboards without a model file are not found.** They need the list of

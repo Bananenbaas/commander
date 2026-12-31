@@ -3,14 +3,14 @@
 The checks on the Rust code itself, as tests. No crate uses it.
 
 - `MAY_USE` in `manifest.rs` says which crate may use which, outside crates
-  included. A new crate needs a line there.
+  included. A new crate needs a line there. Every brand falls under one line, `family-*`.
 - A family can't open a device by itself: the words for files, processes and the
   network are refused in every crate, except in `crates/hid/src/win/`. Clippy
   refuses the same functions through `clippy.toml`. Both are checks in a test run,
   not promises of the compiler. A file may switch those lints off only when it is
   in `MAY_ALLOW`.
-- `Checks::new` stands only in a `models.rs`, and `unlock` with a firmware only in a
-  `session.rs`. `hid` itself and tests may use both. `dry.rs` of the tester is the
+- `Checks::new` stands only in `crates/family/src/models.rs`, and `unlock` with a firmware only in
+  `crates/family/src/session.rs`, so no brand can do either. `hid` itself and tests may use both. `dry.rs` of the tester is the
   one exception for `unlock`: it prints packets, and no port takes checks that are
   unlocked already. A file that counts as a test by its name has to be marked as one.
 - `gate.rs` may not use the packets it has to check, and a gate stands only in a
@@ -27,7 +27,8 @@ The checks on the Rust code itself, as tests. No crate uses it.
   gives out again under another name. For the first two the compiler still refuses
   a gate that isn't the one of its family, and a firmware that no device answered.
 - `include!` is refused, and `#[path]` is only for the files in
-  `LOADS_OTHER_CODE`.
+  `LOADS_OTHER_CODE`. The `lib.rs` of a brand may load the tools of its own tests, with exactly
+  that one line.
 - `tree.rs` reads files, so it has an exception to `clippy.toml`. So do the tests in
   `crates/hid/src/win/` and two tests of `devices`: `program.rs` starts the
   program, and `imports.rs` reads its file. The example `pretend` reads the text file of `--follow`. `NAMED_TESTS` in `source.rs` has

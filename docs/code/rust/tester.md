@@ -29,6 +29,17 @@ after its question was on the screen, also the one that closes the window. When 
 last question can't be shown, the program ends without it. Ctrl+C ends the program
 at once, and the report has no summary then.
 
+## The brands
+
+Each brand has a file in `src/brands/` with its words: what a question is called, what an answer
+means, and how the old lighting comes back. The rest is the same for all of them.
+
+- A channel of an NZXT controller with nothing connected is skipped, without a question.
+- A test of an NZXT controller always ends with the request to start NZXT CAM again, as it may
+  also control the pump and the fans. This test doesn't watch a pump while NZXT CAM is closed. The
+  device test of the Go code does.
+- The number of a chip is `xx` in the report.
+
 ## What a model gets
 
 | Model | Gets |

@@ -1,6 +1,6 @@
 # Adding a model
 
-You can add a mouse or keyboard by writing one small text file. You don't have to
+You can add a mouse, keyboard, or lighting controller by writing one small text file. You don't have to
 be a programmer, and you don't need Rust on your computer.
 
 Only the tester and `commander-devices` use these files. Commander itself still runs on
@@ -15,6 +15,9 @@ that means two things:
   the lists `basilisk-v3` and `blackwidow-v4`.
 - Its lights have the form that goes with that list: `1-row-of-11` with
   `basilisk-v3`, or `8-rows-of-23` with `blackwidow-v4`.
+
+For NZXT it means that the controller takes the packets in [`family-nzxt.md`](family-nzxt.md). See
+"A controller of NZXT" below. The rest of this page takes Razer as the example.
 
 If you don't know this, or your model differs, open an issue with the report of
 the device test. A new list or form is code, and it needs a check of its own.
@@ -92,8 +95,8 @@ or `[[zone]]` belongs to that part.
 |---|---|
 | `id` | A name for the computer: the maker and the model in lower case, with a hyphen between them and at most 64 characters. It never changes later |
 | `maker`, `name` | What people read, at most 64 characters each, without tabs or line breaks |
-| `kind` | `keyboard` or `mouse` |
-| `software` | The maker's own program: `razer-synapse` |
+| `kind` | `keyboard`, `mouse`, or `lighting-controller` |
+| `software` | The maker's own program: `razer-synapse` or `nzxt-cam` |
 | `support` | `listed` if nobody has tried it, `reported` if a report shows that it works, `tested` if the maintainer has seen it on a device |
 | `usb` | The USB numbers, as in the report: `1532:0287`. More than one if the maker sells the same device under several numbers. The first one is the name of the file |
 | `firmware` | The versions on which it was tried. For `listed` this can stay empty: `[]` |
@@ -109,7 +112,8 @@ shows it as a line such as this one:
 interface 3, usage page 0001 usage 0000, input 0, output 0, feature 91 bytes
 ```
 
-Take the line with `feature 91 bytes`. Write its interface under `interface`, the
+Take the line with `feature 91 bytes`. Write its interface under `interface`, or `"none"` if the
+line doesn't name one, the
 usage page and the usage as `"0001:0000"` under `usages`, and 91 under `feature`.
 `numbered` is `true` if lines with a `feature report` number follow it, and
 `false` if there are none.
@@ -121,6 +125,17 @@ Each `[[zone]]` is a part of the device that lights up:
 - `rows` and `columns` have the first and the last one. Counting starts at 0, so
   `[0, 5]` is six rows.
 - A light belongs to one zone only.
+
+## A controller of NZXT
+
+Copy `crates/family-nzxt/models/1e71-201f.toml`. Steps 5 and 6 are in `crates/family-nzxt/src/`, and
+the page of step 2 is in `docs/devices/nzxt/`.
+
+- `channels` under `[variant]` is the number of channels of the controller, from 1 to 6. It has to be
+  the number that the controller gives in its answer.
+- Each channel has a `[[zone]]` with the `id` `channel-1` to `channel-6`. Its `rows` are the number
+  of the channel less one, twice, and its `columns` are always `[0, 39]`.
+- Leave out the zone of a channel on which nobody saw the colors. Then it gets no packet.
 
 ## Colors come later
 
