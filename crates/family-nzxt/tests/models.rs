@@ -67,6 +67,30 @@ fn a_controller_has_one_to_six_channels() {
 }
 
 #[test]
+fn a_zone_is_the_channel_of_its_name_with_all_its_lights() {
+    let rows = "expected `rows` to be the number of the channel less one, twice, such as [0, 0] \
+                for `channel-1`";
+    let columns = "expected `columns` to be [0, 39], as a channel always gets all its lights";
+    for now in ["[1, 1]", "[2, 2]", "[0, 1]", "[0, 2]"] {
+        assert_refused("rows = [0, 0]", &format!("rows = {now}"), 26, rows);
+    }
+    for now in ["[0, 19]", "[20, 39]", "[0, 38]", "[1, 39]"] {
+        assert_refused(
+            "columns = [0, 39]",
+            &format!("columns = {now}"),
+            27,
+            columns,
+        );
+    }
+    let swapped = TOYS[0].1.replace("[1, 1]", "[a, a]");
+    let swapped = swapped
+        .replace("[0, 0]", "[1, 1]")
+        .replace("[a, a]", "[0, 0]");
+    let wrong = read::<Nzxt>(&[(FILE, &swapped)]).unwrap_err();
+    assert_eq!((wrong.line(), wrong.what()), (Some(26), rows));
+}
+
+#[test]
 fn a_channel_and_a_software_are_words_that_nzxt_has() {
     let zones = "this family has no zone with that `id`, expected one of `channel-1`, \
                  `channel-2`, `channel-3`, `channel-4`, `channel-5`, `channel-6`";

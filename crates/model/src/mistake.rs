@@ -27,6 +27,7 @@ pub enum Mistake {
     UnknownSoftware,
     SameZoneTwice,
     ZoneOutsideTheDevice,
+    ZoneOfTheFamily,
     ZonesOverlap,
     TooManyZones,
 }
@@ -182,12 +183,21 @@ fn zones<F: Family>(d: &Description<F>) -> Option<Found> {
         .or(within(twice, Mistake::SameZoneTwice, "zone", "id"))
         .or(within(too_low, outside, "zone", "rows"))
         .or(within(too_wide, outside, "zone", "columns"))
+        .or(wrong_for_the_family(d))
         .or(within(
             again(&d.zones, overlap),
             Mistake::ZonesOverlap,
             "zone",
             "rows",
         ))
+}
+
+fn wrong_for_the_family<F: Family>(d: &Description<F>) -> Option<Found> {
+    let mut zones = d.zones.iter().enumerate();
+    zones.find_map(|(at, zone)| {
+        let (key, _) = F::mistake_in_a_zone(zone)?;
+        within(Some(at), Mistake::ZoneOfTheFamily, "zone", key)
+    })
 }
 
 pub(crate) fn inside((first, last): (u8, u8), size: u8) -> bool {

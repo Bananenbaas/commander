@@ -5,10 +5,14 @@ use std::time::Duration;
 
 use family::{Allowed, Answered, Brand, Group, Key, Parts};
 use hid::{Pace, Packet};
-use model::{Description, Family};
+use model::{Description, Family, Zone};
 
 use crate::variant::MOST_CHANNELS;
 use crate::{NzxtGate, Question, Reading, Variant, Wrong, answer, may_change, models, packet};
+
+const ROWS: &str = "expected `rows` to be the number of the channel less one, twice, such as \
+     [0, 0] for `channel-1`";
+const COLUMNS: &str = "expected `columns` to be [0, 39], as a channel always gets all its lights";
 
 #[derive(Clone, Debug)]
 pub struct Nzxt;
@@ -43,6 +47,18 @@ impl Family for Nzxt {
     fn mistake_in(variant: Variant) -> Option<&'static str> {
         let good = (1..=MOST_CHANNELS).contains(&variant.channels);
         (!good).then_some("expected `channels` to be a number from 1 to 6")
+    }
+
+    fn mistake_in_a_zone(zone: &Zone) -> Option<(&'static str, &'static str)> {
+        let mut channels = Self::ZONES.iter().zip(0..);
+        let row = channels.find(|(id, _)| **id == zone.id).map(|(_, row)| row);
+        if row.map(|row| (row, row)) != Some(zone.rows) {
+            Some(("rows", ROWS))
+        } else if zone.columns != (0, packet::LEDS - 1) {
+            Some(("columns", COLUMNS))
+        } else {
+            None
+        }
     }
 }
 

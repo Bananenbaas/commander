@@ -57,6 +57,11 @@ impl Family for Toy {
     fn rows_and_columns(variant: Variant) -> (u8, u8) {
         (2, if variant.wide { 10 } else { 5 })
     }
+
+    fn mistake_in_a_zone(zone: &Zone) -> Option<(&'static str, &'static str)> {
+        let good = zone.id != "strip" || zone.columns.0 >= 2;
+        (!good).then_some(("columns", "a strip starts at column 2"))
+    }
 }
 
 pub fn zone(id: &str, rows: (u8, u8), columns: (u8, u8)) -> Zone {

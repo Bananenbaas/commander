@@ -358,11 +358,12 @@ fn what_does_not_fit_the_device_is_refused() {
             &format!("{outside} 1, as this device has 2 rows"),
         ),
         (
-            "[2, 9]",
-            "[1, 9]",
+            "[0, 1]\n\n",
+            "[0, 2]\n\n",
             Some(32),
             "this zone has a light that another zone has too, and each light belongs to one zone",
         ),
+        ("[2, 9]", "[1, 9]", Some(33), "a strip starts at column 2"),
         (
             "1234:0001",
             "4321:0001",

@@ -190,8 +190,12 @@ fn zones_lie_apart_and_inside_the_device() {
         );
     }
     assert_eq!(
-        mistake(|d| d.zones[1].columns = (1, 9)),
+        mistake(|d| d.zones[0].columns = (0, 2)),
         Some(Mistake::ZonesOverlap)
+    );
+    assert_eq!(
+        mistake(|d| d.zones[1].columns = (1, 9)),
+        Some(Mistake::ZoneOfTheFamily)
     );
 }
 

@@ -134,7 +134,7 @@ the page of step 2 is in `docs/devices/nzxt/`.
 - `channels` under `[variant]` is the number of channels of the controller, from 1 to 6. It has to be
   the number that the controller gives in its answer.
 - Each channel has a `[[zone]]` with the `id` `channel-1` to `channel-6`. Its `rows` are the number
-  of the channel less one, twice, and its `columns` are always `[0, 39]`.
+  of the channel less one, twice, and its `columns` are always `[0, 39]`. Anything else is refused.
 - Leave out the zone of a channel on which nobody saw the colors. Then it gets no packet.
 
 ## Colors come later

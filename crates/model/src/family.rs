@@ -2,6 +2,8 @@
 
 use std::fmt::Debug;
 
+use crate::Zone;
+
 pub trait Family: Clone + Debug {
     type Group: Copy + Debug + Eq;
     type Variant: Copy + Debug + Eq;
@@ -17,6 +19,10 @@ pub trait Family: Clone + Debug {
     fn rows_and_columns(variant: Self::Variant) -> (u8, u8);
 
     fn mistake_in(_variant: Self::Variant) -> Option<&'static str> {
+        None
+    }
+
+    fn mistake_in_a_zone(_zone: &Zone) -> Option<(&'static str, &'static str)> {
         None
     }
 }

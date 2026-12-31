@@ -26,8 +26,9 @@ What is known of one device model, and what that model may be sent.
   aren't in its file: the code of its family makes them. `tests/real_models.rs` of `devices`
   checks what each real model of every brand says of itself.
 - `Family::mistake_in` is for the parts of a variant that don't belong together. It
-  gives the sentence that the reader of the file sees. A family without such a rule
-  leaves it out.
+  gives the sentence that the reader of the file sees. `Family::mistake_in_a_zone` is the
+  same for one zone, and also names the key that is wrong. For NZXT it keeps `channel-1` at the
+  first channel. A family without such a rule leaves it out.
 
 ## Model files
 

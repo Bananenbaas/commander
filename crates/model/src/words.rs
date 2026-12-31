@@ -132,6 +132,10 @@ pub(crate) fn expected<F: Family>(mistake: Mistake, d: &Description<F>) -> Strin
         }
         Mistake::SameZoneTwice => "another zone has this `id` too, and each may be there once",
         Mistake::ZoneOutsideTheDevice => return outside::<F>(d),
+        Mistake::ZoneOfTheFamily => {
+            let wrong = d.zones.iter().find_map(F::mistake_in_a_zone);
+            wrong.map_or("", |(_, what)| what)
+        }
         Mistake::ZonesOverlap => {
             "this zone has a light that another zone has too, and each light belongs to one zone"
         }
