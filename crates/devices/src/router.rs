@@ -15,7 +15,7 @@ use wire::{
 use crate::alone::NotAlone;
 use crate::desk::{Asked, Desk};
 use crate::job::{Do, Done, Over, Worker};
-use crate::lister::List;
+use crate::lister::{Late, List};
 use crate::maker::{Maker, Plugged};
 use crate::program::{Ended, Program, fault};
 
@@ -27,7 +27,7 @@ pub enum Incoming {
     TooLong,
     Claimed(Result<Devices, NotAlone>),
     Listed(Result<List, String>),
-    CanBeListedAgain,
+    ListedLate(Late),
     Press(Use, Press),
     NoPress,
     NotStarted(u64, String),
@@ -76,6 +76,7 @@ pub struct Router {
     pub(crate) listed_at: Option<Instant>,
     pub(crate) last_list: BTreeMap<Spot, Vec<Listed>>,
     pub(crate) unknown: Vec<UsbId>,
+    pub(crate) asked_late: BTreeSet<UsbId>,
     pub(crate) lost: BTreeMap<Spot, (Connection, Instant)>,
     pub(crate) sleeping: Vec<Asked>,
     pub(crate) asleep: bool,
@@ -109,6 +110,7 @@ impl Router {
             listed_at: None,
             last_list: BTreeMap::new(),
             unknown: Vec::new(),
+            asked_late: BTreeSet::new(),
             lost: BTreeMap::new(),
             sleeping: Vec::new(),
             asleep: false,
@@ -146,10 +148,7 @@ impl Router {
             Incoming::TooLong => self.too_long(limits::LINE),
             Incoming::Claimed(claimed) => self.claimed(claimed),
             Incoming::Listed(listed) => self.listed(listed),
-            Incoming::CanBeListedAgain => {
-                self.listed_at = None;
-                self.lists(None);
-            }
+            Incoming::ListedLate(late) => self.listed_late(late),
             Incoming::Press(of, press) => self.press(of, press),
             Incoming::NoPress => self.log(Level::Warning, "a ping got no press"),
             Incoming::NotStarted(number, why) => self.not_started(number, why),

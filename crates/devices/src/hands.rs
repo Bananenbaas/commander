@@ -225,9 +225,9 @@ impl Hands {
             return;
         };
         let (to, breaks) = (self.to_self.clone(), self.to_self.clone());
-        let again = self.to_self.clone();
-        let back: Back = Arc::new(move || {
-            let _ = again.send(Incoming::CanBeListedAgain);
+        let later = self.to_self.clone();
+        let back: Back = Arc::new(move |late| {
+            let _ = later.send(Incoming::ListedLate(late));
         });
         let lister = self.lister.clone();
         let list = move || {

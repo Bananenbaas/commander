@@ -38,9 +38,15 @@ never run with a real device.
   once, as that is the quickest. Only when that takes longer than 1 s each number is listed again in a
   thread of its own, which gets 1 s too. A number that gives nothing by then is `unknown`: its device
   stays as it was, gets no `gone` and no try, and the log names it once. Its thread is left alone, and
-  as long as it hangs the number is left out of every next list. When it ends after all, a new list is
-  made at once. So a number that hangs keeps one thread busy, however often the devices are listed, and the
-  first list keeps one more. That second runs on the real clock, also in a test with a made-up one. So most
+  as long as it hangs the number is left out of every next list. So it keeps one thread busy, however often
+  the devices are listed, and the first list keeps one more.
+- **An answer that comes too late is used all the same**, for that number only. So a device that always
+  takes more than 1 s to be listed is found, and is seen to go, only later than the others. A new list
+  follows only when one was made without that number in the meantime, as the answer can be older than what
+  that list was for. It waits for its 250 ms like any other. Listing again after every late answer would
+  never end with a device that is always slow. A late answer that is an error changes nothing, and is in the
+  log. The lister gives the answer while it holds its lock, so no newer list can overtake it.
+- That second runs on the real clock, also in a test with a made-up one. So most
   tests have a list that is never given up (`with_list_within` in `program.rs`), or a busy PC would add lists.
 - `hello` is answered from a thread of its own, because being the only copy may
   take 10 s. A `stop` in that time still works, and `hello` then gets `stopping`.
@@ -311,8 +317,10 @@ the router. Change both when a rule changes.
   lists, and the other way around. Each has two collections, and those of the second one can be others. Threads
   that are slow, hang, answer late, break, or stop between getting a job and beginning it. They
   use the real `Turn`, `Jobs`, `Thread` and `done`, and the search of `hid` for the right device.
-- `caller_tests.rs`: somebody who sends every call at every moment, a list that is late or
-  hangs, or that misses a number that hangs, a clock that jumps, and every way out, also a message that nobody hears in the middle
+- `lists_tests.rs`: a list that is late or hangs, or that misses a number whose answer comes later and
+  can be old by then.
+- `caller_tests.rs`: somebody who sends every call at every moment, a clock that jumps, and every way out,
+  also a message that nobody hears in the middle
   of what the router ordered. Now and then all goes well again, and then each device has to be
   ready with the last settings.
 - `search_tests.rs`: the rules. It also keeps the time as Commander does: one `ping` a

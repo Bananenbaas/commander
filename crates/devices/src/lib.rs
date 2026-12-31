@@ -22,6 +22,8 @@ mod caller_tests;
 #[cfg(test)]
 mod hands_tests;
 #[cfg(test)]
+mod lists_tests;
+#[cfg(test)]
 mod orders_tests;
 #[cfg(test)]
 mod rules_tests;

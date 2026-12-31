@@ -11,7 +11,7 @@ use wire::{Call, Code, Event, Fail, Level, Message, Nothing, Order, Report, Subj
 
 use crate::desk::{Asked, Before, Desk, Out};
 use crate::job::{Do, Done, Over, Start, Worker};
-use crate::lister::List;
+use crate::lister::{Late, List};
 use crate::maker::{Halt, Maker, What};
 use crate::router::{Place, Router, Stage};
 
@@ -216,8 +216,11 @@ impl Router {
         }
         match listed {
             Ok(List { all, unknown }) => {
+                if !asked.is_empty() {
+                    self.asked_late.extend(&unknown);
+                }
+                self.is_there(all, &|usb| unknown.contains(&usb), !asked.is_empty());
                 self.are_unknown(unknown);
-                self.is_there(all, !asked.is_empty());
                 for asked in asked {
                     self.done(asked.id);
                 }
@@ -232,38 +235,56 @@ impl Router {
         }
     }
 
+    pub(crate) fn listed_late(&mut self, late: Late) {
+        let Late { usb, listed, again } = late;
+        self.unknown.retain(|one| *one != usb);
+        let asked = self.asked_late.remove(&usb);
+        if let Stage::Ending { .. } = self.stage {
+            return;
+        }
+        match listed {
+            Ok(all) => self.is_there(all, &|one| one != usb, asked),
+            Err(why) => {
+                let text = format!("{} can't be listed: {why}", number(usb));
+                self.log(Level::Warning, &text);
+            }
+        }
+        if again {
+            self.lists(None);
+        }
+    }
+
     fn are_unknown(&mut self, unknown: Vec<UsbId>) {
         let before = std::mem::replace(&mut self.unknown, unknown);
         let new = self.unknown.iter().filter(|usb| !before.contains(usb));
-        let new: Vec<String> = new
-            .map(|usb| format!("{:04x}:{:04x}", usb.vendor, usb.product))
-            .collect();
+        let new: Vec<String> = new.map(|usb| number(*usb)).collect();
         if !new.is_empty() {
-            let text = format!("{} hangs in the list, and stays as it was", new.join(", "));
+            let new = new.join(", ");
+            let text = format!("{new} takes long to be listed, and stays as it was until then");
             self.log(Level::Warning, &text);
         }
     }
 
-    fn is_there(&mut self, listed: Vec<Listed>, asked: bool) {
+    fn is_there(&mut self, listed: Vec<Listed>, left_out: &dyn Fn(UsbId) -> bool, asked: bool) {
         let now = self.now;
         let mut there: BTreeMap<Spot, Vec<Listed>> = BTreeMap::new();
         for one in listed {
             there.entry(one.usb.into()).or_default().push(one);
         }
-        let unknown = |spot: &Spot| self.unknown.contains(&spot.usb());
-        for place in self.places.values().filter(|place| unknown(&place.spot)) {
+        let places = self.places.values();
+        for place in places.filter(|place| left_out(place.spot.usb())) {
             let before = self.last_list.get(&place.spot);
             there.extend(before.map(|all| (place.spot.clone(), all.clone())));
         }
         self.lost.retain(|spot, (lost, _)| {
             let all = there.get(spot);
-            unknown(spot) || all.is_some_and(|all| lost.is_in(all))
+            left_out(spot.usb()) || all.is_some_and(|all| lost.is_in(all))
         });
         let before = std::mem::replace(&mut self.last_list, there);
         let units = self.places.iter().map(|(u, p)| (*u, p.spot.clone()));
         let units: Vec<(Unit, Spot)> = units.collect();
         for (unit, spot) in units {
-            if self.unknown.contains(&spot.usb()) {
+            if left_out(spot.usb()) {
                 continue;
             }
             let all = self.last_list.get(&spot).filter(|all| {
@@ -513,6 +534,10 @@ impl Router {
             }
         }
     }
+}
+
+fn number(usb: UsbId) -> String {
+    format!("{:04x}:{:04x}", usb.vendor, usb.product)
 }
 
 fn not_used(maker: &dyn Maker, why: &str) -> String {

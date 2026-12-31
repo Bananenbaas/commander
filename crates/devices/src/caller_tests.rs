@@ -7,7 +7,6 @@ use wire::{
     Thread, Unit, Use, Wanted, Why, Within,
 };
 
-use crate::lister::List;
 use crate::maker::{Until, What};
 use crate::program::Ended;
 use crate::router::Incoming;
@@ -463,65 +462,6 @@ impl Search {
             }
         }
         Ok(())
-    }
-
-    pub fn lists(&mut self) -> Check {
-        if self.claims {
-            (self.claims, self.ready) = (false, true);
-            let devices = self.pc.devices.clone();
-            self.ready = self.ending.is_none();
-            return self.happens(Some(Incoming::Claimed(Ok(devices))));
-        }
-        if self.pc.trouble > 0 && self.chance.once_in(self.pc.trouble) {
-            self.list_hangs = !self.list_hangs;
-        }
-        match self.listing.take() {
-            Some(None) => {
-                let seen = self.pc.things.iter();
-                let seen = seen.map(|one| (one.usb, (one.there, one.connection, one.hides)));
-                self.listing = Some(Some((self.pc.list(), seen.collect())));
-                Ok(())
-            }
-            Some(listed) if self.list_hangs => {
-                self.listing = Some(listed);
-                Ok(())
-            }
-            Some(Some((mut all, mut seen))) => {
-                let mut unknown = Vec::new();
-                if self.pc.trouble > 0 && self.chance.once_in(10) {
-                    let usb = USBS[self.chance.at(USBS.len())];
-                    let before = self.last_list.get(&usb).copied();
-                    seen.insert(usb, before.unwrap_or_default());
-                    all.retain(|one| one.usb != usb);
-                    unknown.push(usb);
-                }
-                self.tells(|| format!("-> the list: {seen:?}, unknown {unknown:?}"));
-                if self.pc.trouble > 0 && self.chance.once_in(20) {
-                    return self.happens(Some(Incoming::Listed(Err("a test".into()))));
-                }
-                let known = self.units.values_mut();
-                for known in known.filter(|known| !unknown.contains(&known.usb)) {
-                    let now = seen[&known.usb];
-                    let said = known.said.as_ref().map(|said| &said.reasons);
-                    let two = said.is_some_and(|said| said[..] == [Reason::TwoAlike {}]);
-                    if self.last_list.get(&known.usb) != Some(&now) || two {
-                        (known.tries, known.tried_at) = (0, None);
-                    }
-                    known.asked_again = true;
-                    known.twice = now.0 == [true, true];
-                }
-                self.lost.retain(|usb, (copy, _)| seen[usb].0[*copy]);
-                self.last_list = seen;
-                let kept = self.units.iter();
-                let kept = kept.filter(|(_, known)| unknown.contains(&known.usb));
-                let kept: Vec<Unit> = kept.map(|(unit, _)| *unit).collect();
-                self.happens(Some(Incoming::Listed(Ok(List { all, unknown }))))?;
-                let stay = kept.iter().all(|unit| self.units.contains_key(unit));
-                holds!(stay, "a device that can't be listed is gone");
-                self.has_only_what_is_listed()
-            }
-            None => Ok(()),
-        }
     }
 
     fn pc_changes(&mut self) -> Check {

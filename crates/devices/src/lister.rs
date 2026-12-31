@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -18,15 +18,23 @@ pub struct List {
     pub unknown: Vec<UsbId>,
 }
 
-pub type Back = Arc<dyn Fn() + Send + Sync>;
+pub struct Late {
+    pub usb: UsbId,
+    pub listed: Answer,
+    pub again: bool,
+}
+
+pub type Back = Arc<dyn Fn(Late) + Send + Sync>;
 
 type Answer = Result<Vec<Listed>, String>;
 
 #[derive(Clone)]
 pub struct Lister {
     within: Duration,
-    hang: Arc<Mutex<BTreeSet<UsbId>>>,
+    hang: Arc<Mutex<BTreeMap<UsbId, LeftOut>>>,
 }
+
+type LeftOut = bool;
 
 fn list(devices: Devices, wanted: &[UsbId]) -> Answer {
     let listed = devices.list(wanted).map_err(|why| format!("{why:?}"));
@@ -73,13 +81,19 @@ impl Lister {
         self.each_apart(devices, wanted, back)
     }
 
-    fn hang(&self) -> MutexGuard<'_, BTreeSet<UsbId>> {
+    fn hang(&self) -> MutexGuard<'_, BTreeMap<UsbId, LeftOut>> {
         self.hang.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn leaves_out(&self) -> BTreeSet<UsbId> {
+        let mut hang = self.hang();
+        hang.values_mut().for_each(|left_out| *left_out = true);
+        hang.keys().copied().collect()
     }
 
     fn each_apart(&self, devices: &Devices, wanted: &[UsbId], back: &Back) -> Result<List, String> {
         let (to, from) = channel();
-        let mut unknown = self.hang().clone();
+        let mut unknown = self.leaves_out();
         let (mut waits, mut all, mut wrong) = (BTreeSet::new(), Vec::new(), None);
         for &usb in wanted.iter().filter(|usb| !unknown.contains(usb)) {
             match self.starts(devices, usb, &to, back) {
@@ -102,7 +116,7 @@ impl Lister {
         }
         let mut hang = self.hang();
         from.try_iter().for_each(|one| hears(one, &mut waits));
-        hang.extend(&waits);
+        hang.extend(waits.iter().map(|usb| (*usb, false)));
         drop(hang);
         unknown.extend(&waits);
         let unknown = unknown.into_iter().collect();
@@ -119,12 +133,12 @@ impl Lister {
         let ends = |lister: Self, to: Sender<(UsbId, Answer)>, back: Back| {
             move |listed| {
                 let mut hang = lister.hang();
-                if hang.remove(&usb) {
-                    drop(hang);
-                    back();
+                if let Some(again) = hang.remove(&usb) {
+                    back(Late { usb, listed, again });
                 } else {
                     let _ = to.send((usb, listed));
                 }
+                drop(hang);
             }
         };
         let done = ends(self.clone(), to.clone(), back.clone());

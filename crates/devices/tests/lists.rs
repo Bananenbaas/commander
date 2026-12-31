@@ -6,18 +6,19 @@ mod common;
 
 use std::time::Duration;
 
-use common::bench::{Bench, colors};
+use common::bench::{Bench, LISTS_APART, colors};
 use common::toy::Toy;
 use common::{Go, HELLO, code, ping, razer_toys, until};
 use devices::{FamilyMaker, Program};
 use family_razer::{Models, Razer};
 use model::UsbId;
 use serde_json::{Value, json};
-use sim::Computer;
 use sim::razer::{KEYBOARD, MOUSE, READ_ONLY_MOUSE, keyboard, mouse, read_only_mouse};
+use sim::{Computer, Pretend};
 use wire::limits::PRESSES;
 
 const U1: (&str, u64) = ("u1", 1);
+const A_LIST: Duration = Duration::from_millis(200);
 
 #[test]
 fn a_list_that_hangs_holds_nothing_else() {
@@ -65,6 +66,60 @@ fn a_device_that_hangs_while_it_is_listed_hides_no_other() {
     assert_eq!(bench.computer.wanted().iter().filter(alone).count(), 1);
     bench.computer.list_hangs_at(None);
     assert_eq!(bench.found()["data"]["usb"], "1532:ff01");
+}
+
+fn with_a_slow_mouse(mouse: &Pretend) -> Bench {
+    mouse.unplug();
+    let mut bench = Bench::with(std::slice::from_ref(mouse), |take| {
+        Program::without_makers(take)
+            .with_maker(razer_toys())
+            .with_list_within(A_LIST)
+    });
+    let id = bench.tells_all("devices_changed");
+    bench.answer(id);
+    bench.computer.list_takes_at(MOUSE, A_LIST * 3 / 2);
+    bench
+}
+
+#[test]
+fn a_device_that_is_always_slow_to_be_listed_is_found_and_seen_to_go() {
+    let mouse = mouse([1, 2]);
+    let mut bench = with_a_slow_mouse(&mouse);
+    let (lists, numbers) = (bench.computer.lists(), bench.computer.wanted()[0].len());
+    mouse.plug_in();
+    bench.tells_all("devices_changed");
+    assert_eq!(bench.found()["data"]["usb"], "1532:ff01");
+    mouse.unplug();
+    bench.tells_all("devices_changed");
+    bench.gone("u1");
+    bench.later(Duration::from_secs(1));
+    while bench.go.hears_within(10 * A_LIST).is_some() {}
+    let rounds = (bench.computer.lists() - lists).div_ceil(1 + numbers);
+    assert!((2..=3).contains(&rounds), "{rounds} rounds");
+}
+
+#[test]
+fn a_change_while_a_slow_device_is_listed_is_seen_after_it() {
+    let mouse = mouse([1, 2]);
+    let mut bench = with_a_slow_mouse(&mouse);
+    mouse.plug_in();
+    let first = bench.tells_all("devices_changed");
+    let alone = [MOUSE];
+    until("it is listed alone", || {
+        bench
+            .computer
+            .wanted()
+            .iter()
+            .any(|wanted| *wanted == alone)
+    });
+    mouse.unplug();
+    let second = bench.tells_all("devices_changed");
+    for id in [first, second] {
+        assert!(bench.answer(id)["result"].is_object());
+    }
+    bench.found();
+    bench.later(LISTS_APART);
+    bench.gone("u1");
 }
 
 #[test]

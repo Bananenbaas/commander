@@ -26,8 +26,14 @@ const WAITS: [Duration; 4] = [
 ];
 
 pub type Check = Result<(), String>;
-type Seen = ([bool; 2], [u64; 2], [bool; 2]);
-type List = Option<(Vec<Listed>, BTreeMap<UsbId, Seen>)>;
+pub type Seen = ([bool; 2], [u64; 2], [bool; 2]);
+type List = Option<(Vec<Listed>, BTreeMap<UsbId, Seen>, Vec<UsbId>)>;
+
+pub struct Slow {
+    pub listed: Vec<Listed>,
+    pub seen: Seen,
+    pub again: bool,
+}
 
 macro_rules! holds {
     ($what:expr, $($why:tt)+) => {
@@ -135,6 +141,7 @@ pub struct Search {
     pub hands: BTreeMap<u64, Hand>,
     pub listing: Option<List>,
     pub list_hangs: bool,
+    pub slow: BTreeMap<UsbId, Slow>,
     pub last_list: BTreeMap<UsbId, Seen>,
     pub claims: bool,
     pub ready: bool,
@@ -178,6 +185,7 @@ impl Search {
             hands: BTreeMap::new(),
             listing: None,
             list_hangs: false,
+            slow: BTreeMap::new(),
             last_list: BTreeMap::new(),
             claims: false,
             ready: false,

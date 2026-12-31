@@ -127,7 +127,8 @@ cases, so a change to a message starts there.
   `status` on. A `release` of a use that is over already is `{}`.
 - **`resume`, `wake` and `devices_changed`**: the first two are answered at once, and the
   `status` follows. `devices_changed` is answered after the `found` and `gone` that came
-  of it. Lists are made at least 250 ms apart. A device that was lost while it is still on
+  of it. Only those of a device that takes more than 1 s to be listed can come later than the answer.
+  Lists are made at least 250 ms apart. A device that was lost while it is still on
   the list is found again after 2 s.
 - `picture`, `down`, `read` and `blob` get `not_allowed` for a device that has no use for
   them. No device has one yet.

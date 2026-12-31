@@ -28,6 +28,7 @@ struct Settings {
     wanted: Vec<Vec<UsbId>>,
     list_hangs: bool,
     list_hangs_at: Option<UsbId>,
+    list_takes_at: Option<(UsbId, Duration)>,
     list_fails: bool,
     lighting: Vec<(Option<UsbId>, Setting)>,
     hidden_lighting: bool,
@@ -97,6 +98,10 @@ impl Computer {
         self.changed.notify_all();
     }
 
+    pub fn list_takes_at(&self, usb: UsbId, time: Duration) {
+        self.settings().list_takes_at = Some((usb, time));
+    }
+
     pub fn list_fails(&self, fails: bool) {
         self.settings().list_fails = fails;
     }
@@ -150,12 +155,20 @@ impl System for Computer {
         if settings.list_fails {
             return Err(Failure::NotAllowed);
         }
+        let slow = settings.list_takes_at.filter(|(usb, _)| hangs(*usb));
         drop(settings);
         let all = (0..).zip(&self.connected);
-        Ok(all
+        let listed = all
             .filter(|(_, one)| wanted.contains(&one.usb()))
             .flat_map(|(number, one): (usize, _)| one.listed(&number.to_string()))
-            .collect())
+            .collect();
+        if let Some((_, time)) = slow {
+            let waited = self
+                .changed
+                .wait_timeout_while(self.settings(), time, |_| true);
+            drop(waited.unwrap_or_else(PoisonError::into_inner));
+        }
+        Ok(listed)
     }
 
     fn open(&self, place: &Place) -> Result<Box<dyn Handle>, Failure> {
