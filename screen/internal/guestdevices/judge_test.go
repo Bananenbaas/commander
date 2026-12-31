@@ -1,0 +1,251 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+package guestdevices
+
+import (
+	"fmt"
+	"maps"
+	"slices"
+	"time"
+
+	"github.com/Bananenbaas/commander/screen/internal/guest"
+)
+
+type judge struct {
+	begun, paused, stopped bool
+	asked                  bool
+	endings                int
+	looking, listing       int
+	off                    bool
+	mayTryAgain            bool
+	numbers                map[uint16]bool
+	onList                 []uint16
+	on                     map[string]bool
+	allOffSince            time.Time
+	places                 map[guest.Place]string
+	run                    int
+	links                  map[string]guest.Place
+	missing                string
+	wasMissing             bool
+	waits                  bool
+}
+
+func newJudge() judge {
+	return judge{numbers: map[uint16]bool{}, on: map[string]bool{}, places: map[guest.Place]string{}, links: map[string]guest.Place{}}
+}
+
+func (w *world) finds(format string, args ...any) { panic(wrong(fmt.Sprintf(format, args...))) }
+
+func (w *world) judgeBefore(what happened) {
+	j := &w.j
+	j.mayTryAgain = false
+	switch e := what.(type) {
+	case begun:
+		j.begun = true
+		for _, u := range e.units {
+			j.on[u.id] = u.on
+		}
+		j.allOffSince = w.now
+	case plugged:
+		j.looking--
+		now := map[uint16]bool{}
+		if e.err != nil {
+			now = maps.Clone(j.numbers)
+			now[0] = j.numbers[0]
+		}
+		for _, p := range e.list {
+			now[p.Product] = j.numbers[p.Product]
+		}
+		for n := range now {
+			_, before := j.numbers[n]
+			j.mayTryAgain = j.mayTryAgain || !before
+		}
+		j.numbers = now
+	case switched:
+		for id, on := range e.on {
+			was, isKnown := j.on[id]
+			j.mayTryAgain = j.mayTryAgain || isKnown && on && !was
+			if was && !on {
+				j.allOffSince = w.now
+			}
+			j.on[id] = on
+		}
+	case became:
+		j.off = e.now.Off
+		j.wasMissing = j.wasMissing && !j.off || j.off && (e.now.Cause == guest.CauseMissing || e.now.Cause == guest.CauseChanged)
+	case found:
+		if e.at.Run > j.run {
+			j.run = e.at.Run
+			clear(j.places)
+		}
+		j.places[e.at] = e.f.Key
+	case gone:
+		delete(j.places, e.at)
+	case listed:
+		j.listing--
+		for _, n := range j.onList {
+			if _, there := j.numbers[n]; there && e.err == nil {
+				j.numbers[n] = true
+			}
+		}
+	case fileThere:
+		j.mayTryAgain, j.waits = true, true
+	case pauseAsked:
+		j.paused = true
+	case resumed:
+		j.paused = false
+	case stopAsked:
+		j.stopped = true
+	case stopEnded:
+		j.endings--
+	}
+}
+
+func (w *world) judgeDeed(d deed) {
+	j := &w.j
+	switch d := d.(type) {
+	case look:
+		if j.looking++; j.looking > 1 {
+			w.finds("two looks at once")
+		}
+	case list:
+		if j.listing++; j.listing > 1 {
+			w.finds("two lists at once")
+		}
+		j.onList = slices.Collect(maps.Keys(j.numbers))
+	case start:
+		if j.asked || j.endings > 0 {
+			w.finds("a start while the old one is there")
+		}
+		if !w.isWanted() {
+			w.finds("a start for nothing")
+		}
+		w.judgeStart()
+		j.asked, j.off = true, false
+	case again:
+		if !j.mayTryAgain || !j.off || !j.asked {
+			w.finds("another try, and nothing from outside asked for it")
+		}
+		w.judgeStart()
+		j.off = false
+	case end:
+		if j.endings++; j.endings > 1 {
+			w.finds("two ends at once")
+		}
+		if j.asked && !j.paused && w.now.Sub(j.allOffSince) < idleWait {
+			w.finds("ended %v after a device was used", w.now.Sub(j.allOffSince))
+		}
+		j.asked = false
+	case put:
+		w.judgePut(d)
+	case take:
+		delete(j.links, d.id)
+	case lose:
+		delete(j.links, d.id)
+		if !j.off {
+			w.finds("%s is lost, and the program isn't off", d.id)
+		}
+	case tell:
+		if d.missing == j.missing || d.missing != "" && !(j.off && j.wasMissing) {
+			w.finds("the name of the file is told again, or without a reason: %q", d.missing)
+		}
+		j.missing = d.missing
+	case fileDone:
+		if !j.waits {
+			w.finds("nobody waited for the file")
+		}
+		j.waits = false
+	}
+}
+
+func (w *world) isWanted() bool {
+	return slices.Contains(slices.Collect(maps.Values(w.j.on)), true) || slices.Contains(slices.Collect(maps.Values(w.j.numbers)), false)
+}
+
+func (w *world) judgeStart() {
+	if w.j.paused || w.j.stopped || !w.j.begun {
+		w.finds("a start during a pause or after a stop")
+	}
+}
+
+func (w *world) judgePut(d put) {
+	j := &w.j
+	if j.places[d.at] != d.unit.ID {
+		w.finds("%s is put at %+v, and there is %q", d.unit.ID, d.at, j.places[d.at])
+	}
+	if at, linked := j.links[d.unit.ID]; linked && j.places[at] != "" {
+		w.finds("%s has two links, %+v and %+v", d.unit.ID, at, d.at)
+	}
+	j.links[d.unit.ID] = d.at
+}
+
+func (w *world) judgeAfter() {
+	j := &w.j
+	if j.stopped {
+		return
+	}
+	if !slices.Contains(slices.Collect(maps.Values(j.on)), true) && j.allOffSince.IsZero() {
+		j.allOffSince = w.now
+	}
+	for id, at := range j.links {
+		if at.Run == j.run && j.places[at] == "" {
+			w.finds("%s is linked to %+v, and that is gone", id, at)
+		}
+	}
+	if j.missing != "" && w.c.running {
+		w.finds("the file is said to be missing, and it runs")
+	}
+}
+
+func (w *world) judgeQuiet() {
+	j := &w.j
+	if j.stopped {
+		if !w.wake.IsZero() {
+			w.finds("a timer after the stop")
+		}
+		return
+	}
+	needed := !j.paused && slices.Contains(slices.Collect(maps.Values(w.on)), true) && len(w.rows) > 0
+	if j.waits || j.looking+j.listing+j.endings > 0 {
+		w.finds("somebody still waits: file %v, %d looks, %d lists, %d ends", j.waits, j.looking, j.listing, j.endings)
+	}
+	unused := false
+	for n := range w.plugged {
+		if _, isKnown := models[n]; !isKnown || !needed {
+			unused = true
+		}
+	}
+	switch {
+	case !needed && w.life != idle && !(w.life == off && unused && !j.paused):
+		w.finds("nothing needs the program, and it is %d", w.life)
+	case needed && w.life != running && w.life != off:
+		w.finds("the program is needed, and it is %d", w.life)
+	}
+	if isMissing := w.life == off && !w.hasFile; isMissing != (j.missing != "") && !(w.life == off && w.hasFile) {
+		w.finds("the file is there: %v, the program is %d, and the page says %q", w.hasFile, w.life, j.missing)
+	}
+	w.judgeLinks()
+}
+
+func (w *world) judgeLinks() {
+	j := &w.j
+	want := map[string]bool{}
+	if w.life == running {
+		for n := range w.plugged {
+			if f, isKnown := models[n]; isKnown {
+				want[f.Key] = true
+			}
+		}
+	}
+	if w.life == running || w.life == idle {
+		for id, at := range j.links {
+			one, there := w.units[at.Unit]
+			if !there || at.Run != w.run || models[one.product].Key != id {
+				w.finds("%s is linked to %+v of program %d, and there is %+v", id, at, w.run, one)
+			}
+		}
+		if !maps.EqualFunc(want, j.links, func(bool, guest.Place) bool { return true }) {
+			w.finds("linked %v, plugged in %v", j.links, want)
+		}
+	}
+}
