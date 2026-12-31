@@ -194,7 +194,7 @@ fn two_questions_of_the_keyboard_have_an_answer_of_another_size() {
                 .collect();
             let expected = match question {
                 Question::Mode => vec![1, 2],
-                Question::FinePollingRate => vec![2],
+                Question::FinePollingRate => vec![1, 2],
                 _ => vec![asked],
             };
             assert_eq!(good, expected, "{name} {question:?}");

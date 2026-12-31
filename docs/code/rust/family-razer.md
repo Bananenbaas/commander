@@ -59,7 +59,8 @@ What is known of the packets, with the sources, is in
 - An answer that was done also has to have the size of its question. Two questions
   are known to differ, and `has_an_answer_of` names them: the device mode of the
   BlackWidow V4 comes with size 1 instead of 2, and its polling rate with 2 instead
-  of 1. The firmware always needs size 2, as it is what unlocks the colors. The size
+  of 1. The Viper V3 Pro answers that same polling rate with 1, so both sizes are good
+  there. The firmware always needs size 2, as it is what unlocks the colors. The size
   of an answer to a color isn't compared, as it unlocks nothing. The Basilisk V3 repeats
   the whole packet, size included. The BlackWidow V4 isn't asked for an answer.
 - `may_end_in` says for each question which "no" of the device may be passed over:

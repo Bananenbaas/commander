@@ -47,7 +47,7 @@ impl Question {
     fn has_an_answer_of(self, size: u8, asked: Option<&u8>) -> bool {
         match self {
             Self::Mode => size == 0x01 || asked == Some(&size),
-            Self::FinePollingRate => size == 0x02,
+            Self::FinePollingRate => matches!(size, 0x01 | 0x02),
             Self::Firmware
             | Self::Layout
             | Self::PollingRate
