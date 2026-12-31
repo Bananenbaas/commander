@@ -6,6 +6,7 @@ package tray
 
 import (
 	"testing"
+	"time"
 	"unsafe"
 )
 
@@ -22,6 +23,23 @@ func TestStructSizesAMD64(t *testing.T) {
 		if c.got != c.want {
 			t.Errorf("%s: %d bytes, want %d", c.name, c.got, c.want)
 		}
+	}
+}
+
+func TestGoingToSleepWaitsForWhoWantsToKnow(t *testing.T) {
+	const window = 2
+	slept, woke := false, make(chan bool, 1)
+	trays.Store(uintptr(window), &Tray{
+		onSuspend: func() { time.Sleep(20 * time.Millisecond); slept = true },
+		onResume:  func() { woke <- true },
+	})
+	t.Cleanup(func() { trays.Delete(uintptr(window)) })
+	if windowProc(window, wmPowerBroadcast, 0x0004, 0) != 1 || !slept {
+		t.Error("Windows got its answer before the handler was done")
+	}
+	slept = false
+	if windowProc(window, wmPowerBroadcast, 0x0012, 0) != 1 || !<-woke || slept {
+		t.Error("a wake is taken as going to sleep")
 	}
 }
 

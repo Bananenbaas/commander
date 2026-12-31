@@ -380,6 +380,17 @@ func TestResumed(t *testing.T) {
 	}
 }
 
+func TestSuspends(t *testing.T) {
+	if !suspends(0x0004) {
+		t.Error("PBT_APMSUSPEND not taken")
+	}
+	for _, w := range []uintptr{0x0012, 0x0007, 0x000a, 0x8013, 0} {
+		if suspends(w) {
+			t.Errorf("wParam %#x taken as going to sleep", w)
+		}
+	}
+}
+
 func TestShownIcon(t *testing.T) {
 	cases := []struct {
 		failed, alert, hasAlert, lit bool
