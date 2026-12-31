@@ -20,7 +20,7 @@ const (
 	textShort   = "it's too short"
 	textLong    = "it's too long"
 	textNumber  = "it has another report number"
-	textWords   = "it has text where numbers belong"
+	TextWords   = "it has text where numbers belong"
 )
 
 type Span struct{ From, To int }
@@ -122,7 +122,7 @@ func (r Rule) Take(b []byte, received int) (Answer, error) {
 				continue
 			}
 			if LooksLikeText(b[s.From:min(s.To, received)]) {
-				return Answer{}, refuse(received, textWords)
+				return Answer{}, refuse(received, TextWords)
 			}
 			show(s, known)
 		}
@@ -210,6 +210,16 @@ func every(b []byte, v byte) bool {
 
 func (a Answer) Bytes() []byte { return slices.Clone(a.bytes) }
 
+func (a Answer) Shown() []byte {
+	b := a.Bytes()
+	for i, k := range a.kinds {
+		if k == quiet {
+			b[i] = 0
+		}
+	}
+	return b
+}
+
 func (a Answer) Size() int { return a.size }
 
 func (a Answer) MoreThanKnown() bool { return a.rest }
@@ -288,6 +298,15 @@ func (l *line) hex(b []byte, last bool) {
 		l.apart(fmt.Sprintf("%d x 00", len(b)-n))
 	}
 }
+func Numbers(b []byte) string {
+	each := make([]Span, len(b))
+	for i := range each {
+		each[i] = Span{i, i + 1}
+	}
+	a, _ := Rule{Known: Spans(each...)}.Take(b, len(b))
+	return a.String()
+}
+
 func Hex(b []byte) string {
 	var l line
 	l.hex(b, true)

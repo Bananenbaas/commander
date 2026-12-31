@@ -111,3 +111,22 @@ func TestAnAnswerToAnotherProgramShowsNothing(t *testing.T) {
 		t.Errorf("the report lacks %q:\n%s", want, raw.String())
 	}
 }
+
+func TestColorsThatLookLikeTextKeepTheProfile(t *testing.T) {
+	b := make([]byte, profileSize)
+	b[0], b[ledsAt] = 1, 0x0a
+	copy(b[3:], []byte{0x38, 0x31, 0x46, 0x37})
+	copy(b[ledsAt+1:], []byte{0x6a, 0x4d, 0x79, 0x4e, 0x20})
+	sum := g703.CRC(b[:profileCRCAt])
+	b[profileCRCAt], b[profileCRCAt+1] = byte(sum>>8), byte(sum)
+	a, err := (&session{}).sectorRule(1).Take(b, len(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := a.Part(ledsAt, ledsAt+ledLen); got != "0a + 4 bytes left out + 20 00 00 00 00 00" {
+		t.Errorf("%s", got)
+	}
+	if got := a.Part(0, 13); got != "01 00 00 + 4 bytes left out + 00 00 00 00 00 00" {
+		t.Errorf("%s", got)
+	}
+}

@@ -494,7 +494,7 @@ func (r *runner) reads(j *job) error {
 		if r.rep.err != nil {
 			return r.rep.err
 		}
-		answer, err := j.gate.read(rd)
+		a, err := j.gate.read(rd)
 		var unexpected *unexpectedAnswer
 		if errors.As(err, &unexpected) {
 			if rd.Needed {
@@ -516,11 +516,9 @@ func (r *runner) reads(j *job) error {
 		if err != nil {
 			return err
 		}
-		j.answers[rd.Name] = answer
-		if rd.Facts != nil {
-			for _, f := range rd.Facts(answer) {
-				r.note("%s", r.outside(f))
-			}
+		j.answers[rd.Name] = a.Bytes()
+		for _, f := range rd.facts(a) {
+			r.note("%s", r.outside(f))
 		}
 	}
 	if j.dev.Ready != nil {

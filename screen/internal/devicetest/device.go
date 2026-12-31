@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/answer"
@@ -55,6 +56,24 @@ func (r Read) rule() answer.Rule {
 		Starts: r.Answer.Bytes, Is: r.Is, Need: max(r.Need, len(r.Answer.Bytes)), ZeroNumber: r.Zero,
 		Check: r.Check, Known: r.Known, Texts: r.Texts, Secret: r.Mask,
 	}
+}
+
+func (r Read) facts(a answer.Answer) []string {
+	if r.Facts == nil {
+		return nil
+	}
+	var out []string
+	shown := r.Facts(a.Shown())
+	for i, line := range r.Facts(a.Bytes()) {
+		if i < len(shown) && line == shown[i] {
+			out = append(out, line)
+		} else if i < len(shown) {
+			if name, _, ok := strings.Cut(shown[i], ": "); ok {
+				out = append(out, fmt.Sprintf(textLineLeftOut, name))
+			}
+		}
+	}
+	return out
 }
 
 func (r Read) by(rule answer.Rule) Read {

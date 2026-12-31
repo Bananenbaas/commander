@@ -225,7 +225,11 @@ func (g *gate) send(p Packet) error {
 	} else {
 		err = g.h.Write(out)
 	}
-	g.hooks.note(exchange{kind: p.Kind, size: len(b), sent: b, shown: p.Shown, err: err})
+	e := exchange{kind: p.Kind, size: len(b), sent: b, shown: p.Shown, err: err}
+	if !g.allowed[k] {
+		e.answer = answer.Numbers(b)
+	}
+	g.hooks.note(e)
 	if err != nil {
 		return &DeviceError{What: "send", Err: err}
 	}
@@ -244,43 +248,43 @@ func (g *gate) reply(r Read) {
 		return
 	}
 	e := received(r.Answer.Kind, a, others)
-	if r.Facts != nil {
-		e.facts = r.Facts(a.Bytes())
-	}
+	e.facts = r.facts(a)
 	g.hooks.note(e)
 }
 
 func received(kind device.ReportKind, a answer.Answer, others int) exchange {
 	return exchange{read: true, kind: kind, size: a.Size(), answer: a.String(), others: others}
 }
-func (g *gate) read(r Read) ([]byte, error) {
+
+func (g *gate) read(r Read) (answer.Answer, error) {
+	var none answer.Answer
 	if g.h == nil {
-		return nil, errClosed
+		return none, errClosed
 	}
 	if len(r.Answer.Bytes) == 0 {
-		return nil, ErrRefused
+		return none, ErrRefused
 	}
 	feature := r.Answer.Kind == device.FeatureReport
 	if feature && !g.gets[r.Answer.Bytes[0]] {
-		return nil, fmt.Errorf("%w: feature report %02x", ErrRefused, r.Answer.Bytes[0])
+		return none, fmt.Errorf("%w: feature report %02x", ErrRefused, r.Answer.Bytes[0])
 	}
 	if !feature {
 		if err := g.h.Flush(); err != nil {
-			return nil, &DeviceError{What: "read", Err: err}
+			return none, &DeviceError{What: "read", Err: err}
 		}
 	}
 	if len(r.Ask.Bytes) > 0 {
 		if err := g.send(r.Ask); err != nil {
-			return nil, err
+			return none, err
 		}
 	}
 	a, others, err := g.take(r)
 	if err != nil {
-		return nil, err
+		return none, err
 	}
 	g.hooks.note(received(r.Answer.Kind, a, others))
 	g.keep(r, a.Bytes())
-	return a.Bytes(), nil
+	return a, nil
 }
 
 func (g *gate) hear(l Listen) ([]byte, error) {
@@ -371,7 +375,7 @@ func (e exchange) dry(what string) string {
 
 func (e exchange) hex() string {
 	switch {
-	case e.read:
+	case e.read || e.answer != "":
 		return e.answer
 	case e.shown > 0 && e.shown < len(e.sent):
 		return fmt.Sprintf("% x + %d more bytes", e.sent[:e.shown], len(e.sent)-e.shown)

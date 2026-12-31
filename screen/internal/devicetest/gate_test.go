@@ -358,10 +358,11 @@ func TestOpenOnlyWhatIsUsed(t *testing.T) {
 func TestReadsHideSerialNumbers(t *testing.T) {
 	d := featureDevice()
 	o := openGate(t, d, nil)
-	a, err := o.g.read(d.Reads[0])
+	read, err := o.g.read(d.Reads[0])
 	if err != nil {
 		t.Fatal(err)
 	}
+	a := read.Bytes()
 	if len(a) != 64 || a[2] != 7 || !zero(a[8:12]) {
 		t.Errorf("answer % x", a)
 	}

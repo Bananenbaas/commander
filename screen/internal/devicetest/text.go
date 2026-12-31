@@ -2,6 +2,8 @@
 
 package devicetest
 
+import "github.com/Bananenbaas/commander/screen/internal/answer"
+
 const (
 	reportPrefix = "devicetest"
 
@@ -163,6 +165,7 @@ const (
 		"\"5 bytes left out\" means the test doesn't know what those bytes are. They could hold something private, so the report only counts them. " +
 		"Serial and chip numbers are shown as xx."
 	textLeftOut        = "%s Not the expected answer: %s report of %s left out, because %v"
+	textLineLeftOut    = "%s: left out, because " + answer.TextWords
 	textOddEffect      = "%s: effect %d, which the test doesn't know, so its settings are left out"
 	textNoFirmwareName = "The firmware name is left out, because the test doesn't recognize it."
 	textNotOfferedRead = "Not offered by the device, so not asked."

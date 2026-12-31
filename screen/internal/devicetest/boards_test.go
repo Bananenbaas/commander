@@ -321,7 +321,7 @@ func TestBoardWrongAnswers(t *testing.T) {
 		o := openGate(t, d, nil)
 		o.g.h = &shortInput{Handle: o.f, first: bad}
 		a, err := o.g.read(d.Reads[0])
-		if err != nil || len(a) != 65 || !bytes.Equal(a, d.Reads[0].Example) {
+		if err != nil || a.Size() != 65 || !bytes.Equal(a.Bytes(), d.Reads[0].Example) {
 			t.Error("accepted a different input length")
 		}
 	}
@@ -793,4 +793,21 @@ func TestFakeRecordsRefusedAttempts(t *testing.T) {
 			t.Errorf("missing %s", op)
 		}
 	}
+}
+
+func TestALineTellsNoMoreThanItsBytes(t *testing.T) {
+	d := boardExamples()[1]
+	r := d.Reads[0]
+	b := make([]byte, r.Need)
+	copy(b, "\x52\x01KLMNOPQR")
+	b[11] = 1
+	a, err := r.rule().Take(b, len(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := r.facts(a)
+	if lines[0] != "JRGB1: left out, because it has text where numbers belong" || !strings.HasPrefix(lines[1], "JRAINBOW1: one color, #000000") {
+		t.Errorf("%q", lines[:2])
+	}
+	wants(t, "the bytes", a.String(), "52 01 + 8 bytes left out")
 }

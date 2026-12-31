@@ -72,7 +72,7 @@ func TestAnAnswerIsRefused(t *testing.T) {
 		"it's too short": {Rule{Need: 3}, "abc", 2},
 		"it's too long":  {Rule{}, "abc", 4},
 		"odd":            {Rule{Check: func([]byte) error { return odd }}, "abc", 3},
-		textWords:        {Rule{Known: Spans(Span{0, 5})}, "aB3cx", 5},
+		TextWords:        {Rule{Known: Spans(Span{0, 5})}, "aB3cx", 5},
 	} {
 		_, err := tt.r.Take([]byte(tt.b), tt.received)
 		var refused *Refused
@@ -137,5 +137,12 @@ func TestOtherReportsArePassedOver(t *testing.T) {
 	queue = [][]byte{{1}, {2, 7}}
 	if _, others, err = r.Input(in); !errors.Is(err, device.ErrTimeout) || others != 1 {
 		t.Errorf("%d others, %v", others, err)
+	}
+}
+
+func TestShownHasZerosForWhatLooksLikeText(t *testing.T) {
+	a := take(t, Rule{Known: Spans(Span{0, 2}, Span{2, 3}, Span{3, 5})}, 2, 0x6a, 0x4d, 0x79, 0x64)
+	if got := fmt.Sprintf("%x %x %s", a.Bytes(), a.Shown(), a); got != "026a4d7964 0200000000 02 + 4 bytes left out" {
+		t.Error(got)
 	}
 }

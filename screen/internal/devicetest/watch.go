@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Bananenbaas/commander/screen/internal/answer"
 	"github.com/Bananenbaas/commander/screen/internal/device"
 )
 
@@ -280,20 +281,21 @@ func (r *runner) watchedExchange(w *watching, d *watchedDevice, e exchange) {
 	d.last = append(d.last, e)
 }
 
-func (r *runner) readOne(w *watching, d *watchedDevice) (answer []byte, err error) {
+func (r *runner) readOne(w *watching, d *watchedDevice) (read []byte, err error) {
 	rd := d.dev.Reads[0]
 	d.last = nil
 	for range watchTries {
-		answer, err = d.gate.read(rd)
+		var a answer.Answer
+		a, err = d.gate.read(rd)
 		var blocked *BlockedError
 		if errors.As(err, &blocked) {
 			return nil, err
 		}
 		if err == nil {
-			for _, f := range rd.Facts(answer) {
+			for _, f := range rd.facts(a) {
 				r.note("%s %s", r.clock(), f)
 			}
-			return answer, nil
+			return a.Bytes(), nil
 		}
 	}
 	return nil, err

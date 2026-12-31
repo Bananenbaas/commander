@@ -91,11 +91,14 @@ func checkProfile(b []byte) error {
 }
 
 func profileKnown(b []byte) []answer.Span {
-	out := []answer.Span{{From: 0, To: 3}, {From: 3, To: 13}, {From: 13, To: 18}, {From: 28, To: bindingsAt}}
+	out := []answer.Span{{From: 0, To: 3}, {From: 13, To: 18}, {From: 28, To: bindingsAt}}
+	for step := range g703.DPISteps {
+		out = append(out, answer.Span{From: 3 + 2*step, To: 5 + 2*step})
+	}
 	out = append(out, answer.Span{From: bindingsAt, To: profileNameAt})
 	for n := range ledCount {
 		if at := ledsAt + n*ledLen; b[at] <= ledEffectMost || b[at] == 0xff {
-			out = append(out, answer.Span{From: at, To: at + ledLen})
+			out = append(out, answer.Span{From: at, To: at + 1}, answer.Span{From: at + 1, To: at + 4}, answer.Span{From: at + 4, To: at + ledLen})
 		}
 	}
 	return out

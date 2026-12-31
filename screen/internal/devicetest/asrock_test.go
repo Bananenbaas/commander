@@ -254,3 +254,30 @@ func TestPolychromeBlocks(t *testing.T) {
 		}
 	}
 }
+
+func TestAColorThatLooksLikeTextStillGoesBack(t *testing.T) {
+	b := asrockBench(t, "00 00 00 00 00 50 32 64 78 1e 1e 1e 1e", "00", "00 00 00 00 00 ff", asrockZones(map[int]string{0: "00 00 00 00 00 02 6a 4d 79 64"})...)
+	b.press("1", "", "?").press(zoneKeys...).press("n", "?", "n", "?", "n", "?", "n", "n", "")
+	if code := b.run(); code != 0 {
+		t.Fatalf("code %d\n%s", code, b.out.String())
+	}
+	var back []string
+	for _, p := range b.fakes[0].Sent {
+		if p[1] == 0x10 && p[4] != 1 {
+			back = append(back, fmt.Sprintf("% x", p[:10]))
+		}
+	}
+	if want := []string{"00 10 00 00 02 6a 4d 79 64 ff"}; !slices.Equal(back, want) {
+		t.Errorf("%q went back, want %q", back, want)
+	}
+	report := b.report.String()
+	wants(t, "report", report, "read input report 00 00 00 00 00 02 + 4 bytes left out", "sent output report 00 10 00 00 02 + 4 bytes left out + ff + 55 x 00\n", "LEDs per part: left out, because it has text where numbers belong\n", "  the chipset: "+textNoPart+"\n")
+	for _, leak := range []string{"6a 4d", "4d 79", "80, 50", "100, 120"} {
+		if strings.Contains(report, leak) {
+			t.Errorf("the report has %q", leak)
+		}
+	}
+	if strings.Contains(report, "couldn't read the old setting") {
+		t.Error("the old setting counts as not read")
+	}
+}

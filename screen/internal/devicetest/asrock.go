@@ -78,11 +78,15 @@ func asrockRead(name string, known int, example []byte, ask ...byte) Read {
 	a := make([]byte, asrockListAt+asrockZoneMax)
 	a[asrockZoneAt] = about
 	copy(a[asrockListAt:], example)
+	fields := []Span{{From: 0, To: 1}, {From: asrockZoneAt, To: asrockListAt}}
+	for at := range known {
+		fields = append(fields, Span{From: asrockListAt + at, To: asrockListAt + at + 1})
+	}
 	return Read{
 		Name: name, Ask: outputPacket(append([]byte{0}, ask...)...), Answer: inputPacket(0), Example: a,
 		Is:    func(b []byte) bool { return len(b) > asrockZoneAt && b[asrockZoneAt] == about },
 		Need:  asrockListAt + known,
-		Known: answer.Spans(Span{From: 0, To: 1}, Span{From: asrockZoneAt, To: asrockListAt}, Span{From: asrockListAt, To: asrockListAt + known}),
+		Known: answer.Spans(fields...),
 	}
 }
 
