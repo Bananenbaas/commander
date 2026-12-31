@@ -38,6 +38,7 @@ type world struct {
 	looks   int
 	ends    int
 	life    life
+	why     guest.Cause
 	retryAt time.Time
 	crashes int
 	run     int
@@ -152,6 +153,7 @@ func (w *world) breaks() {
 func (w *world) dies(cause guest.Cause) {
 	w.breaks()
 	w.tells(became{guest.Now{Phase: module.Stopping, Cause: cause}})
+	w.why = cause
 	w.crashes++
 	w.life = waiting
 	w.retryAt = w.now.Add(time.Second)

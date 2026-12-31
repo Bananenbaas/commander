@@ -209,20 +209,14 @@ func (w *world) judgeQuiet() {
 	if j.waits || j.looking+j.listing+j.endings > 0 {
 		w.finds("somebody still waits: file %v, %d looks, %d lists, %d ends", j.waits, j.looking, j.listing, j.endings)
 	}
-	unused := false
-	for n := range w.plugged {
-		if _, isKnown := models[n]; !isKnown || !needed {
-			unused = true
-		}
-	}
 	switch {
-	case !needed && w.life != idle && !(w.life == off && unused && !j.paused):
+	case !needed && w.life != idle && !(w.life == off && w.isWanted() && !j.paused):
 		w.finds("nothing needs the program, and it is %d", w.life)
 	case needed && w.life != running && w.life != off:
 		w.finds("the program is needed, and it is %d", w.life)
 	}
-	if isMissing := w.life == off && !w.hasFile; isMissing != (j.missing != "") && !(w.life == off && w.hasFile) {
-		w.finds("the file is there: %v, the program is %d, and the page says %q", w.hasFile, w.life, j.missing)
+	if isMissing := w.life == off && w.why == guest.CauseMissing; isMissing != (j.missing != "") {
+		w.finds("the last try said %q, the program is %d, and the page says %q", w.why, w.life, j.missing)
 	}
 	w.judgeLinks()
 }
