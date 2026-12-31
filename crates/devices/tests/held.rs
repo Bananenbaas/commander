@@ -453,17 +453,22 @@ fn a_paused_device_that_moves_is_another_one_and_nothing_is_remembered_of_it() {
 }
 
 #[test]
-fn a_refusal_and_a_firmware_go_away_with_the_device_they_are_of() {
+fn a_firmware_nobody_tried_goes_away_with_the_device_it_is_of() {
     let (wrong, good) = (keyboard([9, 9]), keyboard([1, 3]));
     good.unplug();
     let mut bench = Bench::new(&[wrong.clone(), good.clone()]);
     bench.found();
     bench.uses(U1);
-    let refused = bench.state("u1", "refused");
-    assert_eq!(refused["data"]["firmware"], "9.9");
+    let ready = bench.ready("u1", None);
+    assert_eq!(ready["data"]["firmware"], "9.9");
+    assert_eq!(ready["data"]["reasons"], json!([{"reason": "firmware"}]));
     moves(&wrong, &good, &mut bench);
     bench.uses(("u2", 2));
-    assert_eq!(bench.ready("u2", None)["data"]["firmware"], "1.3");
+    let ready = bench.ready("u2", None);
+    assert_eq!(ready["data"]["firmware"], "1.3");
+    assert_eq!(ready["data"]["reasons"], json!([]));
+    bench.apply(("u2", 2), colors(1));
+    bench.ready("u2", Some(1));
 }
 
 #[test]

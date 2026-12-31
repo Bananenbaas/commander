@@ -177,8 +177,10 @@ fn the_program_ends_at_once_in_every_state() {
         "found", "ready", "held", "silent", "refused", "paused", "asleep", "lights", "lists",
     ];
     for (state, stops) in states.into_iter().flat_map(|s| [(s, true), (s, false)]) {
-        let firmware = if state == "refused" { [9, 9] } else { [1, 3] };
-        let keyboard = keyboard(firmware);
+        let keyboard = keyboard([1, 3]);
+        if state == "refused" {
+            keyboard.answers(|question| sim::razer::answer(question, 5, &[]));
+        }
         if state == "silent" {
             keyboard.fault_at(0, Fault::NoAnswer);
         }

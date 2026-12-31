@@ -151,6 +151,7 @@ fn does(device: &mut dyn Device, job: Job, stop: &Stop) -> Result<Option<Outcome
     match job {
         Job::Open(wanted) => {
             device.open(stop)?;
+            let wanted = wanted.filter(|_| device.values().no_changes.is_none());
             wanted.map_or(Ok(()), |wanted| device.show(&wanted))?;
         }
         Job::Show(wanted) => device.show(&wanted)?,

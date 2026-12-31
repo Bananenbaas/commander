@@ -2,11 +2,11 @@
 
 use std::time::Duration;
 
-use wire::{Call, CallName, Code, Fail, Message, Nothing, Order, Refused, State, Why};
+use wire::{Call, CallName, Code, Fail, Message, Nothing, Order, Reason, Refused, State, Why};
 
 use crate::router::Incoming;
-use crate::search_tests::{Check, LONGEST, Search, count, holds};
-use crate::world_tests::Hand;
+use crate::search_tests::{Asked, Check, LONGEST, Search, count, holds};
+use crate::world_tests::{Hand, has_unknown_firmware};
 
 const QUIET: Duration = Duration::from_secs(1);
 
@@ -51,6 +51,57 @@ impl Search {
                 "{unit} said no to {no_to:?} and never tried {kept:?}"
             );
         }
+        Ok(())
+    }
+
+    pub fn changes_nothing_on_unknown_firmware(&self) -> Check {
+        let changed = self.pc.things.iter().any(|thing| thing.was_changed);
+        holds!(!changed, "a device with unknown firmware gets settings");
+        for (unit, known) in self.units.iter().filter(|(_, known)| known.used) {
+            let said = known.said.as_ref();
+            let Some(said) = said.filter(|said| said.state == State::Ready) else {
+                continue;
+            };
+            let unknown = has_unknown_firmware(known.usb);
+            let why: &[Reason] = if unknown { &[Reason::Firmware {}] } else { &[] };
+            holds!(said.reasons == why, "{unit} is ready with {said:?}");
+            holds!(said.firmware.is_some(), "{unit} is ready without firmware");
+            let waits = self.calls.values().any(|asked| {
+                let work = [CallName::Apply, CallName::Save].contains(&asked.name);
+                work && asked.of.is_some_and(|of| of.unit == *unit)
+            });
+            holds!(
+                !unknown || !waits || self.over,
+                "{unit} can only be read and has a call that waits"
+            );
+        }
+        Ok(())
+    }
+
+    pub fn keeps_nothing_for_unknown_firmware(
+        &self,
+        id: u64,
+        asked: &Asked,
+        fail: Option<&Fail>,
+    ) -> Check {
+        let known = asked.of.and_then(|of| self.units.get(&of.unit));
+        let known = known.filter(|known| has_unknown_firmware(known.usb));
+        let work = [CallName::Apply, CallName::Save].contains(&asked.name);
+        let Some(known) = known.filter(|_| work) else {
+            return Ok(());
+        };
+        let name = asked.name;
+        let Some(fail) = fail else {
+            let saved = name == CallName::Save;
+            holds!(!saved, "{name} {id} is done on unknown firmware");
+            return Ok(());
+        };
+        let kept = [Code::Held, Code::NoAnswer, Code::Refused, Code::Failed];
+        holds!(
+            !known.only_read || !kept.contains(&fail.code),
+            "{name} {id} is {} after the firmware was told",
+            fail.code
+        );
         Ok(())
     }
 

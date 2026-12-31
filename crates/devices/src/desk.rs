@@ -195,8 +195,15 @@ impl Desk {
         }
     }
 
+    fn only_reads(&self) -> bool {
+        self.values.no_changes.is_some()
+    }
+
     fn fits(&self, wanted: &Wanted) -> Result<(), Fail> {
         self.plugged.takes(wanted)?;
+        if self.only_reads() {
+            return Err(self.not_now());
+        }
         let known = self.saves.back().map(|saving| &saving.wanted);
         let known = known.or(self.worker.as_ref().and_then(Worker::saves));
         for known in known.into_iter().chain(&self.wanted) {
@@ -215,6 +222,9 @@ impl Desk {
 
     fn not_now(&self) -> Fail {
         let (code, why) = match self.state {
+            _ if self.only_reads() && !self.leaving => {
+                (Code::NotAllowed, "nobody tried changes on this firmware")
+            }
             _ if self.asleep => (Code::NotAllowed, "the PC sleeps"),
             State::Opening | State::Ready => (Code::Busy, "the device isn't open yet"),
             State::Held => (Code::Held, "another program has the device"),
@@ -332,7 +342,14 @@ impl Desk {
             let newer = |wanted: &mut Wanted| wanted.rev > stored.rev;
             self.wanted = self.wanted.take_if(newer).or(Some(stored));
         }
+        if self.only_reads() {
+            (self.wanted, self.showing) = (None, None);
+        }
         if ended {
+            if self.only_reads() {
+                let fail = self.not_now();
+                self.fail_all(&fail);
+            }
             return;
         }
         if let Err(halt) = done.result {
@@ -348,8 +365,15 @@ impl Desk {
         self.tries = 0;
         self.look_at = now + LOOK_EVERY;
         self.has = rev.or(self.showing.take()).or(self.has);
-        self.becomes(State::Ready, Vec::new());
+        self.becomes(
+            State::Ready,
+            self.values.no_changes.iter().cloned().collect(),
+        );
         self.tells();
+        if self.only_reads() {
+            let fail = self.not_now();
+            return self.fail_all(&fail);
+        }
         let has = self.has_the_wanted();
         let shown = [self.applying.take(), self.applies.take_if(|_| has)];
         for asked in shown.into_iter().flatten() {

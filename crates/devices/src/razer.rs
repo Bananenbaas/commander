@@ -31,6 +31,7 @@ struct OnePlugged {
 #[derive(Default)]
 struct Known {
     firmware: Option<String>,
+    no_changes: Option<Reason>,
     no: Option<Halt>,
 }
 
@@ -201,18 +202,17 @@ impl OneDevice {
         }
         let opened = Session::open(&self.models, &self.lease, stop, self.tell.clone());
         let mut session = opened.map_err(not_opened)?;
-        if !self.lights && self.known().firmware.is_some() {
+        let only_reads = !self.lights || self.known().no_changes.is_some();
+        if only_reads && self.known().firmware.is_some() {
             return Ok(May::Read(session));
         }
         let firmware = session.firmware().map_err(while_reading)?;
-        self.known().firmware = Some(firmware.clone());
-        match session.unlock() {
-            May::Read(_) if self.lights => Err(Halt {
-                what: What::Refused(vec![Reason::Firmware {}], Until::PluggedInAgain),
-                why: format!("nobody tried the colors on firmware {firmware}"),
-            }),
-            may @ (May::Read(_) | May::Write(_)) => Ok(may),
+        self.known().firmware = Some(firmware);
+        let may = session.unlock();
+        if self.lights && matches!(may, May::Read(_)) {
+            self.known().no_changes = Some(Reason::Firmware {});
         }
+        Ok(may)
     }
 }
 
@@ -258,9 +258,11 @@ impl Device for OneDevice {
     }
 
     fn values(&self) -> Values {
+        let known = self.known();
         Values {
-            firmware: self.known().firmware.clone(),
+            firmware: known.firmware.clone(),
             parts: Vec::new(),
+            no_changes: known.no_changes.clone(),
         }
     }
 }

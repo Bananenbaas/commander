@@ -103,6 +103,11 @@ impl Search {
             self.writes.get_mut(&rev).unwrap().told = true;
         }
         if let Incoming::Done(_, done) = &what
+            && let Some(known) = self.known(number)
+        {
+            known.only_read = done.values.no_changes.is_some();
+        }
+        if let Incoming::Done(_, done) = &what
             && !self.hands.get(&number).is_some_and(|hand| hand.ended)
             && let Some(known) = self.known(number)
         {
@@ -325,6 +330,7 @@ impl Search {
         (known.r#gen, known.used, known.paused) = (r#gen, true, false);
         (known.rev, known.wanted, known.said) = (None, None, None);
         (known.kept, known.no_to) = (None, None);
+        let only_read = std::mem::take(&mut known.only_read);
         self.starts_anew(Some(unit));
         let of = Use {
             unit,
@@ -341,6 +347,7 @@ impl Search {
                 known.wanted,
                 known.kept,
             ) = old;
+            known.only_read = only_read;
         }
         Ok(())
     }

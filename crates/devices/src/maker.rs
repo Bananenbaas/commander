@@ -47,6 +47,7 @@ pub trait Device {
 pub struct Values {
     pub firmware: Option<String>,
     pub parts: Vec<PartNow>,
+    pub no_changes: Option<Reason>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

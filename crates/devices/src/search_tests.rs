@@ -70,6 +70,7 @@ pub struct Known {
     pub was_held: bool,
     pub asked_again: bool,
     pub twice: bool,
+    pub only_read: bool,
     pub nobody_since: Instant,
 }
 
@@ -395,6 +396,7 @@ impl Search {
             holds!(!known.twice, "{unit} is ready while there are two");
         }
         self.rests_only_when_it_tried()?;
+        self.changes_nothing_on_unknown_firmware()?;
         self.says_what_can_not_open()
     }
 
@@ -427,6 +429,7 @@ impl Search {
                         was_held: false,
                         asked_again: false,
                         twice: false,
+                        only_read: false,
                         nobody_since: self.now,
                     };
                     let same = self.units.values().any(|known| known.usb == usb);
@@ -520,6 +523,7 @@ impl Search {
         }
         let usb = asked.of.and_then(|of| self.units.get(&of.unit));
         let usb = usb.map(|known| known.usb);
+        self.keeps_nothing_for_unknown_firmware(id, &asked, answer.result.as_ref().err())?;
         if name == CallName::Save {
             self.go.saves.remove(&id);
             let write = asked.rev.and_then(|rev| self.writes.get(&rev));
