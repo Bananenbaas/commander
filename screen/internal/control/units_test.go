@@ -481,20 +481,23 @@ func TestUnitOffAndRenamed(t *testing.T) {
 		t.Errorf("the module with another name: %v", row)
 	}
 
-	remove := func(what string, isKept bool) {
+	remove := func(what string) {
 		t.Helper()
 		if out := call(t, r.s, "deleteGameProfile", argsOf(t, map[string]any{"id": scProfile, "version": versionOf(t, dir, scProfile)})); out["ok"] != true {
 			t.Fatal(out)
 		}
 		files := folderFiles(t, dir)
-		if (files["backup/deleted/sc/"+cometSC] != "") != isKept || (files[cometSC] != "") == isKept {
+		if files["backup/deleted/sc/"+cometSC] != cometFile || files[cometSC] != "" {
 			t.Errorf("%s: the lighting is in the wrong place", what)
 		}
 		if out := call(t, r.s, "loadGameProfile", `{"id":"sc"}`); out["ok"] != true || out["id"] != scProfile {
 			t.Fatal(out)
 		}
+		if folderFiles(t, dir)[cometSC] != cometFile {
+			t.Errorf("%s: the lighting didn't come back", what)
+		}
 	}
-	remove("on", true)
+	remove("on")
 	call(t, r.s, "setDevice", `{"id":"`+cometID+`","on":false}`)
 	if r.entry(cometID) != nil || r.page(cometID) != nil {
 		t.Error("a device that is off has a row or a page")
@@ -506,7 +509,7 @@ func TestUnitOffAndRenamed(t *testing.T) {
 	if got := call(t, r.s, "gameProfile", `{"id":"`+scProfile+`"}`)["lighting"]; got != nil {
 		t.Errorf("a game profile's lighting: %v", got)
 	}
-	remove("off", false)
+	remove("off")
 	out := call(t, r.s, "duplicateGameProfile", `{"id":"`+scProfile+`"}`)
 	if out["ok"] != true || folderFiles(t, dir)["devices/acme-comet/"+out["id"].(string)] != "" {
 		t.Errorf("a duplicate has the lighting of a device that is off: %v", out)
@@ -515,6 +518,78 @@ func TestUnitOffAndRenamed(t *testing.T) {
 	out = call(t, r.s, "duplicateGameProfile", `{"id":"`+scProfile+`"}`)
 	if out["ok"] != true || folderFiles(t, dir)["devices/acme-comet/"+out["id"].(string)] != cometFile {
 		t.Errorf("a duplicate has no lighting: %v", out)
+	}
+}
+
+func TestTwoDeletedGameProfilesKeepTheirOwnLighting(t *testing.T) {
+	dir := modernFolder(t, nil)
+	r := unitService(t, dir)
+	r.found(acmeComet(), ready)
+	remove := func() {
+		t.Helper()
+		if out := call(t, r.s, "deleteGameProfile", argsOf(t, map[string]any{"id": scProfile, "version": versionOf(t, dir, scProfile)})); out["ok"] != true {
+			t.Fatal(out)
+		}
+	}
+	remove()
+	if err := os.WriteFile(folder.Path(dir, scProfile), []byte("name = \"Second\"\nprogram = \"Second.exe\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.save(scProfile, map[string]any{"logo": lookOf("color", 80, "#0000FF"), "wheel": lookOf("off", 75)})
+	blue := folderFiles(t, dir)[cometSC]
+	call(t, r.s, "setDevice", `{"id":"`+cometID+`","on":false}`)
+	remove()
+	for _, c := range []struct{ kept, file, lighting string }{{"sc", "sc.toml", ""}, {"sc-2", "sc-2.toml", blue}} {
+		if out := call(t, r.s, "loadGameProfile", `{"id":"`+c.kept+`"}`); out["ok"] != true || out["id"] != "profiles/"+c.file {
+			t.Fatal(out)
+		}
+		if got := folderFiles(t, dir)["devices/acme-comet/profiles/"+c.file]; got != c.lighting {
+			t.Errorf("%s has the lighting %q, want %q", c.file, got, c.lighting)
+		}
+	}
+}
+
+func TestSaveUnitLightingInAFolderWithAnError(t *testing.T) {
+	const old = "profiles/desktop.toml"
+	dir := modernFolder(t, map[string]string{
+		"settings.toml": "default = \"" + scProfile + "\"\n",
+		old:             "name = \"Old\"\n",
+		scProfile:       "name = \"Star Citizen\"\n[devices]\nkb7 = 0\n",
+		cometSC:         cometFile,
+		"devices/acme-comet/profiles/desktop.toml": cometFile,
+	})
+	r := unitService(t, dir)
+	r.found(acmeComet(), ready)
+	elite := folder.Path(dir, "profiles/elite.toml")
+	good, err := os.ReadFile(elite)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(elite, []byte("name = "), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	before := folderFiles(t, dir)
+	looks := map[string]any{"logo": lookOf("color", 50, "#654321"), "wheel": lookOf("off", 75)}
+	for _, profile := range []string{"desktop", old, scProfile} {
+		for _, lighting := range []any{looks, nil} {
+			args := argsOf(t, map[string]any{"device": cometID, "profile": profile, "lighting": lighting})
+			if out, err := r.s.Handle(context.Background(), "saveUnitLighting", []byte(args)); err == nil || !strings.Contains(err.Error(), "elite.toml") {
+				t.Errorf("%s: %v, %v", profile, out, err)
+			}
+		}
+	}
+	if got := folderFiles(t, dir); !reflect.DeepEqual(got, before) {
+		t.Error("something was written")
+	}
+	if err := os.WriteFile(elite, good, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out := r.save("desktop", looks); out["ok"] != true {
+		t.Fatal(out)
+	}
+	after := folderFiles(t, dir)
+	if after[cometSC] == before[cometSC] || after["devices/acme-comet/profiles/desktop.toml"] != cometFile {
+		t.Error("once it's repaired, the default profile's lighting isn't what was saved")
 	}
 }
 

@@ -250,9 +250,8 @@ func TestUnitsFollowAGameProfile(t *testing.T) {
 		slabDesktop:  lighting(t, dark("keys")),
 	})
 	before := snapshot(t, dir)
-	off := []string{"zenith-slab"}
 
-	made, _, err := DuplicateGame(dir, "profiles/sc.toml", CopyOpts{Off: off})
+	made, _, err := DuplicateGame(dir, "profiles/sc.toml", CopyOpts{Off: []string{"zenith-slab"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,13 +269,12 @@ func TestUnitsFollowAGameProfile(t *testing.T) {
 		t.Error("the copy's lighting stayed")
 	}
 
-	deleteSC(t, dir, DeleteOpts{Off: off})
+	deleteSC(t, dir, DeleteOpts{})
 	after = snapshot(t, dir)
-	if after["backup/deleted/sc/"+cometSC] != before[cometSC] || after[cometSC] != "" {
-		t.Errorf("the lighting was not kept: %v", keys(after))
-	}
-	if after[slabSC] != before[slabSC] || after["backup/deleted/sc/"+slabSC] != "" {
-		t.Errorf("the lighting of a device that is off moved: %v", keys(after))
+	for _, rel := range []string{cometSC, slabSC} {
+		if after["backup/deleted/sc/"+rel] != before[rel] || after[rel] != "" {
+			t.Errorf("%s was not kept: %v", rel, keys(after))
+		}
 	}
 	file, _, err := LoadKept(dir, "sc", false)
 	if err != nil || file != "profiles/sc.toml" {
@@ -361,6 +359,45 @@ func TestLoadBringsBackEveryUnit(t *testing.T) {
 	}
 }
 
+func TestALoadedDeviceFolderCountsAtOnce(t *testing.T) {
+	const kept = "backup/deleted/sc/"
+	mine := "# mine\n" + described(t, zenithSlab())
+	dir := unitsFolder(t, map[string]string{slabSettings: mine})
+	before := snapshot(t, dir)
+	deleteSC(t, dir, DeleteOpts{})
+	after := snapshot(t, dir)
+	if after[slabSettings] != mine || after[kept+slabSettings] != mine {
+		t.Errorf("the description after a delete: %q, kept %q", after[slabSettings], after[kept+slabSettings])
+	}
+	if err := os.RemoveAll(filepath.Join(dir, "devices", "zenith-slab")); err != nil {
+		t.Fatal(err)
+	}
+	renamed := strings.Replace(before[cometSettings], "comet", "Star", 1)
+	mustPut(t, dir, cometSettings, renamed)
+	if _, _, err := LoadKept(dir, "sc", false); err != nil {
+		t.Fatal(err)
+	}
+	after = snapshot(t, dir)
+	if after[slabSettings] != mine || after[slabSC] != before[slabSC] {
+		t.Errorf("a folder that was gone: %q", after[slabSettings])
+	}
+	if after[cometSettings] != renamed {
+		t.Errorf("a description that was there changed: %q", after[cometSettings])
+	}
+	deleteSC(t, dir, DeleteOpts{})
+	after = snapshot(t, dir)
+	if after[slabSC] != "" || after[kept+slabSC] != before[slabSC] {
+		t.Errorf("the next delete left the lighting: %v", keys(after))
+	}
+	file, _, err := SaveGame(dir, "", "", GameEdit{Name: "SC", Program: "Other.exe"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, there := snapshot(t, dir)["devices/zenith-slab/"+file]; there {
+		t.Errorf("the new game profile has the lighting %q", got)
+	}
+}
+
 func TestDamagedUnitLightingInACopyAndADelete(t *testing.T) {
 	const broken = "[[zone]]\r\nid = 'logo'\r\nefect = 'off'\r\n"
 	dir := unitsFolder(t, map[string]string{cometSC: broken})
@@ -428,11 +465,14 @@ func TestANewGameProfileTakesNoOldUnitLighting(t *testing.T) {
 	}
 
 	for name, c := range map[string]struct {
-		off  []string
+		gone string
 		want string
-	}{"with lighting of its own": {nil, "profiles/sc-2.toml"}, "without": {[]string{"acme-comet"}, "profiles/sc.toml"}} {
+	}{"with lighting of its own": {slabSC, "profiles/sc-2.toml"}, "without": {cometSC, "profiles/sc.toml"}} {
 		dir = unitsFolder(t, nil)
-		deleteSC(t, dir, DeleteOpts{Off: c.off})
+		if err := os.Remove(filepath.Join(dir, filepath.FromSlash(c.gone))); err != nil {
+			t.Fatal(err)
+		}
+		deleteSC(t, dir, DeleteOpts{})
 		mustPut(t, dir, cometSC, old)
 		if file, _, err := LoadKept(dir, "sc", false); err != nil || file != c.want {
 			t.Errorf("a loaded one %s: %q, %v", name, file, err)
@@ -482,7 +522,11 @@ func TestUnitFilesMakeNoNeedlessBackup(t *testing.T) {
 
 func TestStoreWithoutUnits(t *testing.T) {
 	notes := map[string]string{"devices/my-notes/profiles/a.toml": "mine", "devices/my-notes/profiles/desktop.toml": "mine too"}
-	for name, extra := range map[string]map[string]string{"no folder": nil, "a folder of someone else": notes} {
+	copies := map[string]string{
+		"devices/kb7-backup/settings.toml": "[screen]\noff_after = 12\n", "devices/kb7-backup/profiles/a.toml": keptKB7File,
+		"devices/everest-old/settings.toml": "[dock]\nclock = 3\n", "devices/everest-old/profiles/a.toml": "effect = \"off\"\n",
+	}
+	for name, extra := range map[string]map[string]string{"no folder": nil, "a folder of someone else": notes, "copies made by hand": copies} {
 		files := map[string]string{"profiles/desktop.toml": "[devices]\nkb7 = 0\n", "profiles/a.toml": "name = \"A\"\nprogram = \"a.exe\"\n"}
 		maps.Copy(files, extra)
 		dir := folder(t, files)
@@ -515,5 +559,10 @@ func TestStoreWithoutUnits(t *testing.T) {
 			t.Fatal(err)
 		}
 		check("a load", "profiles/desktop.toml", "profiles/a.toml", made)
+		res, err := DeleteGame(dir, "profiles/a.toml", fileVersion(t, dir, "profiles/a.toml"), DeleteOpts{NoLayout: true, Files: true})
+		if err != nil || len(res.Moved) != 1 {
+			t.Fatalf("%s, a delete with its files: %v, %v", name, res.Moved, err)
+		}
+		check("a delete with its files", "profiles/desktop.toml", res.Moved[0], made)
 	}
 }

@@ -193,15 +193,12 @@ func (v *view) unitCopies(from, to *layout.Game, off []string) ([]Write, error) 
 	return writes, nil
 }
 
-func (v *view) unitFilesOf(g *layout.Game, off []string) ([]string, error) {
+func (v *view) unitFilesOf(g *layout.Game) ([]string, error) {
 	var out []string
 	if layout.PadFileOf(g) == layout.PadFileOf(v.cfg.Desktop) {
 		return nil, nil
 	}
 	for _, d := range paths.Units(v.abs) {
-		if slices.Contains(off, string(d)) {
-			continue
-		}
 		rel := unitLightOf(d, g)
 		if _, err := v.read(rel); err == nil {
 			out = append(out, rel)
@@ -212,9 +209,19 @@ func (v *view) unitFilesOf(g *layout.Game, off []string) ([]string, error) {
 	return out, nil
 }
 
+func descriptionsOf(files []string) []string {
+	var out []string
+	for _, rel := range files {
+		id, _ := inUnit(rel)
+		out = append(out, paths.Device(id).Settings())
+	}
+	return out
+}
+
 type keptLight struct {
-	device paths.Device
-	data   []byte
+	device      paths.Device
+	data        []byte
+	description []byte
 }
 
 func keptLights(abs, from string, g *layout.Game) ([]keptLight, error) {
@@ -238,7 +245,11 @@ func keptLights(abs, from string, g *layout.Game) ([]keptLight, error) {
 		if _, err := layout.DecodeUnitFile(data); err != nil {
 			return nil, otherFile(fmt.Errorf("%s: %w", from+unitLightOf(d, g), err))
 		}
-		out = append(out, keptLight{d, data})
+		about, err := readIfThere(abs, from+d.Settings())
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, keptLight{d, data, about})
 	}
 	return out, nil
 }
@@ -251,9 +262,12 @@ func keptFolders(lights []keptLight) []string {
 	return out
 }
 
-func keptWrites(lights []keptLight, g *layout.Game) []Write {
+func keptWrites(abs string, lights []keptLight, g *layout.Game) []Write {
 	var out []Write
 	for _, l := range lights {
+		if l.description != nil && !fileThere(abs, l.device.Settings()) {
+			out = append(out, Write{Rel: l.device.Settings(), Data: l.description})
+		}
 		out = append(out, Write{Rel: unitLightOf(l.device, g), Data: l.data})
 	}
 	return out

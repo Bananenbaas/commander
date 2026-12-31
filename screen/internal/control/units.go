@@ -208,7 +208,11 @@ func (s *Service) saveUnitLighting(ctx context.Context, args json.RawMessage) (a
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
-	file, err := s.deviceFileOf(a.Profile, profileFileOf)
+	cfg, disk, err := s.configs()
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", name, err)
+	}
+	file, err := fileIn(cfg, disk, a.Profile, profileFileOf)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}

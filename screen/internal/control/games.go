@@ -288,7 +288,7 @@ func (s *Service) deleteGameProfile(args json.RawMessage) (any, error) {
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("deleteGameProfile: bad arguments: %w", err)
 	}
-	res, err := store.DeleteGame(s.d.Dir, a.ID, a.Version, store.DeleteOpts{Files: a.Files, NoEverest: !s.everestOn(), NoLayout: !s.kb7Open(), NoPad: !s.padOn(), Off: s.d.Modules.Off()})
+	res, err := store.DeleteGame(s.d.Dir, a.ID, a.Version, store.DeleteOpts{Files: a.Files, NoEverest: !s.everestOn(), NoLayout: !s.kb7Open(), NoPad: !s.padOn()})
 	out := s.saveAnswer("deleteGameProfile", gameChangedText, res, err, noRefusals)
 	if out["ok"] == true {
 		out["moved"] = append([]string{}, res.Moved...)

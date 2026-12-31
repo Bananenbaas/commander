@@ -24,7 +24,6 @@ type DeleteOpts struct {
 	NoLayout  bool
 	NoPad     bool
 	NoEverest bool
-	Off       []string
 }
 
 type Kept struct {
@@ -76,7 +75,7 @@ func filesOf(v *view, rel string, g *layout.Game, o DeleteOpts) (gameFiles, erro
 			}
 		}
 	}
-	units, err := v.unitFilesOf(g, o.Off)
+	units, err := v.unitFilesOf(g)
 	f.units = units
 	return f, err
 }
@@ -100,7 +99,7 @@ func keepFiles(w *writer, f gameFiles, res *Result) error {
 		return err
 	}
 	into := layout.KeptFolder + "/" + id + "/"
-	for _, rel := range f.ofDevices() {
+	for _, rel := range append(f.ofDevices(), descriptionsOf(f.units)...) {
 		data, err := os.ReadFile(w.abs(rel))
 		if err != nil {
 			return err
@@ -360,7 +359,7 @@ func LoadKept(dir, id string, noLayout bool) (file string, r Result, err error) 
 		}
 		writes = append(writes, Write{Rel: layout.EverestFileOf(game), Data: b})
 	}
-	writes = append(writes, keptWrites(lights, game)...)
+	writes = append(writes, keptWrites(v.abs, lights, game)...)
 	var padWrite []Write
 	if keptPad != "" {
 		b, err := os.ReadFile(filepath.Join(v.abs, filepath.FromSlash(from+keptPad)))
