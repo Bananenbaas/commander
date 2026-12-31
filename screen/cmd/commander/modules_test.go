@@ -38,7 +38,7 @@ func TestEveryModuleIsListed(t *testing.T) {
 func TestRegistryKeepsTheSettings(t *testing.T) {
 	t.Setenv("APPDATA", t.TempDir())
 	t.Setenv("LOCALAPPDATA", t.TempDir())
-	r, err := newRegistry(module.PC{}, t.Logf)
+	r, err := newRegistry(modules, module.PC{}, t.Logf)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestRegistryKeepsTheSettings(t *testing.T) {
 	if err := r.Reorder([]string{"everest", "kb7", "g703", "displaypad"}); err != nil {
 		t.Fatal(err)
 	}
-	r, err = newRegistry(module.PC{}, t.Logf)
+	r, err = newRegistry(modules, module.PC{}, t.Logf)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func TestTheMotherboardIsOnlyThereOnItsBoard(t *testing.T) {
 	t.Setenv("APPDATA", t.TempDir())
 	t.Setenv("LOCALAPPDATA", t.TempDir())
 	for board, want := range map[string]bool{"X570 AORUS MASTER": true, "B550 AORUS MASTER": false, "": false} {
-		r, err := newRegistry(module.PC{Board: board}, t.Logf)
+		r, err := newRegistry(modules, module.PC{Board: board}, t.Logf)
 		if err != nil {
 			t.Fatal(err)
 		}

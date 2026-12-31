@@ -14,14 +14,11 @@ import (
 
 func (c *commanderRun) makeGuests() {
 	o := guestOptions(c.second, c.dir, c.reg, func() { c.svc.ModulesChanged() }, c.logf)
-	pretend, pretends := pretendProgram(c.exe, c.parsed.portable)
-	if pretends {
-		pretend.takes(&o)
-	}
+	c.out.guests(&o)
 	c.guests = guestdevices.New(o)
-	if pretends {
+	if c.out.follows != nil {
 		c.logf("a test version with pretend devices")
-		panics.Go(func() { pretend.follows(c.updCtx, c.guests.PluggedChanged) })
+		panics.Go(func() { c.out.follows(c.updCtx, c.guests.PluggedChanged) })
 	}
 }
 

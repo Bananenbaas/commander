@@ -38,10 +38,12 @@ import (
 )
 
 func main() {
-	os.Exit(commander(os.Args[1:]))
+	os.Exit(commander(&commanderRun{self: os.Executable, out: realOutside()}, os.Args[1:]))
 }
 
 type commanderRun struct {
+	self          func() (string, error)
+	out           outside
 	deviceUpdates *deviceupdate.Checker
 	pluginUpdates *plugin.Schedule
 	args          []string
@@ -53,7 +55,7 @@ type commanderRun struct {
 	logf          func(string, ...any)
 	dir           string
 
-	tr         *tray.Tray
+	tr         trayIcon
 	prev       supervisor.State
 	refusal    refusalBalloon
 	crashOnce  sync.Once
@@ -86,18 +88,18 @@ type commanderRun struct {
 	trayUp     chan struct{}
 }
 
-func commander(args []string) int {
+func commander(c *commanderRun, args []string) int {
 	if hasService(args) {
 		return runService(args, winsvc.Control{})
 	}
-	exe, exeErr := os.Executable()
+	exe, exeErr := c.self()
 	if exeErr != nil {
 		exe = ""
 	}
 	portable, installedErr := portableStart(exe)
 	parsed, parseErr := parseStart(args, portable, appdata.LoadFolder)
 	if errors.Is(parseErr, errBadSetup) || (parseErr == nil && parsed.setup != nil) {
-		return setupMain(args, exe, portable, installedErr, parsed.setup)
+		return setupMain(c.out, args, exe, portable, installedErr, parsed.setup)
 	}
 	if parseErr == nil && parsed.portable {
 		appdata.SetPortable(portableHome(parsed.dir))
@@ -105,6 +107,7 @@ func commander(args []string) int {
 	if parseErr == nil && parsed.window {
 		return windowMain(installedErr)
 	}
+	c.out = outsideFor(exe, parseErr == nil && parsed.portable, c.out)
 	envErr := startenv.Restore()
 
 	logw, logErr := appdata.OpenLog()
@@ -125,7 +128,7 @@ func commander(args []string) int {
 		logf("cannot put the WEBVIEW2_* environment variables back: %v", envErr)
 	}
 
-	c := &commanderRun{args: args, exe: exe, exeErr: exeErr, parsed: parsed, parseErr: parseErr, logErr: logErr, logf: logf}
+	c.args, c.exe, c.exeErr, c.parsed, c.parseErr, c.logErr, c.logf = args, exe, exeErr, parsed, parseErr, logErr, logf
 	if code, ended := c.lookAtUpdate(); ended {
 		return code
 	}
@@ -156,11 +159,11 @@ func commander(args []string) int {
 	c.updCtx, c.updCancel = context.WithCancel(context.Background())
 	defer c.updCancel()
 	c.trayUp = make(chan struct{})
-	c.upd = newUpdater(c.exe, c.dir, func(title, text string, onClick func()) {
+	c.upd = newUpdater(c.out, c.exe, c.dir, func(title, text string, onClick func()) {
 		<-c.trayUp
 		c.tr.BalloonAction(title, text, onClick)
 	}, c.sup.Stop, c.logf)
-	c.second = newSecondFile(c.exe, newUpdateClient(c.logf), c.upd, c.logf)
+	c.second = newSecondFile(c.exe, newUpdateClient(c.out.web, c.logf), c.upd, c.logf)
 	c.makeBatteryTray()
 	c.makeService()
 	c.startModules()
@@ -179,7 +182,7 @@ func commander(args []string) int {
 	return c.stop()
 }
 
-func setupMain(args []string, exe, portable string, installedErr error, sa *setupArgs) int {
+func setupMain(real outside, args []string, exe, portable string, installedErr error, sa *setupArgs) int {
 	logw, err := appdata.OpenLog()
 	out := io.Discard
 	if err == nil {
@@ -198,9 +201,9 @@ func setupMain(args []string, exe, portable string, installedErr error, sa *setu
 		exe:              exe,
 		saveFolder:       appdata.SaveFolder,
 		saveCheckUpdates: appdata.SaveCheckUpdates,
-		enabled:          autostart.Enabled,
-		enable:           autostart.Enable,
-		disable:          autostart.Disable,
+		enabled:          real.startup.enabled,
+		enable:           real.startup.enable,
+		disable:          real.startup.disable,
 		logf:             logf,
 	})
 	if err != nil {
@@ -211,11 +214,11 @@ func setupMain(args []string, exe, portable string, installedErr error, sa *setu
 	if exe != "" {
 		newOwnProgram(exe, savedUpdateFiles, logf).setup()
 	}
-	newSecondFile(exe, newUpdateClient(logf), &updater{}, logf).Keep()
+	newSecondFile(exe, newUpdateClient(real.web, logf), &updater{}, logf).Keep()
 	return setupCode(err, lost)
 }
 
-func menu(sup *supervisor.Supervisor, kb7 func() (save, restore bool), kb7Name func() module.DeviceName, reloadModules func(), dir, exe string, logf func(string, ...any), openWindow func(), updates []tray.Item) []tray.Item {
+func menu(sup *supervisor.Supervisor, start startup, kb7 func() (save, restore bool), kb7Name func() module.DeviceName, reloadModules func(), dir, exe string, logf func(string, ...any), openWindow func(), updates []tray.Item) []tray.Item {
 	items := []tray.Item{
 		{Label: "Open Commander", OnClick: func() {
 			logf("Open Commander chosen")
@@ -247,13 +250,13 @@ func menu(sup *supervisor.Supervisor, kb7 func() (save, restore bool), kb7Name f
 		{
 			Label: "Start with Windows",
 			Checked: func() bool {
-				on, err := autostart.Enabled(exe)
+				on, err := start.enabled(exe)
 				if err != nil {
 					logf("Start with Windows: %v", err)
 				}
 				return on
 			},
-			OnClick: func() { toggleAutostart(exe, dir, logf) },
+			OnClick: func() { toggleAutostart(start, exe, dir, logf) },
 		},
 	}
 	items = append(items, updates...)
@@ -272,34 +275,34 @@ func menu(sup *supervisor.Supervisor, kb7 func() (save, restore bool), kb7Name f
 	}...)
 }
 
-func toggleAutostart(exe, dir string, logf func(string, ...any)) {
+func toggleAutostart(start startup, exe, dir string, logf func(string, ...any)) {
 	if exe == "" {
 		messageBox("Could not change Start with Windows. Commander can't find its own program file.", windows.MB_ICONWARNING)
 		return
 	}
-	on, err := autostart.Enabled(exe)
+	on, err := start.enabled(exe)
 	if err != nil {
 		logf("Start with Windows not changed: %v", err)
 	} else {
-		err = setAutostart(exe, dir, !on, logf)
+		err = setAutostart(start, exe, dir, !on, logf)
 	}
 	if err != nil {
 		messageBox(errorBoxText("Could not change Start with Windows.", err), windows.MB_ICONWARNING)
 	}
 }
 
-func setAutostart(exe, dir string, on bool, logf func(string, ...any)) error {
+func setAutostart(start startup, exe, dir string, on bool, logf func(string, ...any)) error {
 	if exe == "" {
 		return errNoExe
 	}
 	var err error
 	if on {
-		err = autostart.Enable(exe, dir)
+		err = start.enable(exe, dir)
 	} else {
-		err = autostart.Disable()
+		err = start.disable()
 	}
 	if err != nil {
-		logf("Start with Windows not changed: %v", err)
+		logf("Start with Windows not changed: %v", causeOf(err))
 		return err
 	}
 	if on {
@@ -335,7 +338,7 @@ func shellOpen(path string) error {
 	return windows.ShellExecute(0, verb, file, nil, nil, windows.SW_SHOWNORMAL)
 }
 
-func messageBox(text string, style uint32) {
+var messageBox = func(text string, style uint32) {
 	t, err := windows.UTF16PtrFromString(text)
 	if err != nil {
 		return

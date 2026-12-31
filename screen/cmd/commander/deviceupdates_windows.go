@@ -21,7 +21,7 @@ func newDeviceUpdates(c *commanderRun) *deviceupdate.Checker {
 		Address:   "https://acpv.prod.turtlebeach.com/support/v3/details/en/450.json",
 		Name:      "Keyboard",
 		Installed: map[uint16]string{0x0139: "0.0.0.22", 0x0141: "0.0.0.25"},
-		Fetch:     deviceupdate.Get,
+		Fetch:     deviceupdate.GetBy(c.out.web),
 	}, history)
 	checker.Enabled = appdata.LoadCheckDeviceUpdates
 	checker.SetEnabled = appdata.SaveCheckDeviceUpdates

@@ -99,7 +99,7 @@ func stoppedUpdate() int {
 			version, devices = newTag, "0.6.0:"+sumOf(newProgram)
 			parsed.updatedFrom = args[2]
 		}
-		c := &commanderRun{exe: exe, args: args, parsed: parsed, logf: logf, updCtx: context.Background(), upd: &updater{logf: logf, notify: u.notify}, guests: noGuests()}
+		c := &commanderRun{out: realOutside(), exe: exe, args: args, parsed: parsed, logf: logf, updCtx: context.Background(), upd: &updater{logf: logf, notify: u.notify}, guests: noGuests()}
 		c.second = newSecondFile(exe, g.client, c.upd, logf)
 		c.lookAtUpdate()
 		c.own.trial, c.own.pause = time.Millisecond, time.Millisecond

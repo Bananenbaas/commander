@@ -44,7 +44,7 @@ func noGuests() *guestdevices.Devices {
 
 func (b *startBench) start(t *testing.T, ctx context.Context, parsed startArgs) *commanderRun {
 	t.Helper()
-	c := &commanderRun{exe: b.exe, parsed: parsed, logf: t.Logf, updCtx: ctx, upd: &updater{logf: t.Logf, notify: b.notify}, guests: noGuests()}
+	c := &commanderRun{out: realOutside(), exe: b.exe, parsed: parsed, logf: t.Logf, updCtx: ctx, upd: &updater{logf: t.Logf, notify: b.notify}, guests: noGuests()}
 	c.second = newSecondFile(b.exe, b.github.client, c.upd, t.Logf)
 	_, b.isBack = c.lookAtUpdate()
 	defer c.own.release()
@@ -220,7 +220,7 @@ func TestSetupNotesTheSecondFile(t *testing.T) {
 			beCommander(t, newTag, "0.6.0:"+sumOf(newProgram))
 			write(t, b.at(newSecond), c.content)
 			dir := filepath.Join(t.TempDir(), "config")
-			if code := setupMain([]string{setupFlag, dir}, b.exe, "", nil, &setupArgs{dir: dir}); code != 0 {
+			if code := setupMain(realOutside(), []string{setupFlag, dir}, b.exe, "", nil, &setupArgs{dir: dir}); code != 0 {
 				t.Errorf("setup ended with %d", code)
 			}
 			if got, err := notedSeconds(); err != nil || len(got) != c.notes || c.notes == 1 && got[0] != b.at(newSecond) {
@@ -239,7 +239,7 @@ func TestAStartLooksAtTheSecondFileOnlyWithATag(t *testing.T) {
 	write(t, b.at(oldSecond), oldProgram)
 	noteSecond(t, b.at(oldSecond))
 	var said strings.Builder
-	c := &commanderRun{exe: b.exe, logf: func(format string, _ ...any) { said.WriteString(format) }, updCtx: t.Context(), upd: &updater{}}
+	c := &commanderRun{out: realOutside(), exe: b.exe, logf: func(format string, _ ...any) { said.WriteString(format) }, updCtx: t.Context(), upd: &updater{}}
 	c.second = newSecondFile(b.exe, b.github.client, c.upd, c.logf)
 	c.lookAtUpdate()
 	c.settleFiles()

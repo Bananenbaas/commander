@@ -15,7 +15,7 @@ import (
 
 func TestMenuHidesTheKB7Items(t *testing.T) {
 	save, restore := false, false
-	items := menu(nil, func() (bool, bool) { return save, restore }, func() module.DeviceName { return kb7Product }, func() {}, t.TempDir(), "", t.Logf, func() {}, nil)
+	items := menu(nil, startup{}, func() (bool, bool) { return save, restore }, func() module.DeviceName { return kb7Product }, func() {}, t.TempDir(), "", t.Logf, func() {}, nil)
 	find := func(label string) tray.Item {
 		t.Helper()
 		for _, it := range items {
@@ -44,7 +44,7 @@ func TestMenuHidesTheKB7Items(t *testing.T) {
 }
 
 func TestMenuHelp(t *testing.T) {
-	items := menu(nil, func() (bool, bool) { return false, false }, func() module.DeviceName { return kb7Product }, func() {}, t.TempDir(), "", t.Logf, func() {}, nil)
+	items := menu(nil, startup{}, func() (bool, bool) { return false, false }, func() module.DeviceName { return kb7Product }, func() {}, t.TempDir(), "", t.Logf, func() {}, nil)
 	at := -1
 	for i, it := range items {
 		if it.Label == "Help" {
@@ -74,7 +74,7 @@ func TestMenuHelp(t *testing.T) {
 
 func TestMenuSaveLabelFollowsTheName(t *testing.T) {
 	name := kb7Product
-	items := menu(nil, func() (bool, bool) { return true, false }, func() module.DeviceName { return name }, func() {}, t.TempDir(), "", t.Logf, func() {}, nil)
+	items := menu(nil, startup{}, func() (bool, bool) { return true, false }, func() module.DeviceName { return name }, func() {}, t.TempDir(), "", t.Logf, func() {}, nil)
 	var save tray.Item
 	for _, it := range items {
 		if it.LabelFunc != nil {

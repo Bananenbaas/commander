@@ -112,10 +112,10 @@ Copy-Item target\release\examples\pretend.exe dist\try\commander-devices-pretend
 $sum = (Get-FileHash dist\try\commander-devices-pretend.exe).Hash.ToLower()
 $env:CGO_ENABLED = "0"
 cd screen
-go build -trimpath -tags pretend "-ldflags=-X main.pretendSum=$sum -H=windowsgui" -o ..\dist\try\commander.exe ./cmd/commander
+go build -trimpath -tags pretend "-ldflags=-X main.version=v0.4.0-beta.0.1 -X main.pretendSum=$sum -H=windowsgui" -o ..\dist\try\commander.exe ./cmd/commander
 ```
 
-Quit the Commander that runs, and start `dist\try\commander.exe`. To make something happen, add a line to
+Start `dist\try\commander.exe`. The Commander that runs can stay on. To make something happen, add a line to
 `dist\try\pretend.txt`, such as `maker_software_starts`, `unplugged keyboard`, `plugged_in keyboard` or `hangs keyboard`;
 [`rust/devices.md`](rust/devices.md) has them all. It counts within about 3 s. The lines that are there at a start happen
 again, so remove the file for a fresh one. Remove `commander-devices-pretend.exe` to see the notice about the missing file.
@@ -123,8 +123,42 @@ again, so remove the file for a fresh one. Remove `commander-devices-pretend.exe
 - It works only in a portable start, with a folder `config` beside it. A device that was found gets a row that stays, and
   that must not happen in the settings of somebody.
 - It knows one file name and one SHA-256, so it never starts the real `commander-devices`.
-- `internal/standards/pretend_test.go` keeps it out of a release: only `pretend_on.go` has the tag, and nothing in
-  `.github/`, `installer/` or `DEVELOPMENT.md` builds with tags.
+- Without the folder `config`, or with another configuration folder in the arguments, the same file is a normal Commander
+  with the real devices. So keep that folder.
+- `internal/standards/pretend_test.go` keeps it out of a release: only `pretend_on.go` and its tests have the tag, and
+  nothing in `.github/`, `installer/` or `DEVELOPMENT.md` builds with tags.
+
+### It leaves the PC alone
+
+`outside_windows.go` in `cmd/commander` has everything a Commander reaches outside its own folder, in one struct:
+`outside`. `outsideFor` chooses once, at the start, between the real one and `onlyPretend`. The rest of the program gets
+that struct and doesn't know which one it is.
+
+| What | With pretend devices |
+|---|---|
+| The built-in device modules, the motherboard, a look at USB | there are none, and USB is the pretend list |
+| The KB7's loop, saves and resets, and the volume mixer | the supervisor is off, and gets functions that refuse |
+| The maker's services and programs | the window hears that they aren't available |
+| Start with Windows | reads as off. A click changes nothing, and the reason is in the log |
+| The internet: updates of Commander, the KB7 and plugins, and the second file | refused before a connection. "Check now" says that this is a development build |
+| Files of an update beside `commander.exe`, and the version in the apps list | not looked at, not changed |
+| The names that two copies share: the lock for one Commander at a time, "changing its folder" and "ready" | `Local\Commander-Pretend-...`, with a part made from the folder |
+
+What it still does with the PC: at the start it reads whether Commander is installed in its own folder, and it reads which
+programs run, for the game profiles. Its icon is a normal one in the system tray, so there are two when Commander runs too.
+The version at the bottom of the window tells the two apart.
+
+Two copies needn't share more. The window's pipe has a new name at each start, a window class and an icon belong to one
+process, and the settings, the log and the browser data are in `config`. `commander-devices-pretend.exe` never takes
+`Local\Commander-Devices`.
+
+- `TestAPretendCommanderReachesNothingReal` starts all of `commander` in a process of its own, with a stand-in for each part
+  of `outside`. It uses every setting, device call and menu item, and fails when a stand-in is reached, when `hid.dll`,
+  `setupapi.dll` or `mmdevapi.dll` is loaded, or when something is written outside the folder. With
+  `COMMANDER_PRETEND_EXE` it has the pretend devices too.
+- `TestANormalCommanderReachesWhatItIsGiven` does the same in a normal build, where each stand-in must be reached.
+- `TestOnlyTheIconIsRealWithPretendDevices` fails when a new part of `outside` has no pretend side, and
+  `TestOnlyOneFileReachesOut` when another file reaches out by itself. Add a call there when a new package can change the PC.
 
 ## The other devices notice nothing
 

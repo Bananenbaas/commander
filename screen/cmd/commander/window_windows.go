@@ -23,7 +23,6 @@ import (
 	"golang.org/x/sys/windows"
 
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
-	"github.com/Bananenbaas/commander/screen/internal/autostart"
 	"github.com/Bananenbaas/commander/screen/internal/bridge"
 	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/defaults"
@@ -37,7 +36,6 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
 	"github.com/Bananenbaas/commander/screen/internal/procs"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
-	"github.com/Bananenbaas/commander/screen/internal/winsvc"
 
 	"github.com/Bananenbaas/commander/screen/internal/panics"
 )
@@ -387,7 +385,7 @@ func (ws *windowServer) stop() {
 	ws.svc.Close()
 }
 
-func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervisor.Supervisor, served <-chan struct{}, reg *module.Registry, devices stoppable, plugins *plugin.Manager, sw *gameswitch.Switch, bat *batteryTray, logf func(string, ...any)) control.Deps {
+func controlDeps(ctx context.Context, out outside, exe, dir string, u *updater, sup *supervisor.Supervisor, served <-chan struct{}, reg *module.Registry, devices stoppable, plugins *plugin.Manager, sw *gameswitch.Switch, bat *batteryTray, logf func(string, ...any)) control.Deps {
 	d := control.Deps{
 		Version: version,
 		Dir:     dir,
@@ -396,9 +394,9 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 			if exe == "" {
 				return false, errNoExe
 			}
-			return autostart.Enabled(exe)
+			return out.startup.enabled(exe)
 		},
-		SetAutostart: func(on bool) error { return setAutostart(exe, dir, on, logf) },
+		SetAutostart: func(on bool) error { return setAutostart(out.startup, exe, dir, on, logf) },
 		CheckUpdates: appdata.LoadCheckUpdates,
 		SetCheckUpdates: func(on bool) error {
 			return setCheckUpdates(on, func() { go func() { defer panics.Log(); u.check(ctx, false) }() }, logf)
@@ -451,11 +449,6 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 		SaveDefaultsAgain: sup.SaveDefaultsAgain,
 		SaveToKB7:         sup.Apply,
 
-		ServiceState: winsvc.Control{}.State,
-		SwitchService: func(name string, on bool) error {
-			return switchService(exe, name, on)
-		},
-
 		BatteryTray: appdata.LoadBatteryTray,
 		SetBatteryTray: func(id string) error {
 			if err := appdata.SaveBatteryTray(id); err != nil {
@@ -500,11 +493,12 @@ func controlDeps(ctx context.Context, exe, dir string, u *updater, sup *supervis
 
 		Plugins: plugins,
 	}
+	out.services(exe, &d)
 	if !d.Portable {
 		d.ChangeFolder = func(to string) error {
 			c := folderChange{cur: dir, save: appdata.SaveFolder, left: folderLeftovers, rm: fileRemover, logf: logf}
 			err := u.restartIn(to, c.prepare, handoverOf(devices, sup, plugins,
-				func() (func() error, error) { return markSwitch(switchMark) }, logf))
+				func() (func() error, error) { return markSwitch(out.switching) }, logf))
 			if err != nil {
 				logf("the configuration folder stays %s, not %s: %v", dir, to, err)
 			}

@@ -45,7 +45,7 @@ func pretendCommander(mode string) int {
 	if len(args) > 0 && args[0] == "update" {
 		return pretendUpdate(exe, mode, logf)
 	}
-	c := &commanderRun{exe: exe, args: args, logf: logf}
+	c := &commanderRun{out: realOutside(), exe: exe, args: args, logf: logf}
 	if _, ended := c.lookAtUpdate(); ended {
 		return 0
 	}

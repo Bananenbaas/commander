@@ -17,14 +17,14 @@ import (
 const sharedType, sharedName = "commanderRun", "c"
 
 var orderSteps = strings.Fields(`
-	runService os.Executable portableStart parseStart setupMain appdata.SetPortable windowMain startenv.Restore
+	runService self portableStart parseStart setupMain appdata.SetPortable windowMain outsideFor startenv.Restore
 	appdata.OpenLog boxLogOK.Store panics.SetLog switchMarked messageBox takeOverSettings startLogSettings
-	pcinfo.Board newRegistry appdata.LoadFollow gameswitch.New
+	out.board newRegistry appdata.LoadFollow gameswitch.New
 	startUnlessSwitching newWithRetry supervisor.New sup.Dir plugin.New own.start own.startOld own.notStarted record.atStart
 	icon.TrayICO sup.Close sup.End context.WithCancel newUpdater appdata.LoadBatteryTray appdata.LoadBatteryOwnIcon
 	newBatteryTray controlDeps control.New upd.setOnOffer reg.Start bat.setState bat.setLevels
-	reg.OnSwitch reg.OnRename plugins.Start newWindowServer windowOpen.Store tray.Run
-	win.stop guestdevices.StopTogether close record.atReady reportReady win.ctl.open bat.attach reader.Run
+	reg.OnSwitch reg.OnRename plugins.Start newWindowServer windowOpen.Store out.tray
+	win.stop guestdevices.StopTogether close record.atReady tellReady win.ctl.open bat.attach reader.Run
 	tr.SetFailed tr.SetAlert tr.Balloon tr.BalloonAction svc.SetState
 	reader.Changed reg.DevicesChanged svc.DevicesChanged reg.Values svc.PluginsChanged svc.BatteryChanged svc.ModulesChanged
 	newSecondFile second.Keep own.settle own.ended second.Tidy second.ByItself scheduleChecks deviceUpdates.Schedule pluginUpdates.Run sup.Serve sessionEnd.Store sup.Stop
@@ -347,7 +347,7 @@ func TestOrderOfStartAndStop(t *testing.T) {
 const orderOfStartAndStop = `
 runService
 return runService
-os.Executable
+self
 portableStart
 parseStart
 setupMain
@@ -355,6 +355,7 @@ return setupMain
 appdata.SetPortable
 windowMain
 return windowMain
+outsideFor
 startenv.Restore
 appdata.OpenLog
 boxLogOK.Store
@@ -378,7 +379,7 @@ return 1
 	deferred logw.Close
 takeOverSettings
 startLogSettings
-pcinfo.Board
+out.board
 newRegistry
 messageBox
 return 1
@@ -484,7 +485,7 @@ OnEndSession {
 		wait for time.After
 	}
 }
-tray.Run
+out.tray
 win.stop
 sup.End
 func {
@@ -500,7 +501,7 @@ return 1
 close
 guests.PluggedChanged
 func {
-	reportReady
+	tellReady
 }
 record.atReady
 go {

@@ -200,7 +200,7 @@ func TestUnreadableEntryIsLoggedAtSetup(t *testing.T) {
 	if portable == "" || installedErr == nil {
 		t.Fatalf("portableStart = %q, %v; want the folder and an error", portable, installedErr)
 	}
-	setupMain(nil, exe, portable, installedErr, nil)
+	setupMain(realOutside(), nil, exe, portable, installedErr, nil)
 	raw, err := os.ReadFile(appdata.LogPath())
 	if err != nil || !strings.Contains(string(raw), "cannot tell whether Commander is installed or portable: "+installedErr.Error()) {
 		t.Errorf("log: %v\n%s", err, raw)

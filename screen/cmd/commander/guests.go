@@ -21,7 +21,7 @@ func guestOptions(second *secondfile.File, dir string, reg *module.Registry, cha
 		Program: second.Program, Version: version, Registry: reg,
 		Units:    func() ([]layout.Unit, []error) { return layout.LoadUnits(dir) },
 		Remember: func(u layout.Unit) error { _, err := store.RememberUnit(dir, u); return err },
-		Plugged:  device.PluggedIn, Changed: changed, Logf: logf,
+		Changed:  changed, Logf: logf,
 	}
 }
 

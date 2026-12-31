@@ -254,7 +254,7 @@ func TestServiceRunComesFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	src := strings.ReplaceAll(string(b), "\r\n", "\n")
-	fn := regexp.MustCompile(`(?s)\nfunc commander\(args \[\]string\) int \{\n(.*?)\n\}\n`).FindStringSubmatch(src)
+	fn := regexp.MustCompile(`(?s)\nfunc commander\(c \*commanderRun, args \[\]string\) int \{\n(.*?)\n\}\n`).FindStringSubmatch(src)
 	if fn == nil {
 		t.Fatal("main_windows.go has no func commander")
 	}
@@ -299,7 +299,7 @@ func TestOnlyTheWindowCallSwitches(t *testing.T) {
 			found = append(found, name+": "+m)
 		}
 	}
-	if want := []string{"window_windows.go: switchService("}; !reflect.DeepEqual(found, want) {
+	if want := []string{"outside_windows.go: switchService("}; !reflect.DeepEqual(found, want) {
 		t.Errorf("the switch is used in %q, want %q", found, want)
 	}
 }

@@ -13,6 +13,7 @@ The start and the stop (`order_test.go` keeps their order)
 - `stop`: the new Commander after an update starts only once the icon is gone. It waits up to `lockWait` for the locks, which are free by then unless a device didn't stop.
 - `handoverOf`: when a device doesn't stop, the plugins and the locks are left alone. Taking the locks again would wait for the supervisor, which can be waiting for the KB7. When the locks can't be taken again, the devices stay paused and the plugins closed, because another Commander can be using them. The user can try the change again, which takes the locks again if it fails, or quit Commander: neither needs the locks.
 - `pressedKeys`: the one `action.Keys` of the program, for the KB7's loop and for every module. `commanderRun.starts` is the one launcher in the same way.
+- `outside`: everything that reaches out of Commander's own folder. Add a new thing of that kind there, so that a test version with [pretend devices](guestdevices.md#it-leaves-the-pc-alone) leaves it alone.
 - `portableHome`: isn't the configuration folder itself, because `settings.toml` there is the folder's own file, which names the default profile.
 
 The tray

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -120,6 +121,28 @@ func newTestUpdater(t *testing.T, current string, rels []update.Release, relErr 
 	})
 	return u, f
 }
+
+func TestABuildWithoutInternetSaysThatItDoesNotCheck(t *testing.T) {
+	client := update.Client{HTTP: &http.Client{Transport: refusesTheWeb{}}}
+	u, f := newTestUpdater(t, "v0.4.0-beta.2.2", nil, nil)
+	u.releases = client.Releases
+	u.check(t.Context(), false)
+	if err := u.windowCheck(t.Context()); !errors.Is(err, errDevBuild) || err.Error() != errDevBuild.Error() {
+		t.Errorf("in the window: %v", err)
+	}
+	if n := f.notified(); len(n) != 0 {
+		t.Errorf("said by itself: %v", n)
+	}
+	u.check(t.Context(), true)
+	want := []note{{updateTitle, "This is a development build of Commander (v0.4.0-beta.2.2), so it doesn't check for updates.", false}}
+	if n := f.notified(); !slices.Equal(n, want) {
+		t.Errorf("said %v, want %v", n, want)
+	}
+}
+
+type refusesTheWeb struct{}
+
+func (refusesTheWeb) RoundTrip(*http.Request) (*http.Response, error) { return nil, errDevBuild }
 
 func starts(f func(exe string, args []string) error) starter {
 	return func(exe string, args []string, _ *os.File) (<-chan string, error) { return nil, f(exe, args) }

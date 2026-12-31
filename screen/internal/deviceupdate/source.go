@@ -28,8 +28,8 @@ func allowed(u *url.URL) bool {
 	return u.Scheme == "https" && u.Host == "acpv.prod.turtlebeach.com" && u.User == nil && u.RawQuery == "" && !u.ForceQuery && u.Fragment == ""
 }
 
-func Get(ctx context.Context, address string) ([]byte, error) {
-	return get(ctx, address, nil)
+func GetBy(way http.RoundTripper) Fetch {
+	return func(ctx context.Context, address string) ([]byte, error) { return get(ctx, address, way) }
 }
 
 func get(ctx context.Context, address string, transport http.RoundTripper) ([]byte, error) {

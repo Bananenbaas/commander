@@ -12,14 +12,13 @@ import (
 
 	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
-	"github.com/Bananenbaas/commander/screen/internal/autostart"
 	"github.com/Bananenbaas/commander/screen/internal/ownfiles"
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
 func (c *commanderRun) switching() bool {
-	on, err := switchMarked(switchMark)
+	on, err := switchMarked(c.out.switching)
 	if err != nil {
 		c.logf("cannot tell whether another Commander is changing its configuration folder: %v", err)
 	}
@@ -30,7 +29,10 @@ func (c *commanderRun) lookAtUpdate() (code int, ended bool) {
 	if c.exe == "" {
 		return 0, false
 	}
-	c.own = newOwnProgram(c.exe, savedUpdateFiles, c.logf)
+	c.own = c.out.own(c.exe, savedUpdateFiles, c.logf)
+	if c.own == nil {
+		return 0, false
+	}
 	if c.own.start(c.parsed.updatedFrom) != ownfiles.StartOld {
 		return 0, false
 	}
@@ -102,6 +104,7 @@ func (c *commanderRun) startSupervisor() (code int, ended bool) {
 		Keys:      c.keys,
 		Starts:    c.starts,
 	}
+	c.out.kb7(&opts)
 	c.sup, err = startUnlessSwitching(c.parsed.restarted, c.switching, func() (*supervisor.Supervisor, error) {
 		return newWithRetry(context.Background(), func() (*supervisor.Supervisor, error) {
 			return supervisor.New(c.dir, opts)
@@ -129,8 +132,9 @@ func (c *commanderRun) startSupervisor() (code int, ended bool) {
 func (c *commanderRun) makePlugins() {
 	c.plugins = plugin.New(plugin.Options{
 		Dir: c.dir, Version: version, Logf: c.logf,
-		Consent:  appdata.PluginConsentStore{},
-		Confirms: appdata.PluginConfirmStore{},
+		UpdateSource: newUpdateClient(c.out.web, c.logf).PluginSource,
+		Consent:      appdata.PluginConsentStore{},
+		Confirms:     appdata.PluginConfirmStore{},
 		OnChange: func() {
 			c.reg.Values()
 			c.svc.PluginsChanged()
@@ -148,8 +152,8 @@ func (c *commanderRun) recordStart() {
 		fromArg: c.parsed.fromArg, portable: c.parsed.portable, restarted: c.parsed.restarted,
 		forget:     folderLeftovers.forget,
 		saveFolder: appdata.SaveFolder,
-		enabled:    autostart.Enabled,
-		enable:     autostart.Enable,
+		enabled:    c.out.startup.enabled,
+		enable:     c.out.startup.enable,
 		logf:       c.logf,
 	}
 	c.record.atStart()

@@ -131,7 +131,7 @@ func TestTheOldProgramStaysAfterANewOneThatDiesTwice(t *testing.T) {
 	}
 	for range 2 {
 		beCommander(t, newTag, "0.6.0:"+sumOf(newProgram))
-		c := &commanderRun{exe: b.exe, logf: t.Logf, updCtx: t.Context(), upd: &updater{logf: t.Logf}}
+		c := &commanderRun{out: realOutside(), exe: b.exe, logf: t.Logf, updCtx: t.Context(), upd: &updater{logf: t.Logf}}
 		c.lookAtUpdate()
 		c.own.release()
 	}

@@ -60,6 +60,14 @@ type installError struct {
 func (e *installError) Error() string { return e.text }
 func (e *installError) Unwrap() error { return e.err }
 
+func causeOf(err error) error {
+	var told *installError
+	if errors.As(err, &told) {
+		return told.err
+	}
+	return err
+}
+
 type starter func(exe string, args []string, image *os.File) (over <-chan string, err error)
 
 type updater struct {
@@ -197,13 +205,20 @@ func (u *updater) checkOutcome(ctx context.Context, by asker) error {
 	}
 	defer u.end()
 
-	if _, err := update.ParseVersion(u.current); err != nil {
+	_, err := update.ParseVersion(u.current)
+	if err != nil {
+		err = errDevBuild
+	}
+	var rels []update.Release
+	if err == nil {
+		rels, err = u.releases(ctx)
+	}
+	if errors.Is(err, errDevBuild) {
 		if manual {
 			u.notify(updateTitle, "This is a development build of Commander ("+u.current+"), so it doesn't check for updates.", nil)
 		}
 		return errDevBuild
 	}
-	rels, err := u.releases(ctx)
 	if err != nil {
 		u.logf("update check failed: %v", err)
 		err = &installError{text: checkReason(err), err: err}

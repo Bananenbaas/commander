@@ -13,8 +13,8 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/update"
 )
 
-func newUpdateClient(logf func(string, ...any)) *update.Client {
-	return &update.Client{HTTP: &http.Client{}, UserAgent: "Commander/" + version, Logf: logf}
+func newUpdateClient(web http.RoundTripper, logf func(string, ...any)) *update.Client {
+	return &update.Client{HTTP: &http.Client{Transport: web}, UserAgent: "Commander/" + version, Logf: logf}
 }
 
 func newSecondFile(exe string, client secondfile.Client, u *updater, logf func(string, ...any)) *secondfile.File {

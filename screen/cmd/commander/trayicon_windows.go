@@ -53,12 +53,12 @@ func (c *commanderRun) makeBatteryTray() {
 
 func (c *commanderRun) showTray() (code int, ended bool) {
 	var err error
-	c.tr, err = tray.Run(c.ctx, tray.Options{
+	c.tr, err = c.out.tray(c.ctx, tray.Options{
 		Icon:       c.normal,
 		FailedIcon: c.failed,
 		AlertIcon:  c.lamp,
 		Tip:        tipShown(c.prev, kb7Naming(c.reg)(), c.svc.KB7Listed(c.prev), ""),
-		Items:      menu(c.sup, func() (save, restore bool) { return kb7Items(c.kb7Shown()) }, func() module.DeviceName { return c.reg.DeviceName(kb7.ID) }, c.reg.ReloadAll, c.dir, c.exe, c.logf, c.win.ctl.open, updateItems(c.updCtx, c.upd, c.logf)),
+		Items:      menu(c.sup, c.out.startup, func() (save, restore bool) { return kb7Items(c.kb7Shown()) }, func() module.DeviceName { return c.reg.DeviceName(kb7.ID) }, c.reg.ReloadAll, c.dir, c.exe, c.logf, c.win.ctl.open, updateItems(c.updCtx, c.upd, c.logf)),
 		OnClick:    c.win.ctl.open,
 		OnDeviceChange: func() {
 			c.reader.Changed()
@@ -89,7 +89,7 @@ func (c *commanderRun) showTray() (code int, ended bool) {
 func (c *commanderRun) trayIsUp() {
 	c.guests.PluggedChanged()
 	if c.parsed.restarted {
-		c.record.atReady(func() bool { return reportReady(c.logf) })
+		c.record.atReady(func() bool { return tellReady(c.out.ready, c.logf) })
 		go func() { defer panics.Log(); c.win.ctl.open() }()
 	}
 	c.bat.attach(c.tr)

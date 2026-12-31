@@ -56,10 +56,15 @@ func TestThePretendDevicesAreOnlyInATestVersion(t *testing.T) {
 		}
 	})
 	const at = "screen/cmd/commander/"
-	if want := []string{at + "pretend_off.go: !pretend", at + "pretend_on.go: pretend", at + "pretend_on_test.go: pretend", at + "pretend_test.go: !pretend"}; !slices.Equal(tagged, want) {
+	if want := []string{
+		at + "pretend_off.go: !pretend", at + "pretend_on.go: pretend", at + "pretend_on_test.go: pretend",
+		at + "pretend_on_windows_test.go: pretend", at + "pretend_test.go: !pretend", at + "pretend_windows_test.go: !pretend",
+	}; !slices.Equal(tagged, want) {
 		t.Errorf("built only with or without the tag: %q, want %q", tagged, want)
 	}
-	if want := []string{at + "pretend_on.go", at + "pretend_on_test.go", at + "pretend_test.go"}; !slices.Equal(named, want) {
+	if want := []string{
+		at + "pretend_on.go", at + "pretend_on_test.go", at + "pretend_on_windows_test.go", at + "pretend_test.go", at + "pretend_windows_test.go",
+	}; !slices.Equal(named, want) {
 		t.Errorf("the pretend program is named in %q, want %q", named, want)
 	}
 }

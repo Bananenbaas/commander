@@ -17,7 +17,7 @@ func (c *commanderRun) mayTidy() bool {
 }
 
 func (c *commanderRun) setAppsList(tag string) {
-	if ok, err := setAppsListVersion(c.exe, tag); err != nil {
+	if ok, err := c.out.appsList(c.exe, tag); err != nil {
 		c.logf("the apps list shows another version than %s: %v", tag, err)
 	} else if ok {
 		c.logf("the apps list shows %s", tag)

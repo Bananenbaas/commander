@@ -14,16 +14,15 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/control"
 	"github.com/Bananenbaas/commander/screen/internal/gameswitch"
 	"github.com/Bananenbaas/commander/screen/internal/module"
-	"github.com/Bananenbaas/commander/screen/internal/pcinfo"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
 
 func (c *commanderRun) makeRegistry() (code int, ended bool) {
-	board, err := pcinfo.Board()
+	board, err := c.out.board()
 	if err != nil {
 		c.logf("motherboard: not offered: %v", err)
 	}
-	c.reg, err = newRegistry(module.PC{Board: board}, c.logf)
+	c.reg, err = newRegistry(c.out.modules, module.PC{Board: board}, c.logf)
 	if err != nil {
 		c.logf("not started: %v", err)
 		messageBox(errorBoxText("Commander can't start.", err), windows.MB_ICONWARNING)
@@ -43,7 +42,7 @@ func (c *commanderRun) followLead() {
 
 func (c *commanderRun) makeService() {
 	c.makeGuests()
-	deps := controlDeps(c.updCtx, c.exe, c.dir, c.upd, c.sup, c.served, c.reg, pausesBoth{c.reg, c.guests}, c.plugins, c.sw, c.bat, c.logf)
+	deps := controlDeps(c.updCtx, c.out, c.exe, c.dir, c.upd, c.sup, c.served, c.reg, pausesBoth{c.reg, c.guests}, c.plugins, c.sw, c.bat, c.logf)
 	c.deviceUpdates = newDeviceUpdates(c)
 	c.upd.deviceSettingsChanged = c.deviceUpdates.Wake
 	deps.DeviceUpdates = c.deviceUpdates

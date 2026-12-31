@@ -20,8 +20,8 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/tray"
 )
 
-func newUpdater(exe, dir string, notify func(title, text string, onClick func()), stop func(), logf func(string, ...any)) *updater {
-	client := newUpdateClient(logf)
+func newUpdater(out outside, exe, dir string, notify func(title, text string, onClick func()), stop func(), logf func(string, ...any)) *updater {
+	client := newUpdateClient(out.web, logf)
 	return &updater{
 		releases: client.Releases,
 		download: client.Download,
@@ -29,7 +29,7 @@ func newUpdater(exe, dir string, notify func(title, text string, onClick func())
 		notify:   notify,
 		logf:     logf,
 		start:    startProgram,
-		launch:   launchProgram,
+		launch:   func(exe string, args []string) (*newCommander, error) { return launchNamed(out.ready, exe, args) },
 		stop:     stop,
 		upWait:   upWait,
 		upLook:   upLook,
@@ -168,10 +168,6 @@ var (
 	terminateProcess = windows.TerminateProcess
 )
 
-func launchProgram(exe string, args []string) (*newCommander, error) {
-	return launchNamed(readyEvent, exe, args)
-}
-
 func launchNamed(event, exe string, args []string) (*newCommander, error) {
 	name, err := windows.UTF16PtrFromString(event)
 	if err != nil {
@@ -272,8 +268,6 @@ func switchMarked(mark string) (bool, error) {
 	}
 	return false, err
 }
-
-func reportReady(logf func(string, ...any)) bool { return tellReady(readyEvent, logf) }
 
 func tellReady(event string, logf func(string, ...any)) bool {
 	name, err := windows.UTF16PtrFromString(event)

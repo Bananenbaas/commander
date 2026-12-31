@@ -75,6 +75,16 @@ type roundTrip func(*http.Request) (*http.Response, error)
 
 func (f roundTrip) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
 
+func TestTheListIsFetchedByTheWayThatIsGiven(t *testing.T) {
+	closed := errors.New("there is no internet here")
+	asked := 0
+	fetch := GetBy(roundTrip(func(*http.Request) (*http.Response, error) { asked++; return nil, closed }))
+	_, err := fetch(t.Context(), "https://acpv.prod.turtlebeach.com/support/v3/details/en/450.json")
+	if !errors.Is(err, closed) || asked != 1 {
+		t.Errorf("%v, asked %d times", err, asked)
+	}
+}
+
 func TestRequest(t *testing.T) {
 	const address = "https://acpv.prod.turtlebeach.com/support/v3/details/en/450.json"
 	for _, tc := range []struct {
