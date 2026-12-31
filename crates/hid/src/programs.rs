@@ -7,9 +7,10 @@ pub struct Program {
     pub name: &'static str,
     pub exact: &'static [&'static str],
     pub starts: &'static [&'static str],
+    pub stays: bool,
 }
 
-const RAZER_SYNAPSE: &[Program] = &[Program {
+const RAZER_SYNAPSE: Program = Program {
     name: "Razer Synapse",
     exact: &[
         "razersynapse",
@@ -18,11 +19,12 @@ const RAZER_SYNAPSE: &[Program] = &[Program {
         "razerappengine",
     ],
     starts: &[],
-}];
+    stays: false,
+};
 
-pub(crate) fn of_the_maker(software: Software) -> &'static [Program] {
+pub fn of_the_maker(software: Software) -> &'static Program {
     match software {
-        Software::RazerSynapse => RAZER_SYNAPSE,
+        Software::RazerSynapse => &RAZER_SYNAPSE,
     }
 }
 
@@ -63,7 +65,8 @@ mod tests {
             ("", false),
         ] {
             let running = [file.to_string()];
-            let found = Program::running(&running, of_the_maker(Software::RazerSynapse));
+            let synapse = *of_the_maker(Software::RazerSynapse);
+            let found = Program::running(&running, &[synapse]);
             assert_eq!(!found.is_empty(), counts, "{file}");
         }
     }
@@ -74,6 +77,7 @@ mod tests {
             name: "OpenRGB",
             exact: &[],
             starts: &["openrgb"],
+            stays: false,
         };
         let other = Program {
             name: "Other",

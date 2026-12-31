@@ -53,23 +53,27 @@ fn each_device_with_a_model_is_found_with_its_parts() {
         {"id": "strip", "label": "Light strip"}]);
     assert_eq!(
         found[1]["data"],
-        json!({"key": "razer-toy-mouse", "family": "razer", "name": "Toy Mouse",
-            "kind": "mouse", "usb": "1532:ff01", "access": "write", "software": "razer-synapse",
+        json!({"key": "razer-toy-mouse", "family": "razer", "maker": "Razer", "name": "Toy Mouse",
+            "kind": "mouse", "usb": "1532:ff01", "access": "write", "software": synapse(),
             "parts": lighting(three)})
     );
     assert_eq!(
         found[2]["data"],
-        json!({"key": "razer-toy-keyboard", "family": "razer", "name": "Toy Keyboard",
-            "kind": "keyboard", "usb": "1532:ff02", "access": "write", "software": "razer-synapse",
+        json!({"key": "razer-toy-keyboard", "family": "razer", "maker": "Razer", "name": "Toy Keyboard",
+            "kind": "keyboard", "usb": "1532:ff02", "access": "write", "software": synapse(),
             "parts": lighting(json!([{"id": "keys", "label": "Keys"}]))})
     );
     assert_eq!(
         found[3]["data"],
-        json!({"key": "razer-toy-read-only-mouse", "family": "razer",
+        json!({"key": "razer-toy-read-only-mouse", "family": "razer", "maker": "Razer",
             "name": "Toy Read-Only Mouse", "kind": "mouse", "usb": "1532:ff03", "access": "read",
-            "software": "razer-synapse", "parts": []})
+            "software": synapse(), "parts": []})
     );
     assert_eq!(bench.alive(), json!({"units": 4, "critical_ms": 0}));
+}
+
+fn synapse() -> Value {
+    json!({"name": "Razer Synapse", "stays": false})
 }
 
 #[test]

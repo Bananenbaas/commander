@@ -5,16 +5,17 @@ use std::time::Duration;
 
 use family_razer::packet::Color;
 use family_razer::{Group, Look, May, Models, NoSession, Razer, Session, Tell, Trouble, Wrong};
-use hid::{Failure, InUse, Lease, NotOpened, SendError, Stop};
-use model::{Collection, Description, Shape, Software, UsbId, WrongFile};
+use hid::{Failure, InUse, Lease, NotOpened, SendError, Stop, of_the_maker};
+use model::{Collection, Description, Shape, UsbId, WrongFile};
 use wire::{
     Access, Code, Effect, EffectName, Fail, Found, Kind, Outcome, Part, PartWanted, Reason, Scope,
-    Wanted, Zone, ZoneWanted,
+    Software, Wanted, Zone, ZoneWanted,
 };
 
 use crate::maker::{Device, Halt, Life, Maker, Plugged, Until, Values, What};
 
 const NAME: &str = "razer";
+const MAKER: &str = "Razer";
 const FULL: u8 = 100;
 
 pub struct RazerMaker {
@@ -101,9 +102,11 @@ impl OnePlugged {
 impl Plugged for OnePlugged {
     fn about(&self) -> Found {
         let lights = self.lights();
+        let program = of_the_maker(self.model.software);
         Found {
             key: self.model.id.clone(),
             family: NAME.into(),
+            maker: MAKER.into(),
             name: self.model.name.clone(),
             kind: match self.model.shape {
                 Shape::Keyboard => Kind::Keyboard,
@@ -111,12 +114,10 @@ impl Plugged for OnePlugged {
             },
             usb: format!("{:04x}:{:04x}", self.usb.vendor, self.usb.product),
             access: if lights { Access::Write } else { Access::Read },
-            software: Some(
-                match self.model.software {
-                    Software::RazerSynapse => "razer-synapse",
-                }
-                .into(),
-            ),
+            software: Some(Software {
+                name: program.name.into(),
+                stays: program.stays,
+            }),
             parts: lights.then(|| self.lighting()).into_iter().collect(),
         }
     }

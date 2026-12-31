@@ -69,6 +69,11 @@ cases, so a change to a message starts there.
   `gone`, also when it was paused or refused, and what is there then gets a `found` with a new
   unit. Of two alike only one has a unit. When that one is unplugged, the other gets a new one, and
   Commander has to send it its settings.
+- **The names in `found` are for the window.** `maker` is the name people know, `family` is
+  the name in the code. `software` is the program of the maker that can hold the device, by the
+  same name as the reason `maker_software`. `stays` says that it keeps running in the system tray
+  after its window is closed, and that its icon there has a menu with Exit. It is false until
+  somebody saw that.
 - **`use`** is answered at once. Whether the device opens comes as a `status`. As long as
   an older use isn't `closed` it gets `busy`.
 - **The `status` decides whether a device can be changed, not `found`.** `access` in `found` is

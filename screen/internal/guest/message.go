@@ -77,14 +77,19 @@ type (
 		Detail string `json:"detail"`
 	}
 	Found struct {
-		Key      string  `json:"key"`
-		Family   string  `json:"family"`
-		Name     string  `json:"name"`
-		Kind     Kind    `json:"kind"`
-		USB      string  `json:"usb"`
-		Access   Access  `json:"access"`
-		Software *string `json:"software,omitzero"`
-		Parts    []Part  `json:"parts"`
+		Key      string    `json:"key"`
+		Family   string    `json:"family"`
+		Maker    string    `json:"maker"`
+		Name     string    `json:"name"`
+		Kind     Kind      `json:"kind"`
+		USB      string    `json:"usb"`
+		Access   Access    `json:"access"`
+		Software *Software `json:"software,omitzero"`
+		Parts    []Part    `json:"parts"`
+	}
+	Software struct {
+		Name  string `json:"name"`
+		Stays bool   `json:"stays"`
 	}
 	Status struct {
 		State    State     `json:"state"`

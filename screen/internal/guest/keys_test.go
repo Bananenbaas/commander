@@ -150,7 +150,7 @@ func pressLine(unit Unit, gen, n, index int, down bool) string {
 
 func foundLine(unit Unit, key string) string {
 	text, _ := json.Marshal(key)
-	return eventLine("found", unit, 0, 1, fmt.Sprintf(`{"key":%s,"family":"razer","name":"Basilisk V3","kind":"mouse","usb":"1532:0099","access":"write","parts":[]}`, text))
+	return eventLine("found", unit, 0, 1, fmt.Sprintf(`{"key":%s,"family":"razer","maker":"Razer","name":"Basilisk V3","kind":"mouse","usb":"1532:0099","access":"write","parts":[]}`, text))
 }
 
 func ready(t *testing.T) *handled {

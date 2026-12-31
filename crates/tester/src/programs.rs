@@ -40,5 +40,6 @@ const fn program(
         name,
         exact,
         starts,
+        stays: false,
     }
 }
