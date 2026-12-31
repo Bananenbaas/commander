@@ -205,7 +205,7 @@ func TestInstallerLooksAtTheDefaultFolderOfAFirstInstall(t *testing.T) {
 	if other := scriptPart(t, "HasOtherCommander"); strings.Contains(other, "KnownDir") || !strings.Contains(other, "not SameDir(Dir, PreviousDir)") {
 		t.Error("a first install writes over a commander.exe in the default folder")
 	}
-	if problem := scriptPart(t, "ProgramFolderProblem"); !strings.Contains(problem, "(not SameDir(Dir, PreviousDir) and HasOurNames(Dir))") {
+	if problem := scriptPart(t, "ProgramFolderProblem"); !strings.Contains(problem, "(not SameDir(Dir, PreviousDir) and (HasOurNames(Dir) or ") {
 		t.Error("a first install writes over the license files of another program in the default folder")
 	}
 	if accepts := scriptPart(t, "AcceptsOthers"); strings.Contains(accepts, "KnownDir") || !strings.Contains(accepts, "SameDir(Dir, PreviousDir)") {

@@ -206,7 +206,10 @@ jobs:
           $numbers = ($version -split '[-+]')[0] + '.0'
           $dist = Join-Path $env:GITHUB_WORKSPACE 'dist'
           $out = Join-Path $env:GITHUB_WORKSPACE 'package'
-          & $env:ISCC "/DAppVersion=$version" "/DAppNumVersion=$numbers" "/DSourceDir=$dist" "/O$out" installer\commander.iss
+          $devices = @(Get-ChildItem -Path (Join-Path $dist 'commander-devices-*.exe'))
+          if ($devices.Count -ne 1) { throw 'the Setup needs one commander-devices' }
+          $sum = (Get-FileHash -Path $devices[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          & $env:ISCC "/DAppVersion=$version" "/DAppNumVersion=$numbers" "/DSourceDir=$dist" "/DDevicesFile=$($devices[0].Name)" "/DDevicesSum=$sum" "/O$out" installer\commander.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC exited with $LASTEXITCODE" }
           $setup = Join-Path $out "Commander-Setup-$version.exe"
           if (-not (Test-Path $setup)) { throw "no $setup" }

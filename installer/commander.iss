@@ -6,7 +6,7 @@
 ; texts: docs/design/installer-portable.md. The release workflow compiles it
 ; with
 ;
-;   ISCC /DAppVersion=0.2.0-beta.1 /DAppNumVersion=0.2.0.0 /DSourceDir=<dist> /O<out> installer\commander.iss
+;   ISCC /DAppVersion=0.2.0-beta.1 /DAppNumVersion=0.2.0.0 /DSourceDir=<dist> /DDevicesFile=<name> /DDevicesSum=<SHA-256> /O<out> installer\commander.iss
 ;
 ; where <dist> holds the release's files: commander-windows-amd64.exe, one
 ; commander-devices-<version>.exe, LICENSE.txt, the OFL-*.txt and
@@ -24,6 +24,12 @@
 #endif
 #ifndef SourceDir
   #define SourceDir "..\dist"
+#endif
+#ifndef DevicesFile
+  #define DevicesFile ""
+#endif
+#ifndef DevicesSum
+  #define DevicesSum ""
 #endif
 
 [Setup]
@@ -129,6 +135,7 @@ const
   LOST_PREFERENCES = 3;
 
   DEVICES_PREFIX = 'commander-devices-';
+  UPDATE_NOTE = '{"state":';
 
   { FILE_ATTRIBUTE_REPARSE_POINT }
   LINK_ATTRIBUTE = $400;
@@ -348,9 +355,39 @@ begin
   Result := (Copy(Name, P, Length(Name)) = '.exe') or IsNamed(Copy(Name, P, Length(Name)), '.exe.new');
 end;
 
+function HasSum(const Path, Sum: String): Boolean;
+begin
+  Result := False;
+  try
+    Result := CompareText(GetSHA256OfFile(Path), Sum) = 0;
+  except
+    Log('Could not read ' + Path + ': ' + GetExceptionMessage);
+  end;
+end;
+
+function HasOtherDevicesFile(const Dir: String): Boolean;
+var
+  Path: String;
+begin
+  Path := AddBackslash(Dir) + '{#DevicesFile}';
+  Result := ('{#DevicesFile}' <> '') and FileExists(Path) and not HasSum(Path, '{#DevicesSum}');
+end;
+
+procedure RemoveDevicesFile(const Path, Sum, Dir: String);
+var
+  Name: String;
+  IsDownload: Boolean;
+begin
+  Name := ExtractFileName(Path);
+  IsDownload := Copy(Name, Length(Name) - 3, 4) <> '.exe';
+  if IsDevicesFile(Name) and SameDir(ExtractFileDir(Path), Dir) and FileExists(Path) and
+    (IsDownload or HasSum(Path, Sum)) then
+    RemoveNoted(Path, Dir);
+end;
+
 procedure RemoveDevicesFiles(const Dir: String);
 var
-  V, S, Path: String;
+  V, S, Path, Sum: String;
   P: Integer;
 begin
   if not SettingValue('devices_files', V) or not TomlString(V, S) then
@@ -361,9 +398,26 @@ begin
       P := Length(S) + 1;
     Path := Copy(S, 1, P - 1);
     S := Copy(S, P + 1, Length(S));
-    if IsDevicesFile(ExtractFileName(Path)) then
-      RemoveNoted(Path, Dir);
+    Sum := '';
+    P := Pos('*', Path);
+    if P > 0 then begin
+      Sum := Copy(Path, P + 1, Length(Path));
+      Path := Copy(Path, 1, P - 1);
+    end;
+    RemoveDevicesFile(Path, Sum, Dir);
   end;
+end;
+
+procedure RemoveUpdateNote(const Path: String);
+var
+  Raw: AnsiString;
+  Text: String;
+begin
+  if not FileExists(Path) or not LoadStringFromFile(Path, Raw) then
+    Exit;
+  Text := UTF8Decode(Raw);
+  if (Copy(Text, 1, Length(UPDATE_NOTE)) = UPDATE_NOTE) and not DeleteFile(Path) then
+    Log('Could not remove ' + Path);
 end;
 
 procedure RemoveUpdateFiles(const Dir: String);
@@ -371,6 +425,8 @@ begin
   RemoveDevicesFiles(Dir);
   RemoveUpdateFile('update_new', 'commander.exe.new', Dir);
   RemoveUpdateFile('update_old', 'commander.exe.old', Dir);
+  RemoveUpdateNote(AddBackslash(Dir) + 'commander.exe.update');
+  RemoveUpdateNote(AddBackslash(Dir) + 'commander.exe.update.tmp');
 end;
 
 function InDir(const Dir, Parent: String): Boolean;
@@ -746,6 +802,8 @@ begin
     Exit;
   if not AppDirIsNew and ChosenIsNew and not MadeWithConfig then
     Result := FOLDER_CHANGED
+  else if HasOtherDevicesFile(App) then
+    Result := FOLDER_CHANGED
   else if not CanSaveIn(App, ByOthers) then
     Result := CantSave(App)
   else if FolderChanged(App, ByOthers) then
@@ -842,7 +900,7 @@ begin
   if HasOtherCommander(Dir) then
     Result := 'There''s already a commander.exe in ' + Dir + '. Choose another folder.'
   else if (not SameDir(Dir, KnownDir) and UsedForOtherThings(Dir)) or
-    (not SameDir(Dir, PreviousDir) and HasOurNames(Dir)) then
+    (not SameDir(Dir, PreviousDir) and (HasOurNames(Dir) or HasOtherDevicesFile(Dir))) then
     Result := 'Commander needs a folder of its own, and ' + Dir + ' is used for other things. Choose another folder.'
   else if not SameDir(Dir, KnownDir) then begin
     if InDir(Dir, DefaultFolder) then
@@ -909,8 +967,12 @@ begin
     Exit;
   end;
   Log('Removing the Commander in ' + Dir);
+  if not DeleteFile(AddBackslash(Dir) + 'commander.exe') then begin
+    Log('Could not remove the commander.exe in ' + Dir + ', so nothing else is removed');
+    Exit;
+  end;
   RemoveUpdateFiles(Dir);
-  Names := ['commander.exe', 'LICENSE.txt', 'OFL-BarlowCondensed.txt', 'OFL-Orbitron.txt',
+  Names := ['LICENSE.txt', 'OFL-BarlowCondensed.txt', 'OFL-Orbitron.txt',
     'OFL-Rajdhani.txt', 'OFL-ShareTechMono.txt', 'THIRD-PARTY-NOTICES.txt'];
   for I := 0 to GetArrayLength(Names) - 1 do
     RemovePreviousFile(AddBackslash(Dir) + Names[I]);
