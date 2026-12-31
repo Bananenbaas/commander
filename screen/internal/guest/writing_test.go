@@ -378,6 +378,21 @@ func TestABrokenLineIsNoReasonToMissThatThePCSlept(t *testing.T) {
 	}
 }
 
+func TestAShortSleepOfThePCIsNoTimeOfAWriteEither(t *testing.T) {
+	for _, slept := range []time.Duration{3 * time.Second, 5900 * time.Millisecond, 20 * time.Second} {
+		p := inPlay(t)
+		p.saves(10 * time.Second)
+		p.breaks()
+		p.happens(errorsEnded{inRun{p.run}})
+		p.passes(3500 * time.Millisecond)
+		p.sleepsFor(slept)
+		p.happens(tick{})
+		if awake := p.endedAt(time.Hour) - slept; awake < 9*time.Second || awake > 10*time.Second {
+			t.Errorf("after a sleep of %v it was ended %v later, without that sleep", slept, awake)
+		}
+	}
+}
+
 func TestAfterStopWasSaidAWriteThatShowsUpIsNotCut(t *testing.T) {
 	p := inPlay(t)
 	p.letsGo(u4, 0)

@@ -38,7 +38,7 @@ type world struct {
 	lineAt    time.Time
 	read      bool
 	pipe      []message
-	written   map[Count]time.Time
+	written   map[Count]bool
 	wrote     Count
 	pieces    []keepPiece
 	keys      []deed
@@ -98,14 +98,21 @@ func (w *world) chance(percent int) bool { return w.r.IntN(100) < percent }
 func (w *world) upTo(d time.Duration) time.Duration { return time.Duration(w.r.Int64N(int64(d) + 1)) }
 
 func (w *world) oversleeps() {
-	slept := w.now.Sub(w.wake)
-	if w.wake.IsZero() || slept <= overslept || w.c.run == nil {
+	slept, unseen := w.now.Sub(w.wake), 5*time.Second
+	if w.j.protects(true).After(w.wake) {
+		unseen = 2 * time.Second
+	}
+	if w.wake.IsZero() || slept <= unseen || w.c.run == nil {
 		return
 	}
 	w.trace("the PC slept, and Go sees %v of it", slept)
+	w.sleptAt = w.now
 	w.j.oversleeps(slept)
-	for id, at := range w.written {
-		w.written[id] = at.Add(slept)
+	if w.rust == nil {
+		return
+	}
+	for i := range w.rust.writes {
+		w.rust.writes[i].seen += slept
 	}
 }
 
@@ -169,8 +176,7 @@ func (w *world) kills() {
 	}
 	p.killed = true
 	for _, write := range w.rust.writes {
-		_, written := w.written[write.id]
-		if written && write.runs(w.now) && w.now.Sub(write.began)-write.slept < writingMost && w.answers() {
+		if w.written[write.id] && write.runs(w.now) && w.now.Sub(write.began)-write.seen < writingMost && w.answers() {
 			w.finds("a stored write is cut %v before its end, and the program answers", write.until().Sub(w.now))
 		}
 	}
@@ -271,7 +277,7 @@ func (w *world) shellGoes() bool {
 			return true
 		}
 		p.started, p.alive = true, true
-		w.pipe, w.written = nil, map[Count]time.Time{}
+		w.pipe, w.written = nil, map[Count]bool{}
 		w.rust = &modelRust{r: w.r, no: w.mood.no, longer: w.mood.longer, run: of}
 		w.feed(startedUp{inRun: of})
 	case p.freeing:
@@ -338,7 +344,7 @@ func (w *world) timePasses() {
 	case n < 6:
 		d = w.upTo(10 * time.Second)
 	case n == 9 && w.chance(w.mood.leaps):
-		w.sleeps(2*overslept + w.upTo([]time.Duration{10 * time.Minute, 9 * time.Hour}[w.r.IntN(2)]))
+		w.sleeps(w.upTo([]time.Duration{12 * time.Second, 10 * time.Minute, 9 * time.Hour}[w.r.IntN(3)]))
 		return
 	}
 	if !w.wake.IsZero() {
@@ -354,7 +360,6 @@ func (w *world) sleeps(d time.Duration) {
 	w.trace("the PC sleeps %v", d)
 	w.leaped += d
 	w.now = w.now.Add(d)
-	w.sleptAt = w.now
 	w.j.heard, w.j.woke = max(w.j.heard, w.awake()), w.awake()
 	if w.rust == nil {
 		return

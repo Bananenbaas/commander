@@ -58,6 +58,7 @@ type modelWrite struct {
 	takes time.Duration
 	guess time.Duration
 	slept time.Duration
+	seen  time.Duration
 }
 
 func (w modelWrite) runs(now time.Time) bool { return !w.began.IsZero() && w.until().After(now) }

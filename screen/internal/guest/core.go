@@ -11,8 +11,9 @@ import (
 )
 
 const (
-	restartWindow = 10 * time.Minute
-	overslept     = 5 * time.Second
+	restartWindow    = 10 * time.Minute
+	overslept        = 5 * time.Second
+	oversleptInWrite = 2 * time.Second
 )
 
 var restartAfter = []time.Duration{time.Second, 5 * time.Second, 30 * time.Second}
@@ -88,8 +89,14 @@ func (c *core) step(now time.Time, what happened) []deed {
 }
 
 func (c *core) oversleeps() bool {
-	slept := c.now.Sub(c.wakes)
-	if c.run == nil || c.wakes.IsZero() || slept <= overslept {
+	if c.run == nil || c.wakes.IsZero() {
+		return false
+	}
+	slept, unseen := c.now.Sub(c.wakes), overslept
+	if c.run.writes.until(true).After(c.wakes) {
+		unseen = oversleptInWrite
+	}
+	if slept <= unseen {
 		return false
 	}
 	c.run.ping.late, c.run.ping.heard = 0, c.now

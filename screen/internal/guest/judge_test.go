@@ -205,7 +205,7 @@ func (w *world) judgeBefore(what happened) {
 	case outputEnded:
 		w.judgeBroken()
 	case lineWritten:
-		w.written[w.wrote] = w.now
+		w.written[w.wrote] = true
 		j.isWritten(w.wrote, w.now, w.awake())
 		j.blocked = j.blocked || w.now.Sub(w.lineAt) >= stopWait-slack
 		if e.err != nil {

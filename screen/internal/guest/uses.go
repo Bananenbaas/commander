@@ -147,7 +147,7 @@ func (c *core) releaseAnswered(a asked, err error) {
 	case u.release != 0 && u.release != a.id:
 		return
 	case errors.Is(err, errUnsent), code == CodeBusy, code == CodeTooLate:
-		u.again, u.heard, u.closes = c.now.Add(busyWait), false, false
+		u.again, u.heard = c.now.Add(busyWait), u.heard && errors.Is(err, errUnsent)
 	default:
 		c.note("devices: %s is still in use: %v", a.of.Unit, err)
 		u.heard, u.closes = true, errors.Is(err, errLate) || code == CodeNoAnswer
