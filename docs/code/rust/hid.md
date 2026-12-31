@@ -81,6 +81,8 @@ the receiver, and the slot, and `Spot::behind` makes it:
 
 - Two receivers with the same number are two spots. Each opens only its own receiver.
 - A receiver whose `body` the system can't tell gets no spot, so it is left out.
+- A collection with the same number and an unknown `body` may be of this receiver, and may be its
+  lamps. Then the receiver isn't opened, and `open` says `TwoAlike`.
 - The maker's rule gets the slot. `Forms` has nothing open for one, and Logitech only for slot 1.
 
 One receiver has one lease, whatever its spot. While a slot of it is taken, its other slots and the

@@ -82,6 +82,9 @@ impl Lighting {
 }
 
 pub(crate) fn lamps(listed: &[Listed], spot: &Spot) -> Result<Vec<Place>, Failure> {
+    if listed.iter().any(|one| spot.may_have(one)) {
+        return Err(Failure::Unreadable);
+    }
     let mut lamps = Vec::new();
     for one in listed.iter().filter(|one| spot.has(one)) {
         let reports = one.reports.as_ref().ok_or(Failure::Unreadable)?;

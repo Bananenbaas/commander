@@ -7,8 +7,8 @@ mod toy;
 use std::time::Duration;
 
 use hid::{
-    Checks, Lease, NotOpened, Pace, Port, ReadOnly, Refused, Reports, SendError, Spot, Stop, Taken,
-    connection, find, is_there_twice,
+    Checks, Failure, InUse, Lease, NotOpened, Pace, Port, ReadOnly, Refused, Reports, SendError,
+    Setting, Spot, Stop, Taken, connection, find, is_there_twice,
 };
 use model::{Collection, Support};
 use sim::{Computer, Pretend};
@@ -188,6 +188,25 @@ fn the_lamps_of_another_receiver_do_not_count() {
     let listed = devices.list(&[DEVICE]).unwrap();
     assert_eq!(lamps(Spot::behind(&listed[1], 1).unwrap()), 1);
     assert_eq!(lamps(DEVICE.into()), 1);
+}
+
+#[test]
+fn a_collection_that_may_be_of_the_receiver_keeps_it_closed() {
+    let one = receiver();
+    one.has_lamps();
+    let computer = Computer::new(std::slice::from_ref(&one));
+    let devices = computer.devices();
+    let spot = behind(&computer, 0, 1);
+    let lease = devices.lease(spot.clone()).unwrap();
+    computer.sets_lighting(Some(DEVICE), Setting::On);
+    let in_use = NotOpened::InUse(InUse::WindowsLighting);
+    assert_eq!(open(&lease, spot.clone()).err(), Some(in_use));
+    one.hides_the_body_of_its_lamps();
+    assert_eq!(open(&lease, spot.clone()).err(), Some(NotOpened::TwoAlike));
+    assert_eq!(devices.lighting(spot.clone()), Err(Failure::Unreadable));
+    let listed = devices.list(&[DEVICE]).unwrap();
+    assert!(is_there_twice(&listed, spot));
+    assert_eq!(one.open_handles(), 0);
 }
 
 #[test]

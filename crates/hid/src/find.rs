@@ -55,6 +55,9 @@ fn is_one(wanted: &Collection, one: &Listed) -> bool {
 
 pub fn is_there_twice(listed: &[Listed], spot: impl Into<Spot>) -> bool {
     let spot = spot.into();
+    if listed.iter().any(|one| spot.may_have(one)) {
+        return true;
+    }
     let mut ours = listed.iter().filter(|one| spot.has(one));
     let first = ours.next().map(|one| &one.body);
     ours.any(|one| one.body.is_none() || Some(&one.body) != first)

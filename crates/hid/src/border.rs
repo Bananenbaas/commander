@@ -166,6 +166,10 @@ impl Spot {
         self.usb == other.usb && bodies.is_none_or(|((ours, _), (theirs, _))| ours == theirs)
     }
 
+    pub(crate) fn may_have(&self, one: &Listed) -> bool {
+        one.usb == self.usb && self.behind.is_some() && one.body.is_none()
+    }
+
     pub(crate) fn has(&self, one: &Listed) -> bool {
         let body = self.behind.as_ref().map(|(body, _)| body);
         one.usb == self.usb && (body.is_none() || body == one.body.as_ref())

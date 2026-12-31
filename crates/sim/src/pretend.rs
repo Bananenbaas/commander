@@ -83,6 +83,7 @@ pub(crate) struct State {
     reads: usize,
     inputs: VecDeque<Input>,
     lamps: Option<Option<Reports>>,
+    lamps_have_a_body: bool,
     gone: bool,
     connection: usize,
     busy: bool,
@@ -121,6 +122,7 @@ impl Pretend {
             reads: 0,
             inputs: VecDeque::new(),
             lamps: None,
+            lamps_have_a_body: true,
             gone: false,
             connection: 0,
             busy: false,
@@ -255,6 +257,10 @@ impl Pretend {
         self.0.state().lamps = Some(None);
     }
 
+    pub fn hides_the_body_of_its_lamps(&self) {
+        self.0.state().lamps_have_a_body = false;
+    }
+
     pub(crate) fn usb(&self) -> UsbId {
         self.0.state().usb
     }
@@ -274,7 +280,9 @@ impl Pretend {
         let itself = Some(state.reports.clone());
         let mut all = vec![entry(place.into(), state.interface, itself)];
         if let Some(lamps) = state.lamps.clone() {
-            all.push(entry(format!("{place} lamps"), Some(LAMP_INTERFACE), lamps));
+            let mut lamps = entry(format!("{place} lamps"), Some(LAMP_INTERFACE), lamps);
+            lamps.body = lamps.body.filter(|_| state.lamps_have_a_body);
+            all.push(lamps);
         }
         all
     }
