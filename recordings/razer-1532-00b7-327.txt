@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: MIT
+license text: recordings/LICENSE-PERIHUB.txt
+from: PeriHub, crates/perihub-core/tests/fixtures/transcripts/razer-deathadder-v3-pro-wireless.json
+commit: 4192f45c9176605cca5aaced5d58c121f72c9d2f
+issue: 327
+changed: written in this form; notes and expected values left out
+usb: 1532:00b7
+model: Razer DeathAdder V3 Pro, wireless
+events: 10
+
+ask feature: 00 00 1f 00 00 00 02 00 81 00*80 83 00
+got feature: 00 02 1f 00 00 00 02 00 81 01 02 00*78 80 00
+means: firmware 1.2
+
+ask feature: 00 00 1f 00 00 00 07 04 85 00*80 86 00
+got feature: 00 02 1f 00 00 00 07 04 85 00 06 40 06 40 00*75 86 00
+means: DPI 1600 1600
+
+ask feature: 00 00 1f 00 00 00 01 00 85 00*80 84 00
+got feature: 00 02 1f 00 00 00 01 00 85 01 00*79 85 00
+means: polling rate 1000
+
+ask feature: 00 00 1f 00 00 00 02 07 80 00*80 85 00
+got feature: 00 02 1f 00 00 00 02 07 80 00 ea 00*78 6f 00
+means: not asked by us, done
+
+ask feature: 00 00 1f 00 00 00 02 07 84 00*80 81 00
+got feature: 00 02 1f 00 00 00 02 07 84 00*80 81 00
+means: not asked by us, done
