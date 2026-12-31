@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -317,6 +318,65 @@ func TestAnswersToTheProgramWaitForTheDisk(t *testing.T) {
 		disk["a"] <- nil
 		r.hearsWords(`"id":9`)
 	})
+}
+
+func TestThePiecesOfADeviceAreKeptOneByOneInTheirOrder(t *testing.T) {
+	for range 20 {
+		var mu sync.Mutex
+		var began []string
+		now := map[Unit]int{}
+		keep := func(_ context.Context, of Use, p Piece) error {
+			mu.Lock()
+			began = append(began, fmt.Sprintf("%s %d", of.Unit, p.Piece))
+			if now[of.Unit]++; now[of.Unit] > 1 {
+				t.Errorf("%d pieces of %s at once", now[of.Unit], of.Unit)
+			}
+			mu.Unlock()
+			time.Sleep(time.Second)
+			mu.Lock()
+			defer mu.Unlock()
+			now[of.Unit]--
+			return nil
+		}
+		keeping(t, keep, func(b *bench, r *fakeRun) {
+			r.listens(silent)
+			for i, unit := range []Unit{"u3", "u4"} {
+				for n := range maxOpenCalls {
+					r.says(fmt.Sprintf(`{"id":%d,"call":"keep","unit":"%s","gen":1,"within":5000,"args":{"name":"a","piece":%d,"of":4,"data":""}}`, 10*i+n+1, unit, n+1))
+				}
+				synctest.Wait()
+			}
+			time.Sleep(10 * time.Second)
+		})
+		for _, unit := range []string{"u3", "u4"} {
+			var got []string
+			for _, one := range began {
+				if strings.HasPrefix(one, unit) {
+					got = append(got, one[3:])
+				}
+			}
+			if strings.Join(got, "") != "1234" {
+				t.Fatalf("%s: %q", unit, began)
+			}
+		}
+	}
+}
+
+func TestAPieceThatWaitsWhenTheProgramEndsIsNotKept(t *testing.T) {
+	var kept []uint32
+	keep := func(ctx context.Context, _ Use, p Piece) error {
+		kept = append(kept, uint32(p.Piece))
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	keeping(t, keep, func(b *bench, r *fakeRun) {
+		r.says(fmt.Sprintf(keepLine, 1))
+		r.says(fmt.Sprintf(keepLine, 2))
+		synctest.Wait()
+	})
+	if len(kept) != 1 {
+		t.Errorf("%d pieces were kept", len(kept))
+	}
 }
 
 func TestTheEndTellsTheOneWhoKeepsToStop(t *testing.T) {

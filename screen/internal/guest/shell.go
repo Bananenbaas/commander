@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/panics"
@@ -27,6 +28,7 @@ type shell struct {
 	news     lane
 	lost     int
 	reports  map[Unit]*reports
+	keeps    map[keeper][]keepPiece
 	orders   chan deed
 	lines    chan deed
 	keeping  context.Context
@@ -43,6 +45,11 @@ type lane struct {
 	waiting []deed
 }
 
+type keeper struct {
+	run  runNo
+	unit Unit
+}
+
 type reports struct{ waiting []tellStatus }
 
 type reported struct{ unit Unit }
@@ -51,7 +58,7 @@ func newShell(p *Program, o Options) *shell {
 	return &shell{
 		p: p, o: o, c: newCore(setup{o.Level, o.Families, o.Keep != nil, write}),
 		keys: lane{to: make(chan deed)}, news: lane{to: make(chan deed)},
-		reports: map[Unit]*reports{}, stop: func() {},
+		reports: map[Unit]*reports{}, keeps: map[keeper][]keepPiece{}, stop: func() {},
 	}
 }
 
@@ -65,11 +72,11 @@ func (l *lane) next() (chan<- deed, deed) {
 func (l *lane) went() { l.waiting = slices.Delete(l.waiting, 0, 1) }
 
 func (s *shell) live() {
-	panics.Go(func() { s.tellsKeys(s.keys.to) })
-	panics.Go(func() { s.tellsNews(s.news.to) })
-	defer close(s.keys.to)
-	defer close(s.news.to)
-	for !s.ends || len(s.keys.waiting)+len(s.news.waiting)+len(s.reports) > 0 {
+	var telling sync.WaitGroup
+	telling.Add(2)
+	panics.Go(func() { defer telling.Done(); s.tellsKeys(s.keys.to) })
+	panics.Go(func() { defer telling.Done(); s.tellsNews(s.news.to) })
+	for !s.ends || len(s.keys.waiting)+len(s.news.waiting)+len(s.reports)+len(s.keeps) > 0 {
 		keysTo, key := s.keys.next()
 		newsTo, news := s.news.next()
 		select {
@@ -84,6 +91,10 @@ func (s *shell) live() {
 		}
 	}
 	s.stop()
+	close(s.keys.to)
+	close(s.news.to)
+	telling.Wait()
+	close(s.p.quiet)
 }
 
 func (s *shell) isDue() {
@@ -121,6 +132,8 @@ func (s *shell) takes(what happened) {
 	case reported:
 		s.reported(w.unit)
 		return
+	case pieceKept:
+		s.pieceWent(keeper{w.run, w.of.Unit})
 	case startedUp:
 		s.connects(w.run, w.proc)
 	}
@@ -156,10 +169,12 @@ func (s *shell) does(d deed) {
 		s.lines <- d
 	case hangUp:
 		s.keepsEnd()
+		for of := range s.keeps {
+			s.keeps[of] = nil
+		}
 		close(s.lines)
 	case keepPiece:
-		ctx := s.keeping
-		panics.Go(func() { s.p.tell(pieceKept{d.inRun, d.id, d.of, s.o.Keep(ctx, d.of, d.p)}) })
+		s.addPiece(d)
 	case tellPress, tellRelease, tellWhenDone:
 		s.keys.waiting = append(s.keys.waiting, d)
 	case tellNow:
@@ -234,6 +249,32 @@ func (s *shell) newsWent() {
 		s.news.waiting = append(s.news.waiting, note{fmt.Sprintf("devices: %d events and lines of the log were left out", s.lost)})
 		s.lost = 0
 	}
+}
+
+func (s *shell) addPiece(d keepPiece) {
+	of := keeper{d.run, d.of.Unit}
+	waiting, keeps := s.keeps[of]
+	if keeps {
+		s.keeps[of] = append(waiting, d)
+		return
+	}
+	s.keeps[of] = nil
+	s.keepsNow(d)
+}
+
+func (s *shell) keepsNow(d keepPiece) {
+	ctx := s.keeping
+	panics.Go(func() { s.p.inbox <- pieceKept{d.inRun, d.id, d.of, s.o.Keep(ctx, d.of, d.p)} })
+}
+
+func (s *shell) pieceWent(of keeper) {
+	waiting := s.keeps[of]
+	if len(waiting) == 0 {
+		delete(s.keeps, of)
+		return
+	}
+	s.keeps[of] = waiting[1:]
+	s.keepsNow(waiting[0])
 }
 
 func (s *shell) addReport(d tellStatus) {

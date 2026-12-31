@@ -82,9 +82,12 @@ func (o Options) filled() Options {
 	return o
 }
 
+const closeWait = 2 * time.Second
+
 type Program struct {
 	inbox chan happened
 	over  chan struct{}
+	quiet chan struct{}
 	now   atomic.Pointer[Now]
 }
 
@@ -96,7 +99,7 @@ type Instance struct {
 }
 
 func New(o Options) *Program {
-	p := &Program{inbox: make(chan happened, waitingRoom), over: make(chan struct{})}
+	p := &Program{inbox: make(chan happened, waitingRoom), over: make(chan struct{}), quiet: make(chan struct{})}
 	p.now.Store(&Now{Phase: module.Stopped})
 	s := newShell(p, o.filled())
 	panics.Go(s.live)
@@ -143,8 +146,17 @@ func (p *Program) Stop(why Why, wait time.Duration) bool {
 }
 
 func (p *Program) Close() bool {
-	r := p.asks(func(who caller) happened { return closeAsked{who} })
-	return r.err != errStillThere
+	if r := p.asks(func(who caller) happened { return closeAsked{who} }); r.err == errStillThere {
+		return false
+	}
+	limit := time.NewTimer(closeWait)
+	defer limit.Stop()
+	select {
+	case <-p.quiet:
+		return true
+	case <-limit.C:
+		return false
+	}
 }
 
 func (p *Program) Sleep() error {

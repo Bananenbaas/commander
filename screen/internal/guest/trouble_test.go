@@ -3,8 +3,12 @@
 package guest
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
+	"slices"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -269,6 +273,87 @@ func TestAfterAWakeTheKeysWorkAgain(t *testing.T) {
 	})
 }
 
+func TestAfterCloseNoCallbackComes(t *testing.T) {
+	for range 20 {
+		synctest.Test(t, func(t *testing.T) {
+			var closed atomic.Bool
+			slowly := func(what string) {
+				time.Sleep(50 * time.Millisecond)
+				if closed.Load() {
+					t.Errorf("%s after the close", what)
+				}
+			}
+			p := New(Options{
+				Path: filepath.Join(t.TempDir(), "gone"), Version: devVersion,
+				Logf:    func(string, ...any) { slowly("a line of the log") },
+				Changed: func(Now) { slowly("a change") },
+			})
+			p.Start()
+			if !p.Stop(WhyQuit, time.Minute) || !p.Close() {
+				t.Error("it didn't close")
+			}
+			closed.Store(true)
+			time.Sleep(time.Second)
+		})
+	}
+}
+
+func TestCloseWaitsForTheLastPieceAndTheLastReport(t *testing.T) {
+	var ended logged
+	keep := func(ctx context.Context, _ Use, _ Piece) error {
+		<-ctx.Done()
+		time.Sleep(time.Second)
+		ended.logf("piece")
+		return nil
+	}
+	keeping(t, keep, func(b *bench, r *fakeRun) {
+		r.says(foundLine("u3", "a"))
+		synctest.Wait()
+		b.usingWith(r, "u3", func(s Status) {
+			if s.State == StateClosed || s.State == StateSilent {
+				time.Sleep(1500 * time.Millisecond)
+				ended.logf("report")
+			}
+		})
+		r.says(fmt.Sprintf(keepLine, 1))
+		synctest.Wait()
+		r.dies()
+		if !b.p.Stop(WhyQuit, time.Minute) || !b.p.Close() {
+			t.Error("it didn't close")
+		}
+		if !slices.Equal(ended.text, []string{"piece", "report"}) {
+			t.Errorf("ended before the close: %q", ended.text)
+		}
+	})
+}
+
+func TestACallbackThatHangsHoldsUpCloseForTwoSeconds(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		goOn := make(chan struct{})
+		answers := make(chan bool, 1)
+		var p *Program
+		p = New(Options{
+			Path: filepath.Join(t.TempDir(), "gone"), Version: devVersion,
+			Changed: func(n Now) {
+				if n.Off {
+					p.Stop(WhyQuit, 0)
+					answers <- p.Close()
+					<-goOn
+				}
+			},
+		})
+		p.Start()
+		began := time.Now()
+		if said := <-answers; said || time.Since(began) != 2*time.Second {
+			t.Errorf("a close in a callback says %v after %v", said, time.Since(began))
+		}
+		close(goOn)
+		if !p.Close() {
+			t.Error("it still isn't closed")
+		}
+	})
+}
+
 func TestWhatHangsInAnotherCallbackHoldsUpNoRelease(t *testing.T) {
 	onBench(t, func(b *bench) {
 		goOn := make(chan struct{})
@@ -327,6 +412,35 @@ func TestTheNewsThatIsLeftOutIsCountedAndNoDeviceIsMissed(t *testing.T) {
 		if found != 21 || !b.log.has("were left out") {
 			t.Errorf("%d devices found, and the log is %q", found, b.log.text)
 		}
+		r.dies()
+	})
+}
+
+func TestWhatAPressMayCallNeverWaitsForTheProgram(t *testing.T) {
+	onBench(t, func(b *bench) {
+		var i *Instance
+		o := b.o
+		o.Press = func(Use, Press) {
+			began := time.Now()
+			b.p.Now()
+			b.p.Start()
+			b.p.Again()
+			i.Status()
+			if took := time.Since(began); took != 0 {
+				t.Errorf("it took %v", took)
+			}
+			b.note("press")
+		}
+		b.again(o)
+		b.p.Start()
+		r := b.nextReady()
+		r.says(foundLine("u4", "a"))
+		synctest.Wait()
+		i = b.using(r, "u4", done).i
+		r.says(statusLine("u4", 1, 2, StateReady))
+		r.says(pressLine("u4", 1, 3, 5, true))
+		time.Sleep(calls["ping"].within + time.Second)
+		b.want("a program that hangs", "press", "release u4")
 		r.dies()
 	})
 }
