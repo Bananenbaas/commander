@@ -16,7 +16,7 @@ import (
 var (
 	usbLine   = regexp.MustCompile(`(?m)^usb = \[(.*)\]`)
 	usbNumber = regexp.MustCompile(`"([0-9a-f]{4}):[0-9a-f]{4}"`)
-	idLine    = regexp.MustCompile(`(?m)^id = "(razer-[a-z0-9-]+)"`)
+	idLine    = regexp.MustCompile(`(?m)^id = "([a-z0-9]+-[a-z0-9-]+)"`)
 )
 
 func TestEveryModelHasItsMakerHere(t *testing.T) {

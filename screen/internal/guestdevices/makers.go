@@ -11,7 +11,7 @@ import (
 var makers = []struct {
 	vendor uint16
 	family string
-}{{0x1532, "razer"}}
+}{{0x1532, "razer"}, {0x1e71, "nzxt"}}
 
 func vendors() (out []uint16) {
 	for _, m := range makers {

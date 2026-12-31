@@ -156,6 +156,7 @@ func TestShown(t *testing.T) {
 		"a mouse with one part":     {comet("logo"), false},
 		"a keyboard with two parts": {with(slab(), func(u *Unit) { u.Parts = []UnitPart{lightingPart("a", "b")} }), false},
 		"a keypad":                  {with(slab(), func(u *Unit) { u.Kind = "keypad" }), false},
+		"a lighting controller":     {with(slab(), func(u *Unit) { u.Kind = "lighting_controller" }), false},
 		"no lighting":               {with(slab(), func(u *Unit) { u.Parts = nil }), false},
 		"a keyboard to read":        {with(slab(), func(u *Unit) { u.Access = "read" }), true},
 		"a mouse to read":           {with(comet("logo"), func(u *Unit) { u.Access, u.Parts = "read", nil }), true},

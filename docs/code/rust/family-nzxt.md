@@ -66,6 +66,12 @@ Each is an output report of 64 bytes. What isn't here is zero.
   without a restart was never seen.
 - A channel without a zone in the model isn't told, also when something is connected to it.
 
+## In Commander
+
+Commander's window has no page for a lighting controller yet. So Commander finds one and writes that
+in the log, but doesn't use it: `commander-devices` then sends it nothing. NZXT CAM has to be closed
+for the colors and may be what steers the fans, so that has to be settled before there is a page.
+
 ## The packets of the Go code
 
 `fixtures/packets.txt` was printed by the Go code, from `screen/internal/devicetest/nzxt.go`. To

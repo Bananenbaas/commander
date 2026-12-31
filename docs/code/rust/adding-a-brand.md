@@ -31,8 +31,8 @@ NZXT is the smallest example.
 - `MAKERS` in `crates/hid/src/makers/mod.rs`, `Program::new` in `crates/devices/src/program.rs`, and
   `main.rs` and `brands/mod.rs` of the tester have the brand on their lists.
 - `crates/sim/src/lib.rs` has the pretend device.
-- `makers` in `screen/internal/guestdevices/makers.go` has the USB vendor. Commander doesn't ask for
-  the devices of the brand before that line is there. NZXT isn't there yet.
+- `makers` in `screen/internal/guestdevices/makers.go` has the USB vendor and the name of the brand.
+  A test there fails for a model whose maker isn't on it.
 
 A brand that needs a change in more shared code than this shows that something here isn't general
 yet. A new kind of device, such as a headset, is the exception: it needs a word in `model`, `wire`
