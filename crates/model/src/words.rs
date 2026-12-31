@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+use crate::mistake::{MOST_CHARACTERS, MOST_ZONES};
 use crate::{Description, Family, Mistake};
 
 const MISSING: &str = "missing field ";
@@ -71,6 +72,20 @@ pub(crate) fn expected<F: Family>(mistake: Mistake, d: &Description<F>) -> Strin
               and last";
     let text = match mistake {
         Mistake::Id | Mistake::ZoneId => id,
+        Mistake::NoHyphen => {
+            "expected a hyphen inside, such as \"acme-comet\", as the ids without one are for the \
+             devices that are built into Commander"
+        }
+        Mistake::TooLong => {
+            return format!(
+                "expected at most {MOST_CHARACTERS} characters, as Commander's window takes no more"
+            );
+        }
+        Mistake::TooManyZones => {
+            return format!(
+                "expected at most {MOST_ZONES} zones, as Commander's window takes no more"
+            );
+        }
         Mistake::Name => "expected a name, but there is nothing between the quotation marks",
         Mistake::NoUsbId => {
             return format!(

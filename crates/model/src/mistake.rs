@@ -2,9 +2,14 @@
 
 use crate::{Description, Family, Support, Zone};
 
+pub(crate) const MOST_CHARACTERS: usize = 64;
+pub(crate) const MOST_ZONES: usize = 32;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mistake {
     Id,
+    NoHyphen,
+    TooLong,
     Name,
     NoUsbId,
     UsbIdOfAnotherMaker,
@@ -21,6 +26,7 @@ pub enum Mistake {
     SameZoneTwice,
     ZoneOutsideTheDevice,
     ZonesOverlap,
+    TooManyZones,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -72,6 +78,17 @@ fn names<F: Family>(d: &Description<F>) -> Option<Found> {
         .or(when(is_empty(&d.maker), Mistake::Name, "maker"))
         .or(when(is_empty(&d.name), Mistake::Name, "name"))
         .or(within(label, Mistake::Name, "zone", "label"))
+        .or(when(!d.id.contains('-'), Mistake::NoHyphen, "id"))
+        .or_else(|| too_long(d))
+}
+
+fn too_long<F: Family>(d: &Description<F>) -> Option<Found> {
+    let long = |text: &str| text.chars().count() > MOST_CHARACTERS;
+    let label = d.zones.iter().position(|zone| long(&zone.label));
+    when(long(&d.id), Mistake::TooLong, "id")
+        .or(when(long(&d.maker), Mistake::TooLong, "maker"))
+        .or(when(long(&d.name), Mistake::TooLong, "name"))
+        .or(within(label, Mistake::TooLong, "zone", "label"))
 }
 
 fn is_empty(text: &str) -> bool {
@@ -140,13 +157,17 @@ fn tried<F: Family>(d: &Description<F>) -> Option<Found> {
 fn zones<F: Family>(d: &Description<F>) -> Option<Found> {
     let (rows, columns) = F::rows_and_columns(d.variant);
     let first = |wrong: &dyn Fn(&Zone) -> bool| d.zones.iter().position(wrong);
+    let too_many = (d.zones.len() > MOST_ZONES).then_some(MOST_ZONES);
     let id = first(&|zone| !is_id(&zone.id));
+    let long = first(&|zone| zone.id.chars().count() > MOST_CHARACTERS);
     let unknown = first(&|zone| !F::ZONES.contains(&zone.id.as_str()));
     let twice = again(&d.zones, |one, other| one.id == other.id);
     let too_low = first(&|zone| !inside(zone.rows, rows));
     let too_wide = first(&|zone| !inside(zone.columns, columns));
     let outside = Mistake::ZoneOutsideTheDevice;
-    within(id, Mistake::ZoneId, "zone", "id")
+    within(too_many, Mistake::TooManyZones, "zone", "id")
+        .or(within(id, Mistake::ZoneId, "zone", "id"))
+        .or(within(long, Mistake::TooLong, "zone", "id"))
         .or(within(unknown, Mistake::UnknownZone, "zone", "id"))
         .or(within(twice, Mistake::SameZoneTwice, "zone", "id"))
         .or(within(too_low, outside, "zone", "rows"))

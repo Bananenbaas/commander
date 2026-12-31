@@ -90,8 +90,8 @@ or `[[zone]]` belongs to that part.
 
 | Key | What it is |
 |---|---|
-| `id` | A name for the computer: the maker and the model in lower case, with hyphens. It never changes later |
-| `maker`, `name` | What people read |
+| `id` | A name for the computer: the maker and the model in lower case, with a hyphen between them and at most 64 characters. It never changes later |
+| `maker`, `name` | What people read, at most 64 characters each |
 | `kind` | `keyboard` or `mouse` |
 | `software` | The maker's own program: `razer-synapse` |
 | `support` | `listed` if nobody has tried it, `reported` if a report shows that it works, `tested` if the maintainer has seen it on a device |
@@ -117,7 +117,7 @@ usage page and the usage as `"0001:0000"` under `usages`, and 91 under `feature`
 Each `[[zone]]` is a part of the device that lights up:
 
 - `id` is `keys`, `logo`, `strip`, or `wheel`. `label` is the name that people
-  read.
+  read, at most 64 characters.
 - `rows` and `columns` have the first and the last one. Counting starts at 0, so
   `[0, 5]` is six rows.
 - A light belongs to one zone only.
