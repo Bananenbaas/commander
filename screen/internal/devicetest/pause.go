@@ -54,8 +54,13 @@ func (r *runner) inUse(j *job) error {
 
 func (r *runner) requests(j *job, own []device.HIDCollection) (res deviceread.Result, err error) {
 	first := j.group[0]
+	access := r.sys.Access
+	access.Stop = func() bool { return r.stopTyped() != nil }
 	for {
-		res = deviceread.Requests(r.noteLines(), deviceread.Device{Vendor: first.Vendor, Product: first.Product, Name: j.name, Collections: own}, r.sys.Access)
+		res = deviceread.Requests(r.noteLines(), deviceread.Device{Vendor: first.Vendor, Product: first.Product, Name: j.name, Collections: own}, access)
+		if res.Stopped {
+			return res, errStopped
+		}
 		if !res.Unopened || j.color {
 			return res, nil
 		}

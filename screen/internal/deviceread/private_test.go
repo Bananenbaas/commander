@@ -39,7 +39,7 @@ func readProfile(t *testing.T, format byte, profile []byte) string {
 	m.Description[1] = format
 	m.Sectors[0x0000], m.Sectors[0x0001] = directoryOf(0x00, 0x01, 0x01, 0x00), profile
 	var raw bytes.Buffer
-	sum, names := readHIDPP(&raw, m.Transport(), 0, fixedClock)
+	sum, names := readHIDPP(&raw, m.Transport(), Access{Clock: fixedClock})
 	if len(names) != 1 {
 		t.Fatalf("format %d: %d devices answered", format, len(names))
 	}
@@ -105,7 +105,7 @@ func TestAnAnswerToAnotherProgramShowsNothing(t *testing.T) {
 		return a
 	}}
 	var raw bytes.Buffer
-	readRazer(&raw, f, p, f.sleep, fixedClock)
+	readRazer(&raw, f, p, Access{Sleep: f.sleep, Clock: fixedClock})
 	checkNoSerial(t, raw.String())
 	if want := "answer of 91 bytes left out, because it belongs to another command (0.0 ms)\n"; !strings.Contains(raw.String(), want) {
 		t.Errorf("the report lacks %q:\n%s", want, raw.String())

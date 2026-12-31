@@ -384,7 +384,7 @@ func checkNoRazerSerial(t *testing.T, s string) {
 
 func razerSessionFor(p razerProduct) (*razerSession, *fakeRazer) {
 	f := &fakeRazer{answer: answers(keyboardArgs)}
-	return &razerSession{t: f, p: p, w: &bytes.Buffer{}, sleep: f.sleep, clock: fixedClock}, f
+	return &razerSession{t: f, p: p, w: &bytes.Buffer{}, sleep: f.sleep, clock: fixedClock, stop: Access{}.stop}, f
 }
 
 func TestRazerRefusesWritesAndSerial(t *testing.T) {
@@ -454,7 +454,7 @@ func TestRazerAnswers(t *testing.T) {
 		return a
 	}}
 	var raw bytes.Buffer
-	sum, answered := readRazer(&raw, f, p, f.sleep, fixedClock)
+	sum, answered := readRazer(&raw, f, p, Access{Sleep: f.sleep, Clock: fixedClock})
 	if !answered {
 		t.Error("answered = false")
 	}

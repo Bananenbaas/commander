@@ -410,7 +410,7 @@ func krakenSessionFor() (*krakenSession, *fakeKraken) {
 		every = append(every, byte(id))
 	}
 	f := &fakeKraken{answer: krakenAnswers}
-	return &krakenSession{t: f, length: 64, out: every, in: every, w: &bytes.Buffer{}, clock: fixedClock}, f
+	return &krakenSession{t: f, length: 64, out: every, in: every, w: &bytes.Buffer{}, clock: fixedClock, stop: Access{}.stop}, f
 }
 
 func TestKrakenRefusesEverythingElse(t *testing.T) {

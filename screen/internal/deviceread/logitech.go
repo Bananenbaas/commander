@@ -8,7 +8,6 @@ import (
 	"io"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/Bananenbaas/commander/screen/internal/answer"
 	"github.com/Bananenbaas/commander/screen/internal/g703"
@@ -35,14 +34,17 @@ const (
 	maxSectors  = 16
 )
 
-func readHIDPP(raw io.Writer, t hidpp.Transport, wait time.Duration, clock func() time.Time) (sum, names []string) {
+func readHIDPP(raw io.Writer, t hidpp.Transport, a Access) (sum, names []string) {
 	try := func(ix byte) bool {
+		if a.stop() {
+			return false
+		}
 		fmt.Fprintf(raw, "device index %02x\n", ix)
 		d := hidpp.New(t, ix)
-		if wait > 0 {
-			d.Wait = wait
+		if a.Wait > 0 {
+			d.Wait = a.Wait
 		}
-		s := newSession(d, raw, clock)
+		s := newSession(d, raw, a)
 		r, err := s.ask(featRoot, 1, 0x00, 0x00, pingByte)
 		if err != nil || r[2] != pingByte || r[0] < 2 {
 			return false

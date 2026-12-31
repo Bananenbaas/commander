@@ -133,6 +133,7 @@ type razerSession struct {
 	w     io.Writer
 	sleep func(time.Duration)
 	clock func() time.Time
+	stop  func() bool
 	sum   []string
 }
 
@@ -166,6 +167,9 @@ func (s *razerSession) ask(r razerRead) ([]byte, error) {
 		if try > 1 {
 			s.sleep(razerRetryWait)
 		}
+		if s.stop() {
+			return nil, errStopped
+		}
 		start := s.clock()
 		a, err := s.exchange(req)
 		fmt.Fprintf(s.w, "%s try %d %s (%.1f ms)\n", line, try, outcome(a, err), since(s.clock, start))
@@ -197,8 +201,8 @@ func (s *razerSession) exchange(req []byte) (answer.Answer, error) {
 	s.sleep(s.p.wait())
 	return RazerRule(asked).Feature(s.t.GetFeatureCount, 0, razerBufLen)
 }
-func readRazer(raw io.Writer, t FeatureTransport, p razerProduct, sleep func(time.Duration), clock func() time.Time) (sum []string, answered bool) {
-	s := &razerSession{t: t, p: p, w: raw, sleep: sleep, clock: clock}
+func readRazer(raw io.Writer, t FeatureTransport, p razerProduct, a Access) (sum []string, answered bool) {
+	s := &razerSession{t: t, p: p, w: raw, sleep: a.Sleep, clock: a.Clock, stop: a.stop}
 	for _, r := range p.Reads {
 		ans, err := s.ask(r)
 		var said RazerSaid

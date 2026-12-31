@@ -116,7 +116,7 @@ func readFake(t *testing.T, cable bool) (string, []sentRequest) {
 	t.Helper()
 	f, m := fakeG703(t, cable)
 	var raw bytes.Buffer
-	sum, names := readHIDPP(&raw, f, 0, fixedClock)
+	sum, names := readHIDPP(&raw, f, Access{Clock: fixedClock})
 	if !slices.Equal(names, []string{"G703 LIGHTSPEED Wireless Gaming Mouse w/ HERO"}) {
 		t.Fatalf("the fake G703 answered as %q", names)
 	}
@@ -223,7 +223,7 @@ func TestFullRunReportLines(t *testing.T) {
 
 func refusalSession() (*session, *hidpp.Fake) {
 	f := &hidpp.Fake{}
-	s := newSession(hidpp.New(f, hidpp.MouseIndex), &bytes.Buffer{}, fixedClock)
+	s := newSession(hidpp.New(f, hidpp.MouseIndex), &bytes.Buffer{}, Access{Clock: fixedClock})
 	s.size = 255
 	s.allow[0x0001] = true
 	for id, ix := range map[uint16]byte{featOnboard: 8, featRGB: 7, featDPI: 11, featRate: 10, 0x0003: 2, featUnified: 12} {
@@ -280,7 +280,7 @@ func TestLookupRefusesAnIndexTheFeatureSetDisagreesWith(t *testing.T) {
 		}
 		return [][]byte{r}
 	}}
-	s := newSession(hidpp.New(f, hidpp.MouseIndex), &bytes.Buffer{}, fixedClock)
+	s := newSession(hidpp.New(f, hidpp.MouseIndex), &bytes.Buffer{}, Access{Clock: fixedClock})
 	s.list = map[byte]uint16{0: featRoot, 7: featRGB, 8: featOnboard}
 	if s.lookup(featOnboard) {
 		t.Error("lookup took index 7 for 8100")
@@ -325,7 +325,7 @@ func TestStrangeCountsAreBounded(t *testing.T) {
 		}
 		return [][]byte{r}
 	}}
-	readHIDPP(&bytes.Buffer{}, f, 0, fixedClock)
+	readHIDPP(&bytes.Buffer{}, f, Access{Clock: fixedClock})
 	for c, want := range map[call]int{
 		{featSet, 1}:      64,
 		{featName, 1}:     16,

@@ -50,12 +50,15 @@ var allowlist = map[uint16][]byte{
 
 var errRefused = errors.New("refused, not sent: not on the device test's list of reads")
 
+var errStopped = errors.New("stopped before this request")
+
 var errNoIndex = errors.New("feature index not known")
 
 type session struct {
 	d     *hidpp.Device
 	w     io.Writer
 	clock func() time.Time
+	stop  func() bool
 
 	index map[uint16]byte
 	list  map[byte]uint16
@@ -67,9 +70,9 @@ type session struct {
 	name  string
 }
 
-func newSession(d *hidpp.Device, w io.Writer, clock func() time.Time) *session {
+func newSession(d *hidpp.Device, w io.Writer, a Access) *session {
 	return &session{
-		d: d, w: w, clock: clock,
+		d: d, w: w, clock: a.Clock, stop: a.stop,
 		index: map[uint16]byte{},
 		allow: map[uint16]bool{},
 	}
@@ -113,6 +116,9 @@ func (s *session) ask(id uint16, fn byte, params ...byte) ([]byte, error) {
 		if ix == 0 {
 			return nil, errNoIndex
 		}
+	}
+	if s.stop() {
+		return nil, errStopped
 	}
 	start := s.clock()
 	a, err := hidppRule(id, fn, params).Reply(func() ([]byte, error) {

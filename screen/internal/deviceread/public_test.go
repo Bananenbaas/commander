@@ -42,7 +42,7 @@ func readMouse(m *hidpp.FakeMouse, change func(req []byte, out [][]byte) [][]byt
 		f.Answer = func(req []byte) [][]byte { return change(req, inner(req)) }
 	}
 	var raw bytes.Buffer
-	sum, _ := readHIDPP(&raw, f, 0, fixedClock)
+	sum, _ := readHIDPP(&raw, f, Access{Clock: fixedClock})
 	return raw.String() + strings.Join(sum, "\n") + "\n"
 }
 

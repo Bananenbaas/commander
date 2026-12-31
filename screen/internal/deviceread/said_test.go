@@ -28,7 +28,7 @@ func TestWhatARazerDeviceSaysIsNotSilence(t *testing.T) {
 			a[razerStatusAt] = status
 			return a
 		}}
-		sum, answered := readRazer(&bytes.Buffer{}, f, p, f.sleep, fixedClock)
+		sum, answered := readRazer(&bytes.Buffer{}, f, p, Access{Sleep: f.sleep, Clock: fixedClock})
 		if answered != want.answered {
 			t.Errorf("status %02x: answered %v", status, answered)
 		}

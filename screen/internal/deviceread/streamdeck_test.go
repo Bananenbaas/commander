@@ -214,7 +214,7 @@ func TestStreamDeckSendsOnlyTheList(t *testing.T) {
 		id := byte(id)
 		f := &fakeDeck{answers: deckAnswers()}
 		var raw bytes.Buffer
-		s := &streamDeckSession{t: f, offered: every, w: &raw, clock: fixedClock}
+		s := &streamDeckSession{t: f, offered: every, w: &raw, clock: fixedClock, stop: Access{}.stop}
 		_, err := s.ask(id)
 		if slices.Contains(designStreamDeck, id) {
 			if err != nil || len(f.gets) != 1 || f.gets[0][0] != id {
@@ -233,7 +233,7 @@ func TestStreamDeckSendsOnlyTheList(t *testing.T) {
 		}
 	}
 	f := &fakeDeck{answers: deckAnswers()}
-	s := &streamDeckSession{t: f, offered: []byte{0x06, 0x03}, w: &bytes.Buffer{}, clock: fixedClock}
+	s := &streamDeckSession{t: f, offered: []byte{0x06, 0x03}, w: &bytes.Buffer{}, clock: fixedClock, stop: Access{}.stop}
 	for _, id := range append(slices.Clone(designStreamDeck), 0x06, 0x03) {
 		if _, err := s.ask(id); err == nil {
 			t.Errorf("feature report %02x was read", id)

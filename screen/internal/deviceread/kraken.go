@@ -83,6 +83,7 @@ type krakenSession struct {
 	out, in []byte
 	w       io.Writer
 	clock   func() time.Time
+	stop    func() bool
 	sum     []string
 }
 
@@ -124,6 +125,9 @@ func (s *krakenSession) send(report []byte) ([]byte, error) {
 		fmt.Fprintf(s.w, "%s %v\n", line, err)
 		return nil, err
 	}
+	if s.stop() {
+		return nil, errStopped
+	}
 	cmd := krakenCmd{report[0], report[1]}
 	if err := s.t.Flush(); err != nil {
 		fmt.Fprintf(s.w, "%s: the queued input reports could not be dropped: %v\n", line, err)
@@ -151,8 +155,8 @@ func (s *krakenSession) note(format string, a ...any) {
 	s.sum = append(s.sum, "  "+fmt.Sprintf(format, a...))
 }
 
-func readKraken(raw io.Writer, t ReportTransport, length int, out, in []byte, clock func() time.Time) (sum []string, sent int, answered bool) {
-	s := &krakenSession{t: t, length: length, out: out, in: in, w: raw, clock: clock}
+func readKraken(raw io.Writer, t ReportTransport, length int, out, in []byte, a Access) (sum []string, sent int, answered bool) {
+	s := &krakenSession{t: t, length: length, out: out, in: in, w: raw, clock: a.Clock, stop: a.stop}
 	for _, cmd := range krakenAllowlist {
 		ans, err := s.send(krakenReport(cmd, length))
 		var refused *answer.Refused
@@ -188,7 +192,7 @@ func krakenPart(w io.Writer, dev Device, a Access) Result {
 		fmt.Fprintf(w, "the collection could not be opened: %v\n", err)
 		return Result{Summary: []string{"  serial number: not read", "the Kraken could not be opened"}, Silence: SilentPlain, Unopened: true}
 	}
-	sum, sent, answered := readKraken(w, t, c.OutputLen, out, in, a.Clock)
+	sum, sent, answered := readKraken(w, t, c.OutputLen, out, in, a)
 	t.Close()
 	if sent > 0 && !answered {
 		return Result{Summary: append(sum, textNoAnswerKraken), Asked: true, Silence: SilentKraken}

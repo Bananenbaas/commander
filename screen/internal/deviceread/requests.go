@@ -32,13 +32,24 @@ func readers() []reader {
 }
 
 func Requests(w io.Writer, dev Device, a Access) Result {
+	stopped, ask := false, a.stop
+	a.Stop = func() bool {
+		stopped = stopped || ask()
+		return stopped
+	}
 	for _, r := range readers() {
-		if r.takes(dev, a) {
-			return r.read(w, dev, a)
+		if !r.takes(dev, a) {
+			continue
 		}
+		res := r.read(w, dev, a)
+		if stopped {
+			return Result{Stopped: true}
+		}
+		return res
 	}
 	return Result{}
 }
+
 func logitechPart(w io.Writer, dev Device, a Access) Result {
 	t, err := a.OpenHIDPP(dev.Vendor, dev.Product)
 	if errors.Is(err, device.ErrNoReports) {
@@ -51,7 +62,7 @@ func logitechPart(w io.Writer, dev Device, a Access) Result {
 	}
 	defer t.Close()
 	fmt.Fprint(w, "\nHID++ requests, with the answer and the time each took\n")
-	sum, names := readHIDPP(w, t, a.Wait, a.Clock)
+	sum, names := readHIDPP(w, t, a)
 	if len(names) == 0 {
 		return Result{Summary: append(sum, "no HID++ device answered"), Asked: true, Silence: SilentLogitech}
 	}
@@ -84,7 +95,7 @@ func razerPart(w io.Writer, dev Device, a Access) Result {
 		return Result{Summary: append(sum, "the Razer device could not be opened"), Silence: SilentRazer, Unopened: true}
 	}
 	defer t.Close()
-	rs, answered := readRazer(w, t, p, a.Sleep, a.Clock)
+	rs, answered := readRazer(w, t, p, a)
 	sum = append(sum, rs...)
 	if !answered {
 		return Result{Summary: append(sum, "the Razer device did not answer"), Asked: true, Silence: SilentRazer}
