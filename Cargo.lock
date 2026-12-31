@@ -134,6 +134,10 @@ dependencies = [
 [[package]]
 name = "standards"
 version = "0.0.0"
+dependencies = [
+ "family-razer",
+ "hid",
+]
 
 [[package]]
 name = "syn"

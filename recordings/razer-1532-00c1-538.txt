@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: MIT
+license text: recordings/LICENSE-PERIHUB.txt
+from: PeriHub, crates/perihub-core/tests/fixtures/transcripts/razer-viper-v3-pro-wireless.json
+commit: 4192f45c9176605cca5aaced5d58c121f72c9d2f
+issue: 538
+changed: written in this form; notes and expected values left out
+usb: 1532:00c1
+model: Razer Viper V3 Pro, wireless
+events: 12
+
+ask feature: 00 00 1f 00 00 00 02 00 81 00*80 83 00
+got feature: 00 02 1f 00 00 00 02 00 81 01 0e 00*78 8c 00
+means: firmware 1.14
+
+ask feature: 00 00 1f 00 00 00 07 04 85 00*80 86 00
+got feature: 00 02 1f 00 00 00 07 04 85 00 03 68 03 68 00*75 86 00
+means: DPI 872 872
+
+ask feature: 00 00 1f 00 00 00 01 00 c0 00*80 c1 00
+got feature: 00 02 1f 00 00 00 01 00 c0 00 08 00*78 c9 00
+means: refused, size 1
+
+ask feature: 00 00 1f 00 00 00 02 07 80 00*80 85 00
+got feature: 00 02 1f 00 00 00 02 07 80 00 9a 00*78 1f 00
+means: not asked by us, done
+
+ask feature: 00 00 1f 00 00 00 02 07 84 00*80 81 00
+got feature: 00 02 1f 00 00 00 02 07 84 00*80 81 00
+means: not asked by us, done
+
+ask feature: 00 00 ff 00 00 00 01 07 90 00*80 96 00
+got feature: 00 02 ff 00 00 00 01 07 90 03 00*79 95 00
+means: not asked by us, done

@@ -129,3 +129,6 @@ The packets come from the Go code of this repository. It took them from
 OpenRazer (github.com/openrazer/openrazer, GPL-2.0-or-later) and OpenRGB
 (github.com/CalcProgrammer1/OpenRGB, GPL-2.0-or-later). Nothing was taken from
 either of them for the Rust code directly.
+
+The answers of real devices in [`../../../recordings/`](../../../recordings/README.md) come
+from PeriHub (github.com/hex-dump/perihub, MIT). A test in `crates/standards` reads them.

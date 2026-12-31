@@ -49,6 +49,11 @@ The checks on the Rust code itself, as tests. No crate uses it.
   `crates/hid/src/win/` only. Every crate takes the lints of the workspace, which
   forbid unsafe code. `hid` has a copy of them that only denies it, so that one
   folder can allow it. A test compares the copy.
+- `recordings.rs` reads the files in `recordings/` and refuses one without its license,
+  its source, or all its events. `recordings/razer.rs` plays those of Razer against
+  `family-razer`: which questions are ours, which answers are taken, and what they mean. It
+  stands here because only this crate may read a folder. So `MAY_USE` gives this crate
+  two others, for its tests only.
 - `models.rs` compares the model files with the list that builds them in. A file
   that isn't on that list would do nothing, without a message.
 
