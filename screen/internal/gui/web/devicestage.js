@@ -1,0 +1,96 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+"use strict";
+
+(function () {
+  var EFFECTS = { color: "One color", off: "Off" };
+  var NOT_SET = "Not set by Commander";
+  var ALL_PARTS = "All parts";
+  var ABOUT = { mouse: "About this mouse", keyboard: "About this keyboard" };
+  var lookIn = window.CommanderDeviceDraft.lookIn;
+
+  function strip(el, name, control) {
+    var out = el("div", "lstrip");
+    out.append(name, control);
+    return out;
+  }
+
+  function allParts(el, id, remove) {
+    var all = el("span", "label-caps", ALL_PARTS);
+    all.id = id + "-all-parts";
+    remove.setAttribute("aria-describedby", all.id);
+    return strip(el, all, remove);
+  }
+
+  function keyboard(el, controls, name, look, light) {
+    var box = el("div", "lstage");
+    var board = el("div", "lboard evboard dvboard");
+    board.appendChild(window.CommanderDevicePic.keyboard(look, name));
+    box.appendChild(board);
+    if (light && light.effect === "color") {
+      var bright = el("div", "lbright");
+      var slider = controls.range(light, "brightness", 1, 100, "%");
+      bright.append(slider.input, slider.value);
+      box.appendChild(strip(el, controls.label("brightness", "Brightness"), bright));
+    }
+    return box;
+  }
+
+  function mouse(el, kit, page) {
+    var box = el("div", "mpstagecard mbstage dvstage");
+    var list = el("div", "lpartlist");
+    var lit = {};
+    var items = page.zones.map(function (z, i) {
+      var look = page.lighting && lookIn(page.lighting, z.id);
+      var card = kit.part({
+        key: page.id + ":zone:" + z.id, id: page.id + "-zone-" + z.id, title: z.label,
+        on: i === page.selected, clip: true, off: page.locked,
+        sum: !look ? [kit.words(NOT_SET)] : look.effect === "color" ? kit.lamp(look, EFFECTS.color, "", look.brightness + "%") : [kit.words(EFFECTS.off)],
+        onPick: function () { page.onPick(z.id); }
+      });
+      list.appendChild(card);
+      if (look && look.effect === "color") {
+        lit["l" + i] = { color: look.color, level: look.brightness };
+      }
+      return { key: "l" + i, node: card };
+    });
+    box.appendChild(list);
+    var model = window.CommanderDevicePic.mouse(page.zones);
+    return {
+      node: box,
+      drawing: model && window.CommanderBoardPic.observe(box, model, {
+        wide: page.wide, items: items, lit: lit, selected: "l" + page.selected, label: 200,
+        pickable: page.locked ? [] : items.map(function (item) { return item.key; }),
+        onPick: function (key) { page.onPick(page.zones[Number(key.slice(1))].id); },
+        stage: window.CommanderMousePic.stage
+      })
+    };
+  }
+
+  function parts(el, kit, page, remove) {
+    var box = el("div", "lstage");
+    var stage = mouse(el, kit, page);
+    box.appendChild(stage.node);
+    if (remove) {
+      box.appendChild(allParts(el, page.id, remove));
+    }
+    return { node: box, drawing: stage.drawing };
+  }
+
+  function readings(el, kit, unit) {
+    var lines = [["Firmware", unit.firmware], ["Report rate", unit.reportRate && unit.reportRate + " Hz"]].filter(function (line) { return line[1]; });
+    if (!lines.length) {
+      return [];
+    }
+    var card = kit.card("", ABOUT[unit.kind]);
+    var list = el("dl", "blines");
+    lines.forEach(function (line) {
+      var row = el("div", "bline");
+      row.append(el("dt", "", line[0]), el("dd", "", line[1]));
+      list.appendChild(row);
+    });
+    card.appendChild(list);
+    return [card];
+  }
+
+  window.CommanderDeviceStage = { EFFECTS: EFFECTS, keyboard: keyboard, parts: parts, readings: readings };
+})();
