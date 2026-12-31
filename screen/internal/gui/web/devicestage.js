@@ -4,9 +4,10 @@
 (function () {
   var EFFECTS = { color: "One color", off: "Off" };
   var NOT_SET = "Not set by Commander";
+  var NO_LIGHTS = "No lights connected";
   var ALL_PARTS = "All parts";
   var ABOUT = { mouse: "About this mouse", keyboard: "About this keyboard" };
-  var lookIn = window.CommanderDeviceDraft.lookIn;
+  var DRAFT = window.CommanderDeviceDraft;
 
   function strip(el, name, control) {
     var out = el("div", "lstrip");
@@ -35,40 +36,71 @@
     return box;
   }
 
-  function mouse(el, kit, page) {
-    var box = el("div", "mpstagecard mbstage dvstage");
+  function mouse(zones) {
+    return { cls: "dvstage", label: 200, model: window.CommanderDevicePic.mouse(zones), stage: window.CommanderMousePic.stage };
+  }
+
+  function controller(zones) {
+    return { cls: "cpstage", label: 134, model: { zones: zones }, stage: window.CommanderControllerPic.stage };
+  }
+
+  function summary(kit, zone, look) {
+    if (zone.empty) {
+      return [kit.words(NO_LIGHTS)];
+    }
+    if (zone.untried || !look || !look.effect) {
+      return [kit.words(NOT_SET)];
+    }
+    return look.effect === "color" ? kit.lamp(look, EFFECTS.color, "", look.brightness + "%") : [kit.words(EFFECTS.off)];
+  }
+
+  function cardOf(kit, page, zone, look) {
+    var about = { id: page.id + "-zone-" + zone.id, title: zone.label, clip: true, sum: summary(kit, zone, look) };
+    if (!DRAFT.canSet(zone)) {
+      return kit.part(Object.assign(about, { cls: "mpfixedpart" }));
+    }
+    return kit.part(Object.assign(about, {
+      key: page.id + ":zone:" + zone.id, on: page.zones[page.selected] === zone, off: page.locked,
+      onPick: function () { page.onPick(zone.id); }
+    }));
+  }
+
+  function drawn(el, kit, page) {
+    var pic = page.kind === DRAFT.CONTROLLER ? controller(page.zones) : mouse(page.zones);
+    var box = el("div", "mpstagecard mbstage " + pic.cls);
     var list = el("div", "lpartlist");
     var lit = {};
+    var pickable = [];
     var items = page.zones.map(function (z, i) {
-      var look = page.lighting && lookIn(page.lighting, z.id);
-      var card = kit.part({
-        key: page.id + ":zone:" + z.id, id: page.id + "-zone-" + z.id, title: z.label,
-        on: i === page.selected, clip: true, off: page.locked,
-        sum: !look ? [kit.words(NOT_SET)] : look.effect === "color" ? kit.lamp(look, EFFECTS.color, "", look.brightness + "%") : [kit.words(EFFECTS.off)],
-        onPick: function () { page.onPick(z.id); }
-      });
-      list.appendChild(card);
-      if (look && look.effect === "color") {
-        lit["l" + i] = { color: look.color, level: look.brightness };
+      var key = "l" + i;
+      var look = page.lighting && DRAFT.of(page.kind).lookIn(page.lighting, z.id);
+      if (DRAFT.canSet(z)) {
+        pickable.push(key);
+        if (look && look.effect === "color") {
+          lit[key] = { color: look.color, level: look.brightness };
+        }
       }
-      return { key: "l" + i, node: card };
+      return { key: key, node: cardOf(kit, page, z, look) };
     });
+    if (page.hasNoCards) {
+      items = [];
+    }
+    items.forEach(function (item) { list.appendChild(item.node); });
     box.appendChild(list);
-    var model = window.CommanderDevicePic.mouse(page.zones);
     return {
       node: box,
-      drawing: model && window.CommanderBoardPic.observe(box, model, {
-        wide: page.wide, items: items, lit: lit, selected: "l" + page.selected, label: 200,
-        pickable: page.locked ? [] : items.map(function (item) { return item.key; }),
+      drawing: pic.model && window.CommanderBoardPic.observe(box, pic.model, {
+        wide: page.wide, items: items, lit: lit, selected: "l" + page.selected, label: pic.label,
+        pickable: page.locked ? [] : pickable,
         onPick: function (key) { page.onPick(page.zones[Number(key.slice(1))].id); },
-        stage: window.CommanderMousePic.stage
+        stage: pic.stage
       })
     };
   }
 
   function parts(el, kit, page, remove) {
     var box = el("div", "lstage");
-    var stage = mouse(el, kit, page);
+    var stage = drawn(el, kit, page);
     box.appendChild(stage.node);
     if (remove) {
       box.appendChild(allParts(el, page.id, remove));
@@ -78,7 +110,7 @@
 
   function readings(el, kit, unit) {
     var lines = [["Firmware", unit.firmware], ["Report rate", unit.reportRate && unit.reportRate + " Hz"]].filter(function (line) { return line[1]; });
-    if (!lines.length) {
+    if (!lines.length || !ABOUT[unit.kind]) {
       return [];
     }
     var card = kit.card("", ABOUT[unit.kind]);

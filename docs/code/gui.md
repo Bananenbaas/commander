@@ -180,6 +180,12 @@ What the scripts of the window need you to know. Scripts without a section here 
 
 - One page for every device that comes as data, made for each device when it's first opened. Its data is `units[id]` in the state; what is wrong with the device stands only in `devices`. A lookup in either goes by own keys, because the ids come with the data.
 - A keyboard has the form of the Everest Max's page: its brightness stands under the picture, and Remove lighting in the card Effect. A mouse has the cards and the drawing of the motherboard's page, with "All parts" and Remove lighting under them, because Remove lighting is for the whole game profile. The button is described by "All parts", so a screen reader says it too. `Unit.Shown` in Go lets no other form through.
+- A lighting controller has the page of a mouse with another drawing (`controllerpic.js`). `of` in `devicedraft.js` gives the sums for a kind, and only these differ:
+  - A channel that isn't in the lighting was never set. That isn't Off: choosing Off there is a change. A save has only the channels that were set, so a fan that is connected later never stays dark because of a save.
+  - A channel with `empty` or `untried` can't be selected (`canSet`). What was chosen for a channel before its lights went away isn't saved. What the profile had for it goes along in each save and shows again when the lights are back.
+  - With one channel there is no "All parts", and Remove lighting is in the card Effect.
+  - Without a channel to set there are no game profiles, no tab and no cards for lighting, only the drawing (`partsWithoutChoice`), and the draft goes. The notice about lights is there only when all channels are `empty`. A channel that can't be set but has lights shows its card.
+  - A controller that only reads has only the notice, without a card with what was read.
 - The draft has only the fields that were changed, per part, or that the lighting is removed. `own` lays it over what the state has now: the game profile's own lighting, else Desktop's, else Off. So a part that comes or goes, or lighting that changed on the disk, isn't overwritten. A save sends every part the device has at that moment.
 - `devicedraft.js` has the sums of that draft, without the page: `own`, `isSame`, and `left` for what is still a change after a save. `devicestage.js` makes the box with the drawing and the cards of the parts.
 - A change that leads back to what is saved is no change. After a late answer the draft is what differs from what was sent.

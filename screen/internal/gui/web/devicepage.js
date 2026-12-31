@@ -9,6 +9,25 @@
   var STAGE = window.CommanderDeviceStage;
   var at = DRAFT.at;
 
+  function noLights(name) {
+    return ["No lights are connected to " + name + ".", "To set lighting here, turn off your PC, then connect a light strip or a fan with lights to " + name + "."];
+  }
+
+  function profilesRow(el) {
+    var chips = el("div", "chips above");
+    chips.setAttribute("role", "group");
+    chips.setAttribute("aria-label", "Game profiles");
+    return chips;
+  }
+
+  function lightingPanel(el, id) {
+    var panel = el("div", "tabpanel mppanel evpanel");
+    panel.id = "tabpanel-" + id;
+    panel.setAttribute("role", "tabpanel");
+    panel.setAttribute("aria-labelledby", "tab-" + id + "-" + TABS[0].id);
+    return panel;
+  }
+
   function focusOn(node, key, removeKey) {
     var next = Array.from(node.querySelectorAll("[data-key]")).find(function (n) {
       return n.getAttribute("data-key") === key && !n.disabled;
@@ -32,13 +51,8 @@
     var names = api.names;
     var kit = window.CommanderLightParts.create(el);
     var node = el("div", "dpage");
-    var chips = el("div", "chips above");
-    chips.setAttribute("role", "group");
-    chips.setAttribute("aria-label", "Game profiles");
-    var panel = el("div", "tabpanel mppanel evpanel");
-    panel.id = "tabpanel-" + id;
-    panel.setAttribute("role", "tabpanel");
-    panel.setAttribute("aria-labelledby", "tab-" + id + "-" + TABS[0].id);
+    var chips = profilesRow(el);
+    var panel = lightingPanel(el, id);
     var bare = el("div", "tabpanel mppanel evpanel");
     var tabs = api.tabBar(id, TABS, TABS[0].id, function () {});
     var status = el("p", "note");
@@ -96,15 +110,24 @@
     }
 
     function own() {
-      return DRAFT.own(zones(), pg.draft, stored(pg.game), fallback());
+      return sums().own(zones(), pg.draft, stored(pg.game), fallback());
+    }
+
+    function sums() {
+      return DRAFT.of(unit().kind);
     }
 
     function selected() {
-      return Math.max(0, zones().findIndex(function (z) { return z.id === pg.zone; }));
+      var chosen = zones().findIndex(function (z) { return z.id === pg.zone && DRAFT.canSet(z); });
+      return chosen >= 0 ? chosen : zones().findIndex(DRAFT.canSet);
+    }
+
+    function hasNoneToSet() {
+      return unit().kind === DRAFT.CONTROLLER && zones().length > 0 && selected() < 0;
     }
 
     function isDirty() {
-      return !!pg.draft && !DRAFT.isSame(zones(), own(), stored(pg.game));
+      return !!pg.draft && !sums().isSame(zones(), own(), stored(pg.game));
     }
 
     function put(field, value) {
@@ -160,9 +183,9 @@
       }
     }
 
-    function partsStage(lighting, light) {
-      var page = { id: id, zones: zones(), lighting: lighting, selected: selected(), locked: locked(), wide: isWide, onPick: pick };
-      var stage = STAGE.parts(el, kit, page, light && controls.removeButton());
+    function partsStage(lighting, remove, hasNoCards) {
+      var page = { id: id, kind: unit().kind, zones: zones(), lighting: lighting, selected: selected(), locked: locked(), wide: isWide, onPick: pick, hasNoCards: hasNoCards };
+      var stage = STAGE.parts(el, kit, page, remove);
       drawing = stage.drawing;
       return stage.node;
     }
@@ -175,9 +198,17 @@
       return reason || !device().connected ? [reason || api.awayNotice(id)] : [];
     }
 
+    function partsWithoutChoice() {
+      var name = names.inSentence(id);
+      var isEmpty = zones().every(function (z) { return z.empty; });
+      var calm = isEmpty ? [api.plainNotice(id, noLights(name))] : [];
+      var trouble = notices();
+      return (trouble.length ? trouble : calm).concat(partsStage(null, null, isEmpty));
+    }
+
     function readParts() {
       var trouble = notices();
-      var line = "Commander can read " + names.inSentence(id) + ", but can't change its settings yet.";
+      var line ="Commander can read " + names.inSentence(id) + ", but can't change its settings yet.";
       return trouble.length ? trouble : [api.plainNotice(id, [line], READ_HELP)].concat(STAGE.readings(el, kit, unit()));
     }
 
@@ -185,10 +216,12 @@
       var isKeyboard = unit().kind === "keyboard";
       var zone = zones()[selected()];
       var lighting = own();
-      var light = lighting && DRAFT.lookIn(lighting, zone.id);
-      var line = fallback() ? SAYS.fallback(api.profiles()[0].name) : SAYS.nothing;
+      var look = lighting && sums().lookIn(lighting, zone.id);
+      var light = look && look.effect ? look : null;
+      var line = !lighting && fallback() ? SAYS.fallback(api.profiles()[0].name) : SAYS.nothing;
+      var isOne = zones().length === 1;
       var cards = el("div", "ldock leven evdock");
-      var card = controls.effects(light, line, { remove: isKeyboard });
+      var card = controls.effects(light, line, { remove: isOne });
       cards.appendChild(card);
       if (light && light.effect === "color") {
         cards.appendChild(controls.settings(light, {}, { brightness: !isKeyboard }));
@@ -199,7 +232,7 @@
         card.querySelector(".ltiles").setAttribute("aria-labelledby", id + "-zone-" + zone.id + " " + id + "-effect");
       }
       var shown = lighting || fallback();
-      var stage = isKeyboard ? STAGE.keyboard(el, controls, names.bare(id), at(shown, zone.id), light) : partsStage(shown, light);
+      var stage = isKeyboard ? STAGE.keyboard(el, controls, names.bare(id), at(shown, zone.id), light) : partsStage(shown, lighting && !isOne && controls.removeButton());
       return notices().concat(stage, cards, status);
     }
 
@@ -211,15 +244,22 @@
       }
     }
 
+    function layOut() {
+      if (drawing) {
+        drawing.layout();
+      }
+    }
+
     function redraw(list) {
       var focus = document.activeElement;
       var key = node.contains(focus) && focus.getAttribute("data-key");
       var error = unit().loadError || state().loadError;
       var top = error ? [api.folderBanner(error)] : [];
-      if (unit().readOnly) {
+      if (unit().readOnly || hasNoneToSet()) {
         stopDrawing();
         window.CommanderCommon.replaceKeeping(node, top.concat(bare));
-        replaceOnHelp(bare, readParts(), focus, key, id + ":help:");
+        replaceOnHelp(bare, unit().readOnly ? readParts() : partsWithoutChoice(), focus, key, id + ":help:");
+        layOut();
         return;
       }
       window.CommanderCommon.profileChips(chips, el, id, list, pg.game, device().connected && unit().active, names.inSentence(id), profile);
@@ -233,9 +273,7 @@
       }
       stopDrawing();
       window.CommanderCommon.replaceKeeping(panel, parts());
-      if (drawing) {
-        drawing.layout();
-      }
+      layOut();
       if (key && focus !== document.activeElement) {
         focusOn(node, key, id + ":remove");
       }
@@ -273,7 +311,7 @@
     function keepWhatChanged(args) {
       var now = own();
       api.takeLighting(id, args.profile, args.lighting);
-      pg.draft = DRAFT.left(zones(), now, args.lighting);
+      pg.draft = sums().left(zones(), now, args.lighting);
     }
 
     function saveEnded(res, args) {
@@ -329,7 +367,7 @@
         draw();
       },
       refresh: function () {
-        if (pg.draft && (!entryIn("modules") || unit().readOnly)) {
+        if (pg.draft && (!entryIn("modules") || unit().readOnly || hasNoneToSet())) {
           discard();
         }
       },

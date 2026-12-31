@@ -2,6 +2,7 @@
 "use strict";
 
 (function () {
+  var CONTROLLER = "lighting_controller";
   var FIRST = window.CommanderMousePic.CYCLE[3].toUpperCase();
   var FIELDS = ["effect", "color", "brightness"];
 
@@ -9,9 +10,8 @@
     return map && Object.prototype.hasOwnProperty.call(map, key) ? map[key] : null;
   }
 
-  function lookIn(lighting, zone) {
-    var look = at(lighting, zone);
-    return look ? { effect: look.effect, color: look.colors[0] || "", brightness: look.brightness } : { effect: "off", color: "", brightness: 75 };
+  function canSet(zone) {
+    return !zone.empty && !zone.untried;
   }
 
   function changedLook(look, change) {
@@ -25,48 +25,69 @@
   function lightingOf(zones, lookOf) {
     var out = Object.create(null);
     zones.forEach(function (z) {
-      var look = lookOf(z.id);
+      var look = lookOf(z);
       out[z.id] = { effect: look.effect, colors: look.color ? [look.color] : [], brightness: look.brightness };
     });
     return out;
   }
 
-  function differences(zones, lighting, from) {
-    var out = Object.create(null);
-    zones.forEach(function (z) {
-      var now = lookIn(lighting, z.id);
-      var was = lookIn(from, z.id);
-      FIELDS.forEach(function (field) {
-        if (!from || now[field] !== was[field]) {
-          out[z.id] = out[z.id] || {};
-          out[z.id][field] = now[field];
-        }
+  function of(kind) {
+    var leavesUnset = kind === CONTROLLER;
+
+    function lookIn(lighting, zone) {
+      var look = at(lighting, zone);
+      return look ? { effect: look.effect, color: look.colors[0] || "", brightness: look.brightness } : { effect: leavesUnset ? "" : "off", color: "", brightness: 75 };
+    }
+
+    function changed(zone, now, was) {
+      return FIELDS.filter(function (field) {
+        return lookIn(now, zone.id)[field] !== lookIn(was, zone.id)[field];
       });
-    });
-    return out;
-  }
-
-  function isSame(zones, a, b) {
-    return a && b ? !Object.keys(differences(zones, a, b)).length : a === b;
-  }
-
-  function own(zones, draft, stored, fallback) {
-    var before = draft && draft.isRemoved ? null : stored;
-    if (!draft || !zones.some(function (z) { return at(draft.zones, z.id); })) {
-      return before;
     }
-    return lightingOf(zones, function (zone) {
-      return changedLook(lookIn(before || fallback, zone), at(draft.zones, zone));
-    });
-  }
 
-  function left(zones, now, sent) {
-    var changes = now && differences(zones, now, sent);
-    if (now ? Object.keys(changes).length : sent) {
-      return { isRemoved: !now, zones: changes || Object.create(null) };
+    function isSame(zones, a, b) {
+      return a && b ? zones.every(function (z) { return !changed(z, a, b).length; }) : a === b;
     }
-    return null;
+
+    function own(zones, draft, stored, fallback) {
+      var before = draft && draft.isRemoved ? null : stored;
+      var base = before || fallback;
+      function changeOf(z) {
+        return draft && canSet(z) ? at(draft.zones, z.id) : null;
+      }
+      if (!zones.some(changeOf)) {
+        return before;
+      }
+      return lightingOf(zones.filter(function (z) {
+        return !z.untried && (!leavesUnset || changeOf(z) || at(base, z.id));
+      }), function (z) {
+        return changedLook(lookIn(base, z.id), changeOf(z));
+      });
+    }
+
+    function left(zones, now, sent) {
+      if (isSame(zones, now, sent)) {
+        return null;
+      }
+      var isRemoved = !now || zones.some(function (z) {
+        return !lookIn(now, z.id).effect && !!at(sent, z.id);
+      });
+      var out = Object.create(null);
+      zones.forEach(function (z) {
+        var look = lookIn(now, z.id);
+        if (!now || !look.effect) {
+          return;
+        }
+        (isRemoved || !sent ? FIELDS : changed(z, now, sent)).forEach(function (field) {
+          out[z.id] = out[z.id] || {};
+          out[z.id][field] = look[field];
+        });
+      });
+      return { isRemoved: isRemoved, zones: out };
+    }
+
+    return { lookIn: lookIn, isSame: isSame, own: own, left: left };
   }
 
-  window.CommanderDeviceDraft = { FIRST: FIRST, at: at, lookIn: lookIn, isSame: isSame, own: own, left: left };
+  window.CommanderDeviceDraft = { CONTROLLER: CONTROLLER, FIRST: FIRST, at: at, canSet: canSet, of: of };
 })();

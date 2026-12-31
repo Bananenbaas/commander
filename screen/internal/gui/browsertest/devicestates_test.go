@@ -14,7 +14,7 @@ func init() {
 		"TestDevicePageAfterAnOutsideChange", "TestDevicePageThatGoes", "TestDevicePageThatIsTurnedOff", "TestDeviceTurnedOffDuringASave", "TestTwoDevicesOnTheirPages", "TestDeviceElsewhere", "TestDevicePageLayout", "TestDevicePageInAContrastTheme", "TestNoDeviceWithoutData")
 }
 
-const deviceControls = `Array.from(document.querySelectorAll("#main .ltile, #main .evpanel .brange, #main .lcolor, #main .lpart-name, #main .evpanel .danger"))`
+const deviceControls = `Array.from(document.querySelectorAll("#main .ltile, #main .evpanel .brange, #main .lcolor, #main button.lpart-name, #main .evpanel .danger"))`
 
 func (p *page) isLocked(when string, want bool) {
 	p.t.Helper()

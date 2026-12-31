@@ -1002,6 +1002,21 @@ pages, and these:
 | Saved. (after a save for a game profile that isn't active, while the device is connected) |
 | Razer Viper V2 Pro · wireless mouse · battery 82% (a wireless device, and one whose battery Commander can read) |
 
+A lighting controller has the page of a mouse, with a channel in place of each part (approved
+2026-12-31):
+
+| Text |
+|---|
+| NZXT RGB & Fan Controller · lighting controller (the line under the heading) |
+| RGB 1 (the name of a channel, as printed on the device; it comes with the device's data) |
+| No lights connected (a channel without lights) |
+| Not set by Commander (a channel that was never set, and one that Commander can't set) |
+| No lights are connected to the RGB & Fan Controller. / To set lighting here, turn off your PC, then connect a light strip or a fan with lights to the RGB & Fan Controller. (while no channel has lights) |
+
+- "No lights connected" only shows when the device said so. While Commander couldn't ask yet, every
+  channel shows as usual.
+- No text here says anything about fan or pump speeds: nobody has measured what they do.
+
 When such a device is held, the notice has a "?" that says how to free it. The first one is
 only for a program that keeps running in the system tray; the data says so.
 

@@ -102,7 +102,7 @@ func unitSetup(list ...object) object {
 		}
 		devices = append(devices, d)
 		modules = append(modules, object{"id": id, "isNew": true, "name": name, "product": product, "on": true, "renamed": renamed, "buttons": false,
-			"lead": fmt.Sprintf("%s %s · %s%s", u["maker"], product, map[bool]string{true: "wireless "}[u["wireless"] == true], u["kind"])})
+			"lead": fmt.Sprintf("%s %s · %s%s", u["maker"], product, map[bool]string{true: "wireless "}[u["wireless"] == true], strings.ReplaceAll(u["kind"].(string), "_", " "))})
 		unit := object{"kind": u["kind"], "zones": u["zones"], "profiles": u["profiles"], "active": spaceTrader, "loadError": "",
 			"effects": []object{{"id": "color", "colors": 1, "brightness": true}, {"id": "off", "colors": 0, "brightness": false}}}
 		for _, key := range []string{"active", "loadError", "readOnly", "firmware", "reportRate"} {
