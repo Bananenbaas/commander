@@ -101,6 +101,9 @@ func (b *bench) Next(ctx context.Context, wait time.Duration) (Line, error) {
 		return Line{}, errStopped
 	}
 	k := b.keys[0]
+	if wait == time.Millisecond && k.after > 0 {
+		return Line{}, errQuiet
+	}
 	if wait > 0 && k.after > wait {
 		b.now = b.now.Add(wait)
 		b.keys[0].after -= wait

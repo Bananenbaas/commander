@@ -73,6 +73,7 @@ type runner struct {
 	done   int
 	all    int
 	ended  bool
+	early  []Line
 	inputs map[string]int
 	times  map[int][]string
 
@@ -480,9 +481,9 @@ func (r *runner) reads(j *job) error {
 			if _, read := j.answers[rd.Name]; read {
 				continue
 			}
-			if err := r.stopTyped(); err != nil {
-				return err
-			}
+		}
+		if err := r.stopAsked(); err != nil {
+			return err
 		}
 		r.note("Read: %s", rd.Name)
 		if !j.gate.offers(rd) {
@@ -735,6 +736,9 @@ func (r *runner) send(j *job, packets []Packet) error {
 	for _, p := range packets {
 		if r.rep.err != nil {
 			return r.rep.err
+		}
+		if err := r.stopAsked(); err != nil {
+			return err
 		}
 		err := j.gate.send(p)
 		var refused *DeviceError
@@ -1027,6 +1031,24 @@ func (r *runner) stopTyped() error {
 	return nil
 }
 
+func (r *runner) stopAsked() error {
+	for !r.sys.Dry {
+		l, err := r.sys.In.Next(r.ctx, time.Millisecond)
+		if errors.Is(err, errQuiet) {
+			return nil
+		}
+		if err != nil {
+			r.ended = true
+			return errStopped
+		}
+		if strings.EqualFold(strings.TrimSpace(l.Text), "stop") {
+			return errStopped
+		}
+		r.early = append(r.early, l)
+	}
+	return nil
+}
+
 func (r *runner) line(after time.Time, dry string) (string, error) {
 	if r.sys.Dry {
 		return dry, nil
@@ -1054,6 +1076,11 @@ func (r *runner) prompt(after time.Time) (string, error) {
 }
 
 func (r *runner) key() (Line, error) {
+	if len(r.early) > 0 {
+		l := r.early[0]
+		r.early = r.early[1:]
+		return l, nil
+	}
 	for {
 		l, err := r.sys.In.Next(r.ctx, r.watchWait())
 		if err == nil {
