@@ -96,7 +96,7 @@ class EveryWorkflowTest(unittest.TestCase):
         self.assertIn(f"[target.x86_64-pc-windows-msvc]\nrustflags = {flags}\n", config)
 
     def test_the_go_test_of_the_file_is_there_and_has_to_run(self):
-        source = (ROOT / "screen" / "internal" / "guest" / "real_test.go").read_text(encoding="utf-8")
+        source = (ROOT / "screen" / "internal" / "guest" / "github_test.go").read_text(encoding="utf-8")
         self.assertIn(f"func {GO_TEST}(t *testing.T) {{", source)
         self.assertIn('"COMMANDER_DEVICES_EXE"', source)
         for name in ACTIONS:

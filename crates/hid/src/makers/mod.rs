@@ -49,6 +49,7 @@ fn maker(vendor: u16) -> Option<&'static Maker> {
     MAKERS.iter().copied().find(|maker| maker.vendor == vendor)
 }
 
+#[cfg(any(windows, test))]
 pub(crate) fn is_known(vendor: u16) -> bool {
     maker(vendor).is_some()
 }

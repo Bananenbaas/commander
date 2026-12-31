@@ -65,12 +65,25 @@ func everestService(t *testing.T, dir, program string, held *atomic.Bool) (*Serv
 	return s, reg, f
 }
 
+func connectedEverest(t *testing.T, s *Service) map[string]any {
+	t.Helper()
+	var page map[string]any
+	for end := time.Now().Add(3 * time.Second); time.Now().Before(end); time.Sleep(time.Millisecond * 10) {
+		page, _ = call(t, s, "state", "")["everest"].(map[string]any)
+		if page["connected"] == true {
+			break
+		}
+	}
+	return page
+}
+
 func TestEverestLegacyGame(t *testing.T) {
 	dir := filesFolder(t, map[string]string{
 		"kb7-0.toml": "profile = 0\n",
 		"kb7-1.toml": "profile = 1\nswitch_when_running = 'Elite.exe'\n",
 	})
 	s, _, f := everestService(t, dir, "Elite.exe", &atomic.Bool{})
+	connectedEverest(t, s)
 	state := call(t, s, "state", "")
 	id := state["games"].([]any)[0].(map[string]any)["id"].(string)
 	args := argsOf(t, map[string]any{"profile": id, "lighting": map[string]any{"effect": "off"}})
@@ -89,13 +102,7 @@ func TestEverestLegacyGame(t *testing.T) {
 func TestEverestLighting(t *testing.T) {
 	var held atomic.Bool
 	s, reg, f := everestService(t, writeFolder(t), "", &held)
-	var page map[string]any
-	for end := time.Now().Add(3 * time.Second); time.Now().Before(end); time.Sleep(time.Millisecond * 10) {
-		page, _ = call(t, s, "state", "")["everest"].(map[string]any)
-		if page["connected"] == true {
-			break
-		}
-	}
+	page := connectedEverest(t, s)
 	if page["dock"] != "left" || page["numpad"] != "none" || page["active"] != "desktop" || len(page["adjusts"].(map[string]any)) != 8 || f.lights.Load() != 0 {
 		t.Fatal(page)
 	}
