@@ -31,8 +31,8 @@ own.
 - **Updater**: lists the last 20 releases of `Bananenbaas/commander`, takes
   the highest non-draft one (pre-releases count) above the running version
   that has `commander-windows-amd64.exe` and `SHA256SUMS.txt`. After a Yes:
-  checks the exe's folder is writable, downloads to `<exe>.new`, checks the
-  SHA-256, renames `<exe>` to `<exe>.old` and `.new` to `<exe>`, stops and
+  checks the exe's folder is writable, downloads to `<exe>.new-<n>`, checks the
+  SHA-256, keeps `<exe>` as `<exe>.old-<n>`, puts the new file in its place, stops and
   starts `<exe> <folder> --updated-from <old>`. The name on disk is kept.
 - **Run lock**: named mutex `Local\Commander-KB7`, held while Commander (or
   `kb7screen run`) drives the keyboard.
@@ -132,8 +132,11 @@ entry on it), `AppName=Commander`, `AppPublisher=Bananenbaas`,
 
 The program folder is the user's choice (see "Program folder" below; up to
 v0.3.0-beta.3 it was fixed). Files: `{app}\commander.exe` (the release's
-`commander-windows-amd64.exe`, renamed), the license texts and
-`THIRD-PARTY-NOTICES.txt`. The Setup removes no other file; Commander itself
+`commander-windows-amd64.exe`, renamed), `{app}\commander-devices-<version>.exe`,
+the license texts and
+`THIRD-PARTY-NOTICES.txt`. The second program comes first: a Setup that breaks off
+then leaves the old Commander with a file too many, and not a new one without its
+file. The Setup removes no other file; Commander itself
 removes what an update left (`docs/DEVELOPMENT.md`, the updater).
 Shortcut: `{autoprograms}\Commander.lnk`, without an argument.
 
@@ -193,7 +196,10 @@ disk; the README says it can be deleted.
   `THIRD-PARTY-NOTICES.txt`. The
   Setup has files with those names, so it would write over the other
   program's and remove them on uninstall. Other files don't matter, as for the
-  configuration folder;
+  configuration folder. The Setup has a `commander-devices-<version>.exe` too. A file with
+  exactly that name and another SHA-256 counts, as the Setup would write over it. The same
+  file doesn't: one that stayed behind would make the Setup refuse its own default folder.
+  The release gives the Setup the name and the SHA-256 (`DevicesFile`, `DevicesSum`);
 - the configuration folder the next page offers, or a folder in it, and the
   folders with Commander's own settings and logs. The configuration folder's
   page in its turn refuses a folder that holds the program folder, unless the
@@ -348,11 +354,14 @@ what was chosen the first time. One gap is left: when Windows refuses
 the apps list entry after the shortcut was written, Setup takes back the
 shortcut too. The old program still works, but must be started from its folder.
 
-`RemovePrevious` deletes by name what the Setup ever put there: `commander.exe`,
-the license texts and the uninstaller the apps list named before the install. A
+`RemovePrevious` deletes `commander.exe` first. When that fails, for example because
+another Windows session runs it, everything else stays too, so the old Commander keeps
+working. Then it deletes by name what the Setup ever put there: the license texts and the uninstaller the apps list named before the install. A
 file added to `[Files]` must be added to that list too. It also deletes the
-files an update noted (`docs/DEVELOPMENT.md`), and the folder when it is then
-empty. It does nothing when the old folder is the new one in another spelling
+files that are noted in the settings (`docs/DEVELOPMENT.md`), and the folder when it
+is then empty. `commander-devices-<version>.exe` is one of those: its name changes,
+and `commander.exe` notes it with its SHA-256 at every start and at `--setup`. One with
+another content stays. It does nothing when the old folder is the new one in another spelling
 (`SharesFiles` tries that with a file, and counts them as one when it can't), or when a link leads there: Inno's RedirectionGuard
 doesn't let Setup follow links a user made.
 
@@ -397,13 +406,15 @@ The version in file names is the tag without its `v`. The zip is made with
 
 From the release after v0.2.0-beta.2 on, the loose files are packed, so a
 release has seven files (eight up to v0.3.0-beta.2, with the write test,
-`commander-writetest.exe`, which is part of the device test since):
+`commander-writetest.exe`, which is part of the device test since). After
+v0.4.0-beta.2 `commander-devices-<version>.exe` makes it eight again:
 
 | Asset | In `SHA256SUMS.txt` | Notes |
 |---|---|---|
 | `Commander-Setup-<version>.exe` | yes | the installer |
 | `Commander-Portable-<version>.zip` | yes | as above, license texts included |
 | `commander-windows-amd64.exe` | yes | the bare exe; **the name must never change** (update path) |
+| `commander-devices-<version>.exe` | yes | the second program; the version is that of the release in which it last changed |
 | `commander-devicetest.exe` | yes | the device test |
 | `kb7screen-cli.zip` | yes | `kb7screen-windows-amd64.exe`, `kb7screen-linux-amd64` (with its executable bit), the license texts; flat |
 | `LICENSES.zip` | no | `LICENSE.txt`, the four `OFL-*.txt`, `THIRD-PARTY-NOTICES.txt`; flat |
@@ -412,6 +423,8 @@ release has seven files (eight up to v0.3.0-beta.2, with the write test,
 ## CI steps
 
 `release.yml` becomes three jobs, so signing can slot in between them later.
+Since the second program there is a fourth, `rust`, before them; `docs/DEVELOPMENT.md`
+describes all four.
 
 1. **build** (ubuntu, as today): vet, test, run the resource generator with
    the tag (see VERSIONINFO), build the four exes, upload `dist\` as a
@@ -466,10 +479,17 @@ first asks its own question, in Inno's box with Windows' Yes and No buttons,
 then checks the mutex, as Setup does, then asks the second question below.
 
 Removed: `{app}\commander.exe`, the files an update noted in the settings
-(`update_new`, `update_old`) when they are in `{app}`, the license texts, the
+(`update_new`, `update_old`) and the second programs noted there (`devices_files`,
+with the noted SHA-256) when they are in `{app}`, the note about an update
+(`commander.exe.update`), the license texts, the
 uninstaller itself and the `{app}` folder when empty; the Start menu
 shortcut; the uninstall key; the Run value `Commander`, only when it names
 `{app}\commander.exe`.
+
+An update from inside Commander doesn't replace the uninstaller. That of v0.4.0-beta.1 and
+v0.4.0-beta.2 doesn't know `devices_files`, so after later updates it leaves
+`commander-devices-<version>.exe` and `{app}` behind. Running a newer Setup once before
+the removal replaces it.
 
 Kept unless the user chooses otherwise: the configuration folder, and
 `%APPDATA%\Commander` (settings) and `%LOCALAPPDATA%\Commander` (logs,

@@ -13,6 +13,7 @@ import (
 	"github.com/Bananenbaas/commander/screen/internal/action"
 	"github.com/Bananenbaas/commander/screen/internal/appdata"
 	"github.com/Bananenbaas/commander/screen/internal/autostart"
+	"github.com/Bananenbaas/commander/screen/internal/ownfiles"
 	"github.com/Bananenbaas/commander/screen/internal/plugin"
 	"github.com/Bananenbaas/commander/screen/internal/supervisor"
 )
@@ -25,9 +26,33 @@ func (c *commanderRun) switching() bool {
 	return on
 }
 
+func (c *commanderRun) lookAtUpdate() (code int, ended bool) {
+	if c.exe == "" {
+		return 0, false
+	}
+	c.own = newOwnProgram(c.exe, savedUpdateFiles, c.logf)
+	if c.own.start(c.parsed.updatedFrom) != ownfiles.StartOld {
+		return 0, false
+	}
+	c.logf("Commander %s didn't come up at its last start: the version of before it is back, and starts", version)
+	if err := c.own.startOld(startProgram, withoutUpdatedFrom(c.args)); err != nil {
+		c.logf("starting the version of before the update: %v", err)
+		return 0, false
+	}
+	if from := c.own.from; from != "" {
+		c.setAppsList(from)
+	}
+	return 0, true
+}
+
+func (c *commanderRun) notStarted(err error) {
+	c.logf("not started: %v", err)
+	c.own.notStarted(err)
+}
+
 func (c *commanderRun) mayStart() (code int, ended bool) {
 	if !c.parsed.restarted && c.switching() {
-		c.logf("not started: %v", errSwitching)
+		c.notStarted(errSwitching)
 		return 0, true
 	}
 
@@ -82,12 +107,13 @@ func (c *commanderRun) startSupervisor() (code int, ended bool) {
 			return supervisor.New(c.dir, opts)
 		}, lockWait, c.parsed.updatedFrom != "" || c.parsed.restarted)
 	})
+	if err != nil {
+		c.notStarted(err)
+	}
 	if errors.Is(err, errSwitching) {
-		c.logf("not started: %v", err)
 		return 0, true
 	}
 	if err != nil {
-		c.logf("not started: %v", err)
 		if msg, ok := heldMessage(err); ok {
 			messageBox(msg, windows.MB_ICONINFORMATION)
 		} else {
@@ -116,9 +142,6 @@ func (c *commanderRun) makePlugins() {
 func (c *commanderRun) recordStart() {
 	if c.exeErr != nil {
 		c.logf("cannot find commander.exe itself, so Start with Windows cannot be changed and updates cannot be installed: %v", c.exeErr)
-	}
-	if c.exe != "" {
-		c.ending = savedUpdateFiles.clean(c.exe, c.parsed.updatedFrom != "", c.logf)
 	}
 	c.record = startRecord{
 		exe: c.exe, dir: c.dir,

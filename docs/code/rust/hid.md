@@ -1,0 +1,228 @@
+# hid
+
+The one place that opens, reads and writes devices, and the checks before a write.
+
+## From a packet to a cleared packet
+
+`Packet` is only bytes and a kind. Anyone can make one, with anything in it.
+`Cleared` is a packet that may be sent. Its fields are private and it has no
+constructor, so the only way to one is through the three checks of `Checks`:
+
+1. **The maker's list**, `commands.rs`: the commands that are open for a USB
+   vendor, each marked as a question or a change. A vendor without a list has
+   nothing open. For the two changes of Razer the list also holds the first
+   arguments, so a gate with a mistake still can't store anything in a device or
+   start another effect.
+2. **The family's gate**: the exact packets. It says which group a packet belongs
+   to and which cells light up. A gate that calls a change a group that only
+   reads isn't believed.
+3. **The model's rights**: whether the model has that group on this firmware, and
+   whether every lit cell is in one of its zones.
+
+`Refused` says which check said no.
+
+## Two kinds of checks
+
+- `Checks::new` always gives `Checks<_, ReadOnly>`. It has no `change`.
+- `unlock` takes the firmware that the device answered. It gives
+  `Checks<_, ReadWrite>` only when the model may change something on it.
+- The compiler ties a gate to its family. A family names its one gate with
+  `Guarded`, and Rust lets only the crate of the family write that. `Checks::new`
+  takes no other gate for that family.
+- The compiler doesn't hold back somebody who writes Rust in this repository. A new
+  family with the vendor of Razer and a gate that says yes to everything compiles.
+  What holds is that somebody reads each change, and the checks in
+  [`standards.md`](standards.md).
+- `question` refuses a change, also on a device that may be changed. So a change
+  can't slip through where only a question is expected.
+
+## From a device to a port
+
+1. `Devices::of_this_computer` takes the name `Local\Commander-Devices` and gives
+   the devices. `OtherCopy` means that another program has them. It doesn't wait
+   or try again; that is for the caller, who can stop waiting. The name stays
+   until the process ends, whatever thread took it.
+2. `lease` gives a device to one owner. A second one gets `Taken`.
+3. `Lease::open` looks up the collection that the model describes and gives a
+   `Port` that only reads. It asks the opened handle again who it is and what
+   reports it has, as the device can change between the list and the opening.
+   Only what the handle itself says counts for the port. `Port::unlock` works as
+   in `Checks`.
+4. `ask`, `send` and `series` take a `Packet` and check it themselves, so a
+   cleared packet never waits outside of a port.
+
+A device is known by its USB number. Two of the same device are refused, so that
+is enough for now. A collection without report numbers is taken only when the
+model says `numbered = false`, and one with numbers only when it says `true`.
+
+A lease has one port at a time. `open` gives `AlreadyOpen` until the earlier port
+is closed, so two conversations with one device can't mix. A close that takes long
+keeps the others waiting, and a handle that can't be closed keeps the lease shut
+for good.
+
+The lease comes back when it is dropped and the handle under it is closed. A
+handle that can't be closed keeps the device, and the name with it, until the
+process ends.
+
+The name counts for one signed-in user. Two people signed in to one PC can each
+run a program with the same devices. That is known and stays so.
+
+- The firmware for `Port::unlock` must come from an answer of that same
+  connection. `hid` can't check that, as each family reads it in its own way. It
+  asks for the `Firmware` type of the gate instead of a text. A family gives that
+  type a private field, so only the code that reads the answer can make one.
+  `Checks::unlock` takes any text, but such checks can't be put into a port.
+- `Gate::look` has no memory. A family that needs an order needs one that
+  remembers what was sent, not what was checked: the third check can still say
+  no after the gate said yes.
+- Whoever starts a series says whether a stop may cut it. Nothing checks that a
+  change that the device stores is sent `ToTheEnd`.
+
+## Who else has the device
+
+A port looks right before each question and each change, also in a series that may
+stop, and `open` looks before it opens anything. A family can't leave that out.
+`InUse` says what it found:
+
+- **The maker's program**, from the list in `programs.rs`. For Razer that is
+  `razersynapse`, `razersynapse3`, `rzsynapse` and `razerappengine`. Razer's two
+  services alone don't count.
+- **Dynamic Lighting in Windows**, for a device that has a collection for it
+  (usage page `0059`). What is set for the device goes before what is set for all.
+  "Not set" for both counts as on, with a name of its own.
+- A list or a setting that can't be read counts as in use. So does a device with a
+  collection that can't be read, as that one could be for Dynamic Lighting. The
+  collections are listed again at each `open`.
+
+`Lease::without` adds programs to that list, for this lease. The tester gives it
+every program for lights that it knows.
+
+A series that may stop looks at its start and again before every packet, the first
+one too, as the caller may wait in between. A series `ToTheEnd` is looked at once,
+before it starts, as it has to go on to its end. The answer to a question is read without another look, so a question that
+went out isn't left unanswered in the device.
+
+With the pretend computer and 300 running programs one look takes about a quarter
+of a millisecond, in a release build. What Windows itself adds, to list the
+programs and read two settings, was never measured.
+
+On Windows this reads the names of the running programs and the value
+`AmbientLightingEnabled`, in `Software\Microsoft\Lighting` of the user and in the
+key of the device under it. Nothing is written.
+
+`take_not_set_as_off` is for the tester, after somebody looked in Windows
+Settings. It holds for that one lease. A PC without the page for Dynamic Lighting
+would otherwise never get past "not set".
+
+## A transfer that doesn't end
+
+`transfer.rs` has the rule, the same for every operating system:
+
+| Transfer | At its deadline | At a stop |
+|---|---|---|
+| Input report | canceled | canceled |
+| Output report | canceled | goes on |
+| Output report in a series `ToTheEnd` | goes on | goes on |
+| Feature report, out or in | goes on | goes on |
+
+After a cancel the thread waits until the system says that the transfer has
+ended, however long that takes. So a device's thread can hang, and its lease
+stays taken. The one who watches the threads has to see that and say so. A
+report that went through at the last moment counts as sent.
+
+Windows can also refuse the wait itself. Then the thread looks every 10 ms whether
+the transfer has ended, and the table stays the same. The transfer, the handle and
+the lease are kept. The thread itself can't say anything while it is in there, so
+`Stop::cant_wait` has the reason for whoever holds the same `Stop`. The tester
+writes it in its report.
+
+Whoever waits can also give up, with `Stop::give_up`. The transfer still goes on
+until the system ends it, but what comes then is `TooLate`, and nothing more goes
+out. That can't be taken back. A series `ToTheEnd` doesn't look at it.
+
+The last look at a stop and at giving up, and the start of the transfer, happen
+under the lock of `Stop`. So when `stop` or `give_up` has returned, no transfer
+starts anymore that may stop. The lock is let go before the wait, so neither of them
+waits for a transfer to end. They do wait for `Handle::start`, which must return at
+once for that reason. A series `ToTheEnd` starts without that lock.
+
+`handed` of a port tells about its last packet. `at` is the time at which it was
+given to the system. It is empty when a check, a program or a stop kept that packet
+back. `went_out` is false when the system refused the packet at once. So a report
+can tell the three apart.
+
+A question in an output report is answered by the first input report after it.
+Input reports from before the question are thrown away first. If more than 64 of
+them come, the question isn't sent, as an old one could pass for its answer.
+
+## The border
+
+`border.rs` says what an operating system must do: list the collections, open
+one, say what an open one is, start a transfer, wait for it, cancel it, close, hold a name, name the
+running programs, and read the setting of Dynamic Lighting. The rest
+of the crate knows nothing of Windows. `win/` is the side for Windows and
+`sim` a pretend one for tests. `border` is public because `sim` is another
+crate. Only `hid` and `sim` may use it, and `standards` checks that. The handle of
+a real device can't be reached through it either.
+
+`sim` gives a feature report only for the number that was asked, never more bytes
+than there is room for, and only as many as came. An answer that a test makes up
+may use the pretend device itself, or stop the line that asked: it is made up during
+the wait, not at the start of the transfer. Another feature
+report during that time finds the device busy, so answers keep the order of their
+questions.
+
+The unsafe code is in `win/` only:
+
+- Every transfer runs in the background. Its memory is freed in one function, and
+  only when Windows gives the end of the transfer. The end, the error and the
+  count come from one call. The state in the memory itself is never read, as
+  Windows may be writing it. `next` in `file.rs` has the decision, without a call
+  to Windows.
+- `hid.dll` and `cfgmgr32.dll` are loaded while the program runs, by their full
+  path in the folder of Windows. By name alone, Windows gives a DLL of that name
+  that is loaded already, wherever it came from. The other functions are in
+  `kernel32.dll` and `advapi32.dll`, which Windows never takes from another
+  folder.
+- A collection that Windows keeps to itself is opened without the right to read or
+  write. Feature reports still work then, as in the Go code.
+- No serial number or other text is asked of a device. A path prints as `<path>`.
+
+## What Linux needs
+
+On Linux everything answers `NotSupported`. A side for it has to:
+
+- give the lengths as Windows does, with one byte for the report number, also when
+  the reports have none, and one entry for each usage at the top of a descriptor;
+- put a name in place of `Local\Commander-Devices` that goes away with the
+  process;
+- run a feature report in a thread of its own, as `hidraw` has no way to cancel it
+  and `start` may not wait;
+- wake a waiting read at a stop;
+- name the running programs. Until then every port says that it can't know who has
+  the device, and sends nothing.
+
+## What nobody has measured
+
+- Nothing here has touched a real device. The tests use named pipes and `sim`, and
+  a pipe takes no feature report.
+- Windows is said to leave the report number out of its count when the reports
+  have none. `What::moved` adds one for it. If that is wrong, an answer that is
+  one byte short looks complete.
+- The list of programs and the setting of Dynamic Lighting were never read by this
+  code. The tests give it made-up ones, so that no test reads what runs on a
+  computer.
+- Whether a feature report can be canceled. Nothing depends on it.
+- Whether the driver of a device ever keeps the start of a feature report waiting.
+  Then a stop and the one who watches the thread would wait with it.
+- Whether the list of collections equals that of Go. To see that, with Commander
+  closed:
+  1. In the root, run `cargo run --example list -p hid > rust.txt`.
+  2. Copy `crates/hid/fixtures/print_list_test.go` to `screen/internal/device/`,
+     set `HID_LIST` to the full path of `go.txt`, and in `screen/` run
+     `go test -count=1 -run TestPrintTheListOfCollections ./internal/device`.
+     Remove the copy.
+  3. Compare the two files.
+
+  Both only list. Nothing is sent to a device.
+- The delay of a key press from Rust to Go. That needs the program that sends it.

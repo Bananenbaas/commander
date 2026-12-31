@@ -1,0 +1,168 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+
+use model::UsbId;
+
+use crate::border::{Failure, Held, Line, Listed, NotAlone, System};
+#[cfg(not(windows))]
+use crate::elsewhere::ThisComputer;
+use crate::find::{find, is_what_was_found};
+use crate::programs::of_the_maker;
+use crate::watch::{Lighting, Watch, lamps, lighting};
+#[cfg(windows)]
+use crate::win::ThisComputer;
+use crate::{Checks, Gate, NotOpened, Pace, Port, Program, ReadOnly, Stop};
+
+const NAME: &str = r"Local\Commander-Devices";
+
+#[derive(Clone)]
+pub struct Devices {
+    system: Arc<dyn System>,
+    taken: Arc<Mutex<Vec<UsbId>>>,
+    name: Option<Arc<dyn Held>>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Taken;
+
+pub struct Lease {
+    system: Arc<dyn System>,
+    others: &'static [Program],
+    not_set_is_off: Arc<AtomicBool>,
+    owner: Arc<Owner>,
+}
+
+struct Owner {
+    usb: UsbId,
+    has_a_port: AtomicBool,
+    taken: Arc<Mutex<Vec<UsbId>>>,
+    _name: Option<Arc<dyn Held>>,
+}
+
+pub(crate) struct OnlyPort(Arc<Owner>);
+
+pub fn programs_of_this_computer() -> Result<Vec<String>, Failure> {
+    ThisComputer.programs()
+}
+
+impl Devices {
+    pub fn of_this_computer() -> Result<Self, NotAlone> {
+        static OURS: Mutex<Option<Devices>> = Mutex::new(None);
+        let mut ours = OURS.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(devices) = &*ours {
+            return Ok(devices.clone());
+        }
+        let devices = Self::alone_on(Arc::new(ThisComputer), NAME)?;
+        *ours = Some(devices.clone());
+        Ok(devices)
+    }
+
+    pub(crate) fn alone_on(system: Arc<dyn System>, name: &str) -> Result<Self, NotAlone> {
+        let name = system.hold(name)?;
+        Ok(Self {
+            name: Some(name.into()),
+            ..Self::on(system)
+        })
+    }
+
+    pub(crate) fn on(system: Arc<dyn System>) -> Self {
+        Self {
+            system,
+            taken: Arc::default(),
+            name: None,
+        }
+    }
+
+    pub fn list(&self) -> Result<Vec<Listed>, Failure> {
+        self.system.list()
+    }
+
+    pub fn lighting(&self, usb: UsbId) -> Result<Vec<Lighting>, Failure> {
+        let lamps = lamps(&self.list()?, usb)?;
+        lighting(&*self.system, &lamps).collect()
+    }
+
+    pub fn lease(&self, usb: UsbId) -> Result<Lease, Taken> {
+        let mut taken = self.taken.lock().unwrap_or_else(PoisonError::into_inner);
+        if taken.contains(&usb) {
+            return Err(Taken);
+        }
+        taken.push(usb);
+        Ok(Lease {
+            system: self.system.clone(),
+            others: &[],
+            not_set_is_off: Arc::default(),
+            owner: Arc::new(Owner {
+                usb,
+                has_a_port: AtomicBool::new(false),
+                taken: self.taken.clone(),
+                _name: self.name.clone(),
+            }),
+        })
+    }
+}
+
+impl Drop for Owner {
+    fn drop(&mut self) {
+        let mut taken = self.taken.lock().unwrap_or_else(PoisonError::into_inner);
+        taken.retain(|usb| *usb != self.usb);
+    }
+}
+
+impl OnlyPort {
+    fn of(owner: &Arc<Owner>) -> Option<Self> {
+        let already = owner.has_a_port.swap(true, Ordering::SeqCst);
+        (!already).then(|| Self(owner.clone()))
+    }
+}
+
+impl Drop for OnlyPort {
+    fn drop(&mut self) {
+        self.0.has_a_port.store(false, Ordering::SeqCst);
+    }
+}
+
+impl Lease {
+    pub fn usb(&self) -> UsbId {
+        self.owner.usb
+    }
+
+    pub fn without(self, programs: &'static [Program]) -> Self {
+        Self {
+            others: programs,
+            ..self
+        }
+    }
+
+    pub fn take_not_set_as_off(&self) {
+        self.not_set_is_off.store(true, Ordering::SeqCst);
+    }
+
+    pub fn open<G: Gate>(
+        &self,
+        checks: Checks<G, ReadOnly>,
+        pace: Pace,
+        stop: &Stop,
+    ) -> Result<Port<G, ReadOnly>, NotOpened> {
+        if checks.usb() != self.usb() {
+            return Err(NotOpened::AnotherDevice);
+        }
+        let only = OnlyPort::of(&self.owner).ok_or(NotOpened::AlreadyOpen)?;
+        let listed = self.system.list().map_err(NotOpened::Failed)?;
+        let place = find(&listed, checks.usb(), checks.collections())?;
+        let software = checks.model().description().software;
+        let lamps = lamps(&listed, self.usb());
+        let programs = [of_the_maker(software), self.others];
+        let watch = Watch::new(&self.system, programs, lamps, &self.not_set_is_off);
+        watch.free().map_err(NotOpened::InUse)?;
+        let handle = self.system.open(place).map_err(NotOpened::Failed)?;
+        let opened = handle.describe();
+        let reports = opened.as_ref().map(|(_, reports)| reports.clone());
+        let mut line = Line::new(handle, reports.unwrap_or_default(), pace, stop);
+        line.keep_taken(only);
+        is_what_was_found(opened.as_ref(), checks.usb(), checks.collections())?;
+        Ok(Port::new(checks, line, watch))
+    }
+}

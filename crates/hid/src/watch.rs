@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use model::UsbId;
+
+use crate::border::{Failure, Listed, Place, Setting, System};
+use crate::programs::Program;
+
+const LAMP_ARRAY_PAGE: u16 = 0x59;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum InUse {
+    Programs(Vec<&'static str>),
+    UnknownPrograms(Failure),
+    WindowsLighting,
+    MaybeWindowsLighting,
+    UnknownLighting(Failure),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Lighting {
+    pub all: Setting,
+    pub this: Setting,
+}
+
+pub(crate) struct Watch {
+    system: Arc<dyn System>,
+    programs: [&'static [Program]; 2],
+    lamps: Result<Vec<Place>, Failure>,
+    not_set_is_off: Arc<AtomicBool>,
+}
+
+impl Watch {
+    pub(crate) fn new(
+        system: &Arc<dyn System>,
+        programs: [&'static [Program]; 2],
+        lamps: Result<Vec<Place>, Failure>,
+        not_set_is_off: &Arc<AtomicBool>,
+    ) -> Self {
+        Self {
+            system: system.clone(),
+            programs,
+            lamps,
+            not_set_is_off: not_set_is_off.clone(),
+        }
+    }
+
+    pub(crate) fn free(&self) -> Result<(), InUse> {
+        let running = self.system.programs().map_err(InUse::UnknownPrograms)?;
+        let found = self.programs.map(|list| Program::running(&running, list));
+        let found = found.concat();
+        if !found.is_empty() {
+            return Err(InUse::Programs(found));
+        }
+        let lamps = self.lamps.as_ref();
+        let lamps = lamps.map_err(|&why| InUse::UnknownLighting(why))?;
+        for lighting in lighting(&*self.system, lamps) {
+            let lighting = lighting.map_err(InUse::UnknownLighting)?;
+            match lighting.counts() {
+                Setting::Off => {}
+                Setting::On => return Err(InUse::WindowsLighting),
+                Setting::NotSet if self.not_set_is_off.load(Ordering::SeqCst) => {}
+                Setting::NotSet => return Err(InUse::MaybeWindowsLighting),
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Lighting {
+    fn counts(self) -> Setting {
+        match self.this {
+            Setting::NotSet => self.all,
+            Setting::Off | Setting::On => self.this,
+        }
+    }
+}
+
+pub(crate) fn lamps(listed: &[Listed], usb: UsbId) -> Result<Vec<Place>, Failure> {
+    let mut lamps = Vec::new();
+    for one in listed.iter().filter(|one| one.usb == usb) {
+        let reports = one.reports.as_ref().ok_or(Failure::Unreadable)?;
+        if reports.usage.0 == LAMP_ARRAY_PAGE {
+            lamps.push(one.place().clone());
+        }
+    }
+    Ok(lamps)
+}
+
+pub(crate) fn lighting(
+    system: &dyn System,
+    lamps: &[Place],
+) -> impl Iterator<Item = Result<Lighting, Failure>> {
+    lamps.iter().map(|place| {
+        Ok(Lighting {
+            all: system.lighting(None)?,
+            this: system.lighting(Some(place))?,
+        })
+    })
+}

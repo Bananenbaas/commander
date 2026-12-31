@@ -55,7 +55,10 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 | `screen/internal/tray/` | The notification-area icon, menu, tooltip and balloons, the second icon (`SetSecond`, id 2, the battery) and the device change messages (Windows) |
 | `screen/internal/autostart/` | Start with Windows (the per-user Run key) |
 | `screen/internal/deviceupdate/` | Reads the public driver list as text and compares releases. The source, USB release table, daily timer and notification are wired in `cmd/commander`. The KB7's USB release comes from the HID attributes read at open. The list's versions belong to the software component. |
-| `screen/internal/child/` | Starts another program with pipes and no window, and ends it (`Start`, `End`, `Ended`, `Close`). On Windows the program is in a job that ends with Commander, with `Options.Alone` for one that may start no other. `Ended` is true only once the process is really gone. The plugins use it |
+| `screen/internal/child/` | Starts another program with pipes and no window, and ends it (`Start`, `End`, `Ended`, `Close`). On Windows the program is in a job that ends with Commander, with `Options.Alone` for one that may start no other, and `Options.Image` for the one file that may run. `Ended` is true only once the process is really gone. The plugins use it, and so does `guest` |
+| `screen/internal/guest/` | The Go side of the second program, `commander-devices` in `crates/`: the messages, read as strictly as in Rust and tested with the same cases (`crates/wire/cases/`), the calls and events over its pipes, starting it only with the SHA-256 that Commander knows, pings, restarts and the end, letting go of every key when in doubt, and one device as a `module.Instance`. Commander doesn't start it yet |
+| `screen/internal/ownfiles/` | Replaces `commander.exe` during an update so that it is never missing, notes how far the update is, and puts the old version back when the new one doesn't come up. Holds a file open from its check until it is moved, started or deleted, and has the lock file for two Windows sessions. Notes in `docs/code/ownfiles.md` |
+| `screen/internal/secondfile/` | The file of that second program beside `commander.exe`: whether the one with the built-in SHA-256 is there, fetching it with an update or on request, and removing older ones that Commander noted. Nothing asks for the file yet. Notes in `docs/code/secondfile.md` |
 | `screen/internal/pluginupdate/` | Checks and caches the plugin list, chooses compatible releases, verifies and unpacks downloads, exchanges folders for updates, installations, and removals, and recovers interrupted moves. Commander keeps removed plugins in `backup/removed-plugins/<id>/`. The plugin manager handles consent, stopping, the trial start and rollback. |
 | `screen/internal/update/` | Commander updates: release versions, picking the update from GitHub's release list, `SHA256SUMS.txt`, the checked download (no Windows calls; the swap and restart are in `cmd/commander`) |
 | `screen/internal/appdata/` | Settings (`%APPDATA%\Commander\settings.toml`: the folder, updates, theme, the battery icon, the device followed, the log detail and the log size limit, the width of the window's sidebar (`side_width`, held between `MinSideWidth` and `MaxSideWidth`), whether the sidebar shows devices that aren't connected (`show_disconnected_devices`; it does without the key), and in `[devices]` the device modules switched off, the names given to devices, and the order chosen for them; `profile_order` is that of the game profiles), the logs (`%LOCALAPPDATA%\Commander\commander.log`, `window.log`; `logs.go`: their rotation in parts under one size limit for all logs together, `SetLogLimit`, `LogsSize`), the log detail (`detail.go`: `Detailed`, `Detailf`, and `Notef` for a line at every level) and the WebView2 data; every line of every log passes `logFile.Write`, which replaces the user's profile folder by `%USERPROFILE%` (`~` elsewhere; `redact.go`), so a path in a new log line needs nothing extra and logs can be pasted into bug reports; `SetPortable` moves all of them to `config\commander` of a portable Commander, which never saves its folder. `plugins.go` keeps the plugins the user allowed to start in `[plugin_consent]`, by plugin id with the fingerprint of the plugin's files; on Windows each record is sealed for the current Windows user (DPAPI, `seal_windows.go`), so a copied settings file brings no consent to another user, and on other systems the record is stored unsealed (`seal_other.go`). Every save sets `plugin_consent_taken_over`, which this version never reads: v0.3.0-beta.1 to v0.3.0-beta.3 took over a yes from the configuration folder when it was missing, so it stays for a user who goes back to one of them. `PluginConsentStore` is the store `internal/plugin` uses; its `Load` names the ids of records whose seal does not open. One lock in the package covers every read and every read, change and save of the settings file. Every error of that file is a `*SettingsError` (`Read` says whether it could not be read or could not be saved), which `control` words for the user |
@@ -75,6 +78,7 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 | `screen/internal/icon/` | The helmet icon: the generator (`gen/`, `-version <tag>` in the release build), the ICO and the Windows resources: the DPI manifest and the version information (`version.go`) of `commander.exe`, `commander-devicetest.exe` and `kb7screen`. The committed `.syso` files carry the version `dev` (0.0.0.0); a test checks them. `helmet-256.png` is the reference render. `DrawBattery` draws the battery icon, pixel by pixel, at 16 to 32 px |
 | `screen/cmd/commander/` | Commander, the windowless tray program; design in `docs/design/commander-tray.md`. `commander` in `main_windows.go` has the order of the start and the stop, with every `defer`; its parts are methods of `commanderRun`: `start_windows.go` (whether Commander may start, the supervisor, the plugins, the record of the start), `devices_windows.go` (the device modules and the window's calls), `trayicon_windows.go` (the icon, its state and its notifications) and `stop_windows.go` (the loop, the end of the Windows session, a panic and the stop). `order_test.go` keeps that order, on every early return too. `portable.go` finds `config\` next to the exe; `setup.go` is the switch `--setup` the installer runs; `installed_windows.go` tells an installed Commander from a portable one and writes the new version to the apps list after an installed Commander updated itself; `service.go` is the run with administrator rights that switches one Windows service, or RGB Fusion off (`--service off\|on <name>`), and `service_windows.go` starts it |
 | `screen/internal/standards/` | The checks of the standards (see "Standards" below), as a test; no program uses it. `standards.toml` is the list of exceptions and of the files that hold only data, `layers.md` says which package and which script may use which, `rules.go` lists the rules that have a check. `source.go` and `script.go` read the Go files, the scripts and the styles without their comments, `exceptions.go` compares what is found with the list, `flags.go` rewrites the list, `changes.go` says what became wider since a release, and each rule has a file of its own (`sizes.go`, `layers.go` with `devices.go`, `colors.go` with `contrast.go` and `scriptstyles.go`, `forbidden.go`) |
+| `crates/` | Device code in Rust. It has two programs. `commander-devices`, in `devices`, opens no device yet, and Commander doesn't start it. `commander-tester`, in `tester`, is for somebody who tries a model, and nobody has run it on a real device yet. `wire` holds the messages between Commander and `commander-devices`, with the cases that both sides test, `model` holds what is known of a device model and its rights, `hid` the way to a device and the three checks before a write, `family-razer` the packets, the gate, the models and the conversation of Razer, `sim` pretend devices for tests, `standards` the checks on this code itself. A model is a TOML file; `docs/code/rust/adding-a-model.md` says how to add one. Notes in `docs/code/rust/` |
 | `.githooks/` | The commit hook that runs those checks, for who switches it on |
 | `installer/` | The installer: `commander.iss` (Inno Setup 6, compiled by the release workflow), `before-install.txt` (its first page) and `portable-README.txt` (the `README.txt` of the portable zip). `screen/cmd/commander/installer_test.go` keeps their texts and the arguments of `--setup`; design in `docs/design/installer-portable.md` |
 | `docs/PROTOCOL.md` | Protocol knowledge base, with status tags |
@@ -82,6 +86,7 @@ protocol, [`PROTOCOL.md`](PROTOCOL.md) (the KB7) and [`G703.md`](G703.md)
 | `docs/G703.md` | The G703's protocol notes: what Commander sends, the onboard memory, the do-not-send list, with status tags and their sources |
 | `docs/design/screen-app.md` | Design of `kb7screen` and what it still needs measured |
 | `docs/code/` | What a package of `screen/` needs you to know and its code can't say, one file per package: why something is done in that way, what a caller must do, what Windows and Linux do |
+| `docs/devices/` | What was seen on a device model and on which firmware, one file per model. The models in `crates/` point to it |
 | `docs/CAPTURE-GUIDE.md` | How captures are made and named |
 | `docs/test-images/` | PNGs with known pixel values, for upload captures |
 | `captures/` | Local raw captures, git-ignored (they contain keystrokes) |
@@ -712,6 +717,10 @@ repository, after the release files are in `dist\`:
 ISCC /DAppVersion=0.2.0 /DAppNumVersion=0.2.0.0 /DSourceDir=<full path of dist> installer\commander.iss
 ```
 
+CI doesn't compile it, so do this before a release. Without exactly one
+`commander-devices-<version>.exe` in `dist\` the Setup isn't right: with none it isn't
+compiled, and two would both be installed.
+
 ### Comparing two versions of the window
 
 For a commit that moves or splits code of the window and should change nothing
@@ -775,30 +784,85 @@ pre-release) on a commit of `main` whose `CHANGELOG.md` has a section
 `## [X.Y.Z…] - date`. That section starts with `### Highlights`: at most
 five bullets of one line each, in plain words for users. The release notes
 are built from them; the rest of the section is the detail the notes link
-to. `.github/workflows/release.yml` then runs three jobs, so that code
+to. `.github/workflows/release.yml` then runs four jobs, so that code
 signing can slot in between them later:
 
-1. **build** (Ubuntu): tests, writes the tag into the version information,
+1. **rust** (Windows): reads the highlights, runs the Rust tests, and makes or
+   fetches the second program, `commander-devices-<version>.exe`. It then looks
+   at its size, manifest and libraries, starts it, and runs Go's test of hello,
+   ping and stop with it.
+2. **build** (Ubuntu): tests, writes the tag into the version information,
    builds the executables with the version stamped in
-   (`-X main.version=<tag>`), the device test included.
-2. **package** (Windows): installs Inno Setup 6.7.4 from a pinned URL,
+   (`-X main.version=<tag>`), the device test included. `commander.exe` also
+   gets the version and SHA-256 of the second program
+   (`-X main.devices=<version>:<SHA-256>`).
+3. **package** (Windows): checks once more that `commander.exe` names this
+   second program, installs Inno Setup 6.7.4 from a pinned URL,
    checked against the SHA-256 in the workflow (never the runner image's
    copy), compiles `Commander-Setup-<version>.exe` and builds
    `Commander-Portable-<version>.zip` with `System.IO.Compression.ZipFile`,
    which keeps the empty `config\` folder.
-3. **publish** (Ubuntu): packs the license texts into `LICENSES.zip` and
+4. **publish** (Ubuntu): packs the license texts into `LICENSES.zip` and
    the two `kb7screen` executables with `LICENSE.txt` into
    `kb7screen-cli.zip` (both flat, the Linux file with its executable
    bit), writes `SHA256SUMS.txt`, submits the files it lists to VirusTotal
    when the repository secret `VIRUSTOTAL` (a VirusTotal API key) is set,
    writes the notes and publishes the GitHub release.
 
-A release has exactly seven files: `Commander-Setup-<version>.exe`,
+A release has exactly eight files: `Commander-Setup-<version>.exe`,
 `Commander-Portable-<version>.zip`, `commander-windows-amd64.exe`,
-`commander-devicetest.exe`, `kb7screen-cli.zip`, `LICENSES.zip` and
-`SHA256SUMS.txt`. `SHA256SUMS.txt` lists the first five.
-The Setup and the portable zip carry the license texts themselves, loose,
-next to the program.
+`commander-devices-<version>.exe`, `commander-devicetest.exe`,
+`kb7screen-cli.zip`, `LICENSES.zip` and `SHA256SUMS.txt`. `SHA256SUMS.txt`
+lists the first six. The Setup and the portable zip carry the second program
+and the license texts themselves, loose, next to the program.
+
+Only the last job may write to the repository. `tests/test_workflows.py` keeps
+that, the pinned actions, the number of files and the order of the jobs.
+
+#### The second program in a release
+
+`.github/scripts/devices_file.py` does all of it (`tests/test_devices_file.py`).
+Its version is that of the release in which it last changed, so its name can have
+an older version than the release. An unchanged file ships again as it is, and its
+SHA-256 stays the same. Building it again would give other bytes.
+
+- **Which file is the old one**: that of the highest published release below the
+  tag that has exactly one.
+- **What counts as a change**: a difference with the tag in the file's name in
+  `crates/`, `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`,
+  `.cargo/config.toml` or the script itself. `LEFT_OUT_CRATES` and
+  `LEFT_OUT_FOLDERS` name what isn't in the program, such as tests. When that tag
+  isn't there, a new file is built.
+- **To force a new file**, for example after a fault in Microsoft's linker: raise
+  `BUILD_NUMBER` in the script.
+- **An old file is taken only** when `github-actions[bot]` uploaded it and its
+  `SHA256SUMS.txt`, and when its SHA-256 is right. Otherwise the job stops. Find
+  out why before you raise `BUILD_NUMBER`.
+- **When GitHub doesn't answer**, the job stops too. It never builds a new file as
+  a way out. Run it again.
+- **Windows may take no library from the program's own folder**, because a web page can
+  put a file in a Downloads folder under any name. That needs two things, and `check`
+  refuses a file without them:
+  - A manifest inside the program (`/MANIFEST:EMBED` in `.cargo/config.toml`). Without
+    one, a file `<name>.exe.manifest` or a folder `<name>.exe.local` beside the program
+    makes Windows load even `kernel32.dll` from there. The one inside may name no library.
+  - Only libraries on the list `LIBRARIES`. Each name is there in full: Windows looks in
+    the program's folder first for an `api-ms-win-` name it doesn't know. The C library
+    is linked in (`crt-static`).
+
+  A `RUSTFLAGS` in the environment would switch both off, so the script leaves it out. A
+  program built with the `gnu` tools has no manifest, so `check` refuses it.
+- `devices_file.py crates` compares the crates in the program with
+  `screen/THIRD-PARTY-NOTICES.txt`. A new crate, another version or another Rust
+  needs its text there.
+
+CI builds and tries the file at every push. On `main` it also says whether a release
+would ship a new file now.
+
+**When a release breaks off.** Nothing is published before the last step of the last
+job. "Re-run failed jobs" uses the same files for 7 days. "Re-run all jobs" can build
+other bytes, which is fine as long as nothing was published. When uploading breaks
+off, delete the draft by hand and run the job again.
 
 The notes come from `.github/scripts/release_notes.py` (tested in
 `tests/test_release_notes.py`): the bullets under `### Highlights`, a link
@@ -822,15 +886,45 @@ text: the body of the notification shown for it is also the error that
 same words after "Could not install the update".
 
 Commander and the Setup delete only files Commander made. An update notes the
-paths of its download and of the old program in the settings (`update_new`,
-`update_old`; `updateFiles` in `cmd/commander/swap.go`) before it makes them,
-and picks names that are free (`commander.exe.old-2`), so a user's own
+paths of its download and of the old program, and the SHA-256 of that program, in the
+settings (`update_new`, `update_old`, `update_old_sum`; `updateFiles` in
+`cmd/commander/swap.go`) before it makes them, and
+puts a random number in both names (`commander.exe.old-41822`), so a user's own
 `commander.exe.old` stays. The next start and the uninstaller remove what is
 noted, and only when it is next to the program and has such a name. A failed
 update clears its note only when its download is gone. A file someone else made
 under that name after the note was written is left alone, and so not noted. Versions up
 to v0.3.0-beta.3 noted nothing and always wrote `<exe>.old`: after a start with
-`--updated-from` and no note, that file is the old program.
+`--updated-from` such a version and no note, that file is the old program.
+
+A new version is on trial until it is up: its icon has been there for 10 s, or it
+ended normally after the icon came. Until then the old program stays beside it, and a
+second note, `commander.exe.update`, says how far the update is
+([`code/ownfiles.md`](code/ownfiles.md)). The old Commander waits for at most 60 s. When the
+new one ends before it is up, the old one puts itself back and starts. When nobody
+waited, the next start of the new version does that, for the account that did the update:
+only a program whose SHA-256 is in the settings is put back, because anybody
+who can add files to the folder can add a note too. So a version that crashes
+at every start is gone after its second start at the latest. A power cut or a kill during
+the first start also brings the old version back.
+
+What stays out of reach:
+
+- a new version that ends before its `main` runs, when the old one isn't waiting
+- a stop between the two renames on FAT32 and exFAT, which have no hard links, and in the
+  updater of v0.4.0-beta.2 and older. Then `commander.exe` is missing, and the user can
+  rename `commander.exe.old` or `commander.exe.old-<n>` by hand
+- a crash later than 10 s after the icon
+- files in the user's own folder that the new version converted. Each conversion keeps its
+  own backup
+- another account that can write to the program folder and replaces `commander.exe` at any
+  other moment
+
+The files of the second program (`commander-devices-<version>.exe`) are noted in
+`devices_files`, each finished one with its SHA-256; see
+[`code/secondfile.md`](code/secondfile.md). Commander and the Setup delete a noted one only
+when it still has that SHA-256. An update flushes each download to the disk before it is
+renamed.
 
 Compatibility contract: from v0.1.0-beta.2 on, released Commanders rely on
 every later release keeping the `--updated-from <version>` argument, the asset
@@ -842,6 +936,20 @@ breaks updates for installed Commanders. The installer adds two more: its
 `Bananenbaas.Commander_is1` on it, and `installed_windows.go` looks for that
 key) and the run lock's mutex name `Commander-KB7`, which its `AppMutex`
 checks before it installs or uninstalls.
+
+The note of an update adds, from the first release that writes it: the name
+`<exe>.update`, its start `{"state":`, by which Commander and the Setup know it, and its
+fields. A new version reads what an older one wrote, and an old version that was put back
+reads what the newer one wrote.
+
+The second program adds, from the first release that has it:
+
+- at most one file `commander-devices-<version>.exe` in a release, of at most 16 MB,
+  with its line in `SHA256SUMS.txt`
+- the form of that name, in `screen/internal/update/testdata/second-file-names.json`
+- releases stay online, because each Commander gets the file from its own release
+- no version is published twice: the first one's Commander would refuse the
+  second one's file
 
 The repository was renamed from `kb7-commander` to `commander` on 2026-11-22.
 Commanders up to v0.1.0-beta.5 ask the old name for releases and reach the

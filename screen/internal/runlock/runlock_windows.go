@@ -13,17 +13,18 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func Acquire(dir string) (release func() error, err error) {
-	name, err := windows.UTF16PtrFromString(filepath.Join(dir, FileName))
+func AcquireNamed(dir, file string) (release func() error, err error) {
+	path := filepath.Join(dir, file)
+	name, err := windows.UTF16PtrFromString(path)
 	if err != nil {
 		return nil, err
 	}
 	h, err := windows.CreateFile(name,
 		windows.GENERIC_READ|windows.GENERIC_WRITE,
 		0, nil, windows.OPEN_ALWAYS,
-		windows.FILE_ATTRIBUTE_NORMAL|windows.FILE_FLAG_DELETE_ON_CLOSE, 0)
+		windows.FILE_ATTRIBUTE_NORMAL|windows.FILE_FLAG_DELETE_ON_CLOSE|windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
 	if err != nil {
-		return nil, mapCreateError(filepath.Join(dir, FileName), err)
+		return nil, mapCreateError(path, err)
 	}
 	return releaseOnce(func() error { return windows.CloseHandle(h) }), nil
 }

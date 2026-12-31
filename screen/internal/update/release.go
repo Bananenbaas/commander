@@ -63,28 +63,35 @@ func Pick(current string, releases []Release) (rel Release, ok bool, err error) 
 	return rel, ok, nil
 }
 
-func SumFor(sums []byte, name string) ([32]byte, error) {
-	var sum [32]byte
+type listedSum struct{ digest, name string }
+
+func readSums(sums []byte) []listedSum {
+	var lines []listedSum
 	for _, line := range strings.Split(string(sums), "\n") {
-		line = strings.TrimRight(line, "\r")
-		digest, rest, found := strings.Cut(line, " ")
-		if !found {
-			continue
+		digest, name, found := strings.Cut(strings.TrimRight(line, "\r"), " ")
+		if found {
+			lines = append(lines, listedSum{digest, strings.TrimPrefix(strings.TrimLeft(name, " "), "*")})
 		}
-		rest = strings.TrimLeft(rest, " ")
-		rest = strings.TrimPrefix(rest, "*")
-		if rest != name {
-			continue
-		}
-		if len(digest) != 64 {
-			return sum, fmt.Errorf("checksum line for %s is not 64 hex digits", name)
-		}
-		b, err := hex.DecodeString(digest)
-		if err != nil {
-			return sum, fmt.Errorf("checksum line for %s is not hex: %w", name, err)
-		}
-		copy(sum[:], b)
-		return sum, nil
 	}
-	return sum, fmt.Errorf("no checksum for %s in %s", name, SumsAsset)
+	return lines
+}
+
+func parseSum(digest, name string) (sum [32]byte, err error) {
+	if len(digest) != 64 {
+		return sum, fmt.Errorf("checksum line for %s is not 64 hex digits", name)
+	}
+	b, err := hex.DecodeString(digest)
+	if err != nil {
+		return sum, fmt.Errorf("checksum line for %s is not hex: %w", name, err)
+	}
+	return [32]byte(b), nil
+}
+
+func SumFor(sums []byte, name string) ([32]byte, error) {
+	for _, line := range readSums(sums) {
+		if line.name == name {
+			return parseSum(line.digest, name)
+		}
+	}
+	return [32]byte{}, fmt.Errorf("no checksum for %s in %s", name, SumsAsset)
 }

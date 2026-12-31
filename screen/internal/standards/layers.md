@@ -10,8 +10,8 @@ What breaks this today is listed in `standards.toml`.
 A package may use the packages of its own line, and those of the layers after
 "uses".
 
-- **Base** (uses nothing): action, appdata, audio, autostart, battery, bridge, child, device, deviceupdate, folder, gui, icon, icon/gen, listorder, panics, pcinfo, picture, pipe, procs, runlock, sentence, session, startenv, symbols, tray, update, winsvc
-- **Shared** (uses Base): gameswitch, layout, light, lightedit, module, plugin, pluginupdate, unit
+- **Base** (uses nothing): action, appdata, audio, autostart, battery, bridge, child, device, deviceupdate, folder, gui, icon, icon/gen, listorder, ownfiles, panics, pcinfo, picture, pipe, procs, runlock, sentence, session, startenv, symbols, tray, update, winsvc
+- **Shared** (uses Base): gameswitch, guest, layout, light, lightedit, module, plugin, pluginupdate, secondfile, unit
 - **Device** (uses Base, Shared):
   - **KB7**: access, apply, defaults, keyboard, keys, ledger, proto, request, run, supervisor, modules/kb7
   - **G703**: g703, hidpp, mouse, mouse/mousetest, modules/logitech

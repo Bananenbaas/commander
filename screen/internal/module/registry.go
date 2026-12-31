@@ -54,7 +54,11 @@ type Registry struct {
 }
 
 func NewRegistry(mods []Module, set Settings, save func(Settings) error) (*Registry, error) {
-	mods, err := inOrder(slices.Clone(mods))
+	all := make([]Module, len(mods))
+	for i, m := range mods {
+		all[i] = know(m)
+	}
+	mods, err := inOrder(all)
 	if err != nil {
 		return nil, err
 	}

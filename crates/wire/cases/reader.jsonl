@@ -1,0 +1,17 @@
+{"license":"SPDX-License-Identifier: GPL-2.0-or-later"}
+{"case":"two lines","input":["one\ntwo\n"],"out":[["one"],["two"]],"end":"closed"}
+{"case":"nothing","input":[],"out":[],"end":"closed"}
+{"case":"line ends of Windows","input":["one\r\ntwo\r\n"],"out":[["one"],["two"]],"end":"closed"}
+{"case":"empty lines are skipped","input":["\n\r\n \t\none\n\n"],"out":[["one"]],"end":"closed"}
+{"case":"half a line at the end is dropped","input":["one\n{\"id\":1,"],"out":[["one"]],"end":"cut"}
+{"case":"bytes that are not UTF-8 are a line","input":[{"hex":"fffe00"},"\none\n"],"out":[[{"hex":"fffe00"}],["one"]],"end":"closed"}
+{"case":"the longest line","input":[{"repeat":"a","times":65536},"\none\n"],"out":[[{"repeat":"a","times":65536}],["one"]],"end":"closed"}
+{"case":"the longest line with a line end of Windows","input":[{"repeat":"a","times":65536},"\r\none\n"],"out":[[{"repeat":"a","times":65536}],["one"]],"end":"closed"}
+{"case":"one byte too long","input":[{"repeat":"a","times":65537},"\none\n"],"out":["too_long",["one"]],"end":"closed"}
+{"case":"much too long, and it goes on","input":["one\n",{"repeat":"a","times":1048576},"\ntwo\n"],"out":[["one"],"too_long",["two"]],"end":"closed"}
+{"case":"so long that it ends","input":["one\n",{"repeat":"a","times":1048577},"\ntwo\n"],"out":[["one"]],"end":"too_long"}
+{"case":"no line end at all","input":[{"repeat":"a","times":5000000}],"out":[],"end":"too_long"}
+{"case":"too long and cut off","input":[{"repeat":"a","times":100000}],"out":[],"end":"cut"}
+{"case":"a no-break space is no empty line","input":[{"hex":"c2a0"},"\none\n"],"out":[[{"hex":"c2a0"}],["one"]],"end":"closed"}
+{"case":"a vertical tab and other bytes that some call spaces are no empty line","input":[{"hex":"0b"},"\n",{"hex":"85"},"\none\n"],"out":[[{"hex":"0b"}],[{"hex":"85"}],["one"]],"end":"closed"}
+{"case":"a form feed is an empty line","input":[{"hex":"0c"},"\none\n"],"out":[["one"]],"end":"closed"}

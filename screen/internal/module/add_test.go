@@ -203,3 +203,47 @@ func TestAddAtTheSameTimeAsEverythingElse(t *testing.T) {
 		}
 	}
 }
+
+type askingModule struct {
+	fakeModule
+	r *Registry
+}
+
+func (m *askingModule) Info() Info {
+	if m.r != nil {
+		m.r.Phase(m.info.ID)
+	}
+	return m.info
+}
+
+func TestAModuleMayAskTheRegistryWhenItSaysWhatItIs(t *testing.T) {
+	r, err := NewRegistry([]Module{mod("b", 20)}, Settings{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Start(context.Background(), host)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		m := &askingModule{r: r}
+		m.info = Info{ID: "a", Name: "Pad", Order: 1}
+		if err := r.Add(m); err != nil {
+			t.Error(err)
+		}
+		if err := r.Add(mod("c", 5)); err != nil {
+			t.Error(err)
+		}
+		if r.Name("a") != "Pad" || r.DeviceName("a").Name != "Pad" || idsOf(r) != "a c b" {
+			t.Errorf("%q, %q, %s", r.Name("a"), r.DeviceName("a").Name, idsOf(r))
+		}
+		r.ReloadAll()
+		if !r.Stop(StopWait) {
+			t.Error("not stopped")
+		}
+	}()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the registry waits for itself")
+	}
+}

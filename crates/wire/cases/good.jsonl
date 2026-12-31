@@ -1,0 +1,57 @@
+{"license":"SPDX-License-Identifier: GPL-2.0-or-later"}
+{"case":"hello","from":"go","line":{"id":1,"call":"hello","within":15000,"args":{"protocol":1,"log":"info","families":["razer"]}}}
+{"case":"answer to hello","from":"rust","to":"hello","line":{"id":1,"result":{"protocol":1,"version":"0.4.0","families":["razer","streamdeck"]}}}
+{"case":"ping","from":"go","line":{"id":2,"call":"ping","within":1000,"args":{}}}
+{"case":"answer to ping","from":"rust","to":"ping","line":{"id":2,"result":{"units":3,"critical_ms":0}}}
+{"case":"answer to ping during a save","from":"rust","to":"ping","line":{"id":2,"result":{"units":3,"critical_ms":42000}}}
+{"case":"stop because Commander quits","from":"go","line":{"id":3,"call":"stop","within":1000,"args":{"why":"quit"}}}
+{"case":"stop because of an update","from":"go","line":{"id":3,"call":"stop","within":1000,"args":{"why":"update"}}}
+{"case":"stop because Windows ends","from":"go","line":{"id":3,"call":"stop","within":1000,"args":{"why":"session_end"}}}
+{"case":"answer to stop","from":"rust","to":"stop","line":{"id":3,"result":{}}}
+{"case":"the PC goes to sleep","from":"go","line":{"id":4,"call":"sleep","within":1500,"args":{}}}
+{"case":"the PC woke up","from":"go","line":{"id":5,"call":"wake","within":5000,"args":{}}}
+{"case":"something was plugged in or out","from":"go","line":{"id":6,"call":"devices_changed","within":5000,"args":{}}}
+{"case":"use a device","from":"go","line":{"id":7,"call":"use","unit":"u3","gen":1,"within":2000,"args":{}}}
+{"case":"let go of a device","from":"go","line":{"id":8,"call":"release","unit":"u3","gen":1,"within":5000,"args":{}}}
+{"case":"a color, and a part that is off","from":"go","line":{"id":9,"call":"apply","unit":"u3","gen":2,"within":10000,"args":{"rev":7,"parts":[{"part":"lighting","zones":[{"id":"logo","effect":"color","colors":["#ff8800"],"brightness":80},{"id":"wheel","effect":"off"}]}]}}}
+{"case":"the brightness of a screen","from":"go","line":{"id":10,"call":"apply","unit":"u4","gen":1,"within":10000,"args":{"rev":1,"parts":[{"part":"screen","brightness":30}]}}}
+{"case":"answer to apply","from":"rust","to":"apply","line":{"id":9,"result":{}}}
+{"case":"a picture on a key","from":"go","line":{"id":11,"call":"picture","unit":"u4","gen":1,"within":2000,"args":{"index":31,"data":"/9j/2Q=="}}}
+{"case":"a piece of something big","from":"go","line":{"id":12,"call":"blob","unit":"u3","gen":2,"within":2000,"args":{"name":"background","piece":1,"of":24,"data":"AAEC/w=="}}}
+{"case":"store settings in the device","from":"go","line":{"id":13,"call":"save","unit":"u3","gen":2,"within":180000,"args":{"rev":8,"parts":[{"part":"lighting","zones":[{"id":"logo","effect":"off"}]}]}}}
+{"case":"a save that worked","from":"rust","to":"save","line":{"id":13,"result":{"outcome":"stored"}}}
+{"case":"a save that found other settings in the device","from":"rust","to":"save","line":{"id":13,"result":{"outcome":"changed"}}}
+{"case":"a save that put the old settings back","from":"rust","to":"save","line":{"id":13,"result":{"outcome":"put_back"}}}
+{"case":"a save that ended without knowing","from":"rust","to":"save","line":{"id":13,"result":{"outcome":"unknown"}}}
+{"case":"ask whether a key is down","from":"go","line":{"id":14,"call":"down","unit":"u4","gen":1,"within":100,"args":{"control":"key","index":5}}}
+{"case":"answer to down","from":"rust","to":"down","line":{"id":14,"result":{"down":true}}}
+{"case":"read the values again","from":"go","line":{"id":15,"call":"read","unit":"u3","gen":2,"within":5000,"args":{}}}
+{"case":"leave a device alone for a while","from":"go","line":{"id":16,"call":"pause","unit":"u3","gen":2,"within":5000,"args":{}}}
+{"case":"go on with a device","from":"go","line":{"id":17,"call":"resume","unit":"u3","gen":2,"within":5000,"args":{}}}
+{"case":"keep the old bytes before a write","from":"rust","line":{"id":1,"call":"keep","unit":"u3","gen":2,"within":5000,"args":{"name":"profile-1","piece":1,"of":1,"data":"AAEC"}}}
+{"case":"the old bytes are on the disk","from":"go","to":"keep","line":{"id":1,"result":{}}}
+{"case":"the old bytes are not on the disk","from":"go","to":"keep","line":{"id":1,"error":{"code":"failed","detail":"the disk is full"}}}
+{"case":"an error","from":"rust","to":"apply","line":{"id":12,"error":{"code":"held","detail":"razerappengine"}}}
+{"case":"an error about a line without a number","from":"rust","line":{"error":{"code":"bad_args","detail":"expected value at line 1 column 1"}}}
+{"case":"a line for the log","from":"rust","line":{"event":"log","data":{"level":"info","text":"2 devices found"}}}
+{"case":"how the program is doing","from":"rust","line":{"event":"health","data":{"memory":7340032,"handles":120,"threads":6}}}
+{"case":"the thread of a device failed","from":"rust","line":{"event":"fault","unit":"u3","gen":2,"n":42,"data":{"thread":"device","detail":"attempt to subtract with overflow"}}}
+{"case":"the thread that reads failed","from":"rust","line":{"event":"fault","data":{"thread":"reader","detail":"text"}}}
+{"case":"a mouse with two lights","from":"rust","line":{"event":"found","unit":"u3","n":1,"data":{"key":"razer-basilisk-v3","family":"razer","name":"Basilisk V3","kind":"mouse","usb":"1532:0099","access":"write","software":"razer-synapse","parts":[{"part":"lighting","v":1,"scope":"profile","zones":[{"id":"logo","label":"Logo"},{"id":"wheel","label":"Scroll wheel"}],"effects":[{"id":"color","colors":1,"brightness":true},{"id":"off"}]}]}}}
+{"case":"a keypad with pictures on its keys","from":"rust","line":{"event":"found","unit":"u4","n":1,"data":{"key":"streamdeck-xl","family":"streamdeck","name":"Stream Deck XL","kind":"keypad","usb":"0fd9:006c","access":"write","parts":[{"part":"buttons","v":1,"scope":"profile","rows":4,"columns":8,"picture":{"width":96,"height":96}},{"part":"screen","v":1,"scope":"device","brightness":true}]}}}
+{"case":"a mouse that can only be read","from":"rust","line":{"event":"found","unit":"u5","n":1,"data":{"key":"razer-1532-00b6","family":"razer","name":"DeathAdder V3 Pro","kind":"mouse","usb":"1532:00b6","access":"read","software":"razer-synapse","parts":[{"part":"battery","v":1},{"part":"dpi","v":1,"scope":"device","most":30000},{"part":"software","v":1}]}}}
+{"case":"a device without a part","from":"rust","line":{"event":"found","unit":"u6","n":1,"data":{"key":"razer-1532-0084","family":"razer","name":"DeathAdder V2","kind":"mouse","usb":"1532:0084","access":"read","parts":[]}}}
+{"case":"a device was unplugged","from":"rust","line":{"event":"gone","unit":"u3","n":43,"data":{}}}
+{"case":"a device that works","from":"rust","line":{"event":"status","unit":"u3","gen":2,"n":41,"data":{"state":"ready","reasons":[],"rev":7,"firmware":"1.2","parts":[]}}}
+{"case":"a device with values","from":"rust","line":{"event":"status","unit":"u5","gen":1,"n":3,"data":{"state":"ready","reasons":[],"firmware":"1.4","parts":[{"part":"battery","percent":80,"charging":false},{"part":"dpi","x":800,"y":800}]}}}
+{"case":"a device that others hold","from":"rust","line":{"event":"status","unit":"u3","gen":2,"n":42,"data":{"state":"held","reasons":[{"reason":"maker_software","name":"razerappengine"},{"reason":"windows_lighting"}],"parts":[]}}}
+{"case":"two of the same device","from":"rust","line":{"event":"status","unit":"u3","gen":1,"n":2,"data":{"state":"refused","reasons":[{"reason":"two_alike"}],"parts":[]}}}
+{"case":"other firmware","from":"rust","line":{"event":"status","unit":"u3","gen":1,"n":2,"data":{"state":"refused","reasons":[{"reason":"firmware"}],"firmware":"9.9","parts":[]}}}
+{"case":"a device with another shape","from":"rust","line":{"event":"status","unit":"u3","gen":1,"n":2,"data":{"state":"refused","reasons":[{"reason":"shape"}],"parts":[]}}}
+{"case":"a device that did not say what it is","from":"rust","line":{"event":"status","unit":"u3","gen":1,"n":2,"data":{"state":"refused","reasons":[{"reason":"not_identified"}],"parts":[]}}}
+{"case":"a key goes down","from":"rust","line":{"event":"press","unit":"u4","gen":1,"n":9,"data":{"control":"key","index":5,"down":true,"at":812345}}}
+{"case":"a key comes up","from":"rust","line":{"event":"press","unit":"u4","gen":1,"n":10,"data":{"control":"key","index":5,"down":false,"at":812410}}}
+{"case":"how far a save is","from":"rust","line":{"event":"progress","unit":"u3","gen":2,"n":44,"data":{"rev":8,"done":3,"of":15}}}
+{"case":"a name with other letters","from":"rust","line":{"event":"log","data":{"level":"warning","text":"M\u00fcller \u2713 \ud83d\ude00 \"quoted\" \\ \u0001 \u2028"}}}
+{"case":"the largest number","from":"go","line":{"id":9007199254740991,"call":"ping","within":1,"args":{}}}
+{"case":"the longest wait","from":"go","line":{"id":1,"call":"ping","within":180000,"args":{}}}

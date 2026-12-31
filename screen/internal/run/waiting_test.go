@@ -39,6 +39,7 @@ func (r *presses) want(t *testing.T, button string, want ...error) {
 
 func (r *presses) wantLines(t *testing.T, want ...string) {
 	t.Helper()
+	synctest.Wait()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if !slices.Equal(r.lines, want) {
@@ -162,4 +163,26 @@ func TestAPressThatIsLeftOutFlipsNoState(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestALogThatHangsHoldsUpNoHeldButton(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := &timedPC{start: time.Now(), down: map[action.Key]bool{}}
+		disk := make(chan struct{})
+		s := StartSteps(&action.Executor{Keys: action.NewKeys(p), L: p}, func(string, ...any) { <-disk })
+		s.hold(action.N)
+		pressed := make(chan struct{})
+		go func() {
+			defer close(pressed)
+			for range 3 {
+				s.tap(wait(time.Minute))
+			}
+			s.letGo(action.N)
+		}()
+		time.Sleep(time.Second)
+		p.want(t, "0s down N", "0s up N")
+		close(disk)
+		<-pressed
+		s.Stop(time.Minute)
+	})
 }

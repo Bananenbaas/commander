@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+use std::marker::PhantomData;
+
+use model::{Cell, Collection, Family, Model, NotTried, Rights, UsbId};
+
+use crate::Packet;
+use crate::commands::{self, Effect};
+
+pub trait Gate {
+    type Family: Family;
+    type Firmware: AsRef<str> + ?Sized;
+
+    fn look(&self, packet: &Packet) -> Option<Need<<Self::Family as Family>::Group>>;
+}
+
+pub trait Guarded: Family {
+    type Gate: Gate<Family = Self>;
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Need<G> {
+    pub group: G,
+    pub cells: Vec<Cell>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refused {
+    AnotherDevice,
+    NotOpenForTheMaker,
+    ChangesSomething,
+    OnlyAsks,
+    NotOnTheFamilysList,
+    BeyondTheModel,
+}
+
+#[derive(Debug)]
+pub enum ReadOnly {}
+
+#[derive(Debug)]
+pub enum ReadWrite {}
+
+#[derive(Debug)]
+pub enum Asking {}
+
+#[derive(Debug)]
+pub enum Changing {}
+
+#[derive(Debug)]
+pub struct Cleared<G, E> {
+    packet: Packet,
+    usb: UsbId,
+    by: PhantomData<fn() -> (G, E)>,
+}
+
+impl<G, E> Cleared<G, E> {
+    pub fn packet(&self) -> &Packet {
+        &self.packet
+    }
+
+    pub fn usb(&self) -> UsbId {
+        self.usb
+    }
+}
+
+#[derive(Debug)]
+pub struct Checks<G: Gate, M> {
+    gate: G,
+    model: Model<G::Family>,
+    rights: Rights<G::Family>,
+    usb: UsbId,
+    mode: PhantomData<fn() -> M>,
+}
+
+#[derive(Debug)]
+pub enum Unlocked<G: Gate> {
+    ReadOnly(Checks<G, ReadOnly>),
+    ReadWrite(Checks<G, ReadWrite>),
+}
+
+impl<G: Gate> Checks<G, ReadOnly> {
+    pub fn new(gate: G, model: Model<G::Family>, usb: UsbId) -> Result<Self, Refused>
+    where
+        G::Family: Guarded<Gate = G>,
+    {
+        if !model.description().usb.contains(&usb) {
+            return Err(Refused::AnotherDevice);
+        }
+        Ok(Self {
+            rights: Rights::of(&model, None),
+            gate,
+            model,
+            usb,
+            mode: PhantomData,
+        })
+    }
+
+    pub fn unlock(self, firmware: &str) -> Unlocked<G> {
+        let rights = Rights::of(&self.model, Some(firmware));
+        if rights.only_read() {
+            return Unlocked::ReadOnly(self);
+        }
+        Unlocked::ReadWrite(self.with(rights))
+    }
+
+    pub fn try_out(
+        self,
+        group: <G::Family as Family>::Group,
+    ) -> Result<Checks<G, ReadWrite>, NotTried> {
+        let rights = Rights::try_out(&self.model, group)?;
+        Ok(self.with(rights))
+    }
+
+    fn with(self, rights: Rights<G::Family>) -> Checks<G, ReadWrite> {
+        Checks {
+            gate: self.gate,
+            model: self.model,
+            rights,
+            usb: self.usb,
+            mode: PhantomData,
+        }
+    }
+}
+
+impl<G: Gate, M> Checks<G, M> {
+    pub(crate) fn usb(&self) -> UsbId {
+        self.usb
+    }
+
+    pub(crate) fn model(&self) -> &Model<G::Family> {
+        &self.model
+    }
+
+    pub(crate) fn collections(&self) -> &[Collection] {
+        &self.model.description().collections
+    }
+
+    pub fn question(&self, packet: &Packet) -> Result<Cleared<G, Asking>, Refused> {
+        match self.open(packet)? {
+            Effect::Asks => self.clear(packet, Effect::Asks),
+            Effect::Changes => Err(Refused::ChangesSomething),
+        }
+    }
+
+    fn open(&self, packet: &Packet) -> Result<Effect, Refused> {
+        commands::effect(self.usb.vendor, packet).ok_or(Refused::NotOpenForTheMaker)
+    }
+
+    fn clear<E>(&self, packet: &Packet, effect: Effect) -> Result<Cleared<G, E>, Refused> {
+        let need = self.gate.look(packet).ok_or(Refused::NotOnTheFamilysList)?;
+        if effect == Effect::Changes && G::Family::only_reads(need.group) {
+            return Err(Refused::NotOnTheFamilysList);
+        }
+        if !self.rights.allow(need.group, &need.cells) {
+            return Err(Refused::BeyondTheModel);
+        }
+        Ok(Cleared {
+            packet: packet.clone(),
+            usb: self.usb,
+            by: PhantomData,
+        })
+    }
+}
+
+impl<G: Gate> Checks<G, ReadWrite> {
+    pub fn change(&self, packet: &Packet) -> Result<Cleared<G, Changing>, Refused> {
+        match self.open(packet)? {
+            Effect::Asks => Err(Refused::OnlyAsks),
+            Effect::Changes => self.clear(packet, Effect::Changes),
+        }
+    }
+}

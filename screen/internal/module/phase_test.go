@@ -3,6 +3,7 @@
 package module
 
 import (
+	"context"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -67,4 +68,71 @@ func TestPhaseOfADeviceThatDoesNotRun(t *testing.T) {
 	if a, b, c := r.Phase("a"), r.Phase("nope"), none.Phase("a"); a != Stopped || b != Stopped || c != Stopped {
 		t.Errorf("failed to start %s, unknown %s, no registry %s, want %s", a, b, c, Stopped)
 	}
+}
+
+func TestPhaseRightAfterAShortWait(t *testing.T) {
+	slowly(t, func(r *slowRig) {
+		if err := r.SetOn("a", false, 10*time.Millisecond); err != nil {
+			t.Error(err)
+		}
+		wantPhase(t, r, "after 10 ms", StillStopping)
+		if n := r.a.insts[0].stops; n > 2 {
+			t.Errorf("asked %d times", n)
+		}
+	})
+}
+
+func TestPhaseOfAStopThatSaysNoTooSoon(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m := &hastyModule{fakeModule{info: Info{ID: "a", Name: "Pad"}}, &hastyInstance{left: 7}}
+		r, err := NewRegistry([]Module{m}, Settings{}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Start(t.Context(), host)
+		time.AfterFunc(StopWait-time.Millisecond, func() { wantPhase(t, r, "before the wait is over", Stopping) })
+		if err := r.SetOn("a", false, StopWait); err != nil {
+			t.Error(err)
+		}
+		wantPhase(t, r, "after the wait", StillStopping)
+		time.Sleep(3 * askPause)
+		wantPhase(t, r, "after the end", Stopped)
+	})
+}
+
+type unevenInstance struct {
+	slowInstance
+	asked bool
+}
+
+func (i *unevenInstance) Stop(wait time.Duration) bool {
+	if !i.asked {
+		i.asked = true
+		return false
+	}
+	return i.slowInstance.Stop(wait)
+}
+
+type unevenModule struct {
+	fakeModule
+	inst *unevenInstance
+}
+
+func (m *unevenModule) Start(context.Context, Host) (Instance, error) { return m.inst, nil }
+
+func TestPhaseOfAStopThatSaysNoAndThenWaits(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m := &unevenModule{fakeModule{info: Info{ID: "a", Name: "Pad"}}, &unevenInstance{slowInstance: slowInstance{ended: make(chan struct{})}}}
+		r, err := NewRegistry([]Module{m}, Settings{}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Start(t.Context(), host)
+		if err := r.SetOn("a", false, StopWait); err != nil {
+			t.Error(err)
+		}
+		wantPhase(t, r, "after the wait", StillStopping)
+		close(m.inst.ended)
+		wantPhase(t, r, "after the end", Stopped)
+	})
 }

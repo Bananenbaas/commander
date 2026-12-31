@@ -6,6 +6,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- If a new version of Commander doesn't start, the version you had before comes back. If that happens with the update to this version, start Commander once more yourself.
+
+### Fixed
+- An update that is interrupted no longer leaves you without Commander, except on a USB stick with FAT32 or exFAT. This works for updates from this version on.
+
 ## [0.4.0-beta.2] - 2026-12-30
 
 ### Highlights
