@@ -2396,8 +2396,8 @@ select.binput { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 
 /* The switch is a square button like the "?": the power symbol in the text
    color, lit while the service runs. */
-.mpservice .bpower { display: inline-flex; align-items: center; justify-content: center; }
-.mpservice .bpower svg { display: block; flex: none; }
+.mpservice :is(.bpower, .bget) { display: inline-flex; align-items: center; justify-content: center; }
+.mpservice :is(.bpower, .bget) svg { display: block; flex: none; }
 .mpservice .bpower.lit { color: var(--link); }
 
 /* A switch that failed says so in the notice's one line. */

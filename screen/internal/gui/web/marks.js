@@ -72,6 +72,14 @@
       return strokeMark([["path", { d: gearPath() }], ["circle", { cx: "8", cy: "8", r: "2.1" }]]);
     }
 
+    function downloadMark() {
+      var s = svgEl("svg", {
+        viewBox: "0 0 24 24", width: "16", height: "16", fill: "none", stroke: "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true"
+      });
+      s.appendChild(svgEl("path", { d: "M12 4v10.5M7.5 10.5 12 15l4.5-4.5M4.5 15.5V19a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-3.5" }));
+      return s;
+    }
+
     function updatesMark(offer) {
       var s = strokeMark([
         ["path", { d: "M8 2.25v7.5" }],
@@ -100,6 +108,7 @@
       triangleMark: triangleMark,
       iconRow: iconRow,
       gearMark: gearMark,
+      downloadMark: downloadMark,
       updatesMark: updatesMark,
       helpMark: helpMark
     };

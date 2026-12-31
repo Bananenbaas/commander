@@ -59,6 +59,7 @@ What the scripts of the window need you to know. Scripts without a section here 
 - A mark comes with the lines of the row's popover. The first one names the state.
 - `away` says that the device isn't connected and that nothing else is wrong. Only such a row can be hidden. While Commander starts, that isn't known yet for the KB7 (`isStarting`).
 - `unplug` in the state is Commander's advice for an error that unplugging the KB7 solves. It ends the lines, also while the KB7 works.
+- A device that needs a file of Commander's that is missing (`missing` in its entry in `devices`, always beside `failed`) says so in place of "The reason is in the log."
 - A device that another program holds has the lines that its page registered. `heldLines` gives them, or a function that makes them with the names the devices have now. A device that comes as data has them in the state (`heldLines` of its entry in `devices`), and its page shows the same ones.
 - `app.js` and `kb7notices.js` use `kb7Mark`, `ERROR`, `IN_LOG`, and `notConnectedText` for the notices on the pages, so a page and the sidebar say the same.
 
@@ -131,8 +132,19 @@ What the scripts of the window need you to know. Scripts without a section here 
 ## pagenotices.js
 
 - The notices that a device's page puts at its top, in one form for every device (`notices.js` makes the box), and the banner for a configuration folder that can't be read.
+- `problem` and `plain` take a "?" as `{ name, text }`. `plain` is the calm card without a sign, for a device that only reads.
+- `notices.js` keeps one card per device. While its kind, its "?", and its buttons are the same, only the text in it changes, so the focus and an open explanation stay.
 - `awayNotice` says that the device isn't connected only when nothing else is wrong with it (`failedLines`).
 - `work.js` is made earlier and asks for `failedLines` when it needs them.
+
+## missingfile.js
+
+- The notice of a device that needs a file of Commander's that isn't there, with the button that makes the `fetchFile` call. `awayNotice` asks it first.
+- There is one file and so one download for all devices: every page that needs it shows the same state, also after another page was open.
+- An answer that it worked asks for the state before the notice changes. Otherwise the first text would come back for a moment.
+- An error of the call is a whole sentence of Commander's and stands under "Could not download the missing file (...).". It goes with the next try, and once no device misses the file (`stateCame`).
+- The line is a live region, unlike that of the other notices: the user asked for the download, and the sidebar doesn't change meanwhile.
+- When the button goes with the notice, the focus goes to the open tab, or to the device's row on a page without tabs.
 
 ## gamepage.js
 
@@ -163,6 +175,8 @@ What the scripts of the window need you to know. Scripts without a section here 
 - The draft has only the fields that were changed, per part, or that the lighting is removed. `own` lays it over what the state has now: the game profile's own lighting, else Desktop's, else Off. So a part that comes or goes, or lighting that changed on the disk, isn't overwritten. A save sends every part the device has at that moment.
 - A change that leads back to what is saved is no change. After a late answer the draft is what differs from what was sent.
 - A device that is turned off keeps its draft and its name in the save bar. One that has no page anymore drops its draft: nothing can save it.
+- A device that only reads (`readOnly` in `units`) has no row of game profiles, no tab, and no lighting: a calm notice and the card with what was read (`readings`). While something is wrong with it, only that notice shows. The page changes form when the device does, and then drops its draft.
+- The battery stands in the line under the heading. As on every page, a new level alone draws nothing, so the line has it from the next redraw on.
 - `notices` is the one place for what the page says about the device. The sentences are those of every device; for a device that is held they come from `module.HeldLines`.
 
 ## lightpage.js

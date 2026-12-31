@@ -668,6 +668,16 @@
     return filled("service", { device: a.device, service: names[a.device], state: services[a.device] || (a.device === "motherboard" ? "none" : file("service").state) });
   }
 
+  function fetchFile() {
+    state.devices.forEach(function (d) {
+      if (d.missing) {
+        Object.assign(d, { missing: "", failed: false, connected: true });
+      }
+    });
+    changedState();
+    return file("ok");
+  }
+
   function done() {
     return file("ok");
   }
@@ -698,6 +708,7 @@
     deviceProfile: buttonsOf,
     duplicateGameProfile: function (a) { return duplicateGame(a.id); },
     factoryReset: done,
+    fetchFile: fetchFile,
     fitTitle: function (a) { return filled("fitTitle", { title: a.title, titleSize: a.titleSize || "" }); },
     folderInfo: function (a) { return filled("folderInfo", { dir: a.dir }); },
     gameProfile: function (a) { return gameProfile(a.id); },

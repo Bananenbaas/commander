@@ -28,9 +28,18 @@ name is in this code, and nothing in `cmd/commander` makes a `unit.Devices` yet.
   | Name, maker, kind, software, and the label of a zone | 64 characters each. Only software can be empty |
   | Parts, zones, and effects | 32 each |
 
-- `Unit.Shown` is the one place that says which forms have a page: a keyboard with one
-  zone and a mouse with two or more, with access `write`. Another form gets no row, no
-  page, and no new file, and the log says so.
+- `Unit.Shown` is the one place that says which forms have a page: with access `write` a
+  keyboard with one zone and a mouse with two or more, and with access `read` every
+  keyboard and mouse. Another form gets no row, no page, and no new file, and the log says
+  so.
+- A device with access `read` (`Unit.ReadOnly`) is used like any other, so its status and
+  what was read from it come in. It gets no `Apply`, follows no game profile, and isn't in
+  what each device does on a game profile's page.
+- `wireless` only changes the kind in the line under the heading: "wireless mouse".
+- `software_stays` says that the maker's program keeps running in the system tray after its
+  window is closed, and that its icon there has a menu with Exit. Only then the notice of a
+  device that is held has a "?", because its text says exactly that. Check it on a PC
+  before a maker gets it.
 
 ## The link
 
@@ -40,6 +49,9 @@ name is in this code, and nothing in `cmd/commander` makes a `unit.Devices` yet.
 - Every status is whole and comes in the order in which it was true, those from during
   `Use` and `Apply` included. `see` never blocks. A status of an earlier `Use` counts for
   nothing.
+- `Status.Read` is what was read from the device: the firmware, the report rate in Hz, and
+  the battery. What wasn't read is empty or 0, and `HasBattery` says whether the level
+  counts. The window shows none of it while the device isn't ready.
 - `Status.Rev` is the number of the lighting that the device has, and 0 is none from
   Commander. The numbers only go up while Commander runs, also after the device was off
   or got a new link.
@@ -47,6 +59,8 @@ name is in this code, and nothing in `cmd/commander` makes a `unit.Devices` yet.
   for an effect that doesn't take them.
 - The context of `Use` and `Apply` ends after 10 seconds, and at once when the device is
   gone, gets another link, or is turned off.
+- `View.Holder` is who holds a device: Windows Dynamic Lighting, or `Unit.Software`. The
+  sentences and the "?" come from `module.HeldLines` and `module.HeldHelp`.
 - `Unit.Software` is the name of the program that windows and logs use for a device that
   is held. The name of the process is for the link's own log lines.
 
@@ -99,6 +113,7 @@ name = "Comet"
 kind = "mouse"
 access = "write"
 software = "Acme Studio"
+software_stays = true
 
 [[device.part]]
 part = "lighting"

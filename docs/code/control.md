@@ -32,7 +32,10 @@
 ## Devices that come as data
 
 - `units` in the state has one entry per device that is on, by its id: `kind`, `zones`, `effects`, `active`, `profiles`, and `loadError`. It's a map of its own, because an id beside keys such as `keyboard` could be the same word. `profiles` has the lighting per game profile and zone, or null without a file. Without such a device the state has no `units`.
-- Whether the device is connected, held, refused, or not responding stands only in `devices`. `heldLines` has the sentences for a held one, from `module.HeldLines`.
+- A device that only reads has `readOnly` in `units` with `firmware` and `reportRate`, each only when it was read, and no zones or profiles. Its battery is in `devices`, as for every device. It never is the device of `activeGame`.
+- `Deps.MissingFile` gives the name of the second program's file while that file is missing, else nothing. Every device that comes as data and isn't ready or held then has `failed` with `missing`. It's asked for every state, so it has to answer from memory.
+- `fetchFile` runs `Deps.FetchFile`, one try. Its error is the sentence that the window shows after "Could not download the missing file (...)." The cause itself is for the log. Once it answers, `MissingFile` has to give the new answer.
+- Whether the device is connected, held, refused, or not responding stands only in `devices`. `heldLines` has the sentences for a held one, from `module.HeldLines`, and `heldHelp` the "?" beside them, from `module.HeldHelp`.
 - `saveUnitLighting` takes `device`, `profile`, and `lighting`, with every zone of the device and no other, or null to remove it. It answers as `saveEverest` does. A device held by a program without a known name answers with an error, because its page has no notice about that program.
 - `control` keeps nothing of these devices and asks `Registry.Instance` each time.
 

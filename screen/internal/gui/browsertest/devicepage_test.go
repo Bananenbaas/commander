@@ -20,6 +20,7 @@ const (
 	basilisk     = "razer-basilisk-v3"
 	blackwidow   = "razer-blackwidow-v4"
 	comet        = "acme-comet"
+	viper        = "razer-viper-v2-pro"
 	spaceTrader  = "profiles/space-trader.toml"
 	music        = "profiles/music.toml"
 	deviceNote   = "#main .evpanel > .note"
@@ -73,6 +74,15 @@ func aKeyboard(changes object) object {
 	return out
 }
 
+func aReader(changes object) object {
+	out := object{
+		"id": viper, "maker": "Razer", "product": "Viper V2 Pro", "kind": "mouse", "wireless": true, "battery": "82%",
+		"readOnly": true, "firmware": "1.04", "reportRate": 1000, "zones": []object{}, "profiles": object{}, "active": "",
+	}
+	maps.Copy(out, changes)
+	return out
+}
+
 func unitSetup(list ...object) object {
 	devices, modules, units := []object{}, []object{}, object{}
 	for _, u := range list {
@@ -85,17 +95,17 @@ func unitSetup(list ...object) object {
 		on = on || !given
 		d := object{"id": id, "isNew": true, "name": name, "known": true, "connected": on,
 			"status": map[bool]string{true: "connected", false: "not connected"}[on], "tone": map[bool]string{true: "ok", false: "warm"}[on]}
-		for _, key := range []string{"held", "heldLines", "refused", "unanswered", "failed"} {
+		for _, key := range []string{"held", "heldLines", "heldHelp", "refused", "unanswered", "failed", "missing", "battery"} {
 			if v, ok := u[key]; ok {
 				d[key] = v
 			}
 		}
 		devices = append(devices, d)
 		modules = append(modules, object{"id": id, "isNew": true, "name": name, "product": product, "on": true, "renamed": renamed, "buttons": false,
-			"lead": fmt.Sprintf("%s %s · %s", u["maker"], product, u["kind"])})
+			"lead": fmt.Sprintf("%s %s · %s%s", u["maker"], product, map[bool]string{true: "wireless "}[u["wireless"] == true], u["kind"])})
 		unit := object{"kind": u["kind"], "zones": u["zones"], "profiles": u["profiles"], "active": spaceTrader, "loadError": "",
 			"effects": []object{{"id": "color", "colors": 1, "brightness": true}, {"id": "off", "colors": 0, "brightness": false}}}
-		for _, key := range []string{"active", "loadError"} {
+		for _, key := range []string{"active", "loadError", "readOnly", "firmware", "reportRate"} {
 			if v, ok := u[key]; ok {
 				unit[key] = v
 			}
