@@ -14,6 +14,7 @@ publish = false
 
 [workspace.dependencies]
 family = { path = "crates/family" }
+family-nzxt = { path = "crates/family-nzxt" }
 family-razer = { path = "crates/family-razer" }
 hid = { path = "crates/hid" }
 model = { path = "crates/model" }

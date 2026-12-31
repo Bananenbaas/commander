@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+id = "nzxt-toy-large-controller"
+maker = "NZXT"
+name = "Toy Large Controller"
+kind = "lighting-controller"
+software = "nzxt-cam"
+support = "reported"
+usb = ["1e71:ff02"]
+firmware = ["1.7.0"]
+evidence = "nothing, as this device doesn't exist"
+groups = ["information", "color-frame"]
+
+[variant]
+channels = 6
+
+[[collection]]
+interface = "none"
+usages = ["ff00:0001"]
+feature = 64
+numbered = true
+
+[[zone]]
+id = "channel-1"
+label = "Channel 1"
+rows = [0, 0]
+columns = [0, 39]
+
+[[zone]]
+id = "channel-2"
+label = "Channel 2"
+rows = [1, 1]
+columns = [0, 39]
+
+[[zone]]
+id = "channel-3"
+label = "Channel 3"
+rows = [2, 2]
+columns = [0, 39]

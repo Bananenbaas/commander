@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+mod nzxt;
 mod razer;
 
 use family::{Brand, Models};

@@ -16,15 +16,10 @@ const OPENS_A_DEVICE: &[&str] = &[
 
 const NOT_FROM_STD: &[&str] = &["fs", "net", "os", "process", "self"];
 const UNDER_ANOTHER_NAME: &[&str] = &["std as ", "std::*", "Gate as "];
+const TOOLS_OF_ITS_TESTS: &str = "#[path=\"../tests/common/mod.rs\"]";
 const LOADS_OTHER_CODE: &[(&str, &[&str])] = &[
     ("include!", &[]),
-    (
-        "#[path=",
-        &[
-            "crates/devices/tests/talk.rs",
-            "crates/family-razer/src/lib.rs",
-        ],
-    ),
+    ("#[path=", &["crates/devices/tests/talk.rs"]),
 ];
 const ALLOWS: &[&str] = &[
     "disallowed_methods",
@@ -105,6 +100,7 @@ fn problems(path: &str, text: &str) -> Vec<String> {
         return found;
     }
     let windows = path.starts_with("crates/hid/src/win/");
+    let family = path.starts_with("crates/family-");
     if has_a_comment(text, windows) {
         wrong("has a comment");
     }
@@ -124,8 +120,13 @@ fn problems(path: &str, text: &str) -> Vec<String> {
     for word in UNDER_ANOTHER_NAME.iter().filter(|word| has(&code, word)) {
         wrong(&format!("has {word}"));
     }
+    let loaded = if family && path.ends_with("/src/lib.rs") {
+        code.replace(TOOLS_OF_ITS_TESTS, "")
+    } else {
+        code.clone()
+    };
     for (word, known) in LOADS_OTHER_CODE {
-        if code.contains(word) && !known.contains(&path) {
+        if loaded.contains(word) && !known.contains(&path) {
             wrong(&format!("has {word}"));
         }
     }
@@ -174,7 +175,6 @@ fn problems(path: &str, text: &str) -> Vec<String> {
     if text.contains("border") && !at_the_border.iter().any(|start| path.starts_with(start)) {
         wrong("goes around the port");
     }
-    let family = path.starts_with("crates/family-");
     let gate = family && path.ends_with("/src/gate.rs");
     if gate && (code.contains("packet::") || brings_in(&code, "packet")) {
         wrong("uses the packets it has to check");
@@ -249,7 +249,7 @@ fn a_file_named_as_a_test_is_only_built_as_one() {
         );
         seen += 1;
     }
-    assert_eq!(seen, 10);
+    assert!(seen >= 10, "{seen}");
 }
 
 #[test]
@@ -330,6 +330,22 @@ fn a_way_around_a_word_is_found_too() {
         let path = "crates/family-x/src/lib.rs";
         assert_eq!(found(path, code), Vec::<String>::new(), "{code}");
     }
+}
+
+#[test]
+fn a_brand_shares_the_tools_of_its_tests_with_its_own_lib_only() {
+    let tools = "#[cfg(test)]\n#[path = \"../tests/common/mod.rs\"]\nmod common;";
+    let lib = "crates/family-x/src/lib.rs";
+    assert_eq!(found(lib, tools), Vec::<String>::new());
+    for path in [
+        "crates/family-x/src/gate.rs",
+        "crates/hid/src/lib.rs",
+        "crates/family/src/lib.rs",
+    ] {
+        assert_eq!(found(path, tools).len(), 1, "{path}");
+    }
+    let other = tools.replace("common/mod.rs", "gate.rs");
+    assert_eq!(found(lib, &other).len(), 1);
 }
 
 #[test]

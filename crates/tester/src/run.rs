@@ -320,7 +320,13 @@ impl Run<'_> {
         let Some(mut session) = self.writing(job, session)? else {
             return Ok(());
         };
+        let there = session.connected();
         while let Some((zone, part)) = job.part() {
+            if there.as_ref().is_some_and(|all| !all.contains(&zone)) {
+                self.talk.both(&text::skips_empty(&part));
+                job.result(text::NOTHING_THERE);
+                continue;
+            }
             let result = self.part(job, &mut session, &zone, &part)?;
             job.result(&result);
         }
@@ -490,6 +496,9 @@ impl Run<'_> {
         self.talk.say(&format!("{hangs} {saved}"));
         if job.changed {
             self.talk.say(&F::way_back(job.model.shape));
+        }
+        if let Some(again) = F::START_AGAIN {
+            self.talk.say(again);
         }
     }
 

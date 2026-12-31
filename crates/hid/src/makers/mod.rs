@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+mod nzxt;
 mod razer;
 
 use crate::{Kind, Packet, Program};
 
-const MAKERS: &[&Maker] = &[&razer::RAZER];
+const MAKERS: &[&Maker] = &[&nzxt::NZXT, &razer::RAZER];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Effect {
@@ -84,6 +85,32 @@ mod tests {
         words.sort_unstable();
         words.dedup();
         assert_eq!(words.len(), count);
+    }
+
+    #[test]
+    fn a_vendor_that_is_not_on_the_list_is_unknown_and_has_nothing_open() {
+        let listed = |vendor: u16| MAKERS.iter().any(|maker| maker.vendor == vendor);
+        let starts = MAKERS
+            .iter()
+            .flat_map(|maker| maker.forms)
+            .flat_map(|form| {
+                let commands = form.asks.iter().chain(form.changes);
+                commands.map(|command| {
+                    let mut bytes = form.start.to_vec();
+                    bytes.resize(form.command_at, 0);
+                    bytes.extend(*command);
+                    bytes.resize(form.length, 0);
+                    Packet::new(form.kind, bytes)
+                })
+            });
+        let packets: Vec<Packet> = starts.collect();
+        for vendor in 0..=u16::MAX {
+            assert_eq!(is_known(vendor), listed(vendor));
+            let open = packets
+                .iter()
+                .any(|packet| effect(vendor, packet).is_some());
+            assert_eq!(open, listed(vendor), "{vendor:04x}");
+        }
     }
 
     #[test]

@@ -38,6 +38,7 @@ struct OneDevice<F: Brand> {
     models: Models<F>,
     lease: Lease,
     lights: bool,
+    zones: Vec<String>,
     known: Arc<Mutex<Known>>,
     tell: Tell<F::Wrong>,
     session: Option<May<F>>,
@@ -159,6 +160,12 @@ impl<F: Brand> Plugged for OnePlugged<F> {
             models: self.models.clone(),
             lease,
             lights: self.lights(),
+            zones: self
+                .model
+                .zones
+                .iter()
+                .map(|zone| zone.id.clone())
+                .collect(),
             known: self.known.clone(),
             tell: Arc::new(move |_| life.beats()),
             session: None,
@@ -252,7 +259,13 @@ impl<F: Brand> Device for OneDevice<F> {
             what: What::Refused(Vec::new(), Until::OtherSettings),
             why,
         })?;
-        session.show(&looks).map_err(while_coloring::<F>)
+        let look = |zone: &str| {
+            let named = looks.iter().find(|(id, _)| *id == zone);
+            named.map_or(Look::Off, |(_, look)| *look)
+        };
+        let every = self.zones.iter().map(|zone| (zone.as_str(), look(zone)));
+        let every: Vec<(&str, Look)> = every.collect();
+        session.show(&every).map_err(while_coloring::<F>)
     }
 
     fn save(&mut self, _: &Wanted) -> Result<Outcome, Halt> {

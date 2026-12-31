@@ -46,7 +46,7 @@ pub(super) const RAZER: Maker = Maker {
 mod tests {
     use super::*;
     use crate::Packet;
-    use crate::makers::{Effect, effect, is_known, of_the_maker};
+    use crate::makers::{Effect, effect, of_the_maker};
 
     const RAZER: u16 = 0x1532;
 
@@ -106,19 +106,6 @@ mod tests {
         for number in (0..=255).filter(|&number| number != 8) {
             assert_eq!(effect(RAZER, &razer(&[0x0f, 0x02, 0, 0, number])), None);
         }
-    }
-
-    #[test]
-    fn a_maker_without_a_list_has_nothing_open() {
-        for vendor in (0..=u16::MAX).filter(|&vendor| vendor != RAZER) {
-            assert_eq!(effect(vendor, &razer(&[0x00, 0x81])), None);
-        }
-    }
-
-    #[test]
-    fn only_a_maker_with_a_list_is_known() {
-        let known: Vec<u16> = (0..=u16::MAX).filter(|&vendor| is_known(vendor)).collect();
-        assert_eq!(known, [RAZER]);
     }
 
     #[test]

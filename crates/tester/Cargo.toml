@@ -15,6 +15,7 @@ path = "src/main.rs"
 
 [dependencies]
 family.workspace = true
+family-nzxt.workspace = true
 family-razer.workspace = true
 hid.workspace = true
 model.workspace = true

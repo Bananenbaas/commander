@@ -45,6 +45,7 @@ pub const PARTLY_READ: &str = "partly read";
 pub const NOT_TESTED: &str = "not tested";
 pub const NOT_FINISHED: &str = "started, but not finished";
 pub const WAS_NOT_TAKEN: &str = "the device didn't accept the color";
+pub const NOTHING_THERE: &str = "nothing is connected to it";
 pub const WRONG_LENGTH: &str = "its length is wrong";
 pub const ANOTHER_COMMAND: &str = "it belongs to another command";
 pub const NONE_TYPED: &str = "Nothing (n at the first color)";
@@ -238,6 +239,10 @@ pub fn way_in(kind: Kind) -> &'static str {
         Kind::Feature => "feature report",
         Kind::Output => "input report",
     }
+}
+
+pub fn skips_empty(part: &str) -> String {
+    format!("The test skips {part}: {NOTHING_THERE}.")
 }
 
 pub fn saved(report: &str) -> String {

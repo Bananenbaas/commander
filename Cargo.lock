@@ -7,6 +7,7 @@ name = "devices"
 version = "0.0.0"
 dependencies = [
  "family",
+ "family-nzxt",
  "family-razer",
  "hid",
  "model",
@@ -19,6 +20,17 @@ dependencies = [
 name = "family"
 version = "0.0.0"
 dependencies = [
+ "hid",
+ "model",
+ "serde",
+ "sim",
+]
+
+[[package]]
+name = "family-nzxt"
+version = "0.0.0"
+dependencies = [
+ "family",
  "hid",
  "model",
  "serde",
@@ -167,6 +179,7 @@ name = "tester"
 version = "0.0.0"
 dependencies = [
  "family",
+ "family-nzxt",
  "family-razer",
  "hid",
  "model",

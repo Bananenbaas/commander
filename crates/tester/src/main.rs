@@ -6,7 +6,9 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::time::Duration;
 
-use family_razer::Models;
+use family::Models;
+use family_nzxt::Nzxt;
+use family_razer::Razer;
 use hid::{Devices, Failure, NotAlone, Stop, programs_of_this_computer};
 use tester::{OnDisk, Paper, Parts, Pc, Tested, Typed, start};
 
@@ -47,7 +49,10 @@ fn main() -> ExitCode {
         .skip(1)
         .map(|argument| argument.to_string_lossy().into_owned())
         .collect();
-    let brands = vec![Tested::of(Models::built_in())];
+    let brands = vec![
+        Tested::of(Models::<Nzxt>::built_in()),
+        Tested::of(Models::<Razer>::built_in()),
+    ];
     start(brands, &arguments, &mut io::stdout(), || {
         let stop = Stop::new();
         let input = Typed::from(BufReader::new(io::stdin()), &stop);

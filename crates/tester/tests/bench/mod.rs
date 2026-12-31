@@ -26,6 +26,7 @@ pub type Shared<T> = Arc<Mutex<T>>;
 #[derive(Clone)]
 pub struct Bench {
     pub models: Result<Models, WrongFile>,
+    pub more: fn() -> Vec<Tested>,
     pub computer: Computer,
     pub device: Pretend,
     pub screen: Shared<Vec<u8>>,
@@ -71,6 +72,7 @@ impl Bench {
     pub fn with(device: &Pretend) -> Self {
         Self {
             models: Models::made_up(TOYS),
+            more: Vec::new,
             computer: Computer::new(std::slice::from_ref(device)),
             device: device.clone(),
             screen: Shared::default(),
@@ -124,12 +126,9 @@ impl Bench {
             shown: self.screen.clone(),
             breaks_at: self.screen_breaks_at,
         };
-        start(
-            vec![Tested::of(self.models.clone())],
-            &[],
-            &mut screen,
-            parts,
-        )
+        let mut brands = vec![Tested::of(self.models.clone())];
+        brands.extend((self.more)());
+        start(brands, &[], &mut screen, parts)
     }
 
     pub fn screen(&self) -> String {

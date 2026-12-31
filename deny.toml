@@ -22,6 +22,7 @@ allow-wildcard-paths = true
 allow = [
     { crate = "devices" },
     { crate = "family" },
+    { crate = "family-nzxt" },
     { crate = "family-razer" },
     { crate = "hid" },
     { crate = "model" },

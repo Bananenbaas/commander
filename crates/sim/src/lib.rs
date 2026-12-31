@@ -2,6 +2,7 @@
 
 mod computer;
 mod handle;
+pub mod nzxt;
 mod pretend;
 pub mod razer;
 

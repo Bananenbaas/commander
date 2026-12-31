@@ -6,6 +6,7 @@ use std::sync::mpsc::{SyncSender, channel, sync_channel};
 use std::time::{Duration, Instant};
 
 use family::{Brand, Models};
+use family_nzxt::Nzxt;
 use family_razer::Razer;
 use hid::Devices;
 use wire::{End, Event, Fault, Line, Lines, Message, Report, Side, Subject, Thread};
@@ -45,7 +46,7 @@ pub enum Ended {
 impl Program {
     pub fn new(take: impl Fn() -> Result<Devices, NotAlone> + Send + Sync + 'static) -> Self {
         Self {
-            makers: vec![maker_of::<Razer>()],
+            makers: vec![maker_of::<Nzxt>(), maker_of::<Razer>()],
             ..Self::without_makers(take)
         }
     }
