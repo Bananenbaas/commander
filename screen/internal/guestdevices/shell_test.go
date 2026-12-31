@@ -89,6 +89,28 @@ func TestARememberedDeviceHasItsRowBeforeAnythingRuns(t *testing.T) {
 	})
 }
 
+func TestARememberedDeviceIsLitWhenTheFirstLookHangs(t *testing.T) {
+	onRig(t, func(r *rig) {
+		r.light(keyboardID, desktop, "#FF0000")
+		r.remembers(theKeyboard)
+		r.p.plugsIn(theKeyboard)
+		r.slowUSB = time.Hour
+		r.begins()
+		time.Sleep(lookWait)
+		r.wants("the look hangs", keyboardID, red)
+		if !r.status(keyboardID).Ready() || !r.d.NeedsFile(context.Background()) || r.looks != 1 {
+			t.Errorf("%+v, %d looks", r.status(keyboardID), r.looks)
+		}
+		r.mu.Lock()
+		r.slowUSB = 0
+		r.mu.Unlock()
+		time.Sleep(time.Hour)
+		if !r.status(keyboardID).Ready() || r.p.started() != 1 || r.looks != 2 {
+			t.Errorf("after the late answer: %+v, %d looks, %d starts", r.status(keyboardID), r.looks, r.p.started())
+		}
+	})
+}
+
 func TestWithoutAProgramNothingHappens(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		r := newRig(t)

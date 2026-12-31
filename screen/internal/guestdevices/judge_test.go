@@ -17,6 +17,8 @@ type judge struct {
 	asked                  bool
 	endings                int
 	looking, listing       int
+	lookedAt               time.Time
+	isLate                 bool
 	off                    bool
 	mayTryAgain            bool
 	numbers                map[uint16]bool
@@ -87,22 +89,14 @@ func (w *world) judgeBefore(what happened) {
 		for _, u := range e.units {
 			j.on[u.id] = u.on
 		}
+	case tick:
+		if j.looking > 0 && !j.isLate && w.now.Sub(j.lookedAt) >= lookWait {
+			j.isLate = true
+			j.sees(plugged{nil, errNo})
+		}
 	case plugged:
 		j.looking--
-		j.cantLook = e.err != nil
-		now := map[uint16]bool{}
-		if e.err != nil {
-			now = maps.Clone(j.numbers)
-			now[0] = j.numbers[0]
-		}
-		for _, p := range e.list {
-			now[p.Product] = j.numbers[p.Product]
-		}
-		for n := range now {
-			_, before := j.numbers[n]
-			j.mayTryAgain = j.mayTryAgain || !before
-		}
-		j.numbers = now
+		j.sees(e)
 	case switched:
 		for id, on := range e.on {
 			was, isKnown := j.on[id]
@@ -147,10 +141,28 @@ func (w *world) judgeBefore(what happened) {
 	}
 }
 
+func (j *judge) sees(e plugged) {
+	j.cantLook = e.err != nil
+	now := map[uint16]bool{}
+	if e.err != nil {
+		now = maps.Clone(j.numbers)
+		now[0] = j.numbers[0]
+	}
+	for _, p := range e.list {
+		now[p.Product] = j.numbers[p.Product]
+	}
+	for n := range now {
+		_, before := j.numbers[n]
+		j.mayTryAgain = j.mayTryAgain || !before
+	}
+	j.numbers = now
+}
+
 func (w *world) judgeDeed(d deed) {
 	j := &w.j
 	switch d := d.(type) {
 	case look:
+		j.lookedAt, j.isLate = w.now, false
 		if j.looking++; j.looking > 1 {
 			w.finds("two looks at once")
 		}
@@ -244,6 +256,9 @@ func (w *world) judgeAfter() {
 	j := &w.j
 	if j.stopped {
 		return
+	}
+	if w.isWanted() && !j.asked && !j.paused && j.begun && j.endings == 0 {
+		w.finds("it is needed, and it isn't started")
 	}
 	if unused := w.now.Sub(j.wantedAt); j.asked && !w.isWanted() && unused >= idleWait {
 		w.finds("it still runs %v after it was needed", unused)

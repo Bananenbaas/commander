@@ -384,6 +384,7 @@ type rig struct {
 	lines      []string
 	remembered []layout.Unit
 	slowDisk   time.Duration
+	slowUSB    time.Duration
 	changed    int
 	looks      int
 	lookFails  bool
@@ -435,8 +436,9 @@ func (r *rig) remembers(f guest.Found) {
 func (r *rig) looksAtUSB([]uint16) ([]device.Plugged, error) {
 	r.mu.Lock()
 	r.looks++
-	fails := r.lookFails
+	fails, slow := r.lookFails, r.slowUSB
 	r.mu.Unlock()
+	time.Sleep(slow)
 	if fails {
 		return nil, errNo
 	}

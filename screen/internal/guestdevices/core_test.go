@@ -63,7 +63,7 @@ func TestADeviceThatComesDuringTheStartIsSeenOnceTheTrayIsThere(t *testing.T) {
 func TestARememberedDeviceStartsItOnlyWhenItsMakerIsPluggedIn(t *testing.T) {
 	p := newPlay(t)
 	p.happens(begun{[]known{{keyboardID, true}, {mouseID, true}}})
-	p.passes(time.Hour)
+	p.passes(lookWait - 1)
 	p.want("before the first look", "look")
 	p.sees()
 	p.passes(24 * time.Hour)
@@ -316,6 +316,32 @@ func TestAfterALookThatFailsItLooksAgainUntilOneWorks(t *testing.T) {
 	}
 }
 
+func TestALookWithoutAnAnswerCountsAsOneThatFails(t *testing.T) {
+	p := newPlay(t)
+	p.happens(begun{[]known{{keyboardID, true}}})
+	p.passes(lookWait - 1)
+	p.want("the first look takes long", "look")
+	p.passes(1)
+	p.want("too long", "start")
+	p.runs()
+	p.finds("u1", theKeyboard)
+	p.lists()
+	p.want("it runs", "list", "put razer-keyboard 1.u1")
+	p.happens(pluggedChanged{})
+	p.passes(24 * time.Hour)
+	p.want("one look at a time, also after a day")
+	if n := p.noted("can't be listed: no answer within 10s"); n != 1 {
+		t.Errorf("logged %d times: %q", n, p.notes)
+	}
+	p.sees(keyboard)
+	p.want("the late answer counts, and one more look follows it", "list", "look")
+	p.sees()
+	p.lists()
+	p.lists()
+	p.passes(idleWait)
+	p.want("unplugged", "list", "end", "take razer-keyboard")
+}
+
 func TestFiftyChangesInASecondGiveTwoLooksAndTwoLists(t *testing.T) {
 	p := inPlay(t)
 	for range 50 {
@@ -326,9 +352,10 @@ func TestFiftyChangesInASecondGiveTwoLooksAndTwoLists(t *testing.T) {
 	p.passes(changeWait)
 	p.sees(keyboard)
 	p.lists()
-	p.passes(time.Minute)
+	p.passes(changeAgain)
 	p.sees(keyboard)
 	p.lists()
+	p.passes(time.Minute)
 	p.want("after it", "look", "list", "look", "list")
 }
 
@@ -356,7 +383,7 @@ func TestOneLookAtATimeAndOneMoreAfterIt(t *testing.T) {
 	p := newPlay(t)
 	p.happens(begun{})
 	p.happens(pluggedChanged{})
-	p.passes(time.Minute)
+	p.passes(lookWait - 1)
 	p.want("the first look takes long", "look")
 	p.sees()
 	p.want("one more", "look")

@@ -193,6 +193,7 @@ func (l *living) acts() {
 	case 16:
 		l.mu.Lock()
 		l.slowDisk, l.lookFails = time.Duration(l.r.IntN(3))*time.Second, l.chance(30)
+		l.slowUSB = []time.Duration{0, 0, time.Second, 2 * lookWait}[l.r.IntN(4)]
 		l.mu.Unlock()
 	}
 }
@@ -211,7 +212,7 @@ func (l *living) forgets(f guest.Found) {
 func (l *living) isQuiet() {
 	l.p.set(func() { l.p.hangs, l.p.noFile, l.p.slow = false, false, 0 })
 	l.mu.Lock()
-	l.slowDisk, l.lookFails = 0, false
+	l.slowDisk, l.slowUSB, l.lookFails = 0, 0, false
 	l.mu.Unlock()
 	l.settlesDevices()
 	time.Sleep(time.Minute)

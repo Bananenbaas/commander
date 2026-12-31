@@ -18,9 +18,12 @@ const (
 	changeMost  = 5 * time.Second
 	changeAgain = 3 * time.Second
 	lookAgain   = time.Minute
+	lookWait    = 10 * time.Second
 	listWait    = 5 * time.Second
 	idleWait    = time.Minute
 )
+
+var errLate = fmt.Errorf("no answer within %v", lookWait)
 
 type owned struct {
 	on, isKnown bool
@@ -57,6 +60,7 @@ type core struct {
 	lookAt    time.Time
 	lookLater time.Time
 	lookRetry time.Time
+	lookLate  time.Time
 
 	listing  bool
 	listNext bool
@@ -99,7 +103,7 @@ func (c *core) next() time.Time {
 	if c.stopped {
 		return first
 	}
-	for _, at := range []time.Time{c.idleAt, c.lookAt, c.lookLater, c.lookRetry, c.listAt} {
+	for _, at := range []time.Time{c.idleAt, c.lookAt, c.lookLater, c.lookRetry, c.lookLate, c.listAt} {
 		if !at.IsZero() && (first.IsZero() || at.Before(first)) {
 			first = at
 		}
@@ -124,7 +128,7 @@ func (c *core) handle(what happened) {
 	case pluggedChanged:
 		c.changes()
 	case plugged:
-		c.sees(w)
+		c.looked(w)
 	case switched:
 		c.switches(w.on)
 	case became:
@@ -164,6 +168,9 @@ func (c *core) begins(units []known) {
 }
 
 func (c *core) ticks() {
+	if c.isDue(&c.lookLate) {
+		c.sees(plugged{nil, errLate})
+	}
 	if c.isDue(&c.lookAt) {
 		c.firstOf = time.Time{}
 		c.looks()
@@ -195,12 +202,21 @@ func (c *core) looks() {
 		c.lookNext = true
 		return
 	}
-	c.looking = true
+	c.looking, c.lookLate = true, c.now.Add(lookWait)
 	c.do(look{})
 }
 
+func (c *core) looked(w plugged) {
+	c.looking, c.lookLate = false, time.Time{}
+	c.sees(w)
+	if c.lookNext {
+		c.lookNext = false
+		c.looks()
+	}
+}
+
 func (c *core) sees(w plugged) {
-	c.looking, c.lookRetry = false, time.Time{}
+	c.lookRetry = time.Time{}
 	before := c.plugged
 	if w.err != nil {
 		c.lookRetry = c.now.Add(lookAgain)
@@ -227,10 +243,6 @@ func (c *core) sees(w plugged) {
 		c.takesUnplugged()
 	}
 	c.lists()
-	if c.lookNext {
-		c.lookNext = false
-		c.looks()
-	}
 }
 
 func (c *core) switches(on map[string]bool) {
