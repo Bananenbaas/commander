@@ -26,3 +26,28 @@ func TestAReplayThatEndsHalfwayTellsWhatWasSeen(t *testing.T) {
 		wants(t, name, b.report.String(), "\n  Header 1: "+strings.TrimPrefix(tt.want, "Other colors: ")+"\n", "\n  Header 1: "+tt.want+"\n")
 	}
 }
+
+func TestASecondFormThatEndsHalfwaySaysSo(t *testing.T) {
+	const channels = " 03 13 00 00 00 00 00 13 00 00 00 00 00 00 00 00 00 00 00"
+	b := nzxtBench(t, 0x2012, 64)
+	b.setup = nzxtAnswers(t, 64, channels)
+	b.press("1", "", "", "", "", "", "5", "", "", "", "", "3", "2", "stop", "n", "")
+	b.run()
+	wants(t, "report", b.report.String(),
+		"\n  channel 1: nothing lit up. Second try: green; started, but not finished\n",
+		"\n  channel 1: Nothing; second form: Other colors: green; started, but not finished\n")
+
+	b = nzxtBench(t, 0x2012, 64)
+	b.setup = nzxtAnswers(t, 64, channels)
+	b.press("1", "", "n").press(zoneKeys...).press("", "", "", "", "3", "2", "stop", "n", "")
+	b.run()
+	wants(t, "report", b.report.String(),
+		"\n  channel 2: green; started, but not finished\n",
+		"\n  channel 2: second form: Other colors: green; started, but not finished\n")
+
+	b = nzxtBench(t, 0x2012, 64)
+	b.setup = nzxtAnswers(t, 64, channels)
+	b.press("1", "", "", "", "", "", "5", "", "stop", "n", "")
+	b.run()
+	wants(t, "report", b.report.String(), "\n  channel 1: nothing lit up\n", "\n  channel 1: Nothing\n")
+}

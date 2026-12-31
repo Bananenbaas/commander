@@ -3,6 +3,7 @@
 package devicetest
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -568,12 +569,7 @@ func (r *runner) zone(j *job) error {
 	if j.works && len(z.Second) > 0 {
 		r.note("With the second form of the last packet, which worked before.")
 		z.Shows = z.Second
-		if err := r.showZone(j, z); err != nil {
-			return err
-		}
-		r.sayDark(j)
-		j.results[j.next] = fmt.Sprintf(textSecondForm, j.results[j.next])
-		return nil
+		return r.secondForm(j, z, "")
 	}
 	if err := r.showZone(j, z); err != nil {
 		return err
@@ -591,17 +587,34 @@ func (r *runner) zone(j *job) error {
 		}
 		r.note("The same colors again, with the second form of the last packet.")
 		z.Name, z.Shows = fmt.Sprintf(textSecondTry, z.Name), z.Second
-		if err := r.showZone(j, z); err != nil {
+		if err := r.secondForm(j, z, first); err != nil {
 			return err
 		}
-		j.works = !r.sys.Dry && !strings.HasPrefix(j.results[j.next], textAnswerNone)
-		r.sayDark(j)
-		j.results[j.next] = fmt.Sprintf(textBothForms, first, j.results[j.next])
 	} else {
 		r.sayDark(j)
 	}
 	j.second = true
 	return nil
+}
+
+func (r *runner) secondForm(j *job, z Zone, first string) error {
+	j.results[j.next] = textNotTested
+	err := r.showZone(j, z)
+	second := j.results[j.next]
+	if err != nil && second == textNotTested {
+		j.results[j.next] = cmp.Or(first, textNotTested)
+		return err
+	}
+	if err == nil {
+		r.sayDark(j)
+	}
+	if first == "" {
+		j.results[j.next] = fmt.Sprintf(textSecondForm, second)
+		return err
+	}
+	j.works = err == nil && !r.sys.Dry && !strings.HasPrefix(second, textAnswerNone)
+	j.results[j.next] = fmt.Sprintf(textBothForms, first, second)
+	return err
 }
 
 func (r *runner) sayDark(j *job) {
