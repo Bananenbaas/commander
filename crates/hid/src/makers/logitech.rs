@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+use std::time::{Duration, Instant};
+
 use super::{Effect, Maker, Rule};
 use crate::{Kind, Packet, Program};
 
@@ -8,9 +10,8 @@ const LENGTH: usize = 20;
 const HEAD: usize = 4;
 const ON_A_CABLE: u8 = 0xff;
 const ONLY_SLOT: u8 = 1;
-const OUR_NUMBER: u8 = 5;
-const OUR_OTHER_NUMBER: u8 = 6;
 const ERRORS: [u8; 2] = [0x8f, 0xff];
+const COUNTS_FOR: Duration = Duration::from_secs(2);
 
 pub(super) const ROOT: u16 = 0x0000;
 pub(super) const LIST: u16 = 0x0001;
@@ -19,6 +20,11 @@ pub(super) const BATTERY: u16 = 0x1004;
 const ROOT_PLACE: u8 = 0;
 const LIST_PLACE: u8 = 1;
 const LAST_PART: u8 = 2;
+
+const TO_FIND: [(u16, u8); 3] = [(LIST, 5), (FIRMWARE, 4), (BATTERY, 3)];
+const TO_CHECK: u8 = 6;
+const TO_ASK: u8 = 5;
+const OURS: [u8; 4] = [3, 4, 5, 6];
 
 pub(super) const LOGITECH: Maker = Maker {
     vendor: 0x046d,
@@ -38,6 +44,7 @@ pub(super) const LOGITECH: Maker = Maker {
 pub(super) struct Hidpp {
     pub(super) address: Option<u8>,
     pub(super) asked: Option<Asked>,
+    pub(super) heard_at: Option<Instant>,
     pub(super) knows_the_list: bool,
     pub(super) given: Option<Given>,
     pub(super) proven: Vec<Given>,
@@ -74,6 +81,7 @@ impl Hidpp {
                 Some(_) => None,
             },
             asked: None,
+            heard_at: None,
             knows_the_list: false,
             given: None,
             proven: Vec::new(),
@@ -90,10 +98,10 @@ impl Hidpp {
         match (name, function, *first, *second) {
             (ROOT, 0, first, second) => {
                 let feature = u16::from_be_bytes([first, second]);
-                let wanted = [LIST, FIRMWARE, BATTERY].contains(&feature);
-                wanted.then_some(Head {
+                let (_, number) = *TO_FIND.iter().find(|(one, _)| *one == feature)?;
+                Some(Head {
                     place: ROOT_PLACE,
-                    number: OUR_NUMBER,
+                    number,
                     first,
                     asked: Asked::WhereIs(feature),
                 })
@@ -102,7 +110,7 @@ impl Hidpp {
                 let given = self.given.filter(|_| self.knows_the_list)?;
                 Some(Head {
                     place: LIST_PLACE,
-                    number: OUR_OTHER_NUMBER,
+                    number: TO_CHECK,
                     first: given.place,
                     asked: Asked::WhatIsAt(given),
                 })
@@ -111,7 +119,7 @@ impl Hidpp {
                 let proven = self.proven.iter().find(|one| one.feature == name)?;
                 Some(Head {
                     place: proven.place,
-                    number: OUR_NUMBER,
+                    number: TO_ASK,
                     first,
                     asked: Asked::Value,
                 })
@@ -163,6 +171,9 @@ impl Rule for Hidpp {
         if *function & 0x0f != 0 {
             return None;
         }
+        if self.heard_at.is_none_or(|at| at.elapsed() >= COUNTS_FOR) {
+            self.forget();
+        }
         let head = self.opens(name, *function >> 4, parameters)?;
         (*to, *place) = (address, head.place);
         *function |= head.number;
@@ -177,11 +188,9 @@ impl Rule for Hidpp {
         let is_it = |sent: &Packet| report.len() == LENGTH && head(sent.bytes()) == head(report);
         let asked = self.asked.take_if(|_| sent.is_some_and(is_it));
         if let Some(asked) = asked {
+            self.heard_at = Some(Instant::now());
             self.hears(asked, report.get(HEAD..).unwrap_or_default());
-        } else if [OUR_NUMBER, OUR_OTHER_NUMBER]
-            .map(Some)
-            .contains(&number(report))
-        {
+        } else if OURS.map(Some).contains(&number(report)) {
             self.forget();
         }
     }

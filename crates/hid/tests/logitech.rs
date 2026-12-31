@@ -2,6 +2,7 @@
 
 #![allow(clippy::indexing_slicing, clippy::unwrap_used)]
 
+use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -26,6 +27,7 @@ const PLACES: [(u16, u8, u8); 4] = [
     (0x1004, 8, 5),
     (0x8100, 10, 6),
 ];
+const LONGER_THAN_A_PLACE_COUNTS: Duration = Duration::from_millis(2100);
 const CLOSED: SendError = SendError::Refused(Refused::NotOpenForTheMaker);
 
 #[derive(Clone, Debug)]
@@ -219,12 +221,12 @@ fn a_run_sends_the_known_packets_and_nothing_else() {
         assert_eq!(answer.bytes(), long(&[0x11, to, 8, 0x15, 81, 8]));
         let expected: [&[u8]; 9] = [
             &[0x11, to, 0x00, 0x05, 0x00, 0x01],
-            &[0x11, to, 0x00, 0x05, 0x00, 0x03],
+            &[0x11, to, 0x00, 0x04, 0x00, 0x03],
             &[0x11, to, 0x01, 0x16, 0x02],
             &[0x11, to, 0x02, 0x15, 0x00],
             &[0x11, to, 0x02, 0x15, 0x01],
             &[0x11, to, 0x02, 0x15, 0x02],
-            &[0x11, to, 0x00, 0x05, 0x10, 0x04],
+            &[0x11, to, 0x00, 0x03, 0x10, 0x04],
             &[0x11, to, 0x01, 0x16, 0x08],
             &[0x11, to, 0x08, 0x15],
         ];
@@ -256,9 +258,9 @@ fn only_the_four_functions_pass_all_checks_also_with_a_gate_that_says_yes() {
                 );
             }
         }
-        for feature in [1, 3, 0x1004] {
+        for (feature, number) in [(1, 5), (3, 4), (0x1004, 3)] {
             let cleared = checks.question(&where_is(feature)).unwrap();
-            assert_eq!(cleared.packet().bytes()[..4], [0x11, 0xff, 0x00, 0x05]);
+            assert_eq!(cleared.packet().bytes()[..4], [0x11, 0xff, 0x00, number]);
             assert_eq!(cleared.packet().name(), Some(0));
         }
     }
@@ -332,6 +334,54 @@ fn a_look_an_error_and_an_opening_forget_every_place() {
 }
 
 #[test]
+fn a_place_ends_by_itself_after_a_silence_whatever_happened_in_it() {
+    let happens: [fn(&Computer, &Pretend); 4] = [
+        |_, _| {},
+        |_, mouse| mouse.replies(|asked| vec![long(&asked[..4])]),
+        |computer, _| {
+            computer.starts("lghub.exe");
+            computer.ends("lghub.exe");
+        },
+        |_, mouse| mouse.says(&long(&[0x11, 0x01, 0x04, 0x00, 1, 1, 1])),
+    ];
+    let mut all = Vec::new();
+    for one in happens {
+        let mouse = mouse();
+        let computer = Computer::new(std::slice::from_ref(&mouse));
+        let mut port = in_a_slot(&computer, 1);
+        for packet in [where_is(1), where_is(0x1004), what_is_there(), battery()] {
+            port.ask(&packet).unwrap();
+        }
+        one(&computer, &mouse);
+        all.push((mouse, port));
+    }
+    let (_nobody, silence) = mpsc::channel::<()>();
+    let heard = silence.recv_timeout(LONGER_THAN_A_PLACE_COUNTS);
+    assert_eq!(heard, Err(RecvTimeoutError::Timeout));
+    let asked = all.iter_mut().map(|(mouse, port)| {
+        let answer = port.ask(&battery());
+        (answer.err(), mouse.sent().len())
+    });
+    let asked: Vec<_> = asked.collect();
+    assert_eq!(asked, vec![(Some(CLOSED), 4); 4]);
+}
+
+#[test]
+fn a_slow_answer_does_not_end_a_place() {
+    let mouse = mouse();
+    mouse.replies_over_time(|asked| vec![(Duration::from_millis(700), answer(asked))]);
+    let computer = Computer::new(std::slice::from_ref(&mouse));
+    let lease = computer.devices().lease(MOUSE).unwrap();
+    let patient = Pace {
+        within: Duration::from_secs(5),
+        ..PACE
+    };
+    let mut port = lease.open(checks(false), patient, &Stop::new()).unwrap();
+    proves(&mut port);
+    port.ask(&part(0)).unwrap();
+}
+
+#[test]
 fn a_question_without_an_answer_forgets_every_place() {
     let mouse = mouse();
     let mut port = on(&mouse);
@@ -351,7 +401,7 @@ fn a_question_without_an_answer_forgets_every_place() {
 fn an_answer_that_waits_before_a_question_is_seen_before_it_goes_out() {
     let mouse = mouse();
     let mut port = on(&mouse);
-    for id in [5, 6] {
+    for id in 3..=6 {
         proves(&mut port);
         mouse.says(&long(&[0x11, 0xff, 0x02, 0x10 | id, 1]));
         stays_closed(&mut port, &mouse);
@@ -374,7 +424,7 @@ fn an_error_of_the_device_forgets_every_place() {
 
 #[test]
 fn answers_to_another_program_never_send_a_question_to_another_place() {
-    let root = long(&[0x11, 0xff, 0x00, 0x05, 10, 0, 6]);
+    let root = long(&[0x11, 0xff, 0x00, 0x04, 10, 0, 6]);
     let list = long(&[0x11, 0xff, 0x01, 0x16, 0, 3, 0, 6]);
     let foreign = [
         vec![root.clone()],

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+use std::time::Instant;
+
 use super::logitech::{BATTERY, FIRMWARE, Given, Hidpp, LIST, ROOT};
 use super::{Effect, Rule, of_the_maker};
 use crate::{Kind, Packet, Program};
@@ -24,6 +26,7 @@ fn at_place(feature: u16, place: u8) -> Given {
 
 fn knows_all(slot: Option<u8>) -> Hidpp {
     Hidpp {
+        heard_at: Some(Instant::now()),
         knows_the_list: true,
         given: Some(at_place(FIRMWARE, 2)),
         proven: vec![at_place(FIRMWARE, 2), at_place(BATTERY, 8)],
@@ -81,15 +84,19 @@ fn is_open(rule: &mut Hidpp, packet: &Packet) -> bool {
     rule.finish(packet).is_some()
 }
 
+fn where_is(feature: u16) -> Packet {
+    named(ROOT, 0, &feature.to_be_bytes())
+}
+
 fn firmware() -> Packet {
     named(FIRMWARE, 1, &[])
 }
 
 #[test]
 fn four_functions_of_all_features_are_open_and_all_four_only_ask() {
-    let mut rule = knows_all(None);
     let mut open = Vec::new();
     for name in 0..=u16::MAX {
+        let mut rule = knows_all(None);
         for function in 0..16 {
             for parameters in [[0, 0], [0, 3]] {
                 let packet = named(name, function, &parameters);
@@ -133,8 +140,8 @@ fn the_rule_fills_in_the_slot_the_place_and_the_number_of_the_program() {
         let mut rule = knows_all(slot);
         let expected: [&[u8]; 8] = [
             &[0x11, to, 0x00, 0x05, 0x00, 0x01],
-            &[0x11, to, 0x00, 0x05, 0x00, 0x03],
-            &[0x11, to, 0x00, 0x05, 0x10, 0x04],
+            &[0x11, to, 0x00, 0x04, 0x00, 0x03],
+            &[0x11, to, 0x00, 0x03, 0x10, 0x04],
             &[0x11, to, 0x01, 0x16, 0x02],
             &[0x11, to, 0x02, 0x15, 0x00],
             &[0x11, to, 0x02, 0x15, 0x01],
@@ -163,9 +170,9 @@ fn nothing_is_open_in_a_slot_where_nobody_saw_a_device() {
 #[test]
 fn a_good_packet_with_one_other_byte_is_closed_or_another_good_one() {
     let good = good();
-    let mut rule = knows_all(None);
     for packet in &good {
         for at in 0..20 {
+            let mut rule = knows_all(None);
             for value in 0..=u8::MAX {
                 let mut bytes = packet.bytes().to_vec();
                 bytes[at] = value;
@@ -333,7 +340,7 @@ fn with_a_foreign_one(foreign: &[u8], at: usize, before: bool) -> Hidpp {
 
 #[test]
 fn one_foreign_answer_with_our_number_at_any_moment_ends_it() {
-    for id in [5, 6] {
+    for id in 3..=6 {
         for foreign in [
             vec![0x11, 0xff, 0x0a, 0x10 | id, 2],
             vec![0x11, 0xff, 0x07, id],
@@ -367,8 +374,40 @@ fn the_answer_to_our_question_counts_once() {
 }
 
 #[test]
+fn an_answer_to_where_one_feature_is_never_counts_for_another() {
+    let wanted = [LIST, FIRMWARE, BATTERY];
+    for (asked, late) in wanted.iter().flat_map(|one| wanted.map(|two| (*one, two))) {
+        if asked == late {
+            continue;
+        }
+        let mut rule = proven(None);
+        let old = finished(&mut rule, &where_is(late)).unwrap();
+        let sent = finished(&mut rule, &where_is(asked)).unwrap();
+        rule.came_in(Some(&sent), &answered(&old, &[1, 0, 6]));
+        assert!(!is_open(&mut rule, &named(LIST, 1, &[])), "{asked} {late}");
+        assert!(!is_open(&mut rule, &firmware()), "{asked} {late}");
+    }
+}
+
+#[test]
+fn late_answers_of_our_own_never_lead_to_another_place() {
+    let mut rule = Hidpp::at(None);
+    let list = named(LIST, 1, &[]);
+    talks(&mut rule, &where_is(LIST), &[1, 0, 2]);
+    let first = finished(&mut rule, &where_is(FIRMWARE)).unwrap();
+    talks(&mut rule, &where_is(BATTERY), &[8, 0, 6]);
+    let second = finished(&mut rule, &list).unwrap();
+    let again = finished(&mut rule, &where_is(BATTERY)).unwrap();
+    rule.came_in(Some(&again), &answered(&first, &[9, 0, 6]));
+    if let Some(third) = finished(&mut rule, &list) {
+        rule.came_in(Some(&third), &answered(&second, &[0x10, 0x04, 0, 6]));
+    }
+    assert!(!is_open(&mut rule, &named(BATTERY, 1, &[])));
+}
+
+#[test]
 fn an_answer_to_a_program_with_another_number_changes_nothing() {
-    for id in (0..16).filter(|id| ![5, 6].contains(id)) {
+    for id in (0..16).filter(|id| !(3..=6).contains(id)) {
         for foreign in [
             vec![0x11, 0xff, 0x00, id, 9],
             vec![0x11, 0xff, 0x01, 0x10 | id, 0x81],
@@ -387,7 +426,7 @@ fn an_answer_to_a_program_with_another_number_changes_nothing() {
 
 #[test]
 fn two_foreign_answers_that_agree_never_lead_to_another_place() {
-    let root = [&[0x11, 0xff, 0x00, 0x05, 10, 0, 6][..], &[0; 13]].concat();
+    let root = [&[0x11, 0xff, 0x00, 0x04, 10, 0, 6][..], &[0; 13]].concat();
     let list = [&[0x11, 0xff, 0x01, 0x16, 0, 3, 0, 6][..], &[0; 12]].concat();
     let queues: [Vec<&[u8]>; 5] = [
         vec![],
